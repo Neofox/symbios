@@ -31,6 +31,20 @@ browser ──HTTP/WS──▶ Go runtime ──HTTP──▶ mind ──▶ Ope
 - All-TypeScript (the earlier proposal): superseded by the architecture document.
 - Running cognition in-process in Go: it would mean either a hand-rolled OpenAI client or an unofficial SDK, and it couples a crash of the cognition code to the world.
 
+## Decided (operator, 2026-12-07): host
+
+The runtime, mind and Postgres run 24/7 on a dedicated MacBook (not the development machine), reachable on the LAN only (ADR 0009). Consequences for Wave 2 (integration):
+
+- **Sleep:** a sleeping Mac stops the tick loop. The world then resumes where it stopped and does not catch up (ADR 0004), so the host must not sleep:
+  - keep it on power;
+  - `sudo pmset -c sleep 0 disksleep 0`, or run the services under `caffeinate -s`;
+  - lid-closed operation needs an external display, or `pmset disablesleep 1`.
+- **Supervision:** launchd `LaunchAgents` (or `LaunchDaemons`) for runtime, mind and Postgres, with restart on crash. On restart the runtime resumes from its last checkpoint (1B), and the single-writer lock prevents duplicates.
+- **Postgres:** run it natively (Homebrew `postgresql@18`) rather than in Docker Desktop, to avoid a VM that must also stay awake. Compose remains for development.
+- **LAN bind:** set `SYMBIOS_ADDR` to the LAN interface, which requires `SYMBIOS_ADMIN_TOKEN` (`api.CheckBind`).
+- **Determinism:** replay is guaranteed per binary and architecture (ADR 0004). If the host is Apple Silicon (darwin/arm64, like the development machine), recorded runs replay on the development machine. If it is an Intel Mac, they do not, bit for bit.
+- **Backups:** `pg_dump` on a schedule to another disk. Sizing is in 1B's retention decision.
+
 ## Open
 
-- The host (Mac mini, mini PC, VPS) is undecided. Nothing in 0A depends on it.
+- Host CPU architecture (see Determinism above) and the macOS version to target.

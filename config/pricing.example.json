@@ -3,7 +3,7 @@
   "verifiedBy": "",
   "verifiedAt": "",
   "source": "SYNTHETIC EXAMPLE - not real prices. Copy to config/pricing.json, replace models and prices from the provider's current pricing page, then set verified/verifiedBy/verifiedAt.",
-  "notes": "Microdollars per one million tokens. Model IDs here are placeholders and will be refused by the provider.",
+  "notes": "Microdollars per one million tokens. Model IDs here are placeholders and will be refused by the provider. Genesis uses Terra 6.2 (deliberation, effort low) and Sol 6.2 (gpt-6.2-sol, reflection, effort high); price both, using the exact API IDs.",
   "models": [
     {
       "model": "example-deliberation-model",

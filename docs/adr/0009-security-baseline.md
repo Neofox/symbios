@@ -30,8 +30,10 @@
 - **Capabilities (ADR placeholder for Wave 3):** `capabilities.CheckPolicy` forbids `physical_actuation`, requires `human_each_use` for `external_network` and `publish`, and requires at least install-time approval for `workshop_compute`. A test enforces this.
 - **Explicitly absent in Genesis:** arbitrary code execution, hardware actuation, unrestricted GitHub credentials, public sensitive telemetry.
 
-## Open
+## Decided (operator, 2026-12-07)
 
-- Will the observer ever be exposed beyond the LAN? If so: TLS termination, an auth provider and a redaction policy for telemetry and journal.
-- Should read endpoints require a token whenever the bind is non-loopback? Proposed for 1D. Today only admin endpoints are gated.
+- **The observer is LAN-only for Genesis.** Unauthenticated read endpoints on a LAN bind are acceptable. Admin endpoints stay token-gated.
+- Exposure beyond the LAN is a possible future feature. It requires a new ADR covering TLS termination, an auth provider, rate limits and a redaction policy for telemetry and journal, and it must not be enabled by configuration alone.
+
+## Open
 - Rotating admin and mind tokens without downtime. A restart is acceptable for Genesis.

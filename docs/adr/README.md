@@ -13,4 +13,4 @@
 | [0009](0009-security-baseline.md) | Loopback default, bearer tokens, contract validation at every boundary, no secrets in repo | Accepted (Wave 0A) |
 | [0010](0010-toolchain-and-versions.md) | mise-pinned Go/Node/pnpm, TS 7, json/v2, package versions | Accepted (Wave 0A) |
 
-New ADRs: copy the structure of an existing one (Context, Decision, Consequences, Alternatives, Open). Number sequentially; never rewrite an accepted ADR — supersede it.
+New ADRs: copy the structure of an existing one (Context, Decision, Consequences, Alternatives, Open). Number sequentially. Never rewrite an accepted decision; supersede it with a new ADR. Resolving one of an ADR's open items is the exception: append a dated `Decided` section to that ADR.

@@ -38,7 +38,7 @@ Without `SYMBIOS_TEST_DATABASE_URL`, `go test ./...` **skips** the Postgres test
 | - | - | - |
 | `contracts/**`, `generated/**`, `packages/contracts/**`, `tools/contractgen/**`, `tests/contracts/**` | Foundation / architecture owner | All contract edits. Others file a request. |
 | `go.mod`, `go.sum`, `package.json`, `pnpm-workspace.yaml`, `pnpm-lock.yaml`, `tsconfig.base.json`, `mise.toml`, `Makefile`, `.github/**`, `.gitignore`, `.env.example`, `config/pricing.example.json` | Foundation | Request dependency additions here. Package-level `package.json` deps belong to the package owner, but lockfile changes are merged by the foundation owner. |
-| `AGENTS.md`, `docs/architecture.md`, `docs/adr/**` | Foundation | New ADRs come in through review. |
+| `AGENTS.md` (and `CLAUDE.md`, a symlink to it), `docs/architecture.md`, `docs/adr/**` | Foundation | New ADRs come in through review. Edit `AGENTS.md` only; never replace the symlink with a copy. |
 | `internal/world/**`, `worlds/**` | Wave 1A (world engine) | `worlds/island/manifest.json` spatial values need 3D-lead sign-off (ADR 0003). |
 | `internal/store/**` | Wave 1B (persistence) | Add migrations as new files; never edit an applied migration. |
 | `apps/mind/**` | Wave 1C (cognition) | `src/openai/client.ts` is the only SDK touchpoint. |
@@ -85,4 +85,4 @@ Dependencies:
 
 ### Wave 2 (integration): `tests/integration/**`, `infra/compose.yaml`, `infra/postgres/**`, `scripts/**`
 
-Compose for the full stack, security review, recovery tests, and the §11 acceptance criteria.
+Compose for the full stack, security review, recovery tests, and the §11 acceptance criteria. Host setup on the dedicated MacBook (ADR 0001): launchd services, sleep prevention, native Postgres, LAN bind with an admin token, and scheduled `pg_dump`.

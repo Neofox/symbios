@@ -67,6 +67,6 @@ The operator receives $100 per month of OpenAI API credit. Paid overage is not a
 
 ## Open
 
-- Verified model IDs, prices, credit reset date and time zone, and whether the credits cover every eligible model. These need the operator's approval before unattended operation.
+- Models are decided (Terra 6.2 low for deliberation, Sol 6.2 high for reflection; ADR 0006). Still open: verified prices for both, the credit reset date and time zone, and whether the credits cover both models. These need the operator's approval before unattended operation.
 - Automatic reconciliation against the provider usage API.
-- Budget split between deliberation and reflection modes (the ledger records mode; policy does not split yet).
+- Budget split between deliberation and reflection modes. The ledger records mode, but policy does not split yet. This matters now that reflection runs at high effort: without a reserved share, a day of frequent deliberation can exhaust the daily pace and starve the nightly reflection. Proposed for 1D: a per-mode share of the daily allowance.

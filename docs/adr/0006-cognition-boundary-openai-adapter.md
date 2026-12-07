@@ -76,8 +76,20 @@ It is used offline, without a budget, after a failure, and in tests.
 - Vercel AI SDK or an agent framework: the architecture rules these out.
 - Function or tool calling instead of strict JSON output: unnecessary for a single structured proposal.
 
+## Decided (operator, 2026-12-07)
+
+| Mode | Model | Reasoning effort | Used for |
+| - | - | - | - |
+| `deliberation` | Terra 6.2 (`gpt-6.2-terra`, **ID to confirm**) | `low` | Routine decisions: action completed or failed, significant event, idle. |
+| `reflection` | Sol 6.2 (`gpt-6.2-sol`) | `high` | Sleep and milestones: consolidate memories, reconsider goals, journal. |
+
+- Survival and routine behaviour stays rule-based and needs no inference (§4).
+- The scheduler (1D) reads these from `SYMBIOS_{DELIBERATION,REFLECTION}_{MODEL,EFFORT}` (`.env.example`).
+- The installed SDK (openai 7.71.0) lists `gpt-6.2-sol` but not `gpt-6.2-terra`; its newest Terra entry is `gpt-6.1-terra`. Confirm the Terra ID against the provider's model list before filling `config/pricing.json`.
+- Tests and fixtures keep synthetic model IDs.
+
 ## Open
 
-- Eligible deliberation and reflection model IDs, reasoning efforts and output caps. These are operator decisions, made with verified pricing (ADR 0007). The repository uses synthetic placeholders such as `example-deliberation-model`.
+- Output caps per mode. High-effort reflection spends reasoning tokens, which are billed as output, so its `maxOutputTokensPerAttempt` and therefore its reservation will be much larger than deliberation's.
 - Whether to replace the byte bound with a tokenizer-based count or the provider's input-token counting endpoint. That would tighten reservations by about 3×.
 - Reflection mode (sleep or milestone): same boundary, different model and prompt, owned by 1C.

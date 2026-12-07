@@ -384,12 +384,13 @@ Not created yet: `assets/` and `apps/web/src/scene/` (0B), `firmware/` (1F), `te
 | - | - | - |
 | Voxel size, height step, pivot and forward, footprint rotation, `AssetManifest` shape | 3D lead + foundation (Wave 0 review) | 0003 |
 | Renderer stack versions; WebGL2 vs WebGPU/TSL | 3D lead (0B) | 0010 |
-| Eligible OpenAI models, efforts and caps; verified prices; credit reset date and time zone; final thresholds | Jérôme (operator) | 0006, 0007 |
+| ~~Models and efforts~~: **decided**: Terra 6.2 `low` (deliberation), Sol 6.2 `high` (reflection); Terra API ID to confirm | Jérôme | 0006 |
+| Output caps per mode; verified prices; credit reset date and time zone; final thresholds; per-mode budget share | Jérôme (operator) + 1D | 0006, 0007 |
 | Tokenizer-based input estimate vs byte bound | 1C/1D | 0006 |
 | sqlc vs hand-written pgx; data retention | 1B | 0008 |
 | WebSocket library (`coder/websocket` proposed); delta coalescing rate; heartbeat interval | 1D | 0005 |
 | `supersedesCommandId` semantics for running actions | 1A | 0004 |
-| Public observer boundary (TLS, auth, redaction) | Foundation + Jérôme | 0009 |
-| Host (Mac mini / mini PC / other) | Jérôme | 0001 |
+| ~~Public observer boundary~~: **decided**: LAN-only for Genesis; public access is a future feature that needs an ADR | Jérôme | 0009 |
+| ~~Host~~: **decided**: dedicated MacBook running 24/7; open: its CPU architecture | Jérôme | 0001 |
 
 <!-- END WAVE 0A AMENDMENTS -->
