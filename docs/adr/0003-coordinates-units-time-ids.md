@@ -1,6 +1,6 @@
 # ADR 0003: Coordinates, units, time, IDs and the voxel grid (draft)
 
-**Status:** Accepted for units, time and IDs. Spatial grid values are **DRAFT pending Wave 0 cross-review with the 3D lead**. No 3D lead was reachable during Wave 0A, so every value below marked *draft* is a proposal for that review.
+**Status:** Accepted for units, time and IDs. The Wave 0B P7 decision sets the island grid extent and construction bounds. The protocol and the spatial items listed under “Open” remain in draft.
 
 ## Decision
 
@@ -12,17 +12,19 @@
 - **Asset pivot:** the bottom-center of the footprint, at ground level.
 - **Bounds:** an asset's `boundsMeters` is an `Aabb { min, max }` in pivot space at QuarterTurns 0. `dimensionsVoxels` (`VoxelExtent`) gives its integer voxel size.
 - **Cells:** `GridCoord { x, z }` are integer cell indices. Cell (0,0) has its minimum corner at `spatial.origin`. Cell centers are `origin + (x+0.5, 0, z+0.5)·cellSize`.
-- **Footprints:** `GridFootprint { width, depth }` in cells, measured before rotation. For a rotation of 1 or 3, width and depth swap. A placed object's `anchor` is its minimum-x, minimum-z occupied cell after rotation.
+- **Footprints:** `GridFootprint { width, depth }` in cells, measured before rotation. For a rotation of 1 or 3, width and depth swap. A placed object's `anchor` is its minimum-x, minimum-z occupied cell after rotation. Its authoritative pivot in x and z is `origin + (anchor + rotatedFootprint / 2) · cellSize`. Its `transform.position` gives this same centre at ground height.
 
-### Island grid values (`worlds/island/manifest.json`, *draft*)
+### Island grid values (`worlds/island/manifest.json`)
 
-| Value | Draft | Notes |
+| Field | Island value | Notes |
 | - | - | - |
 | `cellSizeMeters` | 1.0 | Navigation and construction cell. |
 | `voxelSizeMeters` | 0.0625 | 16 voxels per meter, so a 1 m cell holds 16 voxels per side. The test `invariants_test.go` requires `cellSize / voxelSize` to be an integer. |
 | `heightStepMeters` | 0.5 | Stepped terrain; 8 voxels per step. |
-| grid | 64 × 64 | Origin (−32, 0, −32): the island is centered on the world origin. |
-| placement bounds | cells (8,8)–(55,55), max height 6 m | Keeps construction off the shoreline. |
+| grid | 256 × 256 | The minimum corner is (−128, 0, −128). Each horizontal axis spans [−128, 128) m. |
+| placement bounds | cells (8,8)–(247,247) inclusive, max height 24 m | Every occupied cell must fit inside the rectangle. Buildability also requires dry, level, stair-free and path-free terrain. |
+
+The P7 migration adds 96 to each original cell anchor on both axes to preserve its world position. The cabin now occupies cells (116,136)–(119,140) and its pivot is (−10, 1, 10.5) m. The shared terrain input for checking buildability in the simulation is tracked by proposal P1.
 
 The `AssetManifest` contract (`asset-manifest.schema.json`, fixture `draft-island.json`) is also *draft*. The manifest carries `manifestVersion`, `voxelSizeMeters`, `paletteId` and a list of assets. Each asset carries:
 
@@ -73,5 +75,4 @@ IDs are lowercase, prefixed and opaque (`common.schema.json` holds the exact pat
 
 - Confirm the voxel size (1/16 m), the height step and the 1 m cell against the art slice.
 - Confirm the asset pivot and forward axis conventions in the GLB export pipeline.
-- Settle construction bounds and whether multi-cell assets rotate around their anchor or their center. Anchor is proposed above.
 - Settle whether creatures need pitch, for example on stairs. It is cosmetic, so the proposal is renderer-only.

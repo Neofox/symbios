@@ -306,7 +306,7 @@ Open decisions for the bootstrap review: exact stable renderer/library versions;
 
 This appendix records how Wave 0A made the specification above concrete, and where it deviates. The ADRs in `docs/adr/` hold the rationale. Where this appendix and the text above disagree, this appendix reflects the code. Changes to either go through an ADR.
 
-**Execution note:** §10 assigns Wave 0A to Fable 5.2. This foundation was produced in Claude Code by **Opus 5.5**. The 3D lead was not reachable, so every spatial and asset contract value is a **draft** for the Wave 0 cross-review (ADR 0003).
+**Execution note:** §10 assigns Wave 0A to Fable 5.2. This foundation was produced in Claude Code by **Opus 5.5**. Spatial and asset contracts were drafted during Wave 0A. The Wave 0B P7 decision set the island grid and construction bounds recorded in ADR 0003. The v1 protocol remains in draft.
 
 ## A.1 Repository layout as built
 
@@ -349,7 +349,7 @@ Not created yet: `assets/` and `apps/web/src/scene/` (0B), `firmware/` (1F), `te
 - **Space:** meters; right-handed, +Y up, +X east, −Z north. Yaw in radians, with 0 facing +Z (the glTF forward). `QuarterTurns` for grid placement. Asset pivot at the bottom-center of the footprint.
 - **Time and money:** integer milliseconds everywhere; money in integer microdollars.
 - **IDs:** prefixed (`wld_ ent_ cmd_ req_ rsv_ gol_ mem_ jrn_ dev_ cap_ ep_`).
-- **Draft island grid:** 1 m cells, 1/16 m voxels, 0.5 m height steps, 64×64 cells centered on the origin, placement within cells (8,8)–(55,55) up to 6 m.
+- **Island grid.** Art and simulation share 256 × 256 one-metre cells starting at (−128, 0, −128) m, with 1/16 m voxels and 0.5 m height steps. Construction footprints must fit within cells (8,8)–(247,247) inclusive and the height limit is 24 m.
 
 ## A.4 Implemented in 0A (foundation only)
 
@@ -382,7 +382,7 @@ Not created yet: `assets/` and `apps/web/src/scene/` (0B), `firmware/` (1F), `te
 
 | Decision | Owner | ADR |
 | - | - | - |
-| Voxel size, height step, pivot and forward, footprint rotation, `AssetManifest` shape | 3D lead + foundation (Wave 0 review) | 0003 |
+| Voxel size, height step, GLB pivot and forward conventions, `AssetManifest` shape | 3D lead + foundation (Wave 0 review) | 0003 |
 | Renderer stack versions; WebGL2 vs WebGPU/TSL | 3D lead (0B) | 0010 |
 | ~~Models and efforts~~: **decided**: Terra 6.2 `low` (deliberation), Sol 6.2 `high` (reflection); Terra API ID to confirm | Jérôme | 0006 |
 | Output caps per mode; verified prices; credit reset date and time zone; final thresholds; per-mode budget share | Jérôme (operator) + 1D | 0006, 0007 |

@@ -126,8 +126,9 @@ func (v ConstructionState) Valid() bool {
 	return false
 }
 
-// Construction: Grid-aligned placement. anchor is the minimum-x, minimum-z
-// occupied cell after rotation.
+// Construction: Grid-aligned placement. The anchor is the minimum-x, minimum-z
+// occupied cell after rotation. The entity transform is centred on the rotated
+// footprint at ground height.
 type Construction struct {
 	Anchor    GridCoord         `json:"anchor"`
 	Footprint GridFootprint     `json:"footprint"`

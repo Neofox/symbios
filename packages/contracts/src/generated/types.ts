@@ -995,7 +995,10 @@ export interface Growth {
 export type ConstructionState = "planned" | "building" | "complete" | "damaged";
 export const ConstructionStateValues = ["planned", "building", "complete", "damaged"] as const satisfies readonly ConstructionState[];
 
-/** Grid-aligned placement. anchor is the minimum-x, minimum-z occupied cell after rotation. */
+/**
+ * Grid-aligned placement. The anchor is the minimum-x, minimum-z occupied cell after
+ * rotation. The entity transform is centred on the rotated footprint at ground height.
+ */
 export interface Construction {
   anchor: GridCoord;
   footprint: GridFootprint;
@@ -1551,8 +1554,8 @@ export interface ClockRules {
 }
 
 /**
- * Grid conventions shared by simulation and art. Draft values pending Wave 0 review with the
- * 3D lead (docs/adr/0003).
+ * Grid coordinates and scale shared by simulation and art. The island grid and its
+ * construction bounds are recorded in ADR 0003.
  */
 export interface SpatialRules {
   /** World position of the minimum corner of cell (0, 0). */

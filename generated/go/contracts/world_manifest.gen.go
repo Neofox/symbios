@@ -39,8 +39,8 @@ type ClockRules struct {
 // SchemaName returns the contract name used for validation.
 func (ClockRules) SchemaName() string { return "ClockRules" }
 
-// SpatialRules: Grid conventions shared by simulation and art. Draft values
-// pending Wave 0 review with the 3D lead (docs/adr/0003).
+// SpatialRules: Grid coordinates and scale shared by simulation and art. The
+// island grid and its construction bounds are recorded in ADR 0003.
 type SpatialRules struct {
 	// Origin: World position of the minimum corner of cell (0, 0).
 	Origin Vec3 `json:"origin"`

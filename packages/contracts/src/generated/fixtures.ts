@@ -565,7 +565,7 @@ export const DecisionRequestFixtures: Readonly<Record<string, T.DecisionRequest>
           "position": {
             "x": -10.0,
             "y": 1.0,
-            "z": 10.0
+            "z": 10.5
           },
           "entityId": "ent_000020",
           "lastVisitedTick": 30000
@@ -827,7 +827,7 @@ export const DecisionRequestFixtures: Readonly<Record<string, T.DecisionRequest>
           "position": {
             "x": -10.0,
             "y": 1.0,
-            "z": 10.0
+            "z": 10.5
           },
           "entityId": "ent_000020",
           "lastVisitedTick": 30000
@@ -1157,7 +1157,7 @@ export const EntityFixtures: Readonly<Record<string, T.Entity>> = {
       "position": {
         "x": -10.0,
         "y": 1.0,
-        "z": 10.0
+        "z": 10.5
       },
       "yaw": 3.1415926
     },
@@ -1169,8 +1169,8 @@ export const EntityFixtures: Readonly<Record<string, T.Entity>> = {
     ],
     "construction": {
       "anchor": {
-        "x": 20,
-        "z": 40
+        "x": 116,
+        "z": 136
       },
       "footprint": {
         "width": 4,
@@ -1619,7 +1619,7 @@ export const ObservationFixtures: Readonly<Record<string, T.Observation>> = {
         "position": {
           "x": -10.0,
           "y": 1.0,
-          "z": 10.0
+          "z": 10.5
         },
         "entityId": "ent_000020",
         "lastVisitedTick": 30000
@@ -1835,13 +1835,13 @@ export const WorldManifestFixtures: Readonly<Record<string, T.WorldManifest>> = 
     },
     "spatial": {
       "origin": {
-        "x": -32,
+        "x": -128,
         "y": 0,
-        "z": -32
+        "z": -128
       },
       "cellSizeMeters": 1,
-      "gridWidth": 64,
-      "gridDepth": 64,
+      "gridWidth": 256,
+      "gridDepth": 256,
       "voxelSizeMeters": 0.0625,
       "heightStepMeters": 0.5
     },
@@ -1851,10 +1851,10 @@ export const WorldManifestFixtures: Readonly<Record<string, T.WorldManifest>> = 
         "z": 8
       },
       "max": {
-        "x": 55,
-        "z": 55
+        "x": 247,
+        "z": 247
       },
-      "maxHeightMeters": 6
+      "maxHeightMeters": 24
     },
     "perception": {
       "visionRangeMeters": 18,
@@ -2141,7 +2141,7 @@ export const WorldSnapshotFixtures: Readonly<Record<string, T.WorldSnapshot>> = 
           "position": {
             "x": -10.0,
             "y": 1.0,
-            "z": 10.0
+            "z": 10.5
           },
           "yaw": 3.1415926
         },
@@ -2153,8 +2153,8 @@ export const WorldSnapshotFixtures: Readonly<Record<string, T.WorldSnapshot>> = 
         ],
         "construction": {
           "anchor": {
-            "x": 20,
-            "z": 40
+            "x": 116,
+            "z": 136
           },
           "footprint": {
             "width": 4,
@@ -2396,7 +2396,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
               "position": {
                 "x": -10.0,
                 "y": 1.0,
-                "z": 10.0
+                "z": 10.5
               },
               "yaw": 3.1415926
             },
@@ -2408,8 +2408,8 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
             ],
             "construction": {
               "anchor": {
-                "x": 20,
-                "z": 40
+                "x": 116,
+                "z": 136
               },
               "footprint": {
                 "width": 4,
@@ -2692,7 +2692,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
               "position": {
                 "x": -10.0,
                 "y": 1.0,
-                "z": 10.0
+                "z": 10.5
               },
               "yaw": 3.1415926
             },
@@ -2704,8 +2704,8 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
             ],
             "construction": {
               "anchor": {
-                "x": 20,
-                "z": 40
+                "x": 116,
+                "z": 136
               },
               "footprint": {
                 "width": 4,
@@ -3171,7 +3171,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
               "position": {
                 "x": -10.0,
                 "y": 1.0,
-                "z": 10.0
+                "z": 10.5
               },
               "yaw": 3.1415926
             },
@@ -3183,8 +3183,8 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
             ],
             "construction": {
               "anchor": {
-                "x": 20,
-                "z": 40
+                "x": 116,
+                "z": 136
               },
               "footprint": {
                 "width": 4,

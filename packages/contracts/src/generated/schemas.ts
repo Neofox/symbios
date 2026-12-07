@@ -3072,7 +3072,7 @@ export const schemaDocuments: Readonly<Record<string, object>> = {
       },
       "Construction": {
         "title": "Construction",
-        "description": "Grid-aligned placement. anchor is the minimum-x, minimum-z occupied cell after rotation.",
+        "description": "Grid-aligned placement. The anchor is the minimum-x, minimum-z occupied cell after rotation. The entity transform is centred on the rotated footprint at ground height.",
         "type": "object",
         "additionalProperties": false,
         "required": [
@@ -4812,7 +4812,7 @@ export const schemaDocuments: Readonly<Record<string, object>> = {
       },
       "SpatialRules": {
         "title": "SpatialRules",
-        "description": "Grid conventions shared by simulation and art. Draft values pending Wave 0 review with the 3D lead (docs/adr/0003).",
+        "description": "Grid coordinates and scale shared by simulation and art. The island grid and its construction bounds are recorded in ADR 0003.",
         "type": "object",
         "additionalProperties": false,
         "required": [
