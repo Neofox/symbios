@@ -33,18 +33,15 @@ browser ──HTTP/WS──▶ Go runtime ──HTTP──▶ mind ──▶ Ope
 
 ## Decided (operator, 2026-12-07): host
 
-The runtime, mind and Postgres run 24/7 on a dedicated MacBook (not the development machine), reachable on the LAN only (ADR 0009). Consequences for Wave 2 (integration):
+The runtime, mind and Postgres run 24/7 on a dedicated **MacBook Pro M2** (Apple Silicon, darwin/arm64; not the development machine), reachable on the LAN only (ADR 0009). Consequences for Wave 2 (integration):
 
-- **Sleep:** a sleeping Mac stops the tick loop. The world then resumes where it stopped and does not catch up (ADR 0004), so the host must not sleep:
-  - keep it on power;
-  - `sudo pmset -c sleep 0 disksleep 0`, or run the services under `caffeinate -s`;
-  - lid-closed operation needs an external display, or `pmset disablesleep 1`.
+- **Sleep:** a sleeping Mac stops the tick loop. The world then resumes where it stopped and does not catch up (ADR 0004), so the host must not sleep. **Sleep is already disabled on the host** (operator, 2026-12-07). Wave 2 should keep it on power and add a health check that alerts if ticks stall.
 - **Supervision:** launchd `LaunchAgents` (or `LaunchDaemons`) for runtime, mind and Postgres, with restart on crash. On restart the runtime resumes from its last checkpoint (1B), and the single-writer lock prevents duplicates.
 - **Postgres:** run it natively (Homebrew `postgresql@18`) rather than in Docker Desktop, to avoid a VM that must also stay awake. Compose remains for development.
 - **LAN bind:** set `SYMBIOS_ADDR` to the LAN interface, which requires `SYMBIOS_ADMIN_TOKEN` (`api.CheckBind`).
-- **Determinism:** replay is guaranteed per binary and architecture (ADR 0004). If the host is Apple Silicon (darwin/arm64, like the development machine), recorded runs replay on the development machine. If it is an Intel Mac, they do not, bit for bit.
+- **Determinism:** replay is guaranteed per binary and architecture (ADR 0004). The host and the development machine are both darwin/arm64, so recorded runs from the host replay on the development machine when built with the same toolchain.
 - **Backups:** `pg_dump` on a schedule to another disk. Sizing is in 1B's retention decision.
 
 ## Open
 
-- Host CPU architecture (see Determinism above) and the macOS version to target.
+- The macOS version to target (the host's version becomes the minimum).

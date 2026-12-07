@@ -391,6 +391,6 @@ Not created yet: `assets/` and `apps/web/src/scene/` (0B), `firmware/` (1F), `te
 | WebSocket library (`coder/websocket` proposed); delta coalescing rate; heartbeat interval | 1D | 0005 |
 | `supersedesCommandId` semantics for running actions | 1A | 0004 |
 | ~~Public observer boundary~~: **decided**: LAN-only for Genesis; public access is a future feature that needs an ADR | Jérôme | 0009 |
-| ~~Host~~: **decided**: dedicated MacBook running 24/7; open: its CPU architecture | Jérôme | 0001 |
+| ~~Host~~: **decided**: dedicated MacBook Pro M2 (darwin/arm64) running 24/7, sleep disabled | Jérôme | 0001 |
 
 <!-- END WAVE 0A AMENDMENTS -->

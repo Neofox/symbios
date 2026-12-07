@@ -85,4 +85,4 @@ Dependencies:
 
 ### Wave 2 (integration): `tests/integration/**`, `infra/compose.yaml`, `infra/postgres/**`, `scripts/**`
 
-Compose for the full stack, security review, recovery tests, and the §11 acceptance criteria. Host setup on the dedicated MacBook (ADR 0001): launchd services, sleep prevention, native Postgres, LAN bind with an admin token, and scheduled `pg_dump`.
+Compose for the full stack, security review, recovery tests, and the §11 acceptance criteria. Host setup on the dedicated MacBook Pro M2 (ADR 0001; sleep is already disabled): launchd services, a stalled-tick alert, native Postgres, LAN bind with an admin token, and scheduled `pg_dump`.
