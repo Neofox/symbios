@@ -118,6 +118,50 @@
       }
     },
     {
+      "assetId": "deco.fern",
+      "version": 1,
+      "category": "flora",
+      "source": {
+        "path": "assets/source/biomes/deco.fern.asset.ts",
+        "format": "procedural"
+      },
+      "runtime": {
+        "path": "assets/runtime/biomes/deco.fern.glb",
+        "sizeBytes": 18856,
+        "triangles": 380
+      },
+      "dimensionsVoxels": {
+        "x": 11,
+        "y": 8,
+        "z": 13
+      },
+      "boundsMeters": {
+        "min": {
+          "x": -0.3125,
+          "y": 0,
+          "z": -0.375
+        },
+        "max": {
+          "x": 0.375,
+          "y": 0.5,
+          "z": 0.4375
+        }
+      },
+      "footprint": {
+        "width": 1,
+        "depth": 1
+      },
+      "blocksNavigation": false,
+      "animationClips": [],
+      "attachmentPoints": [],
+      "provenance": {
+        "author": "symbios-3d-lead",
+        "tool": "symbios-voxel-pipeline",
+        "license": "LicenseRef-Symbios-Original",
+        "notes": "Forest-floor fern clump, about 0.5 m."
+      }
+    },
+    {
       "assetId": "deco.flower_blue",
       "version": 1,
       "category": "flora",
@@ -290,6 +334,50 @@
       }
     },
     {
+      "assetId": "deco.glowcap",
+      "version": 1,
+      "category": "flora",
+      "source": {
+        "path": "assets/source/biomes/deco.glowcap.asset.ts",
+        "format": "procedural"
+      },
+      "runtime": {
+        "path": "assets/runtime/biomes/deco.glowcap.glb",
+        "sizeBytes": 10576,
+        "triangles": 200
+      },
+      "dimensionsVoxels": {
+        "x": 6,
+        "y": 5,
+        "z": 6
+      },
+      "boundsMeters": {
+        "min": {
+          "x": -0.1875,
+          "y": 0,
+          "z": -0.1875
+        },
+        "max": {
+          "x": 0.1875,
+          "y": 0.3125,
+          "z": 0.1875
+        }
+      },
+      "footprint": {
+        "width": 1,
+        "depth": 1
+      },
+      "blocksNavigation": false,
+      "animationClips": [],
+      "attachmentPoints": [],
+      "provenance": {
+        "author": "symbios-3d-lead",
+        "tool": "symbios-voxel-pipeline",
+        "license": "LicenseRef-Symbios-Original",
+        "notes": "Cluster of small glowing mushrooms, about 0.3 m (mushroom glade)."
+      }
+    },
+    {
       "assetId": "deco.mushroom",
       "version": 1,
       "category": "flora",
@@ -373,6 +461,50 @@
         "author": "symbios-3d-lead",
         "tool": "symbios-voxel-pipeline",
         "license": "LicenseRef-Symbios-Original"
+      }
+    },
+    {
+      "assetId": "deco.reeds",
+      "version": 1,
+      "category": "flora",
+      "source": {
+        "path": "assets/source/coast/deco.reeds.asset.ts",
+        "format": "procedural"
+      },
+      "runtime": {
+        "path": "assets/runtime/coast/deco.reeds.glb",
+        "sizeBytes": 18304,
+        "triangles": 368
+      },
+      "dimensionsVoxels": {
+        "x": 11,
+        "y": 14,
+        "z": 11
+      },
+      "boundsMeters": {
+        "min": {
+          "x": -0.3125,
+          "y": 0,
+          "z": -0.25
+        },
+        "max": {
+          "x": 0.375,
+          "y": 0.875,
+          "z": 0.4375
+        }
+      },
+      "footprint": {
+        "width": 1,
+        "depth": 1
+      },
+      "blocksNavigation": false,
+      "animationClips": [],
+      "attachmentPoints": [],
+      "provenance": {
+        "author": "symbios-3d-lead",
+        "tool": "symbios-voxel-pipeline",
+        "license": "LicenseRef-Symbios-Original",
+        "notes": "Marsh reed clump with cattails (shore and marsh scatter)."
       }
     },
     {
@@ -505,6 +637,50 @@
       }
     },
     {
+      "assetId": "flora.apple_tree",
+      "version": 1,
+      "category": "flora",
+      "source": {
+        "path": "assets/source/biomes/flora.apple_tree.asset.ts",
+        "format": "procedural"
+      },
+      "runtime": {
+        "path": "assets/runtime/biomes/flora.apple_tree.glb",
+        "sizeBytes": 456436,
+        "triangles": 5780
+      },
+      "dimensionsVoxels": {
+        "x": 51,
+        "y": 59,
+        "z": 48
+      },
+      "boundsMeters": {
+        "min": {
+          "x": -1.5,
+          "y": -0.1875,
+          "z": -1.5
+        },
+        "max": {
+          "x": 1.6875,
+          "y": 3.5,
+          "z": 1.5
+        }
+      },
+      "footprint": {
+        "width": 1,
+        "depth": 1
+      },
+      "blocksNavigation": true,
+      "animationClips": [],
+      "attachmentPoints": [],
+      "provenance": {
+        "author": "symbios-3d-lead",
+        "tool": "symbios-voxel-pipeline",
+        "license": "LicenseRef-Symbios-Original",
+        "notes": "Orchard apple tree with fruit and a few blossoms, about 3.5 m."
+      }
+    },
+    {
       "assetId": "flora.berry_bush",
       "version": 1,
       "category": "flora",
@@ -548,6 +724,94 @@
       }
     },
     {
+      "assetId": "flora.birch",
+      "version": 1,
+      "category": "flora",
+      "source": {
+        "path": "assets/source/biomes/flora.birch.asset.ts",
+        "format": "procedural"
+      },
+      "runtime": {
+        "path": "assets/runtime/biomes/flora.birch.glb",
+        "sizeBytes": 482564,
+        "triangles": 6086
+      },
+      "dimensionsVoxels": {
+        "x": 36,
+        "y": 99,
+        "z": 36
+      },
+      "boundsMeters": {
+        "min": {
+          "x": -1.125,
+          "y": -0.1875,
+          "z": -1.125
+        },
+        "max": {
+          "x": 1.125,
+          "y": 6,
+          "z": 1.125
+        }
+      },
+      "footprint": {
+        "width": 1,
+        "depth": 1
+      },
+      "blocksNavigation": true,
+      "animationClips": [],
+      "attachmentPoints": [],
+      "provenance": {
+        "author": "symbios-3d-lead",
+        "tool": "symbios-voxel-pipeline",
+        "license": "LicenseRef-Symbios-Original",
+        "notes": "Autumn birch, about 6 m (south-west birch wood)."
+      }
+    },
+    {
+      "assetId": "flora.birch.small",
+      "version": 1,
+      "category": "flora",
+      "source": {
+        "path": "assets/source/biomes/flora.birch.small.asset.ts",
+        "format": "procedural"
+      },
+      "runtime": {
+        "path": "assets/runtime/biomes/flora.birch.small.glb",
+        "sizeBytes": 174152,
+        "triangles": 2104
+      },
+      "dimensionsVoxels": {
+        "x": 21,
+        "y": 54,
+        "z": 24
+      },
+      "boundsMeters": {
+        "min": {
+          "x": -0.5625,
+          "y": -0.1875,
+          "z": -0.75
+        },
+        "max": {
+          "x": 0.75,
+          "y": 3.1875,
+          "z": 0.75
+        }
+      },
+      "footprint": {
+        "width": 1,
+        "depth": 1
+      },
+      "blocksNavigation": true,
+      "animationClips": [],
+      "attachmentPoints": [],
+      "provenance": {
+        "author": "symbios-3d-lead",
+        "tool": "symbios-voxel-pipeline",
+        "license": "LicenseRef-Symbios-Original",
+        "notes": "Young autumn birch, about 3.3 m (south-west birch wood)."
+      }
+    },
+    {
       "assetId": "flora.carrot",
       "version": 1,
       "category": "flora",
@@ -588,6 +852,94 @@
         "author": "symbios-3d-lead",
         "tool": "symbios-voxel-pipeline",
         "license": "LicenseRef-Symbios-Original"
+      }
+    },
+    {
+      "assetId": "flora.giant_mushroom",
+      "version": 1,
+      "category": "flora",
+      "source": {
+        "path": "assets/source/biomes/flora.giant_mushroom.asset.ts",
+        "format": "procedural"
+      },
+      "runtime": {
+        "path": "assets/runtime/biomes/flora.giant_mushroom.glb",
+        "sizeBytes": 529820,
+        "triangles": 7046
+      },
+      "dimensionsVoxels": {
+        "x": 46,
+        "y": 67,
+        "z": 46
+      },
+      "boundsMeters": {
+        "min": {
+          "x": -1.4375,
+          "y": -0.1875,
+          "z": -1.4375
+        },
+        "max": {
+          "x": 1.4375,
+          "y": 4,
+          "z": 1.4375
+        }
+      },
+      "footprint": {
+        "width": 2,
+        "depth": 2
+      },
+      "blocksNavigation": true,
+      "animationClips": [],
+      "attachmentPoints": [],
+      "provenance": {
+        "author": "symbios-3d-lead",
+        "tool": "symbios-voxel-pipeline",
+        "license": "LicenseRef-Symbios-Original",
+        "notes": "Giant mushroom, landmark of the glowing mushroom glade (POI: mushroom_glade)."
+      }
+    },
+    {
+      "assetId": "flora.maple",
+      "version": 1,
+      "category": "flora",
+      "source": {
+        "path": "assets/source/biomes/flora.maple.asset.ts",
+        "format": "procedural"
+      },
+      "runtime": {
+        "path": "assets/runtime/biomes/flora.maple.glb",
+        "sizeBytes": 602816,
+        "triangles": 7072
+      },
+      "dimensionsVoxels": {
+        "x": 56,
+        "y": 91,
+        "z": 60
+      },
+      "boundsMeters": {
+        "min": {
+          "x": -1.75,
+          "y": -0.1875,
+          "z": -1.75
+        },
+        "max": {
+          "x": 1.75,
+          "y": 5.5,
+          "z": 2
+        }
+      },
+      "footprint": {
+        "width": 1,
+        "depth": 1
+      },
+      "blocksNavigation": true,
+      "animationClips": [],
+      "attachmentPoints": [],
+      "provenance": {
+        "author": "symbios-3d-lead",
+        "tool": "symbios-voxel-pipeline",
+        "license": "LicenseRef-Symbios-Original",
+        "notes": "Autumn maple, about 5.5 m."
       }
     },
     {
@@ -940,6 +1292,50 @@
       }
     },
     {
+      "assetId": "prop.beehive_tree",
+      "version": 1,
+      "category": "prop",
+      "source": {
+        "path": "assets/source/biomes/prop.beehive_tree.asset.ts",
+        "format": "procedural"
+      },
+      "runtime": {
+        "path": "assets/runtime/biomes/prop.beehive_tree.glb",
+        "sizeBytes": 946284,
+        "triangles": 11694
+      },
+      "dimensionsVoxels": {
+        "x": 68,
+        "y": 99,
+        "z": 60
+      },
+      "boundsMeters": {
+        "min": {
+          "x": -2.25,
+          "y": -0.1875,
+          "z": -2
+        },
+        "max": {
+          "x": 2,
+          "y": 6,
+          "z": 1.75
+        }
+      },
+      "footprint": {
+        "width": 2,
+        "depth": 2
+      },
+      "blocksNavigation": true,
+      "animationClips": [],
+      "attachmentPoints": [],
+      "provenance": {
+        "author": "symbios-3d-lead",
+        "tool": "symbios-voxel-pipeline",
+        "license": "LicenseRef-Symbios-Original",
+        "notes": "Old hollow tree with a wild hive, landmark of the wildflower meadow (POI: beehive_meadow)."
+      }
+    },
+    {
       "assetId": "prop.boulder",
       "version": 1,
       "category": "prop",
@@ -1072,6 +1468,94 @@
       }
     },
     {
+      "assetId": "prop.cave_mouth",
+      "version": 1,
+      "category": "prop",
+      "source": {
+        "path": "assets/source/resources/prop.cave_mouth.asset.ts",
+        "format": "procedural"
+      },
+      "runtime": {
+        "path": "assets/runtime/resources/prop.cave_mouth.glb",
+        "sizeBytes": 551044,
+        "triangles": 6516
+      },
+      "dimensionsVoxels": {
+        "x": 80,
+        "y": 68,
+        "z": 32
+      },
+      "boundsMeters": {
+        "min": {
+          "x": -2.5,
+          "y": -0.25,
+          "z": -1
+        },
+        "max": {
+          "x": 2.5,
+          "y": 4,
+          "z": 1
+        }
+      },
+      "footprint": {
+        "width": 5,
+        "depth": 2
+      },
+      "blocksNavigation": true,
+      "animationClips": [],
+      "attachmentPoints": [],
+      "provenance": {
+        "author": "symbios-3d-lead",
+        "tool": "symbios-voxel-pipeline",
+        "license": "LicenseRef-Symbios-Original",
+        "notes": "Cave entrance facade for the cliff base (POI: cave mouth); flat back sits flush against the cliff."
+      }
+    },
+    {
+      "assetId": "prop.clay_mound",
+      "version": 1,
+      "category": "prop",
+      "source": {
+        "path": "assets/source/resources/prop.clay_mound.asset.ts",
+        "format": "procedural"
+      },
+      "runtime": {
+        "path": "assets/runtime/resources/prop.clay_mound.glb",
+        "sizeBytes": 171612,
+        "triangles": 2390
+      },
+      "dimensionsVoxels": {
+        "x": 31,
+        "y": 25,
+        "z": 32
+      },
+      "boundsMeters": {
+        "min": {
+          "x": -1,
+          "y": -0.25,
+          "z": -1
+        },
+        "max": {
+          "x": 0.9375,
+          "y": 1.3125,
+          "z": 1
+        }
+      },
+      "footprint": {
+        "width": 2,
+        "depth": 2
+      },
+      "blocksNavigation": true,
+      "animationClips": [],
+      "attachmentPoints": [],
+      "provenance": {
+        "author": "symbios-3d-lead",
+        "tool": "symbios-voxel-pipeline",
+        "license": "LicenseRef-Symbios-Original",
+        "notes": "Clay pit: dug wet clay heap and drying bricks (clay resource node)."
+      }
+    },
+    {
       "assetId": "prop.crate_stack",
       "version": 1,
       "category": "prop",
@@ -1112,6 +1596,94 @@
         "author": "symbios-3d-lead",
         "tool": "symbios-voxel-pipeline",
         "license": "LicenseRef-Symbios-Original"
+      }
+    },
+    {
+      "assetId": "prop.crystal_cluster",
+      "version": 1,
+      "category": "prop",
+      "source": {
+        "path": "assets/source/resources/prop.crystal_cluster.asset.ts",
+        "format": "procedural"
+      },
+      "runtime": {
+        "path": "assets/runtime/resources/prop.crystal_cluster.glb",
+        "sizeBytes": 121680,
+        "triangles": 1822
+      },
+      "dimensionsVoxels": {
+        "x": 16,
+        "y": 22,
+        "z": 16
+      },
+      "boundsMeters": {
+        "min": {
+          "x": -0.5,
+          "y": -0.25,
+          "z": -0.5
+        },
+        "max": {
+          "x": 0.5,
+          "y": 1.125,
+          "z": 0.5
+        }
+      },
+      "footprint": {
+        "width": 1,
+        "depth": 1
+      },
+      "blocksNavigation": true,
+      "animationClips": [],
+      "attachmentPoints": [],
+      "provenance": {
+        "author": "symbios-3d-lead",
+        "tool": "symbios-voxel-pipeline",
+        "license": "LicenseRef-Symbios-Original",
+        "notes": "Glowing crystal cluster on rock (cave mouth resource node; emissive at night)."
+      }
+    },
+    {
+      "assetId": "prop.driftwood",
+      "version": 1,
+      "category": "prop",
+      "source": {
+        "path": "assets/source/coast/prop.driftwood.asset.ts",
+        "format": "procedural"
+      },
+      "runtime": {
+        "path": "assets/runtime/coast/prop.driftwood.glb",
+        "sizeBytes": 139864,
+        "triangles": 1944
+      },
+      "dimensionsVoxels": {
+        "x": 46,
+        "y": 18,
+        "z": 15
+      },
+      "boundsMeters": {
+        "min": {
+          "x": -1.5,
+          "y": -0.125,
+          "z": -0.5
+        },
+        "max": {
+          "x": 1.375,
+          "y": 1,
+          "z": 0.4375
+        }
+      },
+      "footprint": {
+        "width": 3,
+        "depth": 1
+      },
+      "blocksNavigation": true,
+      "animationClips": [],
+      "attachmentPoints": [],
+      "provenance": {
+        "author": "symbios-3d-lead",
+        "tool": "symbios-voxel-pipeline",
+        "license": "LicenseRef-Symbios-Original",
+        "notes": "Bleached driftwood log with a root crown (beach dressing / wood source)."
       }
     },
     {
@@ -1198,6 +1770,270 @@
         "author": "symbios-3d-lead",
         "tool": "symbios-voxel-pipeline",
         "license": "LicenseRef-Symbios-Original"
+      }
+    },
+    {
+      "assetId": "prop.ore_vein",
+      "version": 1,
+      "category": "prop",
+      "source": {
+        "path": "assets/source/resources/prop.ore_vein.asset.ts",
+        "format": "procedural"
+      },
+      "runtime": {
+        "path": "assets/runtime/resources/prop.ore_vein.glb",
+        "sizeBytes": 284336,
+        "triangles": 3990
+      },
+      "dimensionsVoxels": {
+        "x": 32,
+        "y": 30,
+        "z": 29
+      },
+      "boundsMeters": {
+        "min": {
+          "x": -1,
+          "y": -0.25,
+          "z": -0.875
+        },
+        "max": {
+          "x": 1,
+          "y": 1.625,
+          "z": 0.9375
+        }
+      },
+      "footprint": {
+        "width": 2,
+        "depth": 2
+      },
+      "blocksNavigation": true,
+      "animationClips": [],
+      "attachmentPoints": [],
+      "provenance": {
+        "author": "symbios-3d-lead",
+        "tool": "symbios-voxel-pipeline",
+        "license": "LicenseRef-Symbios-Original",
+        "notes": "Quarry ore outcrop: copper seam (verdigris), iron vein, gold flecks (resource node)."
+      }
+    },
+    {
+      "assetId": "prop.quarry_blocks",
+      "version": 1,
+      "category": "prop",
+      "source": {
+        "path": "assets/source/resources/prop.quarry_blocks.asset.ts",
+        "format": "procedural"
+      },
+      "runtime": {
+        "path": "assets/runtime/resources/prop.quarry_blocks.glb",
+        "sizeBytes": 130776,
+        "triangles": 1796
+      },
+      "dimensionsVoxels": {
+        "x": 31,
+        "y": 24,
+        "z": 29
+      },
+      "boundsMeters": {
+        "min": {
+          "x": -0.9375,
+          "y": -0.0625,
+          "z": -0.9375
+        },
+        "max": {
+          "x": 1,
+          "y": 1.4375,
+          "z": 0.875
+        }
+      },
+      "footprint": {
+        "width": 2,
+        "depth": 2
+      },
+      "blocksNavigation": true,
+      "animationClips": [],
+      "attachmentPoints": [],
+      "provenance": {
+        "author": "symbios-3d-lead",
+        "tool": "symbios-voxel-pipeline",
+        "license": "LicenseRef-Symbios-Original",
+        "notes": "Stack of cut quarry blocks with an iron wedge and a pick (quarry resource node)."
+      }
+    },
+    {
+      "assetId": "prop.ruin_wall",
+      "version": 1,
+      "category": "prop",
+      "source": {
+        "path": "assets/source/ruins/prop.ruin_wall.asset.ts",
+        "format": "procedural"
+      },
+      "runtime": {
+        "path": "assets/runtime/ruins/prop.ruin_wall.glb",
+        "sizeBytes": 170876,
+        "triangles": 2364
+      },
+      "dimensionsVoxels": {
+        "x": 48,
+        "y": 28,
+        "z": 16
+      },
+      "boundsMeters": {
+        "min": {
+          "x": -1.5,
+          "y": -0.125,
+          "z": -0.5
+        },
+        "max": {
+          "x": 1.5,
+          "y": 1.625,
+          "z": 0.5
+        }
+      },
+      "footprint": {
+        "width": 3,
+        "depth": 1
+      },
+      "blocksNavigation": true,
+      "animationClips": [],
+      "attachmentPoints": [],
+      "provenance": {
+        "author": "symbios-3d-lead",
+        "tool": "symbios-voxel-pipeline",
+        "license": "LicenseRef-Symbios-Original",
+        "notes": "Broken field wall for the upland ruins: 3 m long, 0.5 m thick, stepped top 0.6–1.6 m, fallen blocks at its foot."
+      }
+    },
+    {
+      "assetId": "prop.ruined_arch",
+      "version": 1,
+      "category": "prop",
+      "source": {
+        "path": "assets/source/ruins/prop.ruined_arch.asset.ts",
+        "format": "procedural"
+      },
+      "runtime": {
+        "path": "assets/runtime/ruins/prop.ruined_arch.glb",
+        "sizeBytes": 543684,
+        "triangles": 7506
+      },
+      "dimensionsVoxels": {
+        "x": 85,
+        "y": 76,
+        "z": 31
+      },
+      "boundsMeters": {
+        "min": {
+          "x": -2.8125,
+          "y": -0.125,
+          "z": -0.9375
+        },
+        "max": {
+          "x": 2.5,
+          "y": 4.625,
+          "z": 1
+        }
+      },
+      "footprint": {
+        "width": 6,
+        "depth": 2
+      },
+      "blocksNavigation": false,
+      "animationClips": [],
+      "attachmentPoints": [],
+      "provenance": {
+        "author": "symbios-3d-lead",
+        "tool": "symbios-voxel-pipeline",
+        "license": "LicenseRef-Symbios-Original",
+        "notes": "Free-standing mossy arch on the sea-cliff headland, about 4.5 m tall with a 2.5 × 3.75 m opening; spiral glyph on the keystone. blocksNavigation is false on purpose: creatures walk under the arch through the opening."
+      }
+    },
+    {
+      "assetId": "prop.sea_stack",
+      "version": 1,
+      "category": "prop",
+      "source": {
+        "path": "assets/source/coast/prop.sea_stack.asset.ts",
+        "format": "procedural"
+      },
+      "runtime": {
+        "path": "assets/runtime/coast/prop.sea_stack.glb",
+        "sizeBytes": 688872,
+        "triangles": 7656
+      },
+      "dimensionsVoxels": {
+        "x": 45,
+        "y": 152,
+        "z": 45
+      },
+      "boundsMeters": {
+        "min": {
+          "x": -1.5,
+          "y": -1.5,
+          "z": -1.5
+        },
+        "max": {
+          "x": 1.3125,
+          "y": 8,
+          "z": 1.3125
+        }
+      },
+      "footprint": {
+        "width": 3,
+        "depth": 3
+      },
+      "blocksNavigation": true,
+      "animationClips": [],
+      "attachmentPoints": [],
+      "provenance": {
+        "author": "symbios-3d-lead",
+        "tool": "symbios-voxel-pipeline",
+        "license": "LicenseRef-Symbios-Original",
+        "notes": "Basalt sea stack (coast POI). Foot reaches 1.5 m below the pivot to the sea floor; wet band, barnacles and seaweed below about y = +0.75 m."
+      }
+    },
+    {
+      "assetId": "prop.shipwreck",
+      "version": 1,
+      "category": "prop",
+      "source": {
+        "path": "assets/source/ruins/prop.shipwreck.asset.ts",
+        "format": "procedural"
+      },
+      "runtime": {
+        "path": "assets/runtime/ruins/prop.shipwreck.glb",
+        "sizeBytes": 1444112,
+        "triangles": 19244
+      },
+      "dimensionsVoxels": {
+        "x": 132,
+        "y": 44,
+        "z": 63
+      },
+      "boundsMeters": {
+        "min": {
+          "x": -4.125,
+          "y": -0.125,
+          "z": -1.9375
+        },
+        "max": {
+          "x": 4.125,
+          "y": 2.625,
+          "z": 2
+        }
+      },
+      "footprint": {
+        "width": 9,
+        "depth": 4
+      },
+      "blocksNavigation": true,
+      "animationClips": [],
+      "attachmentPoints": [],
+      "provenance": {
+        "author": "symbios-3d-lead",
+        "tool": "symbios-voxel-pipeline",
+        "license": "LicenseRef-Symbios-Original",
+        "notes": "Beach wreck: 8.25 m hull lying over (heeled 40°) and half sunk in the sand, ribs standing free on the port side aft, snapped mast with a torn sail, rope, barnacles and seaweed. Includes a sand drift (sand.*) around and inside the hull."
       }
     },
     {
@@ -1288,6 +2124,94 @@
       }
     },
     {
+      "assetId": "prop.standing_stone.fallen",
+      "version": 1,
+      "category": "prop",
+      "source": {
+        "path": "assets/source/ruins/prop.standing_stone.fallen.asset.ts",
+        "format": "procedural"
+      },
+      "runtime": {
+        "path": "assets/runtime/ruins/prop.standing_stone.fallen.glb",
+        "sizeBytes": 154612,
+        "triangles": 2312
+      },
+      "dimensionsVoxels": {
+        "x": 47,
+        "y": 12,
+        "z": 15
+      },
+      "boundsMeters": {
+        "min": {
+          "x": -1.5,
+          "y": -0.125,
+          "z": -0.5
+        },
+        "max": {
+          "x": 1.4375,
+          "y": 0.625,
+          "z": 0.4375
+        }
+      },
+      "footprint": {
+        "width": 3,
+        "depth": 1
+      },
+      "blocksNavigation": true,
+      "animationClips": [],
+      "attachmentPoints": [],
+      "provenance": {
+        "author": "symbios-3d-lead",
+        "tool": "symbios-voxel-pipeline",
+        "license": "LicenseRef-Symbios-Original",
+        "notes": "Toppled stone-circle monolith (built with standingStone), broken in two and half sunk; the spiral glyph faces up on the upper piece."
+      }
+    },
+    {
+      "assetId": "prop.stone_altar",
+      "version": 1,
+      "category": "prop",
+      "source": {
+        "path": "assets/source/ruins/prop.stone_altar.asset.ts",
+        "format": "procedural"
+      },
+      "runtime": {
+        "path": "assets/runtime/ruins/prop.stone_altar.glb",
+        "sizeBytes": 153128,
+        "triangles": 2166
+      },
+      "dimensionsVoxels": {
+        "x": 32,
+        "y": 17,
+        "z": 16
+      },
+      "boundsMeters": {
+        "min": {
+          "x": -1,
+          "y": -0.125,
+          "z": -0.5
+        },
+        "max": {
+          "x": 1,
+          "y": 0.9375,
+          "z": 0.5
+        }
+      },
+      "footprint": {
+        "width": 2,
+        "depth": 1
+      },
+      "blocksNavigation": true,
+      "animationClips": [],
+      "attachmentPoints": [],
+      "provenance": {
+        "author": "symbios-3d-lead",
+        "tool": "symbios-voxel-pipeline",
+        "license": "LicenseRef-Symbios-Original",
+        "notes": "Table dolmen at the centre of the stone circle (POI: stone_circle): capstone on two uprights, spiral glyph on top (rune.dim, rune.glow accents)."
+      }
+    },
+    {
       "assetId": "prop.stump_seat",
       "version": 1,
       "category": "prop",
@@ -1328,6 +2252,50 @@
         "author": "symbios-3d-lead",
         "tool": "symbios-voxel-pipeline",
         "license": "LicenseRef-Symbios-Original"
+      }
+    },
+    {
+      "assetId": "prop.watchtower_ruin",
+      "version": 1,
+      "category": "prop",
+      "source": {
+        "path": "assets/source/ruins/prop.watchtower_ruin.asset.ts",
+        "format": "procedural"
+      },
+      "runtime": {
+        "path": "assets/runtime/ruins/prop.watchtower_ruin.glb",
+        "sizeBytes": 1411640,
+        "triangles": 18720
+      },
+      "dimensionsVoxels": {
+        "x": 68,
+        "y": 114,
+        "z": 78
+      },
+      "boundsMeters": {
+        "min": {
+          "x": -2.125,
+          "y": -0.125,
+          "z": -2.4375
+        },
+        "max": {
+          "x": 2.125,
+          "y": 7,
+          "z": 2.4375
+        }
+      },
+      "footprint": {
+        "width": 5,
+        "depth": 5
+      },
+      "blocksNavigation": true,
+      "animationClips": [],
+      "attachmentPoints": [],
+      "provenance": {
+        "author": "symbios-3d-lead",
+        "tool": "symbios-voxel-pipeline",
+        "license": "LicenseRef-Symbios-Original",
+        "notes": "Ruined mountain watchtower: 4 × 3.75 m, 7 m at its highest corner, collapsed south side and rubble slope inside the 5 × 5 footprint; hollow inside."
       }
     },
     {

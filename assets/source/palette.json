@@ -218,6 +218,10 @@
 
     { "name": "seaweed", "hex": "#3f6b4a", "sway": 0.5 },
 
-    { "name": "debug.magenta", "hex": "#ff00ff" }
+    { "name": "debug.magenta", "hex": "#ff00ff" },
+
+    { "name": "glade.moss", "hex": "#3f7258" },
+    { "name": "glade.moss_dark", "hex": "#2f5a47" },
+    { "name": "glade.lichen", "hex": "#8fb7a0" }
   ]
 }
