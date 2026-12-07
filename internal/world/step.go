@@ -52,6 +52,7 @@ func (s *State) Step(systems []System) StepOutput {
 // checkpoint is the serialized form of State. Version it when the shape changes.
 type checkpoint struct {
 	Version       int                  `json:"version"`
+	Moves         []activeMove         `json:"moves,omitempty"`
 	TerrainBundle string               `json:"terrainBundle,omitzero"`
 	WorldID       contracts.WorldID    `json:"worldId"`
 	Seed          uint64               `json:"seed"`
@@ -64,8 +65,9 @@ type checkpoint struct {
 }
 
 const (
-	legacyCheckpointVersion  = 1
-	terrainCheckpointVersion = 2
+	legacyCheckpointVersion   = 1
+	terrainCheckpointVersion  = 2
+	movementCheckpointVersion = 3
 )
 
 // MarshalCheckpoint serializes the complete state, including RNG and pending
@@ -82,6 +84,10 @@ func (s *State) MarshalCheckpoint() ([]byte, error) {
 	if s.terrain != nil {
 		c.Version = terrainCheckpointVersion
 		c.TerrainBundle = s.terrain.BundleID()
+	}
+	if len(s.moves) != 0 {
+		c.Version = movementCheckpointVersion
+		c.Moves = s.moves
 	}
 	return json.Marshal(c, json.Deterministic(true))
 }
@@ -104,12 +110,15 @@ func restoreCheckpoint(b []byte, terrain *Terrain) (*State, error) {
 	if err := json.Unmarshal(b, &c, json.RejectUnknownMembers(true)); err != nil {
 		return nil, fmt.Errorf("world: decode checkpoint: %w", err)
 	}
+	if (len(c.Moves) != 0) != (c.Version == movementCheckpointVersion) {
+		return nil, fmt.Errorf("world: checkpoint version %d inconsistent with active moves", c.Version)
+	}
 	switch c.Version {
 	case legacyCheckpointVersion:
 		if terrain != nil || c.TerrainBundle != "" {
 			return nil, fmt.Errorf("world: checkpoint version 1 has no terrain provenance")
 		}
-	case terrainCheckpointVersion:
+	case terrainCheckpointVersion, movementCheckpointVersion:
 		if terrain == nil || terrain.BundleID() != c.TerrainBundle {
 			return nil, fmt.Errorf("world: checkpoint requires its original terrain bundle")
 		}
@@ -134,5 +143,8 @@ func restoreCheckpoint(b []byte, terrain *Terrain) (*State, error) {
 		}
 	}
 	s.Commands.restore(c.Commands)
+	if err := s.restoreMoves(c.Moves); err != nil {
+		return nil, err
+	}
 	return s, nil
 }

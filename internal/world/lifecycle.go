@@ -64,9 +64,8 @@ func NewCommandBook(retainTicks contracts.Tick) *CommandBook {
 // recorded too, so a retried invalid command is rejected identically.
 func (b *CommandBook) Submit(cmd contracts.ActionCommand, world contracts.WorldID, now contracts.Tick, validate Validator) contracts.ActionOutcome {
 	if rec, ok := b.byID[cmd.CommandID]; ok {
-		out := rec.Outcome
+		out := copyOutcome(rec.Outcome)
 		out.Replayed = true
-		out.EventSeqs = append([]contracts.EventSeq(nil), rec.Outcome.EventSeqs...)
 		return out
 	}
 	out := contracts.ActionOutcome{
@@ -94,9 +93,9 @@ func (b *CommandBook) Submit(cmd contracts.ActionCommand, world contracts.WorldI
 			reject(reason)
 		}
 	}
-	b.byID[cmd.CommandID] = &CommandRecordState{Command: cmd, Outcome: out}
+	b.byID[cmd.CommandID] = &CommandRecordState{Command: copyCommand(cmd), Outcome: out}
 	b.order = append(b.order, cmd.CommandID)
-	return out
+	return copyOutcome(out)
 }
 
 // Transition moves a command along the lifecycle. reason is required for
@@ -108,13 +107,13 @@ func (b *CommandBook) Transition(id contracts.CommandID, to contracts.ActionStat
 	}
 	from := rec.Outcome.Status
 	if !CanTransition(from, to) {
-		return rec.Outcome, fmt.Errorf("world: illegal transition %s -> %s for %s", from, to, id)
+		return copyOutcome(rec.Outcome), fmt.Errorf("world: illegal transition %s -> %s for %s", from, to, id)
 	}
 	if NeedsReason(to) && reason == nil {
-		return rec.Outcome, fmt.Errorf("world: %s requires a reason code", to)
+		return copyOutcome(rec.Outcome), fmt.Errorf("world: %s requires a reason code", to)
 	}
 	o := &rec.Outcome
-	o.Status, o.AppliedTick, o.ReasonCode = to, now, reason
+	o.Status, o.AppliedTick, o.ReasonCode = to, now, copyPtr(reason)
 	o.Progress = min(max(progress, 0), 1)
 	switch {
 	case to == contracts.ActionStatusRunning:
@@ -128,7 +127,7 @@ func (b *CommandBook) Transition(id contracts.CommandID, to contracts.ActionStat
 			o.Progress = 1
 		}
 	}
-	return *o, nil
+	return copyOutcome(*o), nil
 }
 
 // RecordEvent links a committed durable event to the command's outcome.
@@ -144,7 +143,7 @@ func (b *CommandBook) Outcome(id contracts.CommandID) (contracts.ActionOutcome, 
 	if !ok {
 		return contracts.ActionOutcome{}, false
 	}
-	return rec.Outcome, true
+	return copyOutcome(rec.Outcome), true
 }
 
 // Prune drops terminal records whose last transition is older than the
@@ -166,7 +165,8 @@ func (b *CommandBook) Prune(now contracts.Tick) {
 func (b *CommandBook) Records() []CommandRecordState {
 	out := make([]CommandRecordState, 0, len(b.order))
 	for _, id := range b.order {
-		out = append(out, *b.byID[id])
+		r := b.byID[id]
+		out = append(out, CommandRecordState{Command: copyCommand(r.Command), Outcome: copyOutcome(r.Outcome)})
 	}
 	return out
 }

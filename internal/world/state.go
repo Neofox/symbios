@@ -23,6 +23,7 @@ type State struct {
 	Clock      contracts.ClockRules
 	Rand       *Rand
 
+	moves      []activeMove // sorted by creature ID, including actors removed before their next tick
 	terrain    *Terrain
 	entities   map[contracts.EntityID]*contracts.Entity
 	order      []contracts.EntityID // ascending; the only iteration order
@@ -90,7 +91,7 @@ func (s *State) Insert(e contracts.Entity) error {
 			return err
 		}
 	}
-	c := e
+	c := copyEntity(e)
 	s.entities[e.ID] = &c
 	i, _ := slices.BinarySearch(s.order, e.ID)
 	s.order = slices.Insert(s.order, i, e.ID)
@@ -133,12 +134,13 @@ func (s *State) Each(fn func(*contracts.Entity)) {
 // Entities returns copies in ascending ID order (for projection).
 func (s *State) Entities() []contracts.Entity {
 	out := make([]contracts.Entity, 0, len(s.order))
-	s.Each(func(e *contracts.Entity) { out = append(out, *e) })
+	s.Each(func(e *contracts.Entity) { out = append(out, copyEntity(*e)) })
 	return out
 }
 
 // hashDoc is the canonical form hashed for determinism checks.
 type hashDoc struct {
+	Moves         []activeMove         `json:"moves,omitempty"`
 	WorldID       contracts.WorldID    `json:"worldId"`
 	TerrainBundle string               `json:"terrainBundle,omitzero"`
 	Tick          contracts.Tick       `json:"tick"`
@@ -155,7 +157,7 @@ func (s *State) Hash() (string, error) {
 	if err != nil {
 		return "", err
 	}
-	doc := hashDoc{WorldID: s.WorldID, Tick: s.Tick, RNG: rng, NextEntity: s.nextEntity, Entities: s.Entities(), Commands: s.Commands.Records()}
+	doc := hashDoc{Moves: s.moves, WorldID: s.WorldID, Tick: s.Tick, RNG: rng, NextEntity: s.nextEntity, Entities: s.Entities(), Commands: s.Commands.Records()}
 	if s.terrain != nil {
 		doc.TerrainBundle = s.terrain.BundleID()
 	}

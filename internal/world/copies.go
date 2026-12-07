@@ -1,0 +1,90 @@
+package world
+
+import (
+	"slices"
+
+	"symbios/generated/go/contracts"
+)
+
+// Input commands and observer projections cross the world's mutation boundary.
+func copyPtr[T any](p *T) *T {
+	if p == nil {
+		return nil
+	}
+	v := *p
+	return &v
+}
+
+func copyEntity(e contracts.Entity) contracts.Entity {
+	e.Label = copyPtr(e.Label)
+	e.Affordances = slices.Clone(e.Affordances)
+	e.Creature = copyPtr(e.Creature)
+	if c := e.Creature; c != nil {
+		c.HeldItem = copyPtr(c.HeldItem)
+		c.GazeTargetID = copyPtr(c.GazeTargetID)
+	}
+	e.Inventory = copyPtr(e.Inventory)
+	if i := e.Inventory; i != nil {
+		i.Items = slices.Clone(i.Items)
+	}
+	e.Resource = copyPtr(e.Resource)
+	e.Growth = copyPtr(e.Growth)
+	if g := e.Growth; g != nil {
+		g.PlantedTick = copyPtr(g.PlantedTick)
+	}
+	e.Construction = copyPtr(e.Construction)
+	e.Activity = copyPtr(e.Activity)
+	if a := e.Activity; a != nil {
+		a.TargetEntityID = copyPtr(a.TargetEntityID)
+		a.TargetPosition = copyPtr(a.TargetPosition)
+	}
+	return e
+}
+
+func copyOutcome(o contracts.ActionOutcome) contracts.ActionOutcome {
+	o.Phase = copyPtr(o.Phase)
+	o.ReasonCode = copyPtr(o.ReasonCode)
+	o.Message = copyPtr(o.Message)
+	o.StartedTick = copyPtr(o.StartedTick)
+	o.EndedTick = copyPtr(o.EndedTick)
+	o.EventSeqs = slices.Clone(o.EventSeqs)
+	return o
+}
+
+func copyCommand(c contracts.ActionCommand) contracts.ActionCommand {
+	c.DecisionRequestID = copyPtr(c.DecisionRequestID)
+	c.SupersedesCommandID = copyPtr(c.SupersedesCommandID)
+	a := &c.Action
+	a.MoveToParams = copyPtr(a.MoveToParams)
+	if p := a.MoveToParams; p != nil {
+		p.TargetEntityID = copyPtr(p.TargetEntityID)
+		p.Position = copyPtr(p.Position)
+		p.ArriveWithinMeters = copyPtr(p.ArriveWithinMeters)
+	}
+	a.InspectParams = copyPtr(a.InspectParams)
+	a.GatherParams = copyPtr(a.GatherParams)
+	if p := a.GatherParams; p != nil {
+		p.MaxQuantity = copyPtr(p.MaxQuantity)
+	}
+	a.EatParams = copyPtr(a.EatParams)
+	if p := a.EatParams; p != nil {
+		p.ItemType = copyPtr(p.ItemType)
+		p.TargetEntityID = copyPtr(p.TargetEntityID)
+	}
+	a.DrinkParams = copyPtr(a.DrinkParams)
+	a.RestParams = copyPtr(a.RestParams)
+	a.SleepParams = copyPtr(a.SleepParams)
+	if p := a.SleepParams; p != nil {
+		p.TargetEntityID = copyPtr(p.TargetEntityID)
+		p.MaxDurationMillis = copyPtr(p.MaxDurationMillis)
+	}
+	a.PlantParams = copyPtr(a.PlantParams)
+	a.WaterParams = copyPtr(a.WaterParams)
+	a.CraftParams = copyPtr(a.CraftParams)
+	if p := a.CraftParams; p != nil {
+		p.StationEntityID = copyPtr(p.StationEntityID)
+	}
+	a.PlaceParams = copyPtr(a.PlaceParams)
+	a.WaitParams = copyPtr(a.WaitParams)
+	return c
+}
