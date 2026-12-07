@@ -1,0 +1,64 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://symbios.invalid/contracts/v1/world-snapshot.schema.json",
+  "title": "WorldSnapshot",
+  "description": "Complete observer-visible world state at one revision. A client applies deltas whose baseRevision equals its current revision within the same epoch; any gap or epoch change requires a new snapshot.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["protocolVersion", "worldId", "epoch", "revision", "tick", "simMillis", "wallUnixMillis", "eventCursor", "entities", "environment", "status"],
+  "properties": {
+    "protocolVersion": { "$ref": "common.schema.json#/$defs/ProtocolVersion" },
+    "worldId": { "$ref": "common.schema.json#/$defs/WorldId" },
+    "epoch": { "$ref": "common.schema.json#/$defs/Epoch" },
+    "revision": { "$ref": "common.schema.json#/$defs/Revision" },
+    "tick": { "$ref": "common.schema.json#/$defs/Tick" },
+    "simMillis": { "$ref": "common.schema.json#/$defs/SimMillis" },
+    "wallUnixMillis": { "$ref": "common.schema.json#/$defs/UnixMillis" },
+    "eventCursor": {
+      "description": "Last durable event reflected in this state. Fetch later history with GET /v1/worlds/{id}/events?after=eventCursor.",
+      "$ref": "common.schema.json#/$defs/EventCursor"
+    },
+    "entities": {
+      "type": "array",
+      "maxItems": 4096,
+      "items": { "$ref": "entity.schema.json" }
+    },
+    "environment": { "$ref": "environment.schema.json" },
+    "status": { "$ref": "#/$defs/RuntimeStatus" }
+  },
+  "$defs": {
+    "SimulationState": {
+      "title": "SimulationState",
+      "type": "string",
+      "enum": ["running", "paused", "stopping"]
+    },
+    "CognitionState": {
+      "title": "CognitionState",
+      "description": "online: model inference available; degraded: retries or slow; offline: worker unreachable (reflex policy only); budget_exhausted: rule-based fallback; disabled: by configuration.",
+      "type": "string",
+      "enum": ["online", "degraded", "offline", "budget_exhausted", "disabled"]
+    },
+    "TelemetryState": {
+      "title": "TelemetryState",
+      "type": "string",
+      "enum": ["live", "stale", "synthetic_only", "offline"]
+    },
+    "RuntimeStatus": {
+      "title": "RuntimeStatus",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["simulation", "cognition", "telemetry", "timeScale"],
+      "properties": {
+        "simulation": { "$ref": "#/$defs/SimulationState" },
+        "cognition": { "$ref": "#/$defs/CognitionState" },
+        "telemetry": { "$ref": "#/$defs/TelemetryState" },
+        "timeScale": {
+          "description": "Simulated seconds per wall second (1 = real time; >1 only in tests).",
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1000
+        }
+      }
+    }
+  }
+}

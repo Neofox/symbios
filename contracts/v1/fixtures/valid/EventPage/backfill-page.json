@@ -1,0 +1,40 @@
+{
+  "worldId": "wld_island",
+  "events": [
+    {
+      "seq": 41,
+      "worldId": "wld_island",
+      "tick": 0,
+      "simMillis": 0,
+      "wallUnixMillis": 1796634000000,
+      "subjectIds": [],
+      "payload": {
+        "type": "world_started",
+        "mode": "cold_start",
+        "epoch": "ep_01jf8yzz7q3m2w4k6t8v0b2n4p"
+      }
+    },
+    {
+      "seq": 42,
+      "worldId": "wld_island",
+      "tick": 36020,
+      "simMillis": 3602000,
+      "wallUnixMillis": 1796637602000,
+      "actorId": "ent_000001",
+      "subjectIds": [
+        "ent_000001",
+        "ent_000014"
+      ],
+      "correlationId": "cmd_01jf8z6v2k9q4m7t3x5b8n0c2e",
+      "payload": {
+        "type": "action_status_changed",
+        "commandId": "cmd_01jf8z6v2k9q4m7t3x5b8n0c2e",
+        "kind": "drink",
+        "status": "running",
+        "issuer": "mind"
+      }
+    }
+  ],
+  "cursor": 42,
+  "hasMore": true
+}

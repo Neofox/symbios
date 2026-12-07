@@ -1,0 +1,17 @@
+{
+  "worldId": "wld_island",
+  "epoch": "ep_01jf8yzz7q3m2w4k6t8v0b2n4p",
+  "revision": 340,
+  "baseRevision": 339,
+  "tick": 36500,
+  "simMillis": 3650000,
+  "removals": [
+    "ent_000031"
+  ],
+  "status": {
+    "simulation": "running",
+    "cognition": "budget_exhausted",
+    "telemetry": "synthetic_only",
+    "timeScale": 1
+  }
+}

@@ -1,0 +1,10 @@
+{
+  "description": "cursor is a non-negative integer",
+  "expectPath": "/cursor",
+  "data": {
+    "worldId": "wld_island",
+    "events": [],
+    "cursor": -1,
+    "hasMore": false
+  }
+}

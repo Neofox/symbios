@@ -1,0 +1,27 @@
+{
+  "description": "daylight is a unit interval",
+  "expectPath": "/daylight",
+  "data": {
+    "timeOfDay": 0.42,
+    "daylight": 2,
+    "variables": [
+      {
+        "variable": "daylight",
+        "value": 0.81,
+        "unit": "relative",
+        "source": "hybrid",
+        "freshness": "fresh",
+        "updatedTick": 35990,
+        "mappingVersion": 1
+      },
+      {
+        "variable": "air_temperature",
+        "value": 19.5,
+        "unit": "celsius",
+        "source": "simulated",
+        "freshness": "missing",
+        "updatedTick": 35990
+      }
+    ]
+  }
+}

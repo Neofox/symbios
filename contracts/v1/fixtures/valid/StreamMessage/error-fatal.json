@@ -1,0 +1,8 @@
+{
+  "type": "error",
+  "error": {
+    "code": "incompatible_version",
+    "message": "Unsupported protocol version."
+  },
+  "fatal": true
+}

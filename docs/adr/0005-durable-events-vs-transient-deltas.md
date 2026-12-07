@@ -1,0 +1,74 @@
+# ADR 0005: Durable events vs transient deltas
+
+**Status:** Accepted (Wave 0A). The WebSocket transport lands in Wave 1D. **Source:** docs/architecture.md §3 and §6.
+
+**Code and tests:**
+
+- `packages/contracts/src/stream.ts` (the reference consumer, `StreamTracker`);
+- `contracts/v1/{stream-message,client-message,entity-delta,world-event,world-snapshot,event-page}.schema.json`;
+- the stream fixtures in `contracts/v1/fixtures/streams/`;
+- `internal/runtime` (epoch and revision bookkeeping, event log);
+- `internal/api` (`/snapshot`, `/events`).
+
+## Context
+
+Observers need two different things:
+
+- smooth live motion, which is high-rate, lossy-tolerant and cheap to resync;
+- an exact history: semantic events that are never lost or duplicated and survive restarts.
+
+Conflating the two either makes poses durable, which is expensive, or makes history lossy, which is wrong.
+
+## Decision: three cursors
+
+| Cursor | Scope | Meaning |
+| - | - | - |
+| `epoch` (`ep_…`) | One runtime process lifetime | Random at boot. Every transient cursor is meaningful only within one epoch. |
+| `revision` | Within an epoch | Version of the observer-visible projection. A `WorldSnapshot` is at revision R. An `EntityDelta` moves `baseRevision` → `revision`. The runtime bumps it on every tick and on every out-of-tick visible change, such as pause or resume. It is not durable. |
+| `seq` / `eventCursor` | Per world, forever | Gapless durable sequence assigned at commit. `eventCursor` on snapshots and heartbeats is the last seq reflected in that state. |
+
+`tick` is simulation time. It is also the revision of an `Observation` given to cognition (`ActionCommand.observedTick`).
+
+## Rules
+
+1. **Snapshots** carry `epoch`, `revision`, `tick` and `eventCursor`. They come from HTTP `GET /v1/worlds/{id}/snapshot`, and as the stream's first state after `hello`.
+2. **Deltas** apply only when `delta.epoch == epoch` and `delta.baseRevision == revision`.
+   - A delta whose `revision` is not newer than the current one is a duplicate; ignore it.
+   - Any other mismatch is a gap: resync with a fresh snapshot.
+   - Apply a delta's parts in order: upserts (full entities), then `poses` (each `PoseUpdate` fully replaces transform, speed and activity; absent `activity` means idle), then removals.
+   - The sender may coalesce several revisions into one delta. It must flush a delta before any heartbeat that reports a newer revision.
+3. **Events** are broadcast only after the transaction that assigned their `seq` commits. Consumers apply `seq == cursor + 1` and ignore `seq <= cursor`. A jump is backfilled through `GET /v1/worlds/{id}/events?after=cursor` (paged `EventPage`, gapless, max 500). A 409 from that endpoint means the cursor belongs to a different log and the consumer must resync.
+4. **Ordering:**
+   - A semantic state change, such as an inventory change, is sent as its durable event first and its delta second.
+   - Poses and action progress may be streamed before the commit that eventually records the action's outcome. They are never authoritative.
+   - A restart resumes from the last committed checkpoint, not from the last streamed pose.
+5. **Resume:**
+   - The client connects with `?epoch=&revision=` (`StreamTracker.resumeParams()`). The server answers `hello { epoch, resume: deltas | snapshot }`.
+   - If the epoch differs from the one the client held, all transient state is void: `epoch_changed`, then resync.
+   - The only client→server message is `ResyncRequest { type: "resync", reason }`.
+6. **Heartbeats** carry `{ epoch, tick, revision, eventCursor }`. They let an idle client detect a revision gap (resync) or missed events (backfill).
+7. **Versioning:** `hello.protocolVersion` must equal the client's version. Otherwise the stream is fatal with `incompatible_version`, and the UI shows it without auto-reconnecting.
+
+The stream fixtures pin these behaviours:
+
+- `island-walk` ends at revision 105 and event cursor 43;
+- `revision-gap` resyncs at line 4;
+- `epoch-change` resyncs at line 4, where the new epoch's `hello` offers deltas.
+
+The Go test `tests/contracts/invariants_test.go` checks that producer-side fixtures are continuous.
+
+## Consequences
+
+- Observers can drop and rejoin at any time. A gap costs one snapshot.
+- History is exact. Timeline, journal and "since last visit" views build on `seq` and never on revision.
+- In Wave 0A the event log is in memory (`runtime.MemoryEventLog`). Durability of the event, command and checkpoint transaction is Wave 1B. A non-durable log that restarts would hand out reused seqs, so the 409 rule protects clients.
+
+## Alternatives
+
+- One cursor for both streams: this is the conflation the architecture forbids.
+- Durable poses: needless write amplification. Checkpoints every ~1 s cover restart.
+
+## Open
+
+- WebSocket library for 1D: proposed `github.com/coder/websocket`, not yet added.
+- Delta coalescing rate and the heartbeat interval: to be benchmarked in 1D against the renderer's interpolation buffer.

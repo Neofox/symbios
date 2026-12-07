@@ -1,0 +1,5 @@
+# Toolchain pins for Symbios. `mise install` provisions all of them.
+[tools]
+go = "1.27.4"
+node = "26.14.0"
+pnpm = "12.27.0"

@@ -1,0 +1,49 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://symbios.invalid/contracts/v1/creature-body.schema.json",
+  "title": "CreatureBody",
+  "description": "Biological state computed by the Go runtime. Never authored by cognition.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["species", "needs", "maxSpeedMetersPerSecond", "carryCapacity", "asleep"],
+  "properties": {
+    "species": { "$ref": "common.schema.json#/$defs/Slug" },
+    "needs": { "$ref": "#/$defs/Needs" },
+    "maxSpeedMetersPerSecond": { "type": "number", "minimum": 0, "maximum": 10 },
+    "carryCapacity": { "type": "integer", "minimum": 0, "maximum": 1000 },
+    "asleep": { "type": "boolean" },
+    "heldItem": {
+      "description": "Item shown in the creature's hand attachment point.",
+      "$ref": "common.schema.json#/$defs/Slug"
+    },
+    "gazeTargetId": {
+      "description": "Entity the head should turn toward (cosmetic).",
+      "$ref": "common.schema.json#/$defs/EntityId"
+    }
+  },
+  "$defs": {
+    "Needs": {
+      "title": "Needs",
+      "description": "Reserves in [0, 1]; 1 is fully satisfied, 0 is depleted.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["satiety", "hydration", "energy", "health"],
+      "properties": {
+        "satiety": { "$ref": "common.schema.json#/$defs/UnitInterval" },
+        "hydration": { "$ref": "common.schema.json#/$defs/UnitInterval" },
+        "energy": { "$ref": "common.schema.json#/$defs/UnitInterval" },
+        "health": { "$ref": "common.schema.json#/$defs/UnitInterval" }
+      }
+    },
+    "NeedKind": {
+      "title": "NeedKind",
+      "type": "string",
+      "enum": ["satiety", "hydration", "energy", "health"]
+    },
+    "NeedBand": {
+      "title": "NeedBand",
+      "type": "string",
+      "enum": ["satisfied", "low", "critical"]
+    }
+  }
+}

@@ -1,0 +1,18 @@
+{
+  "deviceId": "dev_esp32a",
+  "label": "desk light sensor",
+  "kind": "esp32",
+  "state": "online",
+  "lastSeenUnixMillis": 1796637599350,
+  "firmwareVersion": "0.1.0",
+  "rssiDbm": -61,
+  "uptimeSeconds": 86400,
+  "sensors": [
+    {
+      "sensorId": "bh1750-0",
+      "metric": "illuminance",
+      "unit": "lux",
+      "model": "BH1750"
+    }
+  ]
+}

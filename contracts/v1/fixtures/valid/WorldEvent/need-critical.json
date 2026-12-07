@@ -1,0 +1,17 @@
+{
+  "seq": 57,
+  "worldId": "wld_island",
+  "tick": 40000,
+  "simMillis": 4000000,
+  "wallUnixMillis": 1796638000000,
+  "subjectIds": [
+    "ent_000001"
+  ],
+  "payload": {
+    "type": "need_band_changed",
+    "creatureId": "ent_000001",
+    "need": "hydration",
+    "band": "critical",
+    "level": 0.09
+  }
+}

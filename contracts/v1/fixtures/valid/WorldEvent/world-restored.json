@@ -1,0 +1,13 @@
+{
+  "seq": 1,
+  "worldId": "wld_island",
+  "tick": 0,
+  "simMillis": 0,
+  "wallUnixMillis": 1796634000000,
+  "subjectIds": [],
+  "payload": {
+    "type": "world_started",
+    "mode": "cold_start",
+    "epoch": "ep_01jf8yzz7q3m2w4k6t8v0b2n4p"
+  }
+}

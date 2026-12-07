@@ -1,0 +1,13 @@
+{
+  "species": "creature.prototype",
+  "needs": {
+    "satiety": 0.62,
+    "hydration": 0.31,
+    "energy": 0.12,
+    "health": 0.98
+  },
+  "maxSpeedMetersPerSecond": 1.4,
+  "carryCapacity": 12,
+  "asleep": true,
+  "gazeTargetId": "ent_000020"
+}

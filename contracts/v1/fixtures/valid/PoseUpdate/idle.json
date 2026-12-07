@@ -1,0 +1,12 @@
+{
+  "entityId": "ent_000001",
+  "transform": {
+    "position": {
+      "x": 8.0,
+      "y": 0.5,
+      "z": 5.0
+    },
+    "yaw": 0.0
+  },
+  "speedMetersPerSecond": 0
+}

@@ -1,0 +1,32 @@
+{
+  "id": "ent_000020",
+  "kind": "structure",
+  "assetId": "structure.cabin.small",
+  "transform": {
+    "position": {
+      "x": -10.0,
+      "y": 1.0,
+      "z": 10.0
+    },
+    "yaw": 3.1415926
+  },
+  "label": "cabin",
+  "affordances": [
+    "inspect",
+    "sleep",
+    "rest"
+  ],
+  "construction": {
+    "anchor": {
+      "x": 20,
+      "z": 40
+    },
+    "footprint": {
+      "width": 4,
+      "depth": 5
+    },
+    "rotation": 2,
+    "state": "complete",
+    "progress": 1
+  }
+}

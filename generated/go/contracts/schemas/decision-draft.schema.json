@@ -1,0 +1,149 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://symbios.invalid/contracts/v1/decision-draft.schema.json",
+  "title": "DecisionDraft",
+  "description": "Model-authored output for OpenAI Structured Outputs (strict mode). Self-contained, every property required, optionality via null, no length keywords. The mind maps it to a DecisionProposal and validates the canonical contract; the runtime validates again.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["rationale", "actions", "goalChanges", "memoryWrites", "journalEntry", "proposedName"],
+  "properties": {
+    "rationale": { "description": "One or two sentences explaining the choice.", "type": "string" },
+    "actions": {
+      "description": "Ordered plan of up to 8 actions; the first is next. Empty keeps the current activity.",
+      "type": "array",
+      "maxItems": 8,
+      "items": { "$ref": "#/$defs/DraftAction" }
+    },
+    "goalChanges": { "type": "array", "maxItems": 8, "items": { "$ref": "#/$defs/DraftGoalChange" } },
+    "memoryWrites": { "type": "array", "maxItems": 8, "items": { "$ref": "#/$defs/DraftMemoryWrite" } },
+    "journalEntry": { "anyOf": [{ "$ref": "#/$defs/DraftJournalEntry" }, { "type": "null" }] },
+    "proposedName": { "type": ["string", "null"] }
+  },
+  "$defs": {
+    "DraftActionKind": {
+      "title": "DraftActionKind",
+      "description": "Mirror of ActionKind (checked by tests).",
+      "type": "string",
+      "enum": ["move_to", "inspect", "gather", "eat", "drink", "rest", "sleep", "plant", "water", "craft", "place", "wait"]
+    },
+    "DraftPosition": {
+      "title": "DraftPosition",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["x", "y", "z"],
+      "properties": {
+        "x": { "type": "number", "minimum": -10000, "maximum": 10000 },
+        "y": { "type": "number", "minimum": -10000, "maximum": 10000 },
+        "z": { "type": "number", "minimum": -10000, "maximum": 10000 }
+      }
+    },
+    "DraftCell": {
+      "title": "DraftCell",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["x", "z"],
+      "properties": {
+        "x": { "type": "integer", "minimum": -100000, "maximum": 100000 },
+        "z": { "type": "integer", "minimum": -100000, "maximum": 100000 }
+      }
+    },
+    "DraftAction": {
+      "title": "DraftAction",
+      "description": "Flat action form. Fields not used by the kind must be null; the mind maps to the typed ActionParams variant.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["kind", "targetEntityId", "position", "cell", "itemType", "recipeId", "durationMillis", "rotation", "maxQuantity"],
+      "properties": {
+        "kind": { "$ref": "#/$defs/DraftActionKind" },
+        "targetEntityId": { "type": ["string", "null"], "pattern": "^ent_[0-9a-z]{3,40}$" },
+        "position": { "anyOf": [{ "$ref": "#/$defs/DraftPosition" }, { "type": "null" }] },
+        "cell": { "anyOf": [{ "$ref": "#/$defs/DraftCell" }, { "type": "null" }] },
+        "itemType": { "type": ["string", "null"], "pattern": "^[a-z][a-z0-9_]{0,31}(\\.[a-z][a-z0-9_]{0,31}){0,4}$" },
+        "recipeId": { "type": ["string", "null"], "pattern": "^[a-z][a-z0-9_]{0,31}(\\.[a-z][a-z0-9_]{0,31}){0,4}$" },
+        "durationMillis": { "type": ["integer", "null"], "minimum": 100, "maximum": 43200000 },
+        "rotation": { "type": ["integer", "null"], "minimum": 0, "maximum": 3 },
+        "maxQuantity": { "type": ["integer", "null"], "minimum": 1, "maximum": 100 }
+      }
+    },
+    "DraftGoalOp": {
+      "title": "DraftGoalOp",
+      "type": "string",
+      "enum": ["create", "set_status", "set_priority"]
+    },
+    "DraftGoalStatus": {
+      "title": "DraftGoalStatus",
+      "type": "string",
+      "enum": ["active", "paused", "completed", "abandoned", "failed"]
+    },
+    "DraftGoalChange": {
+      "title": "DraftGoalChange",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["op", "goalId", "title", "motivation", "priority", "completionCriteria", "status", "parentGoalId"],
+      "properties": {
+        "op": { "$ref": "#/$defs/DraftGoalOp" },
+        "goalId": { "type": ["string", "null"], "pattern": "^gol_[0-9a-z]{3,40}$" },
+        "title": { "type": ["string", "null"] },
+        "motivation": { "type": ["string", "null"] },
+        "priority": { "type": ["number", "null"], "minimum": 0, "maximum": 1 },
+        "completionCriteria": { "type": ["string", "null"] },
+        "status": { "anyOf": [{ "$ref": "#/$defs/DraftGoalStatus" }, { "type": "null" }] },
+        "parentGoalId": { "type": ["string", "null"], "pattern": "^gol_[0-9a-z]{3,40}$" }
+      }
+    },
+    "DraftMemoryType": {
+      "title": "DraftMemoryType",
+      "type": "string",
+      "enum": ["working", "episodic", "semantic", "spatial", "procedural", "autobiographical"]
+    },
+    "DraftEpistemic": {
+      "title": "DraftEpistemic",
+      "type": "string",
+      "enum": ["hypothesis", "reflection"]
+    },
+    "DraftMemoryWrite": {
+      "title": "DraftMemoryWrite",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type", "content", "epistemic", "importance", "confidence", "sourceEventSeqs", "relatedEntityIds"],
+      "properties": {
+        "type": { "$ref": "#/$defs/DraftMemoryType" },
+        "content": { "type": "string" },
+        "epistemic": { "$ref": "#/$defs/DraftEpistemic" },
+        "importance": { "type": "number", "minimum": 0, "maximum": 1 },
+        "confidence": { "type": "number", "minimum": 0, "maximum": 1 },
+        "sourceEventSeqs": {
+          "type": "array",
+          "maxItems": 16,
+          "items": { "type": "integer", "minimum": 1, "maximum": 9007199254740991 }
+        },
+        "relatedEntityIds": {
+          "type": "array",
+          "maxItems": 16,
+          "items": { "type": "string", "pattern": "^ent_[0-9a-z]{3,40}$" }
+        }
+      }
+    },
+    "DraftJournalEntry": {
+      "title": "DraftJournalEntry",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["title", "body", "mood", "referencedEventSeqs", "referencedMemoryIds"],
+      "properties": {
+        "title": { "type": ["string", "null"] },
+        "body": { "type": "string" },
+        "mood": { "type": ["string", "null"] },
+        "referencedEventSeqs": {
+          "type": "array",
+          "maxItems": 32,
+          "items": { "type": "integer", "minimum": 1, "maximum": 9007199254740991 }
+        },
+        "referencedMemoryIds": {
+          "type": "array",
+          "maxItems": 32,
+          "items": { "type": "string", "pattern": "^mem_[0-9a-z]{3,40}$" }
+        }
+      }
+    }
+  }
+}

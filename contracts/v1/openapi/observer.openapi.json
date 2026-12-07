@@ -1,0 +1,279 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "Symbios runtime observer API",
+    "version": "1.0.0-draft.1",
+    "description": "HTTP surface of the Go runtime. Bodies are the canonical JSON Schemas in contracts/v1 (validated before sending). Every non-2xx JSON body is an ApiError. Loopback by default; non-loopback binds require SYMBIOS_ADMIN_TOKEN."
+  },
+  "jsonSchemaDialect": "https://json-schema.org/draft/2020-12/schema",
+  "servers": [
+    {
+      "url": "http://127.0.0.1:8080"
+    }
+  ],
+  "paths": {
+    "/healthz": {
+      "get": {
+        "operationId": "health",
+        "summary": "Liveness",
+        "responses": {
+          "200": {
+            "description": "Process is alive",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/readyz": {
+      "get": {
+        "operationId": "ready",
+        "summary": "Readiness: the simulation loop is running",
+        "responses": {
+          "200": {
+            "description": "Ready",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Loop not running",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../api-error.schema.json"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/worlds/{worldId}/snapshot": {
+      "get": {
+        "operationId": "getSnapshot",
+        "summary": "Full observer snapshot",
+        "parameters": [
+          {
+            "name": "worldId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "../common.schema.json#/$defs/WorldId"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Current snapshot",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../world-snapshot.schema.json"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Unknown world",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../api-error.schema.json"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/worlds/{worldId}/events": {
+      "get": {
+        "operationId": "listEvents",
+        "summary": "Durable event backfill, ascending and gapless by seq",
+        "parameters": [
+          {
+            "name": "worldId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "../common.schema.json#/$defs/WorldId"
+            }
+          },
+          {
+            "name": "after",
+            "in": "query",
+            "required": false,
+            "description": "Return events with seq > after. Default 0.",
+            "schema": {
+              "$ref": "../common.schema.json#/$defs/EventCursor"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 500,
+              "default": 100
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "One page",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../event-page.schema.json"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad cursor or limit",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../api-error.schema.json"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Unknown world",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../api-error.schema.json"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Cursor is ahead of the log (another epoch or a non-durable store restarted): resync from a snapshot",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../api-error.schema.json"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/worlds/{worldId}/stream": {
+      "x-symbios-planned": "wave-1d",
+      "get": {
+        "operationId": "stream",
+        "summary": "WebSocket live stream (Wave 1D)",
+        "description": "Upgrade to WebSocket. Resume with ?epoch=&revision=. Server sends StreamMessage (stream-message.schema.json); the client may send ClientMessage (client-message.schema.json). See ADR 0005.",
+        "parameters": [
+          {
+            "name": "worldId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "../common.schema.json#/$defs/WorldId"
+            }
+          },
+          {
+            "name": "epoch",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "$ref": "../common.schema.json#/$defs/Epoch"
+            }
+          },
+          {
+            "name": "revision",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "$ref": "../common.schema.json#/$defs/Revision"
+            }
+          }
+        ],
+        "responses": {
+          "101": {
+            "description": "Switching protocols"
+          },
+          "404": {
+            "description": "Unknown world",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../api-error.schema.json"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/admin/budget": {
+      "get": {
+        "operationId": "getBudget",
+        "summary": "Usage ledger status for the current credit period",
+        "security": [
+          {
+            "adminBearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Budget status",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../budget-status.schema.json"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid admin token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../api-error.schema.json"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Admin endpoints disabled (no token configured)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../api-error.schema.json"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "securitySchemes": {
+      "adminBearer": {
+        "type": "http",
+        "scheme": "bearer",
+        "description": "SYMBIOS_ADMIN_TOKEN (>= 24 chars), compared in constant time."
+      }
+    }
+  }
+}

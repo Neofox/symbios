@@ -1,0 +1,52 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://symbios.invalid/contracts/v1/sensor-reading.schema.json",
+  "title": "SensorReading",
+  "description": "One raw measurement from a real or synthetic device, as received over MQTT. Untrusted input: validated for units and ranges before mapping.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["deviceId", "sensorId", "metric", "value", "unit", "capturedUnixMillis", "receivedUnixMillis", "quality", "source"],
+  "properties": {
+    "deviceId": { "$ref": "common.schema.json#/$defs/DeviceId" },
+    "sensorId": { "$ref": "common.schema.json#/$defs/SensorId" },
+    "metric": { "$ref": "#/$defs/SensorMetric" },
+    "value": { "type": "number", "minimum": -1000000, "maximum": 1000000 },
+    "unit": { "$ref": "#/$defs/SensorUnit" },
+    "capturedUnixMillis": {
+      "description": "Device clock at capture; may be skewed. receivedUnixMillis is authoritative for freshness.",
+      "$ref": "common.schema.json#/$defs/UnixMillis"
+    },
+    "receivedUnixMillis": { "$ref": "common.schema.json#/$defs/UnixMillis" },
+    "quality": { "$ref": "#/$defs/ReadingQuality" },
+    "source": { "$ref": "#/$defs/ReadingSource" },
+    "sequence": {
+      "description": "Per-device monotonic counter for duplicate and reordering detection.",
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 9007199254740991
+    }
+  },
+  "$defs": {
+    "SensorMetric": {
+      "title": "SensorMetric",
+      "type": "string",
+      "enum": ["illuminance", "air_temperature", "relative_humidity", "soil_moisture", "co2_concentration"]
+    },
+    "SensorUnit": {
+      "title": "SensorUnit",
+      "description": "lux; celsius; percent (relative humidity, 0-100); relative (calibrated 0-1); ppm.",
+      "type": "string",
+      "enum": ["lux", "celsius", "percent", "relative", "ppm"]
+    },
+    "ReadingQuality": {
+      "title": "ReadingQuality",
+      "type": "string",
+      "enum": ["good", "degraded", "invalid"]
+    },
+    "ReadingSource": {
+      "title": "ReadingSource",
+      "type": "string",
+      "enum": ["real", "synthetic", "replay"]
+    }
+  }
+}

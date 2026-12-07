@@ -1,0 +1,30 @@
+{
+  "worldId": "wld_island",
+  "epoch": "ep_01jf8yzz7q3m2w4k6t8v0b2n4p",
+  "revision": 101,
+  "baseRevision": 100,
+  "tick": 36001,
+  "simMillis": 3600100,
+  "poses": [
+    {
+      "entityId": "ent_000001",
+      "transform": {
+        "position": {
+          "x": 0.62,
+          "y": 1.0,
+          "z": 2.66
+        },
+        "yaw": 0.9273
+      },
+      "speedMetersPerSecond": 1.2,
+      "activity": {
+        "commandId": "cmd_01jf8z6v2k9q4m7t3x5b8n0c2d",
+        "kind": "move_to",
+        "phase": "approach",
+        "progress": 0.02,
+        "startedTick": 36000,
+        "targetEntityId": "ent_000014"
+      }
+    }
+  ]
+}

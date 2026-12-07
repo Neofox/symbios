@@ -1,0 +1,19 @@
+{
+  "capabilityId": "cap_observe_weather",
+  "version": 1,
+  "title": "Observe weather",
+  "description": "Read the effective environment for planning.",
+  "effectClass": "observe",
+  "inputContract": "https://symbios.invalid/contracts/v1/common.schema.json#/$defs/WorldId",
+  "outputContract": "https://symbios.invalid/contracts/v1/environment.schema.json",
+  "allowedTargets": [
+    "environment"
+  ],
+  "quota": {
+    "maxInvocationsPerDay": 1440,
+    "maxRuntimeMillis": 1000,
+    "maxCostMicrodollars": 0
+  },
+  "approval": "none",
+  "status": "approved"
+}

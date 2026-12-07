@@ -1,0 +1,87 @@
+package main
+
+import (
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+)
+
+const lintCommon = `{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://symbios.invalid/contracts/v1/common.schema.json",
+  "title": "Common",
+  "$defs": {
+    "Slug": { "title": "Slug", "type": "string", "pattern": "^[a-z]{1,8}$" }
+  }
+}`
+
+// lintDoc wraps a single object type "Thing" whose properties are given.
+func lintDoc(props string, extra string) string {
+	return `{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://symbios.invalid/contracts/v1/thing.schema.json",
+  "title": "Thing",
+  "type": "object",
+  "additionalProperties": false` + extra + `,
+  "required": [],
+  "properties": {` + props + `}
+}`
+}
+
+func loadLint(t *testing.T, doc string) error {
+	t.Helper()
+	dir := t.TempDir()
+	if err := os.WriteFile(filepath.Join(dir, "VERSION"), []byte("1.0.0-draft.1\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "common.schema.json"), []byte(lintCommon), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "thing.schema.json"), []byte(doc), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	_, err := loadModel(dir)
+	return err
+}
+
+func TestLintAcceptsTheSubset(t *testing.T) {
+	doc := lintDoc(`
+    "name": { "type": "string", "maxLength": 10 },
+    "kind": { "$ref": "common.schema.json#/$defs/Slug" },
+    "count": { "type": "integer", "minimum": 0, "maximum": 5 },
+    "tags": { "type": "array", "maxItems": 3, "items": { "type": "string", "maxLength": 4 } }`, "")
+	if err := loadLint(t, doc); err != nil {
+		t.Fatalf("valid subset rejected: %v", err)
+	}
+}
+
+func TestLintRejectsOutsideTheSubset(t *testing.T) {
+	cases := map[string]string{
+		"open object": strings.Replace(lintDoc(`"a": { "type": "string", "maxLength": 1 }`, ""),
+			`"additionalProperties": false`, `"additionalProperties": true`, 1),
+		"unbounded number":          lintDoc(`"a": { "type": "number" }`, ""),
+		"unbounded integer":         lintDoc(`"a": { "type": "integer", "minimum": 0 }`, ""),
+		"unsafe integer":            lintDoc(`"a": { "type": "integer", "minimum": 0, "maximum": 9007199254740993 }`, ""),
+		"unbounded string":          lintDoc(`"a": { "type": "string" }`, ""),
+		"unanchored pattern":        lintDoc(`"a": { "type": "string", "pattern": "[a-z]+" }`, ""),
+		"unbounded array":           lintDoc(`"a": { "type": "array", "items": { "type": "string", "maxLength": 1 } }`, ""),
+		"inline object":             lintDoc(`"a": { "type": "object", "additionalProperties": false, "properties": {} }`, ""),
+		"inline enum":               lintDoc(`"a": { "type": "string", "enum": ["x"] }`, ""),
+		"map":                       lintDoc(`"a": { "type": "object", "additionalProperties": { "type": "string", "maxLength": 1 } }`, ""),
+		"null outside strict files": lintDoc(`"a": { "type": ["string", "null"], "maxLength": 1 }`, ""),
+		"unknown keyword":           lintDoc(`"a": { "type": "string", "maxLength": 1, "format": "email" }`, ""),
+		"required unknown property": strings.Replace(lintDoc(`"a": { "type": "string", "maxLength": 1 }`, ""),
+			`"required": []`, `"required": ["b"]`, 1),
+		"dangling ref": lintDoc(`"a": { "$ref": "common.schema.json#/$defs/Nope" }`, ""),
+	}
+	for name, doc := range cases {
+		t.Run(name, func(t *testing.T) {
+			err := loadLint(t, doc)
+			if err == nil {
+				t.Fatalf("lint accepted a schema outside the subset")
+			}
+			t.Log(err)
+		})
+	}
+}

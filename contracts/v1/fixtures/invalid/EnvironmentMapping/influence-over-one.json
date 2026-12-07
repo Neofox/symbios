@@ -1,0 +1,32 @@
+{
+  "description": "influence is a unit interval",
+  "expectPath": "/influence",
+  "data": {
+    "variable": "daylight",
+    "version": 1,
+    "mode": "simulated",
+    "inputs": [],
+    "normalization": {
+      "inputMin": 0,
+      "inputMax": 1,
+      "outputMin": 0,
+      "outputMax": 1,
+      "clamp": true
+    },
+    "smoothing": {
+      "method": "none",
+      "halfLifeMillis": 0
+    },
+    "influence": 1.2,
+    "baseline": {
+      "kind": "constant",
+      "mean": 0.5,
+      "amplitude": 0,
+      "peakTimeOfDay": 0
+    },
+    "freshness": {
+      "staleAfterMillis": 1000,
+      "fallbackRampMillis": 1000
+    }
+  }
+}

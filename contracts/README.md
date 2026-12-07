@@ -1,0 +1,66 @@
+# Symbios contracts (v1)
+
+`contracts/v1/` is the single source of truth for every message that crosses a process or language boundary. Nobody writes DTOs by hand. Go and TypeScript bindings, schema copies and typed fixtures are generated from these files by `tools/contractgen`. CI fails when generated output drifts (`make check-gen`).
+
+Status: **`1.0.0-draft.1`**. The contracts are a draft until the Wave 0 cross-review (foundation + 3D lead) freezes v1. Until then, breaking changes are allowed but must go through the change process below.
+
+## Layout
+
+| Path | Content |
+| - | - |
+| `v1/VERSION` | Protocol version (`ProtocolVersion` in Go/TS, carried in snapshots, manifests, requests). |
+| `v1/*.schema.json` | JSON Schema 2020-12, restricted subset (below). `$id` base `https://symbios.invalid/contracts/v1/`. This host is deliberately unresolvable, so schemas are never fetched over the network. |
+| `v1/openapi/*.openapi.json` | OpenAPI 3.1 for the runtime observer API and the mind API. Bodies `$ref` the schemas above. |
+| `v1/fixtures/valid/<Type>/*.json` | Instances that must validate in Go and TS. In Go they must also round-trip: strict decode → encode → deep-equal with the original. |
+| `v1/fixtures/invalid/<Type>/*.json` | `{ "description", "expectPath"?, "data" }`. `data` must be rejected, and the error must point at `expectPath`. |
+| `v1/fixtures/streams/*.jsonl` | Recorded StreamMessage sequences with `expectations.json`, replayed by the TS `StreamTracker` tests and the Go producer-continuity tests. |
+
+Generated output goes to:
+
+- `generated/go/contracts/`: Go types, enums, unions, registry, `Validate`, `Decode[T]`, `Encode`, and embedded schemas.
+- `packages/contracts/src/generated/`: TS types, registry, schema documents, and typed fixtures (`@symbios/contracts/fixtures`).
+
+## Subset rules (enforced by `contractgen` lint)
+
+These rules keep the bindings simple, the validators equivalent across languages, and every message bounded.
+
+1. Every object sets `additionalProperties: false`. Unknown fields are rejected everywhere (Go decodes with `RejectUnknownMembers`; Ajv runs strict).
+2. Objects, enums and unions are named `$defs` entries whose key equals their `title`. A file's root type is named by its `title`. No inline objects or inline enums.
+3. Unions are `oneOf` of bare `$ref`s whose variants share a `const` discriminator property (`kind`, `type`, `op`, `outcome`). An object-level `oneOf` is allowed only to express "exactly one of these fields" (`required`-only branches).
+4. Every number has a finite `minimum` and `maximum`. Integers stay within ±(2^53−1), so JS numbers are exact.
+5. Every string has `maxLength` or an anchored (`^…$`) `pattern`. Every array has `maxItems`.
+6. Enum values are `lower_snake_case`.
+7. No maps (`additionalProperties: <schema>`), no `patternProperties`, no `format`, no `if/then/else`, no `allOf`.
+8. References target a file root or `/$defs/<Name>`. Every `$ref` must resolve.
+
+## Nullability and optionality
+
+- **Canonical contracts use omission, never `null`.** An optional field is absent from `required`, is a pointer with `omitzero` in Go, and is `field?: T` in TS. `null` is invalid.
+- **Strict-output schemas are the exception.** Today that is only `decision-draft.schema.json`, the schema sent to OpenAI Structured Outputs. Strict mode requires every property to be present, so optional values are `["T", "null"]` or `anyOf [{$ref}, {type: null}]`. These files must also be self-contained: no external `$ref`, no `oneOf`, no length keywords. The mind maps a draft to the canonical `DecisionProposal`, and nulls disappear at that step.
+- Required arrays are always present. They may be empty, but they are never `null`.
+
+## Conventions shared by every contract
+
+See ADR 0003 for the rationale.
+
+- **Units:** distance in meters; angles in radians; time in integer milliseconds (`UnixMillis`, `SimMillis`, `DurationMillis`); money in integer microdollars.
+- **IDs** are prefixed lowercase strings: `wld_ ent_ cmd_ req_ rsv_ gol_ mem_ jrn_ dev_ cap_ ep_`. Sensor IDs are unprefixed keys that are unique within one device. Item, recipe and asset types are dotted slugs (`food.berry`).
+- **Coordinates:** right-handed, +Y up, +X east, −Z north. Yaw 0 faces +Z.
+
+## Compatibility policy
+
+- **Exact version match.** Runtime, mind and observer must speak the same `ProtocolVersion`. A mismatch is rejected (`incompatible_version`) rather than negotiated. Deploys are lockstep: one repository, one version.
+- **Closed schemas** mean adding a field is a breaking change for older readers. Bump the version for any change that alters accepted instances.
+- After the v1 freeze, follow semver:
+  - additive changes need a minor bump and must reach every reader before any writer sends the new field;
+  - removals, renames and tightening need a major bump, a `contracts/v2/` directory, and a migration plan for stored events and checkpoints.
+- Durable data (events, checkpoints, ledger rows) records the version it was written with. Wave 1B owns the upgrade path.
+
+## Change process
+
+1. Open a change that edits `contracts/v1/*.schema.json` together with valid and invalid fixtures that exercise the change.
+2. Run `make gen`, then `make test`. Commit the generated output in the same change.
+3. The foundation/architecture owner reviews. The 3D lead also reviews any change to spatial, asset or stream contracts.
+4. Record the decision in an ADR when the change affects semantics: units, lifecycle, ordering, security or budget.
+
+Parallel agents never edit `contracts/` directly. They request the change from the foundation owner (see `AGENTS.md`).

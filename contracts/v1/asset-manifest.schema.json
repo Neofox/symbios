@@ -1,0 +1,123 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://symbios.invalid/contracts/v1/asset-manifest.schema.json",
+  "title": "AssetManifest",
+  "description": "Machine-readable catalogue of visual assets shared by the renderer and the simulation (footprints, bounds, attachment points). DRAFT: grid scale, pivot and clip names await Wave 0 review with the 3D lead.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["manifestVersion", "voxelSizeMeters", "paletteId", "assets"],
+  "properties": {
+    "manifestVersion": { "type": "string", "maxLength": 40 },
+    "voxelSizeMeters": {
+      "description": "Must equal WorldManifest.spatial.voxelSizeMeters.",
+      "type": "number",
+      "minimum": 0.01,
+      "maximum": 1
+    },
+    "paletteId": { "$ref": "common.schema.json#/$defs/Slug" },
+    "assets": {
+      "type": "array",
+      "maxItems": 2048,
+      "items": { "$ref": "#/$defs/AssetDefinition" }
+    }
+  },
+  "$defs": {
+    "AssetCategory": {
+      "title": "AssetCategory",
+      "type": "string",
+      "enum": ["terrain", "flora", "water", "structure", "furniture", "tool", "item", "creature", "prop", "effect"]
+    },
+    "SourceFormat": {
+      "title": "SourceFormat",
+      "type": "string",
+      "enum": ["magicavoxel", "blockbench", "procedural"]
+    },
+    "AssetSource": {
+      "title": "AssetSource",
+      "description": "Editable source (kept separate from runtime exports).",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["path", "format"],
+      "properties": {
+        "path": { "type": "string", "pattern": "^assets/source/[a-z0-9_./-]{1,200}$" },
+        "format": { "$ref": "#/$defs/SourceFormat" }
+      }
+    },
+    "AssetRuntime": {
+      "title": "AssetRuntime",
+      "description": "Optimized runtime export (glTF binary, merged faces, vertex colors or palette texture).",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["path"],
+      "properties": {
+        "path": { "type": "string", "pattern": "^assets/runtime/[a-z0-9_./-]{1,200}\\.glb$" },
+        "sizeBytes": { "type": "integer", "minimum": 0, "maximum": 1073741824 },
+        "triangles": { "type": "integer", "minimum": 0, "maximum": 10000000 }
+      }
+    },
+    "AnimationClip": {
+      "title": "AnimationClip",
+      "description": "Named clip. Creature clips map to ActionKind/ActionPhase in the renderer; missing clips fall back to idle.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name", "loop", "durationMillis"],
+      "properties": {
+        "name": { "type": "string", "pattern": "^[a-z][a-z0-9_]{0,39}$" },
+        "loop": { "type": "boolean" },
+        "durationMillis": { "$ref": "common.schema.json#/$defs/DurationMillis" }
+      }
+    },
+    "AttachmentPoint": {
+      "title": "AttachmentPoint",
+      "description": "Named socket in asset-local meters (pivot space, unrotated).",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name", "position", "yaw"],
+      "properties": {
+        "name": { "type": "string", "pattern": "^[a-z][a-z0-9_]{0,39}$" },
+        "position": { "$ref": "common.schema.json#/$defs/Vec3" },
+        "yaw": { "$ref": "common.schema.json#/$defs/Yaw" }
+      }
+    },
+    "AssetProvenance": {
+      "title": "AssetProvenance",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["author", "tool", "license"],
+      "properties": {
+        "author": { "type": "string", "maxLength": 80 },
+        "tool": { "type": "string", "maxLength": 80 },
+        "license": {
+          "description": "SPDX identifier, or LicenseRef-Symbios-Original for original project art.",
+          "type": "string",
+          "pattern": "^[A-Za-z0-9.+-]{1,64}$"
+        },
+        "notes": { "type": "string", "maxLength": 500 }
+      }
+    },
+    "AssetDefinition": {
+      "title": "AssetDefinition",
+      "description": "Pivot is the bottom-center of the footprint at QuarterTurns 0; the asset faces +Z (glTF convention). boundsMeters is in that pivot space.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["assetId", "version", "category", "source", "dimensionsVoxels", "boundsMeters", "footprint", "blocksNavigation", "animationClips", "attachmentPoints", "provenance"],
+      "properties": {
+        "assetId": { "$ref": "common.schema.json#/$defs/Slug" },
+        "version": { "type": "integer", "minimum": 1, "maximum": 1000000 },
+        "category": { "$ref": "#/$defs/AssetCategory" },
+        "source": { "$ref": "#/$defs/AssetSource" },
+        "runtime": { "$ref": "#/$defs/AssetRuntime" },
+        "dimensionsVoxels": { "$ref": "common.schema.json#/$defs/VoxelExtent" },
+        "boundsMeters": { "$ref": "common.schema.json#/$defs/Aabb" },
+        "footprint": {
+          "description": "Navigation cells occupied at QuarterTurns 0.",
+          "$ref": "common.schema.json#/$defs/GridFootprint"
+        },
+        "blocksNavigation": { "type": "boolean" },
+        "animationClips": { "type": "array", "maxItems": 64, "items": { "$ref": "#/$defs/AnimationClip" } },
+        "attachmentPoints": { "type": "array", "maxItems": 16, "items": { "$ref": "#/$defs/AttachmentPoint" } },
+        "provenance": { "$ref": "#/$defs/AssetProvenance" }
+      }
+    }
+  }
+}

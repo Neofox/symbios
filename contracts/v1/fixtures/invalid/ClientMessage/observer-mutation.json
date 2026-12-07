@@ -1,0 +1,8 @@
+{
+  "description": "observers cannot send mutations",
+  "expectPath": "",
+  "data": {
+    "type": "set_entity",
+    "reason": "manual"
+  }
+}

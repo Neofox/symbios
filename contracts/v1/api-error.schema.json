@@ -1,0 +1,57 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://symbios.invalid/contracts/v1/api-error.schema.json",
+  "title": "ApiError",
+  "description": "Error body for every non-2xx HTTP response and for stream error messages. Messages are safe for display: no secrets, stack traces or private identifiers.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["code", "message"],
+  "properties": {
+    "code": { "$ref": "#/$defs/ErrorCode" },
+    "message": { "type": "string", "maxLength": 500 },
+    "requestId": {
+      "description": "Server-assigned id for log correlation.",
+      "type": "string",
+      "pattern": "^[0-9a-z_-]{1,64}$"
+    },
+    "details": {
+      "type": "array",
+      "maxItems": 20,
+      "items": { "$ref": "#/$defs/ErrorDetail" }
+    }
+  },
+  "$defs": {
+    "ErrorCode": {
+      "title": "ErrorCode",
+      "type": "string",
+      "enum": [
+        "bad_request",
+        "invalid_contract",
+        "unauthorized",
+        "forbidden",
+        "not_found",
+        "conflict",
+        "rate_limited",
+        "incompatible_version",
+        "budget_exhausted",
+        "deadline_exceeded",
+        "unavailable",
+        "internal"
+      ]
+    },
+    "ErrorDetail": {
+      "title": "ErrorDetail",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["path", "issue"],
+      "properties": {
+        "path": {
+          "description": "JSON Pointer into the request body or a parameter name.",
+          "type": "string",
+          "maxLength": 200
+        },
+        "issue": { "type": "string", "maxLength": 200 }
+      }
+    }
+  }
+}

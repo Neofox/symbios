@@ -1,0 +1,35 @@
+{
+  "variable": "daylight",
+  "version": 1,
+  "mode": "hybrid",
+  "inputs": [
+    {
+      "deviceId": "dev_esp32a",
+      "sensorId": "bh1750-0",
+      "metric": "illuminance",
+      "weight": 1
+    }
+  ],
+  "normalization": {
+    "inputMin": 0,
+    "inputMax": 1000,
+    "outputMin": 0,
+    "outputMax": 1,
+    "clamp": true
+  },
+  "smoothing": {
+    "method": "ema",
+    "halfLifeMillis": 120000
+  },
+  "influence": 0.5,
+  "baseline": {
+    "kind": "diurnal",
+    "mean": 0.5,
+    "amplitude": 0.5,
+    "peakTimeOfDay": 0.5
+  },
+  "freshness": {
+    "staleAfterMillis": 300000,
+    "fallbackRampMillis": 600000
+  }
+}

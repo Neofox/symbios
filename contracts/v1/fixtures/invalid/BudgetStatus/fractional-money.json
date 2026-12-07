@@ -1,0 +1,19 @@
+{
+  "description": "money is integer microdollars",
+  "expectPath": "/settledMicrodollars",
+  "data": {
+    "periodStartUnixMillis": 0,
+    "periodEndUnixMillis": 1,
+    "monthlyAllowanceMicrodollars": 0,
+    "stopThresholdMicrodollars": 0,
+    "settledMicrodollars": 1.5,
+    "reservedMicrodollars": 0,
+    "remainingMicrodollars": 0,
+    "dailyPaceMicrodollars": 0,
+    "todaySettledMicrodollars": 0,
+    "projectedPeriodMicrodollars": 0,
+    "exhausted": true,
+    "pricingVerified": false,
+    "byModel": []
+  }
+}

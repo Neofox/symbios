@@ -1,0 +1,10 @@
+{
+  "type": "hello",
+  "protocolVersion": "1.0.0-draft.1",
+  "worldId": "wld_island",
+  "epoch": "ep_01jf8yzz7q3m2w4k6t8v0b2n4p",
+  "serverUnixMillis": 1796637600000,
+  "stepMillis": 100,
+  "heartbeatIntervalMillis": 2000,
+  "resume": "snapshot"
+}

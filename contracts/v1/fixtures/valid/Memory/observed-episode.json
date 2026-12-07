@@ -1,0 +1,25 @@
+{
+  "memoryId": "mem_000017",
+  "creatureId": "ent_000001",
+  "type": "episodic",
+  "content": "Drank from the pond at mid-morning; the water felt cold.",
+  "epistemic": "observed",
+  "importance": 0.3,
+  "confidence": 1,
+  "createdTick": 36100,
+  "createdUnixMillis": 1796637610000,
+  "provenance": {
+    "source": "observation",
+    "sourceEventSeqs": [
+      42
+    ]
+  },
+  "relatedEntityIds": [
+    "ent_000014"
+  ],
+  "location": {
+    "x": 8,
+    "y": 0.5,
+    "z": 5
+  }
+}

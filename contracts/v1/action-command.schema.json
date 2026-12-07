@@ -1,0 +1,197 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://symbios.invalid/contracts/v1/action-command.schema.json",
+  "title": "ActionCommand",
+  "description": "Idempotent request for a creature to perform one physical action. The runtime validates preconditions at acceptance and again at execution. A repeated commandId returns the original outcome without side effects.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["commandId", "worldId", "creatureId", "issuer", "observedTick", "expiresAtTick", "issuedAtUnixMillis", "action"],
+  "properties": {
+    "commandId": { "$ref": "common.schema.json#/$defs/CommandId" },
+    "worldId": { "$ref": "common.schema.json#/$defs/WorldId" },
+    "creatureId": { "$ref": "common.schema.json#/$defs/EntityId" },
+    "issuer": { "$ref": "#/$defs/CommandIssuer" },
+    "decisionRequestId": {
+      "description": "Decision request that produced this command, when issued from cognition.",
+      "$ref": "common.schema.json#/$defs/RequestId"
+    },
+    "observedTick": {
+      "description": "Tick of the observation the command was planned against (the spec's observation revision).",
+      "$ref": "common.schema.json#/$defs/Tick"
+    },
+    "expiresAtTick": {
+      "description": "Runtime rejects the command with reason expired if it has not been accepted by this tick.",
+      "$ref": "common.schema.json#/$defs/Tick"
+    },
+    "issuedAtUnixMillis": { "$ref": "common.schema.json#/$defs/UnixMillis" },
+    "supersedesCommandId": {
+      "description": "Active command to cancel (if interruptible) before this one starts.",
+      "$ref": "common.schema.json#/$defs/CommandId"
+    },
+    "action": { "$ref": "#/$defs/ActionParams" }
+  },
+  "$defs": {
+    "CommandIssuer": {
+      "title": "CommandIssuer",
+      "description": "Origin of a command. reflex is the runtime's deterministic survival policy.",
+      "type": "string",
+      "enum": ["mind", "rule_fallback", "reflex", "admin", "test_script"]
+    },
+    "ActionParams": {
+      "title": "ActionParams",
+      "description": "Typed parameters of one action, discriminated by kind.",
+      "oneOf": [
+        { "$ref": "#/$defs/MoveToParams" },
+        { "$ref": "#/$defs/InspectParams" },
+        { "$ref": "#/$defs/GatherParams" },
+        { "$ref": "#/$defs/EatParams" },
+        { "$ref": "#/$defs/DrinkParams" },
+        { "$ref": "#/$defs/RestParams" },
+        { "$ref": "#/$defs/SleepParams" },
+        { "$ref": "#/$defs/PlantParams" },
+        { "$ref": "#/$defs/WaterParams" },
+        { "$ref": "#/$defs/CraftParams" },
+        { "$ref": "#/$defs/PlaceParams" },
+        { "$ref": "#/$defs/WaitParams" }
+      ]
+    },
+    "MoveToParams": {
+      "title": "MoveToParams",
+      "description": "Walk to an entity or a position. Exactly one of targetEntityId or position.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["kind"],
+      "oneOf": [{ "required": ["targetEntityId"] }, { "required": ["position"] }],
+      "properties": {
+        "kind": { "const": "move_to" },
+        "targetEntityId": { "$ref": "common.schema.json#/$defs/EntityId" },
+        "position": { "$ref": "common.schema.json#/$defs/Vec3" },
+        "arriveWithinMeters": { "type": "number", "minimum": 0, "maximum": 10 }
+      }
+    },
+    "InspectParams": {
+      "title": "InspectParams",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["kind", "targetEntityId"],
+      "properties": {
+        "kind": { "const": "inspect" },
+        "targetEntityId": { "$ref": "common.schema.json#/$defs/EntityId" }
+      }
+    },
+    "GatherParams": {
+      "title": "GatherParams",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["kind", "targetEntityId"],
+      "properties": {
+        "kind": { "const": "gather" },
+        "targetEntityId": { "$ref": "common.schema.json#/$defs/EntityId" },
+        "maxQuantity": { "type": "integer", "minimum": 1, "maximum": 100 }
+      }
+    },
+    "EatParams": {
+      "title": "EatParams",
+      "description": "Eat a carried item or directly from an entity. Exactly one of itemType or targetEntityId.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["kind"],
+      "oneOf": [{ "required": ["itemType"] }, { "required": ["targetEntityId"] }],
+      "properties": {
+        "kind": { "const": "eat" },
+        "itemType": { "$ref": "common.schema.json#/$defs/Slug" },
+        "targetEntityId": { "$ref": "common.schema.json#/$defs/EntityId" }
+      }
+    },
+    "DrinkParams": {
+      "title": "DrinkParams",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["kind", "targetEntityId"],
+      "properties": {
+        "kind": { "const": "drink" },
+        "targetEntityId": { "$ref": "common.schema.json#/$defs/EntityId" }
+      }
+    },
+    "RestParams": {
+      "title": "RestParams",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["kind", "durationMillis"],
+      "properties": {
+        "kind": { "const": "rest" },
+        "durationMillis": { "type": "integer", "minimum": 1000, "maximum": 3600000 }
+      }
+    },
+    "SleepParams": {
+      "title": "SleepParams",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["kind"],
+      "properties": {
+        "kind": { "const": "sleep" },
+        "targetEntityId": {
+          "description": "Bed or shelter to sleep in; absent means sleep in place.",
+          "$ref": "common.schema.json#/$defs/EntityId"
+        },
+        "maxDurationMillis": { "type": "integer", "minimum": 60000, "maximum": 43200000 }
+      }
+    },
+    "PlantParams": {
+      "title": "PlantParams",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["kind", "itemType", "cell"],
+      "properties": {
+        "kind": { "const": "plant" },
+        "itemType": { "$ref": "common.schema.json#/$defs/Slug" },
+        "cell": { "$ref": "common.schema.json#/$defs/GridCoord" }
+      }
+    },
+    "WaterParams": {
+      "title": "WaterParams",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["kind", "targetEntityId"],
+      "properties": {
+        "kind": { "const": "water" },
+        "targetEntityId": { "$ref": "common.schema.json#/$defs/EntityId" }
+      }
+    },
+    "CraftParams": {
+      "title": "CraftParams",
+      "description": "Craft using a fixed recipe from the world manifest.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["kind", "recipeId"],
+      "properties": {
+        "kind": { "const": "craft" },
+        "recipeId": { "$ref": "common.schema.json#/$defs/Slug" },
+        "stationEntityId": { "$ref": "common.schema.json#/$defs/EntityId" }
+      }
+    },
+    "PlaceParams": {
+      "title": "PlaceParams",
+      "description": "Place a carried item on the construction grid inside the world's placement bounds.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["kind", "itemType", "cell", "rotation"],
+      "properties": {
+        "kind": { "const": "place" },
+        "itemType": { "$ref": "common.schema.json#/$defs/Slug" },
+        "cell": { "$ref": "common.schema.json#/$defs/GridCoord" },
+        "rotation": { "$ref": "common.schema.json#/$defs/QuarterTurns" }
+      }
+    },
+    "WaitParams": {
+      "title": "WaitParams",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["kind", "durationMillis"],
+      "properties": {
+        "kind": { "const": "wait" },
+        "durationMillis": { "type": "integer", "minimum": 100, "maximum": 600000 }
+      }
+    }
+  }
+}

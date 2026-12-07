@@ -1,0 +1,22 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://symbios.invalid/contracts/v1/event-page.schema.json",
+  "title": "EventPage",
+  "description": "Response of GET /v1/worlds/{worldId}/events?after=&limit=. Events are ascending by seq with no gaps; continue with after=cursor while hasMore.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["worldId", "events", "cursor", "hasMore"],
+  "properties": {
+    "worldId": { "$ref": "common.schema.json#/$defs/WorldId" },
+    "events": {
+      "type": "array",
+      "maxItems": 500,
+      "items": { "$ref": "world-event.schema.json" }
+    },
+    "cursor": {
+      "description": "seq of the last event in this page (or the request's after when empty).",
+      "$ref": "common.schema.json#/$defs/EventCursor"
+    },
+    "hasMore": { "type": "boolean" }
+  }
+}

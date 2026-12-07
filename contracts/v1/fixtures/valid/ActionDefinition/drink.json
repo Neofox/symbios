@@ -1,0 +1,10 @@
+{
+  "kind": "drink",
+  "description": "Drink from a water source.",
+  "target": "entity",
+  "paramsContract": "DrinkParams",
+  "maxDurationMillis": 30000,
+  "interruptible": true,
+  "exclusive": true,
+  "rangeMeters": 1.5
+}

@@ -1,0 +1,12 @@
+{
+  "description": "RSSI is at most 0 dBm",
+  "expectPath": "/rssiDbm",
+  "data": {
+    "deviceId": "dev_esp32a",
+    "label": "x",
+    "kind": "esp32",
+    "state": "online",
+    "sensors": [],
+    "rssiDbm": 10
+  }
+}

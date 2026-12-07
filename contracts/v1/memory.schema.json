@@ -1,0 +1,41 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://symbios.invalid/contracts/v1/memory.schema.json",
+  "title": "Memory",
+  "description": "One memory record. Logical types share one store. epistemic separates what was observed from hypotheses and reflections.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["memoryId", "creatureId", "type", "content", "epistemic", "importance", "confidence", "createdTick", "createdUnixMillis", "provenance", "relatedEntityIds"],
+  "properties": {
+    "memoryId": { "$ref": "common.schema.json#/$defs/MemoryId" },
+    "creatureId": { "$ref": "common.schema.json#/$defs/EntityId" },
+    "type": { "$ref": "#/$defs/MemoryType" },
+    "content": { "type": "string", "maxLength": 1000 },
+    "epistemic": { "$ref": "#/$defs/EpistemicStatus" },
+    "importance": { "$ref": "common.schema.json#/$defs/UnitInterval" },
+    "confidence": { "$ref": "common.schema.json#/$defs/UnitInterval" },
+    "createdTick": { "$ref": "common.schema.json#/$defs/Tick" },
+    "createdUnixMillis": { "$ref": "common.schema.json#/$defs/UnixMillis" },
+    "provenance": { "$ref": "goal.schema.json#/$defs/Provenance" },
+    "relatedEntityIds": {
+      "type": "array",
+      "maxItems": 16,
+      "items": { "$ref": "common.schema.json#/$defs/EntityId" }
+    },
+    "location": { "$ref": "common.schema.json#/$defs/Vec3" },
+    "supersedesMemoryId": { "$ref": "common.schema.json#/$defs/MemoryId" }
+  },
+  "$defs": {
+    "MemoryType": {
+      "title": "MemoryType",
+      "type": "string",
+      "enum": ["working", "episodic", "semantic", "spatial", "procedural", "autobiographical"]
+    },
+    "EpistemicStatus": {
+      "title": "EpistemicStatus",
+      "description": "observed: runtime-recorded fact; hypothesis/reflection: model-generated; confirmed/refuted: hypothesis later checked against events.",
+      "type": "string",
+      "enum": ["observed", "hypothesis", "reflection", "confirmed", "refuted"]
+    }
+  }
+}

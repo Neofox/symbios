@@ -1,0 +1,8 @@
+{
+  "description": "error codes are enumerated",
+  "expectPath": "/code",
+  "data": {
+    "code": "teapot",
+    "message": "x"
+  }
+}

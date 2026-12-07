@@ -1,0 +1,62 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://symbios.invalid/contracts/v1/environment.schema.json",
+  "title": "Environment",
+  "description": "Effective environment used by the simulation after sensor mapping. Raw readings are stored separately (SensorReading).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["timeOfDay", "daylight", "variables"],
+  "properties": {
+    "timeOfDay": {
+      "description": "Fraction of the simulated day: 0 is midnight, 0.5 is noon.",
+      "$ref": "common.schema.json#/$defs/UnitInterval"
+    },
+    "daylight": {
+      "description": "Effective light level driving lighting and photosynthesis.",
+      "$ref": "common.schema.json#/$defs/UnitInterval"
+    },
+    "variables": {
+      "type": "array",
+      "maxItems": 16,
+      "items": { "$ref": "#/$defs/EnvironmentValue" }
+    }
+  },
+  "$defs": {
+    "EnvironmentVariable": {
+      "title": "EnvironmentVariable",
+      "type": "string",
+      "enum": ["daylight", "air_temperature", "humidity", "soil_moisture", "co2_level"]
+    },
+    "EnvironmentSource": {
+      "title": "EnvironmentSource",
+      "type": "string",
+      "enum": ["simulated", "real", "hybrid"]
+    },
+    "Freshness": {
+      "title": "Freshness",
+      "description": "fresh: within policy; stale: falling back gradually; missing: baseline only.",
+      "type": "string",
+      "enum": ["fresh", "stale", "missing"]
+    },
+    "EnvironmentValue": {
+      "title": "EnvironmentValue",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["variable", "value", "unit", "source", "freshness", "updatedTick"],
+      "properties": {
+        "variable": { "$ref": "#/$defs/EnvironmentVariable" },
+        "value": { "type": "number", "minimum": -1000000, "maximum": 1000000 },
+        "unit": { "$ref": "sensor-reading.schema.json#/$defs/SensorUnit" },
+        "source": { "$ref": "#/$defs/EnvironmentSource" },
+        "freshness": { "$ref": "#/$defs/Freshness" },
+        "updatedTick": { "$ref": "common.schema.json#/$defs/Tick" },
+        "mappingVersion": {
+          "description": "EnvironmentMapping version that produced the value, for reproducibility.",
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 1000000
+        }
+      }
+    }
+  }
+}

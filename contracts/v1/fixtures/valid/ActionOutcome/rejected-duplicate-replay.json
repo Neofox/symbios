@@ -1,0 +1,15 @@
+{
+  "commandId": "cmd_01jf8z7a0000000000000000a1",
+  "worldId": "wld_island",
+  "creatureId": "ent_000001",
+  "kind": "place",
+  "status": "rejected",
+  "reasonCode": "out_of_bounds",
+  "message": "cell (12,-3) is outside placement bounds",
+  "progress": 0,
+  "appliedTick": 36011,
+  "eventSeqs": [
+    44
+  ],
+  "replayed": true
+}

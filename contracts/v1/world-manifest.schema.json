@@ -1,0 +1,140 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://symbios.invalid/contracts/v1/world-manifest.schema.json",
+  "title": "WorldManifest",
+  "description": "Static world configuration: rules, spatial grid, perception limits and available actions. Loaded from worlds/<name>/manifest.json.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["protocolVersion", "worldId", "name", "seed", "clock", "spatial", "placement", "perception", "actions", "recipes", "environmentVariables", "assetManifestVersion"],
+  "properties": {
+    "protocolVersion": { "$ref": "common.schema.json#/$defs/ProtocolVersion" },
+    "worldId": { "$ref": "common.schema.json#/$defs/WorldId" },
+    "name": { "type": "string", "maxLength": 80 },
+    "seed": {
+      "description": "Root seed of the world PRNG (PCG). Same seed + inputs + scripted decisions => same history.",
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 9007199254740991
+    },
+    "clock": { "$ref": "#/$defs/ClockRules" },
+    "spatial": { "$ref": "#/$defs/SpatialRules" },
+    "placement": { "$ref": "#/$defs/PlacementBounds" },
+    "perception": { "$ref": "#/$defs/PerceptionRules" },
+    "actions": {
+      "type": "array",
+      "maxItems": 64,
+      "items": { "$ref": "action-definition.schema.json" }
+    },
+    "recipes": {
+      "type": "array",
+      "maxItems": 128,
+      "items": { "$ref": "#/$defs/Recipe" }
+    },
+    "environmentVariables": {
+      "type": "array",
+      "maxItems": 16,
+      "uniqueItems": true,
+      "items": { "$ref": "environment.schema.json#/$defs/EnvironmentVariable" }
+    },
+    "assetManifestVersion": { "type": "string", "maxLength": 40 }
+  },
+  "$defs": {
+    "ClockRules": {
+      "title": "ClockRules",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["stepMillis", "bioStepMillis", "dayLengthMillis", "startTimeOfDay"],
+      "properties": {
+        "stepMillis": {
+          "description": "Fixed authoritative step (default 100 ms = 10 Hz).",
+          "type": "integer",
+          "minimum": 10,
+          "maximum": 1000
+        },
+        "bioStepMillis": {
+          "description": "Biology and ecology step (default 1000 ms); must be a multiple of stepMillis.",
+          "type": "integer",
+          "minimum": 10,
+          "maximum": 60000
+        },
+        "dayLengthMillis": {
+          "description": "Length of a simulated day (default 86400000, i.e. real time).",
+          "type": "integer",
+          "minimum": 60000,
+          "maximum": 604800000
+        },
+        "startTimeOfDay": { "$ref": "common.schema.json#/$defs/UnitInterval" }
+      }
+    },
+    "SpatialRules": {
+      "title": "SpatialRules",
+      "description": "Grid conventions shared by simulation and art. Draft values pending Wave 0 review with the 3D lead (docs/adr/0003).",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["origin", "cellSizeMeters", "gridWidth", "gridDepth", "voxelSizeMeters", "heightStepMeters"],
+      "properties": {
+        "origin": {
+          "description": "World position of the minimum corner of cell (0, 0).",
+          "$ref": "common.schema.json#/$defs/Vec3"
+        },
+        "cellSizeMeters": {
+          "description": "Navigation and construction cell edge.",
+          "type": "number",
+          "minimum": 0.25,
+          "maximum": 4
+        },
+        "gridWidth": { "type": "integer", "minimum": 1, "maximum": 4096 },
+        "gridDepth": { "type": "integer", "minimum": 1, "maximum": 4096 },
+        "voxelSizeMeters": {
+          "description": "Edge of one art voxel; cellSizeMeters must be an integer multiple.",
+          "type": "number",
+          "minimum": 0.01,
+          "maximum": 1
+        },
+        "heightStepMeters": {
+          "description": "Terrain height quantum (stepped terrain).",
+          "type": "number",
+          "minimum": 0.0625,
+          "maximum": 4
+        }
+      }
+    },
+    "PlacementBounds": {
+      "title": "PlacementBounds",
+      "description": "Inclusive cell rectangle and height limit for creature construction and placement.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["min", "max", "maxHeightMeters"],
+      "properties": {
+        "min": { "$ref": "common.schema.json#/$defs/GridCoord" },
+        "max": { "$ref": "common.schema.json#/$defs/GridCoord" },
+        "maxHeightMeters": { "type": "number", "minimum": 0, "maximum": 64 }
+      }
+    },
+    "PerceptionRules": {
+      "title": "PerceptionRules",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["visionRangeMeters", "maxVisibleEntities", "maxKnownPlaces", "maxRecentEvents"],
+      "properties": {
+        "visionRangeMeters": { "type": "number", "minimum": 1, "maximum": 200 },
+        "maxVisibleEntities": { "type": "integer", "minimum": 1, "maximum": 64 },
+        "maxKnownPlaces": { "type": "integer", "minimum": 1, "maximum": 64 },
+        "maxRecentEvents": { "type": "integer", "minimum": 1, "maximum": 32 }
+      }
+    },
+    "Recipe": {
+      "title": "Recipe",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["recipeId", "inputs", "outputs", "durationMillis"],
+      "properties": {
+        "recipeId": { "$ref": "common.schema.json#/$defs/Slug" },
+        "inputs": { "type": "array", "maxItems": 8, "items": { "$ref": "common.schema.json#/$defs/ItemStack" } },
+        "outputs": { "type": "array", "maxItems": 8, "items": { "$ref": "common.schema.json#/$defs/ItemStack" } },
+        "durationMillis": { "$ref": "common.schema.json#/$defs/DurationMillis" },
+        "stationAssetId": { "$ref": "common.schema.json#/$defs/Slug" }
+      }
+    }
+  }
+}

@@ -1,0 +1,22 @@
+# Dependencies and build output
+node_modules/
+dist/
+bin/
+coverage/
+*.tsbuildinfo
+.vite/
+
+# Local secrets and config (never commit)
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# Local runtime data
+.data/
+*.log
+.DS_Store
+
+# Operator pricing (verified per deployment; the example is committed)
+config/pricing.json

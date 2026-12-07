@@ -1,0 +1,11 @@
+{
+  "deviceId": "dev_synth01",
+  "sensorId": "co2",
+  "metric": "co2_concentration",
+  "value": 640,
+  "unit": "ppm",
+  "capturedUnixMillis": 1796637600000,
+  "receivedUnixMillis": 1796637600000,
+  "quality": "good",
+  "source": "synthetic"
+}

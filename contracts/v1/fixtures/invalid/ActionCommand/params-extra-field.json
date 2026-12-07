@@ -1,0 +1,19 @@
+{
+  "description": "action params are closed per kind",
+  "expectPath": "/action",
+  "data": {
+    "commandId": "cmd_01jf8z6v2k9q4m7t3x5b8n0c2d",
+    "worldId": "wld_island",
+    "creatureId": "ent_000001",
+    "issuer": "mind",
+    "decisionRequestId": "req_01jf8z6tzz0a1b2c3d4e5f6g7h",
+    "observedTick": 36000,
+    "expiresAtTick": 36600,
+    "issuedAtUnixMillis": 1796637600000,
+    "action": {
+      "kind": "wait",
+      "durationMillis": 1000,
+      "speed": 2
+    }
+  }
+}

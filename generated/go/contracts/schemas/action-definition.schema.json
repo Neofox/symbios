@@ -1,0 +1,47 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://symbios.invalid/contracts/v1/action-definition.schema.json",
+  "title": "ActionDefinition",
+  "description": "World-manifest description of one action kind: targeting, duration bounds and interruption rules. Parameters are defined by the matching ActionParams variant.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["kind", "description", "target", "paramsContract", "maxDurationMillis", "interruptible", "exclusive", "rangeMeters"],
+  "properties": {
+    "kind": { "$ref": "#/$defs/ActionKind" },
+    "description": { "type": "string", "maxLength": 500 },
+    "target": { "$ref": "#/$defs/ActionTargetKind" },
+    "paramsContract": {
+      "description": "Contract name of the parameters variant, e.g. MoveToParams.",
+      "type": "string",
+      "pattern": "^[A-Z][A-Za-z0-9]{0,63}$"
+    },
+    "maxDurationMillis": {
+      "description": "Upper bound on performing time; the runtime fails the action with reason timeout beyond it.",
+      "$ref": "common.schema.json#/$defs/DurationMillis"
+    },
+    "interruptible": { "type": "boolean" },
+    "exclusive": {
+      "description": "Only one exclusive action may be active per creature.",
+      "type": "boolean"
+    },
+    "rangeMeters": {
+      "description": "Maximum distance to the target when performing (movement to the target happens in the approach phase).",
+      "type": "number",
+      "minimum": 0,
+      "maximum": 50
+    }
+  },
+  "$defs": {
+    "ActionKind": {
+      "title": "ActionKind",
+      "description": "Initial physical actions. Journal writing and memory updates are cognition proposals, not actions.",
+      "type": "string",
+      "enum": ["move_to", "inspect", "gather", "eat", "drink", "rest", "sleep", "plant", "water", "craft", "place", "wait"]
+    },
+    "ActionTargetKind": {
+      "title": "ActionTargetKind",
+      "type": "string",
+      "enum": ["none", "entity", "entity_or_position", "entity_or_item", "cell"]
+    }
+  }
+}

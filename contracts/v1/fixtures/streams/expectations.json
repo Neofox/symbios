@@ -1,0 +1,19 @@
+{
+  "island-walk": {
+    "result": "ok",
+    "finalRevision": 105,
+    "finalEventCursor": 43
+  },
+  "revision-gap": {
+    "result": "resync",
+    "line": 4,
+    "reason": "revision_gap",
+    "note": "delta base 102 arrives while the client is at 101"
+  },
+  "epoch-change": {
+    "result": "resync",
+    "line": 4,
+    "reason": "epoch_changed",
+    "note": "hello announces a new epoch but offers deltas; held state belongs to the old epoch"
+  }
+}

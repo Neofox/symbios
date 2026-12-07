@@ -1,0 +1,193 @@
+{
+  "description": "stepMillis must be at least 10 ms",
+  "expectPath": "/clock/stepMillis",
+  "data": {
+    "protocolVersion": "1.0.0-draft.1",
+    "worldId": "wld_island",
+    "name": "Genesis Island",
+    "seed": 20261207,
+    "clock": {
+      "stepMillis": 0,
+      "bioStepMillis": 1000,
+      "dayLengthMillis": 86400000,
+      "startTimeOfDay": 0.25
+    },
+    "spatial": {
+      "origin": {
+        "x": -32,
+        "y": 0,
+        "z": -32
+      },
+      "cellSizeMeters": 1,
+      "gridWidth": 64,
+      "gridDepth": 64,
+      "voxelSizeMeters": 0.0625,
+      "heightStepMeters": 0.5
+    },
+    "placement": {
+      "min": {
+        "x": 8,
+        "z": 8
+      },
+      "max": {
+        "x": 55,
+        "z": 55
+      },
+      "maxHeightMeters": 6
+    },
+    "perception": {
+      "visionRangeMeters": 18,
+      "maxVisibleEntities": 32,
+      "maxKnownPlaces": 32,
+      "maxRecentEvents": 16
+    },
+    "actions": [
+      {
+        "kind": "move_to",
+        "description": "Walk to an entity or position.",
+        "target": "entity_or_position",
+        "paramsContract": "MoveToParams",
+        "maxDurationMillis": 600000,
+        "interruptible": true,
+        "exclusive": false,
+        "rangeMeters": 0
+      },
+      {
+        "kind": "inspect",
+        "description": "Look closely at an entity.",
+        "target": "entity",
+        "paramsContract": "InspectParams",
+        "maxDurationMillis": 20000,
+        "interruptible": true,
+        "exclusive": true,
+        "rangeMeters": 2
+      },
+      {
+        "kind": "gather",
+        "description": "Collect resources from an entity.",
+        "target": "entity",
+        "paramsContract": "GatherParams",
+        "maxDurationMillis": 60000,
+        "interruptible": true,
+        "exclusive": true,
+        "rangeMeters": 1.5
+      },
+      {
+        "kind": "eat",
+        "description": "Eat a carried item or from an entity.",
+        "target": "entity_or_item",
+        "paramsContract": "EatParams",
+        "maxDurationMillis": 30000,
+        "interruptible": true,
+        "exclusive": true,
+        "rangeMeters": 1.5
+      },
+      {
+        "kind": "drink",
+        "description": "Drink from a water source.",
+        "target": "entity",
+        "paramsContract": "DrinkParams",
+        "maxDurationMillis": 30000,
+        "interruptible": true,
+        "exclusive": true,
+        "rangeMeters": 1.5
+      },
+      {
+        "kind": "rest",
+        "description": "Rest in place.",
+        "target": "none",
+        "paramsContract": "RestParams",
+        "maxDurationMillis": 3600000,
+        "interruptible": true,
+        "exclusive": true,
+        "rangeMeters": 0
+      },
+      {
+        "kind": "sleep",
+        "description": "Sleep in place or in a shelter.",
+        "target": "entity",
+        "paramsContract": "SleepParams",
+        "maxDurationMillis": 43200000,
+        "interruptible": true,
+        "exclusive": true,
+        "rangeMeters": 2
+      },
+      {
+        "kind": "plant",
+        "description": "Plant a carried seed in a cell.",
+        "target": "cell",
+        "paramsContract": "PlantParams",
+        "maxDurationMillis": 30000,
+        "interruptible": true,
+        "exclusive": true,
+        "rangeMeters": 1.5
+      },
+      {
+        "kind": "water",
+        "description": "Water a plant.",
+        "target": "entity",
+        "paramsContract": "WaterParams",
+        "maxDurationMillis": 20000,
+        "interruptible": true,
+        "exclusive": true,
+        "rangeMeters": 1.5
+      },
+      {
+        "kind": "craft",
+        "description": "Craft a fixed recipe.",
+        "target": "entity",
+        "paramsContract": "CraftParams",
+        "maxDurationMillis": 120000,
+        "interruptible": true,
+        "exclusive": true,
+        "rangeMeters": 2
+      },
+      {
+        "kind": "place",
+        "description": "Place a carried item on the construction grid.",
+        "target": "cell",
+        "paramsContract": "PlaceParams",
+        "maxDurationMillis": 30000,
+        "interruptible": true,
+        "exclusive": true,
+        "rangeMeters": 2
+      },
+      {
+        "kind": "wait",
+        "description": "Do nothing for a while.",
+        "target": "none",
+        "paramsContract": "WaitParams",
+        "maxDurationMillis": 600000,
+        "interruptible": true,
+        "exclusive": false,
+        "rangeMeters": 0
+      }
+    ],
+    "recipes": [
+      {
+        "recipeId": "recipe.twig_stool",
+        "inputs": [
+          {
+            "itemType": "material.twig",
+            "quantity": 6
+          }
+        ],
+        "outputs": [
+          {
+            "itemType": "furniture.stool",
+            "quantity": 1
+          }
+        ],
+        "durationMillis": 90000
+      }
+    ],
+    "environmentVariables": [
+      "daylight",
+      "air_temperature",
+      "humidity",
+      "soil_moisture",
+      "co2_level"
+    ],
+    "assetManifestVersion": "0.1.0-draft"
+  }
+}

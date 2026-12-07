@@ -1,0 +1,115 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://symbios.invalid/contracts/v1/stream-message.schema.json",
+  "title": "StreamMessage",
+  "description": "Server-to-client message on GET /v1/worlds/{worldId}/stream (WebSocket, one JSON text frame per message). The first message is always hello.",
+  "oneOf": [
+    { "$ref": "#/$defs/HelloMessage" },
+    { "$ref": "#/$defs/SnapshotMessage" },
+    { "$ref": "#/$defs/DeltaMessage" },
+    { "$ref": "#/$defs/EventMessage" },
+    { "$ref": "#/$defs/LifecycleMessage" },
+    { "$ref": "#/$defs/HeartbeatMessage" },
+    { "$ref": "#/$defs/ErrorMessage" }
+  ],
+  "$defs": {
+    "ResumeMode": {
+      "title": "ResumeMode",
+      "description": "deltas: the server replays buffered deltas after the client's revision; snapshot: a snapshot message follows.",
+      "type": "string",
+      "enum": ["deltas", "snapshot"]
+    },
+    "HelloMessage": {
+      "title": "HelloMessage",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type", "protocolVersion", "worldId", "epoch", "serverUnixMillis", "stepMillis", "heartbeatIntervalMillis", "resume"],
+      "properties": {
+        "type": { "const": "hello" },
+        "protocolVersion": { "$ref": "common.schema.json#/$defs/ProtocolVersion" },
+        "worldId": { "$ref": "common.schema.json#/$defs/WorldId" },
+        "epoch": { "$ref": "common.schema.json#/$defs/Epoch" },
+        "serverUnixMillis": { "$ref": "common.schema.json#/$defs/UnixMillis" },
+        "stepMillis": { "type": "integer", "minimum": 10, "maximum": 1000 },
+        "heartbeatIntervalMillis": { "type": "integer", "minimum": 100, "maximum": 60000 },
+        "resume": { "$ref": "#/$defs/ResumeMode" }
+      }
+    },
+    "SnapshotMessage": {
+      "title": "SnapshotMessage",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type", "snapshot"],
+      "properties": {
+        "type": { "const": "snapshot" },
+        "snapshot": { "$ref": "world-snapshot.schema.json" }
+      }
+    },
+    "DeltaMessage": {
+      "title": "DeltaMessage",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type", "delta"],
+      "properties": {
+        "type": { "const": "delta" },
+        "delta": { "$ref": "entity-delta.schema.json" }
+      }
+    },
+    "EventMessage": {
+      "title": "EventMessage",
+      "description": "A durable event, sent only after its commit. Clients detect missed events via eventCursor and backfill over HTTP.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type", "event"],
+      "properties": {
+        "type": { "const": "event" },
+        "event": { "$ref": "world-event.schema.json" }
+      }
+    },
+    "LifecycleState": {
+      "title": "LifecycleState",
+      "type": "string",
+      "enum": ["running", "paused", "shutting_down"]
+    },
+    "LifecycleMessage": {
+      "title": "LifecycleMessage",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type", "state"],
+      "properties": {
+        "type": { "const": "lifecycle" },
+        "state": { "$ref": "#/$defs/LifecycleState" },
+        "reason": { "type": "string", "maxLength": 200 }
+      }
+    },
+    "HeartbeatMessage": {
+      "title": "HeartbeatMessage",
+      "description": "Liveness plus cursors. A client whose revision lags without deltas, or whose event cursor is behind, recovers via resync or HTTP backfill.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type", "serverUnixMillis", "epoch", "tick", "revision", "eventCursor"],
+      "properties": {
+        "type": { "const": "heartbeat" },
+        "serverUnixMillis": { "$ref": "common.schema.json#/$defs/UnixMillis" },
+        "epoch": { "$ref": "common.schema.json#/$defs/Epoch" },
+        "tick": { "$ref": "common.schema.json#/$defs/Tick" },
+        "revision": { "$ref": "common.schema.json#/$defs/Revision" },
+        "eventCursor": { "$ref": "common.schema.json#/$defs/EventCursor" }
+      }
+    },
+    "ErrorMessage": {
+      "title": "ErrorMessage",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type", "error", "fatal"],
+      "properties": {
+        "type": { "const": "error" },
+        "error": { "$ref": "api-error.schema.json" },
+        "fatal": {
+          "description": "True when the server will close the connection (e.g. incompatible_version).",
+          "type": "boolean"
+        }
+      }
+    }
+  }
+}

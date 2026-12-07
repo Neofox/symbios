@@ -1,0 +1,88 @@
+# AGENTS.md: working in the Symbios repository
+
+Read this file, `docs/architecture.md`, `docs/adr/` and `contracts/README.md` before changing anything. The architecture document is the specification. The ADRs record how Wave 0A made it concrete.
+
+## Ground rules
+
+1. **Stay inside your paths** (ownership table below). If you need a change elsewhere, ask that path's owner. Contract changes always go to the foundation owner.
+2. **Never hand-write a DTO.** Every cross-process message is a generated contract (`generated/go/contracts`, `@symbios/contracts`). Validate on receipt and before sending.
+3. **Go is the only authority.** `internal/world` stays pure: no network, database, AI, wall clock, OS or map-order dependence. `internal/world/deps_test.go` enforces the import boundary.
+4. **Determinism:** fixed step, `world.Rand` only, ascending entity-ID iteration, explicit inputs. Add a determinism test for every new system.
+5. **No live OpenAI calls** in tests, CI or the smoke test. Mock at `ResponsesClient` (`apps/mind/src/openai/client.ts`). Model IDs and prices in the repo are synthetic. Real ones live in operator config (`config/pricing.json`, gitignored), with `verified: true` set by a human.
+6. **Secrets** come from the environment only. Never commit `.env`, keys or real tokens. Never log secrets, prompts or model output.
+7. **Report honestly.** Give the exact commands you ran and their real results. Never claim a test passed if you did not run it. Say what you skipped.
+8. **JS tooling:** use pnpm (pinned in `mise.toml` and `packageManager`), not npm, yarn or bun. TS sources must stay erasable (no enums, no parameter properties) and use `.ts` relative imports.
+9. **Work in a dedicated git worktree per task.** Make focused commits. Do not run two agents on the same paths.
+
+## Commands
+
+Run once: `mise install && pnpm install --frozen-lockfile`
+
+| Goal | Command |
+| - | - |
+| Regenerate bindings after editing `contracts/v1` | `make gen` |
+| Fail on generated drift | `make check-gen` |
+| Everything CI runs, except Postgres and smoke | `make test` (check-gen, fmt-check, vet, `go test ./...`, `pnpm -r run typecheck`, `pnpm -r run test`) |
+| Postgres store tests | `SYMBIOS_TEST_DATABASE_URL=postgres://… make db-test` (start Postgres with `docker compose -f infra/compose.yaml --env-file .env up -d`, or use any local Postgres ≥ 16) |
+| End-to-end smoke (runtime + mind, no OpenAI) | `make smoke` |
+| Full CI equivalent | `make ci`, plus `make db-test` |
+| Run the runtime | `go run ./cmd/runtime` (env: see `.env.example`) |
+| Run the mind | `SYMBIOS_MIND_TOKEN=… node apps/mind/src/main.ts` |
+| One Go package / one TS package | `go test ./internal/world/` / `pnpm --filter @symbios/mind test` |
+
+Without `SYMBIOS_TEST_DATABASE_URL`, `go test ./...` **skips** the Postgres tests (`internal/store`). Report that as "skipped", not "passed".
+
+## Ownership (non-overlapping paths)
+
+| Paths | Owner | Notes |
+| - | - | - |
+| `contracts/**`, `generated/**`, `packages/contracts/**`, `tools/contractgen/**`, `tests/contracts/**` | Foundation / architecture owner | All contract edits. Others file a request. |
+| `go.mod`, `go.sum`, `package.json`, `pnpm-workspace.yaml`, `pnpm-lock.yaml`, `tsconfig.base.json`, `mise.toml`, `Makefile`, `.github/**`, `.gitignore`, `.env.example`, `config/pricing.example.json` | Foundation | Request dependency additions here. Package-level `package.json` deps belong to the package owner, but lockfile changes are merged by the foundation owner. |
+| `AGENTS.md`, `docs/architecture.md`, `docs/adr/**` | Foundation | New ADRs come in through review. |
+| `internal/world/**`, `worlds/**` | Wave 1A (world engine) | `worlds/island/manifest.json` spatial values need 3D-lead sign-off (ADR 0003). |
+| `internal/store/**` | Wave 1B (persistence) | Add migrations as new files; never edit an applied migration. |
+| `apps/mind/**` | Wave 1C (cognition) | `src/openai/client.ts` is the only SDK touchpoint. |
+| `internal/runtime/**`, `internal/api/**`, `cmd/runtime/**`, `tools/smokecheck/**` | Wave 1D (runtime, transport, scheduler) | |
+| `internal/budget/**` | Wave 1D | Policy and semantics changes (ADR 0007) need foundation review. The conformance suite must stay green for both stores. |
+| `apps/web/src/scene/**`, `assets/**` | 3D lead (Wave 0B) | Renderer, camera, animation, asset pipeline. |
+| `apps/web/package.json`, `apps/web/tsconfig.json`, `apps/web/vite.config.*`, `apps/web/index.html` | 3D lead during Wave 0B, then Wave 1E | 0B adds the renderer stack and build config. Ownership passes to 1E at the Wave 0 review. |
+| `apps/web/scripts/smoke-check.ts` | Foundation (with `scripts/smoke.sh`) | Smoke test, not UI. |
+| `apps/web/**` (everything else) | Wave 1E (observer UI) | `src/observer.ts` is the foundation-provided protocol client. |
+| `internal/telemetry/**`, `firmware/**`, `infra/mosquitto/**` | Wave 1F (IoT) | |
+| `internal/capabilities/**` | Foundation until Wave 3 | `CheckPolicy` invariants are security-critical (ADR 0009). |
+| `tests/integration/**`, `infra/compose.yaml`, `infra/postgres/**`, `scripts/**` | Wave 2 (integration) | Foundation until then. 1F may add a `mosquitto` service to `infra/compose.yaml` through a request to the foundation owner. |
+
+## Task breakdown after Wave 0A review
+
+Each task lists its paths, its acceptance gate and its dependencies. Tasks in the same row group may run in parallel because their paths do not overlap.
+
+### Wave 0B (3D lead): `apps/web/src/scene/**`, `assets/**`, and the `apps/web` build config
+
+- Renderer vertical slice driven by `@symbios/contracts/fixtures` (`streamFixtures['island-walk']`, `WorldSnapshotFixtures`) through `StreamTracker`.
+- Settle the ADR 0003 open items (voxel size, height step, pivot and forward, footprint rotation) and the `AssetManifest` shape. File the resulting contract change with the foundation owner.
+- **Gate:** visual approval, measured frame times, pose interpolation under the `revision-gap` and `epoch-change` fixtures.
+
+### Wave 0 review (foundation + 3D lead)
+
+Freeze `contracts/v1` at `1.0.0` and remove the "draft" markers. After that, the Wave 1 tasks below may run in parallel.
+
+### Wave 1 (parallel)
+
+| Task | Paths | Scope | Gate |
+| - | - | - | - |
+| **1A** world engine | `internal/world/**`, `worlds/**` | Navigation grid with height sampling; metabolism (needs bands → `need_band_changed`); resources and growth; action systems implementing `Validator` and the lifecycle; placement bounds; perception → `Observation` projection. | Determinism tests (same seed and inputs give the same hash and events; checkpoint/restore continuity); all 12 actions covered; every reason code reachable. |
+| **1B** persistence | `internal/store/**` | `EventLog` on `world_events`, command dedupe, checkpoints. One transaction per tick commit (ADR 0008). Startup restore. | Crash-around-commit tests, restart mid-action with no duplicate consumption, writer lock, migration idempotency. |
+| **1C** cognition | `apps/mind/**` | Prompts per mode; reflection; memory and journal proposals; goal persistence; rule-fallback breadth. Keep `ResponsesClient` mocked. | Mocked success, refusal, timeout, invalid output and usage tests; no live calls; results validate. |
+| **1D** runtime and transport | `internal/runtime/**`, `internal/api/**`, `cmd/runtime/**`, `internal/budget/**`, `tools/smokecheck/**` | Scheduler (one outstanding deliberation per creature, triggers, deadline, retry with backoff); grant sizing from the serialized request (ADR 0006); settle, expire and release wiring; WebSocket stream (ADR 0005, `coder/websocket` proposed); pause and resume admin; remaining read endpoints (§6 API). | Stream fixtures reproduced live; mind stopped or slowed → world still progresses; budget exhaustion → rules only. |
+| **1E** observer UI | `apps/web/**` except `src/scene` | Panels (World, Mind, Journal, Observatory, Timeline, Admin), reconnect, version-mismatch, paused and stale states, "since last visit" from real events. | Screenshot tests against fixture streams. |
+| **1F** telemetry | `internal/telemetry/**`, `firmware/**`, `infra/mosquitto/**` | MQTT ingest, synthetic device, `EnvironmentMapping` application, freshness decay. | Stale sensor falls back smoothly; mapping is a pure function (replayable). |
+
+Dependencies:
+
+- 1B's `EventLog` replaces `runtime.MemoryEventLog` behind the same interface.
+- 1D consumes 1A's systems through `world.System` and 1B's stores through interfaces.
+- Agree interface changes between 1A, 1B and 1D in a short design note **before** coding. Do not edit each other's paths.
+
+### Wave 2 (integration): `tests/integration/**`, `infra/compose.yaml`, `infra/postgres/**`, `scripts/**`
+
+Compose for the full stack, security review, recovery tests, and the §11 acceptance criteria.

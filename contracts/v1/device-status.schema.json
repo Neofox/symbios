@@ -1,0 +1,48 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://symbios.invalid/contracts/v1/device-status.schema.json",
+  "title": "DeviceStatus",
+  "description": "Health of one sensor device. Private by default: public projections must redact labels and network details.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["deviceId", "label", "kind", "state", "sensors"],
+  "properties": {
+    "deviceId": { "$ref": "common.schema.json#/$defs/DeviceId" },
+    "label": { "type": "string", "maxLength": 80 },
+    "kind": { "$ref": "#/$defs/DeviceKind" },
+    "state": { "$ref": "#/$defs/DeviceState" },
+    "lastSeenUnixMillis": { "$ref": "common.schema.json#/$defs/UnixMillis" },
+    "firmwareVersion": { "type": "string", "maxLength": 40 },
+    "rssiDbm": { "type": "integer", "minimum": -120, "maximum": 0 },
+    "uptimeSeconds": { "type": "integer", "minimum": 0, "maximum": 9007199254740991 },
+    "sensors": {
+      "type": "array",
+      "maxItems": 16,
+      "items": { "$ref": "#/$defs/SensorDescriptor" }
+    }
+  },
+  "$defs": {
+    "DeviceKind": {
+      "title": "DeviceKind",
+      "type": "string",
+      "enum": ["esp32", "raspberry_pi", "synthetic", "other"]
+    },
+    "DeviceState": {
+      "title": "DeviceState",
+      "type": "string",
+      "enum": ["online", "degraded", "offline", "unknown"]
+    },
+    "SensorDescriptor": {
+      "title": "SensorDescriptor",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["sensorId", "metric", "unit"],
+      "properties": {
+        "sensorId": { "$ref": "common.schema.json#/$defs/SensorId" },
+        "metric": { "$ref": "sensor-reading.schema.json#/$defs/SensorMetric" },
+        "unit": { "$ref": "sensor-reading.schema.json#/$defs/SensorUnit" },
+        "model": { "type": "string", "maxLength": 40 }
+      }
+    }
+  }
+}

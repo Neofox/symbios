@@ -1,0 +1,45 @@
+{
+  "description": "strict outputs require every field, null when unused",
+  "expectPath": "/actions/0",
+  "data": {
+    "rationale": "Hydration is low and the pond is close.",
+    "actions": [
+      {
+        "targetEntityId": "ent_000014",
+        "position": null,
+        "cell": null,
+        "itemType": null,
+        "recipeId": null,
+        "durationMillis": null,
+        "rotation": null,
+        "kind": "move_to"
+      },
+      {
+        "targetEntityId": "ent_000014",
+        "position": null,
+        "cell": null,
+        "itemType": null,
+        "recipeId": null,
+        "durationMillis": null,
+        "rotation": null,
+        "maxQuantity": null,
+        "kind": "drink"
+      }
+    ],
+    "goalChanges": [
+      {
+        "op": "set_priority",
+        "goalId": "gol_000002",
+        "title": null,
+        "motivation": null,
+        "priority": 0.4,
+        "completionCriteria": null,
+        "status": null,
+        "parentGoalId": null
+      }
+    ],
+    "memoryWrites": [],
+    "journalEntry": null,
+    "proposedName": null
+  }
+}

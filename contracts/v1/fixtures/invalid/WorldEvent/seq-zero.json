@@ -1,0 +1,24 @@
+{
+  "description": "event sequences start at 1",
+  "expectPath": "/seq",
+  "data": {
+    "seq": 0,
+    "worldId": "wld_island",
+    "tick": 36020,
+    "simMillis": 3602000,
+    "wallUnixMillis": 1796637602000,
+    "actorId": "ent_000001",
+    "subjectIds": [
+      "ent_000001",
+      "ent_000014"
+    ],
+    "correlationId": "cmd_01jf8z6v2k9q4m7t3x5b8n0c2e",
+    "payload": {
+      "type": "action_status_changed",
+      "commandId": "cmd_01jf8z6v2k9q4m7t3x5b8n0c2e",
+      "kind": "drink",
+      "status": "running",
+      "issuer": "mind"
+    }
+  }
+}

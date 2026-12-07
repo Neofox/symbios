@@ -1,0 +1,194 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://symbios.invalid/contracts/v1/decision-proposal.schema.json",
+  "title": "DecisionProposal",
+  "description": "Successful cognition result. Every field is a proposal: the runtime revalidates actions at execution, checks references, and persists accepted changes. rationale is a brief inspectable summary, never a hidden reasoning trace.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["outcome", "requestId", "provider", "actions", "goalChanges", "memoryWrites", "rationale", "usage", "latencyMillis"],
+  "properties": {
+    "outcome": { "const": "proposal" },
+    "requestId": { "$ref": "common.schema.json#/$defs/RequestId" },
+    "provider": { "$ref": "#/$defs/CognitionProvider" },
+    "model": { "$ref": "common.schema.json#/$defs/ModelId" },
+    "actions": {
+      "description": "Ordered plan; the first is next. Empty keeps the current activity. The runtime executes sequentially and requests cognition again when a step fails.",
+      "type": "array",
+      "maxItems": 8,
+      "items": { "$ref": "action-command.schema.json#/$defs/ActionParams" }
+    },
+    "goalChanges": {
+      "type": "array",
+      "maxItems": 8,
+      "items": { "$ref": "#/$defs/GoalChange" }
+    },
+    "memoryWrites": {
+      "type": "array",
+      "maxItems": 8,
+      "items": { "$ref": "#/$defs/MemoryWrite" }
+    },
+    "journalEntry": { "$ref": "#/$defs/JournalDraft" },
+    "proposedName": { "type": "string", "pattern": "^[\\p{L}][\\p{L} '-]{0,39}$" },
+    "rationale": { "type": "string", "maxLength": 500 },
+    "usage": { "$ref": "#/$defs/UsageReport" },
+    "latencyMillis": { "$ref": "common.schema.json#/$defs/DurationMillis" }
+  },
+  "$defs": {
+    "CognitionProvider": {
+      "title": "CognitionProvider",
+      "type": "string",
+      "enum": ["openai", "rule_based", "scripted"]
+    },
+    "GoalChange": {
+      "title": "GoalChange",
+      "oneOf": [
+        { "$ref": "#/$defs/GoalCreate" },
+        { "$ref": "#/$defs/GoalSetStatus" },
+        { "$ref": "#/$defs/GoalSetPriority" }
+      ]
+    },
+    "GoalCreate": {
+      "title": "GoalCreate",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["op", "title", "motivation", "priority", "completionCriteria"],
+      "properties": {
+        "op": { "const": "create" },
+        "title": { "type": "string", "maxLength": 120 },
+        "motivation": { "type": "string", "maxLength": 500 },
+        "priority": { "$ref": "common.schema.json#/$defs/UnitInterval" },
+        "completionCriteria": { "type": "string", "maxLength": 500 },
+        "parentGoalId": { "$ref": "common.schema.json#/$defs/GoalId" }
+      }
+    },
+    "GoalSetStatus": {
+      "title": "GoalSetStatus",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["op", "goalId", "status"],
+      "properties": {
+        "op": { "const": "set_status" },
+        "goalId": { "$ref": "common.schema.json#/$defs/GoalId" },
+        "status": { "$ref": "goal.schema.json#/$defs/GoalStatus" },
+        "note": { "type": "string", "maxLength": 200 }
+      }
+    },
+    "GoalSetPriority": {
+      "title": "GoalSetPriority",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["op", "goalId", "priority"],
+      "properties": {
+        "op": { "const": "set_priority" },
+        "goalId": { "$ref": "common.schema.json#/$defs/GoalId" },
+        "priority": { "$ref": "common.schema.json#/$defs/UnitInterval" }
+      }
+    },
+    "ProposedEpistemicStatus": {
+      "title": "ProposedEpistemicStatus",
+      "description": "Cognition may only write hypotheses and reflections; observed facts come from the runtime.",
+      "type": "string",
+      "enum": ["hypothesis", "reflection"]
+    },
+    "MemoryWrite": {
+      "title": "MemoryWrite",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type", "content", "epistemic", "importance", "confidence", "sourceEventSeqs", "relatedEntityIds"],
+      "properties": {
+        "type": { "$ref": "memory.schema.json#/$defs/MemoryType" },
+        "content": { "type": "string", "maxLength": 1000 },
+        "epistemic": { "$ref": "#/$defs/ProposedEpistemicStatus" },
+        "importance": { "$ref": "common.schema.json#/$defs/UnitInterval" },
+        "confidence": { "$ref": "common.schema.json#/$defs/UnitInterval" },
+        "sourceEventSeqs": {
+          "type": "array",
+          "maxItems": 16,
+          "items": { "$ref": "common.schema.json#/$defs/EventSeq" }
+        },
+        "relatedEntityIds": {
+          "type": "array",
+          "maxItems": 16,
+          "items": { "$ref": "common.schema.json#/$defs/EntityId" }
+        },
+        "supersedesMemoryId": { "$ref": "common.schema.json#/$defs/MemoryId" }
+      }
+    },
+    "JournalDraft": {
+      "title": "JournalDraft",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["body", "referencedEventSeqs", "referencedMemoryIds"],
+      "properties": {
+        "title": { "type": "string", "maxLength": 120 },
+        "body": { "type": "string", "maxLength": 4000 },
+        "mood": { "type": "string", "maxLength": 40 },
+        "referencedEventSeqs": {
+          "type": "array",
+          "maxItems": 32,
+          "items": { "$ref": "common.schema.json#/$defs/EventSeq" }
+        },
+        "referencedMemoryIds": {
+          "type": "array",
+          "maxItems": 32,
+          "items": { "$ref": "common.schema.json#/$defs/MemoryId" }
+        }
+      }
+    },
+    "AttemptStatus": {
+      "title": "AttemptStatus",
+      "description": "Provider outcome of one attempt. timeout and error attempts without reported usage are charged at the reserved upper bound until reconciled.",
+      "type": "string",
+      "enum": ["completed", "incomplete", "refused", "invalid_output", "error", "timeout"]
+    },
+    "UsageAttempt": {
+      "title": "UsageAttempt",
+      "description": "Raw token usage of one provider call. Dollar cost is computed by the runtime from its price table, never by the mind.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["attempt", "model", "status", "usageReported", "inputTokens", "cachedInputTokens", "cacheWriteInputTokens", "outputTokens", "reasoningTokens", "latencyMillis"],
+      "properties": {
+        "attempt": { "type": "integer", "minimum": 1, "maximum": 3 },
+        "model": { "$ref": "common.schema.json#/$defs/ModelId" },
+        "providerRequestId": { "type": "string", "maxLength": 128 },
+        "status": { "$ref": "#/$defs/AttemptStatus" },
+        "usageReported": {
+          "description": "False when the provider returned no usage (timeouts, transport errors).",
+          "type": "boolean"
+        },
+        "inputTokens": { "$ref": "common.schema.json#/$defs/TokenCount" },
+        "cachedInputTokens": {
+          "description": "Subset of inputTokens served from the prompt cache.",
+          "$ref": "common.schema.json#/$defs/TokenCount"
+        },
+        "cacheWriteInputTokens": {
+          "description": "Subset of inputTokens written to the prompt cache.",
+          "$ref": "common.schema.json#/$defs/TokenCount"
+        },
+        "outputTokens": {
+          "description": "Billed output tokens, including reasoning tokens.",
+          "$ref": "common.schema.json#/$defs/TokenCount"
+        },
+        "reasoningTokens": {
+          "description": "Subset of outputTokens spent on reasoning.",
+          "$ref": "common.schema.json#/$defs/TokenCount"
+        },
+        "latencyMillis": { "$ref": "common.schema.json#/$defs/DurationMillis" }
+      }
+    },
+    "UsageReport": {
+      "title": "UsageReport",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["attempts"],
+      "properties": {
+        "attempts": {
+          "description": "Every provider call made for the request, including failed ones. Empty for rule-based results.",
+          "type": "array",
+          "maxItems": 3,
+          "items": { "$ref": "#/$defs/UsageAttempt" }
+        }
+      }
+    }
+  }
+}

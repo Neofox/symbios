@@ -1,0 +1,127 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "Symbios mind (cognition worker) API",
+    "version": "1.0.0-draft.1",
+    "description": "Called only by the Go runtime. Requests and results are validated against contracts/v1 on both sides. The mind never writes world state."
+  },
+  "jsonSchemaDialect": "https://json-schema.org/draft/2020-12/schema",
+  "servers": [
+    {
+      "url": "http://127.0.0.1:8090"
+    }
+  ],
+  "security": [
+    {
+      "runtimeBearer": []
+    }
+  ],
+  "paths": {
+    "/healthz": {
+      "get": {
+        "operationId": "health",
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "Alive",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/decisions": {
+      "post": {
+        "operationId": "decide",
+        "summary": "Turn one DecisionRequest into one DecisionResult",
+        "description": "Inference runs only when the request carries a BudgetGrant; otherwise the rule-based provider answers. Failures with usage are 200 DecisionFailure results, not HTTP errors.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "../decision-request.schema.json"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Proposal or failure",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../decision-result.schema.json"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Not JSON, invalid DecisionRequest or incompatible protocol version",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../api-error.schema.json"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../api-error.schema.json"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Body over 1 MiB",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../api-error.schema.json"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "Content-Type is not application/json",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../api-error.schema.json"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Provider produced an invalid result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../api-error.schema.json"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "securitySchemes": {
+      "runtimeBearer": {
+        "type": "http",
+        "scheme": "bearer",
+        "description": "SYMBIOS_MIND_TOKEN shared secret (>= 24 chars)."
+      }
+    }
+  }
+}

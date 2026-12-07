@@ -1,0 +1,116 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://symbios.invalid/contracts/v1/entity.schema.json",
+  "title": "Entity",
+  "description": "A world object with a stable ID and optional composable components. An absent component means the entity does not have it; absent activity means idle.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["id", "kind", "assetId", "transform"],
+  "properties": {
+    "id": { "$ref": "common.schema.json#/$defs/EntityId" },
+    "kind": { "$ref": "#/$defs/EntityKind" },
+    "assetId": {
+      "description": "Visual asset from the asset manifest. The renderer maps it to a model; simulation never depends on it.",
+      "$ref": "common.schema.json#/$defs/Slug"
+    },
+    "transform": { "$ref": "common.schema.json#/$defs/Transform" },
+    "label": { "type": "string", "maxLength": 60 },
+    "affordances": {
+      "description": "Actions that can target this entity.",
+      "type": "array",
+      "maxItems": 12,
+      "uniqueItems": true,
+      "items": { "$ref": "action-definition.schema.json#/$defs/ActionKind" }
+    },
+    "creature": { "$ref": "creature-body.schema.json" },
+    "inventory": { "$ref": "#/$defs/Inventory" },
+    "resource": { "$ref": "#/$defs/ResourceNode" },
+    "growth": { "$ref": "#/$defs/Growth" },
+    "construction": { "$ref": "#/$defs/Construction" },
+    "activity": { "$ref": "#/$defs/Activity" }
+  },
+  "$defs": {
+    "EntityKind": {
+      "title": "EntityKind",
+      "type": "string",
+      "enum": ["creature", "flora", "water", "resource_node", "structure", "furniture", "item", "prop", "terrain_feature"]
+    },
+    "Inventory": {
+      "title": "Inventory",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["capacity", "items"],
+      "properties": {
+        "capacity": { "type": "integer", "minimum": 0, "maximum": 1000 },
+        "items": { "type": "array", "maxItems": 64, "items": { "$ref": "common.schema.json#/$defs/ItemStack" } }
+      }
+    },
+    "ResourceNode": {
+      "title": "ResourceNode",
+      "description": "Harvestable quantity that replenishes through deterministic ecology rules.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["resourceType", "quantity", "maxQuantity", "regenPerHour"],
+      "properties": {
+        "resourceType": { "$ref": "common.schema.json#/$defs/Slug" },
+        "quantity": { "type": "integer", "minimum": 0, "maximum": 10000 },
+        "maxQuantity": { "type": "integer", "minimum": 0, "maximum": 10000 },
+        "regenPerHour": { "type": "number", "minimum": 0, "maximum": 1000 }
+      }
+    },
+    "GrowthStage": {
+      "title": "GrowthStage",
+      "type": "string",
+      "enum": ["seed", "sprout", "young", "mature", "fruiting", "withered"]
+    },
+    "Growth": {
+      "title": "Growth",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["stage", "progress"],
+      "properties": {
+        "stage": { "$ref": "#/$defs/GrowthStage" },
+        "progress": {
+          "description": "Progress toward the next stage.",
+          "$ref": "common.schema.json#/$defs/UnitInterval"
+        },
+        "plantedTick": { "$ref": "common.schema.json#/$defs/Tick" }
+      }
+    },
+    "ConstructionState": {
+      "title": "ConstructionState",
+      "type": "string",
+      "enum": ["planned", "building", "complete", "damaged"]
+    },
+    "Construction": {
+      "title": "Construction",
+      "description": "Grid-aligned placement. anchor is the minimum-x, minimum-z occupied cell after rotation.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["anchor", "footprint", "rotation", "state", "progress"],
+      "properties": {
+        "anchor": { "$ref": "common.schema.json#/$defs/GridCoord" },
+        "footprint": { "$ref": "common.schema.json#/$defs/GridFootprint" },
+        "rotation": { "$ref": "common.schema.json#/$defs/QuarterTurns" },
+        "state": { "$ref": "#/$defs/ConstructionState" },
+        "progress": { "$ref": "common.schema.json#/$defs/UnitInterval" }
+      }
+    },
+    "Activity": {
+      "title": "Activity",
+      "description": "The entity's current authoritative action, for animation. Renderers animate from kind, phase and progress and never invent completion.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["commandId", "kind", "phase", "progress", "startedTick"],
+      "properties": {
+        "commandId": { "$ref": "common.schema.json#/$defs/CommandId" },
+        "kind": { "$ref": "action-definition.schema.json#/$defs/ActionKind" },
+        "phase": { "$ref": "action-outcome.schema.json#/$defs/ActionPhase" },
+        "progress": { "$ref": "common.schema.json#/$defs/UnitInterval" },
+        "startedTick": { "$ref": "common.schema.json#/$defs/Tick" },
+        "targetEntityId": { "$ref": "common.schema.json#/$defs/EntityId" },
+        "targetPosition": { "$ref": "common.schema.json#/$defs/Vec3" }
+      }
+    }
+  }
+}

@@ -1,0 +1,264 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://symbios.invalid/contracts/v1/common.schema.json",
+  "title": "Common",
+  "description": "Shared identifiers, units and spatial primitives. Units: meters, radians, integer milliseconds, integer microdollars. Right-handed, +Y up, +X east, -Z north. See docs/adr/0003-coordinates-units-time-ids.md.",
+  "$defs": {
+    "ProtocolVersion": {
+      "title": "ProtocolVersion",
+      "description": "Semantic version of the contract set (contracts/v1/VERSION). Peers require an exact match.",
+      "type": "string",
+      "pattern": "^1\\.[0-9]+\\.[0-9]+(-[0-9a-z.]+)?$"
+    },
+    "WorldId": {
+      "title": "WorldId",
+      "type": "string",
+      "pattern": "^wld_[0-9a-z]{3,40}$"
+    },
+    "EntityId": {
+      "title": "EntityId",
+      "description": "Stable entity identifier. World-created entities use a deterministic counter body.",
+      "type": "string",
+      "pattern": "^ent_[0-9a-z]{3,40}$"
+    },
+    "CommandId": {
+      "title": "CommandId",
+      "description": "Idempotency key for an ActionCommand. Producers use a lowercase ULID body.",
+      "type": "string",
+      "pattern": "^cmd_[0-9a-z]{8,40}$"
+    },
+    "RequestId": {
+      "title": "RequestId",
+      "description": "Identifier of one DecisionRequest.",
+      "type": "string",
+      "pattern": "^req_[0-9a-z]{8,40}$"
+    },
+    "CorrelationId": {
+      "title": "CorrelationId",
+      "description": "Command or decision request that caused an effect.",
+      "type": "string",
+      "pattern": "^(cmd|req)_[0-9a-z]{8,40}$"
+    },
+    "ReservationId": {
+      "title": "ReservationId",
+      "type": "string",
+      "pattern": "^rsv_[0-9a-z]{8,40}$"
+    },
+    "GoalId": {
+      "title": "GoalId",
+      "type": "string",
+      "pattern": "^gol_[0-9a-z]{3,40}$"
+    },
+    "MemoryId": {
+      "title": "MemoryId",
+      "type": "string",
+      "pattern": "^mem_[0-9a-z]{3,40}$"
+    },
+    "JournalEntryId": {
+      "title": "JournalEntryId",
+      "type": "string",
+      "pattern": "^jrn_[0-9a-z]{3,40}$"
+    },
+    "DeviceId": {
+      "title": "DeviceId",
+      "type": "string",
+      "pattern": "^dev_[0-9a-z]{3,40}$"
+    },
+    "SensorId": {
+      "title": "SensorId",
+      "description": "Sensor key, unique within one device.",
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9_-]{0,39}$"
+    },
+    "CapabilityId": {
+      "title": "CapabilityId",
+      "type": "string",
+      "pattern": "^cap_[0-9a-z_]{3,40}$"
+    },
+    "ModelId": {
+      "title": "ModelId",
+      "description": "Provider model identifier, taken from runtime configuration (never hard-coded in contracts).",
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9._:-]{0,79}$"
+    },
+    "Epoch": {
+      "title": "Epoch",
+      "description": "Runtime process instance. Changes on every runtime start; stream revisions are only comparable within one epoch.",
+      "type": "string",
+      "pattern": "^ep_[0-9a-z]{8,40}$"
+    },
+    "Slug": {
+      "title": "Slug",
+      "description": "Lowercase dotted name for data-defined kinds: assets, item types, resource types, recipes, species.",
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9_]{0,31}(\\.[a-z][a-z0-9_]{0,31}){0,4}$"
+    },
+    "Tick": {
+      "title": "Tick",
+      "description": "Authoritative simulation step index (fixed step, default 100 ms). 0 is the world's first state.",
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 9007199254740991
+    },
+    "Revision": {
+      "title": "Revision",
+      "description": "Transient stream state version, monotonic within one Epoch only. Never persisted as history.",
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 9007199254740991
+    },
+    "EventSeq": {
+      "title": "EventSeq",
+      "description": "Durable, gapless, per-world event sequence assigned at commit. Starts at 1.",
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 9007199254740991
+    },
+    "EventCursor": {
+      "title": "EventCursor",
+      "description": "Last committed EventSeq reflected in a state; 0 when no event exists.",
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 9007199254740991
+    },
+    "UnixMillis": {
+      "title": "UnixMillis",
+      "description": "Wall-clock time, integer milliseconds since the Unix epoch, UTC.",
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 9007199254740991
+    },
+    "SimMillis": {
+      "title": "SimMillis",
+      "description": "Simulated time, integer milliseconds since the world epoch (tick 0).",
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 9007199254740991
+    },
+    "DurationMillis": {
+      "title": "DurationMillis",
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 9007199254740991
+    },
+    "Microdollars": {
+      "title": "Microdollars",
+      "description": "Money in integer millionths of a US dollar.",
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 9007199254740991
+    },
+    "TokenCount": {
+      "title": "TokenCount",
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 100000000
+    },
+    "UnitInterval": {
+      "title": "UnitInterval",
+      "description": "Normalized value in [0, 1].",
+      "type": "number",
+      "minimum": 0,
+      "maximum": 1
+    },
+    "Meters": {
+      "title": "Meters",
+      "description": "World-space distance or coordinate in meters, bounded to the world envelope.",
+      "type": "number",
+      "minimum": -10000,
+      "maximum": 10000
+    },
+    "Yaw": {
+      "title": "Yaw",
+      "description": "Rotation about +Y in radians, normalized to [-pi, pi]. 0 faces +Z; +pi/2 faces +X (right-hand rule).",
+      "type": "number",
+      "minimum": -3.1415927,
+      "maximum": 3.1415927
+    },
+    "QuarterTurns": {
+      "title": "QuarterTurns",
+      "description": "Grid-aligned rotation about +Y in multiples of 90 degrees (same direction as Yaw).",
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 3
+    },
+    "Vec3": {
+      "title": "Vec3",
+      "description": "World-space position in meters.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["x", "y", "z"],
+      "properties": {
+        "x": { "$ref": "#/$defs/Meters" },
+        "y": { "$ref": "#/$defs/Meters" },
+        "z": { "$ref": "#/$defs/Meters" }
+      }
+    },
+    "Transform": {
+      "title": "Transform",
+      "description": "Entity placement: position of the asset pivot (bottom-center of footprint) and heading.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["position", "yaw"],
+      "properties": {
+        "position": { "$ref": "#/$defs/Vec3" },
+        "yaw": { "$ref": "#/$defs/Yaw" }
+      }
+    },
+    "GridCoord": {
+      "title": "GridCoord",
+      "description": "Navigation/construction cell index. Cell (x, z) covers [origin.x + x*cellSize, origin.x + (x+1)*cellSize) on X and likewise on Z.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["x", "z"],
+      "properties": {
+        "x": { "type": "integer", "minimum": -100000, "maximum": 100000 },
+        "z": { "type": "integer", "minimum": -100000, "maximum": 100000 }
+      }
+    },
+    "GridFootprint": {
+      "title": "GridFootprint",
+      "description": "Cells occupied at QuarterTurns 0, measured along +X (width) and +Z (depth). Rotations swap width and depth on odd quarter turns.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["width", "depth"],
+      "properties": {
+        "width": { "type": "integer", "minimum": 1, "maximum": 64 },
+        "depth": { "type": "integer", "minimum": 1, "maximum": 64 }
+      }
+    },
+    "VoxelExtent": {
+      "title": "VoxelExtent",
+      "description": "Size of an asset in voxels along X, Y and Z.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["x", "y", "z"],
+      "properties": {
+        "x": { "type": "integer", "minimum": 1, "maximum": 1024 },
+        "y": { "type": "integer", "minimum": 1, "maximum": 1024 },
+        "z": { "type": "integer", "minimum": 1, "maximum": 1024 }
+      }
+    },
+    "Aabb": {
+      "title": "Aabb",
+      "description": "Axis-aligned bounding box in meters. min <= max on every axis.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["min", "max"],
+      "properties": {
+        "min": { "$ref": "#/$defs/Vec3" },
+        "max": { "$ref": "#/$defs/Vec3" }
+      }
+    },
+    "ItemStack": {
+      "title": "ItemStack",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["itemType", "quantity"],
+      "properties": {
+        "itemType": { "$ref": "#/$defs/Slug" },
+        "quantity": { "type": "integer", "minimum": 1, "maximum": 10000 }
+      }
+    }
+  }
+}

@@ -1,0 +1,14 @@
+{
+  "commandId": "cmd_01jf8z7b0000000000000000b2",
+  "worldId": "wld_island",
+  "creatureId": "ent_000001",
+  "issuer": "reflex",
+  "observedTick": 36020,
+  "expiresAtTick": 36050,
+  "issuedAtUnixMillis": 1796637602000,
+  "supersedesCommandId": "cmd_01jf8z6v2k9q4m7t3x5b8n0c2d",
+  "action": {
+    "kind": "sleep",
+    "targetEntityId": "ent_000020"
+  }
+}

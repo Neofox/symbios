@@ -1,0 +1,63 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://symbios.invalid/contracts/v1/capability-definition.schema.json",
+  "title": "CapabilityDefinition",
+  "description": "Versioned, auditable capability (future tools and actuation). A creature may propose one; installation and approval are separate reviewed operations. Genesis registers definitions but enables none beyond observe and virtual_world.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["capabilityId", "version", "title", "description", "effectClass", "inputContract", "outputContract", "allowedTargets", "quota", "approval", "status"],
+  "properties": {
+    "capabilityId": { "$ref": "common.schema.json#/$defs/CapabilityId" },
+    "version": { "type": "integer", "minimum": 1, "maximum": 1000000 },
+    "title": { "type": "string", "maxLength": 80 },
+    "description": { "type": "string", "maxLength": 1000 },
+    "effectClass": { "$ref": "#/$defs/EffectClass" },
+    "inputContract": {
+      "description": "Absolute schema location of the input payload.",
+      "type": "string",
+      "pattern": "^https://symbios\\.invalid/contracts/v[0-9]+/[A-Za-z0-9./#$_-]{1,200}$"
+    },
+    "outputContract": {
+      "type": "string",
+      "pattern": "^https://symbios\\.invalid/contracts/v[0-9]+/[A-Za-z0-9./#$_-]{1,200}$"
+    },
+    "allowedTargets": {
+      "description": "Target selectors the capability may touch, e.g. entity kinds or device ids; empty means none.",
+      "type": "array",
+      "maxItems": 32,
+      "items": { "type": "string", "maxLength": 120 }
+    },
+    "quota": { "$ref": "#/$defs/CapabilityQuota" },
+    "approval": { "$ref": "#/$defs/ApprovalPolicy" },
+    "status": { "$ref": "#/$defs/CapabilityStatus" }
+  },
+  "$defs": {
+    "EffectClass": {
+      "title": "EffectClass",
+      "description": "Authorization domain. physical_actuation, external_network and publish are disabled in Genesis.",
+      "type": "string",
+      "enum": ["observe", "virtual_world", "workshop_compute", "external_network", "publish", "physical_actuation"]
+    },
+    "ApprovalPolicy": {
+      "title": "ApprovalPolicy",
+      "type": "string",
+      "enum": ["none", "human_on_install", "human_each_use"]
+    },
+    "CapabilityStatus": {
+      "title": "CapabilityStatus",
+      "type": "string",
+      "enum": ["proposed", "approved", "disabled", "revoked"]
+    },
+    "CapabilityQuota": {
+      "title": "CapabilityQuota",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["maxInvocationsPerDay", "maxRuntimeMillis", "maxCostMicrodollars"],
+      "properties": {
+        "maxInvocationsPerDay": { "type": "integer", "minimum": 0, "maximum": 100000 },
+        "maxRuntimeMillis": { "$ref": "common.schema.json#/$defs/DurationMillis" },
+        "maxCostMicrodollars": { "$ref": "common.schema.json#/$defs/Microdollars" }
+      }
+    }
+  }
+}

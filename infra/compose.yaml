@@ -1,0 +1,23 @@
+# Local development services. Wave 0A provides Postgres only; runtime/mind
+# images arrive with Wave 2 integration, Mosquitto with Wave 1F.
+# Usage: docker compose -f infra/compose.yaml --env-file .env up -d
+name: symbios
+services:
+  postgres:
+    image: postgres:18.7   # matches the version the store tests were run against; tag not pulled in Wave 0A
+    environment:
+      POSTGRES_USER: symbios
+      POSTGRES_PASSWORD: ${SYMBIOS_PG_PASSWORD:?set SYMBIOS_PG_PASSWORD in .env}
+      POSTGRES_DB: symbios
+    ports:
+      - "127.0.0.1:5432:5432"   # loopback only
+    volumes:
+      - pgdata:/var/lib/postgresql
+      - ./postgres/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U symbios -d symbios"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+volumes:
+  pgdata:

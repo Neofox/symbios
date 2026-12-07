@@ -1,0 +1,29 @@
+{
+  "id": "ent_000010",
+  "kind": "flora",
+  "assetId": "flora.berry_bush",
+  "transform": {
+    "position": {
+      "x": 4.5,
+      "y": 1.0,
+      "z": -3.5
+    },
+    "yaw": 1.5707963
+  },
+  "label": "berry bush",
+  "affordances": [
+    "inspect",
+    "gather",
+    "eat"
+  ],
+  "resource": {
+    "resourceType": "food.berry",
+    "quantity": 7,
+    "maxQuantity": 12,
+    "regenPerHour": 0.5
+  },
+  "growth": {
+    "stage": "fruiting",
+    "progress": 0.4
+  }
+}

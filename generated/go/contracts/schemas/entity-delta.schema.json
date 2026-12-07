@@ -1,0 +1,60 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://symbios.invalid/contracts/v1/entity-delta.schema.json",
+  "title": "EntityDelta",
+  "description": "Transient change set between two stream revisions. Not a durable event and never replayed as history. Apply only when the client is at baseRevision in the same epoch; apply upserts, then poses, then removals.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["worldId", "epoch", "revision", "baseRevision", "tick", "simMillis"],
+  "properties": {
+    "worldId": { "$ref": "common.schema.json#/$defs/WorldId" },
+    "epoch": { "$ref": "common.schema.json#/$defs/Epoch" },
+    "revision": { "$ref": "common.schema.json#/$defs/Revision" },
+    "baseRevision": {
+      "description": "Revision this delta applies on top of; strictly less than revision.",
+      "$ref": "common.schema.json#/$defs/Revision"
+    },
+    "tick": { "$ref": "common.schema.json#/$defs/Tick" },
+    "simMillis": { "$ref": "common.schema.json#/$defs/SimMillis" },
+    "upserts": {
+      "description": "Full replacement of entities whose components changed (or that were created).",
+      "type": "array",
+      "maxItems": 1024,
+      "items": { "$ref": "entity.schema.json" }
+    },
+    "poses": {
+      "description": "Compact pose updates for continuously moving entities.",
+      "type": "array",
+      "maxItems": 1024,
+      "items": { "$ref": "#/$defs/PoseUpdate" }
+    },
+    "removals": {
+      "type": "array",
+      "maxItems": 1024,
+      "items": { "$ref": "common.schema.json#/$defs/EntityId" }
+    },
+    "environment": {
+      "description": "Full replacement, present only when changed.",
+      "$ref": "environment.schema.json"
+    },
+    "status": {
+      "description": "Full replacement, present only when changed.",
+      "$ref": "world-snapshot.schema.json#/$defs/RuntimeStatus"
+    }
+  },
+  "$defs": {
+    "PoseUpdate": {
+      "title": "PoseUpdate",
+      "description": "Replaces an entity's transform, speed and activity. Absent activity means the entity is now idle.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["entityId", "transform", "speedMetersPerSecond"],
+      "properties": {
+        "entityId": { "$ref": "common.schema.json#/$defs/EntityId" },
+        "transform": { "$ref": "common.schema.json#/$defs/Transform" },
+        "speedMetersPerSecond": { "type": "number", "minimum": 0, "maximum": 20 },
+        "activity": { "$ref": "entity.schema.json#/$defs/Activity" }
+      }
+    }
+  }
+}

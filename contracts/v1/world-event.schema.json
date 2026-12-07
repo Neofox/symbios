@@ -1,0 +1,200 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://symbios.invalid/contracts/v1/world-event.schema.json",
+  "title": "WorldEvent",
+  "description": "Durable semantic event, committed atomically with the state it describes and broadcast only after commit. seq is gapless per world.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["seq", "worldId", "tick", "simMillis", "wallUnixMillis", "subjectIds", "payload"],
+  "properties": {
+    "seq": { "$ref": "common.schema.json#/$defs/EventSeq" },
+    "worldId": { "$ref": "common.schema.json#/$defs/WorldId" },
+    "tick": { "$ref": "common.schema.json#/$defs/Tick" },
+    "simMillis": { "$ref": "common.schema.json#/$defs/SimMillis" },
+    "wallUnixMillis": { "$ref": "common.schema.json#/$defs/UnixMillis" },
+    "actorId": { "$ref": "common.schema.json#/$defs/EntityId" },
+    "subjectIds": {
+      "type": "array",
+      "maxItems": 16,
+      "items": { "$ref": "common.schema.json#/$defs/EntityId" }
+    },
+    "correlationId": { "$ref": "common.schema.json#/$defs/CorrelationId" },
+    "payload": { "$ref": "#/$defs/WorldEventPayload" }
+  },
+  "$defs": {
+    "WorldEventPayload": {
+      "title": "WorldEventPayload",
+      "description": "Typed event body discriminated by type. Adding a variant is a contract change (docs/adr/0002).",
+      "oneOf": [
+        { "$ref": "#/$defs/WorldStartedEvent" },
+        { "$ref": "#/$defs/SimulationStateChangedEvent" },
+        { "$ref": "#/$defs/ActionStatusChangedEvent" },
+        { "$ref": "#/$defs/EntityCreatedEvent" },
+        { "$ref": "#/$defs/EntityRemovedEvent" },
+        { "$ref": "#/$defs/InventoryChangedEvent" },
+        { "$ref": "#/$defs/ResourceChangedEvent" },
+        { "$ref": "#/$defs/NeedBandChangedEvent" },
+        { "$ref": "#/$defs/GrowthStageChangedEvent" },
+        { "$ref": "#/$defs/MindRecordCommittedEvent" },
+        { "$ref": "#/$defs/EnvironmentSourceChangedEvent" }
+      ]
+    },
+    "WorldStartMode": {
+      "title": "WorldStartMode",
+      "type": "string",
+      "enum": ["cold_start", "restored"]
+    },
+    "WorldStartedEvent": {
+      "title": "WorldStartedEvent",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type", "mode", "epoch"],
+      "properties": {
+        "type": { "const": "world_started" },
+        "mode": { "$ref": "#/$defs/WorldStartMode" },
+        "epoch": { "$ref": "common.schema.json#/$defs/Epoch" },
+        "restoredFromTick": { "$ref": "common.schema.json#/$defs/Tick" }
+      }
+    },
+    "SimulationStateChangedEvent": {
+      "title": "SimulationStateChangedEvent",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type", "state", "reason"],
+      "properties": {
+        "type": { "const": "simulation_state_changed" },
+        "state": { "$ref": "world-snapshot.schema.json#/$defs/SimulationState" },
+        "reason": { "type": "string", "maxLength": 200 }
+      }
+    },
+    "ActionStatusChangedEvent": {
+      "title": "ActionStatusChangedEvent",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type", "commandId", "kind", "status", "issuer"],
+      "properties": {
+        "type": { "const": "action_status_changed" },
+        "commandId": { "$ref": "common.schema.json#/$defs/CommandId" },
+        "kind": { "$ref": "action-definition.schema.json#/$defs/ActionKind" },
+        "status": { "$ref": "action-outcome.schema.json#/$defs/ActionStatus" },
+        "reasonCode": { "$ref": "action-outcome.schema.json#/$defs/ActionReasonCode" },
+        "issuer": { "$ref": "action-command.schema.json#/$defs/CommandIssuer" }
+      }
+    },
+    "EntityCreatedEvent": {
+      "title": "EntityCreatedEvent",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type", "entityId", "kind", "assetId", "transform"],
+      "properties": {
+        "type": { "const": "entity_created" },
+        "entityId": { "$ref": "common.schema.json#/$defs/EntityId" },
+        "kind": { "$ref": "entity.schema.json#/$defs/EntityKind" },
+        "assetId": { "$ref": "common.schema.json#/$defs/Slug" },
+        "transform": { "$ref": "common.schema.json#/$defs/Transform" }
+      }
+    },
+    "EntityRemovalReason": {
+      "title": "EntityRemovalReason",
+      "type": "string",
+      "enum": ["harvested", "consumed", "decayed", "replaced", "admin"]
+    },
+    "EntityRemovedEvent": {
+      "title": "EntityRemovedEvent",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type", "entityId", "reason"],
+      "properties": {
+        "type": { "const": "entity_removed" },
+        "entityId": { "$ref": "common.schema.json#/$defs/EntityId" },
+        "reason": { "$ref": "#/$defs/EntityRemovalReason" }
+      }
+    },
+    "InventoryChangedEvent": {
+      "title": "InventoryChangedEvent",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type", "entityId", "itemType", "delta", "quantityAfter"],
+      "properties": {
+        "type": { "const": "inventory_changed" },
+        "entityId": { "$ref": "common.schema.json#/$defs/EntityId" },
+        "itemType": { "$ref": "common.schema.json#/$defs/Slug" },
+        "delta": { "type": "integer", "minimum": -10000, "maximum": 10000 },
+        "quantityAfter": { "type": "integer", "minimum": 0, "maximum": 10000 }
+      }
+    },
+    "ResourceChangedEvent": {
+      "title": "ResourceChangedEvent",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type", "entityId", "resourceType", "delta", "quantityAfter"],
+      "properties": {
+        "type": { "const": "resource_changed" },
+        "entityId": { "$ref": "common.schema.json#/$defs/EntityId" },
+        "resourceType": { "$ref": "common.schema.json#/$defs/Slug" },
+        "delta": { "type": "integer", "minimum": -10000, "maximum": 10000 },
+        "quantityAfter": { "type": "integer", "minimum": 0, "maximum": 10000 }
+      }
+    },
+    "NeedBandChangedEvent": {
+      "title": "NeedBandChangedEvent",
+      "description": "A need crossed a band threshold; continuous need levels are not events.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type", "creatureId", "need", "band", "level"],
+      "properties": {
+        "type": { "const": "need_band_changed" },
+        "creatureId": { "$ref": "common.schema.json#/$defs/EntityId" },
+        "need": { "$ref": "creature-body.schema.json#/$defs/NeedKind" },
+        "band": { "$ref": "creature-body.schema.json#/$defs/NeedBand" },
+        "level": { "$ref": "common.schema.json#/$defs/UnitInterval" }
+      }
+    },
+    "GrowthStageChangedEvent": {
+      "title": "GrowthStageChangedEvent",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type", "entityId", "from", "to"],
+      "properties": {
+        "type": { "const": "growth_stage_changed" },
+        "entityId": { "$ref": "common.schema.json#/$defs/EntityId" },
+        "from": { "$ref": "entity.schema.json#/$defs/GrowthStage" },
+        "to": { "$ref": "entity.schema.json#/$defs/GrowthStage" }
+      }
+    },
+    "MindRecordKind": {
+      "title": "MindRecordKind",
+      "type": "string",
+      "enum": ["goal", "memory", "journal_entry", "identity"]
+    },
+    "MindRecordCommittedEvent": {
+      "title": "MindRecordCommittedEvent",
+      "description": "A validated cognition proposal was persisted (goal, memory, journal entry or identity change).",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type", "creatureId", "record", "recordId"],
+      "properties": {
+        "type": { "const": "mind_record_committed" },
+        "creatureId": { "$ref": "common.schema.json#/$defs/EntityId" },
+        "record": { "$ref": "#/$defs/MindRecordKind" },
+        "recordId": {
+          "type": "string",
+          "pattern": "^(gol|mem|jrn|ent)_[0-9a-z]{3,40}$"
+        },
+        "requestId": { "$ref": "common.schema.json#/$defs/RequestId" }
+      }
+    },
+    "EnvironmentSourceChangedEvent": {
+      "title": "EnvironmentSourceChangedEvent",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type", "variable", "source", "freshness"],
+      "properties": {
+        "type": { "const": "environment_source_changed" },
+        "variable": { "$ref": "environment.schema.json#/$defs/EnvironmentVariable" },
+        "source": { "$ref": "environment.schema.json#/$defs/EnvironmentSource" },
+        "freshness": { "$ref": "environment.schema.json#/$defs/Freshness" }
+      }
+    }
+  }
+}

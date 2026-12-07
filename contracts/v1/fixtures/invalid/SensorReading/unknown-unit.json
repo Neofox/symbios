@@ -1,0 +1,15 @@
+{
+  "description": "units are enumerated (SI-style)",
+  "expectPath": "/unit",
+  "data": {
+    "deviceId": "dev_esp32a",
+    "sensorId": "dht22",
+    "metric": "air_temperature",
+    "value": 70,
+    "unit": "fahrenheit",
+    "capturedUnixMillis": 1796637600000,
+    "receivedUnixMillis": 1796637600000,
+    "quality": "good",
+    "source": "real"
+  }
+}

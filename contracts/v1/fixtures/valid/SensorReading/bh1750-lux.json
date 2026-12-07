@@ -1,0 +1,12 @@
+{
+  "deviceId": "dev_esp32a",
+  "sensorId": "bh1750-0",
+  "metric": "illuminance",
+  "value": 412.5,
+  "unit": "lux",
+  "capturedUnixMillis": 1796637599200,
+  "receivedUnixMillis": 1796637599350,
+  "quality": "good",
+  "source": "real",
+  "sequence": 10421
+}

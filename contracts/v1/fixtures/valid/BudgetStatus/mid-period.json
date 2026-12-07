@@ -1,0 +1,28 @@
+{
+  "periodStartUnixMillis": 1796083200000,
+  "periodEndUnixMillis": 1798761600000,
+  "monthlyAllowanceMicrodollars": 100000000,
+  "stopThresholdMicrodollars": 90000000,
+  "settledMicrodollars": 17250000,
+  "reservedMicrodollars": 3600,
+  "remainingMicrodollars": 72746400,
+  "dailyPaceMicrodollars": 2909856,
+  "todaySettledMicrodollars": 410000,
+  "projectedPeriodMicrodollars": 89325000,
+  "exhausted": false,
+  "pricingVerified": false,
+  "byModel": [
+    {
+      "model": "example-deliberation-model",
+      "mode": "deliberation",
+      "requests": 812,
+      "settledMicrodollars": 14100000
+    },
+    {
+      "model": "example-reflection-model",
+      "mode": "reflection",
+      "requests": 6,
+      "settledMicrodollars": 3150000
+    }
+  ]
+}

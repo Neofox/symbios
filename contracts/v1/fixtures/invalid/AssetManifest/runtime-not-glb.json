@@ -1,0 +1,52 @@
+{
+  "description": "runtime exports are GLB",
+  "expectPath": "/assets/0/runtime/path",
+  "data": {
+    "manifestVersion": "x",
+    "voxelSizeMeters": 0.0625,
+    "paletteId": "palette.x",
+    "assets": [
+      {
+        "assetId": "prop.rock",
+        "version": 1,
+        "category": "prop",
+        "source": {
+          "path": "assets/source/rock.vox",
+          "format": "magicavoxel"
+        },
+        "runtime": {
+          "path": "assets/runtime/rock.fbx"
+        },
+        "dimensionsVoxels": {
+          "x": 1,
+          "y": 1,
+          "z": 1
+        },
+        "boundsMeters": {
+          "min": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          },
+          "max": {
+            "x": 1,
+            "y": 1,
+            "z": 1
+          }
+        },
+        "footprint": {
+          "width": 1,
+          "depth": 1
+        },
+        "blocksNavigation": true,
+        "animationClips": [],
+        "attachmentPoints": [],
+        "provenance": {
+          "author": "a",
+          "tool": "t",
+          "license": "CC0-1.0"
+        }
+      }
+    ]
+  }
+}

@@ -1,0 +1,23 @@
+{
+  "verified": false,
+  "verifiedBy": "",
+  "verifiedAt": "",
+  "source": "SYNTHETIC EXAMPLE - not real prices. Copy to config/pricing.json, replace models and prices from the provider's current pricing page, then set verified/verifiedBy/verifiedAt.",
+  "notes": "Microdollars per one million tokens. Model IDs here are placeholders and will be refused by the provider.",
+  "models": [
+    {
+      "model": "example-deliberation-model",
+      "inputPerMTok": 1000000,
+      "cachedInputPerMTok": 100000,
+      "cacheWriteInputPerMTok": 1250000,
+      "outputPerMTok": 4000000
+    },
+    {
+      "model": "example-reflection-model",
+      "inputPerMTok": 5000000,
+      "cachedInputPerMTok": 500000,
+      "cacheWriteInputPerMTok": 6250000,
+      "outputPerMTok": 20000000
+    }
+  ]
+}

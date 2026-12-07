@@ -1,0 +1,21 @@
+{
+  "description": "there is no host shell effect class",
+  "expectPath": "/effectClass",
+  "data": {
+    "capabilityId": "cap_run_shell",
+    "version": 1,
+    "title": "x",
+    "description": "x",
+    "effectClass": "shell",
+    "inputContract": "https://symbios.invalid/contracts/v1/common.schema.json",
+    "outputContract": "https://symbios.invalid/contracts/v1/common.schema.json",
+    "allowedTargets": [],
+    "quota": {
+      "maxInvocationsPerDay": 0,
+      "maxRuntimeMillis": 0,
+      "maxCostMicrodollars": 0
+    },
+    "approval": "human_each_use",
+    "status": "proposed"
+  }
+}

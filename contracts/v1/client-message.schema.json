@@ -1,0 +1,24 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://symbios.invalid/contracts/v1/client-message.schema.json",
+  "title": "ClientMessage",
+  "description": "Client-to-server message on the world stream. Resume parameters travel in the connect URL (?epoch=&revision=), so the only in-band request is resync. Observers cannot mutate the world over the stream.",
+  "oneOf": [{ "$ref": "#/$defs/ResyncRequest" }],
+  "$defs": {
+    "ResyncReason": {
+      "title": "ResyncReason",
+      "type": "string",
+      "enum": ["revision_gap", "epoch_changed", "decode_error", "manual"]
+    },
+    "ResyncRequest": {
+      "title": "ResyncRequest",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type", "reason"],
+      "properties": {
+        "type": { "const": "resync" },
+        "reason": { "$ref": "#/$defs/ResyncReason" }
+      }
+    }
+  }
+}

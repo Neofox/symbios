@@ -1,0 +1,19 @@
+{
+  "description": "progress is a unit interval",
+  "expectPath": "/progress",
+  "data": {
+    "commandId": "cmd_01jf8z6v2k9q4m7t3x5b8n0c2d",
+    "worldId": "wld_island",
+    "creatureId": "ent_000001",
+    "kind": "move_to",
+    "status": "running",
+    "phase": "approach",
+    "progress": 2,
+    "appliedTick": 36000,
+    "startedTick": 35990,
+    "eventSeqs": [
+      41
+    ],
+    "replayed": false
+  }
+}

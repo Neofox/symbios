@@ -1,0 +1,78 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://symbios.invalid/contracts/v1/action-outcome.schema.json",
+  "title": "ActionOutcome",
+  "description": "Authoritative lifecycle state of one command. Lifecycle: requested -> accepted -> running -> completed | failed | cancelled; requested -> rejected. reasonCode is set for failed, cancelled and rejected.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["commandId", "worldId", "creatureId", "kind", "status", "progress", "appliedTick", "eventSeqs", "replayed"],
+  "properties": {
+    "commandId": { "$ref": "common.schema.json#/$defs/CommandId" },
+    "worldId": { "$ref": "common.schema.json#/$defs/WorldId" },
+    "creatureId": { "$ref": "common.schema.json#/$defs/EntityId" },
+    "kind": { "$ref": "action-definition.schema.json#/$defs/ActionKind" },
+    "status": { "$ref": "#/$defs/ActionStatus" },
+    "phase": {
+      "description": "Present while status is running.",
+      "$ref": "#/$defs/ActionPhase"
+    },
+    "reasonCode": { "$ref": "#/$defs/ActionReasonCode" },
+    "message": { "type": "string", "maxLength": 200 },
+    "progress": { "$ref": "common.schema.json#/$defs/UnitInterval" },
+    "appliedTick": {
+      "description": "Tick at which this status was applied (the spec's applied revision).",
+      "$ref": "common.schema.json#/$defs/Tick"
+    },
+    "startedTick": { "$ref": "common.schema.json#/$defs/Tick" },
+    "endedTick": { "$ref": "common.schema.json#/$defs/Tick" },
+    "eventSeqs": {
+      "description": "Durable events recording this command's transitions.",
+      "type": "array",
+      "maxItems": 16,
+      "items": { "$ref": "common.schema.json#/$defs/EventSeq" }
+    },
+    "replayed": {
+      "description": "True when returned for a duplicate commandId; no side effects were repeated.",
+      "type": "boolean"
+    }
+  },
+  "$defs": {
+    "ActionStatus": {
+      "title": "ActionStatus",
+      "type": "string",
+      "enum": ["requested", "accepted", "running", "completed", "failed", "cancelled", "rejected"]
+    },
+    "ActionPhase": {
+      "title": "ActionPhase",
+      "description": "Sub-state of a running action, used by the renderer to pick animations: approach (moving to target), perform (main loop), finish (wind-down).",
+      "type": "string",
+      "enum": ["approach", "perform", "finish"]
+    },
+    "ActionReasonCode": {
+      "title": "ActionReasonCode",
+      "type": "string",
+      "enum": [
+        "invalid_params",
+        "unknown_creature",
+        "unknown_target",
+        "target_out_of_range",
+        "precondition_failed",
+        "not_permitted",
+        "expired",
+        "stale_observation",
+        "busy",
+        "insufficient_resources",
+        "inventory_full",
+        "placement_blocked",
+        "out_of_bounds",
+        "path_not_found",
+        "interrupted",
+        "superseded",
+        "cancelled_by_issuer",
+        "timeout",
+        "world_paused",
+        "internal_error"
+      ]
+    }
+  }
+}

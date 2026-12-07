@@ -1,0 +1,19 @@
+{
+  "seq": 60,
+  "worldId": "wld_island",
+  "tick": 41000,
+  "simMillis": 4100000,
+  "wallUnixMillis": 1796638100000,
+  "actorId": "ent_000001",
+  "subjectIds": [
+    "ent_000001"
+  ],
+  "correlationId": "req_01jf8z6tzz0a1b2c3d4e5f6g7h",
+  "payload": {
+    "type": "mind_record_committed",
+    "creatureId": "ent_000001",
+    "record": "journal_entry",
+    "recordId": "jrn_000003",
+    "requestId": "req_01jf8z6tzz0a1b2c3d4e5f6g7h"
+  }
+}

@@ -1,0 +1,101 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://symbios.invalid/contracts/v1/environment-mapping.schema.json",
+  "title": "EnvironmentMapping",
+  "description": "Versioned rule turning raw readings into one effective environment variable: weighted inputs, normalization, smoothing, blend with a baseline, and freshness fallback. Real, simulated and hybrid modes share this contract.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["variable", "version", "mode", "inputs", "normalization", "smoothing", "influence", "baseline", "freshness"],
+  "properties": {
+    "variable": { "$ref": "environment.schema.json#/$defs/EnvironmentVariable" },
+    "version": { "type": "integer", "minimum": 1, "maximum": 1000000 },
+    "mode": { "$ref": "environment.schema.json#/$defs/EnvironmentSource" },
+    "inputs": {
+      "type": "array",
+      "maxItems": 8,
+      "items": { "$ref": "#/$defs/MappingInput" }
+    },
+    "normalization": { "$ref": "#/$defs/Normalization" },
+    "smoothing": { "$ref": "#/$defs/Smoothing" },
+    "influence": {
+      "description": "Blend weight of the sensor-derived value against the baseline (0 = baseline only).",
+      "$ref": "common.schema.json#/$defs/UnitInterval"
+    },
+    "baseline": { "$ref": "#/$defs/Baseline" },
+    "freshness": { "$ref": "#/$defs/FreshnessPolicy" }
+  },
+  "$defs": {
+    "MappingInput": {
+      "title": "MappingInput",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["deviceId", "sensorId", "metric", "weight"],
+      "properties": {
+        "deviceId": { "$ref": "common.schema.json#/$defs/DeviceId" },
+        "sensorId": { "$ref": "common.schema.json#/$defs/SensorId" },
+        "metric": { "$ref": "sensor-reading.schema.json#/$defs/SensorMetric" },
+        "weight": { "$ref": "common.schema.json#/$defs/UnitInterval" }
+      }
+    },
+    "Normalization": {
+      "title": "Normalization",
+      "description": "Linear map from [inputMin, inputMax] to [outputMin, outputMax].",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["inputMin", "inputMax", "outputMin", "outputMax", "clamp"],
+      "properties": {
+        "inputMin": { "type": "number", "minimum": -1000000, "maximum": 1000000 },
+        "inputMax": { "type": "number", "minimum": -1000000, "maximum": 1000000 },
+        "outputMin": { "type": "number", "minimum": -1000000, "maximum": 1000000 },
+        "outputMax": { "type": "number", "minimum": -1000000, "maximum": 1000000 },
+        "clamp": { "type": "boolean" }
+      }
+    },
+    "SmoothingMethod": {
+      "title": "SmoothingMethod",
+      "type": "string",
+      "enum": ["none", "ema"]
+    },
+    "Smoothing": {
+      "title": "Smoothing",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["method", "halfLifeMillis"],
+      "properties": {
+        "method": { "$ref": "#/$defs/SmoothingMethod" },
+        "halfLifeMillis": { "$ref": "common.schema.json#/$defs/DurationMillis" }
+      }
+    },
+    "BaselineKind": {
+      "title": "BaselineKind",
+      "type": "string",
+      "enum": ["constant", "diurnal"]
+    },
+    "Baseline": {
+      "title": "Baseline",
+      "description": "Simulated value used when no fresh reading exists. diurnal: mean + amplitude * cos(2*pi*(timeOfDay - peakTimeOfDay)).",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["kind", "mean", "amplitude", "peakTimeOfDay"],
+      "properties": {
+        "kind": { "$ref": "#/$defs/BaselineKind" },
+        "mean": { "type": "number", "minimum": -1000000, "maximum": 1000000 },
+        "amplitude": { "type": "number", "minimum": 0, "maximum": 1000000 },
+        "peakTimeOfDay": { "$ref": "common.schema.json#/$defs/UnitInterval" }
+      }
+    },
+    "FreshnessPolicy": {
+      "title": "FreshnessPolicy",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["staleAfterMillis", "fallbackRampMillis"],
+      "properties": {
+        "staleAfterMillis": { "$ref": "common.schema.json#/$defs/DurationMillis" },
+        "fallbackRampMillis": {
+          "description": "Time over which a stale value blends back to the baseline; never a step change.",
+          "$ref": "common.schema.json#/$defs/DurationMillis"
+        }
+      }
+    }
+  }
+}
