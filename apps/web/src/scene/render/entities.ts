@@ -1,5 +1,5 @@
 import type { Entity, GrowthStage } from "@symbios/contracts";
-import { Box3, Group, type Material, Matrix4, Mesh, type Object3D, type PointLight, Vector3 } from "three";
+import { Box3, Group, type Material, Matrix4, Mesh, type Object3D, type PointLight, type Raycaster, Vector3 } from "three";
 import type { PoseInterpolator } from "../stream/interpolation.ts";
 import type { WorldStore } from "../stream/world-store.ts";
 import { heightAt, type RampDir, type TerrainData } from "../terrain/terrain-data.ts";
@@ -71,6 +71,14 @@ export class EntityRegistry {
 
   object(id: string): Object3D | undefined {
     return this.#visuals.get(id)?.root;
+  }
+
+  pick(ray: Raycaster): string | undefined {
+    for (const hit of ray.intersectObject(this.group, true)) {
+      const id = visibleEntityId(hit.object);
+      if (id !== undefined) return id;
+    }
+    return undefined;
   }
 
   creature(id: string): CreatureController | undefined {
@@ -314,4 +322,14 @@ export class EntityRegistry {
     v.creature?.mixer.stopAllAction();
     this.#visuals.delete(v.id);
   }
+}
+
+// Raycaster intersects hidden geometry too. A parent can hide even the entity root.
+function visibleEntityId(hit: Object3D): string | undefined {
+  let id: string | undefined;
+  for (let node: Object3D | null = hit; node; node = node.parent) {
+    if (!node.visible) return undefined;
+    id ??= node.userData.entityId as string | undefined;
+  }
+  return id;
 }

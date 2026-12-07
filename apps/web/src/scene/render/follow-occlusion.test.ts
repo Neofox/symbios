@@ -1,6 +1,6 @@
 import { readFile } from "node:fs/promises";
 import { WorldSnapshotFixtures } from "@symbios/contracts/fixtures";
-import { BoxGeometry, type Material, InstancedMesh, Matrix4, Mesh, OrthographicCamera, PerspectiveCamera, Vector3 } from "three";
+import { BoxGeometry, type Material, InstancedMesh, Matrix4, Mesh, OrthographicCamera, PerspectiveCamera, Raycaster, Vector3 } from "three";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import island from "../../../../../assets/source/terrain/island.terrain.ts";
 import { PoseInterpolator } from "../stream/interpolation.ts";
@@ -105,6 +105,31 @@ describe("follow sightline", () => {
     expect([roof.visible, neighbor.visible]).toEqual([false, false]);
     registry.setCutaway(false);
     expect([roof.visible, neighbor.visible]).toEqual([true, true]);
+  });
+
+  it.each([
+    { surface: "roof", direction: new Vector3(0, -1, 0) },
+    { surface: "upper wall", direction: new Vector3(0, -0.3, -1).normalize() },
+  ])("picks the sprout through the cutaway cottage $surface", async ({ direction }) => {
+    const entities = WorldSnapshotFixtures["island-midmorning"]!.entities;
+    const cabin = entities.find((e) => e.construction)!;
+    const sprout = structuredClone(entities.find((e) => e.creature)!);
+    sprout.transform.position = { ...cabin.transform.position };
+    const store = new WorldStore();
+    for (const e of [cabin, sprout]) store.entities.set(e.id, e);
+    const registry = new EntityRegistry(lib, island.build(), new Map());
+    registry.sync(store, new PoseInterpolator(), 0, 0);
+    await Promise.all([lib.get(cabin.assetId), lib.get(sprout.assetId)]);
+    registry.group.updateMatrixWorld(true);
+
+    const muzzle = registry.object(sprout.id)!.getObjectByName("muzzle")!;
+    const origin = muzzle.getWorldPosition(new Vector3()).addScaledVector(direction, -10);
+    const ray = new Raycaster(origin, direction);
+    expect(registry.pick(ray)).toBe(cabin.id);
+    registry.setCutaway(true);
+    expect(registry.pick(ray)).toBe(sprout.id);
+    registry.group.visible = false;
+    expect(registry.pick(ray)).toBeUndefined();
   });
 
   it("fades an entity oak without changing its trunk, resource variants, or a second oak", async () => {

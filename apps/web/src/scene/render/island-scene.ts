@@ -383,13 +383,7 @@ export class IslandScene {
     const c = this.renderer.domElement;
     const ndc = new Vector2((x / c.clientWidth) * 2 - 1, -(y / c.clientHeight) * 2 + 1);
     this.#ray.setFromCamera(ndc, this.rig.active);
-    const hits = this.#ray.intersectObject(this.entities.group, true);
-    for (const h of hits) {
-      let o: Object3D | null = h.object;
-      while (o && o.userData.entityId === undefined) o = o.parent;
-      if (o && o.visible) return o.userData.entityId as string;
-    }
-    return undefined;
+    return this.entities.pick(this.#ray);
   }
 
   dispose(): void {
