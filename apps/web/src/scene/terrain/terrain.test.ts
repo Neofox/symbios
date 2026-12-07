@@ -1,0 +1,93 @@
+import { readFileSync } from "node:fs";
+import { streamFixtures, WorldSnapshotFixtures, WorldManifestFixtures } from "@symbios/contracts/fixtures";
+import { describe, expect, it } from "vitest";
+import island from "../../../../../assets/source/terrain/island.terrain.ts";
+import { cellHeight, heightAt, rampIndex, validateTerrain, worldToCell, type TerrainData } from "./terrain-data.ts";
+import { meshTerrain } from "./terrain-mesher.ts";
+
+const t = island.build();
+const ramps = rampIndex(t);
+
+describe("island terrain agrees with the shared fixtures", () => {
+  it("validates and matches the world manifest's spatial rules", () => {
+    validateTerrain(t);
+    const m = Object.values(WorldManifestFixtures)[0]!;
+    expect(t.gridWidth).toBe(m.spatial.gridWidth);
+    expect(t.gridDepth).toBe(m.spatial.gridDepth);
+    expect(t.cellSizeMeters).toBe(m.spatial.cellSizeMeters);
+    expect(t.heightStepMeters).toBe(m.spatial.heightStepMeters);
+    expect(t.origin).toEqual(m.spatial.origin);
+  });
+
+  it("ground height equals y at every grounded entity in the snapshot fixtures", () => {
+    for (const [name, snap] of Object.entries(WorldSnapshotFixtures)) {
+      for (const e of snap.entities) {
+        const p = e.transform.position;
+        // A water entity's pivot is its bank (proposal P2): the highest cell touching the pivot.
+        const ground =
+          e.kind === "water"
+            ? Math.max(...[-0.01, 0.01].flatMap((dx) => [-0.01, 0.01].map((dz) => heightAt(t, p.x + dx, p.z + dz, ramps))))
+            : heightAt(t, p.x, p.z, ramps);
+        expect(ground, `${name}/${e.id} ${e.assetId} at ${p.x},${p.z}`).toBeCloseTo(p.y, 6);
+      }
+    }
+  });
+
+  it("ground height equals y at every streamed pose", () => {
+    for (const [name, msgs] of Object.entries(streamFixtures))
+      for (const m of msgs) {
+        if (m.type !== "delta") continue;
+        for (const p of m.delta.poses ?? []) {
+          const q = p.transform.position;
+          expect(heightAt(t, q.x, q.z, ramps), `${name} r${m.delta.revision} ${q.x},${q.z}`).toBeCloseTo(q.y, 6);
+        }
+      }
+  });
+
+  it("the cabin's construction cells are level", () => {
+    const snap = WorldSnapshotFixtures["island-midmorning"]!;
+    for (const e of snap.entities) {
+      if (!e.construction) continue;
+      const { anchor, footprint, rotation } = e.construction;
+      const w = rotation % 2 ? footprint.depth : footprint.width;
+      const d = rotation % 2 ? footprint.width : footprint.depth;
+      const hs = new Set<number>();
+      for (let z = anchor.z; z < anchor.z + d; z++) for (let x = anchor.x; x < anchor.x + w; x++) hs.add(cellHeight(t, x, z));
+      expect([...hs]).toEqual([e.transform.position.y / t.heightStepMeters]);
+    }
+  });
+
+  it("the creature's route to the pond has a walkable descent (stairs, no bare step)", () => {
+    // Straight line from the walk's start to the drinking spot: every height change crosses a ramp.
+    const from = { x: 0.5, z: 2.5 };
+    const to = { x: 7.6, z: 5.4 };
+    let prev = worldToCell(t, from.x, from.z);
+    for (let i = 1; i <= 200; i++) {
+      const f = i / 200;
+      const c = worldToCell(t, from.x + (to.x - from.x) * f, from.z + (to.z - from.z) * f);
+      if (c[0] === prev[0] && c[1] === prev[1]) continue;
+      const dh = cellHeight(t, c[0], c[1]) - cellHeight(t, prev[0], prev[1]);
+      if (dh !== 0) {
+        const lo = dh < 0 ? c : prev;
+        expect(ramps.has(lo[1] * t.gridWidth + lo[0]), `step between ${prev} and ${c} without stairs`).toBe(true);
+      }
+      prev = c;
+    }
+  });
+
+  it("the committed runtime terrain is what the source builds", () => {
+    const committed = JSON.parse(readFileSync(new URL("../../../../../assets/runtime/terrain/island.json", import.meta.url), "utf8")) as TerrainData;
+    expect(committed).toEqual(JSON.parse(JSON.stringify(t)));
+  });
+});
+
+describe("terrain mesher", () => {
+  it("meshes the island in merged chunks well under one quad per cell face", () => {
+    const chunks = meshTerrain(t, 16);
+    let tris = 0;
+    for (const c of chunks) tris += c.mesh.triangleCount;
+    expect(chunks.length).toBeGreaterThan(4);
+    expect(tris).toBeGreaterThan(1000);
+    expect(tris).toBeLessThan(400_000);
+  });
+});

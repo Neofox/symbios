@@ -1,0 +1,109 @@
+/**
+ * Shared terrain data (proposal P1 in assets/proposals/contract-proposals.md).
+ *
+ * Heights are integer height steps per navigation cell, so art and simulation
+ * read the same numbers: Go's navigation grid samples `heightAt`, the renderer
+ * meshes the same cells. No contract carries terrain yet; until one does, this
+ * format lives in assets/runtime/terrain/*.json and is generated from
+ * assets/source/terrain/*.terrain.ts.
+ */
+
+export const SURFACES = ["grass", "meadow", "sand", "dirt", "path", "stone", "tilled", "pond_bed"] as const;
+export type Surface = (typeof SURFACES)[number];
+
+export type RampDir = "n" | "s" | "e" | "w";
+
+export interface PropPlacement {
+  /** Asset slug from the AssetManifest. */
+  assetId: string;
+  /** Pivot position in world metres (y is ignored: placed on the terrain). */
+  x: number;
+  z: number;
+  /** Quarter turns (0–3), counter-clockwise seen from +Y (ADR 0003). */
+  rotation: number;
+}
+
+export interface TerrainData {
+  terrainId: string;
+  version: number;
+  origin: { x: number; y: number; z: number };
+  cellSizeMeters: number;
+  heightStepMeters: number;
+  gridWidth: number;
+  gridDepth: number;
+  seaLevelMeters: number;
+  /** Row-major (index = z * gridWidth + x): top of each cell column, in height steps. */
+  heights: number[];
+  /** Row-major surface index into SURFACES. */
+  surface: number[];
+  ponds: { id: string; levelMeters: number; cells: number[] }[];
+  /** Stairs built into the LOW cell, rising toward the neighbour in `dir` (one height step). */
+  ramps: { x: number; z: number; dir: RampDir }[];
+  /** Authored static props (fences, woodpile, lantern). Proposed as world entities (P1). */
+  props: PropPlacement[];
+  /** Seed for cosmetic scatter (grass tufts, flowers, pebbles). Never affects simulation. */
+  scatterSeed: number;
+}
+
+export interface TerrainSource {
+  build(): TerrainData;
+}
+
+export const RAMP_DELTA: Record<RampDir, [number, number]> = { n: [0, -1], s: [0, 1], e: [1, 0], w: [-1, 0] };
+
+export function validateTerrain(t: TerrainData): void {
+  const n = t.gridWidth * t.gridDepth;
+  if (t.heights.length !== n || t.surface.length !== n) throw new Error(`terrain ${t.terrainId}: expected ${n} cells`);
+  for (const h of t.heights) if (!Number.isInteger(h) || h < -8 || h > 24) throw new Error(`terrain: bad height ${h}`);
+  for (const s of t.surface) if (!Number.isInteger(s) || s < 0 || s >= SURFACES.length) throw new Error(`terrain: bad surface ${s}`);
+  for (const r of t.ramps) {
+    const [dx, dz] = RAMP_DELTA[r.dir];
+    const lo = cellHeight(t, r.x, r.z);
+    const hi = cellHeight(t, r.x + dx, r.z + dz);
+    if (hi !== lo + 1) throw new Error(`terrain: ramp at ${r.x},${r.z} ${r.dir} spans ${lo}→${hi}, expected one step`);
+  }
+  for (const p of t.ponds) for (const c of p.cells) if (c < 0 || c >= n) throw new Error(`terrain: pond cell ${c} out of range`);
+}
+
+export function cellHeight(t: TerrainData, x: number, z: number): number {
+  if (x < 0 || z < 0 || x >= t.gridWidth || z >= t.gridDepth) return -4;
+  return t.heights[z * t.gridWidth + x]!;
+}
+
+export function cellSurface(t: TerrainData, x: number, z: number): Surface {
+  if (x < 0 || z < 0 || x >= t.gridWidth || z >= t.gridDepth) return "sand";
+  return SURFACES[t.surface[z * t.gridWidth + x]!]!;
+}
+
+export function worldToCell(t: TerrainData, wx: number, wz: number): [number, number] {
+  return [Math.floor((wx - t.origin.x) / t.cellSizeMeters), Math.floor((wz - t.origin.z) / t.cellSizeMeters)];
+}
+
+/**
+ * Ground height in metres at a world position. Ramp cells interpolate across
+ * the cell toward their high neighbour; every other cell is flat.
+ */
+export function heightAt(t: TerrainData, wx: number, wz: number, rampIndex?: Map<number, RampDir>): number {
+  const [cx, cz] = worldToCell(t, wx, wz);
+  const base = cellHeight(t, cx, cz) * t.heightStepMeters + t.origin.y;
+  const dir = rampIndex?.get(cz * t.gridWidth + cx);
+  if (!dir) return base;
+  const fx = (wx - t.origin.x) / t.cellSizeMeters - cx;
+  const fz = (wz - t.origin.z) / t.cellSizeMeters - cz;
+  const f = dir === "e" ? fx : dir === "w" ? 1 - fx : dir === "s" ? fz : 1 - fz;
+  // Four treads of a quarter step each; the last tread is level with the high cell.
+  const k = Math.min(3, Math.max(0, Math.floor(f * 4)));
+  return base + ((k + 1) / 4) * t.heightStepMeters;
+}
+
+export function rampIndex(t: TerrainData): Map<number, RampDir> {
+  const m = new Map<number, RampDir>();
+  for (const r of t.ramps) m.set(r.z * t.gridWidth + r.x, r.dir);
+  return m;
+}
+
+export function pondLevelAt(t: TerrainData, x: number, z: number): number | undefined {
+  const i = z * t.gridWidth + x;
+  for (const p of t.ponds) if (p.cells.includes(i)) return p.levelMeters;
+  return undefined;
+}
