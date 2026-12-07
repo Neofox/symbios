@@ -78,6 +78,14 @@ The HUD's "drop connection" button simulates a socket drop. Pressing it again re
 
 The stability run keeps one page and one stream driver open. It plays the ten-minute fixture at one-third speed and cycles through the island, creature, cabin, spine and map views once every five minutes. It samples retained JavaScript heap after a diagnostic garbage collection at startup and every ten minutes. The frame interval and CPU percentiles cover the most recent 1,800 frames. Frame and stall counts cover the full run.
 
+### M2 Pro desktop check, 7 December 2026
+
+Chrome 158 on the Apple M2 Pro rendered 218,493 frames in 30 minutes at 1920 × 1080 on high quality. The 95th-percentile frame interval in the 30 one-minute samples ranged from 9.1 to 10.3 ms. Eleven intervals exceeded 50 ms. The observer stayed live, reached event 44, and reported zero browser errors, scene warnings or WebGL context losses. [Minute-by-minute measurements](../../../../assets/captures/0b-review/stability-m2-pro.jsonl)
+
+Retained JavaScript heap was 13.51, 13.93 and 13.86 MiB at minutes 10, 20 and 30 in the map view. The renderer held four textures throughout. Uploaded geometries rose from 143 to 303 as the cameras visited the island and remained at 303 from minute 22 through the end.
+
+Desktop Safari 27.0.1 rendered the production build with WebGL2 on the same Mac. At `view=creature&seek=20&rate=0`, a pick at the sprout's face returned `ent_000001` through the open cottage roof. Safari reported zero page errors or asset warnings.
+
 ## Shadow refresh measurement
 
 The current directional shadow map refreshes frequently around the animated sprout and less often at island scale. Camera moves, light changes, caster changes, cutaways and resyncs can trigger an earlier update. The ordinary forest uses its opaque material until a canopy actually needs to fade.
