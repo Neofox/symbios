@@ -64,6 +64,9 @@ export class StreamDriver {
   // The tracker follows the advertised cursor. Listeners follow the last
   // contiguous event, which can lag while HTTP fills a gap.
   #deliveredSeq: number | undefined;
+  // When a restarted world advertises a lower cursor, ask HTTP whether our
+  // old sequence still belongs to this log before publishing more events.
+  #verifyCursor = false;
   readonly #pending = new Map<number, WorldEvent>();
   #request: symbol | undefined;
   readonly store = new WorldStore();
@@ -176,6 +179,9 @@ export class StreamDriver {
         else this.#setPhase("live", "resumed with deltas");
         break;
       case "snapshot":
+        if (this.store.epoch !== msg.snapshot.epoch && this.#deliveredSeq !== undefined && msg.snapshot.eventCursor < this.#deliveredSeq) {
+          this.#verifyCursor = true;
+        }
         this.#deliveredSeq ??= msg.snapshot.eventCursor;
         this.store.applySnapshot(msg.snapshot);
         for (const l of this.#listeners) l.snapshot?.(msg.snapshot, wall);
@@ -203,7 +209,7 @@ export class StreamDriver {
   }
 
   #flush(wall: number): void {
-    if (this.#deliveredSeq === undefined) return;
+    if (this.#deliveredSeq === undefined || this.#verifyCursor) return;
     let next: WorldEvent | undefined;
     while ((next = this.#pending.get(this.#deliveredSeq + 1))) {
       this.#pending.delete(next.seq);
@@ -214,7 +220,8 @@ export class StreamDriver {
   }
 
   #requestMissing(): void {
-    if (this.#request || this.#deliveredSeq === undefined || this.#deliveredSeq >= this.tracker.eventCursor) return;
+    if (this.#request || this.#deliveredSeq === undefined) return;
+    if (!this.#verifyCursor && this.#deliveredSeq >= this.tracker.eventCursor) return;
     const request = Symbol();
     this.#request = request;
     this.#info.backfillCount++;
@@ -235,16 +242,21 @@ export class StreamDriver {
         this.#deliveredSeq = undefined;
         this.#pending.clear();
         this.store.recentEvents.length = 0;
-      } else if ((this.#deliveredSeq ?? after) >= through) {
+        this.#verifyCursor = false;
+        this.#resyncHistory("history_conflict");
+        return;
+      }
+      if (!this.#verifyCursor && (this.#deliveredSeq ?? after) >= through) {
         // Retransmissions already supplied this request's missing events.
         this.#requestMissing();
         return;
       }
-      this.#resyncHistory();
+      this.#resyncHistory("manual");
       return;
     }
     if (this.#request !== request) return;
     this.#request = undefined;
+    this.#verifyCursor = false;
     // HTTP can be ahead of the stream. Only release events advertised by
     // the snapshot, heartbeat or live messages received so far.
     for (const event of events) {
@@ -254,7 +266,7 @@ export class StreamDriver {
     const wall = this.#info.lastMessageWallMillis;
     this.#flush(wall);
     if ((this.#deliveredSeq ?? after) < through) {
-      this.#resyncHistory();
+      this.#resyncHistory("manual");
       return;
     }
     // A newer gap may have opened after the request was sent.
@@ -262,12 +274,12 @@ export class StreamDriver {
     this.#syncCursors();
   }
 
-  #resyncHistory(): void {
+  #resyncHistory(reason: ResyncReason): void {
     this.tracker.invalidate();
     this.#info.resyncCount++;
     this.#setPhase("resyncing", "backfill failed");
     this.#syncCursors();
-    this.#transport.requestResync("manual");
+    this.#transport.requestResync(reason);
   }
 
   #syncCursors(): void {
