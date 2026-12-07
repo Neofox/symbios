@@ -43,8 +43,8 @@ const KEYS: Key[] = [
   { e: -0.12, zenith: hex(0x16224a), horizon: hex(0x3a3f6a), sun: hex(0xa9b9ff), sunI: 0.5, hemiSky: hex(0x4a5a96), hemiGround: hex(0x1a1f2c), hemiI: 0.8 },
   { e: 0.0, zenith: hex(0x3e5a95), horizon: hex(0xf09a62), sun: hex(0xff9a55), sunI: 1.2, hemiSky: hex(0x8a8fc0), hemiGround: hex(0x4a3a30), hemiI: 0.9 },
   { e: 0.14, zenith: hex(0x5d8fd6), horizon: hex(0xf7c891), sun: hex(0xffc98a), sunI: 2.2, hemiSky: hex(0xb7c9ec), hemiGround: hex(0x6a5a40), hemiI: 1.05 },
-  { e: 0.4, zenith: hex(0x5f9ee8), horizon: hex(0xc6e2f2), sun: hex(0xfff0d8), sunI: 2.8, hemiSky: hex(0xcfe3ff), hemiGround: hex(0x7a6e4c), hemiI: 1.15 },
-  { e: 1, zenith: hex(0x5a9ce8), horizon: hex(0xcbe6f5), sun: hex(0xfff4e2), sunI: 3.0, hemiSky: hex(0xd6e8ff), hemiGround: hex(0x7d7250), hemiI: 1.2 },
+  { e: 0.4, zenith: hex(0x5f9ee8), horizon: hex(0xc6e2f2), sun: hex(0xffe6c0), sunI: 2.45, hemiSky: hex(0xcfe3ff), hemiGround: hex(0x7a6e4c), hemiI: 1.15 },
+  { e: 1, zenith: hex(0x5a9ce8), horizon: hex(0xcbe6f5), sun: hex(0xffe8c4), sunI: 2.6, hemiSky: hex(0xc9dff5), hemiGround: hex(0x88795c), hemiI: 1.12 },
 ];
 
 const lerp = (a: number, b: number, t: number) => a + (b - a) * t;

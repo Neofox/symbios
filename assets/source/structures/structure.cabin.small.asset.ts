@@ -5,24 +5,24 @@
 //
 // Levels: the floor boards are level 0 and their top sits half a voxel above
 // the terrain, so the boards never z-fight the ground; a creature standing at
-// the cell height sinks 3 mm into them. Walls rise to level 31 (2 m).
+// the cell height sinks 3 mm into them. The ridge, walls and porch lift away together for an interior view.
 import type { AssetSource, BuildContext, BuildResult } from "../../../apps/web/src/scene/voxel/asset.ts";
-import { pick, Vol, type V3 } from "../lib/kit.ts";
+import { Vol, type V3 } from "../lib/kit.ts";
 
 const W0 = -30;
 const W1 = 29;
 const D0 = -38;
 const D1 = 37;
 const T = 3;
-const TOP = 31;
+const TOP = 40;
 const SPLIT = 14;
-const EAVE = 33;
+const EAVE = 45;
 const OVER_X = 38;
 const ROOF_Z0 = -46;
 const ROOF_Z1 = 45;
 const BOUNDS: [V3, V3] = [
   [-40, 0, -47],
-  [39, 72, 46],
+  [39, 77, 53],
 ];
 const JOINT: V3 = [0, 0.5, 0];
 
@@ -36,11 +36,11 @@ interface Opening {
   kind: "window" | "door";
 }
 const OPENINGS: Opening[] = [
-  { side: "front", a0: -6, a1: 5, y0: 1, y1: 25, kind: "door" },
-  { side: "back", a0: -21, a1: -12, y0: 14, y1: 23, kind: "window" },
-  { side: "back", a0: 9, a1: 18, y0: 14, y1: 23, kind: "window" },
-  { side: "left", a0: -8, a1: 3, y0: 14, y1: 23, kind: "window" },
-  { side: "front", a0: 14, a1: 21, y0: 15, y1: 22, kind: "window" },
+  { side: "front", a0: -11, a1: 10, y0: 1, y1: 35, kind: "door" },
+  { side: "back", a0: -21, a1: -12, y0: 18, y1: 30, kind: "window" },
+  { side: "back", a0: 9, a1: 18, y0: 18, y1: 30, kind: "window" },
+  { side: "left", a0: -8, a1: 3, y0: 18, y1: 30, kind: "window" },
+  { side: "front", a0: 16, a1: 23, y0: 17, y1: 27, kind: "window" },
 ];
 const HEARTH = { z0: -7, z1: 4 };
 
@@ -75,7 +75,7 @@ function sidePos(side: Side, along: number, layer: number): [number, number] {
 
 function roofTop(x: number): number {
   const d = Math.abs(x + 0.5);
-  return EAVE + 4 * Math.floor((OVER_X - d) / 6);
+  return EAVE + 6 * Math.min(2, Math.floor((OVER_X - d) / 12));
 }
 
 function build(ctx: BuildContext): BuildResult {
@@ -111,7 +111,7 @@ function build(ctx: BuildContext): BuildResult {
     const span = side === "front" || side === "back" ? [W0, W1] : [D0, D1];
     const [s0, s1] = span as [number, number];
     if (along - s0 < 4 || s1 - along < 4) return true;
-    if (side === "front" || side === "back") return Math.abs(along + 9) <= 1 || Math.abs(along - 10) <= 1;
+    if (side === "front" || side === "back") return Math.abs(along + 13) <= 1 || Math.abs(along - 13) <= 1;
     return Math.abs(along + 18) <= 1 || Math.abs(along - 16) <= 1;
   };
 
@@ -167,7 +167,7 @@ function build(ctx: BuildContext): BuildResult {
     for (let x = W0 - 1; x <= W1 + 1; x++) {
       if (x >= W0 && x <= W1 && z >= D0 && z <= D1) continue;
       const along = x + z;
-      const inDoor = z === D1 + 1 && x >= -6 && x <= 5;
+      const inDoor = z === D1 + 1 && x >= -11 && x <= 10;
       if (inDoor) continue;
       for (let y = 1; y <= 2; y++) lower.set(x, y, z, y === 1 && h(x, 0, z, 71) < 0.35 ? c("stone.moss") : stone(along, y, 3));
     }
@@ -207,24 +207,30 @@ function build(ctx: BuildContext): BuildResult {
       if (h(a, 2, 0, 83) < 0.35) put(lx, o.y0 - 2, lz, c("bush.dark"));
     }
   }
-  // Door: lintel, open plank leaf swung inward against the left jamb, stone step.
-  for (let x = -7; x <= 6; x++) for (const z of [D1, D1 - 1, D1 - 2]) put(x, 26, z, c("beam.dark"));
-  for (let z = D1 - T - 11; z <= D1 - T; z++)
-    for (let y = 1; y <= 25; y++) {
-      const strap = y === 5 || y === 20;
-      put(-7, y, z, strap && z > D1 - T - 9 ? c("iron.mid") : (z + 40) % 4 === 0 ? c("plank.dark") : c("plank.mid"));
+  // The full-width door opens against the inside jamb, clear of the walk to bed.
+  upper.box(-14, 36, D1 - 2, 13, 39, D1 + 1, c("beam.dark"));
+  for (let z = D1 - 22; z <= D1 - 2; z++) {
+    for (let y = 1; y <= 35; y++) {
+      const strap = y === 7 || y === 28;
+      put(-11, y, z, c(strap ? "iron.mid" : (D1 - z) % 7 === 0 ? "plank.dark" : "plank.mid"));
     }
-  put(-8, 13, D1 - T - 9, c("iron.light"));
-  for (let x = -8; x <= 7; x++) for (let z = D1 + 1; z <= D1 + 2; z++) lower.set(x, 0, z, c(h(x, 0, z, 91) < 0.5 ? "stone.light" : "stone.mid"));
-  // Porch lantern on a bracket by the door.
-  for (let z = D1 + 1; z <= D1 + 2; z++) {
-    put(9, 22, z, c("iron.mid"));
-    put(9, 17, z, c("iron.mid"));
-    for (let y = 18; y <= 21; y++) put(9, y, z, c("lantern.glow"));
-    put(8, 19, z, c("iron.light"));
-    put(10, 19, z, c("iron.light"));
   }
-  put(9, 23, D1 + 1, c("beam.dark"));
+  put(-10, 16, D1 - 20, c("iron.light"));
+  lower.box(-11, 0, D1 + 1, 10, 0, D1 + 2, c("stone.mid"));
+  // A small cantilevered porch shades the open door. The braces hang from the
+  // frame, leaving the soil and path outside the cabin footprint unobstructed.
+  for (const x of [-16, 12]) {
+    upper.box(x, 30, D1, x + 3, 37, D1 + 3, c("beam.mid"));
+    upper.box(x, 33, D1 + 3, x + 3, 37, D1 + 6, c("beam.mid"));
+    upper.box(x, 36, D1 + 6, x + 3, 38, D1 + 11, c("beam.dark"));
+  }
+  upper.box(-17, 38, D1 + 1, 16, 40, D1 + 14, c("plank.mid"));
+  upper.box(-17, 41, D1 + 1, 16, 41, D1 + 10, c("plank.light"));
+  // A bracket and amber glass lantern beside the left jamb.
+  upper.box(-21, 27, D1, -19, 28, D1 + 5, c("iron.mid"));
+  upper.box(-22, 25, D1 + 3, -18, 26, D1 + 6, c("iron.mid"));
+  upper.box(-21, 20, D1 + 4, -19, 24, D1 + 5, c("lantern.glow"));
+  upper.box(-22, 19, D1 + 3, -18, 19, D1 + 6, c("iron.mid"));
 
   // ---- hearth (inside, against the right wall) and chimney stack (outside)
   const xi1 = W1 - T; // last interior column
@@ -244,23 +250,17 @@ function build(ctx: BuildContext): BuildResult {
   lower.box(xi1 - 4, 2, HEARTH.z0 + 4, xi1 - 2, 2, HEARTH.z0 + 4, c("bark.mid"));
   // A pot hanging in the hearth.
   lower.box(xi1 - 4, 4, -2, xi1 - 3, 5, -1, c("iron.mid"));
-  for (let y = 0; y <= 56; y++)
-    for (let z = -6; z <= 3; z++)
-      for (let x = W1 + 1; x <= W1 + 5; x++) {
-        const cap = y >= 54;
-        const flue = y >= 50 && x >= W1 + 2 && x <= W1 + 4 && z >= -4 && z <= 1;
-        if (flue && y === 56) continue;
-        chimney.set(x, y, z, cap ? c("stone.dark") : flue && y >= 55 ? c("stone.deep") : stone(z + x, y, 5));
-      }
-  for (let z = -7; z <= 4; z++) for (let x = W1; x <= W1 + 6; x++) chimney.set(x, 54, z, c("stone.dark"));
-  for (let z = -7; z <= 4; z++) for (let x = W1; x <= W1 + 6; x++) if (x === W1 || x === W1 + 6 || z === -7 || z === 4) chimney.set(x, 55, z, c("stone.dark"));
+  // A single square flue rises well above the ridge. Keep the broad stone faces plain.
+  chimney.box(W1 + 1, 0, -7, W1 + 7, 73, 2, c("stone.dark"));
+  chimney.box(W1 + 1, 72, -7, W1 + 7, 73, 2, c("stone.mid"));
+  chimney.box(W1 + 3, 73, -5, W1 + 5, 73, 0, c("stone.deep"));
 
   // ---- furniture (lower part, levels split automatically)
   // Bed in the back-right corner.
-  const bx0 = 8;
-  const bx1 = 21;
-  const bz0 = -34;
-  const bz1 = -10;
+  const bx0 = 5;
+  const bx1 = 23;
+  const bz0 = -35;
+  const bz1 = -6;
   for (const [x, z] of [
     [bx0, bz0 + 1],
     [bx1, bz0 + 1],
@@ -354,65 +354,26 @@ function build(ctx: BuildContext): BuildResult {
         put(x, y, z, c(y === 2 || y === 8 ? "iron.mid" : y === 9 ? "plank.dark" : (x + z) % 2 === 0 ? "plank.mid" : "plank.dark"));
       }
 
-  // ---- gables and roof (cutaway: roof)
+  // Broad gable panels and three continuous ochre steps on each slope.
   for (let x = W0; x <= W1; x++) {
-    const ridge = roofTop(x) - 3;
-    for (let y = TOP + 1; y <= ridge; y++)
-      for (const [z, layer] of [
-        [D0, 0],
-        [D0 + 1, 1],
-        [D0 + 2, 2],
-        [D1, 0],
-        [D1 - 1, 1],
-        [D1 - 2, 2],
-      ] as [number, number][]) {
-        const back = z < 0;
-        const cx = x + 0.5;
-        const cy = 44;
-        const rr = Math.hypot(cx, y + 0.5 - cy);
-        if (back && rr < 4.2) {
-          if (layer === 1) roof.set(x, y, z, Math.abs(cx) < 1 || Math.abs(y + 0.5 - cy) < 1 ? c("beam.dark") : c("glass.glow"));
-          continue;
-        }
-        if (back && rr < 5.4) {
-          roof.set(x, y, z, c("trim.cream"));
-          continue;
-        }
-        if (!back && Math.abs(cx) < 3 && y >= 40 && y <= 45) {
-          roof.set(x, y, z, layer === 0 ? (y % 2 === 0 ? c("beam.dark") : -1) : c("beam.dark"));
-          continue;
-        }
-        if (layer === 0 && (y === ridge || y === TOP + 1)) {
-          roof.set(x, y, z, c("beam.dark"));
-          continue;
-        }
-        const board = Math.floor((x - W0) / 3);
-        roof.set(x, y, z, layer === 0 && (x - W0) % 3 === 2 ? c("plank.dark") : c(h(board, 0, layer, 111) < 0.5 ? "plank.light" : "plank.mid"));
-      }
-  }
-  for (let x = -OVER_X; x <= OVER_X - 1; x++) {
-    const top = roofTop(x);
-    const d = Math.abs(x + 0.5);
-    const course = Math.floor((OVER_X - d) / 6);
-    for (let z = ROOF_Z0; z <= ROOF_Z1; z++) {
-      if (x >= W1 + 1 && z >= -7 && z <= 4) continue; // chimney
-      const verge = z === ROOF_Z0 || z === ROOF_Z1;
-      const along = z - ROOF_Z0 + (course % 2) * 7;
-      const tileTone = h(course, Math.floor(along / 15), 0, 121);
-      const tile = tileTone < 0.58 ? "roof.mid" : tileTone < 0.86 ? "roof.light" : "roof.dark";
-      for (let y = top - 4; y <= top; y++) {
-        let color = tile;
-        if (verge || y === top - 4) color = "beam.dark";
-        else if (along % 15 === 0 || ((OVER_X - d) % 6 < 1 && y < top)) color = "roof.dark";
-        roof.set(x, y, z, c(color));
-      }
-      // Overlapping ridge caps carry a short raised seam at each joint.
-      if (d < 3) {
-        const seam = (z - ROOF_Z0) % 13 < 2;
-        roof.box(x, top + 1, z, x, top + (seam ? 3 : 2), z, c(seam ? "roof.mid" : "roof.ridge"));
+    const ceiling = roofTop(x) - 4;
+    for (const z of [D0, D0 + 1, D1 - 1, D1]) {
+      for (let y = TOP + 1; y <= ceiling; y++) {
+        const beam = Math.abs(x + 0.5) < 2 || y === TOP + 1;
+        roof.set(x, y, z, c(beam ? "beam.mid" : "plank.light"));
       }
     }
   }
+  for (let x = -OVER_X; x < OVER_X; x++) {
+    const top = roofTop(x);
+    for (let z = ROOF_Z0; z <= ROOF_Z1; z++) {
+      if (x >= W1 + 1 && x <= W1 + 7 && z >= -7 && z <= 2) continue;
+      roof.box(x, top - 5, z, x, top - 1, z, c("roof.mid"));
+      roof.set(x, top, z, c("roof.light"));
+    }
+  }
+  const ridge = roofTop(0);
+  roof.box(-3, ridge + 1, ROOF_Z0 + 2, 2, ridge + 5, ROOF_Z1 - 2, c("beam.dark"));
 
   return {
     parts: [
@@ -421,7 +382,7 @@ function build(ctx: BuildContext): BuildResult {
       upper.part("walls_upper", { hints: { cutaway: "upper" } }, JOINT),
       roof.part("roof", { hints: { cutaway: "roof" } }, JOINT),
       { name: "hearth_light", at: [xi1 - 3, 5, -1.5], hints: { light: { color: "#ffae5a", intensity: 2.4, distance: 7 } } },
-      { name: "porch_light", at: [9.5, 19.5, D1 + 3], hints: { light: { color: "#ffd37c", intensity: 1.2, distance: 5.5 } } },
+      { name: "porch_light", at: [-20, 22.5, D1 + 6], hints: { light: { color: "#ffd37c", intensity: 1.2, distance: 5.5 } } },
     ],
     attachments: [
       { name: "door", at: [0, 0, 40] as V3, yaw: 0 },
@@ -433,7 +394,7 @@ function build(ctx: BuildContext): BuildResult {
 
 export default {
   assetId: "structure.cabin.small",
-  version: 1,
+  version: 2,
   category: "structure",
   footprint: { width: 4, depth: 5 },
   blocksNavigation: true,

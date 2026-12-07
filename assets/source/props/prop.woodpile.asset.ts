@@ -1,38 +1,23 @@
-// Split-log woodpile: logs along Z stacked 4-3-2 between two stakes, ring
-// ends showing, with a chopping block and axe.
+// Five split timbers stacked between retaining stakes.
 import type { AssetSource, BuildContext, BuildResult } from "../../../apps/web/src/scene/voxel/asset.ts";
 import { Vol } from "../lib/kit.ts";
 
 function build(ctx: BuildContext): BuildResult {
   const c = ctx.c;
   const v = new Vol(ctx, [-16, 0, -8], [15, 20, 7]);
-  const log = (cx: number, cy: number, r: number, z0: number, z1: number, seed: number) => {
-    for (let z = z0; z <= z1; z++)
-      for (let y = Math.floor(cy - r); y <= Math.ceil(cy + r); y++)
-        for (let x = Math.floor(cx - r); x <= Math.ceil(cx + r); x++) {
-          const d = Math.hypot(x + 0.5 - cx, y + 0.5 - cy);
-          if (d > r) continue;
-          const end = z === z0 || z === z1;
-          const col = end ? (d > r - 1 ? "bark.dark" : d < 1.2 ? "plank.dark" : "plank.light") : ctx.hash3(x, y, z >> 2, seed) < 0.3 ? "bark.light" : d > r - 1 ? "bark.mid" : "bark.dark";
-          v.set(x, y, z, c(col));
-        }
-  };
-  const rows = [4, 3, 2];
-  let i = 0;
-  for (const [row, n] of rows.entries()) {
-    for (let k = 0; k < n; k++) {
-      const cx = -10.5 + k * 6.6 + row * 3.3;
-      log(cx, 3 + row * 5.4, 3, -6 + (i % 2), 5 - ((i + 1) % 2), 900 + i);
-      i++;
-    }
+  // Hewn timber: a flat cut at each end and a single exposed sapwood face.
+  for (const [x, y, z] of [[-11, 0, -6], [-2, 0, -5], [7, 0, -7], [-7, 6, -5], [2, 6, -6]] as const) {
+    v.box(x, y, z, x + 7, y + 5, z + 12, c("bark.mid"));
+    v.box(x + 1, y + 5, z + 1, x + 6, y + 5, z + 11, c("plank.mid"));
+    for (const end of [z, z + 12]) v.box(x + 1, y + 1, end, x + 6, y + 4, end, c("plank.light"));
   }
-  for (const x of [-14, 13]) v.box(x, 0, -1, x + 1, 17, 0, (_x, y) => c(y > 15 ? "beam.dark" : "beam.mid"));
+  for (const x of [-14, 14]) v.box(x, 0, -1, x + 1, 13, 1, c("beam.dark"));
   return { parts: [v.part("woodpile")] };
 }
 
 export default {
   assetId: "prop.woodpile",
-  version: 1,
+  version: 2,
   category: "prop",
   footprint: { width: 2, depth: 1 },
   blocksNavigation: true,

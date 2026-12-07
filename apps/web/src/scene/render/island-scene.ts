@@ -4,7 +4,7 @@ import {
   FogExp2,
   Group,
   HemisphereLight,
-  NeutralToneMapping,
+  LinearToneMapping,
   type Object3D,
   PCFShadowMap,
   Raycaster,
@@ -107,7 +107,7 @@ export class IslandScene {
     this.ramps = rampIndex(opts.terrain);
     this.renderer = new WebGLRenderer({ canvas: opts.canvas, antialias: true, powerPreference: "high-performance", stencil: false });
     this.renderer.outputColorSpace = SRGBColorSpace;
-    this.renderer.toneMapping = NeutralToneMapping;
+    this.renderer.toneMapping = LinearToneMapping;
     this.renderer.toneMappingExposure = 1.05;
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = PCFShadowMap;

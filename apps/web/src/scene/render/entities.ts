@@ -231,10 +231,11 @@ export class EntityRegistry {
     const held = v.held!;
     void this.#lib.get(assetId).then((t) => {
       if (v.held !== held || t.placeholder) return;
-      const hand = v.model?.getObjectByName("arm_r");
+      const grip = v.model?.getObjectByName("grip_r");
+      const hand = grip ?? v.model?.getObjectByName("arm_r");
       if (!hand) return;
       const o = AssetLibrary.instantiate(t);
-      o.position.set(...HAND_OFFSET);
+      if (!grip) o.position.set(...HAND_OFFSET);
       hand.add(o);
       held.obj = o;
     });

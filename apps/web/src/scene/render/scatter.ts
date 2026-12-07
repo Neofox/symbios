@@ -26,12 +26,12 @@ interface Rule {
 }
 
 const RULES: Rule[] = [
-  { assetId: "deco.tuft", surfaces: ["grass", "meadow", "forest", "autumn", "marsh"], density: 0.085, patch: 0.5, seed: 1 },
-  { assetId: "deco.tuft_tall", surfaces: ["meadow", "grass", "dune", "marsh"], density: 0.05, patch: 0.62, seed: 2 },
-  { assetId: "deco.flower_yellow", surfaces: ["meadow", "grass"], density: 0.07, patch: 0.74, seed: 3 },
-  { assetId: "deco.flower_white", surfaces: ["grass", "meadow", "autumn"], density: 0.05, patch: 0.75, seed: 4 },
-  { assetId: "deco.flower_pink", surfaces: ["meadow"], density: 0.09, patch: 0.68, seed: 5 },
-  { assetId: "deco.flower_blue", surfaces: ["grass", "forest"], density: 0.05, patch: 0.78, seed: 6 },
+  { assetId: "deco.tuft", surfaces: ["grass", "meadow", "forest", "autumn", "marsh"], density: 0.018, patch: 0.5, seed: 1 },
+  { assetId: "deco.tuft_tall", surfaces: ["meadow", "grass", "dune", "marsh"], density: 0.012, patch: 0.62, seed: 2 },
+  { assetId: "deco.flower_yellow", surfaces: ["meadow", "grass"], density: 0.022, patch: 0.74, seed: 3 },
+  { assetId: "deco.flower_white", surfaces: ["grass", "meadow", "autumn"], density: 0.015, patch: 0.75, seed: 4 },
+  { assetId: "deco.flower_pink", surfaces: ["meadow"], density: 0.035, patch: 0.68, seed: 5 },
+  { assetId: "deco.flower_blue", surfaces: ["grass", "forest"], density: 0.014, patch: 0.78, seed: 6 },
   { assetId: "deco.pebble", surfaces: ["stone", "path", "sand", "rock", "clay"], density: 0.035, patch: 0.5, seed: 7 },
   { assetId: "deco.shell", surfaces: ["sand"], density: 0.01, patch: 0.4, seed: 8 },
   { assetId: "deco.mushroom", surfaces: ["grass", "forest", "autumn"], density: 0.02, patch: 0.8, seed: 9 },
@@ -118,11 +118,14 @@ export async function buildScatter(t: TerrainData, lib: AssetLibrary, ramps: Map
           const gx = Math.floor(tx / TILES_PER_CELL);
           const gz = Math.floor(tz / TILES_PER_CELL);
           if (gx >= t.gridWidth || gz >= t.gridDepth || taken[lz * tilesPerChunk + lx]) continue;
-          if (!rule.surfaces.includes(cellSurface(t, gx, gz))) continue;
+          const surface = cellSurface(t, gx, gz);
+          if (!rule.surfaces.includes(surface)) continue;
           if (ramps.has(gz * t.gridWidth + gx)) continue;
           const patch = valueNoise2(tx / 10, tz / 10, t.scatterSeed + rule.seed * 31);
           if (patch < rule.patch) continue;
-          if (hash3(tx, rule.seed, tz, t.scatterSeed) > rule.density * (0.5 + patch)) continue;
+          // Open turf has occasional tufts; flowers cluster on the meadow and forest floor.
+          const density = surface === "grass" ? rule.density * 0.28 : rule.density;
+          if (hash3(tx, rule.seed, tz, t.scatterSeed) > density * (0.5 + patch)) continue;
           const x = t.origin.x + (tx + 0.5) * tile;
           const z = t.origin.z + (tz + 0.5) * tile;
           const y = heightAt(t, x, z, ramps);

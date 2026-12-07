@@ -13,7 +13,7 @@ export interface CameraView {
   target: [number, number, number];
   yaw: number;
   pitch: number;
-  /** World metres visible vertically (orthographic) or at the target (perspective). */
+  /** World metres visible along the shorter viewport axis at the target. */
   height: number;
   perspective: boolean;
 }
@@ -23,7 +23,7 @@ export const BOOKMARKS: Record<string, CameraView> = {
   island: { target: [-2, 4, 10], yaw: 0.62, pitch: 0.8, height: 235, perspective: true },
   home: { target: [-1, 1.5, 0], yaw: 0.62, pitch: 0.78, height: 46, perspective: true },
   creature: { target: [0, 1, 2], yaw: 0.45, pitch: 0.48, height: 4.2, perspective: true },
-  cabin: { target: [-10, 1.6, 10], yaw: 0.9, pitch: 0.62, height: 9, perspective: true },
+  cabin: { target: [-10, 2.8, 11.5], yaw: -2.49, pitch: 0.67, height: 12.5, perspective: true },
   lake: { target: [50, 6, -42], yaw: 0.5, pitch: 0.6, height: 42, perspective: true },
   spine: { target: [-14, 13, -80], yaw: 0.3, pitch: 0.5, height: 75, perspective: true },
   cove: { target: [14, 1, 100], yaw: 0.9, pitch: 0.55, height: 36, perspective: true },
@@ -103,7 +103,7 @@ export class CameraRig {
   /** Pan in screen space; dx, dy in fractions of the view height. */
   pan(dx: number, dy: number): void {
     this.follow = undefined;
-    const h = this.goal.height;
+    const h = this.viewportHeight(this.goal.height);
     const s = Math.sin(this.goal.yaw);
     const c = Math.cos(this.goal.yaw);
     // Screen right = (cos yaw, 0, −sin yaw); screen up on the ground = (−sin yaw, 0, −cos yaw).
@@ -124,7 +124,7 @@ export class CameraRig {
       const p = this.follow.get();
       if (p) {
         this.goal.target[0] = p[0];
-        this.goal.target[1] = p[1] + 0.45;
+        this.goal.target[1] = p[1] + 0.9;
         this.goal.target[2] = p[2];
       }
     }
@@ -145,7 +145,7 @@ export class CameraRig {
     const t = new Vector3(...this.cur.target);
     const dir = new Vector3(Math.sin(this.cur.yaw) * Math.cos(this.cur.pitch), Math.sin(this.cur.pitch), Math.cos(this.cur.yaw) * Math.cos(this.cur.pitch));
     // Orthographic.
-    const h = this.cur.height;
+    const h = this.viewportHeight(this.cur.height);
     this.ortho.left = (-h * this.#aspect) / 2;
     this.ortho.right = (h * this.#aspect) / 2;
     this.ortho.top = h / 2;
@@ -162,8 +162,13 @@ export class CameraRig {
     this.persp.updateProjectionMatrix();
   }
 
+  // A narrow viewer keeps the cottage and its trees in frame when the side panel resizes.
+  private viewportHeight(bookmarkSize: number): number {
+    return bookmarkSize / Math.min(1, this.#aspect);
+  }
+
   /** Metres per screen pixel at the target (for level-of-detail and voxel density checks). */
   metresPerPixel(viewportHeightPx: number): number {
-    return this.cur.height / viewportHeightPx;
+    return this.viewportHeight(this.cur.height) / viewportHeightPx;
   }
 }

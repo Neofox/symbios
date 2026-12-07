@@ -3,7 +3,7 @@ import { pine } from "../lib/trees.ts";
 
 export default {
   assetId: "flora.pine.small",
-  version: 1,
+  version: 2,
   category: "flora",
   footprint: { width: 1, depth: 1 },
   blocksNavigation: true,

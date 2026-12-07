@@ -23,7 +23,7 @@ import {
   LineLoop,
   type Mesh,
   MeshStandardMaterial,
-  NeutralToneMapping,
+  LinearToneMapping,
   type Object3D,
   PCFShadowMap,
   PerspectiveCamera,
@@ -145,7 +145,7 @@ async function main(): Promise<void> {
   renderer.setPixelRatio(Math.min(2, devicePixelRatio));
   renderer.setSize(innerWidth, innerHeight, false);
   renderer.outputColorSpace = SRGBColorSpace;
-  renderer.toneMapping = NeutralToneMapping;
+  renderer.toneMapping = LinearToneMapping;
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = PCFShadowMap;
   renderer.setScissorTest(true);

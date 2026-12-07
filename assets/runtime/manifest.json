@@ -5,7 +5,7 @@
   "assets": [
     {
       "assetId": "creature.prototype",
-      "version": 1,
+      "version": 2,
       "category": "creature",
       "source": {
         "path": "assets/source/creatures/creature.prototype.asset.ts",
@@ -13,23 +13,23 @@
       },
       "runtime": {
         "path": "assets/runtime/creatures/creature.prototype.glb",
-        "sizeBytes": 106768,
-        "triangles": 1338
+        "sizeBytes": 89232,
+        "triangles": 956
       },
       "dimensionsVoxels": {
-        "x": 16,
-        "y": 22,
-        "z": 14
+        "x": 17,
+        "y": 30,
+        "z": 13
       },
       "boundsMeters": {
         "min": {
           "x": -0.5,
           "y": 0,
-          "z": -0.5
+          "z": -0.4375
         },
         "max": {
-          "x": 0.5,
-          "y": 1.375,
+          "x": 0.5625,
+          "y": 1.875,
           "z": 0.375
         }
       },
@@ -94,18 +94,18 @@
         {
           "name": "hand_r",
           "position": {
-            "x": -0.3125,
-            "y": 0.25,
-            "z": 0.09375
+            "x": -0.375,
+            "y": 0.375,
+            "z": 0.1875
           },
           "yaw": 0
         },
         {
           "name": "head",
           "position": {
-            "x": 0,
-            "y": 1.0625,
-            "z": 0.03125
+            "x": -0.0625,
+            "y": 1.625,
+            "z": -0.0625
           },
           "yaw": 0
         }
@@ -944,7 +944,7 @@
     },
     {
       "assetId": "flora.oak_tree.large",
-      "version": 1,
+      "version": 2,
       "category": "flora",
       "source": {
         "path": "assets/source/flora/flora.oak_tree.large.asset.ts",
@@ -952,24 +952,24 @@
       },
       "runtime": {
         "path": "assets/runtime/flora/flora.oak_tree.large.glb",
-        "sizeBytes": 331208,
-        "triangles": 4066
+        "sizeBytes": 146428,
+        "triangles": 1200
       },
       "dimensionsVoxels": {
-        "x": 80,
-        "y": 92,
-        "z": 48
+        "x": 90,
+        "y": 147,
+        "z": 72
       },
       "boundsMeters": {
         "min": {
-          "x": -2.5,
-          "y": -0.25,
-          "z": -1.5
+          "x": -2.8125,
+          "y": -0.1875,
+          "z": -2.25
         },
         "max": {
-          "x": 2.5,
-          "y": 5.5,
-          "z": 1.5
+          "x": 2.8125,
+          "y": 9,
+          "z": 2.25
         }
       },
       "footprint": {
@@ -987,7 +987,7 @@
     },
     {
       "assetId": "flora.pine.small",
-      "version": 1,
+      "version": 2,
       "category": "flora",
       "source": {
         "path": "assets/source/flora/flora.pine.small.asset.ts",
@@ -995,24 +995,24 @@
       },
       "runtime": {
         "path": "assets/runtime/flora/flora.pine.small.glb",
-        "sizeBytes": 80920,
-        "triangles": 658
+        "sizeBytes": 119020,
+        "triangles": 922
       },
       "dimensionsVoxels": {
-        "x": 30,
-        "y": 58,
-        "z": 30
+        "x": 45,
+        "y": 103,
+        "z": 40
       },
       "boundsMeters": {
         "min": {
-          "x": -0.9375,
+          "x": -1.5625,
           "y": -0.1875,
-          "z": -0.9375
+          "z": -1.25
         },
         "max": {
-          "x": 0.9375,
-          "y": 3.4375,
-          "z": 0.9375
+          "x": 1.25,
+          "y": 6.25,
+          "z": 1.25
         }
       },
       "footprint": {
@@ -1031,7 +1031,7 @@
     },
     {
       "assetId": "flora.pine.tall",
-      "version": 1,
+      "version": 2,
       "category": "flora",
       "source": {
         "path": "assets/source/flora/flora.pine.tall.asset.ts",
@@ -1039,24 +1039,24 @@
       },
       "runtime": {
         "path": "assets/runtime/flora/flora.pine.tall.glb",
-        "sizeBytes": 100348,
-        "triangles": 696
+        "sizeBytes": 128676,
+        "triangles": 944
       },
       "dimensionsVoxels": {
-        "x": 42,
-        "y": 87,
-        "z": 42
+        "x": 72,
+        "y": 163,
+        "z": 64
       },
       "boundsMeters": {
         "min": {
-          "x": -1.3125,
+          "x": -2.5,
           "y": -0.1875,
-          "z": -1.3125
+          "z": -2
         },
         "max": {
-          "x": 1.3125,
-          "y": 5.25,
-          "z": 1.3125
+          "x": 2,
+          "y": 10,
+          "z": 2
         }
       },
       "footprint": {
@@ -1119,7 +1119,7 @@
     },
     {
       "assetId": "flora.tree.round",
-      "version": 1,
+      "version": 2,
       "category": "flora",
       "source": {
         "path": "assets/source/flora/flora.tree.round.asset.ts",
@@ -1127,24 +1127,24 @@
       },
       "runtime": {
         "path": "assets/runtime/flora/flora.tree.round.glb",
-        "sizeBytes": 122624,
-        "triangles": 1266
+        "sizeBytes": 92344,
+        "triangles": 656
       },
       "dimensionsVoxels": {
-        "x": 56,
-        "y": 66,
-        "z": 35
+        "x": 80,
+        "y": 131,
+        "z": 64
       },
       "boundsMeters": {
         "min": {
-          "x": -1.75,
+          "x": -2.5,
           "y": -0.1875,
-          "z": -1.3125
+          "z": -2
         },
         "max": {
-          "x": 1.75,
-          "y": 3.9375,
-          "z": 0.875
+          "x": 2.5,
+          "y": 8,
+          "z": 2
         }
       },
       "footprint": {
@@ -1163,7 +1163,7 @@
     },
     {
       "assetId": "flora.tree.round_small",
-      "version": 1,
+      "version": 2,
       "category": "flora",
       "source": {
         "path": "assets/source/flora/flora.tree.round_small.asset.ts",
@@ -1171,24 +1171,24 @@
       },
       "runtime": {
         "path": "assets/runtime/flora/flora.tree.round_small.glb",
-        "sizeBytes": 103116,
-        "triangles": 1024
+        "sizeBytes": 84708,
+        "triangles": 646
       },
       "dimensionsVoxels": {
-        "x": 40,
-        "y": 53,
-        "z": 25
+        "x": 60,
+        "y": 99,
+        "z": 48
       },
       "boundsMeters": {
         "min": {
-          "x": -1.25,
+          "x": -1.875,
           "y": -0.1875,
-          "z": -0.9375
+          "z": -1.5
         },
         "max": {
-          "x": 1.25,
-          "y": 3.125,
-          "z": 0.625
+          "x": 1.875,
+          "y": 6,
+          "z": 1.5
         }
       },
       "footprint": {
@@ -1730,6 +1730,49 @@
       }
     },
     {
+      "assetId": "prop.flower_bank",
+      "version": 1,
+      "category": "prop",
+      "source": {
+        "path": "assets/source/props/prop.flower_bank.asset.ts",
+        "format": "procedural"
+      },
+      "runtime": {
+        "path": "assets/runtime/props/prop.flower_bank.glb",
+        "sizeBytes": 44444,
+        "triangles": 438
+      },
+      "dimensionsVoxels": {
+        "x": 48,
+        "y": 11,
+        "z": 24
+      },
+      "boundsMeters": {
+        "min": {
+          "x": -1.5,
+          "y": 0,
+          "z": -0.5
+        },
+        "max": {
+          "x": 1.5,
+          "y": 0.6875,
+          "z": 1
+        }
+      },
+      "footprint": {
+        "width": 3,
+        "depth": 2
+      },
+      "blocksNavigation": false,
+      "animationClips": [],
+      "attachmentPoints": [],
+      "provenance": {
+        "author": "symbios-3d-lead",
+        "tool": "symbios-voxel-pipeline",
+        "license": "LicenseRef-Symbios-Original"
+      }
+    },
+    {
       "assetId": "prop.lantern_post",
       "version": 1,
       "category": "prop",
@@ -1814,6 +1857,49 @@
         "tool": "symbios-voxel-pipeline",
         "license": "LicenseRef-Symbios-Original",
         "notes": "Quarry ore outcrop: copper seam (verdigris), iron vein, gold flecks (resource node)."
+      }
+    },
+    {
+      "assetId": "prop.potting_bench",
+      "version": 1,
+      "category": "prop",
+      "source": {
+        "path": "assets/source/props/prop.potting_bench.asset.ts",
+        "format": "procedural"
+      },
+      "runtime": {
+        "path": "assets/runtime/props/prop.potting_bench.glb",
+        "sizeBytes": 46476,
+        "triangles": 446
+      },
+      "dimensionsVoxels": {
+        "x": 26,
+        "y": 15,
+        "z": 12
+      },
+      "boundsMeters": {
+        "min": {
+          "x": -0.8125,
+          "y": 0,
+          "z": -0.375
+        },
+        "max": {
+          "x": 0.8125,
+          "y": 0.9375,
+          "z": 0.375
+        }
+      },
+      "footprint": {
+        "width": 2,
+        "depth": 1
+      },
+      "blocksNavigation": false,
+      "animationClips": [],
+      "attachmentPoints": [],
+      "provenance": {
+        "author": "symbios-3d-lead",
+        "tool": "symbios-voxel-pipeline",
+        "license": "LicenseRef-Symbios-Original"
       }
     },
     {
@@ -2300,7 +2386,7 @@
     },
     {
       "assetId": "prop.woodpile",
-      "version": 1,
+      "version": 2,
       "category": "prop",
       "source": {
         "path": "assets/source/props/prop.woodpile.asset.ts",
@@ -2308,24 +2394,24 @@
       },
       "runtime": {
         "path": "assets/runtime/props/prop.woodpile.glb",
-        "sizeBytes": 121944,
-        "triangles": 1914
+        "sizeBytes": 36276,
+        "triangles": 392
       },
       "dimensionsVoxels": {
-        "x": 29,
-        "y": 18,
-        "z": 12
+        "x": 30,
+        "y": 14,
+        "z": 15
       },
       "boundsMeters": {
         "min": {
           "x": -0.875,
           "y": 0,
-          "z": -0.375
+          "z": -0.4375
         },
         "max": {
-          "x": 0.9375,
-          "y": 1.125,
-          "z": 0.375
+          "x": 1,
+          "y": 0.875,
+          "z": 0.5
         }
       },
       "footprint": {
@@ -2343,7 +2429,7 @@
     },
     {
       "assetId": "structure.cabin.small",
-      "version": 1,
+      "version": 2,
       "category": "structure",
       "source": {
         "path": "assets/source/structures/structure.cabin.small.asset.ts",
@@ -2351,13 +2437,13 @@
       },
       "runtime": {
         "path": "assets/runtime/structures/structure.cabin.small.glb",
-        "sizeBytes": 763160,
-        "triangles": 16496
+        "sizeBytes": 563688,
+        "triangles": 12160
       },
       "dimensionsVoxels": {
         "x": 76,
-        "y": 61,
-        "z": 92
+        "y": 74,
+        "z": 98
       },
       "boundsMeters": {
         "min": {
@@ -2367,8 +2453,8 @@
         },
         "max": {
           "x": 2.375,
-          "y": 3.78125,
-          "z": 2.875
+          "y": 4.59375,
+          "z": 3.25
         }
       },
       "footprint": {

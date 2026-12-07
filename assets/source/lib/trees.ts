@@ -1,67 +1,68 @@
 // Forest silhouettes are built in broad blocks; the finer grid is reserved for props and creatures.
 import type { BuildContext, BuildResult } from "../../../apps/web/src/scene/voxel/asset.ts";
-import { clumps, groovedBark, hideInside } from "./biomes.ts";
+import { clumps, hideInside } from "./biomes.ts";
 import { Vol, type V3 } from "./kit.ts";
 
-/** A wind-bent pine. Three offset skirts overlap a square trunk, leaving ledges of dark needles. */
+/** A narrow spruce with a continuous crown and a stepped leader, on a coarse forest grid. */
 export function pine(ctx: BuildContext, seed: number, scale: number): BuildResult {
-  const height = Math.round(84 * scale);
-  const base = Math.round(14 * scale);
-  const trunk = new Vol(ctx, [-5, -3, -5], [5, height, 5]);
-  const bark = groovedBark(ctx, seed, 4);
-  const half = Math.round(4 * scale);
-  trunk.box(-half, -3, -half, half - 1, base + Math.round(15 * scale), half - 1, bark);
-  const crown = new Vol(ctx, [-28, base, -28], [27, height - 1, 27]);
-  const lean = ctx.hash3(0, 0, 0, seed) < 0.5 ? -1 : 1;
+  const block = Math.round(8 * scale);
+  const wood = new Vol(ctx, [-block, -3, -block], [block - 1, block * 9, block - 1]);
+  const bark = ctx.c("bark.mid");
+  wood.box(-block, -3, -block, block - 1, block * 6, block - 1, bark);
+  wood.box(-block + 1, block * 6, -block + 1, block - 2, block * 9, block - 2, bark);
+  const crown = new Vol(ctx, [-5 * block, 5 * block, -5 * block], [5 * block - 1, 20 * block - 1, 5 * block - 1]);
+  const bend = ctx.hash3(0, 0, 0, seed) < 0.5 ? -1 : 1;
+  // Distances are in landscape blocks. The bevel clips just the corners of each tier.
   const inside = (x: number, y: number, z: number) => {
-    let distance = Infinity;
-    for (let tier = 0; tier < 3; tier++) {
-      const rise = (y / scale - 14 - tier * 18) / (tier === 2 ? 34 : 28);
-      if (rise < 0 || rise > 1) continue;
-      const width = (22 - tier * 5) * scale * (1 - 0.52 * rise);
-      const dx = Math.abs(x - lean * tier * 2 * scale);
-      const dz = Math.abs(z + tier * scale);
-      distance = Math.min(distance, Math.max(dx, dz, (dx + dz) / 1.65) / width);
-    }
-    return distance;
+    const row = Math.floor(y / block);
+    // A tall, slightly leaning crown with a heavy lower bough on one side.
+    const radius = row < 7 ? 3.1 : row < 12 ? 4.15 : row < 16 ? 3.6 : row < 19 ? 2.6 : 1.6;
+    const offset = row < 10 ? -0.5 : row < 16 ? 0 : 0.5;
+    const dx = Math.abs(x / block - bend * offset);
+    const dz = Math.abs(z / block) * 1.09;
+    return Math.max(dx, dz, (dx + dz) / 1.65) / radius;
   };
-  clumps(ctx, crown, Math.round(7 * scale), inside, {
-    top: ["pine.mid", "pine.light"], mid: ["pine.dark", "pine.mid"], under: ["pine.dark"],
-  }, seed, 0.25, 0);
-  return { parts: [trunk.part("trunk"), crown.part("needles", { sway: { fromY: 0, ramp: height - base } })] };
+  clumps(ctx, crown, block, inside, {
+    top: ["pine.mid", "pine.light"], mid: ["pine.mid"], under: ["pine.dark"],
+  }, seed, 0.22, 0);
+  return { parts: [wood.part("trunk"), crown.part("needles", { sway: { fromY: 0, ramp: 15 * block } })] };
 }
 
-/** Three unequal crowns around a forked trunk, with broad flat sides and stepped shoulders. */
+/** Tall, blunt oak. The trunk and crown use half-metre blocks on the mature tree. */
 export function broadleaf(ctx: BuildContext, seed: number, scale: number): BuildResult {
-  const wood = new Vol(ctx, [-16, -3, -14], [16, Math.ceil(50 * scale), 14]);
-  const bark = groovedBark(ctx, seed, 4);
-  const half = Math.round(5 * scale);
-  wood.box(-half, -3, -half, half - 1, Math.round(39 * scale), half - 1, bark);
+  const block = Math.round(8 * scale);
+  const halfTrunk = Math.min(8, block);
+  const wood = new Vol(ctx, [-3 * block, -3, -3 * block], [3 * block - 1, 10 * block, 3 * block - 1]);
+  const bark = ctx.c("bark.mid");
+  const dark = ctx.c("bark.dark");
+  wood.box(-halfTrunk, -3, -halfTrunk, halfTrunk - 1, 8 * block, halfTrunk - 1, bark);
+  wood.box(-halfTrunk, -3, -halfTrunk, -halfTrunk + 2, 6 * block, 0, dark);
   const lean = ctx.hash3(0, 1, 0, seed) < 0.5 ? -1 : 1;
+  wood.box(block * lean, 6 * block, -block, 2 * block * lean, 9 * block - 1, block - 1, bark);
+  const canopy = new Vol(ctx, [-6 * block, 6 * block, -6 * block], [6 * block - 1, 16 * block - 1, 6 * block - 1]);
+  // One tall central crown and two lower shoulders. A bevel along each edge
+  // lets the light describe a solid mass all the way out to the island camera.
   const lobes: [V3, V3][] = [
-    [[2, 49, -1], [17, 17, 16]],
-    [[-14, 38, 5], [13, 12, 12]],
-    [[13, 42, -8], [12, 11, 12]],
+    [[0, 11.5, 0], [3.9, 4.6, 3.7]],
+    [[-2.5, 10.1, 0.9], [2.6, 3.4, 3.2]],
+    [[2.6, 9.5, -1.3], [2.4, 3.5, 2.8]],
   ];
-  for (const [[x, y, z]] of lobes) {
-    wood.line([0, 22 * scale, 0], [x * scale * lean, y * scale, z * scale], 3 * scale, bark);
-  }
-  const canopy = new Vol(ctx, [-32, Math.floor(23 * scale), -28], [31, Math.ceil(67 * scale), 27]);
   const inside = (x: number, y: number, z: number) => {
     let distance = Infinity;
     for (const [[cx, cy, cz], [rx, ry, rz]] of lobes) {
-      const dx = (x * lean / scale - cx) / rx;
-      const dy = (y / scale - cy) / ry;
-      const dz = (z / scale - cz) / rz;
-      distance = Math.min(distance, dx ** 4 + dy ** 4 + dz ** 4);
+      const dx = Math.abs(x * lean / block - cx) / rx;
+      const dy = Math.abs(y / block - cy) / ry;
+      const dz = Math.abs(z / block - cz) / rz;
+      const bevel = Math.max(dx + dy, dy + dz, dz + dx) / 1.65;
+      distance = Math.min(distance, Math.max(dx, dy, dz, bevel));
     }
     return distance;
   };
-  clumps(ctx, canopy, Math.round(7 * scale), inside, {
-    top: ["oak.mid", "oak.light"], mid: ["oak.dark", "oak.mid"], under: ["oak.dark"],
-  }, seed, 0.25, 0);
+  clumps(ctx, canopy, block, inside, {
+    top: ["oak.mid", "oak.light"], mid: ["oak.mid"], under: ["oak.dark"],
+  }, seed, 0.2, 0);
   hideInside(wood, canopy);
-  return { parts: [wood.part("trunk"), canopy.part("canopy", { sway: { fromY: 0, ramp: 44 * scale } })] };
+  return { parts: [wood.part("trunk"), canopy.part("canopy", { sway: { fromY: 0, ramp: 10 * block } })] };
 }
 
 /** A wild shrub without fruit. */

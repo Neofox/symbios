@@ -12,9 +12,9 @@ import { cellHeight, cellSurface, RAMP_DELTA, SURFACES, type Surface, type Terra
  * (stair treads, garden furrows). Tops and walls are greedy-merged per chunk.
  *
  * Look (Stonehearth-inspired, original palette):
- * - one tone per natural ground cell; paths and furrows keep quarter-metre detail;
- * - walls banded by absolute height (strata line up around the island);
- * - a darker grass lip with irregular drips over every grass edge;
+ * - half-metre turf and path blocks, quarter-metre furrows;
+ * - bands of earth beneath turf, with exposed rock on deeper cuts;
+ * - a two-voxel grass cap at the top of turf edges;
  * - baked contact AO at wall bases and along the foot of each wall.
  *
  * Pure: no DOM, no WebGL. Output is in world metres.
@@ -116,24 +116,25 @@ export function islandColors(p: Palette): TerrainColors {
   return {
     top(f, tx, tz) {
       const s = surfAt(f, tx, tz);
-      // Paint natural ground in metre blocks. Sample detail on the tread grid for worked ground.
-      if (s !== "path" && s !== "tilled") {
-        tx = Math.floor(tx / TILES_PER_CELL) * TILES_PER_CELL;
-        tz = Math.floor(tz / TILES_PER_CELL) * TILES_PER_CELL;
+      // Give each block its own colour on the landscape. Tilled ridges use the finer tread grid.
+      if (s !== "tilled") {
+        const block = s === "grass" || s === "meadow" || s === "path" ? TILES_PER_CELL / 2 : TILES_PER_CELL;
+        tx -= tx % block;
+        tz -= tz % block;
       }
       const n = valueNoise2(tx / 13, tz / 13, 7) * 0.82 + hash3(tx, 0, tz, 3) * 0.18;
+      const blockTone = hash3(tx, 0, tz, 17);
       switch (s) {
         case "grass":
-          return pick(grass, n);
+          return pick(grass, blockTone);
         case "meadow":
-          return hash3(tx, 1, tz, 9) < 0.04 ? c("grass.warm") : pick(meadow, n);
+          return pick(meadow, blockTone);
         case "sand":
           return pick(sand, n);
         case "dirt":
           return hash3(tx, 2, tz, 5) < 0.3 ? c("dirt.light") : c("dirt.mid");
         case "path": {
-          const h = hash3(tx, 3, tz, 1);
-          return h < 0.12 ? c("path.stone") : pick(path, n);
+          return pick(path, blockTone);
         }
         case "stone":
           return hash3(tx, 4, tz, 2) < 0.12 ? c("stone.moss") : pick(stoneTop, n);
@@ -166,10 +167,12 @@ export function islandColors(p: Palette): TerrainColors {
     wall(f, tx, tz, y, depth, seaVox) {
       const s = surfAt(f, tx, tz);
       const grassy = s === "grass" || s === "meadow" || s === "forest" || s === "autumn" || s === "marsh" || s === "glade";
-      if (grassy || s === "tilled" || s === "path" || s === "dirt") {
-        // Grass lip with drips of 1–3 voxels per 1/4 m strip.
-        const drip = 1 + Math.floor(hash3(tx, 7, tz, 11) * 3);
-        if (grassy && depth < drip) return c("grass.lip");
+      if (grassy || s === "dirt" || s === "path") {
+        if (grassy && depth < 2) return c("grass.lip");
+        const x = Math.floor(tx / TILES_PER_CELL);
+        const z = Math.floor(tz / TILES_PER_CELL);
+        const course = Math.floor(depth / 8);
+        return depth < 24 ? pick(dirtBands, hash3(x, course, z, 18)) : pick(stoneBands, hash3(x, course, z, 19));
       }
       if (s === "sand") return y <= seaVox + 1 ? c("sand.wet") : depth < 2 ? c("sand.light") : c("sand.dark");
       if (s === "dune") return y <= seaVox + 1 ? c("sand.wet") : depth < 2 ? c("dune.light") : c("sand.mid");
@@ -193,7 +196,7 @@ export function islandColors(p: Palette): TerrainColors {
 }
 
 /**
- * Far-view colours: one colour per 1 m cell even on worked ground, wall
+ * Far-view colours: two-metre patches within matching surfaces, wall
  * strata in 4-voxel bands, and the deep sea floor in one tone. Heights are
  * untouched, so the coarse mesh has exactly the fine mesh's silhouette (it
  * also serves as the shadow caster) with fewer than a quarter of the triangles.
@@ -205,7 +208,10 @@ export function coarseColors(base: TerrainColors, palette: Palette, deepVox = -1
     top(f, tx, tz, t) {
       const x = snap(tx);
       const z = snap(tz);
-      return topAt(f, x, z) <= deepVox ? deep : base.top(f, x, z, t);
+      if (topAt(f, x, z) <= deepVox) return deep;
+      const ax = x - x % (2 * TILES_PER_CELL);
+      const az = z - z % (2 * TILES_PER_CELL);
+      return surfAt(f, ax, az) === surfAt(f, x, z) ? base.top(f, ax, az, t) : base.top(f, x, z, t);
     },
     wall: (f, tx, tz, y, depth, seaVox) => base.wall(f, snap(tx), snap(tz), y & ~3, depth & ~3, seaVox),
   };

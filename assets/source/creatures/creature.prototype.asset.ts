@@ -1,158 +1,92 @@
-// The prototype creature: a small cream-furred, moss-mantled critter with a
-// seedling growing from its head. Original Symbios design. Block-built rigid
-// segments (body, head, eyes, sprout, arms, legs, tail) so every pose stays
-// crisp voxels. ~1.06 m to the crown, 1.375 m to the sprout tip.
-//
-// Conventions (ADR 0003): faces +Z, +Y up, pivot between the feet. The
-// creature's right side is -X. Eyes squash on Y for blinks (renderer), the
-// sprout droops on Z with low energy (renderer), the head turns on Y for gaze.
+// Sprout companion. The bare figure is 26 voxels tall: 5 rows of legs,
+// 10 of torso and 11 of head. Its seedling grows above the felt-like leaf hood.
+// All joints are in the island's 1/16 m grid, facing +Z.
 import type { AssetSource, BuildContext, BuildResult, ClipDef } from "../../../apps/web/src/scene/voxel/asset.ts";
-import { Vol } from "../lib/kit.ts";
+import { Vol, type V3 } from "../lib/kit.ts";
 
 function build(ctx: BuildContext): BuildResult {
   const c = ctx.c;
-  const fur = c("fur.mid");
-  const mantle = c("mantle.mid");
+  const body = new Vol(ctx, [-6, 0, -5], [5, 9, 4]);
+  body.box(-4, 0, -3, 4, 7, 3, c("mantle.mid"));
+  body.box(-5, 6, -3, 5, 9, 3, c("mantle.mid"));
+  body.box(-4, 0, -3, 4, 1, 3, c("mantle.dark"));
+  body.box(-4, 2, -4, 4, 8, -4, c("mantle.dark"));
+  body.box(-1, 4, 3, 2, 7, 3, c("fur.belly"));
+  // Folded collar and one short scarf end. The rusty knot is the lone bright accent.
+  body.box(-5, 8, -3, 5, 9, 3, c("scarf.rust"));
+  body.box(2, 7, 3, 4, 8, 4, c("scarf.sun"));
+  body.box(3, 4, 4, 4, 6, 4, c("scarf.rust"));
 
-  // ---- body (torso + mantle). Joint at the hips, 3 voxels above the ground.
-  const body = new Vol(ctx, [-6, 0, -6], [5, 6, 4]);
-  body.box(-4, 0, -3, 3, 5, 2, fur);
-  // Round the bottom edges.
-  body.each((x, y, z) => (y === 0 && (x === -4 || x === 3 || z === -3 || z === 2) ? 0 : -1));
-  body.each((x, y, z) => (y === 5 && (x === -4 || x === 3) && (z === -3 || z === 2) ? 0 : -1));
-  // Belly patch.
-  body.box(-2, 1, 2, 1, 4, 2, c("fur.belly"));
-  body.box(-1, 0, 2, 0, 0, 2, c("fur.belly"));
-  // Mossy mantle: a cape down the back with a jagged leafy hem...
-  body.box(-4, 1, -4, 3, 5, -4, mantle);
-  for (let x = -4; x <= 3; x++) if ((x & 1) === 0) body.set(x, 0, -4, c("mantle.dark"));
-  // ...wrapping the sides of the shoulders...
-  body.box(-5, 3, -4, -5, 5, -2, mantle);
-  body.box(4, 3, -4, 4, 5, -2, mantle);
-  // ...a collar ring and shoulder pads above the arms.
-  for (let z = -4; z <= 3; z++)
-    for (let x = -5; x <= 4; x++) if (x === -5 || x === 4 || z === -4 || z === 3) body.set(x, 5, z, mantle);
-  body.box(-6, 5, -2, -5, 5, 1, mantle);
-  body.box(4, 5, -2, 5, 5, 1, mantle);
-  // A folded neckerchief, knotted off-centre so the creature reads even in a small portrait.
-  body.box(-4, 4, 3, 3, 5, 3, c("scarf.rust"));
-  body.box(2, 3, 3, 3, 4, 4, c("scarf.sun"));
-  body.box(3, 1, 3, 4, 2, 3, c("scarf.rust"));
-  // Little leaf sprigs on the cape.
-  body.set(-2, 4, -5, c("sprout.mid"));
-  body.set(-2, 5, -5, c("sprout.dark"));
-  body.set(1, 3, -5, c("sprout.mid"));
-  body.set(2, 3, -5, c("sprout.dark"));
-
-  // ---- head. Joint at the neck (top of the torso). Big, round, expressive.
-  const head = new Vol(ctx, [-8, 0, -5], [7, 8, 6]);
-  head.box(-5, 0, -4, 4, 7, 4, fur);
-  head.each((x, y, z) => {
-    const ex = (x === -5 || x === 4 ? 1 : 0) + (y === 0 || y === 7 ? 1 : 0) + (z === -4 || z === 4 ? 1 : 0);
-    return ex >= 2 ? 0 : -1;
-  });
-  // Shade under the jaw, lighter crown.
-  head.each((x, y, z, col) => (y <= 1 && z < 4 && col === c("fur.mid") ? c("fur.shade") : -1));
-  // Muzzle and nose.
-  head.box(-2, 1, 4, 1, 2, 5, c("fur.belly"));
-  head.box(-1, 2, 5, 0, 2, 5, c("nose.mid"));
-  head.set(-1, 1, 5, c("fur.shade"));
-  head.set(0, 1, 5, c("fur.shade"));
-  // Cheeks.
-  head.box(-4, 2, 4, -3, 2, 4, c("cheek.blush"));
-  head.box(2, 2, 4, 3, 2, 4, c("cheek.blush"));
-  // Eye sockets (the eye parts fill them; the lids show when they squash).
-  head.box(-4, 3, 4, -3, 5, 4, 0);
-  head.box(2, 3, 4, 3, 5, 4, 0);
-  head.box(-4, 3, 3, -3, 5, 3, c("fur.shade"));
-  head.box(2, 3, 3, 3, 5, 3, c("fur.shade"));
-  // Brow tufts.
-  head.box(-4, 6, 4, -3, 6, 4, c("fur.belly"));
-  head.box(2, 6, 4, 3, 6, 4, c("fur.belly"));
-  // Soft rounded ears with blush insides, angled out and down.
-  for (const s of [-1, 1]) {
-    const ox = s < 0 ? -6 : 5;
-    head.box(ox, 4, -2, ox, 6, 1, c("fur.shade"));
-    head.box(ox + s, 3, -2, ox + s, 5, 0, c("fur.shade"));
-    head.set(ox + s * 2, 3, -1, c("fur.shade"));
-    head.box(ox, 5, 1, ox, 5, 1, c("cheek.blush"));
-    head.set(ox + s, 4, 0, c("cheek.blush"));
+  const head = new Vol(ctx, [-8, 0, -5], [8, 10, 5]);
+  head.box(-5, 0, -3, 5, 0, 3, c("fur.shade"));
+  head.box(-6, 1, -4, 6, 8, 4, c("fur.mid"));
+  head.box(-5, 1, 4, 5, 2, 4, c("fur.belly"));
+  // A blunt muzzle, set one row forward of the cheeks.
+  head.box(-2, 2, 5, 2, 3, 5, c("fur.belly"));
+  head.box(-1, 3, 5, 0, 3, 5, c("nose.mid"));
+  // A leafy hood: low at the nape, swept high over one eye, with two exposed ears.
+  head.box(-6, 3, -5, 6, 9, -3, c("mantle.dark"));
+  head.box(-6, 7, -4, 6, 9, 4, c("mantle.mid"));
+  head.box(-5, 10, -3, 5, 10, 3, c("mantle.light"));
+  head.box(-6, 5, -2, -5, 7, 3, c("mantle.dark"));
+  head.box(-5, 6, 4, -2, 7, 4, c("mantle.mid"));
+  for (const side of [-1, 1]) {
+    head.box(side * 7, 4, -1, side * 7, 6, 1, c("fur.mid"));
+    head.set(side * 8, 5, 0, c("fur.shade"));
+    head.box(side * 3, 4, 4, side * 4, 5, 4, 0);
+    head.box(side * 3, 4, 3, side * 4, 5, 3, c("fur.shade"));
   }
-  // A small fur tuft at the back of the crown.
-  head.box(-1, 7, -3, 0, 7, -2, c("fur.mid"));
+  const eye = new Vol(ctx, [-1, 0, 0], [0, 1, 0]);
+  eye.box(-1, 0, 0, 0, 1, 0, c("eye.dark"));
+  // A warm glint keeps the eyes legible without washing out the two-row shape.
+  eye.set(-1, 1, 0, c("eye.glint"));
 
-  // ---- eyes: 2x3, dark with a catch-light; joint at their centre so a Y squash blinks.
-  const eye = () => {
-    const v = new Vol(ctx, [-1, 0, 0], [0, 2, 0]);
-    v.box(-1, 0, 0, 0, 2, 0, c("eye.dark"));
-    v.set(-1, 2, 0, c("eye.shine"));
-    return v;
-  };
-
-  // ---- sprout: a seedling with two leaves; joint at the stem base.
-  const sprout = new Vol(ctx, [-3, 0, 0], [3, 4, 0]);
+  const sprout = new Vol(ctx, [-5, 0, -2], [4, 3, 2]);
   sprout.box(0, 0, 0, 0, 2, 0, c("sprout.dark"));
-  for (const s of [-1, 1]) {
-    sprout.box(s, 2, 0, s * 2, 2, 0, c("sprout.mid"));
-    sprout.box(s, 3, 0, s * 3, 3, 0, c("sprout.mid"));
-    sprout.box(s * 2, 4, 0, s * 3, 4, 0, c("sprout.mid"));
-    sprout.set(s, 2, 0, c("sprout.dark"));
-  }
+  sprout.box(-3, 1, -1, -1, 1, 1, c("sprout.dark"));
+  sprout.box(-4, 2, -2, -2, 2, 1, c("sprout.mid"));
+  sprout.box(-5, 3, -1, -4, 3, 0, c("sprout.mid"));
+  sprout.box(1, 2, 0, 3, 2, 2, c("sprout.mid"));
+  sprout.box(3, 3, 0, 4, 3, 1, c("sprout.light"));
 
-  // ---- short sleeves with a block mitten at the wrist; joint at the shoulder.
-  const arm = () => {
-    const v = new Vol(ctx, [-1, -4, -1], [1, -1, 1]);
-    v.box(-1, -2, -1, 0, -1, 0, c("mantle.dark"));
-    v.box(-1, -4, -1, 1, -3, 1, c("fur.mid"));
-    v.box(-1, -4, -1, 0, -4, 0, c("paw.mid"));
-    v.set(-1, -1, -1, c("fur.shade"));
-    v.set(0, -1, -1, c("fur.shade"));
-    return v;
-  };
+  const arm = new Vol(ctx, [-1, -8, -2], [1, 0, 2]);
+  arm.box(-1, -4, -2, 1, 0, 1, c("mantle.mid"));
+  arm.box(-1, -5, -2, 1, -4, 1, c("mantle.dark"));
+  arm.box(-1, -8, -2, 1, -6, 2, c("fur.mid"));
+  const leg = new Vol(ctx, [-2, -5, -2], [1, -1, 3]);
+  leg.box(-2, -4, -2, 1, -1, 1, c("fur.shade"));
+  leg.box(-2, -5, -2, 1, -4, 3, c("paw.mid"));
+  const tail = new Vol(ctx, [-2, 0, -3], [1, 2, 0]);
+  tail.box(-2, 0, -2, 1, 2, 0, c("fur.shade"));
+  tail.box(-1, 1, -3, 1, 2, -2, c("fur.belly"));
 
-  // ---- legs: 3x3x3 with a toe; joint at the hip.
-  const leg = () => {
-    const v = new Vol(ctx, [0, -3, 0], [2, -1, 3]);
-    v.box(0, -2, 0, 2, -1, 2, c("fur.shade"));
-    v.box(0, -3, 0, 2, -3, 3, c("paw.mid"));
-    v.set(0, -3, 0, 0);
-    v.set(2, -3, 0, 0);
-    v.box(0, -3, 3, 0, -3, 3, 0);
-    v.box(2, -3, 3, 2, -3, 3, 0);
-    return v;
-  };
-
-  // ---- tail: a mossy tuft.
-  const tail = new Vol(ctx, [-1, 0, -3], [0, 2, 0]);
-  tail.box(-1, 0, -1, 0, 1, 0, mantle);
-  tail.box(-1, 1, -2, 0, 2, -2, c("mantle.light"));
-  tail.set(-1, 2, -3, c("sprout.mid"));
-
+  const grip: V3 = [0, -7, 3];
+  const shoulder: V3 = [-6, 8, 0];
   return {
     parts: [
       body.part("body", {
-        at: [0, 3, 0],
+        at: [0, 5, 0],
         children: [
           head.part("head", {
-            at: [0, 6, 0],
+            at: [0, 10, 0],
             children: [
-              eye().part("eye_r", { at: [-3, 4.5, 4] }, [0, 1.5, 0]),
-              eye().part("eye_l", { at: [3, 4.5, 4] }, [0, 1.5, 0]),
-              sprout.part("sprout", { at: [0, 8, 0.5], sway: { fromY: 1, ramp: 4 } }, [0.5, 0, 0.5]),
+              eye.part("eye_r", { at: [-3, 5, 4] }, [0, 1, 0]),
+              eye.part("eye_l", { at: [4, 5, 4] }, [0, 1, 0]),
+              sprout.part("sprout", { at: [-1, 11, -1], sway: { fromY: 1, ramp: 2 } }),
             ],
           }),
-          arm().part("arm_r", { at: [-5, 5, 0] }),
-          arm().part("arm_l", { at: [5, 5, 0] }),
-          leg().part("leg_r", { at: [-2.5, 0, 0] }, [1.5, 0, 1.5]),
-          leg().part("leg_l", { at: [2.5, 0, 0] }, [1.5, 0, 1.5]),
-          tail.part("tail", { at: [0, 1, -5] }, [0, 0, 0]),
+          arm.part("arm_r", { at: shoulder, children: [{ name: "grip_r", at: grip }] }),
+          arm.part("arm_l", { at: [6, 8, 0] }),
+          leg.part("leg_r", { at: [-2.5, 0, 0] }),
+          leg.part("leg_l", { at: [2.5, 0, 0] }),
+          tail.part("tail", { at: [0, 2, -4] }),
         ],
       }),
     ],
     clips: clips(),
     attachments: [
-      { name: "hand_r", at: [-5, 4, 1.5] as [number, number, number], yaw: 0 },
-      { name: "head", at: [0, 17, 0.5] as [number, number, number], yaw: 0 },
+      { name: "hand_r", at: [shoulder[0] + grip[0], 5 + shoulder[1] + grip[1], shoulder[2] + grip[2]], yaw: 0 },
+      { name: "head", at: [-1, 26, -1], yaw: 0 },
     ],
   };
 }
@@ -327,7 +261,7 @@ function clips(): ClipDef[] {
 
 export default {
   assetId: "creature.prototype",
-  version: 1,
+  version: 2,
   category: "creature",
   footprint: { width: 1, depth: 1 },
   blocksNavigation: false,

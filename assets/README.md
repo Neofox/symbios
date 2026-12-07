@@ -23,11 +23,11 @@ pnpm --dir apps/web run preview-asset prop.a [prop.b] [--lod all] [--time 0.95] 
 | Forward | Assets face **+Z** at yaw 0. Yaw +π/2 faces +X |
 | Pivot | **Bottom centre of the footprint**, at the cell height. Structures put their floor top half a voxel above it, so boards never z-fight the ground |
 | Footprint rotation | Quarter turns counter-clockwise seen from +Y. A footprint `width × depth` becomes `depth × width` on odd turns. `construction.anchor` is the min-x/min-z cell after rotation and is authoritative for placement |
-| Terrain tiles | 1 m colour blocks on natural ground, with ¼ m tiles (4 voxels) for paths, furrows and scatter. Stairs are 4 treads of ⅛ m inside the low cell |
+| Terrain tiles | ½ m turf and path colour blocks, 1 m blocks on other natural surfaces, and ¼ m tiles (4 voxels) for tilled furrows and scatter. Stairs are 4 treads of ⅛ m inside the low cell |
 
 ## Palette
 
-`source/palette.json` (`palette.island_warm`) holds 178 named sRGB colours in groups (grass, dirt, stone, sand, oak, pine, roof, plank, fur, mantle…). Each entry may carry:
+`source/palette.json` (`palette.island_warm`) holds 180 named sRGB colours in groups (grass, dirt, stone, sand, oak, pine, roof, plank, fur, mantle…). Each entry may carry:
 
 - `sway` (0–1): wind weight, multiplied by the part's height ramp. Foliage, flowers and reeds sway; bark and stone don't.
 - `emissive` (0 or 1): self-lit at night (windows, lanterns, embers). By day these read as a dim warm interior.
@@ -69,13 +69,13 @@ Determinism: colour variation comes from hashed coordinates (`ctx.hash3`, `ctx.n
 
 | Asset | Notes |
 | - | - |
-| `creature.prototype` | Moss-mantled sprout critter with mitten paws and a rust neckerchief. Rigid rig: body, head, eye_l/eye_r (blink), sprout (droop), arm_l/arm_r, leg_l/leg_r, tail. Clips: idle, walk, run, gather, eat, drink, rest, sleep, work, inspect. Attachments: `hand_r`, `head` |
-| `structure.cabin.small` | 4 × 5 timber-frame cottage with recessed plaster panels, wooden shutters and stepped clay tiles. Cutaway groups `walls_upper` and `roof`. Hearth and porch light hints. Bed, table, shelf, crate, barrel inside. Attachments: `door`, `bed`, `hearth` |
+| `creature.prototype` | Moss-hooded sprout with mitten paws and a rust neckerchief. The head occupies 11 of the figure’s 26 voxels, with the seedling adding another four. Rigid rig: body, head, eye_l/eye_r (blink), sprout (droop), arm_l/arm_r, leg_l/leg_r, tail. Clips: idle, walk, run, gather, eat, drink, rest, sleep, work, inspect. Attachments: `hand_r`, `head` |
+| `structure.cabin.small` | 4 × 5 timber-frame cottage with recessed plaster panels, wooden shutters, a bracketed porch, a square stone flue and three broad ochre roof courses per slope. The door opening is 35 voxels high. Cutaway groups `walls_upper` and `roof`. Hearth and porch light hints. Bed, table, shelf, crate, barrel inside. Attachments: `door`, `bed`, `hearth` |
 | `flora.oak_tree.large` | Old oak. Twig piles as `fill` variants (material.twig) |
 | `flora.berry_bush` | Berry clusters as `fill` variants (food.berry) |
 | `flora.carrot` | Growth variants: seed, sprout, young, mature (also fruiting), withered |
 | `water.pond.small` | Bank dressing (reeds, lily pads, stones). The water body itself is terrain |
-| `prop.*` | Garden fence, woodpile, lantern post (light), stump seat, signpost, crate stack, boulders |
+| `prop.*` | Garden fence, split timbers, potting bench, stepped flower bank, lantern post (light), stump seat, signpost, crate stack, boulders |
 | `flora.pine.*`, `flora.tree.round*`, `flora.shrub` | Cosmetic forest dressing (terrain props, instanced) |
 | `deco.*` | Scatter: grass tufts, four flowers, pebbles, shells, mushrooms, ferns, glowcaps, reeds |
 | `prop.standing_stone`, `.fallen`, `prop.stone_altar` | The stone circle: monoliths with the spiral glyph (glows at night), two toppled, a table dolmen at the centre |
@@ -85,7 +85,7 @@ Determinism: colour variation comes from hashed coordinates (`ctx.hash3`, `ctx.n
 | `flora.birch`, `.birch.small`, `flora.maple`, `flora.apple_tree`, `flora.giant_mushroom`, `prop.beehive_tree` | Biomes: the autumn birch wood, the orchard, the mushroom glade, the wildflower meadow's hive tree |
 | `item.*` | Held items: `item.food.berry`, `item.material.twig` (shown in `hand_r` from `creature.heldItem`) |
 
-Totals: 54 assets, 150,256 triangles at full detail and 11.1 MB of GLB including LODs. The shipwreck has the most triangles (19,244).
+Totals: 56 assets, 141,558 triangles at full detail and 10.7 MB of GLB including LODs. The shipwreck has the most triangles (19,244).
 
 ## Terrain
 

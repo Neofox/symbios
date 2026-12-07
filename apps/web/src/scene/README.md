@@ -41,7 +41,7 @@ The HUD's "drop connection" button simulates a socket drop. Pressing it again re
 | `stream/interpolation.ts` | Sim-time playback 150 ms behind the newest sample. No extrapolation. Speed-capped catch-up (max(2.2 m/s, 2× server speed), snap beyond 10 m). Holds while frozen |
 | `stream/replay.ts` | Stand-in for the 1D socket: schedules recorded messages on sim time, answers resync and backfill, simulates drops and reconnects |
 | `fixtures/day-stream.ts` | Synthetic compressed day (600 s) on the shared terrain: sleep, wake, water, gather, eat, drink, inspect, rest, plant, sleep. Every message validates |
-| `terrain/` | `TerrainData` (heights in 0.5 m steps, surfaces, ponds with levels, ramps, bridges, props) and the greedy heightfield mesher (metre-wide natural colour blocks with detailed paths, furrows and cliff strata) |
+| `terrain/` | `TerrainData` (heights in 0.5 m steps, surfaces, ponds with levels, ramps, bridges, props) and the greedy heightfield mesher (half-metre colour blocks for turf and paths, quarter-metre furrows and layered cliff faces) |
 | `voxel/` | Grid DSL, AO greedy mesher, deterministic quantized GLB writer, asset source types |
 | `pipeline/` | `build-assets.ts`: `assets/source/**/*.asset.ts` → GLB + `AssetManifest` (validated), terrain JSON. `--only terrain` or `--only id,id` rebuilds a part |
 | `render/island-scene.ts` | Renderer, lights (sun with softened shadows, sky fill from the far side, hemisphere), fog, adaptive DPR, frame loop |

@@ -168,25 +168,34 @@ function reachableFrom(t: TerrainData, x0: number, z0: number): Uint8Array {
 }
 
 describe("terrain mesher", () => {
-  it("paints natural ground in whole cells while keeping cultivated furrows visible", () => {
+  it("keeps each half-metre turf block solid and distinguishes the cultivated furrows", () => {
     const field = buildField(t);
     const colors = islandColors(islandPalette);
     for (const surface of ["grass", "tilled"] as const) {
       const cells = t.surface.flatMap((_, i) => cellSurface(t, i % t.gridWidth, Math.floor(i / t.gridWidth)) === surface ? [i] : []);
       expect(cells.length).toBeGreaterThan(0);
+      let variedGrassCell = false;
       for (const cell of cells.slice(0, 32)) {
-        const tileX = (cell % t.gridWidth) * TILES_PER_CELL;
-        const tileZ = Math.floor(cell / t.gridWidth) * TILES_PER_CELL;
+        const tx = (cell % t.gridWidth) * TILES_PER_CELL;
+        const tz = Math.floor(cell / t.gridWidth) * TILES_PER_CELL;
+        if (surface === "tilled") {
+          const tones = new Set<number>();
+          for (let z = 0; z < TILES_PER_CELL; z++) for (let x = 0; x < TILES_PER_CELL; x++) tones.add(colors.top(field, tx + x, tz + z, t));
+          expect(tones.size).toBeGreaterThan(1);
+          continue;
+        }
         const tones = new Set<number>();
-        for (let z = 0; z < TILES_PER_CELL; z++)
-          for (let x = 0; x < TILES_PER_CELL; x++) tones.add(colors.top(field, tileX + x, tileZ + z, t));
-        if (surface === "grass") expect(tones.size).toBe(1);
-        else expect(tones.size).toBeGreaterThan(1);
+        for (const dz of [0, 2]) for (const dx of [0, 2]) {
+          const tone = colors.top(field, tx + dx, tz + dz, t);
+          tones.add(tone);
+          for (const z of [0, 1]) for (const x of [0, 1]) expect(colors.top(field, tx + dx + x, tz + dz + z, t)).toBe(tone);
+        }
+        if (tones.size > 1) variedGrassCell = true;
       }
+      if (surface === "grass") expect(variedGrassCell).toBe(true);
     }
   });
 
-  // Measured on the 256 × 256 island: 446,812 detailed and 99,572 distant triangles.
   it("meshes the island in merged chunks well under one quad per cell face", () => {
     const chunks = meshTerrain(t, 32);
     let tris = 0;
