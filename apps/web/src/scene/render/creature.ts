@@ -1,6 +1,8 @@
-import type { Activity, Entity } from "@symbios/contracts";
-import { type AnimationAction, type AnimationClip, AnimationMixer, LoopOnce, LoopRepeat, MathUtils, type Object3D } from "three";
-import type { VisualPose } from "../stream/interpolation.ts";
+import type { Activity, Entity, Vec3 } from "@symbios/contracts";
+import { type AnimationAction, type AnimationClip, AnimationMixer, LoopOnce, LoopRepeat, MathUtils, type Object3D, Vector3 } from "three";
+import { type VisualPose, wrapAngle } from "../stream/interpolation.ts";
+import type { TerrainData } from "../terrain/terrain-data.ts";
+import { shoreContact, type WaterContact } from "./action-contact.ts";
 
 /**
  * Creature animation: picks a clip from the authoritative activity (kind,
@@ -10,7 +12,7 @@ import type { VisualPose } from "../stream/interpolation.ts";
  * action happened; a held pose plays idle, never a walk.
  */
 
-export type ClipName = "idle" | "walk" | "run" | "gather" | "eat" | "drink" | "sleep" | "rest" | "work" | "inspect";
+export type ClipName = "idle" | "walk" | "run" | "gather" | "eat" | "drink" | "sleep" | "rest" | "plant" | "water" | "craft" | "work" | "inspect";
 
 /** Clip for an activity, before checking which clips the asset actually has. */
 export function clipForActivity(activity: Activity | undefined, visualSpeed: number, asleep: boolean): ClipName {
@@ -32,6 +34,7 @@ export function clipForActivity(activity: Activity | undefined, visualSpeed: num
     case "plant":
     case "water":
     case "craft":
+      return activity.kind;
     case "place":
       return "work";
     case "inspect":
@@ -52,6 +55,9 @@ const FALLBACK: Record<ClipName, ClipName[]> = {
   drink: ["eat", "gather", "idle"],
   sleep: ["rest", "idle"],
   rest: ["idle"],
+  plant: ["work", "gather", "idle"],
+  water: ["work", "gather", "idle"],
+  craft: ["work", "gather", "idle"],
   work: ["gather", "idle"],
   inspect: ["idle"],
 };
@@ -69,10 +75,24 @@ export class CreatureController {
   #gaze = 0;
   #headRest = 0;
   #sproutRest = 0;
+  readonly #muzzle: Object3D | undefined;
+  readonly #restPosition: Vector3;
+  readonly #restYaw: number;
+  readonly #offset = new Vector3();
+  #yawOffset = 0;
+  readonly #mouthPosition = new Vector3();
+  readonly #contactPosition = new Vector3();
+  #bankSample: { x: number; y: number; z: number; yaw: number; tx: number | undefined; tz: number | undefined; contact: WaterContact | undefined } | undefined;
+  #sipEpoch: string | undefined;
+  #lastSipTick = -1;
+  readonly #sipsAtTick = new Set<string>();
   readonly clipLog: string[] = [];
 
   constructor(root: Object3D, clips: AnimationClip[]) {
     this.root = root;
+    this.#restPosition = root.position.clone();
+    this.#restYaw = root.rotation.y;
+    this.#muzzle = root.getObjectByName("muzzle");
     this.mixer = new AnimationMixer(root);
     for (const c of clips) {
       const a = this.mixer.clipAction(c);
@@ -118,6 +138,12 @@ export class CreatureController {
    * @param targetLocalYaw yaw of the action target relative to the body, if any
    */
   update(dt: number, entity: Entity, pose: VisualPose, targetLocalYaw: number | undefined): void {
+    // Release the previous bank alignment as the next clip fades in.
+    const release = Math.exp(-dt * 14);
+    this.#offset.multiplyScalar(release);
+    this.#yawOffset *= release;
+    this.root.position.copy(this.#restPosition).add(this.#offset);
+    this.root.rotation.y = this.#restYaw + this.#yawOffset;
     const asleep = entity.creature?.asleep ?? false;
     const want = clipForActivity(pose.activity, pose.visualSpeed, asleep || pose.activity?.kind === "sleep" && pose.activity.phase === "perform");
     this.play(want);
@@ -134,7 +160,7 @@ export class CreatureController {
 
     // Gaze: turn the head toward the target, limited, and only when awake and not walking fast.
     const sleeping = this.#current === "sleep";
-    const g = targetLocalYaw !== undefined && !sleeping ? MathUtils.clamp(targetLocalYaw, -0.7, 0.7) : 0;
+    const g = targetLocalYaw !== undefined && !sleeping && want !== "drink" ? MathUtils.clamp(targetLocalYaw, -0.7, 0.7) : 0;
     this.#gaze += (g - this.#gaze) * Math.min(1, dt * 4);
     if (this.#head) this.#head.rotation.y += this.#gaze;
     // Blink (eyes squash), never while asleep (eyes stay closed by the clip).
@@ -151,5 +177,55 @@ export class CreatureController {
       const energy = entity.creature?.needs.energy ?? 1;
       this.#sprout.rotation.z += (1 - energy) * 0.5 + (sleeping ? 0.35 : 0);
     }
+  }
+
+  /** New playback/driver. A resync within a stream retains the consumed commands. */
+  resetWaterContact(): void {
+    this.#bankSample = undefined;
+    this.#sipEpoch = undefined;
+    this.#lastSipTick = -1;
+    this.#sipsAtTick.clear();
+    this.#offset.set(0, 0, 0);
+    this.#yawOffset = 0;
+  }
+
+  /** Align the authored dip to the actual water surface. Return one impact at mouth contact. */
+  reachWater(pose: VisualPose, terrain: TerrainData, target: Vec3 | undefined, epoch: string | undefined, fresh: boolean): WaterContact | undefined {
+    const activity = pose.activity;
+    const parent = this.root.parent;
+    if (this.#current !== "drink" || activity?.kind !== "drink" || activity.phase !== "perform" || !parent || !this.#muzzle) return;
+    if (epoch !== this.#sipEpoch) {
+      this.resetWaterContact();
+      this.#sipEpoch = epoch;
+    }
+    const cached = this.#bankSample;
+    if (!cached || cached.x !== pose.x || cached.y !== pose.y || cached.z !== pose.z || cached.yaw !== pose.yaw || cached.tx !== target?.x || cached.tz !== target?.z) {
+      this.#bankSample = { x: pose.x, y: pose.y, z: pose.z, yaw: pose.yaw, tx: target?.x, tz: target?.z, contact: shoreContact(terrain, pose, target) };
+    }
+    const contact = this.#bankSample?.contact;
+    if (!contact) return;
+    const weight = this.#actions.get("drink")!.getEffectiveWeight();
+    this.#yawOffset = wrapAngle(Math.atan2(contact.x - pose.x, contact.z - pose.z) - pose.yaw) * weight;
+    this.root.rotation.y = this.#restYaw + this.#yawOffset;
+    this.root.position.copy(this.#restPosition);
+    // Align only the clone, in the entity's local frame. Keep the boots at
+    // bank height through the bow, until the final centimetres of contact.
+    parent.worldToLocal(this.#contactPosition.set(contact.x, contact.y, contact.z));
+    parent.worldToLocal(this.#muzzle.getWorldPosition(this.#mouthPosition));
+    this.#offset.subVectors(this.#contactPosition, this.#mouthPosition).clampLength(0, 0.30);
+    const extend = MathUtils.smoothstep(weight, 0.45, 1);
+    this.#offset.x *= extend;
+    this.#offset.z *= extend;
+    this.#offset.y *= MathUtils.smoothstep(weight, 0.94, 1);
+    this.root.position.add(this.#offset);
+    if (weight < 0.999 || this.#mouthPosition.add(this.#offset).distanceTo(this.#contactPosition) > 0.015) return;
+    if (activity.startedTick < this.#lastSipTick) return;
+    if (activity.startedTick > this.#lastSipTick) {
+      this.#lastSipTick = activity.startedTick;
+      this.#sipsAtTick.clear();
+    }
+    if (this.#sipsAtTick.has(activity.commandId)) return;
+    this.#sipsAtTick.add(activity.commandId);
+    return fresh ? contact : undefined;
   }
 }

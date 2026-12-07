@@ -11,6 +11,7 @@ import { voxelMaterial } from "./materials.ts";
 
 /** One drawable piece of an asset, with its transform relative to the asset pivot. */
 export interface AssetPiece {
+  name: string;
   geometry: BufferGeometry;
   material: Material;
   matrix: Matrix4;
@@ -105,7 +106,7 @@ function piecesOf(scene: Group): Map<number, AssetPiece[]> {
   });
   const add = (level: number, mesh: Mesh) => {
     const list = levels.get(level) ?? [];
-    list.push({ geometry: mesh.geometry, material: mesh.material as Material, matrix: mesh.matrixWorld.clone() });
+    list.push({ name: mesh.name, geometry: mesh.geometry, material: mesh.material as Material, matrix: mesh.matrixWorld.clone() });
     levels.set(level, list);
   };
   for (const n of lodNodes) {

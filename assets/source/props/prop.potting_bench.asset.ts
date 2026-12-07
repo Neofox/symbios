@@ -4,7 +4,7 @@ import { Vol } from "../lib/kit.ts";
 
 export default {
   assetId: "prop.potting_bench",
-  version: 1,
+  version: 2,
   category: "prop",
   footprint: { width: 2, depth: 1 },
   blocksNavigation: false,
@@ -24,6 +24,12 @@ export default {
     v.box(-7, 14, -1, -6, 14, 0, c("sprout.mid"));
     v.box(5, 11, -2, 9, 11, 5, c("cloth.blue"));
     v.box(5, 9, 5, 9, 10, 5, c("cloth.blue"));
-    return { parts: [v.part("bench")] };
+    return {
+      parts: [v.part("bench")],
+      attachments: [
+        { name: "ground_contact_l", at: [-8, 0, 0], yaw: 0 },
+        { name: "ground_contact_r", at: [8, 0, 0], yaw: 0 },
+      ],
+    };
   },
 } satisfies AssetSource;

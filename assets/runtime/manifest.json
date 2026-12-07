@@ -5,7 +5,7 @@
   "assets": [
     {
       "assetId": "creature.prototype",
-      "version": 2,
+      "version": 3,
       "category": "creature",
       "source": {
         "path": "assets/source/creatures/creature.prototype.asset.ts",
@@ -13,7 +13,7 @@
       },
       "runtime": {
         "path": "assets/runtime/creatures/creature.prototype.glb",
-        "sizeBytes": 89232,
+        "sizeBytes": 98136,
         "triangles": 956
       },
       "dimensionsVoxels": {
@@ -78,6 +78,21 @@
           "name": "sleep",
           "loop": true,
           "durationMillis": 4200
+        },
+        {
+          "name": "plant",
+          "loop": true,
+          "durationMillis": 2200
+        },
+        {
+          "name": "water",
+          "loop": true,
+          "durationMillis": 2300
+        },
+        {
+          "name": "craft",
+          "loop": true,
+          "durationMillis": 1250
         },
         {
           "name": "work",
@@ -1774,7 +1789,7 @@
     },
     {
       "assetId": "prop.lantern_post",
-      "version": 1,
+      "version": 2,
       "category": "prop",
       "source": {
         "path": "assets/source/props/prop.lantern_post.asset.ts",
@@ -1861,7 +1876,7 @@
     },
     {
       "assetId": "prop.potting_bench",
-      "version": 1,
+      "version": 2,
       "category": "prop",
       "source": {
         "path": "assets/source/props/prop.potting_bench.asset.ts",
@@ -1895,7 +1910,26 @@
       },
       "blocksNavigation": false,
       "animationClips": [],
-      "attachmentPoints": [],
+      "attachmentPoints": [
+        {
+          "name": "ground_contact_l",
+          "position": {
+            "x": -0.5,
+            "y": 0,
+            "z": 0
+          },
+          "yaw": 0
+        },
+        {
+          "name": "ground_contact_r",
+          "position": {
+            "x": 0.5,
+            "y": 0,
+            "z": 0
+          },
+          "yaw": 0
+        }
+      ],
       "provenance": {
         "author": "symbios-3d-lead",
         "tool": "symbios-voxel-pipeline",
@@ -2501,7 +2535,7 @@
     },
     {
       "assetId": "water.pond.small",
-      "version": 1,
+      "version": 2,
       "category": "water",
       "source": {
         "path": "assets/source/water/water.pond.small.asset.ts",
@@ -2509,17 +2543,17 @@
       },
       "runtime": {
         "path": "assets/runtime/water/water.pond.small.glb",
-        "sizeBytes": 116896,
+        "sizeBytes": 116920,
         "triangles": 2474
       },
       "dimensionsVoxels": {
-        "x": 88,
+        "x": 83,
         "y": 26,
         "z": 58
       },
       "boundsMeters": {
         "min": {
-          "x": -0.9375,
+          "x": -0.625,
           "y": -0.5,
           "z": -0.75
         },

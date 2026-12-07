@@ -83,8 +83,12 @@ export class StreamDriver {
     return this.#info;
   }
 
-  addListener(l: StreamListener): void {
+  addListener(l: StreamListener): () => void {
     this.#listeners.push(l);
+    return () => {
+      const index = this.#listeners.indexOf(l);
+      if (index >= 0) this.#listeners.splice(index, 1);
+    };
   }
 
   /** Query parameters for (re)connecting with resume (ADR 0005 rule 5). */

@@ -19,13 +19,13 @@ function build(ctx: BuildContext): BuildResult {
   for (const x of [-2, 2]) for (const z of [5, 9]) v.box(x, 21, z, x, 25, z, c("iron.mid"));
   v.box(-2, 19, 5, 2, 20, 9, c("iron.mid"));
   return {
-    parts: [v.part("post"), { name: "lantern_light", at: [0.5, 24.5, 7.5], hints: { light: { color: "#ffd37c", intensity: 1.6, distance: 6.5 } } }],
+    parts: [v.part("post"), { name: "lantern_light", at: [0.5, 24.5, 7.5], hints: { light: { color: "#ffd37c", intensity: 3.1, distance: 6.5 } } }],
   };
 }
 
 export default {
   assetId: "prop.lantern_post",
-  version: 1,
+  version: 2,
   category: "prop",
   footprint: { width: 1, depth: 1 },
   blocksNavigation: true,

@@ -49,7 +49,7 @@ A source's default export `satisfies AssetSource` (`apps/web/src/scene/voxel/ass
 | `sway` | `{fromY, ramp}`: wind weight ramp in grid voxels |
 | `hints.cutaway` | `"roof"` or `"upper"`: hidden when the observer looks inside |
 | `hints.variant` | `{growthStage}` (the highest authored stage not beyond the current one is shown) or `{fill: "full" \| "partial" \| "empty"}` (from the entity's resource) |
-| `hints.light` | `{color, intensity, distance}`: point light at the joint, scaled by night |
+| `hints.light` | `{color, intensity, distance}`: point light at the joint, scaled through twilight |
 
 A source may also return **clips** (keyframed Euler degrees or voxel offsets per part, normalised time) and **attachments** (named points in voxels, e.g. `hand_r`, `door`, `bed`).
 
@@ -69,7 +69,7 @@ Determinism: colour variation comes from hashed coordinates (`ctx.hash3`, `ctx.n
 
 | Asset | Notes |
 | - | - |
-| `creature.prototype` | Moss-hooded sprout with mitten paws and a rust neckerchief. The head occupies 11 of the figure’s 26 voxels, with the seedling adding another four. Rigid rig: body, head, eye_l/eye_r (blink), sprout (droop), arm_l/arm_r, leg_l/leg_r, tail. Clips: idle, walk, run, gather, eat, drink, rest, sleep, work, inspect. Attachments: `hand_r`, `head` |
+| `creature.prototype` | Moss-hooded sprout with mitten paws and a rust neckerchief. The head occupies 11 of the figure’s 26 voxels, with the seedling adding another four. Rigid rig: body, head, eye_l/eye_r (blink), sprout (droop), arm_l/arm_r, leg_l/leg_r, tail. Clips: idle, walk, run, gather, eat, drink, rest, sleep, plant, water, craft, work, inspect. Animated muzzle and sole markers locate the water and ground contacts. Attachments: `hand_r`, `head` |
 | `structure.cabin.small` | 4 × 5 timber-frame cottage with recessed plaster panels, wooden shutters, a bracketed porch, a square stone flue and three broad ochre roof courses per slope. The door opening is 35 voxels high. Cutaway groups `walls_upper` and `roof`. Hearth and porch light hints. Bed, table, shelf, crate, barrel inside. Attachments: `door`, `bed`, `hearth` |
 | `flora.oak_tree.large` | Old oak. Twig piles as `fill` variants (material.twig) |
 | `flora.berry_bush` | Berry clusters as `fill` variants (food.berry) |
@@ -100,6 +100,8 @@ Rules the build enforces (it throws, so a bad edit cannot ship):
 - **Everything is reachable:** a flood fill from home (equal height, or one step over a ramp, or along a bridge deck) reaches every site except the lake islet, on purpose (`terrain.test.ts`, "reachability"). Trails carve stairs so each cell differs from the last by at most one step.
 
 ## Captures
+
+The [voxel-study audit](voxel-study-audit.md) tracks the art brief against the island.
 
 `captures/voxel-study/` shows the revised island in daylight and at dusk, plus the homestead, cabin and creature close up.
 

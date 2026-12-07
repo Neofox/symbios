@@ -1,9 +1,11 @@
 import type { Entity, GrowthStage } from "@symbios/contracts";
-import { Group, type Object3D, PointLight } from "three";
+import { Box3, Group, type Material, Matrix4, Mesh, type Object3D, type PointLight, Vector3 } from "three";
 import type { PoseInterpolator } from "../stream/interpolation.ts";
 import type { WorldStore } from "../stream/world-store.ts";
 import { heightAt, type RampDir, type TerrainData } from "../terrain/terrain-data.ts";
 import { AssetLibrary, type AssetTemplate } from "./assets.ts";
+import { approachCoverage, canopyMaterial, type FollowSightline, isCanopy } from "./follow-occlusion.ts";
+import { addAuthoredLight, setLampStrength } from "./lamplight.ts";
 import { CreatureController } from "./creature.ts";
 import { wrapAngle } from "../stream/interpolation.ts";
 
@@ -32,6 +34,10 @@ interface Visual {
   variantKey: string;
   variants: { node: Object3D; hints: Hints }[];
   cutaways: Object3D[];
+  cutawayMeshes: Mesh[];
+  interior?: Box3;
+  canopy?: { material: Material; mesh: Mesh };
+  occlusion?: { line?: FollowSightline; revision: number; matrix: Matrix4; blocksCanopy: boolean; blocksCottage: boolean };
   lights: { light: PointLight; base: number }[];
   placementWarned: boolean;
   /** Held item slug and its visual, parented to the right paw. */
@@ -48,6 +54,8 @@ export class EntityRegistry {
   readonly #terrain: TerrainData;
   readonly #ramps: Map<number, RampDir>;
   #cutaway = false;
+  shadowRevision = 0;
+  readonly #localTarget = new Vector3();
   readonly warnings: string[] = [];
 
   constructor(lib: AssetLibrary, terrain: TerrainData, ramps: Map<number, RampDir>) {
@@ -72,14 +80,51 @@ export class EntityRegistry {
   /** Roof and upper-wall groups hidden (roof cutaway). */
   setCutaway(on: boolean): void {
     this.#cutaway = on;
-    for (const v of this.#visuals.values()) for (const n of v.cutaways) n.visible = !on;
+    for (const v of this.#visuals.values()) this.#showCutaway(v, on);
   }
 
   get cutaway(): boolean {
     return this.#cutaway;
   }
 
-  sync(store: WorldStore, interp: PoseInterpolator, dt: number, night: number): void {
+  updateOcclusion(sightline: FollowSightline | undefined, dt: number, autoCutaway: boolean): void {
+    for (const v of this.#visuals.values()) {
+      const state = v.occlusion;
+      if (!state) continue;
+      v.root.updateWorldMatrix(true, false);
+      if (sightline && (state.line !== sightline || state.revision !== sightline.revision || !state.matrix.equals(v.root.matrixWorld))) {
+        state.line = sightline;
+        state.revision = sightline.revision;
+        state.matrix.copy(v.root.matrixWorld);
+        if (v.canopy) {
+          v.canopy.mesh.updateWorldMatrix(true, false);
+          state.blocksCanopy = sightline.hits(v.canopy.mesh.geometry, v.canopy.mesh.matrixWorld);
+        }
+        if (v.cutaways.length) {
+          const inside = v.interior?.containsPoint(v.root.worldToLocal(this.#localTarget.copy(sightline.target)));
+          state.blocksCottage = !!inside || v.cutawayMeshes.some((m) => {
+            m.updateWorldMatrix(true, false);
+            return sightline.hits(m.geometry, m.matrixWorld);
+          });
+        }
+      }
+      if (v.canopy) {
+        const mat = v.canopy.material;
+        mat.opacity = approachCoverage(mat.opacity, !!sightline && state.blocksCanopy, dt);
+      }
+      this.#showCutaway(v, this.#cutaway || (autoCutaway && !!sightline && state.blocksCottage));
+    }
+  }
+
+  #showCutaway(v: Visual, cut: boolean): void {
+    for (const node of v.cutaways) {
+      if (node.visible === !cut) continue;
+      node.visible = !cut;
+      this.shadowRevision++;
+    }
+  }
+
+  sync(store: WorldStore, interp: PoseInterpolator, dt: number, lamplight: number): void {
     const seen = new Set<string>();
     for (const id of store.sortedIds()) {
       const e = store.entities.get(id)!;
@@ -90,9 +135,12 @@ export class EntityRegistry {
         v = undefined;
       }
       if (!v) v = this.#create(e);
+      const { x, y, z } = v.root.position;
+      const yaw = v.root.rotation.y;
       this.#place(v, e, interp);
+      if (e.kind !== "creature" && (x !== v.root.position.x || y !== v.root.position.y || z !== v.root.position.z || yaw !== v.root.rotation.y)) this.shadowRevision++;
       this.#applyVariants(v, e);
-      for (const l of v.lights) l.light.intensity = l.base * night;
+      for (const lamp of v.lights) setLampStrength(lamp, lamplight);
       if (v.creature) {
         const pose = interp.visuals.get(id);
         if (pose) v.creature.update(dt, e, pose, this.#targetYaw(store, interp, e, pose.yaw));
@@ -106,7 +154,7 @@ export class EntityRegistry {
     const root = new Group();
     root.name = `entity_${e.id}`;
     root.userData.entityId = e.id;
-    const v: Visual = { id: e.id, assetId: e.assetId, root, model: undefined, creature: undefined, variantKey: "", variants: [], cutaways: [], lights: [], placementWarned: false, held: undefined };
+    const v: Visual = { id: e.id, assetId: e.assetId, root, model: undefined, creature: undefined, variantKey: "", variants: [], cutaways: [], cutawayMeshes: [], lights: [], placementWarned: false, held: undefined };
     this.#visuals.set(e.id, v);
     this.group.add(root);
     void this.#lib.get(e.assetId).then((t) => this.#attach(v, t));
@@ -118,21 +166,34 @@ export class EntityRegistry {
     const model = AssetLibrary.instantiate(t);
     v.model = model;
     v.root.add(model);
+    this.shadowRevision++;
     model.traverse((o) => {
+      if (isCanopy(o.name) && o instanceof Mesh) {
+        const material = canopyMaterial(o.material as Material, false);
+        o.material = material;
+        v.canopy = { material, mesh: o };
+      }
       const h = (o.userData as { symbios?: Hints }).symbios;
       if (!h) return;
       if (h.variant) v.variants.push({ node: o, hints: h });
       if (h.cutaway) {
         v.cutaways.push(o);
+        o.traverse((child) => {
+          if (child instanceof Mesh) v.cutawayMeshes.push(child);
+        });
         o.visible = !this.#cutaway;
       }
-      if (h.light) {
-        const light = new PointLight(h.light.color, 0, h.light.distance, 1.6);
-        light.castShadow = false;
-        o.add(light);
-        v.lights.push({ light, base: h.light.intensity });
-      }
+      if (h.light) v.lights.push(addAuthoredLight(o, h.light));
     });
+    if (v.cutaways.length || v.canopy) {
+      v.occlusion = { revision: -1, matrix: new Matrix4(), blocksCanopy: false, blocksCottage: false };
+    }
+    if (v.cutaways.length && t.def) {
+      const half = this.#terrain.cellSizeMeters / 2;
+      const x = t.def.footprint.width * half;
+      const z = t.def.footprint.depth * half;
+      v.interior = new Box3(new Vector3(-x, t.def.boundsMeters.min.y, -z), new Vector3(x, t.def.boundsMeters.max.y, z));
+    }
     if (t.def?.category === "creature" || t.clips.length) v.creature = new CreatureController(model, t.clips);
     v.variantKey = "";
   }
@@ -194,6 +255,7 @@ export class EntityRegistry {
       let vis = true;
       if (vg.growthStage) vis &&= vg.growthStage === pick;
       if (vg.fill) vis &&= fill === undefined ? vg.fill === "full" : vg.fill === fill || (vg.fill === "partial" && fill === "full");
+      if (node.visible !== vis) this.shadowRevision++;
       node.visible = vis;
     }
   }
@@ -223,14 +285,17 @@ export class EntityRegistry {
   /** Shows the held item (asset `item.<slug>`) in the right paw; nothing when the item has no asset. */
   #applyHeld(v: Visual, slug: string | undefined): void {
     if ((v.held?.slug ?? undefined) === slug) return;
-    v.held?.obj?.removeFromParent();
+    if (v.held?.obj) {
+      v.held.obj.removeFromParent();
+      this.shadowRevision++;
+    }
     v.held = slug ? { slug, obj: undefined } : undefined;
     if (!slug) return;
     const assetId = `item.${slug}`;
     if (!this.#lib.definition(assetId)) return;
     const held = v.held!;
     void this.#lib.get(assetId).then((t) => {
-      if (v.held !== held || t.placeholder) return;
+      if (this.#visuals.get(v.id) !== v || v.held !== held || t.placeholder) return;
       const grip = v.model?.getObjectByName("grip_r");
       const hand = grip ?? v.model?.getObjectByName("arm_r");
       if (!hand) return;
@@ -238,11 +303,14 @@ export class EntityRegistry {
       if (!grip) o.position.set(...HAND_OFFSET);
       hand.add(o);
       held.obj = o;
+      this.shadowRevision++;
     });
   }
 
   #remove(v: Visual): void {
     this.group.remove(v.root);
+    if (v.model) this.shadowRevision++;
+    v.canopy?.material.dispose();
     v.creature?.mixer.stopAllAction();
     this.#visuals.delete(v.id);
   }

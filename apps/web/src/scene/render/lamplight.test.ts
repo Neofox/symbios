@@ -1,0 +1,30 @@
+import { Group } from "three";
+import { expect, it } from "vitest";
+import { lampStrength, lightStaticProps, setLampStrength } from "./lamplight.ts";
+
+it("lights every placed lantern from its transformed anchor as the sun sets", () => {
+  const scene = new Group();
+  const post = new Group();
+  const bulb = new Group();
+  bulb.name = "lantern_light";
+  bulb.userData.symbios = { light: { color: "#ffd37c", intensity: 2.5, distance: 6.5 } };
+  bulb.position.set(1, 2, 3);
+  post.add(bulb);
+  post.position.x = 5;
+  const neighbor = post.clone();
+  neighbor.position.x = -2;
+  scene.add(post, neighbor);
+  const lamps = lightStaticProps(scene);
+  expect(lamps).toHaveLength(2);
+  expect(lamps.map(({ light }) => light.getWorldPosition(light.position.clone()).toArray())).toEqual([[6, 2, 3], [-1, 2, 3]]);
+  expect(lamps[0]!.base).toBe(2.5);
+  expect(lamps[0]!.light.distance).toBe(6.5);
+  expect(lampStrength(.3)).toBe(0);
+  expect(lampStrength(.14)).toBeGreaterThan(0);
+  expect(lampStrength(0)).toBeGreaterThan(lampStrength(.14));
+  expect(lampStrength(-.1)).toBe(1);
+  setLampStrength(lamps[0]!, 1);
+  expect(lamps[0]!.light.visible).toBe(true);
+  setLampStrength(lamps[0]!, 0);
+  expect(lamps[0]!.light.visible).toBe(false);
+});

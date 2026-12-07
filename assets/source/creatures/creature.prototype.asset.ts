@@ -70,6 +70,7 @@ function build(ctx: BuildContext): BuildResult {
           head.part("head", {
             at: [0, 10, 0],
             children: [
+              { name: "muzzle", at: [0.5, 3, 6] },
               eye.part("eye_r", { at: [-3, 5, 4] }, [0, 1, 0]),
               eye.part("eye_l", { at: [4, 5, 4] }, [0, 1, 0]),
               sprout.part("sprout", { at: [-1, 11, -1], sway: { fromY: 1, ramp: 2 } }),
@@ -77,8 +78,8 @@ function build(ctx: BuildContext): BuildResult {
           }),
           arm.part("arm_r", { at: shoulder, children: [{ name: "grip_r", at: grip }] }),
           arm.part("arm_l", { at: [6, 8, 0] }),
-          leg.part("leg_r", { at: [-2.5, 0, 0] }),
-          leg.part("leg_l", { at: [2.5, 0, 0] }),
+          leg.part("leg_r", { at: [-2.5, 0, 0], children: [{ name: "sole_r", at: [0, -5, 1] }] }),
+          leg.part("leg_l", { at: [2.5, 0, 0], children: [{ name: "sole_l", at: [0, -5, 1] }] }),
           tail.part("tail", { at: [0, 2, -4] }),
         ],
       }),
@@ -183,13 +184,15 @@ function clips(): ClipDef[] {
       loop: true,
       durationMillis: 1500,
       tracks: [
-        pos("body", hold([0, -1.4, 0])),
-        rot("body", hold([34, 0, 0])),
-        rot("leg_l", hold([-52, 0, 6])),
-        rot("leg_r", hold([-52, 0, -6])),
-        rot("head", [[0, [18, 0, 0]], [0.5, [28, 0, 0]]]),
-        rot("arm_r", hold([-58, 0, -10])),
-        rot("arm_l", hold([-58, 0, 10])),
+        // Hinge from the hips over the bank. The boots counterrotate and
+        // the paws brace beside the cheeks while the muzzle meets the water.
+        pos("body", hold([0, 0, 1.5])),
+        rot("body", hold([97.5, 0, 0])),
+        rot("leg_l", hold([-97.5, 0, 0])),
+        rot("leg_r", hold([-97.5, 0, 0])),
+        rot("head", [[0, [-13, 0, 0]], [0.5, [-10, 0, 0]]]),
+        rot("arm_r", hold([-166, 0, -9])),
+        rot("arm_l", hold([-166, 0, 9])),
         rot("tail", [[0, [-15, -8, 0]], [0.5, [-15, 8, 0]]]),
       ],
     },
@@ -226,7 +229,51 @@ function clips(): ClipDef[] {
       ],
     },
     {
-      // Planting, watering, crafting: a tamping, digging motion.
+      // Open the furrow with one paw, lower the seed, then pat the soil.
+      name: "plant",
+      loop: true,
+      durationMillis: 2200,
+      tracks: [
+        pos("body", [[0, [0, -1.6, 0]], [0.48, [0, -2.3, 1]], [0.78, [0, -2.1, 0.6]]]),
+        rot("body", [[0, [40, -8, 0]], [0.48, [58, 4, 0]], [0.78, [50, 0, 0]]]),
+        rot("leg_l", hold([-68, 0, 6])),
+        rot("leg_r", hold([-68, 0, -6])),
+        rot("head", [[0, [4, -4, 2]], [0.48, [14, 2, 0]]]),
+        rot("arm_r", [[0, [-80, 0, 16]], [0.35, [-58, 0, 18]], [0.52, [-42, 0, 20]], [0.68, [-65, 0, 14]], [0.78, [-46, 0, 10]]]),
+        rot("arm_l", [[0, [-32, 0, -8]], [0.35, [-78, 0, -20]], [0.56, [-54, 0, -19]], [0.86, [-40, 0, -12]]]),
+      ],
+    },
+    {
+      // Lift both paws together, tip them to pour, then draw them back.
+      name: "water",
+      loop: true,
+      durationMillis: 2300,
+      tracks: [
+        pos("body", hold([0, -0.4, 0])),
+        rot("body", [[0, [6, 0, 0]], [0.38, [15, -6, 8]], [0.72, [15, -6, 8]]]),
+        rot("leg_l", hold([-7, 0, 0])),
+        rot("leg_r", hold([-7, 0, 0])),
+        rot("head", [[0, [8, 0, 0]], [0.4, [23, -8, 7]], [0.72, [23, -8, 7]]]),
+        rot("arm_r", [[0, [-54, 0, 22]], [0.32, [-101, 0, 28]], [0.53, [-90, -19, 39]], [0.72, [-90, -19, 39]]]),
+        rot("arm_l", [[0, [-46, 0, -22]], [0.32, [-86, 0, -30]], [0.53, [-57, -15, -28]], [0.72, [-57, -15, -28]]]),
+      ],
+    },
+    {
+      // The left paw steadies the work while the right makes two short strikes.
+      name: "craft",
+      loop: true,
+      durationMillis: 1250,
+      tracks: [
+        rot("body", [[0, [12, -8, 0]], [0.30, [20, 7, 2]], [0.59, [12, -8, 0]], [0.76, [18, 5, 2]]]),
+        rot("leg_l", hold([-12, 0, 0])),
+        rot("leg_r", hold([-12, 0, 0])),
+        rot("head", hold([16, 0, -4])),
+        rot("arm_r", [[0, [-132, -8, 24]], [0.17, [-138, -8, 24]], [0.30, [-56, 0, 22]], [0.59, [-111, -6, 24]], [0.76, [-56, 0, 22]]]),
+        rot("arm_l", hold([-64, 0, -26])),
+      ],
+    },
+    {
+      // General placement or handling for assets without a specialist clip.
       name: "work",
       loop: true,
       durationMillis: 900,
@@ -261,7 +308,7 @@ function clips(): ClipDef[] {
 
 export default {
   assetId: "creature.prototype",
-  version: 2,
+  version: 3,
   category: "creature",
   footprint: { width: 1, depth: 1 },
   blocksNavigation: false,

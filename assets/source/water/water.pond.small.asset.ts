@@ -23,8 +23,9 @@ function build(ctx: BuildContext): BuildResult {
       if (i % 3 === 0) reeds.set(x + lean, hgt + 1, z, c("reed.mid"));
     }
   };
-  clump(-0.4, 1.2, 9, 701);
-  clump(0.6, -0.15, 7, 702);
+  // Leave the north-west drinking bank open for the sprout and the ripple around its muzzle.
+  clump(-0.4, 2.0, 9, 701);
+  clump(2.0, -0.15, 7, 702);
   clump(4.3, 2.6, 8, 703);
   clump(2.8, -0.35, 5, 704);
 
@@ -65,14 +66,14 @@ function build(ctx: BuildContext): BuildResult {
     parts: [
       reeds.part("reeds", { sway: { fromY: 9, ramp: 20 } }),
       pads.part("lily_pads"),
-      stones.part("bank_stones"),
+      stones.part("bank_stones", { at: [32, 0, 0] }),
     ],
   };
 }
 
 export default {
   assetId: "water.pond.small",
-  version: 1,
+  version: 2,
   category: "water",
   footprint: { width: 5, depth: 4 },
   blocksNavigation: false,

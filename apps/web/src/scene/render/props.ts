@@ -1,6 +1,7 @@
-import { type Camera, Frustum, Group, InstancedMesh, Matrix4, type OrthographicCamera, type PerspectiveCamera, Quaternion, Sphere, Vector3 } from "three";
+import { BufferGeometry, type Camera, DynamicDrawUsage, Frustum, Group, InstancedBufferAttribute, InstancedMesh, type Material, Matrix4, type OrthographicCamera, type PerspectiveCamera, Quaternion, Sphere, Vector3 } from "three";
 import { heightAt, type RampDir, type TerrainData } from "../terrain/terrain-data.ts";
 import { AssetLibrary, type AssetPiece } from "./assets.ts";
+import { approachCoverage, canopyMaterial, type FollowSightline, isCanopy, OCCLUDING_COVERAGE } from "./follow-occlusion.ts";
 
 /**
  * Static terrain props: forests, boulders, cabin dressing. Thousands of them
@@ -24,8 +25,18 @@ const SHADOW_MARGIN = 6;
 
 interface Batch {
   level: number;
-  meshes: { inst: InstancedMesh; local: Matrix4 }[];
+  meshes: BatchMesh[];
+  indices: number[];
+  canopy?: BatchMesh;
   count: number;
+}
+
+interface BatchMesh {
+  inst: InstancedMesh;
+  local: Matrix4;
+  coverage?: InstancedBufferAttribute;
+  fadedMaterial?: Material;
+  opaqueMaterial: Material;
 }
 
 interface InstancedAsset {
@@ -33,12 +44,13 @@ interface InstancedAsset {
   centers: Vector3[];
   radius: number;
   batches: Batch[];
+  canopy?: { opacity: Float64Array; blocked: Uint8Array };
 }
 
 export interface PropField {
   group: Group;
   /** Re-culls and re-picks LODs for the camera. Cheap when the camera has not moved. */
-  update(camera: Camera, viewportHeightPx: number): void;
+  update(camera: Camera, viewportHeightPx: number, sightline?: FollowSightline, dt?: number): void;
   stats(): { instances: number; visible: number; byLevel: Record<number, number> };
 }
 
@@ -84,9 +96,15 @@ export async function buildProps(t: TerrainData, lib: AssetLibrary, ramps: Map<n
       const centers = base.map((m) => mid.clone().applyMatrix4(m));
       const batches: Batch[] = [];
       for (const [level, pieces] of [...tpl.levels].sort((a, c) => a[0] - c[0])) {
-        batches.push({ level, meshes: pieces.map((piece: AssetPiece) => meshFor(piece, base.length, `props_${assetId}_lod${level}`, group)), count: 0 });
+        const meshes = pieces.map((piece) => meshFor(piece, base.length, `props_${assetId}_lod${level}`, group));
+        const canopy = meshes.find((m) => m.coverage);
+        batches.push({ level, meshes, indices: [], count: 0, ...(canopy && { canopy }) });
       }
-      instanced.push({ base, centers, radius, batches });
+      const asset: InstancedAsset = { base, centers, radius, batches };
+      if (batches.some((b) => b.canopy)) {
+        asset.canopy = { opacity: new Float64Array(base.length).fill(1), blocked: new Uint8Array(base.length) };
+      }
+      instanced.push(asset);
     }),
   );
 
@@ -96,65 +114,117 @@ export async function buildProps(t: TerrainData, lib: AssetLibrary, ramps: Map<n
   const sphere = new Sphere();
   const camPos = new Vector3();
   const lastKey: number[] = [];
+  let lastSightRevision: number | undefined;
+  let lastSightline: FollowSightline | undefined;
+  let fading = false;
   let visible = 0;
   const byLevel: Record<number, number> = {};
 
   return {
     group,
-    update(camera, viewportHeightPx) {
+    update(camera, viewportHeightPx, sightline, dt = 0) {
       camera.updateMatrixWorld();
       // Skip the refill while neither the camera nor the viewport changed.
       const key = [...camera.matrixWorld.elements, ...camera.projectionMatrix.elements, viewportHeightPx];
-      if (key.length === lastKey.length && key.every((v, i) => Math.abs(v - lastKey[i]!) < 1e-4)) return;
-      lastKey.splice(0, lastKey.length, ...key);
+      const recull = key.length !== lastKey.length || key.some((v, i) => Math.abs(v - lastKey[i]!) >= 1e-4);
+      const rayChanged = lastSightline !== sightline || lastSightRevision !== sightline?.revision;
+      if (!recull && !rayChanged && !fading) return;
+      lastSightRevision = sightline?.revision;
+      lastSightline = sightline;
+      if (recull) {
+        lastKey.splice(0, lastKey.length, ...key);
 
-      vp.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
-      frustum.setFromProjectionMatrix(vp);
-      camPos.setFromMatrixPosition(camera.matrixWorld);
-      const persp = (camera as PerspectiveCamera).isPerspectiveCamera ? (camera as PerspectiveCamera) : undefined;
-      const k = persp ? viewportHeightPx / (2 * Math.tan((persp.fov * Math.PI) / 360)) : 0;
-      const orthoPpm = persp ? 0 : viewportHeightPx / (((camera as OrthographicCamera).top - (camera as OrthographicCamera).bottom) / (camera as OrthographicCamera).zoom);
-      visible = 0;
-      for (const l of Object.keys(byLevel)) delete byLevel[Number(l)];
+        vp.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
+        frustum.setFromProjectionMatrix(vp);
+        camPos.setFromMatrixPosition(camera.matrixWorld);
+        const persp = (camera as PerspectiveCamera).isPerspectiveCamera ? (camera as PerspectiveCamera) : undefined;
+        const k = persp ? viewportHeightPx / (2 * Math.tan((persp.fov * Math.PI) / 360)) : 0;
+        const orthoPpm = persp ? 0 : viewportHeightPx / (((camera as OrthographicCamera).top - (camera as OrthographicCamera).bottom) / (camera as OrthographicCamera).zoom);
+        visible = 0;
+        for (const l of Object.keys(byLevel)) delete byLevel[Number(l)];
 
-      for (const a of instanced) {
-        for (const b of a.batches) b.count = 0;
-        const levels = a.batches;
-        for (let i = 0; i < a.base.length; i++) {
-          sphere.center.copy(a.centers[i]!);
-          sphere.radius = a.radius + SHADOW_MARGIN;
-          if (!frustum.intersectsSphere(sphere)) continue;
-          const ppm = persp ? k / Math.max(0.1, camPos.distanceTo(a.centers[i]!) - a.radius) : orthoPpm;
-          // Finest level whose voxel still covers MIN_VOXEL_PX (levels ascend: 1, 2, 4); the coarsest otherwise.
-          const px1 = VOXEL * ppm;
-          let pick = levels[levels.length - 1]!;
-          for (const b of levels)
-            if (b.level * px1 >= MIN_VOXEL_PX) {
-              pick = b;
-              break;
+        for (const a of instanced) {
+          for (const b of a.batches) b.count = 0;
+          const levels = a.batches;
+          for (let i = 0; i < a.base.length; i++) {
+            sphere.center.copy(a.centers[i]!);
+            sphere.radius = a.radius + SHADOW_MARGIN;
+            if (!frustum.intersectsSphere(sphere)) continue;
+            const ppm = persp ? k / Math.max(0.1, camPos.distanceTo(a.centers[i]!) - a.radius) : orthoPpm;
+            // Finest level whose voxel still covers MIN_VOXEL_PX (levels ascend: 1, 2, 4); the coarsest otherwise.
+            const px1 = VOXEL * ppm;
+            let pick = levels[levels.length - 1]!;
+            for (const b of levels)
+              if (b.level * px1 >= MIN_VOXEL_PX) {
+                pick = b;
+                break;
+              }
+            for (const m of pick.meshes) {
+              tmp.multiplyMatrices(a.base[i]!, m.local);
+              tmp.toArray(m.inst.instanceMatrix.array, pick.count * 16);
             }
-          for (const m of pick.meshes) {
-            tmp.multiplyMatrices(a.base[i]!, m.local);
-            tmp.toArray(m.inst.instanceMatrix.array, pick.count * 16);
+            pick.indices[pick.count++] = i;
+            visible++;
+            byLevel[pick.level] = (byLevel[pick.level] ?? 0) + 1;
           }
-          pick.count++;
-          visible++;
-          byLevel[pick.level] = (byLevel[pick.level] ?? 0) + 1;
+          for (const b of a.batches)
+            for (const m of b.meshes) {
+              m.inst.count = b.count;
+              m.inst.visible = b.count > 0;
+              m.inst.instanceMatrix.needsUpdate = true;
+            }
         }
-        for (const b of a.batches)
-          for (const m of b.meshes) {
-            m.inst.count = b.count;
-            m.inst.visible = b.count > 0;
-            m.inst.instanceMatrix.needsUpdate = true;
+      }
+
+      fading = false;
+      for (const a of instanced) {
+        const canopy = a.canopy;
+        if (!canopy) continue;
+        for (const batch of a.batches) {
+          const crown = batch.canopy;
+          if (!crown?.coverage) continue;
+          const coverage = crown.coverage;
+          let changed = recull;
+          let hasFade = false;
+          for (let slot = 0; slot < batch.count; slot++) {
+            const i = batch.indices[slot]!;
+            if (recull || rayChanged) {
+              canopy.blocked[i] = sightline?.hits(crown.inst.geometry, tmp.multiplyMatrices(a.base[i]!, crown.local)) ? 1 : 0;
+            }
+            const blocked = canopy.blocked[i] === 1;
+            const current = canopy.opacity[i]!;
+            const next = approachCoverage(current, blocked, dt);
+            hasFade ||= next < 1;
+            fading ||= next !== (blocked ? OCCLUDING_COVERAGE : 1);
+            if (!recull && current === next) continue;
+            canopy.opacity[i] = next;
+            coverage.setX(slot, next);
+            changed = true;
           }
+          // The ordinary island pass can use early depth rejection across the dense forest.
+          crown.inst.material = hasFade ? crown.fadedMaterial! : crown.opaqueMaterial;
+          if (changed) coverage.needsUpdate = true;
+        }
       }
     },
     stats: () => ({ instances: total, visible, byLevel: { ...byLevel } }),
   };
 }
 
-function meshFor(piece: AssetPiece, capacity: number, name: string, group: Group): { inst: InstancedMesh; local: Matrix4 } {
-  const inst = new InstancedMesh(piece.geometry, piece.material, capacity);
+function meshFor(piece: AssetPiece, capacity: number, name: string, group: Group): BatchMesh {
+  let { geometry } = piece;
+  let fadedMaterial: Material | undefined;
+  let coverage: InstancedBufferAttribute | undefined;
+  if (isCanopy(piece.name)) {
+    // Isolate the per-batch instance attribute while sharing the asset's original GPU vertex/index buffers.
+    geometry = new BufferGeometry();
+    for (const [k, attr] of Object.entries(piece.geometry.attributes)) geometry.setAttribute(k, attr);
+    geometry.setIndex(piece.geometry.index);
+    coverage = new InstancedBufferAttribute(new Float32Array(capacity).fill(1), 1).setUsage(DynamicDrawUsage);
+    geometry.setAttribute("canopyCoverage", coverage);
+    fadedMaterial = canopyMaterial(piece.material, true);
+  }
+  const inst = new InstancedMesh(geometry, piece.material, capacity);
   inst.name = name;
   inst.castShadow = true;
   inst.receiveShadow = true;
@@ -163,5 +233,5 @@ function meshFor(piece: AssetPiece, capacity: number, name: string, group: Group
   // Culling is done per instance above; the mesh-level bounding sphere would cover the island.
   inst.frustumCulled = false;
   group.add(inst);
-  return { inst, local: piece.matrix };
+  return { inst, local: piece.matrix, opaqueMaterial: piece.material, ...(coverage && { coverage, fadedMaterial: fadedMaterial! }) };
 }

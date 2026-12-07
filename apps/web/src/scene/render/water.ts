@@ -20,6 +20,7 @@ import {
 } from "three";
 import { cellHeight, pondLevelAt, RAMP_DELTA, type TerrainData } from "../terrain/terrain-data.ts";
 import { buildField, TILES_PER_CELL, VOXELS_PER_METER } from "../terrain/terrain-mesher.ts";
+import type { WaterContact } from "./action-contact.ts";
 import type { LightingState } from "./daylight.ts";
 import { sceneUniforms } from "./materials.ts";
 
@@ -43,6 +44,8 @@ export interface WaterRig {
   falls: Mesh;
   sky: Mesh;
   update(l: LightingState): void;
+  ripple(contact: WaterContact): void;
+  clearRipple(): void;
   dispose(): void;
 }
 
@@ -66,6 +69,7 @@ uniform vec4 uXform;
 uniform float uLevel;
 uniform float uTime;
 uniform float uIsSea;
+uniform vec4 uImpact; // xyz: mouth on surface, w: onset in uTime seconds
 uniform float uFarRadius;
 uniform vec3 uShallow;
 uniform vec3 uDeep;
@@ -112,6 +116,15 @@ void main() {
   vec3 light = uHemiSky * uHemiI * 0.55 + uKeyColor * uKeyI * ndl * 0.42;
   vec3 c = col * light;
   c = mix(c, uFoam * light * 1.15, max(foam, foam2 * 0.6));
+  // A single glancing crest travels away from the mouth on this water level.
+  float age = uTime - uImpact.w;
+  if (age >= 0.0 && age < 1.65 && abs(level - uImpact.y) < 0.01) {
+    float radius = 0.055 + 0.76 * age;
+    float dist = length(qf + 0.03125 - uImpact.xz);
+    float width = 0.045 + min(fwidth(length(vWorld.xz - uImpact.xz)), 0.065);
+    float crest = 1.0 - smoothstep(width * 0.35, width, abs(dist - radius));
+    c = mix(c, uFoam * light * 1.12, crest * 0.86 * (1.0 - smoothstep(0.4, 1.65, age)));
+  }
   // Sparkles where the key light is strong.
   float glint = step(0.9985, hash2(q + floor(uTime * 2.0))) * smoothstep(0.1, 0.5, uKeyDir.y) * (1.0 - uNight);
   c += uKeyColor * glint * 0.6;
@@ -183,6 +196,7 @@ function waterMaterial(t: TerrainData, tex: DataTexture, level: number, isSea: b
       uLevel: { value: level },
       uTime: sceneUniforms.uTime,
       uIsSea: { value: isSea ? 1 : 0 },
+      uImpact: { value: new Vector4(0, 0, 0, -10) },
       // Open-sea tint starts well past the coast (2.2 half-extents of the terrain).
       uFarRadius: { value: 1.1 * Math.max(t.gridWidth, t.gridDepth) * t.cellSizeMeters },
       uShallow: { value: new Color(isSea ? 0x63cfc8 : 0x5fb8b0) },
@@ -249,6 +263,14 @@ export function createWater(t: TerrainData): WaterRig {
     inland,
     falls,
     sky,
+    ripple(contact) {
+      const material = contact.inland ? inlandMat : seaMat;
+      (material.uniforms.uImpact!.value as Vector4).set(contact.x, contact.y, contact.z, sceneUniforms.uTime.value);
+    },
+    clearRipple() {
+      (inlandMat.uniforms.uImpact!.value as Vector4).w = -10;
+      (seaMat.uniforms.uImpact!.value as Vector4).w = -10;
+    },
     update(l) {
       for (const m of mats) {
         (m.uniforms.uKeyDir!.value as Vector3).set(...l.keyDir);

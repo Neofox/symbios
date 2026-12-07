@@ -22,13 +22,15 @@ pnpm --filter @symbios/web dev         # http://127.0.0.1:5173/
 | - | - | - |
 | `stream` | `day` (default), `island-walk`, `revision-gap`, `epoch-change` | Synthetic day, or a contract fixture from `@symbios/contracts/fixtures` |
 | `seek` | seconds | Start the day stream mid-day (server snapshot at that time) |
-| `view` | `island`, `home`, `creature`, `cabin`, `lake`, `spine`, `cove`, `birch`, `map`, `pond`, `garden`, `glade`, `stones`, `falls`, `spring`, `quarry`, `tower`, `cave`, `headland`, `wreck` | Camera bookmark (keys `1`–`9` are the first nine) |
+| `view` | `island`, `home`, `creature`, `cabin`, `lake`, `spine`, `cove`, `birch`, `map`, `pond`, `bank`, `garden`, `glade`, `stones`, `falls`, `spring`, `quarry`, `tower`, `cave`, `headland`, `wreck` | Camera bookmark (keys `1`–`9` are the first nine) |
 | `rate` | number | Replay speed |
 | `quality` | `high`, `balanced`, `low` | DPR cap and shadow map size |
 | `dpr` | number | Fixed pixel ratio (benchmarks) |
 | `hud=0`, `follow=1`, `cinematic=1` | | Hide the HUD, follow the creature, slow drift |
 
 Keys: `1`–`9` bookmarks, `Q`/`E` rotate 45°, `F` follow, `P` perspective/ortho, `C` cutaway, `Tab` cinematic, `H` HUD, `G` fullscreen, `WASD` pan. The mouse is look-only: left-drag pans, right-drag or Alt-drag orbits, the wheel zooms, and a click inspects an entity.
+
+The cottage lantern warms the path as the sun goes down. In follow mode the roof opens when it shelters the sprout or blocks the sightline. Individual tree crowns fade when they cross the sightline, including the resource oak. Use `?view=creature&seek=36` to follow the sprout out of the cottage, or `?view=bank&seek=103` to watch its muzzle reach the pond and a single ripple spread from the contact.
 
 The HUD's "drop connection" button simulates a socket drop. Pressing it again reconnects, skipping the messages the server sent during the outage.
 
@@ -73,7 +75,18 @@ The HUD's "drop connection" button simulates a socket drop. Pressing it again re
 | `pnpm --filter @symbios/web assets:check` | Runtime GLBs, manifest and terrain JSON match the sources byte for byte |
 | `pnpm --filter @symbios/web capture` (dev server running) | Screenshots to `assets/captures/0b-review/`, frame metrics, the same stream checks in a real browser loop |
 
-## Performance (measured)
+## Shadow refresh measurement
+
+The current directional shadow map refreshes frequently around the animated sprout and less often at island scale. Camera moves, light changes, caster changes, cutaways and resyncs can trigger an earlier update. The ordinary forest uses its opaque material until a canopy actually needs to fade.
+
+Two alternating comparisons used the island bookmark at `seek=118&rate=0&quality=high&dpr=2` in Chrome on an Apple M2 Pro. Each run used a 1280 × 800 viewport, 100 warm-up frames, then 180 measured frames. Shadow passes count render calls with the shadow map enabled for refresh.
+
+| Renderer | Shadow passes in 180 frames | Median GPU frame time, runs 1 / 2 | 95th percentile GPU time, runs 1 / 2 |
+| - | - | - | - |
+| Previous art viewer at `a0e2dfb` | 90 / 90 | 11.37 / 10.50 ms | 17.52 / 16.59 ms |
+| Updated viewer | 6 / 7 | 9.97 / 8.05 ms | 16.20 / 14.47 ms |
+
+## Original Wave 0B performance capture
 
 From `pnpm --filter @symbios/web capture` on the development MacBook Pro (Apple M1 Max, Chrome, ANGLE Metal). Viewport 1600×900 at DPR 2 (3200×1800 drawing buffer), quality `high` (4096 shadow map), 256 × 256 island. These numbers are **not** from the target M2 host; re-run the capture there. The capture's Chrome ran at **60 Hz** for this run (earlier runs on the 64 × 64 island were at 120 Hz), so the frame interval is vsync-bound at 16.7 ms and hides any headroom below that.
 

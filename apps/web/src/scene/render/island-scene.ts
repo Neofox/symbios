@@ -11,11 +11,12 @@ import {
   Scene,
   SRGBColorSpace,
   Vector2,
+  Vector3,
   WebGLRenderer,
 } from "three";
 import type { StreamDriver } from "../stream/driver.ts";
 import { PoseInterpolator } from "../stream/interpolation.ts";
-import { rampIndex, type RampDir, type TerrainData, worldGridCellToTerrainCell, worldGridCellToWorld } from "../terrain/terrain-data.ts";
+import { rampIndex, type RampDir, type TerrainData, worldGridCellToTerrainCell } from "../terrain/terrain-data.ts";
 import { AssetLibrary } from "./assets.ts";
 import { CameraRig } from "./camera.ts";
 import { approachCyclic, lightingFor, type LightingState } from "./daylight.ts";
@@ -27,6 +28,10 @@ import { buildTerrainLod, SHADOW_LAYER, type TerrainLod } from "./terrain-lod.ts
 import { buildScatter, type Scatter } from "./scatter.ts";
 import { createWater, type WaterRig } from "./water.ts";
 import { createFireflies, type Fireflies } from "./fireflies.ts";
+import { lampStrength, lightStaticProps, setLampStrength } from "./lamplight.ts";
+import { GroundContacts } from "./contact-shadows.ts";
+import { FollowSightline } from "./follow-occlusion.ts";
+import { ShadowRefresh } from "./shadow-refresh.ts";
 
 export type Quality = "high" | "balanced" | "low";
 
@@ -79,10 +84,11 @@ export class IslandScene {
   water: WaterRig | undefined;
   fireflies: Fireflies | undefined;
   driver: StreamDriver | undefined;
+  #detachStream: (() => void) | undefined;
   lighting: LightingState;
   timeOfDay = 0.42;
   daylight = 0.8;
-  /** Auto cutaway: roofs hide when the camera is close or the followed creature is indoors. */
+  /** The follow camera can reveal the structure sheltering or obscuring its subject. */
   autoCutaway = true;
   selected: string | undefined;
   readonly quality: Quality;
@@ -90,11 +96,15 @@ export class IslandScene {
   readonly #fixedDpr: boolean;
   #last = 0;
   #adaptTimer = 0;
-  #shadowFrame = 0;
+  readonly #shadows = new ShadowRefresh();
+  readonly #sightline = new FollowSightline();
+  readonly #screen = new Vector3();
+  #casterRevision = -1;
+  #contacts: GroundContacts | undefined;
+  #propLights: ReturnType<typeof lightStaticProps> = [];
   props: PropField | undefined;
   /** Milliseconds per startup step, for the dev HUD and the perf report. */
   readonly loadTimings: Record<string, number> = {};
-  #lastShadowSun = [0, 0, 0];
   readonly #ray = new Raycaster();
   readonly #background = new Color();
   #scatter: Scatter | undefined;
@@ -110,6 +120,7 @@ export class IslandScene {
     this.renderer.toneMapping = LinearToneMapping;
     this.renderer.toneMappingExposure = 1.05;
     this.renderer.shadowMap.enabled = true;
+    this.renderer.shadowMap.autoUpdate = false;
     this.renderer.shadowMap.type = PCFShadowMap;
     this.#fixedDpr = opts.pixelRatio !== undefined;
     this.#dpr = opts.pixelRatio ?? Math.min(globalThis.devicePixelRatio || 1, QUALITY[this.quality].dprMax);
@@ -159,6 +170,9 @@ export class IslandScene {
     // Authored props and forests (proposed as world entities, P1), instanced per asset.
     this.props = await buildProps(this.terrain, this.lib, this.ramps);
     this.static.add(this.props.group);
+    this.#propLights = lightStaticProps(this.props.group);
+    this.#contacts = new GroundContacts(this.terrain, this.ramps, this.lib);
+    this.scene.add(this.#contacts.group);
     lap("props");
     // Cosmetic scatter: instanced tufts, flowers, pebbles.
     this.#scatter = await buildScatter(this.terrain, this.lib, this.ramps);
@@ -181,10 +195,19 @@ export class IslandScene {
   }
 
   attach(driver: StreamDriver): void {
+    if (this.driver === driver) return;
+    for (const id of this.interp.visuals.keys()) this.entities.creature(id)?.resetWaterContact();
+    this.water?.clearRipple();
+    this.#shadows.invalidate();
+    this.#detachStream?.();
     this.driver = driver;
-    driver.addListener({
+    this.#detachStream = driver.addListener({
       hello: () => this.interp.onHello(),
-      snapshot: (s, w) => this.interp.onSnapshot(s, w),
+      snapshot: (s, w) => {
+        this.interp.onSnapshot(s, w);
+        this.water?.clearRipple();
+        this.#shadows.invalidate();
+      },
       delta: (d, w) => this.interp.onDelta(d, w),
       heartbeat: (t, w) => this.interp.onHeartbeat(t, w),
     });
@@ -196,6 +219,7 @@ export class IslandScene {
     const h = c.clientHeight || 1;
     this.renderer.setSize(w, h, false);
     this.rig.setAspect(w / h);
+    this.#shadows.invalidate();
   }
 
   setPixelRatio(dpr: number): void {
@@ -231,27 +255,51 @@ export class IslandScene {
 
     const l = (this.lighting = lightingFor(this.timeOfDay, this.daylight));
     sceneUniforms.uNight.value = l.night;
-    this.#applyLighting(l);
+    const lamps = lampStrength(l.sunElevation);
+    for (const lamp of this.#propLights) setLampStrength(lamp, lamps);
+    let sprout: Object3D | undefined;
     if (d) {
-      this.entities.sync(d.store, this.interp, dt, l.night);
+      this.entities.sync(d.store, this.interp, dt, lamps);
       this.#hideScatterUnderStructures();
+      for (const [id, pose] of this.interp.visuals) {
+        const creature = this.entities.creature(id);
+        if (!creature) continue;
+        sprout = this.entities.object(id);
+        const action = pose.activity;
+        if (action?.kind !== "drink" || action.phase !== "perform") continue;
+        const target = action.targetPosition ?? (action.targetEntityId ? d.store.entities.get(action.targetEntityId)?.transform.position : undefined);
+        const live = d.info.phase === "live" && d.store.status?.simulation === "running";
+        const hit = creature.reachWater(pose, this.terrain, target, d.store.epoch, live);
+        if (hit) this.water?.ripple(hit);
+      }
     }
+    this.#contacts?.update(sprout);
     this.fireflies?.update(dt, l.night);
-
-    // Auto cutaway when close, or when the followed entity stands inside a structure.
-    if (this.autoCutaway) {
-      const close = this.rig.cur.height < 7.5;
-      const indoors = this.rig.follow ? this.#indoors(this.rig.follow.id) : false;
-      if (this.entities.cutaway !== (close || indoors)) this.entities.setCutaway(close || indoors);
-    }
     this.rig.update(dt);
+    this.#applyLighting(l);
     // Aerial perspective: distant land and sea fade into the horizon colour.
     (this.scene.fog as FogExp2).density = this.rig.cur.perspective ? FOG_DENSITY : 0;
     const cam = this.rig.active;
+    cam.updateMatrixWorld();
+    const followed = this.rig.follow && this.entities.object(this.rig.follow.id);
+    const sightline = this.#sightline.update(cam, followed?.position);
+    this.entities.updateOcclusion(sightline, dt, this.autoCutaway);
     this.water?.sky.position.copy(cam.position);
     this.#terrain?.update(cam, this.renderer.domElement.height);
-    this.props?.update(cam, this.renderer.domElement.height);
+    this.props?.update(cam, this.renderer.domElement.height, sightline, dt);
     this.#scatter?.update(cam, this.renderer.domElement.height);
+    if (this.entities.shadowRevision !== this.#casterRevision) {
+      this.#shadows.invalidate();
+      this.#casterRevision = this.entities.shadowRevision;
+    }
+    let sproutVisible = false;
+    if (sprout) {
+      this.#screen.copy(sprout.position);
+      this.#screen.y += .8;
+      this.#screen.project(cam);
+      sproutVisible = Math.abs(this.#screen.x) < 1.1 && Math.abs(this.#screen.y) < 1.1 && Math.abs(this.#screen.z) <= 1;
+    }
+    this.renderer.shadowMap.needsUpdate = this.#shadows.shouldRefresh(now, this.rig.cur, l.keyDir, sproutVisible);
     this.renderer.render(this.scene, cam);
     const cpu = performance.now() - t0;
     this.metrics.endFrame(cpu);
@@ -292,15 +340,6 @@ export class IslandScene {
     this.#background.setRGB(...l.fog, SRGBColorSpace);
     this.renderer.toneMappingExposure = l.exposure;
     this.water?.update(l);
-    // Shadows: re-render the map only when the key light moved noticeably.
-    const moved = Math.abs(l.keyDir[0] - this.#lastShadowSun[0]!) + Math.abs(l.keyDir[1] - this.#lastShadowSun[1]!) + Math.abs(l.keyDir[2] - this.#lastShadowSun[2]!);
-    this.#shadowFrame++;
-    this.renderer.shadowMap.autoUpdate = false;
-    // Moving entities cast shadows too, so refresh at least every other frame.
-    if (moved > 0.002 || this.#shadowFrame % 2 === 0) {
-      this.renderer.shadowMap.needsUpdate = true;
-      this.#lastShadowSun = [...l.keyDir];
-    }
   }
 
   /** Grass and flowers never poke through floors: hide scatter on construction footprints. */
@@ -325,22 +364,6 @@ export class IslandScene {
       for (let z = az; z < az + dd; z++) for (let x = ax; x < ax + w; x++) cells.add(z * this.terrain.gridWidth + x);
     }
     this.#scatter.hideCells(cells);
-  }
-
-  #indoors(id: string): boolean {
-    const o = this.entities.object(id);
-    const store = this.driver?.store;
-    if (!o || !store) return false;
-    for (const e of store.entities.values()) {
-      const c = e.construction;
-      if (!c || e.kind !== "structure") continue;
-      const odd = c.rotation % 2 === 1;
-      const w = odd ? c.footprint.depth : c.footprint.width;
-      const dd = odd ? c.footprint.width : c.footprint.depth;
-      const [x0, z0] = worldGridCellToWorld(this.terrain, c.anchor.x, c.anchor.z);
-      if (o.position.x >= x0 && o.position.x <= x0 + w && o.position.z >= z0 && o.position.z <= z0 + dd) return true;
-    }
-    return false;
   }
 
   #adapt(dt: number, cpu: number): void {
@@ -370,6 +393,8 @@ export class IslandScene {
   }
 
   dispose(): void {
+    this.#detachStream?.();
+    this.#contacts?.dispose();
     this.water?.dispose();
     this.renderer.dispose();
   }
