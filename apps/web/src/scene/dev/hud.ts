@@ -8,25 +8,34 @@ import type { MetricsSnapshot } from "../render/metrics.ts";
  * and only shows what the stream says.
  */
 
+// Original Symbios skin in a warm handcrafted spirit (timber frames, parchment,
+// iron studs), drawn with CSS only: no game UI art is copied or referenced.
 const CSS = `
-.hud{position:fixed;inset:0;pointer-events:none;font:12px/1.35 ui-rounded,"SF Pro Rounded",system-ui,sans-serif;color:#2c241b}
-.hud .card{pointer-events:auto;position:absolute;background:rgba(251,245,232,.86);backdrop-filter:blur(6px);border:1px solid rgba(120,90,50,.25);border-radius:10px;box-shadow:0 4px 18px rgba(40,30,10,.18);padding:10px 12px}
-.hud .tl{top:14px;left:14px;width:248px}
-.hud .bl{bottom:14px;left:14px;display:flex;gap:6px;flex-wrap:wrap;max-width:560px;padding:8px}
-.hud .br{bottom:14px;right:14px;width:270px;font:11px/1.4 ui-monospace,Menlo,monospace;color:#4a3d2c}
-.hud .tr{top:14px;right:14px;width:230px}
-.hud h1{font-size:13px;margin:0 0 6px;letter-spacing:.02em;display:flex;justify-content:space-between;align-items:center}
-.hud .badge{font-size:10px;padding:2px 7px;border-radius:99px;color:#fff;text-transform:uppercase;letter-spacing:.06em}
-.hud .row{display:flex;justify-content:space-between;color:#5c4d39}
-.hud .act{font-size:14px;font-weight:600;margin:6px 0 4px;color:#2c241b}
-.hud .bar{height:5px;border-radius:3px;background:rgba(90,70,40,.15);overflow:hidden;margin:2px 0 5px}
-.hud .bar>i{display:block;height:100%;background:#d08a3c}
-.hud .needs{display:grid;grid-template-columns:62px 1fr;gap:1px 8px;align-items:center;font-size:11px;color:#5c4d39}
-.hud .ev{font-size:11px;color:#5c4d39;margin-top:6px;border-top:1px solid rgba(120,90,50,.18);padding-top:5px}
+.hud{position:fixed;inset:0;pointer-events:none;font:12px/1.4 "Iowan Old Style","Palatino Linotype",Palatino,Georgia,serif;color:#3a2a17}
+.hud .card{pointer-events:auto;position:absolute;padding:11px 14px 10px;border-radius:7px;
+  background:radial-gradient(120% 90% at 30% 0%,#fbf1d6 0%,#f1e0b8 62%,#e6cf9e 100%);
+  border:3px solid #6b4426;box-shadow:inset 0 0 0 1px #c9a46b,inset 0 0 18px rgba(120,80,30,.22),0 0 0 2px #3d2512,0 6px 18px rgba(30,18,6,.35)}
+.hud .card::before,.hud .card::after{content:"";position:absolute;top:4px;width:6px;height:6px;border-radius:50%;background:radial-gradient(circle at 35% 35%,#b9b3a7,#4a4540 70%)}
+.hud .card::before{left:4px}.hud .card::after{right:4px}
+.hud .tl{top:14px;left:14px;width:236px}
+.hud .bl{bottom:14px;left:14px;display:flex;gap:5px;flex-wrap:wrap;max-width:520px;padding:9px 12px}
+.hud .br{bottom:14px;right:14px;width:252px;font:10.5px/1.45 ui-monospace,Menlo,monospace;color:#4a3720;opacity:.92}
+.hud .tr{top:14px;right:14px;width:224px}
+.hud h1{font-size:15px;font-weight:700;margin:0 0 6px;letter-spacing:.01em;display:flex;justify-content:space-between;align-items:center;color:#4a2c12;border-bottom:1px solid rgba(107,68,38,.35);padding-bottom:5px;font-variant:small-caps}
+.hud .badge{font:700 9.5px/1 ui-rounded,system-ui,sans-serif;padding:3px 7px;border-radius:4px;color:#fff8e6;text-transform:uppercase;letter-spacing:.08em;box-shadow:inset 0 -1px 0 rgba(0,0,0,.25)}
+.hud .row{display:flex;justify-content:space-between;color:#6b5133;font-size:11px}
+.hud .act{font-size:14px;font-weight:700;margin:7px 0 4px;color:#3a2a17;font-style:italic}
+.hud .bar{height:7px;border-radius:2px;background:#d9c08e;box-shadow:inset 0 1px 2px rgba(60,35,10,.45);overflow:hidden;margin:2px 0 5px;border:1px solid rgba(107,68,38,.45)}
+.hud .bar>i{display:block;height:100%;background:#c8792e;background-image:repeating-linear-gradient(90deg,rgba(255,255,255,.0) 0 9px,rgba(60,30,0,.18) 9px 10px)}
+.hud .needs{display:grid;grid-template-columns:62px 1fr;gap:1px 8px;align-items:center;font-size:11.5px;color:#5b4224}
+.hud .ev{font-size:11px;color:#5b4224;margin-top:6px;border-top:1px dashed rgba(107,68,38,.4);padding-top:5px}
 .hud .ev div{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.hud button,.hud select{font:inherit;font-size:11px;border:1px solid rgba(120,90,50,.35);background:#fffaf0;border-radius:6px;padding:4px 8px;cursor:pointer;color:#3c3022}
-.hud button.on{background:#d08a3c;color:#fff;border-color:#b06f2a}
-.hud .warn{color:#a2432c}
+.hud button,.hud select{font:600 11px/1.2 "Iowan Old Style",Palatino,Georgia,serif;border:1px solid #3d2512;border-radius:4px;padding:4px 9px;cursor:pointer;color:#fbefd2;
+  background:linear-gradient(#8a5a33,#6b4426);box-shadow:inset 0 1px 0 rgba(255,220,170,.35),0 1px 0 rgba(0,0,0,.3);text-shadow:0 1px 0 rgba(0,0,0,.35)}
+.hud button:hover{background:linear-gradient(#9a6a3e,#7a4f2d)}
+.hud button.on{background:linear-gradient(#e2a046,#b8742a);color:#fffaf0;border-color:#6b4426}
+.hud select{color:#3a2a17;background:#f6e7c4;text-shadow:none}
+.hud .warn{color:#9b3420}
 .hud.hidden .card{display:none}
 `;
 
