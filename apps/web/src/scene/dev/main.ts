@@ -5,7 +5,7 @@ import { BOOKMARKS } from "../render/camera.ts";
 import { IslandScene, type Quality } from "../render/island-scene.ts";
 import { StreamDriver } from "../stream/driver.ts";
 import { ReplayTransport } from "../stream/replay.ts";
-import type { TerrainData } from "../terrain/terrain-data.ts";
+import { validateTerrain } from "../terrain/terrain-data.ts";
 import { Hud } from "./hud.ts";
 import { bindCameraInput } from "./input.ts";
 
@@ -36,7 +36,9 @@ declare global {
 
 async function main(): Promise<void> {
   const canvas = document.querySelector<HTMLCanvasElement>("#scene")!;
-  const terrain = (await (await fetch(`${base}terrain/island.json`)).json()) as TerrainData;
+  const response = await fetch(`${base}terrain/island.json`);
+  if (!response.ok) throw new Error(`island terrain: HTTP ${response.status}`);
+  const terrain = validateTerrain(await response.json());
   const dpr = params.get("dpr");
   const scene = new IslandScene({
     canvas,

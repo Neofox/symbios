@@ -6,7 +6,7 @@ import catalogFile from "../../../../../assets/runtime/manifest.json" with { typ
 import seedFile from "../../../../../worlds/island/entities.json" with { type: "json" };
 import manifestFile from "../../../../../worlds/island/manifest.json" with { type: "json" };
 import island, { SITES } from "../../../../../assets/source/terrain/island.terrain.ts";
-import { cellHeight, cellSurface, heightAt, pondLevelAt, RAMP_DELTA, rampIndex, validateTerrain, worldGridCellToTerrainCell, worldToCell, type RampDir, type TerrainData } from "./terrain-data.ts";
+import { cellHeight, cellSurface, heightAt, pondLevelAt, RAMP_DELTA, SURFACES, rampIndex, validateTerrain, validateTerrainAssets, worldGridCellToTerrainCell, worldToCell, type RampDir, type TerrainData } from "./terrain-data.ts";
 import { islandPalette } from "../voxel/palette.ts";
 import { buildField, islandColors, meshTerrain, meshTerrainLevels, TILES_PER_CELL, VOXELS_PER_METER } from "./terrain-mesher.ts";
 
@@ -14,11 +14,12 @@ const t = island.build();
 const ramps = rampIndex(t);
 const world = parse("WorldManifest", manifestFile);
 const seed = seedFile.entities.map((e) => parse("Entity", e));
-const catalog = new Map(parse("AssetManifest", catalogFile).assets.map((a) => [a.assetId, a]));
+const assetManifest = parse("AssetManifest", catalogFile);
+const catalog = new Map(assetManifest.assets.map((a) => [a.assetId, a]));
 
 describe("island terrain agrees with the shared fixtures", () => {
   it("uses the same grid and units as the island world manifest", () => {
-    validateTerrain(t);
+    validateTerrainAssets(validateTerrain(t), world, assetManifest);
     expect(t.worldGrid).toEqual({ origin: t.origin, gridWidth: t.gridWidth, gridDepth: t.gridDepth });
     for (const m of [Object.values(WorldManifestFixtures)[0]!, world]) {
       expect(t.worldGrid).toEqual({ origin: m.spatial.origin, gridWidth: m.spatial.gridWidth, gridDepth: m.spatial.gridDepth });
@@ -85,8 +86,59 @@ describe("island terrain agrees with the shared fixtures", () => {
   });
 
   it("the committed runtime terrain is what the source builds", () => {
-    const committed = JSON.parse(readFileSync(new URL("../../../../../assets/runtime/terrain/island.json", import.meta.url), "utf8")) as TerrainData;
+    const committed = validateTerrain(JSON.parse(readFileSync(new URL("../../../../../assets/runtime/terrain/island.json", import.meta.url), "utf8")));
     expect(committed).toEqual(JSON.parse(JSON.stringify(t)));
+  });
+});
+
+describe("v3 terrain validation at load and export", () => {
+  it.each<[string, (data: TerrainData) => void, RegExp]>([
+    ["a future version", (d) => { d.version++; }, /version/],
+    ["an unrecognised surface", (d) => { d.surface[0] = SURFACES.length; }, /surface/],
+    ["a short heightfield", (d) => { d.heights.pop(); }, /expected .* cells/],
+    ["different grid origins", (d) => { d.worldGrid.origin = { ...d.origin, y: d.origin.y + 1 }; }, /origin/],
+    ["a repeated pond id", (d) => { d.ponds[1]!.id = d.ponds[0]!.id; }, /duplicate pond id/],
+    ["a cell shared by ponds", (d) => { d.ponds[1]!.cells.push(d.ponds[0]!.cells[0]!); }, /duplicate pond cell/],
+    ["an out-of-grid pond", (d) => { d.ponds[0]!.cells.push(d.heights.length); }, /pond cell .* out of range/],
+    ["a duplicate ramp", (d) => { d.ramps.push(d.ramps[0]!); }, /duplicate ramp/],
+    ["a ramp leading off-grid", (d) => { d.ramps.push({ x: 0, z: 0, dir: "w" }); }, /ramp .* outside grid/],
+    ["a level ramp", (d) => {
+      const { x, z, dir } = d.ramps[0]!;
+      const [dx, dz] = RAMP_DELTA[dir];
+      d.heights[(z + dz) * d.gridWidth + x + dx] = cellHeight(d, x, z);
+    }, /expected one step/],
+    ["overlapping bridge decks", (d) => { d.bridges.push(d.bridges[0]!); }, /duplicate bridge deck/],
+    ["a bridge with an off-grid bank", (d) => { d.bridges.push({ x: 0, z: 0, dir: "s", length: 1, deck: 0 }); }, /bridge .* outside grid/],
+  ])("rejects %s", (_case, change, expected) => {
+    const data = structuredClone(t);
+    change(data);
+    expect(() => validateTerrain(data)).toThrow(expected);
+  });
+
+  it("rejects submerged bridge banks even when they are flush with the deck", () => {
+    const channel: TerrainData = {
+      ...t, gridWidth: 3, gridDepth: 1, worldGrid: { origin: t.origin, gridWidth: 3, gridDepth: 1 },
+      heights: [1, 0, 1], surface: [0, 0, 0], ramps: [], ponds: [], props: [],
+      bridges: [{ x: 1, z: 0, dir: "e", length: 1, deck: 1 }],
+    };
+    expect(validateTerrain(channel)).toBe(channel);
+    expect(() => validateTerrain({ ...channel, seaLevelMeters: 0.75 })).toThrow(/bridge bank/);
+  });
+
+  it("checks world units and the referenced catalog version and voxel size", () => {
+    expect(() => validateTerrainAssets({ ...t, heightStepMeters: 1 }, world, assetManifest)).toThrow(/grid and units/);
+    for (const catalog of [{ ...assetManifest, manifestVersion: "2.0.0" }, { ...assetManifest, voxelSizeMeters: 0.125 }]) {
+      expect(() => validateTerrainAssets(t, world, catalog)).toThrow(/version and voxel size/);
+    }
+  });
+
+  it.each([
+    ["prop.missing", 0, 0, "unknown asset"],
+    ["prop.ruin_wall", -127.5, -127.5, "footprint"], // rotated to 1 × 3, extends past the north edge
+    ["prop.ruin_wall", -58.5, -67.25, "footprint"],  // misaligned along the rotated depth
+    ["flora.tree.round", 128, 0, "pivot outside grid"],
+  ] as const)("rejects %s at (%f, %f)", (assetId, x, z, message) => {
+    expect(() => validateTerrainAssets({ ...t, props: [{ assetId, x, z, rotation: 1 }] }, world, assetManifest)).toThrow(message);
   });
 });
 

@@ -9,4 +9,4 @@ export { ReplayTransport, type ReplayOptions } from "./stream/replay.ts";
 export { WorldStore } from "./stream/world-store.ts";
 export { PoseInterpolator, type VisualPose } from "./stream/interpolation.ts";
 export { DayStream, DAY_SECONDS } from "./fixtures/day-stream.ts";
-export type { TerrainData } from "./terrain/terrain-data.ts";
+export { validateTerrain, type TerrainData } from "./terrain/terrain-data.ts";

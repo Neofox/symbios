@@ -1,0 +1,16 @@
+[
+  { "id": "spring", "x": 4, "z": -70, "r": 5 },
+  { "id": "watchtower", "x": -52, "z": -66, "r": 7 },
+  { "id": "cave", "x": -30, "z": -63, "r": 6 },
+  { "id": "quarry", "x": 54, "z": -81, "r": 11 },
+  { "id": "lake_islet", "x": 57, "z": -45, "r": 4 },
+  { "id": "stone_circle", "x": 80, "z": -6, "r": 10 },
+  { "id": "orchard", "x": 39, "z": 25, "r": 13 },
+  { "id": "beehive_meadow", "x": 74, "z": 40, "r": 9 },
+  { "id": "arch", "x": 94, "z": 72, "r": 8 },
+  { "id": "shipwreck", "x": 18, "z": 92, "r": 7 },
+  { "id": "clay_pit", "x": -30, "z": 86, "r": 9 },
+  { "id": "marsh", "x": -86, "z": 70, "r": 9 },
+  { "id": "mushroom_glade", "x": -74, "z": -22, "r": 8 },
+  { "id": "fields", "x": 4, "z": 58, "r": 24 }
+]

@@ -21,15 +21,12 @@
 //   south      open fields (buildable), dunes, a beach cove with a shipwreck
 //   south-west an autumn birch wood, a clay pit, a lagoon marsh
 //   west       pine highlands with a sunken mushroom glade
-import { readFileSync } from "node:fs";
+import world from "../../../worlds/island/manifest.json" with { type: "json" };
+import SITES from "./island-sites.json" with { type: "json" };
 import { SURFACES, type PropPlacement, type RampDir, type Surface, type TerrainData, type TerrainSource } from "../../../apps/web/src/scene/terrain/terrain-data.ts";
 
 /** The world manifest's navigation grid: construction anchors are its cells. */
-const WORLD = (
-  JSON.parse(readFileSync(new URL("../../../worlds/island/manifest.json", import.meta.url), "utf8")) as {
-    spatial: { origin: { x: number; y: number; z: number }; gridWidth: number; gridDepth: number };
-  }
-).spatial;
+const WORLD = world.spatial;
 
 const { gridWidth: W, gridDepth: D, origin: ORIGIN } = WORLD;
 const S = Object.fromEntries(SURFACES.map((n, i) => [n, i])) as Record<Surface, number>;
@@ -154,22 +151,7 @@ function coastAt(wx: number, wz: number): number {
 }
 
 /** Named sites kept clear of forests, for landmarks and future POIs. */
-export const SITES: { id: string; x: number; z: number; r: number }[] = [
-  { id: "spring", x: 4, z: -70, r: 5 },
-  { id: "watchtower", x: -52, z: -66, r: 7 },
-  { id: "cave", x: -30, z: -63, r: 6 },
-  { id: "quarry", x: 54, z: -81, r: 11 },
-  { id: "lake_islet", x: 57, z: -45, r: 4 },
-  { id: "stone_circle", x: 80, z: -6, r: 10 },
-  { id: "orchard", x: 39, z: 25, r: 13 },
-  { id: "beehive_meadow", x: 74, z: 40, r: 9 },
-  { id: "arch", x: 94, z: 72, r: 8 },
-  { id: "shipwreck", x: 18, z: 92, r: 7 },
-  { id: "clay_pit", x: -30, z: 86, r: 9 },
-  { id: "marsh", x: -86, z: 70, r: 9 },
-  { id: "mushroom_glade", x: -74, z: -22, r: 8 },
-  { id: "fields", x: 4, z: 58, r: 24 },
-];
+export { SITES };
 
 /** The quarry's centre: a terraced cut, floor at 6.5 m, benches at 8 and 9.5 m. */
 const QUARRY = { x: 54, z: -81 };
@@ -489,7 +471,7 @@ function build(): TerrainData {
 
   // Paths. Core paths are the original cell polylines (world metres here);
   // outer paths are carved: at most one height step per cell, with stairs.
-  const ramps: { x: number; z: number; dir: RampDir }[] = [];
+  const ramps: TerrainData["ramps"] = [];
   const rampAt = new Set<number>();
   const paint = (x: number, z: number) => {
     const s = surf(x, z);
@@ -664,7 +646,7 @@ function build(): TerrainData {
 
   // Keep only stairs that still span exactly one step (a later trail may have
   // re-cut a neighbour); the pipeline validates the rest again.
-  const spans = (r: { x: number; z: number; dir: RampDir }) => {
+  const spans = (r: TerrainData["ramps"][number]) => {
     const d = r.dir === "w" ? [-1, 0] : r.dir === "e" ? [1, 0] : r.dir === "n" ? [0, -1] : [0, 1];
     return get(r.x + d[0]!, r.z + d[1]!) === get(r.x, r.z) + 1;
   };

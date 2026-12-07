@@ -1,65 +1,10 @@
-/**
- * Shared terrain data (proposal P1 in assets/proposals/contract-proposals.md).
- *
- * Heights are integer height steps per navigation cell, so art and simulation
- * read the same numbers: Go's navigation grid samples `heightAt`, the renderer
- * meshes the same cells. No contract carries terrain yet; until one does, this
- * format lives in assets/runtime/terrain/*.json and is generated from
- * assets/source/terrain/*.terrain.ts.
- */
+import { parse, type AssetManifest, type TerrainData, type TerrainDir as RampDir, type TerrainPoint, type WorldManifest } from "@symbios/contracts";
+
+export type { TerrainData, TerrainDir as RampDir, TerrainProp as PropPlacement } from "@symbios/contracts";
 
 // Append only: TerrainData stores indices into this list.
 export const SURFACES = ["grass", "meadow", "sand", "dirt", "path", "stone", "tilled", "pond_bed", "forest", "autumn", "clay", "marsh", "rock", "dune", "glade"] as const;
 export type Surface = (typeof SURFACES)[number];
-
-export type RampDir = "n" | "s" | "e" | "w";
-
-export interface PropPlacement {
-  /** Asset slug from the AssetManifest. */
-  assetId: string;
-  /** Pivot position in world metres. */
-  x: number;
-  z: number;
-  /** Pivot height in metres; omitted means on the terrain (bridge decks set it). */
-  y?: number;
-  /** Quarter turns (0–3), counter-clockwise seen from +Y (ADR 0003). */
-  rotation: number;
-}
-
-export interface TerrainData {
-  terrainId: string;
-  version: number;
-  /** World position of the minimum corner of terrain cell (0, 0). */
-  origin: { x: number; y: number; z: number };
-  /**
-   * The world manifest's navigation grid (`spatial.origin`, `gridWidth`,
-   * `gridDepth`). Construction anchors use this grid. On Genesis Island
-   * it has the same origin and dimensions as the rendered terrain.
-   */
-  worldGrid: { origin: { x: number; y: number; z: number }; gridWidth: number; gridDepth: number };
-  cellSizeMeters: number;
-  heightStepMeters: number;
-  gridWidth: number;
-  gridDepth: number;
-  seaLevelMeters: number;
-  /** Row-major (index = z * gridWidth + x): top of each cell column, in height steps. */
-  heights: number[];
-  /** Row-major surface index into SURFACES. */
-  surface: number[];
-  ponds: { id: string; levelMeters: number; cells: number[] }[];
-  /** Stairs built into the LOW cell, rising toward the neighbour in `dir` (one height step). */
-  ramps: { x: number; z: number; dir: RampDir }[];
-  /**
-   * Footbridges: `length` cells from (x, z) stepping toward `dir` are walkable
-   * at `deck` height steps, along the bridge only. The cells just before and
-   * after the span are land at deck height (the banks it joins).
-   */
-  bridges: { x: number; z: number; dir: RampDir; length: number; deck: number }[];
-  /** Authored static props (fences, woodpile, lantern). Proposed as world entities (P1). */
-  props: PropPlacement[];
-  /** Seed for cosmetic scatter (grass tufts, flowers, pebbles). Never affects simulation. */
-  scatterSeed: number;
-}
 
 export interface TerrainSource {
   build(): TerrainData;
@@ -67,45 +12,110 @@ export interface TerrainSource {
 
 export const RAMP_DELTA: Record<RampDir, [number, number]> = { n: [0, -1], s: [0, 1], e: [1, 0], w: [-1, 0] };
 
-export function validateTerrain(t: TerrainData): void {
+function inBounds(t: TerrainData, x: number, z: number): boolean {
+  return x >= 0 && z >= 0 && x < t.gridWidth && z < t.gridDepth;
+}
+
+function sameOrigin(a: TerrainPoint, b: TerrainPoint): boolean {
+  return a.x === b.x && a.y === b.y && a.z === b.z;
+}
+
+/** Check the v3 disk contract and relationships between cells once, at the asset boundary. */
+export function validateTerrain(value: unknown): TerrainData {
+  const t = parse("TerrainData", value);
   const n = t.gridWidth * t.gridDepth;
   if (t.heights.length !== n || t.surface.length !== n) throw new Error(`terrain ${t.terrainId}: expected ${n} cells`);
-  for (const h of t.heights) if (!Number.isInteger(h) || h < -8 || h > 96) throw new Error(`terrain: bad height ${h}`);
-  for (const s of t.surface) if (!Number.isInteger(s) || s < 0 || s >= SURFACES.length) throw new Error(`terrain: bad surface ${s}`);
+  const g = t.worldGrid;
+  if (g.gridWidth !== t.gridWidth || g.gridDepth !== t.gridDepth || !sameOrigin(g.origin, t.origin)) {
+    throw new Error("terrain: terrain dimensions and origin must match its world grid");
+  }
+  const ramps = new Set<number>();
   for (const r of t.ramps) {
     const [dx, dz] = RAMP_DELTA[r.dir];
+    if (!inBounds(t, r.x, r.z) || !inBounds(t, r.x + dx, r.z + dz)) throw new Error(`terrain: ramp at ${r.x},${r.z} leads outside grid`);
+    const i = r.z * t.gridWidth + r.x;
+    if (ramps.has(i)) throw new Error(`terrain: duplicate ramp cell ${i}`);
+    ramps.add(i);
     const lo = cellHeight(t, r.x, r.z);
     const hi = cellHeight(t, r.x + dx, r.z + dz);
     if (hi !== lo + 1) throw new Error(`terrain: ramp at ${r.x},${r.z} ${r.dir} spans ${lo}→${hi}, expected one step`);
   }
-  for (const p of t.ponds) for (const c of p.cells) if (c < 0 || c >= n) throw new Error(`terrain: pond cell ${c} out of range`);
-  // Water is held or falls: a pond's bed is under its surface, and every
-  // neighbour is a bank at least as high, other water, or the sea below it.
-  for (const p of t.ponds)
+
+  const pondIDs = new Set<string>();
+  const water = new Map<number, number>();
+  for (const p of t.ponds) {
+    if (pondIDs.has(p.id)) throw new Error(`terrain: duplicate pond id ${p.id}`);
+    pondIDs.add(p.id);
+    for (const c of p.cells) {
+      if (c >= n) throw new Error(`terrain: pond cell ${c} out of range`);
+      if (water.has(c)) throw new Error(`terrain: duplicate pond cell ${c}`);
+      water.set(c, p.levelMeters);
+    }
+  }
+  // A pond's bed sits below its surface. Its neighbours hold the water or drain to lower water.
+  const ground = (x: number, z: number) => t.origin.y + cellHeight(t, x, z) * t.heightStepMeters;
+  for (const p of t.ponds) {
     for (const c of p.cells) {
       const x = c % t.gridWidth;
       const z = Math.floor(c / t.gridWidth);
-      if (cellHeight(t, x, z) * t.heightStepMeters >= p.levelMeters) throw new Error(`terrain: ${p.id} bed at ${x},${z} is not under its water`);
+      if (ground(x, z) >= p.levelMeters) throw new Error(`terrain: ${p.id} bed at ${x},${z} is not under its water`);
       for (const [dx, dz] of Object.values(RAMP_DELTA)) {
-        if (pondLevelAt(t, x + dx, z + dz) !== undefined) continue;
-        const g = cellHeight(t, x + dx, z + dz) * t.heightStepMeters;
-        if (g >= p.levelMeters || (g < t.seaLevelMeters && p.levelMeters >= t.seaLevelMeters)) continue;
-        throw new Error(`terrain: ${p.id} leaks at ${x + dx},${z + dz} (ground ${g} m < water ${p.levelMeters} m)`);
+        const nx = x + dx, nz = z + dz;
+        if (inBounds(t, nx, nz) && water.has(nz * t.gridWidth + nx)) continue;
+        const h = ground(nx, nz);
+        if (h >= p.levelMeters || (h < t.seaLevelMeters && p.levelMeters >= t.seaLevelMeters)) continue;
+        throw new Error(`terrain: ${p.id} leaks at ${nx},${nz} (ground ${h} m < water ${p.levelMeters} m)`);
       }
     }
+  }
+
+  const decks = new Set<number>();
   for (const b of t.bridges) {
     const [dx, dz] = RAMP_DELTA[b.dir];
     for (let i = -1; i <= b.length; i++) {
-      const h = cellHeight(t, b.x + dx * i, b.z + dz * i);
-      const end = i === -1 || i === b.length;
-      if (end ? h !== b.deck : h >= b.deck) throw new Error(`terrain: bridge at ${b.x},${b.z} ${end ? "must land on banks at" : "must span lower ground than"} its deck (${b.deck})`);
+      const x = b.x + dx * i, z = b.z + dz * i;
+      if (!inBounds(t, x, z)) throw new Error(`terrain: bridge at ${b.x},${b.z} extends outside grid`);
+      const c = z * t.gridWidth + x;
+      if (i === -1 || i === b.length) {
+        if (t.heights[c] !== b.deck || water.has(c) || ground(x, z) < t.seaLevelMeters) {
+          throw new Error(`terrain: bridge bank at ${x},${z} must be dry land at deck height`);
+        }
+      } else {
+        if (decks.has(c)) throw new Error(`terrain: duplicate bridge deck cell ${c}`);
+        if (t.heights[c]! >= b.deck) throw new Error(`terrain: bridge deck at ${x},${z} must span lower ground`);
+        decks.add(c);
+      }
     }
   }
-  const g = t.worldGrid;
-  const ox = (g.origin.x - t.origin.x) / t.cellSizeMeters;
-  const oz = (g.origin.z - t.origin.z) / t.cellSizeMeters;
-  if (!Number.isInteger(ox) || !Number.isInteger(oz) || ox < 0 || oz < 0 || ox + g.gridWidth > t.gridWidth || oz + g.gridDepth > t.gridDepth)
-    throw new Error(`terrain ${t.terrainId}: must cover the world grid, cell-aligned`);
+  pondIndex.set(t, water);
+  return t;
+}
+
+/** Cross-file checks shared by the asset exporter and the renderer before meshing. */
+export function validateTerrainAssets(t: TerrainData, world: WorldManifest, catalog: AssetManifest): void {
+  const s = world.spatial;
+  if (!sameOrigin(t.origin, s.origin) || t.gridWidth !== s.gridWidth || t.gridDepth !== s.gridDepth ||
+      t.cellSizeMeters !== s.cellSizeMeters || t.heightStepMeters !== s.heightStepMeters) {
+    throw new Error("terrain: grid and units must match the world manifest");
+  }
+  if (world.assetManifestVersion !== catalog.manifestVersion || s.voxelSizeMeters !== catalog.voxelSizeMeters) {
+    throw new Error("terrain: catalog version and voxel size must match the world manifest");
+  }
+  const assets = new Map(catalog.assets.map((a) => [a.assetId, a]));
+  if (assets.size !== catalog.assets.length) throw new Error("terrain: duplicate catalog asset id");
+  for (const p of t.props) {
+    const asset = assets.get(p.assetId);
+    if (!asset) throw new Error(`terrain: prop references unknown asset ${p.assetId}`);
+    if (!inBounds(t, ...worldToCell(t, p.x, p.z))) throw new Error(`terrain: ${p.assetId} pivot outside grid`);
+    const { width, depth } = asset.footprint;
+    if (!asset.blocksNavigation || (width === 1 && depth === 1)) continue;
+    const [w, d] = p.rotation % 2 === 0 ? [width, depth] : [depth, width];
+    const x = (p.x - t.origin.x) / t.cellSizeMeters - w / 2;
+    const z = (p.z - t.origin.z) / t.cellSizeMeters - d / 2;
+    if (!Number.isInteger(x) || !Number.isInteger(z) || !inBounds(t, x, z) || !inBounds(t, x + w - 1, z + d - 1)) {
+      throw new Error(`terrain: ${p.assetId} footprint at ${p.x},${p.z} must align and fit inside the grid`);
+    }
+  }
 }
 
 export function cellHeight(t: TerrainData, x: number, z: number): number {

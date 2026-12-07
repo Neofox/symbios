@@ -14,8 +14,7 @@ import { type AssetManifest, parse, parseJSON } from "@symbios/contracts";
 import type { AssetSource } from "../voxel/asset.ts";
 import { islandPalette } from "../voxel/palette.ts";
 import { compileAsset, VOXEL_SIZE } from "./compile.ts";
-import type { TerrainSource } from "../terrain/terrain-data.ts";
-import { validateTerrain } from "../terrain/terrain-data.ts";
+import { type TerrainSource, validateTerrain, validateTerrainAssets } from "../terrain/terrain-data.ts";
 
 export const MANIFEST_VERSION = "1.0.0";
 
@@ -63,16 +62,17 @@ for (const file of assetFiles) {
     `${src.assetId.padEnd(28)} ${`${d.x}x${d.y}x${d.z}`.padEnd(12)} ${String(compiled.stats.voxels).padStart(7)} vox ${String(compiled.stats.triangles).padStart(6)} tri ${String(compiled.glb.byteLength).padStart(7)} B ${(performance.now() - t0).toFixed(0).padStart(4)} ms`,
   );
 }
+const readCatalog = () => parseJSON("AssetManifest", readFileSync(join(runtimeRoot, "manifest.json"), "utf8"));
 if (onlyIds) {
   // Keep every other entry of the committed manifest as it is.
-  const current = parseJSON("AssetManifest", readFileSync(join(runtimeRoot, "manifest.json"), "utf8"));
+  const current = readCatalog();
   if (current.manifestVersion !== MANIFEST_VERSION) {
     throw new Error(`Cannot merge catalog ${current.manifestVersion} into ${MANIFEST_VERSION} using --only. Run a full asset build.`);
   }
   definitions.push(...current.assets.filter((a) => !onlyIds.has(a.assetId)));
 }
 definitions.sort((a, b) => (a.assetId < b.assetId ? -1 : 1));
-const manifest = parse("AssetManifest", {
+const manifest = only === "terrain" ? readCatalog() : parse("AssetManifest", {
   manifestVersion: MANIFEST_VERSION,
   voxelSizeMeters: VOXEL_SIZE,
   paletteId: islandPalette.id,
@@ -82,11 +82,19 @@ if (only !== "terrain") emit("assets/runtime/manifest.json", text(`${JSON.string
 
 for (const file of onlyIds ? [] : walk(sourceRoot, ".terrain.ts")) {
   const mod = (await import(pathToFileURL(file).href)) as { default: TerrainSource };
-  const terrain = mod.default.build();
-  validateTerrain(terrain);
+  const terrain = validateTerrain(mod.default.build());
+  validateTerrainAssets(terrain, world, manifest);
   const out = relative(repo, file).split("\\").join("/").replace(/^assets\/source\//, "assets/runtime/").replace(/\.terrain\.ts$/, ".json");
   emit(out, text(`${JSON.stringify(terrain)}\n`));
   rows.push(`${`terrain ${terrain.terrainId}`.padEnd(28)} ${`${terrain.gridWidth}x${terrain.gridDepth}`.padEnd(12)} cells`);
+}
+
+// A partial catalog update must also work with the terrain already installed.
+if (onlyIds) {
+  for (const file of walk(join(runtimeRoot, "terrain"), ".json")) {
+    const terrain = validateTerrain(JSON.parse(readFileSync(file, "utf8")));
+    validateTerrainAssets(terrain, world, manifest);
+  }
 }
 
 let drift = 0;

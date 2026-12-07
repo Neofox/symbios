@@ -1,3 +1,5 @@
+import { parse } from "@symbios/contracts";
+import islandManifest from "../../../../../worlds/island/manifest.json" with { type: "json" };
 import {
   Color,
   DirectionalLight,
@@ -16,7 +18,7 @@ import {
 } from "three";
 import type { StreamDriver } from "../stream/driver.ts";
 import { PoseInterpolator } from "../stream/interpolation.ts";
-import { rampIndex, type RampDir, type TerrainData, worldGridCellToTerrainCell } from "../terrain/terrain-data.ts";
+import { rampIndex, type RampDir, type TerrainData, validateTerrainAssets, worldGridCellToTerrainCell } from "../terrain/terrain-data.ts";
 import { AssetLibrary } from "./assets.ts";
 import { CameraRig } from "./camera.ts";
 import { approachCyclic, lightingFor, type LightingState } from "./daylight.ts";
@@ -150,14 +152,15 @@ export class IslandScene {
     this.scene.add(this.static, this.entities.group);
   }
 
-  async init(): Promise<void> {
+  async init(world = parse("WorldManifest", islandManifest)): Promise<void> {
     let t0 = performance.now();
     const lap = (name: string) => {
       const now = performance.now();
       this.loadTimings[name] = Math.round(now - t0);
       t0 = now;
     };
-    await this.lib.loadManifest();
+    const catalog = await this.lib.loadManifest();
+    validateTerrainAssets(this.terrain, world, catalog);
     lap("manifest");
     // Terrain chunks, meshed from the shared data at startup, two colour levels each.
     this.#terrain = buildTerrainLod(this.terrain, voxelMaterial({ fx: false }));
