@@ -45,7 +45,12 @@ interface Scheduled {
 export class ReplayTransport implements StreamTransport {
   readonly #queue: Scheduled[] = [];
   readonly #opts: Required<Omit<ReplayOptions, "resyncSnapshot">> & Pick<ReplayOptions, "resyncSnapshot">;
-  readonly #injected: { dueWall: number; msg: StreamMessage }[] = [];
+  /**
+   * Answers waiting for delivery. Snapshots are built when they are sent
+   * (`make`), like a server that snapshots at send time and streams the
+   * following deltas on the same socket.
+   */
+  readonly #injected: { dueWall: number; msg?: StreamMessage; make?: () => WorldSnapshot | undefined }[] = [];
   #cursor = 0;
   #wall0 = 0;
   #sim0 = 0;
@@ -109,9 +114,17 @@ export class ReplayTransport implements StreamTransport {
     const out: StreamMessage[] = [];
     // Injected answers (resync snapshots) arrive regardless of the schedule.
     for (let i = 0; i < this.#injected.length; ) {
-      if (this.#injected[i]!.dueWall <= wallMillis && this.#connected) {
-        out.push(this.#injected[i]!.msg);
+      const inj = this.#injected[i]!;
+      if (inj.dueWall <= wallMillis && this.#connected) {
         this.#injected.splice(i, 1);
+        if (inj.msg) out.push(inj.msg);
+        const snap = inj.make?.();
+        if (snap) {
+          this.#lastSnapshot = snap;
+          out.push({ type: "snapshot", snapshot: snap });
+          // Everything recorded up to the snapshot is already in it.
+          while (this.#cursor < this.#queue.length && this.#queue[this.#cursor]!.t <= snap.simMillis) this.#cursor++;
+        }
       } else i++;
     }
     if (!this.#connected || this.#pausedAtWall !== undefined) return out;
@@ -124,11 +137,10 @@ export class ReplayTransport implements StreamTransport {
   }
 
   requestResync(reason: ResyncReason): void {
-    this.#resyncAttempts++;
-    const snap = this.#opts.resyncSnapshot?.(reason, this.#resyncAttempts);
-    if (!snap) return;
-    this.#lastSnapshot = snap;
-    this.#injected.push({ dueWall: this.#nowWall() + this.#opts.latencyMillis, msg: { type: "snapshot", snapshot: snap } });
+    const attempt = ++this.#resyncAttempts;
+    const make = this.#opts.resyncSnapshot;
+    if (!make) return;
+    this.#injected.push({ dueWall: this.#nowWall() + this.#opts.latencyMillis, make: () => make(reason, attempt) });
   }
 
   async backfill(afterSeq: number): Promise<WorldEvent[]> {
@@ -163,9 +175,11 @@ export class ReplayTransport implements StreamTransport {
     if (!hello || hello.type !== "hello") return;
     const canResume = resume.epoch === hello.epoch && !skipMissed;
     this.#injected.push({ dueWall: wallMillis, msg: { ...hello, resume: canResume ? "deltas" : "snapshot" } });
-    if (!canResume && this.#lastSnapshot) {
-      const snap = this.#opts.resyncSnapshot?.("manual", ++this.#resyncAttempts) ?? this.#lastSnapshot;
-      this.#injected.push({ dueWall: wallMillis + this.#opts.latencyMillis, msg: { type: "snapshot", snapshot: snap } });
+    if (!canResume) {
+      const attempt = ++this.#resyncAttempts;
+      const make = this.#opts.resyncSnapshot;
+      const last = this.#lastSnapshot;
+      this.#injected.push({ dueWall: wallMillis + this.#opts.latencyMillis, make: () => make?.("manual", attempt) ?? last });
     }
   }
 

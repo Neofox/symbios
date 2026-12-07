@@ -73,4 +73,32 @@ describe("synthetic day stream", () => {
     expect(d.info.resyncCount).toBe(0);
     expect(d.store.revision).toBe(replay().store.revision);
   });
+
+  it("recovers from a dropped socket with skipped messages in one resync (snapshot built at send time)", () => {
+    let transport: ReplayTransport;
+    transport = new ReplayTransport(day.messages, {
+      history: day.history,
+      latencyMillis: 120,
+      resyncSnapshot: () => day.snapshotAt(transport.simAt(wall)),
+    });
+    const d = new StreamDriver(transport);
+    let wall = 0;
+    const run = (until: number) => {
+      for (; wall < until; wall += 16) {
+        for (const m of transport.pump(wall)) d.receive(m, wall);
+        d.tick(wall);
+      }
+    };
+    run(60_000);
+    transport.disconnect(wall);
+    d.disconnected("socket closed");
+    run(66_000);
+    transport.reconnect(wall, d.resumeParams(), true);
+    run(90_000);
+    expect(d.info.phase).toBe("live");
+    expect(d.info.resyncCount).toBeLessThanOrEqual(1);
+    expect(d.decisions.slice(-40).filter((x) => x.action === "resync")).toEqual([]);
+    // The store caught up with the server clock, not with the moment of the drop.
+    expect(d.store.simMillis).toBeGreaterThan(day.snapshotAt(transport.simAt(66_000)).simMillis);
+  });
 });

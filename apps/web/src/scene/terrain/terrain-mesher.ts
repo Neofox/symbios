@@ -123,8 +123,12 @@ export function islandColors(p: Palette): TerrainColors {
         }
         case "stone":
           return hash3(tx, 4, tz, 2) < 0.12 ? c("stone.moss") : pick(stoneTop, n);
-        case "tilled":
-          return tz % 2 === 0 ? c("soil.tilled") : c("soil.tilled_dark");
+        case "tilled": {
+          // Ridges crumbly and mixed, furrows dark and damp: reads as soil, not boards.
+          const h = hash3(tx, 6, tz, 9);
+          if (tz % 2 === 0) return h < 0.45 ? c("soil.tilled") : h < 0.85 ? c("soil.tilled_dark") : c("dirt.dark");
+          return h < 0.6 ? c("soil.wet") : c("soil.tilled_dark");
+        }
         case "pond_bed":
           return n < 0.5 ? c("soil.wet") : c("sand.wet");
       }

@@ -1,0 +1,154 @@
+// 0B review capture: screenshots, measured frame times and in-browser stream
+// checks (reconnection, revision gap, epoch change, pose interpolation).
+//
+//   pnpm --filter @symbios/web dev            # in another terminal (127.0.0.1:5173)
+//   pnpm --filter @symbios/web capture [--base http://127.0.0.1:5173] [--out assets/captures/0b-review]
+//
+// Uses the locally installed Google Chrome through playwright-core, headed so
+// WebGL runs on the real GPU (headless Chrome may fall back to a software
+// rasteriser and the frame times would mean nothing).
+import { mkdirSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import { fileURLToPath } from "node:url";
+import { chromium, type Page } from "playwright-core";
+
+const args = process.argv.slice(2);
+const opt = (name: string, def: string) => {
+  const i = args.indexOf(`--${name}`);
+  return i >= 0 && args[i + 1] ? args[i + 1]! : def;
+};
+const repo = fileURLToPath(new URL("../../../../../", import.meta.url));
+const base = opt("base", "http://127.0.0.1:5173");
+const out = join(repo, opt("out", "assets/captures/0b-review"));
+const VIEWPORT = { width: 1600, height: 900 };
+const DPR = 2;
+mkdirSync(out, { recursive: true });
+
+interface Shot {
+  name: string;
+  query: string;
+  settleMs: number;
+  /** Optional page action before the shot (e.g. toggle cutaway). */
+  act?: string;
+}
+
+const SHOTS: Shot[] = [
+  { name: "day-island", query: "stream=day&seek=118&hud=0", settleMs: 7000 },
+  { name: "day-island-hud", query: "stream=day&seek=150", settleMs: 7000 },
+  { name: "day-creature-closeup", query: "stream=day&seek=96&view=creature&hud=0", settleMs: 7000 },
+  { name: "dawn-cabin-cutaway", query: "stream=day&seek=20&view=cabin&hud=0", settleMs: 6000, act: "cutaway" },
+  { name: "day-cabin", query: "stream=day&seek=200&view=cabin&hud=0", settleMs: 6000 },
+  { name: "day-garden", query: "stream=day&seek=60&view=garden&hud=0", settleMs: 6000 },
+  { name: "dusk-pond", query: "stream=day&seek=395&view=pond&hud=0", settleMs: 7000 },
+  { name: "night-island", query: "stream=day&seek=470&hud=0", settleMs: 7000 },
+  { name: "night-cabin", query: "stream=day&seek=560&view=cabin&hud=0", settleMs: 7000 },
+  { name: "map-ortho", query: "stream=day&seek=118&view=map&hud=0", settleMs: 6000 },
+];
+
+async function ready(page: Page): Promise<void> {
+  await page.waitForFunction(() => window.symbios?.ready === true, undefined, { timeout: 30_000 });
+}
+
+async function metrics(page: Page): Promise<unknown> {
+  return page.evaluate(() => {
+    const s = window.symbios!;
+    return s.scene.metrics.snapshot(s.scene.renderer);
+  });
+}
+
+/** Samples the creature's visual pose every animation frame for `ms`. */
+async function track(page: Page, ms: number, during?: string): Promise<{ frames: number; maxStep: number; maxStepAt: number; maxStepDt: number; maxSpeed: number; phases: string[]; resyncs: number; backfills: number; decisions: string[] }> {
+  return page.evaluate(
+    async ([ms, during]) => {
+      const s = window.symbios!;
+      const phases: string[] = [];
+      let last: { x: number; z: number } | undefined;
+      let maxStep = 0;
+      let maxStepAt = 0;
+      let maxStepDt = 0;
+      let maxSpeed = 0;
+      let prevT = performance.now();
+      let frames = 0;
+      const t0 = performance.now();
+      if (during === "drop") {
+        s.transport.disconnect(performance.now());
+        s.driver.disconnected("socket closed (capture)");
+        setTimeout(() => s.transport.reconnect(performance.now(), s.driver.resumeParams(), true), ms / 3);
+      }
+      await new Promise<void>((resolve) => {
+        const f = () => {
+          const v = s.scene.interp.visuals.get("ent_000001");
+          const now = performance.now();
+          const dt = now - prevT;
+          prevT = now;
+          if (v) {
+            if (last) {
+              const step = Math.hypot(v.x - last.x, v.z - last.z);
+              if (step > maxStep) {
+                maxStep = step;
+                maxStepAt = now - t0;
+                maxStepDt = dt;
+              }
+              if (dt > 0) maxSpeed = Math.max(maxSpeed, step / (dt / 1000));
+            }
+            last = { x: v.x, z: v.z };
+          }
+          const ph = s.driver.info.phase;
+          if (phases.at(-1) !== ph) phases.push(ph);
+          frames++;
+          if (performance.now() - t0 < ms) requestAnimationFrame(f);
+          else resolve();
+        };
+        requestAnimationFrame(f);
+      });
+      return { frames, maxStep, maxStepAt, maxStepDt, maxSpeed, phases, resyncs: s.driver.info.resyncCount, backfills: s.driver.info.backfillCount, decisions: s.driver.decisions.slice(-12).map((d) => JSON.stringify(d)) };
+    },
+    [ms, during] as const,
+  );
+}
+
+const browser = await chromium.launch({ channel: "chrome", headless: false, args: ["--hide-scrollbars", "--disable-background-timer-throttling"] });
+const ctx = await browser.newContext({ viewport: VIEWPORT, deviceScaleFactor: DPR });
+const page = await ctx.newPage();
+const errors: string[] = [];
+page.on("pageerror", (e) => errors.push(String(e)));
+page.on("console", (m) => {
+  if (m.type() === "error") errors.push(m.text());
+});
+
+const report: Record<string, unknown> = { base, viewport: VIEWPORT, deviceScaleFactor: DPR, capturedAt: new Date().toISOString(), shots: {}, checks: {} };
+
+for (const s of SHOTS) {
+  await page.goto(`${base}/?${s.query}&dpr=${DPR}`);
+  await ready(page);
+  if (s.act === "cutaway") await page.keyboard.press("c");
+  await page.waitForTimeout(s.settleMs);
+  // Fresh metrics window: reset by waiting a full ring (the ring keeps the last 240 frames).
+  await page.waitForTimeout(4200);
+  const m = await metrics(page);
+  await page.screenshot({ path: join(out, `${s.name}.jpg`), type: "jpeg", quality: 88 });
+  (report.shots as Record<string, unknown>)[s.name] = { query: s.query, metrics: m };
+  console.log(`${s.name}: ${JSON.stringify(m)}`);
+}
+
+// ---- stream checks in the real browser loop
+const checks = report.checks as Record<string, unknown>;
+for (const stream of ["revision-gap", "epoch-change", "island-walk"]) {
+  await page.goto(`${base}/?stream=${stream}&view=creature&dpr=1`);
+  await ready(page);
+  const r = await track(page, 14_000);
+  checks[stream] = r;
+  console.log(`${stream}: ${JSON.stringify(r)}`);
+}
+await page.goto(`${base}/?stream=day&seek=60&view=creature&dpr=1`);
+await ready(page);
+await page.waitForTimeout(3000);
+const drop = await track(page, 9000, "drop");
+checks["day-drop-reconnect"] = drop;
+console.log(`day-drop-reconnect: ${JSON.stringify(drop)}`);
+
+report.errors = errors;
+report.renderer = await page.evaluate(() => window.symbios!.scene.metrics.snapshot(window.symbios!.scene.renderer).renderer);
+writeFileSync(join(out, "report.json"), `${JSON.stringify(report, null, 2)}\n`);
+console.log(`wrote ${out}/report.json; ${errors.length} page errors`);
+await browser.close();
