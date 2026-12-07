@@ -14,7 +14,7 @@ The art slice confirms every draft spatial value. Proposed replacement for ADR 0
 > - **Rotation:** multi-cell assets rotate about their **anchor-derived footprint centre**: the renderer computes the centre from `anchor`, the rotated `footprint` and the cell size, then applies `rotation·π/2`. `construction.anchor` is authoritative; `transform.position` must equal that centre (see C1).
 > - **Creature pitch:** none on the wire. Renderer-only: the visual follows terrain height; stairs are short enough that no pitch is needed.
 >
-> **Still open:** construction bounds. Cells (8,8)–(55,55) and the 6 m height cap fit the 64 × 64 island's height (the 0B highlands top out at exactly 6 m). The square is not land-only: its corners reach the sea (36 sea cells) and the beach (74 sand cells), so placement must also check height and surface against the terrain (P1). The bounds move with any grid change (P7).
+> **Construction bounds** (with P7's 256 × 256 grid): cells (8, 8)–(247, 247) and a 24 m height cap (the Spine's highest summit is 23 m). The square is not land-only (sea, beaches, the lake and the river cross it), so placement must also check the footprint against the terrain: every cell dry, at one height, not a stair and not a path (P1). The 0B landmark placer (`landmarks()` in `assets/source/terrain/island.terrain.ts`) applies exactly that rule and fails the build otherwise.
 
 ## B. Contract change requests
 
@@ -22,25 +22,34 @@ The art slice confirms every draft spatial value. Proposed replacement for ADR 0
 
 **Problem.** Terrain heights, surfaces, the pond outline and stair ramps exist only in renderer data (`assets/runtime/terrain/island.json`, built from `assets/source/terrain/island.terrain.ts`). 1A's "navigation grid with height sampling" needs exactly these values, and the fixtures' entity `y` values must agree with them (the 0B tests pin that they do today).
 
-**Proposal.** One contract, `TerrainGrid` (`contracts/v1/terrain-grid.schema.json`), with the fields the renderer already uses:
+**Proposal.** One contract, `TerrainGrid` (`contracts/v1/terrain-grid.schema.json`), with the fields the renderer already uses (`apps/web/src/scene/terrain/terrain-data.ts`, values from today's island):
 
 ```jsonc
 {
-  "terrainId": "terrain.island", "version": 1,
-  "origin": {"x": -32, "y": 0, "z": -32}, "cellSizeMeters": 1, "heightStepMeters": 0.5,
-  "gridWidth": 64, "gridDepth": 64, "seaLevelMeters": 0.25,
-  "heights": [/* gridWidth·gridDepth integers in height steps, index = z·gridWidth + x */],
-  "surface": [/* same size, indices into SURFACES (grass, meadow, sand, dirt, path, stone, tilled, pond_bed) */],
-  "ponds": [{"id": "pond", "levelMeters": 0.375, "cells": [/* cell indices */]}],
-  "ramps": [{"x": 36, "z": 35, "dir": "w"}]   // stairs in the low cell, rising one step toward the neighbour in dir (n/e/s/w)
+  "terrainId": "terrain.island", "version": 2,
+  "origin": {"x": -128, "y": 0, "z": -128}, "cellSizeMeters": 1, "heightStepMeters": 0.5,
+  "gridWidth": 256, "gridDepth": 256, "seaLevelMeters": 0.25,
+  "heights": [/* gridWidth·gridDepth integers in height steps (−8..96), index = z·gridWidth + x */],
+  "surface": [/* same size, indices into SURFACES: grass, meadow, sand, dirt, path, stone, tilled, pond_bed, forest, autumn, clay, marsh, rock, dune, glade (append-only) */],
+  "ponds": [{"id": "lake", "levelMeters": 5.875, "cells": [/* cell indices */]}],   // the home pond, the lake and five river pools
+  "ramps": [{"x": 132, "z": 131, "dir": "w"}],          // stairs in the low cell, rising one step toward the neighbour in dir (n/e/s/w)
+  "bridges": [{"x": 196, "z": 92, "dir": "s", "length": 5, "deck": 12}],
+  "sites": [{"id": "quarry", "x": 54, "z": -81, "r": 11}]   // named places, see below
 }
 ```
+
+Semantics the 0B data already obeys (validated in `validateTerrain` and `terrain.test.ts`), proposed for the schema and for 1A's navigation:
+
+- **Water is held or falls.** A pond's bed is below its level, and every neighbour of a pond cell is other water, ground at least as high as the level, or the sea below it. Neighbouring pools at different levels are waterfalls; the renderer draws them, the simulation only needs the cells and levels.
+- **Walking** (sketched as a flood fill in `terrain.test.ts`, "reachability"): a creature moves to a 4-neighbour of equal height, or across one step where a ramp joins the two cells, never into a pond cell or below sea level. Every named site except the lake islet is reachable from home (the islet is left for creatures to bridge).
+- **Bridges:** `length` cells from (x, z) toward `dir` are walkable at `deck` height steps, along the bridge's axis only; the cells just before and after the span are banks at deck height. The art is `prop.bridge_span` pieces with an explicit pivot height (`PropPlacement.y`).
+- **Sites:** `{id, x, z, r}` in world metres for each point of interest (spring, watchtower, cave, quarry, lake_islet, stone_circle, orchard, beehive_meadow, arch, shipwreck, clay_pit, marsh, mushroom_glade, fields). Perception and goals could name places ("the quarry") instead of coordinates. Today they live in the terrain source (`SITES`).
 
 `worlds/island/terrain.json` would be the authored artifact the world loads. Who generates it is the open question: the 0B terrain generator can emit it (deterministic, `assets:check` already fails on drift), or 1A can own it and the renderer reads it. Either way, one file and both sides validate it.
 
 ### P2. Terrain props become world entities (or a nav mask)
 
-**Problem.** The island's forests, boulders, shrubs, fence, woodpile, signpost and lantern (127 placements in `terrain.props`) are cosmetic today. The creature can walk through a pine, and the simulation cannot see the forest it would perceive. The 0B terrain generator keeps every prop off the fixture's routes so nothing looks wrong yet.
+**Problem.** The island's props (1,446 placements in `terrain.props`: forests, shrubs, boulders, five bridge spans and 48 landmarks such as the stone circle, the watchtower, ore veins, the cave mouth and the wreck) are cosmetic today. A creature can walk through a pine or an ore vein, and the simulation cannot see the forest or the quarry it would perceive. The 0B generator keeps every prop off the fixture's routes, and every landmark on flat, dry, path-free ground, so turning them into entities later needs no terrain change.
 
 **Proposal**, in order of preference:
 
@@ -89,21 +98,25 @@ Semantics the renderer already implements (proposed for the schema descriptions)
 
 When a backfill request fails (for example a 409 because the cursor belongs to another log), `StreamDriver` voids its history and asks for a resync (`apps/web/src/scene/stream/driver.ts`, "backfill failed"). `ResyncReason` has no value for that, so it sends `manual`, which hides the cause in server logs. Proposal: add `history_conflict`. Low priority.
 
-### P7. Grid size: 64 × 64 is small for the island Jérôme wants
+### P7. Grid size: 256 × 256 (decided by Jérôme)
 
-**Feedback at the 0B checkpoint:** "the island is pretty small".
+**Decision at the 0B checkpoint:** 256 × 256. Jérôme's feedback: "the island is too small and too "basic" the creature (future creatures) will evolve here, discover new stuff, make and build building and stuff so they should have the space for it. also there isnt much POI."
 
-With a 1 m cell and a 64 × 64 grid, the coast sits about 28 m from the centre and the placement bounds (8..55) leave a 48 m square. 0B already uses the full manifest height (6 m: highlands and a ridge) and a perspective camera with haze to make it feel larger, but the footprint is fixed by `gridWidth`/`gridDepth`.
+**Done in 0B (renderer and art):** the terrain is 256 × 256 cells at origin (−128, 0, −128): 40,226 m² of land, 14 × the 64 × 64 island's 2,881 m². 31,692 m² of it lies in flat, dry, path-free spots where a 4 × 5 cabin fits (2,119 m² before). The old island is the core, pinned cell for cell, so the fixtures still play on it unchanged. The renderer reads every size from `TerrainData`.
 
-**Options** (for foundation and 1A):
+**Still 64 × 64: the simulation.** `worlds/island/manifest.json` (1A) and the contract fixtures (foundation) keep the 64 × 64 grid at origin (−32, 0, −32). `TerrainData.worldGrid` records that grid; the terrain covers it, cell-aligned (terrain cell = world cell + 96), and land outside it is art only until the manifest grows.
 
-| Option | Cost | Effect |
+**Requested change** (foundation and 1A):
+
+| Field | Today | Proposed |
 | - | - | - |
-| Keep 64 × 64 | None | The island stays a diorama; 0B work is final |
-| 96 × 96 (origin −48) | `worlds/island/manifest.json` (grid, origin, placement bounds); cell indices in fixtures (`anchor`, terrain) shift by +16, world positions stay valid | 2.25× area. Renderer cost is small: terrain is greedy-meshed and forests are instanced |
-| 128 × 128 (origin −64) | As above, plus nav grid size and perception ranges to review | 4× area. Renderer needs frustum-aware scatter (planned) |
+| `spatial.origin` | (−32, 0, −32) | (−128, 0, −128) |
+| `spatial.gridWidth`, `gridDepth` | 64 | 256 |
+| `placement.min`, `placement.max` | (8, 8), (55, 55) | (8, 8), (247, 247), plus the terrain check in section A |
+| `placement.maxHeightMeters` | 6 | 24 |
+| Fixture `anchor` cells | as authored | + 96 in x and z; world positions stay valid |
 
-**0B recommendation:** 96 × 96 with the origin moved to (−48, 0, −48) so existing fixture world positions stay valid (only cell indices change; `anchor` values in fixtures shift by +16). The renderer reads every size from `TerrainData`. The terrain generator keeps the grid in three constants (`assets/source/terrain/island.terrain.ts`, `W`, `D`, `ORIGIN`) with the shapes in metres, so growing it means re-authoring the coast and highlands, not code changes. Waiting on Jérôme's call before any world expansion, as the brief asks.
+After that, `worldGrid` equals the terrain grid and the renderer needs no change. 1A should review the navigation grid (16 × the cells) and the perception ranges (vision 18 m) at this size.
 
 ## C. Fixture observations (for the foundation owner)
 

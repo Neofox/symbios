@@ -5,13 +5,18 @@ Every Symbios asset is original. Assets are authored as small TypeScript program
 ```sh
 pnpm --filter @symbios/web assets          # build (prints voxels, triangles and bytes per asset)
 pnpm --filter @symbios/web assets:check    # fail if assets/runtime differs from what the sources produce
+pnpm --dir apps/web run assets -- --only terrain            # rebuild only the terrain JSON
+pnpm --dir apps/web run assets -- --only prop.a,prop.b      # rebuild only these assets, merged into the manifest
+pnpm --dir apps/web run preview-asset prop.a [prop.b] [--lod all] [--time 0.95]   # screenshot sources, no build
 ```
+
+`preview-asset` compiles the sources in a headless page (`apps/web/src/scene/dev/preview.html`), next to the creature for scale, with the footprint outlined, from the front and the back, and writes PNGs and stats to `apps/web/.captures/preview/` (not committed). It is the loop for authoring an asset; the build is for shipping it.
 
 ## Grid and conventions (settles ADR 0003's open items; see proposals/)
 
 | Item | Value |
 | - | - |
-| World cell | 1 m. Grid 64 × 64, origin (−32, 0, −32) (`worlds/island/manifest.json`) |
+| World cell | 1 m. Terrain 256 × 256, origin (−128, 0, −128). The simulation grid is still 64 × 64 at (−32, 0, −32) (`worlds/island/manifest.json`) until proposal P7 lands; terrain cell = world cell + 96 |
 | Voxel | **1/16 m** (0.0625 m). 16 voxels per cell, 8 per height step |
 | Height step | **0.5 m**. Terrain heights are integers in steps; a cell's height is uniform |
 | Axes | +Y up, +X east, −Z north. The default camera sits on the +Z side |
@@ -22,7 +27,7 @@ pnpm --filter @symbios/web assets:check    # fail if assets/runtime differs from
 
 ## Palette
 
-`source/palette.json` (`palette.island_warm`) holds about 100 named sRGB colours in groups (grass, dirt, stone, sand, oak, pine, roof, plank, fur, mantle…). Each entry may carry:
+`source/palette.json` (`palette.island_warm`) holds 176 named sRGB colours in groups (grass, dirt, stone, sand, oak, pine, roof, plank, fur, mantle…). Each entry may carry:
 
 - `sway` (0–1): wind weight, multiplied by the part's height ramp. Foliage, flowers and reeds sway; bark and stone don't.
 - `emissive` (0 or 1): self-lit at night (windows, lanterns, embers). By day these read as a dim warm interior.
@@ -35,6 +40,7 @@ A source's default export `satisfies AssetSource` (`apps/web/src/scene/voxel/ass
 
 - `kit.ts`: `Vol`, a voxel volume addressed in joint-relative cells (`box`, `ell`, `cyl`, `line`, `each`). `pick` gives clustered weighted colour choice. `foliage` builds chunky canopies from 3-voxel macro cells, shaded by exposure.
 - `trees.ts`, `deco.ts`: builders for the forest and scatter assets.
+- `ruins.ts` (standing stones and the spiral glyph, coursed masonry), `biomes.ts` (birch, maple, apple, giant mushroom, beehive tree; `clumps()` canopies), `resources.ts` (rock shading, ore seams, crystal prisms): builders for the points of interest.
 
 `build(ctx)` returns **parts**: rigid segments, each with its own grid and a joint (`origin`, `at`). Parts may also carry:
 
@@ -71,14 +77,27 @@ Determinism: colour variation comes from hashed coordinates (`ctx.hash3`, `ctx.n
 | `water.pond.small` | Bank dressing (reeds, lily pads, stones). The water body itself is terrain |
 | `prop.*` | Garden fence, woodpile, lantern post (light), stump seat, signpost, crate stack, boulders |
 | `flora.pine.*`, `flora.tree.round*`, `flora.shrub` | Cosmetic forest dressing (terrain props, instanced) |
-| `deco.*` | Scatter: grass tufts, four flowers, pebbles, shells, mushrooms |
+| `deco.*` | Scatter: grass tufts, four flowers, pebbles, shells, mushrooms, ferns, glowcaps, reeds |
+| `prop.standing_stone`, `.fallen`, `prop.stone_altar` | The stone circle: monoliths with the spiral glyph (glows at night), two toppled, a table dolmen at the centre |
+| `prop.watchtower_ruin`, `prop.ruin_wall`, `prop.ruined_arch`, `prop.shipwreck` | Ruins: a 5 × 5 mountain tower with a collapsed side, wall stretches, the headland arch (walkable), the wreck on the cove beach |
+| `prop.ore_vein`, `prop.quarry_blocks`, `prop.crystal_cluster`, `prop.cave_mouth`, `prop.clay_mound` | Building resources: copper and iron seams, cut blocks with tools, glowing crystals, the cave facade, a clay heap with drying bricks |
+| `prop.sea_stack`, `prop.driftwood`, `prop.bridge_span` | Coast: basalt stacks with nests, beach logs, the footbridge deck (one cell, repeated along a bridge) |
+| `flora.birch`, `.birch.small`, `flora.maple`, `flora.apple_tree`, `flora.giant_mushroom`, `prop.beehive_tree` | Biomes: the autumn birch wood, the orchard, the mushroom glade, the wildflower meadow's hive tree |
 | `item.*` | Held items: `item.food.berry`, `item.material.twig` (shown in `hand_r` from `creature.heldItem`) |
 
-Totals: 30 assets, about 90k triangles and 4.3 MB of GLB at rest (largest: the oak at 21.6k triangles).
+Totals: 54 assets, about 211k triangles at full detail and 15.3 MB of GLB at rest including LODs (largest: the oak at 21.6k triangles).
 
 ## Terrain
 
-`source/terrain/island.terrain.ts` builds `TerrainData`: heights, surfaces, the pond (cells and level), stair ramps, authored props and the forests. It is written to `runtime/terrain/island.json`, and the client meshes it at startup. The fixture core is pinned by tests in `apps/web/src/scene/terrain/terrain.test.ts`: entity heights, the cabin plot, the day-walk poses on the terrain, and the stair routes. The highlands (up to the manifest's 6 m), forests and coasts grow around it.
+`source/terrain/island.terrain.ts` builds `TerrainData` for a 256 × 256 m island: heights in 0.5 m steps, surfaces, ponds (the home pond, the upland lake and five river pools, each with its level), stair ramps, footbridges, authored props, landmarks and the forests. It is written to `runtime/terrain/island.json`, and the client meshes it at startup (two colour levels per 32 m chunk). The old 64 × 64 fixture island is the pinned core: `apps/web/src/scene/terrain/terrain.test.ts` checks entity heights, the cabin plot, the day-walk poses and the stair routes cell for cell.
+
+Around it: the Spine (a terraced range across the north, summits to 23 m), the lake shelf with its islet, a river from the spring through the lake and over a waterfall to an estuary, pine highlands with the mushroom glade, the autumn birch wood, open fields, the orchard and the wildflower meadow, the stone-circle hill, the south-east headland with sea cliffs, dunes, a marsh and a lagoon. `SITES` names the points of interest (centre and radius); forests keep clear of them, and `landmarks()` places their props.
+
+Rules the build enforces (it throws, so a bad edit cannot ship):
+
+- **Water is held or falls** (`validateTerrain`): a pond's bed is under its level; every neighbour is water, a bank at least as high, or the sea below it. Pools at different levels meet at waterfalls, which the renderer derives.
+- **Landmarks stand on level ground:** every cell of a multi-cell footprint is dry, at one height, not a stair and not a path. Pads (`PADS`) level the ground first where a landmark needs it (the watchtower, the cave mouth); the quarry is a terraced cut.
+- **Everything is reachable:** a flood fill from home (equal height, or one step over a ramp, or along a bridge deck) reaches every site except the lake islet, on purpose (`terrain.test.ts`, "reachability"). Trails carve stairs so each cell differs from the last by at most one step.
 
 ## Captures
 

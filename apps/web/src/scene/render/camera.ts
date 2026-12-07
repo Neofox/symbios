@@ -35,6 +35,11 @@ export const BOOKMARKS: Record<string, CameraView> = {
   stones: { target: [80, 4.5, -6], yaw: 0.6, pitch: 0.6, height: 30, perspective: true },
   falls: { target: [83, 2.5, -24], yaw: 0.9, pitch: 0.45, height: 18, perspective: true },
   spring: { target: [6, 6, -66], yaw: 0.5, pitch: 0.55, height: 20, perspective: true },
+  quarry: { target: [54, 7, -81], yaw: 0.3, pitch: 0.6, height: 26, perspective: true },
+  tower: { target: [-52, 8, -66], yaw: 0.5, pitch: 0.55, height: 26, perspective: true },
+  cave: { target: [-30, 8, -62], yaw: 0.4, pitch: 0.5, height: 16, perspective: true },
+  headland: { target: [100, 3, 72], yaw: 0.2, pitch: 0.45, height: 34, perspective: true },
+  wreck: { target: [18, 1, 93], yaw: 0.5, pitch: 0.5, height: 16, perspective: true },
 };
 
 const MIN_H = 2.2;

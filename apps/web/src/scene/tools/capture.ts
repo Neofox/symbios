@@ -46,6 +46,14 @@ const SHOTS: Shot[] = [
   { name: "night-island", query: "stream=day&seek=470&hud=0", settleMs: 7000 },
   { name: "night-cabin", query: "stream=day&seek=560&view=cabin&hud=0", settleMs: 7000 },
   { name: "map-ortho", query: "stream=day&seek=118&view=map&hud=0", settleMs: 6000 },
+  // Points of interest on the 256 m island.
+  { name: "day-stones", query: "stream=day&seek=118&view=stones&hud=0", settleMs: 6000 },
+  { name: "day-quarry", query: "stream=day&seek=118&view=quarry&hud=0", settleMs: 6000 },
+  { name: "day-tower", query: "stream=day&seek=118&view=tower&hud=0", settleMs: 6000 },
+  { name: "day-falls", query: "stream=day&seek=118&view=falls&hud=0", settleMs: 6000 },
+  { name: "day-headland", query: "stream=day&seek=118&view=headland&hud=0", settleMs: 6000 },
+  { name: "day-wreck", query: "stream=day&seek=118&view=wreck&hud=0", settleMs: 6000 },
+  { name: "night-glade", query: "stream=day&seek=470&view=glade&hud=0", settleMs: 7000 },
 ];
 
 async function ready(page: Page): Promise<void> {
