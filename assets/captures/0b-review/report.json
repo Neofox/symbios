@@ -1,0 +1,364 @@
+{
+  "base": "http://127.0.0.1:5173",
+  "viewport": {
+    "width": 1600,
+    "height": 900
+  },
+  "deviceScaleFactor": 2,
+  "capturedAt": "2026-12-07T07:29:34.225Z",
+  "shots": {
+    "day-island": {
+      "query": "stream=day&seek=118&hud=0",
+      "metrics": {
+        "frames": 1175,
+        "intervalP50": 8.300000000001091,
+        "intervalP95": 16.799999999999955,
+        "intervalP99": 17.5,
+        "cpuP50": 0.5,
+        "cpuP95": 1.4000000953674316,
+        "cpuP99": 2.0999999046325684,
+        "gpuP50": 4.354666,
+        "gpuP95": 7.329166,
+        "fps": 120.48192771082753,
+        "calls": 70,
+        "triangles": 1091284,
+        "geometries": 70,
+        "textures": 4,
+        "heapMB": 40.332618713378906,
+        "pixelRatio": 2,
+        "width": 3200,
+        "height": 1800,
+        "renderer": "ANGLE (Apple, ANGLE Metal Renderer: Apple M1 Max, Unspecified Version)",
+        "longFrames": 2
+      }
+    },
+    "day-island-hud": {
+      "query": "stream=day&seek=150",
+      "metrics": {
+        "frames": 1332,
+        "intervalP50": 8.300000000000182,
+        "intervalP95": 9.199999999999818,
+        "intervalP99": 9.399999999999636,
+        "cpuP50": 0.5999999046325684,
+        "cpuP95": 1.7000000476837158,
+        "cpuP99": 2.1000001430511475,
+        "gpuP50": 4.097624,
+        "gpuP95": 5.292624,
+        "fps": 120.48192771084074,
+        "calls": 128,
+        "triangles": 1818784,
+        "geometries": 70,
+        "textures": 4,
+        "heapMB": 51.95238208770752,
+        "pixelRatio": 2,
+        "width": 3200,
+        "height": 1800,
+        "renderer": "ANGLE (Apple, ANGLE Metal Renderer: Apple M1 Max, Unspecified Version)",
+        "longFrames": 1
+      }
+    },
+    "day-creature-closeup": {
+      "query": "stream=day&seek=96&view=creature&hud=0",
+      "metrics": {
+        "frames": 1338,
+        "intervalP50": 8.300000000000182,
+        "intervalP95": 9.099999999999454,
+        "intervalP99": 9.299999999999955,
+        "cpuP50": 0.5,
+        "cpuP95": 1.5,
+        "cpuP99": 2.0999999046325684,
+        "gpuP50": 3.287208,
+        "gpuP95": 5.675541,
+        "fps": 120.48192771084074,
+        "calls": 104,
+        "triangles": 1728086,
+        "geometries": 68,
+        "textures": 4,
+        "heapMB": 28.722368240356445,
+        "pixelRatio": 2,
+        "width": 3200,
+        "height": 1800,
+        "renderer": "ANGLE (Apple, ANGLE Metal Renderer: Apple M1 Max, Unspecified Version)",
+        "longFrames": 0
+      }
+    },
+    "dawn-cabin-cutaway": {
+      "query": "stream=day&seek=20&view=cabin&hud=0",
+      "metrics": {
+        "frames": 1225,
+        "intervalP50": 8.300000000000182,
+        "intervalP95": 9.199999999998909,
+        "intervalP99": 9.399999999999636,
+        "cpuP50": 0.5999999046325684,
+        "cpuP95": 1.5999999046325684,
+        "cpuP99": 2.200000047683716,
+        "gpuP50": 3.500541,
+        "gpuP95": 5.998749,
+        "fps": 120.48192771084074,
+        "calls": 45,
+        "triangles": 1010160,
+        "geometries": 67,
+        "textures": 4,
+        "heapMB": 58.790117263793945,
+        "pixelRatio": 2,
+        "width": 3200,
+        "height": 1800,
+        "renderer": "ANGLE (Apple, ANGLE Metal Renderer: Apple M1 Max, Unspecified Version)",
+        "longFrames": 1
+      }
+    },
+    "day-cabin": {
+      "query": "stream=day&seek=200&view=cabin&hud=0",
+      "metrics": {
+        "frames": 1218,
+        "intervalP50": 8.300000000000182,
+        "intervalP95": 9.099999999999454,
+        "intervalP99": 9.200000000000728,
+        "cpuP50": 0.5,
+        "cpuP95": 1.3000001907348633,
+        "cpuP99": 2,
+        "gpuP50": 3.425916,
+        "gpuP95": 6.20425,
+        "fps": 120.48192771084074,
+        "calls": 94,
+        "triangles": 1746746,
+        "geometries": 68,
+        "textures": 4,
+        "heapMB": 31.081751823425293,
+        "pixelRatio": 2,
+        "width": 3200,
+        "height": 1800,
+        "renderer": "ANGLE (Apple, ANGLE Metal Renderer: Apple M1 Max, Unspecified Version)",
+        "longFrames": 0
+      }
+    },
+    "day-garden": {
+      "query": "stream=day&seek=60&view=garden&hud=0",
+      "metrics": {
+        "frames": 1219,
+        "intervalP50": 8.300000000000182,
+        "intervalP95": 9.100000000000364,
+        "intervalP99": 9.300000000000182,
+        "cpuP50": 0.5,
+        "cpuP95": 1.5999999046325684,
+        "cpuP99": 2.3000001907348633,
+        "gpuP50": 3.413375,
+        "gpuP95": 6.332458,
+        "fps": 120.48192771084074,
+        "calls": 52,
+        "triangles": 1023090,
+        "geometries": 70,
+        "textures": 4,
+        "heapMB": 29.781766891479492,
+        "pixelRatio": 2,
+        "width": 3200,
+        "height": 1800,
+        "renderer": "ANGLE (Apple, ANGLE Metal Renderer: Apple M1 Max, Unspecified Version)",
+        "longFrames": 0
+      }
+    },
+    "dusk-pond": {
+      "query": "stream=day&seek=395&view=pond&hud=0",
+      "metrics": {
+        "frames": 1338,
+        "intervalP50": 8.300000000000182,
+        "intervalP95": 9.100000000000364,
+        "intervalP99": 9.299999999999955,
+        "cpuP50": 0.5999999046325684,
+        "cpuP95": 1.5999999046325684,
+        "cpuP99": 2.1000001430511475,
+        "gpuP50": 3.609333,
+        "gpuP95": 6.162083,
+        "fps": 120.48192771084074,
+        "calls": 108,
+        "triangles": 1760468,
+        "geometries": 72,
+        "textures": 4,
+        "heapMB": 62.09975528717041,
+        "pixelRatio": 2,
+        "width": 3200,
+        "height": 1800,
+        "renderer": "ANGLE (Apple, ANGLE Metal Renderer: Apple M1 Max, Unspecified Version)",
+        "longFrames": 0
+      }
+    },
+    "night-island": {
+      "query": "stream=day&seek=470&hud=0",
+      "metrics": {
+        "frames": 1338,
+        "intervalP50": 8.300000000000182,
+        "intervalP95": 9.099999999999909,
+        "intervalP99": 9.300000000000182,
+        "cpuP50": 0.5,
+        "cpuP95": 1.6000001430511475,
+        "cpuP99": 2.1999998092651367,
+        "gpuP50": 4.316291,
+        "gpuP95": 7.299208,
+        "fps": 120.48192771084074,
+        "calls": 133,
+        "triangles": 1819508,
+        "geometries": 72,
+        "textures": 4,
+        "heapMB": 36.74856090545654,
+        "pixelRatio": 2,
+        "width": 3200,
+        "height": 1800,
+        "renderer": "ANGLE (Apple, ANGLE Metal Renderer: Apple M1 Max, Unspecified Version)",
+        "longFrames": 0
+      }
+    },
+    "night-cabin": {
+      "query": "stream=day&seek=560&view=cabin&hud=0",
+      "metrics": {
+        "frames": 1338,
+        "intervalP50": 8.300000000000182,
+        "intervalP95": 9.099999999999909,
+        "intervalP99": 9.300000000000182,
+        "cpuP50": 0.5,
+        "cpuP95": 1.5999999046325684,
+        "cpuP99": 2.1000001430511475,
+        "gpuP50": 3.487916,
+        "gpuP95": 6.141083,
+        "fps": 120.48192771084074,
+        "calls": 107,
+        "triangles": 1748542,
+        "geometries": 70,
+        "textures": 4,
+        "heapMB": 30.720163345336914,
+        "pixelRatio": 2,
+        "width": 3200,
+        "height": 1800,
+        "renderer": "ANGLE (Apple, ANGLE Metal Renderer: Apple M1 Max, Unspecified Version)",
+        "longFrames": 0
+      }
+    },
+    "map-ortho": {
+      "query": "stream=day&seek=118&view=map&hud=0",
+      "metrics": {
+        "frames": 1218,
+        "intervalP50": 8.300000000000182,
+        "intervalP95": 9.099999999999909,
+        "intervalP99": 9.300000000000182,
+        "cpuP50": 0.5999999046325684,
+        "cpuP95": 1.6000001430511475,
+        "cpuP99": 2.299999952316284,
+        "gpuP50": 3.970041,
+        "gpuP95": 6.228458,
+        "fps": 120.48192771084074,
+        "calls": 128,
+        "triangles": 1818784,
+        "geometries": 70,
+        "textures": 4,
+        "heapMB": 61.80502414703369,
+        "pixelRatio": 2,
+        "width": 3200,
+        "height": 1800,
+        "renderer": "ANGLE (Apple, ANGLE Metal Renderer: Apple M1 Max, Unspecified Version)",
+        "longFrames": 0
+      }
+    }
+  },
+  "checks": {
+    "revision-gap": {
+      "frames": 1680,
+      "maxStep": 0.020019999999999975,
+      "maxStepAt": 411.7999999523163,
+      "maxStepDt": 8.900000095367432,
+      "maxSpeed": 2.2543210141961496,
+      "phases": [
+        "live",
+        "resyncing",
+        "live",
+        "stale"
+      ],
+      "resyncs": 1,
+      "backfills": 0,
+      "decisions": [
+        "{\"type\":\"hello\",\"action\":\"apply\"}",
+        "{\"type\":\"snapshot\",\"action\":\"apply\"}",
+        "{\"type\":\"delta\",\"action\":\"apply\"}",
+        "{\"type\":\"delta\",\"action\":\"resync\"}",
+        "{\"type\":\"snapshot\",\"action\":\"apply\"}"
+      ]
+    },
+    "epoch-change": {
+      "frames": 1680,
+      "maxStep": 0.019140000000000136,
+      "maxStepAt": 215.20000004768372,
+      "maxStepDt": 8.599999904632568,
+      "maxSpeed": 2.2814815083431106,
+      "phases": [
+        "live",
+        "resyncing",
+        "live",
+        "stale"
+      ],
+      "resyncs": 1,
+      "backfills": 0,
+      "decisions": [
+        "{\"type\":\"hello\",\"action\":\"apply\"}",
+        "{\"type\":\"snapshot\",\"action\":\"apply\"}",
+        "{\"type\":\"delta\",\"action\":\"apply\"}",
+        "{\"type\":\"hello\",\"action\":\"resync\"}",
+        "{\"type\":\"delta\",\"action\":\"ignore\"}",
+        "{\"type\":\"snapshot\",\"action\":\"apply\"}"
+      ]
+    },
+    "island-walk": {
+      "frames": 1680,
+      "maxStep": 0.021310466971648415,
+      "maxStepAt": 5961.299999952316,
+      "maxStepDt": 8.900000095367432,
+      "maxSpeed": 5.800802705435494,
+      "phases": [
+        "live",
+        "stale",
+        "live",
+        "stale",
+        "live"
+      ],
+      "resyncs": 0,
+      "backfills": 0,
+      "decisions": [
+        "{\"type\":\"hello\",\"action\":\"apply\"}",
+        "{\"type\":\"snapshot\",\"action\":\"apply\"}",
+        "{\"type\":\"delta\",\"action\":\"apply\"}",
+        "{\"type\":\"delta\",\"action\":\"apply\"}",
+        "{\"type\":\"delta\",\"action\":\"apply\"}",
+        "{\"type\":\"event\",\"action\":\"apply\"}",
+        "{\"type\":\"delta\",\"action\":\"apply\"}",
+        "{\"type\":\"heartbeat\",\"action\":\"ignore\"}"
+      ]
+    },
+    "day-drop-reconnect": {
+      "frames": 1081,
+      "maxStep": 0.011007319726872617,
+      "maxStepAt": 8198,
+      "maxStepDt": 9.599999904632568,
+      "maxSpeed": 2.224883774519791,
+      "phases": [
+        "disconnected",
+        "connecting",
+        "live"
+      ],
+      "resyncs": 0,
+      "backfills": 0,
+      "decisions": [
+        "{\"type\":\"delta\",\"action\":\"apply\"}",
+        "{\"type\":\"delta\",\"action\":\"apply\"}",
+        "{\"type\":\"delta\",\"action\":\"apply\"}",
+        "{\"type\":\"delta\",\"action\":\"apply\"}",
+        "{\"type\":\"delta\",\"action\":\"apply\"}",
+        "{\"type\":\"delta\",\"action\":\"apply\"}",
+        "{\"type\":\"delta\",\"action\":\"apply\"}",
+        "{\"type\":\"delta\",\"action\":\"apply\"}",
+        "{\"type\":\"delta\",\"action\":\"apply\"}",
+        "{\"type\":\"delta\",\"action\":\"apply\"}",
+        "{\"type\":\"delta\",\"action\":\"apply\"}",
+        "{\"type\":\"delta\",\"action\":\"apply\"}"
+      ]
+    }
+  },
+  "errors": [],
+  "renderer": "ANGLE (Apple, ANGLE Metal Renderer: Apple M1 Max, Unspecified Version)"
+}
