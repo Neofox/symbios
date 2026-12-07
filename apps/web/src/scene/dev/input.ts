@@ -2,7 +2,7 @@ import type { CameraRig } from "../render/camera.ts";
 
 /**
  * Observer input: look only. Left-drag pans, right-drag (or Alt+left) orbits,
- * wheel or pinch zooms. Keyboard shortcuts are wired by the caller.
+ * wheel or pinch zooms, and a two-finger twist rotates the view.
  */
 export function bindCameraInput(el: HTMLElement, rig: CameraRig, onClick: (x: number, y: number) => void): () => void {
   const pointers: PointerEvent[] = [];
@@ -27,9 +27,19 @@ export function bindCameraInput(el: HTMLElement, rig: CameraRig, onClick: (x: nu
     pointers[i] = e;
     if (pointers.length === 2) {
       const other = pointers[1 - i]!;
-      const before = Math.hypot(previous.clientX - other.clientX, previous.clientY - other.clientY);
-      const after = Math.hypot(e.clientX - other.clientX, e.clientY - other.clientY);
-      if (before > 0 && after > 0) rig.zoom(before / after);
+      const oldX = previous.clientX - other.clientX;
+      const oldY = previous.clientY - other.clientY;
+      const newX = e.clientX - other.clientX;
+      const newY = e.clientY - other.clientY;
+      const before = Math.hypot(oldX, oldY);
+      const after = Math.hypot(newX, newY);
+      if (before > 0 && after > 0) {
+        rig.zoom(before / after);
+        // Cross and dot give the signed, shortest turn between the finger vectors.
+        const cross = oldX * newY - oldY * newX;
+        const dot = oldX * newX + oldY * newY;
+        rig.rotate(Math.atan2(cross, dot));
+      }
     } else if (pointers.length === 1) {
       const dx = e.clientX - previous.clientX;
       const dy = e.clientY - previous.clientY;

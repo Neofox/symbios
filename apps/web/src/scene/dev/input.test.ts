@@ -19,15 +19,48 @@ function viewer() {
 it("zooms with finger spacing in both directions while keeping the followed creature", () => {
   const { rig, touch } = viewer();
   rig.follow = { id: "sprout", get: () => [0, 0, 0] };
+  const yaw = rig.goal.yaw;
   touch("pointerdown", 1, 100);
   touch("pointerdown", 2, 200);
   touch("pointermove", 1, 50);
   touch("pointermove", 2, 250);
   expect(rig.goal.height).toBeCloseTo(10);
+  expect(rig.goal.yaw).toBeCloseTo(yaw);
   touch("pointermove", 2, 200);
   touch("pointermove", 1, 100);
   expect(rig.goal.height).toBeCloseTo(20);
   expect(rig.follow?.id).toBe("sprout");
+});
+
+it("turns with a two-finger twist and combines the reverse twist with a pinch", () => {
+  const { rig, picks, touch } = viewer();
+  const { yaw, pitch } = rig.goal;
+  rig.follow = { id: "sprout", get: () => [0, 0, 0] };
+  touch("pointerdown", 1, 50, 100);
+  touch("pointerdown", 2, 150, 100);
+  touch("pointermove", 1, 100, 50);
+  touch("pointermove", 2, 100, 150);
+  expect(rig.goal.yaw).toBeCloseTo(yaw + Math.PI / 2);
+  expect(rig.goal.height).toBeCloseTo(20);
+
+  touch("pointermove", 2, 125, 100);
+  touch("pointermove", 1, 75, 100);
+  touch("pointerup", 1, 75, 100);
+  touch("pointerup", 2, 125, 100);
+  expect(rig.goal.yaw).toBeCloseTo(yaw);
+  expect(rig.goal.height).toBeCloseTo(40);
+  expect(rig.goal.pitch).toBe(pitch);
+  expect(rig.follow?.id).toBe("sprout");
+  expect(picks).toEqual([]);
+});
+
+it("takes the short turn when one finger crosses the angle boundary", () => {
+  const { rig, touch } = viewer();
+  const yaw = rig.goal.yaw;
+  touch("pointerdown", 1, 150, 100);
+  touch("pointerdown", 2, 50, 99);
+  touch("pointermove", 2, 50, 101);
+  expect(rig.goal.yaw - yaw).toBeCloseTo(-0.02, 4);
 });
 
 it("resumes a one-finger pan after a pinch and only picks on a fresh tap", () => {
