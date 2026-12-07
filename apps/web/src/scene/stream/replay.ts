@@ -144,7 +144,8 @@ export class ReplayTransport implements StreamTransport {
   }
 
   async backfill(afterSeq: number): Promise<WorldEvent[]> {
-    return this.#opts.history.filter((e) => e.seq > afterSeq);
+    const now = this.simAt(this.#lastWall);
+    return this.#opts.history.filter((e) => e.seq > afterSeq && e.simMillis <= now);
   }
 
   /** Simulates a dropped socket: nothing is delivered until reconnect. */

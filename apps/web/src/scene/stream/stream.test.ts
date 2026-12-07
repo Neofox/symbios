@@ -75,6 +75,17 @@ describe("fixture streams through StreamDriver", () => {
     }
   });
 
+  it("retains a bounded decision tail during a long-running connection", () => {
+    const msgs = streamFixtures["island-walk"]!;
+    const driver = new StreamDriver(new ReplayTransport(msgs));
+    for (const msg of msgs) driver.receive(msg, 0);
+    const heartbeat = msgs.find((msg) => msg.type === "heartbeat")!;
+    for (let i = 0; i < 10_000; i++) driver.receive(heartbeat, i);
+    expect(driver.decisions.length).toBeLessThan(10_000);
+    expect(driver.decisions.slice(-40)).toHaveLength(40);
+    expect(driver.decisions.every((d) => d.type === "heartbeat")).toBe(true);
+  });
+
   it("island-walk reaches the expected cursors with no resync", () => {
     const exp = expectations["island-walk"]!;
     const { driver, received } = play(streamFixtures["island-walk"]!, { seconds: 25 });

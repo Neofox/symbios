@@ -7,7 +7,10 @@ import {
   type WorldEvent,
   type WorldSnapshot,
 } from "@symbios/contracts";
+import { ObserverHttpError } from "../../observer.ts";
 import { WorldStore } from "./world-store.ts";
+
+const MAX_RECENT_DECISIONS = 128;
 
 /**
  * Connection phases shown to the observer.
@@ -25,6 +28,7 @@ export interface ConnectionInfo {
   detail: string;
   epoch: string | undefined;
   revision: number | undefined;
+  /** Last contiguous durable sequence delivered to the observer. */
   eventCursor: number;
   lastMessageWallMillis: number;
   resyncCount: number;
@@ -55,7 +59,13 @@ export interface StreamListener {
  * fans out to listeners (interpolator, scene, HUD).
  */
 export class StreamDriver {
-  readonly tracker: StreamTracker;
+  #tracker: StreamTracker;
+  readonly #protocolVersion: string | undefined;
+  // The tracker follows the advertised cursor. Listeners follow the last
+  // contiguous event, which can lag while HTTP fills a gap.
+  #deliveredSeq: number | undefined;
+  readonly #pending = new Map<number, WorldEvent>();
+  #request: symbol | undefined;
   readonly store = new WorldStore();
   readonly #listeners: StreamListener[] = [];
   readonly #transport: StreamTransport;
@@ -71,12 +81,17 @@ export class StreamDriver {
     resyncCount: 0,
     backfillCount: 0,
   };
-  /** Log of tracker decisions, for tests and the HUD. */
+  /** Recent tracker decisions for diagnostics and capture. */
   readonly decisions: { type: StreamMessage["type"]; action: StreamAction["kind"] }[] = [];
 
   constructor(transport: StreamTransport, protocolVersion?: string) {
     this.#transport = transport;
-    this.tracker = new StreamTracker(protocolVersion);
+    this.#protocolVersion = protocolVersion;
+    this.#tracker = new StreamTracker(protocolVersion);
+  }
+
+  get tracker(): StreamTracker {
+    return this.#tracker;
   }
 
   get info(): Readonly<ConnectionInfo> {
@@ -98,31 +113,39 @@ export class StreamDriver {
 
   receive(msg: StreamMessage, wallMillis: number): StreamAction {
     if (this.#info.phase === "fatal") return { kind: "ignore" };
+    if (msg.type === "hello") {
+      this.#request = undefined;
+      if (msg.epoch !== this.tracker.epoch) this.#pending.clear();
+    }
     const action = this.tracker.accept(msg);
+    if (this.decisions.length === MAX_RECENT_DECISIONS) this.decisions.shift();
     this.decisions.push({ type: msg.type, action: action.kind });
     this.#info.lastMessageWallMillis = wallMillis;
     switch (action.kind) {
       case "apply":
+      case "backfill":
         this.#apply(msg, wallMillis);
         break;
       case "ignore":
+        // A live retransmission can close a gap even when the tracker has
+        // already seen a higher sequence.
+        if (msg.type === "event" && !this.tracker.awaitingSnapshot) this.#queueEvent(msg.event);
         if (this.#info.phase === "stale" || this.#info.phase === "disconnected") this.#setPhase("live", "messages resumed");
         break;
       case "resync":
+        this.#request = undefined;
         this.#info.resyncCount++;
         this.#setPhase("resyncing", action.reason);
         this.#transport.requestResync(action.reason);
         break;
-      case "backfill":
-        this.#info.backfillCount++;
-        // Snapshot and heartbeat backfills still carry state to apply now; an
-        // event that skipped seqs is applied after the gap is filled.
-        if (msg.type === "snapshot") this.#apply(msg, wallMillis);
-        void this.#backfill(action.afterSeq, msg.type === "event" ? msg.event : undefined, wallMillis);
-        break;
       case "fatal":
+        this.#request = undefined;
         this.#setPhase("fatal", `${action.error.code}: ${action.error.message}`);
         break;
+    }
+    if (action.kind !== "fatal" && !this.tracker.awaitingSnapshot) {
+      this.#flush(wallMillis);
+      this.#requestMissing();
     }
     this.#syncCursors();
     return action;
@@ -139,6 +162,7 @@ export class StreamDriver {
   /** Transport closed. Transient state stays drawn but frozen until reconnect. */
   disconnected(reason: string): void {
     if (this.#info.phase === "fatal") return;
+    this.#request = undefined;
     this.#setPhase("disconnected", reason);
   }
 
@@ -152,6 +176,7 @@ export class StreamDriver {
         else this.#setPhase("live", "resumed with deltas");
         break;
       case "snapshot":
+        this.#deliveredSeq ??= msg.snapshot.eventCursor;
         this.store.applySnapshot(msg.snapshot);
         for (const l of this.#listeners) l.snapshot?.(msg.snapshot, wall);
         this.#setPhase("live", `snapshot r${msg.snapshot.revision}`);
@@ -162,8 +187,7 @@ export class StreamDriver {
         if (this.#info.phase !== "live") this.#setPhase("live", "deltas");
         break;
       case "event":
-        this.store.applyEvent(msg.event);
-        for (const l of this.#listeners) l.event?.(msg.event, wall);
+        this.#queueEvent(msg.event);
         break;
       case "heartbeat":
         for (const l of this.#listeners) l.heartbeat?.(msg.tick * this.#stepMillis, wall);
@@ -174,33 +198,82 @@ export class StreamDriver {
     }
   }
 
-  async #backfill(afterSeq: number, pending: WorldEvent | undefined, wall: number): Promise<void> {
+  #queueEvent(event: WorldEvent): void {
+    if (this.#deliveredSeq !== undefined && event.seq > this.#deliveredSeq) this.#pending.set(event.seq, event);
+  }
+
+  #flush(wall: number): void {
+    if (this.#deliveredSeq === undefined) return;
+    let next: WorldEvent | undefined;
+    while ((next = this.#pending.get(this.#deliveredSeq + 1))) {
+      this.#pending.delete(next.seq);
+      this.#deliveredSeq = next.seq;
+      this.store.applyEvent(next);
+      for (const l of this.#listeners) l.event?.(next, wall);
+    }
+  }
+
+  #requestMissing(): void {
+    if (this.#request || this.#deliveredSeq === undefined || this.#deliveredSeq >= this.tracker.eventCursor) return;
+    const request = Symbol();
+    this.#request = request;
+    this.#info.backfillCount++;
+    void this.#backfill(request, this.#deliveredSeq, this.tracker.eventCursor);
+  }
+
+  async #backfill(request: symbol, after: number, through: number): Promise<void> {
+    let events: WorldEvent[];
     try {
-      const events = await this.#transport.backfill(afterSeq);
-      for (const e of events) {
-        if (pending && e.seq >= pending.seq) break;
-        this.store.applyEvent(e);
-        for (const l of this.#listeners) l.event?.(e, wall);
+      events = await this.#transport.backfill(after);
+    } catch (error) {
+      if (this.#request !== request) return;
+      this.#request = undefined;
+      if (error instanceof ObserverHttpError && error.status === 409) {
+        // Sequences now belong to a different log. Its snapshot sets the
+        // baseline, just as it does on the very first connection.
+        this.#tracker = new StreamTracker(this.#protocolVersion);
+        this.#deliveredSeq = undefined;
+        this.#pending.clear();
+        this.store.recentEvents.length = 0;
+      } else if ((this.#deliveredSeq ?? after) >= through) {
+        // Retransmissions already supplied this request's missing events.
+        this.#requestMissing();
+        return;
       }
-    } catch {
-      // A failed backfill (e.g. 409: cursor from another log) voids history: resync.
-      this.tracker.invalidate();
-      this.#info.resyncCount++;
-      this.#setPhase("resyncing", "backfill failed");
-      // ResyncReason has no history-conflict value yet (proposal P6); "manual" is the closest.
-      this.#transport.requestResync("manual");
+      this.#resyncHistory();
       return;
     }
-    if (pending) {
-      this.store.applyEvent(pending);
-      for (const l of this.#listeners) l.event?.(pending, wall);
+    if (this.#request !== request) return;
+    this.#request = undefined;
+    // HTTP can be ahead of the stream. Only release events advertised by
+    // the snapshot, heartbeat or live messages received so far.
+    for (const event of events) {
+      if (event.seq > this.tracker.eventCursor) break;
+      this.#queueEvent(event);
     }
+    const wall = this.#info.lastMessageWallMillis;
+    this.#flush(wall);
+    if ((this.#deliveredSeq ?? after) < through) {
+      this.#resyncHistory();
+      return;
+    }
+    // A newer gap may have opened after the request was sent.
+    this.#requestMissing();
+    this.#syncCursors();
+  }
+
+  #resyncHistory(): void {
+    this.tracker.invalidate();
+    this.#info.resyncCount++;
+    this.#setPhase("resyncing", "backfill failed");
+    this.#syncCursors();
+    this.#transport.requestResync("manual");
   }
 
   #syncCursors(): void {
     this.#info.epoch = this.tracker.epoch;
     this.#info.revision = this.tracker.revision;
-    this.#info.eventCursor = this.tracker.eventCursor;
+    this.#info.eventCursor = this.#deliveredSeq ?? 0;
     for (const l of this.#listeners) l.connection?.(this.#info);
   }
 
