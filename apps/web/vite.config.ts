@@ -14,6 +14,11 @@ export default defineConfig({
     target: "es2024",
     sourcemap: true,
     chunkSizeWarningLimit: 900,
+    rolldownOptions: {
+      output: {
+        codeSplitting: { groups: [{ name: "three", test: /\/node_modules\/three\// }] },
+      },
+    },
   },
   test: {
     environment: "node",
