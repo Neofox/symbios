@@ -55,6 +55,16 @@ describe("StreamTracker edge cases", () => {
   const snapshot = walk[1] as Extract<StreamMessage, { type: "snapshot" }>;
   const delta = walk[2] as Extract<StreamMessage, { type: "delta" }>;
 
+  it("rejects a snapshot from the pre-freeze peer without adopting its cursors", () => {
+    const tracker = new StreamTracker("1.0.0");
+    tracker.accept({ ...hello, protocolVersion: "1.0.0" });
+    const action = tracker.accept({ ...snapshot, snapshot: { ...snapshot.snapshot, protocolVersion: "1.0.0-draft.1" } });
+    expect(action).toMatchObject({ kind: "fatal", error: { code: "incompatible_version" } });
+    expect(tracker.revision).toBeUndefined();
+    expect(tracker.eventCursor).toBe(0);
+    expect(tracker.awaitingSnapshot).toBe(true);
+  });
+
   it("rejects an incompatible protocol version as fatal", () => {
     const t = new StreamTracker();
     const action = t.accept({ ...hello, protocolVersion: "1.99.0" });

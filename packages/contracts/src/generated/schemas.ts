@@ -667,7 +667,7 @@ export const schemaDocuments: Readonly<Record<string, object>> = {
     "$schema": "https://json-schema.org/draft/2020-12/schema",
     "$id": "https://symbios.invalid/contracts/v1/asset-manifest.schema.json",
     "title": "AssetManifest",
-    "description": "Machine-readable catalogue of visual assets shared by the renderer and the simulation (footprints, bounds, attachment points). DRAFT: grid scale, pivot and clip names await Wave 0 review with the 3D lead.",
+    "description": "Machine-readable catalogue of visual assets shared by the renderer and the simulation. Dimensions, footprints, pivot-space bounds, animation clips and attachment points describe the shipped art.",
     "type": "object",
     "additionalProperties": false,
     "required": [
@@ -1155,11 +1155,13 @@ export const schemaDocuments: Readonly<Record<string, object>> = {
       "ResyncReason": {
         "title": "ResyncReason",
         "type": "string",
+        "description": "history_conflict means the event-history endpoint returned HTTP 409 for the observer's durable cursor.",
         "enum": [
           "revision_gap",
           "epoch_changed",
           "decode_error",
-          "manual"
+          "manual",
+          "history_conflict"
         ]
       },
       "ResyncRequest": {

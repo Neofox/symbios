@@ -1,0 +1,208 @@
+{
+  "manifestVersion": "1.0.0",
+  "voxelSizeMeters": 0.0625,
+  "paletteId": "palette.island_warm",
+  "assets": [
+    {
+      "assetId": "creature.prototype",
+      "version": 3,
+      "category": "creature",
+      "source": {
+        "path": "assets/source/creatures/creature.prototype.asset.ts",
+        "format": "procedural"
+      },
+      "runtime": {
+        "path": "assets/runtime/creatures/creature.prototype.glb",
+        "sizeBytes": 98136,
+        "triangles": 956
+      },
+      "dimensionsVoxels": {
+        "x": 17,
+        "y": 30,
+        "z": 13
+      },
+      "boundsMeters": {
+        "min": {
+          "x": -0.5,
+          "y": 0,
+          "z": -0.4375
+        },
+        "max": {
+          "x": 0.5625,
+          "y": 1.875,
+          "z": 0.375
+        }
+      },
+      "footprint": {
+        "width": 1,
+        "depth": 1
+      },
+      "blocksNavigation": false,
+      "animationClips": [
+        {
+          "name": "idle",
+          "loop": true,
+          "durationMillis": 3200
+        },
+        {
+          "name": "walk",
+          "loop": true,
+          "durationMillis": 460
+        },
+        {
+          "name": "run",
+          "loop": true,
+          "durationMillis": 340
+        },
+        {
+          "name": "gather",
+          "loop": true,
+          "durationMillis": 1300
+        },
+        {
+          "name": "eat",
+          "loop": true,
+          "durationMillis": 1000
+        },
+        {
+          "name": "drink",
+          "loop": true,
+          "durationMillis": 1500
+        },
+        {
+          "name": "rest",
+          "loop": true,
+          "durationMillis": 3600
+        },
+        {
+          "name": "sleep",
+          "loop": true,
+          "durationMillis": 4200
+        },
+        {
+          "name": "plant",
+          "loop": true,
+          "durationMillis": 2200
+        },
+        {
+          "name": "water",
+          "loop": true,
+          "durationMillis": 2300
+        },
+        {
+          "name": "craft",
+          "loop": true,
+          "durationMillis": 1250
+        },
+        {
+          "name": "work",
+          "loop": true,
+          "durationMillis": 900
+        },
+        {
+          "name": "inspect",
+          "loop": true,
+          "durationMillis": 2600
+        }
+      ],
+      "attachmentPoints": [
+        {
+          "name": "hand_r",
+          "position": {
+            "x": -0.375,
+            "y": 0.375,
+            "z": 0.1875
+          },
+          "yaw": 0
+        },
+        {
+          "name": "head",
+          "position": {
+            "x": -0.0625,
+            "y": 1.625,
+            "z": -0.0625
+          },
+          "yaw": 0
+        }
+      ],
+      "provenance": {
+        "author": "symbios-3d-lead",
+        "tool": "symbios-voxel-pipeline",
+        "license": "LicenseRef-Symbios-Original",
+        "notes": "Original design: moss-mantled sprout critter."
+      }
+    },
+    {
+      "assetId": "structure.cabin.small",
+      "version": 2,
+      "category": "structure",
+      "source": {
+        "path": "assets/source/structures/structure.cabin.small.asset.ts",
+        "format": "procedural"
+      },
+      "runtime": {
+        "path": "assets/runtime/structures/structure.cabin.small.glb",
+        "sizeBytes": 563688,
+        "triangles": 12160
+      },
+      "dimensionsVoxels": {
+        "x": 76,
+        "y": 74,
+        "z": 98
+      },
+      "boundsMeters": {
+        "min": {
+          "x": -2.375,
+          "y": -0.03125,
+          "z": -2.875
+        },
+        "max": {
+          "x": 2.375,
+          "y": 4.59375,
+          "z": 3.25
+        }
+      },
+      "footprint": {
+        "width": 4,
+        "depth": 5
+      },
+      "blocksNavigation": true,
+      "animationClips": [],
+      "attachmentPoints": [
+        {
+          "name": "door",
+          "position": {
+            "x": 0,
+            "y": 0,
+            "z": 2.5
+          },
+          "yaw": 0
+        },
+        {
+          "name": "bed",
+          "position": {
+            "x": 0.90625,
+            "y": 0.1875,
+            "z": -1.375
+          },
+          "yaw": 3.141592653589793
+        },
+        {
+          "name": "hearth",
+          "position": {
+            "x": 1.1875,
+            "y": 0,
+            "z": -0.09375
+          },
+          "yaw": -1.5707963267948966
+        }
+      ],
+      "provenance": {
+        "author": "symbios-3d-lead",
+        "tool": "symbios-voxel-pipeline",
+        "license": "LicenseRef-Symbios-Original",
+        "notes": "Original modular cottage. Door +Z; cutaway groups walls_upper and roof."
+      }
+    }
+  ]
+}

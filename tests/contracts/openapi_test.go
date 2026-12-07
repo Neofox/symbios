@@ -7,6 +7,8 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+
+	"symbios/generated/go/contracts"
 )
 
 // TestOpenAPIRefsResolve checks that every $ref in the OpenAPI documents
@@ -25,6 +27,9 @@ func TestOpenAPIRefsResolve(t *testing.T) {
 		}
 		if err := json.Unmarshal(raw, &root); err != nil {
 			t.Fatalf("%s: %v", doc, err)
+		}
+		if version, _ := pointer(root, "/info/version"); version != string(contracts.CurrentProtocolVersion) {
+			t.Errorf("%s: info.version is %v, want %s", doc, version, contracts.CurrentProtocolVersion)
 		}
 		refs := 0
 		walkRefs(root, func(ref string) {

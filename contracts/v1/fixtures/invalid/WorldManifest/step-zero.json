@@ -2,7 +2,7 @@
   "description": "stepMillis must be at least 10 ms",
   "expectPath": "/clock/stepMillis",
   "data": {
-    "protocolVersion": "1.0.0-draft.1",
+    "protocolVersion": "1.0.0",
     "worldId": "wld_island",
     "name": "Genesis Island",
     "seed": 20261207,
@@ -188,6 +188,6 @@
       "soil_moisture",
       "co2_level"
     ],
-    "assetManifestVersion": "0.1.0-draft"
+    "assetManifestVersion": "1.0.0"
   }
 }

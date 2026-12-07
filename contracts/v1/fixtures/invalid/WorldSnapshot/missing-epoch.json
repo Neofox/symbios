@@ -2,7 +2,7 @@
   "description": "snapshots must carry the runtime epoch",
   "expectPath": "",
   "data": {
-    "protocolVersion": "1.0.0-draft.1",
+    "protocolVersion": "1.0.0",
     "worldId": "wld_island",
     "revision": 100,
     "tick": 36000,

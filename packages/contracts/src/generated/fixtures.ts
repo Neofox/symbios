@@ -102,45 +102,174 @@ export const ActionOutcomeFixtures: Readonly<Record<string, T.ActionOutcome>> = 
 export const ApiErrorFixtures: Readonly<Record<string, T.ApiError>> = {
   "incompatible-version": {
     "code": "incompatible_version",
-    "message": "Server speaks contracts 1.0.0-draft.1; reload the observer.",
+    "message": "Server speaks contracts 1.0.0; reload the observer.",
     "requestId": "r_8f2c"
   },
 };
 
 export const AssetManifestFixtures: Readonly<Record<string, T.AssetManifest>> = {
-  "draft-island": {
-    "manifestVersion": "0.1.0-draft",
+  "island": {
+    "manifestVersion": "1.0.0",
     "voxelSizeMeters": 0.0625,
     "paletteId": "palette.island_warm",
     "assets": [
       {
-        "assetId": "structure.cabin.small",
-        "version": 1,
-        "category": "structure",
+        "assetId": "creature.prototype",
+        "version": 3,
+        "category": "creature",
         "source": {
-          "path": "assets/source/structures/cabin_small.vox",
-          "format": "magicavoxel"
+          "path": "assets/source/creatures/creature.prototype.asset.ts",
+          "format": "procedural"
         },
         "runtime": {
-          "path": "assets/runtime/structures/cabin_small.glb",
-          "sizeBytes": 184320,
-          "triangles": 5400
+          "path": "assets/runtime/creatures/creature.prototype.glb",
+          "sizeBytes": 98136,
+          "triangles": 956
         },
         "dimensionsVoxels": {
-          "x": 64,
-          "y": 72,
-          "z": 80
+          "x": 17,
+          "y": 30,
+          "z": 13
         },
         "boundsMeters": {
           "min": {
-            "x": -2,
+            "x": -0.5,
             "y": 0,
-            "z": -2.5
+            "z": -0.4375
           },
           "max": {
-            "x": 2,
-            "y": 4.5,
-            "z": 2.5
+            "x": 0.5625,
+            "y": 1.875,
+            "z": 0.375
+          }
+        },
+        "footprint": {
+          "width": 1,
+          "depth": 1
+        },
+        "blocksNavigation": false,
+        "animationClips": [
+          {
+            "name": "idle",
+            "loop": true,
+            "durationMillis": 3200
+          },
+          {
+            "name": "walk",
+            "loop": true,
+            "durationMillis": 460
+          },
+          {
+            "name": "run",
+            "loop": true,
+            "durationMillis": 340
+          },
+          {
+            "name": "gather",
+            "loop": true,
+            "durationMillis": 1300
+          },
+          {
+            "name": "eat",
+            "loop": true,
+            "durationMillis": 1000
+          },
+          {
+            "name": "drink",
+            "loop": true,
+            "durationMillis": 1500
+          },
+          {
+            "name": "rest",
+            "loop": true,
+            "durationMillis": 3600
+          },
+          {
+            "name": "sleep",
+            "loop": true,
+            "durationMillis": 4200
+          },
+          {
+            "name": "plant",
+            "loop": true,
+            "durationMillis": 2200
+          },
+          {
+            "name": "water",
+            "loop": true,
+            "durationMillis": 2300
+          },
+          {
+            "name": "craft",
+            "loop": true,
+            "durationMillis": 1250
+          },
+          {
+            "name": "work",
+            "loop": true,
+            "durationMillis": 900
+          },
+          {
+            "name": "inspect",
+            "loop": true,
+            "durationMillis": 2600
+          }
+        ],
+        "attachmentPoints": [
+          {
+            "name": "hand_r",
+            "position": {
+              "x": -0.375,
+              "y": 0.375,
+              "z": 0.1875
+            },
+            "yaw": 0
+          },
+          {
+            "name": "head",
+            "position": {
+              "x": -0.0625,
+              "y": 1.625,
+              "z": -0.0625
+            },
+            "yaw": 0
+          }
+        ],
+        "provenance": {
+          "author": "symbios-3d-lead",
+          "tool": "symbios-voxel-pipeline",
+          "license": "LicenseRef-Symbios-Original",
+          "notes": "Original design: moss-mantled sprout critter."
+        }
+      },
+      {
+        "assetId": "structure.cabin.small",
+        "version": 2,
+        "category": "structure",
+        "source": {
+          "path": "assets/source/structures/structure.cabin.small.asset.ts",
+          "format": "procedural"
+        },
+        "runtime": {
+          "path": "assets/runtime/structures/structure.cabin.small.glb",
+          "sizeBytes": 563688,
+          "triangles": 12160
+        },
+        "dimensionsVoxels": {
+          "x": 76,
+          "y": 74,
+          "z": 98
+        },
+        "boundsMeters": {
+          "min": {
+            "x": -2.375,
+            "y": -0.03125,
+            "z": -2.875
+          },
+          "max": {
+            "x": 2.375,
+            "y": 4.59375,
+            "z": 3.25
           }
         },
         "footprint": {
@@ -158,91 +287,31 @@ export const AssetManifestFixtures: Readonly<Record<string, T.AssetManifest>> = 
               "z": 2.5
             },
             "yaw": 0
+          },
+          {
+            "name": "bed",
+            "position": {
+              "x": 0.90625,
+              "y": 0.1875,
+              "z": -1.375
+            },
+            "yaw": 3.141592653589793
+          },
+          {
+            "name": "hearth",
+            "position": {
+              "x": 1.1875,
+              "y": 0,
+              "z": -0.09375
+            },
+            "yaw": -1.5707963267948966
           }
         ],
         "provenance": {
-          "author": "Symbios art (placeholder)",
-          "tool": "MagicaVoxel",
-          "license": "LicenseRef-Symbios-Original"
-        }
-      },
-      {
-        "assetId": "creature.prototype",
-        "version": 1,
-        "category": "creature",
-        "source": {
-          "path": "assets/source/creatures/prototype.vox",
-          "format": "magicavoxel"
-        },
-        "dimensionsVoxels": {
-          "x": 10,
-          "y": 14,
-          "z": 10
-        },
-        "boundsMeters": {
-          "min": {
-            "x": -0.3125,
-            "y": 0,
-            "z": -0.3125
-          },
-          "max": {
-            "x": 0.3125,
-            "y": 0.875,
-            "z": 0.3125
-          }
-        },
-        "footprint": {
-          "width": 1,
-          "depth": 1
-        },
-        "blocksNavigation": false,
-        "animationClips": [
-          {
-            "name": "idle",
-            "loop": true,
-            "durationMillis": 2000
-          },
-          {
-            "name": "walk",
-            "loop": true,
-            "durationMillis": 800
-          },
-          {
-            "name": "gather",
-            "loop": true,
-            "durationMillis": 1200
-          },
-          {
-            "name": "sleep",
-            "loop": true,
-            "durationMillis": 4000
-          }
-        ],
-        "attachmentPoints": [
-          {
-            "name": "hand_r",
-            "position": {
-              "x": 0.22,
-              "y": 0.4,
-              "z": 0.08
-            },
-            "yaw": 0
-          },
-          {
-            "name": "head",
-            "position": {
-              "x": 0,
-              "y": 0.7,
-              "z": 0
-            },
-            "yaw": 0
-          }
-        ],
-        "provenance": {
-          "author": "Symbios art (placeholder)",
-          "tool": "MagicaVoxel",
+          "author": "symbios-3d-lead",
+          "tool": "symbios-voxel-pipeline",
           "license": "LicenseRef-Symbios-Original",
-          "notes": "Dimensions are a draft for Wave 0B review."
+          "notes": "Original modular cottage. Door +Z; cutaway groups walls_upper and roof."
         }
       }
     ]
@@ -303,6 +372,10 @@ export const CapabilityDefinitionFixtures: Readonly<Record<string, T.CapabilityD
 };
 
 export const ClientMessageFixtures: Readonly<Record<string, T.ClientMessage>> = {
+  "history-conflict": {
+    "type": "resync",
+    "reason": "history_conflict"
+  },
   "resync-gap": {
     "type": "resync",
     "reason": "revision_gap"
@@ -469,7 +542,7 @@ export const DecisionProposalFixtures: Readonly<Record<string, T.DecisionProposa
 export const DecisionRequestFixtures: Readonly<Record<string, T.DecisionRequest>> = {
   "deliberation-with-budget": {
     "requestId": "req_01jf8z6tzz0a1b2c3d4e5f6g7h",
-    "protocolVersion": "1.0.0-draft.1",
+    "protocolVersion": "1.0.0",
     "worldId": "wld_island",
     "creatureId": "ent_000001",
     "mode": "deliberation",
@@ -731,7 +804,7 @@ export const DecisionRequestFixtures: Readonly<Record<string, T.DecisionRequest>
   },
   "rule-based-no-budget": {
     "requestId": "req_01jf8z6tzz0a1b2c3d4e5f6g7j",
-    "protocolVersion": "1.0.0-draft.1",
+    "protocolVersion": "1.0.0",
     "worldId": "wld_island",
     "creatureId": "ent_000001",
     "mode": "deliberation",
@@ -1739,7 +1812,7 @@ export const StreamMessageFixtures: Readonly<Record<string, T.StreamMessage>> = 
   },
   "hello": {
     "type": "hello",
-    "protocolVersion": "1.0.0-draft.1",
+    "protocolVersion": "1.0.0",
     "worldId": "wld_island",
     "epoch": "ep_01jf8yzz7q3m2w4k6t8v0b2n4p",
     "serverUnixMillis": 1796637600000,
@@ -1823,7 +1896,7 @@ export const WorldEventFixtures: Readonly<Record<string, T.WorldEvent>> = {
 
 export const WorldManifestFixtures: Readonly<Record<string, T.WorldManifest>> = {
   "island": {
-    "protocolVersion": "1.0.0-draft.1",
+    "protocolVersion": "1.0.0",
     "worldId": "wld_island",
     "name": "Genesis Island",
     "seed": 20261207,
@@ -2009,13 +2082,13 @@ export const WorldManifestFixtures: Readonly<Record<string, T.WorldManifest>> = 
       "soil_moisture",
       "co2_level"
     ],
-    "assetManifestVersion": "0.1.0-draft"
+    "assetManifestVersion": "1.0.0"
   },
 };
 
 export const WorldSnapshotFixtures: Readonly<Record<string, T.WorldSnapshot>> = {
   "island-midmorning": {
-    "protocolVersion": "1.0.0-draft.1",
+    "protocolVersion": "1.0.0",
     "worldId": "wld_island",
     "epoch": "ep_01jf8yzz7q3m2w4k6t8v0b2n4p",
     "revision": 100,
@@ -2259,7 +2332,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
   "epoch-change": [
     {
       "type": "hello",
-      "protocolVersion": "1.0.0-draft.1",
+      "protocolVersion": "1.0.0",
       "worldId": "wld_island",
       "epoch": "ep_01jf8yzz7q3m2w4k6t8v0b2n4p",
       "serverUnixMillis": 1796637600000,
@@ -2270,7 +2343,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
     {
       "type": "snapshot",
       "snapshot": {
-        "protocolVersion": "1.0.0-draft.1",
+        "protocolVersion": "1.0.0",
         "worldId": "wld_island",
         "epoch": "ep_01jf8yzz7q3m2w4k6t8v0b2n4p",
         "revision": 100,
@@ -2510,7 +2583,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
     },
     {
       "type": "hello",
-      "protocolVersion": "1.0.0-draft.1",
+      "protocolVersion": "1.0.0",
       "worldId": "wld_island",
       "epoch": "ep_01jf9a0b1c2d3e4f5g6h7j8k9m",
       "serverUnixMillis": 1796637600000,
@@ -2555,7 +2628,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
   "island-walk": [
     {
       "type": "hello",
-      "protocolVersion": "1.0.0-draft.1",
+      "protocolVersion": "1.0.0",
       "worldId": "wld_island",
       "epoch": "ep_01jf8yzz7q3m2w4k6t8v0b2n4p",
       "serverUnixMillis": 1796637600000,
@@ -2566,7 +2639,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
     {
       "type": "snapshot",
       "snapshot": {
-        "protocolVersion": "1.0.0-draft.1",
+        "protocolVersion": "1.0.0",
         "worldId": "wld_island",
         "epoch": "ep_01jf8yzz7q3m2w4k6t8v0b2n4p",
         "revision": 100,
@@ -3034,7 +3107,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
   "revision-gap": [
     {
       "type": "hello",
-      "protocolVersion": "1.0.0-draft.1",
+      "protocolVersion": "1.0.0",
       "worldId": "wld_island",
       "epoch": "ep_01jf8yzz7q3m2w4k6t8v0b2n4p",
       "serverUnixMillis": 1796637600000,
@@ -3045,7 +3118,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
     {
       "type": "snapshot",
       "snapshot": {
-        "protocolVersion": "1.0.0-draft.1",
+        "protocolVersion": "1.0.0",
         "worldId": "wld_island",
         "epoch": "ep_01jf8yzz7q3m2w4k6t8v0b2n4p",
         "revision": 100,

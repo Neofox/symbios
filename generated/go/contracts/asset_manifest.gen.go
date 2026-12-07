@@ -3,8 +3,8 @@
 package contracts
 
 // AssetManifest: Machine-readable catalogue of visual assets shared by the
-// renderer and the simulation (footprints, bounds, attachment points). DRAFT:
-// grid scale, pivot and clip names await Wave 0 review with the 3D lead.
+// renderer and the simulation. Dimensions, footprints, pivot-space bounds,
+// animation clips and attachment points describe the shipped art.
 type AssetManifest struct {
 	ManifestVersion string `json:"manifestVersion"`
 	// VoxelSizeMeters: Must equal WorldManifest.spatial.voxelSizeMeters.

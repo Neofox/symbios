@@ -215,9 +215,9 @@ export interface ErrorDetail {
 // ---- asset-manifest.schema.json ----
 
 /**
- * Machine-readable catalogue of visual assets shared by the renderer and the simulation
- * (footprints, bounds, attachment points). DRAFT: grid scale, pivot and clip names await
- * Wave 0 review with the 3D lead.
+ * Machine-readable catalogue of visual assets shared by the renderer and the simulation.
+ * Dimensions, footprints, pivot-space bounds, animation clips and attachment points describe
+ * the shipped art.
  */
 export interface AssetManifest {
   manifestVersion: string;
@@ -387,8 +387,12 @@ export interface CapabilityQuota {
 export type ClientMessage = ResyncRequest;
 export const ClientMessageDiscriminator = "type";
 
-export type ResyncReason = "revision_gap" | "epoch_changed" | "decode_error" | "manual";
-export const ResyncReasonValues = ["revision_gap", "epoch_changed", "decode_error", "manual"] as const satisfies readonly ResyncReason[];
+/**
+ * history_conflict means the event-history endpoint returned HTTP 409 for the observer's
+ * durable cursor.
+ */
+export type ResyncReason = "revision_gap" | "epoch_changed" | "decode_error" | "manual" | "history_conflict";
+export const ResyncReasonValues = ["revision_gap", "epoch_changed", "decode_error", "manual", "history_conflict"] as const satisfies readonly ResyncReason[];
 
 export interface ResyncRequest {
   type: "resync";

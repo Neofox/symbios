@@ -8,7 +8,8 @@
     "ResyncReason": {
       "title": "ResyncReason",
       "type": "string",
-      "enum": ["revision_gap", "epoch_changed", "decode_error", "manual"]
+      "description": "history_conflict means the event-history endpoint returned HTTP 409 for the observer's durable cursor.",
+      "enum": ["revision_gap", "epoch_changed", "decode_error", "manual", "history_conflict"]
     },
     "ResyncRequest": {
       "title": "ResyncRequest",

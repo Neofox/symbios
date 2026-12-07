@@ -66,22 +66,25 @@ func (u *ClientMessage) UnmarshalJSONFrom(dec *jsontext.Decoder) error {
 	return fmt.Errorf("contracts: ClientMessage: unknown type %q", probe.D)
 }
 
+// ResyncReason: history_conflict means the event-history endpoint returned
+// HTTP 409 for the observer's durable cursor.
 type ResyncReason string
 
 const (
-	ResyncReasonRevisionGap  ResyncReason = "revision_gap"
-	ResyncReasonEpochChanged ResyncReason = "epoch_changed"
-	ResyncReasonDecodeError  ResyncReason = "decode_error"
-	ResyncReasonManual       ResyncReason = "manual"
+	ResyncReasonRevisionGap     ResyncReason = "revision_gap"
+	ResyncReasonEpochChanged    ResyncReason = "epoch_changed"
+	ResyncReasonDecodeError     ResyncReason = "decode_error"
+	ResyncReasonManual          ResyncReason = "manual"
+	ResyncReasonHistoryConflict ResyncReason = "history_conflict"
 )
 
 // ResyncReasonValues lists every ResyncReason in schema order.
-var ResyncReasonValues = []ResyncReason{ResyncReasonRevisionGap, ResyncReasonEpochChanged, ResyncReasonDecodeError, ResyncReasonManual}
+var ResyncReasonValues = []ResyncReason{ResyncReasonRevisionGap, ResyncReasonEpochChanged, ResyncReasonDecodeError, ResyncReasonManual, ResyncReasonHistoryConflict}
 
 // Valid reports whether v is a declared ResyncReason.
 func (v ResyncReason) Valid() bool {
 	switch v {
-	case ResyncReasonRevisionGap, ResyncReasonEpochChanged, ResyncReasonDecodeError, ResyncReasonManual:
+	case ResyncReasonRevisionGap, ResyncReasonEpochChanged, ResyncReasonDecodeError, ResyncReasonManual, ResyncReasonHistoryConflict:
 		return true
 	}
 	return false

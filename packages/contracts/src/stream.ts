@@ -62,11 +62,14 @@ export class StreamTracker {
   }
 
   accept(msg: StreamMessage): StreamAction {
+    if (msg.type === "hello" || msg.type === "snapshot") {
+      const version = msg.type === "hello" ? msg.protocolVersion : msg.snapshot.protocolVersion;
+      if (version !== this.#protocolVersion) {
+        return fatal("incompatible_version", `server speaks ${version}, observer expects ${this.#protocolVersion}`);
+      }
+    }
     switch (msg.type) {
       case "hello": {
-        if (msg.protocolVersion !== this.#protocolVersion) {
-          return fatal("incompatible_version", `server speaks ${msg.protocolVersion}, observer expects ${this.#protocolVersion}`);
-        }
         const epochChanged = this.#epoch !== undefined && msg.epoch !== this.#epoch;
         if (epochChanged) {
           this.#awaitingSnapshot = true;

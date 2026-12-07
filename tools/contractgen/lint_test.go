@@ -32,7 +32,7 @@ func lintDoc(props string, extra string) string {
 func loadLint(t *testing.T, doc string) error {
 	t.Helper()
 	dir := t.TempDir()
-	if err := os.WriteFile(filepath.Join(dir, "VERSION"), []byte("1.0.0-draft.1\n"), 0o644); err != nil {
+	if err := os.WriteFile(filepath.Join(dir, "VERSION"), []byte("1.0.0\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	if err := os.WriteFile(filepath.Join(dir, "common.schema.json"), []byte(lintCommon), 0o644); err != nil {
