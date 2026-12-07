@@ -186,11 +186,11 @@ function build(): TerrainData {
   }
 
   const props: PropPlacement[] = [
-    { assetId: "prop.fence.garden", x: 3, z: 8, rotation: 0 },
+    { assetId: "prop.fence.garden", x: 3, z: 9.5, rotation: 0 },
     { assetId: "prop.woodpile", x: -7.5, z: 12, rotation: 1 },
     { assetId: "prop.lantern_post", x: -11.5, z: 7.5, rotation: 0 },
     { assetId: "prop.stump_seat", x: 1.5, z: 4.5, rotation: 0 },
-    { assetId: "prop.signpost", x: 3.5, z: 3.5, rotation: 3 },
+    { assetId: "prop.signpost", x: 3.5, z: 2.5, rotation: 3 },
     { assetId: "prop.crate_stack", x: -7.5, z: 9.5, rotation: 0 },
   ];
 
