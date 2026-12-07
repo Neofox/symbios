@@ -1,7 +1,7 @@
 import { hash3, valueNoise2 } from "../voxel/grid.ts";
 import type { MeshData } from "../voxel/mesher.ts";
 import { islandPalette, type Palette } from "../voxel/palette.ts";
-import { cellHeight, cellSurface, RAMP_DELTA, type Surface, type TerrainData } from "./terrain-data.ts";
+import { cellHeight, cellSurface, RAMP_DELTA, SURFACES, type Surface, type TerrainData } from "./terrain-data.ts";
 
 /**
  * Terrain mesher: the island as a voxel heightfield.
@@ -42,7 +42,7 @@ interface Field {
   surf: Uint8Array;
 }
 
-const SURF_ID: Record<Surface, number> = { grass: 0, meadow: 1, sand: 2, dirt: 3, path: 4, stone: 5, tilled: 6, pond_bed: 7 };
+const SURF_ID = Object.fromEntries(SURFACES.map((n, i) => [n, i])) as Record<Surface, number>;
 const SURF_NAMES = Object.keys(SURF_ID) as Surface[];
 
 export function buildField(t: TerrainData): Field {
@@ -102,6 +102,15 @@ export function islandColors(p: Palette): TerrainColors {
   const stoneTop = [c("stone.mid"), c("stone.light"), c("stone.mid"), c("stone.dark")];
   const dirtBands = [c("dirt.light"), c("dirt.mid"), c("dirt.mid"), c("dirt.dark")];
   const stoneBands = [c("stone.mid"), c("stone.dark"), c("stone.mid"), c("stone.light")];
+  const forest = [c("forest.floor_dark"), c("forest.floor"), c("forest.floor"), c("forest.moss")];
+  const autumn = [c("grass.autumn"), c("grass.autumn"), c("grass.mid"), c("grass.warm")];
+  const litter = [c("leaf.litter_orange"), c("leaf.litter_red"), c("leaf.litter_gold")];
+  const clay = [c("clay.dark"), c("clay.mid"), c("clay.mid"), c("clay.light")];
+  const clayBands = [c("clay.mid"), c("clay.dark"), c("clay.mid"), c("clay.light")];
+  const marsh = [c("marsh.mud"), c("marsh.wet"), c("marsh.grass"), c("marsh.grass")];
+  const rockTop = [c("rock.mid"), c("rock.light"), c("rock.mid"), c("rock.dark")];
+  const rockBands = [c("rock.mid"), c("rock.dark"), c("rock.deep"), c("rock.dark"), c("rock.mid"), c("rock.light")];
+  const dune = [c("dune.light"), c("sand.light"), c("dune.light"), c("sand.mid")];
   const pick = (arr: number[], v: number) => arr[Math.min(arr.length - 1, Math.floor(v * arr.length))]!;
   return {
     top(f, tx, tz) {
@@ -131,17 +140,38 @@ export function islandColors(p: Palette): TerrainColors {
         }
         case "pond_bed":
           return n < 0.5 ? c("soil.wet") : c("sand.wet");
+        case "forest":
+          return hash3(tx, 8, tz, 3) < 0.09 ? c("forest.needles") : pick(forest, n);
+        case "autumn": {
+          const l = hash3(tx, 9, tz, 4);
+          return l < 0.2 ? litter[Math.floor(hash3(tx, 10, tz, 5) * 3)]! : pick(autumn, n);
+        }
+        case "clay":
+          return pick(clay, n);
+        case "marsh":
+          return pick(marsh, n);
+        case "rock":
+          return hash3(tx, 11, tz, 6) < 0.06 ? c("stone.moss") : pick(rockTop, n);
+        case "dune":
+          return hash3(tx, 12, tz, 7) < 0.07 ? c("dune.grass") : pick(dune, n);
       }
     },
     wall(f, tx, tz, y, depth, seaVox) {
       const s = surfAt(f, tx, tz);
-      const grassy = s === "grass" || s === "meadow";
+      const grassy = s === "grass" || s === "meadow" || s === "forest" || s === "autumn" || s === "marsh";
       if (grassy || s === "tilled" || s === "path" || s === "dirt") {
         // Grass lip with drips of 1–3 voxels per 1/4 m strip.
         const drip = 1 + Math.floor(hash3(tx, 7, tz, 11) * 3);
         if (grassy && depth < drip) return c("grass.lip");
       }
       if (s === "sand") return y <= seaVox + 1 ? c("sand.wet") : depth < 2 ? c("sand.light") : c("sand.dark");
+      if (s === "dune") return y <= seaVox + 1 ? c("sand.wet") : depth < 2 ? c("dune.light") : c("sand.mid");
+      if (s === "clay") return clayBands[(((y >> 2) % 4) + 4) % 4]!;
+      if (s === "rock") {
+        // Cool basalt strata, 4-voxel bands with hand-cut offsets.
+        const band = Math.floor((y + (hash3(tx, 5, tz, 4) < 0.3 ? 2 : 0)) / 4);
+        return hash3(tx, y, tz, 14) < 0.04 ? c("rock.light") : rockBands[((band % 6) + 6) % 6]!;
+      }
       if (y < 8 || s === "stone" || s === "pond_bed") {
         // Stone strata: 3-voxel bands, offset per strip so lines stay hand-cut.
         const band = Math.floor((y + (hash3(tx, 5, tz, 4) < 0.25 ? 1 : 0)) / 3);
@@ -152,6 +182,25 @@ export function islandColors(p: Palette): TerrainColors {
       if (hash3(tx, y >> 2, tz, 21) < 0.035) return c("stone.mid");
       return dirtBands[((band % 4) + 4) % 4]!;
     },
+  };
+}
+
+/**
+ * Far-view colours: one colour per 1 m cell instead of per 1/4 m tile, wall
+ * strata in 4-voxel bands, and the deep sea floor in one tone. Heights are
+ * untouched, so the coarse mesh has exactly the fine mesh's silhouette (it
+ * also serves as the shadow caster) with about a sixth of the triangles.
+ */
+export function coarseColors(base: TerrainColors, palette: Palette, deepVox = -16): TerrainColors {
+  const snap = (v: number) => v - (((v % TILES_PER_CELL) + TILES_PER_CELL) % TILES_PER_CELL);
+  const deep = palette.index("sand.dark");
+  return {
+    top(f, tx, tz, t) {
+      const x = snap(tx);
+      const z = snap(tz);
+      return topAt(f, x, z) <= deepVox ? deep : base.top(f, x, z, t);
+    },
+    wall: (f, tx, tz, y, depth, seaVox) => base.wall(f, snap(tx), snap(tz), y & ~3, depth & ~3, seaVox),
   };
 }
 
@@ -203,6 +252,32 @@ export function meshTerrain(t: TerrainData, chunkCells = 16, palette: Palette = 
     for (let cx = 0; cx < t.gridWidth; cx += chunkCells) {
       const mesh = meshChunk(t, f, colors, palette, cx * TILES_PER_CELL, cz * TILES_PER_CELL, chunkCells * TILES_PER_CELL);
       if (mesh.vertexCount) out.push({ cx: cx / chunkCells, cz: cz / chunkCells, mesh });
+    }
+  return out;
+}
+
+export interface TerrainChunkLevels {
+  cx: number;
+  cz: number;
+  /** Per-tile colours, for near views. */
+  fine: MeshData;
+  /** Per-cell colours (coarseColors), for far views and the shadow pass. */
+  coarse: MeshData;
+}
+
+/** Both colour levels per chunk, sharing one field. */
+export function meshTerrainLevels(t: TerrainData, chunkCells = 32, palette: Palette = islandPalette): TerrainChunkLevels[] {
+  const f = buildField(t);
+  const fine = islandColors(palette);
+  const coarse = coarseColors(fine, palette);
+  const out: TerrainChunkLevels[] = [];
+  const n = chunkCells * TILES_PER_CELL;
+  for (let cz = 0; cz < t.gridDepth; cz += chunkCells)
+    for (let cx = 0; cx < t.gridWidth; cx += chunkCells) {
+      const a = meshChunk(t, f, fine, palette, cx * TILES_PER_CELL, cz * TILES_PER_CELL, n);
+      if (!a.vertexCount) continue;
+      const b = meshChunk(t, f, coarse, palette, cx * TILES_PER_CELL, cz * TILES_PER_CELL, n);
+      out.push({ cx: cx / chunkCells, cz: cz / chunkCells, fine: a, coarse: b });
     }
   return out;
 }

@@ -18,18 +18,28 @@ export interface CameraView {
   perspective: boolean;
 }
 
+/** Keys 1–9 select the first nine, in this order. */
 export const BOOKMARKS: Record<string, CameraView> = {
-  island: { target: [-1, 1.5, 0], yaw: 0.62, pitch: 0.78, height: 46, perspective: true },
+  island: { target: [4, 6, -6], yaw: 0.62, pitch: 0.74, height: 175, perspective: true },
+  home: { target: [-1, 1.5, 0], yaw: 0.62, pitch: 0.78, height: 46, perspective: true },
   creature: { target: [0, 1, 2], yaw: 0.45, pitch: 0.48, height: 4.2, perspective: true },
   cabin: { target: [-10, 1.6, 10], yaw: 0.9, pitch: 0.62, height: 9, perspective: true },
+  lake: { target: [50, 6, -42], yaw: 0.5, pitch: 0.6, height: 42, perspective: true },
+  spine: { target: [-14, 13, -80], yaw: 0.3, pitch: 0.5, height: 75, perspective: true },
+  cove: { target: [14, 1, 100], yaw: 0.9, pitch: 0.55, height: 36, perspective: true },
+  birch: { target: [-56, 3, 48], yaw: 0.7, pitch: 0.6, height: 40, perspective: true },
+  map: { target: [0, 6, 0], yaw: 0.62, pitch: 1.1, height: 250, perspective: false },
   pond: { target: [8.5, 0.6, 6.5], yaw: 0.25, pitch: 0.62, height: 12, perspective: true },
   garden: { target: [2.5, 1.2, 9.5], yaw: -0.35, pitch: 0.66, height: 9, perspective: true },
-  map: { target: [0, 1, 1], yaw: 0.62, pitch: 0.6, height: 58, perspective: false },
+  glade: { target: [-74, 3, -22], yaw: 0.4, pitch: 0.7, height: 30, perspective: true },
+  stones: { target: [80, 4.5, -6], yaw: 0.6, pitch: 0.6, height: 30, perspective: true },
 };
 
 const MIN_H = 2.2;
-const MAX_H = 90;
-const ORTHO_DIST = 160;
+const MAX_H = 320;
+const ORTHO_DIST = 320;
+/** Half-extent of the world the camera may pan over (the 256 m island plus sea). */
+const PAN_LIMIT = 135;
 
 export class CameraRig {
   readonly ortho: OrthographicCamera;
@@ -45,7 +55,7 @@ export class CameraRig {
   #t = 0;
 
   constructor() {
-    this.ortho = new OrthographicCamera(-1, 1, 1, -1, 1, 420);
+    this.ortho = new OrthographicCamera(-1, 1, 1, -1, 1, 900);
     this.persp = new PerspectiveCamera(32, 16 / 9, 0.1, 900);
     this.goal = structuredClone(BOOKMARKS.island!);
     this.cur = structuredClone(BOOKMARKS.island!);
@@ -93,8 +103,8 @@ export class CameraRig {
     const up = h / Math.max(0.35, Math.sin(this.goal.pitch));
     this.goal.target[0] += (c * dx * h * this.#aspect - s * dy * up) * 1;
     this.goal.target[2] += (-s * dx * h * this.#aspect - c * dy * up) * 1;
-    this.goal.target[0] = MathUtils.clamp(this.goal.target[0], -40, 40);
-    this.goal.target[2] = MathUtils.clamp(this.goal.target[2], -40, 40);
+    this.goal.target[0] = MathUtils.clamp(this.goal.target[0], -PAN_LIMIT, PAN_LIMIT);
+    this.goal.target[2] = MathUtils.clamp(this.goal.target[2], -PAN_LIMIT, PAN_LIMIT);
   }
 
   togglePerspective(): void {
@@ -140,7 +150,7 @@ export class CameraRig {
     const dist = h / (2 * Math.tan(MathUtils.degToRad(this.persp.fov / 2)));
     this.persp.position.copy(t).addScaledVector(dir, dist);
     this.persp.near = Math.max(0.05, dist * 0.02);
-    this.persp.far = 900;
+    this.persp.far = dist + 1400;
     this.persp.lookAt(t);
     this.persp.updateProjectionMatrix();
   }

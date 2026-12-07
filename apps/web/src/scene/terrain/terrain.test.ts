@@ -3,7 +3,7 @@ import { streamFixtures, WorldSnapshotFixtures, WorldManifestFixtures } from "@s
 import { describe, expect, it } from "vitest";
 import island from "../../../../../assets/source/terrain/island.terrain.ts";
 import { cellHeight, heightAt, rampIndex, validateTerrain, worldGridCellToTerrainCell, worldToCell, type TerrainData } from "./terrain-data.ts";
-import { meshTerrain } from "./terrain-mesher.ts";
+import { meshTerrain, meshTerrainLevels } from "./terrain-mesher.ts";
 
 const t = island.build();
 const ramps = rampIndex(t);
@@ -82,12 +82,38 @@ describe("island terrain agrees with the shared fixtures", () => {
 });
 
 describe("terrain mesher", () => {
+  // Budgets measured on the 256 × 256 island: fine 917k, coarse 142k triangles.
   it("meshes the island in merged chunks well under one quad per cell face", () => {
-    const chunks = meshTerrain(t, 16);
+    const chunks = meshTerrain(t, 32);
     let tris = 0;
     for (const c of chunks) tris += c.mesh.triangleCount;
     expect(chunks.length).toBeGreaterThan(4);
     expect(tris).toBeGreaterThan(1000);
-    expect(tris).toBeLessThan(400_000);
+    // A naive mesher emits at least 2 triangles per tile top (16 per cell): 2.1M here.
+    expect(tris).toBeLessThan(1_000_000);
+  });
+
+  it("the coarse level keeps the fine silhouette with far fewer triangles", () => {
+    const levels = meshTerrainLevels(t, 32);
+    let fine = 0;
+    let coarse = 0;
+    for (const c of levels) {
+      fine += c.fine.triangleCount;
+      coarse += c.coarse.triangleCount;
+      // Same heights, so the same bounds: the coarse mesh can stand in for shadows and far views.
+      expect(bounds(c.coarse.positions)).toEqual(bounds(c.fine.positions));
+    }
+    expect(coarse).toBeLessThan(200_000);
+    expect(coarse * 4).toBeLessThan(fine);
   });
 });
+
+function bounds(p: Float32Array): number[] {
+  const b = [Infinity, Infinity, Infinity, -Infinity, -Infinity, -Infinity];
+  for (let i = 0; i < p.length; i += 3)
+    for (let k = 0; k < 3; k++) {
+      b[k] = Math.min(b[k]!, p[i + k]!);
+      b[k + 3] = Math.max(b[k + 3]!, p[i + k]!);
+    }
+  return b;
+}

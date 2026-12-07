@@ -1,5 +1,5 @@
 import { type AssetDefinition, type AssetManifest, parse } from "@symbios/contracts";
-import { type AnimationClip, BoxGeometry, Group, Mesh, MeshStandardMaterial, type Object3D } from "three";
+import { type AnimationClip, BoxGeometry, type BufferGeometry, Group, type Material, type Matrix4, Mesh, MeshStandardMaterial, type Object3D } from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { voxelMaterial } from "./materials.ts";
 
@@ -9,11 +9,24 @@ import { voxelMaterial } from "./materials.ts";
  * visible placeholder so a missing export never hides an entity.
  */
 
+/** One drawable piece of an asset, with its transform relative to the asset pivot. */
+export interface AssetPiece {
+  geometry: BufferGeometry;
+  material: Material;
+  matrix: Matrix4;
+}
+
 export interface AssetTemplate {
   def: AssetDefinition | undefined;
   scene: Group;
   clips: AnimationClip[];
   placeholder: boolean;
+  /**
+   * Pieces per level of detail: 1 is full resolution, 2 and 4 the baked
+   * `__lod<f>` downsamples (flora and props). The LOD nodes are removed from
+   * `scene`, so clones never draw them.
+   */
+  levels: Map<number, AssetPiece[]>;
 }
 
 export class AssetLibrary {
@@ -53,7 +66,8 @@ export class AssetLibrary {
     const def = this.#defs.get(assetId);
     if (!def?.runtime) {
       this.warnings.push(`no runtime export for ${assetId}; showing a placeholder`);
-      return { def, scene: placeholder(def), clips: [], placeholder: true };
+      const scene = placeholder(def);
+      return { def, scene, clips: [], placeholder: true, levels: piecesOf(scene) };
     }
     const url = this.base + def.runtime.path.replace(/^assets\/runtime\//, "");
     try {
@@ -66,10 +80,11 @@ export class AssetLibrary {
           m.receiveShadow = true;
         }
       });
-      return { def, scene: gltf.scene, clips: gltf.animations, placeholder: false };
+      return { def, scene: gltf.scene, clips: gltf.animations, placeholder: false, levels: piecesOf(gltf.scene) };
     } catch (e) {
       this.warnings.push(`failed to load ${assetId}: ${(e as Error).message}`);
-      return { def, scene: placeholder(def), clips: [], placeholder: true };
+      const scene = placeholder(def);
+      return { def, scene, clips: [], placeholder: true, levels: piecesOf(scene) };
     }
   }
 
@@ -77,6 +92,33 @@ export class AssetLibrary {
   static instantiate(t: AssetTemplate): Object3D {
     return t.scene.clone(true);
   }
+}
+
+/** Splits a loaded asset into pieces per level of detail and detaches the LOD nodes. */
+function piecesOf(scene: Group): Map<number, AssetPiece[]> {
+  scene.updateMatrixWorld(true);
+  const levels = new Map<number, AssetPiece[]>();
+  const lodNodes: Object3D[] = [];
+  scene.traverse((o) => {
+    const m = /__lod(\d+)$/.exec(o.name);
+    if (m) lodNodes.push(o);
+  });
+  const add = (level: number, mesh: Mesh) => {
+    const list = levels.get(level) ?? [];
+    list.push({ geometry: mesh.geometry, material: mesh.material as Material, matrix: mesh.matrixWorld.clone() });
+    levels.set(level, list);
+  };
+  for (const n of lodNodes) {
+    const level = Number(/__lod(\d+)$/.exec(n.name)![1]);
+    n.traverse((o) => {
+      if ((o as Mesh).isMesh) add(level, o as Mesh);
+    });
+    n.removeFromParent();
+  }
+  scene.traverse((o) => {
+    if ((o as Mesh).isMesh) add(1, o as Mesh);
+  });
+  return levels;
 }
 
 const placeholderMaterial = new MeshStandardMaterial({ color: 0xd04fd0, roughness: 0.8, transparent: true, opacity: 0.75 });

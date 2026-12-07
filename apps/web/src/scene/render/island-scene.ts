@@ -1,12 +1,9 @@
 import {
-  BufferAttribute,
-  BufferGeometry,
   Color,
   DirectionalLight,
   FogExp2,
   Group,
   HemisphereLight,
-  Mesh,
   NeutralToneMapping,
   type Object3D,
   PCFShadowMap,
@@ -19,14 +16,14 @@ import {
 import type { StreamDriver } from "../stream/driver.ts";
 import { PoseInterpolator } from "../stream/interpolation.ts";
 import { rampIndex, type RampDir, type TerrainData, worldGridCellToTerrainCell, worldGridCellToWorld } from "../terrain/terrain-data.ts";
-import { meshTerrain } from "../terrain/terrain-mesher.ts";
 import { AssetLibrary } from "./assets.ts";
 import { CameraRig } from "./camera.ts";
 import { approachCyclic, lightingFor, type LightingState } from "./daylight.ts";
 import { EntityRegistry } from "./entities.ts";
 import { voxelMaterial, sceneUniforms } from "./materials.ts";
 import { RenderMetrics } from "./metrics.ts";
-import { buildProps } from "./props.ts";
+import { buildProps, type PropField } from "./props.ts";
+import { buildTerrainLod, SHADOW_LAYER, type TerrainLod } from "./terrain-lod.ts";
 import { buildScatter, type Scatter } from "./scatter.ts";
 import { createWater, type WaterRig } from "./water.ts";
 import { createFireflies, type Fireflies } from "./fireflies.ts";
@@ -42,6 +39,9 @@ export interface IslandSceneOptions {
   /** Fixed device pixel ratio (benchmarks); otherwise adaptive. */
   pixelRatio?: number;
 }
+
+/** Exponential-squared haze: about 10 % at 250 m, a third of the way to white at 500 m. */
+const FOG_DENSITY = 0.0013;
 
 const QUALITY: Record<Quality, { dprMax: number; shadow: number }> = {
   high: { dprMax: 2, shadow: 4096 },
@@ -83,10 +83,14 @@ export class IslandScene {
   #last = 0;
   #adaptTimer = 0;
   #shadowFrame = 0;
+  props: PropField | undefined;
+  /** Milliseconds per startup step, for the dev HUD and the perf report. */
+  readonly loadTimings: Record<string, number> = {};
   #lastShadowSun = [0, 0, 0];
   readonly #ray = new Raycaster();
   readonly #background = new Color();
   #scatter: Scatter | undefined;
+  #terrain: TerrainLod | undefined;
   #footprintKey = "";
 
   constructor(opts: IslandSceneOptions) {
@@ -116,6 +120,8 @@ export class IslandScene {
     this.key.shadow.normalBias = 0;
     this.key.shadow.radius = 2;
     this.key.shadow.camera.updateProjectionMatrix();
+    // The shadow pass also sees the coarse terrain (terrain-lod.ts).
+    this.key.shadow.camera.layers.enable(SHADOW_LAYER);
     this.scene.add(this.key, this.key.target, this.hemi);
     this.scene.fog = new FogExp2(0xcfe6f5, 0.0);
     this.scene.background = this.#background;
@@ -123,33 +129,30 @@ export class IslandScene {
   }
 
   async init(): Promise<void> {
+    let t0 = performance.now();
+    const lap = (name: string) => {
+      const now = performance.now();
+      this.loadTimings[name] = Math.round(now - t0);
+      t0 = now;
+    };
     await this.lib.loadManifest();
-    // Terrain chunks, meshed from the shared data at startup.
-    const terrainGroup = new Group();
-    terrainGroup.name = "terrain";
-    const mat = voxelMaterial({ fx: false });
-    for (const c of meshTerrain(this.terrain, 16)) {
-      const g = new BufferGeometry();
-      g.setAttribute("position", new BufferAttribute(c.mesh.positions, 3));
-      g.setAttribute("color", new BufferAttribute(c.mesh.colors, 3));
-      g.setIndex(new BufferAttribute(c.mesh.indices, 1));
-      g.computeBoundingSphere();
-      const m = new Mesh(g, mat);
-      m.name = `terrain_${c.cx}_${c.cz}`;
-      m.castShadow = true;
-      m.receiveShadow = true;
-      terrainGroup.add(m);
-    }
-    this.static.add(terrainGroup);
+    lap("manifest");
+    // Terrain chunks, meshed from the shared data at startup, two colour levels each.
+    this.#terrain = buildTerrainLod(this.terrain, voxelMaterial({ fx: false }));
+    this.static.add(this.#terrain.group);
+    lap("terrain");
     this.water = createWater(this.terrain);
     this.scene.add(this.water.sky, this.water.sea);
-    if (this.water.pond) this.scene.add(this.water.pond);
+    for (const p of this.water.ponds) this.scene.add(p);
+    lap("water");
     // Authored props and forests (proposed as world entities, P1), instanced per asset.
-    this.static.add(await buildProps(this.terrain, this.lib, this.ramps));
+    this.props = await buildProps(this.terrain, this.lib, this.ramps);
+    this.static.add(this.props.group);
+    lap("props");
     // Cosmetic scatter: instanced tufts, flowers, pebbles.
-    const scatter = await buildScatter(this.terrain, this.lib, this.ramps);
-    this.#scatter = scatter;
-    this.static.add(scatter);
+    this.#scatter = await buildScatter(this.terrain, this.lib, this.ramps);
+    this.static.add(this.#scatter.group);
+    lap("scatter");
     this.fireflies = createFireflies(this.terrain);
     this.scene.add(this.fireflies.points);
     this.static.updateMatrixWorld(true);
@@ -158,6 +161,12 @@ export class IslandScene {
       o.matrixAutoUpdate = false;
     });
     this.resize();
+    lap("finish");
+  }
+
+  /** Per-category visibility counters for the perf report. */
+  stats(): { terrain: ReturnType<TerrainLod["stats"]> | undefined; props: ReturnType<PropField["stats"]> | undefined; scatter: ReturnType<Scatter["stats"]> | undefined } {
+    return { terrain: this.#terrain?.stats(), props: this.props?.stats(), scatter: this.#scatter?.stats() };
   }
 
   attach(driver: StreamDriver): void {
@@ -226,17 +235,34 @@ export class IslandScene {
     }
     this.rig.update(dt);
     // Aerial perspective: distant land and sea fade into the horizon colour.
-    (this.scene.fog as FogExp2).density = this.rig.cur.perspective ? 0.0058 : 0;
-    this.renderer.render(this.scene, this.rig.active);
+    (this.scene.fog as FogExp2).density = this.rig.cur.perspective ? FOG_DENSITY : 0;
+    const cam = this.rig.active;
+    this.water?.sky.position.copy(cam.position);
+    this.#terrain?.update(cam, this.renderer.domElement.height);
+    this.props?.update(cam, this.renderer.domElement.height);
+    this.#scatter?.update(cam, this.renderer.domElement.height);
+    this.renderer.render(this.scene, cam);
     const cpu = performance.now() - t0;
     this.metrics.endFrame(cpu);
     this.#adapt(dt, cpu);
   }
 
   #applyLighting(l: LightingState): void {
-    // Key light orbits the island centre; the shadow box covers the whole island.
-    this.key.position.set(l.keyDir[0] * 80, l.keyDir[1] * 80, l.keyDir[2] * 80);
-    this.key.target.position.set(0, 0, 0);
+    // The shadow box follows the camera target and grows with the view, snapped
+    // to whole shadow texels so edges do not shimmer while the camera moves.
+    const half = Math.min(200, Math.max(18, this.rig.cur.height * 0.8));
+    const texel = (2 * half) / this.key.shadow.mapSize.x;
+    const cx = Math.round(this.rig.cur.target[0] / texel) * texel;
+    const cz = Math.round(this.rig.cur.target[2] / texel) * texel;
+    const reach = half + 120;
+    this.key.position.set(cx + l.keyDir[0] * reach, l.keyDir[1] * reach, cz + l.keyDir[2] * reach);
+    this.key.target.position.set(cx, 0, cz);
+    this.key.target.updateMatrixWorld();
+    const sc = this.key.shadow.camera;
+    if (sc.right !== half) {
+      Object.assign(sc, { left: -half, right: half, top: half, bottom: -half, near: 1, far: reach * 2 + 60 });
+      sc.updateProjectionMatrix();
+    }
     this.key.color.setRGB(...l.keyColor, SRGBColorSpace);
     this.key.intensity = l.keyIntensity;
     this.hemi.color.setRGB(...l.hemiSky, SRGBColorSpace);
@@ -260,7 +286,7 @@ export class IslandScene {
   /** Grass and flowers never poke through floors: hide scatter on construction footprints. */
   #hideScatterUnderStructures(): void {
     const store = this.driver?.store;
-    if (!store || !this.#scatter?.hideCells) return;
+    if (!store || !this.#scatter) return;
     let key = "";
     for (const e of store.entities.values()) {
       const c = e.construction;

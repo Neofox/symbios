@@ -514,7 +514,7 @@
       },
       "runtime": {
         "path": "assets/runtime/flora/flora.berry_bush.glb",
-        "sizeBytes": 104952,
+        "sizeBytes": 159332,
         "triangles": 2212
       },
       "dimensionsVoxels": {
@@ -557,7 +557,7 @@
       },
       "runtime": {
         "path": "assets/runtime/flora/flora.carrot.glb",
-        "sizeBytes": 62752,
+        "sizeBytes": 95624,
         "triangles": 1236
       },
       "dimensionsVoxels": {
@@ -600,7 +600,7 @@
       },
       "runtime": {
         "path": "assets/runtime/flora/flora.oak_tree.large.glb",
-        "sizeBytes": 999140,
+        "sizeBytes": 1544656,
         "triangles": 21632
       },
       "dimensionsVoxels": {
@@ -643,7 +643,7 @@
       },
       "runtime": {
         "path": "assets/runtime/flora/flora.pine.small.glb",
-        "sizeBytes": 243924,
+        "sizeBytes": 393860,
         "triangles": 5254
       },
       "dimensionsVoxels": {
@@ -687,7 +687,7 @@
       },
       "runtime": {
         "path": "assets/runtime/flora/flora.pine.tall.glb",
-        "sizeBytes": 567124,
+        "sizeBytes": 887632,
         "triangles": 12280
       },
       "dimensionsVoxels": {
@@ -731,7 +731,7 @@
       },
       "runtime": {
         "path": "assets/runtime/flora/flora.shrub.glb",
-        "sizeBytes": 80508,
+        "sizeBytes": 115764,
         "triangles": 1720
       },
       "dimensionsVoxels": {
@@ -775,7 +775,7 @@
       },
       "runtime": {
         "path": "assets/runtime/flora/flora.tree.round.glb",
-        "sizeBytes": 374940,
+        "sizeBytes": 582580,
         "triangles": 8102
       },
       "dimensionsVoxels": {
@@ -819,7 +819,7 @@
       },
       "runtime": {
         "path": "assets/runtime/flora/flora.tree.round_small.glb",
-        "sizeBytes": 197748,
+        "sizeBytes": 313828,
         "triangles": 4250
       },
       "dimensionsVoxels": {
@@ -949,7 +949,7 @@
       },
       "runtime": {
         "path": "assets/runtime/props/prop.boulder.glb",
-        "sizeBytes": 118412,
+        "sizeBytes": 166092,
         "triangles": 2544
       },
       "dimensionsVoxels": {
@@ -993,7 +993,7 @@
       },
       "runtime": {
         "path": "assets/runtime/props/prop.boulder_small.glb",
-        "sizeBytes": 42424,
+        "sizeBytes": 60092,
         "triangles": 892
       },
       "dimensionsVoxels": {
@@ -1037,7 +1037,7 @@
       },
       "runtime": {
         "path": "assets/runtime/props/prop.crate_stack.glb",
-        "sizeBytes": 30092,
+        "sizeBytes": 47492,
         "triangles": 624
       },
       "dimensionsVoxels": {
@@ -1080,7 +1080,7 @@
       },
       "runtime": {
         "path": "assets/runtime/props/prop.fence.garden.glb",
-        "sizeBytes": 83088,
+        "sizeBytes": 142820,
         "triangles": 1776
       },
       "dimensionsVoxels": {
@@ -1123,7 +1123,7 @@
       },
       "runtime": {
         "path": "assets/runtime/props/prop.lantern_post.glb",
-        "sizeBytes": 19560,
+        "sizeBytes": 30132,
         "triangles": 392
       },
       "dimensionsVoxels": {
@@ -1166,7 +1166,7 @@
       },
       "runtime": {
         "path": "assets/runtime/props/prop.signpost.glb",
-        "sizeBytes": 11224,
+        "sizeBytes": 18872,
         "triangles": 214
       },
       "dimensionsVoxels": {
@@ -1209,7 +1209,7 @@
       },
       "runtime": {
         "path": "assets/runtime/props/prop.stump_seat.glb",
-        "sizeBytes": 37912,
+        "sizeBytes": 54756,
         "triangles": 794
       },
       "dimensionsVoxels": {
@@ -1252,7 +1252,7 @@
       },
       "runtime": {
         "path": "assets/runtime/props/prop.woodpile.glb",
-        "sizeBytes": 89440,
+        "sizeBytes": 121944,
         "triangles": 1914
       },
       "dimensionsVoxels": {

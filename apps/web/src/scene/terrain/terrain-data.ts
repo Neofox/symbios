@@ -8,7 +8,8 @@
  * assets/source/terrain/*.terrain.ts.
  */
 
-export const SURFACES = ["grass", "meadow", "sand", "dirt", "path", "stone", "tilled", "pond_bed"] as const;
+// Append only: TerrainData stores indices into this list.
+export const SURFACES = ["grass", "meadow", "sand", "dirt", "path", "stone", "tilled", "pond_bed", "forest", "autumn", "clay", "marsh", "rock", "dune"] as const;
 export type Surface = (typeof SURFACES)[number];
 
 export type RampDir = "n" | "s" | "e" | "w";
@@ -62,7 +63,7 @@ export const RAMP_DELTA: Record<RampDir, [number, number]> = { n: [0, -1], s: [0
 export function validateTerrain(t: TerrainData): void {
   const n = t.gridWidth * t.gridDepth;
   if (t.heights.length !== n || t.surface.length !== n) throw new Error(`terrain ${t.terrainId}: expected ${n} cells`);
-  for (const h of t.heights) if (!Number.isInteger(h) || h < -8 || h > 24) throw new Error(`terrain: bad height ${h}`);
+  for (const h of t.heights) if (!Number.isInteger(h) || h < -8 || h > 96) throw new Error(`terrain: bad height ${h}`);
   for (const s of t.surface) if (!Number.isInteger(s) || s < 0 || s >= SURFACES.length) throw new Error(`terrain: bad surface ${s}`);
   for (const r of t.ramps) {
     const [dx, dz] = RAMP_DELTA[r.dir];
@@ -125,8 +126,15 @@ export function rampIndex(t: TerrainData): Map<number, RampDir> {
   return m;
 }
 
+const pondIndex = new WeakMap<TerrainData, Map<number, number>>();
+
 export function pondLevelAt(t: TerrainData, x: number, z: number): number | undefined {
-  const i = z * t.gridWidth + x;
-  for (const p of t.ponds) if (p.cells.includes(i)) return p.levelMeters;
-  return undefined;
+  let m = pondIndex.get(t);
+  if (!m) {
+    m = new Map();
+    for (const p of t.ponds) for (const c of p.cells) m.set(c, p.levelMeters);
+    pondIndex.set(t, m);
+  }
+  if (x < 0 || z < 0 || x >= t.gridWidth || z >= t.gridDepth) return undefined;
+  return m.get(z * t.gridWidth + x);
 }

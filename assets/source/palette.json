@@ -111,6 +111,113 @@
     { "name": "sprout.mid", "hex": "#7cc44f", "sway": 0.4 },
     { "name": "sprout.dark", "hex": "#5ba33b", "sway": 0.4 },
 
+    { "name": "forest.floor", "hex": "#4d7634" },
+    { "name": "forest.floor_dark", "hex": "#3f6530" },
+    { "name": "forest.needles", "hex": "#6e5c3c" },
+    { "name": "forest.moss", "hex": "#5d8b38" },
+
+    { "name": "grass.autumn", "hex": "#9aa646" },
+
+    { "name": "leaf.litter_orange", "hex": "#cf7f30" },
+    { "name": "leaf.litter_red", "hex": "#b4552d" },
+    { "name": "leaf.litter_gold", "hex": "#d6a541" },
+
+    { "name": "clay.light", "hex": "#c98c63" },
+    { "name": "clay.mid", "hex": "#b06f4b" },
+    { "name": "clay.dark", "hex": "#8c553a" },
+    { "name": "clay.brick", "hex": "#b8603e" },
+
+    { "name": "marsh.mud", "hex": "#5c5137" },
+    { "name": "marsh.wet", "hex": "#4b5a3d" },
+    { "name": "marsh.grass", "hex": "#6f8f49" },
+
+    { "name": "rock.light", "hex": "#9c9daa" },
+    { "name": "rock.mid", "hex": "#7c7e8d" },
+    { "name": "rock.dark", "hex": "#5c5e6d" },
+    { "name": "rock.deep", "hex": "#45475a" },
+
+    { "name": "dune.light", "hex": "#efdead" },
+    { "name": "dune.grass", "hex": "#b6b471" },
+
+    { "name": "cave.dark", "hex": "#22212a" },
+    { "name": "cave.deep", "hex": "#141319" },
+
+    { "name": "ruin.light", "hex": "#cbc4b2" },
+    { "name": "ruin.mid", "hex": "#a9a190" },
+    { "name": "ruin.dark", "hex": "#867f71" },
+    { "name": "ruin.deep", "hex": "#6a6459" },
+    { "name": "ruin.moss", "hex": "#6e8f43" },
+    { "name": "ruin.lichen", "hex": "#b9b36b" },
+
+    { "name": "rune.glow", "hex": "#7fe3d6", "emissive": 1 },
+    { "name": "rune.dim", "hex": "#5c9e98" },
+
+    { "name": "birch.bark", "hex": "#ebe6da" },
+    { "name": "birch.mark", "hex": "#3f3a36" },
+    { "name": "birch.leaf", "hex": "#e1c04b", "sway": 0.7 },
+    { "name": "birch.leaf_light", "hex": "#f1d96a", "sway": 0.7 },
+    { "name": "birch.leaf_dark", "hex": "#c29a34", "sway": 0.7 },
+
+    { "name": "maple.red", "hex": "#c3492f", "sway": 0.7 },
+    { "name": "maple.orange", "hex": "#df7a2f", "sway": 0.7 },
+    { "name": "maple.dark", "hex": "#8e3325", "sway": 0.7 },
+
+    { "name": "apple.leaf", "hex": "#5b993b", "sway": 0.6 },
+    { "name": "apple.leaf_light", "hex": "#79b44c", "sway": 0.6 },
+    { "name": "apple.fruit", "hex": "#d43b2b", "sway": 0.5 },
+    { "name": "apple.blossom", "hex": "#f3c5d2", "sway": 0.6 },
+
+    { "name": "hive.mid", "hex": "#d8a23b" },
+    { "name": "hive.dark", "hex": "#a7742b" },
+    { "name": "hive.band", "hex": "#7c5622" },
+
+    { "name": "giant.cap", "hex": "#c7473b" },
+    { "name": "giant.cap_dark", "hex": "#9c3330" },
+    { "name": "giant.spot", "hex": "#f2e8d8" },
+    { "name": "giant.stem", "hex": "#e7dbbf" },
+    { "name": "giant.gill", "hex": "#c8a78a" },
+
+    { "name": "glowcap.mid", "hex": "#5fd0e8", "emissive": 1 },
+    { "name": "glowcap.light", "hex": "#aaf0ff", "emissive": 1 },
+    { "name": "glowcap.stem", "hex": "#cfe4df" },
+
+    { "name": "fern.mid", "hex": "#4f8a3a", "sway": 0.6 },
+    { "name": "fern.light", "hex": "#6aa64a", "sway": 0.6 },
+
+    { "name": "reed.dry", "hex": "#c6af6a", "sway": 0.8 },
+
+    { "name": "cattail.head", "hex": "#6a4529", "sway": 0.8 },
+
+    { "name": "ore.copper", "hex": "#c56f3a" },
+    { "name": "ore.verdigris", "hex": "#4fa58a" },
+    { "name": "ore.iron", "hex": "#7a4a3b" },
+    { "name": "ore.iron_dark", "hex": "#4e3631" },
+    { "name": "ore.gold", "hex": "#e8c04a" },
+
+    { "name": "crystal.mid", "hex": "#8fc8f2", "emissive": 1 },
+    { "name": "crystal.light", "hex": "#d5f1ff", "emissive": 1 },
+    { "name": "crystal.dark", "hex": "#5a86c4" },
+
+    { "name": "quarry.cut", "hex": "#b7b3a8" },
+    { "name": "quarry.cut_dark", "hex": "#8f8b80" },
+
+    { "name": "driftwood.light", "hex": "#cfc2a6" },
+    { "name": "driftwood.mid", "hex": "#a8987a" },
+    { "name": "driftwood.dark", "hex": "#7d6e58" },
+
+    { "name": "hull.light", "hex": "#9b6c48" },
+    { "name": "hull.mid", "hex": "#7a5236" },
+    { "name": "hull.dark", "hex": "#563823" },
+
+    { "name": "sail.cloth", "hex": "#e8dcc0", "sway": 0.4 },
+    { "name": "sail.patch", "hex": "#c9b48a", "sway": 0.4 },
+
+    { "name": "rope.mid", "hex": "#b89a62" },
+
+    { "name": "barnacle", "hex": "#d8d4c4" },
+
+    { "name": "seaweed", "hex": "#3f6b4a", "sway": 0.5 },
+
     { "name": "debug.magenta", "hex": "#ff00ff" }
   ]
 }

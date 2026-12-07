@@ -1,23 +1,42 @@
 // Genesis Island terrain source. Deterministic: the same code always produces
 // the same assets/runtime/terrain/island.json. Heights are integer 0.5 m steps
-// on the 64 × 64 navigation grid (origin −32, 0, −32), so Go's navigation and
-// the renderer read identical numbers.
+// per 1 m cell, so Go's navigation and the renderer read identical numbers.
 //
-// Hard constraints come from the shared fixtures (contracts/v1/fixtures):
-// the creature stands at y 1.0 around (0.5, 2.5) and at y 0.5 at (7.6, 5.4),
-// the old oak at y 1.5 on (−6, −8), the berry bush and carrot at 1.0, the pond
-// bank at 0.5 on (8, 6), and the cabin's 4 × 5 cells from anchor (20, 40) are
-// level at 1.0. src/scene/terrain/terrain.test.ts checks every one of them.
-import type { TerrainData, TerrainSource, Surface, RampDir, PropPlacement } from "../../../apps/web/src/scene/terrain/terrain-data.ts";
+// The terrain is 256 × 256 cells (origin −128, 0, −128). The world manifest's
+// navigation grid is still the central 64 × 64 (origin −32): construction
+// anchors are cells of that grid (TerrainData.worldGrid). Land outside it is
+// art until the manifest grows (proposal P7).
+//
+// Hard constraints come from the shared fixtures (contracts/v1/fixtures), all
+// inside the "home valley" core: the creature stands at y 1.0 around (0.5, 2.5)
+// and at y 0.5 at (7.6, 5.4), the old oak at y 1.5 on (−6, −8), the berry bush
+// and carrot at 1.0, the pond bank at 0.5 on (8, 6), and the cabin's 4 × 5
+// cells from anchor (20, 40) are level at 1.0. src/scene/terrain/terrain.test.ts
+// checks every one of them. The core keeps the original 64 × 64 island's shapes;
+// the world around it is new.
+//
+// Layout (world metres; +X east, −Z north; the default camera looks from the south-east):
+//   north      the Spine: a terraced mountain range to 23 m, a spring, a cave mouth, a ruined watchtower
+//   north-east an upland lake with an islet; a quarry on the mountain's east flank
+//   east       the plateau, an orchard, a wildflower meadow, the stone-circle hill
+//   south-east a cliff headland with a ruined arch
+//   south      open fields (buildable), dunes, a beach cove with a shipwreck
+//   south-west an autumn birch wood, a clay pit, a lagoon marsh
+//   west       pine highlands with a sunken mushroom glade
 import { readFileSync } from "node:fs";
+import { SURFACES, type PropPlacement, type RampDir, type Surface, type TerrainData, type TerrainSource } from "../../../apps/web/src/scene/terrain/terrain-data.ts";
 
 /** The world manifest's navigation grid: construction anchors are its cells. */
-const WORLD = (JSON.parse(readFileSync(new URL("../../../worlds/island/manifest.json", import.meta.url), "utf8")) as { spatial: { origin: { x: number; y: number; z: number }; gridWidth: number; gridDepth: number } }).spatial;
+const WORLD = (
+  JSON.parse(readFileSync(new URL("../../../worlds/island/manifest.json", import.meta.url), "utf8")) as {
+    spatial: { origin: { x: number; y: number; z: number }; gridWidth: number; gridDepth: number };
+  }
+).spatial;
 
-const W = 64;
-const D = 64;
-const ORIGIN = { x: -32, y: 0, z: -32 };
-const SURFACE_INDEX: Record<Surface, number> = { grass: 0, meadow: 1, sand: 2, dirt: 3, path: 4, stone: 5, tilled: 6, pond_bed: 7 };
+const W = 256;
+const D = 256;
+const ORIGIN = { x: -128, y: 0, z: -128 };
+const S = Object.fromEntries(SURFACES.map((n, i) => [n, i])) as Record<Surface, number>;
 
 function hash(x: number, z: number, seed: number): number {
   let h = Math.imul(x | 0, 0x27d4eb2d) ^ Math.imul(z | 0, 0x165667b1) ^ Math.imul(seed | 0, 0x85ebca77);
@@ -40,59 +59,200 @@ function noise(x: number, z: number, seed: number): number {
   return a + (b - a) * sx + (c - a) * sz + (a - b - c + d) * sx * sz;
 }
 
+/** Three-octave value noise in [0, 1). */
+function fbm(x: number, z: number, seed: number): number {
+  return (noise(x, z, seed) * 4 + noise(x * 2.03 + 17, z * 2.03 + 9, seed + 1) * 2 + noise(x * 4.1 + 3, z * 4.1 + 31, seed + 2)) / 7;
+}
+
 const inEllipse = (x: number, z: number, cx: number, cz: number, rx: number, rz: number) => ((x - cx) / rx) ** 2 + ((z - cz) / rz) ** 2 <= 1;
+const ellipseD = (x: number, z: number, cx: number, cz: number, rx: number, rz: number) => Math.sqrt(((x - cx) / rx) ** 2 + ((z - cz) / rz) ** 2);
+
+function segDist(px: number, pz: number, ax: number, az: number, bx: number, bz: number): number {
+  const vx = bx - ax;
+  const vz = bz - az;
+  const t = Math.max(0, Math.min(1, ((px - ax) * vx + (pz - az) * vz) / (vx * vx + vz * vz)));
+  return Math.hypot(px - ax - vx * t, pz - az - vz * t);
+}
+
+// ---------------------------------------------------------------------------
+// The home valley: the original 64 × 64 island's shapes, minus its coast.
+
+/** Old island radius (superellipse) and coastline: the core is everything inside. */
+const coreRadius = (wx: number, wz: number) => (Math.abs(wx) ** 2.7 + Math.abs(wz * 0.98) ** 2.7) ** (1 / 2.7);
+const coreCoast = (wx: number, wz: number) => {
+  const ang = Math.atan2(wz, wx);
+  return 28.4 + 2.0 * (noise(Math.cos(ang) * 2.4 + 7, Math.sin(ang) * 2.4 + 3, 11) - 0.5) * 2 + (wz > 0 ? 0.5 : 0);
+};
+const inCore = (wx: number, wz: number) => coreRadius(wx, wz) <= coreCoast(wx, wz);
+/** The pinned home area: fixture entities, the synthetic day's routes and the cabin. Never carved or forested. */
+const pinned = (wx: number, wz: number) =>
+  (wx > -16 && wx < 16 && wz > -16 && wz < 24) || inEllipse(wx, wz, 10, 7.6, 5, 4.5) || inEllipse(wx, wz, -6, -8, 5, 5);
+
+/** Northern ridge: terraces rising to 6 m, with a lower notch in the middle (the way north). */
+const ridge = (wx: number, wz: number) => {
+  const valley = Math.max(0, 1 - Math.abs(wx - 1) / 7) * 4.5;
+  const d = -wz - 16.8 + 3.2 * (noise(wx * 0.13 + 4, 2, 21) - 0.5) - valley;
+  if (d < 0) return 0;
+  const tiers = [5, 9, 12];
+  const bands = [0, 4.2, 8.4];
+  let h = 0;
+  for (let i = 0; i < tiers.length; i++) if (d >= bands[i]! + (noise(wx * 0.2, i * 5, 22) - 0.5) * 1.6) h = tiers[i]!;
+  return h;
+};
+/** Western plateau behind the cabin. */
+const westPlateau = (wx: number, wz: number) => {
+  const edge = -16.5 + 2.4 * (noise(wz * 0.14, 1, 23) - 0.5) * 2 - (wz > 14 ? (wz - 14) * 0.6 : 0);
+  if (wx > edge) return 0;
+  return wx < edge - 5.5 + 2 * (noise(wz * 0.2, 9, 24) - 0.5) ? 6 : 3;
+};
+/** Eastern plateau behind the meadow. */
+const eastPlateau = (wx: number, wz: number) => {
+  if (wz > 13 || inEllipse(wx, wz, 9, 7, 7.6, 6.6)) return 0;
+  const edge = 17.2 + 2.4 * (noise(wz * 0.15, 3, 25) - 0.5) * 2 + (wz > 6 ? (wz - 6) * 0.7 : 0);
+  if (wx < edge) return 0;
+  return wx > edge + 5 + 2 * (noise(wz * 0.2, 7, 26) - 0.5) ? 7 : 4;
+};
+
+function coreCell(wx: number, wz: number): [number, Surface] {
+  let h = 2;
+  let s: Surface = "grass";
+  // South-east meadow, one step down, holding the pond.
+  if (inEllipse(wx, wz, 9, 7, 6.5, 5.5)) [h, s] = [1, "meadow"];
+  // North-west hill: the old oak's terrace (1.5 m), a knoll (2.0 m) and a crown (2.5 m).
+  if (inEllipse(wx, wz, -9, -11, 7.6, 6.8)) [h, s] = [3, "grass"];
+  if (inEllipse(wx, wz, -12.5, -14.5, 4.4, 3.8)) [h, s] = [4, "grass"];
+  if (inEllipse(wx, wz, -13.5, -15.5, 2.2, 1.9)) [h, s] = [5, "stone"];
+  // North-east rocky outcrop.
+  if (inEllipse(wx, wz, 13, -12.5, 3.6, 3.0)) [h, s] = [3, "stone"];
+  if (inEllipse(wx, wz, 13.6, -13.2, 1.7, 1.4)) [h, s] = [4, "stone"];
+  const hh = Math.max(ridge(wx, wz), westPlateau(wx, wz), eastPlateau(wx, wz));
+  if (hh > h) [h, s] = [hh, hh >= 10 && noise(wx * 0.3, wz * 0.3, 27) > 0.35 ? "stone" : "grass"];
+  return [h, s];
+}
+
+// ---------------------------------------------------------------------------
+// The world around it.
+
+/** Island coastline: superellipse radius vs a noisy coast with two bays. */
+const islandRadius = (wx: number, wz: number) => (Math.abs(wx) ** 2.4 + Math.abs(wz) ** 2.4) ** (1 / 2.4);
+function coastAt(wx: number, wz: number): number {
+  const ang = Math.atan2(wz, wx);
+  const cx = Math.cos(ang);
+  const sz = Math.sin(ang);
+  let c = 113 + 9 * (fbm(cx * 1.6 + 5, sz * 1.6 + 5, 61) - 0.5) * 2 + 3 * (noise(cx * 6 + 2, sz * 6 + 8, 62) - 0.5);
+  // South cove (beach and shipwreck) and the east estuary (river mouth).
+  const bay = (a0: number, width: number, depth: number) => {
+    const da = Math.atan2(Math.sin(ang - a0), Math.cos(ang - a0));
+    return depth * Math.max(0, 1 - (da / width) ** 2);
+  };
+  c -= bay(Math.PI / 2 - 0.08, 0.32, 15);
+  c -= bay(-0.05, 0.12, 9);
+  return c;
+}
+
+/** Named sites kept clear of forests, for landmarks and future POIs. */
+export const SITES: { id: string; x: number; z: number; r: number }[] = [
+  { id: "spring", x: 4, z: -70, r: 5 },
+  { id: "watchtower", x: -52, z: -64, r: 7 },
+  { id: "cave", x: -30, z: -63, r: 6 },
+  { id: "quarry", x: 54, z: -80, r: 11 },
+  { id: "lake_islet", x: 57, z: -45, r: 4 },
+  { id: "stone_circle", x: 80, z: -6, r: 10 },
+  { id: "orchard", x: 39, z: 25, r: 13 },
+  { id: "beehive_meadow", x: 74, z: 40, r: 9 },
+  { id: "arch", x: 94, z: 72, r: 8 },
+  { id: "shipwreck", x: 14, z: 106, r: 10 },
+  { id: "clay_pit", x: -30, z: 86, r: 9 },
+  { id: "marsh", x: -86, z: 70, r: 9 },
+  { id: "mushroom_glade", x: -74, z: -22, r: 8 },
+  { id: "fields", x: 4, z: 58, r: 24 },
+];
+
+function outerCell(wx: number, wz: number): [number, Surface] {
+  const n = (f: number, seed: number) => fbm(wx * f, wz * f, seed);
+  let h = 2;
+  let s: Surface = "grass";
+  // Lowland: broad half-metre swells.
+  const roll = n(0.022, 51);
+  if (roll > 0.6) h = 4;
+  else if (roll > 0.5) h = 3;
+  if (n(0.03, 52) > 0.6) s = "meadow";
+
+  // North upland (the lake shelf), level with the home valley's ridge.
+  if (wz < -24 + 8 * (n(0.04, 53) - 0.5) && Math.abs(wx - 4) < 82 + 14 * (n(0.03, 54) - 0.5)) {
+    h = 12;
+    if (n(0.05, 55) > 0.64) h = 13;
+    s = n(0.04, 56) > 0.55 ? "forest" : "grass";
+  }
+  // East plateau, stepping down toward the coast.
+  if (wx > 18 && wz < 12 + 6 * (n(0.05, 57) - 0.5) && wz > -30) {
+    const e = wx + 8 * (n(0.04, 58) - 0.5);
+    const t = e < 46 ? 7 : e < 62 ? 5 : 0;
+    if (t > h) [h, s] = [t, n(0.05, 59) > 0.62 ? "meadow" : "grass"];
+  }
+  // West highlands: three tiers of pine forest rising inland.
+  const westCut = 24 + 10 * (n(0.03, 60) - 0.5); // the highlands give way to the birch hills in the south
+  if (wz < westCut) {
+    const e = -wx + 10 * (n(0.035, 63) - 0.5);
+    const t = e > 86 ? 18 : e > 66 ? 14 : e > 44 ? 10 : e > 22 ? 6 : 0;
+    if (t > h) [h, s] = [t, n(0.06, 64) > 0.3 ? "forest" : "grass"];
+  }
+  // South-west birch hills.
+  const bw = ellipseD(wx, wz, -56, 48, 34, 28) + 0.25 * (n(0.05, 65) - 0.5);
+  if (bw < 1) {
+    const hill = n(0.045, 66);
+    h = hill > 0.62 ? 7 : hill > 0.5 ? 5 : 4;
+    s = "autumn";
+  }
+  // The Spine: a terraced range across the north, peaking at 23 m.
+  const md = segDist(wx, wz, -78, -82, 46, -96);
+  const peak = Math.max(0, 1 - Math.hypot(wx + 14, wz + 92) / 26) * 10;
+  const hm = 44 - md * 1.15 + 14 * (n(0.045, 67) - 0.5) + peak;
+  if (hm > 13) {
+    const t = Math.min(46, 13 + Math.floor((hm - 13) / 4) * 4);
+    if (t > h) [h, s] = [t, t >= 25 ? "rock" : t >= 17 ? (n(0.07, 68) > 0.42 ? "rock" : "forest") : n(0.06, 69) > 0.35 ? "forest" : "grass"];
+  }
+  // Stone-circle hill: a flat crown inside a ring of terraces.
+  const sc = Math.hypot(wx - 80, wz + 6) + 3 * (n(0.08, 70) - 0.5);
+  if (sc < 9) [h, s] = [9, "meadow"];
+  else if (sc < 14 && h < 7) [h, s] = [7, "grass"];
+  // South-east headland: sea cliffs with a flat top.
+  if (ellipseD(wx, wz, 92, 70, 24, 17) + 0.2 * (n(0.06, 71) - 0.5) < 1) [h, s] = [Math.max(h, 9), n(0.07, 72) > 0.6 ? "stone" : "grass"];
+  // Mushroom glade: a hollow sunk into the highlands.
+  const mg = ellipseD(wx, wz, -74, -22, 12, 10) + 0.25 * (n(0.08, 73) - 0.5);
+  if (mg < 1) [h, s] = [6, "forest"];
+  // Open fields south of the valley: flat and buildable.
+  if (ellipseD(wx, wz, 4, 58, 46, 26) + 0.15 * (n(0.04, 74) - 0.5) < 1) [h, s] = [2, n(0.05, 75) > 0.55 ? "meadow" : "grass"];
+  // Orchard and the beehive meadow, on gentle shelves.
+  if (ellipseD(wx, wz, 39, 25, 15, 11) < 1) [h, s] = [3, "grass"];
+  if (ellipseD(wx, wz, 74, 40, 17, 13) + 0.2 * (n(0.07, 76) - 0.5) < 1) [h, s] = [3, "meadow"];
+  // Clay pit: a shallow dig in the south-west lowland.
+  if (ellipseD(wx, wz, -30, 86, 9, 5.5) < 1) [h, s] = [1, "clay"];
+  else if (ellipseD(wx, wz, -30, 86, 12, 8) < 1 && h > 2) h = 2;
+  return [h, s];
+}
 
 function build(): TerrainData {
   const heights = new Array<number>(W * D).fill(0);
   const surface = new Array<number>(W * D).fill(0);
+  const idx = (x: number, z: number) => z * W + x;
   const set = (x: number, z: number, h: number, s: Surface) => {
-    heights[z * W + x] = h;
-    surface[z * W + x] = SURFACE_INDEX[s];
+    heights[idx(x, z)] = h;
+    surface[idx(x, z)] = S[s];
   };
-  const get = (x: number, z: number) => heights[z * W + x]!;
-  const setSurface = (x: number, z: number, s: Surface) => (surface[z * W + x] = SURFACE_INDEX[s]);
-  const surf = (x: number, z: number) => surface[z * W + x]!;
-
-  // Highland shape helpers (world metres). Tier heights are in 0.5 m steps.
-  const coastAt = (wx: number, wz: number) => {
-    const ang = Math.atan2(wz, wx);
-    return 28.4 + 2.0 * (noise(Math.cos(ang) * 2.4 + 7, Math.sin(ang) * 2.4 + 3, 11) - 0.5) * 2 + (wz > 0 ? 0.5 : 0);
-  };
-  // Superellipse distance: fills the square grid better than a disc.
-  const radius = (wx: number, wz: number) => (Math.abs(wx) ** 2.7 + Math.abs(wz) ** 2.7) ** (1 / 2.7);
-  /** Northern ridge: terraces rising to 6 m, with a lower valley in the middle. */
-  const ridge = (wx: number, wz: number) => {
-    const valley = Math.max(0, 1 - Math.abs(wx - 1) / 7) * 4.5;
-    const d = -wz - 16.8 + 3.2 * (noise(wx * 0.13 + 4, 2, 21) - 0.5) - valley;
-    if (d < 0) return 0;
-    const tiers = [5, 9, 12];
-    const bands = [0, 4.2, 8.4];
-    let h = 0;
-    for (let i = 0; i < tiers.length; i++) if (d >= bands[i]! + (noise(wx * 0.2, i * 5, 22) - 0.5) * 1.6) h = tiers[i]!;
-    return h;
-  };
-  /** Western forest plateau behind the cabin. */
-  const west = (wx: number, wz: number) => {
-    const edge = -16.5 + 2.4 * (noise(wz * 0.14, 1, 23) - 0.5) * 2 - (wz > 14 ? (wz - 14) * 0.6 : 0);
-    if (wx > edge) return 0;
-    return wx < edge - 5.5 + 2 * (noise(wz * 0.2, 9, 24) - 0.5) ? 6 : 3;
-  };
-  /** Eastern pine plateau behind the meadow. */
-  const east = (wx: number, wz: number) => {
-    if (wz > 13 || inEllipse(wx, wz, 9, 7, 7.6, 6.6)) return 0;
-    const edge = 17.2 + 2.4 * (noise(wz * 0.15, 3, 25) - 0.5) * 2 + (wz > 6 ? (wz - 6) * 0.7 : 0);
-    if (wx < edge) return 0;
-    return wx > edge + 5 + 2 * (noise(wz * 0.2, 7, 26) - 0.5) ? 7 : 4;
-  };
+  const get = (x: number, z: number) => heights[idx(x, z)]!;
+  const surf = (x: number, z: number) => surface[idx(x, z)]!;
+  const setSurface = (x: number, z: number, s: Surface) => (surface[idx(x, z)] = S[s]);
+  const cellOf = (wx: number, wz: number): [number, number] => [Math.floor(wx - ORIGIN.x), Math.floor(wz - ORIGIN.z)];
+  const core = new Uint8Array(W * D);
 
   for (let z = 0; z < D; z++)
     for (let x = 0; x < W; x++) {
-      // Cell centre in world metres.
       const wx = ORIGIN.x + x + 0.5;
       const wz = ORIGIN.z + z + 0.5;
+      const r = islandRadius(wx, wz);
       const coast = coastAt(wx, wz);
-      const r = radius(wx * 1.0, wz * 0.98);
-      if (r > coast + 3) {
+      if (r > coast + 6) {
         set(x, z, -2, "sand");
         continue;
       }
@@ -100,27 +260,34 @@ function build(): TerrainData {
         set(x, z, -1, "sand");
         continue;
       }
-      set(x, z, 2, "grass");
-      // South-east meadow, one step down, holding the pond.
-      if (inEllipse(wx, wz, 9, 7, 6.5, 5.5)) set(x, z, 1, "meadow");
-      // North-west hill: the old oak's terrace (1.5 m), a knoll (2.0 m) and a crown (2.5 m).
-      if (inEllipse(wx, wz, -9, -11, 7.6, 6.8)) set(x, z, 3, "grass");
-      if (inEllipse(wx, wz, -12.5, -14.5, 4.4, 3.8)) set(x, z, 4, "grass");
-      if (inEllipse(wx, wz, -13.5, -15.5, 2.2, 1.9)) set(x, z, 5, "stone");
-      // North-east rocky outcrop.
-      if (inEllipse(wx, wz, 13, -12.5, 3.6, 3.0)) set(x, z, 3, "stone");
-      if (inEllipse(wx, wz, 13.6, -13.2, 1.7, 1.4)) set(x, z, 4, "stone");
-      // Highlands around the pinned core.
-      const hh = Math.max(ridge(wx, wz), west(wx, wz), east(wx, wz));
-      if (hh > get(x, z)) set(x, z, hh, hh >= 10 && noise(wx * 0.3, wz * 0.3, 27) > 0.35 ? "stone" : "grass");
-      // Beach only where the land is low; highlands meet the sea as cliffs.
-      const beachWidth = wz > 4 ? 3.6 : 2.0;
-      if (get(x, z) <= 2 && r > coast - beachWidth) set(x, z, 1, "sand");
+      if (inCore(wx, wz)) {
+        core[idx(x, z)] = 1;
+        const [h, s] = coreCell(wx, wz);
+        set(x, z, h, s);
+        continue;
+      }
+      let [h, s] = outerCell(wx, wz);
+      // Beaches where the land is low; high ground meets the sea as cliffs.
+      const south = wz > 60;
+      const beachWidth = south ? 9 + 4 * fbm(wx * 0.05, 3, 77) : 4.5;
+      if (h <= 4 && r > coast - beachWidth) [h, s] = [1, "sand"];
+      else if (south && h <= 4 && r > coast - beachWidth - 10) [h, s] = [fbm(wx * 0.09, wz * 0.09, 78) > 0.52 ? 3 : 2, "dune"];
+      set(x, z, h, s);
     }
 
-  // Rocky shoulders where the hill meets the coast.
+  // Lagoon and marsh on the west coast: the sea comes in, reeds and mud around it.
   for (let z = 0; z < D; z++)
     for (let x = 0; x < W; x++) {
+      const wx = ORIGIN.x + x + 0.5;
+      const wz = ORIGIN.z + z + 0.5;
+      const d = ellipseD(wx, wz, -96, 72, 16, 10) + 0.3 * (fbm(wx * 0.1, wz * 0.1, 79) - 0.5);
+      if (d < 1) set(x, z, -1, "marsh");
+      else if (d < 1.7 && get(x, z) >= 0 && !core[idx(x, z)]) set(x, z, 1, "marsh");
+    }
+
+  // Rocky shoulders where any land drops three steps or more.
+  for (let z = 1; z < D - 1; z++)
+    for (let x = 1; x < W - 1; x++) {
       const h = get(x, z);
       if (h < 3) continue;
       let maxDrop = 0;
@@ -129,16 +296,30 @@ function build(): TerrainData {
         [-1, 0],
         [0, 1],
         [0, -1],
-      ] as const) {
-        const nx = x + dx;
-        const nz = z + dz;
-        if (nx < 0 || nz < 0 || nx >= W || nz >= D) continue;
-        maxDrop = Math.max(maxDrop, h - get(nx, nz));
-      }
-      if (maxDrop >= 3 && surf(x, z) === SURFACE_INDEX.grass && noise(x * 0.35, z * 0.35, 5) > 0.58) setSurface(x, z, "stone");
+      ] as const)
+        maxDrop = Math.max(maxDrop, h - get(x + dx, z + dz));
+      const s = surf(x, z);
+      if (maxDrop >= 3 && (s === S.grass || s === S.forest || s === S.meadow) && noise(x * 0.35, z * 0.35, 5) > 0.55) setSurface(x, z, h >= 17 ? "rock" : "stone");
     }
 
-  // Pond: bed at 0 m, water at 0.375 m, one step below the 0.5 m meadow bank.
+  // Upland lake: bed two steps below its banks, an islet with a landmark.
+  const lakeCells: number[] = [];
+  for (let z = 0; z < D; z++)
+    for (let x = 0; x < W; x++) {
+      const wx = ORIGIN.x + x + 0.5;
+      const wz = ORIGIN.z + z + 0.5;
+      const d = ellipseD(wx, wz, 50, -44, 19, 11.5) + 0.12 * (fbm(wx * 0.12, wz * 0.12, 80) - 0.5);
+      if (d < 1.25 && d >= 1) set(x, z, 12, d < 1.1 ? "sand" : surf(x, z) === S.forest ? "grass" : (SURFACES[surf(x, z)] as Surface));
+      if (d >= 1) continue;
+      if (Math.hypot(wx - 57, wz + 45) < 3.4) {
+        set(x, z, 13, Math.hypot(wx - 57, wz + 45) < 2.2 ? "meadow" : "stone");
+        continue;
+      }
+      set(x, z, d < 0.6 ? 9 : 10, "pond_bed");
+      lakeCells.push(idx(x, z));
+    }
+
+  // Home pond: bed at 0 m, water at 0.375 m, one step below the 0.5 m meadow bank.
   const pondCells: number[] = [];
   for (let z = 0; z < D; z++)
     for (let x = 0; x < W; x++) {
@@ -146,82 +327,189 @@ function build(): TerrainData {
       const wz = ORIGIN.z + z + 0.5;
       if (inEllipse(wx, wz, 10, 7.6, 2.6, 2.2)) {
         set(x, z, 0, "pond_bed");
-        pondCells.push(z * W + x);
+        pondCells.push(idx(x, z));
       }
     }
-
-  // A sea stack and a pair of tidal rocks for the southern view.
-  const stack = (cx: number, cz: number, h: number) => {
-    const x = cx - ORIGIN.x;
-    const z = cz - ORIGIN.z;
-    set(x, z, h, "stone");
-  };
-  stack(-27, 26, 4);
-  stack(-26, 26, 2);
-  stack(-27, 27, 1);
-  stack(26, 27, 2);
-  stack(27, 27, 1);
-  stack(28, -27, 7);
-  stack(28, -26, 3);
 
   // Garden: tilled beds around the carrot (2.5, 9.5), on the 1.0 m plateau.
-  for (let z = 40; z <= 42; z++) for (let x = 33; x <= 36; x++) setSurface(x, z, "tilled");
+  const C = (wx: number, wz: number) => cellOf(wx, wz);
+  {
+    const [x0, z0] = C(1, 8);
+    for (let z = z0; z <= z0 + 2; z++) for (let x = x0; x <= x0 + 3; x++) setSurface(x, z, "tilled");
+  }
+  // Cabin plot: world-grid anchor (20, 40), 4 × 5 cells, level at 1.0 m, plus a porch strip to the north.
+  {
+    const ax = 20 + (WORLD.origin.x - ORIGIN.x);
+    const az = 40 + (WORLD.origin.z - ORIGIN.z);
+    for (let z = az - 1; z <= az + 4; z++) for (let x = ax - 1; x <= ax + 4; x++) set(x, z, 2, z === az - 1 || x === ax - 1 || x === ax + 4 ? "dirt" : "grass");
+  }
 
-  // Cabin plot: anchor (20, 40), 4 × 5 cells, level at 1.0 m, plus a porch strip to the north.
-  for (let z = 39; z <= 44; z++) for (let x = 19; x <= 24; x++) set(x, z, 2, z === 39 || x === 19 || x === 24 ? "dirt" : "grass");
-
-  // Paths (dirt), as cell polylines.
-  const path = (pts: [number, number][]) => {
+  // Paths. Core paths are the original cell polylines (world metres here);
+  // outer paths are carved: at most one height step per cell, with stairs.
+  const ramps: { x: number; z: number; dir: RampDir }[] = [];
+  const rampAt = new Set<number>();
+  const paint = (x: number, z: number) => {
+    const s = surf(x, z);
+    if (s !== S.tilled && s !== S.pond_bed && s !== S.stone && s !== S.rock) setSurface(x, z, "path");
+  };
+  const walk = (pts: [number, number][], each: (x: number, z: number, px: number, pz: number) => void) => {
+    let [x0, z0] = C(pts[0]![0], pts[0]![1]);
+    each(x0, z0, x0, z0);
     for (let i = 1; i < pts.length; i++) {
-      let [x0, z0] = pts[i - 1]!;
-      const [x1, z1] = pts[i]!;
+      const [x1, z1] = C(pts[i]![0], pts[i]![1]);
       while (x0 !== x1 || z0 !== z1) {
-        const s = surf(x0, z0);
-        if (s !== SURFACE_INDEX.tilled && s !== SURFACE_INDEX.pond_bed && s !== SURFACE_INDEX.stone) setSurface(x0, z0, "path");
+        const [px, pz] = [x0, z0];
         if (Math.abs(x1 - x0) >= Math.abs(z1 - z0)) x0 += Math.sign(x1 - x0);
         else z0 += Math.sign(z1 - z0);
+        each(x0, z0, px, pz);
       }
-      setSurface(x1, z1, "path");
     }
   };
-  path([
-    [21, 38],
-    [25, 37],
-    [29, 35],
-    [32, 35],
-    [35, 35],
-    [36, 35],
-    [38, 37],
+  const corePath = (pts: [number, number][]) => walk(pts, (x, z) => paint(x, z));
+  corePath([
+    [-10.5, 6.5],
+    [-6.5, 5.5],
+    [-2.5, 3.5],
+    [0.5, 3.5],
+    [3.5, 3.5],
+    [4.5, 3.5],
+    [6.5, 5.5],
   ]);
-  path([
-    [32, 35],
-    [33, 38],
-    [33, 39],
+  corePath([
+    [0.5, 3.5],
+    [1.5, 6.5],
+    [1.5, 7.5],
   ]);
-  path([
-    [32, 35],
-    [34, 31],
-    [35, 29],
+  corePath([
+    [0.5, 3.5],
+    [2.5, -0.5],
+    [3.5, -2.5],
   ]);
-  path([
-    [29, 35],
-    [27, 30],
-    [27, 26],
+  corePath([
+    [-2.5, 3.5],
+    [-4.5, -1.5],
+    [-4.5, -5.5],
+  ]);
+  // Core stairs: the meadow step on the creature's route to the pond, and the hill terrace.
+  const addRamp = (x: number, z: number, dir: RampDir) => {
+    ramps.push({ x, z, dir });
+    rampAt.add(idx(x, z));
+    setSurface(x, z, "path");
+  };
+  addRamp(...C(4.5, 3.5), "w");
+  addRamp(...C(-4.5, -5.5), "w");
+
+  /** Outer trail: paints a path and carves stairs so each cell differs by at most one step. */
+  const trail = (pts: [number, number][]) => {
+    walk(pts, (x, z, px, pz) => {
+      if (x === px && z === pz) {
+        paint(x, z);
+        return;
+      }
+      if (get(x, z) < 0 || surf(x, z) === S.pond_bed) return; // fords are left to bridges
+      const prev = get(px, pz);
+      if (pinned(ORIGIN.x + x + 0.5, ORIGIN.z + z + 0.5)) {
+        // Inside the pinned area heights never change; a one-step edge gets stairs.
+        paint(x, z);
+        const h = get(x, z);
+        if (Math.abs(h - prev) === 1) {
+          const [lx, lz, hx, hz] = h > prev ? [px, pz, x, z] : [x, z, px, pz];
+          if (!rampAt.has(idx(lx, lz))) addRamp(lx, lz, hx > lx ? "e" : hx < lx ? "w" : hz > lz ? "s" : "n");
+        }
+        return;
+      }
+      let h = get(x, z);
+      if (h > prev + 1) h = prev + 1;
+      if (h < prev - 1) h = prev - 1;
+      set(x, z, h, "path");
+      if (h !== prev) {
+        const [lx, lz, hx, hz] = h > prev ? [px, pz, x, z] : [x, z, px, pz];
+        const dir: RampDir = hx > lx ? "e" : hx < lx ? "w" : hz > lz ? "s" : "n";
+        if (!rampAt.has(idx(lx, lz))) addRamp(lx, lz, dir);
+      }
+    });
+  };
+  // North: up through the ridge's notch onto the upland, to the lake shore.
+  trail([
+    [3.5, -2.5],
+    [2.5, -14.5],
+    [1.5, -34.5],
+    [14.5, -40.5],
+    [30.5, -44.5],
+  ]);
+  // Mountain trail to the watchtower, past the cave.
+  trail([
+    [1.5, -34.5],
+    [-18.5, -46.5],
+    [-30.5, -56.5],
+    [-44.5, -60.5],
+    [-52.5, -62.5],
+  ]);
+  // Spring trail.
+  trail([
+    [1.5, -34.5],
+    [3.5, -62.5],
+  ]);
+  // Lake to the quarry.
+  trail([
+    [69.5, -42.5],
+    [62.5, -60.5],
+    [54.5, -72.5],
+  ]);
+  // West: from the cabin to the highlands and the mushroom glade.
+  trail([
+    [-10.5, 6.5],
+    [-22.5, 5.5],
+    [-38.5, 2.5],
+    [-54.5, -6.5],
+    [-66.5, -14.5],
+    [-70.5, -18.5],
+  ]);
+  // South-west: the birch wood, the clay pit.
+  trail([
+    [-38.5, 2.5],
+    [-44.5, 26.5],
+    [-52.5, 44.5],
+    [-42.5, 66.5],
+    [-32.5, 80.5],
+  ]);
+  // South: the fields and the beach cove.
+  trail([
+    [1.5, 7.5],
+    [2.5, 20.5],
+    [4.5, 44.5],
+    [7.5, 72.5],
+    [11.5, 96.5],
+  ]);
+  // East: orchard, wildflower meadow, stone-circle hill.
+  trail([
+    [6.5, 5.5],
+    [15.5, 12.5],
+    [27.5, 17.5],
+    [38.5, 24.5],
+    [58.5, 32.5],
+    [72.5, 38.5],
+  ]);
+  trail([
+    [58.5, 32.5],
+    [70.5, 12.5],
+    [76.5, 0.5],
+    [79.5, -5.5],
+  ]);
+  // South-east headland.
+  trail([
+    [72.5, 38.5],
+    [86.5, 58.5],
+    [93.5, 70.5],
   ]);
 
-  // Stairs. The meadow step on the creature's route to the pond, and the hill terrace.
-  const ramps: { x: number; z: number; dir: RampDir }[] = [
-    { x: 36, z: 35, dir: "w" },
-    { x: 27, z: 26, dir: "w" },
-  ];
-  for (const r of ramps) setSurface(r.x, r.z, "path");
-
-  // Make sure every ramp spans exactly one step (validated again by the pipeline).
-  for (const r of ramps) {
+  // Keep only stairs that still span exactly one step (a later trail may have
+  // re-cut a neighbour); the pipeline validates the rest again.
+  const spans = (r: { x: number; z: number; dir: RampDir }) => {
     const d = r.dir === "w" ? [-1, 0] : r.dir === "e" ? [1, 0] : r.dir === "n" ? [0, -1] : [0, 1];
-    const hi = get(r.x + d[0]!, r.z + d[1]!);
-    if (hi !== get(r.x, r.z) + 1) throw new Error(`island: ramp ${r.x},${r.z} spans ${get(r.x, r.z)}→${hi}`);
-  }
+    return get(r.x + d[0]!, r.z + d[1]!) === get(r.x, r.z) + 1;
+  };
+  for (let i = ramps.length - 1; i >= 0; i--) if (!spans(ramps[i]!)) rampAt.delete(idx(ramps[i]!.x, ramps[i]!.z)), ramps.splice(i, 1);
 
   const props: PropPlacement[] = [
     { assetId: "prop.fence.garden", x: 3, z: 9.5, rotation: 0 },
@@ -231,11 +519,13 @@ function build(): TerrainData {
     { assetId: "prop.signpost", x: 3.5, z: 2.5, rotation: 3 },
     { assetId: "prop.crate_stack", x: -7.5, z: 9.5, rotation: 0 },
   ];
-  props.push(...forest(get, surf));
+  const onPath = new Uint8Array(W * D);
+  for (let i = 0; i < W * D; i++) if (surface[i] === S.path) onPath[i] = 1;
+  props.push(...forest(get, surf, onPath, rampAt));
 
   return {
     terrainId: "terrain.island",
-    version: 1,
+    version: 2,
     origin: ORIGIN,
     worldGrid: { origin: WORLD.origin, gridWidth: WORLD.gridWidth, gridDepth: WORLD.gridDepth },
     cellSizeMeters: 1,
@@ -245,7 +535,10 @@ function build(): TerrainData {
     seaLevelMeters: 0.25,
     heights,
     surface,
-    ponds: [{ id: "pond", levelMeters: 0.375, cells: pondCells }],
+    ponds: [
+      { id: "pond", levelMeters: 0.375, cells: pondCells },
+      { id: "lake", levelMeters: 5.875, cells: lakeCells },
+    ],
     ramps,
     props,
     scatterSeed: 20261207,
@@ -253,69 +546,113 @@ function build(): TerrainData {
 }
 
 /**
- * Cosmetic forests, shrubs and boulders on the highlands and the outer
- * plateau, never inside the pinned core where the fixtures and the synthetic
- * day walk (proposal P1: make these world entities so navigation sees them).
+ * Cosmetic forests, shrubs and boulders by biome, never inside the pinned
+ * core, on paths or on landmark sites (proposal P2: make these world entities
+ * so navigation sees them).
  */
-function forest(get: (x: number, z: number) => number, surf: (x: number, z: number) => number): PropPlacement[] {
+function forest(
+  get: (x: number, z: number) => number,
+  surf: (x: number, z: number) => number,
+  onPath: Uint8Array,
+  rampAt: Set<number>,
+): PropPlacement[] {
   const out: PropPlacement[] = [];
-  const placed: [number, number, number][] = [];
-  const core = (wx: number, wz: number) =>
-    (wx > -15 && wx < 11 && wz > -9 && wz < 22) || inEllipse(wx, wz, 10, 7.6, 5, 4.5) || inEllipse(wx, wz, -6, -8, 5, 5) || (wx > -8 && wx < 5 && wz > -14 && wz < -4);
-  const flat = (x: number, z: number) => {
-    const h = get(x, z);
-    for (const [dx, dz] of [
-      [1, 0],
-      [-1, 0],
-      [0, 1],
-      [0, -1],
-    ] as const) {
-      const nx = x + dx;
-      const nz = z + dz;
-      if (nx < 0 || nz < 0 || nx >= W || nz >= D || get(nx, nz) !== h) return false;
-    }
+  // Spatial hash of placed trunks for spacing checks.
+  const bucket = new Map<number, [number, number, number][]>();
+  const key = (bx: number, bz: number) => bz * 1024 + bx;
+  const clear = (wx: number, wz: number, r: number) => {
+    const bx = Math.floor(wx / 4);
+    const bz = Math.floor(wz / 4);
+    for (let dz = -1; dz <= 1; dz++)
+      for (let dx = -1; dx <= 1; dx++)
+        for (const [px, pz, pr] of bucket.get(key(bx + dx, bz + dz)) ?? []) if (Math.hypot(px - wx, pz - wz) < Math.max(r, pr)) return false;
     return true;
   };
-  const clear = (wx: number, wz: number, r: number) => placed.every(([px, pz, pr]) => Math.hypot(px - wx, pz - wz) >= Math.max(r, pr));
-  for (let z = 1; z < D - 1; z++)
-    for (let x = 1; x < W - 1; x++) {
+  const place = (assetId: string, wx: number, wz: number, rot: number, r: number) => {
+    out.push({ assetId, x: wx, z: wz, rotation: rot });
+    const k = key(Math.floor(wx / 4), Math.floor(wz / 4));
+    const list = bucket.get(k) ?? [];
+    list.push([wx, wz, r]);
+    bucket.set(k, list);
+  };
+  const near = (x: number, z: number, m: Uint8Array, r: number) => {
+    for (let dz = -r; dz <= r; dz++) for (let dx = -r; dx <= r; dx++) if (m[(z + dz) * W + x + dx]) return true;
+    return false;
+  };
+  const flat = (x: number, z: number) => {
+    const h = get(x, z);
+    return get(x + 1, z) === h && get(x - 1, z) === h && get(x, z + 1) === h && get(x, z - 1) === h;
+  };
+  const onSite = (wx: number, wz: number) => SITES.some((s) => s.id !== "fields" && Math.hypot(wx - s.x, wz - s.z) < s.r + 2) || inEllipse(wx, wz, 4, 58, 40, 21);
+  const pick = (table: [string, number][], v: number) => {
+    let acc = 0;
+    for (const [id, w] of table) if (v < (acc += w)) return id;
+    return table[table.length - 1]![0];
+  };
+  const PINES: [string, number][] = [
+    ["flora.pine.tall", 0.55],
+    ["flora.pine.small", 0.45],
+  ];
+  const BROAD: [string, number][] = [
+    ["flora.tree.round", 0.5],
+    ["flora.tree.round_small", 0.35],
+    ["flora.pine.small", 0.15],
+  ];
+
+  for (let z = 2; z < D - 2; z++)
+    for (let x = 2; x < W - 2; x++) {
+      const i = z * W + x;
+      if (rampAt.has(i)) continue;
       const wx = ORIGIN.x + x + 0.5 + (hash(x, z, 41) - 0.5) * 0.5;
       const wz = ORIGIN.z + z + 0.5 + (hash(x, z, 42) - 0.5) * 0.5;
-      if (core(wx, wz)) continue;
       const h = get(x, z);
       const s = surf(x, z);
-      if (h < 2) continue;
+      if (h < 2 || pinned(wx, wz) || onSite(wx, wz) || near(x, z, onPath, 1)) continue;
       const rot = Math.floor(hash(x, z, 43) * 4);
       const roll = hash(x, z, 44);
-      const grove = noise(wx * 0.11, wz * 0.11, 31);
-      if (s === SURFACE_INDEX.stone) {
-        if (roll < 0.06 && clear(wx, wz, 2.4)) {
-          out.push({ assetId: hash(x, z, 45) < 0.5 ? "prop.boulder" : "prop.boulder_small", x: wx, z: wz, rotation: rot });
-          placed.push([wx, wz, 1.6]);
-        }
+      const kind = hash(x, z, 46);
+      const grove = noise(wx * 0.07, wz * 0.07, 31);
+      if (s === S.stone || s === S.rock) {
+        if (roll < 0.035 && clear(wx, wz, 2.4)) place(kind < 0.5 ? "prop.boulder" : "prop.boulder_small", wx, wz, rot, 1.6);
         continue;
       }
-      if (s !== SURFACE_INDEX.grass && s !== SURFACE_INDEX.meadow) continue;
-      const density = grove > 0.52 ? 0.34 : grove > 0.4 ? 0.1 : 0.025;
-      if (roll < density && flat(x, z)) {
-        const high = h >= 6;
-        const kind = hash(x, z, 46);
-        const assetId = high
-          ? kind < 0.62 ? "flora.pine.tall" : "flora.pine.small"
-          : h >= 4
-            ? kind < 0.45 ? "flora.pine.tall" : kind < 0.75 ? "flora.pine.small" : "flora.tree.round"
-            : kind < 0.5 ? "flora.tree.round" : kind < 0.75 ? "flora.tree.round_small" : "flora.pine.small";
-        const r = assetId === "flora.tree.round" || assetId === "flora.pine.tall" ? 2.6 : 2.0;
-        if (clear(wx, wz, r)) {
-          out.push({ assetId, x: wx, z: wz, rotation: rot });
-          placed.push([wx, wz, r]);
+      if (s === S.forest) {
+        // Pine forest: dense stands with clearings.
+        const density = grove > 0.38 ? 0.3 : 0.08;
+        if (roll < density && flat(x, z) && clear(wx, wz, 2.3)) {
+          place(pick(PINES, kind), wx, wz, rot, 2.3);
           continue;
         }
+        if (roll > 0.97 && clear(wx, wz, 1.5)) place(kind < 0.6 ? "flora.shrub" : "prop.boulder_small", wx, wz, rot, 1.2);
+        continue;
       }
-      if (roll > 0.955 && clear(wx, wz, 1.6)) {
-        out.push({ assetId: hash(x, z, 47) < 0.75 ? "flora.shrub" : "prop.boulder_small", x: wx, z: wz, rotation: rot });
-        placed.push([wx, wz, 1.2]);
+      if (s === S.autumn) {
+        // Birch wood (blockout: round trees until the birch and maple assets land).
+        const density = grove > 0.4 ? 0.22 : 0.06;
+        if (roll < density && flat(x, z) && clear(wx, wz, 2.4)) {
+          place(kind < 0.55 ? "flora.tree.round_small" : "flora.tree.round", wx, wz, rot, 2.4);
+          continue;
+        }
+        if (roll > 0.975 && clear(wx, wz, 1.4)) place("flora.shrub", wx, wz, rot, 1.2);
+        continue;
       }
+      if (s === S.grass || s === S.meadow) {
+        const density = s === S.meadow ? 0.004 : grove > 0.6 ? 0.2 : grove > 0.48 ? 0.05 : 0.008;
+        if (roll < density && flat(x, z) && clear(wx, wz, 2.6)) {
+          place(h >= 10 ? pick(PINES, kind) : pick(BROAD, kind), wx, wz, rot, 2.6);
+          continue;
+        }
+        if (roll > 0.985 && clear(wx, wz, 1.6)) place(hash(x, z, 47) < 0.75 ? "flora.shrub" : "prop.boulder_small", wx, wz, rot, 1.2);
+        continue;
+      }
+      if (s === S.marsh && roll > 0.97 && clear(wx, wz, 1.4)) place("flora.shrub", wx, wz, rot, 1.2);
+    }
+  // Orchard rows (blockout: small round trees until the apple tree lands).
+  for (let r = 0; r < 4; r++)
+    for (let c = 0; c < 6; c++) {
+      const wx = 29 + c * 4 + (r % 2) * 2;
+      const wz = 19 + r * 4;
+      if (ellipseD(wx, wz, 39, 25, 13, 9.5) < 1) place("flora.tree.round_small", wx, wz, (r + c) % 4, 1.5);
     }
   for (const p of out) {
     p.x = Math.round(p.x * 16) / 16;

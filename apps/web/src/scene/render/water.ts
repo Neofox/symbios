@@ -31,11 +31,11 @@ import { sceneUniforms } from "./materials.ts";
  */
 
 const H_MIN = -1.5;
-const H_RANGE = 8.0;
+const H_RANGE = 24.0;
 
 export interface WaterRig {
   sea: Mesh;
-  pond: Mesh | undefined;
+  ponds: Mesh[];
   sky: Mesh;
   update(l: LightingState): void;
   dispose(): void;
@@ -196,13 +196,14 @@ function waterMaterial(t: TerrainData, tex: DataTexture, level: number, isSea: b
 export function createWater(t: TerrainData): WaterRig {
   const tex = heightTexture(t);
   const seaMat = waterMaterial(t, tex, t.seaLevelMeters, true);
-  const seaGeo = new PlaneGeometry(600, 600, 1, 1).rotateX(-Math.PI / 2);
+  // Large enough that its edge always sits deep in the haze.
+  const seaGeo = new PlaneGeometry(3000, 3000, 1, 1).rotateX(-Math.PI / 2);
   const sea = new Mesh(seaGeo, seaMat);
   sea.position.y = t.seaLevelMeters;
   sea.renderOrder = 1;
   sea.name = "sea";
 
-  let pond: Mesh | undefined;
+  const ponds: Mesh[] = [];
   for (const p of t.ponds) {
     let minX = Infinity;
     let minZ = Infinity;
@@ -219,7 +220,8 @@ export function createWater(t: TerrainData): WaterRig {
     const w = (maxX - minX) * t.cellSizeMeters;
     const d = (maxZ - minZ) * t.cellSizeMeters;
     const geo = new PlaneGeometry(w, d).rotateX(-Math.PI / 2);
-    pond = new Mesh(geo, waterMaterial(t, tex, p.levelMeters, false));
+    const pond = new Mesh(geo, waterMaterial(t, tex, p.levelMeters, false));
+    ponds.push(pond);
     pond.position.set(t.origin.x + (minX * t.cellSizeMeters + w / 2), p.levelMeters, t.origin.z + (minZ * t.cellSizeMeters + d / 2));
     pond.renderOrder = 1;
     pond.name = `water_${p.id}`;
@@ -243,10 +245,10 @@ export function createWater(t: TerrainData): WaterRig {
   sky.frustumCulled = false;
   sky.renderOrder = -1;
 
-  const mats = [seaMat, ...(pond ? [pond.material as ShaderMaterial] : [])];
+  const mats = [seaMat, ...ponds.map((p) => p.material as ShaderMaterial)];
   return {
     sea,
-    pond,
+    ponds,
     sky,
     update(l) {
       for (const m of mats) {
@@ -266,7 +268,7 @@ export function createWater(t: TerrainData): WaterRig {
       seaGeo.dispose();
       for (const m of mats) m.dispose();
       skyMat.dispose();
-      pond?.geometry.dispose();
+      for (const p of ponds) p.geometry.dispose();
       sky.geometry.dispose();
     },
   };

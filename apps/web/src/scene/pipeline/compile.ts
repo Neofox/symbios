@@ -90,6 +90,7 @@ export function compileAsset(src: AssetSource, palette: Palette, sourcePath: str
 
   let triangles = 0;
   let vertices = 0;
+  const lods = src.lods ?? (src.category === "flora" || src.category === "prop" ? [2, 4] : []);
   const toNode = (p: PartDef): GlbNode => {
     const node: GlbNode = { name: p.name };
     const at = p.at ?? [0, 0, 0];
@@ -103,9 +104,14 @@ export function compileAsset(src: AssetSource, palette: Palette, sourcePath: str
       triangles += mesh.triangleCount;
       vertices += mesh.vertexCount;
       node.mesh = mesh;
+      for (const f of lods) {
+        const lodOpts = { voxelSize: vs * f, pivotVoxel: [o[0] / f, o[1] / f, o[2] / f] as [number, number, number] };
+        const lodMesh = meshVoxels(downsample(p.grid, f), palette, p.sway ? { ...lodOpts, swayFromY: p.sway.fromY / f, swayRamp: p.sway.ramp / f } : lodOpts);
+        if (lodMesh.triangleCount) (node.children ??= []).push({ name: `${p.name}__lod${f}`, mesh: lodMesh, extras: { symbios: { lod: f } } });
+      }
     }
     if (p.hints) node.extras = { symbios: p.hints };
-    if (p.children?.length) node.children = p.children.map(toNode);
+    if (p.children?.length) (node.children ??= []).push(...p.children.map(toNode));
     return node;
   };
   const nodes = built.parts.map(toNode);
@@ -150,6 +156,36 @@ export function compileAsset(src: AssetSource, palette: Palette, sourcePath: str
     },
   };
   return { definition, glb, stats: { parts: flat.length, triangles, vertices, voxels } };
+}
+
+/**
+ * Level-of-detail grid: each f×f×f block becomes one voxel of its most common
+ * colour when enough of it is filled (thin trunks and stems survive at f = 2).
+ */
+export function downsample(g: VoxelGrid, f: number): VoxelGrid {
+  const out = new VoxelGrid(Math.ceil(g.sx / f), Math.ceil(g.sy / f), Math.ceil(g.sz / f));
+  const need = Math.max(1, Math.floor(f * f * f * 0.18));
+  const counts = new Map<number, number>();
+  for (let Z = 0; Z < out.sz; Z++)
+    for (let Y = 0; Y < out.sy; Y++)
+      for (let X = 0; X < out.sx; X++) {
+        counts.clear();
+        let filled = 0;
+        for (let z = Z * f; z < Math.min(g.sz, Z * f + f); z++)
+          for (let y = Y * f; y < Math.min(g.sy, Y * f + f); y++)
+            for (let x = X * f; x < Math.min(g.sx, X * f + f); x++) {
+              const c = g.get(x, y, z);
+              if (!c) continue;
+              filled++;
+              counts.set(c, (counts.get(c) ?? 0) + 1);
+            }
+        if (filled < need) continue;
+        let best = 0;
+        let bestN = -1;
+        for (const [c, n] of counts) if (n > bestN || (n === bestN && c < best)) [best, bestN] = [c, n];
+        out.set(X, Y, Z, best);
+      }
+  return out;
 }
 
 function bakeClip(clip: ClipDef, restT: Map<string, [number, number, number]>, assetId: string): GlbAnimation {

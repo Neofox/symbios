@@ -90,5 +90,11 @@ export interface AssetSource {
   footprint: GridFootprint;
   blocksNavigation: boolean;
   provenance: { author: string; tool: string; notes?: string };
+  /**
+   * Downsampling factors for distant levels of detail, baked into the GLB as
+   * extra `<part>__lod<f>` nodes. Default: [2, 4] for flora and props (they are
+   * instanced across the island), none otherwise. `[]` disables.
+   */
+  lods?: number[];
   build(ctx: BuildContext): BuildResult;
 }
