@@ -23,14 +23,27 @@ type State struct {
 	Clock      contracts.ClockRules
 	Rand       *Rand
 
+	terrain    *Terrain
 	entities   map[contracts.EntityID]*contracts.Entity
 	order      []contracts.EntityID // ascending; the only iteration order
 	nextEntity uint64
 	Commands   *CommandBook
 }
 
-// NewState builds tick-0 state from a validated manifest and initial entities.
+// NewState builds a terrain-free state (legacy checkpoint format 1).
 func NewState(m contracts.WorldManifest, initial []contracts.Entity) (*State, error) {
+	return newState(m, initial, nil)
+}
+
+// NewStateWithTerrain binds tick-0 state to the validated static definition.
+func NewStateWithTerrain(m contracts.WorldManifest, initial []contracts.Entity, terrain *Terrain) (*State, error) {
+	if terrain == nil || !terrain.matchesManifest(m) {
+		return nil, errors.New("world: terrain bundle does not match the world manifest")
+	}
+	return newState(m, initial, terrain)
+}
+
+func newState(m contracts.WorldManifest, initial []contracts.Entity, terrain *Terrain) (*State, error) {
 	if m.Clock.StepMillis <= 0 || m.Clock.BioStepMillis%m.Clock.StepMillis != 0 {
 		return nil, errors.New("world: bioStepMillis must be a positive multiple of stepMillis")
 	}
@@ -43,6 +56,7 @@ func NewState(m contracts.WorldManifest, initial []contracts.Entity) (*State, er
 		StepMillis: m.Clock.StepMillis,
 		Clock:      m.Clock,
 		Rand:       NewRand(uint64(m.Seed)),
+		terrain:    terrain,
 		entities:   map[contracts.EntityID]*contracts.Entity{},
 		Commands:   NewCommandBook(DefaultCommandRetentionTicks),
 	}
@@ -70,6 +84,11 @@ func (s *State) TimeOfDay() float64 {
 func (s *State) Insert(e contracts.Entity) error {
 	if _, dup := s.entities[e.ID]; dup {
 		return fmt.Errorf("world: duplicate entity %s", e.ID)
+	}
+	if s.terrain != nil {
+		if err := s.terrain.validateEntity(e); err != nil {
+			return err
+		}
 	}
 	c := e
 	s.entities[e.ID] = &c
@@ -120,12 +139,13 @@ func (s *State) Entities() []contracts.Entity {
 
 // hashDoc is the canonical form hashed for determinism checks.
 type hashDoc struct {
-	WorldID    contracts.WorldID    `json:"worldId"`
-	Tick       contracts.Tick       `json:"tick"`
-	RNG        []byte               `json:"rng"`
-	NextEntity uint64               `json:"nextEntity"`
-	Entities   []contracts.Entity   `json:"entities"`
-	Commands   []CommandRecordState `json:"commands"`
+	WorldID       contracts.WorldID    `json:"worldId"`
+	TerrainBundle string               `json:"terrainBundle,omitzero"`
+	Tick          contracts.Tick       `json:"tick"`
+	RNG           []byte               `json:"rng"`
+	NextEntity    uint64               `json:"nextEntity"`
+	Entities      []contracts.Entity   `json:"entities"`
+	Commands      []CommandRecordState `json:"commands"`
 }
 
 // Hash returns a stable digest of the complete state. Equal hashes after the
@@ -136,6 +156,9 @@ func (s *State) Hash() (string, error) {
 		return "", err
 	}
 	doc := hashDoc{WorldID: s.WorldID, Tick: s.Tick, RNG: rng, NextEntity: s.nextEntity, Entities: s.Entities(), Commands: s.Commands.Records()}
+	if s.terrain != nil {
+		doc.TerrainBundle = s.terrain.BundleID()
+	}
 	b, err := json.Marshal(doc, json.Deterministic(true))
 	if err != nil {
 		return "", err

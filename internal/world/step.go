@@ -51,18 +51,22 @@ func (s *State) Step(systems []System) StepOutput {
 
 // checkpoint is the serialized form of State. Version it when the shape changes.
 type checkpoint struct {
-	Version    int                  `json:"version"`
-	WorldID    contracts.WorldID    `json:"worldId"`
-	Seed       uint64               `json:"seed"`
-	Tick       contracts.Tick       `json:"tick"`
-	Clock      contracts.ClockRules `json:"clock"`
-	RNG        []byte               `json:"rng"`
-	NextEntity uint64               `json:"nextEntity"`
-	Entities   []contracts.Entity   `json:"entities"`
-	Commands   []CommandRecordState `json:"commands"`
+	Version       int                  `json:"version"`
+	TerrainBundle string               `json:"terrainBundle,omitzero"`
+	WorldID       contracts.WorldID    `json:"worldId"`
+	Seed          uint64               `json:"seed"`
+	Tick          contracts.Tick       `json:"tick"`
+	Clock         contracts.ClockRules `json:"clock"`
+	RNG           []byte               `json:"rng"`
+	NextEntity    uint64               `json:"nextEntity"`
+	Entities      []contracts.Entity   `json:"entities"`
+	Commands      []CommandRecordState `json:"commands"`
 }
 
-const checkpointVersion = 1
+const (
+	legacyCheckpointVersion  = 1
+	terrainCheckpointVersion = 2
+)
 
 // MarshalCheckpoint serializes the complete state, including RNG and pending
 // commands, for atomic persistence.
@@ -71,24 +75,54 @@ func (s *State) MarshalCheckpoint() ([]byte, error) {
 	if err != nil {
 		return nil, err
 	}
-	return json.Marshal(checkpoint{
-		Version: checkpointVersion, WorldID: s.WorldID, Seed: s.Seed, Tick: s.Tick, Clock: s.Clock,
+	c := checkpoint{
+		Version: legacyCheckpointVersion, WorldID: s.WorldID, Seed: s.Seed, Tick: s.Tick, Clock: s.Clock,
 		RNG: rng, NextEntity: s.nextEntity, Entities: s.Entities(), Commands: s.Commands.Records(),
-	}, json.Deterministic(true))
+	}
+	if s.terrain != nil {
+		c.Version = terrainCheckpointVersion
+		c.TerrainBundle = s.terrain.BundleID()
+	}
+	return json.Marshal(c, json.Deterministic(true))
 }
 
-// RestoreCheckpoint rebuilds State from MarshalCheckpoint output.
+// RestoreCheckpoint opens legacy terrain-free checkpoints.
 func RestoreCheckpoint(b []byte) (*State, error) {
+	return restoreCheckpoint(b, nil)
+}
+
+// RestoreCheckpointWithTerrain opens a checkpoint against its original bundle.
+func RestoreCheckpointWithTerrain(b []byte, terrain *Terrain) (*State, error) {
+	if terrain == nil {
+		return nil, fmt.Errorf("world: restore requires a terrain bundle")
+	}
+	return restoreCheckpoint(b, terrain)
+}
+
+func restoreCheckpoint(b []byte, terrain *Terrain) (*State, error) {
 	var c checkpoint
 	if err := json.Unmarshal(b, &c, json.RejectUnknownMembers(true)); err != nil {
 		return nil, fmt.Errorf("world: decode checkpoint: %w", err)
 	}
-	if c.Version != checkpointVersion {
+	switch c.Version {
+	case legacyCheckpointVersion:
+		if terrain != nil || c.TerrainBundle != "" {
+			return nil, fmt.Errorf("world: checkpoint version 1 has no terrain provenance")
+		}
+	case terrainCheckpointVersion:
+		if terrain == nil || terrain.BundleID() != c.TerrainBundle {
+			return nil, fmt.Errorf("world: checkpoint requires its original terrain bundle")
+		}
+		m := terrain.manifest
+		if c.WorldID != m.WorldID || c.Clock != m.Clock || c.Seed != uint64(m.Seed) {
+			return nil, fmt.Errorf("world: checkpoint world, clock or seed differs from the terrain bundle")
+		}
+	default:
 		return nil, fmt.Errorf("world: checkpoint version %d unsupported", c.Version)
 	}
 	s := &State{
 		WorldID: c.WorldID, Seed: c.Seed, Tick: c.Tick, StepMillis: c.Clock.StepMillis, Clock: c.Clock,
-		Rand: &Rand{}, entities: map[contracts.EntityID]*contracts.Entity{}, nextEntity: c.NextEntity,
+		Rand: &Rand{}, terrain: terrain, entities: map[contracts.EntityID]*contracts.Entity{}, nextEntity: c.NextEntity,
 		Commands: NewCommandBook(DefaultCommandRetentionTicks),
 	}
 	if err := s.Rand.UnmarshalBinary(c.RNG); err != nil {
