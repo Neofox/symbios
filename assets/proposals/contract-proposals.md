@@ -13,6 +13,8 @@ The art slice confirms every draft spatial value. Proposed replacement for ADR 0
 > - **Floor offset:** structures put their floor top half a voxel (1/32 m) above the pivot so floors never z-fight the terrain. This is internal to the asset; the pivot stays at ground height.
 > - **Rotation:** multi-cell assets rotate about their **anchor-derived footprint centre**: the renderer computes the centre from `anchor`, the rotated `footprint` and the cell size, then applies `rotation·π/2`. `construction.anchor` is authoritative; `transform.position` must equal that centre (see C1).
 > - **Creature pitch:** none on the wire. Renderer-only: the visual follows terrain height; stairs are short enough that no pitch is needed.
+>
+> **Still open:** construction bounds. Cells (8,8)–(55,55) and the 6 m height cap fit the 64 × 64 island's height (the 0B highlands top out at exactly 6 m). The square is not land-only: its corners reach the sea (36 sea cells) and the beach (74 sand cells), so placement must also check height and surface against the terrain (P1). The bounds move with any grid change (P7).
 
 ## B. Contract change requests
 
@@ -98,7 +100,7 @@ With a 1 m cell and a 64 × 64 grid, the coast sits about 28 m from the centre a
 | Option | Cost | Effect |
 | - | - | - |
 | Keep 64 × 64 | None | The island stays a diorama; 0B work is final |
-| 96 × 96 (origin −48) | `worlds/island/manifest.json`, fixtures' positions shift by 16 (or keep the origin offset and only grow), placement bounds | 2.25× area. Renderer cost is small: terrain is greedy-meshed and forests are instanced |
+| 96 × 96 (origin −48) | `worlds/island/manifest.json` (grid, origin, placement bounds); cell indices in fixtures (`anchor`, terrain) shift by +16, world positions stay valid | 2.25× area. Renderer cost is small: terrain is greedy-meshed and forests are instanced |
 | 128 × 128 (origin −64) | As above, plus nav grid size and perception ranges to review | 4× area. Renderer needs frustum-aware scatter (planned) |
 
 **0B recommendation:** 96 × 96 with the origin moved to (−48, 0, −48) so existing fixture world positions stay valid (only cell indices change; `anchor` values in fixtures shift by +16). The renderer reads every size from `TerrainData`. The terrain generator keeps the grid in three constants (`assets/source/terrain/island.terrain.ts`, `W`, `D`, `ORIGIN`) with the shapes in metres, so growing it means re-authoring the coast and highlands, not code changes. Waiting on Jérôme's call before any world expansion, as the brief asks.

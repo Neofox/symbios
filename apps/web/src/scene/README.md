@@ -77,26 +77,28 @@ From `pnpm --filter @symbios/web capture` on the development MacBook Pro (Apple 
 
 | Shot | Interval p50 / p95 / p99 ms | CPU p50 / p95 ms | GPU p50 / p95 ms | Draw calls | Triangles |
 | - | - | - | - | - | - |
-| day-island | 8.3 / 16.8 / 17.5 | 0.5 / 1.4 | 4.4 / 7.3 | 70 | 1091k |
-| day-creature-closeup | 8.3 / 9.1 / 9.3 | 0.5 / 1.5 | 3.3 / 5.7 | 104 | 1728k |
-| dawn-cabin-cutaway | 8.3 / 9.2 / 9.4 | 0.6 / 1.6 | 3.5 / 6.0 | 45 | 1010k |
-| dusk-pond | 8.3 / 9.1 / 9.3 | 0.6 / 1.6 | 3.6 / 6.2 | 108 | 1760k |
-| night-island | 8.3 / 9.1 / 9.3 | 0.5 / 1.6 | 4.3 / 7.3 | 133 | 1820k |
-| night-cabin | 8.3 / 9.1 / 9.3 | 0.5 / 1.6 | 3.5 / 6.1 | 107 | 1749k |
-| map-ortho | 8.3 / 9.1 / 9.3 | 0.6 / 1.6 | 4.0 / 6.2 | 128 | 1819k |
+| day-island | 8.3 / 9.1 / 9.3 | 0.6 / 1.3 | 5.5 / 10.2 | 70 | 1091k |
+| day-creature-closeup | 8.3 / 9.1 / 9.3 | 0.5 / 1.4 | 3.1 / 5.7 | 100 | 1726k |
+| dawn-cabin-cutaway | 8.3 / 9.1 / 9.3 | 0.5 / 1.2 | 3.1 / 6.1 | 45 | 1010k |
+| dusk-pond | 8.3 / 9.2 / 9.3 | 0.5 / 1.1 | 3.3 / 6.1 | 48 | 1032k |
+| night-island | 8.3 / 9.2 / 9.3 | 0.6 / 1.3 | 5.8 / 8.2 | 133 | 1819k |
+| night-cabin | 8.3 / 9.3 / 9.4 | 0.6 / 1.4 | 3.4 / 5.2 | 107 | 1748k |
+| map-ortho | 8.3 / 9.3 / 9.4 | 0.5 / 1.1 | 4.6 / 7.1 | 128 | 1818k |
 
-The frame interval is vsync-bound at 120 Hz. GPU time stays at or under 7.3 ms at p95 on a 5.8 Mpx buffer. Draw calls and triangles include the shadow pass on frames that refresh it (every other frame, or whenever the sun moves). The day-island p95 of 17 ms comes from a few missed vsyncs during the first seconds after load (shader compilation). The full table (ten shots) is in `assets/captures/0b-review/report.json`.
+The frame interval is vsync-bound at 120 Hz in every shot: p99 ≤ 9.4 ms, so no dropped frames in the measured windows. CPU time per frame is under 1.5 ms at p95. GPU time on a 5.8 Mpx buffer is 3–6 ms at p50. The whole-island views are the heaviest and vary between runs on the same machine: day-island GPU p95 measured 7.3, 7.5 and 10.2 ms across three runs (thermal state and background load), still inside the 8.3 ms frame budget at p50. Draw calls and triangles come from the sampled frame and include the shadow pass when that frame refreshed it (every other frame, or whenever the sun moves), so they swing between about 45 and 133 calls for the same view.
+
+The capture loads the scene once before the first measured shot. Without that warm-up, the first shot (day-island) showed an interval p95 of 16.8 ms from cold caches and first-time shader compilation; with it, the same shot measures 9.1–9.3 ms. The full table (ten shots) is in `assets/captures/0b-review/report.json`.
 
 Stream checks from the same run, in the real browser loop (creature tracked every frame for 14 s, or 9 s around a dropped socket):
 
 | Stream | Phases | Resyncs | Largest per-frame step |
 | - | - | - | - |
-| `revision-gap` | live → resyncing → live → stale | 1 | 0.020 m in 8.9 ms (2.25 m/s, the catch-up cap) |
-| `epoch-change` | live → resyncing → live → stale | 1 | 0.019 m in 8.6 ms |
-| `island-walk` | live ⇄ stale (the fixture's 6 s gaps, see proposals C3) | 0 | 0.021 m in 8.9 ms (2.4 m/s = 2 × the 1.2 m/s server speed) |
+| `revision-gap` | live → resyncing → live → stale | 1 | 0.021 m in 9.4 ms (2.2 m/s, the catch-up cap) |
+| `epoch-change` | live → resyncing → live → stale | 1 | 0.020 m in 9.1 ms |
+| `island-walk` | live ⇄ stale (the fixture's 6 s gaps, see proposals C3) | 0 | 0.022 m in 9.9 ms (under the 2.4 m/s cap = 2 × the 1.2 m/s server speed) |
 | day stream, socket dropped and resumed with missed messages | disconnected → connecting → live | 0 | 0.011 m |
 
-The trailing `stale` in the fixture runs is expected: the fixtures end and stop sending. No run teleports. The capture also logs a "max speed" per frame, which reads higher (up to 5.8 m/s in `island-walk`). That figure divides by requestAnimationFrame jitter, while the interpolator advances on sim time; the step sizes above are the meaningful numbers.
+The trailing `stale` in the fixture runs is expected: the fixtures end and stop sending. No run teleports. `report.json` also logs a "max speed" (step divided by the time between the tracker's callbacks), which reads higher (up to 9.9 m/s in `island-walk`): when a late callback is followed by a prompt one, the measured interval is a couple of milliseconds while the creature still moves one normal frame's step. The step sizes above are the meaningful bound: ≤ 0.022 m per frame, about 2.6 m/s at 120 Hz.
 
 Budget levers, in order: shadow map size (`quality`), adaptive DPR (on by default, drops 0.25 steps below 30 fps), scatter density, and the forest instancing already in place. Triangle counts per asset are in the manifest.
 
