@@ -23,15 +23,15 @@ interface Rule {
 }
 
 const RULES: Rule[] = [
-  { assetId: "deco.tuft", surfaces: ["grass", "meadow"], density: 0.16, patch: 0.35, seed: 1 },
-  { assetId: "deco.tuft_tall", surfaces: ["meadow", "grass"], density: 0.07, patch: 0.55, seed: 2 },
-  { assetId: "deco.flower_yellow", surfaces: ["meadow", "grass"], density: 0.05, patch: 0.62, seed: 3 },
-  { assetId: "deco.flower_white", surfaces: ["grass", "meadow"], density: 0.04, patch: 0.6, seed: 4 },
-  { assetId: "deco.flower_pink", surfaces: ["meadow"], density: 0.06, patch: 0.58, seed: 5 },
-  { assetId: "deco.flower_blue", surfaces: ["grass"], density: 0.03, patch: 0.66, seed: 6 },
-  { assetId: "deco.pebble", surfaces: ["stone", "path", "sand"], density: 0.05, patch: 0.4, seed: 7 },
-  { assetId: "deco.shell", surfaces: ["sand"], density: 0.012, patch: 0.3, seed: 8 },
-  { assetId: "deco.mushroom", surfaces: ["grass"], density: 0.012, patch: 0.7, seed: 9 },
+  { assetId: "deco.tuft", surfaces: ["grass", "meadow"], density: 0.085, patch: 0.5, seed: 1 },
+  { assetId: "deco.tuft_tall", surfaces: ["meadow", "grass"], density: 0.05, patch: 0.62, seed: 2 },
+  { assetId: "deco.flower_yellow", surfaces: ["meadow", "grass"], density: 0.07, patch: 0.74, seed: 3 },
+  { assetId: "deco.flower_white", surfaces: ["grass", "meadow"], density: 0.05, patch: 0.75, seed: 4 },
+  { assetId: "deco.flower_pink", surfaces: ["meadow"], density: 0.09, patch: 0.68, seed: 5 },
+  { assetId: "deco.flower_blue", surfaces: ["grass"], density: 0.05, patch: 0.78, seed: 6 },
+  { assetId: "deco.pebble", surfaces: ["stone", "path", "sand"], density: 0.035, patch: 0.5, seed: 7 },
+  { assetId: "deco.shell", surfaces: ["sand"], density: 0.01, patch: 0.4, seed: 8 },
+  { assetId: "deco.mushroom", surfaces: ["grass"], density: 0.02, patch: 0.8, seed: 9 },
 ];
 
 export interface Scatter extends Group {

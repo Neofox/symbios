@@ -26,6 +26,7 @@ import { approachCyclic, lightingFor, type LightingState } from "./daylight.ts";
 import { EntityRegistry } from "./entities.ts";
 import { voxelMaterial, sceneUniforms } from "./materials.ts";
 import { RenderMetrics } from "./metrics.ts";
+import { buildProps } from "./props.ts";
 import { buildScatter } from "./scatter.ts";
 import { createWater, type WaterRig } from "./water.ts";
 import { createFireflies, type Fireflies } from "./fireflies.ts";
@@ -141,17 +142,8 @@ export class IslandScene {
     this.water = createWater(this.terrain);
     this.scene.add(this.water.sky, this.water.sea);
     if (this.water.pond) this.scene.add(this.water.pond);
-    // Authored props (proposed as world entities, P1).
-    await Promise.all(
-      this.terrain.props.map(async (p) => {
-        const t = await this.lib.get(p.assetId);
-        const o = AssetLibrary.instantiate(t);
-        o.position.set(p.x, heightAt(this.terrain, p.x, p.z, this.ramps), p.z);
-        o.rotation.y = (p.rotation * Math.PI) / 2;
-        o.name = `prop_${p.assetId}`;
-        this.static.add(o);
-      }),
-    );
+    // Authored props and forests (proposed as world entities, P1), instanced per asset.
+    this.static.add(await buildProps(this.terrain, this.lib, this.ramps));
     // Cosmetic scatter: instanced tufts, flowers, pebbles.
     const scatter = await buildScatter(this.terrain, this.lib, this.ramps);
     this.static.add(scatter);
@@ -227,6 +219,8 @@ export class IslandScene {
       if (this.entities.cutaway !== (close || indoors)) this.entities.setCutaway(close || indoors);
     }
     this.rig.update(dt);
+    // Aerial perspective: distant land and sea fade into the horizon colour.
+    (this.scene.fog as FogExp2).density = this.rig.cur.perspective ? 0.0058 : 0;
     this.renderer.render(this.scene, this.rig.active);
     const cpu = performance.now() - t0;
     this.metrics.endFrame(cpu);

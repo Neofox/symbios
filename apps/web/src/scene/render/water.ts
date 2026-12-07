@@ -1,5 +1,7 @@
 import {
   BackSide,
+  UniformsLib,
+  UniformsUtils,
   Color,
   DataTexture,
   DoubleSide,
@@ -29,7 +31,7 @@ import { sceneUniforms } from "./materials.ts";
  */
 
 const H_MIN = -1.5;
-const H_RANGE = 4.5;
+const H_RANGE = 8.0;
 
 export interface WaterRig {
   sea: Mesh;
@@ -42,12 +44,15 @@ export interface WaterRig {
 const WATER_VERT = /* glsl */ `
 varying vec3 vWorld;
 #include <common>
+#include <fog_pars_vertex>
 #include <logdepthbuf_pars_vertex>
 void main() {
   vec4 w = modelMatrix * vec4(position, 1.0);
   vWorld = w.xyz;
-  gl_Position = projectionMatrix * viewMatrix * w;
+  vec4 mvPosition = viewMatrix * w;
+  gl_Position = projectionMatrix * mvPosition;
   #include <logdepthbuf_vertex>
+  #include <fog_vertex>
 }`;
 
 const WATER_FRAG = /* glsl */ `
@@ -68,6 +73,7 @@ uniform float uHemiI;
 uniform float uNight;
 varying vec3 vWorld;
 #include <common>
+#include <fog_pars_fragment>
 #include <logdepthbuf_pars_fragment>
 
 float hash2(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
@@ -99,13 +105,14 @@ void main() {
   vec3 c = col * light;
   c = mix(c, uFoam * light * 1.15, max(foam, foam2 * 0.6));
   // Sparkles where the key light is strong.
-  float glint = step(0.993, hash2(q + floor(uTime * 2.0))) * smoothstep(0.1, 0.5, uKeyDir.y) * (1.0 - uNight);
+  float glint = step(0.9985, hash2(q + floor(uTime * 2.0))) * smoothstep(0.1, 0.5, uKeyDir.y) * (1.0 - uNight);
   c += uKeyColor * glint * 0.6;
   float alpha = mix(0.5, 0.93, smoothstep(0.0, 0.9, depth));
   alpha = max(alpha, foam * 0.95);
   gl_FragColor = vec4(c, alpha);
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
+  #include <fog_fragment>
 }`;
 
 const SKY_VERT = /* glsl */ `
@@ -159,7 +166,9 @@ export function heightTexture(t: TerrainData): DataTexture {
 
 function waterMaterial(t: TerrainData, tex: DataTexture, level: number, isSea: boolean): ShaderMaterial {
   return new ShaderMaterial({
+    fog: true,
     uniforms: {
+      ...UniformsUtils.clone(UniformsLib.fog),
       uHeight: { value: tex },
       uXform: { value: new Vector4(t.origin.x, t.origin.z, t.gridWidth * t.cellSizeMeters, t.gridDepth * t.cellSizeMeters) },
       uLevel: { value: level },

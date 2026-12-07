@@ -1,8 +1,8 @@
 import { MathUtils, OrthographicCamera, PerspectiveCamera, Vector3, type Camera } from "three";
 
 /**
- * Observer camera (architecture §5): an elevated orthographic three-quarter
- * view by default, a perspective close-up, follow, bookmarks and a slow
+ * Observer camera (architecture §5): an elevated perspective three-quarter
+ * view by default (an orthographic "map" view is one bookmark away), close-ups, follow, bookmarks and a slow
  * cinematic drift. No player control: the camera only looks.
  *
  * yaw 0 puts the camera on the +Z (south) side looking north (ADR 0003).
@@ -19,11 +19,12 @@ export interface CameraView {
 }
 
 export const BOOKMARKS: Record<string, CameraView> = {
-  island: { target: [0, 1, 3], yaw: 0.62, pitch: 0.6, height: 44, perspective: false },
-  creature: { target: [0, 1, 2], yaw: 0.45, pitch: 0.42, height: 4.2, perspective: true },
-  cabin: { target: [-10, 1.6, 9.5], yaw: 2.6, pitch: 0.5, height: 9, perspective: true },
-  pond: { target: [9, 0.6, 7], yaw: 0.25, pitch: 0.55, height: 13, perspective: false },
-  garden: { target: [2.5, 1.2, 9.5], yaw: -0.35, pitch: 0.55, height: 10, perspective: false },
+  island: { target: [-1, 1.5, 0], yaw: 0.62, pitch: 0.78, height: 46, perspective: true },
+  creature: { target: [0, 1, 2], yaw: 0.45, pitch: 0.48, height: 4.2, perspective: true },
+  cabin: { target: [-10, 1.6, 10], yaw: 0.9, pitch: 0.62, height: 9, perspective: true },
+  pond: { target: [8.5, 0.6, 6.5], yaw: 0.25, pitch: 0.62, height: 12, perspective: true },
+  garden: { target: [2.5, 1.2, 9.5], yaw: -0.35, pitch: 0.66, height: 9, perspective: true },
+  map: { target: [0, 1, 1], yaw: 0.62, pitch: 0.6, height: 58, perspective: false },
 };
 
 const MIN_H = 2.2;
@@ -45,7 +46,7 @@ export class CameraRig {
 
   constructor() {
     this.ortho = new OrthographicCamera(-1, 1, 1, -1, 1, 420);
-    this.persp = new PerspectiveCamera(30, 16 / 9, 0.1, 900);
+    this.persp = new PerspectiveCamera(32, 16 / 9, 0.1, 900);
     this.goal = structuredClone(BOOKMARKS.island!);
     this.cur = structuredClone(BOOKMARKS.island!);
     this.#blend = 0;

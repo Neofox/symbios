@@ -174,7 +174,7 @@ async function main(): Promise<void> {
       scene.rig.cinematic = !scene.rig.cinematic;
       hud.visible = !scene.rig.cinematic;
       if (scene.rig.cinematic) followCreature();
-    } else if (/^[1-5]$/.test(k)) {
+    } else if (/^[1-6]$/.test(k)) {
       const name = Object.keys(BOOKMARKS)[Number(k) - 1]!;
       scene.rig.follow = undefined;
       scene.rig.go(BOOKMARKS[name]!);
