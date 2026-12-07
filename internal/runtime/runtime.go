@@ -47,7 +47,9 @@ type Runtime struct {
 	env       contracts.Environment
 }
 
-// New builds a runtime from loaded world data. Systems run in order each tick.
+// New builds a runtime from loaded world data. Systems run in the supplied
+// order. Movement runs at its first explicit position, or after custom systems
+// when omitted.
 func New(cfg Config, data WorldData, systems []world.System, events EventLog) (*Runtime, error) {
 	if cfg.TimeScale <= 0 {
 		cfg.TimeScale = 1
@@ -62,10 +64,30 @@ func New(cfg Config, data WorldData, systems []world.System, events EventLog) (*
 	if err != nil {
 		return nil, err
 	}
-	r := &Runtime{cfg: cfg, manifest: data.Manifest, systems: systems, events: events, epoch: NewEpoch(), state: s, terrain: data.Terrain,
+	r := &Runtime{cfg: cfg, manifest: data.Manifest, systems: withMovement(systems), events: events, epoch: NewEpoch(), state: s, terrain: data.Terrain,
 		cognition: contracts.CognitionStateDisabled}
 	r.env = r.baselineEnvironment()
 	return r, nil
+}
+
+func withMovement(systems []world.System) []world.System {
+	ordered := make([]world.System, 0, len(systems)+1)
+	hasMovement := false
+	for _, system := range systems {
+		switch system.(type) {
+		case world.MovementSystem, *world.MovementSystem:
+			if hasMovement {
+				continue
+			}
+			hasMovement = true
+			system = world.MovementSystem{}
+		}
+		ordered = append(ordered, system)
+	}
+	if !hasMovement {
+		ordered = append(ordered, world.MovementSystem{})
+	}
+	return ordered
 }
 
 // Epoch identifies this process instance for stream clients.

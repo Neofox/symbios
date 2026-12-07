@@ -21,7 +21,6 @@ import (
 	"symbios/internal/budget"
 	"symbios/internal/runtime"
 	"symbios/internal/store"
-	"symbios/internal/world"
 )
 
 type config struct {
@@ -93,7 +92,7 @@ func run(log *slog.Logger) error {
 	}
 
 	events := runtime.NewMemoryEventLog()
-	rt, err := runtime.New(runtime.Config{TimeScale: cfg.timeScale, Logger: log}, data, []world.System{world.MovementSystem{}}, events)
+	rt, err := runtime.New(runtime.Config{TimeScale: cfg.timeScale, Logger: log}, data, nil, events)
 	if err != nil {
 		return err
 	}

@@ -19,7 +19,7 @@ func movingRuntime(t *testing.T, log runtime.EventLog) *runtime.Runtime {
 	if err != nil {
 		t.Fatal(err)
 	}
-	r, err := runtime.New(runtime.Config{}, data, []world.System{world.MovementSystem{}}, log)
+	r, err := runtime.New(runtime.Config{}, data, nil, log)
 	if err != nil {
 		t.Fatal(err)
 	}
