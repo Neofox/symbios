@@ -30,12 +30,15 @@ interface Shot {
   settleMs: number;
   /** Optional page action before the shot (e.g. toggle cutaway). */
   act?: string;
+  /** Screenshot right after settling, then measure (for short-lived moments). */
+  shotFirst?: boolean;
 }
 
 const SHOTS: Shot[] = [
   { name: "day-island", query: "stream=day&seek=118&hud=0", settleMs: 7000 },
   { name: "day-island-hud", query: "stream=day&seek=150", settleMs: 7000 },
-  { name: "day-creature-closeup", query: "stream=day&seek=96&view=creature&hud=0", settleMs: 7000 },
+  // The eat perform runs 87.8–92.4 s into the day stream, facing the camera.
+  { name: "day-creature-closeup", query: "stream=day&seek=86&view=creature&hud=0", settleMs: 3500, shotFirst: true },
   { name: "dawn-cabin-cutaway", query: "stream=day&seek=20&view=cabin&hud=0", settleMs: 6000, act: "cutaway" },
   { name: "day-cabin", query: "stream=day&seek=200&view=cabin&hud=0", settleMs: 6000 },
   { name: "day-garden", query: "stream=day&seek=60&view=garden&hud=0", settleMs: 6000 },
@@ -118,15 +121,23 @@ page.on("console", (m) => {
 
 const report: Record<string, unknown> = { base, viewport: VIEWPORT, deviceScaleFactor: DPR, capturedAt: new Date().toISOString(), shots: {}, checks: {} };
 
+// Warm-up load so the first measured shot does not pay for cold caches and
+// first-time shader compilation.
+await page.goto(`${base}/?stream=day&hud=0&dpr=${DPR}`);
+await ready(page);
+await page.waitForTimeout(3000);
+
 for (const s of SHOTS) {
   await page.goto(`${base}/?${s.query}&dpr=${DPR}`);
   await ready(page);
   if (s.act === "cutaway") await page.keyboard.press("c");
   await page.waitForTimeout(s.settleMs);
+  const shot = () => page.screenshot({ path: join(out, `${s.name}.jpg`), type: "jpeg", quality: 88 });
+  if (s.shotFirst) await shot();
   // Fresh metrics window: reset by waiting a full ring (the ring keeps the last 240 frames).
   await page.waitForTimeout(4200);
   const m = await metrics(page);
-  await page.screenshot({ path: join(out, `${s.name}.jpg`), type: "jpeg", quality: 88 });
+  if (!s.shotFirst) await shot();
   (report.shots as Record<string, unknown>)[s.name] = { query: s.query, metrics: m };
   console.log(`${s.name}: ${JSON.stringify(m)}`);
 }
