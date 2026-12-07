@@ -26,7 +26,15 @@ export interface PropPlacement {
 export interface TerrainData {
   terrainId: string;
   version: number;
+  /** World position of the minimum corner of terrain cell (0, 0). */
   origin: { x: number; y: number; z: number };
+  /**
+   * The world manifest's navigation grid (`spatial.origin`, `gridWidth`,
+   * `gridDepth`). Construction anchors are cells of THIS grid, not of the
+   * terrain. The terrain covers it, cell-aligned, and may extend beyond it:
+   * land outside is art only until the manifest grows (proposal P7).
+   */
+  worldGrid: { origin: { x: number; y: number; z: number }; gridWidth: number; gridDepth: number };
   cellSizeMeters: number;
   heightStepMeters: number;
   gridWidth: number;
@@ -63,6 +71,11 @@ export function validateTerrain(t: TerrainData): void {
     if (hi !== lo + 1) throw new Error(`terrain: ramp at ${r.x},${r.z} ${r.dir} spans ${lo}→${hi}, expected one step`);
   }
   for (const p of t.ponds) for (const c of p.cells) if (c < 0 || c >= n) throw new Error(`terrain: pond cell ${c} out of range`);
+  const g = t.worldGrid;
+  const ox = (g.origin.x - t.origin.x) / t.cellSizeMeters;
+  const oz = (g.origin.z - t.origin.z) / t.cellSizeMeters;
+  if (!Number.isInteger(ox) || !Number.isInteger(oz) || ox < 0 || oz < 0 || ox + g.gridWidth > t.gridWidth || oz + g.gridDepth > t.gridDepth)
+    throw new Error(`terrain ${t.terrainId}: must cover the world grid, cell-aligned`);
 }
 
 export function cellHeight(t: TerrainData, x: number, z: number): number {
@@ -73,6 +86,16 @@ export function cellHeight(t: TerrainData, x: number, z: number): number {
 export function cellSurface(t: TerrainData, x: number, z: number): Surface {
   if (x < 0 || z < 0 || x >= t.gridWidth || z >= t.gridDepth) return "sand";
   return SURFACES[t.surface[z * t.gridWidth + x]!]!;
+}
+
+/** World position (min corner) of a world-grid cell, e.g. a construction anchor. */
+export function worldGridCellToWorld(t: TerrainData, x: number, z: number): [number, number] {
+  return [t.worldGrid.origin.x + x * t.cellSizeMeters, t.worldGrid.origin.z + z * t.cellSizeMeters];
+}
+
+/** Terrain cell index of a world-grid cell (both grids share the cell size and are aligned). */
+export function worldGridCellToTerrainCell(t: TerrainData, x: number, z: number): [number, number] {
+  return [x + Math.round((t.worldGrid.origin.x - t.origin.x) / t.cellSizeMeters), z + Math.round((t.worldGrid.origin.z - t.origin.z) / t.cellSizeMeters)];
 }
 
 export function worldToCell(t: TerrainData, wx: number, wz: number): [number, number] {

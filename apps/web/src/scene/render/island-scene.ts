@@ -18,7 +18,7 @@ import {
 } from "three";
 import type { StreamDriver } from "../stream/driver.ts";
 import { PoseInterpolator } from "../stream/interpolation.ts";
-import { rampIndex, type RampDir, type TerrainData } from "../terrain/terrain-data.ts";
+import { rampIndex, type RampDir, type TerrainData, worldGridCellToTerrainCell, worldGridCellToWorld } from "../terrain/terrain-data.ts";
 import { meshTerrain } from "../terrain/terrain-mesher.ts";
 import { AssetLibrary } from "./assets.ts";
 import { CameraRig } from "./camera.ts";
@@ -275,7 +275,8 @@ export class IslandScene {
       const odd = c.rotation % 2 === 1;
       const w = odd ? c.footprint.depth : c.footprint.width;
       const dd = odd ? c.footprint.width : c.footprint.depth;
-      for (let z = c.anchor.z; z < c.anchor.z + dd; z++) for (let x = c.anchor.x; x < c.anchor.x + w; x++) cells.add(z * this.terrain.gridWidth + x);
+      const [ax, az] = worldGridCellToTerrainCell(this.terrain, c.anchor.x, c.anchor.z);
+      for (let z = az; z < az + dd; z++) for (let x = ax; x < ax + w; x++) cells.add(z * this.terrain.gridWidth + x);
     }
     this.#scatter.hideCells(cells);
   }
@@ -290,8 +291,7 @@ export class IslandScene {
       const odd = c.rotation % 2 === 1;
       const w = odd ? c.footprint.depth : c.footprint.width;
       const dd = odd ? c.footprint.width : c.footprint.depth;
-      const x0 = this.terrain.origin.x + c.anchor.x;
-      const z0 = this.terrain.origin.z + c.anchor.z;
+      const [x0, z0] = worldGridCellToWorld(this.terrain, c.anchor.x, c.anchor.z);
       if (o.position.x >= x0 && o.position.x <= x0 + w && o.position.z >= z0 && o.position.z <= z0 + dd) return true;
     }
     return false;

@@ -9,6 +9,10 @@
 // bank at 0.5 on (8, 6), and the cabin's 4 × 5 cells from anchor (20, 40) are
 // level at 1.0. src/scene/terrain/terrain.test.ts checks every one of them.
 import type { TerrainData, TerrainSource, Surface, RampDir, PropPlacement } from "../../../apps/web/src/scene/terrain/terrain-data.ts";
+import { readFileSync } from "node:fs";
+
+/** The world manifest's navigation grid: construction anchors are its cells. */
+const WORLD = (JSON.parse(readFileSync(new URL("../../../worlds/island/manifest.json", import.meta.url), "utf8")) as { spatial: { origin: { x: number; y: number; z: number }; gridWidth: number; gridDepth: number } }).spatial;
 
 const W = 64;
 const D = 64;
@@ -233,6 +237,7 @@ function build(): TerrainData {
     terrainId: "terrain.island",
     version: 1,
     origin: ORIGIN,
+    worldGrid: { origin: WORLD.origin, gridWidth: WORLD.gridWidth, gridDepth: WORLD.gridDepth },
     cellSizeMeters: 1,
     heightStepMeters: 0.5,
     gridWidth: W,

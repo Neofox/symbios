@@ -145,8 +145,8 @@ export class EntityRegistry {
       const w = odd ? c.footprint.depth : c.footprint.width;
       const d = odd ? c.footprint.width : c.footprint.depth;
       const cs = this.#terrain.cellSizeMeters;
-      const x = this.#terrain.origin.x + (c.anchor.x + w / 2) * cs;
-      const z = this.#terrain.origin.z + (c.anchor.z + d / 2) * cs;
+      const x = this.#terrain.worldGrid.origin.x + (c.anchor.x + w / 2) * cs;
+      const z = this.#terrain.worldGrid.origin.z + (c.anchor.z + d / 2) * cs;
       const p = e.transform.position;
       if (!v.placementWarned && (Math.abs(p.x - x) > 0.01 || Math.abs(p.z - z) > 0.01)) {
         v.placementWarned = true;

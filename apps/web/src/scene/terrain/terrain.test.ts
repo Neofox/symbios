@@ -2,21 +2,20 @@ import { readFileSync } from "node:fs";
 import { streamFixtures, WorldSnapshotFixtures, WorldManifestFixtures } from "@symbios/contracts/fixtures";
 import { describe, expect, it } from "vitest";
 import island from "../../../../../assets/source/terrain/island.terrain.ts";
-import { cellHeight, heightAt, rampIndex, validateTerrain, worldToCell, type TerrainData } from "./terrain-data.ts";
+import { cellHeight, heightAt, rampIndex, validateTerrain, worldGridCellToTerrainCell, worldToCell, type TerrainData } from "./terrain-data.ts";
 import { meshTerrain } from "./terrain-mesher.ts";
 
 const t = island.build();
 const ramps = rampIndex(t);
 
 describe("island terrain agrees with the shared fixtures", () => {
-  it("validates and matches the world manifest's spatial rules", () => {
-    validateTerrain(t);
-    const m = Object.values(WorldManifestFixtures)[0]!;
-    expect(t.gridWidth).toBe(m.spatial.gridWidth);
-    expect(t.gridDepth).toBe(m.spatial.gridDepth);
-    expect(t.cellSizeMeters).toBe(m.spatial.cellSizeMeters);
-    expect(t.heightStepMeters).toBe(m.spatial.heightStepMeters);
-    expect(t.origin).toEqual(m.spatial.origin);
+  it("validates, covers the world manifest's grid and shares its units", () => {
+    validateTerrain(t); // also checks that the terrain covers worldGrid, cell-aligned
+    for (const m of [Object.values(WorldManifestFixtures)[0]!, JSON.parse(readFileSync(new URL("../../../../../worlds/island/manifest.json", import.meta.url), "utf8"))]) {
+      expect(t.worldGrid).toEqual({ origin: m.spatial.origin, gridWidth: m.spatial.gridWidth, gridDepth: m.spatial.gridDepth });
+      expect(t.cellSizeMeters).toBe(m.spatial.cellSizeMeters);
+      expect(t.heightStepMeters).toBe(m.spatial.heightStepMeters);
+    }
   });
 
   it("ground height equals y at every grounded entity in the snapshot fixtures", () => {
@@ -52,7 +51,8 @@ describe("island terrain agrees with the shared fixtures", () => {
       const w = rotation % 2 ? footprint.depth : footprint.width;
       const d = rotation % 2 ? footprint.width : footprint.depth;
       const hs = new Set<number>();
-      for (let z = anchor.z; z < anchor.z + d; z++) for (let x = anchor.x; x < anchor.x + w; x++) hs.add(cellHeight(t, x, z));
+      const [ax, az] = worldGridCellToTerrainCell(t, anchor.x, anchor.z);
+      for (let z = az; z < az + d; z++) for (let x = ax; x < ax + w; x++) hs.add(cellHeight(t, x, z));
       expect([...hs]).toEqual([e.transform.position.y / t.heightStepMeters]);
     }
   });
