@@ -94,6 +94,25 @@ describe("StreamTracker edge cases", () => {
     expect(t.accept(skipped)).toEqual({ kind: "backfill", afterSeq: snapshot.snapshot.eventCursor });
   });
 
+  it("drops the previous epoch's advertised sequence when a restarted log is shorter", () => {
+    const t = new StreamTracker();
+    t.accept(hello);
+    t.accept(snapshot);
+    const event = walk.find((m) => m.type === "event") as Extract<StreamMessage, { type: "event" }>;
+    const baseline = snapshot.snapshot.eventCursor;
+    t.accept({ ...event, event: { ...event.event, seq: baseline + 3 } });
+    // A delayed snapshot within this epoch cannot rewind event delivery.
+    expect(t.accept(snapshot).kind).toBe("apply");
+    expect(t.eventCursor).toBe(baseline + 3);
+
+    const epoch = "ep_restarted";
+    t.accept({ ...hello, epoch, resume: "snapshot" });
+    const restarted = { ...snapshot, snapshot: { ...snapshot.snapshot, epoch } };
+    expect(t.accept(restarted)).toEqual({ kind: "reset_history" });
+    expect(t.eventCursor).toBe(baseline);
+    expect(t.accept({ ...event, event: { ...event.event, seq: baseline + 1 } })).toEqual({ kind: "apply" });
+  });
+
   it("detects lost deltas from a heartbeat", () => {
     const t = new StreamTracker();
     t.accept(hello);

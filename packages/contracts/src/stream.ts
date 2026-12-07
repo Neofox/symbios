@@ -4,6 +4,7 @@ import type { ApiError, ResyncReason, StreamMessage } from "./generated/types.ts
 /**
  * What the consumer must do after feeding one message to a StreamTracker.
  * - apply: the message advances local state; apply it.
+ * - reset_history: discard the previous log's events and apply this snapshot as a fresh baseline.
  * - ignore: duplicate, stale or not yet applicable; drop it.
  * - resync: local state is unusable; send {type:"resync", reason} (or reconnect) and wait for a snapshot.
  * - backfill: durable events were missed; fetch GET /v1/worlds/{id}/events?after=afterSeq, then apply this message.
@@ -11,6 +12,7 @@ import type { ApiError, ResyncReason, StreamMessage } from "./generated/types.ts
  */
 export type StreamAction =
   | { readonly kind: "apply" }
+  | { readonly kind: "reset_history" }
   | { readonly kind: "ignore" }
   | { readonly kind: "resync"; readonly reason: ResyncReason }
   | { readonly kind: "backfill"; readonly afterSeq: number }
@@ -27,6 +29,7 @@ export type StreamAction =
  */
 export class StreamTracker {
   #epoch: string | undefined;
+  #snapshotEpoch: string | undefined;
   #revision: number | undefined;
   #eventCursor = 0;
   #awaitingSnapshot = true;
@@ -84,10 +87,18 @@ export class StreamTracker {
       case "snapshot": {
         const s = msg.snapshot;
         if (this.#epoch !== undefined && s.epoch !== this.#epoch) return this.#resync("epoch_changed");
+        // A hello selects the connection epoch before its first snapshot.
+        // Compare with the epoch that actually supplied our previous state.
+        const newEpoch = this.#snapshotEpoch !== undefined && s.epoch !== this.#snapshotEpoch;
+        this.#snapshotEpoch = s.epoch;
         this.#epoch = s.epoch;
         this.#revision = s.revision;
         this.#awaitingSnapshot = false;
         const prev = this.#eventCursor;
+        if (newEpoch && s.eventCursor < prev) {
+          this.#eventCursor = s.eventCursor;
+          return { kind: "reset_history" };
+        }
         if (s.eventCursor <= prev) return { kind: "apply" };
         this.#eventCursor = s.eventCursor;
         // First snapshot: history before it is loaded by the timeline, not the stream.
