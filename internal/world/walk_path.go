@@ -14,7 +14,7 @@ func planWalk(n *Navigation, from, target contracts.Vec3, radius float64) ([]con
 	}
 	t := n.terrain
 	start, startOK := t.CellAt(from.X, from.Z)
-	_, targetOK := t.CellAt(target.X, target.Z)
+	end, targetOK := t.CellAt(target.X, target.Z)
 	if !startOK || !targetOK {
 		return nil, contracts.ActionReasonCodeOutOfBounds
 	}
@@ -24,45 +24,34 @@ func planWalk(n *Navigation, from, target contracts.Vec3, radius float64) ([]con
 	if math.Hypot(from.X-target.X, from.Z-target.Z) <= radius {
 		return nil, ""
 	}
+	var route []contracts.GridCoord
+	endpoint := target
 	if radius == 0 {
-		path := n.RouteToPoint(from, target)
-		if len(path) == 0 {
-			return nil, contracts.ActionReasonCodePathNotFound
-		}
-		return path[1:], ""
+		route = n.Route(start, end)
+	} else {
+		// The first reachable cell intersecting the circle may have its centre
+		// outside the radius. Project the pivot onto the cell to find a sub-cell goal.
+		route = n.routeToAny(start, func(c contracts.GridCoord) bool {
+			var ok bool
+			endpoint, ok = walkEndpoint(t.manifest.Spatial, c, target, radius)
+			return ok
+		})
 	}
-
-	// The first reachable cell intersecting the circle may have its centre
-	// outside the radius. Project the pivot onto the cell to find a sub-cell goal.
-	var endpoint contracts.Vec3
-	route := n.routeToAny(start, func(c contracts.GridCoord) bool {
-		var ok bool
-		endpoint, ok = walkEndpoint(t.manifest.Spatial, c, target, radius)
-		return ok
-	})
 	if len(route) == 0 {
 		return nil, contracts.ActionReasonCodePathNotFound
 	}
-	path := n.routePoints(from, endpoint, route)
-	return trimWalkAtArrival(n, from, path[1:], target, radius), ""
-}
-
-// When a target moves, finish the legal segment already in progress. Repeated
-// replans from a sub-cell pose would otherwise steer back to its cell centre.
-func replanWalk(n *Navigation, from, target contracts.Vec3, radius float64, remaining []contracts.Vec3) ([]contracts.Vec3, contracts.ActionReasonCode) {
-	if len(remaining) == 0 || math.Hypot(from.X-target.X, from.Z-target.Z) <= radius {
-		return planWalk(n, from, target, radius)
+	// Each segment stays inside one cell or two legal cardinal neighbours.
+	// Connect the actual endpoints directly to the interior centres: walking
+	// back to the starting centre on each replacement would undo partial steps.
+	var via []contracts.GridCoord
+	if len(route) > 2 {
+		via = route[1 : len(route)-1]
 	}
-	at := remaining[0]
-	start, ok := n.terrain.CellAt(from.X, from.Z)
-	if !ok || !n.Passable(start) || !n.legalWaypoint(start, at) {
-		return planWalk(n, from, target, radius)
+	path := n.pointsVia(from, endpoint, via)[1:]
+	if radius == 0 {
+		return path, ""
 	}
-	tail, reason := planWalk(n, at, target, radius)
-	if reason != "" {
-		return nil, reason
-	}
-	return trimWalkAtArrival(n, from, append([]contracts.Vec3{at}, tail...), target, radius), ""
+	return trimWalkAtArrival(n, from, path, target, radius), ""
 }
 
 // Consecutive waypoints must stay inside one cell or a legal cardinal pair.

@@ -24,7 +24,7 @@ type activeMove struct {
 }
 
 func (m *activeMove) plan(n *Navigation, from, target contracts.Vec3, radius float64) contracts.ActionReasonCode {
-	path, reason := replanWalk(n, from, target, radius, m.Waypoints)
+	path, reason := planWalk(n, from, target, radius)
 	if reason != "" {
 		return reason
 	}
@@ -223,10 +223,6 @@ func (s *State) stepMove(m *activeMove, out *StepOutput) bool {
 		return fail(contracts.ActionReasonCodeTimeout)
 	}
 	starting := rec.Outcome.Status == contracts.ActionStatusAccepted
-	if starting {
-		// Admission reserved the creature; no segment has actually started yet.
-		m.Waypoints = nil
-	}
 	if starting || target.X != m.Target.X || target.Z != m.Target.Z {
 		if reason = m.plan(nav, actor.Transform.Position, target, radius); reason != "" {
 			return fail(reason)

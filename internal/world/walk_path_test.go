@@ -140,27 +140,27 @@ func TestArrivalAtLastRepresentablePointOnWalkableSide(t *testing.T) {
 	}
 }
 
-func TestReplanWalkPreservesLegalSegment(t *testing.T) {
+func TestPlanWalkFromFractionalPose(t *testing.T) {
 	m, data, catalog := flatInputs()
 	_, n := buildNavigation(t, m, data, catalog, nil)
 	from, waypoint := walkPoint(0.8, 1.5), walkPoint(1.5, 1.5)
-	path, reason := replanWalk(n, from, walkPoint(4, 2), 0.1, []contracts.Vec3{waypoint})
+	path, reason := planWalk(n, from, walkPoint(4, 2), 0.1)
 	if reason != "" || len(path) == 0 || path[0] != waypoint {
 		t.Fatalf("moving target turned the walker back: %v %s", path, reason)
 	}
-	path, reason = replanWalk(n, from, walkPoint(1.3, 1.5), 0.1, []contracts.Vec3{waypoint})
+	path, reason = planWalk(n, from, walkPoint(1.3, 1.5), 0.1)
 	if reason != "" || len(path) != 1 || math.Abs(path[0].X-1.2) > 1e-14 {
 		t.Fatalf("arrival on retained segment: %v %s", path, reason)
 	}
-	if path, why := replanWalk(n, from, from, 0.1, []contracts.Vec3{waypoint}); why != "" || len(path) != 0 {
+	if path, why := planWalk(n, from, from, 0.1); why != "" || len(path) != 0 {
 		t.Fatalf("already inside moved target radius: %v %s", path, why)
 	}
 	n.occupied[n.terrain.index(grid(1, 1))] = true
-	path, reason = replanWalk(n, from, walkPoint(4, 2), 0.1, []contracts.Vec3{waypoint})
+	path, reason = planWalk(n, from, walkPoint(4, 2), 0.1)
 	if reason != "" || slices.Contains(path, waypoint) {
 		t.Fatalf("blocked waypoint retained: %v %s", path, reason)
 	}
-	if _, why := replanWalk(n, from, walkPoint(-0.1, 1.5), 2, path); why != contracts.ActionReasonCodeOutOfBounds {
+	if _, why := planWalk(n, from, walkPoint(-0.1, 1.5), 2); why != contracts.ActionReasonCodeOutOfBounds {
 		t.Fatalf("accepted out-of-world moved target: %s", why)
 	}
 }

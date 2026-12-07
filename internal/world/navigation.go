@@ -223,26 +223,29 @@ func (n *Navigation) RouteToPoint(from, to contracts.Vec3) []contracts.Vec3 {
 	if !a || !b {
 		return nil
 	}
-	return n.routePoints(from, to, n.Route(start, end))
-}
-
-func (n *Navigation) routePoints(from, to contracts.Vec3, route []contracts.GridCoord) []contracts.Vec3 {
+	route := n.Route(start, end)
 	if len(route) == 0 {
 		return nil
 	}
+	if len(route) == 1 {
+		route = nil // same cell: walk directly to the point
+	}
+	return n.pointsVia(from, to, route)
+}
+
+// pointsVia samples both endpoints and the centres of the supplied cells.
+func (n *Navigation) pointsVia(from, to contracts.Vec3, via []contracts.GridCoord) []contracts.Vec3 {
 	from.Y, _ = n.WalkHeight(from.X, from.Z)
 	to.Y, _ = n.WalkHeight(to.X, to.Z)
 	points := []contracts.Vec3{from}
-	if len(route) > 1 {
-		s := n.terrain.manifest.Spatial
-		for _, c := range route {
-			x := s.Origin.X + (float64(c.X)+0.5)*s.CellSizeMeters
-			z := s.Origin.Z + (float64(c.Z)+0.5)*s.CellSizeMeters
-			y, _ := n.WalkHeight(x, z)
-			at := contracts.Vec3{X: x, Y: y, Z: z}
-			if at != points[len(points)-1] {
-				points = append(points, at)
-			}
+	s := n.terrain.manifest.Spatial
+	for _, c := range via {
+		x := s.Origin.X + (float64(c.X)+0.5)*s.CellSizeMeters
+		z := s.Origin.Z + (float64(c.Z)+0.5)*s.CellSizeMeters
+		y, _ := n.WalkHeight(x, z)
+		at := contracts.Vec3{X: x, Y: y, Z: z}
+		if at != points[len(points)-1] {
+			points = append(points, at)
 		}
 	}
 	if to != points[len(points)-1] {

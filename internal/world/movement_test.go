@@ -2,6 +2,7 @@ package world
 
 import (
 	"encoding/json/v2"
+	"fmt"
 	"math"
 	"slices"
 	"testing"
@@ -379,6 +380,97 @@ func TestMovementTargetChangesAtExecution(t *testing.T) {
 			requireOutcome(t, o, contracts.ActionStatusFailed, tc.why)
 			if !slices.Equal(events, []contracts.ActionStatus{contracts.ActionStatusFailed}) || s.Entity(c.CreatureID).Activity != nil {
 				t.Fatalf("execution failure transitions: %v", events)
+			}
+		})
+	}
+}
+
+func TestMoveReplacementsContinueFromCurrentPose(t *testing.T) {
+	s := walkingWorld(t, 10000, true)
+	var prev contracts.CommandID
+	var out StepOutput
+	for i := range 20 {
+		c := walkCommand(fmt.Sprintf("cmd_forward%02d", i), 4.3+float64(i%2)/10, 2.5)
+		c.ObservedTick, c.ExpiresAtTick = s.Tick, s.Tick+1
+		if prev != "" {
+			c.SupersedesCommandID = &prev
+		}
+		requireOutcome(t, s.SubmitAction(c, &out), contracts.ActionStatusAccepted, "")
+		prev = c.CommandID
+		if i == 3 {
+			// Supersede a still-accepted replacement, then checkpoint before
+			// its first movement system tick. No new command has travelled yet.
+			c.CommandID, c.SupersedesCommandID = "cmd_chained0", &prev
+			requireOutcome(t, s.SubmitAction(c, &out), contracts.ActionStatusAccepted, "")
+			prev = c.CommandID
+			raw, err := s.MarshalCheckpoint()
+			if err != nil {
+				t.Fatal(err)
+			}
+			s, err = RestoreCheckpointWithTerrain(raw, s.terrain)
+			if err != nil {
+				t.Fatal(err)
+			}
+		}
+		stepWalk(s)
+		p := s.Entity(c.CreatureID).Transform.Position
+		want := 0.5 + float64(i+1)*0.12
+		if math.Abs(p.X-want) > 1e-12 || p.Z != 2.5 {
+			t.Fatalf("replacement tick %d: pose %v, want x=%g", i, p, want)
+		}
+	}
+}
+
+func TestMoveReplacementRevalidatesDirectionAndOccupancy(t *testing.T) {
+	for _, change := range []string{"reversed at submission", "target reversed after submission", "edge blocked after submission"} {
+		t.Run(change, func(t *testing.T) {
+			s := walkingWorld(t, 10000, true)
+			first := walkCommand("cmd_outbound", 4.5, 2.5)
+			actor := s.Entity(first.CreatureID)
+			var out StepOutput
+			s.SubmitAction(first, &out)
+			stepWalk(s)
+			before := actor.Transform.Position // x=0.62, heading east toward cell (1,2)
+			target := contracts.Entity{ID: "ent_target", Kind: contracts.EntityKindProp, AssetID: "creature.test",
+				Transform: contracts.Transform{Position: contracts.Vec3{X: 4.5, Y: 1, Z: 2.5}}}
+			if change == "reversed at submission" {
+				target.Transform.Position.X = 0.1
+			}
+			if err := s.Insert(target); err != nil {
+				t.Fatal(err)
+			}
+			second := walkCommand("cmd_retarget", 0, 0)
+			second.Action.MoveToParams = &contracts.MoveToParams{TargetEntityID: &target.ID, ArriveWithinMeters: ptr(0.0)}
+			second.SupersedesCommandID = &first.CommandID
+			requireOutcome(t, s.SubmitAction(second, &out), contracts.ActionStatusAccepted, "")
+			if change == "target reversed after submission" {
+				s.Entity(target.ID).Transform.Position.X = 0.1
+			}
+			if change == "edge blocked after submission" {
+				if err := s.Insert(contracts.Entity{ID: "ent_block", Kind: contracts.EntityKindProp, AssetID: "prop.blocker",
+					Transform: contracts.Transform{Position: contracts.Vec3{X: 1.5, Y: 1, Z: 2.5}}}); err != nil {
+					t.Fatal(err)
+				}
+			}
+			stepWalk(s)
+			p := actor.Transform.Position
+			if change == "edge blocked after submission" {
+				if p.Z >= before.Z {
+					t.Fatalf("should already have turned onto clear north detour: %v -> %v", before, p)
+				}
+			} else if math.Abs(p.X-(before.X-0.12)) > 1e-12 || p.Z != before.Z {
+				t.Fatalf("should have immediately reversed: %v -> %v", before, p)
+			}
+			for range 100 {
+				if len(s.moves) == 0 {
+					break
+				}
+				stepWalk(s)
+			}
+			o, _ := s.Commands.Outcome(second.CommandID)
+			requireOutcome(t, o, contracts.ActionStatusCompleted, "")
+			if actor.Transform.Position != s.Entity(target.ID).Transform.Position {
+				t.Fatalf("replacement arrived at %v, target %v", actor.Transform.Position, s.Entity(target.ID).Transform.Position)
 			}
 		})
 	}
