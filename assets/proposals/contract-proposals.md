@@ -1,10 +1,18 @@
-# Wave 0B → foundation: contract proposals and ADR 0003 settlement
+# Wave 0 review of the island and asset contracts
 
-From the 3D lead (Wave 0B), for the Wave 0 review. Nothing here edits `contracts/**`, `docs/adr/**` or `worlds/**`. Each item is a request for the foundation owner (and for 1A where it touches the world engine). The renderer runs today without any of these changes; the proposals remove workarounds and keep simulation and art agreeing.
+Foundation and the 3D lead reviewed the Wave 0B proposals on 2026-12-07. The table records the decisions for 1.0.0. Sections B and C preserve the proposals and fixture observations that prompted the review.
 
-## A. ADR 0003 settlement (proposed text for the "Open" section)
+| Item | Review decision |
+| - | - |
+| P1 · Shared terrain | Wave 1A and the 3D lead must agree on one validated terrain input before implementing navigation. The existing deterministic island export supplies the heightfield, water, ramps and bridges. File ownership and the representation Go will consume are still open. |
+| P2 · Terrain props | Resolve collision footprints and which props belong in perception with 1A alongside P1. The renderer still owns cosmetic placements. |
+| P3 · Cabin navigation | Defer the mask until 1A designs indoor navigation. The unrotated 4 × 5 cabin has a +Z doorway at (0, 0, 2.5) m and a bed at (0.90625, 0.1875, −1.375) m in pivot space. The day replay walks scripted waypoints. Before changing the contract, test entry and exit edges, interior movement, and all four rotations against those sockets. In 1.0.0, `blocksNavigation` applies to the entire footprint. |
+| P4 · Renderer hints | Keep variants, cutaway and lighting in GLB `extras.symbios`. The renderer reads the hints from the compiled nodes. Revisit a manifest representation if another consumer needs these data. |
+| P5 · Catalog version | Release catalog 1.0.0. Full builds and `assets:check` compare the source catalog version with the island's declared `assetManifestVersion` before compiling. Partial asset builds also check the catalog they merge into. |
+| P6 · History conflict | Accept `history_conflict` for a backfill rejected with HTTP 409. Other backfill failures retain the existing resync reason. |
+| P7 · Island grid | Adopt the shipped 256 × 256 grid and placement bounds recorded in ADR 0003. |
 
-P7 records the adopted island dimensions. The remaining spatial recommendations for ADR 0003 follow.
+## A. Spatial conventions approved for 1.0.0
 
 > **Settled in Wave 0B** (art slice in `assets/source/**`, renderer in `apps/web/src/scene/**`):
 >
@@ -16,7 +24,7 @@ P7 records the adopted island dimensions. The remaining spatial recommendations 
 >
 > **Construction bounds** (with P7's 256 × 256 grid): cells (8, 8)–(247, 247) and a 24 m height cap (the Spine's highest summit is 23 m). The square is not land-only (sea, beaches, the lake and the river cross it), so placement must also check the footprint against the terrain: every cell dry, at one height, not a stair and not a path (P1). The 0B landmark placer (`landmarks()` in `assets/source/terrain/island.terrain.ts`) applies exactly that rule and fails the build otherwise.
 
-## B. Contract change requests
+## B. Wave 0B proposals
 
 ### P1. Shared terrain heightfield (needed by 1A before navigation work)
 
@@ -82,11 +90,13 @@ Semantics the 0B data already obeys (validated in `validateTerrain` and `terrain
 "lights": [{"part": "hearth_light", "color": "#ffae5a", "intensity": 2.4, "distanceMeters": 7, "when": "night"}]
 ```
 
-Semantics the renderer already implements (proposed for the schema descriptions):
+The original proposal included the following display rules. They describe its intent. The shipped behavior follows the list.
 
 - **growthStage:** show the part with the highest authored stage not beyond the entity's stage, in `GrowthStage` order. `fruiting` falls back to `mature` when not authored.
 - **fill:** `partial` shows when `0 < quantity < maxQuantity` and also when full; `full` only when `quantity == maxQuantity`; nothing when empty.
-- **cutaway:** a hint only; the observer decides when to cut away.
+- **cutaway:** the observer decides when to cut away.
+
+**Review of the shipped renderer.** A positive quantity above 60% draws both the partial and full parts. Smaller positive quantities draw the partial part, and zero selects the empty variant. With no resource component the renderer selects the full part. Lamp intensity fades continuously with sun elevation through twilight. The source lights carry `color`, `intensity` and `distance`. These are local display choices.
 
 ### P5. Manifest versioning
 
@@ -106,9 +116,9 @@ When a backfill request fails (for example a 409 because the cursor belongs to a
 
 **Adopted in the world manifest and contract fixtures.** The renderer, world seed and recordings use the same 256 × 256 grid at (−128, 0, −128). Adding 96 to each former anchor coordinate preserves its position in metres. The placement rectangle spans cells (8, 8) through (247, 247), with a 24 m height cap. Wave 1A will apply the terrain checks in section A when implementing placement.
 
-## C. Fixture observations (for the foundation owner)
+## C. Wave 0B fixture observations
 
-Found while driving the renderer from `@symbios/contracts/fixtures`. None blocks 0B; the renderer works around each.
+These notes accompanied the original renderer review using `@symbios/contracts/fixtures`.
 
 1. **Cabin transform and anchor agree.** At anchor (116, 136) the 4 × 5 cabin's centre is (−10, 1, 10.5) metres in the world seed and recordings.
 2. **Cabin door faces away from the default camera:** rotation 2 points the door to −Z (north), while the default camera looks from +Z. Not a bug. Proposal: rotation 0 in the fixture, so the home's front faces the observer. Needs the anchor to stay (116, 136) (a 4 × 5 footprint does not change at rotation 0 vs 2).
