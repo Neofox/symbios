@@ -16,7 +16,7 @@
     "preview": "vite preview",
     "assets": "node src/scene/pipeline/build-assets.ts",
     "assets:check": "node src/scene/pipeline/build-assets.ts --check",
-    "fixtures:day": "node src/scene/fixtures/build-day-stream.ts",
+    "fixtures:check": "node src/scene/tools/check-day-stream.ts",
     "capture": "node src/scene/tools/capture.ts"
   },
   "dependencies": {
