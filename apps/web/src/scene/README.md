@@ -30,6 +30,8 @@ pnpm --filter @symbios/web dev         # http://127.0.0.1:5173/
 
 Keys: `1`–`9` bookmarks, `Q`/`E` rotate 45°, `F` follow, `P` perspective/ortho, `C` cutaway, `Tab` cinematic, `H` HUD, `G` fullscreen, `WASD` pan. The mouse is look-only: left-drag pans, right-drag or Alt-drag orbits, the wheel zooms, and a click inspects an entity.
 
+On a touchscreen, drag with one finger to pan, spread two fingers to zoom in, pinch them together to zoom out, and tap an entity to inspect it.
+
 The cottage lantern warms the path as the sun goes down. In follow mode the roof opens when it shelters the sprout or blocks the sightline. Individual tree crowns fade when they cross the sightline, including the resource oak. Use `?view=creature&seek=36` to follow the sprout out of the cottage, or `?view=bank&seek=103` to watch its muzzle reach the pond and a single ripple spread from the contact.
 
 The HUD's "drop connection" button simulates a socket drop. Pressing it again reconnects, skipping the messages the server sent during the outage.
