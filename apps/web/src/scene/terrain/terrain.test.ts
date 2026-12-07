@@ -1,6 +1,10 @@
 import { readFileSync } from "node:fs";
+import { parse, type GridFootprint } from "@symbios/contracts";
 import { streamFixtures, WorldSnapshotFixtures, WorldManifestFixtures } from "@symbios/contracts/fixtures";
 import { describe, expect, it } from "vitest";
+import catalogFile from "../../../../../assets/runtime/manifest.json" with { type: "json" };
+import seedFile from "../../../../../worlds/island/entities.json" with { type: "json" };
+import manifestFile from "../../../../../worlds/island/manifest.json" with { type: "json" };
 import island, { SITES } from "../../../../../assets/source/terrain/island.terrain.ts";
 import { cellHeight, cellSurface, heightAt, pondLevelAt, RAMP_DELTA, rampIndex, validateTerrain, worldGridCellToTerrainCell, worldToCell, type RampDir, type TerrainData } from "./terrain-data.ts";
 import { islandPalette } from "../voxel/palette.ts";
@@ -8,12 +12,15 @@ import { buildField, islandColors, meshTerrain, meshTerrainLevels, TILES_PER_CEL
 
 const t = island.build();
 const ramps = rampIndex(t);
+const world = parse("WorldManifest", manifestFile);
+const seed = seedFile.entities.map((e) => parse("Entity", e));
+const catalog = new Map(parse("AssetManifest", catalogFile).assets.map((a) => [a.assetId, a]));
 
 describe("island terrain agrees with the shared fixtures", () => {
   it("uses the same grid and units as the island world manifest", () => {
     validateTerrain(t);
     expect(t.worldGrid).toEqual({ origin: t.origin, gridWidth: t.gridWidth, gridDepth: t.gridDepth });
-    for (const m of [Object.values(WorldManifestFixtures)[0]!, JSON.parse(readFileSync(new URL("../../../../../worlds/island/manifest.json", import.meta.url), "utf8"))]) {
+    for (const m of [Object.values(WorldManifestFixtures)[0]!, world]) {
       expect(t.worldGrid).toEqual({ origin: m.spatial.origin, gridWidth: m.spatial.gridWidth, gridDepth: m.spatial.gridDepth });
       expect(t.cellSizeMeters).toBe(m.spatial.cellSizeMeters);
       expect(t.heightStepMeters).toBe(m.spatial.heightStepMeters);
@@ -108,65 +115,200 @@ describe("water", () => {
   });
 });
 
-describe("reachability", () => {
-  it("every landmark site is reachable on foot from home (the islet waits for a bridge)", () => {
-    const seen = reachableFrom(t, ...worldToCellXZ(t, 0.5, 3.5));
-    for (const s of SITES) {
-      if (s.id === "lake_islet") continue;
-      let near = false;
-      for (let dz = -s.r - 2; dz <= s.r + 2 && !near; dz++)
-        for (let dx = -s.r - 2; dx <= s.r + 2 && !near; dx++) {
-          const [x, z] = worldToCellXZ(t, s.x + dx, s.z + dz);
-          if (Math.hypot(dx, dz) <= s.r + 2 && seen[z * t.gridWidth + x]) near = true;
-        }
-      expect(near, `${s.id} unreachable`).toBe(true);
+type Cell = [x: number, z: number];
+
+function rotatedSize(footprint: GridFootprint, turns: number): Cell {
+  const { width, depth } = footprint;
+  return turns % 2 === 0 ? [width, depth] : [depth, width];
+}
+
+function footprintCells([ax, az]: Cell, [width, depth]: Cell): Cell[] {
+  const cells: Cell[] = [];
+  for (let z = az; z < az + depth; z++) {
+    for (let x = ax; x < ax + width; x++) cells.push([x, z]);
+  }
+  return cells;
+}
+
+/** Reconstruct the reference obstacles from catalog footprints and the actual island seed. */
+function islandBlockers(): Set<number> {
+  const occupied = new Set<number>();
+  function mark(anchor: Cell, size: Cell) {
+    for (const [x, z] of footprintCells(anchor, size)) occupied.add(z * t.gridWidth + x);
+  }
+  function markPivot(assetId: string, x: number, z: number, rotation: number) {
+    const asset = catalog.get(assetId)!;
+    if (!asset.blocksNavigation) return;
+    const size = rotatedSize(asset.footprint, rotation);
+    if (size[0] === 1 && size[1] === 1) {
+      mark(worldToCell(t, x, z), size);
+      return;
+    }
+    const ax = (x - t.origin.x) / t.cellSizeMeters - size[0] / 2;
+    const az = (z - t.origin.z) / t.cellSizeMeters - size[1] / 2;
+    if (!Number.isInteger(ax) || !Number.isInteger(az)) throw new Error(`Off-grid footprint for ${assetId} at ${x},${z}`);
+    mark([ax, az], size);
+  }
+  for (const p of t.props) markPivot(p.assetId, p.x, p.z, p.rotation);
+  for (const e of seed) {
+    const c = e.construction;
+    if (c && catalog.get(e.assetId)!.blocksNavigation) {
+      mark(worldGridCellToTerrainCell(t, c.anchor.x, c.anchor.z), rotatedSize(c.footprint, c.rotation));
+    } else {
+      const { x, z } = e.transform.position;
+      // Both unconstructed seed blockers (bush and oak) have square footprints.
+      markPivot(e.assetId, x, z, 0);
+    }
+  }
+  return occupied;
+}
+
+// A reference flood fill for the shipped island. It checks connectivity without choosing a route.
+function referenceGrid(terrain: TerrainData, blocked: Set<number>) {
+  const { gridWidth: w, gridDepth: d, heightStepMeters } = terrain;
+  const ramps = rampIndex(terrain);
+  const opposite: Record<RampDir, RampDir> = { n: "s", s: "n", w: "e", e: "w" };
+  const decks = new Map<number, { level: number; alongX: boolean }>();
+  for (const b of terrain.bridges) {
+    const [dx, dz] = RAMP_DELTA[b.dir];
+    for (let i = 0; i < b.length; i++) decks.set((b.z + dz * i) * w + b.x + dx * i, { level: b.deck, alongX: dx !== 0 });
+  }
+  const level = (x: number, z: number) => decks.get(z * w + x)?.level ?? cellHeight(terrain, x, z);
+  const dry = (x: number, z: number) =>
+    pondLevelAt(terrain, x, z) === undefined && terrain.origin.y + cellHeight(terrain, x, z) * heightStepMeters >= terrain.seaLevelMeters;
+  const passable = (x: number, z: number) =>
+    x >= 0 && z >= 0 && x < w && z < d && !blocked.has(z * w + x) && (decks.has(z * w + x) || dry(x, z));
+  function canStep(x: number, z: number, dir: RampDir): boolean {
+    const [dx, dz] = RAMP_DELTA[dir];
+    const nx = x + dx;
+    const nz = z + dz;
+    if (!passable(x, z) || !passable(nx, nz)) return false;
+    for (const i of [z * w + x, nz * w + nx]) {
+      const deck = decks.get(i);
+      if (deck && deck.alongX !== (dx !== 0)) return false;
+    }
+    const rise = level(nx, nz) - level(x, z);
+    if (rise === 0) return true;
+    if (rise === 1) return ramps.get(z * w + x) === dir;
+    return rise === -1 && ramps.get(nz * w + nx) === opposite[dir];
+  }
+  function reachableFrom(start: Cell): Uint8Array {
+    const seen = new Uint8Array(w * d);
+    if (!passable(...start)) return seen;
+    seen[start[1] * w + start[0]] = 1;
+    const stack = [start];
+    const directions = Object.keys(RAMP_DELTA) as RampDir[];
+    while (stack.length) {
+      const [x, z] = stack.pop()!;
+      for (const dir of directions) {
+        const [dx, dz] = RAMP_DELTA[dir];
+        const nx = x + dx;
+        const nz = z + dz;
+        const i = nz * w + nx;
+        if (seen[i] || !canStep(x, z, dir)) continue;
+        seen[i] = 1;
+        stack.push([nx, nz]);
+      }
+    }
+    return seen;
+  }
+  return { dry, level, decks, canStep, reachableFrom };
+}
+
+describe("island navigation reference", () => {
+  const blocked = islandBlockers();
+  const grid = referenceGrid(t, blocked);
+  const spawn = seed.find((e) => e.kind === "creature")!.transform.position;
+  const seen = grid.reachableFrom(worldToCell(t, spawn.x, spawn.z));
+  const reachable = (x: number, z: number) => seen[z * t.gridWidth + x] === 1;
+
+  it("reaches the mainland landmarks and leaves the lake islet isolated", () => {
+    for (const site of SITES) {
+      const near = seen.some((visited, i) => {
+        if (!visited) return false;
+        const x = t.origin.x + (i % t.gridWidth + 0.5) * t.cellSizeMeters;
+        const z = t.origin.z + (Math.floor(i / t.gridWidth) + 0.5) * t.cellSizeMeters;
+        return Math.hypot(x - site.x, z - site.z) <= site.r;
+      });
+      expect(near, site.id).toBe(site.id !== "lake_islet");
     }
   });
-});
 
-function worldToCellXZ(t: TerrainData, wx: number, wz: number): [number, number] {
-  return [Math.floor((wx - t.origin.x) / t.cellSizeMeters), Math.floor((wz - t.origin.z) / t.cellSizeMeters)];
-}
-
-/**
- * Cells a walker reaches from (x0, z0): four-neighbour moves between dry cells
- * of equal height or across a ramp; bridge decks are walkable at deck height,
- * along the bridge only. A sketch of the navigation rules P1 proposes to 1A.
- */
-function reachableFrom(t: TerrainData, x0: number, z0: number): Uint8Array {
-  const W = t.gridWidth;
-  const deckAxis = new Map<number, { deck: number; dx: number; dz: number }>();
-  for (const b of t.bridges) {
-    const [dx, dz] = RAMP_DELTA[b.dir];
-    for (let i = 0; i < b.length; i++) deckAxis.set((b.z + dz * i) * W + b.x + dx * i, { deck: b.deck, dx, dz });
-  }
-  const ramps = new Map<number, string>();
-  for (const r of t.ramps) ramps.set(r.z * W + r.x, r.dir);
-  const dirOf = (dx: number, dz: number) => Object.entries(RAMP_DELTA).find(([, d]) => d[0] === dx && d[1] === dz)![0];
-  const height = (x: number, z: number) => deckAxis.get(z * W + x)?.deck ?? cellHeight(t, x, z);
-  const dry = (x: number, z: number) => deckAxis.has(z * W + x) || (pondLevelAt(t, x, z) === undefined && cellHeight(t, x, z) >= 0);
-  const seen = new Uint8Array(W * t.gridDepth);
-  const stack: [number, number][] = [[x0, z0]];
-  seen[z0 * W + x0] = 1;
-  while (stack.length) {
-    const [x, z] = stack.pop()!;
-    for (const [dx, dz] of Object.values(RAMP_DELTA)) {
-      const nx = x + dx;
-      const nz = z + dz;
-      if (nx < 0 || nz < 0 || nx >= W || nz >= t.gridDepth || seen[nz * W + nx] || !dry(nx, nz)) continue;
-      // On or onto a deck: only along its axis.
-      const a = deckAxis.get(z * W + x) ?? deckAxis.get(nz * W + nx);
-      if (a && (dx !== 0) !== (a.dx !== 0)) continue;
-      const ha = height(x, z);
-      const hb = height(nx, nz);
-      const ok = ha === hb || (hb === ha + 1 && ramps.get(z * W + x) === dirOf(dx, dz)) || (ha === hb + 1 && ramps.get(nz * W + nx) === dirOf(-dx, -dz));
-      if (!ok) continue;
-      seen[nz * W + nx] = 1;
-      stack.push([nx, nz]);
+  it("reaches dry action endpoints and the porch while the seeded blockers stay solid", () => {
+    for (const [x, z] of [[-5.6, -6.6], [7.6, 5.4], [4.5, -2.45], [-10, 7.4]] as Cell[]) {
+      expect(reachable(...worldToCell(t, x, z)), `approach at ${x},${z}`).toBe(true);
     }
-  }
-  return seen;
-}
+    const oak = seed.find((e) => e.assetId === "flora.oak_tree.large")!.transform.position;
+    const gather = world.actions.find((a) => a.kind === "gather")!;
+    expect(Math.hypot(-5.6 - oak.x, -6.6 - oak.z)).toBeLessThanOrEqual(gather.rangeMeters);
+    expect(Math.hypot(-5.5 - oak.x, -6.5 - oak.z)).toBeGreaterThan(gather.rangeMeters);
+    for (const [x, z] of [[132, 124], [121, 119], [122, 120], [118, 136], [117, 139]] as Cell[]) {
+      expect(blocked.has(z * t.gridWidth + x)).toBe(true);
+      expect(reachable(x, z)).toBe(false);
+    }
+    expect(reachable(136, 134)).toBe(false); // submerged home pond cell
+  });
+
+  it("occupies the rotated ruin wall and the pivot cell of an off-centre tree", () => {
+    for (const z of [59, 60, 61]) expect(blocked.has(z * t.gridWidth + 69)).toBe(true);
+    expect(blocked.has(60 * t.gridWidth + 68)).toBe(false);
+    expect(blocked.has(145 * t.gridWidth + 113)).toBe(true);
+    expect(blocked.has(144 * t.gridWidth + 113)).toBe(false);
+  });
+
+  it("crosses the pond approach step through the west ramp in both directions", () => {
+    expect(grid.canStep(132, 131, "w")).toBe(true);
+    expect(grid.canStep(131, 131, "e")).toBe(true);
+    expect(grid.canStep(131, 131, "s")).toBe(false);
+    expect(grid.canStep(131, 132, "n")).toBe(false);
+  });
+
+  it("walks at deck height and crosses only along the span", () => {
+    expect(heightAt(t, 68.5, -35.5, ramps)).toBe(5.5);
+    expect(grid.level(196, 92) * t.heightStepMeters).toBe(6);
+    for (let z = 91; z < 97; z++) {
+      expect(grid.canStep(196, z, "s")).toBe(true);
+      expect(grid.canStep(196, z + 1, "n")).toBe(true);
+    }
+    // A flush, dry side bank isolates the axis rule from water and height checks.
+    const terrain = { ...t, heights: [...t.heights] };
+    terrain.heights[92 * t.gridWidth + 197] = 12;
+    const side = referenceGrid(terrain, blocked);
+    expect(side.dry(197, 92)).toBe(true);
+    expect(side.canStep(196, 92, "e")).toBe(false);
+    expect(side.canStep(197, 92, "w")).toBe(false);
+  });
+
+  it("compares dry ground with the sea surface in metres", () => {
+    const terrain = { ...t, heights: [...t.heights] };
+    terrain.heights[130 * t.gridWidth + 128] = 0;
+    expect(pondLevelAt(terrain, 128, 130)).toBeUndefined();
+    expect(referenceGrid(terrain, blocked).dry(128, 130)).toBe(false);
+    expect(referenceGrid({ ...terrain, seaLevelMeters: 0 }, blocked).dry(128, 130)).toBe(true);
+  });
+
+  it.each<[string, Cell, number, number, boolean]>([
+    ["structure.cabin.small", [150, 185], 0, 5.59375, true],
+    ["structure.cabin.small", [116, 136], 0, 5.59375, false],
+    ["structure.cabin.small", [112, 140], 0, 5.59375, true],
+    ["structure.cabin.small", [112, 140], 1, 5.59375, false], // clips the seeded cabin at (116, 140)
+    ["structure.cabin.small", [64, 41], 0, 27.59375, false],
+    ["prop.driftwood", [64, 41], 0, 24, true],
+  ])("checks the full footprint and finished height of %s at %j, rotation %i", (id, anchor, turns, expectedTop, fits) => {
+    const asset = catalog.get(id)!;
+    const cells = footprintCells(anchor, rotatedSize(asset.footprint, turns));
+    const ground = cellHeight(t, ...anchor);
+    const top = t.origin.y + ground * t.heightStepMeters + asset.boundsMeters.max.y;
+    const { min, max, maxHeightMeters } = world.placement;
+    const clear = cells.every(([x, z]) => {
+      const i = z * t.gridWidth + x;
+      return x >= min.x && x <= max.x && z >= min.z && z <= max.z && cellHeight(t, x, z) === ground
+        && grid.dry(x, z) && cellSurface(t, x, z) !== "path" && !ramps.has(i) && !grid.decks.has(i) && !blocked.has(i);
+    });
+    expect(top).toBe(expectedTop);
+    expect(clear && top <= maxHeightMeters).toBe(fits);
+  });
+});
 
 describe("stair contact height", () => {
   const field = buildField(t);
