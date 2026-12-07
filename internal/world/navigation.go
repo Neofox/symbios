@@ -155,18 +155,27 @@ func (n *Navigation) CanStep(from, to contracts.GridCoord) bool {
 // Route returns a shortest cardinal path including both endpoints, or nil if
 // unreachable. Neighbours are considered north, east, south and west in order.
 func (n *Navigation) Route(from, to contracts.GridCoord) []contracts.GridCoord {
-	if !n.Passable(from) || !n.Passable(to) {
+	if !n.Passable(to) {
+		return nil
+	}
+	return n.routeToAny(from, func(c contracts.GridCoord) bool { return c == to })
+}
+
+// routeToAny finds the first reachable goal in the same stable breadth-first
+// order for exact destinations and for sub-cell arrival circles.
+func (n *Navigation) routeToAny(from contracts.GridCoord, goal func(contracts.GridCoord) bool) []contracts.GridCoord {
+	if !n.Passable(from) {
 		return nil
 	}
 	t := n.terrain
-	start, goal := t.index(from), t.index(to)
+	start := t.index(from)
 	parent := make([]direction, len(t.cells)) // direction from each visited cell back to its parent
 	parent[start] = north                     // mark root visited; it has no parent
 	queue := []int{start}
 	for head := 0; head < len(queue); head++ {
 		i := queue[head]
 		c := t.coord(i)
-		if i == goal {
+		if goal(c) {
 			path := []contracts.GridCoord{c}
 			for i != start {
 				c = adjacent(c, parent[i], 1)
@@ -214,7 +223,10 @@ func (n *Navigation) RouteToPoint(from, to contracts.Vec3) []contracts.Vec3 {
 	if !a || !b {
 		return nil
 	}
-	route := n.Route(start, end)
+	return n.routePoints(from, to, n.Route(start, end))
+}
+
+func (n *Navigation) routePoints(from, to contracts.Vec3, route []contracts.GridCoord) []contracts.Vec3 {
 	if len(route) == 0 {
 		return nil
 	}
@@ -222,7 +234,7 @@ func (n *Navigation) RouteToPoint(from, to contracts.Vec3) []contracts.Vec3 {
 	to.Y, _ = n.WalkHeight(to.X, to.Z)
 	points := []contracts.Vec3{from}
 	if len(route) > 1 {
-		s := t.manifest.Spatial
+		s := n.terrain.manifest.Spatial
 		for _, c := range route {
 			x := s.Origin.X + (float64(c.X)+0.5)*s.CellSizeMeters
 			z := s.Origin.Z + (float64(c.Z)+0.5)*s.CellSizeMeters
