@@ -1,4 +1,4 @@
-import type { WorldEvent } from "@symbios/contracts";
+import { ContractValidationError, type WorldEvent } from "@symbios/contracts";
 import { WorldEventFixtures, WorldSnapshotFixtures } from "@symbios/contracts/fixtures";
 import { describe, expect, it } from "vitest";
 import { ObserverClient, ObserverHttpError } from "../src/observer.ts";
@@ -17,7 +17,17 @@ describe("ObserverClient", () => {
     const ok = new ObserverClient("http://rt", async () => json(200, snap));
     expect((await ok.snapshot("wld_island")).worldId).toBe(snap.worldId);
     const bad = new ObserverClient("http://rt", async () => json(200, { ...snap, tick: -1 }));
-    await expect(bad.snapshot("wld_island")).rejects.toThrow(/WorldSnapshot/);
+    await expect(bad.snapshot("wld_island")).rejects.toBeInstanceOf(ContractValidationError);
+  });
+
+  it.each(["1.0.0-draft.1", "2.0.0"])("rejects a snapshot from protocol %s as incompatible", async (protocolVersion) => {
+    const snap = Object.values(WorldSnapshotFixtures)[0]!;
+    const client = new ObserverClient("http://runtime", async () => json(200, { ...snap, protocolVersion }));
+    await expect(client.snapshot(snap.worldId)).rejects.toMatchObject({
+      name: "ObserverProtocolError",
+      code: "incompatible_version",
+      receivedVersion: protocolVersion,
+    });
   });
 
   it("backfills across pages and enforces gapless seqs", async () => {

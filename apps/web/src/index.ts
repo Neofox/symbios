@@ -1,1 +1,1 @@
-export { ObserverClient, ObserverHttpError } from "./observer.ts";
+export { ObserverClient, ObserverHttpError, ObserverProtocolError } from "./observer.ts";

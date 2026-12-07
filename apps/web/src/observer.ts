@@ -1,6 +1,7 @@
 import {
   type ApiError,
   ContractValidationError,
+  CURRENT_PROTOCOL_VERSION,
   type EventPage,
   parse,
   type WorldEvent,
@@ -15,6 +16,17 @@ export class ObserverHttpError extends Error {
     this.name = "ObserverHttpError";
     this.status = status;
     this.error = error;
+  }
+}
+
+export class ObserverProtocolError extends Error {
+  readonly code = "incompatible_version";
+  readonly receivedVersion: string;
+
+  constructor(receivedVersion: string) {
+    super(`This observer requires protocol ${CURRENT_PROTOCOL_VERSION}. Reload the observer from the running Symbios release.`);
+    this.name = "ObserverProtocolError";
+    this.receivedVersion = receivedVersion;
   }
 }
 
@@ -49,7 +61,17 @@ export class ObserverClient {
   }
 
   async snapshot(worldId: string): Promise<WorldSnapshot> {
-    return parse("WorldSnapshot", await this.#get(`/v1/worlds/${encodeURIComponent(worldId)}/snapshot`));
+    const body = await this.#get(`/v1/worlds/${encodeURIComponent(worldId)}/snapshot`);
+    // A different release can have a different shape. Inspect its version
+    // before attempting to decode it with this release's schema.
+    if (
+      typeof body === "object" && body !== null &&
+      "protocolVersion" in body && typeof body.protocolVersion === "string" &&
+      body.protocolVersion !== CURRENT_PROTOCOL_VERSION
+    ) {
+      throw new ObserverProtocolError(body.protocolVersion);
+    }
+    return parse("WorldSnapshot", body);
   }
 
   async eventPage(worldId: string, after: number, limit = 100): Promise<EventPage> {
