@@ -1,0 +1,166 @@
+import { readFileSync } from "node:fs";
+import { parse, type StreamMessage, type WorldSnapshot } from "@symbios/contracts";
+import { streamFixtures, WorldSnapshotFixtures } from "@symbios/contracts/fixtures";
+import { describe, expect, it } from "vitest";
+import { StreamDriver } from "./driver.ts";
+import { PoseInterpolator, defaultInterpolatorOptions } from "./interpolation.ts";
+import { ReplayTransport } from "./replay.ts";
+
+const expectations = JSON.parse(
+  readFileSync(new URL("../../../../../contracts/v1/fixtures/streams/expectations.json", import.meta.url), "utf8"),
+) as Record<string, { result: string; line?: number; reason?: string; finalRevision?: number; finalEventCursor?: number }>;
+
+const CREATURE = "ent_000001";
+const FRAME = 1000 / 60;
+
+interface Frame {
+  wall: number;
+  x: number;
+  y: number;
+  z: number;
+  phase: string;
+}
+
+/** Plays a stream through transport → driver → interpolator at 60 fps, like the renderer does. */
+function play(messages: readonly StreamMessage[], opts: { seconds: number; resyncSnapshot?: (attempt: number) => WorldSnapshot | undefined }) {
+  const transport = new ReplayTransport(messages, {
+    resyncSnapshot: opts.resyncSnapshot ? (_r, n) => opts.resyncSnapshot!(n) : undefined,
+    latencyMillis: 120,
+  });
+  const driver = new StreamDriver(transport);
+  const interp = new PoseInterpolator();
+  const received: { line: number; action: string }[] = [];
+  driver.addListener({
+    hello: () => interp.onHello(),
+    snapshot: (s, w) => interp.onSnapshot(s, w),
+    delta: (d, w) => interp.onDelta(d, w),
+    heartbeat: (t, w) => interp.onHeartbeat(t, w),
+  });
+  const frames: Frame[] = [];
+  let line = 0;
+  const wall0 = 10_000;
+  for (let wall = wall0; wall < wall0 + opts.seconds * 1000; wall += FRAME) {
+    for (const m of transport.pump(wall)) {
+      const action = driver.receive(m, wall);
+      received.push({ line: ++line, action: action.kind });
+    }
+    driver.tick(wall);
+    const phase = driver.info.phase;
+    interp.setFrozen(phase !== "live");
+    interp.update(wall, FRAME);
+    const v = interp.visuals.get(CREATURE);
+    if (v) frames.push({ wall, x: v.x, y: v.y, z: v.z, phase });
+  }
+  return { driver, interp, frames, received };
+}
+
+function maxStep(frames: Frame[]): number {
+  let m = 0;
+  for (let i = 1; i < frames.length; i++) {
+    const a = frames[i - 1]!;
+    const b = frames[i]!;
+    m = Math.max(m, Math.hypot(b.x - a.x, b.y - a.y, b.z - a.z));
+  }
+  return m;
+}
+
+/** Largest per-frame move the speed cap allows for the fixtures' speeds (≤ 1.4 m/s). */
+const CAP_PER_FRAME =
+  (Math.max(defaultInterpolatorOptions.minCorrectionSpeed, 1.4 * defaultInterpolatorOptions.correctionSpeedFactor) * FRAME) / 1000 + 1e-9;
+
+describe("fixture streams through StreamDriver", () => {
+  it("every fixture message validates", () => {
+    for (const [name, msgs] of Object.entries(streamFixtures)) {
+      for (const m of msgs) expect(() => parse("StreamMessage", m), name).not.toThrow();
+    }
+  });
+
+  it("island-walk reaches the expected cursors with no resync", () => {
+    const exp = expectations["island-walk"]!;
+    const { driver, received } = play(streamFixtures["island-walk"]!, { seconds: 25 });
+    expect(received.map((r) => r.action)).not.toContain("resync");
+    expect(driver.info.revision).toBe(exp.finalRevision);
+    expect(driver.info.eventCursor).toBe(exp.finalEventCursor);
+    expect(driver.store.revision).toBe(exp.finalRevision);
+    // The completing upsert clears the activity.
+    expect(driver.store.entities.get(CREATURE)?.activity).toBeUndefined();
+  });
+
+  it("island-walk never teleports: the coalesced 5.8 s jump is caught up at a capped speed", () => {
+    const { frames } = play(streamFixtures["island-walk"]!, { seconds: 25 });
+    expect(maxStep(frames)).toBeLessThanOrEqual(CAP_PER_FRAME);
+    const last = frames[frames.length - 1]!;
+    expect(last.x).toBeCloseTo(7.6, 3);
+    expect(last.y).toBeCloseTo(0.5, 3);
+    expect(last.z).toBeCloseTo(5.4, 3);
+  });
+
+  for (const name of ["revision-gap", "epoch-change"] as const) {
+    it(`${name}: resyncs at the expected line, holds the r101 pose and does not extrapolate`, () => {
+      const exp = expectations[name]!;
+      const { driver, frames, received } = play(streamFixtures[name]!, { seconds: 4 });
+      const firstResync = received.find((r) => r.action === "resync");
+      expect(firstResync?.line).toBe(exp.line);
+      expect(driver.info.phase).toBe("resyncing");
+      expect(driver.info.detail).toBe(exp.reason);
+      // The delta after the gap was not applied.
+      expect(driver.store.revision).toBe(101);
+      const r101 = { x: 0.62, y: 1, z: 2.66 };
+      const last = frames[frames.length - 1]!;
+      expect(last.x).toBeCloseTo(r101.x, 6);
+      expect(last.z).toBeCloseTo(r101.z, 6);
+      // Hold: the final second shows no motion at all.
+      const tail = frames.filter((f) => f.wall > last.wall - 1000);
+      expect(maxStep(tail)).toBe(0);
+    });
+
+    it(`${name}: the resync snapshot blends back instead of popping`, () => {
+      const base = WorldSnapshotFixtures["island-midmorning"]!;
+      const hello = streamFixtures[name]!.filter((m) => m.type === "hello").at(-1)!;
+      const epoch = hello.type === "hello" ? hello.epoch : base.epoch;
+      const snap: WorldSnapshot = { ...structuredClone(base), epoch, revision: 110, tick: 36010, simMillis: 3601000 };
+      parse("WorldSnapshot", snap);
+      const { driver, frames } = play(streamFixtures[name]!, { seconds: 5, resyncSnapshot: () => snap });
+      expect(driver.info.phase).toBe("live");
+      expect(driver.info.epoch).toBe(epoch);
+      expect(driver.store.revision).toBe(110);
+      expect(maxStep(frames)).toBeLessThanOrEqual(CAP_PER_FRAME);
+      const last = frames[frames.length - 1]!;
+      expect(last.x).toBeCloseTo(0.5, 6);
+      expect(last.z).toBeCloseTo(2.5, 6);
+    });
+  }
+
+  it("a dropped connection holds poses, then resumes with deltas on the same epoch", () => {
+    const msgs = streamFixtures["island-walk"]!;
+    const transport = new ReplayTransport(msgs);
+    const driver = new StreamDriver(transport);
+    const interp = new PoseInterpolator();
+    driver.addListener({ hello: () => interp.onHello(), snapshot: (s, w) => interp.onSnapshot(s, w), delta: (d, w) => interp.onDelta(d, w) });
+    let wall = 0;
+    const step = (until: number) => {
+      for (; wall < until; wall += FRAME) {
+        for (const m of transport.pump(wall)) driver.receive(m, wall);
+        driver.tick(wall);
+        interp.setFrozen(driver.info.phase !== "live");
+        interp.update(wall, FRAME);
+      }
+    };
+    step(300);
+    expect(driver.info.revision).toBe(102);
+    transport.disconnect(wall);
+    driver.disconnected("socket closed");
+    const held = { ...interp.visuals.get(CREATURE)! };
+    step(3000);
+    const v = interp.visuals.get(CREATURE)!;
+    expect(driver.info.phase).toBe("disconnected");
+    // Catch-up toward the last received sample is allowed; nothing beyond it.
+    expect(v.x).toBeCloseTo(0.74, 6);
+    expect(v.x).toBeGreaterThanOrEqual(held.x);
+    transport.reconnect(wall, driver.resumeParams(), false);
+    step(25_000);
+    expect(driver.info.revision).toBe(105);
+    expect(driver.info.resyncCount).toBe(0);
+    expect(driver.decisions.filter((d) => d.type === "hello").map((d) => d.action)).toEqual(["apply", "apply"]);
+  });
+});

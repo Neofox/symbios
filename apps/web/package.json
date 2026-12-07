@@ -3,18 +3,32 @@
   "version": "0.0.0",
   "private": true,
   "type": "module",
-  "description": "Observer client. Wave 0A ships the protocol client only; the renderer stack is chosen with the 3D lead in Wave 0B.",
-  "exports": { ".": "./src/index.ts" },
+  "description": "Observer client: protocol client (Wave 0A) and the voxel island renderer (src/scene, Wave 0B).",
+  "exports": {
+    ".": "./src/index.ts",
+    "./scene": "./src/scene/index.ts"
+  },
   "scripts": {
     "typecheck": "tsc -p tsconfig.json",
-    "test": "vitest run"
+    "test": "vitest run",
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview",
+    "assets": "node src/scene/pipeline/build-assets.ts",
+    "assets:check": "node src/scene/pipeline/build-assets.ts --check",
+    "fixtures:day": "node src/scene/fixtures/build-day-stream.ts",
+    "capture": "node src/scene/tools/capture.ts"
   },
   "dependencies": {
-    "@symbios/contracts": "workspace:*"
+    "@symbios/contracts": "workspace:*",
+    "three": "0.187.0"
   },
   "devDependencies": {
     "@types/node": "26.6.11",
+    "@types/three": "0.187.0",
+    "playwright-core": "1.65.2",
     "typescript": "7.0.2",
+    "vite": "8.4.1",
     "vitest": "5.1.2"
   }
 }
