@@ -99,12 +99,11 @@ export async function buildScatter(t: TerrainData, lib: AssetLibrary, ramps: Map
   group.hideCells = (cells) => {
     for (const a of all) {
       let changed = false;
+      const m = new Matrix4();
       for (let i = 0; i < a.cells.length; i++) {
-        const hide = cells.has(a.cells[i]!);
-        if (hide) {
-          a.mesh.setMatrixAt(i, zero);
-          changed = true;
-        }
+        if (cells.has(a.cells[i]!)) a.mesh.setMatrixAt(i, zero);
+        else a.mesh.setMatrixAt(i, m.fromArray(a.matrices, i * 16));
+        changed = true;
       }
       if (changed) a.mesh.instanceMatrix.needsUpdate = true;
     }

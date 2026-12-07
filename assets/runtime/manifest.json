@@ -854,6 +854,92 @@
       }
     },
     {
+      "assetId": "item.food.berry",
+      "version": 1,
+      "category": "item",
+      "source": {
+        "path": "assets/source/items/item.food.berry.asset.ts",
+        "format": "procedural"
+      },
+      "runtime": {
+        "path": "assets/runtime/items/item.food.berry.glb",
+        "sizeBytes": 3860,
+        "triangles": 54
+      },
+      "dimensionsVoxels": {
+        "x": 3,
+        "y": 2,
+        "z": 3
+      },
+      "boundsMeters": {
+        "min": {
+          "x": -0.0625,
+          "y": -0.0625,
+          "z": -0.0625
+        },
+        "max": {
+          "x": 0.125,
+          "y": 0.0625,
+          "z": 0.125
+        }
+      },
+      "footprint": {
+        "width": 1,
+        "depth": 1
+      },
+      "blocksNavigation": false,
+      "animationClips": [],
+      "attachmentPoints": [],
+      "provenance": {
+        "author": "symbios-3d-lead",
+        "tool": "symbios-voxel-pipeline",
+        "license": "LicenseRef-Symbios-Original"
+      }
+    },
+    {
+      "assetId": "item.material.twig",
+      "version": 1,
+      "category": "item",
+      "source": {
+        "path": "assets/source/items/item.material.twig.asset.ts",
+        "format": "procedural"
+      },
+      "runtime": {
+        "path": "assets/runtime/items/item.material.twig.glb",
+        "sizeBytes": 6344,
+        "triangles": 108
+      },
+      "dimensionsVoxels": {
+        "x": 3,
+        "y": 2,
+        "z": 9
+      },
+      "boundsMeters": {
+        "min": {
+          "x": -0.0625,
+          "y": -0.0625,
+          "z": -0.25
+        },
+        "max": {
+          "x": 0.125,
+          "y": 0.0625,
+          "z": 0.3125
+        }
+      },
+      "footprint": {
+        "width": 1,
+        "depth": 1
+      },
+      "blocksNavigation": false,
+      "animationClips": [],
+      "attachmentPoints": [],
+      "provenance": {
+        "author": "symbios-3d-lead",
+        "tool": "symbios-voxel-pipeline",
+        "license": "LicenseRef-Symbios-Original"
+      }
+    },
+    {
       "assetId": "prop.boulder",
       "version": 1,
       "category": "prop",

@@ -34,7 +34,12 @@ interface Visual {
   cutaways: Object3D[];
   lights: { light: PointLight; base: number }[];
   placementWarned: boolean;
+  /** Held item slug and its visual, parented to the right paw. */
+  held: { slug: string; obj: Object3D | undefined } | undefined;
 }
+
+/** Paw position in the arm_r joint frame (metres): just in front of the paw. */
+const HAND_OFFSET: [number, number, number] = [0, -4 / 16, 1.2 / 16];
 
 export class EntityRegistry {
   readonly group = new Group();
@@ -91,6 +96,7 @@ export class EntityRegistry {
       if (v.creature) {
         const pose = interp.visuals.get(id);
         if (pose) v.creature.update(dt, e, pose, this.#targetYaw(store, interp, e, pose.yaw));
+        this.#applyHeld(v, e.creature?.heldItem);
       }
     }
     for (const v of [...this.#visuals.values()]) if (!seen.has(v.id)) this.#remove(v);
@@ -100,7 +106,7 @@ export class EntityRegistry {
     const root = new Group();
     root.name = `entity_${e.id}`;
     root.userData.entityId = e.id;
-    const v: Visual = { id: e.id, assetId: e.assetId, root, model: undefined, creature: undefined, variantKey: "", variants: [], cutaways: [], lights: [], placementWarned: false };
+    const v: Visual = { id: e.id, assetId: e.assetId, root, model: undefined, creature: undefined, variantKey: "", variants: [], cutaways: [], lights: [], placementWarned: false, held: undefined };
     this.#visuals.set(e.id, v);
     this.group.add(root);
     void this.#lib.get(e.assetId).then((t) => this.#attach(v, t));
@@ -212,6 +218,26 @@ export class EntityRegistry {
     if (tx === undefined || tz === undefined) return undefined;
     if (Math.hypot(tx - me.x, tz - me.z) < 0.05) return undefined;
     return wrapAngle(Math.atan2(tx - me.x, tz - me.z) - yaw);
+  }
+
+  /** Shows the held item (asset `item.<slug>`) in the right paw; nothing when the item has no asset. */
+  #applyHeld(v: Visual, slug: string | undefined): void {
+    if ((v.held?.slug ?? undefined) === slug) return;
+    v.held?.obj?.removeFromParent();
+    v.held = slug ? { slug, obj: undefined } : undefined;
+    if (!slug) return;
+    const assetId = `item.${slug}`;
+    if (!this.#lib.definition(assetId)) return;
+    const held = v.held!;
+    void this.#lib.get(assetId).then((t) => {
+      if (v.held !== held || t.placeholder) return;
+      const hand = v.model?.getObjectByName("arm_r");
+      if (!hand) return;
+      const o = AssetLibrary.instantiate(t);
+      o.position.set(...HAND_OFFSET);
+      hand.add(o);
+      held.obj = o;
+    });
   }
 
   #remove(v: Visual): void {

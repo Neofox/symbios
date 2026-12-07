@@ -43,11 +43,12 @@ export function voxelMaterial(opts: VoxelMaterialOptions): MeshStandardMaterial 
     envMapIntensity: 0,
   });
   m.name = `voxel_${key}`;
-  if (opts.fx) {
-    m.onBeforeCompile = (shader: WebGLProgramParametersWithUniforms) => {
-      shader.uniforms.uTime = sceneUniforms.uTime;
-      shader.uniforms.uWind = sceneUniforms.uWind;
-      shader.uniforms.uNight = sceneUniforms.uNight;
+  const fx = opts.fx;
+  m.onBeforeCompile = (shader: WebGLProgramParametersWithUniforms) => {
+    shader.uniforms.uTime = sceneUniforms.uTime;
+    shader.uniforms.uWind = sceneUniforms.uWind;
+    shader.uniforms.uNight = sceneUniforms.uNight;
+    if (fx)
       shader.vertexShader = shader.vertexShader
         .replace(
           "#include <common>",
@@ -73,21 +74,29 @@ if (_fx.x > 0.0) {
   transformed.y -= abs(s) * 0.004 * _fx.x;
 }`,
         );
-      shader.fragmentShader = shader.fragmentShader
-        .replace(
-          "#include <common>",
-          `#include <common>
+    shader.fragmentShader = shader.fragmentShader
+      .replace(
+        "#include <common>",
+        `#include <common>
 uniform float uNight;
-varying float vEmissive;`,
-        )
-        .replace(
-          "#include <emissivemap_fragment>",
-          `#include <emissivemap_fragment>
-totalEmissiveRadiance += diffuseColor.rgb * vEmissive * (0.25 + 2.6 * uNight);`,
-        );
-    };
-    m.customProgramCacheKey = () => "voxel_fx_v1";
-  }
+${fx ? "varying float vEmissive;" : "const float vEmissive = 0.0;"}`,
+      )
+      .replace(
+        "#include <color_fragment>",
+        `#include <color_fragment>
+// Moonlit grade: cooler and less saturated at night (emissive voxels keep their colour);
+// lamps and windows read as a dim warm interior by day.
+float lum = dot(diffuseColor.rgb, vec3(0.299, 0.587, 0.114));
+diffuseColor.rgb = mix(diffuseColor.rgb, vec3(lum) * vec3(0.74, 0.86, 1.12), uNight * 0.6 * (1.0 - vEmissive));
+diffuseColor.rgb *= mix(1.0, 0.62 + 0.38 * uNight, vEmissive);`,
+      )
+      .replace(
+        "#include <emissivemap_fragment>",
+        `#include <emissivemap_fragment>
+totalEmissiveRadiance += diffuseColor.rgb * vEmissive * (0.12 + 2.6 * uNight);`,
+      );
+  };
+  m.customProgramCacheKey = () => `voxel_${key}_v2`;
   cache.set(key, m);
   return m;
 }

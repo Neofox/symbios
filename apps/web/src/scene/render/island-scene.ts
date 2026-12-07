@@ -18,7 +18,7 @@ import {
 } from "three";
 import type { StreamDriver } from "../stream/driver.ts";
 import { PoseInterpolator } from "../stream/interpolation.ts";
-import { heightAt, rampIndex, type RampDir, type TerrainData } from "../terrain/terrain-data.ts";
+import { rampIndex, type RampDir, type TerrainData } from "../terrain/terrain-data.ts";
 import { meshTerrain } from "../terrain/terrain-mesher.ts";
 import { AssetLibrary } from "./assets.ts";
 import { CameraRig } from "./camera.ts";
@@ -27,7 +27,7 @@ import { EntityRegistry } from "./entities.ts";
 import { voxelMaterial, sceneUniforms } from "./materials.ts";
 import { RenderMetrics } from "./metrics.ts";
 import { buildProps } from "./props.ts";
-import { buildScatter } from "./scatter.ts";
+import { buildScatter, type Scatter } from "./scatter.ts";
 import { createWater, type WaterRig } from "./water.ts";
 import { createFireflies, type Fireflies } from "./fireflies.ts";
 
@@ -86,6 +86,8 @@ export class IslandScene {
   #lastShadowSun = [0, 0, 0];
   readonly #ray = new Raycaster();
   readonly #background = new Color();
+  #scatter: Scatter | undefined;
+  #footprintKey = "";
 
   constructor(opts: IslandSceneOptions) {
     this.quality = opts.quality ?? "high";
@@ -146,6 +148,7 @@ export class IslandScene {
     this.static.add(await buildProps(this.terrain, this.lib, this.ramps));
     // Cosmetic scatter: instanced tufts, flowers, pebbles.
     const scatter = await buildScatter(this.terrain, this.lib, this.ramps);
+    this.#scatter = scatter;
     this.static.add(scatter);
     this.fireflies = createFireflies(this.terrain);
     this.scene.add(this.fireflies.points);
@@ -209,7 +212,10 @@ export class IslandScene {
     const l = (this.lighting = lightingFor(this.timeOfDay, this.daylight));
     sceneUniforms.uNight.value = l.night;
     this.#applyLighting(l);
-    if (d) this.entities.sync(d.store, this.interp, dt, l.night);
+    if (d) {
+      this.entities.sync(d.store, this.interp, dt, l.night);
+      this.#hideScatterUnderStructures();
+    }
     this.fireflies?.update(dt, l.night);
 
     // Auto cutaway when close, or when the followed entity stands inside a structure.
@@ -249,6 +255,29 @@ export class IslandScene {
       this.renderer.shadowMap.needsUpdate = true;
       this.#lastShadowSun = [...l.keyDir];
     }
+  }
+
+  /** Grass and flowers never poke through floors: hide scatter on construction footprints. */
+  #hideScatterUnderStructures(): void {
+    const store = this.driver?.store;
+    if (!store || !this.#scatter?.hideCells) return;
+    let key = "";
+    for (const e of store.entities.values()) {
+      const c = e.construction;
+      if (c) key += `${c.anchor.x},${c.anchor.z},${c.footprint.width},${c.footprint.depth},${c.rotation};`;
+    }
+    if (key === this.#footprintKey) return;
+    this.#footprintKey = key;
+    const cells = new Set<number>();
+    for (const e of store.entities.values()) {
+      const c = e.construction;
+      if (!c) continue;
+      const odd = c.rotation % 2 === 1;
+      const w = odd ? c.footprint.depth : c.footprint.width;
+      const dd = odd ? c.footprint.width : c.footprint.depth;
+      for (let z = c.anchor.z; z < c.anchor.z + dd; z++) for (let x = c.anchor.x; x < c.anchor.x + w; x++) cells.add(z * this.terrain.gridWidth + x);
+    }
+    this.#scatter.hideCells(cells);
   }
 
   #indoors(id: string): boolean {
