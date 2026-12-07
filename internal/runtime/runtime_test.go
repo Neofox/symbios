@@ -14,12 +14,12 @@ import (
 
 func newRuntime(t *testing.T) *runtime.Runtime {
 	t.Helper()
-	m, ents, err := runtime.LoadWorld("../../worlds/island")
+	data, err := runtime.LoadWorld("../../worlds/island", "../../assets/runtime")
 	if err != nil {
 		t.Fatal(err)
 	}
 	now := time.Date(2026, 12, 7, 10, 0, 0, 0, time.UTC)
-	r, err := runtime.New(runtime.Config{Now: func() time.Time { return now }}, m, ents, nil, runtime.NewMemoryEventLog())
+	r, err := runtime.New(runtime.Config{Now: func() time.Time { return now }}, data, nil, runtime.NewMemoryEventLog())
 	if err != nil {
 		t.Fatal(err)
 	}

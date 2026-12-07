@@ -26,6 +26,7 @@ import (
 type config struct {
 	addr        string
 	worldDir    string
+	assetDir    string
 	databaseURL string
 	adminToken  string
 	pricingFile string
@@ -36,6 +37,7 @@ func loadConfig() (config, error) {
 	c := config{
 		addr:        env("SYMBIOS_ADDR", "127.0.0.1:8080"),
 		worldDir:    env("SYMBIOS_WORLD_DIR", "worlds/island"),
+		assetDir:    env("SYMBIOS_ASSET_DIR", "assets/runtime"),
 		databaseURL: os.Getenv("SYMBIOS_DATABASE_URL"),
 		adminToken:  os.Getenv("SYMBIOS_ADMIN_TOKEN"),
 		pricingFile: os.Getenv("SYMBIOS_PRICING_FILE"),
@@ -78,7 +80,13 @@ func run(log *slog.Logger) error {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 
-	manifest, entities, err := runtime.LoadWorld(cfg.worldDir)
+	data, err := runtime.LoadWorld(cfg.worldDir, cfg.assetDir)
+	if err != nil {
+		return err
+	}
+
+	events := runtime.NewMemoryEventLog()
+	rt, err := runtime.New(runtime.Config{TimeScale: cfg.timeScale, Logger: log}, data, nil, events)
 	if err != nil {
 		return err
 	}
@@ -105,7 +113,7 @@ func run(log *slog.Logger) error {
 			return err
 		}
 		log.Info("runtime: migrations", "applied", applied)
-		lock, err := store.AcquireWriter(ctx, pool, string(manifest.WorldID))
+		lock, err := store.AcquireWriter(ctx, pool, string(rt.WorldID()))
 		if err != nil {
 			return err
 		}
@@ -116,17 +124,12 @@ func run(log *slog.Logger) error {
 	}
 	// Wave 0A: the durable event log and checkpoints land in Wave 1B.
 	log.Warn("runtime: world events are held in memory in Wave 0A and do not survive restart")
-	events := runtime.NewMemoryEventLog()
 
 	ledger, err := budget.NewLedger(budgetStore, prices, budget.DefaultPolicy(), nil)
 	if err != nil {
 		return err
 	}
 
-	rt, err := runtime.New(runtime.Config{TimeScale: cfg.timeScale, Logger: log}, manifest, entities, nil, events)
-	if err != nil {
-		return err
-	}
 	if err := rt.Start(ctx); err != nil {
 		return err
 	}
@@ -139,7 +142,7 @@ func run(log *slog.Logger) error {
 			errc <- err
 		}
 	}()
-	log.Info("runtime: listening", "addr", cfg.addr, "world", manifest.WorldID, "epoch", rt.Epoch(), "admin", cfg.adminToken != "")
+	log.Info("runtime: listening", "addr", cfg.addr, "world", rt.WorldID(), "epoch", rt.Epoch(), "terrainBundle", data.Terrain.BundleID(), "admin", cfg.adminToken != "")
 
 	select {
 	case <-ctx.Done():

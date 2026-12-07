@@ -17,12 +17,12 @@ import (
 
 func setup(t *testing.T, token string) (*httptest.Server, *runtime.Runtime) {
 	t.Helper()
-	m, ents, err := runtime.LoadWorld("../../worlds/island")
+	data, err := runtime.LoadWorld("../../worlds/island", "../../assets/runtime")
 	if err != nil {
 		t.Fatal(err)
 	}
 	log := runtime.NewMemoryEventLog()
-	rt, err := runtime.New(runtime.Config{}, m, ents, nil, log)
+	rt, err := runtime.New(runtime.Config{}, data, nil, log)
 	if err != nil {
 		t.Fatal(err)
 	}

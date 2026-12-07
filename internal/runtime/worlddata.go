@@ -1,6 +1,9 @@
 package runtime
 
 import (
+	"crypto/sha256"
+	"encoding/binary"
+	"encoding/hex"
 	"encoding/json/jsontext"
 	"encoding/json/v2"
 	"fmt"
@@ -8,39 +11,94 @@ import (
 	"path/filepath"
 
 	"symbios/generated/go/contracts"
+	"symbios/internal/world"
 )
 
-// LoadWorld reads worlds/<name>/manifest.json and entities.json, validating
-// both against the contracts and the protocol version.
-func LoadWorld(dir string) (contracts.WorldManifest, []contracts.Entity, error) {
-	raw, err := os.ReadFile(filepath.Join(dir, "manifest.json"))
+// WorldData is the installed definition and cold-start seed for one world.
+// Terrain also supplies the static navigation input when restoring a checkpoint.
+type WorldData struct {
+	Manifest contracts.WorldManifest
+	Entities []contracts.Entity
+	Terrain  *world.Terrain
+}
+
+// LoadWorld reads the island seed and its installed asset bundle. Both the
+// renderer and simulation use the asset directory's catalog and terrain export.
+func LoadWorld(worldDir, assetDir string) (WorldData, error) {
+	m, manifestBytes, err := readContract[contracts.WorldManifest](filepath.Join(worldDir, "manifest.json"))
 	if err != nil {
-		return contracts.WorldManifest{}, nil, err
-	}
-	m, err := contracts.Decode[contracts.WorldManifest](raw)
-	if err != nil {
-		return m, nil, fmt.Errorf("runtime: %s/manifest.json: %w", dir, err)
+		return WorldData{}, err
 	}
 	if m.ProtocolVersion != contracts.CurrentProtocolVersion {
-		return m, nil, fmt.Errorf("runtime: manifest protocol %s, runtime speaks %s", m.ProtocolVersion, contracts.CurrentProtocolVersion)
+		return WorldData{}, fmt.Errorf("runtime: manifest protocol %s, runtime speaks %s", m.ProtocolVersion, contracts.CurrentProtocolVersion)
 	}
-	raw, err = os.ReadFile(filepath.Join(dir, "entities.json"))
+	entities, err := readEntities(filepath.Join(worldDir, "entities.json"))
 	if err != nil {
-		return m, nil, err
+		return WorldData{}, err
+	}
+	data, terrainBytes, err := readContract[contracts.TerrainData](filepath.Join(assetDir, "terrain", "island.json"))
+	if err != nil {
+		return WorldData{}, err
+	}
+	catalog, catalogBytes, err := readContract[contracts.AssetManifest](filepath.Join(assetDir, "manifest.json"))
+	if err != nil {
+		return WorldData{}, err
+	}
+	id := bundleID(world.NavigationRulesVersion, manifestBytes, terrainBytes, catalogBytes)
+	terrain, err := world.NewTerrain(m, data, catalog, id)
+	if err != nil {
+		return WorldData{}, fmt.Errorf("runtime: terrain bundle %s: %w", assetDir, err)
+	}
+	return WorldData{Manifest: m, Entities: entities, Terrain: terrain}, nil
+}
+
+func readContract[T contracts.Contract](path string) (T, []byte, error) {
+	raw, err := os.ReadFile(path)
+	if err != nil {
+		var zero T
+		return zero, nil, err
+	}
+	v, err := contracts.Decode[T](raw)
+	if err != nil {
+		return v, nil, fmt.Errorf("runtime: %s: %w", path, err)
+	}
+	return v, raw, nil
+}
+
+func readEntities(path string) ([]contracts.Entity, error) {
+	raw, err := os.ReadFile(path)
+	if err != nil {
+		return nil, err
 	}
 	var doc struct {
 		Entities []jsontext.Value `json:"entities"`
 	}
 	if err := json.Unmarshal(raw, &doc, json.RejectUnknownMembers(true)); err != nil {
-		return m, nil, fmt.Errorf("runtime: %s/entities.json: %w", dir, err)
+		return nil, fmt.Errorf("runtime: %s: %w", path, err)
+	}
+	if doc.Entities == nil {
+		return nil, fmt.Errorf("runtime: %s: expected an entities array", path)
 	}
 	ents := make([]contracts.Entity, 0, len(doc.Entities))
 	for i, e := range doc.Entities {
 		ent, err := contracts.Decode[contracts.Entity](e)
 		if err != nil {
-			return m, nil, fmt.Errorf("runtime: entities[%d]: %w", i, err)
+			return nil, fmt.Errorf("runtime: %s: entities[%d]: %w", path, i, err)
 		}
 		ents = append(ents, ent)
 	}
-	return m, ents, nil
+	return ents, nil
+}
+
+// bundleID binds the navigation rules and exact installed bytes in ADR 0011
+// order. Each part has an unsigned 64-bit big-endian byte-length prefix.
+func bundleID(rules string, manifest, terrain, catalog []byte) string {
+	h := sha256.New()
+	for _, part := range [][]byte{[]byte(rules), manifest, terrain, catalog} {
+		var prefix [8]byte
+		binary.BigEndian.PutUint64(prefix[:], uint64(len(part)))
+		h.Write(prefix[:])
+		h.Write(part)
+	}
+	return hex.EncodeToString(h.Sum(nil))
 }

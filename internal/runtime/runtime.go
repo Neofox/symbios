@@ -47,7 +47,7 @@ type Runtime struct {
 }
 
 // New builds a runtime from loaded world data. Systems run in order each tick.
-func New(cfg Config, m contracts.WorldManifest, initial []contracts.Entity, systems []world.System, events EventLog) (*Runtime, error) {
+func New(cfg Config, data WorldData, systems []world.System, events EventLog) (*Runtime, error) {
 	if cfg.TimeScale <= 0 {
 		cfg.TimeScale = 1
 	}
@@ -57,11 +57,11 @@ func New(cfg Config, m contracts.WorldManifest, initial []contracts.Entity, syst
 	if cfg.Logger == nil {
 		cfg.Logger = slog.Default()
 	}
-	s, err := world.NewState(m, initial)
+	s, err := world.NewStateWithTerrain(data.Manifest, data.Entities, data.Terrain)
 	if err != nil {
 		return nil, err
 	}
-	r := &Runtime{cfg: cfg, manifest: m, systems: systems, events: events, epoch: NewEpoch(), state: s,
+	r := &Runtime{cfg: cfg, manifest: data.Manifest, systems: systems, events: events, epoch: NewEpoch(), state: s,
 		cognition: contracts.CognitionStateDisabled}
 	r.env = r.baselineEnvironment()
 	return r, nil
