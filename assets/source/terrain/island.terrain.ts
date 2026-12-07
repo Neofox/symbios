@@ -696,7 +696,7 @@ function build(): TerrainData {
     { assetId: "flora.pine.tall", x: -6.5, z: 15.5, rotation: 0 },
     { assetId: "prop.flower_bank", x: -13.5, z: 5, rotation: 0 },
     { assetId: "prop.flower_bank", x: -15, z: 10, rotation: 1 },
-    { assetId: "prop.potting_bench", x: -7.8, z: 7.6, rotation: 2 },
+    { assetId: "prop.potting_bench", x: -6.75, z: 10.5, rotation: 1 },
     { assetId: "prop.woodpile", x: -7.5, z: 12, rotation: 1 },
     { assetId: "prop.lantern_post", x: -11.5, z: 7.5, rotation: 0 },
     { assetId: "prop.stump_seat", x: 1.5, z: 4.5, rotation: 0 },

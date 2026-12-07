@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { parse } from "@symbios/contracts";
 import { describe, expect, it } from "vitest";
 import island from "../../../../../assets/source/terrain/island.terrain.ts";
@@ -40,6 +41,31 @@ describe("synthetic day stream", () => {
           const q = p.transform.position;
           expect(heightAt(terrain, q.x, q.z, ramps)).toBeCloseTo(q.y, 5);
         }
+  });
+
+  it("keeps the sprout's walking footprint clear of the potting bench", () => {
+    const manifest = parse("AssetManifest", JSON.parse(readFileSync(new URL("../../../../../assets/runtime/manifest.json", import.meta.url), "utf8")));
+    const bench = terrain.props.find(p => p.assetId === "prop.potting_bench")!;
+    const bounds = manifest.assets.find(a => a.assetId === bench.assetId)!.boundsMeters;
+    const feet = manifest.assets.find(a => a.assetId === "creature.prototype")!.footprint;
+    const clearance = Math.hypot(feet.width, feet.depth) * terrain.cellSizeMeters / 2;
+    const yaw = bench.rotation * Math.PI / 2;
+    let nearest = Infinity;
+    for (const m of day.messages) {
+      if (m.type !== "delta") continue;
+      for (const p of m.delta.poses ?? []) {
+        if (p.entityId !== "ent_000001") continue;
+        const dx = p.transform.position.x - bench.x;
+        const dz = p.transform.position.z - bench.z;
+        const x = dx * Math.cos(yaw) - dz * Math.sin(yaw);
+        const z = dx * Math.sin(yaw) + dz * Math.cos(yaw);
+        nearest = Math.min(nearest, Math.hypot(
+          Math.max(bounds.min.x - x, 0, x - bounds.max.x),
+          Math.max(bounds.min.z - z, 0, z - bounds.max.z),
+        ));
+      }
+    }
+    expect(nearest).toBeGreaterThan(clearance);
   });
 
   it("covers the four required transitions and a full day/night cycle", () => {
