@@ -35,6 +35,9 @@ const RULES: Rule[] = [
   { assetId: "deco.pebble", surfaces: ["stone", "path", "sand", "rock", "clay"], density: 0.035, patch: 0.5, seed: 7 },
   { assetId: "deco.shell", surfaces: ["sand"], density: 0.01, patch: 0.4, seed: 8 },
   { assetId: "deco.mushroom", surfaces: ["grass", "forest", "autumn"], density: 0.02, patch: 0.8, seed: 9 },
+  { assetId: "deco.fern", surfaces: ["forest", "glade"], density: 0.025, patch: 0.58, seed: 10 },
+  { assetId: "deco.glowcap", surfaces: ["glade"], density: 0.06, patch: 0.45, seed: 11 },
+  { assetId: "deco.reeds", surfaces: ["marsh"], density: 0.09, patch: 0.45, seed: 12 },
 ];
 
 const VOXEL = 1 / 16;

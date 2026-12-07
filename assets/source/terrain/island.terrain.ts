@@ -160,19 +160,31 @@ function coastAt(wx: number, wz: number): number {
 /** Named sites kept clear of forests, for landmarks and future POIs. */
 export const SITES: { id: string; x: number; z: number; r: number }[] = [
   { id: "spring", x: 4, z: -70, r: 5 },
-  { id: "watchtower", x: -52, z: -64, r: 7 },
+  { id: "watchtower", x: -52, z: -66, r: 7 },
   { id: "cave", x: -30, z: -63, r: 6 },
-  { id: "quarry", x: 54, z: -80, r: 11 },
+  { id: "quarry", x: 54, z: -81, r: 11 },
   { id: "lake_islet", x: 57, z: -45, r: 4 },
   { id: "stone_circle", x: 80, z: -6, r: 10 },
   { id: "orchard", x: 39, z: 25, r: 13 },
   { id: "beehive_meadow", x: 74, z: 40, r: 9 },
   { id: "arch", x: 94, z: 72, r: 8 },
-  { id: "shipwreck", x: 14, z: 106, r: 10 },
+  { id: "shipwreck", x: 18, z: 92, r: 7 },
   { id: "clay_pit", x: -30, z: 86, r: 9 },
   { id: "marsh", x: -86, z: 70, r: 9 },
   { id: "mushroom_glade", x: -74, z: -22, r: 8 },
   { id: "fields", x: 4, z: 58, r: 24 },
+];
+
+/** The quarry's centre: a terraced cut, floor at 6.5 m, benches at 8 and 9.5 m. */
+const QUARRY = { x: 54, z: -81 };
+
+/**
+ * Level pads for multi-cell landmarks: footprint `w × d` cells centred on the
+ * pivot (x, z), plus a one-cell margin, at `h` height steps.
+ */
+const PADS: { id: string; x: number; z: number; w: number; d: number; h: number; surface?: Surface }[] = [
+  { id: "watchtower", x: -51.5, z: -68.5, w: 5, d: 5, h: 16 },
+  { id: "cave", x: -29.5, z: -61, w: 5, d: 2, h: 13 },
 ];
 
 function outerCell(wx: number, wz: number): [number, Surface] {
@@ -234,7 +246,7 @@ function outerCell(wx: number, wz: number): [number, Surface] {
   if (ellipseD(wx, wz, 92, 70, 24, 17) + 0.2 * (n(0.06, 71) - 0.5) < 1) [h, s] = [Math.max(h, 9), n(0.07, 72) > 0.6 ? "stone" : "grass"];
   // Mushroom glade: a hollow sunk into the highlands.
   const mg = ellipseD(wx, wz, -74, -22, 12, 10) + 0.25 * (n(0.08, 73) - 0.5);
-  if (mg < 1) [h, s] = [6, "forest"];
+  if (mg < 1) [h, s] = [6, mg < 0.8 ? "glade" : "forest"];
   // Open fields south of the valley: flat and buildable.
   if (ellipseD(wx, wz, 4, 58, 46, 26) + 0.15 * (n(0.04, 74) - 0.5) < 1) [h, s] = [2, n(0.05, 75) > 0.55 ? "meadow" : "grass"];
   // Orchard and the beehive meadow, on gentle shelves.
@@ -452,6 +464,34 @@ function build(): TerrainData {
     for (let z = az - 1; z <= az + 4; z++) for (let x = ax - 1; x <= ax + 4; x++) set(x, z, 2, z === az - 1 || x === ax - 1 || x === ax + 4 ? "dirt" : "grass");
   }
 
+  // Landmark groundwork (before the trails, which then stair into it).
+  // Quarry: a terraced cut into the Spine's flank, floor level with the trail.
+  for (let z = 0; z < D; z++)
+    for (let x = 0; x < W; x++) {
+      const wx = ORIGIN.x + x + 0.5;
+      const wz = ORIGIN.z + z + 0.5;
+      const d = ellipseD(wx, wz, QUARRY.x, QUARRY.z, 9, 7) + 0.12 * (noise(wx * 0.3, wz * 0.3, 9) - 0.5);
+      if (d >= 1.25) continue;
+      const cut = d < 0.62 ? 13 : d < 0.82 ? 16 : d < 1 ? 19 : 99;
+      if (get(x, z) > cut) set(x, z, cut, "stone");
+      else if (d >= 1 && get(x, z) > 19) setSurface(x, z, "stone");
+    }
+  // Level pads (footprint plus a one-cell margin) for multi-cell landmarks.
+  for (const p of PADS) {
+    const [x0, z0] = C(p.x - p.w / 2 - 1, p.z - p.d / 2 - 1);
+    const [x1, z1] = C(p.x + p.w / 2 + 0.5, p.z + p.d / 2 + 0.5);
+    for (let z = z0; z <= z1; z++) for (let x = x0; x <= x1; x++) set(x, z, p.h, p.surface ?? (SURFACES[surf(x, z)] as Surface));
+  }
+  // A rock knoll behind the cave mouth, as tall as its facade (4 m), so its back is buried.
+  for (let z = 0; z < D; z++)
+    for (let x = 0; x < W; x++) {
+      const wx = ORIGIN.x + x + 0.5;
+      const wz = ORIGIN.z + z + 0.5;
+      if (wz > -62 || ellipseD(wx, wz, -30, -64.5, 6.5, 3.2) + 0.3 * (noise(wx * 0.4, wz * 0.4, 12) - 0.5) >= 1) continue;
+      const top = Math.abs(wx + 29.5) < 3.5 && wz < -62 ? 21 : 20 - (noise(wx * 0.5, wz * 0.5, 13) > 0.5 ? 1 : 0);
+      if (get(x, z) < top) set(x, z, top, "stone");
+    }
+
   // Paths. Core paths are the original cell polylines (world metres here);
   // outer paths are carved: at most one height step per cell, with stairs.
   const ramps: { x: number; z: number; dir: RampDir }[] = [];
@@ -566,6 +606,7 @@ function build(): TerrainData {
     [-30.5, -56.5],
     [-44.5, -60.5],
     [-52.5, -62.5],
+    [-52.5, -65.5],
   ]);
   // Spring trail.
   trail([
@@ -577,6 +618,7 @@ function build(): TerrainData {
     [69.5, -42.5],
     [62.5, -60.5],
     [54.5, -72.5],
+    [54.5, -78.5],
   ]);
   // West: from the cabin to the highlands and the mushroom glade.
   trail([
@@ -658,7 +700,8 @@ function build(): TerrainData {
   ];
   const onPath = new Uint8Array(W * D);
   for (let i = 0; i < W * D; i++) if (surface[i] === S.path) onPath[i] = 1;
-  props.push(...bridgeProps, ...forest(get, surf, onPath, rampAt));
+  const marks = landmarks(get, surf, onPath, rampAt);
+  props.push(...bridgeProps, ...marks, ...forest(get, surf, onPath, rampAt, marks));
 
   return {
     terrainId: "terrain.island",
@@ -687,6 +730,168 @@ function build(): TerrainData {
 }
 
 /**
+ * Landmarks at the SITES: ruins, resources, giant flora. Every multi-cell
+ * footprint must sit on flat, dry, path-free ground (the build fails otherwise),
+ * so a creature can walk around it. Footprints are centred on the pivot
+ * (ADR 0003): odd sizes at a cell centre, even sizes on a cell corner.
+ */
+function landmarks(
+  get: (x: number, z: number) => number,
+  surf: (x: number, z: number) => number,
+  onPath: Uint8Array,
+  rampAt: Set<number>,
+): PropPlacement[] {
+  const out: PropPlacement[] = [];
+  const cell = (wx: number, wz: number): [number, number] => [Math.floor(wx - ORIGIN.x), Math.floor(wz - ORIGIN.z)];
+  /** Cells under a footprint `w × d` (before rotation) centred on (wx, wz). */
+  const cells = (wx: number, wz: number, w: number, d: number, rot: number) => {
+    const [fw, fd] = rot % 2 ? [d, w] : [w, d];
+    const [x0, z0] = cell(wx - fw / 2 + 0.01, wz - fd / 2 + 0.01);
+    const list: [number, number][] = [];
+    for (let z = z0; z < z0 + fd; z++) for (let x = x0; x < x0 + fw; x++) list.push([x, z]);
+    return list;
+  };
+  const fits = (wx: number, wz: number, w: number, d: number, rot: number, opts: { path?: boolean; wet?: boolean } = {}) => {
+    const list = cells(wx, wz, w, d, rot);
+    const h = get(list[0]![0], list[0]![1]);
+    return list.every(([x, z]) => {
+      const i = z * W + x;
+      if (get(x, z) !== h || rampAt.has(i) || surf(x, z) === S.pond_bed) return false;
+      if (!opts.path && onPath[i]) return false;
+      return opts.wet || h >= 1;
+    });
+  };
+  const put = (assetId: string, wx: number, wz: number, rot: number, w = 1, d = 1, opts: { path?: boolean; wet?: boolean } = {}) => {
+    if (!fits(wx, wz, w, d, rot, opts)) throw new Error(`landmark ${assetId} at ${wx},${wz}: footprint not flat, dry and clear`);
+    out.push({ assetId, x: wx, z: wz, rotation: rot });
+  };
+  /** The nearest spot within `r` cells of (wx, wz) where the footprint fits (same parity as the pivot). */
+  const near = (wx: number, wz: number, w: number, d: number, rot: number, r = 4, opts: { path?: boolean; wet?: boolean } = {}): [number, number] => {
+    for (let k = 0; k <= r; k++)
+      for (let dz = -k; dz <= k; dz++)
+        for (let dx = -k; dx <= k; dx++) {
+          if (Math.max(Math.abs(dx), Math.abs(dz)) !== k) continue;
+          if (fits(wx + dx, wz + dz, w, d, rot, opts)) return [wx + dx, wz + dz];
+        }
+    throw new Error(`landmark near ${wx},${wz}: no flat ${w}×${d} ground within ${r} cells`);
+  };
+  const at = (id: string) => SITES.find((s) => s.id === id)!;
+
+  // Stone circle: nine stones on the hill's crown, two of them fallen; broad faces to the centre.
+  {
+    const c = at("stone_circle");
+    for (let k = 0; k < 9; k++) {
+      const a = (k / 9) * Math.PI * 2 + 0.2;
+      const wx = Math.floor(c.x + Math.cos(a) * 6.5) + 0.5;
+      const wz = Math.floor(c.z + Math.sin(a) * 6.5) + 0.5;
+      const radialX = Math.abs(Math.cos(a)) > Math.abs(Math.sin(a));
+      if (k === 3 || k === 7) {
+        // Toppled outward: the long axis lies along the radius.
+        const rot = (radialX ? 0 : 1) + (k === 7 ? 2 : 0);
+        put("prop.standing_stone.fallen", ...near(wx, wz, 3, 1, rot, 2), rot, 3, 1);
+        continue;
+      }
+      const rot = radialX ? 1 : 0;
+      put("prop.standing_stone", ...near(wx, wz, 1, 1, rot, 1), rot);
+    }
+    put("prop.stone_altar", ...near(c.x + 1, c.z - 0.5, 2, 1, 0, 2), 0, 2, 1);
+  }
+  // The lake islet: one stone, out of reach until someone builds a way across.
+  put("prop.standing_stone", 57.5, -44.5, 1);
+  // Watchtower on its pad, the collapsed side to the trail.
+  {
+    const p = PADS.find((q) => q.id === "watchtower")!;
+    put("prop.watchtower_ruin", p.x, p.z, 0, p.w, p.d);
+  }
+  // Ruin walls: the old enclosure below the tower, and lone stretches on the uplands.
+  for (const [wx, wz, rot] of [
+    [-58.5, -67.5, 1],
+    [-45.5, -69.5, 1],
+    [-53.5, -59.5, 0],
+    [-8.5, -52.5, 0],
+    [24.5, -66.5, 1],
+    [-36.5, -40.5, 0],
+  ] as [number, number, number][])
+    put("prop.ruin_wall", ...near(wx, wz, 3, 1, rot, 4), rot, 3, 1);
+  // Mushroom glade: giant mushrooms around the hollow, glowcaps between (scatter).
+  {
+    const g = at("mushroom_glade");
+    for (const [dx, dz] of [
+      [-5, -3],
+      [3, -5],
+      [-2, 4],
+      [6, 2],
+      [-8, 1],
+      [1, -1],
+    ] as [number, number][])
+      put("flora.giant_mushroom", ...near(g.x + dx, g.z + dz, 2, 2, 0, 2), (dx + dz + 8) % 4, 2, 2);
+  }
+  // Beehive tree in the wildflower meadow.
+  {
+    const b = at("beehive_meadow");
+    put("prop.beehive_tree", ...near(b.x + 2, b.z + 2, 2, 2, 0, 3), 0, 2, 2);
+  }
+  // Quarry: ore veins at the foot of the back and west walls.
+  put("prop.ore_vein", ...near(QUARRY.x - 2, QUARRY.z - 3, 2, 2, 0, 2), 0, 2, 2);
+  put("prop.ore_vein", ...near(QUARRY.x + 3, QUARRY.z - 3, 2, 2, 0, 2), 0, 2, 2);
+  put("prop.ore_vein", ...near(QUARRY.x - 5, QUARRY.z, 2, 2, 1, 2), 1, 2, 2);
+  put("prop.crystal_cluster", ...near(QUARRY.x + 5, QUARRY.z - 2, 1, 1, 0, 2), 3);
+  put("prop.quarry_blocks", ...near(QUARRY.x + 3, QUARRY.z + 2, 2, 2, 0, 2), 0, 2, 2);
+  put("prop.quarry_blocks", ...near(QUARRY.x - 3, QUARRY.z + 1, 2, 2, 1, 2), 1, 2, 2);
+  // Cave mouth on its pad, facing the mountain trail; a crystal at the threshold.
+  {
+    const p = PADS.find((q) => q.id === "cave")!;
+    put("prop.cave_mouth", p.x, p.z, 0, p.w, p.d);
+    put("prop.crystal_cluster", -26.5, -61.5, 2);
+  }
+  // Clay pit: heaps dug back to a face, bricks drying.
+  {
+    const c = at("clay_pit");
+    put("prop.clay_mound", ...near(c.x - 4, c.z, 2, 2, 0, 2), 0, 2, 2);
+    put("prop.clay_mound", ...near(c.x + 4, c.z - 1, 2, 2, 0, 2), 3, 2, 2);
+  }
+  // The arch on the headland, its opening toward the sea stacks (east).
+  put("prop.ruined_arch", ...near(97, 67, 6, 2, 1, 4), 1, 6, 2);
+  // The wreck on the cove beach, heeled toward the sea (+Z).
+  {
+    const w = at("shipwreck");
+    put("prop.shipwreck", ...near(w.x + 0.5, w.z, 9, 4, 0, 4), 0, 9, 4);
+  }
+  // Sea stacks in the shallows off the south-east headland (their feet go 1.5 m down).
+  for (const [wx, wz, rot] of [
+    [109.5, 63.5, 0],
+    [115.5, 74.5, 1],
+    [103.5, 82.5, 2],
+  ] as [number, number, number][]) {
+    if (!cells(wx, wz, 3, 3, rot).every(([x, z]) => get(x, z) < 0 && get(x, z) >= -3)) throw new Error(`sea stack at ${wx},${wz}: not in the shallows`);
+    out.push({ assetId: "prop.sea_stack", x: wx, z: wz, rotation: rot });
+  }
+  // Driftwood on the beaches: sand or dune at the waterline, 14 m apart at least.
+  {
+    const spots: [number, number][] = [];
+    for (let z = 4; z < D - 4; z++)
+      for (let x = 4; x < W - 4; x++) {
+        if (spots.length >= 14 || hash(x, z, 91) > 0.03) continue;
+        const s = surf(x, z);
+        if ((s !== S.sand && s !== S.dune) || get(x, z) < 1 || get(x, z) > 2) continue;
+        if (!(get(x, z + 2) < 0 || get(x, z - 2) < 0 || get(x + 2, z) < 0 || get(x - 2, z) < 0)) continue;
+        const wx = ORIGIN.x + x + 0.5;
+        const wz = ORIGIN.z + z + 0.5;
+        const rot = hash(x, z, 92) < 0.5 ? 0 : 1;
+        if (pinned(wx, wz) || spots.some(([a, b]) => Math.hypot(a - wx, b - wz) < 14) || !fits(wx, wz, 3, 1, rot)) continue;
+        out.push({ assetId: "prop.driftwood", x: wx, z: wz, rotation: rot + 2 * Math.floor(hash(x, z, 93) * 2) });
+        spots.push([wx, wz]);
+      }
+  }
+
+  for (const p of out) {
+    p.x = Math.round(p.x * 16) / 16;
+    p.z = Math.round(p.z * 16) / 16;
+  }
+  return out;
+}
+
+/**
  * Cosmetic forests, shrubs and boulders by biome, never inside the pinned
  * core, on paths or on landmark sites (proposal P2: make these world entities
  * so navigation sees them).
@@ -696,6 +901,7 @@ function forest(
   surf: (x: number, z: number) => number,
   onPath: Uint8Array,
   rampAt: Set<number>,
+  marks: PropPlacement[],
 ): PropPlacement[] {
   const out: PropPlacement[] = [];
   // Spatial hash of placed trunks for spacing checks.
@@ -720,6 +926,11 @@ function forest(
     for (let dz = -r; dz <= r; dz++) for (let dx = -r; dx <= r; dx++) if (m[(z + dz) * W + x + dx]) return true;
     return false;
   };
+  // Landmarks outside the sites (ruin walls, driftwood, sea stacks) keep trees off.
+  for (const m of marks) {
+    const k = key(Math.floor(m.x / 4), Math.floor(m.z / 4));
+    bucket.set(k, [...(bucket.get(k) ?? []), [m.x, m.z, 3]]);
+  }
   const flat = (x: number, z: number) => {
     const h = get(x, z);
     return get(x + 1, z) === h && get(x - 1, z) === h && get(x, z + 1) === h && get(x, z - 1) === h;
@@ -733,6 +944,11 @@ function forest(
   const PINES: [string, number][] = [
     ["flora.pine.tall", 0.55],
     ["flora.pine.small", 0.45],
+  ];
+  const BIRCH: [string, number][] = [
+    ["flora.birch", 0.45],
+    ["flora.birch.small", 0.35],
+    ["flora.maple", 0.2],
   ];
   const BROAD: [string, number][] = [
     ["flora.tree.round", 0.5],
@@ -768,10 +984,10 @@ function forest(
         continue;
       }
       if (s === S.autumn) {
-        // Birch wood (blockout: round trees until the birch and maple assets land).
+        // Birch wood: white birches in groves, a red maple here and there.
         const density = grove > 0.4 ? 0.22 : 0.06;
         if (roll < density && flat(x, z) && clear(wx, wz, 2.4)) {
-          place(kind < 0.55 ? "flora.tree.round_small" : "flora.tree.round", wx, wz, rot, 2.4);
+          place(pick(BIRCH, kind), wx, wz, rot, 2.4);
           continue;
         }
         if (roll > 0.975 && clear(wx, wz, 1.4)) place("flora.shrub", wx, wz, rot, 1.2);
@@ -788,12 +1004,12 @@ function forest(
       }
       if (s === S.marsh && roll > 0.97 && clear(wx, wz, 1.4)) place("flora.shrub", wx, wz, rot, 1.2);
     }
-  // Orchard rows (blockout: small round trees until the apple tree lands).
+  // Orchard rows.
   for (let r = 0; r < 4; r++)
     for (let c = 0; c < 6; c++) {
       const wx = 29 + c * 4 + (r % 2) * 2;
       const wz = 19 + r * 4;
-      if (ellipseD(wx, wz, 39, 25, 13, 9.5) < 1) place("flora.tree.round_small", wx, wz, (r + c) % 4, 1.5);
+      if (ellipseD(wx, wz, 39, 25, 13, 9.5) < 1) place("flora.apple_tree", wx, wz, (r + c) % 4, 1.5);
     }
   for (const p of out) {
     p.x = Math.round(p.x * 16) / 16;

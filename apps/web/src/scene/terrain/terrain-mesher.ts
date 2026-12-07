@@ -111,6 +111,7 @@ export function islandColors(p: Palette): TerrainColors {
   const rockTop = [c("rock.mid"), c("rock.light"), c("rock.mid"), c("rock.dark")];
   const rockBands = [c("rock.mid"), c("rock.dark"), c("rock.deep"), c("rock.dark"), c("rock.mid"), c("rock.light")];
   const dune = [c("dune.light"), c("sand.light"), c("dune.light"), c("sand.mid")];
+  const glade = [c("glade.moss_dark"), c("glade.moss"), c("glade.moss"), c("forest.moss")];
   const pick = (arr: number[], v: number) => arr[Math.min(arr.length - 1, Math.floor(v * arr.length))]!;
   return {
     top(f, tx, tz) {
@@ -154,11 +155,13 @@ export function islandColors(p: Palette): TerrainColors {
           return hash3(tx, 11, tz, 6) < 0.06 ? c("stone.moss") : pick(rockTop, n);
         case "dune":
           return hash3(tx, 12, tz, 7) < 0.07 ? c("dune.grass") : pick(dune, n);
+        case "glade":
+          return hash3(tx, 13, tz, 8) < 0.05 ? c("glade.lichen") : pick(glade, n);
       }
     },
     wall(f, tx, tz, y, depth, seaVox) {
       const s = surfAt(f, tx, tz);
-      const grassy = s === "grass" || s === "meadow" || s === "forest" || s === "autumn" || s === "marsh";
+      const grassy = s === "grass" || s === "meadow" || s === "forest" || s === "autumn" || s === "marsh" || s === "glade";
       if (grassy || s === "tilled" || s === "path" || s === "dirt") {
         // Grass lip with drips of 1–3 voxels per 1/4 m strip.
         const drip = 1 + Math.floor(hash3(tx, 7, tz, 11) * 3);
