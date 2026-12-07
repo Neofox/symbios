@@ -12,7 +12,9 @@ pnpm --dir apps/web run preview-asset prop.a [prop.b] [--lod all] [--time 0.95] 
 
 `preview-asset` compiles the sources in a headless page (`apps/web/src/scene/dev/preview.html`), next to the creature for scale, with the footprint outlined, from the front and the back, and writes PNGs and stats to `apps/web/.captures/preview/` (not committed). It is the loop for authoring an asset; the build is for shipping it.
 
-## Grid and conventions (settles ADR 0003's open items; see proposals/)
+The pipeline builds catalog **1.0.0**. Builds and drift checks validate the island world manifest and compare its `assetManifestVersion` with the version compiled from the asset sources. A catalog version change requires a full build before partial asset updates can resume.
+
+## Grid and conventions (ADR 0003)
 
 | Item | Value |
 | - | - |

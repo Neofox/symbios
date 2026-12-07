@@ -10,14 +10,14 @@
 import { mkdirSync, readFileSync, readdirSync, writeFileSync, existsSync } from "node:fs";
 import { dirname, join, relative } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import { type AssetManifest, parse } from "@symbios/contracts";
+import { type AssetManifest, parse, parseJSON } from "@symbios/contracts";
 import type { AssetSource } from "../voxel/asset.ts";
 import { islandPalette } from "../voxel/palette.ts";
 import { compileAsset, VOXEL_SIZE } from "./compile.ts";
 import type { TerrainSource } from "../terrain/terrain-data.ts";
 import { validateTerrain } from "../terrain/terrain-data.ts";
 
-export const MANIFEST_VERSION = "0.2.0-draft";
+export const MANIFEST_VERSION = "1.0.0";
 
 const repo = fileURLToPath(new URL("../../../../../", import.meta.url));
 const sourceRoot = join(repo, "assets/source");
@@ -34,6 +34,11 @@ function walk(dir: string, suffix: string): string[] {
     else if (e.name.endsWith(suffix)) out.push(p);
   }
   return out.sort();
+}
+
+const world = parseJSON("WorldManifest", readFileSync(join(repo, "worlds/island/manifest.json"), "utf8"));
+if (world.assetManifestVersion !== MANIFEST_VERSION) {
+  throw new Error(`WorldManifest.assetManifestVersion is ${world.assetManifestVersion}, but the asset sources build catalog ${MANIFEST_VERSION}`);
 }
 
 const outputs = new Map<string, Uint8Array>();
@@ -60,7 +65,10 @@ for (const file of assetFiles) {
 }
 if (onlyIds) {
   // Keep every other entry of the committed manifest as it is.
-  const current = JSON.parse(readFileSync(join(runtimeRoot, "manifest.json"), "utf8")) as AssetManifest;
+  const current = parseJSON("AssetManifest", readFileSync(join(runtimeRoot, "manifest.json"), "utf8"));
+  if (current.manifestVersion !== MANIFEST_VERSION) {
+    throw new Error(`Cannot merge catalog ${current.manifestVersion} into ${MANIFEST_VERSION} using --only. Run a full asset build.`);
+  }
   definitions.push(...current.assets.filter((a) => !onlyIds.has(a.assetId)));
 }
 definitions.sort((a, b) => (a.assetId < b.assetId ? -1 : 1));
