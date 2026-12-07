@@ -2,16 +2,14 @@
 // the same assets/runtime/terrain/island.json. Heights are integer 0.5 m steps
 // per 1 m cell, so Go's navigation and the renderer read identical numbers.
 //
-// The terrain is 256 × 256 cells (origin −128, 0, −128). The world manifest's
-// navigation grid is still the central 64 × 64 (origin −32): construction
-// anchors are cells of that grid (TerrainData.worldGrid). Land outside it is
-// art until the manifest grows (proposal P7).
+// Terrain and construction share the world manifest's 256 × 256 grid
+// at origin (−128, 0, −128).
 //
 // Hard constraints come from the shared fixtures (contracts/v1/fixtures), all
 // inside the "home valley" core: the creature stands at y 1.0 around (0.5, 2.5)
 // and at y 0.5 at (7.6, 5.4), the old oak at y 1.5 on (−6, −8), the berry bush
 // and carrot at 1.0, the pond bank at 0.5 on (8, 6), and the cabin's 4 × 5
-// cells from anchor (20, 40) are level at 1.0. src/scene/terrain/terrain.test.ts
+// cells from anchor (116, 136) are level at 1.0. src/scene/terrain/terrain.test.ts
 // checks every one of them. The core keeps the original 64 × 64 island's shapes;
 // the world around it is new.
 //
@@ -33,9 +31,7 @@ const WORLD = (
   }
 ).spatial;
 
-const W = 256;
-const D = 256;
-const ORIGIN = { x: -128, y: 0, z: -128 };
+const { gridWidth: W, gridDepth: D, origin: ORIGIN } = WORLD;
 const S = Object.fromEntries(SURFACES.map((n, i) => [n, i])) as Record<Surface, number>;
 
 function hash(x: number, z: number, seed: number): number {
@@ -457,10 +453,9 @@ function build(): TerrainData {
     const [x0, z0] = C(1, 8);
     for (let z = z0; z <= z0 + 2; z++) for (let x = x0; x <= x0 + 3; x++) setSurface(x, z, "tilled");
   }
-  // Cabin plot: world-grid anchor (20, 40), 4 × 5 cells, level at 1.0 m, plus a porch strip to the north.
+  // The cabin plot begins at (−12, 8) in world metres, with a porch strip to the north.
   {
-    const ax = 20 + (WORLD.origin.x - ORIGIN.x);
-    const az = 40 + (WORLD.origin.z - ORIGIN.z);
+    const [ax, az] = cellOf(-12, 8);
     for (let z = az - 1; z <= az + 4; z++) for (let x = ax - 1; x <= ax + 4; x++) set(x, z, 2, z === az - 1 || x === ax - 1 || x === ax + 4 ? "dirt" : "grass");
   }
 

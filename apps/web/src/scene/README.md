@@ -63,7 +63,7 @@ The HUD's "drop connection" button simulates a socket drop. Pressing it again re
 ## Rules this code keeps
 
 - **No simulation in the renderer.** A held pose plays idle, never a walk. Gaze, blink, droop and sway are cosmetic. A visual never completes an action. The renderer's only randomness is blink timing.
-- **Construction anchors win.** Grid-placed entities are positioned from `construction.anchor`, `footprint` and `rotation`. When `transform` disagrees, the registry warns once (the island fixture's cabin does: see the proposals).
+- **Construction anchors win.** Grid-placed entities are positioned from `construction.anchor`, `footprint` and `rotation`. When `transform` disagrees, the registry warns once. The island cabin's anchor (116, 136) places its centre at (−10, 1, 10.5) metres.
 - **Determinism where it matters.** Assets, terrain and scatter are pure functions of their sources and seeds, and `assets:check` fails on drift.
 - **Missing art never hides an entity.** An unknown or failed asset becomes a translucent magenta box sized from the manifest bounds.
 

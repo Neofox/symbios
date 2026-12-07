@@ -10,8 +10,9 @@ const t = island.build();
 const ramps = rampIndex(t);
 
 describe("island terrain agrees with the shared fixtures", () => {
-  it("validates, covers the world manifest's grid and shares its units", () => {
-    validateTerrain(t); // also checks that the terrain covers worldGrid, cell-aligned
+  it("uses the same grid and units as the island world manifest", () => {
+    validateTerrain(t);
+    expect(t.worldGrid).toEqual({ origin: t.origin, gridWidth: t.gridWidth, gridDepth: t.gridDepth });
     for (const m of [Object.values(WorldManifestFixtures)[0]!, JSON.parse(readFileSync(new URL("../../../../../worlds/island/manifest.json", import.meta.url), "utf8"))]) {
       expect(t.worldGrid).toEqual({ origin: m.spatial.origin, gridWidth: m.spatial.gridWidth, gridDepth: m.spatial.gridDepth });
       expect(t.cellSizeMeters).toBe(m.spatial.cellSizeMeters);

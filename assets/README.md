@@ -16,7 +16,7 @@ pnpm --dir apps/web run preview-asset prop.a [prop.b] [--lod all] [--time 0.95] 
 
 | Item | Value |
 | - | - |
-| World cell | 1 m. Terrain 256 × 256, origin (−128, 0, −128). The simulation grid is still 64 × 64 at (−32, 0, −32) (`worlds/island/manifest.json`) until proposal P7 lands; terrain cell = world cell + 96 |
+| World cell | 1 m. The renderer and simulation read the 256 × 256 grid at origin (−128, 0, −128) from `worlds/island/manifest.json`. |
 | Voxel | **1/16 m** (0.0625 m). 16 voxels per cell, 8 per height step |
 | Height step | **0.5 m**. Terrain heights are integers in steps; a cell's height is uniform |
 | Axes | +Y up, +X east, −Z north. The default camera sits on the +Z side |

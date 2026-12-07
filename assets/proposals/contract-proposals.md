@@ -4,11 +4,11 @@ From the 3D lead (Wave 0B), for the Wave 0 review. Nothing here edits `contracts
 
 ## A. ADR 0003 settlement (proposed text for the "Open" section)
 
-The art slice confirms every draft spatial value. Proposed replacement for ADR 0003's "Open" list:
+P7 records the adopted island dimensions. The remaining spatial recommendations for ADR 0003 follow.
 
 > **Settled in Wave 0B** (art slice in `assets/source/**`, renderer in `apps/web/src/scene/**`):
 >
-> - **Voxel 1/16 m, cell 1 m, height step 0.5 m** are confirmed. Creatures are 22 voxels tall (1.375 m), a 4 × 5 cabin reads at the right scale against them, and 8 voxels per step gives terrain tiers and stairs (4 treads of ⅛ m) that read clearly from the default camera.
+> - **Voxel 1/16 m, cell 1 m, height step 0.5 m** are confirmed. The sprout measures 26 voxels to the top of its head and 30 (1.875 m) to the tip of its seedling, a 4 × 5 cabin reads at the right scale against them, and 8 voxels per step gives terrain tiers and stairs (4 treads of ⅛ m) that read clearly from the default camera.
 > - **Pivot and forward:** bottom centre of the footprint at the cell's ground height; assets face +Z at yaw 0. The GLB writer emits this directly (no axis conversion; quantized positions in half-voxels, so footprints with odd voxel widths still centre exactly).
 > - **Floor offset:** structures put their floor top half a voxel (1/32 m) above the pivot so floors never z-fight the terrain. This is internal to the asset; the pivot stays at ground height.
 > - **Rotation:** multi-cell assets rotate about their **anchor-derived footprint centre**: the renderer computes the centre from `anchor`, the rotated `footprint` and the cell size, then applies `rotation·π/2`. `construction.anchor` is authoritative; `transform.position` must equal that centre (see C1).
@@ -26,7 +26,7 @@ The art slice confirms every draft spatial value. Proposed replacement for ADR 0
 
 ```jsonc
 {
-  "terrainId": "terrain.island", "version": 2,
+  "terrainId": "terrain.island", "version": 3,
   "origin": {"x": -128, "y": 0, "z": -128}, "cellSizeMeters": 1, "heightStepMeters": 0.5,
   "gridWidth": 256, "gridDepth": 256, "seaLevelMeters": 0.25,
   "heights": [/* gridWidth·gridDepth integers in height steps (−8..96), index = z·gridWidth + x */],
@@ -104,26 +104,14 @@ When a backfill request fails (for example a 409 because the cursor belongs to a
 
 **Done in 0B (renderer and art):** the terrain is 256 × 256 cells at origin (−128, 0, −128): 40,226 m² of land, 14 × the 64 × 64 island's 2,881 m². 31,692 m² of it lies in flat, dry, path-free spots where a 4 × 5 cabin fits (2,119 m² before). The old island is the core, pinned cell for cell, so the fixtures still play on it unchanged. The renderer reads every size from `TerrainData`.
 
-**Still 64 × 64: the simulation.** `worlds/island/manifest.json` (1A) and the contract fixtures (foundation) keep the 64 × 64 grid at origin (−32, 0, −32). `TerrainData.worldGrid` records that grid; the terrain covers it, cell-aligned (terrain cell = world cell + 96), and land outside it is art only until the manifest grows.
-
-**Requested change** (foundation and 1A):
-
-| Field | Today | Proposed |
-| - | - | - |
-| `spatial.origin` | (−32, 0, −32) | (−128, 0, −128) |
-| `spatial.gridWidth`, `gridDepth` | 64 | 256 |
-| `placement.min`, `placement.max` | (8, 8), (55, 55) | (8, 8), (247, 247), plus the terrain check in section A |
-| `placement.maxHeightMeters` | 6 | 24 |
-| Fixture `anchor` cells | as authored | + 96 in x and z; world positions stay valid |
-
-After that, `worldGrid` equals the terrain grid and the renderer needs no change. 1A should review the navigation grid (16 × the cells) and the perception ranges (vision 18 m) at this size.
+**Adopted in the world manifest and contract fixtures.** The renderer, world seed and recordings use the same 256 × 256 grid at (−128, 0, −128). Adding 96 to each former anchor coordinate preserves its position in metres. The placement rectangle spans cells (8, 8) through (247, 247), with a 24 m height cap. Wave 1A will apply the terrain checks in section A when implementing placement.
 
 ## C. Fixture observations (for the foundation owner)
 
 Found while driving the renderer from `@symbios/contracts/fixtures`. None blocks 0B; the renderer works around each.
 
-1. **Cabin transform vs anchor** (`WorldSnapshot/island-midmorning.json`, `ent_000020`): anchor (20, 40), footprint 4 × 5, rotation 2 → footprint centre (−10, 10.5); `transform.position.z` is 10.0. The renderer places by anchor and warns once. Proposal: fix the fixture and add a contract test that `transform.position` equals the anchor-derived centre for grid-placed entities.
-2. **Cabin door faces away from the default camera:** rotation 2 points the door to −Z (north), while the default camera looks from +Z. Not a bug. Proposal: rotation 0 in the fixture, so the home's front faces the observer. Needs the anchor to stay (20, 40) (a 4 × 5 footprint does not change at rotation 0 vs 2).
+1. **Cabin transform and anchor agree.** At anchor (116, 136) the 4 × 5 cabin's centre is (−10, 1, 10.5) metres in the world seed and recordings.
+2. **Cabin door faces away from the default camera:** rotation 2 points the door to −Z (north), while the default camera looks from +Z. Not a bug. Proposal: rotation 0 in the fixture, so the home's front faces the observer. Needs the anchor to stay (116, 136) (a 4 × 5 footprint does not change at rotation 0 vs 2).
 3. **Island-walk gaps exceed the heartbeat contract:** `hello` announces a 2 s heartbeat interval, but the stream goes 5.8–6 s of sim time between messages three times (delta tick 36002 → 36060, 36060 → 36120, 36120 → 36180) and sends only two heartbeats, both at the end. The observer goes stale after 2.5 intervals without a message (5 s), so a faithful replay flips to stale in each gap (the capture shows live → stale → live → stale → live). Proposal: add heartbeats every 2 s of sim time in those gaps, as the live stream will send them.
 4. **Pose yaw vs direction of travel:** in `island-walk`, the creature moves by (dx, dz) = (0.12, 0.16) per tick but carries yaw 0.9273 (atan2(4, 3)), while the ADR 0003 convention (yaw 0 faces +Z, +π/2 faces +X) gives atan2(dx, dz) = atan2(3, 4) = 0.6435. The x and z arguments look swapped in the fixture generator. The renderer uses the wire yaw as is.
 5. **Pond pivot vs drinking position:** `water.pond.small` sits at (8, 0.5, 6) with a 5 × 4 footprint; the creature drinks at (7.6, 0.5, 5.4), 0.72 m from the pivot and inside that footprint. 0B carved the water as 18 cells east and south of the drinking spot so the creature stands on the bank. Proposal: P1's pond cells plus a `bank` attachment point on the pond asset, so the drinking position is derived, not hand-placed.

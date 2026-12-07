@@ -33,9 +33,8 @@ export interface TerrainData {
   origin: { x: number; y: number; z: number };
   /**
    * The world manifest's navigation grid (`spatial.origin`, `gridWidth`,
-   * `gridDepth`). Construction anchors are cells of THIS grid, not of the
-   * terrain. The terrain covers it, cell-aligned, and may extend beyond it:
-   * land outside is art only until the manifest grows (proposal P7).
+   * `gridDepth`). Construction anchors use this grid. On Genesis Island
+   * it has the same origin and dimensions as the rendered terrain.
    */
   worldGrid: { origin: { x: number; y: number; z: number }; gridWidth: number; gridDepth: number };
   cellSizeMeters: number;
