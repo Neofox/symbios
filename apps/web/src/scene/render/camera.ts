@@ -33,6 +33,8 @@ export const BOOKMARKS: Record<string, CameraView> = {
   garden: { target: [2.5, 1.2, 9.5], yaw: -0.35, pitch: 0.66, height: 9, perspective: true },
   glade: { target: [-74, 3, -22], yaw: 0.4, pitch: 0.7, height: 30, perspective: true },
   stones: { target: [80, 4.5, -6], yaw: 0.6, pitch: 0.6, height: 30, perspective: true },
+  falls: { target: [83, 2.5, -24], yaw: 0.9, pitch: 0.45, height: 18, perspective: true },
+  spring: { target: [6, 6, -66], yaw: 0.5, pitch: 0.55, height: 20, perspective: true },
 };
 
 const MIN_H = 2.2;

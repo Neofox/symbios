@@ -319,6 +319,99 @@ function build(): TerrainData {
       lakeCells.push(idx(x, z));
     }
 
+  // River: from the spring under the Spine into the lake, and from the lake
+  // east to the estuary. Each channel has a bank profile that never rises
+  // downstream; a run of equal bank is a pool at bank·0.5 − 0.125 m (the
+  // lake's rule, so river and lake meet level) with its bed one step below,
+  // and lower neighbours are raised into banks. Where pools of different
+  // levels touch, the renderer draws a waterfall. At the coast the channel
+  // opens into a sea inlet.
+  const isLake = new Uint8Array(W * D);
+  for (const c of lakeCells) isLake[c] = 1;
+  const riverPools = new Map<number, number[]>();
+  const inChannel = new Int16Array(W * D).fill(-99);
+  const channel = (pts: [number, number, number][]) => {
+    const samples: { x: number; z: number; r: number; bank: number }[] = [];
+    for (let i = 1; i < pts.length; i++) {
+      const [ax, az, ar] = pts[i - 1]!;
+      const [bx, bz, br] = pts[i]!;
+      const n = Math.max(1, Math.ceil(Math.hypot(bx - ax, bz - az) / 0.5));
+      for (let k = i === 1 ? 0 : 1; k <= n; k++) samples.push({ x: ax + ((bx - ax) * k) / n, z: az + ((bz - az) * k) / n, r: ar + ((br - ar) * k) / n, bank: 0 });
+    }
+    let bank = Infinity;
+    for (const s of samples) {
+      const [cx, cz] = cellOf(s.x, s.z);
+      const R = Math.ceil(s.r);
+      let ground = Infinity;
+      for (let z = cz - R; z <= cz + R; z++)
+        for (let x = cx - R; x <= cx + R; x++)
+          if (!isLake[idx(x, z)] && Math.hypot(ORIGIN.x + x + 0.5 - s.x, ORIGIN.z + z + 0.5 - s.z) <= s.r) ground = Math.min(ground, get(x, z));
+      bank = Math.min(bank, ground);
+      s.bank = bank;
+    }
+    // Each cell takes the bank of the nearest sample that covers it.
+    const best = new Map<number, [number, number]>();
+    for (const s of samples) {
+      const [cx, cz] = cellOf(s.x, s.z);
+      const R = Math.ceil(s.r);
+      for (let z = cz - R; z <= cz + R; z++)
+        for (let x = cx - R; x <= cx + R; x++) {
+          const i = idx(x, z);
+          const d = Math.hypot(ORIGIN.x + x + 0.5 - s.x, ORIGIN.z + z + 0.5 - s.z);
+          if (d > s.r || isLake[i] || pinned(ORIGIN.x + x + 0.5, ORIGIN.z + z + 0.5)) continue;
+          const b = best.get(i);
+          if (!b || d < b[0]) best.set(i, [d, s.bank]);
+        }
+    }
+    for (const [i, [, b]] of best) {
+      if (inChannel[i]! !== -99 && inChannel[i]! <= b) continue; // a crossing channel keeps the lower pool
+      inChannel[i] = b;
+    }
+  };
+  channel([
+    [4, -70, 3.2], // the spring pool at the mountain's foot
+    [8, -66, 1.4],
+    [15, -61, 1.5],
+    [22, -56, 1.6],
+    [30, -53, 1.8],
+    [37, -51, 2],
+  ]);
+  channel([
+    [62, -37, 2.2],
+    [71, -32, 2],
+    [79, -27, 2],
+    [87, -21, 2.2],
+    [95, -14, 2.4],
+    [103, -8, 3],
+    [116, -4, 4],
+  ]);
+  for (let i = 0; i < W * D; i++) {
+    const b = inChannel[i]!;
+    if (b === -99) continue;
+    const x = i % W;
+    const z = Math.floor(i / W);
+    if (b <= 1) {
+      set(x, z, -1, "sand"); // estuary: the sea comes in
+      continue;
+    }
+    set(x, z, b - 1, "pond_bed");
+    const list = riverPools.get(b) ?? [];
+    list.push(i);
+    riverPools.set(b, list);
+  }
+  // Banks: no dry neighbour may sit below the water it holds.
+  for (const [b, cells] of riverPools)
+    for (const i of cells) {
+      const x = i % W;
+      const z = Math.floor(i / W);
+      for (let dz = -1; dz <= 1; dz++)
+        for (let dx = -1; dx <= 1; dx++) {
+          const j = idx(x + dx, z + dz);
+          if (inChannel[j]! !== -99 || isLake[j] || get(x + dx, z + dz) < 0) continue;
+          if (get(x + dx, z + dz) < b) set(x + dx, z + dz, b, SURFACES[surf(x + dx, z + dz)] as Surface);
+        }
+    }
+
   // Home pond: bed at 0 m, water at 0.375 m, one step below the 0.5 m meadow bank.
   const pondCells: number[] = [];
   for (let z = 0; z < D; z++)
@@ -538,6 +631,9 @@ function build(): TerrainData {
     ponds: [
       { id: "pond", levelMeters: 0.375, cells: pondCells },
       { id: "lake", levelMeters: 5.875, cells: lakeCells },
+      ...[...riverPools]
+        .sort((a, b) => b[0] - a[0])
+        .map(([b, cells]) => ({ id: `river_${String(b).padStart(2, "0")}`, levelMeters: b * 0.5 - 0.125, cells: cells.sort((p, q) => p - q) })),
     ],
     ramps,
     props,

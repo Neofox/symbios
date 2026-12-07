@@ -1,5 +1,7 @@
 import {
   BackSide,
+  BufferGeometry,
+  Float32BufferAttribute,
   UniformsLib,
   UniformsUtils,
   Color,
@@ -16,7 +18,7 @@ import {
   Vector3,
   Vector4,
 } from "three";
-import { pondLevelAt, type TerrainData } from "../terrain/terrain-data.ts";
+import { cellHeight, pondLevelAt, RAMP_DELTA, type TerrainData } from "../terrain/terrain-data.ts";
 import { buildField, TILES_PER_CELL, VOXELS_PER_METER } from "../terrain/terrain-mesher.ts";
 import type { LightingState } from "./daylight.ts";
 import { sceneUniforms } from "./materials.ts";
@@ -35,7 +37,10 @@ const H_RANGE = 24.0;
 
 export interface WaterRig {
   sea: Mesh;
-  ponds: Mesh[];
+  /** Every inland water body (ponds, lake, river pools) in one mesh, clipped to its cells. */
+  inland: Mesh;
+  /** Waterfall sheets and their foam, wherever adjacent water levels differ. */
+  falls: Mesh;
   sky: Mesh;
   update(l: LightingState): void;
   dispose(): void;
@@ -61,6 +66,7 @@ uniform vec4 uXform;
 uniform float uLevel;
 uniform float uTime;
 uniform float uIsSea;
+uniform float uFarRadius;
 uniform vec3 uShallow;
 uniform vec3 uDeep;
 uniform vec3 uFar;
@@ -85,11 +91,13 @@ void main() {
   vec4 hm = texture2D(uHeight, clamp(uv, 0.0, 1.0));
   if (uIsSea > 0.5 && inside > 0.5 && hm.g > 0.5) discard;
   float ground = mix(-4.0, hm.r * ${H_RANGE.toFixed(1)} + (${H_MIN.toFixed(1)}), inside);
-  float depth = uLevel - ground;
+  // Inland water carries its level in its own height (one mesh for all bodies).
+  float level = uIsSea > 0.5 ? uLevel : vWorld.y;
+  float depth = level - ground;
   // Voxel-quantised ripples: the surface is sampled on a 1/8 m grid.
   vec2 q = floor(vWorld.xz * 8.0) / 8.0;
   float r = sin(q.x * 1.7 + uTime * 0.9) * sin(q.y * 1.3 - uTime * 0.7) + 0.5 * sin((q.x + q.y) * 3.1 + uTime * 1.6);
-  float edge = length(vWorld.xz) / 70.0;
+  float edge = uIsSea * length(vWorld.xz) / uFarRadius;
   vec3 col = mix(uShallow, uDeep, smoothstep(0.02, 1.1, depth));
   col = mix(col, uFar, smoothstep(0.55, 1.6, edge));
   col *= 0.94 + 0.06 * r;
@@ -174,6 +182,8 @@ function waterMaterial(t: TerrainData, tex: DataTexture, level: number, isSea: b
       uLevel: { value: level },
       uTime: sceneUniforms.uTime,
       uIsSea: { value: isSea ? 1 : 0 },
+      // Open-sea tint starts well past the coast (2.2 half-extents of the terrain).
+      uFarRadius: { value: 1.1 * Math.max(t.gridWidth, t.gridDepth) * t.cellSizeMeters },
       uShallow: { value: new Color(isSea ? 0x63cfc8 : 0x5fb8b0) },
       uDeep: { value: new Color(isSea ? 0x2a86a8 : 0x2f7f86) },
       uFar: { value: new Color(0x1f6890) },
@@ -203,29 +213,16 @@ export function createWater(t: TerrainData): WaterRig {
   sea.renderOrder = 1;
   sea.name = "sea";
 
-  const ponds: Mesh[] = [];
-  for (const p of t.ponds) {
-    let minX = Infinity;
-    let minZ = Infinity;
-    let maxX = -Infinity;
-    let maxZ = -Infinity;
-    for (const c of p.cells) {
-      const x = c % t.gridWidth;
-      const z = Math.floor(c / t.gridWidth);
-      minX = Math.min(minX, x);
-      maxX = Math.max(maxX, x + 1);
-      minZ = Math.min(minZ, z);
-      maxZ = Math.max(maxZ, z + 1);
-    }
-    const w = (maxX - minX) * t.cellSizeMeters;
-    const d = (maxZ - minZ) * t.cellSizeMeters;
-    const geo = new PlaneGeometry(w, d).rotateX(-Math.PI / 2);
-    const pond = new Mesh(geo, waterMaterial(t, tex, p.levelMeters, false));
-    ponds.push(pond);
-    pond.position.set(t.origin.x + (minX * t.cellSizeMeters + w / 2), p.levelMeters, t.origin.z + (minZ * t.cellSizeMeters + d / 2));
-    pond.renderOrder = 1;
-    pond.name = `water_${p.id}`;
-  }
+  const inlandMat = waterMaterial(t, tex, 0, false);
+  const inland = new Mesh(inlandGeometry(t), inlandMat);
+  inland.renderOrder = 1;
+  inland.name = "water_inland";
+  inland.frustumCulled = false;
+  const fallsMat = fallsMaterial();
+  const falls = new Mesh(fallsGeometry(t), fallsMat);
+  falls.renderOrder = 2;
+  falls.name = "water_falls";
+  falls.frustumCulled = false;
 
   const skyMat = new ShaderMaterial({
     uniforms: {
@@ -245,10 +242,11 @@ export function createWater(t: TerrainData): WaterRig {
   sky.frustumCulled = false;
   sky.renderOrder = -1;
 
-  const mats = [seaMat, ...ponds.map((p) => p.material as ShaderMaterial)];
+  const mats = [seaMat, inlandMat, fallsMat];
   return {
     sea,
-    ponds,
+    inland,
+    falls,
     sky,
     update(l) {
       for (const m of mats) {
@@ -268,8 +266,234 @@ export function createWater(t: TerrainData): WaterRig {
       seaGeo.dispose();
       for (const m of mats) m.dispose();
       skyMat.dispose();
-      for (const p of ponds) p.geometry.dispose();
+      inland.geometry.dispose();
+      falls.geometry.dispose();
       sky.geometry.dispose();
     },
   };
+}
+
+/** Inland water: one quad per row run of each body's cells, at the body's level. */
+export function inlandGeometry(t: TerrainData): BufferGeometry {
+  const pos: number[] = [];
+  const idx: number[] = [];
+  const cs = t.cellSizeMeters;
+  for (const p of t.ponds) {
+    const rows = new Map<number, number[]>();
+    for (const c of p.cells) {
+      const z = Math.floor(c / t.gridWidth);
+      const list = rows.get(z) ?? [];
+      list.push(c % t.gridWidth);
+      rows.set(z, list);
+    }
+    for (const [z, xs] of rows) {
+      xs.sort((a, b) => a - b);
+      for (let i = 0; i < xs.length; ) {
+        let j = i;
+        while (j + 1 < xs.length && xs[j + 1] === xs[j]! + 1) j++;
+        const x0 = t.origin.x + xs[i]! * cs;
+        const x1 = t.origin.x + (xs[j]! + 1) * cs;
+        const z0 = t.origin.z + z * cs;
+        const z1 = z0 + cs;
+        const b = pos.length / 3;
+        pos.push(x0, p.levelMeters, z0, x1, p.levelMeters, z0, x1, p.levelMeters, z1, x0, p.levelMeters, z1);
+        idx.push(b, b + 3, b + 2, b, b + 2, b + 1);
+        i = j + 1;
+      }
+    }
+  }
+  const g = new BufferGeometry();
+  g.setAttribute("position", new Float32BufferAttribute(pos, 3));
+  g.setIndex(idx);
+  return g;
+}
+
+/** Height of the water a cell holds: its pond's level, the sea over sea floor, else none. */
+function waterLevelAt(t: TerrainData, x: number, z: number): number | undefined {
+  const pond = pondLevelAt(t, x, z);
+  if (pond !== undefined) return pond;
+  return cellHeight(t, x, z) * t.heightStepMeters < t.seaLevelMeters ? t.seaLevelMeters : undefined;
+}
+
+/** Waterfalls: a sheet on every edge where a pond meets lower water, and churning foam at its foot. */
+export function fallsGeometry(t: TerrainData): BufferGeometry {
+  const pos: number[] = [];
+  const kind: number[] = [];
+  const top: number[] = [];
+  const base: number[] = [];
+  const u: number[] = [];
+  const v: number[] = [];
+  const idx: number[] = [];
+  const cs = t.cellSizeMeters;
+  /** Sheets stand one voxel out from the terrain wall behind them. */
+  const OUT = 1 / 16;
+  const FOAM = 0.9;
+  const quad = (corners: number[][], k: number, lt: number, lb: number, us: number[], vs: number[]) => {
+    const b = pos.length / 3;
+    for (let i = 0; i < 4; i++) {
+      pos.push(...corners[i]!);
+      kind.push(k);
+      top.push(lt);
+      base.push(lb);
+      u.push(us[i]!);
+      v.push(vs[i]!);
+    }
+    idx.push(b, b + 1, b + 2, b, b + 2, b + 3);
+  };
+  for (const p of t.ponds)
+    for (const c of p.cells) {
+      const x = c % t.gridWidth;
+      const z = Math.floor(c / t.gridWidth);
+      for (const [dx, dz] of Object.values(RAMP_DELTA)) {
+        const lower = waterLevelAt(t, x + dx, z + dz);
+        if (lower === undefined || p.levelMeters - lower < 0.05) continue;
+        // The shared edge, from (ax, az) to (bx, bz), and its outward normal (dx, dz).
+        const ex = t.origin.x + (x + (dx > 0 ? 1 : 0)) * cs;
+        const ez = t.origin.z + (z + (dz > 0 ? 1 : 0)) * cs;
+        // Each sheet runs one voxel past both ends so stepped edges close at the corners.
+        const [ax, az, bx, bz] = dx !== 0 ? [ex, ez - OUT, ex, ez + cs + OUT] : [ex - OUT, ez, ex + cs + OUT, ez];
+        const ox = dx * OUT;
+        const oz = dz * OUT;
+        const ua = dx !== 0 ? az : ax;
+        const ub = dx !== 0 ? bz : bx;
+        quad(
+          [
+            [ax + ox, p.levelMeters, az + oz],
+            [bx + ox, p.levelMeters, bz + oz],
+            [bx + ox, lower, bz + oz],
+            [ax + ox, lower, az + oz],
+          ],
+          0,
+          p.levelMeters,
+          lower,
+          [ua, ub, ub, ua],
+          [0, 0, 0, 0],
+        );
+        const fy = lower + 0.01;
+        quad(
+          [
+            [ax + ox, fy, az + oz],
+            [bx + ox, fy, bz + oz],
+            [bx + dx * FOAM, fy, bz + dz * FOAM],
+            [ax + dx * FOAM, fy, az + dz * FOAM],
+          ],
+          1,
+          p.levelMeters,
+          lower,
+          [ua, ub, ub, ua],
+          [0, 0, 1, 1],
+        );
+      }
+    }
+  const g = new BufferGeometry();
+  g.setAttribute("position", new Float32BufferAttribute(pos, 3));
+  g.setAttribute("aKind", new Float32BufferAttribute(kind, 1));
+  g.setAttribute("aTop", new Float32BufferAttribute(top, 1));
+  g.setAttribute("aBase", new Float32BufferAttribute(base, 1));
+  g.setAttribute("aU", new Float32BufferAttribute(u, 1));
+  g.setAttribute("aV", new Float32BufferAttribute(v, 1));
+  g.setIndex(idx);
+  return g;
+}
+
+const FALLS_VERT = /* glsl */ `
+attribute float aKind;
+attribute float aTop;
+attribute float aBase;
+attribute float aU;
+attribute float aV;
+varying vec3 vWorld;
+varying float vKind;
+varying float vTop;
+varying float vBase;
+varying float vU;
+varying float vV;
+#include <common>
+#include <fog_pars_vertex>
+#include <logdepthbuf_pars_vertex>
+void main() {
+  vec4 w = modelMatrix * vec4(position, 1.0);
+  vWorld = w.xyz;
+  vKind = aKind;
+  vTop = aTop;
+  vBase = aBase;
+  vU = aU;
+  vV = aV;
+  vec4 mvPosition = viewMatrix * w;
+  gl_Position = projectionMatrix * mvPosition;
+  #include <logdepthbuf_vertex>
+  #include <fog_vertex>
+}`;
+
+const FALLS_FRAG = /* glsl */ `
+uniform float uTime;
+uniform vec3 uWater;
+uniform vec3 uFoam;
+uniform vec3 uKeyDir;
+uniform vec3 uKeyColor;
+uniform float uKeyI;
+uniform vec3 uHemiSky;
+uniform float uHemiI;
+varying vec3 vWorld;
+varying float vKind;
+varying float vTop;
+varying float vBase;
+varying float vU;
+varying float vV;
+#include <common>
+#include <fog_pars_fragment>
+#include <logdepthbuf_pars_fragment>
+
+float hash2(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+
+void main() {
+  #include <logdepthbuf_fragment>
+  vec3 light = uHemiSky * uHemiI * 0.6 + uKeyColor * uKeyI * max(uKeyDir.y, 0.0) * 0.4;
+  // Everything on the 1/16 m voxel grid, so the water reads as voxels too.
+  float u = floor(vU * 16.0);
+  vec3 c;
+  float a;
+  if (vKind < 0.5) {
+    float fall = vTop - floor(vWorld.y * 16.0) / 16.0;
+    float t = fall / max(vTop - vBase, 0.01);
+    float lane = hash2(vec2(u, 7.0));
+    float speed = 3.0 + 2.0 * lane;
+    // Streaks: quarter-metre dashes per voxel column, sliding down.
+    float streak = step(0.6, hash2(vec2(u, floor(fall * 4.0 - uTime * speed))));
+    float white = clamp(streak * 0.65 + smoothstep(0.7, 1.0, t) * 0.85 + step(fall, 0.07) * 0.6, 0.0, 1.0);
+    c = mix(uWater, uFoam, white);
+    a = mix(0.8, 0.96, white);
+  } else {
+    float n = hash2(vec2(u, floor(vV * 14.0)) + floor(uTime * 8.0) * 0.37);
+    float f = 1.0 - vV;
+    a = step(1.0 - f, n * 0.55 + f * 0.55) * 0.92;
+    if (a < 0.05) discard;
+    c = uFoam;
+  }
+  gl_FragColor = vec4(c * light, a);
+  #include <tonemapping_fragment>
+  #include <colorspace_fragment>
+  #include <fog_fragment>
+}`;
+
+function fallsMaterial(): ShaderMaterial {
+  return new ShaderMaterial({
+    fog: true,
+    uniforms: {
+      ...UniformsUtils.clone(UniformsLib.fog),
+      uTime: sceneUniforms.uTime,
+      uWater: { value: new Color(0x7fd3d0) },
+      uFoam: { value: new Color(0xf4fbf6) },
+      uKeyDir: { value: new Vector3(0, 1, 0) },
+      uKeyColor: { value: new Color(1, 1, 1) },
+      uKeyI: { value: 2.5 },
+      uHemiSky: { value: new Color(1, 1, 1) },
+      uHemiI: { value: 1 },
+    },
+    vertexShader: FALLS_VERT,
+    fragmentShader: FALLS_FRAG,
+    transparent: true,
+    depthWrite: false,
+    side: DoubleSide,
+  });
 }

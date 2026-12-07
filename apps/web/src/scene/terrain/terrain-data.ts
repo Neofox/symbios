@@ -72,6 +72,20 @@ export function validateTerrain(t: TerrainData): void {
     if (hi !== lo + 1) throw new Error(`terrain: ramp at ${r.x},${r.z} ${r.dir} spans ${lo}→${hi}, expected one step`);
   }
   for (const p of t.ponds) for (const c of p.cells) if (c < 0 || c >= n) throw new Error(`terrain: pond cell ${c} out of range`);
+  // Water is held or falls: a pond's bed is under its surface, and every
+  // neighbour is a bank at least as high, other water, or the sea below it.
+  for (const p of t.ponds)
+    for (const c of p.cells) {
+      const x = c % t.gridWidth;
+      const z = Math.floor(c / t.gridWidth);
+      if (cellHeight(t, x, z) * t.heightStepMeters >= p.levelMeters) throw new Error(`terrain: ${p.id} bed at ${x},${z} is not under its water`);
+      for (const [dx, dz] of Object.values(RAMP_DELTA)) {
+        if (pondLevelAt(t, x + dx, z + dz) !== undefined) continue;
+        const g = cellHeight(t, x + dx, z + dz) * t.heightStepMeters;
+        if (g >= p.levelMeters || (g < t.seaLevelMeters && p.levelMeters >= t.seaLevelMeters)) continue;
+        throw new Error(`terrain: ${p.id} leaks at ${x + dx},${z + dz} (ground ${g} m < water ${p.levelMeters} m)`);
+      }
+    }
   const g = t.worldGrid;
   const ox = (g.origin.x - t.origin.x) / t.cellSizeMeters;
   const oz = (g.origin.z - t.origin.z) / t.cellSizeMeters;

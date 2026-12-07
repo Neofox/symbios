@@ -143,7 +143,7 @@ export class IslandScene {
     lap("terrain");
     this.water = createWater(this.terrain);
     this.scene.add(this.water.sky, this.water.sea);
-    for (const p of this.water.ponds) this.scene.add(p);
+    this.scene.add(this.water.inland, this.water.falls);
     lap("water");
     // Authored props and forests (proposed as world entities, P1), instanced per asset.
     this.props = await buildProps(this.terrain, this.lib, this.ramps);

@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { streamFixtures, WorldSnapshotFixtures, WorldManifestFixtures } from "@symbios/contracts/fixtures";
 import { describe, expect, it } from "vitest";
 import island from "../../../../../assets/source/terrain/island.terrain.ts";
-import { cellHeight, heightAt, rampIndex, validateTerrain, worldGridCellToTerrainCell, worldToCell, type TerrainData } from "./terrain-data.ts";
+import { cellHeight, heightAt, pondLevelAt, RAMP_DELTA, rampIndex, validateTerrain, worldGridCellToTerrainCell, worldToCell, type TerrainData } from "./terrain-data.ts";
 import { meshTerrain, meshTerrainLevels } from "./terrain-mesher.ts";
 
 const t = island.build();
@@ -78,6 +78,31 @@ describe("island terrain agrees with the shared fixtures", () => {
   it("the committed runtime terrain is what the source builds", () => {
     const committed = JSON.parse(readFileSync(new URL("../../../../../assets/runtime/terrain/island.json", import.meta.url), "utf8")) as TerrainData;
     expect(committed).toEqual(JSON.parse(JSON.stringify(t)));
+  });
+});
+
+describe("water", () => {
+  it("the river runs from the spring through the lake and over a waterfall to the sea", () => {
+    const river = t.ponds.filter((p) => p.id.startsWith("river_"));
+    expect(river.length).toBeGreaterThanOrEqual(3);
+    // validateTerrain already holds every body in; here: the drops between bodies.
+    let biggestFall = 0;
+    let reachesSea = false;
+    let joinsLake = false;
+    for (const p of river)
+      for (const c of p.cells) {
+        const x = c % t.gridWidth;
+        const z = Math.floor(c / t.gridWidth);
+        for (const [dx, dz] of Object.values(RAMP_DELTA)) {
+          const other = pondLevelAt(t, x + dx, z + dz);
+          if (other !== undefined) biggestFall = Math.max(biggestFall, p.levelMeters - other);
+          else if (cellHeight(t, x + dx, z + dz) < 0) reachesSea = true;
+          if (t.ponds.find((q) => q.id === "lake")!.cells.includes((z + dz) * t.gridWidth + x + dx) && other === p.levelMeters) joinsLake = true;
+        }
+      }
+    expect(biggestFall).toBeGreaterThanOrEqual(4);
+    expect(reachesSea).toBe(true);
+    expect(joinsLake).toBe(true);
   });
 });
 
