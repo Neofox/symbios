@@ -1200,6 +1200,50 @@
       }
     },
     {
+      "assetId": "prop.standing_stone",
+      "version": 1,
+      "category": "prop",
+      "source": {
+        "path": "assets/source/ruins/prop.standing_stone.asset.ts",
+        "format": "procedural"
+      },
+      "runtime": {
+        "path": "assets/runtime/ruins/prop.standing_stone.glb",
+        "sizeBytes": 97364,
+        "triangles": 1310
+      },
+      "dimensionsVoxels": {
+        "x": 19,
+        "y": 39,
+        "z": 15
+      },
+      "boundsMeters": {
+        "min": {
+          "x": -0.5,
+          "y": 0,
+          "z": -0.5
+        },
+        "max": {
+          "x": 0.6875,
+          "y": 2.4375,
+          "z": 0.4375
+        }
+      },
+      "footprint": {
+        "width": 1,
+        "depth": 1
+      },
+      "blocksNavigation": true,
+      "animationClips": [],
+      "attachmentPoints": [],
+      "provenance": {
+        "author": "symbios-3d-lead",
+        "tool": "symbios-voxel-pipeline",
+        "license": "LicenseRef-Symbios-Original",
+        "notes": "Stone circle monolith (POI: stone_circle)."
+      }
+    },
+    {
       "assetId": "prop.stump_seat",
       "version": 1,
       "category": "prop",
