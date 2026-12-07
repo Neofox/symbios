@@ -115,7 +115,8 @@ void main() {
   // Sparkles where the key light is strong.
   float glint = step(0.9985, hash2(q + floor(uTime * 2.0))) * smoothstep(0.1, 0.5, uKeyDir.y) * (1.0 - uNight);
   c += uKeyColor * glint * 0.6;
-  float alpha = mix(0.5, 0.93, smoothstep(0.0, 0.9, depth));
+  // Deep open water covers the edge of the terrain mesh at every time of day.
+  float alpha = mix(0.5, mix(0.93, 1.0, uIsSea), smoothstep(0.0, 0.9, depth));
   alpha = max(alpha, foam * 0.95);
   gl_FragColor = vec4(c, alpha);
   #include <tonemapping_fragment>

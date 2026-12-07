@@ -7,8 +7,8 @@ import type { TerrainData } from "../terrain/terrain-data.ts";
  * Terrain chunks with two colour levels (terrain-mesher.ts, meshTerrainLevels).
  * Both levels have the same geometry, so switching never pops the silhouette:
  *
- * - near chunks draw per-tile colours (fine) while a 1/4 m tile still covers
- *   FINE_TILE_PX pixels; farther chunks draw per-cell colours (coarse);
+ * - near chunks retain fine contact shading, wall strata and path detail while a
+ *   1/4 m tile covers FINE_TILE_PX pixels; farther chunks draw the coarse level;
  * - the coarse mesh is always the shadow caster: it lives on SHADOW_LAYER,
  *   which the key light's shadow camera renders and the view camera does not,
  *   and joins layer 0 when it is also the visible level.

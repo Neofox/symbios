@@ -2,8 +2,9 @@ import { readFileSync } from "node:fs";
 import { streamFixtures, WorldSnapshotFixtures, WorldManifestFixtures } from "@symbios/contracts/fixtures";
 import { describe, expect, it } from "vitest";
 import island, { SITES } from "../../../../../assets/source/terrain/island.terrain.ts";
-import { cellHeight, heightAt, pondLevelAt, RAMP_DELTA, rampIndex, validateTerrain, worldGridCellToTerrainCell, worldToCell, type TerrainData } from "./terrain-data.ts";
-import { meshTerrain, meshTerrainLevels } from "./terrain-mesher.ts";
+import { cellHeight, cellSurface, heightAt, pondLevelAt, RAMP_DELTA, rampIndex, validateTerrain, worldGridCellToTerrainCell, worldToCell, type TerrainData } from "./terrain-data.ts";
+import { islandPalette } from "../voxel/palette.ts";
+import { buildField, islandColors, meshTerrain, meshTerrainLevels, TILES_PER_CELL } from "./terrain-mesher.ts";
 
 const t = island.build();
 const ramps = rampIndex(t);
@@ -167,7 +168,25 @@ function reachableFrom(t: TerrainData, x0: number, z0: number): Uint8Array {
 }
 
 describe("terrain mesher", () => {
-  // Budgets measured on the 256 × 256 island: fine 917k, coarse 142k triangles.
+  it("paints natural ground in whole cells while keeping cultivated furrows visible", () => {
+    const field = buildField(t);
+    const colors = islandColors(islandPalette);
+    for (const surface of ["grass", "tilled"] as const) {
+      const cells = t.surface.flatMap((_, i) => cellSurface(t, i % t.gridWidth, Math.floor(i / t.gridWidth)) === surface ? [i] : []);
+      expect(cells.length).toBeGreaterThan(0);
+      for (const cell of cells.slice(0, 32)) {
+        const tileX = (cell % t.gridWidth) * TILES_PER_CELL;
+        const tileZ = Math.floor(cell / t.gridWidth) * TILES_PER_CELL;
+        const tones = new Set<number>();
+        for (let z = 0; z < TILES_PER_CELL; z++)
+          for (let x = 0; x < TILES_PER_CELL; x++) tones.add(colors.top(field, tileX + x, tileZ + z, t));
+        if (surface === "grass") expect(tones.size).toBe(1);
+        else expect(tones.size).toBeGreaterThan(1);
+      }
+    }
+  });
+
+  // Measured on the 256 × 256 island: 446,812 detailed and 99,572 distant triangles.
   it("meshes the island in merged chunks well under one quad per cell face", () => {
     const chunks = meshTerrain(t, 32);
     let tris = 0;
@@ -175,7 +194,7 @@ describe("terrain mesher", () => {
     expect(chunks.length).toBeGreaterThan(4);
     expect(tris).toBeGreaterThan(1000);
     // A naive mesher emits at least 2 triangles per tile top (16 per cell): 2.1M here.
-    expect(tris).toBeLessThan(1_000_000);
+    expect(tris).toBeLessThan(500_000);
   });
 
   it("the coarse level keeps the fine silhouette with far fewer triangles", () => {
@@ -188,7 +207,7 @@ describe("terrain mesher", () => {
       // Same heights, so the same bounds: the coarse mesh can stand in for shadows and far views.
       expect(bounds(c.coarse.positions)).toEqual(bounds(c.fine.positions));
     }
-    expect(coarse).toBeLessThan(200_000);
+    expect(coarse).toBeLessThan(120_000);
     expect(coarse * 4).toBeLessThan(fine);
   });
 });

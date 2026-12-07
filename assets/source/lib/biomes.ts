@@ -239,7 +239,7 @@ export function birch(ctx: BuildContext, seed: number, s: number): BuildResult {
   clumps(
     ctx,
     canopy,
-    3,
+    s > 0.8 ? 5 : 4,
     inside,
     {
       top: ["birch.leaf", "birch.leaf_light", "birch.leaf_light", "birch.leaf_light"],
@@ -286,8 +286,8 @@ export function maple(ctx: BuildContext, seed: number): BuildResult {
   clumps(
     ctx,
     canopy,
-    4,
-    lobeField(ctx, lobes, seed, 0.3),
+    7,
+    lobeField(ctx, lobes, seed, 0.15),
     {
       top: ["maple.red", "maple.orange", "maple.orange"],
       mid: ["maple.red", "maple.red", "maple.orange", "maple.dark"],
@@ -604,8 +604,8 @@ export function beehiveTree(ctx: BuildContext, seed: number): BuildResult {
   clumps(
     ctx,
     canopy,
-    4,
-    lobeField(ctx, lobes, seed, 0.3),
+    7,
+    lobeField(ctx, lobes, seed, 0.15),
     {
       top: ["oak.light", "oak.sun", "oak.light"],
       mid: ["oak.mid", "oak.mid", "oak.light", "oak.dark"],

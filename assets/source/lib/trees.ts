@@ -1,73 +1,67 @@
-// Tree, bush and boulder builders shared by the forest assets. Foliage uses
-// 3-voxel macro cells so canopies read as chunky handcrafted clumps.
+// Forest silhouettes are built in broad blocks; the finer grid is reserved for props and creatures.
 import type { BuildContext, BuildResult } from "../../../apps/web/src/scene/voxel/asset.ts";
-import { foliage, pick, Vol, type V3 } from "./kit.ts";
+import { clumps, groovedBark, hideInside } from "./biomes.ts";
+import { Vol, type V3 } from "./kit.ts";
 
-function bark(ctx: BuildContext, seed: number) {
-  const c = ctx.c;
-  return (x: number, y: number, z: number) => {
-    const a = Math.atan2(z + 0.5, x + 0.5);
-    if (Math.floor((a / Math.PI) * 6 + y * 0.08 + 6) % 3 === 0) return c("bark.dark");
-    return c(ctx.hash3(x, y >> 2, z, seed) < 0.25 ? "bark.light" : "bark.mid");
-  };
-}
-
-/** A tiered pine: stacked drooping skirts of needles around a straight trunk. */
-export function pine(ctx: BuildContext, seed: number, s: number): BuildResult {
-  const c = ctx.c;
-  const height = Math.round(84 * s);
-  const R = 22 * s;
-  const trunk = new Vol(ctx, [-4, -3, -4], [3, height, 3]);
-  trunk.cyl(0, 0, (y) => (y < 2 ? 3.6 : 2.6), -3, Math.round(height * 0.8), bark(ctx, seed));
-  const leaves = new Vol(ctx, [-30, 0, -30], [30, height + 8, 30]);
-  const tiers = 5;
-  const base = Math.round(14 * s);
-  const span = height - base;
+/** A wind-bent pine. Three offset skirts overlap a square trunk, leaving ledges of dark needles. */
+export function pine(ctx: BuildContext, seed: number, scale: number): BuildResult {
+  const height = Math.round(84 * scale);
+  const base = Math.round(14 * scale);
+  const trunk = new Vol(ctx, [-5, -3, -5], [5, height, 5]);
+  const bark = groovedBark(ctx, seed, 4);
+  const half = Math.round(4 * scale);
+  trunk.box(-half, -3, -half, half - 1, base + Math.round(15 * scale), half - 1, bark);
+  const crown = new Vol(ctx, [-28, base, -28], [27, height - 1, 27]);
+  const lean = ctx.hash3(0, 0, 0, seed) < 0.5 ? -1 : 1;
   const inside = (x: number, y: number, z: number) => {
-    let best = Infinity;
-    for (let i = 0; i < tiers; i++) {
-      const y0 = base + (span * i) / tiers - 2 * s;
-      const thick = (span / tiers) * 1.35;
-      if (y < y0 || y > y0 + thick) continue;
-      const t = (y - y0) / thick;
-      const r = R * (1 - i / (tiers + 0.6)) * (1 - t * 0.62) + 2;
-      const wob = (ctx.noise2(Math.atan2(z, x) * 2 + i * 3, i, seed) - 0.5) * 0.3;
-      best = Math.min(best, Math.hypot(x, z) / r + wob);
+    let distance = Infinity;
+    for (let tier = 0; tier < 3; tier++) {
+      const rise = (y / scale - 14 - tier * 18) / (tier === 2 ? 34 : 28);
+      if (rise < 0 || rise > 1) continue;
+      const width = (22 - tier * 5) * scale * (1 - 0.52 * rise);
+      const dx = Math.abs(x - lean * tier * 2 * scale);
+      const dz = Math.abs(z + tier * scale);
+      distance = Math.min(distance, Math.max(dx, dz, (dx + dz) / 1.65) / width);
     }
-    // Spire.
-    if (y > height - 6 * s && Math.hypot(x, z) < 3) best = Math.min(best, 0.5);
-    return best;
+    return distance;
   };
-  foliage(ctx, leaves, 3, inside, { top: ["pine.light", "pine.mid", "pine.light"], mid: ["pine.mid", "pine.mid", "pine.dark", "pine.light"], under: ["pine.dark", "pine.dark", "bark.dark"] }, seed);
-  return { parts: [trunk.part("trunk"), leaves.part("needles", { sway: { fromY: base, ramp: span } })] };
+  clumps(ctx, crown, Math.round(7 * scale), inside, {
+    top: ["pine.mid", "pine.light"], mid: ["pine.dark", "pine.mid"], under: ["pine.dark"],
+  }, seed, 0.25, 0);
+  return { parts: [trunk.part("trunk"), crown.part("needles", { sway: { fromY: 0, ramp: height - base } })] };
 }
 
-/** A rounded broadleaf tree with a few canopy lobes. */
-export function broadleaf(ctx: BuildContext, seed: number, s: number): BuildResult {
-  const c = ctx.c;
-  const r = ctx.rng(seed);
-  const trunkTop = Math.round(34 * s);
-  const trunk = new Vol(ctx, [-10, -3, -10], [10, trunkTop + 12, 10]);
-  const b = bark(ctx, seed);
-  trunk.cyl(0, 0, (y) => (y < 2 ? 4.8 * s + 1 : 3.4 * s + 0.8), -3, trunkTop, b);
-  const lobes: [V3, V3][] = [[[0, trunkTop + 14 * s, 0], [19 * s, 12 * s, 18 * s]]];
-  for (let i = 0; i < 4; i++) {
-    const a = (i / 4) * Math.PI * 2 + r() * 0.8;
-    const d = (9 + r() * 5) * s;
-    const c0: V3 = [Math.cos(a) * d, trunkTop + (8 + r() * 10) * s, Math.sin(a) * d];
-    lobes.push([c0, [(11 + r() * 4) * s, (8 + r() * 3) * s, (11 + r() * 4) * s]]);
-    trunk.line([0, trunkTop - 6 * s, 0], [c0[0] * 0.7, c0[1] - 4 * s, c0[2] * 0.7], 1.8 * s + 0.6, b);
+/** Three unequal crowns around a forked trunk, with broad flat sides and stepped shoulders. */
+export function broadleaf(ctx: BuildContext, seed: number, scale: number): BuildResult {
+  const wood = new Vol(ctx, [-16, -3, -14], [16, Math.ceil(50 * scale), 14]);
+  const bark = groovedBark(ctx, seed, 4);
+  const half = Math.round(5 * scale);
+  wood.box(-half, -3, -half, half - 1, Math.round(39 * scale), half - 1, bark);
+  const lean = ctx.hash3(0, 1, 0, seed) < 0.5 ? -1 : 1;
+  const lobes: [V3, V3][] = [
+    [[2, 49, -1], [17, 17, 16]],
+    [[-14, 38, 5], [13, 12, 12]],
+    [[13, 42, -8], [12, 11, 12]],
+  ];
+  for (const [[x, y, z]] of lobes) {
+    wood.line([0, 22 * scale, 0], [x * scale * lean, y * scale, z * scale], 3 * scale, bark);
   }
-  const top = Math.ceil(trunkTop + 30 * s);
-  const canopy = new Vol(ctx, [-36, Math.floor(trunkTop - 4), -36], [36, top, 36]);
+  const canopy = new Vol(ctx, [-32, Math.floor(23 * scale), -28], [31, Math.ceil(67 * scale), 27]);
   const inside = (x: number, y: number, z: number) => {
-    let best = Infinity;
-    for (const [[cx, cy, cz], [rx, ry, rz]] of lobes) best = Math.min(best, ((x - cx) / rx) ** 2 + ((y - cy) / ry) ** 2 + ((z - cz) / rz) ** 2);
-    return best - (ctx.noise2(x * 0.1 + y * 0.05, z * 0.1, seed) - 0.5) * 0.3;
+    let distance = Infinity;
+    for (const [[cx, cy, cz], [rx, ry, rz]] of lobes) {
+      const dx = (x * lean / scale - cx) / rx;
+      const dy = (y / scale - cy) / ry;
+      const dz = (z / scale - cz) / rz;
+      distance = Math.min(distance, dx ** 4 + dy ** 4 + dz ** 4);
+    }
+    return distance;
   };
-  foliage(ctx, canopy, 3, inside, { top: ["oak.light", "oak.sun", "oak.light"], mid: ["oak.mid", "oak.mid", "oak.light", "oak.dark"], under: ["oak.dark", "oak.dark", "oak.mid"] }, seed);
-  void c;
-  return { parts: [trunk.part("trunk"), canopy.part("canopy", { sway: { fromY: 0, ramp: top - trunkTop + 4 } }, [0, 0, 0])] };
+  clumps(ctx, canopy, Math.round(7 * scale), inside, {
+    top: ["oak.mid", "oak.light"], mid: ["oak.dark", "oak.mid"], under: ["oak.dark"],
+  }, seed, 0.25, 0);
+  hideInside(wood, canopy);
+  return { parts: [wood.part("trunk"), canopy.part("canopy", { sway: { fromY: 0, ramp: 44 * scale } })] };
 }
 
 /** A wild shrub without fruit. */
@@ -81,7 +75,7 @@ export function shrub(ctx: BuildContext, seed: number, s: number): BuildResult {
     for (const [[cx, cy, cz], [rx, ry, rz]] of blobs) best = Math.min(best, ((x - cx) / rx) ** 2 + ((y - cy) / ry) ** 2 + ((z - cz) / rz) ** 2);
     return y < 0 ? 9 : best;
   };
-  foliage(ctx, v, 2, inside, { top: ["bush.light", "oak.light", "bush.mid"], mid: ["bush.mid", "bush.dark", "bush.light"], under: ["bush.dark"] }, seed);
+  clumps(ctx, v, 3, inside, { top: ["bush.light", "oak.light", "bush.mid"], mid: ["bush.mid", "bush.dark", "bush.light"], under: ["bush.dark"] }, seed);
   return { parts: [v.part("shrub", { sway: { fromY: 2, ramp: 14 } })] };
 }
 
@@ -90,15 +84,23 @@ export function boulder(ctx: BuildContext, seed: number, s: number): BuildResult
   const c = ctx.c;
   const v = new Vol(ctx, [-16, -2, -16], [16, 18, 16]);
   const r = ctx.rng(seed);
-  const rock = pick(ctx, [["stone.mid", 5], ["stone.light", 3], ["stone.dark", 2]], seed, 3);
-  v.ell(0, 3 * s, 0, 10 * s, 8 * s, 9 * s, rock);
-  v.ell((r() - 0.5) * 12 * s, 1.5 * s, 8 * s, 5 * s, 4 * s, 5 * s, rock);
-  v.ell(9 * s, 1 * s, (r() - 0.5) * 10 * s, 4 * s, 3 * s, 4 * s, rock);
-  // Flatten into blocky facets: knock off a few corners, moss on the tops.
-  v.each((x, y, z, col) => {
-    if (ctx.hash3(x >> 2, y >> 2, z >> 2, seed + 1) < 0.08) return 0;
-    if (v.get(x, y + 1, z) === 0 && ctx.noise2(x * 0.2, z * 0.2, seed) > 0.45) return c("stone.moss");
-    return col === 0 ? -1 : -1;
-  });
+  // Three fractured blocks. Each has a broad face, a cut corner and a moss cap.
+  const stone = (cx: number, cy: number, cz: number, rx: number, ry: number, rz: number) => {
+    for (let y = -2; y <= Math.ceil(cy + ry); y++) {
+      for (let z = Math.floor(cz - rz); z < cz + rz; z++) {
+        for (let x = Math.floor(cx - rx); x < cx + rx; x++) {
+          const dx = (x + 0.5 - cx) / rx;
+          const dy = (y + 0.5 - cy) / ry;
+          const dz = (z + 0.5 - cz) / rz;
+          if (Math.max(Math.abs(dx), Math.abs(dy), Math.abs(dz)) > 1 || dx + dz > 1.35 || dy - dx > 1.44 || dy + dz > 1.55) continue;
+          const moss = dy > 0.62 && dx - dz < -0.2;
+          v.set(x, y, z, c(moss ? "stone.moss" : dy < -0.35 ? "stone.dark" : dy > 0.65 ? "stone.light" : "stone.mid"));
+        }
+      }
+    }
+  };
+  stone(0, 4 * s, 0, 9 * s, 7 * s, 8 * s);
+  stone((r() - 0.5) * 10 * s, 2 * s, 8 * s, 5 * s, 4 * s, 4 * s);
+  stone(9 * s, s, (r() - 0.5) * 9 * s, 4 * s, 3 * s, 4 * s);
   return { parts: [v.part("rock")] };
 }

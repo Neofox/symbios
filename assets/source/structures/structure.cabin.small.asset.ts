@@ -17,12 +17,12 @@ const T = 3;
 const TOP = 31;
 const SPLIT = 14;
 const EAVE = 33;
-const OVER_X = 34;
-const ROOF_Z0 = -42;
-const ROOF_Z1 = 41;
+const OVER_X = 38;
+const ROOF_Z0 = -46;
+const ROOF_Z1 = 45;
 const BOUNDS: [V3, V3] = [
-  [-36, 0, -44],
-  [35, 72, 43],
+  [-40, 0, -47],
+  [39, 72, 46],
 ];
 const JOINT: V3 = [0, 0.5, 0];
 
@@ -75,7 +75,7 @@ function sidePos(side: Side, along: number, layer: number): [number, number] {
 
 function roofTop(x: number): number {
   const d = Math.abs(x + 0.5);
-  return EAVE + Math.floor((OVER_X - d) * 0.8);
+  return EAVE + 4 * Math.floor((OVER_X - d) / 6);
 }
 
 function build(ctx: BuildContext): BuildResult {
@@ -97,14 +97,11 @@ function build(ctx: BuildContext): BuildResult {
     const r = h(block, course, s, 31);
     return c(r < 0.45 ? "stone.mid" : r < 0.75 ? "stone.light" : r < 0.92 ? "stone.dark" : "stone.moss");
   };
-  const plank = (along: number, y: number, s: number) => {
-    const row = Math.floor((y - 5) / 3);
-    if ((y - 5) % 3 === 2) return c("plank.dark");
-    const seg = Math.floor((along + row * 7 + 40) / 13);
-    const r = h(row, seg, s, 41);
-    return c(r < 0.5 ? "plank.mid" : r < 0.8 ? "plank.light" : "plank.dark");
+  // Flat plaster above a board skirt; the recessed panels catch a shadow from the posts.
+  const panel = (along: number, y: number) => {
+    if (y > 10) return c("trim.cream");
+    return c((along + 40) % 8 === 0 ? "plank.dark" : "plank.mid");
   };
-  const beam = (a: number, b: number) => c(h(a, b, 0, 51) < 0.75 ? "beam.mid" : "beam.dark");
 
   const opening = (side: Side, along: number, y: number) =>
     OPENINGS.find((o) => o.side === side && along >= o.a0 && along <= o.a1 && y >= o.y0 && y <= o.y1);
@@ -114,9 +111,8 @@ function build(ctx: BuildContext): BuildResult {
     const span = side === "front" || side === "back" ? [W0, W1] : [D0, D1];
     const [s0, s1] = span as [number, number];
     if (along - s0 < 4 || s1 - along < 4) return true;
-    // Studs flanking the middle of long walls.
-    const mid = Math.round((s0 + s1) / 2);
-    return Math.abs(along - mid) <= 0 && side !== "front" && side !== "back";
+    if (side === "front" || side === "back") return Math.abs(along + 9) <= 1 || Math.abs(along - 10) <= 1;
+    return Math.abs(along + 18) <= 1 || Math.abs(along - 16) <= 1;
   };
 
   // ---- floor boards (level 0) and plinth footing
@@ -159,11 +155,10 @@ function build(ctx: BuildContext): BuildResult {
         }
         let col: number;
         if (y <= 3 || hearthWall) col = stone(along, y, layer);
-        else if (isPost(along, side)) col = layer === 0 && (along % 3 === 0) ? c("beam.dark") : beam(along, y >> 3);
-        else if (y === 4 || y >= TOP - 1 || y === 18) col = beam(along >> 2, y);
-        else if (nearOpening(side, along, y)) col = c("trim.cream");
+        else if (nearOpening(side, along, y)) col = c("beam.dark");
+        else if (isPost(along, side) || y >= TOP - 2 || y === 4 || y === 11) col = c("beam.mid");
         else if (layer === 0) continue; // recessed plank panels between the frame
-        else col = plank(along, y, layer);
+        else col = panel(along, y);
         put(x, y, z, col);
       }
     }
@@ -176,9 +171,22 @@ function build(ctx: BuildContext): BuildResult {
       if (inDoor) continue;
       for (let y = 1; y <= 2; y++) lower.set(x, y, z, y === 1 && h(x, 0, z, 71) < 0.35 ? c("stone.moss") : stone(along, y, 3));
     }
-  // Window sills and flower boxes (outside).
+  // Shutters hang beside the side and rear windows, with a single iron hinge on each leaf.
+  // The front window sits close to a corner post and only gets a sill.
   for (const o of OPENINGS) {
     if (o.kind !== "window") continue;
+    if (o.side !== "front") {
+      for (const edge of [o.a0 - 2, o.a1 + 2]) {
+        const sign = edge < o.a0 ? -1 : 1;
+        for (let i = 0; i < 3; i++) {
+          const [x, z] = sidePos(o.side, edge + i * sign, -1);
+          for (let y = o.y0; y <= o.y1; y++) {
+            const hinge = y === o.y0 + 2 && i < 2;
+            put(x, y, z, c(hinge ? "iron.mid" : i === 2 ? "plank.dark" : "plank.mid"));
+          }
+        }
+      }
+    }
     for (let a = o.a0 - 1; a <= o.a1 + 1; a++) {
       for (const layer of [0, -1]) {
         const [x, z] = sidePos(o.side, a, layer);
@@ -385,23 +393,24 @@ function build(ctx: BuildContext): BuildResult {
   for (let x = -OVER_X; x <= OVER_X - 1; x++) {
     const top = roofTop(x);
     const d = Math.abs(x + 0.5);
-    const course = Math.floor((OVER_X - d) / 3);
+    const course = Math.floor((OVER_X - d) / 6);
     for (let z = ROOF_Z0; z <= ROOF_Z1; z++) {
       if (x >= W1 + 1 && z >= -7 && z <= 4) continue; // chimney
-      for (let y = top - 2; y <= top; y++) {
-        let col: string;
-        if (y === top - 2) col = "beam.dark";
-        else if (z === ROOF_Z0 || z === ROOF_Z1) col = "roof.ridge";
-        else if (d > OVER_X - 1.5) col = "roof.dark";
-        else if ((OVER_X - d) % 3 < 1) col = "roof.dark";
-        else {
-          const seg = Math.floor((z + 60 + (course % 2) * 2) / 4);
-          const r = h(course, seg, 0, 121);
-          col = r < 0.58 ? "roof.mid" : r < 0.86 ? "roof.light" : "roof.dark";
-        }
-        roof.set(x, y, z, c(col));
+      const verge = z === ROOF_Z0 || z === ROOF_Z1;
+      const along = z - ROOF_Z0 + (course % 2) * 7;
+      const tileTone = h(course, Math.floor(along / 15), 0, 121);
+      const tile = tileTone < 0.58 ? "roof.mid" : tileTone < 0.86 ? "roof.light" : "roof.dark";
+      for (let y = top - 4; y <= top; y++) {
+        let color = tile;
+        if (verge || y === top - 4) color = "beam.dark";
+        else if (along % 15 === 0 || ((OVER_X - d) % 6 < 1 && y < top)) color = "roof.dark";
+        roof.set(x, y, z, c(color));
       }
-      if (d < 2) roof.set(x, top + 1, z, c("roof.ridge"));
+      // Overlapping ridge caps carry a short raised seam at each joint.
+      if (d < 3) {
+        const seam = (z - ROOF_Z0) % 13 < 2;
+        roof.box(x, top + 1, z, x, top + (seam ? 3 : 2), z, c(seam ? "roof.mid" : "roof.ridge"));
+      }
     }
   }
 

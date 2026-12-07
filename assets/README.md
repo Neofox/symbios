@@ -1,6 +1,6 @@
 # Assets: voxel grid, palette and pipeline
 
-Every Symbios asset is original. Assets are authored as small TypeScript programs (`assets/source/**/*.asset.ts`) and compiled deterministically to quantized GLBs (`assets/runtime/**`) plus one validated `AssetManifest`. No asset copies or traces another game's models, textures or UI. Stonehearth is a reference for mood only.
+Every Symbios asset is original. Assets are authored as small TypeScript programs (`assets/source/**/*.asset.ts`) and compiled deterministically to quantized GLBs (`assets/runtime/**`) plus one validated `AssetManifest`. No asset copies or traces another game's models, textures or UI. The companion `voxel-study` art brief guides the proportions, material colours and contrast between blocky landscapes and finely modelled props.
 
 ```sh
 pnpm --filter @symbios/web assets          # build (prints voxels, triangles and bytes per asset)
@@ -23,11 +23,11 @@ pnpm --dir apps/web run preview-asset prop.a [prop.b] [--lod all] [--time 0.95] 
 | Forward | Assets face **+Z** at yaw 0. Yaw +π/2 faces +X |
 | Pivot | **Bottom centre of the footprint**, at the cell height. Structures put their floor top half a voxel above it, so boards never z-fight the ground |
 | Footprint rotation | Quarter turns counter-clockwise seen from +Y. A footprint `width × depth` becomes `depth × width` on odd turns. `construction.anchor` is the min-x/min-z cell after rotation and is authoritative for placement |
-| Terrain tiles | ¼ m tiles (4 voxels) for colour and scatter. Stairs are 4 treads of ⅛ m inside the low cell |
+| Terrain tiles | 1 m colour blocks on natural ground, with ¼ m tiles (4 voxels) for paths, furrows and scatter. Stairs are 4 treads of ⅛ m inside the low cell |
 
 ## Palette
 
-`source/palette.json` (`palette.island_warm`) holds 176 named sRGB colours in groups (grass, dirt, stone, sand, oak, pine, roof, plank, fur, mantle…). Each entry may carry:
+`source/palette.json` (`palette.island_warm`) holds 178 named sRGB colours in groups (grass, dirt, stone, sand, oak, pine, roof, plank, fur, mantle…). Each entry may carry:
 
 - `sway` (0–1): wind weight, multiplied by the part's height ramp. Foliage, flowers and reeds sway; bark and stone don't.
 - `emissive` (0 or 1): self-lit at night (windows, lanterns, embers). By day these read as a dim warm interior.
@@ -69,8 +69,8 @@ Determinism: colour variation comes from hashed coordinates (`ctx.hash3`, `ctx.n
 
 | Asset | Notes |
 | - | - |
-| `creature.prototype` | Moss-mantled sprout critter. Rigid rig: body, head, eye_l/eye_r (blink), sprout (droop), arm_l/arm_r, leg_l/leg_r, tail. Clips: idle, walk, run, gather, eat, drink, rest, sleep, work, inspect. Attachments: `hand_r`, `head` |
-| `structure.cabin.small` | 4 × 5 timber-frame cottage. Cutaway groups `walls_upper` and `roof`. Hearth and porch light hints. Bed, table, shelf, crate, barrel inside. Attachments: `door`, `bed`, `hearth` |
+| `creature.prototype` | Moss-mantled sprout critter with mitten paws and a rust neckerchief. Rigid rig: body, head, eye_l/eye_r (blink), sprout (droop), arm_l/arm_r, leg_l/leg_r, tail. Clips: idle, walk, run, gather, eat, drink, rest, sleep, work, inspect. Attachments: `hand_r`, `head` |
+| `structure.cabin.small` | 4 × 5 timber-frame cottage with recessed plaster panels, wooden shutters and stepped clay tiles. Cutaway groups `walls_upper` and `roof`. Hearth and porch light hints. Bed, table, shelf, crate, barrel inside. Attachments: `door`, `bed`, `hearth` |
 | `flora.oak_tree.large` | Old oak. Twig piles as `fill` variants (material.twig) |
 | `flora.berry_bush` | Berry clusters as `fill` variants (food.berry) |
 | `flora.carrot` | Growth variants: seed, sprout, young, mature (also fruiting), withered |
@@ -85,7 +85,7 @@ Determinism: colour variation comes from hashed coordinates (`ctx.hash3`, `ctx.n
 | `flora.birch`, `.birch.small`, `flora.maple`, `flora.apple_tree`, `flora.giant_mushroom`, `prop.beehive_tree` | Biomes: the autumn birch wood, the orchard, the mushroom glade, the wildflower meadow's hive tree |
 | `item.*` | Held items: `item.food.berry`, `item.material.twig` (shown in `hand_r` from `creature.heldItem`) |
 
-Totals: 54 assets, about 211k triangles at full detail and 15.3 MB of GLB at rest including LODs (largest: the oak at 21.6k triangles).
+Totals: 54 assets, 150,256 triangles at full detail and 11.1 MB of GLB including LODs. The shipwreck has the most triangles (19,244).
 
 ## Terrain
 
@@ -101,4 +101,6 @@ Rules the build enforces (it throws, so a bad edit cannot ship):
 
 ## Captures
 
-`captures/0b-review/` holds the visual-review screenshots and `report.json` (frame metrics and in-browser stream checks), produced by `pnpm --filter @symbios/web capture`.
+`captures/voxel-study/` shows the revised island in daylight and at dusk, plus the homestead, cabin and creature close up.
+
+`captures/0b-review/` holds the earlier visual-review screenshots and `report.json` (frame metrics and in-browser stream checks), produced by `pnpm --filter @symbios/web capture`.

@@ -7,15 +7,15 @@
 // creature's right side is -X. Eyes squash on Y for blinks (renderer), the
 // sprout droops on Z with low energy (renderer), the head turns on Y for gaze.
 import type { AssetSource, BuildContext, BuildResult, ClipDef } from "../../../apps/web/src/scene/voxel/asset.ts";
-import { pick, Vol } from "../lib/kit.ts";
+import { Vol } from "../lib/kit.ts";
 
 function build(ctx: BuildContext): BuildResult {
   const c = ctx.c;
-  const fur = pick(ctx, [["fur.mid", 8], ["fur.shade", 1]], 11);
-  const mantle = pick(ctx, [["mantle.mid", 5], ["mantle.dark", 2], ["mantle.light", 2]], 12);
+  const fur = c("fur.mid");
+  const mantle = c("mantle.mid");
 
   // ---- body (torso + mantle). Joint at the hips, 3 voxels above the ground.
-  const body = new Vol(ctx, [-6, 0, -6], [5, 6, 3]);
+  const body = new Vol(ctx, [-6, 0, -6], [5, 6, 4]);
   body.box(-4, 0, -3, 3, 5, 2, fur);
   // Round the bottom edges.
   body.each((x, y, z) => (y === 0 && (x === -4 || x === 3 || z === -3 || z === 2) ? 0 : -1));
@@ -34,6 +34,10 @@ function build(ctx: BuildContext): BuildResult {
     for (let x = -5; x <= 4; x++) if (x === -5 || x === 4 || z === -4 || z === 3) body.set(x, 5, z, mantle);
   body.box(-6, 5, -2, -5, 5, 1, mantle);
   body.box(4, 5, -2, 5, 5, 1, mantle);
+  // A folded neckerchief, knotted off-centre so the creature reads even in a small portrait.
+  body.box(-4, 4, 3, 3, 5, 3, c("scarf.rust"));
+  body.box(2, 3, 3, 3, 4, 4, c("scarf.sun"));
+  body.box(3, 1, 3, 4, 2, 3, c("scarf.rust"));
   // Little leaf sprigs on the cape.
   body.set(-2, 4, -5, c("sprout.mid"));
   body.set(-2, 5, -5, c("sprout.dark"));
@@ -95,10 +99,11 @@ function build(ctx: BuildContext): BuildResult {
     sprout.set(s, 2, 0, c("sprout.dark"));
   }
 
-  // ---- arms: 2x4x2, paw at the bottom; joint at the shoulder.
+  // ---- short sleeves with a block mitten at the wrist; joint at the shoulder.
   const arm = () => {
-    const v = new Vol(ctx, [-1, -4, -1], [0, -1, 0]);
-    v.box(-1, -3, -1, 0, -1, 0, c("fur.mid"));
+    const v = new Vol(ctx, [-1, -4, -1], [1, -1, 1]);
+    v.box(-1, -2, -1, 0, -1, 0, c("mantle.dark"));
+    v.box(-1, -4, -1, 1, -3, 1, c("fur.mid"));
     v.box(-1, -4, -1, 0, -4, 0, c("paw.mid"));
     v.set(-1, -1, -1, c("fur.shade"));
     v.set(0, -1, -1, c("fur.shade"));

@@ -12,7 +12,7 @@ import { cellHeight, cellSurface, RAMP_DELTA, SURFACES, type Surface, type Terra
  * (stair treads, garden furrows). Tops and walls are greedy-merged per chunk.
  *
  * Look (Stonehearth-inspired, original palette):
- * - grass tops in clustered tonal patches, never per-tile white noise;
+ * - one tone per natural ground cell; paths and furrows keep quarter-metre detail;
  * - walls banded by absolute height (strata line up around the island);
  * - a darker grass lip with irregular drips over every grass edge;
  * - baked contact AO at wall bases and along the foot of each wall.
@@ -116,8 +116,12 @@ export function islandColors(p: Palette): TerrainColors {
   return {
     top(f, tx, tz) {
       const s = surfAt(f, tx, tz);
-      // Patches of ~1.5 m with a few tiles nudged to the neighbouring tone.
-      const n = valueNoise2(tx / 6, tz / 6, 7) * 0.8 + hash3(tx, 0, tz, 3) * 0.2;
+      // Paint natural ground in metre blocks. Sample detail on the tread grid for worked ground.
+      if (s !== "path" && s !== "tilled") {
+        tx = Math.floor(tx / TILES_PER_CELL) * TILES_PER_CELL;
+        tz = Math.floor(tz / TILES_PER_CELL) * TILES_PER_CELL;
+      }
+      const n = valueNoise2(tx / 13, tz / 13, 7) * 0.82 + hash3(tx, 0, tz, 3) * 0.18;
       switch (s) {
         case "grass":
           return pick(grass, n);
@@ -189,10 +193,10 @@ export function islandColors(p: Palette): TerrainColors {
 }
 
 /**
- * Far-view colours: one colour per 1 m cell instead of per 1/4 m tile, wall
+ * Far-view colours: one colour per 1 m cell even on worked ground, wall
  * strata in 4-voxel bands, and the deep sea floor in one tone. Heights are
  * untouched, so the coarse mesh has exactly the fine mesh's silhouette (it
- * also serves as the shadow caster) with about a sixth of the triangles.
+ * also serves as the shadow caster) with fewer than a quarter of the triangles.
  */
 export function coarseColors(base: TerrainColors, palette: Palette, deepVox = -16): TerrainColors {
   const snap = (v: number) => v - (((v % TILES_PER_CELL) + TILES_PER_CELL) % TILES_PER_CELL);
@@ -279,13 +283,13 @@ export function meshTerrainLevels(t: TerrainData, chunkCells = 32, palette: Pale
     for (let cx = 0; cx < t.gridWidth; cx += chunkCells) {
       const a = meshChunk(t, f, fine, palette, cx * TILES_PER_CELL, cz * TILES_PER_CELL, n);
       if (!a.vertexCount) continue;
-      const b = meshChunk(t, f, coarse, palette, cx * TILES_PER_CELL, cz * TILES_PER_CELL, n);
+      const b = meshChunk(t, f, coarse, palette, cx * TILES_PER_CELL, cz * TILES_PER_CELL, n, false);
       out.push({ cx: cx / chunkCells, cz: cz / chunkCells, fine: a, coarse: b });
     }
   return out;
 }
 
-function meshChunk(t: TerrainData, f: Field, colors: TerrainColors, palette: Palette, tx0: number, tz0: number, n: number): MeshData {
+function meshChunk(t: TerrainData, f: Field, colors: TerrainColors, palette: Palette, tx0: number, tz0: number, n: number, bakeContactAO = true): MeshData {
   const b = new Builder(palette);
   const tile = t.cellSizeMeters / TILES_PER_CELL;
   const vox = 1 / VOXELS_PER_METER;
@@ -311,12 +315,16 @@ function meshChunk(t: TerrainData, f: Field, colors: TerrainColors, palette: Pal
       const tz = tz0 + z;
       const h = topAt(f, tx, tz);
       const color = colors.top(f, tx, tz, t);
-      const a0 = aoAt(tx, tz, h, 0, 0);
-      const a1 = aoAt(tx, tz, h, 1, 0);
-      const a2 = aoAt(tx, tz, h, 1, 1);
-      const a3 = aoAt(tx, tz, h, 0, 1);
+      // At island distance these quarter-metre contact shadows fall below the LOD pixel threshold.
+      // A uniformly lit top can merge across the plateau while retaining every tread and ledge.
+      const cornerBits = bakeContactAO
+        ? aoAt(tx, tz, h, 0, 0) |
+          (aoAt(tx, tz, h, 1, 0) << 2) |
+          (aoAt(tx, tz, h, 1, 1) << 4) |
+          (aoAt(tx, tz, h, 0, 1) << 6)
+        : 0xff;
       // height offset keeps keys positive; colour < 256; AO 4 × 2 bits.
-      keys[z * n + x] = (h + 512) * 2 ** 16 + color * 256 + (a0 | (a1 << 2) | (a2 << 4) | (a3 << 6));
+      keys[z * n + x] = (h + 512) * 2 ** 16 + color * 256 + cornerBits;
     }
   for (let z = 0; z < n; z++)
     for (let x = 0; x < n; ) {
@@ -393,7 +401,7 @@ function meshChunk(t: TerrainData, f: Field, colors: TerrainColors, palette: Pal
         const hout = topAt(f, tx + dx, tz + dz);
         for (let y = hout; y < hin; y++) {
           const color = colors.wall(f, tx, tz, y, hin - 1 - y, seaVox);
-          const foot = y === hout ? 256 : 0;
+          const foot = bakeContactAO && y === hout ? 256 : 0;
           mask[(y - lo) * n + u] = color + foot + 1;
         }
       }

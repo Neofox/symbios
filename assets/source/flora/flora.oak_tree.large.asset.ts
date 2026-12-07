@@ -1,18 +1,16 @@
 // A large old oak: flared roots, grooved bark, three thick limbs and a chunky
-// clustered canopy built from 3-voxel macro cells (sunlit tops, shaded
+// clustered canopy built from 8-voxel blocks (sunlit tops, shaded
 // undersides). Twig piles at the foot show the material.twig resource
 // (fill variants). ~5.7 m tall, ~4.6 m across.
 import type { AssetSource, BuildContext, BuildResult } from "../../../apps/web/src/scene/voxel/asset.ts";
-import { foliage, pick, Vol, type V3 } from "../lib/kit.ts";
+import { clumps, hideInside } from "../lib/biomes.ts";
+import { pick, Vol, type V3 } from "../lib/kit.ts";
 
 const BLOBS: [V3, V3][] = [
-  [[0, 66, 0], [30, 17, 27]],
-  [[-21, 58, 8], [18, 13, 17]],
-  [[19, 60, -6], [19, 14, 18]],
-  [[3, 78, -3], [21, 12, 19]],
-  [[-7, 56, -19], [16, 11, 14]],
-  [[9, 55, 18], [16, 11, 14]],
-  [[-14, 72, -8], [14, 10, 13]],
+  [[-3, 69, -3], [27, 22, 23]],
+  [[-22, 57, 9], [17, 14, 17]],
+  [[18, 59, -7], [21, 16, 19]],
+  [[7, 54, 14], [14, 11, 14]],
 ];
 
 function build(ctx: BuildContext): BuildResult {
@@ -62,15 +60,15 @@ function build(ctx: BuildContext): BuildResult {
   const inside = (x: number, y: number, z: number) => {
     let best = Infinity;
     for (const [[cx, cy, cz], [rx, ry, rz]] of BLOBS) {
-      const d = ((x - cx) / rx) ** 2 + ((y - cy) / ry) ** 2 + ((z - cz) / rz) ** 2;
+      const d = ((x - cx) / rx) ** 4 + ((y - cy) / ry) ** 4 + ((z - cz) / rz) ** 4;
       best = Math.min(best, d);
     }
-    // Wobble the surface so blobs read as leaf clumps, not spheres.
-    return best - (ctx.noise2(x * 0.09 + y * 0.05, z * 0.09, 17) - 0.5) * 0.35;
+    return best;
   };
-  foliage(ctx, canopy, 3, inside, { top: ["oak.light", "oak.sun", "oak.light", "oak.sun"], mid: ["oak.mid", "oak.mid", "oak.light", "oak.dark"], under: ["oak.dark", "oak.dark", "oak.mid"] }, 23);
-  // A few autumn-touched leaves for warmth.
-  canopy.each((x, y, z, col) => (col !== 0 && ctx.hash3(x >> 2, y >> 2, z >> 2, 29) < 0.018 ? c("oak.autumn") : -1));
+  clumps(ctx, canopy, 8, inside, {
+    top: ["oak.mid", "oak.light"], mid: ["oak.dark", "oak.mid"], under: ["oak.dark"],
+  }, 23, 0.28, 0);
+  hideInside(trunk, canopy);
 
   // ---- twig piles (resource fill variants)
   const twigs = (seed: number, cx: number, cz: number) => {
