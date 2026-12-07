@@ -133,8 +133,8 @@ export function worldToCell(t: TerrainData, wx: number, wz: number): [number, nu
 }
 
 /**
- * Ground height in metres at a world position. Ramp cells interpolate across
- * the cell toward their high neighbour; every other cell is flat.
+ * Ground height in metres at a world position. Ramp cells rise in four treads
+ * toward their high neighbour. Other cells are flat.
  */
 export function heightAt(t: TerrainData, wx: number, wz: number, rampIndex?: Map<number, RampDir>): number {
   const [cx, cz] = worldToCell(t, wx, wz);
@@ -143,10 +143,11 @@ export function heightAt(t: TerrainData, wx: number, wz: number, rampIndex?: Map
   if (!dir) return base;
   const fx = (wx - t.origin.x) / t.cellSizeMeters - cx;
   const fz = (wz - t.origin.z) / t.cellSizeMeters - cz;
-  const f = dir === "e" ? fx : dir === "w" ? 1 - fx : dir === "s" ? fz : 1 - fz;
-  // Four treads of a quarter step each; the last tread is level with the high cell.
-  const k = Math.min(3, Math.max(0, Math.floor(f * 4)));
-  return base + ((k + 1) / 4) * t.heightStepMeters;
+  const fraction = dir === "e" || dir === "w" ? fx : fz;
+  // The mesh assigns an exact boundary to the tile on its increasing axis.
+  const tile = Math.floor(fraction * 4);
+  const tread = dir === "w" || dir === "n" ? 3 - tile : tile;
+  return base + ((tread + 1) / 4) * t.heightStepMeters;
 }
 
 export function rampIndex(t: TerrainData): Map<number, RampDir> {

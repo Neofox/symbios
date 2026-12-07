@@ -2,9 +2,9 @@ import { readFileSync } from "node:fs";
 import { streamFixtures, WorldSnapshotFixtures, WorldManifestFixtures } from "@symbios/contracts/fixtures";
 import { describe, expect, it } from "vitest";
 import island, { SITES } from "../../../../../assets/source/terrain/island.terrain.ts";
-import { cellHeight, cellSurface, heightAt, pondLevelAt, RAMP_DELTA, rampIndex, validateTerrain, worldGridCellToTerrainCell, worldToCell, type TerrainData } from "./terrain-data.ts";
+import { cellHeight, cellSurface, heightAt, pondLevelAt, RAMP_DELTA, rampIndex, validateTerrain, worldGridCellToTerrainCell, worldToCell, type RampDir, type TerrainData } from "./terrain-data.ts";
 import { islandPalette } from "../voxel/palette.ts";
-import { buildField, islandColors, meshTerrain, meshTerrainLevels, TILES_PER_CELL } from "./terrain-mesher.ts";
+import { buildField, islandColors, meshTerrain, meshTerrainLevels, TILES_PER_CELL, VOXELS_PER_METER } from "./terrain-mesher.ts";
 
 const t = island.build();
 const ramps = rampIndex(t);
@@ -167,6 +167,31 @@ function reachableFrom(t: TerrainData, x0: number, z0: number): Uint8Array {
   }
   return seen;
 }
+
+describe("stair contact height", () => {
+  const field = buildField(t);
+  it.each<[RampDir, number[]]>([
+    ["e", [0.125, 0.25, 0.375, 0.5]],
+    ["s", [0.125, 0.25, 0.375, 0.5]],
+    ["w", [0.5, 0.375, 0.25, 0.125]],
+    ["n", [0.5, 0.375, 0.25, 0.125]],
+  ])("uses the rendered tread at each half-open boundary facing %s", (dir, rises) => {
+    const { x, z } = t.ramps.find((r) => r.dir === dir)!;
+    const base = cellHeight(t, x, z) * t.heightStepMeters;
+    const alongX = dir === "e" || dir === "w";
+    for (const [tile, rise] of rises.entries()) {
+      const ix = alongX ? tile : 0;
+      const iz = alongX ? 0 : tile;
+      const top = field.top[(z * TILES_PER_CELL + iz) * field.tw + x * TILES_PER_CELL + ix]!;
+      expect(top / VOXELS_PER_METER).toBe(base + rise);
+      for (const within of [0, 0.125]) {
+        const wx = t.origin.x + x + (alongX ? tile / 4 + within : 0.125);
+        const wz = t.origin.z + z + (alongX ? 0.125 : tile / 4 + within);
+        expect(heightAt(t, wx, wz, ramps)).toBe(base + rise);
+      }
+    }
+  });
+});
 
 describe("terrain mesher", () => {
   it("keeps each half-metre turf block solid and distinguishes the cultivated furrows", () => {
