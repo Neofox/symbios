@@ -21,12 +21,14 @@ import (
 	"symbios/internal/budget"
 	"symbios/internal/runtime"
 	"symbios/internal/store"
+	"symbios/internal/world"
 )
 
 type config struct {
 	addr        string
 	worldDir    string
 	assetDir    string
+	commandFile string
 	databaseURL string
 	adminToken  string
 	pricingFile string
@@ -38,6 +40,7 @@ func loadConfig() (config, error) {
 		addr:        env("SYMBIOS_ADDR", "127.0.0.1:8080"),
 		worldDir:    env("SYMBIOS_WORLD_DIR", "worlds/island"),
 		assetDir:    env("SYMBIOS_ASSET_DIR", "assets/runtime"),
+		commandFile: os.Getenv("SYMBIOS_COMMAND_FILE"),
 		databaseURL: os.Getenv("SYMBIOS_DATABASE_URL"),
 		adminToken:  os.Getenv("SYMBIOS_ADMIN_TOKEN"),
 		pricingFile: os.Getenv("SYMBIOS_PRICING_FILE"),
@@ -80,13 +83,17 @@ func run(log *slog.Logger) error {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 
+	commands, err := loadCommands(cfg.commandFile)
+	if err != nil {
+		return err
+	}
 	data, err := runtime.LoadWorld(cfg.worldDir, cfg.assetDir)
 	if err != nil {
 		return err
 	}
 
 	events := runtime.NewMemoryEventLog()
-	rt, err := runtime.New(runtime.Config{TimeScale: cfg.timeScale, Logger: log}, data, nil, events)
+	rt, err := runtime.New(runtime.Config{TimeScale: cfg.timeScale, Logger: log}, data, []world.System{world.MovementSystem{}}, events)
 	if err != nil {
 		return err
 	}
@@ -132,6 +139,12 @@ func run(log *slog.Logger) error {
 
 	if err := rt.Start(ctx); err != nil {
 		return err
+	}
+
+	for _, cmd := range commands {
+		if _, err := rt.SubmitAction(ctx, cmd); err != nil {
+			return err
+		}
 	}
 
 	srv := api.NewHTTPServer(cfg.addr, (&api.Server{Runtime: rt, Events: events, Budget: ledger, AdminToken: cfg.adminToken, Logger: log}).Handler())

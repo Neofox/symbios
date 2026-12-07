@@ -11,6 +11,7 @@ import (
 func TestStartupRequiresConfiguredTerrain(t *testing.T) {
 	assetDir := t.TempDir()
 	t.Setenv("SYMBIOS_ASSET_DIR", assetDir)
+	t.Setenv("SYMBIOS_COMMAND_FILE", "")
 	t.Setenv("SYMBIOS_WORLD_DIR", "../../worlds/island")
 	t.Setenv("SYMBIOS_ADDR", "127.0.0.1:0")
 	t.Setenv("SYMBIOS_TIME_SCALE", "1")

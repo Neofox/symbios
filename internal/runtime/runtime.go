@@ -39,6 +39,7 @@ type Runtime struct {
 
 	mu        sync.Mutex
 	state     *world.State
+	terrain   *world.Terrain
 	revision  contracts.Revision
 	paused    bool
 	running   bool
@@ -61,7 +62,7 @@ func New(cfg Config, data WorldData, systems []world.System, events EventLog) (*
 	if err != nil {
 		return nil, err
 	}
-	r := &Runtime{cfg: cfg, manifest: data.Manifest, systems: systems, events: events, epoch: NewEpoch(), state: s,
+	r := &Runtime{cfg: cfg, manifest: data.Manifest, systems: systems, events: events, epoch: NewEpoch(), state: s, terrain: data.Terrain,
 		cognition: contracts.CognitionStateDisabled}
 	r.env = r.baselineEnvironment()
 	return r, nil
@@ -90,33 +91,99 @@ func (r *Runtime) SetPaused(ctx context.Context, paused bool, reason string) err
 	if r.paused == paused {
 		return nil
 	}
-	r.paused = paused
 	state := contracts.SimulationStateRunning
 	if paused {
 		state = contracts.SimulationStatePaused
 	}
+	if err := r.commit(ctx, r.state, []world.EventDraft{{Payload: contracts.WorldEventPayload{
+		SimulationStateChangedEvent: &contracts.SimulationStateChangedEvent{State: state, Reason: reason}}}}); err != nil {
+		return err
+	}
+	r.paused = paused
 	r.revision++
-	_, err := r.commit(ctx, []world.EventDraft{{Payload: contracts.WorldEventPayload{
-		SimulationStateChangedEvent: &contracts.SimulationStateChangedEvent{State: state, Reason: reason}}}})
-	return err
+	return nil
 }
 
 // commit appends drafts to the event log for the current tick. Callers hold mu.
 // In Wave 1B this becomes one transaction with the state change.
-func (r *Runtime) commit(ctx context.Context, drafts []world.EventDraft) ([]contracts.WorldEvent, error) {
+func (r *Runtime) commit(ctx context.Context, s *world.State, drafts []world.EventDraft) error {
 	if len(drafts) == 0 {
-		return nil, nil
+		return nil
 	}
-	return r.events.Append(ctx, r.manifest.WorldID, r.state.Tick, r.state.SimMillis(), r.cfg.Now(), drafts)
+	events, err := r.events.Append(ctx, r.manifest.WorldID, s.Tick, s.SimMillis(), r.cfg.Now(), drafts)
+	if err != nil {
+		return err
+	}
+	for _, e := range events {
+		if change := e.Payload.ActionStatusChangedEvent; change != nil {
+			s.Commands.RecordEvent(change.CommandID, e.Seq)
+		}
+	}
+	return nil
+}
+
+// change publishes the proposed state only after its semantic events commit.
+// The in-memory log's Append always succeeds, so the normal 10 Hz loop can
+// mutate in place. With a fallible log, stage against the same terrain bundle.
+// Wave 1B can replace this staging copy with its tick transaction.
+func (r *Runtime) change(ctx context.Context, apply func(*world.State) []world.EventDraft) error {
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	next := r.state
+	if _, infallible := r.events.(*MemoryEventLog); !infallible {
+		checkpoint, err := r.state.MarshalCheckpoint()
+		if err != nil {
+			return err
+		}
+		next, err = world.RestoreCheckpointWithTerrain(checkpoint, r.terrain)
+		if err != nil {
+			return err
+		}
+	}
+	if err := r.commit(ctx, next, apply(next)); err != nil {
+		return err
+	}
+	r.state = next
+	return nil
+}
+
+// SubmitAction admits a generated action at the current tick. Semantic
+// rejections are recorded outcomes. Schema and commit errors are returned.
+func (r *Runtime) SubmitAction(ctx context.Context, cmd contracts.ActionCommand) (contracts.ActionOutcome, error) {
+	if _, err := contracts.Encode(cmd); err != nil {
+		return contracts.ActionOutcome{}, fmt.Errorf("runtime: invalid action command: %w", err)
+	}
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	var admitted contracts.ActionOutcome
+	err := r.change(ctx, func(s *world.State) []world.EventDraft {
+		var out world.StepOutput
+		if r.paused {
+			admitted = s.SubmitActionWhilePaused(cmd, &out)
+		} else {
+			admitted = s.SubmitAction(cmd, &out)
+		}
+		return out.Events
+	})
+	if err != nil {
+		return contracts.ActionOutcome{}, err
+	}
+	if !admitted.Replayed {
+		r.revision++
+	}
+	// The world admitted the command before the event log assigned its seqs.
+	result, _ := r.state.Commands.Outcome(cmd.CommandID)
+	result.Replayed = admitted.Replayed
+	return result, nil
 }
 
 // Start commits the world_started event. Call once before Run.
 func (r *Runtime) Start(ctx context.Context) error {
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	_, err := r.commit(ctx, []world.EventDraft{{Payload: contracts.WorldEventPayload{WorldStartedEvent: &contracts.WorldStartedEvent{
+	return r.commit(ctx, r.state, []world.EventDraft{{Payload: contracts.WorldEventPayload{WorldStartedEvent: &contracts.WorldStartedEvent{
 		Mode: contracts.WorldStartModeColdStart, Epoch: r.epoch}}}})
-	return err
 }
 
 // Run advances the world on the fixed step until ctx is cancelled. A slow
@@ -143,6 +210,9 @@ func (r *Runtime) Run(ctx context.Context) error {
 			return nil
 		case <-t.C:
 			if err := r.Tick(ctx); err != nil {
+				if errors.Is(err, ctx.Err()) {
+					return nil
+				}
 				return err
 			}
 		}
@@ -156,11 +226,12 @@ func (r *Runtime) Tick(ctx context.Context) error {
 	if r.paused {
 		return nil
 	}
-	out := r.state.Step(r.systems)
-	r.revision++
-	if _, err := r.commit(ctx, out.Events); err != nil {
-		return fmt.Errorf("runtime: commit tick %d: %w", r.state.Tick, err)
+	if err := r.change(ctx, func(s *world.State) []world.EventDraft {
+		return s.Step(r.systems).Events
+	}); err != nil {
+		return fmt.Errorf("runtime: tick %d: %w", r.state.Tick+1, err)
 	}
+	r.revision++
 	return nil
 }
 
