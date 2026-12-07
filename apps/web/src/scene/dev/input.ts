@@ -1,44 +1,64 @@
 import type { CameraRig } from "../render/camera.ts";
 
+function span(a: PointerEvent, b: PointerEvent): number {
+  return Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY);
+}
+
+/** Travel shared by both fingers on one axis. Opposing motion belongs to the pinch. */
+function sharedTravel(a: number, b: number): number {
+  return a * b > 0 ? Math.sign(a) * Math.min(Math.abs(a), Math.abs(b)) : 0;
+}
+
 /**
- * Observer input: look only. Left-drag pans, right-drag (or Alt+left) orbits,
- * wheel or pinch zooms, and a two-finger twist rotates the view.
+ * Touch: drag to orbit, move two fingers together to pan, pinch to zoom.
+ * Mouse: left-drag pans, right-drag (or Alt+left) orbits, wheel zooms.
  */
 export function bindCameraInput(el: HTMLElement, rig: CameraRig, onClick: (x: number, y: number) => void): () => void {
   const pointers: PointerEvent[] = [];
+  let pair: { first: PointerEvent; second: PointerEvent; startSpan: number; startHeight: number } | undefined;
   let orbit = false;
   let canPick = false;
   let moved = 0;
+  const resetPair = () => {
+    const [first, second] = pointers;
+    pair = pointers.length === 2 && first && second
+      ? { first, second, startSpan: span(first, second), startHeight: rig.goal.height }
+      : undefined;
+  };
+  const pan = (dx: number, dy: number) => rig.pan(-dx / (el.clientWidth || 1), dy / (el.clientHeight || 1));
   const down = (e: PointerEvent) => {
     const first = pointers[0];
     if (first && (first.pointerType !== "touch" || e.pointerType !== "touch")) return;
     el.setPointerCapture(e.pointerId);
     canPick = !first;
     if (!first) {
-      orbit = e.button === 2 || e.altKey;
+      orbit = e.pointerType === "touch" || e.button === 2 || e.altKey;
       moved = 0;
     }
     pointers.push(e);
+    resetPair();
   };
   const move = (e: PointerEvent) => {
     const i = pointers.findIndex(p => p.pointerId === e.pointerId);
     const previous = pointers[i];
     if (!previous) return;
     pointers[i] = e;
-    if (pointers.length === 2) {
-      const other = pointers[1 - i]!;
-      const oldX = previous.clientX - other.clientX;
-      const oldY = previous.clientY - other.clientY;
-      const newX = e.clientX - other.clientX;
-      const newY = e.clientY - other.clientY;
-      const before = Math.hypot(oldX, oldY);
-      const after = Math.hypot(newX, newY);
-      if (before > 0 && after > 0) {
-        rig.zoom(before / after);
-        // Cross and dot give the signed, shortest turn between the finger vectors.
-        const cross = oldX * newY - oldY * newX;
-        const dot = oldX * newX + oldY * newY;
-        rig.rotate(Math.atan2(cross, dot));
+    if (pair) {
+      const first = pointers[0]!;
+      const second = pointers[1]!;
+      const distance = span(first, second);
+      if (distance > 0) {
+        if (pair.startSpan === 0) pair.startSpan = distance;
+        const height = pair.startHeight * pair.startSpan / distance;
+        rig.zoom(height / rig.goal.height);
+      }
+      // Pointer moves arrive separately. Wait for both before measuring a pan.
+      if (first !== pair.first && second !== pair.second) {
+        const dx = sharedTravel(first.clientX - pair.first.clientX, second.clientX - pair.second.clientX);
+        const dy = sharedTravel(first.clientY - pair.first.clientY, second.clientY - pair.second.clientY);
+        if (dx !== 0 || dy !== 0) pan(dx, dy);
+        pair.first = first;
+        pair.second = second;
       }
     } else if (pointers.length === 1) {
       const dx = e.clientX - previous.clientX;
@@ -46,13 +66,14 @@ export function bindCameraInput(el: HTMLElement, rig: CameraRig, onClick: (x: nu
       if (dx === 0 && dy === 0) return;
       moved += Math.abs(dx) + Math.abs(dy);
       if (orbit) rig.orbit(-dx * 0.006, dy * 0.004);
-      else rig.pan(-dx / (el.clientWidth || 1), dy / (el.clientHeight || 1));
+      else pan(dx, dy);
     }
   };
   const end = (e: PointerEvent) => {
     const i = pointers.findIndex(p => p.pointerId === e.pointerId);
     if (i < 0) return;
     pointers.splice(i, 1);
+    resetPair();
     if (e.type === "pointerup" && canPick && moved < 4) onClick(e.offsetX, e.offsetY);
   };
   const wheel = (e: WheelEvent) => {
