@@ -155,7 +155,10 @@ class Builder {
   pos: number[] = [];
   col: number[] = [];
   idx: number[] = [];
-  constructor(readonly palette: Palette) {}
+  readonly palette: Palette;
+  constructor(palette: Palette) {
+    this.palette = palette;
+  }
   quad(corners: number[][], color: number, shade: [number, number, number, number], flipWinding: boolean): void {
     const lin = this.palette.get(color).linear;
     const base = this.pos.length / 3;

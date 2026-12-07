@@ -1,0 +1,98 @@
+import { MeshStandardMaterial, type Material, type WebGLProgramParametersWithUniforms } from "three";
+
+/**
+ * Material factory. Every voxel surface in the scene uses one of these, so a
+ * future WebGPU/TSL port replaces this file and the water/sky shaders only
+ * (see src/scene/README.md, "WebGL2 vs WebGPU").
+ *
+ * Voxel material: matte vertex colours with flat shading (GLBs carry no
+ * normals), plus two optional vertex effects read from the `_fx` attribute:
+ * x = wind sway weight, y = emissive (windows, lanterns) scaled by night.
+ */
+
+export interface SceneUniforms {
+  uTime: { value: number };
+  /** Wind direction (xz) times strength in metres. */
+  uWind: { value: [number, number] };
+  /** 0 by day, 1 at night: drives emissive voxels. */
+  uNight: { value: number };
+}
+
+export const sceneUniforms: SceneUniforms = {
+  uTime: { value: 0 },
+  uWind: { value: [0.035, 0.02] },
+  uNight: { value: 0 },
+};
+
+export interface VoxelMaterialOptions {
+  fx: boolean;
+  instanced?: boolean;
+}
+
+const cache = new Map<string, MeshStandardMaterial>();
+
+export function voxelMaterial(opts: VoxelMaterialOptions): MeshStandardMaterial {
+  const key = `${opts.fx ? "fx" : "plain"}`;
+  const hit = cache.get(key);
+  if (hit) return hit;
+  const m = new MeshStandardMaterial({
+    vertexColors: true,
+    flatShading: true,
+    roughness: 0.92,
+    metalness: 0,
+    envMapIntensity: 0,
+  });
+  m.name = `voxel_${key}`;
+  if (opts.fx) {
+    m.onBeforeCompile = (shader: WebGLProgramParametersWithUniforms) => {
+      shader.uniforms.uTime = sceneUniforms.uTime;
+      shader.uniforms.uWind = sceneUniforms.uWind;
+      shader.uniforms.uNight = sceneUniforms.uNight;
+      shader.vertexShader = shader.vertexShader
+        .replace(
+          "#include <common>",
+          `#include <common>
+attribute vec2 _fx;
+uniform float uTime;
+uniform vec2 uWind;
+varying float vEmissive;`,
+        )
+        .replace(
+          "#include <begin_vertex>",
+          `#include <begin_vertex>
+vEmissive = _fx.y;
+if (_fx.x > 0.0) {
+  vec4 anchor = modelMatrix * vec4(0.0, 0.0, 0.0, 1.0);
+  #ifdef USE_INSTANCING
+  anchor = modelMatrix * instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0);
+  #endif
+  float ph = anchor.x * 0.37 + anchor.z * 0.23;
+  float gust = 0.6 + 0.4 * sin(uTime * 0.31 + ph * 0.5);
+  float s = sin(uTime * 1.7 + ph + position.y * 1.3) * 0.7 + sin(uTime * 3.1 + ph * 1.7) * 0.3;
+  transformed.xz += uWind * (s * gust * _fx.x);
+  transformed.y -= abs(s) * 0.004 * _fx.x;
+}`,
+        );
+      shader.fragmentShader = shader.fragmentShader
+        .replace(
+          "#include <common>",
+          `#include <common>
+uniform float uNight;
+varying float vEmissive;`,
+        )
+        .replace(
+          "#include <emissivemap_fragment>",
+          `#include <emissivemap_fragment>
+totalEmissiveRadiance += diffuseColor.rgb * vEmissive * (0.25 + 2.6 * uNight);`,
+        );
+    };
+    m.customProgramCacheKey = () => "voxel_fx_v1";
+  }
+  cache.set(key, m);
+  return m;
+}
+
+export function disposeMaterials(): void {
+  for (const m of cache.values()) (m as Material).dispose();
+  cache.clear();
+}

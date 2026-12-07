@@ -1,0 +1,307 @@
+import {
+  BufferAttribute,
+  BufferGeometry,
+  Color,
+  DirectionalLight,
+  FogExp2,
+  Group,
+  HemisphereLight,
+  Mesh,
+  NeutralToneMapping,
+  type Object3D,
+  PCFShadowMap,
+  Raycaster,
+  Scene,
+  SRGBColorSpace,
+  Vector2,
+  WebGLRenderer,
+} from "three";
+import type { StreamDriver } from "../stream/driver.ts";
+import { PoseInterpolator } from "../stream/interpolation.ts";
+import { heightAt, rampIndex, type RampDir, type TerrainData } from "../terrain/terrain-data.ts";
+import { meshTerrain } from "../terrain/terrain-mesher.ts";
+import { AssetLibrary } from "./assets.ts";
+import { CameraRig } from "./camera.ts";
+import { approachCyclic, lightingFor, type LightingState } from "./daylight.ts";
+import { EntityRegistry } from "./entities.ts";
+import { voxelMaterial, sceneUniforms } from "./materials.ts";
+import { RenderMetrics } from "./metrics.ts";
+import { buildScatter } from "./scatter.ts";
+import { createWater, type WaterRig } from "./water.ts";
+import { createFireflies, type Fireflies } from "./fireflies.ts";
+
+export type Quality = "high" | "balanced" | "low";
+
+export interface IslandSceneOptions {
+  canvas: HTMLCanvasElement;
+  /** URL prefix where assets/runtime is served (manifest.json, *.glb, terrain/*.json). */
+  assetBase: string;
+  terrain: TerrainData;
+  quality?: Quality;
+  /** Fixed device pixel ratio (benchmarks); otherwise adaptive. */
+  pixelRatio?: number;
+}
+
+const QUALITY: Record<Quality, { dprMax: number; shadow: number }> = {
+  high: { dprMax: 2, shadow: 4096 },
+  balanced: { dprMax: 1.5, shadow: 2048 },
+  low: { dprMax: 1, shadow: 1024 },
+};
+
+/**
+ * The voxel island renderer. Imperative Three.js (no React reconciliation on
+ * the per-frame path). Reads world state from a StreamDriver and draws it; it
+ * owns no simulation: time of day, poses, growth and inventories all come from
+ * the stream.
+ */
+export class IslandScene {
+  readonly renderer: WebGLRenderer;
+  readonly scene = new Scene();
+  readonly rig = new CameraRig();
+  readonly interp = new PoseInterpolator();
+  readonly lib: AssetLibrary;
+  readonly terrain: TerrainData;
+  readonly ramps: Map<number, RampDir>;
+  readonly entities: EntityRegistry;
+  readonly metrics: RenderMetrics;
+  readonly key = new DirectionalLight(0xffffff, 2.5);
+  readonly hemi = new HemisphereLight(0xffffff, 0x444444, 1);
+  readonly static = new Group();
+  water: WaterRig | undefined;
+  fireflies: Fireflies | undefined;
+  driver: StreamDriver | undefined;
+  lighting: LightingState;
+  timeOfDay = 0.42;
+  daylight = 0.8;
+  /** Auto cutaway: roofs hide when the camera is close or the followed creature is indoors. */
+  autoCutaway = true;
+  selected: string | undefined;
+  readonly quality: Quality;
+  #dpr: number;
+  readonly #fixedDpr: boolean;
+  #last = 0;
+  #adaptTimer = 0;
+  #shadowFrame = 0;
+  #lastShadowSun = [0, 0, 0];
+  readonly #ray = new Raycaster();
+  readonly #background = new Color();
+
+  constructor(opts: IslandSceneOptions) {
+    this.quality = opts.quality ?? "high";
+    this.terrain = opts.terrain;
+    this.ramps = rampIndex(opts.terrain);
+    this.renderer = new WebGLRenderer({ canvas: opts.canvas, antialias: true, powerPreference: "high-performance", stencil: false });
+    this.renderer.outputColorSpace = SRGBColorSpace;
+    this.renderer.toneMapping = NeutralToneMapping;
+    this.renderer.toneMappingExposure = 1.05;
+    this.renderer.shadowMap.enabled = true;
+    this.renderer.shadowMap.type = PCFShadowMap;
+    this.#fixedDpr = opts.pixelRatio !== undefined;
+    this.#dpr = opts.pixelRatio ?? Math.min(globalThis.devicePixelRatio || 1, QUALITY[this.quality].dprMax);
+    this.renderer.setPixelRatio(this.#dpr);
+    this.metrics = new RenderMetrics(this.renderer);
+    this.lib = new AssetLibrary(opts.assetBase);
+    this.entities = new EntityRegistry(this.lib, this.terrain, this.ramps);
+    this.lighting = lightingFor(this.timeOfDay, this.daylight);
+
+    const q = QUALITY[this.quality];
+    this.key.castShadow = true;
+    this.key.shadow.mapSize.set(q.shadow, q.shadow);
+    const s = 34;
+    Object.assign(this.key.shadow.camera, { left: -s, right: s, top: s, bottom: -s, near: 1, far: 160 });
+    this.key.shadow.bias = -0.0004;
+    this.key.shadow.normalBias = 0;
+    this.key.shadow.radius = 2;
+    this.key.shadow.camera.updateProjectionMatrix();
+    this.scene.add(this.key, this.key.target, this.hemi);
+    this.scene.fog = new FogExp2(0xcfe6f5, 0.0);
+    this.scene.background = this.#background;
+    this.scene.add(this.static, this.entities.group);
+  }
+
+  async init(): Promise<void> {
+    await this.lib.loadManifest();
+    // Terrain chunks, meshed from the shared data at startup.
+    const terrainGroup = new Group();
+    terrainGroup.name = "terrain";
+    const mat = voxelMaterial({ fx: false });
+    for (const c of meshTerrain(this.terrain, 16)) {
+      const g = new BufferGeometry();
+      g.setAttribute("position", new BufferAttribute(c.mesh.positions, 3));
+      g.setAttribute("color", new BufferAttribute(c.mesh.colors, 3));
+      g.setIndex(new BufferAttribute(c.mesh.indices, 1));
+      g.computeBoundingSphere();
+      const m = new Mesh(g, mat);
+      m.name = `terrain_${c.cx}_${c.cz}`;
+      m.castShadow = true;
+      m.receiveShadow = true;
+      terrainGroup.add(m);
+    }
+    this.static.add(terrainGroup);
+    this.water = createWater(this.terrain);
+    this.scene.add(this.water.sky, this.water.sea);
+    if (this.water.pond) this.scene.add(this.water.pond);
+    // Authored props (proposed as world entities, P1).
+    await Promise.all(
+      this.terrain.props.map(async (p) => {
+        const t = await this.lib.get(p.assetId);
+        const o = AssetLibrary.instantiate(t);
+        o.position.set(p.x, heightAt(this.terrain, p.x, p.z, this.ramps), p.z);
+        o.rotation.y = (p.rotation * Math.PI) / 2;
+        o.name = `prop_${p.assetId}`;
+        this.static.add(o);
+      }),
+    );
+    // Cosmetic scatter: instanced tufts, flowers, pebbles.
+    const scatter = await buildScatter(this.terrain, this.lib, this.ramps);
+    this.static.add(scatter);
+    this.fireflies = createFireflies(this.terrain);
+    this.scene.add(this.fireflies.points);
+    this.static.updateMatrixWorld(true);
+    // Static geometry never moves: skip per-frame matrix updates.
+    this.static.traverse((o) => {
+      o.matrixAutoUpdate = false;
+    });
+    this.resize();
+  }
+
+  attach(driver: StreamDriver): void {
+    this.driver = driver;
+    driver.addListener({
+      hello: () => this.interp.onHello(),
+      snapshot: (s, w) => this.interp.onSnapshot(s, w),
+      delta: (d, w) => this.interp.onDelta(d, w),
+      heartbeat: (t, w) => this.interp.onHeartbeat(t, w),
+    });
+  }
+
+  resize(): void {
+    const c = this.renderer.domElement;
+    const w = c.clientWidth || 1;
+    const h = c.clientHeight || 1;
+    this.renderer.setSize(w, h, false);
+    this.rig.setAspect(w / h);
+  }
+
+  setPixelRatio(dpr: number): void {
+    this.#dpr = dpr;
+    this.renderer.setPixelRatio(dpr);
+    this.resize();
+  }
+
+  get pixelRatio(): number {
+    return this.#dpr;
+  }
+
+  /** One frame. `now` is the wall clock (performance.now()). */
+  frame(now: number): void {
+    const dtMs = this.#last ? Math.min(250, now - this.#last) : 16;
+    this.#last = now;
+    const dt = dtMs / 1000;
+    this.metrics.beginFrame(now);
+    const t0 = performance.now();
+
+    const d = this.driver;
+    if (d) {
+      d.tick(now);
+      this.interp.setFrozen(d.info.phase !== "live");
+      const env = d.store.environment;
+      if (env) {
+        this.timeOfDay = approachCyclic(this.timeOfDay, env.timeOfDay, 2.5, dt);
+        this.daylight += (env.daylight - this.daylight) * (1 - Math.exp(-dt * 2));
+      }
+    }
+    this.interp.update(now, dtMs);
+    sceneUniforms.uTime.value += dt;
+
+    const l = (this.lighting = lightingFor(this.timeOfDay, this.daylight));
+    sceneUniforms.uNight.value = l.night;
+    this.#applyLighting(l);
+    if (d) this.entities.sync(d.store, this.interp, dt, l.night);
+    this.fireflies?.update(dt, l.night);
+
+    // Auto cutaway when close, or when the followed entity stands inside a structure.
+    if (this.autoCutaway) {
+      const close = this.rig.cur.height < 7.5;
+      const indoors = this.rig.follow ? this.#indoors(this.rig.follow.id) : false;
+      if (this.entities.cutaway !== (close || indoors)) this.entities.setCutaway(close || indoors);
+    }
+    this.rig.update(dt);
+    this.renderer.render(this.scene, this.rig.active);
+    const cpu = performance.now() - t0;
+    this.metrics.endFrame(cpu);
+    this.#adapt(dt, cpu);
+  }
+
+  #applyLighting(l: LightingState): void {
+    // Key light orbits the island centre; the shadow box covers the whole island.
+    this.key.position.set(l.keyDir[0] * 80, l.keyDir[1] * 80, l.keyDir[2] * 80);
+    this.key.target.position.set(0, 0, 0);
+    this.key.color.setRGB(...l.keyColor, SRGBColorSpace);
+    this.key.intensity = l.keyIntensity;
+    this.hemi.color.setRGB(...l.hemiSky, SRGBColorSpace);
+    this.hemi.groundColor.setRGB(...l.hemiGround, SRGBColorSpace);
+    this.hemi.intensity = l.hemiIntensity;
+    (this.scene.fog as FogExp2).color.setRGB(...l.fog, SRGBColorSpace);
+    this.#background.setRGB(...l.fog, SRGBColorSpace);
+    this.renderer.toneMappingExposure = l.exposure;
+    this.water?.update(l);
+    // Shadows: re-render the map only when the key light moved noticeably.
+    const moved = Math.abs(l.keyDir[0] - this.#lastShadowSun[0]!) + Math.abs(l.keyDir[1] - this.#lastShadowSun[1]!) + Math.abs(l.keyDir[2] - this.#lastShadowSun[2]!);
+    this.#shadowFrame++;
+    this.renderer.shadowMap.autoUpdate = false;
+    // Moving entities cast shadows too, so refresh at least every other frame.
+    if (moved > 0.002 || this.#shadowFrame % 2 === 0) {
+      this.renderer.shadowMap.needsUpdate = true;
+      this.#lastShadowSun = [...l.keyDir];
+    }
+  }
+
+  #indoors(id: string): boolean {
+    const o = this.entities.object(id);
+    const store = this.driver?.store;
+    if (!o || !store) return false;
+    for (const e of store.entities.values()) {
+      const c = e.construction;
+      if (!c || e.kind !== "structure") continue;
+      const odd = c.rotation % 2 === 1;
+      const w = odd ? c.footprint.depth : c.footprint.width;
+      const dd = odd ? c.footprint.width : c.footprint.depth;
+      const x0 = this.terrain.origin.x + c.anchor.x;
+      const z0 = this.terrain.origin.z + c.anchor.z;
+      if (o.position.x >= x0 && o.position.x <= x0 + w && o.position.z >= z0 && o.position.z <= z0 + dd) return true;
+    }
+    return false;
+  }
+
+  #adapt(dt: number, cpu: number): void {
+    if (this.#fixedDpr) return;
+    this.#adaptTimer += dt;
+    if (this.#adaptTimer < 2) return;
+    this.#adaptTimer = 0;
+    const m = this.metrics.snapshot(this.renderer);
+    const max = Math.min(globalThis.devicePixelRatio || 1, QUALITY[this.quality].dprMax);
+    // Below 30 fps sustained: lower resolution; comfortably above 55: restore.
+    if ((m.intervalP95 > 34 || cpu > 25) && this.#dpr > 1) this.setPixelRatio(Math.max(1, this.#dpr - 0.25));
+    else if (m.intervalP95 < 19 && this.#dpr < max) this.setPixelRatio(Math.min(max, this.#dpr + 0.25));
+  }
+
+  /** Entity under a canvas-relative pixel, for inspection. */
+  pick(x: number, y: number): string | undefined {
+    const c = this.renderer.domElement;
+    const ndc = new Vector2((x / c.clientWidth) * 2 - 1, -(y / c.clientHeight) * 2 + 1);
+    this.#ray.setFromCamera(ndc, this.rig.active);
+    const hits = this.#ray.intersectObject(this.entities.group, true);
+    for (const h of hits) {
+      let o: Object3D | null = h.object;
+      while (o && o.userData.entityId === undefined) o = o.parent;
+      if (o && o.visible) return o.userData.entityId as string;
+    }
+    return undefined;
+  }
+
+  dispose(): void {
+    this.water?.dispose();
+    this.renderer.dispose();
+  }
+}

@@ -24,7 +24,7 @@ export interface ReplayOptions {
    * Answers a resync request with the snapshot a server would send. Return
    * undefined to leave the client waiting (the fixture ends at the resync).
    */
-  resyncSnapshot?: (reason: ResyncReason, attempt: number) => WorldSnapshot | undefined;
+  resyncSnapshot?: ((reason: ResyncReason, attempt: number) => WorldSnapshot | undefined) | undefined;
   /** Durable history served to backfill requests. */
   history?: readonly WorldEvent[];
   /** Simulated round trip for resync and backfill answers (wall ms). */

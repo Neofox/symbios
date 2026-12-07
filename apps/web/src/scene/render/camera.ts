@@ -1,0 +1,151 @@
+import { MathUtils, OrthographicCamera, PerspectiveCamera, Vector3, type Camera } from "three";
+
+/**
+ * Observer camera (architecture §5): an elevated orthographic three-quarter
+ * view by default, a perspective close-up, follow, bookmarks and a slow
+ * cinematic drift. No player control: the camera only looks.
+ *
+ * yaw 0 puts the camera on the +Z (south) side looking north (ADR 0003).
+ * Every change eases toward its goal, so inputs never snap the view.
+ */
+
+export interface CameraView {
+  target: [number, number, number];
+  yaw: number;
+  pitch: number;
+  /** World metres visible vertically (orthographic) or at the target (perspective). */
+  height: number;
+  perspective: boolean;
+}
+
+export const BOOKMARKS: Record<string, CameraView> = {
+  island: { target: [0, 1, 3], yaw: 0.62, pitch: 0.6, height: 44, perspective: false },
+  creature: { target: [0, 1, 2], yaw: 0.45, pitch: 0.42, height: 4.2, perspective: true },
+  cabin: { target: [-10, 1.6, 9.5], yaw: 2.6, pitch: 0.5, height: 9, perspective: true },
+  pond: { target: [9, 0.6, 7], yaw: 0.25, pitch: 0.55, height: 13, perspective: false },
+  garden: { target: [2.5, 1.2, 9.5], yaw: -0.35, pitch: 0.55, height: 10, perspective: false },
+};
+
+const MIN_H = 2.2;
+const MAX_H = 90;
+const ORTHO_DIST = 160;
+
+export class CameraRig {
+  readonly ortho: OrthographicCamera;
+  readonly persp: PerspectiveCamera;
+  /** Goal state. */
+  readonly goal: CameraView;
+  /** Smoothed state actually rendered. */
+  readonly cur: CameraView;
+  follow: { id: string; get(): [number, number, number] | undefined } | undefined;
+  cinematic = false;
+  #aspect = 16 / 9;
+  #blend = 0; // 0 ortho → 1 perspective
+  #t = 0;
+
+  constructor() {
+    this.ortho = new OrthographicCamera(-1, 1, 1, -1, 1, 420);
+    this.persp = new PerspectiveCamera(30, 16 / 9, 0.1, 900);
+    this.goal = structuredClone(BOOKMARKS.island!);
+    this.cur = structuredClone(BOOKMARKS.island!);
+    this.#blend = 0;
+  }
+
+  get active(): Camera {
+    return this.#blend > 0.5 ? this.persp : this.ortho;
+  }
+
+  setAspect(aspect: number): void {
+    this.#aspect = aspect;
+    this.persp.aspect = aspect;
+    this.persp.updateProjectionMatrix();
+  }
+
+  go(view: CameraView, instant = false): void {
+    Object.assign(this.goal, structuredClone(view));
+    if (instant) {
+      Object.assign(this.cur, structuredClone(view));
+      this.#blend = view.perspective ? 1 : 0;
+    }
+  }
+
+  rotate(dYaw: number): void {
+    this.goal.yaw += dYaw;
+  }
+
+  orbit(dYaw: number, dPitch: number): void {
+    this.goal.yaw += dYaw;
+    this.goal.pitch = MathUtils.clamp(this.goal.pitch + dPitch, 0.18, 1.35);
+  }
+
+  zoom(factor: number): void {
+    this.goal.height = MathUtils.clamp(this.goal.height * factor, MIN_H, MAX_H);
+  }
+
+  /** Pan in screen space; dx, dy in fractions of the view height. */
+  pan(dx: number, dy: number): void {
+    this.follow = undefined;
+    const h = this.goal.height;
+    const s = Math.sin(this.goal.yaw);
+    const c = Math.cos(this.goal.yaw);
+    // Screen right = (cos yaw, 0, −sin yaw); screen up on the ground = (−sin yaw, 0, −cos yaw).
+    const up = h / Math.max(0.35, Math.sin(this.goal.pitch));
+    this.goal.target[0] += (c * dx * h * this.#aspect - s * dy * up) * 1;
+    this.goal.target[2] += (-s * dx * h * this.#aspect - c * dy * up) * 1;
+    this.goal.target[0] = MathUtils.clamp(this.goal.target[0], -40, 40);
+    this.goal.target[2] = MathUtils.clamp(this.goal.target[2], -40, 40);
+  }
+
+  togglePerspective(): void {
+    this.goal.perspective = !this.goal.perspective;
+  }
+
+  update(dt: number): void {
+    this.#t += dt;
+    if (this.follow) {
+      const p = this.follow.get();
+      if (p) {
+        this.goal.target[0] = p[0];
+        this.goal.target[1] = p[1] + 0.45;
+        this.goal.target[2] = p[2];
+      }
+    }
+    if (this.cinematic) {
+      this.goal.yaw += dt * 0.035;
+      this.goal.height = MathUtils.clamp(this.goal.height + Math.sin(this.#t * 0.05) * dt * 0.05 * this.goal.height, MIN_H, MAX_H);
+    }
+    const k = 1 - Math.exp(-dt * 5);
+    const kt = 1 - Math.exp(-dt * (this.follow ? 3 : 6));
+    for (let i = 0; i < 3; i++) this.cur.target[i] = this.cur.target[i]! + (this.goal.target[i]! - this.cur.target[i]!) * kt;
+    this.cur.yaw += (this.goal.yaw - this.cur.yaw) * k;
+    this.cur.pitch += (this.goal.pitch - this.cur.pitch) * k;
+    // Zoom eases in log space so it feels even at every scale.
+    this.cur.height = Math.exp(Math.log(this.cur.height) + (Math.log(this.goal.height) - Math.log(this.cur.height)) * k);
+    this.#blend += ((this.goal.perspective ? 1 : 0) - this.#blend) * (1 - Math.exp(-dt * 9));
+    this.cur.perspective = this.#blend > 0.5;
+
+    const t = new Vector3(...this.cur.target);
+    const dir = new Vector3(Math.sin(this.cur.yaw) * Math.cos(this.cur.pitch), Math.sin(this.cur.pitch), Math.cos(this.cur.yaw) * Math.cos(this.cur.pitch));
+    // Orthographic.
+    const h = this.cur.height;
+    this.ortho.left = (-h * this.#aspect) / 2;
+    this.ortho.right = (h * this.#aspect) / 2;
+    this.ortho.top = h / 2;
+    this.ortho.bottom = -h / 2;
+    this.ortho.position.copy(t).addScaledVector(dir, ORTHO_DIST);
+    this.ortho.lookAt(t);
+    this.ortho.updateProjectionMatrix();
+    // Perspective framed to show the same height at the target.
+    const dist = h / (2 * Math.tan(MathUtils.degToRad(this.persp.fov / 2)));
+    this.persp.position.copy(t).addScaledVector(dir, dist);
+    this.persp.near = Math.max(0.05, dist * 0.02);
+    this.persp.far = 900;
+    this.persp.lookAt(t);
+    this.persp.updateProjectionMatrix();
+  }
+
+  /** Metres per screen pixel at the target (for level-of-detail and voxel density checks). */
+  metresPerPixel(viewportHeightPx: number): number {
+    return this.cur.height / viewportHeightPx;
+  }
+}
