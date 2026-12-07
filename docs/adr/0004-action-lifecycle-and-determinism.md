@@ -103,6 +103,13 @@ to the state hash and private format-3 checkpoint. Restoring with the same
 terrain bundle continues the walk between cell centres. Terrain-bound states
 with no active walk keep the format-2 encoding.
 
+Older checkpoints can contain an accepted or running `move_to` in the
+command book from before the movement system could execute it. If a new walk
+starts in that world, private format 4 records those older command IDs
+alongside the active walks. This preserves replay of their original outcomes.
+On restore, each command scheduled for movement must have exactly one saved
+route. An ordinary format-3 checkpoint must account for every active move.
+
 For the scripted acceptance case an operator may supply a local JSON array of
 generated `ActionCommand` values in `SYMBIOS_COMMAND_FILE`. The runtime validates
 the whole file and submits commands in array order after the cold start event

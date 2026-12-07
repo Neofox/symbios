@@ -475,3 +475,185 @@ func TestMoveReplacementRevalidatesDirectionAndOccupancy(t *testing.T) {
 		})
 	}
 }
+
+func TestRestoreRequiresCursorForEveryActiveMove(t *testing.T) {
+	s := walkingWorld(t, 10000, true)
+	secondActor := *s.Entity("ent_000001")
+	secondActor.ID = "ent_000002"
+	if err := s.Insert(secondActor); err != nil {
+		t.Fatal(err)
+	}
+	var out StepOutput
+	first, second := walkCommand("cmd_cursor01", 4, 1), walkCommand("cmd_cursor02", 3, 3)
+	second.CreatureID = secondActor.ID
+	s.SubmitAction(first, &out)
+	stepWalk(s)
+	s.SubmitAction(second, &out) // one running cursor, one accepted cursor
+	raw, err := s.MarshalCheckpoint()
+	if err != nil {
+		t.Fatal(err)
+	}
+	resumed, err := RestoreCheckpointWithTerrain(raw, s.terrain)
+	if err != nil || hash(t, resumed) != hash(t, s) {
+		t.Fatalf("valid two-actor checkpoint: %v", err)
+	}
+	for _, keep := range []int{0, 1} {
+		var cp checkpoint
+		if err := json.Unmarshal(raw, &cp); err != nil {
+			t.Fatal(err)
+		}
+		cp.Moves = cp.Moves[keep : keep+1]
+		corrupt, err := json.Marshal(cp)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := RestoreCheckpointWithTerrain(corrupt, s.terrain); err == nil {
+			t.Fatalf("missing %s move cursor accepted", cp.Commands[1-keep].Outcome.Status)
+		}
+	}
+}
+
+func TestHistoricalCheckpointsAllowCommandsWithoutMovementCursors(t *testing.T) {
+	installed := walkingWorld(t, 10000, true)
+	legacy, err := NewState(installed.terrain.manifest, installed.Entities())
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, s := range []*State{legacy, installed} {
+		// Formats 1 and 2 predate the movement executor. Historical callers
+		// could record a nonterminal command through the low-level book.
+		c := walkCommand("cmd_historic", 3, 3)
+		s.Commands.Submit(c, s.WorldID, s.Tick, nil)
+		raw, err := s.MarshalCheckpoint()
+		if err != nil {
+			t.Fatal(err)
+		}
+		var resumed *State
+		if s.terrain == nil {
+			resumed, err = RestoreCheckpoint(raw)
+		} else {
+			resumed, err = RestoreCheckpointWithTerrain(raw, s.terrain)
+		}
+		if err != nil || hash(t, resumed) != hash(t, s) {
+			t.Fatalf("historical checkpoint lost command state: %v", err)
+		}
+	}
+}
+
+func savedMovementCheckpoint(t testing.TB, s *State) ([]byte, checkpoint) {
+	t.Helper()
+	raw, err := s.MarshalCheckpoint()
+	if err != nil {
+		t.Fatal(err)
+	}
+	var cp checkpoint
+	if err = json.Unmarshal(raw, &cp); err != nil {
+		t.Fatal(err)
+	}
+	return raw, cp
+}
+
+func TestLegacyBookMovesSurviveNewMovementEpisodes(t *testing.T) {
+	s := walkingWorld(t, 10000, true)
+	accepted := walkCommand("cmd_historic1", 3, 3)
+	running := walkCommand("cmd_historic2", 4, 3)
+	s.Commands.Submit(accepted, s.WorldID, s.Tick, nil)
+	s.Commands.Submit(running, s.WorldID, s.Tick, nil)
+	if _, err := s.Commands.Transition(running.CommandID, contracts.ActionStatusRunning, s.Tick, nil, 0.3); err != nil {
+		t.Fatal(err)
+	}
+	s.Commands.RecordEvent(running.CommandID, 9)
+	historicalIDs := []contracts.CommandID{accepted.CommandID, running.CommandID}
+	restore := func(wantVersion int, wantBookOnly []contracts.CommandID) {
+		t.Helper()
+		raw, cp := savedMovementCheckpoint(t, s)
+		if cp.Version != wantVersion || !slices.Equal(cp.BookOnlyMoveIDs, wantBookOnly) {
+			t.Fatalf("version %d book-only %v, want version %d book-only %v", cp.Version, cp.BookOnlyMoveIDs, wantVersion, wantBookOnly)
+		}
+		before := hash(t, s)
+		var err error
+		s, err = RestoreCheckpointWithTerrain(raw, s.terrain)
+		if err != nil || hash(t, s) != before {
+			t.Fatalf("restore version %d: %v", wantVersion, err)
+		}
+	}
+	restore(terrainCheckpointVersion, nil)
+	var events StepOutput
+	live := walkCommand("cmd_newmove1", 0.8, 2.5)
+	requireOutcome(t, s.SubmitAction(live, &events), contracts.ActionStatusAccepted, "")
+	restore(mixedMovementCheckpointVersion, historicalIDs)
+	stepWalk(s)
+	restore(mixedMovementCheckpointVersion, historicalIDs)
+	var replay StepOutput
+	a, b := s.SubmitAction(accepted, &replay), s.SubmitAction(running, &replay)
+	requireOutcome(t, a, contracts.ActionStatusAccepted, "")
+	requireOutcome(t, b, contracts.ActionStatusRunning, "")
+	if !a.Replayed || !b.Replayed || b.Progress != 0.3 || !slices.Equal(b.EventSeqs, []contracts.EventSeq{9}) || len(replay.Events) != 0 {
+		t.Fatalf("historical commands lost their dedupe history: %+v, %+v", a, b)
+	}
+	for range 2 {
+		stepWalk(s)
+	}
+	o, _ := s.Commands.Outcome(live.CommandID)
+	requireOutcome(t, o, contracts.ActionStatusCompleted, "")
+	restore(terrainCheckpointVersion, nil)
+	live = walkCommand("cmd_newmove2", 4, 3)
+	live.ObservedTick, live.ExpiresAtTick = s.Tick, s.Tick+1
+	requireOutcome(t, s.SubmitAction(live, &events), contracts.ActionStatusAccepted, "")
+	restore(mixedMovementCheckpointVersion, historicalIDs)
+	for i, id := range historicalIDs {
+		if _, err := s.Commands.Transition(id, contracts.ActionStatusCancelled, s.Tick, ptr(contracts.ActionReasonCodeCancelledByIssuer), 0); err != nil {
+			t.Fatal(err)
+		}
+		s.Commands.Prune(s.Tick + DefaultCommandRetentionTicks + 1)
+		if i == 0 {
+			restore(mixedMovementCheckpointVersion, historicalIDs[1:])
+		} else {
+			restore(movementCheckpointVersion, nil)
+		}
+	}
+}
+
+func TestMixedMovementCheckpointRejectsInvalidBookOnlyIDs(t *testing.T) {
+	s := walkingWorld(t, 10000, true)
+	other := *s.Entity("ent_000001")
+	other.ID = "ent_000002"
+	if err := s.Insert(other); err != nil {
+		t.Fatal(err)
+	}
+	old := walkCommand("cmd_bookonly", 2, 3)
+	s.Commands.Submit(old, s.WorldID, s.Tick, nil)
+	a, b := walkCommand("cmd_actual01", 3, 3), walkCommand("cmd_actual02", 3, 4)
+	b.CreatureID = other.ID
+	var events StepOutput
+	s.SubmitAction(a, &events)
+	s.SubmitAction(b, &events)
+	stepWalk(s)
+	_, cp := savedMovementCheckpoint(t, s)
+	if cp.Version != mixedMovementCheckpointVersion || len(cp.Moves) != 2 {
+		t.Fatal("expected a mixed checkpoint with two executing moves")
+	}
+	for _, tc := range []struct {
+		name string
+		edit func(*checkpoint)
+	}{
+		{"cursor marked book-only", func(c *checkpoint) { c.BookOnlyMoveIDs = append(c.BookOnlyMoveIDs, a.CommandID) }},
+		{"unknown book-only command", func(c *checkpoint) { c.BookOnlyMoveIDs = []contracts.CommandID{"cmd_unknown0"} }},
+		{"duplicate book-only command", func(c *checkpoint) { c.BookOnlyMoveIDs = append(c.BookOnlyMoveIDs, old.CommandID) }},
+		{"missing marker", func(c *checkpoint) { c.BookOnlyMoveIDs = nil }},
+		{"missing execution cursor", func(c *checkpoint) { c.Moves = c.Moves[1:] }},
+		{"markers attached to format 3", func(c *checkpoint) { c.Version = movementCheckpointVersion }},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			damaged := cp
+			tc.edit(&damaged)
+			raw, err := json.Marshal(damaged)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if _, err := RestoreCheckpointWithTerrain(raw, s.terrain); err == nil {
+				t.Fatal("inconsistent movement provenance accepted")
+			}
+		})
+	}
+}

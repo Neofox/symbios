@@ -147,6 +147,7 @@ func (s *State) submitAction(cmd contracts.ActionCommand, out *StepOutput, pause
 		return o
 	}
 	if o.Status == contracts.ActionStatusAccepted {
+		s.Commands.byID[o.CommandID].scheduledMove = true
 		if busy {
 			s.finishMove(s.moves[i].CommandID, contracts.ActionStatusCancelled, contracts.ActionReasonCodeSuperseded, out)
 			s.moves[i] = m
@@ -282,7 +283,7 @@ func (m *activeMove) advance(nav *Navigation, actor *contracts.Entity, budget fl
 
 // restoreMoves checks the cursor and its command together. A target or actor
 // may have been removed since the last tick; the next step records that failure.
-func (s *State) restoreMoves(moves []activeMove) error {
+func (s *State) restoreMoves(moves []activeMove, bookOnly []contracts.CommandID) error {
 	for i, m := range moves {
 		rec, ok := s.Commands.byID[m.CommandID]
 		if i > 0 && moves[i-1].CreatureID >= m.CreatureID || !ok ||
@@ -305,11 +306,20 @@ func (s *State) restoreMoves(moves []activeMove) error {
 		default:
 			return fmt.Errorf("world: inactive command %s has a movement cursor", m.CommandID)
 		}
+		rec.scheduledMove = true
 		for _, point := range m.Waypoints {
 			if _, ok := s.terrain.CellAt(point.X, point.Z); !ok {
 				return fmt.Errorf("world: movement waypoint outside grid for %s", m.CommandID)
 			}
 		}
+	}
+	// Each cursor above belongs to a distinct command (its creature IDs are
+	// strictly ordered). The reverse check catches a lost cursor too.
+	if len(s.Commands.byID) != len(s.Commands.order) {
+		return fmt.Errorf("world: duplicate command IDs in movement checkpoint")
+	}
+	if !slices.Equal(s.Commands.bookOnlyMoveIDs(), bookOnly) {
+		return fmt.Errorf("world: active move commands disagree with movement cursors and book-only IDs")
 	}
 	s.moves = moves
 	return nil

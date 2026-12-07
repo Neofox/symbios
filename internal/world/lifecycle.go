@@ -39,6 +39,14 @@ func NeedsReason(s contracts.ActionStatus) bool {
 type CommandRecordState struct {
 	Command contracts.ActionCommand `json:"command"`
 	Outcome contracts.ActionOutcome `json:"outcome"`
+
+	// The low-level book can record a move without scheduling its execution.
+	// World admission claims that record before installing its movement cursor.
+	scheduledMove bool
+}
+
+func (r *CommandRecordState) pendingMove() bool {
+	return r.Command.Action.MoveToParams != nil && (r.Outcome.Status == contracts.ActionStatusAccepted || r.Outcome.Status == contracts.ActionStatusRunning)
 }
 
 // Validator checks a command's preconditions against current state. It
@@ -180,4 +188,15 @@ func (b *CommandBook) restore(recs []CommandRecordState) {
 		b.byID[r.Command.CommandID] = &r
 		b.order = append(b.order, r.Command.CommandID)
 	}
+}
+
+// bookOnlyMoveIDs identifies nonterminal moves recorded without an executor, in submission order.
+func (b *CommandBook) bookOnlyMoveIDs() []contracts.CommandID {
+	var ids []contracts.CommandID
+	for _, id := range b.order {
+		if rec := b.byID[id]; rec.pendingMove() && !rec.scheduledMove {
+			ids = append(ids, id)
+		}
+	}
+	return ids
 }

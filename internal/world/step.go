@@ -51,23 +51,25 @@ func (s *State) Step(systems []System) StepOutput {
 
 // checkpoint is the serialized form of State. Version it when the shape changes.
 type checkpoint struct {
-	Version       int                  `json:"version"`
-	Moves         []activeMove         `json:"moves,omitempty"`
-	TerrainBundle string               `json:"terrainBundle,omitzero"`
-	WorldID       contracts.WorldID    `json:"worldId"`
-	Seed          uint64               `json:"seed"`
-	Tick          contracts.Tick       `json:"tick"`
-	Clock         contracts.ClockRules `json:"clock"`
-	RNG           []byte               `json:"rng"`
-	NextEntity    uint64               `json:"nextEntity"`
-	Entities      []contracts.Entity   `json:"entities"`
-	Commands      []CommandRecordState `json:"commands"`
+	BookOnlyMoveIDs []contracts.CommandID `json:"bookOnlyMoveIds,omitempty"`
+	Version         int                   `json:"version"`
+	Moves           []activeMove          `json:"moves,omitempty"`
+	TerrainBundle   string                `json:"terrainBundle,omitzero"`
+	WorldID         contracts.WorldID     `json:"worldId"`
+	Seed            uint64                `json:"seed"`
+	Tick            contracts.Tick        `json:"tick"`
+	Clock           contracts.ClockRules  `json:"clock"`
+	RNG             []byte                `json:"rng"`
+	NextEntity      uint64                `json:"nextEntity"`
+	Entities        []contracts.Entity    `json:"entities"`
+	Commands        []CommandRecordState  `json:"commands"`
 }
 
 const (
-	legacyCheckpointVersion   = 1
-	terrainCheckpointVersion  = 2
-	movementCheckpointVersion = 3
+	legacyCheckpointVersion        = 1
+	terrainCheckpointVersion       = 2
+	movementCheckpointVersion      = 3
+	mixedMovementCheckpointVersion = 4
 )
 
 // MarshalCheckpoint serializes the complete state, including RNG and pending
@@ -88,6 +90,10 @@ func (s *State) MarshalCheckpoint() ([]byte, error) {
 	if len(s.moves) != 0 {
 		c.Version = movementCheckpointVersion
 		c.Moves = s.moves
+		c.BookOnlyMoveIDs = s.Commands.bookOnlyMoveIDs()
+		if len(c.BookOnlyMoveIDs) != 0 {
+			c.Version = mixedMovementCheckpointVersion
+		}
 	}
 	return json.Marshal(c, json.Deterministic(true))
 }
@@ -110,7 +116,12 @@ func restoreCheckpoint(b []byte, terrain *Terrain) (*State, error) {
 	if err := json.Unmarshal(b, &c, json.RejectUnknownMembers(true)); err != nil {
 		return nil, fmt.Errorf("world: decode checkpoint: %w", err)
 	}
-	if (len(c.Moves) != 0) != (c.Version == movementCheckpointVersion) {
+	hasMovement := c.Version == movementCheckpointVersion || c.Version == mixedMovementCheckpointVersion
+	if c.Version == mixedMovementCheckpointVersion && len(c.BookOnlyMoveIDs) == 0 ||
+		c.Version != mixedMovementCheckpointVersion && c.BookOnlyMoveIDs != nil {
+		return nil, fmt.Errorf("world: checkpoint version %d inconsistent with book-only move IDs", c.Version)
+	}
+	if (len(c.Moves) != 0) != hasMovement {
 		return nil, fmt.Errorf("world: checkpoint version %d inconsistent with active moves", c.Version)
 	}
 	switch c.Version {
@@ -118,7 +129,7 @@ func restoreCheckpoint(b []byte, terrain *Terrain) (*State, error) {
 		if terrain != nil || c.TerrainBundle != "" {
 			return nil, fmt.Errorf("world: checkpoint version 1 has no terrain provenance")
 		}
-	case terrainCheckpointVersion, movementCheckpointVersion:
+	case terrainCheckpointVersion, movementCheckpointVersion, mixedMovementCheckpointVersion:
 		if terrain == nil || terrain.BundleID() != c.TerrainBundle {
 			return nil, fmt.Errorf("world: checkpoint requires its original terrain bundle")
 		}
@@ -143,8 +154,10 @@ func restoreCheckpoint(b []byte, terrain *Terrain) (*State, error) {
 		}
 	}
 	s.Commands.restore(c.Commands)
-	if err := s.restoreMoves(c.Moves); err != nil {
-		return nil, err
+	if hasMovement {
+		if err := s.restoreMoves(c.Moves, c.BookOnlyMoveIDs); err != nil {
+			return nil, err
+		}
 	}
 	return s, nil
 }

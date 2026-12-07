@@ -57,7 +57,7 @@ See ADR 0003 for the rationale.
   - additive changes need a minor bump and must reach every reader before any writer sends the new field;
   - removals, renames and tightening need a major bump, a `contracts/v2/` directory, and a migration plan for stored events and checkpoints.
 - Deploy the runtime, mind and observer from the same release. The observer checks both the stream handshake and the protocol version in each HTTP or stream snapshot. An open pre-release viewer must be reloaded when its runtime upgrades.
-- Durable events, checkpoints and ledger records must identify their stored format. Terrain-backed world states use private checkpoint format 2 and identify their installed terrain bundle. Format 1 can restore a terrain-free state. World events currently live in memory. Wave 1B owns durable world history and its upgrade path.
+- Durable events, checkpoints and ledger records must identify their stored format. Format 1 restores a terrain-free state. Terrain-backed checkpoints identify their installed terrain bundle. They use format 2 when there are no active walks, format 3 for active walks, or format 4 when active walks coexist with unscheduled movement commands in the command book. World events currently live in memory. Wave 1B owns durable world history and its upgrade path. See [ADR 0004](../docs/adr/0004-action-lifecycle-and-determinism.md).
 
 ## Change process
 

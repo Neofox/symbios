@@ -140,14 +140,15 @@ func (s *State) Entities() []contracts.Entity {
 
 // hashDoc is the canonical form hashed for determinism checks.
 type hashDoc struct {
-	Moves         []activeMove         `json:"moves,omitempty"`
-	WorldID       contracts.WorldID    `json:"worldId"`
-	TerrainBundle string               `json:"terrainBundle,omitzero"`
-	Tick          contracts.Tick       `json:"tick"`
-	RNG           []byte               `json:"rng"`
-	NextEntity    uint64               `json:"nextEntity"`
-	Entities      []contracts.Entity   `json:"entities"`
-	Commands      []CommandRecordState `json:"commands"`
+	BookOnlyMoveIDs []contracts.CommandID `json:"bookOnlyMoveIds,omitempty"`
+	Moves           []activeMove          `json:"moves,omitempty"`
+	WorldID         contracts.WorldID     `json:"worldId"`
+	TerrainBundle   string                `json:"terrainBundle,omitzero"`
+	Tick            contracts.Tick        `json:"tick"`
+	RNG             []byte                `json:"rng"`
+	NextEntity      uint64                `json:"nextEntity"`
+	Entities        []contracts.Entity    `json:"entities"`
+	Commands        []CommandRecordState  `json:"commands"`
 }
 
 // Hash returns a stable digest of the complete state. Equal hashes after the
@@ -158,6 +159,9 @@ func (s *State) Hash() (string, error) {
 		return "", err
 	}
 	doc := hashDoc{Moves: s.moves, WorldID: s.WorldID, Tick: s.Tick, RNG: rng, NextEntity: s.nextEntity, Entities: s.Entities(), Commands: s.Commands.Records()}
+	if len(s.moves) != 0 {
+		doc.BookOnlyMoveIDs = s.Commands.bookOnlyMoveIDs()
+	}
 	if s.terrain != nil {
 		doc.TerrainBundle = s.terrain.BundleID()
 	}
