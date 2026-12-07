@@ -74,6 +74,9 @@ The HUD's "drop connection" button simulates a socket drop. Pressing it again re
 | `pnpm --filter @symbios/web exec vitest run src/scene` | Fixture cursors and decisions, no teleport (per-frame step ≤ catch-up cap), revision-gap and epoch-change hold then blend, drop and resume, day stream validity, poses on terrain, reconnect with skipped messages in ≤ 1 resync, mesher and GLB round trip, terrain pins |
 | `pnpm --filter @symbios/web assets:check` | Runtime GLBs, manifest and terrain JSON match the sources byte for byte |
 | `pnpm --filter @symbios/web capture` (dev server running) | Screenshots to `assets/captures/0b-review/`, frame metrics, the same stream checks in a real browser loop |
+| `pnpm --filter @symbios/web exec node src/scene/tools/soak.ts http://127.0.0.1:5173/` | A 30-minute Chrome run at 1920 × 1080 on high quality. Prints a JSON record each minute with frame times, heap, GPU object counts, warnings and stream progress. |
+
+The stability run keeps one page and one stream driver open. It plays the ten-minute fixture at one-third speed and cycles through the island, creature, cabin, spine and map views once every five minutes. It samples retained JavaScript heap after a diagnostic garbage collection at startup and every ten minutes. The frame interval and CPU percentiles cover the most recent 1,800 frames. Frame and stall counts cover the full run.
 
 ## Shadow refresh measurement
 
