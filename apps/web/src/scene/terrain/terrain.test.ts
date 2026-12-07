@@ -115,6 +115,16 @@ describe("v3 terrain validation at load and export", () => {
     expect(() => validateTerrain(data)).toThrow(expected);
   });
 
+  it("allows an edge pond to discharge off the grid while checking the in-grid bank", () => {
+    const pond: TerrainData = {
+      ...t, gridWidth: 2, gridDepth: 1, worldGrid: { origin: t.origin, gridWidth: 2, gridDepth: 1 },
+      heights: [0, 1], surface: [0, 0], seaLevelMeters: -3, ramps: [], bridges: [], props: [],
+      ponds: [{ id: "outlet", levelMeters: 0.375, cells: [0] }],
+    };
+    expect(validateTerrain(pond)).toBe(pond);
+    expect(() => validateTerrain({ ...pond, heights: [0, 0] })).toThrow(/leaks at 1,0/);
+  });
+
   it("rejects submerged bridge banks even when they are flush with the deck", () => {
     const channel: TerrainData = {
       ...t, gridWidth: 3, gridDepth: 1, worldGrid: { origin: t.origin, gridWidth: 3, gridDepth: 1 },
@@ -130,6 +140,28 @@ describe("v3 terrain validation at load and export", () => {
     for (const catalog of [{ ...assetManifest, manifestVersion: "2.0.0" }, { ...assetManifest, voxelSizeMeters: 0.125 }]) {
       expect(() => validateTerrainAssets(t, world, catalog)).toThrow(/version and voxel size/);
     }
+  });
+
+  it.each([[0.2, true], [0.3, false]] as const)("checks whether a cell fits a whole number of %f m voxels", (size, fits) => {
+    const w = { ...world, spatial: { ...world.spatial, voxelSizeMeters: size } };
+    const check = () => validateTerrainAssets(t, w, { ...assetManifest, voxelSizeMeters: size });
+    if (fits) expect(check).not.toThrow();
+    else expect(check).toThrow(/whole number of voxels/);
+  });
+
+  it("requires a catalog entry for each recipe station", () => {
+    const recipe = world.recipes[0]!;
+    const check = (stationAssetId: string) =>
+      validateTerrainAssets(t, { ...world, recipes: [{ ...recipe, stationAssetId }] }, assetManifest);
+    expect(() => check("prop.potting_bench")).not.toThrow();
+    expect(() => check("prop.missing")).toThrow(/unknown station asset/);
+  });
+
+  it.each([
+    [{ x: 12, z: 9 }, { x: 11, z: 10 }],
+    [{ x: 0, z: 0 }, { x: 10, z: t.gridDepth }],
+  ])("requires ordered in-grid placement bounds %j through %j", (min, max) => {
+    expect(() => validateTerrainAssets(t, { ...world, placement: { ...world.placement, min, max } }, assetManifest)).toThrow(/placement bounds/);
   });
 
   it.each([

@@ -61,7 +61,7 @@ export function validateTerrain(value: unknown): TerrainData {
       if (ground(x, z) >= p.levelMeters) throw new Error(`terrain: ${p.id} bed at ${x},${z} is not under its water`);
       for (const [dx, dz] of Object.values(RAMP_DELTA)) {
         const nx = x + dx, nz = z + dz;
-        if (inBounds(t, nx, nz) && water.has(nz * t.gridWidth + nx)) continue;
+        if (!inBounds(t, nx, nz) || water.has(nz * t.gridWidth + nx)) continue;
         const h = ground(nx, nz);
         if (h >= p.levelMeters || (h < t.seaLevelMeters && p.levelMeters >= t.seaLevelMeters)) continue;
         throw new Error(`terrain: ${p.id} leaks at ${nx},${nz} (ground ${h} m < water ${p.levelMeters} m)`);
@@ -101,8 +101,16 @@ export function validateTerrainAssets(t: TerrainData, world: WorldManifest, cata
   if (world.assetManifestVersion !== catalog.manifestVersion || s.voxelSizeMeters !== catalog.voxelSizeMeters) {
     throw new Error("terrain: catalog version and voxel size must match the world manifest");
   }
+  if (!Number.isInteger(s.cellSizeMeters / s.voxelSizeMeters)) throw new Error("terrain: each cell must fit a whole number of voxels");
+  const { min, max } = world.placement;
+  if (!inBounds(t, min.x, min.z) || !inBounds(t, max.x, max.z) || min.x > max.x || min.z > max.z) {
+    throw new Error("terrain: placement bounds must be ordered and inside the grid");
+  }
   const assets = new Map(catalog.assets.map((a) => [a.assetId, a]));
   if (assets.size !== catalog.assets.length) throw new Error("terrain: duplicate catalog asset id");
+  for (const { stationAssetId } of world.recipes) {
+    if (stationAssetId !== undefined && !assets.has(stationAssetId)) throw new Error(`terrain: unknown station asset ${stationAssetId}`);
+  }
   for (const p of t.props) {
     const asset = assets.get(p.assetId);
     if (!asset) throw new Error(`terrain: prop references unknown asset ${p.assetId}`);
