@@ -78,3 +78,31 @@ Offline time is not simulated retroactively. After a restart the world resumes f
 ## Open
 
 - Wave 1A decides whether `supersedesCommandId` cancels a running action atomically, or only once the current action reaches an interruptible point.
+
+## Decided 2026-12-07 — executing move_to
+
+Wave 1A owns admission and each movement step. Wave 1D calls
+`State.SubmitAction(cmd, out)` at the current tick and registers
+`world.MovementSystem{}` in the runtime. The runtime validates the generated
+command, serializes submission with ticks and links committed
+`action_status_changed` event sequence numbers back to the command book.
+Replays produce the recorded outcome and no further events. A valid replacement
+that explicitly names the same creature's interruptible move cancels it as
+`superseded` during admission. A rejected replacement leaves the move active.
+
+Walking covers 1.2 horizontal metres per simulated second, as in the island
+walk fixture. Go samples the walking surface for height and turns the creature
+toward its direction of travel. Arrival uses horizontal distance to the
+specified position or current entity pivot. An omitted arrival radius means
+an exact position or a 1 m approach to an entity. A supplied radius allows a
+reachable point inside the circle, including a sub-cell approach to a blocker.
+The world rechecks the route during execution and bounds the action by the
+manifest duration. The active route and its progress belong to the state
+hash and private checkpoint so restore can continue between cell centres.
+
+For the scripted acceptance case an operator may supply a local JSON array of
+generated ActionCommand values in `SYMBIOS_COMMAND_FILE`. The runtime validates
+the whole file and submits commands in array order after the cold start event
+at tick zero. A `test_script` issuer identifies these inputs. Normal starts
+use an empty input list. The observer reads movement through snapshots and
+semantic events. The scheduler can use the same runtime admission path later.
