@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Symbios · asset preview</title>
+    <link rel="icon" href="data:," />
+    <style>
+      html,
+      body {
+        margin: 0;
+        height: 100%;
+        overflow: hidden;
+        background: #9cc7d8;
+        font: 13px/1.4 ui-monospace, Menlo, monospace;
+      }
+      canvas {
+        display: block;
+        width: 100vw;
+        height: 100vh;
+      }
+      #info {
+        position: fixed;
+        left: 10px;
+        top: 8px;
+        color: #12303c;
+        white-space: pre;
+        text-shadow: 0 1px 0 #ffffff80;
+      }
+      #error {
+        position: fixed;
+        inset: 40px 10px auto 10px;
+        color: #8b0000;
+        background: #fff0f0;
+        white-space: pre-wrap;
+        padding: 8px;
+        display: none;
+      }
+    </style>
+  </head>
+  <body>
+    <canvas id="preview"></canvas>
+    <div id="info"></div>
+    <div id="error"></div>
+    <script type="module" src="./preview.ts"></script>
+  </body>
+</html>

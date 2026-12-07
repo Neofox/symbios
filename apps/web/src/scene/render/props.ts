@@ -11,8 +11,9 @@ import { AssetLibrary, type AssetPiece } from "./assets.ts";
  * - the rest pick the baked LOD whose voxel still covers about a pixel
  *   (full voxels near the camera, 2× and 4× downsamples further away).
  *
- * Props with light hints, or placed once, stay as plain clones (a point light
- * per lantern; nothing to gain from instancing a single fence).
+ * Props with light hints stay as plain clones (a point light per lantern).
+ * One-off landmarks are instanced too: the batch costs nothing extra and they
+ * get the same culling and LODs.
  */
 
 const VOXEL = 1 / 16;
@@ -68,7 +69,7 @@ export async function buildProps(t: TerrainData, lib: AssetLibrary, ramps: Map<n
         return new Matrix4().compose(new Vector3(p.x, heightAt(t, p.x, p.z, ramps), p.z), q, one);
       });
       total += base.length;
-      if (lit || list.length === 1 || tpl.placeholder) {
+      if (lit || tpl.placeholder) {
         for (const m of base) {
           const o = AssetLibrary.instantiate(tpl);
           o.applyMatrix4(m);
