@@ -64,9 +64,6 @@ export class StreamDriver {
   // The tracker follows the advertised cursor. Listeners follow the last
   // contiguous event, which can lag while HTTP fills a gap.
   #deliveredSeq: number | undefined;
-  // When a restarted world advertises a lower cursor, ask HTTP whether our
-  // old sequence still belongs to this log before publishing more events.
-  #verifyCursor = false;
   readonly #pending = new Map<number, WorldEvent>();
   #request: symbol | undefined;
   readonly store = new WorldStore();
@@ -124,7 +121,9 @@ export class StreamDriver {
     if (this.decisions.length === MAX_RECENT_DECISIONS) this.decisions.shift();
     this.decisions.push({ type: msg.type, action: action.kind });
     this.#info.lastMessageWallMillis = wallMillis;
+    if (action.kind === "reset_history") this.#clearHistory();
     switch (action.kind) {
+      case "reset_history":
       case "apply":
       case "backfill":
         this.#apply(msg, wallMillis);
@@ -179,9 +178,6 @@ export class StreamDriver {
         else this.#setPhase("live", "resumed with deltas");
         break;
       case "snapshot":
-        if (this.store.epoch !== msg.snapshot.epoch && this.#deliveredSeq !== undefined && msg.snapshot.eventCursor < this.#deliveredSeq) {
-          this.#verifyCursor = true;
-        }
         this.#deliveredSeq ??= msg.snapshot.eventCursor;
         this.store.applySnapshot(msg.snapshot);
         for (const l of this.#listeners) l.snapshot?.(msg.snapshot, wall);
@@ -204,12 +200,19 @@ export class StreamDriver {
     }
   }
 
+  #clearHistory(): void {
+    this.#request = undefined;
+    this.#deliveredSeq = undefined;
+    this.#pending.clear();
+    this.store.recentEvents.length = 0;
+  }
+
   #queueEvent(event: WorldEvent): void {
     if (this.#deliveredSeq !== undefined && event.seq > this.#deliveredSeq) this.#pending.set(event.seq, event);
   }
 
   #flush(wall: number): void {
-    if (this.#deliveredSeq === undefined || this.#verifyCursor) return;
+    if (this.#deliveredSeq === undefined) return;
     let next: WorldEvent | undefined;
     while ((next = this.#pending.get(this.#deliveredSeq + 1))) {
       this.#pending.delete(next.seq);
@@ -220,8 +223,7 @@ export class StreamDriver {
   }
 
   #requestMissing(): void {
-    if (this.#request || this.#deliveredSeq === undefined) return;
-    if (!this.#verifyCursor && this.#deliveredSeq >= this.tracker.eventCursor) return;
+    if (this.#request || this.#deliveredSeq === undefined || this.#deliveredSeq >= this.tracker.eventCursor) return;
     const request = Symbol();
     this.#request = request;
     this.#info.backfillCount++;
@@ -239,14 +241,11 @@ export class StreamDriver {
         // Sequences now belong to a different log. Its snapshot sets the
         // baseline, just as it does on the very first connection.
         this.#tracker = new StreamTracker(this.#protocolVersion);
-        this.#deliveredSeq = undefined;
-        this.#pending.clear();
-        this.store.recentEvents.length = 0;
-        this.#verifyCursor = false;
+        this.#clearHistory();
         this.#resyncHistory("history_conflict");
         return;
       }
-      if (!this.#verifyCursor && (this.#deliveredSeq ?? after) >= through) {
+      if ((this.#deliveredSeq ?? after) >= through) {
         // Retransmissions already supplied this request's missing events.
         this.#requestMissing();
         return;
@@ -256,7 +255,6 @@ export class StreamDriver {
     }
     if (this.#request !== request) return;
     this.#request = undefined;
-    this.#verifyCursor = false;
     // HTTP can be ahead of the stream. Only release events advertised by
     // the snapshot, heartbeat or live messages received so far.
     for (const event of events) {

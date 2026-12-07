@@ -157,55 +157,59 @@ describe("durable replay history", () => {
     expect(driver.info.resyncCount).toBe(0);
   });
 
-  it("checks a regressed snapshot after restart and resyncs a confirmed replacement log", async () => {
-    const { driver, requests, resyncs, restart, sendEvent, delivered } = delayedTransport();
-    sendEvent(9);
-    restart("ep_restarted", 1);
-    sendEvent(10); // a reused sequence cannot be delivered before the probe returns
-    expect(delivered).toEqual([9]);
-    expect(requests.map((r) => r.after)).toEqual([9]);
-    requests[0]!.reject(new ObserverHttpError(409, undefined));
+  it("starts a new history when a restarted world reuses an old event sequence", async () => {
+    const { driver, receive, requests, resyncs, restart } = delayedTransport();
+    const send = (seq: number, tick: number) => receive({ type: "event", event: { ...event(seq), tick, simMillis: tick * 100 } });
+    send(9, 3000);
+    restart("ep_restarted", 8);
+    send(9, 11);
+    send(10, 12);
+
+    // A read after 9 can already return 200 with event 10 on the new log.
+    // Its success cannot establish that the old event 9 belongs to this log.
+    for (const request of requests) request.resolve([{ ...event(10), tick: 12, simMillis: 1200 }]);
     await Promise.resolve();
-    expect(resyncs).toEqual(["history_conflict"]);
-    expect(driver.store.recentEvents).toEqual([]);
-    restart("ep_restarted", 10);
-    sendEvent(11);
-    expect(driver.store.recentEvents.map((e) => e.seq)).toEqual([11]);
+
+    expect(driver.store.recentEvents.map((e) => [e.seq, e.tick])).toEqual([[9, 11], [10, 12]]);
+    expect(requests).toHaveLength(0);
+    expect(resyncs).toEqual([]);
+    expect(driver.info.eventCursor).toBe(10);
   });
 
-  it("retries a cursor check after an HTTP failure without clearing history", async () => {
-    const { driver, requests, resyncs, restart, receive, sendEvent, delivered } = delayedTransport();
+  it.each([9, 10])("drops pending events and old HTTP replies on restart at cursor %i", async (baseline) => {
+    const { driver, requests, resyncs, restart, sendEvent, delivered } = delayedTransport();
     sendEvent(9);
-    const epoch = "ep_restarted";
-    restart(epoch, 3);
+    sendEvent(12); // 12 advertised, 9 delivered, HTTP still running
+    restart("ep_restarted", baseline);
+    sendEvent(baseline + 1);
+    requests[0]!.resolve(day.history.slice(9));
+    for (const request of requests.slice(1)) request.resolve([]);
+    await Promise.resolve();
+    expect(requests.map((r) => r.after)).toEqual([9]); // only the old request
+    expect(resyncs).toEqual([]);
+    expect(delivered).toEqual([9, baseline + 1]);
+    expect(driver.store.recentEvents.map((e) => e.seq)).toEqual([baseline + 1]);
+    expect(driver.info.eventCursor).toBe(baseline + 1);
+  });
+
+  it("keeps delivered history when a snapshot in the same epoch lags the stream", () => {
+    const { driver, requests, sendEvent, sendSnapshot } = delayedTransport();
+    sendEvent(9);
+    sendSnapshot(3);
+    sendEvent(10);
+    expect(requests).toHaveLength(0);
+    expect(driver.store.recentEvents.map((e) => e.seq)).toEqual([9, 10]);
+    expect(driver.info.eventCursor).toBe(10);
+  });
+
+  it("requests a manual resync on a temporary backfill failure", async () => {
+    const { driver, requests, resyncs, sendEvent } = delayedTransport();
+    sendEvent(9);
+    sendEvent(12);
     requests[0]!.reject(new ObserverHttpError(503, undefined));
     await Promise.resolve();
     expect(resyncs).toEqual(["manual"]);
     expect(driver.store.recentEvents.map((e) => e.seq)).toEqual([9]);
-    receive({ type: "snapshot", snapshot: { ...snapshot, epoch, eventCursor: 3 } });
-    expect(requests.map((r) => r.after)).toEqual([9, 9]);
-    requests[1]!.resolve([]);
-    await Promise.resolve();
-    sendEvent(10);
-    expect(delivered).toEqual([9, 10]);
-  });
-
-  it("keeps a verified cursor and ignores a superseded rollback check", async () => {
-    const { driver, requests, resyncs, restart, sendEvent, delivered } = delayedTransport();
-    sendEvent(9);
-    restart("ep_first_restart", 3);
-    driver.disconnected("socket closed");
-    restart("ep_next_restart", 2);
-    sendEvent(10);
-    expect(requests.map((r) => r.after)).toEqual([9, 9]);
-    requests[0]!.reject(new ObserverHttpError(409, undefined));
-    await Promise.resolve();
-    expect(resyncs).toEqual([]);
-    expect(delivered).toEqual([9]);
-    requests[1]!.resolve([]);
-    await Promise.resolve();
-    expect(delivered).toEqual([9, 10]);
-    expect(driver.info.eventCursor).toBe(10);
   });
 
   it("a conflicting log starts fresh at the replacement snapshot", async () => {
