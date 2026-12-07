@@ -1,0 +1,16 @@
+[
+  {
+    "commandId": "cmd_00000000000000000000000001",
+    "worldId": "wld_island",
+    "creatureId": "ent_000001",
+    "issuer": "test_script",
+    "observedTick": 0,
+    "expiresAtTick": 0,
+    "issuedAtUnixMillis": 0,
+    "action": {
+      "kind": "move_to",
+      "targetEntityId": "ent_000011",
+      "arriveWithinMeters": 1.5
+    }
+  }
+]

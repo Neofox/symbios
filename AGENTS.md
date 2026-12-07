@@ -27,6 +27,7 @@ Run once: `mise install && pnpm install --frozen-lockfile`
 | End-to-end smoke (runtime + mind, no OpenAI) | `make smoke` |
 | Full CI equivalent | `make ci`, plus `make db-test` |
 | Run the runtime | `go run ./cmd/runtime` (env: see `.env.example`) |
+| Walk to the oak on the installed island | `SYMBIOS_COMMAND_FILE=scripts/examples/walk-to-oak.json go run ./cmd/runtime`. Watch the creature in `/v1/worlds/wld_island/snapshot` and its action transitions in `/v1/worlds/wld_island/events?after=0`. |
 | Run the mind | `SYMBIOS_MIND_TOKEN=… node apps/mind/src/main.ts` |
 | One Go package / one TS package | `go test ./internal/world/` / `pnpm --filter @symbios/mind test` |
 

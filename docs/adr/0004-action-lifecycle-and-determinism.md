@@ -90,18 +90,21 @@ Replays produce the recorded outcome and no further events. A valid replacement
 that explicitly names the same creature's interruptible move cancels it as
 `superseded` during admission. A rejected replacement leaves the move active.
 
-Walking covers 1.2 horizontal metres per simulated second, as in the island
-walk fixture. Go samples the walking surface for height and turns the creature
-toward its direction of travel. Arrival uses horizontal distance to the
+Walking covers up to 1.2 horizontal metres per simulated second, as in the
+island walk fixture, capped by the creature's maximum speed. Go samples the
+walking surface for height and turns the creature toward its direction of
+travel. Arrival uses horizontal distance to the
 specified position or current entity pivot. An omitted arrival radius means
 an exact position or a 1 m approach to an entity. A supplied radius allows a
 reachable point inside the circle, including a sub-cell approach to a blocker.
 The world rechecks the route during execution and bounds the action by the
-manifest duration. The active route and its progress belong to the state
-hash and private checkpoint so restore can continue between cell centres.
+manifest duration. An active walk adds its remaining waypoints and progress
+to the state hash and private format-3 checkpoint. Restoring with the same
+terrain bundle continues the walk between cell centres. Terrain-bound states
+with no active walk keep the format-2 encoding.
 
 For the scripted acceptance case an operator may supply a local JSON array of
-generated ActionCommand values in `SYMBIOS_COMMAND_FILE`. The runtime validates
+generated `ActionCommand` values in `SYMBIOS_COMMAND_FILE`. The runtime validates
 the whole file and submits commands in array order after the cold start event
 at tick zero. A `test_script` issuer identifies these inputs. Normal starts
 use an empty input list. The observer reads movement through snapshots and

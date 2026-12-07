@@ -388,7 +388,7 @@ Wave 0B added `assets/` and `apps/web/src/scene/`. Firmware belongs to Wave 1F a
 | Tokenizer-based input estimate vs byte bound | 1C/1D | 0006 |
 | sqlc vs hand-written pgx; data retention | 1B | 0008 |
 | WebSocket library (`coder/websocket` proposed); delta coalescing rate; heartbeat interval | 1D | 0005 |
-| `supersedesCommandId` semantics for running actions | 1A | 0004 |
+| A validated `supersedesCommandId` cancels an interruptible walk atomically during admission. | 1A | [0004](adr/0004-action-lifecycle-and-determinism.md) |
 | ~~Public observer boundary~~: **decided**: LAN-only for Genesis; public access is a future feature that needs an ADR | Jérôme | 0009 |
 | ~~Host~~: **decided**: dedicated MacBook Pro M2 (darwin/arm64) running 24/7, sleep disabled | Jérôme | 0001 |
 

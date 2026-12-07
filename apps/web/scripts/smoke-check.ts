@@ -24,6 +24,34 @@ check(second.tick > first.tick && second.epoch === first.epoch, `world advances 
 const events = await observer.backfill("wld_island", 0);
 check(events[0]?.payload.type === "world_started", `event backfill validates (${events.length} events, gapless)`);
 
+// The runtime loaded scripts/examples/walk-to-oak.json at tick zero.
+// Poll the durable history so a fast CI worker can also observe a finished walk.
+const commandId = "cmd_00000000000000000000000001";
+const statuses: string[] = [];
+let cursor = 0;
+const deadline = Date.now() + 10_000;
+while (Date.now() < deadline) {
+  for (const event of await observer.backfill("wld_island", cursor)) {
+    cursor = event.seq;
+    const action = event.payload;
+    if (action.type !== "action_status_changed" || action.commandId !== commandId) continue;
+    if (action.status === "failed" || action.status === "rejected" || action.status === "cancelled") {
+      throw new Error(`smoke: oak walk ${action.status} at tick ${event.tick} (${action.reasonCode})`);
+    }
+    statuses.push(action.status);
+  }
+  if (statuses.includes("completed")) break;
+  await new Promise((resolve) => setTimeout(resolve, 100));
+}
+check(statuses.join(",") === "accepted,running,completed", `scripted oak walk lifecycle (${statuses.join(" → ")})`);
+const arrival = await observer.snapshot("wld_island");
+const walker = arrival.entities.find((e) => e.id === "ent_000001");
+const oak = arrival.entities.find((e) => e.id === "ent_000011");
+check(walker && oak && !walker.activity, "walker is idle on arrival");
+const { x, z } = walker.transform.position;
+const distance = Math.hypot(x - oak.transform.position.x, z - oak.transform.position.z);
+check(distance <= 1.5, `walker reaches the oak within the scripted radius (${distance.toFixed(3)} m)`);
+
 const unauth = await fetch(`${runtimeUrl}/v1/admin/budget`);
 check(unauth.status === 401, "admin endpoint rejects a missing token");
 const budget = parse(
