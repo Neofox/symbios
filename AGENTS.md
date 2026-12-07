@@ -64,7 +64,7 @@ Each task lists its paths, its acceptance gate and its dependencies. Tasks in th
 
 ### Wave 0 review (foundation + 3D lead)
 
-Foundation and the 3D lead froze `contracts/v1` at `1.0.0` on 2026-12-07. The Wave 1 tasks below may proceed under their listed dependencies. Before 1A implements navigation, agree on the shared terrain input and obstacle rules with the 3D lead. [Wave 0 review decisions](assets/proposals/contract-proposals.md)
+Foundation and the 3D lead froze `contracts/v1` at `1.0.0` on 2026-12-07. Wave 1A and the 3D lead agreed on the shared terrain input and obstacle rules in [ADR 0011](docs/adr/0011-shared-island-terrain.md). The Wave 1 tasks below may proceed under their listed dependencies.
 
 ### Wave 1 (parallel)
 
