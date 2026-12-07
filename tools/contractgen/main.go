@@ -1,5 +1,5 @@
 // Command contractgen generates Go and TypeScript bindings, schema copies and
-// typed fixtures from the canonical JSON Schemas in contracts/v1.
+// typed fixtures from the protocol and on-disk JSON Schemas.
 //
 // Usage (from the repository root):
 //
@@ -34,7 +34,7 @@ func main() {
 }
 
 func run(check bool) error {
-	m, err := loadModel(schemaDir)
+	m, err := loadModel(schemaDir, schemaSource{"contracts/terrain/v3", "https://symbios.invalid/contracts/terrain/v3/"})
 	if err != nil {
 		return err
 	}

@@ -30,17 +30,17 @@ var (
 func compileAll() {
 	c := jsonschema.NewCompiler()
 	for _, f := range schemaFiles {
-		raw, err := schemaFS.ReadFile("schemas/" + f)
+		raw, err := schemaFS.ReadFile("schemas/" + f.name)
 		if err != nil {
 			compileErr = err
 			return
 		}
 		doc, err := jsonschema.UnmarshalJSON(bytes.NewReader(raw))
 		if err != nil {
-			compileErr = fmt.Errorf("%s: %w", f, err)
+			compileErr = fmt.Errorf("%s: %w", f.name, err)
 			return
 		}
-		if err := c.AddResource(SchemaBaseURI+f, doc); err != nil {
+		if err := c.AddResource(f.uri, doc); err != nil {
 			compileErr = err
 			return
 		}

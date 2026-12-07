@@ -36,11 +36,12 @@ const (
 )
 
 type schemaFile struct {
-	name  string // file name, e.g. action-command.schema.json
-	stem  string // e.g. action-command
-	raw   []byte
-	root  *node
-	types []*namedType // in declaration order: root first, then $defs
+	source schemaSource
+	name   string // file name, e.g. action-command.schema.json
+	stem   string // e.g. action-command
+	raw    []byte
+	root   *node
+	types  []*namedType // in declaration order: root first, then $defs
 }
 
 type namedType struct {
@@ -82,9 +83,9 @@ type variant struct {
 
 func (t *namedType) location() string {
 	if t.pointer == "" {
-		return baseURI + t.file.name
+		return t.file.source.uri + t.file.name
 	}
-	return baseURI + t.file.name + "#" + t.pointer
+	return t.file.source.uri + t.file.name + "#" + t.pointer
 }
 
 type model struct {
@@ -99,7 +100,14 @@ func (m *model) errorf(f *schemaFile, ptr, format string, args ...any) {
 	m.errs = append(m.errs, fmt.Sprintf("%s#%s: %s", f.name, ptr, fmt.Sprintf(format, args...)))
 }
 
-func loadModel(dir string) (*model, error) {
+// Each source has an independent $id namespace. The generated package and
+// its embedded schema directory share one set of type names and filenames.
+type schemaSource struct {
+	dir string
+	uri string
+}
+
+func loadModel(dir string, additional ...schemaSource) (*model, error) {
 	m := &model{byName: map[string]*namedType{}, byLoc: map[string]*namedType{}}
 	v, err := os.ReadFile(filepath.Join(dir, "VERSION"))
 	if err != nil {
@@ -109,22 +117,31 @@ func loadModel(dir string) (*model, error) {
 	if !regexp.MustCompile(`^1\.[0-9]+\.[0-9]+(-[0-9a-z.]+)?$`).MatchString(m.version) {
 		return nil, fmt.Errorf("VERSION %q is not a v1 semantic version", m.version)
 	}
-	names, err := filepath.Glob(filepath.Join(dir, "*"+schemaSuffix))
-	if err != nil {
-		return nil, err
-	}
-	slices.Sort(names)
-	for _, p := range names {
-		raw, err := os.ReadFile(p)
+	usedNames := make(map[string]bool)
+	for _, source := range append([]schemaSource{{dir, baseURI}}, additional...) {
+		paths, err := filepath.Glob(filepath.Join(source.dir, "*"+schemaSuffix))
 		if err != nil {
 			return nil, err
 		}
-		root, err := parseNode(raw)
-		if err != nil {
-			return nil, fmt.Errorf("%s: %w", p, err)
+		if len(paths) == 0 {
+			return nil, fmt.Errorf("no schemas in %s", source.dir)
 		}
-		base := filepath.Base(p)
-		m.files = append(m.files, &schemaFile{name: base, stem: strings.TrimSuffix(base, schemaSuffix), raw: raw, root: root})
+		for _, p := range paths {
+			name := filepath.Base(p)
+			if usedNames[name] {
+				return nil, fmt.Errorf("duplicate schema filename %s", name)
+			}
+			usedNames[name] = true
+			raw, err := os.ReadFile(p)
+			if err != nil {
+				return nil, err
+			}
+			root, err := parseNode(raw)
+			if err != nil {
+				return nil, fmt.Errorf("%s: %w", p, err)
+			}
+			m.files = append(m.files, &schemaFile{source: source, name: name, stem: strings.TrimSuffix(name, schemaSuffix), raw: raw, root: root})
+		}
 	}
 	for _, f := range m.files {
 		m.register(f)
@@ -155,8 +172,8 @@ func (m *model) register(f *schemaFile) {
 	if r.getString("$schema") != draft202012 {
 		m.errorf(f, "", "$schema must be %s", draft202012)
 	}
-	if r.getString("$id") != baseURI+f.name {
-		m.errorf(f, "", "$id must be %s", baseURI+f.name)
+	if r.getString("$id") != f.source.uri+f.name {
+		m.errorf(f, "", "$id must be %s", f.source.uri+f.name)
 	}
 	title := r.getString("title")
 	if !titleRE.MatchString(title) {
@@ -186,7 +203,7 @@ func (m *model) add(f *schemaFile, name, ptr string, n *node) {
 	}
 	t := &namedType{name: name, file: f, pointer: ptr, n: n, doc: n.getString("description")}
 	m.byName[name] = t
-	m.byLoc[f.name+"#"+ptr] = t
+	m.byLoc[f.source.uri+f.name+"#"+ptr] = t
 	f.types = append(f.types, t)
 }
 
@@ -462,7 +479,7 @@ func (m *model) resolveRef(f *schemaFile, ptr, ref string) *namedType {
 	if strictOutputFiles[f.name] && file != f.name {
 		m.errorf(f, ptr, "strict-output schemas must be self-contained (local $defs only)")
 	}
-	t := m.byLoc[file+"#"+frag]
+	t := m.byLoc[f.source.uri+file+"#"+frag]
 	if t == nil {
 		m.errorf(f, ptr, "unresolvable $ref %q (refs must target a file root or /$defs/<Name>)", ref)
 	}

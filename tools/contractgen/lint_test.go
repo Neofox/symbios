@@ -85,3 +85,21 @@ func TestLintRejectsOutsideTheSubset(t *testing.T) {
 		})
 	}
 }
+
+func TestDiskSchemaResolvesRelativeRefsOnlyInItsOwnNamespace(t *testing.T) {
+	wire, disk := t.TempDir(), t.TempDir()
+	for name, contents := range map[string]string{"VERSION": "1.0.0", "common.schema.json": lintCommon} {
+		if err := os.WriteFile(filepath.Join(wire, name), []byte(contents), 0644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	const diskURI = "https://symbios.invalid/contracts/terrain/v3/"
+	path := filepath.Join(disk, "thing.schema.json")
+	doc := strings.Replace(lintDoc(`"slug": {"$ref":"common.schema.json#/$defs/Slug"}`, ""), baseURI, diskURI, 1)
+	if err := os.WriteFile(path, []byte(doc), 0644); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := loadModel(wire, schemaSource{disk, diskURI}); err == nil || !strings.Contains(err.Error(), "unresolvable") {
+		t.Fatalf("disk schema resolved an unqualified reference to a wire schema: %v", err)
+	}
+}

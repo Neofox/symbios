@@ -4,6 +4,8 @@
 
 Foundation and the 3D lead froze **`1.0.0`** at the Wave 0 review on 2026-12-07. The island seed references asset catalog `1.0.0`. The reviewed spatial conventions and catalog fields are recorded in [ADR 0003](../docs/adr/0003-coordinates-units-time-ids.md).
 
+The installed island terrain has its own disk format, [terrain version 3](terrain/v3/terrain-data.schema.json). The same generator produces its Go and TypeScript bindings. Its schema ID and file version are independent of the wire protocol. The asset pipeline, renderer and Go loader all validate the same terrain export.
+
 ## Layout
 
 | Path | Content |
@@ -55,7 +57,7 @@ See ADR 0003 for the rationale.
   - additive changes need a minor bump and must reach every reader before any writer sends the new field;
   - removals, renames and tightening need a major bump, a `contracts/v2/` directory, and a migration plan for stored events and checkpoints.
 - Deploy the runtime, mind and observer from the same release. The observer checks both the stream handshake and the protocol version in each HTTP or stream snapshot. An open pre-release viewer must be reloaded when its runtime upgrades.
-- Durable events, checkpoints and ledger records must identify their stored format. The Wave 0 runtime keeps world events in memory. This release requires no migration of the PostgreSQL budget ledger and retains binary checkpoint format 1. Wave 1B owns the on-disk versioning and upgrade path for durable world history.
+- Durable events, checkpoints and ledger records must identify their stored format. Terrain-backed world states use private checkpoint format 2 and identify their installed terrain bundle. Format 1 can restore a terrain-free state. World events currently live in memory. Wave 1B owns durable world history and its upgrade path.
 
 ## Change process
 
