@@ -16,7 +16,7 @@
 // the world around it is new.
 //
 // Layout (world metres; +X east, −Z north; the default camera looks from the south-east):
-//   north      the Spine: a terraced mountain range to 23 m, a spring, a cave mouth, a ruined watchtower
+//   north      the Spine: a terraced range with several summits (to 23 m), a spring, a cave mouth, a ruined watchtower
 //   north-east an upland lake with an islet; a quarry on the mountain's east flank
 //   east       the plateau, an orchard, a wildflower meadow, the stone-circle hill
 //   south-east a cliff headland with a ruined arch
@@ -66,6 +66,13 @@ function fbm(x: number, z: number, seed: number): number {
 
 const inEllipse = (x: number, z: number, cx: number, cz: number, rx: number, rz: number) => ((x - cx) / rx) ** 2 + ((z - cz) / rz) ** 2 <= 1;
 const ellipseD = (x: number, z: number, cx: number, cz: number, rx: number, rz: number) => Math.sqrt(((x - cx) / rx) ** 2 + ((z - cz) / rz) ** 2);
+
+/** Position of the projection of (px, pz) along segment a→b, clamped to [0, 1]. */
+function segParam(px: number, pz: number, ax: number, az: number, bx: number, bz: number): number {
+  const vx = bx - ax;
+  const vz = bz - az;
+  return Math.max(0, Math.min(1, ((px - ax) * vx + (pz - az) * vz) / (vx * vx + vz * vz)));
+}
 
 function segDist(px: number, pz: number, ax: number, az: number, bx: number, bz: number): number {
   const vx = bx - ax;
@@ -204,13 +211,20 @@ function outerCell(wx: number, wz: number): [number, Surface] {
     h = hill > 0.62 ? 7 : hill > 0.5 ? 5 : 4;
     s = "autumn";
   }
-  // The Spine: a terraced range across the north, peaking at 23 m.
-  const md = segDist(wx, wz, -78, -82, 46, -96);
+  // The Spine: a terraced range across the north. Several summits along the
+  // ridge (the highest 23 m), spurs and gullies down its flanks, 1.5 m tiers;
+  // bare rock only near the tops (and on cliffs, see the rocky shoulders),
+  // alpine grass and forest on the terraces below.
+  const along = segParam(wx, wz, -78, -82, 46, -96);
+  const md = segDist(wx, wz, -78, -82, 46, -96) + 14 * (n(0.07, 81) - 0.5);
+  const summits = 6 * Math.max(0, Math.sin(along * Math.PI * 3.2 + 0.6)) ** 2;
   const peak = Math.max(0, 1 - Math.hypot(wx + 14, wz + 92) / 26) * 10;
-  const hm = 44 - md * 1.15 + 14 * (n(0.045, 67) - 0.5) + peak;
+  const hm = 42 - md * 1.25 + 10 * (n(0.045, 67) - 0.5) + peak + summits;
   if (hm > 13) {
-    const t = Math.min(46, 13 + Math.floor((hm - 13) / 4) * 4);
-    if (t > h) [h, s] = [t, t >= 25 ? "rock" : t >= 17 ? (n(0.07, 68) > 0.42 ? "rock" : "forest") : n(0.06, 69) > 0.35 ? "forest" : "grass"];
+    const t = Math.min(46, 13 + Math.floor((hm - 13) / 3) * 3);
+    const alpine = n(0.08, 68);
+    const ts: Surface = t >= 43 ? "rock" : t >= 31 ? (alpine > 0.62 ? "rock" : alpine > 0.5 ? "stone" : "meadow") : n(0.06, 69) > 0.32 ? "forest" : "grass";
+    if (t > h) [h, s] = [t, ts];
   }
   // Stone-circle hill: a flat crown inside a ring of terraces.
   const sc = Math.hypot(wx - 80, wz + 6) + 3 * (n(0.08, 70) - 0.5);
@@ -299,7 +313,8 @@ function build(): TerrainData {
       ] as const)
         maxDrop = Math.max(maxDrop, h - get(x + dx, z + dz));
       const s = surf(x, z);
-      if (maxDrop >= 3 && (s === S.grass || s === S.forest || s === S.meadow) && noise(x * 0.35, z * 0.35, 5) > 0.55) setSurface(x, z, h >= 17 ? "rock" : "stone");
+      // On the Spine's 3-step tiers only real cliffs (4+ steps) turn to rock.
+      if (maxDrop >= (h >= 17 ? 4 : 3) && (s === S.grass || s === S.forest || s === S.meadow) && noise(x * 0.35, z * 0.35, 5) > 0.55) setSurface(x, z, h >= 17 ? "rock" : "stone");
     }
 
   // Upland lake: bed two steps below its banks, an islet with a landmark.
@@ -530,6 +545,20 @@ function build(): TerrainData {
     [14.5, -40.5],
     [30.5, -44.5],
   ]);
+  // Lake south shore to the footbridge over the outflow, then on to the quarry:
+  // the river and the lake would otherwise cut the north-east off from home.
+  trail([
+    [30.5, -44.5],
+    [29.5, -36.5],
+    [36.5, -30.5],
+    [50.5, -28.5],
+    [64.5, -29.5],
+    [68.5, -30.5],
+  ]);
+  trail([
+    [68.5, -36.5],
+    [69.5, -42.5],
+  ]);
   // Mountain trail to the watchtower, past the cave.
   trail([
     [1.5, -34.5],
@@ -604,6 +633,21 @@ function build(): TerrainData {
   };
   for (let i = ramps.length - 1; i >= 0; i--) if (!spans(ramps[i]!)) rampAt.delete(idx(ramps[i]!.x, ramps[i]!.z)), ramps.splice(i, 1);
 
+  // Footbridges: from a bank cell, across the water to the first land cell at the same height.
+  const bridges: TerrainData["bridges"] = [];
+  const bridgeProps: PropPlacement[] = [];
+  const bridge = (wx: number, wz: number, dir: RampDir) => {
+    const [x0, z0] = C(wx, wz);
+    const deck = get(x0, z0);
+    const [dx, dz] = dir === "s" ? [0, 1] : dir === "n" ? [0, -1] : dir === "e" ? [1, 0] : [-1, 0];
+    let n = 1;
+    while (get(x0 + dx * n, z0 + dz * n) !== deck) n++;
+    bridges.push({ x: x0 + dx, z: z0 + dz, dir, length: n - 1, deck });
+    for (let i = 1; i < n; i++)
+      bridgeProps.push({ assetId: "prop.bridge_span", x: ORIGIN.x + x0 + dx * i + 0.5, z: ORIGIN.z + z0 + dz * i + 0.5, y: deck * 0.5, rotation: dz !== 0 ? 0 : 1 });
+  };
+  bridge(68.5, -36.5, "s");
+
   const props: PropPlacement[] = [
     { assetId: "prop.fence.garden", x: 3, z: 9.5, rotation: 0 },
     { assetId: "prop.woodpile", x: -7.5, z: 12, rotation: 1 },
@@ -614,7 +658,7 @@ function build(): TerrainData {
   ];
   const onPath = new Uint8Array(W * D);
   for (let i = 0; i < W * D; i++) if (surface[i] === S.path) onPath[i] = 1;
-  props.push(...forest(get, surf, onPath, rampAt));
+  props.push(...bridgeProps, ...forest(get, surf, onPath, rampAt));
 
   return {
     terrainId: "terrain.island",
@@ -636,6 +680,7 @@ function build(): TerrainData {
         .map(([b, cells]) => ({ id: `river_${String(b).padStart(2, "0")}`, levelMeters: b * 0.5 - 0.125, cells: cells.sort((p, q) => p - q) })),
     ],
     ramps,
+    bridges,
     props,
     scatterSeed: 20261207,
   };

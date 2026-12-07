@@ -20,7 +20,7 @@ export interface CameraView {
 
 /** Keys 1–9 select the first nine, in this order. */
 export const BOOKMARKS: Record<string, CameraView> = {
-  island: { target: [4, 6, -6], yaw: 0.62, pitch: 0.74, height: 175, perspective: true },
+  island: { target: [-2, 4, 10], yaw: 0.62, pitch: 0.8, height: 235, perspective: true },
   home: { target: [-1, 1.5, 0], yaw: 0.62, pitch: 0.78, height: 46, perspective: true },
   creature: { target: [0, 1, 2], yaw: 0.45, pitch: 0.48, height: 4.2, perspective: true },
   cabin: { target: [-10, 1.6, 10], yaw: 0.9, pitch: 0.62, height: 9, perspective: true },

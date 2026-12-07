@@ -17,9 +17,11 @@ export type RampDir = "n" | "s" | "e" | "w";
 export interface PropPlacement {
   /** Asset slug from the AssetManifest. */
   assetId: string;
-  /** Pivot position in world metres (y is ignored: placed on the terrain). */
+  /** Pivot position in world metres. */
   x: number;
   z: number;
+  /** Pivot height in metres; omitted means on the terrain (bridge decks set it). */
+  y?: number;
   /** Quarter turns (0–3), counter-clockwise seen from +Y (ADR 0003). */
   rotation: number;
 }
@@ -48,6 +50,12 @@ export interface TerrainData {
   ponds: { id: string; levelMeters: number; cells: number[] }[];
   /** Stairs built into the LOW cell, rising toward the neighbour in `dir` (one height step). */
   ramps: { x: number; z: number; dir: RampDir }[];
+  /**
+   * Footbridges: `length` cells from (x, z) stepping toward `dir` are walkable
+   * at `deck` height steps, along the bridge only. The cells just before and
+   * after the span are land at deck height (the banks it joins).
+   */
+  bridges: { x: number; z: number; dir: RampDir; length: number; deck: number }[];
   /** Authored static props (fences, woodpile, lantern). Proposed as world entities (P1). */
   props: PropPlacement[];
   /** Seed for cosmetic scatter (grass tufts, flowers, pebbles). Never affects simulation. */
@@ -86,6 +94,14 @@ export function validateTerrain(t: TerrainData): void {
         throw new Error(`terrain: ${p.id} leaks at ${x + dx},${z + dz} (ground ${g} m < water ${p.levelMeters} m)`);
       }
     }
+  for (const b of t.bridges) {
+    const [dx, dz] = RAMP_DELTA[b.dir];
+    for (let i = -1; i <= b.length; i++) {
+      const h = cellHeight(t, b.x + dx * i, b.z + dz * i);
+      const end = i === -1 || i === b.length;
+      if (end ? h !== b.deck : h >= b.deck) throw new Error(`terrain: bridge at ${b.x},${b.z} ${end ? "must land on banks at" : "must span lower ground than"} its deck (${b.deck})`);
+    }
+  }
   const g = t.worldGrid;
   const ox = (g.origin.x - t.origin.x) / t.cellSizeMeters;
   const oz = (g.origin.z - t.origin.z) / t.cellSizeMeters;

@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { streamFixtures, WorldSnapshotFixtures, WorldManifestFixtures } from "@symbios/contracts/fixtures";
 import { describe, expect, it } from "vitest";
-import island from "../../../../../assets/source/terrain/island.terrain.ts";
+import island, { SITES } from "../../../../../assets/source/terrain/island.terrain.ts";
 import { cellHeight, heightAt, pondLevelAt, RAMP_DELTA, rampIndex, validateTerrain, worldGridCellToTerrainCell, worldToCell, type TerrainData } from "./terrain-data.ts";
 import { meshTerrain, meshTerrainLevels } from "./terrain-mesher.ts";
 
@@ -105,6 +105,66 @@ describe("water", () => {
     expect(joinsLake).toBe(true);
   });
 });
+
+describe("reachability", () => {
+  it("every landmark site is reachable on foot from home (the islet waits for a bridge)", () => {
+    const seen = reachableFrom(t, ...worldToCellXZ(t, 0.5, 3.5));
+    for (const s of SITES) {
+      if (s.id === "lake_islet") continue;
+      let near = false;
+      for (let dz = -s.r - 2; dz <= s.r + 2 && !near; dz++)
+        for (let dx = -s.r - 2; dx <= s.r + 2 && !near; dx++) {
+          const [x, z] = worldToCellXZ(t, s.x + dx, s.z + dz);
+          if (Math.hypot(dx, dz) <= s.r + 2 && seen[z * t.gridWidth + x]) near = true;
+        }
+      expect(near, `${s.id} unreachable`).toBe(true);
+    }
+  });
+});
+
+function worldToCellXZ(t: TerrainData, wx: number, wz: number): [number, number] {
+  return [Math.floor((wx - t.origin.x) / t.cellSizeMeters), Math.floor((wz - t.origin.z) / t.cellSizeMeters)];
+}
+
+/**
+ * Cells a walker reaches from (x0, z0): four-neighbour moves between dry cells
+ * of equal height or across a ramp; bridge decks are walkable at deck height,
+ * along the bridge only. A sketch of the navigation rules P1 proposes to 1A.
+ */
+function reachableFrom(t: TerrainData, x0: number, z0: number): Uint8Array {
+  const W = t.gridWidth;
+  const deckAxis = new Map<number, { deck: number; dx: number; dz: number }>();
+  for (const b of t.bridges) {
+    const [dx, dz] = RAMP_DELTA[b.dir];
+    for (let i = 0; i < b.length; i++) deckAxis.set((b.z + dz * i) * W + b.x + dx * i, { deck: b.deck, dx, dz });
+  }
+  const ramps = new Map<number, string>();
+  for (const r of t.ramps) ramps.set(r.z * W + r.x, r.dir);
+  const dirOf = (dx: number, dz: number) => Object.entries(RAMP_DELTA).find(([, d]) => d[0] === dx && d[1] === dz)![0];
+  const height = (x: number, z: number) => deckAxis.get(z * W + x)?.deck ?? cellHeight(t, x, z);
+  const dry = (x: number, z: number) => deckAxis.has(z * W + x) || (pondLevelAt(t, x, z) === undefined && cellHeight(t, x, z) >= 0);
+  const seen = new Uint8Array(W * t.gridDepth);
+  const stack: [number, number][] = [[x0, z0]];
+  seen[z0 * W + x0] = 1;
+  while (stack.length) {
+    const [x, z] = stack.pop()!;
+    for (const [dx, dz] of Object.values(RAMP_DELTA)) {
+      const nx = x + dx;
+      const nz = z + dz;
+      if (nx < 0 || nz < 0 || nx >= W || nz >= t.gridDepth || seen[nz * W + nx] || !dry(nx, nz)) continue;
+      // On or onto a deck: only along its axis.
+      const a = deckAxis.get(z * W + x) ?? deckAxis.get(nz * W + nx);
+      if (a && (dx !== 0) !== (a.dx !== 0)) continue;
+      const ha = height(x, z);
+      const hb = height(nx, nz);
+      const ok = ha === hb || (hb === ha + 1 && ramps.get(z * W + x) === dirOf(dx, dz)) || (ha === hb + 1 && ramps.get(nz * W + nx) === dirOf(-dx, -dz));
+      if (!ok) continue;
+      seen[nz * W + nx] = 1;
+      stack.push([nx, nz]);
+    }
+  }
+  return seen;
+}
 
 describe("terrain mesher", () => {
   // Budgets measured on the 256 × 256 island: fine 917k, coarse 142k triangles.

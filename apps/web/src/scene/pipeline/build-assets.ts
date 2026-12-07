@@ -3,6 +3,8 @@
 //
 //   pnpm --filter @symbios/web assets          rebuild everything
 //   pnpm --filter @symbios/web assets:check    fail if runtime exports drift from sources
+//   ... assets -- --only terrain                 the terrain only (no asset compile, manifest untouched)
+//   ... assets -- --only prop.a,prop.b           those assets only, merged into the existing manifest
 //
 // Output is deterministic, so --check can run in CI next to `make check-gen`.
 import { mkdirSync, readFileSync, readdirSync, writeFileSync, existsSync } from "node:fs";
@@ -21,6 +23,8 @@ const repo = fileURLToPath(new URL("../../../../../", import.meta.url));
 const sourceRoot = join(repo, "assets/source");
 const runtimeRoot = join(repo, "assets/runtime");
 const check = process.argv.includes("--check");
+const only = process.argv.includes("--only") ? process.argv[process.argv.indexOf("--only") + 1] : undefined;
+const onlyIds = only && only !== "terrain" ? new Set(only.split(",")) : undefined;
 
 function walk(dir: string, suffix: string): string[] {
   const out: string[] = [];
@@ -38,7 +42,9 @@ const text = (s: string) => new TextEncoder().encode(s);
 
 const definitions: AssetManifest["assets"] = [];
 const rows: string[] = [];
-for (const file of walk(sourceRoot, ".asset.ts")) {
+const assetFiles = only === "terrain" ? [] : walk(sourceRoot, ".asset.ts").filter((f) => !onlyIds || onlyIds.has(f.slice(f.lastIndexOf("/") + 1, -".asset.ts".length)));
+if (onlyIds && assetFiles.length !== onlyIds.size) throw new Error(`--only: no source for ${[...onlyIds].filter((id) => !assetFiles.some((f) => f.endsWith(`/${id}.asset.ts`))).join(", ")}`);
+for (const file of assetFiles) {
   const mod = (await import(pathToFileURL(file).href)) as { default: AssetSource };
   const src = mod.default;
   const sourcePath = relative(repo, file).split("\\").join("/");
@@ -52,6 +58,11 @@ for (const file of walk(sourceRoot, ".asset.ts")) {
     `${src.assetId.padEnd(28)} ${`${d.x}x${d.y}x${d.z}`.padEnd(12)} ${String(compiled.stats.voxels).padStart(7)} vox ${String(compiled.stats.triangles).padStart(6)} tri ${String(compiled.glb.byteLength).padStart(7)} B ${(performance.now() - t0).toFixed(0).padStart(4)} ms`,
   );
 }
+if (onlyIds) {
+  // Keep every other entry of the committed manifest as it is.
+  const current = JSON.parse(readFileSync(join(runtimeRoot, "manifest.json"), "utf8")) as AssetManifest;
+  definitions.push(...current.assets.filter((a) => !onlyIds.has(a.assetId)));
+}
 definitions.sort((a, b) => (a.assetId < b.assetId ? -1 : 1));
 const manifest = parse("AssetManifest", {
   manifestVersion: MANIFEST_VERSION,
@@ -59,9 +70,9 @@ const manifest = parse("AssetManifest", {
   paletteId: islandPalette.id,
   assets: definitions,
 });
-emit("assets/runtime/manifest.json", text(`${JSON.stringify(manifest, null, 2)}\n`));
+if (only !== "terrain") emit("assets/runtime/manifest.json", text(`${JSON.stringify(manifest, null, 2)}\n`));
 
-for (const file of walk(sourceRoot, ".terrain.ts")) {
+for (const file of onlyIds ? [] : walk(sourceRoot, ".terrain.ts")) {
   const mod = (await import(pathToFileURL(file).href)) as { default: TerrainSource };
   const terrain = mod.default.build();
   validateTerrain(terrain);

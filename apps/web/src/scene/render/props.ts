@@ -66,7 +66,7 @@ export async function buildProps(t: TerrainData, lib: AssetLibrary, ramps: Map<n
       });
       const base = list.map((p) => {
         q.setFromAxisAngle(up, (p.rotation * Math.PI) / 2);
-        return new Matrix4().compose(new Vector3(p.x, heightAt(t, p.x, p.z, ramps), p.z), q, one);
+        return new Matrix4().compose(new Vector3(p.x, p.y ?? heightAt(t, p.x, p.z, ramps), p.z), q, one);
       });
       total += base.length;
       if (lit || tpl.placeholder) {
