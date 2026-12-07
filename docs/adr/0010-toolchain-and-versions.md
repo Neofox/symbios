@@ -47,7 +47,7 @@
 - One `mise install` gives every contributor and CI the same toolchain. CI uses `jdx/mise-action` to read `mise.toml`.
 - Upgrades are explicit commits to `mise.toml`, `go.mod` and `pnpm-lock.yaml`, and `make ci` gates them.
 
-## Open
+## Decided 2026-12-07 (Wave 0 review)
 
-- React, Three.js and React Three Fiber versions, and WebGL2 vs WebGPU, for `apps/web`. The 3D lead decides these in Wave 0B. Wave 0A deliberately ships `apps/web` as a protocol client only.
-- The CI action versions (`actions/checkout@v4`, `jdx/mise-action@v2`) and the `postgres:18.7` image were written but not exercised. CI has not run.
+- The Wave 0B viewer uses Three.js 0.187.0 directly with WebGL2 and Vite 8.4.1. UI framework choices for the later observer panels remain with Wave 1E.
+- GitHub Actions exercised the pinned toolchain and PostgreSQL 18.7 service on the approved viewer commit. [CI run](https://github.com/Neofox/symbios/actions/runs/47834770866)

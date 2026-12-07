@@ -2,7 +2,7 @@
 
 `contracts/v1/` is the single source of truth for every message that crosses a process or language boundary. Nobody writes DTOs by hand. Go and TypeScript bindings, schema copies and typed fixtures are generated from these files by `tools/contractgen`. CI fails when generated output drifts (`make check-gen`).
 
-Status: **`1.0.0-draft.1`**. The contracts are a draft until the Wave 0 cross-review (foundation + 3D lead) freezes v1. Until then, breaking changes are allowed but must go through the change process below.
+Foundation and the 3D lead froze **`1.0.0`** at the Wave 0 review on 2026-12-07. The island seed references asset catalog `1.0.0`. The reviewed spatial conventions and catalog fields are recorded in [ADR 0003](../docs/adr/0003-coordinates-units-time-ids.md).
 
 ## Layout
 
@@ -51,10 +51,11 @@ See ADR 0003 for the rationale.
 
 - **Exact version match.** Runtime, mind and observer must speak the same `ProtocolVersion`. A mismatch is rejected (`incompatible_version`) rather than negotiated. Deploys are lockstep: one repository, one version.
 - **Closed schemas** mean adding a field is a breaking change for older readers. Bump the version for any change that alters accepted instances.
-- After the v1 freeze, follow semver:
+- Changes to the frozen contracts follow semver:
   - additive changes need a minor bump and must reach every reader before any writer sends the new field;
   - removals, renames and tightening need a major bump, a `contracts/v2/` directory, and a migration plan for stored events and checkpoints.
-- Durable data (events, checkpoints, ledger rows) records the version it was written with. Wave 1B owns the upgrade path.
+- Deploy the runtime, mind and observer from the same release. The observer checks both the stream handshake and the protocol version in each HTTP or stream snapshot. An open pre-release viewer must be reloaded when its runtime upgrades.
+- Durable events, checkpoints and ledger records must identify their stored format. The Wave 0 runtime keeps world events in memory. This release requires no migration of the PostgreSQL budget ledger and retains binary checkpoint format 1. Wave 1B owns the on-disk versioning and upgrade path for durable world history.
 
 ## Change process
 

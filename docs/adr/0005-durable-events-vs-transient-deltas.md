@@ -72,3 +72,9 @@ The Go test `tests/contracts/invariants_test.go` checks that producer-side fixtu
 
 - WebSocket library for 1D: proposed `github.com/coder/websocket`, not yet added.
 - Delta coalescing rate and the heartbeat interval: to be benchmarked in 1D against the renderer's interpolation buffer.
+
+## Decided 2026-12-07 (Wave 0 review)
+
+- An observer must check the protocol version in each snapshot as well as in the handshake. An incompatible snapshot is fatal on both the stream and HTTP paths.
+- A new epoch normally preserves durable history. If its first accepted snapshot advertises a lower event cursor than the previous log had already advertised, adopt the snapshot as a fresh baseline and discard old events and pending requests. Sequence numbers may already have been reused by the time an HTTP backfill returns. Within one epoch a delayed snapshot leaves the durable cursor intact.
+- A 409 from event backfill clears the incompatible history and requests a snapshot with reason `history_conflict`. A transient backfill failure keeps the delivered cursor and uses `manual` if a snapshot is needed for recovery.

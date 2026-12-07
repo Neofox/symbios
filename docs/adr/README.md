@@ -4,7 +4,7 @@
 | - | - | - |
 | [0001](0001-topology-and-language-split.md) | Three processes: Go runtime is the sole authority, TS mind proposes, browser observes | Accepted (Wave 0A) |
 | [0002](0002-contracts-and-codegen.md) | JSON Schema subset + in-repo generator for Go/TS bindings and typed fixtures | Accepted (Wave 0A) |
-| [0003](0003-coordinates-units-time-ids.md) | Meters, right-handed +Y up, yaw/quarter turns, integer time and money, prefixed IDs; voxel grid draft | Accepted; spatial values **draft** pending Wave 0 review |
+| [0003](0003-coordinates-units-time-ids.md) | Coordinate system, units, prefixed IDs, island grid, GLB pivot and footprint rotation | Accepted at the v1.0.0 freeze |
 | [0004](0004-action-lifecycle-and-determinism.md) | Command lifecycle, idempotency, fixed step, seeded PCG, same-binary determinism | Accepted (Wave 0A) |
 | [0005](0005-durable-events-vs-transient-deltas.md) | `epoch` / `revision` / `seq`: transient deltas vs durable events, commit ordering, resync | Accepted (Wave 0A); stream transport lands in 1D |
 | [0006](0006-cognition-boundary-openai-adapter.md) | MindProvider boundary, OpenAI Responses adapter, strict outputs, attempt accounting | Accepted (Wave 0A) |

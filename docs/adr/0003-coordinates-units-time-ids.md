@@ -1,6 +1,6 @@
-# ADR 0003: Coordinates, units, time, IDs and the voxel grid (draft)
+# ADR 0003: Coordinates, units, time, IDs and the voxel grid
 
-**Status:** Accepted for units, time and IDs. The Wave 0B P7 decision sets the island grid extent and construction bounds. The protocol and the spatial items listed under “Open” remain in draft.
+**Status:** Accepted for protocol 1.0.0 at the Wave 0 review.
 
 ## Decision
 
@@ -26,7 +26,7 @@
 
 The P7 migration adds 96 to each original cell anchor on both axes to preserve its world position. The cabin now occupies cells (116,136)–(119,140) and its pivot is (−10, 1, 10.5) m. The shared terrain input for checking buildability in the simulation is tracked by proposal P1.
 
-The `AssetManifest` contract (`asset-manifest.schema.json`, fixture `draft-island.json`) is also *draft*. The manifest carries `manifestVersion`, `voxelSizeMeters`, `paletteId` and a list of assets. Each asset carries:
+The `AssetManifest` contract carries `manifestVersion`, `voxelSizeMeters`, `paletteId` and a list of assets. The [island fixture](../../contracts/v1/fixtures/valid/AssetManifest/island.json) includes the shipped creature and cabin. Each asset carries:
 
 - a version and category;
 - the source format and runtime `.glb` path;
@@ -34,8 +34,6 @@ The `AssetManifest` contract (`asset-manifest.schema.json`, fixture `draft-islan
 - animation clips (`name`, `loop`, `durationMillis`; mapping clips to activities is a renderer concern);
 - attachment points;
 - license and provenance.
-
-The 3D lead owns its final shape in Wave 0B.
 
 ### Time
 
@@ -71,8 +69,8 @@ IDs are lowercase, prefixed and opaque (`common.schema.json` holds the exact pat
 - Art and simulation share one table of grid numbers (`SpatialRules`). Changing one value is a contract change that both leads review.
 - Nothing depends on float equality of positions. Grid placement is checked on integer cells.
 
-## Open (Wave 0 review with the 3D lead)
+## Decided 2026-12-07 (Wave 0 review)
 
-- Confirm the voxel size (1/16 m), the height step and the 1 m cell against the art slice.
-- Confirm the asset pivot and forward axis conventions in the GLB export pipeline.
-- Settle whether creatures need pitch, for example on stairs. It is cosmetic, so the proposal is renderer-only.
+- Foundation and the 3D lead confirmed the island grid values above against the shipped 256 × 256 island. GLBs use a bottom-centre pivot and face +Z at zero yaw. Grid assets rotate in quarter turns around the centre of the rotated footprint. The renderer owns cosmetic pitch on slopes and stairs.
+- The island declares which catalog it needs. The asset build checks this against the catalog version defined by the pipeline. Both versions are `1.0.0` at the freeze.
+- `blocksNavigation` covers the whole footprint in v1. Before implementing navigation, 1A and the 3D lead must agree on a shared terrain input, which props block movement, and how to enter and rotate a multi-cell building. Variant, lighting and cutaway hints stay in GLB metadata. See the [proposal decisions](../../assets/proposals/contract-proposals.md).

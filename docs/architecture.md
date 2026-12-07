@@ -306,7 +306,7 @@ Open decisions for the bootstrap review: exact stable renderer/library versions;
 
 This appendix records how Wave 0A made the specification above concrete, and where it deviates. The ADRs in `docs/adr/` hold the rationale. Where this appendix and the text above disagree, this appendix reflects the code. Changes to either go through an ADR.
 
-**Execution note:** §10 assigns Wave 0A to Fable 5.2. This foundation was produced in Claude Code by **Opus 5.5**. Spatial and asset contracts were drafted during Wave 0A. The Wave 0B P7 decision set the island grid and construction bounds recorded in ADR 0003. The v1 protocol remains in draft.
+**Execution note:** §10 assigns Wave 0A to Fable 5.2. This foundation was produced in Claude Code by **Opus 5.5**. The Wave 0 review froze protocol 1.0.0, including the island grid and asset conventions. [ADR 0003](adr/0003-coordinates-units-time-ids.md)
 
 ## A.1 Repository layout as built
 
@@ -321,9 +321,9 @@ The §9 layout is kept, with these additions and changes:
 | `internal/budget/` | Credit-aware usage ledger (ADR 0007). A new package, not in §9. |
 | `config/pricing.example.json` | Synthetic, unverified price table. The real `config/pricing.json` is gitignored operator config. |
 | `scripts/smoke.sh`, `tools/smokecheck/`, `apps/web/scripts/smoke-check.ts` | The executable smoke test. |
-| `apps/web/` | **Protocol client only** in 0A. React, Three.js and R3F versions and WebGL2 vs WebGPU are chosen by the 3D lead in 0B. |
+| `apps/web/` | Observer protocol client in Wave 0A. Wave 0B added the Three.js WebGL2 renderer and voxel asset pipeline. |
 
-Not created yet: `assets/` and `apps/web/src/scene/` (0B), `firmware/` (1F), `tests/integration/` (Wave 2).
+Wave 0B added `assets/` and `apps/web/src/scene/`. Firmware belongs to Wave 1F and full-stack integration tests to Wave 2.
 
 ## A.2 Contracts
 
@@ -334,10 +334,10 @@ Not created yet: `assets/` and `apps/web/src/scene/` (0B), `firmware/` (1F), `te
   - `EventPage` (event backfill);
   - `DecisionResult` (`DecisionProposal` | `DecisionFailure`);
   - `DecisionDraft` (the strict Structured Outputs form);
-  - `AssetManifest` (draft);
+  - `AssetManifest`;
   - `BudgetStatus`;
   - `Environment` and related telemetry types.
-- Version `1.0.0-draft.1`. Exact-match compatibility until the v1 freeze (contracts/README.md).
+- The runtime, mind and observer use exact-match protocol version `1.0.0`. [Compatibility policy](../contracts/README.md#compatibility-policy)
 - **Cursor model (ADR 0005):**
   - `epoch` is the process instance;
   - `revision` is the transient projection version, valid within an epoch;
@@ -382,8 +382,7 @@ Not created yet: `assets/` and `apps/web/src/scene/` (0B), `firmware/` (1F), `te
 
 | Decision | Owner | ADR |
 | - | - | - |
-| Voxel size, height step, GLB pivot and forward conventions, `AssetManifest` shape | 3D lead + foundation (Wave 0 review) | 0003 |
-| Renderer stack versions; WebGL2 vs WebGPU/TSL | 3D lead (0B) | 0010 |
+| Shared terrain input, prop collision and indoor navigation before implementing pathfinding | 1A + 3D lead | [Wave 0 decisions P1–P3](../assets/proposals/contract-proposals.md) |
 | ~~Models and efforts~~: **decided**: Terra 6.2 `low` (deliberation), Sol 6.2 `high` (reflection); Terra API ID to confirm | Jérôme | 0006 |
 | Output caps per mode; verified prices; credit reset date and time zone; final thresholds; per-mode budget share | Jérôme (operator) + 1D | 0006, 0007 |
 | Tokenizer-based input estimate vs byte bound | 1C/1D | 0006 |
