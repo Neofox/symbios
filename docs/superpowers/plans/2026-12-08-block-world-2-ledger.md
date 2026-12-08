@@ -33,3 +33,5 @@ Task 2 review closed. The 32 MiB rejection test pads a valid export. Restore rej
 Task 2: complete (commits ad06217..82f7f7c, tests: make test; make smoke; pnpm --filter @symbios/web run assets:check → passed; 59 runtime files match)
 
 Task 3 review corrected CellAt rounding points below the volume into layer zero. The island component has 120,339 reachable feet cells. `go test ./internal/world/ -bench 'Island|Route|Navigation' -run XXX -benchmem` on Apple M2 Pro measured index build 37.398 ms/op, spawn to oak 0.101 ms/op, exhaustive search 6.023 ms/op, and navigation snapshot 0.026 ms/op at 89,152 B/op. All bounds passed.
+
+Task 3: complete (commits 50f34d9..4770253, tests: go test ./internal/world/ -run 'Standable|Step|Route|Occupancy|Snaps|Index|Island'; make test; pnpm --filter @symbios/web run assets:check → passed)
