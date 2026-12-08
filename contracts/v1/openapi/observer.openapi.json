@@ -265,6 +265,76 @@
           }
         }
       }
+    },
+    "/v1/worlds/{worldId}/blocks": {
+      "x-symbios-planned": "plan 2 serves it",
+      "get": {
+        "operationId": "getBlockWorld",
+        "summary": "Block volume download: run-encoded chunks, water bodies and static props",
+        "parameters": [
+          {
+            "name": "worldId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "../common.schema.json#/$defs/WorldId"
+            }
+          },
+          {
+            "name": "chunks",
+            "in": "query",
+            "required": false,
+            "description": "Comma-separated chunk indices to return. Absent means every chunk.",
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9]+(,[0-9]+){0,511}$"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The block world",
+            "headers": {
+              "Content-Encoding": {
+                "description": "Always gzip.",
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "gzip"
+                  ]
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../block-world.schema.json"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Unknown world",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../api-error.schema.json"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Chunk list does not fit the volume, or the world has no block volume",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../api-error.schema.json"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {

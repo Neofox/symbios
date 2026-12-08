@@ -81,6 +81,12 @@
         "z": { "type": "integer", "minimum": 1, "maximum": 4096 }
       }
     },
+    "BlockMaterialSlug": {
+      "title": "BlockMaterialSlug",
+      "description": "Name of a block material: a lowercase letter, then lowercase letters, digits and underscores.",
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9_]{0,31}$"
+    },
     "BlockMaterial": {
       "title": "BlockMaterial",
       "description": "One entry of the material table. Only ground and building materials may be diggable or placeable; a diggable material needs digMillis and yields.",
@@ -88,7 +94,7 @@
       "additionalProperties": false,
       "required": ["slug", "category", "diggable", "placeable", "wettable"],
       "properties": {
-        "slug": { "type": "string", "pattern": "^[a-z][a-z0-9_]{0,31}$" },
+        "slug": { "$ref": "#/$defs/BlockMaterialSlug" },
         "category": { "$ref": "#/$defs/BlockCategory" },
         "diggable": { "type": "boolean" },
         "digMillis": { "$ref": "common.schema.json#/$defs/DurationMillis" },

@@ -26,7 +26,7 @@ func ValidateRules(r contracts.BlockRules) error {
 	if first := r.Materials[0]; first.Slug != "air" || first.Category != contracts.BlockCategoryAir {
 		return fmt.Errorf("blocks: material 0 must be air (slug %q, category %q)", first.Slug, first.Category)
 	}
-	seen := make(map[string]int, len(r.Materials))
+	seen := make(map[contracts.BlockMaterialSlug]int, len(r.Materials))
 	bedrock := 0
 	for i, m := range r.Materials {
 		if j, dup := seen[m.Slug]; dup {

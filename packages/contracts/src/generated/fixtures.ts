@@ -318,6 +318,94 @@ export const AssetManifestFixtures: Readonly<Record<string, T.AssetManifest>> = 
   },
 };
 
+export const BlockWorldFixtures: Readonly<Record<string, T.BlockWorld>> = {
+  "tiny": {
+    "format": 1,
+    "worldId": "wld_tiny",
+    "eventCursor": 42,
+    "volume": {
+      "origin": {
+        "x": -8,
+        "y": -8,
+        "z": -8
+      },
+      "blockMeters": 0.5,
+      "size": {
+        "x": 32,
+        "y": 16,
+        "z": 32
+      },
+      "chunkSize": 16
+    },
+    "materials": [
+      "air",
+      "bedrock",
+      "stone"
+    ],
+    "chunks": [
+      {
+        "i": 0,
+        "revision": 0,
+        "fingerprint": "0000000000000000",
+        "data": "AQAAAQIAAAMAAAAM"
+      },
+      {
+        "i": 1,
+        "revision": 0,
+        "fingerprint": "0000000000000000",
+        "data": "AQAAAQIAAAMAAAAM"
+      },
+      {
+        "i": 2,
+        "revision": 0,
+        "fingerprint": "0000000000000000",
+        "data": "AQAAAQIAAAMAAAAM"
+      },
+      {
+        "i": 3,
+        "revision": 0,
+        "fingerprint": "0000000000000000",
+        "data": "AQAAAQIAAAMAAAAM"
+      }
+    ],
+    "water": [
+      {
+        "id": "wb_sea",
+        "kind": "sea",
+        "levelMm": 375,
+        "falls": []
+      },
+      {
+        "id": "wb_pool",
+        "kind": "pool",
+        "levelMm": -6000,
+        "volumeLiters": 1000,
+        "falls": [
+          {
+            "at": {
+              "x": 10,
+              "y": 3,
+              "z": 10
+            },
+            "to": "wb_sea"
+          }
+        ]
+      }
+    ],
+    "props": [
+      {
+        "assetId": "tree.oak",
+        "x": 0,
+        "y": -6.5,
+        "z": 0,
+        "rotation": 1
+      }
+    ],
+    "scatterSeed": 12345,
+    "fingerprint": "0000000000000000"
+  },
+};
+
 export const BudgetStatusFixtures: Readonly<Record<string, T.BudgetStatus>> = {
   "mid-period": {
     "periodStartUnixMillis": 1796083200000,
@@ -2547,6 +2635,7 @@ export const validFixtures = {
   ActionOutcome: ActionOutcomeFixtures,
   ApiError: ApiErrorFixtures,
   AssetManifest: AssetManifestFixtures,
+  BlockWorld: BlockWorldFixtures,
   BudgetStatus: BudgetStatusFixtures,
   CapabilityDefinition: CapabilityDefinitionFixtures,
   ClientMessage: ClientMessageFixtures,

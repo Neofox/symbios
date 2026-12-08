@@ -30,7 +30,7 @@ func TestIslandRulesAreValid(t *testing.T) {
 func TestRulesRejectEachBrokenInvariant(t *testing.T) {
 	index := func(r contracts.BlockRules, slug string) int {
 		for i, m := range r.Materials {
-			if m.Slug == slug {
+			if string(m.Slug) == slug {
 				return i
 			}
 		}

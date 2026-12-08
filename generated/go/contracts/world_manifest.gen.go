@@ -57,16 +57,20 @@ type BlockExtent struct {
 // SchemaName returns the contract name used for validation.
 func (BlockExtent) SchemaName() string { return "BlockExtent" }
 
+// BlockMaterialSlug: Name of a block material: a lowercase letter, then
+// lowercase letters, digits and underscores.
+type BlockMaterialSlug string
+
 // BlockMaterial: One entry of the material table. Only ground and building
 // materials may be diggable or placeable; a diggable material needs digMillis
 // and yields.
 type BlockMaterial struct {
-	Slug      string          `json:"slug"`
-	Category  BlockCategory   `json:"category"`
-	Diggable  bool            `json:"diggable"`
-	DigMillis *DurationMillis `json:"digMillis,omitzero"`
-	Yields    *Slug           `json:"yields,omitzero"`
-	Placeable bool            `json:"placeable"`
+	Slug      BlockMaterialSlug `json:"slug"`
+	Category  BlockCategory     `json:"category"`
+	Diggable  bool              `json:"diggable"`
+	DigMillis *DurationMillis   `json:"digMillis,omitzero"`
+	Yields    *Slug             `json:"yields,omitzero"`
+	Placeable bool              `json:"placeable"`
 	// Wettable: Whether this material becomes wet when 6-adjacent to water.
 	Wettable bool `json:"wettable"`
 }

@@ -1,0 +1,101 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://symbios.invalid/contracts/v1/block-world.schema.json",
+  "title": "BlockWorld",
+  "description": "Response of GET /v1/worlds/{worldId}/blocks: the block volume as run-encoded chunks, water bodies and static props (ADR 0012). Chunks are ascending by index and unique. A chunk may be omitted only when it is all air, dry and at revision 0.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["format", "worldId", "eventCursor", "volume", "materials", "chunks", "water", "props", "scatterSeed", "fingerprint"],
+  "properties": {
+    "format": { "type": "integer", "minimum": 1, "maximum": 1, "description": "Download format. Always 1." },
+    "worldId": { "$ref": "common.schema.json#/$defs/WorldId" },
+    "epoch": { "$ref": "common.schema.json#/$defs/Epoch", "description": "Runtime epoch of the live download. Absent in the starting-world export." },
+    "eventCursor": { "$ref": "common.schema.json#/$defs/EventCursor", "description": "Last committed event reflected in this download." },
+    "volume": { "$ref": "world-manifest.schema.json#/$defs/BlockVolumeSpec" },
+    "materials": {
+      "type": "array",
+      "minItems": 2,
+      "maxItems": 256,
+      "description": "The material table. A material's index is its position; index 0 is air.",
+      "items": { "$ref": "world-manifest.schema.json#/$defs/BlockMaterialSlug" }
+    },
+    "chunks": { "type": "array", "maxItems": 5120, "items": { "$ref": "#/$defs/BlockChunk" } },
+    "water": { "type": "array", "maxItems": 256, "items": { "$ref": "#/$defs/WaterBody" } },
+    "props": { "type": "array", "maxItems": 8192, "items": { "$ref": "#/$defs/StaticProp" } },
+    "scatterSeed": { "type": "integer", "minimum": 0, "maximum": 2147483647 },
+    "fingerprint": { "type": "string", "pattern": "^[0-9a-f]{16}$", "description": "World fingerprint (ADR 0012)." }
+  },
+  "$defs": {
+    "BlockChunk": {
+      "title": "BlockChunk",
+      "description": "One 16-cubed chunk. data and wet are run-encoded base64 (ADR 0012). wet is absent when the chunk is dry.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["i", "revision", "fingerprint", "data"],
+      "properties": {
+        "i": { "type": "integer", "minimum": 0, "maximum": 1048575, "description": "Chunk index cx + (sizeX/chunkSize)*(cz + (sizeZ/chunkSize)*cy). Its range against the volume is checked by the codec." },
+        "revision": { "$ref": "common.schema.json#/$defs/EventCursor" },
+        "fingerprint": { "type": "string", "pattern": "^[0-9a-f]{16}$" },
+        "data": { "type": "string", "maxLength": 21848 },
+        "wet": { "type": "string", "maxLength": 21848 }
+      }
+    },
+    "WaterBodyKind": {
+      "title": "WaterBodyKind",
+      "type": "string",
+      "enum": ["sea", "spring", "pool"]
+    },
+    "WaterBody": {
+      "title": "WaterBody",
+      "description": "A flat water surface at levelMm. volumeLiters is absent for an infinite body. falls are in canonical order: by volume cell index of at, then by UTF-8 bytes of to.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "kind", "levelMm", "falls"],
+      "properties": {
+        "id": { "type": "string", "pattern": "^wb_[a-z0-9_]{1,40}$" },
+        "kind": { "$ref": "#/$defs/WaterBodyKind" },
+        "levelMm": { "type": "integer", "minimum": -8000, "maximum": 32000, "description": "World y of the surface in millimetres." },
+        "volumeLiters": { "type": "integer", "minimum": 0, "maximum": 1099511627776 },
+        "inflowLitersPerTick": { "type": "integer", "minimum": 0, "maximum": 100000 },
+        "falls": { "type": "array", "maxItems": 256, "items": { "$ref": "#/$defs/WaterFall" } }
+      }
+    },
+    "WaterFall": {
+      "title": "WaterFall",
+      "description": "A waterfall lip at block at, pouring into the body named by to.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["at", "to"],
+      "properties": {
+        "at": { "$ref": "#/$defs/BlockPos" },
+        "to": { "type": "string", "pattern": "^wb_[a-z0-9_]{1,40}$" }
+      }
+    },
+    "BlockPos": {
+      "title": "BlockPos",
+      "description": "Block coordinates inside the volume.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["x", "y", "z"],
+      "properties": {
+        "x": { "type": "integer", "minimum": 0, "maximum": 4095 },
+        "y": { "type": "integer", "minimum": 0, "maximum": 4095 },
+        "z": { "type": "integer", "minimum": 0, "maximum": 4095 }
+      }
+    },
+    "StaticProp": {
+      "title": "StaticProp",
+      "description": "A fixed decorative asset placed at a world position.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["assetId", "x", "y", "z", "rotation"],
+      "properties": {
+        "assetId": { "$ref": "common.schema.json#/$defs/Slug" },
+        "x": { "$ref": "common.schema.json#/$defs/Meters" },
+        "y": { "$ref": "common.schema.json#/$defs/Meters" },
+        "z": { "$ref": "common.schema.json#/$defs/Meters" },
+        "rotation": { "$ref": "common.schema.json#/$defs/QuarterTurns" }
+      }
+    }
+  }
+}

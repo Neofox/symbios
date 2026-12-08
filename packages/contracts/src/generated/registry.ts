@@ -42,6 +42,13 @@ export const schemaLocations = {
   AttachmentPoint: "https://symbios.invalid/contracts/v1/asset-manifest.schema.json#/$defs/AttachmentPoint",
   AssetProvenance: "https://symbios.invalid/contracts/v1/asset-manifest.schema.json#/$defs/AssetProvenance",
   AssetDefinition: "https://symbios.invalid/contracts/v1/asset-manifest.schema.json#/$defs/AssetDefinition",
+  BlockWorld: "https://symbios.invalid/contracts/v1/block-world.schema.json",
+  BlockChunk: "https://symbios.invalid/contracts/v1/block-world.schema.json#/$defs/BlockChunk",
+  WaterBodyKind: "https://symbios.invalid/contracts/v1/block-world.schema.json#/$defs/WaterBodyKind",
+  WaterBody: "https://symbios.invalid/contracts/v1/block-world.schema.json#/$defs/WaterBody",
+  WaterFall: "https://symbios.invalid/contracts/v1/block-world.schema.json#/$defs/WaterFall",
+  BlockPos: "https://symbios.invalid/contracts/v1/block-world.schema.json#/$defs/BlockPos",
+  StaticProp: "https://symbios.invalid/contracts/v1/block-world.schema.json#/$defs/StaticProp",
   BudgetStatus: "https://symbios.invalid/contracts/v1/budget-status.schema.json",
   ModelSpend: "https://symbios.invalid/contracts/v1/budget-status.schema.json#/$defs/ModelSpend",
   CapabilityDefinition: "https://symbios.invalid/contracts/v1/capability-definition.schema.json",
@@ -205,6 +212,7 @@ export const schemaLocations = {
   BlockRules: "https://symbios.invalid/contracts/v1/world-manifest.schema.json#/$defs/BlockRules",
   BlockVolumeSpec: "https://symbios.invalid/contracts/v1/world-manifest.schema.json#/$defs/BlockVolumeSpec",
   BlockExtent: "https://symbios.invalid/contracts/v1/world-manifest.schema.json#/$defs/BlockExtent",
+  BlockMaterialSlug: "https://symbios.invalid/contracts/v1/world-manifest.schema.json#/$defs/BlockMaterialSlug",
   BlockMaterial: "https://symbios.invalid/contracts/v1/world-manifest.schema.json#/$defs/BlockMaterial",
   BlockCategory: "https://symbios.invalid/contracts/v1/world-manifest.schema.json#/$defs/BlockCategory",
   ClockRules: "https://symbios.invalid/contracts/v1/world-manifest.schema.json#/$defs/ClockRules",
@@ -263,6 +271,13 @@ export interface ContractTypes {
   AttachmentPoint: T.AttachmentPoint;
   AssetProvenance: T.AssetProvenance;
   AssetDefinition: T.AssetDefinition;
+  BlockWorld: T.BlockWorld;
+  BlockChunk: T.BlockChunk;
+  WaterBodyKind: T.WaterBodyKind;
+  WaterBody: T.WaterBody;
+  WaterFall: T.WaterFall;
+  BlockPos: T.BlockPos;
+  StaticProp: T.StaticProp;
   BudgetStatus: T.BudgetStatus;
   ModelSpend: T.ModelSpend;
   CapabilityDefinition: T.CapabilityDefinition;
@@ -426,6 +441,7 @@ export interface ContractTypes {
   BlockRules: T.BlockRules;
   BlockVolumeSpec: T.BlockVolumeSpec;
   BlockExtent: T.BlockExtent;
+  BlockMaterialSlug: T.BlockMaterialSlug;
   BlockMaterial: T.BlockMaterial;
   BlockCategory: T.BlockCategory;
   ClockRules: T.ClockRules;

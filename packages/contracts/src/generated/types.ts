@@ -291,6 +291,87 @@ export interface AssetDefinition {
   provenance: AssetProvenance;
 }
 
+// ---- block-world.schema.json ----
+
+/**
+ * Response of GET /v1/worlds/{worldId}/blocks: the block volume as run-encoded chunks, water
+ * bodies and static props (ADR 0012). Chunks are ascending by index and unique. A chunk may
+ * be omitted only when it is all air, dry and at revision 0.
+ */
+export interface BlockWorld {
+  /** Download format. Always 1. */
+  format: number;
+  worldId: WorldId;
+  /** Runtime epoch of the live download. Absent in the starting-world export. */
+  epoch?: Epoch;
+  /** Last committed event reflected in this download. */
+  eventCursor: EventCursor;
+  volume: BlockVolumeSpec;
+  /** The material table. A material's index is its position; index 0 is air. */
+  materials: BlockMaterialSlug[];
+  chunks: BlockChunk[];
+  water: WaterBody[];
+  props: StaticProp[];
+  scatterSeed: number;
+  /** World fingerprint (ADR 0012). */
+  fingerprint: string;
+}
+
+/**
+ * One 16-cubed chunk. data and wet are run-encoded base64 (ADR 0012). wet is absent when the
+ * chunk is dry.
+ */
+export interface BlockChunk {
+  /**
+   * Chunk index cx + (sizeX/chunkSize)*(cz + (sizeZ/chunkSize)*cy). Its range against the
+   * volume is checked by the codec.
+   */
+  i: number;
+  revision: EventCursor;
+  fingerprint: string;
+  data: string;
+  wet?: string;
+}
+
+export type WaterBodyKind = "sea" | "spring" | "pool";
+export const WaterBodyKindValues = ["sea", "spring", "pool"] as const satisfies readonly WaterBodyKind[];
+
+/**
+ * A flat water surface at levelMm. volumeLiters is absent for an infinite body. falls are in
+ * canonical order: by volume cell index of at, then by UTF-8 bytes of to.
+ */
+export interface WaterBody {
+  id: string;
+  kind: WaterBodyKind;
+  /** World y of the surface in millimetres. */
+  levelMm: number;
+  volumeLiters?: number;
+  inflowLitersPerTick?: number;
+  falls: WaterFall[];
+}
+
+/** A waterfall lip at block at, pouring into the body named by to. */
+export interface WaterFall {
+  at: BlockPos;
+  to: string;
+}
+
+/** Block coordinates inside the volume. */
+export interface BlockPos {
+  x: number;
+  y: number;
+  z: number;
+}
+
+/** A fixed decorative asset placed at a world position. */
+export interface StaticProp {
+  assetId: Slug;
+  x: Meters;
+  y: Meters;
+  z: Meters;
+  rotation: QuarterTurns;
+}
+
 // ---- budget-status.schema.json ----
 
 /**
@@ -1576,11 +1657,17 @@ export interface BlockExtent {
 }
 
 /**
+ * Name of a block material: a lowercase letter, then lowercase letters, digits and
+ * underscores.
+ */
+export type BlockMaterialSlug = string;
+
+/**
  * One entry of the material table. Only ground and building materials may be diggable or
  * placeable; a diggable material needs digMillis and yields.
  */
 export interface BlockMaterial {
-  slug: string;
+  slug: BlockMaterialSlug;
   category: BlockCategory;
   diggable: boolean;
   digMillis?: DurationMillis;
