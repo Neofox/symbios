@@ -53,9 +53,10 @@ See ADR 0003 for the rationale.
 
 - **Exact version match.** Runtime, mind and observer must speak the same `ProtocolVersion`. A mismatch is rejected (`incompatible_version`) rather than negotiated. Deploys are lockstep: one repository, one version.
 - **Closed schemas** mean adding a field is a breaking change for older readers. Bump the version for any change that alters accepted instances.
-- Changes to the frozen contracts follow semver:
+- Contract changes follow semver, with one pre-release rule ([ADR 0012](../docs/adr/0012-block-world.md)):
   - additive changes need a minor bump and must reach every reader before any writer sends the new field;
-  - removals, renames and tightening need a major bump, a `contracts/v2/` directory, and a migration plan for stored events and checkpoints.
+  - removals, renames and tightening need a major bump;
+  - while the project is pre-release, every change, removals included, is made in place in `contracts/v1`. Each one bumps `VERSION` (minor when additive, major when it removes or tightens). There is no `v2/` directory and no migration of stored data.
 - Deploy the runtime, mind and observer from the same release. The observer checks both the stream handshake and the protocol version in each HTTP or stream snapshot. An open pre-release viewer must be reloaded when its runtime upgrades.
 - Durable events, checkpoints and ledger records must identify their stored format. Format 1 restores a terrain-free state. Terrain-backed checkpoints identify their installed terrain bundle. They use format 2 when there are no active walks, format 3 for active walks, or format 4 when active walks coexist with unscheduled movement commands in the command book. World events currently live in memory. Wave 1B owns durable world history and its upgrade path. See [ADR 0004](../docs/adr/0004-action-lifecycle-and-determinism.md).
 
@@ -66,4 +67,4 @@ See ADR 0003 for the rationale.
 3. The foundation/architecture owner reviews. The 3D lead also reviews any change to spatial, asset or stream contracts.
 4. Record the decision in an ADR when the change affects semantics: units, lifecycle, ordering, security or budget.
 
-Parallel agents never edit `contracts/` directly. They request the change from the foundation owner (see `AGENTS.md`).
+Who may edit `contracts/` is set in `AGENTS.md`. The block world plans edit it in place under [ADR 0012](../docs/adr/0012-block-world.md).

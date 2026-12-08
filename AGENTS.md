@@ -14,6 +14,10 @@ Read this file, `docs/architecture.md`, `docs/adr/` and `contracts/README.md` be
 8. **JS tooling:** use pnpm (pinned in `mise.toml` and `packageManager`), not npm, yarn or bun. TS sources must stay erasable (no enums, no parameter properties) and use `.ts` relative imports.
 9. **Work in a dedicated git worktree per task.** Make focused commits. Do not run two agents on the same paths.
 
+## Block world base (2026-12-08)
+
+The plans of the [block world roadmap](docs/superpowers/plans/2026-12-08-block-world-roadmap.md) are built by one executor, so the ownership table below does not apply to them. Their contract changes are made in place under [ADR 0012](docs/adr/0012-block-world.md). Every other rule here still holds. The design is in the [block world spec](docs/superpowers/specs/2026-12-08-block-world-design.md).
+
 ## Commands
 
 Run once: `mise install && pnpm install --frozen-lockfile`
