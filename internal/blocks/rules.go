@@ -1,0 +1,70 @@
+// Package blocks holds the pure rules of the block volume. It obeys the same
+// import ban as internal/world (see deps_test.go): no clock, randomness, I/O
+// or network.
+package blocks
+
+import (
+	"fmt"
+
+	contracts "symbios/generated/go/contracts"
+)
+
+// ValidateRules checks the cross-field invariants that the schema cannot
+// express. A schema-valid rule set that fails here is still refused.
+//
+//   - Index 0 is air: its slug is "air", its category is air, and no other
+//     material has category air.
+//   - Slugs are unique.
+//   - Exactly one material is bedrock.
+//   - Only ground and building materials may be diggable or placeable.
+//   - A diggable material has digMillis and yields.
+//   - Every volume axis is divisible by chunkSize.
+func ValidateRules(r contracts.BlockRules) error {
+	if len(r.Materials) == 0 {
+		return fmt.Errorf("blocks: no materials")
+	}
+	if first := r.Materials[0]; first.Slug != "air" || first.Category != contracts.BlockCategoryAir {
+		return fmt.Errorf("blocks: material 0 must be air (slug %q, category %q)", first.Slug, first.Category)
+	}
+	seen := make(map[string]int, len(r.Materials))
+	bedrock := 0
+	for i, m := range r.Materials {
+		if j, dup := seen[m.Slug]; dup {
+			return fmt.Errorf("blocks: material %d repeats slug %q of material %d", i, m.Slug, j)
+		}
+		seen[m.Slug] = i
+		switch m.Category {
+		case contracts.BlockCategoryAir:
+			if i != 0 {
+				return fmt.Errorf("blocks: material %d (%q) has category air; only index 0 may", i, m.Slug)
+			}
+		case contracts.BlockCategoryBedrock:
+			bedrock++
+		}
+		editable := m.Category == contracts.BlockCategoryGround || m.Category == contracts.BlockCategoryBuilding
+		if m.Diggable && !editable {
+			return fmt.Errorf("blocks: material %d (%q) is %s and cannot be diggable", i, m.Slug, m.Category)
+		}
+		if m.Placeable && !editable {
+			return fmt.Errorf("blocks: material %d (%q) is %s and cannot be placeable", i, m.Slug, m.Category)
+		}
+		if m.Diggable && m.DigMillis == nil {
+			return fmt.Errorf("blocks: diggable material %d (%q) has no digMillis", i, m.Slug)
+		}
+		if m.Diggable && m.Yields == nil {
+			return fmt.Errorf("blocks: diggable material %d (%q) has no yields", i, m.Slug)
+		}
+	}
+	if bedrock != 1 {
+		return fmt.Errorf("blocks: want exactly one bedrock material, have %d", bedrock)
+	}
+	c := int64(r.Volume.ChunkSize)
+	if c < 1 {
+		return fmt.Errorf("blocks: chunkSize %d", c)
+	}
+	s := r.Volume.Size
+	if s.X%c != 0 || s.Y%c != 0 || s.Z%c != 0 {
+		return fmt.Errorf("blocks: size %dx%dx%d is not divisible by chunkSize %d", s.X, s.Y, s.Z, c)
+	}
+	return nil
+}

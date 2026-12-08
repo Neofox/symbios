@@ -542,7 +542,7 @@ export const DecisionProposalFixtures: Readonly<Record<string, T.DecisionProposa
 export const DecisionRequestFixtures: Readonly<Record<string, T.DecisionRequest>> = {
   "deliberation-with-budget": {
     "requestId": "req_01jf8z6tzz0a1b2c3d4e5f6g7h",
-    "protocolVersion": "1.0.0",
+    "protocolVersion": "1.1.0",
     "worldId": "wld_island",
     "creatureId": "ent_000001",
     "mode": "deliberation",
@@ -804,7 +804,7 @@ export const DecisionRequestFixtures: Readonly<Record<string, T.DecisionRequest>
   },
   "rule-based-no-budget": {
     "requestId": "req_01jf8z6tzz0a1b2c3d4e5f6g7j",
-    "protocolVersion": "1.0.0",
+    "protocolVersion": "1.1.0",
     "worldId": "wld_island",
     "creatureId": "ent_000001",
     "mode": "deliberation",
@@ -1812,7 +1812,7 @@ export const StreamMessageFixtures: Readonly<Record<string, T.StreamMessage>> = 
   },
   "hello": {
     "type": "hello",
-    "protocolVersion": "1.0.0",
+    "protocolVersion": "1.1.0",
     "worldId": "wld_island",
     "epoch": "ep_01jf8yzz7q3m2w4k6t8v0b2n4p",
     "serverUnixMillis": 1796637600000,
@@ -1896,7 +1896,7 @@ export const WorldEventFixtures: Readonly<Record<string, T.WorldEvent>> = {
 
 export const WorldManifestFixtures: Readonly<Record<string, T.WorldManifest>> = {
   "island": {
-    "protocolVersion": "1.0.0",
+    "protocolVersion": "1.1.0",
     "worldId": "wld_island",
     "name": "Genesis Island",
     "seed": 20261207,
@@ -1934,6 +1934,252 @@ export const WorldManifestFixtures: Readonly<Record<string, T.WorldManifest>> = 
       "maxVisibleEntities": 32,
       "maxKnownPlaces": 32,
       "maxRecentEvents": 16
+    },
+    "blocks": {
+      "volume": {
+        "origin": {
+          "x": -128,
+          "y": -8,
+          "z": -128
+        },
+        "blockMeters": 0.5,
+        "size": {
+          "x": 512,
+          "y": 80,
+          "z": 512
+        },
+        "chunkSize": 16
+      },
+      "materials": [
+        {
+          "slug": "air",
+          "category": "air",
+          "diggable": false,
+          "placeable": false,
+          "wettable": false
+        },
+        {
+          "slug": "bedrock",
+          "category": "bedrock",
+          "diggable": false,
+          "placeable": false,
+          "wettable": false
+        },
+        {
+          "slug": "water",
+          "category": "fluid",
+          "diggable": false,
+          "placeable": false,
+          "wettable": false
+        },
+        {
+          "slug": "grass",
+          "category": "ground",
+          "diggable": true,
+          "digMillis": 2000,
+          "yields": "block.dirt",
+          "placeable": false,
+          "wettable": true
+        },
+        {
+          "slug": "meadow_grass",
+          "category": "ground",
+          "diggable": true,
+          "digMillis": 2000,
+          "yields": "block.dirt",
+          "placeable": false,
+          "wettable": true
+        },
+        {
+          "slug": "forest_floor",
+          "category": "ground",
+          "diggable": true,
+          "digMillis": 2000,
+          "yields": "block.dirt",
+          "placeable": false,
+          "wettable": true
+        },
+        {
+          "slug": "autumn_floor",
+          "category": "ground",
+          "diggable": true,
+          "digMillis": 2000,
+          "yields": "block.dirt",
+          "placeable": false,
+          "wettable": true
+        },
+        {
+          "slug": "glade_moss",
+          "category": "ground",
+          "diggable": true,
+          "digMillis": 2000,
+          "yields": "block.dirt",
+          "placeable": false,
+          "wettable": true
+        },
+        {
+          "slug": "marsh",
+          "category": "ground",
+          "diggable": true,
+          "digMillis": 2000,
+          "yields": "block.dirt",
+          "placeable": false,
+          "wettable": true
+        },
+        {
+          "slug": "dirt",
+          "category": "ground",
+          "diggable": true,
+          "digMillis": 2000,
+          "yields": "block.dirt",
+          "placeable": true,
+          "wettable": true
+        },
+        {
+          "slug": "sand",
+          "category": "ground",
+          "diggable": true,
+          "digMillis": 1500,
+          "yields": "block.sand",
+          "placeable": true,
+          "wettable": true
+        },
+        {
+          "slug": "dune_sand",
+          "category": "ground",
+          "diggable": true,
+          "digMillis": 1500,
+          "yields": "block.sand",
+          "placeable": false,
+          "wettable": true
+        },
+        {
+          "slug": "clay",
+          "category": "ground",
+          "diggable": true,
+          "digMillis": 3000,
+          "yields": "block.clay",
+          "placeable": true,
+          "wettable": true
+        },
+        {
+          "slug": "stone",
+          "category": "ground",
+          "diggable": true,
+          "digMillis": 6000,
+          "yields": "block.stone",
+          "placeable": true,
+          "wettable": false
+        },
+        {
+          "slug": "rock",
+          "category": "ground",
+          "diggable": true,
+          "digMillis": 6000,
+          "yields": "block.stone",
+          "placeable": false,
+          "wettable": false
+        },
+        {
+          "slug": "ore",
+          "category": "ground",
+          "diggable": true,
+          "digMillis": 8000,
+          "yields": "block.ore",
+          "placeable": false,
+          "wettable": false
+        },
+        {
+          "slug": "path",
+          "category": "ground",
+          "diggable": true,
+          "digMillis": 2000,
+          "yields": "block.dirt",
+          "placeable": false,
+          "wettable": true
+        },
+        {
+          "slug": "tilled_soil",
+          "category": "ground",
+          "diggable": true,
+          "digMillis": 2000,
+          "yields": "block.dirt",
+          "placeable": false,
+          "wettable": true
+        },
+        {
+          "slug": "pond_bed",
+          "category": "ground",
+          "diggable": true,
+          "digMillis": 2000,
+          "yields": "block.dirt",
+          "placeable": false,
+          "wettable": true
+        },
+        {
+          "slug": "plank",
+          "category": "building",
+          "diggable": true,
+          "digMillis": 2000,
+          "yields": "block.plank",
+          "placeable": true,
+          "wettable": false
+        },
+        {
+          "slug": "log",
+          "category": "building",
+          "diggable": true,
+          "digMillis": 3000,
+          "yields": "block.log",
+          "placeable": true,
+          "wettable": false
+        },
+        {
+          "slug": "cobble",
+          "category": "building",
+          "diggable": true,
+          "digMillis": 4000,
+          "yields": "block.cobble",
+          "placeable": true,
+          "wettable": false
+        },
+        {
+          "slug": "cut_stone",
+          "category": "building",
+          "diggable": true,
+          "digMillis": 5000,
+          "yields": "block.cut_stone",
+          "placeable": true,
+          "wettable": false
+        },
+        {
+          "slug": "brick",
+          "category": "building",
+          "diggable": true,
+          "digMillis": 4000,
+          "yields": "block.brick",
+          "placeable": true,
+          "wettable": false
+        },
+        {
+          "slug": "clay_tile",
+          "category": "building",
+          "diggable": true,
+          "digMillis": 3000,
+          "yields": "block.clay_tile",
+          "placeable": true,
+          "wettable": false
+        },
+        {
+          "slug": "thatch",
+          "category": "building",
+          "diggable": true,
+          "digMillis": 1500,
+          "yields": "block.thatch",
+          "placeable": true,
+          "wettable": false
+        }
+      ]
     },
     "actions": [
       {
@@ -2088,7 +2334,7 @@ export const WorldManifestFixtures: Readonly<Record<string, T.WorldManifest>> = 
 
 export const WorldSnapshotFixtures: Readonly<Record<string, T.WorldSnapshot>> = {
   "island-midmorning": {
-    "protocolVersion": "1.0.0",
+    "protocolVersion": "1.1.0",
     "worldId": "wld_island",
     "epoch": "ep_01jf8yzz7q3m2w4k6t8v0b2n4p",
     "revision": 100,
@@ -2332,7 +2578,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
   "epoch-change": [
     {
       "type": "hello",
-      "protocolVersion": "1.0.0",
+      "protocolVersion": "1.1.0",
       "worldId": "wld_island",
       "epoch": "ep_01jf8yzz7q3m2w4k6t8v0b2n4p",
       "serverUnixMillis": 1796637600000,
@@ -2343,7 +2589,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
     {
       "type": "snapshot",
       "snapshot": {
-        "protocolVersion": "1.0.0",
+        "protocolVersion": "1.1.0",
         "worldId": "wld_island",
         "epoch": "ep_01jf8yzz7q3m2w4k6t8v0b2n4p",
         "revision": 100,
@@ -2583,7 +2829,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
     },
     {
       "type": "hello",
-      "protocolVersion": "1.0.0",
+      "protocolVersion": "1.1.0",
       "worldId": "wld_island",
       "epoch": "ep_01jf9a0b1c2d3e4f5g6h7j8k9m",
       "serverUnixMillis": 1796637600000,
@@ -2628,7 +2874,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
   "island-walk": [
     {
       "type": "hello",
-      "protocolVersion": "1.0.0",
+      "protocolVersion": "1.1.0",
       "worldId": "wld_island",
       "epoch": "ep_01jf8yzz7q3m2w4k6t8v0b2n4p",
       "serverUnixMillis": 1796637600000,
@@ -2639,7 +2885,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
     {
       "type": "snapshot",
       "snapshot": {
-        "protocolVersion": "1.0.0",
+        "protocolVersion": "1.1.0",
         "worldId": "wld_island",
         "epoch": "ep_01jf8yzz7q3m2w4k6t8v0b2n4p",
         "revision": 100,
@@ -3107,7 +3353,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
   "revision-gap": [
     {
       "type": "hello",
-      "protocolVersion": "1.0.0",
+      "protocolVersion": "1.1.0",
       "worldId": "wld_island",
       "epoch": "ep_01jf8yzz7q3m2w4k6t8v0b2n4p",
       "serverUnixMillis": 1796637600000,
@@ -3118,7 +3364,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
     {
       "type": "snapshot",
       "snapshot": {
-        "protocolVersion": "1.0.0",
+        "protocolVersion": "1.1.0",
         "worldId": "wld_island",
         "epoch": "ep_01jf8yzz7q3m2w4k6t8v0b2n4p",
         "revision": 100,

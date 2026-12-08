@@ -1541,11 +1541,57 @@ export interface WorldManifest {
   spatial: SpatialRules;
   placement: PlacementBounds;
   perception: PerceptionRules;
+  blocks: BlockRules;
   actions: ActionDefinition[];
   recipes: Recipe[];
   environmentVariables: EnvironmentVariable[];
   assetManifestVersion: string;
 }
+
+/**
+ * The block volume and its material table. A block's id is its index in materials; index 0
+ * is air.
+ */
+export interface BlockRules {
+  volume: BlockVolumeSpec;
+  materials: BlockMaterial[];
+}
+
+/**
+ * Extent of the block volume. Block (0, 0, 0) has its minimum corner at origin; size must be
+ * divisible by chunkSize on every axis.
+ */
+export interface BlockVolumeSpec {
+  origin: Vec3;
+  blockMeters: number;
+  size: BlockExtent;
+  chunkSize: number;
+}
+
+/** Block counts along each axis. */
+export interface BlockExtent {
+  x: number;
+  y: number;
+  z: number;
+}
+
+/**
+ * One entry of the material table. Only ground and building materials may be diggable or
+ * placeable; a diggable material needs digMillis and yields.
+ */
+export interface BlockMaterial {
+  slug: string;
+  category: BlockCategory;
+  diggable: boolean;
+  digMillis?: DurationMillis;
+  yields?: Slug;
+  placeable: boolean;
+  /** Whether water may stand in a cell beside or over this material. */
+  wettable: boolean;
+}
+
+export type BlockCategory = "air" | "ground" | "building" | "fluid" | "bedrock";
+export const BlockCategoryValues = ["air", "ground", "building", "fluid", "bedrock"] as const satisfies readonly BlockCategory[];
 
 export interface ClockRules {
   /** Fixed authoritative step (default 100 ms = 10 Hz). */

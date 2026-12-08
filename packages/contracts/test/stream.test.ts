@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { streamFixtures } from "../src/generated/fixtures.ts";
+import { CURRENT_PROTOCOL_VERSION } from "../src/generated/registry.ts";
 import type { StreamMessage } from "../src/generated/types.ts";
 import { type StreamAction, StreamTracker } from "../src/stream.ts";
 import { validate } from "../src/validate.ts";
@@ -56,8 +57,8 @@ describe("StreamTracker edge cases", () => {
   const delta = walk[2] as Extract<StreamMessage, { type: "delta" }>;
 
   it("rejects a snapshot from the pre-freeze peer without adopting its cursors", () => {
-    const tracker = new StreamTracker("1.0.0");
-    tracker.accept({ ...hello, protocolVersion: "1.0.0" });
+    const tracker = new StreamTracker(CURRENT_PROTOCOL_VERSION);
+    tracker.accept({ ...hello, protocolVersion: CURRENT_PROTOCOL_VERSION });
     const action = tracker.accept({ ...snapshot, snapshot: { ...snapshot.snapshot, protocolVersion: "1.0.0-draft.1" } });
     expect(action).toMatchObject({ kind: "fatal", error: { code: "incompatible_version" } });
     expect(tracker.revision).toBeUndefined();

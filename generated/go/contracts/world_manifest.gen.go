@@ -15,6 +15,7 @@ type WorldManifest struct {
 	Spatial              SpatialRules          `json:"spatial"`
 	Placement            PlacementBounds       `json:"placement"`
 	Perception           PerceptionRules       `json:"perception"`
+	Blocks               BlockRules            `json:"blocks"`
 	Actions              []ActionDefinition    `json:"actions"`
 	Recipes              []Recipe              `json:"recipes"`
 	EnvironmentVariables []EnvironmentVariable `json:"environmentVariables"`
@@ -23,6 +24,77 @@ type WorldManifest struct {
 
 // SchemaName returns the contract name used for validation.
 func (WorldManifest) SchemaName() string { return "WorldManifest" }
+
+// BlockRules: The block volume and its material table. A block's id is its
+// index in materials; index 0 is air.
+type BlockRules struct {
+	Volume    BlockVolumeSpec `json:"volume"`
+	Materials []BlockMaterial `json:"materials"`
+}
+
+// SchemaName returns the contract name used for validation.
+func (BlockRules) SchemaName() string { return "BlockRules" }
+
+// BlockVolumeSpec: Extent of the block volume. Block (0, 0, 0) has its minimum
+// corner at origin; size must be divisible by chunkSize on every axis.
+type BlockVolumeSpec struct {
+	Origin      Vec3        `json:"origin"`
+	BlockMeters float64     `json:"blockMeters"`
+	Size        BlockExtent `json:"size"`
+	ChunkSize   int64       `json:"chunkSize"`
+}
+
+// SchemaName returns the contract name used for validation.
+func (BlockVolumeSpec) SchemaName() string { return "BlockVolumeSpec" }
+
+// BlockExtent: Block counts along each axis.
+type BlockExtent struct {
+	X int64 `json:"x"`
+	Y int64 `json:"y"`
+	Z int64 `json:"z"`
+}
+
+// SchemaName returns the contract name used for validation.
+func (BlockExtent) SchemaName() string { return "BlockExtent" }
+
+// BlockMaterial: One entry of the material table. Only ground and building
+// materials may be diggable or placeable; a diggable material needs digMillis
+// and yields.
+type BlockMaterial struct {
+	Slug      string          `json:"slug"`
+	Category  BlockCategory   `json:"category"`
+	Diggable  bool            `json:"diggable"`
+	DigMillis *DurationMillis `json:"digMillis,omitzero"`
+	Yields    *Slug           `json:"yields,omitzero"`
+	Placeable bool            `json:"placeable"`
+	// Wettable: Whether water may stand in a cell beside or over this material.
+	Wettable bool `json:"wettable"`
+}
+
+// SchemaName returns the contract name used for validation.
+func (BlockMaterial) SchemaName() string { return "BlockMaterial" }
+
+type BlockCategory string
+
+const (
+	BlockCategoryAir      BlockCategory = "air"
+	BlockCategoryGround   BlockCategory = "ground"
+	BlockCategoryBuilding BlockCategory = "building"
+	BlockCategoryFluid    BlockCategory = "fluid"
+	BlockCategoryBedrock  BlockCategory = "bedrock"
+)
+
+// BlockCategoryValues lists every BlockCategory in schema order.
+var BlockCategoryValues = []BlockCategory{BlockCategoryAir, BlockCategoryGround, BlockCategoryBuilding, BlockCategoryFluid, BlockCategoryBedrock}
+
+// Valid reports whether v is a declared BlockCategory.
+func (v BlockCategory) Valid() bool {
+	switch v {
+	case BlockCategoryAir, BlockCategoryGround, BlockCategoryBuilding, BlockCategoryFluid, BlockCategoryBedrock:
+		return true
+	}
+	return false
+}
 
 type ClockRules struct {
 	// StepMillis: Fixed authoritative step (default 100 ms = 10 Hz).

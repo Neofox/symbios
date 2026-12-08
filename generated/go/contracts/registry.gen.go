@@ -4,7 +4,7 @@
 package contracts
 
 // CurrentProtocolVersion is the contract set version (contracts/v1/VERSION).
-const CurrentProtocolVersion ProtocolVersion = "1.0.0"
+const CurrentProtocolVersion ProtocolVersion = "1.1.0"
 
 // SchemaBaseURI is the $id prefix of the v1 wire protocol.
 const SchemaBaseURI = "https://symbios.invalid/contracts/v1/"
@@ -238,6 +238,11 @@ var schemaLocations = map[string]string{
 	"MindRecordCommittedEvent":      "https://symbios.invalid/contracts/v1/world-event.schema.json#/$defs/MindRecordCommittedEvent",
 	"EnvironmentSourceChangedEvent": "https://symbios.invalid/contracts/v1/world-event.schema.json#/$defs/EnvironmentSourceChangedEvent",
 	"WorldManifest":                 "https://symbios.invalid/contracts/v1/world-manifest.schema.json",
+	"BlockRules":                    "https://symbios.invalid/contracts/v1/world-manifest.schema.json#/$defs/BlockRules",
+	"BlockVolumeSpec":               "https://symbios.invalid/contracts/v1/world-manifest.schema.json#/$defs/BlockVolumeSpec",
+	"BlockExtent":                   "https://symbios.invalid/contracts/v1/world-manifest.schema.json#/$defs/BlockExtent",
+	"BlockMaterial":                 "https://symbios.invalid/contracts/v1/world-manifest.schema.json#/$defs/BlockMaterial",
+	"BlockCategory":                 "https://symbios.invalid/contracts/v1/world-manifest.schema.json#/$defs/BlockCategory",
 	"ClockRules":                    "https://symbios.invalid/contracts/v1/world-manifest.schema.json#/$defs/ClockRules",
 	"SpatialRules":                  "https://symbios.invalid/contracts/v1/world-manifest.schema.json#/$defs/SpatialRules",
 	"PlacementBounds":               "https://symbios.invalid/contracts/v1/world-manifest.schema.json#/$defs/PlacementBounds",
@@ -375,6 +380,10 @@ var factories = map[string]func() Contract{
 	"MindRecordCommittedEvent":      func() Contract { return new(MindRecordCommittedEvent) },
 	"EnvironmentSourceChangedEvent": func() Contract { return new(EnvironmentSourceChangedEvent) },
 	"WorldManifest":                 func() Contract { return new(WorldManifest) },
+	"BlockRules":                    func() Contract { return new(BlockRules) },
+	"BlockVolumeSpec":               func() Contract { return new(BlockVolumeSpec) },
+	"BlockExtent":                   func() Contract { return new(BlockExtent) },
+	"BlockMaterial":                 func() Contract { return new(BlockMaterial) },
 	"ClockRules":                    func() Contract { return new(ClockRules) },
 	"SpatialRules":                  func() Contract { return new(SpatialRules) },
 	"PlacementBounds":               func() Contract { return new(PlacementBounds) },

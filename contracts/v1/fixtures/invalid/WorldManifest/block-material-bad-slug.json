@@ -1,0 +1,439 @@
+{
+  "description": "a block material slug must start with a lowercase letter",
+  "expectPath": "/blocks/materials/0/slug",
+  "data": {
+    "protocolVersion": "1.1.0",
+    "worldId": "wld_island",
+    "name": "Genesis Island",
+    "seed": 20261207,
+    "clock": {
+      "stepMillis": 100,
+      "bioStepMillis": 1000,
+      "dayLengthMillis": 86400000,
+      "startTimeOfDay": 0.25
+    },
+    "spatial": {
+      "origin": {
+        "x": -128,
+        "y": 0,
+        "z": -128
+      },
+      "cellSizeMeters": 1,
+      "gridWidth": 256,
+      "gridDepth": 256,
+      "voxelSizeMeters": 0.0625,
+      "heightStepMeters": 0.5
+    },
+    "placement": {
+      "min": {
+        "x": 8,
+        "z": 8
+      },
+      "max": {
+        "x": 247,
+        "z": 247
+      },
+      "maxHeightMeters": 24
+    },
+    "perception": {
+      "visionRangeMeters": 18,
+      "maxVisibleEntities": 32,
+      "maxKnownPlaces": 32,
+      "maxRecentEvents": 16
+    },
+    "blocks": {
+      "volume": {
+        "origin": {
+          "x": -128,
+          "y": -8,
+          "z": -128
+        },
+        "blockMeters": 0.5,
+        "size": {
+          "x": 512,
+          "y": 80,
+          "z": 512
+        },
+        "chunkSize": 16
+      },
+      "materials": [
+        {
+          "slug": "Air",
+          "category": "air",
+          "diggable": false,
+          "placeable": false,
+          "wettable": false
+        },
+        {
+          "slug": "bedrock",
+          "category": "bedrock",
+          "diggable": false,
+          "placeable": false,
+          "wettable": false
+        },
+        {
+          "slug": "water",
+          "category": "fluid",
+          "diggable": false,
+          "placeable": false,
+          "wettable": false
+        },
+        {
+          "slug": "grass",
+          "category": "ground",
+          "diggable": true,
+          "digMillis": 2000,
+          "yields": "block.dirt",
+          "placeable": false,
+          "wettable": true
+        },
+        {
+          "slug": "meadow_grass",
+          "category": "ground",
+          "diggable": true,
+          "digMillis": 2000,
+          "yields": "block.dirt",
+          "placeable": false,
+          "wettable": true
+        },
+        {
+          "slug": "forest_floor",
+          "category": "ground",
+          "diggable": true,
+          "digMillis": 2000,
+          "yields": "block.dirt",
+          "placeable": false,
+          "wettable": true
+        },
+        {
+          "slug": "autumn_floor",
+          "category": "ground",
+          "diggable": true,
+          "digMillis": 2000,
+          "yields": "block.dirt",
+          "placeable": false,
+          "wettable": true
+        },
+        {
+          "slug": "glade_moss",
+          "category": "ground",
+          "diggable": true,
+          "digMillis": 2000,
+          "yields": "block.dirt",
+          "placeable": false,
+          "wettable": true
+        },
+        {
+          "slug": "marsh",
+          "category": "ground",
+          "diggable": true,
+          "digMillis": 2000,
+          "yields": "block.dirt",
+          "placeable": false,
+          "wettable": true
+        },
+        {
+          "slug": "dirt",
+          "category": "ground",
+          "diggable": true,
+          "digMillis": 2000,
+          "yields": "block.dirt",
+          "placeable": true,
+          "wettable": true
+        },
+        {
+          "slug": "sand",
+          "category": "ground",
+          "diggable": true,
+          "digMillis": 1500,
+          "yields": "block.sand",
+          "placeable": true,
+          "wettable": true
+        },
+        {
+          "slug": "dune_sand",
+          "category": "ground",
+          "diggable": true,
+          "digMillis": 1500,
+          "yields": "block.sand",
+          "placeable": false,
+          "wettable": true
+        },
+        {
+          "slug": "clay",
+          "category": "ground",
+          "diggable": true,
+          "digMillis": 3000,
+          "yields": "block.clay",
+          "placeable": true,
+          "wettable": true
+        },
+        {
+          "slug": "stone",
+          "category": "ground",
+          "diggable": true,
+          "digMillis": 6000,
+          "yields": "block.stone",
+          "placeable": true,
+          "wettable": false
+        },
+        {
+          "slug": "rock",
+          "category": "ground",
+          "diggable": true,
+          "digMillis": 6000,
+          "yields": "block.stone",
+          "placeable": false,
+          "wettable": false
+        },
+        {
+          "slug": "ore",
+          "category": "ground",
+          "diggable": true,
+          "digMillis": 8000,
+          "yields": "block.ore",
+          "placeable": false,
+          "wettable": false
+        },
+        {
+          "slug": "path",
+          "category": "ground",
+          "diggable": true,
+          "digMillis": 2000,
+          "yields": "block.dirt",
+          "placeable": false,
+          "wettable": true
+        },
+        {
+          "slug": "tilled_soil",
+          "category": "ground",
+          "diggable": true,
+          "digMillis": 2000,
+          "yields": "block.dirt",
+          "placeable": false,
+          "wettable": true
+        },
+        {
+          "slug": "pond_bed",
+          "category": "ground",
+          "diggable": true,
+          "digMillis": 2000,
+          "yields": "block.dirt",
+          "placeable": false,
+          "wettable": true
+        },
+        {
+          "slug": "plank",
+          "category": "building",
+          "diggable": true,
+          "digMillis": 2000,
+          "yields": "block.plank",
+          "placeable": true,
+          "wettable": false
+        },
+        {
+          "slug": "log",
+          "category": "building",
+          "diggable": true,
+          "digMillis": 3000,
+          "yields": "block.log",
+          "placeable": true,
+          "wettable": false
+        },
+        {
+          "slug": "cobble",
+          "category": "building",
+          "diggable": true,
+          "digMillis": 4000,
+          "yields": "block.cobble",
+          "placeable": true,
+          "wettable": false
+        },
+        {
+          "slug": "cut_stone",
+          "category": "building",
+          "diggable": true,
+          "digMillis": 5000,
+          "yields": "block.cut_stone",
+          "placeable": true,
+          "wettable": false
+        },
+        {
+          "slug": "brick",
+          "category": "building",
+          "diggable": true,
+          "digMillis": 4000,
+          "yields": "block.brick",
+          "placeable": true,
+          "wettable": false
+        },
+        {
+          "slug": "clay_tile",
+          "category": "building",
+          "diggable": true,
+          "digMillis": 3000,
+          "yields": "block.clay_tile",
+          "placeable": true,
+          "wettable": false
+        },
+        {
+          "slug": "thatch",
+          "category": "building",
+          "diggable": true,
+          "digMillis": 1500,
+          "yields": "block.thatch",
+          "placeable": true,
+          "wettable": false
+        }
+      ]
+    },
+    "actions": [
+      {
+        "kind": "move_to",
+        "description": "Walk to an entity or position.",
+        "target": "entity_or_position",
+        "paramsContract": "MoveToParams",
+        "maxDurationMillis": 600000,
+        "interruptible": true,
+        "exclusive": false,
+        "rangeMeters": 0
+      },
+      {
+        "kind": "inspect",
+        "description": "Look closely at an entity.",
+        "target": "entity",
+        "paramsContract": "InspectParams",
+        "maxDurationMillis": 20000,
+        "interruptible": true,
+        "exclusive": true,
+        "rangeMeters": 2
+      },
+      {
+        "kind": "gather",
+        "description": "Collect resources from an entity.",
+        "target": "entity",
+        "paramsContract": "GatherParams",
+        "maxDurationMillis": 60000,
+        "interruptible": true,
+        "exclusive": true,
+        "rangeMeters": 1.5
+      },
+      {
+        "kind": "eat",
+        "description": "Eat a carried item or from an entity.",
+        "target": "entity_or_item",
+        "paramsContract": "EatParams",
+        "maxDurationMillis": 30000,
+        "interruptible": true,
+        "exclusive": true,
+        "rangeMeters": 1.5
+      },
+      {
+        "kind": "drink",
+        "description": "Drink from a water source.",
+        "target": "entity",
+        "paramsContract": "DrinkParams",
+        "maxDurationMillis": 30000,
+        "interruptible": true,
+        "exclusive": true,
+        "rangeMeters": 1.5
+      },
+      {
+        "kind": "rest",
+        "description": "Rest in place.",
+        "target": "none",
+        "paramsContract": "RestParams",
+        "maxDurationMillis": 3600000,
+        "interruptible": true,
+        "exclusive": true,
+        "rangeMeters": 0
+      },
+      {
+        "kind": "sleep",
+        "description": "Sleep in place or in a shelter.",
+        "target": "entity",
+        "paramsContract": "SleepParams",
+        "maxDurationMillis": 43200000,
+        "interruptible": true,
+        "exclusive": true,
+        "rangeMeters": 2
+      },
+      {
+        "kind": "plant",
+        "description": "Plant a carried seed in a cell.",
+        "target": "cell",
+        "paramsContract": "PlantParams",
+        "maxDurationMillis": 30000,
+        "interruptible": true,
+        "exclusive": true,
+        "rangeMeters": 1.5
+      },
+      {
+        "kind": "water",
+        "description": "Water a plant.",
+        "target": "entity",
+        "paramsContract": "WaterParams",
+        "maxDurationMillis": 20000,
+        "interruptible": true,
+        "exclusive": true,
+        "rangeMeters": 1.5
+      },
+      {
+        "kind": "craft",
+        "description": "Craft a fixed recipe.",
+        "target": "entity",
+        "paramsContract": "CraftParams",
+        "maxDurationMillis": 120000,
+        "interruptible": true,
+        "exclusive": true,
+        "rangeMeters": 2
+      },
+      {
+        "kind": "place",
+        "description": "Place a carried item on the construction grid.",
+        "target": "cell",
+        "paramsContract": "PlaceParams",
+        "maxDurationMillis": 30000,
+        "interruptible": true,
+        "exclusive": true,
+        "rangeMeters": 2
+      },
+      {
+        "kind": "wait",
+        "description": "Do nothing for a while.",
+        "target": "none",
+        "paramsContract": "WaitParams",
+        "maxDurationMillis": 600000,
+        "interruptible": true,
+        "exclusive": false,
+        "rangeMeters": 0
+      }
+    ],
+    "recipes": [
+      {
+        "recipeId": "recipe.twig_stool",
+        "inputs": [
+          {
+            "itemType": "material.twig",
+            "quantity": 6
+          }
+        ],
+        "outputs": [
+          {
+            "itemType": "furniture.stool",
+            "quantity": 1
+          }
+        ],
+        "durationMillis": 90000
+      }
+    ],
+    "environmentVariables": [
+      "daylight",
+      "air_temperature",
+      "humidity",
+      "soil_moisture",
+      "co2_level"
+    ],
+    "assetManifestVersion": "1.0.0"
+  }
+}

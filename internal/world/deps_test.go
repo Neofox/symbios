@@ -10,10 +10,10 @@ import (
 )
 
 // TestImportBoundary enforces the package rules in doc.go: world code may use
-// only pure stdlib packages and the generated contracts.
+// only pure stdlib packages and the generated contracts and internal/blocks.
 func TestImportBoundary(t *testing.T) {
 	forbidden := []string{"net", "database", "os", "time", "math/rand", "crypto/rand", "syscall", "unsafe", "runtime", "log", "sync"}
-	allowedModule := map[string]bool{"symbios/generated/go/contracts": true}
+	allowedModule := map[string]bool{"symbios/generated/go/contracts": true, "symbios/internal/blocks": true}
 
 	files, _ := filepath.Glob("*.go")
 	fset := token.NewFileSet()
@@ -29,7 +29,7 @@ func TestImportBoundary(t *testing.T) {
 			p := strings.Trim(imp.Path.Value, `"`)
 			if strings.Contains(strings.Split(p, "/")[0], ".") || strings.HasPrefix(p, "symbios/") {
 				if !allowedModule[p] {
-					t.Errorf("%s imports %s; world may only import stdlib and generated contracts", f, p)
+					t.Errorf("%s imports %s; world may only import stdlib, generated contracts and internal/blocks", f, p)
 				}
 				continue
 			}

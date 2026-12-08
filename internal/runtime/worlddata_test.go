@@ -82,7 +82,7 @@ func TestInstalledWorldRejectsInvalidInputs(t *testing.T) {
 		{"unknown terrain field", "terrain", `"terrainId":`, `"typo":0,"terrainId":`},
 		{"missing catalog", "catalog", "", ""},
 		{"mismatched catalog version", "catalog", `"1.0.0"`, `"9.9.9"`},
-		{"incompatible protocol", "manifest", `"1.0.0"`, `"9.9.9"`},
+		{"incompatible protocol", "manifest", `"protocolVersion": "` + string(contracts.CurrentProtocolVersion) + `"`, `"protocolVersion": "9.9.9"`},
 		{"missing seed", "seed", "", ""},
 		{"unregistered seed asset", "seed", `"structure.cabin.small"`, `"structure.cabin.missing"`},
 		{"invalid seed envelope", "seed", `"entities"`, `"entites"`},

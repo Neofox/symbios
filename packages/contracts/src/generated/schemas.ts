@@ -4716,6 +4716,7 @@ export const schemaDocuments: Readonly<Record<string, object>> = {
       "spatial",
       "placement",
       "perception",
+      "blocks",
       "actions",
       "recipes",
       "environmentVariables",
@@ -4750,6 +4751,9 @@ export const schemaDocuments: Readonly<Record<string, object>> = {
       "perception": {
         "$ref": "#/$defs/PerceptionRules"
       },
+      "blocks": {
+        "$ref": "#/$defs/BlockRules"
+      },
       "actions": {
         "type": "array",
         "maxItems": 64,
@@ -4778,6 +4782,136 @@ export const schemaDocuments: Readonly<Record<string, object>> = {
       }
     },
     "$defs": {
+      "BlockRules": {
+        "title": "BlockRules",
+        "description": "The block volume and its material table. A block's id is its index in materials; index 0 is air.",
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "volume",
+          "materials"
+        ],
+        "properties": {
+          "volume": {
+            "$ref": "#/$defs/BlockVolumeSpec"
+          },
+          "materials": {
+            "type": "array",
+            "minItems": 2,
+            "maxItems": 256,
+            "items": {
+              "$ref": "#/$defs/BlockMaterial"
+            }
+          }
+        }
+      },
+      "BlockVolumeSpec": {
+        "title": "BlockVolumeSpec",
+        "description": "Extent of the block volume. Block (0, 0, 0) has its minimum corner at origin; size must be divisible by chunkSize on every axis.",
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "origin",
+          "blockMeters",
+          "size",
+          "chunkSize"
+        ],
+        "properties": {
+          "origin": {
+            "$ref": "common.schema.json#/$defs/Vec3"
+          },
+          "blockMeters": {
+            "type": "number",
+            "minimum": 0.0625,
+            "maximum": 4
+          },
+          "size": {
+            "$ref": "#/$defs/BlockExtent"
+          },
+          "chunkSize": {
+            "type": "integer",
+            "minimum": 4,
+            "maximum": 64
+          }
+        }
+      },
+      "BlockExtent": {
+        "title": "BlockExtent",
+        "description": "Block counts along each axis.",
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "x",
+          "y",
+          "z"
+        ],
+        "properties": {
+          "x": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 4096
+          },
+          "y": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 4096
+          },
+          "z": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 4096
+          }
+        }
+      },
+      "BlockMaterial": {
+        "title": "BlockMaterial",
+        "description": "One entry of the material table. Only ground and building materials may be diggable or placeable; a diggable material needs digMillis and yields.",
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "slug",
+          "category",
+          "diggable",
+          "placeable",
+          "wettable"
+        ],
+        "properties": {
+          "slug": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9_]{0,31}$"
+          },
+          "category": {
+            "$ref": "#/$defs/BlockCategory"
+          },
+          "diggable": {
+            "type": "boolean"
+          },
+          "digMillis": {
+            "$ref": "common.schema.json#/$defs/DurationMillis"
+          },
+          "yields": {
+            "$ref": "common.schema.json#/$defs/Slug"
+          },
+          "placeable": {
+            "type": "boolean"
+          },
+          "wettable": {
+            "type": "boolean",
+            "description": "Whether water may stand in a cell beside or over this material."
+          }
+        }
+      },
+      "BlockCategory": {
+        "title": "BlockCategory",
+        "type": "string",
+        "enum": [
+          "air",
+          "ground",
+          "building",
+          "fluid",
+          "bedrock"
+        ]
+      },
       "ClockRules": {
         "title": "ClockRules",
         "type": "object",

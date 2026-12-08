@@ -3,7 +3,7 @@
 
 import type * as T from "./types.ts";
 
-export const CURRENT_PROTOCOL_VERSION = "1.0.0";
+export const CURRENT_PROTOCOL_VERSION = "1.1.0";
 export const SCHEMA_BASE_URI = "https://symbios.invalid/contracts/v1/";
 
 /** Absolute schema location of every contract. */
@@ -202,6 +202,11 @@ export const schemaLocations = {
   MindRecordCommittedEvent: "https://symbios.invalid/contracts/v1/world-event.schema.json#/$defs/MindRecordCommittedEvent",
   EnvironmentSourceChangedEvent: "https://symbios.invalid/contracts/v1/world-event.schema.json#/$defs/EnvironmentSourceChangedEvent",
   WorldManifest: "https://symbios.invalid/contracts/v1/world-manifest.schema.json",
+  BlockRules: "https://symbios.invalid/contracts/v1/world-manifest.schema.json#/$defs/BlockRules",
+  BlockVolumeSpec: "https://symbios.invalid/contracts/v1/world-manifest.schema.json#/$defs/BlockVolumeSpec",
+  BlockExtent: "https://symbios.invalid/contracts/v1/world-manifest.schema.json#/$defs/BlockExtent",
+  BlockMaterial: "https://symbios.invalid/contracts/v1/world-manifest.schema.json#/$defs/BlockMaterial",
+  BlockCategory: "https://symbios.invalid/contracts/v1/world-manifest.schema.json#/$defs/BlockCategory",
   ClockRules: "https://symbios.invalid/contracts/v1/world-manifest.schema.json#/$defs/ClockRules",
   SpatialRules: "https://symbios.invalid/contracts/v1/world-manifest.schema.json#/$defs/SpatialRules",
   PlacementBounds: "https://symbios.invalid/contracts/v1/world-manifest.schema.json#/$defs/PlacementBounds",
@@ -418,6 +423,11 @@ export interface ContractTypes {
   MindRecordCommittedEvent: T.MindRecordCommittedEvent;
   EnvironmentSourceChangedEvent: T.EnvironmentSourceChangedEvent;
   WorldManifest: T.WorldManifest;
+  BlockRules: T.BlockRules;
+  BlockVolumeSpec: T.BlockVolumeSpec;
+  BlockExtent: T.BlockExtent;
+  BlockMaterial: T.BlockMaterial;
+  BlockCategory: T.BlockCategory;
   ClockRules: T.ClockRules;
   SpatialRules: T.SpatialRules;
   PlacementBounds: T.PlacementBounds;
