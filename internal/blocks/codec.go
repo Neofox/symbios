@@ -81,10 +81,6 @@ func encodeBase64(raw []byte) string {
 	return sb.String()
 }
 
-// decodeBase64Strict decodes standard padded base64. It rejects whitespace,
-// characters outside RFC 4648 section 4, missing or misplaced padding and
-// non-zero trailing bits. (Go's own decoder silently skips line breaks, so the
-// check is spelled out here and mirrored in TypeScript.)
 // alphabetValue maps a byte to its 6-bit value, or -1 outside the alphabet.
 var alphabetValue = func() (t [256]int8) {
 	for i := range t {
@@ -96,6 +92,10 @@ var alphabetValue = func() (t [256]int8) {
 	return t
 }()
 
+// decodeBase64Strict decodes standard padded base64. It rejects whitespace,
+// characters outside RFC 4648 section 4, missing or misplaced padding and
+// non-zero trailing bits. (Go's own decoder silently skips line breaks, so the
+// check is spelled out here and mirrored in TypeScript.)
 func decodeBase64Strict(s string) ([]byte, error) {
 	val := &alphabetValue
 	pad := 0

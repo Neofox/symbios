@@ -3,7 +3,6 @@ package blocks
 import (
 	"bytes"
 	"compress/gzip"
-	"encoding/json"
 	"io"
 	"os"
 	"testing"
@@ -48,11 +47,14 @@ func TestIslandExportAgrees(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	var manifest contracts.WorldManifest
-	if err := json.Unmarshal(manifestRaw, &manifest); err != nil {
+	manifest, err := contracts.Decode[contracts.WorldManifest](manifestRaw)
+	if err != nil {
 		t.Fatal(err)
 	}
 	rules := manifest.Blocks
+	if err := ValidateRules(rules); err != nil {
+		t.Fatal(err)
+	}
 
 	var world contracts.BlockWorld
 	decodeValidate := bestOf(t, func() error {
