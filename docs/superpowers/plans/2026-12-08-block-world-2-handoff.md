@@ -4,9 +4,9 @@ Jérôme reviewed and approved [plan 2](2026-12-08-block-world-2-go-world.md) fo
 
 ## Where
 
-- **Worktree:** `/Users/3i-a1-2025-005/Developer/perso/genesis/.claude/worktrees/wave-0b-renderer`. Run every command from there, and never `cd` to the main checkout.
-- **Branch:** `block-world/base`. Plan 1 is done; the plan 2 doc is commit `f78cce2`.
-- **Never** merge, push, or touch `main`. Jérôme decides merges at plan 3's look gate.
+- **Repository:** `github.com/Neofox/symbios`. Clone it and check out `block-world/base` (pushed; plan 1 is done, the plan 2 docs are its last commits). Work on that branch, or on a branch cut from it, and push your commits there.
+- **Never** merge, push to or touch `main`. Jérôme decides merges at plan 3's look gate.
+- **Setup:** `mise install && pnpm install --frozen-lockfile`, then `make test` once to see a green baseline before Task 1.
 
 ## Read first, in this order
 
@@ -24,7 +24,7 @@ Jérôme reviewed and approved [plan 2](2026-12-08-block-world-2-go-world.md) fo
   - Every task ends with `make test` green.
   - Tasks 2, 4, 6 and 7 also run `make smoke`.
   - Task 7 also runs `go test -race ./internal/api/`.
-- **Ledger.** Keep one at `.superpowers/sdd/2026-12-08-block-world-2-go-world/progress.md`. The directory is git-ignored; create it.
+- **Ledger.** Keep one at `docs/superpowers/plans/2026-12-08-block-world-2-ledger.md` and commit it with each task, so the review can read it from the branch.
   - The first line is `# SDD ledger — plan: docs/superpowers/plans/2026-12-08-block-world-2-go-world.md`.
   - Start with one `Ruling:` line per item in the plan's "Decisions this plan makes".
   - After each task, write `Task N: complete (commits <first7>..<last7>, tests: <command> → <result>)`.
@@ -67,10 +67,7 @@ Jérôme reviewed and approved [plan 2](2026-12-08-block-world-2-go-world.md) fo
 - **Never use a bare `git stash`.** Use a WIP commit instead.
 - **Fixtures.** The stream fixtures (`contracts/v1/fixtures/streams/*.jsonl`) are hand-written. Task 5 updates every `protocolVersion` in them and in the other fixtures.
 - **Postgres tests** skip without `SYMBIOS_TEST_DATABASE_URL`. Report them as skipped; this plan does not touch `internal/store`.
-- **Voxel study** (`~/Documents/deepseek-harness/default-workspace/voxel-look-reference`):
-  - nothing from its `source/`, `models/` or `reference/` folders enters the repo;
-  - the reference game is never named in code, comments or commits.
-- **Leave alone:** the Vite dev server on port 5173 and the Chrome tabs "Voxel Look Study (127.0.0.1:5180)" and "localhost:5180".
+- **Voxel study.** Plan 2 needs nothing from it, and it is not on your machine. The notice still applies: no assets, models or names from the reference game enter the repo, and the reference game is never named in code, comments or commits.
 
 ## What to leave for the review
 
