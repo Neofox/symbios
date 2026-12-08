@@ -237,3 +237,18 @@ func TestCellAtRejectsPositionBelowOrigin(t *testing.T) {
 		t.Fatal("position below volume rounded up")
 	}
 }
+
+func TestFreeStandingPivotsMustBeInsideTheWorld(t *testing.T) {
+	s := navFloor(t, 16)
+	for _, x := range []float64{-0.01, 8} {
+		pos := c.Vec3{X: x, Y: 1.5, Z: 4}
+		e := c.Entity{ID: "ent_test", AssetID: "test.decor", Transform: c.Transform{Position: pos}}
+		if err := s.Insert(e); err == nil {
+			t.Errorf("accepted entity pivot x=%v", x)
+			s.Remove(e.ID)
+		}
+		if _, err := s.bundle.propBox(c.StaticProp{AssetID: "test.decor", X: x, Y: 1.5, Z: 4}); err == nil {
+			t.Errorf("accepted prop pivot x=%v", x)
+		}
+	}
+}

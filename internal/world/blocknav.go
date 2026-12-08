@@ -44,6 +44,9 @@ func (b *Bundle) assetBox(id c.Slug, pos c.Vec3, turns c.QuarterTurns, con *c.Co
 	}
 	spec := b.start.Spec()
 	origin, size := spec.Origin, spec.BlockMeters
+	if con == nil && !insideColumn(spec, pos) {
+		return blockBox{}, fmt.Errorf("%s pivot outside block volume", id)
+	}
 	if turns < 0 || turns > 3 {
 		return blockBox{}, fmt.Errorf("invalid quarter turn for %s", id)
 	}

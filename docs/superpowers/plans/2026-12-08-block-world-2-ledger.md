@@ -67,3 +67,5 @@ Task 7 review found the original concurrent test left the event cursor at its st
 `go test -race ./internal/api/` passed in 45.102 s with the advancing-cursor regression. `make test`, `make smoke`, and `pnpm --filter @symbios/web run assets:check` passed. Live smoke reported `/blocks matches the snapshot fingerprint (3e5df26d335c01ad)` and `/blocks?chunks=0,1 returns exactly chunks 0 and 1`. `go test -v -count=1 ./internal/store/` reported nine skips with `SYMBIOS_TEST_DATABASE_URL not set; Postgres tests skipped (run \`make db-test\`)`.
 
 Task 7: complete (commits 126cc99..81b8804, tests: go test -race ./internal/api/, make test, make smoke, assets:check passed)
+
+Whole-branch integration check found the old horizontal bounds check for a free-standing pivot was lost for nonblocking assets. `go test ./internal/world -run TestFreeStandingPivotsMustBeInsideTheWorld` failed for outside entity and static-prop pivots, then passed after the common box builder checked free-standing pivots. Construction anchors remain authoritative.
