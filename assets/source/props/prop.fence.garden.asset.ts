@@ -50,7 +50,7 @@ export default {
   assetId: "prop.fence.garden",
   version: 1,
   category: "prop",
-  footprint: { width: 4, depth: 3 },
+  footprint: { width: 8, depth: 6 },
   blocksNavigation: false,
   provenance: { author: "symbios-3d-lead", tool: "symbios-voxel-pipeline" },
   build,

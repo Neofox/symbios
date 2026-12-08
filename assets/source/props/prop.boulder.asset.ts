@@ -5,7 +5,7 @@ export default {
   assetId: "prop.boulder",
   version: 1,
   category: "prop",
-  footprint: { width: 1, depth: 1 },
+  footprint: { width: 2, depth: 2 },
   blocksNavigation: true,
   provenance: { author: "symbios-3d-lead", tool: "symbios-voxel-pipeline", notes: "Cosmetic forest dressing (terrain prop)." },
   build: (ctx) => boulder(ctx, 1206, 1),

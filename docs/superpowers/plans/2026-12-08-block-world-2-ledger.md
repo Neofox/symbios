@@ -45,3 +45,13 @@ Task 5: Ruling: Remove the hard-coded major 1 restriction from the generator and
 Task 5 review found two missing typed summaries, in the seek snapshot and synthetic heartbeat. Fixed both. Independent review then passed recursive typecheck, 269 contracts tests and seven day-stream tests. `make test` and `pnpm --filter @symbios/web run assets:check` passed.
 
 Task 5: complete (commits a5a7620..1ec44a8, tests: make test, assets:check passed)
+
+Task 6: Ruling: The checkout contains 56 .asset.ts footprint declarations, all doubled, versus 58 listed in the plan. The 1 m terrain authoring source derived its former grid from the deleted spatial field; derive its exact extent from the block volume and retain the authored sea-level datum. The exported terrain and installed block fingerprint must remain identical.
+
+Task 6: Ruling: The old place-rotated contract fixture used a negative Z outside the new BlockPos domain. Use the known island cabin base cell (232,18,272) as a schema example; the fixture tests serialization, not placement availability.
+
+Task 6 RED: `make gen && go test ./... && pnpm -r run test` stopped at Go compile errors for the absent VoxelMeters and placement Y. The initial full checks also exposed the old negative catalog-version test literal and the terrain author's reference to the removed spatial field; both were updated.
+
+Task 6 review identified wrong scale metadata for custom voxel edges, old terrain-cell scatter masking, and two stale grid descriptions. Regression tests failed on a doubled voxel size (0.9375 versus 1.875 m) and an odd block anchor. Passed the manifest voxel size through asset compilation, including animation translations; refuse partial catalog builds with mixed voxel sizes. Mark each scatter point by its actual block column, and update the architecture and asset docs.
+
+Task 6 verification: `make test` passed, including 269 contract, 23 mind and 152 web tests. `make smoke` passed (oak distance 1.500 m). `pnpm --filter @symbios/web run assets:check` matched all 59 runtime files. The catalog was regenerated with `pnpm --filter @symbios/web run assets -- --only <all 56 source asset IDs>`; `git diff --stat assets/runtime` lists only manifest.json. The Task 6 stale-grid grep returned zero lines (exit 1).

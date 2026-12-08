@@ -27,7 +27,7 @@ export default {
   assetId: "prop.lantern_post",
   version: 2,
   category: "prop",
-  footprint: { width: 1, depth: 1 },
+  footprint: { width: 2, depth: 2 },
   blocksNavigation: true,
   provenance: { author: "symbios-3d-lead", tool: "symbios-voxel-pipeline" },
   build,

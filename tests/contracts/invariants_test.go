@@ -80,9 +80,13 @@ func TestIslandWorldData(t *testing.T) {
 		}
 	}
 	sameSet(t, "manifest actions vs ActionKind", declared, strs(contracts.ActionKindValues))
-	cell, voxel := m.Spatial.CellSizeMeters, m.Spatial.VoxelSizeMeters
-	if r := cell / voxel; r != float64(int(r)) {
-		t.Errorf("cellSizeMeters (%v) must be an integer multiple of voxelSizeMeters (%v)", cell, voxel)
+	cell, voxel := m.Blocks.Volume.BlockMeters, m.Blocks.VoxelMeters
+	if r := cell / voxel; r < 1 || r != float64(int(r)) {
+		t.Errorf("blockMeters (%v) must be an integer multiple of voxelMeters (%v)", cell, voxel)
+	}
+	lo, hi, sz := m.Placement.Min, m.Placement.Max, m.Blocks.Volume.Size
+	if lo.X < 0 || lo.Y < 0 || lo.Z < 0 || lo.X > hi.X || lo.Y > hi.Y || lo.Z > hi.Z || hi.X >= sz.X || hi.Y >= sz.Y || hi.Z >= sz.Z {
+		t.Error("placement outside volume", m.Placement)
 	}
 	if m.Clock.BioStepMillis%m.Clock.StepMillis != 0 {
 		t.Errorf("bioStepMillis must be a multiple of stepMillis")

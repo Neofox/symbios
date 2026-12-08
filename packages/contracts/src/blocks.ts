@@ -546,6 +546,8 @@ export function verifyFingerprints(w: BlockWorld): void {
  * messages mirror internal/blocks/rules.go.
  */
 export function validateRules(r: BlockRules): void {
+  const ratio = r.volume.blockMeters / r.voxelMeters;
+  if (ratio < 1 || !Number.isInteger(ratio)) throw new Error("block edge must fit a whole number of fine voxels");
   if (r.materials.length === 0) throw new Error("no materials");
   const first = r.materials[0]!;
   if (first.slug !== "air" || first.category !== "air") {

@@ -11,9 +11,10 @@
 import { mkdirSync, readdirSync } from "node:fs";
 import { join, relative } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import manifest from "../../../../../worlds/island/manifest.json" with { type: "json" };
 import { parse } from "@symbios/contracts";
 import { chromium } from "playwright-core";
-import { compileAsset, VOXEL_SIZE } from "../pipeline/compile.ts";
+import { compileAsset } from "../pipeline/compile.ts";
 import type { AssetSource } from "../voxel/asset.ts";
 import { islandPalette } from "../voxel/palette.ts";
 
@@ -60,8 +61,8 @@ for (const id of ids) {
     process.exit(1);
   }
   const sourcePath = relative(repo, file).split("\\").join("/");
-  const compiled = compileAsset(src, islandPalette, sourcePath, sourcePath.replace(/^assets\/source\//, "assets/runtime/").replace(/\.asset\.ts$/, ".glb"));
-  parse("AssetManifest", { manifestVersion: "0.0.0-preview", voxelSizeMeters: VOXEL_SIZE, paletteId: islandPalette.id, assets: [compiled.definition] });
+  const compiled = compileAsset(src, islandPalette, sourcePath, sourcePath.replace(/^assets\/source\//, "assets/runtime/").replace(/\.asset\.ts$/, ".glb"), manifest.blocks.voxelMeters);
+  parse("AssetManifest", { manifestVersion: "0.0.0-preview", voxelSizeMeters: manifest.blocks.voxelMeters, paletteId: islandPalette.id, assets: [compiled.definition] });
 }
 
 const browser = await chromium.launch({ channel: "chrome", headless: true, args: ["--hide-scrollbars", "--use-angle=metal", "--enable-unsafe-swiftshader"] });

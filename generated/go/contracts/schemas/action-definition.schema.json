@@ -40,6 +40,7 @@
     },
     "ActionTargetKind": {
       "title": "ActionTargetKind",
+      "description": "A cell target is a block position at the item's base layer.",
       "type": "string",
       "enum": ["none", "entity", "entity_or_position", "entity_or_item", "cell"]
     }

@@ -62,7 +62,7 @@ export function toAction(d: DraftAction): ActionParams {
         ...(d.durationMillis !== null ? { maxDurationMillis: d.durationMillis } : {}),
       };
     case "plant":
-      return { kind: k, itemType: need(d.itemType, "itemType", k), cell: need(d.cell, "cell", k) };
+      return { kind: k, itemType: need(d.itemType, "itemType", k), cell: { ...need(d.cell, "cell", k) } };
     case "craft":
       return {
         kind: k,
@@ -73,7 +73,7 @@ export function toAction(d: DraftAction): ActionParams {
       return {
         kind: k,
         itemType: need(d.itemType, "itemType", k),
-        cell: need(d.cell, "cell", k),
+        cell: { ...need(d.cell, "cell", k) },
         rotation: need(d.rotation, "rotation", k),
       };
   }

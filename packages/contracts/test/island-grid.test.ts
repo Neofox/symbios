@@ -11,15 +11,18 @@ import {
 } from "../src/generated/fixtures.ts";
 import { parse } from "../src/validate.ts";
 
-const { worldId, spatial, placement } = parse("WorldManifest", islandManifest);
+const { worldId, blocks, placement } = parse("WorldManifest", islandManifest);
 const seed = islandEntities.entities.map((entity) => parse("Entity", entity));
 
 it("uses the approved island extent and construction limits in the runtime and fixtures", () => {
-  expect(spatial).toMatchObject({
-    origin: { x: -128, y: 0, z: -128 }, cellSizeMeters: 1, gridWidth: 256, gridDepth: 256,
-  });
-  expect(placement).toEqual({ min: { x: 8, z: 8 }, max: { x: 247, z: 247 }, maxHeightMeters: 24 });
-  expect(WorldManifestFixtures.island).toMatchObject({ spatial, placement });
+  const { size } = blocks.volume;
+  expect(placement).toEqual({ min: { x: 16, y: 1, z: 16 }, max: { x: 495, y: 63, z: 495 } });
+  for (const axis of ["x", "y", "z"] as const) {
+    expect(placement.min[axis]).toBeGreaterThanOrEqual(0);
+    expect(placement.max[axis]).toBeLessThan(size[axis]);
+    expect(placement.min[axis]).toBeLessThanOrEqual(placement.max[axis]);
+  }
+  expect(WorldManifestFixtures.island).toMatchObject({ blocks, placement });
 });
 
 const snapshots = [
@@ -35,8 +38,9 @@ it("places constructed entities at the centre of their rotated footprint in worl
     const width = rotation % 2 ? footprint.depth : footprint.width;
     const depth = rotation % 2 ? footprint.width : footprint.depth;
     expect(transform.position, id).toMatchObject({
-      x: spatial.origin.x + (anchor.x + width / 2) * spatial.cellSizeMeters,
-      z: spatial.origin.z + (anchor.z + depth / 2) * spatial.cellSizeMeters,
+      x: blocks.volume.origin.x + (anchor.x + width / 2) * blocks.volume.blockMeters,
+      y: blocks.volume.origin.y + anchor.y * blocks.volume.blockMeters,
+      z: blocks.volume.origin.z + (anchor.z + depth / 2) * blocks.volume.blockMeters,
     });
   }
 });

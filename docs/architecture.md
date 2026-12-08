@@ -353,7 +353,7 @@ Wave 0B added `assets/` and `apps/web/src/scene/`. Firmware belongs to Wave 1F a
 - **Space:** meters; right-handed, +Y up, +X east, −Z north. Yaw in radians, with 0 facing +Z (the glTF forward). `QuarterTurns` for grid placement. Asset pivot at the bottom-center of the footprint.
 - **Time and money:** integer milliseconds everywhere; money in integer microdollars.
 - **IDs:** prefixed (`wld_ ent_ cmd_ req_ rsv_ gol_ mem_ jrn_ dev_ cap_ ep_`).
-- **Island grid.** Art and simulation share 256 × 256 one-metre cells starting at (−128, 0, −128) m, with 1/16 m voxels and 0.5 m height steps. Construction footprints must fit within cells (8,8)–(247,247) inclusive and the height limit is 24 m.
+- **Island grid.** The volume is 512 × 80 × 512 blocks at 0.5 m, from (−128, −8, −128) m. Asset voxels are 1/16 m. Construction fits inside the inclusive block box (16, 1, 16) through (495, 63, 495). See [ADR 0012](adr/0012-block-world.md#grid).
 
 ## A.4 Implemented in 0A (foundation only)
 

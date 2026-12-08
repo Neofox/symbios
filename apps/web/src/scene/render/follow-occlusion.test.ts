@@ -1,3 +1,5 @@
+import { addConstructionColumns, scatterColumn } from "./scatter.ts";
+import manifest from "../../../../../worlds/island/manifest.json" with { type: "json" };
 import { readFile } from "node:fs/promises";
 import { WorldSnapshotFixtures } from "@symbios/contracts/fixtures";
 import { BoxGeometry, type Material, InstancedMesh, Matrix4, Mesh, OrthographicCamera, PerspectiveCamera, Raycaster, Vector3 } from "three";
@@ -87,10 +89,10 @@ describe("follow sightline", () => {
     const orig = WorldSnapshotFixtures["island-midmorning"]!.entities.find((e) => e.construction)!;
     const other = structuredClone(orig);
     other.id = "ent_000099";
-    other.construction!.anchor.x += 12;
+    other.construction!.anchor.x += 24;
     other.transform.position.x += 12;
     for (const e of [orig, other]) store.entities.set(e.id, e);
-    const registry = new EntityRegistry(lib, island.build(), new Map());
+    const registry = new EntityRegistry(lib, island.build(), new Map(), manifest.blocks.volume);
     registry.sync(store, new PoseInterpolator(), 0, 0);
     await lib.get(orig.assetId);
     const cottage = registry.object(orig.id)!;
@@ -128,7 +130,7 @@ describe("follow sightline", () => {
     sprout.transform.position = { ...cabin.transform.position };
     const store = new WorldStore();
     for (const e of [cabin, sprout]) store.entities.set(e.id, e);
-    const registry = new EntityRegistry(lib, island.build(), new Map());
+    const registry = new EntityRegistry(lib, island.build(), new Map(), manifest.blocks.volume);
     registry.sync(store, new PoseInterpolator(), 0, 0);
     await Promise.all([lib.get(cabin.assetId), lib.get(sprout.assetId)]);
     registry.group.updateMatrixWorld(true);
@@ -150,7 +152,7 @@ describe("follow sightline", () => {
     other.id = "ent_000098";
     other.transform.position.x += 8;
     for (const e of [oak, other]) store.entities.set(e.id, e);
-    const registry = new EntityRegistry(lib, island.build(), new Map());
+    const registry = new EntityRegistry(lib, island.build(), new Map(), manifest.blocks.volume);
     registry.sync(store, new PoseInterpolator(), 0, 0);
     await lib.get(oak.assetId);
     const root = registry.object(oak.id)!;
@@ -179,4 +181,16 @@ describe("follow sightline", () => {
     expect(opacity("canopy__geo")).toBe(1);
     expect(registry.object(other.id)).toBeUndefined();
   });
+});
+
+it("hides scatter only in the four block columns of an odd-anchored 2 by 2 footprint", () => {
+  const volume = manifest.blocks.volume;
+  const cells = new Set<number>();
+  addConstructionColumns(cells, { anchor: { x: 1, y: 18, z: 1 }, footprint: { width: 2, depth: 2 }, rotation: 0 }, volume);
+  const columnAt = (x: number, z: number) => scatterColumn(volume, volume.origin.x + x, volume.origin.z + z);
+  expect(cells.size).toBe(4);
+  expect(cells.has(columnAt(0.75, 0.75))).toBe(true);
+  expect(cells.has(columnAt(1.25, 1.25))).toBe(true);
+  expect(cells.has(columnAt(0.25, 0.75))).toBe(false);
+  expect(cells.has(columnAt(1.5, 1.25))).toBe(false);
 });

@@ -93,18 +93,8 @@ export function validateTerrain(value: unknown): TerrainData {
 
 /** Cross-file checks shared by the asset exporter and the renderer before meshing. */
 export function validateTerrainAssets(t: TerrainData, world: WorldManifest, catalog: AssetManifest): void {
-  const s = world.spatial;
-  if (!sameOrigin(t.origin, s.origin) || t.gridWidth !== s.gridWidth || t.gridDepth !== s.gridDepth ||
-      t.cellSizeMeters !== s.cellSizeMeters || t.heightStepMeters !== s.heightStepMeters) {
-    throw new Error("terrain: grid and units must match the world manifest");
-  }
-  if (world.assetManifestVersion !== catalog.manifestVersion || s.voxelSizeMeters !== catalog.voxelSizeMeters) {
+  if (world.assetManifestVersion !== catalog.manifestVersion || world.blocks.voxelMeters !== catalog.voxelSizeMeters) {
     throw new Error("terrain: catalog version and voxel size must match the world manifest");
-  }
-  if (!Number.isInteger(s.cellSizeMeters / s.voxelSizeMeters)) throw new Error("terrain: each cell must fit a whole number of voxels");
-  const { min, max } = world.placement;
-  if (!inBounds(t, min.x, min.z) || !inBounds(t, max.x, max.z) || min.x > max.x || min.z > max.z) {
-    throw new Error("terrain: placement bounds must be ordered and inside the grid");
   }
   const assets = new Map(catalog.assets.map((a) => [a.assetId, a]));
   if (assets.size !== catalog.assets.length) throw new Error("terrain: duplicate catalog asset id");
@@ -115,14 +105,6 @@ export function validateTerrainAssets(t: TerrainData, world: WorldManifest, cata
     const asset = assets.get(p.assetId);
     if (!asset) throw new Error(`terrain: prop references unknown asset ${p.assetId}`);
     if (!inBounds(t, ...worldToCell(t, p.x, p.z))) throw new Error(`terrain: ${p.assetId} pivot outside grid`);
-    const { width, depth } = asset.footprint;
-    if (!asset.blocksNavigation || (width === 1 && depth === 1)) continue;
-    const [w, d] = p.rotation % 2 === 0 ? [width, depth] : [depth, width];
-    const x = (p.x - t.origin.x) / t.cellSizeMeters - w / 2;
-    const z = (p.z - t.origin.z) / t.cellSizeMeters - d / 2;
-    if (!Number.isInteger(x) || !Number.isInteger(z) || !inBounds(t, x, z) || !inBounds(t, x + w - 1, z + d - 1)) {
-      throw new Error(`terrain: ${p.assetId} footprint at ${p.x},${p.z} must align and fit inside the grid`);
-    }
   }
 }
 

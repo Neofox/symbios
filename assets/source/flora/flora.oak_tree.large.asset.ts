@@ -33,7 +33,7 @@ export default {
   assetId: "flora.oak_tree.large",
   version: 2,
   category: "flora",
-  footprint: { width: 2, depth: 2 },
+  footprint: { width: 4, depth: 4 },
   blocksNavigation: true,
   provenance: { author: "symbios-3d-lead", tool: "symbios-voxel-pipeline" },
   build,

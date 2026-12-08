@@ -49,7 +49,6 @@ export const schemaLocations = {
   WaterBodyKind: "https://symbios.invalid/contracts/v1/block-world.schema.json#/$defs/WaterBodyKind",
   WaterBody: "https://symbios.invalid/contracts/v1/block-world.schema.json#/$defs/WaterBody",
   WaterFall: "https://symbios.invalid/contracts/v1/block-world.schema.json#/$defs/WaterFall",
-  BlockPos: "https://symbios.invalid/contracts/v1/block-world.schema.json#/$defs/BlockPos",
   StaticProp: "https://symbios.invalid/contracts/v1/block-world.schema.json#/$defs/StaticProp",
   BudgetStatus: "https://symbios.invalid/contracts/v1/budget-status.schema.json",
   ModelSpend: "https://symbios.invalid/contracts/v1/budget-status.schema.json#/$defs/ModelSpend",
@@ -92,7 +91,7 @@ export const schemaLocations = {
   QuarterTurns: "https://symbios.invalid/contracts/v1/common.schema.json#/$defs/QuarterTurns",
   Vec3: "https://symbios.invalid/contracts/v1/common.schema.json#/$defs/Vec3",
   Transform: "https://symbios.invalid/contracts/v1/common.schema.json#/$defs/Transform",
-  GridCoord: "https://symbios.invalid/contracts/v1/common.schema.json#/$defs/GridCoord",
+  BlockPos: "https://symbios.invalid/contracts/v1/common.schema.json#/$defs/BlockPos",
   GridFootprint: "https://symbios.invalid/contracts/v1/common.schema.json#/$defs/GridFootprint",
   VoxelExtent: "https://symbios.invalid/contracts/v1/common.schema.json#/$defs/VoxelExtent",
   Aabb: "https://symbios.invalid/contracts/v1/common.schema.json#/$defs/Aabb",
@@ -218,7 +217,6 @@ export const schemaLocations = {
   BlockMaterial: "https://symbios.invalid/contracts/v1/world-manifest.schema.json#/$defs/BlockMaterial",
   BlockCategory: "https://symbios.invalid/contracts/v1/world-manifest.schema.json#/$defs/BlockCategory",
   ClockRules: "https://symbios.invalid/contracts/v1/world-manifest.schema.json#/$defs/ClockRules",
-  SpatialRules: "https://symbios.invalid/contracts/v1/world-manifest.schema.json#/$defs/SpatialRules",
   PlacementBounds: "https://symbios.invalid/contracts/v1/world-manifest.schema.json#/$defs/PlacementBounds",
   PerceptionRules: "https://symbios.invalid/contracts/v1/world-manifest.schema.json#/$defs/PerceptionRules",
   Recipe: "https://symbios.invalid/contracts/v1/world-manifest.schema.json#/$defs/Recipe",
@@ -280,7 +278,6 @@ export interface ContractTypes {
   WaterBodyKind: T.WaterBodyKind;
   WaterBody: T.WaterBody;
   WaterFall: T.WaterFall;
-  BlockPos: T.BlockPos;
   StaticProp: T.StaticProp;
   BudgetStatus: T.BudgetStatus;
   ModelSpend: T.ModelSpend;
@@ -323,7 +320,7 @@ export interface ContractTypes {
   QuarterTurns: T.QuarterTurns;
   Vec3: T.Vec3;
   Transform: T.Transform;
-  GridCoord: T.GridCoord;
+  BlockPos: T.BlockPos;
   GridFootprint: T.GridFootprint;
   VoxelExtent: T.VoxelExtent;
   Aabb: T.Aabb;
@@ -449,7 +446,6 @@ export interface ContractTypes {
   BlockMaterial: T.BlockMaterial;
   BlockCategory: T.BlockCategory;
   ClockRules: T.ClockRules;
-  SpatialRules: T.SpatialRules;
   PlacementBounds: T.PlacementBounds;
   PerceptionRules: T.PerceptionRules;
   Recipe: T.Recipe;

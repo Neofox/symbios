@@ -56,6 +56,8 @@ func (v ActionKind) Valid() bool {
 	return false
 }
 
+// ActionTargetKind: A cell target is a block position at the item's base
+// layer.
 type ActionTargetKind string
 
 const (

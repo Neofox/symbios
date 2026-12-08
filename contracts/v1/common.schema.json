@@ -205,20 +205,21 @@
         "yaw": { "$ref": "#/$defs/Yaw" }
       }
     },
-    "GridCoord": {
-      "title": "GridCoord",
-      "description": "Navigation/construction cell index. Cell (x, z) covers [origin.x + x*cellSize, origin.x + (x+1)*cellSize) on X and likewise on Z.",
+    "BlockPos": {
+      "title": "BlockPos",
+      "description": "Block coordinates inside the volume.",
       "type": "object",
       "additionalProperties": false,
-      "required": ["x", "z"],
+      "required": ["x", "y", "z"],
       "properties": {
-        "x": { "type": "integer", "minimum": -100000, "maximum": 100000 },
-        "z": { "type": "integer", "minimum": -100000, "maximum": 100000 }
+        "x": { "type": "integer", "minimum": 0, "maximum": 4095 },
+        "y": { "type": "integer", "minimum": 0, "maximum": 4095 },
+        "z": { "type": "integer", "minimum": 0, "maximum": 4095 }
       }
     },
     "GridFootprint": {
       "title": "GridFootprint",
-      "description": "Cells occupied at QuarterTurns 0, measured along +X (width) and +Z (depth). Rotations swap width and depth on odd quarter turns.",
+      "description": "Blocks occupied at QuarterTurns 0, measured along +X (width) and +Z (depth). Rotations swap width and depth on odd quarter turns.",
       "type": "object",
       "additionalProperties": false,
       "required": ["width", "depth"],

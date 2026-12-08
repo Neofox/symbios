@@ -396,7 +396,7 @@ export default {
   assetId: "structure.cabin.small",
   version: 2,
   category: "structure",
-  footprint: { width: 4, depth: 5 },
+  footprint: { width: 8, depth: 10 },
   blocksNavigation: true,
   provenance: { author: "symbios-3d-lead", tool: "symbios-voxel-pipeline", notes: "Original modular cottage. Door +Z; cutaway groups walls_upper and roof." },
   build,

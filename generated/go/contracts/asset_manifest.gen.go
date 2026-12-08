@@ -7,7 +7,7 @@ package contracts
 // animation clips and attachment points describe the shipped art.
 type AssetManifest struct {
 	ManifestVersion string `json:"manifestVersion"`
-	// VoxelSizeMeters: Must equal WorldManifest.spatial.voxelSizeMeters.
+	// VoxelSizeMeters: Must equal WorldManifest.blocks.voxelMeters.
 	VoxelSizeMeters float64           `json:"voxelSizeMeters"`
 	PaletteID       Slug              `json:"paletteId"`
 	Assets          []AssetDefinition `json:"assets"`
@@ -128,7 +128,7 @@ type AssetDefinition struct {
 	Runtime          *AssetRuntime `json:"runtime,omitzero"`
 	DimensionsVoxels VoxelExtent   `json:"dimensionsVoxels"`
 	BoundsMeters     AABB          `json:"boundsMeters"`
-	// Footprint: Navigation cells occupied at QuarterTurns 0.
+	// Footprint: Blocks occupied at QuarterTurns 0.
 	Footprint        GridFootprint     `json:"footprint"`
 	BlocksNavigation bool              `json:"blocksNavigation"`
 	AnimationClips   []AnimationClip   `json:"animationClips"`

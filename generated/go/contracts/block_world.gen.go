@@ -116,16 +116,6 @@ type WaterFall struct {
 // SchemaName returns the contract name used for validation.
 func (WaterFall) SchemaName() string { return "WaterFall" }
 
-// BlockPos: Block coordinates inside the volume.
-type BlockPos struct {
-	X int64 `json:"x"`
-	Y int64 `json:"y"`
-	Z int64 `json:"z"`
-}
-
-// SchemaName returns the contract name used for validation.
-func (BlockPos) SchemaName() string { return "BlockPos" }
-
 // StaticProp: A fixed decorative asset placed at a world position.
 type StaticProp struct {
 	AssetID  Slug         `json:"assetId"`

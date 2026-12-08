@@ -14,17 +14,17 @@ pnpm --dir apps/web run preview-asset prop.a [prop.b] [--lod all] [--time 0.95] 
 
 The pipeline builds catalog **1.0.0**. Builds and drift checks validate the island world manifest and compare its `assetManifestVersion` with the version compiled from the asset sources. A catalog version change requires a full build before partial asset updates can resume.
 
-## Grid and conventions (ADR 0003)
+## Grid and conventions ([ADR 0012](../docs/adr/0012-block-world.md#grid))
 
 | Item | Value |
 | - | - |
-| World cell | 1 m. The renderer and simulation read the 256 × 256 grid at origin (−128, 0, −128) from `worlds/island/manifest.json`. |
-| Voxel | **1/16 m** (0.0625 m). 16 voxels per cell, 8 per height step |
-| Height step | **0.5 m**. Terrain heights are integers in steps; a cell's height is uniform |
+| World cell | 0.5 m. The 512 × 80 × 512 block volume starts at (−128, −8, −128) in `worlds/island/manifest.json`. |
+| Voxel | **1/16 m** (0.0625 m). 8 fine voxels per block edge |
+| Height step | **0.5 m**. The terrain authoring source samples heights at 1 m intervals horizontally |
 | Axes | +Y up, +X east, −Z north. The default camera sits on the +Z side |
 | Forward | Assets face **+Z** at yaw 0. Yaw +π/2 faces +X |
 | Pivot | **Bottom centre of the footprint**, at the cell height. Structures put their floor top half a voxel above it, so boards never z-fight the ground |
-| Footprint rotation | Quarter turns counter-clockwise seen from +Y. A footprint `width × depth` becomes `depth × width` on odd turns. `construction.anchor` is the min-x/min-z cell after rotation and is authoritative for placement |
+| Footprint rotation | Quarter turns counter-clockwise seen from +Y. A footprint `width × depth` becomes `depth × width` on odd turns. `construction.anchor` is the min-x/min-z block at its base layer after rotation and is authoritative for placement |
 | Terrain tiles | ½ m turf and path colour blocks, 1 m blocks on other natural surfaces, and ¼ m tiles (4 voxels) for tilled furrows and scatter. Stairs are 4 treads of ⅛ m inside the low cell |
 
 ## Palette

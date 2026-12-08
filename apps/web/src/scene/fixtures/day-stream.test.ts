@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import { parse } from "@symbios/contracts";
 import { describe, expect, it } from "vitest";
+import islandManifest from "../../../../../worlds/island/manifest.json" with { type: "json" };
 import island from "../../../../../assets/source/terrain/island.terrain.ts";
 import { clipForActivity } from "../render/creature.ts";
 import { StreamDriver } from "../stream/driver.ts";
@@ -48,7 +49,7 @@ describe("synthetic day stream", () => {
     const bench = terrain.props.find(p => p.assetId === "prop.potting_bench")!;
     const bounds = manifest.assets.find(a => a.assetId === bench.assetId)!.boundsMeters;
     const feet = manifest.assets.find(a => a.assetId === "creature.prototype")!.footprint;
-    const clearance = Math.hypot(feet.width, feet.depth) * terrain.cellSizeMeters / 2;
+    const clearance = Math.hypot(feet.width, feet.depth) * islandManifest.blocks.volume.blockMeters / 2;
     const yaw = bench.rotation * Math.PI / 2;
     let nearest = Infinity;
     for (const m of day.messages) {

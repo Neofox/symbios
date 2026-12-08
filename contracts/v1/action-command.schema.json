@@ -145,7 +145,7 @@
       "properties": {
         "kind": { "const": "plant" },
         "itemType": { "$ref": "common.schema.json#/$defs/Slug" },
-        "cell": { "$ref": "common.schema.json#/$defs/GridCoord" }
+        "cell": { "$ref": "common.schema.json#/$defs/BlockPos", "description": "The block cell at the item's base layer." }
       }
     },
     "WaterParams": {
@@ -179,7 +179,7 @@
       "properties": {
         "kind": { "const": "place" },
         "itemType": { "$ref": "common.schema.json#/$defs/Slug" },
-        "cell": { "$ref": "common.schema.json#/$defs/GridCoord" },
+        "cell": { "$ref": "common.schema.json#/$defs/BlockPos", "description": "The block cell at the item's base layer." },
         "rotation": { "$ref": "common.schema.json#/$defs/QuarterTurns" }
       }
     },

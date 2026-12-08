@@ -4,7 +4,7 @@
 
 The wire protocol is **2.0.0**. Snapshots and heartbeats carry the current block fingerprint and its event revision under [ADR 0012](../docs/adr/0012-block-world.md).
 
-The installed island terrain has its own disk format, [terrain version 3](terrain/v3/terrain-data.schema.json). The same generator produces its Go and TypeScript bindings. Its schema ID and file version are independent of the wire protocol. The asset pipeline, renderer and Go loader all validate the same terrain export.
+The installed island terrain has its own disk format, [terrain version 3](terrain/v3/terrain-data.schema.json). The same generator produces its Go and TypeScript bindings. Its schema ID and file version are independent of the wire protocol. The asset pipeline and current renderer consume this terrain export. The Go runtime loads the block world.
 
 The block codec's shared Go/TypeScript test vectors are [`tests/contracts/testdata/block-vectors.json`](../tests/contracts/testdata/block-vectors.json), written by [`make-block-vectors.mjs`](../tests/contracts/testdata/make-block-vectors.mjs) from the byte layouts in ADR 0012. The same generator writes `fixtures/valid/BlockWorld/tiny.json` and the invalid BlockWorld fixtures, and `make check-gen` runs it with `--check`.
 
@@ -60,7 +60,7 @@ See ADR 0003 for the rationale.
   - removals, renames and tightening need a major bump;
   - while the project is pre-release, every change, removals included, is made in place in `contracts/v1`. Peers require an exact version match, so the bump is a label: minor when a change only adds surface (a new required field for a new feature counts), major when it removes or changes existing surface. There is no `v2/` directory and no migration of stored data.
 - Deploy the runtime, mind and observer from the same release. The observer checks both the stream handshake and the protocol version in each HTTP or stream snapshot. An open pre-release viewer must be reloaded when its runtime upgrades.
-- Durable events, checkpoints and ledger records must identify their stored format. Format 1 restores a terrain-free state. Terrain-backed checkpoints identify their installed terrain bundle. They use format 2 when there are no active walks, format 3 for active walks, or format 4 when active walks coexist with unscheduled movement commands in the command book. World events currently live in memory. Wave 1B owns durable world history and its upgrade path. See [ADR 0004](../docs/adr/0004-action-lifecycle-and-determinism.md).
+- Durable events, checkpoints and ledger records must identify their stored format. Format 5 restores the installed block bundle and its edited chunks, revision, commands and active walks. The runtime rejects other checkpoint versions. World events currently live in memory. Wave 1B owns durable world history and its upgrade path. See [ADR 0004](../docs/adr/0004-action-lifecycle-and-determinism.md).
 
 ## Change process
 
@@ -70,3 +70,5 @@ See ADR 0003 for the rationale.
 4. Record the decision in an ADR when the change affects semantics: units, lifecycle, ordering, security or budget.
 
 Who may edit `contracts/` is set in `AGENTS.md`. The block world plans edit it in place under [ADR 0012](../docs/adr/0012-block-world.md).
+
+The 2.0.0 asset catalog measures footprints in blocks. Action cells and construction anchors carry three block coordinates, including the base layer. The world manifest supplies the block origin and size, fine voxel size and inclusive placement box. See [ADR 0012](../docs/adr/0012-block-world.md#grid).

@@ -242,7 +242,7 @@ export default {
   assetId: "prop.shipwreck",
   version: 1,
   category: "prop",
-  footprint: { width: 9, depth: 4 },
+  footprint: { width: 18, depth: 8 },
   blocksNavigation: true,
   provenance: {
     author: "symbios-3d-lead",

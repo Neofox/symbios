@@ -9,7 +9,7 @@
   "properties": {
     "manifestVersion": { "type": "string", "maxLength": 40 },
     "voxelSizeMeters": {
-      "description": "Must equal WorldManifest.spatial.voxelSizeMeters.",
+      "description": "Must equal WorldManifest.blocks.voxelMeters.",
       "type": "number",
       "minimum": 0.01,
       "maximum": 1
@@ -110,7 +110,7 @@
         "dimensionsVoxels": { "$ref": "common.schema.json#/$defs/VoxelExtent" },
         "boundsMeters": { "$ref": "common.schema.json#/$defs/Aabb" },
         "footprint": {
-          "description": "Navigation cells occupied at QuarterTurns 0.",
+          "description": "Blocks occupied at QuarterTurns 0.",
           "$ref": "common.schema.json#/$defs/GridFootprint"
         },
         "blocksNavigation": { "type": "boolean" },

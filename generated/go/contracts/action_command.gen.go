@@ -345,9 +345,10 @@ func (v SleepParams) MarshalJSONTo(enc *jsontext.Encoder) error {
 }
 
 type PlantParams struct {
-	Kind     string    `json:"kind"`
-	ItemType Slug      `json:"itemType"`
-	Cell     GridCoord `json:"cell"`
+	Kind     string `json:"kind"`
+	ItemType Slug   `json:"itemType"`
+	// Cell: The block cell at the item's base layer.
+	Cell BlockPos `json:"cell"`
 }
 
 // SchemaName returns the contract name used for validation.
@@ -398,9 +399,10 @@ func (v CraftParams) MarshalJSONTo(enc *jsontext.Encoder) error {
 // PlaceParams: Place a carried item on the construction grid inside the
 // world's placement bounds.
 type PlaceParams struct {
-	Kind     string       `json:"kind"`
-	ItemType Slug         `json:"itemType"`
-	Cell     GridCoord    `json:"cell"`
+	Kind     string `json:"kind"`
+	ItemType Slug   `json:"itemType"`
+	// Cell: The block cell at the item's base layer.
+	Cell     BlockPos     `json:"cell"`
 	Rotation QuarterTurns `json:"rotation"`
 }
 

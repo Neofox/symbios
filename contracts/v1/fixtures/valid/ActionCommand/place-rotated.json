@@ -10,8 +10,9 @@
     "kind": "place",
     "itemType": "furniture.stool",
     "cell": {
-      "x": 12,
-      "z": -3
+      "x": 232,
+      "y": 18,
+      "z": 272
     },
     "rotation": 1
   }

@@ -83,7 +83,8 @@ export interface SleepParams {
 export interface PlantParams {
   kind: "plant";
   itemType: Slug;
-  cell: GridCoord;
+  /** The block cell at the item's base layer. */
+  cell: BlockPos;
 }
 
 export interface WaterParams {
@@ -102,7 +103,8 @@ export interface CraftParams {
 export interface PlaceParams {
   kind: "place";
   itemType: Slug;
-  cell: GridCoord;
+  /** The block cell at the item's base layer. */
+  cell: BlockPos;
   rotation: QuarterTurns;
 }
 
@@ -145,6 +147,7 @@ export interface ActionDefinition {
 export type ActionKind = "move_to" | "inspect" | "gather" | "eat" | "drink" | "rest" | "sleep" | "plant" | "water" | "craft" | "place" | "wait";
 export const ActionKindValues = ["move_to", "inspect", "gather", "eat", "drink", "rest", "sleep", "plant", "water", "craft", "place", "wait"] as const satisfies readonly ActionKind[];
 
+/** A cell target is a block position at the item's base layer. */
 export type ActionTargetKind = "none" | "entity" | "entity_or_position" | "entity_or_item" | "cell";
 export const ActionTargetKindValues = ["none", "entity", "entity_or_position", "entity_or_item", "cell"] as const satisfies readonly ActionTargetKind[];
 
@@ -221,7 +224,7 @@ export interface ErrorDetail {
  */
 export interface AssetManifest {
   manifestVersion: string;
-  /** Must equal WorldManifest.spatial.voxelSizeMeters. */
+  /** Must equal WorldManifest.blocks.voxelMeters. */
   voxelSizeMeters: number;
   paletteId: Slug;
   assets: AssetDefinition[];
@@ -283,7 +286,7 @@ export interface AssetDefinition {
   runtime?: AssetRuntime;
   dimensionsVoxels: VoxelExtent;
   boundsMeters: Aabb;
-  /** Navigation cells occupied at QuarterTurns 0. */
+  /** Blocks occupied at QuarterTurns 0. */
   footprint: GridFootprint;
   blocksNavigation: boolean;
   animationClips: AnimationClip[];
@@ -380,13 +383,6 @@ export interface WaterBody {
 export interface WaterFall {
   at: BlockPos;
   to: WaterBodyId;
-}
-
-/** Block coordinates inside the volume. */
-export interface BlockPos {
-  x: number;
-  y: number;
-  z: number;
 }
 
 /** A fixed decorative asset placed at a world position. */
@@ -617,18 +613,16 @@ export interface Transform {
   yaw: Yaw;
 }
 
-/**
- * Navigation/construction cell index. Cell (x, z) covers [origin.x + x*cellSize, origin.x +
- * (x+1)*cellSize) on X and likewise on Z.
- */
-export interface GridCoord {
+/** Block coordinates inside the volume. */
+export interface BlockPos {
   x: number;
+  y: number;
   z: number;
 }
 
 /**
- * Cells occupied at QuarterTurns 0, measured along +X (width) and +Z (depth). Rotations swap
- * width and depth on odd quarter turns.
+ * Blocks occupied at QuarterTurns 0, measured along +X (width) and +Z (depth). Rotations
+ * swap width and depth on odd quarter turns.
  */
 export interface GridFootprint {
   width: number;
@@ -712,6 +706,7 @@ export interface DraftPosition {
 
 export interface DraftCell {
   x: number;
+  y: number;
   z: number;
 }
 
@@ -1107,11 +1102,12 @@ export type ConstructionState = "planned" | "building" | "complete" | "damaged";
 export const ConstructionStateValues = ["planned", "building", "complete", "damaged"] as const satisfies readonly ConstructionState[];
 
 /**
- * Grid-aligned placement. The anchor is the minimum-x, minimum-z occupied cell after
- * rotation. The entity transform is centred on the rotated footprint at ground height.
+ * Grid-aligned placement. The anchor is the minimum-x, minimum-z occupied block at the base
+ * layer after rotation. The entity transform is centred on the rotated footprint at ground
+ * height.
  */
 export interface Construction {
-  anchor: GridCoord;
+  anchor: BlockPos;
   footprint: GridFootprint;
   rotation: QuarterTurns;
   state: ConstructionState;
@@ -1646,7 +1642,6 @@ export interface WorldManifest {
    */
   seed: number;
   clock: ClockRules;
-  spatial: SpatialRules;
   placement: PlacementBounds;
   perception: PerceptionRules;
   blocks: BlockRules;
@@ -1661,6 +1656,11 @@ export interface WorldManifest {
  * is air.
  */
 export interface BlockRules {
+  /**
+   * Edge of one fine voxel of props, creatures and fixtures; blockMeters is an integer
+   * multiple.
+   */
+  voxelMeters: number;
   volume: BlockVolumeSpec;
   materials: BlockMaterial[];
 }
@@ -1721,28 +1721,10 @@ export interface ClockRules {
   startTimeOfDay: UnitInterval;
 }
 
-/**
- * Grid coordinates and scale shared by simulation and art. The island grid and its
- * construction bounds are recorded in ADR 0003.
- */
-export interface SpatialRules {
-  /** World position of the minimum corner of cell (0, 0). */
-  origin: Vec3;
-  /** Navigation and construction cell edge. */
-  cellSizeMeters: number;
-  gridWidth: number;
-  gridDepth: number;
-  /** Edge of one art voxel; cellSizeMeters must be an integer multiple. */
-  voxelSizeMeters: number;
-  /** Terrain height quantum (stepped terrain). */
-  heightStepMeters: number;
-}
-
-/** Inclusive cell rectangle and height limit for creature construction and placement. */
+/** Inclusive block-coordinate box for creature construction and placement. */
 export interface PlacementBounds {
-  min: GridCoord;
-  max: GridCoord;
-  maxHeightMeters: number;
+  min: BlockPos;
+  max: BlockPos;
 }
 
 export interface PerceptionRules {

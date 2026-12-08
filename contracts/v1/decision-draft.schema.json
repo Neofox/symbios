@@ -41,10 +41,11 @@
       "title": "DraftCell",
       "type": "object",
       "additionalProperties": false,
-      "required": ["x", "z"],
+      "required": ["x", "y", "z"],
       "properties": {
-        "x": { "type": "integer", "minimum": -100000, "maximum": 100000 },
-        "z": { "type": "integer", "minimum": -100000, "maximum": 100000 }
+        "x": { "type": "integer", "minimum": 0, "maximum": 4095 },
+        "y": { "type": "integer", "minimum": 0, "maximum": 4095 },
+        "z": { "type": "integer", "minimum": 0, "maximum": 4095 }
       }
     },
     "DraftAction": {

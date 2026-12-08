@@ -5,7 +5,7 @@
   "description": "Static world configuration: rules, spatial grid, perception limits and available actions. Loaded from worlds/<name>/manifest.json.",
   "type": "object",
   "additionalProperties": false,
-  "required": ["protocolVersion", "worldId", "name", "seed", "clock", "spatial", "placement", "perception", "blocks", "actions", "recipes", "environmentVariables", "assetManifestVersion"],
+  "required": ["protocolVersion", "worldId", "name", "seed", "clock", "placement", "perception", "blocks", "actions", "recipes", "environmentVariables", "assetManifestVersion"],
   "properties": {
     "protocolVersion": { "$ref": "common.schema.json#/$defs/ProtocolVersion" },
     "worldId": { "$ref": "common.schema.json#/$defs/WorldId" },
@@ -17,7 +17,6 @@
       "maximum": 9007199254740991
     },
     "clock": { "$ref": "#/$defs/ClockRules" },
-    "spatial": { "$ref": "#/$defs/SpatialRules" },
     "placement": { "$ref": "#/$defs/PlacementBounds" },
     "perception": { "$ref": "#/$defs/PerceptionRules" },
     "blocks": { "$ref": "#/$defs/BlockRules" },
@@ -45,8 +44,9 @@
       "description": "The block volume and its material table. A block's id is its index in materials; index 0 is air.",
       "type": "object",
       "additionalProperties": false,
-      "required": ["volume", "materials"],
+      "required": ["volume", "materials", "voxelMeters"],
       "properties": {
+        "voxelMeters": { "type": "number", "minimum": 0.01, "maximum": 1, "description": "Edge of one fine voxel of props, creatures and fixtures; blockMeters is an integer multiple." },
         "volume": { "$ref": "#/$defs/BlockVolumeSpec" },
         "materials": {
           "type": "array",
@@ -135,49 +135,15 @@
         "startTimeOfDay": { "$ref": "common.schema.json#/$defs/UnitInterval" }
       }
     },
-    "SpatialRules": {
-      "title": "SpatialRules",
-      "description": "Grid coordinates and scale shared by simulation and art. The island grid and its construction bounds are recorded in ADR 0003.",
-      "type": "object",
-      "additionalProperties": false,
-      "required": ["origin", "cellSizeMeters", "gridWidth", "gridDepth", "voxelSizeMeters", "heightStepMeters"],
-      "properties": {
-        "origin": {
-          "description": "World position of the minimum corner of cell (0, 0).",
-          "$ref": "common.schema.json#/$defs/Vec3"
-        },
-        "cellSizeMeters": {
-          "description": "Navigation and construction cell edge.",
-          "type": "number",
-          "minimum": 0.25,
-          "maximum": 4
-        },
-        "gridWidth": { "type": "integer", "minimum": 1, "maximum": 4096 },
-        "gridDepth": { "type": "integer", "minimum": 1, "maximum": 4096 },
-        "voxelSizeMeters": {
-          "description": "Edge of one art voxel; cellSizeMeters must be an integer multiple.",
-          "type": "number",
-          "minimum": 0.01,
-          "maximum": 1
-        },
-        "heightStepMeters": {
-          "description": "Terrain height quantum (stepped terrain).",
-          "type": "number",
-          "minimum": 0.0625,
-          "maximum": 4
-        }
-      }
-    },
     "PlacementBounds": {
       "title": "PlacementBounds",
-      "description": "Inclusive cell rectangle and height limit for creature construction and placement.",
+      "description": "Inclusive block-coordinate box for creature construction and placement.",
       "type": "object",
       "additionalProperties": false,
-      "required": ["min", "max", "maxHeightMeters"],
+      "required": ["min", "max"],
       "properties": {
-        "min": { "$ref": "common.schema.json#/$defs/GridCoord" },
-        "max": { "$ref": "common.schema.json#/$defs/GridCoord" },
-        "maxHeightMeters": { "type": "number", "minimum": 0, "maximum": 64 }
+        "min": { "$ref": "common.schema.json#/$defs/BlockPos" },
+        "max": { "$ref": "common.schema.json#/$defs/BlockPos" }
       }
     },
     "PerceptionRules": {

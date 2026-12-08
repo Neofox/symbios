@@ -1,5 +1,5 @@
 {
-  "manifestVersion": "1.0.0",
+  "manifestVersion": "2.0.0",
   "voxelSizeMeters": 0.0625,
   "paletteId": "palette.island_warm",
   "assets": [
@@ -34,8 +34,8 @@
         }
       },
       "footprint": {
-        "width": 1,
-        "depth": 1
+        "width": 2,
+        "depth": 2
       },
       "blocksNavigation": false,
       "animationClips": [
@@ -163,8 +163,8 @@
         }
       },
       "footprint": {
-        "width": 1,
-        "depth": 1
+        "width": 2,
+        "depth": 2
       },
       "blocksNavigation": false,
       "animationClips": [],
@@ -207,8 +207,8 @@
         }
       },
       "footprint": {
-        "width": 1,
-        "depth": 1
+        "width": 2,
+        "depth": 2
       },
       "blocksNavigation": false,
       "animationClips": [],
@@ -250,8 +250,8 @@
         }
       },
       "footprint": {
-        "width": 1,
-        "depth": 1
+        "width": 2,
+        "depth": 2
       },
       "blocksNavigation": false,
       "animationClips": [],
@@ -293,8 +293,8 @@
         }
       },
       "footprint": {
-        "width": 1,
-        "depth": 1
+        "width": 2,
+        "depth": 2
       },
       "blocksNavigation": false,
       "animationClips": [],
@@ -336,8 +336,8 @@
         }
       },
       "footprint": {
-        "width": 1,
-        "depth": 1
+        "width": 2,
+        "depth": 2
       },
       "blocksNavigation": false,
       "animationClips": [],
@@ -379,8 +379,8 @@
         }
       },
       "footprint": {
-        "width": 1,
-        "depth": 1
+        "width": 2,
+        "depth": 2
       },
       "blocksNavigation": false,
       "animationClips": [],
@@ -423,8 +423,8 @@
         }
       },
       "footprint": {
-        "width": 1,
-        "depth": 1
+        "width": 2,
+        "depth": 2
       },
       "blocksNavigation": false,
       "animationClips": [],
@@ -466,8 +466,8 @@
         }
       },
       "footprint": {
-        "width": 1,
-        "depth": 1
+        "width": 2,
+        "depth": 2
       },
       "blocksNavigation": false,
       "animationClips": [],
@@ -509,8 +509,8 @@
         }
       },
       "footprint": {
-        "width": 1,
-        "depth": 1
+        "width": 2,
+        "depth": 2
       },
       "blocksNavigation": false,
       "animationClips": [],
@@ -553,8 +553,8 @@
         }
       },
       "footprint": {
-        "width": 1,
-        "depth": 1
+        "width": 2,
+        "depth": 2
       },
       "blocksNavigation": false,
       "animationClips": [],
@@ -596,8 +596,8 @@
         }
       },
       "footprint": {
-        "width": 1,
-        "depth": 1
+        "width": 2,
+        "depth": 2
       },
       "blocksNavigation": false,
       "animationClips": [],
@@ -639,8 +639,8 @@
         }
       },
       "footprint": {
-        "width": 1,
-        "depth": 1
+        "width": 2,
+        "depth": 2
       },
       "blocksNavigation": false,
       "animationClips": [],
@@ -682,8 +682,8 @@
         }
       },
       "footprint": {
-        "width": 1,
-        "depth": 1
+        "width": 2,
+        "depth": 2
       },
       "blocksNavigation": true,
       "animationClips": [],
@@ -726,8 +726,8 @@
         }
       },
       "footprint": {
-        "width": 1,
-        "depth": 1
+        "width": 2,
+        "depth": 2
       },
       "blocksNavigation": true,
       "animationClips": [],
@@ -769,8 +769,8 @@
         }
       },
       "footprint": {
-        "width": 1,
-        "depth": 1
+        "width": 2,
+        "depth": 2
       },
       "blocksNavigation": true,
       "animationClips": [],
@@ -813,8 +813,8 @@
         }
       },
       "footprint": {
-        "width": 1,
-        "depth": 1
+        "width": 2,
+        "depth": 2
       },
       "blocksNavigation": true,
       "animationClips": [],
@@ -857,8 +857,8 @@
         }
       },
       "footprint": {
-        "width": 1,
-        "depth": 1
+        "width": 2,
+        "depth": 2
       },
       "blocksNavigation": false,
       "animationClips": [],
@@ -900,8 +900,8 @@
         }
       },
       "footprint": {
-        "width": 2,
-        "depth": 2
+        "width": 4,
+        "depth": 4
       },
       "blocksNavigation": true,
       "animationClips": [],
@@ -944,8 +944,8 @@
         }
       },
       "footprint": {
-        "width": 1,
-        "depth": 1
+        "width": 2,
+        "depth": 2
       },
       "blocksNavigation": true,
       "animationClips": [],
@@ -988,8 +988,8 @@
         }
       },
       "footprint": {
-        "width": 2,
-        "depth": 2
+        "width": 4,
+        "depth": 4
       },
       "blocksNavigation": true,
       "animationClips": [],
@@ -1031,8 +1031,8 @@
         }
       },
       "footprint": {
-        "width": 1,
-        "depth": 1
+        "width": 2,
+        "depth": 2
       },
       "blocksNavigation": true,
       "animationClips": [],
@@ -1075,8 +1075,8 @@
         }
       },
       "footprint": {
-        "width": 1,
-        "depth": 1
+        "width": 2,
+        "depth": 2
       },
       "blocksNavigation": true,
       "animationClips": [],
@@ -1119,8 +1119,8 @@
         }
       },
       "footprint": {
-        "width": 1,
-        "depth": 1
+        "width": 2,
+        "depth": 2
       },
       "blocksNavigation": false,
       "animationClips": [],
@@ -1163,8 +1163,8 @@
         }
       },
       "footprint": {
-        "width": 1,
-        "depth": 1
+        "width": 2,
+        "depth": 2
       },
       "blocksNavigation": true,
       "animationClips": [],
@@ -1207,8 +1207,8 @@
         }
       },
       "footprint": {
-        "width": 1,
-        "depth": 1
+        "width": 2,
+        "depth": 2
       },
       "blocksNavigation": true,
       "animationClips": [],
@@ -1251,8 +1251,8 @@
         }
       },
       "footprint": {
-        "width": 1,
-        "depth": 1
+        "width": 2,
+        "depth": 2
       },
       "blocksNavigation": false,
       "animationClips": [],
@@ -1294,8 +1294,8 @@
         }
       },
       "footprint": {
-        "width": 1,
-        "depth": 1
+        "width": 2,
+        "depth": 2
       },
       "blocksNavigation": false,
       "animationClips": [],
@@ -1337,8 +1337,8 @@
         }
       },
       "footprint": {
-        "width": 2,
-        "depth": 2
+        "width": 4,
+        "depth": 4
       },
       "blocksNavigation": true,
       "animationClips": [],
@@ -1381,8 +1381,8 @@
         }
       },
       "footprint": {
-        "width": 1,
-        "depth": 1
+        "width": 2,
+        "depth": 2
       },
       "blocksNavigation": true,
       "animationClips": [],
@@ -1425,8 +1425,8 @@
         }
       },
       "footprint": {
-        "width": 1,
-        "depth": 1
+        "width": 2,
+        "depth": 2
       },
       "blocksNavigation": false,
       "animationClips": [],
@@ -1469,8 +1469,8 @@
         }
       },
       "footprint": {
-        "width": 1,
-        "depth": 1
+        "width": 2,
+        "depth": 2
       },
       "blocksNavigation": false,
       "animationClips": [],
@@ -1513,8 +1513,8 @@
         }
       },
       "footprint": {
-        "width": 5,
-        "depth": 2
+        "width": 10,
+        "depth": 4
       },
       "blocksNavigation": true,
       "animationClips": [],
@@ -1557,8 +1557,8 @@
         }
       },
       "footprint": {
-        "width": 2,
-        "depth": 2
+        "width": 4,
+        "depth": 4
       },
       "blocksNavigation": true,
       "animationClips": [],
@@ -1601,8 +1601,8 @@
         }
       },
       "footprint": {
-        "width": 1,
-        "depth": 1
+        "width": 2,
+        "depth": 2
       },
       "blocksNavigation": true,
       "animationClips": [],
@@ -1644,8 +1644,8 @@
         }
       },
       "footprint": {
-        "width": 1,
-        "depth": 1
+        "width": 2,
+        "depth": 2
       },
       "blocksNavigation": true,
       "animationClips": [],
@@ -1688,8 +1688,8 @@
         }
       },
       "footprint": {
-        "width": 3,
-        "depth": 1
+        "width": 6,
+        "depth": 2
       },
       "blocksNavigation": true,
       "animationClips": [],
@@ -1732,8 +1732,8 @@
         }
       },
       "footprint": {
-        "width": 4,
-        "depth": 3
+        "width": 8,
+        "depth": 6
       },
       "blocksNavigation": false,
       "animationClips": [],
@@ -1775,8 +1775,8 @@
         }
       },
       "footprint": {
-        "width": 3,
-        "depth": 2
+        "width": 6,
+        "depth": 4
       },
       "blocksNavigation": false,
       "animationClips": [],
@@ -1818,8 +1818,8 @@
         }
       },
       "footprint": {
-        "width": 1,
-        "depth": 1
+        "width": 2,
+        "depth": 2
       },
       "blocksNavigation": true,
       "animationClips": [],
@@ -1861,8 +1861,8 @@
         }
       },
       "footprint": {
-        "width": 2,
-        "depth": 2
+        "width": 4,
+        "depth": 4
       },
       "blocksNavigation": true,
       "animationClips": [],
@@ -1905,8 +1905,8 @@
         }
       },
       "footprint": {
-        "width": 2,
-        "depth": 1
+        "width": 4,
+        "depth": 2
       },
       "blocksNavigation": false,
       "animationClips": [],
@@ -1967,8 +1967,8 @@
         }
       },
       "footprint": {
-        "width": 2,
-        "depth": 2
+        "width": 4,
+        "depth": 4
       },
       "blocksNavigation": true,
       "animationClips": [],
@@ -2011,8 +2011,8 @@
         }
       },
       "footprint": {
-        "width": 3,
-        "depth": 1
+        "width": 6,
+        "depth": 2
       },
       "blocksNavigation": true,
       "animationClips": [],
@@ -2055,8 +2055,8 @@
         }
       },
       "footprint": {
-        "width": 6,
-        "depth": 2
+        "width": 12,
+        "depth": 4
       },
       "blocksNavigation": false,
       "animationClips": [],
@@ -2099,8 +2099,8 @@
         }
       },
       "footprint": {
-        "width": 3,
-        "depth": 3
+        "width": 6,
+        "depth": 6
       },
       "blocksNavigation": true,
       "animationClips": [],
@@ -2143,8 +2143,8 @@
         }
       },
       "footprint": {
-        "width": 9,
-        "depth": 4
+        "width": 18,
+        "depth": 8
       },
       "blocksNavigation": true,
       "animationClips": [],
@@ -2187,8 +2187,8 @@
         }
       },
       "footprint": {
-        "width": 1,
-        "depth": 1
+        "width": 2,
+        "depth": 2
       },
       "blocksNavigation": true,
       "animationClips": [],
@@ -2230,8 +2230,8 @@
         }
       },
       "footprint": {
-        "width": 1,
-        "depth": 1
+        "width": 2,
+        "depth": 2
       },
       "blocksNavigation": true,
       "animationClips": [],
@@ -2274,8 +2274,8 @@
         }
       },
       "footprint": {
-        "width": 3,
-        "depth": 1
+        "width": 6,
+        "depth": 2
       },
       "blocksNavigation": true,
       "animationClips": [],
@@ -2318,8 +2318,8 @@
         }
       },
       "footprint": {
-        "width": 2,
-        "depth": 1
+        "width": 4,
+        "depth": 2
       },
       "blocksNavigation": true,
       "animationClips": [],
@@ -2362,8 +2362,8 @@
         }
       },
       "footprint": {
-        "width": 1,
-        "depth": 1
+        "width": 2,
+        "depth": 2
       },
       "blocksNavigation": true,
       "animationClips": [],
@@ -2405,8 +2405,8 @@
         }
       },
       "footprint": {
-        "width": 5,
-        "depth": 5
+        "width": 10,
+        "depth": 10
       },
       "blocksNavigation": true,
       "animationClips": [],
@@ -2449,8 +2449,8 @@
         }
       },
       "footprint": {
-        "width": 2,
-        "depth": 1
+        "width": 4,
+        "depth": 2
       },
       "blocksNavigation": true,
       "animationClips": [],
@@ -2492,8 +2492,8 @@
         }
       },
       "footprint": {
-        "width": 4,
-        "depth": 5
+        "width": 8,
+        "depth": 10
       },
       "blocksNavigation": true,
       "animationClips": [],
@@ -2564,8 +2564,8 @@
         }
       },
       "footprint": {
-        "width": 5,
-        "depth": 4
+        "width": 10,
+        "depth": 8
       },
       "blocksNavigation": false,
       "animationClips": [],

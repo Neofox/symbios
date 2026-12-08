@@ -20,7 +20,7 @@ import {
 } from "three";
 import type { StreamDriver } from "../stream/driver.ts";
 import { PoseInterpolator } from "../stream/interpolation.ts";
-import { rampIndex, type RampDir, type TerrainData, validateTerrainAssets, worldGridCellToTerrainCell } from "../terrain/terrain-data.ts";
+import { rampIndex, type RampDir, type TerrainData, validateTerrainAssets } from "../terrain/terrain-data.ts";
 import { AssetLibrary } from "./assets.ts";
 import { CameraRig } from "./camera.ts";
 import { approachCyclic, lightingFor, type LightingState } from "./daylight.ts";
@@ -29,7 +29,7 @@ import { voxelMaterial, sceneUniforms } from "./materials.ts";
 import { RenderMetrics } from "./metrics.ts";
 import { buildProps, type PropField } from "./props.ts";
 import { buildTerrainLod, SHADOW_LAYER, type TerrainLod } from "./terrain-lod.ts";
-import { buildScatter, type Scatter } from "./scatter.ts";
+import { addConstructionColumns, buildScatter, type Scatter } from "./scatter.ts";
 import { createWater, type WaterRig } from "./water.ts";
 import { createFireflies, type Fireflies } from "./fireflies.ts";
 import { lampStrength, lightStaticProps, setLampStrength } from "./lamplight.ts";
@@ -129,7 +129,7 @@ export class IslandScene {
     this.renderer.setPixelRatio(this.#dpr);
     this.metrics = new RenderMetrics(this.renderer);
     this.lib = new AssetLibrary(opts.assetBase);
-    this.entities = new EntityRegistry(this.lib, this.terrain, this.ramps);
+    this.entities = new EntityRegistry(this.lib, this.terrain, this.ramps, islandManifest.blocks.volume);
     this.lighting = lightingFor(this.timeOfDay, this.daylight);
 
     const q = QUALITY[this.quality];
@@ -152,6 +152,7 @@ export class IslandScene {
   }
 
   async init(world = parse("WorldManifest", islandManifest)): Promise<void> {
+    this.entities.volume = world.blocks.volume;
     let t0 = performance.now();
     const lap = (name: string) => {
       const now = performance.now();
@@ -177,7 +178,7 @@ export class IslandScene {
     this.scene.add(this.#contacts.group);
     lap("props");
     // Cosmetic scatter: instanced tufts, flowers, pebbles.
-    this.#scatter = await buildScatter(this.terrain, this.lib, this.ramps);
+    this.#scatter = await buildScatter(this.terrain, this.lib, this.ramps, world.blocks.volume);
     this.static.add(this.#scatter.group);
     lap("scatter");
     this.fireflies = createFireflies(this.terrain);
@@ -356,12 +357,7 @@ export class IslandScene {
     const cells = new Set<number>();
     for (const e of store.entities.values()) {
       const c = e.construction;
-      if (!c) continue;
-      const odd = c.rotation % 2 === 1;
-      const w = odd ? c.footprint.depth : c.footprint.width;
-      const dd = odd ? c.footprint.width : c.footprint.depth;
-      const [ax, az] = worldGridCellToTerrainCell(this.terrain, c.anchor.x, c.anchor.z);
-      for (let z = az; z < az + dd; z++) for (let x = ax; x < ax + w; x++) cells.add(z * this.terrain.gridWidth + x);
+      if (c) addConstructionColumns(cells, c, this.entities.volume);
     }
     this.#scatter.hideCells(cells);
   }

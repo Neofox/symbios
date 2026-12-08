@@ -77,7 +77,7 @@ export default {
   assetId: "prop.ruin_wall",
   version: 1,
   category: "prop",
-  footprint: { width: 3, depth: 1 },
+  footprint: { width: 6, depth: 2 },
   blocksNavigation: true,
   provenance: {
     author: "symbios-3d-lead",

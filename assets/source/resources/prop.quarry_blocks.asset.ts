@@ -105,7 +105,7 @@ export default {
   assetId: "prop.quarry_blocks",
   version: 1,
   category: "prop",
-  footprint: { width: 2, depth: 2 },
+  footprint: { width: 4, depth: 4 },
   blocksNavigation: true,
   provenance: { author: "symbios-3d-lead", tool: "symbios-voxel-pipeline", notes: "Stack of cut quarry blocks with an iron wedge and a pick (quarry resource node)." },
   build,

@@ -194,7 +194,7 @@ export default {
   assetId: "prop.watchtower_ruin",
   version: 1,
   category: "prop",
-  footprint: { width: 5, depth: 5 },
+  footprint: { width: 10, depth: 10 },
   blocksNavigation: true,
   provenance: {
     author: "symbios-3d-lead",

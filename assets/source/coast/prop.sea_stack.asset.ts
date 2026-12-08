@@ -174,7 +174,7 @@ export default {
   assetId: "prop.sea_stack",
   version: 1,
   category: "prop",
-  footprint: { width: 3, depth: 3 },
+  footprint: { width: 6, depth: 6 },
   blocksNavigation: true,
   provenance: {
     author: "symbios-3d-lead",

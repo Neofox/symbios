@@ -1,3 +1,6 @@
+import bench from "../../../../../assets/source/props/prop.potting_bench.asset.ts";
+import { compileAsset } from "./compile.ts";
+import { islandPalette } from "../voxel/palette.ts";
 import { spawnSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -16,6 +19,7 @@ it("refuses to build or check a catalog for an incompatible world", () => {
     mkdirSync(join(root, "worlds/island"), { recursive: true });
     const worldPath = "worlds/island/manifest.json";
     const world = parseJSON("WorldManifest", readFileSync(join(repo, worldPath), "utf8"));
+    const installed = world.assetManifestVersion;
     world.assetManifestVersion = "9.9.9";
     writeFileSync(join(root, worldPath), JSON.stringify(world));
     for (const args of [[], ["--check"]]) {
@@ -24,9 +28,17 @@ it("refuses to build or check a catalog for an incompatible world", () => {
       ], { cwd: root, encoding: "utf8" });
       expect(result.status).toBe(1);
       expect(result.stderr).toContain("9.9.9");
-      expect(result.stderr).toContain("1.0.0");
+      expect(result.stderr).toContain(installed);
     }
   } finally {
     rmSync(root, { recursive: true, force: true });
   }
+});
+
+it("scales geometry and bounds with the catalog voxel edge", () => {
+  const bake = (edge: number) => compileAsset(bench, islandPalette, "bench.ts", "bench.glb", edge).definition;
+  const fine = bake(0.0625);
+  const coarse = bake(0.125);
+  expect(coarse.dimensionsVoxels).toEqual(fine.dimensionsVoxels);
+  expect(coarse.boundsMeters.max.y).toBe(fine.boundsMeters.max.y * 2);
 });

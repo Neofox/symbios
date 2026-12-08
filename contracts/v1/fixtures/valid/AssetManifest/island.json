@@ -1,5 +1,5 @@
 {
-  "manifestVersion": "1.0.0",
+  "manifestVersion": "2.0.0",
   "voxelSizeMeters": 0.0625,
   "paletteId": "palette.island_warm",
   "assets": [
@@ -34,8 +34,8 @@
         }
       },
       "footprint": {
-        "width": 1,
-        "depth": 1
+        "width": 2,
+        "depth": 2
       },
       "blocksNavigation": false,
       "animationClips": [
@@ -163,8 +163,8 @@
         }
       },
       "footprint": {
-        "width": 4,
-        "depth": 5
+        "width": 8,
+        "depth": 10
       },
       "blocksNavigation": true,
       "animationClips": [],

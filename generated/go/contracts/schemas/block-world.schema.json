@@ -71,7 +71,7 @@
       "properties": {
         "id": { "$ref": "#/$defs/WaterBodyId" },
         "kind": { "$ref": "#/$defs/WaterBodyKind" },
-        "anchor": { "$ref": "#/$defs/BlockPos", "description": "The body's water cell with the smallest volume cell index x + sizeX*(z + sizeZ*y). Its region is the 6-connected component of water cells that contains it." },
+        "anchor": { "$ref": "common.schema.json#/$defs/BlockPos", "description": "The body's water cell with the smallest volume cell index x + sizeX*(z + sizeZ*y). Its region is the 6-connected component of water cells that contains it." },
         "levelMm": { "type": "integer", "minimum": -8000, "maximum": 32000, "description": "World y of the surface in millimetres." },
         "volumeLiters": { "type": "integer", "minimum": 0, "maximum": 1099511627776 },
         "inflowLitersPerTick": { "type": "integer", "minimum": 0, "maximum": 100000 },
@@ -85,20 +85,8 @@
       "additionalProperties": false,
       "required": ["at", "to"],
       "properties": {
-        "at": { "$ref": "#/$defs/BlockPos" },
+        "at": { "$ref": "common.schema.json#/$defs/BlockPos" },
         "to": { "$ref": "#/$defs/WaterBodyId" }
-      }
-    },
-    "BlockPos": {
-      "title": "BlockPos",
-      "description": "Block coordinates inside the volume.",
-      "type": "object",
-      "additionalProperties": false,
-      "required": ["x", "y", "z"],
-      "properties": {
-        "x": { "type": "integer", "minimum": 0, "maximum": 4095 },
-        "y": { "type": "integer", "minimum": 0, "maximum": 4095 },
-        "z": { "type": "integer", "minimum": 0, "maximum": 4095 }
       }
     },
     "StaticProp": {

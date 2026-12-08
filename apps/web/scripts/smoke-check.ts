@@ -61,8 +61,8 @@ function edgeDistance(at: number, pivot: number, origin: number, blocks: number)
   return Math.max(0, min - at, at - (min + blocks * blockMeters));
 }
 const distance = Math.hypot(
-  edgeDistance(x, oak.transform.position.x, origin.x, asset.footprint.width * 2),
-  edgeDistance(z, oak.transform.position.z, origin.z, asset.footprint.depth * 2),
+  edgeDistance(x, oak.transform.position.x, origin.x, asset.footprint.width),
+  edgeDistance(z, oak.transform.position.z, origin.z, asset.footprint.depth),
 );
 check(distance <= 1.5, `walker reaches the oak within the scripted radius (${distance.toFixed(3)} m)`);
 

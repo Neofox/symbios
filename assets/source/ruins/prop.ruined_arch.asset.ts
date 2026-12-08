@@ -136,7 +136,7 @@ export default {
   assetId: "prop.ruined_arch",
   version: 1,
   category: "prop",
-  footprint: { width: 6, depth: 2 },
+  footprint: { width: 12, depth: 4 },
   blocksNavigation: false,
   provenance: {
     author: "symbios-3d-lead",

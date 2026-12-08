@@ -5,7 +5,7 @@ export default {
   assetId: "flora.tree.round_small",
   version: 2,
   category: "flora",
-  footprint: { width: 1, depth: 1 },
+  footprint: { width: 2, depth: 2 },
   blocksNavigation: true,
   provenance: { author: "symbios-3d-lead", tool: "symbios-voxel-pipeline", notes: "Cosmetic forest dressing (terrain prop)." },
   build: (ctx) => broadleaf(ctx, 1204, 0.72),

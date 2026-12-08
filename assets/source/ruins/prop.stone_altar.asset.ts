@@ -70,7 +70,7 @@ export default {
   assetId: "prop.stone_altar",
   version: 1,
   category: "prop",
-  footprint: { width: 2, depth: 1 },
+  footprint: { width: 4, depth: 2 },
   blocksNavigation: true,
   provenance: {
     author: "symbios-3d-lead",

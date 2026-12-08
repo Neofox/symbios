@@ -6,7 +6,7 @@ export default {
   assetId: "item.material.twig",
   version: 1,
   category: "item",
-  footprint: { width: 1, depth: 1 },
+  footprint: { width: 2, depth: 2 },
   blocksNavigation: false,
   provenance: { author: "symbios-3d-lead", tool: "symbios-voxel-pipeline" },
   build: (ctx) => {

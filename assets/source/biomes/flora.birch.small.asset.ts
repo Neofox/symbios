@@ -5,7 +5,7 @@ export default {
   assetId: "flora.birch.small",
   version: 1,
   category: "flora",
-  footprint: { width: 1, depth: 1 },
+  footprint: { width: 2, depth: 2 },
   blocksNavigation: true,
   provenance: { author: "symbios-3d-lead", tool: "symbios-voxel-pipeline", notes: "Young autumn birch, about 3.3 m (south-west birch wood)." },
   build: (ctx) => birch(ctx, 2302, 0.55),

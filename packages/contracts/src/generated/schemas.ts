@@ -294,7 +294,8 @@ export const schemaDocuments: Readonly<Record<string, object>> = {
             "$ref": "common.schema.json#/$defs/Slug"
           },
           "cell": {
-            "$ref": "common.schema.json#/$defs/GridCoord"
+            "$ref": "common.schema.json#/$defs/BlockPos",
+            "description": "The block cell at the item's base layer."
           }
         }
       },
@@ -355,7 +356,8 @@ export const schemaDocuments: Readonly<Record<string, object>> = {
             "$ref": "common.schema.json#/$defs/Slug"
           },
           "cell": {
-            "$ref": "common.schema.json#/$defs/GridCoord"
+            "$ref": "common.schema.json#/$defs/BlockPos",
+            "description": "The block cell at the item's base layer."
           },
           "rotation": {
             "$ref": "common.schema.json#/$defs/QuarterTurns"
@@ -456,6 +458,7 @@ export const schemaDocuments: Readonly<Record<string, object>> = {
       },
       "ActionTargetKind": {
         "title": "ActionTargetKind",
+        "description": "A cell target is a block position at the item's base layer.",
         "type": "string",
         "enum": [
           "none",
@@ -682,7 +685,7 @@ export const schemaDocuments: Readonly<Record<string, object>> = {
         "maxLength": 40
       },
       "voxelSizeMeters": {
-        "description": "Must equal WorldManifest.spatial.voxelSizeMeters.",
+        "description": "Must equal WorldManifest.blocks.voxelMeters.",
         "type": "number",
         "minimum": 0.01,
         "maximum": 1
@@ -886,7 +889,7 @@ export const schemaDocuments: Readonly<Record<string, object>> = {
             "$ref": "common.schema.json#/$defs/Aabb"
           },
           "footprint": {
-            "description": "Navigation cells occupied at QuarterTurns 0.",
+            "description": "Blocks occupied at QuarterTurns 0.",
             "$ref": "common.schema.json#/$defs/GridFootprint"
           },
           "blocksNavigation": {
@@ -1085,7 +1088,7 @@ export const schemaDocuments: Readonly<Record<string, object>> = {
             "$ref": "#/$defs/WaterBodyKind"
           },
           "anchor": {
-            "$ref": "#/$defs/BlockPos",
+            "$ref": "common.schema.json#/$defs/BlockPos",
             "description": "The body's water cell with the smallest volume cell index x + sizeX*(z + sizeZ*y). Its region is the 6-connected component of water cells that contains it."
           },
           "levelMm": {
@@ -1124,38 +1127,10 @@ export const schemaDocuments: Readonly<Record<string, object>> = {
         ],
         "properties": {
           "at": {
-            "$ref": "#/$defs/BlockPos"
+            "$ref": "common.schema.json#/$defs/BlockPos"
           },
           "to": {
             "$ref": "#/$defs/WaterBodyId"
-          }
-        }
-      },
-      "BlockPos": {
-        "title": "BlockPos",
-        "description": "Block coordinates inside the volume.",
-        "type": "object",
-        "additionalProperties": false,
-        "required": [
-          "x",
-          "y",
-          "z"
-        ],
-        "properties": {
-          "x": {
-            "type": "integer",
-            "minimum": 0,
-            "maximum": 4095
-          },
-          "y": {
-            "type": "integer",
-            "minimum": 0,
-            "maximum": 4095
-          },
-          "z": {
-            "type": "integer",
-            "minimum": 0,
-            "maximum": 4095
           }
         }
       },
@@ -1685,31 +1660,37 @@ export const schemaDocuments: Readonly<Record<string, object>> = {
           }
         }
       },
-      "GridCoord": {
-        "title": "GridCoord",
-        "description": "Navigation/construction cell index. Cell (x, z) covers [origin.x + x*cellSize, origin.x + (x+1)*cellSize) on X and likewise on Z.",
+      "BlockPos": {
+        "title": "BlockPos",
+        "description": "Block coordinates inside the volume.",
         "type": "object",
         "additionalProperties": false,
         "required": [
           "x",
+          "y",
           "z"
         ],
         "properties": {
           "x": {
             "type": "integer",
-            "minimum": -100000,
-            "maximum": 100000
+            "minimum": 0,
+            "maximum": 4095
+          },
+          "y": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 4095
           },
           "z": {
             "type": "integer",
-            "minimum": -100000,
-            "maximum": 100000
+            "minimum": 0,
+            "maximum": 4095
           }
         }
       },
       "GridFootprint": {
         "title": "GridFootprint",
-        "description": "Cells occupied at QuarterTurns 0, measured along +X (width) and +Z (depth). Rotations swap width and depth on odd quarter turns.",
+        "description": "Blocks occupied at QuarterTurns 0, measured along +X (width) and +Z (depth). Rotations swap width and depth on odd quarter turns.",
         "type": "object",
         "additionalProperties": false,
         "required": [
@@ -1999,18 +1980,24 @@ export const schemaDocuments: Readonly<Record<string, object>> = {
         "additionalProperties": false,
         "required": [
           "x",
+          "y",
           "z"
         ],
         "properties": {
           "x": {
             "type": "integer",
-            "minimum": -100000,
-            "maximum": 100000
+            "minimum": 0,
+            "maximum": 4095
+          },
+          "y": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 4095
           },
           "z": {
             "type": "integer",
-            "minimum": -100000,
-            "maximum": 100000
+            "minimum": 0,
+            "maximum": 4095
           }
         }
       },
@@ -3352,7 +3339,7 @@ export const schemaDocuments: Readonly<Record<string, object>> = {
       },
       "Construction": {
         "title": "Construction",
-        "description": "Grid-aligned placement. The anchor is the minimum-x, minimum-z occupied cell after rotation. The entity transform is centred on the rotated footprint at ground height.",
+        "description": "Grid-aligned placement. The anchor is the minimum-x, minimum-z occupied block at the base layer after rotation. The entity transform is centred on the rotated footprint at ground height.",
         "type": "object",
         "additionalProperties": false,
         "required": [
@@ -3364,7 +3351,7 @@ export const schemaDocuments: Readonly<Record<string, object>> = {
         ],
         "properties": {
           "anchor": {
-            "$ref": "common.schema.json#/$defs/GridCoord"
+            "$ref": "common.schema.json#/$defs/BlockPos"
           },
           "footprint": {
             "$ref": "common.schema.json#/$defs/GridFootprint"
@@ -4995,7 +4982,6 @@ export const schemaDocuments: Readonly<Record<string, object>> = {
       "name",
       "seed",
       "clock",
-      "spatial",
       "placement",
       "perception",
       "blocks",
@@ -5023,9 +5009,6 @@ export const schemaDocuments: Readonly<Record<string, object>> = {
       },
       "clock": {
         "$ref": "#/$defs/ClockRules"
-      },
-      "spatial": {
-        "$ref": "#/$defs/SpatialRules"
       },
       "placement": {
         "$ref": "#/$defs/PlacementBounds"
@@ -5071,9 +5054,16 @@ export const schemaDocuments: Readonly<Record<string, object>> = {
         "additionalProperties": false,
         "required": [
           "volume",
-          "materials"
+          "materials",
+          "voxelMeters"
         ],
         "properties": {
+          "voxelMeters": {
+            "type": "number",
+            "minimum": 0.01,
+            "maximum": 1,
+            "description": "Edge of one fine voxel of props, creatures and fixtures; blockMeters is an integer multiple."
+          },
           "volume": {
             "$ref": "#/$defs/BlockVolumeSpec"
           },
@@ -5234,75 +5224,21 @@ export const schemaDocuments: Readonly<Record<string, object>> = {
           }
         }
       },
-      "SpatialRules": {
-        "title": "SpatialRules",
-        "description": "Grid coordinates and scale shared by simulation and art. The island grid and its construction bounds are recorded in ADR 0003.",
-        "type": "object",
-        "additionalProperties": false,
-        "required": [
-          "origin",
-          "cellSizeMeters",
-          "gridWidth",
-          "gridDepth",
-          "voxelSizeMeters",
-          "heightStepMeters"
-        ],
-        "properties": {
-          "origin": {
-            "description": "World position of the minimum corner of cell (0, 0).",
-            "$ref": "common.schema.json#/$defs/Vec3"
-          },
-          "cellSizeMeters": {
-            "description": "Navigation and construction cell edge.",
-            "type": "number",
-            "minimum": 0.25,
-            "maximum": 4
-          },
-          "gridWidth": {
-            "type": "integer",
-            "minimum": 1,
-            "maximum": 4096
-          },
-          "gridDepth": {
-            "type": "integer",
-            "minimum": 1,
-            "maximum": 4096
-          },
-          "voxelSizeMeters": {
-            "description": "Edge of one art voxel; cellSizeMeters must be an integer multiple.",
-            "type": "number",
-            "minimum": 0.01,
-            "maximum": 1
-          },
-          "heightStepMeters": {
-            "description": "Terrain height quantum (stepped terrain).",
-            "type": "number",
-            "minimum": 0.0625,
-            "maximum": 4
-          }
-        }
-      },
       "PlacementBounds": {
         "title": "PlacementBounds",
-        "description": "Inclusive cell rectangle and height limit for creature construction and placement.",
+        "description": "Inclusive block-coordinate box for creature construction and placement.",
         "type": "object",
         "additionalProperties": false,
         "required": [
           "min",
-          "max",
-          "maxHeightMeters"
+          "max"
         ],
         "properties": {
           "min": {
-            "$ref": "common.schema.json#/$defs/GridCoord"
+            "$ref": "common.schema.json#/$defs/BlockPos"
           },
           "max": {
-            "$ref": "common.schema.json#/$defs/GridCoord"
-          },
-          "maxHeightMeters": {
-            "type": "number",
-            "minimum": 0,
-            "maximum": 64
+            "$ref": "common.schema.json#/$defs/BlockPos"
           }
         }
       },

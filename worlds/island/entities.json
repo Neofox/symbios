@@ -129,12 +129,13 @@
       ],
       "construction": {
         "anchor": {
-          "x": 116,
-          "z": 136
+          "x": 232,
+          "y": 18,
+          "z": 272
         },
         "footprint": {
-          "width": 4,
-          "depth": 5
+          "width": 8,
+          "depth": 10
         },
         "rotation": 2,
         "state": "complete",

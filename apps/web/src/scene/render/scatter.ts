@@ -1,3 +1,4 @@
+import type { BlockVolumeSpec, Construction } from "@symbios/contracts";
 import { Box3, type Camera, Frustum, Group, InstancedMesh, Matrix4, type OrthographicCamera, type PerspectiveCamera, Quaternion, Vector3 } from "three";
 import { hash3, valueNoise2 } from "../voxel/grid.ts";
 import { cellHeight, cellSurface, heightAt, type RampDir, type TerrainData } from "../terrain/terrain-data.ts";
@@ -66,7 +67,21 @@ interface Chunk {
   layers: { matrices: Float32Array; cells: Int32Array }[];
 }
 
-export async function buildScatter(t: TerrainData, lib: AssetLibrary, ramps: Map<number, RampDir>): Promise<Scatter> {
+export function scatterColumn(volume: BlockVolumeSpec, x: number, z: number): number {
+  const bx = Math.floor((x - volume.origin.x) / volume.blockMeters);
+  const bz = Math.floor((z - volume.origin.z) / volume.blockMeters);
+  return bz * volume.size.x + bx;
+}
+
+export function addConstructionColumns(cells: Set<number>, c: Pick<Construction, "anchor" | "rotation" | "footprint">, volume: BlockVolumeSpec): void {
+  const odd = c.rotation % 2 === 1;
+  const width = odd ? c.footprint.depth : c.footprint.width;
+  const depth = odd ? c.footprint.width : c.footprint.depth;
+  for (let z = c.anchor.z; z < c.anchor.z + depth; z++)
+    for (let x = c.anchor.x; x < c.anchor.x + width; x++) cells.add(z * volume.size.x + x);
+}
+
+export async function buildScatter(t: TerrainData, lib: AssetLibrary, ramps: Map<number, RampDir>, volume: BlockVolumeSpec): Promise<Scatter> {
   const group = new Group();
   group.name = "scatter";
   const layers: Layer[] = [];
@@ -134,7 +149,7 @@ export async function buildScatter(t: TerrainData, lib: AssetLibrary, ramps: Map
           q.setFromAxisAngle(up, (Math.floor(hash3(tx, 9, tz, rule.seed) * 4) * Math.PI) / 2);
           m.compose(new Vector3(x, y, z), q, one);
           mats.push(...m.elements);
-          cells.push(gz * t.gridWidth + gx);
+          cells.push(scatterColumn(volume, x, z));
         }
       out.layers.push({ matrices: new Float32Array(mats), cells: new Int32Array(cells) });
     }

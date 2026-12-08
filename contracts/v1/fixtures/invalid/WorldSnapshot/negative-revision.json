@@ -10,7 +10,10 @@
     "simMillis": 3600000,
     "wallUnixMillis": 1796637600000,
     "eventCursor": 41,
-    "blocks": { "revision": 0, "fingerprint": "3e5df26d335c01ad" },
+    "blocks": {
+      "revision": 0,
+      "fingerprint": "3e5df26d335c01ad"
+    },
     "entities": [
       {
         "id": "ent_000001",
@@ -141,12 +144,13 @@
         ],
         "construction": {
           "anchor": {
-            "x": 116,
-            "z": 136
+            "x": 232,
+            "y": 18,
+            "z": 272
           },
           "footprint": {
-            "width": 4,
-            "depth": 5
+            "width": 8,
+            "depth": 10
           },
           "rotation": 2,
           "state": "complete",

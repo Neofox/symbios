@@ -1,4 +1,4 @@
-import type { Entity, GrowthStage } from "@symbios/contracts";
+import type { BlockVolumeSpec, Entity, GrowthStage } from "@symbios/contracts";
 import { Box3, Group, type Material, Matrix4, Mesh, type Object3D, type PointLight, type Raycaster, Vector3 } from "three";
 import type { PoseInterpolator } from "../stream/interpolation.ts";
 import type { WorldStore } from "../stream/world-store.ts";
@@ -53,12 +53,14 @@ export class EntityRegistry {
   readonly #lib: AssetLibrary;
   readonly #terrain: TerrainData;
   readonly #ramps: Map<number, RampDir>;
+  volume: BlockVolumeSpec;
   #cutaway = false;
   shadowRevision = 0;
   readonly #localTarget = new Vector3();
   readonly warnings: string[] = [];
 
-  constructor(lib: AssetLibrary, terrain: TerrainData, ramps: Map<number, RampDir>) {
+  constructor(lib: AssetLibrary, terrain: TerrainData, ramps: Map<number, RampDir>, volume: BlockVolumeSpec) {
+    this.volume = volume;
     this.#lib = lib;
     this.#terrain = terrain;
     this.#ramps = ramps;
@@ -197,7 +199,7 @@ export class EntityRegistry {
       v.occlusion = { revision: -1, matrix: new Matrix4(), blocksCanopy: false, blocksCottage: false };
     }
     if (v.cutaways.length && t.def) {
-      const half = this.#terrain.cellSizeMeters / 2;
+      const half = this.volume.blockMeters / 2;
       const x = t.def.footprint.width * half;
       const z = t.def.footprint.depth * half;
       v.interior = new Box3(new Vector3(-x, t.def.boundsMeters.min.y, -z), new Vector3(x, t.def.boundsMeters.max.y, z));
@@ -209,19 +211,20 @@ export class EntityRegistry {
   #place(v: Visual, e: Entity, interp: PoseInterpolator): void {
     const c = e.construction;
     if (c) {
-      // Grid-placed: the integer anchor is authoritative (ADR 0003); the pivot is the footprint centre.
+      // Grid-placed: the integer anchor is authoritative (ADR 0012); the pivot is the footprint centre.
       const odd = c.rotation % 2 === 1;
       const w = odd ? c.footprint.depth : c.footprint.width;
       const d = odd ? c.footprint.width : c.footprint.depth;
-      const cs = this.#terrain.cellSizeMeters;
-      const x = this.#terrain.worldGrid.origin.x + (c.anchor.x + w / 2) * cs;
-      const z = this.#terrain.worldGrid.origin.z + (c.anchor.z + d / 2) * cs;
+      const cs = this.volume.blockMeters;
+      const x = this.volume.origin.x + (c.anchor.x + w / 2) * cs;
+      const z = this.volume.origin.z + (c.anchor.z + d / 2) * cs;
+      const y = this.volume.origin.y + c.anchor.y * cs;
       const p = e.transform.position;
-      if (!v.placementWarned && (Math.abs(p.x - x) > 0.01 || Math.abs(p.z - z) > 0.01)) {
+      if (!v.placementWarned && (Math.abs(p.x - x) > 0.01 || Math.abs(p.y - y) > 0.01 || Math.abs(p.z - z) > 0.01)) {
         v.placementWarned = true;
         this.warnings.push(`${e.id} ${e.assetId}: transform (${p.x}, ${p.z}) disagrees with construction footprint centre (${x}, ${z}); using the footprint`);
       }
-      v.root.position.set(x, p.y, z);
+      v.root.position.set(x, y, z);
       v.root.rotation.y = (c.rotation * Math.PI) / 2;
       return;
     }

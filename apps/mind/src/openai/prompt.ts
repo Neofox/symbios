@@ -13,6 +13,7 @@ Rules:
 - Every action has all fields; fields the kind does not use must be null.
   move_to: targetEntityId OR position. inspect, drink, water: targetEntityId. gather: targetEntityId, optional maxQuantity.
   eat: itemType from inventory OR targetEntityId. rest, wait: durationMillis. sleep: optional targetEntityId and durationMillis.
+  cell: a block position {x, y, z} in 0.5 m blocks; y is the layer the item stands in.
   plant: itemType and cell. craft: recipeId, optional targetEntityId as the station. place: itemType, cell and rotation (0-3).
 - Memories you write are hypotheses or reflections, not facts. Reference event seqs and entity ids only from the observation.
 - Goal changes refer to existing goal ids from activeGoals, except op "create".

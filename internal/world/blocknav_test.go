@@ -17,7 +17,7 @@ func navFloorAt(t testing.TB, size int, origin c.Vec3) *State {
 	t.Helper()
 	m, cat := flatInputs(size)
 	m.Blocks.Volume.Origin = origin
-	cat.Assets = append(cat.Assets, c.AssetDefinition{AssetID: "test.box", Footprint: c.GridFootprint{Width: 1, Depth: 1}, BlocksNavigation: true, BoundsMeters: c.AABB{Max: c.Vec3{Y: 1}}}, c.AssetDefinition{AssetID: "test.decor", Footprint: c.GridFootprint{Width: 1, Depth: 1}})
+	cat.Assets = append(cat.Assets, c.AssetDefinition{AssetID: "test.box", Footprint: c.GridFootprint{Width: 2, Depth: 2}, BlocksNavigation: true, BoundsMeters: c.AABB{Max: c.Vec3{Y: 1}}}, c.AssetDefinition{AssetID: "test.decor", Footprint: c.GridFootprint{Width: 2, Depth: 2}})
 	w := bt.World(m.Blocks, func(x, y, z int) uint16 {
 		if y == 2 {
 			return bt.Stone

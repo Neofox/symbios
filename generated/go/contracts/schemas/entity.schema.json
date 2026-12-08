@@ -84,12 +84,12 @@
     },
     "Construction": {
       "title": "Construction",
-      "description": "Grid-aligned placement. The anchor is the minimum-x, minimum-z occupied cell after rotation. The entity transform is centred on the rotated footprint at ground height.",
+      "description": "Grid-aligned placement. The anchor is the minimum-x, minimum-z occupied block at the base layer after rotation. The entity transform is centred on the rotated footprint at ground height.",
       "type": "object",
       "additionalProperties": false,
       "required": ["anchor", "footprint", "rotation", "state", "progress"],
       "properties": {
-        "anchor": { "$ref": "common.schema.json#/$defs/GridCoord" },
+        "anchor": { "$ref": "common.schema.json#/$defs/BlockPos" },
         "footprint": { "$ref": "common.schema.json#/$defs/GridFootprint" },
         "rotation": { "$ref": "common.schema.json#/$defs/QuarterTurns" },
         "state": { "$ref": "#/$defs/ConstructionState" },

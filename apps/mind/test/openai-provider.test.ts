@@ -1,4 +1,5 @@
-import { validate } from "@symbios/contracts";
+import { fromDraft } from "../src/openai/draft.ts";
+import { parse, validate } from "@symbios/contracts";
 import { describe, expect, it } from "vitest";
 import { ResponsesError } from "../src/openai/client.ts";
 import { OpenAIMindProvider } from "../src/openai/provider.ts";
@@ -137,4 +138,11 @@ describe("MindRouter", () => {
     expect((await router.decide(budgeted(), signal)).provider).toBe("openai");
     expect((await new MindRouter(new RuleBasedMindProvider()).decide(budgeted(), signal)).provider).toBe("rule_based");
   });
+});
+
+it("maps a placement draft at its stated block layer", () => {
+  const d = draft();
+  const cell = { x: 232, y: 18, z: 272 };
+  d.actions = [{ ...d.actions[0]!, kind: "place", itemType: "cabin", rotation: 2, cell }];
+  expect(fromDraft(parse("DecisionDraft", d)).actions[0]).toEqual({ kind: "place", itemType: "cabin", rotation: 2, cell });
 });

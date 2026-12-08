@@ -5,7 +5,7 @@ export default {
   assetId: "flora.maple",
   version: 1,
   category: "flora",
-  footprint: { width: 1, depth: 1 },
+  footprint: { width: 2, depth: 2 },
   blocksNavigation: true,
   provenance: { author: "symbios-3d-lead", tool: "symbios-voxel-pipeline", notes: "Autumn maple, about 5.5 m." },
   build: (ctx) => maple(ctx, 2311),

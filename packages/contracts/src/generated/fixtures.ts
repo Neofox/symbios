@@ -31,8 +31,9 @@ export const ActionCommandFixtures: Readonly<Record<string, T.ActionCommand>> = 
       "kind": "place",
       "itemType": "furniture.stool",
       "cell": {
-        "x": 12,
-        "z": -3
+        "x": 232,
+        "y": 18,
+        "z": 272
       },
       "rotation": 1
     }
@@ -109,7 +110,7 @@ export const ApiErrorFixtures: Readonly<Record<string, T.ApiError>> = {
 
 export const AssetManifestFixtures: Readonly<Record<string, T.AssetManifest>> = {
   "island": {
-    "manifestVersion": "1.0.0",
+    "manifestVersion": "2.0.0",
     "voxelSizeMeters": 0.0625,
     "paletteId": "palette.island_warm",
     "assets": [
@@ -144,8 +145,8 @@ export const AssetManifestFixtures: Readonly<Record<string, T.AssetManifest>> = 
           }
         },
         "footprint": {
-          "width": 1,
-          "depth": 1
+          "width": 2,
+          "depth": 2
         },
         "blocksNavigation": false,
         "animationClips": [
@@ -273,8 +274,8 @@ export const AssetManifestFixtures: Readonly<Record<string, T.AssetManifest>> = 
           }
         },
         "footprint": {
-          "width": 4,
-          "depth": 5
+          "width": 8,
+          "depth": 10
         },
         "blocksNavigation": true,
         "animationClips": [],
@@ -1412,12 +1413,13 @@ export const EntityFixtures: Readonly<Record<string, T.Entity>> = {
     ],
     "construction": {
       "anchor": {
-        "x": 116,
-        "z": 136
+        "x": 232,
+        "y": 18,
+        "z": 272
       },
       "footprint": {
-        "width": 4,
-        "depth": 5
+        "width": 8,
+        "depth": 10
       },
       "rotation": 2,
       "state": "complete",
@@ -2080,28 +2082,17 @@ export const WorldManifestFixtures: Readonly<Record<string, T.WorldManifest>> = 
       "dayLengthMillis": 86400000,
       "startTimeOfDay": 0.25
     },
-    "spatial": {
-      "origin": {
-        "x": -128,
-        "y": 0,
-        "z": -128
-      },
-      "cellSizeMeters": 1,
-      "gridWidth": 256,
-      "gridDepth": 256,
-      "voxelSizeMeters": 0.0625,
-      "heightStepMeters": 0.5
-    },
     "placement": {
       "min": {
-        "x": 8,
-        "z": 8
+        "x": 16,
+        "y": 1,
+        "z": 16
       },
       "max": {
-        "x": 247,
-        "z": 247
-      },
-      "maxHeightMeters": 24
+        "x": 495,
+        "y": 63,
+        "z": 495
+      }
     },
     "perception": {
       "visionRangeMeters": 18,
@@ -2353,7 +2344,8 @@ export const WorldManifestFixtures: Readonly<Record<string, T.WorldManifest>> = 
           "placeable": true,
           "wettable": false
         }
-      ]
+      ],
+      "voxelMeters": 0.0625
     },
     "actions": [
       {
@@ -2502,7 +2494,7 @@ export const WorldManifestFixtures: Readonly<Record<string, T.WorldManifest>> = 
       "soil_moisture",
       "co2_level"
     ],
-    "assetManifestVersion": "1.0.0"
+    "assetManifestVersion": "2.0.0"
   },
 };
 
@@ -2650,12 +2642,13 @@ export const WorldSnapshotFixtures: Readonly<Record<string, T.WorldSnapshot>> = 
         ],
         "construction": {
           "anchor": {
-            "x": 116,
-            "z": 136
+            "x": 232,
+            "y": 18,
+            "z": 272
           },
           "footprint": {
-            "width": 4,
-            "depth": 5
+            "width": 8,
+            "depth": 10
           },
           "rotation": 2,
           "state": "complete",
@@ -2906,12 +2899,13 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
             ],
             "construction": {
               "anchor": {
-                "x": 116,
-                "z": 136
+                "x": 232,
+                "y": 18,
+                "z": 272
               },
               "footprint": {
-                "width": 4,
-                "depth": 5
+                "width": 8,
+                "depth": 10
               },
               "rotation": 2,
               "state": "complete",
@@ -3206,12 +3200,13 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
             ],
             "construction": {
               "anchor": {
-                "x": 116,
-                "z": 136
+                "x": 232,
+                "y": 18,
+                "z": 272
               },
               "footprint": {
-                "width": 4,
-                "depth": 5
+                "width": 8,
+                "depth": 10
               },
               "rotation": 2,
               "state": "complete",
@@ -3697,12 +3692,13 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
             ],
             "construction": {
               "anchor": {
-                "x": 116,
-                "z": 136
+                "x": 232,
+                "y": 18,
+                "z": 272
               },
               "footprint": {
-                "width": 4,
-                "depth": 5
+                "width": 8,
+                "depth": 10
               },
               "rotation": 2,
               "state": "complete",

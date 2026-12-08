@@ -85,3 +85,11 @@ func TestRulesRejectEachBrokenInvariant(t *testing.T) {
 		})
 	}
 }
+
+func TestVoxelRatio(t *testing.T) {
+	r := islandRules(t)
+	r.VoxelMeters = 0.3
+	if err := ValidateRules(r); err == nil {
+		t.Fatal("fractional voxel ratio accepted")
+	}
+}

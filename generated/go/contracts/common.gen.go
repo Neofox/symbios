@@ -114,17 +114,17 @@ type Transform struct {
 // SchemaName returns the contract name used for validation.
 func (Transform) SchemaName() string { return "Transform" }
 
-// GridCoord: Navigation/construction cell index. Cell (x, z) covers [origin.x
-// + x*cellSize, origin.x + (x+1)*cellSize) on X and likewise on Z.
-type GridCoord struct {
+// BlockPos: Block coordinates inside the volume.
+type BlockPos struct {
 	X int64 `json:"x"`
+	Y int64 `json:"y"`
 	Z int64 `json:"z"`
 }
 
 // SchemaName returns the contract name used for validation.
-func (GridCoord) SchemaName() string { return "GridCoord" }
+func (BlockPos) SchemaName() string { return "BlockPos" }
 
-// GridFootprint: Cells occupied at QuarterTurns 0, measured along +X (width)
+// GridFootprint: Blocks occupied at QuarterTurns 0, measured along +X (width)
 // and +Z (depth). Rotations swap width and depth on odd quarter turns.
 type GridFootprint struct {
 	Width int64 `json:"width"`

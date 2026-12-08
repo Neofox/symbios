@@ -161,7 +161,7 @@ export default {
   assetId: "prop.cave_mouth",
   version: 1,
   category: "prop",
-  footprint: { width: 5, depth: 2 },
+  footprint: { width: 10, depth: 4 },
   blocksNavigation: true,
   provenance: {
     author: "symbios-3d-lead",

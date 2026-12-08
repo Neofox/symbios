@@ -7,7 +7,7 @@ export default {
   category: "flora",
   // Scatter draws deco only up close (scatter.ts), so no baked LODs.
   lods: [],
-  footprint: { width: 1, depth: 1 },
+  footprint: { width: 2, depth: 2 },
   blocksNavigation: false,
   provenance: { author: "symbios-3d-lead", tool: "symbios-voxel-pipeline" },
   build: (ctx) => tuft(ctx, 1101, false),

@@ -2,6 +2,8 @@
 
 **Status:** Accepted for protocol 1.0.0 at the Wave 0 review. Partly superseded by [ADR 0012](0012-block-world.md) (the 1 m cell and the terrain heightfield; water units).
 
+The active block grid, construction anchors, placement bounds and footprint snap rule are specified in [ADR 0012](0012-block-world.md#grid).
+
 ## Decision
 
 ### Space

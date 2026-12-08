@@ -39,8 +39,13 @@ func NewBundle(m contracts.WorldManifest, catalog contracts.AssetManifest, start
 	if _, err := hex.DecodeString(id); err != nil {
 		return nil, fmt.Errorf("world: invalid bundle ID: %w", err)
 	}
-	if catalog.ManifestVersion != m.AssetManifestVersion || catalog.VoxelSizeMeters != m.Spatial.VoxelSizeMeters {
+	if catalog.ManifestVersion != m.AssetManifestVersion || catalog.VoxelSizeMeters != m.Blocks.VoxelMeters {
 		return nil, fmt.Errorf("world: catalog version or voxel size mismatch")
+	}
+	lo, hi, extent := m.Placement.Min, m.Placement.Max, m.Blocks.Volume.Size
+	if lo.X < 0 || lo.Y < 0 || lo.Z < 0 || hi.X >= extent.X || hi.Y >= extent.Y || hi.Z >= extent.Z ||
+		lo.X > hi.X || lo.Y > hi.Y || lo.Z > hi.Z {
+		return nil, fmt.Errorf("world: placement box must be ordered and inside the block volume")
 	}
 	b := &Bundle{bundleID: id, assets: make(map[contracts.Slug]assetFootprint, len(catalog.Assets))}
 	raw, err := json.Marshal(m, json.FormatNilSliceAsNull(true))
@@ -54,7 +59,7 @@ func NewBundle(m contracts.WorldManifest, catalog contracts.AssetManifest, start
 		if _, dup := b.assets[a.AssetID]; dup {
 			return nil, fmt.Errorf("world: duplicate asset %s", a.AssetID)
 		}
-		b.assets[a.AssetID] = assetFootprint{a.Footprint, footprintBlocks(a), a.BlocksNavigation, a.BoundsMeters.Max.Y}
+		b.assets[a.AssetID] = assetFootprint{a.Footprint, a.BlocksNavigation, a.BoundsMeters.Max.Y}
 	}
 	for _, recipe := range m.Recipes {
 		if id := recipe.StationAssetID; id != nil {
@@ -85,9 +90,9 @@ func (t *Bundle) MatchesManifest(m contracts.WorldManifest) bool {
 const NavigationRulesVersion = "symbios-navigation-v2"
 
 type assetFootprint struct {
-	size, blockSize contracts.GridFootprint
-	blocks          bool
-	top             float64
+	size   contracts.GridFootprint
+	blocks bool
+	top    float64
 }
 
 func rotated(size contracts.GridFootprint, turns contracts.QuarterTurns) contracts.GridFootprint {

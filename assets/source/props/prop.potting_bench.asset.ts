@@ -6,7 +6,7 @@ export default {
   assetId: "prop.potting_bench",
   version: 2,
   category: "prop",
-  footprint: { width: 2, depth: 1 },
+  footprint: { width: 4, depth: 2 },
   blocksNavigation: false,
   provenance: { author: "symbios-3d-lead", tool: "symbios-voxel-pipeline" },
   build(ctx) {

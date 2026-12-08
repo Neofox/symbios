@@ -5,7 +5,7 @@ export default {
   assetId: "deco.glowcap",
   version: 1,
   category: "flora",
-  footprint: { width: 1, depth: 1 },
+  footprint: { width: 2, depth: 2 },
   blocksNavigation: false,
   // Scatter draws deco only up close, so no baked LODs.
   lods: [],

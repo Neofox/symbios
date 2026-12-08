@@ -1,4 +1,5 @@
 /// <reference types="vite/client" />
+import manifest from "../../../../../worlds/island/manifest.json" with { type: "json" };
 // Asset preview: compiles voxel sources live (assets/source/**/*.asset.ts) and
 // renders them on a 1 m grid next to the creature for scale, from two 3/4
 // views (front-right and back-left). No build step and no manifest change, so
@@ -87,7 +88,7 @@ async function compile(id: string): Promise<{ scene: Group; info: PreviewInfo; s
   const mod = file ? ((await import(/* @vite-ignore */ `/@fs${file}?t=${Date.now()}`)) as { default: AssetSource }) : await sources[key]!();
   const src = mod.default;
   const sourcePath = key.slice(key.indexOf("assets/source/"));
-  const compiled = compileAsset(src, islandPalette, sourcePath, sourcePath.replace(/^assets\/source\//, "assets/runtime/").replace(/\.asset\.ts$/, ".glb"));
+  const compiled = compileAsset(src, islandPalette, sourcePath, sourcePath.replace(/^assets\/source\//, "assets/runtime/").replace(/\.asset\.ts$/, ".glb"), manifest.blocks.voxelMeters);
   const buf = compiled.glb.buffer.slice(compiled.glb.byteOffset, compiled.glb.byteOffset + compiled.glb.byteLength) as ArrayBuffer;
   const gltf = await loader.parseAsync(buf, "");
   const d = compiled.definition.dimensionsVoxels;
@@ -105,7 +106,7 @@ async function compile(id: string): Promise<{ scene: Group; info: PreviewInfo; s
     info: {
       assetId: id,
       dimensionsVoxels: d,
-      sizeMeters: { x: d.x / 16, y: d.y / 16, z: d.z / 16 },
+      sizeMeters: { x: d.x * manifest.blocks.voxelMeters, y: d.y * manifest.blocks.voxelMeters, z: d.z * manifest.blocks.voxelMeters },
       footprint: src.footprint,
       voxels: compiled.stats.voxels,
       triangles,
@@ -186,12 +187,12 @@ async function main(): Promise<void> {
     const rowGroup = new Group();
     for (const item of rowItems) {
       const box = new Box3().setFromObject(item.scene);
-      const w = Math.max(item.info.footprint.width, box.max.x - box.min.x);
+      const w = Math.max(item.info.footprint.width * manifest.blocks.volume.blockMeters, box.max.x - box.min.x);
       const obj = atLevel(item.scene, item.scale ? 1 : level);
       obj.position.set(x + w / 2, 0, z);
       rowGroup.add(obj);
-      if (!item.scale) rowGroup.add(footprintOutline(item.info.footprint.width, item.info.footprint.depth, new Vector3(x + w / 2, 0, z)));
-      maxDepth = Math.max(maxDepth, item.info.footprint.depth, box.max.z - box.min.z);
+      if (!item.scale) rowGroup.add(footprintOutline(item.info.footprint.width * manifest.blocks.volume.blockMeters, item.info.footprint.depth * manifest.blocks.volume.blockMeters, new Vector3(x + w / 2, 0, z)));
+      maxDepth = Math.max(maxDepth, item.info.footprint.depth * manifest.blocks.volume.blockMeters, box.max.z - box.min.z);
       x += w + 1;
     }
     rowGroup.position.z = row * (maxDepth + 2.5);
@@ -245,7 +246,7 @@ async function main(): Promise<void> {
   document.querySelector("#info")!.textContent = info
     .map(
       (i) =>
-        `${i.assetId}  ${i.dimensionsVoxels.x}×${i.dimensionsVoxels.y}×${i.dimensionsVoxels.z} vox (${i.sizeMeters.x.toFixed(2)}×${i.sizeMeters.y.toFixed(2)}×${i.sizeMeters.z.toFixed(2)} m)  footprint ${i.footprint.width}×${i.footprint.depth}  ${i.voxels} voxels  tris ${Object.entries(i.triangles)
+        `${i.assetId}  ${i.dimensionsVoxels.x}×${i.dimensionsVoxels.y}×${i.dimensionsVoxels.z} vox (${i.sizeMeters.x.toFixed(2)}×${i.sizeMeters.y.toFixed(2)}×${i.sizeMeters.z.toFixed(2)} m)  footprint ${i.footprint.width}×${i.footprint.depth} blocks  ${i.voxels} voxels  tris ${Object.entries(i.triangles)
           .map(([k, v]) => `L${k} ${v}`)
           .join(" / ")}  ${(i.glbBytes / 1024).toFixed(0)} KB`,
     )

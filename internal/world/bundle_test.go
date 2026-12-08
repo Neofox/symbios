@@ -121,3 +121,30 @@ func TestRestoreRejects(t *testing.T) {
 		}
 	}
 }
+
+func TestPlacementBoxMustFitVolume(t *testing.T) {
+	m, w := bt.Island(t)
+	cat := readWorldJSON[c.AssetManifest](t, "../../assets/runtime/manifest.json")
+	for _, change := range []func(*c.PlacementBounds){
+		func(p *c.PlacementBounds) { p.Max.X = 512 }, func(p *c.PlacementBounds) { p.Min.Y = p.Max.Y + 1 },
+	} {
+		candidate := m
+		change(&candidate.Placement)
+		if _, err := NewBundle(candidate, cat, w, testBundleID); err == nil {
+			t.Fatal("invalid placement accepted", candidate.Placement)
+		}
+	}
+}
+func TestConstructionLayerMatchesTransform(t *testing.T) {
+	_, es := loadIsland(t)
+	for i := range es {
+		if es[i].Construction != nil {
+			es[i].Transform.Position.Y = 1.5
+			if _, err := NewState(islandBundle(t), es); err == nil {
+				t.Fatal("inconsistent construction layer accepted")
+			}
+			return
+		}
+	}
+	t.Fatal("missing construction")
+}

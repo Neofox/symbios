@@ -121,7 +121,7 @@ A feet cell needs solid support, air or shallow water at its feet, and three air
 Cardinal moves cross at most one layer. The swept head cell on the lower side must clear the step in both directions.
 Uniform-cost search tries north, east, south and west, with level cost 2 and step cost 3. Equal costs retain their first parent.
 Contact height changes at the column boundary. Entity arrival uses distance to the snapped footprint rectangle, with 1 m of vertical tolerance.
-The installed 1 m catalog footprints and construction anchors are doubled on reading until the contract grid switch.
+The block edge is 0.5 m and contains eight 0.0625 m art voxels. Anchors and action cells are integer `BlockPos {x,y,z}` relative to the volume origin. The anchor is the minimum occupied X/Z block after rotation; its Y is the base layer and must match the transform. Footprint width and depth count blocks before rotation. For an unanchored pivot, snap each horizontal minimum to `floor((position - origin) / blockMeters - rotatedExtent / 2 + 0.5)`. The inclusive island placement box runs from (16, 1, 16) through (495, 63, 495).
 
 ### Change policy
 

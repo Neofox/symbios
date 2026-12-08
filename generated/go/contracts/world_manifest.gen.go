@@ -12,7 +12,6 @@ type WorldManifest struct {
 	// decisions => same history.
 	Seed                 int64                 `json:"seed"`
 	Clock                ClockRules            `json:"clock"`
-	Spatial              SpatialRules          `json:"spatial"`
 	Placement            PlacementBounds       `json:"placement"`
 	Perception           PerceptionRules       `json:"perception"`
 	Blocks               BlockRules            `json:"blocks"`
@@ -28,8 +27,11 @@ func (WorldManifest) SchemaName() string { return "WorldManifest" }
 // BlockRules: The block volume and its material table. A block's id is its
 // index in materials; index 0 is air.
 type BlockRules struct {
-	Volume    BlockVolumeSpec `json:"volume"`
-	Materials []BlockMaterial `json:"materials"`
+	// VoxelMeters: Edge of one fine voxel of props, creatures and fixtures;
+	// blockMeters is an integer multiple.
+	VoxelMeters float64         `json:"voxelMeters"`
+	Volume      BlockVolumeSpec `json:"volume"`
+	Materials   []BlockMaterial `json:"materials"`
 }
 
 // SchemaName returns the contract name used for validation.
@@ -118,31 +120,11 @@ type ClockRules struct {
 // SchemaName returns the contract name used for validation.
 func (ClockRules) SchemaName() string { return "ClockRules" }
 
-// SpatialRules: Grid coordinates and scale shared by simulation and art. The
-// island grid and its construction bounds are recorded in ADR 0003.
-type SpatialRules struct {
-	// Origin: World position of the minimum corner of cell (0, 0).
-	Origin Vec3 `json:"origin"`
-	// CellSizeMeters: Navigation and construction cell edge.
-	CellSizeMeters float64 `json:"cellSizeMeters"`
-	GridWidth      int64   `json:"gridWidth"`
-	GridDepth      int64   `json:"gridDepth"`
-	// VoxelSizeMeters: Edge of one art voxel; cellSizeMeters must be an integer
-	// multiple.
-	VoxelSizeMeters float64 `json:"voxelSizeMeters"`
-	// HeightStepMeters: Terrain height quantum (stepped terrain).
-	HeightStepMeters float64 `json:"heightStepMeters"`
-}
-
-// SchemaName returns the contract name used for validation.
-func (SpatialRules) SchemaName() string { return "SpatialRules" }
-
-// PlacementBounds: Inclusive cell rectangle and height limit for creature
-// construction and placement.
+// PlacementBounds: Inclusive block-coordinate box for creature construction
+// and placement.
 type PlacementBounds struct {
-	Min             GridCoord `json:"min"`
-	Max             GridCoord `json:"max"`
-	MaxHeightMeters float64   `json:"maxHeightMeters"`
+	Min BlockPos `json:"min"`
+	Max BlockPos `json:"max"`
 }
 
 // SchemaName returns the contract name used for validation.

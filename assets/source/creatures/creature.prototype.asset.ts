@@ -310,7 +310,7 @@ export default {
   assetId: "creature.prototype",
   version: 3,
   category: "creature",
-  footprint: { width: 1, depth: 1 },
+  footprint: { width: 2, depth: 2 },
   blocksNavigation: false,
   provenance: { author: "symbios-3d-lead", tool: "symbios-voxel-pipeline", notes: "Original design: moss-mantled sprout critter." },
   build,

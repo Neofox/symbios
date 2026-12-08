@@ -17,8 +17,8 @@ func walkingWorld(t *testing.T, maxDuration int64, interruptible bool) *State {
 	m.Blocks.Volume.Origin = contracts.Vec3{X: -0.25, Z: -0.25}
 	m.Actions = []contracts.ActionDefinition{{Kind: contracts.ActionKindMoveTo, MaxDurationMillis: contracts.DurationMillis(maxDuration), Interruptible: interruptible}}
 	cat.Assets = append(cat.Assets,
-		contracts.AssetDefinition{AssetID: "creature.test", Footprint: contracts.GridFootprint{Width: 1, Depth: 1}},
-		contracts.AssetDefinition{AssetID: "prop.blocker", Footprint: contracts.GridFootprint{Width: 1, Depth: 1}, BlocksNavigation: true},
+		contracts.AssetDefinition{AssetID: "creature.test", Footprint: contracts.GridFootprint{Width: 2, Depth: 2}},
+		contracts.AssetDefinition{AssetID: "prop.blocker", Footprint: contracts.GridFootprint{Width: 2, Depth: 2}, BlocksNavigation: true},
 	)
 	actor := contracts.Entity{ID: "ent_000001", Kind: contracts.EntityKindCreature, AssetID: "creature.test",
 		Creature: &contracts.CreatureBody{MaxSpeedMetersPerSecond: 1.4}, Transform: contracts.Transform{Position: contracts.Vec3{X: 0.5, Y: 1, Z: 2.5}}}

@@ -92,7 +92,7 @@ export default {
   assetId: "prop.driftwood",
   version: 1,
   category: "prop",
-  footprint: { width: 3, depth: 1 },
+  footprint: { width: 6, depth: 2 },
   blocksNavigation: true,
   provenance: { author: "symbios-3d-lead", tool: "symbios-voxel-pipeline", notes: "Bleached driftwood log with a root crown (beach dressing / wood source)." },
   build,

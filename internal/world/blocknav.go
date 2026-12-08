@@ -37,12 +37,6 @@ func (p *standPage) rank(i int) int {
 	return int(p.prefix[word]) + bits.OnesCount64(p.feet[word]&((uint64(1)<<bit)-1))
 }
 
-func footprintBlocks(a c.AssetDefinition) c.GridFootprint {
-	return c.GridFootprint{Width: 2 * a.Footprint.Width, Depth: 2 * a.Footprint.Depth}
-}
-func anchorBlocks(con *c.Construction, baseLayer int) (int, int) {
-	return int(2 * con.Anchor.X), int(2 * con.Anchor.Z)
-}
 func (b *Bundle) assetBox(id c.Slug, pos c.Vec3, turns c.QuarterTurns, con *c.Construction) (blockBox, error) {
 	asset, ok := b.assets[id]
 	if !ok {
@@ -53,7 +47,7 @@ func (b *Bundle) assetBox(id c.Slug, pos c.Vec3, turns c.QuarterTurns, con *c.Co
 	if turns < 0 || turns > 3 {
 		return blockBox{}, fmt.Errorf("invalid quarter turn for %s", id)
 	}
-	f := rotated(asset.blockSize, turns)
+	f := rotated(asset.size, turns)
 	layer := (pos.Y - origin.Y) / size
 	if (asset.blocks || con != nil) && layer != math.Trunc(layer) {
 		return blockBox{}, fmt.Errorf("%s base height is off the block grid", id)
@@ -65,7 +59,10 @@ func (b *Bundle) assetBox(id c.Slug, pos c.Vec3, turns c.QuarterTurns, con *c.Co
 		if con.Footprint != asset.size {
 			return blockBox{}, fmt.Errorf("construction footprint differs from catalog for %s", id)
 		}
-		x, z = anchorBlocks(con, y)
+		if con.Anchor.Y != int64(y) {
+			return blockBox{}, fmt.Errorf("construction layer differs from transform for %s", id)
+		}
+		x, z = int(con.Anchor.X), int(con.Anchor.Z)
 	}
 	box := blockBox{Cell{x, y, z}, Cell{x + int(f.Width) - 1, y + max(1, int(math.Ceil(asset.top/size))) - 1, z + int(f.Depth) - 1}, asset.blocks}
 	if asset.blocks || con != nil {

@@ -6,7 +6,7 @@ export default {
   assetId: "prop.flower_bank",
   version: 1,
   category: "prop",
-  footprint: { width: 3, depth: 2 },
+  footprint: { width: 6, depth: 4 },
   blocksNavigation: false,
   provenance: { author: "symbios-3d-lead", tool: "symbios-voxel-pipeline" },
   build(ctx) {

@@ -12,28 +12,17 @@
       "dayLengthMillis": 86400000,
       "startTimeOfDay": 0.25
     },
-    "spatial": {
-      "origin": {
-        "x": -128,
-        "y": 0,
-        "z": -128
-      },
-      "cellSizeMeters": 1,
-      "gridWidth": 256,
-      "gridDepth": 256,
-      "voxelSizeMeters": 0.0625,
-      "heightStepMeters": 0.5
-    },
     "placement": {
       "min": {
-        "x": 8,
-        "z": 8
+        "x": 16,
+        "y": 1,
+        "z": 16
       },
       "max": {
-        "x": 247,
-        "z": 247
-      },
-      "maxHeightMeters": 24
+        "x": 495,
+        "y": 63,
+        "z": 495
+      }
     },
     "perception": {
       "visionRangeMeters": 18,
@@ -285,7 +274,8 @@
           "placeable": true,
           "wettable": false
         }
-      ]
+      ],
+      "voxelMeters": 0.0625
     },
     "actions": [
       {
@@ -434,7 +424,7 @@
       "soil_moisture",
       "co2_level"
     ],
-    "assetManifestVersion": "1.0.0",
+    "assetManifestVersion": "2.0.0",
     "gravity": 9.81
   }
 }

@@ -25,8 +25,13 @@ import world from "../../../worlds/island/manifest.json" with { type: "json" };
 import SITES from "./island-sites.json" with { type: "json" };
 import { SURFACES, type PropPlacement, type RampDir, type Surface, type TerrainData, type TerrainSource } from "../../../apps/web/src/scene/terrain/terrain-data.ts";
 
-/** The world manifest's navigation grid: construction anchors are its cells. */
-const WORLD = world.spatial;
+/** The authored terrain samples one column per metre, with heights relative to sea level. */
+const { origin, size, blockMeters } = world.blocks.volume;
+const WORLD = {
+  gridWidth: size.x * blockMeters,
+  gridDepth: size.z * blockMeters,
+  origin: { x: origin.x, y: 0, z: origin.z },
+};
 
 const { gridWidth: W, gridDepth: D, origin: ORIGIN } = WORLD;
 const S = Object.fromEntries(SURFACES.map((n, i) => [n, i])) as Record<Surface, number>;

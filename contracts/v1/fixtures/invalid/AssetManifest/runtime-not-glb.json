@@ -2,7 +2,7 @@
   "description": "runtime exports are GLB",
   "expectPath": "/assets/0/runtime/path",
   "data": {
-    "manifestVersion": "x",
+    "manifestVersion": "2.0.0",
     "voxelSizeMeters": 0.0625,
     "paletteId": "palette.x",
     "assets": [
@@ -35,8 +35,8 @@
           }
         },
         "footprint": {
-          "width": 1,
-          "depth": 1
+          "width": 2,
+          "depth": 2
         },
         "blocksNavigation": true,
         "animationClips": [],

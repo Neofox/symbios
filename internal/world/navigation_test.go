@@ -27,7 +27,7 @@ func readWorldJSON[T any](t testing.TB, path string) T {
 }
 
 func flatInputs(size int) (contracts.WorldManifest, contracts.AssetManifest) {
-	m := contracts.WorldManifest{WorldID: "wld_test", Clock: contracts.ClockRules{StepMillis: 100, BioStepMillis: 1000, DayLengthMillis: 86400000}, Blocks: bt.Rules(size, size, size), AssetManifestVersion: "test", Spatial: contracts.SpatialRules{VoxelSizeMeters: 0.0625}, Placement: contracts.PlacementBounds{Max: contracts.GridCoord{X: int64(size/2 - 1), Z: int64(size/2 - 1)}}}
+	m := contracts.WorldManifest{WorldID: "wld_test", Clock: contracts.ClockRules{StepMillis: 100, BioStepMillis: 1000, DayLengthMillis: 86400000}, Blocks: bt.Rules(size, size, size), AssetManifestVersion: "test", Placement: contracts.PlacementBounds{Max: contracts.BlockPos{X: int64(size - 1), Y: int64(size - 1), Z: int64(size - 1)}}}
 	return m, contracts.AssetManifest{ManifestVersion: "test", VoxelSizeMeters: 0.0625}
 }
 func TestDynamicFootprintsFollowEntityChanges(t *testing.T) {
@@ -41,7 +41,7 @@ func TestDynamicFootprintsFollowEntityChanges(t *testing.T) {
 	if old.min != (Cell{232, 18, 272}) || old.max.X-old.min.X+1 != 8 || old.max.Z-old.min.Z+1 != 10 {
 		t.Fatal(old)
 	}
-	cabin.Construction.Anchor.X += 20
+	cabin.Construction.Anchor.X += 40
 	cabin.Construction.Rotation = 1
 	moved, err := s.bundle.entityBox(*cabin)
 	if err != nil {

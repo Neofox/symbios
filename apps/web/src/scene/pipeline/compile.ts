@@ -58,10 +58,10 @@ function flatten(parts: PartDef[], parent: [number, number, number], out: Flat[]
  * Compiles one source into a deterministic GLB and its AssetManifest entry.
  * `sourcePath` and `runtimePath` are repo-relative (assets/source/..., assets/runtime/...).
  */
-export function compileAsset(src: AssetSource, palette: Palette, sourcePath: string, runtimePath: string): CompiledAsset {
+export function compileAsset(src: AssetSource, palette: Palette, sourcePath: string, runtimePath: string, voxelMeters = VOXEL_SIZE): CompiledAsset {
   const ctx = buildContext(palette);
   const built = src.build(ctx);
-  const vs = VOXEL_SIZE;
+  const vs = voxelMeters;
   const flat: Flat[] = [];
   flatten(built.parts, [0, 0, 0], flat);
 
@@ -121,7 +121,7 @@ export function compileAsset(src: AssetSource, palette: Palette, sourcePath: str
     const at = f.part.at ?? [0, 0, 0];
     restT.set(f.part.name, [at[0] * vs, at[1] * vs, at[2] * vs]);
   }
-  const animations: GlbAnimation[] = (built.clips ?? []).map((clip) => bakeClip(clip, restT, src.assetId));
+  const animations: GlbAnimation[] = (built.clips ?? []).map((clip) => bakeClip(clip, restT, src.assetId, voxelMeters));
 
   const glb = writeGlb({
     voxelSize: vs,
@@ -188,7 +188,7 @@ export function downsample(g: VoxelGrid, f: number): VoxelGrid {
   return out;
 }
 
-function bakeClip(clip: ClipDef, restT: Map<string, [number, number, number]>, assetId: string): GlbAnimation {
+function bakeClip(clip: ClipDef, restT: Map<string, [number, number, number]>, assetId: string, voxelMeters: number): GlbAnimation {
   const dur = clip.durationMillis / 1000;
   return {
     name: clip.name,
@@ -203,7 +203,7 @@ function bakeClip(clip: ClipDef, restT: Map<string, [number, number, number]>, a
       const values: number[] = [];
       for (const k of keys) {
         if (tr.path === "rotation") values.push(...eulerDegToQuat(k.v));
-        else values.push(rest[0] + k.v[0] * VOXEL_SIZE, rest[1] + k.v[1] * VOXEL_SIZE, rest[2] + k.v[2] * VOXEL_SIZE);
+        else values.push(rest[0] + k.v[0] * voxelMeters, rest[1] + k.v[1] * voxelMeters, rest[2] + k.v[2] * voxelMeters);
       }
       return { node: tr.part, path: tr.path, times, values };
     }),

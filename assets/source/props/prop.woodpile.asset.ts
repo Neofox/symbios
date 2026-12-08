@@ -19,7 +19,7 @@ export default {
   assetId: "prop.woodpile",
   version: 2,
   category: "prop",
-  footprint: { width: 2, depth: 1 },
+  footprint: { width: 4, depth: 2 },
   blocksNavigation: true,
   provenance: { author: "symbios-3d-lead", tool: "symbios-voxel-pipeline" },
   build,

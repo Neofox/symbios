@@ -5,6 +5,7 @@ package blocks
 
 import (
 	"fmt"
+	"math"
 
 	contracts "symbios/generated/go/contracts"
 )
@@ -23,6 +24,10 @@ import (
 //   - chunkSize is 16, the codec's chunk edge.
 //   - Every volume axis is divisible by chunkSize.
 func ValidateRules(r contracts.BlockRules) error {
+	ratio := r.Volume.BlockMeters / r.VoxelMeters
+	if ratio < 1 || math.IsInf(ratio, 0) || ratio != math.Trunc(ratio) {
+		return fmt.Errorf("blocks: block edge must fit a whole number of fine voxels")
+	}
 	if len(r.Materials) == 0 {
 		return fmt.Errorf("blocks: no materials")
 	}

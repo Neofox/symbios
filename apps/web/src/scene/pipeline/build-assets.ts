@@ -18,11 +18,11 @@ import { gunzipSync, gzipSync } from "node:zlib";
 import { type AssetManifest, decodeWet, parse, parseJSON, validateRules, validateWorld, verifyFingerprints } from "@symbios/contracts";
 import type { AssetSource } from "../voxel/asset.ts";
 import { islandPalette } from "../voxel/palette.ts";
-import { compileAsset, VOXEL_SIZE } from "./compile.ts";
+import { compileAsset } from "./compile.ts";
 import { type TerrainSource, validateTerrain, validateTerrainAssets } from "../terrain/terrain-data.ts";
 import { convertIsland } from "./island-blocks.ts";
 
-export const MANIFEST_VERSION = "1.0.0";
+export const MANIFEST_VERSION = "2.0.0";
 
 const repo = fileURLToPath(new URL("../../../../../", import.meta.url));
 const sourceRoot = join(repo, "assets/source");
@@ -75,7 +75,7 @@ for (const file of assetFiles) {
   const sourcePath = relative(repo, file).split("\\").join("/");
   const runtimePath = sourcePath.replace(/^assets\/source\//, "assets/runtime/").replace(/\.asset\.ts$/, ".glb");
   const t0 = performance.now();
-  const compiled = compileAsset(src, islandPalette, sourcePath, runtimePath);
+  const compiled = compileAsset(src, islandPalette, sourcePath, runtimePath, world.blocks.voxelMeters);
   emit(runtimePath, compiled.glb);
   definitions.push(compiled.definition);
   const d = compiled.definition.dimensionsVoxels;
@@ -90,12 +90,13 @@ if (onlyIds) {
   if (current.manifestVersion !== MANIFEST_VERSION) {
     throw new Error(`Cannot merge catalog ${current.manifestVersion} into ${MANIFEST_VERSION} using --only. Run a full asset build.`);
   }
+  if (current.voxelSizeMeters !== world.blocks.voxelMeters) throw new Error("Cannot combine assets baked with different voxel sizes. Run a full asset build.");
   definitions.push(...current.assets.filter((a) => !onlyIds.has(a.assetId)));
 }
 definitions.sort((a, b) => (a.assetId < b.assetId ? -1 : 1));
 const manifest = catalogKept ? readCatalog() : parse("AssetManifest", {
   manifestVersion: MANIFEST_VERSION,
-  voxelSizeMeters: VOXEL_SIZE,
+  voxelSizeMeters: world.blocks.voxelMeters,
   paletteId: islandPalette.id,
   assets: definitions,
 });

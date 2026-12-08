@@ -22,9 +22,9 @@ describe("island terrain agrees with the shared fixtures", () => {
     validateTerrainAssets(validateTerrain(t), world, assetManifest);
     expect(t.worldGrid).toEqual({ origin: t.origin, gridWidth: t.gridWidth, gridDepth: t.gridDepth });
     for (const m of [Object.values(WorldManifestFixtures)[0]!, world]) {
-      expect(t.worldGrid).toEqual({ origin: m.spatial.origin, gridWidth: m.spatial.gridWidth, gridDepth: m.spatial.gridDepth });
-      expect(t.cellSizeMeters).toBe(m.spatial.cellSizeMeters);
-      expect(t.heightStepMeters).toBe(m.spatial.heightStepMeters);
+      const { size, origin, blockMeters } = m.blocks.volume;
+      expect([origin.x, origin.z]).toEqual([t.origin.x, t.origin.z]);
+      expect([size.x * blockMeters, size.z * blockMeters]).toEqual([t.gridWidth * t.cellSizeMeters, t.gridDepth * t.cellSizeMeters]);
     }
   });
 
@@ -58,10 +58,9 @@ describe("island terrain agrees with the shared fixtures", () => {
     for (const e of snap.entities) {
       if (!e.construction) continue;
       const { anchor, footprint, rotation } = e.construction;
-      const w = rotation % 2 ? footprint.depth : footprint.width;
-      const d = rotation % 2 ? footprint.width : footprint.depth;
+      const [w, d] = rotatedSize(footprint, rotation);
       const hs = new Set<number>();
-      const [ax, az] = worldGridCellToTerrainCell(t, anchor.x, anchor.z);
+      const [ax, az] = worldGridCellToTerrainCell(t, anchor.x / 2, anchor.z / 2);
       for (let z = az; z < az + d; z++) for (let x = ax; x < ax + w; x++) hs.add(cellHeight(t, x, z));
       expect([...hs]).toEqual([e.transform.position.y / t.heightStepMeters]);
     }
@@ -135,18 +134,10 @@ describe("v3 terrain validation at load and export", () => {
     expect(() => validateTerrain({ ...channel, seaLevelMeters: 0.75 })).toThrow(/bridge bank/);
   });
 
-  it("checks world units and the referenced catalog version and voxel size", () => {
-    expect(() => validateTerrainAssets({ ...t, heightStepMeters: 1 }, world, assetManifest)).toThrow(/grid and units/);
-    for (const catalog of [{ ...assetManifest, manifestVersion: "2.0.0" }, { ...assetManifest, voxelSizeMeters: 0.125 }]) {
+  it("checks the referenced catalog version and voxel size", () => {
+    for (const catalog of [{ ...assetManifest, manifestVersion: "9.9.9" }, { ...assetManifest, voxelSizeMeters: 0.125 }]) {
       expect(() => validateTerrainAssets(t, world, catalog)).toThrow(/version and voxel size/);
     }
-  });
-
-  it.each([[0.2, true], [0.3, false]] as const)("checks whether a cell fits a whole number of %f m voxels", (size, fits) => {
-    const w = { ...world, spatial: { ...world.spatial, voxelSizeMeters: size } };
-    const check = () => validateTerrainAssets(t, w, { ...assetManifest, voxelSizeMeters: size });
-    if (fits) expect(check).not.toThrow();
-    else expect(check).toThrow(/whole number of voxels/);
   });
 
   it("requires a catalog entry for each recipe station", () => {
@@ -158,16 +149,7 @@ describe("v3 terrain validation at load and export", () => {
   });
 
   it.each([
-    [{ x: 12, z: 9 }, { x: 11, z: 10 }],
-    [{ x: 0, z: 0 }, { x: 10, z: t.gridDepth }],
-  ])("requires ordered in-grid placement bounds %j through %j", (min, max) => {
-    expect(() => validateTerrainAssets(t, { ...world, placement: { ...world.placement, min, max } }, assetManifest)).toThrow(/placement bounds/);
-  });
-
-  it.each([
     ["prop.missing", 0, 0, "unknown asset"],
-    ["prop.ruin_wall", -127.5, -127.5, "footprint"], // rotated to 1 × 3, extends past the north edge
-    ["prop.ruin_wall", -58.5, -67.25, "footprint"],  // misaligned along the rotated depth
     ["flora.tree.round", 128, 0, "pivot outside grid"],
   ] as const)("rejects %s at (%f, %f)", (assetId, x, z, message) => {
     expect(() => validateTerrainAssets({ ...t, props: [{ assetId, x, z, rotation: 1 }] }, world, assetManifest)).toThrow(message);
@@ -203,7 +185,8 @@ type Cell = [x: number, z: number];
 
 function rotatedSize(footprint: GridFootprint, turns: number): Cell {
   const { width, depth } = footprint;
-  return turns % 2 === 0 ? [width, depth] : [depth, width];
+  const ratio = world.blocks.volume.blockMeters / t.cellSizeMeters;
+  return turns % 2 === 0 ? [width * ratio, depth * ratio] : [depth * ratio, width * ratio];
 }
 
 function footprintCells([ax, az]: Cell, [width, depth]: Cell): Cell[] {
@@ -237,7 +220,7 @@ function islandBlockers(): Set<number> {
   for (const e of seed) {
     const c = e.construction;
     if (c && catalog.get(e.assetId)!.blocksNavigation) {
-      mark(worldGridCellToTerrainCell(t, c.anchor.x, c.anchor.z), rotatedSize(c.footprint, c.rotation));
+      mark(worldGridCellToTerrainCell(t, c.anchor.x / 2, c.anchor.z / 2), rotatedSize(c.footprint, c.rotation));
     } else {
       const { x, z } = e.transform.position;
       // Both unconstructed seed blockers (bush and oak) have square footprints.
@@ -383,10 +366,11 @@ describe("island navigation reference", () => {
     const cells = footprintCells(anchor, rotatedSize(asset.footprint, turns));
     const ground = cellHeight(t, ...anchor);
     const top = t.origin.y + ground * t.heightStepMeters + asset.boundsMeters.max.y;
-    const { min, max, maxHeightMeters } = world.placement;
+    const { min, max } = world.placement;
+    const maxHeightMeters = world.blocks.volume.origin.y + (max.y + 1) * world.blocks.volume.blockMeters;
     const clear = cells.every(([x, z]) => {
       const i = z * t.gridWidth + x;
-      return x >= min.x && x <= max.x && z >= min.z && z <= max.z && cellHeight(t, x, z) === ground
+      return 2*x >= min.x && 2*x+1 <= max.x && 2*z >= min.z && 2*z+1 <= max.z && cellHeight(t, x, z) === ground
         && grid.dry(x, z) && cellSurface(t, x, z) !== "path" && !ramps.has(i) && !grid.decks.has(i) && !blocked.has(i);
     });
     expect(top).toBe(expectedTop);

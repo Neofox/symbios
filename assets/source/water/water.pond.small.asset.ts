@@ -75,7 +75,7 @@ export default {
   assetId: "water.pond.small",
   version: 2,
   category: "water",
-  footprint: { width: 5, depth: 4 },
+  footprint: { width: 10, depth: 8 },
   blocksNavigation: false,
   provenance: { author: "symbios-3d-lead", tool: "symbios-voxel-pipeline", notes: "Bank dressing; the water body is terrain." },
   build,

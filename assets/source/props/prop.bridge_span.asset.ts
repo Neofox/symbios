@@ -45,7 +45,7 @@ export default {
   assetId: "prop.bridge_span",
   version: 1,
   category: "prop",
-  footprint: { width: 1, depth: 1 },
+  footprint: { width: 2, depth: 2 },
   blocksNavigation: false,
   provenance: { author: "symbios-3d-lead", tool: "symbios-voxel-pipeline", notes: "Footbridge segment over water (TerrainData.bridges); the deck is walkable." },
   build,
