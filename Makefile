@@ -13,6 +13,7 @@ gen:              ## regenerate Go/TS bindings, schema copies and typed fixtures
 
 check-gen:        ## fail if generated files drift from contracts/v1
 	go run ./tools/contractgen -check
+	node tests/contracts/testdata/make-block-vectors.mjs --check
 
 fmt:
 	gofmt -w $(GO_FILES)

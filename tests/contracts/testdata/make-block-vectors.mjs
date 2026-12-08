@@ -16,12 +16,21 @@
 // wet messages carry no prefix in either language.
 //
 // Run: node tests/contracts/testdata/make-block-vectors.mjs
+// Check: node tests/contracts/testdata/make-block-vectors.mjs --check
+// --check writes nothing and exits 1 if any file it would write differs (make check-gen runs it).
 import { createHash } from "node:crypto";
-import { readFileSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const here = dirname(fileURLToPath(import.meta.url));
+const check = process.argv.includes("--check");
+const drifted = [];
+// Every output goes through here, so --check sees exactly what a normal run would write.
+function emit(path, text) {
+  if (!check) return writeFileSync(path, text);
+  if (!existsSync(path) || readFileSync(path, "utf8") !== text) drifted.push(path);
+}
 const repo = join(here, "../../..");
 const tinyPath = join(repo, "contracts/v1/fixtures/valid/BlockWorld/tiny.json");
 const invalidDir = join(repo, "contracts/v1/fixtures/invalid/BlockWorld");
@@ -583,7 +592,7 @@ const tinyWorld = (() => {
   });
 })();
 const tiny = tinyWorld.world;
-writeFileSync(tinyPath, JSON.stringify(tiny, null, 2) + "\n");
+emit(tinyPath, JSON.stringify(tiny, null, 2) + "\n");
 
 // The invalid fixtures: the tiny world with one schema violation each.
 const invalid = [
@@ -594,7 +603,7 @@ const invalid = [
 for (const [file, description, expectPath, mutate] of invalid) {
   const data = clone(tiny);
   mutate(data);
-  writeFileSync(join(invalidDir, file), JSON.stringify({ description, expectPath, data }, null, 2) + "\n");
+  emit(join(invalidDir, file), JSON.stringify({ description, expectPath, data }, null, 2) + "\n");
 }
 
 // Messages print numbers as JavaScript's String(n) does. Go reproduces it; these pin every branch:
@@ -622,5 +631,14 @@ const vectors = {
   rejectedWorlds,
   rejectedFingerprints,
 };
-writeFileSync(join(here, "block-vectors.json"), JSON.stringify(vectors, null, 1) + "\n");
+emit(join(here, "block-vectors.json"), JSON.stringify(vectors, null, 1) + "\n");
+if (check) {
+  if (drifted.length) {
+    for (const p of drifted) console.error(`drift: ${p.slice(repo.length + 1)}`);
+    console.error("block vectors drift from make-block-vectors.mjs; run: node tests/contracts/testdata/make-block-vectors.mjs");
+    process.exit(1);
+  }
+  console.log("block vectors: generated files match make-block-vectors.mjs");
+  process.exit(0);
+}
 console.log(`wrote ${chunkCases.length} chunk cases, ${worldCases.length} world cases, ${rejectedRuns.length + rejectedWet.length + rejectedWorlds.length + rejectedFingerprints.length} rejected inputs, tiny ${tiny.fingerprint}`);
