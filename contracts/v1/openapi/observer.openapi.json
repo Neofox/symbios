@@ -267,7 +267,6 @@
       }
     },
     "/v1/worlds/{worldId}/blocks": {
-      "x-symbios-planned": "plan 2 serves it",
       "get": {
         "operationId": "getBlockWorld",
         "summary": "Block volume download: run-encoded chunks, water bodies and static props",
@@ -323,8 +322,8 @@
               }
             }
           },
-          "409": {
-            "description": "Chunk list does not fit the volume, or the world has no block volume",
+          "400": {
+            "description": "Malformed or duplicated chunk list, or an index outside the volume",
             "content": {
               "application/json": {
                 "schema": {

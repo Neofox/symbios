@@ -2,7 +2,7 @@
 // Go runtime's responses with the TypeScript validators (cross-language
 // contract check) and exercises the mind over HTTP. Exits non-zero on failure.
 import { readFile } from "node:fs/promises";
-import { type DecisionRequest, parse, parseJSON } from "@symbios/contracts";
+import { type DecisionRequest, parse, parseJSON, verifyFingerprints } from "@symbios/contracts";
 import { DecisionRequestFixtures } from "@symbios/contracts/fixtures";
 import { ObserverClient } from "../src/observer.ts";
 
@@ -19,6 +19,12 @@ function check(cond: unknown, msg: string): asserts cond {
 const observer = new ObserverClient(runtimeUrl);
 const first = await observer.snapshot("wld_island");
 check(first.entities.length > 0, `snapshot validates (tick ${first.tick}, ${first.entities.length} entities)`);
+const blockUrl = `${runtimeUrl}/v1/worlds/wld_island/blocks`;
+const full = parse("BlockWorld", await (await fetch(blockUrl)).json());
+verifyFingerprints(full);
+check(full.fingerprint === first.blocks.fingerprint, `/blocks matches the snapshot fingerprint (${full.fingerprint})`);
+const partial = parse("BlockWorld", await (await fetch(`${blockUrl}?chunks=0,1`)).json());
+check(partial.chunks.map((c) => c.i).join(",") === "0,1", "/blocks?chunks=0,1 returns exactly chunks 0 and 1");
 await new Promise((r) => setTimeout(r, 500));
 const second = await observer.snapshot("wld_island");
 check(second.tick > first.tick && second.epoch === first.epoch, `world advances (tick ${first.tick} -> ${second.tick}, same epoch)`);

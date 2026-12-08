@@ -1,11 +1,21 @@
 package api_test
 
 import (
+	"bytes"
+	"compress/gzip"
 	"context"
+	"fmt"
+	"net/url"
+	"reflect"
+	"slices"
+	"strconv"
+
 	"io"
 	"net/http"
 	"net/http/httptest"
 	"strings"
+	"symbios/internal/blocks"
+	bt "symbios/internal/blocks/blockstest"
 	"testing"
 	"time"
 
@@ -15,7 +25,7 @@ import (
 	"symbios/internal/runtime"
 )
 
-func setup(t *testing.T, token string) (*httptest.Server, *runtime.Runtime) {
+func setup(t testing.TB, token string) (*httptest.Server, *runtime.Runtime) {
 	t.Helper()
 	data, err := runtime.LoadWorld("../../worlds/island", "../../assets/runtime")
 	if err != nil {
@@ -169,5 +179,147 @@ func TestCheckBind(t *testing.T) {
 	}
 	if err := api.CheckBind("nonsense", "tok"); err == nil || !strings.Contains(err.Error(), "bad listen") {
 		t.Errorf("malformed address accepted: %v", err)
+	}
+}
+
+const blockPath = "/v1/worlds/wld_island/blocks"
+
+// Set Accept-Encoding explicitly so the transport preserves the wire bytes.
+func blockResponse(t testing.TB, target string) (int, http.Header, []byte) {
+	t.Helper()
+	req, err := http.NewRequest(http.MethodGet, target, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	req.Header.Set("Accept-Encoding", "gzip")
+	resp, err := http.DefaultClient.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer resp.Body.Close()
+	data, err := io.ReadAll(resp.Body)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return resp.StatusCode, resp.Header, data
+}
+func download(t *testing.T, target string) contracts.BlockWorld {
+	t.Helper()
+	code, h, compressed := blockResponse(t, target)
+	if code != 200 || h.Get("Content-Type") != "application/json" || h.Get("Content-Encoding") != "gzip" {
+		t.Fatalf("download status %d, headers %v", code, h)
+	}
+	g, err := gzip.NewReader(bytes.NewReader(compressed))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer g.Close()
+	data, err := io.ReadAll(g)
+	if err != nil {
+		t.Fatal(err)
+	}
+	w, err := contracts.Decode[contracts.BlockWorld](data)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return w
+}
+func TestBlocksAtStartEqualsExport(t *testing.T) {
+	srv, rt := setup(t, "")
+	_, want := bt.Island(t)
+	got := download(t, srv.URL+blockPath)
+	epoch := rt.Epoch()
+	want.Epoch = &epoch
+	want.EventCursor = rt.Snapshot().EventCursor
+	if !reflect.DeepEqual(got, want) {
+		t.Fatal("download differs from the installed export or live epoch/cursor")
+	}
+}
+func TestBlocksPartialListsExactlyRequested(t *testing.T) {
+	srv, rt := setup(t, "")
+	w := download(t, srv.URL+blockPath+"?chunks=5119,0,17")
+	var ids []int64
+	for _, ch := range w.Chunks {
+		ids = append(ids, ch.I)
+	}
+	if !slices.Equal(ids, []int64{0, 17, 5119}) || w.Fingerprint != rt.Snapshot().Blocks.Fingerprint {
+		t.Fatal(ids, w.Fingerprint)
+	}
+}
+func TestBlocksRejectsBadChunkLists(t *testing.T) {
+	srv, _ := setup(t, "")
+	entries := make([]string, 513)
+	for i := range entries {
+		entries[i] = strconv.Itoa(i)
+	}
+	queries := []string{"chunks=1&chunks=2", "chunks=1;chunks=2", "chunks=%zz"}
+	for _, value := range []string{"", "a", "1,,2", "-1", "+1", "1 ,2", "5120", "1,1", "1,01", strings.Join(entries, ","), "99999999999999999999"} {
+		queries = append(queries, "chunks="+url.QueryEscape(value))
+	}
+	for i, q := range queries {
+		t.Run(fmt.Sprint(i), func(t *testing.T) {
+			code, h, body := blockResponse(t, srv.URL+blockPath+"?"+q)
+			e := mustContract[contracts.APIError](t, code, 400, body)
+			if h.Get("Content-Encoding") != "" || e.Code != contracts.ErrorCodeBadRequest || !strings.HasPrefix(e.Message, "chunks: ") {
+				t.Fatal(h, e)
+			}
+		})
+	}
+}
+func TestBlocksUnknownWorld(t *testing.T) {
+	srv, _ := setup(t, "")
+	code, h, body := blockResponse(t, srv.URL+"/v1/worlds/wld_missing/blocks")
+	e := mustContract[contracts.APIError](t, code, 404, body)
+	if e.Code != contracts.ErrorCodeNotFound || h.Get("Content-Encoding") != "" {
+		t.Fatal(e, h)
+	}
+}
+func TestBlocksIsConsistentWhileTicking(t *testing.T) {
+	srv, rt := setup(t, "")
+	ctx, cancel := context.WithCancel(context.Background())
+	done := make(chan error, 1)
+	go func() { done <- rt.Run(ctx) }()
+	defer func() {
+		cancel()
+		if err := <-done; err != nil {
+			t.Error(err)
+		}
+	}()
+	initial := rt.Snapshot().EventCursor
+	var latest contracts.EventCursor
+	for i := range 20 {
+		if i == 10 {
+			if err := rt.SetPaused(ctx, true, "download test"); err != nil {
+				t.Fatal(err)
+			}
+			if err := rt.SetPaused(ctx, false, "download test"); err != nil {
+				t.Fatal(err)
+			}
+		}
+		before := rt.Snapshot().EventCursor
+		w := download(t, srv.URL+blockPath)
+		if err := blocks.VerifyFingerprints(w); err != nil {
+			t.Fatal(err)
+		}
+		latest = w.EventCursor
+		if w.EventCursor < before || w.EventCursor > rt.Snapshot().EventCursor {
+			t.Fatal("download cursor outside surrounding snapshots", w.EventCursor)
+		}
+	}
+	if latest <= initial {
+		t.Fatal("download cursor did not observe committed events")
+	}
+	if rt.Snapshot().Tick == 0 {
+		t.Fatal("no concurrent ticks")
+	}
+}
+func BenchmarkBlocksFullDownload(b *testing.B) {
+	srv, _ := setup(b, "")
+	for b.Loop() {
+		code, _, data := blockResponse(b, srv.URL+blockPath)
+		if code != http.StatusOK {
+			b.Fatal(code)
+		}
+		b.ReportMetric(float64(len(data)), "gzip-B/op")
 	}
 }

@@ -43,6 +43,14 @@ Items the plan 1 reviews found and left to the plan that owns the code. Each pla
 - Add tests for the converter's merge branches the island never hits: the sea absorbing a body, a later smaller id surviving a merge, a merged spring.
 - Split `convertIsland` into merge, falls, at-rest, wet and encode phases.
 
+## Carried from plan 2
+
+- **Plan 3.** Download `/blocks` in the viewer and check the snapshot summary. Remove the remaining viewer `TerrainData` code, the terrain v3 schema and its generated Go types together.
+- **Plan 4.** Stamp chunk revisions and `blocksRevision` with committed event sequence numbers, following `CommandBook.RecordEvent`. Supply block coordinates or the volume origin in `Observation` and teach the mind to convert positions for placement and dig targets. Dig and build use `State.setBlock` and refresh the affected index pages.
+- **Plan 5.** Route water writes through `Volume` and add a water-body setter.
+- **Plan 6.** Derive footprints from voxel bounds, add ladder up/down moves after west, and remove the cabin entity.
+- **Download performance.** Cache the full response if `BenchmarkBlocksFullDownload` exceeds 250 ms.
+
 ## Voxel study → plan → proof
 
 The study lives outside the repository at `~/Documents/deepseek-harness/default-workspace/voxel-look-reference`. Each plan copies the numbers it needs into its own text. Each line below must be proven by its test or capture before that plan's gate.

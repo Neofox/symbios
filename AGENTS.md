@@ -30,6 +30,7 @@ Run once: `mise install && pnpm install --frozen-lockfile`
 | Postgres store tests | `SYMBIOS_TEST_DATABASE_URL=postgres://… make db-test` (start Postgres with `docker compose -f infra/compose.yaml --env-file .env up -d`, or use any local Postgres ≥ 16) |
 | End-to-end smoke (runtime + mind, no OpenAI) | `make smoke` |
 | Full CI equivalent | `make ci`, plus `make db-test` |
+| Download the block world | `curl --compressed http://127.0.0.1:8080/v1/worlds/wld_island/blocks` |
 | Run the runtime | `go run ./cmd/runtime` (env: see `.env.example`) |
 | Walk to the oak on the installed island | `SYMBIOS_COMMAND_FILE=scripts/examples/walk-to-oak.json go run ./cmd/runtime`. Watch the creature in `/v1/worlds/wld_island/snapshot` and its action transitions in `/v1/worlds/wld_island/events?after=0`. |
 | Run the mind | `SYMBIOS_MIND_TOKEN=… node apps/mind/src/main.ts` |

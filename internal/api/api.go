@@ -7,6 +7,7 @@
 package api
 
 import (
+	"compress/gzip"
 	"crypto/sha256"
 	"crypto/subtle"
 	"errors"
@@ -14,6 +15,7 @@ import (
 	"log/slog"
 	"net"
 	"net/http"
+	"net/url"
 	"strconv"
 	"strings"
 	"time"
@@ -44,6 +46,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /healthz", s.health)
 	mux.HandleFunc("GET /readyz", s.ready)
 	mux.HandleFunc("GET /v1/worlds/{worldId}/snapshot", s.snapshot)
+	mux.HandleFunc("GET /v1/worlds/{worldId}/blocks", s.blockWorld)
 	mux.HandleFunc("GET /v1/worlds/{worldId}/events", s.events)
 	mux.HandleFunc("GET /v1/admin/budget", s.admin(s.budgetStatus))
 	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
@@ -127,6 +130,65 @@ func (s *Server) snapshot(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	s.write(w, http.StatusOK, s.Runtime.Snapshot())
+}
+
+func chunkIndices(rawQuery string) ([]int, error) {
+	q, err := url.ParseQuery(rawQuery)
+	if err != nil {
+		return nil, errors.New("malformed query")
+	}
+	values, ok := q["chunks"]
+	if !ok {
+		return nil, nil
+	}
+	if len(values) != 1 {
+		return nil, errors.New("supply a single list")
+	}
+	const limit = 512
+	parts := strings.SplitN(values[0], ",", limit+1)
+	if len(parts) > limit {
+		return nil, errors.New("at most 512 chunks per request")
+	}
+	indices := make([]int, 0, len(parts))
+	for _, part := range parts {
+		// ParseUint in base 10 accepts unsigned ASCII decimal digits only.
+		n, err := strconv.ParseUint(part, 10, 16)
+		if err != nil || n > 5119 {
+			return nil, errors.New("expected decimal indices from 0 to 5119")
+		}
+		indices = append(indices, int(n))
+	}
+	return indices, nil
+}
+
+func (s *Server) blockWorld(w http.ResponseWriter, r *http.Request) {
+	if !s.world(w, r) {
+		return
+	}
+	indices, err := chunkIndices(r.URL.RawQuery)
+	if err != nil {
+		s.fail(w, http.StatusBadRequest, contracts.ErrorCodeBadRequest, "chunks: "+err.Error())
+		return
+	}
+	data, err := s.Runtime.BlockWorld(indices)
+	if err != nil {
+		s.fail(w, http.StatusBadRequest, contracts.ErrorCodeBadRequest, "chunks: "+err.Error())
+		return
+	}
+	body, err := contracts.Encode(data)
+	if err != nil {
+		s.logger().Error("api: block response violates contract", "err", err)
+		s.fail(w, http.StatusInternalServerError, contracts.ErrorCodeInternal, "response failed contract validation")
+		return
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.Header().Set("Content-Encoding", "gzip")
+	gz := gzip.NewWriter(w)
+	_, writeErr := gz.Write(body)
+	closeErr := gz.Close()
+	if err := errors.Join(writeErr, closeErr); err != nil {
+		s.logger().Error("api: writing block download", "err", err)
+	}
 }
 
 // events serves GET /v1/worlds/{id}/events?after=<cursor>&limit=<n>.

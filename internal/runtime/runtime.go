@@ -13,6 +13,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -251,6 +252,22 @@ func (r *Runtime) Tick(ctx context.Context) error {
 	}
 	r.revision++
 	return nil
+}
+
+// BlockWorld returns the committed world or the requested subset of chunks.
+func (r *Runtime) BlockWorld(chunks []int) (contracts.BlockWorld, error) {
+	indices := slices.Clone(chunks)
+	slices.Sort(indices)
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	w, err := r.state.BlockWorld(indices)
+	if err != nil {
+		return contracts.BlockWorld{}, err
+	}
+	epoch := r.epoch
+	w.Epoch = &epoch
+	w.EventCursor = r.events.Cursor(r.state.WorldID)
+	return w, nil
 }
 
 // Snapshot projects the observer view of the current state.

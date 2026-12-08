@@ -172,7 +172,7 @@ Add a 'since last visit' summary generated from actual events, not a fabricated 
 
 ## API
 
-HTTP endpoints: `/v1/worlds/:id/snapshot`, `/v1/worlds/:id/events?after=`, `/v1/creatures/:id`, `/v1/creatures/:id/goals`, `/v1/creatures/:id/memories`, `/v1/creatures/:id/journal`, `/v1/devices`, `/v1/devices/:id/readings`, `/healthz`, `/readyz`; `/v1/worlds/:id/stream` WebSocket sends typed snapshot/delta/lifecycle messages and heartbeat. The UI should expose reconnection and version incompatibility clearly. Authenticated admin can pause/resume and set permitted simulation parameters; do not expose arbitrary world-state mutation APIs.
+HTTP endpoints: `/v1/worlds/:id/blocks` (gzip block world, optionally filtered by a comma-separated `chunks` list), `/v1/worlds/:id/snapshot`, `/v1/worlds/:id/events?after=`, `/v1/creatures/:id`, `/v1/creatures/:id/goals`, `/v1/creatures/:id/memories`, `/v1/creatures/:id/journal`, `/v1/devices`, `/v1/devices/:id/readings`, `/healthz`, `/readyz`; `/v1/worlds/:id/stream` WebSocket sends typed snapshot/delta/lifecycle messages and heartbeat. The UI should expose reconnection and version incompatibility clearly. Authenticated admin can pause/resume and set permitted simulation parameters; do not expose arbitrary world-state mutation APIs.
 
 Local development defaults to loopback/private access. Public observer APIs, if introduced later, use redacted projections, rate limits and separate auth/access policies.
 

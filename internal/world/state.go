@@ -180,6 +180,21 @@ func (s *State) BlocksFingerprint() string             { return s.volume.Fingerp
 func (s *State) BlockChunks(indices []int) ([]contracts.BlockChunk, error) {
 	return s.volume.Chunks(indices)
 }
+
+// BlockWorld projects a detached download of the volume. The runtime stamps its
+// committed cursor and epoch while it holds the same lock used for ticks.
+func (s *State) BlockWorld(indices []int) (contracts.BlockWorld, error) {
+	chunks, err := s.BlockChunks(indices)
+	if err != nil {
+		return contracts.BlockWorld{}, err
+	}
+	return contracts.BlockWorld{
+		Format: 1, WorldID: s.WorldID, Volume: s.volume.Spec(), Materials: s.volume.Materials(),
+		Chunks: chunks, Water: s.volume.Water(), Props: slices.Clone(s.bundle.props),
+		ScatterSeed: s.bundle.scatterSeed, Fingerprint: s.BlocksFingerprint(),
+	}, nil
+}
+
 func (s *State) setBlock(x, y, z int, m uint16) bool {
 	if !s.volume.Set(x, y, z, m) {
 		return false
