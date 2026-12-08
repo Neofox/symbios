@@ -25,3 +25,5 @@ Pre-flight: Task 1 volume → 2 bundle and checkpoint → 3 navigation → 4 mov
 Task 1: Ruling: Use dirt to test wetting and reject wet stone — island material 13 is explicitly non-wettable — changing that flag would alter the installed rules. A pristine air neighbour stays omitted unless revised, per ADR 0012.
 
 Task 1 review closed. Restore now validates incoming chunk and body contracts, the duplicate fingerprint pass was removed, and a dirty-parent clone regression checks cells, wetness and revisions. `go test ./internal/blocks/ -run XXX -bench BenchmarkIslandNewVolume -benchmem` measured 69.12 ms/op, 84,343,358 B/op and 38,394 allocs/op (Apple M2 Pro).
+
+Task 1: complete (commits e9e3e26..4b57a04, tests: go test ./internal/blocks/... && go vet ./internal/blocks/...; make test; pnpm --filter @symbios/web run assets:check → passed, 59 runtime files match)
