@@ -110,22 +110,22 @@ Two alternating comparisons used the island bookmark at `seek=118&rate=0&quality
 
 ## Look pass performance capture, 8 December 2026
 
-Same machine, viewport and quality as the original capture below. This time Chrome ran at 120 Hz, and every shot's frame interval was 8.3 ms at p50 and ≤ 9.4 ms at p99. Since that capture, the GPU cost of whole-island views has fallen by more than half, and so has their triangle count. Most of that came before the look pass: its own baseline, `look-pass/0-before`, already measured 5.0 ms and 1,868k triangles for `day-island`.
+Same machine, viewport and quality as the original capture below. This time Chrome ran at 120 Hz, and every shot's frame interval was 8.3 ms at p50 and ≤ 10.3 ms at p99. Since that capture, the GPU cost of whole-island views has fallen by more than half, and so has their triangle count. Most of that came before the look pass: its own baseline, `look-pass/0-before`, already measured 5.0 ms and 1,868k triangles for `day-island`.
 
 | Shot | GPU p50 / p95 ms | Draw calls | Triangles |
 | - | - | - | - |
-| day-island | 4.0 / 6.4 | 164 | 1685k |
-| day-home | 2.9 / 5.3 | 93 | 797k |
-| day-creature-closeup | 2.1 / 5.2 | 54 | 89k |
-| day-cabin | 2.3 / 5.5 | 65 | 171k |
-| dusk-pond | 2.3 / 5.1 | 48 | 85k |
-| night-island | 4.9 / 8.1 | 167 | 1685k |
-| map-ortho | 3.9 / 6.8 | 143 | 1420k |
-| day-headland | 3.4 / 8.0 | 69 | 729k |
-| late-headland | 3.0 / 6.3 | 69 | 729k |
-| night-glade | 2.9 / 6.8 | 37 | 763k |
+| day-island | 3.2 / 5.7 | 164 | 1685k |
+| day-home | 2.1 / 4.8 | 93 | 797k |
+| day-creature-closeup | 1.6 / 4.7 | 54 | 89k |
+| day-cabin | 1.8 / 4.8 | 117 | 265k |
+| dusk-pond | 1.9 / 4.9 | 48 | 85k |
+| night-island | 4.2 / 8.8 | 167 | 1685k |
+| map-ortho | 3.0 / 5.9 | 278 | 2695k |
+| day-headland | 2.2 / 5.6 | 69 | 729k |
+| late-headland | 2.2 / 5.1 | 69 | 729k |
+| night-glade | 2.6 / 6.4 | 37 | 763k |
 
-All nineteen shots are in `assets/captures/0b-review/report.json`. CPU time per frame is ≤ 1.7 ms at p95 in every shot.
+All nineteen shots are in `assets/captures/0b-review/report.json`. CPU time per frame is ≤ 1.9 ms at p95 in every shot. Draw calls and triangles include the shadow pass when the sampled frame refreshed it (`day-cabin`, `map-ortho` here).
 
 ## Original Wave 0B performance capture
 

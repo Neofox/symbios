@@ -578,6 +578,19 @@ describe("terrain mesher", () => {
     }
   });
 
+  it("keeps paths their middle tone in the far view, where the dark edge is under a pixel", () => {
+    const coarse = coarseColors(colors, islandPalette);
+    let total = 0;
+    let dark = 0;
+    for (const [x, z] of topTiles("path")) {
+      if (field.top[z * field.tw + x]! <= -16) continue;
+      total++;
+      if (coarse.top(field, x, z, t) === pathDark) dark++;
+    }
+    expect(total).toBeGreaterThan(1000);
+    expect(dark / total).toBeLessThan(0.05);
+  });
+
   it("meshes the island in merged chunks well under one quad per cell face", () => {
     const chunks = meshTerrain(t, 32);
     let tris = 0;
