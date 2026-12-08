@@ -93,86 +93,62 @@ export interface TerrainColors {
   wall(f: Field, tx: number, tz: number, yVox: number, depth: number, seaVox: number): number;
 }
 
+/** Calm ground: a base tone and one alternate per surface, in broad patches. */
+const TONES: Record<Exclude<Surface, "path" | "tilled">, [string, string]> = {
+  grass: ["grass.mid", "grass.light"],
+  meadow: ["grass.light", "grass.warm"],
+  sand: ["sand.mid", "sand.light"],
+  dirt: ["dirt.mid", "dirt.light"],
+  stone: ["stone.mid", "stone.light"],
+  pond_bed: ["soil.wet", "sand.wet"],
+  forest: ["forest.floor", "forest.floor_dark"],
+  autumn: ["grass.autumn", "leaf.litter_orange"],
+  clay: ["clay.mid", "clay.light"],
+  marsh: ["marsh.grass", "marsh.wet"],
+  rock: ["rock.mid", "rock.dark"],
+  dune: ["dune.light", "sand.light"],
+  glade: ["glade.moss", "glade.moss_dark"],
+};
+/** Patch size in 0.5 m blocks (about 12 m per feature) and the share of alternate tone. */
+const PATCH_BLOCKS = 24;
+const PATCH_ALT = 0.6;
+
 export function islandColors(p: Palette): TerrainColors {
   const c = (n: string) => p.index(n);
-  const grass = [c("grass.dark"), c("grass.mid"), c("grass.mid"), c("grass.light"), c("grass.warm")];
-  const meadow = [c("grass.mid"), c("grass.light"), c("grass.light"), c("grass.warm")];
-  const sand = [c("sand.mid"), c("sand.mid"), c("sand.light"), c("sand.dark")];
-  const path = [c("path.mid"), c("path.mid"), c("path.dark")];
-  const stoneTop = [c("stone.mid"), c("stone.light"), c("stone.mid"), c("stone.dark")];
+  const tones = Object.fromEntries(Object.entries(TONES).map(([s, [a, b]]) => [s, [c(a), c(b)]])) as Record<keyof typeof TONES, [number, number]>;
   const dirtBands = [c("dirt.light"), c("dirt.mid"), c("dirt.mid"), c("dirt.dark")];
   const stoneBands = [c("stone.mid"), c("stone.dark"), c("stone.mid"), c("stone.light")];
-  const forest = [c("forest.floor_dark"), c("forest.floor"), c("forest.floor"), c("forest.moss")];
-  const autumn = [c("grass.autumn"), c("grass.autumn"), c("grass.mid"), c("grass.warm")];
-  const litter = [c("leaf.litter_orange"), c("leaf.litter_red"), c("leaf.litter_gold")];
-  const clay = [c("clay.dark"), c("clay.mid"), c("clay.mid"), c("clay.light")];
   const clayBands = [c("clay.mid"), c("clay.dark"), c("clay.mid"), c("clay.light")];
-  const marsh = [c("marsh.mud"), c("marsh.wet"), c("marsh.grass"), c("marsh.grass")];
-  const rockTop = [c("rock.mid"), c("rock.light"), c("rock.mid"), c("rock.dark")];
   const rockBands = [c("rock.mid"), c("rock.dark"), c("rock.deep"), c("rock.dark"), c("rock.mid"), c("rock.light")];
-  const dune = [c("dune.light"), c("sand.light"), c("dune.light"), c("sand.mid")];
-  const glade = [c("glade.moss_dark"), c("glade.moss"), c("glade.moss"), c("forest.moss")];
-  const pick = (arr: number[], v: number) => arr[Math.min(arr.length - 1, Math.floor(v * arr.length))]!;
+  const isPath = (f: Field, tx: number, tz: number) => surfAt(f, tx, tz) === "path";
   return {
     top(f, tx, tz) {
       const s = surfAt(f, tx, tz);
-      // Give each block its own colour on the landscape. Tilled ridges use the finer tread grid.
-      if (s !== "tilled") {
-        const block = s === "grass" || s === "meadow" || s === "path" ? TILES_PER_CELL / 2 : TILES_PER_CELL;
-        tx -= tx % block;
-        tz -= tz % block;
+      if (s === "tilled") return tz % 2 === 0 ? c("soil.tilled") : c("soil.wet");
+      if (s === "path") {
+        // One tone, darker on the outermost tile toward non-path ground.
+        const ix = tx % TILES_PER_CELL;
+        const iz = tz % TILES_PER_CELL;
+        const last = TILES_PER_CELL - 1;
+        const edge =
+          (ix === 0 && !isPath(f, tx - 1, tz)) ||
+          (ix === last && !isPath(f, tx + 1, tz)) ||
+          (iz === 0 && !isPath(f, tx, tz - 1)) ||
+          (iz === last && !isPath(f, tx, tz + 1));
+        return edge ? c("path.dark") : c("path.mid");
       }
-      const n = valueNoise2(tx / 13, tz / 13, 7) * 0.82 + hash3(tx, 0, tz, 3) * 0.18;
-      const blockTone = hash3(tx, 0, tz, 17);
-      switch (s) {
-        case "grass":
-          return pick(grass, blockTone);
-        case "meadow":
-          return pick(meadow, blockTone);
-        case "sand":
-          return pick(sand, n);
-        case "dirt":
-          return hash3(tx, 2, tz, 5) < 0.3 ? c("dirt.light") : c("dirt.mid");
-        case "path": {
-          return pick(path, blockTone);
-        }
-        case "stone":
-          return hash3(tx, 4, tz, 2) < 0.12 ? c("stone.moss") : pick(stoneTop, n);
-        case "tilled": {
-          // Ridges crumbly and mixed, furrows dark and damp: reads as soil, not boards.
-          const h = hash3(tx, 6, tz, 9);
-          if (tz % 2 === 0) return h < 0.45 ? c("soil.tilled") : h < 0.85 ? c("soil.tilled_dark") : c("dirt.dark");
-          return h < 0.6 ? c("soil.wet") : c("soil.tilled_dark");
-        }
-        case "pond_bed":
-          return n < 0.5 ? c("soil.wet") : c("sand.wet");
-        case "forest":
-          return hash3(tx, 8, tz, 3) < 0.09 ? c("forest.needles") : pick(forest, n);
-        case "autumn": {
-          const l = hash3(tx, 9, tz, 4);
-          return l < 0.2 ? litter[Math.floor(hash3(tx, 10, tz, 5) * 3)]! : pick(autumn, n);
-        }
-        case "clay":
-          return pick(clay, n);
-        case "marsh":
-          return pick(marsh, n);
-        case "rock":
-          return hash3(tx, 11, tz, 6) < 0.06 ? c("stone.moss") : pick(rockTop, n);
-        case "dune":
-          return hash3(tx, 12, tz, 7) < 0.07 ? c("dune.grass") : pick(dune, n);
-        case "glade":
-          return hash3(tx, 13, tz, 8) < 0.05 ? c("glade.lichen") : pick(glade, n);
-      }
+      // One tone per 0.5 m block, chosen by broad soft patches.
+      const [base, alt] = tones[s];
+      return valueNoise2((tx >> 1) / PATCH_BLOCKS, (tz >> 1) / PATCH_BLOCKS, SURF_ID[s] + 40) > PATCH_ALT ? alt : base;
     },
     wall(f, tx, tz, y, depth, seaVox) {
       const s = surfAt(f, tx, tz);
       const grassy = s === "grass" || s === "meadow" || s === "forest" || s === "autumn" || s === "marsh" || s === "glade";
       if (grassy || s === "dirt" || s === "path") {
         if (grassy && depth < 2) return c("grass.lip");
-        const x = Math.floor(tx / TILES_PER_CELL);
-        const z = Math.floor(tz / TILES_PER_CELL);
+        // Level courses of 8 voxels: earth near the top, stone below.
         const course = Math.floor(depth / 8);
-        return depth < 24 ? pick(dirtBands, hash3(x, course, z, 18)) : pick(stoneBands, hash3(x, course, z, 19));
+        return depth < 24 ? dirtBands[course % dirtBands.length]! : stoneBands[course % stoneBands.length]!;
       }
       if (s === "sand") return y <= seaVox + 1 ? c("sand.wet") : depth < 2 ? c("sand.light") : c("sand.dark");
       if (s === "dune") return y <= seaVox + 1 ? c("sand.wet") : depth < 2 ? c("dune.light") : c("sand.mid");
@@ -180,16 +156,14 @@ export function islandColors(p: Palette): TerrainColors {
       if (s === "rock") {
         // Cool basalt strata, 4-voxel bands with hand-cut offsets.
         const band = Math.floor((y + (hash3(tx, 5, tz, 4) < 0.3 ? 2 : 0)) / 4);
-        return hash3(tx, y, tz, 14) < 0.04 ? c("rock.light") : rockBands[((band % 6) + 6) % 6]!;
+        return rockBands[((band % 6) + 6) % 6]!;
       }
       if (y < 8 || s === "stone" || s === "pond_bed") {
         // Stone strata: 3-voxel bands, offset per strip so lines stay hand-cut.
         const band = Math.floor((y + (hash3(tx, 5, tz, 4) < 0.25 ? 1 : 0)) / 3);
-        const pebble = hash3(tx, y, tz, 13) < 0.05;
-        return pebble ? c("stone.light") : stoneBands[((band % 4) + 4) % 4]!;
+        return stoneBands[((band % 4) + 4) % 4]!;
       }
       const band = Math.floor((y + (hash3(tx, 6, tz, 8) < 0.3 ? 1 : 0)) / 4);
-      if (hash3(tx, y >> 2, tz, 21) < 0.035) return c("stone.mid");
       return dirtBands[((band % 4) + 4) % 4]!;
     },
   };

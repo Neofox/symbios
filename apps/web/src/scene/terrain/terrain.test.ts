@@ -8,7 +8,7 @@ import manifestFile from "../../../../../worlds/island/manifest.json" with { typ
 import island, { SITES } from "../../../../../assets/source/terrain/island.terrain.ts";
 import { cellHeight, cellSurface, heightAt, pondLevelAt, RAMP_DELTA, SURFACES, rampIndex, validateTerrain, validateTerrainAssets, worldGridCellToTerrainCell, worldToCell, type RampDir, type TerrainData } from "./terrain-data.ts";
 import { islandPalette } from "../voxel/palette.ts";
-import { buildField, islandColors, meshTerrain, meshTerrainLevels, TILES_PER_CELL, VOXELS_PER_METER } from "./terrain-mesher.ts";
+import { buildField, coarseColors, islandColors, meshTerrain, meshTerrainLevels, TILES_PER_CELL, VOXELS_PER_METER } from "./terrain-mesher.ts";
 
 const t = island.build();
 const ramps = rampIndex(t);
@@ -420,31 +420,161 @@ describe("stair contact height", () => {
 });
 
 describe("terrain mesher", () => {
-  it("keeps each half-metre turf block solid and distinguishes the cultivated furrows", () => {
-    const field = buildField(t);
-    const colors = islandColors(islandPalette);
-    for (const surface of ["grass", "tilled"] as const) {
-      const cells = t.surface.flatMap((_, i) => cellSurface(t, i % t.gridWidth, Math.floor(i / t.gridWidth)) === surface ? [i] : []);
-      expect(cells.length).toBeGreaterThan(0);
-      let variedGrassCell = false;
-      for (const cell of cells.slice(0, 32)) {
-        const tx = (cell % t.gridWidth) * TILES_PER_CELL;
-        const tz = Math.floor(cell / t.gridWidth) * TILES_PER_CELL;
-        if (surface === "tilled") {
-          const tones = new Set<number>();
-          for (let z = 0; z < TILES_PER_CELL; z++) for (let x = 0; x < TILES_PER_CELL; x++) tones.add(colors.top(field, tx + x, tz + z, t));
-          expect(tones.size).toBeGreaterThan(1);
-          continue;
+  // Look pass: calm ground (docs/superpowers/plans/2026-12-08-look-pass.md, task 2).
+  const field = buildField(t);
+  const colors = islandColors(islandPalette);
+  const tilesBySurface = new Map<string, [number, number][]>();
+  for (let cz = 0; cz < t.gridDepth; cz++)
+    for (let cx = 0; cx < t.gridWidth; cx++) {
+      const s = cellSurface(t, cx, cz);
+      let list = tilesBySurface.get(s);
+      if (!list) tilesBySurface.set(s, (list = []));
+      for (let iz = 0; iz < TILES_PER_CELL; iz++) for (let ix = 0; ix < TILES_PER_CELL; ix++) list.push([cx * TILES_PER_CELL + ix, cz * TILES_PER_CELL + iz]);
+    }
+  const topTiles = (s: string) => tilesBySurface.get(s) ?? [];
+  const colorAt = (tx: number, tz: number) => colors.top(field, tx, tz, t);
+  const sameSurface = (tx: number, tz: number, s: string) => cellSurface(t, tx >> 2, tz >> 2) === s;
+  const mostCommon = (xs: number[]) => {
+    const n = new Map<number, number>();
+    for (const x of xs) n.set(x, (n.get(x) ?? 0) + 1);
+    return [...n].sort((a, b) => b[1] - a[1])[0]![0];
+  };
+  const pathMid = islandPalette.index("path.mid");
+  const pathDark = islandPalette.index("path.dark");
+
+  it("paints every surface with at most two tones", () => {
+    for (const s of SURFACES) {
+      const tones = new Set(topTiles(s).map(([x, z]) => colorAt(x, z)));
+      expect(tones.size, s).toBeLessThanOrEqual(2);
+    }
+  });
+
+  it("changes grass tone only at broad patch edges", () => {
+    for (const s of ["grass", "meadow", "forest"] as const) {
+      let pairs = 0;
+      let changes = 0;
+      let alt = 0;
+      let blocks = 0;
+      const base = mostCommon(topTiles(s).map(([x, z]) => colorAt(x, z)));
+      for (const [x, z] of topTiles(s)) {
+        if (x % 2 || z % 2) continue; // one sample per 0.5 m block
+        blocks++;
+        if (colorAt(x, z) !== base) alt++;
+        if (sameSurface(x + 2, z, s)) {
+          pairs++;
+          if (colorAt(x + 2, z) !== colorAt(x, z)) changes++;
         }
-        const tones = new Set<number>();
-        for (const dz of [0, 2]) for (const dx of [0, 2]) {
-          const tone = colors.top(field, tx + dx, tz + dz, t);
-          tones.add(tone);
-          for (const z of [0, 1]) for (const x of [0, 1]) expect(colors.top(field, tx + dx + x, tz + dz + z, t)).toBe(tone);
-        }
-        if (tones.size > 1) variedGrassCell = true;
       }
-      if (surface === "grass") expect(variedGrassCell).toBe(true);
+      expect(changes / pairs, s).toBeLessThanOrEqual(0.06);
+      expect(alt / blocks, s).toBeGreaterThan(0.1);
+      expect(alt / blocks, s).toBeLessThan(0.5);
+    }
+  });
+
+  it("keeps every half-metre grass block one colour", () => {
+    for (const s of ["grass", "meadow"] as const)
+      for (const [x, z] of topTiles(s)) {
+        if (x % 2 || z % 2) continue;
+        const tone = colorAt(x, z);
+        expect(colorAt(x + 1, z)).toBe(tone);
+        expect(colorAt(x, z + 1)).toBe(tone);
+        expect(colorAt(x + 1, z + 1)).toBe(tone);
+      }
+  });
+
+  it("draws paths in one tone with a darker outer edge", () => {
+    const isPath = (cx: number, cz: number) => cellSurface(t, cx, cz) === "path";
+    let interior = 0;
+    let westEdge = 0;
+    let narrow = 0;
+    for (let cz = 1; cz < t.gridDepth - 1; cz++)
+      for (let cx = 1; cx < t.gridWidth - 1; cx++) {
+        if (!isPath(cx, cz)) continue;
+        const tx = cx * TILES_PER_CELL;
+        const tz = cz * TILES_PER_CELL;
+        const n = isPath(cx, cz - 1);
+        const sth = isPath(cx, cz + 1);
+        const w = isPath(cx - 1, cz);
+        const e = isPath(cx + 1, cz);
+        if (n && sth && w && e) {
+          interior++;
+          for (let iz = 0; iz < 4; iz++) for (let ix = 0; ix < 4; ix++) expect(colorAt(tx + ix, tz + iz)).toBe(pathMid);
+        }
+        if (!w && n && sth) {
+          westEdge++;
+          for (let iz = 0; iz < 4; iz++) {
+            expect(colorAt(tx, tz + iz)).toBe(pathDark);
+            expect(colorAt(tx + 1, tz + iz)).toBe(pathMid);
+            expect(colorAt(tx + 2, tz + iz)).toBe(pathMid);
+          }
+        }
+        if (!w && !e) {
+          narrow++;
+          for (let iz = 1; iz < 3; iz++) for (const ix of [1, 2]) expect(colorAt(tx + ix, tz + iz)).toBe(pathMid);
+        }
+      }
+    expect(interior).toBeGreaterThan(0);
+    expect(westEdge).toBeGreaterThan(0);
+    expect(narrow).toBeGreaterThan(0);
+  });
+
+  // Wall columns: a tile whose neighbour is at least two height steps lower.
+  const seaVox = Math.round(t.seaLevelMeters * VOXELS_PER_METER);
+  const wallColumns: { tx: number; tz: number; hin: number; hout: number; dx: number; dz: number }[] = [];
+  {
+    const tops = field.top;
+    const step = Math.round(t.heightStepMeters * VOXELS_PER_METER);
+    for (let tz = 1; tz < field.td - 1 && wallColumns.length < 500; tz += 7)
+      for (let tx = 1; tx < field.tw - 1 && wallColumns.length < 500; tx += 3)
+        for (const [dx, dz] of [[1, 0], [0, 1], [-1, 0], [0, -1]] as const) {
+          const hin = tops[tz * field.tw + tx]!;
+          const hout = tops[(tz + dz) * field.tw + tx + dx]!;
+          if (hin - hout >= 2 * step) {
+            wallColumns.push({ tx, tz, hin, hout, dx, dz });
+            break;
+          }
+        }
+  }
+
+  it("keeps cliff strata without single-voxel speckles", () => {
+    expect(wallColumns.length).toBe(500);
+    for (const c of wallColumns) {
+      const runs: number[] = [];
+      let prev = -1;
+      for (let y = c.hout; y < c.hin; y++) {
+        const col = colors.wall(field, c.tx, c.tz, y, c.hin - 1 - y, seaVox);
+        if (col === prev) runs[runs.length - 1]!++;
+        else runs.push(1);
+        prev = col;
+      }
+      for (const r of runs.slice(1, -1)) expect(r, `wall at ${c.tx},${c.tz}`).toBeGreaterThanOrEqual(2);
+    }
+  });
+
+  it("keeps soil strata level across neighbouring columns", () => {
+    let same = 0;
+    let total = 0;
+    for (const c of wallColumns) {
+      // The next tile along the wall face, if it has the same top, surface and drop.
+      const nx = c.tx + (c.dz !== 0 ? 1 : 0);
+      const nz = c.tz + (c.dx !== 0 ? 1 : 0);
+      if (field.top[nz * field.tw + nx] !== c.hin || field.top[(nz + c.dz) * field.tw + nx + c.dx] !== c.hout) continue;
+      if (cellSurface(t, nx >> 2, nz >> 2) !== cellSurface(t, c.tx >> 2, c.tz >> 2)) continue;
+      for (let y = c.hout; y < c.hin; y++) {
+        total++;
+        if (colors.wall(field, c.tx, c.tz, y, c.hin - 1 - y, seaVox) === colors.wall(field, nx, nz, y, c.hin - 1 - y, seaVox)) same++;
+      }
+    }
+    expect(total).toBeGreaterThan(1000);
+    expect(same / total).toBeGreaterThanOrEqual(0.9);
+  });
+
+  it("keeps the far view calm too", () => {
+    const coarse = coarseColors(colors, islandPalette);
+    for (const s of SURFACES) {
+      const tones = new Set<number>();
+      for (const [x, z] of topTiles(s)) if (field.top[z * field.tw + x]! > -16) tones.add(coarse.top(field, x, z, t));
+      expect(tones.size, s).toBeLessThanOrEqual(2);
     }
   });
 
@@ -468,8 +598,10 @@ describe("terrain mesher", () => {
       // Same heights, so the same bounds: the coarse mesh can stand in for shadows and far views.
       expect(bounds(c.coarse.positions)).toEqual(bounds(c.fine.positions));
     }
+    // Calm ground merges well at both levels (look pass: fine 394,614 -> 210,812, coarse 85,440 -> 66,406).
+    expect(fine).toBeLessThan(250_000);
     expect(coarse).toBeLessThan(120_000);
-    expect(coarse * 4).toBeLessThan(fine);
+    expect(coarse * 3).toBeLessThan(fine);
   });
 });
 
