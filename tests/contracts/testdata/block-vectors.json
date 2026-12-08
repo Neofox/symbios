@@ -21799,31 +21799,37 @@
    "name": "padding missing",
    "data": "AQAAEA",
    "materials": 3,
-   "want": "padding"
+   "want": "padding required"
   },
   {
    "name": "padding too short",
    "data": "AQAAEA=",
    "materials": 3,
-   "want": "padding"
+   "want": "padding required"
   },
   {
    "name": "padding too long",
-   "data": "AQAAEA===",
+   "data": "AQAAE===",
    "materials": 3,
-   "want": "padding"
+   "want": "padding is malformed"
   },
   {
    "name": "padding in the middle",
    "data": "AQ==AEA=",
    "materials": 3,
-   "want": "padding"
+   "want": "padding is malformed"
+  },
+  {
+   "name": "interior padding, two pad chars in total",
+   "data": "AQA=AAQ=",
+   "materials": 3,
+   "want": "data after '='"
   },
   {
    "name": "only padding",
    "data": "====",
    "materials": 3,
-   "want": "padding"
+   "want": "padding is malformed"
   },
   {
    "name": "url-safe minus",
@@ -21889,13 +21895,13 @@
    "name": "decoded length 2",
    "data": "AQA=",
    "materials": 3,
-   "want": "multiple of 4"
+   "want": "decoded length 2 is not"
   },
   {
    "name": "decoded length 6",
    "data": "AQAAEAEA",
    "materials": 3,
-   "want": "multiple of 4"
+   "want": "decoded length 6 is not"
   },
   {
    "name": "zero count first",
@@ -21982,7 +21988,7 @@
   {
    "name": "wet with bad padding",
    "wet": "AQAAEA",
-   "want": "padding"
+   "want": "padding required"
   },
   {
    "name": "wet with adjacent same value",
@@ -22003,7 +22009,7 @@
  "rejectedWorlds": [
   {
    "name": "chunks out of order",
-   "want": "not ascending",
+   "want": "chunk 2: index is not ascending (follows chunk 3)",
    "world": {
     "format": 1,
     "worldId": "wld_vectors",
@@ -22098,7 +22104,7 @@
   },
   {
    "name": "duplicate chunk index",
-   "want": "duplicate",
+   "want": "chunk 0: duplicate index",
    "world": {
     "format": 1,
     "worldId": "wld_vectors",
@@ -22193,7 +22199,7 @@
   },
   {
    "name": "chunk index outside the volume",
-   "want": "chunk range",
+   "want": "chunk 4: index is outside the chunk range",
    "world": {
     "format": 1,
     "worldId": "wld_vectors",
@@ -22288,7 +22294,7 @@
   },
   {
    "name": "chunk index far outside the volume",
-   "want": "chunk range",
+   "want": "chunk 5119: index is outside the chunk range",
    "world": {
     "format": 1,
     "worldId": "wld_vectors",
@@ -22383,7 +22389,7 @@
   },
   {
    "name": "chunk with non-canonical data",
-   "want": "chunk 2",
+   "want": "chunk 2: data: run 1 repeats material 1",
    "world": {
     "format": 1,
     "worldId": "wld_vectors",
@@ -22478,7 +22484,7 @@
   },
   {
    "name": "chunk with bad base64",
-   "want": "chunk 0",
+   "want": "chunk 0: data: base64 character",
    "world": {
     "format": 1,
     "worldId": "wld_vectors",
@@ -22573,7 +22579,7 @@
   },
   {
    "name": "chunk with a material outside the table",
-   "want": "chunk 3",
+   "want": "chunk 3: data: run 0: material 3",
    "world": {
     "format": 1,
     "worldId": "wld_vectors",
@@ -22668,7 +22674,7 @@
   },
   {
    "name": "chunk with wet value 2",
-   "want": "chunk 0",
+   "want": "chunk 0: wet: run 1: wet value 2",
    "world": {
     "format": 1,
     "worldId": "wld_vectors",
@@ -22763,7 +22769,7 @@
   },
   {
    "name": "chunk with wet as an empty string",
-   "want": "chunk 0",
+   "want": "chunk 0: wet: wet is empty",
    "world": {
     "format": 1,
     "worldId": "wld_vectors",
@@ -22858,7 +22864,7 @@
   },
   {
    "name": "chunk with wet that encodes all dry",
-   "want": "chunk 0",
+   "want": "chunk 0: wet: wet is all dry",
    "world": {
     "format": 1,
     "worldId": "wld_vectors",
@@ -22953,7 +22959,7 @@
   },
   {
    "name": "duplicate body id",
-   "want": "wb_sea",
+   "want": "water body \"wb_sea\": duplicate id",
    "world": {
     "format": 1,
     "worldId": "wld_vectors",
@@ -23048,7 +23054,7 @@
   },
   {
    "name": "bodies unsorted",
-   "want": "out of order",
+   "want": "water body \"wb_pool\" is out of order after \"wb_sea\"",
    "world": {
     "format": 1,
     "worldId": "wld_vectors",
@@ -23143,7 +23149,7 @@
   },
   {
    "name": "bodies unsorted by bytes, not length",
-   "want": "out of order",
+   "want": "water body \"wb_sea\" is out of order after \"wb_zz\"",
    "world": {
     "format": 1,
     "worldId": "wld_vectors",
@@ -23238,7 +23244,7 @@
   },
   {
    "name": "fall to an unknown body",
-   "want": "wb_nowhere",
+   "want": "water body \"wb_pool\": fall 0 targets unknown body \"wb_nowhere\"",
    "world": {
     "format": 1,
     "worldId": "wld_vectors",
@@ -23333,7 +23339,7 @@
   },
   {
    "name": "fall at x beyond the volume",
-   "want": "outside the volume",
+   "want": "water body \"wb_pool\": fall 0 at (32,3,10) is outside the volume",
    "world": {
     "format": 1,
     "worldId": "wld_vectors",
@@ -23428,7 +23434,7 @@
   },
   {
    "name": "fall at y beyond the volume",
-   "want": "outside the volume",
+   "want": "water body \"wb_pool\": fall 0 at (10,16,10) is outside the volume",
    "world": {
     "format": 1,
     "worldId": "wld_vectors",
@@ -23523,7 +23529,7 @@
   },
   {
    "name": "fall at z beyond the volume",
-   "want": "outside the volume",
+   "want": "water body \"wb_pool\": fall 0 at (10,3,32) is outside the volume",
    "world": {
     "format": 1,
     "worldId": "wld_vectors",
@@ -23617,8 +23623,8 @@
    ]
   },
   {
-   "name": "falls unsorted by cell",
-   "want": "canonical order",
+   "name": "falls reversed",
+   "want": "water body \"wb_spring\": fall 1 is not in canonical order",
    "world": {
     "format": 1,
     "worldId": "wld_vectors",
@@ -23715,8 +23721,106 @@
    ]
   },
   {
-   "name": "falls unsorted by target",
-   "want": "canonical order",
+   "name": "falls descending by cell with equal target",
+   "want": "water body \"wb_spring\": fall 1 is not in canonical order",
+   "world": {
+    "format": 1,
+    "worldId": "wld_vectors",
+    "eventCursor": 42,
+    "volume": {
+     "origin": {
+      "x": -8,
+      "y": -8,
+      "z": -8
+     },
+     "blockMeters": 0.5,
+     "size": {
+      "x": 32,
+      "y": 16,
+      "z": 32
+     },
+     "chunkSize": 16
+    },
+    "materials": [
+     "air",
+     "bedrock",
+     "stone"
+    ],
+    "chunks": [],
+    "water": [
+     {
+      "id": "wb_pool",
+      "kind": "pool",
+      "levelMm": 0,
+      "volumeLiters": 0,
+      "falls": []
+     },
+     {
+      "id": "wb_sea",
+      "kind": "sea",
+      "levelMm": 375,
+      "falls": []
+     },
+     {
+      "id": "wb_spring",
+      "kind": "spring",
+      "levelMm": 250,
+      "inflowLitersPerTick": 5,
+      "falls": [
+       {
+        "at": {
+         "x": 10,
+         "y": 3,
+         "z": 10
+        },
+        "to": "wb_pool"
+       },
+       {
+        "at": {
+         "x": 2,
+         "y": 3,
+         "z": 10
+        },
+        "to": "wb_pool"
+       },
+       {
+        "at": {
+         "x": 10,
+         "y": 3,
+         "z": 10
+        },
+        "to": "wb_sea"
+       }
+      ]
+     }
+    ],
+    "props": [],
+    "scatterSeed": 12345,
+    "fingerprint": "4cc9e3ffb166e660"
+   },
+   "rulesVolume": {
+    "origin": {
+     "x": -8,
+     "y": -8,
+     "z": -8
+    },
+    "blockMeters": 0.5,
+    "size": {
+     "x": 32,
+     "y": 16,
+     "z": 32
+    },
+    "chunkSize": 16
+   },
+   "rulesMaterials": [
+    "air",
+    "bedrock",
+    "stone"
+   ]
+  },
+  {
+   "name": "falls equal cell, descending target",
+   "want": "water body \"wb_spring\": fall 2 is not in canonical order",
    "world": {
     "format": 1,
     "worldId": "wld_vectors",
@@ -23784,6 +23888,104 @@
          "z": 10
         },
         "to": "wb_pool"
+       }
+      ]
+     }
+    ],
+    "props": [],
+    "scatterSeed": 12345,
+    "fingerprint": "4cc9e3ffb166e660"
+   },
+   "rulesVolume": {
+    "origin": {
+     "x": -8,
+     "y": -8,
+     "z": -8
+    },
+    "blockMeters": 0.5,
+    "size": {
+     "x": 32,
+     "y": 16,
+     "z": 32
+    },
+    "chunkSize": 16
+   },
+   "rulesMaterials": [
+    "air",
+    "bedrock",
+    "stone"
+   ]
+  },
+  {
+   "name": "duplicate fall",
+   "want": "water body \"wb_spring\": fall 1 duplicates fall 0",
+   "world": {
+    "format": 1,
+    "worldId": "wld_vectors",
+    "eventCursor": 42,
+    "volume": {
+     "origin": {
+      "x": -8,
+      "y": -8,
+      "z": -8
+     },
+     "blockMeters": 0.5,
+     "size": {
+      "x": 32,
+      "y": 16,
+      "z": 32
+     },
+     "chunkSize": 16
+    },
+    "materials": [
+     "air",
+     "bedrock",
+     "stone"
+    ],
+    "chunks": [],
+    "water": [
+     {
+      "id": "wb_pool",
+      "kind": "pool",
+      "levelMm": 0,
+      "volumeLiters": 0,
+      "falls": []
+     },
+     {
+      "id": "wb_sea",
+      "kind": "sea",
+      "levelMm": 375,
+      "falls": []
+     },
+     {
+      "id": "wb_spring",
+      "kind": "spring",
+      "levelMm": 250,
+      "inflowLitersPerTick": 5,
+      "falls": [
+       {
+        "at": {
+         "x": 2,
+         "y": 3,
+         "z": 10
+        },
+        "to": "wb_pool"
+       },
+       {
+        "at": {
+         "x": 2,
+         "y": 3,
+         "z": 10
+        },
+        "to": "wb_pool"
+       },
+       {
+        "at": {
+         "x": 10,
+         "y": 3,
+         "z": 10
+        },
+        "to": "wb_sea"
        }
       ]
      }
@@ -23814,7 +24016,7 @@
   },
   {
    "name": "volume size differs from the rules",
-   "want": "volume",
+   "want": "does not match the rules' volume",
    "world": {
     "format": 1,
     "worldId": "wld_vectors",
@@ -23909,7 +24111,7 @@
   },
   {
    "name": "volume origin differs from the rules",
-   "want": "volume",
+   "want": "does not match the rules' volume",
    "world": {
     "format": 1,
     "worldId": "wld_vectors",
@@ -24004,7 +24206,7 @@
   },
   {
    "name": "materials differ in a slug",
-   "want": "materials",
+   "want": "materials[2] is \"stone\", the rules say \"granite\"",
    "world": {
     "format": 1,
     "worldId": "wld_vectors",
@@ -24099,7 +24301,7 @@
   },
   {
    "name": "materials differ in length",
-   "want": "materials",
+   "want": "materials has 3 entries, the rules have 2",
    "world": {
     "format": 1,
     "worldId": "wld_vectors",
@@ -24193,7 +24395,7 @@
   },
   {
    "name": "materials differ in order",
-   "want": "materials",
+   "want": "materials[1] is \"bedrock\", the rules say \"stone\"",
    "world": {
     "format": 1,
     "worldId": "wld_vectors",

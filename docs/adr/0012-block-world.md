@@ -59,7 +59,7 @@ SHA-256 over the following, in order. The fingerprint is the first 8 bytes as 16
 
 "Absent" means the optional field is missing from the body: an infinite volume for the sea and springs, and no inflow for bodies that are not springs.
 
-`falls` is a canonical list. It is sorted by the volume cell index of `at`, `at.x + sizeX·(at.z + sizeZ·at.y)`, ascending, where sizeX and sizeZ are the volume's block dimensions (512 and 512 for the island), then by the UTF-8 bytes of `to`. Writers sort. Validators reject an unsorted list.
+`falls` is a canonical list. It is sorted by the volume cell index of `at`, `at.x + sizeX·(at.z + sizeZ·at.y)`, ascending, where sizeX and sizeZ are the volume's block dimensions (512 and 512 for the island), then by the UTF-8 bytes of `to`. The order is strictly ascending: no two falls share both `at` and `to`. Writers sort. Validators reject an unsorted list and a duplicate.
 
 ### Water units
 
@@ -78,7 +78,7 @@ A decoder accepts exactly what the canonical encoder produces and rejects anythi
 - Chunk entries are ascending by index and unique.
 - Body ids are unique. Fall targets exist. Every fall `at` lies inside the volume.
 - Water bodies are ascending by id bytes.
-- `falls` is in canonical order.
+- `falls` is in canonical order, strictly ascending, with no duplicates.
 
 ### One island input
 

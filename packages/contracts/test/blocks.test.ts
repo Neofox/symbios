@@ -219,3 +219,21 @@ describe("validateRules", () => {
     });
   }
 });
+
+it("worldFingerprint ignores body order", () => {
+  const c = vectors.worldCases[1]!;
+  const w = parse("BlockWorld", c.world);
+  const chunks = c.chunkFingerprints.map(() => "");
+  expect(worldFingerprint(chunks, w.water)).toBe(c.worldFingerprint);
+  const shuffled = [w.water[2]!, w.water[0]!, w.water[1]!];
+  expect(worldFingerprint(chunks, shuffled)).toBe(c.worldFingerprint);
+  expect(shuffled.map((b) => b.id)).toEqual([w.water[2]!.id, w.water[0]!.id, w.water[1]!.id]);
+});
+
+it("verifyFingerprints guards chunkSize first", () => {
+  for (const size of [0, 48]) {
+    const w = structuredClone(parse("BlockWorld", vectors.worldCases[0]!.world));
+    w.volume.chunkSize = size;
+    expect(() => verifyFingerprints(w)).toThrow("chunkSize");
+  }
+});

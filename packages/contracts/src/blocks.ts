@@ -39,40 +39,49 @@ function encodeBase64(raw: Uint8Array): string {
 }
 
 // Standard padded base64 only: no whitespace, nothing outside RFC 4648 section 4,
-// required padding, zero trailing bits.
+// required padding, zero trailing bits. Table-driven, into one preallocated buffer.
 function decodeBase64Strict(s: string): Uint8Array {
+  const len = s.length;
   let pad = 0;
-  for (let i = 0; i < s.length; i++) {
+  for (let i = 0; i < len; i++) {
     const c = s.charCodeAt(i);
-    if (c === 0x20 || (c >= 0x09 && c <= 0x0d)) throw new Error(`base64 contains whitespace at offset ${i}`);
     if (c === 0x3d) pad++;
-    else if (c > 255 || ALPHABET_VALUE[c]! < 0) throw new Error(`base64 character at offset ${i} is outside the standard alphabet`);
-    else if (pad > 0) throw new Error(`base64 padding is malformed: data after '=' at offset ${i}`);
+    else if (c > 255 || ALPHABET_VALUE[c]! < 0) {
+      if (c === 0x20 || (c >= 0x09 && c <= 0x0d)) throw new Error(`base64 contains whitespace at offset ${i}`);
+      throw new Error(`base64 character at offset ${i} is outside the standard alphabet`);
+    } else if (pad > 0) throw new Error(`base64 padding is malformed: data after '=' at offset ${i}`);
   }
-  if (s.length % 4 !== 0) throw new Error(`base64 length ${s.length} is not a multiple of 4 (padding required)`);
+  if (len % 4 !== 0) throw new Error(`base64 length ${len} is not a multiple of 4 (padding required)`);
   if (pad > 2) throw new Error(`base64 padding is malformed: ${pad} '=' characters`);
-  const dataLength = s.length - pad;
-  const out: number[] = [];
-  for (let i = 0; i < dataLength; i += 4) {
-    let group = 0;
-    let n = 0;
-    for (let k = i; k < i + 4 && k < dataLength; k++) {
-      group = (group << 6) | ALPHABET_VALUE[s.charCodeAt(k)]!;
-      n++;
-    }
-    group <<= 6 * (4 - n);
-    if (n === 4) out.push((group >> 16) & 255, (group >> 8) & 255, group & 255);
-    else if (n === 3) {
-      if ((group & 0xff) !== 0) throw new Error("base64 trailing bits are not zero");
-      out.push((group >> 16) & 255, (group >> 8) & 255);
-    } else if (n === 2) {
-      if ((group & 0xffff) !== 0) throw new Error("base64 trailing bits are not zero");
-      out.push((group >> 16) & 255);
-    } else {
-      throw new Error(`base64 padding is malformed: data length ${dataLength}`);
-    }
+  const dataLength = len - pad;
+  const out = new Uint8Array((len >> 2) * 3 - pad);
+  const full = dataLength >> 2;
+  let o = 0;
+  let i = 0;
+  for (let g = 0; g < full; g++, i += 4) {
+    const group =
+      (ALPHABET_VALUE[s.charCodeAt(i)]! << 18) | (ALPHABET_VALUE[s.charCodeAt(i + 1)]! << 12) |
+      (ALPHABET_VALUE[s.charCodeAt(i + 2)]! << 6) | ALPHABET_VALUE[s.charCodeAt(i + 3)]!;
+    out[o++] = group >> 16;
+    out[o++] = group >> 8;
+    out[o++] = group;
   }
-  return Uint8Array.from(out);
+  const n = dataLength - i;
+  if (n === 3) {
+    const group =
+      (ALPHABET_VALUE[s.charCodeAt(i)]! << 18) | (ALPHABET_VALUE[s.charCodeAt(i + 1)]! << 12) |
+      (ALPHABET_VALUE[s.charCodeAt(i + 2)]! << 6);
+    if ((group & 0xff) !== 0) throw new Error("base64 trailing bits are not zero");
+    out[o++] = group >> 16;
+    out[o++] = group >> 8;
+  } else if (n === 2) {
+    const group = (ALPHABET_VALUE[s.charCodeAt(i)]! << 18) | (ALPHABET_VALUE[s.charCodeAt(i + 1)]! << 12);
+    if ((group & 0xffff) !== 0) throw new Error("base64 trailing bits are not zero");
+    out[o++] = group >> 16;
+  } else if (n !== 0) {
+    throw new Error(`base64 padding is malformed: data length ${dataLength}`);
+  }
+  return out;
 }
 
 // ---- runs ----
@@ -103,12 +112,11 @@ function decodePairs(s: string, valueError: (v: number) => string | undefined): 
   if (s === "") throw new Error("empty run data");
   const raw = decodeBase64Strict(s);
   if (raw.length === 0 || raw.length % 4 !== 0) throw new Error(`decoded length ${raw.length} is not a non-zero multiple of 4`);
-  const view = new DataView(raw.buffer, raw.byteOffset, raw.byteLength);
   const pairs: RunPair[] = [];
   let sum = 0;
   for (let i = 0; i < raw.length; i += 4) {
-    const value = view.getUint16(i, true);
-    const count = view.getUint16(i + 2, true);
+    const value = raw[i]! | (raw[i + 1]! << 8);
+    const count = raw[i + 2]! | (raw[i + 3]! << 8);
     const n = i / 4;
     if (count === 0) throw new Error(`run ${n} has a zero count`);
     if (n > 0 && pairs[n - 1]!.value === value) throw new Error(`run ${n} repeats material ${value} of the previous run`);
@@ -163,6 +171,9 @@ export function decodeWet(s: string): Uint8Array {
 
 const toHex = (b: Uint8Array): string => Array.from(b, (x) => x.toString(16).padStart(2, "0")).join("");
 
+// Reused by chunkFingerprint: synchronous and never re-entered.
+const FP_SCRATCH = new Uint8Array(CHUNK_CELLS * 2 + WET_BYTES);
+
 /**
  * First 8 bytes, as 16 lowercase hex characters, of SHA-256 over the 4,096 little-endian uint16
  * material indices followed by the 512 packed wet bytes. wet may be null, meaning dry.
@@ -170,10 +181,14 @@ const toHex = (b: Uint8Array): string => Array.from(b, (x) => x.toString(16).pad
 export function chunkFingerprint(values: Uint16Array, wet: Uint8Array | null): string {
   if (values.length !== CHUNK_CELLS) throw new Error(`chunkFingerprint wants ${CHUNK_CELLS} values, got ${values.length}`);
   if (wet !== null && wet.length !== WET_BYTES) throw new Error(`chunkFingerprint wants ${WET_BYTES} wet bytes, got ${wet.length}`);
-  const buf = new Uint8Array(CHUNK_CELLS * 2 + WET_BYTES);
-  const view = new DataView(buf.buffer);
-  for (let i = 0; i < CHUNK_CELLS; i++) view.setUint16(i * 2, values[i]!, true);
+  const buf = FP_SCRATCH;
+  for (let i = 0, o = 0; i < CHUNK_CELLS; i++, o += 2) {
+    const v = values[i]!;
+    buf[o] = v & 255;
+    buf[o + 1] = v >> 8;
+  }
   if (wet !== null) buf.set(wet, CHUNK_CELLS * 2);
+  else buf.fill(0, CHUNK_CELLS * 2);
   return toHex(sha256(buf).subarray(0, 8));
 }
 
@@ -188,17 +203,18 @@ const utf8 = new TextEncoder();
 
 /**
  * The world fingerprint of ADR 0012. `chunks` has one entry per chunk index of the volume,
- * ascending; "" stands for an omitted chunk. Bodies are hashed in the order given: they must be
- * ascending by id bytes, which validateWorld enforces.
+ * ascending; "" stands for an omitted chunk. Bodies are hashed in ascending id byte order,
+ * whatever order they are given in (the caller's array is not modified).
  */
 export function worldFingerprint(chunks: readonly string[], bodies: readonly WaterBody[]): string {
+  const sorted = [...bodies].sort((a, b) => compareBytes(a.id, b.id));
   const parts: Uint8Array[] = [];
   chunks.forEach((c, i) => {
     const f = c === "" ? airFingerprint() : c;
     if (!/^[0-9a-f]{16}$/.test(f)) throw new Error(`chunk ${i} fingerprint "${c}" is not 16 lowercase hex characters`);
     parts.push(Uint8Array.from(f.match(/../g) ?? [], (h) => parseInt(h, 16)));
   });
-  for (const b of bodies) {
+  for (const b of sorted) {
     const head = utf8.encode(b.id);
     const fixed = new Uint8Array(head.length + 1 + 1 + 4 + 8 + 4 + 2);
     const v = new DataView(fixed.buffer);
@@ -318,6 +334,9 @@ export function validateWorld(w: BlockWorld, r: BlockRules): void {
         throw new Error(`water body "${body.id}": fall ${j} at (${x},${y},${z}) is outside the volume`);
       }
       const cell = x + size.x * (z + size.z * y);
+      if (j > 0 && cell === prevCell && f.to === prevTo) {
+        throw new Error(`water body "${body.id}": fall ${j} duplicates fall ${j - 1}`);
+      }
       if (j > 0 && (cell < prevCell || (cell === prevCell && compareBytes(f.to, prevTo) < 0))) {
         throw new Error(`water body "${body.id}": fall ${j} is not in canonical order (by cell of at, then by to)`);
       }
@@ -332,6 +351,7 @@ export function validateWorld(w: BlockWorld, r: BlockRules): void {
  * the first mismatching chunk index, or "world".
  */
 export function verifyFingerprints(w: BlockWorld): void {
+  if (w.volume.chunkSize !== CHUNK_SIZE) throw new Error(`volume chunkSize is ${w.volume.chunkSize}, the codec fixes it at ${CHUNK_SIZE}`);
   const chunks: string[] = new Array<string>(chunkCount(w.volume)).fill("");
   walkChunks(w, (c, values, wet) => {
     const got = chunkFingerprint(values, wet);

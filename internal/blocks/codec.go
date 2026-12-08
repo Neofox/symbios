@@ -6,6 +6,7 @@ import (
 	"encoding/binary"
 	"encoding/hex"
 	"fmt"
+	"slices"
 	"strings"
 
 	contracts "symbios/generated/go/contracts"
@@ -84,14 +85,19 @@ func encodeBase64(raw []byte) string {
 // characters outside RFC 4648 section 4, missing or misplaced padding and
 // non-zero trailing bits. (Go's own decoder silently skips line breaks, so the
 // check is spelled out here and mirrored in TypeScript.)
-func decodeBase64Strict(s string) ([]byte, error) {
-	var val [256]int8
-	for i := range val {
-		val[i] = -1
+// alphabetValue maps a byte to its 6-bit value, or -1 outside the alphabet.
+var alphabetValue = func() (t [256]int8) {
+	for i := range t {
+		t[i] = -1
 	}
 	for i := 0; i < len(alphabet); i++ {
-		val[alphabet[i]] = int8(i)
+		t[alphabet[i]] = int8(i)
 	}
+	return t
+}()
+
+func decodeBase64Strict(s string) ([]byte, error) {
+	val := &alphabetValue
 	pad := 0
 	for i := 0; i < len(s); i++ {
 		c := s[i]
@@ -292,9 +298,11 @@ func AirFingerprint() string { return airFingerprint }
 // WorldFingerprint is the world fingerprint of ADR 0012. chunks has one entry
 // per chunk index of the volume, ascending; "" stands for an omitted chunk.
 // Every other entry must be 16 lowercase hex characters (it panics
-// otherwise). bodies are hashed in the order given: they must be ascending by
-// id bytes, which ValidateWorld enforces.
+// otherwise). bodies are hashed in ascending id byte order, whatever order they
+// are given in (the caller's slice is not modified).
 func WorldFingerprint(chunks []string, bodies []contracts.WaterBody) string {
+	bodies = slices.Clone(bodies)
+	slices.SortStableFunc(bodies, func(a, b contracts.WaterBody) int { return strings.Compare(a.ID, b.ID) })
 	var buf bytes.Buffer
 	for i, c := range chunks {
 		if c == "" {
@@ -388,7 +396,7 @@ func walkChunks(w contracts.BlockWorld, visit func(c contracts.BlockChunk, value
 // material table must equal the rules', the chunk list must be ascending,
 // unique, in range and decodable, water bodies must be unique, ascending by id
 // bytes, with fall targets that exist, fall positions inside the volume and
-// falls in canonical order. Fingerprints are checked by VerifyFingerprints.
+// falls strictly ascending in canonical order (no duplicates). Fingerprints are checked by VerifyFingerprints.
 func ValidateWorld(w contracts.BlockWorld, r contracts.BlockRules) error {
 	if w.Volume != r.Volume {
 		return fmt.Errorf("blocks: volume %+v does not match the rules' volume %+v", w.Volume, r.Volume)
@@ -429,6 +437,9 @@ func ValidateWorld(w contracts.BlockWorld, r contracts.BlockRules) error {
 				return fmt.Errorf("blocks: water body %q: fall %d at (%d,%d,%d) is outside the volume", b.ID, j, at.X, at.Y, at.Z)
 			}
 			cell := at.X + size.X*(at.Z+size.Z*at.Y)
+			if j > 0 && cell == prevCell && f.To == prevTo {
+				return fmt.Errorf("blocks: water body %q: fall %d duplicates fall %d", b.ID, j, j-1)
+			}
 			if j > 0 && (cell < prevCell || (cell == prevCell && f.To < prevTo)) {
 				return fmt.Errorf("blocks: water body %q: fall %d is not in canonical order (by cell of at, then by to)", b.ID, j)
 			}
@@ -442,6 +453,9 @@ func ValidateWorld(w contracts.BlockWorld, r contracts.BlockRules) error {
 // fingerprint of a full download. The error names the first mismatching chunk
 // index, or "world".
 func VerifyFingerprints(w contracts.BlockWorld) error {
+	if w.Volume.ChunkSize != ChunkSize {
+		return fmt.Errorf("blocks: volume chunkSize is %d, the codec fixes it at %d", w.Volume.ChunkSize, ChunkSize)
+	}
 	nx, ny, nz := chunkGrid(w.Volume)
 	chunks := make([]string, nx*ny*nz)
 	err := walkChunks(w, func(c contracts.BlockChunk, values []uint16, wet []byte) error {

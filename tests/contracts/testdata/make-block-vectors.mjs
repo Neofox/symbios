@@ -222,11 +222,12 @@ const flipLast = (s) => {
   const body = s.replace(/=+$/, "");
   return body.slice(0, -1) + abc[abc.indexOf(body.at(-1)) + 1] + s.slice(body.length);
 };
-rr("padding missing", "AQAAEA", 3, "padding");
-rr("padding too short", "AQAAEA=", 3, "padding");
-rr("padding too long", "AQAAEA===", 3, "padding");
-rr("padding in the middle", "AQ==AEA=", 3, "padding");
-rr("only padding", "====", 3, "padding");
+rr("padding missing", "AQAAEA", 3, "padding required");
+rr("padding too short", "AQAAEA=", 3, "padding required");
+rr("padding too long", "AQAAE===", 3, "padding is malformed");
+rr("padding in the middle", "AQ==AEA=", 3, "padding is malformed");
+rr("interior padding, two pad chars in total", "AQA=AAQ=", 3, "data after '='");
+rr("only padding", "====", 3, "padding is malformed");
 rr("url-safe minus", "AQAA-A==", 3, "alphabet");
 rr("url-safe underscore", "AQAA_A==", 3, "alphabet");
 rr("non-ascii character", "AQAAéA==", 3, "alphabet");
@@ -238,8 +239,8 @@ rr("non-zero trailing bits, two pad chars", flipLast(A), 3, "trailing bits");
 rr("non-zero trailing bits, one pad char", flipLast(pairsToBase64([[0, 1], [1, 4095]])), 3, "trailing bits");
 // Run structure.
 rr("empty data", "", 3, "empty");
-rr("decoded length 2", Buffer.from([1, 0]).toString("base64"), 3, "multiple of 4");
-rr("decoded length 6", Buffer.from([1, 0, 0, 16, 1, 0]).toString("base64"), 3, "multiple of 4");
+rr("decoded length 2", Buffer.from([1, 0]).toString("base64"), 3, "decoded length 2 is not");
+rr("decoded length 6", Buffer.from([1, 0, 0, 16, 1, 0]).toString("base64"), 3, "decoded length 6 is not");
 rr("zero count first", pairsToBase64([[1, 0], [2, 4096]]), 3, "zero count");
 rr("zero count last", pairsToBase64([[1, 4096], [2, 0]]), 3, "zero count");
 rr("counts sum under (4095)", pairsToBase64([[1, 4095]]), 3, "sum to 4095");
@@ -257,7 +258,7 @@ rw("wet value 2", pairsToBase64([[0, 100], [2, 3996]]), "not 0 or 1");
 rw("wet value 255", pairsToBase64([[255, 4096]]), "not 0 or 1");
 rw("wet as an empty string", "", "empty");
 rw("wet that encodes all dry", pairsToBase64([[0, 4096]]), "all dry");
-rw("wet with bad padding", "AQAAEA", "padding");
+rw("wet with bad padding", "AQAAEA", "padding required");
 rw("wet with adjacent same value", pairsToBase64([[0, 100], [0, 3996]]), "repeats material");
 rw("wet with a zero count", pairsToBase64([[0, 0], [1, 4096]]), "zero count");
 rw("wet counts sum under", pairsToBase64([[1, 4095]]), "sum to 4095");
@@ -277,32 +278,36 @@ function rejectWorld(name, want, mutate, source = goodWorld, rules = {}) {
   });
 }
 // Chunk list.
-rejectWorld("chunks out of order", "not ascending", (w) => { w.chunks.reverse(); });
-rejectWorld("duplicate chunk index", "duplicate", (w) => { w.chunks[1].i = 0; });
-rejectWorld("chunk index outside the volume", "chunk range", (w) => { w.chunks[2].i = 4; });
-rejectWorld("chunk index far outside the volume", "chunk range", (w) => { w.chunks[2].i = 5119; });
-rejectWorld("chunk with non-canonical data", "chunk 2", (w) => { w.chunks[1].data = pairsToBase64([[1, 100], [1, 3996]]); });
-rejectWorld("chunk with bad base64", "chunk 0", (w) => { w.chunks[0].data = "AQAA-A=="; });
-rejectWorld("chunk with a material outside the table", "chunk 3", (w) => { w.chunks[2].data = pairsToBase64([[3, 4096]]); });
-rejectWorld("chunk with wet value 2", "chunk 0", (w) => { w.chunks[0].wet = pairsToBase64([[0, 100], [2, 3996]]); });
-rejectWorld("chunk with wet as an empty string", "chunk 0", (w) => { w.chunks[0].wet = ""; });
-rejectWorld("chunk with wet that encodes all dry", "chunk 0", (w) => { w.chunks[0].wet = pairsToBase64([[0, 4096]]); });
+rejectWorld("chunks out of order", "chunk 2: index is not ascending (follows chunk 3)", (w) => { w.chunks.reverse(); });
+rejectWorld("duplicate chunk index", "chunk 0: duplicate index", (w) => { w.chunks[1].i = 0; });
+rejectWorld("chunk index outside the volume", "chunk 4: index is outside the chunk range", (w) => { w.chunks[2].i = 4; });
+rejectWorld("chunk index far outside the volume", "chunk 5119: index is outside the chunk range", (w) => { w.chunks[2].i = 5119; });
+rejectWorld("chunk with non-canonical data", "chunk 2: data: run 1 repeats material 1", (w) => { w.chunks[1].data = pairsToBase64([[1, 100], [1, 3996]]); });
+rejectWorld("chunk with bad base64", "chunk 0: data: base64 character", (w) => { w.chunks[0].data = "AQAA-A=="; });
+rejectWorld("chunk with a material outside the table", "chunk 3: data: run 0: material 3", (w) => { w.chunks[2].data = pairsToBase64([[3, 4096]]); });
+rejectWorld("chunk with wet value 2", "chunk 0: wet: run 1: wet value 2", (w) => { w.chunks[0].wet = pairsToBase64([[0, 100], [2, 3996]]); });
+rejectWorld("chunk with wet as an empty string", "chunk 0: wet: wet is empty", (w) => { w.chunks[0].wet = ""; });
+rejectWorld("chunk with wet that encodes all dry", "chunk 0: wet: wet is all dry", (w) => { w.chunks[0].wet = pairsToBase64([[0, 4096]]); });
 // Bodies.
-rejectWorld("duplicate body id", "wb_sea", (w) => { w.water[0].id = "wb_sea"; });
-rejectWorld("bodies unsorted", "out of order", (w) => { w.water.reverse(); });
-rejectWorld("bodies unsorted by bytes, not length", "out of order", (w) => { w.water[0].id = "wb_zz"; });
-rejectWorld("fall to an unknown body", "wb_nowhere", (w) => { w.water[0].falls[0].to = "wb_nowhere"; });
-rejectWorld("fall at x beyond the volume", "outside the volume", (w) => { w.water[0].falls[0].at.x = 32; });
-rejectWorld("fall at y beyond the volume", "outside the volume", (w) => { w.water[0].falls[0].at.y = 16; });
-rejectWorld("fall at z beyond the volume", "outside the volume", (w) => { w.water[0].falls[0].at.z = 32; });
-rejectWorld("falls unsorted by cell", "canonical order", (w) => { w.water[2].falls.reverse(); }, goodBodies);
-rejectWorld("falls unsorted by target", "canonical order", (w) => { const f = w.water[2].falls; [f[1], f[2]] = [f[2], f[1]]; }, goodBodies);
+rejectWorld("duplicate body id", 'water body "wb_sea": duplicate id', (w) => { w.water[0].id = "wb_sea"; });
+rejectWorld("bodies unsorted", 'water body "wb_pool" is out of order after "wb_sea"', (w) => { w.water.reverse(); });
+rejectWorld("bodies unsorted by bytes, not length", 'water body "wb_sea" is out of order after "wb_zz"', (w) => { w.water[0].id = "wb_zz"; });
+rejectWorld("fall to an unknown body", 'water body "wb_pool": fall 0 targets unknown body "wb_nowhere"', (w) => { w.water[0].falls[0].to = "wb_nowhere"; });
+rejectWorld("fall at x beyond the volume", 'water body "wb_pool": fall 0 at (32,3,10) is outside the volume', (w) => { w.water[0].falls[0].at.x = 32; });
+rejectWorld("fall at y beyond the volume", 'water body "wb_pool": fall 0 at (10,16,10) is outside the volume', (w) => { w.water[0].falls[0].at.y = 16; });
+rejectWorld("fall at z beyond the volume", 'water body "wb_pool": fall 0 at (10,3,32) is outside the volume', (w) => { w.water[0].falls[0].at.z = 32; });
+// Falls: spring falls are [(2,3,10)->pool, (10,3,10)->pool, (10,3,10)->sea].
+const notCanonical = 'water body "wb_spring": fall 1 is not in canonical order';
+rejectWorld("falls reversed", notCanonical, (w) => { w.water[2].falls.reverse(); }, goodBodies);
+rejectWorld("falls descending by cell with equal target", notCanonical, (w) => { const f = w.water[2].falls; [f[0], f[1]] = [f[1], f[0]]; }, goodBodies);
+rejectWorld("falls equal cell, descending target", 'water body "wb_spring": fall 2 is not in canonical order', (w) => { const f = w.water[2].falls; [f[1], f[2]] = [f[2], f[1]]; }, goodBodies);
+rejectWorld("duplicate fall", 'water body "wb_spring": fall 1 duplicates fall 0', (w) => { w.water[2].falls[1] = clone(w.water[2].falls[0]); }, goodBodies);
 // Rules agreement.
-rejectWorld("volume size differs from the rules", "volume", () => {}, goodWorld, { volume: { ...vol, size: { x: 32, y: 32, z: 32 } } });
-rejectWorld("volume origin differs from the rules", "volume", () => {}, goodWorld, { volume: { ...vol, origin: { x: 0, y: -8, z: -8 } } });
-rejectWorld("materials differ in a slug", "materials", () => {}, goodWorld, { materials: ["air", "bedrock", "granite"] });
-rejectWorld("materials differ in length", "materials", () => {}, goodWorld, { materials: ["air", "bedrock"] });
-rejectWorld("materials differ in order", "materials", () => {}, goodWorld, { materials: ["air", "stone", "bedrock"] });
+rejectWorld("volume size differs from the rules", "does not match the rules' volume", () => {}, goodWorld, { volume: { ...vol, size: { x: 32, y: 32, z: 32 } } });
+rejectWorld("volume origin differs from the rules", "does not match the rules' volume", () => {}, goodWorld, { volume: { ...vol, origin: { x: 0, y: -8, z: -8 } } });
+rejectWorld("materials differ in a slug", 'materials[2] is "stone", the rules say "granite"', () => {}, goodWorld, { materials: ["air", "bedrock", "granite"] });
+rejectWorld("materials differ in length", "materials has 3 entries, the rules have 2", () => {}, goodWorld, { materials: ["air", "bedrock"] });
+rejectWorld("materials differ in order", 'materials[1] is "bedrock", the rules say "stone"', () => {}, goodWorld, { materials: ["air", "stone", "bedrock"] });
 
 // ---- tiny fixture: real fingerprints ----
 

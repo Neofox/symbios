@@ -339,3 +339,34 @@ func TestRejectsNegativeIndices(t *testing.T) {
 		t.Fatalf("negative fall position: got %v", err)
 	}
 }
+
+func TestWorldFingerprintIgnoresBodyOrder(t *testing.T) {
+	v := loadVectors(t)
+	w := decodeWorld(t, v.WorldCases[1].World)
+	chunks := make([]string, len(v.WorldCases[1].ChunkFingerprint))
+	want := WorldFingerprint(chunks, w.Water)
+	if want != v.WorldCases[1].WorldFingerprint {
+		t.Fatalf("sorted bodies: %s, want %s", want, v.WorldCases[1].WorldFingerprint)
+	}
+	shuffled := slices.Clone(w.Water)
+	slices.Reverse(shuffled)
+	shuffled[0], shuffled[1] = shuffled[1], shuffled[0]
+	if got := WorldFingerprint(chunks, shuffled); got != want {
+		t.Fatalf("shuffled bodies: %s, want %s", got, want)
+	}
+	if shuffled[0].ID == w.Water[0].ID && shuffled[1].ID == w.Water[1].ID && shuffled[2].ID == w.Water[2].ID {
+		t.Fatal("test did not shuffle")
+	}
+}
+
+func TestVerifyFingerprintsGuardsChunkSize(t *testing.T) {
+	v := loadVectors(t)
+	for _, size := range []int64{0, 48} {
+		w := decodeWorld(t, v.WorldCases[0].World)
+		w.Volume.ChunkSize = size
+		err := VerifyFingerprints(w)
+		if err == nil || !strings.Contains(err.Error(), "chunkSize") {
+			t.Fatalf("chunkSize %d: got %v", size, err)
+		}
+	}
+}
