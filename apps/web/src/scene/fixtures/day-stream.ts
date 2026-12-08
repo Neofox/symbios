@@ -180,9 +180,11 @@ export class DayStream {
     const store = new WorldStore();
     let cursor = 0;
     let rev = 0;
+    let blocks = WorldSnapshotFixtures["island-midmorning"]!.blocks;
     for (const m of this.messages) {
       if (m.type === "snapshot") {
         store.applySnapshot(m.snapshot);
+        blocks = m.snapshot.blocks;
         cursor = m.snapshot.eventCursor;
         rev = m.snapshot.revision;
         continue;
@@ -192,12 +194,14 @@ export class DayStream {
         store.applyDelta(m.delta);
         rev = m.delta.revision;
       } else if (m.type === "event") cursor = m.event.seq;
+      else if (m.type === "heartbeat") blocks = m.blocks;
     }
     return {
       protocolVersion: CURRENT_PROTOCOL_VERSION,
       worldId: "wld_island",
       epoch: EPOCH,
       revision: rev,
+      blocks: { ...blocks },
       tick: store.tick,
       simMillis: store.simMillis,
       wallUnixMillis: WALL0 + store.simMillis,
@@ -255,6 +259,7 @@ export class Script {
     c.creature!.needs = { satiety: 0.62, hydration: 0.31, energy: 0.55, health: 0.98 };
     this.#place(c, BED, Math.PI);
     const snapshot: WorldSnapshot = {
+      blocks: { ...base.blocks },
       protocolVersion: CURRENT_PROTOCOL_VERSION,
       worldId: "wld_island",
       epoch: EPOCH,
@@ -534,7 +539,7 @@ export class Script {
     }
     if (this.#tick - this.#lastHeartbeat >= 20) {
       this.#lastHeartbeat = this.#tick;
-      this.out.push({ type: "heartbeat", serverUnixMillis: WALL0 + this.#tick * STEP, epoch: EPOCH, tick: this.#tick, revision: this.#rev, eventCursor: this.#seq });
+      this.out.push({ type: "heartbeat", blocks: { ...WorldSnapshotFixtures["island-midmorning"]!.blocks }, serverUnixMillis: WALL0 + this.#tick * STEP, epoch: EPOCH, tick: this.#tick, revision: this.#rev, eventCursor: this.#seq });
     }
   }
 }

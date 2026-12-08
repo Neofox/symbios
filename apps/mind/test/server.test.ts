@@ -37,7 +37,7 @@ describe("mind HTTP server", () => {
       [post("{}", "wrong-token-0123456789abcdef"), 401, "unauthorized"],
       [post("{nope"), 400, "bad_request"],
       [post(JSON.stringify({ requestId: "x" })), 400, "invalid_contract"],
-      [post(JSON.stringify({ ...request("rule-based-no-budget"), protocolVersion: "2.0.0" })), 400, "incompatible_version"],
+      [post(JSON.stringify({ ...request("rule-based-no-budget"), protocolVersion: "3.0.0" })), 400, "incompatible_version"],
       [post("x".repeat(MAX_BODY_BYTES + 1)), 413, "bad_request"],
     ];
     for (const [p, status, code] of cases) {

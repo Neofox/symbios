@@ -39,3 +39,7 @@ Task 3: complete (commits 50f34d9..4770253, tests: go test ./internal/world/ -ru
 Task 3 follow-up b56f2bf checks both affected index pages and compares the actual routing neighbours to legal reversible steps. Task 4 review closed. Constructed targets resolve through their anchor even when the rendered pivot is stale. Tests traverse the installed bank and plank deck (6.5 m contact) and walk to the last representable point at a negative-origin grid boundary. `grep -rnE 'TerrainData|terrain/island.json|GroundHeight|WalkHeight' internal cmd tools` returned no matches. Smoke measured the oak rectangle distance at 1.500 m.
 
 Task 4: complete (commits b56f2bf..3daa5f9, tests: go test ./internal/world/ ./internal/runtime/; make test; make smoke; pnpm --filter @symbios/web run assets:check → passed)
+
+Task 5: Ruling: Remove the hard-coded major 1 restriction from the generator and ProtocolVersion syntax — ADR 0012 keeps every major under contracts/v1, and peers already enforce exact version equality — callers using the syntax validator alone can now parse other major versions.
+
+Task 5 review found two missing typed summaries, in the seek snapshot and synthetic heartbeat. Fixed both. Independent review then passed recursive typecheck, 269 contracts tests and seven day-stream tests. `make test` and `pnpm --filter @symbios/web run assets:check` passed.

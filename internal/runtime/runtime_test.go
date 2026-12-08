@@ -119,3 +119,19 @@ func TestMindClientValidatesBothDirections(t *testing.T) {
 		t.Fatal("a result for another request must be rejected")
 	}
 }
+
+func TestSnapshotCarriesBlockSummary(t *testing.T) {
+	r := newRuntime(t)
+	want := contracts.BlockSummary{Revision: 0, Fingerprint: "3e5df26d335c01ad"}
+	for tick := 0; tick <= 5; tick++ {
+		s := r.Snapshot()
+		if s.Blocks != want {
+			t.Fatalf("tick %d block summary %+v", tick, s.Blocks)
+		}
+		if tick < 5 {
+			if err := r.Tick(t.Context()); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
+}

@@ -16,6 +16,7 @@ type WorldSnapshot struct {
 	// EventCursor: Last durable event reflected in this state. Fetch later history
 	// with GET /v1/worlds/{id}/events?after=eventCursor.
 	EventCursor EventCursor   `json:"eventCursor"`
+	Blocks      BlockSummary  `json:"blocks"`
 	Entities    []Entity      `json:"entities"`
 	Environment Environment   `json:"environment"`
 	Status      RuntimeStatus `json:"status"`

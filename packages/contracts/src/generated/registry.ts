@@ -3,7 +3,7 @@
 
 import type * as T from "./types.ts";
 
-export const CURRENT_PROTOCOL_VERSION = "1.1.0";
+export const CURRENT_PROTOCOL_VERSION = "2.0.0";
 export const SCHEMA_BASE_URI = "https://symbios.invalid/contracts/v1/";
 
 /** Absolute schema location of every contract. */
@@ -43,6 +43,7 @@ export const schemaLocations = {
   AssetProvenance: "https://symbios.invalid/contracts/v1/asset-manifest.schema.json#/$defs/AssetProvenance",
   AssetDefinition: "https://symbios.invalid/contracts/v1/asset-manifest.schema.json#/$defs/AssetDefinition",
   BlockWorld: "https://symbios.invalid/contracts/v1/block-world.schema.json",
+  BlockSummary: "https://symbios.invalid/contracts/v1/block-world.schema.json#/$defs/BlockSummary",
   BlockChunk: "https://symbios.invalid/contracts/v1/block-world.schema.json#/$defs/BlockChunk",
   WaterBodyId: "https://symbios.invalid/contracts/v1/block-world.schema.json#/$defs/WaterBodyId",
   WaterBodyKind: "https://symbios.invalid/contracts/v1/block-world.schema.json#/$defs/WaterBodyKind",
@@ -273,6 +274,7 @@ export interface ContractTypes {
   AssetProvenance: T.AssetProvenance;
   AssetDefinition: T.AssetDefinition;
   BlockWorld: T.BlockWorld;
+  BlockSummary: T.BlockSummary;
   BlockChunk: T.BlockChunk;
   WaterBodyId: T.WaterBodyId;
   WaterBodyKind: T.WaterBodyKind;

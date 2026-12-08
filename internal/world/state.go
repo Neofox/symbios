@@ -190,3 +190,7 @@ func (s *State) setBlock(x, y, z int, m uint16) bool {
 func (s *State) setWet(x, y, z int, wet bool) bool                 { return s.volume.SetWet(x, y, z, wet) }
 func (s *State) setChunkRevision(i int, rev contracts.EventCursor) { s.volume.SetChunkRevision(i, rev) }
 func (s *State) setBlocksRevision(rev contracts.EventCursor)       { s.blocksRevision = rev }
+
+func (s *State) BlockSummary() contracts.BlockSummary {
+	return contracts.BlockSummary{Revision: s.BlocksRevision(), Fingerprint: s.BlocksFingerprint()}
+}

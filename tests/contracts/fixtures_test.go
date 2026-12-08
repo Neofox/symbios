@@ -24,7 +24,7 @@ const fixtureRoot = "../../contracts/v1/fixtures"
 // requiredContracts are the schemas the architecture (section 3) requires.
 // Each needs at least one valid and one invalid fixture.
 var requiredContracts = []string{
-	"WorldManifest", "Entity", "CreatureBody", "Observation", "ActionDefinition",
+	"BlockWorld", "WorldManifest", "Entity", "CreatureBody", "Observation", "ActionDefinition",
 	"ActionCommand", "ActionOutcome", "WorldEvent", "WorldSnapshot", "EntityDelta",
 	"Goal", "Memory", "JournalEntry", "DecisionRequest", "DecisionProposal",
 	"SensorReading", "DeviceStatus", "EnvironmentMapping", "CapabilityDefinition",

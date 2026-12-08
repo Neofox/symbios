@@ -264,6 +264,7 @@ func (r *Runtime) Snapshot() contracts.WorldSnapshot {
 	env := r.env
 	env.TimeOfDay = r.state.TimeOfDay()
 	return contracts.WorldSnapshot{
+		Blocks:          r.state.BlockSummary(),
 		ProtocolVersion: contracts.CurrentProtocolVersion,
 		WorldID:         r.manifest.WorldID,
 		Epoch:           r.epoch,

@@ -2,7 +2,7 @@
 
 `contracts/v1/` is the single source of truth for every message that crosses a process or language boundary. Nobody writes DTOs by hand. Go and TypeScript bindings, schema copies and typed fixtures are generated from these files by `tools/contractgen`. CI fails when generated output drifts (`make check-gen`).
 
-Foundation and the 3D lead froze **`1.0.0`** at the Wave 0 review on 2026-12-07. The island seed references asset catalog `1.0.0`. The reviewed spatial conventions and catalog fields are recorded in [ADR 0003](../docs/adr/0003-coordinates-units-time-ids.md).
+The wire protocol is **2.0.0**. Snapshots and heartbeats carry the current block fingerprint and its event revision under [ADR 0012](../docs/adr/0012-block-world.md).
 
 The installed island terrain has its own disk format, [terrain version 3](terrain/v3/terrain-data.schema.json). The same generator produces its Go and TypeScript bindings. Its schema ID and file version are independent of the wire protocol. The asset pipeline, renderer and Go loader all validate the same terrain export.
 

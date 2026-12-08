@@ -33,6 +33,16 @@ type BlockWorld struct {
 // SchemaName returns the contract name used for validation.
 func (BlockWorld) SchemaName() string { return "BlockWorld" }
 
+// BlockSummary: World fingerprint and cursor of the last committed block or
+// water change. Revision is zero before the first change.
+type BlockSummary struct {
+	Revision    EventCursor `json:"revision"`
+	Fingerprint string      `json:"fingerprint"`
+}
+
+// SchemaName returns the contract name used for validation.
+func (BlockSummary) SchemaName() string { return "BlockSummary" }
+
 // BlockChunk: One 16-cubed chunk. data and wet are run-encoded base64 (ADR
 // 0012). wet is absent when the chunk is dry.
 type BlockChunk struct {

@@ -321,6 +321,15 @@ export interface BlockWorld {
 }
 
 /**
+ * World fingerprint and cursor of the last committed block or water change. Revision is zero
+ * before the first change.
+ */
+export interface BlockSummary {
+  revision: EventCursor;
+  fingerprint: string;
+}
+
+/**
  * One 16-cubed chunk. data and wet are run-encoded base64 (ADR 0012). wet is absent when the
  * chunk is dry.
  */
@@ -1490,6 +1499,7 @@ export interface HeartbeatMessage {
   tick: Tick;
   revision: Revision;
   eventCursor: EventCursor;
+  blocks: BlockSummary;
 }
 
 export interface ErrorMessage {
@@ -1770,6 +1780,7 @@ export interface WorldSnapshot {
    * /v1/worlds/{id}/events?after=eventCursor.
    */
   eventCursor: EventCursor;
+  blocks: BlockSummary;
   entities: Entity[];
   environment: Environment;
   status: RuntimeStatus;

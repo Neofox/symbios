@@ -26,6 +26,17 @@
     "fingerprint": { "type": "string", "pattern": "^[0-9a-f]{16}$", "description": "World fingerprint (ADR 0012)." }
   },
   "$defs": {
+    "BlockSummary": {
+      "title": "BlockSummary",
+      "description": "World fingerprint and cursor of the last committed block or water change. Revision is zero before the first change.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["revision", "fingerprint"],
+      "properties": {
+        "revision": { "$ref": "common.schema.json#/$defs/EventCursor" },
+        "fingerprint": { "type": "string", "pattern": "^[0-9a-f]{16}$" }
+      }
+    },
     "BlockChunk": {
       "title": "BlockChunk",
       "description": "One 16-cubed chunk. data and wet are run-encoded base64 (ADR 0012). wet is absent when the chunk is dry.",

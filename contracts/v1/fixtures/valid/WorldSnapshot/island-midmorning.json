@@ -1,5 +1,5 @@
 {
-  "protocolVersion": "1.1.0",
+  "protocolVersion": "2.0.0",
   "worldId": "wld_island",
   "epoch": "ep_01jf8yzz7q3m2w4k6t8v0b2n4p",
   "revision": 100,
@@ -7,6 +7,7 @@
   "simMillis": 3600000,
   "wallUnixMillis": 1796637600000,
   "eventCursor": 41,
+  "blocks": { "revision": 0, "fingerprint": "3e5df26d335c01ad" },
   "entities": [
     {
       "id": "ent_000001",

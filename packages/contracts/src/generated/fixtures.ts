@@ -712,7 +712,7 @@ export const DecisionProposalFixtures: Readonly<Record<string, T.DecisionProposa
 export const DecisionRequestFixtures: Readonly<Record<string, T.DecisionRequest>> = {
   "deliberation-with-budget": {
     "requestId": "req_01jf8z6tzz0a1b2c3d4e5f6g7h",
-    "protocolVersion": "1.1.0",
+    "protocolVersion": "2.0.0",
     "worldId": "wld_island",
     "creatureId": "ent_000001",
     "mode": "deliberation",
@@ -974,7 +974,7 @@ export const DecisionRequestFixtures: Readonly<Record<string, T.DecisionRequest>
   },
   "rule-based-no-budget": {
     "requestId": "req_01jf8z6tzz0a1b2c3d4e5f6g7j",
-    "protocolVersion": "1.1.0",
+    "protocolVersion": "2.0.0",
     "worldId": "wld_island",
     "creatureId": "ent_000001",
     "mode": "deliberation",
@@ -1973,6 +1973,10 @@ export const StreamMessageFixtures: Readonly<Record<string, T.StreamMessage>> = 
     "fatal": true
   },
   "heartbeat": {
+    "blocks": {
+      "revision": 0,
+      "fingerprint": "3e5df26d335c01ad"
+    },
     "type": "heartbeat",
     "serverUnixMillis": 1796637602000,
     "epoch": "ep_01jf8yzz7q3m2w4k6t8v0b2n4p",
@@ -1982,7 +1986,7 @@ export const StreamMessageFixtures: Readonly<Record<string, T.StreamMessage>> = 
   },
   "hello": {
     "type": "hello",
-    "protocolVersion": "1.1.0",
+    "protocolVersion": "2.0.0",
     "worldId": "wld_island",
     "epoch": "ep_01jf8yzz7q3m2w4k6t8v0b2n4p",
     "serverUnixMillis": 1796637600000,
@@ -2066,7 +2070,7 @@ export const WorldEventFixtures: Readonly<Record<string, T.WorldEvent>> = {
 
 export const WorldManifestFixtures: Readonly<Record<string, T.WorldManifest>> = {
   "island": {
-    "protocolVersion": "1.1.0",
+    "protocolVersion": "2.0.0",
     "worldId": "wld_island",
     "name": "Genesis Island",
     "seed": 20261207,
@@ -2504,7 +2508,7 @@ export const WorldManifestFixtures: Readonly<Record<string, T.WorldManifest>> = 
 
 export const WorldSnapshotFixtures: Readonly<Record<string, T.WorldSnapshot>> = {
   "island-midmorning": {
-    "protocolVersion": "1.1.0",
+    "protocolVersion": "2.0.0",
     "worldId": "wld_island",
     "epoch": "ep_01jf8yzz7q3m2w4k6t8v0b2n4p",
     "revision": 100,
@@ -2512,6 +2516,10 @@ export const WorldSnapshotFixtures: Readonly<Record<string, T.WorldSnapshot>> = 
     "simMillis": 3600000,
     "wallUnixMillis": 1796637600000,
     "eventCursor": 41,
+    "blocks": {
+      "revision": 0,
+      "fingerprint": "3e5df26d335c01ad"
+    },
     "entities": [
       {
         "id": "ent_000001",
@@ -2749,7 +2757,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
   "epoch-change": [
     {
       "type": "hello",
-      "protocolVersion": "1.1.0",
+      "protocolVersion": "2.0.0",
       "worldId": "wld_island",
       "epoch": "ep_01jf8yzz7q3m2w4k6t8v0b2n4p",
       "serverUnixMillis": 1796637600000,
@@ -2760,7 +2768,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
     {
       "type": "snapshot",
       "snapshot": {
-        "protocolVersion": "1.1.0",
+        "protocolVersion": "2.0.0",
         "worldId": "wld_island",
         "epoch": "ep_01jf8yzz7q3m2w4k6t8v0b2n4p",
         "revision": 100,
@@ -2962,6 +2970,10 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
           "cognition": "online",
           "telemetry": "synthetic_only",
           "timeScale": 1
+        },
+        "blocks": {
+          "revision": 0,
+          "fingerprint": "3e5df26d335c01ad"
         }
       }
     },
@@ -3000,7 +3012,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
     },
     {
       "type": "hello",
-      "protocolVersion": "1.1.0",
+      "protocolVersion": "2.0.0",
       "worldId": "wld_island",
       "epoch": "ep_01jf9a0b1c2d3e4f5g6h7j8k9m",
       "serverUnixMillis": 1796637600000,
@@ -3045,7 +3057,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
   "island-walk": [
     {
       "type": "hello",
-      "protocolVersion": "1.1.0",
+      "protocolVersion": "2.0.0",
       "worldId": "wld_island",
       "epoch": "ep_01jf8yzz7q3m2w4k6t8v0b2n4p",
       "serverUnixMillis": 1796637600000,
@@ -3056,7 +3068,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
     {
       "type": "snapshot",
       "snapshot": {
-        "protocolVersion": "1.1.0",
+        "protocolVersion": "2.0.0",
         "worldId": "wld_island",
         "epoch": "ep_01jf8yzz7q3m2w4k6t8v0b2n4p",
         "revision": 100,
@@ -3258,6 +3270,10 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
           "cognition": "online",
           "telemetry": "synthetic_only",
           "timeScale": 1
+        },
+        "blocks": {
+          "revision": 0,
+          "fingerprint": "3e5df26d335c01ad"
         }
       }
     },
@@ -3422,7 +3438,11 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
       "epoch": "ep_01jf8yzz7q3m2w4k6t8v0b2n4p",
       "tick": 36120,
       "revision": 104,
-      "eventCursor": 42
+      "eventCursor": 42,
+      "blocks": {
+        "revision": 0,
+        "fingerprint": "3e5df26d335c01ad"
+      }
     },
     {
       "type": "event",
@@ -3518,13 +3538,17 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
       "epoch": "ep_01jf8yzz7q3m2w4k6t8v0b2n4p",
       "tick": 36200,
       "revision": 105,
-      "eventCursor": 43
+      "eventCursor": 43,
+      "blocks": {
+        "revision": 0,
+        "fingerprint": "3e5df26d335c01ad"
+      }
     },
   ],
   "revision-gap": [
     {
       "type": "hello",
-      "protocolVersion": "1.1.0",
+      "protocolVersion": "2.0.0",
       "worldId": "wld_island",
       "epoch": "ep_01jf8yzz7q3m2w4k6t8v0b2n4p",
       "serverUnixMillis": 1796637600000,
@@ -3535,7 +3559,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
     {
       "type": "snapshot",
       "snapshot": {
-        "protocolVersion": "1.1.0",
+        "protocolVersion": "2.0.0",
         "worldId": "wld_island",
         "epoch": "ep_01jf8yzz7q3m2w4k6t8v0b2n4p",
         "revision": 100,
@@ -3737,6 +3761,10 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
           "cognition": "online",
           "telemetry": "synthetic_only",
           "timeScale": 1
+        },
+        "blocks": {
+          "revision": 0,
+          "fingerprint": "3e5df26d335c01ad"
         }
       }
     },

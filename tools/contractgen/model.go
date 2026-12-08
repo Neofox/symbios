@@ -114,8 +114,8 @@ func loadModel(dir string, additional ...schemaSource) (*model, error) {
 		return nil, err
 	}
 	m.version = strings.TrimSpace(string(v))
-	if !regexp.MustCompile(`^1\.[0-9]+\.[0-9]+(-[0-9a-z.]+)?$`).MatchString(m.version) {
-		return nil, fmt.Errorf("VERSION %q is not a v1 semantic version", m.version)
+	if !regexp.MustCompile(`^(0|[1-9][0-9]*)\.[0-9]+\.[0-9]+(-[0-9a-z.]+)?$`).MatchString(m.version) {
+		return nil, fmt.Errorf("VERSION %q is not a semantic version", m.version)
 	}
 	usedNames := make(map[string]bool)
 	for _, source := range append([]schemaSource{{dir, baseURI}}, additional...) {

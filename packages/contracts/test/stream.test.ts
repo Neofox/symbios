@@ -120,6 +120,7 @@ describe("StreamTracker edge cases", () => {
     t.accept(snapshot);
     const hb: StreamMessage = {
       type: "heartbeat",
+      blocks: snapshot.snapshot.blocks,
       serverUnixMillis: 1,
       epoch: hello.epoch,
       tick: 1,

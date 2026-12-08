@@ -4,7 +4,7 @@
 package contracts
 
 // CurrentProtocolVersion is the contract set version (contracts/v1/VERSION).
-const CurrentProtocolVersion ProtocolVersion = "1.1.0"
+const CurrentProtocolVersion ProtocolVersion = "2.0.0"
 
 // SchemaBaseURI is the $id prefix of the v1 wire protocol.
 const SchemaBaseURI = "https://symbios.invalid/contracts/v1/"
@@ -80,6 +80,7 @@ var schemaLocations = map[string]string{
 	"AssetProvenance":               "https://symbios.invalid/contracts/v1/asset-manifest.schema.json#/$defs/AssetProvenance",
 	"AssetDefinition":               "https://symbios.invalid/contracts/v1/asset-manifest.schema.json#/$defs/AssetDefinition",
 	"BlockWorld":                    "https://symbios.invalid/contracts/v1/block-world.schema.json",
+	"BlockSummary":                  "https://symbios.invalid/contracts/v1/block-world.schema.json#/$defs/BlockSummary",
 	"BlockChunk":                    "https://symbios.invalid/contracts/v1/block-world.schema.json#/$defs/BlockChunk",
 	"WaterBodyId":                   "https://symbios.invalid/contracts/v1/block-world.schema.json#/$defs/WaterBodyId",
 	"WaterBodyKind":                 "https://symbios.invalid/contracts/v1/block-world.schema.json#/$defs/WaterBodyKind",
@@ -301,6 +302,7 @@ var factories = map[string]func() Contract{
 	"AssetProvenance":               func() Contract { return new(AssetProvenance) },
 	"AssetDefinition":               func() Contract { return new(AssetDefinition) },
 	"BlockWorld":                    func() Contract { return new(BlockWorld) },
+	"BlockSummary":                  func() Contract { return new(BlockSummary) },
 	"BlockChunk":                    func() Contract { return new(BlockChunk) },
 	"WaterBody":                     func() Contract { return new(WaterBody) },
 	"WaterFall":                     func() Contract { return new(WaterFall) },

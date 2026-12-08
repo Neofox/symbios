@@ -1,0 +1,12 @@
+{
+  "description": "A block summary is required",
+  "expectPath": "",
+  "data": {
+    "type": "heartbeat",
+    "serverUnixMillis": 1796637612000,
+    "epoch": "ep_01jf8yzz7q3m2w4k6t8v0b2n4p",
+    "tick": 36120,
+    "revision": 104,
+    "eventCursor": 42
+  }
+}

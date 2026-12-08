@@ -253,12 +253,13 @@ func (v LifecycleMessage) MarshalJSONTo(enc *jsontext.Encoder) error {
 // without deltas, or whose event cursor is behind, recovers via resync or HTTP
 // backfill.
 type HeartbeatMessage struct {
-	Type             string      `json:"type"`
-	ServerUnixMillis UnixMillis  `json:"serverUnixMillis"`
-	Epoch            Epoch       `json:"epoch"`
-	Tick             Tick        `json:"tick"`
-	Revision         Revision    `json:"revision"`
-	EventCursor      EventCursor `json:"eventCursor"`
+	Type             string       `json:"type"`
+	ServerUnixMillis UnixMillis   `json:"serverUnixMillis"`
+	Epoch            Epoch        `json:"epoch"`
+	Tick             Tick         `json:"tick"`
+	Revision         Revision     `json:"revision"`
+	EventCursor      EventCursor  `json:"eventCursor"`
+	Blocks           BlockSummary `json:"blocks"`
 }
 
 // SchemaName returns the contract name used for validation.

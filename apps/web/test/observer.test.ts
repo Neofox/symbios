@@ -20,7 +20,7 @@ describe("ObserverClient", () => {
     await expect(bad.snapshot("wld_island")).rejects.toBeInstanceOf(ContractValidationError);
   });
 
-  it.each(["1.0.0-draft.1", "2.0.0"])("rejects a snapshot from protocol %s as incompatible", async (protocolVersion) => {
+  it.each(["1.0.0-draft.1", "3.0.0"])("rejects a snapshot from protocol %s as incompatible", async (protocolVersion) => {
     const snap = Object.values(WorldSnapshotFixtures)[0]!;
     const client = new ObserverClient("http://runtime", async () => json(200, { ...snap, protocolVersion }));
     await expect(client.snapshot(snap.worldId)).rejects.toMatchObject({

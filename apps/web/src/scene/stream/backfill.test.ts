@@ -71,7 +71,7 @@ describe("durable replay history", () => {
     sendEvent(12);
     sendEvent(15);
     sendEvent(11);
-    receive({ type: "heartbeat", epoch: snapshot.epoch, revision: snapshot.revision, tick: snapshot.tick, eventCursor: 16, serverUnixMillis: 100 });
+    receive({ type: "heartbeat", blocks: snapshot.blocks, epoch: snapshot.epoch, revision: snapshot.revision, tick: snapshot.tick, eventCursor: 16, serverUnixMillis: 100 });
     expect(delivered).toEqual([]);
     expect(driver.info.eventCursor).toBe(8);
 

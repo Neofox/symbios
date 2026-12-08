@@ -87,14 +87,15 @@
       "description": "Liveness plus cursors. A client whose revision lags without deltas, or whose event cursor is behind, recovers via resync or HTTP backfill.",
       "type": "object",
       "additionalProperties": false,
-      "required": ["type", "serverUnixMillis", "epoch", "tick", "revision", "eventCursor"],
+      "required": ["type", "serverUnixMillis", "epoch", "tick", "revision", "eventCursor", "blocks"],
       "properties": {
         "type": { "const": "heartbeat" },
         "serverUnixMillis": { "$ref": "common.schema.json#/$defs/UnixMillis" },
         "epoch": { "$ref": "common.schema.json#/$defs/Epoch" },
         "tick": { "$ref": "common.schema.json#/$defs/Tick" },
         "revision": { "$ref": "common.schema.json#/$defs/Revision" },
-        "eventCursor": { "$ref": "common.schema.json#/$defs/EventCursor" }
+        "eventCursor": { "$ref": "common.schema.json#/$defs/EventCursor" },
+        "blocks": { "$ref": "block-world.schema.json#/$defs/BlockSummary" }
       }
     },
     "ErrorMessage": {

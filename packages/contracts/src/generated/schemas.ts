@@ -995,6 +995,25 @@ export const schemaDocuments: Readonly<Record<string, object>> = {
       }
     },
     "$defs": {
+      "BlockSummary": {
+        "title": "BlockSummary",
+        "description": "World fingerprint and cursor of the last committed block or water change. Revision is zero before the first change.",
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "revision",
+          "fingerprint"
+        ],
+        "properties": {
+          "revision": {
+            "$ref": "common.schema.json#/$defs/EventCursor"
+          },
+          "fingerprint": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{16}$"
+          }
+        }
+      },
       "BlockChunk": {
         "title": "BlockChunk",
         "description": "One 16-cubed chunk. data and wet are run-encoded base64 (ADR 0012). wet is absent when the chunk is dry.",
@@ -1452,7 +1471,7 @@ export const schemaDocuments: Readonly<Record<string, object>> = {
         "title": "ProtocolVersion",
         "description": "Semantic version of the contract set (contracts/v1/VERSION). Peers require an exact match.",
         "type": "string",
-        "pattern": "^1\\.[0-9]+\\.[0-9]+(-[0-9a-z.]+)?$"
+        "pattern": "^(0|[1-9][0-9]*)\\.[0-9]+\\.[0-9]+(-[0-9a-z.]+)?$"
       },
       "WorldId": {
         "title": "WorldId",
@@ -4488,7 +4507,8 @@ export const schemaDocuments: Readonly<Record<string, object>> = {
           "epoch",
           "tick",
           "revision",
-          "eventCursor"
+          "eventCursor",
+          "blocks"
         ],
         "properties": {
           "type": {
@@ -4508,6 +4528,9 @@ export const schemaDocuments: Readonly<Record<string, object>> = {
           },
           "eventCursor": {
             "$ref": "common.schema.json#/$defs/EventCursor"
+          },
+          "blocks": {
+            "$ref": "block-world.schema.json#/$defs/BlockSummary"
           }
         }
       },
@@ -5372,7 +5395,8 @@ export const schemaDocuments: Readonly<Record<string, object>> = {
       "eventCursor",
       "entities",
       "environment",
-      "status"
+      "status",
+      "blocks"
     ],
     "properties": {
       "protocolVersion": {
@@ -5399,6 +5423,9 @@ export const schemaDocuments: Readonly<Record<string, object>> = {
       "eventCursor": {
         "description": "Last durable event reflected in this state. Fetch later history with GET /v1/worlds/{id}/events?after=eventCursor.",
         "$ref": "common.schema.json#/$defs/EventCursor"
+      },
+      "blocks": {
+        "$ref": "block-world.schema.json#/$defs/BlockSummary"
       },
       "entities": {
         "type": "array",
