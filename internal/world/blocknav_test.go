@@ -139,10 +139,14 @@ func TestFreeStandingFootprintSnaps(t *testing.T) {
 }
 func TestIndexUpdatesPerChunk(t *testing.T) {
 	s := navFloor(t, 32)
+	s.setBlock(4, 12, 4, bt.Stone)
 	old := blockNav(t, s)
 	s.setBlock(4, 16, 4, bt.Stone)
-	if s.indexUpdates < 1 || s.indexUpdates > 2 {
+	if s.indexUpdates != 2 {
 		t.Fatal(s.indexUpdates)
+	}
+	if !old.Standable(Cell{4, 13, 4}) || blockNav(t, s).Standable(Cell{4, 13, 4}) {
+		t.Fatal("lower page did not lose headroom")
 	}
 	want := s.bundle.buildIndex(s.volume)
 	if !reflect.DeepEqual(s.index, want) {
@@ -186,9 +190,10 @@ func TestIslandSpawnReachesOakAndPorch(t *testing.T) {
 					continue
 				}
 				for _, dir := range cardinal {
+					generated, ok := n.neighbour(at, dir)
 					for dy := -1; dy <= 1; dy++ {
 						to := Cell{x + dir.X, y + dy, z + dir.Z}
-						if n.Step(at, to) != n.Step(to, at) {
+						if n.Step(at, to) != (ok && generated == to) || n.Step(at, to) != n.Step(to, at) {
 							t.Fatalf("asymmetric edge %v %v", at, to)
 						}
 					}
