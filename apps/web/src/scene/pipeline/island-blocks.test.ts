@@ -1,4 +1,6 @@
 import { cellIndex, decodeRuns, decodeWet, parse, validateRules, validateWorld, verifyFingerprints, type BlockWorld, type WaterBody } from "@symbios/contracts";
+import { readFileSync } from "node:fs";
+import { gunzipSync } from "node:zlib";
 import { describe, expect, it } from "vitest";
 import manifestFile from "../../../../../worlds/island/manifest.json" with { type: "json" };
 import island from "../../../../../assets/source/terrain/island.terrain.ts";
@@ -489,5 +491,11 @@ describe("convertIsland", { timeout: 60_000 }, () => {
     const again = convertIsland(t, rules);
     expect(again).toEqual(world());
     expect(JSON.stringify(again)).toBe(JSON.stringify(world()));
+  });
+
+  // gz bytes depend on the deflate implementation, so the committed export is compared as text.
+  it("matches the committed export, so a stale assets/runtime/world file fails make test", () => {
+    const committed = gunzipSync(readFileSync(new URL("../../../../../assets/runtime/world/island.blocks.json.gz", import.meta.url))).toString("utf8");
+    expect(committed).toBe(JSON.stringify(world()));
   });
 });

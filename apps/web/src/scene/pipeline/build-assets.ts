@@ -3,15 +3,18 @@
 //
 //   pnpm --filter @symbios/web assets          rebuild everything
 //   pnpm --filter @symbios/web assets:check    fail if runtime exports drift from sources
-//   ... assets -- --only terrain                 the terrain only (no asset compile, manifest untouched)
+//   ... assets -- --only terrain                 the terrain and the block world derived from it (no asset compile,
+//                                                manifest untouched), so the world is never left stale
 //   ... assets -- --only world                   the block world export only (world/*.blocks.json.gz)
 //   ... assets -- --only prop.a,prop.b           those assets only, merged into the existing manifest
 //
-// Output is deterministic, so --check can run in CI next to `make check-gen`.
+// Output is deterministic, so --check can run in CI next to `make check-gen`. The block world file is
+// compared by its uncompressed JSON, not its gz bytes: those depend on the deflate implementation.
+// (island-blocks.test.ts makes the same comparison, so `make test` catches a stale export too.)
 import { mkdirSync, readFileSync, readdirSync, writeFileSync, existsSync } from "node:fs";
 import { dirname, join, relative } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import { gzipSync } from "node:zlib";
+import { gunzipSync, gzipSync } from "node:zlib";
 import { type AssetManifest, decodeWet, parse, parseJSON, validateRules, validateWorld, verifyFingerprints } from "@symbios/contracts";
 import type { AssetSource } from "../voxel/asset.ts";
 import { islandPalette } from "../voxel/palette.ts";
@@ -46,7 +49,12 @@ if (world.assetManifestVersion !== MANIFEST_VERSION) {
 }
 
 const outputs = new Map<string, Uint8Array>();
-const emit = (repoRelative: string, bytes: Uint8Array) => outputs.set(repoRelative, bytes);
+// `plain` is what --check compares for a gzip output: the uncompressed bytes.
+const plains = new Map<string, Uint8Array>();
+const emit = (repoRelative: string, bytes: Uint8Array, plain?: Uint8Array) => {
+  outputs.set(repoRelative, bytes);
+  if (plain) plains.set(repoRelative, plain);
+};
 const text = (s: string) => new TextEncoder().encode(s);
 // gzip writes the platform into its header (and may write a time). Clear both, so the bytes are
 // the same on every machine: MTIME (bytes 4-7) is 0 and OS (byte 9) is 0xff, "unknown".
@@ -102,8 +110,6 @@ for (const file of onlyIds ? [] : walk(sourceRoot, ".terrain.ts")) {
     emit(out, text(`${JSON.stringify(terrain)}\n`));
     rows.push(`${`terrain ${terrain.terrainId}`.padEnd(28)} ${`${terrain.gridWidth}x${terrain.gridDepth}`.padEnd(12)} cells`);
   }
-  if (only === "terrain") continue;
-
   // The starting block world (ADR 0012). It must validate and verify before it is written.
   const t0 = performance.now();
   validateRules(world.blocks);
@@ -113,7 +119,7 @@ for (const file of onlyIds ? [] : walk(sourceRoot, ".terrain.ts")) {
   verifyFingerprints(blocks);
   const json = text(JSON.stringify(blocks));
   const gz = gzip(json);
-  emit(out.replace(/^assets\/runtime\/terrain\//, "assets/runtime/world/").replace(/\.json$/, ".blocks.json.gz"), gz);
+  emit(out.replace(/^assets\/runtime\/terrain\//, "assets/runtime/world/").replace(/\.json$/, ".blocks.json.gz"), gz, json);
   let wet = 0;
   for (const c of blocks.chunks) if (c.wet !== undefined) for (let b of decodeWet(c.wet)) for (; b; b &= b - 1) wet++;
   const { size, chunkSize } = blocks.volume;
@@ -135,7 +141,10 @@ let drift = 0;
 for (const [rel, bytes] of outputs) {
   const abs = join(repo, rel);
   if (check) {
-    const same = existsSync(abs) && Buffer.from(readFileSync(abs)).equals(Buffer.from(bytes));
+    const plain = plains.get(rel);
+    const same = existsSync(abs) && (plain
+      ? Buffer.from(gunzipSync(readFileSync(abs))).equals(Buffer.from(plain))
+      : Buffer.from(readFileSync(abs)).equals(Buffer.from(bytes)));
     if (!same) {
       drift++;
       console.error(`drift: ${rel}`);
