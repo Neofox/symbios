@@ -54,7 +54,7 @@ const SHOTS: Shot[] = [
   { name: "day-falls", query: "stream=day&seek=118&view=falls&hud=0", settleMs: 6000 },
   { name: "day-headland", query: "stream=day&seek=118&view=headland&hud=0", settleMs: 6000 },
   // Low sun over a long view: the sun's shadow box must reach the far ground.
-  { name: "late-headland", query: "stream=day&seek=300&view=headland&hud=0", settleMs: 6000 },
+  { name: "late-headland", query: "stream=day&seek=285&view=headland&hud=0", settleMs: 6000 },
   { name: "day-wreck", query: "stream=day&seek=118&view=wreck&hud=0", settleMs: 6000 },
   { name: "night-glade", query: "stream=day&seek=470&view=glade&hud=0", settleMs: 7000 },
 ];

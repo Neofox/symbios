@@ -4,6 +4,7 @@ import island from "../../../../../assets/source/terrain/island.terrain.ts";
 import { heightAt, rampIndex } from "../terrain/terrain-data.ts";
 import { BOOKMARKS, CameraRig, type CameraView } from "./camera.ts";
 import { lightingFor } from "./daylight.ts";
+import { ShadowRefresh } from "./shadow-refresh.ts";
 import { fitSunShadow, islandShadowGround, type SunShadowFrame } from "./sun-shadow.ts";
 
 const t = island.build();
@@ -109,6 +110,42 @@ describe("sun shadow box", () => {
       const f = fitSunShadow(cam, keyDir, islandGround, MAP);
       const missed = receivers(cam).filter((p) => !inside(f, keyDir, p));
       expect(missed.length, `view ${k} ${JSON.stringify(view)}: ${missed.length} receivers outside the box`).toBe(0);
+    }
+  });
+
+  it("still covers the view after camera moves too small to refresh the shadow map", () => {
+    // The box is refitted only when ShadowRefresh redraws the map; in between, the camera may drift by its tolerances.
+    for (const tod of SUNS) {
+      const { keyDir } = lightingFor(tod, 1);
+      for (const [name, view] of Object.entries(BOOKMARKS)) {
+        const f = fitSunShadow(camera(view), keyDir, islandGround, MAP);
+        const refresh = new ShadowRefresh();
+        refresh.shouldRefresh(0, view, keyDir, false);
+        const pan = Math.max(1 / 64, view.height * 0.001) * 0.99;
+        for (const [dYaw, dPitch, dHeight, dx, dz] of [
+          [0.0039, 0, 0, 0, 0],
+          [-0.0039, 0, 0, 0, 0],
+          [0, 0.0039, 0, 0, 0],
+          [0, -0.0039, 0, 0, 0],
+          [0, 0, 0.0019, 0, 0],
+          [0, 0, -0.0019, 0, 0],
+          [0.0039, -0.0039, 0.0019, pan, pan],
+          [-0.0039, -0.0039, 0.0019, -pan, pan],
+          [0.0039, 0.0039, -0.0019, pan, -pan],
+          [-0.0039, 0.0039, 0.0019, -pan, -pan],
+        ] as const) {
+          const moved: CameraView = {
+            ...view,
+            yaw: view.yaw + dYaw,
+            pitch: view.pitch + dPitch,
+            height: view.height * (1 + dHeight),
+            target: [view.target[0] + dx, view.target[1], view.target[2] + dz],
+          };
+          expect(refresh.shouldRefresh(16, moved, keyDir, false), `${name}: a move this small must not refresh`).toBe(false);
+          const missed = receivers(camera(moved)).filter((p) => !inside(f, keyDir, p));
+          expect(missed.length, `${name} at ${tod} moved by ${[dYaw, dPitch, dHeight, dx, dz]}: ${missed.length} receivers outside the stale box`).toBe(0);
+        }
+      }
     }
   });
 
