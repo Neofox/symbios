@@ -37,3 +37,5 @@ Task 3 review corrected CellAt rounding points below the volume into layer zero.
 Task 3: complete (commits 50f34d9..4770253, tests: go test ./internal/world/ -run 'Standable|Step|Route|Occupancy|Snaps|Index|Island'; make test; pnpm --filter @symbios/web run assets:check → passed)
 
 Task 3 follow-up b56f2bf checks both affected index pages and compares the actual routing neighbours to legal reversible steps. Task 4 review closed. Constructed targets resolve through their anchor even when the rendered pivot is stale. Tests traverse the installed bank and plank deck (6.5 m contact) and walk to the last representable point at a negative-origin grid boundary. `grep -rnE 'TerrainData|terrain/island.json|GroundHeight|WalkHeight' internal cmd tools` returned no matches. Smoke measured the oak rectangle distance at 1.500 m.
+
+Task 4: complete (commits b56f2bf..3daa5f9, tests: go test ./internal/world/ ./internal/runtime/; make test; make smoke; pnpm --filter @symbios/web run assets:check → passed)
