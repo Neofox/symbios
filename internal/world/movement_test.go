@@ -8,11 +8,13 @@ import (
 	"testing"
 
 	"symbios/generated/go/contracts"
+	bt "symbios/internal/blocks/blockstest"
 )
 
 func walkingWorld(t *testing.T, maxDuration int64, interruptible bool) *State {
 	t.Helper()
-	m, d, cat := flatInputs()
+	m, cat := flatInputs(16)
+	m.Blocks.Volume.Origin = contracts.Vec3{X: -0.25, Z: -0.25}
 	m.Actions = []contracts.ActionDefinition{{Kind: contracts.ActionKindMoveTo, MaxDurationMillis: contracts.DurationMillis(maxDuration), Interruptible: interruptible}}
 	cat.Assets = append(cat.Assets,
 		contracts.AssetDefinition{AssetID: "creature.test", Footprint: contracts.GridFootprint{Width: 1, Depth: 1}},
@@ -20,14 +22,28 @@ func walkingWorld(t *testing.T, maxDuration int64, interruptible bool) *State {
 	)
 	actor := contracts.Entity{ID: "ent_000001", Kind: contracts.EntityKindCreature, AssetID: "creature.test",
 		Creature: &contracts.CreatureBody{MaxSpeedMetersPerSecond: 1.4}, Transform: contracts.Transform{Position: contracts.Vec3{X: 0.5, Y: 1, Z: 2.5}}}
-	s, _ := buildNavigation(t, m, d, cat, []contracts.Entity{actor})
+	w := bt.World(m.Blocks, func(x, y, z int) uint16 {
+		if y == 1 {
+			return bt.Dirt
+		}
+		return bt.Air
+	}, nil, nil)
+	w.WorldID = m.WorldID
+	b, err := NewBundle(m, cat, w, testBundleID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	s, err := NewState(b, []contracts.Entity{actor})
+	if err != nil {
+		t.Fatal(err)
+	}
 	return s
 }
 
 func walkCommand(id string, x, z float64) contracts.ActionCommand {
 	c := cmd(id, 0, 2) // expiry bounds admission only
 	c.WorldID = "wld_test"
-	c.Action = contracts.ActionParams{MoveToParams: &contracts.MoveToParams{Position: &contracts.Vec3{X: x, Y: 42, Z: z}}}
+	c.Action = contracts.ActionParams{MoveToParams: &contracts.MoveToParams{Position: &contracts.Vec3{X: x, Y: 1, Z: z}}}
 	return c
 }
 
@@ -220,8 +236,9 @@ func TestMovementReplansAroundNewObstacle(t *testing.T) {
 		before := s.Entity(c.CreatureID).Transform.Position
 		stepWalk(s)
 		after := s.Entity(c.CreatureID).Transform.Position
-		cell, _ := s.bundle.CellAt(after.X, after.Z)
-		if cell == grid(1, 2) || math.Hypot(after.X-before.X, after.Z-before.Z) > 0.120000001 {
+		cell, _ := blockNav(t, s).CellAt(after)
+		box, _ := s.bundle.entityBox(prop)
+		if cell.X >= box.min.X && cell.X <= box.max.X && cell.Z >= box.min.Z && cell.Z <= box.max.Z || math.Hypot(after.X-before.X, after.Z-before.Z) > 0.120000001 {
 			t.Fatalf("crossed obstacle or exceeded per-tick speed: %v -> %v", before, after)
 		}
 		if len(s.moves) == 0 {
@@ -308,14 +325,14 @@ func TestMovePursuesMovingCreatureWithoutRecentering(t *testing.T) {
 	leader := s.Entity("ent_000001")
 	follower := *leader
 	follower.ID = "ent_000002"
-	leader.Transform.Position.X = 2.2
+	leader.Transform.Position.X = 3.0
 	if err := s.Insert(follower); err != nil {
 		t.Fatal(err)
 	}
 	chase := walkCommand("cmd_follow00", 0, 0)
 	chase.CreatureID = follower.ID
 	chase.Action.MoveToParams = &contracts.MoveToParams{TargetEntityID: &leader.ID} // 1m default
-	away := walkCommand("cmd_leader00", 4.8, 2.5)
+	away := walkCommand("cmd_leader00", 6.2, 2.5)
 	var out StepOutput
 	s.SubmitAction(chase, &out) // Submit the higher actor ID first.
 	s.SubmitAction(away, &out)
@@ -339,7 +356,8 @@ func TestMovePursuesMovingCreatureWithoutRecentering(t *testing.T) {
 		}
 	}
 	final := s.Entity(follower.ID).Transform.Position
-	if math.Hypot(final.X-leader.Transform.Position.X, final.Z-leader.Transform.Position.Z) > 1 {
+	target, _, _ := s.walkTarget(chase.Action.MoveToParams)
+	if target.distance(final) > 1 {
 		t.Fatalf("completed at old target: follower %v, leader %v", final, leader.Transform.Position)
 	}
 	o, _ := s.Commands.Outcome(chase.CommandID)
@@ -354,7 +372,17 @@ func TestMovementTargetChangesAtExecution(t *testing.T) {
 	}{
 		{"target removed", func(s *State) { s.Remove("ent_target") }, contracts.ActionReasonCodeUnknownTarget},
 		{"target leaves grid", func(s *State) { s.Entity("ent_target").Transform.Position.X = 1000 }, contracts.ActionReasonCodeOutOfBounds},
-		{"target cell occupied", func(s *State) { s.Entity("ent_target").AssetID = "prop.blocker" }, contracts.ActionReasonCodePathNotFound},
+		{"target footprint surrounded by obstacles", func(s *State) {
+			e := s.Entity("ent_target")
+			e.AssetID = "prop.blocker"
+			box, _ := s.bundle.entityBox(*e)
+			for x := box.min.X - 1; x <= box.max.X+1; x++ {
+				for z := box.min.Z - 1; z <= box.max.Z+1; z++ {
+					s.setBlock(x, 4, z, bt.Stone)
+				}
+			}
+		}, contracts.ActionReasonCodePathNotFound},
+		{"target moves to unreachable layer", func(s *State) { s.Entity("ent_target").Transform.Position.Y = 4.5 }, contracts.ActionReasonCodePathNotFound},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			s := walkingWorld(t, 10000, true)
@@ -434,7 +462,7 @@ func TestMoveReplacementRevalidatesDirectionAndOccupancy(t *testing.T) {
 			target := contracts.Entity{ID: "ent_target", Kind: contracts.EntityKindProp, AssetID: "creature.test",
 				Transform: contracts.Transform{Position: contracts.Vec3{X: 4.5, Y: 1, Z: 2.5}}}
 			if change == "reversed at submission" {
-				target.Transform.Position.X = 0.1
+				target.Transform.Position.X = -0.2
 			}
 			if err := s.Insert(target); err != nil {
 				t.Fatal(err)
@@ -444,7 +472,7 @@ func TestMoveReplacementRevalidatesDirectionAndOccupancy(t *testing.T) {
 			second.SupersedesCommandID = &first.CommandID
 			requireOutcome(t, s.SubmitAction(second, &out), contracts.ActionStatusAccepted, "")
 			if change == "target reversed after submission" {
-				s.Entity(target.ID).Transform.Position.X = 0.1
+				s.Entity(target.ID).Transform.Position.X = -0.2
 			}
 			if change == "edge blocked after submission" {
 				if err := s.Insert(contracts.Entity{ID: "ent_block", Kind: contracts.EntityKindProp, AssetID: "prop.blocker",
@@ -469,7 +497,8 @@ func TestMoveReplacementRevalidatesDirectionAndOccupancy(t *testing.T) {
 			}
 			o, _ := s.Commands.Outcome(second.CommandID)
 			requireOutcome(t, o, contracts.ActionStatusCompleted, "")
-			if actor.Transform.Position != s.Entity(target.ID).Transform.Position {
+			goal, _, _ := s.walkTarget(second.Action.MoveToParams)
+			if goal.distance(actor.Transform.Position) > 0 {
 				t.Fatalf("replacement arrived at %v, target %v", actor.Transform.Position, s.Entity(target.ID).Transform.Position)
 			}
 		})

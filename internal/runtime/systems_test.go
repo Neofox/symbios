@@ -25,7 +25,9 @@ func TestRuntimeRegistersMovementOnce(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	const startX, afterOneStep = 0.5, 0.62
+	const startX = 0.5
+	// The first segment points from spawn to the adjacent block centre.
+	afterOneStep := startX + 0.12*0.75/math.Hypot(0.75, 0.25)
 	probe := &positionProbe{}
 	for _, tc := range []struct {
 		name    string

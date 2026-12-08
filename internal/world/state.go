@@ -83,11 +83,6 @@ func (s *State) Insert(e contracts.Entity) error {
 	if _, dup := s.entities[e.ID]; dup {
 		return fmt.Errorf("world: duplicate entity %s", e.ID)
 	}
-	if s.bundle != nil {
-		if err := s.bundle.validateEntity(e); err != nil {
-			return err
-		}
-	}
 	if _, err := s.bundle.entityBox(e); err != nil {
 		return fmt.Errorf("world: entity %s: %w", e.ID, err)
 	}

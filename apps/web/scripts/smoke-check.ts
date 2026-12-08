@@ -1,7 +1,8 @@
 // Smoke check run by scripts/smoke.sh against live processes. Validates the
 // Go runtime's responses with the TypeScript validators (cross-language
 // contract check) and exercises the mind over HTTP. Exits non-zero on failure.
-import { type DecisionRequest, parse } from "@symbios/contracts";
+import { readFile } from "node:fs/promises";
+import { type DecisionRequest, parse, parseJSON } from "@symbios/contracts";
 import { DecisionRequestFixtures } from "@symbios/contracts/fixtures";
 import { ObserverClient } from "../src/observer.ts";
 
@@ -49,7 +50,20 @@ const walker = arrival.entities.find((e) => e.id === "ent_000001");
 const oak = arrival.entities.find((e) => e.id === "ent_000011");
 check(walker && oak && !walker.activity, "walker is idle on arrival");
 const { x, z } = walker.transform.position;
-const distance = Math.hypot(x - oak.transform.position.x, z - oak.transform.position.z);
+const installed = new URL("../../../assets/runtime/manifest.json", import.meta.url);
+const catalog = parseJSON("AssetManifest", await readFile(installed, "utf8"));
+const asset = catalog.assets.find((a) => a.assetId === oak.assetId);
+check(asset, "oak footprint is in the catalog");
+const manifest = parseJSON("WorldManifest", await readFile(new URL("../../../worlds/island/manifest.json", import.meta.url), "utf8"));
+const { origin, blockMeters } = manifest.blocks.volume;
+function edgeDistance(at: number, pivot: number, origin: number, blocks: number): number {
+  const min = origin + Math.floor((pivot - origin) / blockMeters - blocks / 2 + 0.5) * blockMeters;
+  return Math.max(0, min - at, at - (min + blocks * blockMeters));
+}
+const distance = Math.hypot(
+  edgeDistance(x, oak.transform.position.x, origin.x, asset.footprint.width * 2),
+  edgeDistance(z, oak.transform.position.z, origin.z, asset.footprint.depth * 2),
+);
 check(distance <= 1.5, `walker reaches the oak within the scripted radius (${distance.toFixed(3)} m)`);
 
 const unauth = await fetch(`${runtimeUrl}/v1/admin/budget`);

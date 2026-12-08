@@ -21,7 +21,7 @@ func installedIsland(t *testing.T) (worldDir, assetDir string) {
 		{"../../worlds/island", worldDir, "manifest.json"},
 		{"../../worlds/island", worldDir, "entities.json"},
 		{"../../assets/runtime", assetDir, "manifest.json"},
-		{"../../assets/runtime", assetDir, "terrain/island.json"},
+
 		{"../../assets/runtime", assetDir, "world/island.blocks.json.gz"},
 	} {
 		b, err := os.ReadFile(filepath.Join(f.from, f.name))
@@ -45,7 +45,7 @@ func (checkSystem) Name() string { return "check navigation" }
 
 func (f checkSystem) Step(s *world.State, _ *world.StepOutput) { f(s) }
 
-func TestInstalledTerrainReachesRuntimeSystems(t *testing.T) {
+func TestInstalledBlocksReachRuntimeSystems(t *testing.T) {
 	worldDir, assetDir := installedIsland(t)
 	t.Chdir(t.TempDir())
 	data, err := LoadWorld(worldDir, assetDir)
@@ -58,13 +58,13 @@ func TestInstalledTerrainReachesRuntimeSystems(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		spawn := contracts.GridCoord{X: 128, Z: 130}
-		porch := contracts.GridCoord{X: 118, Z: 135}
-		if route := nav.Route(spawn, porch); len(route) == 0 || route[0] != spawn || route[len(route)-1] != porch {
-			t.Fatalf("missing route from spawn to porch: %v", route)
+		start := world.Cell{X: 257, Y: 18, Z: 261}
+		porch := world.Cell{X: 236, Y: 18, Z: 270}
+		if len(nav.Route(start, porch)) == 0 {
+			t.Fatal("missing route to cabin porch")
 		}
-		if nav.Passable(contracts.GridCoord{X: 118, Z: 136}) {
-			t.Fatal("runtime navigation did not load the cabin from the seed")
+		if nav.Standable(world.Cell{X: 232, Y: 18, Z: 272}) {
+			t.Fatal("cabin did not block")
 		}
 		checked = true
 	})
@@ -81,9 +81,6 @@ func TestInstalledWorldRejectsInvalidInputs(t *testing.T) {
 	for _, tc := range []struct {
 		name, input, from, to string
 	}{
-		{"missing terrain", "terrain", "", ""},
-		{"unsupported terrain version", "terrain", `"version":3`, `"version":2`},
-		{"unknown terrain field", "terrain", `"terrainId":`, `"typo":0,"terrainId":`},
 		{"missing catalog", "catalog", "", ""},
 		{"mismatched catalog version", "catalog", `"1.0.0"`, `"9.9.9"`},
 		{"incompatible protocol", "manifest", `"protocolVersion": "` + string(contracts.CurrentProtocolVersion) + `"`, `"protocolVersion": "9.9.9"`},
@@ -94,7 +91,6 @@ func TestInstalledWorldRejectsInvalidInputs(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			worldDir, assetDir := installedIsland(t)
 			path := map[string]string{
-				"terrain":  filepath.Join(assetDir, "terrain/island.json"),
 				"catalog":  filepath.Join(assetDir, "manifest.json"),
 				"manifest": filepath.Join(worldDir, "manifest.json"),
 				"seed":     filepath.Join(worldDir, "entities.json"),
@@ -217,7 +213,6 @@ func TestInstalledBundleIDUsesExactFileBytes(t *testing.T) {
 	}
 	files := []string{
 		filepath.Join(worldDir, "manifest.json"),
-		filepath.Join(assetDir, "terrain/island.json"),
 		filepath.Join(assetDir, "world/island.blocks.json.gz"),
 		filepath.Join(assetDir, "manifest.json"),
 	}
@@ -237,7 +232,7 @@ func TestInstalledBundleIDUsesExactFileBytes(t *testing.T) {
 		}
 		parts = append(parts, b)
 	}
-	if got, want := data.Bundle.ID(), bundleID(world.NavigationRulesVersion, parts[0], parts[1], parts[2], parts[3]); got != want {
+	if got, want := data.Bundle.ID(), bundleID(world.NavigationRulesVersion, parts[0], parts[1], parts[2]); got != want {
 		t.Fatalf("installed bundle %s, want %s", got, want)
 	}
 
@@ -261,14 +256,14 @@ func TestInstalledBundleIDUsesExactFileBytes(t *testing.T) {
 }
 
 func TestBundleIDFraming(t *testing.T) {
-	id := bundleID("symbios-navigation-v1", []byte("ab"), []byte("c"), []byte("e"), []byte("d"))
-	if id != "58288a097f45b30ac5b08038307ab675485641bde896c645c0ec94cff764230f" {
+	id := bundleID("symbios-navigation-v2", []byte("ab"), []byte("c"), []byte("d"))
+	if id != "e2717f99b1276213a1a12a4554d6156dabe24418f82680512c6a1926d6bb0817" {
 		t.Fatalf("wrong SHA-256 digest for length-prefixed bundle: %s", id)
 	}
-	if id == bundleID("symbios-navigation-v1", []byte("a"), []byte("bc"), []byte("e"), []byte("d")) {
+	if id == bundleID("symbios-navigation-v2", []byte("a"), []byte("bc"), []byte("d")) {
 		t.Fatal("ambiguous file boundaries")
 	}
-	if id == bundleID("symbios-navigation-v2", []byte("ab"), []byte("c"), []byte("e"), []byte("d")) {
+	if id == bundleID("symbios-navigation-v3", []byte("ab"), []byte("c"), []byte("d")) {
 		t.Fatal("navigation rules version missing from digest")
 	}
 }

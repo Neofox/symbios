@@ -184,7 +184,7 @@ func (s *State) refreshIndex(x, y, z int) {
 	}
 }
 
-type BlockNavigation struct {
+type Navigation struct {
 	volume   *blocks.Volume
 	index    []*standPage
 	static   []*cellBits
@@ -192,8 +192,8 @@ type BlockNavigation struct {
 	boxes    []blockBox
 }
 
-func (s *State) BlockNavigation() (*BlockNavigation, error) {
-	n := &BlockNavigation{volume: s.volume.Clone(), index: slices.Clone(s.index), static: s.bundle.static, occupied: make(map[int]*cellBits)}
+func (s *State) Navigation() (*Navigation, error) {
+	n := &Navigation{volume: s.volume.Clone(), index: slices.Clone(s.index), static: s.bundle.static, occupied: make(map[int]*cellBits)}
 	masked := make(map[int]bool)
 	for _, id := range s.order {
 		box, err := s.bundle.entityBox(*s.entities[id])
@@ -233,7 +233,7 @@ func (s *State) BlockNavigation() (*BlockNavigation, error) {
 	}
 	return n, nil
 }
-func (n *BlockNavigation) CellAt(p c.Vec3) (Cell, bool) {
+func (n *Navigation) CellAt(p c.Vec3) (Cell, bool) {
 	s := n.volume.Spec()
 	x := (p.X - s.Origin.X) / s.BlockMeters
 	z := (p.Z - s.Origin.Z) / s.BlockMeters
@@ -245,22 +245,22 @@ func (n *BlockNavigation) CellAt(p c.Vec3) (Cell, bool) {
 	cell := Cell{int(math.Floor(x)), int(y), int(math.Floor(z))}
 	return cell, n.volume.Inside(cell.X, cell.Y, cell.Z)
 }
-func (n *BlockNavigation) ContactHeight(p Cell) float64 {
+func (n *Navigation) ContactHeight(p Cell) float64 {
 	s := n.volume.Spec()
 	return s.Origin.Y + float64(p.Y)*s.BlockMeters
 }
-func (n *BlockNavigation) Centre(p Cell) c.Vec3 {
+func (n *Navigation) Centre(p Cell) c.Vec3 {
 	s := n.volume.Spec()
 	return c.Vec3{X: s.Origin.X + (float64(p.X)+0.5)*s.BlockMeters, Y: n.ContactHeight(p), Z: s.Origin.Z + (float64(p.Z)+0.5)*s.BlockMeters}
 }
-func (n *BlockNavigation) Standable(p Cell) bool {
+func (n *Navigation) Standable(p Cell) bool {
 	if !n.volume.Inside(p.X, p.Y, p.Z) {
 		return false
 	}
 	page := n.index[n.volume.ChunkOf(p.X, p.Y, p.Z)]
 	return page != nil && page.feet.has(localCell(p))
 }
-func (n *BlockNavigation) clearAbove(p Cell) bool {
+func (n *Navigation) clearAbove(p Cell) bool {
 	y := p.Y + 4
 	_, h, _ := n.volume.Size()
 	if y >= h {
@@ -270,7 +270,7 @@ func (n *BlockNavigation) clearAbove(p Cell) bool {
 	j := localCell(Cell{p.X, y, p.Z})
 	return n.volume.At(p.X, y, p.Z) == 0 && !n.static[i].has(j) && !n.occupied[i].has(j)
 }
-func (n *BlockNavigation) Step(a, b Cell) bool {
+func (n *Navigation) Step(a, b Cell) bool {
 	if absInt(a.X-b.X)+absInt(a.Z-b.Z) != 1 || absInt(a.Y-b.Y) > 1 || !n.Standable(a) || !n.Standable(b) {
 		return false
 	}
@@ -282,7 +282,7 @@ func absInt(i int) int {
 	}
 	return i
 }
-func (n *BlockNavigation) neighbour(a, dir Cell) (Cell, bool) {
+func (n *Navigation) neighbour(a, dir Cell) (Cell, bool) {
 	p := Cell{a.X + dir.X, a.Y, a.Z + dir.Z}
 	if n.Standable(p) {
 		return p, true
@@ -294,7 +294,7 @@ func (n *BlockNavigation) neighbour(a, dir Cell) (Cell, bool) {
 	p.Y -= 2
 	return p, n.Standable(p) && n.clearAbove(p)
 }
-func (n *BlockNavigation) Route(from, to Cell) []Cell {
+func (n *Navigation) Route(from, to Cell) []Cell {
 	if !n.Standable(to) {
 		return nil
 	}
@@ -306,7 +306,7 @@ type visit struct {
 	parent Cell
 }
 
-func (n *BlockNavigation) routeToAny(from Cell, goal func(Cell) bool) []Cell {
+func (n *Navigation) routeToAny(from Cell, goal func(Cell) bool) []Cell {
 	if !n.Standable(from) {
 		return nil
 	}
@@ -365,4 +365,14 @@ func (n *BlockNavigation) routeToAny(from Cell, goal func(Cell) bool) []Cell {
 		buckets[k] = queue[:0]
 	}
 	return nil
+}
+
+// overlapsEntity includes non-blocking assets because all entities reserve their space.
+func (n *Navigation) overlapsEntity(box blockBox) bool {
+	for _, other := range n.boxes {
+		if box.min.X <= other.max.X && box.max.X >= other.min.X && box.min.Y <= other.max.Y && box.max.Y >= other.min.Y && box.min.Z <= other.max.Z && box.max.Z >= other.min.Z {
+			return true
+		}
+	}
+	return false
 }

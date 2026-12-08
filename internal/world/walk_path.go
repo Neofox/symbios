@@ -2,106 +2,122 @@ package world
 
 import (
 	"math"
-
 	"symbios/generated/go/contracts"
 )
 
-// planWalk returns future waypoints; an empty successful plan means the creature
-// is already inside the arrival circle. Distance is horizontal even on stairs.
-func planWalk(n *Navigation, from, target contracts.Vec3, radius float64) ([]contracts.Vec3, contracts.ActionReasonCode) {
-	if radius < 0 || math.IsNaN(radius) || math.IsInf(radius, 0) {
+// walkTarget is a movement cursor's horizontal goal rectangle and base elevation.
+type walkTarget struct {
+	Position contracts.Vec3 `json:"position"`
+	MinX     float64        `json:"minX"`
+	MaxX     float64        `json:"maxX"`
+	MinZ     float64        `json:"minZ"`
+	MaxZ     float64        `json:"maxZ"`
+}
+
+func (g walkTarget) distance(p contracts.Vec3) float64 {
+	return math.Hypot(max(g.MinX-p.X, 0, p.X-g.MaxX), max(g.MinZ-p.Z, 0, p.Z-g.MaxZ))
+}
+func (g walkTarget) reached(p contracts.Vec3, height, r float64) bool {
+	return math.Abs(height-g.Position.Y) <= 1 && g.distance(p) <= r
+}
+func insideColumn(s contracts.BlockVolumeSpec, p contracts.Vec3) bool {
+	x, z := (p.X-s.Origin.X)/s.BlockMeters, (p.Z-s.Origin.Z)/s.BlockMeters
+	return x >= 0 && x < float64(s.Size.X) && z >= 0 && z < float64(s.Size.Z)
+}
+func cellFrom(s contracts.BlockVolumeSpec, p contracts.Vec3) Cell {
+	return Cell{int(math.Floor((p.X - s.Origin.X) / s.BlockMeters)), int(math.Round((p.Y - s.Origin.Y) / s.BlockMeters)), int(math.Floor((p.Z - s.Origin.Z) / s.BlockMeters))}
+}
+
+// goalPoint chooses a point owned by this half-open cell, nearest the rectangle.
+func (n *Navigation) goalPoint(cell Cell, g walkTarget, r float64) (contracts.Vec3, bool) {
+	s := n.volume.Spec()
+	edge := s.BlockMeters
+	y := n.ContactHeight(cell)
+	if math.Abs(y-g.Position.Y) > 1 {
+		return contracts.Vec3{}, false
+	}
+	axis := func(origin float64, i int, lo, hi float64) float64 {
+		left, right := origin+float64(i)*edge, origin+float64(i+1)*edge
+		centre := left + edge/2
+		p := min(right, max(left, min(hi, max(lo, centre))))
+		return insideEdge(p, origin, edge, i)
+	}
+	p := contracts.Vec3{X: axis(s.Origin.X, cell.X, g.MinX, g.MaxX), Y: y, Z: axis(s.Origin.Z, cell.Z, g.MinZ, g.MaxZ)}
+	return p, g.distance(p) <= r
+}
+func planWalk(n *Navigation, from contracts.Vec3, g walkTarget, r float64) ([]contracts.Vec3, contracts.ActionReasonCode) {
+	if r < 0 || math.IsNaN(r) || math.IsInf(r, 0) {
 		return nil, contracts.ActionReasonCodeInvalidParams
 	}
-	t := n.terrain
-	start, startOK := t.CellAt(from.X, from.Z)
-	end, targetOK := t.CellAt(target.X, target.Z)
-	if !startOK || !targetOK {
+	if !insideColumn(n.volume.Spec(), g.Position) || !insideColumn(n.volume.Spec(), from) {
 		return nil, contracts.ActionReasonCodeOutOfBounds
 	}
-	if !n.Passable(start) {
+	start, ok := n.CellAt(from)
+	if !ok || !n.Standable(start) {
 		return nil, contracts.ActionReasonCodePathNotFound
 	}
-	if math.Hypot(from.X-target.X, from.Z-target.Z) <= radius {
+	if g.reached(from, n.ContactHeight(start), r) {
 		return nil, ""
 	}
-	var route []contracts.GridCoord
-	endpoint := target
-	if radius == 0 {
-		route = n.Route(start, end)
-	} else {
-		// The first reachable cell intersecting the circle may have its centre
-		// outside the radius. Project the pivot onto the cell to find a sub-cell goal.
-		route = n.routeToAny(start, func(c contracts.GridCoord) bool {
-			var ok bool
-			endpoint, ok = walkEndpoint(t.manifest.Spatial, c, target, radius)
-			return ok
-		})
-	}
+	var end contracts.Vec3
+	route := n.routeToAny(start, func(p Cell) bool { var ok bool; end, ok = n.goalPoint(p, g, r); return ok })
 	if len(route) == 0 {
 		return nil, contracts.ActionReasonCodePathNotFound
 	}
-	// Each segment stays inside one cell or two legal cardinal neighbours.
-	// Connect the actual endpoints directly to the interior centres: walking
-	// back to the starting centre on each replacement would undo partial steps.
-	var via []contracts.GridCoord
-	if len(route) > 2 {
-		via = route[1 : len(route)-1]
+	path := make([]contracts.Vec3, 0, len(route))
+	for i := 1; i < len(route)-1; i++ {
+		p := n.Centre(route[i])
+		path = append(path, p)
+		from = p
 	}
-	path := n.pointsVia(from, endpoint, via)[1:]
-	if radius == 0 {
-		return path, ""
-	}
-	return trimWalkAtArrival(n, from, path, target, radius), ""
-}
-
-// Consecutive waypoints must stay inside one cell or a legal cardinal pair.
-func (n *Navigation) legalWaypoint(c contracts.GridCoord, at contracts.Vec3) bool {
-	dest, ok := n.terrain.CellAt(at.X, at.Z)
-	return ok && (dest == c || n.CanStep(c, dest))
-}
-
-// Project the pivot onto a reachable cell. At a shared boundary, the closest
-// representable point must actually belong to this half-open cell in CellAt.
-func walkEndpoint(s contracts.SpatialRules, c contracts.GridCoord, target contracts.Vec3, radius float64) (contracts.Vec3, bool) {
-	size := s.CellSizeMeters
-	x0 := s.Origin.X + float64(c.X)*size
-	z0 := s.Origin.Z + float64(c.Z)*size
-	x := min(max(target.X, x0), s.Origin.X+float64(c.X+1)*size)
-	z := min(max(target.Z, z0), s.Origin.Z+float64(c.Z+1)*size)
-	if math.Hypot(target.X-x, target.Z-z) > radius {
-		return contracts.Vec3{}, false
-	}
-	inside := func(edge, origin float64, cell int64) float64 {
-		belongs := func(v float64) bool { return math.Floor((v-origin)/size) == float64(cell) }
-		if belongs(edge) {
-			return edge
-		}
-		centre := origin + (float64(cell)+0.5)*size
-		if near := math.Nextafter(edge, centre); belongs(near) {
-			return near
-		}
-		// A large origin can round several world-space floats to the same
-		// grid-line coordinate. Find the closest one on the walkable side.
+	// Clip the final segment at the first contact with the arrival radius on
+	// the selected floor. Evaluating the column also handles vertical steps.
+	goal := route[len(route)-1]
+	if r > 0 {
+		lo, hi := 0., 1.
+		best := end
 		for {
-			mid := centre + (edge-centre)/2
-			if mid == centre || mid == edge {
-				return centre
+			mid := (lo + hi) / 2
+			if mid == lo || mid == hi {
+				break
 			}
-			if belongs(mid) {
-				centre = mid
+			p := contracts.Vec3{X: walkLerp(from.X, end.X, mid), Y: end.Y, Z: walkLerp(from.Z, end.Z, mid)}
+			c := cellFrom(n.volume.Spec(), p)
+			if c == goal && g.distance(p) <= r {
+				hi = mid
+				best = p
 			} else {
-				edge = mid
+				lo = mid
 			}
 		}
+		end = best
 	}
-	x = inside(x, s.Origin.X, c.X)
-	z = inside(z, s.Origin.Z, c.Z)
-	return contracts.Vec3{X: x, Z: z}, math.Hypot(target.X-x, target.Z-z) <= radius
+	return append(path, end), ""
 }
 
-// Clamp rounding to the segment endpoints. Every planned segment lies within
-// one cell or a cardinal pair; interpolating inside its bounding box preserves
-// that invariant even a single representable float from an excluded grid edge.
+func insideEdge(edge, origin, size float64, cell int) float64 {
+	belongs := func(v float64) bool { return math.Floor((v-origin)/size) == float64(cell) }
+	if belongs(edge) {
+		return edge
+	}
+	centre := origin + (float64(cell)+0.5)*size
+	if near := math.Nextafter(edge, centre); belongs(near) {
+		return near
+	}
+	// A large origin can round several world-space floats to the same
+	// grid-line coordinate. Find the closest one on the walkable side.
+	for {
+		mid := centre + (edge-centre)/2
+		if mid == centre || mid == edge {
+			return centre
+		}
+		if belongs(mid) {
+			centre = mid
+		} else {
+			edge = mid
+		}
+	}
+}
 func walkLerp(a, b, fraction float64) float64 {
 	if fraction == 1 {
 		return b
@@ -109,56 +125,15 @@ func walkLerp(a, b, fraction float64) float64 {
 	return min(max(a+fraction*(b-a), min(a, b)), max(a, b))
 }
 
-// Clip the first segment touching the circle. Bisection keeps the chosen point
-// inside even when a line/circle intersection rounds outwards.
-func trimWalkAtArrival(n *Navigation, from contracts.Vec3, path []contracts.Vec3, target contracts.Vec3, radius float64) []contracts.Vec3 {
-	for i, end := range path {
-		dx, dz := end.X-from.X, end.Z-from.Z
-		hi := 1.0
-		x, z := end.X, end.Z
-		if math.Hypot(x-target.X, z-target.Z) > radius {
-			length2 := dx*dx + dz*dz
-			if length2 == 0 {
-				continue
-			}
-			hi = min(1, max(0, ((target.X-from.X)*dx+(target.Z-from.Z)*dz)/length2))
-			x, z = walkLerp(from.X, end.X, hi), walkLerp(from.Z, end.Z, hi)
-			if math.Hypot(x-target.X, z-target.Z) > radius {
-				from = end
-				continue
-			}
-		}
-		lo := 0.0
-		for {
-			mid := (lo + hi) / 2
-			if mid == lo || mid == hi {
-				break
-			}
-			mx, mz := walkLerp(from.X, end.X, mid), walkLerp(from.Z, end.Z, mid)
-			if math.Hypot(mx-target.X, mz-target.Z) <= radius {
-				hi, x, z = mid, mx, mz
-			} else {
-				lo = mid
-			}
-		}
-		y, _ := n.WalkHeight(x, z)
-		path[i] = contracts.Vec3{X: x, Y: y, Z: z}
-		return path[:i+1]
-	}
-	return path
-}
-
-// advanceWalk spends a horizontal distance budget across consecutive waypoints.
-// Checking each segment in the current navigation snapshot also catches a newly
-// blocked edge when the creature is partway between centres.
 func advanceWalk(n *Navigation, pos contracts.Vec3, yaw float64, remaining []contracts.Vec3, budget float64) (next contracts.Vec3, heading float64, rest []contracts.Vec3, consumed float64, blocked bool) {
-	c, ok := n.terrain.CellAt(pos.X, pos.Z)
-	if !ok || !n.Passable(c) {
+	c, ok := n.CellAt(pos)
+	if !ok || !n.Standable(c) {
 		return pos, yaw, remaining, 0, true
 	}
 	for len(remaining) > 0 && budget > 0 {
 		at := remaining[0]
-		if !n.legalWaypoint(c, at) {
+		dest, ok := n.CellAt(at)
+		if !ok || !n.Standable(dest) || (dest != c && !n.Step(c, dest)) {
 			return pos, yaw, remaining, consumed, true
 		}
 		dx, dz := at.X-pos.X, at.Z-pos.Z
@@ -172,8 +147,12 @@ func advanceWalk(n *Navigation, pos contracts.Vec3, yaw float64, remaining []con
 			fraction := travel / length
 			at.X, at.Z = walkLerp(pos.X, at.X, fraction), walkLerp(pos.Z, at.Z, fraction)
 		}
-		at.Y, ok = n.WalkHeight(at.X, at.Z)
-		if !ok {
+		column := cellFrom(n.volume.Spec(), at)
+		if column.X == dest.X && column.Z == dest.Z {
+			at.Y = n.ContactHeight(dest)
+		} else if column.X == c.X && column.Z == c.Z {
+			at.Y = n.ContactHeight(c)
+		} else {
 			return pos, yaw, remaining, consumed, true
 		}
 		pos, yaw = at, math.Atan2(dx, dz)
@@ -181,7 +160,7 @@ func advanceWalk(n *Navigation, pos contracts.Vec3, yaw float64, remaining []con
 		budget -= travel
 		if travel == length {
 			remaining = remaining[1:]
-			c, _ = n.terrain.CellAt(pos.X, pos.Z)
+			c, _ = n.CellAt(pos)
 		}
 	}
 	return pos, yaw, remaining, consumed, false

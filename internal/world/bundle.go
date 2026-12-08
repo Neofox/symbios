@@ -1,6 +1,8 @@
 package world
 
 import (
+	"encoding/hex"
+	"encoding/json/v2"
 	"fmt"
 	"reflect"
 	"slices"
@@ -18,13 +20,11 @@ type Bundle struct {
 	props       []contracts.StaticProp
 	scatterSeed int64
 	manifest    contracts.WorldManifest
-	cells       []terrainCell
-	sea         float64
-	assets      map[contracts.Slug]assetFootprint
-	ponds       map[string][]int64
+
+	assets map[contracts.Slug]assetFootprint
 }
 
-func NewBundle(m contracts.WorldManifest, terrain contracts.TerrainData, catalog contracts.AssetManifest, start contracts.BlockWorld, id string) (*Bundle, error) {
+func NewBundle(m contracts.WorldManifest, catalog contracts.AssetManifest, start contracts.BlockWorld, id string) (*Bundle, error) {
 	if start.WorldID != m.WorldID || start.EventCursor != 0 || start.Epoch != nil {
 		return nil, fmt.Errorf("world: block export must identify the manifest world at tick zero without an epoch")
 	}
@@ -33,9 +33,35 @@ func NewBundle(m contracts.WorldManifest, terrain contracts.TerrainData, catalog
 			return nil, fmt.Errorf("world: starting chunk %d has revision %d", ch.I, ch.Revision)
 		}
 	}
-	b, err := newTerrainIndex(m, terrain, catalog, id)
+	if len(id) != 64 {
+		return nil, fmt.Errorf("world: invalid bundle ID")
+	}
+	if _, err := hex.DecodeString(id); err != nil {
+		return nil, fmt.Errorf("world: invalid bundle ID: %w", err)
+	}
+	if catalog.ManifestVersion != m.AssetManifestVersion || catalog.VoxelSizeMeters != m.Spatial.VoxelSizeMeters {
+		return nil, fmt.Errorf("world: catalog version or voxel size mismatch")
+	}
+	b := &Bundle{bundleID: id, assets: make(map[contracts.Slug]assetFootprint, len(catalog.Assets))}
+	raw, err := json.Marshal(m, json.FormatNilSliceAsNull(true))
 	if err != nil {
 		return nil, err
+	}
+	if err = json.Unmarshal(raw, &b.manifest); err != nil {
+		return nil, err
+	}
+	for _, a := range catalog.Assets {
+		if _, dup := b.assets[a.AssetID]; dup {
+			return nil, fmt.Errorf("world: duplicate asset %s", a.AssetID)
+		}
+		b.assets[a.AssetID] = assetFootprint{a.Footprint, footprintBlocks(a), a.BlocksNavigation, a.BoundsMeters.Max.Y}
+	}
+	for _, recipe := range m.Recipes {
+		if id := recipe.StationAssetID; id != nil {
+			if _, ok := b.assets[*id]; !ok {
+				return nil, fmt.Errorf("world: unknown station asset %s", *id)
+			}
+		}
 	}
 	b.start, err = blocks.NewVolume(start, b.manifest.Blocks)
 	if err != nil {
@@ -54,4 +80,19 @@ func (t *Bundle) ID() string { return t.bundleID }
 
 func (t *Bundle) MatchesManifest(m contracts.WorldManifest) bool {
 	return reflect.DeepEqual(t.manifest, m)
+}
+
+const NavigationRulesVersion = "symbios-navigation-v2"
+
+type assetFootprint struct {
+	size, blockSize contracts.GridFootprint
+	blocks          bool
+	top             float64
+}
+
+func rotated(size contracts.GridFootprint, turns contracts.QuarterTurns) contracts.GridFootprint {
+	if turns%2 != 0 {
+		size.Width, size.Depth = size.Depth, size.Width
+	}
+	return size
 }

@@ -113,11 +113,15 @@ Run encoding, for chunk data and wet strings:
 
 ### One island input
 
-ADR 0011's principle carries forward. The 3D pipeline authors the export, Go loads that exact file, and nobody regenerates it. ADR 0011's bundle identity and digest also carry forward, and the starting world export joins the bundle. Its content hash is part of the identity: SHA-256 over the export's uncompressed JSON bytes. The gzip bytes are not hashed or compared, because they depend on the deflate implementation.
+ADR 0011's principle carries forward. The 3D pipeline authors the export, Go loads that exact file, and nobody regenerates it. ADR 0011's bundle identity and digest also carry forward, and the starting world export joins the bundle. The bundle identity is SHA-256 over the navigation rules version, exact manifest bytes, uncompressed starting-world JSON, and exact catalog bytes in that order. Each input has an unsigned 64-bit big-endian byte-length prefix. The gzip bytes are not hashed or compared, because they depend on the deflate implementation.
 
 ### Grid
 
-The navigation and placement grid becomes the 0.5 m block grid in plan 2. Until then, ADR 0003's 1 m cells stay in force.
+A feet cell needs solid support, air or shallow water at its feet, and three air cells above. All four body cells must clear blocking occupants.
+Cardinal moves cross at most one layer. The swept head cell on the lower side must clear the step in both directions.
+Uniform-cost search tries north, east, south and west, with level cost 2 and step cost 3. Equal costs retain their first parent.
+Contact height changes at the column boundary. Entity arrival uses distance to the snapped footprint rectangle, with 1 m of vertical tolerance.
+The installed 1 m catalog footprints and construction anchors are doubled on reading until the contract grid switch.
 
 ### Change policy
 

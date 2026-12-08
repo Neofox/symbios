@@ -149,7 +149,7 @@ func (r *Runtime) commit(ctx context.Context, s *world.State, drafts []world.Eve
 
 // change publishes the proposed state only after its semantic events commit.
 // The in-memory log's Append always succeeds, so the normal 10 Hz loop can
-// mutate in place. With a fallible log, stage against the same terrain bundle.
+// mutate in place. With a fallible log, stage on a copy-on-write state.
 // Wave 1B can replace this staging copy with its tick transaction.
 func (r *Runtime) change(ctx context.Context, apply func(*world.State) []world.EventDraft) error {
 	if err := ctx.Err(); err != nil {

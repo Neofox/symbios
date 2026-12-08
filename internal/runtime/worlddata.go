@@ -26,7 +26,7 @@ type WorldData struct {
 }
 
 // LoadWorld reads the island seed and its installed asset bundle. Both the
-// renderer and simulation use the asset directory's catalog and terrain export.
+// renderer and simulation use the asset directory's catalog and block export.
 func LoadWorld(worldDir, assetDir string) (WorldData, error) {
 	m, manifestBytes, err := readContract[contracts.WorldManifest](filepath.Join(worldDir, "manifest.json"))
 	if err != nil {
@@ -36,10 +36,6 @@ func LoadWorld(worldDir, assetDir string) (WorldData, error) {
 		return WorldData{}, fmt.Errorf("runtime: manifest protocol %s, runtime speaks %s", m.ProtocolVersion, contracts.CurrentProtocolVersion)
 	}
 	entities, err := readEntities(filepath.Join(worldDir, "entities.json"))
-	if err != nil {
-		return WorldData{}, err
-	}
-	data, terrainBytes, err := readContract[contracts.TerrainData](filepath.Join(assetDir, "terrain", "island.json"))
 	if err != nil {
 		return WorldData{}, err
 	}
@@ -56,8 +52,8 @@ func LoadWorld(worldDir, assetDir string) (WorldData, error) {
 	if err != nil {
 		return WorldData{}, fmt.Errorf("runtime: %s: %w", path, err)
 	}
-	id := bundleID(world.NavigationRulesVersion, manifestBytes, terrainBytes, raw, catalogBytes)
-	bundle, err := world.NewBundle(m, data, catalog, start, id)
+	id := bundleID(world.NavigationRulesVersion, manifestBytes, raw, catalogBytes)
+	bundle, err := world.NewBundle(m, catalog, start, id)
 	if err != nil {
 		return WorldData{}, fmt.Errorf("runtime: bundle %s: %w", assetDir, err)
 	}
@@ -104,9 +100,9 @@ func readEntities(path string) ([]contracts.Entity, error) {
 
 // bundleID binds the navigation rules and exact installed bytes in ADR 0011
 // order. Each part has an unsigned 64-bit big-endian byte-length prefix.
-func bundleID(rules string, manifest, terrain, startWorld, catalog []byte) string {
+func bundleID(rules string, manifest, startWorld, catalog []byte) string {
 	h := sha256.New()
-	for _, part := range [][]byte{[]byte(rules), manifest, terrain, startWorld, catalog} {
+	for _, part := range [][]byte{[]byte(rules), manifest, startWorld, catalog} {
 		var prefix [8]byte
 		binary.BigEndian.PutUint64(prefix[:], uint64(len(part)))
 		h.Write(prefix[:])

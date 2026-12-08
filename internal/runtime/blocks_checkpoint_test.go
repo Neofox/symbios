@@ -1,9 +1,10 @@
 package runtime
 
 import (
+	"encoding/json/v2"
+	"math"
 	"os"
 	"path/filepath"
-	"slices"
 	"testing"
 
 	"symbios/generated/go/contracts"
@@ -28,74 +29,60 @@ func stateHash(t *testing.T, s *world.State) string {
 	return h
 }
 
-func TestIslandRoutesContinueAcrossCheckpoint(t *testing.T) {
+func TestIslandOakWalkOnBlocks(t *testing.T) {
 	data, err := LoadWorld("../../worlds/island", "../../assets/runtime")
 	if err != nil {
 		t.Fatal(err)
 	}
-	state := coldState(t, data)
-	goal := contracts.GridCoord{X: 118, Z: 135} // outside the cabin door
-	route := func(s *world.State) []contracts.GridCoord {
-		t.Helper()
-		p := s.Entity("ent_000001").Transform.Position
-		from, ok := data.Bundle.CellAt(p.X, p.Z)
-		if !ok {
-			t.Fatalf("creature outside terrain: %+v", p)
-		}
-		nav, err := s.Navigation()
-		if err != nil {
-			t.Fatal(err)
-		}
-		path := nav.Route(from, goal)
-		if len(path) == 0 || path[0] != from || path[len(path)-1] != goal {
-			t.Fatalf("cannot reach porch from %+v: %v", from, path)
-		}
-		return path
-	}
-	step := func(s *world.State) {
-		t.Helper()
-		path := route(s)
-		if len(path) < 2 {
-			t.Fatal("already at the porch")
-		}
-		cell, grid := path[1], data.Manifest.Spatial
-		x := grid.Origin.X + (float64(cell.X)+0.5)*grid.CellSizeMeters
-		z := grid.Origin.Z + (float64(cell.Z)+0.5)*grid.CellSizeMeters
-		y, ok := data.Bundle.GroundHeight(x, z)
-		if !ok {
-			t.Fatal("route stepped outside the terrain")
-		}
-		s.Entity("ent_000001").Transform.Position = contracts.Vec3{X: x, Y: y, Z: z}
-		s.Step(nil)
-	}
-	for range 4 {
-		step(state)
-	}
-	cp, err := state.MarshalCheckpoint()
+	raw, err := os.ReadFile("../../scripts/examples/walk-to-oak.json")
 	if err != nil {
 		t.Fatal(err)
 	}
-	resumed, err := world.RestoreCheckpoint(cp, data.Bundle)
-	if err != nil {
+	var cmds []contracts.ActionCommand
+	if err = json.Unmarshal(raw, &cmds); err != nil {
 		t.Fatal(err)
 	}
-	for {
-		path := route(state)
-		if !slices.Equal(path, route(resumed)) {
-			t.Fatal("restoring mid-route changed the remaining path")
+	first, second := coldState(t, data), coldState(t, data)
+	cmd := cmds[0]
+	var resumed *world.State
+	for _, s := range []*world.State{first, second} {
+		if o := s.SubmitAction(cmd, &world.StepOutput{}); o.Status != contracts.ActionStatusAccepted {
+			t.Fatal(o)
 		}
-		if len(path) == 1 {
-			break
+	}
+	for tick := 1; tick <= 600; tick++ {
+		for _, s := range []*world.State{first, second, resumed} {
+			if s != nil {
+				s.Step([]world.System{world.MovementSystem{}})
+			}
 		}
-		step(state)
-		step(resumed)
+		if stateHash(t, first) != stateHash(t, second) || resumed != nil && stateHash(t, first) != stateHash(t, resumed) {
+			t.Fatalf("diverged at tick %d", tick)
+		}
+		if tick == 20 {
+			cp, err := first.MarshalCheckpoint()
+			if err != nil {
+				t.Fatal(err)
+			}
+			resumed, err = world.RestoreCheckpoint(cp, data.Bundle)
+			if err != nil {
+				t.Fatal(err)
+			}
+		}
+		o, _ := first.Commands.Outcome(cmd.CommandID)
+		if world.Terminal(o.Status) {
+			p := first.Entity(cmd.CreatureID).Transform.Position
+			dist := math.Hypot(max(-7-p.X, 0, p.X+5), max(-9-p.Z, 0, p.Z+7))
+			if o.Status != contracts.ActionStatusCompleted || dist > 1.5 || resumed == nil {
+				t.Fatal(o.Status, p, dist)
+			}
+			return
+		}
 	}
-	if stateHash(t, state) != stateHash(t, resumed) {
-		t.Fatal("route continuation changed the final state hash")
-	}
+	t.Fatal("did not reach oak in 600 ticks")
 }
 
-func TestCheckpointRequiresOriginalTerrainBundle(t *testing.T) {
+func TestCheckpointRequiresOriginalBundle(t *testing.T) {
 	worldDir, assetDir := installedIsland(t)
 	data, err := LoadWorld(worldDir, assetDir)
 	if err != nil {

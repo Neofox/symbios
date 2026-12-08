@@ -11,8 +11,12 @@ import (
 
 func navFloor(t testing.TB, size int) *State {
 	t.Helper()
-	m, d, cat := flatInputs()
-	m.Blocks = bt.Rules(size, size, size)
+	return navFloorAt(t, size, c.Vec3{})
+}
+func navFloorAt(t testing.TB, size int, origin c.Vec3) *State {
+	t.Helper()
+	m, cat := flatInputs(size)
+	m.Blocks.Volume.Origin = origin
 	cat.Assets = append(cat.Assets, c.AssetDefinition{AssetID: "test.box", Footprint: c.GridFootprint{Width: 1, Depth: 1}, BlocksNavigation: true, BoundsMeters: c.AABB{Max: c.Vec3{Y: 1}}}, c.AssetDefinition{AssetID: "test.decor", Footprint: c.GridFootprint{Width: 1, Depth: 1}})
 	w := bt.World(m.Blocks, func(x, y, z int) uint16 {
 		if y == 2 {
@@ -24,7 +28,7 @@ func navFloor(t testing.TB, size int) *State {
 		return bt.Air
 	}, nil, nil)
 	w.WorldID = m.WorldID
-	b, err := NewBundle(m, d, cat, w, testBundleID)
+	b, err := NewBundle(m, cat, w, testBundleID)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -34,9 +38,9 @@ func navFloor(t testing.TB, size int) *State {
 	}
 	return s
 }
-func blockNav(t testing.TB, s *State) *BlockNavigation {
+func blockNav(t testing.TB, s *State) *Navigation {
 	t.Helper()
-	n, err := s.BlockNavigation()
+	n, err := s.Navigation()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -157,7 +161,7 @@ func TestIndexUpdatesPerChunk(t *testing.T) {
 		t.Fatal("index snapshot leaked")
 	}
 }
-func oakGoal(n *BlockNavigation, c Cell) bool {
+func oakGoal(n *Navigation, c Cell) bool {
 	p := n.Centre(c)
 	dx := max(-7-p.X, 0, p.X+5)
 	dz := max(-9-p.Z, 0, p.Z+7)

@@ -3,164 +3,283 @@ package world
 import (
 	"math"
 	"slices"
+	c "symbios/generated/go/contracts"
+	bt "symbios/internal/blocks/blockstest"
 	"testing"
-
-	"symbios/generated/go/contracts"
 )
 
-func walkPoint(x, z float64) contracts.Vec3 { return contracts.Vec3{X: x, Y: 1, Z: z} }
-
+func wp(x, z float64) c.Vec3 { return c.Vec3{X: x, Y: 1.5, Z: z} }
+func targetPoint(p c.Vec3) walkTarget {
+	return walkTarget{Position: p, MinX: p.X, MaxX: p.X, MinZ: p.Z, MaxZ: p.Z}
+}
+func wall(s *State, x int) {
+	_, _, d := s.volume.Size()
+	for z := 0; z < d; z++ {
+		for y := 3; y <= 5; y++ {
+			s.setBlock(x, y, z, bt.Stone)
+		}
+	}
+}
 func TestPlanWalkExactAndArrivalCircle(t *testing.T) {
-	m, data, catalog := flatInputs()
-	_, n := buildNavigation(t, m, data, catalog, nil)
-	from := walkPoint(0.5, 2.5)
-	target := walkPoint(3, 2.5)
-	n.occupied[n.terrain.index(grid(3, 2))] = true
-	if _, why := planWalk(n, from, target, 0); why != contracts.ActionReasonCodePathNotFound {
-		t.Fatalf("exact position in blocked cell: %s", why)
+	s := navFloor(t, 16)
+	wall(s, 6)
+	n := blockNav(t, s)
+	from := wp(.25, 2.25)
+	target := targetPoint(wp(3, 2.25))
+	if _, why := planWalk(n, from, target, 0); why != c.ActionReasonCodePathNotFound {
+		t.Fatal(why)
 	}
-	path, why := planWalk(n, from, target, 0.25)
-	if why != "" || len(path) == 0 || path[len(path)-1] != walkPoint(2.75, 2.5) {
-		t.Fatalf("sub-cell arrival on circle: %v %v", path, why)
+	path, why := planWalk(n, from, target, .25)
+	if why != "" || len(path) == 0 || path[len(path)-1] != wp(2.75, 2.25) {
+		t.Fatal(path, why)
 	}
-	again, _ := planWalk(n, from, target, 0.25)
+	again, _ := planWalk(n, from, target, .25)
 	if !slices.Equal(path, again) {
-		t.Fatalf("repeated plan changed: %v / %v", path, again)
+		t.Fatal("nondeterministic")
 	}
-	if path, why := planWalk(n, walkPoint(2.75, 2.5), target, 0.25); why != "" || len(path) != 0 {
-		t.Fatalf("already on circle: %v %v", path, why)
+	if path, why := planWalk(n, wp(2.75, 2.25), target, .25); why != "" || len(path) != 0 {
+		t.Fatal(path, why)
 	}
-	// An out-of-world or disconnected pivot stays invalid even if the radius
-	// overlaps the world or the only geometric contact is in a blocked cell.
-	if _, why := planWalk(n, from, walkPoint(5, 2.5), 10); why != contracts.ActionReasonCodeOutOfBounds {
+	if _, why := planWalk(n, from, targetPoint(wp(8, 2)), 10); why != c.ActionReasonCodeOutOfBounds {
 		t.Fatal(why)
 	}
-	if _, why := planWalk(n, from, target, -1); why != contracts.ActionReasonCodeInvalidParams {
+	if _, why := planWalk(n, from, target, -1); why != c.ActionReasonCodeInvalidParams {
 		t.Fatal(why)
-	}
-	for z := range int64(5) {
-		n.occupied[n.terrain.index(grid(2, z))] = true
-	}
-	if _, why := planWalk(n, from, walkPoint(2.5, 2.5), 0.5); why != contracts.ActionReasonCodePathNotFound {
-		t.Fatalf("west cell does not own its east boundary: %v", why)
-	}
-	if path, why := planWalk(n, walkPoint(3.5, 1.5), walkPoint(2.5, 1.5), 0.5); why != "" || path[len(path)-1].X != 3 {
-		t.Fatalf("east cell owns its west boundary: %v %v", path, why)
-	}
-	if _, why := planWalk(n, from, walkPoint(4.5, 2.5), 0.6); why != contracts.ActionReasonCodePathNotFound {
-		t.Fatalf("isolated region: %s", why)
 	}
 }
-
 func TestAdvanceWalkCarriesBudgetAndStopsBeforeIllegalEdge(t *testing.T) {
-	m, data, catalog := flatInputs()
-	_, n := buildNavigation(t, m, data, catalog, nil)
-	start := walkPoint(0.9, 0.5)
-	path := []contracts.Vec3{walkPoint(1.2, 0.5), walkPoint(1.2, 1.5), walkPoint(2.2, 1.5)}
-	pos, yaw, rest, used, blocked := advanceWalk(n, start, 2, path, 0.8)
-	if blocked || math.Abs(used-0.8) > 1e-12 || math.Abs(pos.Z-1) > 1e-12 || pos.X != 1.2 || pos.Y != 1 || yaw != 0 || !slices.Equal(rest, path[1:]) {
-		t.Fatalf("two segments: %+v, yaw %g, rest %v, used %g, blocked %v", pos, yaw, rest, used, blocked)
+	s := navFloor(t, 16)
+	n := blockNav(t, s)
+	start := wp(.4, .25)
+	path := []c.Vec3{wp(.75, .25), wp(.75, .75), wp(1.25, .75)}
+	pos, yaw, rest, used, blocked := advanceWalk(n, start, 0, path, .5)
+	if blocked || math.Abs(used-.5) > 1e-12 || pos != wp(.75, .4) || yaw != 0 || len(rest) != 2 {
+		t.Fatal(pos, yaw, rest, used, blocked)
 	}
-	n.occupied[n.terrain.index(grid(2, 1))] = true
-	pos, yaw, rest, used, blocked = advanceWalk(n, pos, yaw, rest, 10)
-	if !blocked || math.Abs(used-0.5) > 1e-12 || pos != path[1] || len(rest) != 1 || rest[0] != path[2] {
-		t.Fatalf("block after legal prefix: %+v, rest %v, used %g, blocked %v", pos, rest, used, blocked)
+	s.setBlock(2, 4, 1, bt.Stone)
+	pos, yaw, rest, used, blocked = advanceWalk(blockNav(t, s), pos, yaw, rest, 10)
+	if !blocked || pos != path[1] || len(rest) != 1 {
+		t.Fatal(pos, rest, used)
 	}
-	delete(n.occupied, n.terrain.index(grid(2, 1)))
-	pos, yaw, rest, used, blocked = advanceWalk(n, pos, yaw, rest, 10)
-	if blocked || len(rest) != 0 || math.Abs(used-1) > 1e-12 || yaw != math.Pi/2 || pos != path[2] {
-		t.Fatalf("final heading/position: %+v %g %v %g %v", pos, yaw, rest, used, blocked)
+	s.setBlock(2, 4, 1, 0)
+	pos, yaw, rest, _, blocked = advanceWalk(blockNav(t, s), pos, yaw, rest, 10)
+	if blocked || len(rest) != 0 || yaw != math.Pi/2 || pos != path[2] {
+		t.Fatal(pos, yaw, rest)
 	}
-	if _, _, _, used, blocked := advanceWalk(n, start, 0, []contracts.Vec3{walkPoint(2.5, 1.5)}, 0.05); !blocked || used != 0 {
-		t.Fatal("invalid long/diagonal segment accepted")
+	if _, _, _, used, blocked := advanceWalk(n, start, 0, []c.Vec3{wp(2, 2)}, 1); !blocked || used != 0 {
+		t.Fatal("illegal diagonal")
 	}
 }
-
 func TestPlanWalkIslandBanksRampsAndDeck(t *testing.T) {
-	m, data, catalog, entities := loadTerrainInputs(t)
-	s, n := buildNavigation(t, m, data, catalog, entities)
+	s := islandState(t)
+	n := blockNav(t, s)
 	spawn := s.Entity("ent_000001").Transform.Position
-	oak := s.Entity("ent_000011").Transform.Position
-	path, why := planWalk(n, spawn, oak, 1)
+	p := c.MoveToParams{TargetEntityID: ptr(c.EntityID("ent_000011"))}
+	target, _, _ := s.walkTarget(&p)
+	path, why := planWalk(n, spawn, target, 1)
 	if why != "" || len(path) == 0 {
-		t.Fatalf("exact 1 m approach to a blocked 2x2 oak: %s", why)
+		t.Fatal(why)
 	}
-	stop := path[len(path)-1]
-	if math.Hypot(stop.X-oak.X, stop.Z-oak.Z) != 1 {
-		t.Fatalf("expected tangency: %+v to %+v", stop, oak)
-	}
-	for _, coords := range [][4]float64{{3.5, 3.5, 4.75, 3.5}, {68.5, -36.5, 68.5, -30.5}} {
-		from := contracts.Vec3{X: coords[0], Z: coords[1]}
-		to := contracts.Vec3{X: coords[2], Z: coords[3]}
-		from.Y, _ = n.WalkHeight(from.X, from.Z)
-		to.Y, _ = n.WalkHeight(to.X, to.Z)
-		path, why = planWalk(n, from, to, 0)
-		if why != "" || len(path) == 0 {
-			t.Fatalf("no route for %v: %s", coords, why)
+	pos := spawn
+	for len(path) > 0 {
+		var blocked bool
+		var used float64
+		pos, _, path, used, blocked = advanceWalk(n, pos, 0, path, .12)
+		cell, ok := n.CellAt(pos)
+		if blocked || used <= 0 || used > .1200001 || !ok || !n.Standable(cell) || n.ContactHeight(cell) != pos.Y {
+			t.Fatal("invalid island contact", pos)
 		}
-		pos, yaw := from, 0.0
+	}
+	if target.distance(pos) > 1 {
+		t.Fatal(pos)
+	}
+
+	for _, tc := range []struct {
+		from, to c.Vec3
+		bridge   bool
+	}{
+		{c.Vec3{X: 3.5, Y: 1, Z: 3.5}, c.Vec3{X: 4.75, Y: 0.5, Z: 3.5}, false},
+		{c.Vec3{X: 68.5, Y: 6, Z: -36.5}, c.Vec3{X: 68.5, Y: 6, Z: -30.5}, true},
+	} {
+		path, why := planWalk(n, tc.from, targetPoint(tc.to), 0)
+		if why != "" {
+			t.Fatal(tc, why)
+		}
+		pos := tc.from
+		crossedDeck := false
 		for steps := 0; len(path) > 0; steps++ {
-			next, heading, rest, used, blocked := advanceWalk(n, pos, yaw, path, 0.12)
-			h, ok := n.WalkHeight(next.X, next.Z)
-			if blocked || used <= 0 || used > 0.12+1e-12 || !ok || next.Y != h || steps > 100 {
-				t.Fatalf("bad step %d for %v: %+v %v %g %g", steps, coords, next, blocked, used, h)
+			var used float64
+			var blocked bool
+			pos, _, path, used, blocked = advanceWalk(n, pos, 0, path, .12)
+			cell, ok := n.CellAt(pos)
+			if steps > 100 || used <= 0 || blocked || !ok || !n.Standable(cell) || n.ContactHeight(cell) != pos.Y {
+				t.Fatal(tc, pos)
 			}
-			if next.Z < -31 && next.Z >= -36 && next.X == 68.5 && next.Y != 6 {
-				t.Fatalf("bridge contact height %v", next)
+			if tc.bridge && n.volume.At(cell.X, cell.Y-1, cell.Z) == bt.Plank {
+				if pos.Y != 6.5 {
+					t.Fatal("deck height", pos)
+				}
+				crossedDeck = true
 			}
-			pos, yaw, path = next, heading, rest
 		}
-		if pos != to {
-			t.Fatalf("landed %+v, want %+v", pos, to)
+		if pos != tc.to || tc.bridge && !crossedDeck {
+			t.Fatal("did not traverse crossing", tc, pos)
 		}
 	}
 }
-
 func TestArrivalAtLastRepresentablePointOnWalkableSide(t *testing.T) {
-	m, data, catalog := flatInputs()
-	m.Spatial.Origin.X, data.Origin.X, data.WorldGrid.Origin.X = -2, -2, -2
-	_, n := buildNavigation(t, m, data, catalog, nil)
-	// The pivot at x=0 is in cell 2. Subtracting the grid origin rounds a
-	// range of small negative x positions into the same blocked cell.
-	for z := range int64(5) {
-		n.occupied[n.terrain.index(grid(2, z))] = true
-	}
-	from, target := walkPoint(-1.75, 2.5), walkPoint(0, 2.5)
-	radius := math.Nextafter(math.Ldexp(1, -53), 1)
-	path, reason := planWalk(n, from, target, radius)
-	if reason != "" || len(path) == 0 || path[len(path)-1] != walkPoint(-radius, 2.5) {
-		t.Fatalf("narrowest legal approach: %v %s", path, reason)
+	s := navFloorAt(t, 16, c.Vec3{X: -2})
+	wall(s, 4)
+	n := blockNav(t, s)
+	from := wp(-1.75, 2.25)
+	target := targetPoint(wp(0, 2.25))
+	r := math.Nextafter(math.Ldexp(1, -53), 1)
+	path, why := planWalk(n, from, target, r)
+	if why != "" || len(path) == 0 || path[len(path)-1].X != -r {
+		t.Fatal(path, why)
 	}
 	pos, _, rest, _, blocked := advanceWalk(n, from, 0, path, 20)
 	if blocked || len(rest) != 0 || pos != path[len(path)-1] {
-		t.Fatalf("approach crossed into the blocker: %v %v %v", pos, rest, blocked)
+		t.Fatal(pos, rest, blocked)
 	}
-	if _, reason := planWalk(n, from, target, math.Nextafter(radius, 0)); reason != contracts.ActionReasonCodePathNotFound {
-		t.Fatalf("next smaller radius should only touch blocked cells: %s", reason)
+	if _, why := planWalk(n, from, target, math.Nextafter(r, 0)); why != c.ActionReasonCodePathNotFound {
+		t.Fatal(why)
+	}
+
+}
+func TestPlanWalkFromFractionalPose(t *testing.T) {
+	s := navFloor(t, 16)
+	n := blockNav(t, s)
+	from := wp(.4, 1.25)
+	path, why := planWalk(n, from, targetPoint(wp(3.25, 1.25)), .1)
+	if why != "" || path[0] != wp(.75, 1.25) {
+		t.Fatal(path, why)
+	}
+	path, why = planWalk(n, from, targetPoint(wp(.75, 1.25)), .1)
+	if why != "" || len(path) != 1 || math.Abs(path[0].X-.65) > 1e-12 {
+		t.Fatal(path, why)
+	}
+	s.setBlock(1, 5, 2, bt.Stone)
+	path, why = planWalk(blockNav(t, s), from, targetPoint(wp(3.25, 1.25)), .1)
+	if why != "" || slices.Contains(path, wp(.75, 1.25)) {
+		t.Fatal(path, why)
+	}
+}
+func TestStepUpChangesContactHeightAtTheColumnEdge(t *testing.T) {
+	s := navFloor(t, 16)
+	s.setBlock(2, 3, 1, bt.Stone)
+	n := blockNav(t, s)
+	at := wp(.75, .75)
+	dest := n.Centre(Cell{2, 4, 1})
+	for _, budget := range []float64{.249, .25, .251} {
+		p, _, _, _, blocked := advanceWalk(n, at, 0, []c.Vec3{dest}, budget)
+		if blocked || (p.X < 1 && p.Y != 1.5) || (p.X >= 1 && p.Y != 2) {
+			t.Fatal(p, blocked)
+		}
+	}
+}
+func TestArrivalMeasuredFromFootprintEdge(t *testing.T) {
+	s := islandState(t)
+	spawn := s.Entity("ent_000001").Transform.Position
+	for _, radius := range []float64{1, .25} {
+		p := c.MoveToParams{TargetEntityID: ptr(c.EntityID("ent_000011"))}
+		if radius != 1 {
+			p.ArriveWithinMeters = &radius
+		}
+		goal, r, why := s.walkTarget(&p)
+		if why != "" || r != radius {
+			t.Fatal(why, r)
+		}
+		path, why := planWalk(blockNav(t, s), spawn, goal, r)
+		if why != "" || len(path) == 0 {
+			t.Fatal(why)
+		}
+		end := path[len(path)-1]
+		if goal.distance(end) > r || math.Hypot(end.X-goal.Position.X, end.Z-goal.Position.Z) <= 1 {
+			t.Fatal(end, r)
+		}
+	}
+}
+func TestPositionTargetPicksLevel(t *testing.T) {
+	s := navFloor(t, 16)
+	for x := 0; x < 5; x++ {
+		s.setBlock(x, 8, 2, bt.Stone)
+	}
+	n := blockNav(t, s)
+	for _, layer := range []int{3, 9} {
+		start := n.Centre(Cell{1, layer, 2})
+		goal := targetPoint(n.Centre(Cell{3, layer, 2}))
+		path, why := planWalk(n, start, goal, 0)
+		if why != "" || len(path) == 0 || path[len(path)-1].Y != goal.Position.Y {
+			t.Fatal(layer, path, why)
+		}
+		goal.Position.Y = 3
+		if _, why := planWalk(n, start, goal, 0); why != c.ActionReasonCodePathNotFound {
+			t.Fatal(why)
+		}
+	}
+}
+func TestArrivalIgnoresOtherLevels(t *testing.T) {
+	s := navFloor(t, 16)
+	goal := targetPoint(wp(2.25, 2.25))
+	goal.Position.Y += 1.5
+	if _, why := planWalk(blockNav(t, s), wp(2.25, 2.25), goal, 1); why != c.ActionReasonCodePathNotFound {
+		t.Fatal(why)
+	}
+}
+func TestReplanOnColumnBoundary(t *testing.T) {
+	s := navFloor(t, 16)
+	s.setBlock(2, 3, 1, bt.Stone)
+	n := blockNav(t, s)
+	from := c.Vec3{X: 1, Y: 2, Z: .75}
+	path, why := planWalk(n, from, targetPoint(wp(.25, .75)), 0)
+	if why != "" || len(path) == 0 {
+		t.Fatal(path, why)
+	}
+	pos, _, _, _, blocked := advanceWalk(n, from, 0, path, .01)
+	if blocked || pos.X >= 1 || pos.Y != 1.5 {
+		t.Fatal(pos)
+	}
+}
+func TestCheckpointMidStepAcrossLevel(t *testing.T) {
+	s := walkingWorld(t, 10000, true)
+	s.setBlock(2, 2, 5, bt.Dirt)
+	a := s.Entity("ent_000001")
+	a.Transform.Position.X = .63
+	cmd := walkCommand("cmd_boundary", 1, 2.5)
+	cmd.Action.MoveToParams.Position.Y = 1.5
+	s.SubmitAction(cmd, &StepOutput{})
+	stepWalk(s)
+	if a.Transform.Position.X != .75 || a.Transform.Position.Y != 1.5 {
+		t.Fatal("not at boundary", a.Transform.Position)
+	}
+	raw, err := s.MarshalCheckpoint()
+	if err != nil {
+		t.Fatal(err)
+	}
+	copy, err := RestoreCheckpoint(raw, s.bundle)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for range 10 {
+		stepWalk(s)
+		stepWalk(copy)
+		if hash(t, s) != hash(t, copy) {
+			t.Fatal("diverged")
+		}
 	}
 }
 
-func TestPlanWalkFromFractionalPose(t *testing.T) {
-	m, data, catalog := flatInputs()
-	_, n := buildNavigation(t, m, data, catalog, nil)
-	from, waypoint := walkPoint(0.8, 1.5), walkPoint(1.5, 1.5)
-	path, reason := planWalk(n, from, walkPoint(4, 2), 0.1)
-	if reason != "" || len(path) == 0 || path[0] != waypoint {
-		t.Fatalf("moving target turned the walker back: %v %s", path, reason)
+func TestConstructionGoalUsesAuthoritativeAnchor(t *testing.T) {
+	s := islandState(t)
+	cabin := s.Entity("ent_000020")
+	cabin.Transform.Position.X = -999
+	target, r, why := s.walkTarget(&c.MoveToParams{TargetEntityID: &cabin.ID})
+	if why != "" {
+		t.Fatal(why)
 	}
-	path, reason = planWalk(n, from, walkPoint(1.3, 1.5), 0.1)
-	if reason != "" || len(path) != 1 || math.Abs(path[0].X-1.2) > 1e-14 {
-		t.Fatalf("arrival on retained segment: %v %s", path, reason)
-	}
-	if path, why := planWalk(n, from, from, 0.1); why != "" || len(path) != 0 {
-		t.Fatalf("already inside moved target radius: %v %s", path, why)
-	}
-	n.occupied[n.terrain.index(grid(1, 1))] = true
-	path, reason = planWalk(n, from, walkPoint(4, 2), 0.1)
-	if reason != "" || slices.Contains(path, waypoint) {
-		t.Fatalf("blocked waypoint retained: %v %s", path, reason)
-	}
-	if _, why := planWalk(n, from, walkPoint(-0.1, 1.5), 2); why != contracts.ActionReasonCodeOutOfBounds {
-		t.Fatalf("accepted out-of-world moved target: %s", why)
+	path, why := planWalk(blockNav(t, s), s.Entity("ent_000001").Transform.Position, target, r)
+	if why != "" || len(path) == 0 || target.distance(path[len(path)-1]) > 1 {
+		t.Fatal(path, why)
 	}
 }

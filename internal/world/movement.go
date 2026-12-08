@@ -17,13 +17,13 @@ type activeMove struct {
 	CreatureID contracts.EntityID  `json:"creatureId"`
 	CommandID  contracts.CommandID `json:"commandId"`
 	AcceptedAt contracts.Tick      `json:"acceptedAt"`
-	Target     contracts.Vec3      `json:"target"`
+	Target     walkTarget          `json:"target"`
 	Waypoints  []contracts.Vec3    `json:"waypoints"`
 	Travelled  float64             `json:"travelled"`
 	Total      float64             `json:"total"`
 }
 
-func (m *activeMove) plan(n *Navigation, from, target contracts.Vec3, radius float64) contracts.ActionReasonCode {
+func (m *activeMove) plan(n *Navigation, from contracts.Vec3, target walkTarget, radius float64) contracts.ActionReasonCode {
 	path, reason := planWalk(n, from, target, radius)
 	if reason != "" {
 		return reason
@@ -58,28 +58,46 @@ func (s *State) walkActor(id contracts.EntityID) (*contracts.Entity, contracts.A
 	return actor, ""
 }
 
-func (s *State) walkTarget(p *contracts.MoveToParams) (contracts.Vec3, float64, contracts.ActionReasonCode) {
-	if (p.Position == nil) == (p.TargetEntityID == nil) {
-		return contracts.Vec3{}, 0, contracts.ActionReasonCodeInvalidParams
-	}
-	var pos contracts.Vec3
+func (s *State) walkTarget(p *contracts.MoveToParams) (walkTarget, float64, contracts.ActionReasonCode) {
+	var goal walkTarget
 	var radius float64
+	if (p.Position == nil) == (p.TargetEntityID == nil) {
+		return goal, 0, contracts.ActionReasonCodeInvalidParams
+	}
+	spec := s.volume.Spec()
 	if p.Position != nil {
-		pos = *p.Position
+		pos := *p.Position
+		goal = walkTarget{pos, pos.X, pos.X, pos.Z, pos.Z}
 	} else {
 		e := s.Entity(*p.TargetEntityID)
 		if e == nil {
-			return pos, 0, contracts.ActionReasonCodeUnknownTarget
+			return goal, 0, contracts.ActionReasonCodeUnknownTarget
 		}
-		pos, radius = e.Transform.Position, 1
+		goal.Position = e.Transform.Position
+		if e.Construction == nil && !insideColumn(spec, goal.Position) {
+			return goal, 0, contracts.ActionReasonCodeOutOfBounds
+		}
+		box, err := s.bundle.entityBox(*e)
+		if err != nil {
+			return goal, 0, contracts.ActionReasonCodePreconditionFailed
+		}
+		goal.MinX = spec.Origin.X + float64(box.min.X)*spec.BlockMeters
+		goal.MaxX = spec.Origin.X + float64(box.max.X+1)*spec.BlockMeters
+		goal.MinZ = spec.Origin.Z + float64(box.min.Z)*spec.BlockMeters
+		goal.MaxZ = spec.Origin.Z + float64(box.max.Z+1)*spec.BlockMeters
+		if e.Construction != nil {
+			goal.Position.X = (goal.MinX + goal.MaxX) / 2
+			goal.Position.Z = (goal.MinZ + goal.MaxZ) / 2
+		}
+		radius = 1
 	}
 	if p.ArriveWithinMeters != nil {
 		radius = *p.ArriveWithinMeters
 	}
-	if _, ok := s.bundle.CellAt(pos.X, pos.Z); !ok {
-		return pos, radius, contracts.ActionReasonCodeOutOfBounds
+	if !insideColumn(spec, goal.Position) {
+		return goal, radius, contracts.ActionReasonCodeOutOfBounds
 	}
-	return pos, radius, ""
+	return goal, radius, ""
 }
 
 func emitAction(out *StepOutput, cmd contracts.ActionCommand, o contracts.ActionOutcome) {
@@ -223,7 +241,7 @@ func (s *State) stepMove(m *activeMove, out *StepOutput) bool {
 		return fail(contracts.ActionReasonCodeTimeout)
 	}
 	starting := rec.Outcome.Status == contracts.ActionStatusAccepted
-	if starting || target.X != m.Target.X || target.Z != m.Target.Z {
+	if starting || target != m.Target {
 		if reason = m.plan(nav, actor.Transform.Position, target, radius); reason != "" {
 			return fail(reason)
 		}
@@ -247,8 +265,8 @@ func (s *State) stepMove(m *activeMove, out *StepOutput) bool {
 	}
 	if len(m.Waypoints) == 0 {
 		pos := actor.Transform.Position
-		if math.Hypot(pos.X-target.X, pos.Z-target.Z) <= radius {
-			actor.Transform.Position.Y, _ = nav.WalkHeight(pos.X, pos.Z)
+		if cell, ok := nav.CellAt(pos); ok && nav.Standable(cell) && target.reached(pos, nav.ContactHeight(cell), radius) {
+			actor.Transform.Position.Y = nav.ContactHeight(cell)
 			s.finishMove(m.CommandID, contracts.ActionStatusCompleted, "", out)
 			return true
 		}
@@ -308,7 +326,8 @@ func (s *State) restoreMoves(moves []activeMove) error {
 		}
 		seen[m.CommandID] = true
 		for _, point := range m.Waypoints {
-			if _, ok := s.bundle.CellAt(point.X, point.Z); !ok {
+			cell := cellFrom(s.volume.Spec(), point)
+			if !s.volume.Inside(cell.X, cell.Y, cell.Z) {
 				return fmt.Errorf("world: movement waypoint outside grid for %s", m.CommandID)
 			}
 		}

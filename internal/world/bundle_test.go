@@ -14,10 +14,10 @@ var installed *Bundle
 func islandBundle(t testing.TB) *Bundle {
 	t.Helper()
 	islandOnce.Do(func() {
-		m, d, cat, _ := loadTerrainInputs(t)
-		_, w := bt.Island(t)
+		cat := readWorldJSON[c.AssetManifest](t, "../../assets/runtime/manifest.json")
+		m, w := bt.Island(t)
 		var err error
-		installed, err = NewBundle(m, d, cat, w, testBundleID)
+		installed, err = NewBundle(m, cat, w, testBundleID)
 		if err != nil {
 			t.Fatal(err)
 		}
