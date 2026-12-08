@@ -64,7 +64,7 @@ Task 7 RED: `go test ./internal/api/` returned 404 on both full and partial requ
 
 Task 7 review found the original concurrent test left the event cursor at its startup value. The test now commits pause and resume events while the runtime ticks, bounds each download cursor by its surrounding snapshots and requires an observed increase. `go test ./internal/api/ -run XXX -bench BenchmarkBlocksFullDownload -benchmem` measured 24.226 ms/op, 122,258 gzip B/op, 23,134,170 B/op and 310,799 allocs/op on Apple M2 Pro. The 250 ms caching threshold was not reached.
 
-`go test -race ./internal/api/` passed in 45.102 s with the advancing-cursor regression. `make test`, `make smoke`, and `pnpm --filter @symbios/web run assets:check` passed. Live smoke reported `/blocks matches the snapshot fingerprint (3e5df26d335c01ad)` and `/blocks?chunks=0,1 returns exactly chunks 0 and 1`. `go test -v -count=1 ./internal/store/` reported nine skips with `SYMBIOS_TEST_DATABASE_URL not set; Postgres tests skipped (run \`make db-test\`)`.
+`go test -race ./internal/api/` passed in 45.102 s with the advancing-cursor regression. `make test`, `make smoke`, and `pnpm --filter @symbios/web run assets:check` passed. Live smoke reported `/blocks matches the snapshot fingerprint (3e5df26d335c01ad)` and `/blocks?chunks=0,1 returns exactly chunks 0 and 1`. `go test -v -count=1 ./internal/store/` reported nine skips because the database URL was unset.
 
 Task 7: complete (commits 126cc99..81b8804, tests: go test -race ./internal/api/, make test, make smoke, assets:check passed)
 
@@ -73,3 +73,18 @@ Whole-branch integration check found the old horizontal bounds check for a free-
 Whole-branch reviewer found format 5 accepted missing, null or stale block summary revisions. `go test ./internal/world/ -run TestRestoreRequiresConsistentBlockRevision` reproduced all three errors. Restore now checks presence and the maximum edited chunk revision, preserving zero as a valid explicit value. The new regression and mid-walk checkpoint continuity tests passed.
 
 The reviewer also identified missing required fields within individual diff records. A dry-world regression demonstrated that dropping `i` from chunk 1 silently restored it into chunk 0, and dropping `revision` reset its sequence. Checkpoint decoding now validates the original JSON for each chunk and water body against its generated contract. `go test ./internal/world/ -run 'RestoreValidatesWireShapeOfChangedChunks|RestoreRequiresConsistentBlockRevision|CheckpointCarriesBlockChangesMidWalk'` passed after the fix.
+
+## Final verification
+
+The independent whole-branch review closed at `bab55fa`. Free-standing pivot validation was restored in `432a159`. Checkpoint summary revision checks landed in `699cfed`, and original chunk and water record validation in `bab55fa`. The reviewer reran `go test -count=1 ./internal/world/ -run 'Restore|Checkpoint'` (passed in 0.952 s) and `git diff --check e9e3e26..bab55fa` (clean). No findings remain open or deferred.
+
+- `make ci` passed, including `make test` and `make smoke`. The TypeScript suites passed 269 contract, 23 mind and 152 web tests. Live smoke verified full and partial downloads and completed the oak walk at 1.500 m from the footprint edge.
+- `go test -race ./internal/api/` passed in 45.554 s on the final implementation.
+- `pnpm --filter @symbios/web run assets:check` matched all 59 runtime files. `git diff e9e3e26..bab55fa --name-only -- assets/runtime` listed only `assets/runtime/manifest.json`.
+- `go test -v -count=1 ./internal/store/` reported nine skipped Postgres cases. The exact diagnostic was:
+
+  ~~~text
+  SYMBIOS_TEST_DATABASE_URL not set; Postgres tests skipped (run `make db-test`)
+  ~~~
+
+The dedicated worktree and commits remain on the local `block-world/base` branch at the handoff's stop point.
