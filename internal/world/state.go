@@ -26,6 +26,8 @@ type State struct {
 
 	moves          []activeMove // sorted by creature ID, including actors removed before their next tick
 	bundle         *Bundle
+	index          []*standPage
+	indexUpdates   int
 	volume         *blocks.Volume
 	blocksRevision contracts.EventCursor
 	entities       map[contracts.EntityID]*contracts.Entity
@@ -52,7 +54,7 @@ func NewState(bundle *Bundle, initial []contracts.Entity) (*State, error) {
 		StepMillis: m.Clock.StepMillis,
 		Clock:      m.Clock,
 		Rand:       NewRand(uint64(m.Seed)),
-		bundle:     bundle, volume: bundle.start.Clone(),
+		bundle:     bundle, volume: bundle.start.Clone(), index: bundle.startIndex,
 		entities: map[contracts.EntityID]*contracts.Entity{},
 		Commands: NewCommandBook(DefaultCommandRetentionTicks),
 	}
@@ -85,6 +87,9 @@ func (s *State) Insert(e contracts.Entity) error {
 		if err := s.bundle.validateEntity(e); err != nil {
 			return err
 		}
+	}
+	if _, err := s.bundle.entityBox(e); err != nil {
+		return fmt.Errorf("world: entity %s: %w", e.ID, err)
 	}
 	c := copyEntity(e)
 	s.entities[e.ID] = &c
@@ -180,7 +185,13 @@ func (s *State) BlocksFingerprint() string             { return s.volume.Fingerp
 func (s *State) BlockChunks(indices []int) ([]contracts.BlockChunk, error) {
 	return s.volume.Chunks(indices)
 }
-func (s *State) setBlock(x, y, z int, m uint16) bool               { return s.volume.Set(x, y, z, m) }
+func (s *State) setBlock(x, y, z int, m uint16) bool {
+	if !s.volume.Set(x, y, z, m) {
+		return false
+	}
+	s.refreshIndex(x, y, z)
+	return true
+}
 func (s *State) setWet(x, y, z int, wet bool) bool                 { return s.volume.SetWet(x, y, z, wet) }
 func (s *State) setChunkRevision(i int, rev contracts.EventCursor) { s.volume.SetChunkRevision(i, rev) }
 func (s *State) setBlocksRevision(rev contracts.EventCursor)       { s.blocksRevision = rev }

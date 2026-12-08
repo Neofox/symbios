@@ -1,0 +1,368 @@
+package world
+
+import (
+	"fmt"
+	"math"
+	"math/bits"
+	"slices"
+
+	c "symbios/generated/go/contracts"
+	"symbios/internal/blocks"
+)
+
+// Cell is a creature's feet in block coordinates.
+type Cell struct{ X, Y, Z int }
+
+var cardinal = [4]Cell{{Z: -1}, {X: 1}, {Z: 1}, {X: -1}}
+
+type blockBox struct {
+	min, max Cell
+	blocking bool
+}
+type cellBits [64]uint64
+
+func (b *cellBits) has(i int) bool { return b != nil && b[i>>6]&(uint64(1)<<uint(i&63)) != 0 }
+func (b *cellBits) mark(i int)     { b[i>>6] |= uint64(1) << uint(i&63) }
+func localCell(p Cell) int         { return blocks.CellIndex(p.X&15, p.Y&15, p.Z&15) }
+
+type standPage struct {
+	feet cellBits
+	// Prefix populations give each standable cell a compact slot for a search.
+	prefix [64]uint16
+	count  int
+}
+
+func (p *standPage) rank(i int) int {
+	word, bit := i>>6, uint(i&63)
+	return int(p.prefix[word]) + bits.OnesCount64(p.feet[word]&((uint64(1)<<bit)-1))
+}
+
+func footprintBlocks(a c.AssetDefinition) c.GridFootprint {
+	return c.GridFootprint{Width: 2 * a.Footprint.Width, Depth: 2 * a.Footprint.Depth}
+}
+func anchorBlocks(con *c.Construction, baseLayer int) (int, int) {
+	return int(2 * con.Anchor.X), int(2 * con.Anchor.Z)
+}
+func (b *Bundle) assetBox(id c.Slug, pos c.Vec3, turns c.QuarterTurns, con *c.Construction) (blockBox, error) {
+	asset, ok := b.assets[id]
+	if !ok {
+		return blockBox{}, fmt.Errorf("unknown asset %s", id)
+	}
+	spec := b.start.Spec()
+	origin, size := spec.Origin, spec.BlockMeters
+	if turns < 0 || turns > 3 {
+		return blockBox{}, fmt.Errorf("invalid quarter turn for %s", id)
+	}
+	f := rotated(asset.blockSize, turns)
+	layer := (pos.Y - origin.Y) / size
+	if (asset.blocks || con != nil) && layer != math.Trunc(layer) {
+		return blockBox{}, fmt.Errorf("%s base height is off the block grid", id)
+	}
+	x := int(math.Floor((pos.X-origin.X)/size - float64(f.Width)/2 + 0.5))
+	z := int(math.Floor((pos.Z-origin.Z)/size - float64(f.Depth)/2 + 0.5))
+	y := int(math.Floor(layer))
+	if con != nil {
+		if con.Footprint != asset.size {
+			return blockBox{}, fmt.Errorf("construction footprint differs from catalog for %s", id)
+		}
+		x, z = anchorBlocks(con, y)
+	}
+	box := blockBox{Cell{x, y, z}, Cell{x + int(f.Width) - 1, y + max(1, int(math.Ceil(asset.top/size))) - 1, z + int(f.Depth) - 1}, asset.blocks}
+	if asset.blocks || con != nil {
+		if f.Width <= 0 || f.Depth <= 0 || !b.start.Inside(x, y, z) || !b.start.Inside(box.max.X, box.max.Y, box.max.Z) {
+			return blockBox{}, fmt.Errorf("%s footprint outside block volume", id)
+		}
+	}
+	return box, nil
+}
+func (b *Bundle) propBox(p c.StaticProp) (blockBox, error) {
+	return b.assetBox(p.AssetID, c.Vec3{X: p.X, Y: p.Y, Z: p.Z}, p.Rotation, nil)
+}
+func (b *Bundle) entityBox(e c.Entity) (blockBox, error) {
+	turns := c.QuarterTurns(0)
+	if e.Construction != nil {
+		turns = e.Construction.Rotation
+	} else {
+		yaw := e.Transform.Yaw / (math.Pi / 2)
+		nearest := math.Round(yaw)
+		asset := b.assets[e.AssetID]
+		if asset.blocks && asset.size.Width != asset.size.Depth && math.Abs(yaw-nearest) > 1e-6 {
+			return blockBox{}, fmt.Errorf("rectangular blocker requires a quarter turn")
+		}
+		turns = c.QuarterTurns((int(nearest)%4 + 4) % 4)
+	}
+	return b.assetBox(e.AssetID, e.Transform.Position, turns, e.Construction)
+}
+func (box blockBox) each(fn func(Cell)) {
+	for y := box.min.Y; y <= box.max.Y; y++ {
+		for z := box.min.Z; z <= box.max.Z; z++ {
+			for x := box.min.X; x <= box.max.X; x++ {
+				fn(Cell{x, y, z})
+			}
+		}
+	}
+}
+func (b *Bundle) initIndex() error {
+	b.static = make([]*cellBits, b.start.ChunkCount())
+	for _, prop := range b.props {
+		box, err := b.propBox(prop)
+		if err != nil {
+			return err
+		}
+		if box.blocking {
+			box.each(func(p Cell) {
+				i := b.start.ChunkOf(p.X, p.Y, p.Z)
+				if b.static[i] == nil {
+					b.static[i] = new(cellBits)
+				}
+				b.static[i].mark(localCell(p))
+			})
+		}
+	}
+	b.startIndex = b.buildIndex(b.start)
+	return nil
+}
+func (b *Bundle) buildIndex(v *blocks.Volume) []*standPage {
+	index := make([]*standPage, v.ChunkCount())
+	for i := range index {
+		index[i] = b.buildPage(v, i)
+	}
+	return index
+}
+
+// Build support and clearance directly from blocks. The top of the volume is open sky.
+func (b *Bundle) buildPage(v *blocks.Volume, i int) *standPage {
+	w, h, d := v.Size()
+	nx, nz := w/16, d/16
+	x0, z0, y0 := (i%nx)*16, (i/nx%nz)*16, (i/(nx*nz))*16
+	var page *standPage
+	for y := max(1, y0); y < y0+16; y++ {
+		for z := z0; z < z0+16; z++ {
+			for x := x0; x < x0+16; x++ {
+				floor := v.At(x, y-1, z)
+				if floor == 0 || v.Category(floor) == c.BlockCategoryFluid {
+					continue
+				}
+				m := v.At(x, y, z)
+				if m != 0 && v.Category(m) != c.BlockCategoryFluid {
+					continue
+				}
+				clear := true
+				for body := y; body < min(y+4, h); body++ {
+					if (body > y && v.At(x, body, z) != 0) || b.static[v.ChunkOf(x, body, z)].has(localCell(Cell{x, body, z})) {
+						clear = false
+						break
+					}
+				}
+				if clear {
+					if page == nil {
+						page = new(standPage)
+					}
+					page.feet.mark(localCell(Cell{x, y, z}))
+				}
+			}
+		}
+	}
+	if page != nil {
+		for i, word := range page.feet {
+			page.prefix[i] = uint16(page.count)
+			page.count += bits.OnesCount64(word)
+		}
+	}
+	return page
+}
+func (s *State) refreshIndex(x, y, z int) {
+	s.index = slices.Clone(s.index)
+	_, h, _ := s.volume.Size()
+	low := max(y-3, 1) >> 4
+	high := min(y+1, h-1) >> 4
+	s.indexUpdates = 0
+	for cy := low; cy <= high; cy++ {
+		i := s.volume.ChunkOf(x, cy*16, z)
+		s.index[i] = s.bundle.buildPage(s.volume, i)
+		s.indexUpdates++
+	}
+}
+
+type BlockNavigation struct {
+	volume   *blocks.Volume
+	index    []*standPage
+	static   []*cellBits
+	occupied map[int]*cellBits
+	boxes    []blockBox
+}
+
+func (s *State) BlockNavigation() (*BlockNavigation, error) {
+	n := &BlockNavigation{volume: s.volume.Clone(), index: slices.Clone(s.index), static: s.bundle.static, occupied: make(map[int]*cellBits)}
+	masked := make(map[int]bool)
+	for _, id := range s.order {
+		box, err := s.bundle.entityBox(*s.entities[id])
+		if err != nil {
+			return nil, fmt.Errorf("entity %s: %w", id, err)
+		}
+		n.boxes = append(n.boxes, box)
+		if !box.blocking {
+			continue
+		}
+		box.each(func(p Cell) {
+			i := n.volume.ChunkOf(p.X, p.Y, p.Z)
+			if n.occupied[i] == nil {
+				n.occupied[i] = new(cellBits)
+			}
+			n.occupied[i].mark(localCell(p))
+			// One occupied body cell invalidates up to four possible feet layers.
+			for y := max(1, p.Y-3); y <= p.Y; y++ {
+				k := n.volume.ChunkOf(p.X, y, p.Z)
+				page := n.index[k]
+				if page == nil {
+					continue
+				}
+				j := localCell(Cell{p.X, y, p.Z})
+				if !page.feet.has(j) {
+					continue
+				}
+				if !masked[k] {
+					copy := *page
+					page = &copy
+					n.index[k] = page
+					masked[k] = true
+				}
+				page.feet[j>>6] &^= uint64(1) << uint(j&63)
+			}
+		})
+	}
+	return n, nil
+}
+func (n *BlockNavigation) CellAt(p c.Vec3) (Cell, bool) {
+	s := n.volume.Spec()
+	x := (p.X - s.Origin.X) / s.BlockMeters
+	z := (p.Z - s.Origin.Z) / s.BlockMeters
+	height := (p.Y - s.Origin.Y) / s.BlockMeters
+	if !(height >= 0 && height < float64(s.Size.Y)) {
+		return Cell{}, false
+	}
+	y := math.Round(height)
+	cell := Cell{int(math.Floor(x)), int(y), int(math.Floor(z))}
+	return cell, n.volume.Inside(cell.X, cell.Y, cell.Z)
+}
+func (n *BlockNavigation) ContactHeight(p Cell) float64 {
+	s := n.volume.Spec()
+	return s.Origin.Y + float64(p.Y)*s.BlockMeters
+}
+func (n *BlockNavigation) Centre(p Cell) c.Vec3 {
+	s := n.volume.Spec()
+	return c.Vec3{X: s.Origin.X + (float64(p.X)+0.5)*s.BlockMeters, Y: n.ContactHeight(p), Z: s.Origin.Z + (float64(p.Z)+0.5)*s.BlockMeters}
+}
+func (n *BlockNavigation) Standable(p Cell) bool {
+	if !n.volume.Inside(p.X, p.Y, p.Z) {
+		return false
+	}
+	page := n.index[n.volume.ChunkOf(p.X, p.Y, p.Z)]
+	return page != nil && page.feet.has(localCell(p))
+}
+func (n *BlockNavigation) clearAbove(p Cell) bool {
+	y := p.Y + 4
+	_, h, _ := n.volume.Size()
+	if y >= h {
+		return true
+	}
+	i := n.volume.ChunkOf(p.X, y, p.Z)
+	j := localCell(Cell{p.X, y, p.Z})
+	return n.volume.At(p.X, y, p.Z) == 0 && !n.static[i].has(j) && !n.occupied[i].has(j)
+}
+func (n *BlockNavigation) Step(a, b Cell) bool {
+	if absInt(a.X-b.X)+absInt(a.Z-b.Z) != 1 || absInt(a.Y-b.Y) > 1 || !n.Standable(a) || !n.Standable(b) {
+		return false
+	}
+	return a.Y == b.Y || (a.Y < b.Y && n.clearAbove(a)) || (b.Y < a.Y && n.clearAbove(b))
+}
+func absInt(i int) int {
+	if i < 0 {
+		return -i
+	}
+	return i
+}
+func (n *BlockNavigation) neighbour(a, dir Cell) (Cell, bool) {
+	p := Cell{a.X + dir.X, a.Y, a.Z + dir.Z}
+	if n.Standable(p) {
+		return p, true
+	}
+	p.Y++
+	if n.Standable(p) {
+		return p, n.clearAbove(a)
+	}
+	p.Y -= 2
+	return p, n.Standable(p) && n.clearAbove(p)
+}
+func (n *BlockNavigation) Route(from, to Cell) []Cell {
+	if !n.Standable(to) {
+		return nil
+	}
+	return n.routeToAny(from, func(p Cell) bool { return p == to })
+}
+
+type visit struct {
+	cost   int32
+	parent Cell
+}
+
+func (n *BlockNavigation) routeToAny(from Cell, goal func(Cell) bool) []Cell {
+	if !n.Standable(from) {
+		return nil
+	}
+	// Costs increase by at most three per edge. Four FIFO buckets suffice.
+	var buckets [4][]Cell
+	pages := make([][]visit, len(n.index))
+	record := func(p Cell) *visit {
+		i := n.volume.ChunkOf(p.X, p.Y, p.Z)
+		page := n.index[i]
+		if pages[i] == nil {
+			pages[i] = make([]visit, page.count)
+		}
+		return &pages[i][page.rank(localCell(p))]
+	}
+	// Store distance plus one, reserving zero for an unseen cell.
+	record(from).cost = 1
+	buckets[0] = append(buckets[0], from)
+	pending := 1
+	for cost := 0; pending > 0; cost++ {
+		k := cost % 4
+		queue := buckets[k]
+		for _, p := range queue {
+			pending--
+			if int(record(p).cost) != cost+1 {
+				continue
+			}
+			if goal(p) {
+				path := []Cell{p}
+				for p != from {
+					p = record(p).parent
+					path = append(path, p)
+				}
+				slices.Reverse(path)
+				return path
+			}
+			for _, dir := range cardinal {
+				to, ok := n.neighbour(p, dir)
+				if !ok {
+					continue
+				}
+				d := cost + 2
+				if to.Y != p.Y {
+					d++
+				}
+				r := record(to)
+				if r.cost != 0 && int(r.cost) <= d+1 {
+					continue
+				}
+				r.cost = int32(d + 1)
+				r.parent = p
+				i := d % 4
+				buckets[i] = append(buckets[i], to)
+				pending++
+			}
+		}
+		buckets[k] = queue[:0]
+	}
+	return nil
+}

@@ -116,6 +116,10 @@ func RestoreCheckpoint(b []byte, bundle *Bundle) (*State, error) {
 		Rand: &Rand{}, bundle: bundle, volume: volume, blocksRevision: c.Blocks.Revision, entities: map[contracts.EntityID]*contracts.Entity{}, nextEntity: c.NextEntity,
 		Commands: NewCommandBook(DefaultCommandRetentionTicks),
 	}
+	s.index = bundle.startIndex
+	if len(c.Blocks.Chunks) > 0 {
+		s.index = bundle.buildIndex(volume)
+	}
 	if err := s.Rand.UnmarshalBinary(c.RNG); err != nil {
 		return nil, err
 	}

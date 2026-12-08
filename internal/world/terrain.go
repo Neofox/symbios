@@ -56,9 +56,10 @@ type terrainCell struct {
 }
 
 type assetFootprint struct {
-	size   contracts.GridFootprint
-	blocks bool
-	top    float64 // pivot-space metres
+	blockSize contracts.GridFootprint
+	size      contracts.GridFootprint
+	blocks    bool
+	top       float64 // pivot-space metres
 }
 
 // NewTerrain builds the navigation indices from structurally validated inputs.
@@ -106,7 +107,7 @@ func newTerrainIndex(m contracts.WorldManifest, data contracts.TerrainData, cata
 		if _, dup := t.assets[asset.AssetID]; dup {
 			return nil, fmt.Errorf("world: duplicate catalog asset %s", asset.AssetID)
 		}
-		t.assets[asset.AssetID] = assetFootprint{asset.Footprint, asset.BlocksNavigation, asset.BoundsMeters.Max.Y}
+		t.assets[asset.AssetID] = assetFootprint{blockSize: footprintBlocks(asset), size: asset.Footprint, blocks: asset.BlocksNavigation, top: asset.BoundsMeters.Max.Y}
 	}
 	for _, recipe := range m.Recipes {
 		if id := recipe.StationAssetID; id != nil {

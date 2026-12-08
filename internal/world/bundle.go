@@ -12,6 +12,8 @@ import (
 // Bundle is immutable and shareable between states using the same static bundle.
 type Bundle struct {
 	bundleID    string
+	static      []*cellBits
+	startIndex  []*standPage
 	start       *blocks.Volume
 	props       []contracts.StaticProp
 	scatterSeed int64
@@ -41,6 +43,9 @@ func NewBundle(m contracts.WorldManifest, terrain contracts.TerrainData, catalog
 	}
 	b.props = slices.Clone(start.Props)
 	b.scatterSeed = start.ScatterSeed
+	if err := b.initIndex(); err != nil {
+		return nil, err
+	}
 	return b, nil
 }
 
