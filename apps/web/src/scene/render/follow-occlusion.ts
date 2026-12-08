@@ -1,4 +1,15 @@
+import type { CameraView } from "./camera.ts";
 import { type BufferGeometry, type Camera, DoubleSide, type Intersection, type Material, type Matrix4, Mesh, MeshBasicMaterial, type OrthographicCamera, Raycaster, Vector3 } from "three";
+
+/** Below this camera height a roof or canopy between the camera and its orbit target is cut away, as when following. */
+const CLOSE_HEIGHT = 7.5;
+
+/** What the sightline protects: the followed creature, or the orbit target once the camera is close. */
+export function sightlineFocus(view: CameraView, followed: Vector3 | undefined, out: Vector3): Vector3 | undefined {
+  if (followed) return followed;
+  if (view.height >= CLOSE_HEIGHT) return undefined;
+  return out.set(view.target[0], view.target[1], view.target[2]);
+}
 
 /** The ray starts at the follow target's chest and ends at the camera's near plane. */
 export class FollowSightline {

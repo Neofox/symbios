@@ -34,7 +34,7 @@ import { createWater, type WaterRig } from "./water.ts";
 import { createFireflies, type Fireflies } from "./fireflies.ts";
 import { lampStrength, lightStaticProps, setLampStrength } from "./lamplight.ts";
 import { GroundContacts } from "./contact-shadows.ts";
-import { FollowSightline } from "./follow-occlusion.ts";
+import { FollowSightline, sightlineFocus } from "./follow-occlusion.ts";
 import { ShadowRefresh } from "./shadow-refresh.ts";
 import { fitSunShadow, islandShadowGround, type ShadowGround } from "./sun-shadow.ts";
 
@@ -86,7 +86,7 @@ export class IslandScene {
   lighting: LightingState;
   timeOfDay = 0.42;
   daylight = 0.8;
-  /** The follow camera can reveal the structure sheltering or obscuring its subject. */
+  /** Roofs and canopies between the camera and its subject (followed creature, or orbit target when close) are cut away. */
   autoCutaway = true;
   selected: string | undefined;
   readonly quality: Quality;
@@ -98,6 +98,8 @@ export class IslandScene {
   readonly #sunGround: ShadowGround;
   readonly #sightline = new FollowSightline();
   readonly #screen = new Vector3();
+  readonly #creatureRoots: Object3D[] = [];
+  readonly #focus = new Vector3();
   #casterRevision = -1;
   #contacts: GroundContacts | undefined;
   #propLights: ReturnType<typeof lightStaticProps> = [];
@@ -258,14 +260,16 @@ export class IslandScene {
     sceneUniforms.uNight.value = l.night;
     const lamps = lampStrength(l.sunElevation);
     for (const lamp of this.#propLights) setLampStrength(lamp, lamps);
-    let sprout: Object3D | undefined;
+    const creatures = this.#creatureRoots;
+    creatures.length = 0;
     if (d) {
       this.entities.sync(d.store, this.interp, dt, lamps);
       this.#hideScatterUnderStructures();
       for (const [id, pose] of this.interp.visuals) {
         const creature = this.entities.creature(id);
         if (!creature) continue;
-        sprout = this.entities.object(id);
+        const root = this.entities.object(id);
+        if (root) creatures.push(root);
         const action = pose.activity;
         if (action?.kind !== "drink" || action.phase !== "perform") continue;
         const target = action.targetPosition ?? (action.targetEntityId ? d.store.entities.get(action.targetEntityId)?.transform.position : undefined);
@@ -274,7 +278,7 @@ export class IslandScene {
         if (hit) this.water?.ripple(hit);
       }
     }
-    this.#contacts?.update(sprout);
+    this.#contacts?.update(creatures);
     this.fireflies?.update(dt, l.night);
     this.rig.update(dt);
     this.#applyLighting(l);
@@ -283,7 +287,7 @@ export class IslandScene {
     const cam = this.rig.active;
     cam.updateMatrixWorld();
     const followed = this.rig.follow && this.entities.object(this.rig.follow.id);
-    const sightline = this.#sightline.update(cam, followed?.position);
+    const sightline = this.#sightline.update(cam, sightlineFocus(this.rig.cur, followed?.position, this.#focus));
     this.entities.updateOcclusion(sightline, dt, this.autoCutaway);
     this.water?.sky.position.copy(cam.position);
     this.#terrain?.update(cam, this.renderer.domElement.height);
@@ -293,14 +297,18 @@ export class IslandScene {
       this.#shadows.invalidate();
       this.#casterRevision = this.entities.shadowRevision;
     }
-    let sproutVisible = false;
-    if (sprout) {
-      this.#screen.copy(sprout.position);
+    // Any creature on screen animates its shadow, so the map refreshes at the close-up rate.
+    let creatureVisible = false;
+    for (const root of creatures) {
+      this.#screen.copy(root.position);
       this.#screen.y += .8;
       this.#screen.project(cam);
-      sproutVisible = Math.abs(this.#screen.x) < 1.1 && Math.abs(this.#screen.y) < 1.1 && Math.abs(this.#screen.z) <= 1;
+      if (Math.abs(this.#screen.x) < 1.1 && Math.abs(this.#screen.y) < 1.1 && Math.abs(this.#screen.z) <= 1) {
+        creatureVisible = true;
+        break;
+      }
     }
-    const refresh = this.#shadows.shouldRefresh(now, this.rig.cur, l.keyDir, sproutVisible);
+    const refresh = this.#shadows.shouldRefresh(now, this.rig.cur, l.keyDir, creatureVisible);
     // The sun (direction and shadow box) moves only with a refreshed map, so the map always matches it.
     if (refresh) this.#placeSun(l, cam);
     this.renderer.shadowMap.needsUpdate = refresh;

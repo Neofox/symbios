@@ -7,7 +7,7 @@ import { PoseInterpolator } from "../stream/interpolation.ts";
 import { WorldStore } from "../stream/world-store.ts";
 import { AssetLibrary } from "./assets.ts";
 import { EntityRegistry } from "./entities.ts";
-import { FollowSightline, isCanopy } from "./follow-occlusion.ts";
+import { FollowSightline, isCanopy, sightlineFocus } from "./follow-occlusion.ts";
 import { buildProps } from "./props.ts";
 
 const base = "https://fixture.invalid/";
@@ -29,6 +29,17 @@ function cameraAt(eye: Vector3, feet: Vector3) {
   cam.lookAt(feet.x, feet.y + 0.9, feet.z);
   return cam;
 }
+
+describe("sightline focus", () => {
+  it("follows the creature, or the orbit target once the camera is close", () => {
+    const out = new Vector3();
+    const view = { target: [4, 1, -2] as [number, number, number], yaw: 0, pitch: 0.5, height: 5, perspective: true };
+    const creature = new Vector3(9, 2, 9);
+    expect(sightlineFocus(view, creature, out)).toBe(creature);
+    expect(sightlineFocus(view, undefined, out)?.toArray()).toEqual([4, 1, -2]);
+    expect(sightlineFocus({ ...view, height: 20 }, undefined, out)).toBeUndefined();
+  });
+});
 
 describe("follow sightline", () => {
   it("uses a finite segment and parallel rays for off-centre orthographic targets", () => {

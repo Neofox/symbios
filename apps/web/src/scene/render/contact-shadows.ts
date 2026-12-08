@@ -87,15 +87,17 @@ class GroundPatch {
 
 export class GroundContacts {
   readonly group = new Group();
-  readonly #feet: GroundPatch[];
-  readonly #patches: GroundPatch[];
+  /** Two per creature, grown on demand; unused ones are hidden. */
+  readonly #feet: GroundPatch[] = [];
+  readonly #patches: GroundPatch[] = [];
   readonly #p = new Vector3();
-  #model: Object3D | undefined;
-  #soles: (Object3D | undefined)[] = [];
+  readonly #soles = new WeakMap<Object3D, (Object3D | undefined)[]>();
+  readonly #terrain: TerrainData;
+  readonly #ramps: Map<number, RampDir>;
 
   constructor(t: TerrainData, ramps: Map<number, RampDir>, lib: AssetLibrary) {
-    this.#feet = [0, 1].map(() => new GroundPatch(t, ramps, .29, .29));
-    this.#patches = [...this.#feet];
+    this.#terrain = t;
+    this.#ramps = ramps;
     for (const prop of t.props) {
       const feet = lib.definition(prop.assetId)?.attachmentPoints?.filter(a => a.name.startsWith("ground_contact_"));
       if (!feet?.length) continue;
@@ -112,18 +114,27 @@ export class GroundContacts {
     this.group.add(...this.#patches.map(p => p.mesh));
   }
 
-  update(root: Object3D | undefined): void {
-    // The registry mounts the loaded asset underneath its stable entity root.
-    const model = root?.children[0];
-    if (this.#model !== model) {
-      this.#model = model;
-      this.#soles = ["sole_l", "sole_r"].map(name => model?.getObjectByName(name));
+  /** Places a contact under each boot sole of every creature root given. */
+  update(roots: readonly Object3D[]): void {
+    let used = 0;
+    for (const root of roots) {
+      // The registry mounts the loaded asset underneath its stable entity root.
+      const model = root.children[0];
+      if (!model) continue;
+      let soles = this.#soles.get(model);
+      if (!soles) this.#soles.set(model, (soles = ["sole_l", "sole_r"].map((name) => model.getObjectByName(name))));
+      for (const sole of soles) {
+        if (!sole) continue;
+        if (used === this.#feet.length) {
+          const patch = new GroundPatch(this.#terrain, this.#ramps, .29, .29);
+          this.#feet.push(patch);
+          this.#patches.push(patch);
+          this.group.add(patch.mesh);
+        }
+        this.#feet[used++]!.place(sole.getWorldPosition(this.#p));
+      }
     }
-    for (const [i, patch] of this.#feet.entries()) {
-      const sole = this.#soles[i];
-      if (sole) patch.place(sole.getWorldPosition(this.#p));
-      else patch.mesh.visible = false;
-    }
+    for (let i = used; i < this.#feet.length; i++) this.#feet[i]!.mesh.visible = false;
   }
 
   dispose(): void {
