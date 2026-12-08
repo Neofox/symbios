@@ -31,7 +31,7 @@ func rotated(size contracts.GridFootprint, turns contracts.QuarterTurns) contrac
 	return size
 }
 
-func (t *Terrain) fits(f footprint) bool {
+func (t *Bundle) fits(f footprint) bool {
 	s := t.manifest.Spatial
 	return t.inside(f.anchor) && f.size.Width > 0 && f.size.Width <= s.GridWidth-f.anchor.X &&
 		f.size.Depth > 0 && f.size.Depth <= s.GridDepth-f.anchor.Z
@@ -39,7 +39,7 @@ func (t *Terrain) fits(f footprint) bool {
 
 // For a free-standing blocking asset the pivot determines its cells. Visual
 // props and nonblocking entities have no obstacle footprint.
-func (t *Terrain) pivotFootprint(id contracts.Slug, x, z float64, turns contracts.QuarterTurns) (footprint, error) {
+func (t *Bundle) pivotFootprint(id contracts.Slug, x, z float64, turns contracts.QuarterTurns) (footprint, error) {
 	a, known := t.assets[id]
 	if !known {
 		return footprint{}, fmt.Errorf("unknown asset %s", id)
@@ -65,7 +65,7 @@ func (t *Terrain) pivotFootprint(id contracts.Slug, x, z float64, turns contract
 	return f, nil
 }
 
-func (t *Terrain) entityFootprint(e contracts.Entity) (footprint, error) {
+func (t *Bundle) entityFootprint(e contracts.Entity) (footprint, error) {
 	a, ok := t.assets[e.AssetID]
 	if !ok {
 		return footprint{}, fmt.Errorf("unknown asset %s", e.AssetID)
@@ -94,7 +94,7 @@ func (t *Terrain) entityFootprint(e contracts.Entity) (footprint, error) {
 	return t.pivotFootprint(e.AssetID, p.X, p.Z, turns)
 }
 
-func (t *Terrain) validateEntity(e contracts.Entity) error {
+func (t *Bundle) validateEntity(e contracts.Entity) error {
 	if _, err := t.entityFootprint(e); err != nil {
 		return fmt.Errorf("world: entity %s: %w", e.ID, err)
 	}
@@ -104,7 +104,7 @@ func (t *Terrain) validateEntity(e contracts.Entity) error {
 // Navigation is a query snapshot: static terrain plus the current authoritative
 // footprints. Take a fresh view after editing, inserting or removing entities.
 type Navigation struct {
-	terrain *Terrain
+	terrain *Bundle
 	// An occupied cell always prevents placement. Its bool says whether the
 	// corresponding asset also blocks walking.
 	occupied map[int]bool
@@ -113,10 +113,10 @@ type Navigation struct {
 // Navigation captures occupancy in ascending entity-ID order. Rebuilding just
 // the small overlay also observes mutations through the existing live Entity API.
 func (s *State) Navigation() (*Navigation, error) {
-	if s.terrain == nil {
+	if s.bundle == nil {
 		return nil, errors.New("world: navigation requires a terrain bundle")
 	}
-	n := &Navigation{terrain: s.terrain, occupied: make(map[int]bool)}
+	n := &Navigation{terrain: s.bundle, occupied: make(map[int]bool)}
 	for _, id := range s.order {
 		e := s.entities[id]
 		f, err := n.terrain.entityFootprint(*e)

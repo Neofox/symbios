@@ -1,14 +1,17 @@
 package runtime
 
 import (
+	"compress/gzip"
 	"crypto/sha256"
 	"encoding/binary"
 	"encoding/hex"
 	"encoding/json/jsontext"
 	"encoding/json/v2"
 	"fmt"
+	"io"
 	"os"
 	"path/filepath"
+	"strings"
 
 	"symbios/generated/go/contracts"
 	"symbios/internal/world"
@@ -19,7 +22,7 @@ import (
 type WorldData struct {
 	Manifest contracts.WorldManifest
 	Entities []contracts.Entity
-	Terrain  *world.Terrain
+	Bundle   *world.Bundle
 }
 
 // LoadWorld reads the island seed and its installed asset bundle. Both the
@@ -44,12 +47,21 @@ func LoadWorld(worldDir, assetDir string) (WorldData, error) {
 	if err != nil {
 		return WorldData{}, err
 	}
-	id := bundleID(world.NavigationRulesVersion, manifestBytes, terrainBytes, catalogBytes)
-	terrain, err := world.NewTerrain(m, data, catalog, id)
+	path := filepath.Join(assetDir, "world", strings.TrimPrefix(string(m.WorldID), "wld_")+".blocks.json.gz")
+	raw, err := readBlockExport(path)
 	if err != nil {
-		return WorldData{}, fmt.Errorf("runtime: terrain bundle %s: %w", assetDir, err)
+		return WorldData{}, fmt.Errorf("runtime: %s: %w", path, err)
 	}
-	return WorldData{Manifest: m, Entities: entities, Terrain: terrain}, nil
+	start, err := contracts.Decode[contracts.BlockWorld](raw)
+	if err != nil {
+		return WorldData{}, fmt.Errorf("runtime: %s: %w", path, err)
+	}
+	id := bundleID(world.NavigationRulesVersion, manifestBytes, terrainBytes, raw, catalogBytes)
+	bundle, err := world.NewBundle(m, data, catalog, start, id)
+	if err != nil {
+		return WorldData{}, fmt.Errorf("runtime: bundle %s: %w", assetDir, err)
+	}
+	return WorldData{Manifest: m, Entities: entities, Bundle: bundle}, nil
 }
 
 func readContract[T contracts.Contract](path string) (T, []byte, error) {
@@ -92,13 +104,35 @@ func readEntities(path string) ([]contracts.Entity, error) {
 
 // bundleID binds the navigation rules and exact installed bytes in ADR 0011
 // order. Each part has an unsigned 64-bit big-endian byte-length prefix.
-func bundleID(rules string, manifest, terrain, catalog []byte) string {
+func bundleID(rules string, manifest, terrain, startWorld, catalog []byte) string {
 	h := sha256.New()
-	for _, part := range [][]byte{[]byte(rules), manifest, terrain, catalog} {
+	for _, part := range [][]byte{[]byte(rules), manifest, terrain, startWorld, catalog} {
 		var prefix [8]byte
 		binary.BigEndian.PutUint64(prefix[:], uint64(len(part)))
 		h.Write(prefix[:])
 		h.Write(part)
 	}
 	return hex.EncodeToString(h.Sum(nil))
+}
+
+func readBlockExport(path string) ([]byte, error) {
+	f, err := os.Open(path)
+	if err != nil {
+		return nil, err
+	}
+	defer f.Close()
+	g, err := gzip.NewReader(f)
+	if err != nil {
+		return nil, err
+	}
+	defer g.Close()
+	const limit = 32 << 20
+	raw, err := io.ReadAll(io.LimitReader(g, limit+1))
+	if err != nil {
+		return nil, err
+	}
+	if len(raw) > limit {
+		return nil, fmt.Errorf("uncompressed export exceeds %d bytes", limit)
+	}
+	return raw, nil
 }

@@ -88,3 +88,23 @@ func copyCommand(c contracts.ActionCommand) contracts.ActionCommand {
 	a.WaitParams = copyPtr(a.WaitParams)
 	return c
 }
+
+// Clone isolates mutable tick state before a fallible event-log commit.
+func (s *State) Clone() *State {
+	out := *s
+	out.volume = s.volume.Clone()
+	out.Rand = s.Rand.clone()
+	out.order = slices.Clone(s.order)
+	out.entities = make(map[contracts.EntityID]*contracts.Entity, len(s.order))
+	for _, id := range s.order {
+		e := copyEntity(*s.entities[id])
+		out.entities[id] = &e
+	}
+	out.Commands = NewCommandBook(s.Commands.retain)
+	out.Commands.restore(s.Commands.Records())
+	out.moves = slices.Clone(s.moves)
+	for i, m := range s.moves {
+		out.moves[i].Waypoints = slices.Clone(m.Waypoints)
+	}
+	return &out
+}

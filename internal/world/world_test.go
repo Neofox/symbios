@@ -52,10 +52,10 @@ func (jitter) Step(s *State, out *StepOutput) {
 	}
 	if s.Rand.IntN(10) == 0 {
 		id := s.NewEntityID()
-		_ = s.Insert(contracts.Entity{ID: id, Kind: contracts.EntityKindItem, AssetID: "item.pebble",
+		_ = s.Insert(contracts.Entity{ID: id, Kind: contracts.EntityKindItem, AssetID: "prop.boulder",
 			Transform: contracts.Transform{Position: contracts.Vec3{X: float64(s.Rand.IntN(20)), Y: 1, Z: float64(s.Rand.IntN(20))}}})
 		out.Emit(EventDraft{SubjectIDs: []contracts.EntityID{id}, Payload: contracts.WorldEventPayload{EntityCreatedEvent: &contracts.EntityCreatedEvent{
-			EntityID: id, Kind: contracts.EntityKindItem, AssetID: "item.pebble"}}})
+			EntityID: id, Kind: contracts.EntityKindItem, AssetID: "prop.boulder"}}})
 	}
 }
 
@@ -63,9 +63,10 @@ type script map[contracts.Tick]contracts.ActionCommand
 
 func run(t testing.TB, seed int64, ticks int, sc script) (*State, []EventDraft) {
 	t.Helper()
-	m, ents := loadIsland(t)
-	m.Seed = seed
-	s, err := NewState(m, ents)
+	_, ents := loadIsland(t)
+	b := *islandBundle(t)
+	b.manifest.Seed = seed
+	s, err := NewState(&b, ents)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -136,7 +137,7 @@ func TestCheckpointRestoreContinuesIdentically(t *testing.T) {
 		t.Fatal(err)
 	}
 	straight, evStraight := continueRun(t, s, 600, sc)
-	restored, err := RestoreCheckpoint(cp)
+	restored, err := RestoreCheckpoint(cp, s.bundle)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -150,8 +151,8 @@ func TestCheckpointRestoreContinuesIdentically(t *testing.T) {
 }
 
 func TestEntityIDsAreDeterministicAndOrdered(t *testing.T) {
-	m, ents := loadIsland(t)
-	s, err := NewState(m, ents)
+	_, ents := loadIsland(t)
+	s, err := NewState(islandBundle(t), ents)
 	if err != nil {
 		t.Fatal(err)
 	}

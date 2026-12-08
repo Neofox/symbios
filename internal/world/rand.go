@@ -42,3 +42,5 @@ func (g *Rand) UnmarshalBinary(b []byte) error {
 	}
 	return nil
 }
+
+func (g *Rand) clone() *Rand { pcg := *g.pcg; return &Rand{pcg: &pcg, r: rand.New(&pcg)} }

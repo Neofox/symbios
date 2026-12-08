@@ -5,6 +5,7 @@ import (
 	"fmt"
 
 	"symbios/generated/go/contracts"
+	"symbios/internal/blocks"
 )
 
 // EventDraft is a semantic event produced by a step. The runtime assigns seq,
@@ -51,26 +52,27 @@ func (s *State) Step(systems []System) StepOutput {
 
 // checkpoint is the serialized form of State. Version it when the shape changes.
 type checkpoint struct {
-	BookOnlyMoveIDs []contracts.CommandID `json:"bookOnlyMoveIds,omitempty"`
-	Version         int                   `json:"version"`
-	Moves           []activeMove          `json:"moves,omitempty"`
-	TerrainBundle   string                `json:"terrainBundle,omitzero"`
-	WorldID         contracts.WorldID     `json:"worldId"`
-	Seed            uint64                `json:"seed"`
-	Tick            contracts.Tick        `json:"tick"`
-	Clock           contracts.ClockRules  `json:"clock"`
-	RNG             []byte                `json:"rng"`
-	NextEntity      uint64                `json:"nextEntity"`
-	Entities        []contracts.Entity    `json:"entities"`
-	Commands        []CommandRecordState  `json:"commands"`
+	Version    int                  `json:"version"`
+	Moves      []activeMove         `json:"moves,omitempty"`
+	Bundle     string               `json:"bundle"`
+	Blocks     checkpointBlocks     `json:"blocks"`
+	WorldID    contracts.WorldID    `json:"worldId"`
+	Seed       uint64               `json:"seed"`
+	Tick       contracts.Tick       `json:"tick"`
+	Clock      contracts.ClockRules `json:"clock"`
+	RNG        []byte               `json:"rng"`
+	NextEntity uint64               `json:"nextEntity"`
+	Entities   []contracts.Entity   `json:"entities"`
+	Commands   []CommandRecordState `json:"commands"`
 }
 
-const (
-	legacyCheckpointVersion        = 1
-	terrainCheckpointVersion       = 2
-	movementCheckpointVersion      = 3
-	mixedMovementCheckpointVersion = 4
-)
+const checkpointVersion = 5
+
+type checkpointBlocks struct {
+	Revision contracts.EventCursor  `json:"revision"`
+	Chunks   []contracts.BlockChunk `json:"chunks"`
+	Water    []contracts.WaterBody  `json:"water"`
+}
 
 // MarshalCheckpoint serializes the complete state, including RNG and pending
 // commands, for atomic persistence.
@@ -80,69 +82,38 @@ func (s *State) MarshalCheckpoint() ([]byte, error) {
 		return nil, err
 	}
 	c := checkpoint{
-		Version: legacyCheckpointVersion, WorldID: s.WorldID, Seed: s.Seed, Tick: s.Tick, Clock: s.Clock,
+		Version: checkpointVersion, Bundle: s.bundle.ID(), Moves: s.moves, Blocks: checkpointBlocks{s.blocksRevision, s.volume.Diff(s.bundle.start), s.volume.Water()}, WorldID: s.WorldID, Seed: s.Seed, Tick: s.Tick, Clock: s.Clock,
 		RNG: rng, NextEntity: s.nextEntity, Entities: s.Entities(), Commands: s.Commands.Records(),
-	}
-	if s.terrain != nil {
-		c.Version = terrainCheckpointVersion
-		c.TerrainBundle = s.terrain.BundleID()
-	}
-	if len(s.moves) != 0 {
-		c.Version = movementCheckpointVersion
-		c.Moves = s.moves
-		c.BookOnlyMoveIDs = s.Commands.bookOnlyMoveIDs()
-		if len(c.BookOnlyMoveIDs) != 0 {
-			c.Version = mixedMovementCheckpointVersion
-		}
 	}
 	return json.Marshal(c, json.Deterministic(true))
 }
 
-// RestoreCheckpoint opens legacy terrain-free checkpoints.
-func RestoreCheckpoint(b []byte) (*State, error) {
-	return restoreCheckpoint(b, nil)
-}
-
-// RestoreCheckpointWithTerrain opens a checkpoint against its original bundle.
-func RestoreCheckpointWithTerrain(b []byte, terrain *Terrain) (*State, error) {
-	if terrain == nil {
-		return nil, fmt.Errorf("world: restore requires a terrain bundle")
-	}
-	return restoreCheckpoint(b, terrain)
-}
-
-func restoreCheckpoint(b []byte, terrain *Terrain) (*State, error) {
+// RestoreCheckpoint restores format 5 against the exact installed bundle.
+func RestoreCheckpoint(b []byte, bundle *Bundle) (*State, error) {
 	var c checkpoint
 	if err := json.Unmarshal(b, &c, json.RejectUnknownMembers(true)); err != nil {
 		return nil, fmt.Errorf("world: decode checkpoint: %w", err)
 	}
-	hasMovement := c.Version == movementCheckpointVersion || c.Version == mixedMovementCheckpointVersion
-	if c.Version == mixedMovementCheckpointVersion && len(c.BookOnlyMoveIDs) == 0 ||
-		c.Version != mixedMovementCheckpointVersion && c.BookOnlyMoveIDs != nil {
-		return nil, fmt.Errorf("world: checkpoint version %d inconsistent with book-only move IDs", c.Version)
-	}
-	if (len(c.Moves) != 0) != hasMovement {
-		return nil, fmt.Errorf("world: checkpoint version %d inconsistent with active moves", c.Version)
-	}
-	switch c.Version {
-	case legacyCheckpointVersion:
-		if terrain != nil || c.TerrainBundle != "" {
-			return nil, fmt.Errorf("world: checkpoint version 1 has no terrain provenance")
-		}
-	case terrainCheckpointVersion, movementCheckpointVersion, mixedMovementCheckpointVersion:
-		if terrain == nil || terrain.BundleID() != c.TerrainBundle {
-			return nil, fmt.Errorf("world: checkpoint requires its original terrain bundle")
-		}
-		m := terrain.manifest
-		if c.WorldID != m.WorldID || c.Clock != m.Clock || c.Seed != uint64(m.Seed) {
-			return nil, fmt.Errorf("world: checkpoint world, clock or seed differs from the terrain bundle")
-		}
-	default:
+	if c.Version != checkpointVersion {
 		return nil, fmt.Errorf("world: checkpoint version %d unsupported", c.Version)
+	}
+	if bundle == nil || bundle.ID() != c.Bundle {
+		return nil, fmt.Errorf("world: checkpoint requires its original bundle")
+	}
+	m := bundle.manifest
+	if m.WorldID != c.WorldID || m.Clock != c.Clock || uint64(m.Seed) != c.Seed {
+		return nil, fmt.Errorf("world: checkpoint world, clock or seed differs from bundle")
+	}
+	if c.Blocks.Chunks == nil || c.Blocks.Water == nil || c.Blocks.Revision < 0 || c.Blocks.Revision > 1<<53-1 {
+		return nil, fmt.Errorf("world: invalid checkpoint block summary")
+	}
+	volume, err := blocks.RestoreVolume(bundle.start, c.Blocks.Chunks, c.Blocks.Water)
+	if err != nil {
+		return nil, err
 	}
 	s := &State{
 		WorldID: c.WorldID, Seed: c.Seed, Tick: c.Tick, StepMillis: c.Clock.StepMillis, Clock: c.Clock,
-		Rand: &Rand{}, terrain: terrain, entities: map[contracts.EntityID]*contracts.Entity{}, nextEntity: c.NextEntity,
+		Rand: &Rand{}, bundle: bundle, volume: volume, blocksRevision: c.Blocks.Revision, entities: map[contracts.EntityID]*contracts.Entity{}, nextEntity: c.NextEntity,
 		Commands: NewCommandBook(DefaultCommandRetentionTicks),
 	}
 	if err := s.Rand.UnmarshalBinary(c.RNG); err != nil {
@@ -154,10 +125,8 @@ func restoreCheckpoint(b []byte, terrain *Terrain) (*State, error) {
 		}
 	}
 	s.Commands.restore(c.Commands)
-	if hasMovement {
-		if err := s.restoreMoves(c.Moves, c.BookOnlyMoveIDs); err != nil {
-			return nil, err
-		}
+	if err := s.restoreMoves(c.Moves); err != nil {
+		return nil, err
 	}
 	return s, nil
 }

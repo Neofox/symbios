@@ -10,6 +10,7 @@ import (
 	"slices"
 
 	"symbios/generated/go/contracts"
+	"symbios/internal/blocks"
 )
 
 // State is the complete authoritative world state. Everything that influences
@@ -23,28 +24,22 @@ type State struct {
 	Clock      contracts.ClockRules
 	Rand       *Rand
 
-	moves      []activeMove // sorted by creature ID, including actors removed before their next tick
-	terrain    *Terrain
-	entities   map[contracts.EntityID]*contracts.Entity
-	order      []contracts.EntityID // ascending; the only iteration order
-	nextEntity uint64
-	Commands   *CommandBook
+	moves          []activeMove // sorted by creature ID, including actors removed before their next tick
+	bundle         *Bundle
+	volume         *blocks.Volume
+	blocksRevision contracts.EventCursor
+	entities       map[contracts.EntityID]*contracts.Entity
+	order          []contracts.EntityID // ascending; the only iteration order
+	nextEntity     uint64
+	Commands       *CommandBook
 }
 
-// NewState builds a terrain-free state (legacy checkpoint format 1).
-func NewState(m contracts.WorldManifest, initial []contracts.Entity) (*State, error) {
-	return newState(m, initial, nil)
-}
-
-// NewStateWithTerrain binds tick-0 state to the validated static definition.
-func NewStateWithTerrain(m contracts.WorldManifest, initial []contracts.Entity, terrain *Terrain) (*State, error) {
-	if terrain == nil || !terrain.matchesManifest(m) {
-		return nil, errors.New("world: terrain bundle does not match the world manifest")
+// NewState creates tick zero from an installed bundle.
+func NewState(bundle *Bundle, initial []contracts.Entity) (*State, error) {
+	if bundle == nil || bundle.start == nil {
+		return nil, errors.New("world: a block bundle is required")
 	}
-	return newState(m, initial, terrain)
-}
-
-func newState(m contracts.WorldManifest, initial []contracts.Entity, terrain *Terrain) (*State, error) {
+	m := bundle.manifest
 	if m.Clock.StepMillis <= 0 || m.Clock.BioStepMillis%m.Clock.StepMillis != 0 {
 		return nil, errors.New("world: bioStepMillis must be a positive multiple of stepMillis")
 	}
@@ -57,9 +52,9 @@ func newState(m contracts.WorldManifest, initial []contracts.Entity, terrain *Te
 		StepMillis: m.Clock.StepMillis,
 		Clock:      m.Clock,
 		Rand:       NewRand(uint64(m.Seed)),
-		terrain:    terrain,
-		entities:   map[contracts.EntityID]*contracts.Entity{},
-		Commands:   NewCommandBook(DefaultCommandRetentionTicks),
+		bundle:     bundle, volume: bundle.start.Clone(),
+		entities: map[contracts.EntityID]*contracts.Entity{},
+		Commands: NewCommandBook(DefaultCommandRetentionTicks),
 	}
 	for _, e := range initial {
 		if err := s.Insert(e); err != nil {
@@ -86,8 +81,8 @@ func (s *State) Insert(e contracts.Entity) error {
 	if _, dup := s.entities[e.ID]; dup {
 		return fmt.Errorf("world: duplicate entity %s", e.ID)
 	}
-	if s.terrain != nil {
-		if err := s.terrain.validateEntity(e); err != nil {
+	if s.bundle != nil {
+		if err := s.bundle.validateEntity(e); err != nil {
 			return err
 		}
 	}
@@ -140,15 +135,15 @@ func (s *State) Entities() []contracts.Entity {
 
 // hashDoc is the canonical form hashed for determinism checks.
 type hashDoc struct {
-	BookOnlyMoveIDs []contracts.CommandID `json:"bookOnlyMoveIds,omitempty"`
-	Moves           []activeMove          `json:"moves,omitempty"`
-	WorldID         contracts.WorldID     `json:"worldId"`
-	TerrainBundle   string                `json:"terrainBundle,omitzero"`
-	Tick            contracts.Tick        `json:"tick"`
-	RNG             []byte                `json:"rng"`
-	NextEntity      uint64                `json:"nextEntity"`
-	Entities        []contracts.Entity    `json:"entities"`
-	Commands        []CommandRecordState  `json:"commands"`
+	Moves      []activeMove         `json:"moves,omitempty"`
+	WorldID    contracts.WorldID    `json:"worldId"`
+	Bundle     string               `json:"bundle"`
+	Blocks     blockHash            `json:"blocks"`
+	Tick       contracts.Tick       `json:"tick"`
+	RNG        []byte               `json:"rng"`
+	NextEntity uint64               `json:"nextEntity"`
+	Entities   []contracts.Entity   `json:"entities"`
+	Commands   []CommandRecordState `json:"commands"`
 }
 
 // Hash returns a stable digest of the complete state. Equal hashes after the
@@ -159,11 +154,12 @@ func (s *State) Hash() (string, error) {
 		return "", err
 	}
 	doc := hashDoc{Moves: s.moves, WorldID: s.WorldID, Tick: s.Tick, RNG: rng, NextEntity: s.nextEntity, Entities: s.Entities(), Commands: s.Commands.Records()}
-	if len(s.moves) != 0 {
-		doc.BookOnlyMoveIDs = s.Commands.bookOnlyMoveIDs()
-	}
-	if s.terrain != nil {
-		doc.TerrainBundle = s.terrain.BundleID()
+	doc.Bundle = s.bundle.ID()
+	doc.Blocks = blockHash{Fingerprint: s.BlocksFingerprint(), Revision: s.BlocksRevision()}
+	for i := 0; i < s.volume.ChunkCount(); i++ {
+		if r := s.volume.ChunkRevision(i); r != 0 {
+			doc.Blocks.Revisions = append(doc.Blocks.Revisions, [2]int64{int64(i), int64(r)})
+		}
 	}
 	b, err := json.Marshal(doc, json.Deterministic(true))
 	if err != nil {
@@ -172,3 +168,19 @@ func (s *State) Hash() (string, error) {
 	sum := sha256.Sum256(b)
 	return hex.EncodeToString(sum[:]), nil
 }
+
+type blockHash struct {
+	Fingerprint string                `json:"fingerprint"`
+	Revision    contracts.EventCursor `json:"revision"`
+	Revisions   [][2]int64            `json:"revisions"`
+}
+
+func (s *State) BlocksRevision() contracts.EventCursor { return s.blocksRevision }
+func (s *State) BlocksFingerprint() string             { return s.volume.Fingerprint() }
+func (s *State) BlockChunks(indices []int) ([]contracts.BlockChunk, error) {
+	return s.volume.Chunks(indices)
+}
+func (s *State) setBlock(x, y, z int, m uint16) bool               { return s.volume.Set(x, y, z, m) }
+func (s *State) setWet(x, y, z int, wet bool) bool                 { return s.volume.SetWet(x, y, z, wet) }
+func (s *State) setChunkRevision(i int, rev contracts.EventCursor) { s.volume.SetChunkRevision(i, rev) }
+func (s *State) setBlocksRevision(rev contracts.EventCursor)       { s.blocksRevision = rev }

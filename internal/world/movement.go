@@ -37,8 +37,8 @@ func (m *activeMove) plan(n *Navigation, from, target contracts.Vec3, radius flo
 }
 
 func (s *State) movementDefinition() (contracts.ActionDefinition, bool) {
-	if s.terrain != nil {
-		for _, def := range s.terrain.manifest.Actions {
+	if s.bundle != nil {
+		for _, def := range s.bundle.manifest.Actions {
 			if def.Kind == contracts.ActionKindMoveTo {
 				return def, true
 			}
@@ -76,7 +76,7 @@ func (s *State) walkTarget(p *contracts.MoveToParams) (contracts.Vec3, float64, 
 	if p.ArriveWithinMeters != nil {
 		radius = *p.ArriveWithinMeters
 	}
-	if _, ok := s.terrain.CellAt(pos.X, pos.Z); !ok {
+	if _, ok := s.bundle.CellAt(pos.X, pos.Z); !ok {
 		return pos, radius, contracts.ActionReasonCodeOutOfBounds
 	}
 	return pos, radius, ""
@@ -147,7 +147,6 @@ func (s *State) submitAction(cmd contracts.ActionCommand, out *StepOutput, pause
 		return o
 	}
 	if o.Status == contracts.ActionStatusAccepted {
-		s.Commands.byID[o.CommandID].scheduledMove = true
 		if busy {
 			s.finishMove(s.moves[i].CommandID, contracts.ActionStatusCancelled, contracts.ActionReasonCodeSuperseded, out)
 			s.moves[i] = m
@@ -283,7 +282,8 @@ func (m *activeMove) advance(nav *Navigation, actor *contracts.Entity, budget fl
 
 // restoreMoves checks the cursor and its command together. A target or actor
 // may have been removed since the last tick; the next step records that failure.
-func (s *State) restoreMoves(moves []activeMove, bookOnly []contracts.CommandID) error {
+func (s *State) restoreMoves(moves []activeMove) error {
+	seen := make(map[contracts.CommandID]bool, len(moves))
 	for i, m := range moves {
 		rec, ok := s.Commands.byID[m.CommandID]
 		if i > 0 && moves[i-1].CreatureID >= m.CreatureID || !ok ||
@@ -306,9 +306,9 @@ func (s *State) restoreMoves(moves []activeMove, bookOnly []contracts.CommandID)
 		default:
 			return fmt.Errorf("world: inactive command %s has a movement cursor", m.CommandID)
 		}
-		rec.scheduledMove = true
+		seen[m.CommandID] = true
 		for _, point := range m.Waypoints {
-			if _, ok := s.terrain.CellAt(point.X, point.Z); !ok {
+			if _, ok := s.bundle.CellAt(point.X, point.Z); !ok {
 				return fmt.Errorf("world: movement waypoint outside grid for %s", m.CommandID)
 			}
 		}
@@ -318,8 +318,10 @@ func (s *State) restoreMoves(moves []activeMove, bookOnly []contracts.CommandID)
 	if len(s.Commands.byID) != len(s.Commands.order) {
 		return fmt.Errorf("world: duplicate command IDs in movement checkpoint")
 	}
-	if !slices.Equal(s.Commands.bookOnlyMoveIDs(), bookOnly) {
-		return fmt.Errorf("world: active move commands disagree with movement cursors and book-only IDs")
+	for _, id := range s.Commands.order {
+		if s.Commands.byID[id].pendingMove() != seen[id] {
+			return fmt.Errorf("world: movement cursor mismatch for %s", id)
+		}
 	}
 	s.moves = moves
 	return nil

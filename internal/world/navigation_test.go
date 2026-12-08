@@ -10,6 +10,7 @@ import (
 	"testing"
 
 	"symbios/generated/go/contracts"
+	bt "symbios/internal/blocks/blockstest"
 )
 
 const testBundleID = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
@@ -37,11 +38,19 @@ func loadTerrainInputs(t testing.TB) (contracts.WorldManifest, contracts.Terrain
 
 func buildNavigation(t testing.TB, m contracts.WorldManifest, data contracts.TerrainData, catalog contracts.AssetManifest, entities []contracts.Entity) (*State, *Navigation) {
 	t.Helper()
-	terrain, err := NewTerrain(m, data, catalog, testBundleID)
+	var start contracts.BlockWorld
+	if m.WorldID == "wld_island" {
+		_, start = bt.Island(t)
+	} else {
+		m.Blocks = bt.Rules(16, 16, 16)
+		start = bt.World(m.Blocks, nil, nil, nil)
+		start.WorldID = m.WorldID
+	}
+	terrain, err := NewBundle(m, data, catalog, start, testBundleID)
 	if err != nil {
 		t.Fatal(err)
 	}
-	s, err := NewStateWithTerrain(m, entities, terrain)
+	s, err := NewState(terrain, entities)
 	if err != nil {
 		t.Fatal(err)
 	}

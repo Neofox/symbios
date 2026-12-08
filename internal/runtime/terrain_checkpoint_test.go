@@ -1,7 +1,6 @@
 package runtime
 
 import (
-	"bytes"
 	"os"
 	"path/filepath"
 	"slices"
@@ -13,7 +12,7 @@ import (
 
 func coldState(t *testing.T, data WorldData) *world.State {
 	t.Helper()
-	s, err := world.NewStateWithTerrain(data.Manifest, data.Entities, data.Terrain)
+	s, err := world.NewState(data.Bundle, data.Entities)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -39,7 +38,7 @@ func TestIslandRoutesContinueAcrossCheckpoint(t *testing.T) {
 	route := func(s *world.State) []contracts.GridCoord {
 		t.Helper()
 		p := s.Entity("ent_000001").Transform.Position
-		from, ok := data.Terrain.CellAt(p.X, p.Z)
+		from, ok := data.Bundle.CellAt(p.X, p.Z)
 		if !ok {
 			t.Fatalf("creature outside terrain: %+v", p)
 		}
@@ -62,7 +61,7 @@ func TestIslandRoutesContinueAcrossCheckpoint(t *testing.T) {
 		cell, grid := path[1], data.Manifest.Spatial
 		x := grid.Origin.X + (float64(cell.X)+0.5)*grid.CellSizeMeters
 		z := grid.Origin.Z + (float64(cell.Z)+0.5)*grid.CellSizeMeters
-		y, ok := data.Terrain.GroundHeight(x, z)
+		y, ok := data.Bundle.GroundHeight(x, z)
 		if !ok {
 			t.Fatal("route stepped outside the terrain")
 		}
@@ -76,7 +75,7 @@ func TestIslandRoutesContinueAcrossCheckpoint(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	resumed, err := world.RestoreCheckpointWithTerrain(cp, data.Terrain)
+	resumed, err := world.RestoreCheckpoint(cp, data.Bundle)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -107,7 +106,7 @@ func TestCheckpointRequiresOriginalTerrainBundle(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := world.RestoreCheckpoint(cp); err == nil {
+	if _, err := world.RestoreCheckpoint(cp, nil); err == nil {
 		t.Fatal("terrain checkpoint opened without its bundle")
 	}
 
@@ -127,27 +126,10 @@ func TestCheckpointRequiresOriginalTerrainBundle(t *testing.T) {
 	if stateHash(t, initial) == stateHash(t, coldState(t, edited)) {
 		t.Fatal("state hash ignored a changed bundle")
 	}
-	if _, err := world.RestoreCheckpointWithTerrain(cp, edited.Terrain); err == nil {
+	if _, err := world.RestoreCheckpoint(cp, edited.Bundle); err == nil {
 		t.Fatal("checkpoint opened with a different bundle")
 	}
-	if _, err := world.RestoreCheckpointWithTerrain(cp, nil); err == nil {
+	if _, err := world.RestoreCheckpoint(cp, nil); err == nil {
 		t.Fatal("missing install silently opened a terrain checkpoint")
-	}
-	legacy, err := world.NewState(data.Manifest, data.Entities)
-	if err != nil {
-		t.Fatal(err)
-	}
-	v1, err := legacy.MarshalCheckpoint()
-	if err != nil {
-		t.Fatal(err)
-	}
-	if bytes.Contains(v1, []byte("terrainBundle")) {
-		t.Fatal("legacy checkpoint unexpectedly recorded terrain")
-	}
-	if _, err := world.RestoreCheckpoint(v1); err != nil {
-		t.Fatalf("legacy state round trip: %v", err)
-	}
-	if _, err := world.RestoreCheckpointWithTerrain(v1, data.Terrain); err == nil {
-		t.Fatal("version 1 was assigned terrain provenance it never recorded")
 	}
 }

@@ -5,7 +5,6 @@ import (
 	"encoding/json/v2"
 	"fmt"
 	"math"
-	"reflect"
 
 	"symbios/generated/go/contracts"
 )
@@ -62,19 +61,9 @@ type assetFootprint struct {
 	top    float64 // pivot-space metres
 }
 
-// Terrain is immutable and shareable between states using the same static bundle.
-type Terrain struct {
-	bundleID string
-	manifest contracts.WorldManifest
-	cells    []terrainCell
-	sea      float64
-	assets   map[contracts.Slug]assetFootprint
-	ponds    map[string][]int64
-}
-
 // NewTerrain builds the navigation indices from structurally validated inputs.
 // bundleID identifies the exact input bytes; the runtime computes it from the original file bytes.
-func NewTerrain(m contracts.WorldManifest, data contracts.TerrainData, catalog contracts.AssetManifest, bundleID string) (*Terrain, error) {
+func newTerrainIndex(m contracts.WorldManifest, data contracts.TerrainData, catalog contracts.AssetManifest, bundleID string) (*Bundle, error) {
 	if len(bundleID) != 64 {
 		return nil, fmt.Errorf("world: expected a SHA-256 terrain bundle ID")
 	}
@@ -104,7 +93,7 @@ func NewTerrain(m contracts.WorldManifest, data contracts.TerrainData, catalog c
 	if err != nil {
 		return nil, err
 	}
-	t := &Terrain{bundleID: bundleID, cells: make([]terrainCell, len(data.Heights)), sea: data.SeaLevelMeters,
+	t := &Bundle{bundleID: bundleID, cells: make([]terrainCell, len(data.Heights)), sea: data.SeaLevelMeters,
 		assets: make(map[contracts.Slug]assetFootprint), ponds: make(map[string][]int64)}
 	if err := json.Unmarshal(rawManifest, &t.manifest); err != nil {
 		return nil, err
@@ -151,7 +140,7 @@ func NewTerrain(m contracts.WorldManifest, data contracts.TerrainData, catalog c
 	return t, nil
 }
 
-func (t *Terrain) indexWater(ponds []contracts.TerrainPond) error {
+func (t *Bundle) indexWater(ponds []contracts.TerrainPond) error {
 	for _, p := range ponds {
 		if _, dup := t.ponds[p.ID]; dup {
 			return fmt.Errorf("world: duplicate pond ID %s", p.ID)
@@ -186,7 +175,7 @@ func (t *Terrain) indexWater(ponds []contracts.TerrainPond) error {
 	return nil
 }
 
-func (t *Terrain) indexCrossings(ramps []contracts.TerrainRamp, bridges []contracts.TerrainBridge) error {
+func (t *Bundle) indexCrossings(ramps []contracts.TerrainRamp, bridges []contracts.TerrainBridge) error {
 	for _, r := range ramps {
 		d := directionOf(r.Dir)
 		lo := contracts.GridCoord{X: r.X, Z: r.Z}
@@ -227,7 +216,7 @@ func (t *Terrain) indexCrossings(ramps []contracts.TerrainRamp, bridges []contra
 	return nil
 }
 
-func (t *Terrain) indexEdges() {
+func (t *Bundle) indexEdges() {
 	for i, cell := range t.cells {
 		if !t.walkable(cell) {
 			continue
@@ -258,33 +247,26 @@ func (c terrainCell) walkLevel() int8 {
 	return c.height
 }
 
-func (t *Terrain) dry(c terrainCell) bool { return !c.water && t.meters(c.height) >= t.sea }
-func (t *Terrain) walkable(c terrainCell) bool {
+func (t *Bundle) dry(c terrainCell) bool { return !c.water && t.meters(c.height) >= t.sea }
+func (t *Bundle) walkable(c terrainCell) bool {
 	return !c.blocked && (c.deck != noDirection || t.dry(c))
 }
-func (t *Terrain) meters(steps int8) float64 {
+func (t *Bundle) meters(steps int8) float64 {
 	return t.manifest.Spatial.Origin.Y + float64(steps)*t.manifest.Spatial.HeightStepMeters
 }
-func (t *Terrain) index(c contracts.GridCoord) int {
+func (t *Bundle) index(c contracts.GridCoord) int {
 	return int(c.Z*t.manifest.Spatial.GridWidth + c.X)
 }
-func (t *Terrain) coord(i int) contracts.GridCoord {
+func (t *Bundle) coord(i int) contracts.GridCoord {
 	w := int(t.manifest.Spatial.GridWidth)
 	return contracts.GridCoord{X: int64(i % w), Z: int64(i / w)}
 }
-func (t *Terrain) inside(c contracts.GridCoord) bool {
+func (t *Bundle) inside(c contracts.GridCoord) bool {
 	return c.X >= 0 && c.Z >= 0 && c.X < t.manifest.Spatial.GridWidth && c.Z < t.manifest.Spatial.GridDepth
 }
 
-// BundleID returns the content identity used by terrain-backed checkpoints.
-func (t *Terrain) BundleID() string { return t.bundleID }
-
-func (t *Terrain) matchesManifest(m contracts.WorldManifest) bool {
-	return reflect.DeepEqual(t.manifest, m)
-}
-
 // CellAt converts world metres to a half-open grid cell.
-func (t *Terrain) CellAt(x, z float64) (contracts.GridCoord, bool) {
+func (t *Bundle) CellAt(x, z float64) (contracts.GridCoord, bool) {
 	s := t.manifest.Spatial
 	gx, gz := (x-s.Origin.X)/s.CellSizeMeters, (z-s.Origin.Z)/s.CellSizeMeters
 	if !(gx >= 0 && gx < float64(s.GridWidth) && gz >= 0 && gz < float64(s.GridDepth)) {
@@ -294,7 +276,7 @@ func (t *Terrain) CellAt(x, z float64) (contracts.GridCoord, bool) {
 }
 
 // GroundHeight samples bare terrain in metres, including its four stair treads.
-func (t *Terrain) GroundHeight(x, z float64) (float64, bool) {
+func (t *Bundle) GroundHeight(x, z float64) (float64, bool) {
 	c, ok := t.CellAt(x, z)
 	if !ok {
 		return 0, false

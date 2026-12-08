@@ -39,7 +39,7 @@ type Runtime struct {
 
 	mu        sync.Mutex
 	state     *world.State
-	terrain   *world.Terrain
+	bundle    *world.Bundle
 	revision  contracts.Revision
 	paused    bool
 	running   bool
@@ -60,11 +60,14 @@ func New(cfg Config, data WorldData, systems []world.System, events EventLog) (*
 	if cfg.Logger == nil {
 		cfg.Logger = slog.Default()
 	}
-	s, err := world.NewStateWithTerrain(data.Manifest, data.Entities, data.Terrain)
+	if data.Bundle == nil || !data.Bundle.MatchesManifest(data.Manifest) {
+		return nil, errors.New("runtime: bundle and world manifest differ")
+	}
+	s, err := world.NewState(data.Bundle, data.Entities)
 	if err != nil {
 		return nil, err
 	}
-	r := &Runtime{cfg: cfg, manifest: data.Manifest, systems: withMovement(systems), events: events, epoch: NewEpoch(), state: s, terrain: data.Terrain,
+	r := &Runtime{cfg: cfg, manifest: data.Manifest, systems: withMovement(systems), events: events, epoch: NewEpoch(), state: s, bundle: data.Bundle,
 		cognition: contracts.CognitionStateDisabled}
 	r.env = r.baselineEnvironment()
 	return r, nil
@@ -154,14 +157,7 @@ func (r *Runtime) change(ctx context.Context, apply func(*world.State) []world.E
 	}
 	next := r.state
 	if _, infallible := r.events.(*MemoryEventLog); !infallible {
-		checkpoint, err := r.state.MarshalCheckpoint()
-		if err != nil {
-			return err
-		}
-		next, err = world.RestoreCheckpointWithTerrain(checkpoint, r.terrain)
-		if err != nil {
-			return err
-		}
+		next = r.state.Clone()
 	}
 	if err := r.commit(ctx, next, apply(next)); err != nil {
 		return err

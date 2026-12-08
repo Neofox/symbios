@@ -101,7 +101,7 @@ func TestTerrainRejectsInvalidInputs(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			m, d, cat := flatInputs()
 			tc.mutate(&d)
-			if _, err := NewTerrain(m, d, cat, testBundleID); err == nil {
+			if _, err := newTerrainIndex(m, d, cat, testBundleID); err == nil {
 				t.Fatal("invalid terrain accepted")
 			}
 		})
@@ -111,24 +111,24 @@ func TestTerrainRejectsInvalidInputs(t *testing.T) {
 func TestTerrainCatalogAndBinding(t *testing.T) {
 	m, d, cat := flatInputs()
 	m.Spatial.VoxelSizeMeters, cat.VoxelSizeMeters = 0.2, 0.2
-	if _, err := NewTerrain(m, d, cat, testBundleID); err != nil {
+	if _, err := newTerrainIndex(m, d, cat, testBundleID); err != nil {
 		t.Fatalf("five voxels per metre: %v", err)
 	}
-	if _, err := NewTerrain(m, d, cat, "invalid"); err == nil {
+	if _, err := newTerrainIndex(m, d, cat, "invalid"); err == nil {
 		t.Fatal("missing bundle identity accepted")
 	}
 	cat.VoxelSizeMeters *= 2
-	if _, err := NewTerrain(m, d, cat, testBundleID); err == nil {
+	if _, err := newTerrainIndex(m, d, cat, testBundleID); err == nil {
 		t.Fatal("catalog voxel size mismatch accepted")
 	}
 	cat.VoxelSizeMeters = m.Spatial.VoxelSizeMeters
 	cat.ManifestVersion = "2.0.0"
-	if _, err := NewTerrain(m, d, cat, testBundleID); err == nil {
+	if _, err := newTerrainIndex(m, d, cat, testBundleID); err == nil {
 		t.Fatal("catalog version mismatch accepted")
 	}
 	cat.ManifestVersion = m.AssetManifestVersion
 	cat.Assets = append(cat.Assets, cat.Assets[0])
-	if _, err := NewTerrain(m, d, cat, testBundleID); err == nil {
+	if _, err := newTerrainIndex(m, d, cat, testBundleID); err == nil {
 		t.Fatal("duplicate catalog ID accepted")
 	}
 	cat.Assets = cat.Assets[:1]
@@ -136,10 +136,6 @@ func TestTerrainCatalogAndBinding(t *testing.T) {
 	d.Ponds = []contracts.TerrainPond{{ID: "pond", LevelMeters: 0.9, Cells: []int64{12}}}
 	d.Bridges = []contracts.TerrainBridge{{X: 2, Z: 2, Dir: "n", Length: 1, Deck: 2}}
 	s, nav := buildNavigation(t, m, d, cat, nil)
-	m.Name = "different manifest"
-	if _, err := NewStateWithTerrain(m, nil, nav.terrain); err == nil {
-		t.Fatal("mismatched manifest accepted")
-	}
 	d.Heights[0] = 39
 	d.Ponds[0].Cells[0] = 1
 	cat.Assets[0].Footprint.Depth = 99
@@ -198,7 +194,7 @@ func TestWaterAtOpenGridBoundary(t *testing.T) {
 	d.SeaLevelMeters = -3
 	d.Heights[0] = -6
 	d.Ponds = []contracts.TerrainPond{{ID: "edge", LevelMeters: 0.5, Cells: []int64{0}}}
-	if _, err := NewTerrain(m, d, cat, testBundleID); err != nil {
+	if _, err := newTerrainIndex(m, d, cat, testBundleID); err != nil {
 		t.Fatalf("boundary pond with dry banks inside the grid: %v", err)
 	}
 }

@@ -154,7 +154,7 @@ func run(log *slog.Logger) error {
 			errc <- err
 		}
 	}()
-	log.Info("runtime: listening", "addr", cfg.addr, "world", rt.WorldID(), "epoch", rt.Epoch(), "terrainBundle", data.Terrain.BundleID(), "admin", cfg.adminToken != "")
+	log.Info("runtime: listening", "addr", cfg.addr, "world", rt.WorldID(), "epoch", rt.Epoch(), "terrainBundle", data.Bundle.ID(), "admin", cfg.adminToken != "")
 
 	select {
 	case <-ctx.Done():
