@@ -80,6 +80,8 @@ uniform vec3 uKeyColor;
 uniform float uKeyI;
 uniform vec3 uHemiSky;
 uniform float uHemiI;
+uniform vec3 uAmbient;
+uniform float uAmbientI;
 uniform float uNight;
 varying vec3 vWorld;
 #include <common>
@@ -113,7 +115,7 @@ void main() {
   float foam2 = step(abs(depth - 0.16 - 0.05 * sin(uTime * 0.8 + qf.x * 0.7)), 0.012 + n * 0.01);
   // Lighting: hemisphere + key, as the matte voxels get.
   float ndl = max(uKeyDir.y, 0.0);
-  vec3 light = uHemiSky * uHemiI * 0.55 + uKeyColor * uKeyI * ndl * 0.42;
+  vec3 light = uHemiSky * uHemiI * 0.55 + uAmbient * uAmbientI * 0.55 + uKeyColor * uKeyI * ndl * 0.42;
   vec3 c = col * light;
   c = mix(c, uFoam * light * 1.15, max(foam, foam2 * 0.6));
   // A single glancing crest travels away from the mouth on this water level.
@@ -208,6 +210,8 @@ function waterMaterial(t: TerrainData, tex: DataTexture, level: number, isSea: b
       uKeyI: { value: 2.5 },
       uHemiSky: { value: new Color(1, 1, 1) },
       uHemiI: { value: 1 },
+      uAmbient: { value: new Color(0, 0, 0) },
+      uAmbientI: { value: 0 },
       uNight: sceneUniforms.uNight,
     },
     vertexShader: WATER_VERT,
@@ -278,6 +282,8 @@ export function createWater(t: TerrainData): WaterRig {
         m.uniforms.uKeyI!.value = l.keyIntensity;
         (m.uniforms.uHemiSky!.value as Color).setRGB(...l.hemiSky, SRGBColorSpace);
         m.uniforms.uHemiI!.value = l.hemiIntensity;
+        (m.uniforms.uAmbient!.value as Color).setRGB(...l.ambientColor, SRGBColorSpace);
+        m.uniforms.uAmbientI!.value = l.ambientIntensity;
       }
       (skyMat.uniforms.uZenith!.value as Color).setRGB(...l.skyZenith, SRGBColorSpace);
       (skyMat.uniforms.uHorizon!.value as Color).setRGB(...l.skyHorizon, SRGBColorSpace);
@@ -457,6 +463,8 @@ uniform vec3 uKeyColor;
 uniform float uKeyI;
 uniform vec3 uHemiSky;
 uniform float uHemiI;
+uniform vec3 uAmbient;
+uniform float uAmbientI;
 varying vec3 vWorld;
 varying float vKind;
 varying float vTop;
@@ -471,7 +479,7 @@ float hash2(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453)
 
 void main() {
   #include <logdepthbuf_fragment>
-  vec3 light = uHemiSky * uHemiI * 0.6 + uKeyColor * uKeyI * max(uKeyDir.y, 0.0) * 0.4;
+  vec3 light = uHemiSky * uHemiI * 0.6 + uAmbient * uAmbientI * 0.6 + uKeyColor * uKeyI * max(uKeyDir.y, 0.0) * 0.4;
   // Everything on the 1/16 m voxel grid, so the water reads as voxels too.
   float u = floor(vU * 16.0);
   vec3 c;
@@ -512,6 +520,8 @@ function fallsMaterial(): ShaderMaterial {
       uKeyI: { value: 2.5 },
       uHemiSky: { value: new Color(1, 1, 1) },
       uHemiI: { value: 1 },
+      uAmbient: { value: new Color(0, 0, 0) },
+      uAmbientI: { value: 0 },
     },
     vertexShader: FALLS_VERT,
     fragmentShader: FALLS_FRAG,

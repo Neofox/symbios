@@ -11,6 +11,7 @@
 //
 // tools/preview-asset.ts screenshots this page from the command line.
 import {
+  AmbientLight,
   BufferGeometry,
   Box3,
   BoxGeometry,
@@ -159,6 +160,9 @@ async function main(): Promise<void> {
   hemi.color.setRGB(...l.hemiSky, SRGBColorSpace);
   hemi.groundColor.setRGB(...l.hemiGround, SRGBColorSpace);
   hemi.intensity = l.hemiIntensity;
+  const ambient = new AmbientLight();
+  ambient.color.setRGB(...l.ambientColor, SRGBColorSpace);
+  ambient.intensity = l.ambientIntensity;
   const key = new DirectionalLight();
   key.color.setRGB(...l.keyColor, SRGBColorSpace);
   key.intensity = l.keyIntensity;
@@ -167,7 +171,7 @@ async function main(): Promise<void> {
   key.shadow.bias = -0.0004;
   // A soft fill from the opposite side, so the back view still shows colour (preview only).
   const fill = new DirectionalLight(0xffffff, l.keyIntensity * 0.35);
-  scene.add(hemi, key, key.target, fill);
+  scene.add(hemi, ambient, key, key.target, fill);
 
   const compiled = await Promise.all(ids.map(compile));
   const creature = showScale ? await compile("creature.prototype").catch(() => undefined) : undefined;

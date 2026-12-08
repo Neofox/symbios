@@ -1,6 +1,7 @@
 import { parse } from "@symbios/contracts";
 import islandManifest from "../../../../../worlds/island/manifest.json" with { type: "json" };
 import {
+  AmbientLight,
   Color,
   DirectionalLight,
   FogExp2,
@@ -74,6 +75,7 @@ export class IslandScene {
   readonly metrics: RenderMetrics;
   readonly key = new DirectionalLight(0xffffff, 2.5);
   readonly hemi = new HemisphereLight(0xffffff, 0x444444, 1);
+  readonly ambient = new AmbientLight(0xffffff, 0);
   /**
    * Shadowless sky bounce from the side away from the sun. Without it, walls
    * turned from the key get hemisphere light only and read as black slits
@@ -143,7 +145,7 @@ export class IslandScene {
     this.key.shadow.camera.updateProjectionMatrix();
     // The shadow pass also sees the coarse terrain (terrain-lod.ts).
     this.key.shadow.camera.layers.enable(SHADOW_LAYER);
-    this.scene.add(this.key, this.key.target, this.hemi);
+    this.scene.add(this.key, this.key.target, this.hemi, this.ambient);
     this.scene.fog = new FogExp2(0xcfe6f5, 0.0);
     this.scene.background = this.#background;
     this.scene.add(this.static, this.entities.group);
@@ -327,6 +329,8 @@ export class IslandScene {
     this.hemi.color.setRGB(...l.hemiSky, SRGBColorSpace);
     this.hemi.groundColor.setRGB(...l.hemiGround, SRGBColorSpace);
     this.hemi.intensity = l.hemiIntensity;
+    this.ambient.color.setRGB(...l.ambientColor, SRGBColorSpace);
+    this.ambient.intensity = l.ambientIntensity;
     (this.scene.fog as FogExp2).color.setRGB(...l.fog, SRGBColorSpace);
     this.#background.setRGB(...l.fog, SRGBColorSpace);
     this.renderer.toneMappingExposure = l.exposure;
