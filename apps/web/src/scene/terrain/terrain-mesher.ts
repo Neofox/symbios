@@ -179,6 +179,7 @@ export function coarseColors(base: TerrainColors, palette: Palette, deepVox = -1
   const snap = (v: number) => v - (((v % TILES_PER_CELL) + TILES_PER_CELL) % TILES_PER_CELL);
   const deep = palette.index("sand.dark");
   const pathMid = palette.index("path.mid");
+  const furrows = palette.index("soil.tilled_dark");
   return {
     top(f, tx, tz, t) {
       const x = snap(tx);
@@ -186,6 +187,8 @@ export function coarseColors(base: TerrainColors, palette: Palette, deepVox = -1
       if (topAt(f, x, z) <= deepVox) return deep;
       // A path's dark edge is under a pixel this far out; its corner tile would paint the whole block dark.
       if (surfAt(f, x, z) === "path") return pathMid;
+      // Furrow ridges and wet troughs alternate per tile: the anchor tile is always a ridge, so use their mean.
+      if (surfAt(f, x, z) === "tilled") return furrows;
       const ax = x - x % (2 * TILES_PER_CELL);
       const az = z - z % (2 * TILES_PER_CELL);
       return surfAt(f, ax, az) === surfAt(f, x, z) ? base.top(f, ax, az, t) : base.top(f, x, z, t);

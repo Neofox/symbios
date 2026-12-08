@@ -591,6 +591,24 @@ describe("terrain mesher", () => {
     expect(dark / total).toBeLessThan(0.05);
   });
 
+  it("keeps the garden's far-view brightness at the mean of its furrows", () => {
+    const coarse = coarseColors(colors, islandPalette);
+    const lum = (i: number) => {
+      const [r, g, b] = islandPalette.get(i).linear;
+      return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+    };
+    let fine = 0;
+    let far = 0;
+    const tiles = topTiles("tilled");
+    for (const [x, z] of tiles) {
+      fine += lum(colorAt(x, z));
+      far += lum(coarse.top(field, x, z, t));
+    }
+    expect(tiles.length).toBeGreaterThan(100);
+    expect(far / fine).toBeGreaterThan(0.85);
+    expect(far / fine).toBeLessThan(1.15);
+  });
+
   it("meshes the island in merged chunks well under one quad per cell face", () => {
     const chunks = meshTerrain(t, 32);
     let tris = 0;
@@ -613,7 +631,7 @@ describe("terrain mesher", () => {
     }
     // Calm ground merges well at both levels (look pass: fine 394,614 -> 210,812, coarse 85,440 -> 66,406).
     expect(fine).toBeLessThan(250_000);
-    expect(coarse).toBeLessThan(120_000);
+    expect(coarse).toBeLessThan(80_000);
     expect(coarse * 3).toBeLessThan(fine);
   });
 });
