@@ -1,6 +1,6 @@
 # ADR 0011: Shared island terrain and obstacle rules
 
-**Accepted 2026-12-07.** Foundation, the 3D lead and Wave 1A agreed on the input and rules below. Waves 1B and 1D reviewed the startup and restore boundary. This is the specification for the first Go navigation slice. The current viewer plays recorded or scripted movement.
+**Accepted 2026-12-07.** Partly superseded by [ADR 0012](0012-block-world.md) (heightfield, walking, placement and terrain format). Foundation, the 3D lead and Wave 1A agreed on the input and rules below. Waves 1B and 1D reviewed the startup and restore boundary. This is the specification for the first Go navigation slice. The current viewer plays recorded or scripted movement.
 
 ## One island input
 

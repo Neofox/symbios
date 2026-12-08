@@ -1,6 +1,6 @@
 # ADR 0003: Coordinates, units, time, IDs and the voxel grid
 
-**Status:** Accepted for protocol 1.0.0 at the Wave 0 review.
+**Status:** Accepted for protocol 1.0.0 at the Wave 0 review. Partly superseded by [ADR 0012](0012-block-world.md) (the 1 m cell and the terrain heightfield; water units).
 
 ## Decision
 

@@ -5,7 +5,10 @@ package contracts
 // BlockWorld: Response of GET /v1/worlds/{worldId}/blocks: the block volume as
 // run-encoded chunks, water bodies and static props (ADR 0012). Chunks are
 // ascending by index and unique. A full download may omit a chunk only when it
-// is all air, dry and at revision 0.
+// is all air, dry and at revision 0. A partial download (?chunks=) lists
+// exactly the requested chunks, ascending, each present even if it is all air;
+// volume, materials, water, props, scatterSeed and fingerprint are always the
+// whole world's, so a client merges the chunks and then verifies.
 type BlockWorld struct {
 	// Format: Download format. Always 1.
 	Format  int64   `json:"format"`
@@ -35,7 +38,9 @@ func (BlockWorld) SchemaName() string { return "BlockWorld" }
 type BlockChunk struct {
 	// I: Chunk index cx + (sizeX/chunkSize)*(cz + (sizeZ/chunkSize)*cy). Its range
 	// against the volume is checked by the codec.
-	I           int64       `json:"i"`
+	I int64 `json:"i"`
+	// Revision: Event cursor of the last event that changed this chunk. 0 in a
+	// starting world.
 	Revision    EventCursor `json:"revision"`
 	Fingerprint string      `json:"fingerprint"`
 	Data        string      `json:"data"`

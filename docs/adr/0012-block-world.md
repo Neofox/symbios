@@ -13,7 +13,7 @@ The island was a heightfield with prefab objects on a 1 m grid. Creatures must b
 - Blocks are 0.5 m cubes. The volume is 512 × 80 × 512 blocks from origin (−128, −8, −128) m. `by` 0 is bedrock. World y = −8 + 0.5·by.
 - Chunks are 16³ blocks, giving 32 × 5 × 32 = 5,120 chunks. The chunk edge is fixed at 16: the schema's `chunkSize` allows only 16, and `ValidateRules` requires it.
 - The cell index in a chunk is `x + 16·(z + 16·y)`. The chunk index is `cx + 32·(cz + 32·cy)`. Both put x fastest, then z, then y.
-- A full download may omit a chunk only when it is all air, dry and at revision 0. A reader reconstructs an omitted chunk as all air, dry, revision 0, with the all-air dry fingerprint.
+- A full download may omit a chunk only when it is all air, dry and at revision 0. A chunk's `revision` is the event cursor of the last event that changed the chunk, and 0 in a starting world. A reader reconstructs an omitted chunk as all air, dry, revision 0, with the all-air dry fingerprint.
 
 **Partial download.** A `?chunks=` response lists exactly the requested chunks, ascending, each one present even if it is all air. `volume`, `materials`, `water`, `props`, `scatterSeed` and `fingerprint` are always the whole world's, so a client merges the chunks into its store and then verifies.
 
@@ -79,7 +79,9 @@ The bodies are flat surfaces at a level, with falls between them, as in the voxe
 
 ### Water units
 
-`levelMm` is world y in millimetres (the sea is at 375). `levelMm` and `volumeLiters` are integers, so hashing and the simulation are exact. One block holds 125 L. The sea is an infinite body at 375 mm. This is a stated exception to ADR 0003's metres.
+`levelMm` is world y in millimetres (the sea is at 375). `levelMm` and `volumeLiters` are integers, so hashing and the simulation are exact. One block holds 125 L.
+
+A starting world's pool volume is `round(Σ over the region's cells of (min(levelMm, cellTopMm) − cellBottomMm) / 4)` litres, where `cellBottomMm` and `cellTopMm` are the cell's bottom and top in world millimetres, rounded once per body, half up. (A full 500 mm cell gives 125 L.) Validators do not check it: `volumeLiters` is whatever the export wrote, and plan 5 may make it authoritative. The sea is an infinite body at 375 mm. This is a stated exception to ADR 0003's metres.
 
 ### Decoding
 
@@ -111,7 +113,7 @@ Run encoding, for chunk data and wet strings:
 
 ### One island input
 
-ADR 0011's principle carries forward. The 3D pipeline authors the export, Go loads that exact file, and nobody regenerates it. ADR 0011's bundle identity and digest also carry forward, and the starting world export joins the bundle. Its content hash is part of the identity.
+ADR 0011's principle carries forward. The 3D pipeline authors the export, Go loads that exact file, and nobody regenerates it. ADR 0011's bundle identity and digest also carry forward, and the starting world export joins the bundle. Its content hash is part of the identity: SHA-256 over the export's uncompressed JSON bytes. The gzip bytes are not hashed or compared, because they depend on the deflate implementation.
 
 ### Grid
 
@@ -119,7 +121,7 @@ The navigation and placement grid becomes the 0.5 m block grid in plan 2. Until 
 
 ### Change policy
 
-Contracts are changed in place in `contracts/v1`, removals included, while the project is pre-release. Each change bumps `contracts/v1/VERSION`: minor when additive, major when it removes or tightens. There is no `v2/` directory and no migration of stored data. `contracts/README.md` carries the rule.
+Contracts are changed in place in `contracts/v1`, removals included, while the project is pre-release. Each change bumps `contracts/v1/VERSION`. Pre-release peers require an exact version match, so the bump is a label: minor when a change only adds surface (a new required field for a new feature counts), major when it removes or changes existing surface. There is no `v2/` directory and no migration of stored data. `contracts/README.md` carries the rule.
 
 ## Consequences
 
@@ -137,4 +139,5 @@ Contracts are changed in place in `contracts/v1`, removals included, while the p
 
 ## Open
 
-None.
+- How `blocks_changed` and `water_changed` carry chunk and body updates (full chunk, run delta or cell list; whether a body update carries its fall list) is decided in plans 4 and 5.
+- Whether pool volume becomes authoritative and checked by validators (plan 5).

@@ -6,6 +6,8 @@ Foundation and the 3D lead froze **`1.0.0`** at the Wave 0 review on 2026-12-07.
 
 The installed island terrain has its own disk format, [terrain version 3](terrain/v3/terrain-data.schema.json). The same generator produces its Go and TypeScript bindings. Its schema ID and file version are independent of the wire protocol. The asset pipeline, renderer and Go loader all validate the same terrain export.
 
+The block codec's shared Go/TypeScript test vectors are [`tests/contracts/testdata/block-vectors.json`](../tests/contracts/testdata/block-vectors.json), written by [`make-block-vectors.mjs`](../tests/contracts/testdata/make-block-vectors.mjs) from the byte layouts in ADR 0012. The same generator writes `fixtures/valid/BlockWorld/tiny.json` and the invalid BlockWorld fixtures, and `make check-gen` runs it with `--check`.
+
 ## Layout
 
 | Path | Content |
@@ -46,7 +48,7 @@ These rules keep the bindings simple, the validators equivalent across languages
 See ADR 0003 for the rationale.
 
 - **Units:** distance in meters; angles in radians; time in integer milliseconds (`UnixMillis`, `SimMillis`, `DurationMillis`); money in integer microdollars. Water levels and volumes are the exception: integer millimetres and litres ([ADR 0012](../docs/adr/0012-block-world.md)).
-- **IDs** are prefixed lowercase strings: `wld_ ent_ cmd_ req_ rsv_ gol_ mem_ jrn_ dev_ cap_ ep_`. Sensor IDs are unprefixed keys that are unique within one device. Item, recipe and asset types are dotted slugs (`food.berry`).
+- **IDs** are prefixed lowercase strings: `wld_ ent_ cmd_ req_ rsv_ gol_ mem_ jrn_ dev_ cap_ ep_ wb_`. Sensor IDs are unprefixed keys that are unique within one device. Item, recipe and asset types are dotted slugs (`food.berry`).
 - **Coordinates:** right-handed, +Y up, +X east, −Z north. Yaw 0 faces +Z.
 
 ## Compatibility policy
@@ -56,7 +58,7 @@ See ADR 0003 for the rationale.
 - Contract changes follow semver, with one pre-release rule ([ADR 0012](../docs/adr/0012-block-world.md)):
   - additive changes need a minor bump and must reach every reader before any writer sends the new field;
   - removals, renames and tightening need a major bump;
-  - while the project is pre-release, every change, removals included, is made in place in `contracts/v1`. Each one bumps `VERSION` (minor when additive, major when it removes or tightens). There is no `v2/` directory and no migration of stored data.
+  - while the project is pre-release, every change, removals included, is made in place in `contracts/v1`. Peers require an exact version match, so the bump is a label: minor when a change only adds surface (a new required field for a new feature counts), major when it removes or changes existing surface. There is no `v2/` directory and no migration of stored data.
 - Deploy the runtime, mind and observer from the same release. The observer checks both the stream handshake and the protocol version in each HTTP or stream snapshot. An open pre-release viewer must be reloaded when its runtime upgrades.
 - Durable events, checkpoints and ledger records must identify their stored format. Format 1 restores a terrain-free state. Terrain-backed checkpoints identify their installed terrain bundle. They use format 2 when there are no active walks, format 3 for active walks, or format 4 when active walks coexist with unscheduled movement commands in the command book. World events currently live in memory. Wave 1B owns durable world history and its upgrade path. See [ADR 0004](../docs/adr/0004-action-lifecycle-and-determinism.md).
 

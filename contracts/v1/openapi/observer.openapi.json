@@ -284,7 +284,7 @@
             "name": "chunks",
             "in": "query",
             "required": false,
-            "description": "Comma-separated chunk indices to return. Absent means every chunk.",
+            "description": "Comma-separated chunk indices to return. Absent means every chunk. A partial response lists exactly the requested chunks, ascending, each present even if it is all air; volume, materials, water, props, scatterSeed and fingerprint are always the whole world's.",
             "schema": {
               "type": "string",
               "pattern": "^[0-9]+(,[0-9]+){0,511}$"

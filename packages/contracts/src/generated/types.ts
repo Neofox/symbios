@@ -296,7 +296,10 @@ export interface AssetDefinition {
 /**
  * Response of GET /v1/worlds/{worldId}/blocks: the block volume as run-encoded chunks, water
  * bodies and static props (ADR 0012). Chunks are ascending by index and unique. A full
- * download may omit a chunk only when it is all air, dry and at revision 0.
+ * download may omit a chunk only when it is all air, dry and at revision 0. A partial
+ * download (?chunks=) lists exactly the requested chunks, ascending, each present even if it
+ * is all air; volume, materials, water, props, scatterSeed and fingerprint are always the
+ * whole world's, so a client merges the chunks and then verifies.
  */
 export interface BlockWorld {
   /** Download format. Always 1. */
@@ -327,6 +330,7 @@ export interface BlockChunk {
    * volume is checked by the codec.
    */
   i: number;
+  /** Event cursor of the last event that changed this chunk. 0 in a starting world. */
   revision: EventCursor;
   fingerprint: string;
   data: string;

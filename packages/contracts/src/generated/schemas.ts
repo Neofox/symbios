@@ -917,7 +917,7 @@ export const schemaDocuments: Readonly<Record<string, object>> = {
     "$schema": "https://json-schema.org/draft/2020-12/schema",
     "$id": "https://symbios.invalid/contracts/v1/block-world.schema.json",
     "title": "BlockWorld",
-    "description": "Response of GET /v1/worlds/{worldId}/blocks: the block volume as run-encoded chunks, water bodies and static props (ADR 0012). Chunks are ascending by index and unique. A full download may omit a chunk only when it is all air, dry and at revision 0.",
+    "description": "Response of GET /v1/worlds/{worldId}/blocks: the block volume as run-encoded chunks, water bodies and static props (ADR 0012). Chunks are ascending by index and unique. A full download may omit a chunk only when it is all air, dry and at revision 0. A partial download (?chunks=) lists exactly the requested chunks, ascending, each present even if it is all air; volume, materials, water, props, scatterSeed and fingerprint are always the whole world's, so a client merges the chunks and then verifies.",
     "type": "object",
     "additionalProperties": false,
     "required": [
@@ -1014,7 +1014,8 @@ export const schemaDocuments: Readonly<Record<string, object>> = {
             "description": "Chunk index cx + (sizeX/chunkSize)*(cz + (sizeZ/chunkSize)*cy). Its range against the volume is checked by the codec."
           },
           "revision": {
-            "$ref": "common.schema.json#/$defs/EventCursor"
+            "$ref": "common.schema.json#/$defs/EventCursor",
+            "description": "Event cursor of the last event that changed this chunk. 0 in a starting world."
           },
           "fingerprint": {
             "type": "string",
