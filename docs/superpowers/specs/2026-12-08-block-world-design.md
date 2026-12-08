@@ -2,6 +2,23 @@
 
 **Status:** design, 2026-12-08. Decided with Jérôme in conversation. Written by the 3D lead for every owner it touches (foundation, 1A, 1B, 1C, 1D, 3D). Nothing here is implemented yet.
 
+## Amendment, 2026-12-08 (Jérôme)
+
+These decisions override the rest of this document where they conflict.
+
+- **The whole design is built now, as the project's base.** One executor builds every owner's part: fresh agents per task, reviewed per task. The per-owner phases of §12 are replaced by [the roadmap](../plans/2026-12-08-block-world-roadmap.md). The ownership table in `AGENTS.md` is suspended for this work.
+- **No legacy.** The heightfield is deleted as soon as its last consumer has moved, not kept behind a flag. That covers `TerrainData`, the terrain v3 contract, the Go terrain navigation, the heightfield mesher and the 1 m grid. The roadmap names the plan that deletes each piece.
+- **Contracts change in place in `contracts/v1`, removals included.** Each plan bumps the version. There is no `v2/` directory and no migration of stored data. ADR 0012 records the policy.
+- **The voxel study is applied, and checked.** The roadmap maps each study rule to the plan that applies it and the test or capture that proves it. Every agent brief carries the study's notice rules: nothing from its `source/`, `models/` or `reference/` folders enters the repository, and the reference game is never named.
+- **Settled by the foundation calls in ADR 0012 (plan 1).** They replace the matching open points above.
+  - A dense `Uint16Array` volume is 42 MB, not 21 MB (§10). Stores keep a uniform chunk as one value.
+  - Chunks within the volume use the same order as cells within a chunk: x fastest, then z, then y.
+  - A chunk's blocks travel as base64 of little-endian `uint16` pairs `(material, run length)`. Wet cells use the same encoding.
+  - Water levels are integer millimetres and volumes integer litres (one block holds 125 L). Hashes and the simulation stay exact.
+  - The fingerprint bytes are fixed in ADR 0012 and covered by test vectors that Go and TypeScript share.
+  - Material indices are positions in the world manifest's material table. The table is append-only.
+  - Two ground materials are added, `autumn_floor` and `pond_bed`, so the converted island keeps its autumn wood and pond beds.
+
 **Art and technical reference:** the voxel-look study at `~/Documents/deepseek-harness/default-workspace/voxel-look-reference`. It covers `BRIEF.md`, `analysis/style-guide.md`, `analysis/lighting.json`, the brush and prototype entries in `source/INDEX.csv`, and Jérôme's notes on the reference game's geometry, water and lighting. Jérôme asked that the study inspire this design "A LOT". Its rules apply wherever this document is silent. The study is visual and technical reference only: its models, textures and names are never shipped (`NOTICE.md`).
 
 ## Why

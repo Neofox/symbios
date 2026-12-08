@@ -1,0 +1,43 @@
+# Block world roadmap
+
+**Spec:** `docs/superpowers/specs/2026-12-08-block-world-design.md`, including its 2026-12-08 amendment.
+
+**How it runs.**
+- There are eight plans, run in order. Each one is written when the previous one has merged, so it builds on the real interfaces rather than guessed ones.
+- Each plan runs with superpowers:subagent-driven-development: a fresh implementer and a fresh reviewer per task, then a whole-branch review.
+- Agents never run on Fable.
+- Every plan ends with `make test` and `make smoke` green. Plans that touch the store also run `make db-test` against a local Postgres.
+
+## The plans
+
+| # | Plan | Builds | Contract slice | Deletes | Gate |
+| - | - | - | - | - | - |
+| 1 | **Foundation** | Repo rules, ADR 0012, architecture §5. Block rules in the world manifest. The `BlockWorld` download schema. A shared codec and fingerprints in Go (`internal/blocks`) and TypeScript (`@symbios/contracts`), with test vectors. The island conversion and its export, `assets/runtime/world/island.blocks.json.gz`. | `WorldManifest.blocks`, `BlockWorld`, the `/blocks` path in the OpenAPI spec; 1.1.0 | — | Go loads the TypeScript export, validates it, and recomputes every chunk fingerprint and the world fingerprint to the same values. |
+| 2 | **Go world on blocks** | Chunks in `State` (copy-on-write, fingerprints, revisions), loaded from the export at tick 0. Block navigation (standable cells, one-block steps, 4 blocks of headroom, wading at most one block deep). The 0.5 m placement grid, with footprints and anchors in blocks. A state hash over chunk fingerprints. Chunk-diff checkpoints with water and wetness. `GET /blocks` (with `?chunks=`), plus the `blocks` summary in snapshots and heartbeats. Fixtures and the seed world regenerated. | `blocks` summary required in snapshots and heartbeats; spatial rules in blocks; 2.0.0 | Go terrain, navigation and loader; the 1 m grid | Determinism and checkpoint continuity tests. The smoke walk on blocks. `/blocks` agrees with the export. |
+| 3 | **Viewer on blocks** | Download into a chunk-sparse store. Event application, fingerprint checks and drift re-download. The greedy chunk mesher (AO, grass lip, two levels) in 32 m render regions. Ground looks from the study. One `Ground` for every consumer. Static water surfaces from the bodies. | (only consumes) | The heightfield mesher, `TerrainData`, `contracts/terrain/v3`, `terrain/island.json`, and the day-stream's height sampling | Captures at island, home, cabin and creature; whole-island GPU time no worse than before. **Jérôme approves the look.** |
+| 4 | **Digging and building** | `dig` and `build_block` (validation, every refusal reason, inventory, recipes for building materials). `blocks_changed` emitted under ADR 0005's ordering rule. Nearby materials in `Observation`. The mind's prompts and rule-based fallback, with mocked tests. The viewer shows an edit within two frames. | action kinds, reason codes, `blocks_changed`, `Observation` additions; 2.1.0 | — | The mocked mind digs and then builds, and the viewer matches the backend. Materials are conserved. |
+| 5 | **Water** | The hydrology simulation: flow at bounded rates, volume conservation, waterfall channels, merging, wetness and its decay. `water_changed`. Waterfall particles and darker wet ground in the viewer. | `water_changed`; 2.2.0 | today's waterfall sheets | Breaching the pond lowers its level and opens a waterfall. Volume is conserved. Under 2 ms per tick. |
+| 6 | **Buildings and nature** | Tiled building brushes, nine-grid edges and the roof brush (slope, gradient, maximum height). The cottage and ruins become block templates stamped into the export. Bed, table and lantern become furniture entities, the door a walk-through fixture, windows props. A ladder fixture with ladder navigation. Large rocks become stone blocks. A flora density decision. | ladder fixture, seed world; 2.3.0 | the cottage asset entity `ent_000020` | Template tests (overhang, corner posts, top plate). **Jérôme approves the look**, including whether trees move to block density (study rule 2). |
+| 7 | **Light, sky and camera** | Three sun cascades plus a far fallback (2,048 each, soft PCF). Point lamps with a budget on shadowed ones. Cloud shadows. The study's sky gradient, and quadratic fog sampled from the sky. A level-slice cutaway. | — | the fitted single shadow box (`sun-shadow.ts`), per-asset roof cutaways | Day, dusk and night captures. **Jérôme approves the look.** |
+| 8 | **Integration and acceptance** | An end-to-end test of agreement after scripted and mocked-mind edits. The drift fixture, two viewers at once, and restart into a new epoch. The smoke extension: walk to the quarry, dig, craft, build a wall, breach the pond. Performance on the M2 host. | — | anything left | Every item in the spec's Acceptance section. |
+
+There are about 60 tasks in total. Plans 1–3 are the base everything else builds on.
+
+## Voxel study → plan → proof
+
+The study lives outside the repository at `~/Documents/deepseek-harness/default-workspace/voxel-look-reference`. Each plan copies the numbers it needs into its own text. Each line below must be proven by its test or capture before that plan's gate.
+
+| Study rule (file) | Plan | Proof |
+| - | - | - |
+| Everything solid is an axis-aligned cuboid. Roofs are stepped. Ladders are separate props (`analysis/geometry-water-light.md` §1). | 3, 6 | A mesher test: every normal is axis-aligned. A roof brush test: slopes are stepped blocks. |
+| Two densities: terrain at block resolution, props and characters fine (`analysis/style-guide.md` §1 rule 2). | 3, 6 | Terrain is meshed only from blocks. The flora density is decided at plan 6's look gate. |
+| Whole-block steps, one flat colour per block top, a grass lip, stone bands every 3, no per-voxel noise (`BRIEF.md` "Trees and terrain"). | 3 | Look tests: at most 2 tones per material, strata every 3 layers, the lip on grass-type tops. |
+| Sage grass, tan dirt, cool grey stone, olive timber, muted terracotta. Ramps shift hue, not only value (`analysis/style-guide.md` §3, `analysis/palette.json`). | 3, 6 | A palette test: every building ramp's light and dark ends differ in hue. Captures. |
+| Building brushes are 2–3 colour flat tiles repeating every 3–8 blocks. Walls are 8 × 7. Roof brushes are 6 × 3 (`source/INDEX.csv`, build brushes). | 6 | A brush test: each pattern has 2–4 colours and repeats every 3–8 blocks, anchored to world coordinates. |
+| Buildings have tiling wall panels, a one-block roof overhang, corner posts and a top plate. Door, window and lantern are separate fixtures with contrasting frames. Ridge and eave lines read (`BRIEF.md` "Props and architecture"). | 6 | Template tests on the cottage. |
+| Door 4.5 blocks to the villager's 3.3 (`analysis/proportions.csv`). | 6 | Door fixture height ÷ sprout height is between 1.2 and 1.4. |
+| Water is a flat translucent surface, `rgba(28,191,255,192)`, with no waves, reflection or refraction and no shadows. Its light is `length(ambient.rg) · (N·L · 0.5 + 0.5)`. Waterfalls are cube particle emitters (`analysis/geometry-water-light.md` §2). | 3, 5 | A water material test: no time uniform; `castShadow` and `receiveShadow` false; colour and opacity. A falls emitter test. |
+| No light propagation. A directional key with 3 cascades plus a fallback at 2,048 and PCF. Point lamps with radii of about 5–21 blocks, only some casting shadows. `albedo · (shadow · key + ambient)` (`analysis/geometry-water-light.md` §3, `analysis/lighting.json` renderer). | 7 | Cascade count and size tests, a lamp budget test, captures. |
+| A two-stop sky with `colorT = 12·uv.y − 2.75`. Fog is quadratic and sampled from the sky. The sun path tilts 35° toward the camera. Sun, moon, ambient and sky curves come from `analysis/lighting.json` (`analysis/style-guide.md` §4). | 7 | Daylight tests against the study's key values at midday, sunset peak and midnight. |
+| Baked AO only, with SSAO off. No outlines. No heavy tone mapping. Bloom only on emissive particles (`BRIEF.md` "Light and camera"). | 3, 7 | A renderer config test. |
+| Notice: nothing from `source/`, `models/` or `reference/`; no franchise name anywhere (`NOTICE.md`). | all | Every brief and every review checks it. |
