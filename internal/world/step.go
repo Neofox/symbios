@@ -69,7 +69,7 @@ type checkpoint struct {
 const checkpointVersion = 5
 
 type checkpointBlocks struct {
-	Revision contracts.EventCursor  `json:"revision"`
+	Revision *contracts.EventCursor `json:"revision"`
 	Chunks   []contracts.BlockChunk `json:"chunks"`
 	Water    []contracts.WaterBody  `json:"water"`
 }
@@ -82,7 +82,9 @@ func (s *State) MarshalCheckpoint() ([]byte, error) {
 		return nil, err
 	}
 	c := checkpoint{
-		Version: checkpointVersion, Bundle: s.bundle.ID(), Moves: s.moves, Blocks: checkpointBlocks{s.blocksRevision, s.volume.Diff(s.bundle.start), s.volume.Water()}, WorldID: s.WorldID, Seed: s.Seed, Tick: s.Tick, Clock: s.Clock,
+		Version: checkpointVersion, Bundle: s.bundle.ID(), Moves: s.moves,
+		Blocks:  checkpointBlocks{Revision: &s.blocksRevision, Chunks: s.volume.Diff(s.bundle.start), Water: s.volume.Water()},
+		WorldID: s.WorldID, Seed: s.Seed, Tick: s.Tick, Clock: s.Clock,
 		RNG: rng, NextEntity: s.nextEntity, Entities: s.Entities(), Commands: s.Commands.Records(),
 	}
 	return json.Marshal(c, json.Deterministic(true))
@@ -104,8 +106,13 @@ func RestoreCheckpoint(b []byte, bundle *Bundle) (*State, error) {
 	if m.WorldID != c.WorldID || m.Clock != c.Clock || uint64(m.Seed) != c.Seed {
 		return nil, fmt.Errorf("world: checkpoint world, clock or seed differs from bundle")
 	}
-	if c.Blocks.Chunks == nil || c.Blocks.Water == nil || c.Blocks.Revision < 0 || c.Blocks.Revision > 1<<53-1 {
+	if c.Blocks.Chunks == nil || c.Blocks.Water == nil || c.Blocks.Revision == nil || *c.Blocks.Revision < 0 || *c.Blocks.Revision > 1<<53-1 {
 		return nil, fmt.Errorf("world: invalid checkpoint block summary")
+	}
+	for _, ch := range c.Blocks.Chunks {
+		if ch.Revision > *c.Blocks.Revision {
+			return nil, fmt.Errorf("world: chunk %d revision %d exceeds block summary %d", ch.I, ch.Revision, *c.Blocks.Revision)
+		}
 	}
 	volume, err := blocks.RestoreVolume(bundle.start, c.Blocks.Chunks, c.Blocks.Water)
 	if err != nil {
@@ -113,7 +120,7 @@ func RestoreCheckpoint(b []byte, bundle *Bundle) (*State, error) {
 	}
 	s := &State{
 		WorldID: c.WorldID, Seed: c.Seed, Tick: c.Tick, StepMillis: c.Clock.StepMillis, Clock: c.Clock,
-		Rand: &Rand{}, bundle: bundle, volume: volume, blocksRevision: c.Blocks.Revision, entities: map[contracts.EntityID]*contracts.Entity{}, nextEntity: c.NextEntity,
+		Rand: &Rand{}, bundle: bundle, volume: volume, blocksRevision: *c.Blocks.Revision, entities: map[contracts.EntityID]*contracts.Entity{}, nextEntity: c.NextEntity,
 		Commands: NewCommandBook(DefaultCommandRetentionTicks),
 	}
 	s.index = bundle.startIndex

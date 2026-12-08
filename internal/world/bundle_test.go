@@ -1,6 +1,7 @@
 package world
 
 import (
+	"bytes"
 	"encoding/json/v2"
 	c "symbios/generated/go/contracts"
 	bt "symbios/internal/blocks/blockstest"
@@ -147,4 +148,24 @@ func TestConstructionLayerMatchesTransform(t *testing.T) {
 		}
 	}
 	t.Fatal("missing construction")
+}
+
+func TestRestoreRequiresConsistentBlockRevision(t *testing.T) {
+	s := islandState(t)
+	s.setChunkRevision(0, 3)
+	s.setBlocksRevision(3)
+	raw, err := s.MarshalCheckpoint()
+	if err != nil {
+		t.Fatal(err)
+	}
+	key := []byte(`"blocks":{"revision":3,`)
+	if !bytes.Contains(raw, key) {
+		t.Fatal("checkpoint missing block revision")
+	}
+	for _, replacement := range []string{`"blocks":{`, `"blocks":{"revision":null,`, `"blocks":{"revision":2,`} {
+		bad := bytes.Replace(raw, key, []byte(replacement), 1)
+		if _, err := RestoreCheckpoint(bad, s.bundle); err == nil {
+			t.Errorf("accepted corrupt summary %s", replacement)
+		}
+	}
 }

@@ -69,3 +69,5 @@ Task 7 review found the original concurrent test left the event cursor at its st
 Task 7: complete (commits 126cc99..81b8804, tests: go test -race ./internal/api/, make test, make smoke, assets:check passed)
 
 Whole-branch integration check found the old horizontal bounds check for a free-standing pivot was lost for nonblocking assets. `go test ./internal/world -run TestFreeStandingPivotsMustBeInsideTheWorld` failed for outside entity and static-prop pivots, then passed after the common box builder checked free-standing pivots. Construction anchors remain authoritative.
+
+Whole-branch reviewer found format 5 accepted missing, null or stale block summary revisions. `go test ./internal/world/ -run TestRestoreRequiresConsistentBlockRevision` reproduced all three errors. Restore now checks presence and the maximum edited chunk revision, preserving zero as a valid explicit value. The new regression and mid-walk checkpoint continuity tests passed.
