@@ -57,7 +57,7 @@ SHA-256 over the following, in order. The fingerprint is the first 8 bytes as 16
 
 "Absent" means the optional field is missing from the body: an infinite volume for the sea and springs, and no inflow for bodies that are not springs.
 
-`falls` is a canonical list. It is sorted by the volume cell index of `at`, `at.x + sizeX·(at.z + sizeZ·at.y)`, ascending, then by the UTF-8 bytes of `to`. Writers sort. Validators reject an unsorted list.
+`falls` is a canonical list. It is sorted by the volume cell index of `at`, `at.x + sizeX·(at.z + sizeZ·at.y)`, ascending, where sizeX and sizeZ are the volume's block dimensions (512 and 512 for the island), then by the UTF-8 bytes of `to`. Writers sort. Validators reject an unsorted list.
 
 ### Water units
 
@@ -74,7 +74,7 @@ A decoder accepts exactly what the canonical encoder produces and rejects anythi
 - Every material index is below the material table length.
 - Wet values are only 0 or 1. `wet` is absent when the chunk is dry, and is never an empty string.
 - Chunk entries are ascending by index and unique.
-- Body ids are unique. Fall targets exist.
+- Body ids are unique. Fall targets exist. Every fall `at` lies inside the volume.
 - `falls` is in canonical order.
 
 ### One island input
@@ -91,7 +91,7 @@ Contracts are changed in place in `contracts/v1`, removals included, while the p
 
 ## Consequences
 
-- The roadmap's 8 plans are built by one executor. The ownership table in `AGENTS.md` does not apply to them.
+- The roadmap's 8 plans are built by one executor. The ownership table in `AGENTS.md` and its ground rule 1 do not apply to them.
 - The heightfield, `TerrainData`, terrain v3 contract, Go terrain navigation, heightfield mesher and 1 m grid are deleted by the plan the roadmap names, not kept behind a flag.
 - Go and TypeScript implement the encodings from this text and pass the same vectors.
 - A dense `Uint16Array` volume is 42 MB. Stores keep a uniform chunk as one value.
