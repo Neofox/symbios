@@ -3,12 +3,16 @@
 //
 //   pnpm --filter @symbios/web dev            # in another terminal (127.0.0.1:5173)
 //   pnpm --filter @symbios/web capture [--base http://127.0.0.1:5173] [--out assets/captures/0b-review]
+//     [--shots a,b,c]   only the named shots
+//     [--no-checks]     skip the stream checks
+// A partial run (--shots or --no-checks) needs its own --out, so it never
+// overwrites the full review report. --out may be relative to the repo or absolute.
 //
 // Uses the locally installed Google Chrome through playwright-core, headed so
 // WebGL runs on the real GPU (headless Chrome may fall back to a software
 // rasteriser and the frame times would mean nothing).
 import { mkdirSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { chromium, type Page } from "playwright-core";
 
@@ -19,10 +23,9 @@ const opt = (name: string, def: string) => {
 };
 const repo = fileURLToPath(new URL("../../../../../", import.meta.url));
 const base = opt("base", "http://127.0.0.1:5173");
-const out = join(repo, opt("out", "assets/captures/0b-review"));
+const out = resolve(repo, opt("out", "assets/captures/0b-review"));
 const VIEWPORT = { width: 1600, height: 900 };
 const DPR = 2;
-mkdirSync(out, { recursive: true });
 
 interface Shot {
   name: string;
@@ -63,6 +66,11 @@ const SHOTS: Shot[] = [
 const wanted = opt("shots", "");
 const runChecks = !args.includes("--no-checks");
 const selected = wanted ? wanted.split(",").map((n) => SHOTS.find((s) => s.name === n) ?? unknownShot(n)) : SHOTS;
+if ((wanted || !runChecks) && !args.includes("--out")) {
+  console.error("--shots and --no-checks make a partial run: pass --out <dir> so the full review report is not overwritten");
+  process.exit(2);
+}
+mkdirSync(out, { recursive: true });
 function unknownShot(name: string): never {
   console.error(`unknown shot "${name}"; valid: ${SHOTS.map((s) => s.name).join(", ")}`);
   process.exit(2);

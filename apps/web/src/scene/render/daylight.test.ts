@@ -21,7 +21,10 @@ describe("daylight", () => {
     const rig = createWater(island.build());
     const l = lightingFor(0.5, 1);
     rig.update(l);
-    const u = (rig.inland.material as import("three").ShaderMaterial).uniforms;
-    expect(u.uAmbientI!.value).toBe(l.ambientIntensity);
+    for (const mesh of [rig.sea, rig.inland, rig.falls]) {
+      const u = (mesh.material as import("three").ShaderMaterial).uniforms;
+      expect(u.uAmbientI!.value).toBe(l.ambientIntensity);
+      expect((u.uAmbient!.value as import("three").Color).getHex()).not.toBe(0);
+    }
   });
 });
