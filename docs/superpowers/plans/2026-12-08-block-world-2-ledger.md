@@ -55,3 +55,5 @@ Task 6 RED: `make gen && go test ./... && pnpm -r run test` stopped at Go compil
 Task 6 review identified wrong scale metadata for custom voxel edges, old terrain-cell scatter masking, and two stale grid descriptions. Regression tests failed on a doubled voxel size (0.9375 versus 1.875 m) and an odd block anchor. Passed the manifest voxel size through asset compilation, including animation translations; refuse partial catalog builds with mixed voxel sizes. Mark each scatter point by its actual block column, and update the architecture and asset docs.
 
 Task 6 verification: `make test` passed, including 269 contract, 23 mind and 152 web tests. `make smoke` passed (oak distance 1.500 m). `pnpm --filter @symbios/web run assets:check` matched all 59 runtime files. The catalog was regenerated with `pnpm --filter @symbios/web run assets -- --only <all 56 source asset IDs>`; `git diff --stat assets/runtime` lists only manifest.json. The Task 6 stale-grid grep returned zero lines (exit 1).
+
+Task 6: complete (commits dbc0669..edc99ef, tests: make test, make smoke, assets:check passed; stale-grid grep empty)
