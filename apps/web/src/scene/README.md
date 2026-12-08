@@ -69,6 +69,15 @@ The HUD's "drop connection" button simulates a socket drop. Pressing it again re
 - **Determinism where it matters.** Assets, terrain and scatter are pure functions of their sources and seeds, and `assets:check` fails on drift.
 - **Missing art never hides an entity.** An unknown or failed asset becomes a translucent magenta box sized from the manifest bounds.
 
+## Look
+
+The look pass (December 2026, `assets/captures/look-pass/`) calmed the ground and brought light and shade to the voxel-look study's numbers.
+
+- **Ground.** Every surface has two tones (`TONES` in `terrain/terrain-mesher.ts`). Each 0.5 m block takes one of them from broad soft patches about 12 m across (`PATCH_BLOCKS = 24` blocks), with no per-block noise. Paths are one tone with a darker outer edge, tilled rows alternate soil and wet soil, and the walls under grass, dirt and paths run in level 0.5 m courses: earth down to 1.5 m, stone below that.
+- **Light.** The light model is the study viewer's: a sun with full-strength shadows, plus a hemisphere and an ambient sky light and no fill light. The noon values (`render/daylight.ts`) are sun `#ffe8c4` at 2.35, hemisphere `#bfd8f2` / `#6b5a3f` at 0.55 and ambient `#9fc4ea` at 0.33. Water and waterfalls take the same ambient in their own shaders.
+- **Contrast targets.** At noon, a shadowed top face reads 0.25–0.31 of a sunlit one and a side turned from the sun 0.18–0.23 (`shadeRatios`, linear luminance; measured 0.282 and 0.202). `render/daylight.test.ts` pins both.
+- **Sun shadow box.** One 4096 map covers everything the camera sees (`render/sun-shadow.ts`). It is fitted to the view frustum, the island and the visible height range, and snapped to whole texels and quarter-octave sizes. It is refitted only when the map refreshes. In close-ups the box is at most 72 m across (36 m half-size), twice the old fixed box. Long views spread the same map over up to 400 m, so their shadows are softer until cascaded shadows arrive with the block renderer (block world design §10).
+
 ## Verification
 
 | Command | What it checks |
@@ -98,6 +107,25 @@ Two alternating comparisons used the island bookmark at `seek=118&rate=0&quality
 | - | - | - | - |
 | Previous art viewer at `a0e2dfb` | 90 / 90 | 11.37 / 10.50 ms | 17.52 / 16.59 ms |
 | Updated viewer | 6 / 7 | 9.97 / 8.05 ms | 16.20 / 14.47 ms |
+
+## Look pass performance capture, 8 December 2026
+
+Same machine, viewport and quality as the original capture below. This time Chrome ran at 120 Hz, and every shot's frame interval was 8.3 ms at p50 and ≤ 9.4 ms at p99. Since that capture, the GPU cost of whole-island views has fallen by more than half, and so has their triangle count. Most of that came before the look pass: its own baseline, `look-pass/0-before`, already measured 5.0 ms and 1,868k triangles for `day-island`.
+
+| Shot | GPU p50 / p95 ms | Draw calls | Triangles |
+| - | - | - | - |
+| day-island | 4.0 / 6.4 | 164 | 1685k |
+| day-home | 2.9 / 5.3 | 93 | 797k |
+| day-creature-closeup | 2.1 / 5.2 | 54 | 89k |
+| day-cabin | 2.3 / 5.5 | 65 | 171k |
+| dusk-pond | 2.3 / 5.1 | 48 | 85k |
+| night-island | 4.9 / 8.1 | 167 | 1685k |
+| map-ortho | 3.9 / 6.8 | 143 | 1420k |
+| day-headland | 3.4 / 8.0 | 69 | 729k |
+| late-headland | 3.0 / 6.3 | 69 | 729k |
+| night-glade | 2.9 / 6.8 | 37 | 763k |
+
+All nineteen shots are in `assets/captures/0b-review/report.json`. CPU time per frame is ≤ 1.7 ms at p95 in every shot.
 
 ## Original Wave 0B performance capture
 
