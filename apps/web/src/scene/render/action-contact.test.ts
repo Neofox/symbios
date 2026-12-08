@@ -1,13 +1,13 @@
 import { describe, expect, it } from "vitest";
 import { Group, Vector3 } from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
-import type { Activity } from "@symbios/contracts";
+import type { Activity, Vec3 } from "@symbios/contracts";
 import { WorldSnapshotFixtures } from "@symbios/contracts/fixtures";
 import sprout from "../../../../../assets/source/creatures/creature.prototype.asset.ts";
 import island from "../../../../../assets/source/terrain/island.terrain.ts";
 import { compileAsset } from "../pipeline/compile.ts";
 import type { VisualPose } from "../stream/interpolation.ts";
-import { pondLevelAt, worldToCell } from "../terrain/terrain-data.ts";
+import { cellHeight, pondLevelAt, worldToCell } from "../terrain/terrain-data.ts";
 import { islandPalette } from "../voxel/palette.ts";
 import { shoreContact } from "./action-contact.ts";
 import { clipForActivity, CreatureController } from "./creature.ts";
@@ -26,6 +26,27 @@ describe("streamed action contact", () => {
     expect(contact.y).toBe(pondLevelAt(terrain, ...worldToCell(terrain, contact.x, contact.z)));
     expect(Math.hypot(contact.x - bank.x, contact.z - bank.z)).toBeLessThan(1.18);
     expect(shoreContact(terrain, { ...bank, x: 0.5, y: 1, z: 2.5 }, pond)).toBeUndefined();
+  });
+
+  it("finds the sea from the bank wherever the terrain's base height sits", () => {
+    const sea = terrain.seaLevelMeters;
+    const step = terrain.heightStepMeters;
+    const ground = (x: number, z: number) => terrain.origin.y + cellHeight(terrain, x, z) * step;
+    let pose: (Vec3 & { yaw: number }) | undefined;
+    for (let z = 2; z < terrain.gridDepth - 2 && !pose; z++)
+      for (let x = 2; x < terrain.gridWidth - 2 && !pose; x++) {
+        const h = ground(x, z);
+        if (pondLevelAt(terrain, x, z) !== undefined || h < sea || h - sea > 0.25 || ground(x + 1, z) >= sea || [-2, -1, 0, 1, 2].some((dz) => [0, 1, 2].some((dx) => ground(x - dx, z + dz) < sea || pondLevelAt(terrain, x - dx, z + dz) !== undefined))) continue;
+        pose = { x: terrain.origin.x + (x + 0.5) * terrain.cellSizeMeters, y: h, z: terrain.origin.z + (z + 0.5) * terrain.cellSizeMeters, yaw: Math.PI / 2 };
+      }
+    const contact = shoreContact(terrain, pose!)!;
+    expect(contact.inland).toBe(false);
+    const raised = { ...terrain, origin: { ...terrain.origin, y: terrain.origin.y + 2 }, seaLevelMeters: sea + 2, ponds: terrain.ponds.map((p) => ({ ...p, levelMeters: p.levelMeters + 2 })) };
+    expect(shoreContact(raised, { ...pose!, y: pose!.y + 2 })).toEqual({ ...contact, y: contact.y + 2 });
+    // Facing inland: dry ground ahead is never water, however high the island sits.
+    const inland = { ...pose!, yaw: -Math.PI / 2 };
+    expect(shoreContact(terrain, inland)).toBeUndefined();
+    expect(shoreContact(raised, { ...inland, y: inland.y + 2 })).toBeUndefined();
   });
 
   it("touches the surface with the compiled muzzle and emits once per live command", async () => {

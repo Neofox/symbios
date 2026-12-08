@@ -26,7 +26,7 @@ export function shoreContact(t: TerrainData, pose: Vec3 & { yaw: number }, targe
     for (let x = cx - radius; x <= cx + radius; x++) {
       const pond = pondLevelAt(t, x, z);
       const y = pond ?? t.seaLevelMeters;
-      if (pond === undefined && cellHeight(t, x, z) * t.heightStepMeters >= y) continue;
+      if (pond === undefined && t.origin.y + cellHeight(t, x, z) * t.heightStepMeters >= y) continue;
       if (pose.y - y > 0.30 || pose.y - y < -0.08) continue;
       const left = t.origin.x + x * cs;
       const back = t.origin.z + z * cs;
