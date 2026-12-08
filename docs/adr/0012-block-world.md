@@ -11,7 +11,7 @@ The island was a heightfield with prefab objects on a 1 m grid. Creatures must b
 ### Volume and order
 
 - Blocks are 0.5 m cubes. The volume is 512 × 80 × 512 blocks from origin (−128, −8, −128) m. `by` 0 is bedrock. World y = −8 + 0.5·by.
-- Chunks are 16³ blocks, giving 32 × 5 × 32 = 5,120 chunks.
+- Chunks are 16³ blocks, giving 32 × 5 × 32 = 5,120 chunks. The chunk edge is fixed at 16: the schema's `chunkSize` allows only 16, and `ValidateRules` requires it.
 - The cell index in a chunk is `x + 16·(z + 16·y)`. The chunk index is `cx + 32·(cz + 32·cy)`. Both put x fastest, then z, then y.
 - A full download may omit a chunk only when it is all air, dry and at revision 0. A reader reconstructs an omitted chunk as all air, dry, revision 0, with the all-air dry fingerprint.
 
@@ -51,6 +51,7 @@ SHA-256 over the following, in order. The fingerprint is the first 8 bytes as 16
 2. Then each water body in ascending `id` byte order:
    - the UTF-8 `id`, then `0x00`;
    - a kind byte: sea 0, spring 1, pool 2;
+   - `anchor.x`, `anchor.y`, `anchor.z` (block coordinates, int16 little-endian each);
    - `levelMm` as int32 little-endian;
    - `volumeLiters` as int64 little-endian, −1 when absent;
    - `inflowLitersPerTick` as int32 little-endian, −1 when absent;
@@ -61,13 +62,29 @@ SHA-256 over the following, in order. The fingerprint is the first 8 bytes as 16
 
 `falls` is a canonical list. It is sorted by the volume cell index of `at`, `at.x + sizeX·(at.z + sizeZ·at.y)`, ascending, where sizeX and sizeZ are the volume's block dimensions (512 and 512 for the island), then by the UTF-8 bytes of `to`. The order is strictly ascending: no two falls share both `at` and `to`. Writers sort. Validators reject an unsorted list and a duplicate.
 
+### Water bodies
+
+The bodies are flat surfaces at a level, with falls between them, as in the voxel study.
+
+1. **Water cell.** A cell is a water cell when its material's category is `fluid`. The rules have exactly one fluid material, as they have exactly one bedrock.
+2. **Anchor.** Every body has a required `anchor`: its water cell with the smallest volume cell index `x + sizeX·(z + sizeZ·y)`. That is the lowest cell, then the one furthest north (−z), then the one furthest west (−x).
+3. **Region.** A body's region is the 6-connected component of water cells that contains its anchor. The flood fill crosses chunk boundaries, and an omitted chunk is air.
+   - The anchor is a water cell, and it is the smallest volume cell index of its region.
+   - Regions of different bodies are different components. Water cells of different bodies are therefore never 6-adjacent: bodies that touch are one body (spec §6).
+   - Every water cell of the world lies in exactly one body's region. There is no orphan water.
+4. **Kind fields.** A sea has neither `volumeLiters` nor `inflowLitersPerTick`. A spring has `inflowLitersPerTick` and no `volumeLiters`. A pool has `volumeLiters` and no `inflowLitersPerTick`. At most one body is a sea.
+5. **Falls.** A fall's `to` is not its own body's id, and it names an existing body whose `levelMm` is lower than this body's. Its `at` is a cell of this body's region.
+6. **Wet.** Wet bits may be set only on cells whose material is `wettable` in the rules. The island's rules make air, water and bedrock not wettable.
+
 ### Water units
 
 `levelMm` is world y in millimetres (the sea is at 375). `levelMm` and `volumeLiters` are integers, so hashing and the simulation are exact. One block holds 125 L. The sea is an infinite body at 375 mm. This is a stated exception to ADR 0003's metres.
 
 ### Decoding
 
-A decoder accepts exactly what the canonical encoder produces and rejects anything else. The error names the chunk index or the body id.
+A decoder accepts exactly what the canonical encoder produces and rejects anything else. The error names the chunk index or the body id. Go and TypeScript make the same checks in the same order, with the same messages (Go adds a `blocks: ` prefix).
+
+Run encoding, for chunk data and wet strings:
 
 - Base64 padding is required. The alphabet is RFC 4648 §4. No whitespace or line breaks. Trailing bits are zero.
 - The decoded length is a non-zero multiple of 4.
@@ -75,10 +92,19 @@ A decoder accepts exactly what the canonical encoder produces and rejects anythi
 - Adjacent pairs differ in material.
 - Every material index is below the material table length.
 - Wet values are only 0 or 1. `wet` is absent when the chunk is dry, and is never an empty string.
-- Chunk entries are ascending by index and unique.
-- Body ids are unique. Fall targets exist. Every fall `at` lies inside the volume.
-- Water bodies are ascending by id bytes.
-- `falls` is in canonical order, strictly ascending, with no duplicates.
+
+`VerifyFingerprints` first checks the volume, before it sizes anything from it: `chunkSize` is 16, and every axis of `size` is a positive multiple of 16. It then decodes the chunks as below and compares the fingerprints.
+
+`ValidateWorld` checks a full download against the rules, in this order:
+
+1. The volume and the material table equal the rules'.
+2. The volume is cut into whole 16-block chunks, as above. Chunk entries are ascending by index, unique and inside the chunk range, and each one decodes. Wet bits are set only on wettable materials. The chunks are checked one by one, in order.
+3. There are at most 256 bodies, the schema's bound. Body ids are unique and ascending by bytes. At most one body is a sea.
+4. Each body has the fields its kind requires, and none that it forbids.
+5. Every anchor lies inside the volume and is a water cell.
+6. For each body in order, its region holds no other body's anchor, and its anchor is the smallest cell of its region.
+7. Every water cell lies in a body's region. An orphan is reported in its chunk.
+8. For each body's falls, in order: `to` is another body; that body exists; its level is lower; `at` lies inside the volume; `at` is a cell of this body's region. The list is in canonical order, strictly ascending, with no duplicates.
 
 ### One island input
 
