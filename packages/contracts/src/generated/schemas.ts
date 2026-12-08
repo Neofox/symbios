@@ -5130,7 +5130,7 @@ export const schemaDocuments: Readonly<Record<string, object>> = {
       },
       "BlockMaterial": {
         "title": "BlockMaterial",
-        "description": "One entry of the material table. Only ground and building materials may be diggable or placeable; a diggable material needs digMillis and yields.",
+        "description": "One entry of the material table. Only ground and building materials may be diggable, placeable or wettable; a diggable material needs digMillis and yields.",
         "type": "object",
         "additionalProperties": false,
         "required": [
@@ -5161,7 +5161,7 @@ export const schemaDocuments: Readonly<Record<string, object>> = {
           },
           "wettable": {
             "type": "boolean",
-            "description": "Whether this material becomes wet when 6-adjacent to water."
+            "description": "Whether this material becomes wet when 6-adjacent to water. Only ground and building materials may be."
           }
         }
       },

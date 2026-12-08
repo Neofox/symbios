@@ -64,8 +64,8 @@ func (BlockExtent) SchemaName() string { return "BlockExtent" }
 type BlockMaterialSlug string
 
 // BlockMaterial: One entry of the material table. Only ground and building
-// materials may be diggable or placeable; a diggable material needs digMillis
-// and yields.
+// materials may be diggable, placeable or wettable; a diggable material needs
+// digMillis and yields.
 type BlockMaterial struct {
 	Slug      BlockMaterialSlug `json:"slug"`
 	Category  BlockCategory     `json:"category"`
@@ -73,7 +73,8 @@ type BlockMaterial struct {
 	DigMillis *DurationMillis   `json:"digMillis,omitzero"`
 	Yields    *Slug             `json:"yields,omitzero"`
 	Placeable bool              `json:"placeable"`
-	// Wettable: Whether this material becomes wet when 6-adjacent to water.
+	// Wettable: Whether this material becomes wet when 6-adjacent to water. Only
+	// ground and building materials may be.
 	Wettable bool `json:"wettable"`
 }
 

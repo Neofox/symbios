@@ -310,7 +310,7 @@ func WorldFingerprint(chunks []string, bodies []contracts.WaterBody) string {
 		}
 		raw, err := hex.DecodeString(c)
 		if err != nil || len(raw) != 8 || strings.ToLower(c) != c {
-			panic(fmt.Sprintf("blocks: chunk %d fingerprint %q is not 16 lowercase hex characters", i, c))
+			panic(fmt.Sprintf(`blocks: chunk %d fingerprint "%s" is not 16 lowercase hex characters`, i, c))
 		}
 		buf.Write(raw)
 	}
@@ -442,13 +442,36 @@ func inVolume(s contracts.BlockExtent, p contracts.BlockPos) bool {
 	return p.X >= 0 && p.X < s.X && p.Y >= 0 && p.Y < s.Y && p.Z >= 0 && p.Z < s.Z
 }
 
+// sameVolume names the first field, in schema order, where the world's volume
+// differs from the rules'.
+func sameVolume(w, r contracts.BlockVolumeSpec) error {
+	origin := func(o contracts.Vec3) string {
+		return "(" + jsNumber(float64(o.X)) + "," + jsNumber(float64(o.Y)) + "," + jsNumber(float64(o.Z)) + ")"
+	}
+	size := func(s contracts.BlockExtent) string { return fmt.Sprintf("%dx%dx%d", s.X, s.Y, s.Z) }
+	switch {
+	case w.Origin != r.Origin:
+		return fmt.Errorf("blocks: volume origin %s does not match the rules' origin %s", origin(w.Origin), origin(r.Origin))
+	case w.BlockMeters != r.BlockMeters:
+		return fmt.Errorf("blocks: volume blockMeters %s does not match the rules' blockMeters %s", jsNumber(w.BlockMeters), jsNumber(r.BlockMeters))
+	case w.Size != r.Size:
+		return fmt.Errorf("blocks: volume size %s does not match the rules' size %s", size(w.Size), size(r.Size))
+	case w.ChunkSize != r.ChunkSize:
+		return fmt.Errorf("blocks: volume chunkSize %d does not match the rules' chunkSize %d", w.ChunkSize, r.ChunkSize)
+	}
+	return nil
+}
+
 // ValidateWorld validates a full download against the rules, in this order
 // (ADR 0012, "Decoding"):
 //
-//  1. The volume and the material table equal the rules'.
+//  1. The volume equals the rules', field by field: origin, blockMeters, size,
+//     chunkSize. The material table equals the rules'.
 //  2. The chunk list is ascending, unique, in range and decodable, and wet
 //     bits are set only on cells whose material is wettable.
-//  3. Body ids are unique and ascending by bytes; at most one body is a sea.
+//  3. There are at most 256 bodies, the schema's bound. Then, per body in
+//     order: its id is unique and ascending by bytes, and it is not a second
+//     sea.
 //  4. Kind fields: a sea has neither volumeLiters nor inflowLitersPerTick, a
 //     spring has inflowLitersPerTick only, a pool has volumeLiters only.
 //  5. Every anchor is a water cell (a cell whose material is fluid) inside the
@@ -463,8 +486,8 @@ func inVolume(s contracts.BlockExtent, p contracts.BlockPos) bool {
 //
 // Fingerprints are checked by VerifyFingerprints.
 func ValidateWorld(w contracts.BlockWorld, r contracts.BlockRules) error {
-	if w.Volume != r.Volume {
-		return fmt.Errorf("blocks: volume %+v does not match the rules' volume %+v", w.Volume, r.Volume)
+	if err := sameVolume(w.Volume, r.Volume); err != nil {
+		return err
 	}
 	if len(w.Materials) != len(r.Materials) {
 		return fmt.Errorf("blocks: materials has %d entries, the rules have %d", len(w.Materials), len(r.Materials))
@@ -473,7 +496,7 @@ func ValidateWorld(w contracts.BlockWorld, r contracts.BlockRules) error {
 	wettable := make([]bool, len(r.Materials))
 	for i, m := range w.Materials {
 		if m != r.Materials[i].Slug {
-			return fmt.Errorf("blocks: materials[%d] is %q, the rules say %q", i, m, r.Materials[i].Slug)
+			return fmt.Errorf(`blocks: materials[%d] is "%s", the rules say "%s"`, i, m, r.Materials[i].Slug)
 		}
 		fluid[i] = r.Materials[i].Category == contracts.BlockCategoryFluid
 		wettable[i] = r.Materials[i].Wettable
@@ -497,7 +520,7 @@ func ValidateWorld(w contracts.BlockWorld, r contracts.BlockRules) error {
 				}
 				if m := values[b<<3|k]; !wettable[m] {
 					x, y, z := water.position(c.I, b<<3|k)
-					return fmt.Errorf("blocks: chunk %d: wet cell (%d,%d,%d) is %q, which is not wettable", c.I, x, y, z, w.Materials[m])
+					return fmt.Errorf(`blocks: chunk %d: wet cell (%d,%d,%d) is "%s", which is not wettable`, c.I, x, y, z, w.Materials[m])
 				}
 			}
 		}
@@ -531,14 +554,14 @@ func ValidateWorld(w contracts.BlockWorld, r contracts.BlockRules) error {
 		if i > 0 {
 			switch prev := w.Water[i-1].ID; {
 			case b.ID == prev:
-				return fmt.Errorf("blocks: water body %q: duplicate id", b.ID)
+				return fmt.Errorf(`blocks: water body "%s": duplicate id`, b.ID)
 			case b.ID < prev:
-				return fmt.Errorf("blocks: water body %q is out of order after %q: bodies are ascending by id bytes", b.ID, prev)
+				return fmt.Errorf(`blocks: water body "%s" is out of order after "%s": bodies are ascending by id bytes`, b.ID, prev)
 			}
 		}
 		if b.Kind == contracts.WaterBodyKindSea {
 			if sea >= 0 {
-				return fmt.Errorf("blocks: water body %q: a second sea after %q; at most one body is a sea", b.ID, w.Water[sea].ID)
+				return fmt.Errorf(`blocks: water body "%s": a second sea after "%s"; at most one body is a sea`, b.ID, w.Water[sea].ID)
 			}
 			sea = i
 		}
@@ -554,10 +577,10 @@ func ValidateWorld(w contracts.BlockWorld, r contracts.BlockRules) error {
 			has, want bool
 		}{{"volumeLiters", b.VolumeLiters != nil, wantVolume}, {"inflowLitersPerTick", b.InflowLitersPerTick != nil, wantInflow}} {
 			if f.has && !f.want {
-				return fmt.Errorf("blocks: water body %q: kind %s forbids %s", b.ID, b.Kind, f.name)
+				return fmt.Errorf(`blocks: water body "%s": kind %s forbids %s`, b.ID, b.Kind, f.name)
 			}
 			if !f.has && f.want {
-				return fmt.Errorf("blocks: water body %q: kind %s requires %s", b.ID, b.Kind, f.name)
+				return fmt.Errorf(`blocks: water body "%s": kind %s requires %s`, b.ID, b.Kind, f.name)
 			}
 		}
 	}
@@ -566,10 +589,10 @@ func ValidateWorld(w contracts.BlockWorld, r contracts.BlockRules) error {
 	for _, b := range w.Water {
 		a := b.Anchor
 		if !inVolume(size, a) {
-			return fmt.Errorf("blocks: water body %q: anchor (%d,%d,%d) is outside the volume", b.ID, a.X, a.Y, a.Z)
+			return fmt.Errorf(`blocks: water body "%s": anchor (%d,%d,%d) is outside the volume`, b.ID, a.X, a.Y, a.Z)
 		}
 		if l := water.at(a.X, a.Y, a.Z); l == nil || *l == 0 {
-			return fmt.Errorf("blocks: water body %q: anchor (%d,%d,%d) is not a water cell", b.ID, a.X, a.Y, a.Z)
+			return fmt.Errorf(`blocks: water body "%s": anchor (%d,%d,%d) is not a water cell`, b.ID, a.X, a.Y, a.Z)
 		}
 	}
 
@@ -603,12 +626,12 @@ func ValidateWorld(w contracts.BlockWorld, r contracts.BlockRules) error {
 		}
 		for j, o := range w.Water {
 			if j != k && *water.at(o.Anchor.X, o.Anchor.Y, o.Anchor.Z) == label {
-				return fmt.Errorf("blocks: water body %q: its region holds the anchor of water body %q; bodies that touch are one body", b.ID, o.ID)
+				return fmt.Errorf(`blocks: water body "%s": its region holds the anchor of water body "%s"; bodies that touch are one body`, b.ID, o.ID)
 			}
 		}
 		if least != start {
 			x, z, y := least%size.X, least/size.X%size.Z, least/(size.X*size.Z)
-			return fmt.Errorf("blocks: water body %q: anchor (%d,%d,%d) is not the smallest cell of its region; (%d,%d,%d) is", b.ID, a.X, a.Y, a.Z, x, y, z)
+			return fmt.Errorf(`blocks: water body "%s": anchor (%d,%d,%d) is not the smallest cell of its region; (%d,%d,%d) is`, b.ID, a.X, a.Y, a.Z, x, y, z)
 		}
 	}
 
@@ -629,28 +652,28 @@ func ValidateWorld(w contracts.BlockWorld, r contracts.BlockRules) error {
 		prevTo := contracts.WaterBodyID("")
 		for j, f := range b.Falls {
 			if f.To == b.ID {
-				return fmt.Errorf("blocks: water body %q: fall %d targets its own body", b.ID, j)
+				return fmt.Errorf(`blocks: water body "%s": fall %d targets its own body`, b.ID, j)
 			}
 			t, ok := index[f.To]
 			if !ok {
-				return fmt.Errorf("blocks: water body %q: fall %d targets unknown body %q", b.ID, j, f.To)
+				return fmt.Errorf(`blocks: water body "%s": fall %d targets unknown body "%s"`, b.ID, j, f.To)
 			}
 			if level := w.Water[t].LevelMm; level >= b.LevelMm {
-				return fmt.Errorf("blocks: water body %q: fall %d targets %q at %d mm, not below this body's %d mm", b.ID, j, f.To, level, b.LevelMm)
+				return fmt.Errorf(`blocks: water body "%s": fall %d targets "%s" at %d mm, not below this body's %d mm`, b.ID, j, f.To, level, b.LevelMm)
 			}
 			at := f.At
 			if !inVolume(size, at) {
-				return fmt.Errorf("blocks: water body %q: fall %d at (%d,%d,%d) is outside the volume", b.ID, j, at.X, at.Y, at.Z)
+				return fmt.Errorf(`blocks: water body "%s": fall %d at (%d,%d,%d) is outside the volume`, b.ID, j, at.X, at.Y, at.Z)
 			}
 			if l := water.at(at.X, at.Y, at.Z); l == nil || *l != label {
-				return fmt.Errorf("blocks: water body %q: fall %d at (%d,%d,%d) is not a cell of this body's region", b.ID, j, at.X, at.Y, at.Z)
+				return fmt.Errorf(`blocks: water body "%s": fall %d at (%d,%d,%d) is not a cell of this body's region`, b.ID, j, at.X, at.Y, at.Z)
 			}
 			cell := at.X + size.X*(at.Z+size.Z*at.Y)
 			if j > 0 && cell == prevCell && f.To == prevTo {
-				return fmt.Errorf("blocks: water body %q: fall %d duplicates fall %d", b.ID, j, j-1)
+				return fmt.Errorf(`blocks: water body "%s": fall %d duplicates fall %d`, b.ID, j, j-1)
 			}
 			if j > 0 && (cell < prevCell || (cell == prevCell && f.To < prevTo)) {
-				return fmt.Errorf("blocks: water body %q: fall %d is not in canonical order (by cell of at, then by to)", b.ID, j)
+				return fmt.Errorf(`blocks: water body "%s": fall %d is not in canonical order (by cell of at, then by to)`, b.ID, j)
 			}
 			prevCell, prevTo = cell, f.To
 		}
@@ -670,7 +693,7 @@ func VerifyFingerprints(w contracts.BlockWorld) error {
 	err = walkChunks(w, func(c contracts.BlockChunk, values []uint16, wet []byte) error {
 		got := ChunkFingerprint(values, wet)
 		if got != c.Fingerprint {
-			return fmt.Errorf("blocks: chunk %d: fingerprint is %q, recomputed %q", c.I, c.Fingerprint, got)
+			return fmt.Errorf(`blocks: chunk %d: fingerprint is "%s", recomputed "%s"`, c.I, c.Fingerprint, got)
 		}
 		chunks[c.I] = got
 		return nil
@@ -679,7 +702,7 @@ func VerifyFingerprints(w contracts.BlockWorld) error {
 		return err
 	}
 	if got := WorldFingerprint(chunks, w.Water); got != w.Fingerprint {
-		return fmt.Errorf("blocks: world fingerprint is %q, recomputed %q", w.Fingerprint, got)
+		return fmt.Errorf(`blocks: world fingerprint is "%s", recomputed "%s"`, w.Fingerprint, got)
 	}
 	return nil
 }

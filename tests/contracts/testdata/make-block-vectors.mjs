@@ -11,6 +11,10 @@
 // Every world uses the island's material table (worlds/island/manifest.json);
 // tests build their rules as the island rules with the world's volume.
 //
+// Every rejection's want is the full message, so Go and TypeScript must print
+// the same text. Go adds "blocks: " to world and fingerprint messages; run and
+// wet messages carry no prefix in either language.
+//
 // Run: node tests/contracts/testdata/make-block-vectors.mjs
 import { createHash } from "node:crypto";
 import { readFileSync, writeFileSync } from "node:fs";
@@ -360,6 +364,22 @@ worldCase("32 chunks in a row, 30 omitted, a fall and anchors at x >= 256, volum
   ],
 }, Array.from({ length: 32 }, (_, i) => i).filter((i) => i !== 18 && i !== 19));
 
+// W4. 2 x 2 x 2 chunks holding one hooked pool and nothing else, so its region crosses chunk faces
+// in the negative directions. From the anchor (20, 2, 20) a column rises through y 15/16 to y 18,
+// a row runs -x along z 20 from x 20 to x 10 (through x 16/15), a row runs -z along x 10 from z 20
+// to z 10 (through z 16/15), and a column falls at (10, z 10) from y 18 to y 10 (through y 16/15).
+// A fill that never steps -x, -z or -y across a chunk face leaves orphan water. 45 blocks.
+worldCase("2 x 2 x 2 chunks, a hooked region that crosses chunk faces toward -x, -z and -y", (() => {
+  const p = painter(V32.size);
+  p.water(20, 21, 2, 19, 20, 21).water(10, 21, 18, 19, 20, 21).water(10, 11, 18, 19, 10, 21).water(10, 11, 10, 19, 10, 11);
+  return p;
+})(), {
+  volume: V32,
+  water: [
+    { id: "wb_hook", kind: "pool", anchor: { x: 20, y: 2, z: 20 }, levelMm: 1375, volumeLiters: 5625, falls: [] },
+  ],
+}, [1, 2, 5]);
+
 // ---- rejected inputs ----
 
 const A = "AQAAEA=="; // [[1,4096]]
@@ -371,57 +391,60 @@ const flipLast = (s) => {
   const body = s.replace(/=+$/, "");
   return body.slice(0, -1) + abc[abc.indexOf(body.at(-1)) + 1] + s.slice(body.length);
 };
-rr("padding missing", "AQAAEA", 3, "padding required");
-rr("padding too short", "AQAAEA=", 3, "padding required");
-rr("padding too long", "AQAAE===", 3, "padding is malformed");
-rr("padding in the middle", "AQ==AEA=", 3, "padding is malformed");
-rr("interior padding, two pad chars in total", "AQA=AAQ=", 3, "data after '='");
-rr("only padding", "====", 3, "padding is malformed");
-rr("url-safe minus", "AQAA-A==", 3, "alphabet");
-rr("url-safe underscore", "AQAA_A==", 3, "alphabet");
-rr("non-ascii character", "AQAAéA==", 3, "alphabet");
-rr("space inside", "AQAA EA==", 3, "whitespace");
-rr("trailing newline", A + "\n", 3, "whitespace");
-rr("line break inside", "AQAA\r\nEA==", 3, "whitespace");
-rr("tab", "AQAA\tEA==", 3, "whitespace");
-rr("non-zero trailing bits, two pad chars", flipLast(A), 3, "trailing bits");
-rr("non-zero trailing bits, one pad char", flipLast(pairsToBase64([[0, 1], [1, 4095]])), 3, "trailing bits");
+rr("padding missing", "AQAAEA", 3, "base64 length 6 is not a multiple of 4 (padding required)");
+rr("padding too short", "AQAAEA=", 3, "base64 length 7 is not a multiple of 4 (padding required)");
+rr("padding too long", "AQAAE===", 3, "base64 padding is malformed: 3 '=' characters");
+rr("padding in the middle", "AQ==AEA=", 3, "base64 padding is malformed: data after '=' at offset 4");
+rr("interior padding, two pad chars in total", "AQA=AAQ=", 3, "base64 padding is malformed: data after '=' at offset 4");
+rr("only padding", "====", 3, "base64 padding is malformed: 4 '=' characters");
+rr("url-safe minus", "AQAA-A==", 3, "base64 character at offset 4 is outside the standard alphabet");
+rr("url-safe underscore", "AQAA_A==", 3, "base64 character at offset 4 is outside the standard alphabet");
+rr("non-ascii character", "AQAAéA==", 3, "base64 character at offset 4 is outside the standard alphabet");
+rr("space inside", "AQAA EA==", 3, "base64 contains whitespace at offset 4");
+rr("trailing newline", A + "\n", 3, "base64 contains whitespace at offset 8");
+rr("line break inside", "AQAA\r\nEA==", 3, "base64 contains whitespace at offset 4");
+rr("tab", "AQAA\tEA==", 3, "base64 contains whitespace at offset 4");
+rr("non-zero trailing bits, two pad chars", flipLast(A), 3, "base64 trailing bits are not zero");
+rr("non-zero trailing bits, one pad char", flipLast(pairsToBase64([[0, 1], [1, 4095]])), 3, "base64 trailing bits are not zero");
 // Run structure.
-rr("empty data", "", 3, "empty");
-rr("decoded length 2", Buffer.from([1, 0]).toString("base64"), 3, "decoded length 2 is not");
-rr("decoded length 6", Buffer.from([1, 0, 0, 16, 1, 0]).toString("base64"), 3, "decoded length 6 is not");
-rr("zero count first", pairsToBase64([[1, 0], [2, 4096]]), 3, "zero count");
-rr("zero count last", pairsToBase64([[1, 4096], [2, 0]]), 3, "zero count");
-rr("counts sum under (4095)", pairsToBase64([[1, 4095]]), 3, "sum to 4095");
-rr("counts sum over (4097)", pairsToBase64([[1, 4096], [2, 1]]), 3, "sum to 4097");
-rr("counts sum far over (uint16 max)", pairsToBase64([[1, 65535]]), 3, "sum to 65535");
-rr("adjacent same material", pairsToBase64([[1, 100], [1, 3996]]), 3, "run 1 repeats material 1");
-rr("adjacent same material, air", pairsToBase64([[1, 1], [0, 100], [0, 3995]]), 3, "run 2 repeats material 0");
-rr("material equals table length", pairsToBase64([[3, 4096]]), 3, "outside the table");
-rr("material far outside the table", pairsToBase64([[65535, 4096]]), 3, "outside the table");
-rr("material 256 for a 256-entry table", pairsToBase64([[0, 1], [256, 4095]]), 256, "outside the table");
+rr("empty data", "", 3, "empty run data");
+rr("decoded length 2", Buffer.from([1, 0]).toString("base64"), 3, "decoded length 2 is not a non-zero multiple of 4");
+rr("decoded length 6", Buffer.from([1, 0, 0, 16, 1, 0]).toString("base64"), 3, "decoded length 6 is not a non-zero multiple of 4");
+rr("zero count first", pairsToBase64([[1, 0], [2, 4096]]), 3, "run 0 has a zero count");
+rr("zero count last", pairsToBase64([[1, 4096], [2, 0]]), 3, "run 1 has a zero count");
+rr("counts sum under (4095)", pairsToBase64([[1, 4095]]), 3, "run counts sum to 4095, want 4096");
+rr("counts sum over (4097)", pairsToBase64([[1, 4096], [2, 1]]), 3, "run counts sum to 4097, want 4096");
+rr("counts sum far over (uint16 max)", pairsToBase64([[1, 65535]]), 3, "run counts sum to 65535, want 4096");
+rr("adjacent same material", pairsToBase64([[1, 100], [1, 3996]]), 3, "run 1 repeats material 1 of the previous run");
+rr("adjacent same material, air", pairsToBase64([[1, 1], [0, 100], [0, 3995]]), 3, "run 2 repeats material 0 of the previous run");
+rr("material equals table length", pairsToBase64([[3, 4096]]), 3, "run 0: material 3 is outside the table of 3");
+rr("material far outside the table", pairsToBase64([[65535, 4096]]), 3, "run 0: material 65535 is outside the table of 3");
+rr("material 256 for a 256-entry table", pairsToBase64([[0, 1], [256, 4095]]), 256, "run 1: material 256 is outside the table of 256");
 
 const rejectedWet = [];
 const rw = (name, wet, want) => rejectedWet.push({ name, wet, want });
-rw("wet value 2", pairsToBase64([[0, 100], [2, 3996]]), "not 0 or 1");
-rw("wet value 255", pairsToBase64([[255, 4096]]), "not 0 or 1");
-rw("wet as an empty string", "", "empty");
-rw("wet that encodes all dry", pairsToBase64([[0, 4096]]), "all dry");
-rw("wet with bad padding", "AQAAEA", "padding required");
-rw("wet with adjacent same value", pairsToBase64([[0, 100], [0, 3996]]), "repeats material");
-rw("wet with a zero count", pairsToBase64([[0, 0], [1, 4096]]), "zero count");
-rw("wet counts sum under", pairsToBase64([[1, 4095]]), "sum to 4095");
+rw("wet value 2", pairsToBase64([[0, 100], [2, 3996]]), "run 1: wet value 2 is not 0 or 1");
+rw("wet value 255", pairsToBase64([[255, 4096]]), "run 0: wet value 255 is not 0 or 1");
+rw("wet as an empty string", "", "wet is empty; a dry chunk omits wet");
+rw("wet that encodes all dry", pairsToBase64([[0, 4096]]), "wet is all dry; a dry chunk omits wet");
+rw("wet with bad padding", "AQAAEA", "base64 length 6 is not a multiple of 4 (padding required)");
+rw("wet with adjacent same value", pairsToBase64([[0, 100], [0, 3996]]), "run 1 repeats material 0 of the previous run");
+rw("wet with a zero count", pairsToBase64([[0, 0], [1, 4096]]), "run 0 has a zero count");
+rw("wet counts sum under", pairsToBase64([[1, 4095]]), "run counts sum to 4095, want 4096");
 
 // World-level rejections: each is one mutation of a valid world case, checked by ValidateWorld
 // against the island rules with the case's volume. Fingerprints are left as they were: only
-// VerifyFingerprints reads them.
+// VerifyFingerprints reads them. want is the full message (Go adds "blocks: "). A schemaInvalid
+// world breaks the schema on purpose: tests decode it without schema validation.
 const clone = (x) => JSON.parse(JSON.stringify(x));
 const caseOf = (world) => worldCases.find((c) => c.world === world);
 const rejectedWorlds = [];
-function rejectWorld(name, want, mutate, source = w0) {
+function rejectWorld(name, want, mutate, source = w0, schemaInvalid = false) {
   const world = clone(source);
   mutate(world);
-  rejectedWorlds.push({ name, want, world, rulesVolume: caseOf(source).rulesVolume });
+  const c = { name, want, world, rulesVolume: caseOf(source).rulesVolume };
+  if (schemaInvalid) c.schemaInvalid = true;
+  rejectedWorlds.push(c);
 }
 function decodedValues(b64) {
   const b = Buffer.from(b64, "base64");
@@ -446,65 +469,70 @@ function wetten(w, i, [x, y, z]) {
 const body = (w, id) => w.water.find((b) => b.id === id);
 
 // Rules agreement.
-rejectWorld("volume size differs from the rules", "does not match the rules' volume", (w) => { w.volume.size.y = 32; });
-rejectWorld("volume origin differs from the rules", "does not match the rules' volume", (w) => { w.volume.origin.x = 0; });
-rejectWorld("materials differ in a slug", 'materials[13] is "granite", the rules say "stone"', (w) => { w.materials[13] = "granite"; });
+// The volume is compared field by field in schema order; numbers print as JavaScript's String(n)
+// does, which Go reproduces (see numberTexts).
+rejectWorld("volume origin differs from the rules", "volume origin (0,-8,-8) does not match the rules' origin (-8,-8,-8)", (w) => { w.volume.origin.x = 0; });
+rejectWorld("volume origin differs by 1e-7 m", "volume origin (1e-7,-8,-8) does not match the rules' origin (-8,-8,-8)", (w) => { w.volume.origin.x = 1e-7; });
+rejectWorld("volume blockMeters differs from the rules", "volume blockMeters 0.30000000000000004 does not match the rules' blockMeters 0.5", (w) => { w.volume.blockMeters = 0.1 + 0.2; });
+rejectWorld("volume size differs from the rules", "volume size 32x32x32 does not match the rules' size 32x16x32", (w) => { w.volume.size.y = 32; });
+rejectWorld("volume chunkSize differs from the rules (schema-invalid)", "volume chunkSize 32 does not match the rules' chunkSize 16", (w) => { w.volume.chunkSize = 32; }, w0, true);
+rejectWorld("materials differ in a slug", "materials[13] is \"granite\", the rules say \"stone\"", (w) => { w.materials[13] = "granite"; });
 rejectWorld("materials differ in length", "materials has 25 entries, the rules have 26", (w) => { w.materials.pop(); });
-rejectWorld("materials differ in order", 'materials[1] is "water", the rules say "bedrock"', (w) => { [w.materials[1], w.materials[2]] = [w.materials[2], w.materials[1]]; });
+rejectWorld("materials differ in order", "materials[1] is \"water\", the rules say \"bedrock\"", (w) => { [w.materials[1], w.materials[2]] = [w.materials[2], w.materials[1]]; });
 // Chunk list.
 rejectWorld("chunks out of order", "chunk 2: index is not ascending (follows chunk 3)", (w) => { w.chunks.reverse(); });
 rejectWorld("duplicate chunk index", "chunk 0: duplicate index", (w) => { w.chunks[1].i = 0; });
-rejectWorld("chunk index outside the volume", "chunk 4: index is outside the chunk range", (w) => { w.chunks[2].i = 4; });
-rejectWorld("chunk index far outside the volume", "chunk 5119: index is outside the chunk range", (w) => { w.chunks[2].i = 5119; });
-rejectWorld("chunk with non-canonical data", "chunk 2: data: run 1 repeats material 1", (w) => { w.chunks[1].data = pairsToBase64([[1, 100], [1, 3996]]); });
-rejectWorld("chunk with bad base64", "chunk 0: data: base64 character", (w) => { w.chunks[0].data = "AQAA-A=="; });
+rejectWorld("chunk index outside the volume", "chunk 4: index is outside the chunk range [0, 4)", (w) => { w.chunks[2].i = 4; });
+rejectWorld("chunk index far outside the volume", "chunk 5119: index is outside the chunk range [0, 4)", (w) => { w.chunks[2].i = 5119; });
+rejectWorld("chunk with non-canonical data", "chunk 2: data: run 1 repeats material 1 of the previous run", (w) => { w.chunks[1].data = pairsToBase64([[1, 100], [1, 3996]]); });
+rejectWorld("chunk with bad base64", "chunk 0: data: base64 character at offset 4 is outside the standard alphabet", (w) => { w.chunks[0].data = "AQAA-A=="; });
 rejectWorld("chunk with a material outside the table", "chunk 3: data: run 0: material 26 is outside the table of 26", (w) => { w.chunks[2].data = pairsToBase64([[26, 4096]]); });
-rejectWorld("chunk with wet value 2", "chunk 0: wet: run 1: wet value 2", (w) => { w.chunks[0].wet = pairsToBase64([[0, 100], [2, 3996]]); });
-rejectWorld("chunk with wet as an empty string", "chunk 0: wet: wet is empty", (w) => { w.chunks[0].wet = ""; });
-rejectWorld("chunk with wet that encodes all dry", "chunk 0: wet: wet is all dry", (w) => { w.chunks[0].wet = pairsToBase64([[0, 4096]]); });
+rejectWorld("chunk with wet value 2", "chunk 0: wet: run 1: wet value 2 is not 0 or 1", (w) => { w.chunks[0].wet = pairsToBase64([[0, 100], [2, 3996]]); });
+rejectWorld("chunk with wet as an empty string", "chunk 0: wet: wet is empty; a dry chunk omits wet", (w) => { w.chunks[0].wet = ""; });
+rejectWorld("chunk with wet that encodes all dry", "chunk 0: wet: wet is all dry; a dry chunk omits wet", (w) => { w.chunks[0].wet = pairsToBase64([[0, 4096]]); });
 // Wet bits only on wettable materials.
-rejectWorld("chunk with a wet air cell", 'chunk 0: wet cell (0,10,0) is "air", which is not wettable', (w) => { wetten(w, 0, [0, 10, 0]); });
-rejectWorld("chunk with a wet water cell", 'chunk 0: wet cell (0,4,0) is "water", which is not wettable', (w) => { wetten(w, 0, [0, 4, 0]); });
-rejectWorld("chunk with a wet stone cell", 'chunk 3: wet cell (24,2,24) is "stone", which is not wettable', (w) => { wetten(w, 3, [24, 2, 24]); });
+rejectWorld("chunk with a wet air cell", "chunk 0: wet cell (0,10,0) is \"air\", which is not wettable", (w) => { wetten(w, 0, [0, 10, 0]); });
+rejectWorld("chunk with a wet water cell", "chunk 0: wet cell (0,4,0) is \"water\", which is not wettable", (w) => { wetten(w, 0, [0, 4, 0]); });
+rejectWorld("chunk with a wet stone cell", "chunk 3: wet cell (24,2,24) is \"stone\", which is not wettable", (w) => { wetten(w, 3, [24, 2, 24]); });
 // The body list.
-rejectWorld("duplicate body id", 'water body "wb_sea": duplicate id', (w) => { w.water[0].id = "wb_sea"; });
-rejectWorld("bodies unsorted", 'water body "wb_pool" is out of order after "wb_sea"', (w) => { w.water.reverse(); });
-rejectWorld("bodies unsorted by bytes, not length", 'water body "wb_sea" is out of order after "wb_zz"', (w) => { w.water[0].id = "wb_zz"; });
-rejectWorld("a second sea", 'water body "wb_spring": a second sea after "wb_sea"', (w) => { body(w, "wb_spring").kind = "sea"; }, w1);
+rejectWorld("duplicate body id", "water body \"wb_sea\": duplicate id", (w) => { w.water[0].id = "wb_sea"; });
+rejectWorld("bodies unsorted", "water body \"wb_pool\" is out of order after \"wb_sea\": bodies are ascending by id bytes", (w) => { w.water.reverse(); });
+rejectWorld("bodies unsorted by bytes, not length", "water body \"wb_sea\" is out of order after \"wb_zz\": bodies are ascending by id bytes", (w) => { w.water[0].id = "wb_zz"; });
+rejectWorld("a second sea", "water body \"wb_spring\": a second sea after \"wb_sea\"; at most one body is a sea", (w) => { body(w, "wb_spring").kind = "sea"; }, w1);
 // Kind fields.
-rejectWorld("a sea with volumeLiters", 'water body "wb_sea": kind sea forbids volumeLiters', (w) => { body(w, "wb_sea").volumeLiters = 1000; });
-rejectWorld("a sea with inflow", 'water body "wb_sea": kind sea forbids inflowLitersPerTick', (w) => { body(w, "wb_sea").inflowLitersPerTick = 5; });
-rejectWorld("a spring with volumeLiters", 'water body "wb_spring": kind spring forbids volumeLiters', (w) => { body(w, "wb_spring").volumeLiters = 1000; }, w1);
-rejectWorld("a spring without inflow", 'water body "wb_spring": kind spring requires inflowLitersPerTick', (w) => { delete body(w, "wb_spring").inflowLitersPerTick; }, w1);
-rejectWorld("a pool without volumeLiters", 'water body "wb_pool": kind pool requires volumeLiters', (w) => { delete body(w, "wb_pool").volumeLiters; });
-rejectWorld("a pool with inflow", 'water body "wb_pool": kind pool forbids inflowLitersPerTick', (w) => { body(w, "wb_pool").inflowLitersPerTick = 5; });
+rejectWorld("a sea with volumeLiters", "water body \"wb_sea\": kind sea forbids volumeLiters", (w) => { body(w, "wb_sea").volumeLiters = 1000; });
+rejectWorld("a sea with inflow", "water body \"wb_sea\": kind sea forbids inflowLitersPerTick", (w) => { body(w, "wb_sea").inflowLitersPerTick = 5; });
+rejectWorld("a spring with volumeLiters", "water body \"wb_spring\": kind spring forbids volumeLiters", (w) => { body(w, "wb_spring").volumeLiters = 1000; }, w1);
+rejectWorld("a spring without inflow", "water body \"wb_spring\": kind spring requires inflowLitersPerTick", (w) => { delete body(w, "wb_spring").inflowLitersPerTick; }, w1);
+rejectWorld("a pool without volumeLiters", "water body \"wb_pool\": kind pool requires volumeLiters", (w) => { delete body(w, "wb_pool").volumeLiters; });
+rejectWorld("a pool with inflow", "water body \"wb_pool\": kind pool forbids inflowLitersPerTick", (w) => { body(w, "wb_pool").inflowLitersPerTick = 5; });
 // Anchors.
-rejectWorld("anchor outside the volume", 'water body "wb_pool": anchor (32,8,16) is outside the volume', (w) => { body(w, "wb_pool").anchor.x = 32; });
-rejectWorld("anchor on ground", 'water body "wb_pool": anchor (5,7,16) is not a water cell', (w) => { body(w, "wb_pool").anchor.y = 7; });
-rejectWorld("anchor in an omitted chunk", 'water body "wb_sea": anchor (20,4,0) is not a water cell', (w) => { body(w, "wb_sea").anchor.x = 20; });
+rejectWorld("anchor outside the volume", "water body \"wb_pool\": anchor (32,8,16) is outside the volume", (w) => { body(w, "wb_pool").anchor.x = 32; });
+rejectWorld("anchor on ground", "water body \"wb_pool\": anchor (5,7,16) is not a water cell", (w) => { body(w, "wb_pool").anchor.y = 7; });
+rejectWorld("anchor in an omitted chunk", "water body \"wb_sea\": anchor (20,4,0) is not a water cell", (w) => { body(w, "wb_sea").anchor.x = 20; });
 // Regions.
-rejectWorld("anchor in another body's region", 'water body "wb_pool": its region holds the anchor of water body "wb_sea"', (w) => { body(w, "wb_sea").anchor = { x: 6, y: 8, z: 17 }; });
-rejectWorld("two bodies whose water touches", 'water body "wb_pool": its region holds the anchor of water body "wb_sea"', (w) => { paint(w, 0, [7, 7, 9], "water"); }, w1);
-rejectWorld("anchor not the smallest cell of its region", 'water body "wb_pool": anchor (6,8,17) is not the smallest cell of its region; (5,8,16) is', (w) => { body(w, "wb_pool").anchor = { x: 6, y: 8, z: 17 }; });
-rejectWorld("anchor not the smallest cell, below it", 'water body "wb_sea": anchor (288,5,0) is not the smallest cell of its region; (288,4,0) is', (w) => { body(w, "wb_sea").anchor.y = 5; }, worldCases[3].world);
+rejectWorld("anchor in another body's region", "water body \"wb_pool\": its region holds the anchor of water body \"wb_sea\"; bodies that touch are one body", (w) => { body(w, "wb_sea").anchor = { x: 6, y: 8, z: 17 }; });
+rejectWorld("two bodies whose water touches", "water body \"wb_pool\": its region holds the anchor of water body \"wb_sea\"; bodies that touch are one body", (w) => { paint(w, 0, [7, 7, 9], "water"); }, w1);
+rejectWorld("anchor not the smallest cell of its region", "water body \"wb_pool\": anchor (6,8,17) is not the smallest cell of its region; (5,8,16) is", (w) => { body(w, "wb_pool").anchor = { x: 6, y: 8, z: 17 }; });
+rejectWorld("anchor not the smallest cell, below it", "water body \"wb_sea\": anchor (288,5,0) is not the smallest cell of its region; (288,4,0) is", (w) => { body(w, "wb_sea").anchor.y = 5; }, worldCases[3].world);
 rejectWorld("water outside every region", "chunk 3: water cell (24,2,24) lies in no water body's region", (w) => { paint(w, 3, [24, 2, 24], "water"); });
 rejectWorld("water of a removed body", "chunk 2: water cell (5,8,16) lies in no water body's region", (w) => { w.water.shift(); });
 // Falls.
-rejectWorld("fall to its own body", 'water body "wb_pool": fall 0 targets its own body', (w) => { body(w, "wb_pool").falls[0].to = "wb_pool"; });
-rejectWorld("fall to an unknown body", 'water body "wb_pool": fall 0 targets unknown body "wb_nowhere"', (w) => { w.water[0].falls[0].to = "wb_nowhere"; });
-rejectWorld("fall to a body at the same level", 'water body "wb_pool": fall 0 targets "wb_sea" at -5125 mm, not below this body\'s -5125 mm', (w) => { body(w, "wb_pool").levelMm = -5125; });
-rejectWorld("fall to a higher body", 'water body "wb_pool": fall 0 targets "wb_sea" at -5125 mm, not below this body\'s -6000 mm', (w) => { body(w, "wb_pool").levelMm = -6000; });
-rejectWorld("fall at x beyond the volume", 'water body "wb_pool": fall 0 at (32,8,16) is outside the volume', (w) => { w.water[0].falls[0].at.x = 32; });
-rejectWorld("fall at y beyond the volume", 'water body "wb_pool": fall 0 at (5,16,16) is outside the volume', (w) => { w.water[0].falls[0].at.y = 16; });
-rejectWorld("fall at z beyond the volume", 'water body "wb_pool": fall 0 at (5,8,32) is outside the volume', (w) => { w.water[0].falls[0].at.z = 32; });
-rejectWorld("fall at an air cell", 'water body "wb_pool": fall 0 at (5,9,16) is not a cell of this body\'s region', (w) => { w.water[0].falls[0].at.y = 9; });
-rejectWorld("fall at a cell of the target's region", 'water body "wb_pool": fall 0 at (5,5,15) is not a cell of this body\'s region', (w) => { w.water[0].falls[0].at = { x: 5, y: 5, z: 15 }; });
+rejectWorld("fall to its own body", "water body \"wb_pool\": fall 0 targets its own body", (w) => { body(w, "wb_pool").falls[0].to = "wb_pool"; });
+rejectWorld("fall to an unknown body", "water body \"wb_pool\": fall 0 targets unknown body \"wb_nowhere\"", (w) => { w.water[0].falls[0].to = "wb_nowhere"; });
+rejectWorld("fall to a body at the same level", "water body \"wb_pool\": fall 0 targets \"wb_sea\" at -5125 mm, not below this body's -5125 mm", (w) => { body(w, "wb_pool").levelMm = -5125; });
+rejectWorld("fall to a higher body", "water body \"wb_pool\": fall 0 targets \"wb_sea\" at -5125 mm, not below this body's -6000 mm", (w) => { body(w, "wb_pool").levelMm = -6000; });
+rejectWorld("fall at x beyond the volume", "water body \"wb_pool\": fall 0 at (32,8,16) is outside the volume", (w) => { w.water[0].falls[0].at.x = 32; });
+rejectWorld("fall at y beyond the volume", "water body \"wb_pool\": fall 0 at (5,16,16) is outside the volume", (w) => { w.water[0].falls[0].at.y = 16; });
+rejectWorld("fall at z beyond the volume", "water body \"wb_pool\": fall 0 at (5,8,32) is outside the volume", (w) => { w.water[0].falls[0].at.z = 32; });
+rejectWorld("fall at an air cell", "water body \"wb_pool\": fall 0 at (5,9,16) is not a cell of this body's region", (w) => { w.water[0].falls[0].at.y = 9; });
+rejectWorld("fall at a cell of the target's region", "water body \"wb_pool\": fall 0 at (5,5,15) is not a cell of this body's region", (w) => { w.water[0].falls[0].at = { x: 5, y: 5, z: 15 }; });
 // Fall order: the spring's falls are [(3,10,8)->pool, (6,10,8)->pool, (6,10,8)->sea].
-const notCanonical = 'water body "wb_spring": fall 1 is not in canonical order';
+const notCanonical = "water body \"wb_spring\": fall 1 is not in canonical order (by cell of at, then by to)";
 rejectWorld("falls reversed", notCanonical, (w) => { w.water[2].falls.reverse(); }, w1);
 rejectWorld("falls descending by cell with equal target", notCanonical, (w) => { const f = w.water[2].falls; [f[0], f[1]] = [f[1], f[0]]; }, w1);
-rejectWorld("falls equal cell, descending target", 'water body "wb_spring": fall 2 is not in canonical order', (w) => { const f = w.water[2].falls; [f[1], f[2]] = [f[2], f[1]]; }, w1);
-rejectWorld("duplicate fall", 'water body "wb_spring": fall 1 duplicates fall 0', (w) => { w.water[2].falls[1] = clone(w.water[2].falls[0]); }, w1);
+rejectWorld("falls equal cell, descending target", "water body \"wb_spring\": fall 2 is not in canonical order (by cell of at, then by to)", (w) => { const f = w.water[2].falls; [f[1], f[2]] = [f[2], f[1]]; }, w1);
+rejectWorld("duplicate fall", "water body \"wb_spring\": fall 1 duplicates fall 0", (w) => { w.water[2].falls[1] = clone(w.water[2].falls[0]); }, w1);
 
 // VerifyFingerprints guards the volume before it sizes anything. Some of these volumes are
 // schema-invalid on purpose: tests decode them without schema validation.
@@ -566,8 +594,18 @@ for (const [file, description, expectPath, mutate] of invalid) {
   writeFileSync(join(invalidDir, file), JSON.stringify({ description, expectPath, data }, null, 2) + "\n");
 }
 
+// Messages print numbers as JavaScript's String(n) does. Go reproduces it; these pin every branch:
+// integers, fixed point, small and large exponents, shortest round-trip digits, the extremes.
+const numberTexts = [
+  0, 0.5, -8, 0.0625, 4, -10000, 10000, 0.1, 0.30000000000000004, -7.9999999, 123456789, 123456789.125,
+  1e-6, 1.5e-6, 1e-7, -1e-7, 1.5e-7, 0.000123, 2 ** 53, 2 ** 53 + 2, 1e20, 123456789012345680000,
+  1e21, -1e21, 1.2345e21, 9.999999999999999e20, 1e300, -1.5e300, 5e-324, 2.2250738585072014e-308,
+  1.7976931348623157e308,
+].map((value) => ({ value, text: String(value) }));
+
 const vectors = {
   note: "Generated by make-block-vectors.mjs from the ADR 0012 byte layouts using node:crypto only. Do not edit.",
+  numberTexts,
   airFingerprint: airFp,
   chunkCases,
   worldCases,

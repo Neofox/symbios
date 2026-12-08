@@ -45,10 +45,11 @@ type rejectedWet struct {
 }
 
 type rejectedWorld struct {
-	Name        string                    `json:"name"`
-	Want        string                    `json:"want"`
-	World       json.RawMessage           `json:"world"`
-	RulesVolume contracts.BlockVolumeSpec `json:"rulesVolume"`
+	Name          string                    `json:"name"`
+	Want          string                    `json:"want"`
+	World         json.RawMessage           `json:"world"`
+	RulesVolume   contracts.BlockVolumeSpec `json:"rulesVolume"`
+	SchemaInvalid bool                      `json:"schemaInvalid"`
 }
 
 type rejectedFingerprints struct {
@@ -57,8 +58,14 @@ type rejectedFingerprints struct {
 	World json.RawMessage `json:"world"`
 }
 
+type numberText struct {
+	Value float64 `json:"value"`
+	Text  string  `json:"text"`
+}
+
 type vectors struct {
-	AirFingerprint string `json:"airFingerprint"`
+	NumberTexts    []numberText `json:"numberTexts"`
+	AirFingerprint string       `json:"airFingerprint"`
 	ChunkCases     []chunkCase
 	WorldCases     []worldCase
 	Tiny           struct {
@@ -118,6 +125,20 @@ func decodeWorld(t *testing.T, raw json.RawMessage) contracts.BlockWorld {
 	t.Helper()
 	w, err := contracts.Decode[contracts.BlockWorld](raw)
 	if err != nil {
+		t.Fatal(err)
+	}
+	return w
+}
+
+// world decodes a rejected world: with schema validation, unless it breaks the
+// schema on purpose.
+func (c rejectedWorld) world(t *testing.T) contracts.BlockWorld {
+	t.Helper()
+	if !c.SchemaInvalid {
+		return decodeWorld(t, c.World)
+	}
+	var w contracts.BlockWorld
+	if err := json.Unmarshal(c.World, &w); err != nil {
 		t.Fatal(err)
 	}
 	return w
@@ -236,13 +257,14 @@ func TestTinyFixtureVerifies(t *testing.T) {
 	}
 }
 
-func mustContain(t *testing.T, err error, want string) {
+// mustSay checks the full message: Go and TypeScript print the same text.
+func mustSay(t *testing.T, err error, want string) {
 	t.Helper()
 	if err == nil {
-		t.Fatalf("accepted; want an error containing %q", want)
+		t.Fatalf("accepted; want the error %q", want)
 	}
-	if !strings.Contains(err.Error(), want) {
-		t.Fatalf("error %q does not contain %q", err, want)
+	if err.Error() != want {
+		t.Fatalf("error %q, want %q", err, want)
 	}
 }
 
@@ -251,19 +273,18 @@ func TestRejectsNonCanonical(t *testing.T) {
 	for _, c := range v.RejectedRuns {
 		t.Run("runs/"+c.Name, func(t *testing.T) {
 			_, err := DecodeRuns(c.Data, c.Materials)
-			mustContain(t, err, c.Want)
+			mustSay(t, err, c.Want)
 		})
 	}
 	for _, c := range v.RejectedWet {
 		t.Run("wet/"+c.Name, func(t *testing.T) {
 			_, err := DecodeWet(c.Wet)
-			mustContain(t, err, c.Want)
+			mustSay(t, err, c.Want)
 		})
 	}
 	for _, c := range v.RejectedWorlds {
 		t.Run("world/"+c.Name, func(t *testing.T) {
-			w := decodeWorld(t, c.World)
-			mustContain(t, ValidateWorld(w, rulesWith(t, c.RulesVolume)), c.Want)
+			mustSay(t, ValidateWorld(c.world(t), rulesWith(t, c.RulesVolume)), "blocks: "+c.Want)
 		})
 	}
 	// Some of these volumes break the schema on purpose; VerifyFingerprints
@@ -274,7 +295,7 @@ func TestRejectsNonCanonical(t *testing.T) {
 			if err := json.Unmarshal(c.World, &w); err != nil {
 				t.Fatal(err)
 			}
-			mustContain(t, VerifyFingerprints(w), c.Want)
+			mustSay(t, VerifyFingerprints(w), "blocks: "+c.Want)
 		})
 	}
 }
@@ -285,7 +306,7 @@ func TestWorldErrorsNameTheirSubject(t *testing.T) {
 	v := loadVectors(t)
 	chunk := regexp.MustCompile(`chunk \d+`)
 	for _, c := range v.RejectedWorlds {
-		err := ValidateWorld(decodeWorld(t, c.World), rulesWith(t, c.RulesVolume))
+		err := ValidateWorld(c.world(t), rulesWith(t, c.RulesVolume))
 		if err == nil {
 			t.Errorf("%s: accepted", c.Name)
 			continue
@@ -363,24 +384,18 @@ func TestRejectsNegativeIndices(t *testing.T) {
 	bad := w
 	bad.Chunks = slices.Clone(w.Chunks)
 	bad.Chunks[0].I = -1
-	if err := ValidateWorld(bad, rules); err == nil || !strings.Contains(err.Error(), "chunk range") {
-		t.Fatalf("negative chunk index: got %v", err)
-	}
+	mustSay(t, ValidateWorld(bad, rules), "blocks: chunk -1: index is outside the chunk range [0, 4)")
 
 	bad = w
 	bad.Water = slices.Clone(w.Water)
 	bad.Water[0].Falls = slices.Clone(w.Water[0].Falls)
 	bad.Water[0].Falls[0].At.Z = -1
-	if err := ValidateWorld(bad, rules); err == nil || !strings.Contains(err.Error(), "fall 0 at (5,8,-1) is outside the volume") {
-		t.Fatalf("negative fall position: got %v", err)
-	}
+	mustSay(t, ValidateWorld(bad, rules), `blocks: water body "wb_pool": fall 0 at (5,8,-1) is outside the volume`)
 
 	bad = w
 	bad.Water = slices.Clone(w.Water)
 	bad.Water[0].Anchor.X = -1
-	if err := ValidateWorld(bad, rules); err == nil || !strings.Contains(err.Error(), "anchor (-1,8,16) is outside the volume") {
-		t.Fatalf("negative anchor: got %v", err)
-	}
+	mustSay(t, ValidateWorld(bad, rules), `blocks: water body "wb_pool": anchor (-1,8,16) is outside the volume`)
 }
 
 func TestWorldFingerprintIgnoresBodyOrder(t *testing.T) {
@@ -411,7 +426,19 @@ func TestRejectsMoreThan256Bodies(t *testing.T) {
 	for len(w.Water) <= maxBodies {
 		w.Water = append(w.Water, w.Water[0])
 	}
-	if err := ValidateWorld(w, rulesWith(t, w.Volume)); err == nil || !strings.Contains(err.Error(), "water has 257 bodies, more than 256") {
-		t.Fatalf("257 bodies: got %v", err)
+	mustSay(t, ValidateWorld(w, rulesWith(t, w.Volume)), "blocks: water has 257 bodies, more than 256")
+}
+
+// Messages print numbers as JavaScript's String(n) does, so both languages
+// print the same text.
+func TestNumbersPrintAsJavaScriptDoes(t *testing.T) {
+	v := loadVectors(t)
+	if len(v.NumberTexts) == 0 {
+		t.Fatal("no numberTexts in the vectors")
+	}
+	for _, c := range v.NumberTexts {
+		if got := jsNumber(c.Value); got != c.Text {
+			t.Errorf("jsNumber(%v) = %q, JavaScript prints %q", c.Value, got, c.Text)
+		}
 	}
 }

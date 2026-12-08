@@ -44,6 +44,22 @@ function rulesWith(volume: BlockVolumeSpec): BlockRules {
   return r;
 }
 
+/** The full message fn throws, or "" when it accepts. Go and TypeScript print the same text. */
+function messageOf(fn: () => void): string {
+  try {
+    fn();
+  } catch (e) {
+    return (e as Error).message;
+  }
+  return "";
+}
+
+type RejectedWorld = (typeof vectors.rejectedWorlds)[number] & { schemaInvalid?: boolean };
+
+/** A rejected world: parsed with schema validation, unless it breaks the schema on purpose. */
+const rejectedWorld = (c: RejectedWorld): BlockWorld =>
+  c.schemaInvalid ? (structuredClone(c.world) as unknown as BlockWorld) : parse("BlockWorld", c.world);
+
 describe("vectors", () => {
   it("airFingerprint matches", () => {
     expect(airFingerprint()).toBe(vectors.airFingerprint);
@@ -96,36 +112,31 @@ it("tiny fixture verifies", () => {
 describe("rejects non-canonical input", () => {
   for (const c of vectors.rejectedRuns) {
     it(`runs: ${c.name}`, () => {
-      expect(() => decodeRuns(c.data, c.materials)).toThrow(c.want);
+      expect(messageOf(() => decodeRuns(c.data, c.materials))).toBe(c.want);
     });
   }
   for (const c of vectors.rejectedWet) {
     it(`wet: ${c.name}`, () => {
-      expect(() => decodeWet(c.wet)).toThrow(c.want);
+      expect(messageOf(() => decodeWet(c.wet))).toBe(c.want);
     });
   }
-  for (const c of vectors.rejectedWorlds) {
+  for (const c of vectors.rejectedWorlds as RejectedWorld[]) {
     it(`world: ${c.name}`, () => {
-      const w = parse("BlockWorld", c.world);
-      expect(() => validateWorld(w, rulesWith(c.rulesVolume))).toThrow(c.want);
+      const w = rejectedWorld(c);
+      expect(messageOf(() => validateWorld(w, rulesWith(c.rulesVolume)))).toBe(c.want);
     });
   }
   // Some of these volumes break the schema on purpose; verifyFingerprints must refuse them on its
   // own, so they are not parsed.
   for (const c of vectors.rejectedFingerprints) {
     it(`fingerprints: ${c.name}`, () => {
-      expect(() => verifyFingerprints(structuredClone(c.world) as unknown as BlockWorld)).toThrow(c.want);
+      expect(messageOf(() => verifyFingerprints(structuredClone(c.world) as unknown as BlockWorld))).toBe(c.want);
     });
   }
   it("world errors name their subject: a chunk index, a body id, or the rules", () => {
-    for (const c of vectors.rejectedWorlds) {
-      const w = parse("BlockWorld", c.world);
-      let message = "";
-      try {
-        validateWorld(w, rulesWith(c.rulesVolume));
-      } catch (e) {
-        message = (e as Error).message;
-      }
+    for (const c of vectors.rejectedWorlds as RejectedWorld[]) {
+      const w = rejectedWorld(c);
+      const message = messageOf(() => validateWorld(w, rulesWith(c.rulesVolume)));
       expect(message, c.name).not.toBe("");
       if (/chunk \d+/.test(c.want)) expect(message, c.name).toMatch(/chunk \d+/);
       else if (c.want.includes('water body "')) expect(message, c.name).toContain('water body "wb_');
@@ -141,13 +152,13 @@ it("rejects negative indices", () => {
   const rules = rulesWith(w.volume);
   const badChunk = structuredClone(w);
   badChunk.chunks[0]!.i = -1;
-  expect(() => validateWorld(badChunk, rules)).toThrow("chunk range");
+  expect(messageOf(() => validateWorld(badChunk, rules))).toBe("chunk -1: index is outside the chunk range [0, 4)");
   const badFall = structuredClone(w);
   badFall.water[0]!.falls[0]!.at.z = -1;
-  expect(() => validateWorld(badFall, rules)).toThrow("fall 0 at (5,8,-1) is outside the volume");
+  expect(messageOf(() => validateWorld(badFall, rules))).toBe('water body "wb_pool": fall 0 at (5,8,-1) is outside the volume');
   const badAnchor = structuredClone(w);
   badAnchor.water[0]!.anchor.x = -1;
-  expect(() => validateWorld(badAnchor, rules)).toThrow("anchor (-1,8,16) is outside the volume");
+  expect(messageOf(() => validateWorld(badAnchor, rules))).toBe('water body "wb_pool": anchor (-1,8,16) is outside the volume');
 });
 
 // The schema bounds water at 256 bodies, so the vectors cannot carry more. The region labels rely
@@ -155,7 +166,13 @@ it("rejects negative indices", () => {
 it("rejects more than 256 bodies", () => {
   const w = structuredClone(parse("BlockWorld", vectors.worldCases[0]!.world));
   while (w.water.length <= 256) w.water.push(structuredClone(w.water[0]!));
-  expect(() => validateWorld(w, rulesWith(w.volume))).toThrow("water has 257 bodies, more than 256");
+  expect(messageOf(() => validateWorld(w, rulesWith(w.volume)))).toBe("water has 257 bodies, more than 256");
+});
+
+// Messages print numbers with String(n); Go reproduces it against the same table.
+it("numberTexts are what String(n) prints", () => {
+  expect(vectors.numberTexts.length).toBeGreaterThan(0);
+  for (const { value, text } of vectors.numberTexts) expect(`${value}`).toBe(text);
 });
 
 it("an empty wet is dry", () => {
@@ -219,38 +236,43 @@ describe("validateRules", () => {
     if (i < 0) throw new Error(`island has no ${slug} material`);
     return i;
   };
-  // Gives a material a new category and makes it neither diggable nor placeable, which every
-  // category allows.
+  // Gives a material a new category and makes it neither diggable, placeable nor wettable, which
+  // every category allows.
   const recategorize = (r: BlockRules, slug: string, category: BlockRules["materials"][number]["category"]) => {
     const m = r.materials[index(r, slug)]!;
     m.category = category;
     m.diggable = false;
     m.placeable = false;
+    m.wettable = false;
   };
 
   it("accepts the island rules", () => {
     expect(() => validateRules(islandRules())).not.toThrow();
   });
 
-  // Each case breaks one invariant and nothing else, so its error is its own.
+  // Each case breaks one invariant and nothing else, so its error is its own. want is the full
+  // message; Go's rules_test.go holds the same texts.
   const cases: [string, string, (r: BlockRules) => void][] = [
-    ["air not first", "material 0 must be air", (r) => { r.materials.unshift(r.materials.splice(1, 1)[0]!); }],
-    ["air slug on a non-air category", "material 0 must be air", (r) => { r.materials[0]!.category = "ground"; }],
-    ["second air category", "only index 0 may", (r) => { recategorize(r, "grass", "air"); }],
-    ["duplicate slug", "repeats slug", (r) => { r.materials[index(r, "dirt")]!.slug = "grass"; }],
+    ["air not first", 'material 0 must be air (slug "bedrock", category "bedrock")', (r) => { r.materials.unshift(r.materials.splice(1, 1)[0]!); }],
+    ["air slug on a non-air category", 'material 0 must be air (slug "air", category "ground")', (r) => { r.materials[0]!.category = "ground"; }],
+    ["second air category", 'material 3 ("grass") has category air; only index 0 may', (r) => { recategorize(r, "grass", "air"); }],
+    ["duplicate slug", 'material 9 repeats slug "grass" of material 3', (r) => { r.materials[index(r, "dirt")]!.slug = "grass"; }],
     ["two bedrocks", "want exactly one bedrock material, have 2", (r) => { recategorize(r, "marsh", "bedrock"); }],
     ["no bedrock", "want exactly one bedrock material, have 0", (r) => { recategorize(r, "bedrock", "ground"); }],
     ["two fluids", "want exactly one fluid material, have 2", (r) => { recategorize(r, "marsh", "fluid"); }],
     ["no fluid", "want exactly one fluid material, have 0", (r) => { recategorize(r, "water", "ground"); }],
-    ["diggable without digMillis", "has no digMillis", (r) => { delete r.materials[index(r, "dirt")]!.digMillis; }],
-    ["diggable without yields", "has no yields", (r) => { delete r.materials[index(r, "dirt")]!.yields; }],
-    ["fluid placeable", "cannot be placeable", (r) => { r.materials[index(r, "water")]!.placeable = true; }],
-    ["fluid diggable", "cannot be diggable", (r) => {
+    ["diggable without digMillis", 'diggable material 9 ("dirt") has no digMillis', (r) => { delete r.materials[index(r, "dirt")]!.digMillis; }],
+    ["diggable without yields", 'diggable material 9 ("dirt") has no yields', (r) => { delete r.materials[index(r, "dirt")]!.yields; }],
+    ["fluid placeable", 'material 2 ("water") is fluid and cannot be placeable', (r) => { r.materials[index(r, "water")]!.placeable = true; }],
+    ["fluid diggable", 'material 2 ("water") is fluid and cannot be diggable', (r) => {
       const m = r.materials[index(r, "water")]!;
       m.diggable = true;
       m.digMillis = 1000;
       m.yields = "block.dirt";
     }],
+    ["air wettable", 'material 0 ("air") is air and cannot be wettable', (r) => { r.materials[index(r, "air")]!.wettable = true; }],
+    ["fluid wettable", 'material 2 ("water") is fluid and cannot be wettable', (r) => { r.materials[index(r, "water")]!.wettable = true; }],
+    ["bedrock wettable", 'material 1 ("bedrock") is bedrock and cannot be wettable', (r) => { r.materials[index(r, "bedrock")]!.wettable = true; }],
     ["chunkSize zero", "chunkSize is 0, the codec fixes it at 16", (r) => { r.volume.chunkSize = 0; }],
     ["chunkSize 8, which divides the size", "chunkSize is 8, the codec fixes it at 16", (r) => { r.volume.chunkSize = 8; }],
     ["size not divisible by chunkSize", "size 500x80x512 is not divisible by chunkSize 16", (r) => { r.volume.size.x = 500; }],
@@ -259,7 +281,7 @@ describe("validateRules", () => {
     it(`rejects: ${name}`, () => {
       const r = islandRules();
       mutate(r);
-      expect(() => validateRules(r)).toThrow(want);
+      expect(messageOf(() => validateRules(r))).toBe(want);
     });
   }
 });

@@ -17,7 +17,8 @@ import (
 //   - Slugs are unique.
 //   - Exactly one material is bedrock.
 //   - Exactly one material is fluid: its cells are the water cells of a world.
-//   - Only ground and building materials may be diggable or placeable.
+//   - Only ground and building materials may be diggable, placeable or
+//     wettable.
 //   - A diggable material has digMillis and yields.
 //   - chunkSize is 16, the codec's chunk edge.
 //   - Every volume axis is divisible by chunkSize.
@@ -26,19 +27,19 @@ func ValidateRules(r contracts.BlockRules) error {
 		return fmt.Errorf("blocks: no materials")
 	}
 	if first := r.Materials[0]; first.Slug != "air" || first.Category != contracts.BlockCategoryAir {
-		return fmt.Errorf("blocks: material 0 must be air (slug %q, category %q)", first.Slug, first.Category)
+		return fmt.Errorf(`blocks: material 0 must be air (slug "%s", category "%s")`, first.Slug, first.Category)
 	}
 	seen := make(map[contracts.BlockMaterialSlug]int, len(r.Materials))
 	bedrock, fluid := 0, 0
 	for i, m := range r.Materials {
 		if j, dup := seen[m.Slug]; dup {
-			return fmt.Errorf("blocks: material %d repeats slug %q of material %d", i, m.Slug, j)
+			return fmt.Errorf(`blocks: material %d repeats slug "%s" of material %d`, i, m.Slug, j)
 		}
 		seen[m.Slug] = i
 		switch m.Category {
 		case contracts.BlockCategoryAir:
 			if i != 0 {
-				return fmt.Errorf("blocks: material %d (%q) has category air; only index 0 may", i, m.Slug)
+				return fmt.Errorf(`blocks: material %d ("%s") has category air; only index 0 may`, i, m.Slug)
 			}
 		case contracts.BlockCategoryBedrock:
 			bedrock++
@@ -47,16 +48,19 @@ func ValidateRules(r contracts.BlockRules) error {
 		}
 		editable := m.Category == contracts.BlockCategoryGround || m.Category == contracts.BlockCategoryBuilding
 		if m.Diggable && !editable {
-			return fmt.Errorf("blocks: material %d (%q) is %s and cannot be diggable", i, m.Slug, m.Category)
+			return fmt.Errorf(`blocks: material %d ("%s") is %s and cannot be diggable`, i, m.Slug, m.Category)
 		}
 		if m.Placeable && !editable {
-			return fmt.Errorf("blocks: material %d (%q) is %s and cannot be placeable", i, m.Slug, m.Category)
+			return fmt.Errorf(`blocks: material %d ("%s") is %s and cannot be placeable`, i, m.Slug, m.Category)
+		}
+		if m.Wettable && !editable {
+			return fmt.Errorf(`blocks: material %d ("%s") is %s and cannot be wettable`, i, m.Slug, m.Category)
 		}
 		if m.Diggable && m.DigMillis == nil {
-			return fmt.Errorf("blocks: diggable material %d (%q) has no digMillis", i, m.Slug)
+			return fmt.Errorf(`blocks: diggable material %d ("%s") has no digMillis`, i, m.Slug)
 		}
 		if m.Diggable && m.Yields == nil {
-			return fmt.Errorf("blocks: diggable material %d (%q) has no yields", i, m.Slug)
+			return fmt.Errorf(`blocks: diggable material %d ("%s") has no yields`, i, m.Slug)
 		}
 	}
 	if bedrock != 1 {

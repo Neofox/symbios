@@ -1677,8 +1677,8 @@ export interface BlockExtent {
 export type BlockMaterialSlug = string;
 
 /**
- * One entry of the material table. Only ground and building materials may be diggable or
- * placeable; a diggable material needs digMillis and yields.
+ * One entry of the material table. Only ground and building materials may be diggable,
+ * placeable or wettable; a diggable material needs digMillis and yields.
  */
 export interface BlockMaterial {
   slug: BlockMaterialSlug;
@@ -1687,7 +1687,10 @@ export interface BlockMaterial {
   digMillis?: DurationMillis;
   yields?: Slug;
   placeable: boolean;
-  /** Whether this material becomes wet when 6-adjacent to water. */
+  /**
+   * Whether this material becomes wet when 6-adjacent to water. Only ground and building
+   * materials may be.
+   */
   wettable: boolean;
 }
 

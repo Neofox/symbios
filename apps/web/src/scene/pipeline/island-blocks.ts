@@ -360,8 +360,9 @@ export function convertIsland(t: TerrainData, rules: BlockRules): BlockWorld {
   }
 
   // ---- regions: each body's water is the one 6-connected component of its anchor ----
-  // Water of different bodies never touches (refused above), so a fill from an anchor stays in its
-  // body. A body with water outside that component, such as an inland sea, is refused here.
+  // The fill from each anchor must count exactly the body's cells. Fewer means water of the body
+  // lies outside the component, such as an inland sea; more means the fill reached another body's
+  // water. The at-rest check above already refuses contact, but this check does not rely on it.
   const seen = new Uint32Array(Math.ceil((X * Y * Z) / 32));
   const isSeen = (i: number) => (seen[i >>> 5]! & (1 << (i & 31))) !== 0;
   const queue: number[] = [];
@@ -395,6 +396,8 @@ export function convertIsland(t: TerrainData, rules: BlockRules): BlockWorld {
         }
       }
     }
+    // Every cell of the body is in the region, so the fill reached water of another body.
+    throw new Error(`island blocks: ${g.id} region from its anchor ${ax},${ay},${az} holds ${queue.length} water cells, but the body has ${g.cells}`);
   }
 
   // ---- wet: every wettable solid block 6-adjacent to water ----

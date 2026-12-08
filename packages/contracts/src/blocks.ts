@@ -317,10 +317,12 @@ const UNASSIGNED = 0xffff;
 /**
  * Validates a full download against the rules, in this order (ADR 0012, "Decoding"):
  *
- * 1. The volume and the material table equal the rules'.
+ * 1. The volume equals the rules', field by field: origin, blockMeters, size, chunkSize. The
+ *    material table equals the rules'.
  * 2. The chunk list is ascending, unique, in range and decodable, and wet bits are set only on
  *    cells whose material is wettable.
- * 3. Body ids are unique and ascending by bytes; at most one body is a sea.
+ * 3. There are at most 256 bodies, the schema's bound. Then, per body in order: its id is unique
+ *    and ascending by bytes, and it is not a second sea.
  * 4. Kind fields: a sea has neither volumeLiters nor inflowLitersPerTick, a spring has
  *    inflowLitersPerTick only, a pool has volumeLiters only.
  * 5. Every anchor is a water cell (a cell whose material is fluid) inside the volume.
@@ -330,17 +332,27 @@ const UNASSIGNED = 0xffff;
  * 8. Falls: to is another body, which exists and has a lower level; at is a cell of this body's
  *    region; the list is strictly ascending in canonical order.
  *
- * Fingerprints are checked by verifyFingerprints. The messages mirror internal/blocks/codec.go.
+ * Fingerprints are checked by verifyFingerprints. The messages are internal/blocks/codec.go's
+ * text: strings between double quotes without escaping, numbers as String(n) prints them (Go's
+ * jsNumber), pinned in full by block-vectors.json.
  */
 export function validateWorld(w: BlockWorld, r: BlockRules): void {
   const a = w.volume;
   const b = r.volume;
-  if (
-    a.origin.x !== b.origin.x || a.origin.y !== b.origin.y || a.origin.z !== b.origin.z ||
-    a.blockMeters !== b.blockMeters || a.chunkSize !== b.chunkSize ||
-    a.size.x !== b.size.x || a.size.y !== b.size.y || a.size.z !== b.size.z
-  ) {
-    throw new Error(`volume ${JSON.stringify(a)} does not match the rules' volume ${JSON.stringify(b)}`);
+  // Field by field, in schema order; the error names the first that differs.
+  const origin = (o: typeof a.origin) => `(${o.x},${o.y},${o.z})`;
+  const size = (s: typeof a.size) => `${s.x}x${s.y}x${s.z}`;
+  if (a.origin.x !== b.origin.x || a.origin.y !== b.origin.y || a.origin.z !== b.origin.z) {
+    throw new Error(`volume origin ${origin(a.origin)} does not match the rules' origin ${origin(b.origin)}`);
+  }
+  if (a.blockMeters !== b.blockMeters) {
+    throw new Error(`volume blockMeters ${a.blockMeters} does not match the rules' blockMeters ${b.blockMeters}`);
+  }
+  if (a.size.x !== b.size.x || a.size.y !== b.size.y || a.size.z !== b.size.z) {
+    throw new Error(`volume size ${size(a.size)} does not match the rules' size ${size(b.size)}`);
+  }
+  if (a.chunkSize !== b.chunkSize) {
+    throw new Error(`volume chunkSize ${a.chunkSize} does not match the rules' chunkSize ${b.chunkSize}`);
   }
   if (w.materials.length !== r.materials.length) {
     throw new Error(`materials has ${w.materials.length} entries, the rules have ${r.materials.length}`);
@@ -552,6 +564,7 @@ export function validateRules(r: BlockRules): void {
     const editable = m.category === "ground" || m.category === "building";
     if (m.diggable && !editable) throw new Error(`material ${i} ("${m.slug}") is ${m.category} and cannot be diggable`);
     if (m.placeable && !editable) throw new Error(`material ${i} ("${m.slug}") is ${m.category} and cannot be placeable`);
+    if (m.wettable && !editable) throw new Error(`material ${i} ("${m.slug}") is ${m.category} and cannot be wettable`);
     if (m.diggable && m.digMillis === undefined) throw new Error(`diggable material ${i} ("${m.slug}") has no digMillis`);
     if (m.diggable && m.yields === undefined) throw new Error(`diggable material ${i} ("${m.slug}") has no yields`);
   });

@@ -21,6 +21,7 @@ The island was a heightfield with prefab objects on a 1 m grid. Creatures must b
 
 - `WorldManifest.blocks.materials` lists the materials. A material's index is its position in the list. Index 0 is `air`.
 - The table is append-only. A slug is never moved, reused or removed.
+- Only ground and building materials may be diggable, placeable or wettable. `ValidateRules` enforces it.
 - Two ground materials are added to today's palette, `autumn_floor` and `pond_bed`, so the converted island keeps its autumn wood and pond beds.
 
 ### Run encoding
@@ -74,7 +75,7 @@ The bodies are flat surfaces at a level, with falls between them, as in the voxe
    - Every water cell of the world lies in exactly one body's region. There is no orphan water.
 4. **Kind fields.** A sea has neither `volumeLiters` nor `inflowLitersPerTick`. A spring has `inflowLitersPerTick` and no `volumeLiters`. A pool has `volumeLiters` and no `inflowLitersPerTick`. At most one body is a sea.
 5. **Falls.** A fall's `to` is not its own body's id, and it names an existing body whose `levelMm` is lower than this body's. Its `at` is a cell of this body's region.
-6. **Wet.** Wet bits may be set only on cells whose material is `wettable` in the rules. The island's rules make air, water and bedrock not wettable.
+6. **Wet.** Wet bits may be set only on cells whose material is `wettable` in the rules. Only ground and building materials may be wettable, so air, water and bedrock never are.
 
 ### Water units
 
@@ -82,7 +83,9 @@ The bodies are flat surfaces at a level, with falls between them, as in the voxe
 
 ### Decoding
 
-A decoder accepts exactly what the canonical encoder produces and rejects anything else. The error names the chunk index or the body id. Go and TypeScript make the same checks in the same order, with the same messages (Go adds a `blocks: ` prefix).
+A decoder accepts exactly what the canonical encoder produces and rejects anything else. The error names the chunk index or the body id. Go and TypeScript make the same checks in the same order, with the same messages. Go adds a `blocks: ` prefix to every message except those of the run and wet decoders.
+
+Messages print strings between double quotes without escaping, integers in decimal, and every other number as JavaScript's `String(n)` prints it. `block-vectors.json` pins every rejection's message in full.
 
 Run encoding, for chunk data and wet strings:
 
@@ -97,9 +100,9 @@ Run encoding, for chunk data and wet strings:
 
 `ValidateWorld` checks a full download against the rules, in this order:
 
-1. The volume and the material table equal the rules'.
+1. The volume equals the rules', compared field by field in schema order: `origin`, `blockMeters`, `size`, `chunkSize`. The error names the first field that differs. The material table equals the rules'.
 2. The volume is cut into whole 16-block chunks, as above. Chunk entries are ascending by index, unique and inside the chunk range, and each one decodes. Wet bits are set only on wettable materials. The chunks are checked one by one, in order.
-3. There are at most 256 bodies, the schema's bound. Body ids are unique and ascending by bytes. At most one body is a sea.
+3. There are at most 256 bodies, the schema's bound. Then, per body in order: its id is unique and ascending by bytes after the previous body's, and it is not a second sea.
 4. Each body has the fields its kind requires, and none that it forbids.
 5. Every anchor lies inside the volume and is a water cell.
 6. For each body in order, its region holds no other body's anchor, and its anchor is the smallest cell of its region.
