@@ -41,7 +41,9 @@ type BlockVolumeSpec struct {
 	Origin      Vec3        `json:"origin"`
 	BlockMeters float64     `json:"blockMeters"`
 	Size        BlockExtent `json:"size"`
-	ChunkSize   int64       `json:"chunkSize"`
+	// ChunkSize: Edge of a chunk in blocks. The block codec fixes it at 16 (ADR
+	// 0012).
+	ChunkSize int64 `json:"chunkSize"`
 }
 
 // SchemaName returns the contract name used for validation.

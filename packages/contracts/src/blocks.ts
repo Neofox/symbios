@@ -216,12 +216,16 @@ export function worldFingerprint(chunks: readonly string[], bodies: readonly Wat
   });
   for (const b of sorted) {
     const head = utf8.encode(b.id);
-    const fixed = new Uint8Array(head.length + 1 + 1 + 4 + 8 + 4 + 2);
+    const fixed = new Uint8Array(head.length + 1 + 1 + 6 + 4 + 8 + 4 + 2);
     const v = new DataView(fixed.buffer);
     fixed.set(head, 0);
     let o = head.length + 1; // the 0x00 after the id is already zero
     v.setUint8(o, b.kind === "sea" ? 0 : b.kind === "spring" ? 1 : 2);
     o += 1;
+    v.setInt16(o, b.anchor.x, true);
+    v.setInt16(o + 2, b.anchor.y, true);
+    v.setInt16(o + 4, b.anchor.z, true);
+    o += 6;
     v.setInt32(o, b.levelMm, true);
     o += 4;
     v.setBigInt64(o, BigInt(b.volumeLiters ?? -1), true);
@@ -251,8 +255,17 @@ export function worldFingerprint(chunks: readonly string[], bodies: readonly Wat
 
 // ---- worlds ----
 
-function chunkCount(v: BlockVolumeSpec): number {
-  return (v.size.x / v.chunkSize) * (v.size.y / v.chunkSize) * (v.size.z / v.chunkSize);
+/**
+ * Checks that the volume is cut into whole chunks of the codec's size and returns the number of
+ * chunks along x, y and z. Nothing is sized from the volume before this check.
+ */
+function volumeGrid(v: BlockVolumeSpec): [number, number, number] {
+  if (v.chunkSize !== CHUNK_SIZE) throw new Error(`volume chunkSize is ${v.chunkSize}, the codec fixes it at ${CHUNK_SIZE}`);
+  const s = v.size;
+  if (!(s.x >= 1 && s.y >= 1 && s.z >= 1) || s.x % CHUNK_SIZE !== 0 || s.y % CHUNK_SIZE !== 0 || s.z % CHUNK_SIZE !== 0) {
+    throw new Error(`volume size ${s.x}x${s.y}x${s.z} is not a positive multiple of chunkSize ${CHUNK_SIZE}`);
+  }
+  return [s.x / CHUNK_SIZE, s.y / CHUNK_SIZE, s.z / CHUNK_SIZE];
 }
 
 // Byte-wise order of UTF-8, which differs from JS string order outside the BMP.
@@ -266,8 +279,8 @@ function compareBytes(a: string, b: string): number {
 
 // Checks the chunk list (ascending, unique, in range, decodable) and calls visit for every chunk.
 function walkChunks(w: BlockWorld, visit?: (c: BlockWorld["chunks"][number], values: Uint16Array, wet: Uint8Array | null) => void): void {
-  if (w.volume.chunkSize !== CHUNK_SIZE) throw new Error(`volume chunkSize is ${w.volume.chunkSize}, the codec fixes it at ${CHUNK_SIZE}`);
-  const count = chunkCount(w.volume);
+  const [nx, ny, nz] = volumeGrid(w.volume);
+  const count = nx * ny * nz;
   let prev = -1;
   for (const c of w.chunks) {
     if (c.i < 0 || c.i >= count) throw new Error(`chunk ${c.i}: index is outside the chunk range [0, ${count})`);
@@ -292,11 +305,32 @@ function walkChunks(w: BlockWorld, visit?: (c: BlockWorld["chunks"][number], val
   }
 }
 
+/** The six face neighbours of a cell. */
+const STEP_X = [-1, 1, 0, 0, 0, 0];
+const STEP_Y = [0, 0, -1, 1, 0, 0];
+const STEP_Z = [0, 0, 0, 0, -1, 1];
+/** The schema's bound on water bodies. Region labels rely on it. */
+const MAX_BODIES = 256;
+/** Labels a water cell that no body's region holds yet. */
+const UNASSIGNED = 0xffff;
+
 /**
- * Validates a full download against the rules: the volume and material table must equal the
- * rules', the chunk list must be ascending, unique, in range and decodable, water bodies must be
- * unique and ascending by id bytes, fall targets must exist, fall positions must lie inside the
- * volume and falls must be in canonical order. Fingerprints are checked by verifyFingerprints.
+ * Validates a full download against the rules, in this order (ADR 0012, "Decoding"):
+ *
+ * 1. The volume and the material table equal the rules'.
+ * 2. The chunk list is ascending, unique, in range and decodable, and wet bits are set only on
+ *    cells whose material is wettable.
+ * 3. Body ids are unique and ascending by bytes; at most one body is a sea.
+ * 4. Kind fields: a sea has neither volumeLiters nor inflowLitersPerTick, a spring has
+ *    inflowLitersPerTick only, a pool has volumeLiters only.
+ * 5. Every anchor is a water cell (a cell whose material is fluid) inside the volume.
+ * 6. Each body's region, the 6-connected component of water cells that contains its anchor, holds
+ *    no other body's anchor, and the anchor is its smallest volume cell index.
+ * 7. Every water cell lies in a region.
+ * 8. Falls: to is another body, which exists and has a lower level; at is a cell of this body's
+ *    region; the list is strictly ascending in canonical order.
+ *
+ * Fingerprints are checked by verifyFingerprints. The messages mirror internal/blocks/codec.go.
  */
 export function validateWorld(w: BlockWorld, r: BlockRules): void {
   const a = w.volume;
@@ -311,13 +345,64 @@ export function validateWorld(w: BlockWorld, r: BlockRules): void {
   if (w.materials.length !== r.materials.length) {
     throw new Error(`materials has ${w.materials.length} entries, the rules have ${r.materials.length}`);
   }
+  const fluid = new Uint8Array(r.materials.length);
+  const wettable = new Uint8Array(r.materials.length);
   w.materials.forEach((m, i) => {
-    const want = r.materials[i]!.slug;
-    if (m !== want) throw new Error(`materials[${i}] is "${m}", the rules say "${want}"`);
+    const rule = r.materials[i]!;
+    if (m !== rule.slug) throw new Error(`materials[${i}] is "${m}", the rules say "${rule.slug}"`);
+    fluid[i] = rule.category === "fluid" ? 1 : 0;
+    wettable[i] = rule.wettable ? 1 : 0;
   });
-  walkChunks(w);
-  const ids = new Set(w.water.map((x) => x.id));
-  const size = w.volume.size;
+
+  // Chunks: decode, check wet bits, label water cells. A chunk with water gets one label per cell:
+  // 0 for a cell that is not water, UNASSIGNED, or the index + 1 of the body whose region holds it.
+  const [nx, ny, nz] = volumeGrid(w.volume);
+  const X = a.size.x, Y = a.size.y, Z = a.size.z;
+  const slot = new Int32Array(nx * ny * nz).fill(-1);
+  const labels: Uint16Array[] = [];
+  const labelled: number[] = []; // the chunk index of each labels entry, ascending
+  const position = (c: number, i: number): [number, number, number] => {
+    const cx = c % nx, cz = Math.floor(c / nx) % nz, cy = Math.floor(c / (nx * nz));
+    return [cx * CHUNK_SIZE + (i & 15), cy * CHUNK_SIZE + (i >> 8), cz * CHUNK_SIZE + ((i >> 4) & 15)];
+  };
+  walkChunks(w, (c, values, wet) => {
+    if (wet !== null) {
+      for (let byte = 0; byte < WET_BYTES; byte++) {
+        for (let bits = wet[byte]!, k = 0; bits !== 0; k++, bits >>= 1) {
+          if ((bits & 1) === 0) continue;
+          const m = values[(byte << 3) | k]!;
+          if (wettable[m] === 0) {
+            const [x, y, z] = position(c.i, (byte << 3) | k);
+            throw new Error(`chunk ${c.i}: wet cell (${x},${y},${z}) is "${w.materials[m]}", which is not wettable`);
+          }
+        }
+      }
+    }
+    let first = 0;
+    while (first < CHUNK_CELLS && fluid[values[first]!] === 0) first++;
+    if (first === CHUNK_CELLS) return;
+    const cells = new Uint16Array(CHUNK_CELLS);
+    for (let i = first; i < CHUNK_CELLS; i++) if (fluid[values[i]!] !== 0) cells[i] = UNASSIGNED;
+    slot[c.i] = labels.length;
+    labels.push(cells);
+    labelled.push(c.i);
+  });
+  // The label slot of (x, y, z), which must lie inside the volume: labels entry * 4096 + cell
+  // index, or -1 when its chunk holds no water. label() reads 0 (not water) for -1.
+  const slotOf = (x: number, y: number, z: number): number => {
+    const s = slot[(x >> 4) + nx * ((z >> 4) + nz * (y >> 4))]!;
+    return s < 0 ? -1 : s * CHUNK_CELLS + (x & 15) + CHUNK_SIZE * ((z & 15) + CHUNK_SIZE * (y & 15));
+  };
+  const label = (i: number): number => (i < 0 ? 0 : labels[Math.floor(i / CHUNK_CELLS)]![i % CHUNK_CELLS]!);
+  const setLabel = (i: number, v: number): void => {
+    labels[Math.floor(i / CHUNK_CELLS)]![i % CHUNK_CELLS] = v;
+  };
+  const inVolume = (p: { x: number; y: number; z: number }) => p.x >= 0 && p.x < X && p.y >= 0 && p.y < Y && p.z >= 0 && p.z < Z;
+
+  // The body list.
+  if (w.water.length > MAX_BODIES) throw new Error(`water has ${w.water.length} bodies, more than ${MAX_BODIES}`);
+  const index = new Map<string, number>();
+  let sea = -1;
   w.water.forEach((body, i) => {
     if (i > 0) {
       const prev = w.water[i - 1]!.id;
@@ -325,15 +410,95 @@ export function validateWorld(w: BlockWorld, r: BlockRules): void {
       if (order === 0) throw new Error(`water body "${body.id}": duplicate id`);
       if (order < 0) throw new Error(`water body "${body.id}" is out of order after "${prev}": bodies are ascending by id bytes`);
     }
+    if (body.kind === "sea") {
+      if (sea >= 0) throw new Error(`water body "${body.id}": a second sea after "${w.water[sea]!.id}"; at most one body is a sea`);
+      sea = i;
+    }
+    index.set(body.id, i);
+  });
+
+  // Kind fields.
+  for (const body of w.water) {
+    const fields: [string, boolean, boolean][] = [
+      ["volumeLiters", body.volumeLiters !== undefined, body.kind === "pool"],
+      ["inflowLitersPerTick", body.inflowLitersPerTick !== undefined, body.kind === "spring"],
+    ];
+    for (const [name, has, want] of fields) {
+      if (has && !want) throw new Error(`water body "${body.id}": kind ${body.kind} forbids ${name}`);
+      if (!has && want) throw new Error(`water body "${body.id}": kind ${body.kind} requires ${name}`);
+    }
+  }
+
+  // Anchors.
+  for (const body of w.water) {
+    const { x, y, z } = body.anchor;
+    if (!inVolume(body.anchor)) throw new Error(`water body "${body.id}": anchor (${x},${y},${z}) is outside the volume`);
+    if (label(slotOf(x, y, z)) === 0) throw new Error(`water body "${body.id}": anchor (${x},${y},${z}) is not a water cell`);
+  }
+
+  // Regions: a flood fill from each anchor over 6-adjacent water cells. A region that reached an
+  // earlier body's anchor would have been refused at that body, so every fill starts on an
+  // unassigned cell. The fill is inlined: it visits every water cell of the world once.
+  const queue: number[] = [];
+  w.water.forEach((body, k) => {
+    const mine = k + 1;
+    const { x: ax, y: ay, z: az } = body.anchor;
+    const start = ax + X * (az + Z * ay);
+    setLabel(slotOf(ax, ay, az), mine);
+    queue.length = 0;
+    queue.push(start);
+    let least = start;
+    for (let head = 0; head < queue.length; head++) {
+      const p = queue[head]!;
+      const x = p % X, t = (p - x) / X, z = t % Z, y = (t - z) / Z;
+      for (let d = 0; d < 6; d++) {
+        const qx = x + STEP_X[d]!, qy = y + STEP_Y[d]!, qz = z + STEP_Z[d]!;
+        if (qx < 0 || qy < 0 || qz < 0 || qx >= X || qy >= Y || qz >= Z) continue;
+        const s = slot[(qx >> 4) + nx * ((qz >> 4) + nz * (qy >> 4))]!;
+        if (s < 0) continue;
+        const cells = labels[s]!;
+        const i = (qx & 15) + CHUNK_SIZE * ((qz & 15) + CHUNK_SIZE * (qy & 15));
+        if (cells[i] !== UNASSIGNED) continue;
+        cells[i] = mine;
+        const q = qx + X * (qz + Z * qy);
+        queue.push(q);
+        if (q < least) least = q;
+      }
+    }
+    w.water.forEach((other, j) => {
+      if (j !== k && label(slotOf(other.anchor.x, other.anchor.y, other.anchor.z)) === mine) {
+        throw new Error(`water body "${body.id}": its region holds the anchor of water body "${other.id}"; bodies that touch are one body`);
+      }
+    });
+    if (least !== start) {
+      const x = least % X, t = (least - x) / X, z = t % Z, y = (t - z) / Z;
+      throw new Error(`water body "${body.id}": anchor (${ax},${ay},${az}) is not the smallest cell of its region; (${x},${y},${z}) is`);
+    }
+  });
+
+  // No orphan water.
+  labels.forEach((cells, s) => {
+    const i = cells.indexOf(UNASSIGNED);
+    if (i >= 0) {
+      const [x, y, z] = position(labelled[s]!, i);
+      throw new Error(`chunk ${labelled[s]}: water cell (${x},${y},${z}) lies in no water body's region`);
+    }
+  });
+
+  // Falls.
+  w.water.forEach((body, k) => {
     let prevCell = -1;
     let prevTo = "";
     body.falls.forEach((f, j) => {
-      if (!ids.has(f.to)) throw new Error(`water body "${body.id}": fall ${j} targets unknown body "${f.to}"`);
+      if (f.to === body.id) throw new Error(`water body "${body.id}": fall ${j} targets its own body`);
+      const t = index.get(f.to);
+      if (t === undefined) throw new Error(`water body "${body.id}": fall ${j} targets unknown body "${f.to}"`);
+      const level = w.water[t]!.levelMm;
+      if (level >= body.levelMm) throw new Error(`water body "${body.id}": fall ${j} targets "${f.to}" at ${level} mm, not below this body's ${body.levelMm} mm`);
       const { x, y, z } = f.at;
-      if (x < 0 || x >= size.x || y < 0 || y >= size.y || z < 0 || z >= size.z) {
-        throw new Error(`water body "${body.id}": fall ${j} at (${x},${y},${z}) is outside the volume`);
-      }
-      const cell = x + size.x * (z + size.z * y);
+      if (!inVolume(f.at)) throw new Error(`water body "${body.id}": fall ${j} at (${x},${y},${z}) is outside the volume`);
+      if (label(slotOf(x, y, z)) !== k + 1) throw new Error(`water body "${body.id}": fall ${j} at (${x},${y},${z}) is not a cell of this body's region`);
+      const cell = x + X * (z + Z * y);
       if (j > 0 && cell === prevCell && f.to === prevTo) {
         throw new Error(`water body "${body.id}": fall ${j} duplicates fall ${j - 1}`);
       }
@@ -347,12 +512,12 @@ export function validateWorld(w: BlockWorld, r: BlockRules): void {
 }
 
 /**
- * Recomputes every chunk fingerprint and the world fingerprint of a full download. The error names
- * the first mismatching chunk index, or "world".
+ * Recomputes every chunk fingerprint and the world fingerprint of a full download. The volume is
+ * checked first; the error names the first mismatching chunk index, or "world".
  */
 export function verifyFingerprints(w: BlockWorld): void {
-  if (w.volume.chunkSize !== CHUNK_SIZE) throw new Error(`volume chunkSize is ${w.volume.chunkSize}, the codec fixes it at ${CHUNK_SIZE}`);
-  const chunks: string[] = new Array<string>(chunkCount(w.volume)).fill("");
+  const [nx, ny, nz] = volumeGrid(w.volume);
+  const chunks: string[] = new Array<string>(nx * ny * nz).fill("");
   walkChunks(w, (c, values, wet) => {
     const got = chunkFingerprint(values, wet);
     if (got !== c.fingerprint) throw new Error(`chunk ${c.i}: fingerprint is "${c.fingerprint}", recomputed "${got}"`);
@@ -376,12 +541,14 @@ export function validateRules(r: BlockRules): void {
   }
   const seen = new Map<string, number>();
   let bedrock = 0;
+  let fluid = 0;
   r.materials.forEach((m, i) => {
     const j = seen.get(m.slug);
     if (j !== undefined) throw new Error(`material ${i} repeats slug "${m.slug}" of material ${j}`);
     seen.set(m.slug, i);
     if (m.category === "air" && i !== 0) throw new Error(`material ${i} ("${m.slug}") has category air; only index 0 may`);
     if (m.category === "bedrock") bedrock++;
+    if (m.category === "fluid") fluid++;
     const editable = m.category === "ground" || m.category === "building";
     if (m.diggable && !editable) throw new Error(`material ${i} ("${m.slug}") is ${m.category} and cannot be diggable`);
     if (m.placeable && !editable) throw new Error(`material ${i} ("${m.slug}") is ${m.category} and cannot be placeable`);
@@ -389,8 +556,9 @@ export function validateRules(r: BlockRules): void {
     if (m.diggable && m.yields === undefined) throw new Error(`diggable material ${i} ("${m.slug}") has no yields`);
   });
   if (bedrock !== 1) throw new Error(`want exactly one bedrock material, have ${bedrock}`);
+  if (fluid !== 1) throw new Error(`want exactly one fluid material, have ${fluid}`);
   const c = r.volume.chunkSize;
-  if (!(c >= 1)) throw new Error(`chunkSize must be positive, have ${c}`);
+  if (c !== CHUNK_SIZE) throw new Error(`chunkSize is ${c}, the codec fixes it at ${CHUNK_SIZE}`);
   const s = r.volume.size;
   if (s.x % c !== 0 || s.y % c !== 0 || s.z % c !== 0) {
     throw new Error(`size ${s.x}x${s.y}x${s.z} is not divisible by chunkSize ${c}`);

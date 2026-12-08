@@ -332,9 +332,9 @@ describe("convertIsland", { timeout: 60_000 }, () => {
     expect([...pairs].sort()).toEqual(["wb_lake>wb_river_03", "wb_river_02>wb_sea", "wb_river_03>wb_river_02", "wb_river_13>wb_lake", "wb_river_16>wb_river_13"]);
     expect(bodies.get("wb_pond")!.volumeLiters).toBe(18 * 4 * 375 / 4);
 
-    // At rest: no pool or spring water block has air below it, and its only horizontal air
-    // contacts face a column of a lower body that this body declares a fall from, at this
-    // column's top water block.
+    // At rest: no pool or spring water block has air below it, it never touches water of another
+    // body, and its only horizontal air contacts face a column of a lower body that this body
+    // declares a fall from, at this column's top water block.
     const fallAt = new Set(w.water.flatMap((b) => b.falls.map((f) => `${b.id}:${f.at.x},${f.at.y},${f.at.z}>${f.to}`)));
     let bad = 0;
     forEachColumn((x, z) => {
@@ -352,16 +352,38 @@ describe("convertIsland", { timeout: 60_000 }, () => {
           const b = bodyOfColumn(x + dx, z + dz);
           if (n === water && b === a) continue;
           const other = b === undefined ? undefined : bodies.get(b)!.levelMm;
-          let lipped: boolean;
-          if (n === air) lipped = other !== undefined && other < level && fallAt.has(`${a}:${x},${top},${z}>${b}`);
-          else if (other === undefined || other === level) lipped = false;
-          else if (other < level) lipped = fallAt.has(`${a}:${x},${top},${z}>${b}`);
-          else lipped = fallAt.has(`${b}:${x + dx},${d.topWater(x + dx, z + dz)},${z + dz}>${a}`);
+          // Water of another body is never at rest beside this one, at any level.
+          const lipped = n === air && other !== undefined && other < level && fallAt.has(`${a}:${x},${top},${z}>${b}`);
           if (!lipped && bad++ < 5) expect(`${a} ${x},${y},${z} faces ${b ?? "dry"} at ${x + dx},${z + dz}`).toBe("a declared lip");
         }
       }
     });
     expect(bad).toBe(0);
+  });
+
+  it("anchors each body at its water block with the smallest volume index, and no water touches another body's", () => {
+    const w = world();
+    const d = decoded();
+    const { water } = d.materials;
+    // Derived from the terrain: the body of each water block is the body of its column.
+    const least = new Map<string, number>();
+    let contacts = 0;
+    forEachColumn((x, z) => {
+      const a = bodyOfColumn(x, z);
+      if (a === undefined) return;
+      for (let y = d.topWater(x, z); d.block(x, y, z) === water; y--) {
+        least.set(a, Math.min(least.get(a) ?? Infinity, index(x, y, z)));
+        for (const [dx, dz] of [[1, 0], [0, 1]] as const) {
+          if (d.block(x + dx, y, z + dz) === water && bodyOfColumn(x + dx, z + dz) !== a) contacts++;
+        }
+      }
+    });
+    expect(contacts).toBe(0);
+    expect(w.water.map((b) => b.id).sort()).toEqual([...least.keys()].sort());
+    for (const b of w.water) {
+      const i = least.get(b.id)!;
+      expect(b.anchor, b.id).toEqual({ x: i % X, y: Math.floor(i / (X * Z)), z: Math.floor(i / X) % Z });
+    }
   });
 
   it("marks every wettable block beside water wet, and nothing else", () => {
@@ -408,6 +430,36 @@ describe("convertIsland", { timeout: 60_000 }, () => {
     const x = 2 * (inner % W), z = 2 * Math.floor(inner / W);
     expect(() => convertIsland(leaky, rules)).toThrow(/wb_lake/);
     expect(() => convertIsland(leaky, rules)).toThrow(new RegExp(`\\b(${x}|${x + 1}),\\d+,(${z}|${z + 1})\\b`));
+  });
+
+  it("refuses an inland sea", () => {
+    // A dry inland cell, with dry land on every side, drops below the sea level: it fills with
+    // sea water that cannot reach the sea.
+    const inland: TerrainData = structuredClone(t);
+    const W = t.gridWidth;
+    const dry = (c: number) => !pondOf.has(c) && !deckCells.has(c) && ground(c % W, Math.floor(c / W)) >= 1;
+    const cell = Array.from({ length: W * t.gridDepth }, (_, c) => c).find((c) => dry(c) && [1, -1, W, -W].every((o) => dry(c + o)))!;
+    inland.heights[cell] = -t.origin.y / t.heightStepMeters; // ground at 0 m, under the sea's 0.375 m
+    const x = 2 * (cell % W), z = 2 * Math.floor(cell / W);
+    expect(() => convertIsland(inland, rules)).toThrow(new RegExp(`wb_sea water (${x}|${x + 1}),16,(${z}|${z + 1}) is not in its region.*inland sea`));
+  });
+
+  it("refuses water of two bodies that touch at different levels", () => {
+    // Two ponds on the same ground, 0.5 m apart in level, side by side: the upper one's water
+    // touches the lower one's.
+    const flat: TerrainData = structuredClone(t);
+    const W = t.gridWidth;
+    flat.heights = flat.heights.map(() => 4);
+    flat.ramps = [];
+    flat.bridges = [];
+    flat.props = [];
+    const row = (z: number) => Array.from({ length: 8 }, (_, i) => z * W + 10 + i);
+    for (const c of [...row(100), ...row(101)]) flat.heights[c] = 1;
+    flat.ponds = [
+      { id: "upper", levelMeters: 1.375, cells: row(100) },
+      { id: "lower", levelMeters: 0.875, cells: row(101) },
+    ];
+    expect(() => convertIsland(flat, rules)).toThrow(/wb_upper \(level 1375 mm\) water \d+,17,201 touches water \d+,17,202 of wb_lower/);
   });
 
   it("refuses more than 256 falls on one body", () => {

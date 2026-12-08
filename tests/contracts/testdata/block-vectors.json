@@ -21609,7 +21609,7 @@
  ],
  "worldCases": [
   {
-   "name": "4 chunks, one omitted, a sea and a pool with a fall and a negative level",
+   "name": "4 chunks, one omitted, a sea and a pool with a fall and negative levels",
    "world": {
     "format": 1,
     "worldId": "wld_vectors",
@@ -21631,41 +21631,70 @@
     "materials": [
      "air",
      "bedrock",
-     "stone"
+     "water",
+     "grass",
+     "meadow_grass",
+     "forest_floor",
+     "autumn_floor",
+     "glade_moss",
+     "marsh",
+     "dirt",
+     "sand",
+     "dune_sand",
+     "clay",
+     "stone",
+     "rock",
+     "ore",
+     "path",
+     "tilled_soil",
+     "pond_bed",
+     "plank",
+     "log",
+     "cobble",
+     "cut_stone",
+     "brick",
+     "clay_tile",
+     "thatch"
     ],
     "chunks": [
      {
       "i": 0,
       "revision": 0,
-      "fingerprint": "ea4be03cef7f8b82",
-      "data": "AQAAAQIAAAMAAAAM",
-      "wet": "AQABAAAABgABAAIAAAD2DwEAAQA="
+      "fingerprint": "4965633b12cca60e",
+      "data": "AQAAAQ0AAAEKAAACAgAAAgAAAAo=",
+      "wet": "AAAAAwEAAAEAAAAM"
      },
      {
       "i": 2,
       "revision": 7,
-      "fingerprint": "8bfc12a36dd509c5",
-      "data": "AQD/DwIAAQA="
+      "fingerprint": "8033a9ad4f533ccd",
+      "data": "AQAAAQ0ABQUJAAEADQAOAAkABAANAAwACQAEAA0ADAAJAAQADQAMAAkABAANALgACQAFABIAAQAJAA4AEgAEAAkADAASAAQACQAMABIABAAJAAwAEgAEAAkAuAADAAUAAgABAAMADgACAAQAAwAMAAIABAADAAwAAgAEAAMADAACAAQAAwC4AAAAAAc=",
+      "wet": "AAAFBwEAAQAAAA4AAQAEAAAADAABAAQAAAAMAAEABAAAAAwAAQAEAAAAvAABAAEAAAABAAEAAgAAAAsAAQABAAAABAABAAEAAAAKAAEAAQAAAAQAAQABAAAACgABAAEAAAAEAAEAAQAAAAoAAQABAAAABAABAAEAAAALAAEABAAAAKgH"
      },
      {
       "i": 3,
       "revision": 1,
-      "fingerprint": "b3346383411636b2",
-      "data": "AgAAEA=="
+      "fingerprint": "09386faeaabe7507",
+      "data": "AQAAAQ0AAAYJAAABAwAAAQAAAAc="
      }
     ],
     "water": [
      {
       "id": "wb_pool",
       "kind": "pool",
-      "levelMm": -1500,
-      "volumeLiters": 1000,
+      "anchor": {
+       "x": 5,
+       "y": 8,
+       "z": 16
+      },
+      "levelMm": -3625,
+      "volumeLiters": 1594,
       "falls": [
        {
         "at": {
-         "x": 10,
-         "y": 3,
-         "z": 10
+         "x": 5,
+         "y": 8,
+         "z": 16
         },
         "to": "wb_sea"
        }
@@ -21674,35 +21703,54 @@
      {
       "id": "wb_sea",
       "kind": "sea",
-      "levelMm": 375,
+      "anchor": {
+       "x": 0,
+       "y": 4,
+       "z": 0
+      },
+      "levelMm": -5125,
       "falls": []
      }
     ],
     "props": [],
     "scatterSeed": 12345,
-    "fingerprint": "f7fa3be0b3c9b648"
+    "fingerprint": "851e4a9277946269"
+   },
+   "rulesVolume": {
+    "origin": {
+     "x": -8,
+     "y": -8,
+     "z": -8
+    },
+    "blockMeters": 0.5,
+    "size": {
+     "x": 32,
+     "y": 16,
+     "z": 32
+    },
+    "chunkSize": 16
    },
    "chunkFingerprints": [
-    "ea4be03cef7f8b82",
+    "4965633b12cca60e",
     "",
-    "8bfc12a36dd509c5",
-    "b3346383411636b2"
+    "8033a9ad4f533ccd",
+    "09386faeaabe7507"
    ],
-   "worldFingerprint": "f7fa3be0b3c9b648",
+   "worldFingerprint": "851e4a9277946269",
    "omitted": [
     1
    ]
   },
   {
-   "name": "every chunk omitted, all three kinds, level 0, volume 0, inflow, fall ties",
+   "name": "three chunks omitted, all three kinds, level 0, volume 0, inflow, fall ties",
    "world": {
     "format": 1,
     "worldId": "wld_vectors",
-    "eventCursor": 42,
+    "eventCursor": 3,
     "volume": {
      "origin": {
       "x": -8,
-      "y": -8,
+      "y": -4,
       "z": -8
      },
      "blockMeters": 0.5,
@@ -21716,13 +21764,49 @@
     "materials": [
      "air",
      "bedrock",
-     "stone"
+     "water",
+     "grass",
+     "meadow_grass",
+     "forest_floor",
+     "autumn_floor",
+     "glade_moss",
+     "marsh",
+     "dirt",
+     "sand",
+     "dune_sand",
+     "clay",
+     "stone",
+     "rock",
+     "ore",
+     "path",
+     "tilled_soil",
+     "pond_bed",
+     "plank",
+     "log",
+     "cobble",
+     "cut_stone",
+     "brick",
+     "clay_tile",
+     "thatch"
     ],
-    "chunks": [],
+    "chunks": [
+     {
+      "i": 0,
+      "revision": 3,
+      "fingerprint": "305b5e9ecd25691e",
+      "data": "AQAAAQ0ABwMKAAkADQAHAAoACQANAAcACgAJAA0ABwAKAAkADQAHAAoACQANAAcACgAJAA0ABwAKAAkADQAHAAoACQANAAcACgAJAA0AdwAKAAkADQAHAAoACQANAAcACgAJAA0ABwAKAAkADQAHAAoACQANAAcACgAJAA0ABwAKAAkADQAHAAoACQANAAcACgAJAA0AAwAJAAEADQACAAkAAQANAAwACQAEAA0AYAACAAkADQAHAAIACQANAAcAAgAJAA0ABwACAAkADQAHAAIACQANAAcAAgAJAA0ABwACAAkADQAHAAIACQANAAcAAgAJAA0AAwASAAEADQACABIAAQANAAwAEgAEAA0AYAACAAkADQAHAAIACQANAAcAAgAJAA0ABwACAAkADQAHAAIACQANAAcAAgAJAA0ABwACAAkADQAHAAIACQANAAcAAgAJAA0AAwACAAEADQACAAIAAQANAAwAAgAEAA0AYAACAAkADQAHAAIACQANAAcAAgAJAA0ABwACAAkADQAHAAIACQANAAcAAgAJAA0ABwACAAkADQAHAAIACQANAAMACQAEAAIACQANAAMAAAABAA0AAgAAAAEADQAMAAAABAANAGAAAAAJAA0ABwAAAAkADQAHAAAACQANAAcAAAAJAA0ABwAAAAkADQAHAAAACQANAAcAAAAJAA0ABwAAAAkADQADAAcABAAAAAkADQADAAAAAQANAAIAAAABAA0ADAAAAAQADQBZAAkABwAAAAkACQAHAAAACQAJAAcAAAAJAAkABwAAAAkACQAHAAAACQAJAAcAAAAJAAkABwAAAAkACQAHAAAACQAJAAMAAgAEAAAACQAJAAMAAAABAAkAAgAAAAEACQAMAAAABAAJAFkAAwAHAAAACQADAAcAAAAJAAMABwAAAAkAAwAHAAAACQADAAcAAAAJAAMABwAAAAkAAwAHAAAACQADAAcAAAAJAAMAAwAAAA0AAwADAAAAAQADAAIAAAABAAMADAAAAAQAAwBZAAAAAAQ=",
+      "wet": "AAAHBQEACQAAAAcAAQAJAAAABwABAAkAAAAHAAEACQAAAAcAAQAJAAAABwABAAkAAAAHAAEACQAAAAcAAQAJAAAABwABAAkAAAADAQEAAQAAAAIAAQABAAAADAABAAQAAADfAQEAAQAAAPwAAQAEAAAA7AABAAQAAAALAAEAAQAAABEAAQACAAAAagU="
+     }
+    ],
     "water": [
      {
       "id": "wb_pool",
       "kind": "pool",
+      "anchor": {
+       "x": 3,
+       "y": 7,
+       "z": 9
+      },
       "levelMm": 0,
       "volumeLiters": 0,
       "falls": []
@@ -21730,36 +21814,46 @@
      {
       "id": "wb_sea",
       "kind": "sea",
+      "anchor": {
+       "x": 7,
+       "y": 6,
+       "z": 0
+      },
       "levelMm": 375,
       "falls": []
      },
      {
       "id": "wb_spring",
       "kind": "spring",
-      "levelMm": 250,
+      "anchor": {
+       "x": 3,
+       "y": 10,
+       "z": 8
+      },
+      "levelMm": 1375,
       "inflowLitersPerTick": 5,
       "falls": [
        {
         "at": {
-         "x": 2,
-         "y": 3,
-         "z": 10
+         "x": 3,
+         "y": 10,
+         "z": 8
         },
         "to": "wb_pool"
        },
        {
         "at": {
-         "x": 10,
-         "y": 3,
-         "z": 10
+         "x": 6,
+         "y": 10,
+         "z": 8
         },
         "to": "wb_pool"
        },
        {
         "at": {
-         "x": 10,
-         "y": 3,
-         "z": 10
+         "x": 6,
+         "y": 10,
+         "z": 8
         },
         "to": "wb_sea"
        }
@@ -21768,31 +21862,399 @@
     ],
     "props": [],
     "scatterSeed": 12345,
-    "fingerprint": "4cc9e3ffb166e660"
+    "fingerprint": "b0afa265fc02c142"
+   },
+   "rulesVolume": {
+    "origin": {
+     "x": -8,
+     "y": -4,
+     "z": -8
+    },
+    "blockMeters": 0.5,
+    "size": {
+     "x": 32,
+     "y": 16,
+     "z": 32
+    },
+    "chunkSize": 16
+   },
+   "chunkFingerprints": [
+    "305b5e9ecd25691e",
+    "",
+    "",
+    ""
+   ],
+   "worldFingerprint": "b0afa265fc02c142",
+   "omitted": [
+    1,
+    2,
+    3
+   ]
+  },
+  {
+   "name": "2 x 2 x 2 chunks, water in the upper chunk layer",
+   "world": {
+    "format": 1,
+    "worldId": "wld_vectors",
+    "eventCursor": 9,
+    "volume": {
+     "origin": {
+      "x": -8,
+      "y": -8,
+      "z": -8
+     },
+     "blockMeters": 0.5,
+     "size": {
+      "x": 32,
+      "y": 32,
+      "z": 32
+     },
+     "chunkSize": 16
+    },
+    "materials": [
+     "air",
+     "bedrock",
+     "water",
+     "grass",
+     "meadow_grass",
+     "forest_floor",
+     "autumn_floor",
+     "glade_moss",
+     "marsh",
+     "dirt",
+     "sand",
+     "dune_sand",
+     "clay",
+     "stone",
+     "rock",
+     "ore",
+     "path",
+     "tilled_soil",
+     "pond_bed",
+     "plank",
+     "log",
+     "cobble",
+     "cut_stone",
+     "brick",
+     "clay_tile",
+     "thatch"
+    ],
+    "chunks": [
+     {
+      "i": 0,
+      "revision": 0,
+      "fingerprint": "aba20097ffefc5a4",
+      "data": "AQAAAQ0AAA0KAAgADQAIAAoACAANAAgACgAIAA0ACAAKAAgADQAIAAoACAANAAgACgAIAA0ACAAKAAgADQAIAAoACAANAAgACgAIAA0ACAAKAAgADQAIAAoACAANAAgACgAIAA0ACAAKAAgADQAIAAoACAANAAgACgAIAA0ACAAKAAgADQAIAAoACAANAAgACgAIAA0ACAAKAAgADQAIAAoACAANAAgACgAIAA0ACAAKAAgADQAIAAoACAANAAgACgAIAA0ACAAKAAgADQAIAAoACAANAAgACgAIAA0ACAAKAAgADQAIAAoACAANAAgACgAIAA0ACAAKAAgADQAIAAoACAANAAgA",
+      "wet": "AAAADwEACAAAAAgAAQAIAAAACAABAAgAAAAIAAEACAAAAAgAAQAIAAAACAABAAgAAAAIAAEACAAAAAgAAQAIAAAACAABAAgAAAAIAAEACAAAAAgAAQAIAAAACAABAAgAAAAIAAEACAAAAAgAAQAIAAAACAABAAgAAAAIAAEACAAAAAgA"
+     },
+     {
+      "i": 1,
+      "revision": 0,
+      "fingerprint": "03f2c774563ceccc",
+      "data": "AQAAAQ0AAA8="
+     },
+     {
+      "i": 2,
+      "revision": 0,
+      "fingerprint": "aba20097ffefc5a4",
+      "data": "AQAAAQ0AAA0KAAgADQAIAAoACAANAAgACgAIAA0ACAAKAAgADQAIAAoACAANAAgACgAIAA0ACAAKAAgADQAIAAoACAANAAgACgAIAA0ACAAKAAgADQAIAAoACAANAAgACgAIAA0ACAAKAAgADQAIAAoACAANAAgACgAIAA0ACAAKAAgADQAIAAoACAANAAgACgAIAA0ACAAKAAgADQAIAAoACAANAAgACgAIAA0ACAAKAAgADQAIAAoACAANAAgACgAIAA0ACAAKAAgADQAIAAoACAANAAgACgAIAA0ACAAKAAgADQAIAAoACAANAAgACgAIAA0ACAAKAAgADQAIAAoACAANAAgA",
+      "wet": "AAAADwEACAAAAAgAAQAIAAAACAABAAgAAAAIAAEACAAAAAgAAQAIAAAACAABAAgAAAAIAAEACAAAAAgAAQAIAAAACAABAAgAAAAIAAEACAAAAAgAAQAIAAAACAABAAgAAAAIAAEACAAAAAgAAQAIAAAACAABAAgAAAAIAAEACAAAAAgA"
+     },
+     {
+      "i": 3,
+      "revision": 0,
+      "fingerprint": "03f2c774563ceccc",
+      "data": "AQAAAQ0AAA8="
+     },
+     {
+      "i": 4,
+      "revision": 0,
+      "fingerprint": "71e3ca08b1f522e5",
+      "data": "AgAIAA0ACAACAAgADQAIAAIACAANAAgAAgAIAA0ACAACAAgADQAIAAIACAANAAgAAgAIAA0ACAACAAgADQAIAAIACAANAAgAAgAIAA0ACAACAAgADQAIAAIACAANAAgAAgAIAA0ACAACAAgADQAIAAIACAANAAgAAgAIAA0ACAACAAgADQAIAAIACAANAAgAAgAIAA0ACAACAAgADQAIAAIACAANAAgAAgAIAA0ACAACAAgADQAIAAIACAANAAgAAgAIAA0ACAACAAgADQAIAAIACAANAAgAAgAIAA0ACAACAAgADQAIAAIACAANAAgAAgAIAA0ACAACAAgADQAIAAAACAAJAAgAAAAIAAkACAAAAAgACQAIAAAACAAJAAgAAAAIAAkACAAAAAgACQAIAAAACAAJAAgAAAAIAAkACAAAAAgACQAIAAAACAAJAAgAAAAIAAkACAAAAAgACQAIAAAACAAJAAgAAAAIAAkACAAAAAgACQAIAAAACAAJAAgAAAAIAAMACAAAAAgAAwAIAAAACAADAAgAAAAIAAMACAAAAAgAAwAIAAAACAADAAgAAAAIAAMACAAAAAgAAwAIAAAACAADAAgAAAAIAAMACAAAAAgAAwAIAAAACAADAAgAAAAIAAMACAAAAAgAAwAIAAAACAADAAgAAAAIAAMACAAAAAAM"
+     },
+     {
+      "i": 5,
+      "revision": 9,
+      "fingerprint": "5c805cd2fb61747f",
+      "data": "DQAAAgkAAAEDAAABAAAADA=="
+     },
+     {
+      "i": 6,
+      "revision": 0,
+      "fingerprint": "71e3ca08b1f522e5",
+      "data": "AgAIAA0ACAACAAgADQAIAAIACAANAAgAAgAIAA0ACAACAAgADQAIAAIACAANAAgAAgAIAA0ACAACAAgADQAIAAIACAANAAgAAgAIAA0ACAACAAgADQAIAAIACAANAAgAAgAIAA0ACAACAAgADQAIAAIACAANAAgAAgAIAA0ACAACAAgADQAIAAIACAANAAgAAgAIAA0ACAACAAgADQAIAAIACAANAAgAAgAIAA0ACAACAAgADQAIAAIACAANAAgAAgAIAA0ACAACAAgADQAIAAIACAANAAgAAgAIAA0ACAACAAgADQAIAAIACAANAAgAAgAIAA0ACAACAAgADQAIAAAACAAJAAgAAAAIAAkACAAAAAgACQAIAAAACAAJAAgAAAAIAAkACAAAAAgACQAIAAAACAAJAAgAAAAIAAkACAAAAAgACQAIAAAACAAJAAgAAAAIAAkACAAAAAgACQAIAAAACAAJAAgAAAAIAAkACAAAAAgACQAIAAAACAAJAAgAAAAIAAMACAAAAAgAAwAIAAAACAADAAgAAAAIAAMACAAAAAgAAwAIAAAACAADAAgAAAAIAAMACAAAAAgAAwAIAAAACAADAAgAAAAIAAMACAAAAAgAAwAIAAAACAADAAgAAAAIAAMACAAAAAgAAwAIAAAACAADAAgAAAAIAAMACAAAAAAM"
+     },
+     {
+      "i": 7,
+      "revision": 0,
+      "fingerprint": "7ffaa061278b4b2d",
+      "data": "DQBEAAkABAANAAwACQAEAA0ADAAJAAQADQAMAAkABAANAMwAEgAEAA0ADAASAAQADQAMABIABAANAAwAEgAEAA0AiAAJAEQAAgAEAAkADAACAAQACQAMAAIABAAJAAwAAgAEAAkAiAADAEQAAgAEAAMADAACAAQAAwAMAAIABAADAAwAAgAEAAMAiAAAAAAM",
+      "wet": "AABEAQEABAAAAAwAAQAEAAAADAABAAQAAAAMAAEABAAAALwAAQAEAAAACwABAAEAAAAEAAEAAQAAAAoAAQABAAAABAABAAEAAAAKAAEAAQAAAAQAAQABAAAACgABAAEAAAAEAAEAAQAAAAsAAQAEAAAArAABAAQAAAALAAEAAQAAAAQAAQABAAAACgABAAEAAAAEAAEAAQAAAAoAAQABAAAABAABAAEAAAAKAAEAAQAAAAQAAQABAAAACwABAAQAAAB4DA=="
+     }
+    ],
+    "water": [
+     {
+      "id": "wb_pool",
+      "kind": "pool",
+      "anchor": {
+       "x": 20,
+       "y": 18,
+       "z": 20
+      },
+      "levelMm": 1875,
+      "volumeLiters": 3500,
+      "falls": []
+     },
+     {
+      "id": "wb_sea",
+      "kind": "sea",
+      "anchor": {
+       "x": 0,
+       "y": 16,
+       "z": 0
+      },
+      "levelMm": 875,
+      "falls": []
+     }
+    ],
+    "props": [],
+    "scatterSeed": 12345,
+    "fingerprint": "cb347d1d423b0dba"
+   },
+   "rulesVolume": {
+    "origin": {
+     "x": -8,
+     "y": -8,
+     "z": -8
+    },
+    "blockMeters": 0.5,
+    "size": {
+     "x": 32,
+     "y": 32,
+     "z": 32
+    },
+    "chunkSize": 16
+   },
+   "chunkFingerprints": [
+    "aba20097ffefc5a4",
+    "03f2c774563ceccc",
+    "aba20097ffefc5a4",
+    "03f2c774563ceccc",
+    "71e3ca08b1f522e5",
+    "5c805cd2fb61747f",
+    "71e3ca08b1f522e5",
+    "7ffaa061278b4b2d"
+   ],
+   "worldFingerprint": "cb347d1d423b0dba",
+   "omitted": []
+  },
+  {
+   "name": "32 chunks in a row, 30 omitted, a fall and anchors at x >= 256, volumeLiters >= 2^32",
+   "world": {
+    "format": 1,
+    "worldId": "wld_vectors",
+    "eventCursor": 0,
+    "volume": {
+     "origin": {
+      "x": -128,
+      "y": -8,
+      "z": -8
+     },
+     "blockMeters": 0.5,
+     "size": {
+      "x": 512,
+      "y": 16,
+      "z": 16
+     },
+     "chunkSize": 16
+    },
+    "materials": [
+     "air",
+     "bedrock",
+     "water",
+     "grass",
+     "meadow_grass",
+     "forest_floor",
+     "autumn_floor",
+     "glade_moss",
+     "marsh",
+     "dirt",
+     "sand",
+     "dune_sand",
+     "clay",
+     "stone",
+     "rock",
+     "ore",
+     "path",
+     "tilled_soil",
+     "pond_bed",
+     "plank",
+     "log",
+     "cobble",
+     "cut_stone",
+     "brick",
+     "clay_tile",
+     "thatch"
+    ],
+    "chunks": [
+     {
+      "i": 18,
+      "revision": 0,
+      "fingerprint": "fd7b95b39cdc087f",
+      "data": "AQAAAQ0AAAEKAAwADQAEAAoADAANAAQACgAMAA0ABAAKAAwADQAEAAoADAANAAQACgAMAA0ABAAKAAwADQAEAAoADAANAAQACgAMAA0ABAAKAAwADQAEAAoADAANAAQACgAMAA0ABAAKAAwADQAEAAoADAANAAQACgAMAA0ABAAKAAwADQAEAAoADAANAAQACgAMAA0ABAAKAAwADQAEAAoADAANAAQACgAMAA0ABAAKAAwADQAEAAoADAANAAQACgAMAA0ABAAKAAwADQAEAAoADAANAAQACgAMAA0ABAAKAAwADQAEAAoADAANAAQACgAMAA0ABAAKAAwADQAEAAoADAANAAQAAgAMAA0ABAACAAwADQAEAAIADAANAAQAAgAMAA0ABAACAAwADQAEAAIADAANAAQAAgAMAA0ABAACAAwADQAEAAIADAANAAQAAgAMAA0ABAACAAwADQAEAAIADAANAAQAAgAMAA0ABAACAAwADQAEAAIADAANAAQAAgAMAA0ABAACAAwADQAEAAIADAANAAQAAgAMAA0ABAACAAwADQAEAAIADAANAAEACQADAAIADAANAAEACQADAAIADAAJAAQAAgAMAA0AAQAJAAMAAgAMAA0ABAACAAwADQAEAAIADAANAAQAAgAMAA0ABAACAAwADQAEAAIADAANAAQAAgAMAA0ABAACAAwADQAEAAAADAANAAQAAAAMAA0ABAAAAAwADQAEAAAADAANAAQAAAAMAA0AAQASAAMAAAAMAA0AAQASAAMAAAAMABIABAAAAAwADQABABIAAwAAAAwADQAEAAAADAANAAQAAAAMAA0ABAAAAAwADQAEAAAADAANAAQAAAAMAA0ABAAAAAwADQAEAAAADAANAAQAAAAMAAkABAAAAAwACQAEAAAADAAJAAQAAAAMAAkABAAAAAwACQABAAIAAwAAAAwACQABAAIAAwAAAAwAAgAEAAAADAAJAAEAAgADAAAADAAJAAQAAAAMAAkABAAAAAwACQAEAAAADAAJAAQAAAAMAAkABAAAAAwACQAEAAAADAAJAAQAAAAMAAkABAAAAAwAAwAEAAAADAADAAQAAAAMAAMABAAAAAwAAwAEAAAADAADAAEAAAAPAAMAAQAAAB8AAwABAAAADwADAAQAAAAMAAMABAAAAAwAAwAEAAAADAADAAQAAAAMAAMABAAAAAwAAwAEAAAADAADAAQAAAAMAAMABAAAAAAH",
+      "wet": "AAAAAwEADAAAAAQAAQAMAAAABAABAAwAAAAEAAEADAAAAAQAAQAMAAAABAABAAwAAAAEAAEADAAAAAQAAQAMAAAABAABAAwAAAAEAAEADAAAAAQAAQAMAAAABAABAAwAAAAEAAEADAAAAAQAAQAMAAAABAABAAwAAAAEAAEADAAAAHABAQABAAAA4AABAAMAAAANAAEAAwAAAAwAAQAEAAAADQABAAMAAAC9AAEAAwAAAAwAAQABAAAADwABAAEAAAAfAAEAAQAAABAAAQADAAAAcAg="
+     },
+     {
+      "i": 19,
+      "revision": 0,
+      "fingerprint": "49cc0478507b5c8c",
+      "data": "AQAAAQ0AQAQJAAEADQAPAAkAAQANAA8ACQABAA0ADwAJAAEADQDPABIAAQANAA8AEgABAA0ADwASAAEADQAPABIAAQANAI8ACQBAAAIAAQAJAA8AAgABAAkADwACAAEACQAPAAIAAQAJAI8AAwBAAAAAAQADAA8AAAABAAMADwAAAAEAAwAPAAAAAQADAI8AAAAABw==",
+      "wet": "AABABgEAAQAAAA8AAQABAAAADwABAAEAAAAPAAEAAQAAAL8AAQABAAAAEAABAAEAAAAPAAEAAQAAAA8AAQABAAAADwABAAEAAAAOAAEAAQAAAH8I"
+     }
+    ],
+    "water": [
+     {
+      "id": "wb_pool",
+      "kind": "pool",
+      "anchor": {
+       "x": 301,
+       "y": 7,
+       "z": 4
+      },
+      "levelMm": -4125,
+      "volumeLiters": 4294967301,
+      "falls": [
+       {
+        "at": {
+         "x": 300,
+         "y": 7,
+         "z": 6
+        },
+        "to": "wb_sea"
+       }
+      ]
+     },
+     {
+      "id": "wb_sea",
+      "kind": "sea",
+      "anchor": {
+       "x": 288,
+       "y": 4,
+       "z": 0
+      },
+      "levelMm": -5125,
+      "falls": []
+     }
+    ],
+    "props": [],
+    "scatterSeed": 12345,
+    "fingerprint": "8ff773aea6ce9d92"
+   },
+   "rulesVolume": {
+    "origin": {
+     "x": -128,
+     "y": -8,
+     "z": -8
+    },
+    "blockMeters": 0.5,
+    "size": {
+     "x": 512,
+     "y": 16,
+     "z": 16
+    },
+    "chunkSize": 16
    },
    "chunkFingerprints": [
     "",
     "",
     "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "fd7b95b39cdc087f",
+    "49cc0478507b5c8c",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
     ""
    ],
-   "worldFingerprint": "4cc9e3ffb166e660",
+   "worldFingerprint": "8ff773aea6ce9d92",
    "omitted": [
     0,
     1,
     2,
-    3
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9,
+    10,
+    11,
+    12,
+    13,
+    14,
+    15,
+    16,
+    17,
+    20,
+    21,
+    22,
+    23,
+    24,
+    25,
+    26,
+    27,
+    28,
+    29,
+    30,
+    31
    ]
   }
  ],
  "tiny": {
+  "rulesVolume": {
+   "origin": {
+    "x": -8,
+    "y": -4,
+    "z": -8
+   },
+   "blockMeters": 0.5,
+   "size": {
+    "x": 32,
+    "y": 16,
+    "z": 32
+   },
+   "chunkSize": 16
+  },
   "chunkFingerprints": [
-   "095c1847574f84eb",
-   "095c1847574f84eb",
-   "095c1847574f84eb",
-   "095c1847574f84eb"
+   "6935cf3ba7475e67",
+   "bcb4e1985fa461fd",
+   "bac73af4ad59e90d",
+   "5be8712c96a88025"
   ],
-  "worldFingerprint": "ec515d241bca998e"
+  "worldFingerprint": "7deea757ff5ba750"
  },
  "rejectedRuns": [
   {
@@ -21937,13 +22399,13 @@
    "name": "adjacent same material",
    "data": "AQBkAAEAnA8=",
    "materials": 3,
-   "want": "repeats material"
+   "want": "run 1 repeats material 1"
   },
   {
    "name": "adjacent same material, air",
-   "data": "AAABAAEA/g8BAAEA",
+   "data": "AQABAAAAZAAAAJsP",
    "materials": 3,
-   "want": "repeats material"
+   "want": "run 2 repeats material 0"
   },
   {
    "name": "material equals table length",
@@ -22008,6 +22470,625 @@
  ],
  "rejectedWorlds": [
   {
+   "name": "volume size differs from the rules",
+   "want": "does not match the rules' volume",
+   "world": {
+    "format": 1,
+    "worldId": "wld_vectors",
+    "eventCursor": 42,
+    "volume": {
+     "origin": {
+      "x": -8,
+      "y": -8,
+      "z": -8
+     },
+     "blockMeters": 0.5,
+     "size": {
+      "x": 32,
+      "y": 32,
+      "z": 32
+     },
+     "chunkSize": 16
+    },
+    "materials": [
+     "air",
+     "bedrock",
+     "water",
+     "grass",
+     "meadow_grass",
+     "forest_floor",
+     "autumn_floor",
+     "glade_moss",
+     "marsh",
+     "dirt",
+     "sand",
+     "dune_sand",
+     "clay",
+     "stone",
+     "rock",
+     "ore",
+     "path",
+     "tilled_soil",
+     "pond_bed",
+     "plank",
+     "log",
+     "cobble",
+     "cut_stone",
+     "brick",
+     "clay_tile",
+     "thatch"
+    ],
+    "chunks": [
+     {
+      "i": 0,
+      "revision": 0,
+      "fingerprint": "4965633b12cca60e",
+      "data": "AQAAAQ0AAAEKAAACAgAAAgAAAAo=",
+      "wet": "AAAAAwEAAAEAAAAM"
+     },
+     {
+      "i": 2,
+      "revision": 7,
+      "fingerprint": "8033a9ad4f533ccd",
+      "data": "AQAAAQ0ABQUJAAEADQAOAAkABAANAAwACQAEAA0ADAAJAAQADQAMAAkABAANALgACQAFABIAAQAJAA4AEgAEAAkADAASAAQACQAMABIABAAJAAwAEgAEAAkAuAADAAUAAgABAAMADgACAAQAAwAMAAIABAADAAwAAgAEAAMADAACAAQAAwC4AAAAAAc=",
+      "wet": "AAAFBwEAAQAAAA4AAQAEAAAADAABAAQAAAAMAAEABAAAAAwAAQAEAAAAvAABAAEAAAABAAEAAgAAAAsAAQABAAAABAABAAEAAAAKAAEAAQAAAAQAAQABAAAACgABAAEAAAAEAAEAAQAAAAoAAQABAAAABAABAAEAAAALAAEABAAAAKgH"
+     },
+     {
+      "i": 3,
+      "revision": 1,
+      "fingerprint": "09386faeaabe7507",
+      "data": "AQAAAQ0AAAYJAAABAwAAAQAAAAc="
+     }
+    ],
+    "water": [
+     {
+      "id": "wb_pool",
+      "kind": "pool",
+      "anchor": {
+       "x": 5,
+       "y": 8,
+       "z": 16
+      },
+      "levelMm": -3625,
+      "volumeLiters": 1594,
+      "falls": [
+       {
+        "at": {
+         "x": 5,
+         "y": 8,
+         "z": 16
+        },
+        "to": "wb_sea"
+       }
+      ]
+     },
+     {
+      "id": "wb_sea",
+      "kind": "sea",
+      "anchor": {
+       "x": 0,
+       "y": 4,
+       "z": 0
+      },
+      "levelMm": -5125,
+      "falls": []
+     }
+    ],
+    "props": [],
+    "scatterSeed": 12345,
+    "fingerprint": "851e4a9277946269"
+   },
+   "rulesVolume": {
+    "origin": {
+     "x": -8,
+     "y": -8,
+     "z": -8
+    },
+    "blockMeters": 0.5,
+    "size": {
+     "x": 32,
+     "y": 16,
+     "z": 32
+    },
+    "chunkSize": 16
+   }
+  },
+  {
+   "name": "volume origin differs from the rules",
+   "want": "does not match the rules' volume",
+   "world": {
+    "format": 1,
+    "worldId": "wld_vectors",
+    "eventCursor": 42,
+    "volume": {
+     "origin": {
+      "x": 0,
+      "y": -8,
+      "z": -8
+     },
+     "blockMeters": 0.5,
+     "size": {
+      "x": 32,
+      "y": 16,
+      "z": 32
+     },
+     "chunkSize": 16
+    },
+    "materials": [
+     "air",
+     "bedrock",
+     "water",
+     "grass",
+     "meadow_grass",
+     "forest_floor",
+     "autumn_floor",
+     "glade_moss",
+     "marsh",
+     "dirt",
+     "sand",
+     "dune_sand",
+     "clay",
+     "stone",
+     "rock",
+     "ore",
+     "path",
+     "tilled_soil",
+     "pond_bed",
+     "plank",
+     "log",
+     "cobble",
+     "cut_stone",
+     "brick",
+     "clay_tile",
+     "thatch"
+    ],
+    "chunks": [
+     {
+      "i": 0,
+      "revision": 0,
+      "fingerprint": "4965633b12cca60e",
+      "data": "AQAAAQ0AAAEKAAACAgAAAgAAAAo=",
+      "wet": "AAAAAwEAAAEAAAAM"
+     },
+     {
+      "i": 2,
+      "revision": 7,
+      "fingerprint": "8033a9ad4f533ccd",
+      "data": "AQAAAQ0ABQUJAAEADQAOAAkABAANAAwACQAEAA0ADAAJAAQADQAMAAkABAANALgACQAFABIAAQAJAA4AEgAEAAkADAASAAQACQAMABIABAAJAAwAEgAEAAkAuAADAAUAAgABAAMADgACAAQAAwAMAAIABAADAAwAAgAEAAMADAACAAQAAwC4AAAAAAc=",
+      "wet": "AAAFBwEAAQAAAA4AAQAEAAAADAABAAQAAAAMAAEABAAAAAwAAQAEAAAAvAABAAEAAAABAAEAAgAAAAsAAQABAAAABAABAAEAAAAKAAEAAQAAAAQAAQABAAAACgABAAEAAAAEAAEAAQAAAAoAAQABAAAABAABAAEAAAALAAEABAAAAKgH"
+     },
+     {
+      "i": 3,
+      "revision": 1,
+      "fingerprint": "09386faeaabe7507",
+      "data": "AQAAAQ0AAAYJAAABAwAAAQAAAAc="
+     }
+    ],
+    "water": [
+     {
+      "id": "wb_pool",
+      "kind": "pool",
+      "anchor": {
+       "x": 5,
+       "y": 8,
+       "z": 16
+      },
+      "levelMm": -3625,
+      "volumeLiters": 1594,
+      "falls": [
+       {
+        "at": {
+         "x": 5,
+         "y": 8,
+         "z": 16
+        },
+        "to": "wb_sea"
+       }
+      ]
+     },
+     {
+      "id": "wb_sea",
+      "kind": "sea",
+      "anchor": {
+       "x": 0,
+       "y": 4,
+       "z": 0
+      },
+      "levelMm": -5125,
+      "falls": []
+     }
+    ],
+    "props": [],
+    "scatterSeed": 12345,
+    "fingerprint": "851e4a9277946269"
+   },
+   "rulesVolume": {
+    "origin": {
+     "x": -8,
+     "y": -8,
+     "z": -8
+    },
+    "blockMeters": 0.5,
+    "size": {
+     "x": 32,
+     "y": 16,
+     "z": 32
+    },
+    "chunkSize": 16
+   }
+  },
+  {
+   "name": "materials differ in a slug",
+   "want": "materials[13] is \"granite\", the rules say \"stone\"",
+   "world": {
+    "format": 1,
+    "worldId": "wld_vectors",
+    "eventCursor": 42,
+    "volume": {
+     "origin": {
+      "x": -8,
+      "y": -8,
+      "z": -8
+     },
+     "blockMeters": 0.5,
+     "size": {
+      "x": 32,
+      "y": 16,
+      "z": 32
+     },
+     "chunkSize": 16
+    },
+    "materials": [
+     "air",
+     "bedrock",
+     "water",
+     "grass",
+     "meadow_grass",
+     "forest_floor",
+     "autumn_floor",
+     "glade_moss",
+     "marsh",
+     "dirt",
+     "sand",
+     "dune_sand",
+     "clay",
+     "granite",
+     "rock",
+     "ore",
+     "path",
+     "tilled_soil",
+     "pond_bed",
+     "plank",
+     "log",
+     "cobble",
+     "cut_stone",
+     "brick",
+     "clay_tile",
+     "thatch"
+    ],
+    "chunks": [
+     {
+      "i": 0,
+      "revision": 0,
+      "fingerprint": "4965633b12cca60e",
+      "data": "AQAAAQ0AAAEKAAACAgAAAgAAAAo=",
+      "wet": "AAAAAwEAAAEAAAAM"
+     },
+     {
+      "i": 2,
+      "revision": 7,
+      "fingerprint": "8033a9ad4f533ccd",
+      "data": "AQAAAQ0ABQUJAAEADQAOAAkABAANAAwACQAEAA0ADAAJAAQADQAMAAkABAANALgACQAFABIAAQAJAA4AEgAEAAkADAASAAQACQAMABIABAAJAAwAEgAEAAkAuAADAAUAAgABAAMADgACAAQAAwAMAAIABAADAAwAAgAEAAMADAACAAQAAwC4AAAAAAc=",
+      "wet": "AAAFBwEAAQAAAA4AAQAEAAAADAABAAQAAAAMAAEABAAAAAwAAQAEAAAAvAABAAEAAAABAAEAAgAAAAsAAQABAAAABAABAAEAAAAKAAEAAQAAAAQAAQABAAAACgABAAEAAAAEAAEAAQAAAAoAAQABAAAABAABAAEAAAALAAEABAAAAKgH"
+     },
+     {
+      "i": 3,
+      "revision": 1,
+      "fingerprint": "09386faeaabe7507",
+      "data": "AQAAAQ0AAAYJAAABAwAAAQAAAAc="
+     }
+    ],
+    "water": [
+     {
+      "id": "wb_pool",
+      "kind": "pool",
+      "anchor": {
+       "x": 5,
+       "y": 8,
+       "z": 16
+      },
+      "levelMm": -3625,
+      "volumeLiters": 1594,
+      "falls": [
+       {
+        "at": {
+         "x": 5,
+         "y": 8,
+         "z": 16
+        },
+        "to": "wb_sea"
+       }
+      ]
+     },
+     {
+      "id": "wb_sea",
+      "kind": "sea",
+      "anchor": {
+       "x": 0,
+       "y": 4,
+       "z": 0
+      },
+      "levelMm": -5125,
+      "falls": []
+     }
+    ],
+    "props": [],
+    "scatterSeed": 12345,
+    "fingerprint": "851e4a9277946269"
+   },
+   "rulesVolume": {
+    "origin": {
+     "x": -8,
+     "y": -8,
+     "z": -8
+    },
+    "blockMeters": 0.5,
+    "size": {
+     "x": 32,
+     "y": 16,
+     "z": 32
+    },
+    "chunkSize": 16
+   }
+  },
+  {
+   "name": "materials differ in length",
+   "want": "materials has 25 entries, the rules have 26",
+   "world": {
+    "format": 1,
+    "worldId": "wld_vectors",
+    "eventCursor": 42,
+    "volume": {
+     "origin": {
+      "x": -8,
+      "y": -8,
+      "z": -8
+     },
+     "blockMeters": 0.5,
+     "size": {
+      "x": 32,
+      "y": 16,
+      "z": 32
+     },
+     "chunkSize": 16
+    },
+    "materials": [
+     "air",
+     "bedrock",
+     "water",
+     "grass",
+     "meadow_grass",
+     "forest_floor",
+     "autumn_floor",
+     "glade_moss",
+     "marsh",
+     "dirt",
+     "sand",
+     "dune_sand",
+     "clay",
+     "stone",
+     "rock",
+     "ore",
+     "path",
+     "tilled_soil",
+     "pond_bed",
+     "plank",
+     "log",
+     "cobble",
+     "cut_stone",
+     "brick",
+     "clay_tile"
+    ],
+    "chunks": [
+     {
+      "i": 0,
+      "revision": 0,
+      "fingerprint": "4965633b12cca60e",
+      "data": "AQAAAQ0AAAEKAAACAgAAAgAAAAo=",
+      "wet": "AAAAAwEAAAEAAAAM"
+     },
+     {
+      "i": 2,
+      "revision": 7,
+      "fingerprint": "8033a9ad4f533ccd",
+      "data": "AQAAAQ0ABQUJAAEADQAOAAkABAANAAwACQAEAA0ADAAJAAQADQAMAAkABAANALgACQAFABIAAQAJAA4AEgAEAAkADAASAAQACQAMABIABAAJAAwAEgAEAAkAuAADAAUAAgABAAMADgACAAQAAwAMAAIABAADAAwAAgAEAAMADAACAAQAAwC4AAAAAAc=",
+      "wet": "AAAFBwEAAQAAAA4AAQAEAAAADAABAAQAAAAMAAEABAAAAAwAAQAEAAAAvAABAAEAAAABAAEAAgAAAAsAAQABAAAABAABAAEAAAAKAAEAAQAAAAQAAQABAAAACgABAAEAAAAEAAEAAQAAAAoAAQABAAAABAABAAEAAAALAAEABAAAAKgH"
+     },
+     {
+      "i": 3,
+      "revision": 1,
+      "fingerprint": "09386faeaabe7507",
+      "data": "AQAAAQ0AAAYJAAABAwAAAQAAAAc="
+     }
+    ],
+    "water": [
+     {
+      "id": "wb_pool",
+      "kind": "pool",
+      "anchor": {
+       "x": 5,
+       "y": 8,
+       "z": 16
+      },
+      "levelMm": -3625,
+      "volumeLiters": 1594,
+      "falls": [
+       {
+        "at": {
+         "x": 5,
+         "y": 8,
+         "z": 16
+        },
+        "to": "wb_sea"
+       }
+      ]
+     },
+     {
+      "id": "wb_sea",
+      "kind": "sea",
+      "anchor": {
+       "x": 0,
+       "y": 4,
+       "z": 0
+      },
+      "levelMm": -5125,
+      "falls": []
+     }
+    ],
+    "props": [],
+    "scatterSeed": 12345,
+    "fingerprint": "851e4a9277946269"
+   },
+   "rulesVolume": {
+    "origin": {
+     "x": -8,
+     "y": -8,
+     "z": -8
+    },
+    "blockMeters": 0.5,
+    "size": {
+     "x": 32,
+     "y": 16,
+     "z": 32
+    },
+    "chunkSize": 16
+   }
+  },
+  {
+   "name": "materials differ in order",
+   "want": "materials[1] is \"water\", the rules say \"bedrock\"",
+   "world": {
+    "format": 1,
+    "worldId": "wld_vectors",
+    "eventCursor": 42,
+    "volume": {
+     "origin": {
+      "x": -8,
+      "y": -8,
+      "z": -8
+     },
+     "blockMeters": 0.5,
+     "size": {
+      "x": 32,
+      "y": 16,
+      "z": 32
+     },
+     "chunkSize": 16
+    },
+    "materials": [
+     "air",
+     "water",
+     "bedrock",
+     "grass",
+     "meadow_grass",
+     "forest_floor",
+     "autumn_floor",
+     "glade_moss",
+     "marsh",
+     "dirt",
+     "sand",
+     "dune_sand",
+     "clay",
+     "stone",
+     "rock",
+     "ore",
+     "path",
+     "tilled_soil",
+     "pond_bed",
+     "plank",
+     "log",
+     "cobble",
+     "cut_stone",
+     "brick",
+     "clay_tile",
+     "thatch"
+    ],
+    "chunks": [
+     {
+      "i": 0,
+      "revision": 0,
+      "fingerprint": "4965633b12cca60e",
+      "data": "AQAAAQ0AAAEKAAACAgAAAgAAAAo=",
+      "wet": "AAAAAwEAAAEAAAAM"
+     },
+     {
+      "i": 2,
+      "revision": 7,
+      "fingerprint": "8033a9ad4f533ccd",
+      "data": "AQAAAQ0ABQUJAAEADQAOAAkABAANAAwACQAEAA0ADAAJAAQADQAMAAkABAANALgACQAFABIAAQAJAA4AEgAEAAkADAASAAQACQAMABIABAAJAAwAEgAEAAkAuAADAAUAAgABAAMADgACAAQAAwAMAAIABAADAAwAAgAEAAMADAACAAQAAwC4AAAAAAc=",
+      "wet": "AAAFBwEAAQAAAA4AAQAEAAAADAABAAQAAAAMAAEABAAAAAwAAQAEAAAAvAABAAEAAAABAAEAAgAAAAsAAQABAAAABAABAAEAAAAKAAEAAQAAAAQAAQABAAAACgABAAEAAAAEAAEAAQAAAAoAAQABAAAABAABAAEAAAALAAEABAAAAKgH"
+     },
+     {
+      "i": 3,
+      "revision": 1,
+      "fingerprint": "09386faeaabe7507",
+      "data": "AQAAAQ0AAAYJAAABAwAAAQAAAAc="
+     }
+    ],
+    "water": [
+     {
+      "id": "wb_pool",
+      "kind": "pool",
+      "anchor": {
+       "x": 5,
+       "y": 8,
+       "z": 16
+      },
+      "levelMm": -3625,
+      "volumeLiters": 1594,
+      "falls": [
+       {
+        "at": {
+         "x": 5,
+         "y": 8,
+         "z": 16
+        },
+        "to": "wb_sea"
+       }
+      ]
+     },
+     {
+      "id": "wb_sea",
+      "kind": "sea",
+      "anchor": {
+       "x": 0,
+       "y": 4,
+       "z": 0
+      },
+      "levelMm": -5125,
+      "falls": []
+     }
+    ],
+    "props": [],
+    "scatterSeed": 12345,
+    "fingerprint": "851e4a9277946269"
+   },
+   "rulesVolume": {
+    "origin": {
+     "x": -8,
+     "y": -8,
+     "z": -8
+    },
+    "blockMeters": 0.5,
+    "size": {
+     "x": 32,
+     "y": 16,
+     "z": 32
+    },
+    "chunkSize": 16
+   }
+  },
+  {
    "name": "chunks out of order",
    "want": "chunk 2: index is not ascending (follows chunk 3)",
    "world": {
@@ -22031,41 +23112,70 @@
     "materials": [
      "air",
      "bedrock",
-     "stone"
+     "water",
+     "grass",
+     "meadow_grass",
+     "forest_floor",
+     "autumn_floor",
+     "glade_moss",
+     "marsh",
+     "dirt",
+     "sand",
+     "dune_sand",
+     "clay",
+     "stone",
+     "rock",
+     "ore",
+     "path",
+     "tilled_soil",
+     "pond_bed",
+     "plank",
+     "log",
+     "cobble",
+     "cut_stone",
+     "brick",
+     "clay_tile",
+     "thatch"
     ],
     "chunks": [
      {
       "i": 3,
       "revision": 1,
-      "fingerprint": "b3346383411636b2",
-      "data": "AgAAEA=="
+      "fingerprint": "09386faeaabe7507",
+      "data": "AQAAAQ0AAAYJAAABAwAAAQAAAAc="
      },
      {
       "i": 2,
       "revision": 7,
-      "fingerprint": "8bfc12a36dd509c5",
-      "data": "AQD/DwIAAQA="
+      "fingerprint": "8033a9ad4f533ccd",
+      "data": "AQAAAQ0ABQUJAAEADQAOAAkABAANAAwACQAEAA0ADAAJAAQADQAMAAkABAANALgACQAFABIAAQAJAA4AEgAEAAkADAASAAQACQAMABIABAAJAAwAEgAEAAkAuAADAAUAAgABAAMADgACAAQAAwAMAAIABAADAAwAAgAEAAMADAACAAQAAwC4AAAAAAc=",
+      "wet": "AAAFBwEAAQAAAA4AAQAEAAAADAABAAQAAAAMAAEABAAAAAwAAQAEAAAAvAABAAEAAAABAAEAAgAAAAsAAQABAAAABAABAAEAAAAKAAEAAQAAAAQAAQABAAAACgABAAEAAAAEAAEAAQAAAAoAAQABAAAABAABAAEAAAALAAEABAAAAKgH"
      },
      {
       "i": 0,
       "revision": 0,
-      "fingerprint": "ea4be03cef7f8b82",
-      "data": "AQAAAQIAAAMAAAAM",
-      "wet": "AQABAAAABgABAAIAAAD2DwEAAQA="
+      "fingerprint": "4965633b12cca60e",
+      "data": "AQAAAQ0AAAEKAAACAgAAAgAAAAo=",
+      "wet": "AAAAAwEAAAEAAAAM"
      }
     ],
     "water": [
      {
       "id": "wb_pool",
       "kind": "pool",
-      "levelMm": -1500,
-      "volumeLiters": 1000,
+      "anchor": {
+       "x": 5,
+       "y": 8,
+       "z": 16
+      },
+      "levelMm": -3625,
+      "volumeLiters": 1594,
       "falls": [
        {
         "at": {
-         "x": 10,
-         "y": 3,
-         "z": 10
+         "x": 5,
+         "y": 8,
+         "z": 16
         },
         "to": "wb_sea"
        }
@@ -22074,13 +23184,18 @@
      {
       "id": "wb_sea",
       "kind": "sea",
-      "levelMm": 375,
+      "anchor": {
+       "x": 0,
+       "y": 4,
+       "z": 0
+      },
+      "levelMm": -5125,
       "falls": []
      }
     ],
     "props": [],
     "scatterSeed": 12345,
-    "fingerprint": "f7fa3be0b3c9b648"
+    "fingerprint": "851e4a9277946269"
    },
    "rulesVolume": {
     "origin": {
@@ -22095,12 +23210,7 @@
      "z": 32
     },
     "chunkSize": 16
-   },
-   "rulesMaterials": [
-    "air",
-    "bedrock",
-    "stone"
-   ]
+   }
   },
   {
    "name": "duplicate chunk index",
@@ -22126,41 +23236,70 @@
     "materials": [
      "air",
      "bedrock",
-     "stone"
+     "water",
+     "grass",
+     "meadow_grass",
+     "forest_floor",
+     "autumn_floor",
+     "glade_moss",
+     "marsh",
+     "dirt",
+     "sand",
+     "dune_sand",
+     "clay",
+     "stone",
+     "rock",
+     "ore",
+     "path",
+     "tilled_soil",
+     "pond_bed",
+     "plank",
+     "log",
+     "cobble",
+     "cut_stone",
+     "brick",
+     "clay_tile",
+     "thatch"
     ],
     "chunks": [
      {
       "i": 0,
       "revision": 0,
-      "fingerprint": "ea4be03cef7f8b82",
-      "data": "AQAAAQIAAAMAAAAM",
-      "wet": "AQABAAAABgABAAIAAAD2DwEAAQA="
+      "fingerprint": "4965633b12cca60e",
+      "data": "AQAAAQ0AAAEKAAACAgAAAgAAAAo=",
+      "wet": "AAAAAwEAAAEAAAAM"
      },
      {
       "i": 0,
       "revision": 7,
-      "fingerprint": "8bfc12a36dd509c5",
-      "data": "AQD/DwIAAQA="
+      "fingerprint": "8033a9ad4f533ccd",
+      "data": "AQAAAQ0ABQUJAAEADQAOAAkABAANAAwACQAEAA0ADAAJAAQADQAMAAkABAANALgACQAFABIAAQAJAA4AEgAEAAkADAASAAQACQAMABIABAAJAAwAEgAEAAkAuAADAAUAAgABAAMADgACAAQAAwAMAAIABAADAAwAAgAEAAMADAACAAQAAwC4AAAAAAc=",
+      "wet": "AAAFBwEAAQAAAA4AAQAEAAAADAABAAQAAAAMAAEABAAAAAwAAQAEAAAAvAABAAEAAAABAAEAAgAAAAsAAQABAAAABAABAAEAAAAKAAEAAQAAAAQAAQABAAAACgABAAEAAAAEAAEAAQAAAAoAAQABAAAABAABAAEAAAALAAEABAAAAKgH"
      },
      {
       "i": 3,
       "revision": 1,
-      "fingerprint": "b3346383411636b2",
-      "data": "AgAAEA=="
+      "fingerprint": "09386faeaabe7507",
+      "data": "AQAAAQ0AAAYJAAABAwAAAQAAAAc="
      }
     ],
     "water": [
      {
       "id": "wb_pool",
       "kind": "pool",
-      "levelMm": -1500,
-      "volumeLiters": 1000,
+      "anchor": {
+       "x": 5,
+       "y": 8,
+       "z": 16
+      },
+      "levelMm": -3625,
+      "volumeLiters": 1594,
       "falls": [
        {
         "at": {
-         "x": 10,
-         "y": 3,
-         "z": 10
+         "x": 5,
+         "y": 8,
+         "z": 16
         },
         "to": "wb_sea"
        }
@@ -22169,13 +23308,18 @@
      {
       "id": "wb_sea",
       "kind": "sea",
-      "levelMm": 375,
+      "anchor": {
+       "x": 0,
+       "y": 4,
+       "z": 0
+      },
+      "levelMm": -5125,
       "falls": []
      }
     ],
     "props": [],
     "scatterSeed": 12345,
-    "fingerprint": "f7fa3be0b3c9b648"
+    "fingerprint": "851e4a9277946269"
    },
    "rulesVolume": {
     "origin": {
@@ -22190,12 +23334,7 @@
      "z": 32
     },
     "chunkSize": 16
-   },
-   "rulesMaterials": [
-    "air",
-    "bedrock",
-    "stone"
-   ]
+   }
   },
   {
    "name": "chunk index outside the volume",
@@ -22221,41 +23360,70 @@
     "materials": [
      "air",
      "bedrock",
-     "stone"
+     "water",
+     "grass",
+     "meadow_grass",
+     "forest_floor",
+     "autumn_floor",
+     "glade_moss",
+     "marsh",
+     "dirt",
+     "sand",
+     "dune_sand",
+     "clay",
+     "stone",
+     "rock",
+     "ore",
+     "path",
+     "tilled_soil",
+     "pond_bed",
+     "plank",
+     "log",
+     "cobble",
+     "cut_stone",
+     "brick",
+     "clay_tile",
+     "thatch"
     ],
     "chunks": [
      {
       "i": 0,
       "revision": 0,
-      "fingerprint": "ea4be03cef7f8b82",
-      "data": "AQAAAQIAAAMAAAAM",
-      "wet": "AQABAAAABgABAAIAAAD2DwEAAQA="
+      "fingerprint": "4965633b12cca60e",
+      "data": "AQAAAQ0AAAEKAAACAgAAAgAAAAo=",
+      "wet": "AAAAAwEAAAEAAAAM"
      },
      {
       "i": 2,
       "revision": 7,
-      "fingerprint": "8bfc12a36dd509c5",
-      "data": "AQD/DwIAAQA="
+      "fingerprint": "8033a9ad4f533ccd",
+      "data": "AQAAAQ0ABQUJAAEADQAOAAkABAANAAwACQAEAA0ADAAJAAQADQAMAAkABAANALgACQAFABIAAQAJAA4AEgAEAAkADAASAAQACQAMABIABAAJAAwAEgAEAAkAuAADAAUAAgABAAMADgACAAQAAwAMAAIABAADAAwAAgAEAAMADAACAAQAAwC4AAAAAAc=",
+      "wet": "AAAFBwEAAQAAAA4AAQAEAAAADAABAAQAAAAMAAEABAAAAAwAAQAEAAAAvAABAAEAAAABAAEAAgAAAAsAAQABAAAABAABAAEAAAAKAAEAAQAAAAQAAQABAAAACgABAAEAAAAEAAEAAQAAAAoAAQABAAAABAABAAEAAAALAAEABAAAAKgH"
      },
      {
       "i": 4,
       "revision": 1,
-      "fingerprint": "b3346383411636b2",
-      "data": "AgAAEA=="
+      "fingerprint": "09386faeaabe7507",
+      "data": "AQAAAQ0AAAYJAAABAwAAAQAAAAc="
      }
     ],
     "water": [
      {
       "id": "wb_pool",
       "kind": "pool",
-      "levelMm": -1500,
-      "volumeLiters": 1000,
+      "anchor": {
+       "x": 5,
+       "y": 8,
+       "z": 16
+      },
+      "levelMm": -3625,
+      "volumeLiters": 1594,
       "falls": [
        {
         "at": {
-         "x": 10,
-         "y": 3,
-         "z": 10
+         "x": 5,
+         "y": 8,
+         "z": 16
         },
         "to": "wb_sea"
        }
@@ -22264,13 +23432,18 @@
      {
       "id": "wb_sea",
       "kind": "sea",
-      "levelMm": 375,
+      "anchor": {
+       "x": 0,
+       "y": 4,
+       "z": 0
+      },
+      "levelMm": -5125,
       "falls": []
      }
     ],
     "props": [],
     "scatterSeed": 12345,
-    "fingerprint": "f7fa3be0b3c9b648"
+    "fingerprint": "851e4a9277946269"
    },
    "rulesVolume": {
     "origin": {
@@ -22285,12 +23458,7 @@
      "z": 32
     },
     "chunkSize": 16
-   },
-   "rulesMaterials": [
-    "air",
-    "bedrock",
-    "stone"
-   ]
+   }
   },
   {
    "name": "chunk index far outside the volume",
@@ -22316,41 +23484,70 @@
     "materials": [
      "air",
      "bedrock",
-     "stone"
+     "water",
+     "grass",
+     "meadow_grass",
+     "forest_floor",
+     "autumn_floor",
+     "glade_moss",
+     "marsh",
+     "dirt",
+     "sand",
+     "dune_sand",
+     "clay",
+     "stone",
+     "rock",
+     "ore",
+     "path",
+     "tilled_soil",
+     "pond_bed",
+     "plank",
+     "log",
+     "cobble",
+     "cut_stone",
+     "brick",
+     "clay_tile",
+     "thatch"
     ],
     "chunks": [
      {
       "i": 0,
       "revision": 0,
-      "fingerprint": "ea4be03cef7f8b82",
-      "data": "AQAAAQIAAAMAAAAM",
-      "wet": "AQABAAAABgABAAIAAAD2DwEAAQA="
+      "fingerprint": "4965633b12cca60e",
+      "data": "AQAAAQ0AAAEKAAACAgAAAgAAAAo=",
+      "wet": "AAAAAwEAAAEAAAAM"
      },
      {
       "i": 2,
       "revision": 7,
-      "fingerprint": "8bfc12a36dd509c5",
-      "data": "AQD/DwIAAQA="
+      "fingerprint": "8033a9ad4f533ccd",
+      "data": "AQAAAQ0ABQUJAAEADQAOAAkABAANAAwACQAEAA0ADAAJAAQADQAMAAkABAANALgACQAFABIAAQAJAA4AEgAEAAkADAASAAQACQAMABIABAAJAAwAEgAEAAkAuAADAAUAAgABAAMADgACAAQAAwAMAAIABAADAAwAAgAEAAMADAACAAQAAwC4AAAAAAc=",
+      "wet": "AAAFBwEAAQAAAA4AAQAEAAAADAABAAQAAAAMAAEABAAAAAwAAQAEAAAAvAABAAEAAAABAAEAAgAAAAsAAQABAAAABAABAAEAAAAKAAEAAQAAAAQAAQABAAAACgABAAEAAAAEAAEAAQAAAAoAAQABAAAABAABAAEAAAALAAEABAAAAKgH"
      },
      {
       "i": 5119,
       "revision": 1,
-      "fingerprint": "b3346383411636b2",
-      "data": "AgAAEA=="
+      "fingerprint": "09386faeaabe7507",
+      "data": "AQAAAQ0AAAYJAAABAwAAAQAAAAc="
      }
     ],
     "water": [
      {
       "id": "wb_pool",
       "kind": "pool",
-      "levelMm": -1500,
-      "volumeLiters": 1000,
+      "anchor": {
+       "x": 5,
+       "y": 8,
+       "z": 16
+      },
+      "levelMm": -3625,
+      "volumeLiters": 1594,
       "falls": [
        {
         "at": {
-         "x": 10,
-         "y": 3,
-         "z": 10
+         "x": 5,
+         "y": 8,
+         "z": 16
         },
         "to": "wb_sea"
        }
@@ -22359,13 +23556,18 @@
      {
       "id": "wb_sea",
       "kind": "sea",
-      "levelMm": 375,
+      "anchor": {
+       "x": 0,
+       "y": 4,
+       "z": 0
+      },
+      "levelMm": -5125,
       "falls": []
      }
     ],
     "props": [],
     "scatterSeed": 12345,
-    "fingerprint": "f7fa3be0b3c9b648"
+    "fingerprint": "851e4a9277946269"
    },
    "rulesVolume": {
     "origin": {
@@ -22380,12 +23582,7 @@
      "z": 32
     },
     "chunkSize": 16
-   },
-   "rulesMaterials": [
-    "air",
-    "bedrock",
-    "stone"
-   ]
+   }
   },
   {
    "name": "chunk with non-canonical data",
@@ -22411,41 +23608,70 @@
     "materials": [
      "air",
      "bedrock",
-     "stone"
+     "water",
+     "grass",
+     "meadow_grass",
+     "forest_floor",
+     "autumn_floor",
+     "glade_moss",
+     "marsh",
+     "dirt",
+     "sand",
+     "dune_sand",
+     "clay",
+     "stone",
+     "rock",
+     "ore",
+     "path",
+     "tilled_soil",
+     "pond_bed",
+     "plank",
+     "log",
+     "cobble",
+     "cut_stone",
+     "brick",
+     "clay_tile",
+     "thatch"
     ],
     "chunks": [
      {
       "i": 0,
       "revision": 0,
-      "fingerprint": "ea4be03cef7f8b82",
-      "data": "AQAAAQIAAAMAAAAM",
-      "wet": "AQABAAAABgABAAIAAAD2DwEAAQA="
+      "fingerprint": "4965633b12cca60e",
+      "data": "AQAAAQ0AAAEKAAACAgAAAgAAAAo=",
+      "wet": "AAAAAwEAAAEAAAAM"
      },
      {
       "i": 2,
       "revision": 7,
-      "fingerprint": "8bfc12a36dd509c5",
-      "data": "AQBkAAEAnA8="
+      "fingerprint": "8033a9ad4f533ccd",
+      "data": "AQBkAAEAnA8=",
+      "wet": "AAAFBwEAAQAAAA4AAQAEAAAADAABAAQAAAAMAAEABAAAAAwAAQAEAAAAvAABAAEAAAABAAEAAgAAAAsAAQABAAAABAABAAEAAAAKAAEAAQAAAAQAAQABAAAACgABAAEAAAAEAAEAAQAAAAoAAQABAAAABAABAAEAAAALAAEABAAAAKgH"
      },
      {
       "i": 3,
       "revision": 1,
-      "fingerprint": "b3346383411636b2",
-      "data": "AgAAEA=="
+      "fingerprint": "09386faeaabe7507",
+      "data": "AQAAAQ0AAAYJAAABAwAAAQAAAAc="
      }
     ],
     "water": [
      {
       "id": "wb_pool",
       "kind": "pool",
-      "levelMm": -1500,
-      "volumeLiters": 1000,
+      "anchor": {
+       "x": 5,
+       "y": 8,
+       "z": 16
+      },
+      "levelMm": -3625,
+      "volumeLiters": 1594,
       "falls": [
        {
         "at": {
-         "x": 10,
-         "y": 3,
-         "z": 10
+         "x": 5,
+         "y": 8,
+         "z": 16
         },
         "to": "wb_sea"
        }
@@ -22454,13 +23680,18 @@
      {
       "id": "wb_sea",
       "kind": "sea",
-      "levelMm": 375,
+      "anchor": {
+       "x": 0,
+       "y": 4,
+       "z": 0
+      },
+      "levelMm": -5125,
       "falls": []
      }
     ],
     "props": [],
     "scatterSeed": 12345,
-    "fingerprint": "f7fa3be0b3c9b648"
+    "fingerprint": "851e4a9277946269"
    },
    "rulesVolume": {
     "origin": {
@@ -22475,12 +23706,7 @@
      "z": 32
     },
     "chunkSize": 16
-   },
-   "rulesMaterials": [
-    "air",
-    "bedrock",
-    "stone"
-   ]
+   }
   },
   {
    "name": "chunk with bad base64",
@@ -22506,41 +23732,70 @@
     "materials": [
      "air",
      "bedrock",
-     "stone"
+     "water",
+     "grass",
+     "meadow_grass",
+     "forest_floor",
+     "autumn_floor",
+     "glade_moss",
+     "marsh",
+     "dirt",
+     "sand",
+     "dune_sand",
+     "clay",
+     "stone",
+     "rock",
+     "ore",
+     "path",
+     "tilled_soil",
+     "pond_bed",
+     "plank",
+     "log",
+     "cobble",
+     "cut_stone",
+     "brick",
+     "clay_tile",
+     "thatch"
     ],
     "chunks": [
      {
       "i": 0,
       "revision": 0,
-      "fingerprint": "ea4be03cef7f8b82",
+      "fingerprint": "4965633b12cca60e",
       "data": "AQAA-A==",
-      "wet": "AQABAAAABgABAAIAAAD2DwEAAQA="
+      "wet": "AAAAAwEAAAEAAAAM"
      },
      {
       "i": 2,
       "revision": 7,
-      "fingerprint": "8bfc12a36dd509c5",
-      "data": "AQD/DwIAAQA="
+      "fingerprint": "8033a9ad4f533ccd",
+      "data": "AQAAAQ0ABQUJAAEADQAOAAkABAANAAwACQAEAA0ADAAJAAQADQAMAAkABAANALgACQAFABIAAQAJAA4AEgAEAAkADAASAAQACQAMABIABAAJAAwAEgAEAAkAuAADAAUAAgABAAMADgACAAQAAwAMAAIABAADAAwAAgAEAAMADAACAAQAAwC4AAAAAAc=",
+      "wet": "AAAFBwEAAQAAAA4AAQAEAAAADAABAAQAAAAMAAEABAAAAAwAAQAEAAAAvAABAAEAAAABAAEAAgAAAAsAAQABAAAABAABAAEAAAAKAAEAAQAAAAQAAQABAAAACgABAAEAAAAEAAEAAQAAAAoAAQABAAAABAABAAEAAAALAAEABAAAAKgH"
      },
      {
       "i": 3,
       "revision": 1,
-      "fingerprint": "b3346383411636b2",
-      "data": "AgAAEA=="
+      "fingerprint": "09386faeaabe7507",
+      "data": "AQAAAQ0AAAYJAAABAwAAAQAAAAc="
      }
     ],
     "water": [
      {
       "id": "wb_pool",
       "kind": "pool",
-      "levelMm": -1500,
-      "volumeLiters": 1000,
+      "anchor": {
+       "x": 5,
+       "y": 8,
+       "z": 16
+      },
+      "levelMm": -3625,
+      "volumeLiters": 1594,
       "falls": [
        {
         "at": {
-         "x": 10,
-         "y": 3,
-         "z": 10
+         "x": 5,
+         "y": 8,
+         "z": 16
         },
         "to": "wb_sea"
        }
@@ -22549,13 +23804,18 @@
      {
       "id": "wb_sea",
       "kind": "sea",
-      "levelMm": 375,
+      "anchor": {
+       "x": 0,
+       "y": 4,
+       "z": 0
+      },
+      "levelMm": -5125,
       "falls": []
      }
     ],
     "props": [],
     "scatterSeed": 12345,
-    "fingerprint": "f7fa3be0b3c9b648"
+    "fingerprint": "851e4a9277946269"
    },
    "rulesVolume": {
     "origin": {
@@ -22570,16 +23830,11 @@
      "z": 32
     },
     "chunkSize": 16
-   },
-   "rulesMaterials": [
-    "air",
-    "bedrock",
-    "stone"
-   ]
+   }
   },
   {
    "name": "chunk with a material outside the table",
-   "want": "chunk 3: data: run 0: material 3",
+   "want": "chunk 3: data: run 0: material 26 is outside the table of 26",
    "world": {
     "format": 1,
     "worldId": "wld_vectors",
@@ -22601,41 +23856,70 @@
     "materials": [
      "air",
      "bedrock",
-     "stone"
+     "water",
+     "grass",
+     "meadow_grass",
+     "forest_floor",
+     "autumn_floor",
+     "glade_moss",
+     "marsh",
+     "dirt",
+     "sand",
+     "dune_sand",
+     "clay",
+     "stone",
+     "rock",
+     "ore",
+     "path",
+     "tilled_soil",
+     "pond_bed",
+     "plank",
+     "log",
+     "cobble",
+     "cut_stone",
+     "brick",
+     "clay_tile",
+     "thatch"
     ],
     "chunks": [
      {
       "i": 0,
       "revision": 0,
-      "fingerprint": "ea4be03cef7f8b82",
-      "data": "AQAAAQIAAAMAAAAM",
-      "wet": "AQABAAAABgABAAIAAAD2DwEAAQA="
+      "fingerprint": "4965633b12cca60e",
+      "data": "AQAAAQ0AAAEKAAACAgAAAgAAAAo=",
+      "wet": "AAAAAwEAAAEAAAAM"
      },
      {
       "i": 2,
       "revision": 7,
-      "fingerprint": "8bfc12a36dd509c5",
-      "data": "AQD/DwIAAQA="
+      "fingerprint": "8033a9ad4f533ccd",
+      "data": "AQAAAQ0ABQUJAAEADQAOAAkABAANAAwACQAEAA0ADAAJAAQADQAMAAkABAANALgACQAFABIAAQAJAA4AEgAEAAkADAASAAQACQAMABIABAAJAAwAEgAEAAkAuAADAAUAAgABAAMADgACAAQAAwAMAAIABAADAAwAAgAEAAMADAACAAQAAwC4AAAAAAc=",
+      "wet": "AAAFBwEAAQAAAA4AAQAEAAAADAABAAQAAAAMAAEABAAAAAwAAQAEAAAAvAABAAEAAAABAAEAAgAAAAsAAQABAAAABAABAAEAAAAKAAEAAQAAAAQAAQABAAAACgABAAEAAAAEAAEAAQAAAAoAAQABAAAABAABAAEAAAALAAEABAAAAKgH"
      },
      {
       "i": 3,
       "revision": 1,
-      "fingerprint": "b3346383411636b2",
-      "data": "AwAAEA=="
+      "fingerprint": "09386faeaabe7507",
+      "data": "GgAAEA=="
      }
     ],
     "water": [
      {
       "id": "wb_pool",
       "kind": "pool",
-      "levelMm": -1500,
-      "volumeLiters": 1000,
+      "anchor": {
+       "x": 5,
+       "y": 8,
+       "z": 16
+      },
+      "levelMm": -3625,
+      "volumeLiters": 1594,
       "falls": [
        {
         "at": {
-         "x": 10,
-         "y": 3,
-         "z": 10
+         "x": 5,
+         "y": 8,
+         "z": 16
         },
         "to": "wb_sea"
        }
@@ -22644,13 +23928,18 @@
      {
       "id": "wb_sea",
       "kind": "sea",
-      "levelMm": 375,
+      "anchor": {
+       "x": 0,
+       "y": 4,
+       "z": 0
+      },
+      "levelMm": -5125,
       "falls": []
      }
     ],
     "props": [],
     "scatterSeed": 12345,
-    "fingerprint": "f7fa3be0b3c9b648"
+    "fingerprint": "851e4a9277946269"
    },
    "rulesVolume": {
     "origin": {
@@ -22665,12 +23954,7 @@
      "z": 32
     },
     "chunkSize": 16
-   },
-   "rulesMaterials": [
-    "air",
-    "bedrock",
-    "stone"
-   ]
+   }
   },
   {
    "name": "chunk with wet value 2",
@@ -22696,41 +23980,70 @@
     "materials": [
      "air",
      "bedrock",
-     "stone"
+     "water",
+     "grass",
+     "meadow_grass",
+     "forest_floor",
+     "autumn_floor",
+     "glade_moss",
+     "marsh",
+     "dirt",
+     "sand",
+     "dune_sand",
+     "clay",
+     "stone",
+     "rock",
+     "ore",
+     "path",
+     "tilled_soil",
+     "pond_bed",
+     "plank",
+     "log",
+     "cobble",
+     "cut_stone",
+     "brick",
+     "clay_tile",
+     "thatch"
     ],
     "chunks": [
      {
       "i": 0,
       "revision": 0,
-      "fingerprint": "ea4be03cef7f8b82",
-      "data": "AQAAAQIAAAMAAAAM",
+      "fingerprint": "4965633b12cca60e",
+      "data": "AQAAAQ0AAAEKAAACAgAAAgAAAAo=",
       "wet": "AABkAAIAnA8="
      },
      {
       "i": 2,
       "revision": 7,
-      "fingerprint": "8bfc12a36dd509c5",
-      "data": "AQD/DwIAAQA="
+      "fingerprint": "8033a9ad4f533ccd",
+      "data": "AQAAAQ0ABQUJAAEADQAOAAkABAANAAwACQAEAA0ADAAJAAQADQAMAAkABAANALgACQAFABIAAQAJAA4AEgAEAAkADAASAAQACQAMABIABAAJAAwAEgAEAAkAuAADAAUAAgABAAMADgACAAQAAwAMAAIABAADAAwAAgAEAAMADAACAAQAAwC4AAAAAAc=",
+      "wet": "AAAFBwEAAQAAAA4AAQAEAAAADAABAAQAAAAMAAEABAAAAAwAAQAEAAAAvAABAAEAAAABAAEAAgAAAAsAAQABAAAABAABAAEAAAAKAAEAAQAAAAQAAQABAAAACgABAAEAAAAEAAEAAQAAAAoAAQABAAAABAABAAEAAAALAAEABAAAAKgH"
      },
      {
       "i": 3,
       "revision": 1,
-      "fingerprint": "b3346383411636b2",
-      "data": "AgAAEA=="
+      "fingerprint": "09386faeaabe7507",
+      "data": "AQAAAQ0AAAYJAAABAwAAAQAAAAc="
      }
     ],
     "water": [
      {
       "id": "wb_pool",
       "kind": "pool",
-      "levelMm": -1500,
-      "volumeLiters": 1000,
+      "anchor": {
+       "x": 5,
+       "y": 8,
+       "z": 16
+      },
+      "levelMm": -3625,
+      "volumeLiters": 1594,
       "falls": [
        {
         "at": {
-         "x": 10,
-         "y": 3,
-         "z": 10
+         "x": 5,
+         "y": 8,
+         "z": 16
         },
         "to": "wb_sea"
        }
@@ -22739,13 +24052,18 @@
      {
       "id": "wb_sea",
       "kind": "sea",
-      "levelMm": 375,
+      "anchor": {
+       "x": 0,
+       "y": 4,
+       "z": 0
+      },
+      "levelMm": -5125,
       "falls": []
      }
     ],
     "props": [],
     "scatterSeed": 12345,
-    "fingerprint": "f7fa3be0b3c9b648"
+    "fingerprint": "851e4a9277946269"
    },
    "rulesVolume": {
     "origin": {
@@ -22760,12 +24078,7 @@
      "z": 32
     },
     "chunkSize": 16
-   },
-   "rulesMaterials": [
-    "air",
-    "bedrock",
-    "stone"
-   ]
+   }
   },
   {
    "name": "chunk with wet as an empty string",
@@ -22791,41 +24104,70 @@
     "materials": [
      "air",
      "bedrock",
-     "stone"
+     "water",
+     "grass",
+     "meadow_grass",
+     "forest_floor",
+     "autumn_floor",
+     "glade_moss",
+     "marsh",
+     "dirt",
+     "sand",
+     "dune_sand",
+     "clay",
+     "stone",
+     "rock",
+     "ore",
+     "path",
+     "tilled_soil",
+     "pond_bed",
+     "plank",
+     "log",
+     "cobble",
+     "cut_stone",
+     "brick",
+     "clay_tile",
+     "thatch"
     ],
     "chunks": [
      {
       "i": 0,
       "revision": 0,
-      "fingerprint": "ea4be03cef7f8b82",
-      "data": "AQAAAQIAAAMAAAAM",
+      "fingerprint": "4965633b12cca60e",
+      "data": "AQAAAQ0AAAEKAAACAgAAAgAAAAo=",
       "wet": ""
      },
      {
       "i": 2,
       "revision": 7,
-      "fingerprint": "8bfc12a36dd509c5",
-      "data": "AQD/DwIAAQA="
+      "fingerprint": "8033a9ad4f533ccd",
+      "data": "AQAAAQ0ABQUJAAEADQAOAAkABAANAAwACQAEAA0ADAAJAAQADQAMAAkABAANALgACQAFABIAAQAJAA4AEgAEAAkADAASAAQACQAMABIABAAJAAwAEgAEAAkAuAADAAUAAgABAAMADgACAAQAAwAMAAIABAADAAwAAgAEAAMADAACAAQAAwC4AAAAAAc=",
+      "wet": "AAAFBwEAAQAAAA4AAQAEAAAADAABAAQAAAAMAAEABAAAAAwAAQAEAAAAvAABAAEAAAABAAEAAgAAAAsAAQABAAAABAABAAEAAAAKAAEAAQAAAAQAAQABAAAACgABAAEAAAAEAAEAAQAAAAoAAQABAAAABAABAAEAAAALAAEABAAAAKgH"
      },
      {
       "i": 3,
       "revision": 1,
-      "fingerprint": "b3346383411636b2",
-      "data": "AgAAEA=="
+      "fingerprint": "09386faeaabe7507",
+      "data": "AQAAAQ0AAAYJAAABAwAAAQAAAAc="
      }
     ],
     "water": [
      {
       "id": "wb_pool",
       "kind": "pool",
-      "levelMm": -1500,
-      "volumeLiters": 1000,
+      "anchor": {
+       "x": 5,
+       "y": 8,
+       "z": 16
+      },
+      "levelMm": -3625,
+      "volumeLiters": 1594,
       "falls": [
        {
         "at": {
-         "x": 10,
-         "y": 3,
-         "z": 10
+         "x": 5,
+         "y": 8,
+         "z": 16
         },
         "to": "wb_sea"
        }
@@ -22834,13 +24176,18 @@
      {
       "id": "wb_sea",
       "kind": "sea",
-      "levelMm": 375,
+      "anchor": {
+       "x": 0,
+       "y": 4,
+       "z": 0
+      },
+      "levelMm": -5125,
       "falls": []
      }
     ],
     "props": [],
     "scatterSeed": 12345,
-    "fingerprint": "f7fa3be0b3c9b648"
+    "fingerprint": "851e4a9277946269"
    },
    "rulesVolume": {
     "origin": {
@@ -22855,12 +24202,7 @@
      "z": 32
     },
     "chunkSize": 16
-   },
-   "rulesMaterials": [
-    "air",
-    "bedrock",
-    "stone"
-   ]
+   }
   },
   {
    "name": "chunk with wet that encodes all dry",
@@ -22886,41 +24228,70 @@
     "materials": [
      "air",
      "bedrock",
-     "stone"
+     "water",
+     "grass",
+     "meadow_grass",
+     "forest_floor",
+     "autumn_floor",
+     "glade_moss",
+     "marsh",
+     "dirt",
+     "sand",
+     "dune_sand",
+     "clay",
+     "stone",
+     "rock",
+     "ore",
+     "path",
+     "tilled_soil",
+     "pond_bed",
+     "plank",
+     "log",
+     "cobble",
+     "cut_stone",
+     "brick",
+     "clay_tile",
+     "thatch"
     ],
     "chunks": [
      {
       "i": 0,
       "revision": 0,
-      "fingerprint": "ea4be03cef7f8b82",
-      "data": "AQAAAQIAAAMAAAAM",
+      "fingerprint": "4965633b12cca60e",
+      "data": "AQAAAQ0AAAEKAAACAgAAAgAAAAo=",
       "wet": "AAAAEA=="
      },
      {
       "i": 2,
       "revision": 7,
-      "fingerprint": "8bfc12a36dd509c5",
-      "data": "AQD/DwIAAQA="
+      "fingerprint": "8033a9ad4f533ccd",
+      "data": "AQAAAQ0ABQUJAAEADQAOAAkABAANAAwACQAEAA0ADAAJAAQADQAMAAkABAANALgACQAFABIAAQAJAA4AEgAEAAkADAASAAQACQAMABIABAAJAAwAEgAEAAkAuAADAAUAAgABAAMADgACAAQAAwAMAAIABAADAAwAAgAEAAMADAACAAQAAwC4AAAAAAc=",
+      "wet": "AAAFBwEAAQAAAA4AAQAEAAAADAABAAQAAAAMAAEABAAAAAwAAQAEAAAAvAABAAEAAAABAAEAAgAAAAsAAQABAAAABAABAAEAAAAKAAEAAQAAAAQAAQABAAAACgABAAEAAAAEAAEAAQAAAAoAAQABAAAABAABAAEAAAALAAEABAAAAKgH"
      },
      {
       "i": 3,
       "revision": 1,
-      "fingerprint": "b3346383411636b2",
-      "data": "AgAAEA=="
+      "fingerprint": "09386faeaabe7507",
+      "data": "AQAAAQ0AAAYJAAABAwAAAQAAAAc="
      }
     ],
     "water": [
      {
       "id": "wb_pool",
       "kind": "pool",
-      "levelMm": -1500,
-      "volumeLiters": 1000,
+      "anchor": {
+       "x": 5,
+       "y": 8,
+       "z": 16
+      },
+      "levelMm": -3625,
+      "volumeLiters": 1594,
       "falls": [
        {
         "at": {
-         "x": 10,
-         "y": 3,
-         "z": 10
+         "x": 5,
+         "y": 8,
+         "z": 16
         },
         "to": "wb_sea"
        }
@@ -22929,13 +24300,18 @@
      {
       "id": "wb_sea",
       "kind": "sea",
-      "levelMm": 375,
+      "anchor": {
+       "x": 0,
+       "y": 4,
+       "z": 0
+      },
+      "levelMm": -5125,
       "falls": []
      }
     ],
     "props": [],
     "scatterSeed": 12345,
-    "fingerprint": "f7fa3be0b3c9b648"
+    "fingerprint": "851e4a9277946269"
    },
    "rulesVolume": {
     "origin": {
@@ -22950,12 +24326,380 @@
      "z": 32
     },
     "chunkSize": 16
+   }
+  },
+  {
+   "name": "chunk with a wet air cell",
+   "want": "chunk 0: wet cell (0,10,0) is \"air\", which is not wettable",
+   "world": {
+    "format": 1,
+    "worldId": "wld_vectors",
+    "eventCursor": 42,
+    "volume": {
+     "origin": {
+      "x": -8,
+      "y": -8,
+      "z": -8
+     },
+     "blockMeters": 0.5,
+     "size": {
+      "x": 32,
+      "y": 16,
+      "z": 32
+     },
+     "chunkSize": 16
+    },
+    "materials": [
+     "air",
+     "bedrock",
+     "water",
+     "grass",
+     "meadow_grass",
+     "forest_floor",
+     "autumn_floor",
+     "glade_moss",
+     "marsh",
+     "dirt",
+     "sand",
+     "dune_sand",
+     "clay",
+     "stone",
+     "rock",
+     "ore",
+     "path",
+     "tilled_soil",
+     "pond_bed",
+     "plank",
+     "log",
+     "cobble",
+     "cut_stone",
+     "brick",
+     "clay_tile",
+     "thatch"
+    ],
+    "chunks": [
+     {
+      "i": 0,
+      "revision": 0,
+      "fingerprint": "4965633b12cca60e",
+      "data": "AQAAAQ0AAAEKAAACAgAAAgAAAAo=",
+      "wet": "AAAAAwEAAAEAAAAGAQABAAAA/wU="
+     },
+     {
+      "i": 2,
+      "revision": 7,
+      "fingerprint": "8033a9ad4f533ccd",
+      "data": "AQAAAQ0ABQUJAAEADQAOAAkABAANAAwACQAEAA0ADAAJAAQADQAMAAkABAANALgACQAFABIAAQAJAA4AEgAEAAkADAASAAQACQAMABIABAAJAAwAEgAEAAkAuAADAAUAAgABAAMADgACAAQAAwAMAAIABAADAAwAAgAEAAMADAACAAQAAwC4AAAAAAc=",
+      "wet": "AAAFBwEAAQAAAA4AAQAEAAAADAABAAQAAAAMAAEABAAAAAwAAQAEAAAAvAABAAEAAAABAAEAAgAAAAsAAQABAAAABAABAAEAAAAKAAEAAQAAAAQAAQABAAAACgABAAEAAAAEAAEAAQAAAAoAAQABAAAABAABAAEAAAALAAEABAAAAKgH"
+     },
+     {
+      "i": 3,
+      "revision": 1,
+      "fingerprint": "09386faeaabe7507",
+      "data": "AQAAAQ0AAAYJAAABAwAAAQAAAAc="
+     }
+    ],
+    "water": [
+     {
+      "id": "wb_pool",
+      "kind": "pool",
+      "anchor": {
+       "x": 5,
+       "y": 8,
+       "z": 16
+      },
+      "levelMm": -3625,
+      "volumeLiters": 1594,
+      "falls": [
+       {
+        "at": {
+         "x": 5,
+         "y": 8,
+         "z": 16
+        },
+        "to": "wb_sea"
+       }
+      ]
+     },
+     {
+      "id": "wb_sea",
+      "kind": "sea",
+      "anchor": {
+       "x": 0,
+       "y": 4,
+       "z": 0
+      },
+      "levelMm": -5125,
+      "falls": []
+     }
+    ],
+    "props": [],
+    "scatterSeed": 12345,
+    "fingerprint": "851e4a9277946269"
    },
-   "rulesMaterials": [
-    "air",
-    "bedrock",
-    "stone"
-   ]
+   "rulesVolume": {
+    "origin": {
+     "x": -8,
+     "y": -8,
+     "z": -8
+    },
+    "blockMeters": 0.5,
+    "size": {
+     "x": 32,
+     "y": 16,
+     "z": 32
+    },
+    "chunkSize": 16
+   }
+  },
+  {
+   "name": "chunk with a wet water cell",
+   "want": "chunk 0: wet cell (0,4,0) is \"water\", which is not wettable",
+   "world": {
+    "format": 1,
+    "worldId": "wld_vectors",
+    "eventCursor": 42,
+    "volume": {
+     "origin": {
+      "x": -8,
+      "y": -8,
+      "z": -8
+     },
+     "blockMeters": 0.5,
+     "size": {
+      "x": 32,
+      "y": 16,
+      "z": 32
+     },
+     "chunkSize": 16
+    },
+    "materials": [
+     "air",
+     "bedrock",
+     "water",
+     "grass",
+     "meadow_grass",
+     "forest_floor",
+     "autumn_floor",
+     "glade_moss",
+     "marsh",
+     "dirt",
+     "sand",
+     "dune_sand",
+     "clay",
+     "stone",
+     "rock",
+     "ore",
+     "path",
+     "tilled_soil",
+     "pond_bed",
+     "plank",
+     "log",
+     "cobble",
+     "cut_stone",
+     "brick",
+     "clay_tile",
+     "thatch"
+    ],
+    "chunks": [
+     {
+      "i": 0,
+      "revision": 0,
+      "fingerprint": "4965633b12cca60e",
+      "data": "AQAAAQ0AAAEKAAACAgAAAgAAAAo=",
+      "wet": "AAAAAwEAAQEAAP8L"
+     },
+     {
+      "i": 2,
+      "revision": 7,
+      "fingerprint": "8033a9ad4f533ccd",
+      "data": "AQAAAQ0ABQUJAAEADQAOAAkABAANAAwACQAEAA0ADAAJAAQADQAMAAkABAANALgACQAFABIAAQAJAA4AEgAEAAkADAASAAQACQAMABIABAAJAAwAEgAEAAkAuAADAAUAAgABAAMADgACAAQAAwAMAAIABAADAAwAAgAEAAMADAACAAQAAwC4AAAAAAc=",
+      "wet": "AAAFBwEAAQAAAA4AAQAEAAAADAABAAQAAAAMAAEABAAAAAwAAQAEAAAAvAABAAEAAAABAAEAAgAAAAsAAQABAAAABAABAAEAAAAKAAEAAQAAAAQAAQABAAAACgABAAEAAAAEAAEAAQAAAAoAAQABAAAABAABAAEAAAALAAEABAAAAKgH"
+     },
+     {
+      "i": 3,
+      "revision": 1,
+      "fingerprint": "09386faeaabe7507",
+      "data": "AQAAAQ0AAAYJAAABAwAAAQAAAAc="
+     }
+    ],
+    "water": [
+     {
+      "id": "wb_pool",
+      "kind": "pool",
+      "anchor": {
+       "x": 5,
+       "y": 8,
+       "z": 16
+      },
+      "levelMm": -3625,
+      "volumeLiters": 1594,
+      "falls": [
+       {
+        "at": {
+         "x": 5,
+         "y": 8,
+         "z": 16
+        },
+        "to": "wb_sea"
+       }
+      ]
+     },
+     {
+      "id": "wb_sea",
+      "kind": "sea",
+      "anchor": {
+       "x": 0,
+       "y": 4,
+       "z": 0
+      },
+      "levelMm": -5125,
+      "falls": []
+     }
+    ],
+    "props": [],
+    "scatterSeed": 12345,
+    "fingerprint": "851e4a9277946269"
+   },
+   "rulesVolume": {
+    "origin": {
+     "x": -8,
+     "y": -8,
+     "z": -8
+    },
+    "blockMeters": 0.5,
+    "size": {
+     "x": 32,
+     "y": 16,
+     "z": 32
+    },
+    "chunkSize": 16
+   }
+  },
+  {
+   "name": "chunk with a wet stone cell",
+   "want": "chunk 3: wet cell (24,2,24) is \"stone\", which is not wettable",
+   "world": {
+    "format": 1,
+    "worldId": "wld_vectors",
+    "eventCursor": 42,
+    "volume": {
+     "origin": {
+      "x": -8,
+      "y": -8,
+      "z": -8
+     },
+     "blockMeters": 0.5,
+     "size": {
+      "x": 32,
+      "y": 16,
+      "z": 32
+     },
+     "chunkSize": 16
+    },
+    "materials": [
+     "air",
+     "bedrock",
+     "water",
+     "grass",
+     "meadow_grass",
+     "forest_floor",
+     "autumn_floor",
+     "glade_moss",
+     "marsh",
+     "dirt",
+     "sand",
+     "dune_sand",
+     "clay",
+     "stone",
+     "rock",
+     "ore",
+     "path",
+     "tilled_soil",
+     "pond_bed",
+     "plank",
+     "log",
+     "cobble",
+     "cut_stone",
+     "brick",
+     "clay_tile",
+     "thatch"
+    ],
+    "chunks": [
+     {
+      "i": 0,
+      "revision": 0,
+      "fingerprint": "4965633b12cca60e",
+      "data": "AQAAAQ0AAAEKAAACAgAAAgAAAAo=",
+      "wet": "AAAAAwEAAAEAAAAM"
+     },
+     {
+      "i": 2,
+      "revision": 7,
+      "fingerprint": "8033a9ad4f533ccd",
+      "data": "AQAAAQ0ABQUJAAEADQAOAAkABAANAAwACQAEAA0ADAAJAAQADQAMAAkABAANALgACQAFABIAAQAJAA4AEgAEAAkADAASAAQACQAMABIABAAJAAwAEgAEAAkAuAADAAUAAgABAAMADgACAAQAAwAMAAIABAADAAwAAgAEAAMADAACAAQAAwC4AAAAAAc=",
+      "wet": "AAAFBwEAAQAAAA4AAQAEAAAADAABAAQAAAAMAAEABAAAAAwAAQAEAAAAvAABAAEAAAABAAEAAgAAAAsAAQABAAAABAABAAEAAAAKAAEAAQAAAAQAAQABAAAACgABAAEAAAAEAAEAAQAAAAoAAQABAAAABAABAAEAAAALAAEABAAAAKgH"
+     },
+     {
+      "i": 3,
+      "revision": 1,
+      "fingerprint": "09386faeaabe7507",
+      "data": "AQAAAQ0AAAYJAAABAwAAAQAAAAc=",
+      "wet": "AACIAgEAAQAAAHcN"
+     }
+    ],
+    "water": [
+     {
+      "id": "wb_pool",
+      "kind": "pool",
+      "anchor": {
+       "x": 5,
+       "y": 8,
+       "z": 16
+      },
+      "levelMm": -3625,
+      "volumeLiters": 1594,
+      "falls": [
+       {
+        "at": {
+         "x": 5,
+         "y": 8,
+         "z": 16
+        },
+        "to": "wb_sea"
+       }
+      ]
+     },
+     {
+      "id": "wb_sea",
+      "kind": "sea",
+      "anchor": {
+       "x": 0,
+       "y": 4,
+       "z": 0
+      },
+      "levelMm": -5125,
+      "falls": []
+     }
+    ],
+    "props": [],
+    "scatterSeed": 12345,
+    "fingerprint": "851e4a9277946269"
+   },
+   "rulesVolume": {
+    "origin": {
+     "x": -8,
+     "y": -8,
+     "z": -8
+    },
+    "blockMeters": 0.5,
+    "size": {
+     "x": 32,
+     "y": 16,
+     "z": 32
+    },
+    "chunkSize": 16
+   }
   },
   {
    "name": "duplicate body id",
@@ -22981,41 +24725,70 @@
     "materials": [
      "air",
      "bedrock",
-     "stone"
+     "water",
+     "grass",
+     "meadow_grass",
+     "forest_floor",
+     "autumn_floor",
+     "glade_moss",
+     "marsh",
+     "dirt",
+     "sand",
+     "dune_sand",
+     "clay",
+     "stone",
+     "rock",
+     "ore",
+     "path",
+     "tilled_soil",
+     "pond_bed",
+     "plank",
+     "log",
+     "cobble",
+     "cut_stone",
+     "brick",
+     "clay_tile",
+     "thatch"
     ],
     "chunks": [
      {
       "i": 0,
       "revision": 0,
-      "fingerprint": "ea4be03cef7f8b82",
-      "data": "AQAAAQIAAAMAAAAM",
-      "wet": "AQABAAAABgABAAIAAAD2DwEAAQA="
+      "fingerprint": "4965633b12cca60e",
+      "data": "AQAAAQ0AAAEKAAACAgAAAgAAAAo=",
+      "wet": "AAAAAwEAAAEAAAAM"
      },
      {
       "i": 2,
       "revision": 7,
-      "fingerprint": "8bfc12a36dd509c5",
-      "data": "AQD/DwIAAQA="
+      "fingerprint": "8033a9ad4f533ccd",
+      "data": "AQAAAQ0ABQUJAAEADQAOAAkABAANAAwACQAEAA0ADAAJAAQADQAMAAkABAANALgACQAFABIAAQAJAA4AEgAEAAkADAASAAQACQAMABIABAAJAAwAEgAEAAkAuAADAAUAAgABAAMADgACAAQAAwAMAAIABAADAAwAAgAEAAMADAACAAQAAwC4AAAAAAc=",
+      "wet": "AAAFBwEAAQAAAA4AAQAEAAAADAABAAQAAAAMAAEABAAAAAwAAQAEAAAAvAABAAEAAAABAAEAAgAAAAsAAQABAAAABAABAAEAAAAKAAEAAQAAAAQAAQABAAAACgABAAEAAAAEAAEAAQAAAAoAAQABAAAABAABAAEAAAALAAEABAAAAKgH"
      },
      {
       "i": 3,
       "revision": 1,
-      "fingerprint": "b3346383411636b2",
-      "data": "AgAAEA=="
+      "fingerprint": "09386faeaabe7507",
+      "data": "AQAAAQ0AAAYJAAABAwAAAQAAAAc="
      }
     ],
     "water": [
      {
       "id": "wb_sea",
       "kind": "pool",
-      "levelMm": -1500,
-      "volumeLiters": 1000,
+      "anchor": {
+       "x": 5,
+       "y": 8,
+       "z": 16
+      },
+      "levelMm": -3625,
+      "volumeLiters": 1594,
       "falls": [
        {
         "at": {
-         "x": 10,
-         "y": 3,
-         "z": 10
+         "x": 5,
+         "y": 8,
+         "z": 16
         },
         "to": "wb_sea"
        }
@@ -23024,13 +24797,18 @@
      {
       "id": "wb_sea",
       "kind": "sea",
-      "levelMm": 375,
+      "anchor": {
+       "x": 0,
+       "y": 4,
+       "z": 0
+      },
+      "levelMm": -5125,
       "falls": []
      }
     ],
     "props": [],
     "scatterSeed": 12345,
-    "fingerprint": "f7fa3be0b3c9b648"
+    "fingerprint": "851e4a9277946269"
    },
    "rulesVolume": {
     "origin": {
@@ -23045,12 +24823,7 @@
      "z": 32
     },
     "chunkSize": 16
-   },
-   "rulesMaterials": [
-    "air",
-    "bedrock",
-    "stone"
-   ]
+   }
   },
   {
    "name": "bodies unsorted",
@@ -23076,47 +24849,81 @@
     "materials": [
      "air",
      "bedrock",
-     "stone"
+     "water",
+     "grass",
+     "meadow_grass",
+     "forest_floor",
+     "autumn_floor",
+     "glade_moss",
+     "marsh",
+     "dirt",
+     "sand",
+     "dune_sand",
+     "clay",
+     "stone",
+     "rock",
+     "ore",
+     "path",
+     "tilled_soil",
+     "pond_bed",
+     "plank",
+     "log",
+     "cobble",
+     "cut_stone",
+     "brick",
+     "clay_tile",
+     "thatch"
     ],
     "chunks": [
      {
       "i": 0,
       "revision": 0,
-      "fingerprint": "ea4be03cef7f8b82",
-      "data": "AQAAAQIAAAMAAAAM",
-      "wet": "AQABAAAABgABAAIAAAD2DwEAAQA="
+      "fingerprint": "4965633b12cca60e",
+      "data": "AQAAAQ0AAAEKAAACAgAAAgAAAAo=",
+      "wet": "AAAAAwEAAAEAAAAM"
      },
      {
       "i": 2,
       "revision": 7,
-      "fingerprint": "8bfc12a36dd509c5",
-      "data": "AQD/DwIAAQA="
+      "fingerprint": "8033a9ad4f533ccd",
+      "data": "AQAAAQ0ABQUJAAEADQAOAAkABAANAAwACQAEAA0ADAAJAAQADQAMAAkABAANALgACQAFABIAAQAJAA4AEgAEAAkADAASAAQACQAMABIABAAJAAwAEgAEAAkAuAADAAUAAgABAAMADgACAAQAAwAMAAIABAADAAwAAgAEAAMADAACAAQAAwC4AAAAAAc=",
+      "wet": "AAAFBwEAAQAAAA4AAQAEAAAADAABAAQAAAAMAAEABAAAAAwAAQAEAAAAvAABAAEAAAABAAEAAgAAAAsAAQABAAAABAABAAEAAAAKAAEAAQAAAAQAAQABAAAACgABAAEAAAAEAAEAAQAAAAoAAQABAAAABAABAAEAAAALAAEABAAAAKgH"
      },
      {
       "i": 3,
       "revision": 1,
-      "fingerprint": "b3346383411636b2",
-      "data": "AgAAEA=="
+      "fingerprint": "09386faeaabe7507",
+      "data": "AQAAAQ0AAAYJAAABAwAAAQAAAAc="
      }
     ],
     "water": [
      {
       "id": "wb_sea",
       "kind": "sea",
-      "levelMm": 375,
+      "anchor": {
+       "x": 0,
+       "y": 4,
+       "z": 0
+      },
+      "levelMm": -5125,
       "falls": []
      },
      {
       "id": "wb_pool",
       "kind": "pool",
-      "levelMm": -1500,
-      "volumeLiters": 1000,
+      "anchor": {
+       "x": 5,
+       "y": 8,
+       "z": 16
+      },
+      "levelMm": -3625,
+      "volumeLiters": 1594,
       "falls": [
        {
         "at": {
-         "x": 10,
-         "y": 3,
-         "z": 10
+         "x": 5,
+         "y": 8,
+         "z": 16
         },
         "to": "wb_sea"
        }
@@ -23125,7 +24932,7 @@
     ],
     "props": [],
     "scatterSeed": 12345,
-    "fingerprint": "f7fa3be0b3c9b648"
+    "fingerprint": "851e4a9277946269"
    },
    "rulesVolume": {
     "origin": {
@@ -23140,12 +24947,7 @@
      "z": 32
     },
     "chunkSize": 16
-   },
-   "rulesMaterials": [
-    "air",
-    "bedrock",
-    "stone"
-   ]
+   }
   },
   {
    "name": "bodies unsorted by bytes, not length",
@@ -23171,41 +24973,70 @@
     "materials": [
      "air",
      "bedrock",
-     "stone"
+     "water",
+     "grass",
+     "meadow_grass",
+     "forest_floor",
+     "autumn_floor",
+     "glade_moss",
+     "marsh",
+     "dirt",
+     "sand",
+     "dune_sand",
+     "clay",
+     "stone",
+     "rock",
+     "ore",
+     "path",
+     "tilled_soil",
+     "pond_bed",
+     "plank",
+     "log",
+     "cobble",
+     "cut_stone",
+     "brick",
+     "clay_tile",
+     "thatch"
     ],
     "chunks": [
      {
       "i": 0,
       "revision": 0,
-      "fingerprint": "ea4be03cef7f8b82",
-      "data": "AQAAAQIAAAMAAAAM",
-      "wet": "AQABAAAABgABAAIAAAD2DwEAAQA="
+      "fingerprint": "4965633b12cca60e",
+      "data": "AQAAAQ0AAAEKAAACAgAAAgAAAAo=",
+      "wet": "AAAAAwEAAAEAAAAM"
      },
      {
       "i": 2,
       "revision": 7,
-      "fingerprint": "8bfc12a36dd509c5",
-      "data": "AQD/DwIAAQA="
+      "fingerprint": "8033a9ad4f533ccd",
+      "data": "AQAAAQ0ABQUJAAEADQAOAAkABAANAAwACQAEAA0ADAAJAAQADQAMAAkABAANALgACQAFABIAAQAJAA4AEgAEAAkADAASAAQACQAMABIABAAJAAwAEgAEAAkAuAADAAUAAgABAAMADgACAAQAAwAMAAIABAADAAwAAgAEAAMADAACAAQAAwC4AAAAAAc=",
+      "wet": "AAAFBwEAAQAAAA4AAQAEAAAADAABAAQAAAAMAAEABAAAAAwAAQAEAAAAvAABAAEAAAABAAEAAgAAAAsAAQABAAAABAABAAEAAAAKAAEAAQAAAAQAAQABAAAACgABAAEAAAAEAAEAAQAAAAoAAQABAAAABAABAAEAAAALAAEABAAAAKgH"
      },
      {
       "i": 3,
       "revision": 1,
-      "fingerprint": "b3346383411636b2",
-      "data": "AgAAEA=="
+      "fingerprint": "09386faeaabe7507",
+      "data": "AQAAAQ0AAAYJAAABAwAAAQAAAAc="
      }
     ],
     "water": [
      {
       "id": "wb_zz",
       "kind": "pool",
-      "levelMm": -1500,
-      "volumeLiters": 1000,
+      "anchor": {
+       "x": 5,
+       "y": 8,
+       "z": 16
+      },
+      "levelMm": -3625,
+      "volumeLiters": 1594,
       "falls": [
        {
         "at": {
-         "x": 10,
-         "y": 3,
-         "z": 10
+         "x": 5,
+         "y": 8,
+         "z": 16
         },
         "to": "wb_sea"
        }
@@ -23214,13 +25045,18 @@
      {
       "id": "wb_sea",
       "kind": "sea",
-      "levelMm": 375,
+      "anchor": {
+       "x": 0,
+       "y": 4,
+       "z": 0
+      },
+      "levelMm": -5125,
       "falls": []
      }
     ],
     "props": [],
     "scatterSeed": 12345,
-    "fingerprint": "f7fa3be0b3c9b648"
+    "fingerprint": "851e4a9277946269"
    },
    "rulesVolume": {
     "origin": {
@@ -23235,12 +25071,2150 @@
      "z": 32
     },
     "chunkSize": 16
+   }
+  },
+  {
+   "name": "a second sea",
+   "want": "water body \"wb_spring\": a second sea after \"wb_sea\"",
+   "world": {
+    "format": 1,
+    "worldId": "wld_vectors",
+    "eventCursor": 3,
+    "volume": {
+     "origin": {
+      "x": -8,
+      "y": -4,
+      "z": -8
+     },
+     "blockMeters": 0.5,
+     "size": {
+      "x": 32,
+      "y": 16,
+      "z": 32
+     },
+     "chunkSize": 16
+    },
+    "materials": [
+     "air",
+     "bedrock",
+     "water",
+     "grass",
+     "meadow_grass",
+     "forest_floor",
+     "autumn_floor",
+     "glade_moss",
+     "marsh",
+     "dirt",
+     "sand",
+     "dune_sand",
+     "clay",
+     "stone",
+     "rock",
+     "ore",
+     "path",
+     "tilled_soil",
+     "pond_bed",
+     "plank",
+     "log",
+     "cobble",
+     "cut_stone",
+     "brick",
+     "clay_tile",
+     "thatch"
+    ],
+    "chunks": [
+     {
+      "i": 0,
+      "revision": 3,
+      "fingerprint": "305b5e9ecd25691e",
+      "data": "AQAAAQ0ABwMKAAkADQAHAAoACQANAAcACgAJAA0ABwAKAAkADQAHAAoACQANAAcACgAJAA0ABwAKAAkADQAHAAoACQANAAcACgAJAA0AdwAKAAkADQAHAAoACQANAAcACgAJAA0ABwAKAAkADQAHAAoACQANAAcACgAJAA0ABwAKAAkADQAHAAoACQANAAcACgAJAA0AAwAJAAEADQACAAkAAQANAAwACQAEAA0AYAACAAkADQAHAAIACQANAAcAAgAJAA0ABwACAAkADQAHAAIACQANAAcAAgAJAA0ABwACAAkADQAHAAIACQANAAcAAgAJAA0AAwASAAEADQACABIAAQANAAwAEgAEAA0AYAACAAkADQAHAAIACQANAAcAAgAJAA0ABwACAAkADQAHAAIACQANAAcAAgAJAA0ABwACAAkADQAHAAIACQANAAcAAgAJAA0AAwACAAEADQACAAIAAQANAAwAAgAEAA0AYAACAAkADQAHAAIACQANAAcAAgAJAA0ABwACAAkADQAHAAIACQANAAcAAgAJAA0ABwACAAkADQAHAAIACQANAAMACQAEAAIACQANAAMAAAABAA0AAgAAAAEADQAMAAAABAANAGAAAAAJAA0ABwAAAAkADQAHAAAACQANAAcAAAAJAA0ABwAAAAkADQAHAAAACQANAAcAAAAJAA0ABwAAAAkADQADAAcABAAAAAkADQADAAAAAQANAAIAAAABAA0ADAAAAAQADQBZAAkABwAAAAkACQAHAAAACQAJAAcAAAAJAAkABwAAAAkACQAHAAAACQAJAAcAAAAJAAkABwAAAAkACQAHAAAACQAJAAMAAgAEAAAACQAJAAMAAAABAAkAAgAAAAEACQAMAAAABAAJAFkAAwAHAAAACQADAAcAAAAJAAMABwAAAAkAAwAHAAAACQADAAcAAAAJAAMABwAAAAkAAwAHAAAACQADAAcAAAAJAAMAAwAAAA0AAwADAAAAAQADAAIAAAABAAMADAAAAAQAAwBZAAAAAAQ=",
+      "wet": "AAAHBQEACQAAAAcAAQAJAAAABwABAAkAAAAHAAEACQAAAAcAAQAJAAAABwABAAkAAAAHAAEACQAAAAcAAQAJAAAABwABAAkAAAADAQEAAQAAAAIAAQABAAAADAABAAQAAADfAQEAAQAAAPwAAQAEAAAA7AABAAQAAAALAAEAAQAAABEAAQACAAAAagU="
+     }
+    ],
+    "water": [
+     {
+      "id": "wb_pool",
+      "kind": "pool",
+      "anchor": {
+       "x": 3,
+       "y": 7,
+       "z": 9
+      },
+      "levelMm": 0,
+      "volumeLiters": 0,
+      "falls": []
+     },
+     {
+      "id": "wb_sea",
+      "kind": "sea",
+      "anchor": {
+       "x": 7,
+       "y": 6,
+       "z": 0
+      },
+      "levelMm": 375,
+      "falls": []
+     },
+     {
+      "id": "wb_spring",
+      "kind": "sea",
+      "anchor": {
+       "x": 3,
+       "y": 10,
+       "z": 8
+      },
+      "levelMm": 1375,
+      "inflowLitersPerTick": 5,
+      "falls": [
+       {
+        "at": {
+         "x": 3,
+         "y": 10,
+         "z": 8
+        },
+        "to": "wb_pool"
+       },
+       {
+        "at": {
+         "x": 6,
+         "y": 10,
+         "z": 8
+        },
+        "to": "wb_pool"
+       },
+       {
+        "at": {
+         "x": 6,
+         "y": 10,
+         "z": 8
+        },
+        "to": "wb_sea"
+       }
+      ]
+     }
+    ],
+    "props": [],
+    "scatterSeed": 12345,
+    "fingerprint": "b0afa265fc02c142"
    },
-   "rulesMaterials": [
-    "air",
-    "bedrock",
-    "stone"
-   ]
+   "rulesVolume": {
+    "origin": {
+     "x": -8,
+     "y": -4,
+     "z": -8
+    },
+    "blockMeters": 0.5,
+    "size": {
+     "x": 32,
+     "y": 16,
+     "z": 32
+    },
+    "chunkSize": 16
+   }
+  },
+  {
+   "name": "a sea with volumeLiters",
+   "want": "water body \"wb_sea\": kind sea forbids volumeLiters",
+   "world": {
+    "format": 1,
+    "worldId": "wld_vectors",
+    "eventCursor": 42,
+    "volume": {
+     "origin": {
+      "x": -8,
+      "y": -8,
+      "z": -8
+     },
+     "blockMeters": 0.5,
+     "size": {
+      "x": 32,
+      "y": 16,
+      "z": 32
+     },
+     "chunkSize": 16
+    },
+    "materials": [
+     "air",
+     "bedrock",
+     "water",
+     "grass",
+     "meadow_grass",
+     "forest_floor",
+     "autumn_floor",
+     "glade_moss",
+     "marsh",
+     "dirt",
+     "sand",
+     "dune_sand",
+     "clay",
+     "stone",
+     "rock",
+     "ore",
+     "path",
+     "tilled_soil",
+     "pond_bed",
+     "plank",
+     "log",
+     "cobble",
+     "cut_stone",
+     "brick",
+     "clay_tile",
+     "thatch"
+    ],
+    "chunks": [
+     {
+      "i": 0,
+      "revision": 0,
+      "fingerprint": "4965633b12cca60e",
+      "data": "AQAAAQ0AAAEKAAACAgAAAgAAAAo=",
+      "wet": "AAAAAwEAAAEAAAAM"
+     },
+     {
+      "i": 2,
+      "revision": 7,
+      "fingerprint": "8033a9ad4f533ccd",
+      "data": "AQAAAQ0ABQUJAAEADQAOAAkABAANAAwACQAEAA0ADAAJAAQADQAMAAkABAANALgACQAFABIAAQAJAA4AEgAEAAkADAASAAQACQAMABIABAAJAAwAEgAEAAkAuAADAAUAAgABAAMADgACAAQAAwAMAAIABAADAAwAAgAEAAMADAACAAQAAwC4AAAAAAc=",
+      "wet": "AAAFBwEAAQAAAA4AAQAEAAAADAABAAQAAAAMAAEABAAAAAwAAQAEAAAAvAABAAEAAAABAAEAAgAAAAsAAQABAAAABAABAAEAAAAKAAEAAQAAAAQAAQABAAAACgABAAEAAAAEAAEAAQAAAAoAAQABAAAABAABAAEAAAALAAEABAAAAKgH"
+     },
+     {
+      "i": 3,
+      "revision": 1,
+      "fingerprint": "09386faeaabe7507",
+      "data": "AQAAAQ0AAAYJAAABAwAAAQAAAAc="
+     }
+    ],
+    "water": [
+     {
+      "id": "wb_pool",
+      "kind": "pool",
+      "anchor": {
+       "x": 5,
+       "y": 8,
+       "z": 16
+      },
+      "levelMm": -3625,
+      "volumeLiters": 1594,
+      "falls": [
+       {
+        "at": {
+         "x": 5,
+         "y": 8,
+         "z": 16
+        },
+        "to": "wb_sea"
+       }
+      ]
+     },
+     {
+      "id": "wb_sea",
+      "kind": "sea",
+      "anchor": {
+       "x": 0,
+       "y": 4,
+       "z": 0
+      },
+      "levelMm": -5125,
+      "falls": [],
+      "volumeLiters": 1000
+     }
+    ],
+    "props": [],
+    "scatterSeed": 12345,
+    "fingerprint": "851e4a9277946269"
+   },
+   "rulesVolume": {
+    "origin": {
+     "x": -8,
+     "y": -8,
+     "z": -8
+    },
+    "blockMeters": 0.5,
+    "size": {
+     "x": 32,
+     "y": 16,
+     "z": 32
+    },
+    "chunkSize": 16
+   }
+  },
+  {
+   "name": "a sea with inflow",
+   "want": "water body \"wb_sea\": kind sea forbids inflowLitersPerTick",
+   "world": {
+    "format": 1,
+    "worldId": "wld_vectors",
+    "eventCursor": 42,
+    "volume": {
+     "origin": {
+      "x": -8,
+      "y": -8,
+      "z": -8
+     },
+     "blockMeters": 0.5,
+     "size": {
+      "x": 32,
+      "y": 16,
+      "z": 32
+     },
+     "chunkSize": 16
+    },
+    "materials": [
+     "air",
+     "bedrock",
+     "water",
+     "grass",
+     "meadow_grass",
+     "forest_floor",
+     "autumn_floor",
+     "glade_moss",
+     "marsh",
+     "dirt",
+     "sand",
+     "dune_sand",
+     "clay",
+     "stone",
+     "rock",
+     "ore",
+     "path",
+     "tilled_soil",
+     "pond_bed",
+     "plank",
+     "log",
+     "cobble",
+     "cut_stone",
+     "brick",
+     "clay_tile",
+     "thatch"
+    ],
+    "chunks": [
+     {
+      "i": 0,
+      "revision": 0,
+      "fingerprint": "4965633b12cca60e",
+      "data": "AQAAAQ0AAAEKAAACAgAAAgAAAAo=",
+      "wet": "AAAAAwEAAAEAAAAM"
+     },
+     {
+      "i": 2,
+      "revision": 7,
+      "fingerprint": "8033a9ad4f533ccd",
+      "data": "AQAAAQ0ABQUJAAEADQAOAAkABAANAAwACQAEAA0ADAAJAAQADQAMAAkABAANALgACQAFABIAAQAJAA4AEgAEAAkADAASAAQACQAMABIABAAJAAwAEgAEAAkAuAADAAUAAgABAAMADgACAAQAAwAMAAIABAADAAwAAgAEAAMADAACAAQAAwC4AAAAAAc=",
+      "wet": "AAAFBwEAAQAAAA4AAQAEAAAADAABAAQAAAAMAAEABAAAAAwAAQAEAAAAvAABAAEAAAABAAEAAgAAAAsAAQABAAAABAABAAEAAAAKAAEAAQAAAAQAAQABAAAACgABAAEAAAAEAAEAAQAAAAoAAQABAAAABAABAAEAAAALAAEABAAAAKgH"
+     },
+     {
+      "i": 3,
+      "revision": 1,
+      "fingerprint": "09386faeaabe7507",
+      "data": "AQAAAQ0AAAYJAAABAwAAAQAAAAc="
+     }
+    ],
+    "water": [
+     {
+      "id": "wb_pool",
+      "kind": "pool",
+      "anchor": {
+       "x": 5,
+       "y": 8,
+       "z": 16
+      },
+      "levelMm": -3625,
+      "volumeLiters": 1594,
+      "falls": [
+       {
+        "at": {
+         "x": 5,
+         "y": 8,
+         "z": 16
+        },
+        "to": "wb_sea"
+       }
+      ]
+     },
+     {
+      "id": "wb_sea",
+      "kind": "sea",
+      "anchor": {
+       "x": 0,
+       "y": 4,
+       "z": 0
+      },
+      "levelMm": -5125,
+      "falls": [],
+      "inflowLitersPerTick": 5
+     }
+    ],
+    "props": [],
+    "scatterSeed": 12345,
+    "fingerprint": "851e4a9277946269"
+   },
+   "rulesVolume": {
+    "origin": {
+     "x": -8,
+     "y": -8,
+     "z": -8
+    },
+    "blockMeters": 0.5,
+    "size": {
+     "x": 32,
+     "y": 16,
+     "z": 32
+    },
+    "chunkSize": 16
+   }
+  },
+  {
+   "name": "a spring with volumeLiters",
+   "want": "water body \"wb_spring\": kind spring forbids volumeLiters",
+   "world": {
+    "format": 1,
+    "worldId": "wld_vectors",
+    "eventCursor": 3,
+    "volume": {
+     "origin": {
+      "x": -8,
+      "y": -4,
+      "z": -8
+     },
+     "blockMeters": 0.5,
+     "size": {
+      "x": 32,
+      "y": 16,
+      "z": 32
+     },
+     "chunkSize": 16
+    },
+    "materials": [
+     "air",
+     "bedrock",
+     "water",
+     "grass",
+     "meadow_grass",
+     "forest_floor",
+     "autumn_floor",
+     "glade_moss",
+     "marsh",
+     "dirt",
+     "sand",
+     "dune_sand",
+     "clay",
+     "stone",
+     "rock",
+     "ore",
+     "path",
+     "tilled_soil",
+     "pond_bed",
+     "plank",
+     "log",
+     "cobble",
+     "cut_stone",
+     "brick",
+     "clay_tile",
+     "thatch"
+    ],
+    "chunks": [
+     {
+      "i": 0,
+      "revision": 3,
+      "fingerprint": "305b5e9ecd25691e",
+      "data": "AQAAAQ0ABwMKAAkADQAHAAoACQANAAcACgAJAA0ABwAKAAkADQAHAAoACQANAAcACgAJAA0ABwAKAAkADQAHAAoACQANAAcACgAJAA0AdwAKAAkADQAHAAoACQANAAcACgAJAA0ABwAKAAkADQAHAAoACQANAAcACgAJAA0ABwAKAAkADQAHAAoACQANAAcACgAJAA0AAwAJAAEADQACAAkAAQANAAwACQAEAA0AYAACAAkADQAHAAIACQANAAcAAgAJAA0ABwACAAkADQAHAAIACQANAAcAAgAJAA0ABwACAAkADQAHAAIACQANAAcAAgAJAA0AAwASAAEADQACABIAAQANAAwAEgAEAA0AYAACAAkADQAHAAIACQANAAcAAgAJAA0ABwACAAkADQAHAAIACQANAAcAAgAJAA0ABwACAAkADQAHAAIACQANAAcAAgAJAA0AAwACAAEADQACAAIAAQANAAwAAgAEAA0AYAACAAkADQAHAAIACQANAAcAAgAJAA0ABwACAAkADQAHAAIACQANAAcAAgAJAA0ABwACAAkADQAHAAIACQANAAMACQAEAAIACQANAAMAAAABAA0AAgAAAAEADQAMAAAABAANAGAAAAAJAA0ABwAAAAkADQAHAAAACQANAAcAAAAJAA0ABwAAAAkADQAHAAAACQANAAcAAAAJAA0ABwAAAAkADQADAAcABAAAAAkADQADAAAAAQANAAIAAAABAA0ADAAAAAQADQBZAAkABwAAAAkACQAHAAAACQAJAAcAAAAJAAkABwAAAAkACQAHAAAACQAJAAcAAAAJAAkABwAAAAkACQAHAAAACQAJAAMAAgAEAAAACQAJAAMAAAABAAkAAgAAAAEACQAMAAAABAAJAFkAAwAHAAAACQADAAcAAAAJAAMABwAAAAkAAwAHAAAACQADAAcAAAAJAAMABwAAAAkAAwAHAAAACQADAAcAAAAJAAMAAwAAAA0AAwADAAAAAQADAAIAAAABAAMADAAAAAQAAwBZAAAAAAQ=",
+      "wet": "AAAHBQEACQAAAAcAAQAJAAAABwABAAkAAAAHAAEACQAAAAcAAQAJAAAABwABAAkAAAAHAAEACQAAAAcAAQAJAAAABwABAAkAAAADAQEAAQAAAAIAAQABAAAADAABAAQAAADfAQEAAQAAAPwAAQAEAAAA7AABAAQAAAALAAEAAQAAABEAAQACAAAAagU="
+     }
+    ],
+    "water": [
+     {
+      "id": "wb_pool",
+      "kind": "pool",
+      "anchor": {
+       "x": 3,
+       "y": 7,
+       "z": 9
+      },
+      "levelMm": 0,
+      "volumeLiters": 0,
+      "falls": []
+     },
+     {
+      "id": "wb_sea",
+      "kind": "sea",
+      "anchor": {
+       "x": 7,
+       "y": 6,
+       "z": 0
+      },
+      "levelMm": 375,
+      "falls": []
+     },
+     {
+      "id": "wb_spring",
+      "kind": "spring",
+      "anchor": {
+       "x": 3,
+       "y": 10,
+       "z": 8
+      },
+      "levelMm": 1375,
+      "inflowLitersPerTick": 5,
+      "falls": [
+       {
+        "at": {
+         "x": 3,
+         "y": 10,
+         "z": 8
+        },
+        "to": "wb_pool"
+       },
+       {
+        "at": {
+         "x": 6,
+         "y": 10,
+         "z": 8
+        },
+        "to": "wb_pool"
+       },
+       {
+        "at": {
+         "x": 6,
+         "y": 10,
+         "z": 8
+        },
+        "to": "wb_sea"
+       }
+      ],
+      "volumeLiters": 1000
+     }
+    ],
+    "props": [],
+    "scatterSeed": 12345,
+    "fingerprint": "b0afa265fc02c142"
+   },
+   "rulesVolume": {
+    "origin": {
+     "x": -8,
+     "y": -4,
+     "z": -8
+    },
+    "blockMeters": 0.5,
+    "size": {
+     "x": 32,
+     "y": 16,
+     "z": 32
+    },
+    "chunkSize": 16
+   }
+  },
+  {
+   "name": "a spring without inflow",
+   "want": "water body \"wb_spring\": kind spring requires inflowLitersPerTick",
+   "world": {
+    "format": 1,
+    "worldId": "wld_vectors",
+    "eventCursor": 3,
+    "volume": {
+     "origin": {
+      "x": -8,
+      "y": -4,
+      "z": -8
+     },
+     "blockMeters": 0.5,
+     "size": {
+      "x": 32,
+      "y": 16,
+      "z": 32
+     },
+     "chunkSize": 16
+    },
+    "materials": [
+     "air",
+     "bedrock",
+     "water",
+     "grass",
+     "meadow_grass",
+     "forest_floor",
+     "autumn_floor",
+     "glade_moss",
+     "marsh",
+     "dirt",
+     "sand",
+     "dune_sand",
+     "clay",
+     "stone",
+     "rock",
+     "ore",
+     "path",
+     "tilled_soil",
+     "pond_bed",
+     "plank",
+     "log",
+     "cobble",
+     "cut_stone",
+     "brick",
+     "clay_tile",
+     "thatch"
+    ],
+    "chunks": [
+     {
+      "i": 0,
+      "revision": 3,
+      "fingerprint": "305b5e9ecd25691e",
+      "data": "AQAAAQ0ABwMKAAkADQAHAAoACQANAAcACgAJAA0ABwAKAAkADQAHAAoACQANAAcACgAJAA0ABwAKAAkADQAHAAoACQANAAcACgAJAA0AdwAKAAkADQAHAAoACQANAAcACgAJAA0ABwAKAAkADQAHAAoACQANAAcACgAJAA0ABwAKAAkADQAHAAoACQANAAcACgAJAA0AAwAJAAEADQACAAkAAQANAAwACQAEAA0AYAACAAkADQAHAAIACQANAAcAAgAJAA0ABwACAAkADQAHAAIACQANAAcAAgAJAA0ABwACAAkADQAHAAIACQANAAcAAgAJAA0AAwASAAEADQACABIAAQANAAwAEgAEAA0AYAACAAkADQAHAAIACQANAAcAAgAJAA0ABwACAAkADQAHAAIACQANAAcAAgAJAA0ABwACAAkADQAHAAIACQANAAcAAgAJAA0AAwACAAEADQACAAIAAQANAAwAAgAEAA0AYAACAAkADQAHAAIACQANAAcAAgAJAA0ABwACAAkADQAHAAIACQANAAcAAgAJAA0ABwACAAkADQAHAAIACQANAAMACQAEAAIACQANAAMAAAABAA0AAgAAAAEADQAMAAAABAANAGAAAAAJAA0ABwAAAAkADQAHAAAACQANAAcAAAAJAA0ABwAAAAkADQAHAAAACQANAAcAAAAJAA0ABwAAAAkADQADAAcABAAAAAkADQADAAAAAQANAAIAAAABAA0ADAAAAAQADQBZAAkABwAAAAkACQAHAAAACQAJAAcAAAAJAAkABwAAAAkACQAHAAAACQAJAAcAAAAJAAkABwAAAAkACQAHAAAACQAJAAMAAgAEAAAACQAJAAMAAAABAAkAAgAAAAEACQAMAAAABAAJAFkAAwAHAAAACQADAAcAAAAJAAMABwAAAAkAAwAHAAAACQADAAcAAAAJAAMABwAAAAkAAwAHAAAACQADAAcAAAAJAAMAAwAAAA0AAwADAAAAAQADAAIAAAABAAMADAAAAAQAAwBZAAAAAAQ=",
+      "wet": "AAAHBQEACQAAAAcAAQAJAAAABwABAAkAAAAHAAEACQAAAAcAAQAJAAAABwABAAkAAAAHAAEACQAAAAcAAQAJAAAABwABAAkAAAADAQEAAQAAAAIAAQABAAAADAABAAQAAADfAQEAAQAAAPwAAQAEAAAA7AABAAQAAAALAAEAAQAAABEAAQACAAAAagU="
+     }
+    ],
+    "water": [
+     {
+      "id": "wb_pool",
+      "kind": "pool",
+      "anchor": {
+       "x": 3,
+       "y": 7,
+       "z": 9
+      },
+      "levelMm": 0,
+      "volumeLiters": 0,
+      "falls": []
+     },
+     {
+      "id": "wb_sea",
+      "kind": "sea",
+      "anchor": {
+       "x": 7,
+       "y": 6,
+       "z": 0
+      },
+      "levelMm": 375,
+      "falls": []
+     },
+     {
+      "id": "wb_spring",
+      "kind": "spring",
+      "anchor": {
+       "x": 3,
+       "y": 10,
+       "z": 8
+      },
+      "levelMm": 1375,
+      "falls": [
+       {
+        "at": {
+         "x": 3,
+         "y": 10,
+         "z": 8
+        },
+        "to": "wb_pool"
+       },
+       {
+        "at": {
+         "x": 6,
+         "y": 10,
+         "z": 8
+        },
+        "to": "wb_pool"
+       },
+       {
+        "at": {
+         "x": 6,
+         "y": 10,
+         "z": 8
+        },
+        "to": "wb_sea"
+       }
+      ]
+     }
+    ],
+    "props": [],
+    "scatterSeed": 12345,
+    "fingerprint": "b0afa265fc02c142"
+   },
+   "rulesVolume": {
+    "origin": {
+     "x": -8,
+     "y": -4,
+     "z": -8
+    },
+    "blockMeters": 0.5,
+    "size": {
+     "x": 32,
+     "y": 16,
+     "z": 32
+    },
+    "chunkSize": 16
+   }
+  },
+  {
+   "name": "a pool without volumeLiters",
+   "want": "water body \"wb_pool\": kind pool requires volumeLiters",
+   "world": {
+    "format": 1,
+    "worldId": "wld_vectors",
+    "eventCursor": 42,
+    "volume": {
+     "origin": {
+      "x": -8,
+      "y": -8,
+      "z": -8
+     },
+     "blockMeters": 0.5,
+     "size": {
+      "x": 32,
+      "y": 16,
+      "z": 32
+     },
+     "chunkSize": 16
+    },
+    "materials": [
+     "air",
+     "bedrock",
+     "water",
+     "grass",
+     "meadow_grass",
+     "forest_floor",
+     "autumn_floor",
+     "glade_moss",
+     "marsh",
+     "dirt",
+     "sand",
+     "dune_sand",
+     "clay",
+     "stone",
+     "rock",
+     "ore",
+     "path",
+     "tilled_soil",
+     "pond_bed",
+     "plank",
+     "log",
+     "cobble",
+     "cut_stone",
+     "brick",
+     "clay_tile",
+     "thatch"
+    ],
+    "chunks": [
+     {
+      "i": 0,
+      "revision": 0,
+      "fingerprint": "4965633b12cca60e",
+      "data": "AQAAAQ0AAAEKAAACAgAAAgAAAAo=",
+      "wet": "AAAAAwEAAAEAAAAM"
+     },
+     {
+      "i": 2,
+      "revision": 7,
+      "fingerprint": "8033a9ad4f533ccd",
+      "data": "AQAAAQ0ABQUJAAEADQAOAAkABAANAAwACQAEAA0ADAAJAAQADQAMAAkABAANALgACQAFABIAAQAJAA4AEgAEAAkADAASAAQACQAMABIABAAJAAwAEgAEAAkAuAADAAUAAgABAAMADgACAAQAAwAMAAIABAADAAwAAgAEAAMADAACAAQAAwC4AAAAAAc=",
+      "wet": "AAAFBwEAAQAAAA4AAQAEAAAADAABAAQAAAAMAAEABAAAAAwAAQAEAAAAvAABAAEAAAABAAEAAgAAAAsAAQABAAAABAABAAEAAAAKAAEAAQAAAAQAAQABAAAACgABAAEAAAAEAAEAAQAAAAoAAQABAAAABAABAAEAAAALAAEABAAAAKgH"
+     },
+     {
+      "i": 3,
+      "revision": 1,
+      "fingerprint": "09386faeaabe7507",
+      "data": "AQAAAQ0AAAYJAAABAwAAAQAAAAc="
+     }
+    ],
+    "water": [
+     {
+      "id": "wb_pool",
+      "kind": "pool",
+      "anchor": {
+       "x": 5,
+       "y": 8,
+       "z": 16
+      },
+      "levelMm": -3625,
+      "falls": [
+       {
+        "at": {
+         "x": 5,
+         "y": 8,
+         "z": 16
+        },
+        "to": "wb_sea"
+       }
+      ]
+     },
+     {
+      "id": "wb_sea",
+      "kind": "sea",
+      "anchor": {
+       "x": 0,
+       "y": 4,
+       "z": 0
+      },
+      "levelMm": -5125,
+      "falls": []
+     }
+    ],
+    "props": [],
+    "scatterSeed": 12345,
+    "fingerprint": "851e4a9277946269"
+   },
+   "rulesVolume": {
+    "origin": {
+     "x": -8,
+     "y": -8,
+     "z": -8
+    },
+    "blockMeters": 0.5,
+    "size": {
+     "x": 32,
+     "y": 16,
+     "z": 32
+    },
+    "chunkSize": 16
+   }
+  },
+  {
+   "name": "a pool with inflow",
+   "want": "water body \"wb_pool\": kind pool forbids inflowLitersPerTick",
+   "world": {
+    "format": 1,
+    "worldId": "wld_vectors",
+    "eventCursor": 42,
+    "volume": {
+     "origin": {
+      "x": -8,
+      "y": -8,
+      "z": -8
+     },
+     "blockMeters": 0.5,
+     "size": {
+      "x": 32,
+      "y": 16,
+      "z": 32
+     },
+     "chunkSize": 16
+    },
+    "materials": [
+     "air",
+     "bedrock",
+     "water",
+     "grass",
+     "meadow_grass",
+     "forest_floor",
+     "autumn_floor",
+     "glade_moss",
+     "marsh",
+     "dirt",
+     "sand",
+     "dune_sand",
+     "clay",
+     "stone",
+     "rock",
+     "ore",
+     "path",
+     "tilled_soil",
+     "pond_bed",
+     "plank",
+     "log",
+     "cobble",
+     "cut_stone",
+     "brick",
+     "clay_tile",
+     "thatch"
+    ],
+    "chunks": [
+     {
+      "i": 0,
+      "revision": 0,
+      "fingerprint": "4965633b12cca60e",
+      "data": "AQAAAQ0AAAEKAAACAgAAAgAAAAo=",
+      "wet": "AAAAAwEAAAEAAAAM"
+     },
+     {
+      "i": 2,
+      "revision": 7,
+      "fingerprint": "8033a9ad4f533ccd",
+      "data": "AQAAAQ0ABQUJAAEADQAOAAkABAANAAwACQAEAA0ADAAJAAQADQAMAAkABAANALgACQAFABIAAQAJAA4AEgAEAAkADAASAAQACQAMABIABAAJAAwAEgAEAAkAuAADAAUAAgABAAMADgACAAQAAwAMAAIABAADAAwAAgAEAAMADAACAAQAAwC4AAAAAAc=",
+      "wet": "AAAFBwEAAQAAAA4AAQAEAAAADAABAAQAAAAMAAEABAAAAAwAAQAEAAAAvAABAAEAAAABAAEAAgAAAAsAAQABAAAABAABAAEAAAAKAAEAAQAAAAQAAQABAAAACgABAAEAAAAEAAEAAQAAAAoAAQABAAAABAABAAEAAAALAAEABAAAAKgH"
+     },
+     {
+      "i": 3,
+      "revision": 1,
+      "fingerprint": "09386faeaabe7507",
+      "data": "AQAAAQ0AAAYJAAABAwAAAQAAAAc="
+     }
+    ],
+    "water": [
+     {
+      "id": "wb_pool",
+      "kind": "pool",
+      "anchor": {
+       "x": 5,
+       "y": 8,
+       "z": 16
+      },
+      "levelMm": -3625,
+      "volumeLiters": 1594,
+      "falls": [
+       {
+        "at": {
+         "x": 5,
+         "y": 8,
+         "z": 16
+        },
+        "to": "wb_sea"
+       }
+      ],
+      "inflowLitersPerTick": 5
+     },
+     {
+      "id": "wb_sea",
+      "kind": "sea",
+      "anchor": {
+       "x": 0,
+       "y": 4,
+       "z": 0
+      },
+      "levelMm": -5125,
+      "falls": []
+     }
+    ],
+    "props": [],
+    "scatterSeed": 12345,
+    "fingerprint": "851e4a9277946269"
+   },
+   "rulesVolume": {
+    "origin": {
+     "x": -8,
+     "y": -8,
+     "z": -8
+    },
+    "blockMeters": 0.5,
+    "size": {
+     "x": 32,
+     "y": 16,
+     "z": 32
+    },
+    "chunkSize": 16
+   }
+  },
+  {
+   "name": "anchor outside the volume",
+   "want": "water body \"wb_pool\": anchor (32,8,16) is outside the volume",
+   "world": {
+    "format": 1,
+    "worldId": "wld_vectors",
+    "eventCursor": 42,
+    "volume": {
+     "origin": {
+      "x": -8,
+      "y": -8,
+      "z": -8
+     },
+     "blockMeters": 0.5,
+     "size": {
+      "x": 32,
+      "y": 16,
+      "z": 32
+     },
+     "chunkSize": 16
+    },
+    "materials": [
+     "air",
+     "bedrock",
+     "water",
+     "grass",
+     "meadow_grass",
+     "forest_floor",
+     "autumn_floor",
+     "glade_moss",
+     "marsh",
+     "dirt",
+     "sand",
+     "dune_sand",
+     "clay",
+     "stone",
+     "rock",
+     "ore",
+     "path",
+     "tilled_soil",
+     "pond_bed",
+     "plank",
+     "log",
+     "cobble",
+     "cut_stone",
+     "brick",
+     "clay_tile",
+     "thatch"
+    ],
+    "chunks": [
+     {
+      "i": 0,
+      "revision": 0,
+      "fingerprint": "4965633b12cca60e",
+      "data": "AQAAAQ0AAAEKAAACAgAAAgAAAAo=",
+      "wet": "AAAAAwEAAAEAAAAM"
+     },
+     {
+      "i": 2,
+      "revision": 7,
+      "fingerprint": "8033a9ad4f533ccd",
+      "data": "AQAAAQ0ABQUJAAEADQAOAAkABAANAAwACQAEAA0ADAAJAAQADQAMAAkABAANALgACQAFABIAAQAJAA4AEgAEAAkADAASAAQACQAMABIABAAJAAwAEgAEAAkAuAADAAUAAgABAAMADgACAAQAAwAMAAIABAADAAwAAgAEAAMADAACAAQAAwC4AAAAAAc=",
+      "wet": "AAAFBwEAAQAAAA4AAQAEAAAADAABAAQAAAAMAAEABAAAAAwAAQAEAAAAvAABAAEAAAABAAEAAgAAAAsAAQABAAAABAABAAEAAAAKAAEAAQAAAAQAAQABAAAACgABAAEAAAAEAAEAAQAAAAoAAQABAAAABAABAAEAAAALAAEABAAAAKgH"
+     },
+     {
+      "i": 3,
+      "revision": 1,
+      "fingerprint": "09386faeaabe7507",
+      "data": "AQAAAQ0AAAYJAAABAwAAAQAAAAc="
+     }
+    ],
+    "water": [
+     {
+      "id": "wb_pool",
+      "kind": "pool",
+      "anchor": {
+       "x": 32,
+       "y": 8,
+       "z": 16
+      },
+      "levelMm": -3625,
+      "volumeLiters": 1594,
+      "falls": [
+       {
+        "at": {
+         "x": 5,
+         "y": 8,
+         "z": 16
+        },
+        "to": "wb_sea"
+       }
+      ]
+     },
+     {
+      "id": "wb_sea",
+      "kind": "sea",
+      "anchor": {
+       "x": 0,
+       "y": 4,
+       "z": 0
+      },
+      "levelMm": -5125,
+      "falls": []
+     }
+    ],
+    "props": [],
+    "scatterSeed": 12345,
+    "fingerprint": "851e4a9277946269"
+   },
+   "rulesVolume": {
+    "origin": {
+     "x": -8,
+     "y": -8,
+     "z": -8
+    },
+    "blockMeters": 0.5,
+    "size": {
+     "x": 32,
+     "y": 16,
+     "z": 32
+    },
+    "chunkSize": 16
+   }
+  },
+  {
+   "name": "anchor on ground",
+   "want": "water body \"wb_pool\": anchor (5,7,16) is not a water cell",
+   "world": {
+    "format": 1,
+    "worldId": "wld_vectors",
+    "eventCursor": 42,
+    "volume": {
+     "origin": {
+      "x": -8,
+      "y": -8,
+      "z": -8
+     },
+     "blockMeters": 0.5,
+     "size": {
+      "x": 32,
+      "y": 16,
+      "z": 32
+     },
+     "chunkSize": 16
+    },
+    "materials": [
+     "air",
+     "bedrock",
+     "water",
+     "grass",
+     "meadow_grass",
+     "forest_floor",
+     "autumn_floor",
+     "glade_moss",
+     "marsh",
+     "dirt",
+     "sand",
+     "dune_sand",
+     "clay",
+     "stone",
+     "rock",
+     "ore",
+     "path",
+     "tilled_soil",
+     "pond_bed",
+     "plank",
+     "log",
+     "cobble",
+     "cut_stone",
+     "brick",
+     "clay_tile",
+     "thatch"
+    ],
+    "chunks": [
+     {
+      "i": 0,
+      "revision": 0,
+      "fingerprint": "4965633b12cca60e",
+      "data": "AQAAAQ0AAAEKAAACAgAAAgAAAAo=",
+      "wet": "AAAAAwEAAAEAAAAM"
+     },
+     {
+      "i": 2,
+      "revision": 7,
+      "fingerprint": "8033a9ad4f533ccd",
+      "data": "AQAAAQ0ABQUJAAEADQAOAAkABAANAAwACQAEAA0ADAAJAAQADQAMAAkABAANALgACQAFABIAAQAJAA4AEgAEAAkADAASAAQACQAMABIABAAJAAwAEgAEAAkAuAADAAUAAgABAAMADgACAAQAAwAMAAIABAADAAwAAgAEAAMADAACAAQAAwC4AAAAAAc=",
+      "wet": "AAAFBwEAAQAAAA4AAQAEAAAADAABAAQAAAAMAAEABAAAAAwAAQAEAAAAvAABAAEAAAABAAEAAgAAAAsAAQABAAAABAABAAEAAAAKAAEAAQAAAAQAAQABAAAACgABAAEAAAAEAAEAAQAAAAoAAQABAAAABAABAAEAAAALAAEABAAAAKgH"
+     },
+     {
+      "i": 3,
+      "revision": 1,
+      "fingerprint": "09386faeaabe7507",
+      "data": "AQAAAQ0AAAYJAAABAwAAAQAAAAc="
+     }
+    ],
+    "water": [
+     {
+      "id": "wb_pool",
+      "kind": "pool",
+      "anchor": {
+       "x": 5,
+       "y": 7,
+       "z": 16
+      },
+      "levelMm": -3625,
+      "volumeLiters": 1594,
+      "falls": [
+       {
+        "at": {
+         "x": 5,
+         "y": 8,
+         "z": 16
+        },
+        "to": "wb_sea"
+       }
+      ]
+     },
+     {
+      "id": "wb_sea",
+      "kind": "sea",
+      "anchor": {
+       "x": 0,
+       "y": 4,
+       "z": 0
+      },
+      "levelMm": -5125,
+      "falls": []
+     }
+    ],
+    "props": [],
+    "scatterSeed": 12345,
+    "fingerprint": "851e4a9277946269"
+   },
+   "rulesVolume": {
+    "origin": {
+     "x": -8,
+     "y": -8,
+     "z": -8
+    },
+    "blockMeters": 0.5,
+    "size": {
+     "x": 32,
+     "y": 16,
+     "z": 32
+    },
+    "chunkSize": 16
+   }
+  },
+  {
+   "name": "anchor in an omitted chunk",
+   "want": "water body \"wb_sea\": anchor (20,4,0) is not a water cell",
+   "world": {
+    "format": 1,
+    "worldId": "wld_vectors",
+    "eventCursor": 42,
+    "volume": {
+     "origin": {
+      "x": -8,
+      "y": -8,
+      "z": -8
+     },
+     "blockMeters": 0.5,
+     "size": {
+      "x": 32,
+      "y": 16,
+      "z": 32
+     },
+     "chunkSize": 16
+    },
+    "materials": [
+     "air",
+     "bedrock",
+     "water",
+     "grass",
+     "meadow_grass",
+     "forest_floor",
+     "autumn_floor",
+     "glade_moss",
+     "marsh",
+     "dirt",
+     "sand",
+     "dune_sand",
+     "clay",
+     "stone",
+     "rock",
+     "ore",
+     "path",
+     "tilled_soil",
+     "pond_bed",
+     "plank",
+     "log",
+     "cobble",
+     "cut_stone",
+     "brick",
+     "clay_tile",
+     "thatch"
+    ],
+    "chunks": [
+     {
+      "i": 0,
+      "revision": 0,
+      "fingerprint": "4965633b12cca60e",
+      "data": "AQAAAQ0AAAEKAAACAgAAAgAAAAo=",
+      "wet": "AAAAAwEAAAEAAAAM"
+     },
+     {
+      "i": 2,
+      "revision": 7,
+      "fingerprint": "8033a9ad4f533ccd",
+      "data": "AQAAAQ0ABQUJAAEADQAOAAkABAANAAwACQAEAA0ADAAJAAQADQAMAAkABAANALgACQAFABIAAQAJAA4AEgAEAAkADAASAAQACQAMABIABAAJAAwAEgAEAAkAuAADAAUAAgABAAMADgACAAQAAwAMAAIABAADAAwAAgAEAAMADAACAAQAAwC4AAAAAAc=",
+      "wet": "AAAFBwEAAQAAAA4AAQAEAAAADAABAAQAAAAMAAEABAAAAAwAAQAEAAAAvAABAAEAAAABAAEAAgAAAAsAAQABAAAABAABAAEAAAAKAAEAAQAAAAQAAQABAAAACgABAAEAAAAEAAEAAQAAAAoAAQABAAAABAABAAEAAAALAAEABAAAAKgH"
+     },
+     {
+      "i": 3,
+      "revision": 1,
+      "fingerprint": "09386faeaabe7507",
+      "data": "AQAAAQ0AAAYJAAABAwAAAQAAAAc="
+     }
+    ],
+    "water": [
+     {
+      "id": "wb_pool",
+      "kind": "pool",
+      "anchor": {
+       "x": 5,
+       "y": 8,
+       "z": 16
+      },
+      "levelMm": -3625,
+      "volumeLiters": 1594,
+      "falls": [
+       {
+        "at": {
+         "x": 5,
+         "y": 8,
+         "z": 16
+        },
+        "to": "wb_sea"
+       }
+      ]
+     },
+     {
+      "id": "wb_sea",
+      "kind": "sea",
+      "anchor": {
+       "x": 20,
+       "y": 4,
+       "z": 0
+      },
+      "levelMm": -5125,
+      "falls": []
+     }
+    ],
+    "props": [],
+    "scatterSeed": 12345,
+    "fingerprint": "851e4a9277946269"
+   },
+   "rulesVolume": {
+    "origin": {
+     "x": -8,
+     "y": -8,
+     "z": -8
+    },
+    "blockMeters": 0.5,
+    "size": {
+     "x": 32,
+     "y": 16,
+     "z": 32
+    },
+    "chunkSize": 16
+   }
+  },
+  {
+   "name": "anchor in another body's region",
+   "want": "water body \"wb_pool\": its region holds the anchor of water body \"wb_sea\"",
+   "world": {
+    "format": 1,
+    "worldId": "wld_vectors",
+    "eventCursor": 42,
+    "volume": {
+     "origin": {
+      "x": -8,
+      "y": -8,
+      "z": -8
+     },
+     "blockMeters": 0.5,
+     "size": {
+      "x": 32,
+      "y": 16,
+      "z": 32
+     },
+     "chunkSize": 16
+    },
+    "materials": [
+     "air",
+     "bedrock",
+     "water",
+     "grass",
+     "meadow_grass",
+     "forest_floor",
+     "autumn_floor",
+     "glade_moss",
+     "marsh",
+     "dirt",
+     "sand",
+     "dune_sand",
+     "clay",
+     "stone",
+     "rock",
+     "ore",
+     "path",
+     "tilled_soil",
+     "pond_bed",
+     "plank",
+     "log",
+     "cobble",
+     "cut_stone",
+     "brick",
+     "clay_tile",
+     "thatch"
+    ],
+    "chunks": [
+     {
+      "i": 0,
+      "revision": 0,
+      "fingerprint": "4965633b12cca60e",
+      "data": "AQAAAQ0AAAEKAAACAgAAAgAAAAo=",
+      "wet": "AAAAAwEAAAEAAAAM"
+     },
+     {
+      "i": 2,
+      "revision": 7,
+      "fingerprint": "8033a9ad4f533ccd",
+      "data": "AQAAAQ0ABQUJAAEADQAOAAkABAANAAwACQAEAA0ADAAJAAQADQAMAAkABAANALgACQAFABIAAQAJAA4AEgAEAAkADAASAAQACQAMABIABAAJAAwAEgAEAAkAuAADAAUAAgABAAMADgACAAQAAwAMAAIABAADAAwAAgAEAAMADAACAAQAAwC4AAAAAAc=",
+      "wet": "AAAFBwEAAQAAAA4AAQAEAAAADAABAAQAAAAMAAEABAAAAAwAAQAEAAAAvAABAAEAAAABAAEAAgAAAAsAAQABAAAABAABAAEAAAAKAAEAAQAAAAQAAQABAAAACgABAAEAAAAEAAEAAQAAAAoAAQABAAAABAABAAEAAAALAAEABAAAAKgH"
+     },
+     {
+      "i": 3,
+      "revision": 1,
+      "fingerprint": "09386faeaabe7507",
+      "data": "AQAAAQ0AAAYJAAABAwAAAQAAAAc="
+     }
+    ],
+    "water": [
+     {
+      "id": "wb_pool",
+      "kind": "pool",
+      "anchor": {
+       "x": 5,
+       "y": 8,
+       "z": 16
+      },
+      "levelMm": -3625,
+      "volumeLiters": 1594,
+      "falls": [
+       {
+        "at": {
+         "x": 5,
+         "y": 8,
+         "z": 16
+        },
+        "to": "wb_sea"
+       }
+      ]
+     },
+     {
+      "id": "wb_sea",
+      "kind": "sea",
+      "anchor": {
+       "x": 6,
+       "y": 8,
+       "z": 17
+      },
+      "levelMm": -5125,
+      "falls": []
+     }
+    ],
+    "props": [],
+    "scatterSeed": 12345,
+    "fingerprint": "851e4a9277946269"
+   },
+   "rulesVolume": {
+    "origin": {
+     "x": -8,
+     "y": -8,
+     "z": -8
+    },
+    "blockMeters": 0.5,
+    "size": {
+     "x": 32,
+     "y": 16,
+     "z": 32
+    },
+    "chunkSize": 16
+   }
+  },
+  {
+   "name": "two bodies whose water touches",
+   "want": "water body \"wb_pool\": its region holds the anchor of water body \"wb_sea\"",
+   "world": {
+    "format": 1,
+    "worldId": "wld_vectors",
+    "eventCursor": 3,
+    "volume": {
+     "origin": {
+      "x": -8,
+      "y": -4,
+      "z": -8
+     },
+     "blockMeters": 0.5,
+     "size": {
+      "x": 32,
+      "y": 16,
+      "z": 32
+     },
+     "chunkSize": 16
+    },
+    "materials": [
+     "air",
+     "bedrock",
+     "water",
+     "grass",
+     "meadow_grass",
+     "forest_floor",
+     "autumn_floor",
+     "glade_moss",
+     "marsh",
+     "dirt",
+     "sand",
+     "dune_sand",
+     "clay",
+     "stone",
+     "rock",
+     "ore",
+     "path",
+     "tilled_soil",
+     "pond_bed",
+     "plank",
+     "log",
+     "cobble",
+     "cut_stone",
+     "brick",
+     "clay_tile",
+     "thatch"
+    ],
+    "chunks": [
+     {
+      "i": 0,
+      "revision": 3,
+      "fingerprint": "305b5e9ecd25691e",
+      "data": "AQAAAQ0ABwMKAAkADQAHAAoACQANAAcACgAJAA0ABwAKAAkADQAHAAoACQANAAcACgAJAA0ABwAKAAkADQAHAAoACQANAAcACgAJAA0AdwAKAAkADQAHAAoACQANAAcACgAJAA0ABwAKAAkADQAHAAoACQANAAcACgAJAA0ABwAKAAkADQAHAAoACQANAAcACgAJAA0AAwAJAAEADQACAAkAAQANAAwACQAEAA0AYAACAAkADQAHAAIACQANAAcAAgAJAA0ABwACAAkADQAHAAIACQANAAcAAgAJAA0ABwACAAkADQAHAAIACQANAAcAAgAJAA0AAwASAAEADQACABIAAQANAAwAEgAEAA0AYAACAAkADQAHAAIACQANAAcAAgAJAA0ABwACAAkADQAHAAIACQANAAcAAgAJAA0ABwACAAkADQAHAAIACQANAAcAAgAJAA0AAwACAAEADQACAAIAAgANAAsAAgAEAA0AYAACAAkADQAHAAIACQANAAcAAgAJAA0ABwACAAkADQAHAAIACQANAAcAAgAJAA0ABwACAAkADQAHAAIACQANAAMACQAEAAIACQANAAMAAAABAA0AAgAAAAEADQAMAAAABAANAGAAAAAJAA0ABwAAAAkADQAHAAAACQANAAcAAAAJAA0ABwAAAAkADQAHAAAACQANAAcAAAAJAA0ABwAAAAkADQADAAcABAAAAAkADQADAAAAAQANAAIAAAABAA0ADAAAAAQADQBZAAkABwAAAAkACQAHAAAACQAJAAcAAAAJAAkABwAAAAkACQAHAAAACQAJAAcAAAAJAAkABwAAAAkACQAHAAAACQAJAAMAAgAEAAAACQAJAAMAAAABAAkAAgAAAAEACQAMAAAABAAJAFkAAwAHAAAACQADAAcAAAAJAAMABwAAAAkAAwAHAAAACQADAAcAAAAJAAMABwAAAAkAAwAHAAAACQADAAcAAAAJAAMAAwAAAA0AAwADAAAAAQADAAIAAAABAAMADAAAAAQAAwBZAAAAAAQ=",
+      "wet": "AAAHBQEACQAAAAcAAQAJAAAABwABAAkAAAAHAAEACQAAAAcAAQAJAAAABwABAAkAAAAHAAEACQAAAAcAAQAJAAAABwABAAkAAAADAQEAAQAAAAIAAQABAAAADAABAAQAAADfAQEAAQAAAPwAAQAEAAAA7AABAAQAAAALAAEAAQAAABEAAQACAAAAagU="
+     }
+    ],
+    "water": [
+     {
+      "id": "wb_pool",
+      "kind": "pool",
+      "anchor": {
+       "x": 3,
+       "y": 7,
+       "z": 9
+      },
+      "levelMm": 0,
+      "volumeLiters": 0,
+      "falls": []
+     },
+     {
+      "id": "wb_sea",
+      "kind": "sea",
+      "anchor": {
+       "x": 7,
+       "y": 6,
+       "z": 0
+      },
+      "levelMm": 375,
+      "falls": []
+     },
+     {
+      "id": "wb_spring",
+      "kind": "spring",
+      "anchor": {
+       "x": 3,
+       "y": 10,
+       "z": 8
+      },
+      "levelMm": 1375,
+      "inflowLitersPerTick": 5,
+      "falls": [
+       {
+        "at": {
+         "x": 3,
+         "y": 10,
+         "z": 8
+        },
+        "to": "wb_pool"
+       },
+       {
+        "at": {
+         "x": 6,
+         "y": 10,
+         "z": 8
+        },
+        "to": "wb_pool"
+       },
+       {
+        "at": {
+         "x": 6,
+         "y": 10,
+         "z": 8
+        },
+        "to": "wb_sea"
+       }
+      ]
+     }
+    ],
+    "props": [],
+    "scatterSeed": 12345,
+    "fingerprint": "b0afa265fc02c142"
+   },
+   "rulesVolume": {
+    "origin": {
+     "x": -8,
+     "y": -4,
+     "z": -8
+    },
+    "blockMeters": 0.5,
+    "size": {
+     "x": 32,
+     "y": 16,
+     "z": 32
+    },
+    "chunkSize": 16
+   }
+  },
+  {
+   "name": "anchor not the smallest cell of its region",
+   "want": "water body \"wb_pool\": anchor (6,8,17) is not the smallest cell of its region; (5,8,16) is",
+   "world": {
+    "format": 1,
+    "worldId": "wld_vectors",
+    "eventCursor": 42,
+    "volume": {
+     "origin": {
+      "x": -8,
+      "y": -8,
+      "z": -8
+     },
+     "blockMeters": 0.5,
+     "size": {
+      "x": 32,
+      "y": 16,
+      "z": 32
+     },
+     "chunkSize": 16
+    },
+    "materials": [
+     "air",
+     "bedrock",
+     "water",
+     "grass",
+     "meadow_grass",
+     "forest_floor",
+     "autumn_floor",
+     "glade_moss",
+     "marsh",
+     "dirt",
+     "sand",
+     "dune_sand",
+     "clay",
+     "stone",
+     "rock",
+     "ore",
+     "path",
+     "tilled_soil",
+     "pond_bed",
+     "plank",
+     "log",
+     "cobble",
+     "cut_stone",
+     "brick",
+     "clay_tile",
+     "thatch"
+    ],
+    "chunks": [
+     {
+      "i": 0,
+      "revision": 0,
+      "fingerprint": "4965633b12cca60e",
+      "data": "AQAAAQ0AAAEKAAACAgAAAgAAAAo=",
+      "wet": "AAAAAwEAAAEAAAAM"
+     },
+     {
+      "i": 2,
+      "revision": 7,
+      "fingerprint": "8033a9ad4f533ccd",
+      "data": "AQAAAQ0ABQUJAAEADQAOAAkABAANAAwACQAEAA0ADAAJAAQADQAMAAkABAANALgACQAFABIAAQAJAA4AEgAEAAkADAASAAQACQAMABIABAAJAAwAEgAEAAkAuAADAAUAAgABAAMADgACAAQAAwAMAAIABAADAAwAAgAEAAMADAACAAQAAwC4AAAAAAc=",
+      "wet": "AAAFBwEAAQAAAA4AAQAEAAAADAABAAQAAAAMAAEABAAAAAwAAQAEAAAAvAABAAEAAAABAAEAAgAAAAsAAQABAAAABAABAAEAAAAKAAEAAQAAAAQAAQABAAAACgABAAEAAAAEAAEAAQAAAAoAAQABAAAABAABAAEAAAALAAEABAAAAKgH"
+     },
+     {
+      "i": 3,
+      "revision": 1,
+      "fingerprint": "09386faeaabe7507",
+      "data": "AQAAAQ0AAAYJAAABAwAAAQAAAAc="
+     }
+    ],
+    "water": [
+     {
+      "id": "wb_pool",
+      "kind": "pool",
+      "anchor": {
+       "x": 6,
+       "y": 8,
+       "z": 17
+      },
+      "levelMm": -3625,
+      "volumeLiters": 1594,
+      "falls": [
+       {
+        "at": {
+         "x": 5,
+         "y": 8,
+         "z": 16
+        },
+        "to": "wb_sea"
+       }
+      ]
+     },
+     {
+      "id": "wb_sea",
+      "kind": "sea",
+      "anchor": {
+       "x": 0,
+       "y": 4,
+       "z": 0
+      },
+      "levelMm": -5125,
+      "falls": []
+     }
+    ],
+    "props": [],
+    "scatterSeed": 12345,
+    "fingerprint": "851e4a9277946269"
+   },
+   "rulesVolume": {
+    "origin": {
+     "x": -8,
+     "y": -8,
+     "z": -8
+    },
+    "blockMeters": 0.5,
+    "size": {
+     "x": 32,
+     "y": 16,
+     "z": 32
+    },
+    "chunkSize": 16
+   }
+  },
+  {
+   "name": "anchor not the smallest cell, below it",
+   "want": "water body \"wb_sea\": anchor (288,5,0) is not the smallest cell of its region; (288,4,0) is",
+   "world": {
+    "format": 1,
+    "worldId": "wld_vectors",
+    "eventCursor": 0,
+    "volume": {
+     "origin": {
+      "x": -128,
+      "y": -8,
+      "z": -8
+     },
+     "blockMeters": 0.5,
+     "size": {
+      "x": 512,
+      "y": 16,
+      "z": 16
+     },
+     "chunkSize": 16
+    },
+    "materials": [
+     "air",
+     "bedrock",
+     "water",
+     "grass",
+     "meadow_grass",
+     "forest_floor",
+     "autumn_floor",
+     "glade_moss",
+     "marsh",
+     "dirt",
+     "sand",
+     "dune_sand",
+     "clay",
+     "stone",
+     "rock",
+     "ore",
+     "path",
+     "tilled_soil",
+     "pond_bed",
+     "plank",
+     "log",
+     "cobble",
+     "cut_stone",
+     "brick",
+     "clay_tile",
+     "thatch"
+    ],
+    "chunks": [
+     {
+      "i": 18,
+      "revision": 0,
+      "fingerprint": "fd7b95b39cdc087f",
+      "data": "AQAAAQ0AAAEKAAwADQAEAAoADAANAAQACgAMAA0ABAAKAAwADQAEAAoADAANAAQACgAMAA0ABAAKAAwADQAEAAoADAANAAQACgAMAA0ABAAKAAwADQAEAAoADAANAAQACgAMAA0ABAAKAAwADQAEAAoADAANAAQACgAMAA0ABAAKAAwADQAEAAoADAANAAQACgAMAA0ABAAKAAwADQAEAAoADAANAAQACgAMAA0ABAAKAAwADQAEAAoADAANAAQACgAMAA0ABAAKAAwADQAEAAoADAANAAQACgAMAA0ABAAKAAwADQAEAAoADAANAAQACgAMAA0ABAAKAAwADQAEAAoADAANAAQAAgAMAA0ABAACAAwADQAEAAIADAANAAQAAgAMAA0ABAACAAwADQAEAAIADAANAAQAAgAMAA0ABAACAAwADQAEAAIADAANAAQAAgAMAA0ABAACAAwADQAEAAIADAANAAQAAgAMAA0ABAACAAwADQAEAAIADAANAAQAAgAMAA0ABAACAAwADQAEAAIADAANAAQAAgAMAA0ABAACAAwADQAEAAIADAANAAEACQADAAIADAANAAEACQADAAIADAAJAAQAAgAMAA0AAQAJAAMAAgAMAA0ABAACAAwADQAEAAIADAANAAQAAgAMAA0ABAACAAwADQAEAAIADAANAAQAAgAMAA0ABAACAAwADQAEAAAADAANAAQAAAAMAA0ABAAAAAwADQAEAAAADAANAAQAAAAMAA0AAQASAAMAAAAMAA0AAQASAAMAAAAMABIABAAAAAwADQABABIAAwAAAAwADQAEAAAADAANAAQAAAAMAA0ABAAAAAwADQAEAAAADAANAAQAAAAMAA0ABAAAAAwADQAEAAAADAANAAQAAAAMAAkABAAAAAwACQAEAAAADAAJAAQAAAAMAAkABAAAAAwACQABAAIAAwAAAAwACQABAAIAAwAAAAwAAgAEAAAADAAJAAEAAgADAAAADAAJAAQAAAAMAAkABAAAAAwACQAEAAAADAAJAAQAAAAMAAkABAAAAAwACQAEAAAADAAJAAQAAAAMAAkABAAAAAwAAwAEAAAADAADAAQAAAAMAAMABAAAAAwAAwAEAAAADAADAAEAAAAPAAMAAQAAAB8AAwABAAAADwADAAQAAAAMAAMABAAAAAwAAwAEAAAADAADAAQAAAAMAAMABAAAAAwAAwAEAAAADAADAAQAAAAMAAMABAAAAAAH",
+      "wet": "AAAAAwEADAAAAAQAAQAMAAAABAABAAwAAAAEAAEADAAAAAQAAQAMAAAABAABAAwAAAAEAAEADAAAAAQAAQAMAAAABAABAAwAAAAEAAEADAAAAAQAAQAMAAAABAABAAwAAAAEAAEADAAAAAQAAQAMAAAABAABAAwAAAAEAAEADAAAAHABAQABAAAA4AABAAMAAAANAAEAAwAAAAwAAQAEAAAADQABAAMAAAC9AAEAAwAAAAwAAQABAAAADwABAAEAAAAfAAEAAQAAABAAAQADAAAAcAg="
+     },
+     {
+      "i": 19,
+      "revision": 0,
+      "fingerprint": "49cc0478507b5c8c",
+      "data": "AQAAAQ0AQAQJAAEADQAPAAkAAQANAA8ACQABAA0ADwAJAAEADQDPABIAAQANAA8AEgABAA0ADwASAAEADQAPABIAAQANAI8ACQBAAAIAAQAJAA8AAgABAAkADwACAAEACQAPAAIAAQAJAI8AAwBAAAAAAQADAA8AAAABAAMADwAAAAEAAwAPAAAAAQADAI8AAAAABw==",
+      "wet": "AABABgEAAQAAAA8AAQABAAAADwABAAEAAAAPAAEAAQAAAL8AAQABAAAAEAABAAEAAAAPAAEAAQAAAA8AAQABAAAADwABAAEAAAAOAAEAAQAAAH8I"
+     }
+    ],
+    "water": [
+     {
+      "id": "wb_pool",
+      "kind": "pool",
+      "anchor": {
+       "x": 301,
+       "y": 7,
+       "z": 4
+      },
+      "levelMm": -4125,
+      "volumeLiters": 4294967301,
+      "falls": [
+       {
+        "at": {
+         "x": 300,
+         "y": 7,
+         "z": 6
+        },
+        "to": "wb_sea"
+       }
+      ]
+     },
+     {
+      "id": "wb_sea",
+      "kind": "sea",
+      "anchor": {
+       "x": 288,
+       "y": 5,
+       "z": 0
+      },
+      "levelMm": -5125,
+      "falls": []
+     }
+    ],
+    "props": [],
+    "scatterSeed": 12345,
+    "fingerprint": "8ff773aea6ce9d92"
+   },
+   "rulesVolume": {
+    "origin": {
+     "x": -128,
+     "y": -8,
+     "z": -8
+    },
+    "blockMeters": 0.5,
+    "size": {
+     "x": 512,
+     "y": 16,
+     "z": 16
+    },
+    "chunkSize": 16
+   }
+  },
+  {
+   "name": "water outside every region",
+   "want": "chunk 3: water cell (24,2,24) lies in no water body's region",
+   "world": {
+    "format": 1,
+    "worldId": "wld_vectors",
+    "eventCursor": 42,
+    "volume": {
+     "origin": {
+      "x": -8,
+      "y": -8,
+      "z": -8
+     },
+     "blockMeters": 0.5,
+     "size": {
+      "x": 32,
+      "y": 16,
+      "z": 32
+     },
+     "chunkSize": 16
+    },
+    "materials": [
+     "air",
+     "bedrock",
+     "water",
+     "grass",
+     "meadow_grass",
+     "forest_floor",
+     "autumn_floor",
+     "glade_moss",
+     "marsh",
+     "dirt",
+     "sand",
+     "dune_sand",
+     "clay",
+     "stone",
+     "rock",
+     "ore",
+     "path",
+     "tilled_soil",
+     "pond_bed",
+     "plank",
+     "log",
+     "cobble",
+     "cut_stone",
+     "brick",
+     "clay_tile",
+     "thatch"
+    ],
+    "chunks": [
+     {
+      "i": 0,
+      "revision": 0,
+      "fingerprint": "4965633b12cca60e",
+      "data": "AQAAAQ0AAAEKAAACAgAAAgAAAAo=",
+      "wet": "AAAAAwEAAAEAAAAM"
+     },
+     {
+      "i": 2,
+      "revision": 7,
+      "fingerprint": "8033a9ad4f533ccd",
+      "data": "AQAAAQ0ABQUJAAEADQAOAAkABAANAAwACQAEAA0ADAAJAAQADQAMAAkABAANALgACQAFABIAAQAJAA4AEgAEAAkADAASAAQACQAMABIABAAJAAwAEgAEAAkAuAADAAUAAgABAAMADgACAAQAAwAMAAIABAADAAwAAgAEAAMADAACAAQAAwC4AAAAAAc=",
+      "wet": "AAAFBwEAAQAAAA4AAQAEAAAADAABAAQAAAAMAAEABAAAAAwAAQAEAAAAvAABAAEAAAABAAEAAgAAAAsAAQABAAAABAABAAEAAAAKAAEAAQAAAAQAAQABAAAACgABAAEAAAAEAAEAAQAAAAoAAQABAAAABAABAAEAAAALAAEABAAAAKgH"
+     },
+     {
+      "i": 3,
+      "revision": 1,
+      "fingerprint": "09386faeaabe7507",
+      "data": "AQAAAQ0AiAECAAEADQB3BAkAAAEDAAABAAAABw=="
+     }
+    ],
+    "water": [
+     {
+      "id": "wb_pool",
+      "kind": "pool",
+      "anchor": {
+       "x": 5,
+       "y": 8,
+       "z": 16
+      },
+      "levelMm": -3625,
+      "volumeLiters": 1594,
+      "falls": [
+       {
+        "at": {
+         "x": 5,
+         "y": 8,
+         "z": 16
+        },
+        "to": "wb_sea"
+       }
+      ]
+     },
+     {
+      "id": "wb_sea",
+      "kind": "sea",
+      "anchor": {
+       "x": 0,
+       "y": 4,
+       "z": 0
+      },
+      "levelMm": -5125,
+      "falls": []
+     }
+    ],
+    "props": [],
+    "scatterSeed": 12345,
+    "fingerprint": "851e4a9277946269"
+   },
+   "rulesVolume": {
+    "origin": {
+     "x": -8,
+     "y": -8,
+     "z": -8
+    },
+    "blockMeters": 0.5,
+    "size": {
+     "x": 32,
+     "y": 16,
+     "z": 32
+    },
+    "chunkSize": 16
+   }
+  },
+  {
+   "name": "water of a removed body",
+   "want": "chunk 2: water cell (5,8,16) lies in no water body's region",
+   "world": {
+    "format": 1,
+    "worldId": "wld_vectors",
+    "eventCursor": 42,
+    "volume": {
+     "origin": {
+      "x": -8,
+      "y": -8,
+      "z": -8
+     },
+     "blockMeters": 0.5,
+     "size": {
+      "x": 32,
+      "y": 16,
+      "z": 32
+     },
+     "chunkSize": 16
+    },
+    "materials": [
+     "air",
+     "bedrock",
+     "water",
+     "grass",
+     "meadow_grass",
+     "forest_floor",
+     "autumn_floor",
+     "glade_moss",
+     "marsh",
+     "dirt",
+     "sand",
+     "dune_sand",
+     "clay",
+     "stone",
+     "rock",
+     "ore",
+     "path",
+     "tilled_soil",
+     "pond_bed",
+     "plank",
+     "log",
+     "cobble",
+     "cut_stone",
+     "brick",
+     "clay_tile",
+     "thatch"
+    ],
+    "chunks": [
+     {
+      "i": 0,
+      "revision": 0,
+      "fingerprint": "4965633b12cca60e",
+      "data": "AQAAAQ0AAAEKAAACAgAAAgAAAAo=",
+      "wet": "AAAAAwEAAAEAAAAM"
+     },
+     {
+      "i": 2,
+      "revision": 7,
+      "fingerprint": "8033a9ad4f533ccd",
+      "data": "AQAAAQ0ABQUJAAEADQAOAAkABAANAAwACQAEAA0ADAAJAAQADQAMAAkABAANALgACQAFABIAAQAJAA4AEgAEAAkADAASAAQACQAMABIABAAJAAwAEgAEAAkAuAADAAUAAgABAAMADgACAAQAAwAMAAIABAADAAwAAgAEAAMADAACAAQAAwC4AAAAAAc=",
+      "wet": "AAAFBwEAAQAAAA4AAQAEAAAADAABAAQAAAAMAAEABAAAAAwAAQAEAAAAvAABAAEAAAABAAEAAgAAAAsAAQABAAAABAABAAEAAAAKAAEAAQAAAAQAAQABAAAACgABAAEAAAAEAAEAAQAAAAoAAQABAAAABAABAAEAAAALAAEABAAAAKgH"
+     },
+     {
+      "i": 3,
+      "revision": 1,
+      "fingerprint": "09386faeaabe7507",
+      "data": "AQAAAQ0AAAYJAAABAwAAAQAAAAc="
+     }
+    ],
+    "water": [
+     {
+      "id": "wb_sea",
+      "kind": "sea",
+      "anchor": {
+       "x": 0,
+       "y": 4,
+       "z": 0
+      },
+      "levelMm": -5125,
+      "falls": []
+     }
+    ],
+    "props": [],
+    "scatterSeed": 12345,
+    "fingerprint": "851e4a9277946269"
+   },
+   "rulesVolume": {
+    "origin": {
+     "x": -8,
+     "y": -8,
+     "z": -8
+    },
+    "blockMeters": 0.5,
+    "size": {
+     "x": 32,
+     "y": 16,
+     "z": 32
+    },
+    "chunkSize": 16
+   }
+  },
+  {
+   "name": "fall to its own body",
+   "want": "water body \"wb_pool\": fall 0 targets its own body",
+   "world": {
+    "format": 1,
+    "worldId": "wld_vectors",
+    "eventCursor": 42,
+    "volume": {
+     "origin": {
+      "x": -8,
+      "y": -8,
+      "z": -8
+     },
+     "blockMeters": 0.5,
+     "size": {
+      "x": 32,
+      "y": 16,
+      "z": 32
+     },
+     "chunkSize": 16
+    },
+    "materials": [
+     "air",
+     "bedrock",
+     "water",
+     "grass",
+     "meadow_grass",
+     "forest_floor",
+     "autumn_floor",
+     "glade_moss",
+     "marsh",
+     "dirt",
+     "sand",
+     "dune_sand",
+     "clay",
+     "stone",
+     "rock",
+     "ore",
+     "path",
+     "tilled_soil",
+     "pond_bed",
+     "plank",
+     "log",
+     "cobble",
+     "cut_stone",
+     "brick",
+     "clay_tile",
+     "thatch"
+    ],
+    "chunks": [
+     {
+      "i": 0,
+      "revision": 0,
+      "fingerprint": "4965633b12cca60e",
+      "data": "AQAAAQ0AAAEKAAACAgAAAgAAAAo=",
+      "wet": "AAAAAwEAAAEAAAAM"
+     },
+     {
+      "i": 2,
+      "revision": 7,
+      "fingerprint": "8033a9ad4f533ccd",
+      "data": "AQAAAQ0ABQUJAAEADQAOAAkABAANAAwACQAEAA0ADAAJAAQADQAMAAkABAANALgACQAFABIAAQAJAA4AEgAEAAkADAASAAQACQAMABIABAAJAAwAEgAEAAkAuAADAAUAAgABAAMADgACAAQAAwAMAAIABAADAAwAAgAEAAMADAACAAQAAwC4AAAAAAc=",
+      "wet": "AAAFBwEAAQAAAA4AAQAEAAAADAABAAQAAAAMAAEABAAAAAwAAQAEAAAAvAABAAEAAAABAAEAAgAAAAsAAQABAAAABAABAAEAAAAKAAEAAQAAAAQAAQABAAAACgABAAEAAAAEAAEAAQAAAAoAAQABAAAABAABAAEAAAALAAEABAAAAKgH"
+     },
+     {
+      "i": 3,
+      "revision": 1,
+      "fingerprint": "09386faeaabe7507",
+      "data": "AQAAAQ0AAAYJAAABAwAAAQAAAAc="
+     }
+    ],
+    "water": [
+     {
+      "id": "wb_pool",
+      "kind": "pool",
+      "anchor": {
+       "x": 5,
+       "y": 8,
+       "z": 16
+      },
+      "levelMm": -3625,
+      "volumeLiters": 1594,
+      "falls": [
+       {
+        "at": {
+         "x": 5,
+         "y": 8,
+         "z": 16
+        },
+        "to": "wb_pool"
+       }
+      ]
+     },
+     {
+      "id": "wb_sea",
+      "kind": "sea",
+      "anchor": {
+       "x": 0,
+       "y": 4,
+       "z": 0
+      },
+      "levelMm": -5125,
+      "falls": []
+     }
+    ],
+    "props": [],
+    "scatterSeed": 12345,
+    "fingerprint": "851e4a9277946269"
+   },
+   "rulesVolume": {
+    "origin": {
+     "x": -8,
+     "y": -8,
+     "z": -8
+    },
+    "blockMeters": 0.5,
+    "size": {
+     "x": 32,
+     "y": 16,
+     "z": 32
+    },
+    "chunkSize": 16
+   }
   },
   {
    "name": "fall to an unknown body",
@@ -23266,41 +27240,70 @@
     "materials": [
      "air",
      "bedrock",
-     "stone"
+     "water",
+     "grass",
+     "meadow_grass",
+     "forest_floor",
+     "autumn_floor",
+     "glade_moss",
+     "marsh",
+     "dirt",
+     "sand",
+     "dune_sand",
+     "clay",
+     "stone",
+     "rock",
+     "ore",
+     "path",
+     "tilled_soil",
+     "pond_bed",
+     "plank",
+     "log",
+     "cobble",
+     "cut_stone",
+     "brick",
+     "clay_tile",
+     "thatch"
     ],
     "chunks": [
      {
       "i": 0,
       "revision": 0,
-      "fingerprint": "ea4be03cef7f8b82",
-      "data": "AQAAAQIAAAMAAAAM",
-      "wet": "AQABAAAABgABAAIAAAD2DwEAAQA="
+      "fingerprint": "4965633b12cca60e",
+      "data": "AQAAAQ0AAAEKAAACAgAAAgAAAAo=",
+      "wet": "AAAAAwEAAAEAAAAM"
      },
      {
       "i": 2,
       "revision": 7,
-      "fingerprint": "8bfc12a36dd509c5",
-      "data": "AQD/DwIAAQA="
+      "fingerprint": "8033a9ad4f533ccd",
+      "data": "AQAAAQ0ABQUJAAEADQAOAAkABAANAAwACQAEAA0ADAAJAAQADQAMAAkABAANALgACQAFABIAAQAJAA4AEgAEAAkADAASAAQACQAMABIABAAJAAwAEgAEAAkAuAADAAUAAgABAAMADgACAAQAAwAMAAIABAADAAwAAgAEAAMADAACAAQAAwC4AAAAAAc=",
+      "wet": "AAAFBwEAAQAAAA4AAQAEAAAADAABAAQAAAAMAAEABAAAAAwAAQAEAAAAvAABAAEAAAABAAEAAgAAAAsAAQABAAAABAABAAEAAAAKAAEAAQAAAAQAAQABAAAACgABAAEAAAAEAAEAAQAAAAoAAQABAAAABAABAAEAAAALAAEABAAAAKgH"
      },
      {
       "i": 3,
       "revision": 1,
-      "fingerprint": "b3346383411636b2",
-      "data": "AgAAEA=="
+      "fingerprint": "09386faeaabe7507",
+      "data": "AQAAAQ0AAAYJAAABAwAAAQAAAAc="
      }
     ],
     "water": [
      {
       "id": "wb_pool",
       "kind": "pool",
-      "levelMm": -1500,
-      "volumeLiters": 1000,
+      "anchor": {
+       "x": 5,
+       "y": 8,
+       "z": 16
+      },
+      "levelMm": -3625,
+      "volumeLiters": 1594,
       "falls": [
        {
         "at": {
-         "x": 10,
-         "y": 3,
-         "z": 10
+         "x": 5,
+         "y": 8,
+         "z": 16
         },
         "to": "wb_nowhere"
        }
@@ -23309,13 +27312,18 @@
      {
       "id": "wb_sea",
       "kind": "sea",
-      "levelMm": 375,
+      "anchor": {
+       "x": 0,
+       "y": 4,
+       "z": 0
+      },
+      "levelMm": -5125,
       "falls": []
      }
     ],
     "props": [],
     "scatterSeed": 12345,
-    "fingerprint": "f7fa3be0b3c9b648"
+    "fingerprint": "851e4a9277946269"
    },
    "rulesVolume": {
     "origin": {
@@ -23330,16 +27338,11 @@
      "z": 32
     },
     "chunkSize": 16
-   },
-   "rulesMaterials": [
-    "air",
-    "bedrock",
-    "stone"
-   ]
+   }
   },
   {
-   "name": "fall at x beyond the volume",
-   "want": "water body \"wb_pool\": fall 0 at (32,3,10) is outside the volume",
+   "name": "fall to a body at the same level",
+   "want": "water body \"wb_pool\": fall 0 targets \"wb_sea\" at -5125 mm, not below this body's -5125 mm",
    "world": {
     "format": 1,
     "worldId": "wld_vectors",
@@ -23361,41 +27364,318 @@
     "materials": [
      "air",
      "bedrock",
-     "stone"
+     "water",
+     "grass",
+     "meadow_grass",
+     "forest_floor",
+     "autumn_floor",
+     "glade_moss",
+     "marsh",
+     "dirt",
+     "sand",
+     "dune_sand",
+     "clay",
+     "stone",
+     "rock",
+     "ore",
+     "path",
+     "tilled_soil",
+     "pond_bed",
+     "plank",
+     "log",
+     "cobble",
+     "cut_stone",
+     "brick",
+     "clay_tile",
+     "thatch"
     ],
     "chunks": [
      {
       "i": 0,
       "revision": 0,
-      "fingerprint": "ea4be03cef7f8b82",
-      "data": "AQAAAQIAAAMAAAAM",
-      "wet": "AQABAAAABgABAAIAAAD2DwEAAQA="
+      "fingerprint": "4965633b12cca60e",
+      "data": "AQAAAQ0AAAEKAAACAgAAAgAAAAo=",
+      "wet": "AAAAAwEAAAEAAAAM"
      },
      {
       "i": 2,
       "revision": 7,
-      "fingerprint": "8bfc12a36dd509c5",
-      "data": "AQD/DwIAAQA="
+      "fingerprint": "8033a9ad4f533ccd",
+      "data": "AQAAAQ0ABQUJAAEADQAOAAkABAANAAwACQAEAA0ADAAJAAQADQAMAAkABAANALgACQAFABIAAQAJAA4AEgAEAAkADAASAAQACQAMABIABAAJAAwAEgAEAAkAuAADAAUAAgABAAMADgACAAQAAwAMAAIABAADAAwAAgAEAAMADAACAAQAAwC4AAAAAAc=",
+      "wet": "AAAFBwEAAQAAAA4AAQAEAAAADAABAAQAAAAMAAEABAAAAAwAAQAEAAAAvAABAAEAAAABAAEAAgAAAAsAAQABAAAABAABAAEAAAAKAAEAAQAAAAQAAQABAAAACgABAAEAAAAEAAEAAQAAAAoAAQABAAAABAABAAEAAAALAAEABAAAAKgH"
      },
      {
       "i": 3,
       "revision": 1,
-      "fingerprint": "b3346383411636b2",
-      "data": "AgAAEA=="
+      "fingerprint": "09386faeaabe7507",
+      "data": "AQAAAQ0AAAYJAAABAwAAAQAAAAc="
      }
     ],
     "water": [
      {
       "id": "wb_pool",
       "kind": "pool",
-      "levelMm": -1500,
-      "volumeLiters": 1000,
+      "anchor": {
+       "x": 5,
+       "y": 8,
+       "z": 16
+      },
+      "levelMm": -5125,
+      "volumeLiters": 1594,
+      "falls": [
+       {
+        "at": {
+         "x": 5,
+         "y": 8,
+         "z": 16
+        },
+        "to": "wb_sea"
+       }
+      ]
+     },
+     {
+      "id": "wb_sea",
+      "kind": "sea",
+      "anchor": {
+       "x": 0,
+       "y": 4,
+       "z": 0
+      },
+      "levelMm": -5125,
+      "falls": []
+     }
+    ],
+    "props": [],
+    "scatterSeed": 12345,
+    "fingerprint": "851e4a9277946269"
+   },
+   "rulesVolume": {
+    "origin": {
+     "x": -8,
+     "y": -8,
+     "z": -8
+    },
+    "blockMeters": 0.5,
+    "size": {
+     "x": 32,
+     "y": 16,
+     "z": 32
+    },
+    "chunkSize": 16
+   }
+  },
+  {
+   "name": "fall to a higher body",
+   "want": "water body \"wb_pool\": fall 0 targets \"wb_sea\" at -5125 mm, not below this body's -6000 mm",
+   "world": {
+    "format": 1,
+    "worldId": "wld_vectors",
+    "eventCursor": 42,
+    "volume": {
+     "origin": {
+      "x": -8,
+      "y": -8,
+      "z": -8
+     },
+     "blockMeters": 0.5,
+     "size": {
+      "x": 32,
+      "y": 16,
+      "z": 32
+     },
+     "chunkSize": 16
+    },
+    "materials": [
+     "air",
+     "bedrock",
+     "water",
+     "grass",
+     "meadow_grass",
+     "forest_floor",
+     "autumn_floor",
+     "glade_moss",
+     "marsh",
+     "dirt",
+     "sand",
+     "dune_sand",
+     "clay",
+     "stone",
+     "rock",
+     "ore",
+     "path",
+     "tilled_soil",
+     "pond_bed",
+     "plank",
+     "log",
+     "cobble",
+     "cut_stone",
+     "brick",
+     "clay_tile",
+     "thatch"
+    ],
+    "chunks": [
+     {
+      "i": 0,
+      "revision": 0,
+      "fingerprint": "4965633b12cca60e",
+      "data": "AQAAAQ0AAAEKAAACAgAAAgAAAAo=",
+      "wet": "AAAAAwEAAAEAAAAM"
+     },
+     {
+      "i": 2,
+      "revision": 7,
+      "fingerprint": "8033a9ad4f533ccd",
+      "data": "AQAAAQ0ABQUJAAEADQAOAAkABAANAAwACQAEAA0ADAAJAAQADQAMAAkABAANALgACQAFABIAAQAJAA4AEgAEAAkADAASAAQACQAMABIABAAJAAwAEgAEAAkAuAADAAUAAgABAAMADgACAAQAAwAMAAIABAADAAwAAgAEAAMADAACAAQAAwC4AAAAAAc=",
+      "wet": "AAAFBwEAAQAAAA4AAQAEAAAADAABAAQAAAAMAAEABAAAAAwAAQAEAAAAvAABAAEAAAABAAEAAgAAAAsAAQABAAAABAABAAEAAAAKAAEAAQAAAAQAAQABAAAACgABAAEAAAAEAAEAAQAAAAoAAQABAAAABAABAAEAAAALAAEABAAAAKgH"
+     },
+     {
+      "i": 3,
+      "revision": 1,
+      "fingerprint": "09386faeaabe7507",
+      "data": "AQAAAQ0AAAYJAAABAwAAAQAAAAc="
+     }
+    ],
+    "water": [
+     {
+      "id": "wb_pool",
+      "kind": "pool",
+      "anchor": {
+       "x": 5,
+       "y": 8,
+       "z": 16
+      },
+      "levelMm": -6000,
+      "volumeLiters": 1594,
+      "falls": [
+       {
+        "at": {
+         "x": 5,
+         "y": 8,
+         "z": 16
+        },
+        "to": "wb_sea"
+       }
+      ]
+     },
+     {
+      "id": "wb_sea",
+      "kind": "sea",
+      "anchor": {
+       "x": 0,
+       "y": 4,
+       "z": 0
+      },
+      "levelMm": -5125,
+      "falls": []
+     }
+    ],
+    "props": [],
+    "scatterSeed": 12345,
+    "fingerprint": "851e4a9277946269"
+   },
+   "rulesVolume": {
+    "origin": {
+     "x": -8,
+     "y": -8,
+     "z": -8
+    },
+    "blockMeters": 0.5,
+    "size": {
+     "x": 32,
+     "y": 16,
+     "z": 32
+    },
+    "chunkSize": 16
+   }
+  },
+  {
+   "name": "fall at x beyond the volume",
+   "want": "water body \"wb_pool\": fall 0 at (32,8,16) is outside the volume",
+   "world": {
+    "format": 1,
+    "worldId": "wld_vectors",
+    "eventCursor": 42,
+    "volume": {
+     "origin": {
+      "x": -8,
+      "y": -8,
+      "z": -8
+     },
+     "blockMeters": 0.5,
+     "size": {
+      "x": 32,
+      "y": 16,
+      "z": 32
+     },
+     "chunkSize": 16
+    },
+    "materials": [
+     "air",
+     "bedrock",
+     "water",
+     "grass",
+     "meadow_grass",
+     "forest_floor",
+     "autumn_floor",
+     "glade_moss",
+     "marsh",
+     "dirt",
+     "sand",
+     "dune_sand",
+     "clay",
+     "stone",
+     "rock",
+     "ore",
+     "path",
+     "tilled_soil",
+     "pond_bed",
+     "plank",
+     "log",
+     "cobble",
+     "cut_stone",
+     "brick",
+     "clay_tile",
+     "thatch"
+    ],
+    "chunks": [
+     {
+      "i": 0,
+      "revision": 0,
+      "fingerprint": "4965633b12cca60e",
+      "data": "AQAAAQ0AAAEKAAACAgAAAgAAAAo=",
+      "wet": "AAAAAwEAAAEAAAAM"
+     },
+     {
+      "i": 2,
+      "revision": 7,
+      "fingerprint": "8033a9ad4f533ccd",
+      "data": "AQAAAQ0ABQUJAAEADQAOAAkABAANAAwACQAEAA0ADAAJAAQADQAMAAkABAANALgACQAFABIAAQAJAA4AEgAEAAkADAASAAQACQAMABIABAAJAAwAEgAEAAkAuAADAAUAAgABAAMADgACAAQAAwAMAAIABAADAAwAAgAEAAMADAACAAQAAwC4AAAAAAc=",
+      "wet": "AAAFBwEAAQAAAA4AAQAEAAAADAABAAQAAAAMAAEABAAAAAwAAQAEAAAAvAABAAEAAAABAAEAAgAAAAsAAQABAAAABAABAAEAAAAKAAEAAQAAAAQAAQABAAAACgABAAEAAAAEAAEAAQAAAAoAAQABAAAABAABAAEAAAALAAEABAAAAKgH"
+     },
+     {
+      "i": 3,
+      "revision": 1,
+      "fingerprint": "09386faeaabe7507",
+      "data": "AQAAAQ0AAAYJAAABAwAAAQAAAAc="
+     }
+    ],
+    "water": [
+     {
+      "id": "wb_pool",
+      "kind": "pool",
+      "anchor": {
+       "x": 5,
+       "y": 8,
+       "z": 16
+      },
+      "levelMm": -3625,
+      "volumeLiters": 1594,
       "falls": [
        {
         "at": {
          "x": 32,
-         "y": 3,
-         "z": 10
+         "y": 8,
+         "z": 16
         },
         "to": "wb_sea"
        }
@@ -23404,13 +27684,18 @@
      {
       "id": "wb_sea",
       "kind": "sea",
-      "levelMm": 375,
+      "anchor": {
+       "x": 0,
+       "y": 4,
+       "z": 0
+      },
+      "levelMm": -5125,
       "falls": []
      }
     ],
     "props": [],
     "scatterSeed": 12345,
-    "fingerprint": "f7fa3be0b3c9b648"
+    "fingerprint": "851e4a9277946269"
    },
    "rulesVolume": {
     "origin": {
@@ -23425,16 +27710,11 @@
      "z": 32
     },
     "chunkSize": 16
-   },
-   "rulesMaterials": [
-    "air",
-    "bedrock",
-    "stone"
-   ]
+   }
   },
   {
    "name": "fall at y beyond the volume",
-   "want": "water body \"wb_pool\": fall 0 at (10,16,10) is outside the volume",
+   "want": "water body \"wb_pool\": fall 0 at (5,16,16) is outside the volume",
    "world": {
     "format": 1,
     "worldId": "wld_vectors",
@@ -23456,41 +27736,70 @@
     "materials": [
      "air",
      "bedrock",
-     "stone"
+     "water",
+     "grass",
+     "meadow_grass",
+     "forest_floor",
+     "autumn_floor",
+     "glade_moss",
+     "marsh",
+     "dirt",
+     "sand",
+     "dune_sand",
+     "clay",
+     "stone",
+     "rock",
+     "ore",
+     "path",
+     "tilled_soil",
+     "pond_bed",
+     "plank",
+     "log",
+     "cobble",
+     "cut_stone",
+     "brick",
+     "clay_tile",
+     "thatch"
     ],
     "chunks": [
      {
       "i": 0,
       "revision": 0,
-      "fingerprint": "ea4be03cef7f8b82",
-      "data": "AQAAAQIAAAMAAAAM",
-      "wet": "AQABAAAABgABAAIAAAD2DwEAAQA="
+      "fingerprint": "4965633b12cca60e",
+      "data": "AQAAAQ0AAAEKAAACAgAAAgAAAAo=",
+      "wet": "AAAAAwEAAAEAAAAM"
      },
      {
       "i": 2,
       "revision": 7,
-      "fingerprint": "8bfc12a36dd509c5",
-      "data": "AQD/DwIAAQA="
+      "fingerprint": "8033a9ad4f533ccd",
+      "data": "AQAAAQ0ABQUJAAEADQAOAAkABAANAAwACQAEAA0ADAAJAAQADQAMAAkABAANALgACQAFABIAAQAJAA4AEgAEAAkADAASAAQACQAMABIABAAJAAwAEgAEAAkAuAADAAUAAgABAAMADgACAAQAAwAMAAIABAADAAwAAgAEAAMADAACAAQAAwC4AAAAAAc=",
+      "wet": "AAAFBwEAAQAAAA4AAQAEAAAADAABAAQAAAAMAAEABAAAAAwAAQAEAAAAvAABAAEAAAABAAEAAgAAAAsAAQABAAAABAABAAEAAAAKAAEAAQAAAAQAAQABAAAACgABAAEAAAAEAAEAAQAAAAoAAQABAAAABAABAAEAAAALAAEABAAAAKgH"
      },
      {
       "i": 3,
       "revision": 1,
-      "fingerprint": "b3346383411636b2",
-      "data": "AgAAEA=="
+      "fingerprint": "09386faeaabe7507",
+      "data": "AQAAAQ0AAAYJAAABAwAAAQAAAAc="
      }
     ],
     "water": [
      {
       "id": "wb_pool",
       "kind": "pool",
-      "levelMm": -1500,
-      "volumeLiters": 1000,
+      "anchor": {
+       "x": 5,
+       "y": 8,
+       "z": 16
+      },
+      "levelMm": -3625,
+      "volumeLiters": 1594,
       "falls": [
        {
         "at": {
-         "x": 10,
+         "x": 5,
          "y": 16,
-         "z": 10
+         "z": 16
         },
         "to": "wb_sea"
        }
@@ -23499,13 +27808,18 @@
      {
       "id": "wb_sea",
       "kind": "sea",
-      "levelMm": 375,
+      "anchor": {
+       "x": 0,
+       "y": 4,
+       "z": 0
+      },
+      "levelMm": -5125,
       "falls": []
      }
     ],
     "props": [],
     "scatterSeed": 12345,
-    "fingerprint": "f7fa3be0b3c9b648"
+    "fingerprint": "851e4a9277946269"
    },
    "rulesVolume": {
     "origin": {
@@ -23520,16 +27834,11 @@
      "z": 32
     },
     "chunkSize": 16
-   },
-   "rulesMaterials": [
-    "air",
-    "bedrock",
-    "stone"
-   ]
+   }
   },
   {
    "name": "fall at z beyond the volume",
-   "want": "water body \"wb_pool\": fall 0 at (10,3,32) is outside the volume",
+   "want": "water body \"wb_pool\": fall 0 at (5,8,32) is outside the volume",
    "world": {
     "format": 1,
     "worldId": "wld_vectors",
@@ -23551,40 +27860,69 @@
     "materials": [
      "air",
      "bedrock",
-     "stone"
+     "water",
+     "grass",
+     "meadow_grass",
+     "forest_floor",
+     "autumn_floor",
+     "glade_moss",
+     "marsh",
+     "dirt",
+     "sand",
+     "dune_sand",
+     "clay",
+     "stone",
+     "rock",
+     "ore",
+     "path",
+     "tilled_soil",
+     "pond_bed",
+     "plank",
+     "log",
+     "cobble",
+     "cut_stone",
+     "brick",
+     "clay_tile",
+     "thatch"
     ],
     "chunks": [
      {
       "i": 0,
       "revision": 0,
-      "fingerprint": "ea4be03cef7f8b82",
-      "data": "AQAAAQIAAAMAAAAM",
-      "wet": "AQABAAAABgABAAIAAAD2DwEAAQA="
+      "fingerprint": "4965633b12cca60e",
+      "data": "AQAAAQ0AAAEKAAACAgAAAgAAAAo=",
+      "wet": "AAAAAwEAAAEAAAAM"
      },
      {
       "i": 2,
       "revision": 7,
-      "fingerprint": "8bfc12a36dd509c5",
-      "data": "AQD/DwIAAQA="
+      "fingerprint": "8033a9ad4f533ccd",
+      "data": "AQAAAQ0ABQUJAAEADQAOAAkABAANAAwACQAEAA0ADAAJAAQADQAMAAkABAANALgACQAFABIAAQAJAA4AEgAEAAkADAASAAQACQAMABIABAAJAAwAEgAEAAkAuAADAAUAAgABAAMADgACAAQAAwAMAAIABAADAAwAAgAEAAMADAACAAQAAwC4AAAAAAc=",
+      "wet": "AAAFBwEAAQAAAA4AAQAEAAAADAABAAQAAAAMAAEABAAAAAwAAQAEAAAAvAABAAEAAAABAAEAAgAAAAsAAQABAAAABAABAAEAAAAKAAEAAQAAAAQAAQABAAAACgABAAEAAAAEAAEAAQAAAAoAAQABAAAABAABAAEAAAALAAEABAAAAKgH"
      },
      {
       "i": 3,
       "revision": 1,
-      "fingerprint": "b3346383411636b2",
-      "data": "AgAAEA=="
+      "fingerprint": "09386faeaabe7507",
+      "data": "AQAAAQ0AAAYJAAABAwAAAQAAAAc="
      }
     ],
     "water": [
      {
       "id": "wb_pool",
       "kind": "pool",
-      "levelMm": -1500,
-      "volumeLiters": 1000,
+      "anchor": {
+       "x": 5,
+       "y": 8,
+       "z": 16
+      },
+      "levelMm": -3625,
+      "volumeLiters": 1594,
       "falls": [
        {
         "at": {
-         "x": 10,
-         "y": 3,
+         "x": 5,
+         "y": 8,
          "z": 32
         },
         "to": "wb_sea"
@@ -23594,13 +27932,18 @@
      {
       "id": "wb_sea",
       "kind": "sea",
-      "levelMm": 375,
+      "anchor": {
+       "x": 0,
+       "y": 4,
+       "z": 0
+      },
+      "levelMm": -5125,
       "falls": []
      }
     ],
     "props": [],
     "scatterSeed": 12345,
-    "fingerprint": "f7fa3be0b3c9b648"
+    "fingerprint": "851e4a9277946269"
    },
    "rulesVolume": {
     "origin": {
@@ -23615,12 +27958,255 @@
      "z": 32
     },
     "chunkSize": 16
+   }
+  },
+  {
+   "name": "fall at an air cell",
+   "want": "water body \"wb_pool\": fall 0 at (5,9,16) is not a cell of this body's region",
+   "world": {
+    "format": 1,
+    "worldId": "wld_vectors",
+    "eventCursor": 42,
+    "volume": {
+     "origin": {
+      "x": -8,
+      "y": -8,
+      "z": -8
+     },
+     "blockMeters": 0.5,
+     "size": {
+      "x": 32,
+      "y": 16,
+      "z": 32
+     },
+     "chunkSize": 16
+    },
+    "materials": [
+     "air",
+     "bedrock",
+     "water",
+     "grass",
+     "meadow_grass",
+     "forest_floor",
+     "autumn_floor",
+     "glade_moss",
+     "marsh",
+     "dirt",
+     "sand",
+     "dune_sand",
+     "clay",
+     "stone",
+     "rock",
+     "ore",
+     "path",
+     "tilled_soil",
+     "pond_bed",
+     "plank",
+     "log",
+     "cobble",
+     "cut_stone",
+     "brick",
+     "clay_tile",
+     "thatch"
+    ],
+    "chunks": [
+     {
+      "i": 0,
+      "revision": 0,
+      "fingerprint": "4965633b12cca60e",
+      "data": "AQAAAQ0AAAEKAAACAgAAAgAAAAo=",
+      "wet": "AAAAAwEAAAEAAAAM"
+     },
+     {
+      "i": 2,
+      "revision": 7,
+      "fingerprint": "8033a9ad4f533ccd",
+      "data": "AQAAAQ0ABQUJAAEADQAOAAkABAANAAwACQAEAA0ADAAJAAQADQAMAAkABAANALgACQAFABIAAQAJAA4AEgAEAAkADAASAAQACQAMABIABAAJAAwAEgAEAAkAuAADAAUAAgABAAMADgACAAQAAwAMAAIABAADAAwAAgAEAAMADAACAAQAAwC4AAAAAAc=",
+      "wet": "AAAFBwEAAQAAAA4AAQAEAAAADAABAAQAAAAMAAEABAAAAAwAAQAEAAAAvAABAAEAAAABAAEAAgAAAAsAAQABAAAABAABAAEAAAAKAAEAAQAAAAQAAQABAAAACgABAAEAAAAEAAEAAQAAAAoAAQABAAAABAABAAEAAAALAAEABAAAAKgH"
+     },
+     {
+      "i": 3,
+      "revision": 1,
+      "fingerprint": "09386faeaabe7507",
+      "data": "AQAAAQ0AAAYJAAABAwAAAQAAAAc="
+     }
+    ],
+    "water": [
+     {
+      "id": "wb_pool",
+      "kind": "pool",
+      "anchor": {
+       "x": 5,
+       "y": 8,
+       "z": 16
+      },
+      "levelMm": -3625,
+      "volumeLiters": 1594,
+      "falls": [
+       {
+        "at": {
+         "x": 5,
+         "y": 9,
+         "z": 16
+        },
+        "to": "wb_sea"
+       }
+      ]
+     },
+     {
+      "id": "wb_sea",
+      "kind": "sea",
+      "anchor": {
+       "x": 0,
+       "y": 4,
+       "z": 0
+      },
+      "levelMm": -5125,
+      "falls": []
+     }
+    ],
+    "props": [],
+    "scatterSeed": 12345,
+    "fingerprint": "851e4a9277946269"
    },
-   "rulesMaterials": [
-    "air",
-    "bedrock",
-    "stone"
-   ]
+   "rulesVolume": {
+    "origin": {
+     "x": -8,
+     "y": -8,
+     "z": -8
+    },
+    "blockMeters": 0.5,
+    "size": {
+     "x": 32,
+     "y": 16,
+     "z": 32
+    },
+    "chunkSize": 16
+   }
+  },
+  {
+   "name": "fall at a cell of the target's region",
+   "want": "water body \"wb_pool\": fall 0 at (5,5,15) is not a cell of this body's region",
+   "world": {
+    "format": 1,
+    "worldId": "wld_vectors",
+    "eventCursor": 42,
+    "volume": {
+     "origin": {
+      "x": -8,
+      "y": -8,
+      "z": -8
+     },
+     "blockMeters": 0.5,
+     "size": {
+      "x": 32,
+      "y": 16,
+      "z": 32
+     },
+     "chunkSize": 16
+    },
+    "materials": [
+     "air",
+     "bedrock",
+     "water",
+     "grass",
+     "meadow_grass",
+     "forest_floor",
+     "autumn_floor",
+     "glade_moss",
+     "marsh",
+     "dirt",
+     "sand",
+     "dune_sand",
+     "clay",
+     "stone",
+     "rock",
+     "ore",
+     "path",
+     "tilled_soil",
+     "pond_bed",
+     "plank",
+     "log",
+     "cobble",
+     "cut_stone",
+     "brick",
+     "clay_tile",
+     "thatch"
+    ],
+    "chunks": [
+     {
+      "i": 0,
+      "revision": 0,
+      "fingerprint": "4965633b12cca60e",
+      "data": "AQAAAQ0AAAEKAAACAgAAAgAAAAo=",
+      "wet": "AAAAAwEAAAEAAAAM"
+     },
+     {
+      "i": 2,
+      "revision": 7,
+      "fingerprint": "8033a9ad4f533ccd",
+      "data": "AQAAAQ0ABQUJAAEADQAOAAkABAANAAwACQAEAA0ADAAJAAQADQAMAAkABAANALgACQAFABIAAQAJAA4AEgAEAAkADAASAAQACQAMABIABAAJAAwAEgAEAAkAuAADAAUAAgABAAMADgACAAQAAwAMAAIABAADAAwAAgAEAAMADAACAAQAAwC4AAAAAAc=",
+      "wet": "AAAFBwEAAQAAAA4AAQAEAAAADAABAAQAAAAMAAEABAAAAAwAAQAEAAAAvAABAAEAAAABAAEAAgAAAAsAAQABAAAABAABAAEAAAAKAAEAAQAAAAQAAQABAAAACgABAAEAAAAEAAEAAQAAAAoAAQABAAAABAABAAEAAAALAAEABAAAAKgH"
+     },
+     {
+      "i": 3,
+      "revision": 1,
+      "fingerprint": "09386faeaabe7507",
+      "data": "AQAAAQ0AAAYJAAABAwAAAQAAAAc="
+     }
+    ],
+    "water": [
+     {
+      "id": "wb_pool",
+      "kind": "pool",
+      "anchor": {
+       "x": 5,
+       "y": 8,
+       "z": 16
+      },
+      "levelMm": -3625,
+      "volumeLiters": 1594,
+      "falls": [
+       {
+        "at": {
+         "x": 5,
+         "y": 5,
+         "z": 15
+        },
+        "to": "wb_sea"
+       }
+      ]
+     },
+     {
+      "id": "wb_sea",
+      "kind": "sea",
+      "anchor": {
+       "x": 0,
+       "y": 4,
+       "z": 0
+      },
+      "levelMm": -5125,
+      "falls": []
+     }
+    ],
+    "props": [],
+    "scatterSeed": 12345,
+    "fingerprint": "851e4a9277946269"
+   },
+   "rulesVolume": {
+    "origin": {
+     "x": -8,
+     "y": -8,
+     "z": -8
+    },
+    "blockMeters": 0.5,
+    "size": {
+     "x": 32,
+     "y": 16,
+     "z": 32
+    },
+    "chunkSize": 16
+   }
   },
   {
    "name": "falls reversed",
@@ -23628,11 +28214,11 @@
    "world": {
     "format": 1,
     "worldId": "wld_vectors",
-    "eventCursor": 42,
+    "eventCursor": 3,
     "volume": {
      "origin": {
       "x": -8,
-      "y": -8,
+      "y": -4,
       "z": -8
      },
      "blockMeters": 0.5,
@@ -23646,13 +28232,49 @@
     "materials": [
      "air",
      "bedrock",
-     "stone"
+     "water",
+     "grass",
+     "meadow_grass",
+     "forest_floor",
+     "autumn_floor",
+     "glade_moss",
+     "marsh",
+     "dirt",
+     "sand",
+     "dune_sand",
+     "clay",
+     "stone",
+     "rock",
+     "ore",
+     "path",
+     "tilled_soil",
+     "pond_bed",
+     "plank",
+     "log",
+     "cobble",
+     "cut_stone",
+     "brick",
+     "clay_tile",
+     "thatch"
     ],
-    "chunks": [],
+    "chunks": [
+     {
+      "i": 0,
+      "revision": 3,
+      "fingerprint": "305b5e9ecd25691e",
+      "data": "AQAAAQ0ABwMKAAkADQAHAAoACQANAAcACgAJAA0ABwAKAAkADQAHAAoACQANAAcACgAJAA0ABwAKAAkADQAHAAoACQANAAcACgAJAA0AdwAKAAkADQAHAAoACQANAAcACgAJAA0ABwAKAAkADQAHAAoACQANAAcACgAJAA0ABwAKAAkADQAHAAoACQANAAcACgAJAA0AAwAJAAEADQACAAkAAQANAAwACQAEAA0AYAACAAkADQAHAAIACQANAAcAAgAJAA0ABwACAAkADQAHAAIACQANAAcAAgAJAA0ABwACAAkADQAHAAIACQANAAcAAgAJAA0AAwASAAEADQACABIAAQANAAwAEgAEAA0AYAACAAkADQAHAAIACQANAAcAAgAJAA0ABwACAAkADQAHAAIACQANAAcAAgAJAA0ABwACAAkADQAHAAIACQANAAcAAgAJAA0AAwACAAEADQACAAIAAQANAAwAAgAEAA0AYAACAAkADQAHAAIACQANAAcAAgAJAA0ABwACAAkADQAHAAIACQANAAcAAgAJAA0ABwACAAkADQAHAAIACQANAAMACQAEAAIACQANAAMAAAABAA0AAgAAAAEADQAMAAAABAANAGAAAAAJAA0ABwAAAAkADQAHAAAACQANAAcAAAAJAA0ABwAAAAkADQAHAAAACQANAAcAAAAJAA0ABwAAAAkADQADAAcABAAAAAkADQADAAAAAQANAAIAAAABAA0ADAAAAAQADQBZAAkABwAAAAkACQAHAAAACQAJAAcAAAAJAAkABwAAAAkACQAHAAAACQAJAAcAAAAJAAkABwAAAAkACQAHAAAACQAJAAMAAgAEAAAACQAJAAMAAAABAAkAAgAAAAEACQAMAAAABAAJAFkAAwAHAAAACQADAAcAAAAJAAMABwAAAAkAAwAHAAAACQADAAcAAAAJAAMABwAAAAkAAwAHAAAACQADAAcAAAAJAAMAAwAAAA0AAwADAAAAAQADAAIAAAABAAMADAAAAAQAAwBZAAAAAAQ=",
+      "wet": "AAAHBQEACQAAAAcAAQAJAAAABwABAAkAAAAHAAEACQAAAAcAAQAJAAAABwABAAkAAAAHAAEACQAAAAcAAQAJAAAABwABAAkAAAADAQEAAQAAAAIAAQABAAAADAABAAQAAADfAQEAAQAAAPwAAQAEAAAA7AABAAQAAAALAAEAAQAAABEAAQACAAAAagU="
+     }
+    ],
     "water": [
      {
       "id": "wb_pool",
       "kind": "pool",
+      "anchor": {
+       "x": 3,
+       "y": 7,
+       "z": 9
+      },
       "levelMm": 0,
       "volumeLiters": 0,
       "falls": []
@@ -23660,36 +28282,46 @@
      {
       "id": "wb_sea",
       "kind": "sea",
+      "anchor": {
+       "x": 7,
+       "y": 6,
+       "z": 0
+      },
       "levelMm": 375,
       "falls": []
      },
      {
       "id": "wb_spring",
       "kind": "spring",
-      "levelMm": 250,
+      "anchor": {
+       "x": 3,
+       "y": 10,
+       "z": 8
+      },
+      "levelMm": 1375,
       "inflowLitersPerTick": 5,
       "falls": [
        {
         "at": {
-         "x": 10,
-         "y": 3,
-         "z": 10
+         "x": 6,
+         "y": 10,
+         "z": 8
         },
         "to": "wb_sea"
        },
        {
         "at": {
-         "x": 10,
-         "y": 3,
-         "z": 10
+         "x": 6,
+         "y": 10,
+         "z": 8
         },
         "to": "wb_pool"
        },
        {
         "at": {
-         "x": 2,
-         "y": 3,
-         "z": 10
+         "x": 3,
+         "y": 10,
+         "z": 8
         },
         "to": "wb_pool"
        }
@@ -23698,12 +28330,12 @@
     ],
     "props": [],
     "scatterSeed": 12345,
-    "fingerprint": "4cc9e3ffb166e660"
+    "fingerprint": "b0afa265fc02c142"
    },
    "rulesVolume": {
     "origin": {
      "x": -8,
-     "y": -8,
+     "y": -4,
      "z": -8
     },
     "blockMeters": 0.5,
@@ -23713,12 +28345,7 @@
      "z": 32
     },
     "chunkSize": 16
-   },
-   "rulesMaterials": [
-    "air",
-    "bedrock",
-    "stone"
-   ]
+   }
   },
   {
    "name": "falls descending by cell with equal target",
@@ -23726,11 +28353,11 @@
    "world": {
     "format": 1,
     "worldId": "wld_vectors",
-    "eventCursor": 42,
+    "eventCursor": 3,
     "volume": {
      "origin": {
       "x": -8,
-      "y": -8,
+      "y": -4,
       "z": -8
      },
      "blockMeters": 0.5,
@@ -23744,13 +28371,49 @@
     "materials": [
      "air",
      "bedrock",
-     "stone"
+     "water",
+     "grass",
+     "meadow_grass",
+     "forest_floor",
+     "autumn_floor",
+     "glade_moss",
+     "marsh",
+     "dirt",
+     "sand",
+     "dune_sand",
+     "clay",
+     "stone",
+     "rock",
+     "ore",
+     "path",
+     "tilled_soil",
+     "pond_bed",
+     "plank",
+     "log",
+     "cobble",
+     "cut_stone",
+     "brick",
+     "clay_tile",
+     "thatch"
     ],
-    "chunks": [],
+    "chunks": [
+     {
+      "i": 0,
+      "revision": 3,
+      "fingerprint": "305b5e9ecd25691e",
+      "data": "AQAAAQ0ABwMKAAkADQAHAAoACQANAAcACgAJAA0ABwAKAAkADQAHAAoACQANAAcACgAJAA0ABwAKAAkADQAHAAoACQANAAcACgAJAA0AdwAKAAkADQAHAAoACQANAAcACgAJAA0ABwAKAAkADQAHAAoACQANAAcACgAJAA0ABwAKAAkADQAHAAoACQANAAcACgAJAA0AAwAJAAEADQACAAkAAQANAAwACQAEAA0AYAACAAkADQAHAAIACQANAAcAAgAJAA0ABwACAAkADQAHAAIACQANAAcAAgAJAA0ABwACAAkADQAHAAIACQANAAcAAgAJAA0AAwASAAEADQACABIAAQANAAwAEgAEAA0AYAACAAkADQAHAAIACQANAAcAAgAJAA0ABwACAAkADQAHAAIACQANAAcAAgAJAA0ABwACAAkADQAHAAIACQANAAcAAgAJAA0AAwACAAEADQACAAIAAQANAAwAAgAEAA0AYAACAAkADQAHAAIACQANAAcAAgAJAA0ABwACAAkADQAHAAIACQANAAcAAgAJAA0ABwACAAkADQAHAAIACQANAAMACQAEAAIACQANAAMAAAABAA0AAgAAAAEADQAMAAAABAANAGAAAAAJAA0ABwAAAAkADQAHAAAACQANAAcAAAAJAA0ABwAAAAkADQAHAAAACQANAAcAAAAJAA0ABwAAAAkADQADAAcABAAAAAkADQADAAAAAQANAAIAAAABAA0ADAAAAAQADQBZAAkABwAAAAkACQAHAAAACQAJAAcAAAAJAAkABwAAAAkACQAHAAAACQAJAAcAAAAJAAkABwAAAAkACQAHAAAACQAJAAMAAgAEAAAACQAJAAMAAAABAAkAAgAAAAEACQAMAAAABAAJAFkAAwAHAAAACQADAAcAAAAJAAMABwAAAAkAAwAHAAAACQADAAcAAAAJAAMABwAAAAkAAwAHAAAACQADAAcAAAAJAAMAAwAAAA0AAwADAAAAAQADAAIAAAABAAMADAAAAAQAAwBZAAAAAAQ=",
+      "wet": "AAAHBQEACQAAAAcAAQAJAAAABwABAAkAAAAHAAEACQAAAAcAAQAJAAAABwABAAkAAAAHAAEACQAAAAcAAQAJAAAABwABAAkAAAADAQEAAQAAAAIAAQABAAAADAABAAQAAADfAQEAAQAAAPwAAQAEAAAA7AABAAQAAAALAAEAAQAAABEAAQACAAAAagU="
+     }
+    ],
     "water": [
      {
       "id": "wb_pool",
       "kind": "pool",
+      "anchor": {
+       "x": 3,
+       "y": 7,
+       "z": 9
+      },
       "levelMm": 0,
       "volumeLiters": 0,
       "falls": []
@@ -23758,36 +28421,46 @@
      {
       "id": "wb_sea",
       "kind": "sea",
+      "anchor": {
+       "x": 7,
+       "y": 6,
+       "z": 0
+      },
       "levelMm": 375,
       "falls": []
      },
      {
       "id": "wb_spring",
       "kind": "spring",
-      "levelMm": 250,
+      "anchor": {
+       "x": 3,
+       "y": 10,
+       "z": 8
+      },
+      "levelMm": 1375,
       "inflowLitersPerTick": 5,
       "falls": [
        {
         "at": {
-         "x": 10,
-         "y": 3,
-         "z": 10
+         "x": 6,
+         "y": 10,
+         "z": 8
         },
         "to": "wb_pool"
        },
        {
         "at": {
-         "x": 2,
-         "y": 3,
-         "z": 10
+         "x": 3,
+         "y": 10,
+         "z": 8
         },
         "to": "wb_pool"
        },
        {
         "at": {
-         "x": 10,
-         "y": 3,
-         "z": 10
+         "x": 6,
+         "y": 10,
+         "z": 8
         },
         "to": "wb_sea"
        }
@@ -23796,12 +28469,12 @@
     ],
     "props": [],
     "scatterSeed": 12345,
-    "fingerprint": "4cc9e3ffb166e660"
+    "fingerprint": "b0afa265fc02c142"
    },
    "rulesVolume": {
     "origin": {
      "x": -8,
-     "y": -8,
+     "y": -4,
      "z": -8
     },
     "blockMeters": 0.5,
@@ -23811,12 +28484,7 @@
      "z": 32
     },
     "chunkSize": 16
-   },
-   "rulesMaterials": [
-    "air",
-    "bedrock",
-    "stone"
-   ]
+   }
   },
   {
    "name": "falls equal cell, descending target",
@@ -23824,11 +28492,11 @@
    "world": {
     "format": 1,
     "worldId": "wld_vectors",
-    "eventCursor": 42,
+    "eventCursor": 3,
     "volume": {
      "origin": {
       "x": -8,
-      "y": -8,
+      "y": -4,
       "z": -8
      },
      "blockMeters": 0.5,
@@ -23842,13 +28510,49 @@
     "materials": [
      "air",
      "bedrock",
-     "stone"
+     "water",
+     "grass",
+     "meadow_grass",
+     "forest_floor",
+     "autumn_floor",
+     "glade_moss",
+     "marsh",
+     "dirt",
+     "sand",
+     "dune_sand",
+     "clay",
+     "stone",
+     "rock",
+     "ore",
+     "path",
+     "tilled_soil",
+     "pond_bed",
+     "plank",
+     "log",
+     "cobble",
+     "cut_stone",
+     "brick",
+     "clay_tile",
+     "thatch"
     ],
-    "chunks": [],
+    "chunks": [
+     {
+      "i": 0,
+      "revision": 3,
+      "fingerprint": "305b5e9ecd25691e",
+      "data": "AQAAAQ0ABwMKAAkADQAHAAoACQANAAcACgAJAA0ABwAKAAkADQAHAAoACQANAAcACgAJAA0ABwAKAAkADQAHAAoACQANAAcACgAJAA0AdwAKAAkADQAHAAoACQANAAcACgAJAA0ABwAKAAkADQAHAAoACQANAAcACgAJAA0ABwAKAAkADQAHAAoACQANAAcACgAJAA0AAwAJAAEADQACAAkAAQANAAwACQAEAA0AYAACAAkADQAHAAIACQANAAcAAgAJAA0ABwACAAkADQAHAAIACQANAAcAAgAJAA0ABwACAAkADQAHAAIACQANAAcAAgAJAA0AAwASAAEADQACABIAAQANAAwAEgAEAA0AYAACAAkADQAHAAIACQANAAcAAgAJAA0ABwACAAkADQAHAAIACQANAAcAAgAJAA0ABwACAAkADQAHAAIACQANAAcAAgAJAA0AAwACAAEADQACAAIAAQANAAwAAgAEAA0AYAACAAkADQAHAAIACQANAAcAAgAJAA0ABwACAAkADQAHAAIACQANAAcAAgAJAA0ABwACAAkADQAHAAIACQANAAMACQAEAAIACQANAAMAAAABAA0AAgAAAAEADQAMAAAABAANAGAAAAAJAA0ABwAAAAkADQAHAAAACQANAAcAAAAJAA0ABwAAAAkADQAHAAAACQANAAcAAAAJAA0ABwAAAAkADQADAAcABAAAAAkADQADAAAAAQANAAIAAAABAA0ADAAAAAQADQBZAAkABwAAAAkACQAHAAAACQAJAAcAAAAJAAkABwAAAAkACQAHAAAACQAJAAcAAAAJAAkABwAAAAkACQAHAAAACQAJAAMAAgAEAAAACQAJAAMAAAABAAkAAgAAAAEACQAMAAAABAAJAFkAAwAHAAAACQADAAcAAAAJAAMABwAAAAkAAwAHAAAACQADAAcAAAAJAAMABwAAAAkAAwAHAAAACQADAAcAAAAJAAMAAwAAAA0AAwADAAAAAQADAAIAAAABAAMADAAAAAQAAwBZAAAAAAQ=",
+      "wet": "AAAHBQEACQAAAAcAAQAJAAAABwABAAkAAAAHAAEACQAAAAcAAQAJAAAABwABAAkAAAAHAAEACQAAAAcAAQAJAAAABwABAAkAAAADAQEAAQAAAAIAAQABAAAADAABAAQAAADfAQEAAQAAAPwAAQAEAAAA7AABAAQAAAALAAEAAQAAABEAAQACAAAAagU="
+     }
+    ],
     "water": [
      {
       "id": "wb_pool",
       "kind": "pool",
+      "anchor": {
+       "x": 3,
+       "y": 7,
+       "z": 9
+      },
       "levelMm": 0,
       "volumeLiters": 0,
       "falls": []
@@ -23856,36 +28560,46 @@
      {
       "id": "wb_sea",
       "kind": "sea",
+      "anchor": {
+       "x": 7,
+       "y": 6,
+       "z": 0
+      },
       "levelMm": 375,
       "falls": []
      },
      {
       "id": "wb_spring",
       "kind": "spring",
-      "levelMm": 250,
+      "anchor": {
+       "x": 3,
+       "y": 10,
+       "z": 8
+      },
+      "levelMm": 1375,
       "inflowLitersPerTick": 5,
       "falls": [
        {
         "at": {
-         "x": 2,
-         "y": 3,
-         "z": 10
+         "x": 3,
+         "y": 10,
+         "z": 8
         },
         "to": "wb_pool"
        },
        {
         "at": {
-         "x": 10,
-         "y": 3,
-         "z": 10
+         "x": 6,
+         "y": 10,
+         "z": 8
         },
         "to": "wb_sea"
        },
        {
         "at": {
-         "x": 10,
-         "y": 3,
-         "z": 10
+         "x": 6,
+         "y": 10,
+         "z": 8
         },
         "to": "wb_pool"
        }
@@ -23894,12 +28608,12 @@
     ],
     "props": [],
     "scatterSeed": 12345,
-    "fingerprint": "4cc9e3ffb166e660"
+    "fingerprint": "b0afa265fc02c142"
    },
    "rulesVolume": {
     "origin": {
      "x": -8,
-     "y": -8,
+     "y": -4,
      "z": -8
     },
     "blockMeters": 0.5,
@@ -23909,12 +28623,7 @@
      "z": 32
     },
     "chunkSize": 16
-   },
-   "rulesMaterials": [
-    "air",
-    "bedrock",
-    "stone"
-   ]
+   }
   },
   {
    "name": "duplicate fall",
@@ -23922,11 +28631,11 @@
    "world": {
     "format": 1,
     "worldId": "wld_vectors",
-    "eventCursor": 42,
+    "eventCursor": 3,
     "volume": {
      "origin": {
       "x": -8,
-      "y": -8,
+      "y": -4,
       "z": -8
      },
      "blockMeters": 0.5,
@@ -23940,13 +28649,49 @@
     "materials": [
      "air",
      "bedrock",
-     "stone"
+     "water",
+     "grass",
+     "meadow_grass",
+     "forest_floor",
+     "autumn_floor",
+     "glade_moss",
+     "marsh",
+     "dirt",
+     "sand",
+     "dune_sand",
+     "clay",
+     "stone",
+     "rock",
+     "ore",
+     "path",
+     "tilled_soil",
+     "pond_bed",
+     "plank",
+     "log",
+     "cobble",
+     "cut_stone",
+     "brick",
+     "clay_tile",
+     "thatch"
     ],
-    "chunks": [],
+    "chunks": [
+     {
+      "i": 0,
+      "revision": 3,
+      "fingerprint": "305b5e9ecd25691e",
+      "data": "AQAAAQ0ABwMKAAkADQAHAAoACQANAAcACgAJAA0ABwAKAAkADQAHAAoACQANAAcACgAJAA0ABwAKAAkADQAHAAoACQANAAcACgAJAA0AdwAKAAkADQAHAAoACQANAAcACgAJAA0ABwAKAAkADQAHAAoACQANAAcACgAJAA0ABwAKAAkADQAHAAoACQANAAcACgAJAA0AAwAJAAEADQACAAkAAQANAAwACQAEAA0AYAACAAkADQAHAAIACQANAAcAAgAJAA0ABwACAAkADQAHAAIACQANAAcAAgAJAA0ABwACAAkADQAHAAIACQANAAcAAgAJAA0AAwASAAEADQACABIAAQANAAwAEgAEAA0AYAACAAkADQAHAAIACQANAAcAAgAJAA0ABwACAAkADQAHAAIACQANAAcAAgAJAA0ABwACAAkADQAHAAIACQANAAcAAgAJAA0AAwACAAEADQACAAIAAQANAAwAAgAEAA0AYAACAAkADQAHAAIACQANAAcAAgAJAA0ABwACAAkADQAHAAIACQANAAcAAgAJAA0ABwACAAkADQAHAAIACQANAAMACQAEAAIACQANAAMAAAABAA0AAgAAAAEADQAMAAAABAANAGAAAAAJAA0ABwAAAAkADQAHAAAACQANAAcAAAAJAA0ABwAAAAkADQAHAAAACQANAAcAAAAJAA0ABwAAAAkADQADAAcABAAAAAkADQADAAAAAQANAAIAAAABAA0ADAAAAAQADQBZAAkABwAAAAkACQAHAAAACQAJAAcAAAAJAAkABwAAAAkACQAHAAAACQAJAAcAAAAJAAkABwAAAAkACQAHAAAACQAJAAMAAgAEAAAACQAJAAMAAAABAAkAAgAAAAEACQAMAAAABAAJAFkAAwAHAAAACQADAAcAAAAJAAMABwAAAAkAAwAHAAAACQADAAcAAAAJAAMABwAAAAkAAwAHAAAACQADAAcAAAAJAAMAAwAAAA0AAwADAAAAAQADAAIAAAABAAMADAAAAAQAAwBZAAAAAAQ=",
+      "wet": "AAAHBQEACQAAAAcAAQAJAAAABwABAAkAAAAHAAEACQAAAAcAAQAJAAAABwABAAkAAAAHAAEACQAAAAcAAQAJAAAABwABAAkAAAADAQEAAQAAAAIAAQABAAAADAABAAQAAADfAQEAAQAAAPwAAQAEAAAA7AABAAQAAAALAAEAAQAAABEAAQACAAAAagU="
+     }
+    ],
     "water": [
      {
       "id": "wb_pool",
       "kind": "pool",
+      "anchor": {
+       "x": 3,
+       "y": 7,
+       "z": 9
+      },
       "levelMm": 0,
       "volumeLiters": 0,
       "falls": []
@@ -23954,36 +28699,46 @@
      {
       "id": "wb_sea",
       "kind": "sea",
+      "anchor": {
+       "x": 7,
+       "y": 6,
+       "z": 0
+      },
       "levelMm": 375,
       "falls": []
      },
      {
       "id": "wb_spring",
       "kind": "spring",
-      "levelMm": 250,
+      "anchor": {
+       "x": 3,
+       "y": 10,
+       "z": 8
+      },
+      "levelMm": 1375,
       "inflowLitersPerTick": 5,
       "falls": [
        {
         "at": {
-         "x": 2,
-         "y": 3,
-         "z": 10
+         "x": 3,
+         "y": 10,
+         "z": 8
         },
         "to": "wb_pool"
        },
        {
         "at": {
-         "x": 2,
-         "y": 3,
-         "z": 10
+         "x": 3,
+         "y": 10,
+         "z": 8
         },
         "to": "wb_pool"
        },
        {
         "at": {
-         "x": 10,
-         "y": 3,
-         "z": 10
+         "x": 6,
+         "y": 10,
+         "z": 8
         },
         "to": "wb_sea"
        }
@@ -23992,12 +28747,12 @@
     ],
     "props": [],
     "scatterSeed": 12345,
-    "fingerprint": "4cc9e3ffb166e660"
+    "fingerprint": "b0afa265fc02c142"
    },
    "rulesVolume": {
     "origin": {
      "x": -8,
-     "y": -8,
+     "y": -4,
      "z": -8
     },
     "blockMeters": 0.5,
@@ -24007,16 +28762,233 @@
      "z": 32
     },
     "chunkSize": 16
-   },
-   "rulesMaterials": [
-    "air",
-    "bedrock",
-    "stone"
-   ]
+   }
+  }
+ ],
+ "rejectedFingerprints": [
+  {
+   "name": "size not a multiple of chunkSize",
+   "want": "volume size 40x16x32 is not a positive multiple of chunkSize 16",
+   "world": {
+    "format": 1,
+    "worldId": "wld_vectors",
+    "eventCursor": 42,
+    "volume": {
+     "origin": {
+      "x": -8,
+      "y": -8,
+      "z": -8
+     },
+     "blockMeters": 0.5,
+     "size": {
+      "x": 40,
+      "y": 16,
+      "z": 32
+     },
+     "chunkSize": 16
+    },
+    "materials": [
+     "air",
+     "bedrock",
+     "water",
+     "grass",
+     "meadow_grass",
+     "forest_floor",
+     "autumn_floor",
+     "glade_moss",
+     "marsh",
+     "dirt",
+     "sand",
+     "dune_sand",
+     "clay",
+     "stone",
+     "rock",
+     "ore",
+     "path",
+     "tilled_soil",
+     "pond_bed",
+     "plank",
+     "log",
+     "cobble",
+     "cut_stone",
+     "brick",
+     "clay_tile",
+     "thatch"
+    ],
+    "chunks": [
+     {
+      "i": 0,
+      "revision": 0,
+      "fingerprint": "4965633b12cca60e",
+      "data": "AQAAAQ0AAAEKAAACAgAAAgAAAAo=",
+      "wet": "AAAAAwEAAAEAAAAM"
+     },
+     {
+      "i": 2,
+      "revision": 7,
+      "fingerprint": "8033a9ad4f533ccd",
+      "data": "AQAAAQ0ABQUJAAEADQAOAAkABAANAAwACQAEAA0ADAAJAAQADQAMAAkABAANALgACQAFABIAAQAJAA4AEgAEAAkADAASAAQACQAMABIABAAJAAwAEgAEAAkAuAADAAUAAgABAAMADgACAAQAAwAMAAIABAADAAwAAgAEAAMADAACAAQAAwC4AAAAAAc=",
+      "wet": "AAAFBwEAAQAAAA4AAQAEAAAADAABAAQAAAAMAAEABAAAAAwAAQAEAAAAvAABAAEAAAABAAEAAgAAAAsAAQABAAAABAABAAEAAAAKAAEAAQAAAAQAAQABAAAACgABAAEAAAAEAAEAAQAAAAoAAQABAAAABAABAAEAAAALAAEABAAAAKgH"
+     },
+     {
+      "i": 3,
+      "revision": 1,
+      "fingerprint": "09386faeaabe7507",
+      "data": "AQAAAQ0AAAYJAAABAwAAAQAAAAc="
+     }
+    ],
+    "water": [
+     {
+      "id": "wb_pool",
+      "kind": "pool",
+      "anchor": {
+       "x": 5,
+       "y": 8,
+       "z": 16
+      },
+      "levelMm": -3625,
+      "volumeLiters": 1594,
+      "falls": [
+       {
+        "at": {
+         "x": 5,
+         "y": 8,
+         "z": 16
+        },
+        "to": "wb_sea"
+       }
+      ]
+     },
+     {
+      "id": "wb_sea",
+      "kind": "sea",
+      "anchor": {
+       "x": 0,
+       "y": 4,
+       "z": 0
+      },
+      "levelMm": -5125,
+      "falls": []
+     }
+    ],
+    "props": [],
+    "scatterSeed": 12345,
+    "fingerprint": "851e4a9277946269"
+   }
   },
   {
-   "name": "volume size differs from the rules",
-   "want": "does not match the rules' volume",
+   "name": "size zero (schema-invalid)",
+   "want": "volume size 32x0x32 is not a positive multiple of chunkSize 16",
+   "world": {
+    "format": 1,
+    "worldId": "wld_vectors",
+    "eventCursor": 42,
+    "volume": {
+     "origin": {
+      "x": -8,
+      "y": -8,
+      "z": -8
+     },
+     "blockMeters": 0.5,
+     "size": {
+      "x": 32,
+      "y": 0,
+      "z": 32
+     },
+     "chunkSize": 16
+    },
+    "materials": [
+     "air",
+     "bedrock",
+     "water",
+     "grass",
+     "meadow_grass",
+     "forest_floor",
+     "autumn_floor",
+     "glade_moss",
+     "marsh",
+     "dirt",
+     "sand",
+     "dune_sand",
+     "clay",
+     "stone",
+     "rock",
+     "ore",
+     "path",
+     "tilled_soil",
+     "pond_bed",
+     "plank",
+     "log",
+     "cobble",
+     "cut_stone",
+     "brick",
+     "clay_tile",
+     "thatch"
+    ],
+    "chunks": [
+     {
+      "i": 0,
+      "revision": 0,
+      "fingerprint": "4965633b12cca60e",
+      "data": "AQAAAQ0AAAEKAAACAgAAAgAAAAo=",
+      "wet": "AAAAAwEAAAEAAAAM"
+     },
+     {
+      "i": 2,
+      "revision": 7,
+      "fingerprint": "8033a9ad4f533ccd",
+      "data": "AQAAAQ0ABQUJAAEADQAOAAkABAANAAwACQAEAA0ADAAJAAQADQAMAAkABAANALgACQAFABIAAQAJAA4AEgAEAAkADAASAAQACQAMABIABAAJAAwAEgAEAAkAuAADAAUAAgABAAMADgACAAQAAwAMAAIABAADAAwAAgAEAAMADAACAAQAAwC4AAAAAAc=",
+      "wet": "AAAFBwEAAQAAAA4AAQAEAAAADAABAAQAAAAMAAEABAAAAAwAAQAEAAAAvAABAAEAAAABAAEAAgAAAAsAAQABAAAABAABAAEAAAAKAAEAAQAAAAQAAQABAAAACgABAAEAAAAEAAEAAQAAAAoAAQABAAAABAABAAEAAAALAAEABAAAAKgH"
+     },
+     {
+      "i": 3,
+      "revision": 1,
+      "fingerprint": "09386faeaabe7507",
+      "data": "AQAAAQ0AAAYJAAABAwAAAQAAAAc="
+     }
+    ],
+    "water": [
+     {
+      "id": "wb_pool",
+      "kind": "pool",
+      "anchor": {
+       "x": 5,
+       "y": 8,
+       "z": 16
+      },
+      "levelMm": -3625,
+      "volumeLiters": 1594,
+      "falls": [
+       {
+        "at": {
+         "x": 5,
+         "y": 8,
+         "z": 16
+        },
+        "to": "wb_sea"
+       }
+      ]
+     },
+     {
+      "id": "wb_sea",
+      "kind": "sea",
+      "anchor": {
+       "x": 0,
+       "y": 4,
+       "z": 0
+      },
+      "levelMm": -5125,
+      "falls": []
+     }
+    ],
+    "props": [],
+    "scatterSeed": 12345,
+    "fingerprint": "851e4a9277946269"
+   }
+  },
+  {
+   "name": "chunkSize 48 (schema-invalid)",
+   "want": "volume chunkSize is 48, the codec fixes it at 16",
    "world": {
     "format": 1,
     "worldId": "wld_vectors",
@@ -24033,46 +29005,75 @@
       "y": 16,
       "z": 32
      },
-     "chunkSize": 16
+     "chunkSize": 48
     },
     "materials": [
      "air",
      "bedrock",
-     "stone"
+     "water",
+     "grass",
+     "meadow_grass",
+     "forest_floor",
+     "autumn_floor",
+     "glade_moss",
+     "marsh",
+     "dirt",
+     "sand",
+     "dune_sand",
+     "clay",
+     "stone",
+     "rock",
+     "ore",
+     "path",
+     "tilled_soil",
+     "pond_bed",
+     "plank",
+     "log",
+     "cobble",
+     "cut_stone",
+     "brick",
+     "clay_tile",
+     "thatch"
     ],
     "chunks": [
      {
       "i": 0,
       "revision": 0,
-      "fingerprint": "ea4be03cef7f8b82",
-      "data": "AQAAAQIAAAMAAAAM",
-      "wet": "AQABAAAABgABAAIAAAD2DwEAAQA="
+      "fingerprint": "4965633b12cca60e",
+      "data": "AQAAAQ0AAAEKAAACAgAAAgAAAAo=",
+      "wet": "AAAAAwEAAAEAAAAM"
      },
      {
       "i": 2,
       "revision": 7,
-      "fingerprint": "8bfc12a36dd509c5",
-      "data": "AQD/DwIAAQA="
+      "fingerprint": "8033a9ad4f533ccd",
+      "data": "AQAAAQ0ABQUJAAEADQAOAAkABAANAAwACQAEAA0ADAAJAAQADQAMAAkABAANALgACQAFABIAAQAJAA4AEgAEAAkADAASAAQACQAMABIABAAJAAwAEgAEAAkAuAADAAUAAgABAAMADgACAAQAAwAMAAIABAADAAwAAgAEAAMADAACAAQAAwC4AAAAAAc=",
+      "wet": "AAAFBwEAAQAAAA4AAQAEAAAADAABAAQAAAAMAAEABAAAAAwAAQAEAAAAvAABAAEAAAABAAEAAgAAAAsAAQABAAAABAABAAEAAAAKAAEAAQAAAAQAAQABAAAACgABAAEAAAAEAAEAAQAAAAoAAQABAAAABAABAAEAAAALAAEABAAAAKgH"
      },
      {
       "i": 3,
       "revision": 1,
-      "fingerprint": "b3346383411636b2",
-      "data": "AgAAEA=="
+      "fingerprint": "09386faeaabe7507",
+      "data": "AQAAAQ0AAAYJAAABAwAAAQAAAAc="
      }
     ],
     "water": [
      {
       "id": "wb_pool",
       "kind": "pool",
-      "levelMm": -1500,
-      "volumeLiters": 1000,
+      "anchor": {
+       "x": 5,
+       "y": 8,
+       "z": 16
+      },
+      "levelMm": -3625,
+      "volumeLiters": 1594,
       "falls": [
        {
         "at": {
-         "x": 10,
-         "y": 3,
-         "z": 10
+         "x": 5,
+         "y": 8,
+         "z": 16
         },
         "to": "wb_sea"
        }
@@ -24081,37 +29082,23 @@
      {
       "id": "wb_sea",
       "kind": "sea",
-      "levelMm": 375,
+      "anchor": {
+       "x": 0,
+       "y": 4,
+       "z": 0
+      },
+      "levelMm": -5125,
       "falls": []
      }
     ],
     "props": [],
     "scatterSeed": 12345,
-    "fingerprint": "f7fa3be0b3c9b648"
-   },
-   "rulesVolume": {
-    "origin": {
-     "x": -8,
-     "y": -8,
-     "z": -8
-    },
-    "blockMeters": 0.5,
-    "size": {
-     "x": 32,
-     "y": 32,
-     "z": 32
-    },
-    "chunkSize": 16
-   },
-   "rulesMaterials": [
-    "air",
-    "bedrock",
-    "stone"
-   ]
+    "fingerprint": "851e4a9277946269"
+   }
   },
   {
-   "name": "volume origin differs from the rules",
-   "want": "does not match the rules' volume",
+   "name": "chunkSize 0 (schema-invalid)",
+   "want": "volume chunkSize is 0, the codec fixes it at 16",
    "world": {
     "format": 1,
     "worldId": "wld_vectors",
@@ -24128,46 +29115,75 @@
       "y": 16,
       "z": 32
      },
-     "chunkSize": 16
+     "chunkSize": 0
     },
     "materials": [
      "air",
      "bedrock",
-     "stone"
+     "water",
+     "grass",
+     "meadow_grass",
+     "forest_floor",
+     "autumn_floor",
+     "glade_moss",
+     "marsh",
+     "dirt",
+     "sand",
+     "dune_sand",
+     "clay",
+     "stone",
+     "rock",
+     "ore",
+     "path",
+     "tilled_soil",
+     "pond_bed",
+     "plank",
+     "log",
+     "cobble",
+     "cut_stone",
+     "brick",
+     "clay_tile",
+     "thatch"
     ],
     "chunks": [
      {
       "i": 0,
       "revision": 0,
-      "fingerprint": "ea4be03cef7f8b82",
-      "data": "AQAAAQIAAAMAAAAM",
-      "wet": "AQABAAAABgABAAIAAAD2DwEAAQA="
+      "fingerprint": "4965633b12cca60e",
+      "data": "AQAAAQ0AAAEKAAACAgAAAgAAAAo=",
+      "wet": "AAAAAwEAAAEAAAAM"
      },
      {
       "i": 2,
       "revision": 7,
-      "fingerprint": "8bfc12a36dd509c5",
-      "data": "AQD/DwIAAQA="
+      "fingerprint": "8033a9ad4f533ccd",
+      "data": "AQAAAQ0ABQUJAAEADQAOAAkABAANAAwACQAEAA0ADAAJAAQADQAMAAkABAANALgACQAFABIAAQAJAA4AEgAEAAkADAASAAQACQAMABIABAAJAAwAEgAEAAkAuAADAAUAAgABAAMADgACAAQAAwAMAAIABAADAAwAAgAEAAMADAACAAQAAwC4AAAAAAc=",
+      "wet": "AAAFBwEAAQAAAA4AAQAEAAAADAABAAQAAAAMAAEABAAAAAwAAQAEAAAAvAABAAEAAAABAAEAAgAAAAsAAQABAAAABAABAAEAAAAKAAEAAQAAAAQAAQABAAAACgABAAEAAAAEAAEAAQAAAAoAAQABAAAABAABAAEAAAALAAEABAAAAKgH"
      },
      {
       "i": 3,
       "revision": 1,
-      "fingerprint": "b3346383411636b2",
-      "data": "AgAAEA=="
+      "fingerprint": "09386faeaabe7507",
+      "data": "AQAAAQ0AAAYJAAABAwAAAQAAAAc="
      }
     ],
     "water": [
      {
       "id": "wb_pool",
       "kind": "pool",
-      "levelMm": -1500,
-      "volumeLiters": 1000,
+      "anchor": {
+       "x": 5,
+       "y": 8,
+       "z": 16
+      },
+      "levelMm": -3625,
+      "volumeLiters": 1594,
       "falls": [
        {
         "at": {
-         "x": 10,
-         "y": 3,
-         "z": 10
+         "x": 5,
+         "y": 8,
+         "z": 16
         },
         "to": "wb_sea"
        }
@@ -24176,317 +29192,19 @@
      {
       "id": "wb_sea",
       "kind": "sea",
-      "levelMm": 375,
+      "anchor": {
+       "x": 0,
+       "y": 4,
+       "z": 0
+      },
+      "levelMm": -5125,
       "falls": []
      }
     ],
     "props": [],
     "scatterSeed": 12345,
-    "fingerprint": "f7fa3be0b3c9b648"
-   },
-   "rulesVolume": {
-    "origin": {
-     "x": 0,
-     "y": -8,
-     "z": -8
-    },
-    "blockMeters": 0.5,
-    "size": {
-     "x": 32,
-     "y": 16,
-     "z": 32
-    },
-    "chunkSize": 16
-   },
-   "rulesMaterials": [
-    "air",
-    "bedrock",
-    "stone"
-   ]
-  },
-  {
-   "name": "materials differ in a slug",
-   "want": "materials[2] is \"stone\", the rules say \"granite\"",
-   "world": {
-    "format": 1,
-    "worldId": "wld_vectors",
-    "eventCursor": 42,
-    "volume": {
-     "origin": {
-      "x": -8,
-      "y": -8,
-      "z": -8
-     },
-     "blockMeters": 0.5,
-     "size": {
-      "x": 32,
-      "y": 16,
-      "z": 32
-     },
-     "chunkSize": 16
-    },
-    "materials": [
-     "air",
-     "bedrock",
-     "stone"
-    ],
-    "chunks": [
-     {
-      "i": 0,
-      "revision": 0,
-      "fingerprint": "ea4be03cef7f8b82",
-      "data": "AQAAAQIAAAMAAAAM",
-      "wet": "AQABAAAABgABAAIAAAD2DwEAAQA="
-     },
-     {
-      "i": 2,
-      "revision": 7,
-      "fingerprint": "8bfc12a36dd509c5",
-      "data": "AQD/DwIAAQA="
-     },
-     {
-      "i": 3,
-      "revision": 1,
-      "fingerprint": "b3346383411636b2",
-      "data": "AgAAEA=="
-     }
-    ],
-    "water": [
-     {
-      "id": "wb_pool",
-      "kind": "pool",
-      "levelMm": -1500,
-      "volumeLiters": 1000,
-      "falls": [
-       {
-        "at": {
-         "x": 10,
-         "y": 3,
-         "z": 10
-        },
-        "to": "wb_sea"
-       }
-      ]
-     },
-     {
-      "id": "wb_sea",
-      "kind": "sea",
-      "levelMm": 375,
-      "falls": []
-     }
-    ],
-    "props": [],
-    "scatterSeed": 12345,
-    "fingerprint": "f7fa3be0b3c9b648"
-   },
-   "rulesVolume": {
-    "origin": {
-     "x": -8,
-     "y": -8,
-     "z": -8
-    },
-    "blockMeters": 0.5,
-    "size": {
-     "x": 32,
-     "y": 16,
-     "z": 32
-    },
-    "chunkSize": 16
-   },
-   "rulesMaterials": [
-    "air",
-    "bedrock",
-    "granite"
-   ]
-  },
-  {
-   "name": "materials differ in length",
-   "want": "materials has 3 entries, the rules have 2",
-   "world": {
-    "format": 1,
-    "worldId": "wld_vectors",
-    "eventCursor": 42,
-    "volume": {
-     "origin": {
-      "x": -8,
-      "y": -8,
-      "z": -8
-     },
-     "blockMeters": 0.5,
-     "size": {
-      "x": 32,
-      "y": 16,
-      "z": 32
-     },
-     "chunkSize": 16
-    },
-    "materials": [
-     "air",
-     "bedrock",
-     "stone"
-    ],
-    "chunks": [
-     {
-      "i": 0,
-      "revision": 0,
-      "fingerprint": "ea4be03cef7f8b82",
-      "data": "AQAAAQIAAAMAAAAM",
-      "wet": "AQABAAAABgABAAIAAAD2DwEAAQA="
-     },
-     {
-      "i": 2,
-      "revision": 7,
-      "fingerprint": "8bfc12a36dd509c5",
-      "data": "AQD/DwIAAQA="
-     },
-     {
-      "i": 3,
-      "revision": 1,
-      "fingerprint": "b3346383411636b2",
-      "data": "AgAAEA=="
-     }
-    ],
-    "water": [
-     {
-      "id": "wb_pool",
-      "kind": "pool",
-      "levelMm": -1500,
-      "volumeLiters": 1000,
-      "falls": [
-       {
-        "at": {
-         "x": 10,
-         "y": 3,
-         "z": 10
-        },
-        "to": "wb_sea"
-       }
-      ]
-     },
-     {
-      "id": "wb_sea",
-      "kind": "sea",
-      "levelMm": 375,
-      "falls": []
-     }
-    ],
-    "props": [],
-    "scatterSeed": 12345,
-    "fingerprint": "f7fa3be0b3c9b648"
-   },
-   "rulesVolume": {
-    "origin": {
-     "x": -8,
-     "y": -8,
-     "z": -8
-    },
-    "blockMeters": 0.5,
-    "size": {
-     "x": 32,
-     "y": 16,
-     "z": 32
-    },
-    "chunkSize": 16
-   },
-   "rulesMaterials": [
-    "air",
-    "bedrock"
-   ]
-  },
-  {
-   "name": "materials differ in order",
-   "want": "materials[1] is \"bedrock\", the rules say \"stone\"",
-   "world": {
-    "format": 1,
-    "worldId": "wld_vectors",
-    "eventCursor": 42,
-    "volume": {
-     "origin": {
-      "x": -8,
-      "y": -8,
-      "z": -8
-     },
-     "blockMeters": 0.5,
-     "size": {
-      "x": 32,
-      "y": 16,
-      "z": 32
-     },
-     "chunkSize": 16
-    },
-    "materials": [
-     "air",
-     "bedrock",
-     "stone"
-    ],
-    "chunks": [
-     {
-      "i": 0,
-      "revision": 0,
-      "fingerprint": "ea4be03cef7f8b82",
-      "data": "AQAAAQIAAAMAAAAM",
-      "wet": "AQABAAAABgABAAIAAAD2DwEAAQA="
-     },
-     {
-      "i": 2,
-      "revision": 7,
-      "fingerprint": "8bfc12a36dd509c5",
-      "data": "AQD/DwIAAQA="
-     },
-     {
-      "i": 3,
-      "revision": 1,
-      "fingerprint": "b3346383411636b2",
-      "data": "AgAAEA=="
-     }
-    ],
-    "water": [
-     {
-      "id": "wb_pool",
-      "kind": "pool",
-      "levelMm": -1500,
-      "volumeLiters": 1000,
-      "falls": [
-       {
-        "at": {
-         "x": 10,
-         "y": 3,
-         "z": 10
-        },
-        "to": "wb_sea"
-       }
-      ]
-     },
-     {
-      "id": "wb_sea",
-      "kind": "sea",
-      "levelMm": 375,
-      "falls": []
-     }
-    ],
-    "props": [],
-    "scatterSeed": 12345,
-    "fingerprint": "f7fa3be0b3c9b648"
-   },
-   "rulesVolume": {
-    "origin": {
-     "x": -8,
-     "y": -8,
-     "z": -8
-    },
-    "blockMeters": 0.5,
-    "size": {
-     "x": 32,
-     "y": 16,
-     "z": 32
-    },
-    "chunkSize": 16
-   },
-   "rulesMaterials": [
-    "air",
-    "stone",
-    "bedrock"
-   ]
+    "fingerprint": "851e4a9277946269"
+   }
   }
  ]
 }

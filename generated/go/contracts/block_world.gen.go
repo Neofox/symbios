@@ -45,6 +45,10 @@ type BlockChunk struct {
 // SchemaName returns the contract name used for validation.
 func (BlockChunk) SchemaName() string { return "BlockChunk" }
 
+// WaterBodyID: Identifier of a water body: wb_ then lowercase letters, digits
+// and underscores.
+type WaterBodyID string
+
 type WaterBodyKind string
 
 const (
@@ -65,12 +69,18 @@ func (v WaterBodyKind) Valid() bool {
 	return false
 }
 
-// WaterBody: A flat water surface at levelMm. volumeLiters is absent for an
-// infinite body. falls are in canonical order: by volume cell index of at,
-// then by UTF-8 bytes of to.
+// WaterBody: A flat water surface at levelMm over a region: the 6-connected
+// component of water cells that contains anchor (ADR 0012). A sea has neither
+// volumeLiters nor inflowLitersPerTick, a spring has inflowLitersPerTick only,
+// a pool has volumeLiters only. falls are in canonical order: by volume cell
+// index of at, then by UTF-8 bytes of to.
 type WaterBody struct {
-	ID   string        `json:"id"`
+	ID   WaterBodyID   `json:"id"`
 	Kind WaterBodyKind `json:"kind"`
+	// Anchor: The body's water cell with the smallest volume cell index x +
+	// sizeX*(z + sizeZ*y). Its region is the 6-connected component of water cells
+	// that contains it.
+	Anchor BlockPos `json:"anchor"`
 	// LevelMm: World y of the surface in millimetres.
 	LevelMm             int64       `json:"levelMm"`
 	VolumeLiters        *int64      `json:"volumeLiters,omitzero"`
@@ -81,10 +91,11 @@ type WaterBody struct {
 // SchemaName returns the contract name used for validation.
 func (WaterBody) SchemaName() string { return "WaterBody" }
 
-// WaterFall: A waterfall lip at block at, pouring into the body named by to.
+// WaterFall: A waterfall lip at block at, a cell of this body's region,
+// pouring into the body named by to, whose level is lower.
 type WaterFall struct {
-	At BlockPos `json:"at"`
-	To string   `json:"to"`
+	At BlockPos    `json:"at"`
+	To WaterBodyID `json:"to"`
 }
 
 // SchemaName returns the contract name used for validation.

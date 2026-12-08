@@ -333,16 +333,26 @@ export interface BlockChunk {
   wet?: string;
 }
 
+/** Identifier of a water body: wb_ then lowercase letters, digits and underscores. */
+export type WaterBodyId = string;
+
 export type WaterBodyKind = "sea" | "spring" | "pool";
 export const WaterBodyKindValues = ["sea", "spring", "pool"] as const satisfies readonly WaterBodyKind[];
 
 /**
- * A flat water surface at levelMm. volumeLiters is absent for an infinite body. falls are in
- * canonical order: by volume cell index of at, then by UTF-8 bytes of to.
+ * A flat water surface at levelMm over a region: the 6-connected component of water cells
+ * that contains anchor (ADR 0012). A sea has neither volumeLiters nor inflowLitersPerTick, a
+ * spring has inflowLitersPerTick only, a pool has volumeLiters only. falls are in canonical
+ * order: by volume cell index of at, then by UTF-8 bytes of to.
  */
 export interface WaterBody {
-  id: string;
+  id: WaterBodyId;
   kind: WaterBodyKind;
+  /**
+   * The body's water cell with the smallest volume cell index x + sizeX*(z + sizeZ*y). Its
+   * region is the 6-connected component of water cells that contains it.
+   */
+  anchor: BlockPos;
   /** World y of the surface in millimetres. */
   levelMm: number;
   volumeLiters?: number;
@@ -350,10 +360,13 @@ export interface WaterBody {
   falls: WaterFall[];
 }
 
-/** A waterfall lip at block at, pouring into the body named by to. */
+/**
+ * A waterfall lip at block at, a cell of this body's region, pouring into the body named by
+ * to, whose level is lower.
+ */
 export interface WaterFall {
   at: BlockPos;
-  to: string;
+  to: WaterBodyId;
 }
 
 /** Block coordinates inside the volume. */
@@ -1646,6 +1659,7 @@ export interface BlockVolumeSpec {
   origin: Vec3;
   blockMeters: number;
   size: BlockExtent;
+  /** Edge of a chunk in blocks. The block codec fixes it at 16 (ADR 0012). */
   chunkSize: number;
 }
 

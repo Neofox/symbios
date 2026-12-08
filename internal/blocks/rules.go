@@ -16,8 +16,10 @@ import (
 //     material has category air.
 //   - Slugs are unique.
 //   - Exactly one material is bedrock.
+//   - Exactly one material is fluid: its cells are the water cells of a world.
 //   - Only ground and building materials may be diggable or placeable.
 //   - A diggable material has digMillis and yields.
+//   - chunkSize is 16, the codec's chunk edge.
 //   - Every volume axis is divisible by chunkSize.
 func ValidateRules(r contracts.BlockRules) error {
 	if len(r.Materials) == 0 {
@@ -27,7 +29,7 @@ func ValidateRules(r contracts.BlockRules) error {
 		return fmt.Errorf("blocks: material 0 must be air (slug %q, category %q)", first.Slug, first.Category)
 	}
 	seen := make(map[contracts.BlockMaterialSlug]int, len(r.Materials))
-	bedrock := 0
+	bedrock, fluid := 0, 0
 	for i, m := range r.Materials {
 		if j, dup := seen[m.Slug]; dup {
 			return fmt.Errorf("blocks: material %d repeats slug %q of material %d", i, m.Slug, j)
@@ -40,6 +42,8 @@ func ValidateRules(r contracts.BlockRules) error {
 			}
 		case contracts.BlockCategoryBedrock:
 			bedrock++
+		case contracts.BlockCategoryFluid:
+			fluid++
 		}
 		editable := m.Category == contracts.BlockCategoryGround || m.Category == contracts.BlockCategoryBuilding
 		if m.Diggable && !editable {
@@ -58,9 +62,12 @@ func ValidateRules(r contracts.BlockRules) error {
 	if bedrock != 1 {
 		return fmt.Errorf("blocks: want exactly one bedrock material, have %d", bedrock)
 	}
+	if fluid != 1 {
+		return fmt.Errorf("blocks: want exactly one fluid material, have %d", fluid)
+	}
 	c := r.Volume.ChunkSize
-	if c < 1 {
-		return fmt.Errorf("blocks: chunkSize must be positive, have %d", c)
+	if c != ChunkSize {
+		return fmt.Errorf("blocks: chunkSize is %d, the codec fixes it at %d", c, ChunkSize)
 	}
 	s := r.Volume.Size
 	if s.X%c != 0 || s.Y%c != 0 || s.Z%c != 0 {

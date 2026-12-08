@@ -44,6 +44,7 @@ export const schemaLocations = {
   AssetDefinition: "https://symbios.invalid/contracts/v1/asset-manifest.schema.json#/$defs/AssetDefinition",
   BlockWorld: "https://symbios.invalid/contracts/v1/block-world.schema.json",
   BlockChunk: "https://symbios.invalid/contracts/v1/block-world.schema.json#/$defs/BlockChunk",
+  WaterBodyId: "https://symbios.invalid/contracts/v1/block-world.schema.json#/$defs/WaterBodyId",
   WaterBodyKind: "https://symbios.invalid/contracts/v1/block-world.schema.json#/$defs/WaterBodyKind",
   WaterBody: "https://symbios.invalid/contracts/v1/block-world.schema.json#/$defs/WaterBody",
   WaterFall: "https://symbios.invalid/contracts/v1/block-world.schema.json#/$defs/WaterFall",
@@ -273,6 +274,7 @@ export interface ContractTypes {
   AssetDefinition: T.AssetDefinition;
   BlockWorld: T.BlockWorld;
   BlockChunk: T.BlockChunk;
+  WaterBodyId: T.WaterBodyId;
   WaterBodyKind: T.WaterBodyKind;
   WaterBody: T.WaterBody;
   WaterFall: T.WaterFall;

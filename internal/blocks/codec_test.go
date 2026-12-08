@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"os"
+	"regexp"
 	"slices"
 	"strings"
 	"testing"
@@ -22,11 +23,12 @@ type chunkCase struct {
 }
 
 type worldCase struct {
-	Name             string          `json:"name"`
-	World            json.RawMessage `json:"world"`
-	ChunkFingerprint []string        `json:"chunkFingerprints"`
-	WorldFingerprint string          `json:"worldFingerprint"`
-	Omitted          []int           `json:"omitted"`
+	Name             string                    `json:"name"`
+	World            json.RawMessage           `json:"world"`
+	RulesVolume      contracts.BlockVolumeSpec `json:"rulesVolume"`
+	ChunkFingerprint []string                  `json:"chunkFingerprints"`
+	WorldFingerprint string                    `json:"worldFingerprint"`
+	Omitted          []int                     `json:"omitted"`
 }
 
 type rejectedRun struct {
@@ -43,11 +45,16 @@ type rejectedWet struct {
 }
 
 type rejectedWorld struct {
-	Name           string          `json:"name"`
-	Want           string          `json:"want"`
-	World          json.RawMessage `json:"world"`
-	RulesVolume    json.RawMessage `json:"rulesVolume"`
-	RulesMaterials []string        `json:"rulesMaterials"`
+	Name        string                    `json:"name"`
+	Want        string                    `json:"want"`
+	World       json.RawMessage           `json:"world"`
+	RulesVolume contracts.BlockVolumeSpec `json:"rulesVolume"`
+}
+
+type rejectedFingerprints struct {
+	Name  string          `json:"name"`
+	Want  string          `json:"want"`
+	World json.RawMessage `json:"world"`
 }
 
 type vectors struct {
@@ -58,9 +65,10 @@ type vectors struct {
 		ChunkFingerprints []string `json:"chunkFingerprints"`
 		WorldFingerprint  string   `json:"worldFingerprint"`
 	} `json:"tiny"`
-	RejectedRuns   []rejectedRun
-	RejectedWet    []rejectedWet
-	RejectedWorlds []rejectedWorld
+	RejectedRuns         []rejectedRun
+	RejectedWet          []rejectedWet
+	RejectedWorlds       []rejectedWorld
+	RejectedFingerprints []rejectedFingerprints
 }
 
 func loadVectors(t *testing.T) vectors {
@@ -94,18 +102,14 @@ func wetFromSet(set []int) []byte {
 	return b
 }
 
-// rulesFor builds rules whose volume and material slugs are the given ones.
-func rulesFor(volume contracts.BlockVolumeSpec, slugs []string) contracts.BlockRules {
-	r := contracts.BlockRules{Volume: volume}
-	for i, s := range slugs {
-		m := contracts.BlockMaterial{Slug: contracts.BlockMaterialSlug(s), Category: contracts.BlockCategoryGround}
-		switch {
-		case i == 0:
-			m.Category = contracts.BlockCategoryAir
-		case s == "bedrock":
-			m.Category = contracts.BlockCategoryBedrock
-		}
-		r.Materials = append(r.Materials, m)
+// rulesWith is the island's rules with the given volume: every world uses the
+// manifest's material table. The rules themselves must be valid.
+func rulesWith(t *testing.T, volume contracts.BlockVolumeSpec) contracts.BlockRules {
+	t.Helper()
+	r := islandRules(t)
+	r.Volume = volume
+	if err := ValidateRules(r); err != nil {
+		t.Fatalf("vector rules: %v", err)
 	}
 	return r
 }
@@ -163,7 +167,7 @@ func TestVectors(t *testing.T) {
 	for _, c := range v.WorldCases {
 		t.Run(c.Name, func(t *testing.T) {
 			w := decodeWorld(t, c.World)
-			if err := ValidateWorld(w, rulesFor(w.Volume, slugsOf(w))); err != nil {
+			if err := ValidateWorld(w, rulesWith(t, c.RulesVolume)); err != nil {
 				t.Fatal(err)
 			}
 			if err := VerifyFingerprints(w); err != nil {
@@ -190,14 +194,8 @@ func TestVectors(t *testing.T) {
 	}
 }
 
-func slugsOf(w contracts.BlockWorld) []string {
-	out := make([]string, len(w.Materials))
-	for i, m := range w.Materials {
-		out[i] = string(m)
-	}
-	return out
-}
-
+// tiny.json is a coherent small world on the island's material table: its
+// tests use the island rules with tiny's own volume.
 func TestTinyFixtureVerifies(t *testing.T) {
 	v := loadVectors(t)
 	data, err := os.ReadFile("../../contracts/v1/fixtures/valid/BlockWorld/tiny.json")
@@ -205,7 +203,7 @@ func TestTinyFixtureVerifies(t *testing.T) {
 		t.Fatal(err)
 	}
 	w := decodeWorld(t, data)
-	if err := ValidateWorld(w, rulesFor(w.Volume, slugsOf(w))); err != nil {
+	if err := ValidateWorld(w, rulesWith(t, w.Volume)); err != nil {
 		t.Fatal(err)
 	}
 	if err := VerifyFingerprints(w); err != nil {
@@ -214,24 +212,42 @@ func TestTinyFixtureVerifies(t *testing.T) {
 	if w.Fingerprint != v.Tiny.WorldFingerprint {
 		t.Fatalf("tiny world fingerprint %s, vectors say %s", w.Fingerprint, v.Tiny.WorldFingerprint)
 	}
+	if len(w.Chunks) != len(v.Tiny.ChunkFingerprints) {
+		t.Fatalf("tiny has %d chunks, vectors say %d", len(w.Chunks), len(v.Tiny.ChunkFingerprints))
+	}
+	wet := false
 	for i, c := range w.Chunks {
 		if c.Fingerprint != v.Tiny.ChunkFingerprints[i] {
 			t.Fatalf("tiny chunk %d fingerprint %s, vectors say %s", c.I, c.Fingerprint, v.Tiny.ChunkFingerprints[i])
 		}
+		if c.Revision != 0 {
+			t.Fatalf("tiny chunk %d has revision %d, a starting world has 0", c.I, c.Revision)
+		}
+		wet = wet || c.Wet != nil
+	}
+	kinds := map[contracts.WaterBodyKind]int{}
+	falls := 0
+	for _, b := range w.Water {
+		kinds[b.Kind]++
+		falls += len(b.Falls)
+	}
+	if w.EventCursor != 0 || !wet || falls == 0 || kinds[contracts.WaterBodyKindSea] != 1 || kinds[contracts.WaterBodyKindSpring] == 0 || kinds[contracts.WaterBodyKindPool] == 0 {
+		t.Fatalf("tiny is not a starting world with a sea, a spring, a pool, a fall and wet cells: cursor %d, kinds %v, falls %d, wet %v", w.EventCursor, kinds, falls, wet)
+	}
+}
+
+func mustContain(t *testing.T, err error, want string) {
+	t.Helper()
+	if err == nil {
+		t.Fatalf("accepted; want an error containing %q", want)
+	}
+	if !strings.Contains(err.Error(), want) {
+		t.Fatalf("error %q does not contain %q", err, want)
 	}
 }
 
 func TestRejectsNonCanonical(t *testing.T) {
 	v := loadVectors(t)
-	mustContain := func(t *testing.T, err error, want string) {
-		t.Helper()
-		if err == nil {
-			t.Fatalf("accepted; want an error containing %q", want)
-		}
-		if !strings.Contains(err.Error(), want) {
-			t.Fatalf("error %q does not contain %q", err, want)
-		}
-	}
 	for _, c := range v.RejectedRuns {
 		t.Run("runs/"+c.Name, func(t *testing.T) {
 			_, err := DecodeRuns(c.Data, c.Materials)
@@ -247,29 +263,44 @@ func TestRejectsNonCanonical(t *testing.T) {
 	for _, c := range v.RejectedWorlds {
 		t.Run("world/"+c.Name, func(t *testing.T) {
 			w := decodeWorld(t, c.World)
-			var vol contracts.BlockVolumeSpec
-			if err := json.Unmarshal(c.RulesVolume, &vol); err != nil {
+			mustContain(t, ValidateWorld(w, rulesWith(t, c.RulesVolume)), c.Want)
+		})
+	}
+	// Some of these volumes break the schema on purpose; VerifyFingerprints
+	// must refuse them on its own, so they are decoded without validation.
+	for _, c := range v.RejectedFingerprints {
+		t.Run("fingerprints/"+c.Name, func(t *testing.T) {
+			var w contracts.BlockWorld
+			if err := json.Unmarshal(c.World, &w); err != nil {
 				t.Fatal(err)
 			}
-			err := ValidateWorld(w, rulesFor(vol, c.RulesMaterials))
-			mustContain(t, err, c.Want)
+			mustContain(t, VerifyFingerprints(w), c.Want)
 		})
 	}
 }
 
-// Every rejected chunk error names the chunk; every body error names the body.
+// Every world error names its subject: a chunk index, a body id, or the rules
+// it disagrees with.
 func TestWorldErrorsNameTheirSubject(t *testing.T) {
 	v := loadVectors(t)
+	chunk := regexp.MustCompile(`chunk \d+`)
 	for _, c := range v.RejectedWorlds {
-		if !strings.HasPrefix(c.Name, "chunk with") {
+		err := ValidateWorld(decodeWorld(t, c.World), rulesWith(t, c.RulesVolume))
+		if err == nil {
+			t.Errorf("%s: accepted", c.Name)
 			continue
 		}
-		w := decodeWorld(t, c.World)
-		var vol contracts.BlockVolumeSpec
-		_ = json.Unmarshal(c.RulesVolume, &vol)
-		err := ValidateWorld(w, rulesFor(vol, c.RulesMaterials))
-		if err == nil || !strings.Contains(err.Error(), "chunk ") {
-			t.Errorf("%s: error %v does not name a chunk", c.Name, err)
+		switch msg := err.Error(); {
+		case chunk.MatchString(c.Want):
+			if !chunk.MatchString(msg) {
+				t.Errorf("%s: error %q does not name a chunk", c.Name, msg)
+			}
+		case strings.Contains(c.Want, `water body "`):
+			if !strings.Contains(msg, `water body "wb_`) {
+				t.Errorf("%s: error %q does not name a body", c.Name, msg)
+			}
+		case !strings.Contains(c.Want, "the rules"):
+			t.Errorf("%s: want %q names no chunk, body or rules", c.Name, c.Want)
 		}
 	}
 }
@@ -315,6 +346,11 @@ func TestVerifyFingerprintsNamesTheMismatch(t *testing.T) {
 	if err := VerifyFingerprints(bad); err == nil || !strings.Contains(err.Error(), "world") {
 		t.Fatalf("tampered body: error %v does not name the world", err)
 	}
+	bad.Water = slices.Clone(w.Water)
+	bad.Water[0].Anchor.Z++
+	if err := VerifyFingerprints(bad); err == nil || !strings.Contains(err.Error(), "world") {
+		t.Fatalf("tampered anchor: error %v does not name the world", err)
+	}
 }
 
 // The schema already refuses negative numbers, so the vectors cannot carry
@@ -322,7 +358,7 @@ func TestVerifyFingerprintsNamesTheMismatch(t *testing.T) {
 func TestRejectsNegativeIndices(t *testing.T) {
 	v := loadVectors(t)
 	w := decodeWorld(t, v.WorldCases[0].World)
-	rules := rulesFor(w.Volume, slugsOf(w))
+	rules := rulesWith(t, w.Volume)
 
 	bad := w
 	bad.Chunks = slices.Clone(w.Chunks)
@@ -335,18 +371,26 @@ func TestRejectsNegativeIndices(t *testing.T) {
 	bad.Water = slices.Clone(w.Water)
 	bad.Water[0].Falls = slices.Clone(w.Water[0].Falls)
 	bad.Water[0].Falls[0].At.Z = -1
-	if err := ValidateWorld(bad, rules); err == nil || !strings.Contains(err.Error(), "outside the volume") {
+	if err := ValidateWorld(bad, rules); err == nil || !strings.Contains(err.Error(), "fall 0 at (5,8,-1) is outside the volume") {
 		t.Fatalf("negative fall position: got %v", err)
+	}
+
+	bad = w
+	bad.Water = slices.Clone(w.Water)
+	bad.Water[0].Anchor.X = -1
+	if err := ValidateWorld(bad, rules); err == nil || !strings.Contains(err.Error(), "anchor (-1,8,16) is outside the volume") {
+		t.Fatalf("negative anchor: got %v", err)
 	}
 }
 
 func TestWorldFingerprintIgnoresBodyOrder(t *testing.T) {
 	v := loadVectors(t)
-	w := decodeWorld(t, v.WorldCases[1].World)
-	chunks := make([]string, len(v.WorldCases[1].ChunkFingerprint))
+	c := v.WorldCases[1]
+	w := decodeWorld(t, c.World)
+	chunks := slices.Clone(c.ChunkFingerprint)
 	want := WorldFingerprint(chunks, w.Water)
-	if want != v.WorldCases[1].WorldFingerprint {
-		t.Fatalf("sorted bodies: %s, want %s", want, v.WorldCases[1].WorldFingerprint)
+	if want != c.WorldFingerprint {
+		t.Fatalf("sorted bodies: %s, want %s", want, c.WorldFingerprint)
 	}
 	shuffled := slices.Clone(w.Water)
 	slices.Reverse(shuffled)
@@ -359,14 +403,15 @@ func TestWorldFingerprintIgnoresBodyOrder(t *testing.T) {
 	}
 }
 
-func TestVerifyFingerprintsGuardsChunkSize(t *testing.T) {
+// The schema bounds water at 256 bodies, so the vectors cannot carry more. The
+// region labels rely on the bound, so the codec checks it on its own.
+func TestRejectsMoreThan256Bodies(t *testing.T) {
 	v := loadVectors(t)
-	for _, size := range []int64{0, 48} {
-		w := decodeWorld(t, v.WorldCases[0].World)
-		w.Volume.ChunkSize = size
-		err := VerifyFingerprints(w)
-		if err == nil || !strings.Contains(err.Error(), "chunkSize") {
-			t.Fatalf("chunkSize %d: got %v", size, err)
-		}
+	w := decodeWorld(t, v.WorldCases[0].World)
+	for len(w.Water) <= maxBodies {
+		w.Water = append(w.Water, w.Water[0])
+	}
+	if err := ValidateWorld(w, rulesWith(t, w.Volume)); err == nil || !strings.Contains(err.Error(), "water has 257 bodies, more than 256") {
+		t.Fatalf("257 bodies: got %v", err)
 	}
 }

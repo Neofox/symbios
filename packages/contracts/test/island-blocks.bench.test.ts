@@ -37,7 +37,7 @@ describe("island block export", () => {
       }
     });
 
-    validateWorld(world, rules);
+    const validateMs = bestOf(() => validateWorld(world, rules));
     // verifyFingerprints throws unless the recomputed world fingerprint equals world.fingerprint.
     const verifyMs = bestOf(() => verifyFingerprints(world));
 
@@ -45,6 +45,7 @@ describe("island block export", () => {
     console.log(`island export chunks present: ${world.chunks.length}`);
     console.log(`ts ajv parse (best of 3): ${ajvMs.toFixed(1)} ms`);
     console.log(`ts decode all chunks (best of 3): ${decodeMs.toFixed(1)} ms`);
+    console.log(`ts validateWorld (best of 3): ${validateMs.toFixed(1)} ms`);
     console.log(`ts verifyFingerprints (best of 3): ${verifyMs.toFixed(1)} ms`);
     console.log(`world fingerprint: ${world.fingerprint}`);
 

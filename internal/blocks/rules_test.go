@@ -27,6 +27,7 @@ func TestIslandRulesAreValid(t *testing.T) {
 	}
 }
 
+// Each case breaks one invariant and nothing else, so its error is its own.
 func TestRulesRejectEachBrokenInvariant(t *testing.T) {
 	index := func(r contracts.BlockRules, slug string) int {
 		for i, m := range r.Materials {
@@ -37,6 +38,12 @@ func TestRulesRejectEachBrokenInvariant(t *testing.T) {
 		t.Fatalf("island has no %s material", slug)
 		return -1
 	}
+	// recategorize gives a material a new category and makes it neither
+	// diggable nor placeable, which every category allows.
+	recategorize := func(r *contracts.BlockRules, slug string, c contracts.BlockCategory) {
+		m := &r.Materials[index(*r, slug)]
+		m.Category, m.Diggable, m.Placeable = c, false, false
+	}
 	millis := contracts.DurationMillis(1000)
 	yields := contracts.Slug("block.dirt")
 	for _, tc := range []struct {
@@ -46,14 +53,12 @@ func TestRulesRejectEachBrokenInvariant(t *testing.T) {
 	}{
 		{"air not first", "material 0 must be air", func(r *contracts.BlockRules) { r.Materials[0], r.Materials[1] = r.Materials[1], r.Materials[0] }},
 		{"air slug on a non-air category", "material 0 must be air", func(r *contracts.BlockRules) { r.Materials[0].Category = contracts.BlockCategoryGround }},
-		{"second air category", "only index 0 may", func(r *contracts.BlockRules) { r.Materials[index(*r, "grass")].Category = contracts.BlockCategoryAir }},
+		{"second air category", "only index 0 may", func(r *contracts.BlockRules) { recategorize(r, "grass", contracts.BlockCategoryAir) }},
 		{"duplicate slug", "repeats slug", func(r *contracts.BlockRules) { r.Materials[index(*r, "dirt")].Slug = "grass" }},
-		{"two bedrocks", "exactly one bedrock", func(r *contracts.BlockRules) {
-			r.Materials[index(*r, "water")].Category = contracts.BlockCategoryBedrock
-		}},
-		{"no bedrock", "exactly one bedrock", func(r *contracts.BlockRules) {
-			r.Materials[index(*r, "bedrock")].Category = contracts.BlockCategoryFluid
-		}},
+		{"two bedrocks", "want exactly one bedrock material, have 2", func(r *contracts.BlockRules) { recategorize(r, "marsh", contracts.BlockCategoryBedrock) }},
+		{"no bedrock", "want exactly one bedrock material, have 0", func(r *contracts.BlockRules) { recategorize(r, "bedrock", contracts.BlockCategoryGround) }},
+		{"two fluids", "want exactly one fluid material, have 2", func(r *contracts.BlockRules) { recategorize(r, "marsh", contracts.BlockCategoryFluid) }},
+		{"no fluid", "want exactly one fluid material, have 0", func(r *contracts.BlockRules) { recategorize(r, "water", contracts.BlockCategoryGround) }},
 		{"diggable without digMillis", "has no digMillis", func(r *contracts.BlockRules) { r.Materials[index(*r, "dirt")].DigMillis = nil }},
 		{"diggable without yields", "has no yields", func(r *contracts.BlockRules) { r.Materials[index(*r, "dirt")].Yields = nil }},
 		{"fluid placeable", "cannot be placeable", func(r *contracts.BlockRules) { r.Materials[index(*r, "water")].Placeable = true }},
@@ -61,8 +66,9 @@ func TestRulesRejectEachBrokenInvariant(t *testing.T) {
 			m := &r.Materials[index(*r, "water")]
 			m.Diggable, m.DigMillis, m.Yields = true, &millis, &yields
 		}},
-		{"size not divisible by chunkSize", "not divisible by chunkSize", func(r *contracts.BlockRules) { r.Volume.Size.X = 500 }},
-		{"chunkSize zero", "chunkSize must be positive", func(r *contracts.BlockRules) { r.Volume.ChunkSize = 0 }},
+		{"chunkSize zero", "chunkSize is 0, the codec fixes it at 16", func(r *contracts.BlockRules) { r.Volume.ChunkSize = 0 }},
+		{"chunkSize 8, which divides the size", "chunkSize is 8, the codec fixes it at 16", func(r *contracts.BlockRules) { r.Volume.ChunkSize = 8 }},
+		{"size not divisible by chunkSize", "size 500x80x512 is not divisible by chunkSize 16", func(r *contracts.BlockRules) { r.Volume.Size.X = 500 }},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			r := islandRules(t)

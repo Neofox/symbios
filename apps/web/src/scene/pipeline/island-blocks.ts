@@ -68,6 +68,7 @@ const SUBSOIL: Record<Surface, { under: string; base: string }> = {
 };
 
 const NEIGHBOURS = [[-1, 0], [1, 0], [0, -1], [0, 1]] as const;
+const STEPS = [[-1, 0, 0], [1, 0, 0], [0, -1, 0], [0, 1, 0], [0, 0, -1], [0, 0, 1]] as const;
 
 // Byte-wise order of UTF-8, as ADR 0012 sorts ids.
 const utf8 = new TextEncoder();
@@ -92,6 +93,10 @@ interface Group {
   depthMm: number;
   /** Every fall found, with the volume cell index of `at`; sorted and deduplicated at the end. */
   falls: (WaterFall & { cell: number })[];
+  /** The smallest volume cell index x + X·(z + Z·y) of the group's water blocks. */
+  anchor: number;
+  /** The number of the group's water blocks. */
+  cells: number;
 }
 
 /** Converts the island terrain to its starting block world, at event cursor 0 and revision 0. */
@@ -258,7 +263,7 @@ export function convertIsland(t: TerrainData, rules: BlockRules): BlockWorld {
     const g = groups[root];
     const kind: WaterBody["kind"] = i === 0 ? "sea" : i === spring ? "spring" : "pool";
     if (!g) {
-      groups[root] = { id: b.id, kind, levelMm: b.levelMm, depthMm: 0, falls: [] };
+      groups[root] = { id: b.id, kind, levelMm: b.levelMm, depthMm: 0, falls: [], anchor: Infinity, cells: 0 };
       return;
     }
     if (g.kind !== "sea" && (kind === "sea" || compareBytes(b.id, g.id) < 0)) g.id = b.id;
@@ -274,6 +279,9 @@ export function convertIsland(t: TerrainData, rules: BlockRules): BlockWorld {
       if (a < 0) continue;
       const g = group(a);
       for (let y = top[col]! + 1; y <= waterTop[col]!; y++) g.depthMm += Math.min(g.levelMm, bottomMm(y + 1)) - bottomMm(y);
+      // The column's lowest water block; every body column holds at least one.
+      g.anchor = Math.min(g.anchor, x + X * (z + Z * (top[col]! + 1)));
+      g.cells += waterTop[col]! - top[col]!;
       for (const [dx, dz] of NEIGHBOURS) {
         const nx = x + dx, nz = z + dz;
         if (nx < 0 || nz < 0 || nx >= X || nz >= Z) continue;
@@ -288,8 +296,10 @@ export function convertIsland(t: TerrainData, rules: BlockRules): BlockWorld {
     }
   }
 
+  // A group without water (a terrain with no ground below the sea) is no body: spec section 6
+  // removes a body that drains to nothing.
   const water: WaterBody[] = groups
-    .filter((g) => g !== undefined)
+    .filter((g): g is Group => g !== undefined && g.cells > 0)
     .sort((a, b) => compareBytes(a.id, b.id))
     .map((g) => {
       // Canonical order (ADR 0012): by the volume cell index of `at`, then by `to` bytes, each
@@ -298,7 +308,8 @@ export function convertIsland(t: TerrainData, rules: BlockRules): BlockWorld {
         .sort((a, b) => a.cell - b.cell || compareBytes(a.to, b.to))
         .filter((f, i, all) => i === 0 || f.cell !== all[i - 1]!.cell || f.to !== all[i - 1]!.to);
       if (falls.length > MAX_FALLS) throw new Error(`island blocks: ${g.id} has ${falls.length} falls, more than ${MAX_FALLS}`);
-      const body: WaterBody = { id: g.id, kind: g.kind, levelMm: g.levelMm, falls: falls.map((f) => ({ at: f.at, to: f.to })) };
+      const anchor = { x: g.anchor % X, y: Math.floor(g.anchor / (X * Z)), z: Math.floor(g.anchor / X) % Z };
+      const body: WaterBody = { id: g.id, kind: g.kind, anchor, levelMm: g.levelMm, falls: falls.map((f) => ({ at: f.at, to: f.to })) };
       if (g.kind === "pool") body.volumeLiters = Math.round(g.depthMm / 4);
       if (g.kind === "spring") body.inflowLitersPerTick = SPRING_INFLOW_LITERS_PER_TICK;
       return body;
@@ -335,10 +346,8 @@ export function convertIsland(t: TerrainData, rules: BlockRules): BlockWorld {
           if (m === WATER && other === g) continue;
           const what = other ? `${other.id} (level ${other.levelMm} mm)` : "no body";
           if (m === WATER) {
-            const ok = other !== undefined && other.levelMm !== g.levelMm && (other.levelMm < g.levelMm
-              ? fallKeys.has(`${g.id} ${x},${lip},${z} ${other.id}`)
-              : fallKeys.has(`${other.id} ${nx},${waterTop[nx + X * nz]},${nz} ${g.id}`));
-            if (!ok) unrest(`${here} touches water ${nx},${y},${nz} of ${what} without a fall`);
+            // At any level: bodies whose water touches are one body (spec section 6).
+            unrest(`${here} touches water ${nx},${y},${nz} of ${what}`);
           } else if (!(other !== undefined && other.levelMm < g.levelMm && fallKeys.has(`${g.id} ${x},${lip},${z} ${other.id}`))) {
             unrest(`${here} touches air at ${nx},${y},${nz}, whose column holds ${what}, without a declared lip`);
           }
@@ -348,6 +357,44 @@ export function convertIsland(t: TerrainData, rules: BlockRules): BlockWorld {
   }
   if (restless.length > 0) {
     throw new Error(`island blocks: the world is not at rest at ${restless.length} cell(s):\n  ${restless.slice(0, 40).join("\n  ")}${restless.length > 40 ? "\n  ..." : ""}`);
+  }
+
+  // ---- regions: each body's water is the one 6-connected component of its anchor ----
+  // Water of different bodies never touches (refused above), so a fill from an anchor stays in its
+  // body. A body with water outside that component, such as an inland sea, is refused here.
+  const seen = new Uint32Array(Math.ceil((X * Y * Z) / 32));
+  const isSeen = (i: number) => (seen[i >>> 5]! & (1 << (i & 31))) !== 0;
+  const queue: number[] = [];
+  for (const g of groups) {
+    if (!g || g.cells === 0) continue;
+    queue.length = 0;
+    queue.push(g.anchor);
+    seen[g.anchor >>> 5]! |= 1 << (g.anchor & 31);
+    for (let head = 0; head < queue.length; head++) {
+      const p = queue[head]!;
+      const x = p % X, z = Math.floor(p / X) % Z, y = Math.floor(p / (X * Z));
+      for (const [dx, dy, dz] of STEPS) {
+        const nx = x + dx, ny = y + dy, nz = z + dz;
+        if (!inVolume(nx, ny, nz) || get(nx, ny, nz) !== WATER) continue;
+        const q = nx + X * (nz + Z * ny);
+        if (isSeen(q)) continue;
+        seen[q >>> 5]! |= 1 << (q & 31);
+        queue.push(q);
+      }
+    }
+    if (queue.length === g.cells) continue;
+    const ax = g.anchor % X, ay = Math.floor(g.anchor / (X * Z)), az = Math.floor(g.anchor / X) % Z;
+    for (let z = 0; z < Z; z++) {
+      for (let x = 0; x < X; x++) {
+        const col = x + X * z;
+        if (bodyOf[col]! < 0 || group(bodyOf[col]!) !== g) continue;
+        for (let y = top[col]! + 1; y <= waterTop[col]!; y++) {
+          if (isSeen(x + X * (z + Z * y))) continue;
+          const inland = g.kind === "sea" ? " (an inland sea)" : "";
+          throw new Error(`island blocks: ${g.id} water ${x},${y},${z} is not in its region, the water 6-connected to its anchor ${ax},${ay},${az}${inland}`);
+        }
+      }
+    }
   }
 
   // ---- wet: every wettable solid block 6-adjacent to water ----

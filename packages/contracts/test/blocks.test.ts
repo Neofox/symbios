@@ -34,20 +34,15 @@ function wetFromSet(set: number[]): Uint8Array {
   return b;
 }
 
-function rulesFor(volume: BlockVolumeSpec, slugs: string[]): BlockRules {
-  return {
-    volume,
-    materials: slugs.map((slug, i) => ({
-      slug,
-      category: i === 0 ? "air" : slug === "bedrock" ? "bedrock" : "ground",
-      diggable: false,
-      placeable: false,
-      wettable: false,
-    })),
-  };
-}
+const islandRules = (): BlockRules => structuredClone(parse("WorldManifest", islandManifest).blocks);
 
-const worldRules = (w: BlockWorld): BlockRules => rulesFor(w.volume, w.materials);
+/** The island's rules with the given volume: every world uses the manifest's material table. */
+function rulesWith(volume: BlockVolumeSpec): BlockRules {
+  const r = islandRules();
+  r.volume = structuredClone(volume);
+  validateRules(r);
+  return r;
+}
 
 describe("vectors", () => {
   it("airFingerprint matches", () => {
@@ -70,7 +65,7 @@ describe("vectors", () => {
   for (const c of vectors.worldCases) {
     it(`world: ${c.name}`, () => {
       const w = parse("BlockWorld", c.world);
-      validateWorld(w, worldRules(w));
+      validateWorld(w, rulesWith(c.rulesVolume));
       verifyFingerprints(w);
       const chunks: string[] = c.chunkFingerprints.map(() => "");
       for (const ch of w.chunks) chunks[ch.i] = ch.fingerprint;
@@ -81,12 +76,21 @@ describe("vectors", () => {
   }
 });
 
+// tiny.json is a coherent small world on the island's material table: its tests use the island
+// rules with tiny's own volume.
 it("tiny fixture verifies", () => {
   const w = parse("BlockWorld", tinyJson);
-  validateWorld(w, worldRules(w));
+  validateWorld(w, rulesWith(w.volume));
   verifyFingerprints(w);
   expect(w.fingerprint).toBe(vectors.tiny.worldFingerprint);
   expect(w.chunks.map((c) => c.fingerprint)).toEqual(vectors.tiny.chunkFingerprints);
+  expect(w.eventCursor).toBe(0);
+  expect(w.chunks.every((c) => c.revision === 0)).toBe(true);
+  expect(w.chunks.some((c) => c.wet !== undefined)).toBe(true);
+  expect(w.water.filter((b) => b.kind === "sea").length).toBe(1);
+  expect(w.water.some((b) => b.kind === "spring")).toBe(true);
+  expect(w.water.some((b) => b.kind === "pool")).toBe(true);
+  expect(w.water.some((b) => b.falls.length > 0)).toBe(true);
 });
 
 describe("rejects non-canonical input", () => {
@@ -103,14 +107,29 @@ describe("rejects non-canonical input", () => {
   for (const c of vectors.rejectedWorlds) {
     it(`world: ${c.name}`, () => {
       const w = parse("BlockWorld", c.world);
-      const rules = rulesFor(c.rulesVolume as BlockVolumeSpec, c.rulesMaterials);
-      expect(() => validateWorld(w, rules)).toThrow(c.want);
+      expect(() => validateWorld(w, rulesWith(c.rulesVolume))).toThrow(c.want);
     });
   }
-  it("chunk errors name the chunk", () => {
-    for (const c of vectors.rejectedWorlds.filter((x) => x.name.startsWith("chunk with"))) {
+  // Some of these volumes break the schema on purpose; verifyFingerprints must refuse them on its
+  // own, so they are not parsed.
+  for (const c of vectors.rejectedFingerprints) {
+    it(`fingerprints: ${c.name}`, () => {
+      expect(() => verifyFingerprints(structuredClone(c.world) as unknown as BlockWorld)).toThrow(c.want);
+    });
+  }
+  it("world errors name their subject: a chunk index, a body id, or the rules", () => {
+    for (const c of vectors.rejectedWorlds) {
       const w = parse("BlockWorld", c.world);
-      expect(() => validateWorld(w, rulesFor(c.rulesVolume as BlockVolumeSpec, c.rulesMaterials)), c.name).toThrow(/chunk \d/);
+      let message = "";
+      try {
+        validateWorld(w, rulesWith(c.rulesVolume));
+      } catch (e) {
+        message = (e as Error).message;
+      }
+      expect(message, c.name).not.toBe("");
+      if (/chunk \d+/.test(c.want)) expect(message, c.name).toMatch(/chunk \d+/);
+      else if (c.want.includes('water body "')) expect(message, c.name).toContain('water body "wb_');
+      else expect(c.want, c.name).toContain("the rules");
     }
   });
 });
@@ -119,13 +138,24 @@ describe("rejects non-canonical input", () => {
 // them. The codec must still refuse them on its own.
 it("rejects negative indices", () => {
   const w = parse("BlockWorld", vectors.worldCases[0]!.world);
-  const rules = worldRules(w);
+  const rules = rulesWith(w.volume);
   const badChunk = structuredClone(w);
   badChunk.chunks[0]!.i = -1;
   expect(() => validateWorld(badChunk, rules)).toThrow("chunk range");
   const badFall = structuredClone(w);
   badFall.water[0]!.falls[0]!.at.z = -1;
-  expect(() => validateWorld(badFall, rules)).toThrow("outside the volume");
+  expect(() => validateWorld(badFall, rules)).toThrow("fall 0 at (5,8,-1) is outside the volume");
+  const badAnchor = structuredClone(w);
+  badAnchor.water[0]!.anchor.x = -1;
+  expect(() => validateWorld(badAnchor, rules)).toThrow("anchor (-1,8,16) is outside the volume");
+});
+
+// The schema bounds water at 256 bodies, so the vectors cannot carry more. The region labels rely
+// on the bound, so the codec checks it on its own.
+it("rejects more than 256 bodies", () => {
+  const w = structuredClone(parse("BlockWorld", vectors.worldCases[0]!.world));
+  while (w.water.length <= 256) w.water.push(structuredClone(w.water[0]!));
+  expect(() => validateWorld(w, rulesWith(w.volume))).toThrow("water has 257 bodies, more than 256");
 });
 
 it("an empty wet is dry", () => {
@@ -155,6 +185,9 @@ it("verifyFingerprints names the mismatch", () => {
   const badBody = structuredClone(w);
   badBody.water[0]!.levelMm += 1;
   expect(() => verifyFingerprints(badBody)).toThrow("world");
+  const badAnchor = structuredClone(w);
+  badAnchor.water[0]!.anchor.z += 1;
+  expect(() => verifyFingerprints(badAnchor)).toThrow("world");
 });
 
 describe("sha256 matches node:crypto", () => {
@@ -181,24 +214,34 @@ describe("sha256 matches node:crypto", () => {
 });
 
 describe("validateRules", () => {
-  const island = (): BlockRules => structuredClone(parse("WorldManifest", islandManifest).blocks);
   const index = (r: BlockRules, slug: string): number => {
     const i = r.materials.findIndex((m) => m.slug === slug);
     if (i < 0) throw new Error(`island has no ${slug} material`);
     return i;
   };
+  // Gives a material a new category and makes it neither diggable nor placeable, which every
+  // category allows.
+  const recategorize = (r: BlockRules, slug: string, category: BlockRules["materials"][number]["category"]) => {
+    const m = r.materials[index(r, slug)]!;
+    m.category = category;
+    m.diggable = false;
+    m.placeable = false;
+  };
 
   it("accepts the island rules", () => {
-    expect(() => validateRules(island())).not.toThrow();
+    expect(() => validateRules(islandRules())).not.toThrow();
   });
 
+  // Each case breaks one invariant and nothing else, so its error is its own.
   const cases: [string, string, (r: BlockRules) => void][] = [
     ["air not first", "material 0 must be air", (r) => { r.materials.unshift(r.materials.splice(1, 1)[0]!); }],
     ["air slug on a non-air category", "material 0 must be air", (r) => { r.materials[0]!.category = "ground"; }],
-    ["second air category", "only index 0 may", (r) => { r.materials[index(r, "grass")]!.category = "air"; }],
+    ["second air category", "only index 0 may", (r) => { recategorize(r, "grass", "air"); }],
     ["duplicate slug", "repeats slug", (r) => { r.materials[index(r, "dirt")]!.slug = "grass"; }],
-    ["two bedrocks", "exactly one bedrock", (r) => { r.materials[index(r, "water")]!.category = "bedrock"; }],
-    ["no bedrock", "exactly one bedrock", (r) => { r.materials[index(r, "bedrock")]!.category = "fluid"; }],
+    ["two bedrocks", "want exactly one bedrock material, have 2", (r) => { recategorize(r, "marsh", "bedrock"); }],
+    ["no bedrock", "want exactly one bedrock material, have 0", (r) => { recategorize(r, "bedrock", "ground"); }],
+    ["two fluids", "want exactly one fluid material, have 2", (r) => { recategorize(r, "marsh", "fluid"); }],
+    ["no fluid", "want exactly one fluid material, have 0", (r) => { recategorize(r, "water", "ground"); }],
     ["diggable without digMillis", "has no digMillis", (r) => { delete r.materials[index(r, "dirt")]!.digMillis; }],
     ["diggable without yields", "has no yields", (r) => { delete r.materials[index(r, "dirt")]!.yields; }],
     ["fluid placeable", "cannot be placeable", (r) => { r.materials[index(r, "water")]!.placeable = true; }],
@@ -208,12 +251,13 @@ describe("validateRules", () => {
       m.digMillis = 1000;
       m.yields = "block.dirt";
     }],
-    ["size not divisible by chunkSize", "not divisible by chunkSize", (r) => { r.volume.size.x = 500; }],
-    ["chunkSize zero", "chunkSize must be positive", (r) => { r.volume.chunkSize = 0; }],
+    ["chunkSize zero", "chunkSize is 0, the codec fixes it at 16", (r) => { r.volume.chunkSize = 0; }],
+    ["chunkSize 8, which divides the size", "chunkSize is 8, the codec fixes it at 16", (r) => { r.volume.chunkSize = 8; }],
+    ["size not divisible by chunkSize", "size 500x80x512 is not divisible by chunkSize 16", (r) => { r.volume.size.x = 500; }],
   ];
   for (const [name, want, mutate] of cases) {
     it(`rejects: ${name}`, () => {
-      const r = island();
+      const r = islandRules();
       mutate(r);
       expect(() => validateRules(r)).toThrow(want);
     });
@@ -223,17 +267,9 @@ describe("validateRules", () => {
 it("worldFingerprint ignores body order", () => {
   const c = vectors.worldCases[1]!;
   const w = parse("BlockWorld", c.world);
-  const chunks = c.chunkFingerprints.map(() => "");
+  const chunks = [...c.chunkFingerprints];
   expect(worldFingerprint(chunks, w.water)).toBe(c.worldFingerprint);
   const shuffled = [w.water[2]!, w.water[0]!, w.water[1]!];
   expect(worldFingerprint(chunks, shuffled)).toBe(c.worldFingerprint);
   expect(shuffled.map((b) => b.id)).toEqual([w.water[2]!.id, w.water[0]!.id, w.water[1]!.id]);
-});
-
-it("verifyFingerprints guards chunkSize first", () => {
-  for (const size of [0, 48]) {
-    const w = structuredClone(parse("BlockWorld", vectors.worldCases[0]!.world));
-    w.volume.chunkSize = size;
-    expect(() => verifyFingerprints(w)).toThrow("chunkSize");
-  }
 });

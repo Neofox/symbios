@@ -65,7 +65,10 @@ func TestIslandExportAgrees(t *testing.T) {
 	})
 	verify := bestOf(t, func() error { return VerifyFingerprints(world) })
 
-	nx, ny, nz := chunkGrid(world.Volume)
+	nx, ny, nz, err := volumeGrid(world.Volume)
+	if err != nil {
+		t.Fatal(err)
+	}
 	nChunks := nx * ny * nz
 	t.Logf("gzip size: %d bytes", len(gz))
 	t.Logf("json size: %d bytes", len(raw))
