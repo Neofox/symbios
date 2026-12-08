@@ -23,6 +23,26 @@
 
 There are about 60 tasks in total. Plans 1–3 are the base everything else builds on.
 
+## Carried from plan 1
+
+Items the plan 1 reviews found and left to the plan that owns the code. Each plan's author copies its list into the plan.
+
+**Plan 2**
+- Remove `x-symbios-planned` from `GET /v1/worlds/{worldId}/blocks` when the runtime serves it.
+- Return 400 for a malformed or out-of-volume `chunks` query. Keep 409 only for "the world has no block volume".
+- Call `ValidateRules` in the world loader.
+- Add `BlockWorld` to `requiredContracts` in `tests/contracts`.
+
+**Plan 3**
+- TypeScript `worldFingerprint` parses 5,120 hex strings per call (about 4.8 ms). If it is recomputed per event, hash raw bytes instead.
+- Measure the cold load (Ajv compile, JIT) in the viewer, not only the warm gate numbers.
+- Pass `worldId` explicitly once `TerrainData` goes away.
+- TypeScript `validateWorld` costs about 42 ms on the island and has no gate. Decide whether the viewer runs it.
+
+**Plan 6**
+- Add tests for the converter's merge branches the island never hits: the sea absorbing a body, a later smaller id surviving a merge, a merged spring.
+- Split `convertIsland` into merge, falls, at-rest, wet and encode phases.
+
 ## Voxel study → plan → proof
 
 The study lives outside the repository at `~/Documents/deepseek-harness/default-workspace/voxel-look-reference`. Each plan copies the numbers it needs into its own text. Each line below must be proven by its test or capture before that plan's gate.
