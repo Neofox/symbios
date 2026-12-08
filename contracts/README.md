@@ -45,7 +45,7 @@ These rules keep the bindings simple, the validators equivalent across languages
 
 See ADR 0003 for the rationale.
 
-- **Units:** distance in meters; angles in radians; time in integer milliseconds (`UnixMillis`, `SimMillis`, `DurationMillis`); money in integer microdollars.
+- **Units:** distance in meters; angles in radians; time in integer milliseconds (`UnixMillis`, `SimMillis`, `DurationMillis`); money in integer microdollars. Water levels and volumes are the exception: integer millimetres and litres ([ADR 0012](../docs/adr/0012-block-world.md)).
 - **IDs** are prefixed lowercase strings: `wld_ ent_ cmd_ req_ rsv_ gol_ mem_ jrn_ dev_ cap_ ep_`. Sensor IDs are unprefixed keys that are unique within one device. Item, recipe and asset types are dotted slugs (`food.berry`).
 - **Coordinates:** right-handed, +Y up, +X east, −Z north. Yaw 0 faces +Z.
 

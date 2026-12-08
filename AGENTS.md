@@ -16,7 +16,7 @@ Read this file, `docs/architecture.md`, `docs/adr/` and `contracts/README.md` be
 
 ## Block world base (2026-12-08)
 
-The plans of the [block world roadmap](docs/superpowers/plans/2026-12-08-block-world-roadmap.md) are built by one executor, so the ownership table below does not apply to them. Their contract changes are made in place under [ADR 0012](docs/adr/0012-block-world.md). Every other rule here still holds. The design is in the [block world spec](docs/superpowers/specs/2026-12-08-block-world-design.md).
+The plans of the [block world roadmap](docs/superpowers/plans/2026-12-08-block-world-roadmap.md) are built by one executor, so the ownership table below and ground rule 1 ("Stay inside your paths", contract changes through the foundation owner) do not apply to them. Their contract changes are made in place under [ADR 0012](docs/adr/0012-block-world.md). Every other rule here still holds. The design is in the [block world spec](docs/superpowers/specs/2026-12-08-block-world-design.md).
 
 ## Commands
 

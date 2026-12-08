@@ -1,6 +1,6 @@
 # ADR 0012: Block world
 
-**Accepted 2026-12-08.** Jérôme decided to rebuild the world as 0.5 m blocks, the whole design at once, built by one executor. This ADR supersedes [ADR 0011](0011-shared-island-terrain.md) entirely. It also supersedes the 1 m cell and the terrain heightfield parts of [ADR 0003](0003-coordinates-units-time-ids.md). The design is in the [block world spec](../superpowers/specs/2026-12-08-block-world-design.md); the build order is in the [roadmap](../superpowers/plans/2026-12-08-block-world-roadmap.md).
+**Accepted 2026-12-08.** Jérôme decided to rebuild the world as 0.5 m blocks, the whole design at once, built by one executor. This ADR supersedes the heightfield, walking, placement and terrain-format rules of [ADR 0011](0011-shared-island-terrain.md), and the 1 m cell and terrain heightfield parts of [ADR 0003](0003-coordinates-units-time-ids.md). Those superseded rules keep governing the existing code until roadmap plans 2 and 3 delete it. ADR 0011's "one island input" principle and its bundle identity carry forward (see below). The design is in the [block world spec](../superpowers/specs/2026-12-08-block-world-design.md); the build order is in the [roadmap](../superpowers/plans/2026-12-08-block-world-roadmap.md).
 
 ## Context
 
@@ -13,20 +13,22 @@ The island was a heightfield with prefab objects on a 1 m grid. Creatures must b
 - Blocks are 0.5 m cubes. The volume is 512 × 80 × 512 blocks from origin (−128, −8, −128) m. `by` 0 is bedrock. World y = −8 + 0.5·by.
 - Chunks are 16³ blocks, giving 32 × 5 × 32 = 5,120 chunks.
 - The cell index in a chunk is `x + 16·(z + 16·y)`. The chunk index is `cx + 32·(cz + 32·cy)`. Both put x fastest, then z, then y.
-- All-air chunks may be omitted from a download.
+- A chunk may be omitted from a download only when it is all air, dry and at revision 0. A reader reconstructs an omitted chunk as all air, dry, revision 0, with the all-air dry fingerprint.
 
 ### Material table
 
 - `WorldManifest.blocks.materials` lists the materials. A material's index is its position in the list. Index 0 is `air`.
 - The table is append-only. A slug is never moved, reused or removed.
+- Two ground materials are added to today's palette, `autumn_floor` and `pond_bed`, so the converted island keeps its autumn wood and pond beds.
 
 ### Run encoding
 
-A chunk's 4,096 material indices travel as standard base64, with padding, of consecutive little-endian `uint16` pairs `(material, count)`.
+A chunk's 4,096 material indices travel as standard base64, with padding, of consecutive little-endian `uint16` pairs `(material, count)`. The runs follow ascending cell index, the in-chunk order above.
 
 - Count is at least 1. The counts sum to 4,096.
 - Adjacent pairs never share a material. This is the canonical form. Non-canonical input is rejected, not normalised.
 - The longest possible string is 21,848 characters (4,096 pairs, 16,384 bytes).
+- Decoding follows the rules in "Decoding" below.
 
 ### Wet encoding
 
@@ -36,14 +38,14 @@ Wet cells use the same run encoding over the values 0 and 1. It is omitted when 
 
 SHA-256 over two parts in order. The fingerprint is the first 8 bytes as 16 lowercase hex characters.
 
-1. The 4,096 material indices as little-endian `uint16` (8,192 bytes).
+1. The 4,096 material indices in ascending cell index, as little-endian `uint16` (8,192 bytes).
 2. 512 wet bytes. Cell i is bit `i & 7` (least significant first) of byte `i >> 3`. All 512 bytes are zero when the chunk is dry.
 
 ### World fingerprint
 
 SHA-256 over the following, in order. The fingerprint is the first 8 bytes as 16 lowercase hex characters.
 
-1. For chunk indices 0 to 5,119, the 8 raw bytes of each chunk's fingerprint. An omitted chunk counts as the all-air, dry fingerprint.
+1. For every chunk index of the volume, ascending (5,120 for the island), the 8 raw bytes of each chunk's fingerprint. An omitted chunk counts as the all-air, dry fingerprint.
 2. Then each water body in ascending `id` byte order:
    - the UTF-8 `id`, then `0x00`;
    - a kind byte: sea 0, spring 1, pool 2;
@@ -51,11 +53,33 @@ SHA-256 over the following, in order. The fingerprint is the first 8 bytes as 16
    - `volumeLiters` as int64 little-endian, −1 when absent;
    - `inflowLitersPerTick` as int32 little-endian, −1 when absent;
    - the fall count as uint16 little-endian;
-   - then each fall: `at.x`, `at.y`, `at.z` (int16 little-endian each), followed by the target id in UTF-8 and `0x00`.
+   - then each fall in list order: `at.x`, `at.y`, `at.z` (block coordinates, int16 little-endian each), followed by `to` in UTF-8 and `0x00`.
+
+"Absent" means the optional field is missing from the body: an infinite volume for the sea and springs, and no inflow for bodies that are not springs.
+
+`falls` is a canonical list. It is sorted by the volume cell index of `at`, `at.x + sizeX·(at.z + sizeZ·at.y)`, ascending, then by the UTF-8 bytes of `to`. Writers sort. Validators reject an unsorted list.
 
 ### Water units
 
-`levelMm` and `volumeLiters` are integers, so hashing and the simulation are exact. One block holds 125 L. The sea is an infinite body at 375 mm. This is a stated exception to ADR 0003's metres.
+`levelMm` is world y in millimetres (the sea is at 375). `levelMm` and `volumeLiters` are integers, so hashing and the simulation are exact. One block holds 125 L. The sea is an infinite body at 375 mm. This is a stated exception to ADR 0003's metres.
+
+### Decoding
+
+A decoder accepts exactly what the canonical encoder produces and rejects anything else. The error names the chunk index or the body id.
+
+- Base64 padding is required. The alphabet is RFC 4648 §4. No whitespace or line breaks. Trailing bits are zero.
+- The decoded length is a non-zero multiple of 4.
+- Counts are at least 1 and sum to 4,096.
+- Adjacent pairs differ in material.
+- Every material index is below the material table length.
+- Wet values are only 0 or 1. `wet` is absent when the chunk is dry, and is never an empty string.
+- Chunk entries are ascending by index and unique.
+- Body ids are unique. Fall targets exist.
+- `falls` is in canonical order.
+
+### One island input
+
+ADR 0011's principle carries forward. The 3D pipeline authors the export, Go loads that exact file, and nobody regenerates it. ADR 0011's bundle identity and digest also carry forward, and the starting world export joins the bundle. Its content hash is part of the identity.
 
 ### Grid
 
@@ -67,8 +91,8 @@ Contracts are changed in place in `contracts/v1`, removals included, while the p
 
 ## Consequences
 
-- Plans 1 to N of the roadmap are built by one executor. The ownership table in `AGENTS.md` does not apply to them.
-- The heightfield, terrain v3 contract, Go terrain navigation, heightfield mesher and 1 m grid are deleted by the plan the roadmap names, not kept behind a flag.
+- The roadmap's 8 plans are built by one executor. The ownership table in `AGENTS.md` does not apply to them.
+- The heightfield, `TerrainData`, terrain v3 contract, Go terrain navigation, heightfield mesher and 1 m grid are deleted by the plan the roadmap names, not kept behind a flag.
 - Go and TypeScript implement the encodings from this text and pass the same vectors.
 - A dense `Uint16Array` volume is 42 MB. Stores keep a uniform chunk as one value.
 - Old stored events and checkpoints are not readable after a contract bump.

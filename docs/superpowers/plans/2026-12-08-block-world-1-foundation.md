@@ -78,7 +78,7 @@
   - Pre-release changes, removals included, are made in place in `contracts/v1`. Each one bumps `VERSION` (minor when additive, major when it removes or tightens), with no `v2/` directory and no migration of stored data. This replaces the semver bullet for removals.
   - Remove the sentence "Parallel agents never edit `contracts/` directly…". Point to ADR 0012 instead.
 - [ ] **Step 3: Write `docs/adr/0012-block-world.md`.** It is accepted on 2026-12-08 and supersedes ADR 0011 entirely, plus ADR 0003's 1 m cell and terrain heightfield parts. It states these as rules:
-  - **Volume and order.** The volume, the in-chunk order and the chunk order as in Global Constraints. All-air chunks may be omitted from a download.
+  - **Volume and order.** The volume, the in-chunk order and the chunk order as in Global Constraints. A chunk may be omitted only when it is all air, dry and at revision 0; readers reconstruct it so.
   - **Material table.** `WorldManifest.blocks.materials`. A material's index is its position. Index 0 is `air`. The table is append-only: a slug is never moved, reused or removed.
   - **Run encoding.** Standard base64, with padding, of consecutive little-endian `uint16` pairs `(material, count)`.
     - count ≥ 1; the counts sum to 4096;
@@ -89,10 +89,13 @@
     - the 4,096 values as little-endian `uint16` (8,192 bytes);
     - 512 wet bytes, where cell i is bit `i & 7` (least significant first) of byte `i >> 3`. They are all zero when dry.
   - **World fingerprint.** SHA-256 over the following, as the first 8 bytes in hex:
-    - for chunk indices 0 to 5,119, the 8 raw bytes of each chunk's fingerprint (an omitted chunk counts as the all-air, dry fingerprint);
+    - for every chunk index of the volume, ascending (5,120 for the island), the 8 raw bytes of each chunk's fingerprint (an omitted chunk counts as the all-air, dry fingerprint);
     - then each water body in ascending `id` byte order: the UTF-8 `id`, `0x00`, a kind byte (sea 0, spring 1, pool 2), `levelMm` as int32 LE, `volumeLiters` as int64 LE (−1 when absent), `inflowLitersPerTick` as int32 LE (−1 when absent), the fall count as uint16 LE, then each fall as `at.x`, `at.y`, `at.z` (int16 LE each) followed by the target id in UTF-8 and `0x00`.
   - **Water units.** `levelMm` and `volumeLiters` are integers, so hashing and the simulation are exact. This is a stated exception to ADR 0003's metres.
   - **Grid.** The navigation and placement grid becomes the 0.5 m block grid in plan 2. Until then, ADR 0003's 1 m cells stay in force.
+  - **Falls.** `falls` is a canonical list sorted by the volume cell index of `at` ascending, then `to` UTF-8 bytes. Writers sort, validators reject unsorted lists, and the fingerprint hashes falls in list order using `at.x, at.y, at.z` then `to`.
+  - **Decoding.** A decoder accepts only canonical output and rejects the rest, naming the chunk index or body id: padding required, RFC 4648 §4 alphabet, no whitespace, zero trailing bits, decoded length a non-zero multiple of 4, counts ≥ 1 summing to 4096, adjacent materials differ, material < table length, wet values 0 or 1, `wet` absent when dry and never empty, chunk entries ascending and unique, body ids unique, fall targets exist.
+  - **Supersession.** 0011's heightfield, walking, placement and terrain-format rules are superseded but govern existing code until plans 2–3; its "one island input" and bundle identity carry forward, with the starting world export added.
   - **Change policy.** As in step 2.
 - [ ] **Step 4: Replace the voxel paragraph of `docs/architecture.md` §5** ("Voxel art does not require a fully destructible voxel engine…"). The new text summarises the block world in at most 8 lines and links the spec and ADR 0012. Add ADR 0012 to the index in `docs/adr/README.md`.
 - [ ] **Step 5: Check and commit.**
@@ -194,7 +197,7 @@
   - `levelMm` is an integer from −8,000 to 32,000;
   - `volumeLiters` is an integer from 0 to 2^40;
   - `inflowLitersPerTick` is an integer from 0 to 100,000;
-  - `falls` holds at most 256.
+  - `falls` holds at most 256, in canonical order: sorted by the volume cell index of `at` ascending, then `to` UTF-8 bytes. Writers sort and validators reject unsorted lists (ADR 0012).
 - Produces **`WaterBodyKind`**: the enum `sea | spring | pool`.
 - Produces **`WaterFall`** `{ at: BlockPos, to: string }`. `to` uses the `wb_` pattern.
 - Produces **`BlockPos`** `{ x, y, z }`: integers from 0 to 4095.
@@ -238,6 +241,7 @@
   - `func WorldFingerprint(chunks []string, bodies []contracts.WaterBody) string`. `chunks` has the length of the chunk count, with "" for an omitted chunk;
   - `func ValidateWorld(w contracts.BlockWorld, r contracts.BlockRules) error`. It checks that the volume equals the rules' volume and that the materials equal the rules' slugs, in order. Chunk indices must be ascending, unique and in range, and every chunk must decode. Fall targets must exist and the body ids must be unique.
   - `func VerifyFingerprints(w contracts.BlockWorld) error`, which recomputes every chunk and the world.
+- The decoders follow ADR 0012 "Decoding" exactly. `WorldFingerprint` covers every chunk index of the volume.
 - Produces in TypeScript: the same functions in camelCase (`cellIndex`, `encodeRuns`, `decodeRuns`, `encodeWet`, `decodeWet`, `chunkFingerprint`, `airFingerprint`, `worldFingerprint`, `validateWorld`, `verifyFingerprints`, `validateRules`). `values` is `Uint16Array` and `bits` is `Uint8Array`. `sha256(bytes: Uint8Array): Uint8Array` is synchronous.
 - Every error message names the chunk index or the body id.
 
