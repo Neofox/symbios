@@ -1,0 +1,149 @@
+import { Vector3 } from "three";
+import { describe, expect, it } from "vitest";
+import island from "../../../../../assets/source/terrain/island.terrain.ts";
+import { heightAt, rampIndex } from "../terrain/terrain-data.ts";
+import { BOOKMARKS, CameraRig, type CameraView } from "./camera.ts";
+import { lightingFor } from "./daylight.ts";
+import { fitSunShadow, islandShadowGround, type SunShadowFrame } from "./sun-shadow.ts";
+
+const t = island.build();
+const ramps = rampIndex(t);
+const x1 = t.origin.x + t.gridWidth * t.cellSizeMeters;
+const z1 = t.origin.z + t.gridDepth * t.cellSizeMeters;
+const ground = (x: number, z: number) => (x < t.origin.x || z < t.origin.z || x >= x1 || z >= z1 ? undefined : heightAt(t, x, z, ramps));
+// The fit uses the fast per-cell ground; the checks below use the exact one (ramp treads included).
+const islandGround = islandShadowGround(t);
+const MAP = 4096;
+/** Height above the ground that the coverage check treats as a visible receiver (trees, ruins). */
+const TALL = 10;
+
+function camera(view: CameraView, aspect = 16 / 9) {
+  const rig = new CameraRig();
+  rig.setAspect(aspect);
+  rig.go(view, true);
+  rig.update(0);
+  rig.active.updateMatrixWorld(true);
+  return rig.active;
+}
+
+function axes(keyDir: readonly [number, number, number]) {
+  const z = new Vector3(...keyDir).normalize();
+  const x = new Vector3(0, 1, 0).cross(z).normalize();
+  return { x, y: z.clone().cross(x), z };
+}
+
+/** Visible receivers along a 17 × 17 grid of screen rays: the ground hit, and where each ray first comes within TALL of the ground. */
+function receivers(cam: ReturnType<typeof camera>): Vector3[] {
+  const out: Vector3[] = [];
+  const N = 16;
+  for (let j = 0; j <= N; j++)
+    for (let i = 0; i <= N; i++) {
+      const a = new Vector3(-1 + (2 * i) / N, -1 + (2 * j) / N, -1).unproject(cam);
+      const d = new Vector3(-1 + (2 * i) / N, -1 + (2 * j) / N, 1).unproject(cam).sub(a).normalize();
+      let tall = false;
+      let outside = false;
+      // A camera inside a hill sees out through it: skip until the ray leaves the ground.
+      let buried = true;
+      for (let s = 0; s < 1000; s += 0.25) {
+        const p = a.clone().addScaledVector(d, s);
+        const g = ground(p.x, p.z);
+        if (g === undefined) {
+          outside = true;
+          buried = false;
+          continue;
+        }
+        // Entering the island from the side under its ground: hidden behind the sea floor.
+        if (outside && p.y <= g) break;
+        outside = false;
+        if (buried && p.y <= g) continue;
+        buried = false;
+        if (!tall && p.y <= g + TALL) {
+          out.push(p);
+          tall = true;
+        }
+        if (p.y <= g) {
+          out.push(p);
+          break;
+        }
+      }
+    }
+  return out;
+}
+
+function inside(f: SunShadowFrame, keyDir: readonly [number, number, number], p: Vector3) {
+  const { x, y, z } = axes(keyDir);
+  const rel = p.clone().sub(new Vector3(...f.target));
+  const depth = new Vector3(...f.position).sub(p).dot(z);
+  return Math.abs(rel.dot(x)) <= f.half && Math.abs(rel.dot(y)) <= f.half && depth >= f.near && depth <= f.far;
+}
+
+const SUNS = [0.5, 0.3, 0.72];
+
+describe("sun shadow box", () => {
+  it("covers every visible receiver for every bookmark, at noon and with a low sun", () => {
+    for (const tod of SUNS) {
+      const { keyDir } = lightingFor(tod, 1);
+      for (const [name, view] of Object.entries(BOOKMARKS)) {
+        const cam = camera(view);
+        const f = fitSunShadow(cam, keyDir, islandGround, MAP);
+        const missed = receivers(cam).filter((p) => !inside(f, keyDir, p));
+        expect(missed.length, `${name} at ${tod}: ${missed.length} receivers outside the box`).toBe(0);
+      }
+    }
+  });
+
+  it("covers every visible receiver for free camera views anywhere on the island", () => {
+    let seed = 7;
+    const rnd = () => ((seed = (seed * 1103515245 + 12345) % 2147483648) / 2147483648);
+    for (let k = 0; k < 40; k++) {
+      const view: CameraView = {
+        target: [-120 + rnd() * 240, rnd() * 12, -120 + rnd() * 240],
+        yaw: rnd() * Math.PI * 2,
+        pitch: 0.18 + rnd() * (1.35 - 0.18),
+        height: 2.2 * Math.exp(rnd() * Math.log(320 / 2.2)),
+        perspective: rnd() < 0.85,
+      };
+      const aspect = k % 2 ? 16 / 9 : 1.2;
+      const { keyDir } = lightingFor(k % 3 ? 0.72 : 0.42, 1);
+      const cam = camera(view, aspect);
+      const f = fitSunShadow(cam, keyDir, islandGround, MAP);
+      const missed = receivers(cam).filter((p) => !inside(f, keyDir, p));
+      expect(missed.length, `view ${k} ${JSON.stringify(view)}: ${missed.length} receivers outside the box`).toBe(0);
+    }
+  });
+
+  it("keeps close-ups within twice the old fixed 18 m box", () => {
+    for (const tod of SUNS)
+      for (const name of ["creature", "bank", "garden"]) {
+        const f = fitSunShadow(camera(BOOKMARKS[name]!), lightingFor(tod, 1).keyDir, islandGround, MAP);
+        expect(f.half, `${name} at ${tod}`).toBeLessThanOrEqual(18 * 2);
+      }
+  });
+
+  it("snaps the box to whole shadow texels and a few fixed sizes, so moving the camera does not crawl", () => {
+    const { keyDir } = lightingFor(0.72, 1);
+    const { x, y } = axes(keyDir);
+    const sizes = new Set<number>();
+    for (let k = 0; k < 40; k++) {
+      const view = { ...BOOKMARKS.headland!, target: [100 + k * 0.37, 3, 72 - k * 0.21] as [number, number, number], height: 20 + k };
+      const f = fitSunShadow(camera(view), keyDir, islandGround, MAP);
+      const texel = (2 * f.half) / MAP;
+      const target = new Vector3(...f.target);
+      for (const axis of [x, y]) {
+        const n = target.dot(axis) / texel;
+        expect(Math.abs(n - Math.round(n))).toBeLessThan(1e-3);
+      }
+      sizes.add(f.half);
+    }
+    expect(sizes.size).toBeLessThanOrEqual(10);
+  });
+
+  it("reaches casters far toward a low sun", () => {
+    const { keyDir } = lightingFor(0.72, 1);
+    const cam = camera(BOOKMARKS.headland!);
+    const f = fitSunShadow(cam, keyDir, islandGround, MAP);
+    const z = axes(keyDir).z;
+    const nearest = Math.min(...receivers(cam).map((p) => new Vector3(...f.position).sub(p).dot(z)));
+    expect(nearest - f.near).toBeGreaterThanOrEqual(120);
+  });
+});

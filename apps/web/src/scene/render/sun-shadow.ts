@@ -1,0 +1,279 @@
+import { Frustum, Matrix4, Plane, Vector3, type Camera } from "three";
+import { cellHeight, type TerrainData } from "../terrain/terrain-data.ts";
+
+/**
+ * The sun's shadow box, fitted to what the camera sees.
+ *
+ * One orthographic shadow map must cover every visible receiver. A box that
+ * only followed the camera target left distant ground unshadowed, and its edge
+ * showed as a straight line sweeping over the island as the camera moved.
+ *
+ * The fit:
+ * 1. screen rays are marched over the terrain to learn how deep the view
+ *    reaches and the height range of the ground it meets;
+ * 2. the receivers lie in the camera frustum cut at that depth, inside the
+ *    island and within that height range (plus tall objects): a convex volume
+ *    whose corners are found exactly, whatever lies between the rays;
+ * 3. the box is that volume's bounds in light space, snapped to whole shadow
+ *    texels and to quarter-octave sizes so panning and orbiting do not make
+ *    shadow edges crawl.
+ *
+ * Pure apart from refreshing the camera's world matrix.
+ */
+
+export interface SunShadowFrame {
+  /** Point the light looks at (centre of the box). */
+  target: [number, number, number];
+  /** Light position: on the sun side of the target, far enough for distant casters. */
+  position: [number, number, number];
+  /** Half the side of the square box, in metres. */
+  half: number;
+  near: number;
+  far: number;
+}
+
+/** The terrain as the shadow fit sees it. */
+export interface ShadowGround {
+  minX: number;
+  minZ: number;
+  maxX: number;
+  maxZ: number;
+  /** Highest ground anywhere, in metres. */
+  top: number;
+  height(x: number, z: number): number;
+}
+
+/** The island for the fit: one height per cell, ramps at their top (a fast upper bound). */
+export function islandShadowGround(t: TerrainData): ShadowGround {
+  const w = t.gridWidth;
+  const dep = t.gridDepth;
+  const heights = new Float32Array(w * dep);
+  const ramps = new Set(t.ramps.map((r) => r.z * w + r.x));
+  let top = -Infinity;
+  for (let z = 0; z < dep; z++)
+    for (let x = 0; x < w; x++) {
+      const h = t.origin.y + (cellHeight(t, x, z) + (ramps.has(z * w + x) ? 1 : 0)) * t.heightStepMeters;
+      heights[z * w + x] = h;
+      top = Math.max(top, h);
+    }
+  const ox = t.origin.x;
+  const oz = t.origin.z;
+  const inv = 1 / t.cellSizeMeters;
+  return {
+    minX: ox,
+    minZ: oz,
+    maxX: ox + w * t.cellSizeMeters,
+    maxZ: oz + dep * t.cellSizeMeters,
+    top,
+    height(x, z) {
+      const cx = Math.min(w - 1, Math.max(0, Math.floor((x - ox) * inv)));
+      const cz = Math.min(dep - 1, Math.max(0, Math.floor((z - oz) * inv)));
+      return heights[cz * w + cx]!;
+    },
+  };
+}
+
+/** Objects up to this height above the ground (trees, ruins) count as receivers. */
+const TALL = 12;
+/** Screen rays per side, minus one. */
+const RAYS = 10;
+/** Extra rays along each screen edge, where the view reaches furthest. */
+const BORDER_RAYS = 24;
+/** Depth past the deepest ground hit still treated as visible (what falls between the rays). */
+const DEPTH_SLACK = 1.5;
+/** Metres added around the volume. */
+const MARGIN = 1;
+const MIN_HALF = 6;
+const MAX_HALF = 200;
+/** Box sizes per doubling: MIN_HALF × 2^(k / 4). */
+const SIZE_STEPS = 4;
+/** Metres toward the sun past the nearest receiver that still cast into the box. */
+const CASTER_REACH = 160;
+
+const a = new Vector3();
+const d = new Vector3();
+const p = new Vector3();
+const X = new Vector3();
+const Y = new Vector3();
+const Z = new Vector3();
+const eye = new Vector3();
+const fwd = new Vector3();
+const m4 = new Matrix4();
+const frustum = new Frustum();
+
+export function fitSunShadow(camera: Camera, keyDir: readonly [number, number, number], ground: ShadowGround, mapSize: number): SunShadowFrame {
+  camera.updateMatrixWorld();
+  camera.getWorldPosition(eye);
+  camera.getWorldDirection(fwd);
+
+  // 1. How deep the view reaches, and the height range of the ground it meets.
+  let depth = 0;
+  let low = Infinity;
+  let high = -Infinity;
+  const hit = (q: Vector3) => {
+    depth = Math.max(depth, (q.x - eye.x) * fwd.x + (q.y - eye.y) * fwd.y + (q.z - eye.z) * fwd.z);
+    low = Math.min(low, q.y);
+    high = Math.max(high, q.y);
+  };
+  const ray = (nx: number, ny: number) => {
+    a.set(nx, ny, -1).unproject(camera);
+    d.set(nx, ny, 1).unproject(camera).sub(a);
+    const span = clipRay(a, d, ground);
+    if (!span) return;
+    d.normalize();
+    march(span[0], span[1], ground, hit);
+  };
+  for (let j = 0; j <= RAYS; j++) for (let i = 0; i <= RAYS; i++) ray(-1 + (2 * i) / RAYS, -1 + (2 * j) / RAYS);
+  for (let k = 0; k < BORDER_RAYS; k++) {
+    const u = -1 + (2 * (k + 0.5)) / BORDER_RAYS;
+    ray(u, -1);
+    ray(u, 1);
+    ray(-1, u);
+    ray(1, u);
+  }
+
+  // Light-space axes as Object3D.lookAt builds them for the shadow camera (up = +Y).
+  Z.set(keyDir[0], keyDir[1], keyDir[2]).normalize();
+  X.set(0, 1, 0).cross(Z);
+  if (X.lengthSq() < 1e-8) X.set(1, 0, 0);
+  X.normalize();
+  Y.copy(Z).cross(X);
+
+  let minX = Infinity;
+  let maxX = -Infinity;
+  let minY = Infinity;
+  let maxY = -Infinity;
+  let minZ = Infinity;
+  let maxZ = -Infinity;
+  const add = (q: Vector3) => {
+    const x = q.dot(X);
+    const y = q.dot(Y);
+    const z = q.dot(Z);
+    minX = Math.min(minX, x);
+    maxX = Math.max(maxX, x);
+    minY = Math.min(minY, y);
+    maxY = Math.max(maxY, y);
+    minZ = Math.min(minZ, z);
+    maxZ = Math.max(maxZ, z);
+  };
+
+  if (low !== Infinity) {
+    // 2. Corners of: frustum (far side at the slackened depth) ∩ island ∩ height range.
+    m4.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
+    frustum.setFromProjectionMatrix(m4);
+    const planes = frustum.planes.filter((pl) => pl.normal.dot(fwd) > -0.99);
+    planes.push(
+      new Plane(fwd.clone().negate(), fwd.dot(eye) + depth * DEPTH_SLACK + MARGIN),
+      new Plane(new Vector3(1, 0, 0), -ground.minX),
+      new Plane(new Vector3(-1, 0, 0), ground.maxX),
+      new Plane(new Vector3(0, 0, 1), -ground.minZ),
+      new Plane(new Vector3(0, 0, -1), ground.maxZ),
+      new Plane(new Vector3(0, 1, 0), -(low - MARGIN)),
+      new Plane(new Vector3(0, -1, 0), high + TALL),
+    );
+    corners(planes, add);
+  }
+  if (minX === Infinity) {
+    // Nothing of the island in view: a small box under the camera.
+    add(p.set(eye.x, 0, eye.z));
+  }
+
+  let half = Math.max(maxX - minX, maxY - minY) / 2 + MARGIN;
+  half = MIN_HALF * 2 ** (Math.ceil(Math.log2(Math.max(1, half / MIN_HALF)) * SIZE_STEPS) / SIZE_STEPS);
+  half = Math.min(MAX_HALF, half);
+  const texel = (2 * half) / mapSize;
+  const cx = Math.round((minX + maxX) / 2 / texel) * texel;
+  const cy = Math.round((minY + maxY) / 2 / texel) * texel;
+  const cz = (minZ + maxZ) / 2;
+  // Depth from the light of a point q is (cz + dist) − q·Z: 1 for a caster
+  // CASTER_REACH beyond the receiver nearest the sun, and just past the farthest.
+  const dist = 1 + maxZ + CASTER_REACH - cz;
+  const target = X.clone().multiplyScalar(cx).addScaledVector(Y, cy).addScaledVector(Z, cz);
+  const position = target.clone().addScaledVector(Z, dist);
+  return {
+    target: [target.x, target.y, target.z],
+    position: [position.x, position.y, position.z],
+    half,
+    near: 1,
+    far: cz + dist - minZ + MARGIN,
+  };
+}
+
+/** Vertices of the convex volume where every plane's distance is ≥ 0: each triple of planes meeting inside all the others. */
+function corners(planes: Plane[], add: (q: Vector3) => void): void {
+  const c = new Vector3();
+  const jk = new Vector3();
+  const ki = new Vector3();
+  const ij = new Vector3();
+  for (let i = 0; i < planes.length; i++)
+    for (let j = i + 1; j < planes.length; j++)
+      for (let k = j + 1; k < planes.length; k++) {
+        const pi = planes[i]!;
+        const pj = planes[j]!;
+        const pk = planes[k]!;
+        jk.crossVectors(pj.normal, pk.normal);
+        const det = pi.normal.dot(jk);
+        if (Math.abs(det) < 1e-9) continue;
+        ki.crossVectors(pk.normal, pi.normal);
+        ij.crossVectors(pi.normal, pj.normal);
+        c.copy(jk).multiplyScalar(-pi.constant).addScaledVector(ki, -pj.constant).addScaledVector(ij, -pk.constant).divideScalar(det);
+        if (planes.every((pl) => pl.distanceToPoint(c) >= -1e-4)) add(c);
+      }
+}
+
+/** The part of the ray a + s·d (d not normalised; s in metres along it) inside the island box and below the tallest receiver. */
+function clipRay(o: Vector3, dir: Vector3, g: ShadowGround): [number, number] | undefined {
+  const len = dir.length();
+  let s0 = 0;
+  let s1 = len;
+  const slab = (origin: number, delta: number, lo: number, hi: number) => {
+    const v = delta / len;
+    if (Math.abs(v) < 1e-9) {
+      if (origin < lo || origin > hi) s1 = -1;
+      return;
+    }
+    let t0 = (lo - origin) / v;
+    let t1 = (hi - origin) / v;
+    if (t0 > t1) [t0, t1] = [t1, t0];
+    s0 = Math.max(s0, t0);
+    s1 = Math.min(s1, t1);
+  };
+  slab(o.x, dir.x, g.minX, g.maxX);
+  slab(o.z, dir.z, g.minZ, g.maxZ);
+  slab(o.y, dir.y, -Infinity, g.top + TALL);
+  return s0 < s1 ? [s0, s1] : undefined;
+}
+
+/** Walks the normalised ray (a, d) from s0 to s1 and reports where it meets the ground. */
+function march(s0: number, s1: number, g: ShadowGround, hit: (q: Vector3) => void): void {
+  const ax = a.x;
+  const ay = a.y;
+  const az = a.z;
+  const dx = d.x;
+  const dy = d.y;
+  const dz = d.z;
+  const clearance = (s: number) => ay + dy * s - g.height(ax + dx * s, az + dz * s);
+  const step = (s: number) => Math.min(4, Math.max(0.5, s * 0.02));
+  if (clearance(s0) <= 0) {
+    // A camera inside a hill sees out through it (its faces point away): start where the ray leaves the ground.
+    if (s0 > 0) return; // entering the island box from the side under its ground: hidden by the sea floor
+    while (s0 < s1 && clearance(s0) <= 0) s0 += step(s0);
+    if (s0 >= s1) return;
+  }
+  let prev = s0;
+  for (let s = s0; s < s1; ) {
+    s = Math.min(s1, s + step(s));
+    if (clearance(s) <= 0) {
+      let lo = prev;
+      let hi = s;
+      for (let k = 0; k < 8; k++) {
+        const mid = (lo + hi) / 2;
+        if (clearance(mid) > 0) lo = mid;
+        else hi = mid;
+      }
+      hit(p.set(ax + dx * hi, ay + dy * hi, az + dz * hi));
+      return;
+    }
+    prev = s;
+  }
+}

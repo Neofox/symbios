@@ -2,6 +2,7 @@ import { parse } from "@symbios/contracts";
 import islandManifest from "../../../../../worlds/island/manifest.json" with { type: "json" };
 import {
   AmbientLight,
+  type Camera,
   Color,
   DirectionalLight,
   FogExp2,
@@ -35,6 +36,7 @@ import { lampStrength, lightStaticProps, setLampStrength } from "./lamplight.ts"
 import { GroundContacts } from "./contact-shadows.ts";
 import { FollowSightline } from "./follow-occlusion.ts";
 import { ShadowRefresh } from "./shadow-refresh.ts";
+import { fitSunShadow, islandShadowGround, type ShadowGround } from "./sun-shadow.ts";
 
 export type Quality = "high" | "balanced" | "low";
 
@@ -93,6 +95,7 @@ export class IslandScene {
   #last = 0;
   #adaptTimer = 0;
   readonly #shadows = new ShadowRefresh();
+  readonly #sunGround: ShadowGround;
   readonly #sightline = new FollowSightline();
   readonly #screen = new Vector3();
   #casterRevision = -1;
@@ -111,6 +114,7 @@ export class IslandScene {
     this.quality = opts.quality ?? "high";
     this.terrain = opts.terrain;
     this.ramps = rampIndex(opts.terrain);
+    this.#sunGround = islandShadowGround(opts.terrain);
     this.renderer = new WebGLRenderer({ canvas: opts.canvas, antialias: true, powerPreference: "high-performance", stencil: false });
     this.renderer.outputColorSpace = SRGBColorSpace;
     this.renderer.toneMapping = LinearToneMapping;
@@ -296,29 +300,28 @@ export class IslandScene {
       this.#screen.project(cam);
       sproutVisible = Math.abs(this.#screen.x) < 1.1 && Math.abs(this.#screen.y) < 1.1 && Math.abs(this.#screen.z) <= 1;
     }
-    this.renderer.shadowMap.needsUpdate = this.#shadows.shouldRefresh(now, this.rig.cur, l.keyDir, sproutVisible);
+    const refresh = this.#shadows.shouldRefresh(now, this.rig.cur, l.keyDir, sproutVisible);
+    // The sun (direction and shadow box) moves only with a refreshed map, so the map always matches it.
+    if (refresh) this.#placeSun(l, cam);
+    this.renderer.shadowMap.needsUpdate = refresh;
     this.renderer.render(this.scene, cam);
     const cpu = performance.now() - t0;
     this.metrics.endFrame(cpu);
     this.#adapt(dt, cpu);
   }
 
-  #applyLighting(l: LightingState): void {
-    // The shadow box follows the camera target and grows with the view, snapped
-    // to whole shadow texels so edges do not shimmer while the camera moves.
-    const half = Math.min(200, Math.max(18, this.rig.cur.height * 0.8));
-    const texel = (2 * half) / this.key.shadow.mapSize.x;
-    const cx = Math.round(this.rig.cur.target[0] / texel) * texel;
-    const cz = Math.round(this.rig.cur.target[2] / texel) * texel;
-    const reach = half + 120;
-    this.key.position.set(cx + l.keyDir[0] * reach, l.keyDir[1] * reach, cz + l.keyDir[2] * reach);
-    this.key.target.position.set(cx, 0, cz);
+  /** Points the sun and fits its shadow box to everything the camera sees (sun-shadow.ts). */
+  #placeSun(l: LightingState, cam: Camera): void {
+    const f = fitSunShadow(cam, l.keyDir, this.#sunGround, this.key.shadow.mapSize.x);
+    this.key.position.set(...f.position);
+    this.key.target.position.set(...f.target);
     this.key.target.updateMatrixWorld();
     const sc = this.key.shadow.camera;
-    if (sc.right !== half) {
-      Object.assign(sc, { left: -half, right: half, top: half, bottom: -half, near: 1, far: reach * 2 + 60 });
-      sc.updateProjectionMatrix();
-    }
+    Object.assign(sc, { left: -f.half, right: f.half, top: f.half, bottom: -f.half, near: f.near, far: f.far });
+    sc.updateProjectionMatrix();
+  }
+
+  #applyLighting(l: LightingState): void {
     this.key.color.setRGB(...l.keyColor, SRGBColorSpace);
     this.key.intensity = l.keyIntensity;
     this.hemi.color.setRGB(...l.hemiSky, SRGBColorSpace);
