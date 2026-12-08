@@ -1,0 +1,27 @@
+# SDD ledger — plan: docs/superpowers/plans/2026-12-08-block-world-2-go-world.md
+
+Ruling: 3D anchors and cells. - Construction anchors and the `cell` of `plant` and `place` become `BlockPos` (x, y, z), and placement bounds become an inclusive `BlockPos` box. - Why: caves and floors give a column several levels, so a 2D anchor is ambiguous. - Cost if wrong: one more field per shape.
+
+Ruling: `spatial` is removed and `blocks` becomes required. - The fine-voxel edge moves to `BlockRules.voxelMeters`. It does not go on `BlockVolumeSpec`, which `BlockWorld.volume` refs, so a field there would change the export bytes and the bundle identity.
+
+Ruling: `/blocks` has no 409. - The item carried from plan 1 kept 409 for "the world has no block volume". Once `blocks` is required, that cannot happen. - A malformed, duplicated or out-of-volume `chunks` list is a 400.
+
+Ruling: Arrival is edge-measured for entity targets for the default and an explicit radius alike, with a 1.0 m vertical tolerance. The smoke check measures the same way.
+
+Ruling: Free-standing footprints snap to the nearest block rectangle (see Global Constraints).
+
+Ruling: One checkpoint format. - Checkpoint versions 1–4 and "book-only" move IDs are deleted, not ported. - The only accepted format is version 5, which carries chunk diffs. - Every nonterminal `move_to` command has exactly one movement cursor.
+
+Ruling: Revision stamping is plan 4's. - Stamping chunk revisions and the summary revision from committed event seqs belongs to plan 4, because no block or water event exists in plan 2. - Plan 2 stores, hashes, checkpoints and serves revisions. Package-internal setters exist for tests and for plan 4.
+
+Ruling: The Go-generated terrain v3 types stay generated until plan 3 deletes `contracts/terrain/v3`. No Go code uses them after Task 4.
+
+Ruling: Footprints double (cells to blocks). Footprints derived from voxel bounds are plan 6's.
+
+Baseline: `pnpm install --frozen-lockfile` and `make test` passed with the pinned tools. Postgres tests skipped (SYMBIOS_TEST_DATABASE_URL unset).
+
+Pre-flight: Task 1 volume → 2 bundle and checkpoint → 3 navigation → 4 movement. Tasks 5–6 evolve the exact-version contracts before Task 7 serves the assembled snapshot. The handoff explicitly adds smoke at Task 6 and stops before a push.
+
+Task 1: Ruling: Use dirt to test wetting and reject wet stone — island material 13 is explicitly non-wettable — changing that flag would alter the installed rules. A pristine air neighbour stays omitted unless revised, per ADR 0012.
+
+Task 1 review closed. Restore now validates incoming chunk and body contracts, the duplicate fingerprint pass was removed, and a dirty-parent clone regression checks cells, wetness and revisions. `go test ./internal/blocks/ -run XXX -bench BenchmarkIslandNewVolume -benchmem` measured 69.12 ms/op, 84,343,358 B/op and 38,394 allocs/op (Apple M2 Pro).

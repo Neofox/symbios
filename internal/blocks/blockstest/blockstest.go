@@ -1,0 +1,118 @@
+// Package blockstest builds deterministic block worlds for Go tests.
+package blockstest
+
+import (
+	"compress/gzip"
+	"io"
+	"os"
+	"path/filepath"
+	"testing"
+
+	c "symbios/generated/go/contracts"
+	"symbios/internal/blocks"
+)
+
+const (
+	Air     uint16 = 0
+	Bedrock uint16 = 1
+	Water   uint16 = 2
+	Grass   uint16 = 3
+	Dirt    uint16 = 9
+	Stone   uint16 = 13
+	Plank   uint16 = 19
+)
+
+func root() string {
+	dir, err := os.Getwd()
+	if err != nil {
+		panic(err)
+	}
+	for {
+		if _, err := os.Stat(filepath.Join(dir, "go.mod")); err == nil {
+			return dir
+		}
+		next := filepath.Dir(dir)
+		if next == dir {
+			panic("no repository root")
+		}
+		dir = next
+	}
+}
+func manifest() c.WorldManifest {
+	b, err := os.ReadFile(filepath.Join(root(), "worlds/island/manifest.json"))
+	if err != nil {
+		panic(err)
+	}
+	m, err := c.Decode[c.WorldManifest](b)
+	if err != nil {
+		panic(err)
+	}
+	return m
+}
+func Island(t testing.TB) (c.WorldManifest, c.BlockWorld) {
+	t.Helper()
+	f, err := os.Open(filepath.Join(root(), "assets/runtime/world/island.blocks.json.gz"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer f.Close()
+	g, err := gzip.NewReader(f)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer g.Close()
+	data, err := io.ReadAll(g)
+	if err != nil {
+		t.Fatal(err)
+	}
+	w, err := c.Decode[c.BlockWorld](data)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return manifest(), w
+}
+func Rules(x, y, z int) c.BlockRules {
+	r := manifest().Blocks
+	r.Volume.Origin = c.Vec3{}
+	r.Volume.Size = c.BlockExtent{X: int64(x), Y: int64(y), Z: int64(z)}
+	return r
+}
+func World(r c.BlockRules, fill func(int, int, int) uint16, wet func(int, int, int) bool, water []c.WaterBody) c.BlockWorld {
+	w := c.BlockWorld{Format: 1, WorldID: "wld_island", Volume: r.Volume, Water: water, Chunks: []c.BlockChunk{}, Props: []c.StaticProp{}}
+	if w.Water == nil {
+		w.Water = []c.WaterBody{}
+	}
+	for _, m := range r.Materials {
+		w.Materials = append(w.Materials, m.Slug)
+	}
+	var fps []string
+	for cy := 0; cy < int(r.Volume.Size.Y); cy += 16 {
+		for cz := 0; cz < int(r.Volume.Size.Z); cz += 16 {
+			for cx := 0; cx < int(r.Volume.Size.X); cx += 16 {
+				var data [blocks.ChunkCells]uint16
+				var bits [blocks.WetBytes]byte
+				for i := range data {
+					x, y, z := cx+i%16, cy+i/256, cz+(i/16)%16
+					if fill != nil {
+						data[i] = fill(x, y, z)
+					}
+					if wet != nil && wet(x, y, z) {
+						bits[i/8] |= 1 << uint(i%8)
+					}
+				}
+				fp := blocks.ChunkFingerprint(data[:], bits[:])
+				idx := len(fps)
+				fps = append(fps, fp)
+				if fp != blocks.AirFingerprint() {
+					ch := c.BlockChunk{I: int64(idx), Data: blocks.EncodeRuns(data[:]), Fingerprint: fp}
+					if s := blocks.EncodeWet(bits[:]); s != "" {
+						ch.Wet = &s
+					}
+					w.Chunks = append(w.Chunks, ch)
+				}
+			}
+		}
+	}
+	w.Fingerprint = blocks.WorldFingerprint(fps, w.Water)
+	return w
+}
