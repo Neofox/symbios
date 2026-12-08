@@ -29,3 +29,5 @@ Task 1 review closed. Restore now validates incoming chunk and body contracts, t
 Task 1: complete (commits e9e3e26..4b57a04, tests: go test ./internal/blocks/... && go vet ./internal/blocks/...; make test; pnpm --filter @symbios/web run assets:check → passed, 59 runtime files match)
 
 Task 2 review closed. The 32 MiB rejection test pads a valid export. Restore rejects requested moves without cursors and checks the restored summary revision. Runtime construction rejects a manifest from a different bundle. `go test ./internal/world/ ./internal/runtime/` passed.
+
+Task 2: complete (commits ad06217..82f7f7c, tests: make test; make smoke; pnpm --filter @symbios/web run assets:check → passed; 59 runtime files match)
