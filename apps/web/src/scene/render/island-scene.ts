@@ -76,11 +76,6 @@ export class IslandScene {
   readonly key = new DirectionalLight(0xffffff, 2.5);
   readonly hemi = new HemisphereLight(0xffffff, 0x444444, 1);
   readonly ambient = new AmbientLight(0xffffff, 0);
-  /**
-   * Shadowless sky bounce from the side away from the sun. Without it, walls
-   * turned from the key get hemisphere light only and read as black slits
-   * (about 1:5 against sunlit faces); with it, about 1:2.5, the painted look.
-   */
   readonly static = new Group();
   water: WaterRig | undefined;
   fireflies: Fireflies | undefined;
@@ -133,8 +128,8 @@ export class IslandScene {
 
     const q = QUALITY[this.quality];
     this.key.castShadow = true;
-    // Painted shadows: a shadowed wall keeps 30 % of the sun, so deep notches in
-    // cliffs and the quarry read as shade, not as black slits.
+    // Full-strength shadows; shade is lit by the sky (hemisphere and ambient,
+    // daylight.ts), the voxel-look study's model.
     this.key.shadow.intensity = 1;
     this.key.shadow.mapSize.set(q.shadow, q.shadow);
     const s = 34;
