@@ -37,6 +37,7 @@ interface Shot {
 const SHOTS: Shot[] = [
   { name: "day-island", query: "stream=day&seek=118&hud=0", settleMs: 7000 },
   { name: "day-island-hud", query: "stream=day&seek=150", settleMs: 7000 },
+  { name: "day-home", query: "stream=day&seek=118&view=home&hud=0", settleMs: 6000 },
   // The eat perform runs 87.8–92.4 s into the day stream, facing the camera.
   { name: "day-creature-closeup", query: "stream=day&seek=86&view=creature&hud=0", settleMs: 3500, shotFirst: true },
   { name: "dawn-cabin-cutaway", query: "stream=day&seek=20&view=cabin&hud=0", settleMs: 6000, act: "cutaway" },
@@ -55,6 +56,15 @@ const SHOTS: Shot[] = [
   { name: "day-wreck", query: "stream=day&seek=118&view=wreck&hud=0", settleMs: 6000 },
   { name: "night-glade", query: "stream=day&seek=470&view=glade&hud=0", settleMs: 7000 },
 ];
+
+// --shots a,b,c runs only the named shots; --no-checks skips the stream checks.
+const wanted = opt("shots", "");
+const runChecks = !args.includes("--no-checks");
+const selected = wanted ? wanted.split(",").map((n) => SHOTS.find((s) => s.name === n) ?? unknownShot(n)) : SHOTS;
+function unknownShot(name: string): never {
+  console.error(`unknown shot "${name}"; valid: ${SHOTS.map((s) => s.name).join(", ")}`);
+  process.exit(2);
+}
 
 async function ready(page: Page): Promise<void> {
   await page.waitForFunction(() => window.symbios?.ready === true, undefined, { timeout: 30_000 });
@@ -135,7 +145,7 @@ await page.goto(`${base}/?stream=day&hud=0&dpr=${DPR}`);
 await ready(page);
 await page.waitForTimeout(3000);
 
-for (const s of SHOTS) {
+for (const s of selected) {
   await page.goto(`${base}/?${s.query}&dpr=${DPR}`);
   await ready(page);
   if (s.act === "cutaway") await page.keyboard.press("c");
@@ -152,19 +162,21 @@ for (const s of SHOTS) {
 
 // ---- stream checks in the real browser loop
 const checks = report.checks as Record<string, unknown>;
-for (const stream of ["revision-gap", "epoch-change", "island-walk"]) {
+if (runChecks) for (const stream of ["revision-gap", "epoch-change", "island-walk"]) {
   await page.goto(`${base}/?stream=${stream}&view=creature&dpr=1`);
   await ready(page);
   const r = await track(page, 14_000);
   checks[stream] = r;
   console.log(`${stream}: ${JSON.stringify(r)}`);
 }
-await page.goto(`${base}/?stream=day&seek=60&view=creature&dpr=1`);
-await ready(page);
-await page.waitForTimeout(3000);
-const drop = await track(page, 9000, "drop");
-checks["day-drop-reconnect"] = drop;
-console.log(`day-drop-reconnect: ${JSON.stringify(drop)}`);
+if (runChecks) {
+  await page.goto(`${base}/?stream=day&seek=60&view=creature&dpr=1`);
+  await ready(page);
+  await page.waitForTimeout(3000);
+  const drop = await track(page, 9000, "drop");
+  checks["day-drop-reconnect"] = drop;
+  console.log(`day-drop-reconnect: ${JSON.stringify(drop)}`);
+}
 
 report.errors = errors;
 report.renderer = await page.evaluate(() => window.symbios!.scene.metrics.snapshot(window.symbios!.scene.renderer).renderer);
