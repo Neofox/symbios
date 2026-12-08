@@ -917,7 +917,7 @@ export const schemaDocuments: Readonly<Record<string, object>> = {
     "$schema": "https://json-schema.org/draft/2020-12/schema",
     "$id": "https://symbios.invalid/contracts/v1/block-world.schema.json",
     "title": "BlockWorld",
-    "description": "Response of GET /v1/worlds/{worldId}/blocks: the block volume as run-encoded chunks, water bodies and static props (ADR 0012). Chunks are ascending by index and unique. A chunk may be omitted only when it is all air, dry and at revision 0.",
+    "description": "Response of GET /v1/worlds/{worldId}/blocks: the block volume as run-encoded chunks, water bodies and static props (ADR 0012). Chunks are ascending by index and unique. A full download may omit a chunk only when it is all air, dry and at revision 0.",
     "type": "object",
     "additionalProperties": false,
     "required": [

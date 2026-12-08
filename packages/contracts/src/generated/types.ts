@@ -295,8 +295,8 @@ export interface AssetDefinition {
 
 /**
  * Response of GET /v1/worlds/{worldId}/blocks: the block volume as run-encoded chunks, water
- * bodies and static props (ADR 0012). Chunks are ascending by index and unique. A chunk may
- * be omitted only when it is all air, dry and at revision 0.
+ * bodies and static props (ADR 0012). Chunks are ascending by index and unique. A full
+ * download may omit a chunk only when it is all air, dry and at revision 0.
  */
 export interface BlockWorld {
   /** Download format. Always 1. */

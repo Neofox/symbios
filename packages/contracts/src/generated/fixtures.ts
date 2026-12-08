@@ -346,35 +346,29 @@ export const BlockWorldFixtures: Readonly<Record<string, T.BlockWorld>> = {
       {
         "i": 0,
         "revision": 0,
-        "fingerprint": "0000000000000000",
+        "fingerprint": "095c1847574f84eb",
         "data": "AQAAAQIAAAMAAAAM"
       },
       {
         "i": 1,
         "revision": 0,
-        "fingerprint": "0000000000000000",
+        "fingerprint": "095c1847574f84eb",
         "data": "AQAAAQIAAAMAAAAM"
       },
       {
         "i": 2,
         "revision": 0,
-        "fingerprint": "0000000000000000",
+        "fingerprint": "095c1847574f84eb",
         "data": "AQAAAQIAAAMAAAAM"
       },
       {
         "i": 3,
         "revision": 0,
-        "fingerprint": "0000000000000000",
+        "fingerprint": "095c1847574f84eb",
         "data": "AQAAAQIAAAMAAAAM"
       }
     ],
     "water": [
-      {
-        "id": "wb_sea",
-        "kind": "sea",
-        "levelMm": 375,
-        "falls": []
-      },
       {
         "id": "wb_pool",
         "kind": "pool",
@@ -390,6 +384,12 @@ export const BlockWorldFixtures: Readonly<Record<string, T.BlockWorld>> = {
             "to": "wb_sea"
           }
         ]
+      },
+      {
+        "id": "wb_sea",
+        "kind": "sea",
+        "levelMm": 375,
+        "falls": []
       }
     ],
     "props": [
@@ -402,7 +402,7 @@ export const BlockWorldFixtures: Readonly<Record<string, T.BlockWorld>> = {
       }
     ],
     "scatterSeed": 12345,
-    "fingerprint": "0000000000000000"
+    "fingerprint": "ec515d241bca998e"
   },
 };
 

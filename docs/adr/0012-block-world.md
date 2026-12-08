@@ -13,7 +13,9 @@ The island was a heightfield with prefab objects on a 1 m grid. Creatures must b
 - Blocks are 0.5 m cubes. The volume is 512 × 80 × 512 blocks from origin (−128, −8, −128) m. `by` 0 is bedrock. World y = −8 + 0.5·by.
 - Chunks are 16³ blocks, giving 32 × 5 × 32 = 5,120 chunks.
 - The cell index in a chunk is `x + 16·(z + 16·y)`. The chunk index is `cx + 32·(cz + 32·cy)`. Both put x fastest, then z, then y.
-- A chunk may be omitted from a download only when it is all air, dry and at revision 0. A reader reconstructs an omitted chunk as all air, dry, revision 0, with the all-air dry fingerprint.
+- A full download may omit a chunk only when it is all air, dry and at revision 0. A reader reconstructs an omitted chunk as all air, dry, revision 0, with the all-air dry fingerprint.
+
+**Partial download.** A `?chunks=` response lists exactly the requested chunks, ascending, each one present even if it is all air. `volume`, `materials`, `water`, `props`, `scatterSeed` and `fingerprint` are always the whole world's, so a client merges the chunks into its store and then verifies.
 
 ### Material table
 
@@ -75,6 +77,7 @@ A decoder accepts exactly what the canonical encoder produces and rejects anythi
 - Wet values are only 0 or 1. `wet` is absent when the chunk is dry, and is never an empty string.
 - Chunk entries are ascending by index and unique.
 - Body ids are unique. Fall targets exist. Every fall `at` lies inside the volume.
+- Water bodies are ascending by id bytes.
 - `falls` is in canonical order.
 
 ### One island input
