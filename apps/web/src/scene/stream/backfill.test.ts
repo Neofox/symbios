@@ -212,6 +212,28 @@ describe("durable replay history", () => {
     expect(driver.store.recentEvents.map((e) => e.seq)).toEqual([9]);
   });
 
+  it("gives up on a gap whose retry also fails and continues from the next snapshot", async () => {
+    const { driver, requests, resyncs, sendEvent, sendSnapshot, delivered } = delayedTransport();
+    sendEvent(9);
+    sendEvent(12);
+    requests[0]!.reject(new ObserverHttpError(503, undefined));
+    await Promise.resolve();
+    sendSnapshot(12);
+    expect(requests.map((r) => r.after)).toEqual([9, 9]);
+    requests[1]!.reject(new ObserverHttpError(503, undefined));
+    await Promise.resolve();
+    expect(resyncs).toEqual(["manual", "manual"]);
+
+    // The second resync's snapshot becomes the new baseline: no third fetch, no endless reload.
+    sendSnapshot(12);
+    expect(requests).toHaveLength(2);
+    expect(driver.info.phase).toBe("live");
+    expect(driver.info.eventCursor).toBe(12);
+    sendEvent(13);
+    expect(delivered).toEqual([9, 13]);
+    expect(driver.store.recentEvents.map((e) => e.seq)).toEqual([9, 13]);
+  });
+
   it("a conflicting log starts fresh at the replacement snapshot", async () => {
     const { driver, requests, resyncs, sendEvent, sendSnapshot, delivered } = delayedTransport();
     sendEvent(9);
