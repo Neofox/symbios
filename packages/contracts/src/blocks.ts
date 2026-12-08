@@ -1,0 +1,378 @@
+// The chunk codec and fingerprints of ADR 0012. The byte layouts there are
+// normative; the Go twin in internal/blocks/codec.go implements the same text,
+// and both are pinned by tests/contracts/testdata/block-vectors.json.
+//
+// Decoders accept exactly what the encoders produce. They reject; they never
+// repair.
+
+import type { BlockRules, BlockVolumeSpec, BlockWorld, WaterBody } from "./generated/types.ts";
+import { sha256 } from "./sha256.ts";
+
+export const CHUNK_SIZE = 16;
+export const CHUNK_CELLS = 4096;
+/** Size of a packed wet bitset: cell i is bit i & 7 (least significant first) of byte i >> 3. */
+export const WET_BYTES = 512;
+
+/** Index of cell (x, y, z) in a chunk: x fastest, then z, then y. Each argument is in [0, 16). */
+export function cellIndex(x: number, y: number, z: number): number {
+  return x + CHUNK_SIZE * (z + CHUNK_SIZE * y);
+}
+
+// ---- base64 ----
+
+const ALPHABET = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+// Reads of the typed arrays in this file are in range, hence the non-null assertions.
+const ALPHABET_VALUE = new Int8Array(256).fill(-1);
+for (let i = 0; i < ALPHABET.length; i++) ALPHABET_VALUE[ALPHABET.charCodeAt(i)] = i;
+
+function encodeBase64(raw: Uint8Array): string {
+  let out = "";
+  for (let i = 0; i < raw.length; i += 3) {
+    const b0 = raw[i]!;
+    const b1 = i + 1 < raw.length ? raw[i + 1]! : 0;
+    const b2 = i + 2 < raw.length ? raw[i + 2]! : 0;
+    out += ALPHABET.charAt(b0 >> 2) + ALPHABET.charAt(((b0 & 3) << 4) | (b1 >> 4));
+    out += i + 1 < raw.length ? ALPHABET.charAt(((b1 & 15) << 2) | (b2 >> 6)) : "=";
+    out += i + 2 < raw.length ? ALPHABET.charAt(b2 & 63) : "=";
+  }
+  return out;
+}
+
+// Standard padded base64 only: no whitespace, nothing outside RFC 4648 section 4,
+// required padding, zero trailing bits.
+function decodeBase64Strict(s: string): Uint8Array {
+  let pad = 0;
+  for (let i = 0; i < s.length; i++) {
+    const c = s.charCodeAt(i);
+    if (c === 0x20 || (c >= 0x09 && c <= 0x0d)) throw new Error(`base64 contains whitespace at offset ${i}`);
+    if (c === 0x3d) pad++;
+    else if (c > 255 || ALPHABET_VALUE[c]! < 0) throw new Error(`base64 character at offset ${i} is outside the standard alphabet`);
+    else if (pad > 0) throw new Error(`base64 padding is malformed: data after '=' at offset ${i}`);
+  }
+  if (s.length % 4 !== 0) throw new Error(`base64 length ${s.length} is not a multiple of 4 (padding required)`);
+  if (pad > 2) throw new Error(`base64 padding is malformed: ${pad} '=' characters`);
+  const dataLength = s.length - pad;
+  const out: number[] = [];
+  for (let i = 0; i < dataLength; i += 4) {
+    let group = 0;
+    let n = 0;
+    for (let k = i; k < i + 4 && k < dataLength; k++) {
+      group = (group << 6) | ALPHABET_VALUE[s.charCodeAt(k)]!;
+      n++;
+    }
+    group <<= 6 * (4 - n);
+    if (n === 4) out.push((group >> 16) & 255, (group >> 8) & 255, group & 255);
+    else if (n === 3) {
+      if ((group & 0xff) !== 0) throw new Error("base64 trailing bits are not zero");
+      out.push((group >> 16) & 255, (group >> 8) & 255);
+    } else if (n === 2) {
+      if ((group & 0xffff) !== 0) throw new Error("base64 trailing bits are not zero");
+      out.push((group >> 16) & 255);
+    } else {
+      throw new Error(`base64 padding is malformed: data length ${dataLength}`);
+    }
+  }
+  return Uint8Array.from(out);
+}
+
+// ---- runs ----
+
+function encodePairs(n: number, at: (i: number) => number): string {
+  const raw: number[] = [];
+  for (let i = 0; i < n; ) {
+    const v = at(i);
+    let j = i + 1;
+    while (j < n && at(j) === v) j++;
+    raw.push(v & 255, v >> 8, (j - i) & 255, (j - i) >> 8);
+    i = j;
+  }
+  return encodeBase64(Uint8Array.from(raw));
+}
+
+/** Run-encodes a chunk's material indices. Throws unless values has exactly 4,096 entries. */
+export function encodeRuns(values: Uint16Array): string {
+  if (values.length !== CHUNK_CELLS) throw new Error(`encodeRuns wants ${CHUNK_CELLS} values, got ${values.length}`);
+  return encodePairs(values.length, (i) => values[i]!);
+}
+
+interface RunPair { value: number; count: number }
+
+// The run structure shared by chunk data and wet strings. valueError returns a
+// message for an out-of-range value, or undefined.
+function decodePairs(s: string, valueError: (v: number) => string | undefined): RunPair[] {
+  if (s === "") throw new Error("empty run data");
+  const raw = decodeBase64Strict(s);
+  if (raw.length === 0 || raw.length % 4 !== 0) throw new Error(`decoded length ${raw.length} is not a non-zero multiple of 4`);
+  const view = new DataView(raw.buffer, raw.byteOffset, raw.byteLength);
+  const pairs: RunPair[] = [];
+  let sum = 0;
+  for (let i = 0; i < raw.length; i += 4) {
+    const value = view.getUint16(i, true);
+    const count = view.getUint16(i + 2, true);
+    const n = i / 4;
+    if (count === 0) throw new Error(`run ${n} has a zero count`);
+    if (n > 0 && pairs[n - 1]!.value === value) throw new Error(`run ${n} repeats material ${value} of the previous run`);
+    const problem = valueError(value);
+    if (problem !== undefined) throw new Error(`run ${n}: ${problem}`);
+    pairs.push({ value, count });
+    sum += count;
+  }
+  if (sum !== CHUNK_CELLS) throw new Error(`run counts sum to ${sum}, want ${CHUNK_CELLS}`);
+  return pairs;
+}
+
+/** Decodes run-encoded material indices; every index must be below the table length `materials`. */
+export function decodeRuns(s: string, materials: number): Uint16Array {
+  const pairs = decodePairs(s, (v) => (v >= materials ? `material ${v} is outside the table of ${materials}` : undefined));
+  const out = new Uint16Array(CHUNK_CELLS);
+  let i = 0;
+  for (const p of pairs) {
+    out.fill(p.value, i, i + p.count);
+    i += p.count;
+  }
+  return out;
+}
+
+const anyNonZero = (b: Uint8Array): boolean => b.some((x) => x !== 0);
+
+/**
+ * Run-encodes a packed wet bitset (512 bytes). Returns "" when every bit is zero: a dry chunk
+ * omits wet.
+ */
+export function encodeWet(bits: Uint8Array): string {
+  if (bits.length !== WET_BYTES) throw new Error(`encodeWet wants ${WET_BYTES} bytes, got ${bits.length}`);
+  if (!anyNonZero(bits)) return "";
+  return encodePairs(CHUNK_CELLS, (i) => (bits[i >> 3]! >> (i & 7)) & 1);
+}
+
+/** Decodes a wet string to the packed 512-byte bitset. Never empty, never all dry. */
+export function decodeWet(s: string): Uint8Array {
+  if (s === "") throw new Error("wet is empty; a dry chunk omits wet");
+  const pairs = decodePairs(s, (v) => (v > 1 ? `wet value ${v} is not 0 or 1` : undefined));
+  const bits = new Uint8Array(WET_BYTES);
+  let i = 0;
+  for (const p of pairs) {
+    if (p.value === 1) for (let k = 0; k < p.count; k++) bits[(i + k) >> 3]! |= 1 << ((i + k) & 7);
+    i += p.count;
+  }
+  if (!anyNonZero(bits)) throw new Error("wet is all dry; a dry chunk omits wet");
+  return bits;
+}
+
+// ---- fingerprints ----
+
+const toHex = (b: Uint8Array): string => Array.from(b, (x) => x.toString(16).padStart(2, "0")).join("");
+
+/**
+ * First 8 bytes, as 16 lowercase hex characters, of SHA-256 over the 4,096 little-endian uint16
+ * material indices followed by the 512 packed wet bytes. wet may be null, meaning dry.
+ */
+export function chunkFingerprint(values: Uint16Array, wet: Uint8Array | null): string {
+  if (values.length !== CHUNK_CELLS) throw new Error(`chunkFingerprint wants ${CHUNK_CELLS} values, got ${values.length}`);
+  if (wet !== null && wet.length !== WET_BYTES) throw new Error(`chunkFingerprint wants ${WET_BYTES} wet bytes, got ${wet.length}`);
+  const buf = new Uint8Array(CHUNK_CELLS * 2 + WET_BYTES);
+  const view = new DataView(buf.buffer);
+  for (let i = 0; i < CHUNK_CELLS; i++) view.setUint16(i * 2, values[i]!, true);
+  if (wet !== null) buf.set(wet, CHUNK_CELLS * 2);
+  return toHex(sha256(buf).subarray(0, 8));
+}
+
+let air: string | undefined;
+/** Fingerprint of an all-air, dry chunk. */
+export function airFingerprint(): string {
+  air ??= chunkFingerprint(new Uint16Array(CHUNK_CELLS), null);
+  return air;
+}
+
+const utf8 = new TextEncoder();
+
+/**
+ * The world fingerprint of ADR 0012. `chunks` has one entry per chunk index of the volume,
+ * ascending; "" stands for an omitted chunk. Bodies are hashed in the order given: they must be
+ * ascending by id bytes, which validateWorld enforces.
+ */
+export function worldFingerprint(chunks: readonly string[], bodies: readonly WaterBody[]): string {
+  const parts: Uint8Array[] = [];
+  chunks.forEach((c, i) => {
+    const f = c === "" ? airFingerprint() : c;
+    if (!/^[0-9a-f]{16}$/.test(f)) throw new Error(`chunk ${i} fingerprint "${c}" is not 16 lowercase hex characters`);
+    parts.push(Uint8Array.from(f.match(/../g) ?? [], (h) => parseInt(h, 16)));
+  });
+  for (const b of bodies) {
+    const head = utf8.encode(b.id);
+    const fixed = new Uint8Array(head.length + 1 + 1 + 4 + 8 + 4 + 2);
+    const v = new DataView(fixed.buffer);
+    fixed.set(head, 0);
+    let o = head.length + 1; // the 0x00 after the id is already zero
+    v.setUint8(o, b.kind === "sea" ? 0 : b.kind === "spring" ? 1 : 2);
+    o += 1;
+    v.setInt32(o, b.levelMm, true);
+    o += 4;
+    v.setBigInt64(o, BigInt(b.volumeLiters ?? -1), true);
+    o += 8;
+    v.setInt32(o, b.inflowLitersPerTick ?? -1, true);
+    o += 4;
+    v.setUint16(o, b.falls.length, true);
+    parts.push(fixed);
+    for (const f of b.falls) {
+      const at = new Uint8Array(6);
+      const av = new DataView(at.buffer);
+      av.setInt16(0, f.at.x, true);
+      av.setInt16(2, f.at.y, true);
+      av.setInt16(4, f.at.z, true);
+      parts.push(at, utf8.encode(f.to), new Uint8Array(1));
+    }
+  }
+  const total = parts.reduce((n, p) => n + p.length, 0);
+  const buf = new Uint8Array(total);
+  let off = 0;
+  for (const p of parts) {
+    buf.set(p, off);
+    off += p.length;
+  }
+  return toHex(sha256(buf).subarray(0, 8));
+}
+
+// ---- worlds ----
+
+function chunkCount(v: BlockVolumeSpec): number {
+  return (v.size.x / v.chunkSize) * (v.size.y / v.chunkSize) * (v.size.z / v.chunkSize);
+}
+
+// Byte-wise order of UTF-8, which differs from JS string order outside the BMP.
+function compareBytes(a: string, b: string): number {
+  const x = utf8.encode(a);
+  const y = utf8.encode(b);
+  const n = Math.min(x.length, y.length);
+  for (let i = 0; i < n; i++) if (x[i] !== y[i]) return x[i]! - y[i]!;
+  return x.length - y.length;
+}
+
+// Checks the chunk list (ascending, unique, in range, decodable) and calls visit for every chunk.
+function walkChunks(w: BlockWorld, visit?: (c: BlockWorld["chunks"][number], values: Uint16Array, wet: Uint8Array | null) => void): void {
+  if (w.volume.chunkSize !== CHUNK_SIZE) throw new Error(`volume chunkSize is ${w.volume.chunkSize}, the codec fixes it at ${CHUNK_SIZE}`);
+  const count = chunkCount(w.volume);
+  let prev = -1;
+  for (const c of w.chunks) {
+    if (c.i < 0 || c.i >= count) throw new Error(`chunk ${c.i}: index is outside the chunk range [0, ${count})`);
+    if (c.i === prev) throw new Error(`chunk ${c.i}: duplicate index`);
+    if (c.i < prev) throw new Error(`chunk ${c.i}: index is not ascending (follows chunk ${prev})`);
+    prev = c.i;
+    let values: Uint16Array;
+    try {
+      values = decodeRuns(c.data, w.materials.length);
+    } catch (e) {
+      throw new Error(`chunk ${c.i}: data: ${(e as Error).message}`);
+    }
+    let wet: Uint8Array | null = null;
+    if (c.wet !== undefined) {
+      try {
+        wet = decodeWet(c.wet);
+      } catch (e) {
+        throw new Error(`chunk ${c.i}: wet: ${(e as Error).message}`);
+      }
+    }
+    visit?.(c, values, wet);
+  }
+}
+
+/**
+ * Validates a full download against the rules: the volume and material table must equal the
+ * rules', the chunk list must be ascending, unique, in range and decodable, water bodies must be
+ * unique and ascending by id bytes, fall targets must exist, fall positions must lie inside the
+ * volume and falls must be in canonical order. Fingerprints are checked by verifyFingerprints.
+ */
+export function validateWorld(w: BlockWorld, r: BlockRules): void {
+  const a = w.volume;
+  const b = r.volume;
+  if (
+    a.origin.x !== b.origin.x || a.origin.y !== b.origin.y || a.origin.z !== b.origin.z ||
+    a.blockMeters !== b.blockMeters || a.chunkSize !== b.chunkSize ||
+    a.size.x !== b.size.x || a.size.y !== b.size.y || a.size.z !== b.size.z
+  ) {
+    throw new Error(`volume ${JSON.stringify(a)} does not match the rules' volume ${JSON.stringify(b)}`);
+  }
+  if (w.materials.length !== r.materials.length) {
+    throw new Error(`materials has ${w.materials.length} entries, the rules have ${r.materials.length}`);
+  }
+  w.materials.forEach((m, i) => {
+    const want = r.materials[i]!.slug;
+    if (m !== want) throw new Error(`materials[${i}] is "${m}", the rules say "${want}"`);
+  });
+  walkChunks(w);
+  const ids = new Set(w.water.map((x) => x.id));
+  const size = w.volume.size;
+  w.water.forEach((body, i) => {
+    if (i > 0) {
+      const prev = w.water[i - 1]!.id;
+      const order = compareBytes(body.id, prev);
+      if (order === 0) throw new Error(`water body "${body.id}": duplicate id`);
+      if (order < 0) throw new Error(`water body "${body.id}" is out of order after "${prev}": bodies are ascending by id bytes`);
+    }
+    let prevCell = -1;
+    let prevTo = "";
+    body.falls.forEach((f, j) => {
+      if (!ids.has(f.to)) throw new Error(`water body "${body.id}": fall ${j} targets unknown body "${f.to}"`);
+      const { x, y, z } = f.at;
+      if (x < 0 || x >= size.x || y < 0 || y >= size.y || z < 0 || z >= size.z) {
+        throw new Error(`water body "${body.id}": fall ${j} at (${x},${y},${z}) is outside the volume`);
+      }
+      const cell = x + size.x * (z + size.z * y);
+      if (j > 0 && (cell < prevCell || (cell === prevCell && compareBytes(f.to, prevTo) < 0))) {
+        throw new Error(`water body "${body.id}": fall ${j} is not in canonical order (by cell of at, then by to)`);
+      }
+      prevCell = cell;
+      prevTo = f.to;
+    });
+  });
+}
+
+/**
+ * Recomputes every chunk fingerprint and the world fingerprint of a full download. The error names
+ * the first mismatching chunk index, or "world".
+ */
+export function verifyFingerprints(w: BlockWorld): void {
+  const chunks: string[] = new Array<string>(chunkCount(w.volume)).fill("");
+  walkChunks(w, (c, values, wet) => {
+    const got = chunkFingerprint(values, wet);
+    if (got !== c.fingerprint) throw new Error(`chunk ${c.i}: fingerprint is "${c.fingerprint}", recomputed "${got}"`);
+    chunks[c.i] = got;
+  });
+  const got = worldFingerprint(chunks, w.water);
+  if (got !== w.fingerprint) throw new Error(`world fingerprint is "${w.fingerprint}", recomputed "${got}"`);
+}
+
+// ---- rules ----
+
+/**
+ * Cross-field invariants of the material table and volume that the schema cannot express. The
+ * messages mirror internal/blocks/rules.go.
+ */
+export function validateRules(r: BlockRules): void {
+  if (r.materials.length === 0) throw new Error("no materials");
+  const first = r.materials[0]!;
+  if (first.slug !== "air" || first.category !== "air") {
+    throw new Error(`material 0 must be air (slug "${first.slug}", category "${first.category}")`);
+  }
+  const seen = new Map<string, number>();
+  let bedrock = 0;
+  r.materials.forEach((m, i) => {
+    const j = seen.get(m.slug);
+    if (j !== undefined) throw new Error(`material ${i} repeats slug "${m.slug}" of material ${j}`);
+    seen.set(m.slug, i);
+    if (m.category === "air" && i !== 0) throw new Error(`material ${i} ("${m.slug}") has category air; only index 0 may`);
+    if (m.category === "bedrock") bedrock++;
+    const editable = m.category === "ground" || m.category === "building";
+    if (m.diggable && !editable) throw new Error(`material ${i} ("${m.slug}") is ${m.category} and cannot be diggable`);
+    if (m.placeable && !editable) throw new Error(`material ${i} ("${m.slug}") is ${m.category} and cannot be placeable`);
+    if (m.diggable && m.digMillis === undefined) throw new Error(`diggable material ${i} ("${m.slug}") has no digMillis`);
+    if (m.diggable && m.yields === undefined) throw new Error(`diggable material ${i} ("${m.slug}") has no yields`);
+  });
+  if (bedrock !== 1) throw new Error(`want exactly one bedrock material, have ${bedrock}`);
+  const c = r.volume.chunkSize;
+  if (!(c >= 1)) throw new Error(`chunkSize must be positive, have ${c}`);
+  const s = r.volume.size;
+  if (s.x % c !== 0 || s.y % c !== 0 || s.z % c !== 0) {
+    throw new Error(`size ${s.x}x${s.y}x${s.z} is not divisible by chunkSize ${c}`);
+  }
+}

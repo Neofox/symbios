@@ -16,3 +16,20 @@ export {
   type ValidationResult,
 } from "./validate.ts";
 export { type StreamAction, StreamTracker } from "./stream.ts";
+export {
+  CHUNK_CELLS,
+  CHUNK_SIZE,
+  WET_BYTES,
+  airFingerprint,
+  cellIndex,
+  chunkFingerprint,
+  decodeRuns,
+  decodeWet,
+  encodeRuns,
+  encodeWet,
+  validateRules,
+  validateWorld,
+  verifyFingerprints,
+  worldFingerprint,
+} from "./blocks.ts";
+export { sha256 } from "./sha256.ts";

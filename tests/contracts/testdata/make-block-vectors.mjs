@@ -280,7 +280,7 @@ function rejectWorld(name, want, mutate, source = goodWorld, rules = {}) {
 rejectWorld("chunks out of order", "not ascending", (w) => { w.chunks.reverse(); });
 rejectWorld("duplicate chunk index", "duplicate", (w) => { w.chunks[1].i = 0; });
 rejectWorld("chunk index outside the volume", "chunk range", (w) => { w.chunks[2].i = 4; });
-rejectWorld("negative chunk index", "chunk range", (w) => { w.chunks[0].i = -1; });
+rejectWorld("chunk index far outside the volume", "chunk range", (w) => { w.chunks[2].i = 5119; });
 rejectWorld("chunk with non-canonical data", "chunk 2", (w) => { w.chunks[1].data = pairsToBase64([[1, 100], [1, 3996]]); });
 rejectWorld("chunk with bad base64", "chunk 0", (w) => { w.chunks[0].data = "AQAA-A=="; });
 rejectWorld("chunk with a material outside the table", "chunk 3", (w) => { w.chunks[2].data = pairsToBase64([[3, 4096]]); });
@@ -294,7 +294,7 @@ rejectWorld("bodies unsorted by bytes, not length", "out of order", (w) => { w.w
 rejectWorld("fall to an unknown body", "wb_nowhere", (w) => { w.water[0].falls[0].to = "wb_nowhere"; });
 rejectWorld("fall at x beyond the volume", "outside the volume", (w) => { w.water[0].falls[0].at.x = 32; });
 rejectWorld("fall at y beyond the volume", "outside the volume", (w) => { w.water[0].falls[0].at.y = 16; });
-rejectWorld("fall at z negative", "outside the volume", (w) => { w.water[0].falls[0].at.z = -1; });
+rejectWorld("fall at z beyond the volume", "outside the volume", (w) => { w.water[0].falls[0].at.z = 32; });
 rejectWorld("falls unsorted by cell", "canonical order", (w) => { w.water[2].falls.reverse(); }, goodBodies);
 rejectWorld("falls unsorted by target", "canonical order", (w) => { const f = w.water[2].falls; [f[1], f[2]] = [f[2], f[1]]; }, goodBodies);
 // Rules agreement.

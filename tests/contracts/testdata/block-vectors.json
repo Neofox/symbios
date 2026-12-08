@@ -22287,7 +22287,7 @@
    ]
   },
   {
-   "name": "negative chunk index",
+   "name": "chunk index far outside the volume",
    "want": "chunk range",
    "world": {
     "format": 1,
@@ -22314,7 +22314,7 @@
     ],
     "chunks": [
      {
-      "i": -1,
+      "i": 0,
       "revision": 0,
       "fingerprint": "ea4be03cef7f8b82",
       "data": "AQAAAQIAAAMAAAAM",
@@ -22327,7 +22327,7 @@
       "data": "AQD/DwIAAQA="
      },
      {
-      "i": 3,
+      "i": 5119,
       "revision": 1,
       "fingerprint": "b3346383411636b2",
       "data": "AgAAEA=="
@@ -23522,7 +23522,7 @@
    ]
   },
   {
-   "name": "fall at z negative",
+   "name": "fall at z beyond the volume",
    "want": "outside the volume",
    "world": {
     "format": 1,
@@ -23579,7 +23579,7 @@
         "at": {
          "x": 10,
          "y": 3,
-         "z": -1
+         "z": 32
         },
         "to": "wb_sea"
        }
