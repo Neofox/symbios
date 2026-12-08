@@ -1,0 +1,425 @@
+// Converts today's heightfield island into the starting block world of ADR 0012: 0.5 m blocks,
+// water bodies at flat levels with falls between them, and wet cells. build-assets.ts exports the
+// result as assets/runtime/world/island.blocks.json.gz.
+//
+// Pure: the same terrain and rules always give a deep-equal, byte-equal BlockWorld. Every loop runs
+// in ascending index order; nothing depends on Map or Set insertion order of computed keys.
+import {
+  CHUNK_SIZE,
+  WET_BYTES,
+  chunkFingerprint,
+  encodeRuns,
+  encodeWet,
+  worldFingerprint,
+  type BlockChunk,
+  type BlockRules,
+  type BlockWorld,
+  type StaticProp,
+  type WaterBody,
+  type WaterFall,
+} from "@symbios/contracts";
+import manifest from "../../../../../worlds/island/manifest.json" with { type: "json" };
+import { RAMP_DELTA, SURFACES, type Surface, type TerrainData } from "../terrain/terrain-data.ts";
+
+/** The block material of each terrain surface; the column's top block. */
+export const SURFACE_MATERIAL: Record<Surface, string> = {
+  grass: "grass",
+  meadow: "meadow_grass",
+  forest: "forest_floor",
+  autumn: "autumn_floor",
+  glade: "glade_moss",
+  marsh: "marsh",
+  dirt: "dirt",
+  path: "path",
+  tilled: "tilled_soil",
+  pond_bed: "pond_bed",
+  sand: "sand",
+  dune: "dune_sand",
+  clay: "clay",
+  stone: "stone",
+  rock: "rock",
+};
+
+/** The sea: an infinite body whose surface sits inside block 16, 0.0 to 0.5 m. */
+export const SEA_LEVEL_MM = 375;
+
+const SPRING_INFLOW_LITERS_PER_TICK = 40;
+const MAX_FALLS = 256;
+const SUBSOIL_BLOCKS = 3;
+const BODY_ID = /^wb_[a-z0-9_]{1,40}$/;
+
+// Under the top block: three blocks of `under`, then `base` down to layer 1, then bedrock.
+const SUBSOIL: Record<Surface, { under: string; base: string }> = {
+  grass: { under: "dirt", base: "stone" },
+  meadow: { under: "dirt", base: "stone" },
+  forest: { under: "dirt", base: "stone" },
+  autumn: { under: "dirt", base: "stone" },
+  glade: { under: "dirt", base: "stone" },
+  marsh: { under: "dirt", base: "stone" },
+  dirt: { under: "dirt", base: "stone" },
+  path: { under: "dirt", base: "stone" },
+  tilled: { under: "dirt", base: "stone" },
+  pond_bed: { under: "dirt", base: "stone" },
+  sand: { under: "sand", base: "stone" },
+  dune: { under: "sand", base: "stone" },
+  clay: { under: "clay", base: "stone" },
+  stone: { under: "stone", base: "stone" },
+  rock: { under: "rock", base: "rock" },
+};
+
+const NEIGHBOURS = [[-1, 0], [1, 0], [0, -1], [0, 1]] as const;
+
+// Byte-wise order of UTF-8, as ADR 0012 sorts ids.
+const utf8 = new TextEncoder();
+function compareBytes(a: string, b: string): number {
+  const x = utf8.encode(a);
+  const y = utf8.encode(b);
+  const n = Math.min(x.length, y.length);
+  for (let i = 0; i < n; i++) if (x[i] !== y[i]) return x[i]! - y[i]!;
+  return x.length - y.length;
+}
+
+interface Body {
+  id: string;
+  levelMm: number;
+}
+
+interface Group {
+  id: string;
+  kind: WaterBody["kind"];
+  levelMm: number;
+  /** Σ of water depth in millimetres over the group's water blocks. */
+  depthMm: number;
+  /** Every fall found, with the volume cell index of `at`; sorted and deduplicated at the end. */
+  falls: (WaterFall & { cell: number })[];
+}
+
+/** Converts the island terrain to its starting block world, at event cursor 0 and revision 0. */
+export function convertIsland(t: TerrainData, rules: BlockRules): BlockWorld {
+  const v = rules.volume;
+  const X = v.size.x, Y = v.size.y, Z = v.size.z;
+  const bm = v.blockMeters;
+  const perCell = t.cellSizeMeters / bm;
+  if (v.chunkSize !== CHUNK_SIZE) throw new Error(`island blocks: chunkSize ${v.chunkSize}, the codec fixes ${CHUNK_SIZE}`);
+  if (!Number.isInteger(perCell) || t.gridWidth * perCell !== X || t.gridDepth * perCell !== Z || t.origin.x !== v.origin.x || t.origin.z !== v.origin.z) {
+    throw new Error("island blocks: the terrain grid must cover the block volume's x and z exactly");
+  }
+  const originMm = Math.round(v.origin.y * 1000);
+  const blockMm = Math.round(bm * 1000);
+  const bottomMm = (y: number) => originMm + y * blockMm;
+  /** The block whose top face is at world y `m` metres. */
+  const blockUnder = (m: number, what: string) => {
+    const k = (m - v.origin.y) / bm;
+    if (!Number.isInteger(k) || k < 1 || k > Y) throw new Error(`island blocks: ${what} at ${m} m is not a block face inside the volume`);
+    return k - 1;
+  };
+
+  // ---- materials ----
+  const slugs = rules.materials.map((m) => m.slug);
+  const material = (slug: string) => {
+    const i = slugs.indexOf(slug);
+    if (i < 0) throw new Error(`island blocks: material "${slug}" is not in the rules`);
+    return i;
+  };
+  if (rules.materials[0]?.category !== "air") throw new Error("island blocks: material 0 must be air");
+  const AIR = 0;
+  const WATER = material("water");
+  const BEDROCK = material("bedrock");
+  const PLANK = material("plank");
+  const solid = rules.materials.map((m) => m.category !== "air" && m.category !== "fluid");
+  const wettable = rules.materials.map((m) => m.wettable);
+  const layers = SURFACES.map((s) => ({ top: material(SURFACE_MATERIAL[s]), under: material(SUBSOIL[s].under), base: material(SUBSOIL[s].base) }));
+
+  // ---- chunks ----
+  const CX = X / CHUNK_SIZE, CY = Y / CHUNK_SIZE, CZ = Z / CHUNK_SIZE;
+  const chunkCount = CX * CY * CZ;
+  const values: (Uint16Array | null)[] = new Array<Uint16Array | null>(chunkCount).fill(null);
+  const wetBits: (Uint8Array | null)[] = new Array<Uint8Array | null>(chunkCount).fill(null);
+  const chunkOf = (x: number, y: number, z: number) => (x >> 4) + CX * ((z >> 4) + CZ * (y >> 4));
+  const cellOf = (x: number, y: number, z: number) => (x & 15) + CHUNK_SIZE * ((z & 15) + CHUNK_SIZE * (y & 15));
+  const inVolume = (x: number, y: number, z: number) => x >= 0 && y >= 0 && z >= 0 && x < X && y < Y && z < Z;
+  const get = (x: number, y: number, z: number) => values[chunkOf(x, y, z)]?.[cellOf(x, y, z)] ?? AIR;
+  const set = (x: number, y: number, z: number, m: number) => {
+    const c = chunkOf(x, y, z);
+    (values[c] ??= new Uint16Array(4096))[cellOf(x, y, z)] = m;
+  };
+
+  // ---- bodies: the sea, then one per pond ----
+  const bodies: Body[] = [{ id: "wb_sea", levelMm: SEA_LEVEL_MM }];
+  const W = t.gridWidth, D = t.gridDepth;
+  const pondOf = new Int16Array(W * D).fill(-1);
+  let spring = -1;
+  t.ponds.forEach((p, i) => {
+    const id = `wb_${p.id}`;
+    const levelMm = p.levelMeters * 1000;
+    if (!BODY_ID.test(id)) throw new Error(`island blocks: pond "${p.id}" gives body id "${id}", which is not a valid body id`);
+    if (bodies.some((b) => b.id === id)) throw new Error(`island blocks: duplicate body id "${id}"`);
+    if (!Number.isInteger(levelMm)) throw new Error(`island blocks: ${id} level ${p.levelMeters} m is not a whole number of millimetres`);
+    bodies.push({ id, levelMm });
+    for (const c of p.cells) {
+      if (c < 0 || c >= W * D) throw new Error(`island blocks: ${id} cell ${c} is outside the grid`);
+      if (pondOf[c] !== -1) throw new Error(`island blocks: cell ${c} belongs to two ponds`);
+      pondOf[c] = i + 1;
+    }
+    // The highest river body is the spring that feeds the river.
+    if (p.id.startsWith("river_") && (spring < 0 || levelMm > bodies[spring]!.levelMm)) spring = i + 1;
+  });
+  for (const b of bodies) {
+    if ((b.levelMm - originMm) % blockMm === 0) throw new Error(`island blocks: ${b.id} level ${b.levelMm} mm lies on a block boundary`);
+  }
+  const levelTop = bodies.map((b) => Math.floor((b.levelMm - originMm) / blockMm));
+
+  // ---- bridge decks ----
+  const deckCell = new Uint8Array(W * D);
+  const plankAt = new Int16Array(W * D).fill(-1);
+  for (const b of t.bridges) {
+    const [dx, dz] = RAMP_DELTA[b.dir];
+    const plank = blockUnder(t.origin.y + b.deck * t.heightStepMeters, `bridge ${b.x},${b.z} deck`) + 1;
+    for (let i = 0; i < b.length; i++) {
+      const x = b.x + dx * i, z = b.z + dz * i;
+      if (x < 0 || z < 0 || x >= W || z >= D) throw new Error(`island blocks: bridge ${b.x},${b.z} leaves the grid`);
+      const c = z * W + x;
+      deckCell[c] = 1;
+      plankAt[c] = plank;
+    }
+  }
+
+  // ---- columns: ground, water and planks ----
+  const N = X * Z;
+  const top = new Int16Array(N); // highest ground block
+  const waterTop = new Int16Array(N).fill(-1); // highest water block, or -1
+  const bodyOf = new Int16Array(N).fill(-1); // body index before merging, or -1
+  const plankTop = new Int16Array(N).fill(-1);
+  for (let cz = 0; cz < D; cz++) {
+    for (let cx = 0; cx < W; cx++) {
+      const c = cz * W + cx;
+      const h = t.origin.y + t.heights[c]! * t.heightStepMeters;
+      const ground = blockUnder(h, `ground of cell ${cx},${cz}`);
+      if (ground < 1) throw new Error(`island blocks: ground of cell ${cx},${cz} at ${h} m leaves no block above bedrock`);
+      const surface = t.surface[c]!;
+      const layer = layers[surface];
+      if (!layer) throw new Error(`island blocks: cell ${cx},${cz} has unknown surface ${surface}`);
+      const body = pondOf[c]! >= 0 ? pondOf[c]! : h * 1000 < SEA_LEVEL_MM ? 0 : -1;
+      const water = body < 0 ? -1 : levelTop[body]!;
+      if (body >= 0 && water <= ground) throw new Error(`island blocks: ${bodies[body]!.id} cell ${cx},${cz} has its ground at ${h} m, not under its water`);
+      if (water >= Y) throw new Error(`island blocks: ${bodies[body]!.id} rises above the volume`);
+      const plank = plankAt[c]!;
+      if (deckCell[c] && (plank <= Math.max(ground, water) || plank >= Y)) {
+        throw new Error(`island blocks: bridge deck at ${cx},${cz} does not clear the ground and water below it`);
+      }
+      for (let sz = 0; sz < perCell; sz++) {
+        for (let sx = 0; sx < perCell; sx++) {
+          const x = cx * perCell + sx, z = cz * perCell + sz;
+          const col = x + X * z;
+          top[col] = ground;
+          set(x, 0, z, BEDROCK);
+          for (let y = 1; y <= ground; y++) set(x, y, z, y === ground ? layer.top : y >= ground - SUBSOIL_BLOCKS ? layer.under : layer.base);
+          if (body >= 0) {
+            bodyOf[col] = body;
+            waterTop[col] = water;
+            for (let y = ground + 1; y <= water; y++) set(x, y, z, WATER);
+          }
+          if (deckCell[c]) {
+            plankTop[col] = plank;
+            set(x, plank, z, PLANK);
+          }
+        }
+      }
+    }
+  }
+
+  // ---- merge bodies that touch at the same level ----
+  const parent = bodies.map((_, i) => i);
+  const find = (i: number): number => {
+    while (parent[i] !== i) i = parent[i] = parent[parent[i]!]!;
+    return i;
+  };
+  for (let z = 0; z < Z; z++) {
+    for (let x = 0; x < X; x++) {
+      const a = bodyOf[x + X * z]!;
+      if (a < 0) continue;
+      for (const [nx, nz] of [[x + 1, z], [x, z + 1]] as const) {
+        if (nx >= X || nz >= Z) continue;
+        const b = bodyOf[nx + X * nz]!;
+        if (b < 0 || bodies[a]!.levelMm !== bodies[b]!.levelMm) continue;
+        const ra = find(a), rb = find(b);
+        if (ra !== rb) parent[Math.max(ra, rb)] = Math.min(ra, rb);
+      }
+    }
+  }
+  // A group is named by the sea if the sea is in it, otherwise by its smallest id; it is a spring
+  // if the spring is in it.
+  const groupOf = bodies.map((_, i) => find(i));
+  // Indexed by root body index; the root is the group's smallest body index, so the sea's group
+  // is created by the sea.
+  const groups: (Group | undefined)[] = [];
+  bodies.forEach((b, i) => {
+    const root = groupOf[i]!;
+    const g = groups[root];
+    const kind: WaterBody["kind"] = i === 0 ? "sea" : i === spring ? "spring" : "pool";
+    if (!g) {
+      groups[root] = { id: b.id, kind, levelMm: b.levelMm, depthMm: 0, falls: [] };
+      return;
+    }
+    if (g.kind !== "sea" && (kind === "sea" || compareBytes(b.id, g.id) < 0)) g.id = b.id;
+    if (kind === "sea" || (kind === "spring" && g.kind === "pool")) g.kind = kind;
+  });
+  const group = (body: number) => groups[groupOf[body]!]!;
+
+  // ---- volumes and falls ----
+  for (let z = 0; z < Z; z++) {
+    for (let x = 0; x < X; x++) {
+      const col = x + X * z;
+      const a = bodyOf[col]!;
+      if (a < 0) continue;
+      const g = group(a);
+      for (let y = top[col]! + 1; y <= waterTop[col]!; y++) g.depthMm += Math.min(g.levelMm, bottomMm(y + 1)) - bottomMm(y);
+      for (const [dx, dz] of NEIGHBOURS) {
+        const nx = x + dx, nz = z + dz;
+        if (nx < 0 || nz < 0 || nx >= X || nz >= Z) continue;
+        const b = bodyOf[nx + X * nz]!;
+        if (b < 0) continue;
+        const h = group(b);
+        if (h === g || g.levelMm <= h.levelMm) continue;
+        const y = waterTop[col]!;
+        const cell = x + X * (z + Z * y);
+        g.falls.push({ at: { x, y, z }, to: h.id, cell });
+      }
+    }
+  }
+
+  const water: WaterBody[] = groups
+    .filter((g) => g !== undefined)
+    .sort((a, b) => compareBytes(a.id, b.id))
+    .map((g) => {
+      // Canonical order (ADR 0012): by the volume cell index of `at`, then by `to` bytes, each
+      // (at, to) once.
+      const falls = g.falls
+        .sort((a, b) => a.cell - b.cell || compareBytes(a.to, b.to))
+        .filter((f, i, all) => i === 0 || f.cell !== all[i - 1]!.cell || f.to !== all[i - 1]!.to);
+      if (falls.length > MAX_FALLS) throw new Error(`island blocks: ${g.id} has ${falls.length} falls, more than ${MAX_FALLS}`);
+      const body: WaterBody = { id: g.id, kind: g.kind, levelMm: g.levelMm, falls: falls.map((f) => ({ at: f.at, to: f.to })) };
+      if (g.kind === "pool") body.volumeLiters = Math.round(g.depthMm / 4);
+      if (g.kind === "spring") body.inflowLitersPerTick = SPRING_INFLOW_LITERS_PER_TICK;
+      return body;
+    });
+  const byId = new Map(water.map((b) => [b.id, b]));
+  const fallKeys = new Set(water.flatMap((b) => b.falls.map((f) => `${b.id} ${f.at.x},${f.at.y},${f.at.z} ${f.to}`)));
+
+  // ---- at rest: no pool or spring water may move on the first tick ----
+  const restless: string[] = [];
+  const unrest = (s: string) => restless.push(s);
+  for (let z = 0; z < Z; z++) {
+    for (let x = 0; x < X; x++) {
+      const col = x + X * z;
+      const a = bodyOf[col]!;
+      if (a < 0) continue;
+      const g = byId.get(group(a).id)!;
+      if (g.kind === "sea") continue; // open at the volume's edge
+      const lip = waterTop[col]!;
+      for (let y = top[col]! + 1; y <= lip; y++) {
+        const here = `${g.id} (level ${g.levelMm} mm) water ${x},${y},${z}`;
+        if (get(x, y, z) !== WATER) unrest(`${here} is not water`);
+        const below = get(x, y - 1, z);
+        if (!solid[below] && below !== WATER) unrest(`${here} has air below`);
+        for (const [dx, dz] of NEIGHBOURS) {
+          const nx = x + dx, nz = z + dz;
+          if (!inVolume(nx, y, nz)) {
+            unrest(`${here} is open to the volume's edge at ${nx},${y},${nz}`);
+            continue;
+          }
+          const m = get(nx, y, nz);
+          if (solid[m]) continue;
+          const b = bodyOf[nx + X * nz]!;
+          const other = b < 0 ? undefined : byId.get(group(b).id)!;
+          if (m === WATER && other === g) continue;
+          const what = other ? `${other.id} (level ${other.levelMm} mm)` : "no body";
+          if (m === WATER) {
+            const ok = other !== undefined && other.levelMm !== g.levelMm && (other.levelMm < g.levelMm
+              ? fallKeys.has(`${g.id} ${x},${lip},${z} ${other.id}`)
+              : fallKeys.has(`${other.id} ${nx},${waterTop[nx + X * nz]},${nz} ${g.id}`));
+            if (!ok) unrest(`${here} touches water ${nx},${y},${nz} of ${what} without a fall`);
+          } else if (!(other !== undefined && other.levelMm < g.levelMm && fallKeys.has(`${g.id} ${x},${lip},${z} ${other.id}`))) {
+            unrest(`${here} touches air at ${nx},${y},${nz}, whose column holds ${what}, without a declared lip`);
+          }
+        }
+      }
+    }
+  }
+  if (restless.length > 0) {
+    throw new Error(`island blocks: the world is not at rest at ${restless.length} cell(s):\n  ${restless.slice(0, 40).join("\n  ")}${restless.length > 40 ? "\n  ..." : ""}`);
+  }
+
+  // ---- wet: every wettable solid block 6-adjacent to water ----
+  const markWet = (x: number, y: number, z: number) => {
+    if (!inVolume(x, y, z)) return;
+    const m = get(x, y, z);
+    if (!solid[m] || !wettable[m]) return;
+    const cell = cellOf(x, y, z);
+    (wetBits[chunkOf(x, y, z)] ??= new Uint8Array(WET_BYTES))[cell >> 3]! |= 1 << (cell & 7);
+  };
+  for (let z = 0; z < Z; z++) {
+    for (let x = 0; x < X; x++) {
+      const col = x + X * z;
+      for (let y = top[col]! + 1; y <= waterTop[col]!; y++) {
+        markWet(x - 1, y, z);
+        markWet(x + 1, y, z);
+        markWet(x, y - 1, z);
+        markWet(x, y + 1, z);
+        markWet(x, y, z - 1);
+        markWet(x, y, z + 1);
+      }
+    }
+  }
+
+  // ---- encode: omit only all-air, dry chunks ----
+  const chunks: BlockChunk[] = [];
+  const fingerprints: string[] = [];
+  for (let i = 0; i < chunkCount; i++) {
+    const vals = values[i];
+    const wet = wetBits[i] ?? null;
+    if ((!vals || vals.every((m) => m === AIR)) && !wet) {
+      fingerprints.push("");
+      continue;
+    }
+    const data = vals ?? new Uint16Array(4096);
+    const fingerprint = chunkFingerprint(data, wet);
+    const chunk: BlockChunk = { i, revision: 0, fingerprint, data: encodeRuns(data) };
+    if (wet) chunk.wet = encodeWet(wet);
+    chunks.push(chunk);
+    fingerprints.push(fingerprint);
+  }
+
+  // ---- props: the bridge spans become the plank deck ----
+  const props: StaticProp[] = [];
+  for (const p of t.props) {
+    if (p.assetId === "prop.bridge_span") continue;
+    let y = p.y;
+    if (y === undefined) {
+      const x = Math.floor((p.x - v.origin.x) / bm), z = Math.floor((p.z - v.origin.z) / bm);
+      if (x < 0 || z < 0 || x >= X || z >= Z) throw new Error(`island blocks: ${p.assetId} at ${p.x},${p.z} is outside the volume`);
+      const col = x + X * z;
+      const face = plankTop[col]! >= 0 ? plankTop[col]! : top[col]!;
+      y = v.origin.y + (face + 1) * bm;
+    }
+    props.push({ assetId: p.assetId, x: p.x, y, z: p.z, rotation: p.rotation });
+  }
+
+  return {
+    format: 1,
+    worldId: manifest.worldId,
+    eventCursor: 0,
+    volume: {
+      origin: { x: v.origin.x, y: v.origin.y, z: v.origin.z },
+      blockMeters: bm,
+      size: { x: X, y: Y, z: Z },
+      chunkSize: v.chunkSize,
+    },
+    materials: slugs,
+    chunks,
+    water,
+    props,
+    scatterSeed: t.scatterSeed,
+    fingerprint: worldFingerprint(fingerprints, water),
+  };
+}

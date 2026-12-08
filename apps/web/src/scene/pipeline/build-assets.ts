@@ -1,20 +1,23 @@
 // Asset pipeline: assets/source/** (editable, procedural voxel sources) →
-// assets/runtime/** (optimized GLB, terrain JSON, AssetManifest).
+// assets/runtime/** (optimized GLB, terrain JSON, AssetManifest, the starting block world).
 //
 //   pnpm --filter @symbios/web assets          rebuild everything
 //   pnpm --filter @symbios/web assets:check    fail if runtime exports drift from sources
 //   ... assets -- --only terrain                 the terrain only (no asset compile, manifest untouched)
+//   ... assets -- --only world                   the block world export only (world/*.blocks.json.gz)
 //   ... assets -- --only prop.a,prop.b           those assets only, merged into the existing manifest
 //
 // Output is deterministic, so --check can run in CI next to `make check-gen`.
 import { mkdirSync, readFileSync, readdirSync, writeFileSync, existsSync } from "node:fs";
 import { dirname, join, relative } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import { type AssetManifest, parse, parseJSON } from "@symbios/contracts";
+import { gzipSync } from "node:zlib";
+import { type AssetManifest, decodeWet, parse, parseJSON, validateRules, validateWorld, verifyFingerprints } from "@symbios/contracts";
 import type { AssetSource } from "../voxel/asset.ts";
 import { islandPalette } from "../voxel/palette.ts";
 import { compileAsset, VOXEL_SIZE } from "./compile.ts";
 import { type TerrainSource, validateTerrain, validateTerrainAssets } from "../terrain/terrain-data.ts";
+import { convertIsland } from "./island-blocks.ts";
 
 export const MANIFEST_VERSION = "1.0.0";
 
@@ -23,7 +26,9 @@ const sourceRoot = join(repo, "assets/source");
 const runtimeRoot = join(repo, "assets/runtime");
 const check = process.argv.includes("--check");
 const only = process.argv.includes("--only") ? process.argv[process.argv.indexOf("--only") + 1] : undefined;
-const onlyIds = only && only !== "terrain" ? new Set(only.split(",")) : undefined;
+// --only terrain and --only world rebuild a terrain export without compiling the asset catalog.
+const catalogKept = only === "terrain" || only === "world";
+const onlyIds = only && !catalogKept ? new Set(only.split(",")) : undefined;
 
 function walk(dir: string, suffix: string): string[] {
   const out: string[] = [];
@@ -43,10 +48,18 @@ if (world.assetManifestVersion !== MANIFEST_VERSION) {
 const outputs = new Map<string, Uint8Array>();
 const emit = (repoRelative: string, bytes: Uint8Array) => outputs.set(repoRelative, bytes);
 const text = (s: string) => new TextEncoder().encode(s);
+// gzip writes the platform into its header (and may write a time). Clear both, so the bytes are
+// the same on every machine: MTIME (bytes 4-7) is 0 and OS (byte 9) is 0xff, "unknown".
+const gzip = (bytes: Uint8Array) => {
+  const out = gzipSync(bytes, { level: 9 });
+  out.fill(0, 4, 8);
+  out[9] = 0xff;
+  return out;
+};
 
 const definitions: AssetManifest["assets"] = [];
 const rows: string[] = [];
-const assetFiles = only === "terrain" ? [] : walk(sourceRoot, ".asset.ts").filter((f) => !onlyIds || onlyIds.has(f.slice(f.lastIndexOf("/") + 1, -".asset.ts".length)));
+const assetFiles = catalogKept ? [] : walk(sourceRoot, ".asset.ts").filter((f) => !onlyIds || onlyIds.has(f.slice(f.lastIndexOf("/") + 1, -".asset.ts".length)));
 if (onlyIds && assetFiles.length !== onlyIds.size) throw new Error(`--only: no source for ${[...onlyIds].filter((id) => !assetFiles.some((f) => f.endsWith(`/${id}.asset.ts`))).join(", ")}`);
 for (const file of assetFiles) {
   const mod = (await import(pathToFileURL(file).href)) as { default: AssetSource };
@@ -72,21 +85,42 @@ if (onlyIds) {
   definitions.push(...current.assets.filter((a) => !onlyIds.has(a.assetId)));
 }
 definitions.sort((a, b) => (a.assetId < b.assetId ? -1 : 1));
-const manifest = only === "terrain" ? readCatalog() : parse("AssetManifest", {
+const manifest = catalogKept ? readCatalog() : parse("AssetManifest", {
   manifestVersion: MANIFEST_VERSION,
   voxelSizeMeters: VOXEL_SIZE,
   paletteId: islandPalette.id,
   assets: definitions,
 });
-if (only !== "terrain") emit("assets/runtime/manifest.json", text(`${JSON.stringify(manifest, null, 2)}\n`));
+if (!catalogKept) emit("assets/runtime/manifest.json", text(`${JSON.stringify(manifest, null, 2)}\n`));
 
 for (const file of onlyIds ? [] : walk(sourceRoot, ".terrain.ts")) {
   const mod = (await import(pathToFileURL(file).href)) as { default: TerrainSource };
   const terrain = validateTerrain(mod.default.build());
   validateTerrainAssets(terrain, world, manifest);
   const out = relative(repo, file).split("\\").join("/").replace(/^assets\/source\//, "assets/runtime/").replace(/\.terrain\.ts$/, ".json");
-  emit(out, text(`${JSON.stringify(terrain)}\n`));
-  rows.push(`${`terrain ${terrain.terrainId}`.padEnd(28)} ${`${terrain.gridWidth}x${terrain.gridDepth}`.padEnd(12)} cells`);
+  if (only !== "world") {
+    emit(out, text(`${JSON.stringify(terrain)}\n`));
+    rows.push(`${`terrain ${terrain.terrainId}`.padEnd(28)} ${`${terrain.gridWidth}x${terrain.gridDepth}`.padEnd(12)} cells`);
+  }
+  if (only === "terrain") continue;
+
+  // The starting block world (ADR 0012). It must validate and verify before it is written.
+  const t0 = performance.now();
+  validateRules(world.blocks);
+  const blocks = convertIsland(terrain, world.blocks);
+  const ms = performance.now() - t0;
+  validateWorld(parse("BlockWorld", blocks), world.blocks);
+  verifyFingerprints(blocks);
+  const json = text(JSON.stringify(blocks));
+  const gz = gzip(json);
+  emit(out.replace(/^assets\/runtime\/terrain\//, "assets/runtime/world/").replace(/\.json$/, ".blocks.json.gz"), gz);
+  let wet = 0;
+  for (const c of blocks.chunks) if (c.wet !== undefined) for (let b of decodeWet(c.wet)) for (; b; b &= b - 1) wet++;
+  const { size, chunkSize } = blocks.volume;
+  const omitted = (size.x / chunkSize) * (size.y / chunkSize) * (size.z / chunkSize) - blocks.chunks.length;
+  rows.push(
+    `${`world ${blocks.worldId}`.padEnd(28)} ${`${blocks.chunks.length} chunks`.padEnd(12)} ${omitted} omitted, ${wet} wet, ${blocks.water.length} bodies, ${json.byteLength} B json, ${gz.byteLength} B gz, ${ms.toFixed(0)} ms`,
+  );
 }
 
 // A partial catalog update must also work with the terrain already installed.
