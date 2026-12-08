@@ -169,3 +169,29 @@ func TestRestoreRequiresConsistentBlockRevision(t *testing.T) {
 		}
 	}
 }
+
+func TestRestoreValidatesWireShapeOfChangedChunks(t *testing.T) {
+	s := navFloor(t, 32)
+	s.setBlock(17, 7, 1, bt.Plank)
+	s.setChunkRevision(1, 3)
+	s.setBlocksRevision(3)
+	raw, err := s.MarshalCheckpoint()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, field := range []string{"i", "revision"} {
+		var doc map[string]any
+		if err := json.Unmarshal(raw, &doc); err != nil {
+			t.Fatal(err)
+		}
+		chunk := doc["blocks"].(map[string]any)["chunks"].([]any)[0].(map[string]any)
+		delete(chunk, field)
+		corrupt, err := json.Marshal(doc)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := RestoreCheckpoint(corrupt, s.bundle); err == nil {
+			t.Errorf("accepted diff missing %s", field)
+		}
+	}
+}

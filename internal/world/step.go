@@ -90,10 +90,24 @@ func (s *State) MarshalCheckpoint() ([]byte, error) {
 	return json.Marshal(c, json.Deterministic(true))
 }
 
+// Validate the original bytes before absent contract fields can acquire Go zero values.
+func decodeCheckpointContract[T contracts.Contract](data []byte, out *T) error {
+	value, err := contracts.Decode[T](data)
+	if err == nil {
+		*out = value
+	}
+	return err
+}
+
+var blockRecordDecoders = json.WithUnmarshalers(json.JoinUnmarshalers(
+	json.UnmarshalFunc(decodeCheckpointContract[contracts.BlockChunk]),
+	json.UnmarshalFunc(decodeCheckpointContract[contracts.WaterBody]),
+))
+
 // RestoreCheckpoint restores format 5 against the exact installed bundle.
 func RestoreCheckpoint(b []byte, bundle *Bundle) (*State, error) {
 	var c checkpoint
-	if err := json.Unmarshal(b, &c, json.RejectUnknownMembers(true)); err != nil {
+	if err := json.Unmarshal(b, &c, json.RejectUnknownMembers(true), blockRecordDecoders); err != nil {
 		return nil, fmt.Errorf("world: decode checkpoint: %w", err)
 	}
 	if c.Version != checkpointVersion {
