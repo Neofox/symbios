@@ -43,3 +43,5 @@ Task 4: complete (commits b56f2bf..3daa5f9, tests: go test ./internal/world/ ./i
 Task 5: Ruling: Remove the hard-coded major 1 restriction from the generator and ProtocolVersion syntax — ADR 0012 keeps every major under contracts/v1, and peers already enforce exact version equality — callers using the syntax validator alone can now parse other major versions.
 
 Task 5 review found two missing typed summaries, in the seek snapshot and synthetic heartbeat. Fixed both. Independent review then passed recursive typecheck, 269 contracts tests and seven day-stream tests. `make test` and `pnpm --filter @symbios/web run assets:check` passed.
+
+Task 5: complete (commits a5a7620..1ec44a8, tests: make test, assets:check passed)
