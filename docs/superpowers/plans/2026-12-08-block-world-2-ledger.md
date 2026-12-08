@@ -65,3 +65,5 @@ Task 7 RED: `go test ./internal/api/` returned 404 on both full and partial requ
 Task 7 review found the original concurrent test left the event cursor at its startup value. The test now commits pause and resume events while the runtime ticks, bounds each download cursor by its surrounding snapshots and requires an observed increase. `go test ./internal/api/ -run XXX -bench BenchmarkBlocksFullDownload -benchmem` measured 24.226 ms/op, 122,258 gzip B/op, 23,134,170 B/op and 310,799 allocs/op on Apple M2 Pro. The 250 ms caching threshold was not reached.
 
 `go test -race ./internal/api/` passed in 45.102 s with the advancing-cursor regression. `make test`, `make smoke`, and `pnpm --filter @symbios/web run assets:check` passed. Live smoke reported `/blocks matches the snapshot fingerprint (3e5df26d335c01ad)` and `/blocks?chunks=0,1 returns exactly chunks 0 and 1`. `go test -v -count=1 ./internal/store/` reported nine skips with `SYMBIOS_TEST_DATABASE_URL not set; Postgres tests skipped (run \`make db-test\`)`.
+
+Task 7: complete (commits 126cc99..81b8804, tests: go test -race ./internal/api/, make test, make smoke, assets:check passed)
