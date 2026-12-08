@@ -97,6 +97,12 @@ Retained JavaScript heap was 13.51, 13.93 and 13.86 MiB at minutes 10, 20 and 30
 
 Desktop Safari 27.0.1 rendered the production build with WebGL2 on the same Mac. At `view=creature&seek=20&rate=0`, a pick at the sprout's face returned `ent_000001` through the open cottage roof. Safari reported zero page errors or asset warnings.
 
+## Island block export
+
+`assets/runtime/world/island.blocks.json.gz` is the island's starting world as a `BlockWorld` download: 512 × 80 × 512 blocks of 0.5 m in 16³ chunks, run-encoded, with water bodies, props and a world fingerprint. It is built from the island terrain and the block rules in `worlds/island/manifest.json` with `pnpm --filter @symbios/web assets -- --only world`, and `assets:check` fails when it drifts from its sources. Go does not load it yet; plan 2 does that. Go's `TestIslandExportAgrees` and the TypeScript test `island-blocks.bench.test.ts` already decode it, check every fingerprint and time it.
+
+Measured on 8 December 2026 on the dev Mac (M2), best of three runs: 110,842 B gzipped (1,036,057 B of JSON), 2,258 chunks present and 2,862 omitted as air. TypeScript decodes every chunk in 10.3 ms, Ajv validation takes 2.0 ms and `verifyFingerprints` 138.6 ms. Go's strict decode plus validation takes 31.8 ms and its `VerifyFingerprints` 27.0 ms. Both languages recompute the world fingerprint `17f925c256359f4a`. The gates are gzip ≤ 2 MB, TypeScript decode ≤ 150 ms, Go decode and validation ≤ 150 ms and Ajv ≤ 500 ms.
+
 ## Shadow refresh measurement
 
 The current directional shadow map refreshes frequently around the animated sprout and less often at island scale. Camera moves, light changes, caster changes, cutaways and resyncs can trigger an earlier update. The ordinary forest uses its opaque material until a canopy actually needs to fade.
