@@ -138,8 +138,7 @@ export class IslandScene {
     // daylight.ts), the voxel-look study's model.
     this.key.shadow.intensity = 1;
     this.key.shadow.mapSize.set(q.shadow, q.shadow);
-    const s = 34;
-    Object.assign(this.key.shadow.camera, { left: -s, right: s, top: s, bottom: -s, near: 1, far: 160 });
+    // The shadow box is fitted to the view on the first frame (#placeSun).
     this.key.shadow.bias = -0.0004;
     this.key.shadow.normalBias = 0;
     this.key.shadow.radius = 2;

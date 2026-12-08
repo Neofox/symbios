@@ -1,4 +1,4 @@
-import { Vector3 } from "three";
+import { DirectionalLight, Vector3 } from "three";
 import { describe, expect, it } from "vitest";
 import island from "../../../../../assets/source/terrain/island.terrain.ts";
 import { heightAt, rampIndex } from "../terrain/terrain-data.ts";
@@ -93,6 +93,33 @@ describe("sun shadow box", () => {
     }
   });
 
+  it("puts every visible receiver inside three's own shadow camera", () => {
+    // Pins the light-space convention against DirectionalLightShadow itself, not the test's copy of it.
+    for (const tod of SUNS) {
+      const { keyDir } = lightingFor(tod, 1);
+      for (const [name, view] of Object.entries(BOOKMARKS)) {
+        const cam = camera(view);
+        const f = fitSunShadow(cam, keyDir, islandGround, MAP);
+        // The light shines from the sun's side: the same position also lights the scene.
+        const toSun = new Vector3(...f.position).sub(new Vector3(...f.target)).normalize();
+        expect(toSun.dot(new Vector3(...keyDir).normalize()), `${name} at ${tod}`).toBeGreaterThan(0.9999);
+        const light = new DirectionalLight();
+        light.position.set(...f.position);
+        light.target.position.set(...f.target);
+        light.updateMatrixWorld();
+        light.target.updateMatrixWorld();
+        Object.assign(light.shadow.camera, { left: -f.half, right: f.half, top: f.half, bottom: -f.half, near: f.near, far: f.far });
+        light.shadow.camera.updateProjectionMatrix();
+        light.shadow.updateMatrices(light);
+        const outside = receivers(cam).filter((p) => {
+          const q = p.clone().project(light.shadow.camera);
+          return Math.max(Math.abs(q.x), Math.abs(q.y), Math.abs(q.z)) > 1 + 1e-6;
+        });
+        expect(outside.length, `${name} at ${tod}`).toBe(0);
+      }
+    }
+  });
+
   it("covers every visible receiver for free camera views anywhere on the island", () => {
     let seed = 7;
     const rnd = () => ((seed = (seed * 1103515245 + 12345) % 2147483648) / 2147483648);
@@ -111,6 +138,21 @@ describe("sun shadow box", () => {
       const missed = receivers(cam).filter((p) => !inside(f, keyDir, p));
       expect(missed.length, `view ${k} ${JSON.stringify(view)}: ${missed.length} receivers outside the box`).toBe(0);
     }
+  });
+
+  it("covers every visible receiver for views from the coast, including ones looking out to sea", () => {
+    const missed: string[] = [];
+    for (const target of [[134, 0, 0], [-134, 0, 20], [0, 0, 134], [30, 0, -134]] as [number, number, number][])
+      for (let k = 0; k < 8; k++)
+        for (const [pitch, height] of [[0.18, 2.2], [0.18, 12], [0.5, 60]] as const) {
+          const view: CameraView = { target, yaw: (k * Math.PI) / 4, pitch, height, perspective: true };
+          const { keyDir } = lightingFor(k % 2 ? 0.72 : 0.3, 1);
+          const cam = camera(view);
+          const f = fitSunShadow(cam, keyDir, islandGround, MAP);
+          const n = receivers(cam).filter((p) => !inside(f, keyDir, p)).length;
+          if (n) missed.push(`${JSON.stringify(view)}: ${n}`);
+        }
+    expect(missed, missed.join("\n")).toEqual([]);
   });
 
   it("still covers the view after camera moves too small to refresh the shadow map", () => {

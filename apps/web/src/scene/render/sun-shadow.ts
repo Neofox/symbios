@@ -81,6 +81,8 @@ const RAYS = 10;
 const BORDER_RAYS = 24;
 /** Depth past the deepest ground hit still treated as visible (what falls between the rays). */
 const DEPTH_SLACK = 1.5;
+/** The same when some rays meet no ground (sky or sea past the island's edge): grazing views reach farther between rays. */
+const OPEN_DEPTH_SLACK = 2;
 /** Metres added around the volume. */
 const MARGIN = 1;
 const MIN_HALF = 6;
@@ -100,6 +102,13 @@ const eye = new Vector3();
 const fwd = new Vector3();
 const m4 = new Matrix4();
 const frustum = new Frustum();
+/** The far cut, the island's four sides and the height range; reused across fits. */
+const bounds = Array.from({ length: 7 }, () => new Plane());
+const planes: Plane[] = [];
+const c = new Vector3();
+const jk = new Vector3();
+const ki = new Vector3();
+const ij = new Vector3();
 
 export function fitSunShadow(camera: Camera, keyDir: readonly [number, number, number], ground: ShadowGround, mapSize: number): SunShadowFrame {
   camera.updateMatrixWorld();
@@ -110,6 +119,7 @@ export function fitSunShadow(camera: Camera, keyDir: readonly [number, number, n
   let depth = 0;
   let low = Infinity;
   let high = -Infinity;
+  let open = false;
   const hit = (q: Vector3) => {
     depth = Math.max(depth, (q.x - eye.x) * fwd.x + (q.y - eye.y) * fwd.y + (q.z - eye.z) * fwd.z);
     low = Math.min(low, q.y);
@@ -119,9 +129,12 @@ export function fitSunShadow(camera: Camera, keyDir: readonly [number, number, n
     a.set(nx, ny, -1).unproject(camera);
     d.set(nx, ny, 1).unproject(camera).sub(a);
     const span = clipRay(a, d, ground);
-    if (!span) return;
+    if (!span) {
+      open = true;
+      return;
+    }
     d.normalize();
-    march(span[0], span[1], ground, hit);
+    if (!march(span[0], span[1], ground, hit)) open = true;
   };
   for (let j = 0; j <= RAYS; j++) for (let i = 0; i <= RAYS; i++) ray(-1 + (2 * i) / RAYS, -1 + (2 * j) / RAYS);
   for (let k = 0; k < BORDER_RAYS; k++) {
@@ -161,16 +174,19 @@ export function fitSunShadow(camera: Camera, keyDir: readonly [number, number, n
     // 2. Corners of: frustum (far side at the slackened depth) ∩ island ∩ height range.
     m4.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
     frustum.setFromProjectionMatrix(m4);
-    const planes = frustum.planes.filter((pl) => pl.normal.dot(fwd) > -0.99);
-    planes.push(
-      new Plane(fwd.clone().negate(), fwd.dot(eye) + depth * DEPTH_SLACK + MARGIN),
-      new Plane(new Vector3(1, 0, 0), -ground.minX),
-      new Plane(new Vector3(-1, 0, 0), ground.maxX),
-      new Plane(new Vector3(0, 0, 1), -ground.minZ),
-      new Plane(new Vector3(0, 0, -1), ground.maxZ),
-      new Plane(new Vector3(0, 1, 0), -(low - MARGIN)),
-      new Plane(new Vector3(0, -1, 0), high + TALL),
-    );
+    planes.length = 0;
+    // The frustum's own far plane is replaced by the cut at the depth the view reaches.
+    for (const pl of frustum.planes) if (pl.normal.dot(fwd) > -0.99) planes.push(pl);
+    const [far, west, east, south, north, floor, ceiling] = bounds as [Plane, Plane, Plane, Plane, Plane, Plane, Plane];
+    far.normal.copy(fwd).negate();
+    far.constant = fwd.dot(eye) + depth * (open ? OPEN_DEPTH_SLACK : DEPTH_SLACK) + MARGIN;
+    west.set(p.set(1, 0, 0), -ground.minX);
+    east.set(p.set(-1, 0, 0), ground.maxX);
+    south.set(p.set(0, 0, 1), -ground.minZ);
+    north.set(p.set(0, 0, -1), ground.maxZ);
+    floor.set(p.set(0, 1, 0), -(low - MARGIN));
+    ceiling.set(p.set(0, -1, 0), high + TALL);
+    planes.push(...bounds);
     corners(planes, add);
   }
   if (minX === Infinity) {
@@ -201,10 +217,6 @@ export function fitSunShadow(camera: Camera, keyDir: readonly [number, number, n
 
 /** Vertices of the convex volume where every plane's distance is ≥ 0: each triple of planes meeting inside all the others. */
 function corners(planes: Plane[], add: (q: Vector3) => void): void {
-  const c = new Vector3();
-  const jk = new Vector3();
-  const ki = new Vector3();
-  const ij = new Vector3();
   for (let i = 0; i < planes.length; i++)
     for (let j = i + 1; j < planes.length; j++)
       for (let k = j + 1; k < planes.length; k++) {
@@ -217,8 +229,13 @@ function corners(planes: Plane[], add: (q: Vector3) => void): void {
         ki.crossVectors(pk.normal, pi.normal);
         ij.crossVectors(pi.normal, pj.normal);
         c.copy(jk).multiplyScalar(-pi.constant).addScaledVector(ki, -pj.constant).addScaledVector(ij, -pk.constant).divideScalar(det);
-        if (planes.every((pl) => pl.distanceToPoint(c) >= -1e-4)) add(c);
+        if (insideAll(planes, c)) add(c);
       }
+}
+
+function insideAll(planes: Plane[], q: Vector3): boolean {
+  for (const pl of planes) if (pl.distanceToPoint(q) < -1e-4) return false;
+  return true;
 }
 
 /** The part of the ray a + s·d (d not normalised; s in metres along it) inside the island box and below the tallest receiver. */
@@ -244,8 +261,8 @@ function clipRay(o: Vector3, dir: Vector3, g: ShadowGround): [number, number] | 
   return s0 < s1 ? [s0, s1] : undefined;
 }
 
-/** Walks the normalised ray (a, d) from s0 to s1 and reports where it meets the ground. */
-function march(s0: number, s1: number, g: ShadowGround, hit: (q: Vector3) => void): void {
+/** Walks the normalised ray (a, d) from s0 to s1 and reports where it meets the ground; false if it never does. */
+function march(s0: number, s1: number, g: ShadowGround, hit: (q: Vector3) => void): boolean {
   const ax = a.x;
   const ay = a.y;
   const az = a.z;
@@ -256,9 +273,9 @@ function march(s0: number, s1: number, g: ShadowGround, hit: (q: Vector3) => voi
   const step = (s: number) => Math.min(4, Math.max(0.5, s * 0.02));
   if (clearance(s0) <= 0) {
     // A camera inside a hill sees out through it (its faces point away): start where the ray leaves the ground.
-    if (s0 > 0) return; // entering the island box from the side under its ground: hidden by the sea floor
+    if (s0 > 0) return true; // entering the island box from the side under its ground: hidden by the sea floor
     while (s0 < s1 && clearance(s0) <= 0) s0 += step(s0);
-    if (s0 >= s1) return;
+    if (s0 >= s1) return true;
   }
   let prev = s0;
   for (let s = s0; s < s1; ) {
@@ -272,8 +289,9 @@ function march(s0: number, s1: number, g: ShadowGround, hit: (q: Vector3) => voi
         else hi = mid;
       }
       hit(p.set(ax + dx * hi, ay + dy * hi, az + dz * hi));
-      return;
+      return true;
     }
     prev = s;
   }
+  return false;
 }
