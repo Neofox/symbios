@@ -48,7 +48,7 @@ The HUD's "drop connection" button simulates a socket drop. Pressing it again re
 | `terrain/` | `TerrainData` (heights in 0.5 m steps, surfaces, ponds with levels, ramps, bridges, props) and the greedy heightfield mesher (half-metre colour blocks for turf and paths, quarter-metre furrows and layered cliff faces) |
 | `voxel/` | Grid DSL, AO greedy mesher, deterministic quantized GLB writer, asset source types |
 | `pipeline/` | `build-assets.ts`: `assets/source/**/*.asset.ts` → GLB + `AssetManifest` (validated), terrain JSON. `--only terrain` or `--only id,id` rebuilds a part |
-| `render/island-scene.ts` | Renderer, lights (sun with softened shadows, sky fill from the far side, hemisphere), fog, adaptive DPR, frame loop |
+| `render/island-scene.ts` | Renderer, lights (sun with full-strength shadows, hemisphere), fog, adaptive DPR, frame loop |
 | `render/terrain-lod.ts` | 32 m terrain chunks retain contact shading up close. Distant chunks simplify wall bands and worked ground. The coarse mesh casts the shadows |
 | `render/entities.ts` | Entity → visual registry: placement (construction anchors are authoritative), growth and fill variants, cutaway, light hints, held items, scatter hidden under footprints |
 | `render/creature.ts` | Clip from activity and visual speed (never from cosmetics), crossfades, gaze, blink, sprout droop by energy, fallbacks for missing clips |

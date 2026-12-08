@@ -49,8 +49,6 @@ export interface IslandSceneOptions {
 
 /** Exponential-squared haze: about 10 % at 250 m, a third of the way to white at 500 m. */
 const FOG_DENSITY = 0.0013;
-/** Fill light intensity as a fraction of the key (see `fill`). */
-const FILL = 0.3;
 
 const QUALITY: Record<Quality, { dprMax: number; shadow: number }> = {
   high: { dprMax: 2, shadow: 4096 },
@@ -81,7 +79,6 @@ export class IslandScene {
    * turned from the key get hemisphere light only and read as black slits
    * (about 1:5 against sunlit faces); with it, about 1:2.5, the painted look.
    */
-  readonly fill = new DirectionalLight(0xffffff, 0);
   readonly static = new Group();
   water: WaterRig | undefined;
   fireflies: Fireflies | undefined;
@@ -136,7 +133,7 @@ export class IslandScene {
     this.key.castShadow = true;
     // Painted shadows: a shadowed wall keeps 30 % of the sun, so deep notches in
     // cliffs and the quarry read as shade, not as black slits.
-    this.key.shadow.intensity = 0.7;
+    this.key.shadow.intensity = 1;
     this.key.shadow.mapSize.set(q.shadow, q.shadow);
     const s = 34;
     Object.assign(this.key.shadow.camera, { left: -s, right: s, top: s, bottom: -s, near: 1, far: 160 });
@@ -146,7 +143,7 @@ export class IslandScene {
     this.key.shadow.camera.updateProjectionMatrix();
     // The shadow pass also sees the coarse terrain (terrain-lod.ts).
     this.key.shadow.camera.layers.enable(SHADOW_LAYER);
-    this.scene.add(this.key, this.key.target, this.hemi, this.fill, this.fill.target);
+    this.scene.add(this.key, this.key.target, this.hemi);
     this.scene.fog = new FogExp2(0xcfe6f5, 0.0);
     this.scene.background = this.#background;
     this.scene.add(this.static, this.entities.group);
@@ -330,15 +327,6 @@ export class IslandScene {
     this.hemi.color.setRGB(...l.hemiSky, SRGBColorSpace);
     this.hemi.groundColor.setRGB(...l.hemiGround, SRGBColorSpace);
     this.hemi.intensity = l.hemiIntensity;
-    // Fill: opposite the sun's azimuth, from 40° up, tinted like the sky.
-    const fx = -l.keyDir[0];
-    const fz = -l.keyDir[2];
-    const fl = Math.hypot(fx, fz) || 1;
-    this.fill.position.set(cx + (fx / fl) * 100, 84, cz + (fz / fl) * 100);
-    this.fill.target.position.set(cx, 0, cz);
-    this.fill.target.updateMatrixWorld();
-    this.fill.color.setRGB(...l.hemiSky, SRGBColorSpace);
-    this.fill.intensity = l.keyIntensity * FILL;
     (this.scene.fog as FogExp2).color.setRGB(...l.fog, SRGBColorSpace);
     this.#background.setRGB(...l.fog, SRGBColorSpace);
     this.renderer.toneMappingExposure = l.exposure;
