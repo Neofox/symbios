@@ -1586,7 +1586,7 @@ export interface BlockMaterial {
   digMillis?: DurationMillis;
   yields?: Slug;
   placeable: boolean;
-  /** Whether water may stand in a cell beside or over this material. */
+  /** Whether this material becomes wet when 6-adjacent to water. */
   wettable: boolean;
 }
 

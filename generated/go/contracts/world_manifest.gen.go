@@ -67,7 +67,7 @@ type BlockMaterial struct {
 	DigMillis *DurationMillis `json:"digMillis,omitzero"`
 	Yields    *Slug           `json:"yields,omitzero"`
 	Placeable bool            `json:"placeable"`
-	// Wettable: Whether water may stand in a cell beside or over this material.
+	// Wettable: Whether this material becomes wet when 6-adjacent to water.
 	Wettable bool `json:"wettable"`
 }
 

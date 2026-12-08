@@ -58,9 +58,9 @@ func ValidateRules(r contracts.BlockRules) error {
 	if bedrock != 1 {
 		return fmt.Errorf("blocks: want exactly one bedrock material, have %d", bedrock)
 	}
-	c := int64(r.Volume.ChunkSize)
+	c := r.Volume.ChunkSize
 	if c < 1 {
-		return fmt.Errorf("blocks: chunkSize %d", c)
+		return fmt.Errorf("blocks: chunkSize must be positive, have %d", c)
 	}
 	s := r.Volume.Size
 	if s.X%c != 0 || s.Y%c != 0 || s.Z%c != 0 {

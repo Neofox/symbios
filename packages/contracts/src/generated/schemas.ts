@@ -4897,7 +4897,7 @@ export const schemaDocuments: Readonly<Record<string, object>> = {
           },
           "wettable": {
             "type": "boolean",
-            "description": "Whether water may stand in a cell beside or over this material."
+            "description": "Whether this material becomes wet when 6-adjacent to water."
           }
         }
       },
