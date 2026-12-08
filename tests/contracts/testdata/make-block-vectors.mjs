@@ -546,6 +546,9 @@ rejectFingerprints("size not a multiple of chunkSize", "volume size 40x16x32 is 
 rejectFingerprints("size zero (schema-invalid)", "volume size 32x0x32 is not a positive multiple of chunkSize 16", (w) => { w.volume.size.y = 0; });
 rejectFingerprints("chunkSize 48 (schema-invalid)", "volume chunkSize is 48, the codec fixes it at 16", (w) => { w.volume.chunkSize = 48; });
 rejectFingerprints("chunkSize 0 (schema-invalid)", "volume chunkSize is 0, the codec fixes it at 16", (w) => { w.volume.chunkSize = 0; });
+// A fingerprint that does not match is named with both values.
+rejectFingerprints("chunk fingerprint tampered", `chunk 2: fingerprint is "0000000000000000", recomputed "${w0.chunks[1].fingerprint}"`, (w) => { w.chunks[1].fingerprint = "0000000000000000"; });
+rejectFingerprints("world fingerprint tampered", `world fingerprint is "0000000000000000", recomputed "${w0.fingerprint}"`, (w) => { w.fingerprint = "0000000000000000"; });
 
 // ---- tiny fixture ----
 //

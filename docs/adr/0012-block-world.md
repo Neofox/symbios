@@ -85,7 +85,7 @@ The bodies are flat surfaces at a level, with falls between them, as in the voxe
 
 A decoder accepts exactly what the canonical encoder produces and rejects anything else. The error names the chunk index or the body id. Go and TypeScript make the same checks in the same order, with the same messages. Go adds a `blocks: ` prefix to every message except those of the run and wet decoders.
 
-Messages print strings between double quotes without escaping, integers in decimal, and every other number as JavaScript's `String(n)` prints it. `block-vectors.json` pins every rejection's message in full.
+Messages print strings between double quotes without escaping, integers in decimal, and every other number as JavaScript's `String(n)` prints it. `block-vectors.json` pins every decoding, validation and fingerprint message in full; the rules tests of both languages pin the `ValidateRules` messages.
 
 Run encoding, for chunk data and wet strings:
 

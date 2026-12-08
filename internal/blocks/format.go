@@ -9,7 +9,9 @@ import (
 // Messages are the same text in Go and TypeScript (ADR 0012, "Decoding"):
 // strings print between double quotes without escaping, integers in decimal,
 // and every other number as JavaScript's String(n) prints it, which jsNumber
-// reproduces. tests/contracts/testdata/block-vectors.json pins the full texts.
+// reproduces. tests/contracts/testdata/block-vectors.json pins the decoding,
+// validation and fingerprint texts; rules_test.go and its TypeScript twin pin
+// the ValidateRules texts.
 
 // jsNumber formats f as ECMAScript's Number::toString does: the shortest
 // digits that round-trip, in fixed notation for decimal exponents from -6 to
