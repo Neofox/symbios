@@ -1,4 +1,4 @@
-import type { BlockWorld, StreamMessage, WorldEvent } from "@symbios/contracts";
+import { ContractValidationError, type BlockWorld, type ResyncReason, type StreamMessage, type WorldEvent } from "@symbios/contracts";
 import { streamFixtures } from "@symbios/contracts/fixtures";
 import { describe, expect, it } from "vitest";
 import type { BlocksExpectation } from "../../observer.ts";
@@ -131,6 +131,14 @@ describe("WsTransport", () => {
     t.sock().open();
     t.transport.requestResync("decode_error");
     expect(t.sock().sent.map((s) => JSON.parse(s))).toEqual([{ type: "resync", reason: "decode_error" }]);
+  });
+
+  it("validates the resync message against the ClientMessage contract and never sends an invalid one", () => {
+    const t = setup();
+    t.transport.start();
+    t.sock().open();
+    expect(() => t.transport.requestResync("bogus" as ResyncReason)).toThrow(ContractValidationError);
+    expect(t.sock().sent).toEqual([]);
   });
 
   it("backfill uses the event pages of its world", async () => {

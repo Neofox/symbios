@@ -1,4 +1,4 @@
-import { parse, type BlockRules, type ResyncReason, type StreamMessage, type WorldEvent, type WorldId } from "@symbios/contracts";
+import { parse, type BlockRules, type ResyncReason, type ResyncRequest, type StreamMessage, type WorldEvent, type WorldId } from "@symbios/contracts";
 import { BlockSync, type BlockSource } from "../blocks/sync.ts";
 import { StreamDriver, type StreamTransport } from "./driver.ts";
 
@@ -59,8 +59,9 @@ const defaultSchedule = (run: () => void, millis: number): (() => void) => {
  *   (500 ms doubling to 8 s). A hello resets the backoff. Each connect carries the tracker's
  *   resume parameters; the server answers every connection with hello and snapshot.
  * - `error { fatal: true }` is delivered, closes the socket and stops for good.
- * - The only client message is `resync`. It is sent on an open socket only: a socket that is not
- *   open is replaced by one whose first answer is a fresh snapshot anyway.
+ * - The only client message is `resync`, validated against the generated ClientMessage schema
+ *   before it is sent. It is sent on an open socket only: a socket that is not open is replaced by
+ *   one whose first answer is a fresh snapshot anyway.
  *
  * Messages are collected as they arrive and delivered by `pump`, like ReplayTransport.
  */
@@ -118,8 +119,12 @@ export class WsTransport implements StreamTransport {
     return this.#outbox.splice(0, this.#outbox.length);
   }
 
+  /** Throws ContractValidationError, sending nothing, if the message breaks the ClientMessage contract. */
   requestResync(reason: ResyncReason): void {
-    if (this.#ws?.readyState === OPEN) this.#ws.send(JSON.stringify({ type: "resync", reason }));
+    const ws = this.#ws;
+    if (ws?.readyState !== OPEN) return;
+    const request: ResyncRequest = { type: "resync", reason };
+    ws.send(JSON.stringify(parse("ClientMessage", request)));
   }
 
   backfill(afterSeq: number): Promise<WorldEvent[]> {
