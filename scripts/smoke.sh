@@ -40,7 +40,7 @@ PIDS+=($!)
 
 echo "smoke: starting runtime on :$RUNTIME_PORT"
 SYMBIOS_ADDR="127.0.0.1:$RUNTIME_PORT" SYMBIOS_ADMIN_TOKEN="$ADMIN_TOKEN" SYMBIOS_TIME_SCALE=10 \
-  SYMBIOS_COMMAND_FILE=scripts/examples/walk-to-oak.json \
+  SYMBIOS_COMMAND_FILE=scripts/examples/dig-and-build.json \
   SYMBIOS_WORLD_DIR=worlds/island "$WORK/runtime" 2>"$WORK/runtime.log" &
 PIDS+=($!)
 

@@ -2,7 +2,7 @@
 // Go runtime's responses with the TypeScript validators (cross-language
 // contract check) and exercises the mind over HTTP. Exits non-zero on failure.
 import { readFile } from "node:fs/promises";
-import { type DecisionRequest, parse, parseJSON, verifyFingerprints } from "@symbios/contracts";
+import { type DecisionRequest, parse, verifyFingerprints } from "@symbios/contracts";
 import { DecisionRequestFixtures } from "@symbios/contracts/fixtures";
 import { ObserverClient } from "../src/observer.ts";
 
@@ -31,46 +31,62 @@ check(second.tick > first.tick && second.epoch === first.epoch, `world advances 
 const events = await observer.backfill("wld_island", 0);
 check(events[0]?.payload.type === "world_started", `event backfill validates (${events.length} events, gapless)`);
 
-// The runtime loaded scripts/examples/walk-to-oak.json at tick zero.
-// Poll the durable history so a fast CI worker can also observe a finished walk.
-const commandId = "cmd_00000000000000000000000001";
-const statuses: string[] = [];
+// The runtime runs scripts/examples/dig-and-build.json from tick zero: the oak walk, then the
+// quarry, a dig, cobble, a cleared tree, planks and a 2 x 2 wall, each command once the one
+// before it completed. Poll the durable history, so a fast CI worker can also observe a finished
+// script.
+const scriptFile = new URL("../../../scripts/examples/dig-and-build.json", import.meta.url);
+const script = (JSON.parse(await readFile(scriptFile, "utf8")) as unknown[]).map((c) => parse("ActionCommand", c));
+const oakWalk = "cmd_00000000000000000000000001";
+check(script[0]?.commandId === oakWalk && script[0].action.kind === "move_to", `script opens with the oak walk (${script.length} commands)`);
+const statuses = new Map<string, string[]>(script.map((c) => [c.commandId, []]));
+const causes = new Map<string, number>();
+let lastEdit = 0;
 let cursor = 0;
-const deadline = Date.now() + 10_000;
-while (Date.now() < deadline) {
+const started = Date.now();
+const deadline = started + 120_000;
+const done = () => [...statuses.values()].every((s) => s.includes("completed"));
+while (Date.now() < deadline && !done()) {
   for (const event of await observer.backfill("wld_island", cursor)) {
     cursor = event.seq;
-    const action = event.payload;
-    if (action.type !== "action_status_changed" || action.commandId !== commandId) continue;
-    if (action.status === "failed" || action.status === "rejected" || action.status === "cancelled") {
-      throw new Error(`smoke: oak walk ${action.status} at tick ${event.tick} (${action.reasonCode})`);
+    const payload = event.payload;
+    if (payload.type === "blocks_changed") {
+      causes.set(payload.cause, (causes.get(payload.cause) ?? 0) + 1);
+      lastEdit = event.seq;
     }
-    statuses.push(action.status);
+    if (payload.type !== "action_status_changed" || !statuses.has(payload.commandId)) continue;
+    if (payload.status === "failed" || payload.status === "rejected" || payload.status === "cancelled") {
+      throw new Error(`smoke: ${payload.commandId} (${payload.kind}) ${payload.status} at tick ${event.tick} (${payload.reasonCode})`);
+    }
+    statuses.get(payload.commandId)!.push(payload.status);
   }
-  if (statuses.includes("completed")) break;
-  await new Promise((resolve) => setTimeout(resolve, 100));
+  if (!done()) await new Promise((resolve) => setTimeout(resolve, 100));
 }
-check(statuses.join(",") === "accepted,running,completed", `scripted oak walk lifecycle (${statuses.join(" → ")})`);
-const arrival = await observer.snapshot("wld_island");
-const walker = arrival.entities.find((e) => e.id === "ent_000001");
-const oak = arrival.entities.find((e) => e.id === "ent_000011");
-check(walker && oak && !walker.activity, "walker is idle on arrival");
-const { x, z } = walker.transform.position;
-const installed = new URL("../../../assets/runtime/manifest.json", import.meta.url);
-const catalog = parseJSON("AssetManifest", await readFile(installed, "utf8"));
-const asset = catalog.assets.find((a) => a.assetId === oak.assetId);
-check(asset, "oak footprint is in the catalog");
-const manifest = parseJSON("WorldManifest", await readFile(new URL("../../../worlds/island/manifest.json", import.meta.url), "utf8"));
-const { origin, blockMeters } = manifest.blocks.volume;
-function edgeDistance(at: number, pivot: number, origin: number, blocks: number): number {
-  const min = origin + Math.floor((pivot - origin) / blockMeters - blocks / 2 + 0.5) * blockMeters;
-  return Math.max(0, min - at, at - (min + blocks * blockMeters));
-}
-const distance = Math.hypot(
-  edgeDistance(x, oak.transform.position.x, origin.x, asset.footprint.width),
-  edgeDistance(z, oak.transform.position.z, origin.z, asset.footprint.depth),
-);
-check(distance <= 1.5, `walker reaches the oak within the scripted radius (${distance.toFixed(3)} m)`);
+const seconds = ((Date.now() - started) / 1000).toFixed(1);
+check(statuses.get(oakWalk)!.join(",") === "accepted,running,completed", `scripted oak walk lifecycle (${statuses.get(oakWalk)!.join(" → ")})`);
+const unfinished = script.filter((c) => !statuses.get(c.commandId)!.includes("completed")).map((c) => `${c.commandId} ${c.action.kind}`);
+check(unfinished.length === 0, `every script command completed within 120 s (${seconds} s; ${unfinished.length ? `unfinished: ${unfinished.join(", ")}` : `${script.length} commands`})`);
+const counts = [...causes].map(([k, n]) => `${k} ${n}`).join(", ");
+const least: Record<string, number> = { dig: 1, gather: 2, clear: 1, build: 4 };
+check(Object.entries(least).every(([k, n]) => (causes.get(k) ?? 0) >= n), `blocks_changed by cause (${counts}; at least dig 1, gather 2, clear 1, build 4)`);
+
+// The oak arrival radius is asserted at the walk's completion tick in Go
+// (cmd/runtime TestDigAndBuildScriptCompletes): the script moves the walker on at once.
+const end = await observer.snapshot("wld_island");
+const walker = end.entities.find((e) => e.id === "ent_000001");
+check(walker && !walker.activity, "walker is idle after the script");
+const lastMove = script.findLast((c) => c.action.kind === "move_to");
+const target = lastMove?.action.kind === "move_to" ? lastMove.action.position : undefined;
+const { x, y, z } = walker.transform.position;
+check(target && Math.hypot(x - target.x, y - target.y, z - target.z) < 1e-9, `walker stands where the last move_to sent it (${x}, ${y}, ${z})`);
+const after = parse("BlockWorld", await (await fetch(blockUrl)).json());
+verifyFingerprints(after);
+const clear = script.find((c) => c.action.kind === "clear");
+const cleared = clear?.action.kind === "clear" ? clear.action.sceneryId : undefined;
+const tree = after.props.find((p) => p.id === cleared);
+check(tree?.cleared === true, `the cleared tree is cleared in /blocks (${tree?.id}, ${tree?.assetId})`);
+check(end.blocks.revision === lastEdit && lastEdit > 0, `snapshot blocks revision is the last blocks_changed seq (${lastEdit})`);
+check(after.fingerprint === end.blocks.fingerprint && after.fingerprint !== full.fingerprint, `/blocks matches the snapshot fingerprint after the edits (${after.fingerprint})`);
 
 const unauth = await fetch(`${runtimeUrl}/v1/admin/budget`);
 check(unauth.status === 401, "admin endpoint rejects a missing token");
