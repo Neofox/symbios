@@ -59,7 +59,7 @@ The report and one screenshot per viewer and phase (first epoch, after the scrip
 ## Edit frames: `capture --edit`
 
 ```sh
-pnpm --dir apps/web exec vite --port 5341 --strictPort --host 127.0.0.1   # in another terminal
+(cd apps/web && pnpm exec vite --port 5341 --strictPort --host 127.0.0.1)   # in another terminal
 pnpm --dir apps/web run capture -- --edit --base http://127.0.0.1:5341
 ```
 
@@ -86,7 +86,7 @@ The report went to the untracked `apps/web/.captures/edit/report.json`.
 
 | Command | Result |
 | - | - |
-| `go test ./internal/world/ ./internal/runtime/ ./cmd/runtime/ -run 'Conserved\|MockedMind\|DigAndBuildScript' -count=1 -v` | PASS. `TestDigAndBuildScriptCompletes`: 1,632 ticks; `blocks_changed` build 4, clear 1, dig 1, gather 2; oak arrival 1.500 m; the walker ends at (54.25, 6, −70.25). |
+| `go test ./internal/world/ ./internal/runtime/ ./cmd/runtime/ -run 'Conserved\|MockedMind\|DigAndBuildScript' -count=1 -v` | PASS, all three. `TestMockedMindDigsAndBuilds`: 120 ticks, 133 frames, 11 events, `blocks_changed` seqs 4 and 9. `TestDigAndBuildScriptCompletes`: 1,632 ticks; `blocks_changed` build 4, clear 1, dig 1, gather 2; oak arrival 1.5 m; the walker ends at (54.25, 6, −70.25). |
 | `make smoke` | PASS: 15 commands completed in 15.3 s at time scale 10; `blocks_changed` gather 2, dig 1, clear 1, build 4; `scn_000232` cleared in `/blocks`; snapshot revision 68 = last `blocks_changed`; `/blocks` and snapshot fingerprint `fccd4eefec60d385`; the stream's heartbeat matches it |
 | `pnpm --dir apps/web exec node src/scene/tools/check-live-blocks.ts` | pass, exit 0 |
 | `pnpm --dir apps/web run capture -- --edit --base http://127.0.0.1:5341` | pass, exit 0, frames 1/1/1/1 |

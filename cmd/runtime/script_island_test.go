@@ -96,7 +96,8 @@ func TestDigAndBuildScriptCompletes(t *testing.T) {
 	}
 	p := arrival.Transform.Position
 	d := math.Hypot(edge(p.X, oakTree.Transform.Position.X, vol.Origin.X, footprint.Width), edge(p.Z, oakTree.Transform.Position.Z, vol.Origin.Z, footprint.Depth))
-	if footprint.Width == 0 || d > 1.5 {
+	// The world stops the walk exactly on the 1.5 m radius; allow rounding.
+	if footprint.Width == 0 || d > 1.5+1e-9 {
 		t.Fatalf("the walker stopped %.3f m from the oak's footprint %+v", d, footprint)
 	}
 
@@ -127,7 +128,7 @@ func TestDigAndBuildScriptCompletes(t *testing.T) {
 	if walker.Activity != nil {
 		t.Fatalf("the walker is busy after the script: %+v", walker.Activity)
 	}
-	t.Logf("%d ticks; blocks_changed %v; oak arrival %.3f m; walker ends at %+v", ticks, causes, d, walker.Transform.Position)
+	t.Logf("%d ticks; blocks_changed %v; oak arrival %.17g m; walker ends at %+v", ticks, causes, d, walker.Transform.Position)
 }
 
 func entity(t *testing.T, snap contracts.WorldSnapshot, id contracts.EntityID) *contracts.Entity {

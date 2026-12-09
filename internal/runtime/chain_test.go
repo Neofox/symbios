@@ -1,6 +1,7 @@
 package runtime
 
 import (
+	"maps"
 	"os"
 	"slices"
 	"testing"
@@ -166,4 +167,5 @@ func TestMockedMindDigsAndBuilds(t *testing.T) {
 		build = edit
 	}
 	requireStamped(t, r, build, stagedChunk)
+	t.Logf("%d ticks, %d frames, %d events; blocks_changed %v", ticks, frames, len(events), slices.Sorted(maps.Keys(stamped)))
 }
