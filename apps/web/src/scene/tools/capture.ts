@@ -6,6 +6,7 @@
 //   pnpm --filter @symbios/web capture [--base http://127.0.0.1:5173] [--out assets/captures/0b-review]
 //     [--shots a,b,c]   only the named shots
 //     [--no-checks]     skip the stream checks
+//     [--window-position x,y]  open the window on a given display (fixes the refresh rate)
 //     [--live]          also check the live page (needs `go run ./cmd/runtime` behind the dev proxy),
 //                       and that a stalled socket turns the page stale within 2.5 heartbeats
 // Every requested URL is logged into the report and checked: no page reads the
@@ -206,7 +207,10 @@ async function track(page: Page, ms: number, during?: string): Promise<Tracked> 
   );
 }
 
-const browser = await chromium.launch({ channel: "chrome", headless: false, args: ["--hide-scrollbars", "--disable-background-timer-throttling"] });
+// --window-position x,y opens the window there (screen points, top-left origin). The display under
+// it sets the refresh rate, and so the frame interval and the GPU's clocks: pin it when comparing runs.
+const windowPosition = opt("window-position", "");
+const browser = await chromium.launch({ channel: "chrome", headless: false, args: ["--hide-scrollbars", "--disable-background-timer-throttling", ...(windowPosition ? [`--window-position=${windowPosition}`] : [])] });
 const ctx = await browser.newContext({ viewport: VIEWPORT, deviceScaleFactor: DPR });
 const page = await ctx.newPage();
 const errors: string[] = [];

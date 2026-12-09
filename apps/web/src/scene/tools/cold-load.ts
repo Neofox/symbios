@@ -8,7 +8,7 @@
 //
 //   pnpm --filter @symbios/web dev --port 5200     # live also needs the runtime behind /v1
 //   pnpm --filter @symbios/web run cold-load --base http://127.0.0.1:5200 [--runs 3]
-//     [--pages live,day] [--out apps/web/.captures/cold-load] [--max-task 60] [--no-warm]
+//     [--pages live,day] [--out apps/web/.captures/cold-load] [--max-task 60] [--no-warm] [--window-position x,y]
 //   pnpm --filter @symbios/web run cold-load --compare before=http://127.0.0.1:5201,after=http://127.0.0.1:5200 --pages day
 //
 // --compare times two or more servers (for example two revisions) under one browser, interleaving
@@ -115,10 +115,20 @@ function probe(): void {
     });
 }
 
+// --window-position x,y opens the window there (screen points, top-left origin). The display under
+// it sets the refresh rate, and the viewer meshes its terrain a slice per frame: pin it when comparing.
+const windowPosition = opt("window-position", "");
 const browser = await chromium.launch({
   channel: "chrome",
   headless: false,
-  args: ["--hide-scrollbars", "--disable-background-timer-throttling", "--disable-renderer-backgrounding", "--disable-backgrounding-occluded-windows", "--enable-precise-memory-info"],
+  args: [
+    "--hide-scrollbars",
+    "--disable-background-timer-throttling",
+    "--disable-renderer-backgrounding",
+    "--disable-backgrounding-occluded-windows",
+    "--enable-precise-memory-info",
+    ...(windowPosition ? [`--window-position=${windowPosition}`] : []),
+  ],
 });
 
 /** Opens `url` (or reloads the page) and waits for ready plus the tail; returns what the page measured. */
