@@ -7,6 +7,7 @@
 //     [--shots a,b,c]   only the named shots
 //     [--no-checks]     skip the stream checks
 //     [--window-position x,y]  open the window on a given display (fixes the refresh rate)
+//     [--edit]          time a block edit at render-region corners (part of the checks; this runs it alone)
 //     [--live]          also check the live page (needs `go run ./cmd/runtime` behind the dev proxy),
 //                       and that a stalled socket turns the page stale within 2.5 heartbeats
 // Every requested URL is logged into the report and checked: no page reads the
@@ -210,6 +211,117 @@ async function track(page: Page, ms: number, during?: string): Promise<Tracked> 
 // --window-position x,y opens the window there (screen points, top-left origin). The display under
 // it sets the refresh rate, and so the frame interval and the GPU's clocks: pin it when comparing runs.
 const windowPosition = opt("window-position", "");
+interface EditTiming {
+  pos: { x: number; y: number; z: number };
+  /** Dirty chunks the edit queued (the cell's chunk and every chunk its one-cell halo reaches). */
+  chunks: number;
+  publishMillis: number;
+  /** Animation frames from the publication to the one whose render first draws the new mesh; -1 if none did. */
+  frames: number;
+  millis: number;
+  /** Region meshes whose geometry the edit replaced (fine and coarse levels). */
+  replaced: string[];
+  spans: Record<string, number>;
+}
+const EDIT_FRAMES = 240;
+
+/**
+ * A local scripted edit, timed in the page: one stone block on the ground at four render-region
+ * corners (32 m regions, so also chunk corners) near the island's centre, one after another. Each
+ * goes through BlockStore.applyChange with its chunk stamp computed by the shared codec, the seam
+ * Plan 4's blocks_changed binds, and reaches the scene as an edit publication. The stream never
+ * carries block changes in Plan 3, so the scene's publish listener is captured by attaching a
+ * stand-in sync (it holds no store, so attaching publishes nothing); the real sync is re-attached
+ * afterwards. A frame "draws the new mesh" when the terrain has no chunk left to mesh after the
+ * scene's own frame callback: an edit's regions swap together in the call that empties the queue.
+ */
+async function timeEdits(page: Page): Promise<EditTiming[]> {
+  return page.evaluate(
+    async ([maxFrames]) => {
+      const s = window.symbios!;
+      const scene = s.scene;
+      const real = s.sync;
+      const url = performance.getEntriesByType("resource").map((e) => e.name).find((n) => new URL(n).pathname.endsWith("/packages/contracts/src/index.ts"));
+      if (url === undefined) throw new Error("edit timing needs the dev server (the shared codec's module URL)");
+      const codec = (await import(/* @vite-ignore */ url)) as typeof import("@symbios/contracts");
+      let listener: { publish(pub: unknown): void } | undefined;
+      const standIn = {
+        get store() {
+          return undefined;
+        },
+        get status() {
+          return real.status;
+        },
+        subscribe(l: { publish(pub: unknown): void }) {
+          listener = l;
+          return () => {};
+        },
+      };
+      scene.attach(s.driver, standIn as unknown as typeof real);
+      const nextFrame = () => new Promise<void>((r) => requestAnimationFrame(() => r()));
+      const results: EditTiming[] = [];
+      try {
+        const v = scene.ground!.store.volume;
+        const cx = v.size.x / 2;
+        const cz = v.size.z / 2;
+        for (const [bx, bz] of [[cx - 1, cz - 1], [cx - 65, cz - 1], [cx - 1, cz - 65], [cx + 63, cz - 1]] as const) {
+          const store = scene.ground!.store;
+          const bm = v.blockMeters;
+          const hit = scene.ground!.exterior(v.origin.x + (bx + 0.5) * bm, v.origin.z + (bz + 0.5) * bm);
+          if (hit === undefined) throw new Error(`no ground at block column (${bx}, ${bz})`);
+          const pos = { x: bx, y: hit.block.y + 1, z: bz };
+          const from = store.materialAt(pos);
+          const to = store.materials.indexOf("stone");
+          const i = store.chunkIndexAt(pos);
+          const c = store.chunk(i);
+          const values = c.cells !== undefined ? c.cells.slice() : new Uint16Array(codec.CHUNK_CELLS).fill(c.uniform!);
+          values[codec.cellIndex(pos.x & 15, pos.y & 15, pos.z & 15)] = to;
+          const seq = store.eventCursor + 1;
+          const applied = store.applyChange({ cells: [{ pos, from, to }], wet: [], bodies: [], removedBodies: [], chunks: [{ i, revision: seq, fingerprint: codec.chunkFingerprint(values, c.wet) }] }, seq);
+          // The region meshes' geometries before the edit, to count those the edit replaced.
+          const geometries = () => {
+            const m = new Map<string, number>();
+            scene.static.getObjectByName("blocks")?.traverse((o) => {
+              const g = (o as { geometry?: { id: number } }).geometry;
+              if (g) m.set(o.name, g.id);
+            });
+            return m;
+          };
+          const before = geometries();
+          const t0 = performance.now();
+          listener!.publish({ kind: "edit", store: applied.store, previous: store, changedChunks: applied.changedChunks, changedBodies: applied.changedBodies, changedCells: applied.changedCells });
+          const publishMillis = performance.now() - t0;
+          const chunks = scene.stats().terrain!.pending;
+          let frames = -1;
+          for (let f = 1; f <= maxFrames; f++) {
+            // Registered after the scene's loop for this frame, so this runs after its render.
+            await nextFrame();
+            if (scene.stats().terrain!.pending === 0 && scene.ground!.store === applied.store) {
+              frames = f;
+              break;
+            }
+          }
+          const millis = performance.now() - t0;
+          const after = geometries();
+          const replaced = [...after].filter(([name, id]) => before.get(name) !== id).map(([name]) => name).sort();
+          const spans: Record<string, number> = {};
+          for (const e of performance.getEntriesByType("measure")) {
+            if (!e.name.startsWith("symbios:") || e.startTime < t0) continue;
+            const k = e.name.slice("symbios:".length);
+            spans[k] = Math.round(((spans[k] ?? 0) + e.duration) * 10) / 10;
+          }
+          results.push({ pos, chunks, publishMillis: Math.round(publishMillis * 10) / 10, frames, millis: Math.round(millis * 10) / 10, replaced, spans });
+          for (let f = 0; f < 10; f++) await nextFrame();
+        }
+      } finally {
+        scene.attach(s.driver, real);
+      }
+      return results;
+    },
+    [EDIT_FRAMES] as const,
+  );
+}
+
 const browser = await chromium.launch({ channel: "chrome", headless: false, args: ["--hide-scrollbars", "--disable-background-timer-throttling", ...(windowPosition ? [`--window-position=${windowPosition}`] : [])] });
 const ctx = await browser.newContext({ viewport: VIEWPORT, deviceScaleFactor: DPR });
 const page = await ctx.newPage();
@@ -275,6 +387,22 @@ if (runChecks) {
   const nudge = await track(page, 3000, "nudge");
   console.log(`tracker self-test (0.5 m nudge): ${nudge.stepViolations.length} violations reported`);
   if (nudge.stepViolations.length === 0) trackerBlind = true;
+}
+
+// ---- a block edit at a render-region corner: the frame its mesh is drawn
+const editFailures: string[] = [];
+if (runChecks || args.includes("--edit")) {
+  await visit(`stream=day&seek=118&view=home&rate=0&hud=0&dpr=${DPR}`);
+  await ready(page);
+  await page.waitForTimeout(2000);
+  const edits = await timeEdits(page);
+  checks["edit-corner"] = edits;
+  for (const e of edits) console.log(`edit at ${JSON.stringify(e.pos)}: ${e.chunks} chunks; drawn in frame ${e.frames} after the publication, ${e.millis} ms (publish ${e.publishMillis} ms); replaced ${e.replaced.join(" ")}; ${JSON.stringify(e.spans)}`);
+  for (const e of edits) {
+    if (e.frames < 0) editFailures.push(`edit at ${JSON.stringify(e.pos)}: its mesh was not drawn within ${EDIT_FRAMES} frames`);
+    // A corner block's halo reaches four regions: each must have swapped its mesh.
+    else if (new Set(e.replaced.map((n) => n.replace(/_coarse$/, ""))).size < 4) editFailures.push(`edit at ${JSON.stringify(e.pos)}: only ${e.replaced.join(", ")} were replaced`);
+  }
 }
 
 const liveFailures: string[] = [];
@@ -390,5 +518,5 @@ report.renderer = await page.evaluate(() => window.symbios!.scene.metrics.snapsh
 writeFileSync(join(out, "report.json"), `${JSON.stringify(report, null, 2)}\n`);
 console.log(`wrote ${out}/report.json; ${errors.length} page errors; ${requests.length} requests, ${violations.length} violations`);
 await browser.close();
-for (const f of liveFailures) console.error(f);
-if (violations.length > 0 || stepViolations.length > 0 || liveFailures.length > 0 || trackerBlind) process.exit(1);
+for (const f of [...liveFailures, ...editFailures]) console.error(f);
+if (violations.length > 0 || stepViolations.length > 0 || liveFailures.length > 0 || editFailures.length > 0 || trackerBlind) process.exit(1);
