@@ -211,9 +211,15 @@ export interface LiveSession {
 
 /**
  * The live observer: a WebSocket transport feeds a StreamDriver, and a BlockSync, attached before
- * the driver receives anything, downloads `/blocks` for the epoch the stream selects. The stream's
- * hello on every (re)connect restarts the sync; a closed socket marks the driver disconnected
- * (poses hold); a fatal driver phase stops the transport. Call `transport.start()` to connect.
+ * the driver receives anything, downloads `/blocks` for the epoch the stream selects.
+ *
+ * - On every (re)connect the stream's hello revives a block recovery that gave up and re-issues a
+ *   `/blocks` request still outstanding. A same-epoch reconnect does not download again: the
+ *   snapshot's block summary re-checks the mirror, and backfill brings the missed events.
+ * - A closed socket marks the driver disconnected (poses hold).
+ * - A fatal driver phase stops the transport.
+ *
+ * Call `transport.start()` to connect.
  */
 export function liveSession(o: LiveSessionOptions): LiveSession {
   let driver: StreamDriver | undefined;

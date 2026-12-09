@@ -624,6 +624,65 @@ describe("BlockSync: failures", () => {
   });
 });
 
+describe("BlockSync: a reconnection's hello", () => {
+  it("revives a recovery that gave up", async () => {
+    const h = harness();
+    h.hello();
+    h.snapshot();
+    for (let k = 0; k < 6; k++) {
+      h.downloads[k]!.reject(new Error("connection refused"));
+      await flush();
+      if (k < 5) h.timers[k]!.run();
+    }
+    expect(h.sync.status.detail).toMatch(/gave up after 6 attempts/);
+    expect(h.downloads).toHaveLength(6);
+    h.hello(); // same epoch
+    expect(h.downloads).toHaveLength(7);
+    expect(h.downloads[6]!.expect).toEqual({ epoch: EPOCH });
+    h.snapshot();
+    h.serve();
+    await flush();
+    expect(h.published.map((p) => p.kind)).toEqual(["baseline"]);
+    expect(h.sync.status).toMatchObject({ state: "live", attempts: 0, downloads: 7 });
+  });
+
+  it("re-issues a download still in flight under a new generation, and drops the old request's late reply", async () => {
+    const h = harness();
+    h.hello();
+    h.snapshot();
+    expect(h.downloads).toHaveLength(1);
+    h.hello(); // same epoch: the socket was replaced while the request hung
+    expect(h.downloads).toHaveLength(2);
+    expect(h.downloads[1]!.expect).toEqual({ epoch: EPOCH });
+    h.snapshot();
+    expect(h.downloads).toHaveLength(2); // the snapshot joins the running recovery
+    h.serve(0); // the hung request answers after all
+    await flush();
+    expect(h.published).toEqual([]);
+    expect(h.sync.status.state).toBe("loading");
+    h.serve(1);
+    await flush();
+    expect(h.published.map((p) => p.kind)).toEqual(["baseline"]);
+    expect(h.sync.status).toMatchObject({ state: "live", attempts: 0, downloads: 2 });
+  });
+
+  it("leaves a recovery waiting for its backoff timer to the timer", async () => {
+    const h = harness();
+    h.hello();
+    h.snapshot();
+    h.downloads[0]!.reject(new Error("connection refused"));
+    await flush();
+    expect(h.timers).toHaveLength(1);
+    h.hello();
+    expect(h.downloads).toHaveLength(1);
+    h.timers[0]!.run();
+    expect(h.downloads).toHaveLength(2);
+    h.serve();
+    await flush();
+    expect(h.published.map((p) => p.kind)).toEqual(["baseline"]);
+  });
+});
+
 describe("BlockSync: hashing budget", () => {
   it("hashes no world fingerprint for unrelated events and equal heartbeats, and only touched chunks per edit", async () => {
     const h = harness();
@@ -680,6 +739,23 @@ describe("BlockSync: verification spread over several tasks", () => {
     expect(h.sync.status).toMatchObject({ state: "live", eventCursor: 9, blockRevision: 0 });
     // The verified store itself, with the water regions its verification labelled.
     expect(h.sync.store!.verifiedWaterLabels).toBeDefined();
+  });
+
+  it("does not re-issue a download whose verification is running when a hello arrives", async () => {
+    const v = held();
+    const h = harness(8, undefined, (w) => v.verify(w));
+    h.hello();
+    h.snapshot();
+    h.serve();
+    await flush();
+    expect(v.pending).toHaveLength(1);
+    h.hello();
+    expect(h.downloads).toHaveLength(1);
+    h.snapshot();
+    v.finish();
+    await flush();
+    expect(h.published.map((p) => p.kind)).toEqual(["baseline"]);
+    expect(h.downloads).toHaveLength(1);
   });
 
   it("buffers an edit that arrives during verification, then applies it once", async () => {

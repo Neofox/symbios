@@ -107,6 +107,8 @@ interface Recovery {
   readonly from: number;
   readonly buffer: Map<number, BlockChange>;
   cancelTimer: (() => void) | undefined;
+  /** A download request of the current generation is outstanding (not its verification). */
+  downloading: boolean;
 }
 
 interface Summary {
@@ -277,11 +279,17 @@ export class BlockSync {
   }
 
   #onHello(): void {
+    if (this.#fatal) return;
     // A reconnection is a fresh chance for a recovery that gave up.
-    if (this.#gaveUp && !this.#fatal) {
+    if (this.#gaveUp) {
       this.#gaveUp = false;
       this.#ensure();
+      return;
     }
+    // A download still outstanding may hang with the connection that was replaced (it times out,
+    // but only after a long wait): ask again. The new generation drops the old request's reply. A
+    // recovery waiting for its backoff timer, or verifying, is left to it.
+    if (this.#recovery?.downloading === true) this.#request();
   }
 
   #onBaseline(cursor: number, reason: EventBaselineReason): void {
@@ -412,7 +420,7 @@ export class BlockSync {
     this.#gaveUp = false;
     this.#attempts = 0;
     this.#gen++;
-    this.#recovery = { done: Promise.withResolvers<void>(), from, buffer: new Map(), cancelTimer: undefined };
+    this.#recovery = { done: Promise.withResolvers<void>(), from, buffer: new Map(), cancelTimer: undefined, downloading: false };
     const resync = this.#published !== undefined && this.#published.epoch === this.#epoch;
     this.#setState(resync ? "resyncing" : "loading", detail);
     this.#request();
@@ -432,6 +440,7 @@ export class BlockSync {
     const gen = ++this.#gen;
     const epoch = this.#epoch!;
     this.#downloads++;
+    r.downloading = true;
     const start = performance.now();
     let reply: Promise<BlockWorld>;
     try {
@@ -439,12 +448,20 @@ export class BlockSync {
     } catch (err) {
       reply = Promise.reject(err);
     }
+    // Only this generation's reply ends the outstanding request; an older one is dropped below.
+    const settled = () => {
+      if (gen === this.#gen) r.downloading = false;
+    };
     reply.then(
       (world) => {
+        settled();
         measure("blocks download", start);
         this.#onDownload(gen, r, world);
       },
-      (err: unknown) => this.#onDownloadError(gen, r, err),
+      (err: unknown) => {
+        settled();
+        this.#onDownloadError(gen, r, err);
+      },
     );
   }
 

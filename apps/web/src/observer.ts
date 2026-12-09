@@ -57,20 +57,37 @@ export type BlocksExpectation = { readonly epoch: Epoch } | { readonly recording
  * assertion. The WebSocket stream (Wave 1D) feeds StreamTracker; this client
  * covers the snapshot and backfill paths StreamTracker asks for.
  */
+export interface ObserverClientOptions {
+  /**
+   * How long a `/blocks` download may take, response body included, before it fails (and the
+   * block sync's bounded retry takes over). The island is about 1 MB compressed; the default,
+   * 30 s, covers it on a slow LAN.
+   */
+  readonly blocksTimeoutMillis?: number;
+}
+
+export const DEFAULT_BLOCKS_TIMEOUT_MILLIS = 30_000;
+
 export class ObserverClient {
   readonly #base: string;
   readonly #fetch: typeof fetch;
+  readonly #blocksTimeoutMillis: number;
 
   // The default calls the global fetch unbound: a browser's fetch throws "Illegal invocation" when
   // called as a method of another object.
-  constructor(baseUrl: string, fetchImpl: typeof fetch = (input, init) => fetch(input, init)) {
+  constructor(baseUrl: string, fetchImpl: typeof fetch = (input, init) => fetch(input, init), options: ObserverClientOptions = {}) {
     this.#base = baseUrl.replace(/\/+$/, "");
     this.#fetch = fetchImpl;
+    this.#blocksTimeoutMillis = options.blocksTimeoutMillis ?? DEFAULT_BLOCKS_TIMEOUT_MILLIS;
   }
 
-  async #get(path: string): Promise<unknown> {
-    const res = await this.#fetch(`${this.#base}${path}`, { headers: { accept: "application/json" } });
-    const body: unknown = await res.json().catch(() => undefined);
+  async #get(path: string, signal?: AbortSignal): Promise<unknown> {
+    const res = await this.#fetch(`${this.#base}${path}`, { headers: { accept: "application/json" }, ...(signal ? { signal } : {}) });
+    // A body that is not JSON reads as undefined; an aborted body read is the abort, not that.
+    const body: unknown = await res.json().catch((e: unknown) => {
+      if (signal?.aborted) throw e;
+      return undefined;
+    });
     if (!res.ok) {
       let err: ApiError | undefined;
       try {
@@ -125,12 +142,20 @@ export class ObserverClient {
    * Downloads the whole block world (never `?chunks=`) and validates it against the contract. The
    * response must be for `worldId`, and a live download must carry the expected epoch. This checks
    * the shape and identity only: BlockStore.fromFull verifies the content before anything is
-   * published.
+   * published. A download that has not finished, body included, after `blocksTimeoutMillis` is
+   * aborted and rejects, so a hung request never holds the sync's recovery.
    */
   async blocks(worldId: WorldId, expect?: BlocksExpectation): Promise<BlockWorld> {
     // User Timing for the scene's load profile (scene/timing.ts names its spans the same way).
     const start = performance.now();
-    const body = await this.#get(`/v1/worlds/${encodeURIComponent(worldId)}/blocks`);
+    const signal = AbortSignal.timeout(this.#blocksTimeoutMillis);
+    let body: unknown;
+    try {
+      body = await this.#get(`/v1/worlds/${encodeURIComponent(worldId)}/blocks`, signal);
+    } catch (e) {
+      if (signal.aborted) throw new Error(`block download timed out after ${this.#blocksTimeoutMillis} ms`, { cause: e });
+      throw e;
+    }
     const fetched = performance.now();
     const world = parse("BlockWorld", body);
     performance.measure("symbios:blocks fetch", { start, end: fetched });

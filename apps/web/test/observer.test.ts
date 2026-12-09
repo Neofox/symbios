@@ -128,5 +128,42 @@ describe("ObserverClient", () => {
       const recording = new ObserverClient("http://rt", async () => json(200, exportShape));
       expect((await recording.blocks("wld_island", { recording: true })).epoch).toBeUndefined();
     });
+
+    /** A fetch that answers nothing (or headers only, with a body that never ends) until its signal aborts. */
+    const hanging = (after: "request" | "headers", signals: (AbortSignal | undefined)[] = []): typeof fetch =>
+      (_input, init) => {
+        const signal = init?.signal ?? undefined;
+        signals.push(signal);
+        return new Promise<Response>((resolve, reject) => {
+          if (after === "request") {
+            signal?.addEventListener("abort", () => reject(signal.reason));
+            return;
+          }
+          const body = new ReadableStream<Uint8Array>({
+            start(controller) {
+              controller.enqueue(new TextEncoder().encode('{"worldId":'));
+              signal?.addEventListener("abort", () => controller.error(signal.reason));
+            },
+          });
+          resolve(new Response(body, { status: 200, headers: { "content-type": "application/json" } }));
+        });
+      };
+
+    it.each(["request", "headers"] as const)("times out a download that hangs after the %s, so the sync's bounded retry runs", async (after) => {
+      const client = new ObserverClient("http://rt", hanging(after), { blocksTimeoutMillis: 20 });
+      await expect(client.blocks("wld_island", { epoch: EPOCH })).rejects.toThrow(/block download timed out after 20 ms/);
+    }, 1000);
+
+    it("gives every download a timeout signal by default", async () => {
+      const signals: (AbortSignal | undefined)[] = [];
+      const client = new ObserverClient("http://rt", (input, init) => {
+        signals.push(init?.signal ?? undefined);
+        return Promise.resolve(json(200, live()));
+      });
+      await client.blocks("wld_island", { epoch: EPOCH });
+      expect(signals).toHaveLength(1);
+      expect(signals[0]).toBeInstanceOf(AbortSignal);
+      expect(signals[0]!.aborted).toBe(false);
+    });
   });
 });
