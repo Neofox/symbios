@@ -39,7 +39,7 @@ import { createWater, type WaterRig } from "./water.ts";
 import { createFireflies, type Fireflies } from "./fireflies.ts";
 import { lampStrength, lightStaticProps, setLampStrength } from "./lamplight.ts";
 import { GroundContacts } from "./contact-shadows.ts";
-import { PublicationGate } from "./publication-gate.ts";
+import { PublicationFeed } from "./publication-gate.ts";
 import { FollowSightline, sightlineFocus } from "./follow-occlusion.ts";
 import { ShadowRefresh } from "./shadow-refresh.ts";
 import { blockShadowGround, fitSunShadow, type ShadowGround } from "./sun-shadow.ts";
@@ -118,8 +118,24 @@ export class IslandScene {
   #detachSync: (() => void) | undefined;
   /** Generations of baselines and reloads, and what of the current one is drawn. */
   readonly #readiness = new Readiness();
-  /** Admits an edit only on top of the store the scene accepted (B-M1). */
-  readonly #gate = new PublicationGate();
+  /**
+   * Admits an edit only on top of the store the scene drew (B-M1); a failed edit asks the sync for
+   * one reload, drawn whole.
+   */
+  readonly #feed = new PublicationFeed({
+    check: (pub) => timed("block assets", () => validateBlockAssets(pub.store, this.world, this.#catalog!)),
+    draw: (pub) => {
+      const t0 = performance.now();
+      this.#apply(pub);
+      measure(`publish ${pub.kind}`, t0);
+      this.loadTimings[`publish_${pub.kind}`] = Math.round(performance.now() - t0);
+    },
+    reload: () => void this.sync?.reload(),
+    rejected: (detail, error) => {
+      this.error = `block world: ${detail}`;
+      console.warn(`block world: ${detail}`, ...(error === undefined ? [] : [error]));
+    },
+  });
   lighting: LightingState;
   timeOfDay = 0.42;
   daylight = 0.8;
@@ -273,32 +289,14 @@ export class IslandScene {
     }
   }
 
-  /**
-   * Takes one verified publication; a failure leaves the scene in its error state. An edit that
-   * does not follow the store the scene accepted is ignored: after a refused baseline or a failed
-   * edit, only the next baseline or reload is drawn.
-   */
+  /** Takes one verified publication through the feed: see PublicationFeed. */
   #onPublish(pub: BlockPublication): void {
-    if (!this.#gate.admit(pub)) {
-      console.warn(`block world: ignored the edit at event ${pub.store.eventCursor}: it follows a store the scene did not accept`);
-      return;
-    }
-    const t0 = performance.now();
-    try {
-      this.#apply(pub);
-      this.#gate.accepted(pub);
-      measure(`publish ${pub.kind}`, t0);
-      this.loadTimings[`publish_${pub.kind}`] = Math.round(performance.now() - t0);
-    } catch (e) {
-      this.#gate.rejected();
-      this.error = `block world: ${message(e)}`;
-      console.error(e);
-    }
+    this.#feed.receive(pub);
   }
 
   #apply(pub: BlockPublication): void {
+    // A baseline or reload: the feed checked its assets first.
     const fresh = pub.kind !== "edit";
-    if (fresh) timed("block assets", () => validateBlockAssets(pub.store, this.world, this.#catalog!));
     // Ground follows its own store: an edit or reload of it relabels, anything else rebuilds.
     const ground = timed("ground", () => this.ground?.update(pub) ?? Ground.fromStore(pub.store, this.world.blocks));
     const generation = fresh ? this.#readiness.begin() : undefined;
