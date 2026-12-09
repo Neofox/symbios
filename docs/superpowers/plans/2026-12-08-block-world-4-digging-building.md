@@ -1,6 +1,6 @@
 # Plan 4 · Digging and building implementation plan
 
-**Status** — Draft for Jérôme's review, written 2026-12-09 against `block-world/base` at `2ebdc17`. It implements the controller's binding decisions of 2026-12-09 evening, which rest on Astra's and Jérôme's answers of the same evening.
+**Status** — Approved for execution 2026-12-09 evening by the controller under Jérôme's handover ("you are in charge"; stop after plan 4). Jérôme reviews it with the results the next morning. Written against `block-world/base` at `2ebdc17`. It implements the controller's binding decisions of 2026-12-09 evening, which rest on Astra's and Jérôme's answers of the same evening.
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking. **Execution: subagent-driven.** Use a fresh implementer and a fresh reviewer per task, in task order, then a whole-branch review. No Fable agents; reviews run on Opus.
 
@@ -240,7 +240,7 @@ Fixture writers rewrite their files only when `SYMBIOS_WRITE_FIXTURES=1` is set.
 
 ## Execution and acceptance
 
-Work in a dedicated worktree from the approved tip.
+Work in the `wave-0b-renderer` worktree on `block-world/base`, as plans 1–3 did.
 - Before Task 1, run `mise install`, `pnpm install --frozen-lockfile` and `make ci`, and record the results.
 - Run each task's focused tests red, then green, then `make test` before its commit and review.
 - Plan 4 ends with `make ci` green and the Task 11 proofs recorded.
@@ -770,7 +770,7 @@ Work in a dedicated worktree from the approved tip.
   - cleared IDs equal those in `/blocks`, and `PropField.stats().hidden` equals the cleared count;
   - zero reloads after the baseline;
   - the existing restart convergence still holds.
-- [ ] **Run the proofs on the M2.** Run `pnpm --dir apps/web exec node src/scene/tools/check-live-blocks.ts` and `pnpm --dir apps/web run capture -- --edit`. Record in `assets/captures/block-world-4/README.md`:
+- [ ] **Run the proofs on this machine** (an Apple M1 Max; the M2 host is not reachable, so say "not established on the M2"). Run `pnpm --dir apps/web exec node src/scene/tools/check-live-blocks.ts` and `pnpm --dir apps/web run capture -- --edit`. Record in `assets/captures/block-world-4/README.md`:
   - the frames per edit, all at most 2;
   - the publish and mesh time per edit;
   - the live check's output and any console errors.
