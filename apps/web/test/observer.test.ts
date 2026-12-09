@@ -1,6 +1,6 @@
 import { ContractValidationError, parse, type BlockWorld, type WorldEvent } from "@symbios/contracts";
 import { WorldEventFixtures, WorldSnapshotFixtures } from "@symbios/contracts/fixtures";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import tinyJson from "../../../contracts/v1/fixtures/valid/BlockWorld/tiny.json" with { type: "json" };
 import { ObserverClient, ObserverHttpError } from "../src/observer.ts";
 
@@ -13,6 +13,19 @@ function event(seq: number): WorldEvent {
 }
 
 describe("ObserverClient", () => {
+  it("calls the global fetch unbound, as browsers require (an unbound call, or Illegal invocation)", async () => {
+    const snap = Object.values(WorldSnapshotFixtures)[0]!;
+    vi.stubGlobal("fetch", function (this: unknown) {
+      if (this !== undefined && this !== globalThis) throw new TypeError("Illegal invocation");
+      return Promise.resolve(json(200, snap));
+    });
+    try {
+      expect((await new ObserverClient("http://rt").snapshot("wld_island")).worldId).toBe(snap.worldId);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
   it("validates snapshots", async () => {
     const snap = Object.values(WorldSnapshotFixtures)[0]!;
     const ok = new ObserverClient("http://rt", async () => json(200, snap));

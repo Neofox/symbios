@@ -61,7 +61,9 @@ export class ObserverClient {
   readonly #base: string;
   readonly #fetch: typeof fetch;
 
-  constructor(baseUrl: string, fetchImpl: typeof fetch = fetch) {
+  // The default calls the global fetch unbound: a browser's fetch throws "Illegal invocation" when
+  // called as a method of another object.
+  constructor(baseUrl: string, fetchImpl: typeof fetch = (input, init) => fetch(input, init)) {
     this.#base = baseUrl.replace(/\/+$/, "");
     this.#fetch = fetchImpl;
   }
