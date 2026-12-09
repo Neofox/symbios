@@ -1,0 +1,172 @@
+package world
+
+import (
+	"maps"
+	"slices"
+	"testing"
+
+	"symbios/generated/go/contracts"
+)
+
+// reasonScenario reaches one reason code and returns the outcome that
+// carries it.
+type reasonScenario struct {
+	name string
+	run  func(t *testing.T) contracts.ActionOutcome
+}
+
+// reasonExempt lists the codes no plan 4 rule produces, each with why.
+var reasonExempt = map[contracts.ActionReasonCode]string{
+	// Nothing interrupts an action in plan 4: no need, threat or world event
+	// preempts one; only a superseding command ends it early.
+	contracts.ActionReasonCodeInterrupted: "nothing interrupts in plan 4",
+	// There is no path for an issuer to cancel its own command.
+	contracts.ActionReasonCodeCancelledByIssuer: "no path exists for an issuer to cancel",
+	// A fault, not a rule: admission refuses a duration beyond its definition,
+	// and NewBundle keeps every duration inside it.
+	contracts.ActionReasonCodeInternalError: "a fault, not a rule",
+}
+
+// editScenario reuses a row of the dig or build refusal table.
+func editScenario(kind string, table []editRefusal, name string) reasonScenario {
+	return reasonScenario{kind + "/" + name, func(t *testing.T) contracts.ActionOutcome {
+		for _, r := range table {
+			if r.name == name {
+				return refuseEdit(t, r)
+			}
+		}
+		t.Fatalf("no %s refusal named %s", kind, name)
+		return contracts.ActionOutcome{}
+	}}
+}
+
+// submitScenario submits one ent_000001 command to a work world after setup,
+// which may also edit the command, and returns its admission outcome.
+func submitScenario(name string, action contracts.ActionParams, setup func(t *testing.T, s *State, c *contracts.ActionCommand)) reasonScenario {
+	return reasonScenario{name, func(t *testing.T) contracts.ActionOutcome {
+		s := workWorld(t)
+		c := workCommand(s, "cmd_reason001", action)
+		if setup != nil {
+			setup(t, s, &c)
+		}
+		return s.SubmitAction(c, &StepOutput{})
+	}}
+}
+
+// The generic checks, today's move and lifecycle cases, and every kind's
+// refusals (TestDigRefusals, TestBuildRefusals, TestClearAndGatherRefusals,
+// TestGatherTakesOneUse and TestCraftRefusals).
+var reasonScenarios = map[contracts.ActionReasonCode]reasonScenario{
+	contracts.ActionReasonCodeInvalidParams: submitScenario("wrong world", digAction(9, 2, 7), func(_ *testing.T, _ *State, c *contracts.ActionCommand) {
+		c.WorldID = "wld_other"
+	}),
+	contracts.ActionReasonCodeUnknownCreature: submitScenario("unknown actor", digAction(9, 2, 7), func(_ *testing.T, _ *State, c *contracts.ActionCommand) {
+		c.CreatureID = "ent_000099"
+	}),
+	contracts.ActionReasonCodeUnknownTarget:    submitScenario("clear/clear_unknown", clearAction("scn_000099"), nil),
+	contracts.ActionReasonCodeTargetOutOfRange: editScenario("dig", digRefusals, "out_of_reach"),
+	contracts.ActionReasonCodePreconditionFailed: submitScenario("asleep actor", digAction(9, 2, 7), func(_ *testing.T, s *State, _ *contracts.ActionCommand) {
+		s.Entity("ent_000001").Creature.Asleep = true
+	}),
+	contracts.ActionReasonCodeNotPermitted: submitScenario("eat, which the work world does not define", contracts.ActionParams{EatParams: &contracts.EatParams{ItemType: ptr(contracts.Slug("food.apple"))}}, nil),
+	contracts.ActionReasonCodeExpired: submitScenario("window passed", digAction(9, 2, 7), func(_ *testing.T, s *State, c *contracts.ActionCommand) {
+		stepWork(s)
+		c.ObservedTick, c.ExpiresAtTick = 0, 0
+	}),
+	contracts.ActionReasonCodeStaleObservation: submitScenario("observed in the future", digAction(9, 2, 7), func(_ *testing.T, s *State, c *contracts.ActionCommand) {
+		c.ObservedTick = s.Tick + 1
+	}),
+	contracts.ActionReasonCodeBusy: submitScenario("a second dig while digging", digAction(10, 2, 7), func(t *testing.T, s *State, _ *contracts.ActionCommand) {
+		requireOutcome(t, s.SubmitAction(workCommand(s, "cmd_reason000", digAction(9, 2, 7)), &StepOutput{}), contracts.ActionStatusAccepted, "")
+	}),
+	contracts.ActionReasonCodeInsufficientResources: editScenario("build_block", buildRefusals, "missing_item"),
+	contracts.ActionReasonCodeInventoryFull:         editScenario("dig", digRefusals, "inventory_full"),
+	contracts.ActionReasonCodePlacementBlocked:      editScenario("build_block", buildRefusals, "own_body"),
+	contracts.ActionReasonCodeOutOfBounds:           editScenario("dig", digRefusals, "outside"),
+	// No route reaches the feet cell under the rock.
+	contracts.ActionReasonCodePathNotFound: submitScenario("move_to into the rock", moveAction(12.25, 1.5, 12.25), nil),
+	contracts.ActionReasonCodeSuperseded: {"a dig superseded by a dig", func(t *testing.T) contracts.ActionOutcome {
+		s := workWorld(t)
+		first := workCommand(s, "cmd_reason000", digAction(9, 2, 7))
+		requireOutcome(t, s.SubmitAction(first, &StepOutput{}), contracts.ActionStatusAccepted, "")
+		stepWork(s)
+		second := workCommand(s, "cmd_reason001", digAction(10, 2, 7))
+		second.SupersedesCommandID = &first.CommandID
+		requireOutcome(t, s.SubmitAction(second, &StepOutput{}), contracts.ActionStatusAccepted, "")
+		return outcomeOf(t, s, first.CommandID)
+	}},
+	// TestMovementExecutionPreconditionsAndDuration's 150 ms walk.
+	contracts.ActionReasonCodeTimeout: {"a walk past its 150 ms", func(t *testing.T) contracts.ActionOutcome {
+		s := walkingWorld(t, 150, true)
+		c := walkCommand("cmd_deadline", 4, 2.5)
+		s.Entity(c.CreatureID).Creature.MaxSpeedMetersPerSecond = 0.5
+		requireOutcome(t, s.SubmitAction(c, &StepOutput{}), contracts.ActionStatusAccepted, "")
+		stepWalk(s)
+		stepWalk(s)
+		return outcomeOf(t, s, c.CommandID)
+	}},
+	contracts.ActionReasonCodeWorldPaused: {"submitted while paused", func(t *testing.T) contracts.ActionOutcome {
+		s := workWorld(t)
+		return s.SubmitActionWhilePaused(workCommand(s, "cmd_reason001", digAction(9, 2, 7)), &StepOutput{})
+	}},
+	contracts.ActionReasonCodeNotDiggable:    editScenario("dig", digRefusals, "air"),
+	contracts.ActionReasonCodeHoldsBackWater: editScenario("dig", digRefusals, "beside_water"),
+	contracts.ActionReasonCodeWouldUnsupport: editScenario("dig", digRefusals, "under_creature"),
+	contracts.ActionReasonCodeNotPlaceable:   editScenario("build_block", buildRefusals, "ore"),
+	contracts.ActionReasonCodeCellNotEmpty:   editScenario("build_block", buildRefusals, "stone"),
+	contracts.ActionReasonCodeNoSupport:      editScenario("build_block", buildRefusals, "floating"),
+	contracts.ActionReasonCodeNotClearable:   submitScenario("clear/clear_rock", clearAction("scn_000003"), nil),
+	contracts.ActionReasonCodeAlreadyCleared: submitScenario("clear/clear_twice", clearAction("scn_000001"), func(t *testing.T, s *State, c *contracts.ActionCommand) {
+		requireOutcome(t, runAction(t, s, workCommand(s, "cmd_reason000", clearAction("scn_000001"))), contracts.ActionStatusCompleted, "")
+		c.ObservedTick, c.ExpiresAtTick = s.Tick, s.Tick+10
+	}),
+	contracts.ActionReasonCodeNotGatherable: submitScenario("gather/gather_tree", gatherAction("scn_000001"), nil),
+	contracts.ActionReasonCodeDepleted: submitScenario("gather/a third gather of a two-use bush", gatherAction("scn_000002"), func(t *testing.T, s *State, c *contracts.ActionCommand) {
+		for _, id := range []contracts.CommandID{"cmd_reason00a", "cmd_reason00b"} {
+			requireOutcome(t, runAction(t, s, workCommand(s, string(id), gatherAction("scn_000002"))), contracts.ActionStatusCompleted, "")
+		}
+		c.ObservedTick, c.ExpiresAtTick = s.Tick, s.Tick+10
+	}),
+}
+
+// Every ActionReasonCode is reached by a named scenario, except the three
+// exempt codes. A new code without a scenario fails here.
+func TestEveryReasonCodeIsReachable(t *testing.T) {
+	declared := map[contracts.ActionReasonCode]bool{}
+	for _, code := range contracts.ActionReasonCodeValues {
+		declared[code] = true
+		t.Run(string(code), func(t *testing.T) {
+			sc, covered := reasonScenarios[code]
+			why, exempt := reasonExempt[code]
+			switch {
+			case covered && exempt:
+				t.Fatalf("%s is exempt (%s) and reached by %q", code, why, sc.name)
+			case exempt:
+				t.Skipf("exempt: %s", why)
+			case !covered:
+				t.Fatalf("no scenario reaches %s: add one to reasonScenarios", code)
+			}
+			o := sc.run(t)
+			if o.ReasonCode == nil || *o.ReasonCode != code {
+				t.Fatalf("%q ended %+v, want reason %s", sc.name, o, code)
+			}
+			if _, err := contracts.Encode(o); err != nil {
+				t.Fatalf("%q: outcome failed wire validation: %v", sc.name, err)
+			}
+			t.Logf("%s ← %s (%s)", code, sc.name, o.Status)
+		})
+	}
+	for _, code := range slices.Sorted(maps.Keys(reasonScenarios)) {
+		if !declared[code] {
+			t.Errorf("a scenario reaches %q, which ActionReasonCode does not declare", code)
+		}
+	}
+	for _, code := range slices.Sorted(maps.Keys(reasonExempt)) {
+		if !declared[code] {
+			t.Errorf("%q is exempt but ActionReasonCode does not declare it", code)
+		}
+	}
+	if len(reasonExempt) != 3 {
+		t.Errorf("%d exempt codes; plan 4 exempts exactly interrupted, cancelled_by_issuer and internal_error", len(reasonExempt))
+	}
+}

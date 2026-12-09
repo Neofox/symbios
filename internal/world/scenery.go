@@ -287,22 +287,6 @@ func (s *State) sceneryTarget(id contracts.SceneryID) *contracts.Vec3 {
 	return &contracts.Vec3{X: p.X, Y: p.Y, Z: p.Z}
 }
 
-// sceneryChanged is a blocks_changed that changes scenery only: no cell, no
-// chunk and no water.
-func sceneryChanged(cause contracts.BlockChangeCause, changes ...contracts.SceneryChange) contracts.BlocksChangedEvent {
-	return contracts.BlocksChangedEvent{Cause: cause, Changes: []contracts.BlockCellChange{}, Chunks: []contracts.BlockChunkStamp{},
-		Scenery: changes, Water: contracts.WaterChange{Bodies: []contracts.WaterBody{}, Removed: []contracts.WaterBodyID{}}}
-}
-
-// emitBlocksChanged emits one blocks_changed draft caused by cmd. Like every
-// command draft it names the acting creature as actor and subject (spec §5),
-// so a creature's edits select by subject.
-func emitBlocksChanged(out *StepOutput, cmd contracts.ActionCommand, e contracts.BlocksChangedEvent) {
-	correlation := contracts.CorrelationID(cmd.CommandID)
-	out.Emit(EventDraft{ActorID: &cmd.CreatureID, SubjectIDs: []contracts.EntityID{cmd.CreatureID}, CorrelationID: &correlation,
-		Payload: contracts.WorldEventPayload{BlocksChangedEvent: &e}})
-}
-
 // checkClear runs clear's checks in their refusal order, at admission and
 // again at completion.
 func (s *State) checkClear(actor *contracts.Entity, cmd contracts.ActionCommand) (int, *contracts.SceneryKind, contracts.ActionReasonCode) {
@@ -343,7 +327,7 @@ func completeClear(s *State, actor *contracts.Entity, cmd contracts.ActionComman
 	st := s.sceneryOf(prop)
 	st.Cleared = true
 	s.setScenery(prop, st)
-	emitBlocksChanged(out, cmd, sceneryChanged(contracts.BlockChangeCauseClear, s.sceneryChange(prop)))
+	emitBlocksChanged(out, cmd, s.blocksChanged(contracts.BlockChangeCauseClear, nil, []contracts.SceneryChange{s.sceneryChange(prop)}))
 	s.emitInventory(out, cmd, changes)
 	return ""
 }
@@ -402,7 +386,7 @@ func completeGather(s *State, actor *contracts.Entity, cmd contracts.ActionComma
 	st := s.sceneryOf(prop)
 	st.GathersLeft = &left
 	s.setScenery(prop, st)
-	emitBlocksChanged(out, cmd, sceneryChanged(contracts.BlockChangeCauseGather, s.sceneryChange(prop)))
+	emitBlocksChanged(out, cmd, s.blocksChanged(contracts.BlockChangeCauseGather, nil, []contracts.SceneryChange{s.sceneryChange(prop)}))
 	s.emitInventory(out, cmd, changes)
 	return ""
 }

@@ -8,10 +8,13 @@ import (
 )
 
 // workWorld is a 32³ volume at the origin with 0.5 m blocks: bedrock at y0,
-// dirt at y1 and stone at y2, air above. It defines the island's move_to and
-// the five plan 4 kinds, the island inventory rules and three recipes, and
-// holds two empty-handed creatures standing on the stone. Four scenery props
-// stand on the stone (see workProps).
+// dirt at y1 and stone at y2, air above (see workBlock). A one-cell pool
+// wb_test replaces the stone at (8, 2, 10), and a wet dirt cell replaces it
+// at (9, 2, 9). It defines the island's move_to and the five plan 4 kinds,
+// the island inventory rules and three recipes, and holds two empty-handed
+// creatures standing on the stone and a crate ent_000030, a 2 × 2 blocker
+// whose box is (6..7, 3, 5..6). Four scenery props stand on the stone (see
+// workProps).
 func workWorld(t testing.TB) *State {
 	t.Helper()
 	return workWorldWith(t, nil)
@@ -25,7 +28,7 @@ func workWorldWith(t testing.TB, edit func(*contracts.WorldManifest, *contracts.
 	if err != nil {
 		t.Fatal(err)
 	}
-	s, err := NewState(b, []contracts.Entity{workCreature("ent_000001", 8, 8), workCreature("ent_000002", 12, 8)})
+	s, err := NewState(b, []contracts.Entity{workCreature("ent_000001", 8, 8), workCreature("ent_000002", 12, 8), workCrate()})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -84,6 +87,7 @@ func workBundleProps(t testing.TB, edit func(*contracts.WorldManifest, *contract
 		contracts.AssetDefinition{AssetID: "test.tree", Footprint: contracts.GridFootprint{Width: 2, Depth: 2}, BlocksNavigation: true, BoundsMeters: contracts.AABB{Max: contracts.Vec3{Y: 1}}},
 		contracts.AssetDefinition{AssetID: "test.bush", Footprint: contracts.GridFootprint{Width: 2, Depth: 2}, BoundsMeters: contracts.AABB{Max: contracts.Vec3{Y: 0.5}}},
 		contracts.AssetDefinition{AssetID: "test.rock", Footprint: contracts.GridFootprint{Width: 2, Depth: 2}, BlocksNavigation: true, BoundsMeters: contracts.AABB{Max: contracts.Vec3{Y: 1}}},
+		contracts.AssetDefinition{AssetID: "test.crate", Footprint: contracts.GridFootprint{Width: 2, Depth: 2}, BlocksNavigation: true, BoundsMeters: contracts.AABB{Max: contracts.Vec3{Y: 0.5}}},
 	)
 	reeds := []contracts.ItemStack{{ItemType: "material.reed", Quantity: 1}}
 	m.Scenery = []contracts.SceneryKind{
@@ -97,7 +101,27 @@ func workBundleProps(t testing.TB, edit func(*contracts.WorldManifest, *contract
 	if edit != nil {
 		edit(&m, &cat)
 	}
-	w := bt.World(m.Blocks, func(x, y, z int) uint16 {
+	w := bt.World(m.Blocks, workBlock(nil), workWet(nil), workWater())
+	w.WorldID = m.WorldID
+	w.Props = workProps()
+	if props != nil {
+		w.Props = props(w.Props)
+	}
+	return NewBundle(m, cat, w, testBundleID)
+}
+
+// workBlock fills the work world, with edits over it by cell.
+func workBlock(edits map[Cell]uint16) func(x, y, z int) uint16 {
+	return func(x, y, z int) uint16 {
+		if m, ok := edits[Cell{x, y, z}]; ok {
+			return m
+		}
+		switch {
+		case x == 8 && y == 2 && z == 10:
+			return bt.Water
+		case x == 9 && y == 2 && z == 9:
+			return bt.Dirt
+		}
 		switch y {
 		case 0:
 			return bt.Bedrock
@@ -107,13 +131,26 @@ func workBundleProps(t testing.TB, edit func(*contracts.WorldManifest, *contract
 			return bt.Stone
 		}
 		return bt.Air
-	}, nil, nil)
-	w.WorldID = m.WorldID
-	w.Props = workProps()
-	if props != nil {
-		w.Props = props(w.Props)
 	}
-	return NewBundle(m, cat, w, testBundleID)
+}
+
+// workWet marks the dirt at (9, 2, 9) wet, unless dry lists it.
+func workWet(dry map[Cell]bool) func(x, y, z int) bool {
+	return func(x, y, z int) bool { return x == 9 && y == 2 && z == 9 && !dry[Cell{x, y, z}] }
+}
+
+// workWater is the pool wb_test: the one water cell (8, 2, 10).
+func workWater() []contracts.WaterBody {
+	liters := int64(125)
+	return []contracts.WaterBody{{ID: "wb_test", Kind: contracts.WaterBodyKindPool, Anchor: contracts.BlockPos{X: 8, Y: 2, Z: 10},
+		LevelMm: 1500, VolumeLiters: &liters, Falls: []contracts.WaterFall{}}}
+}
+
+// workCrate is ent_000030, a blocking 2 × 2 crate on the stone with box
+// (6..7, 3, 5..6).
+func workCrate() contracts.Entity {
+	return contracts.Entity{ID: "ent_000030", Kind: contracts.EntityKindProp, AssetID: "test.crate",
+		Transform: contracts.Transform{Position: contracts.Vec3{X: 3.5, Y: 1.5, Z: 3}}}
 }
 
 // workCreature stands on the stone with its feet in cell (x, 3, z).

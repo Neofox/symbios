@@ -238,8 +238,12 @@ func (s *State) Navigation() (*Navigation, error) {
 	}
 	return n, nil
 }
-func (n *Navigation) CellAt(p c.Vec3) (Cell, bool) {
-	s := n.volume.Spec()
+func (n *Navigation) CellAt(p c.Vec3) (Cell, bool) { return cellAt(n.volume, p) }
+
+// cellAt is the feet cell of a body at p: the column holding p, at the layer
+// nearest p's height.
+func cellAt(v *blocks.Volume, p c.Vec3) (Cell, bool) {
+	s := v.Spec()
 	x := (p.X - s.Origin.X) / s.BlockMeters
 	z := (p.Z - s.Origin.Z) / s.BlockMeters
 	height := (p.Y - s.Origin.Y) / s.BlockMeters
@@ -248,7 +252,7 @@ func (n *Navigation) CellAt(p c.Vec3) (Cell, bool) {
 	}
 	y := math.Round(height)
 	cell := Cell{int(math.Floor(x)), int(y), int(math.Floor(z))}
-	return cell, n.volume.Inside(cell.X, cell.Y, cell.Z)
+	return cell, v.Inside(cell.X, cell.Y, cell.Z)
 }
 func (n *Navigation) ContactHeight(p Cell) float64 {
 	s := n.volume.Spec()

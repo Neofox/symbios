@@ -85,6 +85,22 @@ func NewBundle(m contracts.WorldManifest, catalog contracts.AssetManifest, start
 	if err != nil {
 		return nil, err
 	}
+	// Dig takes the material's digMillis and build_block the placed one's
+	// (I7). ValidateRules gives every diggable material a digMillis; a
+	// placeable one needs it too.
+	dig, digs := b.manifestDefinition(contracts.ActionKindDig)
+	build, builds := b.manifestDefinition(contracts.ActionKindBuildBlock)
+	for _, mat := range b.manifest.Blocks.Materials {
+		if digs && mat.Diggable && *mat.DigMillis > dig.MaxDurationMillis {
+			return nil, fmt.Errorf("world: digging %s takes %d ms, longer than dig's %d", mat.Slug, *mat.DigMillis, dig.MaxDurationMillis)
+		}
+		if builds && mat.Placeable && mat.DigMillis == nil {
+			return nil, fmt.Errorf("world: placeable %s has no digMillis, which build_block takes", mat.Slug)
+		}
+		if builds && mat.Placeable && *mat.DigMillis > build.MaxDurationMillis {
+			return nil, fmt.Errorf("world: building %s takes %d ms, longer than build_block's %d", mat.Slug, *mat.DigMillis, build.MaxDurationMillis)
+		}
+	}
 	b.props = slices.Clone(start.Props)
 	b.scatterSeed = start.ScatterSeed
 	if err := b.initScenery(); err != nil {
