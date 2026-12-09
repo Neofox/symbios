@@ -1,10 +1,8 @@
 // Test support only: nothing outside *.test.ts imports this module.
 //
-// A stand-in for the Go authority of ADR 0012. It holds the true block world, applies scripted
-// edits with the shared codec (never with the viewer's own edit code), and serves the downloads,
-// changes and summaries a viewer would receive. The edits are local test operations: in Plan 3 no
-// block change crosses HTTP or replay; Plan 4 binds the durable `blocks_changed` payload to the
-// same BlockChange seam.
+// A stand-in for the Go authority of ADR 0012. It holds the true block world and its scenery,
+// applies scripted edits with the shared codec (never with the viewer's own edit code), and serves
+// the downloads, durable `blocks_changed` events and summaries a viewer would receive.
 
 import {
   CHUNK_CELLS,
@@ -18,6 +16,8 @@ import {
   encodeWet,
   parse,
   worldFingerprint,
+  type BlockCellChange,
+  type BlockChangeCause,
   type BlockChunk,
   type BlockPos,
   type BlockRules,
@@ -27,11 +27,12 @@ import {
   type Epoch,
   type StaticProp,
   type WaterBody,
+  type WorldEvent,
   type WorldId,
 } from "@symbios/contracts";
 import islandManifest from "../../../../../worlds/island/manifest.json" with { type: "json" };
 import tinyJson from "../../../../../contracts/v1/fixtures/valid/BlockWorld/tiny.json" with { type: "json" };
-import type { BlockChange, CellWrite, ChunkStamp, WetWrite } from "./store.ts";
+import type { BlockChange, CellWrite, ChunkStamp, SceneryWrite, WetWrite } from "./store.ts";
 
 /** The contract's tiny world: 32 x 16 x 32 blocks, four chunks, a sea, a pool and a spring. */
 export const tinyWorld = (): BlockWorld => parse("BlockWorld", structuredClone(tinyJson));
@@ -45,11 +46,18 @@ export function tinyRules(): BlockRules {
 
 /** A scripted edit. Materials are slugs; the authority fills in prior values and stamps. */
 export interface Edit {
+  /** The event's cause; "admin" when omitted. */
+  readonly cause?: BlockChangeCause;
   readonly cells?: readonly { readonly pos: BlockPos; readonly to: string }[];
   readonly wet?: readonly WetWrite[];
   readonly bodies?: readonly WaterBody[];
   readonly removedBodies?: readonly string[];
+  /** Scenery state after the edit; `gathersLeft` keeps the prop's value when omitted. */
+  readonly scenery?: readonly { readonly id: string; readonly cleared: boolean; readonly gathersLeft?: number }[];
 }
+
+/** The creature every scripted edit is credited to. */
+export const ACTOR = "ent_000001";
 
 interface Chunk {
   values: Uint16Array;
@@ -63,7 +71,8 @@ export class Authority {
   readonly worldId: WorldId;
   readonly volume: BlockVolumeSpec;
   readonly materials: readonly string[];
-  readonly props: readonly StaticProp[];
+  /** The props with their scenery state, as a download serves them (I14). */
+  props: StaticProp[];
   readonly scatterSeed: number;
   epoch: Epoch | undefined;
   /** Last committed event, of any kind. */
@@ -137,6 +146,40 @@ export class Authority {
     return { ...this.#lastWrites, chunks };
   }
 
+  /** Commits a block change at `seq` and returns its durable `blocks_changed` event. */
+  event(seq: number, e: Edit): WorldEvent {
+    const change = this.edit(seq, e);
+    const slug = (m: number): string => this.materials[m]!;
+    const key = (p: BlockPos): string => `${p.x},${p.y},${p.z}`;
+    // Every written cell, with its wet bit after the whole edit. A wet bit written without a
+    // material change rides a change whose `from` equals its `to`.
+    const changes: BlockCellChange[] = change.cells.map((w) => ({ b: { ...w.pos }, from: slug(w.from), to: slug(w.to), wet: this.wetAt(w.pos) }));
+    const written = new Set(change.cells.map((w) => key(w.pos)));
+    for (const w of change.wet) {
+      if (written.has(key(w.pos))) continue;
+      written.add(key(w.pos));
+      const m = slug(this.materialAt(w.pos));
+      changes.push({ b: { ...w.pos }, from: m, to: m, wet: this.wetAt(w.pos) });
+    }
+    return {
+      seq,
+      worldId: this.worldId,
+      tick: seq,
+      simMillis: seq * 100,
+      wallUnixMillis: 0,
+      actorId: ACTOR,
+      subjectIds: [ACTOR],
+      payload: {
+        type: "blocks_changed",
+        cause: e.cause ?? "admin",
+        changes,
+        chunks: change.chunks.map((c) => ({ c: c.i, fingerprint: c.fingerprint })),
+        scenery: (e.scenery ?? []).map((w) => ({ id: w.id, cleared: w.cleared, gathersLeft: this.props.find((p) => p.id === w.id)?.gathersLeft ?? 0 })),
+        water: { bodies: change.bodies.map((b) => structuredClone(b)), removed: [...change.removedBodies] },
+      },
+    };
+  }
+
   /**
    * Changes the world without an event or a revision: the drift a viewer finds only by comparing
    * a summary (or by a later change's stamps).
@@ -166,7 +209,7 @@ export class Authority {
       materials: [...this.materials],
       chunks,
       water: structuredClone(this.water),
-      props: structuredClone(this.props) as StaticProp[],
+      props: structuredClone(this.props),
       scatterSeed: this.scatterSeed,
       fingerprint: worldFingerprint(fingerprints, this.water),
     };
@@ -177,7 +220,7 @@ export class Authority {
     return { revision: this.blockRevision, fingerprint: this.download().fingerprint };
   }
 
-  #lastWrites: Omit<BlockChange, "chunks"> = { cells: [], wet: [], bodies: [], removedBodies: [] };
+  #lastWrites: Omit<BlockChange, "chunks"> = { cells: [], wet: [], bodies: [], removedBodies: [], scenery: [] };
 
   // Seqs between the last commit and this one were events that changed no block.
   #commit(seq: number): void {
@@ -205,11 +248,21 @@ export class Authority {
     const removed = new Set(e.removedBodies ?? []);
     const replaced = new Map((e.bodies ?? []).map((b) => [b.id, structuredClone(b)]));
     this.water = [...this.water.filter((b) => !removed.has(b.id) && !replaced.has(b.id)), ...replaced.values()].sort(byId);
+    const scenery: SceneryWrite[] = [];
+    for (const w of e.scenery ?? []) {
+      const k = this.props.findIndex((p) => p.id === w.id);
+      if (k < 0) throw new Error(`authority: no prop "${w.id}"`);
+      // A download names `cleared` only when true and `gathersLeft` only after the first gather.
+      const { cleared: _, ...rest } = this.props[k]!;
+      this.props[k] = { ...rest, ...(w.cleared ? { cleared: true } : {}), ...(w.gathersLeft !== undefined ? { gathersLeft: w.gathersLeft } : {}) };
+      scenery.push({ id: w.id, cleared: w.cleared });
+    }
     this.#lastWrites = {
       cells,
       wet: (e.wet ?? []).map((w) => ({ pos: { ...w.pos }, wet: w.wet })),
       bodies: [...replaced.values()].map((b) => structuredClone(b)),
       removedBodies: [...removed],
+      scenery,
     };
     return touched;
   }
@@ -244,14 +297,14 @@ const dryIfWet = (a: Authority, cells: readonly BlockPos[]): WetWrite[] =>
 export function digAHole(a: Authority): Edit {
   const cells: BlockPos[] = [];
   for (const y of [13, 12]) for (const x of [24, 25]) for (const z of [24, 25]) cells.push({ x, y, z });
-  return { cells: cells.map((pos) => ({ pos, to: "air" })), wet: dryIfWet(a, cells) };
+  return { cause: "dig", cells: cells.map((pos) => ({ pos, to: "air" })), wet: dryIfWet(a, cells) };
 }
 
 /** Builds a two-high cobble wall from x 14 to 17 at z 20, across the boundary of chunks 2 and 3. */
 export function buildAWall(_a: Authority): Edit {
   const cells: { pos: BlockPos; to: string }[] = [];
   for (const y of [14, 15]) for (let x = 14; x <= 17; x++) cells.push({ pos: { x, y, z: 20 }, to: "cobble" });
-  return { cells };
+  return { cause: "build", cells };
 }
 
 /**

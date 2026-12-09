@@ -5,12 +5,9 @@ import {
   WET_BYTES,
   cellIndex,
   chunkFingerprint,
-  decodeRuns,
-  decodeWet,
   validateRules,
   verifyingWorld,
   worldFingerprint,
-  type BlockChunk,
   type BlockPos,
   type BlockRules,
   type BlockVolumeSpec,
@@ -55,6 +52,15 @@ export interface WetWrite {
   readonly wet: boolean;
 }
 
+/**
+ * One scenery write: the prop `id` is cleared, or not, after the change. The viewer mirrors
+ * `cleared` only; `gathersLeft` stays with the authority (I14).
+ */
+export interface SceneryWrite {
+  readonly id: string;
+  readonly cleared: boolean;
+}
+
 /** A chunk's revision and fingerprint after a change, as the authority states them. */
 export interface ChunkStamp {
   readonly i: number;
@@ -64,13 +70,15 @@ export interface ChunkStamp {
 
 /**
  * One authoritative block change, applied and verified as a unit. This is a viewer-side seam, not
- * a wire message: Plan 4 binds the durable `blocks_changed` payload (cells plus replaced and
- * removed water bodies) to it.
+ * a wire message: `blocksChangedOf` (events.ts) decodes the durable `blocks_changed` payload into
+ * it.
  *
  * - `cells` are applied in order; each write checks the value it replaces.
  * - `wet` writes are applied after the cells, in order.
  * - `bodies` replace the bodies with their IDs, or add them; `removedBodies` remove bodies.
  * - `chunks` stamps every chunk the cells or wet writes touch (and may stamp others).
+ * - `scenery` sets props cleared or not; each names a prop of the store, once. A change may touch
+ *   no chunk at all (a clear or a gather), and still moves the store to its seq.
  */
 export interface BlockChange {
   readonly cells: readonly CellWrite[];
@@ -78,6 +86,7 @@ export interface BlockChange {
   readonly bodies: readonly WaterBody[];
   readonly removedBodies: readonly WaterBodyId[];
   readonly chunks: readonly ChunkStamp[];
+  readonly scenery: readonly SceneryWrite[];
 }
 
 /** A verified change: the new store and what a renderer must rebuild. */
@@ -89,6 +98,8 @@ export interface AppliedChange {
   readonly changedBodies: readonly string[];
   /** Every position the change wrote (cells, then wet bits), once each, in order. */
   readonly changedCells: readonly BlockPos[];
+  /** Props whose `cleared` flipped, ascending by ID. A write that flips nothing is not listed. */
+  readonly changedScenery: readonly string[];
 }
 
 /** A change that does not fit the store: the store is unchanged and the mirror needs a reload. */
@@ -136,23 +147,6 @@ const byId = (a: string, b: string): number => (a < b ? -1 : a > b ? 1 : 0);
 let omitted: ChunkView | undefined;
 const omittedChunk = (): ChunkView =>
   (omitted ??= { revision: 0, fingerprint: airFingerprint(), uniform: 0, cells: undefined, wet: null });
-
-function slotOf(c: BlockChunk, materials: number, wettable: Uint8Array): Slot | undefined {
-  const values = decodeRuns(c.data, materials);
-  const wetBits = c.wet === undefined ? null : decodeWet(c.wet);
-  if (wetBits !== null) {
-    for (let byte = 0; byte < wetBits.length; byte++) {
-      for (let bits = wetBits[byte]!, k = 0; bits !== 0; k++, bits >>= 1) {
-        if ((bits & 1) !== 0 && wettable[values[(byte << 3) | k]!] === 0) {
-          throw new Error(`chunk ${c.i}: cell ${(byte << 3) | k} is wet but its material is not wettable`);
-        }
-      }
-    }
-  }
-  const got = chunkFingerprint(values, wetBits);
-  if (got !== c.fingerprint) throw new Error(`chunk ${c.i}: fingerprint is "${c.fingerprint}", recomputed "${got}"`);
-  return slotFrom(values, wetBits, c.revision, c.fingerprint);
-}
 
 /** The stored form of verified chunk data; undefined for omittable air (all air, dry, revision 0). */
 function slotFrom(values: Uint16Array, wetBits: Uint8Array | null, revision: number, fingerprint: string): Slot | undefined {
@@ -225,11 +219,14 @@ export class BlockStore {
   readonly #fingerprints: readonly string[];
   readonly #wettable: Uint8Array;
   readonly #waterLabels: readonly (Uint16Array | undefined)[] | undefined;
+  /** Index of each prop in `props`, by scenery ID; shared by every store derived from a download. */
+  readonly #propIndex: ReadonlyMap<string, number>;
   #fingerprint: string | undefined;
 
   private constructor(
     base: Pick<BlockStore, "worldId" | "epoch" | "eventCursor" | "volume" | "materials" | "props" | "scatterSeed">,
     wettable: Uint8Array,
+    propIndex: ReadonlyMap<string, number>,
     chunks: readonly (Slot | undefined)[],
     water: readonly WaterBody[],
     fingerprints?: readonly string[],
@@ -247,6 +244,7 @@ export class BlockStore {
     this.chunkGrid = { x: s.x / CHUNK_SIZE, y: s.y / CHUNK_SIZE, z: s.z / CHUNK_SIZE };
     this.chunkCount = chunks.length;
     this.#wettable = wettable;
+    this.#propIndex = propIndex;
     this.#chunks = chunks;
     // Every omitted slot is filled with the air fingerprint explicitly before hashing.
     const air = airFingerprint();
@@ -259,8 +257,8 @@ export class BlockStore {
   /**
    * The water regions that verification labelled, by chunk index: 0 for a cell that is not water,
    * k + 1 for a cell in the region of `water[k]`; undefined for a chunk without water. Only a store
-   * built from a full download has them; a store derived by an edit or a chunk replacement returns
-   * undefined. Read-only: the arrays are shared.
+   * built from a full download has them; a store derived by an edit returns undefined. Read-only:
+   * the arrays are shared.
    */
   get verifiedWaterLabels(): readonly (Uint16Array | undefined)[] | undefined {
     return this.#waterLabels;
@@ -325,6 +323,11 @@ export class BlockStore {
       wettable[i] = m.wettable ? 1 : 0;
     });
     const water = world.water.map((b) => structuredClone(b));
+    const propIndex = new Map<string, number>();
+    world.props.forEach((p, k) => {
+      if (propIndex.has(p.id)) throw new Error(`prop ${k}: scenery id "${p.id}" is used twice`);
+      propIndex.set(p.id, k);
+    });
     return new BlockStore(
       {
         worldId: world.worldId,
@@ -336,6 +339,7 @@ export class BlockStore {
         scatterSeed: world.scatterSeed,
       },
       wettable,
+      propIndex,
       chunks,
       water,
       undefined,
@@ -408,39 +412,24 @@ export class BlockStore {
     return this.water.find((b) => b.id === id);
   }
 
-  /**
-   * Builds an isolated candidate: this store with `chunks` replacing their slots and `water`
-   * replacing the whole body list. This store is untouched, and chunks not listed are shared.
-   * Each chunk is decoded and checked against its own fingerprint; the candidate's `fingerprint`
-   * is recomputed, so the caller compares it with the summary it expects before publishing. The
-   * edit-event layer (Plan 4) owns the water-region invariants.
-   */
-  replaceChunks(chunks: readonly BlockChunk[], water: readonly WaterBody[]): BlockStore {
-    const next = this.#chunks.slice();
-    const seen = new Set<number>();
-    for (const c of chunks) {
-      if (!Number.isInteger(c.i) || c.i < 0 || c.i >= this.chunkCount) {
-        throw new RangeError(`chunk ${c.i}: index is outside the chunk range [0, ${this.chunkCount})`);
-      }
-      if (seen.has(c.i)) throw new Error(`chunk ${c.i}: duplicate index`);
-      seen.add(c.i);
-      next[c.i] = slotOf(c, this.materials.length, this.#wettable);
-    }
-    const ids = new Set<string>();
-    for (const b of water) {
-      if (ids.has(b.id)) throw new Error(`water body "${b.id}": duplicate id`);
-      ids.add(b.id);
-    }
-    const sorted = water.map((b) => structuredClone(b)).sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
-    return new BlockStore(this, this.#wettable, next, sorted);
+  /** Whether the prop with scenery ID `id` is cleared; false for an ID the store does not hold. */
+  isCleared(id: string): boolean {
+    const k = this.#propIndex.get(id);
+    return k !== undefined && this.props[k]!.cleared === true;
+  }
+
+  /** IDs, ascending, of the cleared props. */
+  clearedScenery(): string[] {
+    return this.props.filter((p) => p.cleared === true).map((p) => p.id).sort(byId);
   }
 
   /**
    * Applies one authoritative change, as event `seq`, to an isolated candidate and verifies it:
    * every cell write checks the value it replaces, no cell is left wet on a material that is not
-   * wettable, and every touched chunk must match its stamp. Only touched chunks are hashed; the
-   * world fingerprint waits until it is read. On any failure this throws BlockMismatchError and
-   * nothing is kept: the change is applied whole or not at all, and this store never changes.
+   * wettable, every touched chunk must match its stamp, and every scenery write names a prop of
+   * the store once. Only touched chunks are hashed; the world fingerprint waits until it is read.
+   * Props are copied on write. On any failure this throws BlockMismatchError and nothing is kept:
+   * the change is applied whole or not at all, and this store never changes.
    */
   applyChange(change: BlockChange, seq: number): AppliedChange {
     if (!Number.isInteger(seq) || seq <= this.eventCursor) {
@@ -561,6 +550,23 @@ export class BlockStore {
       water = [...map.values()].sort((a, b) => byId(a.id, b.id));
     }
 
+    let ownProps: StaticProp[] | undefined;
+    const scenery: string[] = [];
+    const named = new Set<string>();
+    change.scenery.forEach((w, k) => {
+      const at = this.#propIndex.get(w.id);
+      if (at === undefined) throw new BlockMismatchError(`scenery ${k}: the store has no prop "${w.id}"`);
+      if (named.has(w.id)) throw new BlockMismatchError(`scenery "${w.id}" is written twice`);
+      named.add(w.id);
+      const p = this.props[at]!;
+      if ((p.cleared === true) === w.cleared) return;
+      // As a download states it: `cleared` only when true.
+      const { cleared: _, ...rest } = p;
+      (ownProps ??= this.props.slice())[at] = w.cleared ? { ...rest, cleared: true } : rest;
+      scenery.push(w.id);
+    });
+    const props = ownProps ?? this.props;
+
     changed.sort((a, b) => a - b);
     const store = new BlockStore(
       {
@@ -569,20 +575,33 @@ export class BlockStore {
         eventCursor: seq,
         volume: this.volume,
         materials: this.materials,
-        props: this.props,
+        props,
         scatterSeed: this.scatterSeed,
       },
       this.#wettable,
+      this.#propIndex,
       next,
       water,
       fingerprints,
     );
-    return { store, changedChunks: changed, changedBodies: bodies.sort(byId), changedCells: [...written.values()] };
+    return {
+      store,
+      changedChunks: changed,
+      changedBodies: bodies.sort(byId),
+      changedCells: [...written.values()],
+      changedScenery: scenery.sort(byId),
+    };
   }
 
   /** IDs, ascending, of the bodies that differ from `next`'s (added, removed or changed). */
   changedBodies(next: BlockStore): string[] {
     return changedBodies(this.water, next.water);
+  }
+
+  /** IDs, ascending, of the props whose `cleared` differs from `next`'s (an ID one store lacks counts as not cleared). */
+  changedScenery(next: BlockStore): string[] {
+    const ids = new Set([...this.props, ...next.props].map((p) => p.id));
+    return [...ids].filter((id) => this.isCleared(id) !== next.isCleared(id)).sort(byId);
   }
 
   /** Indices, ascending, of the chunks whose fingerprint differs from `next`'s. Same volume only. */

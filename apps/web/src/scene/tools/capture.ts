@@ -277,7 +277,7 @@ async function timeEdits(page: Page): Promise<EditTiming[]> {
           const values = c.cells !== undefined ? c.cells.slice() : new Uint16Array(codec.CHUNK_CELLS).fill(c.uniform!);
           values[codec.cellIndex(pos.x & 15, pos.y & 15, pos.z & 15)] = to;
           const seq = store.eventCursor + 1;
-          const applied = store.applyChange({ cells: [{ pos, from, to }], wet: [], bodies: [], removedBodies: [], chunks: [{ i, revision: seq, fingerprint: codec.chunkFingerprint(values, c.wet) }] }, seq);
+          const applied = store.applyChange({ cells: [{ pos, from, to }], wet: [], bodies: [], removedBodies: [], chunks: [{ i, revision: seq, fingerprint: codec.chunkFingerprint(values, c.wet) }], scenery: [] }, seq);
           // The region meshes' geometries before the edit, to count those the edit replaced.
           const geometries = () => {
             const m = new Map<string, number>();
@@ -289,7 +289,7 @@ async function timeEdits(page: Page): Promise<EditTiming[]> {
           };
           const before = geometries();
           const t0 = performance.now();
-          listener!.publish({ kind: "edit", store: applied.store, previous: store, changedChunks: applied.changedChunks, changedBodies: applied.changedBodies, changedCells: applied.changedCells });
+          listener!.publish({ kind: "edit", store: applied.store, previous: store, changedChunks: applied.changedChunks, changedBodies: applied.changedBodies, changedCells: applied.changedCells, changedScenery: applied.changedScenery });
           const publishMillis = performance.now() - t0;
           const chunks = scene.stats().terrain!.pending;
           let frames = -1;

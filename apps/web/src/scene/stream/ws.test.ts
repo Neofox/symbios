@@ -2,7 +2,8 @@ import { ContractValidationError, type BlockWorld, type ResyncReason, type Strea
 import { streamFixtures } from "@symbios/contracts/fixtures";
 import { describe, expect, it } from "vitest";
 import type { BlocksExpectation } from "../../observer.ts";
-import { tinyRules } from "../blocks/test-authority.ts";
+import type { BlockPublication } from "../blocks/sync.ts";
+import { Authority, digAHole, tinyRules, tinyWorld } from "../blocks/test-authority.ts";
 import { WsTransport, liveSession, streamUrl, type WebSocketLike } from "./ws.ts";
 
 const fixture = streamFixtures["island-walk"]!;
@@ -450,6 +451,42 @@ describe("liveSession", () => {
     s.deliver();
     await flush();
     expect(s.driver.info.phase).toBe("live");
+  });
+
+  it("binds the blocks_changed decoder: a blocks_changed frame reaches the store as an edit publication", async () => {
+    FakeSocket.all = [];
+    const authority = new Authority(tinyWorld(), snap.epoch);
+    authority.advance(8);
+    const s = liveSession({
+      worldId: authority.worldId,
+      client: { backfill: async () => [], blocks: async () => authority.download() },
+      rules: tinyRules(),
+      origin: "http://127.0.0.1:5173",
+      createSocket: (url) => new FakeSocket(url),
+      schedule: () => () => {},
+      syncSchedule: () => () => {},
+    });
+    const published: BlockPublication[] = [];
+    s.sync.subscribe({ publish: (p) => published.push(p) });
+    s.transport.start();
+    const a = FakeSocket.all.at(-1)!;
+    a.open();
+    a.receive({ ...hello, worldId: authority.worldId });
+    a.receive({ type: "snapshot", snapshot: { ...snap, worldId: authority.worldId, eventCursor: 8, blocks: authority.summary() } });
+    for (const m of s.transport.pump(0)) s.driver.receive(m, 0);
+    for (let k = 0; k < 10 && published.length === 0; k++) await flush();
+    expect(published.map((p) => p.kind)).toEqual(["baseline"]);
+    // The frame is parsed as a StreamMessage by the transport, then decoded by the sync.
+    a.receive({ type: "event", event: authority.event(9, digAHole(authority)) });
+    for (const m of s.transport.pump(16)) s.driver.receive(m, 16);
+    expect(published.map((p) => p.kind)).toEqual(["baseline", "edit"]);
+    const edit = published[1]!;
+    expect(edit.previous).toBe(published[0]!.store);
+    expect(edit.changedChunks).toEqual([3]);
+    expect(edit.store).toBe(s.sync.store);
+    expect(edit.store.materialAt({ x: 24, y: 13, z: 24 })).toBe(0);
+    expect(s.sync.status).toMatchObject({ state: "live", eventCursor: 9, blockRevision: 9 });
+    s.detach();
   });
 
   it("an incompatible_version error ends in the driver's fatal phase without reconnecting", () => {

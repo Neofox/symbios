@@ -3,6 +3,7 @@ import {
   CURRENT_PROTOCOL_VERSION,
   parse,
   worldFingerprint,
+  type BlocksChangedEvent,
   type BlockRules,
   type BlockSummary,
   type BlockWorld,
@@ -15,7 +16,8 @@ import { WorldSnapshotFixtures } from "@symbios/contracts/fixtures";
 import { describe, expect, it, vi } from "vitest";
 import { ObserverBlocksError, ObserverHttpError, type BlocksExpectation } from "../../observer.ts";
 import { StreamDriver } from "../stream/driver.ts";
-import { BlockStore, type BlockChange } from "./store.ts";
+import { blocksChangedOf } from "./events.ts";
+import { BlockStore } from "./store.ts";
 import { BlockSync, type BlockPublication, type BlockSyncState } from "./sync.ts";
 import { Authority, breachThePond, buildAWall, digAHole, tinyRules, tinyWorld, type Edit } from "./test-authority.ts";
 
@@ -58,7 +60,6 @@ function harness(start = 8, onListenerError?: (error: unknown) => void, verify?:
     },
   });
   const timers: { run: () => void; millis: number; cancelled: boolean }[] = [];
-  const changes = new Map<number, BlockChange>();
   const sync = new BlockSync({
     worldId: WORLD,
     rules: tinyRules(),
@@ -69,9 +70,8 @@ function harness(start = 8, onListenerError?: (error: unknown) => void, verify?:
         return d.promise;
       },
     },
-    // Plan 3 has no block event on the wire: a test operation is keyed by the seq of an existing
-    // generated event variant.
-    changeOf: (e) => changes.get(e.seq),
+    // The production decoder: every edit rides a durable blocks_changed event.
+    changeOf: blocksChangedOf(tinyRules()),
     ...(onListenerError ? { onListenerError } : {}),
     // One slice: verification finishes before the next task, whatever this machine's speed.
     verify: verify ?? ((world, rules) => BlockStore.load(world, rules, { budgetMillis: Infinity })),
@@ -121,11 +121,9 @@ function harness(start = 8, onListenerError?: (error: unknown) => void, verify?:
     authority.advance(seq);
     return event(seq);
   };
-  /** Commits a block change as a local test operation riding on event `seq`. */
-  const commit = (seq: number, edit: Edit | ((a: Authority) => Edit)) => {
-    changes.set(seq, authority.edit(seq, typeof edit === "function" ? edit(authority) : edit));
-    return event(seq);
-  };
+  /** Commits a block change as the blocks_changed event `seq`. */
+  const commit = (seq: number, edit: Edit | ((a: Authority) => Edit)): WorldEvent =>
+    authority.event(seq, typeof edit === "function" ? edit(authority) : edit);
   const send = (e: WorldEvent) => receive({ type: "event", event: e });
   const serve = (k = downloads.length - 1, world: BlockWorld = authority.download()) => downloads[k]!.resolve(world);
   /** Connects, serves the first download and returns once the baseline is published. */
@@ -136,15 +134,22 @@ function harness(start = 8, onListenerError?: (error: unknown) => void, verify?:
     await flush();
     expect(published.map((p) => p.kind)).toEqual(["baseline"]);
   };
-  return { authority, downloads, backfills, resyncs, driver, sync, timers, changes, published, states, receive, hello, snapshot, heartbeat, event, quiet, commit, send, serve, live };
+  return { authority, downloads, backfills, resyncs, driver, sync, timers, published, states, receive, hello, snapshot, heartbeat, event, quiet, commit, send, serve, live };
 }
 
 const truth = (a: Authority) => BlockStore.fromFull(a.download(), tinyRules());
 
 describe("BlockSync: first baseline", () => {
-  it("uses an existing generated event variant", () => {
-    const { event } = harness();
+  it("drives the sync with contract-valid events: a quiet one and a blocks_changed naming its actor", () => {
+    const { event, commit } = harness();
     expect(() => parse("WorldEvent", event(9))).not.toThrow();
+    const e = parse("WorldEvent", commit(10, digAHole));
+    expect(e.payload.type).toBe("blocks_changed");
+    expect(e.subjectIds).toEqual(["ent_000001"]);
+    expect((e.payload as BlocksChangedEvent).changes.every((c) => typeof c.wet === "boolean")).toBe(true);
+    // The pond breach dries bed cells it does not rewrite: wet-only changes whose from equals to.
+    const breach = parse("WorldEvent", commit(11, breachThePond)).payload as BlocksChangedEvent;
+    expect(breach.changes.some((c) => c.from === c.to && c.from === "pond_bed" && !c.wet)).toBe(true);
   });
 
   it("subscribes before fetching, downloads after a version-checked snapshot and publishes once reconciled", async () => {
@@ -171,7 +176,7 @@ describe("BlockSync: first baseline", () => {
   it("refuses to attach after the stream has chosen an epoch", () => {
     const h = harness();
     h.hello();
-    const late = new BlockSync({ worldId: WORLD, rules: tinyRules(), source: { blocks: () => new Promise(() => {}) } });
+    const late = new BlockSync({ worldId: WORLD, rules: tinyRules(), source: { blocks: () => new Promise(() => {}) }, changeOf: blocksChangedOf(tinyRules()) });
     expect(() => late.attach(h.driver)).toThrow(/attach before the stream selects an epoch/);
   });
 
@@ -364,6 +369,118 @@ describe("BlockSync: durable events", () => {
     expect(h.sync.status).toMatchObject({ state: "live", blockRevision: 9 });
     expect(h.downloads).toHaveLength(1);
   });
+
+  it("a blocks_changed the decoder cannot read reloads the blocks", async () => {
+    const h = harness();
+    await h.live();
+    const e9 = h.commit(9, buildAWall);
+    const sent = e9.payload as BlocksChangedEvent;
+    h.send({ ...e9, payload: { ...sent, changes: sent.changes.map((c) => ({ ...c, to: "unobtainium" })) } });
+    expect(h.published).toHaveLength(1);
+    expect(h.sync.status.state).toBe("resyncing");
+    expect(h.sync.status.detail).toMatch(/event 9: unreadable block change: .*unknown material "unobtainium"/);
+    expect(h.downloads).toHaveLength(2);
+    h.serve();
+    await flush();
+    h.heartbeat();
+    const p = h.published.at(-1)!;
+    expect(p.kind).toBe("reload");
+    expect(p.changedChunks).toEqual([2, 3]);
+    expect(h.sync.status).toMatchObject({ state: "live", eventCursor: 9, blockRevision: 9 });
+  });
+});
+
+describe("BlockSync: scenery", () => {
+  const OAK = "scn_000001";
+  const clearOak: Edit = { cause: "clear", scenery: [{ id: OAK, cleared: true }] };
+
+  it("a baseline lists the cleared scenery", async () => {
+    const h = harness();
+    h.commit(9, clearOak); // before the viewer connects
+    h.hello();
+    h.snapshot();
+    h.serve();
+    await flush();
+    const p = h.published.at(-1)!;
+    expect(p.kind).toBe("baseline");
+    expect(p.changedScenery).toEqual([OAK]);
+    expect(p.store.isCleared(OAK)).toBe(true);
+    expect(h.sync.status).toMatchObject({ state: "live", eventCursor: 9, blockRevision: 9 });
+  });
+
+  it("publishes a clear as an edit that touches no chunk", async () => {
+    const h = harness();
+    await h.live();
+    expect(h.published[0]!.changedScenery).toEqual([]);
+    h.send(h.commit(9, clearOak));
+    const p = h.published.at(-1)!;
+    expect(p).toMatchObject({ kind: "edit", changedChunks: [], changedBodies: [], changedCells: [], changedScenery: [OAK] });
+    expect(p.previous).toBe(h.published[0]!.store);
+    expect(p.store.isCleared(OAK)).toBe(true);
+    h.heartbeat(); // revision 9, the fingerprint unchanged
+    expect(h.downloads).toHaveLength(1);
+    expect(h.sync.status).toMatchObject({ state: "live", eventCursor: 9, blockRevision: 9 });
+  });
+
+  it("publishes a gather that changes nothing it mirrors, and the next edit follows its store", async () => {
+    const h = harness();
+    await h.live();
+    h.send(h.commit(9, { cause: "gather", scenery: [{ id: OAK, cleared: false, gathersLeft: 2 }] }));
+    const g = h.published.at(-1)!;
+    expect(g).toMatchObject({ kind: "edit", changedChunks: [], changedBodies: [], changedCells: [], changedScenery: [] });
+    expect(g.store.eventCursor).toBe(9);
+    expect(h.sync.status).toMatchObject({ eventCursor: 9, blockRevision: 9 });
+    h.send(h.commit(10, digAHole));
+    const d = h.published.at(-1)!;
+    expect(d.kind).toBe("edit");
+    expect(d.previous).toBe(g.store);
+    h.heartbeat();
+    expect(h.downloads).toHaveLength(1);
+  });
+
+  it("a missed clear is caught by the summary revision", async () => {
+    const h = harness(4);
+    await h.live();
+    expect(h.sync.status).toMatchObject({ eventCursor: 4, blockRevision: 0 });
+    const { fingerprint } = h.authority.summary();
+    const e5 = h.commit(5, clearOak); // dropped: never delivered
+    expect(h.authority.summary()).toEqual({ revision: 5, fingerprint }); // no chunk changed, the revision moved
+    expect(h.heartbeat().kind).toBe("backfill");
+    expect(h.backfills.map((b) => b.after)).toEqual([4]);
+    // Held, not compared: the mirror has not reached the summary's revision.
+    expect(h.sync.status).toMatchObject({ state: "live", eventCursor: 4, blockRevision: 0 });
+    expect(h.published).toHaveLength(1);
+    h.backfills[0]!.resolve([e5]);
+    await flush();
+    const p = h.published.at(-1)!;
+    expect(p.kind).toBe("edit");
+    expect(p.changedScenery).toEqual([OAK]);
+    expect(p.changedChunks).toEqual([]);
+    expect(p.store.isCleared(OAK)).toBe(true);
+    expect(h.sync.status).toMatchObject({ state: "live", eventCursor: 5, blockRevision: 5, downloads: 1 });
+  });
+
+  it("a reload restores cleared scenery from the download", async () => {
+    const h = harness();
+    await h.live();
+    h.commit(9, clearOak); // lost with the old log
+    h.send(h.quiet(10));
+    h.backfills[0]!.reject(new ObserverHttpError(409, undefined));
+    await flush();
+    expect(h.resyncs).toEqual(["history_conflict"]);
+    h.snapshot();
+    expect(h.sync.status.state).toBe("resyncing");
+    expect(h.downloads).toHaveLength(2);
+    h.serve();
+    await flush();
+    const p = h.published.at(-1)!;
+    expect(p.kind).toBe("reload");
+    expect(p.changedChunks).toEqual([]);
+    expect(p.changedScenery).toEqual([OAK]);
+    expect(p.previous!.isCleared(OAK)).toBe(false);
+    expect(p.store.isCleared(OAK)).toBe(true);
+    expect(h.sync.status).toMatchObject({ state: "live", eventCursor: 10, blockRevision: 9 });
+  });
 });
 
 describe("BlockSync: drift and reload()", () => {
@@ -397,9 +514,8 @@ describe("BlockSync: drift and reload()", () => {
     const h = harness();
     await h.live();
     const e9 = h.commit(9, buildAWall);
-    const sent = h.changes.get(9)!;
-    h.changes.set(9, { ...sent, cells: sent.cells.filter((w) => w.pos.x !== 17 || w.pos.y !== 15) });
-    h.send(e9);
+    const sent = e9.payload as BlocksChangedEvent;
+    h.send({ ...e9, payload: { ...sent, changes: sent.changes.filter((c) => c.b.x !== 17 || c.b.y !== 15) } });
     expect(h.published).toHaveLength(1); // nothing of the candidate is shown
     expect(h.sync.store!.materialAt({ x: 14, y: 14, z: 20 })).toBe(0);
     expect(h.sync.status.state).toBe("resyncing");

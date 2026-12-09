@@ -1,5 +1,6 @@
 import type { BlockRules, BlockWorld, StreamMessage, WorldSnapshot } from "@symbios/contracts";
 import { streamFixtures, WorldSnapshotFixtures } from "@symbios/contracts/fixtures";
+import { blocksChangedOf } from "../blocks/events.ts";
 import { BlockSync } from "../blocks/sync.ts";
 import { StreamDriver } from "../stream/driver.ts";
 import { ReplayTransport } from "../stream/replay.ts";
@@ -72,7 +73,7 @@ export function replaySession(o: ReplaySessionOptions): ReplaySession {
   });
   const driver = new StreamDriver(transport);
   const blocks = new RecordedBlocks(o.world, RecordedBlocks.epochsOf(messages, ...answerEpochs));
-  const sync = new BlockSync({ worldId: o.world.worldId, rules: o.rules, source: blocks });
+  const sync = new BlockSync({ worldId: o.world.worldId, rules: o.rules, source: blocks, changeOf: blocksChangedOf(o.rules) });
   const detachBlocks = blocks.attach(driver);
   const detachSync = sync.attach(driver);
   return {

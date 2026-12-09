@@ -1,0 +1,117 @@
+import { parse, type BlocksChangedEvent, type WorldEvent, type WorldEventPayload } from "@symbios/contracts";
+import { WorldEventFixtures } from "@symbios/contracts/fixtures";
+import { describe, expect, it } from "vitest";
+import { islandBlocks } from "../fixtures/island-export.ts";
+import { blocksChangedOf } from "./events.ts";
+import { BlockMismatchError } from "./store.ts";
+import { tinyRules } from "./test-authority.ts";
+
+/** A contract-valid event of the tiny world carrying `payload`. */
+const event = (seq: number, payload: WorldEventPayload): WorldEvent =>
+  parse("WorldEvent", { seq, worldId: "wld_tiny", tick: 120, simMillis: 12_000, wallUnixMillis: 0, actorId: "ent_000001", subjectIds: ["ent_000001"], payload });
+
+const blocksChanged = (over: Partial<BlocksChangedEvent> = {}): BlocksChangedEvent => ({
+  type: "blocks_changed",
+  cause: "dig",
+  changes: [],
+  chunks: [],
+  scenery: [],
+  water: { bodies: [], removed: [] },
+  ...over,
+});
+
+const FINGERPRINT = "0123456789abcdef";
+
+describe("blocksChangedOf", () => {
+  const rules = tinyRules();
+  const index = (slug: string) => rules.materials.findIndex((m) => m.slug === slug);
+  const b = { x: 20, y: 9, z: 22 };
+
+  it("decodes blocks_changed into ordered writes", () => {
+    const e = event(12, blocksChanged({
+      changes: [{ b, from: "stone", to: "air", wet: false }],
+      chunks: [{ c: 3, fingerprint: FINGERPRINT }],
+      scenery: [{ id: "scn_000001", cleared: true, gathersLeft: 0 }],
+    }));
+    expect(blocksChangedOf(rules)(e)).toEqual({
+      cells: [{ pos: b, from: index("stone"), to: 0 }],
+      wet: [{ pos: b, wet: false }],
+      chunks: [{ i: 3, revision: 12, fingerprint: FINGERPRINT }],
+      bodies: [],
+      removedBodies: [],
+      scenery: [{ id: "scn_000001", cleared: true }],
+    });
+  });
+
+  it("keeps the event's order of changes, wet bits and water", () => {
+    const c = { x: 21, y: 9, z: 22 };
+    const e = event(13, blocksChanged({
+      cause: "build",
+      changes: [
+        { b: c, from: "air", to: "cobble", wet: false },
+        { b, from: "grass", to: "dirt", wet: true },
+      ],
+      chunks: [{ c: 3, fingerprint: FINGERPRINT }],
+      water: { bodies: [], removed: ["wb_pool"] },
+    }));
+    const change = blocksChangedOf(rules)(e)!;
+    expect(change.cells).toEqual([{ pos: c, from: 0, to: index("cobble") }, { pos: b, from: index("grass"), to: index("dirt") }]);
+    expect(change.wet).toEqual([{ pos: c, wet: false }, { pos: b, wet: true }]);
+    expect(change.removedBodies).toEqual(["wb_pool"]);
+  });
+
+  it("other payloads decode to undefined", () => {
+    const decode = blocksChangedOf(rules);
+    const others = Object.entries(WorldEventFixtures).filter(([, e]) => e.payload.type !== "blocks_changed");
+    expect(others.length).toBeGreaterThan(3);
+    for (const [name, e] of others) expect(decode(e), name).toBeUndefined();
+  });
+
+  it("an unknown material slug throws, which leads to a reload", () => {
+    const decode = blocksChangedOf(rules);
+    const to = event(14, blocksChanged({ changes: [{ b, from: "stone", to: "unobtainium", wet: false }], chunks: [{ c: 3, fingerprint: FINGERPRINT }] }));
+    expect(() => decode(to)).toThrow(/event 14: change 0: unknown material "unobtainium"/);
+    const from = event(15, blocksChanged({ changes: [{ b, from: "unobtainium", to: "air", wet: false }], chunks: [{ c: 3, fingerprint: FINGERPRINT }] }));
+    expect(() => decode(from)).toThrow(/event 15: change 0: unknown material "unobtainium"/);
+  });
+
+  it("applies the runtime's dig and build fixtures onto the island export", () => {
+    // Review focus 3: the Go-produced events, verified by their chunk stamps on the TypeScript store.
+    const { store, rules: island } = islandBlocks();
+    const decode = blocksChangedOf(island);
+    const digEvent = WorldEventFixtures["blocks-changed-dig"]!;
+    const buildEvent = WorldEventFixtures["blocks-changed-build"]!;
+    const digPayload = digEvent.payload as BlocksChangedEvent;
+    const buildPayload = buildEvent.payload as BlocksChangedEvent;
+    const dug = digPayload.changes[0]!.b;
+    const built = buildPayload.changes[0]!.b;
+    const stone = store.materials.indexOf("stone");
+    const chunk = store.chunkIndexAt(dug);
+    expect([digPayload.chunks, buildPayload.chunks].map((cs) => cs.map((c) => c.c))).toEqual([[chunk], [chunk]]);
+    expect(store.materialAt(dug)).toBe(stone);
+    expect(store.materialAt(built)).toBe(0);
+
+    const afterDig = store.applyChange(decode(digEvent)!, digEvent.seq);
+    expect(afterDig.store.materialAt(dug)).toBe(0);
+    expect(afterDig.changedChunks).toEqual([chunk]);
+    expect(afterDig.store.chunkRevision(chunk)).toBe(4);
+    expect(afterDig.store.chunkFingerprint(chunk)).toBe(digPayload.chunks[0]!.fingerprint);
+
+    const afterBuild = afterDig.store.applyChange(decode(buildEvent)!, buildEvent.seq);
+    const s = afterBuild.store;
+    expect(s.materialAt(built)).toBe(stone);
+    expect(s.materialAt(dug)).toBe(0);
+    expect(s.chunkRevision(chunk)).toBe(9);
+    expect(s.chunkFingerprint(chunk)).toBe(buildPayload.chunks[0]!.fingerprint);
+    expect(s.eventCursor).toBe(9);
+
+    // A replay is refused whole: the same event by its seq, its payload at a later seq by the prior value.
+    const fingerprint = s.chunkFingerprint(chunk);
+    expect(() => s.applyChange(decode(digEvent)!, digEvent.seq)).toThrow(BlockMismatchError);
+    expect(() => s.applyChange(decode(digEvent)!, digEvent.seq)).toThrow(/seq 4 is not after the store's cursor 9/);
+    const again = parse("WorldEvent", { ...structuredClone(digEvent), seq: 10 });
+    expect(() => s.applyChange(decode(again)!, 10)).toThrow(BlockMismatchError);
+    expect(() => s.applyChange(decode(again)!, 10)).toThrow(/is "air", the change expects "stone"/);
+    expect([s.eventCursor, s.chunkRevision(chunk), s.chunkFingerprint(chunk), s.materialAt(dug), s.materialAt(built)]).toEqual([9, 9, fingerprint, 0, stone]);
+  });
+});

@@ -1,4 +1,5 @@
 import { parse, type BlockRules, type ResyncReason, type ResyncRequest, type StreamMessage, type WorldEvent, type WorldId } from "@symbios/contracts";
+import { blocksChangedOf } from "../blocks/events.ts";
 import { BlockSync, type BlockSource } from "../blocks/sync.ts";
 import { StreamDriver, type StreamTransport } from "./driver.ts";
 
@@ -281,7 +282,13 @@ export function liveSession(o: LiveSessionOptions): LiveSession {
     ...(o.schedule ? { schedule: o.schedule } : {}),
   });
   const d = (driver = new StreamDriver(transport));
-  const sync = new BlockSync({ worldId: o.worldId, rules: o.rules, source: o.client, ...(o.syncSchedule ? { schedule: o.syncSchedule } : {}) });
+  const sync = new BlockSync({
+    worldId: o.worldId,
+    rules: o.rules,
+    source: o.client,
+    changeOf: blocksChangedOf(o.rules),
+    ...(o.syncSchedule ? { schedule: o.syncSchedule } : {}),
+  });
   const detachSync = sync.attach(d);
   const closed = transport.onClosed((detail) => d.disconnected(detail));
   const detachPhase = d.addListener({

@@ -44,9 +44,11 @@ export interface BlockSyncStatus {
 /**
  * A verified store handed to the scene. Rebuild only what is listed.
  * - baseline: the first store of an epoch. Every chunk and body is listed; replace everything.
- * - edit: one durable change, verified by its chunk stamps. `changedCells` lists its writes.
+ * - edit: one durable change, verified by its chunk stamps. `changedCells` lists its writes. It
+ *   may touch no chunk (a clear or a gather); it is published all the same, so every publication
+ *   follows the one before it.
  * - reload: a full download that replaced the previous store of the same epoch, diffed by chunk
- *   fingerprint and by body.
+ *   fingerprint, by body and by cleared scenery.
  */
 export interface BlockPublication {
   readonly kind: "baseline" | "edit" | "reload";
@@ -59,6 +61,11 @@ export interface BlockPublication {
   readonly changedBodies: readonly string[];
   /** For an edit, the positions it wrote; undefined when whole chunks were replaced. */
   readonly changedCells: readonly BlockPos[] | undefined;
+  /**
+   * Scenery IDs to show or hide, ascending: for a baseline every cleared prop, for an edit or a
+   * reload the props whose `cleared` flipped. Read the state from `store.isCleared`.
+   */
+  readonly changedScenery: readonly string[];
 }
 
 export interface BlockSyncListener {
@@ -80,10 +87,11 @@ export interface BlockSyncOptions {
   readonly rules: BlockRules;
   readonly source: BlockSource;
   /**
-   * The block change an event carries, if any. Plan 3 has no block event on the wire, so the
-   * default reads none; Plan 4 binds `blocks_changed` here.
+   * The block change an event carries, if any: `blocksChangedOf(rules)` (events.ts). Required, so
+   * that no sync drops edits for want of a decoder. What it throws makes the event unreadable,
+   * which reloads.
    */
-  readonly changeOf?: (event: WorldEvent) => BlockChange | undefined;
+  readonly changeOf: (event: WorldEvent) => BlockChange | undefined;
   readonly retry?: RetryPolicy;
   /** Runs `run` after `millis`; returns a cancel function. Defaults to setTimeout. */
   readonly schedule?: (run: () => void, millis: number) => () => void;
@@ -183,7 +191,7 @@ export class BlockSync {
     this.#worldId = options.worldId;
     this.#rules = options.rules;
     this.#source = options.source;
-    this.#changeOf = options.changeOf ?? (() => undefined);
+    this.#changeOf = options.changeOf;
     this.#retry = options.retry ?? DEFAULT_RETRY;
     this.#schedule = options.schedule ?? defaultSchedule;
     this.#onListenerError = options.onListenerError ?? rethrowLater;
@@ -363,6 +371,7 @@ export class BlockSync {
         changedChunks: applied.changedChunks,
         changedBodies: applied.changedBodies,
         changedCells: applied.changedCells,
+        changedScenery: applied.changedScenery,
       });
     }
   }
@@ -548,10 +557,12 @@ export class BlockSync {
     const previous = this.#published;
     let changedChunks: number[] | undefined;
     let changedBodies: string[] = [];
+    let changedScenery: string[] = [];
     if (previous !== undefined && previous.epoch === store.epoch) {
       try {
         changedChunks = previous.changedChunks(store);
         changedBodies = previous.changedBodies(store);
+        changedScenery = previous.changedScenery(store);
       } catch {
         changedChunks = undefined; // another volume: replace everything
       }
@@ -561,6 +572,7 @@ export class BlockSync {
       changedChunks = Array.from({ length: store.chunkCount }, (_, i) => i);
       const ids = new Set([...(previous?.water ?? []), ...store.water].map((b) => b.id));
       changedBodies = [...ids].sort((a, b) => (a < b ? -1 : a > b ? 1 : 0));
+      changedScenery = store.clearedScenery();
     }
     this.#published = store;
     this.#verified = true;
@@ -569,7 +581,7 @@ export class BlockSync {
     this.#end();
     // State first: a listener that reads the status, or fails, sees the sync live.
     this.#setState("live", `${kind} verified at event ${this.#cursor}`);
-    this.#publish({ kind, store, previous, changedChunks, changedBodies, changedCells: undefined });
+    this.#publish({ kind, store, previous, changedChunks, changedBodies, changedCells: undefined, changedScenery });
   }
 
   #die(detail: string): void {

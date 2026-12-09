@@ -235,7 +235,7 @@ describe("incremental updates", () => {
     set(70, 3, 4, "water");
   }, [body("a", { x: 4, y: 3, z: 4 }, -250), body("b", { x: 70, y: 3, z: 4 }, -250)], size);
   const pub = (prev: Fixture, next: Fixture, changedChunks: number[], changedBodies: string[]): BlockPublication => ({
-    kind: "edit", store: next.store, previous: prev.store, changedChunks, changedBodies, changedCells: undefined,
+    kind: "edit", store: next.store, previous: prev.store, changedChunks, changedBodies, changedCells: undefined, changedScenery: [],
   });
 
   it("replaces only the regions an edit touches", () => {
@@ -257,6 +257,20 @@ describe("incremental updates", () => {
     expect(after).toHaveLength(2);
     expect(after.filter((o) => before.includes(o))).toHaveLength(1);
     expect(rig.stats.regionsBuilt).toBeLessThan(2 + 2);
+    rig.dispose();
+  });
+
+  it("an edit that touches no chunk (a clear) builds no region and keeps every mesh", () => {
+    const a = make();
+    const rig = createWater();
+    rig.apply(a.ground);
+    const before = rig.group.children.slice();
+    const nothing = { cells: [], wet: [], bodies: [], removedBodies: [], chunks: [], scenery: [] };
+    const store = a.store.applyChange(nothing, a.store.eventCursor + 1).store;
+    const p: BlockPublication = { kind: "edit", store, previous: a.store, changedChunks: [], changedBodies: [], changedCells: [], changedScenery: [] };
+    rig.apply(a.ground.update(p), p);
+    expect(rig.stats.regionsBuilt).toBe(0);
+    expect(rig.group.children).toEqual(before);
     rig.dispose();
   });
 

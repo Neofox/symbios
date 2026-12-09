@@ -39,6 +39,7 @@ import { createWater, type WaterRig } from "./water.ts";
 import { createFireflies, type Fireflies } from "./fireflies.ts";
 import { lampStrength, lightStaticProps, setLampStrength } from "./lamplight.ts";
 import { GroundContacts } from "./contact-shadows.ts";
+import { PublicationGate } from "./publication-gate.ts";
 import { FollowSightline, sightlineFocus } from "./follow-occlusion.ts";
 import { ShadowRefresh } from "./shadow-refresh.ts";
 import { blockShadowGround, fitSunShadow, type ShadowGround } from "./sun-shadow.ts";
@@ -117,6 +118,8 @@ export class IslandScene {
   #detachSync: (() => void) | undefined;
   /** Generations of baselines and reloads, and what of the current one is drawn. */
   readonly #readiness = new Readiness();
+  /** Admits an edit only on top of the store the scene accepted (B-M1). */
+  readonly #gate = new PublicationGate();
   lighting: LightingState;
   timeOfDay = 0.42;
   daylight = 0.8;
@@ -258,18 +261,36 @@ export class IslandScene {
     const store = sync.store;
     if (store !== undefined) {
       const all = [...Array(store.chunkCount).keys()].filter((i) => store.isPresent(i));
-      this.#onPublish({ kind: "baseline", store, previous: undefined, changedChunks: all, changedBodies: store.water.map((b) => b.id).sort(), changedCells: undefined });
+      this.#onPublish({
+        kind: "baseline",
+        store,
+        previous: undefined,
+        changedChunks: all,
+        changedBodies: store.water.map((b) => b.id).sort(),
+        changedCells: undefined,
+        changedScenery: store.clearedScenery(),
+      });
     }
   }
 
-  /** Takes one verified publication; a failure leaves the scene in its error state. */
+  /**
+   * Takes one verified publication; a failure leaves the scene in its error state. An edit that
+   * does not follow the store the scene accepted is ignored: after a refused baseline or a failed
+   * edit, only the next baseline or reload is drawn.
+   */
   #onPublish(pub: BlockPublication): void {
+    if (!this.#gate.admit(pub)) {
+      console.warn(`block world: ignored the edit at event ${pub.store.eventCursor}: it follows a store the scene did not accept`);
+      return;
+    }
     const t0 = performance.now();
     try {
       this.#apply(pub);
+      this.#gate.accepted(pub);
       measure(`publish ${pub.kind}`, t0);
       this.loadTimings[`publish_${pub.kind}`] = Math.round(performance.now() - t0);
     } catch (e) {
+      this.#gate.rejected();
       this.error = `block world: ${message(e)}`;
       console.error(e);
     }

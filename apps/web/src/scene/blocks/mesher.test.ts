@@ -640,7 +640,7 @@ describe("dirty chunks", () => {
 
 function publication(kind: BlockPublication["kind"], store: BlockStore, previous: BlockStore | undefined, changedCells?: BlockPos[]): BlockPublication {
   const changedChunks = previous === undefined || kind === "baseline" ? [] : previous.changedChunks(store);
-  return { kind, store, previous, changedChunks, changedBodies: [], changedCells };
+  return { kind, store, previous, changedChunks, changedBodies: [], changedCells, changedScenery: [] };
 }
 
 describe("render regions", () => {
@@ -687,6 +687,19 @@ describe("render regions", () => {
     const nonEmpty = got.filter((g) => g.length > 0);
     expect(nonEmpty).toEqual([[0, 1]]);
     expect(got[got.length - 1]).toEqual([0, 1]);
+  });
+
+  it("adopts an edit that touches no chunk (a clear), and the next edit stays incremental", () => {
+    const r = new BlockRegions(LOOKS);
+    r.publish(publication("baseline", s0, undefined));
+    r.process(Infinity);
+    const nothing = { cells: [], wet: [], bodies: [], removedBodies: [], chunks: [], scenery: [] };
+    const s1 = s0.applyChange(nothing, s0.eventCursor + 1).store;
+    expect(r.publish(publication("edit", s1, s0, []))).toBe("update");
+    expect(r.pending).toBe(0);
+    const s2 = base.clone().set(63, 4, 15, "cobble").store();
+    expect(r.publish(publication("edit", s2, s1, [{ x: 63, y: 4, z: 15 }]))).toBe("update");
+    expect(r.pending).toBe(4);
   });
 
   it("reflects the corner edit across the region boundary", () => {

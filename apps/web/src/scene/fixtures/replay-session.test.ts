@@ -1,3 +1,5 @@
+import { parse, type BlocksChangedEvent } from "@symbios/contracts";
+import { WorldEventFixtures } from "@symbios/contracts/fixtures";
 import { describe, expect, it } from "vitest";
 import { ObserverBlocksError } from "../../observer.ts";
 import type { BlockPublication } from "../blocks/sync.ts";
@@ -35,6 +37,24 @@ describe("replay sessions publish the recorded block world in the stream's final
     // Publications only: never a reload, so the recording never drifted from its summaries.
     expect(published.every((p) => p.kind === "baseline")).toBe(true);
     if (name === "epoch-change") expect(published.map((p) => p.store.epoch)).toEqual([...new Set(published.map((p) => p.store.epoch))]);
+  }, 60_000);
+
+  it("binds the blocks_changed decoder: a blocks_changed event reaches the store as an edit publication", async () => {
+    const { s, published } = await play("island-walk", 1);
+    expect(published.map((p) => p.kind)).toEqual(["baseline"]);
+    const cursor = s.sync.status.eventCursor!;
+    // No recording carries a block edit yet: the runtime's dig fixture, re-sequenced after the recording.
+    const dig = parse("WorldEvent", { ...structuredClone(WorldEventFixtures["blocks-changed-dig"]!), seq: cursor + 1 });
+    const b = (dig.payload as BlocksChangedEvent).changes[0]!.b;
+    expect(s.sync.store!.materialAt(b)).toBe(s.sync.store!.materials.indexOf("stone"));
+    s.driver.receive({ type: "event", event: dig }, 300_000);
+    const edit = published.at(-1)!;
+    expect(edit.kind).toBe("edit");
+    expect(edit.previous).toBe(published[0]!.store);
+    expect(edit.store).toBe(s.sync.store);
+    expect(edit.changedChunks).toEqual([1489]);
+    expect(edit.store.materialAt(b)).toBe(0);
+    expect(s.sync.status).toMatchObject({ state: "live", eventCursor: cursor + 1, blockRevision: cursor + 1 });
   }, 60_000);
 
   it("seeks into the day and still publishes once", async () => {

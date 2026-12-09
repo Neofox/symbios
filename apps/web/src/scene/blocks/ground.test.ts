@@ -247,6 +247,7 @@ describe("publications", () => {
       changedChunks: prev.changedChunks(next),
       changedBodies: prev.changedBodies(next),
       changedCells,
+      changedScenery: [],
     };
   }
   /** Asserts two Grounds answer alike in every column and every cell of the tiny volume. */
@@ -281,6 +282,20 @@ describe("publications", () => {
     expect(next.stats.unlabeledWater).toBe(0);
   });
 
+  it("adopts an edit that touches no chunk (a clear), and the next edit stays incremental", () => {
+    const { auth, store, ground, rules } = start();
+    const clear = store.applyChange(auth.edit(seq(1), { cause: "clear", scenery: [{ id: "scn_000001", cleared: true }] }), 1);
+    expect(clear.changedChunks).toEqual([]);
+    const g1 = ground.update(publish(store, clear.store, clear.changedCells));
+    expect(g1.store).toBe(clear.store);
+    expect(g1.stats.incremental).toBe(true);
+    same(g1, ground);
+    const dig = clear.store.applyChange(auth.edit(seq(2), digAHole(auth)), 2);
+    const g2 = g1.update(publish(clear.store, dig.store, dig.changedCells));
+    expect(g2.stats.incremental).toBe(true);
+    same(g2, Ground.fromStore(dig.store, rules));
+  });
+
   it("drops a drained body and re-points the spring's falls", () => {
     const { auth, store, ground, rules } = start();
     const pool = store.waterBody("wb_pool")!;
@@ -299,7 +314,7 @@ describe("publications", () => {
     const { store, ground } = start();
     const sea = store.waterBody("wb_sea")!;
     const applied = store.applyChange(
-      { cells: [], wet: [], bodies: [{ ...structuredClone(sea), levelMm: sea.levelMm + 125 }], removedBodies: [], chunks: [] },
+      { cells: [], wet: [], bodies: [{ ...structuredClone(sea), levelMm: sea.levelMm + 125 }], removedBodies: [], chunks: [], scenery: [] },
       1,
     );
     const pub = publish(store, applied.store, undefined);
@@ -369,8 +384,10 @@ describe("Ground from a verified download", () => {
     const { islandBlocks } = await import("../fixtures/island-export.ts");
     const { store, rules } = islandBlocks();
     const adopted = Ground.fromStore(store, rules);
-    // A derived store carries no verified labels, so its Ground floods every body itself.
-    const flooded = Ground.fromStore(store.replaceChunks([], store.water), rules);
+    // A derived store carries no verified labels, so its Ground floods every body itself. An edit
+    // that changes nothing derives one: a full load would carry the labels again.
+    const nothing = { cells: [], wet: [], bodies: [], removedBodies: [], chunks: [], scenery: [] };
+    const flooded = Ground.fromStore(store.applyChange(nothing, store.eventCursor + 1).store, rules);
     expect(adopted.stats.bodiesLabelled).toBe(0);
     expect(flooded.stats.bodiesLabelled).toBe(store.water.length);
     expect(adopted.stats.labeledCells).toBe(flooded.stats.labeledCells);
@@ -393,7 +410,7 @@ describe("Ground from a verified download", () => {
     const ground = Ground.fromStore(before, tinyRules());
     const change = a.edit(1, breachThePond(a));
     const applied = before.applyChange(change, 1);
-    const pub: BlockPublication = { kind: "edit", store: applied.store, previous: before, changedChunks: applied.changedChunks, changedBodies: applied.changedBodies, changedCells: applied.changedCells };
+    const pub: BlockPublication = { kind: "edit", store: applied.store, previous: before, changedChunks: applied.changedChunks, changedBodies: applied.changedBodies, changedCells: applied.changedCells, changedScenery: applied.changedScenery };
     const next = ground.update(pub);
     const truth = Ground.fromStore(applied.store, tinyRules());
     const s = applied.store.volume.size;

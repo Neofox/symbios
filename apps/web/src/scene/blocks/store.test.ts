@@ -167,67 +167,35 @@ describe("BlockStore.fromFull", () => {
     r.materials[0]!.slug = "void";
     expect(() => BlockStore.fromFull(w, r)).toThrow(/material 0 must be air/);
   });
+
+  it("refuses a download that names a scenery id twice, and reads cleared props", () => {
+    const w = tiny();
+    w.props = [w.props[0]!, { ...w.props[0]!, x: 6 }];
+    expect(() => BlockStore.fromFull(w, tinyRules(w))).toThrow(/prop 1: scenery id "scn_000001" is used twice/);
+    const cleared = tiny();
+    cleared.props = [{ ...cleared.props[0]!, cleared: true }];
+    const s = BlockStore.fromFull(cleared, tinyRules(cleared));
+    expect(s.isCleared("scn_000001")).toBe(true);
+    expect(s.clearedScenery()).toEqual(["scn_000001"]);
+  });
 });
 
-describe("BlockStore.replaceChunks and changedChunks", () => {
+describe("BlockStore.changedChunks", () => {
   const base = () => {
     const w = tiny();
     return { w, s: BlockStore.fromFull(w, tinyRules(w)) };
   };
 
-  it("builds an isolated candidate and lists only the changed chunks", () => {
-    const { w, s } = base();
-    const stone = w.materials.indexOf("stone");
-    const v = decodeRuns(w.chunks[1]!.data, w.materials.length);
-    v[100] = stone;
-    const edited: BlockChunk = { i: 1, revision: 7, fingerprint: chunkFingerprint(v, null), data: encodeRuns(v) };
-    const next = s.replaceChunks([edited], s.water);
-    expect(s.fingerprint).toBe(TINY_FINGERPRINT);
-    expect(next.chunkRevision(1)).toBe(7);
-    expect(s.chunkRevision(1)).toBe(0);
-    expect(next.fingerprint).not.toBe(s.fingerprint);
-    expect(s.changedChunks(next)).toEqual([1]);
-    expect(next.changedChunks(s)).toEqual([1]);
-    expect(s.changedChunks(s)).toEqual([]);
-    expect(next.chunk(0)).toBe(s.chunk(0)); // unchanged chunks are shared
-    expect(next.chunkFingerprint(1)).toBe(edited.fingerprint);
-    expect(next.materialAt({ x: 16 + 4, y: 0, z: 6 })).toBe(v[100]); // cell 100: x 4, z 6, y 0
-  });
-
-  it("matches a fresh full load of the same data", () => {
+  it("lists only the chunks whose fingerprint differs between two full loads", () => {
     const { s } = base();
-    const next = s.replaceChunks(
-      [airChunk(3, 9)],
-      s.water,
-    );
     const full = tiny();
     full.chunks[3] = airChunk(3, 9);
-    expect(next.fingerprint).toBe(reseal(full).fingerprint);
-    const fresh = BlockStore.fromFull(full, tinyRules(full));
-    expect(s.changedChunks(next)).toEqual(s.changedChunks(fresh));
-    expect(next.changedChunks(fresh)).toEqual([]);
-  });
-
-  it("replaces water metadata and changes the world fingerprint without touching chunks", () => {
-    const { s } = base();
-    const water = s.water.map((b) => structuredClone(b));
-    water.find((b) => b.id === "wb_pool")!.volumeLiters = 1;
-    const next = s.replaceChunks([], water.reverse());
-    expect(next.water.map((b) => b.id)).toEqual(["wb_pool", "wb_sea", "wb_spring"]);
-    expect(next.waterBody("wb_pool")?.volumeLiters).toBe(1);
-    expect(s.waterBody("wb_pool")?.volumeLiters).not.toBe(1);
+    const next = BlockStore.fromFull(reseal(full), tinyRules(full));
     expect(next.fingerprint).not.toBe(s.fingerprint);
-    expect(s.changedChunks(next)).toEqual([]);
-  });
-
-  it("refuses a chunk whose fingerprint does not match, an index outside the volume, and duplicates", () => {
-    const { s } = base();
-    const bad = { ...airChunk(3, 1), fingerprint: "0000000000000000" };
-    expect(() => s.replaceChunks([bad], s.water)).toThrow(/chunk 3: fingerprint/);
-    expect(() => s.replaceChunks([airChunk(4, 1)], s.water)).toThrow(/outside the chunk range/);
-    expect(() => s.replaceChunks([airChunk(3, 1), airChunk(3, 2)], s.water)).toThrow(/duplicate/);
-    expect(() => s.replaceChunks([], [s.water[0]!, s.water[0]!])).toThrow(/duplicate id/);
-    expect(s.fingerprint).toBe(TINY_FINGERPRINT);
+    expect(s.changedChunks(next)).toEqual([3]);
+    expect(next.changedChunks(s)).toEqual([3]);
+    expect(s.changedChunks(s)).toEqual([]);
+    expect(next.chunkRevision(3)).toBe(9);
   });
 
   it("refuses to diff stores of different volumes", () => {
@@ -394,6 +362,48 @@ describe("BlockStore.applyChange (test operations on generated before/after worl
     expect(r2.store.chunk(3)).toMatchObject({ revision: 2, uniform: 0, wet: null, fingerprint: airFingerprint() });
     expect(r2.store.fingerprint).toBe(a.download().fingerprint);
   });
+
+  it("applyChange marks scenery cleared and reports changedScenery", () => {
+    const { a, s } = start();
+    const id = "scn_000001";
+    expect(s.props.map((p) => p.id)).toEqual([id]);
+    expect(s.isCleared(id)).toBe(false);
+    const change = a.edit(6, { cause: "clear", scenery: [{ id, cleared: true }] });
+    expect(change.chunks).toEqual([]);
+    expect(change.scenery).toEqual([{ id, cleared: true }]);
+    const r = s.applyChange(change, 6);
+    expect(r.changedScenery).toEqual([id]);
+    expect(r.changedChunks).toEqual([]);
+    expect(r.changedCells).toEqual([]);
+    expect(r.store.eventCursor).toBe(6);
+    expect(r.store.isCleared(id)).toBe(true);
+    expect(r.store.props[0]).toEqual({ ...s.props[0], cleared: true });
+    // Copy-on-write: the store it came from keeps its props.
+    expect(s.isCleared(id)).toBe(false);
+    expect(s.props[0]!.cleared).toBeUndefined();
+    // Scenery is outside the world fingerprint, and a download after the clear agrees.
+    expect(r.store.fingerprint).toBe(s.fingerprint);
+    expect(truth(a).isCleared(id)).toBe(true);
+    expect(truth(a).props).toEqual(r.store.props);
+    // A write that flips nothing (a gather) changes no prop and reports none.
+    const gather = a.edit(7, { cause: "gather", scenery: [{ id, cleared: true, gathersLeft: 2 }] });
+    const g = r.store.applyChange(gather, 7);
+    expect(g.changedScenery).toEqual([]);
+    expect(g.store.props).toBe(r.store.props);
+    expect(g.store.eventCursor).toBe(7);
+    expect(s.isCleared("scn_999999")).toBe(false); // an unknown id is not cleared
+  });
+
+  it("a scenery write for an unknown id is a mismatch", () => {
+    const { s } = start();
+    const none = { cells: [], wet: [], bodies: [], removedBodies: [], chunks: [] };
+    const unknown = { ...none, scenery: [{ id: "scn_999999", cleared: true }] };
+    expect(() => s.applyChange(unknown, 1)).toThrow(BlockMismatchError);
+    expect(() => s.applyChange(unknown, 1)).toThrow(/scenery 0: the store has no prop "scn_999999"/);
+    const twice = { ...none, scenery: [{ id: "scn_000001", cleared: true }, { id: "scn_000001", cleared: true }] };
+    expect(() => s.applyChange(twice, 1)).toThrow(/scenery "scn_000001" is written twice/);
+    expect(s.isCleared("scn_000001")).toBe(false);
+  });
 });
 
 describe("BlockStore.load", () => {
@@ -458,6 +468,7 @@ describe("BlockStore water labels", () => {
       const i = (b.anchor.x & 15) + 16 * ((b.anchor.z & 15) + 16 * (b.anchor.y & 15));
       expect(labels![c]![i], b.id).toBe(k + 1);
     });
-    expect(s.replaceChunks([], s.water).verifiedWaterLabels).toBeUndefined();
+    const nothing = { cells: [], wet: [], bodies: [], removedBodies: [], chunks: [], scenery: [] };
+    expect(s.applyChange(nothing, 1).store.verifiedWaterLabels).toBeUndefined();
   });
 });
