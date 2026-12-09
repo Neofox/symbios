@@ -2,6 +2,7 @@ import {
   airFingerprint,
   CHUNK_CELLS,
   CHUNK_SIZE,
+  WET_BYTES,
   cellIndex,
   chunkFingerprint,
   decodeRuns,
@@ -18,6 +19,7 @@ import {
   type Epoch,
   type StaticProp,
   type WaterBody,
+  type WaterBodyId,
   type WorldId,
 } from "@symbios/contracts";
 
@@ -40,6 +42,96 @@ export interface ChunkView {
 
 type Slot = ChunkView;
 
+/** One cell write: the block at `pos` held material `from` and now holds `to` (material indices). */
+export interface CellWrite {
+  readonly pos: BlockPos;
+  readonly from: number;
+  readonly to: number;
+}
+
+/** One wet-bit write. */
+export interface WetWrite {
+  readonly pos: BlockPos;
+  readonly wet: boolean;
+}
+
+/** A chunk's revision and fingerprint after a change, as the authority states them. */
+export interface ChunkStamp {
+  readonly i: number;
+  readonly revision: number;
+  readonly fingerprint: string;
+}
+
+/**
+ * One authoritative block change, applied and verified as a unit. This is a viewer-side seam, not
+ * a wire message: Plan 4 binds the durable `blocks_changed` payload (cells plus replaced and
+ * removed water bodies) to it.
+ *
+ * - `cells` are applied in order; each write checks the value it replaces.
+ * - `wet` writes are applied after the cells, in order.
+ * - `bodies` replace the bodies with their IDs, or add them; `removedBodies` remove bodies.
+ * - `chunks` stamps every chunk the cells or wet writes touch (and may stamp others).
+ */
+export interface BlockChange {
+  readonly cells: readonly CellWrite[];
+  readonly wet: readonly WetWrite[];
+  readonly bodies: readonly WaterBody[];
+  readonly removedBodies: readonly WaterBodyId[];
+  readonly chunks: readonly ChunkStamp[];
+}
+
+/** A verified change: the new store and what a renderer must rebuild. */
+export interface AppliedChange {
+  readonly store: BlockStore;
+  /** Chunks whose fingerprint changed, ascending. */
+  readonly changedChunks: readonly number[];
+  /** Bodies added, replaced with different values, or removed, ascending by ID. */
+  readonly changedBodies: readonly string[];
+  /** Every position the change wrote (cells, then wet bits), once each, in order. */
+  readonly changedCells: readonly BlockPos[];
+}
+
+/** A change that does not fit the store: the store is unchanged and the mirror needs a reload. */
+export class BlockMismatchError extends Error {
+  /** The chunk that failed its check, when there is one. */
+  readonly chunk: number | undefined;
+
+  constructor(message: string, chunk?: number) {
+    super(message);
+    this.name = "BlockMismatchError";
+    this.chunk = chunk;
+  }
+}
+
+/** Whether two bodies are equal field by field. */
+export function sameBody(a: WaterBody, b: WaterBody): boolean {
+  return (
+    a.id === b.id && a.kind === b.kind &&
+    a.anchor.x === b.anchor.x && a.anchor.y === b.anchor.y && a.anchor.z === b.anchor.z &&
+    a.levelMm === b.levelMm && a.volumeLiters === b.volumeLiters && a.inflowLitersPerTick === b.inflowLitersPerTick &&
+    a.falls.length === b.falls.length &&
+    a.falls.every((f, k) => {
+      const g = b.falls[k]!;
+      return f.to === g.to && f.at.x === g.at.x && f.at.y === g.at.y && f.at.z === g.at.z;
+    })
+  );
+}
+
+/** IDs, ascending, of bodies that differ between two lists (added, removed or changed). */
+export function changedBodies(a: readonly WaterBody[], b: readonly WaterBody[]): string[] {
+  const left = new Map(a.map((w) => [w.id, w]));
+  const right = new Map(b.map((w) => [w.id, w]));
+  const out: string[] = [];
+  for (const [id, w] of left) {
+    const other = right.get(id);
+    if (other === undefined || !sameBody(w, other)) out.push(id);
+  }
+  for (const id of right.keys()) if (!left.has(id)) out.push(id);
+  return out.sort(byId);
+}
+
+const byId = (a: string, b: string): number => (a < b ? -1 : a > b ? 1 : 0);
+
 /** An all-air, dry chunk at revision zero: what an omitted chunk means. */
 let omitted: ChunkView | undefined;
 const omittedChunk = (): ChunkView =>
@@ -59,6 +151,11 @@ function slotOf(c: BlockChunk, materials: number, wettable: Uint8Array): Slot | 
   }
   const got = chunkFingerprint(values, wetBits);
   if (got !== c.fingerprint) throw new Error(`chunk ${c.i}: fingerprint is "${c.fingerprint}", recomputed "${got}"`);
+  return slotFrom(values, wetBits, c.revision, c.fingerprint);
+}
+
+/** The stored form of verified chunk data; undefined for omittable air (all air, dry, revision 0). */
+function slotFrom(values: Uint16Array, wetBits: Uint8Array | null, revision: number, fingerprint: string): Slot | undefined {
   const first = values[0]!;
   let uniform = true;
   for (let i = 1; i < CHUNK_CELLS; i++) {
@@ -68,8 +165,8 @@ function slotOf(c: BlockChunk, materials: number, wettable: Uint8Array): Slot | 
     }
   }
   const wet = wetBits !== null && wetBits.some((b) => b !== 0) ? wetBits : null;
-  if (uniform && first === 0 && wet === null && c.revision === 0) return undefined; // omittable air
-  return { revision: c.revision, fingerprint: c.fingerprint, uniform: uniform ? first : undefined, cells: uniform ? undefined : values, wet };
+  if (uniform && first === 0 && wet === null && revision === 0) return undefined; // omittable air
+  return { revision, fingerprint, uniform: uniform ? first : undefined, cells: uniform ? undefined : values, wet };
 }
 
 /**
@@ -90,20 +187,21 @@ export class BlockStore {
   readonly chunkGrid: Readonly<{ x: number; y: number; z: number }>;
   /** Number of chunk slots in the volume. */
   readonly chunkCount: number;
-  /** World fingerprint of this store's chunks and water. */
-  readonly fingerprint: string;
   readonly water: readonly WaterBody[];
   readonly props: readonly StaticProp[];
   readonly scatterSeed: number;
   readonly #chunks: readonly (Slot | undefined)[];
   readonly #fingerprints: readonly string[];
   readonly #wettable: Uint8Array;
+  #fingerprint: string | undefined;
 
   private constructor(
     base: Pick<BlockStore, "worldId" | "epoch" | "eventCursor" | "volume" | "materials" | "props" | "scatterSeed">,
     wettable: Uint8Array,
     chunks: readonly (Slot | undefined)[],
     water: readonly WaterBody[],
+    fingerprints?: readonly string[],
+    fingerprint?: string,
   ) {
     this.worldId = base.worldId;
     this.epoch = base.epoch;
@@ -119,9 +217,17 @@ export class BlockStore {
     this.#chunks = chunks;
     // Every omitted slot is filled with the air fingerprint explicitly before hashing.
     const air = airFingerprint();
-    this.#fingerprints = chunks.map((c) => c?.fingerprint ?? air);
+    this.#fingerprints = fingerprints ?? chunks.map((c) => c?.fingerprint ?? air);
     this.water = water;
-    this.fingerprint = worldFingerprint(this.#fingerprints, water);
+    this.#fingerprint = fingerprint;
+  }
+
+  /**
+   * World fingerprint of this store's chunks and water. Computed on first read and cached: it
+   * hashes every chunk slot, so read it only where a summary is compared.
+   */
+  get fingerprint(): string {
+    return (this.#fingerprint ??= worldFingerprint(this.#fingerprints, this.water));
   }
 
   /**
@@ -154,6 +260,8 @@ export class BlockStore {
       wettable,
       chunks,
       water,
+      undefined,
+      world.fingerprint, // verifyFingerprints recomputed it
     );
   }
 
@@ -246,6 +354,156 @@ export class BlockStore {
     }
     const sorted = water.map((b) => structuredClone(b)).sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
     return new BlockStore(this, this.#wettable, next, sorted);
+  }
+
+  /**
+   * Applies one authoritative change, as event `seq`, to an isolated candidate and verifies it:
+   * every cell write checks the value it replaces, no cell is left wet on a material that is not
+   * wettable, and every touched chunk must match its stamp. Only touched chunks are hashed; the
+   * world fingerprint waits until it is read. On any failure this throws BlockMismatchError and
+   * nothing is kept: the change is applied whole or not at all, and this store never changes.
+   */
+  applyChange(change: BlockChange, seq: number): AppliedChange {
+    if (!Number.isInteger(seq) || seq <= this.eventCursor) {
+      throw new BlockMismatchError(`seq ${seq} is not after the store's cursor ${this.eventCursor}`);
+    }
+    const name = (m: number): string => (this.materials[m] === undefined ? `material ${m}` : `"${this.materials[m]}"`);
+    const at = (p: BlockPos): string => `(${p.x},${p.y},${p.z})`;
+    // Copy-on-write working chunks. Cells and wet bits of the store are shared and never written.
+    const work = new Map<number, { cells: Uint16Array; wet: Uint8Array | null; ownWet: boolean }>();
+    const open = (index: number) => {
+      let w = work.get(index);
+      if (w === undefined) {
+        const c = this.chunk(index);
+        const cells = c.cells !== undefined ? c.cells.slice() : new Uint16Array(CHUNK_CELLS).fill(c.uniform!);
+        w = { cells, wet: c.wet, ownWet: false };
+        work.set(index, w);
+      }
+      return w;
+    };
+    const written = new Map<string, BlockPos>();
+    const locate = (p: BlockPos, what: string): [number, number] => {
+      if (!this.contains(p)) throw new BlockMismatchError(`${what}: block ${at(p)} is outside the volume`);
+      written.set(at(p), { x: p.x, y: p.y, z: p.z });
+      return [this.chunkIndex(p.x >> 4, p.y >> 4, p.z >> 4), cellIndex(p.x & 15, p.y & 15, p.z & 15)];
+    };
+
+    change.cells.forEach((w, k) => {
+      const [index, cell] = locate(w.pos, `write ${k}`);
+      if (!Number.isInteger(w.to) || w.to < 0 || w.to >= this.materials.length) {
+        throw new BlockMismatchError(`write ${k}: material ${w.to} is outside the table of ${this.materials.length}`, index);
+      }
+      const c = open(index);
+      const now = c.cells[cell]!;
+      if (now !== w.from) {
+        throw new BlockMismatchError(`write ${k}: block ${at(w.pos)} is ${name(now)}, the change expects ${name(w.from)}`, index);
+      }
+      c.cells[cell] = w.to;
+    });
+    change.wet.forEach((w, k) => {
+      const [index, cell] = locate(w.pos, `wet ${k}`);
+      const c = open(index);
+      if (!c.ownWet) {
+        c.wet = c.wet === null ? new Uint8Array(WET_BYTES) : c.wet.slice();
+        c.ownWet = true;
+      }
+      if (w.wet) c.wet![cell >> 3]! |= 1 << (cell & 7);
+      else c.wet![cell >> 3]! &= ~(1 << (cell & 7));
+    });
+
+    const stamps = new Map<number, ChunkStamp>();
+    for (const s of change.chunks) {
+      if (!Number.isInteger(s.i) || s.i < 0 || s.i >= this.chunkCount) {
+        throw new BlockMismatchError(`stamp: chunk ${s.i} is outside the chunk range [0, ${this.chunkCount})`);
+      }
+      if (stamps.has(s.i)) throw new BlockMismatchError(`stamp: chunk ${s.i} is stamped twice`, s.i);
+      stamps.set(s.i, s);
+    }
+
+    const next = this.#chunks.slice();
+    const fingerprints = this.#fingerprints.slice();
+    const changed: number[] = [];
+    for (const [index, w] of work) {
+      const stamp = stamps.get(index);
+      if (stamp === undefined) throw new BlockMismatchError(`chunk ${index} was written but the change states no fingerprint for it`, index);
+      const wet = w.wet !== null && w.wet.some((b) => b !== 0) ? w.wet : null;
+      if (wet !== null) {
+        for (let byte = 0; byte < WET_BYTES; byte++) {
+          for (let bits = wet[byte]!, k = 0; bits !== 0; k++, bits >>= 1) {
+            const m = w.cells[(byte << 3) | k]!;
+            if ((bits & 1) !== 0 && this.#wettable[m] === 0) {
+              const i = (byte << 3) | k;
+              const cx = index % this.chunkGrid.x, cz = Math.floor(index / this.chunkGrid.x) % this.chunkGrid.z;
+              const cy = Math.floor(index / (this.chunkGrid.x * this.chunkGrid.z));
+              const p = { x: cx * CHUNK_SIZE + (i & 15), y: cy * CHUNK_SIZE + (i >> 8), z: cz * CHUNK_SIZE + ((i >> 4) & 15) };
+              throw new BlockMismatchError(`chunk ${index}: cell ${at(p)} is wet but ${name(m)} is not wettable`, index);
+            }
+          }
+        }
+      }
+      const got = chunkFingerprint(w.cells, wet);
+      if (got !== stamp.fingerprint) {
+        throw new BlockMismatchError(`chunk ${index}: fingerprint after the change is "${got}", the change states "${stamp.fingerprint}"`, index);
+      }
+      next[index] = slotFrom(w.cells, wet, stamp.revision, got);
+      if (got !== fingerprints[index]) changed.push(index);
+      fingerprints[index] = got;
+    }
+    for (const stamp of stamps.values()) {
+      if (work.has(stamp.i)) continue;
+      // A stamped chunk the change did not write: its content must already match.
+      if (fingerprints[stamp.i] !== stamp.fingerprint) {
+        throw new BlockMismatchError(`chunk ${stamp.i}: fingerprint is "${fingerprints[stamp.i]}", the change states "${stamp.fingerprint}"`, stamp.i);
+      }
+      const c = this.chunk(stamp.i);
+      if (c.revision !== stamp.revision) next[stamp.i] = stamp.revision === 0 && c.uniform === 0 && c.wet === null ? undefined : { ...c, revision: stamp.revision };
+    }
+
+    let water = this.water;
+    const bodies: string[] = [];
+    if (change.bodies.length > 0 || change.removedBodies.length > 0) {
+      const map = new Map(this.water.map((b) => [b.id, b]));
+      const removed = new Set<string>();
+      for (const id of change.removedBodies) {
+        if (removed.has(id)) throw new BlockMismatchError(`water body "${id}" is removed twice`);
+        if (!map.delete(id)) throw new BlockMismatchError(`water body "${id}" is removed but the store has no such body`);
+        removed.add(id);
+        bodies.push(id);
+      }
+      const replaced = new Set<string>();
+      for (const b of change.bodies) {
+        if (removed.has(b.id)) throw new BlockMismatchError(`water body "${b.id}" is both replaced and removed`);
+        if (replaced.has(b.id)) throw new BlockMismatchError(`water body "${b.id}" is replaced twice`);
+        replaced.add(b.id);
+        const old = map.get(b.id);
+        if (old === undefined || !sameBody(old, b)) bodies.push(b.id);
+        map.set(b.id, structuredClone(b));
+      }
+      water = [...map.values()].sort((a, b) => byId(a.id, b.id));
+    }
+
+    changed.sort((a, b) => a - b);
+    const store = new BlockStore(
+      {
+        worldId: this.worldId,
+        epoch: this.epoch,
+        eventCursor: seq,
+        volume: this.volume,
+        materials: this.materials,
+        props: this.props,
+        scatterSeed: this.scatterSeed,
+      },
+      this.#wettable,
+      next,
+      water,
+      fingerprints,
+    );
+    return { store, changedChunks: changed, changedBodies: bodies.sort(byId), changedCells: [...written.values()] };
+  }
+
+  /** IDs, ascending, of the bodies that differ from `next`'s (added, removed or changed). */
+  changedBodies(next: BlockStore): string[] {
+    return changedBodies(this.water, next.water);
   }
 
   /** Indices, ascending, of the chunks whose fingerprint differs from `next`'s. Same volume only. */

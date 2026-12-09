@@ -1,5 +1,7 @@
 import {
+  type BlockSummary,
   type EntityDelta,
+  type Epoch,
   type ResyncReason,
   type StreamAction,
   type StreamMessage,
@@ -43,13 +45,38 @@ export interface StreamTransport {
   backfill(afterSeq: number): Promise<WorldEvent[]>;
 }
 
+/**
+ * Why delivered events (re)start from a cursor.
+ * - start: the first baseline.
+ * - reset: a new log, after a 409 or a new epoch whose history is shorter (ADR 0005).
+ * - gap_skipped: backfill could not close a gap twice; the events between the previous delivered
+ *   cursor and this one will never be delivered.
+ */
+export type EventBaselineReason = "start" | "reset" | "gap_skipped";
+
 export interface StreamListener {
+  /**
+   * The stream selected another epoch: at hello, or at a first snapshot without one. Transient
+   * state of the previous epoch, and anything derived from it, is void. Called before hello.
+   */
+  epoch?(epoch: Epoch): void;
   /** A (re)connection was established; server clock estimates restart. */
   hello?(wallMillis: number): void;
+  /**
+   * Delivered events (re)start after `cursor`. Called before the snapshot that sets it. A
+   * consumer that follows events across the break cannot trust what it built before it.
+   */
+  eventBaseline?(cursor: number, reason: EventBaselineReason): void;
   snapshot?(s: WorldSnapshot, wallMillis: number): void;
   delta?(d: EntityDelta, wallMillis: number): void;
   event?(e: WorldEvent, wallMillis: number): void;
   heartbeat?(simMillis: number, wallMillis: number): void;
+  /**
+   * A block summary (ADR 0012) of the epoch the driver holds a snapshot for: from every accepted
+   * snapshot and every same-epoch heartbeat, including heartbeats that change no projection.
+   * `eventCursor` is the message's: the last event the summary reflects.
+   */
+  blockSummary?(epoch: Epoch, eventCursor: number, blocks: BlockSummary, wallMillis: number): void;
   connection?(info: ConnectionInfo): void;
 }
 
@@ -70,6 +97,8 @@ export class StreamDriver {
   // gives the gap up: the next snapshot becomes the event baseline.
   #failedBackfills = 0;
   #skipGap = false;
+  #announcedEpoch: string | undefined;
+  #baselined = false;
   readonly store = new WorldStore();
   readonly #listeners: StreamListener[] = [];
   readonly #transport: StreamTransport;
@@ -118,6 +147,11 @@ export class StreamDriver {
       if (msg.epoch !== this.#tracker.epoch) this.#pending.clear();
     }
     const action = this.#tracker.accept(msg);
+    const epoch = this.#tracker.epoch;
+    if (epoch !== undefined && epoch !== this.#announcedEpoch) {
+      this.#announcedEpoch = epoch;
+      for (const l of this.#listeners) l.epoch?.(epoch);
+    }
     if (this.decisions.length === MAX_RECENT_DECISIONS) this.decisions.shift();
     this.decisions.push({ type: msg.type, action: action.kind });
     this.#info.lastMessageWallMillis = wallMillis;
@@ -145,6 +179,7 @@ export class StreamDriver {
         this.#setPhase("fatal", `${action.error.code}: ${action.error.message}`);
         break;
     }
+    this.#summarize(msg, action, wallMillis);
     if (action.kind !== "fatal" && !this.#tracker.awaitingSnapshot) {
       this.#flush(wallMillis);
       this.#requestMissing();
@@ -177,19 +212,28 @@ export class StreamDriver {
         if (this.#tracker.awaitingSnapshot) this.#setPhase(this.#info.resyncCount > 0 ? "resyncing" : "connecting", `hello (${msg.resume})`);
         else this.#setPhase("live", "resumed with deltas");
         break;
-      case "snapshot":
+      case "snapshot": {
+        let baseline: EventBaselineReason | undefined;
         if (this.#skipGap) {
           // History could not be filled twice in a row; the snapshot is the authority.
           this.#skipGap = false;
           this.#failedBackfills = 0;
+          const before = this.#deliveredSeq;
           this.#deliveredSeq = Math.max(this.#deliveredSeq ?? 0, msg.snapshot.eventCursor);
+          if (before !== undefined && this.#deliveredSeq > before) baseline = "gap_skipped";
           for (const seq of this.#pending.keys()) if (seq <= this.#deliveredSeq) this.#pending.delete(seq);
         }
-        this.#deliveredSeq ??= msg.snapshot.eventCursor;
+        if (this.#deliveredSeq === undefined) {
+          this.#deliveredSeq = msg.snapshot.eventCursor;
+          baseline = this.#baselined ? "reset" : "start";
+        }
+        this.#baselined = true;
+        if (baseline !== undefined) for (const l of this.#listeners) l.eventBaseline?.(this.#deliveredSeq, baseline);
         this.store.applySnapshot(msg.snapshot);
         for (const l of this.#listeners) l.snapshot?.(msg.snapshot, wall);
         this.#setPhase("live", `snapshot r${msg.snapshot.revision}`);
         break;
+      }
       case "delta":
         this.store.applyDelta(msg.delta);
         for (const l of this.#listeners) l.delta?.(msg.delta, wall);
@@ -205,6 +249,25 @@ export class StreamDriver {
       case "error":
         break;
     }
+  }
+
+  // Block summaries ride on snapshots and heartbeats. A heartbeat the tracker ignores (equal
+  // revision, no new events) still carries a usable summary of the epoch the driver holds.
+  #summarize(msg: StreamMessage, action: StreamAction, wall: number): void {
+    let epoch: Epoch;
+    let cursor: number;
+    let blocks: BlockSummary;
+    if (msg.type === "snapshot") {
+      if (action.kind !== "apply" && action.kind !== "reset_history" && action.kind !== "backfill") return;
+      ({ epoch, eventCursor: cursor, blocks } = msg.snapshot);
+    } else if (msg.type === "heartbeat") {
+      if (action.kind === "resync" || action.kind === "fatal" || this.#tracker.awaitingSnapshot) return;
+      if (msg.epoch !== this.#tracker.epoch) return;
+      ({ epoch, eventCursor: cursor, blocks } = msg);
+    } else {
+      return;
+    }
+    for (const l of this.#listeners) l.blockSummary?.(epoch, cursor, blocks, wall);
   }
 
   #clearHistory(): void {

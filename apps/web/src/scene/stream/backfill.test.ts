@@ -24,7 +24,17 @@ function delayedTransport(cursor = 8) {
     },
   });
   const delivered: number[] = [];
-  driver.addListener({ event: (e) => delivered.push(e.seq) });
+  const summaries: [string, number, number, string][] = [];
+  const baselines: [number, string][] = [];
+  const epochs: string[] = [];
+  const heartbeats: number[] = [];
+  driver.addListener({
+    event: (e) => delivered.push(e.seq),
+    blockSummary: (epoch, cursor, blocks) => summaries.push([epoch, cursor, blocks.revision, blocks.fingerprint]),
+    eventBaseline: (cursor, reason) => baselines.push([cursor, reason]),
+    epoch: (epoch) => epochs.push(epoch),
+    heartbeat: (sim) => heartbeats.push(sim),
+  });
   const receive = (msg: StreamMessage) => driver.receive(msg, 100);
   const sendSnapshot = (eventCursor: number) => receive({ type: "snapshot", snapshot: { ...snapshot, eventCursor } });
   const sendEvent = (seq: number) => receive({ type: "event", event: event(seq) });
@@ -35,7 +45,17 @@ function delayedTransport(cursor = 8) {
     receive({ ...hello, epoch, resume: "snapshot" });
     receive({ type: "snapshot", snapshot: { ...snapshot, epoch, eventCursor } });
   };
-  return { driver, requests, resyncs, delivered, receive, sendSnapshot, sendEvent, restart };
+  const heartbeat = (over: Partial<{ epoch: string; revision: number; eventCursor: number; fingerprint: string; blockRevision: number }> = {}) =>
+    receive({
+      type: "heartbeat",
+      serverUnixMillis: 100,
+      epoch: over.epoch ?? snapshot.epoch,
+      tick: snapshot.tick,
+      revision: over.revision ?? snapshot.revision,
+      eventCursor: over.eventCursor ?? driver.info.eventCursor,
+      blocks: { revision: over.blockRevision ?? snapshot.blocks.revision, fingerprint: over.fingerprint ?? snapshot.blocks.fingerprint },
+    });
+  return { driver, requests, resyncs, delivered, receive, sendSnapshot, sendEvent, restart, summaries, baselines, epochs, heartbeats, heartbeat };
 }
 
 describe("durable replay history", () => {
@@ -246,5 +266,86 @@ describe("durable replay history", () => {
     expect(driver.info.eventCursor).toBe(3);
     expect(driver.store.recentEvents.map((e) => e.seq)).toEqual([3]);
     expect(delivered).toEqual([9, 3]);
+  });
+});
+
+describe("block summaries and event continuity", () => {
+  const fp = snapshot.blocks.fingerprint;
+
+  it("announces the epoch, the first event baseline and the snapshot's block summary", () => {
+    const { summaries, baselines, epochs } = delayedTransport();
+    expect(epochs).toEqual([snapshot.epoch]);
+    expect(baselines).toEqual([[8, "start"]]);
+    expect(summaries).toEqual([[snapshot.epoch, 8, snapshot.blocks.revision, fp]]);
+  });
+
+  it("delivers a same-epoch heartbeat summary even when the tracker ignores the heartbeat", () => {
+    const { driver, summaries, heartbeats, heartbeat } = delayedTransport();
+    const action = heartbeat({ fingerprint: "0123456789abcdef" }); // equal revision, equal cursor
+    expect(action.kind).toBe("ignore");
+    expect(heartbeats).toEqual([]); // the timing listeners see nothing new
+    expect(summaries.at(-1)).toEqual([snapshot.epoch, 8, snapshot.blocks.revision, "0123456789abcdef"]);
+    expect(driver.info.phase).toBe("live");
+  });
+
+  it("delivers the summary of a heartbeat that advertises missing events", () => {
+    const { summaries, requests, heartbeat } = delayedTransport();
+    expect(heartbeat({ eventCursor: 12 }).kind).toBe("backfill");
+    expect(requests.map((r) => r.after)).toEqual([8]);
+    expect(summaries.at(-1)).toEqual([snapshot.epoch, 12, snapshot.blocks.revision, fp]);
+  });
+
+  it("withholds summaries from another epoch, a revision gap and while awaiting a snapshot", () => {
+    const { summaries, heartbeat } = delayedTransport();
+    expect(heartbeat({ epoch: "ep_other" }).kind).toBe("resync");
+    expect(heartbeat().kind).toBe("ignore"); // awaiting the resync snapshot
+    expect(summaries).toHaveLength(1);
+    const again = delayedTransport();
+    expect(again.heartbeat({ revision: snapshot.revision + 5 }).kind).toBe("resync");
+    expect(again.summaries).toHaveLength(1);
+  });
+
+  it("announces a new epoch at hello, before its snapshot, and keeps the durable baseline", () => {
+    const { receive, summaries, baselines, epochs } = delayedTransport();
+    const hello = day.messages[0]!;
+    if (hello.type !== "hello") throw new Error("missing hello");
+    receive({ ...hello, epoch: "ep_restarted", resume: "snapshot" });
+    expect(epochs).toEqual([snapshot.epoch, "ep_restarted"]);
+    expect(summaries).toHaveLength(1);
+    receive({ type: "snapshot", snapshot: { ...snapshot, epoch: "ep_restarted", eventCursor: 12 } });
+    expect(baselines).toEqual([[8, "start"]]);
+    expect(summaries.at(-1)).toEqual(["ep_restarted", 12, snapshot.blocks.revision, fp]);
+  });
+
+  it("reports a reset baseline when a restarted world starts a shorter log", () => {
+    const { baselines, epochs, restart, sendEvent } = delayedTransport();
+    sendEvent(9);
+    restart("ep_restarted", 8);
+    expect(epochs).toEqual([snapshot.epoch, "ep_restarted"]);
+    expect(baselines).toEqual([[8, "start"], [8, "reset"]]);
+  });
+
+  it("reports a reset baseline after a 409 history conflict", async () => {
+    const { baselines, requests, sendEvent, sendSnapshot } = delayedTransport();
+    sendEvent(9);
+    sendEvent(12);
+    requests[0]!.reject(new ObserverHttpError(409, undefined));
+    await Promise.resolve();
+    sendSnapshot(2);
+    expect(baselines).toEqual([[8, "start"], [2, "reset"]]);
+  });
+
+  it("reports a skipped gap when backfill gives up and the snapshot moves the baseline", async () => {
+    const { baselines, requests, sendEvent, sendSnapshot } = delayedTransport();
+    sendEvent(9);
+    sendEvent(12);
+    requests[0]!.reject(new ObserverHttpError(503, undefined));
+    await Promise.resolve();
+    sendSnapshot(12);
+    requests[1]!.reject(new ObserverHttpError(503, undefined));
+    await Promise.resolve();
+    expect(baselines).toEqual([[8, "start"]]);
+    sendSnapshot(12);
+    expect(baselines).toEqual([[8, "start"], [12, "gap_skipped"]]);
   });
 });

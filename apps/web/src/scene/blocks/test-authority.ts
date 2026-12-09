@@ -1,0 +1,273 @@
+// Test support only: nothing outside *.test.ts imports this module.
+//
+// A stand-in for the Go authority of ADR 0012. It holds the true block world, applies scripted
+// edits with the shared codec (never with the viewer's own edit code), and serves the downloads,
+// changes and summaries a viewer would receive. The edits are local test operations: in Plan 3 no
+// block change crosses HTTP or replay; Plan 4 binds the durable `blocks_changed` payload to the
+// same BlockChange seam.
+
+import {
+  CHUNK_CELLS,
+  CHUNK_SIZE,
+  WET_BYTES,
+  cellIndex,
+  chunkFingerprint,
+  decodeRuns,
+  decodeWet,
+  encodeRuns,
+  encodeWet,
+  parse,
+  worldFingerprint,
+  type BlockChunk,
+  type BlockPos,
+  type BlockRules,
+  type BlockSummary,
+  type BlockVolumeSpec,
+  type BlockWorld,
+  type Epoch,
+  type StaticProp,
+  type WaterBody,
+  type WorldId,
+} from "@symbios/contracts";
+import islandManifest from "../../../../../worlds/island/manifest.json" with { type: "json" };
+import tinyJson from "../../../../../contracts/v1/fixtures/valid/BlockWorld/tiny.json" with { type: "json" };
+import type { BlockChange, CellWrite, ChunkStamp, WetWrite } from "./store.ts";
+
+/** The contract's tiny world: 32 x 16 x 32 blocks, four chunks, a sea, a pool and a spring. */
+export const tinyWorld = (): BlockWorld => parse("BlockWorld", structuredClone(tinyJson));
+
+/** The island's material rules with tiny's own volume, as the contract tests use them. */
+export function tinyRules(): BlockRules {
+  const r = structuredClone(parse("WorldManifest", islandManifest).blocks);
+  r.volume = structuredClone(tinyWorld().volume);
+  return r;
+}
+
+/** A scripted edit. Materials are slugs; the authority fills in prior values and stamps. */
+export interface Edit {
+  readonly cells?: readonly { readonly pos: BlockPos; readonly to: string }[];
+  readonly wet?: readonly WetWrite[];
+  readonly bodies?: readonly WaterBody[];
+  readonly removedBodies?: readonly string[];
+}
+
+interface Chunk {
+  values: Uint16Array;
+  wet: Uint8Array;
+  revision: number;
+}
+
+const byId = (a: WaterBody, b: WaterBody): number => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
+
+export class Authority {
+  readonly worldId: WorldId;
+  readonly volume: BlockVolumeSpec;
+  readonly materials: readonly string[];
+  readonly props: readonly StaticProp[];
+  readonly scatterSeed: number;
+  epoch: Epoch | undefined;
+  /** Last committed event, of any kind. */
+  eventCursor: number;
+  /** Seq of the last block or water change (BlockSummary.revision). */
+  blockRevision = 0;
+  water: WaterBody[];
+  readonly #chunks: Chunk[];
+  readonly #grid: { x: number; y: number; z: number };
+
+  constructor(base: BlockWorld = tinyWorld(), epoch?: Epoch) {
+    this.worldId = base.worldId;
+    this.volume = structuredClone(base.volume);
+    this.materials = [...base.materials];
+    this.props = structuredClone(base.props);
+    this.scatterSeed = base.scatterSeed;
+    this.epoch = epoch ?? base.epoch;
+    this.eventCursor = base.eventCursor;
+    this.water = structuredClone(base.water).sort(byId);
+    const s = base.volume.size;
+    this.#grid = { x: s.x / CHUNK_SIZE, y: s.y / CHUNK_SIZE, z: s.z / CHUNK_SIZE };
+    const count = this.#grid.x * this.#grid.y * this.#grid.z;
+    this.#chunks = Array.from({ length: count }, () => ({ values: new Uint16Array(CHUNK_CELLS), wet: new Uint8Array(WET_BYTES), revision: 0 }));
+    for (const c of base.chunks) {
+      this.#chunks[c.i] = {
+        values: decodeRuns(c.data, base.materials.length),
+        wet: c.wet === undefined ? new Uint8Array(WET_BYTES) : decodeWet(c.wet),
+        revision: c.revision,
+      };
+    }
+  }
+
+  material(slug: string): number {
+    const m = this.materials.indexOf(slug);
+    if (m < 0) throw new Error(`unknown material "${slug}"`);
+    return m;
+  }
+
+  chunkIndexAt(pos: BlockPos): number {
+    return (pos.x >> 4) + this.#grid.x * ((pos.z >> 4) + this.#grid.z * (pos.y >> 4));
+  }
+
+  materialAt(pos: BlockPos): number {
+    return this.#chunks[this.chunkIndexAt(pos)]!.values[cellIndex(pos.x & 15, pos.y & 15, pos.z & 15)]!;
+  }
+
+  wetAt(pos: BlockPos): boolean {
+    const i = cellIndex(pos.x & 15, pos.y & 15, pos.z & 15);
+    return (this.#chunks[this.chunkIndexAt(pos)]!.wet[i >> 3]! & (1 << (i & 7))) !== 0;
+  }
+
+  chunkFingerprint(index: number): string {
+    const c = this.#chunks[index]!;
+    return chunkFingerprint(c.values, c.wet.some((b) => b !== 0) ? c.wet : null);
+  }
+
+  /** Commits an event that changes no block. */
+  advance(seq: number): void {
+    this.#commit(seq);
+  }
+
+  /** Commits a block change at `seq` and returns it as the viewer receives it. */
+  edit(seq: number, e: Edit): BlockChange {
+    this.#commit(seq);
+    const touched = this.#write(e);
+    const chunks: ChunkStamp[] = [...touched].sort((a, b) => a - b).map((i) => {
+      this.#chunks[i]!.revision = seq;
+      return { i, revision: seq, fingerprint: this.chunkFingerprint(i) };
+    });
+    this.blockRevision = seq;
+    return { ...this.#lastWrites, chunks };
+  }
+
+  /**
+   * Changes the world without an event or a revision: the drift a viewer finds only by comparing
+   * a summary (or by a later change's stamps).
+   */
+  drift(e: Edit): void {
+    this.#write(e);
+  }
+
+  /** The full download a viewer would receive now. */
+  download(): BlockWorld {
+    const chunks: BlockChunk[] = [];
+    const fingerprints: string[] = [];
+    this.#chunks.forEach((c, i) => {
+      const dry = !c.wet.some((b) => b !== 0);
+      const air = c.values.every((v) => v === 0);
+      const fingerprint = chunkFingerprint(c.values, dry ? null : c.wet);
+      fingerprints.push(fingerprint);
+      if (air && dry && c.revision === 0) return;
+      chunks.push({ i, revision: c.revision, fingerprint, data: encodeRuns(c.values), ...(dry ? {} : { wet: encodeWet(c.wet) }) });
+    });
+    return {
+      format: 1,
+      worldId: this.worldId,
+      ...(this.epoch === undefined ? {} : { epoch: this.epoch }),
+      eventCursor: this.eventCursor,
+      volume: structuredClone(this.volume),
+      materials: [...this.materials],
+      chunks,
+      water: structuredClone(this.water),
+      props: structuredClone(this.props) as StaticProp[],
+      scatterSeed: this.scatterSeed,
+      fingerprint: worldFingerprint(fingerprints, this.water),
+    };
+  }
+
+  /** The block summary a snapshot or heartbeat would carry now. */
+  summary(): BlockSummary {
+    return { revision: this.blockRevision, fingerprint: this.download().fingerprint };
+  }
+
+  #lastWrites: Omit<BlockChange, "chunks"> = { cells: [], wet: [], bodies: [], removedBodies: [] };
+
+  // Seqs between the last commit and this one were events that changed no block.
+  #commit(seq: number): void {
+    if (seq <= this.eventCursor) throw new Error(`authority: seq ${seq} is not after ${this.eventCursor}`);
+    this.eventCursor = seq;
+  }
+
+  #write(e: Edit): Set<number> {
+    const touched = new Set<number>();
+    const cells: CellWrite[] = [];
+    for (const w of e.cells ?? []) {
+      const from = this.materialAt(w.pos);
+      const to = this.material(w.to);
+      this.#chunks[this.chunkIndexAt(w.pos)]!.values[cellIndex(w.pos.x & 15, w.pos.y & 15, w.pos.z & 15)] = to;
+      touched.add(this.chunkIndexAt(w.pos));
+      cells.push({ pos: { ...w.pos }, from, to });
+    }
+    for (const w of e.wet ?? []) {
+      const i = cellIndex(w.pos.x & 15, w.pos.y & 15, w.pos.z & 15);
+      const bits = this.#chunks[this.chunkIndexAt(w.pos)]!.wet;
+      if (w.wet) bits[i >> 3]! |= 1 << (i & 7);
+      else bits[i >> 3]! &= ~(1 << (i & 7));
+      touched.add(this.chunkIndexAt(w.pos));
+    }
+    const removed = new Set(e.removedBodies ?? []);
+    const replaced = new Map((e.bodies ?? []).map((b) => [b.id, structuredClone(b)]));
+    this.water = [...this.water.filter((b) => !removed.has(b.id) && !replaced.has(b.id)), ...replaced.values()].sort(byId);
+    this.#lastWrites = {
+      cells,
+      wet: (e.wet ?? []).map((w) => ({ pos: { ...w.pos }, wet: w.wet })),
+      bodies: [...replaced.values()].map((b) => structuredClone(b)),
+      removedBodies: [...removed],
+    };
+    return touched;
+  }
+
+  /** The water cells of the region that contains `anchor` (6-connected, across chunks). */
+  region(anchor: BlockPos): BlockPos[] {
+    const fluid = new Set(this.materials.map((m, i) => (m === "water" ? i : -1)).filter((i) => i >= 0));
+    const s = this.volume.size;
+    const key = (p: BlockPos) => p.x + s.x * (p.z + s.z * p.y);
+    const seen = new Set<number>([key(anchor)]);
+    const out: BlockPos[] = [anchor];
+    for (let head = 0; head < out.length; head++) {
+      const p = out[head]!;
+      for (const [dx, dy, dz] of [[-1, 0, 0], [1, 0, 0], [0, -1, 0], [0, 1, 0], [0, 0, -1], [0, 0, 1]] as const) {
+        const q = { x: p.x + dx, y: p.y + dy, z: p.z + dz };
+        if (q.x < 0 || q.y < 0 || q.z < 0 || q.x >= s.x || q.y >= s.y || q.z >= s.z) continue;
+        if (seen.has(key(q)) || !fluid.has(this.materialAt(q))) continue;
+        seen.add(key(q));
+        out.push(q);
+      }
+    }
+    return out;
+  }
+}
+
+// ---- scripted operations on the tiny world ----
+
+const dryIfWet = (a: Authority, cells: readonly BlockPos[]): WetWrite[] =>
+  cells.filter((pos) => a.wetAt(pos)).map((pos) => ({ pos, wet: false }));
+
+/** Digs a 2 x 2 x 2 hole into dry meadow in chunk 3. */
+export function digAHole(a: Authority): Edit {
+  const cells: BlockPos[] = [];
+  for (const y of [13, 12]) for (const x of [24, 25]) for (const z of [24, 25]) cells.push({ x, y, z });
+  return { cells: cells.map((pos) => ({ pos, to: "air" })), wet: dryIfWet(a, cells) };
+}
+
+/** Builds a two-high cobble wall from x 14 to 17 at z 20, across the boundary of chunks 2 and 3. */
+export function buildAWall(_a: Authority): Edit {
+  const cells: { pos: BlockPos; to: string }[] = [];
+  for (const y of [14, 15]) for (let x = 14; x <= 17; x++) cells.push({ pos: { x, y, z: 20 }, to: "cobble" });
+  return { cells };
+}
+
+/**
+ * Breaches the pond: its water drains, its wet bed dries, the pool body is removed, and the
+ * spring, whose falls fed the pool, now falls to the sea.
+ */
+export function breachThePond(a: Authority): Edit {
+  const pool = a.water.find((b) => b.id === "wb_pool");
+  const spring = a.water.find((b) => b.id === "wb_spring");
+  if (pool === undefined || spring === undefined) throw new Error("breachThePond: tiny has no pool or spring");
+  const region = a.region(pool.anchor);
+  const bed = region.map((p) => ({ x: p.x, y: p.y - 1, z: p.z })).filter((p) => a.wetAt(p));
+  return {
+    cells: region.map((pos) => ({ pos, to: "air" })),
+    wet: bed.map((pos) => ({ pos, wet: false })),
+    removedBodies: ["wb_pool"],
+    bodies: [{ ...structuredClone(spring), falls: spring.falls.map((f) => ({ at: { ...f.at }, to: "wb_sea" })) }],
+  };
+}

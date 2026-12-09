@@ -1,0 +1,596 @@
+import {
+  chunkFingerprint,
+  CURRENT_PROTOCOL_VERSION,
+  parse,
+  worldFingerprint,
+  type BlockSummary,
+  type BlockWorld,
+  type ResyncReason,
+  type StreamMessage,
+  type WorldEvent,
+  type WorldSnapshot,
+} from "@symbios/contracts";
+import { WorldSnapshotFixtures } from "@symbios/contracts/fixtures";
+import { describe, expect, it, vi } from "vitest";
+import { ObserverBlocksError, ObserverHttpError, type BlocksExpectation } from "../../observer.ts";
+import { StreamDriver } from "../stream/driver.ts";
+import { BlockStore, type BlockChange } from "./store.ts";
+import { BlockSync, type BlockPublication, type BlockSyncState } from "./sync.ts";
+import { Authority, breachThePond, buildAWall, digAHole, tinyRules, tinyWorld, type Edit } from "./test-authority.ts";
+
+// Count the hashes: the world fingerprint must not run per event, pose or heartbeat, and chunk
+// fingerprints only for chunks an edit touches. The wrappers call the real functions.
+vi.mock("@symbios/contracts", async (importOriginal) => {
+  const real = await importOriginal<typeof import("@symbios/contracts")>();
+  return { ...real, worldFingerprint: vi.fn(real.worldFingerprint), chunkFingerprint: vi.fn(real.chunkFingerprint) };
+});
+
+const EPOCH = "ep_01jf8yzz7q3m2w4k6t8v0b2n4p";
+const EPOCH_2 = "ep_01jf8yzz7q3m2w4k6t8v0b2n4q";
+const WORLD = "wld_tiny";
+const base: WorldSnapshot = WorldSnapshotFixtures["island-midmorning"]!;
+
+/** Status states with consecutive repeats removed (status also reports detail changes). */
+const transitions = (states: readonly BlockSyncState[]) => states.filter((s, k) => k === 0 || states[k - 1] !== s);
+
+/** Lets every pending promise reaction run. */
+const flush = () => new Promise<void>((resolve) => setTimeout(resolve, 0));
+
+/**
+ * A StreamDriver and a BlockSync over a test authority. Every HTTP reply (block downloads and
+ * event backfills) is a controlled promise the test settles; the backoff timer is a list.
+ */
+function harness(start = 8) {
+  const authority = new Authority(tinyWorld(), EPOCH);
+  authority.advance(start); // events 1..start changed no block
+  const downloads: { expect: BlocksExpectation | undefined; resolve: (w: BlockWorld) => void; reject: (e: unknown) => void }[] = [];
+  const backfills: { after: number; resolve: (e: WorldEvent[]) => void; reject: (e: unknown) => void }[] = [];
+  const resyncs: ResyncReason[] = [];
+  const driver = new StreamDriver({
+    backfill(after) {
+      const d = Promise.withResolvers<WorldEvent[]>();
+      backfills.push({ after, resolve: d.resolve, reject: d.reject });
+      return d.promise;
+    },
+    requestResync(reason) {
+      resyncs.push(reason);
+    },
+  });
+  const timers: { run: () => void; millis: number; cancelled: boolean }[] = [];
+  const changes = new Map<number, BlockChange>();
+  const sync = new BlockSync({
+    worldId: WORLD,
+    rules: tinyRules(),
+    source: {
+      blocks(_worldId, expect) {
+        const d = Promise.withResolvers<BlockWorld>();
+        downloads.push({ expect, resolve: d.resolve, reject: d.reject });
+        return d.promise;
+      },
+    },
+    // Plan 3 has no block event on the wire: a test operation is keyed by the seq of an existing
+    // generated event variant.
+    changeOf: (e) => changes.get(e.seq),
+    schedule: (run, millis) => {
+      const t = { run, millis, cancelled: false };
+      timers.push(t);
+      return () => {
+        t.cancelled = true;
+      };
+    },
+  });
+  sync.attach(driver);
+  const published: BlockPublication[] = [];
+  const states: BlockSyncState[] = [];
+  sync.subscribe({ publish: (p) => published.push(p), status: (s) => states.push(s.state) });
+
+  const receive = (m: StreamMessage) => driver.receive(m, 0);
+  const hello = (epoch = EPOCH) =>
+    receive({ type: "hello", protocolVersion: CURRENT_PROTOCOL_VERSION, worldId: WORLD, epoch, serverUnixMillis: 0, stepMillis: 100, heartbeatIntervalMillis: 2000, resume: "snapshot" });
+  const snapshot = (over: Partial<WorldSnapshot> = {}) =>
+    receive({
+      type: "snapshot",
+      snapshot: { ...structuredClone(base), worldId: WORLD, epoch: authority.epoch!, eventCursor: authority.eventCursor, blocks: authority.summary(), ...over },
+    });
+  /** An equal-revision heartbeat: StreamTracker ignores it for motion unless its cursor is ahead. */
+  const heartbeat = (over: { epoch?: string; eventCursor?: number; blocks?: BlockSummary } = {}) =>
+    receive({
+      type: "heartbeat",
+      serverUnixMillis: 0,
+      epoch: over.epoch ?? authority.epoch!,
+      tick: base.tick,
+      revision: base.revision,
+      eventCursor: over.eventCursor ?? authority.eventCursor,
+      blocks: over.blocks ?? authority.summary(),
+    });
+  const event = (seq: number): WorldEvent => ({
+    seq,
+    worldId: WORLD,
+    tick: base.tick,
+    simMillis: base.simMillis,
+    wallUnixMillis: 0,
+    subjectIds: [],
+    payload: { type: "simulation_state_changed", state: "running", reason: `event ${seq}` },
+  });
+  /** Commits an event that changes no block. */
+  const quiet = (seq: number) => {
+    authority.advance(seq);
+    return event(seq);
+  };
+  /** Commits a block change as a local test operation riding on event `seq`. */
+  const commit = (seq: number, edit: Edit | ((a: Authority) => Edit)) => {
+    changes.set(seq, authority.edit(seq, typeof edit === "function" ? edit(authority) : edit));
+    return event(seq);
+  };
+  const send = (e: WorldEvent) => receive({ type: "event", event: e });
+  const serve = (k = downloads.length - 1, world: BlockWorld = authority.download()) => downloads[k]!.resolve(world);
+  /** Connects, serves the first download and returns once the baseline is published. */
+  const live = async () => {
+    hello();
+    snapshot();
+    serve();
+    await flush();
+    expect(published.map((p) => p.kind)).toEqual(["baseline"]);
+  };
+  return { authority, downloads, backfills, resyncs, driver, sync, timers, changes, published, states, receive, hello, snapshot, heartbeat, event, quiet, commit, send, serve, live };
+}
+
+const truth = (a: Authority) => BlockStore.fromFull(a.download(), tinyRules());
+
+describe("BlockSync: first baseline", () => {
+  it("uses an existing generated event variant", () => {
+    const { event } = harness();
+    expect(() => parse("WorldEvent", event(9))).not.toThrow();
+  });
+
+  it("subscribes before fetching, downloads after a version-checked snapshot and publishes once reconciled", async () => {
+    const h = harness();
+    expect(h.sync.status.state).toBe("loading");
+    h.hello();
+    expect(h.downloads).toHaveLength(0);
+    h.snapshot();
+    expect(h.downloads.map((d) => d.expect)).toEqual([{ epoch: EPOCH }]);
+    expect(h.published).toEqual([]);
+    h.serve();
+    await flush();
+    const [p] = h.published;
+    expect(p!.kind).toBe("baseline");
+    expect(p!.store.fingerprint).toBe(h.authority.download().fingerprint);
+    expect(p!.changedChunks).toEqual([0, 1, 2, 3]);
+    expect(p!.changedBodies).toEqual(["wb_pool", "wb_sea", "wb_spring"]);
+    expect(p!.changedCells).toBeUndefined();
+    expect(h.sync.store).toBe(p!.store);
+    expect(h.sync.status).toMatchObject({ state: "live", epoch: EPOCH, eventCursor: 8, blockRevision: 0, attempts: 0, downloads: 1 });
+    expect(transitions(h.states)).toEqual(["loading", "live"]);
+  });
+
+  it("refuses to attach after the stream has chosen an epoch", () => {
+    const h = harness();
+    h.hello();
+    const late = new BlockSync({ worldId: WORLD, rules: tinyRules(), source: { blocks: () => new Promise(() => {}) } });
+    expect(() => late.attach(h.driver)).toThrow(/attach before the stream selects an epoch/);
+  });
+
+  describe("a download racing an unrelated event (blocks.revision stays 0)", () => {
+    it("download at the snapshot's cursor: compared there, then the event is applied", async () => {
+      const h = harness();
+      h.hello();
+      h.snapshot();
+      const at8 = h.authority.download();
+      h.send(h.quiet(9));
+      h.serve(0, at8);
+      await flush();
+      expect(h.published.map((p) => p.kind)).toEqual(["baseline"]);
+      expect(h.sync.status).toMatchObject({ state: "live", eventCursor: 9, blockRevision: 0 });
+    });
+
+    it("download that already includes the event: waits for a summary at or after it", async () => {
+      const h = harness();
+      h.hello();
+      h.snapshot();
+      h.send(h.quiet(9));
+      h.serve(); // eventCursor 9; the snapshot summary at 8 cannot describe it
+      await flush();
+      expect(h.published).toEqual([]);
+      expect(h.sync.status.state).toBe("loading");
+      expect(h.heartbeat().kind).toBe("ignore");
+      expect(h.published.map((p) => p.kind)).toEqual(["baseline"]);
+      expect(h.sync.status).toMatchObject({ state: "live", eventCursor: 9, blockRevision: 0 });
+    });
+
+    it("download ahead of the stream: later events up to its cursor are skipped", async () => {
+      const h = harness();
+      h.hello();
+      h.snapshot();
+      h.authority.advance(9);
+      h.authority.advance(10);
+      h.serve(); // eventCursor 10, the stream is still at 8
+      await flush();
+      h.send(h.event(9));
+      h.send(h.event(10));
+      expect(h.published).toEqual([]);
+      h.heartbeat();
+      expect(h.published.map((p) => p.kind)).toEqual(["baseline"]);
+      expect(h.sync.status).toMatchObject({ eventCursor: 10, blockRevision: 0 });
+    });
+  });
+
+  describe("a late HTTP reply from the previous epoch never makes the scene ready", () => {
+    it("arriving after hello(new) but before the new snapshot", async () => {
+      const h = harness();
+      h.hello();
+      h.snapshot();
+      const old = h.authority.download();
+      h.hello(EPOCH_2);
+      expect(h.sync.status).toMatchObject({ state: "loading", epoch: EPOCH_2 });
+      h.serve(0, old);
+      await flush();
+      expect(h.published).toEqual([]);
+      expect(h.sync.store).toBeUndefined();
+      expect(h.sync.status.state).toBe("loading");
+      h.authority.epoch = EPOCH_2;
+      h.snapshot();
+      expect(h.downloads.map((d) => d.expect)).toEqual([{ epoch: EPOCH }, { epoch: EPOCH_2 }]);
+      h.serve(1);
+      await flush();
+      expect(h.published.map((p) => [p.kind, p.store.epoch])).toEqual([["baseline", EPOCH_2]]);
+    });
+
+    it("arriving while the new epoch's download is in flight, and again after it is live", async () => {
+      const h = harness();
+      h.hello();
+      h.snapshot();
+      const old = h.authority.download();
+      h.hello(EPOCH_2);
+      h.authority.epoch = EPOCH_2;
+      h.snapshot();
+      h.serve(0, old);
+      await flush();
+      expect(h.published).toEqual([]);
+      h.serve(1);
+      await flush();
+      h.downloads[0]!.resolve(old); // settling twice is a no-op; the reply is long expired
+      await flush();
+      expect(h.published.map((p) => p.store.epoch)).toEqual([EPOCH_2]);
+      expect(h.sync.status).toMatchObject({ state: "live", epoch: EPOCH_2 });
+    });
+  });
+});
+
+describe("BlockSync: durable events", () => {
+  it("applies edits in seq order through a dropped event and its backfill", async () => {
+    const h = harness();
+    await h.live();
+    const e9 = h.commit(9, buildAWall);
+    // Event 10 removes a block the wall placed: applied before 9, its prior-value check would fail.
+    const e10 = h.commit(10, { cells: [{ pos: { x: 14, y: 15, z: 20 }, to: "air" }] });
+    h.send(e10);
+    expect(h.backfills.map((b) => b.after)).toEqual([8]);
+    expect(h.published).toHaveLength(1);
+    h.backfills[0]!.resolve([e9, e10]);
+    await flush();
+    expect(h.published.map((p) => [p.kind, p.changedChunks])).toEqual([["baseline", [0, 1, 2, 3]], ["edit", [2, 3]], ["edit", [2]]]);
+    expect(h.published[2]!.changedCells).toEqual([{ x: 14, y: 15, z: 20 }]);
+    expect(h.sync.store!.changedChunks(truth(h.authority))).toEqual([]);
+    expect(h.sync.status).toMatchObject({ state: "live", eventCursor: 10, blockRevision: 10 });
+    expect(h.downloads).toHaveLength(1);
+  });
+
+  it("applies a duplicate event once", async () => {
+    const h = harness();
+    await h.live();
+    const e9 = h.commit(9, digAHole);
+    h.send(e9);
+    h.send(e9);
+    expect(h.published.map((p) => p.kind)).toEqual(["baseline", "edit"]);
+    expect(h.downloads).toHaveLength(1);
+    expect(h.sync.status.state).toBe("live");
+  });
+
+  it("breaches the pond: cells, wet bits and bodies arrive as one verified edit", async () => {
+    const h = harness();
+    await h.live();
+    h.send(h.commit(9, breachThePond));
+    const p = h.published.at(-1)!;
+    expect(p.kind).toBe("edit");
+    expect(p.changedChunks).toEqual([0]);
+    expect(p.changedBodies).toEqual(["wb_pool", "wb_spring"]);
+    expect(p.store.waterBody("wb_pool")).toBeUndefined();
+    h.heartbeat();
+    expect(h.downloads).toHaveLength(1); // the next summary agrees
+    expect(h.sync.status).toMatchObject({ state: "live", blockRevision: 9 });
+  });
+
+  it("does not reload for a lagging same-epoch snapshot after a later edit", async () => {
+    const h = harness();
+    await h.live();
+    const before = h.authority.summary();
+    h.send(h.commit(9, digAHole));
+    h.snapshot({ eventCursor: 8, blocks: before });
+    h.heartbeat({ eventCursor: 8, blocks: before }); // a summary is never compared to a newer state
+    expect(h.downloads).toHaveLength(1);
+    expect(h.sync.status).toMatchObject({ state: "live", eventCursor: 9, blockRevision: 9 });
+  });
+
+  it("holds a summary that is ahead of the mirror until the mirror catches up", async () => {
+    const h = harness();
+    await h.live();
+    const e9 = h.commit(9, digAHole);
+    const ahead = h.authority.summary();
+    h.heartbeat({ eventCursor: 9, blocks: ahead }); // the event is still on its way
+    expect(h.downloads).toHaveLength(1);
+    h.send(e9);
+    expect(h.sync.status).toMatchObject({ state: "live", blockRevision: 9 });
+    expect(h.downloads).toHaveLength(1);
+  });
+});
+
+describe("BlockSync: drift and reload()", () => {
+  it("an equal-revision heartbeat with another fingerprint reloads, and only the corrupt chunk is rebuilt", async () => {
+    const h = harness();
+    await h.live();
+    const pos = { x: 2, y: 1, z: 2 };
+    expect(h.authority.wetAt(pos)).toBe(false);
+    const pool = h.authority.water.find((b) => b.id === "wb_pool")!;
+    h.authority.drift({ cells: [{ pos, to: "ore" }], bodies: [{ ...pool, levelMm: 1250 }] });
+    expect(h.heartbeat().kind).toBe("ignore"); // nothing for motion, but the summary still counts
+    expect(h.sync.status.state).toBe("resyncing");
+    expect(h.downloads).toHaveLength(2);
+    expect(h.sync.store).toBe(h.published[0]!.store); // the last verified store stays drawn
+    h.serve();
+    await flush();
+    const p = h.published.at(-1)!;
+    expect(p.kind).toBe("reload");
+    expect(p.previous).toBe(h.published[0]!.store);
+    expect(p.changedChunks).toEqual([0]);
+    expect(p.changedBodies).toEqual(["wb_pool"]);
+    expect(p.store.materialAt(pos)).toBe(h.authority.material("ore"));
+    expect(p.store.waterBody("wb_pool")!.levelMm).toBe(1250);
+    expect(p.store.fingerprint).toBe(h.authority.download().fingerprint);
+    expect(p.store.changedChunks(truth(h.authority))).toEqual([]);
+    expect(h.sync.status).toMatchObject({ state: "live", eventCursor: 8, blockRevision: 0, downloads: 2 });
+    expect(transitions(h.states)).toEqual(["loading", "live", "resyncing", "live"]);
+  });
+
+  it("a corrupt edit rolls back whole, reloads, and recovers the authority's bytes", async () => {
+    const h = harness();
+    await h.live();
+    const e9 = h.commit(9, buildAWall);
+    const sent = h.changes.get(9)!;
+    h.changes.set(9, { ...sent, cells: sent.cells.filter((w) => w.pos.x !== 17 || w.pos.y !== 15) });
+    h.send(e9);
+    expect(h.published).toHaveLength(1); // nothing of the candidate is shown
+    expect(h.sync.store!.materialAt({ x: 14, y: 14, z: 20 })).toBe(0);
+    expect(h.sync.status.state).toBe("resyncing");
+    expect(h.downloads).toHaveLength(2);
+    h.serve();
+    await flush();
+    expect(h.published).toHaveLength(1); // the reload waits for a summary at its cursor
+    h.heartbeat();
+    const p = h.published.at(-1)!;
+    expect(p.kind).toBe("reload");
+    expect(p.changedChunks).toEqual([2, 3]);
+    expect(p.store.changedChunks(truth(h.authority))).toEqual([]);
+    expect(h.sync.status).toMatchObject({ state: "live", eventCursor: 9, blockRevision: 9 });
+  });
+
+  it("two mismatch notices before the first reload returns cause one reload", async () => {
+    const h = harness();
+    await h.live();
+    h.authority.drift({ cells: [{ pos: { x: 2, y: 1, z: 2 }, to: "ore" }] });
+    h.heartbeat(); // first mismatch
+    const first = h.sync.reload(); // second notice, explicit
+    h.heartbeat(); // a third, from the next heartbeat
+    const second = h.sync.reload();
+    expect(second).toBe(first);
+    expect(h.downloads).toHaveLength(2);
+    h.serve();
+    await flush();
+    await first;
+    expect(h.published.map((p) => p.kind)).toEqual(["baseline", "reload"]);
+    expect(h.downloads).toHaveLength(2);
+    expect(h.sync.status.state).toBe("live");
+  });
+
+  it.each([
+    ["before the buffered events", 8],
+    ["between them", 9],
+    ["after all of them", 11],
+  ])("a reload arriving while events are buffered (cursor %s) skips those at or below it", async (_, at) => {
+    const h = harness();
+    await h.live();
+    h.authority.drift({ cells: [{ pos: { x: 2, y: 1, z: 2 }, to: "ore" }] });
+    h.heartbeat(); // mismatch: reload in flight
+    const replies = new Map<number, BlockWorld>([[8, h.authority.download()]]);
+    h.send(h.commit(9, buildAWall));
+    replies.set(9, h.authority.download());
+    h.send(h.quiet(10));
+    h.send(h.commit(11, digAHole));
+    replies.set(11, h.authority.download());
+    expect(h.published).toHaveLength(1);
+    h.serve(1, replies.get(at)!);
+    await flush();
+    if (at === 11) expect(h.published).toHaveLength(1); // the pending summary at 8 cannot describe 11
+    h.heartbeat();
+    const p = h.published.at(-1)!;
+    expect(p.kind).toBe("reload");
+    expect(p.changedChunks).toEqual([0, 2, 3]);
+    expect(p.store.changedChunks(truth(h.authority))).toEqual([]);
+    expect(p.store.fingerprint).toBe(h.authority.download().fingerprint);
+    expect(h.sync.status).toMatchObject({ state: "live", eventCursor: 11, blockRevision: 11, downloads: 2 });
+  });
+
+  it("an epoch change drops the mirror, its buffered changes and the outstanding reload", async () => {
+    const h = harness();
+    await h.live();
+    h.authority.drift({ cells: [{ pos: { x: 2, y: 1, z: 2 }, to: "ore" }] });
+    h.heartbeat();
+    h.send(h.commit(9, digAHole)); // buffered by the reload
+    const reload = h.sync.reload();
+    h.hello(EPOCH_2);
+    await reload; // superseded
+    expect(h.sync.status).toMatchObject({ state: "loading", epoch: EPOCH_2 });
+    h.serve(1);
+    await flush();
+    expect(h.published).toHaveLength(1);
+    h.authority.epoch = EPOCH_2;
+    h.snapshot();
+    h.serve(2);
+    await flush();
+    const p = h.published.at(-1)!;
+    expect(p.kind).toBe("baseline");
+    expect(p.store.epoch).toBe(EPOCH_2);
+    expect(p.changedChunks).toEqual([0, 1, 2, 3]);
+    expect(h.sync.status).toMatchObject({ state: "live", epoch: EPOCH_2, eventCursor: 9 });
+  });
+
+  it("a gap that backfill cannot close reloads the blocks even though the driver accepts a snapshot", async () => {
+    const h = harness();
+    await h.live();
+    h.send(h.quiet(9));
+    h.authority.advance(10);
+    h.authority.advance(11);
+    h.send(h.commit(12, buildAWall));
+    h.backfills[0]!.reject(new ObserverHttpError(503, undefined));
+    await flush();
+    h.snapshot();
+    h.backfills[1]!.reject(new ObserverHttpError(503, undefined));
+    await flush();
+    expect(h.downloads).toHaveLength(1);
+    h.snapshot(); // the driver gives the gap up and continues from this snapshot
+    expect(h.driver.info.phase).toBe("live");
+    expect(h.sync.status.state).toBe("resyncing");
+    expect(h.downloads).toHaveLength(2);
+    h.serve();
+    await flush();
+    const p = h.published.at(-1)!;
+    expect(p.kind).toBe("reload");
+    expect(p.changedChunks).toEqual([2, 3]);
+    expect(h.sync.status).toMatchObject({ state: "live", eventCursor: 12, blockRevision: 12 });
+  });
+
+  it("a 409 history conflict reloads the blocks from the new log", async () => {
+    const h = harness();
+    await h.live();
+    h.send(h.quiet(9));
+    h.authority.advance(10);
+    h.authority.advance(11);
+    h.send(h.quiet(12));
+    h.backfills[0]!.reject(new ObserverHttpError(409, undefined));
+    await flush();
+    expect(h.resyncs).toEqual(["history_conflict"]);
+    h.snapshot();
+    expect(h.sync.status.state).toBe("resyncing");
+    expect(h.downloads).toHaveLength(2);
+    h.serve();
+    await flush();
+    expect(h.published.map((p) => [p.kind, p.changedChunks])).toEqual([["baseline", [0, 1, 2, 3]], ["reload", []]]);
+  });
+});
+
+describe("BlockSync: failures", () => {
+  it("retries a failed download with growing, capped delays, shows stale, then gives up", async () => {
+    const h = harness();
+    h.hello();
+    h.snapshot();
+    for (let k = 0; k < 6; k++) {
+      h.downloads[k]!.reject(new Error("connection refused"));
+      await flush();
+      expect(h.sync.status.state).toBe("stale");
+      if (k < 5) {
+        expect(h.timers).toHaveLength(k + 1);
+        h.timers[k]!.run();
+        expect(h.downloads).toHaveLength(k + 2);
+      }
+    }
+    expect(h.timers.map((t) => t.millis)).toEqual([500, 1000, 2000, 4000, 8000]);
+    expect(h.sync.status).toMatchObject({ state: "stale", attempts: 6, downloads: 6 });
+    expect(h.sync.status.detail).toMatch(/connection refused; gave up after 6 attempts/);
+    h.heartbeat(); // summaries do not restart a recovery that gave up
+    expect(h.downloads).toHaveLength(6);
+    const again = h.sync.reload();
+    expect(h.downloads).toHaveLength(7);
+    h.serve();
+    await again;
+    expect(h.published.map((p) => p.kind)).toEqual(["baseline"]);
+    expect(h.sync.status).toMatchObject({ state: "live", attempts: 0 });
+  });
+
+  it("never presents a download that fails verification, and retries it", async () => {
+    const h = harness();
+    h.hello();
+    h.snapshot();
+    const bad = h.authority.download();
+    bad.chunks[0]!.fingerprint = "0000000000000000";
+    h.serve(0, bad);
+    await flush();
+    expect(h.published).toEqual([]);
+    expect(h.sync.store).toBeUndefined();
+    expect(h.sync.status.state).toBe("stale");
+    expect(h.sync.status.detail).toMatch(/chunk 0: fingerprint/);
+    h.timers[0]!.run();
+    h.serve();
+    await flush();
+    expect(h.published.map((p) => p.kind)).toEqual(["baseline"]);
+  });
+
+  it("counts a verified download that disagrees with the summary as a failed attempt, not a new reload", async () => {
+    const h = harness();
+    h.hello();
+    h.snapshot();
+    const other = new Authority(tinyWorld(), EPOCH);
+    other.advance(8);
+    other.drift({ cells: [{ pos: { x: 2, y: 1, z: 2 }, to: "ore" }] });
+    h.serve(0, other.download());
+    await flush();
+    expect(h.published).toEqual([]);
+    expect(h.sync.status).toMatchObject({ state: "stale", attempts: 1 });
+    expect(h.downloads).toHaveLength(1); // waits for the backoff timer
+    h.timers[0]!.run();
+    h.serve();
+    await flush();
+    expect(h.published.map((p) => p.kind)).toEqual(["baseline"]);
+  });
+
+  it("treats a download for another world as fatal and a stream fatal as fatal", async () => {
+    const h = harness();
+    h.hello();
+    h.snapshot();
+    h.downloads[0]!.reject(new ObserverBlocksError("world", "block download is for wld_other, expected wld_tiny"));
+    await flush();
+    expect(h.sync.status).toMatchObject({ state: "fatal", detail: "block download is for wld_other, expected wld_tiny" });
+    expect(h.timers).toHaveLength(0);
+
+    const g = harness();
+    await g.live();
+    g.receive({ type: "error", error: { code: "incompatible_version", message: "server speaks 9.0.0" }, fatal: true });
+    expect(g.sync.status.state).toBe("fatal");
+  });
+});
+
+describe("BlockSync: hashing budget", () => {
+  it("hashes no world fingerprint for unrelated events and equal heartbeats, and only touched chunks per edit", async () => {
+    const h = harness();
+    await h.live();
+    const quiet = Array.from({ length: 50 }, (_, k) => h.quiet(9 + k));
+    const summary = h.authority.summary();
+    vi.mocked(worldFingerprint).mockClear();
+    vi.mocked(chunkFingerprint).mockClear();
+    for (const e of quiet) h.send(e);
+    for (let k = 0; k < 20; k++) h.heartbeat({ eventCursor: 58, blocks: summary });
+    expect(vi.mocked(worldFingerprint)).not.toHaveBeenCalled(); // the verified download's hash is reused
+    expect(vi.mocked(chunkFingerprint)).not.toHaveBeenCalled();
+    expect(h.sync.status).toMatchObject({ state: "live", eventCursor: 58 });
+
+    const dig = h.commit(59, digAHole);
+    const after = h.authority.summary();
+    vi.mocked(worldFingerprint).mockClear();
+    vi.mocked(chunkFingerprint).mockClear();
+    h.send(dig);
+    expect(vi.mocked(chunkFingerprint)).toHaveBeenCalledTimes(1); // chunk 3 only
+    expect(vi.mocked(worldFingerprint)).not.toHaveBeenCalled();
+    for (let k = 0; k < 20; k++) h.heartbeat({ eventCursor: 59, blocks: after });
+    expect(vi.mocked(worldFingerprint)).toHaveBeenCalledTimes(1); // once, at the first summary
+    expect(h.downloads).toHaveLength(1);
+  });
+});

@@ -15,7 +15,8 @@ import { gunzipSync } from "node:zlib";
 import { describe, expect, it } from "vitest";
 import islandManifest from "../../../../../worlds/island/manifest.json" with { type: "json" };
 import tinyJson from "../../../../../contracts/v1/fixtures/valid/BlockWorld/tiny.json" with { type: "json" };
-import { BlockStore } from "./store.ts";
+import { BlockMismatchError, BlockStore } from "./store.ts";
+import { Authority, breachThePond, buildAWall, digAHole, tinyRules as authorityRules } from "./test-authority.ts";
 
 const TINY_FINGERPRINT = "7deea757ff5ba750";
 const islandRules = (): BlockRules => structuredClone(parse("WorldManifest", islandManifest).blocks);
@@ -254,5 +255,143 @@ describe("island export", () => {
     expect(present).toBeLessThanOrEqual(2258);
     expect(s.water).toHaveLength(7);
     expect(s.waterBody("wb_sea")?.levelMm).toBe(375);
+  });
+});
+
+describe("BlockStore.applyChange (test operations on generated before/after worlds)", () => {
+  const start = () => {
+    const a = new Authority();
+    return { a, s: BlockStore.fromFull(a.download(), authorityRules()) };
+  };
+  /** The after-world as a fresh full load: an independent check of the edit. */
+  const truth = (a: Authority) => BlockStore.fromFull(a.download(), authorityRules());
+
+  it("digs a hole: ordered writes with checked prior values in one chunk", () => {
+    const { a, s } = start();
+    const change = a.edit(5, digAHole(a));
+    const before = s.fingerprint;
+    const r = s.applyChange(change, 5);
+    expect(change.chunks.map((c) => c.i)).toEqual([3]);
+    expect(r.changedChunks).toEqual([3]);
+    expect(r.changedBodies).toEqual([]);
+    expect(r.changedCells).toHaveLength(8);
+    expect(r.store.materialAt({ x: 24, y: 13, z: 24 })).toBe(0);
+    expect(s.materialAt({ x: 24, y: 13, z: 24 })).toBe(a.material("grass"));
+    expect(r.store.chunkRevision(3)).toBe(5);
+    expect(r.store.chunkFingerprint(3)).toBe(change.chunks[0]!.fingerprint);
+    expect(r.store.eventCursor).toBe(5);
+    expect(r.store.chunk(0)).toBe(s.chunk(0)); // untouched chunks are shared
+    expect(r.store.fingerprint).toBe(a.download().fingerprint);
+    expect(r.store.changedChunks(truth(a))).toEqual([]);
+    expect(s.fingerprint).toBe(before);
+  });
+
+  it("builds a wall across a chunk boundary and stamps both chunks", () => {
+    const { a, s } = start();
+    const change = a.edit(1, buildAWall(a));
+    const r = s.applyChange(change, 1);
+    expect(r.changedChunks).toEqual([2, 3]);
+    expect(r.store.materialAt({ x: 15, y: 15, z: 20 })).toBe(a.material("cobble"));
+    expect(r.store.materialAt({ x: 16, y: 14, z: 20 })).toBe(a.material("cobble"));
+    expect(r.store.fingerprint).toBe(a.download().fingerprint);
+    expect(r.store.changedChunks(truth(a))).toEqual([]);
+  });
+
+  it("breaches the pond: water cells, wet bits, a removed body and a replaced body as one unit", () => {
+    const { a, s } = start();
+    const edit = breachThePond(a);
+    expect(edit.wet!.length).toBeGreaterThan(0);
+    const change = a.edit(3, edit);
+    const r = s.applyChange(change, 3);
+    const fresh = truth(a); // the after-world passes the full water-region validation
+    expect(r.changedChunks).toEqual([0]);
+    expect(r.changedBodies).toEqual(["wb_pool", "wb_spring"]);
+    expect(r.store.waterBody("wb_pool")).toBeUndefined();
+    expect(r.store.waterBody("wb_spring")!.falls.every((f) => f.to === "wb_sea")).toBe(true);
+    expect(r.store.water.map((b) => b.id)).toEqual(["wb_sea", "wb_spring"]);
+    const pool = s.waterBody("wb_pool")!;
+    expect(r.store.materialAt(pool.anchor)).toBe(0);
+    expect(r.store.wetAt(edit.wet![0]!.pos)).toBe(false);
+    expect(s.wetAt(edit.wet![0]!.pos)).toBe(true);
+    expect(r.store.fingerprint).toBe(fresh.fingerprint);
+    expect(r.store.changedChunks(fresh)).toEqual([]);
+    expect(s.waterBody("wb_pool")).toBeDefined();
+  });
+
+  it("applies writes in order: a later write sees an earlier one", () => {
+    const { a, s } = start();
+    const pos = { x: 4, y: 14, z: 4 };
+    const change = a.edit(2, { cells: [{ pos, to: "cobble" }, { pos, to: "plank" }] });
+    expect(change.cells.map((w) => [w.from, w.to])).toEqual([[0, a.material("cobble")], [a.material("cobble"), a.material("plank")]]);
+    const r = s.applyChange(change, 2);
+    expect(r.store.materialAt(pos)).toBe(a.material("plank"));
+    expect(r.store.fingerprint).toBe(a.download().fingerprint);
+  });
+
+  it("rolls back the whole change when a prior value does not match", () => {
+    const { a, s } = start();
+    const change = a.edit(1, buildAWall(a));
+    const stale = { ...change, cells: change.cells.map((w, k) => (k === 5 ? { ...w, from: a.material("stone") } : w)) };
+    expect(() => s.applyChange(stale, 1)).toThrow(BlockMismatchError);
+    expect(() => s.applyChange(stale, 1)).toThrow(/write 5: block \(15,15,20\) is "air", the change expects "stone"/);
+    expect(s.materialAt({ x: 14, y: 14, z: 20 })).toBe(0);
+    expect(s.fingerprint).toBe(TINY_FINGERPRINT);
+  });
+
+  it("rolls back a corrupt chunk: the post-edit fingerprint differs from the stamp", () => {
+    const { a, s } = start();
+    const change = a.edit(1, buildAWall(a));
+    const dropped = { ...change, cells: change.cells.filter((w) => w.pos.x !== 16 || w.pos.y !== 15) };
+    let error: unknown;
+    try {
+      s.applyChange(dropped, 1);
+    } catch (e) {
+      error = e;
+    }
+    expect(error).toBeInstanceOf(BlockMismatchError);
+    expect((error as BlockMismatchError).chunk).toBe(3);
+    expect(String(error)).toMatch(/chunk 3: fingerprint after the change is "[0-9a-f]{16}", the change states "[0-9a-f]{16}"/);
+    expect(s.materialAt({ x: 14, y: 14, z: 20 })).toBe(0); // chunk 2 was valid, and is rolled back too
+    expect(s.fingerprint).toBe(TINY_FINGERPRINT);
+  });
+
+  it("refuses an unstamped chunk, a wet non-wettable cell, an unknown or doubled body", () => {
+    const { a, s } = start();
+    const wall = a.edit(1, buildAWall(a));
+    expect(() => s.applyChange({ ...wall, chunks: wall.chunks.slice(0, 1) }, 1)).toThrow(/chunk 3 was written but the change states no fingerprint/);
+    const wetCobble = { ...wall, wet: [{ pos: { x: 14, y: 14, z: 20 }, wet: true }] };
+    expect(() => s.applyChange(wetCobble, 1)).toThrow(/cell \(14,14,20\) is wet but "cobble" is not wettable/);
+    expect(() => s.applyChange({ ...wall, removedBodies: ["wb_lake"] }, 1)).toThrow(/water body "wb_lake" is removed but the store has no such body/);
+    const sea = s.waterBody("wb_sea")!;
+    expect(() => s.applyChange({ ...wall, bodies: [sea], removedBodies: ["wb_sea"] }, 1)).toThrow(/water body "wb_sea" is both replaced and removed/);
+    expect(() => s.applyChange(wall, 0)).toThrow(/seq 0 is not after the store's cursor 0/);
+    expect(s.fingerprint).toBe(TINY_FINGERPRINT);
+  });
+
+  it("checks a stamp on an unwritten chunk by fingerprint and takes its revision", () => {
+    const { a, s } = start();
+    const change = a.edit(4, { bodies: [{ ...s.waterBody("wb_pool")!, levelMm: 1250 }] });
+    const stamped = { ...change, chunks: [{ i: 1, revision: 4, fingerprint: s.chunkFingerprint(1) }] };
+    const r = s.applyChange(stamped, 4);
+    expect(r.changedChunks).toEqual([]);
+    expect(r.changedBodies).toEqual(["wb_pool"]);
+    expect(r.store.chunkRevision(1)).toBe(4);
+    expect(r.store.waterBody("wb_pool")!.levelMm).toBe(1250);
+    expect(r.store.fingerprint).toBe(a.download().fingerprint); // revisions are not part of the fingerprint
+    expect(() => s.applyChange({ ...stamped, chunks: [{ i: 1, revision: 4, fingerprint: "0000000000000000" }] }, 4)).toThrow(/chunk 1:/);
+  });
+
+  it("keeps an emptied chunk explicit once its revision is above zero", () => {
+    const w = withAir(3, 0, true);
+    const a = new Authority(w);
+    const s = BlockStore.fromFull(a.download(), authorityRules());
+    expect(s.isPresent(3)).toBe(false);
+    const pos = { x: 20, y: 2, z: 20 };
+    const r1 = s.applyChange(a.edit(1, { cells: [{ pos, to: "cobble" }] }), 1);
+    expect(r1.store.isPresent(3)).toBe(true);
+    const r2 = r1.store.applyChange(a.edit(2, { cells: [{ pos, to: "air" }] }), 2);
+    expect(r2.store.isPresent(3)).toBe(true);
+    expect(r2.store.chunk(3)).toMatchObject({ revision: 2, uniform: 0, wet: null, fingerprint: airFingerprint() });
+    expect(r2.store.fingerprint).toBe(a.download().fingerprint);
   });
 });
