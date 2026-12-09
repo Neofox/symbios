@@ -2,6 +2,15 @@
 
 Symbios is a persistent artificial-life platform inspired by Pino the Bird. A creature inhabits an evolving 3D world, develops goals and memories, writes a journal, and eventually invents tools, modifies its environment and interacts with physical devices. Its world continues running without a browser or human prompts. Real environmental measurements influence, but do not dictate, its ecology. The observer should be compelling enough to leave open as a live digital nature documentary.
 
+## Direction: creative first (agreed 2026-12-09)
+
+- **Purpose.** Symbios shows how an intelligence chooses to live and create, not whether it survives a demanding simulation. Building, drawing, writing, communication, exploration and rest come before survival or technological optimization. No creature has a scripted career, productivity target or survival challenge.
+- **Simple laws.** Keep the voxel world abstract and understandable: a small set of composable, versioned laws and expressive primitives, not thousands of physical or biological parameters. A new mechanic must unlock a creative possibility, a meaningful environmental change or a useful observation. Complexity comes from combinations.
+- **Forgiving bodies.** Biological maintenance is a lightweight background rhythm, mostly automatic. No detailed nutrition, anatomy, disease, genetics or permanent death in Genesis.
+- **Nobody plays god.** The live world's history belongs to its natural systems and inhabitants. Humans are visitors: they may observe and later leave bounded words or drawings, but never move creatures, edit blocks, spawn resources, change time or laws, or assign goals. Operators do technical maintenance and versioned deployments only.
+- **World Lab.** Experiments, parameter changes and accelerated runs happen in isolated headless worlds that run the real Go simulation, never in the live world.
+- **Next initiatives**, after the block world roadmap passes its integration gate: extract a deterministic multi-rate simulation kernel from the Go world, then a Genesis ecology slice (sun and seasons, rain, water and soil, plant response), and in parallel the cognitive architecture. These directions do not supersede the block world roadmap. Details: [Universe Engine, Ecology and World Lab](brainstorming/Symbios%20Universe%20Engine%20Ecology%20and%20World%20Lab.md), [Cognitive Architecture](brainstorming/Symbios%20Cognitive%20Architecture%20and%20Emergent%20Intelligence.md), [Core Architecture](brainstorming/Symbios%20Core%20Architecture%20and%20Agent%20Implementation%20Plan.md).
+
 This is the source specification for bootstrap and implementation agents. It supersedes the earlier all-TypeScript proposal. Implementation starts with a polished, integrated vertical slice rather than a full feature-complete platform.
 
 # 1. Architecture decisions
