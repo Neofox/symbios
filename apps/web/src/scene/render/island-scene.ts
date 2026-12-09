@@ -33,6 +33,7 @@ import { RenderMetrics } from "./metrics.ts";
 import { buildProps, type PropField } from "./props.ts";
 import { BlockTerrain, SHADOW_LAYER, type BlockTerrainStats } from "./terrain-lod.ts";
 import { measure, timed } from "../timing.ts";
+import { Readiness } from "./readiness.ts";
 import { addConstructionColumns, buildScatter, type Scatter } from "./scatter.ts";
 import { createWater, type WaterRig } from "./water.ts";
 import { createFireflies, type Fireflies } from "./fireflies.ts";
@@ -56,9 +57,8 @@ export interface IslandSceneOptions {
 /** Exponential-squared haze: about 10 % at 250 m, a third of the way to white at 500 m. */
 const FOG_DENSITY = 0.0013;
 
-/** Terrain meshing per frame while the first world builds, and once it is drawn. */
-const BUILD_MILLIS = 12;
-const EDIT_MILLIS = 4;
+/** Terrain meshing per frame while a new world builds, and once it is drawn. */
+const TERRAIN_BUDGETS = { build: 12, edit: 4 } as const;
 /** A draw slower than this is recorded as a `symbios:render` measure. */
 const SLOW_RENDER_MILLIS = 16;
 
@@ -115,11 +115,8 @@ export class IslandScene {
   #catalog: AssetManifest | undefined;
   #detachStream: (() => void) | undefined;
   #detachSync: (() => void) | undefined;
-  /** Counts baselines and reloads; async builds of an older one are dropped. */
-  #generation = 0;
-  /** The generation whose terrain, props and scatter are all drawn. */
-  #terrainDrawn = -1;
-  #staticDrawn = -1;
+  /** Generations of baselines and reloads, and what of the current one is drawn. */
+  readonly #readiness = new Readiness();
   lighting: LightingState;
   timeOfDay = 0.42;
   daylight = 0.8;
@@ -225,8 +222,7 @@ export class IslandScene {
       this.ground !== undefined &&
       epoch !== undefined &&
       this.ground.store.epoch === epoch &&
-      this.#terrainDrawn === this.#generation &&
-      this.#staticDrawn === this.#generation
+      this.#readiness.drawn
     );
   }
 
@@ -284,10 +280,8 @@ export class IslandScene {
     if (fresh) timed("block assets", () => validateBlockAssets(pub.store, this.world, this.#catalog!));
     // Ground follows its own store: an edit or reload of it relabels, anything else rebuilds.
     const ground = timed("ground", () => this.ground?.update(pub) ?? Ground.fromStore(pub.store, this.world.blocks));
-    if (fresh) {
-      this.#generation++;
-      this.error = undefined;
-    }
+    const generation = fresh ? this.#readiness.begin() : undefined;
+    if (fresh) this.error = undefined;
     this.ground = ground;
     this.entities.ground = ground;
     timed("terrain publish", () => this.#terrain!.publish(pub));
@@ -297,7 +291,7 @@ export class IslandScene {
     this.fireflies?.dispose();
     this.fireflies = timed("fireflies", () => createFireflies(ground));
     this.scene.add(this.fireflies.points);
-    if (fresh) void this.#buildStatic(this.#generation);
+    if (generation !== undefined) void this.#buildStatic(generation);
     else this.#scatter?.setGround(ground, pub.changedChunks);
     this.#shadows.invalidate();
   }
@@ -309,14 +303,14 @@ export class IslandScene {
       let start = performance.now();
       const props = await buildProps(built.store.props, this.lib);
       measure("props", start);
-      if (generation !== this.#generation) {
+      if (!this.#readiness.current(generation)) {
         props.dispose();
         return;
       }
       start = performance.now();
       const scatter = await buildScatter(built, this.lib);
       measure("scatter", start);
-      if (generation !== this.#generation) {
+      if (!this.#readiness.current(generation)) {
         props.dispose();
         scatter.dispose();
         return;
@@ -332,10 +326,10 @@ export class IslandScene {
       freeze(scatter.group);
       this.#propLights = lightStaticProps(props.group);
       this.#footprintKey = "";
-      this.#staticDrawn = generation;
+      this.#readiness.staticBuilt(generation);
       this.#shadows.invalidate();
     } catch (e) {
-      if (generation === this.#generation) this.error = `props and scatter: ${message(e)}`;
+      if (this.#readiness.current(generation)) this.error = `props and scatter: ${message(e)}`;
       console.error(e);
     }
   }
@@ -414,12 +408,7 @@ export class IslandScene {
     this.entities.updateOcclusion(sightline, dt, this.autoCutaway);
     this.water?.sky.position.copy(cam.position);
     const terrain = this.#terrain;
-    if (terrain !== undefined && !terrain.ready) {
-      timed("terrain mesh", () => terrain.process(this.#terrainDrawn === this.#generation ? EDIT_MILLIS : BUILD_MILLIS));
-      this.#shadows.invalidate();
-    }
-    // Outside the branch: a reload with no changed chunk queues no terrain work at all.
-    if (terrain?.ready && this.ground !== undefined) this.#terrainDrawn = this.#generation;
+    if (this.#readiness.terrainFrame(terrain, this.ground !== undefined, TERRAIN_BUDGETS)) this.#shadows.invalidate();
     terrain?.update(cam, this.renderer.domElement.height);
     this.props?.update(cam, this.renderer.domElement.height, sightline, dt);
     this.#scatter?.update(cam, this.renderer.domElement.height);
@@ -518,7 +507,7 @@ export class IslandScene {
   dispose(): void {
     this.#detachStream?.();
     this.#detachSync?.();
-    this.#generation++;
+    this.#readiness.begin();
     this.#terrain?.dispose();
     this.props?.dispose();
     this.#scatter?.dispose();
