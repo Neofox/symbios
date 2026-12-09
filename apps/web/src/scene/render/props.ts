@@ -53,7 +53,7 @@ export interface PropField {
   /** Re-culls and re-picks LODs for the camera. Cheap when the camera has not moved. */
   update(camera: Camera, viewportHeightPx: number, sightline?: FollowSightline, dt?: number): void;
   stats(): { instances: number; visible: number; byLevel: Record<number, number> };
-  /** Removes the field and frees its instance buffers; the asset templates stay cached. */
+  /** Removes the field and frees what it made (instance buffers, canopy coverage and faded materials); the asset templates stay cached. */
   dispose(): void;
 }
 
@@ -213,12 +213,27 @@ export async function buildProps(props: readonly StaticProp[], lib: AssetLibrary
     stats: () => ({ instances: total, visible, byLevel: { ...byLevel } }),
     dispose() {
       group.removeFromParent();
-      // Instance buffers only: geometries and materials belong to the cached asset templates.
+      // The instance buffers, and each canopy mesh's own geometry and faded material. Vertex and
+      // index buffers and the opaque materials belong to the cached asset templates.
       group.traverse((o) => {
         if (o instanceof InstancedMesh) o.dispose();
       });
+      for (const a of instanced) for (const b of a.batches) for (const m of b.meshes) if (m.coverage) disposeCanopy(m);
     },
   };
+}
+
+/**
+ * Frees what meshFor made for a canopy piece. The renderer frees every buffer a geometry holds when
+ * it is disposed, so the template's attributes and index are detached first: only the coverage
+ * buffer goes.
+ */
+function disposeCanopy(mesh: BatchMesh): void {
+  const geometry = mesh.inst.geometry;
+  for (const name of Object.keys(geometry.attributes)) if (geometry.getAttribute(name) !== mesh.coverage) geometry.deleteAttribute(name);
+  geometry.setIndex(null);
+  geometry.dispose();
+  mesh.fadedMaterial?.dispose();
 }
 
 function meshFor(piece: AssetPiece, capacity: number, name: string, group: Group): BatchMesh {
