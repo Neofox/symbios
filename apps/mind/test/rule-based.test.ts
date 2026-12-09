@@ -176,6 +176,30 @@ describe("RuleBasedMindProvider works blocks and scenery", () => {
     expect(build).toEqual([{ kind: "build_block", itemType: "block.stone", cell: { x: 273, y: 18, z: 237 } }]);
   });
 
+  it("skips a build cell that holds a prop or entity, or sits on a prop's pivot", async () => {
+    // North (273, 18, 237) is the first free cell (test 7); its centre is (8.75, 1.25, -9.25).
+    const north = { x: 8.75, y: 1, z: -9.25 };
+    const east = { kind: "build_block", itemType: "block.stone", cell: { x: 274, y: 18, z: 238 } };
+    const prop = { id: "scn_000907", kind: "scenery.shrub", clearable: true, gatherable: false } as const;
+    const carrying = (o: Observation) => (o.blocks.placeable = ["block.stone"]);
+    expect(await decide(satisfied((o) => (carrying(o), o.scenery.push({ ...prop, position: north }))))).toEqual([east]);
+    // A pivot one layer down, in (273, 17, 237): the prop's body reaches into the north cell.
+    const below = { ...north, y: 0.5 };
+    expect(await decide(satisfied((o) => (carrying(o), o.scenery.push({ ...prop, position: below }))))).toEqual([east]);
+    const visitor = { ...structuredClone(digAndBuild().observation.visibleEntities[0]!), entityId: "ent_000030", position: north };
+    expect(await decide(satisfied((o) => (carrying(o), o.visibleEntities.push(visitor))))).toEqual([east]);
+  });
+
+  it("skips a dig of a block that a prop or entity stands on", async () => {
+    // (273, 17, 237) is the first diggable entry (test 7); the next is (272, 17, 238).
+    const onIt = { x: 8.75, y: 1, z: -9.25 };
+    const next = [{ kind: "dig", cell: { x: 272, y: 17, z: 238 } }];
+    const visitor = { ...structuredClone(digAndBuild().observation.visibleEntities[0]!), entityId: "ent_000030", position: onIt };
+    expect(await decide(satisfied((o) => o.visibleEntities.push(visitor)))).toEqual(next);
+    const prop = { id: "scn_000907", kind: "scenery.shrub", position: onIt, clearable: true, gatherable: false };
+    expect(await decide(satisfied((o) => o.scenery.push(prop)))).toEqual(next);
+  });
+
   it("skips a need whose kind is not offered and digs on the unmodified observation", async () => {
     const req = digAndBuild();
     expect(req.observation.self.body.needs.hydration).toBeLessThan(0.35);

@@ -46,6 +46,11 @@ describe("instructions", () => {
     expect(DraftActionKindValues.filter((k) => !new RegExp(`\\b${k}\\b`).test(INSTRUCTIONS))).toEqual([]);
   });
 
+  it("names scenery as gather's only target: Go refuses entity gathers", () => {
+    expect(INSTRUCTIONS).toContain("  gather: sceneryId, optional maxQuantity (gathering from entities is refused for now). clear: sceneryId.\n");
+    expect(INSTRUCTIONS).not.toMatch(/gather: [^\n]*targetEntityId/);
+  });
+
   it("the budgeted fixture stays within its grant", () => {
     expect(estimateInputTokens(INSTRUCTIONS, buildInput(budgeted()), strictDraftSchema())).toBeLessThanOrEqual(12_000);
   });

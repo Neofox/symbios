@@ -12,7 +12,7 @@ Rules:
 - Use only action kinds listed in observation.availableActions, and only entity ids and scenery ids that appear in the observation.
 - Every action has all fields; fields the kind does not use must be null.
   move_to: targetEntityId OR position. inspect, drink, water: targetEntityId.
-  gather: sceneryId OR targetEntityId, optional maxQuantity. clear: sceneryId.
+  gather: sceneryId, optional maxQuantity (gathering from entities is refused for now). clear: sceneryId.
   dig: cell of a block from observation.blocks.nearby. build_block: itemType from observation.blocks.placeable, or a block an earlier action in this decision yields, and an empty cell beside a solid block, within reach.
   eat: itemType from inventory OR targetEntityId. rest, wait: durationMillis. sleep: optional targetEntityId and durationMillis.
   cell: absolute block indices {x, y, z}; a cell's centre in metres is blocks.origin + blocks.blockMeters × (cell + 0.5). blocks.cell is the cell you stand in.

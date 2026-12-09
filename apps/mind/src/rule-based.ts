@@ -6,6 +6,7 @@ import type {
   DecisionRequest,
   EntityId,
   Observation,
+  ObservedBlocks,
   ObservedScenery,
   Vec3,
 } from "@symbios/contracts";
@@ -99,12 +100,20 @@ function work(obs: Observation): [ActionParams[], string] | undefined {
   const blocks = obs.blocks;
   const support = { ...blocks.cell, y: blocks.cell.y - 1 };
   const solid = (b: BlockPos) => blocks.nearby.some((n) => sameCell(n.b, b));
+  // nearby lists blocks only, so props and entities are guessed from their
+  // pivot positions: a heuristic that keeps the plan from repeating an edit Go
+  // would refuse (placement_blocked, would_unsupport). Go stays the authority.
+  const props = obs.scenery.map((s) => cellOf(blocks, s.position));
+  const occupied = [...props, ...obs.visibleEntities.map((e) => cellOf(blocks, e.position))];
+  const taken = (b: BlockPos) =>
+    occupied.some((c) => sameCell(c, b)) || props.some((c) => sameCell({ ...c, y: c.y + 1 }, b));
+  const bearing = (b: BlockPos) => occupied.some((c) => sameCell({ ...c, y: c.y - 1 }, b));
 
   const item = blocks.placeable[0];
   if (item !== undefined && available(obs, "build_block")) {
     for (const d of CARDINALS) {
       const cell = { x: blocks.cell.x + d.x, y: blocks.cell.y, z: blocks.cell.z + d.z };
-      if (!solid(cell) && solid({ ...cell, y: cell.y - 1 })) {
+      if (!solid(cell) && !taken(cell) && solid({ ...cell, y: cell.y - 1 })) {
         return [[{ kind: "build_block", itemType: item, cell }], `Building ${item} beside me.`];
       }
     }
@@ -115,7 +124,7 @@ function work(obs: Observation): [ActionParams[], string] | undefined {
   }
   if (available(obs, "dig")) {
     const diggable = new Set(blocks.nearest.map((m) => m.material));
-    const target = blocks.nearby.find((n) => diggable.has(n.material) && !sameCell(n.b, support));
+    const target = blocks.nearby.find((n) => diggable.has(n.material) && !sameCell(n.b, support) && !bearing(n.b));
     if (target) return [[{ kind: "dig", cell: target.b }], `Digging the ${target.material} beside me.`];
   }
   if (available(obs, "clear")) {
@@ -134,6 +143,16 @@ function work(obs: Observation): [ActionParams[], string] | undefined {
     }
   }
   return undefined;
+}
+
+/** The cell holding position p. */
+function cellOf(blocks: ObservedBlocks, p: Vec3): BlockPos {
+  const m = blocks.blockMeters;
+  return {
+    x: Math.floor((p.x - blocks.origin.x) / m),
+    y: Math.floor((p.y - blocks.origin.y) / m),
+    z: Math.floor((p.z - blocks.origin.z) / m),
+  };
 }
 
 /** The nearest matching scenery whose pivot is within reach; ties break on id. */
