@@ -40,7 +40,7 @@ const flush = () => new Promise<void>((resolve) => setTimeout(resolve, 0));
  * A StreamDriver and a BlockSync over a test authority. Every HTTP reply (block downloads and
  * event backfills) is a controlled promise the test settles; the backoff timer is a list.
  */
-function harness(start = 8) {
+function harness(start = 8, onListenerError?: (error: unknown) => void) {
   const authority = new Authority(tinyWorld(), EPOCH);
   authority.advance(start); // events 1..start changed no block
   const downloads: { expect: BlocksExpectation | undefined; resolve: (w: BlockWorld) => void; reject: (e: unknown) => void }[] = [];
@@ -71,6 +71,7 @@ function harness(start = 8) {
     // Plan 3 has no block event on the wire: a test operation is keyed by the seq of an existing
     // generated event variant.
     changeOf: (e) => changes.get(e.seq),
+    ...(onListenerError ? { onListenerError } : {}),
     schedule: (run, millis) => {
       const t = { run, millis, cancelled: false };
       timers.push(t);
@@ -254,6 +255,43 @@ describe("BlockSync: first baseline", () => {
       expect(h.published.map((p) => p.store.epoch)).toEqual([EPOCH_2]);
       expect(h.sync.status).toMatchObject({ state: "live", epoch: EPOCH_2 });
     });
+  });
+});
+
+describe("BlockSync: listeners", () => {
+  it("a throwing publish listener neither keeps the sync from going live nor escapes driver.receive", async () => {
+    const errors: unknown[] = [];
+    const h = harness(8, (e) => errors.push(e));
+    h.sync.subscribe({
+      publish: () => {
+        throw new Error("scene refused the publication");
+      },
+    });
+    const after: string[] = [];
+    h.sync.subscribe({ publish: (p) => after.push(p.kind) });
+    h.hello();
+    h.snapshot();
+    h.serve();
+    await flush();
+    // The baseline arrives through the download's promise: the sync is live and later listeners ran.
+    expect(h.sync.status.state).toBe("live");
+    expect(after).toEqual(["baseline"]);
+    expect(errors.map((e) => (e as Error).message)).toEqual(["scene refused the publication"]);
+    // An edit publishes inside driver.receive: the throw must not escape it, nor skip the driver's flush.
+    const e9 = h.commit(9, digAHole);
+    expect(() => h.send(e9)).not.toThrow();
+    expect(after).toEqual(["baseline", "edit"]);
+    expect(h.driver.info.eventCursor).toBe(9);
+    expect(h.sync.status).toMatchObject({ state: "live", eventCursor: 9, blockRevision: 9 });
+    expect(errors).toHaveLength(2);
+  });
+
+  it("reports the state before the publication, so a listener reading status sees it live", async () => {
+    const h = harness();
+    const seen: string[] = [];
+    h.sync.subscribe({ publish: () => seen.push(h.sync.status.state) });
+    await h.live();
+    expect(seen).toEqual(["live"]);
   });
 });
 

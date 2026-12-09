@@ -86,6 +86,12 @@ export interface BlockSyncOptions {
   readonly retry?: RetryPolicy;
   /** Runs `run` after `millis`; returns a cancel function. Defaults to setTimeout. */
   readonly schedule?: (run: () => void, millis: number) => () => void;
+  /**
+   * Receives what a listener threw. Listener failures never change the sync's state, never stop
+   * the other listeners and never escape into the stream driver. Defaults to rethrowing it on a
+   * fresh task, so it is reported as an uncaught error.
+   */
+  readonly onListenerError?: (error: unknown) => void;
 }
 
 /** One recovery: a full download, retried until a candidate matches a summary. */
@@ -109,6 +115,12 @@ const defaultSchedule = (run: () => void, millis: number): (() => void) => {
   return () => clearTimeout(id);
 };
 
+const rethrowLater = (error: unknown): void => {
+  setTimeout(() => {
+    throw error;
+  }, 0);
+};
+
 /**
  * Keeps a verified block mirror in step with the stream (spec section 9, ADR 0005, ADR 0012).
  *
@@ -129,6 +141,7 @@ export class BlockSync {
   readonly #changeOf: (event: WorldEvent) => BlockChange | undefined;
   readonly #retry: RetryPolicy;
   readonly #schedule: (run: () => void, millis: number) => () => void;
+  readonly #onListenerError: (error: unknown) => void;
   readonly #listeners: BlockSyncListener[] = [];
 
   #epoch: Epoch | undefined;
@@ -164,6 +177,7 @@ export class BlockSync {
     this.#changeOf = options.changeOf ?? (() => undefined);
     this.#retry = options.retry ?? DEFAULT_RETRY;
     this.#schedule = options.schedule ?? defaultSchedule;
+    this.#onListenerError = options.onListenerError ?? rethrowLater;
   }
 
   /** The last verified store; it stays drawn while loading a new epoch or resyncing. */
@@ -511,8 +525,9 @@ export class BlockSync {
     this.#matched = false;
     this.#attempts = 0;
     this.#end();
-    this.#publish({ kind, store, previous, changedChunks, changedBodies, changedCells: undefined });
+    // State first: a listener that reads the status, or fails, sees the sync live.
     this.#setState("live", `${kind} verified at event ${this.#cursor}`);
+    this.#publish({ kind, store, previous, changedChunks, changedBodies, changedCells: undefined });
   }
 
   #die(detail: string): void {
@@ -527,7 +542,7 @@ export class BlockSync {
   // ---- output ----
 
   #publish(p: BlockPublication): void {
-    for (const l of [...this.#listeners]) l.publish?.(p);
+    for (const l of [...this.#listeners]) this.#call(() => l.publish?.(p));
   }
 
   #setState(state: BlockSyncState, detail: string): void {
@@ -535,6 +550,19 @@ export class BlockSync {
     this.#state = state;
     this.#detail = detail;
     const status = this.status;
-    for (const l of [...this.#listeners]) l.status?.(status);
+    for (const l of [...this.#listeners]) this.#call(() => l.status?.(status));
+  }
+
+  /** Runs one listener call; what it throws goes to onListenerError, never into the sync. */
+  #call(run: () => void): void {
+    try {
+      run();
+    } catch (error) {
+      try {
+        this.#onListenerError(error);
+      } catch {
+        // A failing error handler must not break the sync either.
+      }
+    }
   }
 }
