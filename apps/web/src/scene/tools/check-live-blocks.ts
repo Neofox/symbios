@@ -1,9 +1,13 @@
-// Live block mirror check. Starts its own runtime on a private loopback port and a Vite dev server
-// whose /v1 proxy (WebSocket included) points at it, then opens the live page in two independent
-// browser contexts. Each viewer's epoch and block world fingerprint, recomputed in the page from
-// every cell it holds, must equal the runtime's snapshot. Then the runtime is restarted on the same
-// port: both viewers must leave `live`, download the new epoch's blocks and converge on it, again
-// matching the new snapshot. Everything the check starts is stopped before it exits.
+// Live block mirror check. Starts its own runtime on a private loopback port, running
+// scripts/examples/dig-and-build.json at time scale 4, and a Vite dev server whose /v1 proxy
+// (WebSocket included) points at it, then opens the live page in two independent browser contexts.
+// Each viewer's epoch and block world fingerprint, recomputed in the page from every cell it holds,
+// must equal the runtime's snapshot. Both viewers must load their baseline before the script's first
+// blocks_changed, then apply every edit live: after the script and one heartbeat each matches the
+// snapshot again, hides exactly the scenery /blocks lists as cleared, and published no reload after
+// its baseline. Then the runtime is restarted on the same port: both viewers must leave `live`,
+// download the new epoch's blocks and converge on it, again matching the new snapshot. Everything
+// the check starts is stopped before it exits.
 //
 //   pnpm --dir apps/web exec node src/scene/tools/check-live-blocks.ts
 //     [--runtime <binary>]   use a built runtime instead of `go build ./cmd/runtime`
@@ -14,13 +18,15 @@
 // comparison and on any page error or console error other than the refused WebSocket connections
 // while the runtime is down.
 import { spawn, spawnSync, type ChildProcess } from "node:child_process";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { createServer as createNetServer } from "node:net";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { parse } from "@symbios/contracts";
 import { chromium, type Browser, type Page } from "playwright-core";
 import { createServer, type ViteDevServer } from "vite";
+import { ObserverClient } from "../../observer.ts";
 
 const args = process.argv.slice(2);
 const opt = (name: string, def: string) => {
@@ -34,6 +40,12 @@ const windowPosition = opt("window-position", "");
 const WORLD = "wld_island";
 const READY_MILLIS = 90_000;
 const CONVERGE_MILLIS = 60_000;
+/** The runtime's command file and its time scale: the script ends about 41 s after start at 4x. */
+const SCRIPT = "scripts/examples/dig-and-build.json";
+const TIME_SCALE = "4";
+const SCRIPT_MILLIS = 180_000;
+/** Longer than the stream's 2 s heartbeat interval. */
+const HEARTBEAT_WAIT_MILLIS = 2_500;
 
 interface Snapshot {
   epoch: string;
@@ -111,11 +123,11 @@ async function startRuntime(bin: string, port: number): Promise<void> {
     SYMBIOS_ADDR: `127.0.0.1:${port}`,
     SYMBIOS_WORLD_DIR: "worlds/island",
     SYMBIOS_ASSET_DIR: "assets/runtime",
-    SYMBIOS_COMMAND_FILE: "scripts/examples/walk-to-oak.json",
+    SYMBIOS_COMMAND_FILE: SCRIPT,
     SYMBIOS_DATABASE_URL: "",
     SYMBIOS_ADMIN_TOKEN: "",
     SYMBIOS_PRICING_FILE: "",
-    SYMBIOS_TIME_SCALE: "1",
+    SYMBIOS_TIME_SCALE: TIME_SCALE,
   };
   const child = spawn(bin, [], { cwd: repo, env, stdio: ["ignore", "pipe", "pipe"] });
   runtime = child;
@@ -201,6 +213,62 @@ function compare(label: string, v: ViewerState, snap: Snapshot): void {
   if (v.blockRevision !== snap.blocks.revision) fail(`${label}: block revision ${v.blockRevision} is not the snapshot's ${snap.blocks.revision}`);
 }
 
+/** One block publication a viewer's sync made, recorded by the init script below. */
+interface Publication {
+  kind: "baseline" | "edit" | "reload";
+  eventCursor: number;
+  epoch: string | undefined;
+  changedScenery: number;
+}
+
+/**
+ * Subscribes to the page's BlockSync the moment the page assigns `window.symbios`, in the same task
+ * that starts its socket, so no publication (the baseline included) is missed.
+ */
+function recordPublications(): void {
+  const log: Publication[] = [];
+  (window as unknown as { __publications: Publication[] }).__publications = log;
+  let value: Window["symbios"];
+  Object.defineProperty(window, "symbios", {
+    configurable: true,
+    get: () => value,
+    set: (v: Window["symbios"]) => {
+      value = v;
+      v?.sync.subscribe({
+        publish: (pub) => log.push({ kind: pub.kind, eventCursor: pub.store.eventCursor, epoch: pub.store.epoch, changedScenery: pub.changedScenery.length }),
+      });
+    },
+  });
+}
+
+const publications = (page: Page) => page.evaluate(() => (window as unknown as { __publications: Publication[] }).__publications);
+
+/** The scenery a viewer holds cleared (sync store and drawn store) and how many props it hides. */
+function sceneryState(page: Page) {
+  return page.evaluate(() => {
+    const s = window.symbios!;
+    return {
+      synced: s.sync.store?.clearedScenery() ?? [],
+      drawn: s.scene.ground?.store.clearedScenery() ?? [],
+      hidden: s.scene.props?.stats().hidden,
+      status: s.sync.status,
+    };
+  });
+}
+
+/** The IDs /blocks lists as cleared, ascending. */
+async function clearedInBlocks(port: number): Promise<string[]> {
+  const w = parse("BlockWorld", await (await fetch(`http://127.0.0.1:${port}/v1/worlds/${WORLD}/blocks`)).json());
+  return w.props.filter((p) => p.cleared === true).map((p) => p.id).sort();
+}
+
+function compareScenery(label: string, v: Awaited<ReturnType<typeof sceneryState>>, cleared: string[]): void {
+  const want = cleared.join(",");
+  if (v.synced.join(",") !== want) fail(`${label}: sync store cleared [${v.synced.join(",")}], /blocks [${want}]`);
+  if (v.drawn.join(",") !== want) fail(`${label}: drawn store cleared [${v.drawn.join(",")}], /blocks [${want}]`);
+  if (v.hidden !== cleared.length) fail(`${label}: PropField hides ${v.hidden} props, /blocks clears ${cleared.length}`);
+}
+
 mkdirSync(out, { recursive: true });
 const work = mkdtempSync(join(tmpdir(), "symbios-live-blocks-"));
 let vite: ViteDevServer | undefined;
@@ -237,6 +305,7 @@ try {
   for (const label of ["viewer A", "viewer B"]) {
     // Separate contexts: no shared cache, storage or connection.
     const ctx = await browser.newContext({ viewport: { width: 1280, height: 720 }, deviceScaleFactor: 1 });
+    await ctx.addInitScript(recordPublications);
     const page = await ctx.newPage();
     page.on("pageerror", (e) => pageErrors.push({ viewer: label, during: outage ? "outage" : "running", text: String(e), expected: false }));
     page.on("console", (m) => {
@@ -248,6 +317,7 @@ try {
     viewers.push({ label, page });
   }
   for (const v of viewers) await v.page.waitForFunction(() => window.symbios?.ready === true, undefined, { timeout: READY_MILLIS, polling: 100 });
+  const readyAt = Date.now();
 
   // ---- both viewers against the first runtime
   const before: Record<string, ViewerState> = {};
@@ -262,6 +332,72 @@ try {
   const firstAgain = await snapshot(runtimePort);
   if (firstAgain.blocks.fingerprint !== first.blocks.fingerprint || firstAgain.epoch !== first.epoch) fail(`the runtime's blocks changed during the check: ${JSON.stringify(firstAgain)}`);
   report.first = before;
+
+  // ---- the script's edits, applied live by both viewers
+  const script = (JSON.parse(readFileSync(join(repo, SCRIPT), "utf8")) as unknown[]).map((c) => parse("ActionCommand", c));
+  const observer = new ObserverClient(`http://127.0.0.1:${runtimePort}`);
+  const completed = new Set<string>();
+  const edits: { seq: number; tick: number; wallUnixMillis: number; cause: string }[] = [];
+  let lastSeq = 0;
+  const scriptStarted = Date.now();
+  let stopped: string | undefined;
+  await until("the script to complete", SCRIPT_MILLIS, async () => {
+    for (const e of await observer.backfill(WORLD, lastSeq)) {
+      lastSeq = e.seq;
+      const p = e.payload;
+      if (p.type === "blocks_changed") edits.push({ seq: e.seq, tick: e.tick, wallUnixMillis: e.wallUnixMillis, cause: p.cause });
+      if (p.type !== "action_status_changed") continue;
+      if (p.status === "completed") completed.add(p.commandId);
+      else if (p.status === "failed" || p.status === "rejected" || p.status === "cancelled") stopped ??= `${p.commandId} (${p.kind}) ${p.status}: ${p.reasonCode}`;
+    }
+    return stopped !== undefined || script.every((c) => completed.has(c.commandId)) ? true : undefined;
+  }).catch((e: unknown) => fail(`script: ${String(e)} (${completed.size} of ${script.length} completed)`));
+  if (stopped !== undefined) fail(`script stopped: ${stopped}`);
+  const firstEdit = edits[0];
+  report.script = { commands: script.length, completed: completed.size, events: lastSeq, edits, waitedMillis: Date.now() - scriptStarted };
+  console.log(`script: ${completed.size} of ${script.length} commands completed; ${edits.length} blocks_changed, first seq ${firstEdit?.seq} (tick ${firstEdit?.tick}), last event ${lastSeq}`);
+  if (firstEdit === undefined) fail("the script made no blocks_changed");
+  else {
+    const margin = firstEdit.wallUnixMillis - readyAt;
+    report.readyBeforeFirstEditMillis = margin;
+    console.log(`both viewers were ready ${margin} ms before the first blocks_changed`);
+  }
+  // Every event reaches each viewer, then one heartbeat follows.
+  for (const v of viewers) {
+    await v.page
+      .waitForFunction((seq) => (window.symbios!.sync.status.eventCursor ?? 0) >= seq, lastSeq, { timeout: 30_000, polling: 100 })
+      .catch(() => fail(`${v.label}: its sync did not reach event ${lastSeq}`));
+  }
+  await delay(HEARTBEAT_WAIT_MILLIS);
+  const edited = await snapshot(runtimePort);
+  const cleared = await clearedInBlocks(runtimePort);
+  report.editedSnapshot = { ...edited, cleared };
+  console.log(`after the script: blocks ${JSON.stringify(edited.blocks)}, event cursor ${edited.eventCursor}, cleared [${cleared.join(",")}]`);
+  if (cleared.length === 0) fail("/blocks lists no cleared scenery after the script");
+  const live: Record<string, unknown> = {};
+  for (const v of viewers) {
+    const state = await viewerState(v.page, contracts);
+    compare(`${v.label} (after the script)`, state, edited);
+    const scenery = await sceneryState(v.page);
+    compareScenery(`${v.label} (after the script)`, scenery, cleared);
+    const pubs = await publications(v.page);
+    const baseline = pubs[0];
+    if (baseline?.kind !== "baseline") fail(`${v.label}: its first publication is ${baseline?.kind ?? "missing"}, not a baseline`);
+    else if (firstEdit !== undefined && baseline.eventCursor >= firstEdit.seq) {
+      fail(`${v.label}: its baseline holds events to ${baseline.eventCursor}, not below the first blocks_changed ${firstEdit.seq}: it downloaded the edits instead of applying them live`);
+    }
+    const later = pubs.slice(1);
+    const reloads = later.filter((p) => p.kind !== "edit").length;
+    if (reloads !== 0) fail(`${v.label}: ${reloads} reloads or baselines after its baseline: ${JSON.stringify(later.filter((p) => p.kind !== "edit"))}`);
+    if (later.length !== edits.length) fail(`${v.label}: ${later.length} edit publications, the runtime made ${edits.length} blocks_changed`);
+    if (state.downloads !== 1) fail(`${v.label}: ${state.downloads} block downloads, want 1`);
+    live[v.label] = { ...state, scenery, baselineCursor: baseline?.eventCursor, publications: pubs.map((p) => `${p.kind}@${p.eventCursor}`) };
+    console.log(`${v.label}: baseline at event ${baseline?.eventCursor}, ${later.length} edits applied live, ${reloads} reloads; hides ${scenery.hidden}; ${JSON.stringify(state)}`);
+    await v.page.screenshot({ path: join(out, `${v.label.replace(" ", "-")}-edited.jpg`), type: "jpeg", quality: 80 });
+  }
+  const editedAgain = await snapshot(runtimePort);
+  if (JSON.stringify(editedAgain) !== JSON.stringify(edited)) fail(`the runtime moved while the viewers were read: ${JSON.stringify(editedAgain)}`);
+  report.edited = live;
 
   // ---- restart: a new process is a new epoch
   outage = true;
@@ -311,6 +447,8 @@ try {
     const state = await viewerState(v.page, contracts);
     after[v.label] = { ...state, convergedMillis: c.millis };
     compare(`${v.label} (new epoch)`, state, second);
+    // The new process starts the script again; its first edit is about 30 s away.
+    compareScenery(`${v.label} (new epoch)`, await sceneryState(v.page), await clearedInBlocks(runtimePort));
     if (state.downloads <= before[v.label]!.downloads) fail(`${v.label}: no new block download (${before[v.label]!.downloads} -> ${state.downloads})`);
     console.log(`${v.label}: converged ${c.millis} ms after the restart; ${JSON.stringify(state)}`);
     await v.page.screenshot({ path: join(out, `${v.label.replace(" ", "-")}-second.jpg`), type: "jpeg", quality: 80 });
