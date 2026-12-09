@@ -13,7 +13,8 @@
 //                       and that a stalled socket turns the page stale within 2.5 heartbeats
 // Every requested URL is logged into the report and checked: no page reads the
 // retired heightfield (terrain/), a replay never calls the runtime (/v1/), and
-// the live page never reads the recorded block export. A violation fails the run.
+// the live page never reads the recorded block export. A violation fails the run,
+// and so does any page error or console error reported during the run.
 // So does a stream check's pose step over the interpolator's speed cap (measured
 // around the scene's own interp.update, with the frame dt the scene passed it).
 // A partial run (--shots or --no-checks) needs its own --out, so it never
@@ -27,6 +28,7 @@ import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { chromium, type Page } from "playwright-core";
+import { captureFailures, type CaptureOutcome } from "./capture-verdict.ts";
 
 const args = process.argv.slice(2);
 const opt = (name: string, def: string) => {
@@ -337,208 +339,218 @@ async function timeEdits(page: Page): Promise<EditRun> {
 }
 
 const browser = await chromium.launch({ channel: "chrome", headless: false, args: ["--hide-scrollbars", "--disable-background-timer-throttling", ...(windowPosition ? [`--window-position=${windowPosition}`] : [])] });
-const ctx = await browser.newContext({ viewport: VIEWPORT, deviceScaleFactor: DPR });
-const page = await ctx.newPage();
-const errors: string[] = [];
-page.on("pageerror", (e) => errors.push(String(e)));
-page.on("console", (m) => {
-  if (m.type() === "error") errors.push(m.text());
-});
-// Every request, with the page query it was made for.
-let pageQuery = "";
-const requests: { page: string; url: string }[] = [];
-page.on("request", (r) => requests.push({ page: pageQuery, url: r.url() }));
-const visit = async (query: string): Promise<void> => {
-  pageQuery = query;
-  visitedAt = performance.now();
-  await page.goto(`${base}/?${query}`);
-};
+// What the run found. The verdict waits until the browser has closed.
+let outcome: CaptureOutcome;
+try {
+  const ctx = await browser.newContext({ viewport: VIEWPORT, deviceScaleFactor: DPR });
+  const page = await ctx.newPage();
+  const errors: string[] = [];
+  page.on("pageerror", (e) => errors.push(String(e)));
+  page.on("console", (m) => {
+    if (m.type() === "error") errors.push(m.text());
+  });
+  // Every request, with the page query it was made for.
+  let pageQuery = "";
+  const requests: { page: string; url: string }[] = [];
+  page.on("request", (r) => requests.push({ page: pageQuery, url: r.url() }));
+  const visit = async (query: string): Promise<void> => {
+    pageQuery = query;
+    visitedAt = performance.now();
+    await page.goto(`${base}/?${query}`);
+  };
 
-const report: Record<string, unknown> = { base, viewport: VIEWPORT, deviceScaleFactor: DPR, capturedAt: new Date().toISOString(), shots: {}, checks: {} };
+  const report: Record<string, unknown> = { base, viewport: VIEWPORT, deviceScaleFactor: DPR, capturedAt: new Date().toISOString(), shots: {}, checks: {} };
 
-// Warm-up load so the first measured shot does not pay for cold caches and
-// first-time shader compilation.
-await visit(`stream=day&hud=0&dpr=${DPR}`);
-await ready(page);
-await page.waitForTimeout(3000);
-
-for (const s of selected) {
-  await visit(`${s.query}&dpr=${DPR}`);
-  const readyMillis = await ready(page);
-  if (s.act === "cutaway") await page.keyboard.press("c");
-  await page.waitForTimeout(s.settleMs);
-  const shot = () => page.screenshot({ path: join(out, `${s.name}.jpg`), type: "jpeg", quality: 88 });
-  if (s.shotFirst) await shot();
-  // Fresh metrics window: reset by waiting a full ring (the ring keeps the last 240 frames).
-  await page.waitForTimeout(4200);
-  const m = await metrics(page);
-  if (!s.shotFirst) await shot();
-  (report.shots as Record<string, unknown>)[s.name] = { query: s.query, readyMillis, metrics: m };
-  console.log(`${s.name}: ready in ${readyMillis} ms; ${JSON.stringify(m)}`);
-}
-
-// ---- stream checks in the real browser loop
-const checks = report.checks as Record<string, unknown>;
-let trackerBlind = false;
-if (runChecks) for (const stream of ["revision-gap", "epoch-change", "island-walk"]) {
-  // Short fixtures reach their resync while the island is still meshed: track from the first frame.
-  await visit(`stream=${stream}&view=creature&dpr=1`);
-  await attached(page);
-  const r = await track(page, 14_000);
-  const readyMillis = await ready(page);
-  const blocks = await page.evaluate(() => ({ sync: window.symbios!.sync.status, epoch: window.symbios!.driver.info.epoch, groundEpoch: window.symbios!.scene.ground?.store.epoch }));
-  checks[stream] = { ...r, readyMillis, blocks };
-  console.log(`${stream}: ${JSON.stringify(r)}`);
-}
-if (runChecks) {
-  await visit(`stream=day&seek=60&view=creature&dpr=1`);
+  // Warm-up load so the first measured shot does not pay for cold caches and
+  // first-time shader compilation.
+  await visit(`stream=day&hud=0&dpr=${DPR}`);
   await ready(page);
   await page.waitForTimeout(3000);
-  const drop = await track(page, 9000, "drop");
-  checks["day-drop-reconnect"] = drop;
-  console.log(`day-drop-reconnect: ${JSON.stringify(drop)}`);
-  // The step check itself: a 0.5 m jump between frames must be reported.
-  const nudge = await track(page, 3000, "nudge");
-  console.log(`tracker self-test (0.5 m nudge): ${nudge.stepViolations.length} violations reported`);
-  if (nudge.stepViolations.length === 0) trackerBlind = true;
-}
 
-// ---- the recorded edits (one cobble block per chunk around a render-region corner): frames to draw each
-const editFailures: string[] = [];
-if (runChecks || editOnly) {
-  await visit(`stream=${EDIT_STREAM}&view=home&hud=0&dpr=${DPR}`);
-  // Listening from the start: the stream's first edit comes 5 s of replay after its snapshot.
-  await attached(page);
-  const run = await timeEdits(page);
-  checks.edits = { stream: EDIT_STREAM, budgetFrames: EDIT_FRAMES, refreshHz: await page.evaluate(() => Math.round(1000 / window.symbios!.scene.metrics.snapshot(window.symbios!.scene.renderer).intervalP50)), ...run };
-  for (const e of run.edits) console.log(`edit ${e.seq} at ${JSON.stringify(e.pos)}: ${e.chunks} chunks; drawn by frame ${e.frames} of the publication, ${e.millis} ms (publish ${e.publishMillis} ms); replaced ${e.replaced.join(" ")}; ${JSON.stringify(e.spans)}`);
-  console.log(`edits: sync ${JSON.stringify(run.sync)}; drawn store is the sync's: ${run.drawnIsSynced}; error: ${run.error ?? "none"}`);
-  if (run.edits.length !== editCount) editFailures.push(`edits: ${run.edits.length} edit publications drawn, the stream records ${editCount}`);
-  for (const e of run.edits) {
-    const at = `edit ${e.seq} at ${JSON.stringify(e.pos)}`;
-    if (!e.ready) editFailures.push(`${at}: arrived before the scene was ready, so its frames time the world's load`);
-    if (e.frames < 0 || e.frames > EDIT_FRAMES) editFailures.push(`${at}: drawn ${e.frames < 0 ? `in none of ${EDIT_WAIT_FRAMES}` : `by frame ${e.frames}`}, over the ${EDIT_FRAMES}-frame budget`);
-    // A corner block's halo reaches four regions: each must have swapped its mesh.
-    else if (new Set(e.replaced.map((n) => n.replace(/_coarse$/, ""))).size < 4) editFailures.push(`${at}: only ${e.replaced.join(", ")} were replaced`);
+  for (const s of selected) {
+    await visit(`${s.query}&dpr=${DPR}`);
+    const readyMillis = await ready(page);
+    if (s.act === "cutaway") await page.keyboard.press("c");
+    await page.waitForTimeout(s.settleMs);
+    const shot = () => page.screenshot({ path: join(out, `${s.name}.jpg`), type: "jpeg", quality: 88 });
+    if (s.shotFirst) await shot();
+    // Fresh metrics window: reset by waiting a full ring (the ring keeps the last 240 frames).
+    await page.waitForTimeout(4200);
+    const m = await metrics(page);
+    if (!s.shotFirst) await shot();
+    (report.shots as Record<string, unknown>)[s.name] = { query: s.query, readyMillis, metrics: m };
+    console.log(`${s.name}: ready in ${readyMillis} ms; ${JSON.stringify(m)}`);
   }
-  if (run.error !== undefined) editFailures.push(`edits: the scene reports ${run.error}`);
-  const sync = run.sync as { state?: string; downloads?: number };
-  if (sync.state !== "live" || sync.downloads !== 1) editFailures.push(`edits: the sync is ${sync.state} after ${sync.downloads} downloads; want live after one (no reload)`);
-  if (!run.drawnIsSynced) editFailures.push("edits: the drawn store is not the sync's");
-}
 
-const liveFailures: string[] = [];
-if (args.includes("--live")) {
-  // The live socket passes through a route that can stall it: the connection stays open and the
-  // runtime's messages stop, as when the runtime hangs.
-  let stalled = false;
-  let heartbeatMillis = 0;
-  await page.routeWebSocket((url) => url.pathname.startsWith("/v1/"), (ws) => {
-    const server = ws.connectToServer();
-    ws.onMessage((m) => server.send(m));
-    server.onMessage((m) => {
-      if (stalled) return;
-      const hello = typeof m === "string" && heartbeatMillis === 0 ? /"heartbeatIntervalMillis":(\d+)/.exec(m) : null;
-      if (hello) heartbeatMillis = Number(hello[1]);
-      ws.send(m);
+  // ---- stream checks in the real browser loop
+  const checks = report.checks as Record<string, unknown>;
+  let trackerBlind = false;
+  if (runChecks) for (const stream of ["revision-gap", "epoch-change", "island-walk"]) {
+    // Short fixtures reach their resync while the island is still meshed: track from the first frame.
+    await visit(`stream=${stream}&view=creature&dpr=1`);
+    await attached(page);
+    const r = await track(page, 14_000);
+    const readyMillis = await ready(page);
+    const blocks = await page.evaluate(() => ({ sync: window.symbios!.sync.status, epoch: window.symbios!.driver.info.epoch, groundEpoch: window.symbios!.scene.ground?.store.epoch }));
+    checks[stream] = { ...r, readyMillis, blocks };
+    console.log(`${stream}: ${JSON.stringify(r)}`);
+  }
+  if (runChecks) {
+    await visit(`stream=day&seek=60&view=creature&dpr=1`);
+    await ready(page);
+    await page.waitForTimeout(3000);
+    const drop = await track(page, 9000, "drop");
+    checks["day-drop-reconnect"] = drop;
+    console.log(`day-drop-reconnect: ${JSON.stringify(drop)}`);
+    // The step check itself: a 0.5 m jump between frames must be reported.
+    const nudge = await track(page, 3000, "nudge");
+    console.log(`tracker self-test (0.5 m nudge): ${nudge.stepViolations.length} violations reported`);
+    if (nudge.stepViolations.length === 0) trackerBlind = true;
+  }
+
+  // ---- the recorded edits (one cobble block per chunk around a render-region corner): frames to draw each
+  const editFailures: string[] = [];
+  if (runChecks || editOnly) {
+    await visit(`stream=${EDIT_STREAM}&view=home&hud=0&dpr=${DPR}`);
+    // Listening from the start: the stream's first edit comes 5 s of replay after its snapshot.
+    await attached(page);
+    const run = await timeEdits(page);
+    checks.edits = { stream: EDIT_STREAM, budgetFrames: EDIT_FRAMES, refreshHz: await page.evaluate(() => Math.round(1000 / window.symbios!.scene.metrics.snapshot(window.symbios!.scene.renderer).intervalP50)), ...run };
+    for (const e of run.edits) console.log(`edit ${e.seq} at ${JSON.stringify(e.pos)}: ${e.chunks} chunks; drawn by frame ${e.frames} of the publication, ${e.millis} ms (publish ${e.publishMillis} ms); replaced ${e.replaced.join(" ")}; ${JSON.stringify(e.spans)}`);
+    console.log(`edits: sync ${JSON.stringify(run.sync)}; drawn store is the sync's: ${run.drawnIsSynced}; error: ${run.error ?? "none"}`);
+    if (run.edits.length !== editCount) editFailures.push(`edits: ${run.edits.length} edit publications drawn, the stream records ${editCount}`);
+    for (const e of run.edits) {
+      const at = `edit ${e.seq} at ${JSON.stringify(e.pos)}`;
+      if (!e.ready) editFailures.push(`${at}: arrived before the scene was ready, so its frames time the world's load`);
+      if (e.frames < 0 || e.frames > EDIT_FRAMES) editFailures.push(`${at}: drawn ${e.frames < 0 ? `in none of ${EDIT_WAIT_FRAMES}` : `by frame ${e.frames}`}, over the ${EDIT_FRAMES}-frame budget`);
+      // A corner block's halo reaches four regions: each must have swapped its mesh.
+      else if (new Set(e.replaced.map((n) => n.replace(/_coarse$/, ""))).size < 4) editFailures.push(`${at}: only ${e.replaced.join(", ")} were replaced`);
+    }
+    if (run.error !== undefined) editFailures.push(`edits: the scene reports ${run.error}`);
+    const sync = run.sync as { state?: string; downloads?: number };
+    if (sync.state !== "live" || sync.downloads !== 1) editFailures.push(`edits: the sync is ${sync.state} after ${sync.downloads} downloads; want live after one (no reload)`);
+    if (!run.drawnIsSynced) editFailures.push("edits: the drawn store is not the sync's");
+  }
+
+  const liveFailures: string[] = [];
+  if (args.includes("--live")) {
+    // The live socket passes through a route that can stall it: the connection stays open and the
+    // runtime's messages stop, as when the runtime hangs.
+    let stalled = false;
+    let heartbeatMillis = 0;
+    await page.routeWebSocket((url) => url.pathname.startsWith("/v1/"), (ws) => {
+      const server = ws.connectToServer();
+      ws.onMessage((m) => server.send(m));
+      server.onMessage((m) => {
+        if (stalled) return;
+        const hello = typeof m === "string" && heartbeatMillis === 0 ? /"heartbeatIntervalMillis":(\d+)/.exec(m) : null;
+        if (hello) heartbeatMillis = Number(hello[1]);
+        ws.send(m);
+      });
     });
-  });
-  // The default page: the live observer, through the dev server's /v1 proxy.
-  await visit("hud=0&dpr=1");
-  const readyMillis = await ready(page, 90_000);
-  await page.waitForTimeout(3000);
-  await page.screenshot({ path: join(out, "live-island.jpg"), type: "jpeg", quality: 88 });
-  const live = await page.evaluate(() => {
-    const s = window.symbios!;
-    const t = s.transport;
-    return {
-      mode: s.mode,
-      ready: s.ready,
-      phase: s.driver.info.phase,
-      epoch: s.driver.info.epoch,
-      eventCursor: s.driver.info.eventCursor,
-      blocks: s.sync.status,
-      poll: "status" in t ? t.status : undefined,
-      error: s.scene.error,
-      banner: document.querySelector("#scene-status")?.textContent ?? "",
-    };
-  });
-  Object.assign(live, { readyMillis });
-  checks.live = live;
-  console.log(`live: ${JSON.stringify(live)}`);
-
-  // The runtime falls silent. The page must leave `live` 2.5 heartbeats (the driver's stale
-  // threshold) after its last message, give or take a frame, and the banner, refreshed every
-  // 250 ms, must say so. From the stall, that is about 2.5 heartbeats: messages already in flight
-  // through the route, a frame and the banner refresh come on top.
-  const limits = { afterLastMessage: heartbeatMillis * 2.5 + 50, bannerAfterPhase: 300, afterStall: heartbeatMillis * 2.5 + 750 };
-  stalled = true;
-  const stale = await page.evaluate(async (wait) => {
-    const s = window.symbios!;
-    const banner = () => document.querySelector<HTMLElement>("#scene-status")!;
-    const t0 = performance.now();
-    let left = 0;
-    let lastMessage = 0;
-    let shown = 0;
-    await new Promise<void>((resolve) => {
-      const f = (now: number) => {
-        if (left === 0 && s.driver.info.phase !== "live") {
-          left = now;
-          lastMessage = s.driver.info.lastMessageWallMillis;
-        }
-        if (left > 0 && shown === 0 && !banner().hidden && /stale|disconnected/.test(banner().textContent ?? "")) shown = now;
-        if (shown > 0 || now - t0 > wait) resolve();
-        else requestAnimationFrame(f);
+    // The default page: the live observer, through the dev server's /v1 proxy.
+    await visit("hud=0&dpr=1");
+    const readyMillis = await ready(page, 90_000);
+    await page.waitForTimeout(3000);
+    await page.screenshot({ path: join(out, "live-island.jpg"), type: "jpeg", quality: 88 });
+    const live = await page.evaluate(() => {
+      const s = window.symbios!;
+      const t = s.transport;
+      return {
+        mode: s.mode,
+        ready: s.ready,
+        phase: s.driver.info.phase,
+        epoch: s.driver.info.epoch,
+        eventCursor: s.driver.info.eventCursor,
+        blocks: s.sync.status,
+        poll: "status" in t ? t.status : undefined,
+        error: s.scene.error,
+        banner: document.querySelector("#scene-status")?.textContent ?? "",
       };
-      requestAnimationFrame(f);
     });
-    return {
-      phase: s.driver.info.phase,
-      leftLiveAfterLastMessageMillis: left > 0 ? Math.round(left - lastMessage) : -1,
-      bannerAfterPhaseMillis: shown > 0 ? Math.round(shown - left) : -1,
-      bannerAfterStallMillis: shown > 0 ? Math.round(shown - t0) : -1,
-      banner: banner().hidden ? "" : (banner().textContent ?? ""),
-    };
-  }, limits.afterStall + 3000);
-  stalled = false;
-  const resumed = await page
-    .waitForFunction(() => window.symbios!.driver.info.phase === "live", undefined, { timeout: 4 * heartbeatMillis + 5000 })
-    .then(() => true, () => false);
-  checks["live-stall"] = { heartbeatMillis, limits, ...stale, resumed };
-  console.log(`live-stall: ${JSON.stringify(checks["live-stall"])}`);
-  if (heartbeatMillis === 0) liveFailures.push("live-stall: no hello seen on the routed socket");
-  else if (
-    stale.leftLiveAfterLastMessageMillis < 0 || stale.leftLiveAfterLastMessageMillis > limits.afterLastMessage ||
-    stale.bannerAfterPhaseMillis < 0 || stale.bannerAfterPhaseMillis > limits.bannerAfterPhase ||
-    stale.bannerAfterStallMillis > limits.afterStall
-  )
-    liveFailures.push(`live-stall: ${JSON.stringify(stale)} over ${JSON.stringify(limits)}`);
-  if (!resumed) liveFailures.push("live-stall: did not return to live after the stall");
+    Object.assign(live, { readyMillis });
+    checks.live = live;
+    console.log(`live: ${JSON.stringify(live)}`);
+
+    // The runtime falls silent. The page must leave `live` 2.5 heartbeats (the driver's stale
+    // threshold) after its last message, give or take a frame, and the banner, refreshed every
+    // 250 ms, must say so. From the stall, that is about 2.5 heartbeats: messages already in flight
+    // through the route, a frame and the banner refresh come on top.
+    const limits = { afterLastMessage: heartbeatMillis * 2.5 + 50, bannerAfterPhase: 300, afterStall: heartbeatMillis * 2.5 + 750 };
+    stalled = true;
+    const stale = await page.evaluate(async (wait) => {
+      const s = window.symbios!;
+      const banner = () => document.querySelector<HTMLElement>("#scene-status")!;
+      const t0 = performance.now();
+      let left = 0;
+      let lastMessage = 0;
+      let shown = 0;
+      await new Promise<void>((resolve) => {
+        const f = (now: number) => {
+          if (left === 0 && s.driver.info.phase !== "live") {
+            left = now;
+            lastMessage = s.driver.info.lastMessageWallMillis;
+          }
+          if (left > 0 && shown === 0 && !banner().hidden && /stale|disconnected/.test(banner().textContent ?? "")) shown = now;
+          if (shown > 0 || now - t0 > wait) resolve();
+          else requestAnimationFrame(f);
+        };
+        requestAnimationFrame(f);
+      });
+      return {
+        phase: s.driver.info.phase,
+        leftLiveAfterLastMessageMillis: left > 0 ? Math.round(left - lastMessage) : -1,
+        bannerAfterPhaseMillis: shown > 0 ? Math.round(shown - left) : -1,
+        bannerAfterStallMillis: shown > 0 ? Math.round(shown - t0) : -1,
+        banner: banner().hidden ? "" : (banner().textContent ?? ""),
+      };
+    }, limits.afterStall + 3000);
+    stalled = false;
+    const resumed = await page
+      .waitForFunction(() => window.symbios!.driver.info.phase === "live", undefined, { timeout: 4 * heartbeatMillis + 5000 })
+      .then(() => true, () => false);
+    checks["live-stall"] = { heartbeatMillis, limits, ...stale, resumed };
+    console.log(`live-stall: ${JSON.stringify(checks["live-stall"])}`);
+    if (heartbeatMillis === 0) liveFailures.push("live-stall: no hello seen on the routed socket");
+    else if (
+      stale.leftLiveAfterLastMessageMillis < 0 || stale.leftLiveAfterLastMessageMillis > limits.afterLastMessage ||
+      stale.bannerAfterPhaseMillis < 0 || stale.bannerAfterPhaseMillis > limits.bannerAfterPhase ||
+      stale.bannerAfterStallMillis > limits.afterStall
+    )
+      liveFailures.push(`live-stall: ${JSON.stringify(stale)} over ${JSON.stringify(limits)}`);
+    if (!resumed) liveFailures.push("live-stall: did not return to live after the stall");
+  }
+
+  // ---- requested URLs
+  const violations: string[] = [];
+  for (const { page: q, url } of requests) {
+    const path = new URL(url).pathname;
+    const replayed = /(^|&)stream=/.test(q);
+    if (path.includes("/terrain/")) violations.push(`${q}: heightfield request ${url}`);
+    if (replayed && path.startsWith("/v1/")) violations.push(`${q}: replay called the runtime ${url}`);
+    if (!replayed && path.endsWith("/world/island.blocks.json.gz")) violations.push(`${q}: live page read the recorded export ${url}`);
+  }
+  report.requests = requests;
+  report.requestViolations = violations;
+  for (const v of violations) console.error(`request violation: ${v}`);
+
+  // ---- pose steps: every per-frame step within the interpolator's speed cap
+  const stepViolations = Object.entries(checks).flatMap(([k, c]) => ((c as Partial<Tracked>).stepViolations ?? []).map((v) => `${k}: ${v}`));
+  report.stepViolations = stepViolations;
+  for (const v of stepViolations) console.error(`pose step violation: ${v}`);
+  if (trackerBlind) console.error("tracker self-test: a 0.5 m nudge was not reported");
+
+  report.errors = errors;
+  report.renderer = await page.evaluate(() => window.symbios!.scene.metrics.snapshot(window.symbios!.scene.renderer).renderer);
+  writeFileSync(join(out, "report.json"), `${JSON.stringify(report, null, 2)}\n`);
+  console.log(`wrote ${out}/report.json; ${errors.length} page errors; ${requests.length} requests, ${violations.length} violations`);
+  outcome = { pageErrors: errors, requestViolations: violations, stepViolations, liveFailures, editFailures, trackerBlind };
+} finally {
+  // Whatever failed or threw, the headed Chrome window must not outlive the run.
+  await browser.close();
 }
-
-// ---- requested URLs
-const violations: string[] = [];
-for (const { page: q, url } of requests) {
-  const path = new URL(url).pathname;
-  const replayed = /(^|&)stream=/.test(q);
-  if (path.includes("/terrain/")) violations.push(`${q}: heightfield request ${url}`);
-  if (replayed && path.startsWith("/v1/")) violations.push(`${q}: replay called the runtime ${url}`);
-  if (!replayed && path.endsWith("/world/island.blocks.json.gz")) violations.push(`${q}: live page read the recorded export ${url}`);
-}
-report.requests = requests;
-report.requestViolations = violations;
-for (const v of violations) console.error(`request violation: ${v}`);
-
-// ---- pose steps: every per-frame step within the interpolator's speed cap
-const stepViolations = Object.entries(checks).flatMap(([k, c]) => ((c as Partial<Tracked>).stepViolations ?? []).map((v) => `${k}: ${v}`));
-report.stepViolations = stepViolations;
-for (const v of stepViolations) console.error(`pose step violation: ${v}`);
-if (trackerBlind) console.error("tracker self-test: a 0.5 m nudge was not reported");
-
-report.errors = errors;
-report.renderer = await page.evaluate(() => window.symbios!.scene.metrics.snapshot(window.symbios!.scene.renderer).renderer);
-writeFileSync(join(out, "report.json"), `${JSON.stringify(report, null, 2)}\n`);
-console.log(`wrote ${out}/report.json; ${errors.length} page errors; ${requests.length} requests, ${violations.length} violations`);
-await browser.close();
-for (const f of [...liveFailures, ...editFailures]) console.error(f);
-if (violations.length > 0 || stepViolations.length > 0 || liveFailures.length > 0 || editFailures.length > 0 || trackerBlind) process.exit(1);
+for (const f of [...outcome.liveFailures, ...outcome.editFailures]) console.error(f);
+for (const e of outcome.pageErrors) console.error(`page error: ${e}`);
+const failures = captureFailures(outcome);
+for (const f of failures) console.error(`capture failed: ${f}`);
+if (failures.length > 0) process.exit(1);
