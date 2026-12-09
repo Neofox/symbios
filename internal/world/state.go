@@ -212,6 +212,33 @@ func (s *State) setWet(x, y, z int, wet bool) bool                 { return s.vo
 func (s *State) setChunkRevision(i int, rev contracts.EventCursor) { s.volume.SetChunkRevision(i, rev) }
 func (s *State) setBlocksRevision(rev contracts.EventCursor)       { s.blocksRevision = rev }
 
+// StampBlocks records that the event log committed e as seq. The seq becomes
+// the revision of every chunk e lists and of the block summary, so a
+// scenery-only edit moves the summary alone (ADR 0012, Edits). The runtime
+// calls it on the state it is about to install, after the log assigned the
+// seq. A seq that does not move the summary forward, or a chunk outside the
+// volume, is an error that changes nothing.
+func (s *State) StampBlocks(seq contracts.EventSeq, e *contracts.BlocksChangedEvent) error {
+	if e == nil {
+		return errors.New("world: no blocks_changed event to stamp")
+	}
+	rev := contracts.EventCursor(seq)
+	if rev <= s.blocksRevision {
+		return fmt.Errorf("world: blocks_changed seq %d is not above the block revision %d", seq, s.blocksRevision)
+	}
+	n := int64(s.volume.ChunkCount())
+	for _, ch := range e.Chunks {
+		if ch.C < 0 || ch.C >= n {
+			return fmt.Errorf("world: blocks_changed seq %d names chunk %d outside 0..%d", seq, ch.C, n-1)
+		}
+	}
+	for _, ch := range e.Chunks {
+		s.setChunkRevision(int(ch.C), rev)
+	}
+	s.setBlocksRevision(rev)
+	return nil
+}
+
 func (s *State) BlockSummary() contracts.BlockSummary {
 	return contracts.BlockSummary{Revision: s.BlocksRevision(), Fingerprint: s.BlocksFingerprint()}
 }

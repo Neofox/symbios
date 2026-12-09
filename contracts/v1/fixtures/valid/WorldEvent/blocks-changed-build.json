@@ -1,0 +1,39 @@
+{
+  "seq": 9,
+  "worldId": "wld_island",
+  "tick": 120,
+  "simMillis": 12000,
+  "wallUnixMillis": 1796637600000,
+  "actorId": "ent_000001",
+  "subjectIds": [
+    "ent_000001"
+  ],
+  "correlationId": "cmd_stagedbuild01",
+  "payload": {
+    "type": "blocks_changed",
+    "cause": "build",
+    "changes": [
+      {
+        "b": {
+          "x": 273,
+          "y": 18,
+          "z": 237
+        },
+        "from": "air",
+        "to": "stone",
+        "wet": false
+      }
+    ],
+    "chunks": [
+      {
+        "c": 1489,
+        "fingerprint": "942514f82e93a256"
+      }
+    ],
+    "scenery": [],
+    "water": {
+      "bodies": [],
+      "removed": []
+    }
+  }
+}

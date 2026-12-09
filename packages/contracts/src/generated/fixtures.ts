@@ -2135,36 +2135,75 @@ export const WorldEventFixtures: Readonly<Record<string, T.WorldEvent>> = {
       "issuer": "mind"
     }
   },
-  "blocks-changed-dig": {
-    "seq": 44,
+  "blocks-changed-build": {
+    "seq": 9,
     "worldId": "wld_island",
-    "tick": 36070,
-    "simMillis": 3607000,
-    "wallUnixMillis": 1796637607000,
+    "tick": 120,
+    "simMillis": 12000,
+    "wallUnixMillis": 1796637600000,
     "actorId": "ent_000001",
     "subjectIds": [
       "ent_000001"
     ],
-    "correlationId": "cmd_01jf8z7a0000000000000000d1",
+    "correlationId": "cmd_stagedbuild01",
+    "payload": {
+      "type": "blocks_changed",
+      "cause": "build",
+      "changes": [
+        {
+          "b": {
+            "x": 273,
+            "y": 18,
+            "z": 237
+          },
+          "from": "air",
+          "to": "stone",
+          "wet": false
+        }
+      ],
+      "chunks": [
+        {
+          "c": 1489,
+          "fingerprint": "942514f82e93a256"
+        }
+      ],
+      "scenery": [],
+      "water": {
+        "bodies": [],
+        "removed": []
+      }
+    }
+  },
+  "blocks-changed-dig": {
+    "seq": 4,
+    "worldId": "wld_island",
+    "tick": 60,
+    "simMillis": 6000,
+    "wallUnixMillis": 1796637600000,
+    "actorId": "ent_000001",
+    "subjectIds": [
+      "ent_000001"
+    ],
+    "correlationId": "cmd_stageddig01",
     "payload": {
       "type": "blocks_changed",
       "cause": "dig",
       "changes": [
         {
           "b": {
-            "x": 258,
-            "y": 17,
-            "z": 261
+            "x": 276,
+            "y": 18,
+            "z": 235
           },
-          "from": "grass",
+          "from": "stone",
           "to": "air",
           "wet": false
         }
       ],
       "chunks": [
         {
-          "c": 1552,
-          "fingerprint": "649bc679593c5187"
+          "c": 1489,
+          "fingerprint": "882ae2a9edf2cba1"
         }
       ],
       "scenery": [],

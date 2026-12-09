@@ -317,3 +317,72 @@ func TestStartPublishesItsEventWithoutARevision(t *testing.T) {
 		t.Fatalf("start frames: %d events, %d deltas", len(o.events), o.deltas)
 	}
 }
+
+// E3 and ADR 0005 rule 4: the tick that completes the staged dig publishes the
+// dig's blocks_changed, its inventory_changed and its completed status, in
+// that order, then the one delta. The delta frame's state is what the API
+// copies into the next heartbeat, so that heartbeat carries the stamped
+// summary revision.
+func TestEditTickPublishesEventsBeforeDelta(t *testing.T) {
+	r, err := runtime.New(runtime.StagedConfig(), runtime.StagedIsland(t), nil, runtime.NewMemoryEventLog())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := r.Start(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	sub := r.Subscribe(1024)
+	defer sub.Close()
+	o := &observer{t: t}
+	o.apply(drain(t, sub))
+	script := runtime.NewCommandScript(runtime.StagedCommands())
+	pump := func() {
+		t.Helper()
+		if err := script.Pump(t.Context(), r); err != nil {
+			t.Fatal(err)
+		}
+		o.apply(drain(t, sub))
+	}
+	pump()
+	dig := runtime.StagedDigID()
+	for range 300 {
+		if err := r.Tick(t.Context()); err != nil {
+			t.Fatal(err)
+		}
+		frames := drain(t, sub)
+		o.apply(frames)
+		if out, _ := r.Outcome(dig); out.Status != contracts.ActionStatusCompleted {
+			pump()
+			continue
+		}
+		if len(frames) != 4 || frames[0].Message.EventMessage == nil || frames[1].Message.EventMessage == nil ||
+			frames[2].Message.EventMessage == nil || frames[3].Message.DeltaMessage == nil {
+			kinds := make([]string, len(frames))
+			for i, f := range frames {
+				kinds[i] = f.Message.Type()
+			}
+			t.Fatalf("the dig's completing tick published %v, want three events then a delta", kinds)
+		}
+		edit, inventory, done := frames[0].Message.EventMessage.Event, frames[1].Message.EventMessage.Event, frames[2].Message.EventMessage.Event
+		n := edit.Seq
+		if b := edit.Payload.BlocksChangedEvent; b == nil || b.Cause != contracts.BlockChangeCauseDig {
+			t.Fatalf("first event %+v, want the dig's blocks_changed", edit.Payload)
+		}
+		if i := inventory.Payload.InventoryChangedEvent; inventory.Seq != n+1 || i == nil || i.ItemType != "block.stone" || i.Delta != 1 {
+			t.Fatalf("second event %d %+v, want block.stone +1 at %d", inventory.Seq, inventory.Payload, n+1)
+		}
+		if s := done.Payload.ActionStatusChangedEvent; done.Seq != n+2 || s == nil || s.CommandID != dig || s.Status != contracts.ActionStatusCompleted {
+			t.Fatalf("third event %d %+v, want the dig completed at %d", done.Seq, done.Payload, n+2)
+		}
+		for _, e := range []contracts.WorldEvent{edit, inventory, done} {
+			if e.CorrelationID == nil || *e.CorrelationID != contracts.CorrelationID(dig) {
+				t.Fatalf("event %d correlation %v, want %s", e.Seq, e.CorrelationID, dig)
+			}
+		}
+		if s := frames[3].State; s.Blocks.Revision != contracts.EventCursor(n) || s.EventCursor != contracts.EventCursor(n+2) || s.Blocks != r.Snapshot().Blocks {
+			t.Fatalf("delta state %+v, want blocks revision %d at cursor %d", *s, n, n+2)
+		}
+		return
+	}
+	t.Fatal("the staged dig never completed")
+}

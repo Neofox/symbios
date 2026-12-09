@@ -138,7 +138,11 @@ func (r *Runtime) SetPaused(ctx context.Context, paused bool, reason string) err
 }
 
 // commit appends drafts to the event log for the current tick and returns the
-// committed events. Callers hold mu. In Wave 1B this becomes one transaction
+// committed events. Callers hold mu. Once the log has assigned seqs, it links
+// each status event to its command's outcome (effect events are linked by
+// correlationId only) and stamps each blocks_changed seq onto s as the
+// revision of the chunks it lists and of the block summary (ADR 0012). A
+// stamping error fails the commit. In Wave 1B this becomes one transaction
 // with the state change.
 func (r *Runtime) commit(ctx context.Context, s *world.State, drafts []world.EventDraft) ([]contracts.WorldEvent, error) {
 	if len(drafts) == 0 {
@@ -149,8 +153,13 @@ func (r *Runtime) commit(ctx context.Context, s *world.State, drafts []world.Eve
 		return nil, err
 	}
 	for _, e := range events {
-		if change := e.Payload.ActionStatusChangedEvent; change != nil {
-			s.Commands.RecordEvent(change.CommandID, e.Seq)
+		switch p := e.Payload; {
+		case p.ActionStatusChangedEvent != nil:
+			s.Commands.RecordEvent(p.ActionStatusChangedEvent.CommandID, e.Seq)
+		case p.BlocksChangedEvent != nil:
+			if err := s.StampBlocks(e.Seq, p.BlocksChangedEvent); err != nil {
+				return nil, fmt.Errorf("runtime: stamp event %d: %w", e.Seq, err)
+			}
 		}
 	}
 	return events, nil

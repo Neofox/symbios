@@ -323,3 +323,84 @@ func BenchmarkBlocksFullDownload(b *testing.B) {
 		b.ReportMetric(float64(len(data)), "gzip-B/op")
 	}
 }
+
+// TestBlocksEndpointServesSceneryState clears a tall pine and downloads the
+// world (E4, I14): the cleared prop carries cleared: true, no other prop gains
+// scenery state, and gathersLeft stays absent. The world fingerprint ignores
+// scenery, so it is unchanged; the summary revision is the clear's seq.
+func TestBlocksEndpointServesSceneryState(t *testing.T) {
+	data, err := runtime.LoadWorld("../../worlds/island", "../../assets/runtime")
+	if err != nil {
+		t.Fatal(err)
+	}
+	// ent_000001 stands at the centre of feet cell (247, 18, 282), within
+	// reach of scn_000003, the clearable prop nearest the spawn.
+	const pine = contracts.SceneryID("scn_000003")
+	data.Entities = slices.Clone(data.Entities)
+	if data.Entities[0].ID != "ent_000001" {
+		t.Fatalf("first seed entity %s", data.Entities[0].ID)
+	}
+	data.Entities[0].Transform.Position = contracts.Vec3{X: -4.25, Y: 1, Z: 13.25}
+	log := runtime.NewMemoryEventLog()
+	rt, err := runtime.New(runtime.Config{}, data, nil, log)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := rt.Start(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	srv := httptest.NewServer((&api.Server{Runtime: rt, Events: log}).Handler())
+	t.Cleanup(srv.Close)
+	start := download(t, srv.URL+blockPath)
+
+	cmd := contracts.ActionCommand{CommandID: "cmd_clearpine01", WorldID: "wld_island", CreatureID: "ent_000001",
+		Issuer: contracts.CommandIssuerTestScript, ExpiresAtTick: 10, IssuedAtUnixMillis: 1796637600000,
+		Action: contracts.ActionParams{ClearParams: &contracts.ClearParams{SceneryID: pine}}}
+	if o, err := rt.SubmitAction(t.Context(), cmd); err != nil || o.Status != contracts.ActionStatusAccepted {
+		t.Fatalf("clear: %+v %v", o, err)
+	}
+	for o, _ := rt.Outcome(cmd.CommandID); o.Status != contracts.ActionStatusCompleted; o, _ = rt.Outcome(cmd.CommandID) {
+		if o.Status != contracts.ActionStatusAccepted && o.Status != contracts.ActionStatusRunning || rt.Snapshot().Tick > 200 {
+			t.Fatalf("clear: %+v", o)
+		}
+		tick(t, rt, 1)
+	}
+	all, _, err := log.After(t.Context(), "wld_island", 0, 1000)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var clearSeq contracts.EventSeq
+	for _, e := range all {
+		if b := e.Payload.BlocksChangedEvent; b != nil {
+			if clearSeq != 0 || b.Cause != contracts.BlockChangeCauseClear || len(b.Chunks) != 0 {
+				t.Fatalf("unexpected blocks_changed %+v", b)
+			}
+			clearSeq = e.Seq
+		}
+	}
+
+	w := download(t, srv.URL+blockPath)
+	if len(w.Props) != len(start.Props) {
+		t.Fatalf("%d props after the clear, %d before", len(w.Props), len(start.Props))
+	}
+	for i, p := range w.Props {
+		if p.GathersLeft != nil {
+			t.Fatalf("prop %s carries gathersLeft %d before any gather", p.ID, *p.GathersLeft)
+		}
+		if cleared := p.Cleared != nil; cleared != (p.ID == pine) || cleared && !*p.Cleared {
+			t.Fatalf("prop %s cleared %v", p.ID, p.Cleared)
+		}
+		if p.ID != pine && !reflect.DeepEqual(p, start.Props[i]) {
+			t.Fatalf("prop %s changed: %+v", p.ID, p)
+		}
+	}
+	snap := rt.Snapshot()
+	if clearSeq == 0 || w.Fingerprint != start.Fingerprint || snap.Blocks != (contracts.BlockSummary{Revision: contracts.EventCursor(clearSeq), Fingerprint: start.Fingerprint}) {
+		t.Fatalf("clear seq %d; fingerprint %s, was %s; snapshot blocks %+v", clearSeq, w.Fingerprint, start.Fingerprint, snap.Blocks)
+	}
+	for _, ch := range w.Chunks {
+		if ch.Revision != 0 {
+			t.Fatalf("a clear stamped chunk %d with %d", ch.I, ch.Revision)
+		}
+	}
+}

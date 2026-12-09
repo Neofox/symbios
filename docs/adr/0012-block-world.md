@@ -135,7 +135,17 @@ Decided by plan 4 (2026-12-09). Every committed dig, build, clear or gather, and
 - `scenery` gives the state after the edit of each prop the edit touched, by its persistent `scn_NNNNNN` id. A gather changes no chunk, so only the summary revision moves.
 - `water.bodies` replace the bodies with those ids or add new ones, with their fall lists; `water.removed` ids are dropped after. Both stay empty until water flows (plan 5).
 
-Static props carry persistent scenery ids, numbered in export order and never reused. The world fingerprint still covers only chunks and water; `/blocks` serves each prop's `cleared` and `gathersLeft`, and the summary revision catches scenery drift.
+Static props carry persistent scenery ids, numbered in export order and never reused.
+
+**Ruling: revisions, scenery and the fingerprint** (plan 4, E2, E4, I14).
+
+- **Revisions.** A chunk's revision and the summary revision are seqs of committed `blocks_changed` events, so `chunks[]` carries no revision. Once the event log assigns the seq, the runtime stamps it onto the state it installs. A chunk keeps the seq of the last event that changed one of its cells. The summary takes the seq of every `blocks_changed`, including a clear or gather that changes no chunk. A seq that does not move the summary forward fails the commit.
+- **Scenery.** Scenery state rides `blocks_changed` and the `/blocks` props.
+  - Each event carries the touched props' `cleared` and `gathersLeft`, always both.
+  - `/blocks` gives a prop `cleared` only when it is true, and `gathersLeft` only after the prop's first gather. A fresh download therefore lists the same props as the export.
+- **Fingerprint.** The world fingerprint excludes scenery: it still covers only chunks and water.
+  - **Cost:** a viewer that applied a scenery change wrongly, at the right revision, is not detected. Only a missed event is caught, because the summary revision moves past the viewer's.
+  - A reload restores the true state.
 
 ### Change policy
 
