@@ -3,6 +3,7 @@ module symbios
 go 1.27.4
 
 require (
+	github.com/coder/websocket v1.8.16
 	github.com/jackc/pgx/v5 v5.13.0
 	github.com/santhosh-tekuri/jsonschema/v6 v6.0.3
 )

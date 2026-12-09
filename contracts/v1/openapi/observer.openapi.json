@@ -175,7 +175,6 @@
       }
     },
     "/v1/worlds/{worldId}/stream": {
-      "x-symbios-planned": "wave-1d",
       "get": {
         "operationId": "stream",
         "summary": "WebSocket live stream (Wave 1D)",

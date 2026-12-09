@@ -1,6 +1,8 @@
 // Package api serves the observer HTTP surface of the runtime: health,
-// readiness, snapshots, durable event backfill and the admin budget view.
-// Every body it writes is an encoded contract (validated before it leaves).
+// readiness, snapshots, durable event backfill, the WebSocket world stream
+// and the admin budget view. Every body and stream message it writes is an
+// encoded contract (validated before it leaves). Failed WebSocket handshakes
+// are answered by coder/websocket in plain text.
 //
 // Ownership: Wave 1D (observer protocol, WebSocket stream). Wave 0A provides
 // the read-only endpoints and the security baseline.
@@ -38,6 +40,9 @@ type Server struct {
 	Budget     *budget.Ledger // nil disables /v1/admin/budget
 	AdminToken string         // empty disables every admin endpoint
 	Logger     *slog.Logger
+	// StreamHeartbeat is the stream's heartbeat interval; zero means 2 s.
+	// It must stay within hello's 100 ms to 60 s.
+	StreamHeartbeat time.Duration
 }
 
 // Handler returns the routed handler with the baseline middleware applied.
@@ -48,6 +53,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /v1/worlds/{worldId}/snapshot", s.snapshot)
 	mux.HandleFunc("GET /v1/worlds/{worldId}/blocks", s.blockWorld)
 	mux.HandleFunc("GET /v1/worlds/{worldId}/events", s.events)
+	mux.HandleFunc("GET /v1/worlds/{worldId}/stream", s.stream)
 	mux.HandleFunc("GET /v1/admin/budget", s.admin(s.budgetStatus))
 	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
 		s.fail(w, http.StatusNotFound, contracts.ErrorCodeNotFound, "no such endpoint")
@@ -277,8 +283,9 @@ func (s *Server) fail(w http.ResponseWriter, status int, code contracts.ErrorCod
 	_, _ = w.Write(body)
 }
 
-// NewHTTPServer applies conservative timeouts. WriteTimeout is left to
-// per-route deadlines once the WebSocket stream lands (Wave 1D).
+// NewHTTPServer applies conservative timeouts. They bound HTTP requests and
+// stream handshakes only: hijacking a connection for the WebSocket stream
+// clears its deadlines.
 func NewHTTPServer(addr string, h http.Handler) *http.Server {
 	return &http.Server{
 		Addr:              addr,

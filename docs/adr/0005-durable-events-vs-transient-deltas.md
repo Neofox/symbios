@@ -1,14 +1,14 @@
 # ADR 0005: Durable events vs transient deltas
 
-**Status:** Accepted (Wave 0A). The WebSocket transport lands in Wave 1D. **Source:** docs/architecture.md §3 and §6.
+**Status:** Accepted (Wave 0A). The Go WebSocket transport landed on 2026-12-09 (block world Plan 3, Task 7b.1). **Source:** docs/architecture.md §3 and §6.
 
 **Code and tests:**
 
 - `packages/contracts/src/stream.ts` (the reference consumer, `StreamTracker`);
 - `contracts/v1/{stream-message,client-message,entity-delta,world-event,world-snapshot,event-page}.schema.json`;
 - the stream fixtures in `contracts/v1/fixtures/streams/`;
-- `internal/runtime` (epoch and revision bookkeeping, event log);
-- `internal/api` (`/snapshot`, `/events`).
+- `internal/runtime` (epoch and revision bookkeeping, event log, stream publication in `stream.go`);
+- `internal/api` (`/snapshot`, `/events`, the WebSocket `/stream` in `stream.go`).
 
 ## Context
 
@@ -68,10 +68,16 @@ The Go test `tests/contracts/invariants_test.go` checks that producer-side fixtu
 - One cursor for both streams: this is the conflation the architecture forbids.
 - Durable poses: needless write amplification. Checkpoints every ~1 s cover restart.
 
-## Open
+## Decided 2026-12-09 (stream server)
 
-- WebSocket library for 1D: proposed `github.com/coder/websocket`, not yet added.
-- Delta coalescing rate and the heartbeat interval: to be benchmarked in 1D against the renderer's interpolation buffer.
+These were the open items. The Go server in `internal/api/stream.go` implements them.
+
+- **Library:** `github.com/coder/websocket`. Its same-origin check stays on: a browser `Origin` must name the request's `Host`. A development proxy must present a same-origin upgrade; the server is not widened.
+- **Delta rate:** one delta per revision, with no coalescing. Every tick (10 Hz at `stepMillis` 100) and every out-of-tick visible change, such as pause, resume or an admitted command, publishes its committed events and then its delta. The runtime publishes under the tick's lock. The connection goroutines encode and write.
+- **Heartbeat:** every 2,000 ms. It reports the position of the last snapshot or delta that connection wrote, so it never reports a revision the client was not sent.
+- **Slow consumers:** each connection has a queue of 256 messages. The runtime never waits for a connection. A full queue drops it, and the server closes it with 1008 (policy violation). When the close frame cannot be delivered, the client sees an abnormal closure (1006).
+- **Resume:** reconnects are always answered with `hello { resume: "snapshot" }` and a snapshot (rule 5 allows it). The server keeps no delta replay window. It accepts `?epoch=&revision=` but does not need them.
+- **Client messages:** `resync` queues a fresh snapshot behind the messages already queued. Any other message gets a non-fatal `invalid_contract` error and is otherwise ignored.
 
 ## Decided 2026-12-07 (Wave 0 review)
 
