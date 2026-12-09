@@ -8,7 +8,6 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"strings"
-	"sync"
 	"syscall"
 	"testing"
 	"time"
@@ -20,7 +19,20 @@ import (
 	"symbios/internal/runtime"
 )
 
-// streamServer serves a fresh island with the given heartbeat interval.
+// smallSendBuffers gives accepted connections a 4 KiB send buffer, so a
+// client that pauses reading blocks the server's writer quickly.
+type smallSendBuffers struct{ net.Listener }
+
+func (l smallSendBuffers) Accept() (net.Conn, error) {
+	c, err := l.Listener.Accept()
+	if tc, ok := c.(*net.TCPConn); ok {
+		_ = tc.SetWriteBuffer(4096)
+	}
+	return c, err
+}
+
+// streamServer serves a fresh island with the given heartbeat interval over
+// small send buffers.
 func streamServer(t *testing.T, heartbeat time.Duration) (*httptest.Server, *runtime.Runtime) {
 	t.Helper()
 	data, err := runtime.LoadWorld("../../worlds/island", "../../assets/runtime")
@@ -35,7 +47,9 @@ func streamServer(t *testing.T, heartbeat time.Duration) (*httptest.Server, *run
 	if err := rt.Start(t.Context()); err != nil {
 		t.Fatal(err)
 	}
-	srv := httptest.NewServer((&api.Server{Runtime: rt, Events: log, StreamHeartbeat: heartbeat}).Handler())
+	srv := httptest.NewUnstartedServer((&api.Server{Runtime: rt, Events: log, StreamHeartbeat: heartbeat}).Handler())
+	srv.Listener = smallSendBuffers{srv.Listener}
+	srv.Start()
 	t.Cleanup(srv.Close)
 	return srv, rt
 }
@@ -217,28 +231,19 @@ func TestStreamSendsCommittedEventsInOrderBeforeTheirDelta(t *testing.T) {
 }
 
 func TestStreamHeartbeatsNeverOutrunTheLastDelta(t *testing.T) {
-	srv, rt := streamServer(t, 100*time.Millisecond)
-	c := dialStream(t, srv.URL, "")
+	const interval = 100 * time.Millisecond
+	srv, rt := streamServer(t, interval)
+	c := dialWith(t, srv.URL, "", smallWindow())
 	if h := next(t, c).HelloMessage; h == nil || h.HeartbeatIntervalMillis != 100 {
 		t.Fatal("hello does not advertise the heartbeat interval")
 	}
 	snap := next(t, c).SnapshotMessage.Snapshot
 	revision, tickAt, cursor := snap.Revision, snap.Tick, snap.EventCursor
 
-	stop := make(chan struct{})
-	var wg sync.WaitGroup
-	wg.Go(func() {
-		for {
-			select {
-			case <-stop:
-				return
-			case <-time.After(time.Millisecond):
-				_ = rt.Tick(context.Background())
-			}
-		}
-	})
-	beats := 0
-	for beats < 5 {
+	// read consumes one message; a heartbeat must report exactly the last
+	// delta (or snapshot) read before it.
+	read := func() *contracts.HeartbeatMessage {
+		t.Helper()
 		m := next(t, c)
 		switch {
 		case m.DeltaMessage != nil:
@@ -247,32 +252,47 @@ func TestStreamHeartbeatsNeverOutrunTheLastDelta(t *testing.T) {
 			cursor = contracts.EventCursor(m.EventMessage.Event.Seq)
 		case m.HeartbeatMessage != nil:
 			hb := m.HeartbeatMessage
-			if hb.Epoch != rt.Epoch() || hb.Revision > revision || hb.Revision != revision || hb.Tick != tickAt || hb.EventCursor != cursor || hb.Blocks != snap.Blocks {
+			if hb.Epoch != rt.Epoch() || hb.Revision != revision || hb.Tick != tickAt || hb.EventCursor != cursor || hb.Blocks != snap.Blocks {
 				t.Fatalf("heartbeat %+v after delta r%d t%d, cursor %d", *hb, revision, tickAt, cursor)
 			}
-			beats++
+			return hb
 		default:
 			t.Fatalf("unexpected %s", m.Type())
 		}
+		return nil
 	}
-	close(stop)
-	wg.Wait()
 
-	// Idle: the next heartbeat reports the runtime's own cursors and the block
-	// fingerprint /blocks serves.
-	want := rt.Snapshot()
-	for {
-		m := next(t, c)
-		if hb := m.HeartbeatMessage; hb != nil {
-			if hb.Revision != want.Revision || hb.Tick != want.Tick || hb.EventCursor != want.EventCursor || hb.Blocks != want.Blocks {
-				t.Fatalf("idle heartbeat %+v, runtime %+v", *hb, want)
+	// Each round queues 200 deltas (under the 256-frame queue) while the
+	// client does not read, so the writer blocks on full buffers with deltas
+	// still queued when heartbeats fall due. Catching up must then show a
+	// heartbeat between deltas, behind the runtime's revision.
+	behind := 0
+	for range 5 {
+		tick(t, rt, 200)
+		time.Sleep(3 * interval)
+		for want := rt.Snapshot().Revision; revision < want; {
+			if hb := read(); hb != nil && hb.Revision < want {
+				behind++
 			}
-			blocks := download(t, srv.URL+"/v1/worlds/wld_island/blocks?chunks=0")
-			if hb.Blocks.Fingerprint != blocks.Fingerprint {
-				t.Fatalf("heartbeat fingerprint %s, /blocks %s", hb.Blocks.Fingerprint, blocks.Fingerprint)
-			}
-			return
 		}
+	}
+	if behind == 0 {
+		t.Fatal("no heartbeat arrived while deltas were queued; the test did not exercise the rule")
+	}
+
+	// Idle and caught up: the next heartbeat reports the runtime's own
+	// cursors and the block fingerprint /blocks serves.
+	want := rt.Snapshot()
+	hb := read()
+	for hb == nil {
+		hb = read()
+	}
+	if hb.Revision != want.Revision || hb.Tick != want.Tick || hb.EventCursor != want.EventCursor || hb.Blocks != want.Blocks {
+		t.Fatalf("idle heartbeat %+v, runtime %+v", *hb, want)
+	}
+	blocks := download(t, srv.URL+"/v1/worlds/wld_island/blocks?chunks=0")
+	if hb.Blocks.Fingerprint != blocks.Fingerprint {
+		t.Fatalf("heartbeat fingerprint %s, /blocks %s", hb.Blocks.Fingerprint, blocks.Fingerprint)
 	}
 }
 
