@@ -14,6 +14,8 @@ import (
 // commands in file order, each submitted once the previous one is terminal and
 // restamped to that tick (observedTick moves to it, expiresAtTick by as much).
 // A command that does not complete stops its creature's remaining commands.
+// Every command needs its own commandId: the runtime answers a repeated ID
+// with the first command's outcome, so a repeat would never run.
 func loadCommands(path string) ([]contracts.ActionCommand, error) {
 	if path == "" {
 		return nil, nil
@@ -30,6 +32,7 @@ func loadCommands(path string) ([]contracts.ActionCommand, error) {
 		return nil, fmt.Errorf("runtime: %s: expected a JSON array of action commands", path)
 	}
 	commands := make([]contracts.ActionCommand, len(items))
+	first := make(map[contracts.CommandID]int, len(items))
 	for i, item := range items {
 		cmd, err := contracts.Decode[contracts.ActionCommand](item)
 		if err != nil {
@@ -42,6 +45,10 @@ func loadCommands(path string) ([]contracts.ActionCommand, error) {
 		if cmd.ExpiresAtTick < cmd.ObservedTick {
 			return nil, fmt.Errorf("runtime: %s[%d]: expiresAtTick is before observedTick", path, i)
 		}
+		if j, ok := first[cmd.CommandID]; ok {
+			return nil, fmt.Errorf("runtime: %s[%d]: commandId %s is already used at [%d]", path, i, cmd.CommandID, j)
+		}
+		first[cmd.CommandID] = i
 		commands[i] = cmd
 	}
 	return commands, nil
