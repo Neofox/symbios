@@ -202,6 +202,77 @@ describe("PublicationFeed (fix round 1: a rejected edit requests one reload)", (
     expect(t.drawn.at(-1)).toMatchObject({ kind: "baseline", store: r2 });
   });
 
+  it("a later baseline or reload the feed did not request restores the reload allowance", () => {
+    // Quiet world: the requested reload is drawn, no edit follows, then a new epoch's baseline.
+    {
+      const a = store();
+      const failing = new Set<BlockStore>();
+      const t = feed({ failDraw: (p) => failing.has(p.store) });
+      t.feed.receive(pub("baseline", a, undefined));
+      const e1 = pub("edit", store(), a);
+      failing.add(e1.store);
+      t.feed.receive(e1);
+      const r = store();
+      t.feed.receive(pub("reload", r, e1.store)); // the reload the feed asked for
+      expect(t.reloads).toBe(1);
+      const b = store();
+      t.feed.receive(pub("baseline", b, r)); // unrequested: a new epoch
+      expect(t.drawn.at(-1)!.store).toBe(b);
+      const e2 = pub("edit", store(), b);
+      failing.add(e2.store);
+      t.feed.receive(e2);
+      expect(t.reloads).toBe(2);
+    }
+    // Holding: the first edit after the requested reload fails too (no second reload), then an
+    // unrequested reload (a reconnect after the sync gave up) is drawn whole and lifts the hold.
+    {
+      const a = store();
+      const failing = new Set<BlockStore>();
+      const t = feed({ failDraw: (p) => failing.has(p.store) });
+      t.feed.receive(pub("baseline", a, undefined));
+      const e1 = pub("edit", store(), a);
+      failing.add(e1.store);
+      t.feed.receive(e1);
+      const r = store();
+      t.feed.receive(pub("reload", r, e1.store));
+      const e2 = pub("edit", store(), r);
+      failing.add(e2.store);
+      t.feed.receive(e2);
+      t.feed.receive(pub("edit", store(), e2.store));
+      expect(t.reloads).toBe(1); // a second failure right after the requested reload: none
+      const c = store();
+      t.feed.receive(pub("reload", c, e2.store));
+      expect(t.drawn.at(-1)).toMatchObject({ kind: "baseline", store: c });
+      const e3 = pub("edit", store(), c);
+      failing.add(e3.store);
+      t.feed.receive(e3);
+      expect(t.reloads).toBe(2);
+      expect(t.rejections).toHaveLength(3);
+    }
+    // The requested reload is itself refused: it still answered the request, so a later
+    // unrequested baseline drawn cleanly restores the allowance.
+    {
+      const a = store();
+      const failing = new Set<BlockStore>();
+      const t = feed({ failDraw: (p) => failing.has(p.store) });
+      t.feed.receive(pub("baseline", a, undefined));
+      const e1 = pub("edit", store(), a);
+      failing.add(e1.store);
+      t.feed.receive(e1);
+      const r = pub("reload", store(), e1.store);
+      failing.add(r.store);
+      t.feed.receive(r);
+      t.feed.receive(pub("edit", store(), r.store));
+      expect(t.reloads).toBe(1);
+      const b = store();
+      t.feed.receive(pub("baseline", b, r.store));
+      const e2 = pub("edit", store(), b);
+      failing.add(e2.store);
+      t.feed.receive(e2);
+      expect(t.reloads).toBe(2);
+    }
+  });
+
   it("an edit drawn after the recovery allows one reload for the next rejection", () => {
     const a = store();
     const failing = new Set<BlockStore>();

@@ -66,8 +66,10 @@ function asBaseline(pub: BlockPublication): BlockPublication {
  * reload.
  *
  * - A rejected edit, or the first edit ignored after a rejection, asks the sync for one reload.
- *   No more is asked until an edit is drawn again, so a scene that cannot draw edits, or the
- *   reload, holds with its error shown instead of reloading after every edit.
+ *   No more is asked until an edit is drawn again, or a baseline or reload the feed did not ask
+ *   for is drawn: the next baseline or reload is taken as the answer to the request and does not
+ *   restore it. So a scene that cannot draw edits, or the reload, holds with its error shown
+ *   instead of reloading after every edit.
  * - A world whose assets do not fit (`check` throws) is never reloaded: every reload would fail
  *   the same way. The scene holds until another baseline or reload is drawn.
  * - After a rejection, a reload is drawn whole, as a baseline, because its diff is against the
@@ -79,8 +81,10 @@ export class PublicationFeed {
   readonly #target: PublicationTarget;
   /** The scene refused a publication and has drawn none since; "assets" never reloads. */
   #refused: "assets" | "draw" | undefined;
-  /** A reload was asked for, and no edit has been drawn since. */
+  /** A reload was asked for, and no edit (nor an unrequested baseline or reload) was drawn since. */
   #reloaded = false;
+  /** The reload asked for has not answered: the next baseline or reload is taken as its answer. */
+  #awaiting = false;
 
   constructor(target: PublicationTarget) {
     this.#target = target;
@@ -97,7 +101,11 @@ export class PublicationFeed {
       return;
     }
     const drawn = pub.kind === "reload" && this.#refused !== undefined ? asBaseline(pub) : pub;
-    if (drawn.kind !== "edit") {
+    const fresh = drawn.kind !== "edit";
+    // A baseline or reload answers the outstanding request, if any, whether it is drawn or not.
+    const requested = fresh && this.#awaiting;
+    if (fresh) {
+      this.#awaiting = false;
       try {
         this.#target.check(drawn);
       } catch (e) {
@@ -114,7 +122,8 @@ export class PublicationFeed {
     }
     this.#gate.accepted(drawn);
     this.#refused = undefined;
-    if (drawn.kind === "edit") this.#reloaded = false;
+    // An edit drawn, or a world the feed did not ask for drawn cleanly, allows the next reload.
+    if (!requested) this.#reloaded = false;
   }
 
   #refuse(why: "assets" | "draw", error: unknown): void {
@@ -126,6 +135,7 @@ export class PublicationFeed {
   #reload(): void {
     if (this.#reloaded) return;
     this.#reloaded = true;
+    this.#awaiting = true;
     this.#target.reload();
   }
 }
