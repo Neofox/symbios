@@ -294,11 +294,12 @@ func sceneryChanged(cause contracts.BlockChangeCause, changes ...contracts.Scene
 		Scenery: changes, Water: contracts.WaterChange{Bodies: []contracts.WaterBody{}, Removed: []contracts.WaterBodyID{}}}
 }
 
-// emitBlocksChanged emits one blocks_changed draft caused by cmd. It names no
-// subject: it changes blocks and scenery, not entities.
+// emitBlocksChanged emits one blocks_changed draft caused by cmd. Like every
+// command draft it names the acting creature as actor and subject (spec §5),
+// so a creature's edits select by subject.
 func emitBlocksChanged(out *StepOutput, cmd contracts.ActionCommand, e contracts.BlocksChangedEvent) {
 	correlation := contracts.CorrelationID(cmd.CommandID)
-	out.Emit(EventDraft{ActorID: &cmd.CreatureID, SubjectIDs: []contracts.EntityID{}, CorrelationID: &correlation,
+	out.Emit(EventDraft{ActorID: &cmd.CreatureID, SubjectIDs: []contracts.EntityID{cmd.CreatureID}, CorrelationID: &correlation,
 		Payload: contracts.WorldEventPayload{BlocksChangedEvent: &e}})
 }
 

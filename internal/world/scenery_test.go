@@ -160,6 +160,11 @@ func requireEffects(t *testing.T, s *State, out StepOutput, c contracts.ActionCo
 		if d.CorrelationID == nil || string(*d.CorrelationID) != string(c.CommandID) || d.ActorID == nil || *d.ActorID != c.CreatureID {
 			t.Fatalf("draft %+v: want correlation %s and actor %s", d, c.CommandID, c.CreatureID)
 		}
+		// Every draft names the acting creature as its subject, as status
+		// and inventory drafts do, so a creature's edits select by subject.
+		if !slices.Equal(d.SubjectIDs, []contracts.EntityID{c.CreatureID}) {
+			t.Fatalf("draft %+v: subjects %v, want [%s]", d.Payload, d.SubjectIDs, c.CreatureID)
+		}
 		wireDraft(t, s, d)
 	}
 }
