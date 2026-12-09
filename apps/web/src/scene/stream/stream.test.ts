@@ -174,4 +174,20 @@ describe("fixture streams through StreamDriver", () => {
     expect(driver.info.resyncCount).toBe(0);
     expect(driver.decisions.filter((d) => d.type === "hello").map((d) => d.action)).toEqual(["apply", "apply"]);
   });
+
+  it("tells its connection listeners, once, when a silent connection goes stale", () => {
+    const msgs = streamFixtures["island-walk"]!;
+    const driver = new StreamDriver(new ReplayTransport(msgs));
+    const seen: { phase: string; detail: string }[] = [];
+    driver.addListener({ connection: (info) => seen.push({ phase: info.phase, detail: info.detail }) });
+    driver.receive(msgs[0]!, 0); // hello: heartbeat every 2000 ms
+    driver.receive(msgs[1]!, 0); // snapshot: live
+    seen.length = 0;
+    driver.tick(5000); // 2.5 heartbeats, not more
+    expect(seen).toEqual([]);
+    driver.tick(5001);
+    driver.tick(6000);
+    expect(driver.info.phase).toBe("stale");
+    expect(seen).toEqual([{ phase: "stale", detail: "no message for 5000 ms" }]);
+  });
 });

@@ -77,6 +77,7 @@ export interface StreamListener {
    * `eventCursor` is the message's: the last event the summary reflects.
    */
   blockSummary?(epoch: Epoch, eventCursor: number, blocks: BlockSummary, wallMillis: number): void;
+  /** After every received message and backfill, and when `tick` finds the connection stale. */
   connection?(info: ConnectionInfo): void;
 }
 
@@ -188,12 +189,14 @@ export class StreamDriver {
     return action;
   }
 
-  /** Call every frame (or timer) to detect a silent connection. */
+  /** Call every frame (or timer) to detect a silent connection. Listeners hear of the change. */
   tick(wallMillis: number): void {
     const p = this.#info.phase;
     if (p !== "live") return;
     const threshold = this.#heartbeatMillis * 2.5;
-    if (wallMillis - this.#info.lastMessageWallMillis > threshold) this.#setPhase("stale", `no message for ${Math.round(threshold)} ms`);
+    if (wallMillis - this.#info.lastMessageWallMillis <= threshold) return;
+    this.#setPhase("stale", `no message for ${Math.round(threshold)} ms`);
+    for (const l of [...this.#listeners]) l.connection?.(this.#info);
   }
 
   /** Transport closed. Transient state stays drawn but frozen until reconnect. */

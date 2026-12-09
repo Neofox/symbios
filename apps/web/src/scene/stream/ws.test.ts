@@ -45,13 +45,14 @@ class FakeSocket implements WebSocketLike {
   }
 }
 
-function setup(opts: { params?: () => Record<string, string> } = {}) {
+function setup(opts: { params?: () => Record<string, string>; maxQueued?: number } = {}) {
   FakeSocket.all = [];
   const timers: { run: () => void; millis: number; cancelled: boolean }[] = [];
   const backfills: number[] = [];
   const transport = new WsTransport({
     url: "ws://127.0.0.1:5173/v1/worlds/wld_island/stream",
     resumeParams: opts.params ?? (() => ({})),
+    ...(opts.maxQueued !== undefined ? { maxQueued: opts.maxQueued } : {}),
     source: {
       async backfill(_w, after) {
         backfills.push(after);
@@ -191,6 +192,95 @@ describe("WsTransport", () => {
     expect(FakeSocket.all).toHaveLength(1);
   });
 
+  describe("a page that does not pump (a hidden tab draws no animation frames)", () => {
+    it("holds at most maxQueued frames: past that it drops them, closes the socket and reconnects at the next pump", () => {
+      const t = setup({ maxQueued: 10, params: () => ({ epoch: "ep_x", revision: "100" }) });
+      const closed: string[] = [];
+      t.transport.onClosed((d) => closed.push(d));
+      t.transport.start();
+      const first = t.sock();
+      first.open();
+      first.receive(hello);
+      first.receive(snapshot);
+      for (let k = 0; k < 50; k++) first.receive(delta);
+      expect(first.closeCalls).toBe(1);
+      expect(closed).toEqual(["page not drawing: more than 10 frames queued"]);
+      expect(t.live()).toHaveLength(0); // nobody would read a new socket either
+      expect(t.transport.status.state).toBe("paused");
+      expect(FakeSocket.all).toHaveLength(1);
+      // The page draws again: nothing piled up, and a new socket resumes at once.
+      expect(t.transport.pump(0)).toEqual([]);
+      expect(FakeSocket.all).toHaveLength(2);
+      expect(t.sock().url).toBe("ws://127.0.0.1:5173/v1/worlds/wld_island/stream?epoch=ep_x&revision=100");
+      expect(t.transport.status.state).toBe("connecting");
+      t.sock().open();
+      t.sock().receive(hello);
+      t.sock().receive(snapshot);
+      expect(t.transport.pump(0).map((m) => m.type)).toEqual(["hello", "snapshot"]);
+      expect(FakeSocket.all).toHaveLength(2);
+    });
+
+    it("by default holds about a minute of 10 Hz ticks, however long the page stays hidden", () => {
+      const t = setup();
+      t.transport.start();
+      const first = t.sock();
+      first.open();
+      first.receive(hello);
+      first.receive(snapshot);
+      for (let k = 0; k < 5000; k++) first.receive(delta); // over 8 minutes of deltas
+      expect(first.closeCalls).toBe(1);
+      expect(t.transport.pump(0)).toEqual([]);
+      expect(FakeSocket.all).toHaveLength(2);
+    });
+
+    it("still delivers a fatal error that arrives with the queue full, and stops for good", () => {
+      const t = setup({ maxQueued: 3 });
+      t.transport.start();
+      t.sock().open();
+      t.sock().receive(hello);
+      t.sock().receive(snapshot);
+      t.sock().receive(delta);
+      t.sock().receive({ type: "error", fatal: true, error: { code: "incompatible_version", message: "server speaks 3.0.0" } });
+      expect(t.transport.pump(0).map((m) => m.type)).toEqual(["hello", "snapshot", "delta", "error"]);
+      expect(t.transport.status.state).toBe("stopped");
+      t.transport.pump(0);
+      expect(FakeSocket.all).toHaveLength(1);
+    });
+
+    it("never reconnects at a pump after stop", () => {
+      const t = setup({ maxQueued: 2 });
+      t.transport.start();
+      t.sock().open();
+      for (let k = 0; k < 5; k++) t.sock().receive(delta);
+      expect(t.transport.status.state).toBe("paused");
+      t.transport.stop();
+      expect(t.transport.pump(0)).toEqual([]);
+      expect(FakeSocket.all).toHaveLength(1);
+      expect(t.transport.status.state).toBe("stopped");
+    });
+  });
+
+  it("reconnect replaces the current socket through the backoff, and leaves a scheduled attempt alone", () => {
+    const t = setup();
+    const closed: string[] = [];
+    t.transport.onClosed((d) => closed.push(d));
+    t.transport.start();
+    const first = t.sock();
+    first.open();
+    first.receive(hello);
+    t.transport.reconnect("no message for 5000 ms");
+    expect(first.closeCalls).toBe(1);
+    expect(closed).toEqual(["no message for 5000 ms"]);
+    expect(t.live().map((x) => x.millis)).toEqual([500]);
+    // No socket between attempts: the scheduled attempt stands, and no second socket is opened.
+    t.transport.reconnect("no message for 5000 ms");
+    expect(closed).toHaveLength(1);
+    expect(t.live()).toHaveLength(1);
+    t.runTimer();
+    expect(FakeSocket.all).toHaveLength(2);
+    expect(t.live()).toHaveLength(0);
+  });
+
   it("a non-fatal error frame is delivered and the stream continues", () => {
     const t = setup();
     t.transport.start();
@@ -202,12 +292,15 @@ describe("WsTransport", () => {
 });
 
 describe("liveSession", () => {
-  function session() {
+  /** `history`: the runtime's durable events, served by backfill. */
+  function session(history: readonly WorldEvent[] = []) {
     FakeSocket.all = [];
     const downloads: (BlocksExpectation | undefined)[] = [];
+    const backfills: number[] = [];
     const client = {
-      async backfill() {
-        return [] as WorldEvent[];
+      async backfill(_w: string, after: number) {
+        backfills.push(after);
+        return history.filter((e) => e.seq > after);
       },
       blocks(_w: string, expect?: BlocksExpectation) {
         downloads.push(expect);
@@ -227,11 +320,101 @@ describe("liveSession", () => {
       },
       syncSchedule: () => () => {},
     });
-    const deliver = () => {
-      for (const m of s.transport.pump(0)) s.driver.receive(m, 0);
+    /** One animation frame at `wall`, as dev/main.ts and the scene run it. */
+    const deliver = (wall = 0) => {
+      for (const m of s.transport.pump(wall)) s.driver.receive(m, wall);
+      s.driver.tick(wall);
     };
-    return { ...s, downloads, timers, deliver };
+    return { ...s, downloads, backfills, timers, deliver };
   }
+
+  const snap = (snapshot as Extract<StreamMessage, { type: "snapshot" }>).snapshot;
+  const event = (seq: number): WorldEvent => ({
+    seq,
+    worldId: WORLD,
+    tick: snap.tick,
+    simMillis: snap.simMillis,
+    wallUnixMillis: 0,
+    subjectIds: [],
+    payload: { type: "simulation_state_changed", state: "running", reason: `event ${seq}` },
+  });
+
+  it("a silent socket: the driver goes stale, and the socket is closed and replaced through the backoff", async () => {
+    const s = session();
+    s.transport.start();
+    const a = FakeSocket.all.at(-1)!;
+    a.open();
+    a.receive(hello);
+    a.receive(snapshot);
+    s.deliver(0);
+    expect(s.driver.info.phase).toBe("live");
+    s.deliver(5000); // 2.5 heartbeats of silence: not yet
+    expect(a.closeCalls).toBe(0);
+    s.deliver(5001); // a half-open socket: no close ever arrives
+    expect(s.driver.info.phase).toBe("disconnected");
+    expect(a.closeCalls).toBe(1);
+    expect(s.timers).toHaveLength(1);
+    s.timers.at(-1)!();
+    const b = FakeSocket.all.at(-1)!;
+    expect(b).not.toBe(a);
+    expect(b.url).toContain(`epoch=${s.driver.info.epoch}&revision=${s.driver.info.revision}`);
+    a.receive(delta); // the replaced socket is ignored
+    b.open();
+    b.receive(hello);
+    b.receive(snapshot);
+    s.deliver(5600);
+    await flush();
+    expect(s.driver.info.phase).toBe("live");
+    expect(FakeSocket.all).toHaveLength(2);
+  });
+
+  it("a driver that goes stale while a reconnect is already scheduled opens no second socket", () => {
+    const s = session();
+    s.transport.start();
+    const a = FakeSocket.all.at(-1)!;
+    a.open();
+    a.receive(hello);
+    a.receive(snapshot);
+    s.deliver(0);
+    a.receive(delta); // queued before the close
+    a.drop(1006);
+    s.deliver(0); // the queued delta sets the driver back to live
+    expect(s.driver.info.phase).toBe("live");
+    expect(s.timers).toHaveLength(1);
+    s.deliver(6000); // stale, but no socket to replace: the scheduled attempt stands
+    expect(s.timers).toHaveLength(1);
+    expect(FakeSocket.all).toHaveLength(1);
+    s.timers[0]!();
+    expect(FakeSocket.all).toHaveLength(2);
+  });
+
+  it("a page hidden for longer than the queue holds resumes from a fresh snapshot, its missed events backfilled", async () => {
+    const missed = [42, 43, 44, 45, 46, 47].map(event);
+    const s = session(missed);
+    s.transport.start();
+    const a = FakeSocket.all.at(-1)!;
+    a.open();
+    a.receive(hello);
+    a.receive(snapshot); // revision 100, events through 41
+    s.deliver(0);
+    // Hidden: no animation frame runs, frames keep arriving.
+    for (const e of missed) a.receive({ type: "event", event: e });
+    for (let k = 0; k < 1000; k++) a.receive(delta);
+    expect(a.closeCalls).toBe(1);
+    expect(s.driver.info.phase).toBe("disconnected");
+    // Visible again: the first frame reconnects with the cursor the driver holds.
+    s.deliver(120_000);
+    const b = FakeSocket.all.at(-1)!;
+    expect(b).not.toBe(a);
+    expect(b.url).toContain(`epoch=${snap.epoch}&revision=100`);
+    b.open();
+    b.receive(hello);
+    b.receive({ type: "snapshot", snapshot: { ...snap, revision: 1300, eventCursor: 47 } });
+    s.deliver(120_016);
+    await flush();
+    expect(s.backfills).toEqual([41]);
+    expect(s.driver.info).toMatchObject({ phase: "live", revision: 1300, eventCursor: 47 });
+  });
 
   it("attaches the sync before the first message: the stream's hello and snapshot start the block download", async () => {
     const s = session();
