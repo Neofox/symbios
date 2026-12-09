@@ -366,6 +366,18 @@ func (r *Runtime) snapshot() contracts.WorldSnapshot {
 	}
 }
 
+// Observe projects what creature perceives in the committed state: the
+// world's bounded observation (O1) under the runtime's environment at the
+// current time of day, as the snapshot reports it. Its tick is the
+// observedTick of the commands planned from it.
+func (r *Runtime) Observe(creature contracts.EntityID) (contracts.Observation, error) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	env := r.env
+	env.TimeOfDay = r.state.TimeOfDay()
+	return world.Observe(r.state, creature, env)
+}
+
 // baselineEnvironment is a placeholder until internal/telemetry (Wave 1F)
 // provides mapped values.
 func (r *Runtime) baselineEnvironment() contracts.Environment {

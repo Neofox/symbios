@@ -1,0 +1,307 @@
+package world
+
+import (
+	"bytes"
+	"cmp"
+	"reflect"
+	"slices"
+	"testing"
+
+	"symbios/generated/go/contracts"
+)
+
+// observeWorld is workWorld with the island's perception rules: an 18 m
+// vision range and at most 32 visible entities.
+func observeWorld(t testing.TB) *State {
+	t.Helper()
+	island, _ := loadIsland(t)
+	return workWorldWith(t, func(m *contracts.WorldManifest, _ *contracts.AssetManifest) { m.Perception = island.Perception })
+}
+
+func observeEnv() contracts.Environment {
+	return contracts.Environment{TimeOfDay: 0.25, Daylight: 0.5, Variables: []contracts.EnvironmentValue{}}
+}
+
+// exposedInReach is the reference for blocks.nearby: every solid cell of the
+// whole volume with an air or fluid face neighbour inside the volume, whose
+// centre lies within r of from, nearest first and then by volume index.
+func exposedInReach(s *State, from contracts.Vec3, r float64) []contracts.ObservedBlock {
+	w, h, d := s.volume.Size()
+	spec := s.volume.Spec()
+	type ranked struct {
+		block contracts.ObservedBlock
+		dist  float64
+		index int
+	}
+	var all []ranked
+	for y := range h {
+		for z := range d {
+			for x := range w {
+				c := Cell{x, y, z}
+				switch s.material(c).Category {
+				case contracts.BlockCategoryGround, contracts.BlockCategoryBuilding, contracts.BlockCategoryBedrock:
+				default:
+					continue
+				}
+				p := contracts.BlockPos{X: int64(x), Y: int64(y), Z: int64(z)}
+				if !s.neighbourIs(c, contracts.BlockCategoryAir, contracts.BlockCategoryFluid) || !blockInReach(from, spec, p, r) {
+					continue
+				}
+				centre := blockCentreOf(spec, p)
+				dx, dy, dz := centre.X-from.X, centre.Y-from.Y, centre.Z-from.Z
+				all = append(all, ranked{contracts.ObservedBlock{B: p, Material: s.material(c).Slug}, dx*dx + dy*dy + dz*dz, x + w*(z+d*y)})
+			}
+		}
+	}
+	slices.SortFunc(all, func(a, b ranked) int { return cmp.Or(cmp.Compare(a.dist, b.dist), cmp.Compare(a.index, b.index)) })
+	out := []contracts.ObservedBlock{}
+	for _, r := range all[:min(len(all), 64)] {
+		out = append(out, r.block)
+	}
+	return out
+}
+
+func sceneryIDs(obs contracts.Observation) []contracts.SceneryID {
+	var ids []contracts.SceneryID
+	for _, sc := range obs.Scenery {
+		ids = append(ids, sc.ID)
+	}
+	return ids
+}
+
+func observedScenery(t testing.TB, obs contracts.Observation, id contracts.SceneryID) contracts.ObservedScenery {
+	t.Helper()
+	for _, sc := range obs.Scenery {
+		if sc.ID == id {
+			return sc
+		}
+	}
+	t.Fatalf("%s is not in scenery %v", id, sceneryIDs(obs))
+	return contracts.ObservedScenery{}
+}
+
+func mustObserve(t testing.TB, s *State, id contracts.EntityID) contracts.Observation {
+	t.Helper()
+	obs, err := Observe(s, id, observeEnv())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := contracts.Encode(obs); err != nil {
+		t.Fatalf("observation violates its contract: %v", err)
+	}
+	return obs
+}
+
+func TestObserveProjectsBlocksAndScenery(t *testing.T) {
+	s := observeWorld(t)
+	setItems(t, s, "ent_000001", stack("block.ore", 1), stack("block.stone", 2), stack("food.apple", 1))
+	obs := mustObserve(t, s, "ent_000001")
+
+	if obs.WorldID != s.WorldID || obs.CreatureID != "ent_000001" || obs.Tick != s.Tick || obs.SimMillis != s.SimMillis() ||
+		!reflect.DeepEqual(obs.Environment, observeEnv()) {
+		t.Fatalf("header %s %s %d %d %+v", obs.WorldID, obs.CreatureID, obs.Tick, obs.SimMillis, obs.Environment)
+	}
+
+	b := obs.Blocks
+	if b.Origin != (contracts.Vec3{}) || b.BlockMeters != 0.5 || b.Cell != blockPos(8, 3, 8) {
+		t.Fatalf("origin %+v, blockMeters %v, cell %+v", b.Origin, b.BlockMeters, b.Cell)
+	}
+	if !slices.Equal(b.Placeable, []contracts.Slug{"block.stone"}) {
+		t.Fatalf("placeable %v, want [block.stone]: ore is not placeable and food is no block", b.Placeable)
+	}
+	actor := s.Entity("ent_000001")
+	if want := exposedInReach(s, actor.Transform.Position, 2.5); !slices.Equal(b.Nearby, want) {
+		t.Fatalf("nearby\n got %v\nwant %v", b.Nearby, want)
+	}
+	if len(b.Nearby) != 64 || b.Nearby[0] != (contracts.ObservedBlock{B: blockPos(8, 2, 8), Material: "stone"}) {
+		t.Fatalf("nearby has %d entries, first %+v; want 64 (69 in reach), the support cell first", len(b.Nearby), b.Nearby[0])
+	}
+	// The wet dirt at (9, 2, 9) is the nearest dirt that a creature can stand
+	// on; bedrock and water are not diggable.
+	wantNearest := []contracts.NearestMaterial{{Material: "dirt", B: blockPos(9, 2, 9)}, {Material: "stone", B: blockPos(8, 2, 8)}}
+	if !slices.Equal(b.Nearest, wantNearest) {
+		t.Fatalf("nearest %v, want %v", b.Nearest, wantNearest)
+	}
+
+	// scn_000001 and scn_000002 are equally far, so the ID breaks the tie.
+	if got, want := sceneryIDs(obs), []contracts.SceneryID{"scn_000001", "scn_000002", "scn_000004", "scn_000003"}; !slices.Equal(got, want) {
+		t.Fatalf("scenery %v, want %v", got, want)
+	}
+	wantScenery := map[contracts.SceneryID]contracts.ObservedScenery{
+		"scn_000001": {ID: "scn_000001", Kind: "test.tree", Position: contracts.Vec3{X: 3, Y: 1.5, Z: 4.5}, Clearable: true},
+		"scn_000002": {ID: "scn_000002", Kind: "test.bush", Position: contracts.Vec3{X: 5.5, Y: 1.5, Z: 4.5}, Clearable: true, Gatherable: true},
+		// Out of reach, but in sight: the flags say what applies to the prop.
+		"scn_000004": {ID: "scn_000004", Kind: "test.bush", Position: contracts.Vec3{X: 12.5, Y: 1.5, Z: 4.5}, Clearable: true, Gatherable: true},
+		"scn_000003": {ID: "scn_000003", Kind: "test.rock", Position: contracts.Vec3{X: 12.5, Y: 1.5, Z: 12.5}},
+	}
+	for id, want := range wantScenery {
+		if got := observedScenery(t, obs, id); got != want {
+			t.Fatalf("%s: %+v, want %+v", id, got, want)
+		}
+	}
+
+	if !reflect.DeepEqual(*obs.Self.Inventory, *actor.Inventory) || obs.Self.Transform != actor.Transform ||
+		!reflect.DeepEqual(obs.Self.Body, *actor.Creature) || obs.Self.Activity != nil {
+		t.Fatalf("self %+v", obs.Self)
+	}
+	obs.Self.Inventory.Items[0].Quantity = 9
+	if actor.Inventory.Items[0].Quantity == 9 {
+		t.Fatal("the observation shares the live inventory")
+	}
+
+	// The crate is 1.46 m away and ent_000002 2 m; neither has a label.
+	wantVisible := []contracts.ObservedEntity{
+		{EntityID: "ent_000030", Kind: contracts.EntityKindProp, Label: "test.crate", Position: contracts.Vec3{X: 3.5, Y: 1.5, Z: 3}, DistanceMeters: 1.46, Affordances: []contracts.ActionKind{}},
+		{EntityID: "ent_000002", Kind: contracts.EntityKindCreature, Label: "creature.test", Position: contracts.Vec3{X: 6.25, Y: 1.5, Z: 4.25}, DistanceMeters: 2, Affordances: []contracts.ActionKind{}},
+	}
+	if !reflect.DeepEqual(obs.VisibleEntities, wantVisible) {
+		t.Fatalf("visible %+v", obs.VisibleEntities)
+	}
+	targets := []contracts.EntityID{"ent_000030", "ent_000002"}
+	wantActions := []contracts.AvailableAction{{Kind: contracts.ActionKindMoveTo, TargetEntityIDs: targets}}
+	for _, k := range []contracts.ActionKind{contracts.ActionKindGather, contracts.ActionKindCraft, contracts.ActionKindDig, contracts.ActionKindBuildBlock, contracts.ActionKindClear} {
+		wantActions = append(wantActions, contracts.AvailableAction{Kind: k, TargetEntityIDs: []contracts.EntityID{}})
+	}
+	if !reflect.DeepEqual(obs.AvailableActions, wantActions) {
+		t.Fatalf("available %+v", obs.AvailableActions)
+	}
+	if obs.RecentEvents == nil || len(obs.RecentEvents) != 0 || obs.KnownPlaces == nil || len(obs.KnownPlaces) != 0 {
+		t.Fatalf("recentEvents %v, knownPlaces %v: want []", obs.RecentEvents, obs.KnownPlaces)
+	}
+
+	// A depleted bush stays in sight, no longer gatherable. A cleared prop is
+	// never listed, whatever gathers it has left.
+	s.setScenery(1, sceneryState{GathersLeft: ptr(int64(0))})
+	s.setScenery(3, sceneryState{Cleared: true, GathersLeft: ptr(int64(1))})
+	s.setScenery(0, sceneryState{Cleared: true})
+	obs = mustObserve(t, s, "ent_000001")
+	if got, want := sceneryIDs(obs), []contracts.SceneryID{"scn_000002", "scn_000003"}; !slices.Equal(got, want) {
+		t.Fatalf("scenery after clearing %v, want %v", got, want)
+	}
+	if got := observedScenery(t, obs, "scn_000002"); !got.Clearable || got.Gatherable {
+		t.Fatalf("depleted bush %+v: want clearable, not gatherable", got)
+	}
+}
+
+func TestObserveRefusesWhatCannotObserve(t *testing.T) {
+	s := observeWorld(t)
+	for _, id := range []contracts.EntityID{"ent_000099", "ent_000030"} {
+		if _, err := Observe(s, id, observeEnv()); err == nil {
+			t.Fatalf("observed %s", id)
+		}
+	}
+	s.Entity("ent_000001").Transform.Position.Y = -1
+	if _, err := Observe(s, "ent_000001", observeEnv()); err == nil {
+		t.Fatal("observed from outside the volume")
+	}
+}
+
+// Cost spots on the island: the spawn, beside the quarry scn_000042, and on a
+// cliff edge with at least 4.5 m of air beside it. Each is a standable feet
+// cell, from a one-off search recorded in the plan 4 Task 7 report.
+var (
+	spawnSpot  = Cell{257, 18, 261}
+	quarrySpot = Cell{355, 29, 98}
+	cliffSpot  = Cell{218, 28, 207}
+)
+
+func TestObserveCostIsBounded(t *testing.T) {
+	s := islandState(t)
+	nav := blockNav(t, s)
+	for _, spot := range []struct {
+		name string
+		at   Cell
+	}{{"spawn", spawnSpot}, {"quarry", quarrySpot}, {"cliff", cliffSpot}} {
+		if !nav.Standable(spot.at) {
+			t.Fatalf("%s %v is not standable", spot.name, spot.at)
+		}
+		spec := s.volume.Spec()
+		s.Entity("ent_000001").Transform.Position = contracts.Vec3{X: spec.Origin.X + (float64(spot.at.X)+0.5)*spec.BlockMeters,
+			Y: spec.Origin.Y + float64(spot.at.Y)*spec.BlockMeters, Z: spec.Origin.Z + (float64(spot.at.Z)+0.5)*spec.BlockMeters}
+		obs, cost, err := observe(s, "ent_000001", observeEnv())
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := contracts.Encode(obs); err != nil {
+			t.Fatalf("%s: %v", spot.name, err)
+		}
+		t.Logf("%s %v: %+v; nearby %d, nearest %d, scenery %d, visible %d", spot.name, spot.at, cost,
+			len(obs.Blocks.Nearby), len(obs.Blocks.Nearest), len(obs.Scenery), len(obs.VisibleEntities))
+		if cost.CellReads < 1 || cost.CellReads > 1331 || cost.Pages < 1 || cost.Pages > 180 || cost.Props < 1 || cost.Props > len(s.bundle.props) {
+			t.Fatalf("%s: cost %+v; want at most 1331 cell reads, 180 pages and %d props", spot.name, cost, len(s.bundle.props))
+		}
+		switch spot.name {
+		case "quarry":
+			if !slices.ContainsFunc(obs.Scenery, func(sc contracts.ObservedScenery) bool { return sc.ID == "scn_000042" && sc.Kind == "scenery.quarry" }) {
+				t.Fatalf("quarry spot sees %v", sceneryIDs(obs))
+			}
+		case "cliff":
+			drop := false
+			for _, f := range cardinal {
+				x, z, open := spot.at.X+f.X, spot.at.Z+f.Z, 0
+				for y := spot.at.Y; y >= 0 && s.volume.At(x, y, z) == air; y-- {
+					open++
+				}
+				drop = drop || open >= 9
+			}
+			if !drop {
+				t.Fatalf("cliff spot %v has no 4.5 m drop beside it", spot.at)
+			}
+		}
+	}
+}
+
+// observedState is the work world after a dig, a clear and two gathers, with
+// a second dig in flight.
+func observedState(t testing.TB) *State {
+	t.Helper()
+	s := observeWorld(t)
+	for _, c := range []contracts.ActionCommand{
+		workCommand(s, "cmd_obsdig01", digAction(9, 2, 7)),
+		workCommand(s, "cmd_obsclear01", clearAction("scn_000001")),
+		workCommand(s, "cmd_obsgather01", gatherAction("scn_000002")),
+		workCommand(s, "cmd_obsgather02", gatherAction("scn_000002")),
+	} {
+		c.ObservedTick, c.ExpiresAtTick = s.Tick, s.Tick+10
+		if o, _ := finishWork(t, s, c); o.Status != contracts.ActionStatusCompleted {
+			t.Fatalf("%s: %+v", c.CommandID, o)
+		}
+	}
+	if o := s.SubmitAction(workCommand(s, "cmd_obsdig02", digAction(7, 2, 8)), &StepOutput{}); o.Status != contracts.ActionStatusAccepted {
+		t.Fatalf("second dig: %+v", o)
+	}
+	for range 5 {
+		stepWork(s)
+	}
+	return s
+}
+
+func TestObserveIsDeterministic(t *testing.T) {
+	encode := func(s *State) []byte {
+		t.Helper()
+		raw, err := contracts.Encode(mustObserve(t, s, "ent_000001"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		return raw
+	}
+	s := observedState(t)
+	obs := mustObserve(t, s, "ent_000001")
+	if obs.Self.Activity == nil || slices.Contains(sceneryIDs(obs), "scn_000001") || observedScenery(t, obs, "scn_000002").Gatherable {
+		t.Fatalf("the edits did not land: activity %+v, scenery %+v", obs.Self.Activity, obs.Scenery)
+	}
+	want := encode(s)
+	raw, err := s.MarshalCheckpoint()
+	if err != nil {
+		t.Fatal(err)
+	}
+	restored, err := RestoreCheckpoint(raw, s.bundle)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for name, other := range map[string]*State{"again": s, "rerun": observedState(t), "clone": s.Clone(), "restored": restored} {
+		if got := encode(other); !bytes.Equal(got, want) {
+			t.Fatalf("%s observation differs\n got %s\nwant %s", name, got, want)
+		}
+	}
+}

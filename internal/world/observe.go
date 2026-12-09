@@ -1,0 +1,372 @@
+package world
+
+import (
+	"cmp"
+	"fmt"
+	"math"
+	"math/bits"
+	"slices"
+
+	"symbios/generated/go/contracts"
+)
+
+// Observe projects what one creature perceives at the current tick (O1). It
+// is bounded and deterministic, and never scans the whole volume:
+//   - blocks.nearby reads only the cells around the creature that its reach
+//     can touch, at most 11³ with 2.5 m reach and 0.5 m blocks;
+//   - blocks.nearest walks only the index pages of the chunks within vision;
+//   - scenery is one pass over the bundle's props, visibleEntities one pass
+//     over the entities.
+//
+// Every list is ordered nearest first, then by volume index or ID. env is the
+// runtime's environment, passed in (I5). recentEvents and knownPlaces stay
+// empty until a scheduler feeds them. The result shares no memory with s.
+func Observe(s *State, creature contracts.EntityID, env contracts.Environment) (contracts.Observation, error) {
+	obs, _, err := observe(s, creature, env)
+	return obs, err
+}
+
+// Schema caps of the observation's lists.
+const (
+	maxNearbyBlocks    = 64
+	maxNearestBlocks   = 32
+	maxPlaceable       = 16
+	maxObservedScenery = 16
+	maxVisibleEntities = 64
+	maxActionTargets   = 32
+	maxLabelRunes      = 60
+)
+
+// observeCost counts what one observation reads, for the bound tests.
+// CellReads is the number of distinct cells whose material the nearby scan
+// reads: the in-reach cells of its box and their face neighbours. Pages is the
+// number of index pages the nearest walk visits; it reads the floor of each
+// standable cell within vision on them. Props is the number of props the
+// scenery pass examines.
+type observeCost struct{ CellReads, Pages, Props int }
+
+func observe(s *State, id contracts.EntityID, env contracts.Environment) (contracts.Observation, observeCost, error) {
+	var cost observeCost
+	e := s.entities[id]
+	if e == nil || e.Kind != contracts.EntityKindCreature || e.Creature == nil {
+		return contracts.Observation{}, cost, fmt.Errorf("world: %s is not a creature", id)
+	}
+	from := e.Transform.Position
+	feet, ok := cellAt(s.volume, from)
+	if !ok {
+		return contracts.Observation{}, cost, fmt.Errorf("world: creature %s stands outside the block volume", id)
+	}
+	self := copyEntity(*e)
+	env.Variables = slices.Clone(env.Variables)
+	if env.Variables == nil {
+		env.Variables = []contracts.EnvironmentValue{}
+	}
+	spec := s.volume.Spec()
+	visible := s.visibleEntities(self)
+	obs := contracts.Observation{
+		WorldID: s.WorldID, CreatureID: id, Tick: s.Tick, SimMillis: s.SimMillis(),
+		Self: contracts.SelfState{Transform: self.Transform, Body: *self.Creature, Inventory: self.Inventory, Activity: self.Activity},
+		Blocks: contracts.ObservedBlocks{Origin: spec.Origin, BlockMeters: spec.BlockMeters,
+			Cell: contracts.BlockPos{X: int64(feet.X), Y: int64(feet.Y), Z: int64(feet.Z)}, Placeable: s.placeable(self.Inventory)},
+		VisibleEntities:  visible,
+		KnownPlaces:      []contracts.KnownPlace{},
+		RecentEvents:     []contracts.EventRef{},
+		Environment:      env,
+		AvailableActions: s.availableActions(visible),
+	}
+	obs.Blocks.Nearby, cost.CellReads = s.nearbyBlocks(from)
+	obs.Blocks.Nearest, cost.Pages = s.nearestMaterials(from)
+	obs.Scenery, cost.Props = s.observedScenery(from)
+	return obs, cost, nil
+}
+
+// dist2 is the squared distance between a and b. Each square is rounded on
+// its own, which forbids fusing it into the sum (Go spec, floating-point
+// operators), so every platform computes the same value.
+func dist2(a, b contracts.Vec3) float64 {
+	dx, dy, dz := b.X-a.X, b.Y-a.Y, b.Z-a.Z
+	return float64(dx*dx) + float64(dy*dy) + float64(dz*dz)
+}
+
+// volumeIndex orders cells x first, then z, then y.
+func (s *State) volumeIndex(c Cell) int {
+	w, _, d := s.volume.Size()
+	return c.X + w*(c.Z+d*c.Y)
+}
+
+// cellsWithin is the box of cells whose centre can lie within r of p, clamped
+// to the volume. Each axis spans at most floor(2r / blockMeters) + 1 cells.
+func (s *State) cellsWithin(p contracts.Vec3, r float64) (lo, hi Cell) {
+	spec := s.volume.Spec()
+	w, h, d := s.volume.Size()
+	axis := func(p, origin float64, n int) (int, int) {
+		a := int(math.Ceil((p-r-origin)/spec.BlockMeters - 0.5))
+		b := int(math.Floor((p+r-origin)/spec.BlockMeters - 0.5))
+		return max(a, 0), min(b, n-1)
+	}
+	lo.X, hi.X = axis(p.X, spec.Origin.X, w)
+	lo.Y, hi.Y = axis(p.Y, spec.Origin.Y, h)
+	lo.Z, hi.Z = axis(p.Z, spec.Origin.Z, d)
+	return lo, hi
+}
+
+// reachMeters is the reach of dig and build_block, the longer of the two.
+func (s *State) reachMeters() float64 {
+	reach := 0.0
+	for _, kind := range []contracts.ActionKind{contracts.ActionKindDig, contracts.ActionKindBuildBlock} {
+		if def, ok := s.actionDefinition(kind); ok {
+			reach = max(reach, def.RangeMeters)
+		}
+	}
+	return reach
+}
+
+// solid reports whether material m is a block a creature can dig into or
+// build against: ground, building or bedrock.
+func (s *State) solid(m uint16) bool {
+	switch s.volume.Category(m) {
+	case contracts.BlockCategoryGround, contracts.BlockCategoryBuilding, contracts.BlockCategoryBedrock:
+		return true
+	}
+	return false
+}
+
+// nearbyBlocks lists the exposed solid blocks whose centre lies within reach
+// of from: solid, with an air or fluid face neighbour inside the volume. It
+// takes the first 64, nearest first, then by volume index, and reports how
+// many distinct cells it read. Reads are memoized over the box grown by one
+// cell, which holds every face neighbour.
+func (s *State) nearbyBlocks(from contracts.Vec3) ([]contracts.ObservedBlock, int) {
+	reach := s.reachMeters()
+	spec := s.volume.Spec()
+	lo, hi := s.cellsWithin(from, reach)
+	nx, ny, nz := hi.X-lo.X+3, hi.Y-lo.Y+3, hi.Z-lo.Z+3
+	if nx < 3 || ny < 3 || nz < 3 {
+		return []contracts.ObservedBlock{}, 0
+	}
+	memo := make([]int32, nx*ny*nz) // the material plus one; zero is unread
+	reads := 0
+	at := func(c Cell) uint16 {
+		i := (c.X - lo.X + 1) + nx*((c.Z-lo.Z+1)+nz*(c.Y-lo.Y+1))
+		if memo[i] == 0 {
+			memo[i] = int32(s.volume.At(c.X, c.Y, c.Z)) + 1
+			reads++
+		}
+		return uint16(memo[i] - 1)
+	}
+	exposed := func(c Cell) bool {
+		for _, f := range faces {
+			n := Cell{c.X + f.X, c.Y + f.Y, c.Z + f.Z}
+			if !s.volume.Inside(n.X, n.Y, n.Z) {
+				continue
+			}
+			switch s.volume.Category(at(n)) {
+			case contracts.BlockCategoryAir, contracts.BlockCategoryFluid:
+				return true
+			}
+		}
+		return false
+	}
+	type ranked struct {
+		block contracts.ObservedBlock
+		dist  float64
+		index int
+	}
+	var found []ranked
+	for y := lo.Y; y <= hi.Y; y++ {
+		for z := lo.Z; z <= hi.Z; z++ {
+			for x := lo.X; x <= hi.X; x++ {
+				c := Cell{x, y, z}
+				p := contracts.BlockPos{X: int64(x), Y: int64(y), Z: int64(z)}
+				if !blockInReach(from, spec, p, reach) {
+					continue
+				}
+				m := at(c)
+				if !s.solid(m) || !exposed(c) {
+					continue
+				}
+				found = append(found, ranked{contracts.ObservedBlock{B: p, Material: s.bundle.manifest.Blocks.Materials[m].Slug},
+					dist2(from, blockCentreOf(spec, p)), s.volumeIndex(c)})
+			}
+		}
+	}
+	slices.SortFunc(found, func(a, b ranked) int { return cmp.Or(cmp.Compare(a.dist, b.dist), cmp.Compare(a.index, b.index)) })
+	out := make([]contracts.ObservedBlock, 0, min(len(found), maxNearbyBlocks))
+	for _, r := range found[:min(len(found), maxNearbyBlocks)] {
+		out = append(out, r.block)
+	}
+	return out, reads
+}
+
+// nearestMaterials gives, for each diggable material, the nearest exposed
+// surface block within vision of from, sorted by slug. A surface block is the
+// floor of a standable feet cell, so it walks the standability pages of the
+// chunks within vision and reads the floor of each feet cell in sight. Ties
+// go to the lower volume index. It reports how many pages it visited.
+func (s *State) nearestMaterials(from contracts.Vec3) ([]contracts.NearestMaterial, int) {
+	vision := s.bundle.manifest.Perception.VisionRangeMeters
+	spec := s.volume.Spec()
+	materials := s.bundle.manifest.Blocks.Materials
+	type best struct {
+		cell  Cell
+		dist  float64
+		index int
+		found bool
+	}
+	nearest := make([]best, len(materials))
+	pages := 0
+	lo, hi := s.cellsWithin(from, vision)
+	if lo.X > hi.X || lo.Y > hi.Y || lo.Z > hi.Z {
+		return []contracts.NearestMaterial{}, 0
+	}
+	for cy := lo.Y >> 4; cy <= hi.Y>>4; cy++ {
+		for cz := lo.Z >> 4; cz <= hi.Z>>4; cz++ {
+			for cx := lo.X >> 4; cx <= hi.X>>4; cx++ {
+				i := s.volume.ChunkOf(cx<<4, cy<<4, cz<<4)
+				pages++
+				page := s.index[i]
+				if page == nil {
+					continue
+				}
+				o := chunkOrigin(s.volume, i)
+				for word, set := range page.feet {
+					for ; set != 0; set &= set - 1 {
+						local := (word << 6) | bits.TrailingZeros64(set) // blocks.CellIndex order: x, then z, then y
+						floor := Cell{o.X + (local & 15), o.Y + (local >> 8) - 1, o.Z + ((local >> 4) & 15)}
+						p := contracts.BlockPos{X: int64(floor.X), Y: int64(floor.Y), Z: int64(floor.Z)}
+						d := dist2(from, blockCentreOf(spec, p))
+						if d > float64(vision*vision) {
+							continue
+						}
+						m := s.volume.At(floor.X, floor.Y, floor.Z)
+						if !materials[m].Diggable {
+							continue
+						}
+						index := s.volumeIndex(floor)
+						if b := &nearest[m]; !b.found || d < b.dist || d == b.dist && index < b.index {
+							*b = best{floor, d, index, true}
+						}
+					}
+				}
+			}
+		}
+	}
+	out := []contracts.NearestMaterial{}
+	for m, b := range nearest {
+		if b.found {
+			out = append(out, contracts.NearestMaterial{Material: materials[m].Slug,
+				B: contracts.BlockPos{X: int64(b.cell.X), Y: int64(b.cell.Y), Z: int64(b.cell.Z)}})
+		}
+	}
+	slices.SortFunc(out, func(a, b contracts.NearestMaterial) int { return cmp.Compare(a.Material, b.Material) })
+	return out[:min(len(out), maxNearestBlocks)], pages
+}
+
+// observedScenery lists the uncleared props whose pivot lies within vision of
+// from, nearest first, then by ID, at most 16. clearable and gatherable come
+// from the prop's kind and state, not from reach: a depleted prop is not
+// gatherable. It reports how many props it examined.
+func (s *State) observedScenery(from contracts.Vec3) ([]contracts.ObservedScenery, int) {
+	vision := s.bundle.manifest.Perception.VisionRangeMeters
+	type ranked struct {
+		scenery contracts.ObservedScenery
+		dist    float64
+	}
+	var found []ranked
+	for i, p := range s.bundle.props {
+		pivot := contracts.Vec3{X: p.X, Y: p.Y, Z: p.Z}
+		d := dist2(from, pivot)
+		if d > float64(vision*vision) || s.isCleared(i) {
+			continue
+		}
+		kind := s.bundle.sceneryKind(i)
+		found = append(found, ranked{contracts.ObservedScenery{ID: p.ID, Kind: kind.Kind, Position: pivot,
+			Clearable: kind.Clear != nil, Gatherable: kind.Gather != nil && s.gathersLeft(i) > 0}, d})
+	}
+	slices.SortFunc(found, func(a, b ranked) int {
+		return cmp.Or(cmp.Compare(a.dist, b.dist), cmp.Compare(a.scenery.ID, b.scenery.ID))
+	})
+	out := make([]contracts.ObservedScenery, 0, min(len(found), maxObservedScenery))
+	for _, r := range found[:min(len(found), maxObservedScenery)] {
+		out = append(out, r.scenery)
+	}
+	return out, len(s.bundle.props)
+}
+
+// visibleEntities lists every other entity within vision of self, nearest
+// first, then by ID, at most the manifest's maxVisibleEntities. A distance is
+// rounded to the centimetre.
+func (s *State) visibleEntities(self contracts.Entity) []contracts.ObservedEntity {
+	rules := s.bundle.manifest.Perception
+	from := self.Transform.Position
+	type ranked struct {
+		entity contracts.ObservedEntity
+		dist   float64
+	}
+	var found []ranked
+	s.Each(func(live *contracts.Entity) {
+		d := dist2(from, live.Transform.Position)
+		if live.ID == self.ID || d > float64(rules.VisionRangeMeters*rules.VisionRangeMeters) {
+			return
+		}
+		e := copyEntity(*live)
+		label := []rune(string(e.AssetID))
+		if e.Label != nil {
+			label = []rune(*e.Label)
+		}
+		affordances := e.Affordances
+		if affordances == nil {
+			affordances = []contracts.ActionKind{}
+		}
+		found = append(found, ranked{contracts.ObservedEntity{EntityID: e.ID, Kind: e.Kind, Label: string(label[:min(len(label), maxLabelRunes)]),
+			Position: e.Transform.Position, DistanceMeters: math.Round(math.Sqrt(d)*100) / 100, Affordances: affordances,
+			Resource: e.Resource, Growth: e.Growth}, d})
+	})
+	slices.SortFunc(found, func(a, b ranked) int {
+		return cmp.Or(cmp.Compare(a.dist, b.dist), cmp.Compare(a.entity.EntityID, b.entity.EntityID))
+	})
+	limit := max(0, min(len(found), int(rules.MaxVisibleEntities), maxVisibleEntities))
+	out := make([]contracts.ObservedEntity, 0, limit)
+	for _, r := range found[:limit] {
+		out = append(out, r.entity)
+	}
+	return out
+}
+
+// placeable lists, by slug, the carried item types that build_block accepts.
+func (s *State) placeable(inv *contracts.Inventory) []contracts.Slug {
+	out := []contracts.Slug{}
+	if inv == nil {
+		return out
+	}
+	for _, it := range inv.Items {
+		if _, ok := materialForItem(s.bundle.manifest.Blocks, it.ItemType); ok && it.Quantity > 0 && !slices.Contains(out, it.ItemType) {
+			out = append(out, it.ItemType)
+		}
+	}
+	slices.Sort(out)
+	return out[:min(len(out), maxPlaceable)]
+}
+
+// availableActions lists, in enum order, every kind the manifest defines and
+// the world implements. Feasibility is rechecked at admission, so a kind
+// stays listed when nothing in sight satisfies it now: a decision may build
+// with the block its own dig yields. move_to targets the visible entities;
+// the other kinds target cells, scenery or recipes, so they list none.
+func (s *State) availableActions(visible []contracts.ObservedEntity) []contracts.AvailableAction {
+	out := []contracts.AvailableAction{}
+	for _, kind := range contracts.ActionKindValues {
+		_, defined := s.actionDefinition(kind)
+		if _, implemented := handlerFor(kind); !defined || !implemented {
+			continue
+		}
+		targets := []contracts.EntityID{}
+		if kind == contracts.ActionKindMoveTo {
+			for _, e := range visible[:min(len(visible), maxActionTargets)] {
+				targets = append(targets, e.EntityID)
+			}
+		}
+		out = append(out, contracts.AvailableAction{Kind: kind, TargetEntityIDs: targets})
+	}
+	return out
+}
