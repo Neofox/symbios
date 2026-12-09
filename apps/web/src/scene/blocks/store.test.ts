@@ -395,3 +395,69 @@ describe("BlockStore.applyChange (test operations on generated before/after worl
     expect(r2.store.fingerprint).toBe(a.download().fingerprint);
   });
 });
+
+describe("BlockStore.load", () => {
+  it("verifies a few milliseconds at a time and builds the store fromFull builds", async () => {
+    const w = tiny();
+    let pauses = 0;
+    const s = await BlockStore.load(w, tinyRules(w), {
+      budgetMillis: 0, // one step per slice
+      pause: async () => {
+        pauses++;
+      },
+    });
+    const whole = BlockStore.fromFull(w, tinyRules(w));
+    expect(pauses).toBeGreaterThanOrEqual(2 * w.chunks.length); // a decode and a hash per chunk at least
+    expect(s.fingerprint).toBe(whole.fingerprint);
+    expect(s.chunkCount).toBe(whole.chunkCount);
+    for (let i = 0; i < s.chunkCount; i++) {
+      expect(s.chunkFingerprint(i)).toBe(whole.chunkFingerprint(i));
+      expect(s.isPresent(i)).toBe(whole.isPresent(i));
+      expect(s.chunk(i).cells === undefined ? s.chunk(i).uniform : Array.from(s.chunk(i).cells!)).toEqual(
+        whole.chunk(i).cells === undefined ? whole.chunk(i).uniform : Array.from(whole.chunk(i).cells!),
+      );
+    }
+  });
+
+  it("runs the whole check in one slice when the budget allows, before its first pause", async () => {
+    const w = tiny();
+    let pauses = 0;
+    await BlockStore.load(w, tinyRules(w), {
+      budgetMillis: 1e9,
+      pause: async () => {
+        pauses++;
+      },
+    });
+    expect(pauses).toBe(0);
+  });
+
+  it("rejects what fromFull rejects, with the same message", async () => {
+    const w = tiny();
+    w.chunks[1]!.fingerprint = "0000000000000000";
+    const message = (() => {
+      try {
+        BlockStore.fromFull(w, tinyRules(w));
+      } catch (e) {
+        return (e as Error).message;
+      }
+      return "";
+    })();
+    expect(message).toMatch(/fingerprint is "0000000000000000"/);
+    await expect(BlockStore.load(w, tinyRules(w), { budgetMillis: 0, pause: async () => {} })).rejects.toThrow(message);
+  });
+});
+
+describe("BlockStore water labels", () => {
+  it("keeps the regions verification labelled for a full download, and none for a derived store", () => {
+    const w = tiny();
+    const s = BlockStore.fromFull(w, tinyRules(w));
+    const labels = s.verifiedWaterLabels;
+    expect(labels).toBeDefined();
+    w.water.forEach((b, k) => {
+      const c = s.chunkIndexAt(b.anchor);
+      const i = (b.anchor.x & 15) + 16 * ((b.anchor.z & 15) + 16 * (b.anchor.y & 15));
+      expect(labels![c]![i], b.id).toBe(k + 1);
+    });
+    expect(s.replaceChunks([], s.water).verifiedWaterLabels).toBeUndefined();
+  });
+});

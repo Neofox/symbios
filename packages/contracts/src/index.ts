@@ -30,6 +30,10 @@ export {
   validateRules,
   validateWorld,
   verifyFingerprints,
+  verifyingWorld,
+  verifyWorld,
   worldFingerprint,
+  type DecodedChunk,
+  type VerifiedWorld,
 } from "./blocks.ts";
 export { sha256 } from "./sha256.ts";

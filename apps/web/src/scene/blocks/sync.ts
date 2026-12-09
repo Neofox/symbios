@@ -1,7 +1,7 @@
 import type { BlockPos, BlockRules, BlockSummary, BlockWorld, Epoch, WorldEvent, WorldId } from "@symbios/contracts";
 import { ObserverBlocksError, type BlocksExpectation } from "../../observer.ts";
 import type { ConnectionInfo, EventBaselineReason, StreamListener } from "../stream/driver.ts";
-import { measure, timed } from "../timing.ts";
+import { measure } from "../timing.ts";
 import { BlockStore, type AppliedChange, type BlockChange } from "./store.ts";
 
 /** The block download the sync needs; ObserverClient provides it. */
@@ -93,6 +93,11 @@ export interface BlockSyncOptions {
    * fresh task, so it is reported as an uncaught error.
    */
   readonly onListenerError?: (error: unknown) => void;
+  /**
+   * Verifies a full download and builds its store. Defaults to BlockStore.load, which verifies a
+   * few milliseconds per task so the page keeps drawing; any failure rejects.
+   */
+  readonly verify?: (world: BlockWorld, rules: BlockRules) => Promise<BlockStore>;
 }
 
 /** One recovery: a full download, retried until a candidate matches a summary. */
@@ -143,6 +148,7 @@ export class BlockSync {
   readonly #retry: RetryPolicy;
   readonly #schedule: (run: () => void, millis: number) => () => void;
   readonly #onListenerError: (error: unknown) => void;
+  readonly #verify: (world: BlockWorld, rules: BlockRules) => Promise<BlockStore>;
   readonly #listeners: BlockSyncListener[] = [];
 
   #epoch: Epoch | undefined;
@@ -179,6 +185,7 @@ export class BlockSync {
     this.#retry = options.retry ?? DEFAULT_RETRY;
     this.#schedule = options.schedule ?? defaultSchedule;
     this.#onListenerError = options.onListenerError ?? rethrowLater;
+    this.#verify = options.verify ?? ((world, rules) => BlockStore.load(world, rules));
   }
 
   /** The last verified store; it stays drawn while loading a new epoch or resyncing. */
@@ -443,15 +450,28 @@ export class BlockSync {
 
   #onDownload(gen: number, r: Recovery, world: BlockWorld): void {
     if (gen !== this.#gen || r !== this.#recovery) return; // expired: another epoch or request
-    let store: BlockStore;
+    const start = performance.now();
+    let verified: Promise<BlockStore>;
     try {
       if (world.worldId !== this.#worldId) throw new ObserverBlocksError("world", `block download is for ${world.worldId}, expected ${this.#worldId}`);
       if (world.epoch !== this.#epoch) throw new ObserverBlocksError("epoch", `block download is from epoch ${world.epoch}, the stream holds ${this.#epoch}`);
-      store = timed("block store", () => BlockStore.fromFull(world, this.#rules));
+      verified = this.#verify(world, this.#rules);
     } catch (err) {
       this.#onDownloadError(gen, r, err);
       return;
     }
+    // Events and summaries that arrive meanwhile are buffered by the recovery, as during the download.
+    verified.then(
+      (store) => {
+        measure("block store", start);
+        this.#onVerified(gen, r, store);
+      },
+      (err: unknown) => this.#onDownloadError(gen, r, err),
+    );
+  }
+
+  #onVerified(gen: number, r: Recovery, store: BlockStore): void {
+    if (gen !== this.#gen || r !== this.#recovery) return; // expired while it was verified
     if (store.eventCursor < r.from) {
       this.#fail(`block download at event ${store.eventCursor} is older than delivered event ${r.from}`);
       return;

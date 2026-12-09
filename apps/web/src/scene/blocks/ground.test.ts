@@ -363,3 +363,42 @@ describe("full-baseline labelling cost", () => {
     expect(ground.exterior(0, 0)?.block.y).toBe(15);
   }, 60_000);
 });
+
+describe("Ground from a verified download", () => {
+  it("adopts the water regions verification labelled, equal to its own flood fill", async () => {
+    const { islandBlocks } = await import("../fixtures/island-export.ts");
+    const { store, rules } = islandBlocks();
+    const adopted = Ground.fromStore(store, rules);
+    // A derived store carries no verified labels, so its Ground floods every body itself.
+    const flooded = Ground.fromStore(store.replaceChunks([], store.water), rules);
+    expect(adopted.stats.bodiesLabelled).toBe(0);
+    expect(flooded.stats.bodiesLabelled).toBe(store.water.length);
+    expect(adopted.stats.labeledCells).toBe(flooded.stats.labeledCells);
+    expect(adopted.stats.labeledChunks).toBe(flooded.stats.labeledChunks);
+    const g = store.chunkGrid;
+    for (let c = 0; c < store.chunkCount; c++) {
+      if (store.verifiedWaterLabels![c] === undefined) continue;
+      const cx = c % g.x, cz = Math.floor(c / g.x) % g.z, cy = Math.floor(c / (g.x * g.z));
+      for (let i = 0; i < 4096; i++) {
+        const pos = { x: cx * 16 + (i & 15), y: cy * 16 + (i >> 8), z: cz * 16 + ((i >> 4) & 15) };
+        if (adopted.waterAtCell(pos)?.id !== flooded.waterAtCell(pos)?.id) expect.fail(`cell (${pos.x},${pos.y},${pos.z})`);
+      }
+    }
+  });
+
+  it("relabels an edit of an adopted Ground like an edit of a flooded one", () => {
+    const a = new Authority();
+    const before = BlockStore.fromFull(a.download(), tinyRules());
+    expect(before.verifiedWaterLabels).toBeDefined();
+    const ground = Ground.fromStore(before, tinyRules());
+    const change = a.edit(1, breachThePond(a));
+    const applied = before.applyChange(change, 1);
+    const pub: BlockPublication = { kind: "edit", store: applied.store, previous: before, changedChunks: applied.changedChunks, changedBodies: applied.changedBodies, changedCells: applied.changedCells };
+    const next = ground.update(pub);
+    const truth = Ground.fromStore(applied.store, tinyRules());
+    const s = applied.store.volume.size;
+    for (let y = 0; y < s.y; y++)
+      for (let z = 0; z < s.z; z++)
+        for (let x = 0; x < s.x; x++) expect(next.waterAtCell({ x, y, z })?.id, `(${x},${y},${z})`).toBe(truth.waterAtCell({ x, y, z })?.id);
+  });
+});

@@ -92,9 +92,15 @@ export class Ground {
     this.stats = stats;
   }
 
-  /** Builds the Ground of a verified store, labelling every water body once. */
+  /**
+   * Builds the Ground of a verified store. A store built from a full download carries the water
+   * regions its verification labelled, which are adopted as they are; any other store has every
+   * water body labelled once.
+   */
   static fromStore(store: BlockStore, rules: BlockRules): Ground {
     const category = categories(store, rules);
+    const verified = store.verifiedWaterLabels;
+    if (verified !== undefined) return Ground.#adopt(store, rules, category, verified);
     const g = new Ground(
       store, rules, category,
       new Array<Int16Array | undefined>(store.chunkGrid.x * store.chunkGrid.z).fill(undefined),
@@ -103,6 +109,44 @@ export class Ground {
       { incremental: false, labelMillis: 0, labeledCells: 0, bodiesLabelled: 0, labeledChunks: 0, unlabeledWater: 0 },
     );
     return g.#relabel(store, undefined, undefined);
+  }
+
+  /**
+   * The Ground of a store whose verification labelled every water cell k + 1 for `water[k]`, the
+   * ordinals a full relabel assigns. The label arrays are shared, never written: a later relabel
+   * copies a chunk before writing it.
+   */
+  static #adopt(store: BlockStore, rules: BlockRules, category: Uint8Array, labels: readonly (Uint16Array | undefined)[]): Ground {
+    const t0 = now();
+    if (labels.length !== store.chunkCount) throw new Error(`water labels cover ${labels.length} chunks, the store has ${store.chunkCount}`);
+    const ids = ["", ...store.water.map((b) => b.id)];
+    const ordinals = new Map(store.water.map((b, k) => [b.id, k + 1]));
+    const chunksOf: number[][] = ids.map(() => []);
+    const last = new Int32Array(ids.length).fill(-1);
+    let cells = 0;
+    let labeledChunks = 0;
+    for (let c = 0; c < labels.length; c++) {
+      const l = labels[c];
+      if (l === undefined) continue;
+      labeledChunks++;
+      for (let i = 0; i < CHUNK_CELLS; i++) {
+        const ord = l[i]!;
+        if (ord === 0) continue;
+        cells++;
+        if (last[ord] !== c) {
+          last[ord] = c;
+          chunksOf[ord]!.push(c);
+        }
+      }
+    }
+    const bodyChunks = new Map<number, readonly number[]>();
+    for (let ord = 1; ord < ids.length; ord++) bodyChunks.set(ord, chunksOf[ord]!);
+    return new Ground(
+      store, rules, category,
+      new Array<Int16Array | undefined>(store.chunkGrid.x * store.chunkGrid.z).fill(undefined),
+      labels.slice(), bodyChunks, ordinals, ids,
+      { incremental: false, labelMillis: now() - t0, labeledCells: cells, bodiesLabelled: 0, labeledChunks, unlabeledWater: 0 },
+    );
   }
 
   /**

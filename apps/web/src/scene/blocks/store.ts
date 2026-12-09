@@ -8,8 +8,7 @@ import {
   decodeRuns,
   decodeWet,
   validateRules,
-  validateWorld,
-  verifyFingerprints,
+  verifyingWorld,
   worldFingerprint,
   type BlockChunk,
   type BlockPos,
@@ -22,7 +21,7 @@ import {
   type WaterBodyId,
   type WorldId,
 } from "@symbios/contracts";
-import { timed } from "../timing.ts";
+import { measure } from "../timing.ts";
 
 /**
  * One chunk as the store holds it. Treat `cells` and `wet` as read-only: they are shared with the
@@ -170,6 +169,35 @@ function slotFrom(values: Uint16Array, wetBits: Uint8Array | null, revision: num
   return { revision, fingerprint, uniform: uniform ? first : undefined, cells: uniform ? undefined : values, wet };
 }
 
+/** How `BlockStore.load` spreads verification over several tasks. */
+export interface LoadOptions {
+  /** Milliseconds of verification per slice; a slice runs at least one step. */
+  readonly budgetMillis?: number;
+  /** Waits between slices; defaults to yielding to the browser's other tasks. */
+  readonly pause?: () => Promise<void>;
+}
+
+/** Verification per slice: well under a 16 ms frame, so the page keeps drawing while it runs. */
+const LOAD_SLICE_MILLIS = 8;
+
+/** Yields to the event loop: other tasks, input and frames run before the next slice. */
+function yieldToTasks(): Promise<void> {
+  const scheduler = (globalThis as { scheduler?: { yield?: () => Promise<void> } }).scheduler;
+  if (scheduler?.yield !== undefined) return scheduler.yield();
+  if (typeof MessageChannel !== "undefined") {
+    // Not setTimeout: nested timers are clamped to 4 ms.
+    return new Promise((resolve) => {
+      const channel = new MessageChannel();
+      channel.port1.onmessage = () => {
+        channel.port1.close();
+        resolve();
+      };
+      channel.port2.postMessage(0);
+    });
+  }
+  return new Promise((resolve) => setTimeout(resolve, 0));
+}
+
 /**
  * The viewer's copy of the block volume: sparse, immutable, verified. Uniform chunks are one value,
  * omitted chunks (all air, dry, revision 0) cost nothing, and only non-uniform chunks hold their
@@ -194,6 +222,7 @@ export class BlockStore {
   readonly #chunks: readonly (Slot | undefined)[];
   readonly #fingerprints: readonly string[];
   readonly #wettable: Uint8Array;
+  readonly #waterLabels: readonly (Uint16Array | undefined)[] | undefined;
   #fingerprint: string | undefined;
 
   private constructor(
@@ -203,6 +232,7 @@ export class BlockStore {
     water: readonly WaterBody[],
     fingerprints?: readonly string[],
     fingerprint?: string,
+    waterLabels?: readonly (Uint16Array | undefined)[],
   ) {
     this.worldId = base.worldId;
     this.epoch = base.epoch;
@@ -221,6 +251,17 @@ export class BlockStore {
     this.#fingerprints = fingerprints ?? chunks.map((c) => c?.fingerprint ?? air);
     this.water = water;
     this.#fingerprint = fingerprint;
+    this.#waterLabels = waterLabels;
+  }
+
+  /**
+   * The water regions that verification labelled, by chunk index: 0 for a cell that is not water,
+   * k + 1 for a cell in the region of `water[k]`; undefined for a chunk without water. Only a store
+   * built from a full download has them; a store derived by an edit or a chunk replacement returns
+   * undefined. Read-only: the arrays are shared.
+   */
+  get verifiedWaterLabels(): readonly (Uint16Array | undefined)[] | undefined {
+    return this.#waterLabels;
   }
 
   /**
@@ -233,21 +274,49 @@ export class BlockStore {
 
   /**
    * Verifies a full download against the rules (rules, world and every fingerprint, in that order)
-   * and builds the store. Nothing is returned for a world that fails any check.
+   * and builds the store. Nothing is returned for a world that fails any check. Each chunk is
+   * decoded once and hashed once.
    */
   static fromFull(world: BlockWorld, rules: BlockRules): BlockStore {
+    const steps = BlockStore.#building(world, rules);
+    for (;;) {
+      const r = steps.next();
+      if (r.done) return r.value;
+    }
+  }
+
+  /**
+   * fromFull, spread over several tasks: it verifies for about `budgetMillis`, awaits `pause`,
+   * and repeats. The first slice runs before the first pause. The checks, their order, their
+   * messages and the store are fromFull's.
+   */
+  static async load(world: BlockWorld, rules: BlockRules, options: LoadOptions = {}): Promise<BlockStore> {
+    const budget = options.budgetMillis ?? LOAD_SLICE_MILLIS;
+    const pause = options.pause ?? yieldToTasks;
+    const steps = BlockStore.#building(world, rules);
+    for (;;) {
+      const start = performance.now();
+      let r = steps.next();
+      while (!r.done && performance.now() - start < budget) r = steps.next();
+      measure("block store slice", start);
+      if (r.done) return r.value;
+      await pause();
+    }
+  }
+
+  static *#building(world: BlockWorld, rules: BlockRules): Generator<void, BlockStore, void> {
     validateRules(rules);
-    timed("validateWorld", () => validateWorld(world, rules));
-    timed("verifyFingerprints", () => verifyFingerprints(world));
-    const wettable = new Uint8Array(rules.materials.length);
-    rules.materials.forEach((m, i) => {
-      wettable[i] = m.wettable ? 1 : 0;
-    });
+    const verified = yield* verifyingWorld(world, rules);
     const s = world.volume.size;
     const count = (s.x / CHUNK_SIZE) * (s.y / CHUNK_SIZE) * (s.z / CHUNK_SIZE);
     const chunks: (Slot | undefined)[] = new Array<Slot | undefined>(count).fill(undefined);
-    timed("store slots", () => {
-      for (const c of world.chunks) chunks[c.i] = slotOf(c, world.materials.length, wettable);
+    for (const d of verified.chunks) {
+      chunks[d.chunk.i] = slotFrom(d.values, d.wet, d.chunk.revision, d.chunk.fingerprint);
+      yield;
+    }
+    const wettable = new Uint8Array(rules.materials.length);
+    rules.materials.forEach((m, i) => {
+      wettable[i] = m.wettable ? 1 : 0;
     });
     const water = world.water.map((b) => structuredClone(b));
     return new BlockStore(
@@ -264,7 +333,8 @@ export class BlockStore {
       chunks,
       water,
       undefined,
-      world.fingerprint, // verifyFingerprints recomputed it
+      world.fingerprint, // verifyingWorld recomputed it
+      verified.waterLabels,
     );
   }
 

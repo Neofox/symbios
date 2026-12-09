@@ -3,6 +3,7 @@ import {
   CURRENT_PROTOCOL_VERSION,
   parse,
   worldFingerprint,
+  type BlockRules,
   type BlockSummary,
   type BlockWorld,
   type ResyncReason,
@@ -40,7 +41,7 @@ const flush = () => new Promise<void>((resolve) => setTimeout(resolve, 0));
  * A StreamDriver and a BlockSync over a test authority. Every HTTP reply (block downloads and
  * event backfills) is a controlled promise the test settles; the backoff timer is a list.
  */
-function harness(start = 8, onListenerError?: (error: unknown) => void) {
+function harness(start = 8, onListenerError?: (error: unknown) => void, verify?: (world: BlockWorld, rules: BlockRules) => Promise<BlockStore>) {
   const authority = new Authority(tinyWorld(), EPOCH);
   authority.advance(start); // events 1..start changed no block
   const downloads: { expect: BlocksExpectation | undefined; resolve: (w: BlockWorld) => void; reject: (e: unknown) => void }[] = [];
@@ -72,6 +73,8 @@ function harness(start = 8, onListenerError?: (error: unknown) => void) {
     // generated event variant.
     changeOf: (e) => changes.get(e.seq),
     ...(onListenerError ? { onListenerError } : {}),
+    // One slice: verification finishes before the next task, whatever this machine's speed.
+    verify: verify ?? ((world, rules) => BlockStore.load(world, rules, { budgetMillis: Infinity })),
     schedule: (run, millis) => {
       const t = { run, millis, cancelled: false };
       timers.push(t);
@@ -645,5 +648,124 @@ describe("BlockSync: hashing budget", () => {
     for (let k = 0; k < 20; k++) h.heartbeat({ eventCursor: 59, blocks: after });
     expect(vi.mocked(worldFingerprint)).toHaveBeenCalledTimes(1); // once, at the first summary
     expect(h.downloads).toHaveLength(1);
+  });
+});
+
+describe("BlockSync: verification spread over several tasks", () => {
+  /** Verifications the test finishes: each download's store is held until `finish(k)`. */
+  function held() {
+    const pending: { world: BlockWorld; resolve: (s: BlockStore) => void; reject: (e: unknown) => void }[] = [];
+    return {
+      pending,
+      verify(world: BlockWorld): Promise<BlockStore> {
+        const d = Promise.withResolvers<BlockStore>();
+        pending.push({ world, resolve: d.resolve, reject: d.reject });
+        return d.promise;
+      },
+      finish(k = pending.length - 1) {
+        pending[k]!.resolve(BlockStore.fromFull(pending[k]!.world, tinyRules()));
+      },
+    };
+  }
+
+  it("publishes a download verified one step per task, between which events arrive", async () => {
+    const h = harness(8, undefined, (world, rules) => BlockStore.load(world, rules, { budgetMillis: 0 }));
+    h.hello();
+    h.snapshot();
+    h.serve();
+    await flush();
+    h.send(h.quiet(9));
+    for (let k = 0; k < 200 && h.published.length === 0; k++) await flush();
+    expect(h.published.map((p) => p.kind)).toEqual(["baseline"]);
+    expect(h.sync.status).toMatchObject({ state: "live", eventCursor: 9, blockRevision: 0 });
+    // The verified store itself, with the water regions its verification labelled.
+    expect(h.sync.store!.verifiedWaterLabels).toBeDefined();
+  });
+
+  it("buffers an edit that arrives during verification, then applies it once", async () => {
+    const v = held();
+    const h = harness(8, undefined, (w) => v.verify(w));
+    h.hello();
+    h.snapshot();
+    h.serve();
+    await flush();
+    expect(v.pending).toHaveLength(1);
+    expect(h.published).toEqual([]);
+    h.send(h.commit(9, digAHole));
+    v.finish();
+    await flush();
+    expect(h.published.map((p) => p.kind)).toEqual(["baseline"]);
+    expect(h.sync.status).toMatchObject({ state: "live", eventCursor: 9, blockRevision: 9 });
+    expect(h.sync.store!.fingerprint).toBe(truth(h.authority).fingerprint);
+    expect(h.downloads).toHaveLength(1);
+  });
+
+  it("drops a verification that finishes after the epoch changed", async () => {
+    const v = held();
+    const h = harness(8, undefined, (w) => v.verify(w));
+    h.hello();
+    h.snapshot();
+    h.serve();
+    await flush();
+    h.hello(EPOCH_2);
+    v.finish();
+    await flush();
+    expect(h.published).toEqual([]);
+    expect(h.sync.store).toBeUndefined();
+    expect(h.sync.status).toMatchObject({ state: "loading", epoch: EPOCH_2 });
+  });
+
+  it("drops a verification overtaken by a restarted recovery, then verifies the new download", async () => {
+    const v = held();
+    const h = harness(8, undefined, (w) => v.verify(w));
+    h.hello();
+    h.snapshot();
+    h.serve();
+    await flush();
+    h.send(h.quiet(9));
+    h.authority.advance(10);
+    h.authority.advance(11);
+    h.send(h.quiet(12));
+    h.backfills[0]!.reject(new ObserverHttpError(409, undefined));
+    await flush();
+    h.snapshot(); // the new log: the recovery restarts with a second download
+    expect(h.downloads).toHaveLength(2);
+    v.finish(0);
+    await flush();
+    expect(h.published).toEqual([]);
+    h.serve();
+    await flush();
+    v.finish(1);
+    await flush();
+    expect(h.published.map((p) => p.kind)).toEqual(["baseline"]);
+    expect(h.sync.status).toMatchObject({ state: "live", eventCursor: 12 });
+  });
+
+  it("stays fatal when a verification finishes after the stream died", async () => {
+    const v = held();
+    const h = harness(8, undefined, (w) => v.verify(w));
+    h.hello();
+    h.snapshot();
+    h.serve();
+    await flush();
+    h.receive({ type: "error", error: { code: "incompatible_version", message: "server speaks 9.0.0" }, fatal: true });
+    v.finish();
+    await flush();
+    expect(h.published).toEqual([]);
+    expect(h.sync.status.state).toBe("fatal");
+  });
+
+  it("counts a failed verification as a failed attempt and retries", async () => {
+    const v = held();
+    const h = harness(8, undefined, (w) => v.verify(w));
+    h.hello();
+    h.snapshot();
+    h.serve();
+    await flush();
+    v.pending[0]!.reject(new Error("chunk 1: fingerprint mismatch"));
+    await flush();
+    expect(h.published).toEqual([]);
+    expect(h.sync.status).toMatchObject({ state: "stale", attempts: 1 });
+    expect(h.timers).toHaveLength(1);
   });
 });

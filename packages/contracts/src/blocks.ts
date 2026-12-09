@@ -279,8 +279,11 @@ function compareBytes(a: string, b: string): number {
   return x.length - y.length;
 }
 
-// Checks the chunk list (ascending, unique, in range, decodable) and calls visit for every chunk.
-function walkChunks(w: BlockWorld, visit?: (c: BlockWorld["chunks"][number], values: Uint16Array, wet: Uint8Array | null) => void): void {
+type WireChunk = BlockWorld["chunks"][number];
+
+// Checks the chunk list (ascending, unique, in range, decodable) and yields every chunk decoded,
+// one at a time, so a check on one chunk runs before the next is decoded.
+function* chunkWalk(w: BlockWorld): Generator<[WireChunk, Uint16Array, Uint8Array | null], void, void> {
   const [nx, ny, nz] = volumeGrid(w.volume);
   const count = nx * ny * nz;
   let prev = -1;
@@ -303,8 +306,67 @@ function walkChunks(w: BlockWorld, visit?: (c: BlockWorld["chunks"][number], val
         throw new Error(`chunk ${c.i}: wet: ${(e as Error).message}`);
       }
     }
-    visit?.(c, values, wet);
+    yield [c, values, wet];
   }
+}
+
+/** Runs a verification generator to the end, synchronously. */
+function drain<T>(steps: Generator<void, T, void>): T {
+  for (;;) {
+    const r = steps.next();
+    if (r.done) return r.value;
+  }
+}
+
+/** The first wet cell of a chunk whose material is not wettable, or -1. */
+function wetOnDry(values: Uint16Array, wet: Uint8Array, wettable: Uint8Array): number {
+  for (let byte = 0; byte < WET_BYTES; byte++) {
+    for (let bits = wet[byte]!, k = 0; bits !== 0; k++, bits >>= 1) {
+      if ((bits & 1) !== 0 && wettable[values[(byte << 3) | k]!] === 0) return (byte << 3) | k;
+    }
+  }
+  return -1;
+}
+
+/** A chunk's region labels, UNASSIGNED on every water cell, or undefined when it holds none. */
+function waterCells(values: Uint16Array, fluid: Uint8Array): Uint16Array | undefined {
+  let first = 0;
+  while (first < CHUNK_CELLS && fluid[values[first]!] === 0) first++;
+  if (first === CHUNK_CELLS) return undefined;
+  const cells = new Uint16Array(CHUNK_CELLS);
+  for (let i = first; i < CHUNK_CELLS; i++) if (fluid[values[i]!] !== 0) cells[i] = UNASSIGNED;
+  return cells;
+}
+
+/**
+ * Labels `mine` on the unassigned water cells 6-connected to volume cell `start` (labelled by the
+ * caller) and returns the smallest volume cell index of the region. `slot` maps a chunk index to
+ * its `labels` entry, or -1 for a chunk without water.
+ */
+function flood(start: number, mine: number, size: BlockVolumeSpec["size"], slot: Int32Array, labels: readonly Uint16Array[], queue: number[]): number {
+  const X = size.x, Y = size.y, Z = size.z;
+  const nx = X >> 4, nz = Z >> 4;
+  queue.length = 0;
+  queue.push(start);
+  let least = start;
+  for (let head = 0; head < queue.length; head++) {
+    const p = queue[head]!;
+    const x = p % X, t = (p - x) / X, z = t % Z, y = (t - z) / Z;
+    for (let d = 0; d < 6; d++) {
+      const qx = x + STEP_X[d]!, qy = y + STEP_Y[d]!, qz = z + STEP_Z[d]!;
+      if (qx < 0 || qy < 0 || qz < 0 || qx >= X || qy >= Y || qz >= Z) continue;
+      const s = slot[(qx >> 4) + nx * ((qz >> 4) + nz * (qy >> 4))]!;
+      if (s < 0) continue;
+      const cells = labels[s]!;
+      const i = (qx & 15) + CHUNK_SIZE * ((qz & 15) + CHUNK_SIZE * (qy & 15));
+      if (cells[i] !== UNASSIGNED) continue;
+      cells[i] = mine;
+      const q = qx + X * (qz + Z * qy);
+      queue.push(q);
+      if (q < least) least = q;
+    }
+  }
+  return least;
 }
 
 /** The six face neighbours of a cell. */
@@ -339,6 +401,14 @@ const UNASSIGNED = 0xffff;
  * jsNumber), pinned in full by block-vectors.json.
  */
 export function validateWorld(w: BlockWorld, r: BlockRules): void {
+  drain(validating(w, r, undefined));
+}
+
+/**
+ * validateWorld as a generator that yields after each chunk and each water body. It returns the
+ * water region labels, by chunk index, and pushes every decoded chunk onto `keep` when given.
+ */
+function* validating(w: BlockWorld, r: BlockRules, keep: DecodedChunk[] | undefined): Generator<void, (Uint16Array | undefined)[], void> {
   const a = w.volume;
   const b = r.volume;
   // Field by field, in schema order; the error names the first that differs.
@@ -379,28 +449,21 @@ export function validateWorld(w: BlockWorld, r: BlockRules): void {
     const cx = c % nx, cz = Math.floor(c / nx) % nz, cy = Math.floor(c / (nx * nz));
     return [cx * CHUNK_SIZE + (i & 15), cy * CHUNK_SIZE + (i >> 8), cz * CHUNK_SIZE + ((i >> 4) & 15)];
   };
-  walkChunks(w, (c, values, wet) => {
-    if (wet !== null) {
-      for (let byte = 0; byte < WET_BYTES; byte++) {
-        for (let bits = wet[byte]!, k = 0; bits !== 0; k++, bits >>= 1) {
-          if ((bits & 1) === 0) continue;
-          const m = values[(byte << 3) | k]!;
-          if (wettable[m] === 0) {
-            const [x, y, z] = position(c.i, (byte << 3) | k);
-            throw new Error(`chunk ${c.i}: wet cell (${x},${y},${z}) is "${w.materials[m]}", which is not wettable`);
-          }
-        }
-      }
+  for (const [c, values, wet] of chunkWalk(w)) {
+    keep?.push({ chunk: c, values, wet });
+    const wrong = wet === null ? -1 : wetOnDry(values, wet, wettable);
+    if (wrong >= 0) {
+      const [x, y, z] = position(c.i, wrong);
+      throw new Error(`chunk ${c.i}: wet cell (${x},${y},${z}) is "${w.materials[values[wrong]!]}", which is not wettable`);
     }
-    let first = 0;
-    while (first < CHUNK_CELLS && fluid[values[first]!] === 0) first++;
-    if (first === CHUNK_CELLS) return;
-    const cells = new Uint16Array(CHUNK_CELLS);
-    for (let i = first; i < CHUNK_CELLS; i++) if (fluid[values[i]!] !== 0) cells[i] = UNASSIGNED;
-    slot[c.i] = labels.length;
-    labels.push(cells);
-    labelled.push(c.i);
-  });
+    const cells = waterCells(values, fluid);
+    if (cells !== undefined) {
+      slot[c.i] = labels.length;
+      labels.push(cells);
+      labelled.push(c.i);
+    }
+    yield;
+  }
   // The label slot of (x, y, z), which must lie inside the volume: labels entry * 4096 + cell
   // index, or -1 when its chunk holds no water. label() reads 0 (not water) for -1.
   const slotOf = (x: number, y: number, z: number): number => {
@@ -454,31 +517,13 @@ export function validateWorld(w: BlockWorld, r: BlockRules): void {
   // earlier body's anchor would have been refused at that body, so every fill starts on an
   // unassigned cell. The fill is inlined: it visits every water cell of the world once.
   const queue: number[] = [];
-  w.water.forEach((body, k) => {
+  for (let k = 0; k < w.water.length; k++) {
+    const body = w.water[k]!;
     const mine = k + 1;
     const { x: ax, y: ay, z: az } = body.anchor;
     const start = ax + X * (az + Z * ay);
     setLabel(slotOf(ax, ay, az), mine);
-    queue.length = 0;
-    queue.push(start);
-    let least = start;
-    for (let head = 0; head < queue.length; head++) {
-      const p = queue[head]!;
-      const x = p % X, t = (p - x) / X, z = t % Z, y = (t - z) / Z;
-      for (let d = 0; d < 6; d++) {
-        const qx = x + STEP_X[d]!, qy = y + STEP_Y[d]!, qz = z + STEP_Z[d]!;
-        if (qx < 0 || qy < 0 || qz < 0 || qx >= X || qy >= Y || qz >= Z) continue;
-        const s = slot[(qx >> 4) + nx * ((qz >> 4) + nz * (qy >> 4))]!;
-        if (s < 0) continue;
-        const cells = labels[s]!;
-        const i = (qx & 15) + CHUNK_SIZE * ((qz & 15) + CHUNK_SIZE * (qy & 15));
-        if (cells[i] !== UNASSIGNED) continue;
-        cells[i] = mine;
-        const q = qx + X * (qz + Z * qy);
-        queue.push(q);
-        if (q < least) least = q;
-      }
-    }
+    const least = flood(start, mine, a.size, slot, labels, queue);
     w.water.forEach((other, j) => {
       if (j !== k && label(slotOf(other.anchor.x, other.anchor.y, other.anchor.z)) === mine) {
         throw new Error(`water body "${body.id}": its region holds the anchor of water body "${other.id}"; bodies that touch are one body`);
@@ -488,7 +533,8 @@ export function validateWorld(w: BlockWorld, r: BlockRules): void {
       const x = least % X, t = (least - x) / X, z = t % Z, y = (t - z) / Z;
       throw new Error(`water body "${body.id}": anchor (${ax},${ay},${az}) is not the smallest cell of its region; (${x},${y},${z}) is`);
     }
-  });
+    yield;
+  }
 
   // No orphan water.
   labels.forEach((cells, s) => {
@@ -523,6 +569,13 @@ export function validateWorld(w: BlockWorld, r: BlockRules): void {
       prevTo = f.to;
     });
   });
+
+  // Every water cell now holds its body's label, k + 1.
+  const out = new Array<Uint16Array | undefined>(nx * ny * nz).fill(undefined);
+  labelled.forEach((c, k) => {
+    out[c] = labels[k];
+  });
+  return out;
 }
 
 /**
@@ -532,13 +585,68 @@ export function validateWorld(w: BlockWorld, r: BlockRules): void {
 export function verifyFingerprints(w: BlockWorld): void {
   const [nx, ny, nz] = volumeGrid(w.volume);
   const chunks: string[] = new Array<string>(nx * ny * nz).fill("");
-  walkChunks(w, (c, values, wet) => {
-    const got = chunkFingerprint(values, wet);
-    if (got !== c.fingerprint) throw new Error(`chunk ${c.i}: fingerprint is "${c.fingerprint}", recomputed "${got}"`);
-    chunks[c.i] = got;
-  });
+  for (const [c, values, wet] of chunkWalk(w)) chunks[c.i] = checkChunk(c, values, wet);
+  checkWorld(w, chunks);
+}
+
+function checkChunk(c: WireChunk, values: Uint16Array, wet: Uint8Array | null): string {
+  const got = chunkFingerprint(values, wet);
+  if (got !== c.fingerprint) throw new Error(`chunk ${c.i}: fingerprint is "${c.fingerprint}", recomputed "${got}"`);
+  return got;
+}
+
+function checkWorld(w: BlockWorld, chunks: readonly string[]): void {
   const got = worldFingerprint(chunks, w.water);
   if (got !== w.fingerprint) throw new Error(`world fingerprint is "${w.fingerprint}", recomputed "${got}"`);
+}
+
+/** A chunk of a full download, decoded once by verifyWorld. */
+export interface DecodedChunk {
+  /** The chunk as downloaded; its fingerprint is verified. */
+  readonly chunk: WireChunk;
+  /** The 4,096 material indices, x fastest, then z, then y. */
+  readonly values: Uint16Array;
+  /** The packed wet bits, or null when the chunk omits wet. */
+  readonly wet: Uint8Array | null;
+}
+
+/** A full download that passed validateWorld and verifyFingerprints. */
+export interface VerifiedWorld {
+  /** Every chunk of the download, in its (ascending) order, decoded. */
+  readonly chunks: readonly DecodedChunk[];
+  /**
+   * The water region of every cell, by chunk index: 0 for a cell that is not water, k + 1 for a
+   * cell in the region of `water[k]`. Undefined for a chunk that holds no water.
+   */
+  readonly waterLabels: readonly (Uint16Array | undefined)[];
+}
+
+/**
+ * validateWorld, then verifyFingerprints, decoding each chunk once and hashing it once: the same
+ * checks, in the same order, with the same messages as the two calls in sequence. Returns the
+ * decoded chunks and the water regions validation labelled.
+ */
+export function verifyWorld(w: BlockWorld, r: BlockRules): VerifiedWorld {
+  return drain(verifyingWorld(w, r));
+}
+
+/**
+ * verifyWorld as a generator: it yields after each chunk decoded, each water body labelled and
+ * each chunk hashed, so a caller can run it a few milliseconds at a time.
+ */
+export function* verifyingWorld(w: BlockWorld, r: BlockRules): Generator<void, VerifiedWorld, void> {
+  const chunks: DecodedChunk[] = [];
+  const waterLabels = yield* validating(w, r, chunks);
+  // verifyFingerprints over the decoded chunks: validation already checked the volume and decoded
+  // every chunk, so only the comparisons remain, in the same order.
+  const [nx, ny, nz] = volumeGrid(w.volume);
+  const prints: string[] = new Array<string>(nx * ny * nz).fill("");
+  for (const d of chunks) {
+    prints[d.chunk.i] = checkChunk(d.chunk, d.values, d.wet);
+    yield;
+  }
+  checkWorld(w, prints);
+  return { chunks, waterLabels };
 }
 
 // ---- rules ----
