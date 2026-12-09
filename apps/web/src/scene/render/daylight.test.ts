@@ -1,7 +1,8 @@
+import { Color, SRGBColorSpace } from "three";
 import { describe, expect, it } from "vitest";
 import { lightingFor, shadeRatios } from "./daylight.ts";
 import { createWater } from "./water.ts";
-import island from "../../../../../assets/source/terrain/island.terrain.ts";
+import { body, fixture, floor } from "../blocks/test-fixture.ts";
 
 describe("daylight", () => {
   it("matches the voxel-look study's noon contrast", () => {
@@ -18,13 +19,18 @@ describe("daylight", () => {
   });
 
   it("lights water with the same ambient as the ground", () => {
-    const rig = createWater(island.build());
+    const rig = createWater();
+    const f = fixture((set) => {
+      floor(set);
+      set(5, 3, 5, "water");
+    }, [body("p1", { x: 5, y: 3, z: 5 }, -250)]);
+    rig.apply(f.ground);
     const l = lightingFor(0.5, 1);
     rig.update(l);
-    for (const mesh of [rig.sea, rig.inland, rig.falls]) {
-      const u = (mesh.material as import("three").ShaderMaterial).uniforms;
-      expect(u.uAmbientI!.value).toBe(l.ambientIntensity);
-      expect((u.uAmbient!.value as import("three").Color).getHex()).not.toBe(0);
-    }
+    const u = rig.material.uniforms;
+    expect((u.uAmbient!.value as import("three").Color).getHex()).not.toBe(0);
+    expect((u.uAmbient!.value as import("three").Color).getHex()).toBe(new Color().setRGB(...l.ambientColor, SRGBColorSpace).getHex());
+    expect(rig.group.children).toHaveLength(1);
+    rig.dispose();
   });
 });

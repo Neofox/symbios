@@ -30,6 +30,7 @@ import { RenderMetrics } from "./metrics.ts";
 import { buildProps, type PropField } from "./props.ts";
 import { buildTerrainLod, SHADOW_LAYER, type TerrainLod } from "./terrain-lod.ts";
 import { addConstructionColumns, buildScatter, type Scatter } from "./scatter.ts";
+import type { Ground } from "../blocks/ground.ts";
 import { createWater, type WaterRig } from "./water.ts";
 import { createFireflies, type Fireflies } from "./fireflies.ts";
 import { lampStrength, lightStaticProps, setLampStrength } from "./lamplight.ts";
@@ -80,6 +81,8 @@ export class IslandScene {
   readonly ambient = new AmbientLight(0xffffff, 0);
   readonly static = new Group();
   water: WaterRig | undefined;
+  /** Spatial queries of the verified block store; Task 6 sets it, and water and drinking contact need it. */
+  ground: Ground | undefined;
   fireflies: Fireflies | undefined;
   driver: StreamDriver | undefined;
   #detachStream: (() => void) | undefined;
@@ -166,9 +169,8 @@ export class IslandScene {
     this.#terrain = buildTerrainLod(this.terrain, voxelMaterial({ fx: false }));
     this.static.add(this.#terrain.group);
     lap("terrain");
-    this.water = createWater(this.terrain);
-    this.scene.add(this.water.sky, this.water.sea);
-    this.scene.add(this.water.inland, this.water.falls);
+    this.water = createWater();
+    this.scene.add(this.water.sky, this.water.group);
     lap("water");
     // Authored props and forests (proposed as world entities, P1), instanced per asset.
     this.props = await buildProps(this.terrain, this.lib, this.ramps);
@@ -200,7 +202,6 @@ export class IslandScene {
   attach(driver: StreamDriver): void {
     if (this.driver === driver) return;
     for (const id of this.interp.visuals.keys()) this.entities.creature(id)?.resetWaterContact();
-    this.water?.clearRipple();
     this.#shadows.invalidate();
     this.#detachStream?.();
     this.driver = driver;
@@ -208,7 +209,6 @@ export class IslandScene {
       hello: () => this.interp.onHello(),
       snapshot: (s, w) => {
         this.interp.onSnapshot(s, w);
-        this.water?.clearRipple();
         this.#shadows.invalidate();
       },
       delta: (d, w) => this.interp.onDelta(d, w),
@@ -274,8 +274,7 @@ export class IslandScene {
         if (action?.kind !== "drink" || action.phase !== "perform") continue;
         const target = action.targetPosition ?? (action.targetEntityId ? d.store.entities.get(action.targetEntityId)?.transform.position : undefined);
         const live = d.info.phase === "live" && d.store.status?.simulation === "running";
-        const hit = creature.reachWater(pose, this.terrain, target, d.store.epoch, live);
-        if (hit) this.water?.ripple(hit);
+        creature.reachWater(pose, this.ground, target, d.store.epoch, live);
       }
     }
     this.#contacts?.update(creatures);

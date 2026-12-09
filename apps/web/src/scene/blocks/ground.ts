@@ -47,6 +47,7 @@ const now = (): number => (typeof performance === "undefined" ? Date.now() : per
  * - `supportBelow` finds the nearest exposed solid top at or below a probe (a creature under a
  *   bridge gets the bank, not the deck).
  * - `exterior` finds the highest exposed solid top of a column (sun bounds, scatter).
+ * - `solidAt` says whether one block is solid.
  * - `waterAtCell` finds the body whose region (six-connected fluid cells from its anchor, across
  *   chunks) holds a block.
  *
@@ -170,6 +171,11 @@ export class Ground {
     if (labels === undefined) return undefined;
     const ord = labels[(pos.x & 15) + CHUNK_SIZE * ((pos.z & 15) + CHUNK_SIZE * (pos.y & 15))]!;
     return ord === 0 ? undefined : this.#bodies.get(this.#ids[ord]!);
+  }
+
+  /** True when the block `pos` is inside the volume and made of a solid (ground, building or bedrock) material. */
+  solidAt(pos: BlockPos): boolean {
+    return this.store.contains(pos) && this.#cat(pos.x, pos.y, pos.z) === SOLID;
   }
 
   #hit(bx: number, by: number, bz: number): SolidHit {

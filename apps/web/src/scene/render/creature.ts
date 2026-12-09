@@ -1,7 +1,7 @@
 import type { Activity, Entity, Vec3 } from "@symbios/contracts";
 import { type AnimationAction, type AnimationClip, AnimationMixer, LoopOnce, LoopRepeat, MathUtils, type Object3D, Vector3 } from "three";
 import { type VisualPose, wrapAngle } from "../stream/interpolation.ts";
-import type { TerrainData } from "../terrain/terrain-data.ts";
+import type { Ground } from "../blocks/ground.ts";
 import { shoreContact, type WaterContact } from "./action-contact.ts";
 
 /**
@@ -82,7 +82,7 @@ export class CreatureController {
   #yawOffset = 0;
   readonly #mouthPosition = new Vector3();
   readonly #contactPosition = new Vector3();
-  #bankSample: { x: number; y: number; z: number; yaw: number; tx: number | undefined; tz: number | undefined; contact: WaterContact | undefined } | undefined;
+  #bankSample: { ground: Ground | undefined; x: number; y: number; z: number; yaw: number; tx: number | undefined; tz: number | undefined; contact: WaterContact | undefined } | undefined;
   #sipEpoch: string | undefined;
   #lastSipTick = -1;
   readonly #sipsAtTick = new Set<string>();
@@ -190,7 +190,7 @@ export class CreatureController {
   }
 
   /** Align the authored dip to the actual water surface. Return one impact at mouth contact. */
-  reachWater(pose: VisualPose, terrain: TerrainData, target: Vec3 | undefined, epoch: string | undefined, fresh: boolean): WaterContact | undefined {
+  reachWater(pose: VisualPose, ground: Ground | undefined, target: Vec3 | undefined, epoch: string | undefined, fresh: boolean): WaterContact | undefined {
     const activity = pose.activity;
     const parent = this.root.parent;
     if (this.#current !== "drink" || activity?.kind !== "drink" || activity.phase !== "perform" || !parent || !this.#muzzle) return;
@@ -199,8 +199,8 @@ export class CreatureController {
       this.#sipEpoch = epoch;
     }
     const cached = this.#bankSample;
-    if (!cached || cached.x !== pose.x || cached.y !== pose.y || cached.z !== pose.z || cached.yaw !== pose.yaw || cached.tx !== target?.x || cached.tz !== target?.z) {
-      this.#bankSample = { x: pose.x, y: pose.y, z: pose.z, yaw: pose.yaw, tx: target?.x, tz: target?.z, contact: shoreContact(terrain, pose, target) };
+    if (!cached || cached.ground !== ground || cached.x !== pose.x || cached.y !== pose.y || cached.z !== pose.z || cached.yaw !== pose.yaw || cached.tx !== target?.x || cached.tz !== target?.z) {
+      this.#bankSample = { ground, x: pose.x, y: pose.y, z: pose.z, yaw: pose.yaw, tx: target?.x, tz: target?.z, contact: ground ? shoreContact(ground, pose, target) : undefined };
     }
     const contact = this.#bankSample?.contact;
     if (!contact) return;

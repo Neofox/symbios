@@ -54,7 +54,7 @@ The HUD's "drop connection" button simulates a socket drop. Pressing it again re
 | `render/creature.ts` | Clip from activity and visual speed (never from cosmetics), crossfades, gaze, blink, sprout droop by energy, fallbacks for missing clips |
 | `render/camera.ts` | Elevated perspective three-quarter view by default, an ortho map bookmark, follow, cinematic drift. Everything eases |
 | `render/materials.ts` | The one voxel material: vertex colours, flat shading, wind sway and emissive from `_fx`, moonlit night grade |
-| `render/water.ts` | Sea, one merged mesh for the pond, lake and river pools (each at its level), waterfall sheets and foam where levels meet, sky dome |
+| `render/water.ts` | Flat water per 32 m region from verified water bodies at `levelMm / 1000`, a sea horizon, static fall sheets, sky dome |
 | `render/props.ts`, `render/scatter.ts` | Instanced terrain props per asset and LOD, culled per instance; seeded cosmetic scatter in lazy 16 m chunks |
 | `render/metrics.ts` | Frame interval, CPU and GPU-timer percentiles, draw calls, triangles, renderer string |
 | `dev/` | Harness and HUD (original timber-and-parchment skin, CSS only); `preview.html` renders asset sources live for authoring |

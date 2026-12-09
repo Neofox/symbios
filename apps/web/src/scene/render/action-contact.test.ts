@@ -4,49 +4,71 @@ import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import type { Activity, Vec3 } from "@symbios/contracts";
 import { WorldSnapshotFixtures } from "@symbios/contracts/fixtures";
 import sprout from "../../../../../assets/source/creatures/creature.prototype.asset.ts";
-import island from "../../../../../assets/source/terrain/island.terrain.ts";
+import { body, fixture, floor, type Fixture } from "../blocks/test-fixture.ts";
 import { compileAsset } from "../pipeline/compile.ts";
 import type { VisualPose } from "../stream/interpolation.ts";
-import { cellHeight, pondLevelAt, worldToCell } from "../terrain/terrain-data.ts";
 import { islandPalette } from "../voxel/palette.ts";
 import { shoreContact } from "./action-contact.ts";
 import { clipForActivity, CreatureController } from "./creature.ts";
 
-const terrain = island.build();
 const snapshot = WorldSnapshotFixtures["island-midmorning"]!;
 const creature = snapshot.entities.find((e) => e.creature)!;
-const pond = snapshot.entities.find((e) => e.kind === "water")!.transform.position;
 const drink: Activity = { commandId: "sip-1", kind: "drink", phase: "perform", startedTick: 10, progress: 0.5 };
-const bank: VisualPose = { x: 7.6, y: 0.5, z: 5.4, yaw: 0.9273, visualSpeed: 0, speed: 0, catchingUp: false, activity: drink };
+
+// Volume origin (-4, -2, -4) m at 0.5 m blocks. The stone bank tops out at y = 0 (layer 3); the pool
+// fills x blocks 8..11 and z blocks 4..8 of layer 3, with its surface 0.1 m below the bank.
+const pond = (originY = -2, bump = 0): Fixture =>
+  fixture((set) => {
+    floor(set);
+    for (let x = 8; x < 12; x++) for (let z = 4; z < 9; z++) set(x, 3, z, "water");
+  }, [body("pool_1", { x: 8, y: 3, z: 4 }, -100 + bump)], undefined, { x: -4, y: originY, z: -4 });
+const bank: VisualPose = { x: -0.25, y: 0, z: -0.75, yaw: Math.PI / 2, visualSpeed: 0, speed: 0, catchingUp: false, activity: drink };
+const target: Vec3 = { x: 0.75, y: -0.1, z: -0.75 };
+
+/** A sea cell column beside a one-block step: the bank is layer 4 (top 0.5 m), the sea level 0.375 m. */
+const shore = (originY = -2, bump = 0): Fixture =>
+  fixture((set) => {
+    floor(set);
+    for (let x = 0; x < 12; x++) for (let z = 0; z < 32; z++) set(x, 4, z, "water");
+    for (let x = 12; x < 32; x++) for (let z = 0; z < 32; z++) set(x, 4, z, "stone");
+  }, [body("sea", { x: 0, y: 4, z: 0 }, 375 + bump, "sea")], undefined, { x: -4, y: originY, z: -4 });
 
 describe("streamed action contact", () => {
-  it("uses wet terrain within reach on the actual fixture bank", () => {
-    const contact = shoreContact(terrain, bank, pond)!;
+  it("uses the exposed pool surface within reach on the bank", () => {
+    const f = pond();
+    const contact = shoreContact(f.ground, bank, target)!;
     expect(contact.inland).toBe(true);
-    expect(contact.y).toBe(pondLevelAt(terrain, ...worldToCell(terrain, contact.x, contact.z)));
+    expect(contact.y).toBe(-0.1);
+    expect(contact.x).toBeGreaterThanOrEqual(0);
     expect(Math.hypot(contact.x - bank.x, contact.z - bank.z)).toBeLessThan(1.18);
-    expect(shoreContact(terrain, { ...bank, x: 0.5, y: 1, z: 2.5 }, pond)).toBeUndefined();
+    // Far from the pool, or standing too high or too low for its level, there is no contact.
+    expect(shoreContact(f.ground, { ...bank, x: -3, z: 3.5 }, target)).toBeUndefined();
+    expect(shoreContact(f.ground, { ...bank, y: 0.5 }, target)).toBeUndefined();
+    expect(shoreContact(f.ground, { ...bank, y: -0.4 }, target)).toBeUndefined();
   });
 
-  it("finds the sea from the bank wherever the terrain's base height sits", () => {
-    const sea = terrain.seaLevelMeters;
-    const step = terrain.heightStepMeters;
-    const ground = (x: number, z: number) => terrain.origin.y + cellHeight(terrain, x, z) * step;
-    let pose: (Vec3 & { yaw: number }) | undefined;
-    for (let z = 2; z < terrain.gridDepth - 2 && !pose; z++)
-      for (let x = 2; x < terrain.gridWidth - 2 && !pose; x++) {
-        const h = ground(x, z);
-        if (pondLevelAt(terrain, x, z) !== undefined || h < sea || h - sea > 0.25 || ground(x + 1, z) >= sea || [-2, -1, 0, 1, 2].some((dz) => [0, 1, 2].some((dx) => ground(x - dx, z + dz) < sea || pondLevelAt(terrain, x - dx, z + dz) !== undefined))) continue;
-        pose = { x: terrain.origin.x + (x + 0.5) * terrain.cellSizeMeters, y: h, z: terrain.origin.z + (z + 0.5) * terrain.cellSizeMeters, yaw: Math.PI / 2 };
-      }
-    const contact = shoreContact(terrain, pose!)!;
+  it("does not drink from water that a solid directly covers", () => {
+    const covered = fixture((set) => {
+      floor(set);
+      for (let x = 8; x < 12; x++) for (let z = 4; z < 9; z++) set(x, 3, z, "water");
+      for (let x = 8; x < 12; x++) for (let z = 4; z < 9; z++) set(x, 4, z, "plank");
+    }, [body("pool_1", { x: 8, y: 3, z: 4 }, 0)]);
+    expect(shoreContact(covered.ground, bank, target)).toBeUndefined();
+  });
+
+  it("finds the sea from the bank wherever the volume's base sits", () => {
+    const f = shore();
+    // Stand on the layer-4 bank column x = 12, facing -x toward the sea cells at x <= 11.
+    const pose = { x: wx(12) + 0.25, y: 0.5, z: 0, yaw: -Math.PI / 2 };
+    const contact = shoreContact(f.ground, pose)!;
     expect(contact.inland).toBe(false);
-    const raised = { ...terrain, origin: { ...terrain.origin, y: terrain.origin.y + 2 }, seaLevelMeters: sea + 2, ponds: terrain.ponds.map((p) => ({ ...p, levelMeters: p.levelMeters + 2 })) };
-    expect(shoreContact(raised, { ...pose!, y: pose!.y + 2 })).toEqual({ ...contact, y: contact.y + 2 });
+    expect(contact.y).toBe(0.375);
+    const raised = shore(0, 2000);
+    expect(shoreContact(raised.ground, { ...pose, y: pose.y + 2 })).toEqual({ ...contact, y: contact.y + 2 });
     // Facing inland: dry ground ahead is never water, however high the island sits.
-    const inland = { ...pose!, yaw: -Math.PI / 2 };
-    expect(shoreContact(terrain, inland)).toBeUndefined();
-    expect(shoreContact(raised, { ...inland, y: inland.y + 2 })).toBeUndefined();
+    const inland = { ...pose, yaw: Math.PI / 2 };
+    expect(shoreContact(f.ground, inland)).toBeUndefined();
+    expect(shoreContact(raised.ground, { ...inland, y: inland.y + 2 })).toBeUndefined();
   });
 
   it("touches the surface with the compiled muzzle and emits once per live command", async () => {
@@ -57,13 +79,14 @@ describe("streamed action contact", () => {
     root.rotation.y = bank.yaw;
     root.add(gltf.scene);
     const rig = new CreatureController(gltf.scene, gltf.animations);
+    const ground = pond().ground;
     const muzzle = gltf.scene.getObjectByName("muzzle")!;
     const boots = ["sole_l", "sole_r"].map((name) => gltf.scene.getObjectByName(name)!);
     const position = new Vector3();
     const step = (activity: Activity, fresh: boolean, epoch = "island") => {
       const pose = { ...bank, activity };
       rig.update(1 / 60, creature, pose, 0);
-      return rig.reachWater(pose, terrain, pond, epoch, fresh);
+      return rig.reachWater(pose, ground, target, epoch, fresh);
     };
     let rings = 0;
     for (let frame = 0; frame < 120; frame++) {
@@ -93,3 +116,7 @@ describe("streamed action contact", () => {
     expect(oldRig.resolve("craft")).toBe("work");
   });
 });
+
+function wx(bx: number): number {
+  return -4 + bx / 2;
+}
