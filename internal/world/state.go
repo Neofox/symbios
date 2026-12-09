@@ -86,6 +86,9 @@ func (s *State) Insert(e contracts.Entity) error {
 	if _, err := s.bundle.entityBox(e); err != nil {
 		return fmt.Errorf("world: entity %s: %w", e.ID, err)
 	}
+	if err := s.bundle.checkInventory(e); err != nil {
+		return fmt.Errorf("world: entity %s: %w", e.ID, err)
+	}
 	c := copyEntity(e)
 	s.entities[e.ID] = &c
 	i, _ := slices.BinarySearch(s.order, e.ID)

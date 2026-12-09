@@ -7,7 +7,7 @@
     "health": 0.98
   },
   "maxSpeedMetersPerSecond": 1.4,
-  "carryCapacity": 12,
+  "carryCapacity": 16,
   "asleep": true,
   "gazeTargetId": "ent_000020"
 }

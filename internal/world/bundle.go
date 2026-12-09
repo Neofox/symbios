@@ -61,11 +61,19 @@ func NewBundle(m contracts.WorldManifest, catalog contracts.AssetManifest, start
 		}
 		b.assets[a.AssetID] = assetFootprint{a.Footprint, a.BlocksNavigation, a.BoundsMeters.Max.Y}
 	}
+	// A type's total, slots × maxStack at most, must fit an event's quantityAfter.
+	if inv := m.Inventory; inv.Slots < 1 || inv.Slots > 64 || inv.MaxStack < 1 || inv.MaxStack > 10000 || inv.Slots*inv.MaxStack > 10000 {
+		return nil, fmt.Errorf("world: inventory rules %+v: want 1–64 slots and slots × maxStack in 1–10000", inv)
+	}
+	craft, crafts := b.manifestDefinition(contracts.ActionKindCraft)
 	for _, recipe := range m.Recipes {
 		if id := recipe.StationAssetID; id != nil {
 			if _, ok := b.assets[*id]; !ok {
 				return nil, fmt.Errorf("world: unknown station asset %s", *id)
 			}
+		}
+		if crafts && recipe.DurationMillis > craft.MaxDurationMillis {
+			return nil, fmt.Errorf("world: %s takes %d ms, longer than craft's %d", recipe.RecipeID, recipe.DurationMillis, craft.MaxDurationMillis)
 		}
 	}
 	b.start, err = blocks.NewVolume(start, b.manifest.Blocks)

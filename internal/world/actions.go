@@ -38,17 +38,24 @@ func handlerFor(kind contracts.ActionKind) (actionHandler, bool) {
 	switch kind {
 	case contracts.ActionKindMoveTo:
 		return actionHandler{admit: admitMove}, true
+	case contracts.ActionKindCraft:
+		return actionHandler{admit: admitCraft, complete: completeCraft}, true
 	}
 	return actionHandler{}, false
 }
 
 // actionDefinition looks up the manifest's definition of kind.
 func (s *State) actionDefinition(kind contracts.ActionKind) (contracts.ActionDefinition, bool) {
-	if s.bundle != nil {
-		for _, def := range s.bundle.manifest.Actions {
-			if def.Kind == kind {
-				return def, true
-			}
+	if s.bundle == nil {
+		return contracts.ActionDefinition{}, false
+	}
+	return s.bundle.manifestDefinition(kind)
+}
+
+func (t *Bundle) manifestDefinition(kind contracts.ActionKind) (contracts.ActionDefinition, bool) {
+	for _, def := range t.manifest.Actions {
+		if def.Kind == kind {
+			return def, true
 		}
 	}
 	return contracts.ActionDefinition{}, false
@@ -111,7 +118,7 @@ func (s *State) submitAction(cmd contracts.ActionCommand, out *StepOutput, pause
 		if reason != "" {
 			return reason, false
 		}
-		_, defined := s.actionDefinition(kind)
+		def, defined := s.actionDefinition(kind)
 		h, implemented := handlerFor(kind)
 		if !defined || !implemented {
 			return contracts.ActionReasonCodeNotPermitted, false
@@ -129,6 +136,12 @@ func (s *State) submitAction(cmd contracts.ActionCommand, out *StepOutput, pause
 		millis, reason := h.admit(s, actor, cmd)
 		if reason != "" {
 			return reason, false
+		}
+		// Restore refuses a cursor that outlasts its definition, counted in
+		// ticks; admission refuses to create one. Bundle checks keep the data
+		// inside it, so this is a fault rather than a rule.
+		if s.ticksFor(millis) > s.ticksFor(int64(def.MaxDurationMillis)) {
+			return contracts.ActionReasonCodeInternalError, false
 		}
 		a.DoneAt = s.Tick + s.ticksFor(millis)
 		if kind == contracts.ActionKindMoveTo {
@@ -174,12 +187,41 @@ func (ActionSystem) Step(s *State, out *StepOutput) {
 	}
 }
 
-// stepTimed advances an action with a fixed duration. No timed kind has a
-// handler yet, so admission and restore never create such a cursor; were one
-// to exist, it fails as a fault rather than stopping the tick loop.
+// stepTimed advances an action with a fixed duration. Its first step makes it
+// running in phase perform. Progress is the elapsed fraction of
+// (AcceptedAt, DoneAt]. At DoneAt the kind's complete re-runs its checks and
+// applies the whole effect, its drafts before completed; a failed check ends
+// it failed with no change. Any terminal status clears the creature's Activity
+// and, by returning true, the cursor.
 func (s *State) stepTimed(a *activeAction, out *StepOutput) bool {
-	s.finishAction(a.CommandID, contracts.ActionStatusFailed, contracts.ActionReasonCodeInternalError, out)
-	return true
+	rec := s.Commands.byID[a.CommandID]
+	h, _ := handlerFor(a.Kind)
+	rec.Outcome.Progress = min(1, float64(s.Tick-a.AcceptedAt)/float64(a.DoneAt-a.AcceptedAt))
+	actor, reason := s.actionActor(a.CreatureID)
+	if reason != "" {
+		s.finishAction(a.CommandID, contracts.ActionStatusFailed, reason, out)
+		return true
+	}
+	if rec.Outcome.Status == contracts.ActionStatusAccepted {
+		phase := contracts.ActionPhasePerform
+		rec.Outcome.Phase = &phase
+		s.transitionAction(a.CommandID, contracts.ActionStatusRunning, "", out)
+	}
+	if s.Tick >= a.DoneAt {
+		status := contracts.ActionStatusCompleted
+		if reason = h.complete(s, actor, rec.Command, out); reason != "" {
+			status = contracts.ActionStatusFailed
+		}
+		s.finishAction(a.CommandID, status, reason, out)
+		return true
+	}
+	var target *contracts.Vec3
+	if h.target != nil {
+		target = h.target(s, rec.Command)
+	}
+	actor.Activity = &contracts.Activity{CommandID: a.CommandID, Kind: a.Kind, Phase: contracts.ActionPhasePerform,
+		Progress: rec.Outcome.Progress, StartedTick: *rec.Outcome.StartedTick, TargetPosition: target}
+	return false
 }
 
 // Internal callers select transitions from the lifecycle table. An illegal

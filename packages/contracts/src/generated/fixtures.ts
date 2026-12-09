@@ -626,7 +626,7 @@ export const CreatureBodyFixtures: Readonly<Record<string, T.CreatureBody>> = {
       "health": 0.98
     },
     "maxSpeedMetersPerSecond": 1.4,
-    "carryCapacity": 12,
+    "carryCapacity": 16,
     "asleep": true,
     "gazeTargetId": "ent_000020"
   },
@@ -639,7 +639,7 @@ export const CreatureBodyFixtures: Readonly<Record<string, T.CreatureBody>> = {
       "health": 0.98
     },
     "maxSpeedMetersPerSecond": 1.4,
-    "carryCapacity": 12,
+    "carryCapacity": 16,
     "asleep": false
   },
 };
@@ -808,11 +808,11 @@ export const DecisionRequestFixtures: Readonly<Record<string, T.DecisionRequest>
             "health": 0.98
           },
           "maxSpeedMetersPerSecond": 1.4,
-          "carryCapacity": 12,
+          "carryCapacity": 16,
           "asleep": false
         },
         "inventory": {
-          "capacity": 12,
+          "capacity": 16,
           "items": [
             {
               "itemType": "food.berry",
@@ -1087,11 +1087,11 @@ export const DecisionRequestFixtures: Readonly<Record<string, T.DecisionRequest>
             "health": 0.98
           },
           "maxSpeedMetersPerSecond": 1.4,
-          "carryCapacity": 12,
+          "carryCapacity": 16,
           "asleep": false
         },
         "inventory": {
-          "capacity": 12,
+          "capacity": 16,
           "items": [
             {
               "itemType": "food.berry",
@@ -1546,11 +1546,11 @@ export const EntityFixtures: Readonly<Record<string, T.Entity>> = {
         "health": 0.98
       },
       "maxSpeedMetersPerSecond": 1.4,
-      "carryCapacity": 12,
+      "carryCapacity": 16,
       "asleep": false
     },
     "inventory": {
-      "capacity": 12,
+      "capacity": 16,
       "items": [
         {
           "itemType": "food.berry",
@@ -1592,11 +1592,11 @@ export const EntityFixtures: Readonly<Record<string, T.Entity>> = {
         "health": 0.98
       },
       "maxSpeedMetersPerSecond": 1.4,
-      "carryCapacity": 12,
+      "carryCapacity": 16,
       "asleep": false
     },
     "inventory": {
-      "capacity": 12,
+      "capacity": 16,
       "items": [
         {
           "itemType": "food.berry",
@@ -1897,11 +1897,11 @@ export const ObservationFixtures: Readonly<Record<string, T.Observation>> = {
           "health": 0.98
         },
         "maxSpeedMetersPerSecond": 1.4,
-        "carryCapacity": 12,
+        "carryCapacity": 16,
         "asleep": false
       },
       "inventory": {
-        "capacity": 12,
+        "capacity": 16,
         "items": [
           {
             "itemType": "food.berry",
@@ -3082,11 +3082,11 @@ export const WorldSnapshotFixtures: Readonly<Record<string, T.WorldSnapshot>> = 
             "health": 0.98
           },
           "maxSpeedMetersPerSecond": 1.4,
-          "carryCapacity": 12,
+          "carryCapacity": 16,
           "asleep": false
         },
         "inventory": {
-          "capacity": 12,
+          "capacity": 16,
           "items": [
             {
               "itemType": "food.berry",
@@ -3339,11 +3339,11 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
                 "health": 0.98
               },
               "maxSpeedMetersPerSecond": 1.4,
-              "carryCapacity": 12,
+              "carryCapacity": 16,
               "asleep": false
             },
             "inventory": {
-              "capacity": 12,
+              "capacity": 16,
               "items": [
                 {
                   "itemType": "food.berry",
@@ -3640,11 +3640,11 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
                 "health": 0.98
               },
               "maxSpeedMetersPerSecond": 1.4,
-              "carryCapacity": 12,
+              "carryCapacity": 16,
               "asleep": false
             },
             "inventory": {
-              "capacity": 12,
+              "capacity": 16,
               "items": [
                 {
                   "itemType": "food.berry",
@@ -4041,11 +4041,11 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
                 "health": 0.98
               },
               "maxSpeedMetersPerSecond": 1.4,
-              "carryCapacity": 12,
+              "carryCapacity": 16,
               "asleep": false
             },
             "inventory": {
-              "capacity": 12,
+              "capacity": 16,
               "items": [
                 {
                   "itemType": "food.berry",
@@ -4132,11 +4132,11 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
                 "health": 0.98
               },
               "maxSpeedMetersPerSecond": 1.4,
-              "carryCapacity": 12,
+              "carryCapacity": 16,
               "asleep": false
             },
             "inventory": {
-              "capacity": 12,
+              "capacity": 16,
               "items": [
                 {
                   "itemType": "food.berry",
