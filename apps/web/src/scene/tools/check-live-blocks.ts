@@ -1,0 +1,335 @@
+// Live block mirror check. Starts its own runtime on a private loopback port and a Vite dev server
+// whose /v1 proxy (WebSocket included) points at it, then opens the live page in two independent
+// browser contexts. Each viewer's epoch and block world fingerprint, recomputed in the page from
+// every cell it holds, must equal the runtime's snapshot. Then the runtime is restarted on the same
+// port: both viewers must leave `live`, download the new epoch's blocks and converge on it, again
+// matching the new snapshot. Everything the check starts is stopped before it exits.
+//
+//   pnpm --dir apps/web exec node src/scene/tools/check-live-blocks.ts
+//     [--runtime <binary>]   use a built runtime instead of `go build ./cmd/runtime`
+//     [--out apps/web/.captures/live-blocks]   report.json and one screenshot per viewer
+//     [--window-position x,y]
+//
+// Headed Chrome through playwright-core, like the capture tool. Exits non-zero on any failed
+// comparison and on any page error or console error other than the refused WebSocket connections
+// while the runtime is down.
+import { spawn, spawnSync, type ChildProcess } from "node:child_process";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { createServer as createNetServer } from "node:net";
+import { tmpdir } from "node:os";
+import { join, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
+import { chromium, type Browser, type Page } from "playwright-core";
+import { createServer, type ViteDevServer } from "vite";
+
+const args = process.argv.slice(2);
+const opt = (name: string, def: string) => {
+  const i = args.indexOf(`--${name}`);
+  return i >= 0 && args[i + 1] ? args[i + 1]! : def;
+};
+const repo = fileURLToPath(new URL("../../../../../", import.meta.url));
+const web = join(repo, "apps/web");
+const out = resolve(repo, opt("out", "apps/web/.captures/live-blocks"));
+const windowPosition = opt("window-position", "");
+const WORLD = "wld_island";
+const READY_MILLIS = 90_000;
+const CONVERGE_MILLIS = 60_000;
+
+interface Snapshot {
+  epoch: string;
+  eventCursor: number;
+  blocks: { revision: number; fingerprint: string };
+}
+
+interface ViewerState {
+  ready: boolean;
+  phase: string;
+  driverEpoch: string | undefined;
+  syncEpoch: string | undefined;
+  syncState: string;
+  blockRevision: number | undefined;
+  downloads: number;
+  storeEpoch: string | undefined;
+  /** The fingerprint the store verified at download (the download's, after recomputing it). */
+  storeFingerprint: string | undefined;
+  /** The world fingerprint recomputed here from every chunk's cells, wet bits and the bodies. */
+  recomputedFingerprint: string | undefined;
+  chunks: number;
+  recomputeMillis: number;
+  sameStore: boolean;
+}
+
+const failures: string[] = [];
+const fail = (msg: string) => {
+  failures.push(msg);
+  console.error(`FAIL ${msg}`);
+};
+
+function freePort(): Promise<number> {
+  return new Promise((ok, no) => {
+    const s = createNetServer();
+    s.unref();
+    s.on("error", no);
+    s.listen(0, "127.0.0.1", () => {
+      const port = (s.address() as { port: number }).port;
+      s.close(() => ok(port));
+    });
+  });
+}
+
+const delay = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+/** Polls `get` until it returns a value or `ms` passes. */
+async function until<T>(what: string, ms: number, get: () => Promise<T | undefined>): Promise<T> {
+  const t0 = Date.now();
+  for (;;) {
+    const v = await get().catch(() => undefined);
+    if (v !== undefined) return v;
+    if (Date.now() - t0 > ms) throw new Error(`timed out after ${ms} ms waiting for ${what}`);
+    await delay(200);
+  }
+}
+
+function buildRuntime(dir: string): string {
+  const bin = join(dir, "runtime");
+  const go = spawnSync("go", ["build", "-o", bin, "./cmd/runtime"], { cwd: repo, stdio: "inherit" });
+  if (go.error || go.status !== 0) {
+    // `go` may live behind mise only.
+    const viaMise = spawnSync("mise", ["exec", "--", "go", "build", "-o", bin, "./cmd/runtime"], { cwd: repo, stdio: "inherit" });
+    if (viaMise.error || viaMise.status !== 0) throw new Error("could not build ./cmd/runtime (go build failed)");
+  }
+  return bin;
+}
+
+let runtime: ChildProcess | undefined;
+const runtimeLog: string[] = [];
+
+/** Starts the runtime binary from the repo root, isolated from any operator configuration. */
+async function startRuntime(bin: string, port: number): Promise<void> {
+  const env = {
+    ...process.env,
+    SYMBIOS_ADDR: `127.0.0.1:${port}`,
+    SYMBIOS_WORLD_DIR: "worlds/island",
+    SYMBIOS_ASSET_DIR: "assets/runtime",
+    SYMBIOS_COMMAND_FILE: "scripts/examples/walk-to-oak.json",
+    SYMBIOS_DATABASE_URL: "",
+    SYMBIOS_ADMIN_TOKEN: "",
+    SYMBIOS_PRICING_FILE: "",
+    SYMBIOS_TIME_SCALE: "1",
+  };
+  const child = spawn(bin, [], { cwd: repo, env, stdio: ["ignore", "pipe", "pipe"] });
+  runtime = child;
+  const keep = (b: Buffer) => runtimeLog.push(...b.toString().split("\n").filter(Boolean));
+  child.stdout!.on("data", keep);
+  child.stderr!.on("data", keep);
+  await until(`the runtime on :${port}`, 30_000, async () => {
+    if (child.exitCode !== null) throw new Error(`runtime exited with ${child.exitCode}: ${runtimeLog.slice(-5).join(" | ")}`);
+    const r = await fetch(`http://127.0.0.1:${port}/readyz`);
+    return r.ok ? true : undefined;
+  });
+}
+
+async function stopRuntime(): Promise<void> {
+  const child = runtime;
+  runtime = undefined;
+  if (!child || child.exitCode !== null || child.signalCode !== null) return;
+  const exited = new Promise<void>((r) => child.once("exit", () => r()));
+  child.kill("SIGTERM");
+  const killed = await Promise.race([exited.then(() => true), delay(5000).then(() => false)]);
+  if (!killed) {
+    child.kill("SIGKILL");
+    await exited;
+  }
+}
+
+async function snapshot(port: number): Promise<Snapshot> {
+  const r = await fetch(`http://127.0.0.1:${port}/v1/worlds/${WORLD}/snapshot`);
+  if (!r.ok) throw new Error(`snapshot: HTTP ${r.status}`);
+  const s = (await r.json()) as Snapshot;
+  return { epoch: s.epoch, eventCursor: s.eventCursor, blocks: { revision: s.blocks.revision, fingerprint: s.blocks.fingerprint } };
+}
+
+/**
+ * Reads a viewer's state. The world fingerprint is recomputed with the shared codec (the module the
+ * page itself imports, through the dev server) from the cells of the store the scene draws.
+ */
+async function viewerState(page: Page, contracts: string): Promise<ViewerState> {
+  return page.evaluate(async (contracts) => {
+    const s = window.symbios!;
+    const { chunkFingerprint, worldFingerprint, CHUNK_CELLS } = (await import(/* @vite-ignore */ contracts)) as typeof import("@symbios/contracts");
+    const store = s.scene.ground?.store;
+    let recomputedFingerprint: string | undefined;
+    let recomputeMillis = 0;
+    if (store) {
+      const t0 = performance.now();
+      const fingerprints: string[] = [];
+      for (let i = 0; i < store.chunkCount; i++) {
+        const c = store.chunk(i);
+        fingerprints.push(chunkFingerprint(c.cells ?? new Uint16Array(CHUNK_CELLS).fill(c.uniform!), c.wet));
+      }
+      recomputedFingerprint = worldFingerprint(fingerprints, store.water);
+      recomputeMillis = Math.round(performance.now() - t0);
+    }
+    const st = s.sync.status;
+    return {
+      ready: s.ready,
+      phase: s.driver.info.phase,
+      driverEpoch: s.driver.info.epoch,
+      syncEpoch: st.epoch,
+      syncState: st.state,
+      blockRevision: st.blockRevision,
+      downloads: st.downloads,
+      storeEpoch: store?.epoch,
+      storeFingerprint: store?.fingerprint,
+      recomputedFingerprint,
+      chunks: store?.chunkCount ?? 0,
+      recomputeMillis,
+      sameStore: store !== undefined && store === s.sync.store,
+    };
+  }, contracts);
+}
+
+function compare(label: string, v: ViewerState, snap: Snapshot): void {
+  if (!v.ready) fail(`${label}: not ready (phase ${v.phase}, sync ${v.syncState})`);
+  if (v.phase !== "live") fail(`${label}: phase ${v.phase}, not live`);
+  for (const [k, e] of [["driver", v.driverEpoch], ["sync", v.syncEpoch], ["drawn store", v.storeEpoch]] as const) {
+    if (e !== snap.epoch) fail(`${label}: ${k} epoch ${e} is not the snapshot's ${snap.epoch}`);
+  }
+  if (!v.sameStore) fail(`${label}: the scene draws a store other than the sync's published one`);
+  if (v.recomputedFingerprint !== snap.blocks.fingerprint) fail(`${label}: recomputed fingerprint ${v.recomputedFingerprint} is not the snapshot's ${snap.blocks.fingerprint}`);
+  if (v.storeFingerprint !== snap.blocks.fingerprint) fail(`${label}: store fingerprint ${v.storeFingerprint} is not the snapshot's ${snap.blocks.fingerprint}`);
+  if (v.blockRevision !== snap.blocks.revision) fail(`${label}: block revision ${v.blockRevision} is not the snapshot's ${snap.blocks.revision}`);
+}
+
+mkdirSync(out, { recursive: true });
+const work = mkdtempSync(join(tmpdir(), "symbios-live-blocks-"));
+let vite: ViteDevServer | undefined;
+let browser: Browser | undefined;
+const report: Record<string, unknown> = { startedAt: new Date().toISOString() };
+/** Console errors while the runtime is down that are expected: the socket's refused reconnects. */
+const OUTAGE_ERRORS = [/WebSocket connection to 'ws:\/\/127\.0\.0\.1:\d+\/v1\/worlds\/wld_island\/stream.*' failed/];
+let outage = false;
+const pageErrors: { viewer: string; during: "outage" | "running"; text: string; expected: boolean }[] = [];
+try {
+  const runtimePort = await freePort();
+  const vitePort = await freePort();
+  report.ports = { runtime: runtimePort, vite: vitePort };
+  const bin = opt("runtime", "") || buildRuntime(work);
+  await startRuntime(bin, runtimePort);
+  const first = await snapshot(runtimePort);
+  report.firstSnapshot = first;
+  console.log(`runtime on :${runtimePort}, epoch ${first.epoch}, blocks ${JSON.stringify(first.blocks)}`);
+
+  // The dev server reads its proxy target when it loads vite.config.ts.
+  process.env.SYMBIOS_RUNTIME_URL = `http://127.0.0.1:${runtimePort}`;
+  vite = await createServer({ root: web, configFile: join(web, "vite.config.ts"), logLevel: "warn", server: { host: "127.0.0.1", port: vitePort, strictPort: true } });
+  await vite.listen();
+  const origin = `http://127.0.0.1:${vitePort}`;
+  const contracts = `/@fs${join(repo, "packages/contracts/src/index.ts")}`;
+  console.log(`dev server on ${origin}, /v1 -> :${runtimePort}`);
+
+  browser = await chromium.launch({
+    channel: "chrome",
+    headless: false,
+    args: ["--hide-scrollbars", "--disable-background-timer-throttling", "--disable-renderer-backgrounding", "--disable-backgrounding-occluded-windows", ...(windowPosition ? [`--window-position=${windowPosition}`] : [])],
+  });
+  const viewers: { label: string; page: Page }[] = [];
+  for (const label of ["viewer A", "viewer B"]) {
+    // Separate contexts: no shared cache, storage or connection.
+    const ctx = await browser.newContext({ viewport: { width: 1280, height: 720 }, deviceScaleFactor: 1 });
+    const page = await ctx.newPage();
+    page.on("pageerror", (e) => pageErrors.push({ viewer: label, during: outage ? "outage" : "running", text: String(e), expected: false }));
+    page.on("console", (m) => {
+      if (m.type() !== "error") return;
+      const text = m.text();
+      pageErrors.push({ viewer: label, during: outage ? "outage" : "running", text, expected: outage && OUTAGE_ERRORS.some((p) => p.test(text)) });
+    });
+    await page.goto(`${origin}/?hud=0&dpr=1`);
+    viewers.push({ label, page });
+  }
+  for (const v of viewers) await v.page.waitForFunction(() => window.symbios?.ready === true, undefined, { timeout: READY_MILLIS, polling: 100 });
+
+  // ---- both viewers against the first runtime
+  const before: Record<string, ViewerState> = {};
+  for (const v of viewers) {
+    const state = await viewerState(v.page, contracts);
+    before[v.label] = state;
+    compare(`${v.label} (first epoch)`, state, first);
+    console.log(`${v.label}: ${JSON.stringify(state)}`);
+    await v.page.screenshot({ path: join(out, `${v.label.replace(" ", "-")}-first.jpg`), type: "jpeg", quality: 80 });
+  }
+  // The snapshot is read again: blocks must not have moved while the viewers were read.
+  const firstAgain = await snapshot(runtimePort);
+  if (firstAgain.blocks.fingerprint !== first.blocks.fingerprint || firstAgain.epoch !== first.epoch) fail(`the runtime's blocks changed during the check: ${JSON.stringify(firstAgain)}`);
+  report.first = before;
+
+  // ---- restart: a new process is a new epoch
+  outage = true;
+  const stoppedAt = Date.now();
+  await stopRuntime();
+  const left: Record<string, string> = {};
+  for (const v of viewers) {
+    left[v.label] = await until(`${v.label} to leave live`, 15_000, async () => {
+      const ph = await v.page.evaluate(() => window.symbios!.driver.info.phase);
+      return ph !== "live" ? ph : undefined;
+    }).catch((e: unknown) => {
+      fail(`${v.label}: ${String(e)}`);
+      return "live";
+    });
+  }
+  report.whileDown = left;
+  console.log(`runtime stopped; viewers: ${JSON.stringify(left)}`);
+  await startRuntime(bin, runtimePort);
+  const restartedAt = Date.now();
+  const second = await snapshot(runtimePort);
+  report.secondSnapshot = second;
+  console.log(`runtime restarted after ${restartedAt - stoppedAt} ms, epoch ${second.epoch}, blocks ${JSON.stringify(second.blocks)}`);
+  if (second.epoch === first.epoch) fail(`the restarted runtime kept epoch ${first.epoch}`);
+
+  // Both viewers wait at once, so each one's time is its own.
+  const converged = await Promise.all(
+    viewers.map(async (v) => {
+      const ok = await v.page
+        .waitForFunction(
+          (epoch) => {
+            const s = window.symbios!;
+            return s.ready && s.driver.info.phase === "live" && s.driver.info.epoch === epoch && s.sync.status.epoch === epoch && s.scene.ground?.store.epoch === epoch;
+          },
+          second.epoch,
+          { timeout: CONVERGE_MILLIS, polling: 100 },
+        )
+        .then(() => true, () => false);
+      return { ok, millis: Date.now() - restartedAt };
+    }),
+  );
+  // Refused reconnects that began before the restart may still be reported; the outage ends here.
+  outage = false;
+  const after: Record<string, ViewerState & { convergedMillis: number }> = {};
+  for (const [k, v] of viewers.entries()) {
+    const c = converged[k]!;
+    if (!c.ok) fail(`${v.label}: did not converge on epoch ${second.epoch} within ${CONVERGE_MILLIS} ms`);
+    const state = await viewerState(v.page, contracts);
+    after[v.label] = { ...state, convergedMillis: c.millis };
+    compare(`${v.label} (new epoch)`, state, second);
+    if (state.downloads <= before[v.label]!.downloads) fail(`${v.label}: no new block download (${before[v.label]!.downloads} -> ${state.downloads})`);
+    console.log(`${v.label}: converged ${c.millis} ms after the restart; ${JSON.stringify(state)}`);
+    await v.page.screenshot({ path: join(out, `${v.label.replace(" ", "-")}-second.jpg`), type: "jpeg", quality: 80 });
+  }
+  report.second = after;
+} catch (e) {
+  fail(`check aborted: ${(e as Error).stack ?? String(e)}`);
+} finally {
+  await browser?.close().catch(() => undefined);
+  await vite?.close().catch(() => undefined);
+  await stopRuntime().catch(() => undefined);
+  rmSync(work, { recursive: true, force: true });
+}
+
+const unexpected = pageErrors.filter((e) => !e.expected);
+for (const e of unexpected) fail(`${e.viewer}: console error (${e.during}): ${e.text}`);
+report.pageErrors = pageErrors;
+report.runtimeLogTail = runtimeLog.slice(-20);
+report.failures = failures;
+writeFileSync(join(out, "report.json"), `${JSON.stringify(report, null, 2)}\n`);
+console.log(`wrote ${join(out, "report.json")}; ${pageErrors.length} console errors (${pageErrors.length - unexpected.length} expected while the runtime was down); ${failures.length} failures`);
+process.exit(failures.length > 0 ? 1 : 0);
