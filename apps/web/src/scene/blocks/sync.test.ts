@@ -486,6 +486,21 @@ describe("BlockSync: drift and reload()", () => {
     await flush();
     expect(h.published.map((p) => [p.kind, p.changedChunks])).toEqual([["baseline", [0, 1, 2, 3]], ["reload", []]]);
   });
+  it("a 409 whose new log restarts lower forgets the old log's held summary", async () => {
+    const h = harness();
+    await h.live();
+    h.send(h.quiet(9));
+    // A summary from the old log, ahead of the mirror: held, and it starts a backfill.
+    expect(h.heartbeat({ eventCursor: 12, blocks: { revision: 12, fingerprint: "0123456789abcdef" } }).kind).toBe("backfill");
+    h.backfills[0]!.reject(new ObserverHttpError(409, undefined));
+    await flush();
+    h.snapshot({ eventCursor: 2 }); // the replacement log is shorter
+    expect(h.sync.status.state).toBe("resyncing");
+    h.serve(h.downloads.length - 1, { ...h.authority.download(), eventCursor: 2 });
+    await flush();
+    expect(h.published.map((p) => p.kind)).toEqual(["baseline", "reload"]);
+    expect(h.sync.status).toMatchObject({ state: "live", eventCursor: 2, blockRevision: 0 });
+  });
 });
 
 describe("BlockSync: failures", () => {

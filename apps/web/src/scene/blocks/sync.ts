@@ -265,6 +265,9 @@ export class BlockSync {
   #onBaseline(cursor: number, reason: EventBaselineReason): void {
     this.#stream = cursor;
     if (reason === "start") return;
+    // A new log's cursors are not comparable with the old one's: forget its summary. A skipped
+    // gap is the same log, so its summary stays valid.
+    if (reason === "reset") this.#summary = undefined;
     // Events between the old cursor and this one never reach the mirror: it cannot follow them.
     if (this.#ready && !this.#fatal) this.#begin(cursor, `event history restarted at ${cursor} (${reason})`, true);
   }
