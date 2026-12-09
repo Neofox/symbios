@@ -13,6 +13,6 @@ export { DayStream, DAY_SECONDS } from "./fixtures/day-stream.ts";
 export { BlockSync, type BlockPublication, type BlockSource, type BlockSyncStatus } from "./blocks/sync.ts";
 export { Ground } from "./blocks/ground.ts";
 export { validateBlockAssets } from "./render/block-assets.ts";
-export { HttpPollTransport, liveSession, type LiveSession, type LiveSessionOptions, type PollStatus } from "./stream/http-poll.ts";
+export { liveSession, streamUrl, WsTransport, type LiveSession, type LiveSessionOptions, type WebSocketLike, type WsStatus, type WsTransportOptions } from "./stream/ws.ts";
 export { replaySession, REPLAY_STREAMS, type ReplaySession } from "./fixtures/replay-session.ts";
 export { fetchRecordedWorld, RECORDED_WORLD_PATH, RecordedBlocks } from "./fixtures/recorded-blocks.ts";

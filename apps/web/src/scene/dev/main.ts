@@ -7,20 +7,20 @@ import { REPLAY_STREAMS, replaySession } from "../fixtures/replay-session.ts";
 import { BOOKMARKS } from "../render/camera.ts";
 import { IslandScene, type Quality } from "../render/island-scene.ts";
 import type { StreamDriver } from "../stream/driver.ts";
-import { HttpPollTransport, liveSession } from "../stream/http-poll.ts";
 import type { ReplayTransport } from "../stream/replay.ts";
+import { liveSession, WsTransport } from "../stream/ws.ts";
 import { Hud } from "./hud.ts";
 import { bindCameraInput } from "./input.ts";
 
 /**
- * 0B harness. By default it observes the live runtime for wld_island over HTTP (snapshot polls,
- * event pages and the verified `/blocks` download, through the same-origin `/v1` API; the Vite dev
- * server proxies it to the runtime). With `stream=` it replays a recording with the runtime
+ * 0B harness. By default it observes the live runtime for wld_island over its WebSocket stream (hello,
+ * snapshot, deltas, events and heartbeats), with event pages and the verified `/blocks` download
+ * over HTTP, all through the same-origin `/v1` API; the Vite dev server proxies it to the runtime. With `stream=` it replays a recording with the runtime
  * stopped: the synthetic day stream or a contract fixture, with the committed block export as the
  * recording's block download. URL parameters (all optional):
  *   stream=day|island-walk|revision-gap|epoch-change   view=island|creature|cabin|pond|garden
  *   seek=<sim seconds into the day stream>  rate=<replay speed>  quality=high|balanced|low
- *   dpr=<fixed pixel ratio>  hud=0  follow=1  cinematic=1  bench=<seconds>  poll=<live poll ms>
+ *   dpr=<fixed pixel ratio>  hud=0  follow=1  cinematic=1  bench=<seconds>
  */
 
 const params = new URLSearchParams(location.search);
@@ -38,7 +38,7 @@ declare global {
       scene: IslandScene;
       driver: StreamDriver;
       sync: BlockSync;
-      transport: ReplayTransport | HttpPollTransport;
+      transport: ReplayTransport | WsTransport;
       /** The scene draws an accepted baseline of the current epoch. */
       readonly ready: boolean;
       bench?: unknown;
@@ -78,7 +78,7 @@ async function main(): Promise<void> {
   // ---- stream and block source
   let driver: StreamDriver;
   let sync: BlockSync;
-  let transport: ReplayTransport | HttpPollTransport;
+  let transport: ReplayTransport | WsTransport;
   let replay: ReplayTransport | undefined;
   if (live) {
     // Same origin: the deployed page's own API, or the dev server's /v1 proxy to the runtime.
@@ -86,7 +86,7 @@ async function main(): Promise<void> {
       worldId: LIVE_WORLD,
       client: new ObserverClient(location.origin),
       rules: world.blocks,
-      intervalMillis: Number(params.get("poll") ?? "1000"),
+      origin: location.origin,
     });
     ({ driver, sync, transport } = session);
   } else {
@@ -102,7 +102,7 @@ async function main(): Promise<void> {
     replay = session.transport;
   }
   scene.attach(driver, sync);
-  if (transport instanceof HttpPollTransport) transport.start();
+  if (transport instanceof WsTransport) transport.start();
 
   // ---- camera
   const view = BOOKMARKS[params.get("view") ?? "island"] ?? BOOKMARKS.island!;
@@ -230,12 +230,10 @@ async function main(): Promise<void> {
     if (scene.error !== undefined) return [`${mode}: ${scene.error}`, "error"];
     const info = driver.info;
     if (info.phase === "fatal") return [`${mode}: stream stopped: ${info.detail}`, "error"];
-    if (transport instanceof HttpPollTransport) {
-      const p = transport.status;
-      if (p.stopped || (!p.ok && p.polls > 0)) {
-        const what = scene.ready ? "stale, showing the last verified world" : "runtime unreachable";
-        return [`${mode}: ${what}: ${p.detail}${p.stopped ? "" : ` (retrying, ${p.failures} failed)`}`, "error"];
-      }
+    if (live && (info.phase === "disconnected" || info.phase === "stale")) {
+      const what = scene.ready ? "stale, showing the last verified world" : "runtime unreachable";
+      const w = transport instanceof WsTransport ? transport.status : undefined;
+      return [`${mode}: ${what}: ${info.detail}${w?.state === "reconnecting" ? ` (${w.detail})` : ""}`, "error"];
     }
     const b = sync.status;
     if (b.state === "fatal" || b.state === "stale") return [`${mode}: blocks ${b.state}: ${b.detail}`, "error"];

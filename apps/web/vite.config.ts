@@ -8,11 +8,15 @@ const runtimeAssets = fileURLToPath(new URL("../../assets/runtime", import.meta.
 // The live page calls its own origin's /v1 API; in development that is the runtime
 // (SYMBIOS_ADDR's default), overridable with SYMBIOS_RUNTIME_URL.
 const runtime = process.env.SYMBIOS_RUNTIME_URL ?? "http://127.0.0.1:8080";
+// The stream is a WebSocket, so the proxy upgrades. changeOrigin stays off: the runtime accepts an
+// upgrade only when the browser's Origin names the request's Host, and the page's own host (the
+// proxy's) is what both must say. rewriteWsOrigin would instead let any page read the stream.
+const api = { target: runtime, ws: true, changeOrigin: false };
 
 export default defineConfig({
   publicDir: runtimeAssets,
-  server: { host: "127.0.0.1", port: 5173, strictPort: true, proxy: { "/v1": runtime } },
-  preview: { host: "127.0.0.1", port: 4173, strictPort: true, proxy: { "/v1": runtime } },
+  server: { host: "127.0.0.1", port: 5173, strictPort: true, proxy: { "/v1": api } },
+  preview: { host: "127.0.0.1", port: 4173, strictPort: true, proxy: { "/v1": api } },
   build: {
     target: "es2024",
     sourcemap: true,

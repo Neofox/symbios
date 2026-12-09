@@ -18,12 +18,11 @@ pnpm --filter @symbios/web assets      # compile assets/source → assets/runtim
 pnpm --filter @symbios/web dev         # http://127.0.0.1:5173/ (live; start the runtime: go run ./cmd/runtime)
 ```
 
-Without `stream`, the page observes the live runtime for `wld_island` through its own origin's `/v1` API: snapshot polls, event pages for missed events and one verified `/blocks` download per epoch. The dev server proxies `/v1` to `http://127.0.0.1:8080` (`SYMBIOS_RUNTIME_URL` overrides it). If the runtime cannot be reached, the page shows the error and never a stand-in island. With `stream`, it replays a recording with the runtime stopped, using the committed block export (`world/island.blocks.json.gz`) as the recording's block download.
+Without `stream`, the page observes the live runtime for `wld_island` through its own origin: the WebSocket `/v1/worlds/wld_island/stream` (hello, snapshot, deltas, events, heartbeats), plus HTTP event pages for missed events and one verified `/blocks` download per epoch. The dev and preview servers proxy `/v1` (WebSocket included, `changeOrigin` off so the runtime's same-origin check passes) to `http://127.0.0.1:8080` (`SYMBIOS_RUNTIME_URL` overrides it). A closed socket reconnects with backoff (500 ms to 8 s) and resumes into whatever epoch the runtime has. While it is down or silent the page shows a stale or unreachable banner and never a stand-in island. With `stream`, it replays a recording with the runtime stopped, using the committed block export (`world/island.blocks.json.gz`) as the recording's block download.
 
 | URL parameter | Values | Effect |
 | - | - | - |
 | `stream` | absent (live), `day`, `island-walk`, `revision-gap`, `epoch-change` | Live runtime, synthetic day, or a contract fixture from `@symbios/contracts/fixtures` |
-| `poll` | milliseconds | Live snapshot poll interval (default 1000) |
 | `seek` | seconds | Start the day stream mid-day (server snapshot at that time) |
 | `view` | `island`, `home`, `creature`, `cabin`, `lake`, `spine`, `cove`, `birch`, `map`, `pond`, `bank`, `garden`, `glade`, `stones`, `falls`, `spring`, `quarry`, `tower`, `cave`, `headland`, `wreck` | Camera bookmark (keys `1`–`9` are the first nine) |
 | `rate` | number | Replay speed |
