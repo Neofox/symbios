@@ -1,4 +1,4 @@
-import type { StaticProp } from "@symbios/contracts";
+import { CHUNK_SIZE, type StaticProp } from "@symbios/contracts";
 import { BufferAttribute, BufferGeometry, Group, Mesh, ShaderMaterial, Vector2, Vector3, type Object3D } from "three";
 import type { Ground } from "../blocks/ground.ts";
 import type { AssetLibrary } from "./assets.ts";
@@ -18,6 +18,8 @@ class GroundPatch {
   readonly positions: BufferAttribute;
   readonly span: number;
   readonly tile: number;
+  /** The block columns its tiles cover, inclusive: [x0, z0, x1, z1]; set when placed. */
+  readonly columns = [0, 0, -1, -1];
   #key = "";
 
   constructor(tile: number, rx: number, rz: number) {
@@ -62,6 +64,10 @@ class GroundPatch {
     const o = ground.store.volume.origin;
     const tx = Math.floor((center.x - o.x) / this.tile);
     const tz = Math.floor((center.z - o.z) / this.tile);
+    const bm = ground.store.volume.blockMeters;
+    this.columns.splice(0, 4,
+      Math.floor(((tx - this.span) * this.tile) / bm), Math.floor(((tz - this.span) * this.tile) / bm),
+      Math.ceil(((tx + this.span + 1) * this.tile) / bm) - 1, Math.ceil(((tz + this.span + 1) * this.tile) / bm) - 1);
     // The probe height matters too: the same column holds the ground and a deck above it.
     const key = `${generation}:${tx}:${tz}:${Math.round(center.y * 64)}`;
     if (key === this.#key) return;
@@ -93,13 +99,15 @@ class GroundPatch {
 /**
  * Contact shadows under the potting bench's trestles and every creature's boot soles, laid on
  * the verified block world (Ground). Nothing is drawn until a ground is set; a new ground (a new
- * baseline or a reload) rebuilds the static contacts and re-projects the feet.
+ * baseline or a reload) rebuilds the static contacts, an edit re-lays only those over its changed
+ * chunks, and both re-project the feet. A cleared prop casts none.
  */
 export class GroundContacts {
   readonly group = new Group();
   /** Two per creature, grown on demand; unused ones are hidden. */
   #feet: GroundPatch[] = [];
-  #statics: GroundPatch[] = [];
+  /** Per scenery ID of every prop with ground contacts, its patches (none while it is cleared). */
+  #statics = new Map<string, GroundPatch[]>();
   readonly #p = new Vector3();
   readonly #soles = new WeakMap<Object3D, (Object3D | undefined)[]>();
   readonly #lib: AssetLibrary;
@@ -115,34 +123,75 @@ export class GroundContacts {
   setGround(ground: Ground | undefined, props: readonly StaticProp[]): void {
     this.#ground = ground;
     this.#generation++;
-    for (const patch of [...this.#statics, ...this.#feet]) {
-      this.group.remove(patch.mesh);
-      patch.dispose();
-    }
-    this.#statics = [];
+    for (const patch of [...[...this.#statics.values()].flat(), ...this.#feet]) this.#drop(patch);
+    this.#statics.clear();
     this.#feet = [];
     if (ground === undefined) return;
-    const tile = ground.store.volume.blockMeters;
     for (const prop of props) {
-      const feet = this.#lib.definition(prop.assetId)?.attachmentPoints?.filter((a) => a.name.startsWith("ground_contact_"));
-      if (!feet?.length) continue;
-      const yaw = (prop.rotation * Math.PI) / 2;
-      for (const { position } of feet) {
-        const patch = new GroundPatch(tile, prop.rotation % 2 ? 0.53 : 0.31, prop.rotation % 2 ? 0.31 : 0.53);
-        this.#p.set(
-          prop.x + position.x * Math.cos(yaw) + position.z * Math.sin(yaw),
-          prop.y + position.y,
-          prop.z - position.x * Math.sin(yaw) + position.z * Math.cos(yaw),
-        );
-        patch.place(this.#p, ground, this.#generation);
-        this.#statics.push(patch);
+      if (this.#contactsOf(prop) === undefined) continue;
+      this.#statics.set(prop.id, prop.cleared === true ? [] : this.#lay(prop, ground));
+    }
+  }
+
+  /**
+   * Follows an edit of the ground: re-lays the static contacts over `changedChunks` on `ground`,
+   * drops those of props now cleared, and re-projects the boot contacts. Every other patch stays.
+   */
+  update(ground: Ground, props: readonly StaticProp[], changedChunks: readonly number[]): void {
+    this.#ground = ground;
+    this.#generation++;
+    // The changed chunks' block columns: a patch probes the support of the columns it covers.
+    const grid = ground.store.chunkGrid;
+    const columns = new Set(changedChunks.map((i) => i % (grid.x * grid.z)));
+    const over = (patch: GroundPatch): boolean => {
+      const [x0, z0, x1, z1] = patch.columns;
+      for (let cz = Math.floor(z0! / CHUNK_SIZE); cz <= Math.floor(z1! / CHUNK_SIZE); cz++)
+        for (let cx = Math.floor(x0! / CHUNK_SIZE); cx <= Math.floor(x1! / CHUNK_SIZE); cx++)
+          if (cx >= 0 && cz >= 0 && cx < grid.x && cz < grid.z && columns.has(cx + grid.x * cz)) return true;
+      return false;
+    };
+    for (const prop of props) {
+      const patches = this.#statics.get(prop.id);
+      if (patches === undefined) continue;
+      if (prop.cleared === true) {
+        for (const patch of patches) this.#drop(patch);
+        this.#statics.set(prop.id, []);
+      } else if (patches.length === 0 || patches.some(over)) {
+        for (const patch of patches) this.#drop(patch);
+        this.#statics.set(prop.id, this.#lay(prop, ground));
       }
     }
-    if (this.#statics.length) this.group.add(...this.#statics.map((p) => p.mesh));
+  }
+
+  #contactsOf(prop: StaticProp) {
+    const feet = this.#lib.definition(prop.assetId)?.attachmentPoints?.filter((a) => a.name.startsWith("ground_contact_"));
+    return feet?.length ? feet : undefined;
+  }
+
+  /** New patches under the ground contacts of `prop`, placed on `ground` and drawn. */
+  #lay(prop: StaticProp, ground: Ground): GroundPatch[] {
+    const tile = ground.store.volume.blockMeters;
+    const yaw = (prop.rotation * Math.PI) / 2;
+    return (this.#contactsOf(prop) ?? []).map(({ position }) => {
+      const patch = new GroundPatch(tile, prop.rotation % 2 ? 0.53 : 0.31, prop.rotation % 2 ? 0.31 : 0.53);
+      this.#p.set(
+        prop.x + position.x * Math.cos(yaw) + position.z * Math.sin(yaw),
+        prop.y + position.y,
+        prop.z - position.x * Math.sin(yaw) + position.z * Math.cos(yaw),
+      );
+      patch.place(this.#p, ground, this.#generation);
+      this.group.add(patch.mesh);
+      return patch;
+    });
+  }
+
+  #drop(patch: GroundPatch): void {
+    this.group.remove(patch.mesh);
+    patch.dispose();
   }
 
   /** Places a contact under each boot sole of every creature root given. */
-  update(roots: readonly Object3D[]): void {
+  trackFeet(roots: readonly Object3D[]): void {
     const ground = this.#ground;
     let used = 0;
     if (ground !== undefined) {
@@ -167,8 +216,8 @@ export class GroundContacts {
   }
 
   dispose(): void {
-    for (const patch of [...this.#statics, ...this.#feet]) patch.dispose();
-    this.#statics = [];
+    for (const patch of [...[...this.#statics.values()].flat(), ...this.#feet]) patch.dispose();
+    this.#statics.clear();
     this.#feet = [];
     this.group.removeFromParent();
   }

@@ -1,3 +1,4 @@
+import { CHUNK_SIZE } from "@symbios/contracts";
 import { AdditiveBlending, BufferAttribute, BufferGeometry, Points, ShaderMaterial } from "three";
 import type { Ground } from "../blocks/ground.ts";
 import { hash3 } from "../voxel/grid.ts";
@@ -13,7 +14,21 @@ import { sceneUniforms } from "./materials.ts";
 export interface Fireflies {
   points: Points;
   update(dt: number, night: number): void;
+  /**
+   * Follows an edit of the ground: the fireflies over the changed chunks' columns take their
+   * height from `ground`, at the same place and hover; every other one stays. None is added or
+   * removed (a column with no top left keeps its height).
+   */
+  reground(ground: Ground, changedChunks: readonly number[]): void;
   dispose(): void;
+}
+
+/** Hover height over the exterior top at (x, z), or over the water covering it; undefined without a top. */
+function groundUnder(ground: Ground, x: number, z: number): { top: NonNullable<ReturnType<Ground["exterior"]>>; height: number } | undefined {
+  const top = ground.exterior(x, z);
+  if (top === undefined) return undefined;
+  const pond = ground.waterAtCell({ x: top.block.x, y: top.block.y + 1, z: top.block.z });
+  return { top, height: Math.max(top.topY, pond === undefined ? -Infinity : pond.levelMm / 1000) };
 }
 
 export function createFireflies(ground: Ground, count = 70): Fireflies {
@@ -24,17 +39,20 @@ export function createFireflies(ground: Ground, count = 70): Fireflies {
   const widthZ = v.size.z * v.blockMeters;
   const pos: number[] = [];
   const seed: number[] = [];
+  /** Each firefly's place (x, z, exact) and hover above its ground. */
+  const place: number[] = [];
+  const hover: number[] = [];
   for (let k = 0; pos.length / 3 < count && k < 20000; k++) {
     // One-metre cells over the volume's footprint, a random point inside each.
     const x = v.origin.x + Math.floor(hash3(k, 1, 0, seedBase) * widthX) + hash3(k, 4, 0, 1);
     const z = v.origin.z + Math.floor(hash3(k, 2, 0, seedBase) * widthZ) + hash3(k, 6, 0, 1);
-    const top = ground.exterior(x, z);
-    if (top === undefined) continue;
-    const s = store.materials[top.material];
+    const under = groundUnder(ground, x, z);
+    if (under === undefined) continue;
+    const s = store.materials[under.top.material];
     if (s !== "meadow_grass" && s !== "pond_bed" && !(s === "grass" && hash3(k, 3, 0, 1) < 0.15)) continue;
-    const pond = ground.waterAtCell({ x: top.block.x, y: top.block.y + 1, z: top.block.z });
-    const h = Math.max(top.topY, pond === undefined ? -Infinity : pond.levelMm / 1000);
-    pos.push(x, h + 0.35 + hash3(k, 5, 0, 1) * 0.9, z);
+    place.push(x, z);
+    hover.push(0.35 + hash3(k, 5, 0, 1) * 0.9);
+    pos.push(x, under.height + hover.at(-1)!, z);
     seed.push(hash3(k, 7, 0, 1) * 100);
   }
   const g = new BufferGeometry();
@@ -72,11 +90,31 @@ export function createFireflies(ground: Ground, count = 70): Fireflies {
   const points = new Points(g, mat);
   points.name = "fireflies";
   points.frustumCulled = false;
+  const position = g.getAttribute("position") as BufferAttribute;
   return {
     points,
     update(_dt, night) {
       uNight.value = night;
       points.visible = night > 0.05;
+    },
+    reground(next, changedChunks) {
+      const nv = next.store.volume;
+      const grid = next.store.chunkGrid;
+      const columns = new Set(changedChunks.map((i) => i % (grid.x * grid.z)));
+      if (columns.size === 0) return;
+      let moved = false;
+      for (let i = 0; i < hover.length; i++) {
+        const x = place[2 * i]!;
+        const z = place[2 * i + 1]!;
+        const cx = Math.floor((x - nv.origin.x) / nv.blockMeters / CHUNK_SIZE);
+        const cz = Math.floor((z - nv.origin.z) / nv.blockMeters / CHUNK_SIZE);
+        if (!columns.has(cx + grid.x * cz)) continue;
+        const under = groundUnder(next, x, z);
+        if (under === undefined) continue;
+        position.setY(i, under.height + hover[i]!);
+        moved = true;
+      }
+      if (moved) position.needsUpdate = true;
     },
     dispose() {
       points.removeFromParent();

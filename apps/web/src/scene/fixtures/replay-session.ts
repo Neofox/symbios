@@ -8,7 +8,7 @@ import { DayStream } from "./day-stream.ts";
 import { RecordedBlocks } from "./recorded-blocks.ts";
 
 /** The recordings the dev page can replay with the runtime stopped. */
-export const REPLAY_STREAMS = ["day", "island-walk", "revision-gap", "epoch-change"] as const;
+export const REPLAY_STREAMS = ["day", "island-walk", "revision-gap", "epoch-change", "dig-a-hole", "build-a-wall"] as const;
 
 export interface ReplaySessionOptions {
   /** "day" or a contract stream fixture name; an unknown name replays island-walk. */
@@ -72,7 +72,7 @@ export function replaySession(o: ReplaySessionOptions): ReplaySession {
     ...(o.latencyMillis !== undefined ? { latencyMillis: o.latencyMillis } : {}),
   });
   const driver = new StreamDriver(transport);
-  const blocks = new RecordedBlocks(o.world, RecordedBlocks.epochsOf(messages, ...answerEpochs));
+  const blocks = new RecordedBlocks(o.world, RecordedBlocks.epochsOf(messages, ...answerEpochs), RecordedBlocks.firstEditOf(messages));
   const sync = new BlockSync({ worldId: o.world.worldId, rules: o.rules, source: blocks, changeOf: blocksChangedOf(o.rules) });
   const detachBlocks = blocks.attach(driver);
   const detachSync = sync.attach(driver);

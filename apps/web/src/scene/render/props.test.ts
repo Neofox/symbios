@@ -1,6 +1,9 @@
 import { readFile } from "node:fs/promises";
-import { type BufferGeometry, InstancedMesh, Material } from "three";
+import type { StaticProp } from "@symbios/contracts";
+import { type BufferGeometry, InstancedMesh, Material, type Object3D, PerspectiveCamera } from "three";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { BlockStore } from "../blocks/store.ts";
+import { tinyRules, tinyWorld } from "../blocks/test-authority.ts";
 import { AssetLibrary } from "./assets.ts";
 import { buildProps } from "./props.ts";
 
@@ -49,5 +52,71 @@ describe("prop field disposal", () => {
     expect(freed).toEqual(canopies.map(() => ["canopyCoverage"]));
     for (const m of templates) expect(disposed.has(m.geometry)).toBe(false);
     for (const m of meshes) if (!faded.includes(m.material as Material)) expect(disposed.has(m.material)).toBe(false);
+  });
+});
+
+/** Two instanced trees and, with no runtime export, a placeholder clone; the camera sees all three. */
+const field = (cleared: readonly string[] = []): StaticProp[] =>
+  [
+    { id: "scn_000001", x: 0, z: 5, assetId: "flora.tree.round" },
+    { id: "scn_000002", x: 6, z: 5, assetId: "flora.tree.round" },
+    { id: "scn_000003", x: 0, z: -5, assetId: "prop.no_such_asset" },
+  ].map((p) => ({ ...p, y: 0, rotation: 0, ...(cleared.includes(p.id) ? { cleared: true } : {}) }));
+
+function camera(): PerspectiveCamera {
+  const cam = new PerspectiveCamera(65, 1.5, 0.1, 200);
+  cam.position.set(0, 25, 30);
+  cam.lookAt(0, 0, 0);
+  return cam;
+}
+
+const clones = (props: { group: { children: Object3D[] } }) => props.group.children.filter((o) => !(o instanceof InstancedMesh));
+
+describe("cleared scenery is hidden by ID", () => {
+  it("hide(ids) hides an instanced and a cloned prop by scenery id", async () => {
+    const props = await buildProps(field(), lib);
+    const cam = camera();
+    props.update(cam, 900);
+    expect(props.stats()).toMatchObject({ instances: 3, visible: 2, hidden: 0 });
+    const [clone] = clones(props);
+    expect(clone?.visible).toBe(true);
+
+    props.hide(["scn_000001", "scn_000003"]);
+    expect(props.stats().hidden).toBe(2);
+    // The camera has not moved: hiding alone must force the next update to re-cull.
+    props.update(cam, 900);
+    expect(props.stats()).toMatchObject({ instances: 3, visible: 1, hidden: 2 });
+    expect(clone?.visible).toBe(false);
+
+    // Idempotent; an ID the field does not hold (another world's) is ignored, never counted.
+    props.hide(["scn_000001", "scn_000003", "scn_000099"]);
+    props.update(cam, 900);
+    expect(props.stats()).toMatchObject({ visible: 1, hidden: 2 });
+    props.dispose();
+  });
+
+  it("props cleared in the download are built hidden", async () => {
+    const props = await buildProps(field(["scn_000002", "scn_000003"]), lib);
+    expect(props.stats().hidden).toBe(2);
+    expect(clones(props)[0]?.visible).toBe(false);
+    props.update(camera(), 900);
+    expect(props.stats()).toMatchObject({ instances: 3, visible: 1, hidden: 2 });
+    props.dispose();
+  });
+
+  it("a reload rebuilds every cleared prop hidden, not only the ones it flipped", async () => {
+    // The previous store already had scn_000001 cleared; the reload's download also clears scn_000003.
+    const world = (cleared: readonly string[]) => ({ ...tinyWorld(), props: field(cleared) });
+    const previous = BlockStore.fromFull(world(["scn_000001"]), tinyRules());
+    const store = BlockStore.fromFull(world(["scn_000001", "scn_000003"]), tinyRules());
+    // What the sync lists for that reload: the flip only.
+    expect(previous.changedScenery(store)).toEqual(["scn_000003"]);
+    // The scene rebuilds the field from the reload's store (IslandScene #buildStatic).
+    const props = await buildProps(store.props, lib);
+    expect(props.stats().hidden).toBe(store.clearedScenery().length);
+    props.update(camera(), 900);
+    expect(props.stats()).toMatchObject({ visible: 1, hidden: 2 });
+    expect(clones(props)[0]?.visible).toBe(false);
+    props.dispose();
   });
 });

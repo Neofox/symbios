@@ -1,5 +1,5 @@
 import type { StaticProp } from "@symbios/contracts";
-import { BufferGeometry, type Camera, DynamicDrawUsage, Frustum, Group, InstancedBufferAttribute, InstancedMesh, type Material, Matrix4, type OrthographicCamera, type PerspectiveCamera, Quaternion, Sphere, Vector3 } from "three";
+import { BufferGeometry, type Camera, DynamicDrawUsage, Frustum, Group, InstancedBufferAttribute, InstancedMesh, type Material, Matrix4, type Object3D, type OrthographicCamera, type PerspectiveCamera, Quaternion, Sphere, Vector3 } from "three";
 import { AssetLibrary, type AssetPiece } from "./assets.ts";
 import { approachCoverage, canopyMaterial, type FollowSightline, isCanopy, OCCLUDING_COVERAGE } from "./follow-occlusion.ts";
 
@@ -16,6 +16,10 @@ import { approachCoverage, canopyMaterial, type FollowSightline, isCanopy, OCCLU
  * Props with light hints stay as plain clones (a point light per lantern).
  * One-off landmarks are instanced too: the batch costs nothing extra and they
  * get the same culling and LODs.
+ *
+ * A cleared prop (its scenery ID cleared by the backend) is hidden: built hidden when the
+ * download says so, or hidden by ID when an edit clears it. Nothing un-hides one; a reload
+ * rebuilds the field from its store.
  */
 
 const VOXEL = 1 / 16;
@@ -45,14 +49,25 @@ interface InstancedAsset {
   centers: Vector3[];
   radius: number;
   batches: Batch[];
+  /** 1 for a hidden (cleared) instance, by local index; the cull skips it. */
+  hidden: Uint8Array;
   canopy?: { opacity: Float64Array; blocked: Uint8Array };
 }
+
+/** Where a scenery ID is drawn: an instance of an asset, or a plain clone. */
+type Placement = { asset: InstancedAsset; local: number } | { clone: Object3D };
 
 export interface PropField {
   group: Group;
   /** Re-culls and re-picks LODs for the camera. Cheap when the camera has not moved. */
   update(camera: Camera, viewportHeightPx: number, sightline?: FollowSightline, dt?: number): void;
-  stats(): { instances: number; visible: number; byLevel: Record<number, number> };
+  /**
+   * Hides the props with these scenery IDs (cleared ones). Idempotent; an ID the field does not
+   * hold is ignored. The next update re-culls.
+   */
+  hide(ids: readonly string[]): void;
+  /** `hidden` counts the hidden props, instanced and cloned. */
+  stats(): { instances: number; visible: number; hidden: number; byLevel: Record<number, number> };
   /** Removes the field and frees what it made (instance buffers, canopy coverage and faded materials); the asset templates stay cached. */
   dispose(): void;
 }
@@ -70,7 +85,9 @@ export async function buildProps(props: readonly StaticProp[], lib: AssetLibrary
   const up = new Vector3(0, 1, 0);
   const one = new Vector3(1, 1, 1);
   const instanced: InstancedAsset[] = [];
+  const placements = new Map<string, Placement>();
   let total = 0;
+  let hidden = 0;
 
   await Promise.all(
     [...byAsset].map(async ([assetId, list]) => {
@@ -85,10 +102,15 @@ export async function buildProps(props: readonly StaticProp[], lib: AssetLibrary
       });
       total += base.length;
       if (lit || tpl.placeholder) {
-        for (const m of base) {
+        for (const [i, m] of base.entries()) {
           const o = AssetLibrary.instantiate(tpl);
           o.applyMatrix4(m);
           o.name = `prop_${assetId}`;
+          if (list[i]!.cleared === true) {
+            o.visible = false;
+            hidden++;
+          }
+          placements.set(list[i]!.id, { clone: o });
           group.add(o);
         }
         return;
@@ -103,7 +125,14 @@ export async function buildProps(props: readonly StaticProp[], lib: AssetLibrary
         const canopy = meshes.find((m) => m.coverage);
         batches.push({ level, meshes, indices: [], count: 0, ...(canopy && { canopy }) });
       }
-      const asset: InstancedAsset = { base, centers, radius, batches };
+      const asset: InstancedAsset = { base, centers, radius, batches, hidden: new Uint8Array(base.length) };
+      for (const [i, p] of list.entries()) {
+        placements.set(p.id, { asset, local: i });
+        if (p.cleared === true) {
+          asset.hidden[i] = 1;
+          hidden++;
+        }
+      }
       if (batches.some((b) => b.canopy)) {
         asset.canopy = { opacity: new Float64Array(base.length).fill(1), blocked: new Uint8Array(base.length) };
       }
@@ -150,6 +179,7 @@ export async function buildProps(props: readonly StaticProp[], lib: AssetLibrary
           for (const b of a.batches) b.count = 0;
           const levels = a.batches;
           for (let i = 0; i < a.base.length; i++) {
+            if (a.hidden[i] === 1) continue;
             sphere.center.copy(a.centers[i]!);
             sphere.radius = a.radius + SHADOW_MARGIN;
             if (!frustum.intersectsSphere(sphere)) continue;
@@ -210,7 +240,23 @@ export async function buildProps(props: readonly StaticProp[], lib: AssetLibrary
         }
       }
     },
-    stats: () => ({ instances: total, visible, byLevel: { ...byLevel } }),
+    hide(ids) {
+      for (const id of ids) {
+        const at = placements.get(id);
+        if (at === undefined) continue;
+        if ("clone" in at) {
+          if (!at.clone.visible) continue;
+          at.clone.visible = false;
+        } else {
+          if (at.asset.hidden[at.local] === 1) continue;
+          at.asset.hidden[at.local] = 1;
+          // Re-cull at the next update, even with the camera still.
+          lastKey.length = 0;
+        }
+        hidden++;
+      }
+    },
+    stats: () => ({ instances: total, visible, hidden, byLevel: { ...byLevel } }),
     dispose() {
       group.removeFromParent();
       // The instance buffers, and each canopy mesh's own geometry and faded material. Vertex and

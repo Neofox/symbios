@@ -10,10 +10,15 @@ export const RECORDED_WORLD_PATH = "world/island.blocks.json.gz";
  * The block download of a recorded stream: a fixture adapter, used by replay only.
  *
  * A recording (the synthetic day, the contract stream fixtures) has no runtime to download blocks
- * from. Its summaries name the frozen starting export's fingerprint, so this adapter serves that
- * export as the download of a recorded epoch: the export's bytes, stamped with the epoch the sync
- * asks for and the event cursor of the newest summary of that epoch, read when the reply is made.
- * The export holds no block event, so it is the block state at every cursor of the recording.
+ * from. Its summaries name the frozen starting export's fingerprint until its first block edit, so
+ * this adapter serves that export as the download of a recorded epoch: the export's bytes, stamped
+ * with the epoch the sync asks for and the event cursor of the newest summary of that epoch, read
+ * when the reply is made, but never past the event before the recording's first `blocks_changed`.
+ * The export is the block state at every cursor up to that event; the sync replays the recorded
+ * edits after it (BlockSync keeps the events delivered after its download's cursor).
+ *
+ * A recovery that asks from a cursor at or past the first edit (a reload once edits were drawn)
+ * cannot be answered: the export is older than what it must reflect, and the sync refuses it.
  *
  * It is unreachable from live recovery: it answers only the explicit epochs of its recording, and
  * the live page never constructs it. BlockSync still verifies everything it serves.
@@ -22,11 +27,25 @@ export class RecordedBlocks implements BlockSource {
   readonly #world: BlockWorld;
   readonly #epochs: ReadonlySet<Epoch>;
   readonly #latest = new Map<Epoch, number>();
+  /** The newest cursor the export stands for: the event before the first recorded edit. */
+  readonly #exportCursor: number;
 
-  constructor(world: BlockWorld, epochs: Iterable<Epoch>) {
+  /** `firstEditSeq`: the recording's first block edit (firstEditOf), undefined when it has none. */
+  constructor(world: BlockWorld, epochs: Iterable<Epoch>, firstEditSeq: number | undefined) {
     if (world.epoch !== undefined) throw new Error("RecordedBlocks serves the frozen export, which carries no epoch");
     this.#world = world;
     this.#epochs = new Set(epochs);
+    this.#exportCursor = firstEditSeq === undefined ? Infinity : firstEditSeq - 1;
+  }
+
+  /** The seq of a recording's first `blocks_changed` event, or undefined when it edits no block. */
+  static firstEditOf(messages: readonly StreamMessage[]): number | undefined {
+    let first: number | undefined;
+    for (const m of messages) {
+      if (m.type !== "event" || m.event.payload.type !== "blocks_changed") continue;
+      if (first === undefined || m.event.seq < first) first = m.event.seq;
+    }
+    return first;
   }
 
   /** Every epoch a recording names (hello, snapshot, delta and heartbeat), plus extras. */
@@ -56,9 +75,9 @@ export class RecordedBlocks implements BlockSource {
     if (!this.#epochs.has(expect.epoch)) {
       throw new ObserverBlocksError("epoch", `epoch ${expect.epoch} is not one of this recording's: live recovery never reads the fixture`);
     }
-    const eventCursor = this.#latest.get(expect.epoch);
-    if (eventCursor === undefined) throw new ObserverBlocksError("epoch", `no summary of recorded epoch ${expect.epoch} yet`);
-    return { ...this.#world, epoch: expect.epoch, eventCursor };
+    const latest = this.#latest.get(expect.epoch);
+    if (latest === undefined) throw new ObserverBlocksError("epoch", `no summary of recorded epoch ${expect.epoch} yet`);
+    return { ...this.#world, epoch: expect.epoch, eventCursor: Math.min(latest, this.#exportCursor) };
   }
 }
 

@@ -15,5 +15,17 @@
     "line": 4,
     "reason": "epoch_changed",
     "note": "hello announces a new epoch but offers deltas; held state belongs to the old epoch"
+  },
+  "dig-a-hole": {
+    "result": "ok",
+    "finalRevision": 100,
+    "finalEventCursor": 49,
+    "note": "island-walk's hello and snapshot, then four digs of a 2 x 2 hole of exposed dry tops near the home bookmark (blocks_changed, then inventory_changed), with a heartbeat every 2 s; the last carries the post-edit summary"
+  },
+  "build-a-wall": {
+    "result": "ok",
+    "finalRevision": 100,
+    "finalEventCursor": 49,
+    "note": "island-walk's hello and snapshot, then four cobble builds, one in each chunk around the render-region corner nearest the home bookmark, with a heartbeat every 2 s; the builder is taken to carry four cobble"
   }
 }

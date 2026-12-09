@@ -18,7 +18,7 @@ import { bindCameraInput } from "./input.ts";
  * over HTTP, all through the same-origin `/v1` API; the Vite dev server proxies it to the runtime. With `stream=` it replays a recording with the runtime
  * stopped: the synthetic day stream or a contract fixture, with the committed block export as the
  * recording's block download. URL parameters (all optional):
- *   stream=day|island-walk|revision-gap|epoch-change   view=island|creature|cabin|pond|garden
+ *   stream=day|island-walk|revision-gap|epoch-change|dig-a-hole|build-a-wall   view=island|home|creature|cabin|pond|garden
  *   seek=<sim seconds into the day stream>  rate=<replay speed>  quality=high|balanced|low
  *   dpr=<fixed pixel ratio>  hud=0  follow=1  cinematic=1  bench=<seconds>
  */

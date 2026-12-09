@@ -1,20 +1,24 @@
 import type { BlockSummary, StreamMessage, Vec3 } from "@symbios/contracts";
 import { WorldSnapshotFixtures, streamFixtures } from "@symbios/contracts/fixtures";
 import { describe, expect, it } from "vitest";
+import { blocksChangedOf } from "../blocks/events.ts";
 import { islandBlocks } from "./island-export.ts";
 
 // The contract fixtures drive the viewer's interpolation and recovery tests against the island's
 // block export, so they must describe that world: the export's blocks, and positions on its ground.
-const STREAMS = ["island-walk", "revision-gap", "epoch-change"] as const;
+const STREAMS = ["island-walk", "revision-gap", "epoch-change", "dig-a-hole", "build-a-wall"] as const;
+/** The streams that record block edits; every other one leaves the export as it is. */
+const EDITS = ["dig-a-hole", "build-a-wall"] as const;
 const SNAPSHOT = "island-midmorning";
 
 describe("contract fixtures on the island export", () => {
   const { world, ground } = islandBlocks();
 
-  it("name the export in every block summary", () => {
+  it("name the export in every block summary before the first block edit", () => {
     const summaries: [string, BlockSummary][] = [[SNAPSHOT, WorldSnapshotFixtures[SNAPSHOT]!.blocks]];
     for (const name of STREAMS)
       for (const m of streamFixtures[name]!) {
+        if (m.type === "event" && m.event.payload.type === "blocks_changed") break;
         const blocks = m.type === "snapshot" ? m.snapshot.blocks : m.type === "heartbeat" ? m.blocks : undefined;
         if (blocks) summaries.push([`${name} ${m.type}`, blocks]);
       }
@@ -53,5 +57,31 @@ describe("contract fixtures on the island export", () => {
       }
     expect(checked).toBeGreaterThan(10);
     expect(off, `${off.length} of ${checked} positions off their block support`).toEqual([]);
+  });
+
+  it.each(EDITS.map((name) => ({ name })))("$name: its decoded blocks_changed events, applied onto the export, end at every later summary", ({ name }) => {
+    const { store, rules } = islandBlocks();
+    const decode = blocksChangedOf(rules);
+    let mirror = store;
+    let lastEdit = 0;
+    let checked = 0;
+    for (const m of streamFixtures[name]!) {
+      if (m.type === "event") {
+        const change = decode(m.event);
+        if (change === undefined) continue;
+        mirror = mirror.applyChange(change, m.event.seq).store;
+        lastEdit = m.event.seq;
+      }
+      if (m.type === "heartbeat" && lastEdit > 0) {
+        checked++;
+        expect(m.blocks, `heartbeat at event ${m.eventCursor}`).toEqual({ revision: lastEdit, fingerprint: mirror.fingerprint });
+      }
+    }
+    expect(checked).toBeGreaterThan(0);
+    const last = streamFixtures[name]!.at(-1)!;
+    expect(last.type).toBe("heartbeat");
+    // The final heartbeat: the post-edit world, at the last blocks_changed seq.
+    if (last.type === "heartbeat") expect(last.blocks).toEqual({ revision: lastEdit, fingerprint: mirror.fingerprint });
+    expect(mirror.fingerprint).not.toBe(store.fingerprint);
   });
 });

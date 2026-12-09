@@ -4,6 +4,8 @@
 // rules with 0.5 m blocks. Block (bx, by, bz) has its minimum corner at origin + (bx, by, bz) / 2.
 
 import {
+  CHUNK_CELLS,
+  cellIndex,
   chunkFingerprint,
   encodeRuns,
   parse,
@@ -16,7 +18,8 @@ import {
 } from "@symbios/contracts";
 import islandManifest from "../../../../../worlds/island/manifest.json" with { type: "json" };
 import { Ground } from "./ground.ts";
-import { BlockStore } from "./store.ts";
+import { BlockStore, type CellWrite } from "./store.ts";
+import type { BlockPublication } from "./sync.ts";
 
 export type Size = { x: number; y: number; z: number };
 export type Setter = (x: number, y: number, z: number, slug: string) => void;
@@ -90,4 +93,30 @@ export function fixture(
 /** Stone floor at block layers 0..3 everywhere. */
 export function floor(set: Setter, size: Size = DEFAULT_SIZE): void {
   for (let x = 0; x < size.x; x++) for (let z = 0; z < size.z; z++) for (let y = 0; y < 4; y++) set(x, y, z, "stone");
+}
+
+/**
+ * Writes `to` into each cell of a dry fixture as one edit, event `seq`, stamped with the shared
+ * codec, and returns its edit publication with the Ground that follows it.
+ */
+export function editFixture(f: Fixture, writes: readonly { pos: BlockPos; to: string }[], seq = f.store.eventCursor + 1): { pub: BlockPublication; ground: Ground } {
+  const store = f.store;
+  const values = new Map<number, Uint16Array>();
+  const cells: CellWrite[] = writes.map(({ pos, to }) => {
+    const i = store.chunkIndexAt(pos);
+    let v = values.get(i);
+    if (v === undefined) {
+      const c = store.chunk(i);
+      v = c.cells !== undefined ? c.cells.slice() : new Uint16Array(CHUNK_CELLS).fill(c.uniform!);
+      values.set(i, v);
+    }
+    const k = cellIndex(pos.x & 15, pos.y & 15, pos.z & 15);
+    const from = v[k]!;
+    v[k] = store.materials.indexOf(to);
+    return { pos, from, to: v[k]! };
+  });
+  const chunks = [...values].sort((a, b) => a[0] - b[0]).map(([i, v]) => ({ i, revision: seq, fingerprint: chunkFingerprint(v, null) }));
+  const applied = store.applyChange({ cells, wet: [], bodies: [], removedBodies: [], chunks, scenery: [] }, seq);
+  const pub: BlockPublication = { kind: "edit", previous: store, ...applied };
+  return { pub, ground: f.ground.update(pub) };
 }

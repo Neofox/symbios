@@ -87,8 +87,9 @@ const QUALITY: Record<Quality, { dprMax: number; shadow: number }> = {
  *
  * Every derived resource follows the sync's publications: the terrain regions,
  * water, Ground queries (feet, contacts, drinking), props, scatter, fireflies and
- * the sun's shadow bounds. A baseline or a reload replaces them all; an edit
- * refreshes what it touched. The old world stays drawn until its replacement is
+ * the sun's shadow bounds. A baseline or a reload replaces them all, its cleared
+ * props built hidden; an edit refreshes what it touched, per changed chunk, and
+ * hides the props it cleared. The old world stays drawn until its replacement is
  * built. A publication the scene cannot use sets `error` and keeps it not ready.
  */
 export class IslandScene {
@@ -305,13 +306,21 @@ export class IslandScene {
     this.entities.ground = ground;
     timed("terrain publish", () => this.#terrain!.publish(pub));
     timed("water", () => this.water!.apply(ground, pub));
-    timed("contacts", () => this.#contacts!.setGround(ground, pub.store.props));
+    // Only an edit is drawn per changed chunk: a reload the feed redraws whole arrives as a baseline.
+    if (fresh) timed("contacts", () => this.#contacts!.setGround(ground, pub.store.props));
+    else timed("contacts", () => this.#contacts!.update(ground, pub.store.props, pub.changedChunks));
     this.#sunGround = timed("shadow ground", () => blockShadowGround(ground));
-    this.fireflies?.dispose();
-    this.fireflies = timed("fireflies", () => createFireflies(ground));
-    this.scene.add(this.fireflies.points);
+    if (fresh || this.fireflies === undefined) {
+      this.fireflies?.dispose();
+      this.fireflies = timed("fireflies", () => createFireflies(ground));
+      this.scene.add(this.fireflies.points);
+    } else timed("fireflies", () => this.fireflies!.reground(ground, pub.changedChunks));
     if (generation !== undefined) void this.#buildStatic(generation);
-    else this.#scatter?.setGround(ground, pub.changedChunks);
+    else {
+      this.#scatter?.setGround(ground, pub.changedChunks);
+      // A baseline or reload builds its props from its store, cleared ones hidden (#buildStatic).
+      this.props?.hide(pub.changedScenery.filter((id) => pub.store.isCleared(id)));
+    }
     this.#shadows.invalidate();
   }
 
@@ -346,8 +355,11 @@ export class IslandScene {
         scatter.dispose();
         return;
       }
-      // An edit that landed while the scatter was built.
-      if (this.ground !== built) scatter.setGround(this.ground!);
+      // An edit that landed while the props and scatter were built.
+      if (this.ground !== built) {
+        scatter.setGround(this.ground!);
+        props.hide(this.ground!.store.clearedScenery());
+      }
       this.props?.dispose();
       this.#scatter?.dispose();
       this.props = props;
@@ -450,7 +462,7 @@ export class IslandScene {
         creature.reachWater(pose, this.ground, target, d.store.epoch, live);
       }
     }
-    this.#contacts?.update(creatures);
+    this.#contacts?.trackFeet(creatures);
     this.fireflies?.update(dt, l.night);
     this.rig.update(dt);
     this.#applyLighting(l);

@@ -1,10 +1,11 @@
+import type { BufferAttribute } from "three";
 import { describe, expect, it } from "vitest";
-import { body, fixture, floor } from "../blocks/test-fixture.ts";
+import { body, editFixture, fixture, floor } from "../blocks/test-fixture.ts";
 import { createFireflies } from "./fireflies.ts";
 
 // Default fixture (origin (-4, -2, -4) m, 0.5 m blocks): a meadow tops out at 0.5 m on x < 4 m,
 // stone elsewhere; a pool (pond bed at layer 4, water at layers 5..6, level 1.5 m) at x, z 8..12 m.
-const { ground } = fixture((set) => {
+const meadow = fixture((set) => {
   floor(set);
   for (let x = 0; x < 32; x++)
     for (let z = 0; z < 32; z++) {
@@ -13,6 +14,7 @@ const { ground } = fixture((set) => {
       if (pond) for (const y of [5, 6]) set(x, y, z, "water");
     }
 }, [body("wat_pool", { x: 24, y: 5, z: 24 }, 1500)]);
+const { ground } = meadow;
 
 describe("fireflies on the verified block world", () => {
   it("hover over the meadow and above the pond's surface, never over bare stone", () => {
@@ -29,6 +31,39 @@ describe("fireflies on the verified block world", () => {
       if (pond) overPond++;
     }
     expect(overPond).toBeGreaterThan(0);
+    f.dispose();
+  });
+
+  it("reground moves only fireflies over changed chunks", () => {
+    const f = createFireflies(ground, 40);
+    const a = f.points.geometry.getAttribute("position") as BufferAttribute;
+    const before = Array.from({ length: a.count }, (_, i) => [a.getX(i), a.getY(i), a.getZ(i)] as const);
+    // A plank layer over the whole meadow of chunk column (0, 0): its tops rise one block.
+    const writes: { pos: { x: number; y: number; z: number }; to: string }[] = [];
+    for (let x = 0; x < 16; x++) for (let z = 0; z < 16; z++) writes.push({ pos: { x, y: 5, z }, to: "plank" });
+    const edit = editFixture(meadow, writes);
+    expect(edit.pub.changedChunks).toEqual([0]);
+    const version = a.version;
+    f.reground(edit.ground, edit.pub.changedChunks);
+    expect(a.version).toBeGreaterThan(version);
+    let moved = 0;
+    let kept = 0;
+    const v = ground.store.volume;
+    for (let i = 0; i < a.count; i++) {
+      const [x, y, z] = before[i]!;
+      const column = Math.floor((x - v.origin.x) / v.blockMeters) < 16 && Math.floor((z - v.origin.z) / v.blockMeters) < 16;
+      // Same firefly, same place: only the height follows the new ground, a block higher.
+      expect([a.getX(i), a.getZ(i)]).toEqual([x, z]);
+      if (column) {
+        expect(a.getY(i)).toBeCloseTo(y + 0.5, 5);
+        moved++;
+      } else {
+        expect(a.getY(i)).toBe(y);
+        kept++;
+      }
+    }
+    expect(moved).toBeGreaterThan(0);
+    expect(kept).toBeGreaterThan(0);
     f.dispose();
   });
 });
