@@ -60,18 +60,28 @@ function asBaseline(pub: BlockPublication): BlockPublication {
   };
 }
 
+/** The first wait before a used reload allowance comes back; each retry doubles it. */
+export const RELOAD_RETRY_FIRST_MILLIS = 5_000;
+/** The longest wait between retried reloads. */
+export const RELOAD_RETRY_MAX_MILLIS = 60_000;
+
 /**
  * The scene's side of the block publications (B-M1 and its recovery). Every publication passes
- * the gate; what the scene rejects is reported once, and a failed edit recovers through one
- * reload.
+ * the gate; what the scene rejects is reported once, and a failed edit recovers through a reload.
  *
  * - A rejected edit, or the first edit ignored after a rejection, asks the sync for one reload.
- *   No more is asked until an edit is drawn again, or a baseline or reload the feed did not ask
- *   for is drawn: the next baseline or reload is taken as the answer to the request and does not
- *   restore it. So a scene that cannot draw edits, or the reload, holds with its error shown
- *   instead of reloading after every edit.
- * - A world whose assets do not fit (`check` throws) is never reloaded: every reload would fail
- *   the same way. The scene holds until another baseline or reload is drawn.
+ *   That uses the reload allowance. The next baseline or reload is taken as the answer to the
+ *   request and does not restore it: a scene that cannot draw edits, or the reload, holds with its
+ *   error shown instead of reloading after every edit.
+ * - The allowance comes back on its own after a backoff, counted from the request: 5 s, doubling
+ *   up to 60 s. If the scene still cannot draw by then (the next edit failed too, or the sync gave
+ *   up and published nothing), the retry asks for the reload again. So the scene never stays stuck
+ *   on a healthy sync, and nothing reloads faster than the backoff.
+ * - An edit drawn, or a baseline or reload the feed did not ask for drawn cleanly, restores the
+ *   allowance at once and resets the backoff.
+ * - A world whose assets do not fit (`check` throws) is never reloaded, and drops a pending retry:
+ *   every reload would fail the same way. The scene holds until another baseline or reload is
+ *   drawn.
  * - After a rejection, a reload is drawn whole, as a baseline, because its diff is against the
  *   sync's last store, not against what the scene drew.
  * - Edits ignored after a rejection are not reported again.
@@ -85,6 +95,9 @@ export class PublicationFeed {
   #reloaded = false;
   /** The reload asked for has not answered: the next baseline or reload is taken as its answer. */
   #awaiting = false;
+  /** Restores the used allowance after #delay; pending exactly while the allowance is used. */
+  #retry: ReturnType<typeof setTimeout> | undefined;
+  #delay = RELOAD_RETRY_FIRST_MILLIS;
 
   constructor(target: PublicationTarget) {
     this.#target = target;
@@ -110,6 +123,7 @@ export class PublicationFeed {
         this.#target.check(drawn);
       } catch (e) {
         this.#refuse("assets", e);
+        this.#cancelRetry();
         return;
       }
     }
@@ -123,7 +137,22 @@ export class PublicationFeed {
     this.#gate.accepted(drawn);
     this.#refused = undefined;
     // An edit drawn, or a world the feed did not ask for drawn cleanly, allows the next reload.
-    if (!requested) this.#reloaded = false;
+    if (!requested) {
+      this.#reloaded = false;
+      this.#delay = RELOAD_RETRY_FIRST_MILLIS;
+      this.#cancelRetry();
+    }
+  }
+
+  /**
+   * The scene stops following the sync (a new attach, or dispose): cancels the retry and forgets
+   * the reload asked of that sync, so the next sync's baseline is not taken as its answer.
+   */
+  detach(): void {
+    this.#cancelRetry();
+    this.#reloaded = false;
+    this.#awaiting = false;
+    this.#delay = RELOAD_RETRY_FIRST_MILLIS;
   }
 
   #refuse(why: "assets" | "draw", error: unknown): void {
@@ -133,9 +162,30 @@ export class PublicationFeed {
   }
 
   #reload(): void {
+    // A used allowance has its retry pending already (#arm runs with every request).
     if (this.#reloaded) return;
     this.#reloaded = true;
     this.#awaiting = true;
+    this.#arm();
     this.#target.reload();
+  }
+
+  /** Restores the allowance after the backoff; a scene that still cannot draw then reloads again. */
+  #arm(): void {
+    if (this.#retry !== undefined) return;
+    const delay = this.#delay;
+    this.#retry = setTimeout(() => {
+      this.#retry = undefined;
+      this.#reloaded = false;
+      if (this.#refused !== "draw") return;
+      this.#delay = Math.min(2 * delay, RELOAD_RETRY_MAX_MILLIS);
+      this.#reload();
+    }, delay);
+  }
+
+  #cancelRetry(): void {
+    if (this.#retry === undefined) return;
+    clearTimeout(this.#retry);
+    this.#retry = undefined;
   }
 }

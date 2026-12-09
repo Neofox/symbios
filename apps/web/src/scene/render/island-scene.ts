@@ -121,7 +121,7 @@ export class IslandScene {
   readonly #readiness = new Readiness();
   /**
    * Admits an edit only on top of the store the scene drew (B-M1); a failed edit asks the sync for
-   * one reload, drawn whole.
+   * a reload, drawn whole, and retries it on a backoff while the scene still cannot draw.
    */
   readonly #feed = new PublicationFeed({
     check: (pub) => timed("block assets", () => validateBlockAssets(pub.store, this.world, this.#catalog!)),
@@ -262,6 +262,7 @@ export class IslandScene {
     this.#shadows.invalidate();
     this.#detachStream?.();
     this.#detachSync?.();
+    this.#feed.detach();
     this.driver = driver;
     this.sync = sync;
     this.#detachStream = driver.addListener({
@@ -574,6 +575,7 @@ export class IslandScene {
   dispose(): void {
     this.#detachStream?.();
     this.#detachSync?.();
+    this.#feed.detach();
     this.#readiness.begin();
     this.#terrain?.dispose();
     this.props?.dispose();

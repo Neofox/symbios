@@ -1,6 +1,6 @@
 import { CURRENT_PROTOCOL_VERSION, type BlockWorld, type WorldSnapshot } from "@symbios/contracts";
 import { WorldSnapshotFixtures } from "@symbios/contracts/fixtures";
-import { describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { blocksChangedOf } from "../blocks/events.ts";
 import { BlockStore } from "../blocks/store.ts";
 import { BlockSync, type BlockPublication } from "../blocks/sync.ts";
@@ -107,7 +107,36 @@ function feed(opts: { failDraw?: (p: BlockPublication) => boolean; failCheck?: (
   return Object.assign(t, { feed: f });
 }
 
+/** A feed whose scene drew baseline `a`, then failed to draw an edit on it: one reload asked. */
+function failedOnce(failDraw: (p: BlockPublication) => boolean = (p) => p.kind === "edit") {
+  const a = store();
+  const t = feed({ failDraw: (p) => p.store !== a && failDraw(p) });
+  t.feed.receive(pub("baseline", a, undefined));
+  const e1 = pub("edit", store(), a);
+  t.feed.receive(e1);
+  expect(t.reloads).toBe(1);
+  return Object.assign(t, { last: e1.store });
+}
+
+/** The reload the feed asked for arrives and is drawn; then the next edit fails to draw. */
+function drawReloadThenFail(t: ReturnType<typeof failedOnce>): void {
+  const r = store();
+  t.feed.receive(pub("reload", r, t.last));
+  expect(t.drawn.at(-1)).toMatchObject({ kind: "baseline", store: r });
+  const e = pub("edit", store(), r);
+  t.feed.receive(e);
+  t.last = e.store;
+}
+
 describe("PublicationFeed (fix round 1: a rejected edit requests one reload)", () => {
+  // Time stands still here: the backoff retry (final fix F1) never fires in these tests.
+  beforeEach(() => {
+    vi.useFakeTimers();
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
   it("after a rejected edit the sync is asked to reload once, and the next reload is admitted and drawn as a full replace", () => {
     const a = store();
     let bad: BlockStore | undefined;
@@ -142,7 +171,7 @@ describe("PublicationFeed (fix round 1: a rejected edit requests one reload)", (
     expect(t.reloads).toBe(1);
   });
 
-  it("a second rejection after that reload does not request another", () => {
+  it("a second rejection after that reload does not request another before the backoff", () => {
     // The reload itself is rejected: hold with the error shown, whatever edits follow.
     {
       const a = store();
@@ -361,7 +390,7 @@ describe("PublicationFeed (fix round 1: a rejected edit requests one reload)", (
       rejected: (detail) => t.rejections.push(detail),
     });
     sync.subscribe({ publish: (p) => f.receive(p) });
-    const flush = () => new Promise<void>((resolve) => setTimeout(resolve, 0));
+    const flush = () => vi.advanceTimersByTimeAsync(0);
     const heartbeat = () =>
       driver.receive({ type: "heartbeat", serverUnixMillis: 0, epoch: EPOCH, tick: base.tick, revision: base.revision, eventCursor: authority.eventCursor, blocks: authority.summary() }, 0);
     driver.receive({ type: "hello", protocolVersion: CURRENT_PROTOCOL_VERSION, worldId: authority.worldId, epoch: EPOCH, serverUnixMillis: 0, stepMillis: 100, heartbeatIntervalMillis: 2000, resume: "snapshot" }, 0);
@@ -390,5 +419,201 @@ describe("PublicationFeed (fix round 1: a rejected edit requests one reload)", (
     expect(t.drawn.at(-1)!.kind).toBe("edit");
     expect(t.drawn.at(-1)!.previous).toBe(full.store);
     expect(t.rejections).toHaveLength(1);
+  });
+});
+
+describe("PublicationFeed: the reload allowance comes back on a backoff (final fix F1)", () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it("after two consecutive draw failures, a reload is requested again after 5 s", () => {
+    const t = failedOnce();
+    drawReloadThenFail(t);
+    expect(t.reloads).toBe(1);
+    expect(t.rejections).toHaveLength(2);
+    vi.advanceTimersByTime(4_999);
+    expect(t.reloads).toBe(1);
+    vi.advanceTimersByTime(1);
+    expect(t.reloads).toBe(2);
+    // The retried reload is drawn whole, and edits flow again on top of it.
+    const r = store();
+    t.feed.receive(pub("reload", r, t.last));
+    expect(t.drawn.at(-1)).toMatchObject({ kind: "baseline", store: r });
+  });
+
+  it("the next retry waits 10 s, and the wait caps at 60 s", () => {
+    const t = failedOnce();
+    for (const wait of [5_000, 10_000, 20_000, 40_000, 60_000, 60_000]) {
+      drawReloadThenFail(t);
+      const n = t.reloads;
+      vi.advanceTimersByTime(wait - 1);
+      expect(t.reloads).toBe(n);
+      vi.advanceTimersByTime(1);
+      expect(t.reloads).toBe(n + 1);
+    }
+    // A reload that never answers (the sync gave up) is retried on the same backoff.
+    const n = t.reloads;
+    vi.advanceTimersByTime(59_999);
+    expect(t.reloads).toBe(n);
+    vi.advanceTimersByTime(1);
+    expect(t.reloads).toBe(n + 1);
+  });
+
+  it("a drawn edit resets the backoff", () => {
+    let failEdits = true;
+    const t = failedOnce((p) => p.kind === "edit" && failEdits);
+    drawReloadThenFail(t);
+    vi.advanceTimersByTime(5_000);
+    drawReloadThenFail(t);
+    vi.advanceTimersByTime(10_000);
+    expect(t.reloads).toBe(3); // the next retry would wait 20 s
+    const r = store();
+    t.feed.receive(pub("reload", r, t.last));
+    failEdits = false;
+    const e = pub("edit", store(), r);
+    t.feed.receive(e);
+    expect(t.drawn.at(-1)).toBe(e);
+    // The drawn edit restored the allowance: the next failure reloads at once, and the retry after
+    // it waits 5 s again.
+    failEdits = true;
+    const e2 = pub("edit", store(), e.store);
+    t.feed.receive(e2);
+    t.last = e2.store;
+    expect(t.reloads).toBe(4);
+    drawReloadThenFail(t);
+    vi.advanceTimersByTime(4_999);
+    expect(t.reloads).toBe(4);
+    vi.advanceTimersByTime(1);
+    expect(t.reloads).toBe(5);
+  });
+
+  it("an asset refusal never schedules a retry", () => {
+    // The scene refuses a reload's assets: no reload, now or later.
+    {
+      const a = store();
+      const unfit = new Set<BlockStore>();
+      const t = feed({ failCheck: (p) => unfit.has(p.store) });
+      t.feed.receive(pub("baseline", a, undefined));
+      const b = pub("reload", store(), a);
+      unfit.add(b.store);
+      t.feed.receive(b);
+      t.feed.receive(pub("edit", store(), b.store));
+      expect(vi.getTimerCount()).toBe(0);
+      vi.advanceTimersByTime(600_000);
+      expect(t.reloads).toBe(0);
+    }
+    // A failed edit asks for a reload, and that reload's assets do not fit: the retry is dropped.
+    {
+      const a = store();
+      const unfit = new Set<BlockStore>();
+      const t = feed({ failDraw: (p) => p.kind === "edit", failCheck: (p) => unfit.has(p.store) });
+      t.feed.receive(pub("baseline", a, undefined));
+      const e1 = pub("edit", store(), a);
+      t.feed.receive(e1);
+      expect(t.reloads).toBe(1);
+      const r = pub("reload", store(), e1.store);
+      unfit.add(r.store);
+      t.feed.receive(r);
+      expect(t.rejections).toHaveLength(2);
+      t.feed.receive(pub("edit", store(), r.store));
+      expect(vi.getTimerCount()).toBe(0);
+      vi.advanceTimersByTime(600_000);
+      expect(t.reloads).toBe(1);
+    }
+  });
+
+  it("detach (re-attach or dispose) cancels the timer and forgets the request", () => {
+    const t = failedOnce();
+    drawReloadThenFail(t);
+    expect(vi.getTimerCount()).toBe(1);
+    t.feed.detach();
+    expect(vi.getTimerCount()).toBe(0);
+    vi.advanceTimersByTime(600_000);
+    expect(t.reloads).toBe(1);
+    // The next sync's baseline is not taken as the answer to the old sync's request: a failure on
+    // top of it reloads at once.
+    const b = store();
+    t.feed.receive(pub("baseline", b, undefined));
+    expect(t.drawn.at(-1)!.store).toBe(b);
+    t.feed.receive(pub("edit", store(), b));
+    expect(t.reloads).toBe(2);
+  });
+
+  it("with a real BlockSync: a reload whose downloads all fail gives up, and the feed's retry restarts it", async () => {
+    const EPOCH = "ep_01jf8yzz7q3m2w4k6t8v0b2n4p";
+    const base: WorldSnapshot = WorldSnapshotFixtures["island-midmorning"]!;
+    const authority = new Authority(tinyWorld(), EPOCH);
+    authority.advance(8);
+    const downloads: PromiseWithResolvers<BlockWorld>[] = [];
+    const driver = new StreamDriver({ backfill: async () => [], requestResync: () => {} });
+    const sync = new BlockSync({
+      worldId: authority.worldId,
+      rules: tinyRules(),
+      source: {
+        blocks: () => {
+          const d = Promise.withResolvers<BlockWorld>();
+          downloads.push(d);
+          return d.promise;
+        },
+      },
+      changeOf: blocksChangedOf(tinyRules()),
+      verify: (world, rules) => BlockStore.load(world, rules, { budgetMillis: Infinity }),
+      retry: { attempts: 2, firstDelayMillis: 100, maxDelayMillis: 100 },
+    });
+    sync.attach(driver);
+    let failNextEdit = false;
+    const t = { drawn: [] as BlockPublication[], rejections: [] as string[] };
+    const f = new PublicationFeed({
+      check: () => {},
+      draw: (p) => {
+        if (p.kind === "edit" && failNextEdit) {
+          failNextEdit = false;
+          throw new Error("the scene could not draw the edit");
+        }
+        t.drawn.push(p);
+      },
+      reload: () => void sync.reload(),
+      rejected: (detail) => t.rejections.push(detail),
+    });
+    sync.subscribe({ publish: (p) => f.receive(p) });
+    const flush = () => vi.advanceTimersByTimeAsync(0);
+    driver.receive({ type: "hello", protocolVersion: CURRENT_PROTOCOL_VERSION, worldId: authority.worldId, epoch: EPOCH, serverUnixMillis: 0, stepMillis: 100, heartbeatIntervalMillis: 2000, resume: "snapshot" }, 0);
+    driver.receive({ type: "snapshot", snapshot: { ...structuredClone(base), worldId: authority.worldId, epoch: EPOCH, eventCursor: 8, blocks: authority.summary() } }, 0);
+    downloads[0]!.resolve(authority.download());
+    await flush();
+    expect(t.drawn.map((p) => p.kind)).toEqual(["baseline"]);
+
+    failNextEdit = true;
+    driver.receive({ type: "event", event: authority.event(9, digAHole(authority)) }, 0);
+    expect(downloads).toHaveLength(2);
+    // Both attempts of the reload fail: the sync gives up and publishes nothing.
+    downloads[1]!.reject(new Error("connection refused"));
+    await flush();
+    await vi.advanceTimersByTimeAsync(100);
+    expect(downloads).toHaveLength(3);
+    downloads[2]!.reject(new Error("connection refused"));
+    await flush();
+    expect(sync.status).toMatchObject({ state: "stale" });
+    expect(sync.status.detail).toMatch(/gave up after 2 attempts/);
+    // 5 s after the feed asked, its retry calls reload(), which restarts the recovery.
+    await vi.advanceTimersByTimeAsync(4_800);
+    expect(downloads).toHaveLength(3);
+    await vi.advanceTimersByTimeAsync(200);
+    expect(downloads).toHaveLength(4);
+    downloads[3]!.resolve(authority.download());
+    await flush();
+    driver.receive({ type: "heartbeat", serverUnixMillis: 0, epoch: EPOCH, tick: base.tick, revision: base.revision, eventCursor: authority.eventCursor, blocks: authority.summary() }, 0);
+    const full = t.drawn.at(-1)!;
+    expect(full.kind).toBe("baseline");
+    expect(full.store).toBe(sync.store);
+    expect(sync.status.state).toBe("live");
+    // Edits flow again on top of the store the scene drew.
+    driver.receive({ type: "event", event: authority.event(10, buildAWall(authority)) }, 0);
+    expect(t.drawn.at(-1)!.kind).toBe("edit");
+    expect(t.drawn.at(-1)!.previous).toBe(full.store);
   });
 });
