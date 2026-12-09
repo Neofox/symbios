@@ -11,6 +11,8 @@ This folder holds the evidence for Plan 3, Task 8. It compares the block viewer 
 | Whole-island GPU time, median of `gpuP50` over 5 interleaved `day-island` runs | 3.34 ms | 3.00 ms | **Pass, but fragile** (see below) |
 | Cold load to the first usable frame, median of 5 interleaved runs, `?stream=day` | 861 ms | 893 ms | **Fail**: 32 ms (3.7 %) slower; every after run is slower than every before run |
 
+**Decision (Jérôme, 9 December 2026):** the cold-load miss is accepted as a detail and plan 3 moves on. The cause is known: until the first frame, terrain meshing runs one slice per display frame and the scatter templates load one at a time, so a 60 Hz display costs about 320 ms more (see below). A task-paced loader is the fix when load time matters again.
+
 Both verdicts are **for this machine, an Apple M1 Max**. The brief asks for the M2 host, and that host was not measured. A gate on the M2 needs these runs repeated there.
 
 - **GPU pass is fragile.** The after runs fall into two modes: 2.93, 3.00 and 2.99 ms, and 4.17 and 4.16 ms. The two slow runs are above every before run. Their draw calls, triangles, geometries and heap are the same as the fast runs', and their load averages (5.22 and 5.88) are no higher than the fast runs' (6.52, 4.81, 7.10). The slow mode is unexplained.
