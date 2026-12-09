@@ -6,10 +6,13 @@
 //   pnpm --filter @symbios/web capture [--base http://127.0.0.1:5173] [--out assets/captures/0b-review]
 //     [--shots a,b,c]   only the named shots
 //     [--no-checks]     skip the stream checks
-//     [--live]          also check the live page (needs `go run ./cmd/runtime` behind the dev proxy)
+//     [--live]          also check the live page (needs `go run ./cmd/runtime` behind the dev proxy),
+//                       and that a stalled socket turns the page stale within 2.5 heartbeats
 // Every requested URL is logged into the report and checked: no page reads the
 // retired heightfield (terrain/), a replay never calls the runtime (/v1/), and
 // the live page never reads the recorded block export. A violation fails the run.
+// So does a stream check's pose step over the interpolator's speed cap (measured
+// around the scene's own interp.update, with the frame dt the scene passed it).
 // A partial run (--shots or --no-checks) needs its own --out, so it never
 // overwrites the full review report. --out may be relative to the repo or absolute.
 //
@@ -100,22 +103,71 @@ async function metrics(page: Page): Promise<unknown> {
   });
 }
 
-/** Samples the creature's visual pose every animation frame for `ms`. */
-async function track(page: Page, ms: number, during?: string): Promise<{ frames: number; maxStep: number; maxStepAt: number; maxStepDt: number; maxSpeed: number; maxStepReady: number; phases: string[]; resyncs: number; backfills: number; decisions: string[] }> {
+interface Tracked {
+  frames: number;
+  /** Largest per-frame step of the creature's visual pose (m), with the scene's frame dt and its cap. */
+  maxStep: number;
+  maxStepAt: number;
+  maxStepDtMs: number;
+  maxStepCap: number;
+  /** Largest step over its cap, max(minCorrectionSpeed, factor × speed) × dt; at most 1 unless snapped. */
+  maxStepRatio: number;
+  /** Documented snaps (stream/interpolation.ts): a jump beyond snapDistanceMeters, or a frame with dt 0. */
+  snaps: number;
+  /** Steps over the cap that are not snaps. Any fails the run. */
+  stepViolations: string[];
+  phases: string[];
+  resyncs: number;
+  backfills: number;
+  decisions: string[];
+}
+
+/**
+ * Tracks the creature's visual pose for `ms`. Each step is measured around the scene's own
+ * interp.update call, with the frame dt the scene passed it, and checked against the
+ * interpolator's speed cap.
+ */
+async function track(page: Page, ms: number, during?: string): Promise<Tracked> {
   return page.evaluate(
     async ([ms, during]) => {
       const s = window.symbios!;
+      const id = "ent_000001";
       const phases: string[] = [];
-      let last: { x: number; z: number } | undefined;
       let maxStep = 0;
       let maxStepAt = 0;
-      let maxStepDt = 0;
-      let maxSpeed = 0;
-      // Steps once the scene is ready: the block download and first meshing stall the main thread.
-      let maxStepReady = 0;
-      let prevT = performance.now();
+      let maxStepDtMs = 0;
+      let maxStepCap = 0;
+      let maxStepRatio = 0;
+      let snaps = 0;
+      const stepViolations: string[] = [];
       let frames = 0;
       const t0 = performance.now();
+      const interp = s.scene.interp;
+      const o = interp.opts;
+      const update = interp.update;
+      interp.update = (wallMillis: number, dtMillis: number) => {
+        const before = interp.visuals.get(id);
+        const p = before && { x: before.x, y: before.y, z: before.z };
+        update.call(interp, wallMillis, dtMillis);
+        const v = interp.visuals.get(id);
+        if (!p || !v) return;
+        // As PoseInterpolator.update: the step is 3D, the dt clamped to [0, 250] ms.
+        const step = Math.hypot(v.x - p.x, v.y - p.y, v.z - p.z);
+        const dtMs = Math.max(0, Math.min(dtMillis, 250));
+        const cap = (Math.max(o.minCorrectionSpeed, v.speed * o.correctionSpeedFactor) * dtMs) / 1000;
+        if (step > cap + 1e-9) {
+          if (dtMs === 0 || step > o.snapDistanceMeters) snaps++;
+          else stepViolations.push(`${step.toFixed(4)} m in ${dtMs.toFixed(1)} ms over its ${cap.toFixed(4)} m cap at ${Math.round(performance.now() - t0)} ms`);
+          return;
+        }
+        if (cap > 0) maxStepRatio = Math.max(maxStepRatio, step / cap);
+        if (step > maxStep) {
+          maxStep = step;
+          maxStepAt = performance.now() - t0;
+          maxStepDtMs = dtMs;
+          maxStepCap = cap;
+        }
+      };
       if (during === "drop") {
         // Only a replay has a socket to drop.
         const t = s.transport;
@@ -124,34 +176,21 @@ async function track(page: Page, ms: number, during?: string): Promise<{ frames:
         s.driver.disconnected("socket closed (capture)");
         setTimeout(() => t.reconnect(performance.now(), s.driver.resumeParams(), true), ms / 3);
       }
-      await new Promise<void>((resolve) => {
-        const f = () => {
-          const v = s.scene.interp.visuals.get("ent_000001");
-          const now = performance.now();
-          const dt = now - prevT;
-          prevT = now;
-          if (v) {
-            if (last) {
-              const step = Math.hypot(v.x - last.x, v.z - last.z);
-              if (step > maxStep) {
-                maxStep = step;
-                maxStepAt = now - t0;
-                maxStepDt = dt;
-              }
-              if (dt > 0) maxSpeed = Math.max(maxSpeed, step / (dt / 1000));
-              if (s.ready) maxStepReady = Math.max(maxStepReady, step);
-            }
-            last = { x: v.x, z: v.z };
-          }
-          const ph = s.driver.info.phase;
-          if (phases.at(-1) !== ph) phases.push(ph);
-          frames++;
-          if (performance.now() - t0 < ms) requestAnimationFrame(f);
-          else resolve();
-        };
-        requestAnimationFrame(f);
-      });
-      return { frames, maxStep, maxStepAt, maxStepDt, maxSpeed, maxStepReady, phases, resyncs: s.driver.info.resyncCount, backfills: s.driver.info.backfillCount, decisions: s.driver.decisions.slice(-12).map((d) => JSON.stringify(d)) };
+      try {
+        await new Promise<void>((resolve) => {
+          const f = () => {
+            const ph = s.driver.info.phase;
+            if (phases.at(-1) !== ph) phases.push(ph);
+            frames++;
+            if (performance.now() - t0 < ms) requestAnimationFrame(f);
+            else resolve();
+          };
+          requestAnimationFrame(f);
+        });
+      } finally {
+        delete (interp as { update?: unknown }).update; // back to the prototype's method
+      }
+      return { frames, maxStep, maxStepAt, maxStepDtMs, maxStepCap, maxStepRatio, snaps, stepViolations, phases, resyncs: s.driver.info.resyncCount, backfills: s.driver.info.backfillCount, decisions: s.driver.decisions.slice(-12).map((d) => JSON.stringify(d)) };
     },
     [ms, during] as const,
   );
@@ -219,7 +258,22 @@ if (runChecks) {
   console.log(`day-drop-reconnect: ${JSON.stringify(drop)}`);
 }
 
+const liveFailures: string[] = [];
 if (args.includes("--live")) {
+  // The live socket passes through a route that can stall it: the connection stays open and the
+  // runtime's messages stop, as when the runtime hangs.
+  let stalled = false;
+  let heartbeatMillis = 0;
+  await page.routeWebSocket((url) => url.pathname.startsWith("/v1/"), (ws) => {
+    const server = ws.connectToServer();
+    ws.onMessage((m) => server.send(m));
+    server.onMessage((m) => {
+      if (stalled) return;
+      const hello = typeof m === "string" && heartbeatMillis === 0 ? /"heartbeatIntervalMillis":(\d+)/.exec(m) : null;
+      if (hello) heartbeatMillis = Number(hello[1]);
+      ws.send(m);
+    });
+  });
   // The default page: the live observer, through the dev server's /v1 proxy.
   await visit("hud=0&dpr=1");
   const readyMillis = await ready(page, 90_000);
@@ -243,6 +297,54 @@ if (args.includes("--live")) {
   Object.assign(live, { readyMillis });
   checks.live = live;
   console.log(`live: ${JSON.stringify(live)}`);
+
+  // The runtime falls silent. The page must leave `live` 2.5 heartbeats (the driver's stale
+  // threshold) after its last message, give or take a frame, and the banner, refreshed every
+  // 250 ms, must say so. From the stall, that is about 2.5 heartbeats: messages already in flight
+  // through the route, a frame and the banner refresh come on top.
+  const limits = { afterLastMessage: heartbeatMillis * 2.5 + 50, bannerAfterPhase: 300, afterStall: heartbeatMillis * 2.5 + 750 };
+  stalled = true;
+  const stale = await page.evaluate(async (wait) => {
+    const s = window.symbios!;
+    const banner = () => document.querySelector<HTMLElement>("#scene-status")!;
+    const t0 = performance.now();
+    let left = 0;
+    let lastMessage = 0;
+    let shown = 0;
+    await new Promise<void>((resolve) => {
+      const f = (now: number) => {
+        if (left === 0 && s.driver.info.phase !== "live") {
+          left = now;
+          lastMessage = s.driver.info.lastMessageWallMillis;
+        }
+        if (left > 0 && shown === 0 && !banner().hidden && /stale|disconnected/.test(banner().textContent ?? "")) shown = now;
+        if (shown > 0 || now - t0 > wait) resolve();
+        else requestAnimationFrame(f);
+      };
+      requestAnimationFrame(f);
+    });
+    return {
+      phase: s.driver.info.phase,
+      leftLiveAfterLastMessageMillis: left > 0 ? Math.round(left - lastMessage) : -1,
+      bannerAfterPhaseMillis: shown > 0 ? Math.round(shown - left) : -1,
+      bannerAfterStallMillis: shown > 0 ? Math.round(shown - t0) : -1,
+      banner: banner().hidden ? "" : (banner().textContent ?? ""),
+    };
+  }, limits.afterStall + 3000);
+  stalled = false;
+  const resumed = await page
+    .waitForFunction(() => window.symbios!.driver.info.phase === "live", undefined, { timeout: 4 * heartbeatMillis + 5000 })
+    .then(() => true, () => false);
+  checks["live-stall"] = { heartbeatMillis, limits, ...stale, resumed };
+  console.log(`live-stall: ${JSON.stringify(checks["live-stall"])}`);
+  if (heartbeatMillis === 0) liveFailures.push("live-stall: no hello seen on the routed socket");
+  else if (
+    stale.leftLiveAfterLastMessageMillis < 0 || stale.leftLiveAfterLastMessageMillis > limits.afterLastMessage ||
+    stale.bannerAfterPhaseMillis < 0 || stale.bannerAfterPhaseMillis > limits.bannerAfterPhase ||
+    stale.bannerAfterStallMillis > limits.afterStall
+  )
+    liveFailures.push(`live-stall: ${JSON.stringify(stale)} over ${JSON.stringify(limits)}`);
+  if (!resumed) liveFailures.push("live-stall: did not return to live after the stall");
 }
 
 // ---- requested URLs
@@ -258,9 +360,15 @@ report.requests = requests;
 report.requestViolations = violations;
 for (const v of violations) console.error(`request violation: ${v}`);
 
+// ---- pose steps: every per-frame step within the interpolator's speed cap
+const stepViolations = Object.entries(checks).flatMap(([k, c]) => ((c as Partial<Tracked>).stepViolations ?? []).map((v) => `${k}: ${v}`));
+report.stepViolations = stepViolations;
+for (const v of stepViolations) console.error(`pose step violation: ${v}`);
+
 report.errors = errors;
 report.renderer = await page.evaluate(() => window.symbios!.scene.metrics.snapshot(window.symbios!.scene.renderer).renderer);
 writeFileSync(join(out, "report.json"), `${JSON.stringify(report, null, 2)}\n`);
 console.log(`wrote ${out}/report.json; ${errors.length} page errors; ${requests.length} requests, ${violations.length} violations`);
 await browser.close();
-if (violations.length > 0) process.exit(1);
+for (const f of liveFailures) console.error(f);
+if (violations.length > 0 || stepViolations.length > 0 || liveFailures.length > 0) process.exit(1);
