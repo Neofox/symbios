@@ -2,7 +2,8 @@ import type { VoxelGrid } from "./grid.ts";
 import type { Palette } from "./palette.ts";
 
 /**
- * Greedy voxel mesher with baked ambient occlusion.
+ * Greedy voxel mesher with baked ambient occlusion. The corner AO, diagonal and greedy merge
+ * rules below are shared with the block mesher (scene/blocks/mesher.ts).
  *
  * Only exposed faces are emitted, and coplanar neighbours with the same colour
  * and AO pattern merge into one quad (never one mesh per voxel). AO uses the
@@ -99,37 +100,13 @@ export function meshVoxels(grid: VoxelGrid, palette: Palette, opts: MeshOptions)
               t3[u] = t3[u]! + cu;
               t3[v] = t3[v]! + cv;
               const s3 = solid(t3[0]!, t3[1]!, t3[2]!) ? 1 : 0;
-              a[ci] = s1 && s2 ? 0 : 3 - (s1 + s2 + s3);
+              a[ci] = cornerAo(s1, s2, s3);
             }
             mask[j + k * du] = c | (a[0]! << 8) | (a[1]! << 10) | (a[2]! << 12) | (a[3]! << 14);
           }
-        // Greedy merge.
-        for (let k = 0; k < dv; k++)
-          for (let j = 0; j < du; ) {
-            const key = mask[j + k * du]!;
-            if (key === 0) {
-              j++;
-              continue;
-            }
-            const a0 = (key >> 8) & 3;
-            const a1 = (key >> 10) & 3;
-            const a2 = (key >> 12) & 3;
-            const a3 = (key >> 14) & 3;
-            const canU = a0 === a1 && a3 === a2;
-            const canV = a0 === a3 && a1 === a2;
-            let w = 1;
-            if (canU) while (j + w < du && mask[j + w + k * du] === key) w++;
-            let h = 1;
-            if (canV) {
-              outer: while (k + h < dv) {
-                for (let x = 0; x < w; x++) if (mask[j + x + (k + h) * du] !== key) break outer;
-                h++;
-              }
-            }
-            for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) mask[j + x + (k + y) * du] = 0;
-            emitQuad(d, u, v, s, i, j, k, w, h, key & 255, [a0, a1, a2, a3]);
-            j += w;
-          }
+        greedyMerge(mask, du, dv, (key) => aoMerge(key >> 8), (j, k, w, h, key) =>
+          emitQuad(d, u, v, s, i, j, k, w, h, key & 255, [(key >> 8) & 3, (key >> 10) & 3, (key >> 12) & 3, (key >> 14) & 3]),
+        );
       }
     }
   }
@@ -173,7 +150,7 @@ export function meshVoxels(grid: VoxelGrid, palette: Palette, opts: MeshOptions)
       fx.push(sway, entry.emissive);
     }
     // Flip the diagonal to keep AO interpolation symmetric.
-    const flip = a[0] + a[2] < a[1] + a[3];
+    const flip = flipsDiagonal(a[0], a[1], a[2], a[3]);
     const tri = flip ? [0, 1, 3, 1, 2, 3] : [0, 1, 2, 0, 2, 3];
     if (s < 0) {
       // Reverse winding for faces looking down the negative axis.
@@ -190,6 +167,71 @@ export function meshVoxels(grid: VoxelGrid, palette: Palette, opts: MeshOptions)
     vertexCount: pos.length / 3,
     triangleCount: idx.length / 3,
   };
+}
+
+/**
+ * Corner AO level from the two side neighbours and the corner neighbour of a vertex, each 1 when
+ * solid, sampled in the layer in front of the face: 3 is unoccluded, 0 is an inside corner.
+ */
+export function cornerAo(side1: number, side2: number, corner: number): number {
+  return side1 && side2 ? 0 : 3 - (side1 + side2 + corner);
+}
+
+/**
+ * Which diagonal splits a quad with corner AO levels a0..a3 (corners in order around the quad):
+ * true for the 1-3 diagonal. Splitting along the brighter pair keeps the interpolation symmetric.
+ */
+export function flipsDiagonal(a0: number, a1: number, a2: number, a3: number): boolean {
+  return a0 + a2 < a1 + a3;
+}
+
+/**
+ * Merge directions allowed by four corner AO levels packed as 2 bits each (corner 0 lowest):
+ * bit 1 when they are constant along u (a0 = a1 and a3 = a2), bit 2 along v (a0 = a3, a1 = a2).
+ * A merge is allowed only where the pattern is constant, so merged quads interpolate exactly as
+ * the unit faces would.
+ */
+export function aoMerge(ao: number): number {
+  const a0 = ao & 3;
+  const a1 = (ao >> 2) & 3;
+  const a2 = (ao >> 4) & 3;
+  const a3 = (ao >> 6) & 3;
+  return (a0 === a1 && a3 === a2 ? 1 : 0) | (a0 === a3 && a1 === a2 ? 2 : 0);
+}
+
+/**
+ * Greedy rectangle merge over a du x dv mask of face keys (0 = no face, index j + k * du).
+ * Equal neighbours merge along u first, then whole rows along v, each only where
+ * `along(key)` allows it (bit 1: u, bit 2: v). Calls `emit` once per rectangle and clears the mask.
+ */
+export function greedyMerge(
+  mask: Int32Array,
+  du: number,
+  dv: number,
+  along: (key: number) => number,
+  emit: (j: number, k: number, w: number, h: number, key: number) => void,
+): void {
+  for (let k = 0; k < dv; k++)
+    for (let j = 0; j < du; ) {
+      const key = mask[j + k * du]!;
+      if (key === 0) {
+        j++;
+        continue;
+      }
+      const can = along(key);
+      let w = 1;
+      if (can & 1) while (j + w < du && mask[j + w + k * du] === key) w++;
+      let h = 1;
+      if (can & 2) {
+        outer: while (k + h < dv) {
+          for (let x = 0; x < w; x++) if (mask[j + x + (k + h) * du] !== key) break outer;
+          h++;
+        }
+      }
+      for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) mask[j + x + (k + y) * du] = 0;
+      emit(j, k, w, h, key);
+      j += w;
+    }
 }
 
 /** Number of exposed unit faces (what a naive one-quad-per-face mesher would emit). */
