@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { fromDraft } from "../src/openai/draft.ts";
 import { DraftActionKindValues, parse, validate } from "@symbios/contracts";
 import { describe, expect, it } from "vitest";
@@ -46,9 +47,43 @@ describe("instructions", () => {
     expect(DraftActionKindValues.filter((k) => !new RegExp(`\\b${k}\\b`).test(INSTRUCTIONS))).toEqual([]);
   });
 
-  it("names scenery as gather's only target: Go refuses entity gathers", () => {
-    expect(INSTRUCTIONS).toContain("  gather: sceneryId, optional maxQuantity (gathering from entities is refused for now). clear: sceneryId.\n");
+  it("names scenery as gather's only target: Go refuses entity gathers and ignores maxQuantity", () => {
+    expect(INSTRUCTIONS).toContain("  gather: sceneryId (gathering from entities is refused for now). clear: sceneryId.\n");
     expect(INSTRUCTIONS).not.toMatch(/gather: [^\n]*targetEntityId/);
+    expect(INSTRUCTIONS).not.toContain("maxQuantity");
+  });
+
+  // Final fix F4: each clause names only what Go accepts (internal/world/edit.go).
+  it("dig never names the block the creature stands on: Go refuses it would_unsupport", () => {
+    expect(INSTRUCTIONS).toContain("  dig: cell of a block from observation.blocks.nearby, except the block you stand on (one below blocks.cell).");
+  });
+
+  it("build_block keeps out of the creature's body: Go refuses it placement_blocked", () => {
+    expect(INSTRUCTIONS).toContain(
+      " build_block: itemType from observation.blocks.placeable, or a block an earlier action in this decision yields, and an empty cell beside a solid block, within reach, but not blocks.cell or the three cells above it (your body is there).\n",
+    );
+  });
+
+  it("states the reach of dig, build_block, gather and clear as Go measures it", () => {
+    expect(INSTRUCTIONS).toContain(
+      "  reach: dig, build_block, gather and clear act within 2.5 m of self.transform.position, measured to the block's centre for dig and build_block, and to the nearest point of the prop for gather and clear.\n",
+    );
+    // The island's action definitions hold the same range for all four.
+    const manifest = JSON.parse(readFileSync(new URL("../../../worlds/island/manifest.json", import.meta.url), "utf8")) as { actions: { kind: string; rangeMeters: number }[] };
+    const ranges = Object.fromEntries(manifest.actions.filter((a) => ["dig", "build_block", "gather", "clear"].includes(a.kind)).map((a) => [a.kind, a.rangeMeters]));
+    expect(ranges).toEqual({ dig: 2.5, build_block: 2.5, gather: 2.5, clear: 2.5 });
+  });
+
+  it("craft names no station: Go refuses any station not_permitted", () => {
+    expect(INSTRUCTIONS).toContain(" craft: recipeId. ");
+    expect(INSTRUCTIONS).not.toMatch(/craft: [^\n]*targetEntityId/);
+    expect(INSTRUCTIONS).not.toContain("station");
+  });
+
+  it("a cell is absolute, and for place and plant its y is the layer the item stands in", () => {
+    expect(INSTRUCTIONS).toContain(
+      "  cell: absolute block indices {x, y, z}; a cell's centre in metres is blocks.origin + blocks.blockMeters × (cell + 0.5). blocks.cell is the cell you stand in. For place and plant, y is the layer the item stands in.\n",
+    );
   });
 
   it("the budgeted fixture stays within its grant", () => {
