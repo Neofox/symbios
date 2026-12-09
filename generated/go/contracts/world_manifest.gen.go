@@ -10,11 +10,15 @@ type WorldManifest struct {
 	Name            string          `json:"name"`
 	// Seed: Root seed of the world PRNG (PCG). Same seed + inputs + scripted
 	// decisions => same history.
-	Seed                 int64                 `json:"seed"`
-	Clock                ClockRules            `json:"clock"`
-	Placement            PlacementBounds       `json:"placement"`
-	Perception           PerceptionRules       `json:"perception"`
-	Blocks               BlockRules            `json:"blocks"`
+	Seed       int64           `json:"seed"`
+	Clock      ClockRules      `json:"clock"`
+	Placement  PlacementBounds `json:"placement"`
+	Perception PerceptionRules `json:"perception"`
+	Blocks     BlockRules      `json:"blocks"`
+	Inventory  InventoryRules  `json:"inventory"`
+	// Scenery kinds: what each static prop of the world export is in the
+	// simulation, by its assetId.
+	Scenery              []SceneryKind         `json:"scenery"`
 	Actions              []ActionDefinition    `json:"actions"`
 	Recipes              []Recipe              `json:"recipes"`
 	EnvironmentVariables []EnvironmentVariable `json:"environmentVariables"`
@@ -150,3 +154,72 @@ type Recipe struct {
 
 // SchemaName returns the contract name used for validation.
 func (Recipe) SchemaName() string { return "Recipe" }
+
+// InventoryRules: Creature inventories: slots is the slot count
+// (Inventory.capacity); a slot holds one item type, at most maxStack of it.
+type InventoryRules struct {
+	Slots    int64 `json:"slots"`
+	MaxStack int64 `json:"maxStack"`
+}
+
+// SchemaName returns the contract name used for validation.
+func (InventoryRules) SchemaName() string { return "InventoryRules" }
+
+// ScenerySupport: ground: the prop stands on the blocks under it, so they
+// cannot be dug while it is uncleared. none: it needs no support.
+type ScenerySupport string
+
+const (
+	ScenerySupportGround ScenerySupport = "ground"
+	ScenerySupportNone   ScenerySupport = "none"
+)
+
+// ScenerySupportValues lists every ScenerySupport in schema order.
+var ScenerySupportValues = []ScenerySupport{ScenerySupportGround, ScenerySupportNone}
+
+// Valid reports whether v is a declared ScenerySupport.
+func (v ScenerySupport) Valid() bool {
+	switch v {
+	case ScenerySupportGround, ScenerySupportNone:
+		return true
+	}
+	return false
+}
+
+// SceneryKind: Simulation rules of the static props with these assets.
+// blocksWalking equals the catalog's blocksNavigation. clear and gather are
+// absent when the kind cannot be cleared or gathered. species is reserved for
+// species that adopt the prop.
+type SceneryKind struct {
+	Kind           Slug           `json:"kind"`
+	AssetIDs       []Slug         `json:"assetIds"`
+	BlocksWalking  bool           `json:"blocksWalking"`
+	BlocksBuilding bool           `json:"blocksBuilding"`
+	Support        ScenerySupport `json:"support"`
+	Clear          *SceneryClear  `json:"clear,omitzero"`
+	Gather         *SceneryGather `json:"gather,omitzero"`
+	Species        *Slug          `json:"species,omitzero"`
+}
+
+// SchemaName returns the contract name used for validation.
+func (SceneryKind) SchemaName() string { return "SceneryKind" }
+
+// SceneryClear: Clearing removes the prop for good and yields these items.
+type SceneryClear struct {
+	DurationMillis DurationMillis `json:"durationMillis"`
+	Yields         []ItemStack    `json:"yields"`
+}
+
+// SchemaName returns the contract name used for validation.
+func (SceneryClear) SchemaName() string { return "SceneryClear" }
+
+// SceneryGather: Each gather yields these items and uses one of uses; the prop
+// stays.
+type SceneryGather struct {
+	DurationMillis DurationMillis `json:"durationMillis"`
+	Yields         []ItemStack    `json:"yields"`
+	Uses           int64          `json:"uses"`
+}
+
+// SchemaName returns the contract name used for validation.
+func (SceneryGather) SchemaName() string { return "SceneryGather" }

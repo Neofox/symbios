@@ -25,27 +25,30 @@ func (DecisionDraft) SchemaName() string { return "DecisionDraft" }
 type DraftActionKind string
 
 const (
-	DraftActionKindMoveTo  DraftActionKind = "move_to"
-	DraftActionKindInspect DraftActionKind = "inspect"
-	DraftActionKindGather  DraftActionKind = "gather"
-	DraftActionKindEat     DraftActionKind = "eat"
-	DraftActionKindDrink   DraftActionKind = "drink"
-	DraftActionKindRest    DraftActionKind = "rest"
-	DraftActionKindSleep   DraftActionKind = "sleep"
-	DraftActionKindPlant   DraftActionKind = "plant"
-	DraftActionKindWater   DraftActionKind = "water"
-	DraftActionKindCraft   DraftActionKind = "craft"
-	DraftActionKindPlace   DraftActionKind = "place"
-	DraftActionKindWait    DraftActionKind = "wait"
+	DraftActionKindMoveTo     DraftActionKind = "move_to"
+	DraftActionKindInspect    DraftActionKind = "inspect"
+	DraftActionKindGather     DraftActionKind = "gather"
+	DraftActionKindEat        DraftActionKind = "eat"
+	DraftActionKindDrink      DraftActionKind = "drink"
+	DraftActionKindRest       DraftActionKind = "rest"
+	DraftActionKindSleep      DraftActionKind = "sleep"
+	DraftActionKindPlant      DraftActionKind = "plant"
+	DraftActionKindWater      DraftActionKind = "water"
+	DraftActionKindCraft      DraftActionKind = "craft"
+	DraftActionKindPlace      DraftActionKind = "place"
+	DraftActionKindWait       DraftActionKind = "wait"
+	DraftActionKindDig        DraftActionKind = "dig"
+	DraftActionKindBuildBlock DraftActionKind = "build_block"
+	DraftActionKindClear      DraftActionKind = "clear"
 )
 
 // DraftActionKindValues lists every DraftActionKind in schema order.
-var DraftActionKindValues = []DraftActionKind{DraftActionKindMoveTo, DraftActionKindInspect, DraftActionKindGather, DraftActionKindEat, DraftActionKindDrink, DraftActionKindRest, DraftActionKindSleep, DraftActionKindPlant, DraftActionKindWater, DraftActionKindCraft, DraftActionKindPlace, DraftActionKindWait}
+var DraftActionKindValues = []DraftActionKind{DraftActionKindMoveTo, DraftActionKindInspect, DraftActionKindGather, DraftActionKindEat, DraftActionKindDrink, DraftActionKindRest, DraftActionKindSleep, DraftActionKindPlant, DraftActionKindWater, DraftActionKindCraft, DraftActionKindPlace, DraftActionKindWait, DraftActionKindDig, DraftActionKindBuildBlock, DraftActionKindClear}
 
 // Valid reports whether v is a declared DraftActionKind.
 func (v DraftActionKind) Valid() bool {
 	switch v {
-	case DraftActionKindMoveTo, DraftActionKindInspect, DraftActionKindGather, DraftActionKindEat, DraftActionKindDrink, DraftActionKindRest, DraftActionKindSleep, DraftActionKindPlant, DraftActionKindWater, DraftActionKindCraft, DraftActionKindPlace, DraftActionKindWait:
+	case DraftActionKindMoveTo, DraftActionKindInspect, DraftActionKindGather, DraftActionKindEat, DraftActionKindDrink, DraftActionKindRest, DraftActionKindSleep, DraftActionKindPlant, DraftActionKindWater, DraftActionKindCraft, DraftActionKindPlace, DraftActionKindWait, DraftActionKindDig, DraftActionKindBuildBlock, DraftActionKindClear:
 		return true
 	}
 	return false
@@ -74,6 +77,7 @@ func (DraftCell) SchemaName() string { return "DraftCell" }
 type DraftAction struct {
 	Kind           DraftActionKind `json:"kind"`
 	TargetEntityID *string         `json:"targetEntityId"`
+	SceneryID      *string         `json:"sceneryId"`
 	Position       *DraftPosition  `json:"position"`
 	Cell           *DraftCell      `json:"cell"`
 	ItemType       *string         `json:"itemType"`

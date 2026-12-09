@@ -33,9 +33,11 @@ type BlockWorld struct {
 // SchemaName returns the contract name used for validation.
 func (BlockWorld) SchemaName() string { return "BlockWorld" }
 
-// BlockSummary: World fingerprint and cursor of the last committed block or
-// water change. Revision is zero before the first change.
+// BlockSummary: World fingerprint and the seq of the last committed
+// blocks_changed event, which also moves when only scenery changed. Revision
+// is zero before the first change.
 type BlockSummary struct {
+	// Revision: Seq of the last blocks_changed event. 0 in a starting world.
 	Revision    EventCursor `json:"revision"`
 	Fingerprint string      `json:"fingerprint"`
 }
@@ -49,8 +51,8 @@ type BlockChunk struct {
 	// I: Chunk index cx + (sizeX/chunkSize)*(cz + (sizeZ/chunkSize)*cy). Its range
 	// against the volume is checked by the codec.
 	I int64 `json:"i"`
-	// Revision: Event cursor of the last event that changed this chunk. 0 in a
-	// starting world.
+	// Revision: Seq of the last blocks_changed event that changed this chunk. 0 in
+	// a starting world.
 	Revision    EventCursor `json:"revision"`
 	Fingerprint string      `json:"fingerprint"`
 	Data        string      `json:"data"`
@@ -116,13 +118,19 @@ type WaterFall struct {
 // SchemaName returns the contract name used for validation.
 func (WaterFall) SchemaName() string { return "WaterFall" }
 
-// StaticProp: A fixed decorative asset placed at a world position.
+// StaticProp: A scenery prop placed at a world position. Its id is persistent
+// and ascending in export order. cleared is present only when true and
+// gathersLeft only after the first gather; the starting-world export carries
+// neither.
 type StaticProp struct {
-	AssetID  Slug         `json:"assetId"`
-	X        Meters       `json:"x"`
-	Y        Meters       `json:"y"`
-	Z        Meters       `json:"z"`
-	Rotation QuarterTurns `json:"rotation"`
+	ID          SceneryID    `json:"id"`
+	AssetID     Slug         `json:"assetId"`
+	X           Meters       `json:"x"`
+	Y           Meters       `json:"y"`
+	Z           Meters       `json:"z"`
+	Rotation    QuarterTurns `json:"rotation"`
+	Cleared     *bool        `json:"cleared,omitzero"`
+	GathersLeft *int64       `json:"gathersLeft,omitzero"`
 }
 
 // SchemaName returns the contract name used for validation.

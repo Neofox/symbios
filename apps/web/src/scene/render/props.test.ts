@@ -19,7 +19,7 @@ afterAll(() => vi.unstubAllGlobals());
 
 describe("prop field disposal", () => {
   it("frees the field's canopy geometries and faded materials, never the asset templates", async () => {
-    const placements = [[0, 5], [6, 5], [0, -5]].map(([x, z]) => ({ x: x!, z: z!, y: 0, rotation: 0, assetId: "flora.tree.round" }));
+    const placements = [[0, 5], [6, 5], [0, -5]].map(([x, z], i) => ({ id: `scn_00000${i + 1}`, x: x!, z: z!, y: 0, rotation: 0, assetId: "flora.tree.round" }));
     const clone = vi.spyOn(Material.prototype, "clone");
     const props = await buildProps(placements, lib);
     const faded = clone.mock.results.map((r) => r.value as Material).filter((m) => m.customProgramCacheKey().endsWith("_canopy_instance"));

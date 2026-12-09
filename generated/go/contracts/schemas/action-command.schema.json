@@ -52,7 +52,10 @@
         { "$ref": "#/$defs/WaterParams" },
         { "$ref": "#/$defs/CraftParams" },
         { "$ref": "#/$defs/PlaceParams" },
-        { "$ref": "#/$defs/WaitParams" }
+        { "$ref": "#/$defs/WaitParams" },
+        { "$ref": "#/$defs/DigParams" },
+        { "$ref": "#/$defs/BuildBlockParams" },
+        { "$ref": "#/$defs/ClearParams" }
       ]
     },
     "MoveToParams": {
@@ -81,12 +84,15 @@
     },
     "GatherParams": {
       "title": "GatherParams",
+      "description": "Gather from a resource entity or a scenery prop. Exactly one of targetEntityId or sceneryId.",
       "type": "object",
       "additionalProperties": false,
-      "required": ["kind", "targetEntityId"],
+      "required": ["kind"],
+      "oneOf": [{ "required": ["targetEntityId"] }, { "required": ["sceneryId"] }],
       "properties": {
         "kind": { "const": "gather" },
         "targetEntityId": { "$ref": "common.schema.json#/$defs/EntityId" },
+        "sceneryId": { "$ref": "common.schema.json#/$defs/SceneryId" },
         "maxQuantity": { "type": "integer", "minimum": 1, "maximum": 100 }
       }
     },
@@ -191,6 +197,40 @@
       "properties": {
         "kind": { "const": "wait" },
         "durationMillis": { "type": "integer", "minimum": 100, "maximum": 600000 }
+      }
+    },
+    "DigParams": {
+      "title": "DigParams",
+      "description": "Dig out one block. Its material's yields go to the inventory and the cell becomes air.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["kind", "cell"],
+      "properties": {
+        "kind": { "const": "dig" },
+        "cell": { "$ref": "common.schema.json#/$defs/BlockPos", "description": "The block to dig out." }
+      }
+    },
+    "BuildBlockParams": {
+      "title": "BuildBlockParams",
+      "description": "Place one carried block item (block.<material slug> of a placeable material) into an empty cell.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["kind", "itemType", "cell"],
+      "properties": {
+        "kind": { "const": "build_block" },
+        "itemType": { "$ref": "common.schema.json#/$defs/Slug" },
+        "cell": { "$ref": "common.schema.json#/$defs/BlockPos", "description": "The empty cell the block fills." }
+      }
+    },
+    "ClearParams": {
+      "title": "ClearParams",
+      "description": "Clear one scenery prop for its clear yields. A cleared prop stays cleared.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["kind", "sceneryId"],
+      "properties": {
+        "kind": { "const": "clear" },
+        "sceneryId": { "$ref": "common.schema.json#/$defs/SceneryId" }
       }
     }
   }

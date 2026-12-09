@@ -12,6 +12,10 @@ type WorldID string
 // deterministic counter body.
 type EntityID string
 
+// SceneryID: Persistent identifier of one static prop of the world export,
+// numbered in export order. Never changed or reused.
+type SceneryID string
+
 // CommandID: Idempotency key for an ActionCommand. Producers use a lowercase
 // ULID body.
 type CommandID string

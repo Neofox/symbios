@@ -6,6 +6,7 @@
     "actions": [
       {
         "targetEntityId": "ent_000014",
+        "sceneryId": null,
         "position": null,
         "cell": null,
         "itemType": null,
@@ -16,6 +17,7 @@
       },
       {
         "targetEntityId": "ent_000014",
+        "sceneryId": null,
         "position": null,
         "cell": null,
         "itemType": null,

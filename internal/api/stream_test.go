@@ -112,7 +112,7 @@ func TestStreamSendsHelloSnapshotThenOneDeltaPerTick(t *testing.T) {
 	if hello == nil {
 		t.Fatal("first message is not hello")
 	}
-	if hello.ProtocolVersion != "2.0.0" || hello.WorldID != "wld_island" || hello.Epoch != rt.Epoch() ||
+	if hello.ProtocolVersion != contracts.CurrentProtocolVersion || hello.WorldID != "wld_island" || hello.Epoch != rt.Epoch() ||
 		hello.StepMillis != 100 || hello.HeartbeatIntervalMillis != 2000 || hello.Resume != contracts.ResumeModeSnapshot {
 		t.Fatalf("hello: %+v", *hello)
 	}

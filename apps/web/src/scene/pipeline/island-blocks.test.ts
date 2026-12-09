@@ -422,8 +422,19 @@ describe("convertIsland", { timeout: 60_000 }, () => {
     kept.forEach((p, i) => {
       const x = Math.floor((p.x + 128) / 0.5), z = Math.floor((p.z + 128) / 0.5);
       const y = p.y ?? blockBottom(d.topSolid(x, z) + 1);
-      expect(w.props[i], `${p.assetId} at ${p.x},${p.z}`).toEqual({ assetId: p.assetId, x: p.x, y, z: p.z, rotation: p.rotation });
+      expect(w.props[i], `${p.assetId} at ${p.x},${p.z}`).toEqual({ id: w.props[i]!.id, assetId: p.assetId, x: p.x, y, z: p.z, rotation: p.rotation });
     });
+  });
+
+  it("gives every prop a scenery id in export order", () => {
+    const ids = world().props.map((p) => p.id);
+    expect(ids).toHaveLength(1446);
+    expect(ids[0]).toBe("scn_000001");
+    expect(ids.at(-1)).toBe("scn_001446");
+    ids.forEach((id, i) => expect(id).toBe(`scn_${String(i + 1).padStart(6, "0")}`));
+    for (let i = 1; i < ids.length; i++) expect(ids[i]! > ids[i - 1]!).toBe(true);
+    // The starting world carries no scenery state.
+    expect(world().props.filter((p) => "cleared" in p || "gathersLeft" in p)).toEqual([]);
   });
 
   it("refuses a pool that is open to dry land", () => {

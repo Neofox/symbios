@@ -40,7 +40,7 @@ it("rotates the two trestle shadows with the bench, on the block support, and tr
   const lib = new AssetLibrary("/");
   vi.spyOn(lib, "definition").mockReturnValue(asset.definition);
   const contacts = new GroundContacts(lib);
-  contacts.setGround(ground, [{ x: 1, y: 0, z: 3, rotation: 1, assetId: bench.assetId }]);
+  contacts.setGround(ground, [{ id: "scn_000001", x: 1, y: 0, z: 3, rotation: 1, assetId: bench.assetId }]);
   const trestles = [...contacts.group.children] as Mesh[];
   expect(trestles.map((m) => center(m).toArray())).toEqual([[1, 0, 3.5], [1, 0, 2.5]]);
   // Each patch lies on the exposed stone top, just above it.

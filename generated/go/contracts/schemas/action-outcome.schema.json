@@ -71,7 +71,17 @@
         "cancelled_by_issuer",
         "timeout",
         "world_paused",
-        "internal_error"
+        "internal_error",
+        "not_diggable",
+        "holds_back_water",
+        "would_unsupport",
+        "not_placeable",
+        "cell_not_empty",
+        "no_support",
+        "not_clearable",
+        "already_cleared",
+        "not_gatherable",
+        "depleted"
       ]
     }
   }

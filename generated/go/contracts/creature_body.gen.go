@@ -8,8 +8,11 @@ type CreatureBody struct {
 	Species                 Slug    `json:"species"`
 	Needs                   Needs   `json:"needs"`
 	MaxSpeedMetersPerSecond float64 `json:"maxSpeedMetersPerSecond"`
-	CarryCapacity           int64   `json:"carryCapacity"`
-	Asleep                  bool    `json:"asleep"`
+	// CarryCapacity: Equals the creature's Inventory.capacity, the slot count; the
+	// runtime rejects a mismatch. Kept for compatibility until the next major
+	// version.
+	CarryCapacity int64 `json:"carryCapacity"`
+	Asleep        bool  `json:"asleep"`
 	// HeldItem: Item shown in the creature's hand attachment point.
 	HeldItem *Slug `json:"heldItem,omitzero"`
 	// GazeTargetID: Entity the head should turn toward (cosmetic).

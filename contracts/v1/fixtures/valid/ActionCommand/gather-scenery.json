@@ -1,0 +1,14 @@
+{
+  "commandId": "cmd_01jf8z7a0000000000000000e1",
+  "worldId": "wld_island",
+  "creatureId": "ent_000001",
+  "issuer": "test_script",
+  "observedTick": 36010,
+  "expiresAtTick": 36310,
+  "issuedAtUnixMillis": 1796637601000,
+  "action": {
+    "kind": "gather",
+    "sceneryId": "scn_000042",
+    "maxQuantity": 1
+  }
+}

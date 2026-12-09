@@ -64,6 +64,8 @@ func copyCommand(c contracts.ActionCommand) contracts.ActionCommand {
 	a.InspectParams = copyPtr(a.InspectParams)
 	a.GatherParams = copyPtr(a.GatherParams)
 	if p := a.GatherParams; p != nil {
+		p.TargetEntityID = copyPtr(p.TargetEntityID)
+		p.SceneryID = copyPtr(p.SceneryID)
 		p.MaxQuantity = copyPtr(p.MaxQuantity)
 	}
 	a.EatParams = copyPtr(a.EatParams)
@@ -86,6 +88,10 @@ func copyCommand(c contracts.ActionCommand) contracts.ActionCommand {
 	}
 	a.PlaceParams = copyPtr(a.PlaceParams)
 	a.WaitParams = copyPtr(a.WaitParams)
+	// Dig, build and clear params hold values only; copying the variant owns them.
+	a.DigParams = copyPtr(a.DigParams)
+	a.BuildBlockParams = copyPtr(a.BuildBlockParams)
+	a.ClearParams = copyPtr(a.ClearParams)
 	return c
 }
 

@@ -28,12 +28,12 @@
   "$defs": {
     "BlockSummary": {
       "title": "BlockSummary",
-      "description": "World fingerprint and cursor of the last committed block or water change. Revision is zero before the first change.",
+      "description": "World fingerprint and the seq of the last committed blocks_changed event, which also moves when only scenery changed. Revision is zero before the first change.",
       "type": "object",
       "additionalProperties": false,
       "required": ["revision", "fingerprint"],
       "properties": {
-        "revision": { "$ref": "common.schema.json#/$defs/EventCursor" },
+        "revision": { "$ref": "common.schema.json#/$defs/EventCursor", "description": "Seq of the last blocks_changed event. 0 in a starting world." },
         "fingerprint": { "type": "string", "pattern": "^[0-9a-f]{16}$" }
       }
     },
@@ -45,7 +45,7 @@
       "required": ["i", "revision", "fingerprint", "data"],
       "properties": {
         "i": { "type": "integer", "minimum": 0, "maximum": 1048575, "description": "Chunk index cx + (sizeX/chunkSize)*(cz + (sizeZ/chunkSize)*cy). Its range against the volume is checked by the codec." },
-        "revision": { "$ref": "common.schema.json#/$defs/EventCursor", "description": "Event cursor of the last event that changed this chunk. 0 in a starting world." },
+        "revision": { "$ref": "common.schema.json#/$defs/EventCursor", "description": "Seq of the last blocks_changed event that changed this chunk. 0 in a starting world." },
         "fingerprint": { "type": "string", "pattern": "^[0-9a-f]{16}$" },
         "data": { "type": "string", "maxLength": 21848 },
         "wet": { "type": "string", "maxLength": 21848 }
@@ -91,16 +91,19 @@
     },
     "StaticProp": {
       "title": "StaticProp",
-      "description": "A fixed decorative asset placed at a world position.",
+      "description": "A scenery prop placed at a world position. Its id is persistent and ascending in export order. cleared is present only when true and gathersLeft only after the first gather; the starting-world export carries neither.",
       "type": "object",
       "additionalProperties": false,
-      "required": ["assetId", "x", "y", "z", "rotation"],
+      "required": ["id", "assetId", "x", "y", "z", "rotation"],
       "properties": {
+        "id": { "$ref": "common.schema.json#/$defs/SceneryId" },
         "assetId": { "$ref": "common.schema.json#/$defs/Slug" },
         "x": { "$ref": "common.schema.json#/$defs/Meters" },
         "y": { "$ref": "common.schema.json#/$defs/Meters" },
         "z": { "$ref": "common.schema.json#/$defs/Meters" },
-        "rotation": { "$ref": "common.schema.json#/$defs/QuarterTurns" }
+        "rotation": { "$ref": "common.schema.json#/$defs/QuarterTurns" },
+        "cleared": { "type": "boolean" },
+        "gathersLeft": { "type": "integer", "minimum": 0, "maximum": 1000 }
       }
     }
   }

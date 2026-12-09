@@ -108,6 +108,15 @@ export const schemaDocuments: Readonly<Record<string, object>> = {
           },
           {
             "$ref": "#/$defs/WaitParams"
+          },
+          {
+            "$ref": "#/$defs/DigParams"
+          },
+          {
+            "$ref": "#/$defs/BuildBlockParams"
+          },
+          {
+            "$ref": "#/$defs/ClearParams"
           }
         ]
       },
@@ -167,11 +176,23 @@ export const schemaDocuments: Readonly<Record<string, object>> = {
       },
       "GatherParams": {
         "title": "GatherParams",
+        "description": "Gather from a resource entity or a scenery prop. Exactly one of targetEntityId or sceneryId.",
         "type": "object",
         "additionalProperties": false,
         "required": [
-          "kind",
-          "targetEntityId"
+          "kind"
+        ],
+        "oneOf": [
+          {
+            "required": [
+              "targetEntityId"
+            ]
+          },
+          {
+            "required": [
+              "sceneryId"
+            ]
+          }
         ],
         "properties": {
           "kind": {
@@ -179,6 +200,9 @@ export const schemaDocuments: Readonly<Record<string, object>> = {
           },
           "targetEntityId": {
             "$ref": "common.schema.json#/$defs/EntityId"
+          },
+          "sceneryId": {
+            "$ref": "common.schema.json#/$defs/SceneryId"
           },
           "maxQuantity": {
             "type": "integer",
@@ -382,6 +406,66 @@ export const schemaDocuments: Readonly<Record<string, object>> = {
             "maximum": 600000
           }
         }
+      },
+      "DigParams": {
+        "title": "DigParams",
+        "description": "Dig out one block. Its material's yields go to the inventory and the cell becomes air.",
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "kind",
+          "cell"
+        ],
+        "properties": {
+          "kind": {
+            "const": "dig"
+          },
+          "cell": {
+            "$ref": "common.schema.json#/$defs/BlockPos",
+            "description": "The block to dig out."
+          }
+        }
+      },
+      "BuildBlockParams": {
+        "title": "BuildBlockParams",
+        "description": "Place one carried block item (block.<material slug> of a placeable material) into an empty cell.",
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "kind",
+          "itemType",
+          "cell"
+        ],
+        "properties": {
+          "kind": {
+            "const": "build_block"
+          },
+          "itemType": {
+            "$ref": "common.schema.json#/$defs/Slug"
+          },
+          "cell": {
+            "$ref": "common.schema.json#/$defs/BlockPos",
+            "description": "The empty cell the block fills."
+          }
+        }
+      },
+      "ClearParams": {
+        "title": "ClearParams",
+        "description": "Clear one scenery prop for its clear yields. A cleared prop stays cleared.",
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "kind",
+          "sceneryId"
+        ],
+        "properties": {
+          "kind": {
+            "const": "clear"
+          },
+          "sceneryId": {
+            "$ref": "common.schema.json#/$defs/SceneryId"
+          }
+        }
       }
     }
   },
@@ -453,19 +537,23 @@ export const schemaDocuments: Readonly<Record<string, object>> = {
           "water",
           "craft",
           "place",
-          "wait"
+          "wait",
+          "dig",
+          "build_block",
+          "clear"
         ]
       },
       "ActionTargetKind": {
         "title": "ActionTargetKind",
-        "description": "A cell target is a block position at the item's base layer.",
+        "description": "A cell target is a block position (the item's base layer for place and plant; the block itself for dig and build_block). A scenery target is a SceneryId of a static prop.",
         "type": "string",
         "enum": [
           "none",
           "entity",
           "entity_or_position",
           "entity_or_item",
-          "cell"
+          "cell",
+          "scenery"
         ]
       }
     }
@@ -588,7 +676,17 @@ export const schemaDocuments: Readonly<Record<string, object>> = {
           "cancelled_by_issuer",
           "timeout",
           "world_paused",
-          "internal_error"
+          "internal_error",
+          "not_diggable",
+          "holds_back_water",
+          "would_unsupport",
+          "not_placeable",
+          "cell_not_empty",
+          "no_support",
+          "not_clearable",
+          "already_cleared",
+          "not_gatherable",
+          "depleted"
         ]
       }
     }
@@ -1000,7 +1098,7 @@ export const schemaDocuments: Readonly<Record<string, object>> = {
     "$defs": {
       "BlockSummary": {
         "title": "BlockSummary",
-        "description": "World fingerprint and cursor of the last committed block or water change. Revision is zero before the first change.",
+        "description": "World fingerprint and the seq of the last committed blocks_changed event, which also moves when only scenery changed. Revision is zero before the first change.",
         "type": "object",
         "additionalProperties": false,
         "required": [
@@ -1009,7 +1107,8 @@ export const schemaDocuments: Readonly<Record<string, object>> = {
         ],
         "properties": {
           "revision": {
-            "$ref": "common.schema.json#/$defs/EventCursor"
+            "$ref": "common.schema.json#/$defs/EventCursor",
+            "description": "Seq of the last blocks_changed event. 0 in a starting world."
           },
           "fingerprint": {
             "type": "string",
@@ -1037,7 +1136,7 @@ export const schemaDocuments: Readonly<Record<string, object>> = {
           },
           "revision": {
             "$ref": "common.schema.json#/$defs/EventCursor",
-            "description": "Event cursor of the last event that changed this chunk. 0 in a starting world."
+            "description": "Seq of the last blocks_changed event that changed this chunk. 0 in a starting world."
           },
           "fingerprint": {
             "type": "string",
@@ -1136,10 +1235,11 @@ export const schemaDocuments: Readonly<Record<string, object>> = {
       },
       "StaticProp": {
         "title": "StaticProp",
-        "description": "A fixed decorative asset placed at a world position.",
+        "description": "A scenery prop placed at a world position. Its id is persistent and ascending in export order. cleared is present only when true and gathersLeft only after the first gather; the starting-world export carries neither.",
         "type": "object",
         "additionalProperties": false,
         "required": [
+          "id",
           "assetId",
           "x",
           "y",
@@ -1147,6 +1247,9 @@ export const schemaDocuments: Readonly<Record<string, object>> = {
           "rotation"
         ],
         "properties": {
+          "id": {
+            "$ref": "common.schema.json#/$defs/SceneryId"
+          },
           "assetId": {
             "$ref": "common.schema.json#/$defs/Slug"
           },
@@ -1161,6 +1264,14 @@ export const schemaDocuments: Readonly<Record<string, object>> = {
           },
           "rotation": {
             "$ref": "common.schema.json#/$defs/QuarterTurns"
+          },
+          "cleared": {
+            "type": "boolean"
+          },
+          "gathersLeft": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 1000
           }
         }
       }
@@ -1458,6 +1569,12 @@ export const schemaDocuments: Readonly<Record<string, object>> = {
         "description": "Stable entity identifier. World-created entities use a deterministic counter body.",
         "type": "string",
         "pattern": "^ent_[0-9a-z]{3,40}$"
+      },
+      "SceneryId": {
+        "title": "SceneryId",
+        "description": "Persistent identifier of one static prop of the world export, numbered in export order. Never changed or reused.",
+        "type": "string",
+        "pattern": "^scn_[0-9]{6}$"
       },
       "CommandId": {
         "title": "CommandId",
@@ -1804,6 +1921,7 @@ export const schemaDocuments: Readonly<Record<string, object>> = {
         "maximum": 10
       },
       "carryCapacity": {
+        "description": "Equals the creature's Inventory.capacity, the slot count; the runtime rejects a mismatch. Kept for compatibility until the next major version.",
         "type": "integer",
         "minimum": 0,
         "maximum": 1000
@@ -1944,7 +2062,10 @@ export const schemaDocuments: Readonly<Record<string, object>> = {
           "water",
           "craft",
           "place",
-          "wait"
+          "wait",
+          "dig",
+          "build_block",
+          "clear"
         ]
       },
       "DraftPosition": {
@@ -2009,6 +2130,7 @@ export const schemaDocuments: Readonly<Record<string, object>> = {
         "required": [
           "kind",
           "targetEntityId",
+          "sceneryId",
           "position",
           "cell",
           "itemType",
@@ -2027,6 +2149,13 @@ export const schemaDocuments: Readonly<Record<string, object>> = {
               "null"
             ],
             "pattern": "^ent_[0-9a-z]{3,40}$"
+          },
+          "sceneryId": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "pattern": "^scn_[0-9]{6}$"
           },
           "position": {
             "anyOf": [
@@ -3249,6 +3378,7 @@ export const schemaDocuments: Readonly<Record<string, object>> = {
         ],
         "properties": {
           "capacity": {
+            "description": "Number of item slots: the world manifest's inventory.slots. Each slot holds one item type, at most inventory.maxStack of it. CreatureBody.carryCapacity equals it.",
             "type": "integer",
             "minimum": 0,
             "maximum": 1000
@@ -4016,6 +4146,8 @@ export const schemaDocuments: Readonly<Record<string, object>> = {
       "tick",
       "simMillis",
       "self",
+      "blocks",
+      "scenery",
       "visibleEntities",
       "knownPlaces",
       "recentEvents",
@@ -4038,6 +4170,17 @@ export const schemaDocuments: Readonly<Record<string, object>> = {
       },
       "self": {
         "$ref": "#/$defs/SelfState"
+      },
+      "blocks": {
+        "$ref": "#/$defs/ObservedBlocks"
+      },
+      "scenery": {
+        "description": "Scenery props in sight, nearest first.",
+        "type": "array",
+        "maxItems": 16,
+        "items": {
+          "$ref": "#/$defs/ObservedScenery"
+        }
       },
       "visibleEntities": {
         "type": "array",
@@ -4213,6 +4356,123 @@ export const schemaDocuments: Readonly<Record<string, object>> = {
             "items": {
               "$ref": "common.schema.json#/$defs/EntityId"
             }
+          }
+        }
+      },
+      "ObservedBlocks": {
+        "title": "ObservedBlocks",
+        "description": "The blocks around the creature. Block b spans origin + b * blockMeters to origin + (b + 1) * blockMeters on every axis.",
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "origin",
+          "blockMeters",
+          "cell",
+          "placeable",
+          "nearby",
+          "nearest"
+        ],
+        "properties": {
+          "origin": {
+            "$ref": "common.schema.json#/$defs/Vec3",
+            "description": "World position of the minimum corner of block (0, 0, 0)."
+          },
+          "blockMeters": {
+            "type": "number",
+            "minimum": 0.0625,
+            "maximum": 4
+          },
+          "cell": {
+            "$ref": "common.schema.json#/$defs/BlockPos",
+            "description": "The cell of the creature's feet."
+          },
+          "placeable": {
+            "description": "Carried item types that build_block accepts.",
+            "type": "array",
+            "maxItems": 16,
+            "items": {
+              "$ref": "common.schema.json#/$defs/Slug"
+            }
+          },
+          "nearby": {
+            "description": "Exposed solid blocks within reach, nearest first.",
+            "type": "array",
+            "maxItems": 64,
+            "items": {
+              "$ref": "#/$defs/ObservedBlock"
+            }
+          },
+          "nearest": {
+            "description": "The nearest exposed surface block of each diggable material within sight.",
+            "type": "array",
+            "maxItems": 32,
+            "items": {
+              "$ref": "#/$defs/NearestMaterial"
+            }
+          }
+        }
+      },
+      "ObservedBlock": {
+        "title": "ObservedBlock",
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "b",
+          "material"
+        ],
+        "properties": {
+          "b": {
+            "$ref": "common.schema.json#/$defs/BlockPos"
+          },
+          "material": {
+            "$ref": "world-manifest.schema.json#/$defs/BlockMaterialSlug"
+          }
+        }
+      },
+      "NearestMaterial": {
+        "title": "NearestMaterial",
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "material",
+          "b"
+        ],
+        "properties": {
+          "material": {
+            "$ref": "world-manifest.schema.json#/$defs/BlockMaterialSlug"
+          },
+          "b": {
+            "$ref": "common.schema.json#/$defs/BlockPos"
+          }
+        }
+      },
+      "ObservedScenery": {
+        "title": "ObservedScenery",
+        "description": "A scenery prop in sight. clearable and gatherable say whether clear and gather apply to it now.",
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "kind",
+          "position",
+          "clearable",
+          "gatherable"
+        ],
+        "properties": {
+          "id": {
+            "$ref": "common.schema.json#/$defs/SceneryId"
+          },
+          "kind": {
+            "$ref": "common.schema.json#/$defs/Slug"
+          },
+          "position": {
+            "$ref": "common.schema.json#/$defs/Vec3"
+          },
+          "clearable": {
+            "type": "boolean"
+          },
+          "gatherable": {
+            "type": "boolean"
           }
         }
       }
@@ -4631,6 +4891,9 @@ export const schemaDocuments: Readonly<Record<string, object>> = {
           },
           {
             "$ref": "#/$defs/EnvironmentSourceChangedEvent"
+          },
+          {
+            "$ref": "#/$defs/BlocksChangedEvent"
           }
         ]
       },
@@ -4966,6 +5229,161 @@ export const schemaDocuments: Readonly<Record<string, object>> = {
             "$ref": "environment.schema.json#/$defs/Freshness"
           }
         }
+      },
+      "BlockChangeCause": {
+        "title": "BlockChangeCause",
+        "type": "string",
+        "enum": [
+          "dig",
+          "build",
+          "clear",
+          "gather",
+          "flow",
+          "admin"
+        ]
+      },
+      "BlocksChangedEvent": {
+        "title": "BlocksChangedEvent",
+        "description": "One committed edit of blocks, water or scenery (ADR 0012). The event's seq becomes the revision of every listed chunk and of the block summary. chunks lists every chunk with a changed cell, ascending by index, with its fingerprint after the edit. water.bodies replace the bodies with those ids or add new ones; water.removed ids are dropped after.",
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "type",
+          "cause",
+          "changes",
+          "chunks",
+          "scenery",
+          "water"
+        ],
+        "properties": {
+          "type": {
+            "const": "blocks_changed"
+          },
+          "cause": {
+            "$ref": "#/$defs/BlockChangeCause"
+          },
+          "changes": {
+            "type": "array",
+            "maxItems": 4096,
+            "items": {
+              "$ref": "#/$defs/BlockCellChange"
+            }
+          },
+          "chunks": {
+            "type": "array",
+            "maxItems": 512,
+            "items": {
+              "$ref": "#/$defs/BlockChunkStamp"
+            }
+          },
+          "scenery": {
+            "type": "array",
+            "maxItems": 64,
+            "items": {
+              "$ref": "#/$defs/SceneryChange"
+            }
+          },
+          "water": {
+            "$ref": "#/$defs/WaterChange"
+          }
+        }
+      },
+      "BlockCellChange": {
+        "title": "BlockCellChange",
+        "description": "One cell's material before and after the edit, and its wet bit after it.",
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "b",
+          "from",
+          "to",
+          "wet"
+        ],
+        "properties": {
+          "b": {
+            "$ref": "common.schema.json#/$defs/BlockPos"
+          },
+          "from": {
+            "$ref": "world-manifest.schema.json#/$defs/BlockMaterialSlug"
+          },
+          "to": {
+            "$ref": "world-manifest.schema.json#/$defs/BlockMaterialSlug"
+          },
+          "wet": {
+            "type": "boolean"
+          }
+        }
+      },
+      "BlockChunkStamp": {
+        "title": "BlockChunkStamp",
+        "description": "A chunk touched by the edit: its flat index (as BlockChunk.i) and its fingerprint after the edit.",
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "c",
+          "fingerprint"
+        ],
+        "properties": {
+          "c": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 1048575
+          },
+          "fingerprint": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{16}$"
+          }
+        }
+      },
+      "SceneryChange": {
+        "title": "SceneryChange",
+        "description": "A scenery prop's state after the edit.",
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "cleared",
+          "gathersLeft"
+        ],
+        "properties": {
+          "id": {
+            "$ref": "common.schema.json#/$defs/SceneryId"
+          },
+          "cleared": {
+            "type": "boolean"
+          },
+          "gathersLeft": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 1000
+          }
+        }
+      },
+      "WaterChange": {
+        "title": "WaterChange",
+        "description": "Water bodies replaced or added by the edit, and the ids of bodies it removed. Empty until water flows (plan 5).",
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "bodies",
+          "removed"
+        ],
+        "properties": {
+          "bodies": {
+            "type": "array",
+            "maxItems": 256,
+            "items": {
+              "$ref": "block-world.schema.json#/$defs/WaterBody"
+            }
+          },
+          "removed": {
+            "type": "array",
+            "maxItems": 256,
+            "items": {
+              "$ref": "block-world.schema.json#/$defs/WaterBodyId"
+            }
+          }
+        }
       }
     }
   },
@@ -4985,6 +5403,8 @@ export const schemaDocuments: Readonly<Record<string, object>> = {
       "placement",
       "perception",
       "blocks",
+      "inventory",
+      "scenery",
       "actions",
       "recipes",
       "environmentVariables",
@@ -5018,6 +5438,17 @@ export const schemaDocuments: Readonly<Record<string, object>> = {
       },
       "blocks": {
         "$ref": "#/$defs/BlockRules"
+      },
+      "inventory": {
+        "$ref": "#/$defs/InventoryRules"
+      },
+      "scenery": {
+        "description": "Scenery kinds: what each static prop of the world export is in the simulation, by its assetId.",
+        "type": "array",
+        "maxItems": 64,
+        "items": {
+          "$ref": "#/$defs/SceneryKind"
+        }
       },
       "actions": {
         "type": "array",
@@ -5308,6 +5739,133 @@ export const schemaDocuments: Readonly<Record<string, object>> = {
           },
           "stationAssetId": {
             "$ref": "common.schema.json#/$defs/Slug"
+          }
+        }
+      },
+      "InventoryRules": {
+        "title": "InventoryRules",
+        "description": "Creature inventories: slots is the slot count (Inventory.capacity); a slot holds one item type, at most maxStack of it.",
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "slots",
+          "maxStack"
+        ],
+        "properties": {
+          "slots": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 64
+          },
+          "maxStack": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 10000
+          }
+        }
+      },
+      "ScenerySupport": {
+        "title": "ScenerySupport",
+        "description": "ground: the prop stands on the blocks under it, so they cannot be dug while it is uncleared. none: it needs no support.",
+        "type": "string",
+        "enum": [
+          "ground",
+          "none"
+        ]
+      },
+      "SceneryKind": {
+        "title": "SceneryKind",
+        "description": "Simulation rules of the static props with these assets. blocksWalking equals the catalog's blocksNavigation. clear and gather are absent when the kind cannot be cleared or gathered. species is reserved for species that adopt the prop.",
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "kind",
+          "assetIds",
+          "blocksWalking",
+          "blocksBuilding",
+          "support"
+        ],
+        "properties": {
+          "kind": {
+            "$ref": "common.schema.json#/$defs/Slug"
+          },
+          "assetIds": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 32,
+            "items": {
+              "$ref": "common.schema.json#/$defs/Slug"
+            }
+          },
+          "blocksWalking": {
+            "type": "boolean"
+          },
+          "blocksBuilding": {
+            "type": "boolean"
+          },
+          "support": {
+            "$ref": "#/$defs/ScenerySupport"
+          },
+          "clear": {
+            "$ref": "#/$defs/SceneryClear"
+          },
+          "gather": {
+            "$ref": "#/$defs/SceneryGather"
+          },
+          "species": {
+            "$ref": "common.schema.json#/$defs/Slug"
+          }
+        }
+      },
+      "SceneryClear": {
+        "title": "SceneryClear",
+        "description": "Clearing removes the prop for good and yields these items.",
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "durationMillis",
+          "yields"
+        ],
+        "properties": {
+          "durationMillis": {
+            "$ref": "common.schema.json#/$defs/DurationMillis"
+          },
+          "yields": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 8,
+            "items": {
+              "$ref": "common.schema.json#/$defs/ItemStack"
+            }
+          }
+        }
+      },
+      "SceneryGather": {
+        "title": "SceneryGather",
+        "description": "Each gather yields these items and uses one of uses; the prop stays.",
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "durationMillis",
+          "yields",
+          "uses"
+        ],
+        "properties": {
+          "durationMillis": {
+            "$ref": "common.schema.json#/$defs/DurationMillis"
+          },
+          "yields": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 8,
+            "items": {
+              "$ref": "common.schema.json#/$defs/ItemStack"
+            }
+          },
+          "uses": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 1000
           }
         }
       }

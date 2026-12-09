@@ -2,7 +2,7 @@
 
 `contracts/v1/` is the single source of truth for every message that crosses a process or language boundary. Nobody writes DTOs by hand. Go and TypeScript bindings, schema copies and typed fixtures are generated from these files by `tools/contractgen`. CI fails when generated output drifts (`make check-gen`).
 
-The wire protocol is **2.0.0**. Snapshots and heartbeats carry the current block fingerprint and its event revision under [ADR 0012](../docs/adr/0012-block-world.md).
+The wire protocol is **2.1.0**. Snapshots and heartbeats carry the current block fingerprint and its event revision under [ADR 0012](../docs/adr/0012-block-world.md).
 
 The generator can also load a schema namespace that is not part of the wire protocol (`loadModel` takes additional sources). None is installed: the island's old terrain v3 disk format was retired with the viewer's move to blocks. The Go runtime and the viewer load the block world.
 
@@ -48,7 +48,8 @@ These rules keep the bindings simple, the validators equivalent across languages
 See ADR 0003 for the rationale.
 
 - **Units:** distance in meters; angles in radians; time in integer milliseconds (`UnixMillis`, `SimMillis`, `DurationMillis`); money in integer microdollars. Water levels and volumes are the exception: integer millimetres and litres ([ADR 0012](../docs/adr/0012-block-world.md)).
-- **IDs** are prefixed lowercase strings: `wld_ ent_ cmd_ req_ rsv_ gol_ mem_ jrn_ dev_ cap_ ep_ wb_`. Sensor IDs are unprefixed keys that are unique within one device. Item, recipe and asset types are dotted slugs (`food.berry`).
+- **IDs** are prefixed lowercase strings: `wld_ ent_ cmd_ req_ rsv_ gol_ mem_ jrn_ dev_ cap_ ep_ wb_ scn_`. Sensor IDs are unprefixed keys that are unique within one device. A scenery ID (`scn_` and six digits) names one static prop of the world export: props are numbered in export order, and an ID is never changed or reused. Item, recipe and asset types are dotted slugs (`food.berry`). Items are keyed by slug, never by palette index; a block item is `block.<material slug>`.
+- **Block edits** travel as one durable `blocks_changed` event per committed edit (dig, build, clear, gather, later flow): changed cells with explicit wet bits, the touched chunks' fingerprints, the touched scenery's state, and water body replacements and removals. The event's seq becomes the revision of each listed chunk and of the block summary ([ADR 0012](../docs/adr/0012-block-world.md#edits)).
 - **Coordinates:** right-handed, +Y up, +X east, −Z north. Yaw 0 faces +Z.
 
 ## Compatibility policy

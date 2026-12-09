@@ -30,34 +30,38 @@ func (ActionDefinition) SchemaName() string { return "ActionDefinition" }
 type ActionKind string
 
 const (
-	ActionKindMoveTo  ActionKind = "move_to"
-	ActionKindInspect ActionKind = "inspect"
-	ActionKindGather  ActionKind = "gather"
-	ActionKindEat     ActionKind = "eat"
-	ActionKindDrink   ActionKind = "drink"
-	ActionKindRest    ActionKind = "rest"
-	ActionKindSleep   ActionKind = "sleep"
-	ActionKindPlant   ActionKind = "plant"
-	ActionKindWater   ActionKind = "water"
-	ActionKindCraft   ActionKind = "craft"
-	ActionKindPlace   ActionKind = "place"
-	ActionKindWait    ActionKind = "wait"
+	ActionKindMoveTo     ActionKind = "move_to"
+	ActionKindInspect    ActionKind = "inspect"
+	ActionKindGather     ActionKind = "gather"
+	ActionKindEat        ActionKind = "eat"
+	ActionKindDrink      ActionKind = "drink"
+	ActionKindRest       ActionKind = "rest"
+	ActionKindSleep      ActionKind = "sleep"
+	ActionKindPlant      ActionKind = "plant"
+	ActionKindWater      ActionKind = "water"
+	ActionKindCraft      ActionKind = "craft"
+	ActionKindPlace      ActionKind = "place"
+	ActionKindWait       ActionKind = "wait"
+	ActionKindDig        ActionKind = "dig"
+	ActionKindBuildBlock ActionKind = "build_block"
+	ActionKindClear      ActionKind = "clear"
 )
 
 // ActionKindValues lists every ActionKind in schema order.
-var ActionKindValues = []ActionKind{ActionKindMoveTo, ActionKindInspect, ActionKindGather, ActionKindEat, ActionKindDrink, ActionKindRest, ActionKindSleep, ActionKindPlant, ActionKindWater, ActionKindCraft, ActionKindPlace, ActionKindWait}
+var ActionKindValues = []ActionKind{ActionKindMoveTo, ActionKindInspect, ActionKindGather, ActionKindEat, ActionKindDrink, ActionKindRest, ActionKindSleep, ActionKindPlant, ActionKindWater, ActionKindCraft, ActionKindPlace, ActionKindWait, ActionKindDig, ActionKindBuildBlock, ActionKindClear}
 
 // Valid reports whether v is a declared ActionKind.
 func (v ActionKind) Valid() bool {
 	switch v {
-	case ActionKindMoveTo, ActionKindInspect, ActionKindGather, ActionKindEat, ActionKindDrink, ActionKindRest, ActionKindSleep, ActionKindPlant, ActionKindWater, ActionKindCraft, ActionKindPlace, ActionKindWait:
+	case ActionKindMoveTo, ActionKindInspect, ActionKindGather, ActionKindEat, ActionKindDrink, ActionKindRest, ActionKindSleep, ActionKindPlant, ActionKindWater, ActionKindCraft, ActionKindPlace, ActionKindWait, ActionKindDig, ActionKindBuildBlock, ActionKindClear:
 		return true
 	}
 	return false
 }
 
-// ActionTargetKind: A cell target is a block position at the item's base
-// layer.
+// ActionTargetKind: A cell target is a block position (the item's base layer
+// for place and plant; the block itself for dig and build_block). A scenery
+// target is a SceneryId of a static prop.
 type ActionTargetKind string
 
 const (
@@ -66,15 +70,16 @@ const (
 	ActionTargetKindEntityOrPosition ActionTargetKind = "entity_or_position"
 	ActionTargetKindEntityOrItem     ActionTargetKind = "entity_or_item"
 	ActionTargetKindCell             ActionTargetKind = "cell"
+	ActionTargetKindScenery          ActionTargetKind = "scenery"
 )
 
 // ActionTargetKindValues lists every ActionTargetKind in schema order.
-var ActionTargetKindValues = []ActionTargetKind{ActionTargetKindNone, ActionTargetKindEntity, ActionTargetKindEntityOrPosition, ActionTargetKindEntityOrItem, ActionTargetKindCell}
+var ActionTargetKindValues = []ActionTargetKind{ActionTargetKindNone, ActionTargetKindEntity, ActionTargetKindEntityOrPosition, ActionTargetKindEntityOrItem, ActionTargetKindCell, ActionTargetKindScenery}
 
 // Valid reports whether v is a declared ActionTargetKind.
 func (v ActionTargetKind) Valid() bool {
 	switch v {
-	case ActionTargetKindNone, ActionTargetKindEntity, ActionTargetKindEntityOrPosition, ActionTargetKindEntityOrItem, ActionTargetKindCell:
+	case ActionTargetKindNone, ActionTargetKindEntity, ActionTargetKindEntityOrPosition, ActionTargetKindEntityOrItem, ActionTargetKindCell, ActionTargetKindScenery:
 		return true
 	}
 	return false

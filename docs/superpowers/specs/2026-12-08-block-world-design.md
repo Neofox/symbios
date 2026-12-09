@@ -19,6 +19,10 @@ These decisions override the rest of this document where they conflict.
   - Material indices are positions in the world manifest's material table. The table is append-only.
   - Two ground materials are added, `autumn_floor` and `pond_bed`, so the converted island keeps its autumn wood and pond beds.
 
+## Amendment, 2026-12-09 (plan 4)
+
+Plan 4's decisions D1–D3 amend the Non-goals line about choppable trees. The forest's trees, and every other static prop of the export, are **clearable scenery with persistent IDs, not entities**. Each prop has a `scn_NNNNNN` ID, numbered in export order and never changed or reused. A manifest table of scenery kinds says which props can be cleared (destructive, for logs, stone or reeds) or gathered (non-destructive, for apples, reeds, stone, clay or ore). Trees stay non-block objects with identity; later species may adopt them by ID. The resource oak stays an entity, and resource-entity `gather` stays out of plan 4.
+
 **Art and technical reference:** the voxel-look study at `~/Documents/deepseek-harness/default-workspace/voxel-look-reference`. It covers `BRIEF.md`, `analysis/style-guide.md`, `analysis/lighting.json`, the brush and prototype entries in `source/INDEX.csv`, and Jérôme's notes on the reference game's geometry, water and lighting. Jérôme asked that the study inspire this design "A LOT". Its rules apply wherever this document is silent. The study is visual and technical reference only: its models, textures and names are never shipped (`NOTICE.md`).
 
 ## Why
@@ -68,7 +72,7 @@ The viewer exists so Jérôme can watch what is going on. **The backend is the o
 - Structural physics. A block left hanging stays where it is, as in the study.
 - Particle or wave fluid simulation. Water is coarse regions and levels.
 - **Building blueprints in this project.** In the study, a builder plans a whole building with a roof brush (slope, gradient, maximum height) and workers fill it in. Here, creatures place one block per action. Blueprints are a follow-up for 1A and 1C.
-- Turning the forest's 1,000+ decorative trees into choppable entities. Wood comes from the existing resource oak for now.
+- Turning the forest's 1,000+ decorative trees into choppable entities. Wood comes from the existing resource oak for now. *Amended 2026-12-09 (plan 4):* trees are clearable scenery with persistent IDs, not entities; clearing them yields logs (see the amendment above).
 - Procedural worlds beyond the island.
 
 ## Anti-goals (fail even if it works)

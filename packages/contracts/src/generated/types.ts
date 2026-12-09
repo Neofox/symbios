@@ -30,7 +30,7 @@ export type CommandIssuer = "mind" | "rule_fallback" | "reflex" | "admin" | "tes
 export const CommandIssuerValues = ["mind", "rule_fallback", "reflex", "admin", "test_script"] as const satisfies readonly CommandIssuer[];
 
 /** Typed parameters of one action, discriminated by kind. */
-export type ActionParams = MoveToParams | InspectParams | GatherParams | EatParams | DrinkParams | RestParams | SleepParams | PlantParams | WaterParams | CraftParams | PlaceParams | WaitParams;
+export type ActionParams = MoveToParams | InspectParams | GatherParams | EatParams | DrinkParams | RestParams | SleepParams | PlantParams | WaterParams | CraftParams | PlaceParams | WaitParams | DigParams | BuildBlockParams | ClearParams;
 export const ActionParamsDiscriminator = "kind";
 
 /** Walk to an entity or a position. Exactly one of targetEntityId or position. */
@@ -48,9 +48,16 @@ export interface InspectParams {
   targetEntityId: EntityId;
 }
 
+/**
+ * Gather from a resource entity or a scenery prop. Exactly one of targetEntityId or
+ * sceneryId.
+ */
+// Exactly one of targetEntityId must be set (enforced by schema validation).
+// Exactly one of sceneryId must be set (enforced by schema validation).
 export interface GatherParams {
   kind: "gather";
-  targetEntityId: EntityId;
+  targetEntityId?: EntityId;
+  sceneryId?: SceneryId;
   maxQuantity?: number;
 }
 
@@ -113,6 +120,30 @@ export interface WaitParams {
   durationMillis: number;
 }
 
+/** Dig out one block. Its material's yields go to the inventory and the cell becomes air. */
+export interface DigParams {
+  kind: "dig";
+  /** The block to dig out. */
+  cell: BlockPos;
+}
+
+/**
+ * Place one carried block item (block.<material slug> of a placeable material) into an empty
+ * cell.
+ */
+export interface BuildBlockParams {
+  kind: "build_block";
+  itemType: Slug;
+  /** The empty cell the block fills. */
+  cell: BlockPos;
+}
+
+/** Clear one scenery prop for its clear yields. A cleared prop stays cleared. */
+export interface ClearParams {
+  kind: "clear";
+  sceneryId: SceneryId;
+}
+
 // ---- action-definition.schema.json ----
 
 /**
@@ -144,12 +175,15 @@ export interface ActionDefinition {
  * Initial physical actions. Journal writing and memory updates are cognition proposals, not
  * actions.
  */
-export type ActionKind = "move_to" | "inspect" | "gather" | "eat" | "drink" | "rest" | "sleep" | "plant" | "water" | "craft" | "place" | "wait";
-export const ActionKindValues = ["move_to", "inspect", "gather", "eat", "drink", "rest", "sleep", "plant", "water", "craft", "place", "wait"] as const satisfies readonly ActionKind[];
+export type ActionKind = "move_to" | "inspect" | "gather" | "eat" | "drink" | "rest" | "sleep" | "plant" | "water" | "craft" | "place" | "wait" | "dig" | "build_block" | "clear";
+export const ActionKindValues = ["move_to", "inspect", "gather", "eat", "drink", "rest", "sleep", "plant", "water", "craft", "place", "wait", "dig", "build_block", "clear"] as const satisfies readonly ActionKind[];
 
-/** A cell target is a block position at the item's base layer. */
-export type ActionTargetKind = "none" | "entity" | "entity_or_position" | "entity_or_item" | "cell";
-export const ActionTargetKindValues = ["none", "entity", "entity_or_position", "entity_or_item", "cell"] as const satisfies readonly ActionTargetKind[];
+/**
+ * A cell target is a block position (the item's base layer for place and plant; the block
+ * itself for dig and build_block). A scenery target is a SceneryId of a static prop.
+ */
+export type ActionTargetKind = "none" | "entity" | "entity_or_position" | "entity_or_item" | "cell" | "scenery";
+export const ActionTargetKindValues = ["none", "entity", "entity_or_position", "entity_or_item", "cell", "scenery"] as const satisfies readonly ActionTargetKind[];
 
 // ---- action-outcome.schema.json ----
 
@@ -189,8 +223,8 @@ export const ActionStatusValues = ["requested", "accepted", "running", "complete
 export type ActionPhase = "approach" | "perform" | "finish";
 export const ActionPhaseValues = ["approach", "perform", "finish"] as const satisfies readonly ActionPhase[];
 
-export type ActionReasonCode = "invalid_params" | "unknown_creature" | "unknown_target" | "target_out_of_range" | "precondition_failed" | "not_permitted" | "expired" | "stale_observation" | "busy" | "insufficient_resources" | "inventory_full" | "placement_blocked" | "out_of_bounds" | "path_not_found" | "interrupted" | "superseded" | "cancelled_by_issuer" | "timeout" | "world_paused" | "internal_error";
-export const ActionReasonCodeValues = ["invalid_params", "unknown_creature", "unknown_target", "target_out_of_range", "precondition_failed", "not_permitted", "expired", "stale_observation", "busy", "insufficient_resources", "inventory_full", "placement_blocked", "out_of_bounds", "path_not_found", "interrupted", "superseded", "cancelled_by_issuer", "timeout", "world_paused", "internal_error"] as const satisfies readonly ActionReasonCode[];
+export type ActionReasonCode = "invalid_params" | "unknown_creature" | "unknown_target" | "target_out_of_range" | "precondition_failed" | "not_permitted" | "expired" | "stale_observation" | "busy" | "insufficient_resources" | "inventory_full" | "placement_blocked" | "out_of_bounds" | "path_not_found" | "interrupted" | "superseded" | "cancelled_by_issuer" | "timeout" | "world_paused" | "internal_error" | "not_diggable" | "holds_back_water" | "would_unsupport" | "not_placeable" | "cell_not_empty" | "no_support" | "not_clearable" | "already_cleared" | "not_gatherable" | "depleted";
+export const ActionReasonCodeValues = ["invalid_params", "unknown_creature", "unknown_target", "target_out_of_range", "precondition_failed", "not_permitted", "expired", "stale_observation", "busy", "insufficient_resources", "inventory_full", "placement_blocked", "out_of_bounds", "path_not_found", "interrupted", "superseded", "cancelled_by_issuer", "timeout", "world_paused", "internal_error", "not_diggable", "holds_back_water", "would_unsupport", "not_placeable", "cell_not_empty", "no_support", "not_clearable", "already_cleared", "not_gatherable", "depleted"] as const satisfies readonly ActionReasonCode[];
 
 // ---- api-error.schema.json ----
 
@@ -324,10 +358,11 @@ export interface BlockWorld {
 }
 
 /**
- * World fingerprint and cursor of the last committed block or water change. Revision is zero
- * before the first change.
+ * World fingerprint and the seq of the last committed blocks_changed event, which also moves
+ * when only scenery changed. Revision is zero before the first change.
  */
 export interface BlockSummary {
+  /** Seq of the last blocks_changed event. 0 in a starting world. */
   revision: EventCursor;
   fingerprint: string;
 }
@@ -342,7 +377,7 @@ export interface BlockChunk {
    * volume is checked by the codec.
    */
   i: number;
-  /** Event cursor of the last event that changed this chunk. 0 in a starting world. */
+  /** Seq of the last blocks_changed event that changed this chunk. 0 in a starting world. */
   revision: EventCursor;
   fingerprint: string;
   data: string;
@@ -385,13 +420,20 @@ export interface WaterFall {
   to: WaterBodyId;
 }
 
-/** A fixed decorative asset placed at a world position. */
+/**
+ * A scenery prop placed at a world position. Its id is persistent and ascending in export
+ * order. cleared is present only when true and gathersLeft only after the first gather; the
+ * starting-world export carries neither.
+ */
 export interface StaticProp {
+  id: SceneryId;
   assetId: Slug;
   x: Meters;
   y: Meters;
   z: Meters;
   rotation: QuarterTurns;
+  cleared?: boolean;
+  gathersLeft?: number;
 }
 
 // ---- budget-status.schema.json ----
@@ -511,6 +553,12 @@ export type WorldId = string;
 
 /** Stable entity identifier. World-created entities use a deterministic counter body. */
 export type EntityId = string;
+
+/**
+ * Persistent identifier of one static prop of the world export, numbered in export order.
+ * Never changed or reused.
+ */
+export type SceneryId = string;
 
 /** Idempotency key for an ActionCommand. Producers use a lowercase ULID body. */
 export type CommandId = string;
@@ -654,6 +702,10 @@ export interface CreatureBody {
   species: Slug;
   needs: Needs;
   maxSpeedMetersPerSecond: number;
+  /**
+   * Equals the creature's Inventory.capacity, the slot count; the runtime rejects a mismatch.
+   * Kept for compatibility until the next major version.
+   */
   carryCapacity: number;
   asleep: boolean;
   /** Item shown in the creature's hand attachment point. */
@@ -695,8 +747,8 @@ export interface DecisionDraft {
 }
 
 /** Mirror of ActionKind (checked by tests). */
-export type DraftActionKind = "move_to" | "inspect" | "gather" | "eat" | "drink" | "rest" | "sleep" | "plant" | "water" | "craft" | "place" | "wait";
-export const DraftActionKindValues = ["move_to", "inspect", "gather", "eat", "drink", "rest", "sleep", "plant", "water", "craft", "place", "wait"] as const satisfies readonly DraftActionKind[];
+export type DraftActionKind = "move_to" | "inspect" | "gather" | "eat" | "drink" | "rest" | "sleep" | "plant" | "water" | "craft" | "place" | "wait" | "dig" | "build_block" | "clear";
+export const DraftActionKindValues = ["move_to", "inspect", "gather", "eat", "drink", "rest", "sleep", "plant", "water", "craft", "place", "wait", "dig", "build_block", "clear"] as const satisfies readonly DraftActionKind[];
 
 export interface DraftPosition {
   x: number;
@@ -717,6 +769,7 @@ export interface DraftCell {
 export interface DraftAction {
   kind: DraftActionKind;
   targetEntityId: string | null;
+  sceneryId: string | null;
   position: DraftPosition | null;
   cell: DraftCell | null;
   itemType: string | null;
@@ -1076,6 +1129,10 @@ export type EntityKind = "creature" | "flora" | "water" | "resource_node" | "str
 export const EntityKindValues = ["creature", "flora", "water", "resource_node", "structure", "furniture", "item", "prop", "terrain_feature"] as const satisfies readonly EntityKind[];
 
 export interface Inventory {
+  /**
+   * Number of item slots: the world manifest's inventory.slots. Each slot holds one item type,
+   * at most inventory.maxStack of it. CreatureBody.carryCapacity equals it.
+   */
   capacity: number;
   items: ItemStack[];
 }
@@ -1342,6 +1399,9 @@ export interface Observation {
   tick: Tick;
   simMillis: SimMillis;
   self: SelfState;
+  blocks: ObservedBlocks;
+  /** Scenery props in sight, nearest first. */
+  scenery: ObservedScenery[];
   visibleEntities: ObservedEntity[];
   knownPlaces: KnownPlace[];
   recentEvents: EventRef[];
@@ -1393,6 +1453,46 @@ export interface EventRef {
 export interface AvailableAction {
   kind: ActionKind;
   targetEntityIds: EntityId[];
+}
+
+/**
+ * The blocks around the creature. Block b spans origin + b * blockMeters to origin + (b + 1)
+ * * blockMeters on every axis.
+ */
+export interface ObservedBlocks {
+  /** World position of the minimum corner of block (0, 0, 0). */
+  origin: Vec3;
+  blockMeters: number;
+  /** The cell of the creature's feet. */
+  cell: BlockPos;
+  /** Carried item types that build_block accepts. */
+  placeable: Slug[];
+  /** Exposed solid blocks within reach, nearest first. */
+  nearby: ObservedBlock[];
+  /** The nearest exposed surface block of each diggable material within sight. */
+  nearest: NearestMaterial[];
+}
+
+export interface ObservedBlock {
+  b: BlockPos;
+  material: BlockMaterialSlug;
+}
+
+export interface NearestMaterial {
+  material: BlockMaterialSlug;
+  b: BlockPos;
+}
+
+/**
+ * A scenery prop in sight. clearable and gatherable say whether clear and gather apply to it
+ * now.
+ */
+export interface ObservedScenery {
+  id: SceneryId;
+  kind: Slug;
+  position: Vec3;
+  clearable: boolean;
+  gatherable: boolean;
 }
 
 // ---- sensor-reading.schema.json ----
@@ -1527,7 +1627,7 @@ export interface WorldEvent {
  * Typed event body discriminated by type. Adding a variant is a contract change
  * (docs/adr/0002).
  */
-export type WorldEventPayload = WorldStartedEvent | SimulationStateChangedEvent | ActionStatusChangedEvent | EntityCreatedEvent | EntityRemovedEvent | InventoryChangedEvent | ResourceChangedEvent | NeedBandChangedEvent | GrowthStageChangedEvent | MindRecordCommittedEvent | EnvironmentSourceChangedEvent;
+export type WorldEventPayload = WorldStartedEvent | SimulationStateChangedEvent | ActionStatusChangedEvent | EntityCreatedEvent | EntityRemovedEvent | InventoryChangedEvent | ResourceChangedEvent | NeedBandChangedEvent | GrowthStageChangedEvent | MindRecordCommittedEvent | EnvironmentSourceChangedEvent | BlocksChangedEvent;
 export const WorldEventPayloadDiscriminator = "type";
 
 export type WorldStartMode = "cold_start" | "restored";
@@ -1626,6 +1726,57 @@ export interface EnvironmentSourceChangedEvent {
   freshness: Freshness;
 }
 
+export type BlockChangeCause = "dig" | "build" | "clear" | "gather" | "flow" | "admin";
+export const BlockChangeCauseValues = ["dig", "build", "clear", "gather", "flow", "admin"] as const satisfies readonly BlockChangeCause[];
+
+/**
+ * One committed edit of blocks, water or scenery (ADR 0012). The event's seq becomes the
+ * revision of every listed chunk and of the block summary. chunks lists every chunk with a
+ * changed cell, ascending by index, with its fingerprint after the edit. water.bodies
+ * replace the bodies with those ids or add new ones; water.removed ids are dropped after.
+ */
+export interface BlocksChangedEvent {
+  type: "blocks_changed";
+  cause: BlockChangeCause;
+  changes: BlockCellChange[];
+  chunks: BlockChunkStamp[];
+  scenery: SceneryChange[];
+  water: WaterChange;
+}
+
+/** One cell's material before and after the edit, and its wet bit after it. */
+export interface BlockCellChange {
+  b: BlockPos;
+  from: BlockMaterialSlug;
+  to: BlockMaterialSlug;
+  wet: boolean;
+}
+
+/**
+ * A chunk touched by the edit: its flat index (as BlockChunk.i) and its fingerprint after
+ * the edit.
+ */
+export interface BlockChunkStamp {
+  c: number;
+  fingerprint: string;
+}
+
+/** A scenery prop's state after the edit. */
+export interface SceneryChange {
+  id: SceneryId;
+  cleared: boolean;
+  gathersLeft: number;
+}
+
+/**
+ * Water bodies replaced or added by the edit, and the ids of bodies it removed. Empty until
+ * water flows (plan 5).
+ */
+export interface WaterChange {
+  bodies: WaterBody[];
+  removed: WaterBodyId[];
+}
+
 // ---- world-manifest.schema.json ----
 
 /**
@@ -1645,6 +1796,12 @@ export interface WorldManifest {
   placement: PlacementBounds;
   perception: PerceptionRules;
   blocks: BlockRules;
+  inventory: InventoryRules;
+  /**
+   * Scenery kinds: what each static prop of the world export is in the simulation, by its
+   * assetId.
+   */
+  scenery: SceneryKind[];
   actions: ActionDefinition[];
   recipes: Recipe[];
   environmentVariables: EnvironmentVariable[];
@@ -1740,6 +1897,51 @@ export interface Recipe {
   outputs: ItemStack[];
   durationMillis: DurationMillis;
   stationAssetId?: Slug;
+}
+
+/**
+ * Creature inventories: slots is the slot count (Inventory.capacity); a slot holds one item
+ * type, at most maxStack of it.
+ */
+export interface InventoryRules {
+  slots: number;
+  maxStack: number;
+}
+
+/**
+ * ground: the prop stands on the blocks under it, so they cannot be dug while it is
+ * uncleared. none: it needs no support.
+ */
+export type ScenerySupport = "ground" | "none";
+export const ScenerySupportValues = ["ground", "none"] as const satisfies readonly ScenerySupport[];
+
+/**
+ * Simulation rules of the static props with these assets. blocksWalking equals the catalog's
+ * blocksNavigation. clear and gather are absent when the kind cannot be cleared or gathered.
+ * species is reserved for species that adopt the prop.
+ */
+export interface SceneryKind {
+  kind: Slug;
+  assetIds: Slug[];
+  blocksWalking: boolean;
+  blocksBuilding: boolean;
+  support: ScenerySupport;
+  clear?: SceneryClear;
+  gather?: SceneryGather;
+  species?: Slug;
+}
+
+/** Clearing removes the prop for good and yields these items. */
+export interface SceneryClear {
+  durationMillis: DurationMillis;
+  yields: ItemStack[];
+}
+
+/** Each gather yields these items and uses one of uses; the prop stays. */
+export interface SceneryGather {
+  durationMillis: DurationMillis;
+  yields: ItemStack[];
+  uses: number;
 }
 
 // ---- world-snapshot.schema.json ----

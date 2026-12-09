@@ -158,6 +158,7 @@
     ],
     "props": [
       {
+        "id": "scn_000001",
         "assetId": "tree.oak",
         "x": 4,
         "y": 3,

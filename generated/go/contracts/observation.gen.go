@@ -10,9 +10,12 @@ type Observation struct {
 	CreatureID EntityID `json:"creatureId"`
 	// Tick: Observation revision; commands planned from it carry it as
 	// observedTick.
-	Tick             Tick              `json:"tick"`
-	SimMillis        SimMillis         `json:"simMillis"`
-	Self             SelfState         `json:"self"`
+	Tick      Tick           `json:"tick"`
+	SimMillis SimMillis      `json:"simMillis"`
+	Self      SelfState      `json:"self"`
+	Blocks    ObservedBlocks `json:"blocks"`
+	// Scenery props in sight, nearest first.
+	Scenery          []ObservedScenery `json:"scenery"`
 	VisibleEntities  []ObservedEntity  `json:"visibleEntities"`
 	KnownPlaces      []KnownPlace      `json:"knownPlaces"`
 	RecentEvents     []EventRef        `json:"recentEvents"`
@@ -80,3 +83,52 @@ type AvailableAction struct {
 
 // SchemaName returns the contract name used for validation.
 func (AvailableAction) SchemaName() string { return "AvailableAction" }
+
+// ObservedBlocks: The blocks around the creature. Block b spans origin + b *
+// blockMeters to origin + (b + 1) * blockMeters on every axis.
+type ObservedBlocks struct {
+	// Origin: World position of the minimum corner of block (0, 0, 0).
+	Origin      Vec3    `json:"origin"`
+	BlockMeters float64 `json:"blockMeters"`
+	// Cell: The cell of the creature's feet.
+	Cell BlockPos `json:"cell"`
+	// Placeable: Carried item types that build_block accepts.
+	Placeable []Slug `json:"placeable"`
+	// Nearby: Exposed solid blocks within reach, nearest first.
+	Nearby []ObservedBlock `json:"nearby"`
+	// Nearest: The nearest exposed surface block of each diggable material within
+	// sight.
+	Nearest []NearestMaterial `json:"nearest"`
+}
+
+// SchemaName returns the contract name used for validation.
+func (ObservedBlocks) SchemaName() string { return "ObservedBlocks" }
+
+type ObservedBlock struct {
+	B        BlockPos          `json:"b"`
+	Material BlockMaterialSlug `json:"material"`
+}
+
+// SchemaName returns the contract name used for validation.
+func (ObservedBlock) SchemaName() string { return "ObservedBlock" }
+
+type NearestMaterial struct {
+	Material BlockMaterialSlug `json:"material"`
+	B        BlockPos          `json:"b"`
+}
+
+// SchemaName returns the contract name used for validation.
+func (NearestMaterial) SchemaName() string { return "NearestMaterial" }
+
+// ObservedScenery: A scenery prop in sight. clearable and gatherable say
+// whether clear and gather apply to it now.
+type ObservedScenery struct {
+	ID         SceneryID `json:"id"`
+	Kind       Slug      `json:"kind"`
+	Position   Vec3      `json:"position"`
+	Clearable  bool      `json:"clearable"`
+	Gatherable bool      `json:"gatherable"`
+}
+
+// SchemaName returns the contract name used for validation.
+func (ObservedScenery) SchemaName() string { return "ObservedScenery" }

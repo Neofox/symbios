@@ -66,18 +66,21 @@ func (v CommandIssuer) Valid() bool {
 //
 // ActionParams is a discriminated union on "kind"; exactly one field must be set.
 type ActionParams struct {
-	MoveToParams  *MoveToParams
-	InspectParams *InspectParams
-	GatherParams  *GatherParams
-	EatParams     *EatParams
-	DrinkParams   *DrinkParams
-	RestParams    *RestParams
-	SleepParams   *SleepParams
-	PlantParams   *PlantParams
-	WaterParams   *WaterParams
-	CraftParams   *CraftParams
-	PlaceParams   *PlaceParams
-	WaitParams    *WaitParams
+	MoveToParams     *MoveToParams
+	InspectParams    *InspectParams
+	GatherParams     *GatherParams
+	EatParams        *EatParams
+	DrinkParams      *DrinkParams
+	RestParams       *RestParams
+	SleepParams      *SleepParams
+	PlantParams      *PlantParams
+	WaterParams      *WaterParams
+	CraftParams      *CraftParams
+	PlaceParams      *PlaceParams
+	WaitParams       *WaitParams
+	DigParams        *DigParams
+	BuildBlockParams *BuildBlockParams
+	ClearParams      *ClearParams
 }
 
 // SchemaName returns the contract name used for validation.
@@ -110,6 +113,12 @@ func (u ActionParams) Kind() string {
 		return "place"
 	case u.WaitParams != nil:
 		return "wait"
+	case u.DigParams != nil:
+		return "dig"
+	case u.BuildBlockParams != nil:
+		return "build_block"
+	case u.ClearParams != nil:
+		return "clear"
 	}
 	return ""
 }
@@ -153,6 +162,15 @@ func (u ActionParams) MarshalJSONTo(enc *jsontext.Encoder) error {
 	}
 	if u.WaitParams != nil {
 		v, n = u.WaitParams, n+1
+	}
+	if u.DigParams != nil {
+		v, n = u.DigParams, n+1
+	}
+	if u.BuildBlockParams != nil {
+		v, n = u.BuildBlockParams, n+1
+	}
+	if u.ClearParams != nil {
+		v, n = u.ClearParams, n+1
 	}
 	if n != 1 {
 		return fmt.Errorf("contracts: ActionParams needs exactly one variant, got %d", n)
@@ -210,6 +228,15 @@ func (u *ActionParams) UnmarshalJSONFrom(dec *jsontext.Decoder) error {
 	case "wait":
 		u.WaitParams = new(WaitParams)
 		return json.Unmarshal(raw, u.WaitParams, json.RejectUnknownMembers(true))
+	case "dig":
+		u.DigParams = new(DigParams)
+		return json.Unmarshal(raw, u.DigParams, json.RejectUnknownMembers(true))
+	case "build_block":
+		u.BuildBlockParams = new(BuildBlockParams)
+		return json.Unmarshal(raw, u.BuildBlockParams, json.RejectUnknownMembers(true))
+	case "clear":
+		u.ClearParams = new(ClearParams)
+		return json.Unmarshal(raw, u.ClearParams, json.RejectUnknownMembers(true))
 	}
 	return fmt.Errorf("contracts: ActionParams: unknown kind %q", probe.D)
 }
@@ -254,10 +281,17 @@ func (v InspectParams) MarshalJSONTo(enc *jsontext.Encoder) error {
 	return json.MarshalEncode(enc, p)
 }
 
+// GatherParams: Gather from a resource entity or a scenery prop. Exactly one
+// of targetEntityId or sceneryId.
+//
+// Exactly one of targetEntityId must be set.
+//
+// Exactly one of sceneryId must be set.
 type GatherParams struct {
-	Kind           string   `json:"kind"`
-	TargetEntityID EntityID `json:"targetEntityId"`
-	MaxQuantity    *int64   `json:"maxQuantity,omitzero"`
+	Kind           string     `json:"kind"`
+	TargetEntityID *EntityID  `json:"targetEntityId,omitzero"`
+	SceneryID      *SceneryID `json:"sceneryId,omitzero"`
+	MaxQuantity    *int64     `json:"maxQuantity,omitzero"`
 }
 
 // SchemaName returns the contract name used for validation.
@@ -430,5 +464,62 @@ func (v WaitParams) MarshalJSONTo(enc *jsontext.Encoder) error {
 	type plain WaitParams
 	p := plain(v)
 	p.Kind = "wait"
+	return json.MarshalEncode(enc, p)
+}
+
+// DigParams: Dig out one block. Its material's yields go to the inventory and
+// the cell becomes air.
+type DigParams struct {
+	Kind string `json:"kind"`
+	// Cell: The block to dig out.
+	Cell BlockPos `json:"cell"`
+}
+
+// SchemaName returns the contract name used for validation.
+func (DigParams) SchemaName() string { return "DigParams" }
+
+// MarshalJSONTo always encodes const fields with their schema value.
+func (v DigParams) MarshalJSONTo(enc *jsontext.Encoder) error {
+	type plain DigParams
+	p := plain(v)
+	p.Kind = "dig"
+	return json.MarshalEncode(enc, p)
+}
+
+// BuildBlockParams: Place one carried block item (block.<material slug> of a
+// placeable material) into an empty cell.
+type BuildBlockParams struct {
+	Kind     string `json:"kind"`
+	ItemType Slug   `json:"itemType"`
+	// Cell: The empty cell the block fills.
+	Cell BlockPos `json:"cell"`
+}
+
+// SchemaName returns the contract name used for validation.
+func (BuildBlockParams) SchemaName() string { return "BuildBlockParams" }
+
+// MarshalJSONTo always encodes const fields with their schema value.
+func (v BuildBlockParams) MarshalJSONTo(enc *jsontext.Encoder) error {
+	type plain BuildBlockParams
+	p := plain(v)
+	p.Kind = "build_block"
+	return json.MarshalEncode(enc, p)
+}
+
+// ClearParams: Clear one scenery prop for its clear yields. A cleared prop
+// stays cleared.
+type ClearParams struct {
+	Kind      string    `json:"kind"`
+	SceneryID SceneryID `json:"sceneryId"`
+}
+
+// SchemaName returns the contract name used for validation.
+func (ClearParams) SchemaName() string { return "ClearParams" }
+
+// MarshalJSONTo always encodes const fields with their schema value.
+func (v ClearParams) MarshalJSONTo(enc *jsontext.Encoder) error {
+	type plain ClearParams
+	p := plain(v)
+	p.Kind = "clear"
 	return json.MarshalEncode(enc, p)
 }

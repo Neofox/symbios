@@ -3,7 +3,7 @@
 
 import type * as T from "./types.ts";
 
-export const CURRENT_PROTOCOL_VERSION = "2.0.0";
+export const CURRENT_PROTOCOL_VERSION = "2.1.0";
 export const SCHEMA_BASE_URI = "https://symbios.invalid/contracts/v1/";
 
 /** Absolute schema location of every contract. */
@@ -23,6 +23,9 @@ export const schemaLocations = {
   CraftParams: "https://symbios.invalid/contracts/v1/action-command.schema.json#/$defs/CraftParams",
   PlaceParams: "https://symbios.invalid/contracts/v1/action-command.schema.json#/$defs/PlaceParams",
   WaitParams: "https://symbios.invalid/contracts/v1/action-command.schema.json#/$defs/WaitParams",
+  DigParams: "https://symbios.invalid/contracts/v1/action-command.schema.json#/$defs/DigParams",
+  BuildBlockParams: "https://symbios.invalid/contracts/v1/action-command.schema.json#/$defs/BuildBlockParams",
+  ClearParams: "https://symbios.invalid/contracts/v1/action-command.schema.json#/$defs/ClearParams",
   ActionDefinition: "https://symbios.invalid/contracts/v1/action-definition.schema.json",
   ActionKind: "https://symbios.invalid/contracts/v1/action-definition.schema.json#/$defs/ActionKind",
   ActionTargetKind: "https://symbios.invalid/contracts/v1/action-definition.schema.json#/$defs/ActionTargetKind",
@@ -63,6 +66,7 @@ export const schemaLocations = {
   ProtocolVersion: "https://symbios.invalid/contracts/v1/common.schema.json#/$defs/ProtocolVersion",
   WorldId: "https://symbios.invalid/contracts/v1/common.schema.json#/$defs/WorldId",
   EntityId: "https://symbios.invalid/contracts/v1/common.schema.json#/$defs/EntityId",
+  SceneryId: "https://symbios.invalid/contracts/v1/common.schema.json#/$defs/SceneryId",
   CommandId: "https://symbios.invalid/contracts/v1/common.schema.json#/$defs/CommandId",
   RequestId: "https://symbios.invalid/contracts/v1/common.schema.json#/$defs/RequestId",
   CorrelationId: "https://symbios.invalid/contracts/v1/common.schema.json#/$defs/CorrelationId",
@@ -178,6 +182,10 @@ export const schemaLocations = {
   KnownPlace: "https://symbios.invalid/contracts/v1/observation.schema.json#/$defs/KnownPlace",
   EventRef: "https://symbios.invalid/contracts/v1/observation.schema.json#/$defs/EventRef",
   AvailableAction: "https://symbios.invalid/contracts/v1/observation.schema.json#/$defs/AvailableAction",
+  ObservedBlocks: "https://symbios.invalid/contracts/v1/observation.schema.json#/$defs/ObservedBlocks",
+  ObservedBlock: "https://symbios.invalid/contracts/v1/observation.schema.json#/$defs/ObservedBlock",
+  NearestMaterial: "https://symbios.invalid/contracts/v1/observation.schema.json#/$defs/NearestMaterial",
+  ObservedScenery: "https://symbios.invalid/contracts/v1/observation.schema.json#/$defs/ObservedScenery",
   SensorReading: "https://symbios.invalid/contracts/v1/sensor-reading.schema.json",
   SensorMetric: "https://symbios.invalid/contracts/v1/sensor-reading.schema.json#/$defs/SensorMetric",
   SensorUnit: "https://symbios.invalid/contracts/v1/sensor-reading.schema.json#/$defs/SensorUnit",
@@ -209,6 +217,12 @@ export const schemaLocations = {
   MindRecordKind: "https://symbios.invalid/contracts/v1/world-event.schema.json#/$defs/MindRecordKind",
   MindRecordCommittedEvent: "https://symbios.invalid/contracts/v1/world-event.schema.json#/$defs/MindRecordCommittedEvent",
   EnvironmentSourceChangedEvent: "https://symbios.invalid/contracts/v1/world-event.schema.json#/$defs/EnvironmentSourceChangedEvent",
+  BlockChangeCause: "https://symbios.invalid/contracts/v1/world-event.schema.json#/$defs/BlockChangeCause",
+  BlocksChangedEvent: "https://symbios.invalid/contracts/v1/world-event.schema.json#/$defs/BlocksChangedEvent",
+  BlockCellChange: "https://symbios.invalid/contracts/v1/world-event.schema.json#/$defs/BlockCellChange",
+  BlockChunkStamp: "https://symbios.invalid/contracts/v1/world-event.schema.json#/$defs/BlockChunkStamp",
+  SceneryChange: "https://symbios.invalid/contracts/v1/world-event.schema.json#/$defs/SceneryChange",
+  WaterChange: "https://symbios.invalid/contracts/v1/world-event.schema.json#/$defs/WaterChange",
   WorldManifest: "https://symbios.invalid/contracts/v1/world-manifest.schema.json",
   BlockRules: "https://symbios.invalid/contracts/v1/world-manifest.schema.json#/$defs/BlockRules",
   BlockVolumeSpec: "https://symbios.invalid/contracts/v1/world-manifest.schema.json#/$defs/BlockVolumeSpec",
@@ -220,6 +234,11 @@ export const schemaLocations = {
   PlacementBounds: "https://symbios.invalid/contracts/v1/world-manifest.schema.json#/$defs/PlacementBounds",
   PerceptionRules: "https://symbios.invalid/contracts/v1/world-manifest.schema.json#/$defs/PerceptionRules",
   Recipe: "https://symbios.invalid/contracts/v1/world-manifest.schema.json#/$defs/Recipe",
+  InventoryRules: "https://symbios.invalid/contracts/v1/world-manifest.schema.json#/$defs/InventoryRules",
+  ScenerySupport: "https://symbios.invalid/contracts/v1/world-manifest.schema.json#/$defs/ScenerySupport",
+  SceneryKind: "https://symbios.invalid/contracts/v1/world-manifest.schema.json#/$defs/SceneryKind",
+  SceneryClear: "https://symbios.invalid/contracts/v1/world-manifest.schema.json#/$defs/SceneryClear",
+  SceneryGather: "https://symbios.invalid/contracts/v1/world-manifest.schema.json#/$defs/SceneryGather",
   WorldSnapshot: "https://symbios.invalid/contracts/v1/world-snapshot.schema.json",
   SimulationState: "https://symbios.invalid/contracts/v1/world-snapshot.schema.json#/$defs/SimulationState",
   CognitionState: "https://symbios.invalid/contracts/v1/world-snapshot.schema.json#/$defs/CognitionState",
@@ -244,6 +263,9 @@ export interface ContractTypes {
   CraftParams: T.CraftParams;
   PlaceParams: T.PlaceParams;
   WaitParams: T.WaitParams;
+  DigParams: T.DigParams;
+  BuildBlockParams: T.BuildBlockParams;
+  ClearParams: T.ClearParams;
   ActionDefinition: T.ActionDefinition;
   ActionKind: T.ActionKind;
   ActionTargetKind: T.ActionTargetKind;
@@ -284,6 +306,7 @@ export interface ContractTypes {
   ProtocolVersion: T.ProtocolVersion;
   WorldId: T.WorldId;
   EntityId: T.EntityId;
+  SceneryId: T.SceneryId;
   CommandId: T.CommandId;
   RequestId: T.RequestId;
   CorrelationId: T.CorrelationId;
@@ -399,6 +422,10 @@ export interface ContractTypes {
   KnownPlace: T.KnownPlace;
   EventRef: T.EventRef;
   AvailableAction: T.AvailableAction;
+  ObservedBlocks: T.ObservedBlocks;
+  ObservedBlock: T.ObservedBlock;
+  NearestMaterial: T.NearestMaterial;
+  ObservedScenery: T.ObservedScenery;
   SensorReading: T.SensorReading;
   SensorMetric: T.SensorMetric;
   SensorUnit: T.SensorUnit;
@@ -430,6 +457,12 @@ export interface ContractTypes {
   MindRecordKind: T.MindRecordKind;
   MindRecordCommittedEvent: T.MindRecordCommittedEvent;
   EnvironmentSourceChangedEvent: T.EnvironmentSourceChangedEvent;
+  BlockChangeCause: T.BlockChangeCause;
+  BlocksChangedEvent: T.BlocksChangedEvent;
+  BlockCellChange: T.BlockCellChange;
+  BlockChunkStamp: T.BlockChunkStamp;
+  SceneryChange: T.SceneryChange;
+  WaterChange: T.WaterChange;
   WorldManifest: T.WorldManifest;
   BlockRules: T.BlockRules;
   BlockVolumeSpec: T.BlockVolumeSpec;
@@ -441,6 +474,11 @@ export interface ContractTypes {
   PlacementBounds: T.PlacementBounds;
   PerceptionRules: T.PerceptionRules;
   Recipe: T.Recipe;
+  InventoryRules: T.InventoryRules;
+  ScenerySupport: T.ScenerySupport;
+  SceneryKind: T.SceneryKind;
+  SceneryClear: T.SceneryClear;
+  SceneryGather: T.SceneryGather;
   WorldSnapshot: T.WorldSnapshot;
   SimulationState: T.SimulationState;
   CognitionState: T.CognitionState;

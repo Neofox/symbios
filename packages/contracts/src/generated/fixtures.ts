@@ -4,6 +4,68 @@
 import type * as T from "./types.ts";
 
 export const ActionCommandFixtures: Readonly<Record<string, T.ActionCommand>> = {
+  "build-block": {
+    "commandId": "cmd_01jf8z7a0000000000000000b1",
+    "worldId": "wld_island",
+    "creatureId": "ent_000001",
+    "issuer": "rule_fallback",
+    "observedTick": 36010,
+    "expiresAtTick": 36310,
+    "issuedAtUnixMillis": 1796637601000,
+    "action": {
+      "kind": "build_block",
+      "itemType": "block.stone",
+      "cell": {
+        "x": 258,
+        "y": 18,
+        "z": 261
+      }
+    }
+  },
+  "clear": {
+    "commandId": "cmd_01jf8z7a0000000000000000c1",
+    "worldId": "wld_island",
+    "creatureId": "ent_000001",
+    "issuer": "mind",
+    "observedTick": 36010,
+    "expiresAtTick": 36310,
+    "issuedAtUnixMillis": 1796637601000,
+    "action": {
+      "kind": "clear",
+      "sceneryId": "scn_000973"
+    }
+  },
+  "dig": {
+    "commandId": "cmd_01jf8z7a0000000000000000d1",
+    "worldId": "wld_island",
+    "creatureId": "ent_000001",
+    "issuer": "mind",
+    "observedTick": 36010,
+    "expiresAtTick": 36310,
+    "issuedAtUnixMillis": 1796637601000,
+    "action": {
+      "kind": "dig",
+      "cell": {
+        "x": 258,
+        "y": 17,
+        "z": 261
+      }
+    }
+  },
+  "gather-scenery": {
+    "commandId": "cmd_01jf8z7a0000000000000000e1",
+    "worldId": "wld_island",
+    "creatureId": "ent_000001",
+    "issuer": "test_script",
+    "observedTick": 36010,
+    "expiresAtTick": 36310,
+    "issuedAtUnixMillis": 1796637601000,
+    "action": {
+      "kind": "gather",
+      "sceneryId": "scn_000042",
+      "maxQuantity": 1
+    }
+  },
   "move-to-entity": {
     "commandId": "cmd_01jf8z6v2k9q4m7t3x5b8n0c2d",
     "worldId": "wld_island",
@@ -477,6 +539,7 @@ export const BlockWorldFixtures: Readonly<Record<string, T.BlockWorld>> = {
     ],
     "props": [
       {
+        "id": "scn_000001",
         "assetId": "tree.oak",
         "x": 4,
         "y": 3,
@@ -587,6 +650,7 @@ export const DecisionDraftFixtures: Readonly<Record<string, T.DecisionDraft>> = 
     "actions": [
       {
         "targetEntityId": "ent_000014",
+        "sceneryId": null,
         "position": null,
         "cell": null,
         "itemType": null,
@@ -598,6 +662,7 @@ export const DecisionDraftFixtures: Readonly<Record<string, T.DecisionDraft>> = 
       },
       {
         "targetEntityId": "ent_000014",
+        "sceneryId": null,
         "position": null,
         "cell": null,
         "itemType": null,
@@ -713,7 +778,7 @@ export const DecisionProposalFixtures: Readonly<Record<string, T.DecisionProposa
 export const DecisionRequestFixtures: Readonly<Record<string, T.DecisionRequest>> = {
   "deliberation-with-budget": {
     "requestId": "req_01jf8z6tzz0a1b2c3d4e5f6g7h",
-    "protocolVersion": "2.0.0",
+    "protocolVersion": "2.1.0",
     "worldId": "wld_island",
     "creatureId": "ent_000001",
     "mode": "deliberation",
@@ -760,6 +825,23 @@ export const DecisionRequestFixtures: Readonly<Record<string, T.DecisionRequest>
           ]
         }
       },
+      "blocks": {
+        "origin": {
+          "x": -128,
+          "y": -8,
+          "z": -128
+        },
+        "blockMeters": 0.5,
+        "cell": {
+          "x": 257,
+          "y": 18,
+          "z": 261
+        },
+        "placeable": [],
+        "nearby": [],
+        "nearest": []
+      },
+      "scenery": [],
       "visibleEntities": [
         {
           "entityId": "ent_000010",
@@ -975,7 +1057,7 @@ export const DecisionRequestFixtures: Readonly<Record<string, T.DecisionRequest>
   },
   "rule-based-no-budget": {
     "requestId": "req_01jf8z6tzz0a1b2c3d4e5f6g7j",
-    "protocolVersion": "2.0.0",
+    "protocolVersion": "2.1.0",
     "worldId": "wld_island",
     "creatureId": "ent_000001",
     "mode": "deliberation",
@@ -1022,6 +1104,23 @@ export const DecisionRequestFixtures: Readonly<Record<string, T.DecisionRequest>
           ]
         }
       },
+      "blocks": {
+        "origin": {
+          "x": -128,
+          "y": -8,
+          "z": -128
+        },
+        "blockMeters": 0.5,
+        "cell": {
+          "x": 257,
+          "y": 18,
+          "z": 261
+        },
+        "placeable": [],
+        "nearby": [],
+        "nearest": []
+      },
+      "scenery": [],
       "visibleEntities": [
         {
           "entityId": "ent_000010",
@@ -1815,6 +1914,23 @@ export const ObservationFixtures: Readonly<Record<string, T.Observation>> = {
         ]
       }
     },
+    "blocks": {
+      "origin": {
+        "x": -128,
+        "y": -8,
+        "z": -128
+      },
+      "blockMeters": 0.5,
+      "cell": {
+        "x": 257,
+        "y": 18,
+        "z": 261
+      },
+      "placeable": [],
+      "nearby": [],
+      "nearest": []
+    },
+    "scenery": [],
     "visibleEntities": [
       {
         "entityId": "ent_000010",
@@ -1988,7 +2104,7 @@ export const StreamMessageFixtures: Readonly<Record<string, T.StreamMessage>> = 
   },
   "hello": {
     "type": "hello",
-    "protocolVersion": "2.0.0",
+    "protocolVersion": "2.1.0",
     "worldId": "wld_island",
     "epoch": "ep_01jf8yzz7q3m2w4k6t8v0b2n4p",
     "serverUnixMillis": 1796637600000,
@@ -2017,6 +2133,45 @@ export const WorldEventFixtures: Readonly<Record<string, T.WorldEvent>> = {
       "kind": "drink",
       "status": "running",
       "issuer": "mind"
+    }
+  },
+  "blocks-changed-dig": {
+    "seq": 44,
+    "worldId": "wld_island",
+    "tick": 36070,
+    "simMillis": 3607000,
+    "wallUnixMillis": 1796637607000,
+    "actorId": "ent_000001",
+    "subjectIds": [
+      "ent_000001"
+    ],
+    "correlationId": "cmd_01jf8z7a0000000000000000d1",
+    "payload": {
+      "type": "blocks_changed",
+      "cause": "dig",
+      "changes": [
+        {
+          "b": {
+            "x": 258,
+            "y": 17,
+            "z": 261
+          },
+          "from": "grass",
+          "to": "air",
+          "wet": false
+        }
+      ],
+      "chunks": [
+        {
+          "c": 1552,
+          "fingerprint": "649bc679593c5187"
+        }
+      ],
+      "scenery": [],
+      "water": {
+        "bodies": [],
+        "removed": []
+      }
     }
   },
   "journal-committed": {
@@ -2072,7 +2227,7 @@ export const WorldEventFixtures: Readonly<Record<string, T.WorldEvent>> = {
 
 export const WorldManifestFixtures: Readonly<Record<string, T.WorldManifest>> = {
   "island": {
-    "protocolVersion": "2.0.0",
+    "protocolVersion": "2.1.0",
     "worldId": "wld_island",
     "name": "Genesis Island",
     "seed": 20261207,
@@ -2347,6 +2502,273 @@ export const WorldManifestFixtures: Readonly<Record<string, T.WorldManifest>> = 
       ],
       "voxelMeters": 0.0625
     },
+    "inventory": {
+      "slots": 16,
+      "maxStack": 32
+    },
+    "scenery": [
+      {
+        "kind": "scenery.tree_small",
+        "assetIds": [
+          "flora.pine.small",
+          "flora.birch.small",
+          "flora.tree.round_small"
+        ],
+        "blocksWalking": true,
+        "blocksBuilding": true,
+        "support": "ground",
+        "clear": {
+          "durationMillis": 6000,
+          "yields": [
+            {
+              "itemType": "block.log",
+              "quantity": 2
+            }
+          ]
+        }
+      },
+      {
+        "kind": "scenery.tree",
+        "assetIds": [
+          "flora.tree.round",
+          "flora.birch"
+        ],
+        "blocksWalking": true,
+        "blocksBuilding": true,
+        "support": "ground",
+        "clear": {
+          "durationMillis": 8000,
+          "yields": [
+            {
+              "itemType": "block.log",
+              "quantity": 3
+            }
+          ]
+        }
+      },
+      {
+        "kind": "scenery.tree_large",
+        "assetIds": [
+          "flora.pine.tall",
+          "flora.maple"
+        ],
+        "blocksWalking": true,
+        "blocksBuilding": true,
+        "support": "ground",
+        "clear": {
+          "durationMillis": 8000,
+          "yields": [
+            {
+              "itemType": "block.log",
+              "quantity": 4
+            }
+          ]
+        }
+      },
+      {
+        "kind": "scenery.apple_tree",
+        "assetIds": [
+          "flora.apple_tree"
+        ],
+        "blocksWalking": true,
+        "blocksBuilding": true,
+        "support": "ground",
+        "clear": {
+          "durationMillis": 8000,
+          "yields": [
+            {
+              "itemType": "block.log",
+              "quantity": 3
+            }
+          ]
+        },
+        "gather": {
+          "durationMillis": 2000,
+          "yields": [
+            {
+              "itemType": "food.apple",
+              "quantity": 1
+            }
+          ],
+          "uses": 5
+        }
+      },
+      {
+        "kind": "scenery.shrub",
+        "assetIds": [
+          "flora.shrub"
+        ],
+        "blocksWalking": false,
+        "blocksBuilding": true,
+        "support": "ground",
+        "clear": {
+          "durationMillis": 3000,
+          "yields": [
+            {
+              "itemType": "material.reed",
+              "quantity": 2
+            }
+          ]
+        },
+        "gather": {
+          "durationMillis": 2000,
+          "yields": [
+            {
+              "itemType": "material.reed",
+              "quantity": 1
+            }
+          ],
+          "uses": 3
+        }
+      },
+      {
+        "kind": "scenery.boulder",
+        "assetIds": [
+          "prop.boulder"
+        ],
+        "blocksWalking": true,
+        "blocksBuilding": true,
+        "support": "ground",
+        "clear": {
+          "durationMillis": 6000,
+          "yields": [
+            {
+              "itemType": "block.stone",
+              "quantity": 4
+            }
+          ]
+        }
+      },
+      {
+        "kind": "scenery.boulder_small",
+        "assetIds": [
+          "prop.boulder_small"
+        ],
+        "blocksWalking": false,
+        "blocksBuilding": true,
+        "support": "ground",
+        "clear": {
+          "durationMillis": 3000,
+          "yields": [
+            {
+              "itemType": "block.stone",
+              "quantity": 1
+            }
+          ]
+        }
+      },
+      {
+        "kind": "scenery.driftwood",
+        "assetIds": [
+          "prop.driftwood"
+        ],
+        "blocksWalking": true,
+        "blocksBuilding": true,
+        "support": "ground",
+        "clear": {
+          "durationMillis": 3000,
+          "yields": [
+            {
+              "itemType": "block.log",
+              "quantity": 1
+            }
+          ]
+        }
+      },
+      {
+        "kind": "scenery.quarry",
+        "assetIds": [
+          "prop.quarry_blocks"
+        ],
+        "blocksWalking": true,
+        "blocksBuilding": true,
+        "support": "ground",
+        "gather": {
+          "durationMillis": 4000,
+          "yields": [
+            {
+              "itemType": "block.stone",
+              "quantity": 1
+            }
+          ],
+          "uses": 12
+        }
+      },
+      {
+        "kind": "scenery.clay_mound",
+        "assetIds": [
+          "prop.clay_mound"
+        ],
+        "blocksWalking": true,
+        "blocksBuilding": true,
+        "support": "ground",
+        "gather": {
+          "durationMillis": 4000,
+          "yields": [
+            {
+              "itemType": "block.clay",
+              "quantity": 1
+            }
+          ],
+          "uses": 8
+        }
+      },
+      {
+        "kind": "scenery.ore_vein",
+        "assetIds": [
+          "prop.ore_vein"
+        ],
+        "blocksWalking": true,
+        "blocksBuilding": true,
+        "support": "ground",
+        "gather": {
+          "durationMillis": 6000,
+          "yields": [
+            {
+              "itemType": "block.ore",
+              "quantity": 1
+            }
+          ],
+          "uses": 6
+        }
+      },
+      {
+        "kind": "scenery.landmark",
+        "assetIds": [
+          "flora.giant_mushroom",
+          "prop.standing_stone",
+          "prop.standing_stone.fallen",
+          "prop.sea_stack",
+          "prop.crystal_cluster",
+          "prop.ruin_wall",
+          "prop.watchtower_ruin",
+          "prop.signpost",
+          "prop.shipwreck",
+          "prop.lantern_post",
+          "prop.stone_altar",
+          "prop.cave_mouth",
+          "prop.beehive_tree",
+          "prop.crate_stack",
+          "prop.woodpile",
+          "prop.stump_seat"
+        ],
+        "blocksWalking": true,
+        "blocksBuilding": true,
+        "support": "ground"
+      },
+      {
+        "kind": "scenery.decor",
+        "assetIds": [
+          "prop.fence.garden",
+          "prop.potting_bench",
+          "prop.flower_bank",
+          "prop.ruined_arch"
+        ],
+        "blocksWalking": false,
+        "blocksBuilding": true,
+        "support": "ground"
+      }
+    ],
     "actions": [
       {
         "kind": "move_to",
@@ -2370,13 +2792,13 @@ export const WorldManifestFixtures: Readonly<Record<string, T.WorldManifest>> = 
       },
       {
         "kind": "gather",
-        "description": "Collect resources from an entity.",
-        "target": "entity",
+        "description": "Gather from a scenery prop within reach; the prop stays.",
+        "target": "scenery",
         "paramsContract": "GatherParams",
         "maxDurationMillis": 60000,
         "interruptible": true,
         "exclusive": true,
-        "rangeMeters": 1.5
+        "rangeMeters": 2.5
       },
       {
         "kind": "eat",
@@ -2440,13 +2862,13 @@ export const WorldManifestFixtures: Readonly<Record<string, T.WorldManifest>> = 
       },
       {
         "kind": "craft",
-        "description": "Craft a fixed recipe.",
-        "target": "entity",
+        "description": "Craft a fixed recipe from carried items, without a station.",
+        "target": "none",
         "paramsContract": "CraftParams",
         "maxDurationMillis": 120000,
         "interruptible": true,
         "exclusive": true,
-        "rangeMeters": 2
+        "rangeMeters": 0
       },
       {
         "kind": "place",
@@ -2467,6 +2889,36 @@ export const WorldManifestFixtures: Readonly<Record<string, T.WorldManifest>> = 
         "interruptible": true,
         "exclusive": false,
         "rangeMeters": 0
+      },
+      {
+        "kind": "dig",
+        "description": "Dig out one block within reach for its material's yields.",
+        "target": "cell",
+        "paramsContract": "DigParams",
+        "maxDurationMillis": 30000,
+        "interruptible": true,
+        "exclusive": true,
+        "rangeMeters": 2.5
+      },
+      {
+        "kind": "build_block",
+        "description": "Place one carried block into an empty cell within reach.",
+        "target": "cell",
+        "paramsContract": "BuildBlockParams",
+        "maxDurationMillis": 30000,
+        "interruptible": true,
+        "exclusive": true,
+        "rangeMeters": 2.5
+      },
+      {
+        "kind": "clear",
+        "description": "Clear a scenery prop within reach for its clear yields.",
+        "target": "scenery",
+        "paramsContract": "ClearParams",
+        "maxDurationMillis": 30000,
+        "interruptible": true,
+        "exclusive": true,
+        "rangeMeters": 2.5
       }
     ],
     "recipes": [
@@ -2485,6 +2937,102 @@ export const WorldManifestFixtures: Readonly<Record<string, T.WorldManifest>> = 
           }
         ],
         "durationMillis": 90000
+      },
+      {
+        "recipeId": "recipe.plank",
+        "inputs": [
+          {
+            "itemType": "block.log",
+            "quantity": 1
+          }
+        ],
+        "outputs": [
+          {
+            "itemType": "block.plank",
+            "quantity": 4
+          }
+        ],
+        "durationMillis": 2000
+      },
+      {
+        "recipeId": "recipe.cobble",
+        "inputs": [
+          {
+            "itemType": "block.stone",
+            "quantity": 1
+          }
+        ],
+        "outputs": [
+          {
+            "itemType": "block.cobble",
+            "quantity": 1
+          }
+        ],
+        "durationMillis": 2000
+      },
+      {
+        "recipeId": "recipe.cut_stone",
+        "inputs": [
+          {
+            "itemType": "block.stone",
+            "quantity": 2
+          }
+        ],
+        "outputs": [
+          {
+            "itemType": "block.cut_stone",
+            "quantity": 1
+          }
+        ],
+        "durationMillis": 2000
+      },
+      {
+        "recipeId": "recipe.brick",
+        "inputs": [
+          {
+            "itemType": "block.clay",
+            "quantity": 1
+          }
+        ],
+        "outputs": [
+          {
+            "itemType": "block.brick",
+            "quantity": 1
+          }
+        ],
+        "durationMillis": 2000
+      },
+      {
+        "recipeId": "recipe.clay_tile",
+        "inputs": [
+          {
+            "itemType": "block.clay",
+            "quantity": 1
+          }
+        ],
+        "outputs": [
+          {
+            "itemType": "block.clay_tile",
+            "quantity": 1
+          }
+        ],
+        "durationMillis": 2000
+      },
+      {
+        "recipeId": "recipe.thatch",
+        "inputs": [
+          {
+            "itemType": "material.reed",
+            "quantity": 2
+          }
+        ],
+        "outputs": [
+          {
+            "itemType": "block.thatch",
+            "quantity": 1
+          }
+        ],
+        "durationMillis": 2000
       }
     ],
     "environmentVariables": [
@@ -2500,7 +3048,7 @@ export const WorldManifestFixtures: Readonly<Record<string, T.WorldManifest>> = 
 
 export const WorldSnapshotFixtures: Readonly<Record<string, T.WorldSnapshot>> = {
   "island-midmorning": {
-    "protocolVersion": "2.0.0",
+    "protocolVersion": "2.1.0",
     "worldId": "wld_island",
     "epoch": "ep_01jf8yzz7q3m2w4k6t8v0b2n4p",
     "revision": 100,
@@ -2750,7 +3298,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
   "epoch-change": [
     {
       "type": "hello",
-      "protocolVersion": "2.0.0",
+      "protocolVersion": "2.1.0",
       "worldId": "wld_island",
       "epoch": "ep_01jf8yzz7q3m2w4k6t8v0b2n4p",
       "serverUnixMillis": 1796637600000,
@@ -2761,7 +3309,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
     {
       "type": "snapshot",
       "snapshot": {
-        "protocolVersion": "2.0.0",
+        "protocolVersion": "2.1.0",
         "worldId": "wld_island",
         "epoch": "ep_01jf8yzz7q3m2w4k6t8v0b2n4p",
         "revision": 100,
@@ -3006,7 +3554,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
     },
     {
       "type": "hello",
-      "protocolVersion": "2.0.0",
+      "protocolVersion": "2.1.0",
       "worldId": "wld_island",
       "epoch": "ep_01jf9a0b1c2d3e4f5g6h7j8k9m",
       "serverUnixMillis": 1796637600000,
@@ -3051,7 +3599,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
   "island-walk": [
     {
       "type": "hello",
-      "protocolVersion": "2.0.0",
+      "protocolVersion": "2.1.0",
       "worldId": "wld_island",
       "epoch": "ep_01jf8yzz7q3m2w4k6t8v0b2n4p",
       "serverUnixMillis": 1796637600000,
@@ -3062,7 +3610,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
     {
       "type": "snapshot",
       "snapshot": {
-        "protocolVersion": "2.0.0",
+        "protocolVersion": "2.1.0",
         "worldId": "wld_island",
         "epoch": "ep_01jf8yzz7q3m2w4k6t8v0b2n4p",
         "revision": 100,
@@ -3543,7 +4091,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
   "revision-gap": [
     {
       "type": "hello",
-      "protocolVersion": "2.0.0",
+      "protocolVersion": "2.1.0",
       "worldId": "wld_island",
       "epoch": "ep_01jf8yzz7q3m2w4k6t8v0b2n4p",
       "serverUnixMillis": 1796637600000,
@@ -3554,7 +4102,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
     {
       "type": "snapshot",
       "snapshot": {
-        "protocolVersion": "2.0.0",
+        "protocolVersion": "2.1.0",
         "worldId": "wld_island",
         "epoch": "ep_01jf8yzz7q3m2w4k6t8v0b2n4p",
         "revision": 100,

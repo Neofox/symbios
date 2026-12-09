@@ -53,6 +53,9 @@ func (v EntityKind) Valid() bool {
 }
 
 type Inventory struct {
+	// Capacity: Number of item slots: the world manifest's inventory.slots. Each
+	// slot holds one item type, at most inventory.maxStack of it.
+	// CreatureBody.carryCapacity equals it.
 	Capacity int64       `json:"capacity"`
 	Items    []ItemStack `json:"items"`
 }

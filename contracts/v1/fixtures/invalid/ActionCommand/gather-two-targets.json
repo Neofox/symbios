@@ -1,0 +1,18 @@
+{
+  "description": "gather names exactly one of targetEntityId or sceneryId",
+  "expectPath": "/action",
+  "data": {
+    "commandId": "cmd_01jf8z7a0000000000000000e2",
+    "worldId": "wld_island",
+    "creatureId": "ent_000001",
+    "issuer": "mind",
+    "observedTick": 36010,
+    "expiresAtTick": 36310,
+    "issuedAtUnixMillis": 1796637601000,
+    "action": {
+      "kind": "gather",
+      "targetEntityId": "ent_000010",
+      "sceneryId": "scn_000042"
+    }
+  }
+}

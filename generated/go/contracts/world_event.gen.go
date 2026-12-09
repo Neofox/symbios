@@ -43,6 +43,7 @@ type WorldEventPayload struct {
 	GrowthStageChangedEvent       *GrowthStageChangedEvent
 	MindRecordCommittedEvent      *MindRecordCommittedEvent
 	EnvironmentSourceChangedEvent *EnvironmentSourceChangedEvent
+	BlocksChangedEvent            *BlocksChangedEvent
 }
 
 // SchemaName returns the contract name used for validation.
@@ -73,6 +74,8 @@ func (u WorldEventPayload) Type() string {
 		return "mind_record_committed"
 	case u.EnvironmentSourceChangedEvent != nil:
 		return "environment_source_changed"
+	case u.BlocksChangedEvent != nil:
+		return "blocks_changed"
 	}
 	return ""
 }
@@ -113,6 +116,9 @@ func (u WorldEventPayload) MarshalJSONTo(enc *jsontext.Encoder) error {
 	}
 	if u.EnvironmentSourceChangedEvent != nil {
 		v, n = u.EnvironmentSourceChangedEvent, n+1
+	}
+	if u.BlocksChangedEvent != nil {
+		v, n = u.BlocksChangedEvent, n+1
 	}
 	if n != 1 {
 		return fmt.Errorf("contracts: WorldEventPayload needs exactly one variant, got %d", n)
@@ -167,6 +173,9 @@ func (u *WorldEventPayload) UnmarshalJSONFrom(dec *jsontext.Decoder) error {
 	case "environment_source_changed":
 		u.EnvironmentSourceChangedEvent = new(EnvironmentSourceChangedEvent)
 		return json.Unmarshal(raw, u.EnvironmentSourceChangedEvent, json.RejectUnknownMembers(true))
+	case "blocks_changed":
+		u.BlocksChangedEvent = new(BlocksChangedEvent)
+		return json.Unmarshal(raw, u.BlocksChangedEvent, json.RejectUnknownMembers(true))
 	}
 	return fmt.Errorf("contracts: WorldEventPayload: unknown type %q", probe.D)
 }
@@ -439,3 +448,93 @@ func (v EnvironmentSourceChangedEvent) MarshalJSONTo(enc *jsontext.Encoder) erro
 	p.Type = "environment_source_changed"
 	return json.MarshalEncode(enc, p)
 }
+
+type BlockChangeCause string
+
+const (
+	BlockChangeCauseDig    BlockChangeCause = "dig"
+	BlockChangeCauseBuild  BlockChangeCause = "build"
+	BlockChangeCauseClear  BlockChangeCause = "clear"
+	BlockChangeCauseGather BlockChangeCause = "gather"
+	BlockChangeCauseFlow   BlockChangeCause = "flow"
+	BlockChangeCauseAdmin  BlockChangeCause = "admin"
+)
+
+// BlockChangeCauseValues lists every BlockChangeCause in schema order.
+var BlockChangeCauseValues = []BlockChangeCause{BlockChangeCauseDig, BlockChangeCauseBuild, BlockChangeCauseClear, BlockChangeCauseGather, BlockChangeCauseFlow, BlockChangeCauseAdmin}
+
+// Valid reports whether v is a declared BlockChangeCause.
+func (v BlockChangeCause) Valid() bool {
+	switch v {
+	case BlockChangeCauseDig, BlockChangeCauseBuild, BlockChangeCauseClear, BlockChangeCauseGather, BlockChangeCauseFlow, BlockChangeCauseAdmin:
+		return true
+	}
+	return false
+}
+
+// BlocksChangedEvent: One committed edit of blocks, water or scenery (ADR
+// 0012). The event's seq becomes the revision of every listed chunk and of the
+// block summary. chunks lists every chunk with a changed cell, ascending by
+// index, with its fingerprint after the edit. water.bodies replace the bodies
+// with those ids or add new ones; water.removed ids are dropped after.
+type BlocksChangedEvent struct {
+	Type    string            `json:"type"`
+	Cause   BlockChangeCause  `json:"cause"`
+	Changes []BlockCellChange `json:"changes"`
+	Chunks  []BlockChunkStamp `json:"chunks"`
+	Scenery []SceneryChange   `json:"scenery"`
+	Water   WaterChange       `json:"water"`
+}
+
+// SchemaName returns the contract name used for validation.
+func (BlocksChangedEvent) SchemaName() string { return "BlocksChangedEvent" }
+
+// MarshalJSONTo always encodes const fields with their schema value.
+func (v BlocksChangedEvent) MarshalJSONTo(enc *jsontext.Encoder) error {
+	type plain BlocksChangedEvent
+	p := plain(v)
+	p.Type = "blocks_changed"
+	return json.MarshalEncode(enc, p)
+}
+
+// BlockCellChange: One cell's material before and after the edit, and its wet
+// bit after it.
+type BlockCellChange struct {
+	B    BlockPos          `json:"b"`
+	From BlockMaterialSlug `json:"from"`
+	To   BlockMaterialSlug `json:"to"`
+	Wet  bool              `json:"wet"`
+}
+
+// SchemaName returns the contract name used for validation.
+func (BlockCellChange) SchemaName() string { return "BlockCellChange" }
+
+// BlockChunkStamp: A chunk touched by the edit: its flat index (as
+// BlockChunk.i) and its fingerprint after the edit.
+type BlockChunkStamp struct {
+	C           int64  `json:"c"`
+	Fingerprint string `json:"fingerprint"`
+}
+
+// SchemaName returns the contract name used for validation.
+func (BlockChunkStamp) SchemaName() string { return "BlockChunkStamp" }
+
+// SceneryChange: A scenery prop's state after the edit.
+type SceneryChange struct {
+	ID          SceneryID `json:"id"`
+	Cleared     bool      `json:"cleared"`
+	GathersLeft int64     `json:"gathersLeft"`
+}
+
+// SchemaName returns the contract name used for validation.
+func (SceneryChange) SchemaName() string { return "SceneryChange" }
+
+// WaterChange: Water bodies replaced or added by the edit, and the ids of
+// bodies it removed. Empty until water flows (plan 5).
+type WaterChange struct {
+	Bodies  []WaterBody   `json:"bodies"`
+	Removed []WaterBodyID `json:"removed"`
+}
+
+// SchemaName returns the contract name used for validation.
+func (WaterChange) SchemaName() string { return "WaterChange" }

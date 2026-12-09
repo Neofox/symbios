@@ -5,7 +5,7 @@
   "description": "Static world configuration: rules, spatial grid, perception limits and available actions. Loaded from worlds/<name>/manifest.json.",
   "type": "object",
   "additionalProperties": false,
-  "required": ["protocolVersion", "worldId", "name", "seed", "clock", "placement", "perception", "blocks", "actions", "recipes", "environmentVariables", "assetManifestVersion"],
+  "required": ["protocolVersion", "worldId", "name", "seed", "clock", "placement", "perception", "blocks", "inventory", "scenery", "actions", "recipes", "environmentVariables", "assetManifestVersion"],
   "properties": {
     "protocolVersion": { "$ref": "common.schema.json#/$defs/ProtocolVersion" },
     "worldId": { "$ref": "common.schema.json#/$defs/WorldId" },
@@ -20,6 +20,13 @@
     "placement": { "$ref": "#/$defs/PlacementBounds" },
     "perception": { "$ref": "#/$defs/PerceptionRules" },
     "blocks": { "$ref": "#/$defs/BlockRules" },
+    "inventory": { "$ref": "#/$defs/InventoryRules" },
+    "scenery": {
+      "description": "Scenery kinds: what each static prop of the world export is in the simulation, by its assetId.",
+      "type": "array",
+      "maxItems": 64,
+      "items": { "$ref": "#/$defs/SceneryKind" }
+    },
     "actions": {
       "type": "array",
       "maxItems": 64,
@@ -169,6 +176,63 @@
         "outputs": { "type": "array", "maxItems": 8, "items": { "$ref": "common.schema.json#/$defs/ItemStack" } },
         "durationMillis": { "$ref": "common.schema.json#/$defs/DurationMillis" },
         "stationAssetId": { "$ref": "common.schema.json#/$defs/Slug" }
+      }
+    },
+    "InventoryRules": {
+      "title": "InventoryRules",
+      "description": "Creature inventories: slots is the slot count (Inventory.capacity); a slot holds one item type, at most maxStack of it.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["slots", "maxStack"],
+      "properties": {
+        "slots": { "type": "integer", "minimum": 1, "maximum": 64 },
+        "maxStack": { "type": "integer", "minimum": 1, "maximum": 10000 }
+      }
+    },
+    "ScenerySupport": {
+      "title": "ScenerySupport",
+      "description": "ground: the prop stands on the blocks under it, so they cannot be dug while it is uncleared. none: it needs no support.",
+      "type": "string",
+      "enum": ["ground", "none"]
+    },
+    "SceneryKind": {
+      "title": "SceneryKind",
+      "description": "Simulation rules of the static props with these assets. blocksWalking equals the catalog's blocksNavigation. clear and gather are absent when the kind cannot be cleared or gathered. species is reserved for species that adopt the prop.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["kind", "assetIds", "blocksWalking", "blocksBuilding", "support"],
+      "properties": {
+        "kind": { "$ref": "common.schema.json#/$defs/Slug" },
+        "assetIds": { "type": "array", "minItems": 1, "maxItems": 32, "items": { "$ref": "common.schema.json#/$defs/Slug" } },
+        "blocksWalking": { "type": "boolean" },
+        "blocksBuilding": { "type": "boolean" },
+        "support": { "$ref": "#/$defs/ScenerySupport" },
+        "clear": { "$ref": "#/$defs/SceneryClear" },
+        "gather": { "$ref": "#/$defs/SceneryGather" },
+        "species": { "$ref": "common.schema.json#/$defs/Slug" }
+      }
+    },
+    "SceneryClear": {
+      "title": "SceneryClear",
+      "description": "Clearing removes the prop for good and yields these items.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["durationMillis", "yields"],
+      "properties": {
+        "durationMillis": { "$ref": "common.schema.json#/$defs/DurationMillis" },
+        "yields": { "type": "array", "minItems": 1, "maxItems": 8, "items": { "$ref": "common.schema.json#/$defs/ItemStack" } }
+      }
+    },
+    "SceneryGather": {
+      "title": "SceneryGather",
+      "description": "Each gather yields these items and uses one of uses; the prop stays.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["durationMillis", "yields", "uses"],
+      "properties": {
+        "durationMillis": { "$ref": "common.schema.json#/$defs/DurationMillis" },
+        "yields": { "type": "array", "minItems": 1, "maxItems": 8, "items": { "$ref": "common.schema.json#/$defs/ItemStack" } },
+        "uses": { "type": "integer", "minimum": 1, "maximum": 1000 }
       }
     }
   }

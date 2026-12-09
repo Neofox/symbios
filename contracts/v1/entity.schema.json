@@ -41,7 +41,7 @@
       "additionalProperties": false,
       "required": ["capacity", "items"],
       "properties": {
-        "capacity": { "type": "integer", "minimum": 0, "maximum": 1000 },
+        "capacity": { "description": "Number of item slots: the world manifest's inventory.slots. Each slot holds one item type, at most inventory.maxStack of it. CreatureBody.carryCapacity equals it.", "type": "integer", "minimum": 0, "maximum": 1000 },
         "items": { "type": "array", "maxItems": 64, "items": { "$ref": "common.schema.json#/$defs/ItemStack" } }
       }
     },

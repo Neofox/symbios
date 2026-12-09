@@ -21,6 +21,12 @@
       "type": "string",
       "pattern": "^ent_[0-9a-z]{3,40}$"
     },
+    "SceneryId": {
+      "title": "SceneryId",
+      "description": "Persistent identifier of one static prop of the world export, numbered in export order. Never changed or reused.",
+      "type": "string",
+      "pattern": "^scn_[0-9]{6}$"
+    },
     "CommandId": {
       "title": "CommandId",
       "description": "Idempotency key for an ActionCommand. Producers use a lowercase ULID body.",

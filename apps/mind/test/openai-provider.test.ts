@@ -146,3 +146,24 @@ it("maps a placement draft at its stated block layer", () => {
   d.actions = [{ ...d.actions[0]!, kind: "place", itemType: "cabin", rotation: 2, cell }];
   expect(fromDraft(parse("DecisionDraft", d)).actions[0]).toEqual({ kind: "place", itemType: "cabin", rotation: 2, cell });
 });
+
+it("maps dig, build_block, clear and scenery gather drafts", () => {
+  const d = draft();
+  const base = { ...d.actions[0]!, targetEntityId: null, sceneryId: null, position: null, cell: null, itemType: null };
+  const cell = { x: 257, y: 17, z: 261 };
+  d.actions = [
+    { ...base, kind: "dig", cell },
+    { ...base, kind: "build_block", itemType: "block.stone", cell },
+    { ...base, kind: "clear", sceneryId: "scn_000042" },
+    { ...base, kind: "gather", sceneryId: "scn_000042" },
+  ];
+  expect(fromDraft(parse("DecisionDraft", d)).actions).toEqual([
+    { kind: "dig", cell },
+    { kind: "build_block", itemType: "block.stone", cell },
+    { kind: "clear", sceneryId: "scn_000042" },
+    { kind: "gather", sceneryId: "scn_000042" },
+  ]);
+  const both = draft();
+  both.actions = [{ ...base, kind: "gather", sceneryId: "scn_000042", targetEntityId: "ent_000010" }];
+  expect(() => fromDraft(parse("DecisionDraft", both))).toThrow(/exactly one of targetEntityId\/sceneryId/);
+});

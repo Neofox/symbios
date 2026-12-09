@@ -1,0 +1,43 @@
+{
+  "description": "blocks_changed cause must be a declared BlockChangeCause",
+  "expectPath": "/payload/cause",
+  "data": {
+    "seq": 44,
+    "worldId": "wld_island",
+    "tick": 36070,
+    "simMillis": 3607000,
+    "wallUnixMillis": 1796637607000,
+    "actorId": "ent_000001",
+    "subjectIds": [
+      "ent_000001"
+    ],
+    "correlationId": "cmd_01jf8z7a0000000000000000d1",
+    "payload": {
+      "type": "blocks_changed",
+      "cause": "explode",
+      "changes": [
+        {
+          "b": {
+            "x": 258,
+            "y": 17,
+            "z": 261
+          },
+          "from": "grass",
+          "to": "air",
+          "wet": false
+        }
+      ],
+      "chunks": [
+        {
+          "c": 1552,
+          "fingerprint": "649bc679593c5187"
+        }
+      ],
+      "scenery": [],
+      "water": {
+        "bodies": [],
+        "removed": []
+      }
+    }
+  }
+}

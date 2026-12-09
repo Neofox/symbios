@@ -3,8 +3,11 @@ package contracts_test
 import (
 	"bufio"
 	"bytes"
+	"compress/gzip"
 	"encoding/json/jsontext"
 	"encoding/json/v2"
+	"fmt"
+	"io"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -216,5 +219,236 @@ func TestStreamFixtures(t *testing.T) {
 				t.Fatalf("final revision/cursor %d/%d, want %d/%d", rev, cursor, e.FinalRevision, e.FinalEventCursor)
 			}
 		})
+	}
+}
+
+func stack(item string, n int64) contracts.ItemStack {
+	return contracts.ItemStack{ItemType: contracts.Slug(item), Quantity: n}
+}
+
+func slugs(in ...string) []contracts.Slug {
+	out := make([]contracts.Slug, len(in))
+	for i, s := range in {
+		out[i] = contracts.Slug(s)
+	}
+	return out
+}
+
+// islandScenery is plan 4's World data table, row for row.
+func islandScenery() []contracts.SceneryKind {
+	clear := func(ms int64, item string, n int64) *contracts.SceneryClear {
+		return &contracts.SceneryClear{DurationMillis: contracts.DurationMillis(ms), Yields: []contracts.ItemStack{stack(item, n)}}
+	}
+	gather := func(ms int64, item string, n, uses int64) *contracts.SceneryGather {
+		return &contracts.SceneryGather{DurationMillis: contracts.DurationMillis(ms), Yields: []contracts.ItemStack{stack(item, n)}, Uses: uses}
+	}
+	kind := func(k string, walk bool, c *contracts.SceneryClear, g *contracts.SceneryGather, assets ...string) contracts.SceneryKind {
+		return contracts.SceneryKind{
+			Kind: contracts.Slug(k), AssetIDs: slugs(assets...), BlocksWalking: walk, BlocksBuilding: true,
+			Support: contracts.ScenerySupport("ground"), Clear: c, Gather: g,
+		}
+	}
+	return []contracts.SceneryKind{
+		kind("scenery.tree_small", true, clear(6000, "block.log", 2), nil, "flora.pine.small", "flora.birch.small", "flora.tree.round_small"),
+		kind("scenery.tree", true, clear(8000, "block.log", 3), nil, "flora.tree.round", "flora.birch"),
+		kind("scenery.tree_large", true, clear(8000, "block.log", 4), nil, "flora.pine.tall", "flora.maple"),
+		kind("scenery.apple_tree", true, clear(8000, "block.log", 3), gather(2000, "food.apple", 1, 5), "flora.apple_tree"),
+		kind("scenery.shrub", false, clear(3000, "material.reed", 2), gather(2000, "material.reed", 1, 3), "flora.shrub"),
+		kind("scenery.boulder", true, clear(6000, "block.stone", 4), nil, "prop.boulder"),
+		kind("scenery.boulder_small", false, clear(3000, "block.stone", 1), nil, "prop.boulder_small"),
+		kind("scenery.driftwood", true, clear(3000, "block.log", 1), nil, "prop.driftwood"),
+		kind("scenery.quarry", true, nil, gather(4000, "block.stone", 1, 12), "prop.quarry_blocks"),
+		kind("scenery.clay_mound", true, nil, gather(4000, "block.clay", 1, 8), "prop.clay_mound"),
+		kind("scenery.ore_vein", true, nil, gather(6000, "block.ore", 1, 6), "prop.ore_vein"),
+		kind("scenery.landmark", true, nil, nil,
+			"flora.giant_mushroom", "prop.standing_stone", "prop.standing_stone.fallen", "prop.sea_stack", "prop.crystal_cluster",
+			"prop.ruin_wall", "prop.watchtower_ruin", "prop.signpost", "prop.shipwreck", "prop.lantern_post", "prop.stone_altar",
+			"prop.cave_mouth", "prop.beehive_tree", "prop.crate_stack", "prop.woodpile", "prop.stump_seat"),
+		kind("scenery.decor", false, nil, nil, "prop.fence.garden", "prop.potting_bench", "prop.flower_bank", "prop.ruined_arch"),
+	}
+}
+
+func readIslandManifest(t *testing.T) contracts.WorldManifest {
+	t.Helper()
+	raw, err := os.ReadFile("../../worlds/island/manifest.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	m, err := contracts.Decode[contracts.WorldManifest](raw)
+	if err != nil {
+		t.Fatalf("worlds/island/manifest.json: %v", err)
+	}
+	return m
+}
+
+// TestIslandPlan4Data pins plan 4's world data: inventory rules, scenery kinds,
+// the building recipes, the edit action definitions and the seed creature's slots.
+func TestIslandPlan4Data(t *testing.T) {
+	m := readIslandManifest(t)
+	if m.Inventory.Slots != 16 || m.Inventory.MaxStack != 32 {
+		t.Errorf("inventory %+v, want {16 32}", m.Inventory)
+	}
+	want := islandScenery()
+	if len(m.Scenery) != len(want) {
+		t.Errorf("scenery has %d kinds, want %d", len(m.Scenery), len(want))
+	}
+	for i := range min(len(m.Scenery), len(want)) {
+		if !reflect.DeepEqual(m.Scenery[i], want[i]) {
+			t.Errorf("scenery[%d] = %+v, want %+v", i, m.Scenery[i], want[i])
+		}
+	}
+
+	recipes := map[contracts.Slug]contracts.Recipe{}
+	for _, r := range m.Recipes {
+		recipes[r.RecipeID] = r
+	}
+	for id, io := range map[string][2]contracts.ItemStack{
+		"recipe.plank":     {stack("block.log", 1), stack("block.plank", 4)},
+		"recipe.cobble":    {stack("block.stone", 1), stack("block.cobble", 1)},
+		"recipe.cut_stone": {stack("block.stone", 2), stack("block.cut_stone", 1)},
+		"recipe.brick":     {stack("block.clay", 1), stack("block.brick", 1)},
+		"recipe.clay_tile": {stack("block.clay", 1), stack("block.clay_tile", 1)},
+		"recipe.thatch":    {stack("material.reed", 2), stack("block.thatch", 1)},
+	} {
+		want := contracts.Recipe{
+			RecipeID: contracts.Slug(id), Inputs: []contracts.ItemStack{io[0]}, Outputs: []contracts.ItemStack{io[1]}, DurationMillis: 2000,
+		}
+		if got, ok := recipes[want.RecipeID]; !ok || !reflect.DeepEqual(got, want) {
+			t.Errorf("recipe %s = %+v, want %+v", id, got, want)
+		}
+	}
+	if _, ok := recipes["recipe.twig_stool"]; !ok {
+		t.Error("recipe.twig_stool was dropped")
+	}
+
+	type def struct {
+		target contracts.ActionTargetKind
+		params string
+		rangeM float64
+		maxMs  int64
+	}
+	for kind, d := range map[contracts.ActionKind]def{
+		"dig":         {"cell", "DigParams", 2.5, 30000},
+		"build_block": {"cell", "BuildBlockParams", 2.5, 30000},
+		"clear":       {"scenery", "ClearParams", 2.5, 30000},
+		"gather":      {"scenery", "GatherParams", 2.5, 60000},
+		"craft":       {"none", "CraftParams", 0, 120000},
+	} {
+		i := slices.IndexFunc(m.Actions, func(a contracts.ActionDefinition) bool { return a.Kind == kind })
+		if i < 0 {
+			t.Errorf("no %s action definition", kind)
+			continue
+		}
+		a := m.Actions[i]
+		if a.Target != d.target || a.ParamsContract != d.params || a.RangeMeters != d.rangeM ||
+			int64(a.MaxDurationMillis) != d.maxMs || !a.Interruptible || !a.Exclusive {
+			t.Errorf("action %s = %+v, want %+v, interruptible and exclusive", kind, a, d)
+		}
+	}
+
+	raw, err := os.ReadFile("../../worlds/island/entities.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var doc struct {
+		Entities []contracts.Entity `json:"entities"`
+	}
+	if err := json.Unmarshal(raw, &doc); err != nil {
+		t.Fatal(err)
+	}
+	i := slices.IndexFunc(doc.Entities, func(e contracts.Entity) bool { return e.ID == "ent_000001" })
+	if i < 0 {
+		t.Fatal("no seed creature ent_000001")
+	}
+	seed := doc.Entities[i]
+	if seed.Inventory == nil || seed.Creature == nil || seed.Inventory.Capacity != 16 || seed.Creature.CarryCapacity != 16 {
+		t.Errorf("seed creature inventory %+v, body %+v: want capacity == carryCapacity == 16", seed.Inventory, seed.Creature)
+	}
+}
+
+// TestIslandPlan4SceneryCoversExport checks the scenery table against the
+// installed catalog and export: every prop has exactly one kind whose
+// blocksWalking is its asset's blocksNavigation, and ids follow export order.
+func TestIslandPlan4SceneryCoversExport(t *testing.T) {
+	m := readIslandManifest(t)
+	raw, err := os.ReadFile("../../assets/runtime/manifest.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	catalog, err := contracts.Decode[contracts.AssetManifest](raw)
+	if err != nil {
+		t.Fatal(err)
+	}
+	blocks := map[contracts.Slug]bool{}
+	for _, a := range catalog.Assets {
+		blocks[a.AssetID] = a.BlocksNavigation
+	}
+	kindOf := map[contracts.Slug]contracts.SceneryKind{}
+	for _, k := range m.Scenery {
+		for _, a := range k.AssetIDs {
+			if _, dup := kindOf[a]; dup {
+				t.Errorf("asset %s is in two scenery kinds", a)
+			}
+			nav, ok := blocks[a]
+			if !ok {
+				t.Errorf("scenery %s names %s, which is not in the catalog", k.Kind, a)
+			} else if nav != k.BlocksWalking {
+				t.Errorf("scenery %s: blocksWalking %v, but %s has blocksNavigation %v", k.Kind, k.BlocksWalking, a, nav)
+			}
+			kindOf[a] = k
+		}
+	}
+
+	f, err := os.Open("../../assets/runtime/world/island.blocks.json.gz")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer f.Close()
+	g, err := gzip.NewReader(f)
+	if err != nil {
+		t.Fatal(err)
+	}
+	exported, err := io.ReadAll(g)
+	if err != nil {
+		t.Fatal(err)
+	}
+	world, err := contracts.Decode[contracts.BlockWorld](exported)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(world.Props) != 1446 {
+		t.Errorf("export has %d props, want 1446", len(world.Props))
+	}
+	blocking := 0
+	for i, p := range world.Props {
+		if want := contracts.SceneryID(fmt.Sprintf("scn_%06d", i+1)); p.ID != want {
+			t.Fatalf("props[%d].id = %s, want %s", i, p.ID, want)
+		}
+		k, ok := kindOf[p.AssetID]
+		if !ok {
+			t.Fatalf("props[%d] (%s) has no scenery kind", i, p.AssetID)
+		}
+		if k.BlocksWalking {
+			blocking++
+		}
+	}
+	if blocking != 1104 {
+		t.Errorf("%d blocking props, want 1104", blocking)
+	}
+}
+
+// TestIslandManifestFixtureIsInstalledManifest keeps the WorldManifest fixture
+// a byte copy of the installed island manifest.
+func TestIslandManifestFixtureIsInstalledManifest(t *testing.T) {
+	installed, err := os.ReadFile("../../worlds/island/manifest.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	fixture, err := os.ReadFile(filepath.Join(fixtureRoot, "valid", "WorldManifest", "island.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !bytes.Equal(installed, fixture) {
+		t.Fatal("contracts/v1/fixtures/valid/WorldManifest/island.json differs from worlds/island/manifest.json; copy it")
 	}
 }

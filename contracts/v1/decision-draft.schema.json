@@ -24,7 +24,7 @@
       "title": "DraftActionKind",
       "description": "Mirror of ActionKind (checked by tests).",
       "type": "string",
-      "enum": ["move_to", "inspect", "gather", "eat", "drink", "rest", "sleep", "plant", "water", "craft", "place", "wait"]
+      "enum": ["move_to", "inspect", "gather", "eat", "drink", "rest", "sleep", "plant", "water", "craft", "place", "wait", "dig", "build_block", "clear"]
     },
     "DraftPosition": {
       "title": "DraftPosition",
@@ -53,10 +53,11 @@
       "description": "Flat action form. Fields not used by the kind must be null; the mind maps to the typed ActionParams variant.",
       "type": "object",
       "additionalProperties": false,
-      "required": ["kind", "targetEntityId", "position", "cell", "itemType", "recipeId", "durationMillis", "rotation", "maxQuantity"],
+      "required": ["kind", "targetEntityId", "sceneryId", "position", "cell", "itemType", "recipeId", "durationMillis", "rotation", "maxQuantity"],
       "properties": {
         "kind": { "$ref": "#/$defs/DraftActionKind" },
         "targetEntityId": { "type": ["string", "null"], "pattern": "^ent_[0-9a-z]{3,40}$" },
+        "sceneryId": { "type": ["string", "null"], "pattern": "^scn_[0-9]{6}$" },
         "position": { "anyOf": [{ "$ref": "#/$defs/DraftPosition" }, { "type": "null" }] },
         "cell": { "anyOf": [{ "$ref": "#/$defs/DraftCell" }, { "type": "null" }] },
         "itemType": { "type": ["string", "null"], "pattern": "^[a-z][a-z0-9_]{0,31}(\\.[a-z][a-z0-9_]{0,31}){0,4}$" },

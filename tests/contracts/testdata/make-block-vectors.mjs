@@ -588,7 +588,7 @@ const tinyWorld = (() => {
       },
     ],
     // On block (24, 13, 24): x -8 + 0.5 * 24, top face -4 + 0.5 * 14.
-    props: [{ assetId: "tree.oak", x: 4, y: 3, z: 4, rotation: 1 }],
+    props: [{ id: "scn_000001", assetId: "tree.oak", x: 4, y: 3, z: 4, rotation: 1 }],
   });
 })();
 const tiny = tinyWorld.world;

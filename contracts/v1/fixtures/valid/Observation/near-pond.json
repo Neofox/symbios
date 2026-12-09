@@ -38,6 +38,23 @@
       ]
     }
   },
+  "blocks": {
+    "origin": {
+      "x": -128,
+      "y": -8,
+      "z": -128
+    },
+    "blockMeters": 0.5,
+    "cell": {
+      "x": 257,
+      "y": 18,
+      "z": 261
+    },
+    "placeable": [],
+    "nearby": [],
+    "nearest": []
+  },
+  "scenery": [],
   "visibleEntities": [
     {
       "entityId": "ent_000010",

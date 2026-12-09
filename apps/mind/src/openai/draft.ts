@@ -44,9 +44,10 @@ export function toAction(d: DraftAction): ActionParams {
     case "water":
       return { kind: k, targetEntityId: need(d.targetEntityId, "targetEntityId", k) };
     case "gather":
+      one(d.targetEntityId, d.sceneryId, "targetEntityId/sceneryId", k);
       return {
         kind: k,
-        targetEntityId: need(d.targetEntityId, "targetEntityId", k),
+        ...(d.targetEntityId !== null ? { targetEntityId: d.targetEntityId } : { sceneryId: d.sceneryId! }),
         ...(d.maxQuantity !== null ? { maxQuantity: d.maxQuantity } : {}),
       };
     case "eat":
@@ -76,6 +77,12 @@ export function toAction(d: DraftAction): ActionParams {
         cell: { ...need(d.cell, "cell", k) },
         rotation: need(d.rotation, "rotation", k),
       };
+    case "dig":
+      return { kind: k, cell: { ...need(d.cell, "cell", k) } };
+    case "build_block":
+      return { kind: k, itemType: need(d.itemType, "itemType", k), cell: { ...need(d.cell, "cell", k) } };
+    case "clear":
+      return { kind: k, sceneryId: need(d.sceneryId, "sceneryId", k) };
   }
 }
 

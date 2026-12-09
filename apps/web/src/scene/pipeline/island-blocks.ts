@@ -70,6 +70,12 @@ const NEIGHBOURS = [[-1, 0], [1, 0], [0, -1], [0, 1]] as const;
 const STEPS = [[-1, 0, 0], [1, 0, 0], [0, -1, 0], [0, 1, 0], [0, 0, -1], [0, 0, 1]] as const;
 
 // Byte-wise order of UTF-8, as ADR 0012 sorts ids.
+/** The scenery id of the n-th exported prop, counting from 1 (ADR 0012). */
+export function sceneryId(n: number): string {
+  if (!Number.isInteger(n) || n < 1 || n > 999_999) throw new Error(`island blocks: no scenery id for prop ${n}`);
+  return `scn_${String(n).padStart(6, "0")}`;
+}
+
 const utf8 = new TextEncoder();
 function compareBytes(a: string, b: string): number {
   const x = utf8.encode(a);
@@ -440,6 +446,9 @@ export function convertIsland(t: TerrainData, rules: BlockRules, worldId: string
   }
 
   // ---- props: the bridge spans become the plank deck ----
+  // Each kept prop gets a persistent scenery id in output order. A later
+  // re-export must keep these ids, keyed by (assetId, x, z), and number new
+  // props above the maximum.
   const props: StaticProp[] = [];
   for (const p of t.props) {
     if (p.assetId === "prop.bridge_span") continue;
@@ -451,7 +460,7 @@ export function convertIsland(t: TerrainData, rules: BlockRules, worldId: string
       const face = plankTop[col]! >= 0 ? plankTop[col]! : top[col]!;
       y = v.origin.y + (face + 1) * bm;
     }
-    props.push({ assetId: p.assetId, x: p.x, y, z: p.z, rotation: p.rotation });
+    props.push({ id: sceneryId(props.length + 1), assetId: p.assetId, x: p.x, y, z: p.z, rotation: p.rotation });
   }
 
   return {

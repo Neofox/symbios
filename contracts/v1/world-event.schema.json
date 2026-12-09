@@ -36,7 +36,8 @@
         { "$ref": "#/$defs/NeedBandChangedEvent" },
         { "$ref": "#/$defs/GrowthStageChangedEvent" },
         { "$ref": "#/$defs/MindRecordCommittedEvent" },
-        { "$ref": "#/$defs/EnvironmentSourceChangedEvent" }
+        { "$ref": "#/$defs/EnvironmentSourceChangedEvent" },
+        { "$ref": "#/$defs/BlocksChangedEvent" }
       ]
     },
     "WorldStartMode": {
@@ -194,6 +195,73 @@
         "variable": { "$ref": "environment.schema.json#/$defs/EnvironmentVariable" },
         "source": { "$ref": "environment.schema.json#/$defs/EnvironmentSource" },
         "freshness": { "$ref": "environment.schema.json#/$defs/Freshness" }
+      }
+    },
+    "BlockChangeCause": {
+      "title": "BlockChangeCause",
+      "type": "string",
+      "enum": ["dig", "build", "clear", "gather", "flow", "admin"]
+    },
+    "BlocksChangedEvent": {
+      "title": "BlocksChangedEvent",
+      "description": "One committed edit of blocks, water or scenery (ADR 0012). The event's seq becomes the revision of every listed chunk and of the block summary. chunks lists every chunk with a changed cell, ascending by index, with its fingerprint after the edit. water.bodies replace the bodies with those ids or add new ones; water.removed ids are dropped after.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type", "cause", "changes", "chunks", "scenery", "water"],
+      "properties": {
+        "type": { "const": "blocks_changed" },
+        "cause": { "$ref": "#/$defs/BlockChangeCause" },
+        "changes": { "type": "array", "maxItems": 4096, "items": { "$ref": "#/$defs/BlockCellChange" } },
+        "chunks": { "type": "array", "maxItems": 512, "items": { "$ref": "#/$defs/BlockChunkStamp" } },
+        "scenery": { "type": "array", "maxItems": 64, "items": { "$ref": "#/$defs/SceneryChange" } },
+        "water": { "$ref": "#/$defs/WaterChange" }
+      }
+    },
+    "BlockCellChange": {
+      "title": "BlockCellChange",
+      "description": "One cell's material before and after the edit, and its wet bit after it.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["b", "from", "to", "wet"],
+      "properties": {
+        "b": { "$ref": "common.schema.json#/$defs/BlockPos" },
+        "from": { "$ref": "world-manifest.schema.json#/$defs/BlockMaterialSlug" },
+        "to": { "$ref": "world-manifest.schema.json#/$defs/BlockMaterialSlug" },
+        "wet": { "type": "boolean" }
+      }
+    },
+    "BlockChunkStamp": {
+      "title": "BlockChunkStamp",
+      "description": "A chunk touched by the edit: its flat index (as BlockChunk.i) and its fingerprint after the edit.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["c", "fingerprint"],
+      "properties": {
+        "c": { "type": "integer", "minimum": 0, "maximum": 1048575 },
+        "fingerprint": { "type": "string", "pattern": "^[0-9a-f]{16}$" }
+      }
+    },
+    "SceneryChange": {
+      "title": "SceneryChange",
+      "description": "A scenery prop's state after the edit.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "cleared", "gathersLeft"],
+      "properties": {
+        "id": { "$ref": "common.schema.json#/$defs/SceneryId" },
+        "cleared": { "type": "boolean" },
+        "gathersLeft": { "type": "integer", "minimum": 0, "maximum": 1000 }
+      }
+    },
+    "WaterChange": {
+      "title": "WaterChange",
+      "description": "Water bodies replaced or added by the edit, and the ids of bodies it removed. Empty until water flows (plan 5).",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["bodies", "removed"],
+      "properties": {
+        "bodies": { "type": "array", "maxItems": 256, "items": { "$ref": "block-world.schema.json#/$defs/WaterBody" } },
+        "removed": { "type": "array", "maxItems": 256, "items": { "$ref": "block-world.schema.json#/$defs/WaterBodyId" } }
       }
     }
   }

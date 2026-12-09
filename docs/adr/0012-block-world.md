@@ -125,6 +125,18 @@ Uniform-cost search tries north, east, south and west, with level cost 2 and ste
 Contact height changes at the column boundary. Entity arrival uses distance to the snapped footprint rectangle, with 1 m of vertical tolerance.
 The block edge is 0.5 m and contains eight 0.0625 m art voxels. Anchors and action cells are integer `BlockPos {x,y,z}` relative to the volume origin. The anchor is the minimum occupied X/Z block after rotation; its Y is the base layer and must match the transform. Footprint width and depth count blocks before rotation. For an unanchored pivot, snap each horizontal minimum to `floor((position - origin) / blockMeters - rotatedExtent / 2 + 0.5)`. The inclusive island placement box runs from (16, 1, 16) through (495, 63, 495).
 
+### Edits
+
+Decided by plan 4 (2026-12-09). Every committed dig, build, clear or gather, and later every coalesced flow update, is one durable `blocks_changed` event: `{type, cause, changes[{b, from, to, wet}], chunks[{c, fingerprint}], scenery[{id, cleared, gathersLeft}], water{bodies, removed}}`. There is no separate `water_changed`, so one seq covers a breach.
+
+- `cause` is `dig`, `build`, `clear`, `gather`, `flow` or `admin`.
+- `changes` is a cell list. `b` is a `BlockPos`, `from` and `to` are material slugs, and `wet` is the cell's wet bit after the edit, always explicit. The contract lint forbids tuples, so `b` is never `[x, y, z]`.
+- `chunks` lists every chunk with a changed cell, ascending by its flat index `c` (as `BlockChunk.i`), with its fingerprint after the edit. It carries no revision: the event's seq becomes the revision of each listed chunk and of the block summary.
+- `scenery` gives the state after the edit of each prop the edit touched, by its persistent `scn_NNNNNN` id. A gather changes no chunk, so only the summary revision moves.
+- `water.bodies` replace the bodies with those ids or add new ones, with their fall lists; `water.removed` ids are dropped after. Both stay empty until water flows (plan 5).
+
+Static props carry persistent scenery ids, numbered in export order and never reused. The world fingerprint still covers only chunks and water; `/blocks` serves each prop's `cleared` and `gathersLeft`, and the summary revision catches scenery drift.
+
 ### Change policy
 
 Contracts are changed in place in `contracts/v1`, removals included, while the project is pre-release. Each change bumps `contracts/v1/VERSION`. Pre-release peers require an exact version match, so the bump is a label: minor when a change only adds surface (a new required field for a new feature counts), major when it removes or changes existing surface. There is no `v2/` directory and no migration of stored data. `contracts/README.md` carries the rule.
@@ -145,5 +157,4 @@ Contracts are changed in place in `contracts/v1`, removals included, while the p
 
 ## Open
 
-- How `blocks_changed` carries chunk and body updates (full chunk, run delta or cell list; whether a body update carries its fall list) is decided in plan 4. Ruled 2026-12-09: there is no separate `water_changed`. One `blocks_changed` per committed edit or coalesced flow update also carries the water body replacements and removed body IDs, so one seq covers a breach.
 - Whether pool volume becomes authoritative and checked by validators (plan 5).

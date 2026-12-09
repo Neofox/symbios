@@ -36,13 +36,13 @@
       "title": "ActionKind",
       "description": "Initial physical actions. Journal writing and memory updates are cognition proposals, not actions.",
       "type": "string",
-      "enum": ["move_to", "inspect", "gather", "eat", "drink", "rest", "sleep", "plant", "water", "craft", "place", "wait"]
+      "enum": ["move_to", "inspect", "gather", "eat", "drink", "rest", "sleep", "plant", "water", "craft", "place", "wait", "dig", "build_block", "clear"]
     },
     "ActionTargetKind": {
       "title": "ActionTargetKind",
-      "description": "A cell target is a block position at the item's base layer.",
+      "description": "A cell target is a block position (the item's base layer for place and plant; the block itself for dig and build_block). A scenery target is a SceneryId of a static prop.",
       "type": "string",
-      "enum": ["none", "entity", "entity_or_position", "entity_or_item", "cell"]
+      "enum": ["none", "entity", "entity_or_position", "entity_or_item", "cell", "scenery"]
     }
   }
 }

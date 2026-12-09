@@ -60,7 +60,7 @@ describe("follow sightline", () => {
 
   it("fades only the intersecting canopy instance at each LOD and restores it after follow ends", async () => {
     // Exported placements: position, Y and quarter turn, as BlockWorld.props carries them.
-    const placements = [[0, 5], [6, 5], [0, -5]].map(([x, z]) => ({ x: x!, z: z!, y: 0, rotation: 0, assetId: "flora.tree.round" }));
+    const placements = [[0, 5], [6, 5], [0, -5]].map(([x, z], i) => ({ id: `scn_00000${i + 1}`, x: x!, z: z!, y: 0, rotation: 0, assetId: "flora.tree.round" }));
     const props = await buildProps(placements, lib);
     const feet = new Vector3(0, 5.1, 0);
     const cam = cameraAt(new Vector3(0, 6, 14), feet);
