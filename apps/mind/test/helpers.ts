@@ -1,5 +1,6 @@
-import type { DecisionDraft, DecisionRequest } from "@symbios/contracts";
-import { DecisionDraftFixtures, DecisionRequestFixtures } from "@symbios/contracts/fixtures";
+import { writeFileSync } from "node:fs";
+import type { DecisionDraft, DecisionRequest, Needs, Observation } from "@symbios/contracts";
+import { DecisionDraftFixtures, DecisionRequestFixtures, ObservationFixtures } from "@symbios/contracts/fixtures";
 import type { ResponsesClient, ResponsesRequest, ResponsesResult } from "../src/openai/client.ts";
 
 export const NOW = 1_796_637_600_000;
@@ -15,9 +16,40 @@ export function request(name: string, patch: (r: DecisionRequest) => void = () =
 
 export function budgeted(patch: (r: DecisionRequest) => void = () => {}): DecisionRequest {
   return request("deliberation-with-budget", (r) => {
-    // The fixture grant (12k input tokens) fits the ~9.7k upper-bound estimate.
+    // The fixture grant (12k input tokens) fits the ~10.4k upper-bound estimate;
+    // "the budgeted fixture stays within its grant" guards it.
     patch(r);
   });
+}
+
+/** A fresh copy of a committed Observation fixture. */
+export function observation(name: string): Observation {
+  const base = ObservationFixtures[name];
+  if (!base) throw new Error(`no Observation fixture ${name}`);
+  return structuredClone(base) as Observation;
+}
+
+/** Needs above every rule threshold. */
+export const SATISFIED: Needs = { satiety: 0.9, hydration: 0.9, energy: 0.9, health: 1 };
+
+/** The rule-based request carrying Go's dig-and-build observation, patched. */
+export function digAndBuild(patch: (o: Observation) => void = () => {}): DecisionRequest {
+  return request("rule-based-no-budget", (r) => {
+    r.observation = observation("dig-and-build");
+    patch(r.observation);
+  });
+}
+
+/**
+ * With SYMBIOS_WRITE_FIXTURES=1, writes value over the committed valid fixture
+ * at path (relative to contracts/v1/fixtures/valid) as pretty JSON and returns
+ * true. Otherwise returns false and the caller compares against the generated
+ * fixture map.
+ */
+export function writeFixture(path: string, value: unknown): boolean {
+  if (process.env.SYMBIOS_WRITE_FIXTURES !== "1") return false;
+  writeFileSync(new URL(`../../../contracts/v1/fixtures/valid/${path}`, import.meta.url), `${JSON.stringify(value, null, 2)}\n`);
+  return true;
 }
 
 export function draft(name = Object.keys(DecisionDraftFixtures)[0]!): DecisionDraft {

@@ -1,5 +1,5 @@
 import { fromDraft } from "../src/openai/draft.ts";
-import { parse, validate } from "@symbios/contracts";
+import { DraftActionKindValues, parse, validate } from "@symbios/contracts";
 import { describe, expect, it } from "vitest";
 import { ResponsesError } from "../src/openai/client.ts";
 import { OpenAIMindProvider } from "../src/openai/provider.ts";
@@ -38,6 +38,16 @@ describe("strict output schema", () => {
     };
     walk(schema);
     expect(schema.type).toBe("object");
+  });
+});
+
+describe("instructions", () => {
+  it("INSTRUCTIONS name every draft kind", () => {
+    expect(DraftActionKindValues.filter((k) => !new RegExp(`\\b${k}\\b`).test(INSTRUCTIONS))).toEqual([]);
+  });
+
+  it("the budgeted fixture stays within its grant", () => {
+    expect(estimateInputTokens(INSTRUCTIONS, buildInput(budgeted()), strictDraftSchema())).toBeLessThanOrEqual(12_000);
   });
 });
 
