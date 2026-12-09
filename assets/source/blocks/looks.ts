@@ -1,0 +1,90 @@
+/**
+ * Block looks: the colours of every drawable block material, keyed by the slug of the world
+ * manifest's material table (ADR 0012). The block mesher (apps/web/src/scene/blocks/mesher.ts)
+ * compiles this table against the manifest's material order.
+ *
+ * The look grammar (Plan 3):
+ * - one flat colour per block top, chosen from at most two tones in broad patches;
+ * - sides and undersides in at most two tones, alternating in level bands of BAND_LAYERS block
+ *   layers anchored to block y, so strata line up across columns, chunks and regions;
+ * - grass-type top blocks carry a lip of LIP_VOXELS art voxels on their exposed sides, drawn as
+ *   face colour only (it never adds geometry, so it cannot move feet or collision);
+ * - no per-block noise; lighting detail is baked corner AO only.
+ *
+ * Tones are names of the Symbios palette (assets/source/palette.json) or "#rrggbb" literals.
+ * Ground materials keep the tones the heightfield terrain was approved with. Building materials,
+ * which the heightfield never drew, use original two-stop ramps whose light and dark ends differ
+ * in hue as well as value. Nine-grid building brushes are Plan 6.
+ */
+
+export interface BlockLookSource {
+  /** Top-face tones: a base and an optional alternate. */
+  readonly top: readonly [string] | readonly [string, string];
+  /** Side and underside tones, alternating every BAND_LAYERS layers of block y. */
+  readonly side: readonly [string] | readonly [string, string];
+  /** Grass-type tops: the lip tone on exposed sides. */
+  readonly lip?: string;
+  /** Seed of the broad top patches. The heightfield's seeds, so patches stay where they were approved. */
+  readonly patchSeed?: number;
+  /** How the two top tones alternate: broad patches (default) or block rows along z (furrows). */
+  readonly pattern?: "patches" | "rows";
+  /** The far level's top tone, when the near pattern would shimmer at a distance (furrows). */
+  readonly farTop?: string;
+  /** A building material's ramp ends, light then dark; the hue test reads these. */
+  readonly ramp?: readonly [string, string];
+}
+
+/** Block layers per side band. */
+export const BAND_LAYERS = 3;
+/** Art voxels per block edge (ADR 0012) and the lip's height in them. */
+export const VOXELS_PER_BLOCK = 8;
+export const LIP_VOXELS = 2;
+/** Top patches: noise period in blocks (about 12 m) and the threshold above which the alternate shows. */
+export const PATCH_BLOCKS = 24;
+export const PATCH_ALT = 0.6;
+/** Brightness at corner-AO level 0..3 (3 = unoccluded), the heightfield's approved curve. */
+export const AO_CURVE: readonly [number, number, number, number] = [0.6, 0.76, 0.89, 1];
+
+/** Soil under grass-type tops: the lip sits on this. */
+const SOIL: BlockLookSource["side"] = ["dirt.light", "dirt.mid"];
+const STRATA: BlockLookSource["side"] = ["stone.mid", "stone.dark"];
+
+/** Original two-stop ramps for built materials: light end, dark end (hue-shifted). */
+const RAMPS = {
+  plank: ["#a8995f", "#4f4538"], // olive tan to cool umber
+  log: ["#8a7449", "#4a3b30"], // warm bark to cool brown
+  cobble: ["#8d9196", "#5f5850"], // blue-grey to brown-grey
+  cut_stone: ["#b9b6ab", "#6f747c"], // warm ashlar to cool slate
+  brick: ["#c07a52", "#7d3f33"], // fired orange to oxblood
+  clay_tile: ["#c98d5c", "#874135"], // terracotta to rust
+  thatch: ["#d2bc72", "#7f6a4a"], // straw to weathered brown
+} as const satisfies Record<string, readonly [string, string]>;
+
+const built = (r: readonly [string, string]): BlockLookSource => ({ top: [r[0]], side: [r[0], r[1]], ramp: r });
+
+export const BLOCK_LOOKS: Readonly<Record<string, BlockLookSource>> = {
+  bedrock: { top: ["stone.deep"], side: ["stone.deep"] },
+  grass: { top: ["grass.mid", "grass.light"], side: SOIL, lip: "grass.lip", patchSeed: 40 },
+  meadow_grass: { top: ["grass.light", "grass.warm"], side: SOIL, lip: "grass.lip", patchSeed: 41 },
+  forest_floor: { top: ["forest.floor", "forest.floor_dark"], side: SOIL, lip: "grass.lip", patchSeed: 48 },
+  autumn_floor: { top: ["grass.autumn", "leaf.litter_orange"], side: SOIL, lip: "grass.lip", patchSeed: 49 },
+  glade_moss: { top: ["glade.moss", "glade.moss_dark"], side: SOIL, lip: "grass.lip", patchSeed: 54 },
+  marsh: { top: ["marsh.grass", "marsh.wet"], side: SOIL, lip: "grass.lip", patchSeed: 51 },
+  dirt: { top: ["dirt.mid", "dirt.light"], side: SOIL, patchSeed: 43 },
+  sand: { top: ["sand.mid", "sand.light"], side: ["sand.dark", "sand.mid"], patchSeed: 42 },
+  dune_sand: { top: ["dune.light", "sand.light"], side: ["sand.mid", "sand.dark"], patchSeed: 53 },
+  clay: { top: ["clay.mid", "clay.light"], side: ["clay.mid", "clay.dark"], patchSeed: 50 },
+  stone: { top: ["stone.mid", "stone.light"], side: STRATA, patchSeed: 45 },
+  rock: { top: ["rock.mid", "rock.dark"], side: ["rock.mid", "rock.dark"], patchSeed: 52 },
+  ore: { top: ["ore.iron"], side: ["ore.iron", "ore.iron_dark"] },
+  path: { top: ["path.mid"], side: SOIL },
+  tilled_soil: { top: ["soil.tilled", "soil.wet"], side: SOIL, pattern: "rows", farTop: "soil.tilled_dark" },
+  pond_bed: { top: ["soil.wet", "sand.wet"], side: STRATA, patchSeed: 47 },
+  plank: built(RAMPS.plank),
+  log: built(RAMPS.log),
+  cobble: built(RAMPS.cobble),
+  cut_stone: built(RAMPS.cut_stone),
+  brick: built(RAMPS.brick),
+  clay_tile: built(RAMPS.clay_tile),
+  thatch: built(RAMPS.thatch),
+};

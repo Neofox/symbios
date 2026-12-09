@@ -1,0 +1,902 @@
+import { readFileSync } from "node:fs";
+import { gunzipSync } from "node:zlib";
+import {
+  chunkFingerprint,
+  encodeRuns,
+  parse,
+  worldFingerprint,
+  type BlockChunk,
+  type BlockPos,
+  type BlockRules,
+  type BlockWorld,
+  type WaterBody,
+} from "@symbios/contracts";
+import { PerspectiveCamera } from "three";
+import { describe, expect, it } from "vitest";
+import islandManifest from "../../../../../worlds/island/manifest.json" with { type: "json" };
+import { AO_CURVE, BAND_LAYERS, BLOCK_LOOKS, LIP_VOXELS, VOXELS_PER_BLOCK } from "../../../../../assets/source/blocks/looks.ts";
+import { voxelMaterial } from "../render/materials.ts";
+import { BlockTerrain, SHADOW_LAYER } from "../render/terrain-lod.ts";
+import { islandPalette } from "../voxel/palette.ts";
+import {
+  BlockRegions,
+  compileLooks,
+  dirtyChunks,
+  FACE_AXIS,
+  FACE_SIGN,
+  meshChunk,
+  quadIndices,
+  REGION_CHUNKS,
+  topTone,
+  type BlockLooks,
+  type BlockMesh,
+} from "./mesher.ts";
+import { Ground } from "./ground.ts";
+import { BlockStore } from "./store.ts";
+import type { BlockPublication } from "./sync.ts";
+
+const islandRules = (): BlockRules => structuredClone(parse("WorldManifest", islandManifest).blocks);
+const LOOKS: BlockLooks = compileLooks(islandRules().materials);
+const SLUGS = islandRules().materials.map((m) => m.slug);
+const mat = (slug: string): number => {
+  const m = SLUGS.indexOf(slug);
+  if (m < 0) throw new Error(`unknown material ${slug}`);
+  return m;
+};
+const CATEGORY = islandRules().materials.map((m) => m.category);
+const isSolid = (m: number): boolean => CATEGORY[m] === "ground" || CATEGORY[m] === "building" || CATEGORY[m] === "bedrock";
+const BM = 0.5;
+
+// ---- fixtures ----
+
+type Vec = { x: number; y: number; z: number };
+
+/** A dense test world: blocks by slug, built into a verified store. */
+class Dense {
+  readonly size: Vec;
+  readonly origin: Vec;
+  readonly data: Uint16Array;
+
+  constructor(size: Vec, origin: Vec = { x: -4, y: -2, z: -4 }, data?: Uint16Array) {
+    this.size = size;
+    this.origin = origin;
+    this.data = data ?? new Uint16Array(size.x * size.y * size.z);
+  }
+
+  clone(): Dense {
+    return new Dense(this.size, this.origin, this.data.slice());
+  }
+
+  inside(x: number, y: number, z: number): boolean {
+    return x >= 0 && y >= 0 && z >= 0 && x < this.size.x && y < this.size.y && z < this.size.z;
+  }
+
+  get(x: number, y: number, z: number): number {
+    return this.data[x + this.size.x * (z + this.size.z * y)]!;
+  }
+
+  set(x: number, y: number, z: number, slug: string): this {
+    this.data[x + this.size.x * (z + this.size.z * y)] = mat(slug);
+    return this;
+  }
+
+  /** Fills the inclusive box with `slug`. */
+  box(x0: number, y0: number, z0: number, x1: number, y1: number, z1: number, slug: string): this {
+    for (let y = y0; y <= y1; y++) for (let z = z0; z <= z1; z++) for (let x = x0; x <= x1; x++) this.set(x, y, z, slug);
+    return this;
+  }
+
+  /** Solid for meshing: outside the volume is air, except below its floor. */
+  solidAt(x: number, y: number, z: number): boolean {
+    if (y < 0) return true;
+    if (!this.inside(x, y, z)) return false;
+    return isSolid(this.get(x, y, z));
+  }
+
+  rules(): BlockRules {
+    const r = islandRules();
+    r.volume = { origin: this.origin, blockMeters: BM, size: this.size, chunkSize: 16 };
+    return r;
+  }
+
+  /** One pool body per call of `water`, anchored at the smallest water cell index. */
+  store(levelMm = 0): BlockStore {
+    const s = this.size;
+    const water: WaterBody[] = [];
+    const W = mat("water");
+    for (let i = 0; i < this.data.length; i++) {
+      if (this.data[i] === W) {
+        const x = i % s.x;
+        const z = Math.floor(i / s.x) % s.z;
+        const y = Math.floor(i / (s.x * s.z));
+        water.push({ id: "wb_pond", kind: "pool", anchor: { x, y, z }, levelMm, volumeLiters: 1, falls: [] });
+        break;
+      }
+    }
+    const n = { x: s.x / 16, y: s.y / 16, z: s.z / 16 };
+    const chunks: BlockChunk[] = [];
+    const fps: string[] = [];
+    for (let cy = 0; cy < n.y; cy++)
+      for (let cz = 0; cz < n.z; cz++)
+        for (let cx = 0; cx < n.x; cx++) {
+          const values = new Uint16Array(4096);
+          for (let y = 0; y < 16; y++)
+            for (let z = 0; z < 16; z++)
+              for (let x = 0; x < 16; x++) values[x + 16 * (z + 16 * y)] = this.get(cx * 16 + x, cy * 16 + y, cz * 16 + z);
+          const fingerprint = chunkFingerprint(values, null);
+          fps.push(fingerprint);
+          if (values.every((v) => v === 0)) continue;
+          chunks.push({ i: cx + n.x * (cz + n.z * cy), revision: 0, fingerprint, data: encodeRuns(values) });
+        }
+    const rules = this.rules();
+    const world: BlockWorld = {
+      format: 1,
+      worldId: "wld_test",
+      eventCursor: 0,
+      volume: structuredClone(rules.volume),
+      materials: SLUGS,
+      chunks,
+      water,
+      props: [],
+      scatterSeed: 1,
+      fingerprint: worldFingerprint(fps, water),
+    };
+    return BlockStore.fromFull(world, rules);
+  }
+}
+
+const FACE_STEP: readonly Vec[] = [
+  { x: 1, y: 0, z: 0 },
+  { x: -1, y: 0, z: 0 },
+  { x: 0, y: 1, z: 0 },
+  { x: 0, y: -1, z: 0 },
+  { x: 0, y: 0, z: 1 },
+  { x: 0, y: 0, z: -1 },
+];
+const TOP = 2;
+const isSide = (f: number): boolean => f === 0 || f === 1 || f === 4 || f === 5;
+
+/** Every exposed face of a dense world, by `${face}|${x},${y},${z}` of its block. */
+function exposedFaces(d: Dense): Set<string> {
+  const out = new Set<string>();
+  for (let y = 0; y < d.size.y; y++)
+    for (let z = 0; z < d.size.z; z++)
+      for (let x = 0; x < d.size.x; x++) {
+        if (!isSolid(d.get(x, y, z))) continue;
+        FACE_STEP.forEach((s, f) => {
+          if (!d.solidAt(x + s.x, y + s.y, z + s.z)) out.add(`${f}|${x},${y},${z}`);
+        });
+      }
+  return out;
+}
+
+function meshAll(store: BlockStore, looks = LOOKS): { fine: BlockMesh[]; coarse: BlockMesh[] } {
+  const fine: BlockMesh[] = [];
+  const coarse: BlockMesh[] = [];
+  for (let i = 0; i < store.chunkCount; i++) {
+    const m = meshChunk(store, i, looks);
+    fine.push(m.fine);
+    coarse.push(m.coarse);
+  }
+  return { fine, coarse };
+}
+
+interface Quad {
+  readonly mesh: BlockMesh;
+  readonly q: number;
+  readonly face: number;
+  readonly tone: number;
+  /** Corners in block units relative to the volume origin. */
+  readonly corners: readonly (readonly [number, number, number])[];
+}
+
+function* quads(meshes: readonly BlockMesh[], origin: Vec): Generator<Quad> {
+  for (const mesh of meshes)
+    for (let q = 0; q < mesh.quadCount; q++) {
+      const corners: [number, number, number][] = [];
+      for (let k = 0; k < 4; k++) {
+        const p = (q * 4 + k) * 3;
+        corners.push([(mesh.positions[p]! - origin.x) / BM, (mesh.positions[p + 1]! - origin.y) / BM, (mesh.positions[p + 2]! - origin.z) / BM]);
+      }
+      yield { mesh, q, face: mesh.faces[q]!, tone: mesh.tones[q]!, corners };
+    }
+}
+
+/** For a quad: its plane coordinate and its [min, max] extents along the two in-plane axes. */
+function extent(quad: Quad): { axis: number; plane: number; a: number; b: number; lo: [number, number]; hi: [number, number] } {
+  const axis = FACE_AXIS[quad.face]!;
+  const a = (axis + 1) % 3;
+  const b = (axis + 2) % 3;
+  const plane = quad.corners[0]![axis]!;
+  const lo: [number, number] = [Infinity, Infinity];
+  const hi: [number, number] = [-Infinity, -Infinity];
+  for (const c of quad.corners) {
+    lo[0] = Math.min(lo[0], c[a]!);
+    lo[1] = Math.min(lo[1], c[b]!);
+    hi[0] = Math.max(hi[0], c[a]!);
+    hi[1] = Math.max(hi[1], c[b]!);
+  }
+  return { axis, plane, a, b, lo, hi };
+}
+
+/** The block faces a quad covers, with the area it covers on each (block units). */
+function* cells(quad: Quad): Generator<[string, number]> {
+  const e = extent(quad);
+  const block = FACE_SIGN[quad.face]! > 0 ? e.plane - 1 : e.plane;
+  for (let i = Math.floor(e.lo[0]); i < e.hi[0]; i++)
+    for (let j = Math.floor(e.lo[1]); j < e.hi[1]; j++) {
+      const w = Math.min(i + 1, e.hi[0]) - Math.max(i, e.lo[0]);
+      const h = Math.min(j + 1, e.hi[1]) - Math.max(j, e.lo[1]);
+      if (w <= 0 || h <= 0) continue;
+      const p = [0, 0, 0];
+      p[e.axis] = block;
+      p[e.a] = i;
+      p[e.b] = j;
+      yield [`${quad.face}|${p[0]},${p[1]},${p[2]}`, w * h];
+    }
+}
+
+/** Area covered per block face, keyed like exposedFaces, plus the tones painting each block face. */
+function coverage(meshes: readonly BlockMesh[], origin: Vec): { area: Map<string, number>; tones: Map<string, Set<number>> } {
+  const area = new Map<string, number>();
+  const tones = new Map<string, Set<number>>();
+  for (const quad of quads(meshes, origin))
+    for (const [key, a] of cells(quad)) {
+      area.set(key, (area.get(key) ?? 0) + a);
+      let t = tones.get(key);
+      if (!t) tones.set(key, (t = new Set()));
+      t.add(quad.tone);
+    }
+  return { area, tones };
+}
+
+/** Baked shade of a quad's vertex k: its colour over its base tone. */
+function shade(looks: BlockLooks, quad: Quad, k: number): number {
+  const v = (quad.q * 4 + k) * 3;
+  let best = 0;
+  for (let c = 1; c < 3; c++) if (looks.toneLinear[quad.tone * 3 + c]! > looks.toneLinear[quad.tone * 3 + best]!) best = c;
+  return quad.mesh.colors[v + best]! / looks.toneLinear[quad.tone * 3 + best]!;
+}
+
+const keyOf = (face: number, p: BlockPos): string => `${face}|${p.x},${p.y},${p.z}`;
+
+function hue(hex: string): number {
+  const v = Number.parseInt(hex.slice(1), 16);
+  const r = (v >> 16) & 255, g = (v >> 8) & 255, b = v & 255;
+  const max = Math.max(r, g, b), min = Math.min(r, g, b), d = max - min;
+  if (d === 0) return 0;
+  const h = max === r ? (g - b) / d : max === g ? 2 + (b - r) / d : 4 + (r - g) / d;
+  return (h * 60 + 360) % 360;
+}
+const lum = (hex: string): number => {
+  const v = Number.parseInt(hex.slice(1), 16);
+  return 0.2126 * ((v >> 16) & 255) + 0.7152 * ((v >> 8) & 255) + 0.0722 * (v & 255);
+};
+const hexOf = (tone: string): string => (tone.startsWith("#") ? tone : islandPalette.get(islandPalette.index(tone)).hex);
+
+// ---- looks ----
+
+describe("block looks", () => {
+  it("gives every drawable manifest material one look of at most two top and two side tones", () => {
+    for (const m of islandRules().materials) {
+      if (m.category === "air" || m.category === "fluid") {
+        expect(BLOCK_LOOKS[m.slug], m.slug).toBeUndefined();
+        continue;
+      }
+      const look = BLOCK_LOOKS[m.slug];
+      expect(look, m.slug).toBeDefined();
+      expect(look!.top.length, m.slug).toBeLessThanOrEqual(2);
+      expect(look!.side.length, m.slug).toBeLessThanOrEqual(2);
+    }
+  });
+
+  it("keeps every building ramp hue-shifted from its light end to its dark end", () => {
+    const building = islandRules().materials.filter((m) => m.category === "building");
+    expect(building.length).toBeGreaterThan(5);
+    for (const m of building) {
+      const ramp = BLOCK_LOOKS[m.slug]!.ramp;
+      expect(ramp, m.slug).toBeDefined();
+      const [light, dark] = ramp!.map(hexOf) as [string, string];
+      const dh = Math.abs(hue(light) - hue(dark));
+      expect(Math.min(dh, 360 - dh), m.slug).toBeGreaterThanOrEqual(8);
+      expect(lum(light), m.slug).toBeGreaterThan(lum(dark));
+    }
+  });
+
+  it("refuses a drawable material without a look and a look for a fluid", () => {
+    const r = islandRules();
+    expect(() => compileLooks([...r.materials, { slug: "granite", category: "ground", diggable: false, placeable: false, wettable: false }])).toThrow(/granite/);
+    expect(() => compileLooks(r.materials, { ...BLOCK_LOOKS, water: { top: ["#1cbfff"], side: ["#1cbfff"] } })).toThrow(/water/);
+  });
+
+  it("refuses a store whose material table differs from the looks'", () => {
+    const d = new Dense({ x: 16, y: 16, z: 16 }).box(0, 0, 0, 15, 2, 15, "stone");
+    const r = islandRules();
+    const other = compileLooks([r.materials[0]!, r.materials[2]!, r.materials[1]!, ...r.materials.slice(3)]);
+    expect(() => meshChunk(d.store(), 0, other)).toThrow(/material/);
+  });
+});
+
+// ---- geometry ----
+
+describe("block mesh geometry", () => {
+  // 48 x 32 x 48 blocks: 3 x 2 x 3 chunks. A stone floor, then shapes across chunk boundaries.
+  const d = new Dense({ x: 48, y: 32, z: 48 }).box(0, 0, 0, 47, 3, 47, "stone");
+  d.box(14, 4, 20, 17, 6, 21, "cobble"); // touching solids across the x = 16 chunk boundary
+  d.box(20, 14, 20, 21, 17, 21, "plank"); // across the y = 16 boundary, floating (an overhang underneath)
+  d.box(24, 4, 14, 25, 6, 17, "brick"); // across the z = 16 boundary
+  d.box(28, 4, 28, 40, 10, 40, "rock").box(28, 5, 33, 40, 7, 34, "air"); // a tunnel through a rock mound along x
+  d.box(0, 4, 40, 3, 8, 47, "dirt"); // against the world edge at x = 0, z >= 32
+  d.box(44, 4, 0, 47, 5, 3, "grass"); // against the world edge at x = 47, z = 0
+  d.box(8, 4, 8, 11, 4, 11, "stone").box(9, 4, 9, 10, 4, 10, "water"); // a pond in a stone rim
+  const store = d.store(2000);
+  const all = meshAll(store);
+
+  it("emits exactly the exposed faces, once each, at both levels", () => {
+    const want = exposedFaces(d);
+    for (const level of [all.fine, all.coarse]) {
+      const { area } = coverage(level, d.origin);
+      const extra = [...area.keys()].filter((k) => !want.has(k));
+      const missing = [...want].filter((k) => !area.has(k));
+      expect(extra, "faces drawn that are not exposed").toEqual([]);
+      expect(missing, "exposed faces not drawn").toEqual([]);
+      for (const [k, a] of area) expect(a, k).toBeCloseTo(1, 9);
+    }
+  });
+
+  it("has axis-aligned normals and outward winding on every triangle", () => {
+    const idx = quadIndices(1);
+    expect([...idx]).toEqual([0, 1, 2, 0, 2, 3]);
+    for (const level of [all.fine, all.coarse])
+      for (const quad of quads(level, d.origin)) {
+        const axis = FACE_AXIS[quad.face]!;
+        for (const [i0, i1, i2] of [[0, 1, 2], [0, 2, 3]] as const) {
+          const p0 = quad.corners[i0]!, p1 = quad.corners[i1]!, p2 = quad.corners[i2]!;
+          const u = [p1[0] - p0[0], p1[1] - p0[1], p1[2] - p0[2]];
+          const v = [p2[0] - p0[0], p2[1] - p0[1], p2[2] - p0[2]];
+          const n = [u[1]! * v[2]! - u[2]! * v[1]!, u[2]! * v[0]! - u[0]! * v[2]!, u[0]! * v[1]! - u[1]! * v[0]!];
+          for (let k = 0; k < 3; k++) if (k !== axis) expect(Math.abs(n[k]!)).toBe(0);
+          expect(Math.sign(n[axis]!)).toBe(FACE_SIGN[quad.face]);
+        }
+      }
+  });
+
+  it("draws no face between solids touching across x, y and z chunk boundaries", () => {
+    const { area } = coverage(all.fine, d.origin);
+    expect(area.has(keyOf(0, { x: 15, y: 5, z: 20 }))).toBe(false);
+    expect(area.has(keyOf(1, { x: 16, y: 5, z: 20 }))).toBe(false);
+    expect(area.has(keyOf(2, { x: 20, y: 15, z: 20 }))).toBe(false);
+    expect(area.has(keyOf(3, { x: 20, y: 16, z: 20 }))).toBe(false);
+    expect(area.has(keyOf(4, { x: 24, y: 5, z: 15 }))).toBe(false);
+    expect(area.has(keyOf(5, { x: 24, y: 5, z: 16 }))).toBe(false);
+    // The outer faces continue across the boundary.
+    expect(area.get(keyOf(2, { x: 15, y: 6, z: 20 }))).toBe(1);
+    expect(area.get(keyOf(2, { x: 16, y: 6, z: 20 }))).toBe(1);
+  });
+
+  it("draws a tunnel's floor, ceiling and walls and an overhang's underside", () => {
+    const { area } = coverage(all.fine, d.origin);
+    expect(area.get(keyOf(TOP, { x: 34, y: 4, z: 33 }))).toBe(1); // floor
+    expect(area.get(keyOf(3, { x: 34, y: 8, z: 34 }))).toBe(1); // ceiling
+    expect(area.get(keyOf(4, { x: 34, y: 6, z: 32 }))).toBe(1); // north wall faces +z
+    expect(area.get(keyOf(5, { x: 34, y: 6, z: 35 }))).toBe(1); // south wall faces -z
+    expect(area.get(keyOf(3, { x: 20, y: 14, z: 20 }))).toBe(1); // the floating plank's underside
+  });
+
+  it("closes the world edge at the sides and never draws the underside of the floor", () => {
+    const { area } = coverage(all.fine, d.origin);
+    expect(area.get(keyOf(1, { x: 0, y: 6, z: 40 }))).toBe(1);
+    expect(area.get(keyOf(1, { x: 0, y: 2, z: 33 }))).toBe(1);
+    expect(area.get(keyOf(0, { x: 47, y: 5, z: 0 }))).toBe(1);
+    expect(area.get(keyOf(5, { x: 47, y: 5, z: 0 }))).toBe(1);
+    for (const k of area.keys()) expect(k.startsWith("3|") && k.split("|")[1]!.split(",")[1] === "0", k).toBe(false);
+  });
+
+  it("draws banks against fluid and never draws the fluid", () => {
+    const { area } = coverage(all.fine, d.origin);
+    expect(area.get(keyOf(0, { x: 8, y: 4, z: 9 }))).toBe(1); // the rim's inner bank faces the water
+    expect(area.get(keyOf(TOP, { x: 9, y: 3, z: 9 }))).toBe(1); // the pond floor under the water
+    for (const quad of quads(all.fine, d.origin)) expect(LOOKS.tones[quad.tone]).not.toBe("water");
+  });
+
+  it("emits zero faces for a full chunk enclosed in solids, uniform or mixed", () => {
+    const e = new Dense({ x: 48, y: 48, z: 48 }).box(0, 0, 0, 47, 47, 47, "stone");
+    e.box(16, 16, 16, 31, 16, 31, "bedrock"); // the centre chunk mixes two solids
+    const s = e.store();
+    const centre = s.chunkIndex(1, 1, 1);
+    expect(s.chunk(centre).cells).toBeDefined();
+    expect(meshChunk(s, centre, LOOKS).fine.quadCount).toBe(0);
+    expect(meshChunk(s, s.chunkIndex(1, 0, 1), LOOKS).fine.quadCount).toBe(0);
+  });
+
+  it("bakes AO across a chunk corner at the fine level only", () => {
+    const e = new Dense({ x: 32, y: 32, z: 32 }).box(0, 0, 0, 31, 3, 31, "stone").set(15, 4, 15, "cobble");
+    const s = e.store();
+    const at = (meshes: BlockMesh[], looks: BlockLooks, x: number, y: number, z: number): number[] => {
+      const out: number[] = [];
+      for (const quad of quads(meshes, e.origin)) {
+        if (quad.face !== TOP) continue;
+        quad.corners.forEach((c, k) => {
+          if (c[0] === x && c[1] === y && c[2] === z) out.push(shade(looks, quad, k));
+        });
+      }
+      return out;
+    };
+    // The top face of block (16, 3, 16) sits in chunk (1, 0, 1); its corner (16, 4, 16) sees the
+    // cobble at (15, 4, 15) in chunk (0, 0, 0) diagonally.
+    const fine = meshChunk(s, s.chunkIndex(1, 0, 1), LOOKS);
+    const coarse = fine.coarse;
+    const near = at([fine.fine], LOOKS, 16, 4, 16);
+    expect(near.length).toBeGreaterThan(0);
+    for (const v of near) expect(v).toBeCloseTo(AO_CURVE[2], 6);
+    for (const v of at([fine.fine], LOOKS, 17, 4, 17)) expect(v).toBeCloseTo(1, 6);
+    for (const v of at([coarse], LOOKS, 16, 4, 16)) expect(v).toBeCloseTo(1, 6);
+  });
+
+  it("matches AO on both sides of every chunk seam", () => {
+    // Every lattice vertex on a face plane gets one shade, whichever chunk drew it.
+    const seen = new Map<string, number>();
+    for (const quad of quads(all.fine, d.origin)) {
+      const lip = LOOKS.tones[quad.tone] === "grass.lip";
+      quad.corners.forEach((c, k) => {
+        if (!c.every(Number.isInteger) || lip) return;
+        const key = `${quad.face}|${c.join(",")}`;
+        const s = shade(LOOKS, quad, k);
+        const was = seen.get(key);
+        if (was === undefined) seen.set(key, s);
+        else expect(s, key).toBeCloseTo(was, 6);
+      });
+    }
+    expect(seen.size).toBeGreaterThan(100);
+  });
+
+  it("keeps the far level cheaper with the same bounds per chunk", () => {
+    let fine = 0;
+    let coarse = 0;
+    for (let i = 0; i < store.chunkCount; i++) {
+      fine += all.fine[i]!.quadCount;
+      coarse += all.coarse[i]!.quadCount;
+      expect([...all.coarse[i]!.bounds]).toEqual([...all.fine[i]!.bounds]);
+    }
+    expect(coarse).toBeLessThan(fine);
+  });
+});
+
+// ---- look ----
+
+describe("block mesh look", () => {
+  const solidTones = (looks: BlockLooks, m: number, kind: "top" | "side"): Set<number> => {
+    const t = kind === "top" ? looks.top : looks.side;
+    const out = new Set([t[m * 2]!, t[m * 2 + 1]!]);
+    if (kind === "top" && looks.farTop[m] !== 0) out.add(looks.farTop[m]!);
+    return out;
+  };
+
+  // Two terraced cliffs, one in region 0 (x < 64) and one in region 1, a buried grass block and
+  // a one-block cut in a grass plateau. 80 x 32 x 32 blocks: 5 x 2 x 2 chunks, two regions.
+  const d = new Dense({ x: 80, y: 32, z: 32 }).box(0, 0, 0, 79, 2, 31, "stone");
+  d.box(4, 3, 4, 12, 13, 12, "stone").box(4, 14, 4, 12, 14, 12, "grass"); // cliff in region 0
+  d.box(66, 3, 4, 74, 13, 12, "stone").box(66, 14, 4, 74, 14, 12, "grass"); // cliff in region 1
+  d.box(20, 3, 20, 40, 5, 30, "dirt").box(20, 6, 20, 40, 6, 30, "grass").set(30, 6, 25, "air"); // a cut
+  d.set(50, 3, 20, "grass").set(50, 4, 20, "stone"); // a buried grass block
+  const store = d.store();
+  const all = meshAll(store);
+  const fineCov = coverage(all.fine, d.origin);
+  const coarseCov = coverage(all.coarse, d.origin);
+
+  it("paints each block face one base tone per level, from its material's tones", () => {
+    for (const [label, cov] of [["fine", fineCov], ["coarse", coarseCov]] as const)
+      for (const [key, tones] of cov.tones) {
+        const [face, at] = key.split("|") as [string, string];
+        const [x, y, z] = at.split(",").map(Number) as [number, number, number];
+        const m = d.get(x, y, z);
+        const f = Number(face);
+        const lip = LOOKS.lip[m]!;
+        const own = new Set([...tones].filter((t) => t !== lip));
+        expect(own.size, `${label} ${key}`).toBe(1);
+        const allowed = solidTones(LOOKS, m, f === TOP ? "top" : "side");
+        for (const t of own) expect(allowed.has(t), `${label} ${key} ${LOOKS.tones[t]}`).toBe(true);
+      }
+  });
+
+  it("uses at most two top tones and two side tones per material at each level, lip apart", () => {
+    for (const cov of [fineCov, coarseCov]) {
+      const top = new Map<number, Set<number>>();
+      const side = new Map<number, Set<number>>();
+      for (const [key, tones] of cov.tones) {
+        const [face, at] = key.split("|") as [string, string];
+        const [x, y, z] = at.split(",").map(Number) as [number, number, number];
+        const m = d.get(x, y, z);
+        const bucket = Number(face) === TOP ? top : side;
+        let s = bucket.get(m);
+        if (!s) bucket.set(m, (s = new Set()));
+        for (const t of tones) if (t !== LOOKS.lip[m]) s.add(t);
+      }
+      for (const [m, s] of top) expect(s.size, SLUGS[m]).toBeLessThanOrEqual(2);
+      for (const [m, s] of side) expect(s.size, SLUGS[m]).toBeLessThanOrEqual(2);
+    }
+  });
+
+  it("puts a lip on the exposed sides of grass-type top blocks only, inside the block", () => {
+    const lipTone = LOOKS.lip[mat("grass")]!;
+    expect(LOOKS.tones[lipTone]).toBe("grass.lip");
+    const lipH = LIP_VOXELS / VOXELS_PER_BLOCK;
+    // Every exposed side of a grass-type block whose top is open, and nothing else.
+    const want = new Set<string>();
+    for (const k of exposedFaces(d)) {
+      const [face, at] = k.split("|") as [string, string];
+      const [x, y, z] = at.split(",").map(Number) as [number, number, number];
+      if (isSide(Number(face)) && LOOKS.lip[d.get(x, y, z)] !== 0 && !d.solidAt(x, y + 1, z)) want.add(k);
+    }
+    expect(want.size).toBeGreaterThan(4 * 9 * 2);
+    expect(want.has(keyOf(0, { x: 50, y: 3, z: 20 }))).toBe(false); // the buried grass block
+    for (const level of [all.fine, all.coarse]) {
+      const got = new Map<string, number>();
+      for (const quad of quads(level, d.origin)) {
+        if (quad.tone !== lipTone) continue;
+        expect(isSide(quad.face)).toBe(true);
+        const e = extent(quad);
+        const yAxis = e.a === 1 ? 0 : 1;
+        const block = Math.floor(e.lo[yAxis]);
+        // The band spans the top LIP_VOXELS art voxels of one block, no more, no less.
+        expect(e.hi[yAxis]).toBe(block + 1);
+        expect(e.lo[yAxis]).toBeCloseTo(block + 1 - lipH, 9);
+        for (const [key, a] of cells(quad)) got.set(key, (got.get(key) ?? 0) + a);
+      }
+      expect([...got.keys()].sort()).toEqual([...want].sort());
+      for (const [k, a] of got) expect(a, k).toBeCloseTo(lipH, 9);
+    }
+    // The lip is decoration: the drawn faces are exactly the exposed block faces (tested above),
+    // and every vertex lies on the art-voxel lattice of its block.
+    for (const quad of quads(all.fine, d.origin)) for (const c of quad.corners) for (const v of c) expect(Number.isInteger(v * VOXELS_PER_BLOCK)).toBe(true);
+  });
+
+  it("bands stone sides every three layers by block y, level across regions and at both levels", () => {
+    const stone = mat("stone");
+    for (const cov of [fineCov, coarseCov]) {
+      const byLayer = new Map<number, Set<number>>();
+      let seenRegion0 = 0;
+      let seenRegion1 = 0;
+      for (const [key, tones] of cov.tones) {
+        const [face, at] = key.split("|") as [string, string];
+        const [x, y, z] = at.split(",").map(Number) as [number, number, number];
+        if (!isSide(Number(face)) || d.get(x, y, z) !== stone) continue;
+        if (x < 64) seenRegion0++;
+        else seenRegion1++;
+        let s = byLayer.get(y);
+        if (!s) byLayer.set(y, (s = new Set()));
+        for (const t of tones) s.add(t);
+      }
+      expect(seenRegion0).toBeGreaterThan(100);
+      expect(seenRegion1).toBeGreaterThan(100);
+      for (const [y, s] of byLayer) {
+        expect(s.size, `layer ${y}`).toBe(1);
+        expect([...s][0], `layer ${y}`).toBe(LOOKS.side[stone * 2 + (Math.floor(y / BAND_LAYERS) % 2)]);
+      }
+      // Bands change at multiples of three only.
+      for (let y = 4; y <= 13; y++) {
+        const same = [...byLayer.get(y)!][0] === [...byLayer.get(y - 1)!][0];
+        expect(same, `layer ${y}`).toBe(y % BAND_LAYERS !== 0);
+      }
+    }
+  });
+
+  it("gives the isolated cut a lipped rim and banded soil walls", () => {
+    const { tones } = fineCov;
+    // The cut at (30, 6, 25): its neighbours' sides face into it.
+    const walls = [keyOf(0, { x: 29, y: 6, z: 25 }), keyOf(1, { x: 31, y: 6, z: 25 }), keyOf(4, { x: 30, y: 6, z: 24 }), keyOf(5, { x: 30, y: 6, z: 26 })];
+    for (const k of walls) {
+      const t = tones.get(k)!;
+      expect(t.has(LOOKS.lip[mat("grass")]!), k).toBe(true);
+      expect(t.has(LOOKS.side[mat("grass") * 2 + (Math.floor(6 / BAND_LAYERS) % 2)]!), k).toBe(true);
+    }
+    expect(tones.get(keyOf(TOP, { x: 30, y: 5, z: 25 }))!.size).toBe(1); // the floor of the cut
+  });
+
+  it("keeps occupied silhouettes identical at both levels", () => {
+    expect([...coarseCov.area.keys()].sort()).toEqual([...fineCov.area.keys()].sort());
+  });
+});
+
+// ---- dirty chunks ----
+
+describe("dirty chunks", () => {
+  // 48 x 48 x 48: 3 x 3 x 3 chunks.
+  const store = new Dense({ x: 48, y: 48, z: 48 }).box(0, 0, 0, 47, 20, 47, "stone").store();
+  const ci = (x: number, y: number, z: number) => store.chunkIndex(x, y, z);
+  const sorted = (xs: number[]) => [...xs].sort((a, b) => a - b);
+  const cells = (...ps: [number, number, number][]): BlockPos[] => ps.map(([x, y, z]) => ({ x, y, z }));
+
+  it("dirties only the chunk of an interior cell", () => {
+    expect(dirtyChunks(store, { changedChunks: [ci(1, 1, 1)], changedCells: cells([24, 24, 24]) })).toEqual([ci(1, 1, 1)]);
+  });
+
+  it("adds every chunk whose halo holds the cell, diagonals included", () => {
+    expect(dirtyChunks(store, { changedChunks: [ci(1, 1, 1)], changedCells: cells([16, 24, 24]) })).toEqual(sorted([ci(0, 1, 1), ci(1, 1, 1)]));
+    expect(dirtyChunks(store, { changedChunks: [ci(0, 0, 0)], changedCells: cells([15, 4, 15]) })).toEqual(sorted([ci(0, 0, 0), ci(1, 0, 0), ci(0, 0, 1), ci(1, 0, 1)]));
+    const corner = dirtyChunks(store, { changedChunks: [ci(0, 0, 0)], changedCells: cells([15, 15, 15]) });
+    expect(corner).toEqual(sorted([0, 1].flatMap((y) => [0, 1].flatMap((z) => [0, 1].map((x) => ci(x, y, z))))));
+  });
+
+  it("stops at the volume edge", () => {
+    expect(dirtyChunks(store, { changedChunks: [ci(0, 0, 0)], changedCells: cells([0, 0, 0]) })).toEqual([ci(0, 0, 0)]);
+    expect(dirtyChunks(store, { changedChunks: [ci(2, 2, 2)], changedCells: cells([47, 47, 47]) })).toEqual([ci(2, 2, 2)]);
+  });
+
+  it("dirties the one-chunk neighbourhood of a whole-chunk replacement", () => {
+    expect(dirtyChunks(store, { changedChunks: [ci(1, 1, 1)], changedCells: undefined })).toHaveLength(27);
+    expect(dirtyChunks(store, { changedChunks: [ci(0, 0, 0)], changedCells: undefined })).toEqual(
+      sorted([0, 1].flatMap((y) => [0, 1].flatMap((z) => [0, 1].map((x) => ci(x, y, z))))),
+    );
+  });
+
+  it("lists each chunk once", () => {
+    const out = dirtyChunks(store, { changedChunks: [ci(1, 1, 1), ci(1, 1, 1)], changedCells: cells([20, 20, 20], [21, 20, 20], [20, 20, 20]) });
+    expect(out).toEqual([ci(1, 1, 1)]);
+  });
+});
+
+// ---- regions ----
+
+function publication(kind: BlockPublication["kind"], store: BlockStore, previous: BlockStore | undefined, changedCells?: BlockPos[]): BlockPublication {
+  const changedChunks = previous === undefined || kind === "baseline" ? [] : previous.changedChunks(store);
+  return { kind, store, previous, changedChunks, changedBodies: [], changedCells };
+}
+
+describe("render regions", () => {
+  // 80 x 32 x 32 blocks: 5 x 2 x 2 chunks, so two regions along x (chunks 0-3 and chunk 4).
+  const base = new Dense({ x: 80, y: 32, z: 32 }).box(0, 0, 0, 79, 3, 31, "stone");
+  const s0 = base.store();
+
+  it("groups 4 x 4 chunk columns, all layers, into one region", () => {
+    const r = new BlockRegions(LOOKS);
+    r.publish(publication("baseline", s0, undefined));
+    expect(REGION_CHUNKS).toBe(4);
+    expect(r.regionGrid).toEqual({ x: 2, z: 1 });
+    expect(r.regionOf(s0.chunkIndex(3, 1, 1))).toBe(0);
+    expect(r.regionOf(s0.chunkIndex(4, 0, 0))).toBe(1);
+  });
+
+  it("batches a baseline into regions equal to their chunks' meshes", () => {
+    const r = new BlockRegions(LOOKS);
+    r.publish(publication("baseline", s0, undefined));
+    expect(r.pending).toBe([...Array(s0.chunkCount).keys()].filter((i) => s0.isPresent(i)).length);
+    const batches = r.process(Infinity);
+    expect(r.pending).toBe(0);
+    expect(batches.map((b) => b.region).sort()).toEqual([0, 1]);
+    for (const b of batches) {
+      let want = 0;
+      for (let i = 0; i < s0.chunkCount; i++) if (r.regionOf(i) === b.region) want += meshChunk(s0, i, LOOKS).fine.quadCount;
+      expect(b.fine.quadCount).toBe(want);
+      expect(b.coarse.quadCount).toBeLessThanOrEqual(want);
+      expect([...b.coarse.bounds]).toEqual([...b.fine.bounds]);
+    }
+  });
+
+  it("swaps both regions of a corner edit together, with its face and diagonal AO", () => {
+    const r = new BlockRegions(LOOKS);
+    r.publish(publication("baseline", s0, undefined));
+    r.process(Infinity);
+    // A block placed at (63, 4, 8), the last column of region 0: it occludes the tops of
+    // region 1's first column diagonally and side-on, and its +x face looks into region 1.
+    const s1 = base.clone().set(63, 4, 8, "cobble").store();
+    r.publish(publication("edit", s1, s0, [{ x: 63, y: 4, z: 8 }]));
+    expect(r.pending).toBeGreaterThan(1);
+    const got: number[][] = [];
+    for (let k = 0; k < 20 && r.pending > 0; k++) got.push(r.process(0).map((b) => b.region));
+    const nonEmpty = got.filter((g) => g.length > 0);
+    expect(nonEmpty).toEqual([[0, 1]]);
+    expect(got[got.length - 1]).toEqual([0, 1]);
+  });
+
+  it("reflects the corner edit across the region boundary", () => {
+    const r = new BlockRegions(LOOKS);
+    r.publish(publication("baseline", s0, undefined));
+    r.process(Infinity);
+    const s1 = base.clone().set(63, 4, 8, "cobble").store();
+    r.publish(publication("edit", s1, s0, [{ x: 63, y: 4, z: 8 }]));
+    const batches = r.process(Infinity);
+    const region1 = batches.find((b) => b.region === 1)!;
+    const shades: number[] = [];
+    for (const quad of quads([region1.fine], base.origin)) {
+      if (quad.face !== TOP) continue;
+      quad.corners.forEach((c, k) => {
+        if (c[0] === 64 && c[1] === 4 && c[2] === 8) shades.push(shade(LOOKS, quad, k));
+      });
+    }
+    expect(shades.length).toBeGreaterThan(0);
+    for (const v of shades) expect(v).toBeCloseTo(AO_CURVE[2], 6);
+    const region0 = batches.find((b) => b.region === 0)!;
+    expect(coverage([region0.fine], base.origin).area.get(keyOf(0, { x: 63, y: 4, z: 8 }))).toBe(1);
+  });
+
+  it("meshes visible chunks first and coalesces repeated work", () => {
+    const r = new BlockRegions(LOOKS);
+    r.publish(publication("baseline", s0, undefined));
+    r.process(Infinity);
+    const meshed0 = r.stats.chunksMeshed;
+    const s1 = base.clone().set(20, 4, 8, "cobble").store();
+    const s2 = base.clone().set(20, 4, 8, "cobble").set(21, 4, 8, "cobble").store();
+    r.publish(publication("edit", s1, s0, [{ x: 20, y: 4, z: 8 }]));
+    r.publish(publication("edit", s2, s1, [{ x: 21, y: 4, z: 8 }]));
+    expect(r.pending).toBe(1);
+    r.process(Infinity);
+    expect(r.stats.chunksMeshed - meshed0).toBe(1);
+
+    const order: number[] = [];
+    const visible = s0.chunkIndex(4, 0, 1);
+    const q = new BlockRegions(LOOKS, { onChunk: (i) => order.push(i) });
+    q.publish(publication("baseline", s0, undefined));
+    q.process(0, (i) => (i === visible ? 0 : 1));
+    expect(order).toEqual([visible]);
+  });
+
+  it("drops obsolete work and cached meshes when the world is replaced", () => {
+    const r = new BlockRegions(LOOKS);
+    r.publish(publication("baseline", s0, undefined));
+    r.process(Infinity);
+    const s1 = base.clone().set(20, 4, 8, "cobble").store();
+    r.publish(publication("edit", s1, s0, [{ x: 20, y: 4, z: 8 }]));
+    const other = new Dense({ x: 80, y: 32, z: 32 }).box(0, 0, 0, 79, 1, 31, "sand").store();
+    r.publish(publication("baseline", other, s1));
+    expect(r.store).toBe(other);
+    expect(r.pending).toBe([...Array(other.chunkCount).keys()].filter((i) => other.isPresent(i)).length);
+    const batches = r.process(Infinity);
+    for (const b of batches) for (const quad of quads([b.fine], base.origin)) expect(LOOKS.tones[quad.tone]!.startsWith("sand")).toBe(true);
+  });
+
+  it("rebuilds everything when a publication does not follow its store", () => {
+    const r = new BlockRegions(LOOKS);
+    r.publish(publication("baseline", s0, undefined));
+    r.process(Infinity);
+    const s1 = base.clone().set(20, 4, 8, "cobble").store();
+    const s2 = base.clone().set(21, 4, 8, "cobble").store();
+    r.publish(publication("edit", s2, s1, [{ x: 21, y: 4, z: 8 }]));
+    expect(r.pending).toBe([...Array(s2.chunkCount).keys()].filter((i) => s2.isPresent(i)).length);
+  });
+});
+
+// ---- three.js regions ----
+
+describe("block terrain", () => {
+  const base = new Dense({ x: 80, y: 32, z: 32 }).box(0, 0, 0, 79, 3, 31, "stone");
+  const s0 = base.store();
+
+  it("draws each region at two levels, the far one always casting shadows", () => {
+    const t = new BlockTerrain(LOOKS, voxelMaterial({ fx: false }));
+    t.publish(publication("baseline", s0, undefined));
+    expect(t.ready).toBe(false);
+    t.process(Infinity);
+    expect(t.ready).toBe(true);
+    const meshes = t.group.children;
+    expect(meshes).toHaveLength(4);
+    const near = new PerspectiveCamera(35, 16 / 9, 0.1, 1000);
+    near.position.set(4, 10, 20);
+    near.lookAt(4, 0, 4);
+    t.update(near, 900);
+    let s = t.stats();
+    expect(s.regions).toBe(2);
+    expect(s.fine).toBeGreaterThanOrEqual(1);
+    const far = new PerspectiveCamera(35, 16 / 9, 0.1, 5000);
+    far.position.set(4, 2000, 2000);
+    far.lookAt(4, 0, 4);
+    t.update(far, 900);
+    s = t.stats();
+    expect(s.fine).toBe(0);
+    for (const m of meshes) {
+      if (!m.name.endsWith("_coarse")) {
+        expect(m.visible).toBe(false);
+        continue;
+      }
+      expect(m.castShadow).toBe(true);
+      expect(m.layers.isEnabled(SHADOW_LAYER)).toBe(true);
+      expect(m.layers.isEnabled(0)).toBe(true);
+    }
+    expect(s.meshMillis).toBeGreaterThan(0);
+    expect(s.uploadMillis).toBeGreaterThanOrEqual(0);
+    expect(s.chunksMeshed).toBeGreaterThan(0);
+  });
+
+  it("disposes superseded region buffers on a swap, a replacement and dispose", () => {
+    const t = new BlockTerrain(LOOKS, voxelMaterial({ fx: false }));
+    t.publish(publication("baseline", s0, undefined));
+    t.process(Infinity);
+    const disposed: string[] = [];
+    const watched = new WeakSet<object>();
+    const watch = () => {
+      for (const m of t.group.children) {
+        const g = (m as unknown as { geometry: { addEventListener(n: string, f: () => void): void } }).geometry;
+        if (watched.has(g)) continue;
+        watched.add(g);
+        g.addEventListener("dispose", () => disposed.push(m.name));
+      }
+    };
+    watch();
+    const s1 = base.clone().set(70, 4, 8, "cobble").store();
+    t.publish(publication("edit", s1, s0, [{ x: 70, y: 4, z: 8 }]));
+    t.process(Infinity);
+    expect(disposed.sort()).toEqual(["blocks_1_0", "blocks_1_0_coarse"]);
+    expect(t.group.children).toHaveLength(4);
+    disposed.length = 0;
+    watch();
+    const other = new Dense({ x: 80, y: 32, z: 32 }).box(0, 0, 0, 79, 1, 31, "sand").store();
+    t.publish(publication("baseline", other, s1));
+    expect(disposed).toHaveLength(4);
+    expect(t.group.children).toHaveLength(0);
+    t.process(Infinity);
+    disposed.length = 0;
+    watch();
+    t.dispose();
+    expect(disposed).toHaveLength(4);
+    expect(t.group.children).toHaveLength(0);
+  });
+});
+
+// ---- the island ----
+
+describe("island blocks", () => {
+  const raw = gunzipSync(readFileSync(new URL("../../../../../assets/runtime/world/island.blocks.json.gz", import.meta.url))).toString("utf8");
+  const store = BlockStore.fromFull(parse("BlockWorld", JSON.parse(raw)), islandRules());
+  const ground = Ground.fromStore(store, islandRules());
+  const o = store.volume.origin;
+  const topMaterial = (x: number, z: number): number | undefined => ground.exterior(o.x + (x + 0.5) * BM, o.z + (z + 0.5) * BM)?.material;
+
+  it("meshes the island in regions under budget with the same silhouette at both levels", () => {
+    const r = new BlockRegions(LOOKS);
+    r.publish(publication("baseline", store, undefined));
+    const t0 = performance.now();
+    const batches = r.process(Infinity);
+    const total = performance.now() - t0;
+    let fine = 0;
+    let coarse = 0;
+    const area = [new Float64Array(6), new Float64Array(6)];
+    for (const b of batches) {
+      fine += b.fine.quadCount * 2;
+      coarse += b.coarse.quadCount * 2;
+      expect([...b.coarse.bounds], `region ${b.region}`).toEqual([...b.fine.bounds]);
+      [b.fine, b.coarse].forEach((m, level) => {
+        for (const quad of quads([m], store.volume.origin)) {
+          const e = extent(quad);
+          area[level]![quad.face] = area[level]![quad.face]! + (e.hi[0] - e.lo[0]) * (e.hi[1] - e.lo[1]);
+        }
+      });
+    }
+    for (let f = 0; f < 6; f++) expect(area[1]![f], `face ${f}`).toBeCloseTo(area[0]![f]!, 6);
+    expect(batches.length).toBe(64);
+    expect(fine).toBeLessThan(400_000);
+    expect(coarse * 2).toBeLessThan(fine);
+    if (process.env.SYMBIOS_MEASURE) {
+      const s = r.stats;
+      console.info(
+        `island: ${s.chunksMeshed} chunks in ${s.meshMillis.toFixed(1)} ms (max ${s.maxChunkMillis.toFixed(2)} ms/chunk), ` +
+          `batch ${s.batchMillis.toFixed(1)} ms, process ${total.toFixed(1)} ms, triangles fine ${fine} coarse ${coarse}`,
+      );
+    }
+  });
+
+  it("keeps grass tops calm: two tones in broad patches, as the heightfield had them", () => {
+    for (const slug of ["grass", "meadow_grass", "forest_floor"]) {
+      const m = mat(slug);
+      let pairs = 0;
+      let changes = 0;
+      let alt = 0;
+      let blocks = 0;
+      const base = LOOKS.top[m * 2]!;
+      const s = store.volume.size;
+      for (let z = 0; z < s.z; z++)
+        for (let x = 0; x < s.x - 1; x++) {
+          if (topMaterial(x, z) !== m) continue;
+          blocks++;
+          const tone = topTone(LOOKS, m, x, z, false);
+          if (tone !== base) alt++;
+          if (topMaterial(x + 1, z) !== m) continue;
+          pairs++;
+          if (topTone(LOOKS, m, x + 1, z, false) !== tone) changes++;
+        }
+      expect(blocks, slug).toBeGreaterThan(1000);
+      expect(changes / pairs, slug).toBeLessThanOrEqual(0.06);
+      expect(alt / blocks, slug).toBeGreaterThan(0.1);
+      expect(alt / blocks, slug).toBeLessThan(0.5);
+    }
+  });
+});
