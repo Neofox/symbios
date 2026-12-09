@@ -1,13 +1,20 @@
 import { describe, expect, it } from "vitest";
+import { compileLooks } from "../blocks/mesher.ts";
+import { islandRules } from "../fixtures/island-export.ts";
+import { voxelMaterial } from "./materials.ts";
 import { Readiness, type ProgressiveTerrain } from "./readiness.ts";
+import { BlockTerrain } from "./terrain-lod.ts";
 
-/** A terrain with `pending` chunks to mesh, one per process call. */
+/** A published terrain with `pending` chunks to mesh, one per process call. */
 function terrain(pending = 0): ProgressiveTerrain & { pending: number; budgets: number[] } {
   return {
     pending,
     budgets: [],
     get ready() {
       return this.pending === 0;
+    },
+    get busy() {
+      return this.pending > 0;
     },
     process(budget: number) {
       this.budgets.push(budget);
@@ -76,5 +83,17 @@ describe("Readiness", () => {
     t.pending = 1; // an edit
     r.terrainFrame(t, true, BUDGETS);
     expect(t.budgets).toEqual([12, 12, 4]);
+  });
+
+  it("while no block world is published, does no terrain work, records no measure and keeps the shadow map", () => {
+    performance.clearMeasures("symbios:terrain mesh");
+    const r = new Readiness();
+    r.begin();
+    const t = new BlockTerrain(compileLooks(islandRules().materials), voxelMaterial({ fx: false }));
+    let processed = 0;
+    for (let frame = 0; frame < 100; frame++) if (r.terrainFrame(t, false, BUDGETS)) processed++;
+    expect(processed).toBe(0); // the scene invalidates the shadow map only for processed frames
+    expect(performance.getEntriesByName("symbios:terrain mesh")).toHaveLength(0);
+    expect(r.drawn).toBe(false);
   });
 });

@@ -148,6 +148,11 @@ export class BlockTerrain {
     return this.#regions.store !== undefined && this.#regions.pending === 0 && this.#staged === undefined;
   }
 
+  /** True while a published store has chunks to mesh or a staged replacement to swap in: `process` has work. */
+  get busy(): boolean {
+    return this.#regions.store !== undefined && (this.#regions.pending > 0 || this.#staged !== undefined);
+  }
+
   /** Takes a verified publication of the block sync. */
   publish(pub: BlockPublication): void {
     if (this.#regions.publish(pub) !== "replace") return;

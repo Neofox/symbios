@@ -2,7 +2,10 @@ import { timed } from "../timing.ts";
 
 /** The terrain as readiness sees it: BlockTerrain meshes its pending chunks a budget at a time. */
 export interface ProgressiveTerrain {
+  /** A store is published and every chunk of it is drawn. */
   readonly ready: boolean;
+  /** A store is published and chunks are pending or a replacement is staged. */
+  readonly busy: boolean;
   process(budgetMillis: number): boolean;
 }
 
@@ -35,11 +38,13 @@ export class Readiness {
 
   /**
    * One frame of terrain work: meshes for the build budget until the generation's terrain is
-   * drawn, then for the edit budget. Returns whether the terrain was processed.
+   * drawn, then for the edit budget. Returns whether the terrain was processed. With no store
+   * published, or nothing pending, it does nothing: no measure, and no shadow refresh for the
+   * caller.
    */
   terrainFrame(terrain: ProgressiveTerrain | undefined, hasGround: boolean, budgets: { readonly build: number; readonly edit: number }): boolean {
     let processed = false;
-    if (terrain !== undefined && !terrain.ready) {
+    if (terrain?.busy === true) {
       const budget = this.#terrainDrawn === this.#generation ? budgets.edit : budgets.build;
       timed("terrain mesh", () => terrain.process(budget));
       processed = true;
