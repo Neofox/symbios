@@ -677,11 +677,11 @@ describe("render regions", () => {
     const r = new BlockRegions(LOOKS);
     r.publish(publication("baseline", s0, undefined));
     r.process(Infinity);
-    // A block placed at (63, 4, 8), the last column of region 0: it occludes the tops of
-    // region 1's first column diagonally and side-on, and its +x face looks into region 1.
-    const s1 = base.clone().set(63, 4, 8, "cobble").store();
-    r.publish(publication("edit", s1, s0, [{ x: 63, y: 4, z: 8 }]));
-    expect(r.pending).toBeGreaterThan(1);
+    // A block placed at (63, 4, 15): the corner of chunk (3, 0, 0), the last chunk of region 0.
+    // Its halo reaches chunks (4, 0, 0) and (3, 0, 1) and, diagonally, (4, 0, 1) in region 1.
+    const s1 = base.clone().set(63, 4, 15, "cobble").store();
+    r.publish(publication("edit", s1, s0, [{ x: 63, y: 4, z: 15 }]));
+    expect(r.pending).toBe(4);
     const got: number[][] = [];
     for (let k = 0; k < 20 && r.pending > 0; k++) got.push(r.process(0).map((b) => b.region));
     const nonEmpty = got.filter((g) => g.length > 0);
@@ -693,21 +693,35 @@ describe("render regions", () => {
     const r = new BlockRegions(LOOKS);
     r.publish(publication("baseline", s0, undefined));
     r.process(Infinity);
-    const s1 = base.clone().set(63, 4, 8, "cobble").store();
-    r.publish(publication("edit", s1, s0, [{ x: 63, y: 4, z: 8 }]));
+    const s1 = base.clone().set(63, 4, 15, "cobble").store();
+    r.publish(publication("edit", s1, s0, [{ x: 63, y: 4, z: 15 }]));
     const batches = r.process(Infinity);
     const region1 = batches.find((b) => b.region === 1)!;
+    // The top of block (64, 3, 16) lies in chunk (4, 0, 1), diagonal to the edit across both a
+    // chunk corner and the region boundary; its corner (64, 4, 16) sees the cobble diagonally.
     const shades: number[] = [];
     for (const quad of quads([region1.fine], base.origin)) {
       if (quad.face !== TOP) continue;
+      const e = extent(quad);
+      // Quads holding block (64, 3, 16)'s top: x in [lo, hi) along FACE_U/V of +y (z, x).
+      if (!(e.lo[0] <= 16 && 16 < e.hi[0] && e.lo[1] <= 64 && 64 < e.hi[1])) continue;
       quad.corners.forEach((c, k) => {
-        if (c[0] === 64 && c[1] === 4 && c[2] === 8) shades.push(shade(LOOKS, quad, k));
+        if (c[0] === 64 && c[1] === 4 && c[2] === 16) shades.push(shade(LOOKS, quad, k));
       });
     }
-    expect(shades.length).toBeGreaterThan(0);
-    for (const v of shades) expect(v).toBeCloseTo(AO_CURVE[2], 6);
+    expect(shades).toHaveLength(1);
+    expect(shades[0]).toBeCloseTo(AO_CURVE[2], 6);
+    // Before the edit the same corner was unoccluded.
+    const before = new BlockRegions(LOOKS);
+    before.publish(publication("baseline", s0, undefined));
+    const unlit = before.process(Infinity).find((b) => b.region === 1)!;
+    for (const quad of quads([unlit.fine], base.origin))
+      quad.corners.forEach((c, k) => {
+        if (quad.face === TOP && c[0] === 64 && c[1] === 4 && c[2] === 16) expect(shade(LOOKS, quad, k)).toBeCloseTo(1, 6);
+      });
+    // The new block's +x face looks into region 1 but belongs to region 0.
     const region0 = batches.find((b) => b.region === 0)!;
-    expect(coverage([region0.fine], base.origin).area.get(keyOf(0, { x: 63, y: 4, z: 8 }))).toBe(1);
+    expect(coverage([region0.fine], base.origin).area.get(keyOf(0, { x: 63, y: 4, z: 15 }))).toBe(1);
   });
 
   it("meshes visible chunks first and coalesces repeated work", () => {
