@@ -123,9 +123,11 @@ interface Tracked {
 }
 
 /**
- * Tracks the creature's visual pose for `ms`. Each step is measured around the scene's own
- * interp.update call, with the frame dt the scene passed it, and checked against the
- * interpolator's speed cap.
+ * Tracks the creature's visual pose for `ms`. Each step runs from the pose after the previous
+ * interp.update call to the pose after this one, so a pose written between calls (a visual
+ * deleted and recreated, a snapshot) counts too. It is checked against the interpolator's speed
+ * cap at the frame dt the scene passed this call. `during: "nudge"` moves the visual 0.5 m
+ * between two calls, a teleport the check must report.
  */
 async function track(page: Page, ms: number, during?: string): Promise<Tracked> {
   return page.evaluate(
@@ -145,12 +147,15 @@ async function track(page: Page, ms: number, during?: string): Promise<Tracked> 
       const interp = s.scene.interp;
       const o = interp.opts;
       const update = interp.update;
+      // The pose after the previous call; kept while the visual is missing, so a reappearance is a step.
+      let last: { x: number; y: number; z: number } | undefined;
       interp.update = (wallMillis: number, dtMillis: number) => {
-        const before = interp.visuals.get(id);
-        const p = before && { x: before.x, y: before.y, z: before.z };
         update.call(interp, wallMillis, dtMillis);
         const v = interp.visuals.get(id);
-        if (!p || !v) return;
+        if (!v) return;
+        const p = last;
+        last = { x: v.x, y: v.y, z: v.z };
+        if (!p) return;
         // As PoseInterpolator.update: the step is 3D, the dt clamped to [0, 250] ms.
         const step = Math.hypot(v.x - p.x, v.y - p.y, v.z - p.z);
         const dtMs = Math.max(0, Math.min(dtMillis, 250));
@@ -168,6 +173,11 @@ async function track(page: Page, ms: number, during?: string): Promise<Tracked> 
           maxStepCap = cap;
         }
       };
+      if (during === "nudge")
+        setTimeout(() => {
+          const v = interp.visuals.get(id);
+          if (v) v.x += 0.5;
+        }, ms / 2);
       if (during === "drop") {
         // Only a replay has a socket to drop.
         const t = s.transport;
@@ -239,6 +249,7 @@ for (const s of selected) {
 
 // ---- stream checks in the real browser loop
 const checks = report.checks as Record<string, unknown>;
+let trackerBlind = false;
 if (runChecks) for (const stream of ["revision-gap", "epoch-change", "island-walk"]) {
   // Short fixtures reach their resync while the island is still meshed: track from the first frame.
   await visit(`stream=${stream}&view=creature&dpr=1`);
@@ -256,6 +267,10 @@ if (runChecks) {
   const drop = await track(page, 9000, "drop");
   checks["day-drop-reconnect"] = drop;
   console.log(`day-drop-reconnect: ${JSON.stringify(drop)}`);
+  // The step check itself: a 0.5 m jump between frames must be reported.
+  const nudge = await track(page, 3000, "nudge");
+  console.log(`tracker self-test (0.5 m nudge): ${nudge.stepViolations.length} violations reported`);
+  if (nudge.stepViolations.length === 0) trackerBlind = true;
 }
 
 const liveFailures: string[] = [];
@@ -364,6 +379,7 @@ for (const v of violations) console.error(`request violation: ${v}`);
 const stepViolations = Object.entries(checks).flatMap(([k, c]) => ((c as Partial<Tracked>).stepViolations ?? []).map((v) => `${k}: ${v}`));
 report.stepViolations = stepViolations;
 for (const v of stepViolations) console.error(`pose step violation: ${v}`);
+if (trackerBlind) console.error("tracker self-test: a 0.5 m nudge was not reported");
 
 report.errors = errors;
 report.renderer = await page.evaluate(() => window.symbios!.scene.metrics.snapshot(window.symbios!.scene.renderer).renderer);
@@ -371,4 +387,4 @@ writeFileSync(join(out, "report.json"), `${JSON.stringify(report, null, 2)}\n`);
 console.log(`wrote ${out}/report.json; ${errors.length} page errors; ${requests.length} requests, ${violations.length} violations`);
 await browser.close();
 for (const f of liveFailures) console.error(f);
-if (violations.length > 0 || stepViolations.length > 0 || liveFailures.length > 0) process.exit(1);
+if (violations.length > 0 || stepViolations.length > 0 || liveFailures.length > 0 || trackerBlind) process.exit(1);
