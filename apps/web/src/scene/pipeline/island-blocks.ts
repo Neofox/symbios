@@ -18,8 +18,7 @@ import {
   type WaterBody,
   type WaterFall,
 } from "@symbios/contracts";
-import manifest from "../../../../../worlds/island/manifest.json" with { type: "json" };
-import { RAMP_DELTA, SURFACES, type Surface, type TerrainData } from "../terrain/terrain-data.ts";
+import { RAMP_DELTA, SURFACES, type Surface, type TerrainData } from "./island-authoring.ts";
 
 /** The block material of each terrain surface; the column's top block. */
 export const SURFACE_MATERIAL: Record<Surface, string> = {
@@ -99,8 +98,8 @@ interface Group {
   cells: number;
 }
 
-/** Converts the island terrain to its starting block world, at event cursor 0 and revision 0. */
-export function convertIsland(t: TerrainData, rules: BlockRules): BlockWorld {
+/** Converts the island heightfield to its starting block world of the given world, at event cursor 0 and revision 0. */
+export function convertIsland(t: TerrainData, rules: BlockRules, worldId: string): BlockWorld {
   const v = rules.volume;
   const X = v.size.x, Y = v.size.y, Z = v.size.z;
   const bm = v.blockMeters;
@@ -457,7 +456,7 @@ export function convertIsland(t: TerrainData, rules: BlockRules): BlockWorld {
 
   return {
     format: 1,
-    worldId: manifest.worldId,
+    worldId,
     eventCursor: 0,
     volume: {
       origin: { x: v.origin.x, y: v.origin.y, z: v.origin.z },

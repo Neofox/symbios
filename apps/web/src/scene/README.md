@@ -48,9 +48,8 @@ The HUD's "drop connection" button simulates a socket drop. Pressing it again re
 | `stream/interpolation.ts` | Sim-time playback 150 ms behind the newest sample. No extrapolation. Speed-capped catch-up (max(2.2 m/s, 2× server speed), snap beyond 10 m). Holds while frozen |
 | `stream/replay.ts` | Stand-in for the 1D socket: schedules recorded messages on sim time, answers resync and backfill, simulates drops and reconnects |
 | `fixtures/day-stream.ts` | Synthetic compressed day (600 s) on the shared terrain: sleep, wake, water, gather, eat, drink, inspect, rest, plant, sleep. Every message validates |
-| `terrain/` | `TerrainData` (heights in 0.5 m steps, surfaces, ponds with levels, ramps, bridges, props) and the greedy heightfield mesher (half-metre colour blocks for turf and paths, quarter-metre furrows and layered cliff faces) |
 | `voxel/` | Grid DSL, AO greedy mesher, deterministic quantized GLB writer, asset source types |
-| `pipeline/` | `build-assets.ts`: `assets/source/**/*.asset.ts` → GLB + `AssetManifest` (validated), terrain JSON. `--only terrain` or `--only id,id` rebuilds a part |
+| `pipeline/` | `build-assets.ts`: `assets/source/**/*.asset.ts` → GLB + `AssetManifest` (validated), and the island block world converted from the offline heightfield authoring (`island-authoring.ts`, `island-blocks.ts`). `--only world` or `--only id,id` rebuilds a part |
 | `render/island-scene.ts` | Renderer, lights (sun with full-strength shadows, hemisphere), fog, adaptive DPR, frame loop |
 | `render/terrain-lod.ts` | 32 m terrain chunks retain contact shading up close. Distant chunks simplify wall bands and worked ground. The coarse mesh casts the shadows |
 | `render/entities.ts` | Entity → visual registry: placement (construction anchors are authoritative), growth and fill variants, cutaway, light hints, held items, scatter hidden under footprints |
@@ -76,7 +75,7 @@ The HUD's "drop connection" button simulates a socket drop. Pressing it again re
 
 The look pass (December 2026, `assets/captures/look-pass/`) calmed the ground and brought light and shade to the voxel-look study's numbers.
 
-- **Ground.** Every surface has two tones (`TONES` in `terrain/terrain-mesher.ts`). Each 0.5 m block takes one of them from broad soft patches about 12 m across (`PATCH_BLOCKS = 24` blocks), with no per-block noise. Paths are one tone with a darker outer edge, tilled rows alternate soil and wet soil, and the walls under grass, dirt and paths run in level 0.5 m courses: earth down to 1.5 m, stone below that.
+- **Ground.** Every surface has two tones (block colours in `blocks/`). Each 0.5 m block takes one of them from broad soft patches about 12 m across (`PATCH_BLOCKS = 24` blocks), with no per-block noise. Paths are one tone with a darker outer edge, tilled rows alternate soil and wet soil, and the walls under grass, dirt and paths run in level 0.5 m courses: earth down to 1.5 m, stone below that.
 - **Light.** The light model is the study viewer's: a sun with full-strength shadows, plus a hemisphere and an ambient sky light and no fill light. The noon values (`render/daylight.ts`) are sun `#ffe8c4` at 2.35, hemisphere `#bfd8f2` / `#6b5a3f` at 0.55 and ambient `#9fc4ea` at 0.33. Water and waterfalls take the same ambient in their own shaders.
 - **Contrast targets.** At noon, a shadowed top face reads 0.25–0.31 of a sunlit one and a side turned from the sun 0.18–0.23 (`shadeRatios`, linear luminance; measured 0.282 and 0.202). `render/daylight.test.ts` pins both.
 - **Sun shadow box.** One 4096 map covers everything the camera sees (`render/sun-shadow.ts`). It is fitted to the view frustum, the island and the visible height range, and snapped to whole texels and quarter-octave sizes. It is refitted only when the map refreshes. In close-ups the box is at most 72 m across (36 m half-size), twice the old fixed box. Long views spread the same map over up to 400 m, so their shadows are softer until cascaded shadows arrive with the block renderer (block world design §10).
@@ -86,7 +85,7 @@ The look pass (December 2026, `assets/captures/look-pass/`) calmed the ground an
 | Command | What it checks |
 | - | - |
 | `pnpm --filter @symbios/web exec vitest run src/scene` | Fixture cursors and decisions, no teleport (per-frame step ≤ catch-up cap), revision-gap and epoch-change hold then blend, drop and resume, day stream validity, poses on terrain, reconnect with skipped messages in ≤ 1 resync, mesher and GLB round trip, terrain pins |
-| `pnpm --filter @symbios/web assets:check` | Runtime GLBs, manifest and terrain JSON match the sources byte for byte |
+| `pnpm --filter @symbios/web assets:check` | Runtime GLBs, manifest and the block world match the sources byte for byte |
 | `pnpm --filter @symbios/web capture` (dev server running) | Screenshots to `assets/captures/0b-review/`, frame metrics, the same stream checks in a real browser loop, and every requested URL checked (no `terrain/`, no `/v1` in a replay, no recorded export when live). `--live` also checks the live page (runtime running) |
 | `pnpm --filter @symbios/web fixtures:check` | The day stream validates, names the export's block fingerprint, and stands every pose on block support |
 | `node src/scene/tools/terrain-map.ts [--step 4]` | ASCII map of the block export's exterior tops, materials and water |

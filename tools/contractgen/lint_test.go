@@ -93,7 +93,7 @@ func TestDiskSchemaResolvesRelativeRefsOnlyInItsOwnNamespace(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	const diskURI = "https://symbios.invalid/contracts/terrain/v3/"
+	const diskURI = "https://symbios.invalid/contracts/synthetic-disk/v1/"
 	path := filepath.Join(disk, "thing.schema.json")
 	doc := strings.Replace(lintDoc(`"slug": {"$ref":"common.schema.json#/$defs/Slug"}`, ""), baseURI, diskURI, 1)
 	if err := os.WriteFile(path, []byte(doc), 0644); err != nil {

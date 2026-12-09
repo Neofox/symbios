@@ -5,7 +5,7 @@ Every Symbios asset is original. Assets are authored as small TypeScript program
 ```sh
 pnpm --filter @symbios/web assets          # build (prints voxels, triangles and bytes per asset)
 pnpm --filter @symbios/web assets:check    # fail if assets/runtime differs from what the sources produce
-pnpm --dir apps/web run assets -- --only terrain            # rebuild only the terrain JSON
+pnpm --dir apps/web run assets -- --only world              # rebuild only the island block world
 pnpm --dir apps/web run assets -- --only prop.a,prop.b      # rebuild only these assets, merged into the manifest
 pnpm --dir apps/web run preview-asset prop.a [prop.b] [--lod all] [--time 0.95]   # screenshot sources, no build
 ```
@@ -91,7 +91,7 @@ Totals: 56 assets, 141,558 triangles at full detail and 10.7 MB of GLB including
 
 ## Terrain
 
-`source/terrain/island.terrain.ts` builds `TerrainData` for a 256 × 256 m island: heights in 0.5 m steps, surfaces, ponds (the home pond, the upland lake and five river pools, each with its level), stair ramps, footbridges, authored props, landmarks and the forests. It is written to `runtime/terrain/island.json`, and the client meshes it at startup (two colour levels per 32 m chunk). The exporter and viewer validate the installed file against the [v3 disk contract](../contracts/terrain/v3/terrain-data.schema.json), the world grid and the asset catalog. The old 64 × 64 fixture island is the pinned core: `apps/web/src/scene/terrain/terrain.test.ts` checks entity heights, the cabin plot, the day-walk poses and the stair routes cell for cell.
+`source/terrain/island.terrain.ts` builds `TerrainData` for a 256 × 256 m island: heights in 0.5 m steps, surfaces, ponds (the home pond, the upland lake and five river pools, each with its level), stair ramps, footbridges, authored props, landmarks and the forests. It is an offline, pipeline-private heightfield input: `apps/web/src/scene/pipeline/island-blocks.ts` converts it to `runtime/world/island.blocks.json.gz`, and nothing else reads it (the terrain v3 contract and `runtime/terrain/island.json` are retired). The exporter validates it against the world grid and the asset catalog. The old 64 × 64 fixture island is the pinned core: `apps/web/src/scene/pipeline/island-blocks.test.ts` checks entity heights, the cabin plot, the day-walk poses and the stair routes cell for cell.
 
 Around it: the Spine (a terraced range across the north, summits to 23 m), the lake shelf with its islet, a river from the spring through the lake and over a waterfall to an estuary, pine highlands with the mushroom glade, the autumn birch wood, open fields, the orchard and the wildflower meadow, the stone-circle hill, the south-east headland with sea cliffs, dunes, a marsh and a lagoon. The authoring data gives each named site a centre and radius in metres. The forests, landmarks and navigation conformance tests use these same discs. [Island site coordinates](source/terrain/island-sites.json)
 
@@ -99,7 +99,7 @@ Rules the build enforces (it throws, so a bad edit cannot ship):
 
 - **Water is held or falls** (`validateTerrain`): a pond's bed is under its level; every neighbour is water, a bank at least as high, or the sea below it. Pools at different levels meet at waterfalls, which the renderer derives.
 - **Landmarks stand on level ground:** every cell of a multi-cell footprint is dry, at one height, not a stair and not a path. Pads (`PADS`) level the ground first where a landmark needs it (the watchtower, the cave mouth); the quarry is a terraced cut.
-- **Everything is reachable:** a flood fill from home (equal height, or one step over a ramp, or along a bridge deck) reaches every site except the lake islet, on purpose (`terrain.test.ts`, "reachability"). Trails carve stairs so each cell differs from the last by at most one step.
+- **Everything is reachable:** a flood fill from home (equal height, or one step over a ramp, or along a bridge deck) reaches every site except the lake islet, on purpose (a reachability test that retired with the heightfield mesher). Trails carve stairs so each cell differs from the last by at most one step.
 
 ## Captures
 

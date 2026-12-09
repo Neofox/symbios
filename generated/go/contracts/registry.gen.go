@@ -40,7 +40,6 @@ var schemaFiles = []struct{ name, uri string }{
 	{"world-event.schema.json", "https://symbios.invalid/contracts/v1/world-event.schema.json"},
 	{"world-manifest.schema.json", "https://symbios.invalid/contracts/v1/world-manifest.schema.json"},
 	{"world-snapshot.schema.json", "https://symbios.invalid/contracts/v1/world-snapshot.schema.json"},
-	{"terrain-data.schema.json", "https://symbios.invalid/contracts/terrain/v3/terrain-data.schema.json"},
 }
 
 // schemaLocations maps contract names to absolute schema locations.
@@ -262,14 +261,6 @@ var schemaLocations = map[string]string{
 	"CognitionState":                "https://symbios.invalid/contracts/v1/world-snapshot.schema.json#/$defs/CognitionState",
 	"TelemetryState":                "https://symbios.invalid/contracts/v1/world-snapshot.schema.json#/$defs/TelemetryState",
 	"RuntimeStatus":                 "https://symbios.invalid/contracts/v1/world-snapshot.schema.json#/$defs/RuntimeStatus",
-	"TerrainData":                   "https://symbios.invalid/contracts/terrain/v3/terrain-data.schema.json",
-	"TerrainPoint":                  "https://symbios.invalid/contracts/terrain/v3/terrain-data.schema.json#/$defs/TerrainPoint",
-	"TerrainWorldGrid":              "https://symbios.invalid/contracts/terrain/v3/terrain-data.schema.json#/$defs/TerrainWorldGrid",
-	"TerrainDir":                    "https://symbios.invalid/contracts/terrain/v3/terrain-data.schema.json#/$defs/TerrainDir",
-	"TerrainPond":                   "https://symbios.invalid/contracts/terrain/v3/terrain-data.schema.json#/$defs/TerrainPond",
-	"TerrainRamp":                   "https://symbios.invalid/contracts/terrain/v3/terrain-data.schema.json#/$defs/TerrainRamp",
-	"TerrainBridge":                 "https://symbios.invalid/contracts/terrain/v3/terrain-data.schema.json#/$defs/TerrainBridge",
-	"TerrainProp":                   "https://symbios.invalid/contracts/terrain/v3/terrain-data.schema.json#/$defs/TerrainProp",
 }
 
 // factories create a zero value of each named object or union contract.
@@ -405,11 +396,4 @@ var factories = map[string]func() Contract{
 	"Recipe":                        func() Contract { return new(Recipe) },
 	"WorldSnapshot":                 func() Contract { return new(WorldSnapshot) },
 	"RuntimeStatus":                 func() Contract { return new(RuntimeStatus) },
-	"TerrainData":                   func() Contract { return new(TerrainData) },
-	"TerrainPoint":                  func() Contract { return new(TerrainPoint) },
-	"TerrainWorldGrid":              func() Contract { return new(TerrainWorldGrid) },
-	"TerrainPond":                   func() Contract { return new(TerrainPond) },
-	"TerrainRamp":                   func() Contract { return new(TerrainRamp) },
-	"TerrainBridge":                 func() Contract { return new(TerrainBridge) },
-	"TerrainProp":                   func() Contract { return new(TerrainProp) },
 }

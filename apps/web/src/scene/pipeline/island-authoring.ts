@@ -1,6 +1,68 @@
-import { parse, type AssetManifest, type TerrainData, type TerrainDir as RampDir, type TerrainPoint, type WorldManifest } from "@symbios/contracts";
+import type { AssetManifest, WorldManifest } from "@symbios/contracts";
 
-export type { TerrainData, TerrainDir as RampDir, TerrainProp as PropPlacement } from "@symbios/contracts";
+// The island's offline authoring input (ADR 0012, Consequences). A heightfield that
+// assets/source/terrain/island.terrain.ts builds and pipeline/island-blocks.ts converts to the
+// block world. Private to the asset pipeline: no runtime, viewer or contract reads it, and it is
+// never exported as a file. Plan 6 reworks the island authoring.
+
+export type RampDir = "n" | "s" | "e" | "w";
+
+export interface TerrainPoint {
+  x: number;
+  y: number;
+  z: number;
+}
+
+export interface TerrainPond {
+  id: string;
+  levelMeters: number;
+  cells: number[];
+}
+
+/** The low cell with stairs rising one height step towards dir. */
+export interface TerrainRamp {
+  x: number;
+  z: number;
+  dir: RampDir;
+}
+
+/** A straight span beginning at the first deck cell. Deck height is measured in height steps. */
+export interface TerrainBridge {
+  x: number;
+  z: number;
+  dir: RampDir;
+  length: number;
+  deck: number;
+}
+
+/** An authored asset pivot in world metres with a quarter-turn rotation. An omitted y places the asset on the ground. */
+export interface PropPlacement {
+  assetId: string;
+  x: number;
+  y?: number;
+  z: number;
+  rotation: number;
+}
+
+/** Heights and surfaces use row-major cell indices; surfaces index SURFACES. */
+export interface TerrainData {
+  terrainId: string;
+  version: number;
+  origin: TerrainPoint;
+  worldGrid: { origin: TerrainPoint; gridWidth: number; gridDepth: number };
+  cellSizeMeters: number;
+  heightStepMeters: number;
+  gridWidth: number;
+  gridDepth: number;
+  seaLevelMeters: number;
+  heights: number[];
+  surface: number[];
+  ponds: TerrainPond[];
+  ramps: TerrainRamp[];
+  bridges: TerrainBridge[];
+  props: PropPlacement[];
+  scatterSeed: number;
+}
 
 // Append only: TerrainData stores indices into this list.
 export const SURFACES = ["grass", "meadow", "sand", "dirt", "path", "stone", "tilled", "pond_bed", "forest", "autumn", "clay", "marsh", "rock", "dune", "glade"] as const;
@@ -20,9 +82,10 @@ function sameOrigin(a: TerrainPoint, b: TerrainPoint): boolean {
   return a.x === b.x && a.y === b.y && a.z === b.z;
 }
 
-/** Check the v3 disk contract and relationships between cells once, at the asset boundary. */
-export function validateTerrain(value: unknown): TerrainData {
-  const t = parse("TerrainData", value);
+/** Check the relationships between cells once, before conversion. */
+export function validateTerrain(value: TerrainData): TerrainData {
+  const t = value as TerrainData;
+  if (t.surface.some((s) => !Number.isInteger(s) || s < 0 || s >= SURFACES.length)) throw new Error(`terrain ${t.terrainId}: unknown surface index`);
   const n = t.gridWidth * t.gridDepth;
   if (t.heights.length !== n || t.surface.length !== n) throw new Error(`terrain ${t.terrainId}: expected ${n} cells`);
   const g = t.worldGrid;
@@ -87,11 +150,10 @@ export function validateTerrain(value: unknown): TerrainData {
       }
     }
   }
-  pondIndex.set(t, water);
   return t;
 }
 
-/** Cross-file checks shared by the asset exporter and the renderer before meshing. */
+/** Cross-file checks before conversion. */
 export function validateTerrainAssets(t: TerrainData, world: WorldManifest, catalog: AssetManifest): void {
   if (world.assetManifestVersion !== catalog.manifestVersion || world.blocks.voxelMeters !== catalog.voxelSizeMeters) {
     throw new Error("terrain: catalog version and voxel size must match the world manifest");
@@ -118,53 +180,6 @@ export function cellSurface(t: TerrainData, x: number, z: number): Surface {
   return SURFACES[t.surface[z * t.gridWidth + x]!]!;
 }
 
-/** World position (min corner) of a world-grid cell, e.g. a construction anchor. */
-export function worldGridCellToWorld(t: TerrainData, x: number, z: number): [number, number] {
-  return [t.worldGrid.origin.x + x * t.cellSizeMeters, t.worldGrid.origin.z + z * t.cellSizeMeters];
-}
-
-/** Terrain cell index of a world-grid cell (both grids share the cell size and are aligned). */
-export function worldGridCellToTerrainCell(t: TerrainData, x: number, z: number): [number, number] {
-  return [x + Math.round((t.worldGrid.origin.x - t.origin.x) / t.cellSizeMeters), z + Math.round((t.worldGrid.origin.z - t.origin.z) / t.cellSizeMeters)];
-}
-
 export function worldToCell(t: TerrainData, wx: number, wz: number): [number, number] {
   return [Math.floor((wx - t.origin.x) / t.cellSizeMeters), Math.floor((wz - t.origin.z) / t.cellSizeMeters)];
-}
-
-/**
- * Ground height in metres at a world position. Ramp cells rise in four treads
- * toward their high neighbour. Other cells are flat.
- */
-export function heightAt(t: TerrainData, wx: number, wz: number, rampIndex?: Map<number, RampDir>): number {
-  const [cx, cz] = worldToCell(t, wx, wz);
-  const base = cellHeight(t, cx, cz) * t.heightStepMeters + t.origin.y;
-  const dir = rampIndex?.get(cz * t.gridWidth + cx);
-  if (!dir) return base;
-  const fx = (wx - t.origin.x) / t.cellSizeMeters - cx;
-  const fz = (wz - t.origin.z) / t.cellSizeMeters - cz;
-  const fraction = dir === "e" || dir === "w" ? fx : fz;
-  // The mesh assigns an exact boundary to the tile on its increasing axis.
-  const tile = Math.floor(fraction * 4);
-  const tread = dir === "w" || dir === "n" ? 3 - tile : tile;
-  return base + ((tread + 1) / 4) * t.heightStepMeters;
-}
-
-export function rampIndex(t: TerrainData): Map<number, RampDir> {
-  const m = new Map<number, RampDir>();
-  for (const r of t.ramps) m.set(r.z * t.gridWidth + r.x, r.dir);
-  return m;
-}
-
-const pondIndex = new WeakMap<TerrainData, Map<number, number>>();
-
-export function pondLevelAt(t: TerrainData, x: number, z: number): number | undefined {
-  let m = pondIndex.get(t);
-  if (!m) {
-    m = new Map();
-    for (const p of t.ponds) for (const c of p.cells) m.set(c, p.levelMeters);
-    pondIndex.set(t, m);
-  }
-  if (x < 0 || z < 0 || x >= t.gridWidth || z >= t.gridDepth) return undefined;
-  return m.get(z * t.gridWidth + x);
 }

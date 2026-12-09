@@ -4,7 +4,7 @@
 
 The wire protocol is **2.0.0**. Snapshots and heartbeats carry the current block fingerprint and its event revision under [ADR 0012](../docs/adr/0012-block-world.md).
 
-The installed island terrain has its own disk format, [terrain version 3](terrain/v3/terrain-data.schema.json). The same generator produces its Go and TypeScript bindings. Its schema ID and file version are independent of the wire protocol. The asset pipeline and current renderer consume this terrain export. The Go runtime loads the block world.
+The generator can also load a schema namespace that is not part of the wire protocol (`loadModel` takes additional sources). None is installed: the island's old terrain v3 disk format was retired with the viewer's move to blocks. The Go runtime and the viewer load the block world.
 
 The block codec's shared Go/TypeScript test vectors are [`tests/contracts/testdata/block-vectors.json`](../tests/contracts/testdata/block-vectors.json), written by [`make-block-vectors.mjs`](../tests/contracts/testdata/make-block-vectors.mjs) from the byte layouts in ADR 0012. The same generator writes `fixtures/valid/BlockWorld/tiny.json` and the invalid BlockWorld fixtures, and `make check-gen` runs it with `--check`.
 

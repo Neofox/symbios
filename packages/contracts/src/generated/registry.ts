@@ -225,14 +225,6 @@ export const schemaLocations = {
   CognitionState: "https://symbios.invalid/contracts/v1/world-snapshot.schema.json#/$defs/CognitionState",
   TelemetryState: "https://symbios.invalid/contracts/v1/world-snapshot.schema.json#/$defs/TelemetryState",
   RuntimeStatus: "https://symbios.invalid/contracts/v1/world-snapshot.schema.json#/$defs/RuntimeStatus",
-  TerrainData: "https://symbios.invalid/contracts/terrain/v3/terrain-data.schema.json",
-  TerrainPoint: "https://symbios.invalid/contracts/terrain/v3/terrain-data.schema.json#/$defs/TerrainPoint",
-  TerrainWorldGrid: "https://symbios.invalid/contracts/terrain/v3/terrain-data.schema.json#/$defs/TerrainWorldGrid",
-  TerrainDir: "https://symbios.invalid/contracts/terrain/v3/terrain-data.schema.json#/$defs/TerrainDir",
-  TerrainPond: "https://symbios.invalid/contracts/terrain/v3/terrain-data.schema.json#/$defs/TerrainPond",
-  TerrainRamp: "https://symbios.invalid/contracts/terrain/v3/terrain-data.schema.json#/$defs/TerrainRamp",
-  TerrainBridge: "https://symbios.invalid/contracts/terrain/v3/terrain-data.schema.json#/$defs/TerrainBridge",
-  TerrainProp: "https://symbios.invalid/contracts/terrain/v3/terrain-data.schema.json#/$defs/TerrainProp",
 } as const;
 
 /** Maps contract names to their generated TypeScript types. */
@@ -454,14 +446,6 @@ export interface ContractTypes {
   CognitionState: T.CognitionState;
   TelemetryState: T.TelemetryState;
   RuntimeStatus: T.RuntimeStatus;
-  TerrainData: T.TerrainData;
-  TerrainPoint: T.TerrainPoint;
-  TerrainWorldGrid: T.TerrainWorldGrid;
-  TerrainDir: T.TerrainDir;
-  TerrainPond: T.TerrainPond;
-  TerrainRamp: T.TerrainRamp;
-  TerrainBridge: T.TerrainBridge;
-  TerrainProp: T.TerrainProp;
 }
 
 export type ContractName = keyof ContractTypes;

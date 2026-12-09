@@ -1,6 +1,6 @@
 // Genesis Island terrain source. Deterministic: the same code always produces
-// the same assets/runtime/terrain/island.json. Heights are integer 0.5 m steps
-// per 1 m cell, so Go's navigation and the renderer read identical numbers.
+// the same block world (assets/runtime/world/island.blocks.json.gz). Heights are integer 0.5 m steps
+// per 1 m cell. This heightfield is an offline authoring input of the asset pipeline only.
 //
 // Terrain and construction share the world manifest's 256 × 256 grid
 // at origin (−128, 0, −128).
@@ -9,7 +9,7 @@
 // inside the "home valley" core: the creature stands at y 1.0 around (0.5, 2.5)
 // and at y 0.5 at (7.6, 5.4), the old oak at y 1.5 on (−6, −8), the berry bush
 // and carrot at 1.0, the pond bank at 0.5 on (8, 6), and the cabin's 4 × 5
-// cells from anchor (116, 136) are level at 1.0. src/scene/terrain/terrain.test.ts
+// cells from anchor (116, 136) are level at 1.0. src/scene/pipeline/island-blocks.test.ts
 // checks every one of them. The core keeps the original 64 × 64 island's shapes;
 // the world around it is new.
 //
@@ -23,7 +23,7 @@
 //   west       pine highlands with a sunken mushroom glade
 import world from "../../../worlds/island/manifest.json" with { type: "json" };
 import SITES from "./island-sites.json" with { type: "json" };
-import { SURFACES, type PropPlacement, type RampDir, type Surface, type TerrainData, type TerrainSource } from "../../../apps/web/src/scene/terrain/terrain-data.ts";
+import { SURFACES, type PropPlacement, type RampDir, type Surface, type TerrainData, type TerrainSource } from "../../../apps/web/src/scene/pipeline/island-authoring.ts";
 
 /** The authored terrain samples one column per metre, with heights relative to sea level. */
 const { origin, size, blockMeters } = world.blocks.volume;

@@ -2,9 +2,11 @@ import { cellIndex, decodeRuns, decodeWet, parse, validateRules, validateWorld, 
 import { readFileSync } from "node:fs";
 import { gunzipSync } from "node:zlib";
 import { describe, expect, it } from "vitest";
+import catalogFile from "../../../../../assets/runtime/manifest.json" with { type: "json" };
 import manifestFile from "../../../../../worlds/island/manifest.json" with { type: "json" };
 import island from "../../../../../assets/source/terrain/island.terrain.ts";
-import { cellHeight, cellSurface, RAMP_DELTA, type Surface, type TerrainData } from "../terrain/terrain-data.ts";
+import { WorldSnapshotFixtures } from "@symbios/contracts/fixtures";
+import { cellHeight, cellSurface, RAMP_DELTA, SURFACES, validateTerrain, validateTerrainAssets, worldToCell, type RampDir, type Surface, type TerrainData } from "./island-authoring.ts";
 import { convertIsland, SEA_LEVEL_MM, SURFACE_MATERIAL } from "./island-blocks.ts";
 
 // Every check below reads the converted world back through the contract codec, and derives what
@@ -13,8 +15,10 @@ import { convertIsland, SEA_LEVEL_MM, SURFACE_MATERIAL } from "./island-blocks.t
 const t = island.build();
 const manifest = parse("WorldManifest", manifestFile);
 const rules = manifest.blocks;
+const worldId = manifest.worldId;
+const assetManifest = parse("AssetManifest", catalogFile);
 let converted: BlockWorld | undefined;
-const world = (): BlockWorld => (converted ??= convertIsland(t, rules));
+const world = (): BlockWorld => (converted ??= convertIsland(t, rules, worldId));
 
 const X = 512;
 const Y = 80;
@@ -430,8 +434,8 @@ describe("convertIsland", { timeout: 60_000 }, () => {
     const inner = lake.cells.find((c) => [1, -1, W, -W].every((o) => lake.cells.includes(c + o)))!;
     lake.cells = lake.cells.filter((c) => c !== inner);
     const x = 2 * (inner % W), z = 2 * Math.floor(inner / W);
-    expect(() => convertIsland(leaky, rules)).toThrow(/wb_lake/);
-    expect(() => convertIsland(leaky, rules)).toThrow(new RegExp(`\\b(${x}|${x + 1}),\\d+,(${z}|${z + 1})\\b`));
+    expect(() => convertIsland(leaky, rules, worldId)).toThrow(/wb_lake/);
+    expect(() => convertIsland(leaky, rules, worldId)).toThrow(new RegExp(`\\b(${x}|${x + 1}),\\d+,(${z}|${z + 1})\\b`));
   });
 
   it("refuses an inland sea", () => {
@@ -443,7 +447,7 @@ describe("convertIsland", { timeout: 60_000 }, () => {
     const cell = Array.from({ length: W * t.gridDepth }, (_, c) => c).find((c) => dry(c) && [1, -1, W, -W].every((o) => dry(c + o)))!;
     inland.heights[cell] = -t.origin.y / t.heightStepMeters; // ground at 0 m, under the sea's 0.375 m
     const x = 2 * (cell % W), z = 2 * Math.floor(cell / W);
-    expect(() => convertIsland(inland, rules)).toThrow(new RegExp(`wb_sea water (${x}|${x + 1}),16,(${z}|${z + 1}) is not in its region.*inland sea`));
+    expect(() => convertIsland(inland, rules, worldId)).toThrow(new RegExp(`wb_sea water (${x}|${x + 1}),16,(${z}|${z + 1}) is not in its region.*inland sea`));
   });
 
   it("refuses water of two bodies that touch at different levels", () => {
@@ -461,7 +465,7 @@ describe("convertIsland", { timeout: 60_000 }, () => {
       { id: "upper", levelMeters: 1.375, cells: row(100) },
       { id: "lower", levelMeters: 0.875, cells: row(101) },
     ];
-    expect(() => convertIsland(flat, rules)).toThrow(/wb_upper \(level 1375 mm\) water \d+,17,201 touches water \d+,17,202 of wb_lower/);
+    expect(() => convertIsland(flat, rules, worldId)).toThrow(/wb_upper \(level 1375 mm\) water \d+,17,201 touches water \d+,17,202 of wb_lower/);
   });
 
   it("refuses more than 256 falls on one body", () => {
@@ -479,12 +483,12 @@ describe("convertIsland", { timeout: 60_000 }, () => {
       { id: "upper", levelMeters: 1.375, cells: row(100) },
       { id: "lower", levelMeters: 0.875, cells: row(101) },
     ];
-    expect(() => convertIsland(flat, rules)).toThrow(/wb_upper.*260 falls/);
+    expect(() => convertIsland(flat, rules, worldId)).toThrow(/wb_upper.*260 falls/);
     flat.ponds[0]!.cells = row(100).slice(0, 128);
     flat.ponds[1]!.cells = row(101).slice(0, 128);
     for (const c of row(100).slice(128)) flat.heights[c] = 4;
     for (const c of row(101).slice(128)) flat.heights[c] = 4;
-    expect(convertIsland(flat, rules).water.find((b) => b.id === "wb_upper")!.falls.length).toBe(256);
+    expect(convertIsland(flat, rules, worldId).water.find((b) => b.id === "wb_upper")!.falls.length).toBe(256);
   });
 
   it("puts the island sea at 375 mm, in the converter and in the committed export", () => {
@@ -497,7 +501,7 @@ describe("convertIsland", { timeout: 60_000 }, () => {
   });
 
   it("converts deterministically", () => {
-    const again = convertIsland(t, rules);
+    const again = convertIsland(t, rules, worldId);
     expect(again).toEqual(world());
     expect(JSON.stringify(again)).toBe(JSON.stringify(world()));
   });
@@ -506,5 +510,113 @@ describe("convertIsland", { timeout: 60_000 }, () => {
   it("matches the committed export, so a stale assets/runtime/world file fails make test", () => {
     const committed = gunzipSync(readFileSync(new URL("../../../../../assets/runtime/world/island.blocks.json.gz", import.meta.url))).toString("utf8");
     expect(committed).toBe(JSON.stringify(world()));
+  });
+});
+
+// The island heightfield is the converter's private offline input; these checks keep it valid and
+// consistent with the world manifest, the catalog and the shared fixtures.
+describe("island authoring", () => {
+  it.each<[string, (data: TerrainData) => void, RegExp]>([
+    ["an unrecognised surface", (d) => { d.surface[0] = SURFACES.length; }, /surface/],
+    ["a short heightfield", (d) => { d.heights.pop(); }, /expected .* cells/],
+    ["different grid origins", (d) => { d.worldGrid.origin = { ...d.origin, y: d.origin.y + 1 }; }, /origin/],
+    ["a repeated pond id", (d) => { d.ponds[1]!.id = d.ponds[0]!.id; }, /duplicate pond id/],
+    ["a cell shared by ponds", (d) => { d.ponds[1]!.cells.push(d.ponds[0]!.cells[0]!); }, /duplicate pond cell/],
+    ["an out-of-grid pond", (d) => { d.ponds[0]!.cells.push(d.heights.length); }, /pond cell .* out of range/],
+    ["a duplicate ramp", (d) => { d.ramps.push(d.ramps[0]!); }, /duplicate ramp/],
+    ["a ramp leading off-grid", (d) => { d.ramps.push({ x: 0, z: 0, dir: "w" }); }, /ramp .* outside grid/],
+    ["a level ramp", (d) => {
+      const { x, z, dir } = d.ramps[0]!;
+      const [dx, dz] = RAMP_DELTA[dir];
+      d.heights[(z + dz) * d.gridWidth + x + dx] = cellHeight(d, x, z);
+    }, /expected one step/],
+    ["overlapping bridge decks", (d) => { d.bridges.push(d.bridges[0]!); }, /duplicate bridge deck/],
+    ["a bridge with an off-grid bank", (d) => { d.bridges.push({ x: 0, z: 0, dir: "s", length: 1, deck: 0 }); }, /bridge .* outside grid/],
+  ])("rejects %s", (_case, change, expected) => {
+    const data = structuredClone(t);
+    change(data);
+    expect(() => validateTerrain(data)).toThrow(expected);
+  });
+
+  it("allows an edge pond to discharge off the grid while checking the in-grid bank", () => {
+    const pond: TerrainData = {
+      ...t, gridWidth: 2, gridDepth: 1, worldGrid: { origin: t.origin, gridWidth: 2, gridDepth: 1 },
+      heights: [0, 1], surface: [0, 0], seaLevelMeters: -3, ramps: [], bridges: [], props: [],
+      ponds: [{ id: "outlet", levelMeters: 0.375, cells: [0] }],
+    };
+    expect(validateTerrain(pond)).toBe(pond);
+    expect(() => validateTerrain({ ...pond, heights: [0, 0] })).toThrow(/leaks at 1,0/);
+  });
+
+  it("rejects submerged bridge banks even when they are flush with the deck", () => {
+    const channel: TerrainData = {
+      ...t, gridWidth: 3, gridDepth: 1, worldGrid: { origin: t.origin, gridWidth: 3, gridDepth: 1 },
+      heights: [1, 0, 1], surface: [0, 0, 0], ramps: [], ponds: [], props: [],
+      bridges: [{ x: 1, z: 0, dir: "e", length: 1, deck: 1 }],
+    };
+    expect(validateTerrain(channel)).toBe(channel);
+    expect(() => validateTerrain({ ...channel, seaLevelMeters: 0.75 })).toThrow(/bridge bank/);
+  });
+
+  it("checks the referenced catalog version and voxel size", () => {
+    validateTerrainAssets(validateTerrain(t), manifest, assetManifest);
+    for (const catalog of [{ ...assetManifest, manifestVersion: "9.9.9" }, { ...assetManifest, voxelSizeMeters: 0.125 }]) {
+      expect(() => validateTerrainAssets(t, manifest, catalog)).toThrow(/version and voxel size/);
+    }
+  });
+
+  it("requires a catalog entry for each recipe station", () => {
+    const recipe = manifest.recipes[0]!;
+    const check = (stationAssetId: string) =>
+      validateTerrainAssets(t, { ...manifest, recipes: [{ ...recipe, stationAssetId }] }, assetManifest);
+    expect(() => check("prop.potting_bench")).not.toThrow();
+    expect(() => check("prop.missing")).toThrow(/unknown station asset/);
+  });
+
+  it.each([
+    ["prop.missing", 0, 0, "unknown asset"],
+    ["flora.tree.round", 128, 0, "pivot outside grid"],
+  ] as const)("rejects %s at (%f, %f)", (assetId, x, z, message) => {
+    expect(() => validateTerrainAssets({ ...t, props: [{ assetId, x, z, rotation: 1 }] }, manifest, assetManifest)).toThrow(message);
+  });
+
+  it("uses the grid and units of the island world manifest", () => {
+    expect(t.worldGrid).toEqual({ origin: t.origin, gridWidth: t.gridWidth, gridDepth: t.gridDepth });
+    const { size, origin, blockMeters } = rules.volume;
+    expect([origin.x, origin.z]).toEqual([t.origin.x, t.origin.z]);
+    expect([size.x * blockMeters, size.z * blockMeters]).toEqual([t.gridWidth * t.cellSizeMeters, t.gridDepth * t.cellSizeMeters]);
+  });
+
+  it("keeps the cabin's construction cells level", () => {
+    const snap = WorldSnapshotFixtures["island-midmorning"]!;
+    const ratio = rules.volume.blockMeters / t.cellSizeMeters;
+    for (const e of snap.entities) {
+      if (!e.construction) continue;
+      const { anchor, footprint, rotation } = e.construction;
+      const [w, d] = rotation % 2 === 0 ? [footprint.width * ratio, footprint.depth * ratio] : [footprint.depth * ratio, footprint.width * ratio];
+      const hs = new Set<number>();
+      const ax = anchor.x / 2 + Math.round((t.worldGrid.origin.x - t.origin.x) / t.cellSizeMeters);
+      const az = anchor.z / 2 + Math.round((t.worldGrid.origin.z - t.origin.z) / t.cellSizeMeters);
+      for (let z = az; z < az + d; z++) for (let x = ax; x < ax + w; x++) hs.add(cellHeight(t, x, z));
+      expect([...hs]).toEqual([e.transform.position.y / t.heightStepMeters]);
+    }
+  });
+
+  it("gives the creature's route to the pond a walkable descent (stairs, no bare step)", () => {
+    const ramps = new Map<number, RampDir>(t.ramps.map((r) => [r.z * t.gridWidth + r.x, r.dir]));
+    const from = { x: 0.5, z: 2.5 };
+    const to = { x: 7.6, z: 5.4 };
+    let prev = worldToCell(t, from.x, from.z);
+    for (let i = 1; i <= 200; i++) {
+      const f = i / 200;
+      const c = worldToCell(t, from.x + (to.x - from.x) * f, from.z + (to.z - from.z) * f);
+      if (c[0] === prev[0] && c[1] === prev[1]) continue;
+      const dh = cellHeight(t, c[0], c[1]) - cellHeight(t, prev[0], prev[1]);
+      if (dh !== 0) {
+        const lo = dh < 0 ? c : prev;
+        expect(ramps.has(lo[1] * t.gridWidth + lo[0]), `step between ${prev} and ${c} without stairs`).toBe(true);
+      }
+      prev = c;
+    }
   });
 });

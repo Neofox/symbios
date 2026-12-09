@@ -34,7 +34,7 @@ func main() {
 }
 
 func run(check bool) error {
-	m, err := loadModel(schemaDir, schemaSource{"contracts/terrain/v3", "https://symbios.invalid/contracts/terrain/v3/"})
+	m, err := loadModel(schemaDir)
 	if err != nil {
 		return err
 	}
