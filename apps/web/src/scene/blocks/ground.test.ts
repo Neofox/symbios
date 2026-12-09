@@ -1,0 +1,365 @@
+import {
+  chunkFingerprint,
+  encodeRuns,
+  parse,
+  worldFingerprint,
+  type BlockChunk,
+  type BlockPos,
+  type BlockRules,
+  type BlockWorld,
+  type WaterBody,
+} from "@symbios/contracts";
+import { describe, expect, it } from "vitest";
+import islandManifest from "../../../../../worlds/island/manifest.json" with { type: "json" };
+import { Ground } from "./ground.ts";
+import { BlockStore } from "./store.ts";
+import type { BlockPublication } from "./sync.ts";
+import { Authority, breachThePond, digAHole, tinyRules } from "./test-authority.ts";
+
+const islandRules = (): BlockRules => structuredClone(parse("WorldManifest", islandManifest).blocks);
+
+// A 32 x 32 x 32 block volume at origin (-4, -2, -4) m: 0.5 m blocks, so x and z span [-4, 12) m
+// and y spans [-2, 14) m. Block (bx, by, bz) has its minimum corner at (-4 + bx/2, -2 + by/2, -4 + bz/2).
+const SIZE = 32;
+const topOf = (by: number): number => -2 + (by + 1) * 0.5;
+
+interface Fixture {
+  readonly store: BlockStore;
+  readonly rules: BlockRules;
+  readonly ground: Ground;
+}
+
+function rulesFor(size: { x: number; y: number; z: number }, origin: BlockPos): BlockRules {
+  const r = islandRules();
+  r.volume = { origin, blockMeters: 0.5, size, chunkSize: 16 };
+  return r;
+}
+
+/** Builds a verified store: `fill` writes blocks by slug into a dense array, `water` names the bodies. */
+function fixture(fill: (set: (x: number, y: number, z: number, slug: string) => void) => void, water: WaterBody[]): Fixture {
+  const rules = rulesFor({ x: SIZE, y: SIZE, z: SIZE }, { x: -4, y: -2, z: -4 });
+  const slugs = rules.materials.map((m) => m.slug);
+  const dense = new Uint16Array(SIZE * SIZE * SIZE);
+  fill((x, y, z, slug) => {
+    const m = slugs.indexOf(slug);
+    if (m < 0) throw new Error(`unknown material ${slug}`);
+    dense[x + SIZE * (z + SIZE * y)] = m;
+  });
+  const n = SIZE / 16;
+  const chunks: BlockChunk[] = [];
+  const fps: string[] = [];
+  for (let cy = 0; cy < n; cy++) {
+    for (let cz = 0; cz < n; cz++) {
+      for (let cx = 0; cx < n; cx++) {
+        const values = new Uint16Array(4096);
+        for (let y = 0; y < 16; y++) {
+          for (let z = 0; z < 16; z++) {
+            for (let x = 0; x < 16; x++) {
+              values[x + 16 * (z + 16 * y)] = dense[cx * 16 + x + SIZE * (cz * 16 + z + SIZE * (cy * 16 + y))]!;
+            }
+          }
+        }
+        const fingerprint = chunkFingerprint(values, null);
+        const i = cx + n * (cz + n * cy);
+        fps[i] = fingerprint;
+        chunks.push({ i, revision: 0, fingerprint, data: encodeRuns(values) });
+      }
+    }
+  }
+  const world: BlockWorld = {
+    format: 1,
+    worldId: "wld_test",
+    eventCursor: 0,
+    volume: structuredClone(rules.volume),
+    materials: slugs,
+    chunks,
+    water,
+    props: [],
+    scatterSeed: 1,
+    fingerprint: worldFingerprint(fps, water),
+  };
+  const store = BlockStore.fromFull(world, rules);
+  return { store, rules, ground: Ground.fromStore(store, rules) };
+}
+
+const pool = (id: string, anchor: BlockPos): WaterBody => ({ id, kind: "pool", anchor, levelMm: 1000, volumeLiters: 1, falls: [] });
+
+/** Stone floor y 0..3 everywhere; the tests add to it. */
+function floor(set: (x: number, y: number, z: number, slug: string) => void): void {
+  for (let x = 0; x < SIZE; x++) for (let z = 0; z < SIZE; z++) for (let y = 0; y < 4; y++) set(x, y, z, "stone");
+}
+
+describe("bounds", () => {
+  const f = fixture(floor, []);
+  const g = f.ground;
+  it("finds the block at the minimum corner and nothing just below it", () => {
+    expect(g.exterior(-4, -4)?.block).toEqual({ x: 0, y: 3, z: 0 });
+    expect(g.exterior(-3.9999, -3.9999)?.block).toEqual({ x: 0, y: 3, z: 0 });
+    expect(g.exterior(-4.0001, 0)).toBeUndefined();
+    expect(g.exterior(0, -4.0001)).toBeUndefined();
+    expect(g.supportBelow(-4.0001, 5, 0)).toBeUndefined();
+    expect(g.exterior(-100, -100)).toBeUndefined(); // never clamped onto an edge cell
+  });
+  it("switches block exactly at a block boundary, and excludes the far face", () => {
+    expect(g.exterior(-3.5, -4)?.block.x).toBe(1);
+    expect(g.exterior(-3.5001, -4)?.block.x).toBe(0);
+    expect(g.exterior(11.9999, 11.9999)?.block).toEqual({ x: 31, y: 3, z: 31 });
+    expect(g.exterior(12, 0)).toBeUndefined();
+    expect(g.exterior(0, 12)).toBeUndefined();
+  });
+  it("handles probes at the floor and above the ceiling of the volume", () => {
+    expect(g.supportBelow(0, -2.0001, 0)).toBeUndefined();
+    expect(g.supportBelow(0, -2, 0)).toBeUndefined(); // a top at or below the floor face does not exist
+    expect(g.supportBelow(0, -1.5, 0)).toBeUndefined(); // block 0 is buried
+    expect(g.supportBelow(0, 0, 0)?.block.y).toBe(3);
+    expect(g.supportBelow(0, 1000, 0)?.block.y).toBe(3);
+    expect(g.supportBelow(NaN, 5, 0)).toBeUndefined();
+    expect(g.exterior(0, Infinity)).toBeUndefined();
+    expect(g.supportBelow(0, NaN, 0)).toBeUndefined();
+  });
+  it("reports top Y in metres and the material index", () => {
+    const hit = g.exterior(0, 0)!;
+    expect(hit.topY).toBe(topOf(3));
+    expect(f.store.materials[hit.material]).toBe("stone");
+  });
+});
+
+describe("a cave", () => {
+  const f = fixture((set) => {
+    for (let x = 0; x < SIZE; x++) for (let z = 0; z < SIZE; z++) for (let y = 0; y < 20; y++) set(x, y, z, "stone");
+    for (let y = 8; y < 12; y++) set(10, y, 10, "air"); // a pocket 4 blocks high under 8 blocks of rock
+  }, []);
+  const x = -4 + 10 * 0.5 + 0.25;
+  const z = x;
+  it("gives the cave floor to a probe inside the cave", () => {
+    const hit = f.ground.supportBelow(x, -2 + 10 * 0.5 + 0.1, z)!;
+    expect(hit.block).toEqual({ x: 10, y: 7, z: 10 });
+    expect(hit.topY).toBe(topOf(7));
+  });
+  it("gives the cave floor, not the ceiling, to a probe inside the rock above it", () => {
+    expect(f.ground.supportBelow(x, -2 + 16 * 0.5 + 0.1, z)?.block.y).toBe(7);
+  });
+  it("gives the surface to the exterior and to a probe above it", () => {
+    expect(f.ground.exterior(x, z)?.block.y).toBe(19);
+    expect(f.ground.supportBelow(x, 13, z)?.block.y).toBe(19);
+  });
+});
+
+describe("two walkable levels in one column, and a thin deck over a lower bank", () => {
+  // Column (8, 8): a bank (top of block 3) and a one-block deck at block 14.
+  // Column (9, 8): the bank, a lower deck at block 8 and an upper deck at block 12.
+  const f = fixture((set) => {
+    floor(set);
+    set(8, 14, 8, "plank");
+    set(9, 8, 8, "plank");
+    set(9, 12, 8, "plank");
+  }, []);
+  const g = f.ground;
+  const cx = (b: number): number => -4 + b * 0.5 + 0.25;
+  it("returns the bank to a creature under the deck, and the deck to a prop above it", () => {
+    expect(g.supportBelow(cx(8), topOf(9), cx(8))?.block.y).toBe(3);
+    expect(g.supportBelow(cx(8), topOf(14) + 0.01, cx(8))?.block.y).toBe(14);
+    expect(g.exterior(cx(8), cx(8))?.block.y).toBe(14); // a column maximum is the deck
+  });
+  it("includes a top exactly at the probe and excludes one a hair above it", () => {
+    expect(g.supportBelow(cx(8), topOf(14), cx(8))?.block.y).toBe(14);
+    expect(g.supportBelow(cx(8), topOf(14) - 0.0001, cx(8))?.block.y).toBe(3);
+  });
+  it("finds the nearest level among several", () => {
+    expect(g.supportBelow(cx(9), topOf(13), cx(8))?.block.y).toBe(12);
+    expect(g.supportBelow(cx(9), topOf(11), cx(8))?.block.y).toBe(8);
+    expect(g.supportBelow(cx(9), topOf(7), cx(8))?.block.y).toBe(3);
+    expect(g.supportBelow(cx(9), topOf(12) - 0.2, cx(8))?.block.y).toBe(8);
+  });
+  it("does not see a deck that has a block on it as exposed", () => {
+    const g2 = fixture((set) => {
+      floor(set);
+      set(8, 8, 8, "plank");
+      set(8, 9, 8, "plank");
+    }, []).ground;
+    expect(g2.supportBelow(cx(8), topOf(9), cx(8))?.block.y).toBe(9);
+    expect(g2.supportBelow(cx(8), topOf(8), cx(8))?.block.y).toBe(3); // block 8 is covered by block 9
+  });
+  it("lets a solid block under water be the support", () => {
+    const g3 = fixture((set) => {
+      floor(set);
+      set(5, 4, 5, "water");
+    }, [pool("wb_a", { x: 5, y: 4, z: 5 })]).ground;
+    expect(g3.supportBelow(cx(5), topOf(4), cx(5))?.block.y).toBe(3);
+    expect(g3.exterior(cx(5), cx(5))?.block.y).toBe(3);
+  });
+});
+
+describe("water bodies", () => {
+  // Body A spans x 12..19 (the chunk edge is at 16), body B x 26..28 at the same height, y 4..5.
+  const f = fixture((set) => {
+    floor(set);
+    for (const y of [4, 5]) for (const z of [6, 7]) {
+      for (let x = 12; x <= 19; x++) set(x, y, z, "water");
+      for (let x = 26; x <= 28; x++) set(x, y, z, "water");
+    }
+  }, [pool("wb_a", { x: 12, y: 4, z: 6 }), pool("wb_b", { x: 26, y: 4, z: 6 })]);
+  const g = f.ground;
+  it("labels a region that crosses a chunk edge as one body", () => {
+    expect(g.waterAtCell({ x: 12, y: 4, z: 6 })?.id).toBe("wb_a");
+    expect(g.waterAtCell({ x: 15, y: 5, z: 7 })?.id).toBe("wb_a");
+    expect(g.waterAtCell({ x: 16, y: 4, z: 6 })?.id).toBe("wb_a");
+    expect(g.waterAtCell({ x: 19, y: 5, z: 7 })?.id).toBe("wb_a");
+  });
+  it("keeps two disconnected bodies at the same height apart", () => {
+    expect(g.waterAtCell({ x: 26, y: 4, z: 6 })?.id).toBe("wb_b");
+    expect(g.waterAtCell({ x: 28, y: 5, z: 7 })?.id).toBe("wb_b");
+    expect(g.waterAtCell({ x: 22, y: 4, z: 6 })).toBeUndefined();
+  });
+  it("returns the store's body object, and absence for dry, solid and outside cells", () => {
+    expect(g.waterAtCell({ x: 12, y: 4, z: 6 })).toBe(f.store.waterBody("wb_a"));
+    expect(g.waterAtCell({ x: 12, y: 6, z: 6 })).toBeUndefined(); // air above
+    expect(g.waterAtCell({ x: 12, y: 3, z: 6 })).toBeUndefined(); // stone below
+    expect(g.waterAtCell({ x: -1, y: 4, z: 6 })).toBeUndefined();
+    expect(g.waterAtCell({ x: 32, y: 4, z: 6 })).toBeUndefined();
+    expect(g.waterAtCell({ x: 12, y: 32, z: 6 })).toBeUndefined();
+    expect(g.waterAtCell({ x: 12.5, y: 4, z: 6 })).toBeUndefined();
+  });
+  it("separates two bodies joined only diagonally", () => {
+    const d = fixture((set) => {
+      floor(set);
+      set(2, 4, 2, "water");
+      set(3, 4, 3, "water");
+    }, [pool("wb_c", { x: 2, y: 4, z: 2 }), pool("wb_d", { x: 3, y: 4, z: 3 })]).ground;
+    expect(d.waterAtCell({ x: 2, y: 4, z: 2 })?.id).toBe("wb_c");
+    expect(d.waterAtCell({ x: 3, y: 4, z: 3 })?.id).toBe("wb_d");
+  });
+});
+
+describe("publications", () => {
+  const seq = (n: number): number => n;
+  function start() {
+    const auth = new Authority();
+    const rules = tinyRules();
+    const store = BlockStore.fromFull(auth.download(), rules);
+    return { auth, rules, store, ground: Ground.fromStore(store, rules) };
+  }
+  function publish(prev: BlockStore, next: BlockStore, changedCells: readonly BlockPos[] | undefined): BlockPublication {
+    return {
+      kind: "edit",
+      store: next,
+      previous: prev,
+      changedChunks: prev.changedChunks(next),
+      changedBodies: prev.changedBodies(next),
+      changedCells,
+    };
+  }
+  /** Asserts two Grounds answer alike in every column and every cell of the tiny volume. */
+  function same(a: Ground, b: Ground): void {
+    const s = a.store.volume.size;
+    const o = a.store.volume.origin;
+    for (let bx = 0; bx < s.x; bx++) {
+      for (let bz = 0; bz < s.z; bz++) {
+        const x = o.x + bx * 0.5 + 0.25, z = o.z + bz * 0.5 + 0.25;
+        expect(a.exterior(x, z)).toEqual(b.exterior(x, z));
+        expect(a.supportBelow(x, 100, z)).toEqual(b.supportBelow(x, 100, z));
+        for (let by = 0; by < s.y; by++) {
+          expect(a.waterAtCell({ x: bx, y: by, z: bz })?.id).toBe(b.waterAtCell({ x: bx, y: by, z: bz })?.id);
+        }
+      }
+    }
+  }
+
+  it("invalidates the columns an edit touched and matches a fresh Ground", () => {
+    const { auth, store, ground, rules } = start();
+    const hole = { x: 24, z: 24 };
+    const x = store.volume.origin.x + hole.x * 0.5 + 0.25, z = store.volume.origin.z + hole.z * 0.5 + 0.25;
+    const before = ground.exterior(x, z)!; // warms the column cache
+    same(ground, ground);
+    const change = auth.edit(seq(1), digAHole(auth));
+    const applied = store.applyChange(change, 1);
+    const next = ground.update(publish(store, applied.store, applied.changedCells));
+    expect(next.exterior(x, z)!.topY).toBeLessThan(before.topY);
+    expect(ground.exterior(x, z)).toEqual(before); // the old Ground still answers for its own store
+    same(next, Ground.fromStore(applied.store, rules));
+    expect(next.stats.incremental).toBe(true);
+    expect(next.stats.unlabeledWater).toBe(0);
+  });
+
+  it("drops a drained body and re-points the spring's falls", () => {
+    const { auth, store, ground, rules } = start();
+    const pool = store.waterBody("wb_pool")!;
+    expect(ground.waterAtCell(pool.anchor)?.id).toBe("wb_pool");
+    const change = auth.edit(seq(1), breachThePond(auth));
+    const applied = store.applyChange(change, 1);
+    const next = ground.update(publish(store, applied.store, applied.changedCells));
+    expect(next.waterAtCell(pool.anchor)).toBeUndefined();
+    expect(next.waterAtCell(store.waterBody("wb_spring")!.anchor)?.falls.map((f) => f.to)).toEqual(["wb_sea", "wb_sea", "wb_sea", "wb_sea"]);
+    expect(next.waterAtCell(store.waterBody("wb_sea")!.anchor)?.id).toBe("wb_sea");
+    same(next, Ground.fromStore(applied.store, rules));
+    expect(next.stats.unlabeledWater).toBe(0);
+  });
+
+  it("returns the new body object when only its level changed and no chunk did", () => {
+    const { store, ground } = start();
+    const sea = store.waterBody("wb_sea")!;
+    const applied = store.applyChange(
+      { cells: [], wet: [], bodies: [{ ...structuredClone(sea), levelMm: sea.levelMm + 125 }], removedBodies: [], chunks: [] },
+      1,
+    );
+    const pub = publish(store, applied.store, undefined);
+    expect(pub.changedChunks).toEqual([]);
+    expect(pub.changedBodies).toEqual(["wb_sea"]);
+    const next = ground.update(pub);
+    expect(next.waterAtCell(sea.anchor)?.levelMm).toBe(sea.levelMm + 125);
+    expect(ground.waterAtCell(sea.anchor)?.levelMm).toBe(sea.levelMm);
+  });
+
+  it("rebuilds everything for a baseline and for a publication that does not follow its store", () => {
+    const { auth, store, ground, rules } = start();
+    const applied = store.applyChange(auth.edit(seq(1), digAHole(auth)), 1);
+    const base = ground.update({ ...publish(store, applied.store, undefined), kind: "baseline" });
+    expect(base.stats.incremental).toBe(false);
+    same(base, Ground.fromStore(applied.store, rules));
+    const stranger = ground.update(publish(BlockStore.fromFull(auth.download(), rules), applied.store, undefined));
+    expect(stranger.stats.incremental).toBe(false);
+  });
+});
+
+describe("full-baseline labelling cost", () => {
+  it("labels an island-sized sea once and reports its time", () => {
+    // 512 x 80 x 512 blocks: a stone layer, a 16-block sea layer, and omitted air above.
+    const rules = islandRules();
+    const slugs = rules.materials.map((m) => m.slug);
+    const grid = { x: rules.volume.size.x / 16, y: rules.volume.size.y / 16, z: rules.volume.size.z / 16 };
+    const uniform = (slug: string): { data: string; fingerprint: string } => {
+      const values = new Uint16Array(4096).fill(slugs.indexOf(slug));
+      return { data: encodeRuns(values), fingerprint: chunkFingerprint(values, null) };
+    };
+    const stone = uniform("stone");
+    const water = uniform("water");
+    const air = uniform("air");
+    const chunks: BlockChunk[] = [];
+    const fps: string[] = new Array<string>(grid.x * grid.y * grid.z).fill(air.fingerprint);
+    for (let cz = 0; cz < grid.z; cz++) {
+      for (let cx = 0; cx < grid.x; cx++) {
+        const lower = cx + grid.x * cz;
+        const upper = cx + grid.x * (cz + grid.z * 1);
+        fps[lower] = stone.fingerprint;
+        fps[upper] = water.fingerprint;
+        chunks.push({ i: lower, revision: 0, ...stone }, { i: upper, revision: 0, ...water });
+      }
+    }
+    const sea: WaterBody = { id: "wb_sea", kind: "sea", anchor: { x: 0, y: 16, z: 0 }, levelMm: 0, falls: [] };
+    const world: BlockWorld = {
+      format: 1, worldId: "wld_island", eventCursor: 0, volume: structuredClone(rules.volume), materials: slugs,
+      chunks: chunks.sort((a, b) => a.i - b.i), water: [sea], props: [], scatterSeed: 1, fingerprint: worldFingerprint(fps, [sea]),
+    };
+    const store = BlockStore.fromFull(world, rules);
+    const t0 = performance.now();
+    const ground = Ground.fromStore(store, rules);
+    const total = performance.now() - t0;
+    console.info(
+      `ground: labelled ${ground.stats.labeledCells} water cells in ${ground.stats.labeledChunks} chunks in ${ground.stats.labelMillis.toFixed(0)} ms (fromStore ${total.toFixed(0)} ms)`,
+    );
+    expect(ground.stats.labeledCells).toBe(512 * 512 * 16);
+    expect(ground.waterAtCell({ x: 511, y: 31, z: 511 })?.id).toBe("wb_sea");
+    expect(ground.waterAtCell({ x: 511, y: 32, z: 511 })).toBeUndefined();
+    expect(ground.exterior(0, 0)?.block.y).toBe(15);
+  }, 60_000);
+});
