@@ -22,6 +22,7 @@ import {
   type WaterBodyId,
   type WorldId,
 } from "@symbios/contracts";
+import { timed } from "../timing.ts";
 
 /**
  * One chunk as the store holds it. Treat `cells` and `wet` as read-only: they are shared with the
@@ -236,8 +237,8 @@ export class BlockStore {
    */
   static fromFull(world: BlockWorld, rules: BlockRules): BlockStore {
     validateRules(rules);
-    validateWorld(world, rules);
-    verifyFingerprints(world);
+    timed("validateWorld", () => validateWorld(world, rules));
+    timed("verifyFingerprints", () => verifyFingerprints(world));
     const wettable = new Uint8Array(rules.materials.length);
     rules.materials.forEach((m, i) => {
       wettable[i] = m.wettable ? 1 : 0;
@@ -245,7 +246,9 @@ export class BlockStore {
     const s = world.volume.size;
     const count = (s.x / CHUNK_SIZE) * (s.y / CHUNK_SIZE) * (s.z / CHUNK_SIZE);
     const chunks: (Slot | undefined)[] = new Array<Slot | undefined>(count).fill(undefined);
-    for (const c of world.chunks) chunks[c.i] = slotOf(c, world.materials.length, wettable);
+    timed("store slots", () => {
+      for (const c of world.chunks) chunks[c.i] = slotOf(c, world.materials.length, wettable);
+    });
     const water = world.water.map((b) => structuredClone(b));
     return new BlockStore(
       {

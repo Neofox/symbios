@@ -18,6 +18,7 @@
     "assets:check": "node src/scene/pipeline/build-assets.ts --check",
     "fixtures:check": "node src/scene/tools/check-day-stream.ts",
     "capture": "node src/scene/tools/capture.ts",
+    "cold-load": "node src/scene/tools/cold-load.ts",
     "preview-asset": "node src/scene/tools/preview-asset.ts"
   },
   "dependencies": {

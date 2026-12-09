@@ -32,6 +32,7 @@ import { voxelMaterial, sceneUniforms } from "./materials.ts";
 import { RenderMetrics } from "./metrics.ts";
 import { buildProps, type PropField } from "./props.ts";
 import { BlockTerrain, SHADOW_LAYER, type BlockTerrainStats } from "./terrain-lod.ts";
+import { measure, timed } from "../timing.ts";
 import { addConstructionColumns, buildScatter, type Scatter } from "./scatter.ts";
 import { createWater, type WaterRig } from "./water.ts";
 import { createFireflies, type Fireflies } from "./fireflies.ts";
@@ -58,6 +59,8 @@ const FOG_DENSITY = 0.0013;
 /** Terrain meshing per frame while the first world builds, and once it is drawn. */
 const BUILD_MILLIS = 12;
 const EDIT_MILLIS = 4;
+/** A draw slower than this is recorded as a `symbios:render` measure. */
+const SLOW_RENDER_MILLIS = 16;
 
 const message = (e: unknown): string => (e instanceof Error ? e.message : String(e));
 
@@ -268,6 +271,7 @@ export class IslandScene {
     const t0 = performance.now();
     try {
       this.#apply(pub);
+      measure(`publish ${pub.kind}`, t0);
       this.loadTimings[`publish_${pub.kind}`] = Math.round(performance.now() - t0);
     } catch (e) {
       this.error = `block world: ${message(e)}`;
@@ -277,21 +281,21 @@ export class IslandScene {
 
   #apply(pub: BlockPublication): void {
     const fresh = pub.kind !== "edit";
-    if (fresh) validateBlockAssets(pub.store, this.world, this.#catalog!);
+    if (fresh) timed("block assets", () => validateBlockAssets(pub.store, this.world, this.#catalog!));
     // Ground follows its own store: an edit or reload of it relabels, anything else rebuilds.
-    const ground = this.ground?.update(pub) ?? Ground.fromStore(pub.store, this.world.blocks);
+    const ground = timed("ground", () => this.ground?.update(pub) ?? Ground.fromStore(pub.store, this.world.blocks));
     if (fresh) {
       this.#generation++;
       this.error = undefined;
     }
     this.ground = ground;
     this.entities.ground = ground;
-    this.#terrain!.publish(pub);
-    this.water!.apply(ground, pub);
-    this.#contacts!.setGround(ground, pub.store.props);
-    this.#sunGround = blockShadowGround(ground);
+    timed("terrain publish", () => this.#terrain!.publish(pub));
+    timed("water", () => this.water!.apply(ground, pub));
+    timed("contacts", () => this.#contacts!.setGround(ground, pub.store.props));
+    this.#sunGround = timed("shadow ground", () => blockShadowGround(ground));
     this.fireflies?.dispose();
-    this.fireflies = createFireflies(ground);
+    this.fireflies = timed("fireflies", () => createFireflies(ground));
     this.scene.add(this.fireflies.points);
     if (fresh) void this.#buildStatic(this.#generation);
     else this.#scatter?.setGround(ground, pub.changedChunks);
@@ -302,12 +306,16 @@ export class IslandScene {
   async #buildStatic(generation: number): Promise<void> {
     try {
       const built = this.ground!;
+      let start = performance.now();
       const props = await buildProps(built.store.props, this.lib);
+      measure("props", start);
       if (generation !== this.#generation) {
         props.dispose();
         return;
       }
+      start = performance.now();
       const scatter = await buildScatter(built, this.lib);
+      measure("scatter", start);
       if (generation !== this.#generation) {
         props.dispose();
         scatter.dispose();
@@ -407,7 +415,7 @@ export class IslandScene {
     this.water?.sky.position.copy(cam.position);
     const terrain = this.#terrain;
     if (terrain !== undefined && !terrain.ready) {
-      terrain.process(this.#terrainDrawn === this.#generation ? EDIT_MILLIS : BUILD_MILLIS);
+      timed("terrain mesh", () => terrain.process(this.#terrainDrawn === this.#generation ? EDIT_MILLIS : BUILD_MILLIS));
       this.#shadows.invalidate();
     }
     // Outside the branch: a reload with no changed chunk queues no terrain work at all.
@@ -434,7 +442,10 @@ export class IslandScene {
     // The sun (direction and shadow box) moves only with a refreshed map, so the map always matches it.
     if (refresh && this.#sunGround !== undefined) this.#placeSun(l, cam, this.#sunGround);
     this.renderer.shadowMap.needsUpdate = refresh;
+    const r0 = performance.now();
     this.renderer.render(this.scene, cam);
+    // A slow draw (shader compiles, first uploads) shows in the load profile.
+    if (performance.now() - r0 > SLOW_RENDER_MILLIS) measure("render", r0);
     const cpu = performance.now() - t0;
     this.metrics.endFrame(cpu);
     this.#adapt(dt, cpu);

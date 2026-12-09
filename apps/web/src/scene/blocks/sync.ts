@@ -1,6 +1,7 @@
 import type { BlockPos, BlockRules, BlockSummary, BlockWorld, Epoch, WorldEvent, WorldId } from "@symbios/contracts";
 import { ObserverBlocksError, type BlocksExpectation } from "../../observer.ts";
 import type { ConnectionInfo, EventBaselineReason, StreamListener } from "../stream/driver.ts";
+import { measure, timed } from "../timing.ts";
 import { BlockStore, type AppliedChange, type BlockChange } from "./store.ts";
 
 /** The block download the sync needs; ObserverClient provides it. */
@@ -424,6 +425,7 @@ export class BlockSync {
     const gen = ++this.#gen;
     const epoch = this.#epoch!;
     this.#downloads++;
+    const start = performance.now();
     let reply: Promise<BlockWorld>;
     try {
       reply = this.#source.blocks(this.#worldId, { epoch });
@@ -431,7 +433,10 @@ export class BlockSync {
       reply = Promise.reject(err);
     }
     reply.then(
-      (world) => this.#onDownload(gen, r, world),
+      (world) => {
+        measure("blocks download", start);
+        this.#onDownload(gen, r, world);
+      },
       (err: unknown) => this.#onDownloadError(gen, r, err),
     );
   }
@@ -442,7 +447,7 @@ export class BlockSync {
     try {
       if (world.worldId !== this.#worldId) throw new ObserverBlocksError("world", `block download is for ${world.worldId}, expected ${this.#worldId}`);
       if (world.epoch !== this.#epoch) throw new ObserverBlocksError("epoch", `block download is from epoch ${world.epoch}, the stream holds ${this.#epoch}`);
-      store = BlockStore.fromFull(world, this.#rules);
+      store = timed("block store", () => BlockStore.fromFull(world, this.#rules));
     } catch (err) {
       this.#onDownloadError(gen, r, err);
       return;

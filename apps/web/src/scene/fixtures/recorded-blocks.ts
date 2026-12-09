@@ -1,6 +1,7 @@
 import { parse, type BlockWorld, type Epoch, type StreamMessage, type WorldId } from "@symbios/contracts";
 import { ObserverBlocksError, type BlocksExpectation } from "../../observer.ts";
 import type { BlockSource, BlockStream } from "../blocks/sync.ts";
+import { measure, timed } from "../timing.ts";
 
 /** Where the replay page finds the frozen starting-world export (assets/runtime is the site root). */
 export const RECORDED_WORLD_PATH = "world/island.blocks.json.gz";
@@ -66,6 +67,7 @@ export class RecordedBlocks implements BlockSource {
  * already decoded it (Content-Encoding) hands over plain JSON, which is read as is.
  */
 export async function fetchRecordedWorld(url: string, fetchImpl: typeof fetch = (input, init) => fetch(input, init)): Promise<BlockWorld> {
+  const start = performance.now();
   const res = await fetchImpl(url);
   if (!res.ok) throw new Error(`recorded block world: HTTP ${res.status} for ${url}`);
   let bytes = new Uint8Array(await res.arrayBuffer());
@@ -73,7 +75,9 @@ export async function fetchRecordedWorld(url: string, fetchImpl: typeof fetch = 
     const stream = new Blob([bytes]).stream().pipeThrough(new DecompressionStream("gzip"));
     bytes = new Uint8Array(await new Response(stream).arrayBuffer());
   }
-  const world = parse("BlockWorld", JSON.parse(new TextDecoder().decode(bytes)));
+  measure("blocks fetch", start);
+  const json: unknown = timed("blocks json", () => JSON.parse(new TextDecoder().decode(bytes)));
+  const world = timed("blocks schema", () => parse("BlockWorld", json));
   if (world.epoch !== undefined) throw new Error("recorded block world: the export must carry no epoch");
   return world;
 }

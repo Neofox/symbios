@@ -128,7 +128,13 @@ export class ObserverClient {
    * published.
    */
   async blocks(worldId: WorldId, expect?: BlocksExpectation): Promise<BlockWorld> {
-    const world = parse("BlockWorld", await this.#get(`/v1/worlds/${encodeURIComponent(worldId)}/blocks`));
+    // User Timing for the scene's load profile (scene/timing.ts names its spans the same way).
+    const start = performance.now();
+    const body = await this.#get(`/v1/worlds/${encodeURIComponent(worldId)}/blocks`);
+    const fetched = performance.now();
+    const world = parse("BlockWorld", body);
+    performance.measure("symbios:blocks fetch", { start, end: fetched });
+    performance.measure("symbios:blocks schema", { start: fetched, end: performance.now() });
     if (world.worldId !== worldId) {
       throw new ObserverBlocksError("world", `block download is for ${world.worldId}, expected ${worldId}`);
     }
