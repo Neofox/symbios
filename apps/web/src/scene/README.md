@@ -15,12 +15,15 @@ StreamTransport ──► StreamDriver ──► WorldStore ──────�
 ```sh
 pnpm install --frozen-lockfile
 pnpm --filter @symbios/web assets      # compile assets/source → assets/runtime (deterministic)
-pnpm --filter @symbios/web dev         # http://127.0.0.1:5173/
+pnpm --filter @symbios/web dev         # http://127.0.0.1:5173/ (live; start the runtime: go run ./cmd/runtime)
 ```
+
+Without `stream`, the page observes the live runtime for `wld_island` through its own origin's `/v1` API: snapshot polls, event pages for missed events and one verified `/blocks` download per epoch. The dev server proxies `/v1` to `http://127.0.0.1:8080` (`SYMBIOS_RUNTIME_URL` overrides it). If the runtime cannot be reached, the page shows the error and never a stand-in island. With `stream`, it replays a recording with the runtime stopped, using the committed block export (`world/island.blocks.json.gz`) as the recording's block download.
 
 | URL parameter | Values | Effect |
 | - | - | - |
-| `stream` | `day` (default), `island-walk`, `revision-gap`, `epoch-change` | Synthetic day, or a contract fixture from `@symbios/contracts/fixtures` |
+| `stream` | absent (live), `day`, `island-walk`, `revision-gap`, `epoch-change` | Live runtime, synthetic day, or a contract fixture from `@symbios/contracts/fixtures` |
+| `poll` | milliseconds | Live snapshot poll interval (default 1000) |
 | `seek` | seconds | Start the day stream mid-day (server snapshot at that time) |
 | `view` | `island`, `home`, `creature`, `cabin`, `lake`, `spine`, `cove`, `birch`, `map`, `pond`, `bank`, `garden`, `glade`, `stones`, `falls`, `spring`, `quarry`, `tower`, `cave`, `headland`, `wreck` | Camera bookmark (keys `1`–`9` are the first nine) |
 | `rate` | number | Replay speed |
@@ -84,7 +87,9 @@ The look pass (December 2026, `assets/captures/look-pass/`) calmed the ground an
 | - | - |
 | `pnpm --filter @symbios/web exec vitest run src/scene` | Fixture cursors and decisions, no teleport (per-frame step ≤ catch-up cap), revision-gap and epoch-change hold then blend, drop and resume, day stream validity, poses on terrain, reconnect with skipped messages in ≤ 1 resync, mesher and GLB round trip, terrain pins |
 | `pnpm --filter @symbios/web assets:check` | Runtime GLBs, manifest and terrain JSON match the sources byte for byte |
-| `pnpm --filter @symbios/web capture` (dev server running) | Screenshots to `assets/captures/0b-review/`, frame metrics, the same stream checks in a real browser loop |
+| `pnpm --filter @symbios/web capture` (dev server running) | Screenshots to `assets/captures/0b-review/`, frame metrics, the same stream checks in a real browser loop, and every requested URL checked (no `terrain/`, no `/v1` in a replay, no recorded export when live). `--live` also checks the live page (runtime running) |
+| `pnpm --filter @symbios/web fixtures:check` | The day stream validates, names the export's block fingerprint, and stands every pose on block support |
+| `node src/scene/tools/terrain-map.ts [--step 4]` | ASCII map of the block export's exterior tops, materials and water |
 | `pnpm --filter @symbios/web exec node src/scene/tools/soak.ts http://127.0.0.1:5173/` | A 30-minute Chrome run at 1920 × 1080 on high quality. Prints a JSON record each minute with frame times, heap, GPU object counts, warnings and stream progress. |
 
 The stability run keeps one page and one stream driver open. It plays the ten-minute fixture at one-third speed and cycles through the island, creature, cabin, spine and map views once every five minutes. It samples retained JavaScript heap after a diagnostic garbage collection at startup and every ten minutes. The frame interval and CPU percentiles cover the most recent 1,800 frames. Frame and stall counts cover the full run.

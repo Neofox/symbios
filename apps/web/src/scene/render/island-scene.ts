@@ -265,8 +265,10 @@ export class IslandScene {
 
   /** Takes one verified publication; a failure leaves the scene in its error state. */
   #onPublish(pub: BlockPublication): void {
+    const t0 = performance.now();
     try {
       this.#apply(pub);
+      this.loadTimings[`publish_${pub.kind}`] = Math.round(performance.now() - t0);
     } catch (e) {
       this.error = `block world: ${message(e)}`;
       console.error(e);
@@ -405,10 +407,11 @@ export class IslandScene {
     this.water?.sky.position.copy(cam.position);
     const terrain = this.#terrain;
     if (terrain !== undefined && !terrain.ready) {
-      const done = terrain.process(this.#terrainDrawn === this.#generation ? EDIT_MILLIS : BUILD_MILLIS);
-      if (done && this.ground !== undefined) this.#terrainDrawn = this.#generation;
+      terrain.process(this.#terrainDrawn === this.#generation ? EDIT_MILLIS : BUILD_MILLIS);
       this.#shadows.invalidate();
     }
+    // Outside the branch: a reload with no changed chunk queues no terrain work at all.
+    if (terrain?.ready && this.ground !== undefined) this.#terrainDrawn = this.#generation;
     terrain?.update(cam, this.renderer.domElement.height);
     this.props?.update(cam, this.renderer.domElement.height, sightline, dt);
     this.#scatter?.update(cam, this.renderer.domElement.height);

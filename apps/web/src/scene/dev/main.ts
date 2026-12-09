@@ -54,8 +54,8 @@ function statusBanner(): (text: string | undefined, level: "info" | "error") => 
   document.body.append(el);
   return (text, level) => {
     el.hidden = text === undefined;
+    el.textContent = text ?? "";
     if (text === undefined) return;
-    el.textContent = text;
     el.style.background = level === "error" ? "#fde8e6ee" : "#ffffffcc";
     el.style.color = level === "error" ? "#8a1408" : "#223";
   };

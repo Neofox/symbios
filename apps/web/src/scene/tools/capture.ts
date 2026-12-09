@@ -81,8 +81,16 @@ function unknownShot(name: string): never {
   process.exit(2);
 }
 
-async function ready(page: Page, timeout = 30_000): Promise<void> {
-  await page.waitForFunction(() => window.symbios?.ready === true, undefined, { timeout });
+let visitedAt = 0;
+/** Waits for the scene to draw an accepted baseline; returns milliseconds since the page was opened. */
+async function ready(page: Page, timeout = 30_000): Promise<number> {
+  await page.waitForFunction(() => window.symbios?.ready === true, undefined, { timeout, polling: 50 });
+  return Math.round(performance.now() - visitedAt);
+}
+
+/** Waits for the stream and block sync to be attached (the replay clock starts with the loop). */
+async function attached(page: Page): Promise<void> {
+  await page.waitForFunction(() => window.symbios !== undefined, undefined, { timeout: 30_000, polling: 20 });
 }
 
 async function metrics(page: Page): Promise<unknown> {
@@ -93,7 +101,7 @@ async function metrics(page: Page): Promise<unknown> {
 }
 
 /** Samples the creature's visual pose every animation frame for `ms`. */
-async function track(page: Page, ms: number, during?: string): Promise<{ frames: number; maxStep: number; maxStepAt: number; maxStepDt: number; maxSpeed: number; phases: string[]; resyncs: number; backfills: number; decisions: string[] }> {
+async function track(page: Page, ms: number, during?: string): Promise<{ frames: number; maxStep: number; maxStepAt: number; maxStepDt: number; maxSpeed: number; maxStepReady: number; phases: string[]; resyncs: number; backfills: number; decisions: string[] }> {
   return page.evaluate(
     async ([ms, during]) => {
       const s = window.symbios!;
@@ -103,6 +111,8 @@ async function track(page: Page, ms: number, during?: string): Promise<{ frames:
       let maxStepAt = 0;
       let maxStepDt = 0;
       let maxSpeed = 0;
+      // Steps once the scene is ready: the block download and first meshing stall the main thread.
+      let maxStepReady = 0;
       let prevT = performance.now();
       let frames = 0;
       const t0 = performance.now();
@@ -129,6 +139,7 @@ async function track(page: Page, ms: number, during?: string): Promise<{ frames:
                 maxStepDt = dt;
               }
               if (dt > 0) maxSpeed = Math.max(maxSpeed, step / (dt / 1000));
+              if (s.ready) maxStepReady = Math.max(maxStepReady, step);
             }
             last = { x: v.x, z: v.z };
           }
@@ -140,7 +151,7 @@ async function track(page: Page, ms: number, during?: string): Promise<{ frames:
         };
         requestAnimationFrame(f);
       });
-      return { frames, maxStep, maxStepAt, maxStepDt, maxSpeed, phases, resyncs: s.driver.info.resyncCount, backfills: s.driver.info.backfillCount, decisions: s.driver.decisions.slice(-12).map((d) => JSON.stringify(d)) };
+      return { frames, maxStep, maxStepAt, maxStepDt, maxSpeed, maxStepReady, phases, resyncs: s.driver.info.resyncCount, backfills: s.driver.info.backfillCount, decisions: s.driver.decisions.slice(-12).map((d) => JSON.stringify(d)) };
     },
     [ms, during] as const,
   );
@@ -160,6 +171,7 @@ const requests: { page: string; url: string }[] = [];
 page.on("request", (r) => requests.push({ page: pageQuery, url: r.url() }));
 const visit = async (query: string): Promise<void> => {
   pageQuery = query;
+  visitedAt = performance.now();
   await page.goto(`${base}/?${query}`);
 };
 
@@ -173,7 +185,7 @@ await page.waitForTimeout(3000);
 
 for (const s of selected) {
   await visit(`${s.query}&dpr=${DPR}`);
-  await ready(page);
+  const readyMillis = await ready(page);
   if (s.act === "cutaway") await page.keyboard.press("c");
   await page.waitForTimeout(s.settleMs);
   const shot = () => page.screenshot({ path: join(out, `${s.name}.jpg`), type: "jpeg", quality: 88 });
@@ -182,17 +194,20 @@ for (const s of selected) {
   await page.waitForTimeout(4200);
   const m = await metrics(page);
   if (!s.shotFirst) await shot();
-  (report.shots as Record<string, unknown>)[s.name] = { query: s.query, metrics: m };
-  console.log(`${s.name}: ${JSON.stringify(m)}`);
+  (report.shots as Record<string, unknown>)[s.name] = { query: s.query, readyMillis, metrics: m };
+  console.log(`${s.name}: ready in ${readyMillis} ms; ${JSON.stringify(m)}`);
 }
 
 // ---- stream checks in the real browser loop
 const checks = report.checks as Record<string, unknown>;
 if (runChecks) for (const stream of ["revision-gap", "epoch-change", "island-walk"]) {
+  // Short fixtures reach their resync while the island is still meshed: track from the first frame.
   await visit(`stream=${stream}&view=creature&dpr=1`);
-  await ready(page);
+  await attached(page);
   const r = await track(page, 14_000);
-  checks[stream] = r;
+  const readyMillis = await ready(page);
+  const blocks = await page.evaluate(() => ({ sync: window.symbios!.sync.status, epoch: window.symbios!.driver.info.epoch, groundEpoch: window.symbios!.scene.ground?.store.epoch }));
+  checks[stream] = { ...r, readyMillis, blocks };
   console.log(`${stream}: ${JSON.stringify(r)}`);
 }
 if (runChecks) {
@@ -207,7 +222,7 @@ if (runChecks) {
 if (args.includes("--live")) {
   // The default page: the live observer, through the dev server's /v1 proxy.
   await visit("hud=0&dpr=1");
-  await ready(page, 90_000);
+  const readyMillis = await ready(page, 90_000);
   await page.waitForTimeout(3000);
   await page.screenshot({ path: join(out, "live-island.jpg"), type: "jpeg", quality: 88 });
   const live = await page.evaluate(() => {
@@ -225,6 +240,7 @@ if (args.includes("--live")) {
       banner: document.querySelector("#scene-status")?.textContent ?? "",
     };
   });
+  Object.assign(live, { readyMillis });
   checks.live = live;
   console.log(`live: ${JSON.stringify(live)}`);
 }
