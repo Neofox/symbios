@@ -147,7 +147,7 @@ it("maps a placement draft at its stated block layer", () => {
   expect(fromDraft(parse("DecisionDraft", d)).actions[0]).toEqual({ kind: "place", itemType: "cabin", rotation: 2, cell });
 });
 
-it("maps dig, build_block, clear and scenery gather drafts", () => {
+it("maps dig, build_block, clear and scenery gather drafts", async () => {
   const d = draft();
   const base = { ...d.actions[0]!, targetEntityId: null, sceneryId: null, position: null, cell: null, itemType: null };
   const cell = { x: 257, y: 17, z: 261 };
@@ -166,4 +166,8 @@ it("maps dig, build_block, clear and scenery gather drafts", () => {
   const both = draft();
   both.actions = [{ ...base, kind: "gather", sceneryId: "scn_000042", targetEntityId: "ent_000010" }];
   expect(() => fromDraft(parse("DecisionDraft", both))).toThrow(/exactly one of targetEntityId\/sceneryId/);
+  const client = new MockClient(ok(JSON.stringify(both)), ok(JSON.stringify(both)));
+  const res = await make(client).decide(budgeted(), signal);
+  expectValid(res);
+  expect(res.outcome === "failure" && res.code).toBe("invalid_output");
 });

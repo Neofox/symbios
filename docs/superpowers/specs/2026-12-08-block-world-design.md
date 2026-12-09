@@ -19,11 +19,11 @@ These decisions override the rest of this document where they conflict.
   - Material indices are positions in the world manifest's material table. The table is append-only.
   - Two ground materials are added, `autumn_floor` and `pond_bed`, so the converted island keeps its autumn wood and pond beds.
 
+**Art and technical reference:** the voxel-look study at `~/Documents/deepseek-harness/default-workspace/voxel-look-reference`. It covers `BRIEF.md`, `analysis/style-guide.md`, `analysis/lighting.json`, the brush and prototype entries in `source/INDEX.csv`, and Jérôme's notes on the reference game's geometry, water and lighting. Jérôme asked that the study inspire this design "A LOT". Its rules apply wherever this document is silent. The study is visual and technical reference only: its models, textures and names are never shipped (`NOTICE.md`).
+
 ## Amendment, 2026-12-09 (plan 4)
 
 Plan 4's decisions D1–D3 amend the Non-goals line about choppable trees. The forest's trees, and every other static prop of the export, are **clearable scenery with persistent IDs, not entities**. Each prop has a `scn_NNNNNN` ID, numbered in export order and never changed or reused. A manifest table of scenery kinds says which props can be cleared (destructive, for logs, stone or reeds) or gathered (non-destructive, for apples, reeds, stone, clay or ore). Trees stay non-block objects with identity; later species may adopt them by ID. The resource oak stays an entity, and resource-entity `gather` stays out of plan 4.
-
-**Art and technical reference:** the voxel-look study at `~/Documents/deepseek-harness/default-workspace/voxel-look-reference`. It covers `BRIEF.md`, `analysis/style-guide.md`, `analysis/lighting.json`, the brush and prototype entries in `source/INDEX.csv`, and Jérôme's notes on the reference game's geometry, water and lighting. Jérôme asked that the study inspire this design "A LOT". Its rules apply wherever this document is silent. The study is visual and technical reference only: its models, textures and names are never shipped (`NOTICE.md`).
 
 ## Why
 
