@@ -14,6 +14,7 @@ import {
   UniformsUtils,
   Vector3,
 } from "three";
+import { CHUNK_SIZE } from "@symbios/contracts";
 import type { Ground } from "../blocks/ground.ts";
 import { REGION_CHUNKS } from "../blocks/mesher.ts";
 import type { BlockPublication } from "../blocks/sync.ts";
@@ -118,19 +119,30 @@ function regionSurfaces(layout: Layout, rx: number, rz: number, out: MeshBuilder
   const w = Math.min(span, v.size.x - x0), d = Math.min(span, v.size.z - z0);
   const bodies = store.water;
   const mask = new Int32Array(w * d);
+  // Per label ordinal of the Ground: the body's mask key (its 1-based index in the store's list)
+  // when its level lies in the layer, else 0.
+  const keys = new Int32Array(ground.labelOrdinals);
   for (const by of layout.layers) {
     mask.fill(0);
     let any = false;
+    for (let ord = 1; ord < keys.length; ord++) {
+      const b = ground.labelBody(ord);
+      keys[ord] = b !== undefined && layout.bodyLayer.get(b.id) === by ? layout.bodyIndex.get(b.id)! : 0;
+    }
+    // Labels are read straight from the Ground: waterAtCell per cell, without its allocations.
+    const layer = CHUNK_SIZE * CHUNK_SIZE * (by & 15);
     for (let cz = z0 >> 4; cz < (z0 + d) >> 4; cz++) {
       for (let cx = x0 >> 4; cx < (x0 + w) >> 4; cx++) {
-        const chunk = store.chunk(store.chunkIndex(cx, by >> 4, cz));
-        // A uniform chunk is wholly water or wholly not.
-        if (chunk.cells === undefined && !ground.waterAtCell({ x: cx << 4, y: by, z: cz << 4 })) continue;
-        for (let z = cz << 4; z < (cz + 1) << 4; z++) {
-          for (let x = cx << 4; x < (cx + 1) << 4; x++) {
-            const b = ground.waterAtCell({ x, y: by, z });
-            if (!b || layout.bodyLayer.get(b.id) !== by || covered(ground, x, by, z, b.levelMm)) continue;
-            mask[x - x0 + w * (z - z0)] = layout.bodyIndex.get(b.id)!;
+        const labels = ground.waterLabels(store.chunkIndex(cx, by >> 4, cz));
+        if (labels === undefined) continue;
+        for (let lz = 0; lz < CHUNK_SIZE; lz++) {
+          for (let lx = 0; lx < CHUNK_SIZE; lx++) {
+            const ord = labels[lx + CHUNK_SIZE * lz + layer]!;
+            if (ord === 0) continue;
+            const key = keys[ord]!;
+            const x = (cx << 4) + lx, z = (cz << 4) + lz;
+            if (key === 0 || covered(ground, x, by, z, bodies[key - 1]!.levelMm)) continue;
+            mask[x - x0 + w * (z - z0)] = key;
             any = true;
           }
         }

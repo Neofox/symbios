@@ -47,22 +47,21 @@ export interface ShadowGround {
  * The block world for the fit: the exterior top of every block column (Ground.exterior), the
  * highest exposed solid, which is a receiver's upper bound (a column maximum suits the sun's box
  * even under a bridge, though never a creature's feet). The volume's footprint bounds the island.
+ * Heights are read lazily from Ground's per-chunk-column cache; `top` scans only the highest
+ * chunk layers that hold a solid block.
  */
 export function blockShadowGround(ground: Ground): ShadowGround {
-  const v = ground.store.volume;
+  const store = ground.store;
+  const v = store.volume;
   const bm = v.blockMeters;
   const w = v.size.x;
   const dep = v.size.z;
-  const heights = new Float32Array(w * dep);
-  let top = -Infinity;
-  for (let z = 0; z < dep; z++)
-    for (let x = 0; x < w; x++) {
-      const h = ground.exterior(v.origin.x + (x + 0.5) * bm, v.origin.z + (z + 0.5) * bm)?.topY ?? v.origin.y;
-      heights[z * w + x] = h;
-      top = Math.max(top, h);
-    }
   const ox = v.origin.x;
   const oz = v.origin.z;
+  // A column's height is the top of its exterior block, or the volume's floor without one.
+  const topOf = (by: number): number => (by < 0 ? v.origin.y : v.origin.y + (by + 1) * bm);
+  // The highest top: a column without a solid block tops out at the floor, below every block top.
+  const top = topOf(ground.highestSolid());
   const inv = 1 / bm;
   return {
     minX: ox,
@@ -73,7 +72,7 @@ export function blockShadowGround(ground: Ground): ShadowGround {
     height(x, z) {
       const cx = Math.min(w - 1, Math.max(0, Math.floor((x - ox) * inv)));
       const cz = Math.min(dep - 1, Math.max(0, Math.floor((z - oz) * inv)));
-      return heights[cz * w + cx]!;
+      return topOf(ground.exteriorColumns(cx >> 4, cz >> 4)[(cx & 15) + 16 * (cz & 15)]!);
     },
   };
 }

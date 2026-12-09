@@ -36,7 +36,6 @@ export interface GroundStats {
 }
 
 const NO_COLUMN = -1;
-const UNKNOWN = -2;
 const MAX_ORDINAL = 0xffff;
 const now = (): number => (typeof performance === "undefined" ? Date.now() : performance.now());
 
@@ -59,7 +58,7 @@ export class Ground {
   readonly stats: GroundStats;
   readonly #rules: BlockRules;
   readonly #category: Uint8Array;
-  /** Per chunk column: 256 cached exterior block heights, or undefined until first asked. */
+  /** Per chunk column: 256 cached exterior block heights (NO_COLUMN without one), or undefined until first asked. */
   readonly #columns: readonly (Int16Array | undefined)[];
   /** Per chunk: body ordinal of each cell (0 = none), allocated when a chunk holds water. */
   readonly #labels: readonly (Uint16Array | undefined)[];
@@ -191,20 +190,89 @@ export class Ground {
     const bz = Math.floor((z - v.origin.z) / bm);
     const s = v.size;
     if (!Number.isFinite(bx) || !Number.isFinite(bz) || bx < 0 || bz < 0 || bx >= s.x || bz >= s.z) return undefined;
+    const by = this.exteriorColumns(bx >> 4, bz >> 4)[(bx & 15) + CHUNK_SIZE * (bz & 15)]!;
+    return by < 0 ? undefined : this.#hit(bx, by, bz);
+  }
+
+  /**
+   * The exterior block y (the highest solid block) of each of the 256 columns of chunk column
+   * (cx, cz), at `x + 16 z` within it, or -1 for a column without one. Filled in one pass per
+   * chunk column on first use and cached; treat it as read-only.
+   */
+  exteriorColumns(cx: number, cz: number): Int16Array {
     const g = this.store.chunkGrid;
-    const col = (bx >> 4) + g.x * (bz >> 4);
+    const col = cx + g.x * cz;
     let heights = this.#columns[col];
     if (heights === undefined) {
-      heights = new Int16Array(CHUNK_SIZE * CHUNK_SIZE).fill(UNKNOWN);
+      heights = this.#fillColumns(cx, cz);
       (this.#columns as (Int16Array | undefined)[])[col] = heights;
     }
-    const k = (bx & 15) + CHUNK_SIZE * (bz & 15);
-    let by = heights[k]!;
-    if (by === UNKNOWN) {
-      by = this.#scan(bx, bz, s.y - 1, false);
-      heights[k] = by < 0 ? NO_COLUMN : by;
+    return heights;
+  }
+
+  /**
+   * The y of the highest solid block in the volume, or -1 without one. Scans chunk layers from the
+   * top and stops at the first layer that holds a solid block, so it fills no column.
+   */
+  highestSolid(): number {
+    const store = this.store;
+    const g = store.chunkGrid;
+    const layer = CHUNK_SIZE * CHUNK_SIZE;
+    for (let cy = g.y - 1; cy >= 0; cy--) {
+      let top = -1;
+      for (let cz = 0; cz < g.z; cz++)
+        for (let cx = 0; cx < g.x; cx++) {
+          const c = store.chunk(store.chunkIndex(cx, cy, cz));
+          if (c.cells === undefined) {
+            if (this.#category[c.uniform!] === SOLID) return cy * CHUNK_SIZE + CHUNK_SIZE - 1;
+            continue;
+          }
+          const cells = c.cells;
+          for (let y = CHUNK_SIZE - 1; y > top; y--) {
+            let found = false;
+            for (let k = layer * y; k < layer * (y + 1); k++)
+              if (this.#category[cells[k]!] === SOLID) {
+                found = true;
+                break;
+              }
+            if (found) {
+              top = y;
+              break;
+            }
+          }
+        }
+      if (top >= 0) return cy * CHUNK_SIZE + top;
     }
-    return by < 0 ? undefined : this.#hit(bx, by, bz);
+    return -1;
+  }
+
+  /** Scans a chunk column from the top: uniform chunks are crossed whole, others a column at a time. */
+  #fillColumns(cx: number, cz: number): Int16Array {
+    const store = this.store;
+    const columns = CHUNK_SIZE * CHUNK_SIZE;
+    const heights = new Int16Array(columns).fill(NO_COLUMN);
+    let open = columns;
+    for (let cy = store.chunkGrid.y - 1; cy >= 0 && open > 0; cy--) {
+      const c = store.chunk(store.chunkIndex(cx, cy, cz));
+      const low = cy * CHUNK_SIZE;
+      if (c.cells === undefined) {
+        if (this.#category[c.uniform!] !== SOLID) continue;
+        for (let k = 0; k < columns; k++) if (heights[k] === NO_COLUMN) heights[k] = low + CHUNK_SIZE - 1;
+        break;
+      }
+      const cells = c.cells;
+      for (let k = 0; k < columns; k++) {
+        if (heights[k] !== NO_COLUMN) continue;
+        for (let y = CHUNK_SIZE - 1; y >= 0; y--) {
+          if (this.#category[cells[k + columns * y]!] === SOLID) {
+            heights[k] = low + y;
+            open--;
+            break;
+          }
+        }
+      }
+    }
+    return heights;
   }
 
   /** The water body whose region holds the block `pos`, or undefined (not water, or outside). */
@@ -215,6 +283,26 @@ export class Ground {
     if (labels === undefined) return undefined;
     const ord = labels[(pos.x & 15) + CHUNK_SIZE * ((pos.z & 15) + CHUNK_SIZE * (pos.y & 15))]!;
     return ord === 0 ? undefined : this.#bodies.get(this.#ids[ord]!);
+  }
+
+  /**
+   * The water labels of chunk `index`, one per cell: 0 for a cell in no body's region, otherwise an
+   * ordinal that `labelBody` names. Only water cells carry one. Undefined for a chunk without
+   * labelled water. Read-only: a fast path for consumers that sweep whole chunks.
+   */
+  waterLabels(index: number): Uint16Array | undefined {
+    return this.#labels[index];
+  }
+
+  /** The number of label ordinals in use, plus one (0 is "no body"). */
+  get labelOrdinals(): number {
+    return this.#ids.length;
+  }
+
+  /** The body a water label ordinal names, or undefined (0, or a body that no longer exists). */
+  labelBody(ordinal: number): WaterBody | undefined {
+    const id = this.#ids[ordinal];
+    return id === undefined || id === "" ? undefined : this.#bodies.get(id);
   }
 
   /** True when the block `pos` is inside the volume and made of a solid (ground, building or bedrock) material. */

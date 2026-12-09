@@ -118,6 +118,13 @@ export async function buildScatter(initial: Ground, lib: AssetLibrary): Promise<
   const chunks = new Map<number, Chunk>();
   const hidden = new Set<number>();
 
+  /** The exterior top of the block column holding (x, z), inside the volume, or its floor. */
+  const columnTop = (x: number, z: number): number => {
+    const bx = Math.floor((x - volume.origin.x) / bm);
+    const bz = Math.floor((z - volume.origin.z) / bm);
+    const by = ground.exteriorColumns(bx >> 4, bz >> 4)[(bx & 15) + 16 * (bz & 15)]!;
+    return by < 0 ? volume.origin.y : volume.origin.y + (by + 1) * bm;
+  };
   /** Chunk bounds from the exterior block tops (computed up front for culling). */
   const boxOf = (cx: number, cz: number): Box3 => {
     let lo = Infinity;
@@ -126,7 +133,7 @@ export async function buildScatter(initial: Ground, lib: AssetLibrary): Promise<
     const z0 = volume.origin.z + cz * CHUNK;
     for (let z = z0 + bm / 2; z < Math.min(z0 + CHUNK, volume.origin.z + widthZ); z += bm)
       for (let x = x0 + bm / 2; x < Math.min(x0 + CHUNK, volume.origin.x + widthX); x += bm) {
-        const h = ground.exterior(x, z)?.topY ?? volume.origin.y;
+        const h = columnTop(x, z);
         lo = Math.min(lo, h);
         hi = Math.max(hi, h);
       }
@@ -143,40 +150,46 @@ export async function buildScatter(initial: Ground, lib: AssetLibrary): Promise<
     const store = ground.store;
     const seed = store.scatterSeed;
     const slugs = store.materials;
-    const taken = new Uint8Array(tilesPerChunk * tilesPerChunk);
-    const out: Chunk = { box: boxes[cz * cw + cx]!, layers: [] };
-    for (const layer of layers) {
-      const rule = layer.rule;
-      const mats: number[] = [];
-      const cells: number[] = [];
-      for (let lz = 0; lz < tilesPerChunk; lz++)
-        for (let lx = 0; lx < tilesPerChunk; lx++) {
-          const tx = cx * tilesPerChunk + lx;
-          const tz = cz * tilesPerChunk + lz;
-          if (tx >= tilesX || tz >= tilesZ || taken[lz * tilesPerChunk + lx]) continue;
-          const x = volume.origin.x + (tx + 0.5) * tile;
-          const z = volume.origin.z + (tz + 0.5) * tile;
-          const top = ground.exterior(x, z);
-          if (top === undefined) continue;
-          const surface = slugs[top.material]!;
+    const mats: number[][] = layers.map(() => []);
+    const cells: number[][] = layers.map(() => []);
+    // Tile by tile, the layers in order: the first layer that places on a tile takes it. The
+    // tile's exterior top is looked up once, not once per layer.
+    for (let lz = 0; lz < tilesPerChunk; lz++)
+      for (let lx = 0; lx < tilesPerChunk; lx++) {
+        const tx = cx * tilesPerChunk + lx;
+        const tz = cz * tilesPerChunk + lz;
+        if (tx >= tilesX || tz >= tilesZ) continue;
+        const x = volume.origin.x + (tx + 0.5) * tile;
+        const z = volume.origin.z + (tz + 0.5) * tile;
+        const top = ground.exterior(x, z);
+        if (top === undefined) continue;
+        const surface = slugs[top.material]!;
+        let open: boolean | undefined;
+        for (let li = 0; li < layers.length; li++) {
+          const rule = layers[li]!.rule;
           if (!rule.surfaces.includes(surface)) continue;
           // Exposed to the air (not under water) and dry.
-          const above = { x: top.block.x, y: top.block.y + 1, z: top.block.z };
-          if ((above.y < volume.size.y && store.materialAt(above) !== 0) || store.wetAt(top.block)) continue;
+          if (open === undefined) {
+            const above = { x: top.block.x, y: top.block.y + 1, z: top.block.z };
+            open = !((above.y < volume.size.y && store.materialAt(above) !== 0) || store.wetAt(top.block));
+          }
+          if (!open) break;
           const patch = valueNoise2(tx / 10, tz / 10, seed + rule.seed * 31);
           if (patch < rule.patch) continue;
           // Open turf has occasional tufts; flowers cluster on the meadow and forest floor.
           const density = surface === "grass" ? rule.density * 0.28 : rule.density;
           if (hash3(tx, rule.seed, tz, seed) > density * (0.5 + patch)) continue;
-          taken[lz * tilesPerChunk + lx] = 1;
           q.setFromAxisAngle(up, (Math.floor(hash3(tx, 9, tz, rule.seed) * 4) * Math.PI) / 2);
           m.compose(new Vector3(x, top.topY, z), q, one);
-          mats.push(...m.elements);
-          cells.push(scatterColumn(volume, x, z));
+          mats[li]!.push(...m.elements);
+          cells[li]!.push(scatterColumn(volume, x, z));
+          break; // taken
         }
-      out.layers.push({ matrices: new Float32Array(mats), cells: new Int32Array(cells) });
-    }
-    return out;
+      }
+    return {
+      box: boxes[cz * cw + cx]!,
+      layers: layers.map((_, li) => ({ matrices: new Float32Array(mats[li]!), cells: new Int32Array(cells[li]!) })),
+    };
   }
 
   const ensureCapacity = (layer: Layer, n: number) => {
@@ -197,6 +210,10 @@ export async function buildScatter(initial: Ground, lib: AssetLibrary): Promise<
       return inst;
     });
   };
+
+  // The meshes exist before the first update, so their shader programs can be compiled ahead of
+  // the frame that first draws them.
+  for (const layer of layers) ensureCapacity(layer, 0);
 
   const frustum = new Frustum();
   const vp = new Matrix4();

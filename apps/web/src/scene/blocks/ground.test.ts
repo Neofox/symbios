@@ -402,3 +402,38 @@ describe("Ground from a verified download", () => {
         for (let x = 0; x < s.x; x++) expect(next.waterAtCell({ x, y, z })?.id, `(${x},${y},${z})`).toBe(truth.waterAtCell({ x, y, z })?.id);
   });
 });
+
+describe("Ground.exteriorColumns", () => {
+  it("holds the exterior block of every column of a chunk column, as a scan down each column finds it", async () => {
+    const { islandBlocks } = await import("../fixtures/island-export.ts");
+    const { store, rules } = islandBlocks();
+    const ground = Ground.fromStore(store, rules);
+    const v = store.volume;
+    const solid = new Set(rules.materials.flatMap((m, i) => (m.category === "ground" || m.category === "building" || m.category === "bedrock" ? [i] : [])));
+    for (let cz = 0; cz < store.chunkGrid.z; cz += 3)
+      for (let cx = 0; cx < store.chunkGrid.x; cx += 3) {
+        const heights = ground.exteriorColumns(cx, cz);
+        expect(heights).toHaveLength(256);
+        for (let k = 0; k < 256; k += 5) {
+          const x = cx * 16 + (k & 15), z = cz * 16 + (k >> 4);
+          let y = v.size.y - 1;
+          while (y >= 0 && !solid.has(store.materialAt({ x, y, z }))) y--;
+          if (heights[k] !== y) expect.fail(`column (${x},${z}): ${heights[k]}, scan ${y}`);
+          expect(ground.exterior(v.origin.x + (x + 0.5) * v.blockMeters, v.origin.z + (z + 0.5) * v.blockMeters)?.block.y ?? -1).toBe(y);
+        }
+      }
+  });
+
+  it("knows the highest solid block of the volume without filling every column", async () => {
+    const { islandBlocks } = await import("../fixtures/island-export.ts");
+    const { store, rules } = islandBlocks();
+    let highest = -1;
+    const all = Ground.fromStore(store, rules);
+    for (let cz = 0; cz < store.chunkGrid.z; cz++)
+      for (let cx = 0; cx < store.chunkGrid.x; cx++) for (const by of all.exteriorColumns(cx, cz)) highest = Math.max(highest, by);
+    expect(highest).toBeGreaterThan(0);
+    expect(Ground.fromStore(store, rules).highestSolid()).toBe(highest);
+    const empty = fixture(() => {}, []);
+    expect(empty.ground.highestSolid()).toBe(-1);
+  });
+});

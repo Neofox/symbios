@@ -6,7 +6,11 @@
 //
 //   pnpm --filter @symbios/web dev --port 5200     # live also needs the runtime behind /v1
 //   pnpm --filter @symbios/web run cold-load --base http://127.0.0.1:5200 [--runs 3]
-//     [--pages live,day] [--out apps/web/.captures/cold-load]
+//     [--pages live,day] [--out apps/web/.captures/cold-load] [--max-task 60]
+//
+// With --max-task, it exits non-zero when a page's median longest main-thread task is longer than
+// that many milliseconds. The browser reports only tasks over 50 ms, so a page without one has a
+// longest task of 0.
 //
 // Headed Chrome through playwright-core, like the capture tool, so WebGL runs on the real GPU.
 import { mkdirSync, writeFileSync } from "node:fs";
@@ -27,6 +31,8 @@ const VIEWPORT = { width: 1600, height: 900 };
 const DPR = 2;
 const PAGES: Record<string, string> = { live: "hud=0", day: "stream=day&hud=0" };
 const pages = opt("pages", "live,day").split(",");
+const maxTask = Number(opt("max-task", "Infinity"));
+const failures: string[] = [];
 for (const p of pages) if (!(p in PAGES)) throw new Error(`unknown page "${p}"; valid: ${Object.keys(PAGES).join(", ")}`);
 /** Spans after ready that still belong to the load (props and scatter swap in, late tasks). */
 const TAIL_MILLIS = 1500;
@@ -143,6 +149,7 @@ for (const name of pages) {
     errors: results.flatMap((x) => x.errors),
   };
   (report.pages as Record<string, unknown>)[name] = { summary, runs: results };
+  if (summary.longestTaskMedian > maxTask) failures.push(`${name}: median longest task ${summary.longestTaskMedian} ms > ${maxTask} ms`);
   console.log(`${name}: ready ${summary.readyMillis.join(", ")} ms (median ${summary.readyMedian}); longest task ${summary.longestTask.join(", ")} ms (median ${summary.longestTaskMedian}); long tasks ${summary.longTasksOver50.join(", ")}`);
   for (const [n, p] of Object.entries(phases)) console.log(`  ${n.padEnd(22)} total ${String(p.total).padStart(7)} ms  max ${String(p.max).padStart(7)} ms  x${p.count}`);
   // The longest frames of the median run, with their scripts, to attribute the stalls.
@@ -154,3 +161,5 @@ for (const name of pages) {
 writeFileSync(join(out, "cold-load.json"), `${JSON.stringify(report, null, 2)}\n`);
 console.log(`wrote ${join(out, "cold-load.json")}`);
 await browser.close();
+for (const f of failures) console.error(`FAIL ${f}`);
+if (failures.length > 0) process.exit(1);

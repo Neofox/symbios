@@ -62,10 +62,15 @@ function statusBanner(): (text: string | undefined, level: "info" | "error") => 
 }
 
 async function main(): Promise<void> {
+  // The schema compile of the first parse (about 40 ms) and the renderer's creation each get a
+  // task of their own, apart from module evaluation.
+  const nextTask = () => new Promise((resolve) => setTimeout(resolve, 0));
+  await nextTask();
   const canvas = document.querySelector<HTMLCanvasElement>("#scene")!;
   const banner = statusBanner();
   banner(live ? `live ${LIVE_WORLD}: connecting to the runtime` : `replay ${replayName}: loading`, "info");
   const world = parse("WorldManifest", islandManifest);
+  await nextTask();
   const dpr = params.get("dpr");
   const scene = new IslandScene({
     canvas,

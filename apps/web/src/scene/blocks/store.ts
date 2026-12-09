@@ -180,10 +180,12 @@ export interface LoadOptions {
 /** Verification per slice: well under a 16 ms frame, so the page keeps drawing while it runs. */
 const LOAD_SLICE_MILLIS = 8;
 
-/** Yields to the event loop: other tasks, input and frames run before the next slice. */
+/**
+ * Yields to the event loop: other tasks, input and frames run before the next slice. Not
+ * scheduler.yield, whose continuations run ahead of rendering, so the page would not draw while
+ * the slices run.
+ */
 function yieldToTasks(): Promise<void> {
-  const scheduler = (globalThis as { scheduler?: { yield?: () => Promise<void> } }).scheduler;
-  if (scheduler?.yield !== undefined) return scheduler.yield();
   if (typeof MessageChannel !== "undefined") {
     // Not setTimeout: nested timers are clamped to 4 ms.
     return new Promise((resolve) => {
@@ -287,19 +289,23 @@ export class BlockStore {
 
   /**
    * fromFull, spread over several tasks: it verifies for about `budgetMillis`, awaits `pause`,
-   * and repeats. The first slice runs before the first pause. The checks, their order, their
-   * messages and the store are fromFull's.
+   * and repeats. The first slice runs before the first pause, and a load that paused pauses once
+   * more before it resolves. The checks, their order, their messages and the store are fromFull's.
    */
   static async load(world: BlockWorld, rules: BlockRules, options: LoadOptions = {}): Promise<BlockStore> {
     const budget = options.budgetMillis ?? LOAD_SLICE_MILLIS;
     const pause = options.pause ?? yieldToTasks;
     const steps = BlockStore.#building(world, rules);
-    for (;;) {
+    for (let paused = false; ; paused = true) {
       const start = performance.now();
       let r = steps.next();
       while (!r.done && performance.now() - start < budget) r = steps.next();
       measure("block store slice", start);
-      if (r.done) return r.value;
+      if (r.done) {
+        // A sliced load hands its store over in a task of its own, apart from its last slice.
+        if (paused) await pause();
+        return r.value;
+      }
       await pause();
     }
   }

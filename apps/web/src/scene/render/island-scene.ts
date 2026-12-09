@@ -315,6 +315,18 @@ export class IslandScene {
         scatter.dispose();
         return;
       }
+      // Lit as the next frame lights them: a lamp that is on adds a point light to every program.
+      const lights = lightStaticProps(props.group);
+      const lamps = lampStrength(this.lighting.sunElevation);
+      for (const lamp of lights) setLampStrength(lamp, lamps);
+      start = performance.now();
+      await this.#precompile(props.group, scatter.group);
+      measure("precompile", start);
+      if (!this.#readiness.current(generation)) {
+        props.dispose();
+        scatter.dispose();
+        return;
+      }
       // An edit that landed while the scatter was built.
       if (this.ground !== built) scatter.setGround(this.ground!);
       this.props?.dispose();
@@ -324,7 +336,7 @@ export class IslandScene {
       this.static.add(props.group, scatter.group);
       freeze(props.group);
       freeze(scatter.group);
-      this.#propLights = lightStaticProps(props.group);
+      this.#propLights = lights;
       this.#footprintKey = "";
       this.#readiness.staticBuilt(generation);
       this.#shadows.invalidate();
@@ -332,6 +344,30 @@ export class IslandScene {
       if (this.#readiness.current(generation)) this.error = `props and scatter: ${message(e)}`;
       console.error(e);
     }
+  }
+
+  /**
+   * Compiles the shader programs that drawing `incoming` will need before it joins the scene, in
+   * parallel where the GPU allows (KHR_parallel_shader_compile), so the swap frame does not stall
+   * on compiles. Its lamps change the light count of every lit material, so the drawn world's
+   * materials are compiled again with the new lights, the outgoing props' lamps left out.
+   */
+  async #precompile(...incoming: Object3D[]): Promise<void> {
+    const staged = new Scene();
+    staged.fog = this.scene.fog;
+    staged.add(...incoming);
+    const outgoing = this.props?.group;
+    const shown = outgoing?.visible ?? false;
+    if (outgoing !== undefined) outgoing.visible = false; // its lamps are not gathered
+    let compiled: Promise<unknown>[];
+    try {
+      const cam = this.rig.active;
+      compiled = [this.renderer.compileAsync(this.scene, cam, staged), this.renderer.compileAsync(staged, cam, this.scene)];
+    } finally {
+      if (outgoing !== undefined) outgoing.visible = shown;
+    }
+    await Promise.all(compiled);
+    for (const o of incoming) staged.remove(o);
   }
 
   resize(): void {
