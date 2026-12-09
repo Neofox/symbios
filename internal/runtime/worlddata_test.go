@@ -8,9 +8,11 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"symbios/generated/go/contracts"
+	"symbios/internal/blocks"
 	"symbios/internal/world"
 )
 
@@ -276,5 +278,42 @@ func TestRuntimeRejectsMismatchedBundleManifest(t *testing.T) {
 	data.Manifest.WorldID = "wld_other"
 	if _, err = New(Config{}, data, nil, NewMemoryEventLog()); err == nil {
 		t.Fatal("mismatched bundle accepted")
+	}
+}
+
+// The island sea sits at 375 mm. The generic validators accept any level, so
+// the loader pins it for the island only: a self-consistent export (valid
+// fingerprints) with another sea level must still be refused.
+func TestInstalledWorldRejectsWrongSeaLevel(t *testing.T) {
+	wd, ad := installedIsland(t)
+	p := filepath.Join(ad, "world/island.blocks.json.gz")
+	var w contracts.BlockWorld
+	if err := json.Unmarshal(exportBytes(t, p), &w); err != nil {
+		t.Fatal(err)
+	}
+	sea := -1
+	for i := range w.Water {
+		if w.Water[i].ID == "wb_sea" {
+			sea = i
+		}
+	}
+	if sea < 0 || w.Water[sea].LevelMm != 375 {
+		t.Fatalf("committed island sea = %d, want wb_sea at 375 mm", sea)
+	}
+	w.Water[sea].LevelMm = 376
+	count := (w.Volume.Size.X / w.Volume.ChunkSize) * (w.Volume.Size.Y / w.Volume.ChunkSize) * (w.Volume.Size.Z / w.Volume.ChunkSize)
+	fps := make([]string, count)
+	for _, c := range w.Chunks {
+		fps[c.I] = c.Fingerprint
+	}
+	w.Fingerprint = blocks.WorldFingerprint(fps, w.Water)
+	raw, err := json.Marshal(w)
+	if err != nil {
+		t.Fatal(err)
+	}
+	rewriteExport(t, p, raw, 1)
+	_, err = LoadWorld(wd, ad)
+	if err == nil || !strings.Contains(err.Error(), "375") {
+		t.Fatalf("LoadWorld err = %v, want a refusal naming the 375 mm island sea", err)
 	}
 }

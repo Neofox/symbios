@@ -487,6 +487,15 @@ describe("convertIsland", { timeout: 60_000 }, () => {
     expect(convertIsland(flat, rules).water.find((b) => b.id === "wb_upper")!.falls.length).toBe(256);
   });
 
+  it("puts the island sea at 375 mm, in the converter and in the committed export", () => {
+    // Pinned for the island only; the generic validators and shared vectors keep their own levels.
+    expect(world().water.find((b) => b.id === "wb_sea")?.levelMm).toBe(375);
+    const committed = JSON.parse(
+      gunzipSync(readFileSync(new URL("../../../../../assets/runtime/world/island.blocks.json.gz", import.meta.url))).toString("utf8"),
+    ) as { water: { id: string; levelMm: number }[] };
+    expect(committed.water.find((b) => b.id === "wb_sea")?.levelMm).toBe(375);
+  });
+
   it("converts deterministically", () => {
     const again = convertIsland(t, rules);
     expect(again).toEqual(world());

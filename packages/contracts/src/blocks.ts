@@ -209,11 +209,13 @@ const utf8 = new TextEncoder();
 export function worldFingerprint(chunks: readonly string[], bodies: readonly WaterBody[]): string {
   const sorted = [...bodies].sort((a, b) => compareBytes(a.id, b.id));
   const parts: Uint8Array[] = [];
-  chunks.forEach((c, i) => {
+  // By index: forEach skips unassigned slots of a sparse array, which are omitted chunks too.
+  for (let i = 0; i < chunks.length; i++) {
+    const c = chunks[i] ?? "";
     const f = c === "" ? airFingerprint() : c;
     if (!/^[0-9a-f]{16}$/.test(f)) throw new Error(`chunk ${i} fingerprint "${c}" is not 16 lowercase hex characters`);
     parts.push(Uint8Array.from(f.match(/../g) ?? [], (h) => parseInt(h, 16)));
-  });
+  }
   for (const b of sorted) {
     const head = utf8.encode(b.id);
     const fixed = new Uint8Array(head.length + 1 + 1 + 6 + 4 + 8 + 4 + 2);

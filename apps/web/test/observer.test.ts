@@ -1,6 +1,7 @@
-import { ContractValidationError, type WorldEvent } from "@symbios/contracts";
+import { ContractValidationError, parse, type BlockWorld, type WorldEvent } from "@symbios/contracts";
 import { WorldEventFixtures, WorldSnapshotFixtures } from "@symbios/contracts/fixtures";
 import { describe, expect, it } from "vitest";
+import tinyJson from "../../../contracts/v1/fixtures/valid/BlockWorld/tiny.json" with { type: "json" };
 import { ObserverClient, ObserverHttpError } from "../src/observer.ts";
 
 const json = (status: number, body: unknown) =>
@@ -52,5 +53,67 @@ describe("ObserverClient", () => {
     const err = await client.backfill("wld_island", 99).catch((e: unknown) => e);
     expect(err).toBeInstanceOf(ObserverHttpError);
     expect((err as ObserverHttpError).error?.code).toBe("conflict");
+  });
+
+  describe("blocks", () => {
+    const EPOCH = "ep_00000000000000000000000001";
+    const live = (over: Partial<BlockWorld> = {}): BlockWorld => ({
+      ...parse("BlockWorld", structuredClone(tinyJson)),
+      worldId: "wld_island",
+      epoch: EPOCH,
+      ...over,
+    });
+
+    it("downloads the full world with no query and an encoded world id", async () => {
+      const urls: string[] = [];
+      const client = new ObserverClient("http://rt/", async (input) => {
+        urls.push(String(input));
+        return json(200, live());
+      });
+      const w = await client.blocks("wld_island", { epoch: EPOCH });
+      expect(w.fingerprint).toBe("7deea757ff5ba750");
+      // A malformed id is still encoded before it reaches the path (the response is refused).
+      await client.blocks("wld_a/b?x", { epoch: EPOCH }).catch(() => undefined);
+      expect(urls).toEqual(["http://rt/v1/worlds/wld_island/blocks", "http://rt/v1/worlds/wld_a%2Fb%3Fx/blocks"]);
+    });
+
+    it("surfaces ApiErrors through the shared error path", async () => {
+      const client = new ObserverClient("http://rt", async () => json(404, { code: "not_found", message: "no world" }));
+      const err = await client.blocks("wld_island", { epoch: EPOCH }).catch((e: unknown) => e);
+      expect(err).toBeInstanceOf(ObserverHttpError);
+      expect((err as ObserverHttpError).status).toBe(404);
+      expect((err as ObserverHttpError).error?.code).toBe("not_found");
+    });
+
+    it("validates against the BlockWorld contract", async () => {
+      const bad = { ...live(), eventCursor: -1 };
+      const client = new ObserverClient("http://rt", async () => json(200, bad));
+      await expect(client.blocks("wld_island", { epoch: EPOCH })).rejects.toBeInstanceOf(ContractValidationError);
+    });
+
+    it("rejects a download for another world", async () => {
+      const client = new ObserverClient("http://rt", async () => json(200, live({ worldId: "wld_else" })));
+      await expect(client.blocks("wld_island", { epoch: EPOCH })).rejects.toMatchObject({ name: "ObserverBlocksError", reason: "world" });
+    });
+
+    it("rejects a download from another epoch, so a late response never becomes the scene", async () => {
+      const client = new ObserverClient("http://rt", async () => json(200, live({ epoch: "ep_00000000000000000000000002" })));
+      await expect(client.blocks("wld_island", { epoch: EPOCH })).rejects.toMatchObject({ name: "ObserverBlocksError", reason: "epoch" });
+    });
+
+    it("requires a live download to carry an epoch, with or without an expected one", async () => {
+      const { epoch: _epoch, ...noEpoch } = live();
+      const client = new ObserverClient("http://rt", async () => json(200, noEpoch));
+      await expect(client.blocks("wld_island", { epoch: EPOCH })).rejects.toMatchObject({ reason: "epoch" });
+      await expect(client.blocks("wld_island")).rejects.toMatchObject({ reason: "epoch" });
+    });
+
+    it("accepts any epoch when none is expected, and an epoch-less export only for a recording", async () => {
+      const client = new ObserverClient("http://rt", async () => json(200, live()));
+      expect((await client.blocks("wld_island")).epoch).toBe(EPOCH);
+      const { epoch: _epoch, ...exportShape } = live();
+      const recording = new ObserverClient("http://rt", async () => json(200, exportShape));
+      expect((await recording.blocks("wld_island", { recording: true })).epoch).toBeUndefined();
+    });
   });
 });

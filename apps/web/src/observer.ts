@@ -1,10 +1,13 @@
 import {
   type ApiError,
+  type BlockWorld,
   ContractValidationError,
   CURRENT_PROTOCOL_VERSION,
+  type Epoch,
   type EventPage,
   parse,
   type WorldEvent,
+  type WorldId,
   type WorldSnapshot,
 } from "@symbios/contracts";
 
@@ -29,6 +32,24 @@ export class ObserverProtocolError extends Error {
     this.receivedVersion = receivedVersion;
   }
 }
+
+/** A block download that is not the one the caller asked for. */
+export class ObserverBlocksError extends Error {
+  readonly reason: "world" | "epoch";
+
+  constructor(reason: "world" | "epoch", message: string) {
+    super(message);
+    this.name = "ObserverBlocksError";
+    this.reason = reason;
+  }
+}
+
+/**
+ * What a block download must belong to. A live download names the epoch the observer holds, or
+ * none yet (any epoch, but it must carry one). A fixture or exported world has no epoch, and the
+ * caller says so with `recording`.
+ */
+export type BlocksExpectation = { readonly epoch: Epoch } | { readonly recording: true };
 
 /**
  * Read-only observer client for the runtime's HTTP surface. Every response is
@@ -96,5 +117,26 @@ export class ObserverClient {
       if (!p.hasMore) return out;
     }
     throw new Error(`backfill exceeded ${maxPages} pages`);
+  }
+
+  /**
+   * Downloads the whole block world (never `?chunks=`) and validates it against the contract. The
+   * response must be for `worldId`, and a live download must carry the expected epoch. This checks
+   * the shape and identity only: BlockStore.fromFull verifies the content before anything is
+   * published.
+   */
+  async blocks(worldId: WorldId, expect?: BlocksExpectation): Promise<BlockWorld> {
+    const world = parse("BlockWorld", await this.#get(`/v1/worlds/${encodeURIComponent(worldId)}/blocks`));
+    if (world.worldId !== worldId) {
+      throw new ObserverBlocksError("world", `block download is for ${world.worldId}, expected ${worldId}`);
+    }
+    if (expect !== undefined && "recording" in expect) return world;
+    if (world.epoch === undefined) {
+      throw new ObserverBlocksError("epoch", "a live block download must carry an epoch");
+    }
+    if (expect !== undefined && world.epoch !== expect.epoch) {
+      throw new ObserverBlocksError("epoch", `block download is from epoch ${world.epoch}, expected ${expect.epoch}`);
+    }
+    return world;
   }
 }

@@ -52,12 +52,35 @@ func LoadWorld(worldDir, assetDir string) (WorldData, error) {
 	if err != nil {
 		return WorldData{}, fmt.Errorf("runtime: %s: %w", path, err)
 	}
+	if err := checkIslandSea(m.WorldID, start); err != nil {
+		return WorldData{}, fmt.Errorf("runtime: %s: %w", path, err)
+	}
 	id := bundleID(world.NavigationRulesVersion, manifestBytes, raw, catalogBytes)
 	bundle, err := world.NewBundle(m, catalog, start, id)
 	if err != nil {
 		return WorldData{}, fmt.Errorf("runtime: bundle %s: %w", assetDir, err)
 	}
 	return WorldData{Manifest: m, Entities: entities, Bundle: bundle}, nil
+}
+
+// islandSeaLevelMm is the installed island's sea surface. The generic block
+// validators accept any level (shared vectors use others), so only the island
+// loader pins it.
+const islandSeaLevelMm = 375
+
+func checkIslandSea(id contracts.WorldID, w contracts.BlockWorld) error {
+	if id != "wld_island" {
+		return nil
+	}
+	for _, b := range w.Water {
+		if b.ID == "wb_sea" {
+			if b.LevelMm != islandSeaLevelMm {
+				return fmt.Errorf("island sea wb_sea is at %d mm, want %d mm", b.LevelMm, islandSeaLevelMm)
+			}
+			return nil
+		}
+	}
+	return fmt.Errorf("island has no wb_sea body, want one at %d mm", islandSeaLevelMm)
 }
 
 func readContract[T contracts.Contract](path string) (T, []byte, error) {

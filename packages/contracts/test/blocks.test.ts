@@ -295,3 +295,9 @@ it("worldFingerprint ignores body order", () => {
   expect(worldFingerprint(chunks, shuffled)).toBe(c.worldFingerprint);
   expect(shuffled.map((b) => b.id)).toEqual([w.water[2]!.id, w.water[0]!.id, w.water[1]!.id]);
 });
+
+it("worldFingerprint treats unassigned slots as omitted chunks", () => {
+  // new Array(1) has a hole; forEach would skip it and hash nothing.
+  expect(worldFingerprint(new Array<string>(1), [])).toBe("6cb89f0feb4b78f3");
+  expect(worldFingerprint([""], [])).toBe("6cb89f0feb4b78f3");
+});
