@@ -85,8 +85,9 @@ The look pass (December 2026, `assets/captures/look-pass/`) calmed the ground an
 | - | - |
 | `pnpm --filter @symbios/web exec vitest run src/scene` | Fixture cursors and decisions, no teleport (per-frame step ≤ catch-up cap), revision-gap and epoch-change hold then blend, drop and resume, day stream validity, poses on terrain, reconnect with skipped messages in ≤ 1 resync, mesher and GLB round trip, terrain pins |
 | `pnpm --filter @symbios/web assets:check` | Runtime GLBs, manifest and the block world match the sources byte for byte |
-| `pnpm --filter @symbios/web capture` (dev server running) | Screenshots to `assets/captures/0b-review/`, frame metrics, the same stream checks in a real browser loop, and every requested URL checked (no `terrain/`, no `/v1` in a replay, no recorded export when live). `--live` also checks the live page (runtime running) |
-| `pnpm --filter @symbios/web fixtures:check` | The day stream validates, names the export's block fingerprint, and stands every pose on block support |
+| `pnpm --filter @symbios/web capture` (dev server running) | Screenshots to `assets/captures/0b-review/`, frame metrics, the same stream checks in a real browser loop (every pose step within the interpolator's cap at the scene's frame dt), and every requested URL checked (no `terrain/`, no `/v1` in a replay, no recorded export when live). `--live` also checks the live page (runtime running) and that a stalled socket turns it stale within 2.5 heartbeats |
+| `pnpm --filter @symbios/web run cold-load --base <dev server> [--max-task 50]` | Cold-load phases, ready time and longest main-thread task of the live and day pages; fails over `--max-task` |
+| `pnpm --filter @symbios/web fixtures:check` | The day stream validates, names the export's block fingerprint, and stands every pose on block support. The contract fixtures (`island-walk`, `revision-gap`, `epoch-change`, `island-midmorning`) get the same checks in `fixtures/contract-fixtures.test.ts` |
 | `node src/scene/tools/terrain-map.ts [--step 4]` | ASCII map of the block export's exterior tops, materials and water |
 | `pnpm --filter @symbios/web exec node src/scene/tools/soak.ts http://127.0.0.1:5173/` | A 30-minute Chrome run at 1920 × 1080 on high quality. Prints a JSON record each minute with frame times, heap, GPU object counts, warnings and stream progress. |
 
@@ -116,6 +117,32 @@ Two alternating comparisons used the island bookmark at `seek=118&rate=0&quality
 | - | - | - | - |
 | Previous art viewer at `a0e2dfb` | 90 / 90 | 11.37 / 10.50 ms | 17.52 / 16.59 ms |
 | Updated viewer | 6 / 7 | 9.97 / 8.05 ms | 16.20 / 14.47 ms |
+
+## First load and stream checks, 9 December 2026
+
+Machine: Apple M1 Max (Chrome's renderer string), Chrome, 1600 × 900 at DPR 2 for the load. `pnpm --filter @symbios/web run cold-load --base <dev server> --runs 5 --max-task 50` opens each page in a fresh browser context and times it to the first frame drawn ready, with the `symbios:*` spans (`scene/timing.ts`), long tasks and long animation frames. Medians:
+
+| Page | Ready | Longest task | Block store (verify and build) | Baseline publish | Props / scatter build |
+| - | - | - | - | - | - |
+| live, before | 1,323 ms | 470 ms | 333 ms in one task | 135 ms | 86 / 224 ms |
+| live, after | 963 ms | none over 50 ms | 209 ms in 23 slices, ≤ 22 ms each | 29 ms | 84 / 251 ms, awaited in small steps |
+| `?stream=day`, before | 1,331 ms | 483 ms | | | |
+| `?stream=day`, after | 894 ms | none over 50 ms | 245 ms in 23 slices, ≤ 17 ms each | 28 ms | 86 / 252 ms |
+
+The verification is unchanged: the same checks, order and messages (ADR 0012), with each chunk decoded once and hashed from that decode. The store yields between slices through a message channel, so frames draw while it runs. The baseline publish reads Ground's per-chunk-column caches and the verified water labels instead of sweeping the volume. Props and scatter shaders compile ahead of their first frame. The remaining frames over 50 ms (about 50–55 ms) pair a publish or terrain slice with a frame's render; schema compilation at startup takes about 40 ms per root schema.
+
+**Stream checks**, in the real browser loop (creature tracked for 14 s, or 9 s around a dropped socket). Each step runs from the pose after one of the scene's `interp.update` calls to the pose after the next, so a pose written between calls counts, and is checked, at the frame dt the scene passed that call, against the interpolator's cap, max(2.2 m/s, 2 × the sample's speed) × dt (`stream/interpolation.ts`). A step over its cap fails the capture unless it is a documented snap (a jump beyond 10 m, or a frame with dt 0). A self-test moves the visual 0.5 m between two calls and fails the capture unless that is reported. At 120 Hz:
+
+| Stream | Phases | Resyncs | Largest per-frame step (scene dt, cap) | Largest step / cap | Snaps |
+| - | - | - | - | - | - |
+| `revision-gap` | live → resyncing → live → stale | 1 | 0.0370 m in 16.8 ms (cap 0.0370 m: 2.2 m/s) | 1.00 | 0 |
+| `epoch-change` | live → resyncing → live → stale | 1 | 0.0431 m in 25.0 ms (cap 0.0550 m: 2.2 m/s) | 1.00 | 0 |
+| `island-walk` | live ⇄ stale (the fixture's 6 s gaps, see proposals C3) | 0 | 0.0834 m in 41.7 ms (cap 0.1001 m: 2.4 m/s = 2 × 1.2 m/s) | 1.00 | 0 |
+| day stream, socket dropped and resumed with missed messages | disconnected → connecting → live | 0 | 0.0190 m in 8.3 ms (cap 0.0199 m: 2.4 m/s) | 0.95 | 0 |
+
+The trailing `stale` in the fixture runs is expected: the fixtures end and stop sending. No run teleports. A step at its cap (ratio 1.00) is a catch-up after a resync or a coalesced delta; the largest step in metres follows the frame's dt, so a long frame (41.7 ms in `island-walk`) allows a longer step at the same speed. The earlier tracker timed its own animation-frame callbacks instead of the scene's dt, which is why its figures (0.038 m in 16.9 ms, and a "max speed" up to 2.9 m/s) could not be held against the cap.
+
+With `--live`, the capture also stalls the live socket (open, no messages): the page leaves `live` 2.5 heartbeats after its last message (5,017 ms at a 2 s heartbeat) and the banner says "stale" 83 ms later, at the next 250 ms status refresh. With the runtime process paused (SIGSTOP) the page went stale 5,017 ms after its last message and returned to live after SIGCONT.
 
 ## Look pass performance capture, 8 December 2026
 
@@ -164,16 +191,7 @@ Interval p99 is ≤ 18.6 ms in every shot, so at least 99% of frames hit vsync, 
 
 The capture loads the scene once before the first measured shot. Without that warm-up (measured in an earlier 120 Hz run), the first shot showed an interval p95 of 16.8 ms from cold caches and first-time shader compilation. The full table (seventeen shots) is in `assets/captures/0b-review/report.json`.
 
-Stream checks from the same run, in the real browser loop (creature tracked every frame for 14 s, or 9 s around a dropped socket):
-
-| Stream | Phases | Resyncs | Largest per-frame step |
-| - | - | - | - |
-| `revision-gap` | live → resyncing → live → stale | 1 | 0.038 m in 16.9 ms (2.2 m/s, the catch-up cap) |
-| `epoch-change` | live → resyncing → live → stale | 1 | 0.037 m in 16.8 ms |
-| `island-walk` | live ⇄ stale (the fixture's 6 s gaps, see proposals C3) | 0 | 0.042 m in 20.6 ms (under the 2.4 m/s cap = 2 × the 1.2 m/s server speed) |
-| day stream, socket dropped and resumed with missed messages | disconnected → connecting → live | 0 | 0.022 m |
-
-The trailing `stale` in the fixture runs is expected: the fixtures end and stop sending. No run teleports. `report.json` also logs a "max speed" (step divided by the time between the tracker's callbacks), which can read higher than the step implies (2.9 m/s in `island-walk` this run): when a late callback is followed by a prompt one, the measured interval is short while the creature still moves one normal frame's step. The step sizes above are the meaningful bound: ≤ 0.042 m per frame at 60 Hz (the 120 Hz run measured ≤ 0.022 m), both about 2–2.5 m/s.
+Its stream checks are superseded by the 9 December run above, which measures steps against the scene's own frame dt.
 
 Budget levers, in order: shadow map size (`quality`), adaptive DPR (on by default, drops 0.25 steps below 30 fps), scatter density, and the forest instancing already in place. Triangle counts per asset are in the manifest.
 
