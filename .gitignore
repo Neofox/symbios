@@ -20,3 +20,6 @@ coverage/
 
 # Operator pricing (verified per deployment; the example is committed)
 config/pricing.json
+
+# Scratch captures from the web tools (capture --edit, the live checks)
+apps/web/.captures/
