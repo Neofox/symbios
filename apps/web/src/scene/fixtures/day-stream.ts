@@ -13,15 +13,21 @@ import type {
 import { CURRENT_PROTOCOL_VERSION } from "@symbios/contracts";
 import { WorldSnapshotFixtures } from "@symbios/contracts/fixtures";
 import { WorldStore } from "../stream/world-store.ts";
-import { heightAt, rampIndex, type TerrainData } from "../terrain/terrain-data.ts";
 
 /**
  * "A day on the island": a synthetic, contract-valid recording for the 0B art
  * slice. It is scripted, not simulated: a fixed list of actions with Go-like
  * lifecycle semantics (approach → perform → completed, durable events before
  * the deltas that show them, 10 Hz poses while moving, coalesced deltas while
- * still, 1 Hz environment, 2 s heartbeats). Positions follow the shared
- * terrain heights, as Go's navigation will.
+ * still, 1 Hz environment, 2 s heartbeats).
+ *
+ * Positions are recorded 3D points on the island's block world (the starting
+ * export, assets/runtime/world/island.blocks.json.gz): each Y is the top of the
+ * block the point stands on. Nothing samples terrain at run time. Where the
+ * support changes along a leg, the leg is split 2 mm past the block boundary,
+ * and a walker takes a waypoint's Y only on reaching it, as Go's walk takes a
+ * column's contact height when it enters the column (internal/world/walk_path.go,
+ * advanceWalk). day-stream.test.ts checks every pose against the export.
  *
  * The day is compressed: one full timeOfDay cycle per DAY_SECONDS of sim time,
  * so a reviewer sees dawn, noon, dusk and night in ten minutes. Ticks stay at
@@ -41,14 +47,15 @@ const CABIN = "ent_000020";
 const CARROT = "ent_000031";
 const NEW_CARROT = "ent_000032";
 
-type XZ = [number, number];
+/** World metres: x, y (top of the supporting block), z. */
+type XYZ = [number, number, number];
 
 interface Step {
   /** Walk along these waypoints first (approach phase). */
-  path?: XZ[];
+  path?: XYZ[];
   action: ActionKind;
   target?: string;
-  targetPosition?: XZ;
+  targetPosition?: XYZ;
   /** Perform duration in seconds (0: completes on arrival). */
   perform: number;
   /** Facing during perform (world yaw); default: toward the target. */
@@ -61,25 +68,27 @@ interface Step {
 
 // Key places (world metres). The cabin interior matches the cabin asset's
 // "bed" and "door" attachment points at rotation 2 (see assets/source/structures/cabin_small.asset.ts).
-const BED: XZ = [-10.9, 11.7];
-const DOOR_IN: XZ = [-10, 8.7];
-const PORCH: XZ = [-10, 7.4];
+const BED: XYZ = [-10.9, 1, 11.7];
+const DOOR_IN: XYZ = [-10, 1, 8.7];
+const PORCH: XYZ = [-10, 1, 7.4];
 
-const OUT_OF_CABIN: XZ[] = [BED, [-10.4, 10.4], DOOR_IN, PORCH, [-10.5, 6.5], [-6.5, 5.5], [-2.5, 3.5], [0.5, 3.5]];
+const OUT_OF_CABIN: XYZ[] = [BED, [-10.4, 1, 10.4], DOOR_IN, PORCH, [-10.5, 1, 6.5], [-6.5, 1, 5.5], [-2.5, 1, 3.5], [0.5, 1, 3.5]];
+/** The garden bed the carrot seed goes into, on the lower terrace. */
+const SEED_BED: XYZ = [4.5, 0.5, 10.5];
 
 function script(): Step[] {
   return [
     { action: "sleep", target: CABIN, perform: 36, face: Math.PI, done: (w) => w.wake() },
     { action: "wait", perform: 4 },
     {
-      path: [...OUT_OF_CABIN, [1.5, 6.5], [1.5, 7.5], [2.5, 8.6]],
+      path: [...OUT_OF_CABIN, [1.5, 1, 6.5], [1.5, 1, 7.5], [2.5, 1, 8.6]],
       action: "water",
       target: CARROT,
       perform: 7,
       done: (w) => w.growCarrot(0.25),
     },
     {
-      path: [[1.5, 7.5], [1.5, 6.5], [0.5, 3.5], [2.5, -0.5], [3.5, -2.5], [4.5, -2.45]],
+      path: [[1.5, 1, 7.5], [1.5, 1, 6.5], [0.5, 1, 3.5], [2.5, 1, -0.5], [3.5, 1, -2.5], [4.5, 1, -2.45]],
       action: "gather",
       target: BUSH,
       perform: 9,
@@ -100,14 +109,16 @@ function script(): Step[] {
       },
     },
     {
-      path: [[3.5, -2.5], [2.5, -0.5], [0.5, 3.5], [3.5, 3.5], [4.5, 3.5], [6.5, 5.5], [7.6, 5.4]],
+      // Down the bank steps to the pond: the step is at x = 4.
+      path: [[3.5, 1, -2.5], [2.5, 1, -0.5], [0.5, 1, 3.5], [3.5, 1, 3.5], [4.002, 0.5, 3.5], [4.5, 0.5, 3.5], [6.5, 0.5, 5.5], [7.6, 0.5, 5.4]],
       action: "drink",
       target: POND,
       perform: 7,
       done: (w) => w.need("hydration", 0.62),
     },
     {
-      path: [[6.5, 5.5], [4.5, 3.5], [3.5, 3.5], [-2.5, 3.5], [-4.5, -1.5], [-4.5, -5.5], [-5.5, -5.5], [-5.6, -6.6]],
+      // Back up the bank, then up one block onto the oak's knoll at x = -5.
+      path: [[6.5, 0.5, 5.5], [4.5, 0.5, 3.5], [3.9978, 1, 3.5], [3.5, 1, 3.5], [-2.5, 1, 3.5], [-4.5, 1, -1.5], [-4.5, 1, -5.5], [-5.0022, 1.5, -5.5], [-5.5, 1.5, -5.5], [-5.6, 1.5, -6.6]],
       action: "gather",
       target: OAK,
       perform: 10,
@@ -118,16 +129,17 @@ function script(): Step[] {
     },
     { action: "inspect", target: OAK, perform: 5 },
     {
-      path: [[-5.5, -5.5], [-4.5, -5.5], [-4.5, -1.5], [-2.5, 3.5], [0.5, 3.5], [1.4, 5.05]],
+      path: [[-5.5, 1.5, -5.5], [-4.998, 1, -5.5], [-4.5, 1, -5.5], [-4.5, 1, -1.5], [-2.5, 1, 3.5], [0.5, 1, 3.5], [1.4, 1, 5.05]],
       action: "rest",
       perform: 38,
       face: Math.PI,
       done: (w) => w.need("energy", 0.08),
     },
     {
-      path: [[1.5, 6.5], [1.5, 7.5], [4.5, 9.6]],
+      // Down onto the lower terrace.
+      path: [[1.5, 1, 6.5], [1.5, 1, 7.5], [3.0016, 0.5, 8.5511], [4.5, 0.5, 9.6]],
       action: "plant",
-      targetPosition: [4.5, 10.5],
+      targetPosition: SEED_BED,
       perform: 6,
       done: (w) => {
         w.inventory("seed.carrot", -1);
@@ -135,14 +147,14 @@ function script(): Step[] {
       },
     },
     {
-      path: [[3.0, 12.5], [2.0, 18.5]],
+      path: [[3.999, 1, 10.5686], [3.0, 1, 12.5], [2.0, 1, 18.5]],
       action: "rest",
       perform: 76,
       face: 0.2,
       start: (w) => w.growStage(CARROT, "young"),
     },
     {
-      path: [[-3, 14], [-6, 7], PORCH, DOOR_IN, [-10.4, 10.4], BED],
+      path: [[-3, 1, 14], [-6, 1, 7], PORCH, DOOR_IN, [-10.4, 1, 10.4], BED],
       action: "sleep",
       target: CABIN,
       perform: 600,
@@ -159,8 +171,8 @@ export class DayStream {
   readonly durationMillis = DAY_SECONDS * 1000;
   readonly epoch = EPOCH;
 
-  constructor(terrain: TerrainData) {
-    const s = new Script(terrain);
+  constructor() {
+    const s = new Script();
     s.run(script());
     this.messages = s.out;
     this.history = s.events;
@@ -231,8 +243,6 @@ function stamp(m: StreamMessage): number {
 export class Script {
   readonly out: StreamMessage[] = [];
   readonly events: WorldEvent[] = [];
-  readonly #t: TerrainData;
-  readonly #ramps;
   readonly #ents = new Map<string, Entity>();
   #tick: number;
   readonly #tick0: number;
@@ -247,9 +257,7 @@ export class Script {
   #lastHeartbeat = 0;
   #speed = 0;
 
-  constructor(terrain: TerrainData) {
-    this.#t = terrain;
-    this.#ramps = rampIndex(terrain);
+  constructor() {
     const base = WorldSnapshotFixtures["island-midmorning"]!;
     this.#tick0 = base.tick;
     this.#tick = base.tick;
@@ -288,7 +296,7 @@ export class Script {
         kind: st.action,
         startedTick,
         ...(st.target ? { targetEntityId: st.target } : {}),
-        ...(targetPosition ? { targetPosition: { x: targetPosition[0], y: this.#ground(targetPosition), z: targetPosition[1] } } : {}),
+        ...(targetPosition ? { targetPosition: { x: targetPosition[0], y: targetPosition[1], z: targetPosition[2] } } : {}),
       };
       this.#event({ type: "action_status_changed", commandId, kind: st.action, status: "accepted", issuer: "test_script" }, commandId, st.target);
       this.#event({ type: "action_status_changed", commandId, kind: st.action, status: "running", issuer: "test_script" }, commandId, st.target);
@@ -296,7 +304,7 @@ export class Script {
       st.start?.(this);
       const c = this.#creature();
       const yaw = st.face ?? this.#faceTarget(st);
-      this.#setPose(c, c.transform.position.x, c.transform.position.z, yaw, 0, { ...base, phase: "perform", progress: 0 });
+      this.#setPose(c, here(c), yaw, 0, { ...base, phase: "perform", progress: 0 });
       const endTick = this.#tick0 + DAY_SECONDS * 10;
       const n = Math.round(st.perform * 10);
       let cut = false;
@@ -309,7 +317,7 @@ export class Script {
         this.#advance();
         // Long sleeps report progress at a coarser rate.
         const every = st.perform > 60 ? 20 : 5;
-        if (i % every === 0 || i === n) this.#setPose(c, c.transform.position.x, c.transform.position.z, yaw, 0, { ...base, phase: "perform", progress: Math.min(1, i / n) });
+        if (i % every === 0 || i === n) this.#setPose(c, here(c), yaw, 0, { ...base, phase: "perform", progress: Math.min(1, i / n) });
         if (st.action === "sleep" && i % 50 === 0) this.#needDrift("energy", 0.012);
         this.#flush();
       }
@@ -319,7 +327,7 @@ export class Script {
       st.done?.(this);
       this.#event({ type: "action_status_changed", commandId, kind: st.action, status: "completed", issuer: "test_script" }, commandId, st.target);
       // Completion clears the activity (pose without activity means idle).
-      this.#setPose(c, c.transform.position.x, c.transform.position.z, yaw, 0, undefined);
+      this.#setPose(c, here(c), yaw, 0, undefined);
       this.#flush();
     }
   }
@@ -394,7 +402,7 @@ export class Script {
       id: NEW_CARROT,
       kind: "flora",
       assetId: "flora.carrot",
-      transform: { position: { x: 4.5, y: this.#ground([4.5, 10.5]), z: 10.5 }, yaw: 0 },
+      transform: { position: { x: SEED_BED[0], y: SEED_BED[1], z: SEED_BED[2] }, yaw: 0 },
       label: "carrot seed",
       affordances: ["inspect", "water"],
       growth: { stage: "seed", progress: 0, plantedTick: this.#tick },
@@ -410,12 +418,8 @@ export class Script {
     return this.#ents.get(CREATURE)!;
   }
 
-  #ground([x, z]: XZ): number {
-    return Math.round(heightAt(this.#t, x, z, this.#ramps) * 1e6) / 1e6;
-  }
-
-  #place(e: Entity, p: XZ, yaw: number): void {
-    e.transform = { position: { x: round(p[0]), y: this.#ground(p), z: round(p[1]) }, yaw: Math.max(-3.1415926, Math.min(3.1415926, round(wrap(yaw)))) };
+  #place(e: Entity, p: XYZ, yaw: number): void {
+    e.transform = { position: { x: round(p[0]), y: p[1], z: round(p[2]) }, yaw: Math.max(-3.1415926, Math.min(3.1415926, round(wrap(yaw)))) };
   }
 
   #faceTarget(st: Step): number {
@@ -426,31 +430,33 @@ export class Script {
       const t = this.#ents.get(st.target)!.transform.position;
       tx = t.x;
       tz = t.z;
-    } else if (st.targetPosition) [tx, tz] = st.targetPosition;
+    } else if (st.targetPosition) [tx, , tz] = st.targetPosition;
     if (tx === undefined || tz === undefined) return c.yaw;
     return Math.atan2(tx - c.position.x, tz - c.position.z);
   }
 
-  #walk(path: XZ[], activity: Activity): void {
+  #walk(path: XYZ[], activity: Activity): void {
     const c = this.#creature();
     const speed = 1.2;
     for (const wp of path) {
-      const from: XZ = [c.transform.position.x, c.transform.position.z];
-      const dist = Math.hypot(wp[0] - from[0], wp[1] - from[1]);
+      const from = here(c);
+      const dist = Math.hypot(wp[0] - from[0], wp[2] - from[2]);
       if (dist < 1e-6) continue;
-      const yaw = Math.atan2(wp[0] - from[0], wp[1] - from[1]);
+      const yaw = Math.atan2(wp[0] - from[0], wp[2] - from[2]);
       const ticks = Math.max(1, Math.ceil(dist / (speed * STEP / 1000)));
       for (let i = 1; i <= ticks; i++) {
         this.#advance();
         const f = i / ticks;
-        this.#setPose(c, from[0] + (wp[0] - from[0]) * f, from[1] + (wp[1] - from[1]) * f, yaw, speed, activity);
+        // The leg keeps its start's support until it reaches the waypoint (see the header).
+        const y = i === ticks ? wp[1] : from[1];
+        this.#setPose(c, [from[0] + (wp[0] - from[0]) * f, y, from[2] + (wp[2] - from[2]) * f], yaw, speed, activity);
         this.#flush();
       }
     }
   }
 
-  #setPose(c: Entity, x: number, z: number, yaw: number, speed: number, activity: Activity | undefined): void {
-    this.#place(c, [x, z], yaw);
+  #setPose(c: Entity, p: XYZ, yaw: number, speed: number, activity: Activity | undefined): void {
+    this.#place(c, p, yaw);
     if (activity) c.activity = structuredClone(activity);
     else delete c.activity;
     this.#speed = speed;
@@ -542,6 +548,11 @@ export class Script {
       this.out.push({ type: "heartbeat", blocks: { ...WorldSnapshotFixtures["island-midmorning"]!.blocks }, serverUnixMillis: WALL0 + this.#tick * STEP, epoch: EPOCH, tick: this.#tick, revision: this.#rev, eventCursor: this.#seq });
     }
   }
+}
+
+function here(e: Entity): XYZ {
+  const p = e.transform.position;
+  return [p.x, p.y, p.z];
 }
 
 function round(v: number): number {

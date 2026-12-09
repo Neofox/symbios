@@ -2,16 +2,13 @@ import { readFileSync } from "node:fs";
 import { parse } from "@symbios/contracts";
 import { describe, expect, it } from "vitest";
 import islandManifest from "../../../../../worlds/island/manifest.json" with { type: "json" };
-import island from "../../../../../assets/source/terrain/island.terrain.ts";
 import { clipForActivity } from "../render/creature.ts";
 import { StreamDriver } from "../stream/driver.ts";
 import { ReplayTransport } from "../stream/replay.ts";
-import { heightAt, rampIndex } from "../terrain/terrain-data.ts";
 import { DayStream } from "./day-stream.ts";
+import { islandBlocks } from "./island-export.ts";
 
-const terrain = island.build();
-const ramps = rampIndex(terrain);
-const day = new DayStream(terrain);
+const day = new DayStream();
 
 function replay(msgs = day.messages) {
   const t = new ReplayTransport(msgs, { history: day.history, rate: 50 });
@@ -35,18 +32,32 @@ describe("synthetic day stream", () => {
     expect(d.store.entities.has("ent_000032")).toBe(true); // the planted carrot
   });
 
-  it("every pose stands on the shared terrain", () => {
-    for (const m of day.messages)
+  it("every pose, action target and planted entity stands on block support at its own elevation", () => {
+    // supportBelow at the pose's Y, not the column's exterior: a creature under a bridge stands on
+    // the ground below it. A top exactly at the probe counts.
+    const { ground } = islandBlocks();
+    const off: string[] = [];
+    const check = (what: string, q: { x: number; y: number; z: number }) => {
+      const top = ground.supportBelow(q.x, q.y, q.z)?.topY;
+      if (top === undefined || Math.abs(top - q.y) > 1e-9) off.push(`${what} at (${q.x}, ${q.y}, ${q.z}): support ${top}`);
+    };
+    let poses = 0;
+    for (const m of day.messages) {
       if (m.type === "delta")
         for (const p of m.delta.poses ?? []) {
-          const q = p.transform.position;
-          expect(heightAt(terrain, q.x, q.z, ramps)).toBeCloseTo(q.y, 5);
+          poses++;
+          check(`pose ${p.entityId}`, p.transform.position);
+          if (p.activity?.targetPosition) check(`${p.activity.kind} target`, p.activity.targetPosition);
         }
+      if (m.type === "event" && m.event.payload.type === "entity_created") check(`created ${m.event.payload.entityId}`, m.event.payload.transform.position);
+    }
+    expect(poses).toBeGreaterThan(1000);
+    expect(off.slice(0, 12), `${off.length} positions off their block support`).toEqual([]);
   });
 
   it("keeps the sprout's walking footprint clear of the potting bench", () => {
     const manifest = parse("AssetManifest", JSON.parse(readFileSync(new URL("../../../../../assets/runtime/manifest.json", import.meta.url), "utf8")));
-    const bench = terrain.props.find(p => p.assetId === "prop.potting_bench")!;
+    const bench = islandBlocks().world.props.find(p => p.assetId === "prop.potting_bench")!;
     const bounds = manifest.assets.find(a => a.assetId === bench.assetId)!.boundsMeters;
     const feet = manifest.assets.find(a => a.assetId === "creature.prototype")!.footprint;
     const clearance = Math.hypot(feet.width, feet.depth) * islandManifest.blocks.volume.blockMeters / 2;

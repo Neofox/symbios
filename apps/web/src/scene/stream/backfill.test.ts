@@ -1,12 +1,11 @@
 import type { ResyncReason, StreamMessage, WorldEvent } from "@symbios/contracts";
 import { describe, expect, it } from "vitest";
-import island from "../../../../../assets/source/terrain/island.terrain.ts";
 import { ObserverHttpError } from "../../observer.ts";
 import { DayStream } from "../fixtures/day-stream.ts";
 import { StreamDriver } from "./driver.ts";
 import { ReplayTransport } from "./replay.ts";
 
-const day = new DayStream(island.build());
+const day = new DayStream();
 const snapshot = day.snapshotAt(3_660_000); // 60 seconds into the day, after event 8
 const event = (seq: number) => day.history[seq - 1]!;
 

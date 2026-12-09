@@ -55,7 +55,7 @@ async function main(): Promise<void> {
   let transport: ReplayTransport;
   const rate = Number(params.get("rate") ?? "1");
   if (streamName === "day") {
-    day = new DayStream(terrain);
+    day = new DayStream();
     const first = day.messages[1]!;
     const t0 = first.type === "snapshot" ? first.snapshot.simMillis : 0;
     const seek = Number(params.get("seek") ?? "0") * 1000;
