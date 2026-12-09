@@ -33,6 +33,7 @@ Run once: `mise install && pnpm install --frozen-lockfile`
 | Download the block world | `curl --compressed http://127.0.0.1:8080/v1/worlds/wld_island/blocks` |
 | Run the runtime | `go run ./cmd/runtime` (env: see `.env.example`) |
 | Walk to the oak on the installed island | `SYMBIOS_COMMAND_FILE=scripts/examples/walk-to-oak.json go run ./cmd/runtime`. Watch the creature in `/v1/worlds/wld_island/snapshot` and its action transitions in `/v1/worlds/wld_island/events?after=0`. |
+| Dig and build on the island | `SYMBIOS_COMMAND_FILE=scripts/examples/dig-and-build.json go run ./cmd/runtime`. After the oak walk the creature gathers at the quarry, digs a stone, crafts cobble, clears a small tree, crafts planks and builds a 2 × 2 wall; each edit is one `blocks_changed` in `/v1/worlds/wld_island/events?after=0`. |
 | Run the mind | `SYMBIOS_MIND_TOKEN=… node apps/mind/src/main.ts` |
 | One Go package / one TS package | `go test ./internal/world/` / `pnpm --filter @symbios/mind test` |
 

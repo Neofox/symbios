@@ -80,6 +80,20 @@ Jérôme ruled on plan 3's open decisions and on the [architecture second opinio
 - Try the fitted single shadow map first; cascades only if the look gate fails.
 - The sun follows authoritative time. Cloud shadows are a deterministic function of simulated time, never random flicker, so a later weather state can drive them.
 
+## Carried from plan 4
+
+Items plan 4 left for the plan or wave that owns the code. Each plan's author copies its list into the plan.
+
+- **Plan 5.** Remove `holds_back_water` and allow building into water, once water flows.
+- **Plan 6.** Keep scenery IDs across the re-export, keyed by `(assetId, x, z)`, and never reuse one; new props get IDs above the maximum (plan 4, I11).
+- **Wave 1D (scheduler).**
+  - Fill the `Observation`'s `recentEvents` and `knownPlaces`, and show the recipes to the mind.
+  - `recentEvents` should carry refusals, so a fallback does not repeat a refused plan. Gaps in the observation make some refusals invisible to the mind: `holds_back_water` beside fluid, `cell_not_empty` with fluid, `inventory_full` without the slot rules, `out_of_bounds` near the volume's edge, and the extents of prop footprints.
+- **Wave 1B (persistence).**
+  - Stamp block revisions inside the tick transaction. Today a stamp failure after `Append` leaves the tick's events in the log for a world that was never installed.
+  - Restore bounds a timed action cursor's `DoneAt` only by its definition's maximum duration, not by the recipe's, the scenery kind's or the material's duration.
+- **Next major wire bump.** Delete `CreatureBody.carryCapacity`; the manifest's inventory slots are authoritative (plan 4, I1).
+
 ## Voxel study → plan → proof
 
 The study lives outside the repository at `~/Documents/deepseek-harness/default-workspace/voxel-look-reference`. Each plan copies the numbers it needs into its own text. Each line below must be proven by its test or capture before that plan's gate.
