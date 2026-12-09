@@ -53,7 +53,7 @@ func TestIslandOakWalkOnBlocks(t *testing.T) {
 	for tick := 1; tick <= 600; tick++ {
 		for _, s := range []*world.State{first, second, resumed} {
 			if s != nil {
-				s.Step([]world.System{world.MovementSystem{}})
+				s.Step([]world.System{world.ActionSystem{}})
 			}
 		}
 		if stateHash(t, first) != stateHash(t, second) || resumed != nil && stateHash(t, first) != stateHash(t, resumed) {

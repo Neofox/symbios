@@ -20,7 +20,7 @@ func (p *positionProbe) Step(s *world.State, _ *world.StepOutput) {
 	p.samples = append(p.samples, s.Entity("ent_000001").Transform.Position.X)
 }
 
-func TestRuntimeRegistersMovementOnce(t *testing.T) {
+func TestRuntimeRegistersActionsOnce(t *testing.T) {
 	data, err := runtime.LoadWorld("../../worlds/island", "../../assets/runtime")
 	if err != nil {
 		t.Fatal(err)
@@ -37,9 +37,9 @@ func TestRuntimeRegistersMovementOnce(t *testing.T) {
 		{"default", nil, nil},
 		{"empty", []world.System{}, nil},
 		{"custom only", []world.System{probe}, []float64{startX}},
-		{"explicit value", []world.System{probe, world.MovementSystem{}, probe}, []float64{startX, afterOneStep}},
-		{"explicit pointer", []world.System{&world.MovementSystem{}, probe}, []float64{afterOneStep}},
-		{"repeated registrations", []world.System{probe, &world.MovementSystem{}, probe, world.MovementSystem{}, probe}, []float64{startX, afterOneStep, afterOneStep}},
+		{"explicit value", []world.System{probe, world.ActionSystem{}, probe}, []float64{startX, afterOneStep}},
+		{"explicit pointer", []world.System{&world.ActionSystem{}, probe}, []float64{afterOneStep}},
+		{"repeated registrations", []world.System{probe, &world.ActionSystem{}, probe, world.ActionSystem{}, probe}, []float64{startX, afterOneStep, afterOneStep}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			probe.samples = nil
@@ -71,7 +71,7 @@ func TestRuntimeRegistersMovementOnce(t *testing.T) {
 			}
 			close := func(a, b float64) bool { return math.Abs(a-b) < 1e-10 }
 			if got := r.Snapshot().Entities[0].Transform.Position.X; !close(got, afterOneStep) {
-				t.Errorf("x after one movement step = %g, want %g", got, afterOneStep)
+				t.Errorf("x after one action step = %g, want %g", got, afterOneStep)
 			}
 			if !slices.EqualFunc(probe.samples, tc.samples, close) || len(sentinel.samples) != 0 {
 				t.Errorf("custom systems observed %v, want %v; caller's replacement ran %d times", probe.samples, tc.samples, len(sentinel.samples))

@@ -47,12 +47,15 @@ func walkCommand(id string, x, z float64) contracts.ActionCommand {
 	return c
 }
 
-func stepWalk(s *State) StepOutput { return s.Step([]System{MovementSystem{}}) }
+func stepWalk(s *State) StepOutput { return s.Step([]System{ActionSystem{}}) }
 
+// statuses lists the action status drafts, skipping any other payload.
 func statuses(out StepOutput) []contracts.ActionStatus {
 	var statuses []contracts.ActionStatus
 	for _, draft := range out.Events {
-		statuses = append(statuses, draft.Payload.ActionStatusChangedEvent.Status)
+		if change := draft.Payload.ActionStatusChangedEvent; change != nil {
+			statuses = append(statuses, change.Status)
+		}
 	}
 	return statuses
 }
@@ -172,8 +175,8 @@ func TestMoveAdmissionFailuresAndAtomicSupersession(t *testing.T) {
 	out = StepOutput{}
 	requireOutcome(t, s.SubmitAction(second, &out), contracts.ActionStatusAccepted, "")
 	if !slices.Equal(statuses(out), []contracts.ActionStatus{contracts.ActionStatusCancelled, contracts.ActionStatusAccepted}) ||
-		s.Entity(first.CreatureID).Activity != nil || len(s.moves) != 1 || s.moves[0].CommandID != second.CommandID {
-		t.Fatalf("replacement was not atomic: %v, %v", statuses(out), s.moves)
+		s.Entity(first.CreatureID).Activity != nil || len(s.actions) != 1 || s.actions[0].CommandID != second.CommandID {
+		t.Fatalf("replacement was not atomic: %v, %v", statuses(out), s.actions)
 	}
 	o, _ = s.Commands.Outcome(first.CommandID)
 	requireOutcome(t, o, contracts.ActionStatusCancelled, contracts.ActionReasonCodeSuperseded)
@@ -212,11 +215,12 @@ func TestMovementExecutionPreconditionsAndDuration(t *testing.T) {
 	actor := s.Entity(c.CreatureID)
 	actor.Creature.MaxSpeedMetersPerSecond = 0.5
 	s.SubmitAction(c, &out)
+	doneAt := s.actions[0].DoneAt // a move's DoneAt is its timeout tick
 	stepWalk(s)
 	stepWalk(s)
 	o, _ := s.Commands.Outcome(c.CommandID)
 	requireOutcome(t, o, contracts.ActionStatusFailed, contracts.ActionReasonCodeTimeout)
-	if math.Abs(actor.Transform.Position.X-0.575) > 1e-12 || *o.EndedTick != 2 || actor.Activity != nil {
+	if math.Abs(actor.Transform.Position.X-0.575) > 1e-12 || *o.EndedTick != 2 || doneAt != 2 || actor.Activity != nil {
 		t.Fatalf("fractional-tick timeout and body speed cap: %+v, %+v", o, actor)
 	}
 }
@@ -241,7 +245,7 @@ func TestMovementReplansAroundNewObstacle(t *testing.T) {
 		if cell.X >= box.min.X && cell.X <= box.max.X && cell.Z >= box.min.Z && cell.Z <= box.max.Z || math.Hypot(after.X-before.X, after.Z-before.Z) > 0.120000001 {
 			t.Fatalf("crossed obstacle or exceeded per-tick speed: %v -> %v", before, after)
 		}
-		if len(s.moves) == 0 {
+		if len(s.actions) == 0 {
 			break
 		}
 	}
@@ -299,9 +303,9 @@ func TestMovementRejectsDamagedCursor(t *testing.T) {
 	stepWalk(s)
 	raw, _ := s.MarshalCheckpoint()
 	for _, mutate := range []func(*checkpoint){
-		func(cp *checkpoint) { cp.Moves[0].CommandID = "cmd_other000" },
-		func(cp *checkpoint) { cp.Moves[0].Waypoints = nil },
-		func(cp *checkpoint) { cp.Moves = append(cp.Moves, cp.Moves[0]) },
+		func(cp *checkpoint) { cp.Actions[0].CommandID = "cmd_other000" },
+		func(cp *checkpoint) { cp.Actions[0].Move.Waypoints = nil },
+		func(cp *checkpoint) { cp.Actions = append(cp.Actions, cp.Actions[0]) },
 		func(cp *checkpoint) { cp.Commands[0].Outcome.StartedTick = nil },
 		func(cp *checkpoint) { cp.Version = 4 },
 	} {
@@ -351,7 +355,7 @@ func TestMovePursuesMovingCreatureWithoutRecentering(t *testing.T) {
 	}
 	for range 50 {
 		stepWalk(s)
-		if len(s.moves) == 0 {
+		if len(s.actions) == 0 {
 			break
 		}
 	}
@@ -490,7 +494,7 @@ func TestMoveReplacementRevalidatesDirectionAndOccupancy(t *testing.T) {
 				t.Fatalf("should have immediately reversed: %v -> %v", before, p)
 			}
 			for range 100 {
-				if len(s.moves) == 0 {
+				if len(s.actions) == 0 {
 					break
 				}
 				stepWalk(s)
@@ -531,7 +535,7 @@ func TestRestoreRequiresCursorForEveryActiveMove(t *testing.T) {
 		if err := json.Unmarshal(raw, &cp); err != nil {
 			t.Fatal(err)
 		}
-		cp.Moves = cp.Moves[keep : keep+1]
+		cp.Actions = cp.Actions[keep : keep+1]
 		corrupt, err := json.Marshal(cp)
 		if err != nil {
 			t.Fatal(err)

@@ -41,7 +41,7 @@ func TestCheckpointCarriesBlockChangesMidWalk(t *testing.T) {
 	for range 10 {
 		stepWalk(s)
 	}
-	if len(s.moves) != 1 {
+	if len(s.actions) != 1 {
 		t.Fatal("no walk in progress")
 	}
 	s.setBlock(1, 78, 1, bt.Dirt)
@@ -110,7 +110,7 @@ func TestRestoreRejects(t *testing.T) {
 	s.SubmitAction(cmd, &StepOutput{})
 	stepWalk(s)
 	raw, _ := s.MarshalCheckpoint()
-	for _, edit := range []func(*checkpoint){func(c *checkpoint) { c.Version = 4 }, func(c *checkpoint) { c.Bundle = "other" }, func(c *checkpoint) { c.Moves = nil }, func(cp *checkpoint) { cp.Commands[0].Outcome.Status = c.ActionStatusRequested; cp.Moves = nil }, func(c *checkpoint) { c.Blocks.Chunks[0].Fingerprint = "0000000000000000" }} {
+	for _, edit := range []func(*checkpoint){func(c *checkpoint) { c.Version = 4 }, func(c *checkpoint) { c.Bundle = "other" }, func(c *checkpoint) { c.Actions = nil }, func(cp *checkpoint) { cp.Commands[0].Outcome.Status = c.ActionStatusRequested; cp.Actions = nil }, func(c *checkpoint) { c.Blocks.Chunks[0].Fingerprint = "0000000000000000" }} {
 		var cp checkpoint
 		if err := json.Unmarshal(raw, &cp); err != nil {
 			t.Fatal(err)

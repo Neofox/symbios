@@ -46,6 +46,7 @@ type Runtime struct {
 	running   bool
 	cognition contracts.CognitionState
 	env       contracts.Environment
+	afterTick []func(context.Context) error
 
 	// Stream observers (stream.go). published is the projection the last
 	// delta described; it is nil while nobody subscribes.
@@ -54,8 +55,8 @@ type Runtime struct {
 }
 
 // New builds a runtime from loaded world data. Systems run in the supplied
-// order. Movement runs at its first explicit position, or after custom systems
-// when omitted.
+// order. The action system runs at its first explicit position, or after
+// custom systems when omitted.
 func New(cfg Config, data WorldData, systems []world.System, events EventLog) (*Runtime, error) {
 	if cfg.TimeScale <= 0 {
 		cfg.TimeScale = 1
@@ -73,28 +74,28 @@ func New(cfg Config, data WorldData, systems []world.System, events EventLog) (*
 	if err != nil {
 		return nil, err
 	}
-	r := &Runtime{cfg: cfg, manifest: data.Manifest, systems: withMovement(systems), events: events, epoch: NewEpoch(), state: s, bundle: data.Bundle,
+	r := &Runtime{cfg: cfg, manifest: data.Manifest, systems: withActions(systems), events: events, epoch: NewEpoch(), state: s, bundle: data.Bundle,
 		cognition: contracts.CognitionStateDisabled}
 	r.env = r.baselineEnvironment()
 	return r, nil
 }
 
-func withMovement(systems []world.System) []world.System {
+func withActions(systems []world.System) []world.System {
 	ordered := make([]world.System, 0, len(systems)+1)
-	hasMovement := false
+	hasActions := false
 	for _, system := range systems {
 		switch system.(type) {
-		case world.MovementSystem, *world.MovementSystem:
-			if hasMovement {
+		case world.ActionSystem, *world.ActionSystem:
+			if hasActions {
 				continue
 			}
-			hasMovement = true
-			system = world.MovementSystem{}
+			hasActions = true
+			system = world.ActionSystem{}
 		}
 		ordered = append(ordered, system)
 	}
-	if !hasMovement {
-		ordered = append(ordered, world.MovementSystem{})
+	if !hasActions {
+		ordered = append(ordered, world.ActionSystem{})
 	}
 	return ordered
 }
@@ -203,6 +204,22 @@ func (r *Runtime) SubmitAction(ctx context.Context, cmd contracts.ActionCommand)
 	return result, nil
 }
 
+// Outcome returns the current outcome of a known command.
+func (r *Runtime) Outcome(id contracts.CommandID) (contracts.ActionOutcome, bool) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	return r.state.Commands.Outcome(id)
+}
+
+// AfterTick registers fn to run after each tick Run commits, outside the
+// tick lock, in registration order. A paused tick commits nothing and calls
+// no hook. An error from fn stops Run. Register hooks before Run.
+func (r *Runtime) AfterTick(fn func(context.Context) error) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	r.afterTick = append(r.afterTick, fn)
+}
+
 // Start commits the world_started event. Call once before Run.
 func (r *Runtime) Start(ctx context.Context) error {
 	r.mu.Lock()
@@ -239,7 +256,7 @@ func (r *Runtime) Run(ctx context.Context) error {
 		case <-ctx.Done():
 			return nil
 		case <-t.C:
-			if err := r.Tick(ctx); err != nil {
+			if err := r.tickAndHooks(ctx); err != nil {
 				if errors.Is(err, ctx.Err()) {
 					return nil
 				}
@@ -249,21 +266,45 @@ func (r *Runtime) Run(ctx context.Context) error {
 	}
 }
 
-// Tick advances one step unless paused. Exposed for deterministic tests.
+// tickAndHooks runs one tick, then the AfterTick hooks if it committed.
+func (r *Runtime) tickAndHooks(ctx context.Context) error {
+	stepped, err := r.tick(ctx)
+	if err != nil || !stepped {
+		return err
+	}
+	r.mu.Lock()
+	hooks := r.afterTick
+	r.mu.Unlock()
+	for _, fn := range hooks {
+		if err := fn(ctx); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// Tick advances one step unless paused. Exposed for deterministic tests; it
+// runs no AfterTick hook.
 func (r *Runtime) Tick(ctx context.Context) error {
+	_, err := r.tick(ctx)
+	return err
+}
+
+// tick advances one step unless paused and reports whether it committed one.
+func (r *Runtime) tick(ctx context.Context) (bool, error) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	if r.paused {
-		return nil
+		return false, nil
 	}
 	events, err := r.change(ctx, func(s *world.State) []world.EventDraft {
 		return s.Step(r.systems).Events
 	})
 	if err != nil {
-		return fmt.Errorf("runtime: tick %d: %w", r.state.Tick+1, err)
+		return false, fmt.Errorf("runtime: tick %d: %w", r.state.Tick+1, err)
 	}
 	r.publish(events, true)
-	return nil
+	return true, nil
 }
 
 // BlockWorld returns the committed world or the requested subset of chunks.

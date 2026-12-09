@@ -1,0 +1,263 @@
+package world
+
+import (
+	"cmp"
+	"fmt"
+	"slices"
+
+	"symbios/generated/go/contracts"
+)
+
+// activeAction is the private resumable cursor of one admitted command, kept
+// in State.actions sorted by creature ID. A creature has at most one. DoneAt
+// is the tick a timed action completes; for move_to it is the timeout tick,
+// which stepMove enforces itself. Move is set exactly for move_to.
+type activeAction struct {
+	CreatureID contracts.EntityID   `json:"creatureId"`
+	CommandID  contracts.CommandID  `json:"commandId"`
+	Kind       contracts.ActionKind `json:"kind"`
+	AcceptedAt contracts.Tick       `json:"acceptedAt"`
+	DoneAt     contracts.Tick       `json:"doneAt"`
+	Move       *activeMove          `json:"move,omitempty"`
+}
+
+// actionHandler is one kind's rules. admit runs after the generic checks and
+// returns the action's duration in milliseconds, or a reason to refuse it.
+// complete applies the whole effect in the completing tick, or returns a
+// reason to fail with no change. target gives Activity.TargetPosition.
+// move_to has admit only: stepMove walks and finishes it.
+type actionHandler struct {
+	admit    func(s *State, actor *contracts.Entity, cmd contracts.ActionCommand) (millis int64, reason contracts.ActionReasonCode)
+	complete func(s *State, actor *contracts.Entity, cmd contracts.ActionCommand, out *StepOutput) contracts.ActionReasonCode
+	target   func(s *State, cmd contracts.ActionCommand) *contracts.Vec3
+}
+
+// handlerFor returns the handler of every implemented kind. Any other kind is
+// refused not_permitted, even when the manifest defines it.
+func handlerFor(kind contracts.ActionKind) (actionHandler, bool) {
+	switch kind {
+	case contracts.ActionKindMoveTo:
+		return actionHandler{admit: admitMove}, true
+	}
+	return actionHandler{}, false
+}
+
+// actionDefinition looks up the manifest's definition of kind.
+func (s *State) actionDefinition(kind contracts.ActionKind) (contracts.ActionDefinition, bool) {
+	if s.bundle != nil {
+		for _, def := range s.bundle.manifest.Actions {
+			if def.Kind == kind {
+				return def, true
+			}
+		}
+	}
+	return contracts.ActionDefinition{}, false
+}
+
+// actionActor is the generic actor check: a known creature that is awake.
+func (s *State) actionActor(id contracts.EntityID) (*contracts.Entity, contracts.ActionReasonCode) {
+	actor := s.Entity(id)
+	if actor == nil || actor.Kind != contracts.EntityKindCreature || actor.Creature == nil {
+		return nil, contracts.ActionReasonCodeUnknownCreature
+	}
+	if actor.Creature.Asleep {
+		return nil, contracts.ActionReasonCodePreconditionFailed
+	}
+	return actor, ""
+}
+
+// ticksFor is the number of steps an action of millis takes, at least one.
+func (s *State) ticksFor(millis int64) contracts.Tick {
+	return contracts.Tick(max(1, (millis+s.StepMillis-1)/s.StepMillis))
+}
+
+func emitAction(out *StepOutput, cmd contracts.ActionCommand, o contracts.ActionOutcome) {
+	subjects := []contracts.EntityID{cmd.CreatureID}
+	if p := cmd.Action.MoveToParams; p != nil && p.TargetEntityID != nil && *p.TargetEntityID != cmd.CreatureID {
+		subjects = append(subjects, *p.TargetEntityID)
+	}
+	correlation := contracts.CorrelationID(cmd.CommandID)
+	out.Emit(EventDraft{ActorID: &cmd.CreatureID, SubjectIDs: subjects, CorrelationID: &correlation,
+		Payload: contracts.WorldEventPayload{ActionStatusChangedEvent: &contracts.ActionStatusChangedEvent{
+			CommandID: o.CommandID, Kind: o.Kind, Status: o.Status, ReasonCode: copyPtr(o.ReasonCode), Issuer: cmd.Issuer,
+		}},
+	})
+}
+
+// SubmitAction admits an already contract-validated command at the current tick.
+func (s *State) SubmitAction(cmd contracts.ActionCommand, out *StepOutput) contracts.ActionOutcome {
+	return s.submitAction(cmd, out, false)
+}
+
+// SubmitActionWhilePaused records paused rejections with the usual idempotency
+// and world/tick checks. A retry still returns its original outcome.
+func (s *State) SubmitActionWhilePaused(cmd contracts.ActionCommand, out *StepOutput) contracts.ActionOutcome {
+	return s.submitAction(cmd, out, true)
+}
+
+// submitAction runs the generic checks in their fixed order (the command
+// book's world, expiry and observation checks first), then the kind's own.
+func (s *State) submitAction(cmd contracts.ActionCommand, out *StepOutput, paused bool) contracts.ActionOutcome {
+	i, busy := slices.BinarySearchFunc(s.actions, cmd.CreatureID, func(a activeAction, id contracts.EntityID) int {
+		return cmp.Compare(a.CreatureID, id)
+	})
+	kind := contracts.ActionKind(cmd.Action.Kind())
+	a := activeAction{CreatureID: cmd.CreatureID, CommandID: cmd.CommandID, Kind: kind, AcceptedAt: s.Tick}
+	o := s.Commands.Submit(cmd, s.WorldID, s.Tick, func(cmd contracts.ActionCommand) (contracts.ActionReasonCode, bool) {
+		if paused {
+			return contracts.ActionReasonCodeWorldPaused, false
+		}
+		actor, reason := s.actionActor(cmd.CreatureID)
+		if reason != "" {
+			return reason, false
+		}
+		_, defined := s.actionDefinition(kind)
+		h, implemented := handlerFor(kind)
+		if !defined || !implemented {
+			return contracts.ActionReasonCodeNotPermitted, false
+		}
+		if busy {
+			active, _ := s.actionDefinition(s.actions[i].Kind)
+			if cmd.SupersedesCommandID == nil || *cmd.SupersedesCommandID != s.actions[i].CommandID || !active.Interruptible {
+				return contracts.ActionReasonCodeBusy, false
+			}
+		} else if actor.Activity != nil {
+			return contracts.ActionReasonCodeBusy, false
+		} else if cmd.SupersedesCommandID != nil {
+			return contracts.ActionReasonCodePreconditionFailed, false
+		}
+		millis, reason := h.admit(s, actor, cmd)
+		if reason != "" {
+			return reason, false
+		}
+		a.DoneAt = s.Tick + s.ticksFor(millis)
+		if kind == contracts.ActionKindMoveTo {
+			// stepMove plans the route from the creature's pose on its first step.
+			a.Move = &activeMove{}
+		}
+		return "", true
+	})
+	if o.Replayed {
+		return o
+	}
+	if o.Status == contracts.ActionStatusAccepted {
+		if busy {
+			s.finishAction(s.actions[i].CommandID, contracts.ActionStatusCancelled, contracts.ActionReasonCodeSuperseded, out)
+			s.actions[i] = a
+		} else {
+			s.actions = slices.Insert(s.actions, i, a)
+		}
+	}
+	emitAction(out, cmd, o)
+	return o
+}
+
+// ActionSystem advances active actions in ascending creature-ID order.
+type ActionSystem struct{}
+
+func (ActionSystem) Name() string { return "actions" }
+
+func (ActionSystem) Step(s *State, out *StepOutput) {
+	for i := 0; i < len(s.actions); {
+		a := &s.actions[i]
+		var done bool
+		if a.Move != nil {
+			done = s.stepMove(a, out)
+		} else {
+			done = s.stepTimed(a, out)
+		}
+		if done {
+			s.actions = slices.Delete(s.actions, i, i+1)
+		} else {
+			i++
+		}
+	}
+}
+
+// stepTimed advances an action with a fixed duration. No timed kind has a
+// handler yet, so admission and restore never create such a cursor; were one
+// to exist, it fails as a fault rather than stopping the tick loop.
+func (s *State) stepTimed(a *activeAction, out *StepOutput) bool {
+	s.finishAction(a.CommandID, contracts.ActionStatusFailed, contracts.ActionReasonCodeInternalError, out)
+	return true
+}
+
+// Internal callers select transitions from the lifecycle table. An illegal
+// internal transition would be a programming error, never a command rejection.
+func (s *State) transitionAction(id contracts.CommandID, status contracts.ActionStatus, reason contracts.ActionReasonCode, out *StepOutput) {
+	rec := s.Commands.byID[id]
+	var why *contracts.ActionReasonCode
+	if reason != "" {
+		why = &reason
+	}
+	o, err := s.Commands.Transition(id, status, s.Tick, why, rec.Outcome.Progress)
+	if err != nil {
+		panic(err)
+	}
+	emitAction(out, rec.Command, o)
+}
+
+// finishAction ends a command and clears its creature's Activity.
+func (s *State) finishAction(id contracts.CommandID, status contracts.ActionStatus, reason contracts.ActionReasonCode, out *StepOutput) {
+	s.transitionAction(id, status, reason, out)
+	actor := s.Entity(s.Commands.byID[id].Command.CreatureID)
+	if actor != nil && actor.Activity != nil && actor.Activity.CommandID == id {
+		actor.Activity = nil
+	}
+}
+
+// restoreActions checks each cursor against its command, and every pending
+// command against its cursor. An actor or target may have gone since the last
+// tick; the next step records that failure.
+func (s *State) restoreActions(actions []activeAction) error {
+	seen := make(map[contracts.CommandID]bool, len(actions))
+	for i, a := range actions {
+		rec, ok := s.Commands.byID[a.CommandID]
+		def, defined := s.actionDefinition(a.Kind)
+		_, implemented := handlerFor(a.Kind)
+		if i > 0 && actions[i-1].CreatureID >= a.CreatureID || !ok || !defined || !implemented ||
+			rec.Command.CreatureID != a.CreatureID || contracts.ActionKind(rec.Command.Action.Kind()) != a.Kind ||
+			rec.Outcome.CommandID != a.CommandID || rec.Outcome.CreatureID != a.CreatureID ||
+			rec.Outcome.Kind != a.Kind || rec.Outcome.WorldID != s.WorldID ||
+			(a.Move != nil) != (a.Kind == contracts.ActionKindMoveTo) ||
+			a.AcceptedAt < 0 || a.AcceptedAt > s.Tick || a.DoneAt <= a.AcceptedAt ||
+			a.DoneAt > a.AcceptedAt+s.ticksFor(int64(def.MaxDurationMillis)) {
+			return fmt.Errorf("world: invalid action cursor for %s", a.CommandID)
+		}
+		phase := contracts.ActionPhasePerform
+		if a.Move != nil {
+			phase = contracts.ActionPhaseApproach
+		}
+		switch rec.Outcome.Status {
+		case contracts.ActionStatusAccepted:
+			if rec.Outcome.AppliedTick != a.AcceptedAt || rec.Outcome.StartedTick != nil {
+				return fmt.Errorf("world: invalid accepted action %s", a.CommandID)
+			}
+		case contracts.ActionStatusRunning:
+			if rec.Outcome.StartedTick == nil || *rec.Outcome.StartedTick <= a.AcceptedAt || *rec.Outcome.StartedTick > s.Tick ||
+				rec.Outcome.Phase == nil || *rec.Outcome.Phase != phase {
+				return fmt.Errorf("world: invalid running action %s", a.CommandID)
+			}
+		default:
+			return fmt.Errorf("world: inactive command %s has an action cursor", a.CommandID)
+		}
+		if a.Move != nil {
+			if err := s.restoreMove(a, rec); err != nil {
+				return err
+			}
+		}
+		seen[a.CommandID] = true
+	}
+	// Each cursor above belongs to a distinct command (its creature IDs are
+	// strictly ordered). The reverse check catches a lost cursor too.
+	if len(s.Commands.byID) != len(s.Commands.order) {
+		return fmt.Errorf("world: duplicate command IDs in checkpoint")
+	}
+	for _, id := range s.Commands.order {
+		if pending := s.Commands.byID[id].pending(); pending && !seen[id] {
+			return fmt.Errorf("world: pending command %s has no action cursor", id)
+		}
+	}
+	s.actions = actions
+	return nil
+}

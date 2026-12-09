@@ -41,9 +41,8 @@ type CommandRecordState struct {
 	Outcome contracts.ActionOutcome `json:"outcome"`
 }
 
-func (r *CommandRecordState) pendingMove() bool {
-	return r.Command.Action.MoveToParams != nil && !Terminal(r.Outcome.Status)
-}
+// pending reports whether the command still needs its action cursor.
+func (r *CommandRecordState) pending() bool { return !Terminal(r.Outcome.Status) }
 
 // Validator checks a command's preconditions against current state. It
 // returns a reason code and false when the command must be rejected.

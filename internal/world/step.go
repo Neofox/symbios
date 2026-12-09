@@ -53,7 +53,7 @@ func (s *State) Step(systems []System) StepOutput {
 // checkpoint is the serialized form of State. Version it when the shape changes.
 type checkpoint struct {
 	Version    int                  `json:"version"`
-	Moves      []activeMove         `json:"moves,omitempty"`
+	Actions    []activeAction       `json:"actions,omitempty"`
 	Bundle     string               `json:"bundle"`
 	Blocks     checkpointBlocks     `json:"blocks"`
 	WorldID    contracts.WorldID    `json:"worldId"`
@@ -66,7 +66,9 @@ type checkpoint struct {
 	Commands   []CommandRecordState `json:"commands"`
 }
 
-const checkpointVersion = 5
+// Format 6 replaced format 5's walk cursors with one action cursor per
+// pending command, of any kind.
+const checkpointVersion = 6
 
 type checkpointBlocks struct {
 	Revision *contracts.EventCursor `json:"revision"`
@@ -82,7 +84,7 @@ func (s *State) MarshalCheckpoint() ([]byte, error) {
 		return nil, err
 	}
 	c := checkpoint{
-		Version: checkpointVersion, Bundle: s.bundle.ID(), Moves: s.moves,
+		Version: checkpointVersion, Bundle: s.bundle.ID(), Actions: s.actions,
 		Blocks:  checkpointBlocks{Revision: &s.blocksRevision, Chunks: s.volume.Diff(s.bundle.start), Water: s.volume.Water()},
 		WorldID: s.WorldID, Seed: s.Seed, Tick: s.Tick, Clock: s.Clock,
 		RNG: rng, NextEntity: s.nextEntity, Entities: s.Entities(), Commands: s.Commands.Records(),
@@ -104,14 +106,22 @@ var blockRecordDecoders = json.WithUnmarshalers(json.JoinUnmarshalers(
 	json.UnmarshalFunc(decodeCheckpointContract[contracts.WaterBody]),
 ))
 
-// RestoreCheckpoint restores format 5 against the exact installed bundle.
+// RestoreCheckpoint restores format 6 against the exact installed bundle.
 func RestoreCheckpoint(b []byte, bundle *Bundle) (*State, error) {
+	// Read the version alone first, so an older format is named rather than
+	// failing on a member this format no longer has.
+	var head struct {
+		Version int `json:"version"`
+	}
+	if err := json.Unmarshal(b, &head); err != nil {
+		return nil, fmt.Errorf("world: decode checkpoint: %w", err)
+	}
+	if head.Version != checkpointVersion {
+		return nil, fmt.Errorf("world: checkpoint version %d unsupported; this runtime restores version %d", head.Version, checkpointVersion)
+	}
 	var c checkpoint
 	if err := json.Unmarshal(b, &c, json.RejectUnknownMembers(true), blockRecordDecoders); err != nil {
 		return nil, fmt.Errorf("world: decode checkpoint: %w", err)
-	}
-	if c.Version != checkpointVersion {
-		return nil, fmt.Errorf("world: checkpoint version %d unsupported", c.Version)
 	}
 	if bundle == nil || bundle.ID() != c.Bundle {
 		return nil, fmt.Errorf("world: checkpoint requires its original bundle")
@@ -150,7 +160,7 @@ func RestoreCheckpoint(b []byte, bundle *Bundle) (*State, error) {
 		}
 	}
 	s.Commands.restore(c.Commands)
-	if err := s.restoreMoves(c.Moves); err != nil {
+	if err := s.restoreActions(c.Actions); err != nil {
 		return nil, err
 	}
 	return s, nil

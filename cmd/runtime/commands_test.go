@@ -27,6 +27,7 @@ func TestLoadCommandsValidatesWholeScriptInOrder(t *testing.T) {
 		{"unknown field", "[" + strings.Replace(a, `"observedTick":0`, `"observedTick":0,"extra":true`, 1) + "]", false},
 		{"duplicate field", "[" + strings.Replace(a, `"observedTick":0`, `"observedTick":0,"observedTick":1`, 1) + "]", false},
 		{"mixed issuers", "[" + a + "," + strings.Replace(b, "test_script", "admin", 1) + "]", false},
+		{"window ends before observation", "[" + a + "," + strings.Replace(b, `"observedTick":0`, `"observedTick":101`, 1) + "]", false},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			if err := os.WriteFile(path, []byte(tc.raw), 0600); err != nil {

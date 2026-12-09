@@ -108,9 +108,13 @@ func (s *State) Clone() *State {
 	}
 	out.Commands = NewCommandBook(s.Commands.retain)
 	out.Commands.restore(s.Commands.Records())
-	out.moves = slices.Clone(s.moves)
-	for i, m := range s.moves {
-		out.moves[i].Waypoints = slices.Clone(m.Waypoints)
+	out.actions = slices.Clone(s.actions)
+	for i, a := range s.actions {
+		if a.Move != nil {
+			m := *a.Move
+			m.Waypoints = slices.Clone(m.Waypoints)
+			out.actions[i].Move = &m
+		}
 	}
 	return &out
 }

@@ -10,6 +10,10 @@ import (
 )
 
 // loadCommands validates the complete local script before startup has effects.
+// The runtime then runs it as a runtime.CommandScript: each creature's
+// commands in file order, each submitted once the previous one is terminal and
+// restamped to that tick (observedTick moves to it, expiresAtTick by as much).
+// A command that does not complete stops its creature's remaining commands.
 func loadCommands(path string) ([]contracts.ActionCommand, error) {
 	if path == "" {
 		return nil, nil
@@ -33,6 +37,10 @@ func loadCommands(path string) ([]contracts.ActionCommand, error) {
 		}
 		if cmd.Issuer != contracts.CommandIssuerTestScript {
 			return nil, fmt.Errorf("runtime: %s[%d]: command issuer must be test_script", path, i)
+		}
+		// Restamping keeps the window's length, which must not be negative.
+		if cmd.ExpiresAtTick < cmd.ObservedTick {
+			return nil, fmt.Errorf("runtime: %s[%d]: expiresAtTick is before observedTick", path, i)
 		}
 		commands[i] = cmd
 	}

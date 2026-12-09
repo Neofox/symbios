@@ -24,7 +24,7 @@ type State struct {
 	Clock      contracts.ClockRules
 	Rand       *Rand
 
-	moves          []activeMove // sorted by creature ID, including actors removed before their next tick
+	actions        []activeAction // sorted by creature ID, including actors removed before their next tick
 	bundle         *Bundle
 	index          []*standPage
 	indexUpdates   int
@@ -135,7 +135,7 @@ func (s *State) Entities() []contracts.Entity {
 
 // hashDoc is the canonical form hashed for determinism checks.
 type hashDoc struct {
-	Moves      []activeMove         `json:"moves,omitempty"`
+	Actions    []activeAction       `json:"actions,omitempty"`
 	WorldID    contracts.WorldID    `json:"worldId"`
 	Bundle     string               `json:"bundle"`
 	Blocks     blockHash            `json:"blocks"`
@@ -153,7 +153,7 @@ func (s *State) Hash() (string, error) {
 	if err != nil {
 		return "", err
 	}
-	doc := hashDoc{Moves: s.moves, WorldID: s.WorldID, Tick: s.Tick, RNG: rng, NextEntity: s.nextEntity, Entities: s.Entities(), Commands: s.Commands.Records()}
+	doc := hashDoc{Actions: s.actions, WorldID: s.WorldID, Tick: s.Tick, RNG: rng, NextEntity: s.nextEntity, Entities: s.Entities(), Commands: s.Commands.Records()}
 	doc.Bundle = s.bundle.ID()
 	doc.Blocks = blockHash{Fingerprint: s.BlocksFingerprint(), Revision: s.BlocksRevision()}
 	for i := 0; i < s.volume.ChunkCount(); i++ {

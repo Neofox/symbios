@@ -140,11 +140,12 @@ func run(log *slog.Logger) error {
 		return err
 	}
 
-	for _, cmd := range commands {
-		if _, err := rt.SubmitAction(ctx, cmd); err != nil {
-			return err
-		}
+	// Each creature's commands run in file order, the next once the last ends.
+	script := runtime.NewCommandScript(commands)
+	if err := script.Pump(ctx, rt); err != nil {
+		return err
 	}
+	rt.AfterTick(func(ctx context.Context) error { return script.Pump(ctx, rt) })
 
 	srv := api.NewHTTPServer(cfg.addr, (&api.Server{Runtime: rt, Events: events, Budget: ledger, AdminToken: cfg.adminToken, Logger: log}).Handler())
 	errc := make(chan error, 2)
