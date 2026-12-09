@@ -1,0 +1,414 @@
+package world
+
+import (
+	"cmp"
+	"fmt"
+	"regexp"
+	"slices"
+
+	"symbios/generated/go/contracts"
+	"symbios/internal/blocks"
+)
+
+// Scenery is the export's static props, each a scn_NNNNNN ID in export order,
+// over a sparse State overlay (D2, D3). A prop's kind, from the manifest's
+// scenery table, says whether it blocks walking and building, and whether it
+// can be cleared (destructive) or gathered (non-destructive).
+
+// sceneryState is one prop's entry in State.scenery, sorted by ID. The
+// overlay holds only props that differ from the bundle: a cleared prop, and
+// gathersLeft once a gather has used one of the kind's uses.
+type sceneryState struct {
+	ID          contracts.SceneryID `json:"id"`
+	Cleared     bool                `json:"cleared,omitzero"`
+	GathersLeft *int64              `json:"gathersLeft,omitzero"`
+}
+
+var sceneryIDPattern = regexp.MustCompile(`^scn_[0-9]{6}$`)
+
+// initScenery checks the scenery table against the catalog and the action
+// definitions, and gives every prop its kind. It runs before initIndex.
+func (b *Bundle) initScenery() error {
+	kindOf := make(map[contracts.Slug]int)
+	for k, kind := range b.manifest.Scenery {
+		for _, id := range kind.AssetIDs {
+			if _, dup := kindOf[id]; dup {
+				return fmt.Errorf("world: asset %s is in two scenery kinds", id)
+			}
+			kindOf[id] = k
+			asset, ok := b.assets[id]
+			if !ok {
+				return fmt.Errorf("world: scenery kind %s names unknown asset %s", kind.Kind, id)
+			}
+			if asset.blocks != kind.BlocksWalking {
+				return fmt.Errorf("world: scenery kind %s says blocksWalking %v but asset %s blocksNavigation %v", kind.Kind, kind.BlocksWalking, id, asset.blocks)
+			}
+		}
+		if def, ok := b.manifestDefinition(contracts.ActionKindClear); ok && kind.Clear != nil && kind.Clear.DurationMillis > def.MaxDurationMillis {
+			return fmt.Errorf("world: clearing %s takes %d ms, longer than clear's %d", kind.Kind, kind.Clear.DurationMillis, def.MaxDurationMillis)
+		}
+		if def, ok := b.manifestDefinition(contracts.ActionKindGather); ok && kind.Gather != nil && kind.Gather.DurationMillis > def.MaxDurationMillis {
+			return fmt.Errorf("world: gathering %s takes %d ms, longer than gather's %d", kind.Kind, kind.Gather.DurationMillis, def.MaxDurationMillis)
+		}
+	}
+	b.propKinds = make([]int, len(b.props))
+	for i, p := range b.props {
+		if !sceneryIDPattern.MatchString(string(p.ID)) || i > 0 && b.props[i-1].ID >= p.ID {
+			return fmt.Errorf("world: scenery ids must be scn_NNNNNN and strictly ascending; prop %d has %q", i, p.ID)
+		}
+		if p.Cleared != nil || p.GathersLeft != nil {
+			return fmt.Errorf("world: exported prop %s carries scenery state", p.ID)
+		}
+		k, ok := kindOf[p.AssetID]
+		if !ok {
+			return fmt.Errorf("world: prop %s asset %s has no scenery kind", p.ID, p.AssetID)
+		}
+		b.propKinds[i] = k
+	}
+	return nil
+}
+
+// propIndex finds a prop by its scenery ID.
+func (b *Bundle) propIndex(id contracts.SceneryID) (int, bool) {
+	return slices.BinarySearchFunc(b.props, id, func(p contracts.StaticProp, id contracts.SceneryID) int {
+		return cmp.Compare(p.ID, id)
+	})
+}
+
+// sceneryKind is prop's kind. It points into the bundle and is read-only.
+func (b *Bundle) sceneryKind(prop int) *contracts.SceneryKind {
+	return &b.manifest.Scenery[b.propKinds[prop]]
+}
+
+// chunkOrigin is the lowest cell of chunk i.
+func chunkOrigin(v *blocks.Volume, i int) Cell {
+	w, _, d := v.Size()
+	nx, nz := w/16, d/16
+	return Cell{(i % nx) * 16, (i / (nx * nz)) * 16, (i / nx % nz) * 16}
+}
+
+// chunksIn lists, ascending, the chunks holding any cell of box inside v.
+func chunksIn(v *blocks.Volume, box blockBox) []int {
+	w, h, d := v.Size()
+	lo := Cell{max(box.min.X, 0) >> 4, max(box.min.Y, 0) >> 4, max(box.min.Z, 0) >> 4}
+	hi := Cell{min(box.max.X, w-1) >> 4, min(box.max.Y, h-1) >> 4, min(box.max.Z, d-1) >> 4}
+	var out []int
+	for cy := lo.Y; cy <= hi.Y; cy++ {
+		for cz := lo.Z; cz <= hi.Z; cz++ {
+			for cx := lo.X; cx <= hi.X; cx++ {
+				out = append(out, v.ChunkOf(cx*16, cy*16, cz*16))
+			}
+		}
+	}
+	return out
+}
+
+// staticChunk marks chunk i's cells of every walking-blocking prop that
+// cleared does not report. A chunk with none is nil.
+func (b *Bundle) staticChunk(i int, cleared func(prop int) bool) *cellBits {
+	o := chunkOrigin(b.start, i)
+	var bits *cellBits
+	for _, j := range b.propsByChunk[i] {
+		if !b.sceneryKind(int(j)).BlocksWalking || cleared(int(j)) {
+			continue
+		}
+		box := b.propBoxes[j]
+		for y := max(box.min.Y, o.Y); y <= min(box.max.Y, o.Y+15); y++ {
+			for z := max(box.min.Z, o.Z); z <= min(box.max.Z, o.Z+15); z++ {
+				for x := max(box.min.X, o.X); x <= min(box.max.X, o.X+15); x++ {
+					if bits == nil {
+						bits = new(cellBits)
+					}
+					bits.mark(localCell(Cell{x, y, z}))
+				}
+			}
+		}
+	}
+	return bits
+}
+
+func (s *State) findScenery(id contracts.SceneryID) (int, bool) {
+	return slices.BinarySearchFunc(s.scenery, id, func(st sceneryState, id contracts.SceneryID) int {
+		return cmp.Compare(st.ID, id)
+	})
+}
+
+// sceneryOf is prop's overlay entry, or its bundle state when it has none.
+// GathersLeft nil means the kind's full uses.
+func (s *State) sceneryOf(prop int) sceneryState {
+	id := s.bundle.props[prop].ID
+	if i, ok := s.findScenery(id); ok {
+		return s.scenery[i]
+	}
+	return sceneryState{ID: id}
+}
+
+func (s *State) isCleared(prop int) bool { return s.sceneryOf(prop).Cleared }
+
+// gathersLeft is how many gathers prop has left: 0 for a kind without gather.
+func (s *State) gathersLeft(prop int) int64 {
+	g := s.bundle.sceneryKind(prop).Gather
+	if g == nil {
+		return 0
+	}
+	if left := s.sceneryOf(prop).GathersLeft; left != nil {
+		return *left
+	}
+	return g.Uses
+}
+
+// sceneryChange is prop's state as blocks_changed carries it.
+func (s *State) sceneryChange(prop int) contracts.SceneryChange {
+	return contracts.SceneryChange{ID: s.bundle.props[prop].ID, Cleared: s.isCleared(prop), GathersLeft: s.gathersLeft(prop)}
+}
+
+// setScenery records prop's state, keeping the overlay canonical: no entry
+// for a prop in its bundle state, and gathersLeft only while it differs from
+// the kind's uses. Clones share the overlay, static occupancy and the index,
+// so each is replaced, never written in place. Clearing or restoring a
+// walking-blocking prop rebuilds static occupancy in each chunk its box
+// touches, then refreshes the index pages that can see it.
+func (s *State) setScenery(prop int, st sceneryState) {
+	kind := s.bundle.sceneryKind(prop)
+	st.ID = s.bundle.props[prop].ID
+	st.GathersLeft = copyPtr(st.GathersLeft)
+	if st.GathersLeft != nil && (kind.Gather == nil || *st.GathersLeft == kind.Gather.Uses) {
+		st.GathersLeft = nil
+	}
+	was := s.isCleared(prop)
+	i, found := s.findScenery(st.ID)
+	overlay := slices.Clone(s.scenery)
+	switch {
+	case !st.Cleared && st.GathersLeft == nil:
+		if found {
+			overlay = slices.Delete(overlay, i, i+1)
+		}
+	case found:
+		overlay[i] = st
+	default:
+		overlay = slices.Insert(overlay, i, st)
+	}
+	s.scenery = overlay
+	if was != st.Cleared && kind.BlocksWalking {
+		box := s.bundle.propBoxes[prop]
+		s.static = slices.Clone(s.static)
+		for _, c := range chunksIn(s.volume, box) {
+			s.static[c] = s.bundle.staticChunk(c, s.isCleared)
+		}
+		s.refreshIndexBox(box)
+	}
+}
+
+// restoreScenery accepts a checkpoint's overlay only in the canonical form
+// setScenery keeps, then rebuilds static occupancy for the props it clears.
+// It reports whether static occupancy differs from the bundle's.
+func (s *State) restoreScenery(overlay []sceneryState) (bool, error) {
+	var touched []int
+	for i, st := range overlay {
+		prop, ok := s.bundle.propIndex(st.ID)
+		if !ok || i > 0 && overlay[i-1].ID >= st.ID {
+			return false, fmt.Errorf("world: scenery overlay has an unknown or unordered id %s", st.ID)
+		}
+		kind := s.bundle.sceneryKind(prop)
+		if !st.Cleared && st.GathersLeft == nil || st.Cleared && kind.Clear == nil ||
+			st.GathersLeft != nil && (kind.Gather == nil || *st.GathersLeft < 0 || *st.GathersLeft >= kind.Gather.Uses) {
+			return false, fmt.Errorf("world: invalid scenery state for %s", st.ID)
+		}
+		if st.Cleared && kind.BlocksWalking {
+			touched = append(touched, chunksIn(s.volume, s.bundle.propBoxes[prop])...)
+		}
+	}
+	s.scenery = overlay
+	if len(touched) == 0 {
+		return false, nil
+	}
+	slices.Sort(touched)
+	s.static = slices.Clone(s.static)
+	for _, c := range slices.Compact(touched) {
+		s.static[c] = s.bundle.staticChunk(c, s.isCleared)
+	}
+	return true, nil
+}
+
+// refreshIndexBox rebuilds, from one copy of the page slice, every index page
+// whose feet cells can see a static change inside box: a feet cell needs
+// clearance at its own layer and the three above, so the box reaches three
+// layers down.
+func (s *State) refreshIndexBox(box blockBox) {
+	box.min.Y = max(1, box.min.Y-3)
+	s.index = slices.Clone(s.index)
+	s.indexUpdates = 0
+	for _, i := range chunksIn(s.volume, box) {
+		s.index[i] = s.bundle.buildPage(s.volume, s.static, i)
+		s.indexUpdates++
+	}
+}
+
+// props serves the bundle's props with the overlay (I14): cleared only when
+// true, gathersLeft only once a gather has used one.
+func (s *State) props() []contracts.StaticProp {
+	out := slices.Clone(s.bundle.props)
+	for _, st := range s.scenery {
+		i, _ := s.bundle.propIndex(st.ID)
+		if st.Cleared {
+			cleared := true
+			out[i].Cleared = &cleared
+		}
+		out[i].GathersLeft = copyPtr(st.GathersLeft)
+	}
+	return out
+}
+
+// boxInReach reports whether the nearest point of box, in meters, lies within
+// r of from.
+func boxInReach(from contracts.Vec3, spec contracts.BlockVolumeSpec, box blockBox, r float64) bool {
+	gap := func(p, origin float64, lo, hi int) float64 {
+		return max(origin+float64(lo)*spec.BlockMeters-p, 0, p-(origin+float64(hi+1)*spec.BlockMeters))
+	}
+	dx := gap(from.X, spec.Origin.X, box.min.X, box.max.X)
+	dy := gap(from.Y, spec.Origin.Y, box.min.Y, box.max.Y)
+	dz := gap(from.Z, spec.Origin.Z, box.min.Z, box.max.Z)
+	return dx*dx+dy*dy+dz*dz <= r*r
+}
+
+// reaches tells whether actor is within kind's range of prop's box.
+func (s *State) reaches(actor *contracts.Entity, kind contracts.ActionKind, prop int) bool {
+	def, _ := s.actionDefinition(kind)
+	return boxInReach(actor.Transform.Position, s.volume.Spec(), s.bundle.propBoxes[prop], def.RangeMeters)
+}
+
+// sceneryTarget is a prop's pivot, the Activity target of clear and gather.
+func (s *State) sceneryTarget(id contracts.SceneryID) *contracts.Vec3 {
+	i, ok := s.bundle.propIndex(id)
+	if !ok {
+		return nil
+	}
+	p := s.bundle.props[i]
+	return &contracts.Vec3{X: p.X, Y: p.Y, Z: p.Z}
+}
+
+// sceneryChanged is a blocks_changed that changes scenery only: no cell, no
+// chunk and no water.
+func sceneryChanged(cause contracts.BlockChangeCause, changes ...contracts.SceneryChange) contracts.BlocksChangedEvent {
+	return contracts.BlocksChangedEvent{Cause: cause, Changes: []contracts.BlockCellChange{}, Chunks: []contracts.BlockChunkStamp{},
+		Scenery: changes, Water: contracts.WaterChange{Bodies: []contracts.WaterBody{}, Removed: []contracts.WaterBodyID{}}}
+}
+
+// emitBlocksChanged emits one blocks_changed draft caused by cmd. It names no
+// subject: it changes blocks and scenery, not entities.
+func emitBlocksChanged(out *StepOutput, cmd contracts.ActionCommand, e contracts.BlocksChangedEvent) {
+	correlation := contracts.CorrelationID(cmd.CommandID)
+	out.Emit(EventDraft{ActorID: &cmd.CreatureID, SubjectIDs: []contracts.EntityID{}, CorrelationID: &correlation,
+		Payload: contracts.WorldEventPayload{BlocksChangedEvent: &e}})
+}
+
+// checkClear runs clear's checks in their refusal order, at admission and
+// again at completion.
+func (s *State) checkClear(actor *contracts.Entity, cmd contracts.ActionCommand) (int, *contracts.SceneryKind, contracts.ActionReasonCode) {
+	prop, ok := s.bundle.propIndex(cmd.Action.ClearParams.SceneryID)
+	if !ok {
+		return 0, nil, contracts.ActionReasonCodeUnknownTarget
+	}
+	kind := s.bundle.sceneryKind(prop)
+	switch {
+	case s.isCleared(prop):
+		return prop, kind, contracts.ActionReasonCodeAlreadyCleared
+	case kind.Clear == nil:
+		return prop, kind, contracts.ActionReasonCodeNotClearable
+	case !s.reaches(actor, contracts.ActionKindClear, prop):
+		return prop, kind, contracts.ActionReasonCodeTargetOutOfRange
+	}
+	_, _, reason := s.planTransfer(actor, nil, kind.Clear.Yields)
+	return prop, kind, reason
+}
+
+func admitClear(s *State, actor *contracts.Entity, cmd contracts.ActionCommand) (int64, contracts.ActionReasonCode) {
+	_, kind, reason := s.checkClear(actor, cmd)
+	if reason != "" {
+		return 0, reason
+	}
+	return int64(kind.Clear.DurationMillis), ""
+}
+
+func completeClear(s *State, actor *contracts.Entity, cmd contracts.ActionCommand, out *StepOutput) contracts.ActionReasonCode {
+	prop, kind, reason := s.checkClear(actor, cmd)
+	if reason != "" {
+		return reason
+	}
+	changes, ok := s.transferItems(actor, nil, kind.Clear.Yields)
+	if !ok {
+		return contracts.ActionReasonCodeInventoryFull // unreachable: checkClear planned this transfer
+	}
+	st := s.sceneryOf(prop)
+	st.Cleared = true
+	s.setScenery(prop, st)
+	emitBlocksChanged(out, cmd, sceneryChanged(contracts.BlockChangeCauseClear, s.sceneryChange(prop)))
+	s.emitInventory(out, cmd, changes)
+	return ""
+}
+
+func clearTarget(s *State, cmd contracts.ActionCommand) *contracts.Vec3 {
+	return s.sceneryTarget(cmd.Action.ClearParams.SceneryID)
+}
+
+// checkGather runs gather's checks in their refusal order, at admission and
+// again at completion. Plan 4 gathers scenery only (S2).
+func (s *State) checkGather(actor *contracts.Entity, cmd contracts.ActionCommand) (int, *contracts.SceneryKind, contracts.ActionReasonCode) {
+	p := cmd.Action.GatherParams
+	if p.TargetEntityID != nil {
+		return 0, nil, contracts.ActionReasonCodeNotPermitted
+	}
+	if p.SceneryID == nil {
+		return 0, nil, contracts.ActionReasonCodeInvalidParams // the schema requires one target
+	}
+	prop, ok := s.bundle.propIndex(*p.SceneryID)
+	if !ok {
+		return 0, nil, contracts.ActionReasonCodeUnknownTarget
+	}
+	kind := s.bundle.sceneryKind(prop)
+	switch {
+	case s.isCleared(prop):
+		return prop, kind, contracts.ActionReasonCodeAlreadyCleared
+	case kind.Gather == nil:
+		return prop, kind, contracts.ActionReasonCodeNotGatherable
+	case s.gathersLeft(prop) == 0:
+		return prop, kind, contracts.ActionReasonCodeDepleted
+	case !s.reaches(actor, contracts.ActionKindGather, prop):
+		return prop, kind, contracts.ActionReasonCodeTargetOutOfRange
+	}
+	_, _, reason := s.planTransfer(actor, nil, kind.Gather.Yields)
+	return prop, kind, reason
+}
+
+func admitGather(s *State, actor *contracts.Entity, cmd contracts.ActionCommand) (int64, contracts.ActionReasonCode) {
+	_, kind, reason := s.checkGather(actor, cmd)
+	if reason != "" {
+		return 0, reason
+	}
+	return int64(kind.Gather.DurationMillis), ""
+}
+
+func completeGather(s *State, actor *contracts.Entity, cmd contracts.ActionCommand, out *StepOutput) contracts.ActionReasonCode {
+	prop, kind, reason := s.checkGather(actor, cmd)
+	if reason != "" {
+		return reason
+	}
+	changes, ok := s.transferItems(actor, nil, kind.Gather.Yields)
+	if !ok {
+		return contracts.ActionReasonCodeInventoryFull // unreachable: checkGather planned this transfer
+	}
+	left := s.gathersLeft(prop) - 1
+	st := s.sceneryOf(prop)
+	st.GathersLeft = &left
+	s.setScenery(prop, st)
+	emitBlocksChanged(out, cmd, sceneryChanged(contracts.BlockChangeCauseGather, s.sceneryChange(prop)))
+	s.emitInventory(out, cmd, changes)
+	return ""
+}
+
+func gatherTarget(s *State, cmd contracts.ActionCommand) *contracts.Vec3 {
+	if id := cmd.Action.GatherParams.SceneryID; id != nil {
+		return s.sceneryTarget(*id)
+	}
+	return nil
+}

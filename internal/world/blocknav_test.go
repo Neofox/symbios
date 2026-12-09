@@ -152,7 +152,7 @@ func TestIndexUpdatesPerChunk(t *testing.T) {
 	if !old.Standable(Cell{4, 13, 4}) || blockNav(t, s).Standable(Cell{4, 13, 4}) {
 		t.Fatal("lower page did not lose headroom")
 	}
-	want := s.bundle.buildIndex(s.volume)
+	want := s.bundle.buildIndex(s.volume, s.static)
 	if !reflect.DeepEqual(s.index, want) {
 		t.Fatal("incremental index differs")
 	}
@@ -209,7 +209,7 @@ func TestIslandSpawnReachesOakAndPorch(t *testing.T) {
 func BenchmarkIslandIndexBuild(b *testing.B) {
 	s := islandState(b)
 	for b.Loop() {
-		_ = s.bundle.buildIndex(s.volume)
+		_ = s.bundle.buildIndex(s.volume, s.static)
 	}
 }
 func BenchmarkRouteSpawnToOak(b *testing.B) {

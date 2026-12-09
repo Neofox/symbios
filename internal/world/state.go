@@ -27,6 +27,8 @@ type State struct {
 	actions        []activeAction // sorted by creature ID, including actors removed before their next tick
 	bundle         *Bundle
 	index          []*standPage
+	static         []*cellBits    // walking-blocking scenery per chunk: the bundle's, less cleared props; copy-on-write
+	scenery        []sceneryState // the scenery overlay, sorted by ID; copy-on-write
 	indexUpdates   int
 	volume         *blocks.Volume
 	blocksRevision contracts.EventCursor
@@ -54,7 +56,7 @@ func NewState(bundle *Bundle, initial []contracts.Entity) (*State, error) {
 		StepMillis: m.Clock.StepMillis,
 		Clock:      m.Clock,
 		Rand:       NewRand(uint64(m.Seed)),
-		bundle:     bundle, volume: bundle.start.Clone(), index: bundle.startIndex,
+		bundle:     bundle, volume: bundle.start.Clone(), index: bundle.startIndex, static: bundle.static,
 		entities: map[contracts.EntityID]*contracts.Entity{},
 		Commands: NewCommandBook(DefaultCommandRetentionTicks),
 	}
@@ -139,6 +141,7 @@ func (s *State) Entities() []contracts.Entity {
 // hashDoc is the canonical form hashed for determinism checks.
 type hashDoc struct {
 	Actions    []activeAction       `json:"actions,omitempty"`
+	Scenery    []sceneryState       `json:"scenery,omitempty"`
 	WorldID    contracts.WorldID    `json:"worldId"`
 	Bundle     string               `json:"bundle"`
 	Blocks     blockHash            `json:"blocks"`
@@ -156,7 +159,7 @@ func (s *State) Hash() (string, error) {
 	if err != nil {
 		return "", err
 	}
-	doc := hashDoc{Actions: s.actions, WorldID: s.WorldID, Tick: s.Tick, RNG: rng, NextEntity: s.nextEntity, Entities: s.Entities(), Commands: s.Commands.Records()}
+	doc := hashDoc{Actions: s.actions, Scenery: s.scenery, WorldID: s.WorldID, Tick: s.Tick, RNG: rng, NextEntity: s.nextEntity, Entities: s.Entities(), Commands: s.Commands.Records()}
 	doc.Bundle = s.bundle.ID()
 	doc.Blocks = blockHash{Fingerprint: s.BlocksFingerprint(), Revision: s.BlocksRevision()}
 	for i := 0; i < s.volume.ChunkCount(); i++ {
@@ -193,7 +196,7 @@ func (s *State) BlockWorld(indices []int) (contracts.BlockWorld, error) {
 	}
 	return contracts.BlockWorld{
 		Format: 1, WorldID: s.WorldID, Volume: s.volume.Spec(), Materials: s.volume.Materials(),
-		Chunks: chunks, Water: s.volume.Water(), Props: slices.Clone(s.bundle.props),
+		Chunks: chunks, Water: s.volume.Water(), Props: s.props(),
 		ScatterSeed: s.bundle.scatterSeed, Fingerprint: s.BlocksFingerprint(),
 	}, nil
 }

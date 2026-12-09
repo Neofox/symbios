@@ -54,6 +54,7 @@ func (s *State) Step(systems []System) StepOutput {
 type checkpoint struct {
 	Version    int                  `json:"version"`
 	Actions    []activeAction       `json:"actions,omitempty"`
+	Scenery    []sceneryState       `json:"scenery,omitempty"`
 	Bundle     string               `json:"bundle"`
 	Blocks     checkpointBlocks     `json:"blocks"`
 	WorldID    contracts.WorldID    `json:"worldId"`
@@ -67,7 +68,8 @@ type checkpoint struct {
 }
 
 // Format 6 replaced format 5's walk cursors with one action cursor per
-// pending command, of any kind.
+// pending command, of any kind. Its optional scenery member is the overlay;
+// a checkpoint without one has cleared and gathered nothing.
 const checkpointVersion = 6
 
 type checkpointBlocks struct {
@@ -84,7 +86,7 @@ func (s *State) MarshalCheckpoint() ([]byte, error) {
 		return nil, err
 	}
 	c := checkpoint{
-		Version: checkpointVersion, Bundle: s.bundle.ID(), Actions: s.actions,
+		Version: checkpointVersion, Bundle: s.bundle.ID(), Actions: s.actions, Scenery: s.scenery,
 		Blocks:  checkpointBlocks{Revision: &s.blocksRevision, Chunks: s.volume.Diff(s.bundle.start), Water: s.volume.Water()},
 		WorldID: s.WorldID, Seed: s.Seed, Tick: s.Tick, Clock: s.Clock,
 		RNG: rng, NextEntity: s.nextEntity, Entities: s.Entities(), Commands: s.Commands.Records(),
@@ -147,9 +149,16 @@ func RestoreCheckpoint(b []byte, bundle *Bundle) (*State, error) {
 		Rand: &Rand{}, bundle: bundle, volume: volume, blocksRevision: *c.Blocks.Revision, entities: map[contracts.EntityID]*contracts.Entity{}, nextEntity: c.NextEntity,
 		Commands: NewCommandBook(DefaultCommandRetentionTicks),
 	}
+	// Static occupancy follows the overlay, and the index follows both it and
+	// the edited chunks.
+	s.static = bundle.static
+	rebuilt, err := s.restoreScenery(c.Scenery)
+	if err != nil {
+		return nil, err
+	}
 	s.index = bundle.startIndex
-	if len(c.Blocks.Chunks) > 0 {
-		s.index = bundle.buildIndex(volume)
+	if len(c.Blocks.Chunks) > 0 || rebuilt {
+		s.index = bundle.buildIndex(volume, s.static)
 	}
 	if err := s.Rand.UnmarshalBinary(c.RNG); err != nil {
 		return nil, err

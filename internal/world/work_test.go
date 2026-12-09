@@ -10,7 +10,8 @@ import (
 // workWorld is a 32³ volume at the origin with 0.5 m blocks: bedrock at y0,
 // dirt at y1 and stone at y2, air above. It defines the island's move_to and
 // the five plan 4 kinds, the island inventory rules and three recipes, and
-// holds two empty-handed creatures standing on the stone.
+// holds two empty-handed creatures standing on the stone. Four scenery props
+// stand on the stone (see workProps).
 func workWorld(t testing.TB) *State {
 	t.Helper()
 	return workWorldWith(t, nil)
@@ -40,6 +41,26 @@ func bundleError(t testing.TB, edit func(*contracts.WorldManifest, *contracts.As
 
 func workBundle(t testing.TB, edit func(*contracts.WorldManifest, *contracts.AssetManifest)) (*Bundle, error) {
 	t.Helper()
+	return workBundleProps(t, edit, nil)
+}
+
+// workProps are the work world's scenery, each box in blocks:
+//   - scn_000001, a tree, (5..6, 3..4, 8..9), clearable for two logs;
+//   - scn_000002, a bush, (10..11, 3, 8..9), clearable and gatherable twice;
+//   - scn_000003, a rock, (24..25, 3..4, 24..25), neither;
+//   - scn_000004, a second bush, (24..25, 3, 8..9), out of ent_000001's reach.
+func workProps() []contracts.StaticProp {
+	return []contracts.StaticProp{
+		{ID: "scn_000001", AssetID: "test.tree", X: 3, Y: 1.5, Z: 4.5},
+		{ID: "scn_000002", AssetID: "test.bush", X: 5.5, Y: 1.5, Z: 4.5},
+		{ID: "scn_000003", AssetID: "test.rock", X: 12.5, Y: 1.5, Z: 12.5},
+		{ID: "scn_000004", AssetID: "test.bush", X: 12.5, Y: 1.5, Z: 4.5},
+	}
+}
+
+// workBundleProps also lets a test edit the props of the block export.
+func workBundleProps(t testing.TB, edit func(*contracts.WorldManifest, *contracts.AssetManifest), props func([]contracts.StaticProp) []contracts.StaticProp) (*Bundle, error) {
+	t.Helper()
 	island, _ := loadIsland(t)
 	m, cat := flatInputs(32)
 	m.Placement = contracts.PlacementBounds{Min: contracts.BlockPos{X: 1, Y: 1, Z: 1}, Max: contracts.BlockPos{X: 30, Y: 8, Z: 30}}
@@ -60,7 +81,19 @@ func workBundle(t testing.TB, edit func(*contracts.WorldManifest, *contracts.Ass
 	cat.Assets = append(cat.Assets,
 		contracts.AssetDefinition{AssetID: "creature.test", Footprint: contracts.GridFootprint{Width: 2, Depth: 2}},
 		contracts.AssetDefinition{AssetID: bench, Footprint: contracts.GridFootprint{Width: 4, Depth: 4}, BlocksNavigation: true, BoundsMeters: contracts.AABB{Max: contracts.Vec3{Y: 1}}},
+		contracts.AssetDefinition{AssetID: "test.tree", Footprint: contracts.GridFootprint{Width: 2, Depth: 2}, BlocksNavigation: true, BoundsMeters: contracts.AABB{Max: contracts.Vec3{Y: 1}}},
+		contracts.AssetDefinition{AssetID: "test.bush", Footprint: contracts.GridFootprint{Width: 2, Depth: 2}, BoundsMeters: contracts.AABB{Max: contracts.Vec3{Y: 0.5}}},
+		contracts.AssetDefinition{AssetID: "test.rock", Footprint: contracts.GridFootprint{Width: 2, Depth: 2}, BlocksNavigation: true, BoundsMeters: contracts.AABB{Max: contracts.Vec3{Y: 1}}},
 	)
+	reeds := []contracts.ItemStack{{ItemType: "material.reed", Quantity: 1}}
+	m.Scenery = []contracts.SceneryKind{
+		{Kind: "test.tree", AssetIDs: []contracts.Slug{"test.tree"}, BlocksWalking: true, BlocksBuilding: true, Support: contracts.ScenerySupportGround,
+			Clear: &contracts.SceneryClear{DurationMillis: 1000, Yields: []contracts.ItemStack{{ItemType: "block.log", Quantity: 2}}}},
+		{Kind: "test.bush", AssetIDs: []contracts.Slug{"test.bush"}, BlocksBuilding: true, Support: contracts.ScenerySupportGround,
+			Clear:  &contracts.SceneryClear{DurationMillis: 500, Yields: reeds},
+			Gather: &contracts.SceneryGather{DurationMillis: 500, Yields: reeds, Uses: 2}},
+		{Kind: "test.rock", AssetIDs: []contracts.Slug{"test.rock"}, BlocksWalking: true, BlocksBuilding: true, Support: contracts.ScenerySupportGround},
+	}
 	if edit != nil {
 		edit(&m, &cat)
 	}
@@ -76,6 +109,10 @@ func workBundle(t testing.TB, edit func(*contracts.WorldManifest, *contracts.Ass
 		return bt.Air
 	}, nil, nil)
 	w.WorldID = m.WorldID
+	w.Props = workProps()
+	if props != nil {
+		w.Props = props(w.Props)
+	}
 	return NewBundle(m, cat, w, testBundleID)
 }
 

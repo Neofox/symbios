@@ -103,38 +103,43 @@ func (box blockBox) each(fn func(Cell)) {
 	}
 }
 func (b *Bundle) initIndex() error {
-	b.static = make([]*cellBits, b.start.ChunkCount())
-	for _, prop := range b.props {
+	b.propBoxes = make([]blockBox, len(b.props))
+	b.propsByChunk = make([][]int32, b.start.ChunkCount())
+	for i, prop := range b.props {
 		box, err := b.propBox(prop)
 		if err != nil {
 			return err
 		}
-		if box.blocking {
-			box.each(func(p Cell) {
-				i := b.start.ChunkOf(p.X, p.Y, p.Z)
-				if b.static[i] == nil {
-					b.static[i] = new(cellBits)
-				}
-				b.static[i].mark(localCell(p))
-			})
+		if !b.start.Inside(box.min.X, box.min.Y, box.min.Z) || !b.start.Inside(box.max.X, box.max.Y, box.max.Z) {
+			return fmt.Errorf("world: prop %s box outside the block volume", prop.ID)
+		}
+		b.propBoxes[i] = box
+		for _, c := range chunksIn(b.start, box) {
+			b.propsByChunk[c] = append(b.propsByChunk[c], int32(i))
 		}
 	}
-	b.startIndex = b.buildIndex(b.start)
+	b.static = make([]*cellBits, b.start.ChunkCount())
+	for i := range b.static {
+		b.static[i] = b.staticChunk(i, func(int) bool { return false })
+	}
+	b.startIndex = b.buildIndex(b.start, b.static)
 	return nil
 }
-func (b *Bundle) buildIndex(v *blocks.Volume) []*standPage {
+
+// buildIndex builds every page over static occupancy.
+func (b *Bundle) buildIndex(v *blocks.Volume, static []*cellBits) []*standPage {
 	index := make([]*standPage, v.ChunkCount())
 	for i := range index {
-		index[i] = b.buildPage(v, i)
+		index[i] = b.buildPage(v, static, i)
 	}
 	return index
 }
 
 // Build support and clearance directly from blocks. The top of the volume is open sky.
-func (b *Bundle) buildPage(v *blocks.Volume, i int) *standPage {
-	w, h, d := v.Size()
-	nx, nz := w/16, d/16
-	x0, z0, y0 := (i%nx)*16, (i/nx%nz)*16, (i/(nx*nz))*16
+func (b *Bundle) buildPage(v *blocks.Volume, static []*cellBits, i int) *standPage {
+	_, h, _ := v.Size()
+	o := chunkOrigin(v, i)
+	x0, z0, y0 := o.X, o.Z, o.Y
 	var page *standPage
 	for y := max(1, y0); y < y0+16; y++ {
 		for z := z0; z < z0+16; z++ {
@@ -149,7 +154,7 @@ func (b *Bundle) buildPage(v *blocks.Volume, i int) *standPage {
 				}
 				clear := true
 				for body := y; body < min(y+4, h); body++ {
-					if (body > y && v.At(x, body, z) != 0) || b.static[v.ChunkOf(x, body, z)].has(localCell(Cell{x, body, z})) {
+					if (body > y && v.At(x, body, z) != 0) || static[v.ChunkOf(x, body, z)].has(localCell(Cell{x, body, z})) {
 						clear = false
 						break
 					}
@@ -179,7 +184,7 @@ func (s *State) refreshIndex(x, y, z int) {
 	s.indexUpdates = 0
 	for cy := low; cy <= high; cy++ {
 		i := s.volume.ChunkOf(x, cy*16, z)
-		s.index[i] = s.bundle.buildPage(s.volume, i)
+		s.index[i] = s.bundle.buildPage(s.volume, s.static, i)
 		s.indexUpdates++
 	}
 }
@@ -193,7 +198,7 @@ type Navigation struct {
 }
 
 func (s *State) Navigation() (*Navigation, error) {
-	n := &Navigation{volume: s.volume.Clone(), index: slices.Clone(s.index), static: s.bundle.static, occupied: make(map[int]*cellBits)}
+	n := &Navigation{volume: s.volume.Clone(), index: slices.Clone(s.index), static: s.static, occupied: make(map[int]*cellBits)}
 	masked := make(map[int]bool)
 	for _, id := range s.order {
 		box, err := s.bundle.entityBox(*s.entities[id])

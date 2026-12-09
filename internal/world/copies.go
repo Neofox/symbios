@@ -95,7 +95,9 @@ func copyCommand(c contracts.ActionCommand) contracts.ActionCommand {
 	return c
 }
 
-// Clone isolates mutable tick state before a fallible event-log commit.
+// Clone isolates mutable tick state before a fallible event-log commit. The
+// index, static occupancy and the scenery overlay are shared: writers replace
+// them (copy-on-write) and never write into them.
 func (s *State) Clone() *State {
 	out := *s
 	out.volume = s.volume.Clone()

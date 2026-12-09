@@ -105,6 +105,28 @@ func TestTransferIsAllOrNothing(t *testing.T) {
 	}
 }
 
+// Carried from the Task 3 review: a take is checked in full against what is
+// held, not netted against what the same transfer adds.
+func TestTransferChecksTheFullAmountTaken(t *testing.T) {
+	s := workWorld(t)
+	e := s.Entity("ent_000001")
+	setItems(t, s, e.ID, stack("block.log", 1))
+	take, add := []contracts.ItemStack{stack("block.log", 2)}, []contracts.ItemStack{stack("block.log", 1)}
+	if _, _, reason := s.planTransfer(e, take, add); reason != contracts.ActionReasonCodeInsufficientResources {
+		t.Fatalf("planTransfer taking 2 of 1 held (adding 1 back): %q, want insufficient_resources", reason)
+	}
+	if events, ok := s.transferItems(e, take, add); ok || events != nil {
+		t.Fatalf("transferItems took 2 of 1 held: %v", events)
+	}
+	if !slices.Equal(items(s, e.ID), []contracts.ItemStack{stack("block.log", 1)}) {
+		t.Fatalf("refused transfer changed the inventory to %v", items(s, e.ID))
+	}
+	// Taking exactly what is held and adding it back is still a net zero.
+	if events, ok := s.transferItems(e, []contracts.ItemStack{stack("block.log", 1)}, add); !ok || len(events) != 0 {
+		t.Fatalf("take 1 of 1, add 1: %v %v", ok, events)
+	}
+}
+
 func TestNewStateRejectsInventoryOutsideRules(t *testing.T) {
 	b := workWorld(t).bundle
 	seventeen := make([]contracts.ItemStack, 17)

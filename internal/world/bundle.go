@@ -13,13 +13,18 @@ import (
 
 // Bundle is immutable and shareable between states using the same static bundle.
 type Bundle struct {
-	bundleID    string
-	static      []*cellBits
-	startIndex  []*standPage
-	start       *blocks.Volume
-	props       []contracts.StaticProp
-	scatterSeed int64
-	manifest    contracts.WorldManifest
+	bundleID   string
+	static     []*cellBits // walking-blocking props, per chunk, none cleared
+	startIndex []*standPage
+	start      *blocks.Volume
+	props      []contracts.StaticProp // ascending by scenery ID
+	propKinds  []int                  // index of each prop's kind in manifest.Scenery
+	propBoxes  []blockBox             // each prop's block box, inside the volume
+	// propsByChunk lists, ascending, the props whose box touches each chunk,
+	// whether they block walking or not.
+	propsByChunk [][]int32
+	scatterSeed  int64
+	manifest     contracts.WorldManifest
 
 	assets map[contracts.Slug]assetFootprint
 }
@@ -82,6 +87,9 @@ func NewBundle(m contracts.WorldManifest, catalog contracts.AssetManifest, start
 	}
 	b.props = slices.Clone(start.Props)
 	b.scatterSeed = start.ScatterSeed
+	if err := b.initScenery(); err != nil {
+		return nil, err
+	}
 	if err := b.initIndex(); err != nil {
 		return nil, err
 	}

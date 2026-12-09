@@ -40,6 +40,10 @@ func handlerFor(kind contracts.ActionKind) (actionHandler, bool) {
 		return actionHandler{admit: admitMove}, true
 	case contracts.ActionKindCraft:
 		return actionHandler{admit: admitCraft, complete: completeCraft}, true
+	case contracts.ActionKindClear:
+		return actionHandler{admit: admitClear, complete: completeClear, target: clearTarget}, true
+	case contracts.ActionKindGather:
+		return actionHandler{admit: admitGather, complete: completeGather, target: gatherTarget}, true
 	}
 	return actionHandler{}, false
 }

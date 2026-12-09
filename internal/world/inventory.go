@@ -61,11 +61,17 @@ func itemCount(inv *contracts.Inventory, item contracts.Slug) int64 {
 
 // planTransfer works out an all-or-nothing transfer without applying it: the
 // canonical items afterwards and one change per item type whose net delta is
-// not zero, in ascending type order. It refuses insufficient_resources when a
-// take exceeds what is held, and inventory_full when the result needs more
-// slots than the inventory has. An entity without an inventory holds nothing
-// and has no slots.
+// not zero, in ascending type order. It refuses insufficient_resources when
+// the full amount taken of a type exceeds what is held, whatever the same
+// transfer adds of it, and inventory_full when the result needs more slots
+// than the inventory has. An entity without an inventory holds nothing and
+// has no slots.
 func (s *State) planTransfer(e *contracts.Entity, take, add []contracts.ItemStack) ([]contracts.ItemStack, []contracts.InventoryChangedEvent, contracts.ActionReasonCode) {
+	for _, t := range sumByType(nil, 1, take) {
+		if itemCount(e.Inventory, t.ItemType) < t.Quantity {
+			return nil, nil, contracts.ActionReasonCodeInsufficientResources
+		}
+	}
 	deltas := sumByType(sumByType(nil, -1, take), 1, add)
 	var changes []contracts.InventoryChangedEvent
 	for _, d := range deltas {
@@ -73,9 +79,6 @@ func (s *State) planTransfer(e *contracts.Entity, take, add []contracts.ItemStac
 			continue
 		}
 		after := itemCount(e.Inventory, d.ItemType) + d.Quantity
-		if after < 0 {
-			return nil, nil, contracts.ActionReasonCodeInsufficientResources
-		}
 		changes = append(changes, contracts.InventoryChangedEvent{EntityID: e.ID, ItemType: d.ItemType, Delta: d.Quantity, QuantityAfter: after})
 	}
 	if e.Inventory == nil {
