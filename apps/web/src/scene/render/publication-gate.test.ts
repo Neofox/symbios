@@ -526,6 +526,47 @@ describe("PublicationFeed: the reload allowance comes back on a backoff (final f
     }
   });
 
+  it("failures that come after an idle restore still back off", () => {
+    const t = failedOnce();
+    const r = store();
+    t.feed.receive(pub("reload", r, t.last)); // the requested reload is drawn: the scene is healthy
+    vi.advanceTimersByTime(5_000); // the allowance comes back, with nothing to retry
+    expect(t.reloads).toBe(1);
+    const e = pub("edit", store(), r);
+    t.feed.receive(e); // fails: the restored allowance reloads at once
+    t.last = e.store;
+    expect(t.reloads).toBe(2);
+    drawReloadThenFail(t);
+    vi.advanceTimersByTime(9_999);
+    expect(t.reloads).toBe(2);
+    vi.advanceTimersByTime(1);
+    expect(t.reloads).toBe(3);
+  });
+
+  it("a draw failure after an asset refusal still retries", () => {
+    // A failed edit asks for a reload; that reload's assets do not fit (the retry is dropped). A
+    // later unrequested baseline passes the check but fails to draw, and the edits after it are
+    // ignored: the used allowance must come back.
+    const a = store();
+    const unfit = new Set<BlockStore>();
+    const failing = new Set<BlockStore>();
+    const t = feed({ failDraw: (p) => failing.has(p.store), failCheck: (p) => unfit.has(p.store) });
+    t.feed.receive(pub("baseline", a, undefined));
+    const e1 = pub("edit", store(), a);
+    failing.add(e1.store);
+    t.feed.receive(e1);
+    const r = pub("reload", store(), e1.store);
+    unfit.add(r.store);
+    t.feed.receive(r);
+    const b = pub("baseline", store(), r.store);
+    failing.add(b.store);
+    t.feed.receive(b);
+    t.feed.receive(pub("edit", store(), b.store));
+    expect(t.reloads).toBe(1);
+    vi.advanceTimersByTime(5_000);
+    expect(t.reloads).toBe(2);
+  });
+
   it("detach (re-attach or dispose) cancels the timer and forgets the request", () => {
     const t = failedOnce();
     drawReloadThenFail(t);

@@ -74,9 +74,9 @@ export const RELOAD_RETRY_MAX_MILLIS = 60_000;
  *   request and does not restore it: a scene that cannot draw edits, or the reload, holds with its
  *   error shown instead of reloading after every edit.
  * - The allowance comes back on its own after a backoff, counted from the request: 5 s, doubling
- *   up to 60 s. If the scene still cannot draw by then (the next edit failed too, or the sync gave
- *   up and published nothing), the retry asks for the reload again. So the scene never stays stuck
- *   on a healthy sync, and nothing reloads faster than the backoff.
+ *   at each return up to 60 s. If the scene still cannot draw by then (the next edit failed too,
+ *   or the sync gave up and published nothing), the retry asks for the reload again. So the scene
+ *   never stays stuck on a healthy sync, and nothing reloads faster than the backoff.
  * - An edit drawn, or a baseline or reload the feed did not ask for drawn cleanly, restores the
  *   allowance at once and resets the backoff.
  * - A world whose assets do not fit (`check` throws) is never reloaded, and drops a pending retry:
@@ -162,24 +162,30 @@ export class PublicationFeed {
   }
 
   #reload(): void {
-    // A used allowance has its retry pending already (#arm runs with every request).
-    if (this.#reloaded) return;
+    // Refused while the allowance is used: make sure its retry is pending (an asset refusal may
+    // have dropped it).
+    if (this.#reloaded) {
+      this.#arm();
+      return;
+    }
     this.#reloaded = true;
     this.#awaiting = true;
     this.#arm();
     this.#target.reload();
   }
 
-  /** Restores the allowance after the backoff; a scene that still cannot draw then reloads again. */
+  /**
+   * Restores the allowance after the backoff, and doubles the backoff; a scene that still cannot
+   * draw then reloads again. Only a drawn edit, or a world the feed did not ask for, resets it.
+   */
   #arm(): void {
     if (this.#retry !== undefined) return;
     const delay = this.#delay;
     this.#retry = setTimeout(() => {
       this.#retry = undefined;
       this.#reloaded = false;
-      if (this.#refused !== "draw") return;
       this.#delay = Math.min(2 * delay, RELOAD_RETRY_MAX_MILLIS);
-      this.#reload();
+      if (this.#refused === "draw") this.#reload();
     }, delay);
   }
 
