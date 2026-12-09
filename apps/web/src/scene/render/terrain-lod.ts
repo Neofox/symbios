@@ -1,8 +1,5 @@
 import { CHUNK_SIZE } from "@symbios/contracts";
 import { Box3, BufferAttribute, BufferGeometry, type Camera, Frustum, Group, Matrix4, Mesh, type Material, type OrthographicCamera, type PerspectiveCamera, Sphere, Vector3 } from "three";
-import type { MeshData } from "../voxel/mesher.ts";
-import { meshTerrainLevels, TILES_PER_CELL } from "../terrain/terrain-mesher.ts";
-import type { TerrainData } from "../terrain/terrain-data.ts";
 import { BlockRegions, chunkOrigin, quadIndices, type BlockLooks, type BlockMesh, type BlockRegionsOptions, type RegionBatch, type RegionStats } from "../blocks/mesher.ts";
 import type { BlockPublication } from "../blocks/sync.ts";
 
@@ -16,21 +13,12 @@ import type { BlockPublication } from "../blocks/sync.ts";
  *   shadow camera renders and the view camera does not, and joins layer 0 when it is also the
  *   visible level.
  *
- * Two sources: the heightfield (buildTerrainLod, terrain-mesher.ts, retired by Plan 3 Task 7) and
- * block regions (BlockTerrain, blocks/mesher.ts).
+ * The source is the verified block world: block regions (BlockTerrain, blocks/mesher.ts).
  */
 
 export const SHADOW_LAYER = 1;
-/** Fine level while a heightfield 1/4 m tile covers this many pixels. */
-const FINE_TILE_PX = 1.5;
-/** Fine level while a block covers this many pixels: the same pixels per metre as FINE_TILE_PX. */
+/** Fine level while a block covers this many pixels (the heightfield's 1/4 m tiles at 1.5 px). */
 export const FINE_BLOCK_PX = 3;
-
-export interface TerrainLod {
-  group: Group;
-  update(camera: Camera, viewportHeightPx: number): void;
-  stats(): { chunks: number; fine: number; triangles: number };
-}
 
 interface Piece {
   box: Box3;
@@ -82,54 +70,6 @@ function choose(p: Piece, view: View, featureMeters: number, featurePx: number):
   return { fine, triangles: inView ? ((drawn.geometry.index!.count / 3) | 0) : 0 };
 }
 
-function geometry(m: MeshData): BufferGeometry {
-  const g = new BufferGeometry();
-  g.setAttribute("position", new BufferAttribute(m.positions, 3));
-  g.setAttribute("color", new BufferAttribute(m.colors, 3));
-  g.setIndex(new BufferAttribute(m.indices, 1));
-  g.computeBoundingBox();
-  g.computeBoundingSphere();
-  return g;
-}
-
-export function buildTerrainLod(t: TerrainData, material: Material, chunkCells = 32): TerrainLod {
-  const group = new Group();
-  group.name = "terrain";
-  const chunks: Piece[] = [];
-  for (const c of meshTerrainLevels(t, chunkCells)) {
-    const fine = new Mesh(geometry(c.fine), material);
-    fine.name = `terrain_${c.cx}_${c.cz}`;
-    fine.receiveShadow = true;
-    const coarse = new Mesh(geometry(c.coarse), material);
-    coarse.name = `terrain_${c.cx}_${c.cz}_coarse`;
-    coarse.castShadow = true;
-    coarse.receiveShadow = true;
-    coarse.layers.set(SHADOW_LAYER);
-    group.add(fine, coarse);
-    chunks.push({ box: fine.geometry.boundingBox!.clone(), fine, coarse });
-  }
-
-  const view = new View();
-  let fineCount = 0;
-  let triangles = 0;
-  const tile = t.cellSizeMeters / TILES_PER_CELL;
-
-  return {
-    group,
-    update(camera, viewportHeightPx) {
-      if (!view.set(camera, viewportHeightPx)) return;
-      fineCount = 0;
-      triangles = 0;
-      for (const c of chunks) {
-        const r = choose(c, view, tile, FINE_TILE_PX);
-        if (r.fine) fineCount++;
-        triangles += r.triangles;
-      }
-    },
-    stats: () => ({ chunks: chunks.length, fine: fineCount, triangles }),
-  };
-}
-
 // ---------------------------------------------------------------------------------------------
 // Block regions
 
@@ -174,14 +114,21 @@ const now = (): number => (typeof performance === "undefined" ? Date.now() : per
  *
  * Call `publish` for every BlockPublication, `update` once per frame with the view camera (level
  * choice, and the priority of pending work), and `process` with a time budget to mesh pending
- * chunks and upload the regions they complete. A replacement drops every region at once; an edit
- * swaps its regions together when they are all rebuilt, disposing the superseded buffers.
+ * chunks and upload the regions they complete. An edit swaps its regions together when they are
+ * all rebuilt, disposing the superseded buffers.
+ *
+ * A replacement (a new baseline) keeps the old world's regions drawn while the new ones are built
+ * aside, then swaps every region at once when the last is ready, so the ground never flashes away
+ * and an edit that lands meanwhile is part of the same swap. Only the very first world, with
+ * nothing to keep, shows region by region as it is meshed; edits are atomic once `ready`.
  */
 export class BlockTerrain {
   readonly group = new Group();
   readonly #regions: BlockRegions;
   readonly #material: Material;
   readonly #shown = new Map<number, Region>();
+  /** A replacement being built aside (region -> its geometry, or null when it has none). */
+  #staged: Map<number, Region | null> | undefined;
   readonly #view = new View();
   #viewed = false;
   #changed = false;
@@ -196,14 +143,17 @@ export class BlockTerrain {
     this.#material = material;
   }
 
-  /** True once a store is published and every pending chunk is meshed and uploaded. */
+  /** True once a store is published and every pending chunk is meshed, uploaded and drawn. */
   get ready(): boolean {
-    return this.#regions.store !== undefined && this.#regions.pending === 0;
+    return this.#regions.store !== undefined && this.#regions.pending === 0 && this.#staged === undefined;
   }
 
   /** Takes a verified publication of the block sync. */
   publish(pub: BlockPublication): void {
-    if (this.#regions.publish(pub) === "replace") this.#clear();
+    if (this.#regions.publish(pub) !== "replace") return;
+    this.#dropStaged();
+    // Keep the drawn world until the replacement is complete; with nothing drawn, show it as it comes.
+    if (this.#shown.size > 0) this.#staged = new Map();
   }
 
   /**
@@ -212,10 +162,30 @@ export class BlockTerrain {
    */
   process(budgetMillis = Infinity): boolean {
     const batches = this.#regions.process(budgetMillis, this.#priority());
+    const staged = this.#staged;
     if (batches.length > 0) {
       const t = now();
-      for (const b of batches) this.#swap(b);
+      for (const b of batches) {
+        if (staged === undefined) this.#swap(b);
+        else {
+          const old = staged.get(b.region);
+          if (old) this.#dispose(old);
+          staged.set(b.region, this.#region(b) ?? null);
+        }
+      }
       this.#uploadMillis += now() - t;
+      this.#changed = true;
+    }
+    if (staged !== undefined && this.#regions.pending === 0) {
+      // The replacement is complete: every region goes at once.
+      this.#clear();
+      for (const [k, r] of staged) {
+        if (r === null) continue;
+        if (this.#viewed) choose(r, this.#view, this.#blockMeters(), FINE_BLOCK_PX);
+        this.group.add(r.fine, r.coarse);
+        this.#shown.set(k, r);
+      }
+      this.#staged = undefined;
       this.#changed = true;
     }
     return this.ready;
@@ -249,8 +219,20 @@ export class BlockTerrain {
 
   /** Removes every region, disposes its buffers and drops the store. */
   dispose(): void {
+    this.#dropStaged();
     this.#clear();
     this.#regions.clear();
+  }
+
+  #dropStaged(): void {
+    if (this.#staged === undefined) return;
+    for (const r of this.#staged.values()) if (r) this.#dispose(r);
+    this.#staged = undefined;
+  }
+
+  #dispose(r: Region): void {
+    r.fine.geometry.dispose();
+    r.coarse.geometry.dispose();
   }
 
   #blockMeters(): number {
@@ -265,8 +247,7 @@ export class BlockTerrain {
 
   #drop(r: Region): void {
     this.group.remove(r.fine, r.coarse);
-    r.fine.geometry.dispose();
-    r.coarse.geometry.dispose();
+    this.#dispose(r);
   }
 
   #swap(b: RegionBatch): void {
@@ -275,7 +256,21 @@ export class BlockTerrain {
       this.#drop(old);
       this.#shown.delete(b.region);
     }
-    if (b.fine.quadCount === 0) return;
+    const r = this.#region(b);
+    if (r === undefined) return;
+    // Until a view chooses, draw the cheaper level.
+    if (this.#viewed) choose(r, this.#view, this.#blockMeters(), FINE_BLOCK_PX);
+    else {
+      r.fine.visible = false;
+      r.coarse.layers.enable(0);
+    }
+    this.group.add(r.fine, r.coarse);
+    this.#shown.set(b.region, r);
+  }
+
+  /** The two meshes of a region batch, not yet drawn; undefined when it has no faces. */
+  #region(b: RegionBatch): Region | undefined {
+    if (b.fine.quadCount === 0) return undefined;
     const fine = new Mesh(blockGeometry(b.fine), this.#material);
     fine.name = `blocks_${b.rx}_${b.rz}`;
     fine.receiveShadow = true;
@@ -286,15 +281,10 @@ export class BlockTerrain {
     coarse.receiveShadow = true;
     coarse.matrixAutoUpdate = false;
     coarse.layers.set(SHADOW_LAYER);
-    const r: Region = { rx: b.rx, rz: b.rz, box: fine.geometry.boundingBox!.clone(), fine, coarse };
-    // Until a view chooses, draw the cheaper level.
-    if (this.#viewed) choose(r, this.#view, this.#blockMeters(), FINE_BLOCK_PX);
-    else {
-      fine.visible = false;
-      coarse.layers.enable(0);
-    }
-    this.group.add(fine, coarse);
-    this.#shown.set(b.region, r);
+    // Until a view chooses, the cheaper level.
+    fine.visible = false;
+    coarse.layers.enable(0);
+    return { rx: b.rx, rz: b.rz, box: fine.geometry.boundingBox!.clone(), fine, coarse };
   }
 
   /** Pending-work order for the last view: chunks in view first, then by distance. */

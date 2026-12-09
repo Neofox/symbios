@@ -1,4 +1,4 @@
-import { parse } from "@symbios/contracts";
+import { parse, type AssetManifest, type WorldManifest } from "@symbios/contracts";
 import islandManifest from "../../../../../worlds/island/manifest.json" with { type: "json" };
 import {
   AmbientLight,
@@ -18,34 +18,35 @@ import {
   Vector3,
   WebGLRenderer,
 } from "three";
+import { Ground } from "../blocks/ground.ts";
+import { compileLooks } from "../blocks/mesher.ts";
+import type { BlockPublication, BlockSync } from "../blocks/sync.ts";
 import type { StreamDriver } from "../stream/driver.ts";
 import { PoseInterpolator } from "../stream/interpolation.ts";
-import { rampIndex, type RampDir, type TerrainData, validateTerrainAssets } from "../terrain/terrain-data.ts";
 import { AssetLibrary } from "./assets.ts";
+import { validateBlockAssets } from "./block-assets.ts";
 import { CameraRig } from "./camera.ts";
 import { approachCyclic, lightingFor, type LightingState } from "./daylight.ts";
 import { EntityRegistry } from "./entities.ts";
 import { voxelMaterial, sceneUniforms } from "./materials.ts";
 import { RenderMetrics } from "./metrics.ts";
 import { buildProps, type PropField } from "./props.ts";
-import { buildTerrainLod, SHADOW_LAYER, type TerrainLod } from "./terrain-lod.ts";
+import { BlockTerrain, SHADOW_LAYER, type BlockTerrainStats } from "./terrain-lod.ts";
 import { addConstructionColumns, buildScatter, type Scatter } from "./scatter.ts";
-import type { Ground } from "../blocks/ground.ts";
 import { createWater, type WaterRig } from "./water.ts";
 import { createFireflies, type Fireflies } from "./fireflies.ts";
 import { lampStrength, lightStaticProps, setLampStrength } from "./lamplight.ts";
 import { GroundContacts } from "./contact-shadows.ts";
 import { FollowSightline, sightlineFocus } from "./follow-occlusion.ts";
 import { ShadowRefresh } from "./shadow-refresh.ts";
-import { fitSunShadow, islandShadowGround, type ShadowGround } from "./sun-shadow.ts";
+import { blockShadowGround, fitSunShadow, type ShadowGround } from "./sun-shadow.ts";
 
 export type Quality = "high" | "balanced" | "low";
 
 export interface IslandSceneOptions {
   canvas: HTMLCanvasElement;
-  /** URL prefix where assets/runtime is served (manifest.json, *.glb, terrain/*.json). */
+  /** URL prefix where assets/runtime is served (manifest.json, *.glb). */
   assetBase: string;
-  terrain: TerrainData;
   quality?: Quality;
   /** Fixed device pixel ratio (benchmarks); otherwise adaptive. */
   pixelRatio?: number;
@@ -53,6 +54,20 @@ export interface IslandSceneOptions {
 
 /** Exponential-squared haze: about 10 % at 250 m, a third of the way to white at 500 m. */
 const FOG_DENSITY = 0.0013;
+
+/** Terrain meshing per frame while the first world builds, and once it is drawn. */
+const BUILD_MILLIS = 12;
+const EDIT_MILLIS = 4;
+
+const message = (e: unknown): string => (e instanceof Error ? e.message : String(e));
+
+/** Static geometry never moves: skip per-frame matrix updates. */
+function freeze(o: Object3D): void {
+  o.updateMatrixWorld(true);
+  o.traverse((c) => {
+    c.matrixAutoUpdate = false;
+  });
+}
 
 const QUALITY: Record<Quality, { dprMax: number; shadow: number }> = {
   high: { dprMax: 2, shadow: 4096 },
@@ -62,9 +77,15 @@ const QUALITY: Record<Quality, { dprMax: number; shadow: number }> = {
 
 /**
  * The voxel island renderer. Imperative Three.js (no React reconciliation on
- * the per-frame path). Reads world state from a StreamDriver and draws it; it
- * owns no simulation: time of day, poses, growth and inventories all come from
- * the stream.
+ * the per-frame path). Reads world state from a StreamDriver and the verified
+ * block world from a BlockSync, and draws them; it owns no simulation: time of
+ * day, poses, growth, inventories and the ground all come from the runtime.
+ *
+ * Every derived resource follows the sync's publications: the terrain regions,
+ * water, Ground queries (feet, contacts, drinking), props, scatter, fireflies and
+ * the sun's shadow bounds. A baseline or a reload replaces them all; an edit
+ * refreshes what it touched. The old world stays drawn until its replacement is
+ * built. A publication the scene cannot use sets `error` and keeps it not ready.
  */
 export class IslandScene {
   readonly renderer: WebGLRenderer;
@@ -72,8 +93,6 @@ export class IslandScene {
   readonly rig = new CameraRig();
   readonly interp = new PoseInterpolator();
   readonly lib: AssetLibrary;
-  readonly terrain: TerrainData;
-  readonly ramps: Map<number, RampDir>;
   readonly entities: EntityRegistry;
   readonly metrics: RenderMetrics;
   readonly key = new DirectionalLight(0xffffff, 2.5);
@@ -81,11 +100,23 @@ export class IslandScene {
   readonly ambient = new AmbientLight(0xffffff, 0);
   readonly static = new Group();
   water: WaterRig | undefined;
-  /** Spatial queries of the verified block store; Task 6 sets it, and water and drinking contact need it. */
+  /** Spatial queries of the verified block store: feet, contacts, water and drinking. */
   ground: Ground | undefined;
   fireflies: Fireflies | undefined;
   driver: StreamDriver | undefined;
+  sync: BlockSync | undefined;
+  /** Why the scene cannot draw the verified world (an invalid publication, a failed build). */
+  error: string | undefined;
+  /** The world manifest `init` checked the catalog and every store against. */
+  world: WorldManifest = parse("WorldManifest", islandManifest);
+  #catalog: AssetManifest | undefined;
   #detachStream: (() => void) | undefined;
+  #detachSync: (() => void) | undefined;
+  /** Counts baselines and reloads; async builds of an older one are dropped. */
+  #generation = 0;
+  /** The generation whose terrain, props and scatter are all drawn. */
+  #terrainDrawn = -1;
+  #staticDrawn = -1;
   lighting: LightingState;
   timeOfDay = 0.42;
   daylight = 0.8;
@@ -98,7 +129,7 @@ export class IslandScene {
   #last = 0;
   #adaptTimer = 0;
   readonly #shadows = new ShadowRefresh();
-  readonly #sunGround: ShadowGround;
+  #sunGround: ShadowGround | undefined;
   readonly #sightline = new FollowSightline();
   readonly #screen = new Vector3();
   readonly #creatureRoots: Object3D[] = [];
@@ -112,14 +143,11 @@ export class IslandScene {
   readonly #ray = new Raycaster();
   readonly #background = new Color();
   #scatter: Scatter | undefined;
-  #terrain: TerrainLod | undefined;
+  #terrain: BlockTerrain | undefined;
   #footprintKey = "";
 
   constructor(opts: IslandSceneOptions) {
     this.quality = opts.quality ?? "high";
-    this.terrain = opts.terrain;
-    this.ramps = rampIndex(opts.terrain);
-    this.#sunGround = islandShadowGround(opts.terrain);
     this.renderer = new WebGLRenderer({ canvas: opts.canvas, antialias: true, powerPreference: "high-performance", stencil: false });
     this.renderer.outputColorSpace = SRGBColorSpace;
     this.renderer.toneMapping = LinearToneMapping;
@@ -132,7 +160,7 @@ export class IslandScene {
     this.renderer.setPixelRatio(this.#dpr);
     this.metrics = new RenderMetrics(this.renderer);
     this.lib = new AssetLibrary(opts.assetBase);
-    this.entities = new EntityRegistry(this.lib, this.terrain, this.ramps, islandManifest.blocks.volume);
+    this.entities = new EntityRegistry(this.lib, this.world.blocks.volume);
     this.lighting = lightingFor(this.timeOfDay, this.daylight);
 
     const q = QUALITY[this.quality];
@@ -154,7 +182,12 @@ export class IslandScene {
     this.scene.add(this.static, this.entities.group);
   }
 
-  async init(world = parse("WorldManifest", islandManifest)): Promise<void> {
+  /**
+   * Loads the asset catalog and checks it against the world manifest, then sets up the drawing
+   * resources that wait for the block world. Call before `attach`.
+   */
+  async init(world = this.world): Promise<void> {
+    this.world = world;
     this.entities.volume = world.blocks.volume;
     let t0 = performance.now();
     const lap = (name: string) => {
@@ -163,48 +196,55 @@ export class IslandScene {
       t0 = now;
     };
     const catalog = await this.lib.loadManifest();
-    validateTerrainAssets(this.terrain, world, catalog);
+    // Catalog version, voxel size and stations now; each store's volume, materials and props on publication.
+    validateBlockAssets({ worldId: world.worldId, volume: world.blocks.volume, materials: world.blocks.materials.map((m) => m.slug), props: [] }, world, catalog);
+    this.#catalog = catalog;
     lap("manifest");
-    // Terrain chunks, meshed from the shared data at startup, two colour levels each.
-    this.#terrain = buildTerrainLod(this.terrain, voxelMaterial({ fx: false }));
+    // Block regions, meshed from the verified store as it arrives, two colour levels each.
+    this.#terrain = new BlockTerrain(compileLooks(world.blocks.materials), voxelMaterial({ fx: false }));
     this.static.add(this.#terrain.group);
-    lap("terrain");
     this.water = createWater();
     this.scene.add(this.water.sky, this.water.group);
-    lap("water");
-    // Authored props and forests (proposed as world entities, P1), instanced per asset.
-    this.props = await buildProps(this.terrain, this.lib, this.ramps);
-    this.static.add(this.props.group);
-    this.#propLights = lightStaticProps(this.props.group);
-    this.#contacts = new GroundContacts(this.terrain, this.ramps, this.lib);
+    this.#contacts = new GroundContacts(this.lib);
     this.scene.add(this.#contacts.group);
-    lap("props");
-    // Cosmetic scatter: instanced tufts, flowers, pebbles.
-    this.#scatter = await buildScatter(this.terrain, this.lib, this.ramps, world.blocks.volume);
-    this.static.add(this.#scatter.group);
-    lap("scatter");
-    this.fireflies = createFireflies(this.terrain);
-    this.scene.add(this.fireflies.points);
-    this.static.updateMatrixWorld(true);
-    // Static geometry never moves: skip per-frame matrix updates.
-    this.static.traverse((o) => {
-      o.matrixAutoUpdate = false;
-    });
     this.resize();
     lap("finish");
   }
 
+  /**
+   * True once the scene draws an accepted baseline of the epoch the sync holds: its terrain regions,
+   * props and scatter are all built, and nothing failed.
+   */
+  get ready(): boolean {
+    const epoch = this.sync?.status.epoch;
+    return (
+      this.error === undefined &&
+      this.ground !== undefined &&
+      epoch !== undefined &&
+      this.ground.store.epoch === epoch &&
+      this.#terrainDrawn === this.#generation &&
+      this.#staticDrawn === this.#generation
+    );
+  }
+
   /** Per-category visibility counters for the perf report. */
-  stats(): { terrain: ReturnType<TerrainLod["stats"]> | undefined; props: ReturnType<PropField["stats"]> | undefined; scatter: ReturnType<Scatter["stats"]> | undefined } {
+  stats(): { terrain: BlockTerrainStats | undefined; props: ReturnType<PropField["stats"]> | undefined; scatter: ReturnType<Scatter["stats"]> | undefined } {
     return { terrain: this.#terrain?.stats(), props: this.props?.stats(), scatter: this.#scatter?.stats() };
   }
 
-  attach(driver: StreamDriver): void {
-    if (this.driver === driver) return;
+  /**
+   * Follows `driver` for entities and time, and `sync` for the block world. Detaches the previous
+   * pair; the drawn world stays until the new sync publishes its baseline.
+   */
+  attach(driver: StreamDriver, sync: BlockSync): void {
+    if (this.driver === driver && this.sync === sync) return;
+    if (this.#catalog === undefined) throw new Error("IslandScene: init before attach");
     for (const id of this.interp.visuals.keys()) this.entities.creature(id)?.resetWaterContact();
     this.#shadows.invalidate();
     this.#detachStream?.();
+    this.#detachSync?.();
     this.driver = driver;
+    this.sync = sync;
     this.#detachStream = driver.addListener({
       hello: () => this.interp.onHello(),
       snapshot: (s, w) => {
@@ -214,6 +254,80 @@ export class IslandScene {
       delta: (d, w) => this.interp.onDelta(d, w),
       heartbeat: (t, w) => this.interp.onHeartbeat(t, w),
     });
+    this.#detachSync = sync.subscribe({ publish: (pub) => this.#onPublish(pub) });
+    // A sync that already holds a store: draw it as its baseline.
+    const store = sync.store;
+    if (store !== undefined) {
+      const all = [...Array(store.chunkCount).keys()].filter((i) => store.isPresent(i));
+      this.#onPublish({ kind: "baseline", store, previous: undefined, changedChunks: all, changedBodies: store.water.map((b) => b.id).sort(), changedCells: undefined });
+    }
+  }
+
+  /** Takes one verified publication; a failure leaves the scene in its error state. */
+  #onPublish(pub: BlockPublication): void {
+    try {
+      this.#apply(pub);
+    } catch (e) {
+      this.error = `block world: ${message(e)}`;
+      console.error(e);
+    }
+  }
+
+  #apply(pub: BlockPublication): void {
+    const fresh = pub.kind !== "edit";
+    if (fresh) validateBlockAssets(pub.store, this.world, this.#catalog!);
+    // Ground follows its own store: an edit or reload of it relabels, anything else rebuilds.
+    const ground = this.ground?.update(pub) ?? Ground.fromStore(pub.store, this.world.blocks);
+    if (fresh) {
+      this.#generation++;
+      this.error = undefined;
+    }
+    this.ground = ground;
+    this.entities.ground = ground;
+    this.#terrain!.publish(pub);
+    this.water!.apply(ground, pub);
+    this.#contacts!.setGround(ground, pub.store.props);
+    this.#sunGround = blockShadowGround(ground);
+    this.fireflies?.dispose();
+    this.fireflies = createFireflies(ground);
+    this.scene.add(this.fireflies.points);
+    if (fresh) void this.#buildStatic(this.#generation);
+    else this.#scatter?.setGround(ground, pub.changedChunks);
+    this.#shadows.invalidate();
+  }
+
+  /** Props and scatter of a new world, built aside, then swapped for the old ones. */
+  async #buildStatic(generation: number): Promise<void> {
+    try {
+      const built = this.ground!;
+      const props = await buildProps(built.store.props, this.lib);
+      if (generation !== this.#generation) {
+        props.dispose();
+        return;
+      }
+      const scatter = await buildScatter(built, this.lib);
+      if (generation !== this.#generation) {
+        props.dispose();
+        scatter.dispose();
+        return;
+      }
+      // An edit that landed while the scatter was built.
+      if (this.ground !== built) scatter.setGround(this.ground!);
+      this.props?.dispose();
+      this.#scatter?.dispose();
+      this.props = props;
+      this.#scatter = scatter;
+      this.static.add(props.group, scatter.group);
+      freeze(props.group);
+      freeze(scatter.group);
+      this.#propLights = lightStaticProps(props.group);
+      this.#footprintKey = "";
+      this.#staticDrawn = generation;
+      this.#shadows.invalidate();
+    } catch (e) {
+      if (generation === this.#generation) this.error = `props and scatter: ${message(e)}`;
+      console.error(e);
+    }
   }
 
   resize(): void {
@@ -289,7 +403,13 @@ export class IslandScene {
     const sightline = this.#sightline.update(cam, sightlineFocus(this.rig.cur, followed?.position, this.#focus));
     this.entities.updateOcclusion(sightline, dt, this.autoCutaway);
     this.water?.sky.position.copy(cam.position);
-    this.#terrain?.update(cam, this.renderer.domElement.height);
+    const terrain = this.#terrain;
+    if (terrain !== undefined && !terrain.ready) {
+      const done = terrain.process(this.#terrainDrawn === this.#generation ? EDIT_MILLIS : BUILD_MILLIS);
+      if (done && this.ground !== undefined) this.#terrainDrawn = this.#generation;
+      this.#shadows.invalidate();
+    }
+    terrain?.update(cam, this.renderer.domElement.height);
     this.props?.update(cam, this.renderer.domElement.height, sightline, dt);
     this.#scatter?.update(cam, this.renderer.domElement.height);
     if (this.entities.shadowRevision !== this.#casterRevision) {
@@ -309,7 +429,7 @@ export class IslandScene {
     }
     const refresh = this.#shadows.shouldRefresh(now, this.rig.cur, l.keyDir, creatureVisible);
     // The sun (direction and shadow box) moves only with a refreshed map, so the map always matches it.
-    if (refresh) this.#placeSun(l, cam);
+    if (refresh && this.#sunGround !== undefined) this.#placeSun(l, cam, this.#sunGround);
     this.renderer.shadowMap.needsUpdate = refresh;
     this.renderer.render(this.scene, cam);
     const cpu = performance.now() - t0;
@@ -318,8 +438,8 @@ export class IslandScene {
   }
 
   /** Points the sun and fits its shadow box to everything the camera sees (sun-shadow.ts). */
-  #placeSun(l: LightingState, cam: Camera): void {
-    const f = fitSunShadow(cam, l.keyDir, this.#sunGround, this.key.shadow.mapSize.x);
+  #placeSun(l: LightingState, cam: Camera, ground: ShadowGround): void {
+    const f = fitSunShadow(cam, l.keyDir, ground, this.key.shadow.mapSize.x);
     this.key.position.set(...f.position);
     this.key.target.position.set(...f.target);
     this.key.target.updateMatrixWorld();
@@ -383,6 +503,12 @@ export class IslandScene {
 
   dispose(): void {
     this.#detachStream?.();
+    this.#detachSync?.();
+    this.#generation++;
+    this.#terrain?.dispose();
+    this.props?.dispose();
+    this.#scatter?.dispose();
+    this.fireflies?.dispose();
     this.#contacts?.dispose();
     this.water?.dispose();
     this.renderer.dispose();

@@ -1,5 +1,5 @@
 import { Frustum, Matrix4, Plane, Vector3, type Camera } from "three";
-import { cellHeight, type TerrainData } from "../terrain/terrain-data.ts";
+import type { Ground } from "../blocks/ground.ts";
 
 /**
  * The sun's shadow box, fitted to what the camera sees.
@@ -43,27 +43,32 @@ export interface ShadowGround {
   height(x: number, z: number): number;
 }
 
-/** The island for the fit: one height per cell, ramps at their top (a fast upper bound). */
-export function islandShadowGround(t: TerrainData): ShadowGround {
-  const w = t.gridWidth;
-  const dep = t.gridDepth;
+/**
+ * The block world for the fit: the exterior top of every block column (Ground.exterior), the
+ * highest exposed solid, which is a receiver's upper bound (a column maximum suits the sun's box
+ * even under a bridge, though never a creature's feet). The volume's footprint bounds the island.
+ */
+export function blockShadowGround(ground: Ground): ShadowGround {
+  const v = ground.store.volume;
+  const bm = v.blockMeters;
+  const w = v.size.x;
+  const dep = v.size.z;
   const heights = new Float32Array(w * dep);
-  const ramps = new Set(t.ramps.map((r) => r.z * w + r.x));
   let top = -Infinity;
   for (let z = 0; z < dep; z++)
     for (let x = 0; x < w; x++) {
-      const h = t.origin.y + (cellHeight(t, x, z) + (ramps.has(z * w + x) ? 1 : 0)) * t.heightStepMeters;
+      const h = ground.exterior(v.origin.x + (x + 0.5) * bm, v.origin.z + (z + 0.5) * bm)?.topY ?? v.origin.y;
       heights[z * w + x] = h;
       top = Math.max(top, h);
     }
-  const ox = t.origin.x;
-  const oz = t.origin.z;
-  const inv = 1 / t.cellSizeMeters;
+  const ox = v.origin.x;
+  const oz = v.origin.z;
+  const inv = 1 / bm;
   return {
     minX: ox,
     minZ: oz,
-    maxX: ox + w * t.cellSizeMeters,
-    maxZ: oz + dep * t.cellSizeMeters,
+    maxX: ox + w * bm,
+    maxZ: oz + dep * bm,
     top,
     height(x, z) {
       const cx = Math.min(w - 1, Math.max(0, Math.floor((x - ox) * inv)));

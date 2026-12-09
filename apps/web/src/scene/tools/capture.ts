@@ -1,10 +1,15 @@
 // 0B review capture: screenshots, measured frame times and in-browser stream
-// checks (reconnection, revision gap, epoch change, pose interpolation).
+// checks (reconnection, revision gap, epoch change, pose interpolation), all
+// replayed with the runtime stopped, plus the live page with --live.
 //
 //   pnpm --filter @symbios/web dev            # in another terminal (127.0.0.1:5173)
 //   pnpm --filter @symbios/web capture [--base http://127.0.0.1:5173] [--out assets/captures/0b-review]
 //     [--shots a,b,c]   only the named shots
 //     [--no-checks]     skip the stream checks
+//     [--live]          also check the live page (needs `go run ./cmd/runtime` behind the dev proxy)
+// Every requested URL is logged into the report and checked: no page reads the
+// retired heightfield (terrain/), a replay never calls the runtime (/v1/), and
+// the live page never reads the recorded block export. A violation fails the run.
 // A partial run (--shots or --no-checks) needs its own --out, so it never
 // overwrites the full review report. --out may be relative to the repo or absolute.
 //
@@ -76,8 +81,8 @@ function unknownShot(name: string): never {
   process.exit(2);
 }
 
-async function ready(page: Page): Promise<void> {
-  await page.waitForFunction(() => window.symbios?.ready === true, undefined, { timeout: 30_000 });
+async function ready(page: Page, timeout = 30_000): Promise<void> {
+  await page.waitForFunction(() => window.symbios?.ready === true, undefined, { timeout });
 }
 
 async function metrics(page: Page): Promise<unknown> {
@@ -102,9 +107,12 @@ async function track(page: Page, ms: number, during?: string): Promise<{ frames:
       let frames = 0;
       const t0 = performance.now();
       if (during === "drop") {
-        s.transport.disconnect(performance.now());
+        // Only a replay has a socket to drop.
+        const t = s.transport;
+        if (s.mode !== "replay" || !("disconnect" in t)) throw new Error("drop needs the replay transport");
+        t.disconnect(performance.now());
         s.driver.disconnected("socket closed (capture)");
-        setTimeout(() => s.transport.reconnect(performance.now(), s.driver.resumeParams(), true), ms / 3);
+        setTimeout(() => t.reconnect(performance.now(), s.driver.resumeParams(), true), ms / 3);
       }
       await new Promise<void>((resolve) => {
         const f = () => {
@@ -146,17 +154,25 @@ page.on("pageerror", (e) => errors.push(String(e)));
 page.on("console", (m) => {
   if (m.type() === "error") errors.push(m.text());
 });
+// Every request, with the page query it was made for.
+let pageQuery = "";
+const requests: { page: string; url: string }[] = [];
+page.on("request", (r) => requests.push({ page: pageQuery, url: r.url() }));
+const visit = async (query: string): Promise<void> => {
+  pageQuery = query;
+  await page.goto(`${base}/?${query}`);
+};
 
 const report: Record<string, unknown> = { base, viewport: VIEWPORT, deviceScaleFactor: DPR, capturedAt: new Date().toISOString(), shots: {}, checks: {} };
 
 // Warm-up load so the first measured shot does not pay for cold caches and
 // first-time shader compilation.
-await page.goto(`${base}/?stream=day&hud=0&dpr=${DPR}`);
+await visit(`stream=day&hud=0&dpr=${DPR}`);
 await ready(page);
 await page.waitForTimeout(3000);
 
 for (const s of selected) {
-  await page.goto(`${base}/?${s.query}&dpr=${DPR}`);
+  await visit(`${s.query}&dpr=${DPR}`);
   await ready(page);
   if (s.act === "cutaway") await page.keyboard.press("c");
   await page.waitForTimeout(s.settleMs);
@@ -173,14 +189,14 @@ for (const s of selected) {
 // ---- stream checks in the real browser loop
 const checks = report.checks as Record<string, unknown>;
 if (runChecks) for (const stream of ["revision-gap", "epoch-change", "island-walk"]) {
-  await page.goto(`${base}/?stream=${stream}&view=creature&dpr=1`);
+  await visit(`stream=${stream}&view=creature&dpr=1`);
   await ready(page);
   const r = await track(page, 14_000);
   checks[stream] = r;
   console.log(`${stream}: ${JSON.stringify(r)}`);
 }
 if (runChecks) {
-  await page.goto(`${base}/?stream=day&seek=60&view=creature&dpr=1`);
+  await visit(`stream=day&seek=60&view=creature&dpr=1`);
   await ready(page);
   await page.waitForTimeout(3000);
   const drop = await track(page, 9000, "drop");
@@ -188,8 +204,47 @@ if (runChecks) {
   console.log(`day-drop-reconnect: ${JSON.stringify(drop)}`);
 }
 
+if (args.includes("--live")) {
+  // The default page: the live observer, through the dev server's /v1 proxy.
+  await visit("hud=0&dpr=1");
+  await ready(page, 90_000);
+  await page.waitForTimeout(3000);
+  await page.screenshot({ path: join(out, "live-island.jpg"), type: "jpeg", quality: 88 });
+  const live = await page.evaluate(() => {
+    const s = window.symbios!;
+    const t = s.transport;
+    return {
+      mode: s.mode,
+      ready: s.ready,
+      phase: s.driver.info.phase,
+      epoch: s.driver.info.epoch,
+      eventCursor: s.driver.info.eventCursor,
+      blocks: s.sync.status,
+      poll: "status" in t ? t.status : undefined,
+      error: s.scene.error,
+      banner: document.querySelector("#scene-status")?.textContent ?? "",
+    };
+  });
+  checks.live = live;
+  console.log(`live: ${JSON.stringify(live)}`);
+}
+
+// ---- requested URLs
+const violations: string[] = [];
+for (const { page: q, url } of requests) {
+  const path = new URL(url).pathname;
+  const replayed = /(^|&)stream=/.test(q);
+  if (path.includes("/terrain/")) violations.push(`${q}: heightfield request ${url}`);
+  if (replayed && path.startsWith("/v1/")) violations.push(`${q}: replay called the runtime ${url}`);
+  if (!replayed && path.endsWith("/world/island.blocks.json.gz")) violations.push(`${q}: live page read the recorded export ${url}`);
+}
+report.requests = requests;
+report.requestViolations = violations;
+for (const v of violations) console.error(`request violation: ${v}`);
+
 report.errors = errors;
 report.renderer = await page.evaluate(() => window.symbios!.scene.metrics.snapshot(window.symbios!.scene.renderer).renderer);
 writeFileSync(join(out, "report.json"), `${JSON.stringify(report, null, 2)}\n`);
-console.log(`wrote ${out}/report.json; ${errors.length} page errors`);
+console.log(`wrote ${out}/report.json; ${errors.length} page errors; ${requests.length} requests, ${violations.length} violations`);
 await browser.close();
+if (violations.length > 0) process.exit(1);

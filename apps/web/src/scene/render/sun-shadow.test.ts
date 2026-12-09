@@ -1,19 +1,30 @@
 import { DirectionalLight, Vector3 } from "three";
 import { describe, expect, it } from "vitest";
-import island from "../../../../../assets/source/terrain/island.terrain.ts";
-import { heightAt, rampIndex } from "../terrain/terrain-data.ts";
+import { islandBlocks } from "../fixtures/island-export.ts";
 import { BOOKMARKS, CameraRig, type CameraView } from "./camera.ts";
 import { lightingFor } from "./daylight.ts";
 import { ShadowRefresh } from "./shadow-refresh.ts";
-import { fitSunShadow, islandShadowGround, type SunShadowFrame } from "./sun-shadow.ts";
+import { blockShadowGround, fitSunShadow, type SunShadowFrame } from "./sun-shadow.ts";
 
-const t = island.build();
-const ramps = rampIndex(t);
-const x1 = t.origin.x + t.gridWidth * t.cellSizeMeters;
-const z1 = t.origin.z + t.gridDepth * t.cellSizeMeters;
-const ground = (x: number, z: number) => (x < t.origin.x || z < t.origin.z || x >= x1 || z >= z1 ? undefined : heightAt(t, x, z, ramps));
-// The fit uses the fast per-cell ground; the checks below use the exact one (ramp treads included).
-const islandGround = islandShadowGround(t);
+// The committed island export. The fit uses Ground's exterior tops; the checks below use the
+// exposed block geometry, scanned straight from the verified store: a column's highest solid block.
+const { store, rules, ground: islandGround0 } = islandBlocks();
+const v = store.volume;
+const solid = new Set(rules.materials.flatMap((m, i) => (m.category === "ground" || m.category === "building" || m.category === "bedrock" ? [i] : [])));
+const columnTop = new Float32Array(v.size.x * v.size.z).fill(Number.NaN);
+const ground = (x: number, z: number): number | undefined => {
+  const bx = Math.floor((x - v.origin.x) / v.blockMeters);
+  const bz = Math.floor((z - v.origin.z) / v.blockMeters);
+  if (bx < 0 || bz < 0 || bx >= v.size.x || bz >= v.size.z) return undefined;
+  const k = bz * v.size.x + bx;
+  if (Number.isNaN(columnTop[k]!)) {
+    let y = v.size.y - 1;
+    while (y >= 0 && !solid.has(store.materialAt({ x: bx, y, z: bz }))) y--;
+    columnTop[k] = v.origin.y + (y + 1) * v.blockMeters;
+  }
+  return columnTop[k]!;
+};
+const islandGround = blockShadowGround(islandGround0);
 const MAP = 4096;
 /** Height above the ground that the coverage check treats as a visible receiver (trees, ruins). */
 const TALL = 10;

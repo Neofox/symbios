@@ -1,80 +1,108 @@
-import type { StreamMessage, WorldSnapshot } from "@symbios/contracts";
-import { streamFixtures, WorldSnapshotFixtures } from "@symbios/contracts/fixtures";
-import { DayStream } from "../fixtures/day-stream.ts";
+import { parse } from "@symbios/contracts";
+import islandManifest from "../../../../../worlds/island/manifest.json" with { type: "json" };
+import { ObserverClient } from "../../observer.ts";
+import type { BlockSync } from "../blocks/sync.ts";
+import { fetchRecordedWorld, RECORDED_WORLD_PATH } from "../fixtures/recorded-blocks.ts";
+import { REPLAY_STREAMS, replaySession } from "../fixtures/replay-session.ts";
 import { BOOKMARKS } from "../render/camera.ts";
 import { IslandScene, type Quality } from "../render/island-scene.ts";
-import { StreamDriver } from "../stream/driver.ts";
-import { ReplayTransport } from "../stream/replay.ts";
-import { validateTerrain } from "../terrain/terrain-data.ts";
+import type { StreamDriver } from "../stream/driver.ts";
+import { HttpPollTransport, liveSession } from "../stream/http-poll.ts";
+import type { ReplayTransport } from "../stream/replay.ts";
 import { Hud } from "./hud.ts";
 import { bindCameraInput } from "./input.ts";
 
 /**
- * 0B art-slice harness. Drives the renderer from @symbios/contracts fixtures
- * (or the synthetic day stream) through StreamTracker, exactly as the 1D
- * WebSocket will. URL parameters (all optional):
+ * 0B harness. By default it observes the live runtime for wld_island over HTTP (snapshot polls,
+ * event pages and the verified `/blocks` download, through the same-origin `/v1` API; the Vite dev
+ * server proxies it to the runtime). With `stream=` it replays a recording with the runtime
+ * stopped: the synthetic day stream or a contract fixture, with the committed block export as the
+ * recording's block download. URL parameters (all optional):
  *   stream=day|island-walk|revision-gap|epoch-change   view=island|creature|cabin|pond|garden
  *   seek=<sim seconds into the day stream>  rate=<replay speed>  quality=high|balanced|low
- *   dpr=<fixed pixel ratio>  hud=0  follow=1  cinematic=1  bench=<seconds>
+ *   dpr=<fixed pixel ratio>  hud=0  follow=1  cinematic=1  bench=<seconds>  poll=<live poll ms>
  */
 
 const params = new URLSearchParams(location.search);
-const streamName = params.get("stream") ?? "day";
+const replayName = params.get("stream");
+const live = replayName === null;
+const streamName = live ? "live" : replayName;
+/** The live observer's world: explicit, never guessed. */
+const LIVE_WORLD = "wld_island";
 const base = "./";
 
 declare global {
   interface Window {
     symbios?: {
+      readonly mode: "live" | "replay";
       scene: IslandScene;
       driver: StreamDriver;
-      transport: ReplayTransport;
-      ready: boolean;
+      sync: BlockSync;
+      transport: ReplayTransport | HttpPollTransport;
+      /** The scene draws an accepted baseline of the current epoch. */
+      readonly ready: boolean;
       bench?: unknown;
     };
   }
 }
 
+/** A banner for loading, error and stale states, shown even with the HUD off. */
+function statusBanner(): (text: string | undefined, level: "info" | "error") => void {
+  const el = document.createElement("div");
+  el.id = "scene-status";
+  el.style.cssText = "position:fixed;left:50%;top:12px;transform:translateX(-50%);z-index:20;max-width:80vw;padding:6px 12px;border-radius:6px;font:13px/1.4 ui-monospace,monospace;white-space:pre-wrap;pointer-events:none";
+  document.body.append(el);
+  return (text, level) => {
+    el.hidden = text === undefined;
+    if (text === undefined) return;
+    el.textContent = text;
+    el.style.background = level === "error" ? "#fde8e6ee" : "#ffffffcc";
+    el.style.color = level === "error" ? "#8a1408" : "#223";
+  };
+}
+
 async function main(): Promise<void> {
   const canvas = document.querySelector<HTMLCanvasElement>("#scene")!;
-  const response = await fetch(`${base}terrain/island.json`);
-  if (!response.ok) throw new Error(`island terrain: HTTP ${response.status}`);
-  const terrain = validateTerrain(await response.json());
+  const banner = statusBanner();
+  banner(live ? `live ${LIVE_WORLD}: connecting to the runtime` : `replay ${replayName}: loading`, "info");
+  const world = parse("WorldManifest", islandManifest);
   const dpr = params.get("dpr");
   const scene = new IslandScene({
     canvas,
     assetBase: base,
-    terrain,
     quality: (params.get("quality") as Quality | null) ?? "high",
     ...(dpr ? { pixelRatio: Number(dpr) } : {}),
   });
+  await scene.init(world);
 
-  // ---- stream source
-  let messages: readonly StreamMessage[];
-  let resync: ((attempt: number) => WorldSnapshot | undefined) | undefined;
-  let day: DayStream | undefined;
-  let transport: ReplayTransport;
-  const rate = Number(params.get("rate") ?? "1");
-  if (streamName === "day") {
-    day = new DayStream();
-    const first = day.messages[1]!;
-    const t0 = first.type === "snapshot" ? first.snapshot.simMillis : 0;
-    const seek = Number(params.get("seek") ?? "0") * 1000;
-    messages = seek > 0 ? day.from(t0 + seek) : day.messages;
-    resync = () => day!.snapshotAt(transport.simAt(performance.now()));
-  } else {
-    messages = streamFixtures[streamName] ?? streamFixtures["island-walk"]!;
-    // A fixture ends at its resync; answer with the shared snapshot in the new epoch, as a server would.
-    const hello = [...messages].reverse().find((m) => m.type === "hello");
-    resync = () => ({
-      ...structuredClone(WorldSnapshotFixtures["island-midmorning"]!),
-      epoch: hello?.type === "hello" ? hello.epoch : WorldSnapshotFixtures["island-midmorning"]!.epoch,
-      revision: 200,
+  // ---- stream and block source
+  let driver: StreamDriver;
+  let sync: BlockSync;
+  let transport: ReplayTransport | HttpPollTransport;
+  let replay: ReplayTransport | undefined;
+  if (live) {
+    // Same origin: the deployed page's own API, or the dev server's /v1 proxy to the runtime.
+    const session = liveSession({
+      worldId: LIVE_WORLD,
+      client: new ObserverClient(location.origin),
+      rules: world.blocks,
+      intervalMillis: Number(params.get("poll") ?? "1000"),
     });
+    ({ driver, sync, transport } = session);
+  } else {
+    const recorded = await fetchRecordedWorld(`${base}${RECORDED_WORLD_PATH}`);
+    const session = replaySession({
+      stream: replayName,
+      world: recorded,
+      rules: world.blocks,
+      seekSeconds: Number(params.get("seek") ?? "0"),
+      rate: Number(params.get("rate") ?? "1"),
+    });
+    ({ driver, sync, transport } = session);
+    replay = session.transport;
   }
-  transport = new ReplayTransport(messages, { rate, resyncSnapshot: (_r, n) => resync?.(n), history: day?.history ?? [] });
-  const driver = new StreamDriver(transport);
-  scene.attach(driver);
-  await scene.init();
+  scene.attach(driver, sync);
+  if (transport instanceof HttpPollTransport) transport.start();
 
   // ---- camera
   const view = BOOKMARKS[params.get("view") ?? "island"] ?? BOOKMARKS.island!;
@@ -98,7 +126,7 @@ async function main(): Promise<void> {
   const hud = new Hud(document.body);
   hud.visible = params.get("hud") !== "0" && params.get("cinematic") !== "1";
   const select = document.createElement("select");
-  for (const n of ["day", "island-walk", "revision-gap", "epoch-change"]) {
+  for (const n of ["live", ...REPLAY_STREAMS]) {
     const o = document.createElement("option");
     o.value = n;
     o.textContent = `stream: ${n}`;
@@ -106,24 +134,31 @@ async function main(): Promise<void> {
     select.append(o);
   }
   select.onchange = () => {
-    params.set("stream", select.value);
+    if (select.value === "live") params.delete("stream");
+    else params.set("stream", select.value);
     params.delete("seek");
     location.search = params.toString();
   };
   hud.addControl(select);
   let dropped = false;
-  hud.addButtons({
-    "drop connection": {
-      onClick: () => {
-        const now = performance.now();
-        if (!dropped) {
-          transport.disconnect(now);
-          driver.disconnected("socket closed (simulated)");
-        } else transport.reconnect(now, driver.resumeParams(), true);
-        dropped = !dropped;
+  // A simulated drop is a replay control; the live page has no socket to drop.
+  if (replay !== undefined) {
+    const r = replay;
+    hud.addButtons({
+      "drop connection": {
+        onClick: () => {
+          const now = performance.now();
+          if (!dropped) {
+            r.disconnect(now);
+            driver.disconnected("socket closed (simulated)");
+          } else r.reconnect(now, driver.resumeParams(), true);
+          dropped = !dropped;
+        },
+        active: () => dropped,
       },
-      active: () => dropped,
-    },
+    });
+  }
+  hud.addButtons({
     follow: {
       onClick: () => (scene.rig.follow ? (scene.rig.follow = undefined) : followCreature()),
       active: () => !!scene.rig.follow,
@@ -189,11 +224,35 @@ async function main(): Promise<void> {
   });
   addEventListener("resize", () => scene.resize());
 
+  // ---- status: loading, error and stale states (never a stand-in island)
+  const describe = (): [string | undefined, "info" | "error"] => {
+    const mode = live ? `live ${LIVE_WORLD}` : `replay ${replayName}`;
+    if (scene.error !== undefined) return [`${mode}: ${scene.error}`, "error"];
+    const info = driver.info;
+    if (info.phase === "fatal") return [`${mode}: stream stopped: ${info.detail}`, "error"];
+    if (transport instanceof HttpPollTransport) {
+      const p = transport.status;
+      if (p.stopped || (!p.ok && p.polls > 0)) {
+        const what = scene.ready ? "stale, showing the last verified world" : "runtime unreachable";
+        return [`${mode}: ${what}: ${p.detail}${p.stopped ? "" : ` (retrying, ${p.failures} failed)`}`, "error"];
+      }
+    }
+    const b = sync.status;
+    if (b.state === "fatal" || b.state === "stale") return [`${mode}: blocks ${b.state}: ${b.detail}`, "error"];
+    if (!scene.ready) return [`${mode}: ${b.state === "loading" || b.state === "resyncing" ? `blocks ${b.state}` : "building the world"}${b.detail ? `: ${b.detail}` : ""}`, "info"];
+    return [undefined, "info"];
+  };
+
   // ---- loop
   let hudTimer = 0;
+  let statusTimer = 0;
   const loop = (now: number) => {
     for (const m of transport.pump(now)) driver.receive(m, now);
     scene.frame(now);
+    if (now - statusTimer > 250) {
+      statusTimer = now;
+      banner(...describe());
+    }
     if (now - hudTimer > 250 && hud.visible) {
       hudTimer = now;
       const store = driver.store;
@@ -213,8 +272,17 @@ async function main(): Promise<void> {
     }
     requestAnimationFrame(loop);
   };
+  window.symbios = {
+    mode: live ? "live" : "replay",
+    scene,
+    driver,
+    sync,
+    transport,
+    get ready() {
+      return scene.ready;
+    },
+  };
   requestAnimationFrame(loop);
-  window.symbios = { scene, driver, transport, ready: true };
 }
 
 main().catch((e: unknown) => {

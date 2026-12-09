@@ -1,10 +1,11 @@
+import type { StaticProp } from "@symbios/contracts";
 import { BufferGeometry, type Camera, DynamicDrawUsage, Frustum, Group, InstancedBufferAttribute, InstancedMesh, type Material, Matrix4, type OrthographicCamera, type PerspectiveCamera, Quaternion, Sphere, Vector3 } from "three";
-import { heightAt, type RampDir, type TerrainData } from "../terrain/terrain-data.ts";
 import { AssetLibrary, type AssetPiece } from "./assets.ts";
 import { approachCoverage, canopyMaterial, type FollowSightline, isCanopy, OCCLUDING_COVERAGE } from "./follow-occlusion.ts";
 
 /**
- * Static terrain props: forests, boulders, cabin dressing. Thousands of them
+ * Static props of the block world (BlockWorld.props: forests, boulders, cabin
+ * dressing), placed at their exported position, Y and quarter turn. Thousands of them
  * on the 256 m island, so each asset is drawn as instanced meshes per level of
  * detail, refilled when the camera moves:
  *
@@ -52,13 +53,15 @@ export interface PropField {
   /** Re-culls and re-picks LODs for the camera. Cheap when the camera has not moved. */
   update(camera: Camera, viewportHeightPx: number, sightline?: FollowSightline, dt?: number): void;
   stats(): { instances: number; visible: number; byLevel: Record<number, number> };
+  /** Removes the field and frees its instance buffers; the asset templates stay cached. */
+  dispose(): void;
 }
 
-export async function buildProps(t: TerrainData, lib: AssetLibrary, ramps: Map<number, RampDir>): Promise<PropField> {
+export async function buildProps(props: readonly StaticProp[], lib: AssetLibrary): Promise<PropField> {
   const group = new Group();
   group.name = "props";
-  const byAsset = new Map<string, typeof t.props>();
-  for (const p of t.props) {
+  const byAsset = new Map<string, StaticProp[]>();
+  for (const p of props) {
     const list = byAsset.get(p.assetId) ?? [];
     list.push(p);
     byAsset.set(p.assetId, list);
@@ -78,7 +81,7 @@ export async function buildProps(t: TerrainData, lib: AssetLibrary, ramps: Map<n
       });
       const base = list.map((p) => {
         q.setFromAxisAngle(up, (p.rotation * Math.PI) / 2);
-        return new Matrix4().compose(new Vector3(p.x, p.y ?? heightAt(t, p.x, p.z, ramps), p.z), q, one);
+        return new Matrix4().compose(new Vector3(p.x, p.y, p.z), q, one);
       });
       total += base.length;
       if (lit || tpl.placeholder) {
@@ -208,6 +211,13 @@ export async function buildProps(t: TerrainData, lib: AssetLibrary, ramps: Map<n
       }
     },
     stats: () => ({ instances: total, visible, byLevel: { ...byLevel } }),
+    dispose() {
+      group.removeFromParent();
+      // Instance buffers only: geometries and materials belong to the cached asset templates.
+      group.traverse((o) => {
+        if (o instanceof InstancedMesh) o.dispose();
+      });
+    },
   };
 }
 

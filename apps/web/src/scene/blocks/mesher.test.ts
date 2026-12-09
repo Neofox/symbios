@@ -835,14 +835,71 @@ describe("block terrain", () => {
     watch();
     const other = new Dense({ x: 80, y: 32, z: 32 }).box(0, 0, 0, 79, 1, 31, "sand").store();
     t.publish(publication("baseline", other, s1));
-    expect(disposed).toHaveLength(4);
-    expect(t.group.children).toHaveLength(0);
+    // The old world stays drawn until its replacement is ready, then goes at once.
+    expect(disposed).toHaveLength(0);
+    expect(t.group.children).toHaveLength(4);
     t.process(Infinity);
+    expect(disposed).toHaveLength(4);
+    expect(t.group.children).toHaveLength(4);
     disposed.length = 0;
     watch();
     t.dispose();
     expect(disposed).toHaveLength(4);
     expect(t.group.children).toHaveLength(0);
+  });
+});
+
+describe("block terrain replacement", () => {
+  const first = new Dense({ x: 80, y: 32, z: 32 }).box(0, 0, 0, 79, 3, 31, "stone");
+  const second = new Dense({ x: 80, y: 32, z: 32 }).box(0, 0, 0, 79, 1, 31, "sand");
+
+  it("keeps the old world's regions drawn until every region of the replacement is ready, then swaps them at once", () => {
+    const t = new BlockTerrain(LOOKS, voxelMaterial({ fx: false }));
+    t.publish(publication("baseline", first.store(), undefined));
+    t.process(Infinity);
+    const old = [...t.group.children];
+    expect(old).toHaveLength(4);
+    const s1 = second.store();
+    t.publish(publication("baseline", s1, undefined));
+    expect(t.ready).toBe(false);
+    // Mesh one chunk at a time: nothing of the new world shows, and nothing of the old one goes, until it is complete.
+    let rounds = 0;
+    while (!t.process(0)) {
+      rounds++;
+      expect(t.group.children).toEqual(old);
+    }
+    expect(rounds).toBeGreaterThan(1);
+    expect(t.group.children).toHaveLength(4);
+    expect(t.group.children.some((m) => old.includes(m))).toBe(false);
+    expect(t.stats().regions).toBe(2);
+  });
+
+  it("an edit that lands while a replacement builds is part of the one swap", () => {
+    const t = new BlockTerrain(LOOKS, voxelMaterial({ fx: false }));
+    t.publish(publication("baseline", first.store(), undefined));
+    t.process(Infinity);
+    const old = [...t.group.children];
+    const s1 = second.store();
+    t.publish(publication("baseline", s1, undefined));
+    t.process(0);
+    // Across the region boundary (x = 64 blocks): both regions change.
+    const s2 = second.clone().set(63, 2, 8, "cobble").set(64, 2, 8, "cobble").store();
+    t.publish(publication("edit", s2, s1, [{ x: 63, y: 2, z: 8 }, { x: 64, y: 2, z: 8 }]));
+    while (!t.process(0)) expect(t.group.children).toEqual(old);
+    const tall = (name: string) => {
+      const m = t.group.getObjectByName(name) as unknown as { geometry: { boundingBox: { max: { y: number } } } };
+      return m.geometry.boundingBox.max.y;
+    };
+    // Origin y = -2 m: sand (layers 0..1) tops out at -1 m, the cobble (layer 2) at -0.5 m, in both regions.
+    expect([tall("blocks_0_0"), tall("blocks_1_0")]).toEqual([-0.5, -0.5]);
+  });
+
+  it("shows the very first world region by region, as it is meshed", () => {
+    const t = new BlockTerrain(LOOKS, voxelMaterial({ fx: false }));
+    t.publish(publication("baseline", first.store(), undefined));
+    let seen = 0;
+    while (!t.process(0)) seen = Math.max(seen, t.group.children.length);
+    expect(seen).toBeGreaterThan(0);
   });
 });
 

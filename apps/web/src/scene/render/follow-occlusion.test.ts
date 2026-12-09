@@ -4,7 +4,6 @@ import { readFile } from "node:fs/promises";
 import { WorldSnapshotFixtures } from "@symbios/contracts/fixtures";
 import { BoxGeometry, type Material, InstancedMesh, Matrix4, Mesh, OrthographicCamera, PerspectiveCamera, Raycaster, Vector3 } from "three";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
-import island from "../../../../../assets/source/terrain/island.terrain.ts";
 import { PoseInterpolator } from "../stream/interpolation.ts";
 import { WorldStore } from "../stream/world-store.ts";
 import { AssetLibrary } from "./assets.ts";
@@ -60,9 +59,9 @@ describe("follow sightline", () => {
   });
 
   it("fades only the intersecting canopy instance at each LOD and restores it after follow ends", async () => {
-    const terrain = island.build();
-    terrain.props = [[0, 5], [6, 5], [0, -5]].map(([x, z]) => ({ x: x!, z: z!, y: 0, rotation: 0, assetId: "flora.tree.round" }));
-    const props = await buildProps(terrain, lib, new Map());
+    // Exported placements: position, Y and quarter turn, as BlockWorld.props carries them.
+    const placements = [[0, 5], [6, 5], [0, -5]].map(([x, z]) => ({ x: x!, z: z!, y: 0, rotation: 0, assetId: "flora.tree.round" }));
+    const props = await buildProps(placements, lib);
     const feet = new Vector3(0, 5.1, 0);
     const cam = cameraAt(new Vector3(0, 6, 14), feet);
     const sightline = new FollowSightline().update(cam, feet)!;
@@ -92,7 +91,7 @@ describe("follow sightline", () => {
     other.construction!.anchor.x += 24;
     other.transform.position.x += 12;
     for (const e of [orig, other]) store.entities.set(e.id, e);
-    const registry = new EntityRegistry(lib, island.build(), new Map(), manifest.blocks.volume);
+    const registry = new EntityRegistry(lib, manifest.blocks.volume);
     registry.sync(store, new PoseInterpolator(), 0, 0);
     await lib.get(orig.assetId);
     const cottage = registry.object(orig.id)!;
@@ -130,7 +129,7 @@ describe("follow sightline", () => {
     sprout.transform.position = { ...cabin.transform.position };
     const store = new WorldStore();
     for (const e of [cabin, sprout]) store.entities.set(e.id, e);
-    const registry = new EntityRegistry(lib, island.build(), new Map(), manifest.blocks.volume);
+    const registry = new EntityRegistry(lib, manifest.blocks.volume);
     registry.sync(store, new PoseInterpolator(), 0, 0);
     await Promise.all([lib.get(cabin.assetId), lib.get(sprout.assetId)]);
     registry.group.updateMatrixWorld(true);
@@ -152,7 +151,7 @@ describe("follow sightline", () => {
     other.id = "ent_000098";
     other.transform.position.x += 8;
     for (const e of [oak, other]) store.entities.set(e.id, e);
-    const registry = new EntityRegistry(lib, island.build(), new Map(), manifest.blocks.volume);
+    const registry = new EntityRegistry(lib, manifest.blocks.volume);
     registry.sync(store, new PoseInterpolator(), 0, 0);
     await lib.get(oak.assetId);
     const root = registry.object(oak.id)!;

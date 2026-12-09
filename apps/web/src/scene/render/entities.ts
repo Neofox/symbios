@@ -2,7 +2,7 @@ import type { BlockVolumeSpec, Entity, GrowthStage } from "@symbios/contracts";
 import { Box3, Group, type Material, Matrix4, Mesh, type Object3D, type PointLight, type Raycaster, Vector3 } from "three";
 import type { PoseInterpolator } from "../stream/interpolation.ts";
 import type { WorldStore } from "../stream/world-store.ts";
-import { heightAt, type RampDir, type TerrainData } from "../terrain/terrain-data.ts";
+import type { Ground } from "../blocks/ground.ts";
 import { AssetLibrary, type AssetTemplate } from "./assets.ts";
 import { approachCoverage, canopyMaterial, type FollowSightline, isCanopy } from "./follow-occlusion.ts";
 import { addAuthoredLight, setLampStrength } from "./lamplight.ts";
@@ -47,23 +47,34 @@ interface Visual {
 /** Paw position in the arm_r joint frame (metres): just in front of the paw. */
 const HAND_OFFSET: [number, number, number] = [0, -4 / 16, 1.2 / 16];
 
+/**
+ * Cosmetic foot placement, never authoritative: the top of the block support near an interpolated
+ * pose, probed one block above it, so a creature halfway up a step meets the step and one under a
+ * bridge or a cave roof stays on the ground below it. Without support within about one block (or
+ * without a verified ground), the pose's own Y is kept.
+ */
+export function footY(ground: Ground | undefined, x: number, y: number, z: number): number {
+  if (ground === undefined) return y;
+  const bm = ground.store.volume.blockMeters;
+  const top = ground.supportBelow(x, y + bm, z)?.topY;
+  return top !== undefined && Math.abs(top - y) <= bm * 1.1 ? top : y;
+}
+
 export class EntityRegistry {
   readonly group = new Group();
   readonly #visuals = new Map<string, Visual>();
   readonly #lib: AssetLibrary;
-  readonly #terrain: TerrainData;
-  readonly #ramps: Map<number, RampDir>;
+  /** The verified block world's queries, for cosmetic foot placement; set by the scene. */
+  ground: Ground | undefined;
   volume: BlockVolumeSpec;
   #cutaway = false;
   shadowRevision = 0;
   readonly #localTarget = new Vector3();
   readonly warnings: string[] = [];
 
-  constructor(lib: AssetLibrary, terrain: TerrainData, ramps: Map<number, RampDir>, volume: BlockVolumeSpec) {
+  constructor(lib: AssetLibrary, volume: BlockVolumeSpec) {
     this.volume = volume;
     this.#lib = lib;
-    this.#terrain = terrain;
-    this.#ramps = ramps;
     this.group.name = "entities";
   }
 
@@ -230,12 +241,7 @@ export class EntityRegistry {
     }
     const pose = interp.visuals.get(e.id);
     if (pose) {
-      let y = pose.y;
-      if (e.kind === "creature") {
-        // Cosmetic foot placement: follow the shared terrain (stairs) when close to it.
-        const ground = heightAt(this.#terrain, pose.x, pose.z, this.#ramps);
-        if (Math.abs(ground - pose.y) < 0.55) y = ground;
-      }
+      const y = e.kind === "creature" ? footY(this.ground, pose.x, pose.y, pose.z) : pose.y;
       v.root.position.set(pose.x, y, pose.z);
       v.root.rotation.y = pose.yaw;
     } else {
