@@ -84,14 +84,22 @@ Jérôme ruled on plan 3's open decisions and on the [architecture second opinio
 
 Items plan 4 left for the plan or wave that owns the code. Each plan's author copies its list into the plan.
 
-- **Plan 5.** Remove `holds_back_water` and allow building into water, once water flows.
+- **Plan 5.**
+  - Remove `holds_back_water` and allow building into water, once water flows.
+  - Add the nearby water bodies to the `Observation`, as spec §8 asks: each with its level and whether it is flowing, and a count of those in range. This is also how the mind can see why a dig was refused `holds_back_water`.
 - **Plan 6.** Keep scenery IDs across the re-export, keyed by `(assetId, x, z)`, and never reuse one; new props get IDs above the maximum (plan 4, I11).
+- **Wave 1A (world engine).**
+  - Bound a restored timed cursor's `DoneAt` by the recipe's, scenery kind's or material's duration as well as the definition maximum (`internal/world/actions.go`, restore).
+  - Add the `wait`, `eat`, `drink` and `sleep` handlers ("all 12 actions covered"). Until then Go observations do not offer these kinds, so the rule fallback never serves a need.
+  - Add gather from resource entities, then hand it to Wave 1C. Until it lands, `worlds/island/entities.json` advertises a `gather` affordance on `ent_000010` and `ent_000011` that Go refuses.
+- **Wave 1C (cognition).** When resource-entity gather lands, restore the prompt's `targetEntityId` gather line (`apps/mind/src/openai/prompt.ts`).
 - **Wave 1D (scheduler).**
   - Fill the `Observation`'s `recentEvents` and `knownPlaces`, and show the recipes to the mind.
   - `recentEvents` should carry refusals, so a fallback does not repeat a refused plan. Gaps in the observation make some refusals invisible to the mind: `holds_back_water` beside fluid, `cell_not_empty` with fluid, `inventory_full` without the slot rules, `out_of_bounds` near the volume's edge, and the extents of prop footprints.
+  - Accept a proposal with no actions: the schema allows it ("Empty keeps the current activity"), and an idle creature's fallback returns one. `tools/smokecheck/main.go:44` and `apps/web/scripts/smoke-check.ts:108` reject `[]` today. They pass only because the `rule-based-no-budget` fixture offers `wait`.
+  - An admin pause that lands between a tick and the command script's `Pump` stops a `test_script` queue for good: the next command is refused `world_paused`, and resuming does not restart it (`internal/runtime/script.go:64`). Wave 1D or the scheduler fixes this.
 - **Wave 1B (persistence).**
   - Stamp block revisions inside the tick transaction. Today a stamp failure after `Append` leaves the tick's events in the log for a world that was never installed.
-  - Restore bounds a timed action cursor's `DoneAt` only by its definition's maximum duration, not by the recipe's, the scenery kind's or the material's duration.
 - **Next major wire bump.** Delete `CreatureBody.carryCapacity`; the manifest's inventory slots are authoritative (plan 4, I1).
 
 ## Voxel study → plan → proof
