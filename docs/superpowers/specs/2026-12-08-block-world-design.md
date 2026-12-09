@@ -193,6 +193,7 @@ What a material **looks like** (colours, patterns, nine-grid tiles) is not in th
   - Water spreading into or leaving cells is a `blocks_changed` with cause `flow`.
 - New payload **`water_changed`**: carries the bodies whose level, volume or waterfall channels changed in that tick (section 6), with their new values.
 - One `blocks_changed` per completed action. Flow changes for a tick are coalesced into at most one `blocks_changed` and one `water_changed`.
+- *Amended 2026-12-09 (plan 4 settles the format):* there is no separate `water_changed`. A `blocks_changed` also carries the replaced water bodies and the IDs of removed ones, so one seq covers a breach that changes both cells and bodies.
 - Per ADR 0005 rule 4, events commit before the creature's pose and activity deltas that refer to the result.
 
 ### 6. Water (1A, from the study)
@@ -214,6 +215,7 @@ The study uses a coarse hydrology simulation with a flat surface, not a particle
   - Two bodies whose regions touch **merge**.
   - A body that drains to nothing is removed.
 - **Wetness.** Ground cells that water reaches or borders become wet. Wetness is world state: 1A uses it for plant growth, and the viewer shows wet ground darker. It decays over time.
+  *Amended 2026-12-09 (plan 5):* no gradual decay. A wettable block is wet while any of its six face neighbours holds water and dries when the last contact disappears, the same rule the island exporter uses.
 - **Today's island** converts to:
   - the sea;
   - the spring-fed river, as bodies at today's levels (.375 and .875 m) joined by waterfall channels where today's falls are;
@@ -278,8 +280,10 @@ Blocks are never entities and never get entity IDs. 1A and 1C settle the exact s
 **Viewer rules:**
 1. On connect or epoch change, download `/blocks`. Hold incoming block and water events whose seq is greater than the download's `eventCursor`, and apply them in seq order. Events at or below it are already in the download.
 2. Gaps use the existing event backfill. If backfill fails, re-download.
-3. After each event, recompute the touched chunks' fingerprints. On mismatch, re-download those chunks with `?chunks=`.
+3. After each event, recompute the touched chunks' fingerprints. On mismatch, re-download everything.
 4. When a snapshot or heartbeat shows `blocks.revision` equal to the last applied event, compare world fingerprints. On mismatch, re-download everything.
+
+   Amended 2026-12-09: a viewer recovers from any mismatch with one full download (about 122 KB and 24 ms on the starting island). It diffs the new download against its store by chunk fingerprint, so only changed chunks are rebuilt. `?chunks=` stays on the server and is not used by the viewer.
 5. Never alter a block, a water level or a prop on its own.
 
 ### 10. Renderer and assets (3D, from the study)
@@ -315,6 +319,7 @@ Blocks are never entities and never get entity IDs. 1A and 1C settle the exact s
 
 **Light** (from the study, `analysis/lighting.json`)
 - One warm sun or cool moon as a directional light, with **cascaded shadows**: three cascades plus a far fallback, 2,048 each, soft PCF.
+  *Amended 2026-12-09 (plan 7):* first try the existing fitted single shadow map on block ground. Cascades are added only if the day, dusk and night captures fail Jérôme's look gate.
 - Ambient from the time-of-day sky curves.
 - **Point lights** for lamps and fires, with radius and intensity curves:
   - interior lamps cast shadows so they don't leak through walls;
@@ -329,6 +334,7 @@ Blocks are never entities and never get entity IDs. 1A and 1C settle the exact s
 
 **Structures**
 - The cottage and the ruins (stone circle, watchtower, walls, arch, quarry blocks) are authored as block templates in `assets/source/structures/`, using a roof brush helper (slope, gradient, maximum height, nine-grid) in the asset pipeline. The island build stamps them into the starting world.
+  *Amended 2026-12-09 (plan 6):* no parameterized roof brush. Roofs are authored as stepped rows of blocks in each structure template.
 - Fixtures (door, windows, lantern, ladder, beams, trim) and furniture (bed, table) stay fine-voxel models.
 
 **What stays as props or entities**
@@ -401,7 +407,7 @@ Blocks are never entities and never get entity IDs. 1A and 1C settle the exact s
 ## Acceptance
 
 - **Agreement:** after a session of digs, builds and water flow, every viewer chunk fingerprint and water body equals the backend's. This holds through the staged cases above and is checked in CI against the real runtime (no OpenAI).
-- **Drift is caught:** a fixture with a corrupted chunk makes the viewer re-download that chunk.
+- **Drift is caught:** a fixture with a corrupted chunk makes the viewer re-download the world and rebuild only the chunks that differ.
 - **The mind digs and builds:** with the mocked `ResponsesClient`, a decision to dig and then build is validated, executed and visible in the viewer. The rule-based fallback can do both.
 - **Determinism:** the same seed and commands give the same state hash, including blocks and water, and checkpoint then restore continues identically. Every refusal reason for `dig` and `build_block` is reachable in tests.
 - **Conservation:**

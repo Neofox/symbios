@@ -14,11 +14,11 @@
 | - | - | - | - | - | - |
 | 1 | **Foundation** | Repo rules, ADR 0012, architecture §5. Block rules in the world manifest. The `BlockWorld` download schema. A shared codec and fingerprints in Go (`internal/blocks`) and TypeScript (`@symbios/contracts`), with test vectors. The island conversion and its export, `assets/runtime/world/island.blocks.json.gz`. | `WorldManifest.blocks`, `BlockWorld`, the `/blocks` path in the OpenAPI spec; 1.1.0 | — | Go loads the TypeScript export, validates it, and recomputes every chunk fingerprint and the world fingerprint to the same values. |
 | 2 | **Go world on blocks** | Chunks in `State` (copy-on-write, fingerprints, revisions), loaded from the export at tick 0. Block navigation (standable cells, one-block steps, 4 blocks of headroom, wading at most one block deep). The 0.5 m placement grid, with footprints and anchors in blocks. A state hash over chunk fingerprints. Chunk-diff checkpoints with water and wetness. `GET /blocks` (with `?chunks=`), plus the `blocks` summary in snapshots and heartbeats. Fixtures and the seed world regenerated. | `blocks` summary required in snapshots and heartbeats; spatial rules in blocks; 2.0.0 | Go terrain, navigation and loader; the 1 m grid | Determinism and checkpoint continuity tests. The smoke walk on blocks. `/blocks` agrees with the export. |
-| 3 | **Viewer on blocks** | Download into a chunk-sparse store. Event application, fingerprint checks and drift re-download. The greedy chunk mesher (AO, grass lip, two levels) in 32 m render regions. Ground looks from the study. One `Ground` for every consumer. Static water surfaces from the bodies. | (only consumes) | The heightfield mesher, `TerrainData`, `contracts/terrain/v3`, `terrain/island.json`, and the day-stream's height sampling | Captures at island, home, cabin and creature; whole-island GPU time no worse than before. **Jérôme approves the look.** |
+| 3 | **Viewer on blocks** | Download into a chunk-sparse store. Event application, fingerprint checks and drift re-download. The greedy chunk mesher (AO, grass lip, two levels) in 32 m render regions. Ground looks from the study. One `Ground` for every consumer. Static water surfaces from the bodies. | (only consumes) | The heightfield mesher, `TerrainData` in the viewer, `contracts/terrain/v3`, `terrain/island.json`, and the day-stream's height sampling. The island's offline authoring keeps its heightfield as a private converter input. | Captures at island, home, cabin and creature; whole-island GPU time and cold load no worse than before. **Jérôme approves the look.** |
 | 4 | **Digging and building** | `dig` and `build_block` (validation, every refusal reason, inventory, recipes for building materials). `blocks_changed` emitted under ADR 0005's ordering rule. Nearby materials in `Observation`. The mind's prompts and rule-based fallback, with mocked tests. The viewer shows an edit within two frames. | action kinds, reason codes, `blocks_changed`, `Observation` additions; 2.1.0 | — | The mocked mind digs and then builds, and the viewer matches the backend. Materials are conserved. |
-| 5 | **Water** | The hydrology simulation: flow at bounded rates, volume conservation, waterfall channels, merging, wetness and its decay. `water_changed`. Waterfall particles and darker wet ground in the viewer. | `water_changed`; 2.2.0 | today's waterfall sheets | Breaching the pond lowers its level and opens a waterfall. Volume is conserved. Under 2 ms per tick. |
-| 6 | **Buildings and nature** | Tiled building brushes, nine-grid edges and the roof brush (slope, gradient, maximum height). The cottage and ruins become block templates stamped into the export. Bed, table and lantern become furniture entities, the door a walk-through fixture, windows props. A ladder fixture with ladder navigation. Large rocks become stone blocks. A flora density decision. | ladder fixture, seed world; 2.3.0 | the cottage asset entity `ent_000020` | Template tests (overhang, corner posts, top plate). **Jérôme approves the look**, including whether trees move to block density (study rule 2). |
-| 7 | **Light, sky and camera** | Three sun cascades plus a far fallback (2,048 each, soft PCF). Point lamps with a budget on shadowed ones. Cloud shadows. The study's sky gradient, and quadratic fog sampled from the sky. A level-slice cutaway. | — | the fitted single shadow box (`sun-shadow.ts`), per-asset roof cutaways | Day, dusk and night captures. **Jérôme approves the look.** |
+| 5 | **Water** | The hydrology simulation: flow at bounded rates, volume conservation, waterfall channels, merging, splitting, and contact wetness. Water body updates ride in `blocks_changed`. Waterfall particles and darker wet ground in the viewer. | water bodies in `blocks_changed`; 2.2.0 | today's waterfall sheets | Breaching the pond lowers its level and opens a waterfall. Volume is conserved. Under 2 ms per tick. |
+| 6 | **Buildings and nature** | Tiled building brushes and nine-grid edges. Roofs are authored as stepped block rows in each template. The cottage and ruins become block templates stamped into the export. Bed, table and lantern become furniture entities, the door a walk-through fixture, windows props. A ladder fixture with ladder navigation. Large rocks become stone blocks. A flora density decision. | ladder fixture, seed world; 2.3.0 | the cottage asset entity `ent_000020` | Template tests (overhang, corner posts, top plate). **Jérôme approves the look**, including whether trees move to block density (study rule 2). |
+| 7 | **Light, sky and camera** | The fitted sun shadow map on block ground first; three cascades plus a far fallback (2,048 each, soft PCF) only if the captures fail. Point lamps with a budget on shadowed ones. Cloud shadows. The study's sky gradient, and quadratic fog sampled from the sky. A level-slice cutaway. | — | the fitted single shadow box (`sun-shadow.ts`), per-asset roof cutaways | Day, dusk and night captures. **Jérôme approves the look.** |
 | 8 | **Integration and acceptance** | An end-to-end test of agreement after scripted and mocked-mind edits. The drift fixture, two viewers at once, and restart into a new epoch. The smoke extension: walk to the quarry, dig, craft, build a wall, breach the pond. Performance on the M2 host. | — | anything left | Every item in the spec's Acceptance section. |
 
 There are about 60 tasks in total. Plans 1–3 are the base everything else builds on.
@@ -50,6 +50,35 @@ Items the plan 1 reviews found and left to the plan that owns the code. Each pla
 - **Plan 5.** Route water writes through `Volume` and add a water-body setter.
 - **Plan 6.** Derive footprints from voxel bounds, add ladder up/down moves after west, and remove the cabin entity.
 - **Download performance.** Cache the full response if `BenchmarkBlocksFullDownload` exceeds 250 ms.
+
+## Decided 2026-12-09
+
+Jérôme ruled on plan 3's open decisions and on the [architecture second opinion](2026-12-08-architecture-second-opinion.md). The spec and ADR 0012 carry short amendment notes. Each plan's author copies its list into the plan.
+
+**Plan 3**
+- One recovery path. Any fingerprint mismatch triggers one full `/blocks` download, which the store diffs by chunk fingerprint so only changed chunks are rebuilt. The viewer does not use `?chunks=`.
+- Wire version stays 2.0.0: retiring terrain v3 changes no message.
+- Codec follow-ups: TypeScript `worldFingerprint` handles unassigned slots (finding 2); the island sea at 375 mm is asserted for the island only, in the export test and the Go world loader (finding 1); findings 3–5 are covered by ADR 0012's canonical JSON rule.
+- Derive volume size, chunk counts and origin from `BlockVolumeSpec`; the viewer hard-codes none of them (the universe may grow later).
+
+**Plan 4**
+- One durable `blocks_changed` per committed edit, with water body replacements and removed IDs in the same record. Plan 5 adds no `water_changed`.
+- Decide clearing of blocking scenery (1,104 static props sit in the immutable bundle). Prefer a mechanism that generalizes: trees are expected to become living vegetation in a later ecology initiative, so do not bake them deeper into the bundle.
+- Inventory and recipes are keyed by material slug, never by palette index. New materials are appended to the palette, never inserted.
+- `build_block` stays one validated block per action. A decision already carries up to 8 actions, so a short wall costs one inference. Blueprints and skills come later from cognition and are never a privileged bulk write.
+
+**Plan 5**
+- Contact wetness: a wettable block is wet while a face neighbour holds water. No drying timers.
+- Specify pool splitting: which part keeps the ID, how litres and the remainder divide, and a fixed cell-visit budget per tick so machine speed cannot change which tick publishes the split. Test a dam across a chunk boundary with a save in the middle.
+- Account every water transfer. The sea is an explicit external boundary. Declare the water system's cadence and dirty regions so a later simulation kernel can schedule it.
+
+**Plan 6**
+- Roofs are authored rows of blocks, not a parameterized brush.
+- Changing the starting export orphans saves made against the old bundle. Say so in the plan; the restore drill belongs to Wave 2.
+
+**Plan 7**
+- Try the fitted single shadow map first; cascades only if the look gate fails.
+- The sun follows authoritative time. Cloud shadows are a deterministic function of simulated time, never random flicker, so a later weather state can drive them.
 
 ## Voxel study → plan → proof
 

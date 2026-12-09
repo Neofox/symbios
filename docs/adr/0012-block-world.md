@@ -87,6 +87,8 @@ A starting world's pool volume is `round(Σ over the region's cells of (min(leve
 
 A decoder accepts exactly what the canonical encoder produces and rejects anything else. The error names the chunk index or the body id. Go and TypeScript make the same checks in the same order, with the same messages. Go adds a `blocks: ` prefix to every message except those of the run and wet decoders.
 
+The wire is canonical JSON as Go emits it: integers written without a fraction or exponent, and no duplicate object members. A reader may reject any other spelling, so Go and TypeScript can disagree only on input that no canonical encoder writes (plan 2 follow-ups, findings 3–5).
+
 Messages print strings between double quotes without escaping, integers in decimal, and every other number as JavaScript's `String(n)` prints it. `block-vectors.json` pins every decoding, validation and fingerprint message in full; the rules tests of both languages pin the `ValidateRules` messages.
 
 Run encoding, for chunk data and wet strings:
@@ -130,7 +132,7 @@ Contracts are changed in place in `contracts/v1`, removals included, while the p
 ## Consequences
 
 - The roadmap's 8 plans are built by one executor. The ownership table in `AGENTS.md` and its ground rule 1 do not apply to them.
-- The heightfield, `TerrainData`, terrain v3 contract, Go terrain navigation, heightfield mesher and 1 m grid are deleted by the plan the roadmap names, not kept behind a flag.
+- The heightfield, `TerrainData`, terrain v3 contract, Go terrain navigation, heightfield mesher and 1 m grid are deleted by the plan the roadmap names, not kept behind a flag. One exception, ruled 2026-12-09: the island's offline authoring script may keep a heightfield as its private input to the block converter. Nothing in the runtime, the viewer or the contracts reads it.
 - Go and TypeScript implement the encodings from this text and pass the same vectors.
 - A dense `Uint16Array` volume is 42 MB. Stores keep a uniform chunk as one value.
 - Old stored events and checkpoints are not readable after a contract bump.
@@ -143,5 +145,5 @@ Contracts are changed in place in `contracts/v1`, removals included, while the p
 
 ## Open
 
-- How `blocks_changed` and `water_changed` carry chunk and body updates (full chunk, run delta or cell list; whether a body update carries its fall list) is decided in plans 4 and 5.
+- How `blocks_changed` carries chunk and body updates (full chunk, run delta or cell list; whether a body update carries its fall list) is decided in plan 4. Ruled 2026-12-09: there is no separate `water_changed`. One `blocks_changed` per committed edit or coalesced flow update also carries the water body replacements and removed body IDs, so one seq covers a breach.
 - Whether pool volume becomes authoritative and checked by validators (plan 5).
