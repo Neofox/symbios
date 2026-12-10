@@ -1,8 +1,12 @@
 package world
 
 import (
+	"fmt"
+	"slices"
 	"strings"
 	"testing"
+
+	"symbios/generated/go/contracts"
 )
 
 // The island's water under phase 3 (plan 5, Task 6): the enclosed pit under
@@ -96,15 +100,19 @@ func TestPondBreach(t *testing.T) {
 }
 
 // TestWaterIsConserved (G4): W4's identity holds after every tick of the
-// pond breach and the enclosed pit, digs included.
+// pond breach, the enclosed pit and the lake breach to rest, digs included.
 func TestWaterIsConserved(t *testing.T) {
 	for _, c := range []struct {
-		name string
-		feet Cell
-		digs []Cell
+		name  string
+		feet  Cell
+		digs  []Cell
+		ticks int
 	}{
-		{"pond bank", Cell{277, 16, 266}, []Cell{{277, 16, 265}}},
-		{"enclosed pit", Cell{269, 28, 114}, []Cell{{268, 26, 114}, {268, 27, 114}}},
+		{"pond bank", Cell{277, 16, 266}, []Cell{{277, 16, 265}}, 50},
+		{"enclosed pit", Cell{269, 28, 114}, []Cell{{268, 26, 114}, {268, 27, 114}}, 50},
+		// G2 to rest: the probe-measured rest is 1,661 water steps after the
+		// dig; 9,000 ticks cover it with 120 quiet steps to spare.
+		{"lake breach", breachFeet, []Cell{breachDig}, 9000},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			s := islandState(t)
@@ -113,7 +121,7 @@ func TestWaterIsConserved(t *testing.T) {
 			for _, d := range c.digs {
 				digCell(t, s, checked, "ent_000001", d)
 			}
-			for range 50 {
+			for range c.ticks {
 				s.Step([]System{checked, ActionSystem{}})
 			}
 			if s.LiquidLedger("water").SpringOut == 0 {
@@ -183,5 +191,304 @@ func (p *costProbe) Name() string { return p.l.Name() }
 func (p *costProbe) Step(s *State, out *StepOutput) {
 	if c := p.l.step(s, out); s.Tick%5 == 0 {
 		p.cost = c
+	}
+}
+
+// The lake breach (G2, plan 5 Task 8, survey §11.3–11.7). ent_000001 wades
+// in the lake at breachFeet and digs the pond_bed breachDig under the lake's
+// outflow arm. The dug cell joins the lake through layer y27 only, so
+// draining y27 cuts the arm off the y25 ∪ y26 main body at breachCut,
+// removal 2,828 in ascending order (§11.5).
+var (
+	breachFeet = Cell{419, 27, 201}
+	breachDig  = Cell{419, 26, 202}
+	breachCut  = Cell{381, 27, 185}
+	lakeAnchor = Cell{348, 25, 154}
+)
+
+// breach places ent_000001 and digs breachDig, stepping [l, ActionSystem].
+func breach(t testing.TB, s *State, l System) {
+	t.Helper()
+	placeCreature(t, s, "ent_000001", breachFeet)
+	digCell(t, s, l, "ent_000001", breachDig)
+}
+
+// lakeArm is the outflow arm on the export (§11.5): the lake's y27 cells
+// that ascending drains leave connected to breachDig's column once
+// breachCut has gone, 308 cells with no lake water under them.
+func lakeArm(t testing.TB, s *State) map[Cell]bool {
+	t.Helper()
+	x := s.liquids.index
+	lake := mustSlot(t, s, "wb_lake")
+	cut := x.index(breachCut)
+	arm := map[Cell]bool{{419, 27, 202}: true}
+	queue := []Cell{{419, 27, 202}}
+	for len(queue) > 0 {
+		c := queue[0]
+		queue = queue[1:]
+		for _, f := range faces {
+			n := Cell{c.X + f.X, c.Y + f.Y, c.Z + f.Z}
+			if n.Y == 27 && x.index(n) > cut && x.slotAt(n) == lake && !arm[n] {
+				arm[n] = true
+				queue = append(queue, n)
+			}
+		}
+	}
+	for c := range arm {
+		if x.slotAt(Cell{c.X, 26, c.Z}) == lake {
+			t.Fatalf("the arm cell %v has lake water under it", c)
+		}
+	}
+	if len(arm) != 308 {
+		t.Fatalf("the arm has %d cells, the survey 308", len(arm))
+	}
+	return arm
+}
+
+// splitsFrom lists the bodies s holds that prev did not, whose anchor was a
+// cell of body id in prev: the parts a split of id formed in one step.
+func splitsFrom(prev, x *liquidIndex, id contracts.WaterBodyID) []contracts.WaterBodyID {
+	var out []contracts.WaterBodyID
+	for _, e := range x.byID {
+		if _, ok := prev.slotOf(e.id); ok {
+			continue
+		}
+		if b := prev.slotAt(x.anchorOf(e.slot)); b != 0 && prev.idOf(b) == id {
+			out = append(out, e.id)
+		}
+	}
+	return out
+}
+
+// TestBreachOpensAWaterfall (G2, I24, I26; gate option A: the end state is
+// recorded, not predicted). Step-indexed from the dig:
+//   - the first flow event adds {(419,26,202), wb_river_03} to the lake's
+//     falls at 5875 mm, and the second step lowers it (I24);
+//   - until the cut the lake never rises, wb_river_02 and wb_river_03 stay at
+//     875 and 1375 mm, and wb_river_13 never falls below 6375 mm (its pours
+//     wait behind the y27 drain under the write budget: it peaks, recorded
+//     in the log); wb_river_16 stays at 7875 mm on every step;
+//   - the lake reaches 5500 mm or less and its 8 exported falls close;
+//   - the drain splits wb_lake exactly once: the stranded part is a wb_f body
+//     holding breachDig, inside the arm plus breachDig, and wb_lake keeps its
+//     ID and anchor;
+//   - every flow event writes at most 256 cells and touches at most 192
+//     chunks, and validates;
+//   - the run comes to rest, 120 water steps with no flow event, within
+//     4,000 water steps of the dig.
+//
+// The end state goes to the log and the Task 8 report.
+func TestBreachOpensAWaterfall(t *testing.T) {
+	s := islandState(t)
+	start := finiteLiters(s)
+	arm := lakeArm(t, s)
+	exported := bodyOf(t, s, "wb_lake").Falls
+	if len(exported) != 8 {
+		t.Fatalf("the export lists %d lake falls", len(exported))
+	}
+	newFall := contracts.WaterFall{At: posOf(breachDig), To: "wb_river_03"}
+	breach(t, s, LiquidSystem{})
+
+	var (
+		lastFlow, cutStep, lakeSplits int
+		level                         = int64(5875)
+		lowest                        = level
+		r13Peak                       contracts.WaterBody
+	)
+	for step := 1; step-lastFlow <= 120; step++ {
+		if step > 4000+120 {
+			t.Fatalf("no rest: the last flow event was at step %d", lastFlow)
+		}
+		prev := s.liquids.index.clone()
+		out := stepToWater(t, s)
+		requireLedger(t, s, start)
+		lake := bodyOf(t, s, "wb_lake")
+		if lake.Anchor != posOf(lakeAnchor) {
+			t.Fatalf("step %d: the lake's anchor is %v", step, lake.Anchor)
+		}
+		if parts := splitsFrom(prev, s.liquids.index, "wb_lake"); len(parts) > 0 {
+			lakeSplits += len(parts)
+			if lakeSplits > 1 {
+				t.Fatalf("step %d: wb_lake split again into %v", step, parts)
+			}
+			cutStep = step
+			id := parts[0]
+			if !strings.HasPrefix(string(id), "wb_f") {
+				t.Fatalf("step %d: the stranded part is %s", step, id)
+			}
+			cells, _ := s.liquids.index.cellsOf(mustSlot(t, s, id))
+			holdsDig := false
+			for _, i := range cells {
+				c := s.liquids.index.cellAt(i)
+				holdsDig = holdsDig || c == breachDig
+				if c != breachDig && !arm[c] {
+					t.Fatalf("step %d: %s holds %v, outside the arm", step, id, c)
+				}
+			}
+			if !holdsDig || len(cells) > len(arm)+1 {
+				t.Fatalf("step %d: %s holds %d cells, the dug cell %v", step, id, len(cells), holdsDig)
+			}
+			if lowest > 5500 || slices.ContainsFunc(lake.Falls, func(f contracts.WaterFall) bool { return slices.Contains(exported, f) }) {
+				t.Fatalf("step %d: the cut, with the lake at %d mm and falls %s", step, lowest, jsonOf(t, lake.Falls))
+			}
+			t.Logf("step %d (tick %d): the cut; %s holds %d cells (%d arm cells drained in the cut's step); wb_lake %s",
+				step, s.Tick, id, len(cells), len(arm)+1-len(cells), jsonOf(t, lake))
+			requireSplitBodiesValid(t, s, fmt.Sprintf("the cut, step %d", step))
+		}
+		if b := bodyOf(t, s, "wb_river_16"); b.LevelMm != 7875 {
+			t.Fatalf("step %d: wb_river_16 at %d mm", step, b.LevelMm)
+		}
+		if cutStep == 0 || cutStep == step {
+			if lake.LevelMm > level {
+				t.Fatalf("step %d: the lake rose from %d to %d mm before the cut", step, level, lake.LevelMm)
+			}
+			for id, want := range map[contracts.WaterBodyID]int64{"wb_river_02": 875, "wb_river_03": 1375} {
+				if b := bodyOf(t, s, id); b.LevelMm != want {
+					t.Fatalf("step %d: %s at %d mm before the cut", step, id, b.LevelMm)
+				}
+			}
+			r13 := bodyOf(t, s, "wb_river_13")
+			if r13.LevelMm < 6375 {
+				t.Fatalf("step %d: wb_river_13 fell to %d mm before the cut", step, r13.LevelMm)
+			}
+			if r13Peak.VolumeLiters == nil || r13.LevelMm > r13Peak.LevelMm {
+				r13Peak = r13
+			}
+		}
+		level, lowest = lake.LevelMm, min(lowest, lake.LevelMm)
+		var flow *contracts.BlocksChangedEvent
+		for _, d := range out.Events {
+			if d.Payload.BlocksChangedEvent != nil {
+				flow = flowOf(t, s, out)
+			}
+		}
+		switch step {
+		case 1:
+			if flow == nil || lake.LevelMm != 5875 || len(lake.Falls) != 9 || !slices.Contains(lake.Falls, newFall) {
+				t.Fatalf("step 1: the lake %s", jsonOf(t, lake))
+			}
+		case 2:
+			if lake.LevelMm >= 5875 {
+				t.Fatalf("step 2: the lake at %d mm", lake.LevelMm)
+			}
+		}
+		if flow == nil {
+			continue
+		}
+		lastFlow = step
+		writes := 0
+		for _, ch := range flow.Changes {
+			if ch.From != ch.To {
+				writes++
+			}
+		}
+		if writes > 256 || len(flow.Chunks) > 192 {
+			t.Fatalf("step %d: the flow event writes %d cells in %d chunks", step, writes, len(flow.Chunks))
+		}
+	}
+	if cutStep == 0 || lakeSplits != 1 {
+		t.Fatalf("the lake split %d times", lakeSplits)
+	}
+	if lastFlow > 4000 {
+		t.Fatalf("the last flow event came %d water steps after the dig", lastFlow)
+	}
+	t.Logf("wb_river_13's peak before the cut: %d mm, %d L", r13Peak.LevelMm, *r13Peak.VolumeLiters)
+	t.Logf("lowest lake level %d mm; at rest from step %d (the last flow event; tick %d now); nextBody %d",
+		lowest, lastFlow, s.Tick, s.liquids.nextBody)
+	for _, b := range s.volume.Water() {
+		if b.Kind != contracts.WaterBodyKindSea {
+			t.Logf("end: %s layers %v", jsonOf(t, b), nonZeroLayers(s, b.ID))
+		}
+	}
+	requireIndexMatchesABuild(t, s, "the rest")
+	requireRestores(t, s, "the rest")
+}
+
+// nonZeroLayers is body id's cells per layer, the layers that hold some.
+func nonZeroLayers(s *State, id contracts.WaterBodyID) map[int]int32 {
+	b, _ := s.liquids.index.slotOf(id)
+	out := map[int]int32{}
+	for y, n := range s.liquids.index.layers(b) {
+		if n > 0 {
+			out[y] = n
+		}
+	}
+	return out
+}
+
+// TestBreachCheckpointMidDrain (G5, review focus 2): a save at the first step
+// whose end leaves the lake's y27 partly drained (cells above the level
+// still water), and a save at the end of the cut's step (the stranded part
+// just published), each validate (RestoreVolume runs ValidateWorld), restore and
+// then run as the straight run does, hash and events on every tick, until
+// rest. With 64 visits a step, the save at the cut's step holds the arm's
+// split genuinely pending: the lake lists seeds and no part has formed.
+func TestBreachCheckpointMidDrain(t *testing.T) {
+	for _, c := range []struct {
+		name string
+		l    LiquidSystem
+	}{
+		{"default", LiquidSystem{}},
+		{"64 visits", LiquidSystem{limits: liquidLimits{Visits: 64}}},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			s := islandState(t)
+			breach(t, s, c.l)
+			systems := []System{c.l, ActionSystem{}}
+			var followers []*State
+			save := func(what string) {
+				t.Helper()
+				requireReachableOrPending(t, s, what)
+				followers = append(followers, requireRestores(t, s, what))
+			}
+			midDrain, cut := c.l.limits.Visits != 0, false
+			lastFlow := 0
+			for step := 1; step-lastFlow <= 120; step++ {
+				if step > 4000+120 {
+					t.Fatalf("no rest: the last flow event was at step %d", lastFlow)
+				}
+				for {
+					out := s.Step(systems)
+					want := eventsJSON(t, out.Events)
+					for k, f := range followers {
+						if got := eventsJSON(t, f.Step(systems).Events); got != want || hash(t, f) != hash(t, s) {
+							t.Fatalf("tick %d: the run restored at save %d differs:\n%s\n%s", s.Tick, k+1, want, got)
+						}
+					}
+					if len(out.Events) > 0 && s.Tick%5 == 0 {
+						lastFlow = step
+					}
+					if s.Tick%5 == 0 {
+						break
+					}
+				}
+				lake := mustSlot(t, s, "wb_lake")
+				if n := s.liquids.index.layers(lake)[27]; !midDrain && n > 0 && n < 3332 {
+					midDrain = true
+					if level := s.liquids.index.levelOf(lake); level >= s.liquids.index.bottom(27) {
+						t.Fatalf("step %d: the lake at %d mm keeps y27", step, level)
+					}
+					save(fmt.Sprintf("mid-drain, step %d, %d y27 cells", step, n))
+				}
+				if !cut && s.at(breachCut) == air {
+					cut = true
+					w, bodies := bodyOf(t, s, "wb_lake"), s.volume.Water()
+					if c.l.limits.Visits != 0 && (len(w.Pending) == 0 || len(bodies) != 7) {
+						t.Fatalf("step %d: the arm's split is not pending: %s", step, jsonOf(t, bodies))
+					}
+					// By default the search resolves in the cut's own step: the
+					// stranded part has just been published.
+					if c.l.limits.Visits == 0 && (len(w.Pending) != 0 || len(bodies) != 8 || !slices.ContainsFunc(bodies, func(b contracts.WaterBody) bool {
+						return strings.HasPrefix(string(b.ID), "wb_f")
+					})) {
+						t.Fatalf("step %d: no stranded part at the cut: %s", step, jsonOf(t, bodies))
+					}
+					save(fmt.Sprintf("the cut, step %d", step))
+				}
+			}
+			if !midDrain || !cut || len(followers) != map[bool]int{true: 1, false: 2}[c.l.limits.Visits != 0] {
+				t.Fatalf("saves: mid-drain %v, cut %v, %d", midDrain, cut, len(followers))
+			}
+		})
 	}
 }

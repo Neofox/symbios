@@ -21,6 +21,7 @@ import (
 	"symbios/internal/budget"
 	"symbios/internal/runtime"
 	"symbios/internal/store"
+	"symbios/internal/world"
 )
 
 type config struct {
@@ -74,6 +75,13 @@ func main() {
 	}
 }
 
+// productionSystems are the world systems the runtime steps before the
+// actions (plan 5, W9): the liquids, so a dig is answered at the next water
+// step.
+func productionSystems() []world.System {
+	return []world.System{world.LiquidSystem{}}
+}
+
 func run(log *slog.Logger) error {
 	cfg, err := loadConfig()
 	if err != nil {
@@ -92,7 +100,7 @@ func run(log *slog.Logger) error {
 	}
 
 	events := runtime.NewMemoryEventLog()
-	rt, err := runtime.New(runtime.Config{TimeScale: cfg.timeScale, Logger: log}, data, nil, events)
+	rt, err := runtime.New(runtime.Config{TimeScale: cfg.timeScale, Logger: log}, data, productionSystems(), events)
 	if err != nil {
 		return err
 	}

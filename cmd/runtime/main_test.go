@@ -6,6 +6,7 @@ import (
 	"log/slog"
 	"os"
 	"path/filepath"
+	"slices"
 	"testing"
 )
 
@@ -30,5 +31,17 @@ func TestStartupRequiresConfiguredBlockExport(t *testing.T) {
 	var pathErr *fs.PathError
 	if !errors.As(err, &pathErr) || pathErr.Path != filepath.Join(assetDir, "world", "island.blocks.json.gz") || !errors.Is(err, fs.ErrNotExist) {
 		t.Fatalf("startup against an missing block export returned %v", err)
+	}
+}
+
+// TestProductionSystemsAreLiquids (plan 5, W9): production runs the liquids;
+// runtime.New adds the action system after them.
+func TestProductionSystemsAreLiquids(t *testing.T) {
+	var names []string
+	for _, s := range productionSystems() {
+		names = append(names, s.Name())
+	}
+	if !slices.Equal(names, []string{"liquids"}) {
+		t.Fatalf("production systems %v, want [liquids]", names)
 	}
 }

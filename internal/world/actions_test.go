@@ -5,6 +5,7 @@ import (
 	"encoding/hex"
 	"encoding/json/jsontext"
 	"encoding/json/v2"
+	"fmt"
 	"strings"
 	"testing"
 
@@ -16,7 +17,16 @@ import (
 // name may change in this test.
 const oakWalkDigest = "36190e8cd1ad6166790599553d30ec51108673be2cffad985f4643f810850a00"
 
+// TestOakWalkEventsArePinned runs the walk under the action system alone
+// and under the production order, [LiquidSystem, ActionSystem] (plan 5,
+// W9): the island's water is at rest, so the liquids change nothing.
 func TestOakWalkEventsArePinned(t *testing.T) {
+	for _, systems := range [][]System{{ActionSystem{}}, {LiquidSystem{}, ActionSystem{}}} {
+		t.Run(fmt.Sprint(len(systems), " systems"), func(t *testing.T) { oakWalkDigestOf(t, systems) })
+	}
+}
+
+func oakWalkDigestOf(t *testing.T, systems []System) {
 	s := islandState(t)
 	cmd := readWorldJSON[[]contracts.ActionCommand](t, "../../scripts/examples/walk-to-oak.json")[0]
 	digest := sha256.New()
@@ -38,7 +48,7 @@ func TestOakWalkEventsArePinned(t *testing.T) {
 		if tick > 6000 {
 			t.Fatal("oak walk did not end in 6,000 ticks")
 		}
-		write(s.Step([]System{ActionSystem{}}).Events)
+		write(s.Step(systems).Events)
 		if o, _ := s.Commands.Outcome(cmd.CommandID); Terminal(o.Status) {
 			break
 		}
