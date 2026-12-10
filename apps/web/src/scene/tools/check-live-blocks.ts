@@ -127,6 +127,42 @@ async function until<T>(what: string, ms: number, get: () => Promise<T | undefin
   }
 }
 
+type ScriptEvent = Awaited<ReturnType<ObserverClient["backfill"]>>[number];
+
+/**
+ * A command script followed through the runtime's event log: every new event since the last
+ * poll goes to `onEvent`, and the script's completed commands and the first one to stop (failed,
+ * rejected or cancelled) are kept. Shared by the run to rest and the run to the script's end.
+ */
+class ScriptWatch {
+  readonly script: { commandId: string }[];
+  readonly completed = new Set<string>();
+  lastSeq = 0;
+  stopped: string | undefined;
+  readonly #observer: ObserverClient;
+
+  constructor(runtimePort: number) {
+    this.script = (JSON.parse(readFileSync(join(repo, SCRIPT), "utf8")) as unknown[]).map((c) => parse("ActionCommand", c));
+    this.#observer = new ObserverClient(`http://127.0.0.1:${runtimePort}`);
+  }
+
+  /** Reads the events after the last one read. */
+  async poll(onEvent: (e: ScriptEvent) => void): Promise<void> {
+    for (const e of await this.#observer.backfill(WORLD, this.lastSeq)) {
+      this.lastSeq = e.seq;
+      onEvent(e);
+      const p = e.payload;
+      if (p.type !== "action_status_changed") continue;
+      if (p.status === "completed") this.completed.add(p.commandId);
+      else if (p.status === "failed" || p.status === "rejected" || p.status === "cancelled") this.stopped ??= `${p.commandId} (${p.kind}) ${p.status}: ${p.reasonCode}`;
+    }
+  }
+
+  get done(): boolean {
+    return this.script.every((c) => this.completed.has(c.commandId));
+  }
+}
+
 function buildRuntime(dir: string): string {
   const bin = join(dir, "runtime");
   const go = spawnSync("go", ["build", "-o", bin, "./cmd/runtime"], { cwd: repo, stdio: "inherit" });
@@ -560,13 +596,10 @@ try {
 
   // ---- the script run to rest (--until-rest): flow events, the falls and both viewers at rest
   if (untilRest) {
-    const script = (JSON.parse(readFileSync(join(repo, SCRIPT), "utf8")) as unknown[]).map((c) => parse("ActionCommand", c));
-    const observer = new ObserverClient(`http://127.0.0.1:${runtimePort}`);
+    const watch = new ScriptWatch(runtimePort);
+    const { script, completed } = watch;
     const exportedLakeFalls = (await fallsInBlocks(runtimePort)).filter((k) => k.endsWith(",wb_river_03") && k.split(",")[1] === "27");
-    const completed = new Set<string>();
     const edits: { seq: number; tick: number; cause: string }[] = [];
-    let lastSeq = 0;
-    let stopped: string | undefined;
     let lastFlowAt = 0;
     let doneAt = 0;
     let flows = 0;
@@ -584,8 +617,7 @@ try {
     let refilledDone = false;
     const started = Date.now();
     await until("the island to come to rest", REST_MILLIS, async () => {
-      for (const e of await observer.backfill(WORLD, lastSeq)) {
-        lastSeq = e.seq;
+      await watch.poll((e) => {
         const p = e.payload;
         if (p.type === "blocks_changed") {
           edits.push({ seq: e.seq, tick: e.tick, cause: p.cause });
@@ -602,10 +634,7 @@ try {
             }
           }
         }
-        if (p.type !== "action_status_changed") continue;
-        if (p.status === "completed") completed.add(p.commandId);
-        else if (p.status === "failed" || p.status === "rejected" || p.status === "cancelled") stopped ??= `${p.commandId} (${p.kind}) ${p.status}: ${p.reasonCode}`;
-      }
+      });
       if (drained !== undefined && !drainedDone) {
         drainedDone = true;
         await reached(a!.page, drained.seq);
@@ -627,13 +656,14 @@ try {
         refilledDone = true;
         drawn.refilled = { ...refilled, viewers: await sampleDrawn(`refilled to ${refilled.levelMm} mm`, viewers, refilled.seq) };
       }
-      if (stopped !== undefined) return true;
+      if (watch.stopped !== undefined) return true;
       // Quiet counts from the later of the last flow event and the script's end: the walk between
       // the pond and the lake is a long quiet spell that is not rest.
-      if (doneAt === 0 && script.every((c) => completed.has(c.commandId))) doneAt = Date.now();
+      if (doneAt === 0 && watch.done) doneAt = Date.now();
       return doneAt > 0 && flows > 0 && Date.now() - Math.max(lastFlowAt, doneAt) >= QUIET_MILLIS ? true : undefined;
     }).catch((e: unknown) => fail(`rest: ${String(e)} (${completed.size} of ${script.length} completed, ${flows} flow events)`));
-    if (stopped !== undefined) fail(`script stopped: ${stopped}`);
+    if (watch.stopped !== undefined) fail(`script stopped: ${watch.stopped}`);
+    const { lastSeq } = watch;
     if (drained === undefined) fail(`no flow event showed wb_lake at ${DRAINED_MM} mm or less (lowest ${lowest})`);
     if (refilled === undefined) fail(`no flow event showed wb_lake above ${DRAINED_MM} mm after the drain`);
     report.script = { file: SCRIPT, commands: script.length, completed: completed.size, events: lastSeq, flows, blocksChanged: edits.length, firstEdits: edits.slice(0, 8), lastEdit: edits.at(-1), lakeLowestMm: lowest, waitedMillis: Date.now() - started };
@@ -684,25 +714,19 @@ try {
 
   if (!untilRest) {
     // ---- the script's edits, applied live by both viewers
-    const script = (JSON.parse(readFileSync(join(repo, SCRIPT), "utf8")) as unknown[]).map((c) => parse("ActionCommand", c));
-    const observer = new ObserverClient(`http://127.0.0.1:${runtimePort}`);
-    const completed = new Set<string>();
+    const watch = new ScriptWatch(runtimePort);
+    const { script, completed } = watch;
     const edits: { seq: number; tick: number; wallUnixMillis: number; cause: string }[] = [];
-    let lastSeq = 0;
     const scriptStarted = Date.now();
-    let stopped: string | undefined;
     await until("the script to complete", SCRIPT_MILLIS, async () => {
-      for (const e of await observer.backfill(WORLD, lastSeq)) {
-        lastSeq = e.seq;
+      await watch.poll((e) => {
         const p = e.payload;
         if (p.type === "blocks_changed") edits.push({ seq: e.seq, tick: e.tick, wallUnixMillis: e.wallUnixMillis, cause: p.cause });
-        if (p.type !== "action_status_changed") continue;
-        if (p.status === "completed") completed.add(p.commandId);
-        else if (p.status === "failed" || p.status === "rejected" || p.status === "cancelled") stopped ??= `${p.commandId} (${p.kind}) ${p.status}: ${p.reasonCode}`;
-      }
-      return stopped !== undefined || script.every((c) => completed.has(c.commandId)) ? true : undefined;
+      });
+      return watch.stopped !== undefined || watch.done ? true : undefined;
     }).catch((e: unknown) => fail(`script: ${String(e)} (${completed.size} of ${script.length} completed)`));
-    if (stopped !== undefined) fail(`script stopped: ${stopped}`);
+    if (watch.stopped !== undefined) fail(`script stopped: ${watch.stopped}`);
+    const { lastSeq } = watch;
     const firstEdit = edits[0];
     report.script = { commands: script.length, completed: completed.size, events: lastSeq, edits, waitedMillis: Date.now() - scriptStarted };
     console.log(`script: ${completed.size} of ${script.length} commands completed; ${edits.length} blocks_changed, first seq ${firstEdit?.seq} (tick ${firstEdit?.tick}), last event ${lastSeq}`);
