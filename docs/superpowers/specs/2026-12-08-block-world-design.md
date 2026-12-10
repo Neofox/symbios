@@ -25,6 +25,21 @@ These decisions override the rest of this document where they conflict.
 
 Plan 4's decisions D1–D3 amend the Non-goals line about choppable trees. The forest's trees, and every other static prop of the export, are **clearable scenery with persistent IDs, not entities**. Each prop has a `scn_NNNNNN` ID, numbered in export order and never changed or reused. A manifest table of scenery kinds says which props can be cleared (destructive, for logs, stone or reeds) or gathered (non-destructive, for apples, reeds, stone, clay or ore). Trees stay non-block objects with identity; later species may adopt them by ID. The resource oak stays an entity, and resource-entity `gather` stays out of plan 4.
 
+## Amendment, 2026-12-10 (plan 5)
+
+Plan 5's [Decisions](../plans/2026-12-10-block-world-5-water.md#decisions-ruled-2026-12-10), with their interpretations and the controller's rulings, amend this design. ADR 0012's "Liquid simulation (plan 5)" section records the result.
+
+- **§6 Water.**
+  - **Spill law** (W3). A body with lips spills only the volume above its spill level, the bottom of its lowest lip's layer plus 375 mm, at most 625 L per lip cell per step. This replaces "at a bounded rate". At rest every pool passes on exactly what it receives, so the export emits nothing.
+  - **Upstream order** (W3). The spill pass runs in descending start-of-step level, then ascending ID, so the spring's water reaches the sea within one step. This replaces "bodies are processed in ascending ID" for that pass; the other passes keep ascending ID and volume-index order.
+  - **Cadence** (W9). Water steps every 5 ticks (2 Hz) and moves 5 ticks' worth of litres, not "on each tick".
+  - **Liquids as data** (L1–L3). A fluid material's `liquid` entry gives its minimum depth, spill head, lip rate, step and whether it wets. Water is one such liquid, and the simulation core holds no water constant.
+  - **Inputs** (R1). The world exposes explicit liquid inputs (litres per step over an area) for a later weather system; plan 5 only exposes and tests them.
+  - **The volume edge** (I13, as amended by Task 6's ruling). The edge is a wall for every liquid: a finite body joins the sea only by face contact with sea cells. This replaces "everything outside the volume counts as sea".
+- **§8 Perception.** The `Observation` lists the water bodies within vision (18 m), at most 8, nearest first, then by ID. Each entry gives `bodyId`, `kind`, `levelMm`, `flowing` (a spring, or a body with at least one fall), `nearest` (its nearest surface cell), `distanceMeters` and `cellsInRange` (O1). The prompt's water line (O2) was dropped by Jérôme on 2026-12-10, because the mind waits until the world is finished.
+- **§10 Renderer and assets.** The recorded stream is `breach-the-lake`, not `breach-the-pond` (I20). The pond sits at the sea's 375 mm with no lower ground within 30 m, so its breach lowers it (to 370 mm, G3) but can never open a waterfall. The lake's breach opens one (G2). The stream records the dig, the new fall and two level drops; the run to rest is covered by the live two-viewer check and `TestBreachScriptCompletes` (I25). Waterfalls are cube particle emitters, and wet ground is drawn at 0.75 of its colour (V3, V4); both are defaults for Jérôme's look gate.
+- **The gate** (G). Breaching the pond lowers it; breaching the lake opens a waterfall and lowers the lake, as plan 5 records. On the island that lowering is transient: the lake drained its y27 layer to a lowest 5486 mm (releasing 321,597 L), then the spring refilled it to 5875 mm, with the dug cell left as its own small body `wb_f000002` and the lake holding 750,188 L with 9 falls. Jérôme ruled to keep the island as it is (G2 option A).
+
 ## Why
 
 Creatures will evolve on the island, discover things, and build and destroy. They need to reshape the world itself, not only place prefab objects on a fixed landscape. Jérôme's words: the creature "should be able to fully update the world (build stuff destroy stuff etc)", and houses "should be based on the voxel stuff (building blocks)".
@@ -212,6 +227,7 @@ The study uses a coarse hydrology simulation with a flat surface, not a particle
   - The **sea** is an infinite body at a fixed level of **0.375 m**. Today's 0.25 m does not sit inside a block's top; 0.375 m gives the identical coastline (ground at 0 m is under water, ground at 0.5 m dry), and only the drawn surface rises 1/8 m.
   - The **spring** that feeds the river is an infinite source with a fixed inflow.
   - Everything outside the volume counts as sea.
+    *Amended 2026-12-10 (plan 5, I13):* no; the volume edge is a wall for every liquid, and a finite body joins the sea only by face contact.
 - **Flow, on each tick, with bounded work:**
   - If a body's region touches air at or below its level, water moves into those cells at a bounded rate. These are the study's pressure channels.
   - Volume is conserved, so the body's level drops.
@@ -368,6 +384,7 @@ Blocks are never entities and never get entity IDs. 1A and 1C settle the exact s
 
 **Fixtures without a backend**
 - Recorded block downloads and streams drive the viewer: `dig-a-hole`, `build-a-wall`, `breach-the-pond` (flow, a new waterfall, a level drop), plus a drift case with a wrong fingerprint.
+  *Amended 2026-12-10 (plan 5, I20):* the flow stream is `breach-the-lake`; the pond's breach cannot open a waterfall.
 - The heightfield mesher and the viewer's `terrain/island.json` fetch are removed once the block path is live.
 
 ### 11. Starting world and saving
