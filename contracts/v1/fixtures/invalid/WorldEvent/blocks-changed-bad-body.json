@@ -1,0 +1,70 @@
+{
+  "description": "a change's body must be a WaterBodyId",
+  "expectPath": "/payload/changes/0/body",
+  "data": {
+    "seq": 10,
+    "worldId": "wld_island",
+    "tick": 125,
+    "simMillis": 12500,
+    "wallUnixMillis": 1796637600000,
+    "subjectIds": [],
+    "payload": {
+      "type": "blocks_changed",
+      "cause": "flow",
+      "changes": [
+        {
+          "b": {
+            "x": 273,
+            "y": 18,
+            "z": 237
+          },
+          "from": "air",
+          "to": "water",
+          "wet": false,
+          "body": "wb_F 1"
+        },
+        {
+          "b": {
+            "x": 274,
+            "y": 18,
+            "z": 237
+          },
+          "from": "dirt",
+          "to": "dirt",
+          "wet": true
+        }
+      ],
+      "chunks": [
+        {
+          "c": 1489,
+          "fingerprint": "942514f82e93a256"
+        }
+      ],
+      "scenery": [],
+      "water": {
+        "bodies": [
+          {
+            "id": "wb_f000001",
+            "kind": "pool",
+            "anchor": {
+              "x": 273,
+              "y": 18,
+              "z": 237
+            },
+            "levelMm": 1000,
+            "volumeLiters": 250,
+            "falls": [],
+            "pending": [
+              {
+                "x": 273,
+                "y": 18,
+                "z": 240
+              }
+            ]
+          }
+        ],
+        "removed": []
+      }
+    }
+  }
+}

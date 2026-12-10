@@ -73,7 +73,6 @@
         "world_paused",
         "internal_error",
         "not_diggable",
-        "holds_back_water",
         "would_unsupport",
         "not_placeable",
         "cell_not_empty",

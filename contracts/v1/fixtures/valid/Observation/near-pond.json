@@ -55,6 +55,7 @@
     "nearest": []
   },
   "scenery": [],
+  "water": [],
   "visibleEntities": [
     {
       "entityId": "ent_000010",

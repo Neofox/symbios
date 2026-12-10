@@ -102,7 +102,6 @@ const (
 	ActionReasonCodeWorldPaused           ActionReasonCode = "world_paused"
 	ActionReasonCodeInternalError         ActionReasonCode = "internal_error"
 	ActionReasonCodeNotDiggable           ActionReasonCode = "not_diggable"
-	ActionReasonCodeHoldsBackWater        ActionReasonCode = "holds_back_water"
 	ActionReasonCodeWouldUnsupport        ActionReasonCode = "would_unsupport"
 	ActionReasonCodeNotPlaceable          ActionReasonCode = "not_placeable"
 	ActionReasonCodeCellNotEmpty          ActionReasonCode = "cell_not_empty"
@@ -114,12 +113,12 @@ const (
 )
 
 // ActionReasonCodeValues lists every ActionReasonCode in schema order.
-var ActionReasonCodeValues = []ActionReasonCode{ActionReasonCodeInvalidParams, ActionReasonCodeUnknownCreature, ActionReasonCodeUnknownTarget, ActionReasonCodeTargetOutOfRange, ActionReasonCodePreconditionFailed, ActionReasonCodeNotPermitted, ActionReasonCodeExpired, ActionReasonCodeStaleObservation, ActionReasonCodeBusy, ActionReasonCodeInsufficientResources, ActionReasonCodeInventoryFull, ActionReasonCodePlacementBlocked, ActionReasonCodeOutOfBounds, ActionReasonCodePathNotFound, ActionReasonCodeInterrupted, ActionReasonCodeSuperseded, ActionReasonCodeCancelledByIssuer, ActionReasonCodeTimeout, ActionReasonCodeWorldPaused, ActionReasonCodeInternalError, ActionReasonCodeNotDiggable, ActionReasonCodeHoldsBackWater, ActionReasonCodeWouldUnsupport, ActionReasonCodeNotPlaceable, ActionReasonCodeCellNotEmpty, ActionReasonCodeNoSupport, ActionReasonCodeNotClearable, ActionReasonCodeAlreadyCleared, ActionReasonCodeNotGatherable, ActionReasonCodeDepleted}
+var ActionReasonCodeValues = []ActionReasonCode{ActionReasonCodeInvalidParams, ActionReasonCodeUnknownCreature, ActionReasonCodeUnknownTarget, ActionReasonCodeTargetOutOfRange, ActionReasonCodePreconditionFailed, ActionReasonCodeNotPermitted, ActionReasonCodeExpired, ActionReasonCodeStaleObservation, ActionReasonCodeBusy, ActionReasonCodeInsufficientResources, ActionReasonCodeInventoryFull, ActionReasonCodePlacementBlocked, ActionReasonCodeOutOfBounds, ActionReasonCodePathNotFound, ActionReasonCodeInterrupted, ActionReasonCodeSuperseded, ActionReasonCodeCancelledByIssuer, ActionReasonCodeTimeout, ActionReasonCodeWorldPaused, ActionReasonCodeInternalError, ActionReasonCodeNotDiggable, ActionReasonCodeWouldUnsupport, ActionReasonCodeNotPlaceable, ActionReasonCodeCellNotEmpty, ActionReasonCodeNoSupport, ActionReasonCodeNotClearable, ActionReasonCodeAlreadyCleared, ActionReasonCodeNotGatherable, ActionReasonCodeDepleted}
 
 // Valid reports whether v is a declared ActionReasonCode.
 func (v ActionReasonCode) Valid() bool {
 	switch v {
-	case ActionReasonCodeInvalidParams, ActionReasonCodeUnknownCreature, ActionReasonCodeUnknownTarget, ActionReasonCodeTargetOutOfRange, ActionReasonCodePreconditionFailed, ActionReasonCodeNotPermitted, ActionReasonCodeExpired, ActionReasonCodeStaleObservation, ActionReasonCodeBusy, ActionReasonCodeInsufficientResources, ActionReasonCodeInventoryFull, ActionReasonCodePlacementBlocked, ActionReasonCodeOutOfBounds, ActionReasonCodePathNotFound, ActionReasonCodeInterrupted, ActionReasonCodeSuperseded, ActionReasonCodeCancelledByIssuer, ActionReasonCodeTimeout, ActionReasonCodeWorldPaused, ActionReasonCodeInternalError, ActionReasonCodeNotDiggable, ActionReasonCodeHoldsBackWater, ActionReasonCodeWouldUnsupport, ActionReasonCodeNotPlaceable, ActionReasonCodeCellNotEmpty, ActionReasonCodeNoSupport, ActionReasonCodeNotClearable, ActionReasonCodeAlreadyCleared, ActionReasonCodeNotGatherable, ActionReasonCodeDepleted:
+	case ActionReasonCodeInvalidParams, ActionReasonCodeUnknownCreature, ActionReasonCodeUnknownTarget, ActionReasonCodeTargetOutOfRange, ActionReasonCodePreconditionFailed, ActionReasonCodeNotPermitted, ActionReasonCodeExpired, ActionReasonCodeStaleObservation, ActionReasonCodeBusy, ActionReasonCodeInsufficientResources, ActionReasonCodeInventoryFull, ActionReasonCodePlacementBlocked, ActionReasonCodeOutOfBounds, ActionReasonCodePathNotFound, ActionReasonCodeInterrupted, ActionReasonCodeSuperseded, ActionReasonCodeCancelledByIssuer, ActionReasonCodeTimeout, ActionReasonCodeWorldPaused, ActionReasonCodeInternalError, ActionReasonCodeNotDiggable, ActionReasonCodeWouldUnsupport, ActionReasonCodeNotPlaceable, ActionReasonCodeCellNotEmpty, ActionReasonCodeNoSupport, ActionReasonCodeNotClearable, ActionReasonCodeAlreadyCleared, ActionReasonCodeNotGatherable, ActionReasonCodeDepleted:
 		return true
 	}
 	return false

@@ -71,12 +71,6 @@ func (s *State) neighbourIs(c Cell, categories ...contracts.BlockCategory) bool 
 	return false
 }
 
-// holdsBackWater reports whether a face neighbour of p is a fluid cell.
-// Plan 4 has no flow, so digging there is refused (A3).
-func (s *State) holdsBackWater(p contracts.BlockPos) bool {
-	return s.neighbourIs(cellOf(p), contracts.BlockCategoryFluid)
-}
-
 // wouldUnsupport reports whether the cell above p is a creature's feet cell,
 // inside another entity's box, or inside the box of uncleared scenery that
 // stands on the ground.
@@ -181,8 +175,6 @@ func (s *State) checkDig(actor *contracts.Entity, cmd contracts.ActionCommand) (
 		return c, m, contracts.ActionReasonCodeTargetOutOfRange
 	case !m.Diggable:
 		return c, m, contracts.ActionReasonCodeNotDiggable
-	case s.holdsBackWater(p):
-		return c, m, contracts.ActionReasonCodeHoldsBackWater
 	case s.wouldUnsupport(p):
 		return c, m, contracts.ActionReasonCodeWouldUnsupport
 	}

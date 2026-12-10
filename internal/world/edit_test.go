@@ -271,7 +271,6 @@ var digRefusals = []editRefusal{
 	{"air", nil, digAction(9, 3, 7), contracts.ActionReasonCodeNotDiggable},
 	{"water", nil, digAction(8, 2, 10), contracts.ActionReasonCodeNotDiggable},
 	{"bedrock", nil, digAction(8, 0, 8), contracts.ActionReasonCodeNotDiggable},
-	{"beside_water", nil, digAction(9, 2, 10), contracts.ActionReasonCodeHoldsBackWater},
 	{"under_creature", nil, digAction(8, 2, 8), contracts.ActionReasonCodeWouldUnsupport},
 	{"under_entity", nil, digAction(6, 2, 5), contracts.ActionReasonCodeWouldUnsupport},
 	{"under_scenery", nil, digAction(10, 2, 8), contracts.ActionReasonCodeWouldUnsupport},

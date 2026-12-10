@@ -15,7 +15,9 @@ type Observation struct {
 	Self      SelfState      `json:"self"`
 	Blocks    ObservedBlocks `json:"blocks"`
 	// Scenery props in sight, nearest first.
-	Scenery          []ObservedScenery `json:"scenery"`
+	Scenery []ObservedScenery `json:"scenery"`
+	// Water bodies within sight, nearest first, then by id.
+	Water            []ObservedWater   `json:"water"`
 	VisibleEntities  []ObservedEntity  `json:"visibleEntities"`
 	KnownPlaces      []KnownPlace      `json:"knownPlaces"`
 	RecentEvents     []EventRef        `json:"recentEvents"`
@@ -119,6 +121,23 @@ type NearestMaterial struct {
 
 // SchemaName returns the contract name used for validation.
 func (NearestMaterial) SchemaName() string { return "NearestMaterial" }
+
+// ObservedWater: A water body in sight. flowing is true for a spring or a body
+// with at least one fall; nearest is the nearest surface water cell,
+// distanceMeters its distance, cellsInRange the body's surface cells within
+// sight.
+type ObservedWater struct {
+	BodyID         WaterBodyID   `json:"bodyId"`
+	Kind           WaterBodyKind `json:"kind"`
+	LevelMm        int64         `json:"levelMm"`
+	Flowing        bool          `json:"flowing"`
+	Nearest        BlockPos      `json:"nearest"`
+	DistanceMeters float64       `json:"distanceMeters"`
+	CellsInRange   int64         `json:"cellsInRange"`
+}
+
+// SchemaName returns the contract name used for validation.
+func (ObservedWater) SchemaName() string { return "ObservedWater" }
 
 // ObservedScenery: A scenery prop in sight. clearable and gatherable say
 // whether clear and gather apply to it now.

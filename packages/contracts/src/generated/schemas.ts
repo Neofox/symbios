@@ -678,7 +678,6 @@ export const schemaDocuments: Readonly<Record<string, object>> = {
           "world_paused",
           "internal_error",
           "not_diggable",
-          "holds_back_water",
           "would_unsupport",
           "not_placeable",
           "cell_not_empty",
@@ -1188,7 +1187,7 @@ export const schemaDocuments: Readonly<Record<string, object>> = {
           },
           "anchor": {
             "$ref": "common.schema.json#/$defs/BlockPos",
-            "description": "The body's water cell with the smallest volume cell index x + sizeX*(z + sizeZ*y). Its region is the 6-connected component of water cells that contains it."
+            "description": "A water cell of the body's region. Writers place it at the region's smallest cell when the body forms; it moves only when that cell leaves the body (ADR 0012)."
           },
           "levelMm": {
             "type": "integer",
@@ -1199,7 +1198,8 @@ export const schemaDocuments: Readonly<Record<string, object>> = {
           "volumeLiters": {
             "type": "integer",
             "minimum": 0,
-            "maximum": 1099511627776
+            "maximum": 1099511627776,
+            "description": "Authoritative, in litres: one block holds 125 L. A pool's levelMm derives from it and the region's layers (ADR 0012)."
           },
           "inflowLitersPerTick": {
             "type": "integer",
@@ -1212,6 +1212,15 @@ export const schemaDocuments: Readonly<Record<string, object>> = {
             "items": {
               "$ref": "#/$defs/WaterFall"
             }
+          },
+          "pending": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 64,
+            "items": {
+              "$ref": "common.schema.json#/$defs/BlockPos"
+            },
+            "description": "Seeds of a split that is still being resolved: cells of the body's liquid that may no longer be connected to anchor. The region is the component of the anchor and of every seed flooded together. Ascending by volume cell index and unique; absent when empty."
           }
         }
       },
@@ -4148,6 +4157,7 @@ export const schemaDocuments: Readonly<Record<string, object>> = {
       "self",
       "blocks",
       "scenery",
+      "water",
       "visibleEntities",
       "knownPlaces",
       "recentEvents",
@@ -4180,6 +4190,14 @@ export const schemaDocuments: Readonly<Record<string, object>> = {
         "maxItems": 16,
         "items": {
           "$ref": "#/$defs/ObservedScenery"
+        }
+      },
+      "water": {
+        "description": "Water bodies within sight, nearest first, then by id.",
+        "type": "array",
+        "maxItems": 8,
+        "items": {
+          "$ref": "#/$defs/ObservedWater"
         }
       },
       "visibleEntities": {
@@ -4443,6 +4461,50 @@ export const schemaDocuments: Readonly<Record<string, object>> = {
           },
           "b": {
             "$ref": "common.schema.json#/$defs/BlockPos"
+          }
+        }
+      },
+      "ObservedWater": {
+        "title": "ObservedWater",
+        "description": "A water body in sight. flowing is true for a spring or a body with at least one fall; nearest is the nearest surface water cell, distanceMeters its distance, cellsInRange the body's surface cells within sight.",
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "bodyId",
+          "kind",
+          "levelMm",
+          "flowing",
+          "nearest",
+          "distanceMeters",
+          "cellsInRange"
+        ],
+        "properties": {
+          "bodyId": {
+            "$ref": "block-world.schema.json#/$defs/WaterBodyId"
+          },
+          "kind": {
+            "$ref": "block-world.schema.json#/$defs/WaterBodyKind"
+          },
+          "levelMm": {
+            "type": "integer",
+            "minimum": -8000,
+            "maximum": 32000
+          },
+          "flowing": {
+            "type": "boolean"
+          },
+          "nearest": {
+            "$ref": "common.schema.json#/$defs/BlockPos"
+          },
+          "distanceMeters": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 4096
+          },
+          "cellsInRange": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 5329
           }
         }
       },
@@ -5311,6 +5373,10 @@ export const schemaDocuments: Readonly<Record<string, object>> = {
           },
           "wet": {
             "type": "boolean"
+          },
+          "body": {
+            "$ref": "block-world.schema.json#/$defs/WaterBodyId",
+            "description": "The body whose water the cell holds after the change. Present exactly when the change makes the cell water."
           }
         }
       },
@@ -5606,7 +5672,50 @@ export const schemaDocuments: Readonly<Record<string, object>> = {
           },
           "wettable": {
             "type": "boolean",
-            "description": "Whether this material becomes wet when 6-adjacent to water. Only ground and building materials may be."
+            "description": "Whether this material becomes wet when 6-adjacent to a liquid whose wets is true. Only ground and building materials may be."
+          },
+          "liquid": {
+            "$ref": "#/$defs/LiquidRules",
+            "description": "Required exactly when category is fluid (ADR 0012)."
+          }
+        }
+      },
+      "LiquidRules": {
+        "title": "LiquidRules",
+        "description": "How a fluid material flows. A level may spread into a cell only if that cell's layer keeps at least minDepthMm; a body spills only the volume above its lowest lip's layer bottom plus spillHeadMm, at most lipLitersPerTick * stepTicks per lip cell per step; the liquid steps every stepTicks ticks; wets says whether wettable neighbours become wet.",
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "minDepthMm",
+          "spillHeadMm",
+          "lipLitersPerTick",
+          "stepTicks",
+          "wets"
+        ],
+        "properties": {
+          "minDepthMm": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 1000
+          },
+          "spillHeadMm": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 1000,
+            "description": "At least minDepthMm and at most one block edge in millimetres (validators)."
+          },
+          "lipLitersPerTick": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100000
+          },
+          "stepTicks": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100
+          },
+          "wets": {
+            "type": "boolean"
           }
         }
       },

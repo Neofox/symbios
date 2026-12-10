@@ -5,7 +5,7 @@
   "description": "What one creature can perceive at one tick: its body, nearby visible entities, places it knows, recent relevant events, local environment and currently feasible actions. Never a global entity dump.",
   "type": "object",
   "additionalProperties": false,
-  "required": ["worldId", "creatureId", "tick", "simMillis", "self", "blocks", "scenery", "visibleEntities", "knownPlaces", "recentEvents", "environment", "availableActions"],
+  "required": ["worldId", "creatureId", "tick", "simMillis", "self", "blocks", "scenery", "water", "visibleEntities", "knownPlaces", "recentEvents", "environment", "availableActions"],
   "properties": {
     "worldId": { "$ref": "common.schema.json#/$defs/WorldId" },
     "creatureId": { "$ref": "common.schema.json#/$defs/EntityId" },
@@ -21,6 +21,12 @@
       "type": "array",
       "maxItems": 16,
       "items": { "$ref": "#/$defs/ObservedScenery" }
+    },
+    "water": {
+      "description": "Water bodies within sight, nearest first, then by id.",
+      "type": "array",
+      "maxItems": 8,
+      "items": { "$ref": "#/$defs/ObservedWater" }
     },
     "visibleEntities": {
       "type": "array",
@@ -166,6 +172,22 @@
       "properties": {
         "material": { "$ref": "world-manifest.schema.json#/$defs/BlockMaterialSlug" },
         "b": { "$ref": "common.schema.json#/$defs/BlockPos" }
+      }
+    },
+    "ObservedWater": {
+      "title": "ObservedWater",
+      "description": "A water body in sight. flowing is true for a spring or a body with at least one fall; nearest is the nearest surface water cell, distanceMeters its distance, cellsInRange the body's surface cells within sight.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["bodyId", "kind", "levelMm", "flowing", "nearest", "distanceMeters", "cellsInRange"],
+      "properties": {
+        "bodyId": { "$ref": "block-world.schema.json#/$defs/WaterBodyId" },
+        "kind": { "$ref": "block-world.schema.json#/$defs/WaterBodyKind" },
+        "levelMm": { "type": "integer", "minimum": -8000, "maximum": 32000 },
+        "flowing": { "type": "boolean" },
+        "nearest": { "$ref": "common.schema.json#/$defs/BlockPos" },
+        "distanceMeters": { "type": "number", "minimum": 0, "maximum": 4096 },
+        "cellsInRange": { "type": "integer", "minimum": 1, "maximum": 5329 }
       }
     },
     "ObservedScenery": {

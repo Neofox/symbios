@@ -223,8 +223,8 @@ export const ActionStatusValues = ["requested", "accepted", "running", "complete
 export type ActionPhase = "approach" | "perform" | "finish";
 export const ActionPhaseValues = ["approach", "perform", "finish"] as const satisfies readonly ActionPhase[];
 
-export type ActionReasonCode = "invalid_params" | "unknown_creature" | "unknown_target" | "target_out_of_range" | "precondition_failed" | "not_permitted" | "expired" | "stale_observation" | "busy" | "insufficient_resources" | "inventory_full" | "placement_blocked" | "out_of_bounds" | "path_not_found" | "interrupted" | "superseded" | "cancelled_by_issuer" | "timeout" | "world_paused" | "internal_error" | "not_diggable" | "holds_back_water" | "would_unsupport" | "not_placeable" | "cell_not_empty" | "no_support" | "not_clearable" | "already_cleared" | "not_gatherable" | "depleted";
-export const ActionReasonCodeValues = ["invalid_params", "unknown_creature", "unknown_target", "target_out_of_range", "precondition_failed", "not_permitted", "expired", "stale_observation", "busy", "insufficient_resources", "inventory_full", "placement_blocked", "out_of_bounds", "path_not_found", "interrupted", "superseded", "cancelled_by_issuer", "timeout", "world_paused", "internal_error", "not_diggable", "holds_back_water", "would_unsupport", "not_placeable", "cell_not_empty", "no_support", "not_clearable", "already_cleared", "not_gatherable", "depleted"] as const satisfies readonly ActionReasonCode[];
+export type ActionReasonCode = "invalid_params" | "unknown_creature" | "unknown_target" | "target_out_of_range" | "precondition_failed" | "not_permitted" | "expired" | "stale_observation" | "busy" | "insufficient_resources" | "inventory_full" | "placement_blocked" | "out_of_bounds" | "path_not_found" | "interrupted" | "superseded" | "cancelled_by_issuer" | "timeout" | "world_paused" | "internal_error" | "not_diggable" | "would_unsupport" | "not_placeable" | "cell_not_empty" | "no_support" | "not_clearable" | "already_cleared" | "not_gatherable" | "depleted";
+export const ActionReasonCodeValues = ["invalid_params", "unknown_creature", "unknown_target", "target_out_of_range", "precondition_failed", "not_permitted", "expired", "stale_observation", "busy", "insufficient_resources", "inventory_full", "placement_blocked", "out_of_bounds", "path_not_found", "interrupted", "superseded", "cancelled_by_issuer", "timeout", "world_paused", "internal_error", "not_diggable", "would_unsupport", "not_placeable", "cell_not_empty", "no_support", "not_clearable", "already_cleared", "not_gatherable", "depleted"] as const satisfies readonly ActionReasonCode[];
 
 // ---- api-error.schema.json ----
 
@@ -400,15 +400,25 @@ export interface WaterBody {
   id: WaterBodyId;
   kind: WaterBodyKind;
   /**
-   * The body's water cell with the smallest volume cell index x + sizeX*(z + sizeZ*y). Its
-   * region is the 6-connected component of water cells that contains it.
+   * A water cell of the body's region. Writers place it at the region's smallest cell when the
+   * body forms; it moves only when that cell leaves the body (ADR 0012).
    */
   anchor: BlockPos;
   /** World y of the surface in millimetres. */
   levelMm: number;
+  /**
+   * Authoritative, in litres: one block holds 125 L. A pool's levelMm derives from it and the
+   * region's layers (ADR 0012).
+   */
   volumeLiters?: number;
   inflowLitersPerTick?: number;
   falls: WaterFall[];
+  /**
+   * Seeds of a split that is still being resolved: cells of the body's liquid that may no
+   * longer be connected to anchor. The region is the component of the anchor and of every seed
+   * flooded together. Ascending by volume cell index and unique; absent when empty.
+   */
+  pending?: BlockPos[];
 }
 
 /**
@@ -1402,6 +1412,8 @@ export interface Observation {
   blocks: ObservedBlocks;
   /** Scenery props in sight, nearest first. */
   scenery: ObservedScenery[];
+  /** Water bodies within sight, nearest first, then by id. */
+  water: ObservedWater[];
   visibleEntities: ObservedEntity[];
   knownPlaces: KnownPlace[];
   recentEvents: EventRef[];
@@ -1481,6 +1493,21 @@ export interface ObservedBlock {
 export interface NearestMaterial {
   material: BlockMaterialSlug;
   b: BlockPos;
+}
+
+/**
+ * A water body in sight. flowing is true for a spring or a body with at least one fall;
+ * nearest is the nearest surface water cell, distanceMeters its distance, cellsInRange the
+ * body's surface cells within sight.
+ */
+export interface ObservedWater {
+  bodyId: WaterBodyId;
+  kind: WaterBodyKind;
+  levelMm: number;
+  flowing: boolean;
+  nearest: BlockPos;
+  distanceMeters: number;
+  cellsInRange: number;
 }
 
 /**
@@ -1750,6 +1777,11 @@ export interface BlockCellChange {
   from: BlockMaterialSlug;
   to: BlockMaterialSlug;
   wet: boolean;
+  /**
+   * The body whose water the cell holds after the change. Present exactly when the change
+   * makes the cell water.
+   */
+  body?: WaterBodyId;
 }
 
 /**
@@ -1859,10 +1891,27 @@ export interface BlockMaterial {
   yields?: Slug;
   placeable: boolean;
   /**
-   * Whether this material becomes wet when 6-adjacent to water. Only ground and building
-   * materials may be.
+   * Whether this material becomes wet when 6-adjacent to a liquid whose wets is true. Only
+   * ground and building materials may be.
    */
   wettable: boolean;
+  /** Required exactly when category is fluid (ADR 0012). */
+  liquid?: LiquidRules;
+}
+
+/**
+ * How a fluid material flows. A level may spread into a cell only if that cell's layer keeps
+ * at least minDepthMm; a body spills only the volume above its lowest lip's layer bottom
+ * plus spillHeadMm, at most lipLitersPerTick * stepTicks per lip cell per step; the liquid
+ * steps every stepTicks ticks; wets says whether wettable neighbours become wet.
+ */
+export interface LiquidRules {
+  minDepthMm: number;
+  /** At least minDepthMm and at most one block edge in millimetres (validators). */
+  spillHeadMm: number;
+  lipLitersPerTick: number;
+  stepTicks: number;
+  wets: boolean;
 }
 
 export type BlockCategory = "air" | "ground" | "building" | "fluid" | "bedrock";

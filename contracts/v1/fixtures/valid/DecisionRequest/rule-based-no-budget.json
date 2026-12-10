@@ -1,6 +1,6 @@
 {
   "requestId": "req_01jf8z6tzz0a1b2c3d4e5f6g7j",
-  "protocolVersion": "2.1.0",
+  "protocolVersion": "3.0.0",
   "worldId": "wld_island",
   "creatureId": "ent_000001",
   "mode": "deliberation",
@@ -64,6 +64,7 @@
       "nearest": []
     },
     "scenery": [],
+    "water": [],
     "visibleEntities": [
       {
         "entityId": "ent_000010",

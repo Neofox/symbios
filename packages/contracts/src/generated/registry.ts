@@ -3,7 +3,7 @@
 
 import type * as T from "./types.ts";
 
-export const CURRENT_PROTOCOL_VERSION = "2.1.0";
+export const CURRENT_PROTOCOL_VERSION = "3.0.0";
 export const SCHEMA_BASE_URI = "https://symbios.invalid/contracts/v1/";
 
 /** Absolute schema location of every contract. */
@@ -185,6 +185,7 @@ export const schemaLocations = {
   ObservedBlocks: "https://symbios.invalid/contracts/v1/observation.schema.json#/$defs/ObservedBlocks",
   ObservedBlock: "https://symbios.invalid/contracts/v1/observation.schema.json#/$defs/ObservedBlock",
   NearestMaterial: "https://symbios.invalid/contracts/v1/observation.schema.json#/$defs/NearestMaterial",
+  ObservedWater: "https://symbios.invalid/contracts/v1/observation.schema.json#/$defs/ObservedWater",
   ObservedScenery: "https://symbios.invalid/contracts/v1/observation.schema.json#/$defs/ObservedScenery",
   SensorReading: "https://symbios.invalid/contracts/v1/sensor-reading.schema.json",
   SensorMetric: "https://symbios.invalid/contracts/v1/sensor-reading.schema.json#/$defs/SensorMetric",
@@ -229,6 +230,7 @@ export const schemaLocations = {
   BlockExtent: "https://symbios.invalid/contracts/v1/world-manifest.schema.json#/$defs/BlockExtent",
   BlockMaterialSlug: "https://symbios.invalid/contracts/v1/world-manifest.schema.json#/$defs/BlockMaterialSlug",
   BlockMaterial: "https://symbios.invalid/contracts/v1/world-manifest.schema.json#/$defs/BlockMaterial",
+  LiquidRules: "https://symbios.invalid/contracts/v1/world-manifest.schema.json#/$defs/LiquidRules",
   BlockCategory: "https://symbios.invalid/contracts/v1/world-manifest.schema.json#/$defs/BlockCategory",
   ClockRules: "https://symbios.invalid/contracts/v1/world-manifest.schema.json#/$defs/ClockRules",
   PlacementBounds: "https://symbios.invalid/contracts/v1/world-manifest.schema.json#/$defs/PlacementBounds",
@@ -425,6 +427,7 @@ export interface ContractTypes {
   ObservedBlocks: T.ObservedBlocks;
   ObservedBlock: T.ObservedBlock;
   NearestMaterial: T.NearestMaterial;
+  ObservedWater: T.ObservedWater;
   ObservedScenery: T.ObservedScenery;
   SensorReading: T.SensorReading;
   SensorMetric: T.SensorMetric;
@@ -469,6 +472,7 @@ export interface ContractTypes {
   BlockExtent: T.BlockExtent;
   BlockMaterialSlug: T.BlockMaterialSlug;
   BlockMaterial: T.BlockMaterial;
+  LiquidRules: T.LiquidRules;
   BlockCategory: T.BlockCategory;
   ClockRules: T.ClockRules;
   PlacementBounds: T.PlacementBounds;

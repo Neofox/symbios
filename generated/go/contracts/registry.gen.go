@@ -4,7 +4,7 @@
 package contracts
 
 // CurrentProtocolVersion is the contract set version (contracts/v1/VERSION).
-const CurrentProtocolVersion ProtocolVersion = "2.1.0"
+const CurrentProtocolVersion ProtocolVersion = "3.0.0"
 
 // SchemaBaseURI is the $id prefix of the v1 wire protocol.
 const SchemaBaseURI = "https://symbios.invalid/contracts/v1/"
@@ -221,6 +221,7 @@ var schemaLocations = map[string]string{
 	"ObservedBlocks":                "https://symbios.invalid/contracts/v1/observation.schema.json#/$defs/ObservedBlocks",
 	"ObservedBlock":                 "https://symbios.invalid/contracts/v1/observation.schema.json#/$defs/ObservedBlock",
 	"NearestMaterial":               "https://symbios.invalid/contracts/v1/observation.schema.json#/$defs/NearestMaterial",
+	"ObservedWater":                 "https://symbios.invalid/contracts/v1/observation.schema.json#/$defs/ObservedWater",
 	"ObservedScenery":               "https://symbios.invalid/contracts/v1/observation.schema.json#/$defs/ObservedScenery",
 	"SensorReading":                 "https://symbios.invalid/contracts/v1/sensor-reading.schema.json",
 	"SensorMetric":                  "https://symbios.invalid/contracts/v1/sensor-reading.schema.json#/$defs/SensorMetric",
@@ -265,6 +266,7 @@ var schemaLocations = map[string]string{
 	"BlockExtent":                   "https://symbios.invalid/contracts/v1/world-manifest.schema.json#/$defs/BlockExtent",
 	"BlockMaterialSlug":             "https://symbios.invalid/contracts/v1/world-manifest.schema.json#/$defs/BlockMaterialSlug",
 	"BlockMaterial":                 "https://symbios.invalid/contracts/v1/world-manifest.schema.json#/$defs/BlockMaterial",
+	"LiquidRules":                   "https://symbios.invalid/contracts/v1/world-manifest.schema.json#/$defs/LiquidRules",
 	"BlockCategory":                 "https://symbios.invalid/contracts/v1/world-manifest.schema.json#/$defs/BlockCategory",
 	"ClockRules":                    "https://symbios.invalid/contracts/v1/world-manifest.schema.json#/$defs/ClockRules",
 	"PlacementBounds":               "https://symbios.invalid/contracts/v1/world-manifest.schema.json#/$defs/PlacementBounds",
@@ -388,6 +390,7 @@ var factories = map[string]func() Contract{
 	"ObservedBlocks":                func() Contract { return new(ObservedBlocks) },
 	"ObservedBlock":                 func() Contract { return new(ObservedBlock) },
 	"NearestMaterial":               func() Contract { return new(NearestMaterial) },
+	"ObservedWater":                 func() Contract { return new(ObservedWater) },
 	"ObservedScenery":               func() Contract { return new(ObservedScenery) },
 	"SensorReading":                 func() Contract { return new(SensorReading) },
 	"StreamMessage":                 func() Contract { return new(StreamMessage) },
@@ -421,6 +424,7 @@ var factories = map[string]func() Contract{
 	"BlockVolumeSpec":               func() Contract { return new(BlockVolumeSpec) },
 	"BlockExtent":                   func() Contract { return new(BlockExtent) },
 	"BlockMaterial":                 func() Contract { return new(BlockMaterial) },
+	"LiquidRules":                   func() Contract { return new(LiquidRules) },
 	"ClockRules":                    func() Contract { return new(ClockRules) },
 	"PlacementBounds":               func() Contract { return new(PlacementBounds) },
 	"PerceptionRules":               func() Contract { return new(PerceptionRules) },

@@ -94,15 +94,22 @@ func (v WaterBodyKind) Valid() bool {
 type WaterBody struct {
 	ID   WaterBodyID   `json:"id"`
 	Kind WaterBodyKind `json:"kind"`
-	// Anchor: The body's water cell with the smallest volume cell index x +
-	// sizeX*(z + sizeZ*y). Its region is the 6-connected component of water cells
-	// that contains it.
+	// Anchor: A water cell of the body's region. Writers place it at the region's
+	// smallest cell when the body forms; it moves only when that cell leaves the
+	// body (ADR 0012).
 	Anchor BlockPos `json:"anchor"`
 	// LevelMm: World y of the surface in millimetres.
-	LevelMm             int64       `json:"levelMm"`
+	LevelMm int64 `json:"levelMm"`
+	// VolumeLiters: Authoritative, in litres: one block holds 125 L. A pool's
+	// levelMm derives from it and the region's layers (ADR 0012).
 	VolumeLiters        *int64      `json:"volumeLiters,omitzero"`
 	InflowLitersPerTick *int64      `json:"inflowLitersPerTick,omitzero"`
 	Falls               []WaterFall `json:"falls"`
+	// Pending: Seeds of a split that is still being resolved: cells of the body's
+	// liquid that may no longer be connected to anchor. The region is the
+	// component of the anchor and of every seed flooded together. Ascending by
+	// volume cell index and unique; absent when empty.
+	Pending []BlockPos `json:"pending,omitzero"`
 }
 
 // SchemaName returns the contract name used for validation.

@@ -504,6 +504,9 @@ type BlockCellChange struct {
 	From BlockMaterialSlug `json:"from"`
 	To   BlockMaterialSlug `json:"to"`
 	Wet  bool              `json:"wet"`
+	// Body: The body whose water the cell holds after the change. Present exactly
+	// when the change makes the cell water.
+	Body *WaterBodyID `json:"body,omitzero"`
 }
 
 // SchemaName returns the contract name used for validation.

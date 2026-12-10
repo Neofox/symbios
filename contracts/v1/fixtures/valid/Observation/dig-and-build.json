@@ -706,6 +706,7 @@
       "gatherable": false
     }
   ],
+  "water": [],
   "visibleEntities": [
     {
       "entityId": "ent_000010",

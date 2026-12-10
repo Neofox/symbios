@@ -227,7 +227,8 @@
         "b": { "$ref": "common.schema.json#/$defs/BlockPos" },
         "from": { "$ref": "world-manifest.schema.json#/$defs/BlockMaterialSlug" },
         "to": { "$ref": "world-manifest.schema.json#/$defs/BlockMaterialSlug" },
-        "wet": { "type": "boolean" }
+        "wet": { "type": "boolean" },
+        "body": { "$ref": "block-world.schema.json#/$defs/WaterBodyId", "description": "The body whose water the cell holds after the change. Present exactly when the change makes the cell water." }
       }
     },
     "BlockChunkStamp": {

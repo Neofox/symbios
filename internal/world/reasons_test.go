@@ -110,7 +110,6 @@ var reasonScenarios = map[contracts.ActionReasonCode]reasonScenario{
 		return s.SubmitActionWhilePaused(workCommand(s, "cmd_reason001", digAction(9, 2, 7)), &StepOutput{})
 	}},
 	contracts.ActionReasonCodeNotDiggable:    editScenario("dig", digRefusals, "air"),
-	contracts.ActionReasonCodeHoldsBackWater: editScenario("dig", digRefusals, "beside_water"),
 	contracts.ActionReasonCodeWouldUnsupport: editScenario("dig", digRefusals, "under_creature"),
 	contracts.ActionReasonCodeNotPlaceable:   editScenario("build_block", buildRefusals, "ore"),
 	contracts.ActionReasonCodeCellNotEmpty:   editScenario("build_block", buildRefusals, "stone"),

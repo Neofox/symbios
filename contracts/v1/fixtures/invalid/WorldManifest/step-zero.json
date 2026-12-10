@@ -2,7 +2,7 @@
   "description": "stepMillis must be at least 10 ms",
   "expectPath": "/clock/stepMillis",
   "data": {
-    "protocolVersion": "2.1.0",
+    "protocolVersion": "3.0.0",
     "worldId": "wld_island",
     "name": "Genesis Island",
     "seed": 20261207,
@@ -65,7 +65,14 @@
           "category": "fluid",
           "diggable": false,
           "placeable": false,
-          "wettable": false
+          "wettable": false,
+          "liquid": {
+            "minDepthMm": 125,
+            "spillHeadMm": 375,
+            "lipLitersPerTick": 125,
+            "stepTicks": 5,
+            "wets": true
+          }
         },
         {
           "slug": "grass",

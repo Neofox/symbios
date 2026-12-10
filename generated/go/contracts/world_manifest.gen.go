@@ -79,13 +79,33 @@ type BlockMaterial struct {
 	DigMillis *DurationMillis   `json:"digMillis,omitzero"`
 	Yields    *Slug             `json:"yields,omitzero"`
 	Placeable bool              `json:"placeable"`
-	// Wettable: Whether this material becomes wet when 6-adjacent to water. Only
-	// ground and building materials may be.
+	// Wettable: Whether this material becomes wet when 6-adjacent to a liquid
+	// whose wets is true. Only ground and building materials may be.
 	Wettable bool `json:"wettable"`
+	// Liquid: Required exactly when category is fluid (ADR 0012).
+	Liquid *LiquidRules `json:"liquid,omitzero"`
 }
 
 // SchemaName returns the contract name used for validation.
 func (BlockMaterial) SchemaName() string { return "BlockMaterial" }
+
+// LiquidRules: How a fluid material flows. A level may spread into a cell only
+// if that cell's layer keeps at least minDepthMm; a body spills only the
+// volume above its lowest lip's layer bottom plus spillHeadMm, at most
+// lipLitersPerTick * stepTicks per lip cell per step; the liquid steps every
+// stepTicks ticks; wets says whether wettable neighbours become wet.
+type LiquidRules struct {
+	MinDepthMm int64 `json:"minDepthMm"`
+	// SpillHeadMm: At least minDepthMm and at most one block edge in millimetres
+	// (validators).
+	SpillHeadMm      int64 `json:"spillHeadMm"`
+	LipLitersPerTick int64 `json:"lipLitersPerTick"`
+	StepTicks        int64 `json:"stepTicks"`
+	Wets             bool  `json:"wets"`
+}
+
+// SchemaName returns the contract name used for validation.
+func (LiquidRules) SchemaName() string { return "LiquidRules" }
 
 type BlockCategory string
 
