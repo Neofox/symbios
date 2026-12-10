@@ -17,6 +17,14 @@ func writeCell(s *State, c Cell, m uint16) []contracts.BlockCellChange {
 	return s.applyCells([]cellWrite{{C: c, M: m}})
 }
 
+// writeOrphan writes liquid m at c in no body, which only the navigation
+// tests need, on worlds with no bodies. applyCells refuses such a write
+// (I19), so it writes the volume and refreshes the pages applyCells would.
+func writeOrphan(s *State, c Cell, m uint16) {
+	s.volume.Set(c.X, c.Y, c.Z, m)
+	s.refreshPages(pagesOfWrites(s, []Cell{c}))
+}
+
 // requireIndexMatchesABuild compares the state's liquid index, lips excluded
 // (I15, M8), with a fresh build from its volume.
 func requireIndexMatchesABuild(t testing.TB, s *State, after string) {

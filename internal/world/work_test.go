@@ -182,6 +182,10 @@ func craftAction(recipe contracts.Slug) contracts.ActionParams {
 
 func stepWork(s *State) StepOutput { return s.Step([]System{ActionSystem{}}) }
 
+// stepLiquids is one tick of the production order, [LiquidSystem, ActionSystem]
+// (plan 5, W9): a dig is answered at the next water step.
+func stepLiquids(s *State) StepOutput { return s.Step([]System{LiquidSystem{}, ActionSystem{}}) }
+
 // wireDraft checks a draft against the WorldEvent contract, as the runtime
 // does when it commits it.
 func wireDraft(t testing.TB, s *State, d EventDraft) {

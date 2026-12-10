@@ -10,7 +10,7 @@ import (
 )
 
 // The liquid index (plan 5, W14) is derived from the volume and its body
-// list and never saved, except each body's lips (M8, Task 5). It maps each
+// list and never saved, except each body's lips (M8, checkpoint v7). It maps each
 // liquid cell to its body's slot, and keeps per body its cells per layer, its
 // chunks and its lips, and per chunk column the top liquid cell of each
 // column (I18) with per-body counts of those top columns (I35). It is liquid
@@ -27,7 +27,12 @@ import (
 type bodySlot uint16
 
 // ColumnArea is a rectangle of block columns, bounds included (R1, I34).
-type ColumnArea struct{ X0, Z0, X1, Z1 int }
+type ColumnArea struct {
+	X0 int `json:"x0"`
+	Z0 int `json:"z0"`
+	X1 int `json:"x1"`
+	Z1 int `json:"z1"`
+}
 
 // liquidGen identifies the writer of an index's private parts. It is not
 // empty, so two generations never share an address.
@@ -582,11 +587,3 @@ func (x *liquidIndex) removeBody(b bodySlot) {
 	x.bodies[b-1] = nil
 	x.byID = slices.DeleteFunc(slices.Clone(x.byID), func(e idSlot) bool { return e.id == id })
 }
-
-// liquidState is the State's liquid simulation: the derived index, and, from
-// Task 5, the saved fields.
-type liquidState struct {
-	index *liquidIndex
-}
-
-func (l *liquidState) clone() *liquidState { return &liquidState{index: l.index.clone()} }

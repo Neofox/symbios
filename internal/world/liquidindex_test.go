@@ -564,9 +564,9 @@ func sameLips(a, b *liquidIndex) bool {
 	return true
 }
 
-// TestRestoreRebuildsTheLiquidIndex: a format 6 restore shares the bundle's
-// index while the volume is the start's, rebuilds it from the restored volume
-// otherwise, and derives the same lips either way.
+// TestRestoreRebuildsTheLiquidIndex: a restore shares the bundle's index
+// while the volume is the start's, rebuilds it from the restored volume
+// otherwise, and restores the same lips either way.
 func TestRestoreRebuildsTheLiquidIndex(t *testing.T) {
 	s := islandState(t)
 	lake := Cell{348, 25, 154}

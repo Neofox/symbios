@@ -33,6 +33,17 @@ type System interface {
 	Step(s *State, out *StepOutput)
 }
 
+// Scheduled is the optional extension of a System that works on its own
+// cadence and knows where its next step works (plan 5, W9, I38). Its Step
+// still runs every tick and returns at once off the cadence.
+type Scheduled interface {
+	System
+	// Cadence is the tick multiple the system steps on; 0 means never.
+	Cadence(s *State) int
+	// Dirty lists, ascending, the chunks the next step reads first.
+	Dirty(s *State) []int
+}
+
 // IsBioTick reports whether the current tick is on the biology/ecology cadence.
 func (s *State) IsBioTick() bool {
 	every := s.Clock.BioStepMillis / s.StepMillis
@@ -65,12 +76,17 @@ type checkpoint struct {
 	NextEntity uint64               `json:"nextEntity"`
 	Entities   []contracts.Entity   `json:"entities"`
 	Commands   []CommandRecordState `json:"commands"`
+	Liquids    []savedLiquid        `json:"liquids"`
+	Inputs     []LiquidInput        `json:"inputs"`
+	NextBody   uint64               `json:"nextBody"`
 }
 
-// Format 6 replaced format 5's walk cursors with one action cursor per
-// pending command, of any kind. Its optional scenery member is the overlay;
-// a checkpoint without one has cleared and gathered nothing.
-const checkpointVersion = 6
+// Format 7 adds the liquids (plan 5, W15, I30): per liquid, ascending by
+// material ID, its dirty cells, waiting cells, scans, each body's lips (M8)
+// and its ledger; beside them the liquid inputs (R1) and the next wb_f
+// number. Format 6, from which it keeps one action cursor per pending
+// command and the optional scenery overlay, is refused: no migration.
+const checkpointVersion = 7
 
 type checkpointBlocks struct {
 	Revision *contracts.EventCursor `json:"revision"`
@@ -90,6 +106,7 @@ func (s *State) MarshalCheckpoint() ([]byte, error) {
 		Blocks:  checkpointBlocks{Revision: &s.blocksRevision, Chunks: s.volume.Diff(s.bundle.start), Water: s.volume.Water()},
 		WorldID: s.WorldID, Seed: s.Seed, Tick: s.Tick, Clock: s.Clock,
 		RNG: rng, NextEntity: s.nextEntity, Entities: s.Entities(), Commands: s.Commands.Records(),
+		Liquids: s.savedLiquids(), Inputs: s.liquids.inputs, NextBody: s.liquids.nextBody,
 	}
 	return json.Marshal(c, json.Deterministic(true))
 }
@@ -108,7 +125,7 @@ var blockRecordDecoders = json.WithUnmarshalers(json.JoinUnmarshalers(
 	json.UnmarshalFunc(decodeCheckpointContract[contracts.WaterBody]),
 ))
 
-// RestoreCheckpoint restores format 6 against the exact installed bundle.
+// RestoreCheckpoint restores format 7 against the exact installed bundle.
 func RestoreCheckpoint(b []byte, bundle *Bundle) (*State, error) {
 	// Read the version alone first, so an older format is named rather than
 	// failing on a member this format no longer has.
@@ -162,13 +179,13 @@ func RestoreCheckpoint(b []byte, bundle *Bundle) (*State, error) {
 	}
 	// The liquid index is the bundle's while the volume is the start's, cells
 	// and bodies, and is rebuilt from the restored volume otherwise.
-	liquids, frontier := bundle.liquidStart, bundle.liquidFrontier
+	liquids := bundle.liquidStart
 	if len(c.Blocks.Chunks) > 0 || volume.Fingerprint() != bundle.start.Fingerprint() {
-		if liquids, frontier, err = floodLiquids(volume, bundle.liquidSpecs); err != nil {
+		if liquids, err = buildLiquidIndex(volume, bundle.liquidSpecs); err != nil {
 			return nil, err
 		}
 	}
-	s.liquids = &liquidState{index: liquids.clone()}
+	s.liquids = newLiquidState(bundle, liquids.clone())
 	if err := s.Rand.UnmarshalBinary(c.RNG); err != nil {
 		return nil, err
 	}
@@ -177,9 +194,11 @@ func RestoreCheckpoint(b []byte, bundle *Bundle) (*State, error) {
 			return nil, err
 		}
 	}
-	// Format 6 saves no lips: derive them, as NewState does. Task 5's format 7
-	// takes them from the checkpoint (M8).
-	s.deriveLips(frontier)
+	// The lips are the checkpoint's, not derived: the classifier depends on
+	// where creatures stand (M8).
+	if err := s.restoreLiquids(c.Liquids, c.Inputs, c.NextBody); err != nil {
+		return nil, err
+	}
 	s.Commands.restore(c.Commands)
 	if err := s.restoreActions(c.Actions); err != nil {
 		return nil, err

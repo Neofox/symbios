@@ -193,8 +193,9 @@ func (s *State) spillLevel(b bodySlot) (int64, bool) {
 
 // deriveLips sets every body's lips from cells, ascending volume indices
 // holding every candidate frontier cell: each cell the classifier finds a lip
-// joins its claimant's lips. NewState derives the start lips this way; from
-// Task 5 a restore takes them from the checkpoint (M8).
+// joins its claimant's lips. NewState derives the start lips this way; a
+// restore takes them from the checkpoint instead (M8), because a creature
+// standing in a frontier cell changes the answer.
 func (s *State) deriveLips(cells []int32) {
 	x := s.liquids.index
 	lips := make([][]int32, len(x.bodies))

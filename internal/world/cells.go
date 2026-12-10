@@ -9,13 +9,12 @@ import (
 
 // Cell writes (plan 5, W8, W10). applyCells is the single path for every cell
 // write of the world: dig and build, and the liquid system's flow. One batch
-// keeps the volume, the liquid index, the navigation index and contact
-// wetness exact. The body list's levels and volumes are the liquid step's
-// (Task 5), written through setWater.
+// keeps the volume, the liquid index, the navigation index, contact wetness
+// and every liquid's dirty set exact. The body list's levels and volumes are
+// the liquid step's, written through setWater.
 
 // cellWrite is one write of a batch: cell C becomes material M. Body names the
-// body of a liquid write; a liquid write with Body 0 leaves the cell in no
-// body (an orphan the validators refuse, which only navigation tests write).
+// body of a liquid write, which must name one (I19).
 type cellWrite struct {
 	C    Cell
 	M    uint16
@@ -34,7 +33,12 @@ type cellWrite struct {
 //     of the page slice;
 //   - recomputes the wet bit of each written cell and its 6 neighbours:
 //     wettable and touching a liquid that wets. A neighbour whose bit flips
-//     is a wet-only change (from == to), so blocksChanged stamps its chunk.
+//     is a wet-only change (from == to), so blocksChanged stamps its chunk;
+//   - adds each written cell and its in-volume face-neighbours to every
+//     liquid's dirty set, for edits and flow alike (the dirty-cell rule).
+//
+// A liquid write that names no body, or a body of another liquid, panics:
+// it would leave a cell in no region, or in the wrong one.
 //
 // Each touched chunk's fingerprint is recomputed once, lazily, when
 // blocksChanged stamps it.
@@ -57,16 +61,19 @@ func (s *State) applyCells(writes []cellWrite) []contracts.BlockCellChange {
 		if !v.Inside(c.X, c.Y, c.Z) {
 			continue
 		}
-		from := v.At(c.X, c.Y, c.Z)
-		if !v.Set(c.X, c.Y, c.Z, w.M) {
-			continue
-		}
 		body := bodySlot(0)
 		if _, liquid := s.bundle.specOf(w.M); liquid {
-			if w.Body != 0 && x.liquidOf(w.Body) != w.M {
+			if w.Body == 0 {
+				panic(fmt.Sprintf("world: a write of liquid %d at %v names no body", w.M, c))
+			}
+			if x.liquidOf(w.Body) != w.M {
 				panic(fmt.Sprintf("world: a write of material %d at %v names body %s of material %d", w.M, c, x.idOf(w.Body), x.liquidOf(w.Body)))
 			}
 			body = w.Body
+		}
+		from := v.At(c.X, c.Y, c.Z)
+		if !v.Set(c.X, c.Y, c.Z, w.M) {
+			continue
 		}
 		x.setSlot(c, body)
 		done = append(done, applied{c, from, w.M, body})
@@ -80,6 +87,16 @@ func (s *State) applyCells(writes []cellWrite) []contracts.BlockCellChange {
 		return []contracts.BlockCellChange{}
 	}
 	s.refreshPages(pages)
+	dirty := make([]int32, 0, 7*len(done))
+	for _, a := range done {
+		dirty = append(dirty, x.index(a.c))
+		for _, f := range faces {
+			if n := (Cell{a.c.X + f.X, a.c.Y + f.Y, a.c.Z + f.Z}); v.Inside(n.X, n.Y, n.Z) {
+				dirty = append(dirty, x.index(n))
+			}
+		}
+	}
+	s.liquids.markDirty(dirty)
 
 	// Contact wetness reads the batch's final cells, so each cell's bit is
 	// the same whatever the order it is recomputed in, and a cell seen twice
@@ -173,4 +190,5 @@ func (s *State) setWater(bodies []contracts.WaterBody) {
 		x.setBody(b, w.Kind, w.LevelMm, liters)
 	}
 	s.volume.SetWater(bodies)
+	s.waterWrites++
 }

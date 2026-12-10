@@ -31,7 +31,8 @@ type State struct {
 	scenery        []sceneryState // the scenery overlay, sorted by ID; copy-on-write
 	indexUpdates   int
 	volume         *blocks.Volume
-	liquids        *liquidState // the liquid index, derived from the volume; copy-on-write
+	liquids        *liquidState // the liquid index, derived from the volume and shared copy-on-write, and the liquids' saved state
+	waterWrites    int          // body list writes, which tests count: a steady state makes none
 	blocksRevision contracts.EventCursor
 	entities       map[contracts.EntityID]*contracts.Entity
 	order          []contracts.EntityID // ascending; the only iteration order
@@ -58,7 +59,7 @@ func NewState(bundle *Bundle, initial []contracts.Entity) (*State, error) {
 		Clock:      m.Clock,
 		Rand:       NewRand(uint64(m.Seed)),
 		bundle:     bundle, volume: bundle.start.Clone(), index: bundle.startIndex, static: bundle.static,
-		liquids:  &liquidState{index: bundle.liquidStart.clone()},
+		liquids:  newLiquidState(bundle, bundle.liquidStart.clone()),
 		entities: map[contracts.EntityID]*contracts.Entity{},
 		Commands: NewCommandBook(DefaultCommandRetentionTicks),
 	}
@@ -155,6 +156,9 @@ type hashDoc struct {
 	NextEntity uint64               `json:"nextEntity"`
 	Entities   []contracts.Entity   `json:"entities"`
 	Commands   []CommandRecordState `json:"commands"`
+	Liquids    []savedLiquid        `json:"liquids"`
+	Inputs     []LiquidInput        `json:"inputs"`
+	NextBody   uint64               `json:"nextBody"`
 }
 
 // Hash returns a stable digest of the complete state. Equal hashes after the
@@ -164,7 +168,8 @@ func (s *State) Hash() (string, error) {
 	if err != nil {
 		return "", err
 	}
-	doc := hashDoc{Actions: s.actions, Scenery: s.scenery, WorldID: s.WorldID, Tick: s.Tick, RNG: rng, NextEntity: s.nextEntity, Entities: s.Entities(), Commands: s.Commands.Records()}
+	doc := hashDoc{Actions: s.actions, Scenery: s.scenery, WorldID: s.WorldID, Tick: s.Tick, RNG: rng, NextEntity: s.nextEntity, Entities: s.Entities(), Commands: s.Commands.Records(),
+		Liquids: s.savedLiquids(), Inputs: s.liquids.inputs, NextBody: s.liquids.nextBody}
 	doc.Bundle = s.bundle.ID()
 	doc.Blocks = blockHash{Fingerprint: s.BlocksFingerprint(), Revision: s.BlocksRevision()}
 	for i := 0; i < s.volume.ChunkCount(); i++ {
