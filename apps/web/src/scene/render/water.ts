@@ -19,7 +19,7 @@ import type { Ground } from "../blocks/ground.ts";
 import { REGION_CHUNKS } from "../blocks/mesher.ts";
 import { sameSurface } from "../blocks/store.ts";
 import type { BlockPublication } from "../blocks/sync.ts";
-import { covered, levelLayer } from "./action-contact.ts";
+import { covered, layerTopMm, levelLayer } from "./action-contact.ts";
 import type { LightingState } from "./daylight.ts";
 import { liquidLook, type LiquidLook } from "./liquid-looks.ts";
 import { sceneUniforms } from "./materials.ts";
@@ -100,10 +100,8 @@ function layoutOf(ground: Ground): Layout {
  * the capped ones, below it, keep their cells' tops.
  */
 function surfaceKey(ground: Ground, levelMm: number): number {
-  const v = ground.store.volume;
   const layer = levelLayer(ground, levelMm);
-  const top = Math.round(v.origin.y * 1000) + (layer + 1) * Math.round(v.blockMeters * 1000);
-  return 2 * layer + (levelMm === top ? 1 : 0);
+  return 2 * layer + (levelMm === layerTopMm(ground, layer) ? 1 : 0);
 }
 
 /** Render regions of the water, keyed `rx + regions.x * rz`, as in the terrain. */

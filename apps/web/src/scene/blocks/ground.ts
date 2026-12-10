@@ -24,6 +24,12 @@ export interface SolidHit {
 export interface GroundStats {
   /** True when only the bodies a publication touched were relabelled. */
   readonly incremental: boolean;
+  /**
+   * True when an incremental pass gave up (`#follow` could not place a cell, or ordinals ran out)
+   * and every body was labelled again (T10 M5). The scene records it as a `ground fallback`
+   * measure; 0 such Grounds over the full breach replay.
+   */
+  readonly fallback: boolean;
   /** Milliseconds spent labelling water bodies. */
   readonly labelMillis: number;
   /** Water cells labelled. */
@@ -39,6 +45,12 @@ export interface GroundStats {
    * merge, or cleared (plan 5, V1). Zero for a Ground that adopted verified labels.
    */
   readonly relabelledCells: number;
+  /**
+   * Cells the pass's floods and component searches entered, whether or not their label changed:
+   * the work behind `relabelledCells` (T10 M2). Equal to `labeledCells` for a full or partial
+   * relabel, zero for an adopted Ground.
+   */
+  readonly visitedCells: number;
 }
 
 const NO_COLUMN = -1;
@@ -114,17 +126,22 @@ export class Ground {
    * water body labelled once.
    */
   static fromStore(store: BlockStore, rules: BlockRules): Ground {
+    return Ground.#build(store, rules, false);
+  }
+
+  /** fromStore, with `stats.fallback` set as given. */
+  static #build(store: BlockStore, rules: BlockRules, fallback: boolean): Ground {
     const category = categories(store, rules);
     const verified = store.verifiedWaterLabels;
-    if (verified !== undefined) return Ground.#adopt(store, rules, category, verified);
+    if (verified !== undefined) return Ground.#adopt(store, rules, category, verified, fallback);
     const g = new Ground(
       store, rules, category,
       new Array<Int16Array | undefined>(store.chunkGrid.x * store.chunkGrid.z).fill(undefined),
       new Array<Uint16Array | undefined>(store.chunkCount).fill(undefined),
       new Map(), new Map(), [""],
-      { incremental: false, labelMillis: 0, labeledCells: 0, bodiesLabelled: 0, labeledChunks: 0, unlabeledWater: 0, relabelledCells: 0 },
+      { incremental: false, fallback, labelMillis: 0, labeledCells: 0, bodiesLabelled: 0, labeledChunks: 0, unlabeledWater: 0, relabelledCells: 0, visitedCells: 0 },
     );
-    return g.#relabel(store, undefined, undefined);
+    return g.#relabel(store, undefined, undefined, fallback);
   }
 
   /**
@@ -132,7 +149,7 @@ export class Ground {
    * ordinals a full relabel assigns. The label arrays are shared, never written: a later relabel
    * copies a chunk before writing it.
    */
-  static #adopt(store: BlockStore, rules: BlockRules, category: Uint8Array, labels: readonly (Uint16Array | undefined)[]): Ground {
+  static #adopt(store: BlockStore, rules: BlockRules, category: Uint8Array, labels: readonly (Uint16Array | undefined)[], fallback: boolean): Ground {
     const t0 = now();
     if (labels.length !== store.chunkCount) throw new Error(`water labels cover ${labels.length} chunks, the store has ${store.chunkCount}`);
     const ids = ["", ...store.water.map((b) => b.id)];
@@ -161,7 +178,7 @@ export class Ground {
       store, rules, category,
       new Array<Int16Array | undefined>(store.chunkGrid.x * store.chunkGrid.z).fill(undefined),
       labels.slice(), bodyChunks, ordinals, ids,
-      { incremental: false, labelMillis: now() - t0, labeledCells: cells, bodiesLabelled: 0, labeledChunks, unlabeledWater: 0, relabelledCells: 0 },
+      { incremental: false, fallback, labelMillis: now() - t0, labeledCells: cells, bodiesLabelled: 0, labeledChunks, unlabeledWater: 0, relabelledCells: 0, visitedCells: 0 },
     );
   }
 
@@ -171,7 +188,7 @@ export class Ground {
    *
    * - An edit that lists its cells and the bodies they were made liquid for is labelled per cell
    *   (`#follow`, plan 5, V1): no body is flooded unless it is new, and a cell that cannot be placed
-   *   that way labels everything again.
+   *   that way labels everything again (`stats.fallback`).
    * - Any other publication (a reload) invalidates the columns above changed chunks and floods the
    *   bodies that changed, or that are labelled in or beside a changed chunk.
    */
@@ -180,7 +197,7 @@ export class Ground {
       return Ground.fromStore(pub.store, this.#rules);
     }
     if (pub.kind === "edit" && pub.changedCells !== undefined && pub.cellBodies !== undefined) {
-      return this.#follow(pub.store, pub.changedCells, pub.cellBodies, pub.changedChunks) ?? Ground.fromStore(pub.store, this.#rules);
+      return this.#follow(pub.store, pub.changedCells, pub.cellBodies, pub.changedChunks) ?? Ground.#build(pub.store, this.#rules, true);
     }
     return this.#relabel(pub.store, pub.changedChunks, pub.changedBodies);
   }
@@ -328,7 +345,7 @@ export class Ground {
     if (this.#cat(pos.x, pos.y, pos.z) !== FLUID) return undefined;
     const labels = this.#labels[this.store.chunkIndex(pos.x >> 4, pos.y >> 4, pos.z >> 4)];
     if (labels === undefined) return undefined;
-    const ord = labels[(pos.x & 15) + CHUNK_SIZE * ((pos.z & 15) + CHUNK_SIZE * (pos.y & 15))]!;
+    const ord = labels[cellIn(pos.x, pos.y, pos.z)]!;
     return ord === 0 ? undefined : this.#bodies.get(this.#ids[ord]!);
   }
 
@@ -368,9 +385,7 @@ export class Ground {
 
   /** Category of an in-volume block. */
   #cat(x: number, y: number, z: number): number {
-    const c = this.store.chunk(this.store.chunkIndex(x >> 4, y >> 4, z >> 4));
-    const m = c.cells === undefined ? c.uniform! : c.cells[(x & 15) + CHUNK_SIZE * ((z & 15) + CHUNK_SIZE * (y & 15))]!;
-    return this.#category[m]!;
+    return this.#category[materialIn(this.store, x, y, z)]!;
   }
 
   /**
@@ -405,7 +420,7 @@ export class Ground {
   }
 
   /** Builds the Ground of `next` from this one's caches; `changed*` undefined means everything. */
-  #relabel(next: BlockStore, changedChunks: readonly number[] | undefined, changedBodies: readonly string[] | undefined): Ground {
+  #relabel(next: BlockStore, changedChunks: readonly number[] | undefined, changedBodies: readonly string[] | undefined, fallback = false): Ground {
     const t0 = now();
     const full = changedChunks === undefined || changedBodies === undefined;
     const g = next.chunkGrid;
@@ -476,7 +491,7 @@ export class Ground {
       if (ordinals.has(b.id)) continue;
       if (ids.length > MAX_ORDINAL) {
         if (full) throw new Error(`more than ${MAX_ORDINAL} water bodies`);
-        return Ground.fromStore(next, this.#rules);
+        return Ground.#build(next, this.#rules, true);
       }
       ordinals.set(b.id, ids.length);
       ids.push(b.id);
@@ -495,28 +510,16 @@ export class Ground {
       for (const c of touched) written.add(c);
     }
 
-    let labeledChunks = 0;
-    for (const l of labels) if (l !== undefined) labeledChunks++;
-    let unlabeled = 0;
-    if (!full) {
-      for (const c of changedChunks) {
-        const chunk = next.chunk(c);
-        if (chunk.cells === undefined && this.#category[chunk.uniform!] !== FLUID) continue;
-        const l = labels[c];
-        for (let i = 0; i < CHUNK_CELLS; i++) {
-          const m = chunk.cells === undefined ? chunk.uniform! : chunk.cells[i]!;
-          if (this.#category[m] === FLUID && (l === undefined || l[i] === 0)) unlabeled++;
-        }
-      }
-    }
     return new Ground(next, this.#rules, this.#category, columns, labels, bodyChunks, ordinals, ids, {
       incremental: !full,
+      fallback,
       labelMillis: now() - t0,
       labeledCells: cells,
       bodiesLabelled,
-      labeledChunks,
-      unlabeledWater: unlabeled,
+      labeledChunks: countLabelled(labels),
+      unlabeledWater: full ? 0 : unlabeledIn(next, this.#category, labels, changedChunks),
       relabelledCells: cells,
+      visitedCells: cells,
     }, full ? [] : [...written].sort((a, b) => a - b));
   }
 
@@ -541,204 +544,370 @@ export class Ground {
    */
   #follow(next: BlockStore, written: readonly BlockPos[], cellBodies: readonly CellBody[], changedChunks: readonly number[]): Ground | undefined {
     const t0 = now();
-    const prev = this.store;
-    const g = next.chunkGrid;
-    const sx = next.volume.size.x, sy = next.volume.size.y, sz = next.volume.size.z;
-    const category = this.#category;
-    const columns = this.#columns.slice();
-    const labels = this.#labels.slice();
-    const own = new Set<number>();
-    const ordinals = new Map(this.#ordinals);
-    const ids = this.#ids.slice();
-    const live = new Set(next.water.map((b) => b.id));
-    const removed = new Set<number>();
-    for (const [id, ord] of this.#ordinals) {
-      if (live.has(id)) continue;
-      removed.add(ord);
-      ordinals.delete(id);
-    }
-    const fresh: WaterBody[] = [];
-    for (const b of next.water) {
-      if (ordinals.has(b.id)) continue;
-      if (ids.length > MAX_ORDINAL) return undefined;
-      ordinals.set(b.id, ids.length);
-      ids.push(b.id);
-      fresh.push(b);
-    }
+    const f = new FollowEdit(this.store, next, this.#category, this.#labels, this.#ordinals, this.#ids, this.#columns);
+    if (!f.addFresh()) return undefined;
+    if (!f.writeCells(written, cellBodies)) return undefined;
+    f.floodFresh();
+    f.collectRemoved(this.#bodyChunks);
+    if (!f.placeOrphans()) return undefined;
+    if (!f.joinCutOffParts(written)) return undefined;
+    const bodyChunks = f.bodyChunks(this.#labels, this.#bodyChunks);
+    const labels = f.labels.labels;
+    return new Ground(next, this.#rules, this.#category, f.columns, labels, bodyChunks, f.ordinals, f.ids, {
+      incremental: true,
+      fallback: false,
+      labelMillis: now() - t0,
+      labeledCells: f.labels.changed.size,
+      bodiesLabelled: f.fresh.length,
+      labeledChunks: countLabelled(labels),
+      unlabeledWater: unlabeledIn(next, this.#category, labels, changedChunks),
+      relabelledCells: f.labels.changed.size,
+      visitedCells: f.visited,
+    }, [...f.labels.touched].sort((a, b) => a - b));
+  }
+}
 
-    const chunkOf = (x: number, y: number, z: number): number => next.chunkIndex(x >> 4, y >> 4, z >> 4);
-    const cellOf = (x: number, y: number, z: number): number => (x & 15) + CHUNK_SIZE * ((z & 15) + CHUNK_SIZE * (y & 15));
-    const materialOf = (store: BlockStore, x: number, y: number, z: number): number => {
-      const c = store.chunk(chunkOf(x, y, z));
-      return c.cells === undefined ? c.uniform! : c.cells[cellOf(x, y, z)]!;
-    };
-    const labelOf = (x: number, y: number, z: number): number => labels[chunkOf(x, y, z)]?.[cellOf(x, y, z)] ?? 0;
-    const changed = new Set<number>(); // volume indices whose label this pass wrote
-    const touched = new Set<number>(); // chunks whose labels this pass wrote
-    const setLabel = (x: number, y: number, z: number, ord: number): void => {
-      const chunk = chunkOf(x, y, z);
-      let l = labels[chunk];
-      if (l === undefined) {
-        if (ord === 0) return;
-        l = new Uint16Array(CHUNK_CELLS);
-        labels[chunk] = l;
-        own.add(chunk);
-      } else if (!own.has(chunk)) {
-        l = l.slice();
-        labels[chunk] = l;
-        own.add(chunk);
-      }
-      const i = cellOf(x, y, z);
-      if (l[i] === ord) return;
-      l[i] = ord;
-      touched.add(chunk);
-      changed.add(x + sx * (z + sz * y));
-    };
-    const at = (v: number): [number, number, number] => {
-      const x = v % sx, t = (v - x) / sx, z = t % sz;
-      return [x, (t - z) / sz, z];
-    };
-    /** Visits the six-connected cells of material `m` from `starts`, while `enter` accepts them. */
-    const component = (starts: readonly number[], m: number, enter: (v: number, x: number, y: number, z: number) => boolean): void => {
-      const seen = new Set<number>();
-      const queue: number[] = [];
-      for (const v of starts) {
-        if (seen.has(v)) continue;
-        seen.add(v);
-        const [x, y, z] = at(v);
-        if (materialOf(next, x, y, z) === m && enter(v, x, y, z)) queue.push(v);
-      }
-      for (let head = 0; head < queue.length; head++) {
-        const [x, y, z] = at(queue[head]!);
-        for (let k = 0; k < 6; k++) {
-          const qx = x + STEP_X[k]!, qy = y + STEP_Y[k]!, qz = z + STEP_Z[k]!;
-          if (qx < 0 || qy < 0 || qz < 0 || qx >= sx || qy >= sy || qz >= sz) continue;
-          const q = qx + sx * (qz + sz * qy);
-          if (seen.has(q)) continue;
-          seen.add(q);
-          if (materialOf(next, qx, qy, qz) === m && enter(q, qx, qy, qz)) queue.push(q);
-        }
-      }
-    };
+/** The chunk labels holding at least one labelled cell. */
+function countLabelled(labels: readonly (Uint16Array | undefined)[]): number {
+  let n = 0;
+  for (const l of labels) if (l !== undefined) n++;
+  return n;
+}
 
-    // Written cells. A cell written last as liquid takes the body its last liquid write named.
-    const named = new Map<number, string>();
-    for (const c of cellBodies) named.set(c.pos.x + sx * (c.pos.z + sz * c.pos.y), c.body);
-    const orphans: number[] = []; // liquid cells to place by the live body their component touches
+/** Fluid cells of `changed` chunks of `store` that no label claims: an authority inconsistency. */
+function unlabeledIn(store: BlockStore, category: Uint8Array, labels: readonly (Uint16Array | undefined)[], changed: readonly number[]): number {
+  let n = 0;
+  for (const c of changed) {
+    const chunk = store.chunk(c);
+    if (chunk.cells === undefined && category[chunk.uniform!] !== FLUID) continue;
+    const l = labels[c];
+    for (let i = 0; i < CHUNK_CELLS; i++) {
+      const m = chunk.cells === undefined ? chunk.uniform! : chunk.cells[i]!;
+      if (category[m] === FLUID && (l === undefined || l[i] === 0)) n++;
+    }
+  }
+  return n;
+}
+
+/** The index of block (x, y, z) within its chunk: x fastest, then z, then y. */
+const cellIn = (x: number, y: number, z: number): number => (x & 15) + CHUNK_SIZE * ((z & 15) + CHUNK_SIZE * (y & 15));
+
+/** The material of block (x, y, z), inside the volume of `store`. */
+function materialIn(store: BlockStore, x: number, y: number, z: number): number {
+  const c = store.chunk(store.chunkIndex(x >> 4, y >> 4, z >> 4));
+  return c.cells === undefined ? c.uniform! : c.cells[cellIn(x, y, z)]!;
+}
+
+/** Volume indices, x + sx·(z + sz·y), and chunk arithmetic over one volume. */
+class Grid {
+  readonly sx: number;
+  readonly sy: number;
+  readonly sz: number;
+  readonly #store: BlockStore;
+
+  constructor(store: BlockStore) {
+    this.#store = store;
+    this.sx = store.volume.size.x;
+    this.sy = store.volume.size.y;
+    this.sz = store.volume.size.z;
+  }
+
+  index(x: number, y: number, z: number): number {
+    return x + this.sx * (z + this.sz * y);
+  }
+
+  at(v: number): [number, number, number] {
+    const x = v % this.sx, t = (v - x) / this.sx, z = t % this.sz;
+    return [x, (t - z) / this.sz, z];
+  }
+
+  inside(x: number, y: number, z: number): boolean {
+    return x >= 0 && y >= 0 && z >= 0 && x < this.sx && y < this.sy && z < this.sz;
+  }
+
+  chunkOf(x: number, y: number, z: number): number {
+    return this.#store.chunkIndex(x >> 4, y >> 4, z >> 4);
+  }
+
+  /** The volume index of cell `i` of chunk `chunk`. */
+  inChunk(chunk: number, i: number): number {
+    const g = this.#store.chunkGrid;
+    const cx = (chunk % g.x) << 4, cz = (Math.floor(chunk / g.x) % g.z) << 4, cy = Math.floor(chunk / (g.x * g.z)) << 4;
+    return cx + (i & 15) + this.sx * (cz + ((i >> 4) & 15) + this.sz * (cy + (i >> 8)));
+  }
+}
+
+/**
+ * Copy-on-write writes to a new Ground's chunk labels: a chunk is copied (or allocated) before its
+ * first write. Records the chunks and the volume cells whose labels it changed.
+ */
+class LabelWriter {
+  readonly labels: (Uint16Array | undefined)[];
+  /** Chunks whose labels it wrote. */
+  readonly touched = new Set<number>();
+  /** Volume indices whose labels it wrote. */
+  readonly changed = new Set<number>();
+  readonly #own = new Set<number>();
+  readonly #grid: Grid;
+
+  constructor(labels: readonly (Uint16Array | undefined)[], grid: Grid) {
+    this.labels = labels.slice();
+    this.#grid = grid;
+  }
+
+  get(x: number, y: number, z: number): number {
+    return this.labels[this.#grid.chunkOf(x, y, z)]?.[cellIn(x, y, z)] ?? 0;
+  }
+
+  set(x: number, y: number, z: number, ord: number): void {
+    const chunk = this.#grid.chunkOf(x, y, z);
+    let l = this.labels[chunk];
+    if (l === undefined) {
+      if (ord === 0) return;
+      l = new Uint16Array(CHUNK_CELLS);
+      this.labels[chunk] = l;
+      this.#own.add(chunk);
+    } else if (!this.#own.has(chunk)) {
+      l = l.slice();
+      this.labels[chunk] = l;
+      this.#own.add(chunk);
+    }
+    const i = cellIn(x, y, z);
+    if (l[i] === ord) return;
+    l[i] = ord;
+    this.touched.add(chunk);
+    this.changed.add(this.#grid.index(x, y, z));
+  }
+}
+
+/**
+ * Visits the six-connected cells of material `m` in `store` from the volume indices `starts`, while
+ * `enter` accepts them. Returns the number of cells it entered.
+ */
+function component(store: BlockStore, grid: Grid, starts: readonly number[], m: number, enter: (v: number, x: number, y: number, z: number) => boolean): number {
+  const seen = new Set<number>();
+  const queue: number[] = [];
+  for (const v of starts) {
+    if (seen.has(v)) continue;
+    seen.add(v);
+    const [x, y, z] = grid.at(v);
+    if (materialIn(store, x, y, z) === m && enter(v, x, y, z)) queue.push(v);
+  }
+  for (let head = 0; head < queue.length; head++) {
+    const [x, y, z] = grid.at(queue[head]!);
+    for (let k = 0; k < 6; k++) {
+      const qx = x + STEP_X[k]!, qy = y + STEP_Y[k]!, qz = z + STEP_Z[k]!;
+      if (!grid.inside(qx, qy, qz)) continue;
+      const q = grid.index(qx, qy, qz);
+      if (seen.has(q)) continue;
+      seen.add(q);
+      if (materialIn(store, qx, qy, qz) === m && enter(q, qx, qy, qz)) queue.push(q);
+    }
+  }
+  return queue.length;
+}
+
+/** One run of `Ground.#follow`: its steps, in order, over the labels of a Ground it copies. */
+class FollowEdit {
+  readonly labels: LabelWriter;
+  readonly columns: (Int16Array | undefined)[];
+  readonly ordinals: Map<string, number>;
+  readonly ids: string[];
+  /** Bodies the edit added, in the store's order, each with a new ordinal. */
+  readonly fresh: WaterBody[] = [];
+  /** Cells the floods and searches entered. */
+  visited = 0;
+  readonly #prev: BlockStore;
+  readonly #next: BlockStore;
+  readonly #grid: Grid;
+  readonly #category: Uint8Array;
+  readonly #live: Set<string>;
+  /** Ordinals of the bodies the edit removed. */
+  readonly #removed = new Set<number>();
+  /** A cell made liquid, by volume index, to the body its last liquid write named. */
+  readonly #named = new Map<number, string>();
+  /** Liquid cells to place by the live body their component touches. */
+  readonly #orphans: number[] = [];
+  /** A live body's anchor or pending seed, by volume index, to its ordinal: built on first use. */
+  #sources: Map<number, number> | undefined;
+
+  constructor(
+    prev: BlockStore,
+    next: BlockStore,
+    category: Uint8Array,
+    labels: readonly (Uint16Array | undefined)[],
+    ordinals: ReadonlyMap<string, number>,
+    ids: readonly string[],
+    columns: readonly (Int16Array | undefined)[],
+  ) {
+    this.#prev = prev;
+    this.#next = next;
+    this.#grid = new Grid(next);
+    this.#category = category;
+    this.labels = new LabelWriter(labels, this.#grid);
+    this.columns = columns.slice();
+    this.ordinals = new Map(ordinals);
+    this.ids = ids.slice();
+    this.#live = new Set(next.water.map((b) => b.id));
+    for (const [id, ord] of ordinals) {
+      if (this.#live.has(id)) continue;
+      this.#removed.add(ord);
+      this.ordinals.delete(id);
+    }
+  }
+
+  /** Gives each body the edit added a new ordinal; false when ordinals run out. */
+  addFresh(): boolean {
+    for (const b of this.#next.water) {
+      if (this.ordinals.has(b.id)) continue;
+      if (this.ids.length > MAX_ORDINAL) return false;
+      this.ordinals.set(b.id, this.ids.length);
+      this.ids.push(b.id);
+      this.fresh.push(b);
+    }
+    return true;
+  }
+
+  /**
+   * Labels the written cells. A cell written last as liquid takes the body its last liquid write
+   * named, or becomes an orphan when that body is gone. False when a write makes a cell liquid
+   * without naming a body (I19).
+   */
+  writeCells(written: readonly BlockPos[], cellBodies: readonly CellBody[]): boolean {
+    const grid = this.#grid, category = this.#category, g = this.#next.chunkGrid;
+    for (const c of cellBodies) this.#named.set(grid.index(c.pos.x, c.pos.y, c.pos.z), c.body);
     for (const p of written) {
-      const was = category[materialOf(prev, p.x, p.y, p.z)]!;
-      const is = category[materialOf(next, p.x, p.y, p.z)]!;
-      if ((was === SOLID) !== (is === SOLID)) columns[chunkOf(p.x, p.y, p.z) % (g.x * g.z)] = undefined;
-      if (is !== FLUID) {
-        setLabel(p.x, p.y, p.z, 0);
+      const was = materialIn(this.#prev, p.x, p.y, p.z), is = materialIn(this.#next, p.x, p.y, p.z);
+      if ((category[was] === SOLID) !== (category[is] === SOLID)) this.columns[grid.chunkOf(p.x, p.y, p.z) % (g.x * g.z)] = undefined;
+      if (category[is] !== FLUID) {
+        this.labels.set(p.x, p.y, p.z, 0);
         continue;
       }
-      const v = p.x + sx * (p.z + sz * p.y);
-      const body = named.get(v);
+      const v = grid.index(p.x, p.y, p.z);
+      const body = this.#named.get(v);
       if (body === undefined) {
         // Only a write that keeps its cell's liquid (a wet-only change) may name no body (I19).
-        if (materialOf(prev, p.x, p.y, p.z) !== materialOf(next, p.x, p.y, p.z)) return undefined;
+        if (was !== is) return false;
         continue;
       }
-      const ord = live.has(body) ? ordinals.get(body)! : 0;
-      setLabel(p.x, p.y, p.z, ord);
-      if (ord === 0) orphans.push(v);
+      const ord = this.#live.has(body) ? this.ordinals.get(body)! : 0;
+      this.labels.set(p.x, p.y, p.z, ord);
+      if (ord === 0) this.#orphans.push(v);
     }
+    return true;
+  }
 
-    // New bodies: each region is flooded from its anchor and pending seeds.
-    for (const b of fresh) {
-      const ord = ordinals.get(b.id)!;
+  /** Floods each new body's region from its anchor and pending seeds. */
+  floodFresh(): void {
+    const grid = this.#grid, next = this.#next;
+    for (const b of this.fresh) {
+      const ord = this.ordinals.get(b.id)!;
       if (!next.contains(b.anchor)) continue;
-      const m = materialOf(next, b.anchor.x, b.anchor.y, b.anchor.z);
-      if (category[m] !== FLUID) continue;
-      const sources = [b.anchor, ...(b.pending ?? [])].filter((p) => next.contains(p)).map((p) => p.x + sx * (p.z + sz * p.y));
-      component(sources, m, (_v, x, y, z) => {
-        setLabel(x, y, z, ord);
+      const m = materialIn(next, b.anchor.x, b.anchor.y, b.anchor.z);
+      if (this.#category[m] !== FLUID) continue;
+      const sources = [b.anchor, ...(b.pending ?? [])].filter((p) => next.contains(p)).map((p) => grid.index(p.x, p.y, p.z));
+      this.visited += component(next, grid, sources, m, (_v, x, y, z) => {
+        this.labels.set(x, y, z, ord);
         return true;
       });
     }
+  }
 
-    // Removed bodies: what is left of them is placed with the orphans.
-    for (const r of removed) {
-      for (const chunk of this.#bodyChunks.get(r) ?? []) {
-        const l = labels[chunk];
+  /** Adds what is left of each removed body to the orphans. */
+  collectRemoved(bodyChunks: ReadonlyMap<number, readonly number[]>): void {
+    for (const r of this.#removed) {
+      for (const chunk of bodyChunks.get(r) ?? []) {
+        const l = this.labels.labels[chunk];
         if (l === undefined) continue;
-        const cx = (chunk % g.x) << 4, cz = (Math.floor(chunk / g.x) % g.z) << 4, cy = Math.floor(chunk / (g.x * g.z)) << 4;
-        for (let i = 0; i < CHUNK_CELLS; i++) {
-          if (l[i] === r) orphans.push(cx + (i & 15) + sx * (cz + ((i >> 4) & 15) + sz * (cy + (i >> 8))));
-        }
+        for (let i = 0; i < CHUNK_CELLS; i++) if (l[i] === r) this.#orphans.push(this.#grid.inChunk(chunk, i));
       }
     }
-    // A live body's anchor or pending seed, by volume index: built on first use.
-    let sources: Map<number, number> | undefined;
-    const sourceOf = (v: number): number | undefined => {
-      if (sources === undefined) {
-        sources = new Map();
-        for (const b of next.water) {
-          for (const p of [b.anchor, ...(b.pending ?? [])]) if (next.contains(p)) sources.set(p.x + sx * (p.z + sz * p.y), ordinals.get(b.id)!);
-        }
-      }
-      return sources.get(v);
-    };
-    if (orphans.length > 0) {
-      const placed = new Set<number>();
-      for (const start of orphans) {
-        if (placed.has(start)) continue;
-        const [x0, y0, z0] = at(start);
-        const m = materialOf(next, x0, y0, z0);
-        const o0 = labelOf(x0, y0, z0);
-        if (category[m] !== FLUID || (o0 !== 0 && !removed.has(o0))) continue; // a new body's flood placed it
-        const cells: number[] = [];
-        let owner = 0;
-        let conflict = false;
-        const claim = (o: number): void => {
-          if (owner === 0) owner = o;
-          else if (o !== owner) conflict = true;
-        };
-        component([start], m, (v, x, y, z) => {
-          const o = labelOf(x, y, z);
-          if (o !== 0 && !removed.has(o)) {
-            claim(o); // a live body's cell: the owner, not part of the component
-            return false;
-          }
-          const source = sourceOf(v);
-          if (source !== undefined) claim(source);
-          cells.push(v);
-          placed.add(v);
-          return true;
-        });
-        if (owner === 0 || conflict) return undefined;
-        for (const v of cells) setLabel(...at(v), owner);
-      }
-    }
+  }
 
-    // Cut-off parts: a written liquid cell's neighbours of its liquid must share its label.
+  #sourceOf(v: number): number | undefined {
+    if (this.#sources === undefined) {
+      this.#sources = new Map();
+      for (const b of this.#next.water) {
+        for (const p of [b.anchor, ...(b.pending ?? [])]) if (this.#next.contains(p)) this.#sources.set(this.#grid.index(p.x, p.y, p.z), this.ordinals.get(b.id)!);
+      }
+    }
+    return this.#sources.get(v);
+  }
+
+  /**
+   * Gives each orphan's component the live body it touches: a live body's cell or one of its
+   * sources. False when it touches none, or two.
+   */
+  placeOrphans(): boolean {
+    const grid = this.#grid, labels = this.labels, removed = this.#removed;
+    const placed = new Set<number>();
+    for (const start of this.#orphans) {
+      if (placed.has(start)) continue;
+      const [x0, y0, z0] = grid.at(start);
+      const m = materialIn(this.#next, x0, y0, z0);
+      const o0 = labels.get(x0, y0, z0);
+      if (this.#category[m] !== FLUID || (o0 !== 0 && !removed.has(o0))) continue; // a new body's flood placed it
+      const cells: number[] = [];
+      let owner = 0;
+      let conflict = false;
+      const claim = (o: number): void => {
+        if (owner === 0) owner = o;
+        else if (o !== owner) conflict = true;
+      };
+      this.visited += component(this.#next, grid, [start], m, (v, x, y, z) => {
+        const o = labels.get(x, y, z);
+        if (o !== 0 && !removed.has(o)) {
+          claim(o); // a live body's cell: the owner, not part of the component
+          return false;
+        }
+        const source = this.#sourceOf(v);
+        if (source !== undefined) claim(source);
+        cells.push(v);
+        placed.add(v);
+        return true;
+      });
+      if (owner === 0 || conflict) return false;
+      for (const v of cells) labels.set(...grid.at(v), owner);
+    }
+    return true;
+  }
+
+  /**
+   * Gives a cut-off part the label of the written liquid cell beside it: each written cell's
+   * neighbours of its liquid must share its label. False when the part reaches its own body's
+   * source, so two live bodies meet.
+   */
+  joinCutOffParts(written: readonly BlockPos[]): boolean {
+    const grid = this.#grid, labels = this.labels;
     for (const p of written) {
-      if (!named.has(p.x + sx * (p.z + sz * p.y))) continue;
-      const m = materialOf(next, p.x, p.y, p.z);
-      const own = labelOf(p.x, p.y, p.z);
-      if (category[m] !== FLUID || own === 0) continue;
+      if (!this.#named.has(grid.index(p.x, p.y, p.z))) continue;
+      const m = materialIn(this.#next, p.x, p.y, p.z);
+      const mine = labels.get(p.x, p.y, p.z);
+      if (this.#category[m] !== FLUID || mine === 0) continue;
       for (let k = 0; k < 6; k++) {
         const qx = p.x + STEP_X[k]!, qy = p.y + STEP_Y[k]!, qz = p.z + STEP_Z[k]!;
-        if (qx < 0 || qy < 0 || qz < 0 || qx >= sx || qy >= sy || qz >= sz || materialOf(next, qx, qy, qz) !== m) continue;
-        const o = labelOf(qx, qy, qz);
-        if (o === 0 || o === own) continue;
+        if (!grid.inside(qx, qy, qz) || materialIn(this.#next, qx, qy, qz) !== m) continue;
+        const o = labels.get(qx, qy, qz);
+        if (o === 0 || o === mine) continue;
         const part: number[] = [];
         let rooted = false;
-        component([qx + sx * (qz + sz * qy)], m, (v, x, y, z) => {
-          if (rooted || labelOf(x, y, z) !== o) return false;
-          if (sourceOf(v) === o) rooted = true;
+        this.visited += component(this.#next, grid, [grid.index(qx, qy, qz)], m, (v, x, y, z) => {
+          if (rooted || labels.get(x, y, z) !== o) return false;
+          if (this.#sourceOf(v) === o) rooted = true;
           part.push(v);
           return true;
         });
-        if (rooted) return undefined; // two live bodies meet: not a state this edit can leave
-        for (const v of part) setLabel(...at(v), own);
+        if (rooted) return false; // two live bodies meet: not a state this edit can leave
+        for (const v of part) labels.set(...grid.at(v), mine);
       }
     }
+    return true;
+  }
 
-    // Each touched chunk's bodies, before and after: keep every body's chunk list exact.
-    const bodyChunks = new Map(this.#bodyChunks);
-    for (const r of removed) bodyChunks.delete(r);
+  /** Every body's chunk list, kept exact from each touched chunk's bodies before and after. */
+  bodyChunks(before: readonly (Uint16Array | undefined)[], lists: ReadonlyMap<number, readonly number[]>): Map<number, readonly number[]> {
+    const bodyChunks = new Map(lists);
+    for (const r of this.#removed) bodyChunks.delete(r);
     const gained = new Map<number, number[]>();
     const lost = new Map<number, Set<number>>();
     const present = (l: Uint16Array | undefined): Set<number> => {
@@ -746,39 +915,18 @@ export class Ground {
       if (l !== undefined) for (let i = 0; i < CHUNK_CELLS; i++) if (l[i] !== 0) out.add(l[i]!);
       return out;
     };
-    for (const chunk of touched) {
-      const before = present(this.#labels[chunk]);
-      const after = present(labels[chunk]);
-      for (const o of after) if (!before.has(o)) (gained.get(o) ?? gained.set(o, []).get(o)!).push(chunk);
-      for (const o of before) if (!after.has(o) && !removed.has(o)) (lost.get(o) ?? lost.set(o, new Set()).get(o)!).add(chunk);
+    for (const chunk of this.labels.touched) {
+      const was = present(before[chunk]);
+      const is = present(this.labels.labels[chunk]);
+      for (const o of is) if (!was.has(o)) (gained.get(o) ?? gained.set(o, []).get(o)!).push(chunk);
+      for (const o of was) if (!is.has(o) && !this.#removed.has(o)) (lost.get(o) ?? lost.set(o, new Set()).get(o)!).add(chunk);
     }
     for (const o of new Set([...gained.keys(), ...lost.keys()])) {
       const drop = lost.get(o);
       const list = (bodyChunks.get(o) ?? []).filter((c) => drop === undefined || !drop.has(c));
       bodyChunks.set(o, [...list, ...(gained.get(o) ?? [])].sort((a, b) => a - b));
     }
-
-    let labeledChunks = 0;
-    for (const l of labels) if (l !== undefined) labeledChunks++;
-    let unlabeled = 0;
-    for (const c of changedChunks) {
-      const chunk = next.chunk(c);
-      if (chunk.cells === undefined && category[chunk.uniform!] !== FLUID) continue;
-      const l = labels[c];
-      for (let i = 0; i < CHUNK_CELLS; i++) {
-        const m = chunk.cells === undefined ? chunk.uniform! : chunk.cells[i]!;
-        if (category[m] === FLUID && (l === undefined || l[i] === 0)) unlabeled++;
-      }
-    }
-    return new Ground(next, this.#rules, category, columns, labels, bodyChunks, ordinals, ids, {
-      incremental: true,
-      labelMillis: now() - t0,
-      labeledCells: changed.size,
-      bodiesLabelled: fresh.length,
-      labeledChunks,
-      unlabeledWater: unlabeled,
-      relabelledCells: changed.size,
-    }, [...touched].sort((a, b) => a - b));
+    return bodyChunks;
   }
 }
 
@@ -843,7 +991,8 @@ class Flooder {
     const push = (x: number, y: number, z: number): void => {
       const chunk = store.chunkIndex(x >> 4, y >> 4, z >> 4);
       const c = store.chunk(chunk);
-      const m = c.cells === undefined ? c.uniform! : c.cells[(x & 15) + CHUNK_SIZE * ((z & 15) + CHUNK_SIZE * (y & 15))]!;
+      const i = cellIn(x, y, z);
+      const m = c.cells === undefined ? c.uniform! : c.cells[i]!;
       if (m !== liquid) return;
       let labels = this.#labels[chunk];
       if (labels === undefined) {
@@ -855,7 +1004,6 @@ class Flooder {
         this.#labels[chunk] = labels;
         this.#own.add(chunk);
       }
-      const i = (x & 15) + CHUNK_SIZE * ((z & 15) + CHUNK_SIZE * (y & 15));
       if (labels[i] !== 0) return; // labelled already, by this body or another
       labels[i] = ord;
       chunks.add(chunk);

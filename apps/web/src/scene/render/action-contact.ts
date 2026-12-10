@@ -67,9 +67,13 @@ export function shoreContact(ground: Ground, pose: Vec3 & { yaw: number }, targe
   return best;
 }
 
+/** World y, in millimetres, of the top of block layer `by`. */
+export function layerTopMm(ground: Ground, by: number): number {
+  const v = ground.store.volume;
+  return Math.round(v.origin.y * 1000) + (by + 1) * Math.round(v.blockMeters * 1000);
+}
+
 /** True when a solid block lies directly over a cell whose level reaches the cell's top. */
 export function covered(ground: Ground, x: number, by: number, z: number, levelMm: number): boolean {
-  const v = ground.store.volume;
-  const topMm = Math.round(v.origin.y * 1000) + (by + 1) * Math.round(v.blockMeters * 1000);
-  return levelMm >= topMm && ground.solidAt({ x, y: by + 1, z });
+  return levelMm >= layerTopMm(ground, by) && ground.solidAt({ x, y: by + 1, z });
 }

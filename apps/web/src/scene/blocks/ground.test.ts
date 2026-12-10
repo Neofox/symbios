@@ -624,3 +624,34 @@ describe("Ground.exteriorColumns", () => {
     expect(empty.ground.highestSolid()).toBe(-1);
   });
 });
+
+describe("label pass stats (T10 M2, M5)", () => {
+  // wb_s (x 4..9) and wb_f000001 (x 11..12) in one row of layer 4; water fills the gap at x 10.
+  const row = (gap: boolean, water: WaterBody[]) => sharedFixture((set) => {
+    for (let x = 0; x < SIZE; x++) for (let z = 0; z < SIZE; z++) for (let y = 0; y < 4; y++) set(x, y, z, "stone");
+    for (let x = 4; x <= 12; x++) if (x !== 10 || gap) set(x, 4, 4, "water");
+  }, water);
+  const before = row(false, [body("wb_f000001", { x: 11, y: 4, z: 4 }, 200), body("wb_s", { x: 4, y: 4, z: 4 }, 200)]);
+  const after = row(true, [body("wb_s", { x: 4, y: 4, z: 4 }, 200)]);
+
+  it("counts the cells a merge's search entered beside the labels it wrote", () => {
+    const { ground } = editBetween(before, after);
+    expect(ground.stats.incremental).toBe(true);
+    expect(ground.stats.fallback).toBe(false);
+    // The written cell and the absorbed body's two cells are relabelled; the search that places
+    // the absorbed cells enters those two, and stops at the survivor's labelled cell.
+    expect(ground.stats.relabelledCells).toBe(3);
+    expect(ground.stats.visitedCells).toBe(2);
+  });
+
+  it("says when an edit's labels could not be followed and everything was labelled again", () => {
+    const { pub } = editBetween(before, after);
+    // The cell made water names no body (I19): the incremental pass gives up.
+    const ground = before.ground.update({ ...pub, cellBodies: [] });
+    expect(ground.stats.incremental).toBe(false);
+    expect(ground.stats.fallback).toBe(true);
+    expect(ground.waterAtCell({ x: 10, y: 4, z: 4 })?.id).toBe("wb_s");
+    expect(Ground.fromStore(after.store, after.rules).stats.fallback).toBe(false);
+    expect(before.ground.stats.fallback).toBe(false);
+  });
+});

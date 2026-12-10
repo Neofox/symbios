@@ -315,6 +315,8 @@ export class IslandScene {
     const liquidOnly = this.ground?.movesOnlyLiquid(pub) === true;
     // Ground follows its own store: an edit or reload of it relabels, anything else rebuilds.
     const ground = timed("ground", () => this.ground?.update(pub) ?? Ground.fromStore(pub.store, this.world.blocks));
+    // An edit whose labels could not be followed was labelled whole (T10 M5): make it visible.
+    if (ground.stats.fallback) measure("ground fallback", performance.now() - ground.stats.labelMillis);
     const generation = fresh ? this.#readiness.begin() : undefined;
     if (fresh) this.error = undefined;
     this.ground = ground;
