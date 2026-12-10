@@ -41,6 +41,8 @@ export const BOOKMARKS: Record<string, CameraView> = {
   cave: { target: [-30, 8, -62], yaw: 0.4, pitch: 0.5, height: 16, perspective: true },
   headland: { target: [100, 3, 72], yaw: 0.2, pitch: 0.45, height: 34, perspective: true },
   wreck: { target: [18, 1, 93], yaw: 0.5, pitch: 0.5, height: 16, perspective: true },
+  // Plan 5's lake breach (G2): the dug cell (419,26,202), its new fall into wb_river_03 and the y27 bank.
+  breach: { target: [81.5, 5, -27], yaw: 0.9, pitch: 0.55, height: 22, perspective: true },
 };
 
 const MIN_H = 2.2;

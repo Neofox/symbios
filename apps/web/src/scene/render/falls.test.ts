@@ -212,6 +212,30 @@ describe("fall emitters (plan 5, V3)", () => {
     rig.dispose();
   });
 
+  it("the dense preset draws 32 cubes of a quarter block per lip at rest, laid out once", () => {
+    const { ground } = islandBlocks();
+    const rig = createFalls("dense");
+    rig.apply(ground, undefined);
+    expect(rig.stats()).toMatchObject({ emitters: 47, cubes: 47 * 32 });
+    const before = cubes(rig);
+    rig.apply(ground, undefined);
+    expect(rig.stats()).toEqual({ emitters: 47, cubes: 47 * 32, opened: 0, closed: 0 });
+    expect(cubes(rig)).toBe(before);
+    rig.update(1_000, light);
+    const mat = matrices(rig);
+    for (let o = 0; o < mat.length; o += 16) expect([mat[o], mat[o + 5], mat[o + 10]]).toEqual([0.125, 0.125, 0.125]);
+    rig.dispose();
+  });
+
+  it("keys lists the drawn emitters' (at, to), in draw order", () => {
+    const { store, ground } = islandBlocks();
+    const rig = createFalls();
+    expect(rig.keys()).toEqual([]);
+    rig.apply(ground, undefined);
+    expect(rig.keys()).toEqual(store.water.flatMap((b) => b.falls.map((f) => keyOf(f.at, f.to))));
+    rig.dispose();
+  });
+
   it("cubes cast no shadow and are not emissive", () => {
     const rig = createFalls();
     rig.apply(islandBlocks().ground, undefined);

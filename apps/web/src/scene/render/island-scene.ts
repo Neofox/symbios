@@ -37,6 +37,7 @@ import { Readiness } from "./readiness.ts";
 import { addConstructionColumns, buildScatter, type Scatter } from "./scatter.ts";
 import { createWater, type WaterRig } from "./water.ts";
 import { createFalls, type FallsRig } from "./falls.ts";
+import type { FallPreset } from "./liquid-looks.ts";
 import { createFireflies, type Fireflies } from "./fireflies.ts";
 import { lampStrength, lightStaticProps, setLampStrength } from "./lamplight.ts";
 import { GroundContacts } from "./contact-shadows.ts";
@@ -54,6 +55,8 @@ export interface IslandSceneOptions {
   quality?: Quality;
   /** Fixed device pixel ratio (benchmarks); otherwise adaptive. */
   pixelRatio?: number;
+  /** The falls preset for the look gate; `default` (each liquid's own falls look) when absent. */
+  falls?: FallPreset;
 }
 
 /** Exponential-squared haze: about 10 % at 250 m, a third of the way to white at 500 m. */
@@ -168,9 +171,11 @@ export class IslandScene {
   #scatter: Scatter | undefined;
   #terrain: BlockTerrain | undefined;
   #footprintKey = "";
+  readonly #fallPreset: FallPreset;
 
   constructor(opts: IslandSceneOptions) {
     this.quality = opts.quality ?? "high";
+    this.#fallPreset = opts.falls ?? "default";
     this.renderer = new WebGLRenderer({ canvas: opts.canvas, antialias: true, powerPreference: "high-performance", stencil: false });
     this.renderer.outputColorSpace = SRGBColorSpace;
     this.renderer.toneMapping = LinearToneMapping;
@@ -228,7 +233,7 @@ export class IslandScene {
     this.static.add(this.#terrain.group);
     this.water = createWater();
     this.scene.add(this.water.sky, this.water.group);
-    this.falls = createFalls();
+    this.falls = createFalls(this.#fallPreset);
     this.scene.add(this.falls.group);
     this.#contacts = new GroundContacts(this.lib);
     this.scene.add(this.#contacts.group);

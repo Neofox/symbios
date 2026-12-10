@@ -9,6 +9,11 @@
 //     [--window-position x,y]  open the window on a given display (fixes the refresh rate)
 //     [--edit]          only time the recorded block edits (build-a-wall) per frame; its report goes to
 //                       apps/web/.captures/edit unless --out is given
+//     [--breach]        only replay breach-the-lake (plan 5's lake breach) at view=breach and rate 10,
+//                       with the shipped falls and with ?falls=dense: frames to draw each flow
+//                       publication (budget EDIT_FRAMES), water and falls swaps, the lake before and
+//                       after, and breach-before.png, breach-after.png and breach-after-dense.png; its
+//                       report goes to apps/web/.captures/breach unless --out is given
 //     [--live]          also check the live page (needs `go run ./cmd/runtime` behind the dev proxy),
 //                       and that a stalled socket turns the page stale within 2.5 heartbeats
 // Every requested URL is logged into the report and checked: no page reads the
@@ -18,7 +23,7 @@
 // So does a stream check's pose step over the interpolator's speed cap (measured
 // around the scene's own interp.update, with the frame dt the scene passed it).
 // A partial run (--shots or --no-checks) needs its own --out, so it never
-// overwrites the full review report; --edit alone writes to untracked scratch by default.
+// overwrites the full review report; --edit and --breach alone write to untracked scratch by default.
 // --out may be relative to the repo or absolute.
 //
 // Uses the locally installed Google Chrome through playwright-core, headed so
@@ -38,7 +43,8 @@ const opt = (name: string, def: string) => {
 const repo = fileURLToPath(new URL("../../../../../", import.meta.url));
 const base = opt("base", "http://127.0.0.1:5173");
 const editOnly = args.includes("--edit");
-const out = resolve(repo, opt("out", editOnly ? "apps/web/.captures/edit" : "assets/captures/0b-review"));
+const breachOnly = args.includes("--breach");
+const out = resolve(repo, opt("out", breachOnly ? "apps/web/.captures/breach" : editOnly ? "apps/web/.captures/edit" : "assets/captures/0b-review"));
 const VIEWPORT = { width: 1600, height: 900 };
 const DPR = 2;
 
@@ -79,8 +85,8 @@ const SHOTS: Shot[] = [
 
 // --shots a,b,c runs only the named shots; --no-checks skips the stream checks.
 const wanted = opt("shots", "");
-const runChecks = !args.includes("--no-checks") && !editOnly;
-const selected = wanted ? wanted.split(",").map((n) => SHOTS.find((s) => s.name === n) ?? unknownShot(n)) : editOnly ? [] : SHOTS;
+const runChecks = !args.includes("--no-checks") && !editOnly && !breachOnly;
+const selected = wanted ? wanted.split(",").map((n) => SHOTS.find((s) => s.name === n) ?? unknownShot(n)) : editOnly || breachOnly ? [] : SHOTS;
 if ((wanted || args.includes("--no-checks")) && !args.includes("--out")) {
   console.error("--shots and --no-checks make a partial run: pass --out <dir> so the full review report is not overwritten");
   process.exit(2);
@@ -338,6 +344,140 @@ async function timeEdits(page: Page): Promise<EditRun> {
   );
 }
 
+/** The recorded lake breach (plan 5, G2): the dig, the new fall and two level drops. */
+const BREACH_STREAM = "breach-the-lake";
+/** The replay's time scale for the breach: its dig comes 6 s of wall time after the snapshot. */
+const BREACH_RATE = 10;
+const breachEdits = readFileSync(new URL(`../../../../../contracts/v1/fixtures/streams/${BREACH_STREAM}.jsonl`, import.meta.url), "utf8")
+  .trim()
+  .split("\n")
+  .map((l) => (JSON.parse(l) as { event?: { seq: number; payload?: { type?: string; cause?: string } } }).event)
+  .filter((e) => e?.payload?.type === "blocks_changed")
+  .map((e) => ({ seq: e!.seq, cause: e!.payload!.cause! }));
+
+/** The lake as the drawn ground holds it. */
+interface LakeState {
+  levelMm: number;
+  volumeLiters: number | undefined;
+  falls: string[];
+}
+
+interface BreachTiming {
+  seq: number;
+  /** The stream's cause for the event, filled in after the run. */
+  cause: string;
+  /** Drawn, or given up on after EDIT_WAIT_FRAMES. */
+  done: boolean;
+  ready: boolean;
+  /** As EditTiming: frames from the publication's own to the one whose render first draws it. */
+  frames: number;
+  millis: number;
+  publishMillis: number;
+  /** Chunks queued for meshing when the publication was drawn. */
+  chunks: number;
+  /** The water rig's last apply: regions rebuilt, surfaces moved in place, meshes in the scene. */
+  water: { regionsBuilt: number; moved: number; meshes: number };
+  /** Water meshes whose geometry the publication replaced, added or removed, by name. */
+  waterSwaps: string[];
+  /** The falls rig after its apply. */
+  falls: { emitters: number; cubes: number; opened: number; closed: number };
+  lake: LakeState | undefined;
+}
+
+interface BreachRun {
+  edits: BreachTiming[];
+  sync: unknown;
+  error: string | undefined;
+  drawnIsSynced: boolean;
+}
+
+/**
+ * Times every block publication of the replayed breach as timeEdits does, and records what each
+ * did to the water and the falls. Call before the stream reaches its first edit.
+ */
+async function timeBreach(page: Page): Promise<BreachRun> {
+  return page.evaluate(
+    async ([expected, waitFrames]) => {
+      const s = window.symbios!;
+      const scene = s.scene;
+      const lake = (): LakeState | undefined => {
+        const b = scene.ground?.store.waterBody("wb_lake");
+        return b && { levelMm: b.levelMm, volumeLiters: b.volumeLiters, falls: b.falls.map((f) => `${f.at.x},${f.at.y},${f.at.z},${f.to}`) };
+      };
+      const waterMeshes = () => {
+        const m = new Map<string, number>();
+        scene.water!.group.traverse((o) => {
+          const g = (o as { geometry?: { id: number } }).geometry;
+          if (g && o !== scene.water!.group) m.set(o.name, g.id);
+        });
+        return m;
+      };
+      let lastWater = waterMeshes();
+      const edits: BreachTiming[] = [];
+      await new Promise<void>((resolve) => {
+        let detach = () => {};
+        const timer = setTimeout(() => {
+          detach();
+          resolve();
+        }, 90_000);
+        detach = s.sync.subscribe({
+          publish(pub) {
+            if (pub.kind !== "edit") {
+              // The baseline: the water the first edit is compared with.
+              lastWater = waterMeshes();
+              return;
+            }
+            const measured = performance.getEntriesByType("measure").filter((e) => e.name === "symbios:publish edit").at(-1);
+            const t0 = measured?.startTime ?? performance.now();
+            const ready = scene.ready;
+            const chunks = scene.stats().terrain!.pending;
+            const nowWater = waterMeshes();
+            const waterSwaps = [...new Set([...lastWater.keys(), ...nowWater.keys()])].filter((k) => lastWater.get(k) !== nowWater.get(k)).sort();
+            lastWater = nowWater;
+            const w = scene.water!.stats;
+            const entry: BreachTiming = {
+              seq: pub.store.eventCursor,
+              cause: "",
+              done: false,
+              ready,
+              frames: -1,
+              millis: -1,
+              publishMillis: Math.round((measured?.duration ?? 0) * 10) / 10,
+              chunks,
+              water: { regionsBuilt: w.regionsBuilt, moved: w.moved, meshes: w.meshes },
+              waterSwaps,
+              falls: scene.falls!.stats(),
+              lake: lake(),
+            };
+            edits.push(entry);
+            let frames = 0;
+            const frame = () => {
+              frames++;
+              if (scene.stats().terrain!.pending === 0 && scene.ground?.store === pub.store) {
+                entry.frames = frames;
+                entry.millis = Math.round((performance.now() - t0) * 10) / 10;
+              } else if (frames < waitFrames) {
+                requestAnimationFrame(frame);
+                return;
+              }
+              // Drawn, or given up after waitFrames (frames and millis stay -1).
+              entry.done = true;
+              if (edits.length === expected && edits.every((e) => e.done)) {
+                clearTimeout(timer);
+                detach();
+                resolve();
+              }
+            };
+            requestAnimationFrame(frame);
+          },
+        });
+      });
+      return { edits, sync: s.sync.status, error: scene.error, drawnIsSynced: scene.ground?.store === s.sync.store };
+    },
+    [breachEdits.length, EDIT_WAIT_FRAMES] as const,
+  );
+}
+
 const browser = await chromium.launch({ channel: "chrome", headless: false, args: ["--hide-scrollbars", "--disable-background-timer-throttling", ...(windowPosition ? [`--window-position=${windowPosition}`] : [])] });
 // What the run found. The verdict waits until the browser has closed.
 let outcome: CaptureOutcome;
@@ -430,6 +570,56 @@ try {
     const sync = run.sync as { state?: string; downloads?: number };
     if (sync.state !== "live" || sync.downloads !== 1) editFailures.push(`edits: the sync is ${sync.state} after ${sync.downloads} downloads; want live after one (no reload)`);
     if (!run.drawnIsSynced) editFailures.push("edits: the drawn store is not the sync's");
+  }
+
+  // ---- the recorded lake breach (plan 5, G2): frames, water and falls per flow publication, and the look gate's shots
+  if (breachOnly) {
+    const variants: { name: string; query: string; before?: string; after: string }[] = [
+      { name: "default", query: "", before: "breach-before.png", after: "breach-after.png" },
+      { name: "dense", query: "&falls=dense", after: "breach-after-dense.png" },
+    ];
+    const runs: Record<string, unknown> = {};
+    for (const v of variants) {
+      await visit(`stream=${BREACH_STREAM}&view=breach&hud=0&rate=${BREACH_RATE}&dpr=${DPR}${v.query}`);
+      await attached(page);
+      const timing = timeBreach(page);
+      const readyMillis = await ready(page);
+      // The island drawn, the dig not yet arrived: the lake at rest with its eight y27 falls.
+      await page.waitForTimeout(800);
+      const atBefore = await page.evaluate(() => {
+        const s = window.symbios!;
+        const b = s.scene.ground?.store.waterBody("wb_lake");
+        const lake: LakeState | undefined = b && { levelMm: b.levelMm, volumeLiters: b.volumeLiters, falls: b.falls.map((f) => `${f.at.x},${f.at.y},${f.at.z},${f.to}`) };
+        return { blockRevision: s.sync.status.blockRevision, falls: s.scene.falls!.stats(), lake };
+      });
+      if (v.before) await page.screenshot({ path: join(out, v.before), type: "png" });
+      const run = await timing;
+      // Let the new fall's cubes fly, well inside the replay's stale threshold after its last heartbeat.
+      await page.waitForTimeout(1500);
+      const atAfter = await page.evaluate(() => ({ falls: window.symbios!.scene.falls!.stats(), keys: window.symbios!.scene.falls!.keys(), banner: (document.querySelector<HTMLElement>("#scene-status")?.hidden ?? true) ? "" : (document.querySelector("#scene-status")?.textContent ?? "") }));
+      await page.screenshot({ path: join(out, v.after), type: "png" });
+      const m = await metrics(page);
+      for (const [k, e] of run.edits.entries()) e.cause = breachEdits[k]?.cause ?? "?";
+      runs[v.name] = { query: v.query, readyMillis, atBefore, ...run, atAfter, metrics: m, shots: [v.before, v.after].filter(Boolean) };
+      console.log(`breach (${v.name}): ready in ${readyMillis} ms; before the dig: block revision ${atBefore.blockRevision}, falls ${JSON.stringify(atBefore.falls)}; lake ${atBefore.lake?.levelMm} mm, ${atBefore.lake?.falls.length} falls`);
+      for (const e of run.edits)
+        console.log(`  ${e.cause} ${e.seq}: drawn by frame ${e.frames}, ${e.millis} ms (publish ${e.publishMillis} ms); ${e.chunks} chunks; water ${JSON.stringify(e.water)} swapped [${e.waterSwaps.join(" ")}]; falls ${JSON.stringify(e.falls)}; lake ${e.lake?.levelMm} mm, ${e.lake?.falls.length} falls`);
+      console.log(`  after: falls ${JSON.stringify(atAfter.falls)}; sync ${JSON.stringify(run.sync)}; drawn store is the sync's: ${run.drawnIsSynced}; error: ${run.error ?? "none"}; banner "${atAfter.banner}"; ${JSON.stringify(m)}`);
+      const at = (e: BreachTiming) => `breach (${v.name}) ${e.cause} ${e.seq}`;
+      if (atBefore.blockRevision !== 0 && v.before) editFailures.push(`breach (${v.name}): the dig had already arrived (block revision ${atBefore.blockRevision}) when ${v.before} was taken`);
+      if (run.edits.length !== breachEdits.length) editFailures.push(`breach (${v.name}): ${run.edits.length} edit publications, the stream records ${breachEdits.length}`);
+      for (const e of run.edits) {
+        if (!e.ready) editFailures.push(`${at(e)}: arrived before the scene was ready`);
+        if (e.frames < 0 || e.frames > EDIT_FRAMES) editFailures.push(`${at(e)}: drawn ${e.frames < 0 ? `in none of ${EDIT_WAIT_FRAMES}` : `by frame ${e.frames}`}, over the ${EDIT_FRAMES}-frame budget`);
+      }
+      if (run.error !== undefined) editFailures.push(`breach (${v.name}): the scene reports ${run.error}`);
+      const sync = run.sync as { state?: string; downloads?: number };
+      if (sync.state !== "live" || sync.downloads !== 1) editFailures.push(`breach (${v.name}): the sync is ${sync.state} after ${sync.downloads} downloads; want live after one (no reload)`);
+      if (!run.drawnIsSynced) editFailures.push(`breach (${v.name}): the drawn store is not the sync's`);
+      if (atAfter.banner !== "") editFailures.push(`breach (${v.name}): the banner reads "${atAfter.banner}" in ${v.after}`);
+      if (!atAfter.keys.includes("419,26,202,wb_river_03")) editFailures.push(`breach (${v.name}): no emitter for the new fall (419,26,202) -> wb_river_03`);
+    }
+    checks.breach = { stream: BREACH_STREAM, rate: BREACH_RATE, budgetFrames: EDIT_FRAMES, refreshHz: await page.evaluate(() => Math.round(1000 / window.symbios!.scene.metrics.snapshot(window.symbios!.scene.renderer).intervalP50)), runs };
   }
 
   const liveFailures: string[] = [];

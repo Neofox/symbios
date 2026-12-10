@@ -11,7 +11,7 @@ import { baseMm, type BlockPos } from "@symbios/contracts";
 import type { Ground } from "../blocks/ground.ts";
 import type { BlockPublication } from "../blocks/sync.ts";
 import type { LightingState } from "./daylight.ts";
-import { liquidLook, type FallLook } from "./liquid-looks.ts";
+import { fallLook, type FallLook, type FallPreset } from "./liquid-looks.ts";
 
 /**
  * Falls as cube particles (plan 5, V3). Each verified fall `{at, to}` whose target lies below its
@@ -19,7 +19,8 @@ import { liquidLook, type FallLook } from "./liquid-looks.ts";
  * +x, -x, +z, -z whose neighbour column holds the target at or below the lip. Its cubes leave that
  * face at the source's level, move outward and fall under gravity to the target's level, then
  * start again. Every number comes from the source body's liquid (`liquidLook(slug).fall`), rated by
- * the head, the source's level above the bottom of the `at` cell's layer. A cube's place is a pure
+ * the head, the source's level above the bottom of the `at` cell's layer; the `dense` preset of the
+ * look gate replaces it with `fallLook(slug, "dense")`. A cube's place is a pure
  * function of the fall's seed, its index and the time: the same falls at the same time draw the
  * same cubes.
  *
@@ -75,6 +76,8 @@ export interface FallsRig {
   /** Places every cube at `nowMs` (any clock: positions depend on it alone) and lights them. */
   update(nowMs: number, light: LightingState): void;
   stats(): FallsStats;
+  /** The drawn emitters' keys (`x,y,z,to`), in draw order. */
+  keys(): string[];
   dispose(): void;
 }
 
@@ -99,7 +102,7 @@ const DIRECTIONS = [[1, 0], [-1, 0], [0, 1], [0, -1]] as const;
 const clamp = (v: number, [lo, hi]: readonly [number, number]): number => Math.min(hi, Math.max(lo, v));
 
 /** The emitters of every fall of `ground`'s verified bodies, in body then fall order. */
-export function fallEmitters(ground: Ground): FallEmitter[] {
+export function fallEmitters(ground: Ground, preset: FallPreset = "default"): FallEmitter[] {
   const store = ground.store;
   const v = store.volume;
   const bm = v.blockMeters;
@@ -109,7 +112,7 @@ export function fallEmitters(ground: Ground): FallEmitter[] {
   for (const b of store.water) {
     if (b.falls.length === 0) continue;
     const liquid = store.materials[store.materialAt(b.anchor)]!;
-    const look = liquidLook(liquid).fall;
+    const look = fallLook(liquid, preset);
     for (const fall of b.falls) {
       const to = store.waterBody(fall.to);
       if (to === undefined || to.levelMm >= b.levelMm) continue;
@@ -164,7 +167,7 @@ interface Drawn {
   readonly across: number;
 }
 
-export function createFalls(): FallsRig {
+export function createFalls(preset: FallPreset = "default"): FallsRig {
   const group = new Group();
   group.name = "falls";
   const geometry = new BoxGeometry(1, 1, 1);
@@ -259,7 +262,7 @@ export function createFalls(): FallsRig {
       const next = new Map<string, FallEmitter>();
       let opened = 0;
       let changed = false;
-      for (const e of fallEmitters(ground)) {
+      for (const e of fallEmitters(ground, preset)) {
         const old = emitters.get(e.key);
         if (old === undefined) opened++;
         const keep = old !== undefined && sameEmitter(old, e);
@@ -286,6 +289,7 @@ export function createFalls(): FallsRig {
       place(nowMs);
     },
     stats: () => ({ ...stats }),
+    keys: () => drawn.map((d) => d.emitter.key),
     dispose() {
       group.remove(mesh);
       mesh.dispose();

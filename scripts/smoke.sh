@@ -52,7 +52,19 @@ export SMOKE_ADMIN_TOKEN="$ADMIN_TOKEN" SMOKE_MIND_TOKEN="$MIND_TOKEN"
 (cd apps/web && node scripts/smoke-check.ts)
 go run ./tools/smokecheck
 
-if grep -q '"level":"ERROR"' "$WORK/runtime.log"; then
-  echo "smoke: runtime logged errors" >&2; cat "$WORK/runtime.log" >&2; exit 1
-fi
+# Plan 5: a second runtime breaches the pond and the lake (scripts/examples/breach.json).
+BREACH_PORT="${SMOKE_BREACH_PORT:-18081}"
+echo "smoke: starting the breach runtime on :$BREACH_PORT"
+SYMBIOS_ADDR="127.0.0.1:$BREACH_PORT" SYMBIOS_ADMIN_TOKEN="$ADMIN_TOKEN" SYMBIOS_TIME_SCALE=10 \
+  SYMBIOS_COMMAND_FILE=scripts/examples/breach.json \
+  SYMBIOS_WORLD_DIR=worlds/island "$WORK/runtime" 2>"$WORK/breach.log" &
+PIDS+=($!)
+wait_for "http://127.0.0.1:$BREACH_PORT/readyz" "breach runtime" "$WORK/breach.log"
+(cd apps/web && SMOKE_RUNTIME_URL="http://127.0.0.1:$BREACH_PORT" node scripts/smoke-check.ts --breach)
+
+for log in runtime breach; do
+  if grep -q '"level":"ERROR"' "$WORK/$log.log"; then
+    echo "smoke: $log runtime logged errors" >&2; cat "$WORK/$log.log" >&2; exit 1
+  fi
+done
 echo "smoke: PASS"

@@ -17,6 +17,14 @@ function check(cond: unknown, msg: string): asserts cond {
 }
 
 const observer = new ObserverClient(runtimeUrl);
+
+// --breach: the runtime runs scripts/examples/breach.json (plan 5, Task 12) instead; only the
+// breach is checked, and the mind and admin checks below are skipped.
+if (process.argv.includes("--breach")) {
+  await breachCheck();
+  console.log("smoke: breach checks passed");
+  process.exit(0);
+}
 const first = await observer.snapshot("wld_island");
 check(first.entities.length > 0, `snapshot validates (tick ${first.tick}, ${first.entities.length} entities)`);
 const blockUrl = `${runtimeUrl}/v1/worlds/wld_island/blocks`;
@@ -109,3 +117,62 @@ check(
   `mind returns a valid rule-based proposal (${result.outcome === "proposal" ? result.actions.map((a) => a.kind).join(", ") : result.code})`,
 );
 console.log("smoke: TypeScript checks passed");
+
+/**
+ * The breach script at SYMBIOS_TIME_SCALE=10, within 120 s of wall time: every command completes, a
+ * flow event shows wb_lake at 5500 mm or less with its new fall (419,26,202) -> wb_river_03 (plan 5,
+ * G2), and a consistent read (two snapshots with the same block revision around one /blocks) shows
+ * the pond at 370 mm (G3) and the snapshot's fingerprint on /blocks. The lake flows on every water
+ * step from its breach until rest, so that read comes from the quiet walk between the two digs.
+ */
+async function breachCheck(): Promise<void> {
+  const scriptFile = new URL("../../../scripts/examples/breach.json", import.meta.url);
+  const script = (JSON.parse(await readFile(scriptFile, "utf8")) as unknown[]).map((c) => parse("ActionCommand", c));
+  check(script.length === 4 && script[1]?.action.kind === "dig" && script[3]?.action.kind === "dig", `breach script: move, dig the pond's bank, move, dig under the lake (${script.length} commands)`);
+  const statuses = new Map<string, string[]>(script.map((c) => [c.commandId, []]));
+  const newFall = "419,26,202,wb_river_03";
+  let cursor = 0;
+  let flows = 0;
+  let lake: { seq: number; levelMm: number } | undefined;
+  let agreed: { revision: number; snapshot: string; blocks: string; pondMm: number | undefined } | undefined;
+  const blockUrl = `${runtimeUrl}/v1/worlds/wld_island/blocks`;
+  const consistentRead = async () => {
+    const a = await observer.snapshot("wld_island");
+    const w = parse("BlockWorld", await (await fetch(blockUrl)).json());
+    const b = await observer.snapshot("wld_island");
+    if (a.blocks.revision !== b.blocks.revision || w.eventCursor < a.blocks.revision) return undefined;
+    verifyFingerprints(w);
+    const pondMm = w.water.find((x) => x.id === "wb_pond")?.levelMm;
+    return pondMm === 370 ? { revision: a.blocks.revision, snapshot: a.blocks.fingerprint, blocks: w.fingerprint, pondMm } : undefined;
+  };
+  const started = Date.now();
+  const deadline = started + 120_000;
+  const done = () => [...statuses.values()].every((s) => s.includes("completed"));
+  while (Date.now() < deadline && !(done() && lake !== undefined && agreed !== undefined)) {
+    for (const event of await observer.backfill("wld_island", cursor)) {
+      cursor = event.seq;
+      const p = event.payload;
+      if (p.type === "blocks_changed" && p.cause === "flow") {
+        flows++;
+        const b = p.water.bodies.find((x) => x.id === "wb_lake");
+        if (lake === undefined && b !== undefined && b.levelMm <= 5500 && b.falls.some((f) => `${f.at.x},${f.at.y},${f.at.z},${f.to}` === newFall)) lake = { seq: event.seq, levelMm: b.levelMm };
+      }
+      if (p.type !== "action_status_changed" || !statuses.has(p.commandId)) continue;
+      if (p.status === "failed" || p.status === "rejected" || p.status === "cancelled") {
+        throw new Error(`smoke: ${p.commandId} (${p.kind}) ${p.status} at tick ${event.tick} (${p.reasonCode})`);
+      }
+      statuses.get(p.commandId)!.push(p.status);
+    }
+    // The pond's breach is answered within a few water steps; the lake's dig waits for the walk.
+    if (agreed === undefined && statuses.get(script[1]!.commandId)!.includes("completed") && !statuses.get(script[3]!.commandId)!.includes("completed")) agreed = await consistentRead();
+    await new Promise((resolve) => setTimeout(resolve, 100));
+  }
+  const seconds = ((Date.now() - started) / 1000).toFixed(1);
+  const unfinished = script.filter((c) => !statuses.get(c.commandId)!.includes("completed")).map((c) => `${c.commandId} ${c.action.kind}`);
+  check(unfinished.length === 0, `every breach command completed (${seconds} s; ${unfinished.length ? `unfinished: ${unfinished.join(", ")}` : `${script.length} commands`})`);
+  check(agreed !== undefined, `/blocks shows wb_pond at 370 mm (${agreed?.pondMm} mm, block revision ${agreed?.revision})`);
+  check(lake !== undefined, `a flow event shows wb_lake at 5500 mm or less with the new fall ${newFall} (event ${lake?.seq}, ${lake?.levelMm} mm)`);
+  check(flows > 0, `flow events appeared (${flows})`);
+  check(agreed!.snapshot === agreed!.blocks, `the snapshot and /blocks fingerprints agree (${agreed!.blocks})`);
+  check(Date.now() - started <= 120_000, `within 120 s of wall time (${((Date.now() - started) / 1000).toFixed(1)} s)`);
+}

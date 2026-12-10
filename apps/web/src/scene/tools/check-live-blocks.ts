@@ -9,9 +9,20 @@
 // download the new epoch's blocks and converge on it, again matching the new snapshot. Everything
 // the check starts is stopped before it exits.
 //
+// With --until-rest (plan 5, Task 12) it runs --script instead and, once every command completed,
+// waits (at most 600 s) until no flow event has arrived for 5 s. Both viewers then match the
+// snapshot's epoch, block fingerprint (so every body) and revision, their falls rig draws an emitter
+// for every fall /blocks lists and no other, and neither published a reload after its baseline.
+// Viewer A, at the `breach` bookmark, saves breach-drained.png when a flow event first shows wb_lake
+// at 5500 mm or less, and breach-rest.png at rest; the emitter counts before the lake's dig, when
+// the lake's exported falls have all closed, and at rest are reported. No restart follows.
+//
 //   pnpm --dir apps/web exec node src/scene/tools/check-live-blocks.ts
 //     [--runtime <binary>]   use a built runtime instead of `go build ./cmd/runtime`
+//     [--script scripts/examples/breach.json]   the runtime's command file (default dig-and-build)
+//     [--until-rest]         run the script to rest and check the falls, as above
 //     [--out apps/web/.captures/live-blocks]   report.json and one screenshot per viewer
+//                            (apps/web/.captures/breach-live with --until-rest)
 //     [--window-position x,y]
 //
 // Headed Chrome through playwright-core, like the capture tool. Exits non-zero on any failed
@@ -35,15 +46,21 @@ const opt = (name: string, def: string) => {
 };
 const repo = fileURLToPath(new URL("../../../../../", import.meta.url));
 const web = join(repo, "apps/web");
-const out = resolve(repo, opt("out", "apps/web/.captures/live-blocks"));
+const untilRest = args.includes("--until-rest");
+const out = resolve(repo, opt("out", untilRest ? "apps/web/.captures/breach-live" : "apps/web/.captures/live-blocks"));
 const windowPosition = opt("window-position", "");
 const WORLD = "wld_island";
 const READY_MILLIS = 90_000;
 const CONVERGE_MILLIS = 60_000;
 /** The runtime's command file and its time scale: the script ends about 41 s after start at 4x. */
-const SCRIPT = "scripts/examples/dig-and-build.json";
+const SCRIPT = opt("script", "scripts/examples/dig-and-build.json");
 const TIME_SCALE = "4";
 const SCRIPT_MILLIS = 180_000;
+/** --until-rest: the island is at rest once no flow event has arrived for this long, within REST_MILLIS. */
+const QUIET_MILLIS = 5_000;
+const REST_MILLIS = 600_000;
+/** The lake level at which breach-drained.png is taken (plan 5, G2: y27 drains below it). */
+const DRAINED_MM = 5500;
 /** Longer than the stream's 2 s heartbeat interval. */
 const HEARTBEAT_WAIT_MILLIS = 2_500;
 
@@ -269,6 +286,25 @@ function compareScenery(label: string, v: Awaited<ReturnType<typeof sceneryState
   if (v.hidden !== cleared.length) fail(`${label}: PropField hides ${v.hidden} props, /blocks clears ${cleared.length}`);
 }
 
+/** The falls /blocks lists, as `x,y,z,to`, ascending. */
+async function fallsInBlocks(port: number): Promise<string[]> {
+  const w = parse("BlockWorld", await (await fetch(`http://127.0.0.1:${port}/v1/worlds/${WORLD}/blocks`)).json());
+  return w.water.flatMap((b) => b.falls.map((f) => `${f.at.x},${f.at.y},${f.at.z},${f.to}`)).sort();
+}
+
+/** A viewer's falls rig: its counts and its emitters' keys, ascending. */
+function fallsState(page: Page) {
+  return page.evaluate(() => {
+    const f = window.symbios!.scene.falls!;
+    return { ...f.stats(), keys: f.keys().sort(), eventCursor: window.symbios!.sync.status.eventCursor ?? 0 };
+  });
+}
+
+/** Waits until the viewer's sync has applied event `seq`. */
+function reached(page: Page, seq: number): Promise<unknown> {
+  return page.waitForFunction((seq) => (window.symbios!.sync.status.eventCursor ?? 0) >= seq, seq, { timeout: 30_000, polling: 50 });
+}
+
 mkdirSync(out, { recursive: true });
 const work = mkdtempSync(join(tmpdir(), "symbios-live-blocks-"));
 let vite: ViteDevServer | undefined;
@@ -313,7 +349,7 @@ try {
       const text = m.text();
       pageErrors.push({ viewer: label, during: outage ? "outage" : "running", text, expected: outage && OUTAGE_ERRORS.some((p) => p.test(text)) });
     });
-    await page.goto(`${origin}/?hud=0&dpr=1`);
+    await page.goto(`${origin}/?hud=0&dpr=1${untilRest ? "&view=breach" : ""}`);
     viewers.push({ label, page });
   }
   for (const v of viewers) await v.page.waitForFunction(() => window.symbios?.ready === true, undefined, { timeout: READY_MILLIS, polling: 100 });
@@ -324,136 +360,240 @@ try {
   for (const v of viewers) {
     const state = await viewerState(v.page, contracts);
     before[v.label] = state;
-    compare(`${v.label} (first epoch)`, state, first);
+    // --until-rest compares at rest only: the script's first dig may land while the viewers load.
+    if (!untilRest) compare(`${v.label} (first epoch)`, state, first);
     console.log(`${v.label}: ${JSON.stringify(state)}`);
     await v.page.screenshot({ path: join(out, `${v.label.replace(" ", "-")}-first.jpg`), type: "jpeg", quality: 80 });
   }
   // The snapshot is read again: blocks must not have moved while the viewers were read.
   const firstAgain = await snapshot(runtimePort);
-  if (firstAgain.blocks.fingerprint !== first.blocks.fingerprint || firstAgain.epoch !== first.epoch) fail(`the runtime's blocks changed during the check: ${JSON.stringify(firstAgain)}`);
+  if (!untilRest && (firstAgain.blocks.fingerprint !== first.blocks.fingerprint || firstAgain.epoch !== first.epoch)) fail(`the runtime's blocks changed during the check: ${JSON.stringify(firstAgain)}`);
   report.first = before;
 
-  // ---- the script's edits, applied live by both viewers
-  const script = (JSON.parse(readFileSync(join(repo, SCRIPT), "utf8")) as unknown[]).map((c) => parse("ActionCommand", c));
-  const observer = new ObserverClient(`http://127.0.0.1:${runtimePort}`);
-  const completed = new Set<string>();
-  const edits: { seq: number; tick: number; wallUnixMillis: number; cause: string }[] = [];
-  let lastSeq = 0;
-  const scriptStarted = Date.now();
-  let stopped: string | undefined;
-  await until("the script to complete", SCRIPT_MILLIS, async () => {
-    for (const e of await observer.backfill(WORLD, lastSeq)) {
-      lastSeq = e.seq;
-      const p = e.payload;
-      if (p.type === "blocks_changed") edits.push({ seq: e.seq, tick: e.tick, wallUnixMillis: e.wallUnixMillis, cause: p.cause });
-      if (p.type !== "action_status_changed") continue;
-      if (p.status === "completed") completed.add(p.commandId);
-      else if (p.status === "failed" || p.status === "rejected" || p.status === "cancelled") stopped ??= `${p.commandId} (${p.kind}) ${p.status}: ${p.reasonCode}`;
+  // ---- the script run to rest (--until-rest): flow events, the falls and both viewers at rest
+  if (untilRest) {
+    const script = (JSON.parse(readFileSync(join(repo, SCRIPT), "utf8")) as unknown[]).map((c) => parse("ActionCommand", c));
+    const observer = new ObserverClient(`http://127.0.0.1:${runtimePort}`);
+    const exportedLakeFalls = (await fallsInBlocks(runtimePort)).filter((k) => k.endsWith(",wb_river_03") && k.split(",")[1] === "27");
+    const completed = new Set<string>();
+    const edits: { seq: number; tick: number; cause: string }[] = [];
+    let lastSeq = 0;
+    let stopped: string | undefined;
+    let lastFlowAt = 0;
+    let doneAt = 0;
+    let flows = 0;
+    let lowest = Infinity;
+    const [a] = viewers;
+    const emitters: Record<string, unknown> = {};
+    // Before the lake's dig: the export's falls (the pond's breach opens none).
+    emitters.start = await fallsState(a!.page);
+    let drained: { seq: number; levelMm: number } | undefined;
+    let closed: { seq: number; falls: string[] } | undefined;
+    let drainedDone = false;
+    let closedDone = false;
+    const started = Date.now();
+    await until("the island to come to rest", REST_MILLIS, async () => {
+      for (const e of await observer.backfill(WORLD, lastSeq)) {
+        lastSeq = e.seq;
+        const p = e.payload;
+        if (p.type === "blocks_changed") {
+          edits.push({ seq: e.seq, tick: e.tick, cause: p.cause });
+          if (p.cause === "flow") {
+            flows++;
+            lastFlowAt = Date.now();
+            const lake = p.water.bodies.find((b) => b.id === "wb_lake");
+            if (lake !== undefined) {
+              lowest = Math.min(lowest, lake.levelMm);
+              const falls = lake.falls.map((f) => `${f.at.x},${f.at.y},${f.at.z},${f.to}`);
+              if (drained === undefined && lake.levelMm <= DRAINED_MM) drained = { seq: e.seq, levelMm: lake.levelMm };
+              if (closed === undefined && drained !== undefined && !exportedLakeFalls.some((k) => falls.includes(k))) closed = { seq: e.seq, falls };
+            }
+          }
+        }
+        if (p.type !== "action_status_changed") continue;
+        if (p.status === "completed") completed.add(p.commandId);
+        else if (p.status === "failed" || p.status === "rejected" || p.status === "cancelled") stopped ??= `${p.commandId} (${p.kind}) ${p.status}: ${p.reasonCode}`;
+      }
+      if (drained !== undefined && !drainedDone) {
+        drainedDone = true;
+        await reached(a!.page, drained.seq);
+        await a!.page.screenshot({ path: join(out, "breach-drained.png"), type: "png" });
+        emitters.drained = { ...drained, ...(await fallsState(a!.page)) };
+        console.log(`breach-drained.png: wb_lake at ${drained.levelMm} mm (event ${drained.seq}); viewer A ${JSON.stringify(emitters.drained)}`);
+      }
+      if (closed !== undefined && !closedDone) {
+        closedDone = true;
+        await reached(a!.page, closed.seq);
+        emitters.exportedLakeFallsClosed = { ...closed, ...(await fallsState(a!.page)) };
+        console.log(`the lake's ${exportedLakeFalls.length} exported y27 falls are closed (event ${closed.seq}); viewer A ${JSON.stringify(emitters.exportedLakeFallsClosed)}`);
+      }
+      if (stopped !== undefined) return true;
+      // Quiet counts from the later of the last flow event and the script's end: the walk between
+      // the pond and the lake is a long quiet spell that is not rest.
+      if (doneAt === 0 && script.every((c) => completed.has(c.commandId))) doneAt = Date.now();
+      return doneAt > 0 && flows > 0 && Date.now() - Math.max(lastFlowAt, doneAt) >= QUIET_MILLIS ? true : undefined;
+    }).catch((e: unknown) => fail(`rest: ${String(e)} (${completed.size} of ${script.length} completed, ${flows} flow events)`));
+    if (stopped !== undefined) fail(`script stopped: ${stopped}`);
+    if (drained === undefined) fail(`no flow event showed wb_lake at ${DRAINED_MM} mm or less (lowest ${lowest})`);
+    report.script = { file: SCRIPT, commands: script.length, completed: completed.size, events: lastSeq, flows, blocksChanged: edits.length, firstEdits: edits.slice(0, 8), lastEdit: edits.at(-1), lakeLowestMm: lowest, waitedMillis: Date.now() - started };
+    console.log(`script: ${completed.size} of ${script.length} commands completed; ${edits.length} blocks_changed (${flows} flow), last event ${lastSeq}; lake lowest ${lowest} mm; at rest after ${Date.now() - started} ms`);
+    for (const v of viewers) await reached(v.page, lastSeq).catch(() => fail(`${v.label}: its sync did not reach event ${lastSeq}`));
+    await delay(HEARTBEAT_WAIT_MILLIS);
+    const rest = await snapshot(runtimePort);
+    const restFalls = await fallsInBlocks(runtimePort);
+    report.restSnapshot = { ...rest, falls: restFalls };
+    console.log(`at rest: blocks ${JSON.stringify(rest.blocks)}, event cursor ${rest.eventCursor}, ${restFalls.length} falls in /blocks`);
+    const atRest: Record<string, unknown> = {};
+    for (const v of viewers) {
+      const state = await viewerState(v.page, contracts);
+      compare(`${v.label} (at rest)`, state, rest);
+      const falls = await fallsState(v.page);
+      const missing = restFalls.filter((k) => !falls.keys.includes(k));
+      const extra = falls.keys.filter((k) => !restFalls.includes(k));
+      if (missing.length > 0 || extra.length > 0) fail(`${v.label}: falls rig misses [${missing.join(" ")}] and draws [${extra.join(" ")}] beyond /blocks`);
+      const pubs = await publications(v.page);
+      const baseline = pubs[0];
+      if (baseline?.kind !== "baseline") fail(`${v.label}: its first publication is ${baseline?.kind ?? "missing"}, not a baseline`);
+      const later = pubs.slice(1);
+      const reloads = later.filter((p) => p.kind !== "edit").length;
+      if (reloads !== 0) fail(`${v.label}: ${reloads} reloads or baselines after its baseline: ${JSON.stringify(later.filter((p) => p.kind !== "edit"))}`);
+      const live = edits.filter((e) => e.seq > (baseline?.eventCursor ?? Infinity)).length;
+      if (later.length !== live) fail(`${v.label}: ${later.length} edit publications, the runtime made ${live} blocks_changed after its baseline`);
+      if (state.downloads !== 1) fail(`${v.label}: ${state.downloads} block downloads, want 1`);
+      atRest[v.label] = { ...state, falls: { emitters: falls.emitters, cubes: falls.cubes }, baselineCursor: baseline?.eventCursor, editsApplied: later.length, reloads };
+      console.log(`${v.label}: baseline at event ${baseline?.eventCursor}, ${later.length} edits applied live, ${reloads} reloads; falls ${falls.emitters} emitters, ${falls.cubes} cubes (/blocks ${restFalls.length}); ${JSON.stringify(state)}`);
     }
-    return stopped !== undefined || script.every((c) => completed.has(c.commandId)) ? true : undefined;
-  }).catch((e: unknown) => fail(`script: ${String(e)} (${completed.size} of ${script.length} completed)`));
-  if (stopped !== undefined) fail(`script stopped: ${stopped}`);
-  const firstEdit = edits[0];
-  report.script = { commands: script.length, completed: completed.size, events: lastSeq, edits, waitedMillis: Date.now() - scriptStarted };
-  console.log(`script: ${completed.size} of ${script.length} commands completed; ${edits.length} blocks_changed, first seq ${firstEdit?.seq} (tick ${firstEdit?.tick}), last event ${lastSeq}`);
-  if (firstEdit === undefined) fail("the script made no blocks_changed");
-  else {
-    const margin = firstEdit.wallUnixMillis - readyAt;
-    report.readyBeforeFirstEditMillis = margin;
-    console.log(`both viewers were ready ${margin} ms before the first blocks_changed`);
+    emitters.rest = await fallsState(a!.page);
+    await a!.page.screenshot({ path: join(out, "breach-rest.png"), type: "png" });
+    const restAgain = await snapshot(runtimePort);
+    if (JSON.stringify(restAgain) !== JSON.stringify(rest)) fail(`the runtime moved while the viewers were read: ${JSON.stringify(restAgain)}`);
+    report.emitters = emitters;
+    report.atRest = atRest;
   }
-  // Every event reaches each viewer, then one heartbeat follows.
-  for (const v of viewers) {
-    await v.page
-      .waitForFunction((seq) => (window.symbios!.sync.status.eventCursor ?? 0) >= seq, lastSeq, { timeout: 30_000, polling: 100 })
-      .catch(() => fail(`${v.label}: its sync did not reach event ${lastSeq}`));
-  }
-  await delay(HEARTBEAT_WAIT_MILLIS);
-  const edited = await snapshot(runtimePort);
-  const cleared = await clearedInBlocks(runtimePort);
-  report.editedSnapshot = { ...edited, cleared };
-  console.log(`after the script: blocks ${JSON.stringify(edited.blocks)}, event cursor ${edited.eventCursor}, cleared [${cleared.join(",")}]`);
-  if (cleared.length === 0) fail("/blocks lists no cleared scenery after the script");
-  const live: Record<string, unknown> = {};
-  for (const v of viewers) {
-    const state = await viewerState(v.page, contracts);
-    compare(`${v.label} (after the script)`, state, edited);
-    const scenery = await sceneryState(v.page);
-    compareScenery(`${v.label} (after the script)`, scenery, cleared);
-    const pubs = await publications(v.page);
-    const baseline = pubs[0];
-    if (baseline?.kind !== "baseline") fail(`${v.label}: its first publication is ${baseline?.kind ?? "missing"}, not a baseline`);
-    else if (firstEdit !== undefined && baseline.eventCursor >= firstEdit.seq) {
-      fail(`${v.label}: its baseline holds events to ${baseline.eventCursor}, not below the first blocks_changed ${firstEdit.seq}: it downloaded the edits instead of applying them live`);
+
+  if (!untilRest) {
+    // ---- the script's edits, applied live by both viewers
+    const script = (JSON.parse(readFileSync(join(repo, SCRIPT), "utf8")) as unknown[]).map((c) => parse("ActionCommand", c));
+    const observer = new ObserverClient(`http://127.0.0.1:${runtimePort}`);
+    const completed = new Set<string>();
+    const edits: { seq: number; tick: number; wallUnixMillis: number; cause: string }[] = [];
+    let lastSeq = 0;
+    const scriptStarted = Date.now();
+    let stopped: string | undefined;
+    await until("the script to complete", SCRIPT_MILLIS, async () => {
+      for (const e of await observer.backfill(WORLD, lastSeq)) {
+        lastSeq = e.seq;
+        const p = e.payload;
+        if (p.type === "blocks_changed") edits.push({ seq: e.seq, tick: e.tick, wallUnixMillis: e.wallUnixMillis, cause: p.cause });
+        if (p.type !== "action_status_changed") continue;
+        if (p.status === "completed") completed.add(p.commandId);
+        else if (p.status === "failed" || p.status === "rejected" || p.status === "cancelled") stopped ??= `${p.commandId} (${p.kind}) ${p.status}: ${p.reasonCode}`;
+      }
+      return stopped !== undefined || script.every((c) => completed.has(c.commandId)) ? true : undefined;
+    }).catch((e: unknown) => fail(`script: ${String(e)} (${completed.size} of ${script.length} completed)`));
+    if (stopped !== undefined) fail(`script stopped: ${stopped}`);
+    const firstEdit = edits[0];
+    report.script = { commands: script.length, completed: completed.size, events: lastSeq, edits, waitedMillis: Date.now() - scriptStarted };
+    console.log(`script: ${completed.size} of ${script.length} commands completed; ${edits.length} blocks_changed, first seq ${firstEdit?.seq} (tick ${firstEdit?.tick}), last event ${lastSeq}`);
+    if (firstEdit === undefined) fail("the script made no blocks_changed");
+    else {
+      const margin = firstEdit.wallUnixMillis - readyAt;
+      report.readyBeforeFirstEditMillis = margin;
+      console.log(`both viewers were ready ${margin} ms before the first blocks_changed`);
     }
-    const later = pubs.slice(1);
-    const reloads = later.filter((p) => p.kind !== "edit").length;
-    if (reloads !== 0) fail(`${v.label}: ${reloads} reloads or baselines after its baseline: ${JSON.stringify(later.filter((p) => p.kind !== "edit"))}`);
-    if (later.length !== edits.length) fail(`${v.label}: ${later.length} edit publications, the runtime made ${edits.length} blocks_changed`);
-    if (state.downloads !== 1) fail(`${v.label}: ${state.downloads} block downloads, want 1`);
-    live[v.label] = { ...state, scenery, baselineCursor: baseline?.eventCursor, publications: pubs.map((p) => `${p.kind}@${p.eventCursor}`) };
-    console.log(`${v.label}: baseline at event ${baseline?.eventCursor}, ${later.length} edits applied live, ${reloads} reloads; hides ${scenery.hidden}; ${JSON.stringify(state)}`);
-    await v.page.screenshot({ path: join(out, `${v.label.replace(" ", "-")}-edited.jpg`), type: "jpeg", quality: 80 });
-  }
-  const editedAgain = await snapshot(runtimePort);
-  if (JSON.stringify(editedAgain) !== JSON.stringify(edited)) fail(`the runtime moved while the viewers were read: ${JSON.stringify(editedAgain)}`);
-  report.edited = live;
+    // Every event reaches each viewer, then one heartbeat follows.
+    for (const v of viewers) {
+      await v.page
+        .waitForFunction((seq) => (window.symbios!.sync.status.eventCursor ?? 0) >= seq, lastSeq, { timeout: 30_000, polling: 100 })
+        .catch(() => fail(`${v.label}: its sync did not reach event ${lastSeq}`));
+    }
+    await delay(HEARTBEAT_WAIT_MILLIS);
+    const edited = await snapshot(runtimePort);
+    const cleared = await clearedInBlocks(runtimePort);
+    report.editedSnapshot = { ...edited, cleared };
+    console.log(`after the script: blocks ${JSON.stringify(edited.blocks)}, event cursor ${edited.eventCursor}, cleared [${cleared.join(",")}]`);
+    if (cleared.length === 0) fail("/blocks lists no cleared scenery after the script");
+    const live: Record<string, unknown> = {};
+    for (const v of viewers) {
+      const state = await viewerState(v.page, contracts);
+      compare(`${v.label} (after the script)`, state, edited);
+      const scenery = await sceneryState(v.page);
+      compareScenery(`${v.label} (after the script)`, scenery, cleared);
+      const pubs = await publications(v.page);
+      const baseline = pubs[0];
+      if (baseline?.kind !== "baseline") fail(`${v.label}: its first publication is ${baseline?.kind ?? "missing"}, not a baseline`);
+      else if (firstEdit !== undefined && baseline.eventCursor >= firstEdit.seq) {
+        fail(`${v.label}: its baseline holds events to ${baseline.eventCursor}, not below the first blocks_changed ${firstEdit.seq}: it downloaded the edits instead of applying them live`);
+      }
+      const later = pubs.slice(1);
+      const reloads = later.filter((p) => p.kind !== "edit").length;
+      if (reloads !== 0) fail(`${v.label}: ${reloads} reloads or baselines after its baseline: ${JSON.stringify(later.filter((p) => p.kind !== "edit"))}`);
+      if (later.length !== edits.length) fail(`${v.label}: ${later.length} edit publications, the runtime made ${edits.length} blocks_changed`);
+      if (state.downloads !== 1) fail(`${v.label}: ${state.downloads} block downloads, want 1`);
+      live[v.label] = { ...state, scenery, baselineCursor: baseline?.eventCursor, publications: pubs.map((p) => `${p.kind}@${p.eventCursor}`) };
+      console.log(`${v.label}: baseline at event ${baseline?.eventCursor}, ${later.length} edits applied live, ${reloads} reloads; hides ${scenery.hidden}; ${JSON.stringify(state)}`);
+      await v.page.screenshot({ path: join(out, `${v.label.replace(" ", "-")}-edited.jpg`), type: "jpeg", quality: 80 });
+    }
+    const editedAgain = await snapshot(runtimePort);
+    if (JSON.stringify(editedAgain) !== JSON.stringify(edited)) fail(`the runtime moved while the viewers were read: ${JSON.stringify(editedAgain)}`);
+    report.edited = live;
 
-  // ---- restart: a new process is a new epoch
-  outage = true;
-  const stoppedAt = Date.now();
-  await stopRuntime();
-  const left: Record<string, string> = {};
-  for (const v of viewers) {
-    left[v.label] = await until(`${v.label} to leave live`, 15_000, async () => {
-      const ph = await v.page.evaluate(() => window.symbios!.driver.info.phase);
-      return ph !== "live" ? ph : undefined;
-    }).catch((e: unknown) => {
-      fail(`${v.label}: ${String(e)}`);
-      return "live";
-    });
-  }
-  report.whileDown = left;
-  console.log(`runtime stopped; viewers: ${JSON.stringify(left)}`);
-  await startRuntime(bin, runtimePort);
-  const restartedAt = Date.now();
-  const second = await snapshot(runtimePort);
-  report.secondSnapshot = second;
-  console.log(`runtime restarted after ${restartedAt - stoppedAt} ms, epoch ${second.epoch}, blocks ${JSON.stringify(second.blocks)}`);
-  if (second.epoch === first.epoch) fail(`the restarted runtime kept epoch ${first.epoch}`);
+    // ---- restart: a new process is a new epoch
+    outage = true;
+    const stoppedAt = Date.now();
+    await stopRuntime();
+    const left: Record<string, string> = {};
+    for (const v of viewers) {
+      left[v.label] = await until(`${v.label} to leave live`, 15_000, async () => {
+        const ph = await v.page.evaluate(() => window.symbios!.driver.info.phase);
+        return ph !== "live" ? ph : undefined;
+      }).catch((e: unknown) => {
+        fail(`${v.label}: ${String(e)}`);
+        return "live";
+      });
+    }
+    report.whileDown = left;
+    console.log(`runtime stopped; viewers: ${JSON.stringify(left)}`);
+    await startRuntime(bin, runtimePort);
+    const restartedAt = Date.now();
+    const second = await snapshot(runtimePort);
+    report.secondSnapshot = second;
+    console.log(`runtime restarted after ${restartedAt - stoppedAt} ms, epoch ${second.epoch}, blocks ${JSON.stringify(second.blocks)}`);
+    if (second.epoch === first.epoch) fail(`the restarted runtime kept epoch ${first.epoch}`);
 
-  // Both viewers wait at once, so each one's time is its own.
-  const converged = await Promise.all(
-    viewers.map(async (v) => {
-      const ok = await v.page
-        .waitForFunction(
-          (epoch) => {
-            const s = window.symbios!;
-            return s.ready && s.driver.info.phase === "live" && s.driver.info.epoch === epoch && s.sync.status.epoch === epoch && s.scene.ground?.store.epoch === epoch;
-          },
-          second.epoch,
-          { timeout: CONVERGE_MILLIS, polling: 100 },
-        )
-        .then(() => true, () => false);
-      return { ok, millis: Date.now() - restartedAt };
-    }),
-  );
-  // Refused reconnects that began before the restart may still be reported; the outage ends here.
-  outage = false;
-  const after: Record<string, ViewerState & { convergedMillis: number }> = {};
-  for (const [k, v] of viewers.entries()) {
-    const c = converged[k]!;
-    if (!c.ok) fail(`${v.label}: did not converge on epoch ${second.epoch} within ${CONVERGE_MILLIS} ms`);
-    const state = await viewerState(v.page, contracts);
-    after[v.label] = { ...state, convergedMillis: c.millis };
-    compare(`${v.label} (new epoch)`, state, second);
-    // The new process starts the script again; its first edit is about 30 s away.
-    compareScenery(`${v.label} (new epoch)`, await sceneryState(v.page), await clearedInBlocks(runtimePort));
-    if (state.downloads <= before[v.label]!.downloads) fail(`${v.label}: no new block download (${before[v.label]!.downloads} -> ${state.downloads})`);
-    console.log(`${v.label}: converged ${c.millis} ms after the restart; ${JSON.stringify(state)}`);
-    await v.page.screenshot({ path: join(out, `${v.label.replace(" ", "-")}-second.jpg`), type: "jpeg", quality: 80 });
+    // Both viewers wait at once, so each one's time is its own.
+    const converged = await Promise.all(
+      viewers.map(async (v) => {
+        const ok = await v.page
+          .waitForFunction(
+            (epoch) => {
+              const s = window.symbios!;
+              return s.ready && s.driver.info.phase === "live" && s.driver.info.epoch === epoch && s.sync.status.epoch === epoch && s.scene.ground?.store.epoch === epoch;
+            },
+            second.epoch,
+            { timeout: CONVERGE_MILLIS, polling: 100 },
+          )
+          .then(() => true, () => false);
+        return { ok, millis: Date.now() - restartedAt };
+      }),
+    );
+    // Refused reconnects that began before the restart may still be reported; the outage ends here.
+    outage = false;
+    const after: Record<string, ViewerState & { convergedMillis: number }> = {};
+    for (const [k, v] of viewers.entries()) {
+      const c = converged[k]!;
+      if (!c.ok) fail(`${v.label}: did not converge on epoch ${second.epoch} within ${CONVERGE_MILLIS} ms`);
+      const state = await viewerState(v.page, contracts);
+      after[v.label] = { ...state, convergedMillis: c.millis };
+      compare(`${v.label} (new epoch)`, state, second);
+      // The new process starts the script again; its first edit is about 30 s away.
+      compareScenery(`${v.label} (new epoch)`, await sceneryState(v.page), await clearedInBlocks(runtimePort));
+      if (state.downloads <= before[v.label]!.downloads) fail(`${v.label}: no new block download (${before[v.label]!.downloads} -> ${state.downloads})`);
+      console.log(`${v.label}: converged ${c.millis} ms after the restart; ${JSON.stringify(state)}`);
+      await v.page.screenshot({ path: join(out, `${v.label.replace(" ", "-")}-second.jpg`), type: "jpeg", quality: 80 });
+    }
+    report.second = after;
   }
-  report.second = after;
 } catch (e) {
   fail(`check aborted: ${(e as Error).stack ?? String(e)}`);
 } finally {

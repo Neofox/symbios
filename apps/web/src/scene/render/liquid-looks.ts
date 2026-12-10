@@ -70,3 +70,34 @@ export function liquidLook(slug: string): LiquidLook {
   if (look === undefined) throw new Error(`no look for liquid "${slug}"`);
   return look;
 }
+
+/**
+ * A falls preset for the look gate (`?falls=` on the dev page): `default` is each liquid's own
+ * falls look; `dense` doubles its cube and its cubes per lip, the lip count and its range capped at
+ * the range's top, so a fall reads as more water. The shipped look stays the default.
+ */
+export type FallPreset = "default" | "dense";
+
+const DENSE = new WeakMap<FallLook, FallLook>();
+
+/** `f` made dense: one object per look, so emitters compare equal between publications. */
+function dense(f: FallLook): FallLook {
+  let d = DENSE.get(f);
+  if (d === undefined) {
+    const top = f.perLipRange[1];
+    d = Object.freeze({
+      ...f,
+      cube: f.cube * 2,
+      perLip: Math.min(f.perLip * 2, top),
+      perLipRange: Object.freeze([Math.min(f.perLipRange[0] * 2, top), top] as const),
+    });
+    DENSE.set(f, d);
+  }
+  return d;
+}
+
+/** The falls look of the liquid `slug` under `preset`. Throws, naming the slug, when it has no look. */
+export function fallLook(slug: string, preset: FallPreset = "default"): FallLook {
+  const f = liquidLook(slug).fall;
+  return preset === "dense" ? dense(f) : f;
+}

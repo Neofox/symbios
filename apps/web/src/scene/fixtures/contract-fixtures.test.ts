@@ -2,6 +2,7 @@ import type { BlockSummary, StreamMessage, Vec3 } from "@symbios/contracts";
 import { WorldSnapshotFixtures, streamFixtures } from "@symbios/contracts/fixtures";
 import { describe, expect, it } from "vitest";
 import { blocksChangedOf } from "../blocks/events.ts";
+import { BOOKMARKS } from "../render/camera.ts";
 import { islandBlocks } from "./island-export.ts";
 
 // The contract fixtures drive the viewer's interpolation and recovery tests against the island's
@@ -83,5 +84,16 @@ describe("contract fixtures on the island export", () => {
     // The final heartbeat: the post-edit world, at the last blocks_changed seq.
     if (last.type === "heartbeat") expect(last.blocks).toEqual({ revision: lastEdit, fingerprint: mirror.fingerprint });
     expect(mirror.fingerprint).not.toBe(store.fingerprint);
+  });
+
+  it("the breach bookmark looks at breach-the-lake's dug cell", () => {
+    const v = world.volume;
+    const dug = streamFixtures["breach-the-lake"]!.flatMap((m) =>
+      m.type === "event" && m.event.payload.type === "blocks_changed" && m.event.payload.cause === "dig" ? m.event.payload.changes.map((c) => c.b) : [],
+    );
+    expect(dug).toEqual([{ x: 419, y: 26, z: 202 }]);
+    const at = dug[0]!;
+    expect(BOOKMARKS.breach?.target).toEqual([v.origin.x + at.x * v.blockMeters, v.origin.y + at.y * v.blockMeters, v.origin.z + at.z * v.blockMeters]);
+    expect(BOOKMARKS.breach?.target).toEqual([81.5, 5, -27]);
   });
 });
