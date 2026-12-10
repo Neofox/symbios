@@ -1,12 +1,12 @@
 # World-first plan — a living world before the creature mind
 
-**Status** — Drafted 2026-12-10, for review by Jérôme. Not yet approved for execution. Written against `block-world/base` at `9cdef65a`.
+**Status** — Drafted 2026-12-10, for review by Jérôme. Not yet approved for execution. Written against `block-world/base` at `9cdef65a`; status lines updated at `fffea00` the same day.
 
-> **For agentic workers:** this plan is a direction document, not an execution plan yet. Do not start implementing W0-W7 from it until Jérôme approves it. When approved, each phase W0-W7 becomes its own execution plan in the style of plans 1-5 (spec, tasks with checkboxes, gate, ledger), run in task order with a fresh implementer and a fresh reviewer per task, then a whole-branch review. No Fable agents. Every phase ends with `make test` and `make smoke` green. Phases that touch the store also run `make db-test` against a local Postgres.
+> **For agentic workers:** this plan is a direction document, not an execution plan yet. Do not start implementing W0-W7 from it until Jérôme approves it. When approved, each phase W0-W7 becomes its own execution plan in the style of plans 1-5 (spec, tasks with checkboxes, gate, ledger), run in task order with a fresh implementer per task. A task reviewer goes only to the tasks where a bug would stay silent (simulation core, merges and splits, incremental viewer state), not to schema, wiring or gate tasks. Every phase ends with a whole-branch review. No Fable agents. Every phase ends with `make test` and `make smoke` green. Phases that touch the store also run `make db-test` against a local Postgres.
 
 **Sources** — `docs/architecture.md` §2, §4, §12; `docs/brainstorming/Symbios Cognitive Architecture and Emergent Intelligence.md`; `docs/brainstorming/Symbios Core Architecture and Agent Implementation Plan.md`; `docs/brainstorming/Symbios Universe Engine Ecology and World Lab.md`; `docs/superpowers/plans/2026-12-08-block-world-roadmap.md`; `docs/superpowers/plans/2026-12-10-block-world-5-water.md`; `docs/adr/0012-block-world.md`; `docs/adr/0011-shared-island-terrain.md`; `docs/adr/0004-action-lifecycle-and-determinism.md`; `worlds/island/manifest.json`; `worlds/island/entities.json`.
 
-**Where the world stands at the head of this plan** — Plans 1-4 are done. Plan 5 (water) tasks 1-2 of 12 are done: contracts 3.0.0 and the block codec. Tasks 3-12 are not in the tree. 6 of 15 manifest actions are implemented in Go (`move_to`, `craft`, `clear`, `gather`, `dig`, `build_block`). The LLM scheduler is not wired: `MindClient.Decide` has no caller in production, so the creature runs scripted only. The production runtime runs exactly one system, `ActionSystem`; `cmd/runtime/main.go` passes `nil` systems. World events are held in memory in Wave 0A and do not survive restart.
+**Where the world stands at the head of this plan** — Plans 1-4 are done. Plan 5 (water) is in progress: tasks 1-5 (contracts 3.0.0, codec, liquid index, batched cell writes, liquid system I with checkpoint v7) and the viewer tasks 10-11 are done and pushed; task 6 (spread, drain, falls, merges) is running; tasks 7-9 and 12 remain. 6 of 15 manifest actions are implemented in Go (`move_to`, `craft`, `clear`, `gather`, `dig`, `build_block`). The LLM scheduler is not wired: `MindClient.Decide` has no caller in production, so the creature runs scripted only. The production runtime runs exactly one system, `ActionSystem`; `cmd/runtime/main.go` passes `nil` systems. Plan 5 task 8 changes this: production runs `[LiquidSystem, ActionSystem]`. World events are held in memory in Wave 0A and do not survive restart.
 
 ## 1. Goal and ordering principle
 
@@ -37,15 +37,15 @@ The mind background, from the cognitive architecture docs, so the world plan doe
 
 **Systems** — Liquid system I and II at 2 Hz (every 5 ticks); derived liquid index (cell to body, per-body layer counts, chunks and lips, top liquid per column); one batched cell writer that keeps navigation pages, wet bits, and the index in step; spill law, spread and drain, lips, falls, merges, splits via pending seeds (at most 64); build-into-liquid and splits; lake-breach wiring; `Observation.water` filled. Use the existing `State.SetLiquidInputs` hook for rain, but do not build weather yet.
 
-**Tasks**
+**Tasks** — W0 is plan 5 itself: `docs/superpowers/plans/2026-12-10-block-world-5-water.md`, tasks 1-12, tracked in its own ledger. This plan does not restate them.
 
-- [ ] Liquid system I: index, spill pass upstream-first, batched writes, wetness
-- [ ] Liquid system II: falls, merges, splits with pending seeds
-- [ ] Build-into-liquid and split handling
-- [ ] Lake-breach wiring
-- [ ] `Observation.water` (at most 8 bodies in sight, deterministic order)
-- [ ] Checkpoint v7: liquid state, lips, split-search state
-- [ ] Plan 5 task-12 breach gate: stream, captures, smoke
+- [x] Tasks 1-5: contracts 3.0.0, codec, liquid index, batched cell writes, liquid system I (spill, rain inputs, ledger, checkpoint v7)
+- [ ] Task 6: spread, drain, falls, merges
+- [ ] Task 7: build into liquid, splits with pending seeds, a second test liquid (the generic core)
+- [ ] Task 8: lake breach and production wiring
+- [ ] Task 9: `Observation.water` (at most 8 bodies in sight, deterministic order). The mind prompt line (plan 5 O2) is dropped: the mind waits (§5.1).
+- [x] Tasks 10-11: viewer labels, surfaces in place, fall particles, wet ground
+- [ ] Task 12: breach gate (stream, captures, live viewers, smoke, docs)
 
 **Materials unlocked** — None new. Water becomes a usable, visible, finite resource instead of frozen geometry. Wet ground becomes real state.
 
@@ -61,7 +61,7 @@ The mind background, from the cognitive architecture docs, so the world plan doe
 
 **Goal** — A long run survives restart, and systems run at their own cadences without breaking determinism.
 
-**Systems** — Durable event log and checkpoint save and load in `cmd/runtime` (Wave 1B). Multi-rate kernel, from `docs/architecture.md:12` and Universe Engine §B: 10 Hz movement, 1 Hz bio and ecology, 2 Hz water, plus celestial and light, weather and climate, soil and fields, vegetation and growth, decomposition and populations. Each system declares cadence, phase and order, read and write sets, dependencies, and emitted events. Checkpoint must capture clock, RNG state, system phases and next-due ticks, universe and law versions, pending actions, active fields, and the durable cursor.
+**Systems** — Durable event log and checkpoint save and load in `cmd/runtime` (Wave 1B). Multi-rate kernel, built on the `Scheduled` interface plan 5 task 5 added in `internal/world/step.go` (a system declares its cadence and its dirty chunks), not on a new registry, from `docs/architecture.md:12` and Universe Engine §B: 10 Hz movement, 1 Hz bio and ecology, 2 Hz water, plus celestial and light, weather and climate, soil and fields, vegetation and growth, decomposition and populations. Each system declares cadence, phase and order, read and write sets, dependencies, and emitted events. Checkpoint must capture clock, RNG state, system phases and next-due ticks, universe and law versions, pending actions, active fields, and the durable cursor.
 
 **Tasks**
 
@@ -103,7 +103,11 @@ The mind background, from the cognitive architecture docs, so the world plan doe
 
 **Determinism and perf risks** — Weather RNG must be seeded and persisted. Per-tick cost of field updates: use coarse and sparse fields, not per-block updates. Season length versus testability: a 60-day year at 12 real hours per simulated day is untestable in real time, so the kernel needs an accelerated lab clock. Do not leak the weather formula to the mind, only perceptible values.
 
-**Gate** — Headless multi-year run (accelerated) showing distinct seasons, rain events that add accounted litres, temperature and light curves that match the celestial model, and no reroll after restart. This is the Universe Engine §17 acceptance slice, minus vegetation (W4).
+**Rain reaches bodies only until W3.** Plan 5 R1 adds rain to the finite water bodies under the rain area; rain on dry ground adds nothing and the sea gains nothing. Runoff, soil absorption and puddles on dry ground are W3. W2's rain gate is therefore measured over bodies.
+
+**Resolve: split search under steady rain.** Plan 5 restarts a body's split search on any write to that body (ruling M15), so a body written every step never finishes a split. Plan 5 never writes a body every step, but steady rain does: a pool cut in two while it rains stays one body until the rain stops. Decide this in W2 before rain runs for long, for example by letting a volume-only write (rain, spill) keep the search open, since adding litres to existing cells cannot connect two groups.
+
+**Gate** — Headless multi-year run (accelerated) showing distinct seasons, rain events over bodies that add accounted litres, temperature and light curves that match the celestial model, and no reroll after restart. This is the Universe Engine §17 acceptance slice, minus vegetation (W4).
 
 ### W3 — Soil, fields, and hydrology coupling
 
@@ -167,6 +171,8 @@ The mind background, from the cognitive architecture docs, so the world plan doe
 - [ ] Subsoil layering as world state, not converter visuals
 - [ ] Entity `gather` with regeneration (`regenPerHour`)
 - [ ] Erosion and deposition: implement if cheap, otherwise record the deferral
+
+**Lava (option).** Plan 5's liquid core is generic: a liquid is a `BlockMaterial` with `liquid` rules (`minDepthMm`, `spillHeadMm`, `lipLitersPerTick`, `stepTicks`, `wets`), and plan 5 task 7 proves it with a second test liquid. Lava, if wanted, is a new material with its own rules (slower `stepTicks`, `wets` false) and its own look in `LIQUID_LOOKS`; contact with water (cooling to stone) would be a new rule, decided then.
 
 **Materials unlocked** — Gravel, limestone, granite, sandstone, salt, sulfur, coal, metal ore (iron ore as a distinct ore, not generic `block.ore`), gemstone (rare, decorative only, no functional use, to test whether the mind invents a use). Clay variants and peat.
 
@@ -280,6 +286,7 @@ All chains use only world systems from §2. Station is named where required; sta
 
 ### 5.1 Deferred, explicitly
 
+- **Ruled by Jérôme, 2026-12-10: the mind waits until the world is finished, and will probably be rewritten.** Do not change `apps/mind` during the world phase, not even to describe a new world feature in the prompt (plan 5 O2 was dropped for this reason). World features reach the creature through `Observation`, which the future mind reads.
 - The scheduler and deliberation loop (`MindClient.Decide` has no caller in production; do not wire it in the world phase). The mind is exercised standalone and in smoke tests; that is enough until the world gates are green.
 - L1 acquired reasoning, L2 semantic decisions, L3 and L4 LLM deliberation and reflection, the reasoning router, and metacognition. No learned mechanisms, no DSL execution, no skill promotion.
 - Memory, journal, goals, and reflection as runtime systems. Schemas exist (`goal`, `memory`, `journal-entry`); no runtime consumer exists. Do not build a memory store in the world phase.
@@ -343,10 +350,12 @@ Do not paper over these. Each one needs a ruling recorded as an amendment to the
 10. World Lab sequencing gap: the brainstorming doc says the next initiative "can start on 9 December 2026 if the block-world integration and review gates are met", but on this branch plan 3's look gate is still open, plans 6-8 have no plan files, and plan 5 is approved-but-unexecuted per the docs. The gate condition is not yet met in the docs.
 11. Missing weather plan: plan 5 R2 carries rain-on-dry-ground, puddles, runoff, soil moisture, and evaporation to "a weather plan not yet in the roadmap". No such plan, spec, or ADR exists. The World Lab doc's §6.2-6.3 describes that system, but as brainstorming, not as a roadmap item. This plan (W2-W3) is that weather plan.
 12. Fingerprint excludes scenery (ADR 0012, acknowledged cost): the world fingerprint covers chunks plus water only. A viewer that mis-applies a clear or gather is not detected by fingerprint, only by the summary revision moving. Relevant to ecology later: any future vegetation state stored as scenery would inherit this blind spot unless the fingerprint rule changes (see W4).
-13. Lake-breach prediction gap (plan 5 G2): "What follows the cut has not been simulated". The predicted refill-and-return-to-5875 outcome is a prediction from §11.7.3, not a tested result. Task 8 of plan 5 records the end state without matching a prediction.
+13. Lake-breach prediction gap (plan 5 G2): "What follows the cut has not been simulated". The predicted refill-and-return-to-5875 outcome is a prediction from §11.7.3, not a tested result. Resolved in plan 5: Jérôme chose gate option A (the breach is transient, the island is kept), and task 8 records the end state instead of matching a prediction.
+14. Split search versus steady rain (plan 5 ruling M15 versus W2 rain): see W2, "Resolve: split search under steady rain".
 
 ## 8. Ledger
 
 - [ ] 2026-12-10: drafted for review, not yet approved for execution.
+- [x] 2026-12-10: Jérôme ruled the mind waits until the world is finished (§5.1). Status lines, W0 tasks, W1 kernel basis, W2 rain scope and split-search risk, the W5 lava option, the review policy and contradiction 14 updated after a controller read.
 - [ ] Approval by Jérôme: pending. Record the approval and any revisions here.
 - [ ] On approval, split W0-W7 into execution plans in the style of plans 1-5, and relabel the roadmap (plan 6 becomes 3.1.0, not 2.3.0).
