@@ -181,7 +181,8 @@ export function floor(set: Setter, size: Size = DEFAULT_SIZE): void {
 /**
  * Writes `to` into each cell of a fixture as one edit, event `seq`, stamped with the shared codec,
  * and returns its edit publication with the Ground that follows it. A write may name a body. Wet
- * bits are kept as they are: the written cells must not change contact wetness.
+ * bits are kept as they are: the written cells must not change contact wetness, and a write that
+ * would (on itself or a face-neighbour) throws (the Task 2 review's Minor 7).
  */
 export function editFixture(f: Fixture, writes: readonly { pos: BlockPos; to: string; body?: string }[], seq = f.store.eventCursor + 1): { pub: BlockPublication; ground: Ground } {
   const store = f.store;
@@ -199,10 +200,29 @@ export function editFixture(f: Fixture, writes: readonly { pos: BlockPos; to: st
     v[k] = store.materials.indexOf(to);
     return { pos, from, to: v[k]!, ...(body === undefined ? {} : { body }) };
   });
+  requireWetnessKept(f, values, writes.map((w) => w.pos));
   const chunks = [...values].sort((a, b) => a[0] - b[0]).map(([i, v]) => ({ i, revision: seq, fingerprint: chunkFingerprint(v, store.chunk(i).wet) }));
   const applied = store.applyChange({ cells, wet: [], bodies: [], removedBodies: [], chunks, scenery: [] }, seq);
   const pub: BlockPublication = { kind: "edit", previous: store, ...applied };
   return { pub, ground: f.ground.update(pub) };
+}
+
+/**
+ * Throws when the edit `values` (chunk index to its cells after the edit) would change contact
+ * wetness (W8) at a written cell or a face-neighbour of one: editFixture keeps the wet bits.
+ */
+function requireWetnessKept(f: Fixture, values: ReadonlyMap<number, Uint16Array>, written: readonly BlockPos[]): void {
+  const store = f.store;
+  const wettable = f.rules.materials.map((m) => m.wettable);
+  const wets = f.rules.materials.map((m) => m.liquid?.wets === true);
+  const after = (p: BlockPos): number => values.get(store.chunkIndexAt(p))?.[cellIndex(p.x & 15, p.y & 15, p.z & 15)] ?? store.materialAt(p);
+  const near = (p: BlockPos): BlockPos[] => STEPS.map(([dx, dy, dz]) => ({ x: p.x + dx, y: p.y + dy, z: p.z + dz })).filter((q) => store.contains(q));
+  for (const w of written) {
+    for (const p of [w, ...near(w)]) {
+      const wet = wettable[after(p)]! && near(p).some((q) => wets[after(q)]!);
+      if (wet !== store.wetAt(p)) throw new Error(`editFixture: the write at (${w.x},${w.y},${w.z}) makes (${p.x},${p.y},${p.z}) ${wet ? "wet" : "dry"}; use editBetween`);
+    }
+  }
 }
 
 /** How `editBetween` names the body of each cell it makes liquid. */

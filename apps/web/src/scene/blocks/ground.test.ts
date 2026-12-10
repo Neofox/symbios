@@ -655,3 +655,18 @@ describe("label pass stats (T10 M2, M5)", () => {
     expect(before.ground.stats.fallback).toBe(false);
   });
 });
+
+describe("editFixture keeps wet bits only where contact wetness holds (T2 Minor 7)", () => {
+  const dry = () => sharedFixture((set) => {
+    for (let x = 0; x < SIZE; x++) for (let z = 0; z < SIZE; z++) for (let y = 0; y < 4; y++) set(x, y, z, "stone");
+    set(5, 3, 5, "dirt");
+  }, []);
+
+  it("refuses a write that would wet a face-neighbour", () => {
+    expect(() => editFixture(dry(), [{ pos: { x: 5, y: 4, z: 5 }, to: "water", body: "wb_x" }])).toThrow(/editFixture: the write at \(5,4,5\) makes \(5,3,5\) wet/);
+  });
+
+  it("accepts a write that leaves contact wetness as it is", () => {
+    expect(() => editFixture(dry(), [{ pos: { x: 6, y: 4, z: 5 }, to: "stone" }])).not.toThrow();
+  });
+});
