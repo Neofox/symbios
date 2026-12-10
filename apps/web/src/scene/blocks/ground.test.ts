@@ -349,7 +349,7 @@ describe("incremental labels (plan 5, V1)", () => {
     const absorbed = 2;
     for (const [named, by] of [["the survivor", undefined], ["the absorbed body (robustness)", "wb_f000001"]] as const) {
       it(`when the connecting write names ${named}`, () => {
-        // `body` names the body that owns the cell at the end of the step: the survivor. Naming the
+        // `body` names the cell's owner after the step's merges: the survivor. Naming the
         // absorbed body is outside that contract; the viewer still labels it, as robustness.
         const { change, ground } = editBetween(before, after, by === undefined ? {} : { body: () => by });
         expect(change.cells).toHaveLength(1);

@@ -211,8 +211,9 @@ export interface EditOptions {
   readonly seq?: number;
   /**
    * The body a cell that becomes liquid names; by default the body whose region holds it in the
-   * after world, as its verification labelled it: the body that owns the cell at the end of the
-   * step, which is the contract (plan 5, V1). A test may name another one, such as a body the same
+   * after world, as its verification labelled it: the owner after the step's merges, which is the
+   * contract (plan 5, V1; a same-tick split relabels after the write, and the viewer floods each
+   * fresh body from its anchor). A test may name another one, such as a body the same
    * event removes, to check that the viewer tolerates it by placing the cell by adjacency or by
    * labelling everything again.
    */

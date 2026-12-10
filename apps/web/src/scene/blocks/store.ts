@@ -45,9 +45,10 @@ export interface CellWrite {
   readonly from: number;
   readonly to: number;
   /**
-   * For a write that makes the cell liquid, and only then (plan 5, V1 and I19), the body that owns
-   * the cell at the end of the step: one the store holds after the change. A body the viewer does
-   * not find there is tolerated: Ground places the cell by the live body it touches, or labels
+   * For a write that makes the cell liquid, and only then (plan 5, V1 and I19), the cell's owner
+   * after the step's merges: one the store holds after the change. A same-tick split relabels after
+   * the write, and the viewer floods each fresh body from its anchor. A body the viewer does not
+   * find there is tolerated: Ground places the cell by the live body it touches, or labels
    * everything again.
    */
   readonly body?: WaterBodyId;

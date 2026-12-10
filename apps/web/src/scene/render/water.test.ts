@@ -367,6 +367,175 @@ describe("surfaces in place (plan 5, V2)", () => {
   });
 });
 
+describe("every exposed column draws (final review I1)", () => {
+  type Rig = ReturnType<typeof createWater>;
+  const meshesOf = (rig: Rig): Mesh[] => rig.group.children.filter((o): o is Mesh => (o as Mesh).isMesh && o.name.startsWith("water_region_"));
+  /** Each drawn mesh's name and its up-facing quads' world positions, its offset included, sorted. */
+  const snapshot = (rig: Rig): string[] =>
+    meshesOf(rig).map((m) => {
+      const p = m.geometry.getAttribute("position").array as Float32Array;
+      const ys: number[] = [];
+      for (let i = 0; i < p.length; i += 3) ys.push(p[i]!, Math.fround(p[i + 1]! + m.position.y), p[i + 2]!);
+      return `${m.name}: ${ys.join(",")}`;
+    }).sort();
+  const fresh = (ground: Fixture["ground"]): string[] => {
+    const rig = createWater();
+    rig.apply(ground);
+    const out = snapshot(rig);
+    rig.dispose();
+    return out;
+  };
+  /** The block columns ("x,z") the rig draws for body `id`, at any height, with each one's world y. */
+  const drawn = (rig: Rig, id: string): Map<string, number> => {
+    const out = new Map<string, number>();
+    for (const m of meshesOf(rig)) {
+      if (!m.name.endsWith(`_${id}`) && !m.name.endsWith(`_${id}_capped`)) continue;
+      const data = { positions: m.geometry.getAttribute("position").array as Float32Array, normals: m.geometry.getAttribute("normal").array as Float32Array, indices: m.geometry.getIndex()!.array as Uint32Array };
+      for (const q of quads(data)) {
+        if (q.normal[1] !== 1) continue;
+        for (let bx = Math.round((q.x0 + 4) * 2); bx < Math.round((q.x1 + 4) * 2); bx++)
+          for (let bz = Math.round((q.z0 + 4) * 2); bz < Math.round((q.z1 + 4) * 2); bz++) out.set(`${bx},${bz}`, +(q.y0 + m.position.y).toFixed(4));
+      }
+    }
+    return out;
+  };
+  /**
+   * The oracle, from cells and labels only: each column's top cell of body `id` (the cell above is
+   * not the body's) draws at min(level, that cell's top), unless a solid directly above covers a
+   * surface at the cell's top.
+   */
+  const exposed = (f: { ground: Fixture["ground"] }, id: string): Map<string, number> => {
+    const g = f.ground, s = g.store.volume.size;
+    const level = g.store.waterBody(id)!.levelMm;
+    const out = new Map<string, number>();
+    for (let x = 0; x < s.x; x++)
+      for (let z = 0; z < s.z; z++)
+        for (let y = 0; y < s.y; y++) {
+          if (g.waterAtCell({ x, y, z })?.id !== id || g.waterAtCell({ x, y: y + 1, z })?.id === id) continue;
+          const top = -2000 + (y + 1) * 500;
+          const h = Math.min(level, top);
+          if (h >= top && g.solidAt({ x, y: y + 1, z })) continue;
+          out.set(`${x},${z}`, h / 1000);
+        }
+    return out;
+  };
+
+  // A one-cell pool on stone, layer 4 (0 to 500 mm), walled in layer 4.
+  const brim = (level: number) => fixture((set) => {
+    floor(set);
+    for (let x = 4; x <= 6; x++) for (let z = 4; z <= 6; z++) set(x, 4, z, "stone");
+    set(5, 4, 5, "water");
+  }, [body("wb_p", { x: 5, y: 4, z: 5 }, level)]);
+
+  for (const level of [504, 600]) {
+    it(`a one-cell pool brimming at ${level} mm draws at its cell's top`, () => {
+      const f = brim(level);
+      expect(tops(f, 0.5)).toEqual(new Set(["5,5"]));
+      const meshes = [...waterRegions(f.ground).values()];
+      expect(meshes).toHaveLength(1);
+      expect(area(meshes[0]!)).toBeCloseTo(0.25, 9);
+      const rig = createWater();
+      rig.apply(f.ground);
+      expect(drawn(rig, "wb_p")).toEqual(exposed(f, "wb_p"));
+      rig.dispose();
+    });
+  }
+
+  it("a capped column stays at its layer top while the level moves, and the rest move in place", () => {
+    // wb_m holds (5..6, 4, 5) and (5, 5, 5): column (5, 5) tops out in layer 5, which holds the
+    // level, and column (6, 5) in layer 4, capped at its top, 500 mm.
+    const mixed = (level: number) => fixture((set) => {
+      floor(set);
+      for (let x = 4; x <= 7; x++) for (let z = 4; z <= 6; z++) set(x, 4, z, "stone");
+      set(5, 4, 5, "water");
+      set(6, 4, 5, "water");
+      set(5, 5, 5, "water");
+    }, [body("wb_m", { x: 5, y: 4, z: 5 }, level)]);
+    const before = mixed(700);
+    const rig = createWater();
+    rig.apply(before.ground);
+    expect(drawn(rig, "wb_m")).toEqual(new Map([["5,5", 0.7], ["6,5", 0.5]]));
+    expect(drawn(rig, "wb_m")).toEqual(exposed(before, "wb_m"));
+    const after = mixed(800);
+    const { pub, ground } = editBetween(before, after);
+    rig.apply(ground, pub);
+    expect(rig.stats.regionsBuilt).toBe(0);
+    expect(drawn(rig, "wb_m")).toEqual(new Map([["5,5", 0.8], ["6,5", 0.5]]));
+    expect(snapshot(rig)).toEqual(fresh(ground));
+    rig.dispose();
+  });
+
+  it("a brimming pool moved within its level's layer stays at its cell's top", () => {
+    const before = brim(504);
+    const rig = createWater();
+    rig.apply(before.ground);
+    const { pub, ground } = editBetween(before, brim(600));
+    rig.apply(ground, pub);
+    expect(drawn(rig, "wb_p")).toEqual(new Map([["5,5", 0.5]]));
+    expect(snapshot(rig)).toEqual(fresh(ground));
+    rig.dispose();
+  });
+
+  it("a lake whose level crosses into a layer it has barely spread into keeps its area", () => {
+    // The breach's refill in small: wb_lake fills 8 x 8 cells of layer 4 and rises past 500 mm,
+    // into layer 5, where it has spread into one cell so far. Every other column is capped at
+    // 500 mm; none disappears.
+    const lake = (level: number, spread: boolean) => fixture((set) => {
+      floor(set);
+      for (let x = 3; x <= 12; x++) for (let z = 3; z <= 12; z++) set(x, 4, z, x === 3 || x === 12 || z === 3 || z === 12 ? "stone" : "water");
+      if (spread) set(5, 5, 5, "water");
+    }, [body("wb_lake", { x: 4, y: 4, z: 4 }, level)]);
+    const before = lake(480, false);
+    const rig = createWater();
+    rig.apply(before.ground);
+    expect(drawn(rig, "wb_lake").size).toBe(64);
+    const after = lake(520, true);
+    const { pub, ground } = editBetween(before, after);
+    rig.apply(ground, pub);
+    const now = drawn(rig, "wb_lake");
+    expect(now.size).toBe(64);
+    expect(now).toEqual(exposed(after, "wb_lake"));
+    expect(now.get("5,5")).toBe(0.52);
+    expect(now.get("6,6")).toBe(0.5);
+    expect(snapshot(rig)).toEqual(fresh(ground));
+    rig.dispose();
+  });
+});
+
+describe("relabelled chunks rebuild (T10 M8)", () => {
+  it("a cut-off part that a written cell joins to another body leaves the old body's mesh", () => {
+    // 32 x 16 x 128 blocks: two render regions along z. wb_a holds x 4..9 of row z 4 in layer 4 and
+    // an arm along x 8 from z 4 to z 70, into region 1. A cobble at x 7 cuts it; water at x 10..11
+    // joins the cut-off part, the arm included, to wb_b (x 12..13). Both keep their level, so
+    // neither body's surface changes (sameSurface), and every written cell lies in region 0.
+    const size = { x: 32, y: 16, z: 128 };
+    const level = 300;
+    const row = (after: boolean) => fixture((set) => {
+      floor(set, size);
+      for (let x = 4; x <= 13; x++) {
+        if (x === 7 && after) set(x, 4, 4, "cobble");
+        else if (x < 10 || x > 11 || after) set(x, 4, 4, "water");
+      }
+      for (let z = 5; z <= 70; z++) set(8, 4, z, "water");
+    }, [body("wb_a", { x: 4, y: 4, z: 4 }, level), body("wb_b", { x: 12, y: 4, z: 4 }, level)], size);
+    const before = row(false);
+    const rig = createWater();
+    rig.apply(before.ground);
+    const names = () => rig.group.children.map((o) => o.name).filter((n) => n.startsWith("water_region_")).sort();
+    expect(names()).toEqual(["water_region_0_wb_a", "water_region_0_wb_b", "water_region_1_wb_a"]);
+    const { pub, ground } = editBetween(before, row(true));
+    expect(ground.stats.incremental).toBe(true);
+    expect(pub.changedBodies.every((id) => sameSurface(before.store.waterBody(id)!, ground.store.waterBody(id)!))).toBe(true);
+    rig.apply(ground, pub);
+    expect(names()).toEqual(["water_region_0_wb_a", "water_region_0_wb_b", "water_region_1_wb_b"]);
+    const other = createWater();
+    other.apply(ground);
+    expect(names()).toEqual(other.group.children.map((o) => o.name).filter((n) => n.startsWith("water_region_")).sort());
+    other.dispose();
+    rig.dispose();
+  });
+});
+
 describe("lighting", () => {
   it("follows the shared key direction and ambient colour", () => {
     const rig = createWater();

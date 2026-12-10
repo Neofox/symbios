@@ -73,6 +73,13 @@ export class Ground {
   readonly #ordinals: ReadonlyMap<string, number>;
   readonly #ids: readonly string[]; // index = ordinal
   readonly #bodies: ReadonlyMap<string, WaterBody>;
+  /**
+   * The chunks, ascending, whose labels the incremental edit pass (`#follow`) wrote: a consumer
+   * that draws per body rebuilds them, since a cut-off part relabelled between two bodies whose
+   * surfaces did not change still changes which body draws it (T10 M8). Empty for any other
+   * Ground: a full build or a relabel, whose consumers rebuild from the changed chunks and bodies.
+   */
+  readonly relabelledChunks: readonly number[];
 
   private constructor(
     store: BlockStore,
@@ -84,6 +91,7 @@ export class Ground {
     ordinals: ReadonlyMap<string, number>,
     ids: readonly string[],
     stats: GroundStats,
+    relabelledChunks: readonly number[] = [],
   ) {
     this.store = store;
     this.#rules = rules;
@@ -95,6 +103,7 @@ export class Ground {
     this.#ids = ids;
     this.#bodies = new Map(store.water.map((b) => [b.id, b]));
     this.stats = stats;
+    this.relabelledChunks = relabelledChunks;
   }
 
   /**
@@ -763,7 +772,7 @@ export class Ground {
       labeledChunks,
       unlabeledWater: unlabeled,
       relabelledCells: changed.size,
-    });
+    }, [...touched].sort((a, b) => a - b));
   }
 }
 

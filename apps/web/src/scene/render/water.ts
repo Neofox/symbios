@@ -26,10 +26,13 @@ import { sceneUniforms } from "./materials.ts";
 
 /**
  * Flat liquid from verified bodies, and the sky dome. Water is cosmetic: a body's surface is a flat
- * quad set at `levelMm / 1000` over the cells of its region that hold the level, merged per 32 m
- * render region and per body, in its liquid's look (LIQUID_LOOKS, by the anchor's material).
- * Nothing is inferred from terrain. Water has no waves, time, reflection or refraction, and
- * neither casts nor receives shadows. Falls are cube particles (`falls.ts`).
+ * quad over the top cell of each column of its region (the cell above is not the body's), at
+ * min(`levelMm`, that cell's top) / 1000, unless a solid directly above covers it there. A column
+ * whose top cell lies below the level's layer is capped at its cell's top: a level may stand above
+ * a region's highest cells while the water waits to spread upward (W2). Quads merge per 32 m render
+ * region and per body, in its liquid's look (LIQUID_LOOKS, by the anchor's material). Nothing is
+ * inferred from terrain. Water has no waves, time, reflection or refraction, and neither casts nor
+ * receives shadows. Falls are cube particles (`falls.ts`).
  */
 
 /** Distance, in metres, the open sea reaches past the volume. */
@@ -68,42 +71,33 @@ interface Layout {
   readonly bm: number;
   /** Render regions along x and z. */
   readonly regions: { readonly x: number; readonly z: number };
-  /** Distinct block layers that hold a body's level, ascending. */
-  readonly layers: readonly number[];
-  /** Body id to its 1-based index in the store's list, the layer of its level, and its liquid's slug. */
+  /** Body id to its 1-based index in the store's list, and its liquid's slug. */
   readonly bodyIndex: ReadonlyMap<string, number>;
-  readonly bodyLayer: ReadonlyMap<string, number>;
   readonly liquid: ReadonlyMap<string, string>;
 }
 
 function layoutOf(ground: Ground): Layout {
   const store = ground.store;
   const bodyIndex = new Map<string, number>();
-  const bodyLayer = new Map<string, number>();
   const liquid = new Map<string, string>();
-  const layers = new Set<number>();
   store.water.forEach((b, i) => {
     bodyIndex.set(b.id, i + 1);
-    const layer = levelLayer(ground, b.levelMm);
-    bodyLayer.set(b.id, layer);
     liquid.set(b.id, store.materials[store.materialAt(b.anchor)]!);
-    if (layer >= 0 && layer < store.volume.size.y) layers.add(layer);
   });
   return {
     ground,
     bm: store.volume.blockMeters,
     regions: { x: Math.ceil(store.chunkGrid.x / REGION_CHUNKS), z: Math.ceil(store.chunkGrid.z / REGION_CHUNKS) },
-    layers: [...layers].sort((a, b) => a - b),
     bodyIndex,
-    bodyLayer,
     liquid,
   };
 }
 
 /**
  * Where a level draws: its layer, and whether it sits exactly at the layer's top, where a solid
- * directly above hides the cell (`covered`). A level that keeps this key keeps its cells' surface,
- * so its meshes can move in place.
+ * directly above hides the cell (`covered`). A level that keeps this key keeps its cells' surface:
+ * the columns whose top cell lies in or above its layer draw at the level and move in place, and
+ * the capped ones, below it, keep their cells' tops.
  */
 function surfaceKey(ground: Ground, levelMm: number): number {
   const v = ground.store.volume;
@@ -125,73 +119,101 @@ function regionOfChunk(layout: Layout, index: number): number {
 }
 
 /**
- * Top faces of one region: per layer, a greedy merge of the cells holding a body's exposed level,
- * into `out` of the body's key (its 1-based index in the store's list).
+ * Top faces of one region: per block layer, a greedy merge of the top cells of each body's columns
+ * (the cell above is not the body's) at min(level, the cell's top), into `out` of the body's key
+ * (its 1-based index in the store's list) and whether the cells are capped below the level.
  */
-function regionSurfaces(layout: Layout, rx: number, rz: number, out: (key: number) => MeshBuilder): void {
+function regionSurfaces(layout: Layout, rx: number, rz: number, out: (key: number, capped: boolean) => MeshBuilder): void {
   const { ground, bm } = layout;
   const store = ground.store;
   const v = store.volume;
+  const g = store.chunkGrid;
   const span = 16 * REGION_CHUNKS;
   const x0 = rx * span, z0 = rz * span;
   const w = Math.min(span, v.size.x - x0), d = Math.min(span, v.size.z - z0);
   const bodies = store.water;
   const mask = new Int32Array(w * d);
-  // Per label ordinal of the Ground: the body's mask key (its 1-based index in the store's list)
-  // when its level lies in the layer, else 0.
+  // Per label ordinal of the Ground: the body's mask key (its 1-based index in the store's list).
   const keys = new Int32Array(ground.labelOrdinals);
-  for (const by of layout.layers) {
-    mask.fill(0);
-    let any = false;
-    for (let ord = 1; ord < keys.length; ord++) {
-      const b = ground.labelBody(ord);
-      keys[ord] = b !== undefined && layout.bodyLayer.get(b.id) === by ? layout.bodyIndex.get(b.id)! : 0;
-    }
-    // Labels are read straight from the Ground: waterAtCell per cell, without its allocations.
-    const layer = CHUNK_SIZE * CHUNK_SIZE * (by & 15);
-    for (let cz = z0 >> 4; cz < (z0 + d) >> 4; cz++) {
-      for (let cx = x0 >> 4; cx < (x0 + w) >> 4; cx++) {
-        const labels = ground.waterLabels(store.chunkIndex(cx, by >> 4, cz));
-        if (labels === undefined) continue;
-        for (let lz = 0; lz < CHUNK_SIZE; lz++) {
-          for (let lx = 0; lx < CHUNK_SIZE; lx++) {
-            const ord = labels[lx + CHUNK_SIZE * lz + layer]!;
-            if (ord === 0) continue;
-            const key = keys[ord]!;
-            const x = (cx << 4) + lx, z = (cz << 4) + lz;
-            if (key === 0 || covered(ground, x, by, z, bodies[key - 1]!.levelMm)) continue;
-            mask[x - x0 + w * (z - z0)] = key;
-            any = true;
+  for (let ord = 1; ord < keys.length; ord++) {
+    const b = ground.labelBody(ord);
+    keys[ord] = b === undefined ? 0 : layout.bodyIndex.get(b.id)!;
+  }
+  const baseMm = Math.round(v.origin.y * 1000), blockMm = Math.round(bm * 1000);
+  const layerCells = CHUNK_SIZE * CHUNK_SIZE;
+  for (let cy = 0; cy < g.y; cy++) {
+    let labelled = false;
+    for (let cz = z0 >> 4; cz < (z0 + d) >> 4 && !labelled; cz++)
+      for (let cx = x0 >> 4; cx < (x0 + w) >> 4 && !labelled; cx++) labelled = ground.waterLabels(store.chunkIndex(cx, cy, cz)) !== undefined;
+    if (!labelled) continue;
+    for (let ly = 0; ly < CHUNK_SIZE; ly++) {
+      const by = cy * CHUNK_SIZE + ly;
+      const topMm = baseMm + (by + 1) * blockMm;
+      mask.fill(0);
+      let any = false;
+      // Labels are read straight from the Ground: waterAtCell per cell, without its allocations.
+      for (let cz = z0 >> 4; cz < (z0 + d) >> 4; cz++) {
+        for (let cx = x0 >> 4; cx < (x0 + w) >> 4; cx++) {
+          const labels = ground.waterLabels(store.chunkIndex(cx, cy, cz));
+          if (labels === undefined) continue;
+          const above = ly < CHUNK_SIZE - 1 ? labels : cy + 1 < g.y ? ground.waterLabels(store.chunkIndex(cx, cy + 1, cz)) : undefined;
+          const aboveLayer = layerCells * ((ly + 1) & 15);
+          for (let lz = 0; lz < CHUNK_SIZE; lz++) {
+            for (let lx = 0; lx < CHUNK_SIZE; lx++) {
+              const k = lx + CHUNK_SIZE * lz;
+              const ord = labels[k + layerCells * ly]!;
+              if (ord === 0 || keys[ord] === 0 || above?.[k + aboveLayer] === ord) continue;
+              const key = keys[ord]!;
+              const x = (cx << 4) + lx, z = (cz << 4) + lz;
+              if (covered(ground, x, by, z, Math.min(bodies[key - 1]!.levelMm, topMm))) continue;
+              mask[x - x0 + w * (z - z0)] = key;
+              any = true;
+            }
           }
         }
       }
-    }
-    if (!any) continue;
-    for (let z = 0; z < d; z++) {
-      for (let x = 0; x < w; x++) {
-        const key = mask[x + w * z]!;
-        if (key === 0) continue;
-        let ex = x + 1;
-        while (ex < w && mask[ex + w * z] === key) ex++;
-        let ez = z + 1;
-        grow: for (; ez < d; ez++) for (let i = x; i < ex; i++) if (mask[i + w * ez] !== key) break grow;
-        for (let j = z; j < ez; j++) for (let i = x; i < ex; i++) mask[i + w * j] = 0;
-        out(key).top(v.origin.x + (x0 + x) * bm, v.origin.x + (x0 + ex) * bm, bodies[key - 1]!.levelMm / 1000, v.origin.z + (z0 + z) * bm, v.origin.z + (z0 + ez) * bm);
+      if (!any) continue;
+      for (let z = 0; z < d; z++) {
+        for (let x = 0; x < w; x++) {
+          const key = mask[x + w * z]!;
+          if (key === 0) continue;
+          let ex = x + 1;
+          while (ex < w && mask[ex + w * z] === key) ex++;
+          let ez = z + 1;
+          grow: for (; ez < d; ez++) for (let i = x; i < ex; i++) if (mask[i + w * ez] !== key) break grow;
+          for (let j = z; j < ez; j++) for (let i = x; i < ex; i++) mask[i + w * j] = 0;
+          const level = bodies[key - 1]!.levelMm;
+          out(key, level > topMm).top(v.origin.x + (x0 + x) * bm, v.origin.x + (x0 + ex) * bm, Math.min(level, topMm) / 1000, v.origin.z + (z0 + z) * bm, v.origin.z + (z0 + ez) * bm);
+        }
       }
     }
   }
 }
 
-/** The surfaces of region `key`, per body ID; bodies with no surface there are absent. */
-function regionBodies(layout: Layout, key: number): Map<string, WaterMeshData> {
+/**
+ * The surfaces of region `key`, per mesh name suffix: a body's ID for the columns drawn at its
+ * level, and its ID plus `_capped` for the columns capped at their cells' tops. Absent when empty.
+ */
+function regionBodies(layout: Layout, key: number): Map<string, { readonly id: string; readonly data: WaterMeshData }> {
   const builders = new Map<number, MeshBuilder>();
   const rx = key % layout.regions.x, rz = Math.floor(key / layout.regions.x);
-  regionSurfaces(layout, rx, rz, (k) => builders.get(k) ?? builders.set(k, new MeshBuilder()).get(k)!);
-  const out = new Map<string, WaterMeshData>();
+  // Builder key: 2 * body key, plus 1 when capped.
+  regionSurfaces(layout, rx, rz, (k, capped) => {
+    const b = 2 * k + (capped ? 1 : 0);
+    return builders.get(b) ?? builders.set(b, new MeshBuilder()).get(b)!;
+  });
+  const out = new Map<string, { id: string; data: WaterMeshData }>();
   const bodies = layout.ground.store.water;
-  for (const [k, b] of builders) if (!b.empty) out.set(bodies[k - 1]!.id, b.build());
+  for (const [k, b] of builders) {
+    if (b.empty) continue;
+    const id = bodies[(k >> 1) - 1]!.id;
+    out.set((k & 1) === 1 ? `${id}${CAPPED}` : id, { id, data: b.build() });
+  }
   return out;
 }
+
+/** The suffix of a body's capped surface: its columns drawn at their cells' tops, below its level. */
+const CAPPED = "_capped";
 
 /**
  * The surfaces of every render region, every body's merged, keyed `rx + regionsX * rz`; regions
@@ -352,8 +374,12 @@ function liquidMaterial(look: LiquidLook): ShaderMaterial {
   });
 }
 
-/** One drawn surface: a body's mesh in one region, built at `builtMm` and moved since by its offset. */
+/**
+ * One drawn surface: a body's mesh in one region, built at `builtMm` and moved since by its offset;
+ * a capped surface never moves.
+ */
 interface Surface {
+  readonly id: string;
   readonly mesh: Mesh;
   readonly data: WaterMeshData;
   readonly builtMm: number;
@@ -373,7 +399,7 @@ export function createWater(): WaterRig {
   const material = materialFor("water");
   const group = new Group();
   group.name = "water";
-  /** Region key, then body ID. */
+  /** Region key, then the surface's name suffix (a body ID, or a body ID plus `_capped`). */
   const regions = new Map<number, Map<string, Surface>>();
   let horizon: Mesh | undefined;
   let applied: Ground | undefined;
@@ -413,19 +439,19 @@ export function createWater(): WaterRig {
       current.delete(id);
     }
     const store = layout.ground.store;
-    for (const [id, data] of fresh) {
+    for (const [name, { id, data }] of fresh) {
       const builtMm = store.water[layout.bodyIndex.get(id)! - 1]!.levelMm;
       const m = materialFor(layout.liquid.get(id)!);
-      const old = current.get(id);
+      const old = current.get(name);
       if (old && old.mesh.material === m && sameData(old.data, data)) {
         old.mesh.position.y = 0;
-        current.set(id, { ...old, builtMm });
+        current.set(name, { ...old, builtMm });
         continue;
       }
       if (old) drop(old.mesh);
-      const mesh = make(data, `water_region_${key}_${id}`, m);
+      const mesh = make(data, `water_region_${key}_${name}`, m);
       group.add(mesh);
-      current.set(id, { mesh, data, builtMm });
+      current.set(name, { id, mesh, data, builtMm });
     }
     if (current.size > 0) regions.set(key, current);
     else regions.delete(key);
@@ -480,6 +506,9 @@ export function createWater(): WaterRig {
           for (const p of publication.changedCells) if (prev.materialAt(p) !== next.materialAt(p)) touched.add(regionOfBlock(layout, p.x, p.z));
         } else for (const c of publication.changedChunks) touched.add(regionOfChunk(layout, c));
         const shift: { id: string; levelMm: number }[] = [];
+        // Chunks whose labels the Ground's incremental pass wrote: a cut-off part relabelled between
+        // two bodies whose surfaces did not change still changes which mesh draws it (T10 M8).
+        for (const c of ground.relabelledChunks) touched.add(regionOfChunk(layout, c));
         for (const id of publication.changedBodies) {
           const a = prev.waterBody(id), b = next.waterBody(id);
           if (a !== undefined && b !== undefined && sameSurface(a, b)) continue;
@@ -493,12 +522,12 @@ export function createWater(): WaterRig {
           }
           for (const c of before.bodyChunks(id)) touched.add(regionOfChunk(layout, c));
           for (const c of ground.bodyChunks(id)) touched.add(regionOfChunk(layout, c));
-          for (const [key, bodies] of regions) if (bodies.has(id)) touched.add(key);
+          for (const [key, surfaces] of regions) for (const s of surfaces.values()) if (s.id === id) touched.add(key);
         }
         for (const key of touched) rebuild(layout, key);
         for (const { id, levelMm } of shift) {
-          for (const [key, bodies] of regions) {
-            const s = bodies.get(id);
+          for (const [key, surfaces] of regions) {
+            const s = surfaces.get(id); // the body's surface at its level; its capped one stays
             if (s === undefined || touched.has(key)) continue;
             s.mesh.position.y = (levelMm - s.builtMm) / 1000;
             moved++;
