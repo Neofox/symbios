@@ -147,6 +147,9 @@ function regionSurfaces(layout: Layout, rx: number, rz: number, out: (key: numbe
     for (let ly = 0; ly < CHUNK_SIZE; ly++) {
       const by = cy * CHUNK_SIZE + ly;
       const topMm = baseMm + (by + 1) * blockMm;
+      // Redundant, since the greedy merge below clears every entry it consumes, but the refactor
+      // step measured the island build slower without it (16.2 against 10.5 ms on the M1 Max),
+      // and no faster with each chunk's labels fetched once per chunk layer: both stay as they are.
       mask.fill(0);
       let any = false;
       // Labels are read straight from the Ground: waterAtCell per cell, without its allocations.
