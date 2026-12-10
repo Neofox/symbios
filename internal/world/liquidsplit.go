@@ -248,11 +248,15 @@ func mergeSeeds(x *liquidIndex, keep, gone bodySlot) []int32 {
 }
 
 // mergeFits reports whether the merges a liquid write of material m at c into
-// body b (0 for a body it forms) would make keep within the seed bound: at
-// most every seed of the bodies it joins, and each one's anchor.
+// body b (0 for a body it forms) would leave the survivor within the seed
+// bound. It follows fill's chain of merges in face order, as mergeBodies and
+// mergeSeeds make them: each merge adds the absorbed body's seeds, and its
+// anchor when it has seeds, whichever body survives. A body the write forms
+// holds no seed, and the chain after it is counted as if each body it meets
+// were absorbed, an upper bound.
 func (s *State) mergeFits(c Cell, b bodySlot, m uint16) bool {
 	x := s.liquids.index
-	n, seen := 0, []bodySlot{b}
+	cur, n, seen := b, 0, []bodySlot{b}
 	if b != 0 {
 		n = len(x.pendingOf(b))
 	}
@@ -262,8 +266,24 @@ func (s *State) mergeFits(c Cell, b bodySlot, m uint16) bool {
 			continue
 		}
 		seen = append(seen, d)
-		if k := len(x.pendingOf(d)); k > 0 {
-			n += k + 1
+		k := len(x.pendingOf(d))
+		switch {
+		case cur != 0 && s.outlives(d, cur):
+			// cur is absorbed into d.
+			if n > 0 {
+				n++
+			}
+			n += k
+			cur = d
+		default:
+			// d is absorbed into cur.
+			n += k
+			if k > 0 {
+				n++
+			}
+		}
+		if n < 2 {
+			n = 0
 		}
 	}
 	return n <= maxPendingSeeds
@@ -279,7 +299,15 @@ func (t *liquidTick) splitPass(spec liquidSpec, run *liquidRun) {
 			continue
 		}
 		if _, found := run.splitAt(e.id); !found {
-			s.setSeeds(e.slot, x.pendingOf(e.slot))
+			// A world file's seeds need not include the anchor's part: the
+			// anchor joins them, as mergeSeeds adds an absorbed anchor, when
+			// the bound leaves room (a file with 64 seeds keeps its own).
+			seeds := slices.Clone(x.pendingOf(e.slot))
+			if a := x.bodies[e.slot-1].anchor; !slices.Contains(seeds, a) && len(seeds) < maxPendingSeeds {
+				seeds = append(seeds, a)
+				slices.Sort(seeds)
+			}
+			s.setSeeds(e.slot, seeds)
 		}
 	}
 	ids := make([]contracts.WaterBodyID, len(run.splits))
@@ -413,10 +441,13 @@ func (t *liquidTick) formPart(run *liquidRun, b bodySlot, visited [][2]int64) {
 			x.setSlot(x.cellAt(int32(i)), part)
 		}
 	}
-	liters := blocks.LitersAt(x.baseMm, x.layers(part), level)
+	liters := geometricLiters(x, x.layers(part), level)
 	if fixedLevel(x.kindOf(b)) {
 		run.ledger.out(x.kindOf(b), liters)
 	} else {
+		// The part can hold no more than the body: rounding aside, its cells
+		// hold at most what the body's hold at the level.
+		liters = min(liters, x.litersOf(b))
 		x.setBody(b, x.kindOf(b), level, x.litersOf(b)-liters)
 	}
 	x.setBody(part, contracts.WaterBodyKindPool, level, liters)
@@ -442,6 +473,23 @@ func (t *liquidTick) formPart(run *liquidRun, b bodySlot, visited [][2]int64) {
 	run.dirty = mergeSorted(run.dirty, moved)
 	s.relevel(part)
 	s.relevel(b)
+}
+
+// geometricLiters is what cells, counted per layer, hold up to level (I4 as
+// the Task 7 review amends it): LitersAt with every layer capped at a full
+// layer, the top one included, so a part sealed below the level is full and
+// no more.
+func geometricLiters(x *liquidIndex, counts []int32, level int64) int64 {
+	top := -1
+	for y, n := range counts {
+		if n > 0 {
+			top = y
+		}
+	}
+	if top < 0 {
+		return 0
+	}
+	return blocks.LitersAt(x.baseMm, counts, min(level, x.bottom(top)+blocks.LayerMm))
 }
 
 // inRanges reports whether i lies in one of the ascending half-open ranges.

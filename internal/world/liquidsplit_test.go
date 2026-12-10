@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"symbios/generated/go/contracts"
+	"symbios/internal/blocks"
 	bt "symbios/internal/blocks/blockstest"
 )
 
@@ -457,4 +458,126 @@ func TestMergeTakesTheSeeds(t *testing.T) {
 	requireReachableOrPending(t, s, "the merge")
 	requireIndexMatchesABuild(t, s, "the merge")
 	requireRestores(t, s, "the merge")
+}
+
+// requireSplitBodiesValid is the split invariant: every finite body holds a
+// volume of 0 or more, its published level is LevelOf its volume over its
+// cells, and the world restores.
+func requireSplitBodiesValid(t testing.TB, s *State, after string) {
+	t.Helper()
+	x := s.liquids.index
+	for _, w := range s.volume.Water() {
+		if w.VolumeLiters == nil {
+			continue
+		}
+		b := mustSlot(t, s, w.ID)
+		if *w.VolumeLiters < 0 || w.LevelMm != blocks.LevelOf(x.baseMm, x.layers(b), *w.VolumeLiters) {
+			t.Fatalf("%s: %s holds %d L at %d mm", after, w.ID, *w.VolumeLiters, w.LevelMm)
+		}
+	}
+	requireReachableOrPending(t, s, after)
+	requireIndexMatchesABuild(t, s, after)
+	requireRestores(t, s, after)
+}
+
+// TestSplitPartGetsItsGeometricVolume (I4 as amended by the Task 7 review):
+// wb_col fills the walled column (4, 2..5, 10), capped by stone, at 2600 mm
+// (400 L). A build at (4,3,10) seeds (4,2,10) and (4,4,10) and lifts the
+// level to 3100 mm, above the column's top. The sealed cell (4,2,10)
+// exhausts first and becomes wb_f000001 with the litres its one cell holds
+// at 3100 mm, a full layer (125 L) and no more; wb_col keeps the remaining
+// 275 L at 3100 mm, above its own top.
+func TestSplitPartGetsItsGeometricVolume(t *testing.T) {
+	set := map[Cell]uint16{{4, 2, 10}: bt.Water, {4, 6, 10}: bt.Stone}
+	for y := 3; y <= 5; y++ {
+		set[Cell{4, y, 10}] = bt.Water
+		for _, c := range []Cell{{3, y, 10}, {5, y, 10}, {4, y, 9}, {4, y, 11}} {
+			set[c] = bt.Stone
+		}
+	}
+	s := liquidWorld(t, basinCells(set), []contracts.WaterBody{pool("wb_col", Cell{4, 5, 10}, nil, []int32{0, 0, 1, 1, 1, 1}, 2600)})
+	_, w := s.editCell(Cell{4, 3, 10}, bt.Stone)
+	if len(w.Bodies) != 1 || w.Bodies[0].LevelMm != 3100 || !slices.Equal(w.Bodies[0].Pending, positions(Cell{4, 2, 10}, Cell{4, 4, 10})) {
+		t.Fatalf("the build: water %s", jsonOf(t, w))
+	}
+	e := flowOf(t, s, stepToWater(t, s))
+	full, rest := int64(125), int64(275)
+	want := []contracts.WaterBody{
+		{ID: "wb_col", Kind: contracts.WaterBodyKindPool, Anchor: blockPos(4, 5, 10), LevelMm: 3100, VolumeLiters: &rest, Falls: []contracts.WaterFall{}},
+		{ID: "wb_f000001", Kind: contracts.WaterBodyKindPool, Anchor: blockPos(4, 2, 10), LevelMm: 1500, VolumeLiters: &full, Falls: []contracts.WaterFall{}},
+	}
+	if jsonOf(t, e.Water.Bodies) != jsonOf(t, want) {
+		t.Fatalf("water %s, want %s", jsonOf(t, e.Water.Bodies), jsonOf(t, want))
+	}
+	requireSplitBodiesValid(t, s, "the sealed split")
+}
+
+// mergeBoundWorld is the Task 7 review's probe: wb_a, 90 cells at 1400 mm
+// over (1..30, 2, 2..4), with n pending seeds, its smallest cells, and its
+// anchor (30,2,4) not among them; wb_b, 450 cells at 1200 mm over
+// (1..30, 2, 6..20). The dug (15,2,5) lies between them: wb_a spreads into
+// it, and wb_b, the larger, absorbs wb_a, taking its seeds and its anchor.
+func mergeBoundWorld(t *testing.T, n int) *State {
+	t.Helper()
+	set := map[Cell]uint16{}
+	for x := 1; x <= 30; x++ {
+		for z := 2; z <= 4; z++ {
+			set[Cell{x, 2, z}] = bt.Water
+		}
+		for z := 6; z <= 20; z++ {
+			set[Cell{x, 2, z}] = bt.Water
+		}
+	}
+	s := liquidWorld(t, basinCells(set), []contracts.WaterBody{
+		pool("wb_a", Cell{30, 2, 4}, nil, []int32{0, 0, 90}, 1400),
+		pool("wb_b", Cell{1, 2, 6}, nil, []int32{0, 0, 450}, 1200),
+	})
+	withSeeds(t, s, "wb_a", n)
+	clearCell(t, s, Cell{15, 2, 5})
+	return s
+}
+
+// TestMergeSeedBoundCountsAnchors (W6, I11): a merge that would give the
+// survivor 65 seeds, wb_a's 64 and its anchor, waits as cap and changes no
+// body; with 63 seeds the merge is made and wb_b holds 64.
+func TestMergeSeedBoundCountsAnchors(t *testing.T) {
+	t.Run("over", func(t *testing.T) {
+		s := mergeBoundWorld(t, 64)
+		stepToWater(t, s)
+		if s.volume.At(15, 2, 5) != air || waitingOf(s, Cell{15, 2, 5}) != reasonCap || len(s.volume.Water()) != 2 {
+			t.Fatalf("(15,2,5) holds %d, waiting %q; bodies %d", s.volume.At(15, 2, 5), waitingOf(s, Cell{15, 2, 5}), len(s.volume.Water()))
+		}
+		requireSplitBodiesValid(t, s, "the capped merge")
+	})
+	t.Run("at", func(t *testing.T) {
+		s := mergeBoundWorld(t, 63)
+		e := flowOf(t, s, stepToWater(t, s))
+		if !slices.Equal(e.Water.Removed, []contracts.WaterBodyID{"wb_a"}) {
+			t.Fatalf("water %s", jsonOf(t, e.Water))
+		}
+		if b := bodyOf(t, s, "wb_b"); len(b.Pending) != 64 && len(b.Pending) != 0 {
+			t.Fatalf("wb_b holds %d seeds", len(b.Pending))
+		}
+		requireSplitBodiesValid(t, s, "the merge at the bound")
+	})
+}
+
+// TestWorldFileSeedsIncludeTheAnchor (W6): a world file's wb_p holds three
+// separate cells, anchored at (4,2,10) with the seeds (8,2,10) and
+// (12,2,10). Its search starts from the anchor too, so every part is found:
+// (4,2,10) and (8,2,10) become wb_f000001 and wb_f000002, 50 L each, and
+// wb_p keeps (12,2,10), its anchor moved there.
+func TestWorldFileSeedsIncludeTheAnchor(t *testing.T) {
+	set := map[Cell]uint16{{4, 2, 10}: bt.Water, {8, 2, 10}: bt.Water, {12, 2, 10}: bt.Water}
+	s := liquidWorld(t, basinCells(set), []contracts.WaterBody{pool("wb_p", Cell{4, 2, 10}, []Cell{{8, 2, 10}, {12, 2, 10}}, []int32{0, 0, 3}, 1200)})
+	e := flowOf(t, s, stepToWater(t, s))
+	fifty := int64(50)
+	body := func(id contracts.WaterBodyID, c Cell) contracts.WaterBody {
+		return contracts.WaterBody{ID: id, Kind: contracts.WaterBodyKindPool, Anchor: posOf(c), LevelMm: 1200, VolumeLiters: &fifty, Falls: []contracts.WaterFall{}}
+	}
+	want := []contracts.WaterBody{body("wb_f000001", Cell{4, 2, 10}), body("wb_f000002", Cell{8, 2, 10}), body("wb_p", Cell{12, 2, 10})}
+	if jsonOf(t, e.Water.Bodies) != jsonOf(t, want) {
+		t.Fatalf("water %s, want %s", jsonOf(t, e.Water.Bodies), jsonOf(t, want))
+	}
+	requireSplitBodiesValid(t, s, "the world file's split")
 }
