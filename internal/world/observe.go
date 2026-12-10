@@ -15,6 +15,7 @@ import (
 //   - blocks.nearby reads only the cells around the creature that its reach
 //     can touch, at most 11³ with 2.5 m reach and 0.5 m blocks;
 //   - blocks.nearest walks only the index pages of the chunks within vision;
+//   - water reads the top-liquid index of at most 73 × 73 block columns;
 //   - scenery is one pass over the bundle's props, visibleEntities one pass
 //     over the entities.
 //
@@ -43,7 +44,7 @@ const (
 // number of index pages the nearest walk visits; it reads the floor of each
 // standable cell within vision on them. Props is the number of props the
 // scenery pass examines.
-type observeCost struct{ CellReads, Pages, Props int }
+type observeCost struct{ CellReads, Pages, Props, WaterColumns int }
 
 func observe(s *State, id contracts.EntityID, env contracts.Environment) (contracts.Observation, observeCost, error) {
 	var cost observeCost
@@ -78,6 +79,7 @@ func observe(s *State, id contracts.EntityID, env contracts.Environment) (contra
 	obs.Blocks.Nearby, cost.CellReads = s.nearbyBlocks(from)
 	obs.Blocks.Nearest, cost.Pages = s.nearestMaterials(from)
 	obs.Scenery, cost.Props = s.observedScenery(from)
+	obs.Water, cost.WaterColumns = s.observedWater(from, feet)
 	return obs, cost, nil
 }
 

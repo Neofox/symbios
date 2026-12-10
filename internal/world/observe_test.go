@@ -227,8 +227,8 @@ func TestObserveCostIsBounded(t *testing.T) {
 		}
 		t.Logf("%s %v: %+v; nearby %d, nearest %d, scenery %d, visible %d", spot.name, spot.at, cost,
 			len(obs.Blocks.Nearby), len(obs.Blocks.Nearest), len(obs.Scenery), len(obs.VisibleEntities))
-		if cost.CellReads < 1 || cost.CellReads > 1331 || cost.Pages < 1 || cost.Pages > 180 || cost.Props < 1 || cost.Props > len(s.bundle.props) {
-			t.Fatalf("%s: cost %+v; want at most 1331 cell reads, 180 pages and %d props", spot.name, cost, len(s.bundle.props))
+		if cost.CellReads < 1 || cost.CellReads > 1331 || cost.Pages < 1 || cost.Pages > 180 || cost.Props < 1 || cost.Props > len(s.bundle.props) || cost.WaterColumns < 1 || cost.WaterColumns > 5329 {
+			t.Fatalf("%s: cost %+v; want at most 1331 cell reads, 180 pages, %d props and 5329 water columns", spot.name, cost, len(s.bundle.props))
 		}
 		switch spot.name {
 		case "quarry":
