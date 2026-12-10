@@ -45,9 +45,10 @@ export interface CellWrite {
   readonly from: number;
   readonly to: number;
   /**
-   * For a write that makes the cell liquid, the body the authority named for it when it wrote it
-   * (plan 5, V1). A later merge in the same event may absorb that body, so it need not be one the
-   * store holds after the change.
+   * For a write that makes the cell liquid, and only then (plan 5, V1 and I19), the body that owns
+   * the cell at the end of the step: one the store holds after the change. A body the viewer does
+   * not find there is tolerated: Ground places the cell by the live body it touches, or labels
+   * everything again.
    */
   readonly body?: WaterBodyId;
 }

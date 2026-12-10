@@ -211,8 +211,10 @@ export interface EditOptions {
   readonly seq?: number;
   /**
    * The body a cell that becomes liquid names; by default the body whose region holds it in the
-   * after world, as its verification labelled it. A write may name a body the same event removes
-   * (a claimant a merge absorbs, plan 5, W5) or never lists.
+   * after world, as its verification labelled it: the body that owns the cell at the end of the
+   * step, which is the contract (plan 5, V1). A test may name another one, such as a body the same
+   * event removes, to check that the viewer tolerates it by placing the cell by adjacency or by
+   * labelling everything again.
    */
   readonly body?: (pos: BlockPos) => string | undefined;
 }

@@ -11,7 +11,8 @@ import type { BlockChange, CellWrite } from "./store.ts";
  * - Each change is one cell write (`from` is checked against the store) and one explicit wet write,
  *   both in the event's order. A change whose `from` equals its `to` writes only its wet bit.
  * - A change that makes a cell liquid (`to` is a fluid, `from` differs) names its body, copied
- *   into the write (plan 5, V1 and I19); one without it throws. No other write carries a body.
+ *   into the write (plan 5, V1 and I19); one without it throws. `body` is present exactly then:
+ *   any other change that carries one throws too.
  * - A chunk stamp's `c` is the flat chunk index, and its revision is the event's seq.
  * - Water bodies and removed IDs pass through; scenery keeps `cleared` only (I14).
  */
@@ -29,7 +30,10 @@ export function blocksChangedOf(rules: BlockRules): (event: WorldEvent) => Block
     const cells = p.changes.map((c, k): CellWrite => {
       const pos = { x: c.b.x, y: c.b.y, z: c.b.z };
       const from = material(c.from, k), to = material(c.to, k);
-      if (!fluid[to] || from === to) return { pos, from, to };
+      if (!fluid[to] || from === to) {
+        if (c.body !== undefined) throw new Error(`event ${event.seq}: change ${k}: (${pos.x},${pos.y},${pos.z}) names body "${c.body}" but does not become liquid`);
+        return { pos, from, to };
+      }
       if (c.body === undefined) throw new Error(`event ${event.seq}: change ${k}: (${pos.x},${pos.y},${pos.z}) becomes "${c.to}" but names no body`);
       return { pos, from, to, body: c.body };
     });

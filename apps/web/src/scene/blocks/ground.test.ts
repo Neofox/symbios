@@ -347,9 +347,10 @@ describe("incremental labels (plan 5, V1)", () => {
     const before = row(false, [body("wb_f000001", { x: 11, y: 4, z: 4 }, level), body("wb_s", { x: 4, y: 4, z: 4 }, level)]);
     const after = row(true, [body("wb_s", { x: 4, y: 4, z: 4 }, level)]);
     const absorbed = 2;
-    for (const [named, by] of [["the survivor", undefined], ["the absorbed body", "wb_f000001"]] as const) {
+    for (const [named, by] of [["the survivor", undefined], ["the absorbed body (robustness)", "wb_f000001"]] as const) {
       it(`when the connecting write names ${named}`, () => {
-        // Go names the body at write time, so a claimant a later merge absorbs may be named.
+        // `body` names the body that owns the cell at the end of the step: the survivor. Naming the
+        // absorbed body is outside that contract; the viewer still labels it, as robustness.
         const { change, ground } = editBetween(before, after, by === undefined ? {} : { body: () => by });
         expect(change.cells).toHaveLength(1);
         expect(change.cells[0]!.body).toBe(by ?? "wb_s");
@@ -443,6 +444,20 @@ describe("incremental labels (plan 5, V1)", () => {
     expect(ground.stats.incremental).toBe(false);
     expect(ground.waterAtCell(ghost)).toBeUndefined();
     expect(ground.waterAtCell({ x: 5, y: 4, z: 5 })?.id).toBe("wb_a");
+  });
+
+  it("labels everything again when a nameless write makes a cell liquid", () => {
+    // I19: only a write that keeps its cell's liquid may omit `body`. The decoder refuses this
+    // event; Ground does not rely on it, and falls back to a full relabel.
+    const f = fixture((set) => {
+      floor(set);
+      set(5, 4, 5, "water");
+    }, [body("wb_a", { x: 5, y: 4, z: 5 }, level)]);
+    const spread = { x: 6, y: 4, z: 5 };
+    const { pub, ground } = editFixture(f, [{ pos: spread, to: "water" }]);
+    expect(pub.cellBodies).toEqual([]);
+    expect(ground.stats.incremental).toBe(false);
+    expect(ground.waterAtCell(spread)?.id).toBe("wb_a");
   });
 
   it("a flow publication that writes only liquid moves only liquid", () => {

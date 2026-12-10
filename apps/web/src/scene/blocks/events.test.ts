@@ -100,6 +100,21 @@ describe("blocksChangedOf", () => {
     expect(() => decode(bare)).toThrow(/event 17: change 0: \(20,9,22\) becomes "water" but names no body/);
   });
 
+  it("a body on a change that does not make a cell liquid is unreadable", () => {
+    // I19: `body` is present exactly when a change makes a cell liquid; the sync then reloads.
+    const decode = blocksChangedOf(rules);
+    const cases = [
+      { from: "water", to: "air", wet: false }, // a drain
+      { from: "dirt", to: "dirt", wet: true }, // a wet-only flip
+      { from: "water", to: "water", wet: false }, // liquid before and after
+      { from: "dirt", to: "cobble", wet: false }, // a build
+    ];
+    cases.forEach((c, k) => {
+      const e = event(20 + k, blocksChanged({ cause: "flow", changes: [{ b, ...c, body: "wb_pool" }], chunks: [{ c: 3, fingerprint: FINGERPRINT }] }));
+      expect(() => decode(e), `${c.from} -> ${c.to}`).toThrow(new RegExp(`event ${20 + k}: change 0: \\(20,9,22\\) names body "wb_pool" but does not become liquid`));
+    });
+  });
+
   it("applies the runtime's dig and build fixtures onto the island export", () => {
     // Review focus 3: the Go-produced events, verified by their chunk stamps on the TypeScript store.
     const { store, rules: island } = islandBlocks();

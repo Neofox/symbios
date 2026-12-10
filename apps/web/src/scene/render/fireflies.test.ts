@@ -96,4 +96,41 @@ describe("fireflies on the verified block world", () => {
     expect(overPond).toBeGreaterThan(0);
     f.dispose();
   });
+
+  it("fireflies follow a merge into a survivor that did not change", () => {
+    // The pool wb_p (x 24..31, z 16..31, level 1.5 m) meets the sea (z 0..14, level 1.25 m) through
+    // one cell at (24,5,15), in chunk 1. The sea keeps every field, so only the removed wb_p is a
+    // changed body, and no chunk of the pool's columns changed: only the previous Ground knows them.
+    const world = (merged: boolean) => fixture((set) => {
+      floor(set);
+      for (let x = 0; x < 32; x++)
+        for (let z = 0; z < 32; z++) {
+          const pool = x >= 24 && z >= 16;
+          set(x, 4, z, z <= 15 ? "stone" : pool ? "pond_bed" : "meadow_grass");
+          for (const y of [5, 6]) {
+            if (z <= 14 || pool) set(x, y, z, "water");
+            else if (z === 15) set(x, y, z, x === 24 && y === 5 ? (merged ? "water" : "air") : "stone");
+          }
+        }
+    }, merged ? [body("wb_sea", { x: 0, y: 5, z: 0 }, 1250, "sea")] : [body("wb_p", { x: 24, y: 5, z: 16 }, 1500), body("wb_sea", { x: 0, y: 5, z: 0 }, 1250, "sea")]);
+    const before = world(false);
+    const f = createFireflies(before.ground, 40);
+    const a = f.points.geometry.getAttribute("position") as BufferAttribute;
+    const was = Array.from({ length: a.count }, (_, i) => [a.getX(i), a.getY(i), a.getZ(i)] as const);
+    const edit = editBetween(before, world(true));
+    expect(edit.pub.changedChunks).toEqual([1]); // chunk column (1, 0): x 4..12 m, z -4..4 m
+    expect(edit.pub.changedBodies).toEqual(["wb_p"]);
+    expect(edit.ground.bodyChunks("wb_p")).toEqual([]);
+    f.reground(edit.ground, edit.pub.changedChunks, edit.pub.changedBodies);
+    let overPool = 0;
+    for (let i = 0; i < a.count; i++) {
+      const [x, y, z] = was[i]!;
+      if (x >= 8 && z >= 4) {
+        expect(a.getY(i), `${x},${z}`).toBeCloseTo(y - 0.25, 5);
+        overPool++;
+      } else expect(a.getY(i)).toBe(y);
+    }
+    expect(overPool).toBeGreaterThan(0);
+    f.dispose();
+  });
 });

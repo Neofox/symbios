@@ -521,7 +521,8 @@ export class Ground {
    *   (a split whose new body a merge took within the step): it can reach neither its body's
    *   anchor nor a pending seed, and takes the written cell's body.
    *
-   * Returns undefined when a liquid cell cannot be placed so, or when ordinals run out.
+   * Returns undefined when a liquid cell cannot be placed so, when a write makes a cell liquid
+   * without naming a body (I19), or when ordinals run out.
    */
   #follow(next: BlockStore, written: readonly BlockPos[], cellBodies: readonly CellBody[], changedChunks: readonly number[]): Ground | undefined {
     const t0 = now();
@@ -619,7 +620,11 @@ export class Ground {
       }
       const v = p.x + sx * (p.z + sz * p.y);
       const body = named.get(v);
-      if (body === undefined) continue; // liquid before and after: a wet-only write
+      if (body === undefined) {
+        // Only a write that keeps its cell's liquid (a wet-only change) may name no body (I19).
+        if (materialOf(prev, p.x, p.y, p.z) !== materialOf(next, p.x, p.y, p.z)) return undefined;
+        continue;
+      }
       const ord = live.has(body) ? ordinals.get(body)! : 0;
       setLabel(p.x, p.y, p.z, ord);
       if (ord === 0) orphans.push(v);

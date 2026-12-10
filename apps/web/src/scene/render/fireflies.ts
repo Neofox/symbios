@@ -16,9 +16,10 @@ export interface Fireflies {
   update(dt: number, night: number): void;
   /**
    * Follows an edit of the ground: the fireflies over the columns of the changed chunks, and of
-   * the chunks each changed body labels in `ground` (a level that moved without a cell, plan 5,
-   * V2), take their height from `ground`, at the same place and hover; every other one stays. None
-   * is added or removed (a column with no top left keeps its height).
+   * the chunks each changed body labels in `ground` or labelled in the Ground they last followed (a
+   * level that moved without a cell, plan 5, V2; a body a merge removed, whose cells the survivor
+   * took), take their height from `ground`, at the same place and hover; every other one stays.
+   * None is added or removed (a column with no top left keeps its height).
    */
   reground(ground: Ground, changedChunks: readonly number[], changedBodies: readonly string[]): void;
   dispose(): void;
@@ -92,6 +93,8 @@ export function createFireflies(ground: Ground, count = 70): Fireflies {
   points.name = "fireflies";
   points.frustumCulled = false;
   const position = g.getAttribute("position") as BufferAttribute;
+  /** The Ground the fireflies stand on: a removed body's chunks are known only to it. */
+  let current = ground;
   return {
     points,
     update(_dt, night) {
@@ -101,8 +104,13 @@ export function createFireflies(ground: Ground, count = 70): Fireflies {
     reground(next, changedChunks, changedBodies) {
       const nv = next.store.volume;
       const grid = next.store.chunkGrid;
+      const before = current;
+      current = next;
       const columns = new Set(changedChunks.map((i) => i % (grid.x * grid.z)));
-      for (const id of changedBodies) for (const i of next.bodyChunks(id)) columns.add(i % (grid.x * grid.z));
+      for (const id of changedBodies) {
+        for (const i of before.bodyChunks(id)) columns.add(i % (grid.x * grid.z));
+        for (const i of next.bodyChunks(id)) columns.add(i % (grid.x * grid.z));
+      }
       if (columns.size === 0) return;
       let moved = false;
       for (let i = 0; i < hover.length; i++) {
