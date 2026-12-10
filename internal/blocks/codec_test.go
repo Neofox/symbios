@@ -488,6 +488,29 @@ func TestWorldFingerprintCoversPending(t *testing.T) {
 	}
 }
 
+// plan4Fingerprint is pinned to a value plan 4 produced (the Task 2 review's
+// Minor 1): over tiny.json, with its chunks and water as shipped, plan 4's world
+// fingerprint was 7deea757ff5ba750. Without the pin, a drifted copy would make
+// TestWorldFingerprintCoversPending pass for a trivial reason.
+func TestPlan4FingerprintIsPinned(t *testing.T) {
+	data, err := os.ReadFile("../../contracts/v1/fixtures/valid/BlockWorld/tiny.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	w := decodeWorld(t, data)
+	nx, ny, nz, err := volumeGrid(w.Volume)
+	if err != nil {
+		t.Fatal(err)
+	}
+	chunks := make([]string, nx*ny*nz)
+	for _, c := range w.Chunks {
+		chunks[c.I] = c.Fingerprint
+	}
+	if got := plan4Fingerprint(chunks, w.Water); got != "7deea757ff5ba750" {
+		t.Fatalf("plan 4's fingerprint of tiny.json is %s, want 7deea757ff5ba750", got)
+	}
+}
+
 // plan4Fingerprint is the world fingerprint as plan 4 hashed it: each body
 // ends at its falls, with no pending count.
 func plan4Fingerprint(chunks []string, bodies []contracts.WaterBody) string {

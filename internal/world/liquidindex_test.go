@@ -513,13 +513,8 @@ var liquidSink *liquidState
 
 func TestLiquidIndexCloneIsCheap(t *testing.T) {
 	s := islandState(t)
-	r := testing.Benchmark(func(b *testing.B) {
-		for b.Loop() {
-			liquidSink = s.liquids.clone()
-		}
-	})
-	if r.AllocedBytesPerOp() >= 64<<10 {
-		t.Fatalf("cloning the liquid index allocates %s", r.MemString())
+	if n := bytesPerOp(20, func() { liquidSink = s.liquids.clone() }); n >= 64<<10 {
+		t.Fatalf("cloning the liquid index allocates %d B/op", n)
 	}
 	x := s.liquids.index
 	lake, _ := x.slotOf("wb_lake")

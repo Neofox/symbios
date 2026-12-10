@@ -4,6 +4,7 @@ import (
 	"encoding/json/v2"
 	"fmt"
 	"os"
+	"runtime"
 	"testing"
 
 	"symbios/generated/go/contracts"
@@ -91,6 +92,24 @@ func cmd(id string, observed, expires contracts.Tick) contracts.ActionCommand {
 		ObservedTick: observed, ExpiresAtTick: expires,
 		Action: contracts.ActionParams{WaitParams: &contracts.WaitParams{DurationMillis: 1000}},
 	}
+}
+
+// cloneSink keeps a measured clone alive, so it is allocated.
+var cloneSink *State
+
+// bytesPerOp is the bytes f allocates per call over n calls, after one call
+// to warm up: an allocation bound measured over a fixed count, rather than
+// testing.Benchmark's second of runs inside a unit test (T3 M10).
+func bytesPerOp(n int, f func()) uint64 {
+	f()
+	runtime.GC()
+	var before, after runtime.MemStats
+	runtime.ReadMemStats(&before)
+	for range n {
+		f()
+	}
+	runtime.ReadMemStats(&after)
+	return (after.TotalAlloc - before.TotalAlloc) / uint64(n)
 }
 
 func hash(t testing.TB, s *State) string {

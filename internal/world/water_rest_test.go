@@ -33,7 +33,7 @@ func TestIslandExportIsAtRest(t *testing.T) {
 
 	// Every air face-neighbour of every water cell, ascending.
 	seen := map[int32]bool{}
-	var air []Cell
+	var open []Cell
 	for i, ch := range x.chunks {
 		if ch == nil {
 			continue
@@ -46,19 +46,19 @@ func TestIslandExportIsAtRest(t *testing.T) {
 			c := Cell{o.X + k&15, o.Y + k>>8, o.Z + k>>4&15}
 			for _, d := range faces {
 				n := Cell{c.X + d.X, c.Y + d.Y, c.Z + d.Z}
-				if v.Inside(n.X, n.Y, n.Z) && v.At(n.X, n.Y, n.Z) == 0 && !seen[index(n)] {
+				if v.Inside(n.X, n.Y, n.Z) && v.At(n.X, n.Y, n.Z) == air && !seen[index(n)] {
 					seen[index(n)] = true
-					air = append(air, n)
+					open = append(open, n)
 				}
 			}
 		}
 	}
-	slices.SortFunc(air, func(a, b Cell) int { return int(index(a) - index(b)) })
+	slices.SortFunc(open, func(a, b Cell) int { return int(index(a) - index(b)) })
 
 	kinds := map[frontierKind]int{}
 	lips := map[bodySlot][]int32{}
 	onWater := 0 // lips over the lower body's water: the trace has no length
-	for _, c := range air {
+	for _, c := range open {
 		f := s.classify(c, spec)
 		kinds[f.Kind]++
 		if f.Kind == lip {
@@ -73,8 +73,8 @@ func TestIslandExportIsAtRest(t *testing.T) {
 	if onWater != 27 {
 		t.Fatalf("%d lips sit on the lower body's water, want 27", onWater)
 	}
-	if kinds[spreads] != 0 || kinds[lip] != 49 || kinds[waitCreature] != 0 || kinds[waitDepth] != 0 || kinds[notFrontier] != len(air)-49 {
-		t.Fatalf("over %d air cells: %d spread, %d lips, %d wait for a creature, %d for depth", len(air), kinds[spreads], kinds[lip], kinds[waitCreature], kinds[waitDepth])
+	if kinds[spreads] != 0 || kinds[lip] != 49 || kinds[waitCreature] != 0 || kinds[waitDepth] != 0 || kinds[notFrontier] != len(open)-49 {
+		t.Fatalf("over %d air cells: %d spread, %d lips, %d wait for a creature, %d for depth", len(open), kinds[spreads], kinds[lip], kinds[waitCreature], kinds[waitDepth])
 	}
 
 	base := blocks.BaseMm(v.Spec())

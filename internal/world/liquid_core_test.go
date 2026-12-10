@@ -115,7 +115,28 @@ func (w *slurryWatch) sums(s *State) map[contracts.BlockMaterialSlug]int64 {
 func (w *slurryWatch) step(s *State) StepOutput {
 	w.t.Helper()
 	out := stepLiquids(s)
-	for _, d := range out.Events {
+	w.check(s, out.Events)
+	return out
+}
+
+// watchedLiquids is LiquidSystem with each step's drafts checked by w, for the
+// helpers that step [l, ActionSystem] themselves (buildCell, digCell): the
+// checks then run after the liquid step, before the action system's (T7 M3).
+type watchedLiquids struct {
+	LiquidSystem
+	w *slurryWatch
+}
+
+func (l watchedLiquids) Step(s *State, out *StepOutput) {
+	n := len(out.Events)
+	l.LiquidSystem.Step(s, out)
+	l.w.check(s, out.Events[n:])
+}
+
+// check checks one tick's drafts and the litres after them.
+func (w *slurryWatch) check(s *State, events []EventDraft) {
+	w.t.Helper()
+	for _, d := range events {
 		e := d.Payload.BlocksChangedEvent
 		if e == nil || e.Cause != contracts.BlockChangeCauseFlow {
 			continue
@@ -141,7 +162,6 @@ func (w *slurryWatch) step(s *State) StepOutput {
 			w.t.Fatalf("tick %d: the %s pools hold %d L, %d at the start", s.Tick, slug, n, w.liters[slug])
 		}
 	}
-	return out
 }
 
 // run steps s to tick end.
@@ -216,6 +236,15 @@ func TestLiquidCoreIsNotWater(t *testing.T) {
 		if ticks := w.flowTicks(); len(ticks) != 2 || ticks[0] != 10 || ticks[1] != 20 {
 			t.Fatalf("flow events on ticks %v", ticks)
 		}
+		for _, tick := range []contracts.Tick{10, 20} {
+			var ids []contracts.WaterBodyID
+			for _, b := range w.flows[tick].Water.Bodies {
+				ids = append(ids, b.ID)
+			}
+			if !slices.Equal(ids, []contracts.WaterBodyID{"wb_low", "wb_slurry"}) {
+				t.Fatalf("tick %d lists %v, want wb_low and wb_slurry", tick, ids)
+			}
+		}
 		for tick, want := range map[contracts.Tick][2]int64{10: {1200, 1700}, 20: {1000, 1900}} {
 			for _, b := range w.flows[tick].Water.Bodies {
 				if b.ID == "wb_water" {
@@ -277,7 +306,8 @@ func TestLiquidCoreIsNotWater(t *testing.T) {
 	t.Run("split_and_merge", func(t *testing.T) {
 		s := damWorld(t, "slurry")
 		w := watchSlurry(t, s)
-		e := damBuild(t, s, LiquidSystem{})
+		watched := watchedLiquids{w: w}
+		e := blocksChangedIn(t, buildCell(t, s, watched, "ent_000001", damCell, "block.stone"), contracts.BlockChangeCauseBuild) // damBuild, watched
 		if len(e.Water.Bodies) != 1 || len(e.Water.Bodies[0].Pending) != 2 {
 			t.Fatalf("the dam: water %s", jsonOf(t, e.Water))
 		}
@@ -300,7 +330,7 @@ func TestLiquidCoreIsNotWater(t *testing.T) {
 		}
 		// ent_000001 digs the dam; the next slurry step fills the dug cell
 		// and wb_pool, the larger at the step's start, absorbs wb_f000001.
-		digCell(t, s, LiquidSystem{}, "ent_000001", damCell)
+		digCell(t, s, watched, "ent_000001", damCell)
 		dug := s.Tick
 		for s.Tick%10 != 0 || s.Tick == dug {
 			w.step(s)

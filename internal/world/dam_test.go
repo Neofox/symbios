@@ -96,6 +96,7 @@ func inDamBasin(x, z int) bool {
 // 2375 mm anchored at (1,2,1) fills them:
 //   - "pool": wb_pool of water, its volume from LitersAt;
 //   - "sea": wb_sea, the sea;
+//   - "spring": wb_spring, a spring of 40 L a tick with no lip to emit through;
 //   - "slurry": wb_pool of test_slurry, with the rules holding both liquids.
 //
 // ent_000001 stands at (32,5,31) carrying 2 block.stone.
@@ -129,6 +130,10 @@ func damWorld(t testing.TB, variant string) *State {
 		}
 	case "sea":
 		body = contracts.WaterBody{ID: "wb_sea", Kind: contracts.WaterBodyKindSea, Anchor: posOf(damAnchor), LevelMm: damLevel, Falls: []contracts.WaterFall{}}
+	case "spring":
+		inflow := int64(40)
+		body = contracts.WaterBody{ID: "wb_spring", Kind: contracts.WaterBodyKindSpring, Anchor: posOf(damAnchor), LevelMm: damLevel,
+			InflowLitersPerTick: &inflow, Falls: []contracts.WaterFall{}}
 	default:
 		t.Fatalf("no dam variant %q", variant)
 	}

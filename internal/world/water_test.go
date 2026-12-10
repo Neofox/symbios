@@ -220,6 +220,8 @@ func TestSpillReturnsAPoolToItsSpillLevel(t *testing.T) {
 		if l := s.LiquidLedger("water"); l.SeaIn != 10400 {
 			t.Fatalf("step 2: ledger %+v", l)
 		}
+		requireBodiesExcept(t, s) // every river, and the lake, as exported (T5 M5)
+		requireLedger(t, s, start)
 		requireIndexMatchesABuild(t, s, "step 2")
 		for step := 3; step <= 10; step++ {
 			noBlocksChanged(t, stepToWater(t, s))

@@ -105,13 +105,8 @@ func TestCloneIsIndependentAndCheap(t *testing.T) {
 	if hash(t, s) != before {
 		t.Fatal("original changed")
 	}
-	r := testing.Benchmark(func(b *testing.B) {
-		for b.Loop() {
-			_ = s.Clone()
-		}
-	})
-	if r.AllocedBytesPerOp() >= 256<<10 {
-		t.Fatal(r.MemString())
+	if n := bytesPerOp(20, func() { cloneSink = s.Clone() }); n >= 256<<10 {
+		t.Fatalf("cloning the state allocates %d B/op", n)
 	}
 }
 func TestRestoreRejects(t *testing.T) {
