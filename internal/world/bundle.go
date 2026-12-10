@@ -26,6 +26,13 @@ type Bundle struct {
 	scatterSeed  int64
 	manifest     contracts.WorldManifest
 
+	// The liquids of the rules, ascending by material, and the start
+	// volume's liquid index, built once and shared copy-on-write by every
+	// state, with the start's candidate frontier cells (plan 5, W14).
+	liquidSpecs    []liquidSpec
+	liquidStart    *liquidIndex
+	liquidFrontier []int32
+
 	assets map[contracts.Slug]assetFootprint
 }
 
@@ -83,6 +90,10 @@ func NewBundle(m contracts.WorldManifest, catalog contracts.AssetManifest, start
 	}
 	b.start, err = blocks.NewVolume(start, b.manifest.Blocks)
 	if err != nil {
+		return nil, err
+	}
+	b.liquidSpecs = liquidSpecs(b.manifest.Blocks)
+	if b.liquidStart, b.liquidFrontier, err = floodLiquids(b.start, b.liquidSpecs); err != nil {
 		return nil, err
 	}
 	// Dig takes the material's digMillis and build_block the placed one's

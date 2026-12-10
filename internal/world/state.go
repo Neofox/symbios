@@ -31,6 +31,7 @@ type State struct {
 	scenery        []sceneryState // the scenery overlay, sorted by ID; copy-on-write
 	indexUpdates   int
 	volume         *blocks.Volume
+	liquids        *liquidState // the liquid index, derived from the volume; copy-on-write
 	blocksRevision contracts.EventCursor
 	entities       map[contracts.EntityID]*contracts.Entity
 	order          []contracts.EntityID // ascending; the only iteration order
@@ -57,6 +58,7 @@ func NewState(bundle *Bundle, initial []contracts.Entity) (*State, error) {
 		Clock:      m.Clock,
 		Rand:       NewRand(uint64(m.Seed)),
 		bundle:     bundle, volume: bundle.start.Clone(), index: bundle.startIndex, static: bundle.static,
+		liquids:  &liquidState{index: bundle.liquidStart.clone()},
 		entities: map[contracts.EntityID]*contracts.Entity{},
 		Commands: NewCommandBook(DefaultCommandRetentionTicks),
 	}
@@ -65,6 +67,9 @@ func NewState(bundle *Bundle, initial []contracts.Entity) (*State, error) {
 			return nil, err
 		}
 	}
+	// A creature in a frontier cell makes it wait, not a lip, so the lips
+	// follow the entities.
+	s.deriveLips(bundle.liquidFrontier)
 	return s, nil
 }
 

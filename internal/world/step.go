@@ -160,6 +160,15 @@ func RestoreCheckpoint(b []byte, bundle *Bundle) (*State, error) {
 	if len(c.Blocks.Chunks) > 0 || rebuilt {
 		s.index = bundle.buildIndex(volume, s.static)
 	}
+	// The liquid index is the bundle's while the volume is the start's, cells
+	// and bodies, and is rebuilt from the restored volume otherwise.
+	liquids, frontier := bundle.liquidStart, bundle.liquidFrontier
+	if len(c.Blocks.Chunks) > 0 || volume.Fingerprint() != bundle.start.Fingerprint() {
+		if liquids, frontier, err = floodLiquids(volume, bundle.liquidSpecs); err != nil {
+			return nil, err
+		}
+	}
+	s.liquids = &liquidState{index: liquids.clone()}
 	if err := s.Rand.UnmarshalBinary(c.RNG); err != nil {
 		return nil, err
 	}
@@ -168,6 +177,9 @@ func RestoreCheckpoint(b []byte, bundle *Bundle) (*State, error) {
 			return nil, err
 		}
 	}
+	// Format 6 saves no lips: derive them, as NewState does. Task 5's format 7
+	// takes them from the checkpoint (M8).
+	s.deriveLips(frontier)
 	s.Commands.restore(c.Commands)
 	if err := s.restoreActions(c.Actions); err != nil {
 		return nil, err

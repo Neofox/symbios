@@ -101,6 +101,7 @@ func copyCommand(c contracts.ActionCommand) contracts.ActionCommand {
 func (s *State) Clone() *State {
 	out := *s
 	out.volume = s.volume.Clone()
+	out.liquids = s.liquids.clone()
 	out.Rand = s.Rand.clone()
 	out.order = slices.Clone(s.order)
 	out.entities = make(map[contracts.EntityID]*contracts.Entity, len(s.order))
