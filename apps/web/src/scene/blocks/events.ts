@@ -1,5 +1,5 @@
 import type { BlockRules, WorldEvent } from "@symbios/contracts";
-import type { BlockChange } from "./store.ts";
+import type { BlockChange, CellWrite } from "./store.ts";
 
 /**
  * The decoder BlockSync binds as `changeOf`: the block change a durable `blocks_changed` event
@@ -10,11 +10,15 @@ import type { BlockChange } from "./store.ts";
  *   the sync then treats the event as unreadable and reloads.
  * - Each change is one cell write (`from` is checked against the store) and one explicit wet write,
  *   both in the event's order. A change whose `from` equals its `to` writes only its wet bit.
+ * - A change that makes a cell liquid (`to` is a fluid, `from` differs) names its body, copied
+ *   into the write (plan 5, V1 and I19); one without it throws. `body` is present exactly then:
+ *   any other change that carries one throws too.
  * - A chunk stamp's `c` is the flat chunk index, and its revision is the event's seq.
  * - Water bodies and removed IDs pass through; scenery keeps `cleared` only (I14).
  */
 export function blocksChangedOf(rules: BlockRules): (event: WorldEvent) => BlockChange | undefined {
   const index = new Map(rules.materials.map((m, i) => [m.slug, i]));
+  const fluid = rules.materials.map((m) => m.category === "fluid");
   return (event) => {
     const p = event.payload;
     if (p.type !== "blocks_changed") return undefined;
@@ -23,8 +27,18 @@ export function blocksChangedOf(rules: BlockRules): (event: WorldEvent) => Block
       if (m === undefined) throw new Error(`event ${event.seq}: change ${k}: unknown material "${slug}"`);
       return m;
     };
+    const cells = p.changes.map((c, k): CellWrite => {
+      const pos = { x: c.b.x, y: c.b.y, z: c.b.z };
+      const from = material(c.from, k), to = material(c.to, k);
+      if (!fluid[to] || from === to) {
+        if (c.body !== undefined) throw new Error(`event ${event.seq}: change ${k}: (${pos.x},${pos.y},${pos.z}) names body "${c.body}" but does not become liquid`);
+        return { pos, from, to };
+      }
+      if (c.body === undefined) throw new Error(`event ${event.seq}: change ${k}: (${pos.x},${pos.y},${pos.z}) becomes "${c.to}" but names no body`);
+      return { pos, from, to, body: c.body };
+    });
     return {
-      cells: p.changes.map((c, k) => ({ pos: { x: c.b.x, y: c.b.y, z: c.b.z }, from: material(c.from, k), to: material(c.to, k) })),
+      cells,
       wet: p.changes.map((c) => ({ pos: { x: c.b.x, y: c.b.y, z: c.b.z }, wet: c.wet })),
       bodies: p.water.bodies,
       removedBodies: p.water.removed,

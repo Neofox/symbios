@@ -7,6 +7,7 @@ import {
   parse,
   worldFingerprint,
   type BlockChunk,
+  type BlocksChangedEvent,
   type BlockRules,
   type BlockWorld,
 } from "@symbios/contracts";
@@ -15,8 +16,10 @@ import { gunzipSync } from "node:zlib";
 import { describe, expect, it } from "vitest";
 import islandManifest from "../../../../../worlds/island/manifest.json" with { type: "json" };
 import tinyJson from "../../../../../contracts/v1/fixtures/valid/BlockWorld/tiny.json" with { type: "json" };
+import { blocksChangedOf } from "./events.ts";
 import { BlockMismatchError, BlockStore } from "./store.ts";
-import { Authority, breachThePond, buildAWall, digAHole, tinyRules as authorityRules } from "./test-authority.ts";
+import { Authority, breachThePond, buildAWall, digAHole, digBesideTheSpring, springSpreads, tinyRules as authorityRules } from "./test-authority.ts";
+import { body, fixture, floor } from "./test-fixture.ts";
 
 const TINY_FINGERPRINT = "2de5fa3c326c95aa";
 const islandRules = (): BlockRules => structuredClone(parse("WorldManifest", islandManifest).blocks);
@@ -170,6 +173,15 @@ describe("BlockStore.fromFull", () => {
     expect(() => BlockStore.fromFull(w, r)).toThrow(/material 0 must be air/);
   });
 
+  it("rejects a fall whose target is not a body, so the viewer resyncs instead of drawing it", () => {
+    expect(() =>
+      fixture((set) => {
+        floor(set);
+        set(4, 5, 4, "water");
+      }, [body("up", { x: 4, y: 5, z: 4 }, 1000, "pool", [{ at: { x: 4, y: 5, z: 4 }, to: "gone" }])]),
+    ).toThrow(/targets unknown body "gone"/);
+  });
+
   it("refuses a download that names a scenery id twice, and reads cleared props", () => {
     const w = tiny();
     w.props = [w.props[0]!, { ...w.props[0]!, x: 6 }];
@@ -286,6 +298,35 @@ describe("BlockStore.applyChange (test operations on generated before/after worl
     expect(r.store.fingerprint).toBe(fresh.fingerprint);
     expect(r.store.changedChunks(fresh)).toEqual([]);
     expect(s.waterBody("wb_pool")).toBeDefined();
+  });
+
+  it("a wet-only change in a stamped neighbour chunk applies with no mismatch", () => {
+    // Review focus 3: the flow writes water at x = 15 (chunk 2), which wets the dirt at x = 16
+    // across the chunk edge (chunk 3). That flip rides a wet-only change and chunk 3's stamp.
+    const { a, s } = start();
+    const rules = authorityRules();
+    const decode = blocksChangedOf(rules);
+    const dig = a.event(1, digBesideTheSpring(a));
+    const dug = s.applyChange(decode(dig)!, 1);
+    const flow = a.event(2, springSpreads(a));
+    const p = flow.payload as BlocksChangedEvent;
+    expect(p.cause).toBe("flow");
+    const edge = { x: 16, y: 12, z: 17 };
+    expect(p.changes.filter((c) => c.from === c.to).map((c) => c.b)).toContainEqual(edge);
+    expect(p.chunks.map((c) => c.c)).toEqual([2, 3]);
+    const r = dug.store.applyChange(decode(flow)!, 2);
+    expect(r.changedChunks).toEqual([2, 3]);
+    for (const c of p.chunks) expect(r.store.chunkFingerprint(c.c)).toBe(c.fingerprint);
+    expect(dug.store.wetAt(edge)).toBe(false);
+    expect(r.store.wetAt(edge)).toBe(true);
+    expect(r.cellBodies).toEqual([
+      { pos: { x: 15, y: 12, z: 16 }, body: "wb_spring" },
+      { pos: { x: 15, y: 12, z: 17 }, body: "wb_spring" },
+    ]);
+    // The authority's world after the flow passes full verification, contact wetness included.
+    const fresh = truth(a);
+    expect(r.store.fingerprint).toBe(fresh.fingerprint);
+    expect(r.store.changedChunks(fresh)).toEqual([]);
   });
 
   it("applies writes in order: a later write sees an earlier one", () => {

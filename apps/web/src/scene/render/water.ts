@@ -17,21 +17,21 @@ import {
 import { CHUNK_SIZE } from "@symbios/contracts";
 import type { Ground } from "../blocks/ground.ts";
 import { REGION_CHUNKS } from "../blocks/mesher.ts";
+import { sameSurface } from "../blocks/store.ts";
 import type { BlockPublication } from "../blocks/sync.ts";
 import { covered, levelLayer } from "./action-contact.ts";
 import type { LightingState } from "./daylight.ts";
+import { liquidLook, type LiquidLook } from "./liquid-looks.ts";
 import { sceneUniforms } from "./materials.ts";
 
 /**
- * Flat water from verified bodies, and the sky dome. Water is cosmetic: a body's surface is a flat
+ * Flat liquid from verified bodies, and the sky dome. Water is cosmetic: a body's surface is a flat
  * quad set at `levelMm / 1000` over the cells of its region that hold the level, merged per 32 m
- * render region. Nothing is inferred from terrain. Water has no waves, time, reflection or
- * refraction, and neither casts nor receives shadows. Falls are static sheets at the authored lip.
+ * render region and per body, in its liquid's look (LIQUID_LOOKS, by the anchor's material).
+ * Nothing is inferred from terrain. Water has no waves, time, reflection or refraction, and
+ * neither casts nor receives shadows. Falls are cube particles (`falls.ts`).
  */
 
-/** Face colour rgba(28, 191, 255, 192) of the voxel look. */
-export const WATER_COLOR: readonly [number, number, number] = [28, 191, 255];
-export const WATER_OPACITY = 192 / 255;
 /** Distance, in metres, the open sea reaches past the volume. */
 const HORIZON_EXTENT = 1500;
 
@@ -46,19 +46,12 @@ class MeshBuilder {
   readonly normals: number[] = [];
   readonly indices: number[] = [];
 
-  /** A rectangle given by four corners in order around its edge, all sharing one normal. */
-  quad(c: readonly (readonly [number, number, number])[], n: readonly [number, number, number]): void {
-    const b = this.positions.length / 3;
-    for (const p of c) {
-      this.positions.push(p[0], p[1], p[2]);
-      this.normals.push(n[0], n[1], n[2]);
-    }
-    this.indices.push(b, b + 1, b + 2, b, b + 2, b + 3);
-  }
-
   /** A horizontal top face at y over the rectangle [x0,x1] x [z0,z1]. */
   top(x0: number, x1: number, y: number, z0: number, z1: number): void {
-    this.quad([[x0, y, z0], [x0, y, z1], [x1, y, z1], [x1, y, z0]], [0, 1, 0]);
+    const b = this.positions.length / 3;
+    this.positions.push(x0, y, z0, x0, y, z1, x1, y, z1, x1, y, z0);
+    this.normals.push(0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0);
+    this.indices.push(b, b + 1, b + 2, b, b + 2, b + 3);
   }
 
   get empty(): boolean {
@@ -77,20 +70,23 @@ interface Layout {
   readonly regions: { readonly x: number; readonly z: number };
   /** Distinct block layers that hold a body's level, ascending. */
   readonly layers: readonly number[];
-  /** Body id to its 1-based index in the store's list, and the layer of its level. */
+  /** Body id to its 1-based index in the store's list, the layer of its level, and its liquid's slug. */
   readonly bodyIndex: ReadonlyMap<string, number>;
   readonly bodyLayer: ReadonlyMap<string, number>;
+  readonly liquid: ReadonlyMap<string, string>;
 }
 
 function layoutOf(ground: Ground): Layout {
   const store = ground.store;
   const bodyIndex = new Map<string, number>();
   const bodyLayer = new Map<string, number>();
+  const liquid = new Map<string, string>();
   const layers = new Set<number>();
   store.water.forEach((b, i) => {
     bodyIndex.set(b.id, i + 1);
     const layer = levelLayer(ground, b.levelMm);
     bodyLayer.set(b.id, layer);
+    liquid.set(b.id, store.materials[store.materialAt(b.anchor)]!);
     if (layer >= 0 && layer < store.volume.size.y) layers.add(layer);
   });
   return {
@@ -100,7 +96,20 @@ function layoutOf(ground: Ground): Layout {
     layers: [...layers].sort((a, b) => a - b),
     bodyIndex,
     bodyLayer,
+    liquid,
   };
+}
+
+/**
+ * Where a level draws: its layer, and whether it sits exactly at the layer's top, where a solid
+ * directly above hides the cell (`covered`). A level that keeps this key keeps its cells' surface,
+ * so its meshes can move in place.
+ */
+function surfaceKey(ground: Ground, levelMm: number): number {
+  const v = ground.store.volume;
+  const layer = levelLayer(ground, levelMm);
+  const top = Math.round(v.origin.y * 1000) + (layer + 1) * Math.round(v.blockMeters * 1000);
+  return 2 * layer + (levelMm === top ? 1 : 0);
 }
 
 /** Render regions of the water, keyed `rx + regions.x * rz`, as in the terrain. */
@@ -109,8 +118,17 @@ function regionOfBlock(layout: Layout, bx: number, bz: number): number {
   return Math.floor(bx / span) + layout.regions.x * Math.floor(bz / span);
 }
 
-/** Top faces of one region: per layer, a greedy merge of the cells holding a body's exposed level. */
-function regionSurfaces(layout: Layout, rx: number, rz: number, out: MeshBuilder): void {
+/** The render region holding chunk `index`. */
+function regionOfChunk(layout: Layout, index: number): number {
+  const g = layout.ground.store.chunkGrid;
+  return Math.floor((index % g.x) / REGION_CHUNKS) + layout.regions.x * Math.floor((Math.floor(index / g.x) % g.z) / REGION_CHUNKS);
+}
+
+/**
+ * Top faces of one region: per layer, a greedy merge of the cells holding a body's exposed level,
+ * into `out` of the body's key (its 1-based index in the store's list).
+ */
+function regionSurfaces(layout: Layout, rx: number, rz: number, out: (key: number) => MeshBuilder): void {
   const { ground, bm } = layout;
   const store = ground.store;
   const v = store.volume;
@@ -158,77 +176,36 @@ function regionSurfaces(layout: Layout, rx: number, rz: number, out: MeshBuilder
         let ez = z + 1;
         grow: for (; ez < d; ez++) for (let i = x; i < ex; i++) if (mask[i + w * ez] !== key) break grow;
         for (let j = z; j < ez; j++) for (let i = x; i < ex; i++) mask[i + w * j] = 0;
-        out.top(v.origin.x + (x0 + x) * bm, v.origin.x + (x0 + ex) * bm, bodies[key - 1]!.levelMm / 1000, v.origin.z + (z0 + z) * bm, v.origin.z + (z0 + ez) * bm);
+        out(key).top(v.origin.x + (x0 + x) * bm, v.origin.x + (x0 + ex) * bm, bodies[key - 1]!.levelMm / 1000, v.origin.z + (z0 + z) * bm, v.origin.z + (z0 + ez) * bm);
       }
     }
   }
 }
 
-const DIRECTIONS = [[1, 0], [-1, 0], [0, 1], [0, -1]] as const;
-
-/**
- * A static sheet for every authored fall, hung one voxel outside the lip cell's face that looks
- * toward the downstream body, from the lip's level down to that body's level. Falls are added to
- * the region holding the lip.
- */
-function fallSheets(layout: Layout, builders: Map<number, MeshBuilder>, only: ReadonlySet<number> | undefined): void {
-  const { ground, bm } = layout;
-  const store = ground.store;
-  const v = store.volume;
-  const out = bm / 8;
-  for (const b of store.water) {
-    for (const fall of b.falls) {
-      const region = regionOfBlock(layout, fall.at.x, fall.at.z);
-      if (only && !only.has(region)) continue;
-      const to = store.waterBody(fall.to);
-      if (!to || to.levelMm >= b.levelMm) continue;
-      let dir: readonly [number, number] | undefined;
-      // The face whose neighbour column holds the downstream body below the lip.
-      for (const d of DIRECTIONS) {
-        for (let y = fall.at.y; y >= 0 && !dir; y--) {
-          if (ground.waterAtCell({ x: fall.at.x + d[0], y, z: fall.at.z + d[1] })?.id === fall.to) dir = d;
-        }
-        if (dir) break;
-      }
-      dir ??= DIRECTIONS.find((d) => !ground.solidAt({ x: fall.at.x + d[0], y: fall.at.y, z: fall.at.z + d[1] })) ?? DIRECTIONS[0];
-      const top = b.levelMm / 1000;
-      const base = to.levelMm / 1000;
-      const x0 = v.origin.x + fall.at.x * bm;
-      const z0 = v.origin.z + fall.at.z * bm;
-      const n: [number, number, number] = [dir[0], 0, dir[1]];
-      let builder = builders.get(region);
-      if (!builder) builders.set(region, (builder = new MeshBuilder()));
-      if (dir[0] !== 0) {
-        const x = dir[0] > 0 ? x0 + bm + out : x0 - out;
-        builder.quad([[x, top, z0], [x, base, z0], [x, base, z0 + bm], [x, top, z0 + bm]], n);
-      } else {
-        const z = dir[1] > 0 ? z0 + bm + out : z0 - out;
-        builder.quad([[x0, top, z], [x0, base, z], [x0 + bm, base, z], [x0 + bm, top, z]], n);
-      }
-    }
-  }
-}
-
-function buildRegions(layout: Layout, only?: ReadonlySet<number>): Map<number, WaterMeshData> {
+/** The surfaces of region `key`, per body ID; bodies with no surface there are absent. */
+function regionBodies(layout: Layout, key: number): Map<string, WaterMeshData> {
   const builders = new Map<number, MeshBuilder>();
-  for (let rz = 0; rz < layout.regions.z; rz++) {
-    for (let rx = 0; rx < layout.regions.x; rx++) {
-      const key = rx + layout.regions.x * rz;
-      if (only && !only.has(key)) continue;
-      const b = new MeshBuilder();
-      regionSurfaces(layout, rx, rz, b);
-      builders.set(key, b);
-    }
-  }
-  fallSheets(layout, builders, only);
-  const out = new Map<number, WaterMeshData>();
-  for (const [k, b] of builders) if (!b.empty) out.set(k, b.build());
+  const rx = key % layout.regions.x, rz = Math.floor(key / layout.regions.x);
+  regionSurfaces(layout, rx, rz, (k) => builders.get(k) ?? builders.set(k, new MeshBuilder()).get(k)!);
+  const out = new Map<string, WaterMeshData>();
+  const bodies = layout.ground.store.water;
+  for (const [k, b] of builders) if (!b.empty) out.set(bodies[k - 1]!.id, b.build());
   return out;
 }
 
-/** The water of every render region, keyed `rx + regionsX * rz`; regions without water are absent. */
+/**
+ * The surfaces of every render region, every body's merged, keyed `rx + regionsX * rz`; regions
+ * without water are absent.
+ */
 export function waterRegions(ground: Ground): Map<number, WaterMeshData> {
-  return buildRegions(layoutOf(ground));
+  const layout = layoutOf(ground);
+  const out = new Map<number, WaterMeshData>();
+  for (let key = 0; key < layout.regions.x * layout.regions.z; key++) {
+    const b = new MeshBuilder();
+    regionSurfaces(layout, key % layout.regions.x, Math.floor(key / layout.regions.x), () => b);
+    if (!b.empty) out.set(key, b.build());
+  }
+  return out;
 }
 
 /** The open sea past the volume's footprint at the sea body's level, or undefined without a sea. */
@@ -312,26 +289,38 @@ void main() {
 
 
 export interface WaterStats {
-  /** Region meshes built, and uploaded, in the last apply. */
+  /** Render regions rebuilt in the last apply. */
   regionsBuilt: number;
-  /** Meshes now in the scene, horizon included. */
+  /** Surface meshes the last apply moved in place: a level that changed within its layer. */
+  moved: number;
+  /** Meshes now in the scene, the horizon included. */
   meshes: number;
 }
 
 export interface WaterRig {
-  /** The region meshes and the horizon; add this to the scene. */
+  /** The surface meshes and the horizon; add this to the scene. */
   readonly group: Group;
   readonly sky: Mesh;
-  /** The one material every water mesh shares. */
+  /** Water's material: every surface of a water body and the horizon use it. */
   readonly material: ShaderMaterial;
   readonly stats: WaterStats;
   /**
-   * Draws the verified bodies of `ground`. With no publication, or a baseline or a publication that
-   * does not follow the last applied store, every region is rebuilt. An edit rebuilds the regions
-   * of its changed chunks and their neighbours; any replaced or removed body rebuilds every region
-   * but swaps only the meshes whose geometry changed.
+   * Draws the verified bodies of `ground`, one mesh per render region and body, each in its
+   * liquid's look. With no publication, or a baseline or a publication that does not follow the
+   * last applied Ground's store, everything is rebuilt. Otherwise (plan 5, V2):
+   *
+   * - a written cell whose material changed rebuilds its region (without the cells, a changed
+   *   chunk rebuilds its region);
+   * - a body whose surface did not change (`sameSurface`: a volume, inflow, anchor or pending
+   *   change) rebuilds nothing;
+   * - a body whose level moved within its layer moves its meshes in place, by the level's change;
+   * - any other changed body (a new layer, added or removed) rebuilds every region it was or is
+   *   labelled in;
+   * - the horizon is rebuilt only when the sea's level did.
+   *
+   * A rebuilt region swaps only the meshes whose geometry changed.
    */
-  apply(ground: Ground, publication?: Pick<BlockPublication, "kind" | "store" | "previous" | "changedChunks" | "changedBodies">): void;
+  apply(ground: Ground, publication?: Pick<BlockPublication, "kind" | "store" | "previous" | "changedChunks" | "changedBodies" | "changedCells">): void;
   update(l: LightingState): void;
   dispose(): void;
 }
@@ -345,13 +334,13 @@ function sameData(a: WaterMeshData, b: WaterMeshData): boolean {
   return eq(a.positions, b.positions) && eq(a.indices, b.indices);
 }
 
-export function createWater(): WaterRig {
-  const material = new ShaderMaterial({
+function liquidMaterial(look: LiquidLook): ShaderMaterial {
+  return new ShaderMaterial({
     fog: true,
     uniforms: {
       ...UniformsUtils.clone(UniformsLib.fog),
-      uColor: { value: new Color().setRGB(WATER_COLOR[0] / 255, WATER_COLOR[1] / 255, WATER_COLOR[2] / 255, SRGBColorSpace) },
-      uOpacity: { value: WATER_OPACITY },
+      uColor: { value: new Color().setRGB(look.color[0] / 255, look.color[1] / 255, look.color[2] / 255, SRGBColorSpace) },
+      uOpacity: { value: look.opacity },
       uKeyDir: { value: new Vector3(0, 1, 0) },
       uAmbient: { value: new Color(0, 0, 0) },
     },
@@ -361,34 +350,85 @@ export function createWater(): WaterRig {
     depthWrite: false,
     side: DoubleSide,
   });
+}
+
+/** One drawn surface: a body's mesh in one region, built at `builtMm` and moved since by its offset. */
+interface Surface {
+  readonly mesh: Mesh;
+  readonly data: WaterMeshData;
+  readonly builtMm: number;
+}
+
+export function createWater(): WaterRig {
+  // One material per liquid, made on first use from its look; an unknown liquid throws (I33).
+  const materials = new Map<string, ShaderMaterial>();
+  const materialFor = (slug: string): ShaderMaterial => {
+    let m = materials.get(slug);
+    if (m === undefined) {
+      m = liquidMaterial(liquidLook(slug));
+      materials.set(slug, m);
+    }
+    return m;
+  };
+  const material = materialFor("water");
   const group = new Group();
   group.name = "water";
-  const meshes = new Map<number, { mesh: Mesh; data: WaterMeshData }>();
+  /** Region key, then body ID. */
+  const regions = new Map<number, Map<string, Surface>>();
   let horizon: Mesh | undefined;
-  let applied: Ground["store"] | undefined;
-  const stats: WaterStats = { regionsBuilt: 0, meshes: 0 };
+  let applied: Ground | undefined;
+  const stats: WaterStats = { regionsBuilt: 0, moved: 0, meshes: 0 };
 
-  const make = (data: WaterMeshData, name: string): Mesh => {
+  const make = (data: WaterMeshData, name: string, m: ShaderMaterial): Mesh => {
     const g = new BufferGeometry();
     g.setAttribute("position", new Float32BufferAttribute(data.positions, 3));
     g.setAttribute("normal", new Float32BufferAttribute(data.normals, 3));
     g.setIndex(new Uint32BufferAttribute(data.indices, 1));
-    const m = new Mesh(g, material);
-    m.name = name;
-    m.renderOrder = 1;
-    m.castShadow = false;
-    m.receiveShadow = false;
-    m.frustumCulled = name !== "water_horizon";
-    return m;
+    const mesh = new Mesh(g, m);
+    mesh.name = name;
+    mesh.renderOrder = 1;
+    mesh.castShadow = false;
+    mesh.receiveShadow = false;
+    mesh.frustumCulled = name !== "water_horizon";
+    return mesh;
   };
   const drop = (m: Mesh): void => {
     group.remove(m);
     m.geometry.dispose();
   };
-  const setHorizon = (data: WaterMeshData | undefined): void => {
+  const setHorizon = (ground: Ground): void => {
     if (horizon) drop(horizon);
-    horizon = data && make(data, "water_horizon");
+    const sea = ground.store.water.find((b) => b.kind === "sea");
+    const data = waterHorizon(ground);
+    horizon = data && sea && make(data, "water_horizon", materialFor(ground.store.materials[ground.store.materialAt(sea.anchor)]!));
     if (horizon) group.add(horizon);
+  };
+  /** Rebuilds region `key`: a body's mesh whose geometry is unchanged is kept, with no offset. */
+  const rebuild = (layout: Layout, key: number): void => {
+    const fresh = regionBodies(layout, key);
+    const current = regions.get(key) ?? new Map<string, Surface>();
+    for (const [id, s] of current) {
+      if (fresh.has(id)) continue;
+      drop(s.mesh);
+      current.delete(id);
+    }
+    const store = layout.ground.store;
+    for (const [id, data] of fresh) {
+      const builtMm = store.water[layout.bodyIndex.get(id)! - 1]!.levelMm;
+      const m = materialFor(layout.liquid.get(id)!);
+      const old = current.get(id);
+      if (old && old.mesh.material === m && sameData(old.data, data)) {
+        old.mesh.position.y = 0;
+        current.set(id, { ...old, builtMm });
+        continue;
+      }
+      if (old) drop(old.mesh);
+      const mesh = make(data, `water_region_${key}_${id}`, m);
+      group.add(mesh);
+      current.set(id, { mesh, data, builtMm });
+    }
+    if (current.size > 0) regions.set(key, current);
+    else regions.delete(key);
   };
 
   const skyMat = new ShaderMaterial({
@@ -416,54 +456,76 @@ export function createWater(): WaterRig {
     stats,
     apply(ground, publication) {
       const layout = layoutOf(ground);
-      const follows = publication !== undefined && publication.kind !== "baseline" && publication.previous === applied && publication.store === ground.store;
-      let only: Set<number> | undefined;
-      if (follows && publication.changedBodies.length === 0) {
-        only = new Set();
-        const g = ground.store.chunkGrid;
-        for (const c of publication.changedChunks) {
-          const rx = Math.floor((c % g.x) / REGION_CHUNKS);
-          const rz = Math.floor(Math.floor(c / g.x) % g.z / REGION_CHUNKS);
-          for (let z = Math.max(0, rz - 1); z <= Math.min(layout.regions.z - 1, rz + 1); z++)
-            for (let x = Math.max(0, rx - 1); x <= Math.min(layout.regions.x - 1, rx + 1); x++) only.add(x + layout.regions.x * z);
+      const before = applied;
+      const count = layout.regions.x * layout.regions.z;
+      let moved = 0;
+      if (
+        publication === undefined || before === undefined || publication.kind === "baseline" ||
+        publication.previous !== before.store || publication.store !== ground.store
+      ) {
+        for (const [key, bodies] of [...regions]) {
+          if (key < count) continue;
+          for (const s of bodies.values()) drop(s.mesh);
+          regions.delete(key);
         }
-      }
-      const fresh = buildRegions(layout, only);
-      stats.regionsBuilt = only ? only.size : layout.regions.x * layout.regions.z;
-      const replace = (key: number, data: WaterMeshData | undefined): void => {
-        const old = meshes.get(key);
-        if (old && data && sameData(old.data, data)) return;
-        if (old) {
-          drop(old.mesh);
-          meshes.delete(key);
+        for (let key = 0; key < count; key++) rebuild(layout, key);
+        stats.regionsBuilt = count;
+        setHorizon(ground);
+      } else {
+        const prev = before.store;
+        const next = ground.store;
+        const touched = new Set<number>();
+        let sea = false;
+        if (publication.changedCells !== undefined) {
+          for (const p of publication.changedCells) if (prev.materialAt(p) !== next.materialAt(p)) touched.add(regionOfBlock(layout, p.x, p.z));
+        } else for (const c of publication.changedChunks) touched.add(regionOfChunk(layout, c));
+        const shift: { id: string; levelMm: number }[] = [];
+        for (const id of publication.changedBodies) {
+          const a = prev.waterBody(id), b = next.waterBody(id);
+          if (a !== undefined && b !== undefined && sameSurface(a, b)) continue;
+          if ((a?.kind === "sea" || b?.kind === "sea") && a?.levelMm !== b?.levelMm) sea = true;
+          if (a !== undefined && b !== undefined) {
+            if (a.levelMm === b.levelMm) continue; // its falls only, which falls.ts draws
+            if (surfaceKey(ground, a.levelMm) === surfaceKey(ground, b.levelMm)) {
+              shift.push({ id, levelMm: b.levelMm });
+              continue;
+            }
+          }
+          for (const c of before.bodyChunks(id)) touched.add(regionOfChunk(layout, c));
+          for (const c of ground.bodyChunks(id)) touched.add(regionOfChunk(layout, c));
+          for (const [key, bodies] of regions) if (bodies.has(id)) touched.add(key);
         }
-        if (!data) return;
-        const mesh = make(data, `water_region_${key}`);
-        group.add(mesh);
-        meshes.set(key, { mesh, data });
-      };
-      if (only) for (const key of only) replace(key, fresh.get(key));
-      else {
-        for (const key of [...meshes.keys()]) if (!fresh.has(key)) replace(key, undefined);
-        for (const [key, data] of fresh) replace(key, data);
+        for (const key of touched) rebuild(layout, key);
+        for (const { id, levelMm } of shift) {
+          for (const [key, bodies] of regions) {
+            const s = bodies.get(id);
+            if (s === undefined || touched.has(key)) continue;
+            s.mesh.position.y = (levelMm - s.builtMm) / 1000;
+            moved++;
+          }
+        }
+        stats.regionsBuilt = touched.size;
+        if (sea) setHorizon(ground);
       }
-      if (!only) setHorizon(waterHorizon(ground));
-      applied = ground.store;
+      applied = ground;
+      stats.moved = moved;
       stats.meshes = group.children.length;
     },
     update(l) {
-      (material.uniforms.uKeyDir!.value as Vector3).set(...l.keyDir);
-      (material.uniforms.uAmbient!.value as Color).setRGB(...l.ambientColor, SRGBColorSpace);
+      for (const m of materials.values()) {
+        (m.uniforms.uKeyDir!.value as Vector3).set(...l.keyDir);
+        (m.uniforms.uAmbient!.value as Color).setRGB(...l.ambientColor, SRGBColorSpace);
+      }
       (skyMat.uniforms.uZenith!.value as Color).setRGB(...l.skyZenith, SRGBColorSpace);
       (skyMat.uniforms.uHorizon!.value as Color).setRGB(...l.skyHorizon, SRGBColorSpace);
       (skyMat.uniforms.uSunDir!.value as Vector3).set(...l.keyDir);
       (skyMat.uniforms.uSunColor!.value as Color).setRGB(...l.keyColor, SRGBColorSpace);
     },
     dispose() {
-      for (const { mesh } of meshes.values()) mesh.geometry.dispose();
-      meshes.clear();
+      for (const bodies of regions.values()) for (const { mesh } of bodies.values()) mesh.geometry.dispose();
+      regions.clear();
       horizon?.geometry.dispose();
-      material.dispose();
+      for (const m of materials.values()) m.dispose();
       skyMat.dispose();
       sky.geometry.dispose();
     },

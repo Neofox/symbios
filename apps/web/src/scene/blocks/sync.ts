@@ -2,7 +2,7 @@ import type { BlockPos, BlockRules, BlockSummary, BlockWorld, Epoch, WorldEvent,
 import { ObserverBlocksError, type BlocksExpectation } from "../../observer.ts";
 import type { ConnectionInfo, EventBaselineReason, StreamListener } from "../stream/driver.ts";
 import { measure } from "../timing.ts";
-import { BlockStore, type AppliedChange, type BlockChange } from "./store.ts";
+import { BlockStore, type AppliedChange, type BlockChange, type CellBody } from "./store.ts";
 
 /** The block download the sync needs; ObserverClient provides it. */
 export interface BlockSource {
@@ -61,6 +61,12 @@ export interface BlockPublication {
   readonly changedBodies: readonly string[];
   /** For an edit, the positions it wrote; undefined when whole chunks were replaced. */
   readonly changedCells: readonly BlockPos[] | undefined;
+  /**
+   * For an edit, the cells it made liquid, each with the body its write named, in write order
+   * (plan 5, V1): what lets Ground label them without flooding a body. Undefined for a baseline
+   * or a reload.
+   */
+  readonly cellBodies: readonly CellBody[] | undefined;
   /**
    * Scenery IDs to show or hide, ascending: for a baseline every cleared prop, for an edit or a
    * reload the props whose `cleared` flipped. Read the state from `store.isCleared`.
@@ -371,6 +377,7 @@ export class BlockSync {
         changedChunks: applied.changedChunks,
         changedBodies: applied.changedBodies,
         changedCells: applied.changedCells,
+        cellBodies: applied.cellBodies,
         changedScenery: applied.changedScenery,
       });
     }
@@ -581,7 +588,7 @@ export class BlockSync {
     this.#end();
     // State first: a listener that reads the status, or fails, sees the sync live.
     this.#setState("live", `${kind} verified at event ${this.#cursor}`);
-    this.#publish({ kind, store, previous, changedChunks, changedBodies, changedCells: undefined, changedScenery });
+    this.#publish({ kind, store, previous, changedChunks, changedBodies, changedCells: undefined, cellBodies: undefined, changedScenery });
   }
 
   #die(detail: string): void {

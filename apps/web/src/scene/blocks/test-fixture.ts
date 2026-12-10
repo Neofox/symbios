@@ -16,6 +16,7 @@ import {
   parse,
   worldFingerprint,
   type BlockChunk,
+  type BlockMaterial,
   type BlockPos,
   type BlockRules,
   type BlockWorld,
@@ -23,7 +24,7 @@ import {
 } from "@symbios/contracts";
 import islandManifest from "../../../../../worlds/island/manifest.json" with { type: "json" };
 import { Ground } from "./ground.ts";
-import { BlockStore, type CellWrite } from "./store.ts";
+import { BlockStore, type BlockChange, type CellWrite, type WetWrite } from "./store.ts";
 import type { BlockPublication } from "./sync.ts";
 
 export type Size = { x: number; y: number; z: number };
@@ -38,9 +39,20 @@ export interface Fixture {
 export const DEFAULT_SIZE: Size = { x: 32, y: 32, z: 32 };
 export const DEFAULT_ORIGIN: BlockPos = { x: -4, y: -2, z: -4 };
 
-export function rulesFor(size: Size, origin: BlockPos): BlockRules {
+/**
+ * A second liquid for tests (plan 5, L4): it flows by its own rules, wets nothing and has no look
+ * (LIQUID_LOOKS holds water only).
+ */
+export const TEST_SLURRY: BlockMaterial = {
+  slug: "test_slurry", category: "fluid", diggable: false, placeable: false, wettable: false,
+  liquid: { minDepthMm: 250, spillHeadMm: 250, lipLitersPerTick: 50, stepTicks: 10, wets: false },
+};
+
+/** The island's rules with this volume, and `extra` materials appended to its table. */
+export function rulesFor(size: Size, origin: BlockPos, extra: readonly BlockMaterial[] = []): BlockRules {
   const r: BlockRules = structuredClone(parse("WorldManifest", islandManifest).blocks);
   r.volume = { origin, blockMeters: 0.5, size, chunkSize: 16 };
+  r.materials.push(...structuredClone(extra));
   return r;
 }
 
@@ -109,8 +121,9 @@ export function fixture(
   water: WaterBody[],
   size: Size = DEFAULT_SIZE,
   origin: BlockPos = DEFAULT_ORIGIN,
+  extra: readonly BlockMaterial[] = [],
 ): Fixture {
-  const rules = rulesFor(size, origin);
+  const rules = rulesFor(size, origin, extra);
   const slugs = rules.materials.map((m) => m.slug);
   const dense = new Uint16Array(size.x * size.y * size.z);
   fill((x, y, z, slug) => {
@@ -167,13 +180,13 @@ export function floor(set: Setter, size: Size = DEFAULT_SIZE): void {
 
 /**
  * Writes `to` into each cell of a fixture as one edit, event `seq`, stamped with the shared codec,
- * and returns its edit publication with the Ground that follows it. Wet bits are kept as they are:
- * the written cells must not change contact wetness.
+ * and returns its edit publication with the Ground that follows it. A write may name a body. Wet
+ * bits are kept as they are: the written cells must not change contact wetness.
  */
-export function editFixture(f: Fixture, writes: readonly { pos: BlockPos; to: string }[], seq = f.store.eventCursor + 1): { pub: BlockPublication; ground: Ground } {
+export function editFixture(f: Fixture, writes: readonly { pos: BlockPos; to: string; body?: string }[], seq = f.store.eventCursor + 1): { pub: BlockPublication; ground: Ground } {
   const store = f.store;
   const values = new Map<number, Uint16Array>();
-  const cells: CellWrite[] = writes.map(({ pos, to }) => {
+  const cells: CellWrite[] = writes.map(({ pos, to, body }) => {
     const i = store.chunkIndexAt(pos);
     let v = values.get(i);
     if (v === undefined) {
@@ -184,10 +197,82 @@ export function editFixture(f: Fixture, writes: readonly { pos: BlockPos; to: st
     const k = cellIndex(pos.x & 15, pos.y & 15, pos.z & 15);
     const from = v[k]!;
     v[k] = store.materials.indexOf(to);
-    return { pos, from, to: v[k]! };
+    return { pos, from, to: v[k]!, ...(body === undefined ? {} : { body }) };
   });
   const chunks = [...values].sort((a, b) => a[0] - b[0]).map(([i, v]) => ({ i, revision: seq, fingerprint: chunkFingerprint(v, store.chunk(i).wet) }));
   const applied = store.applyChange({ cells, wet: [], bodies: [], removedBodies: [], chunks, scenery: [] }, seq);
   const pub: BlockPublication = { kind: "edit", previous: store, ...applied };
   return { pub, ground: f.ground.update(pub) };
+}
+
+/** How `editBetween` names the body of each cell it makes liquid. */
+export interface EditOptions {
+  /** The event's seq; the store's next by default. */
+  readonly seq?: number;
+  /**
+   * The body a cell that becomes liquid names; by default the body whose region holds it in the
+   * after world, as its verification labelled it: the body that owns the cell at the end of the
+   * step, which is the contract (plan 5, V1). A test may name another one, such as a body the same
+   * event removes, to check that the viewer tolerates it by placing the cell by adjacency or by
+   * labelling everything again.
+   */
+  readonly body?: (pos: BlockPos) => string | undefined;
+}
+
+/**
+ * The block change that turns `before` into `after` (two fixtures of one volume and rules), as
+ * the authority would send it: every cell whose material differs, ascending by cell index, with
+ * its wet bit after; then every cell whose wet bit alone flips; every body that differs, and
+ * every body `after` lacks; every chunk either touches, stamped with `after`'s fingerprint.
+ * `after` passed full verification, so its levels, volumes, wet bits and regions are the oracle.
+ */
+export function changeBetween(before: Fixture, after: Fixture, options: EditOptions = {}): BlockChange {
+  const a = before.store, b = after.store;
+  const seq = options.seq ?? a.eventCursor + 1;
+  const s = a.volume.size;
+  const fluid = before.rules.materials.map((m) => m.category === "fluid");
+  const cells: CellWrite[] = [];
+  const wet: WetWrite[] = [];
+  const wetOnly: WetWrite[] = [];
+  const chunks = new Set<number>();
+  for (let y = 0; y < s.y; y++)
+    for (let z = 0; z < s.z; z++)
+      for (let x = 0; x < s.x; x++) {
+        const pos = { x, y, z };
+        const from = a.materialAt(pos), to = b.materialAt(pos);
+        const w = b.wetAt(pos);
+        if (from !== to) {
+          const liquid = fluid[to] === true;
+          const body = liquid ? (options.body?.(pos) ?? after.ground.waterAtCell(pos)?.id) : undefined;
+          if (liquid && body === undefined) throw new Error(`changeBetween: (${x},${y},${z}) becomes liquid in no body`);
+          cells.push({ pos, from, to, ...(body === undefined ? {} : { body }) });
+          wet.push({ pos, wet: w });
+          chunks.add(a.chunkIndexAt(pos));
+        } else if (a.wetAt(pos) !== w) {
+          wetOnly.push({ pos, wet: w });
+          chunks.add(a.chunkIndexAt(pos));
+        }
+      }
+  const same = (p: WaterBody, q: WaterBody | undefined) => q !== undefined && JSON.stringify(p) === JSON.stringify(q);
+  return {
+    cells,
+    wet: [...wet, ...wetOnly],
+    bodies: b.water.filter((w) => !same(w, a.waterBody(w.id))).map((w) => structuredClone(w)),
+    removedBodies: a.water.filter((w) => b.waterBody(w.id) === undefined).map((w) => w.id),
+    chunks: [...chunks].sort((p, q) => p - q).map((i) => ({ i, revision: seq, fingerprint: b.chunkFingerprint(i) })),
+    scenery: [],
+  };
+}
+
+/**
+ * `changeBetween` applied to `before`'s store as an edit publication, with the Ground that
+ * follows it from `before`'s. The applied store's world fingerprint must equal `after`'s.
+ */
+export function editBetween(before: Fixture, after: Fixture, options: EditOptions = {}): { change: BlockChange; pub: BlockPublication; ground: Ground } {
+  const seq = options.seq ?? before.store.eventCursor + 1;
+  const change = changeBetween(before, after, { ...options, seq });
+  const applied = before.store.applyChange(change, seq);
+  if (applied.store.fingerprint !== after.store.fingerprint) throw new Error("editBetween: the change does not reproduce the after world");
+  const pub: BlockPublication = { kind: "edit", previous: before.store, ...applied };
+  return { change, pub, ground: before.ground.update(pub) };
 }

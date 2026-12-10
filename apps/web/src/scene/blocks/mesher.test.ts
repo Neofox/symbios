@@ -30,6 +30,7 @@ import {
   quadIndices,
   REGION_CHUNKS,
   topTone,
+  WET_SHADE,
   type BlockLooks,
   type BlockMesh,
 } from "./mesher.ts";
@@ -615,6 +616,97 @@ describe("block mesh look", () => {
   });
 });
 
+// ---- wet ground ----
+
+describe("wet ground (plan 5, V4)", () => {
+  // 16 x 16 x 16 blocks: stone below layer 3, a dirt layer at 3 and a trench along z at x = 8 that
+  // holds water or air. Faces and AO are the same either way; with water, the dirt beside it is wet.
+  const world = (water: boolean) =>
+    new Dense({ x: 16, y: 16, z: 16 }).box(0, 0, 0, 15, 2, 15, "stone").box(0, 3, 0, 15, 3, 15, "dirt").box(8, 3, 0, 8, 3, 15, water ? "water" : "air");
+  const wetWorld = world(true), dryWorld = world(false);
+  const wet = wetWorld.store(-300), dry = dryWorld.store();
+  const levels = (s: BlockStore) => {
+    const m = meshChunk(s, 0, LOOKS);
+    return { fine: m.fine, coarse: m.coarse };
+  };
+  const meshes = { wet: levels(wet), dry: levels(dry) };
+  const isWet = (x: number, y: number, z: number): boolean => wet.wetAt({ x, y, z });
+  /** The quad drawing block face `face` of (x, y, z), and the linear RGB of its four vertices. */
+  const drawn = (mesh: BlockMesh, face: number, x: number, y: number, z: number): { quad: Quad; colors: number[][] } => {
+    const want = keyOf(face, { x, y, z });
+    for (const quad of quads([mesh], dryWorld.origin)) {
+      if (quad.face !== face) continue;
+      for (const [key] of cells(quad)) {
+        if (key !== want) continue;
+        const colors = [0, 1, 2, 3].map((k) => [...mesh.colors.slice((quad.q * 4 + k) * 3, (quad.q * 4 + k) * 3 + 3)]);
+        return { quad, colors };
+      }
+    }
+    throw new Error(`no quad draws ${want}`);
+  };
+
+  it("marks the dirt beside the water wet, and nothing else", () => {
+    for (let z = 0; z < 16; z++)
+      for (let x = 0; x < 16; x++) for (let y = 0; y < 5; y++) expect(isWet(x, y, z), `${x},${y},${z}`).toBe(y === 3 && (x === 7 || x === 9));
+  });
+
+  it("a wet top is 0.75× the dry colour", () => {
+    expect(WET_SHADE).toBe(0.75);
+    const dirt = mat("dirt");
+    for (const level of ["fine", "coarse"] as const) {
+      // Wetness changes no tone: the two-tone looks are intact.
+      expect(coverage([meshes.wet[level]], dryWorld.origin).tones).toEqual(coverage([meshes.dry[level]], dryWorld.origin).tones);
+      let wetTops = 0;
+      for (let z = 0; z < 16; z++)
+        for (const x of [5, 6, 7, 9, 10, 11]) {
+          const a = drawn(meshes.wet[level], TOP, x, 3, z), b = drawn(meshes.dry[level], TOP, x, 3, z);
+          expect(a.quad.tone).toBe(b.quad.tone);
+          expect(a.quad.tone).toBe(topTone(LOOKS, dirt, x, z, level === "coarse"));
+          // Nothing occludes these tops: one colour per quad, its tone's.
+          for (const { colors } of [a, b]) for (const c of colors) expect(c).toEqual(colors[0]);
+          for (let c = 0; c < 3; c++) expect(b.colors[0]![c]).toBeCloseTo(LOOKS.toneLinear[b.quad.tone * 3 + c]!, 6);
+          const shade = isWet(x, 3, z) ? WET_SHADE : 1;
+          if (shade !== 1) wetTops++;
+          for (let c = 0; c < 3; c++) expect(a.colors[0]![c], `${level} ${x},${z}`).toBeCloseTo(b.colors[0]![c]! * shade, 6);
+        }
+      expect(wetTops).toBe(32);
+    }
+  });
+
+  it("darkens every drawn face of a wet cell, at both levels", () => {
+    // The dirt's sides that face the trench, against water or air: the same quads, wet or dry.
+    for (const level of ["fine", "coarse"] as const)
+      for (let z = 0; z < 16; z++)
+        for (const [x, face] of [[7, 0], [9, 1]] as const) {
+          const a = drawn(meshes.wet[level], face, x, 3, z), b = drawn(meshes.dry[level], face, x, 3, z);
+          expect(a.quad.corners).toEqual(b.quad.corners);
+          expect(a.quad.tone).toBe(b.quad.tone);
+          for (let k = 0; k < 4; k++) for (let c = 0; c < 3; c++) expect(a.colors[k]![c]).toBeCloseTo(b.colors[k]![c]! * WET_SHADE, 6);
+        }
+  });
+
+  it("wet and dry tops do not merge", () => {
+    for (const level of ["fine", "coarse"] as const) {
+      for (const quad of quads([meshes.wet[level]], dryWorld.origin)) {
+        if (quad.face !== TOP) continue;
+        const states = new Set([...cells(quad)].map(([key]) => {
+          const [x, y, z] = key.split("|")[1]!.split(",").map(Number) as [number, number, number];
+          return isWet(x, y, z);
+        }));
+        expect(states.size, `${level} quad ${quad.q}`).toBe(1);
+      }
+      // Dry, the same tops merge across x = 6 | 7: only the wet bit keeps them apart.
+      const across = (mesh: BlockMesh) =>
+        [...Array(16).keys()].some((z) => {
+          const q = drawn(mesh, TOP, 6, 3, z).quad;
+          return [...cells(q)].some(([key]) => key === keyOf(TOP, { x: 7, y: 3, z }));
+        });
+      expect(across(meshes.dry[level]), level).toBe(true);
+      expect(across(meshes.wet[level]), level).toBe(false);
+    }
+  });
+});
+
 // ---- dirty chunks ----
 
 describe("dirty chunks", () => {
@@ -657,7 +749,7 @@ describe("dirty chunks", () => {
 
 function publication(kind: BlockPublication["kind"], store: BlockStore, previous: BlockStore | undefined, changedCells?: BlockPos[]): BlockPublication {
   const changedChunks = previous === undefined || kind === "baseline" ? [] : previous.changedChunks(store);
-  return { kind, store, previous, changedChunks, changedBodies: [], changedCells, changedScenery: [] };
+  return { kind, store, previous, changedChunks, changedBodies: [], changedCells, cellBodies: changedCells === undefined ? undefined : [], changedScenery: [] };
 }
 
 describe("render regions", () => {
