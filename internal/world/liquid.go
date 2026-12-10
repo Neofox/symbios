@@ -293,8 +293,10 @@ func (t *liquidTick) relevel(spec liquidSpec, run *liquidRun) {
 
 // commit writes the body list once for the tick, and only when a body of a
 // liquid that stepped differs from the tick's start: its level and litres
-// from the liquid index, and its falls as fallsOf gives them now. It reports
-// whether it wrote.
+// from the liquid index, and its falls from the lips counted at its level as
+// the step began, as the spill counted them (I15), into bodies strictly lower
+// than it now (I7). A fall that carried water this step is published with
+// it, and closes on the next step. It reports whether it wrote.
 func (t *liquidTick) commit(due []int) bool {
 	s, x := t.s, t.s.liquids.index
 	stepped := func(m uint16) bool {
@@ -312,7 +314,7 @@ func (t *liquidTick) commit(due []int) bool {
 			liters := x.litersOf(b)
 			w.LevelMm, w.VolumeLiters = x.levelOf(b), &liters
 		}
-		w.Falls = s.fallsOf(b)
+		w.Falls = s.fallsAt(b, t.before[i].LevelMm)
 		changed = changed || !sameBody(*w, t.before[i])
 	}
 	if changed {

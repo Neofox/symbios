@@ -133,13 +133,25 @@ func (s *State) creatureCell(c Cell) bool {
 
 // counted reports whether lip cell c counts toward body b's spill: its bottom
 // lies below b's level (I15).
-func (x *liquidIndex) counted(b bodySlot, c Cell) bool { return x.bottom(c.Y) < x.levelOf(b) }
+func (x *liquidIndex) counted(b bodySlot, c Cell) bool { return x.countsAt(c, x.levelOf(b)) }
+
+// countsAt reports whether lip cell c counts toward the spill of a body at
+// level: its bottom lies below it (I15).
+func (x *liquidIndex) countsAt(c Cell, level int64) bool { return x.bottom(c.Y) < level }
 
 // fallsOf is body b's falls (I6): the distinct (at, to) pairs over every
 // contact between one of b's counted lips and a face-adjacent cell of b, where
 // to is the body of the same liquid the lip's trace reaches, strictly lower
 // than b (I7). They are in canonical order: by at's volume index, then by to.
 func (s *State) fallsOf(b bodySlot) []contracts.WaterFall {
+	return s.fallsAt(b, s.liquids.index.levelOf(b))
+}
+
+// fallsAt is fallsOf with b's lips counted at level rather than at b's level
+// now. The liquid step's commit passes the step's start level, at which the
+// spill counted them (I15); the target stays strictly lower than b's level
+// now (I7).
+func (s *State) fallsAt(b bodySlot, level int64) []contracts.WaterFall {
 	x := s.liquids.index
 	spec, _ := s.bundle.specOf(x.liquidOf(b))
 	type fall struct {
@@ -149,7 +161,7 @@ func (s *State) fallsOf(b bodySlot) []contracts.WaterFall {
 	var falls []fall
 	for _, i := range x.lips(b) {
 		c := x.cellAt(i)
-		if !x.counted(b, c) {
+		if !x.countsAt(c, level) {
 			continue
 		}
 		_, d := s.trace(c, spec)

@@ -377,6 +377,83 @@ func TestSpillSharesLipsAcrossFalls(t *testing.T) {
 	noBlocksChanged(t, stepToWater(t, s))
 }
 
+// terraceWorld is a liquidWorld whose pool wb_t has lips in two layers:
+//   - wb_t fills x 10–11, z 10–11 at y3 and y4, with one more cell at
+//     (9,4,10) over stone, at 2100 mm (625 L), its spill level 1875 mm;
+//   - its lower lip (12,3,10) falls into wb_b (x 12–13, z 10–11, at y1);
+//   - its upper lip (8,4,10) falls into wb_a (x 7–8, z 10–11, at y1);
+//   - wb_a and wb_b are 4 cells each at 625 mm (125 L), walled by the stone of
+//     y1.
+func terraceWorld(t *testing.T) *State {
+	t.Helper()
+	cells := map[Cell]uint16{}
+	for x := 10; x <= 11; x++ {
+		for z := 10; z <= 11; z++ {
+			cells[Cell{x, 2, z}], cells[Cell{x, 3, z}], cells[Cell{x, 4, z}] = bt.Stone, bt.Water, bt.Water
+		}
+		for _, y := range []int{3, 4} {
+			cells[Cell{x, y, 9}], cells[Cell{x, y, 12}] = bt.Stone, bt.Stone
+		}
+	}
+	cells[Cell{9, 4, 10}] = bt.Water
+	for _, c := range []Cell{{9, 3, 10}, {9, 3, 11}, {12, 3, 11}, {9, 4, 9}, {9, 4, 11}, {12, 4, 10}, {12, 4, 11}} {
+		cells[c] = bt.Stone
+	}
+	for _, x := range []int{7, 8, 12, 13} {
+		for z := 10; z <= 11; z++ {
+			cells[Cell{x, 1, z}] = bt.Water
+		}
+	}
+	lower, upper := []int32{0, 4}, []int32{0, 0, 0, 4, 5}
+	src := pool("wb_t", Cell{10, 3, 10}, nil, upper, 2100)
+	src.Falls = []contracts.WaterFall{{At: posOf(Cell{11, 3, 10}), To: "wb_b"}, {At: posOf(Cell{9, 4, 10}), To: "wb_a"}}
+	return liquidWorld(t, cells, []contracts.WaterBody{
+		pool("wb_a", Cell{7, 1, 10}, nil, lower, 625),
+		pool("wb_b", Cell{12, 1, 10}, nil, lower, 625),
+		src,
+	})
+}
+
+// TestFallsAtCommitCountLipsAtTheStartLevel (I15, I7): falls at commit come
+// from the lips counted at the body's start-of-step level. wb_t spills 250 L
+// in one step, 125 L down each fall, and ends at its spill level, 1875 mm,
+// below the upper lip's bottom (2000 mm). The step that carried water over
+// the upper lip still publishes that lip's fall; the next step drops it.
+func TestFallsAtCommitCountLipsAtTheStartLevel(t *testing.T) {
+	s := terraceWorld(t)
+	both := bodyOf(t, s, "wb_t").Falls
+	if src, _ := s.liquids.index.slotOf("wb_t"); s.planSpill(src).lipCells != 2 || !slices.Equal(s.fallsOf(src), both) {
+		t.Fatalf("plan %+v, falls %v", s.planSpill(src), s.fallsOf(src))
+	}
+	start := finiteLiters(s)
+	out := stepToWater(t, s)
+	for id, want := range map[contracts.WaterBodyID][2]int64{"wb_t": {375, 1875}, "wb_a": {250, 750}, "wb_b": {250, 750}} {
+		if b := bodyOf(t, s, id); *b.VolumeLiters != want[0] || b.LevelMm != want[1] {
+			t.Fatalf("step 1: %s is %d L at %d mm, want %v", id, *b.VolumeLiters, b.LevelMm, want)
+		}
+	}
+	if got := bodyOf(t, s, "wb_t").Falls; !slices.Equal(got, both) {
+		t.Fatalf("step 1 published falls %v, want %v: the upper lip carried water this step", got, both)
+	}
+	if len(out.Events) != 1 || len(out.Events[0].Payload.BlocksChangedEvent.Water.Bodies) != 3 {
+		t.Fatalf("step 1 drafted %s", eventsJSON(t, out.Events))
+	}
+	out = stepToWater(t, s)
+	lowerOnly := both[:1]
+	if got := bodyOf(t, s, "wb_t").Falls; !slices.Equal(got, lowerOnly) {
+		t.Fatalf("step 2 published falls %v, want %v", got, lowerOnly)
+	}
+	if e := out.Events; len(e) != 1 || len(e[0].Payload.BlocksChangedEvent.Water.Bodies) != 1 || e[0].Payload.BlocksChangedEvent.Water.Bodies[0].ID != "wb_t" {
+		t.Fatalf("step 2 drafted %s", eventsJSON(t, out.Events))
+	}
+	if b := bodyOf(t, s, "wb_t"); *b.VolumeLiters != 375 || b.LevelMm != 1875 {
+		t.Fatalf("step 2: wb_t %+v", b)
+	}
+	requireLedger(t, s, start)
+	requireIndexMatchesABuild(t, s, "the terrace")
+	noBlocksChanged(t, stepToWater(t, s))
+}
+
 // boundsWorld is a liquidWorld where each fixed-level kind meets a fall:
 //   - the sea wb_sea (4 cells at y4, 2375 mm) has one lip, (3,4,10), over the
 //     pool wb_p (8 cells at y2, 1125 mm);
