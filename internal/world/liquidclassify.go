@@ -149,20 +149,11 @@ func levelWith(baseMm int64, counts []int32, y int, liters int64) int64 {
 			continue
 		}
 		if liters <= below+blocks.BlockLiters*k || l == top {
-			return baseMm + blocks.LayerMm*int64(l) + floorDiv(8*(liters-below)+k, 2*k)
+			return baseMm + blocks.LayerMm*int64(l) + blocks.FloorDiv(8*(liters-below)+k, 2*k)
 		}
 		below += blocks.BlockLiters * k
 	}
 	return baseMm
-}
-
-// floorDiv divides rounding toward negative infinity, as blocks.LevelOf does.
-func floorDiv(a, b int64) int64 {
-	q := a / b
-	if a%b != 0 && (a < 0) != (b < 0) {
-		q--
-	}
-	return q
 }
 
 // creatureCell reports whether c is a creature's feet cell or one of the 3

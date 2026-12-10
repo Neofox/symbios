@@ -109,14 +109,9 @@ func (t *liquidTick) commit(due []int) bool {
 			changed = true
 		}
 		if stepped(x.liquidOf(b)) {
-			w.Anchor = posOf(x.anchorOf(b))
-			if !fixedLevel(w.Kind) {
-				liters := x.litersOf(b)
-				w.LevelMm, w.VolumeLiters = x.levelOf(b), &liters
-			}
+			w = x.indexed(w, b)
 			w.Falls = s.fallsAt(b, t.startLevel(b))
 			s.redirtyClosed(b, t.survivingFalls(e.id, prior.Falls), w.Falls)
-			w.Pending = x.pendingPos(b)
 			changed = changed || !sameBody(w, prior)
 		}
 		after = append(after, w)
@@ -125,6 +120,20 @@ func (t *liquidTick) commit(due []int) bool {
 		s.setWater(after)
 	}
 	return changed
+}
+
+// indexed is body list entry w of body b with the fields the liquid index
+// keeps for it now: its anchor, a finite body's level and litres, and its
+// pending seeds. Its ID, kind, inflow and falls stay w's: the commit lists
+// the falls, and an edit filters them (editCell).
+func (x *liquidIndex) indexed(w contracts.WaterBody, b bodySlot) contracts.WaterBody {
+	w.Anchor = posOf(x.anchorOf(b))
+	if !fixedLevel(w.Kind) {
+		liters := x.litersOf(b)
+		w.LevelMm, w.VolumeLiters = x.levelOf(b), &liters
+	}
+	w.Pending = x.pendingPos(b)
+	return w
 }
 
 // sameBody reports whether a and b agree on every field the world

@@ -38,8 +38,8 @@ func BaseMm(v contracts.BlockVolumeSpec) int64 {
 	return int64(r)
 }
 
-// floorDiv divides rounding toward negative infinity, as Math.floor does.
-func floorDiv(a, b int64) int64 {
+// FloorDiv divides rounding toward negative infinity, as Math.floor does.
+func FloorDiv(a, b int64) int64 {
 	q := a / b
 	if (a%b != 0) && ((a < 0) != (b < 0)) {
 		q--
@@ -72,7 +72,7 @@ func LevelOf(baseMm int64, counts []int32, liters int64) int64 {
 			continue
 		}
 		if liters <= below+BlockLiters*n || y == top {
-			return baseMm + LayerMm*int64(y) + floorDiv(8*(liters-below)+n, 2*n)
+			return baseMm + LayerMm*int64(y) + FloorDiv(8*(liters-below)+n, 2*n)
 		}
 		below += BlockLiters * n
 	}
@@ -104,7 +104,7 @@ func LitersAt(baseMm int64, counts []int32, levelMm int64) int64 {
 		}
 		x += n * d
 	}
-	return floorDiv(x+2, 4)
+	return FloorDiv(x+2, 4)
 }
 
 // checkLiquid checks material i's liquid rules (plan 5, L1, I27, I28): a fluid

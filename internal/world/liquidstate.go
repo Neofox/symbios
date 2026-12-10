@@ -143,8 +143,10 @@ func (r *liquidRun) scan(body contracts.WaterBodyID, lo, hi int) {
 	}
 }
 
-// requeueDepth sends every depth waiter beside body b back to the dirty set.
-func (r *liquidRun) requeueDepth(x *liquidIndex, b bodySlot) {
+// takeDepth removes every depth waiter beside body b from the waiting list
+// and returns their cells, ascending: a rise of b sends them back to the
+// dirty set (I11, State.relevel).
+func (r *liquidRun) takeDepth(x *liquidIndex, b bodySlot) []int32 {
 	var back []int32
 	r.waiting = slices.DeleteFunc(r.waiting, func(w liquidWait) bool {
 		if w.Reason != reasonDepth || !x.beside(x.cellAt(int32(w.Cell)), b) {
@@ -153,7 +155,7 @@ func (r *liquidRun) requeueDepth(x *liquidIndex, b bodySlot) {
 		back = append(back, int32(w.Cell))
 		return true
 	})
-	r.dirty = mergeSorted(r.dirty, back)
+	return back
 }
 
 // LiquidLedger is the ledger of the liquid whose material is slug, or an

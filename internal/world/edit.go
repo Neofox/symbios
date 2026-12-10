@@ -310,12 +310,7 @@ func (s *State) editCell(c Cell, m uint16) ([]contracts.BlockCellChange, contrac
 			continue
 		}
 		if d == b {
-			w.Anchor = posOf(x.anchorOf(d))
-			if !fixedLevel(w.Kind) {
-				liters := x.litersOf(d)
-				w.LevelMm, w.VolumeLiters = x.levelOf(d), &liters
-			}
-			w.Pending = x.pendingPos(d)
+			w = x.indexed(w, d)
 		}
 		was := w.Falls
 		w.Falls = slices.DeleteFunc(slices.Clone(w.Falls), func(f contracts.WaterFall) bool {

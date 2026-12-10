@@ -41,16 +41,13 @@ func (s *State) relevel(b bodySlot) {
 		}
 	}
 	if level > old {
+		back := run.takeDepth(x, b)
 		if p != nil {
-			run.waiting = slices.DeleteFunc(run.waiting, func(w liquidWait) bool {
-				if w.Reason != reasonDepth || !x.beside(x.cellAt(int32(w.Cell)), b) {
-					return false
-				}
-				p.requeue(int32(w.Cell))
-				return true
-			})
+			for _, i := range back {
+				p.requeue(i)
+			}
 		} else {
-			run.requeueDepth(x, b)
+			run.dirty = mergeSorted(run.dirty, back)
 		}
 	}
 }
@@ -135,6 +132,15 @@ func (s *State) outlives(b, a bodySlot) bool {
 func formedID(id contracts.WaterBodyID) bool {
 	_, ok := formedNumber(id)
 	return ok
+}
+
+// newFormedID is the ID of the next body the liquid step forms, a pour's
+// (I8) or a split part's (W6): wb_f and the next body number, at least six
+// digits. It counts the number.
+func (l *liquidState) newFormedID() contracts.WaterBodyID {
+	id := contracts.WaterBodyID(fmt.Sprintf("wb_f%06d", l.nextBody))
+	l.nextBody++
+	return id
 }
 
 // formedNumber is the number of a body the liquid step formed, wb_f

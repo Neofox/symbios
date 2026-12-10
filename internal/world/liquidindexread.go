@@ -188,11 +188,7 @@ func (x *liquidIndex) cellsOf(b bodySlot) ([]int32, int) {
 // layerOf is the layer holding a level's surface: the highest whose bottom
 // lies below it, within the volume.
 func (x *liquidIndex) layerOf(level int64) int {
-	d := level - x.baseMm - 1
-	y := d / blocks.LayerMm
-	if d < 0 && d%blocks.LayerMm != 0 {
-		y--
-	}
+	y := blocks.FloorDiv(level-x.baseMm-1, blocks.LayerMm)
 	return int(min(max(y, 0), int64(x.sy-1)))
 }
 

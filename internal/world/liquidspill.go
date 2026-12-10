@@ -19,7 +19,10 @@ type spillPlan struct {
 
 // planSpill shares body b's counted lips across its falls: each lip counts
 // once, toward the first fall whose at is one of its face-neighbours (I6);
-// a lip beside no fall's at counts toward the first fall.
+// a lip beside no fall's at counts toward the first fall. A self-lip, whose
+// trace returns to b, counts too: it is transient, since the air under it is
+// b's own frontier and fills in the same pass, and a creature there makes
+// the lip a creature cell that waits instead (the Task 6 review's Minor 4).
 func (s *State) planSpill(b bodySlot) spillPlan {
 	x := s.liquids.index
 	p := spillPlan{falls: s.fallsOf(b)}
@@ -129,25 +132,20 @@ func (t *liquidTick) spill(spec liquidSpec, run *liquidRun) {
 }
 
 // relevel is phase 2: each finite body of the liquid whose volume changed in
-// the step takes the level LevelOf gives over its layers, in the liquid
-// index at once, so the dirty pass classifies against it. A move to another
-// layer schedules a scan of every layer from the old to the new (I16), and a
-// rise sends the body's depth waiters back to the dirty set (I11).
+// the step takes its litres and the level LevelOf gives over its layers, in
+// the liquid index at once, so the dirty pass classifies against it
+// (State.relevel). No pass runs yet, so a move to another layer schedules a
+// scan of every layer from the old to the new in the run (I16), and a rise
+// sends the body's depth waiters back to its dirty set (I11).
 func (t *liquidTick) relevel(spec liquidSpec, run *liquidRun) {
-	x := t.s.liquids.index
+	s, x := t.s, t.s.liquids.index
 	for _, e := range x.byID {
 		b := e.slot
 		if x.liquidOf(b) != spec.Material || fixedLevel(x.kindOf(b)) || t.liters[b-1] == x.litersOf(b) {
 			continue
 		}
-		old, level := x.levelOf(b), blocks.LevelOf(x.baseMm, x.layers(b), t.liters[b-1])
-		x.setBody(b, x.kindOf(b), level, t.liters[b-1])
-		if lo, hi := x.layerOf(old), x.layerOf(level); lo != hi {
-			run.scan(x.idOf(b), min(lo, hi), max(lo, hi))
-		}
-		if level > old {
-			run.requeueDepth(x, b)
-		}
+		x.setBody(b, x.kindOf(b), x.levelOf(b), t.liters[b-1])
+		s.relevel(b)
 	}
 }
 

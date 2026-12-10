@@ -16,11 +16,12 @@ import (
 //	0 inputs: each input of the liquid adds its litres to the finite bodies
 //	  under its area (R1, liquidinput.go);
 //	1 spill: every body with counted lips, and the spring, upstream first,
-//	  pours what lies above its spill level through its falls (the spill law);
+//	  pours what lies above its spill level through its falls (the spill law,
+//	  liquidspill.go);
 //	2 level: each body whose volume changed takes its level from LevelOf; a
 //	  layer change schedules scans (I16), a rise re-queues its depth waiters;
 //	  a fall whose target is no longer lower closes and sends its lips back
-//	  to the dirty set (closeFalls);
+//	  to the dirty set (closeFalls, liquidspill.go);
 //	3 dirty cells: the scans and the creature and cap waiters join the dirty
 //	  set, which the dirty-cell rule pops under the tick's write and chunk
 //	  budgets (liquidpass.go);
@@ -28,10 +29,11 @@ import (
 //	  the tick's visit budget (liquidsplit.go);
 //
 // and then, once for the tick, 5 emit: one blocks_changed, cause flow, when a
-// cell or a body changed. The body list is written only when a body differs
+// cell or a body changed (liquidcommit.go). The body list is written only when a body differs
 // from the tick's start, so a steady state writes nothing and keeps the world
 // fingerprint. Every depth, head, cap and cadence comes from the liquidSpec;
-// the sea and the spring are reached through their kind (waterbounds.go).
+// the sea and the spring are reached through their kind (waterbounds.go). The
+// saved liquid state is in liquidstate.go, the liquid index in liquidindex*.go.
 
 // LiquidSystem steps every liquid of the bundle. Its zero value uses W9's
 // budgets; tests lower them (I14).
@@ -40,7 +42,15 @@ type LiquidSystem struct {
 	countReads bool
 }
 
-// liquidCost is what one step did.
+// liquidCost is what one step did: the writes admitted, the chunks its
+// changes touch, and the split visits spent (W9). CellReads, set only when
+// the step is counted (LiquidSystem.countReads), mixes two units: the
+// distinct volume cells its dirty passes read (State.at), plus the liquid
+// index slots their scans and merges read (cellsIn, cellsOf). It leaves out
+// the traces of phase 1 and the commit (fallsAt), pourShare, dropLip's scan of
+// the bodies' lips, and the split search, whose visits count in Visits: those
+// are bounded by the falls, the lips or the visit budget (the Task 6 review's
+// Minor 11).
 type liquidCost struct{ CellReads, Writes, Chunks, Visits int }
 
 // liquidLimits are the per-tick budgets the liquids due on a tick share
@@ -68,7 +78,8 @@ func (LiquidSystem) Name() string { return "liquids" }
 
 // Cadence is the gcd of the bundle's liquids' stepTicks (I38): the system
 // does nothing on a tick that is not its multiple. It is 0 for a bundle with
-// no liquid, which never steps.
+// no liquid, which never steps. No production code consults it yet
+// (Scheduled).
 func (LiquidSystem) Cadence(s *State) int {
 	g := 0
 	for _, spec := range s.bundle.liquidSpecs {

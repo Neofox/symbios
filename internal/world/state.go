@@ -211,7 +211,6 @@ func (s *State) BlockWorld(indices []int) (contracts.BlockWorld, error) {
 	}, nil
 }
 
-func (s *State) setWet(x, y, z int, wet bool) bool                 { return s.volume.SetWet(x, y, z, wet) }
 func (s *State) setChunkRevision(i int, rev contracts.EventCursor) { s.volume.SetChunkRevision(i, rev) }
 func (s *State) setBlocksRevision(rev contracts.EventCursor)       { s.blocksRevision = rev }
 

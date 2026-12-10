@@ -2,7 +2,6 @@ package world
 
 import (
 	"cmp"
-	"fmt"
 	"slices"
 
 	"symbios/generated/go/contracts"
@@ -165,7 +164,9 @@ func (p *liquidPass) lip(c Cell, f frontier) passOutcome {
 	b, d := f.Body, f.Target
 	switch {
 	case d == b:
-		// The trace returns to the claimant: no fall, nothing to pour.
+		// The trace returns to the claimant: no fall, nothing to pour. The
+		// lip still counts in the spill until the air under it fills
+		// (planSpill).
 		return settledCell
 	case d != 0 && x.levelOf(d) < x.levelOf(b):
 		// D is lower: the commit lists the falls (I6).
@@ -213,8 +214,7 @@ func (p *liquidPass) lip(c Cell, f frontier) passOutcome {
 		x.setBody(b, x.kindOf(b), x.levelOf(b), x.litersOf(b)-share)
 		s.relevel(b)
 	}
-	id := contracts.WaterBodyID(fmt.Sprintf("wb_f%06d", s.liquids.nextBody))
-	s.liquids.nextBody++
+	id := s.liquids.newFormedID()
 	level := levelWith(x.baseMm, nil, f.Landing.Y, share)
 	formed := x.addBody(id, contracts.WaterBodyKindPool, p.spec.Material, level, share, f.Landing)
 	p.fill(f.Landing, formed)

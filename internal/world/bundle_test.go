@@ -73,6 +73,11 @@ func TestCheckpointCarriesBlockChangesMidWalk(t *testing.T) {
 		}
 	}
 }
+
+// setWet sets one wet bit directly, bypassing contact wetness (W8): a test
+// writes a state the engine never makes (the Task 4 review's Minor 7).
+func (s *State) setWet(x, y, z int, wet bool) bool { return s.volume.SetWet(x, y, z, wet) }
+
 func TestHashCoversBlocks(t *testing.T) {
 	s := islandState(t)
 	before := hash(t, s)

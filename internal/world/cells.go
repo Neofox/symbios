@@ -217,11 +217,17 @@ func (s *State) contactWet(c Cell) bool {
 // copies of each body's kind, anchor, level, litres and pending seeds exact (Task 3 review,
 // Minor 4). It is the only writer of the body list in this package. The list
 // must name exactly the index's bodies: adding or removing a body goes
-// through the index's addBody or removeBody first.
+// through the index's addBody or removeBody first, and be ascending by ID, as
+// the body list always is, so no body is listed twice and none is missed.
 func (s *State) setWater(bodies []contracts.WaterBody) {
 	x := s.liquids.index
 	if len(bodies) != len(x.byID) {
 		panic(fmt.Sprintf("world: setWater lists %d bodies, the liquid index %d", len(bodies), len(x.byID)))
+	}
+	for i, w := range bodies {
+		if i > 0 && bodies[i-1].ID >= w.ID {
+			panic(fmt.Sprintf("world: setWater lists %s after %s: not ascending by ID", w.ID, bodies[i-1].ID))
+		}
 	}
 	for _, w := range bodies {
 		b, ok := x.slotOf(w.ID)

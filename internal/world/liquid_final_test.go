@@ -355,3 +355,18 @@ func TestCommitFollowsAFallsTargetThroughMerges(t *testing.T) {
 		t.Fatalf("into wb_b: dirty %v, want none", tk.s.liquids.runs[0].dirty)
 	}
 }
+
+// TestSetWaterRefusesARepeatedBody (the Task 4 review's Minor 4): a body
+// list that names one body twice and leaves another out has the index's
+// length and names only bodies it holds, and setWater still refuses it, as
+// it refuses one out of ID order; the list and the index are unchanged.
+func TestSetWaterRefusesARepeatedBody(t *testing.T) {
+	s := basinWorld(t, basinPool{"wb_c", 4, 5, 1200}, basinPool{"wb_d", 7, 10, 1200})
+	list := s.volume.Water()
+	requirePanics(t, "setWater lists wb_c after wb_c", func() { s.setWater([]contracts.WaterBody{list[0], list[0]}) })
+	requirePanics(t, "setWater lists wb_c after wb_d", func() { s.setWater([]contracts.WaterBody{list[1], list[0]}) })
+	if got := s.volume.Water(); jsonOf(t, got) != jsonOf(t, list) {
+		t.Fatalf("the body list became %s", jsonOf(t, got))
+	}
+	requireIndexMatchesABuild(t, s, "the refused lists")
+}

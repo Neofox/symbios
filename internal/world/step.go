@@ -35,7 +35,10 @@ type System interface {
 
 // Scheduled is the optional extension of a System that works on its own
 // cadence and knows where its next step works (plan 5, W9, I38). Its Step
-// still runs every tick and returns at once off the cadence.
+// still runs every tick and returns at once off the cadence. Nothing in
+// production consults Cadence or Dirty yet: the runtime steps every system
+// every tick, and only tests pin them (the roadmap carries wiring Dirty to
+// W1).
 type Scheduled interface {
 	System
 	// Cadence is the tick multiple the system steps on; 0 means never.
