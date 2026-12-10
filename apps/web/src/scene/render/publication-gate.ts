@@ -56,6 +56,7 @@ function asBaseline(pub: BlockPublication): BlockPublication {
     changedChunks: Array.from({ length: s.chunkCount }, (_, i) => i),
     changedBodies: [...bodies].sort((a, b) => (a < b ? -1 : a > b ? 1 : 0)),
     changedCells: undefined,
+    cellBodies: undefined,
     changedScenery: s.clearedScenery(),
   };
 }

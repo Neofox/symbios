@@ -1,9 +1,11 @@
-import type { Color, Mesh, ShaderMaterial } from "three";
+import type { Color, Mesh, Object3D, ShaderMaterial } from "three";
 import { describe, expect, it } from "vitest";
-import { body, fixture, floor, type Fixture, type Setter } from "../blocks/test-fixture.ts";
+import { sameBody, sameSurface } from "../blocks/store.ts";
+import { body, changeBetween, editBetween, fixture, floor, type Fixture, type Setter } from "../blocks/test-fixture.ts";
 import type { BlockPublication } from "../blocks/sync.ts";
 import { lightingFor } from "./daylight.ts";
-import { createWater, waterHorizon, waterRegions, WATER_OPACITY, type WaterMeshData } from "./water.ts";
+import { LIQUID_LOOKS } from "./liquid-looks.ts";
+import { createWater, waterFalls, waterHorizon, waterRegions, type WaterMeshData } from "./water.ts";
 
 // Volume origin (-4, -2, -4) m, 0.5 m blocks: block (x, y, z) spans world x -4 + x/2, y -2 + y/2.
 // Layer 3 is [-0.5, 0] m and layer 4 is [0, 0.5] m.
@@ -174,7 +176,8 @@ describe("falls", () => {
   ]);
 
   it("draws one static sheet from the lip's level to the downstream level", () => {
-    const sheets = [...waterRegions(f.ground).values()].flatMap(quads).filter((q) => q.normal[1] === 0);
+    expect([...waterRegions(f.ground).values()].flatMap(quads).filter((q) => q.normal[1] === 0)).toEqual([]);
+    const sheets = quads(waterFalls(f.ground)!).filter((q) => q.normal[1] === 0);
     expect(sheets.length).toBeGreaterThan(0);
     for (const q of sheets) {
       expect(q.normal).toEqual([1, 0, 0]);
@@ -204,7 +207,7 @@ describe("the water look", () => {
   it("is a flat translucent blue surface with no time, waves, reflection or refraction", () => {
     expect(material.transparent).toBe(true);
     expect(material.depthWrite).toBe(false);
-    expect(WATER_OPACITY).toBe(192 / 255);
+    expect(LIQUID_LOOKS.water!.opacity).toBe(192 / 255);
     expect(material.uniforms.uOpacity!.value).toBe(192 / 255);
     const c = material.uniforms.uColor!.value as Color;
     expect(c.getHex()).toBe((28 << 16) | (191 << 8) | 255);
@@ -240,7 +243,7 @@ describe("incremental updates", () => {
     set(70, 3, 4, "water");
   }, [body("a", { x: 4, y: 3, z: 4 }, -300), body("b", { x: 70, y: 3, z: 4 }, -300)], size);
   const pub = (prev: Fixture, next: Fixture, changedChunks: number[], changedBodies: string[]): BlockPublication => ({
-    kind: "edit", store: next.store, previous: prev.store, changedChunks, changedBodies, changedCells: undefined, changedScenery: [],
+    kind: "edit", store: next.store, previous: prev.store, changedChunks, changedBodies, changedCells: undefined, cellBodies: undefined, changedScenery: [],
   });
 
   it("replaces only the regions an edit touches", () => {
@@ -272,7 +275,7 @@ describe("incremental updates", () => {
     const before = rig.group.children.slice();
     const nothing = { cells: [], wet: [], bodies: [], removedBodies: [], chunks: [], scenery: [] };
     const store = a.store.applyChange(nothing, a.store.eventCursor + 1).store;
-    const p: BlockPublication = { kind: "edit", store, previous: a.store, changedChunks: [], changedBodies: [], changedCells: [], changedScenery: [] };
+    const p: BlockPublication = { kind: "edit", store, previous: a.store, changedChunks: [], changedBodies: [], changedCells: [], cellBodies: [], changedScenery: [] };
     rig.apply(a.ground.update(p), p);
     expect(rig.stats.regionsBuilt).toBe(0);
     expect(rig.group.children).toEqual(before);
@@ -287,6 +290,118 @@ describe("incremental updates", () => {
     const p = pub(a, b, [0, 4], ["a", "b"]);
     rig.apply(a.ground.update(p), p);
     expect(rig.group.children).toHaveLength(0);
+    rig.dispose();
+  });
+});
+
+describe("surfaces in place (plan 5, V2)", () => {
+  const named = (rig: { group: { children: Object3D[] } }, id: string): Mesh[] =>
+    rig.group.children.filter((o): o is Mesh => (o as Mesh).isMesh && o.name.startsWith("water_region_") && o.name.endsWith(`_${id}`));
+
+  // A sea along x 0..7 and a 16-cell pool, both in layer 4 (0 to 500 mm), in one render region.
+  const pond = (levelMm: number) => fixture((set) => {
+    floor(set);
+    for (let x = 0; x < 8; x++) for (let z = 0; z < 32; z++) set(x, 4, z, "water");
+    for (let x = 16; x < 20; x++) for (let z = 16; z < 20; z++) set(x, 4, z, "water");
+  }, [body("p1", { x: 16, y: 4, z: 16 }, levelMm), body("sea", { x: 0, y: 4, z: 0 }, 375, "sea")]);
+
+  it("a level-only change moves the surface in place", () => {
+    const before = pond(200);
+    const rig = createWater();
+    rig.apply(before.ground);
+    const children = rig.group.children.slice();
+    expect(children.map((o) => o.name).sort()).toEqual(["water_horizon", "water_region_0_p1", "water_region_0_sea"]);
+    const [pool] = named(rig, "p1");
+    const sea = named(rig, "sea")[0]!;
+
+    const up = editBetween(before, pond(300));
+    expect(up.change.cells).toEqual([]);
+    expect(up.pub.changedBodies).toEqual(["p1"]);
+    rig.apply(up.ground, up.pub);
+    expect(rig.stats.regionsBuilt).toBe(0);
+    expect(rig.stats.moved).toBe(1);
+    expect(rig.group.children).toHaveLength(children.length);
+    for (const o of children) expect(rig.group.children).toContain(o); // the same meshes, the horizon too
+    expect(pool!.position.y).toBeCloseTo(0.1, 9); // (300 - 200) mm
+    expect(sea.position.y).toBe(0);
+    const y = pool!.geometry.getAttribute("position").getY(0) + pool!.position.y;
+    expect(y).toBeCloseTo(0.3, 6);
+
+    // Back to the level its geometry was built at: the offset is absolute, so it returns to 0.
+    const seq = up.pub.store.eventCursor + 1;
+    const applied = up.pub.store.applyChange(changeBetween(pond(300), pond(200), { seq }), seq);
+    const pub: BlockPublication = { kind: "edit", previous: up.pub.store, ...applied };
+    rig.apply(up.ground.update(pub), pub);
+    expect(rig.stats.regionsBuilt).toBe(0);
+    expect(pool!.position.y).toBe(0);
+    rig.dispose();
+  });
+
+  it("a level that reaches another surface layer rebuilds its regions instead", () => {
+    // 500 mm is the top of layer 4: a solid directly above would now cover the cell.
+    const before = pond(200);
+    const rig = createWater();
+    rig.apply(before.ground);
+    const [pool] = named(rig, "p1");
+    const { pub, ground } = editBetween(before, pond(500));
+    rig.apply(ground, pub);
+    expect(rig.stats.regionsBuilt).toBe(1);
+    expect(rig.stats.moved).toBe(0);
+    const [rebuilt] = named(rig, "p1");
+    expect(rebuilt).not.toBe(pool);
+    expect(rebuilt!.position.y).toBe(0);
+    expect(rebuilt!.geometry.getAttribute("position").getY(0)).toBeCloseTo(0.5, 6);
+    rig.dispose();
+  });
+
+  it("a cell change rebuilds only the regions it touches", () => {
+    // 80 x 16 x 16 blocks: two render regions along x. Pool a (region 0) spreads one cell at its
+    // level; pool b (region 1) is untouched.
+    const size = { x: 80, y: 16, z: 16 };
+    const world = (spread: boolean) => fixture((set) => {
+      floor(set, size);
+      set(4, 3, 4, "water");
+      if (spread) set(5, 3, 4, "water");
+      set(70, 3, 4, "water");
+    }, [body("a", { x: 4, y: 3, z: 4 }, -300), body("b", { x: 70, y: 3, z: 4 }, -300)], size);
+    const before = world(false);
+    const rig = createWater();
+    rig.apply(before.ground);
+    const [a] = named(rig, "a");
+    const [b] = named(rig, "b");
+    const { change, pub, ground } = editBetween(before, world(true));
+    expect(change.cells.map((c) => c.body)).toEqual(["a"]);
+    expect(change.bodies.map((w) => [w.id, w.levelMm])).toEqual([["a", -300]]); // its volume only
+    rig.apply(ground, pub);
+    expect(rig.stats.regionsBuilt).toBe(1);
+    expect(named(rig, "b")).toEqual([b]);
+    expect(named(rig, "a")).toHaveLength(1);
+    expect(named(rig, "a")[0]).not.toBe(a);
+    const meshes = rig.group.children.map((o) => {
+      const g = (o as Mesh).geometry;
+      return { positions: g.getAttribute("position").array as Float32Array, normals: g.getAttribute("normal").array as Float32Array, indices: g.getIndex()!.array as Uint32Array };
+    });
+    expect(topCells(meshes, -0.3)).toEqual(new Set(["4,4", "5,4", "70,4"]));
+    rig.dispose();
+  });
+
+  it("a volume-only change rebuilds nothing", () => {
+    const before = pond(200);
+    const rig = createWater();
+    rig.apply(before.ground);
+    const children = rig.group.children.slice();
+    const p1 = before.store.waterBody("p1")!;
+    const fuller = { ...structuredClone(p1), volumeLiters: p1.volumeLiters! + 1 }; // 16 cells: still 200 mm
+    expect(sameBody(p1, fuller)).toBe(false);
+    expect(sameSurface(p1, fuller)).toBe(true);
+    const applied = before.store.applyChange({ cells: [], wet: [], bodies: [fuller], removedBodies: [], chunks: [], scenery: [] }, 1);
+    const pub: BlockPublication = { kind: "edit", previous: before.store, ...applied };
+    expect(pub.changedBodies).toEqual(["p1"]);
+    rig.apply(before.ground.update(pub), pub);
+    expect(rig.stats.regionsBuilt).toBe(0);
+    expect(rig.stats.moved).toBe(0);
+    expect(rig.group.children).toEqual(children);
+    for (const o of children) expect(o.position.y).toBe(0);
     rig.dispose();
   });
 });

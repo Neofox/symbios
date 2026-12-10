@@ -75,6 +75,31 @@ describe("blocksChangedOf", () => {
     expect(() => decode(from)).toThrow(/event 15: change 0: unknown material "unobtainium"/);
   });
 
+  it("decodes body on a cell that becomes water", () => {
+    // Plan 5, V1 and I19: a change that makes a cell liquid names its body; nothing else does.
+    const decode = blocksChangedOf(rules);
+    const e = event(16, blocksChanged({
+      cause: "flow",
+      changes: [
+        { b, from: "air", to: "water", wet: false, body: "wb_pool" },
+        { b: { x: 20, y: 8, z: 22 }, from: "dirt", to: "dirt", wet: true },
+        { b: { x: 21, y: 9, z: 22 }, from: "water", to: "air", wet: false },
+      ],
+      chunks: [{ c: 3, fingerprint: FINGERPRINT }],
+    }));
+    const change = decode(e)!;
+    expect(change.cells).toEqual([
+      { pos: b, from: 0, to: index("water"), body: "wb_pool" },
+      { pos: { x: 20, y: 8, z: 22 }, from: index("dirt"), to: index("dirt") },
+      { pos: { x: 21, y: 9, z: 22 }, from: index("water"), to: 0 },
+    ]);
+    expect(change.cells.map((c) => "body" in c)).toEqual([true, false, false]);
+
+    // A new water cell without a body is unreadable: the sync reloads.
+    const bare = event(17, blocksChanged({ cause: "flow", changes: [{ b, from: "air", to: "water", wet: false }], chunks: [{ c: 3, fingerprint: FINGERPRINT }] }));
+    expect(() => decode(bare)).toThrow(/event 17: change 0: \(20,9,22\) becomes "water" but names no body/);
+  });
+
   it("applies the runtime's dig and build fixtures onto the island export", () => {
     // Review focus 3: the Go-produced events, verified by their chunk stamps on the TypeScript store.
     const { store, rules: island } = islandBlocks();

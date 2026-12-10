@@ -1,6 +1,6 @@
 import type { BufferAttribute } from "three";
 import { describe, expect, it } from "vitest";
-import { body, editFixture, fixture, floor } from "../blocks/test-fixture.ts";
+import { body, editBetween, editFixture, fixture, floor } from "../blocks/test-fixture.ts";
 import { createFireflies } from "./fireflies.ts";
 
 // Default fixture (origin (-4, -2, -4) m, 0.5 m blocks): a meadow tops out at 0.5 m on x < 4 m,
@@ -44,7 +44,7 @@ describe("fireflies on the verified block world", () => {
     const edit = editFixture(meadow, writes);
     expect(edit.pub.changedChunks).toEqual([0]);
     const version = a.version;
-    f.reground(edit.ground, edit.pub.changedChunks);
+    f.reground(edit.ground, edit.pub.changedChunks, edit.pub.changedBodies);
     expect(a.version).toBeGreaterThan(version);
     let moved = 0;
     let kept = 0;
@@ -64,6 +64,36 @@ describe("fireflies on the verified block world", () => {
     }
     expect(moved).toBeGreaterThan(0);
     expect(kept).toBeGreaterThan(0);
+    f.dispose();
+  });
+
+  it("fireflies over a body follow its level", () => {
+    // Plan 5, V2: the pool drops from 1.5 m to 1.3 m with no cell or chunk change; only its body changes.
+    const f = createFireflies(ground, 40);
+    const a = f.points.geometry.getAttribute("position") as BufferAttribute;
+    const before = Array.from({ length: a.count }, (_, i) => [a.getX(i), a.getY(i), a.getZ(i)] as const);
+    const lower = fixture((set) => {
+      floor(set);
+      for (let x = 0; x < 32; x++)
+        for (let z = 0; z < 32; z++) {
+          const pond = x >= 24 && z >= 24;
+          set(x, 4, z, pond ? "pond_bed" : x < 16 ? "meadow_grass" : "stone");
+          if (pond) for (const y of [5, 6]) set(x, y, z, "water");
+        }
+    }, [body("wat_pool", { x: 24, y: 5, z: 24 }, 1300)]);
+    const edit = editBetween(meadow, lower);
+    expect(edit.pub.changedChunks).toEqual([]);
+    expect(edit.pub.changedBodies).toEqual(["wat_pool"]);
+    f.reground(edit.ground, edit.pub.changedChunks, edit.pub.changedBodies);
+    let overPond = 0;
+    for (let i = 0; i < a.count; i++) {
+      const [x, y, z] = before[i]!;
+      if (x >= 8 && z >= 8) {
+        expect(a.getY(i)).toBeCloseTo(y - 0.2, 5);
+        overPond++;
+      } else expect(a.getY(i)).toBe(y);
+    }
+    expect(overPond).toBeGreaterThan(0);
     f.dispose();
   });
 });

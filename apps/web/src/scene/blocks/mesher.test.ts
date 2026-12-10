@@ -657,7 +657,7 @@ describe("dirty chunks", () => {
 
 function publication(kind: BlockPublication["kind"], store: BlockStore, previous: BlockStore | undefined, changedCells?: BlockPos[]): BlockPublication {
   const changedChunks = previous === undefined || kind === "baseline" ? [] : previous.changedChunks(store);
-  return { kind, store, previous, changedChunks, changedBodies: [], changedCells, changedScenery: [] };
+  return { kind, store, previous, changedChunks, changedBodies: [], changedCells, cellBodies: changedCells === undefined ? undefined : [], changedScenery: [] };
 }
 
 describe("render regions", () => {

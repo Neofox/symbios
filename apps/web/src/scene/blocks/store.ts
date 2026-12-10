@@ -44,6 +44,18 @@ export interface CellWrite {
   readonly pos: BlockPos;
   readonly from: number;
   readonly to: number;
+  /**
+   * For a write that makes the cell liquid, the body the authority named for it when it wrote it
+   * (plan 5, V1). A later merge in the same event may absorb that body, so it need not be one the
+   * store holds after the change.
+   */
+  readonly body?: WaterBodyId;
+}
+
+/** A cell a change made liquid, and the body its write named. */
+export interface CellBody {
+  readonly pos: BlockPos;
+  readonly body: WaterBodyId;
 }
 
 /** One wet-bit write. */
@@ -98,6 +110,8 @@ export interface AppliedChange {
   readonly changedBodies: readonly string[];
   /** Every position the change wrote (cells, then wet bits), once each, in order. */
   readonly changedCells: readonly BlockPos[];
+  /** The writes that named a body (the cells the change made liquid), in write order. */
+  readonly cellBodies: readonly CellBody[];
   /** Props whose `cleared` flipped, ascending by ID. A write that flips nothing is not listed. */
   readonly changedScenery: readonly string[];
 }
@@ -114,18 +128,27 @@ export class BlockMismatchError extends Error {
   }
 }
 
-/** Whether two bodies are equal field by field. */
+const samePos = (p: BlockPos, q: BlockPos): boolean => p.x === q.x && p.y === q.y && p.z === q.z;
+
+const sameFalls = (a: WaterBody, b: WaterBody): boolean =>
+  a.falls.length === b.falls.length && a.falls.every((f, k) => f.to === b.falls[k]!.to && samePos(f.at, b.falls[k]!.at));
+
+/** Whether two bodies are equal field by field, pending seeds included. */
 export function sameBody(a: WaterBody, b: WaterBody): boolean {
+  const p = a.pending ?? [], q = b.pending ?? [];
   return (
-    a.id === b.id && a.kind === b.kind &&
-    a.anchor.x === b.anchor.x && a.anchor.y === b.anchor.y && a.anchor.z === b.anchor.z &&
+    a.id === b.id && a.kind === b.kind && samePos(a.anchor, b.anchor) &&
     a.levelMm === b.levelMm && a.volumeLiters === b.volumeLiters && a.inflowLitersPerTick === b.inflowLitersPerTick &&
-    a.falls.length === b.falls.length &&
-    a.falls.every((f, k) => {
-      const g = b.falls[k]!;
-      return f.to === g.to && f.at.x === g.at.x && f.at.y === g.at.y && f.at.z === g.at.z;
-    })
+    sameFalls(a, b) && p.length === q.length && p.every((c, k) => samePos(c, q[k]!))
   );
+}
+
+/**
+ * Whether two bodies draw the same surface (plan 5, V2): the same ID, kind, level and falls. A
+ * body's volume, inflow, anchor and pending seeds do not show; its cells are the Ground's labels.
+ */
+export function sameSurface(a: WaterBody, b: WaterBody): boolean {
+  return a.id === b.id && a.kind === b.kind && a.levelMm === b.levelMm && sameFalls(a, b);
 }
 
 /** IDs, ascending, of bodies that differ between two lists (added, removed or changed). */
@@ -456,6 +479,7 @@ export class BlockStore {
       return [this.chunkIndex(p.x >> 4, p.y >> 4, p.z >> 4), cellIndex(p.x & 15, p.y & 15, p.z & 15)];
     };
 
+    const cellBodies: CellBody[] = [];
     change.cells.forEach((w, k) => {
       const [index, cell] = locate(w.pos, `write ${k}`);
       if (!Number.isInteger(w.to) || w.to < 0 || w.to >= this.materials.length) {
@@ -467,6 +491,7 @@ export class BlockStore {
         throw new BlockMismatchError(`write ${k}: block ${at(w.pos)} is ${name(now)}, the change expects ${name(w.from)}`, index);
       }
       c.cells[cell] = w.to;
+      if (w.body !== undefined) cellBodies.push({ pos: { x: w.pos.x, y: w.pos.y, z: w.pos.z }, body: w.body });
     });
     change.wet.forEach((w, k) => {
       const [index, cell] = locate(w.pos, `wet ${k}`);
@@ -589,6 +614,7 @@ export class BlockStore {
       changedChunks: changed,
       changedBodies: bodies.sort(byId),
       changedCells: [...written.values()],
+      cellBodies,
       changedScenery: scenery.sort(byId),
     };
   }

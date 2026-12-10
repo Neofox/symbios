@@ -48,7 +48,8 @@ export function tinyRules(): BlockRules {
 export interface Edit {
   /** The event's cause; "admin" when omitted. */
   readonly cause?: BlockChangeCause;
-  readonly cells?: readonly { readonly pos: BlockPos; readonly to: string }[];
+  /** Cell writes in order; one that makes a cell liquid names its body (plan 5, I19). */
+  readonly cells?: readonly { readonly pos: BlockPos; readonly to: string; readonly body?: string }[];
   readonly wet?: readonly WetWrite[];
   readonly bodies?: readonly WaterBody[];
   readonly removedBodies?: readonly string[];
@@ -153,7 +154,9 @@ export class Authority {
     const key = (p: BlockPos): string => `${p.x},${p.y},${p.z}`;
     // Every written cell, with its wet bit after the whole edit. A wet bit written without a
     // material change rides a change whose `from` equals its `to`.
-    const changes: BlockCellChange[] = change.cells.map((w) => ({ b: { ...w.pos }, from: slug(w.from), to: slug(w.to), wet: this.wetAt(w.pos) }));
+    const changes: BlockCellChange[] = change.cells.map((w) => ({
+      b: { ...w.pos }, from: slug(w.from), to: slug(w.to), wet: this.wetAt(w.pos), ...(w.body === undefined ? {} : { body: w.body }),
+    }));
     const written = new Set(change.cells.map((w) => key(w.pos)));
     for (const w of change.wet) {
       if (written.has(key(w.pos))) continue;
@@ -236,7 +239,7 @@ export class Authority {
       const to = this.material(w.to);
       this.#chunks[this.chunkIndexAt(w.pos)]!.values[cellIndex(w.pos.x & 15, w.pos.y & 15, w.pos.z & 15)] = to;
       touched.add(this.chunkIndexAt(w.pos));
-      cells.push({ pos: { ...w.pos }, from, to });
+      cells.push({ pos: { ...w.pos }, from, to, ...(w.body === undefined ? {} : { body: w.body }) });
     }
     for (const w of e.wet ?? []) {
       const i = cellIndex(w.pos.x & 15, w.pos.y & 15, w.pos.z & 15);
@@ -341,5 +344,43 @@ export function breachThePond(a: Authority): Edit {
     wet: [...bed, ...sides].map((pos) => ({ pos, wet: false })),
     removedBodies: ["wb_pool"],
     bodies: [{ ...structuredClone(spring), falls: spring.falls.map((f) => ({ at: { ...f.at }, to: "wb_sea" })) }],
+  };
+}
+
+/** Two dirt cells south of the spring on x = 15, the last column of chunk 2; x = 16 is chunk 3. */
+const SPRING_EDGE: readonly BlockPos[] = [{ x: 15, y: 12, z: 16 }, { x: 15, y: 12, z: 17 }];
+
+/** Digs the two dirt cells of SPRING_EDGE; the first, beside the spring, was wet. */
+export function digBesideTheSpring(a: Authority): Edit {
+  return { cause: "dig", cells: SPRING_EDGE.map((pos) => ({ pos, to: "air" })), wet: dryIfWet(a, SPRING_EDGE) };
+}
+
+/**
+ * The spring's next water step after digBesideTheSpring: one `flow` event that spreads the spring
+ * into both dug cells (it keeps its level, so no body changes), then flips the contact wetness of
+ * their neighbours (plan 5, W8, W11). The dirt at (16,12,17) becomes wet across the chunk edge, so
+ * chunk 3 is stamped for a wet-only change (review focus 3).
+ */
+export function springSpreads(a: Authority): Edit {
+  const water = a.material("water");
+  const wettable = tinyRules().materials.map((m) => m.wettable);
+  const s = a.volume.size;
+  const key = (p: BlockPos) => p.x + s.x * (p.z + s.z * p.y);
+  const filled = new Set(SPRING_EDGE.map(key));
+  const steps = [[-1, 0, 0], [1, 0, 0], [0, -1, 0], [0, 1, 0], [0, 0, -1], [0, 0, 1]] as const;
+  const inside = (p: BlockPos) => p.x >= 0 && p.y >= 0 && p.z >= 0 && p.x < s.x && p.y < s.y && p.z < s.z;
+  const around = (p: BlockPos) => steps.map(([dx, dy, dz]) => ({ x: p.x + dx, y: p.y + dy, z: p.z + dz })).filter(inside);
+  const flips = new Map<number, WetWrite>();
+  for (const p of SPRING_EDGE) {
+    for (const q of around(p)) {
+      if (filled.has(key(q)) || !wettable[a.materialAt(q)]) continue;
+      const wet = around(q).some((n) => filled.has(key(n)) || a.materialAt(n) === water);
+      if (wet !== a.wetAt(q)) flips.set(key(q), { pos: q, wet });
+    }
+  }
+  return {
+    cause: "flow",
+    cells: SPRING_EDGE.map((pos) => ({ pos, to: "water", body: "wb_spring" })),
+    wet: [...flips].sort((x, y) => x[0] - y[0]).map(([, w]) => w),
   };
 }

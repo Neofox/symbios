@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import { parse } from "@symbios/contracts";
 import { describe, expect, it } from "vitest";
 import islandManifest from "../../../../../worlds/island/manifest.json" with { type: "json" };
+import { TEST_SLURRY } from "../blocks/test-fixture.ts";
 import { islandBlocks } from "../fixtures/island-export.ts";
 import { validateBlockAssets } from "./block-assets.ts";
 
@@ -38,5 +39,12 @@ describe("validateBlockAssets: the verified world against the world manifest and
     const v = store.volume;
     const far = v.origin.x + v.size.x * v.blockMeters + 1;
     expect(() => validateBlockAssets(like({ props: [{ ...p, x: far }] }), world, catalog)).toThrow(/outside the block volume/);
+  });
+
+  it("a fluid material with no look is refused", () => {
+    // Plan 5, L3 and I33: a world whose rules hold a liquid LIQUID_LOOKS lacks is an asset refusal,
+    // which PublicationFeed never reloads.
+    const slurry = { ...world, blocks: { ...world.blocks, materials: [...world.blocks.materials, TEST_SLURRY] } };
+    expect(() => validateBlockAssets(like({ materials: [...store.materials, "test_slurry"] }), slurry, catalog)).toThrow(/"test_slurry"/);
   });
 });

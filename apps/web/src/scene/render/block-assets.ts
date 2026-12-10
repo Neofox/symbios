@@ -1,5 +1,6 @@
 import type { AssetManifest, StaticProp, WorldManifest } from "@symbios/contracts";
 import type { BlockStore } from "../blocks/store.ts";
+import { liquidLook } from "./liquid-looks.ts";
 
 const sameVolume = (a: BlockStore["volume"], b: BlockStore["volume"]): boolean =>
   a.blockMeters === b.blockMeters &&
@@ -14,8 +15,9 @@ const sameVolume = (a: BlockStore["volume"], b: BlockStore["volume"]): boolean =
 /**
  * Checks a verified block world before the scene draws it: the asset catalog is the world
  * manifest's version and voxel size, the store is the manifest's world with its volume and
- * material table, every recipe station and every exported prop names a catalog asset, and every
- * prop's pivot lies inside the volume's footprint. Throws on the first mismatch.
+ * material table, every fluid material has a liquid look (plan 5, I33), every recipe station and
+ * every exported prop names a catalog asset, and every prop's pivot lies inside the volume's
+ * footprint. Throws on the first mismatch.
  */
 export function validateBlockAssets(
   store: Pick<BlockStore, "worldId" | "volume" | "materials"> & { readonly props: readonly StaticProp[] },
@@ -33,6 +35,14 @@ export function validateBlockAssets(
   const slugs = world.blocks.materials.map((m) => m.slug);
   if (store.materials.length !== slugs.length || store.materials.some((m, i) => m !== slugs[i])) {
     throw new Error("blocks: the store's material table is not the world manifest's");
+  }
+  for (const m of world.blocks.materials) {
+    if (m.category !== "fluid") continue;
+    try {
+      liquidLook(m.slug);
+    } catch (e) {
+      throw new Error(`blocks: fluid material "${m.slug}" has no liquid look`, { cause: e });
+    }
   }
   const assets = new Set(catalog.assets.map((a) => a.assetId));
   if (assets.size !== catalog.assets.length) throw new Error("blocks: duplicate catalog asset id");

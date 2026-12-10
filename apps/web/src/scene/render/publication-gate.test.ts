@@ -18,6 +18,7 @@ const pub = (kind: BlockPublication["kind"], next: BlockStore, previous: BlockSt
   changedChunks: [],
   changedBodies: [],
   changedCells: kind === "edit" ? [] : undefined,
+  cellBodies: kind === "edit" ? [] : undefined,
   changedScenery: [],
 });
 

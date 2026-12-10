@@ -286,6 +286,7 @@ export class IslandScene {
         changedChunks: all,
         changedBodies: store.water.map((b) => b.id).sort(),
         changedCells: undefined,
+        cellBodies: undefined,
         changedScenery: store.clearedScenery(),
       });
     }
@@ -299,30 +300,36 @@ export class IslandScene {
   #apply(pub: BlockPublication): void {
     // A baseline or reload: the feed checked its assets first.
     const fresh = pub.kind !== "edit";
+    // A flow edit that moved only liquid (plan 5, V5): no solid block, wet bit or prop changed, so
+    // no terrain mesh, exterior column or shadow caster did either.
+    const liquidOnly = this.ground?.movesOnlyLiquid(pub) === true;
     // Ground follows its own store: an edit or reload of it relabels, anything else rebuilds.
     const ground = timed("ground", () => this.ground?.update(pub) ?? Ground.fromStore(pub.store, this.world.blocks));
     const generation = fresh ? this.#readiness.begin() : undefined;
     if (fresh) this.error = undefined;
     this.ground = ground;
     this.entities.ground = ground;
-    timed("terrain publish", () => this.#terrain!.publish(pub));
+    // The terrain still takes the new store, so the next publication follows it; nothing is remeshed.
+    timed("terrain publish", () => this.#terrain!.publish(liquidOnly ? { ...pub, changedChunks: [], changedCells: [] } : pub));
     timed("water", () => this.water!.apply(ground, pub));
     // Only an edit is drawn per changed chunk: a reload the feed redraws whole arrives as a baseline.
     if (fresh) timed("contacts", () => this.#contacts!.setGround(ground, pub.store.props));
     else timed("contacts", () => this.#contacts!.update(ground, pub.store.props, pub.changedChunks));
-    this.#sunGround = timed("shadow ground", () => blockShadowGround(ground));
+    // The shadow ground keeps reading the previous Ground: its exterior columns are this one's.
+    if (!liquidOnly || this.#sunGround === undefined) this.#sunGround = timed("shadow ground", () => blockShadowGround(ground));
     if (fresh || this.fireflies === undefined) {
       this.fireflies?.dispose();
       this.fireflies = timed("fireflies", () => createFireflies(ground));
       this.scene.add(this.fireflies.points);
-    } else timed("fireflies", () => this.fireflies!.reground(ground, pub.changedChunks));
+    } else timed("fireflies", () => this.fireflies!.reground(ground, pub.changedChunks, pub.changedBodies));
     if (generation !== undefined) void this.#buildStatic(generation);
     else {
       this.#scatter?.setGround(ground, pub.changedChunks);
       // A baseline or reload builds its props from its store, cleared ones hidden (#buildStatic).
       this.props?.hide(pub.changedScenery.filter((id) => pub.store.isCleared(id)));
     }
-    this.#shadows.invalidate();
+    // Water is no shadow caster: a liquid-only edit leaves the shadow map as it is.
+    if (!liquidOnly) this.#shadows.invalidate();
   }
 
   /** Props and scatter of a new world, built aside, then swapped for the old ones. */
