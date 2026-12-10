@@ -1,6 +1,6 @@
 # World-first plan — a living world before the creature mind
 
-**Status** — Drafted 2026-12-10 and approved by Jérôme the same day. W0 is plan 5, in execution; each later phase becomes its own execution plan, reviewed by Jérôme before it runs. Written against `block-world/base` at `9cdef65a`; status lines updated at `fffea00` the same day.
+**Status** — Drafted 2026-12-10 and approved by Jérôme the same day. W0 is plan 5, done on 2026-12-10 (final review, fix wave and refactor included); each later phase becomes its own execution plan, reviewed by Jérôme before it runs. Written against `block-world/base` at `9cdef65a`; status lines updated at `fffea00` the same day.
 
 > **For agentic workers:** this plan is an approved direction document, not an execution plan. Do not implement a phase from it directly: each phase W1-W7 first becomes its own execution plan in the style of plans 1-5 (spec, tasks with checkboxes, gate, ledger), run in task order with a fresh implementer per task. A task reviewer goes only to the tasks where a bug would stay silent (simulation core, merges and splits, incremental viewer state), not to schema, wiring or gate tasks. Every phase ends with a whole-branch review. No Fable agents. Every phase ends with `make test` and `make smoke` green. Phases that touch the store also run `make db-test` against a local Postgres.
 
@@ -40,12 +40,13 @@ The mind background, from the cognitive architecture docs, so the world plan doe
 **Tasks** — W0 is plan 5 itself: `docs/superpowers/plans/2026-12-10-block-world-5-water.md`, tasks 1-12, tracked in its own ledger. This plan does not restate them.
 
 - [x] Tasks 1-5: contracts 3.0.0, codec, liquid index, batched cell writes, liquid system I (spill, rain inputs, ledger, checkpoint v7)
-- [ ] Task 6: spread, drain, falls, merges
-- [ ] Task 7: build into liquid, splits with pending seeds, a second test liquid (the generic core)
-- [ ] Task 8: lake breach and production wiring
-- [ ] Task 9: `Observation.water` (at most 8 bodies in sight, deterministic order). The mind prompt line (plan 5 O2) is dropped: the mind waits (§5.1).
+- [x] Task 6: spread, drain, falls, merges
+- [x] Task 7: build into liquid, splits with pending seeds, a second test liquid (the generic core)
+- [x] Task 8: lake breach and production wiring
+- [x] Task 9: `Observation.water` (at most 8 bodies in sight, deterministic order). The mind prompt line (plan 5 O2) is dropped: the mind waits (§5.1).
 - [x] Tasks 10-11: viewer labels, surfaces in place, fall particles, wet ground
-- [ ] Task 12: breach gate (stream, captures, live viewers, smoke, docs)
+- [x] Task 12: breach gate (stream, captures, live viewers, smoke, docs)
+- [x] Final whole-branch review, one fix wave, and a behaviour-preserving cleanup and refactor step (2026-12-10). W0 is done; W1 is next.
 
 **Materials unlocked** — None new. Water becomes a usable, visible, finite resource instead of frozen geometry. Wet ground becomes real state.
 
