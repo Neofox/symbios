@@ -517,6 +517,101 @@ func TestNotLowerTargetMergesWithOneWrite(t *testing.T) {
 	noBlocksChanged(t, stepToWater(t, s))
 }
 
+// shelfWorld is the lake breach's end in small (Task 8): a source pool on a
+// shelf whose lip stands over a lower pool's water, both with their lowest
+// lip in layer 4, so both spill at 2375 mm. Along z = 10, walled at z 9 and
+// 11, in a stone block x 3–21, y 2–4:
+//   - wb_a, the source, fills (5..8, 4, 10) on stone at 2375 mm (375 L); its
+//     one lip is (9,4,10), over wb_lake's (9,3,10);
+//   - wb_lake fills (9..13, 3, 10) and (12..14, 4, 10) at 2375 mm (906 L);
+//     its one lip is (15,4,10), over the air (15,3,10) and the sea;
+//   - wb_sea fills (15..17, 2, 10) at 1375 mm.
+//
+// Rain over wb_a's columns, 100 L a step, feeds it, as river_13's pours fed
+// wb_f000003 over the lake.
+func shelfWorld(t *testing.T) *State {
+	t.Helper()
+	cells := map[Cell]uint16{}
+	for x := 3; x <= 21; x++ {
+		for y := 2; y <= 4; y++ {
+			for z := 9; z <= 11; z++ {
+				cells[Cell{x, y, z}] = bt.Stone
+			}
+		}
+	}
+	for x := 5; x <= 8; x++ {
+		cells[Cell{x, 4, 10}] = bt.Water
+	}
+	for x := 9; x <= 13; x++ {
+		cells[Cell{x, 3, 10}] = bt.Water
+	}
+	for x := 12; x <= 14; x++ {
+		cells[Cell{x, 4, 10}] = bt.Water
+	}
+	for x := 15; x <= 17; x++ {
+		cells[Cell{x, 2, 10}] = bt.Water
+	}
+	cells[Cell{9, 4, 10}], cells[Cell{15, 4, 10}], cells[Cell{15, 3, 10}] = air, air, air
+	lake := pool("wb_lake", Cell{9, 3, 10}, nil, []int32{0, 0, 0, 5, 3}, 2375)
+	lake.Falls = []contracts.WaterFall{{At: posOf(Cell{14, 4, 10}), To: "wb_sea"}}
+	s := liquidWorld(t, cells, []contracts.WaterBody{
+		pool("wb_a", Cell{5, 4, 10}, nil, []int32{0, 0, 0, 0, 4}, 2375),
+		lake,
+		{ID: "wb_sea", Kind: contracts.WaterBodyKindSea, Anchor: posOf(Cell{15, 2, 10}), LevelMm: 1375, Falls: []contracts.WaterFall{}},
+	})
+	if err := s.SetLiquidInputs([]LiquidInput{{ID: "rain_a", Material: "water", Area: ColumnArea{X0: 5, Z0: 10, X1: 8, Z1: 10}, MmPerStep: 100}}); err != nil {
+		t.Fatal(err)
+	}
+	return s
+}
+
+// TestClosingFallMergesEqualLevels (W5, I7, the Task 8 ruling): rain lifts
+// wb_a to 2475 mm and its lip opens a fall into wb_lake. The next step wb_a
+// spills back to 2375 mm, wb_lake's level: the fall closes, its lip returns
+// to the dirty set, and the same step's pass makes the connecting write at
+// (9,4,10), which merges wb_a into wb_lake (the larger start volume). Rain
+// then raises the lake to its spill level, which passes the rain on to the
+// sea, and the world comes to rest. Without the closing lip, wb_a would
+// swing between 2375 mm with no fall and 2475 mm with one on every step,
+// publishing a flow event forever.
+func TestClosingFallMergesEqualLevels(t *testing.T) {
+	s := shelfWorld(t)
+	start := finiteLiters(s)
+	flow := map[int]bool{}
+	for step := 1; step <= 30; step++ {
+		out := stepToWater(t, s)
+		for _, d := range out.Events {
+			if d.Payload.BlocksChangedEvent != nil {
+				flowOf(t, s, out)
+				flow[step] = true
+			}
+		}
+		requireLedger(t, s, start)
+		switch step {
+		case 1:
+			if b := bodyOf(t, s, "wb_a"); b.LevelMm != 2475 || !slices.Equal(b.Falls, []contracts.WaterFall{{At: blockPos(8, 4, 10), To: "wb_lake"}}) {
+				t.Fatalf("step 1: wb_a %s", jsonOf(t, b))
+			}
+		case 2:
+			if _, ok := s.liquids.index.slotOf("wb_a"); ok {
+				t.Fatalf("step 2: wb_a is still a body: %s", jsonOf(t, s.volume.Water()))
+			}
+			requirePool(t, s, "wb_lake", 1281, 2328, map[int]int32{3: 5, 4: 8})
+		}
+	}
+	for step := 4; step <= 30; step++ {
+		if flow[step] {
+			t.Fatalf("step %d published a flow event; flow steps %v", step, flow)
+		}
+	}
+	requirePool(t, s, "wb_lake", 1375, 2375, map[int]int32{3: 5, 4: 8})
+	if b := bodyOf(t, s, "wb_lake"); !slices.Equal(b.Falls, []contracts.WaterFall{{At: blockPos(14, 4, 10), To: "wb_sea"}}) || b.Anchor != blockPos(9, 3, 10) {
+		t.Fatalf("wb_lake %s", jsonOf(t, b))
+	}
+	requireIndexMatchesABuild(t, s, "the rest")
+	requireRestores(t, s, "the rest")
+}
+
 // basinCells is basinWorld's stone layer y2 with the given cells set.
 func basinCells(set map[Cell]uint16) map[Cell]uint16 {
 	cells := map[Cell]uint16{}

@@ -21,6 +21,8 @@ import (
 //	  pours what lies above its spill level through its falls (the spill law);
 //	2 level: each body whose volume changed takes its level from LevelOf; a
 //	  layer change schedules scans (I16), a rise re-queues its depth waiters;
+//	  a fall whose target is no longer lower closes and sends its lips back
+//	  to the dirty set (closeFalls);
 //	3 dirty cells: the scans and the creature and cap waiters join the dirty
 //	  set, which the dirty-cell rule pops under the tick's write and chunk
 //	  budgets (liquidpass.go);
@@ -147,6 +149,7 @@ func (l LiquidSystem) step(s *State, out *StepOutput) liquidCost {
 		t.addInputs(spec, run)
 		t.spill(spec, run)
 		t.relevel(spec, run)
+		t.closeFalls(spec, run)
 		t.dirtyPass(spec, run)
 		t.splitPass(spec, run)
 	}
@@ -422,6 +425,37 @@ func (t *liquidTick) relevel(spec liquidSpec, run *liquidRun) {
 			run.requeueDepth(x, b)
 		}
 	}
+}
+
+// closeFalls ends phase 2: each fall a body of the liquid listed as the
+// step began, whose target is no longer lower than the body now, closes,
+// and the body's lips beside the fall's at go back to the dirty set. The
+// step's pass then runs the lip rule on them at the levels phases 1 and 2
+// left: a target that is not lower takes the connecting write that merges
+// the two (W5, I7). Without it, a source that its spill brings down to its
+// target's level keeps its lips settled, and an inflow that lifts it again
+// next step reopens the fall: the pair swings forever and never merges.
+func (t *liquidTick) closeFalls(spec liquidSpec, run *liquidRun) {
+	x := t.s.liquids.index
+	var lips []int32
+	for _, w := range t.before {
+		b, ok := x.slotOf(w.ID)
+		if !ok || x.liquidOf(b) != spec.Material {
+			continue
+		}
+		for _, f := range w.Falls {
+			if d, ok := x.slotOf(f.To); !ok || x.levelOf(d) < x.levelOf(b) {
+				continue
+			}
+			for _, i := range x.lips(b) {
+				if touches(x.cellAt(i), cellOf(f.At)) {
+					lips = append(lips, i)
+				}
+			}
+		}
+	}
+	slices.Sort(lips)
+	run.dirty = mergeSorted(run.dirty, slices.Compact(lips))
 }
 
 // commit writes the body list once for the tick, and only when a body of a
