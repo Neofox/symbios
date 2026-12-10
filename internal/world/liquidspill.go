@@ -1,0 +1,183 @@
+package world
+
+import (
+	"cmp"
+	"fmt"
+	"slices"
+
+	"symbios/generated/go/contracts"
+	"symbios/internal/blocks"
+)
+
+// spillPlan is a body's counted lips shared across its falls (W3, I6, I15).
+type spillPlan struct {
+	falls    []contracts.WaterFall // fallsOf, in canonical order
+	lips     []int64               // per fall: the counted lips that count toward it
+	lipCells int64                 // the counted lips
+	spill    int64                 // the spill level, when lipCells > 0
+}
+
+// planSpill shares body b's counted lips across its falls: each lip counts
+// once, toward the first fall whose at is one of its face-neighbours (I6);
+// a lip beside no fall's at counts toward the first fall.
+func (s *State) planSpill(b bodySlot) spillPlan {
+	x := s.liquids.index
+	p := spillPlan{falls: s.fallsOf(b)}
+	p.lips = make([]int64, len(p.falls))
+	for _, i := range x.lips(b) {
+		c := x.cellAt(i)
+		if !x.counted(b, c) {
+			continue
+		}
+		p.lipCells++
+		if len(p.falls) > 0 {
+			j := slices.IndexFunc(p.falls, func(f contracts.WaterFall) bool { return touches(cellOf(f.At), c) })
+			p.lips[max(j, 0)]++
+		}
+	}
+	p.spill, _ = s.spillLevel(b)
+	return p
+}
+
+// shares splits m litres across the plan's falls: ⌊m · lips / lipCells⌋ to
+// each fall after the first, and the rest to the first.
+func (p spillPlan) shares(m int64) []int64 {
+	out := make([]int64, len(p.falls))
+	if len(out) == 0 || p.lipCells == 0 {
+		return out
+	}
+	out[0] = m
+	for j := 1; j < len(out); j++ {
+		out[j] = m * p.lips[j] / p.lipCells
+		out[0] -= out[j]
+	}
+	return out
+}
+
+func touches(a, b Cell) bool {
+	d := abs(a.X-b.X) + abs(a.Y-b.Y) + abs(a.Z-b.Z)
+	return d == 1
+}
+
+func abs(n int) int { return max(n, -n) }
+
+// spill is phase 1: every body of the liquid with counted lips, and every
+// spring, in descending start-of-step level, then ascending ID, so the
+// spring's water crosses the whole chain in one step. A finite body pours
+// what lies above its spill level, at most cap per counted lip; a
+// fixed-level body releases what waterbounds gives. Each fall takes its share
+// (I6). A body with counted lips and no fall pours at its landing in the
+// dirty-cell pass (I8, Task 6), not here.
+func (t *liquidTick) spill(spec liquidSpec, run *liquidRun) {
+	s, x := t.s, t.s.liquids.index
+	var order []bodySlot
+	for _, e := range x.byID {
+		if b := e.slot; x.liquidOf(b) == spec.Material && len(x.lips(b)) > 0 {
+			order = append(order, b)
+		}
+	}
+	// byID is ascending, so the stable sort keeps equal levels by ID.
+	slices.SortStableFunc(order, func(a, b bodySlot) int { return cmp.Compare(x.levelOf(b), x.levelOf(a)) })
+	for _, b := range order {
+		p := s.planSpill(b)
+		if p.lipCells == 0 {
+			continue
+		}
+		if len(p.falls) == 0 {
+			// No fall takes the water: nothing moves here (the guard keeps a
+			// finite body's litres), and each counted lip pours at its
+			// landing in the dirty pass (I8). An overflowing body sends its
+			// counted lips back there, so a pour the pass once found empty,
+			// or that waited, is tried again.
+			if fixedLevel(x.kindOf(b)) || t.liters[b-1] > blocks.LitersAt(x.baseMm, x.layers(b), p.spill) {
+				var lips []int32
+				for _, i := range x.lips(b) {
+					if x.counted(b, x.cellAt(i)) {
+						lips = append(lips, i)
+					}
+				}
+				run.dirty = mergeSorted(run.dirty, lips)
+			}
+			continue
+		}
+		var m int64
+		if fixedLevel(x.kindOf(b)) {
+			m = run.ledger.release(t.mustPrior(x.idOf(b)), spec, p.lipCells)
+			t.released[x.idOf(b)] += m
+		} else {
+			m = min(t.liters[b-1]-blocks.LitersAt(x.baseMm, x.layers(b), p.spill), spec.Cap*p.lipCells)
+			if m <= 0 {
+				continue
+			}
+			t.liters[b-1] -= m
+		}
+		for j, share := range p.shares(m) {
+			if share == 0 {
+				continue
+			}
+			d, ok := x.slotOf(p.falls[j].To)
+			if !ok {
+				panic(fmt.Sprintf("world: %s falls into %s, which the liquid index does not hold", x.idOf(b), p.falls[j].To))
+			}
+			if fixedLevel(x.kindOf(d)) {
+				run.ledger.absorb(x.kindOf(d), share)
+			} else {
+				t.liters[d-1] += share
+			}
+		}
+	}
+}
+
+// relevel is phase 2: each finite body of the liquid whose volume changed in
+// the step takes the level LevelOf gives over its layers, in the liquid
+// index at once, so the dirty pass classifies against it. A move to another
+// layer schedules a scan of every layer from the old to the new (I16), and a
+// rise sends the body's depth waiters back to the dirty set (I11).
+func (t *liquidTick) relevel(spec liquidSpec, run *liquidRun) {
+	x := t.s.liquids.index
+	for _, e := range x.byID {
+		b := e.slot
+		if x.liquidOf(b) != spec.Material || fixedLevel(x.kindOf(b)) || t.liters[b-1] == x.litersOf(b) {
+			continue
+		}
+		old, level := x.levelOf(b), blocks.LevelOf(x.baseMm, x.layers(b), t.liters[b-1])
+		x.setBody(b, x.kindOf(b), level, t.liters[b-1])
+		if lo, hi := x.layerOf(old), x.layerOf(level); lo != hi {
+			run.scan(x.idOf(b), min(lo, hi), max(lo, hi))
+		}
+		if level > old {
+			run.requeueDepth(x, b)
+		}
+	}
+}
+
+// closeFalls ends phase 2: each fall a body of the liquid listed as the
+// step began, whose target is no longer lower than the body now, closes,
+// and the body's lips beside the fall's at go back to the dirty set. The
+// step's pass then runs the lip rule on them at the levels phases 1 and 2
+// left: a target that is not lower takes the connecting write that merges
+// the two (W5, I7). Without it, a source that its spill brings down to its
+// target's level keeps its lips settled, and an inflow that lifts it again
+// next step reopens the fall: the pair swings forever and never merges.
+func (t *liquidTick) closeFalls(spec liquidSpec, run *liquidRun) {
+	x := t.s.liquids.index
+	var lips []int32
+	for _, w := range t.before {
+		b, ok := x.slotOf(w.ID)
+		if !ok || x.liquidOf(b) != spec.Material {
+			continue
+		}
+		for _, f := range w.Falls {
+			if d, ok := x.slotOf(f.To); !ok || x.levelOf(d) < x.levelOf(b) {
+				continue
+			}
+			for _, i := range x.lips(b) {
+				if touches(x.cellAt(i), cellOf(f.At)) {
+					lips = append(lips, i)
+				}
+			}
+		}
+	}
+	slices.Sort(lips)
+	run.dirty = mergeSorted(run.dirty, slices.Compact(lips))
+}

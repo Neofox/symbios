@@ -1,0 +1,313 @@
+package world
+
+import (
+	"cmp"
+	"fmt"
+	"slices"
+
+	"symbios/generated/go/contracts"
+)
+
+// The liquid state (W14, W15, I30): the derived index, and per liquid the
+// saved fields of checkpoint v7, with the inputs and the next body number.
+
+// liquidState is the State's liquid simulation. Clone copies it, sharing the
+// index copy-on-write and copying the rest.
+type liquidState struct {
+	index    *liquidIndex
+	runs     []liquidRun   // one per liquid, as the bundle's liquidSpecs
+	inputs   []LiquidInput // ascending by ID (R1)
+	nextBody uint64        // the number of the next wb_f body
+
+	// Set only while a liquid step runs, never cloned or saved:
+	feet  []Cell       // the creatures' feet cells (creatureFeet)
+	reads *liquidReads // the cells a counted step reads
+	pass  *liquidPass  // the dirty pass running
+}
+
+// liquidRun is one liquid's saved work.
+type liquidRun struct {
+	dirty   []int32      // volume cell indices, ascending and unique
+	waiting []liquidWait // ascending by cell
+	scans   []liquidScan // ascending by body, then layer
+	splits  []splitState // the open searches, ascending by body (W6)
+	ledger  liquidLedger
+}
+
+// liquidLedger is one liquid's cumulative transfers across its boundary
+// (W4, R1). Per liquid, after every step, the finite bodies hold their
+// litres at tick zero + SpringOut − SeaIn + SeaOut + InputIn.
+type liquidLedger struct {
+	SpringOut int64 `json:"springOut"`
+	SeaIn     int64 `json:"seaIn"`
+	SeaOut    int64 `json:"seaOut"`
+	InputIn   int64 `json:"inputIn"`
+}
+
+type waitReason string
+
+// The three reasons a frontier cell waits (I11).
+const (
+	reasonCreature waitReason = "creature" // a creature's body cell; rechecked every step
+	reasonDepth    waitReason = "depth"    // below the minimum depth; rechecked when the body rises
+	reasonCap      waitReason = "cap"      // 256 bodies or 64 seeds; rechecked every step
+)
+
+type liquidWait struct {
+	Cell   int64      `json:"cell"`
+	Reason waitReason `json:"reason"`
+}
+
+type liquidScan struct {
+	Body  contracts.WaterBodyID `json:"body"`
+	Layer int64                 `json:"layer"`
+}
+
+func compareScan(a, b liquidScan) int {
+	return cmp.Or(cmp.Compare(a.Body, b.Body), cmp.Compare(a.Layer, b.Layer))
+}
+
+// newLiquidState starts the bundle's liquids over index: nothing dirty, no
+// input, an empty ledger, and the next wb_f number past any the bodies hold.
+func newLiquidState(b *Bundle, index *liquidIndex) *liquidState {
+	l := &liquidState{index: index, runs: make([]liquidRun, len(b.liquidSpecs)), nextBody: 1}
+	for _, e := range index.byID {
+		if n, ok := formedNumber(e.id); ok {
+			l.nextBody = max(l.nextBody, n+1)
+		}
+	}
+	return l
+}
+
+func (l *liquidState) clone() *liquidState {
+	out := &liquidState{index: l.index.clone(), runs: slices.Clone(l.runs), inputs: slices.Clone(l.inputs), nextBody: l.nextBody}
+	for i := range out.runs {
+		r := &out.runs[i]
+		r.dirty, r.waiting, r.scans = slices.Clone(r.dirty), slices.Clone(r.waiting), slices.Clone(r.scans)
+		if r.splits != nil {
+			splits := make([]splitState, len(r.splits))
+			for j, sp := range r.splits {
+				splits[j] = sp.clone()
+			}
+			r.splits = splits
+		}
+	}
+	return out
+}
+
+// markDirty adds cells, volume indices in any order, to every liquid's dirty
+// set: liquids step on different ticks, and one's pass must not consume
+// another's work (I30).
+func (l *liquidState) markDirty(cells []int32) {
+	if len(cells) == 0 {
+		return
+	}
+	slices.Sort(cells)
+	cells = slices.Compact(cells)
+	for i := range l.runs {
+		l.runs[i].dirty = mergeSorted(l.runs[i].dirty, cells)
+	}
+}
+
+// mergeSorted is the ascending union of two ascending, unique lists, in a new
+// slice when b adds a cell.
+func mergeSorted(a, b []int32) []int32 {
+	if len(b) == 0 {
+		return a
+	}
+	out := make([]int32, 0, len(a)+len(b))
+	i, j := 0, 0
+	for i < len(a) || j < len(b) {
+		switch {
+		case j == len(b) || (i < len(a) && a[i] < b[j]):
+			out = append(out, a[i])
+			i++
+		case i == len(a) || b[j] < a[i]:
+			out = append(out, b[j])
+			j++
+		default:
+			out = append(out, a[i])
+			i, j = i+1, j+1
+		}
+	}
+	return out
+}
+
+// scan schedules the scan of body's layers lo to hi (I16).
+func (r *liquidRun) scan(body contracts.WaterBodyID, lo, hi int) {
+	for y := lo; y <= hi; y++ {
+		sc := liquidScan{Body: body, Layer: int64(y)}
+		if i, found := slices.BinarySearchFunc(r.scans, sc, compareScan); !found {
+			r.scans = slices.Insert(r.scans, i, sc)
+		}
+	}
+}
+
+// requeueDepth sends every depth waiter beside body b back to the dirty set.
+func (r *liquidRun) requeueDepth(x *liquidIndex, b bodySlot) {
+	var back []int32
+	r.waiting = slices.DeleteFunc(r.waiting, func(w liquidWait) bool {
+		if w.Reason != reasonDepth || !x.beside(x.cellAt(int32(w.Cell)), b) {
+			return false
+		}
+		back = append(back, int32(w.Cell))
+		return true
+	})
+	r.dirty = mergeSorted(r.dirty, back)
+}
+
+// LiquidLedger is the ledger of the liquid whose material is slug, or an
+// empty one when the bundle has no such liquid.
+func (s *State) LiquidLedger(slug contracts.BlockMaterialSlug) liquidLedger {
+	for k, spec := range s.bundle.liquidSpecs {
+		if spec.Slug == slug {
+			return s.liquids.runs[k].ledger
+		}
+	}
+	return liquidLedger{}
+}
+
+// savedLiquid is one liquid's entry in checkpoint v7 and in the hash (W15,
+// I30, M8): its saved work, its open split searches and each of its bodies'
+// lips.
+type savedLiquid struct {
+	Material contracts.BlockMaterialSlug `json:"material"`
+	Dirty    []int64                     `json:"dirty"`
+	Waiting  []liquidWait                `json:"waiting"`
+	Scans    []liquidScan                `json:"scans"`
+	Lips     []savedLips                 `json:"lips"`
+	Splits   []splitState                `json:"splits"`
+	Ledger   liquidLedger                `json:"ledger"`
+}
+
+// savedLips is one body's lips, ascending volume indices. A body without lips
+// has no entry.
+type savedLips struct {
+	Body  contracts.WaterBodyID `json:"body"`
+	Cells []int64               `json:"cells"`
+}
+
+// savedLiquids is the liquid state as checkpoint v7 saves it and Hash hashes
+// it, one entry per liquid, ascending by material ID.
+func (s *State) savedLiquids() []savedLiquid {
+	x := s.liquids.index
+	out := make([]savedLiquid, len(s.liquids.runs))
+	for k, spec := range s.bundle.liquidSpecs {
+		run := s.liquids.runs[k]
+		saved := savedLiquid{Material: spec.Slug, Dirty: make([]int64, len(run.dirty)), Waiting: slices.Clone(run.waiting),
+			Scans: slices.Clone(run.scans), Lips: []savedLips{}, Splits: []splitState{}, Ledger: run.ledger}
+		for _, sp := range run.splits {
+			saved.Splits = append(saved.Splits, sp.clone())
+		}
+		for i, c := range run.dirty {
+			saved.Dirty[i] = int64(c)
+		}
+		for _, e := range x.byID {
+			lips := x.lips(e.slot)
+			if x.liquidOf(e.slot) != spec.Material || len(lips) == 0 {
+				continue
+			}
+			cells := make([]int64, len(lips))
+			for i, c := range lips {
+				cells[i] = int64(c)
+			}
+			saved.Lips = append(saved.Lips, savedLips{Body: e.id, Cells: cells})
+		}
+		out[k] = saved
+	}
+	return out
+}
+
+// restoreLiquids installs a checkpoint's liquid state over the restored
+// index: the saved work of each liquid, each body's saved lips (M8), the
+// inputs and the next body number. It refuses a state it could not have
+// saved.
+func (s *State) restoreLiquids(saved []savedLiquid, inputs []LiquidInput, nextBody uint64) error {
+	x, specs := s.liquids.index, s.bundle.liquidSpecs
+	if len(saved) != len(specs) {
+		return fmt.Errorf("world: checkpoint has %d liquids, the bundle %d", len(saved), len(specs))
+	}
+	cells := int64(x.sx) * int64(x.sy) * int64(x.sz)
+	ascending := func(list []int64) bool {
+		for i, c := range list {
+			if c < 0 || c >= cells || (i > 0 && c <= list[i-1]) {
+				return false
+			}
+		}
+		return true
+	}
+	body := func(id contracts.WaterBodyID, m uint16) (bodySlot, bool) {
+		b, ok := x.slotOf(id)
+		return b, ok && x.liquidOf(b) == m
+	}
+	runs := make([]liquidRun, len(specs))
+	for k, spec := range specs {
+		in, run := saved[k], &runs[k]
+		if in.Material != spec.Slug {
+			return fmt.Errorf("world: checkpoint liquid %d is %s, the bundle's %s", k, in.Material, spec.Slug)
+		}
+		if !ascending(in.Dirty) {
+			return fmt.Errorf("world: checkpoint %s dirty cells are not ascending volume indices", spec.Slug)
+		}
+		for i, w := range in.Waiting {
+			if w.Cell < 0 || w.Cell >= cells || (i > 0 && w.Cell <= in.Waiting[i-1].Cell) ||
+				(w.Reason != reasonCreature && w.Reason != reasonDepth && w.Reason != reasonCap) {
+				return fmt.Errorf("world: checkpoint %s waiting cell %d (%s) is out of order or unknown", spec.Slug, w.Cell, w.Reason)
+			}
+		}
+		for i, sc := range in.Scans {
+			if _, ok := body(sc.Body, spec.Material); !ok || sc.Layer < 0 || sc.Layer >= int64(x.sy) || (i > 0 && compareScan(in.Scans[i-1], sc) >= 0) {
+				return fmt.Errorf("world: checkpoint %s scan %+v is out of order or names no body of the liquid", spec.Slug, sc)
+			}
+		}
+		for i, lips := range in.Lips {
+			if _, ok := body(lips.Body, spec.Material); !ok || len(lips.Cells) == 0 || !ascending(lips.Cells) || (i > 0 && in.Lips[i-1].Body >= lips.Body) {
+				return fmt.Errorf("world: checkpoint %s lips of %s are out of order or name no body of the liquid", spec.Slug, lips.Body)
+			}
+		}
+		for _, c := range in.Dirty {
+			run.dirty = append(run.dirty, int32(c))
+		}
+		if len(in.Waiting) > 0 {
+			run.waiting = slices.Clone(in.Waiting)
+		}
+		if len(in.Scans) > 0 {
+			run.scans = slices.Clone(in.Scans)
+		}
+		run.ledger = in.Ledger
+		if err := s.checkSplits(spec, in.Splits); err != nil {
+			return err
+		}
+		for _, sp := range in.Splits {
+			run.splits = append(run.splits, sp.clone())
+		}
+	}
+	if err := s.checkInputs(inputs); err != nil {
+		return fmt.Errorf("world: checkpoint inputs: %w", err)
+	}
+	for i := 1; i < len(inputs); i++ {
+		if inputs[i-1].ID >= inputs[i].ID {
+			return fmt.Errorf("world: checkpoint inputs are not ascending by ID")
+		}
+	}
+	// The next wb_f number lies past every wb_f body the checkpoint holds:
+	// newLiquidState's floor (the Task 5 review's Minor 4).
+	if nextBody < s.liquids.nextBody {
+		return fmt.Errorf("world: checkpoint next body number %d is not past its bodies' (%d)", nextBody, s.liquids.nextBody)
+	}
+	for k := range specs {
+		for _, lips := range saved[k].Lips {
+			b, _ := x.slotOf(lips.Body)
+			cells := make([]int32, len(lips.Cells))
+			for i, c := range lips.Cells {
+				cells[i] = int32(c)
+			}
+			x.setLips(b, cells)
+		}
+	}
+	s.liquids.runs, s.liquids.nextBody = runs, nextBody
+	if len(inputs) > 0 {
+		s.liquids.inputs = slices.Clone(inputs)
+	}
+	return nil
+}
