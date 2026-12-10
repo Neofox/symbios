@@ -38,65 +38,105 @@ type cellWrite struct {
 //     liquid's dirty set, for edits and flow alike (the dirty-cell rule).
 //
 // A liquid write that names no body, or a body of another liquid, panics:
-// it would leave a cell in no region, or in the wrong one.
+// it would leave a cell in no region, or in the wrong one. So does a liquid
+// write over a cell of the same liquid that names another body: Set would
+// change nothing and leave the cell in its old body, so a relabel goes
+// through the liquid index instead (Task 4 review, Minor 3).
 //
 // Each touched chunk's fingerprint is recomputed once, lazily, when
 // blocksChanged stamps it.
 //
 // A written cell's change carries its material and wet bit after the batch,
-// and Body exactly when the write makes it a body's liquid (I19).
+// and Body exactly when the write makes it a body's liquid (I19): the body it
+// named when written.
 func (s *State) applyCells(writes []cellWrite) []contracts.BlockCellChange {
+	b := s.newCellBatch()
+	for _, w := range writes {
+		b.write(w)
+	}
+	return b.finish()
+}
+
+// cellBatch is applyCells in two halves, for the liquid step, whose every
+// decision reads the cells written before it: write sets the volume, the
+// liquid index and the dirty sets at once; finish refreshes the pages and
+// the wet bits once for the batch and lists its changes.
+type cellBatch struct {
+	s     *State
+	done  []appliedWrite
+	pages []int
+	dirty []int32 // cells to mark dirty at finish, when no dirty pass is running
+}
+
+type appliedWrite struct {
+	c        Cell
+	from, to uint16
+	body     contracts.WaterBodyID // the body named, for a liquid write
+}
+
+func (s *State) newCellBatch() *cellBatch { return &cellBatch{s: s} }
+
+// write applies one write to the volume and the liquid index and dirties its
+// cell and neighbours. It reports whether the cell changed.
+func (b *cellBatch) write(w cellWrite) bool {
+	s := b.s
+	v, x := s.volume, s.liquids.index
+	c := w.C
+	if !v.Inside(c.X, c.Y, c.Z) {
+		return false
+	}
+	from := v.At(c.X, c.Y, c.Z)
+	body := bodySlot(0)
+	if _, liquid := s.bundle.specOf(w.M); liquid {
+		if w.Body == 0 {
+			panic(fmt.Sprintf("world: a write of liquid %d at %v names no body", w.M, c))
+		}
+		if x.liquidOf(w.Body) != w.M {
+			panic(fmt.Sprintf("world: a write of material %d at %v names body %s of material %d", w.M, c, x.idOf(w.Body), x.liquidOf(w.Body)))
+		}
+		if from == w.M && x.slotAt(c) != w.Body {
+			panic(fmt.Sprintf("world: a write of liquid %d at %v names body %s, but the cell is %s's", w.M, c, x.idOf(w.Body), x.idOf(x.slotAt(c))))
+		}
+		body = w.Body
+	}
+	if !v.Set(c.X, c.Y, c.Z, w.M) {
+		return false
+	}
+	x.setSlot(c, body)
+	a := appliedWrite{c: c, from: from, to: w.M}
+	if body != 0 {
+		a.body = x.idOf(body)
+	}
+	b.done = append(b.done, a)
+	// A feet cell needs its floor below and clearance at its own layer and
+	// the three above: the column from three layers down to one up.
+	_, h, _ := v.Size()
+	for cy := max(c.Y-3, 1) >> 4; cy <= min(c.Y+1, h-1)>>4; cy++ {
+		b.pages = append(b.pages, v.ChunkOf(c.X, cy*16, c.Z))
+	}
+	cells := make([]int32, 0, 7)
+	cells = append(cells, x.index(c))
+	for _, f := range faces {
+		if n := (Cell{c.X + f.X, c.Y + f.Y, c.Z + f.Z}); v.Inside(n.X, n.Y, n.Z) {
+			cells = append(cells, x.index(n))
+		}
+	}
+	if !s.liquids.dirtied(cells) {
+		b.dirty = append(b.dirty, cells...)
+	}
+	return true
+}
+
+// finish refreshes the batch's pages and wet bits and returns its changes.
+func (b *cellBatch) finish() []contracts.BlockCellChange {
+	s := b.s
 	v, x := s.volume, s.liquids.index
 	rules := s.bundle.manifest.Blocks.Materials
-	_, h, _ := v.Size()
-	type applied struct {
-		c        Cell
-		from, to uint16
-		body     bodySlot
-	}
-	done := make([]applied, 0, len(writes))
-	pages := make([]int, 0, 2*len(writes))
-	for _, w := range writes {
-		c := w.C
-		if !v.Inside(c.X, c.Y, c.Z) {
-			continue
-		}
-		body := bodySlot(0)
-		if _, liquid := s.bundle.specOf(w.M); liquid {
-			if w.Body == 0 {
-				panic(fmt.Sprintf("world: a write of liquid %d at %v names no body", w.M, c))
-			}
-			if x.liquidOf(w.Body) != w.M {
-				panic(fmt.Sprintf("world: a write of material %d at %v names body %s of material %d", w.M, c, x.idOf(w.Body), x.liquidOf(w.Body)))
-			}
-			body = w.Body
-		}
-		from := v.At(c.X, c.Y, c.Z)
-		if !v.Set(c.X, c.Y, c.Z, w.M) {
-			continue
-		}
-		x.setSlot(c, body)
-		done = append(done, applied{c, from, w.M, body})
-		// A feet cell needs its floor below and clearance at its own layer
-		// and the three above: the column from three layers down to one up.
-		for cy := max(c.Y-3, 1) >> 4; cy <= min(c.Y+1, h-1)>>4; cy++ {
-			pages = append(pages, v.ChunkOf(c.X, cy*16, c.Z))
-		}
-	}
-	if len(done) == 0 {
+	if len(b.done) == 0 {
 		return []contracts.BlockCellChange{}
 	}
-	s.refreshPages(pages)
-	dirty := make([]int32, 0, 7*len(done))
-	for _, a := range done {
-		dirty = append(dirty, x.index(a.c))
-		for _, f := range faces {
-			if n := (Cell{a.c.X + f.X, a.c.Y + f.Y, a.c.Z + f.Z}); v.Inside(n.X, n.Y, n.Z) {
-				dirty = append(dirty, x.index(n))
-			}
-		}
-	}
-	s.liquids.markDirty(dirty)
+	s.refreshPages(b.pages)
+	s.liquids.markDirty(b.dirty)
 
 	// Contact wetness reads the batch's final cells, so each cell's bit is
 	// the same whatever the order it is recomputed in, and a cell seen twice
@@ -108,7 +148,7 @@ func (s *State) applyCells(writes []cellWrite) []contracts.BlockCellChange {
 			flipped = append(flipped, x.index(c))
 		}
 	}
-	for _, a := range done {
+	for _, a := range b.done {
 		rewet(a.c)
 		for _, f := range faces {
 			if n := (Cell{a.c.X + f.X, a.c.Y + f.Y, a.c.Z + f.Z}); v.Inside(n.X, n.Y, n.Z) {
@@ -118,8 +158,8 @@ func (s *State) applyCells(writes []cellWrite) []contracts.BlockCellChange {
 	}
 	var flips []contracts.BlockCellChange
 	if len(flipped) > 0 {
-		written := make([]int32, len(done))
-		for i, a := range done {
+		written := make([]int32, len(b.done))
+		for i, a := range b.done {
 			written[i] = x.index(a.c)
 		}
 		slices.Sort(written)
@@ -134,8 +174,8 @@ func (s *State) applyCells(writes []cellWrite) []contracts.BlockCellChange {
 		}
 	}
 
-	changes := make([]contracts.BlockCellChange, 0, len(done)+len(flips))
-	for _, a := range done {
+	changes := make([]contracts.BlockCellChange, 0, len(b.done)+len(flips))
+	for _, a := range b.done {
 		c := a.c
 		ch := contracts.BlockCellChange{B: posOf(c), From: rules[a.from].Slug, To: rules[a.to].Slug}
 		// A cell written twice in one batch reports its bit only on its last
@@ -143,8 +183,8 @@ func (s *State) applyCells(writes []cellWrite) []contracts.BlockCellChange {
 		ch.Wet = v.At(c.X, c.Y, c.Z) == a.to && v.Wet(c.X, c.Y, c.Z)
 		// Set changed the material, so a write naming a body makes the cell
 		// that body's liquid.
-		if a.body != 0 {
-			id := x.idOf(a.body)
+		if a.body != "" {
+			id := a.body
 			ch.Body = &id
 		}
 		changes = append(changes, ch)
@@ -169,10 +209,10 @@ func (s *State) contactWet(c Cell) bool {
 }
 
 // setWater replaces the volume's body list and keeps the liquid index's
-// copies of each body's kind, level and litres exact (Task 3 review, Minor 4).
-// It is the only writer of the body list in this package. The list must name
-// exactly the index's bodies: adding or removing a body goes through the
-// index's addBody or removeBody first.
+// copies of each body's kind, anchor, level and litres exact (Task 3 review,
+// Minor 4). It is the only writer of the body list in this package. The list
+// must name exactly the index's bodies: adding or removing a body goes
+// through the index's addBody or removeBody first.
 func (s *State) setWater(bodies []contracts.WaterBody) {
 	x := s.liquids.index
 	if len(bodies) != len(x.byID) {
@@ -188,6 +228,7 @@ func (s *State) setWater(bodies []contracts.WaterBody) {
 			liters = *w.VolumeLiters
 		}
 		x.setBody(b, w.Kind, w.LevelMm, liters)
+		x.setAnchor(b, cellOf(w.Anchor))
 	}
 	s.volume.SetWater(bodies)
 	s.waterWrites++

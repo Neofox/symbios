@@ -49,16 +49,18 @@ type slotChunk struct {
 // liquidChunk is one chunk of a body and the number of its cells there.
 type liquidChunk struct{ Chunk, Cells int32 }
 
-// liquidBody is one body's row. id, kind, level and liters copy the body
-// list's fields, which classify reads per neighbour; the rest is derived from
-// the cells.
+// liquidBody is one body's row. id, kind, anchor, level and liters copy the
+// body list's fields, which classify reads per neighbour and the liquid step
+// moves before it writes the list; the rest is derived from the cells.
 type liquidBody struct {
 	owner  *liquidGen
 	id     contracts.WaterBodyID
 	kind   contracts.WaterBodyKind
 	liquid uint16        // the anchor's material
+	anchor int32         // the anchor's volume cell index
 	level  int64         // levelMm
 	liters int64         // a pool's volumeLiters; 0 for a sea or a spring
+	start  int64         // liters as the current liquid step began; 0 for a body it formed (W5)
 	layers []int32       // cells per layer, sized by the volume's y
 	chunks []liquidChunk // ascending by chunk
 	lips   []int32       // volume cell indices, ascending
@@ -143,9 +145,10 @@ func floodLiquids(v *blocks.Volume, specs []liquidSpec) (*liquidIndex, []int32, 
 			return nil, nil, fmt.Errorf("world: water body %s: anchor %v is not a liquid cell", w.ID, a)
 		}
 		mine := v.At(a.X, a.Y, a.Z)
-		body := &liquidBody{owner: g, id: w.ID, kind: w.Kind, liquid: mine, level: w.LevelMm, layers: make([]int32, sy)}
+		body := &liquidBody{owner: g, id: w.ID, kind: w.Kind, liquid: mine, anchor: x.index(a), level: w.LevelMm, layers: make([]int32, sy)}
 		if w.VolumeLiters != nil {
 			body.liters = *w.VolumeLiters
+			body.start = body.liters
 		}
 		x.bodies[k], x.byID[k] = body, idSlot{w.ID, slot}
 		label := func(c Cell) {
@@ -397,6 +400,11 @@ func (x *liquidIndex) litersOf(b bodySlot) int64                 { return x.bodi
 func (x *liquidIndex) layers(b bodySlot) []int32                 { return x.bodies[b-1].layers }
 func (x *liquidIndex) chunksOf(b bodySlot) []liquidChunk         { return x.bodies[b-1].chunks }
 func (x *liquidIndex) lips(b bodySlot) []int32                   { return x.bodies[b-1].lips }
+func (x *liquidIndex) anchorOf(b bodySlot) Cell                  { return x.cellAt(x.bodies[b-1].anchor) }
+func (x *liquidIndex) startOf(b bodySlot) int64                  { return x.bodies[b-1].start }
+
+// empty reports whether body b holds no cell.
+func (x *liquidIndex) empty(b bodySlot) bool { return len(x.bodies[b-1].chunks) == 0 }
 
 // outranks reports whether body a claims a frontier cell before body b: the
 // higher level, then the smaller ID (W5).
@@ -557,6 +565,21 @@ func (x *liquidIndex) setBody(b bodySlot, kind contracts.WaterBodyKind, level, l
 	body.kind, body.level, body.liters = kind, level, liters
 }
 
+// setAnchor moves body b's anchor to cell c.
+func (x *liquidIndex) setAnchor(b bodySlot, c Cell) {
+	if i := x.index(c); x.bodies[b-1].anchor != i {
+		x.ownedBody(b).anchor = i
+	}
+}
+
+// setStart records body b's litres as a liquid step begins (W5's
+// start-of-step volume).
+func (x *liquidIndex) setStart(b bodySlot, liters int64) {
+	if x.bodies[b-1].start != liters {
+		x.ownedBody(b).start = liters
+	}
+}
+
 // setLips replaces body b's lips, which must be ascending volume indices.
 func (x *liquidIndex) setLips(b bodySlot, lips []int32) {
 	if slices.Equal(x.lips(b), lips) {
@@ -565,25 +588,105 @@ func (x *liquidIndex) setLips(b bodySlot, lips []int32) {
 	x.ownedBody(b).lips = slices.Clone(lips)
 }
 
-// addBody adds a body that holds no cell yet in the lowest free slot.
-func (x *liquidIndex) addBody(id contracts.WaterBodyID, kind contracts.WaterBodyKind, liquid uint16, level, liters int64) bodySlot {
+// addLip makes cell i one of body b's lips.
+func (x *liquidIndex) addLip(b bodySlot, i int32) {
+	lips := x.lips(b)
+	if j, found := slices.BinarySearch(lips, i); !found {
+		x.setLips(b, slices.Insert(slices.Clone(lips), j, i))
+	}
+}
+
+// dropLip removes cell i from every body's lips but keep's (0 for none): a
+// stale lip may belong to a body it no longer touches (I15).
+func (x *liquidIndex) dropLip(i int32, keep bodySlot) {
+	for k, body := range x.bodies {
+		if body == nil || len(body.lips) == 0 || bodySlot(k+1) == keep {
+			continue
+		}
+		if j, found := slices.BinarySearch(body.lips, i); found {
+			x.setLips(bodySlot(k+1), slices.Delete(slices.Clone(body.lips), j, j+1))
+		}
+	}
+}
+
+// addBody adds a body that holds no cell yet in the lowest free slot, with
+// its anchor at c, the cell the caller writes next. It panics on an ID the
+// index already holds. A body formed in a step started it with no litres.
+func (x *liquidIndex) addBody(id contracts.WaterBodyID, kind contracts.WaterBodyKind, liquid uint16, level, liters int64, anchor Cell) bodySlot {
+	i, found := slices.BinarySearchFunc(x.byID, id, func(e idSlot, id contracts.WaterBodyID) int { return cmp.Compare(e.id, id) })
+	if found {
+		panic(fmt.Sprintf("world: the liquid index already holds body %s", id))
+	}
 	g := x.ownBodies()
 	k := slices.Index(x.bodies, nil)
 	if k < 0 {
 		k = len(x.bodies)
 		x.bodies = append(x.bodies, nil)
 	}
-	x.bodies[k] = &liquidBody{owner: g, id: id, kind: kind, liquid: liquid, level: level, liters: liters, layers: make([]int32, x.sy)}
+	x.bodies[k] = &liquidBody{owner: g, id: id, kind: kind, liquid: liquid, anchor: x.index(anchor), level: level, liters: liters, layers: make([]int32, x.sy)}
 	slot := bodySlot(k + 1)
-	i, _ := slices.BinarySearchFunc(x.byID, id, func(e idSlot, id contracts.WaterBodyID) int { return cmp.Compare(e.id, id) })
 	x.byID = slices.Insert(slices.Clone(x.byID), i, idSlot{id, slot})
 	return slot
 }
 
-// removeBody frees body b's slot. The body must hold no cell.
+// removeBody frees body b's slot. It panics if the body still holds a cell,
+// so a merge or a drain that loses track of one fails loudly.
 func (x *liquidIndex) removeBody(b bodySlot) {
 	id := x.idOf(b)
+	if !x.empty(b) {
+		panic(fmt.Sprintf("world: body %s holds cells and cannot be removed", id))
+	}
 	x.ownBodies()
 	x.bodies[b-1] = nil
 	x.byID = slices.DeleteFunc(slices.Clone(x.byID), func(e idSlot) bool { return e.id == id })
+}
+
+// cellsIn appends to out the volume indices of body b's cells in layer y,
+// ascending, reading only the slots of b's chunks in that layer's chunk layer.
+// It returns them and the number of slots read.
+func (x *liquidIndex) cellsIn(b bodySlot, y int, out []int32) ([]int32, int) {
+	if y < 0 || y >= x.sy {
+		return out, 0
+	}
+	per, cy, ly := x.nx*x.nz, y/blocks.ChunkSize, y%blocks.ChunkSize
+	from := len(out)
+	reads := 0
+	for _, ch := range x.chunksOf(b) {
+		i := int(ch.Chunk)
+		if i/per != cy {
+			continue
+		}
+		slots := &x.chunks[i].slots
+		ox, oz := i%per%x.nx*blocks.ChunkSize, i%per/x.nx*blocks.ChunkSize
+		base := ly * blocks.ChunkSize * blocks.ChunkSize
+		for k := range blocks.ChunkSize * blocks.ChunkSize {
+			reads++
+			if slots[base+k] == b {
+				out = append(out, x.index(Cell{ox + k%blocks.ChunkSize, y, oz + k/blocks.ChunkSize}))
+			}
+		}
+	}
+	slices.Sort(out[from:])
+	return out, reads
+}
+
+// cellsOf is every cell of body b, by chunk ascending and within a chunk by
+// local index, read from the slots of b's chunks only, and the slots read.
+func (x *liquidIndex) cellsOf(b bodySlot) ([]int32, int) {
+	var out []int32
+	reads := 0
+	per := x.nx * x.nz
+	for _, ch := range x.chunksOf(b) {
+		i := int(ch.Chunk)
+		slots := &x.chunks[i].slots
+		ox, oy, oz := i%per%x.nx*blocks.ChunkSize, i/per*blocks.ChunkSize, i%per/x.nx*blocks.ChunkSize
+		for k := range blocks.ChunkCells {
+			reads++
+			if slots[k] == b {
+				l := k % (blocks.ChunkSize * blocks.ChunkSize)
+				out = append(out, x.index(Cell{ox + l%blocks.ChunkSize, oy + k/(blocks.ChunkSize*blocks.ChunkSize), oz + l/blocks.ChunkSize}))
+			}
+		}
+	}
+	return out, reads
 }

@@ -139,9 +139,14 @@ func runAction(t testing.TB, s *State, c contracts.ActionCommand) contracts.Acti
 
 // requireEffects checks the drafts of a completing tick: blocks_changed, the
 // inventory changes, then completed, all from cmd's creature and correlated
-// with it, each valid on the wire.
+// with it, each valid on the wire. A flow draft of the liquid step, which
+// runs first on a water tick (Task 6), is not the action's and is skipped.
 func requireEffects(t *testing.T, s *State, out StepOutput, c contracts.ActionCommand, want contracts.BlocksChangedEvent, inventory ...contracts.InventoryChangedEvent) {
 	t.Helper()
+	out.Events = slices.DeleteFunc(slices.Clone(out.Events), func(d EventDraft) bool {
+		e := d.Payload.BlocksChangedEvent
+		return e != nil && e.Cause == contracts.BlockChangeCauseFlow
+	})
 	if len(out.Events) != 2+len(inventory) {
 		t.Fatalf("drafts %+v", out.Events)
 	}

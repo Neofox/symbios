@@ -1,0 +1,185 @@
+package world
+
+import (
+	"fmt"
+	"slices"
+
+	"symbios/generated/go/contracts"
+	"symbios/internal/blocks"
+)
+
+// The bodies of phase 3 (plan 5, W1, W5, W7, I9, I12, I16): what a write
+// does to the body it joins or leaves. relevel keeps a finite body's level on
+// its litres; mergeBodies joins two bodies whose cells touch; cutLiquid takes
+// a drained cell out of its body. They work inside the running dirty pass of
+// the body's liquid (liquidpass.go), which gets the cells they unsettle, and
+// record their work in the liquid's saved state otherwise.
+
+// relevel sets finite body b's level from its litres over its cells (W1).
+// A move to another layer scans every layer between (I16) and a rise sends
+// its depth waiters back (I11): into the running pass for its liquid, or into
+// its run's saved work.
+func (s *State) relevel(b bodySlot) {
+	x := s.liquids.index
+	if fixedLevel(x.kindOf(b)) {
+		return
+	}
+	old, level := x.levelOf(b), blocks.LevelOf(x.baseMm, x.layers(b), x.litersOf(b))
+	x.setBody(b, x.kindOf(b), level, x.litersOf(b))
+	p := s.liquids.pass
+	if p != nil && p.spec.Material != x.liquidOf(b) {
+		p = nil
+	}
+	run := s.runOf(x.liquidOf(b))
+	if lo, hi := x.layerOf(old), x.layerOf(level); lo != hi {
+		if p != nil {
+			p.scanLayers(b, min(lo, hi), max(lo, hi))
+		} else {
+			run.scan(x.idOf(b), min(lo, hi), max(lo, hi))
+		}
+	}
+	if level > old {
+		if p != nil {
+			run.waiting = slices.DeleteFunc(run.waiting, func(w liquidWait) bool {
+				if w.Reason != reasonDepth || !x.beside(x.cellAt(int32(w.Cell)), b) {
+					return false
+				}
+				p.requeue(int32(w.Cell))
+				return true
+			})
+		} else {
+			run.requeueDepth(x, b)
+		}
+	}
+}
+
+// mergeBodies merges bodies a and b of one liquid, whose cells touch, and
+// returns the survivor (W5): the sea, else the spring, else the larger
+// start-of-step volume, then an ID without the wb_f prefix, then the smaller
+// ID. The other body's cells move to the survivor through its own chunk
+// list, so the sea, which always survives, is never relabelled. Volumes add;
+// a finite body merged into the sea counts in seaIn, into the spring against
+// springOut (I12). The survivor's level follows LevelOf over the union; the
+// absorbed cells and lips go back to the dirty set, so cells above the new
+// level drain and the new lowest lip sets the spill level.
+func (s *State) mergeBodies(a, b bodySlot) bodySlot {
+	x := s.liquids.index
+	if x.liquidOf(a) != x.liquidOf(b) || a == b {
+		panic(fmt.Sprintf("world: cannot merge %s into %s", x.idOf(b), x.idOf(a)))
+	}
+	keep, gone := a, b
+	if s.outlives(b, a) {
+		keep, gone = b, a
+	}
+	run := s.runOf(x.liquidOf(keep))
+	cells, reads := x.cellsOf(gone)
+	for _, i := range cells {
+		x.setSlot(x.cellAt(i), keep)
+	}
+	if fixedLevel(x.kindOf(keep)) {
+		run.ledger.absorb(x.kindOf(keep), x.litersOf(gone))
+	} else {
+		x.setBody(keep, x.kindOf(keep), x.levelOf(keep), x.litersOf(keep)+x.litersOf(gone))
+	}
+	x.setStart(keep, x.startOf(keep)+x.startOf(gone))
+	lips := slices.Clone(x.lips(gone))
+	for _, i := range lips {
+		x.addLip(keep, i)
+	}
+	x.setLips(gone, nil)
+	keepID, goneID := x.idOf(keep), x.idOf(gone)
+	x.removeBody(gone)
+	s.liquids.forget(goneID)
+	if p := s.liquids.pass; p != nil && p.spec.Material == x.liquidOf(keep) {
+		p.t.slotReads += reads
+		p.t.merged[goneID] = keepID
+		for _, i := range cells {
+			p.requeue(i)
+		}
+		for _, i := range lips {
+			p.requeue(i)
+		}
+	} else {
+		s.liquids.markDirty(append(cells, lips...))
+	}
+	s.relevel(keep)
+	return keep
+}
+
+// outlives reports whether body b survives a merge with body a (W5).
+func (s *State) outlives(b, a bodySlot) bool {
+	x := s.liquids.index
+	if rb, ra := survivorRank(x.kindOf(b)), survivorRank(x.kindOf(a)); rb != ra {
+		return rb > ra
+	}
+	if sb, sa := x.startOf(b), x.startOf(a); sb != sa {
+		return sb > sa
+	}
+	if fb, fa := formedID(x.idOf(b)), formedID(x.idOf(a)); fb != fa {
+		return !fb
+	}
+	return x.idOf(b) < x.idOf(a)
+}
+
+// formedID reports whether id names a body the liquid step formed (I8).
+func formedID(id contracts.WaterBodyID) bool {
+	return len(id) > 4 && id[:4] == "wb_f"
+}
+
+// cutLiquid takes cell c, just written to air, out of body b (W7, I9): a
+// body whose last cell drained is removed; otherwise its anchor moves off c
+// to the smallest-index face-neighbour of b, and a finite body's level
+// follows its cells. Falls at c drop at the commit, which lists only b's
+// cells as at. Task 7 adds the local split test.
+func (s *State) cutLiquid(c Cell, b bodySlot) {
+	x := s.liquids.index
+	if x.empty(b) {
+		if !fixedLevel(x.kindOf(b)) && x.litersOf(b) != 0 {
+			panic(fmt.Sprintf("world: body %s drained its last cell holding %d L", x.idOf(b), x.litersOf(b)))
+		}
+		id := x.idOf(b)
+		x.setLips(b, nil)
+		x.removeBody(b)
+		s.liquids.forget(id)
+		return
+	}
+	if x.anchorOf(b) == c {
+		x.setAnchor(b, x.nextAnchor(c, b))
+	}
+	s.relevel(b)
+}
+
+// nextAnchor is body b's anchor once cell c leaves it (W7): the smallest-index
+// face-neighbour of c in b, or, when none is, b's smallest-index cell.
+func (x *liquidIndex) nextAnchor(c Cell, b bodySlot) Cell {
+	best := int32(-1)
+	for _, f := range faces {
+		if n := (Cell{c.X + f.X, c.Y + f.Y, c.Z + f.Z}); x.slotAt(n) == b {
+			if i := x.index(n); best < 0 || i < best {
+				best = i
+			}
+		}
+	}
+	if best < 0 {
+		cells, _ := x.cellsOf(b)
+		best = slices.Min(cells)
+	}
+	return x.cellAt(best)
+}
+
+// runOf is the saved work of the liquid whose material is m.
+func (s *State) runOf(m uint16) *liquidRun {
+	for k, spec := range s.bundle.liquidSpecs {
+		if spec.Material == m {
+			return &s.liquids.runs[k]
+		}
+	}
+	panic(fmt.Sprintf("world: no liquid of material %d", m))
+}
+
+// forget drops every scan naming body id, which is gone.
+func (l *liquidState) forget(id contracts.WaterBodyID) {
+	for k := range l.runs {
+		l.runs[k].scans = slices.DeleteFunc(l.runs[k].scans, func(sc liquidScan) bool { return sc.Body == id })
+	}
+}

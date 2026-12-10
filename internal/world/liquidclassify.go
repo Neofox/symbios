@@ -54,14 +54,14 @@ type frontier struct {
 // classify is cell c's row in the dirty-cell rule for liquid spec.
 func (s *State) classify(c Cell, spec liquidSpec) frontier {
 	v, x := s.volume, s.liquids.index
-	if !v.Inside(c.X, c.Y, c.Z) || v.At(c.X, c.Y, c.Z) != air {
+	if !v.Inside(c.X, c.Y, c.Z) || s.at(c) != air {
 		return frontier{}
 	}
 	bottom := x.bottom(c.Y)
 	var claim bodySlot
 	for _, d := range faces {
 		n := Cell{c.X + d.X, c.Y + d.Y, c.Z + d.Z}
-		if !v.Inside(n.X, n.Y, n.Z) || v.At(n.X, n.Y, n.Z) != spec.Material {
+		if !v.Inside(n.X, n.Y, n.Z) || s.at(n) != spec.Material {
 			continue
 		}
 		b := x.slotAt(n)
@@ -79,7 +79,7 @@ func (s *State) classify(c Cell, spec liquidSpec) frontier {
 		return frontier{Kind: waitCreature, Body: claim}
 	}
 	if c.Y > 0 {
-		m := v.At(c.X, c.Y-1, c.Z)
+		m := s.at(Cell{c.X, c.Y - 1, c.Z})
 		if m == air || (m == spec.Material && x.slotAt(Cell{c.X, c.Y - 1, c.Z}) != claim) {
 			landing, target := s.trace(c, spec)
 			return frontier{Kind: lip, Body: claim, Landing: landing, Target: target}
@@ -87,12 +87,10 @@ func (s *State) classify(c Cell, spec liquidSpec) frontier {
 	}
 	// Below is solid, another liquid, the floor or the claimant's own cell.
 	level := x.levelOf(claim)
-	if x.kindOf(claim) == contracts.WaterBodyKindPool {
+	if !fixedLevel(x.kindOf(claim)) {
 		// A finite body keeps its litres, so its level over the cells with c
 		// is LevelOf; the sea and a spring keep theirs (W4).
-		counts := slices.Clone(x.layers(claim))
-		counts[c.Y]++
-		level = blocks.LevelOf(x.baseMm, counts, x.litersOf(claim))
+		level = levelWith(x.baseMm, x.layers(claim), c.Y, x.litersOf(claim))
 	}
 	if level-bottom < spec.MinDepthMm {
 		return frontier{Kind: waitDepth, Body: claim}
@@ -104,31 +102,114 @@ func (s *State) classify(c Cell, spec liquidSpec) frontier {
 // first cell that is not air. landing is the cell above it; target is its
 // body when it is a cell of spec's liquid, else 0.
 func (s *State) trace(c Cell, spec liquidSpec) (landing Cell, target bodySlot) {
-	v := s.volume
 	y := c.Y
-	for y > 0 && v.At(c.X, y-1, c.Z) == air {
+	for y > 0 && s.at(Cell{c.X, y - 1, c.Z}) == air {
 		y--
 	}
 	landing = Cell{c.X, y, c.Z}
-	if y > 0 && v.At(c.X, y-1, c.Z) == spec.Material {
+	if y > 0 && s.at(Cell{c.X, y - 1, c.Z}) == spec.Material {
 		target = s.liquids.index.slotAt(Cell{c.X, y - 1, c.Z})
 	}
 	return landing, target
 }
 
-// creatureCell reports whether c is a creature's feet cell or one of the 3
-// cells above it, as occupied counts a creature's body.
-func (s *State) creatureCell(c Cell) bool {
-	for _, id := range s.order {
-		e := s.entities[id]
-		if e.Kind != contracts.EntityKindCreature || e.Creature == nil {
+// at is cell c's material, which must lie inside the volume. A liquid step
+// that counts its reads notes the cell (liquidCost).
+func (s *State) at(c Cell) uint16 {
+	if r := s.liquids.reads; r != nil {
+		r.cells = append(r.cells, s.liquids.index.index(c))
+	}
+	return s.volume.At(c.X, c.Y, c.Z)
+}
+
+// levelWith is blocks.LevelOf over counts with one more cell in layer y,
+// without copying counts (Task 3 review, Minor 7). counts may end below y.
+func levelWith(baseMm int64, counts []int32, y int, liters int64) int64 {
+	n := func(l int) int64 {
+		k := int64(0)
+		if l < len(counts) {
+			k = int64(counts[l])
+		}
+		if l == y {
+			k++
+		}
+		return k
+	}
+	top := y
+	for l := len(counts) - 1; l > top; l-- {
+		if counts[l] > 0 {
+			top = l
+			break
+		}
+	}
+	below := int64(0)
+	for l := 0; l <= top; l++ {
+		k := n(l)
+		if k <= 0 {
 			continue
 		}
-		if feet, ok := cellAt(s.volume, e.Transform.Position); ok && feet.X == c.X && feet.Z == c.Z && c.Y >= feet.Y && c.Y <= feet.Y+3 {
+		if liters <= below+blocks.BlockLiters*k || l == top {
+			return baseMm + blocks.LayerMm*int64(l) + floorDiv(8*(liters-below)+k, 2*k)
+		}
+		below += blocks.BlockLiters * k
+	}
+	return baseMm
+}
+
+// floorDiv divides rounding toward negative infinity, as blocks.LevelOf does.
+func floorDiv(a, b int64) int64 {
+	q := a / b
+	if a%b != 0 && (a < 0) != (b < 0) {
+		q--
+	}
+	return q
+}
+
+// creatureCell reports whether c is a creature's feet cell or one of the 3
+// cells above it, as occupied counts a creature's body. A liquid step builds
+// the creatures' feet once (liquidState.feet); otherwise they are read here.
+func (s *State) creatureCell(c Cell) bool {
+	feet := s.liquids.feet
+	if feet == nil {
+		feet = s.creatureFeet()
+	}
+	j, _ := slices.BinarySearchFunc(feet, c, compareColumn)
+	for ; j < len(feet) && compareColumn(feet[j], c) == 0; j++ {
+		if inBody(feet[j], c, 3) {
 			return true
 		}
 	}
 	return false
+}
+
+// creatureFeet lists every creature's feet cell, ascending by column (x,
+// then z), then by y. It is never nil.
+func (s *State) creatureFeet() []Cell {
+	feet := make([]Cell, 0, len(s.order))
+	for _, id := range s.order {
+		if f, ok := s.feetOf(s.entities[id]); ok {
+			feet = append(feet, f)
+		}
+	}
+	slices.SortFunc(feet, func(a, b Cell) int { return cmp.Or(compareColumn(a, b), cmp.Compare(a.Y, b.Y)) })
+	return feet
+}
+
+func compareColumn(a, b Cell) int { return cmp.Or(cmp.Compare(a.X, b.X), cmp.Compare(a.Z, b.Z)) }
+
+// feetOf is creature e's feet cell, the one Navigation.CellAt gives. ok is
+// false for any other entity, and for a creature outside the volume.
+func (s *State) feetOf(e *contracts.Entity) (Cell, bool) {
+	if e.Kind != contracts.EntityKindCreature || e.Creature == nil {
+		return Cell{}, false
+	}
+	return cellAt(s.volume, e.Transform.Position)
+}
+
+// inBody reports whether c is a creature's body cell: its feet cell or one of
+// the above cells over it.
+func inBody(feet, c Cell, above int) bool {
+	return feet.X == c.X && feet.Z == c.Z && c.Y >= feet.Y && c.Y <= feet.Y+above
 }
 
 // counted reports whether lip cell c counts toward body b's spill: its bottom
@@ -210,6 +291,10 @@ func (s *State) spillLevel(b bodySlot) (int64, bool) {
 // standing in a frontier cell changes the answer.
 func (s *State) deriveLips(cells []int32) {
 	x := s.liquids.index
+	if s.liquids.feet == nil {
+		s.liquids.feet = s.creatureFeet()
+		defer func() { s.liquids.feet = nil }()
+	}
 	lips := make([][]int32, len(x.bodies))
 	for _, spec := range s.bundle.liquidSpecs {
 		for _, i := range cells {

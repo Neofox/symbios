@@ -30,20 +30,22 @@ func (q *testSeq) commit(t testing.TB, s *State, out StepOutput) []contracts.Eve
 	return seqs
 }
 
-// blocksChangedIn is the one blocks_changed draft of out.
-func blocksChangedIn(t testing.TB, out StepOutput) *contracts.BlocksChangedEvent {
+// blocksChangedIn is out's one blocks_changed draft of cause. A tick may hold
+// an edit's draft and the liquid step's flow draft (Task 6), so it selects by
+// cause.
+func blocksChangedIn(t testing.TB, out StepOutput, cause contracts.BlockChangeCause) *contracts.BlocksChangedEvent {
 	t.Helper()
 	var found *contracts.BlocksChangedEvent
 	for _, d := range out.Events {
-		if b := d.Payload.BlocksChangedEvent; b != nil {
+		if b := d.Payload.BlocksChangedEvent; b != nil && b.Cause == cause {
 			if found != nil {
-				t.Fatal("two blocks_changed drafts in one step")
+				t.Fatalf("two %s blocks_changed drafts in one step", cause)
 			}
 			found = b
 		}
 	}
 	if found == nil {
-		t.Fatalf("no blocks_changed in %+v", out.Events)
+		t.Fatalf("no %s blocks_changed in %+v", cause, out.Events)
 	}
 	return found
 }
@@ -61,7 +63,7 @@ func revisions(t testing.TB, s *State, c int) (summary, chunk contracts.EventCur
 func TestStampBlocks(t *testing.T) {
 	s := workWorld(t)
 	_, out := finishWork(t, s, workCommand(s, "cmd_dig000001", digAction(9, 2, 7)))
-	dig := blocksChangedIn(t, out)
+	dig := blocksChangedIn(t, out, contracts.BlockChangeCauseDig)
 	c := s.volume.ChunkOf(9, 2, 7)
 	if len(dig.Chunks) != 1 || dig.Chunks[0].C != int64(c) {
 		t.Fatalf("dig chunks %+v, want [%d]", dig.Chunks, c)
@@ -90,7 +92,7 @@ func TestStampBlocks(t *testing.T) {
 
 	// Review focus 4: a gather changes no chunk, but the summary moves.
 	_, out = finishWork(t, s, workCommand(s, "cmd_gather0001", gatherAction("scn_000002")))
-	gather := blocksChangedIn(t, out)
+	gather := blocksChangedIn(t, out, contracts.BlockChangeCauseGather)
 	if len(gather.Chunks) != 0 || len(gather.Scenery) != 1 {
 		t.Fatalf("gather event %+v", gather)
 	}

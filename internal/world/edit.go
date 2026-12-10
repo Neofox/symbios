@@ -99,7 +99,7 @@ func (s *State) occupied(c Cell, above int, holds func(*contracts.SceneryKind) b
 	for _, id := range s.order {
 		e := s.entities[id]
 		if e.Kind == contracts.EntityKindCreature && e.Creature != nil {
-			if feet, ok := cellAt(s.volume, e.Transform.Position); ok && feet.X == c.X && feet.Z == c.Z && c.Y >= feet.Y && c.Y <= feet.Y+above {
+			if feet, ok := s.feetOf(e); ok && inBody(feet, c, above) {
 				return true
 			}
 			continue

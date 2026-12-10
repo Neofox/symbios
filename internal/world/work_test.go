@@ -186,6 +186,25 @@ func stepWork(s *State) StepOutput { return s.Step([]System{ActionSystem{}}) }
 // (plan 5, W9): a dig is answered at the next water step.
 func stepLiquids(s *State) StepOutput { return s.Step([]System{LiquidSystem{}, ActionSystem{}}) }
 
+// placeCreature stands creature id with its feet in cell feet: the centre of
+// the column, at the bottom of the cell, in any world's volume.
+func placeCreature(t testing.TB, s *State, id contracts.EntityID, feet Cell) {
+	t.Helper()
+	e := s.Entity(id)
+	if e == nil || e.Kind != contracts.EntityKindCreature {
+		t.Fatalf("%s is not a creature", id)
+	}
+	spec := s.volume.Spec()
+	e.Transform.Position = contracts.Vec3{
+		X: spec.Origin.X + (float64(feet.X)+0.5)*spec.BlockMeters,
+		Y: spec.Origin.Y + float64(feet.Y)*spec.BlockMeters,
+		Z: spec.Origin.Z + (float64(feet.Z)+0.5)*spec.BlockMeters,
+	}
+	if got, ok := cellAt(s.volume, e.Transform.Position); !ok || got != feet {
+		t.Fatalf("%s stands in %v, want %v", id, got, feet)
+	}
+}
+
 // wireDraft checks a draft against the WorldEvent contract, as the runtime
 // does when it commits it.
 func wireDraft(t testing.TB, s *State, d EventDraft) {

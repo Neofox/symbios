@@ -2,6 +2,7 @@ package world
 
 import (
 	"fmt"
+	"maps"
 	"slices"
 	"testing"
 
@@ -386,37 +387,84 @@ func TestTopLiquidColumns(t *testing.T) {
 }
 
 // indexDiff names the first difference between two indexes, lips excluded,
-// or returns "".
+// or returns "". Bodies compare by ID: a slot is an allocation detail, so an
+// index that merged, formed or removed bodies matches a fresh build whose
+// slots follow ID order.
 func indexDiff(a, b *liquidIndex) string {
-	if len(a.chunks) != len(b.chunks) || len(a.columns) != len(b.columns) || len(a.bodies) != len(b.bodies) {
+	if len(a.chunks) != len(b.chunks) || len(a.columns) != len(b.columns) {
 		return "sizes"
+	}
+	if len(a.byID) != len(b.byID) {
+		return "ids"
+	}
+	for i := range a.byID {
+		if a.byID[i].id != b.byID[i].id {
+			return "ids"
+		}
+	}
+	idOf := func(x *liquidIndex, s bodySlot) contracts.WaterBodyID {
+		if s == 0 {
+			return ""
+		}
+		return x.idOf(s)
 	}
 	for i := range a.chunks {
 		ca, cb := a.chunks[i], b.chunks[i]
-		if (ca == nil) != (cb == nil) || (ca != nil && (ca.cells != cb.cells || ca.slots != cb.slots)) {
+		if (ca == nil) != (cb == nil) || (ca != nil && ca.cells != cb.cells) {
 			return fmt.Sprintf("chunk %d", i)
+		}
+		if ca == nil {
+			continue
+		}
+		for k := range ca.slots {
+			if ca.slots[k] != cb.slots[k] && idOf(a, ca.slots[k]) != idOf(b, cb.slots[k]) {
+				return fmt.Sprintf("chunk %d", i)
+			}
 		}
 	}
 	for i := range a.columns {
 		ca, cb := a.columns[i], b.columns[i]
-		if (ca == nil) != (cb == nil) || (ca != nil && (ca.top != cb.top || !slices.Equal(ca.counts, cb.counts))) {
+		if (ca == nil) != (cb == nil) || (ca != nil && (ca.top != cb.top || len(ca.counts) != len(cb.counts))) {
+			return fmt.Sprintf("chunk column %d", i)
+		}
+		if ca == nil {
+			continue
+		}
+		byID := func(x *liquidIndex, counts []columnCount) map[contracts.WaterBodyID]int32 {
+			m := map[contracts.WaterBodyID]int32{}
+			for _, c := range counts {
+				m[x.idOf(c.Body)] = c.Columns
+			}
+			return m
+		}
+		if !maps.Equal(byID(a, ca.counts), byID(b, cb.counts)) {
 			return fmt.Sprintf("chunk column %d", i)
 		}
 	}
-	for i := range a.bodies {
-		ba, bb := a.bodies[i], b.bodies[i]
-		if (ba == nil) != (bb == nil) {
-			return fmt.Sprintf("slot %d", i+1)
-		}
-		if ba != nil && (ba.id != bb.id || ba.kind != bb.kind || ba.liquid != bb.liquid || ba.level != bb.level || ba.liters != bb.liters ||
-			!slices.Equal(ba.layers, bb.layers) || !slices.Equal(ba.chunks, bb.chunks)) {
+	for _, e := range a.byID {
+		ba, bb := a.bodies[e.slot-1], b.bodies[mustSlotOf(b, e.id)-1]
+		if ba.id != bb.id || ba.kind != bb.kind || ba.liquid != bb.liquid || ba.level != bb.level || ba.liters != bb.liters ||
+			ba.anchor != bb.anchor ||
+			!slices.Equal(ba.layers, bb.layers) || !slices.Equal(ba.chunks, bb.chunks) {
 			return fmt.Sprintf("body %s", ba.id)
 		}
 	}
-	if !slices.Equal(a.byID, b.byID) {
-		return "ids"
+	for k, body := range a.bodies {
+		if body != nil {
+			if s, ok := a.slotOf(body.id); !ok || s != bodySlot(k+1) {
+				return fmt.Sprintf("slot %d", k+1)
+			}
+		}
 	}
 	return ""
+}
+
+func mustSlotOf(x *liquidIndex, id contracts.WaterBodyID) bodySlot {
+	s, ok := x.slotOf(id)
+	if !ok {
+		panic(fmt.Sprintf("no body %s", id))
+	}
+	return s
 }
 
 // TestSetSlotKeepsTheIndex writes water and air through the volume and
@@ -525,11 +573,11 @@ func TestNewBodyTakesTheLowestFreeSlot(t *testing.T) {
 	if _, ok := x.slotOf("wb_pond"); ok {
 		t.Fatal("removed body still named")
 	}
-	if b := x.addBody("wb_f000001", contracts.WaterBodyKindPool, bt.Water, 375, 0); b != pond || x.idOf(b) != "wb_f000001" {
+	if b := x.addBody("wb_f000001", contracts.WaterBodyKindPool, bt.Water, 375, 0, Cell{274, 16, 266}); b != pond || x.idOf(b) != "wb_f000001" {
 		t.Fatalf("new body took slot %d, want %d", b, pond)
 	}
 	n := len(x.bodies)
-	b := x.addBody("wb_f000002", contracts.WaterBodyKindPool, bt.Water, 375, 0)
+	b := x.addBody("wb_f000002", contracts.WaterBodyKindPool, bt.Water, 375, 0, Cell{274, 16, 266})
 	if int(b) != n+1 {
 		t.Fatalf("new body took slot %d, want %d", b, n+1)
 	}

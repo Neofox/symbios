@@ -379,11 +379,14 @@ func TestSpillSharesLipsAcrossFalls(t *testing.T) {
 
 // terraceWorld is a liquidWorld whose pool wb_t has lips in two layers:
 //   - wb_t fills x 10–11, z 10–11 at y3 and y4, with one more cell at
-//     (9,4,10) over stone, at 2100 mm (625 L), its spill level 1875 mm;
+//     (9,4,11) over stone, at 2100 mm (625 L), its spill level 1875 mm;
 //   - its lower lip (12,3,10) falls into wb_b (x 12–13, z 10–11, at y1);
-//   - its upper lip (8,4,10) falls into wb_a (x 7–8, z 10–11, at y1);
+//   - its upper lip (8,4,11) falls into wb_a (x 7–8, z 10–11, at y1);
 //   - wb_a and wb_b are 4 cells each at 625 mm (125 L), walled by the stone of
 //     y1.
+//
+// The upper fall's at, (9,4,11), is the third y4 cell in volume order, so a
+// write budget of 2 drains the layer over steps (Task 6).
 func terraceWorld(t *testing.T) *State {
 	t.Helper()
 	cells := map[Cell]uint16{}
@@ -395,8 +398,8 @@ func terraceWorld(t *testing.T) *State {
 			cells[Cell{x, y, 9}], cells[Cell{x, y, 12}] = bt.Stone, bt.Stone
 		}
 	}
-	cells[Cell{9, 4, 10}] = bt.Water
-	for _, c := range []Cell{{9, 3, 10}, {9, 3, 11}, {12, 3, 11}, {9, 4, 9}, {9, 4, 11}, {12, 4, 10}, {12, 4, 11}} {
+	cells[Cell{9, 4, 11}] = bt.Water
+	for _, c := range []Cell{{9, 3, 10}, {9, 3, 11}, {12, 3, 11}, {9, 4, 10}, {9, 4, 12}, {12, 4, 10}, {12, 4, 11}} {
 		cells[c] = bt.Stone
 	}
 	for _, x := range []int{7, 8, 12, 13} {
@@ -406,7 +409,7 @@ func terraceWorld(t *testing.T) *State {
 	}
 	lower, upper := []int32{0, 4}, []int32{0, 0, 0, 4, 5}
 	src := pool("wb_t", Cell{10, 3, 10}, nil, upper, 2100)
-	src.Falls = []contracts.WaterFall{{At: posOf(Cell{11, 3, 10}), To: "wb_b"}, {At: posOf(Cell{9, 4, 10}), To: "wb_a"}}
+	src.Falls = []contracts.WaterFall{{At: posOf(Cell{11, 3, 10}), To: "wb_b"}, {At: posOf(Cell{9, 4, 11}), To: "wb_a"}}
 	return liquidWorld(t, cells, []contracts.WaterBody{
 		pool("wb_a", Cell{7, 1, 10}, nil, lower, 625),
 		pool("wb_b", Cell{12, 1, 10}, nil, lower, 625),
@@ -417,16 +420,20 @@ func terraceWorld(t *testing.T) *State {
 // TestFallsAtCommitCountLipsAtTheStartLevel (I15, I7): falls at commit come
 // from the lips counted at the body's start-of-step level. wb_t spills 250 L
 // in one step, 125 L down each fall, and ends at its spill level, 1875 mm,
-// below the upper lip's bottom (2000 mm). The step that carried water over
-// the upper lip still publishes that lip's fall; the next step drops it.
+// below the upper lip's bottom (2000 mm). Its y4 cells now lie above the
+// level and drain, two a step under a write budget of 2 (Task 6), so the
+// upper fall's at, (9,4,11), is still water at the first commit: the step
+// that carried water over the upper lip still publishes that lip's fall. The
+// next step drains the at cell and drops the fall.
 func TestFallsAtCommitCountLipsAtTheStartLevel(t *testing.T) {
 	s := terraceWorld(t)
+	two := LiquidSystem{limits: liquidLimits{Writes: 2}}
 	both := bodyOf(t, s, "wb_t").Falls
 	if src, _ := s.liquids.index.slotOf("wb_t"); s.planSpill(src).lipCells != 2 || !slices.Equal(s.fallsOf(src), both) {
 		t.Fatalf("plan %+v, falls %v", s.planSpill(src), s.fallsOf(src))
 	}
 	start := finiteLiters(s)
-	out := stepToWater(t, s)
+	out := stepWaterWith(t, s, two)
 	for id, want := range map[contracts.WaterBodyID][2]int64{"wb_t": {375, 1875}, "wb_a": {250, 750}, "wb_b": {250, 750}} {
 		if b := bodyOf(t, s, id); *b.VolumeLiters != want[0] || b.LevelMm != want[1] {
 			t.Fatalf("step 1: %s is %d L at %d mm, want %v", id, *b.VolumeLiters, b.LevelMm, want)
@@ -438,7 +445,10 @@ func TestFallsAtCommitCountLipsAtTheStartLevel(t *testing.T) {
 	if len(out.Events) != 1 || len(out.Events[0].Payload.BlocksChangedEvent.Water.Bodies) != 3 {
 		t.Fatalf("step 1 drafted %s", eventsJSON(t, out.Events))
 	}
-	out = stepToWater(t, s)
+	if s.volume.At(9, 4, 11) != bt.Water || s.volume.At(10, 4, 10) != air || s.volume.At(11, 4, 10) != air {
+		t.Fatal("step 1 did not drain the first two y4 cells only")
+	}
+	out = stepWaterWith(t, s, two)
 	lowerOnly := both[:1]
 	if got := bodyOf(t, s, "wb_t").Falls; !slices.Equal(got, lowerOnly) {
 		t.Fatalf("step 2 published falls %v, want %v", got, lowerOnly)
@@ -449,14 +459,19 @@ func TestFallsAtCommitCountLipsAtTheStartLevel(t *testing.T) {
 	if b := bodyOf(t, s, "wb_t"); *b.VolumeLiters != 375 || b.LevelMm != 1875 {
 		t.Fatalf("step 2: wb_t %+v", b)
 	}
+	// The last y4 cell drains at step 3; then the terrace is still.
+	if e := flowOf(t, s, stepWaterWith(t, s, two)); len(e.Water.Bodies) != 0 || e.Changes[0].B != posOf(Cell{11, 4, 11}) {
+		t.Fatalf("step 3 drafted %s", jsonOf(t, e))
+	}
 	requireLedger(t, s, start)
 	requireIndexMatchesABuild(t, s, "the terrace")
-	noBlocksChanged(t, stepToWater(t, s))
+	noBlocksChanged(t, stepWaterWith(t, s, two))
 }
 
 // boundsWorld is a liquidWorld where each fixed-level kind meets a fall:
 //   - the sea wb_sea (4 cells at y4, 2375 mm) has one lip, (3,4,10), over the
-//     pool wb_p (8 cells at y2, 1125 mm);
+//     pool wb_p (24 cells at y2, 1125 mm), wide enough to stay in layer 2
+//     while it takes three of the sea's steps, so no cell moves (Task 6);
 //   - the pool wb_q (4 cells at y4, 2375 mm) has one lip, (19,4,10), over the
 //     spring wb_spring (4 cells at y2, 1375 mm, 40 L a tick), which has no
 //     lip and so no fall.
@@ -486,7 +501,7 @@ func boundsWorld(t *testing.T) *State {
 		}
 	}
 	upper(1)
-	lower(3, 13)
+	lower(3, 21)
 	upper(17)
 	lower(19, 11)
 	layer := func(y int, n int32) []int32 {
@@ -498,7 +513,7 @@ func boundsWorld(t *testing.T) *State {
 	q.Falls = []contracts.WaterFall{{At: posOf(Cell{18, 4, 10}), To: "wb_spring"}}
 	inflow := int64(40)
 	return liquidWorld(t, cells, []contracts.WaterBody{
-		pool("wb_p", Cell{3, 2, 10}, nil, layer(2, 8), 1125),
+		pool("wb_p", Cell{3, 2, 10}, nil, layer(2, 24), 1125),
 		q,
 		{ID: "wb_sea", Kind: contracts.WaterBodyKindSea, Anchor: posOf(Cell{1, 4, 10}), LevelMm: 2375,
 			Falls: []contracts.WaterFall{{At: posOf(Cell{2, 4, 10}), To: "wb_p"}}},
@@ -516,16 +531,17 @@ func TestSpillThroughTheSeaAndTheSpring(t *testing.T) {
 	addLiters(t, s, "wb_q", 1000)
 	start := finiteLiters(s)
 	want := []struct {
-		p, q     [2]int64 // litres, level
-		ledger   liquidLedger
-		pScanned bool
+		p, q   [2]int64 // litres, level
+		ledger liquidLedger
 	}{
-		{[2]int64{875, 1438}, [2]int64{750, 2750}, liquidLedger{SpringOut: -625, SeaOut: 625}, false},
-		{[2]int64{1500, 1750}, [2]int64{375, 2375}, liquidLedger{SpringOut: -1000, SeaOut: 1250}, true},
-		{[2]int64{2125, 2063}, [2]int64{375, 2375}, liquidLedger{SpringOut: -1000, SeaOut: 1875}, true},
+		{[2]int64{1375, 1229}, [2]int64{750, 2750}, liquidLedger{SpringOut: -625, SeaOut: 625}},
+		{[2]int64{2000, 1333}, [2]int64{375, 2375}, liquidLedger{SpringOut: -1000, SeaOut: 1250}},
+		{[2]int64{2625, 1438}, [2]int64{375, 2375}, liquidLedger{SpringOut: -1000, SeaOut: 1875}},
 	}
 	for step, w := range want {
-		stepToWater(t, s)
+		if e := flowOf(t, s, stepToWater(t, s)); len(e.Changes) != 0 {
+			t.Fatalf("step %d moved cells: %s", step+1, jsonOf(t, e.Changes))
+		}
 		for id, b := range map[contracts.WaterBodyID][2]int64{"wb_p": w.p, "wb_q": w.q} {
 			if got := bodyOf(t, s, id); *got.VolumeLiters != b[0] || got.LevelMm != b[1] {
 				t.Fatalf("step %d: %s is %d L at %d mm, want %v", step+1, id, *got.VolumeLiters, got.LevelMm, b)
@@ -533,9 +549,6 @@ func TestSpillThroughTheSeaAndTheSpring(t *testing.T) {
 		}
 		if l := s.LiquidLedger("water"); l != w.ledger {
 			t.Fatalf("step %d: ledger %+v, want %+v", step+1, l, w.ledger)
-		}
-		if scanned := slices.Contains(s.liquids.runs[0].scans, liquidScan{Body: "wb_p", Layer: 3}); scanned != w.pScanned {
-			t.Fatalf("step %d: scans %v", step+1, s.liquids.runs[0].scans)
 		}
 		if b := bodyOf(t, s, "wb_spring"); b.LevelMm != 1375 || b.VolumeLiters != nil {
 			t.Fatalf("step %d: spring %+v", step+1, b)
@@ -545,10 +558,30 @@ func TestSpillThroughTheSeaAndTheSpring(t *testing.T) {
 	}
 }
 
+// stepBeforeThePass runs phases 0–2 of a liquid step for every liquid and
+// commits, as a step would before its dirty pass: the scans, dirty cells and
+// waiters are as phase 2 leaves them, before phase 3 consumes them in the
+// same step (Task 6). The tick does not advance.
+func stepBeforeThePass(t testing.TB, s *State) {
+	t.Helper()
+	tk := s.newLiquidTick(liquidLimits{}.orDefaults())
+	var due []int
+	for k, spec := range s.bundle.liquidSpecs {
+		run := &s.liquids.runs[k]
+		tk.load()
+		tk.addInputs(spec, run)
+		tk.spill(spec, run)
+		tk.relevel(spec, run)
+		due = append(due, k)
+	}
+	tk.commit(due)
+}
+
 // TestRainRiseSchedulesScansAndRequeuesDepthWaiters (I16, phase 2): rain
 // that lifts wb_test from 1400 mm (layer 2) to 1800 mm (layer 3) schedules a
 // scan of both layers, and the rise sends the depth waiter beside the pool
-// back to the dirty set; other waiters stay.
+// back to the dirty set; other waiters stay. The next dirty pass consumes
+// the scans and the dirty cell, and leaves the far waiter waiting.
 func TestRainRiseSchedulesScansAndRequeuesDepthWaiters(t *testing.T) {
 	s := workWorld(t)
 	beside, far, creature := int64(workDug[6]-1), int64(20+32*(20+32*3)), int64(workDug[6]) // (8,3,10), (20,3,20), (9,3,10)
@@ -557,7 +590,7 @@ func TestRainRiseSchedulesScansAndRequeuesDepthWaiters(t *testing.T) {
 	if err := s.SetLiquidInputs([]LiquidInput{{ID: "rain_pool", Material: "water", Area: ColumnArea{X0: 8, Z0: 10, X1: 8, Z1: 10}, MmPerStep: 400}}); err != nil {
 		t.Fatal(err)
 	}
-	stepToWater(t, s)
+	stepBeforeThePass(t, s)
 	if b := bodyOf(t, s, "wb_test"); *b.VolumeLiters != 200 || b.LevelMm != 1800 {
 		t.Fatalf("wb_test %+v", b)
 	}
@@ -572,6 +605,12 @@ func TestRainRiseSchedulesScansAndRequeuesDepthWaiters(t *testing.T) {
 		t.Fatalf("dirty chunks %v", d)
 	}
 	requireIndexMatchesABuild(t, s, "the rise")
+	s.SetLiquidInputs(nil)
+	stepToWater(t, s)
+	run = &s.liquids.runs[0]
+	if len(run.scans) != 0 || s.volume.At(8, 3, 10) != bt.Water || waitingOf(s, Cell{20, 3, 20}) != reasonDepth {
+		t.Fatalf("after the pass: scans %v, (8,3,10) holds %d, waiting %v", run.scans, s.volume.At(8, 3, 10), run.waiting)
+	}
 }
 
 // TestRainRoundsHalfUp (R1): each input adds round_half_up(MmPerStep ·
@@ -640,7 +679,9 @@ func TestEmptiedWaitersRestoreToTheSameHash(t *testing.T) {
 	if err := s.SetLiquidInputs([]LiquidInput{{ID: "rain_pool", Material: "water", Area: ColumnArea{X0: 8, Z0: 10, X1: 8, Z1: 10}, MmPerStep: 400}}); err != nil {
 		t.Fatal(err)
 	}
-	stepToWater(t, s)
+	// Phases 0–2 only: the pass would spread into the re-queued cell and
+	// make new waiters beside it (Task 6).
+	stepBeforeThePass(t, s)
 	if w := s.liquids.runs[0].waiting; len(w) != 0 {
 		t.Fatalf("waiting %v after the rise", w)
 	}

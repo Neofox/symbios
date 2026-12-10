@@ -21,8 +21,10 @@ import (
 //	  pours what lies above its spill level through its falls (the spill law);
 //	2 level: each body whose volume changed takes its level from LevelOf; a
 //	  layer change schedules scans (I16), a rise re-queues its depth waiters;
-//	3 dirty cells and 4 split: Tasks 6 and 7. Until then the dirty set, the
-//	  waiters and the scans are only recorded;
+//	3 dirty cells: the scans and the creature and cap waiters join the dirty
+//	  set, which the dirty-cell rule pops under the tick's write and chunk
+//	  budgets (liquidpass.go);
+//	4 split: Task 7;
 //
 // and then, once for the tick, 5 emit: one blocks_changed, cause flow, when a
 // cell or a body changed. The body list is written only when a body differs
@@ -33,8 +35,12 @@ import (
 // LiquidSystem steps every liquid of the bundle. Its zero value uses W9's
 // budgets; tests lower them (I14).
 type LiquidSystem struct {
-	limits liquidLimits
+	limits     liquidLimits
+	countReads bool
 }
+
+// liquidCost is what one step did.
+type liquidCost struct{ CellReads, Writes, Chunks int }
 
 // liquidLimits are the per-tick budgets the liquids due on a tick share
 // (W9, I31). A zero field takes W9's value.
@@ -108,7 +114,7 @@ func (LiquidSystem) Dirty(s *State) []int {
 // Step runs one tick of the liquids due on it.
 func (l LiquidSystem) Step(s *State, out *StepOutput) { l.step(s, out) }
 
-func (l LiquidSystem) step(s *State, out *StepOutput) {
+func (l LiquidSystem) step(s *State, out *StepOutput) liquidCost {
 	specs := s.bundle.liquidSpecs
 	var due []int
 	for k, spec := range specs {
@@ -117,54 +123,149 @@ func (l LiquidSystem) step(s *State, out *StepOutput) {
 		}
 	}
 	if len(due) == 0 {
-		return
+		return liquidCost{}
 	}
-	t := s.newLiquidTick()
+	t := s.newLiquidTick(l.limits.orDefaults())
+	// The creatures stand still through the step: their feet are read once.
+	s.liquids.feet = s.creatureFeet()
+	if l.countReads {
+		t.reads = &liquidReads{}
+	}
+	defer func() { s.liquids.feet = nil }()
 	for _, k := range due {
 		spec, run := specs[k], &s.liquids.runs[k]
+		t.load()
 		t.addInputs(spec, run)
 		t.spill(spec, run)
 		t.relevel(spec, run)
-		// Phase 3, the dirty-cell rule, and phase 4, the split searches, come
-		// with Tasks 6 and 7 under l.limits.
+		t.dirtyPass(spec, run)
+		// Phase 4, the split searches, comes with Task 7 under l.limits.
 	}
+	t.changes = t.batch.finish()
+	t.rename()
+	cost := t.cost()
 	if !t.commit(due) && len(t.changes) == 0 {
-		return
+		return cost
 	}
 	e := s.blocksChanged(contracts.BlockChangeCauseFlow, t.changes, nil)
 	e.Water = s.bodyChange(t.before)
 	if len(e.Changes) == 0 && len(e.Water.Bodies) == 0 && len(e.Water.Removed) == 0 {
-		return
+		return cost
 	}
 	emitFlow(out, e)
+	return cost
 }
 
 // liquidTick is one tick's work across the liquids due on it.
 type liquidTick struct {
 	s       *State
-	before  []contracts.WaterBody // the body list as the tick began, ascending by ID
-	row     []int                 // by slot − 1: the body's index in before, or −1
-	liters  []int64               // by slot − 1: a finite body's litres now
+	limits  liquidLimits
+	before  []contracts.WaterBody                           // the body list as the tick began, ascending by ID
+	liters  []int64                                         // by slot − 1: a finite body's litres in phases 0–2 of the liquid stepping
+	batch   *cellBatch                                      // the tick's cell writes, finished once (W11)
+	writes  int                                             // the writes admitted (W9)
+	touched []int                                           // ascending: the chunks the admitted writes can touch (W9)
+	merged  map[contracts.WaterBodyID]contracts.WaterBodyID // absorbed → survivor, this tick (W5)
 	changes []contracts.BlockCellChange
+	// reads, when the step is counted, collects the cells its dirty passes
+	// read, and slotReads the liquid index slots their scans and merges read.
+	reads     *liquidReads
+	slotReads int
 }
 
-func (s *State) newLiquidTick() *liquidTick {
+// liquidReads collects the cells a counted step reads (liquidCost).
+type liquidReads struct{ cells []int32 }
+
+func (s *State) newLiquidTick(limits liquidLimits) *liquidTick {
 	x := s.liquids.index
-	t := &liquidTick{s: s, before: s.volume.Water(), row: make([]int, len(x.bodies)), liters: make([]int64, len(x.bodies))}
-	for k, body := range x.bodies {
-		t.row[k] = -1
-		if body != nil {
-			t.liters[k] = body.liters
-		}
-	}
-	for i, w := range t.before {
+	t := &liquidTick{s: s, limits: limits, before: s.volume.Water(), batch: s.newCellBatch(), merged: map[contracts.WaterBodyID]contracts.WaterBodyID{}}
+	for _, w := range t.before {
 		b, ok := x.slotOf(w.ID)
 		if !ok {
 			panic(fmt.Sprintf("world: body %s is not in the liquid index", w.ID))
 		}
-		t.row[b-1] = i
+		// W5's start-of-step volume; a body formed in the step starts at 0.
+		x.setStart(b, x.litersOf(b))
 	}
 	return t
+}
+
+// load copies every body's litres for phases 0–2 of the next liquid. A pass
+// of an earlier liquid in the tick may have added or freed slots.
+func (t *liquidTick) load() {
+	x := t.s.liquids.index
+	t.liters = make([]int64, len(x.bodies))
+	for k, body := range x.bodies {
+		if body != nil {
+			t.liters[k] = body.liters
+		}
+	}
+}
+
+// prior is body id's entry in the body list as the tick began.
+func (t *liquidTick) prior(id contracts.WaterBodyID) (contracts.WaterBody, bool) {
+	i, found := slices.BinarySearchFunc(t.before, id, func(w contracts.WaterBody, id contracts.WaterBodyID) int { return cmp.Compare(w.ID, id) })
+	if !found {
+		return contracts.WaterBody{}, false
+	}
+	return t.before[i], true
+}
+
+// mustPrior is prior for a body that the tick did not form.
+func (t *liquidTick) mustPrior(id contracts.WaterBodyID) contracts.WaterBody {
+	w, ok := t.prior(id)
+	if !ok {
+		panic(fmt.Sprintf("world: body %s formed in this tick has no start", id))
+	}
+	return w
+}
+
+// startLevel is body b's level as the tick began (I15); a body formed in the
+// tick counts from its level now.
+func (t *liquidTick) startLevel(b bodySlot) int64 {
+	x := t.s.liquids.index
+	if w, ok := t.prior(x.idOf(b)); ok {
+		return w.LevelMm
+	}
+	return x.levelOf(b)
+}
+
+// rename makes each change's body the one that owns the cell at the end of
+// the tick, following the tick's merges (the Task 10 ruling).
+func (t *liquidTick) rename() {
+	for i := range t.changes {
+		ch := &t.changes[i]
+		if ch.Body == nil {
+			continue
+		}
+		id := *ch.Body
+		for {
+			next, ok := t.merged[id]
+			if !ok {
+				break
+			}
+			id = next
+		}
+		ch.Body = &id
+	}
+}
+
+// cost is what the tick did: its writes, the chunks its changes touch, and,
+// when counted, the distinct cells its dirty passes read plus the index slots
+// their scans and merges read.
+func (t *liquidTick) cost() liquidCost {
+	x := t.s.liquids.index
+	chunks := make([]int, 0, len(t.changes))
+	for _, ch := range t.changes {
+		chunks = append(chunks, x.chunkOf(cellOf(ch.B)))
+	}
+	slices.Sort(chunks)
+	c := liquidCost{Writes: t.writes, Chunks: len(slices.Compact(chunks))}
+	if r := t.reads; r != nil {
+		slices.Sort(r.cells)
+		c.CellReads = len(slices.Compact(r.cells)) + t.slotReads
+	}
+	return c
 }
 
 // spillPlan is a body's counted lips shared across its falls (W3, I6, I15).
@@ -230,7 +331,7 @@ func (t *liquidTick) spill(spec liquidSpec, run *liquidRun) {
 	s, x := t.s, t.s.liquids.index
 	var order []bodySlot
 	for _, e := range x.byID {
-		if b := e.slot; x.liquidOf(b) == spec.Material && (len(x.lips(b)) > 0 || x.kindOf(b) == contracts.WaterBodyKindSpring) {
+		if b := e.slot; x.liquidOf(b) == spec.Material && len(x.lips(b)) > 0 {
 			order = append(order, b)
 		}
 	}
@@ -238,12 +339,29 @@ func (t *liquidTick) spill(spec liquidSpec, run *liquidRun) {
 	slices.SortStableFunc(order, func(a, b bodySlot) int { return cmp.Compare(x.levelOf(b), x.levelOf(a)) })
 	for _, b := range order {
 		p := s.planSpill(b)
-		if p.lipCells == 0 || len(p.falls) == 0 {
+		if p.lipCells == 0 {
+			continue
+		}
+		if len(p.falls) == 0 {
+			// No fall takes the water: nothing moves here (the guard keeps a
+			// finite body's litres), and each counted lip pours at its
+			// landing in the dirty pass (I8). An overflowing body sends its
+			// counted lips back there, so a pour the pass once found empty,
+			// or that waited, is tried again.
+			if fixedLevel(x.kindOf(b)) || t.liters[b-1] > blocks.LitersAt(x.baseMm, x.layers(b), p.spill) {
+				var lips []int32
+				for _, i := range x.lips(b) {
+					if x.counted(b, x.cellAt(i)) {
+						lips = append(lips, i)
+					}
+				}
+				run.dirty = mergeSorted(run.dirty, lips)
+			}
 			continue
 		}
 		var m int64
 		if fixedLevel(x.kindOf(b)) {
-			m = run.ledger.release(t.before[t.row[b-1]], spec, p.lipCells)
+			m = run.ledger.release(t.mustPrior(x.idOf(b)), spec, p.lipCells)
 		} else {
 			m = min(t.liters[b-1]-blocks.LitersAt(x.baseMm, x.layers(b), p.spill), spec.Cap*p.lipCells)
 			if m <= 0 {
@@ -292,30 +410,38 @@ func (t *liquidTick) relevel(spec liquidSpec, run *liquidRun) {
 }
 
 // commit writes the body list once for the tick, and only when a body of a
-// liquid that stepped differs from the tick's start: its level and litres
-// from the liquid index, and its falls from the lips counted at its level as
-// the step began, as the spill counted them (I15), into bodies strictly lower
-// than it now (I7). A fall that carried water this step is published with
-// it, and closes on the next step. It reports whether it wrote.
+// liquid that stepped differs from the tick's start, or the tick formed or
+// removed one: each body as the liquid index holds it, its anchor, level and
+// litres, and its falls from the lips counted at its level as the step began,
+// as the spill counted them (I15), into bodies strictly lower than it now
+// (I7). A body the tick formed counts its lips at its level now. A fall that
+// carried water this step is published with it, and closes on the next
+// step. It reports whether it wrote.
 func (t *liquidTick) commit(due []int) bool {
 	s, x := t.s, t.s.liquids.index
 	stepped := func(m uint16) bool {
 		return slices.ContainsFunc(due, func(k int) bool { return s.bundle.liquidSpecs[k].Material == m })
 	}
-	after := slices.Clone(t.before)
-	changed := false
-	for i := range after {
-		w := &after[i]
-		b, _ := x.slotOf(w.ID)
-		if !stepped(x.liquidOf(b)) {
-			continue
+	after := make([]contracts.WaterBody, 0, len(x.byID))
+	changed := len(x.byID) != len(t.before)
+	for _, e := range x.byID {
+		b := e.slot
+		prior, found := t.prior(e.id)
+		w := prior
+		if !found {
+			w = contracts.WaterBody{ID: e.id, Kind: x.kindOf(b), Falls: []contracts.WaterFall{}}
+			changed = true
 		}
-		if !fixedLevel(w.Kind) {
-			liters := x.litersOf(b)
-			w.LevelMm, w.VolumeLiters = x.levelOf(b), &liters
+		if stepped(x.liquidOf(b)) {
+			w.Anchor = posOf(x.anchorOf(b))
+			if !fixedLevel(w.Kind) {
+				liters := x.litersOf(b)
+				w.LevelMm, w.VolumeLiters = x.levelOf(b), &liters
+			}
+			w.Falls = s.fallsAt(b, t.startLevel(b))
+			changed = changed || !sameBody(w, prior)
 		}
-		w.Falls = s.fallsAt(b, t.before[i].LevelMm)
-		changed = changed || !sameBody(*w, t.before[i])
+		after = append(after, w)
 	}
 	if changed {
 		s.setWater(after)
@@ -401,6 +527,11 @@ type liquidState struct {
 	runs     []liquidRun   // one per liquid, as the bundle's liquidSpecs
 	inputs   []LiquidInput // ascending by ID (R1)
 	nextBody uint64        // the number of the next wb_f body
+
+	// Set only while a liquid step runs, never cloned or saved:
+	feet  []Cell       // the creatures' feet cells (creatureFeet)
+	reads *liquidReads // the cells a counted step reads
+	pass  *liquidPass  // the dirty pass running
 }
 
 // liquidRun is one liquid's saved work.
