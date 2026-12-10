@@ -309,3 +309,49 @@ func TestSpreadClosingAFallMerges(t *testing.T) {
 	}
 	t.Fatalf("after 5 water steps the pair is still apart: %s", jsonOf(t, s.volume.Water()))
 }
+
+// closedThroughAMerge is pairWorld at rest, wb_b falling into wb_d through
+// its lip (12,4,10), and a liquid step's tick that began with that fall
+// recorded into wb_c, a body the step's pass merged into survivor; wb_d now
+// stands at wb_b's level. It returns the tick and the lip's volume index.
+func closedThroughAMerge(t *testing.T, survivor contracts.WaterBodyID) (*liquidTick, int32) {
+	t.Helper()
+	s := pairWorld(t, 2250)
+	for range 3 {
+		stepToWater(t, s)
+	}
+	b := bodyOf(t, s, "wb_b")
+	if len(b.Falls) != 1 || b.Falls[0].To != "wb_d" {
+		t.Fatalf("at rest: wb_b %s, want one fall into wb_d", jsonOf(t, b))
+	}
+	x := s.liquids.index
+	tk := s.newLiquidTick(liquidLimits{}.orDefaults())
+	for i := range tk.before {
+		if tk.before[i].ID == "wb_b" {
+			tk.before[i].Falls = []contracts.WaterFall{{At: b.Falls[0].At, To: "wb_c"}}
+		}
+	}
+	tk.merged["wb_c"] = survivor
+	d, _ := x.slotOf("wb_d")
+	x.setBody(d, contracts.WaterBodyKindPool, 2375, x.litersOf(d))
+	s.liquids.runs[0].dirty = nil
+	return tk, x.index(Cell{12, 4, 10})
+}
+
+// TestCommitFollowsAFallsTargetThroughMerges (the final re-review's question
+// 2): a fall listed as the step began whose target a merge of the same step
+// absorbed is read at the survivor. wb_b's fall into wb_c, which the step
+// merged into wb_d, closes when wb_d stands at wb_b's level, so the commit
+// sends wb_b's lip beside it back to the dirty set (redirtyClosed), as it
+// does for a fall into wb_d itself; and a target merged into wb_b itself
+// closes nothing.
+func TestCommitFollowsAFallsTargetThroughMerges(t *testing.T) {
+	tk, lip := closedThroughAMerge(t, "wb_d")
+	if tk.commit([]int{0}); !slices.Equal(tk.s.liquids.runs[0].dirty, []int32{lip}) {
+		t.Fatalf("into wb_d: dirty %v, want wb_b's lip %d", tk.s.liquids.runs[0].dirty, lip)
+	}
+	tk, _ = closedThroughAMerge(t, "wb_b")
+	if tk.commit([]int{0}); len(tk.s.liquids.runs[0].dirty) != 0 {
+		t.Fatalf("into wb_b: dirty %v, want none", tk.s.liquids.runs[0].dirty)
+	}
+}

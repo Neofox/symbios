@@ -74,10 +74,12 @@ export class Ground {
   readonly #ids: readonly string[]; // index = ordinal
   readonly #bodies: ReadonlyMap<string, WaterBody>;
   /**
-   * The chunks, ascending, whose labels the incremental edit pass (`#follow`) wrote: a consumer
-   * that draws per body rebuilds them, since a cut-off part relabelled between two bodies whose
-   * surfaces did not change still changes which body draws it (T10 M8). Empty for any other
-   * Ground: a full build or a relabel, whose consumers rebuild from the changed chunks and bodies.
+   * The chunks, ascending, whose labels an incremental pass (`#follow`, or `#relabel` over the
+   * changed chunks' bodies) wrote: a consumer that draws per body rebuilds them, since a cut-off
+   * part relabelled between two bodies whose surfaces did not change still changes which body
+   * draws it (T10 M8). Empty for a Ground that is not incremental (`stats.incremental` false: a
+   * full build, an adopted one, or the fallback when `#follow` gives up), whose consumers rebuild
+   * everything.
    */
   readonly relabelledChunks: readonly number[];
 
@@ -447,6 +449,8 @@ export class Ground {
       }
     }
 
+    // Chunks whose labels this pass wrote: those cleared below and those flooded.
+    const written = new Set<number>();
     // Clear the old labels of every body being redone, and of bodies that no longer exist.
     if (!full) {
       const live = new Set(next.water.map((b) => b.id));
@@ -460,6 +464,7 @@ export class Ground {
             own.add(chunk);
           }
           for (let i = 0; i < CHUNK_CELLS; i++) if (cells[i] === ord) cells[i] = 0;
+          written.add(chunk);
         }
         bodyChunks.delete(ord);
         if (!live.has(id)) ordinals.delete(id);
@@ -487,6 +492,7 @@ export class Ground {
       bodiesLabelled++;
       cells += flood.count;
       bodyChunks.set(ord, touched);
+      for (const c of touched) written.add(c);
     }
 
     let labeledChunks = 0;
@@ -511,7 +517,7 @@ export class Ground {
       labeledChunks,
       unlabeledWater: unlabeled,
       relabelledCells: cells,
-    });
+    }, full ? [] : [...written].sort((a, b) => a - b));
   }
 
   /**

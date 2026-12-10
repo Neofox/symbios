@@ -255,16 +255,40 @@ func (t *liquidTick) rename() {
 		if ch.Body == nil {
 			continue
 		}
-		id := *ch.Body
-		for {
-			next, ok := t.merged[id]
-			if !ok {
-				break
-			}
-			id = next
-		}
+		id := t.survivor(*ch.Body)
 		ch.Body = &id
 	}
+}
+
+// survivor is body id followed through the tick's merges to the body that
+// holds its cells now (W5): id itself when no merge absorbed it.
+func (t *liquidTick) survivor(id contracts.WaterBodyID) contracts.WaterBodyID {
+	for {
+		next, ok := t.merged[id]
+		if !ok {
+			return id
+		}
+		id = next
+	}
+}
+
+// survivingFalls is falls, body b's as the tick began, with each target
+// followed through the tick's merges (survivor), in a new slice so the
+// tick's start list is never written. A fall whose target merged into b
+// itself is left out: the merge closed it. redirtyClosed then reads a fall
+// whose target the step absorbed at the body that took it (the final
+// re-review's question 2).
+func (t *liquidTick) survivingFalls(b contracts.WaterBodyID, falls []contracts.WaterFall) []contracts.WaterFall {
+	if len(t.merged) == 0 {
+		return falls
+	}
+	out := make([]contracts.WaterFall, 0, len(falls))
+	for _, f := range falls {
+		if f.To = t.survivor(f.To); f.To != b {
+			out = append(out, f)
+		}
+	}
+	return out
 }
 
 // cost is what the tick did: its writes, the chunks its changes touch, and,
@@ -521,7 +545,7 @@ func (t *liquidTick) commit(due []int) bool {
 				w.LevelMm, w.VolumeLiters = x.levelOf(b), &liters
 			}
 			w.Falls = s.fallsAt(b, t.startLevel(b))
-			s.redirtyClosed(b, prior.Falls, w.Falls)
+			s.redirtyClosed(b, t.survivingFalls(e.id, prior.Falls), w.Falls)
 			w.Pending = x.pendingPos(b)
 			changed = changed || !sameBody(w, prior)
 		}

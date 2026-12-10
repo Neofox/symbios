@@ -329,7 +329,8 @@ export interface WaterRig {
   /**
    * Draws the verified bodies of `ground`, one mesh per render region and body, each in its
    * liquid's look. With no publication, or a baseline or a publication that does not follow the
-   * last applied Ground's store, everything is rebuilt. Otherwise (plan 5, V2):
+   * last applied Ground's store, or a Ground that was not labelled incrementally, everything is
+   * rebuilt. Otherwise (plan 5, V2):
    *
    * - a written cell whose material changed rebuilds its region (without the cells, a changed
    *   chunk rebuilds its region);
@@ -485,9 +486,11 @@ export function createWater(): WaterRig {
       const before = applied;
       const count = layout.regions.x * layout.regions.z;
       let moved = 0;
+      // A Ground that was not labelled incrementally (a full build, or the fallback when the edit
+      // pass gave up) reports no relabelled chunks: any part may have moved between bodies.
       if (
         publication === undefined || before === undefined || publication.kind === "baseline" ||
-        publication.previous !== before.store || publication.store !== ground.store
+        publication.previous !== before.store || publication.store !== ground.store || !ground.stats.incremental
       ) {
         for (const [key, bodies] of [...regions]) {
           if (key < count) continue;
@@ -506,8 +509,9 @@ export function createWater(): WaterRig {
           for (const p of publication.changedCells) if (prev.materialAt(p) !== next.materialAt(p)) touched.add(regionOfBlock(layout, p.x, p.z));
         } else for (const c of publication.changedChunks) touched.add(regionOfChunk(layout, c));
         const shift: { id: string; levelMm: number }[] = [];
-        // Chunks whose labels the Ground's incremental pass wrote: a cut-off part relabelled between
-        // two bodies whose surfaces did not change still changes which mesh draws it (T10 M8).
+        // Chunks whose labels the Ground's incremental pass (`#follow` or `#relabel`) wrote: a cut-off
+        // part relabelled between two bodies whose surfaces did not change still changes which mesh
+        // draws it (T10 M8, the final residual).
         for (const c of ground.relabelledChunks) touched.add(regionOfChunk(layout, c));
         for (const id of publication.changedBodies) {
           const a = prev.waterBody(id), b = next.waterBody(id);

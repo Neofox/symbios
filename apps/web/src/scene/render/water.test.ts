@@ -367,24 +367,26 @@ describe("surfaces in place (plan 5, V2)", () => {
   });
 });
 
+type Rig = ReturnType<typeof createWater>;
+const meshesOf = (rig: Rig): Mesh[] => rig.group.children.filter((o): o is Mesh => (o as Mesh).isMesh && o.name.startsWith("water_region_"));
+/** Each drawn mesh's name and its up-facing quads' world positions, its offset included, sorted. */
+const snapshot = (rig: Rig): string[] =>
+  meshesOf(rig).map((m) => {
+    const p = m.geometry.getAttribute("position").array as Float32Array;
+    const ys: number[] = [];
+    for (let i = 0; i < p.length; i += 3) ys.push(p[i]!, Math.fround(p[i + 1]! + m.position.y), p[i + 2]!);
+    return `${m.name}: ${ys.join(",")}`;
+  }).sort();
+/** What a fresh rig draws for `ground`, as `snapshot` gives it. */
+const fresh = (ground: Fixture["ground"]): string[] => {
+  const rig = createWater();
+  rig.apply(ground);
+  const out = snapshot(rig);
+  rig.dispose();
+  return out;
+};
+
 describe("every exposed column draws (final review I1)", () => {
-  type Rig = ReturnType<typeof createWater>;
-  const meshesOf = (rig: Rig): Mesh[] => rig.group.children.filter((o): o is Mesh => (o as Mesh).isMesh && o.name.startsWith("water_region_"));
-  /** Each drawn mesh's name and its up-facing quads' world positions, its offset included, sorted. */
-  const snapshot = (rig: Rig): string[] =>
-    meshesOf(rig).map((m) => {
-      const p = m.geometry.getAttribute("position").array as Float32Array;
-      const ys: number[] = [];
-      for (let i = 0; i < p.length; i += 3) ys.push(p[i]!, Math.fround(p[i + 1]! + m.position.y), p[i + 2]!);
-      return `${m.name}: ${ys.join(",")}`;
-    }).sort();
-  const fresh = (ground: Fixture["ground"]): string[] => {
-    const rig = createWater();
-    rig.apply(ground);
-    const out = snapshot(rig);
-    rig.dispose();
-    return out;
-  };
   /** The block columns ("x,z") the rig draws for body `id`, at any height, with each one's world y. */
   const drawn = (rig: Rig, id: string): Map<string, number> => {
     const out = new Map<string, number>();
@@ -532,6 +534,64 @@ describe("relabelled chunks rebuild (T10 M8)", () => {
     other.apply(ground);
     expect(names()).toEqual(other.group.children.map((o) => o.name).filter((n) => n.startsWith("water_region_")).sort());
     other.dispose();
+    rig.dispose();
+  });
+
+  // The test above's geometry, with wb_b's level a parameter: wb_a holds x 4..9 of row z 4 in layer
+  // 4 and the arm along x 8 into region 1; after the edit a cobble at x 7 cuts it and water at
+  // x 10..11 joins the cut-off part, the arm included, to wb_b.
+  const arm = (after: boolean, bLevel = 300) => fixture((set) => {
+    const size = { x: 32, y: 16, z: 128 };
+    floor(set, size);
+    for (let x = 4; x <= 13; x++) {
+      if (x === 7 && after) set(x, 4, 4, "cobble");
+      else if (x < 10 || x > 11 || after) set(x, 4, 4, "water");
+    }
+    for (let z = 5; z <= 70; z++) set(8, 4, z, "water");
+  }, [body("wb_a", { x: 4, y: 4, z: 4 }, 300), body("wb_b", { x: 12, y: 4, z: 4 }, bLevel)], { x: 32, y: 16, z: 128 });
+  /** wb_b's level moved to `bLevel` within its layer, after `pub`: its meshes move in place. */
+  const shiftB = (pub: BlockPublication, ground: Fixture["ground"], bLevel: number) => {
+    const seq = pub.store.eventCursor + 1;
+    const applied = pub.store.applyChange(changeBetween(arm(true), arm(true, bLevel), { seq }), seq);
+    const next: BlockPublication = { kind: "edit", previous: pub.store, ...applied };
+    return { pub: next, ground: ground.update(next) };
+  };
+
+  it("a cut-off part that a relabel moves to another body leaves the old body's mesh (final residual)", () => {
+    // The edit without its cells: the Ground relabels the bodies of the changed chunks (#relabel),
+    // which writes the arm's labels in region 1, where no cell changed.
+    const before = arm(false);
+    const rig = createWater();
+    rig.apply(before.ground);
+    const edit = editBetween(before, arm(true)).pub;
+    const pub: BlockPublication = { ...edit, changedCells: undefined, cellBodies: undefined };
+    const ground = before.ground.update(pub);
+    expect(ground.stats.incremental).toBe(true);
+    rig.apply(ground, pub);
+    expect(snapshot(rig)).toEqual(fresh(ground));
+    const later = shiftB(pub, ground, 400);
+    rig.apply(later.ground, later.pub);
+    expect(rig.stats.moved).toBeGreaterThan(0);
+    expect(snapshot(rig)).toEqual(fresh(later.ground));
+    rig.dispose();
+  });
+
+  it("a cut-off part labelled by the full-build fallback leaves the old body's mesh (final residual)", () => {
+    // The edit's cells name no body for x 10..11, which become water: #follow gives up (I19) and
+    // the Ground is built from the store, not incrementally.
+    const before = arm(false);
+    const rig = createWater();
+    rig.apply(before.ground);
+    const edit = editBetween(before, arm(true)).pub;
+    const pub: BlockPublication = { ...edit, cellBodies: edit.cellBodies!.filter((c) => c.pos.x !== 10 && c.pos.x !== 11) };
+    const ground = before.ground.update(pub);
+    expect(ground.stats.incremental).toBe(false);
+    rig.apply(ground, pub);
+    expect(snapshot(rig)).toEqual(fresh(ground));
+    const later = shiftB(pub, ground, 400);
+    rig.apply(later.ground, later.pub);
+    expect(rig.stats.moved).toBeGreaterThan(0);
+    expect(snapshot(rig)).toEqual(fresh(later.ground));
     rig.dispose();
   });
 });

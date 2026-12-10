@@ -111,11 +111,12 @@ Items plan 5 left for the plan or wave that owns the code. Each plan's author co
   - The drift stream: a recorded stream with a wrong fingerprint.
   - Measure G6 (the water step during the lake breach, 1.8 ms on the M1 Max) and G7 (two live viewers, flow events drawn within 2 frames) on the M2 host. Neither is established there.
   - Re-measure `BenchmarkApplyCells1024` on the M2 (0.85 ms on the M1 Max under load, against the expected 0.3 ms; no gate).
+  - The live check's surface oracle (`check-live-blocks.ts`, `impliedSurfaces` and the drawn map) keys one top per body per column, so a column with two exposed tops of one body (an overhang) is checked on only one of them. The island has none.
 - **W1 (durable world, [world-first plan](2026-12-10-world-first.md)).**
   - Refuse at load an authored world file whose body already holds 64 pending seeds, none in its anchor's part: the anchor cannot be added as a 65th seed, so that part is orphaned after one step and the file fails to restore. The engine never produces such a file, and the island has no pending seeds.
   - Consider a per-body share of the 256-write budget. The pass pops in ascending volume index, so a long low drain takes the whole budget and higher work waits (`wb_river_13`'s rise to 6464 mm during the G2 drain).
   - `Scheduled.Cadence` and `Dirty` (`internal/world/step.go`) have no production consumer yet: the runtime never consults them. Only tests pin them. Wire `Dirty`, or keep documenting them as not yet consulted.
-- **Wave 1A (world engine).** Drinking from a water body: the `drink` handler, using the `Observation` water list.
+- **Wave 1A (world engine).** Drinking from a water body: the `drink` handler, using the `Observation` water list. With it, fix `shoreContact` (`apps/web/src/scene/render/action-contact.ts`): it reads only cells in the level's layer at `levelMm`, so it never finds a capped column, which `water.ts` draws at its cell's top (a brimming pool, the lake while it refills). Route it through the same per-column rule (each column's top cell at `min(level, its top)`) with a helper shared with `water.ts`.
 - **The look gate (Jérôme).** The falls defaults (`FALL_DEFAULTS`: 16 cubes of 1/8 block per lip at the 375 mm head) against the opt-in `?falls=dense` preset, and `WET_SHADE` (0.75). The captures are in `assets/captures/block-world-5/README.md`.
 - **The plan that ships a second liquid.** Rename `water`, `WaterBody` and `WaterBodyId` to liquid-neutral names (plan 5, L2).
 - **A weather plan (new to this roadmap).** Rain on dry ground (puddles, runoff routing dry columns to a nearby body, soil moisture), evaporation, and liquid reactions such as lava and water. Plan 5's liquid inputs (R1) are its entry point (R2).
