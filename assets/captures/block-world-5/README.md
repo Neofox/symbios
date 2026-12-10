@@ -62,11 +62,16 @@ Both viewers' falls rigs list exactly the `(at, to)` keys of the falls in `/bloc
 | Moment | Emitters | Cubes | Note |
 | - | - | - | - |
 | Start (event 5) | 47 | 752 | the export's falls |
-| Lake drained to ≤ 5500 mm (event 71, lake 5496 mm) | 35 | 565 | the new fall opened; 13 emitters gone |
+| Lake drained to ≤ 5500 mm (flow event 71, lake 5496 mm; read at event 72) | 35 | 565 | the new fall opened; 13 emitters gone |
 | The lake's 8 exported y27 falls closed in `/blocks` (event 72) | 35 | 565 | `/blocks` then lists only the new fall `419,26,202 → wb_river_03` for the lake |
 | At rest (event 1679) | 49 | 784 | as predicted: the export's 47, less the lake's `419,27,202 → wb_river_03`, plus three: the lake's two falls into the dug cell's body (`418,27,202` and `419,27,203 → wb_f000002`) and `wb_f000002`'s own fall `419,26,202 → wb_river_03`. The lake has 9 falls (7 into `wb_river_03`, 2 into `wb_f000002`) |
 
-The plan predicted 40 emitters once the y27 falls drain (48 − 8). The measured count is 35. Between the start and event 71, 13 emitters went: the lake's 8 y27 falls into `wb_river_03` (`416–419, 27, 202–207`), and the 5 falls into the lake at `273–275, 28, 124–127`. The rig draws an emitter only on a lip face whose neighbour column holds the target at or below the lip; once the lake's y27 layer emptied, those 5 lips no longer border lake water, so no face qualifies. They come back when the spring refills the lake (all 5 are in the rest list). This is the rig's face rule, not a liquid defect: at every moment the viewers matched `/blocks`.
+The plan predicted 40 emitters once the y27 falls drain (48 − 8). The measured count is 35, which is 48 − 5 − 8. Between the start and event 72, 13 emitters went, and `/blocks` dropped each of their falls first:
+
+- `wb_river_13`'s 5 falls into the lake at `273–275, 28, 124–127`: once the lake's y27 layer emptied, those lips' pours land on the dry y26 shelf, so `/blocks` lists no fall from them. They come back when the spring refills the lake (all 5 are in the rest list).
+- the lake's 8 y27 falls into `wb_river_03` (`416–419, 27, 202–207`), which close as the lake drains below them.
+
+The rig draws an emitter for every fall `/blocks` lists; no face rule hides any (`falls.ts` falls back to the lip's first non-solid face). The drained row's state was read at event 72, the cursor after flow event 71, when the 8 y27 falls had already closed. At every moment the viewers matched `/blocks`.
 
 ## Capture: the recorded breach at the bookmark
 

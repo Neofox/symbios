@@ -16,7 +16,9 @@ import { fallLook, type FallLook, type FallPreset } from "./liquid-looks.ts";
 /**
  * Falls as cube particles (plan 5, V3). Each verified fall `{at, to}` whose target lies below its
  * source gets one emitter on the face of its `at` cell that looks toward the target: the first of
- * +x, -x, +z, -z whose neighbour column holds the target at or below the lip. Its cubes leave that
+ * +x, -x, +z, -z whose neighbour column holds the target at or below the lip, or, when none does
+ * (the lip's pour lands elsewhere first), the first whose neighbour at the `at` cell's height is
+ * not solid, else +x. Every listed fall therefore draws, and only listed falls. Its cubes leave that
  * face at the source's level, move outward and fall under gravity to the target's level, then
  * start again. Every number comes from the source body's liquid (`liquidLook(slug).fall`), rated by
  * the head, the source's level above the bottom of the `at` cell's layer; the `dense` preset of the

@@ -9,7 +9,7 @@ The direction is creative first. Symbios shows how an intelligence chooses to li
 This branch is `block-world/base`, the working branch for the block world.
 
 - Plans 1 to 4 of the [block world roadmap](docs/superpowers/plans/2026-12-08-block-world-roadmap.md) are done: foundation, Go world on blocks, viewer on blocks, digging and building.
-- Plan 5 (water) is in progress: tasks 1 and 2 of 12 are done, contracts 3.0.0 and the block codec. Water does not flow yet.
+- Plan 5 (water) is built: water flows, spills, falls, merges and splits deterministically in Go, liquid-generically, and the viewer follows it live (contracts 3.0.0). The breach of the pond and the lake (`scripts/examples/breach.json`) runs to rest end to end. The final review's fix wave is in; a behaviour-preserving refactor step follows.
 - The current goal is to finish the **world first**: a living world with seasons, climate, vegetation, water, and soil that changes on its own, even with no creatures in it, and with materials that combine into new things. See the [world-first plan](docs/superpowers/plans/2026-12-10-world-first.md).
 - The creature mind is **not wired up yet**. The mind service exists and works standalone, but the runtime does not call it in production, so the creature currently acts from scripted command files only.
 

@@ -110,6 +110,11 @@ Items plan 5 left for the plan or wave that owns the code. Each plan's author co
 - **Plan 8.**
   - The drift stream: a recorded stream with a wrong fingerprint.
   - Measure G6 (the water step during the lake breach, 1.8 ms on the M1 Max) and G7 (two live viewers, flow events drawn within 2 frames) on the M2 host. Neither is established there.
+  - Re-measure `BenchmarkApplyCells1024` on the M2 (0.85 ms on the M1 Max under load, against the expected 0.3 ms; no gate).
+- **W1 (durable world, [world-first plan](2026-12-10-world-first.md)).**
+  - Refuse at load an authored world file whose body already holds 64 pending seeds, none in its anchor's part: the anchor cannot be added as a 65th seed, so that part is orphaned after one step and the file fails to restore. The engine never produces such a file, and the island has no pending seeds.
+  - Consider a per-body share of the 256-write budget. The pass pops in ascending volume index, so a long low drain takes the whole budget and higher work waits (`wb_river_13`'s rise to 6464 mm during the G2 drain).
+  - `Scheduled.Cadence` and `Dirty` (`internal/world/step.go`) have no production consumer yet: the runtime never consults them. Only tests pin them. Wire `Dirty`, or keep documenting them as not yet consulted.
 - **Wave 1A (world engine).** Drinking from a water body: the `drink` handler, using the `Observation` water list.
 - **The look gate (Jérôme).** The falls defaults (`FALL_DEFAULTS`: 16 cubes of 1/8 block per lip at the 375 mm head) against the opt-in `?falls=dense` preset, and `WET_SHADE` (0.75). The captures are in `assets/captures/block-world-5/README.md`.
 - **The plan that ships a second liquid.** Rename `water`, `WaterBody` and `WaterBodyId` to liquid-neutral names (plan 5, L2).

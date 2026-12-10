@@ -1778,8 +1778,9 @@ export interface BlockCellChange {
   to: BlockMaterialSlug;
   wet: boolean;
   /**
-   * The body whose water the cell holds after the change. Present exactly when the change
-   * makes the cell water.
+   * The body whose liquid the cell holds after the change: its owner after the step's merges
+   * (a same-tick split relabels after the write, and a viewer floods each fresh body from its
+   * anchor). Present exactly when the change makes the cell liquid.
    */
   body?: WaterBodyId;
 }

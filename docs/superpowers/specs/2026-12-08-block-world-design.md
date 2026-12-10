@@ -293,7 +293,7 @@ Blocks are never entities and never get entity IDs. 1A and 1C settle the exact s
   - Served gzip-compressed. JSON keeps the generated-validator pipeline. If measured too large, a binary encoding can come later.
 - **`GET /v1/worlds/{id}/blocks?chunks=x,y,z;…`** returns only the listed chunks, in the same shape and with the same `eventCursor` semantics.
 - **Snapshots and heartbeats** gain `blocks: { revision, fingerprint }`:
-  - `revision` is the seq of the last `blocks_changed` or `water_changed` event;
+  - `revision` is the seq of the last `blocks_changed` event (no `water_changed` exists, amended 2026-12-09);
   - `fingerprint` is the world fingerprint, defined as SHA-256 over the 5,120 chunk fingerprints in chunk order, then the water bodies in ID order.
 - **Chunk fingerprint:** SHA-256 over the chunk's 4,096 stored values (little-endian uint16), then its wet bits, truncated to 16 hex characters. Go maintains it on every change. Both sides compute it the same way, and the definition lives in the contract README with test vectors.
 
@@ -403,7 +403,7 @@ Blocks are never entities and never get entity IDs. 1A and 1C settle the exact s
 
 0. **Look pass (3D, separate change, needs its own OK):** calm ground, real contrast. Its colour rules carry over into the block looks.
 1. **Contracts (foundation), in place in v1:**
-   - the material table, `dig` and `build_block` (action definitions and the decision schema), `blocks_changed` and `water_changed`;
+   - the material table, `dig` and `build_block` (action definitions and the decision schema), and `blocks_changed`, which also carries the water bodies (there is no separate `water_changed`, amended 2026-12-09);
    - the download schema;
    - the snapshot and heartbeat `blocks` summary;
    - the `Observation` additions;
@@ -463,7 +463,7 @@ These settle questions a design review raised. They do not change what Jérôme 
 ## Left to the builders
 
 - Exact JSON field names, and whether the download uses `runs` or a binary encoding (foundation, within the shape above).
-- Material dig durations, reach, recipe quantities, inventory sizes, water flow rates, wetness decay (1A).
+- Material dig durations, reach, recipe quantities, inventory sizes, water flow rates (1A). Wetness is contact wetness, wet exactly while a wetting liquid touches the cell, with no decay (ADR 0012).
 - Storage layout for chunk diffs (1B). Endpoint caching and compression settings (1D).
 - Prompt wording and fallback rules for digging and building (1C).
 - Mesher internals, worker use, LOD thresholds, block look and brush details, particle look (3D).
