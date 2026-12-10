@@ -95,9 +95,11 @@ func TestApplyCellsMatchesOneByOne(t *testing.T) {
 		singleFlips += len(got) - 1
 		cells = append(cells, w.C)
 	}
-	// Each dirt written before its water is wetted by that water's write.
-	if singleFlips < 6 {
-		t.Fatalf("the single writes flip %d wet bits, want at least 6", singleFlips)
+	// Each of the 6 dirt cells written before its water is wetted by that
+	// water's write, a wet-only flip when written alone. No other wettable
+	// cell touches the new water.
+	if singleFlips != 6 {
+		t.Fatalf("the single writes flip %d wet bits, want 6", singleFlips)
 	}
 	if batch.volume.Fingerprint() != single.volume.Fingerprint() {
 		t.Fatal("the batch's volume differs from the single writes'")
@@ -141,15 +143,12 @@ func TestApplyCellsMatchesOneByOne(t *testing.T) {
 			t.Fatalf("dirt %v on new water is dry", c)
 		}
 	}
-	flips := changes[len(writes):]
-	for i, ch := range flips {
-		c := cellOf(ch.B)
-		if ch.From != ch.To || seen[c] || ch.Wet != batch.volume.Wet(c.X, c.Y, c.Z) || ch.Wet == v.Wet(c.X, c.Y, c.Z) ||
-			i > 0 && x.index(cellOf(flips[i-1].B)) >= x.index(c) {
-			t.Fatalf("wet-only change %d is %+v", i, ch)
-		}
+	// In the batch those 6 dirt cells are written cells, whose own changes
+	// carry their bits, so the batch has no wet-only change.
+	// TestApplyCellsWetFlipsAscend pins the order of wet-only changes.
+	if flips := changes[len(writes):]; len(flips) != 0 {
+		t.Fatalf("the batch lists wet-only changes %+v", flips)
 	}
-	t.Logf("64 writes: %d wet-only flips in the batch, %d one at a time; %d pages", len(flips), singleFlips, batch.indexUpdates)
 }
 
 // TestApplyCellsKeepsContactWetness: wb_test's water written into the dug
@@ -188,6 +187,61 @@ func TestApplyCellsKeepsContactWetness(t *testing.T) {
 		t.Fatalf("draining %v: %s, want %s", c, jsonOf(t, got), jsonOf(t, want))
 	}
 	requireIndexMatchesABuild(t, s, "the drain")
+}
+
+// TestApplyCellsWetFlipsAscend: wet-only changes follow the writes in
+// ascending volume index (W11), whatever order the writes and their faces
+// (−X, +X, −Y, +Y, −Z, +Z) meet them in. Two one-cell pools on stone:
+//   - wb_a at (4, 2, 4). Water written at (5, 2, 4) wets the dirt (6, 2, 4) on
+//     its +X face (index 2182) before the dirt (5, 1, 4) on its −Y face
+//     (1157).
+//   - wb_b at (10, 2, 10). Two water writes in descending index order,
+//     (10, 2, 11) then (10, 2, 9), wet the dirt (10, 2, 12) (2442) before the
+//     dirt (10, 2, 8) (2314).
+func TestApplyCellsWetFlipsAscend(t *testing.T) {
+	cells := map[Cell]uint16{
+		{4, 2, 4}: bt.Water, {6, 2, 4}: bt.Dirt, {5, 1, 4}: bt.Dirt,
+		{10, 2, 10}: bt.Water, {10, 2, 12}: bt.Dirt, {10, 2, 8}: bt.Dirt,
+	}
+	s := liquidWorld(t, cells, []contracts.WaterBody{
+		pool("wb_a", Cell{4, 2, 4}, nil, []int32{0, 0, 1}, 1400),
+		pool("wb_b", Cell{10, 2, 10}, nil, []int32{0, 0, 1}, 1400),
+	})
+	x := s.liquids.index
+	for _, c := range []Cell{{6, 2, 4}, {5, 1, 4}, {10, 2, 12}, {10, 2, 8}} {
+		if s.volume.Wet(c.X, c.Y, c.Z) {
+			t.Fatalf("the dirt %v starts wet", c)
+		}
+	}
+	if x.index(Cell{6, 2, 4}) != 2182 || x.index(Cell{5, 1, 4}) != 1157 || x.index(Cell{10, 2, 12}) != 2442 || x.index(Cell{10, 2, 8}) != 2314 {
+		t.Fatal("the dirt cells' volume indices moved")
+	}
+	a, b := contracts.WaterBodyID("wb_a"), contracts.WaterBodyID("wb_b")
+	wet := func(p contracts.BlockPos) contracts.BlockCellChange {
+		return contracts.BlockCellChange{B: p, From: "dirt", To: "dirt", Wet: true}
+	}
+	for _, tc := range []struct {
+		name   string
+		writes []cellWrite
+		want   []contracts.BlockCellChange
+	}{
+		{"faces", []cellWrite{{C: Cell{5, 2, 4}, M: bt.Water, Body: mustSlot(t, s, a)}}, []contracts.BlockCellChange{
+			{B: blockPos(5, 2, 4), From: "air", To: "water", Body: &a},
+			wet(blockPos(5, 1, 4)), wet(blockPos(6, 2, 4)),
+		}},
+		{"writes", []cellWrite{{C: Cell{10, 2, 11}, M: bt.Water, Body: mustSlot(t, s, b)}, {C: Cell{10, 2, 9}, M: bt.Water, Body: mustSlot(t, s, b)}}, []contracts.BlockCellChange{
+			{B: blockPos(10, 2, 11), From: "air", To: "water", Body: &b},
+			{B: blockPos(10, 2, 9), From: "air", To: "water", Body: &b},
+			wet(blockPos(10, 2, 8)), wet(blockPos(10, 2, 12)),
+		}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			if got := s.applyCells(tc.writes); !reflect.DeepEqual(got, tc.want) {
+				t.Fatalf("changes %s, want %s", jsonOf(t, got), jsonOf(t, tc.want))
+			}
+			requireIndexMatchesABuild(t, s, tc.name)
+		})
+	}
 }
 
 // TestBuildDirtOnThePoolIsWet fixes plan 4's dry dirt built on a pool: dirt
