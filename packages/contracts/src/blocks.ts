@@ -681,12 +681,15 @@ function* validating(w: BlockWorld, r: BlockRules, keep: DecodedChunk[] | undefi
     yield;
   }
   // An omitted chunk is air and dry: its marks never land on a wettable cell.
-  for (const ch of w.chunks) {
+  for (let j = 0; j < w.chunks.length; j++) {
+    const ch = w.chunks[j]!;
     const m = marks[ch.i];
     if (m === undefined && ch.wet === undefined) continue;
-    // Both decoded once already in chunkWalk, so neither can fail here.
-    const values = decodeRuns(ch.data, w.materials.length);
-    const wet = ch.wet === undefined ? null : decodeWet(ch.wet);
+    // verifyWorld kept every chunk chunkWalk decoded, in this order: read them. validateWorld alone
+    // keeps none and decodes this chunk again; chunkWalk decoded it once, so that cannot fail.
+    const kept = keep?.[j]?.chunk === ch ? keep[j] : undefined;
+    const values = kept?.values ?? decodeRuns(ch.data, w.materials.length);
+    const wet = kept !== undefined ? kept.wet : ch.wet === undefined ? null : decodeWet(ch.wet);
     for (let byte = 0; byte < WET_BYTES; byte++) {
       const wb = wet === null ? 0 : wet[byte]!;
       const mb = m === undefined ? 0 : m[byte]!;
@@ -760,9 +763,10 @@ export interface VerifiedWorld {
 }
 
 /**
- * validateWorld, then verifyFingerprints, decoding each chunk once and hashing it once: the same
- * checks, in the same order, with the same messages as the two calls in sequence. Returns the
- * decoded chunks and the water regions validation labelled.
+ * validateWorld, then verifyFingerprints, decoding each chunk once (contact wetness reads the
+ * decoded chunks) and hashing it once: the same checks, in the same order, with the same messages
+ * as the two calls in sequence. Returns the decoded chunks and the water regions validation
+ * labelled.
  */
 export function verifyWorld(w: BlockWorld, r: BlockRules): VerifiedWorld {
   return drain(verifyingWorld(w, r));
