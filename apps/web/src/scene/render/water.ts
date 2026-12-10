@@ -29,7 +29,7 @@ import { sceneUniforms } from "./materials.ts";
  * quad set at `levelMm / 1000` over the cells of its region that hold the level, merged per 32 m
  * render region and per body, in its liquid's look (LIQUID_LOOKS, by the anchor's material).
  * Nothing is inferred from terrain. Water has no waves, time, reflection or refraction, and
- * neither casts nor receives shadows. Falls are static sheets at the authored lip.
+ * neither casts nor receives shadows. Falls are cube particles (`falls.ts`).
  */
 
 /** Distance, in metres, the open sea reaches past the volume. */
@@ -46,19 +46,12 @@ class MeshBuilder {
   readonly normals: number[] = [];
   readonly indices: number[] = [];
 
-  /** A rectangle given by four corners in order around its edge, all sharing one normal. */
-  quad(c: readonly (readonly [number, number, number])[], n: readonly [number, number, number]): void {
-    const b = this.positions.length / 3;
-    for (const p of c) {
-      this.positions.push(p[0], p[1], p[2]);
-      this.normals.push(n[0], n[1], n[2]);
-    }
-    this.indices.push(b, b + 1, b + 2, b, b + 2, b + 3);
-  }
-
   /** A horizontal top face at y over the rectangle [x0,x1] x [z0,z1]. */
   top(x0: number, x1: number, y: number, z0: number, z1: number): void {
-    this.quad([[x0, y, z0], [x0, y, z1], [x1, y, z1], [x1, y, z0]], [0, 1, 0]);
+    const b = this.positions.length / 3;
+    this.positions.push(x0, y, z0, x0, y, z1, x1, y, z1, x1, y, z0);
+    this.normals.push(0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0);
+    this.indices.push(b, b + 1, b + 2, b, b + 2, b + 3);
   }
 
   get empty(): boolean {
@@ -189,46 +182,6 @@ function regionSurfaces(layout: Layout, rx: number, rz: number, out: (key: numbe
   }
 }
 
-const DIRECTIONS = [[1, 0], [-1, 0], [0, 1], [0, -1]] as const;
-
-/**
- * A static sheet for every authored fall, hung one voxel outside the lip cell's face that looks
- * toward the downstream body, from the lip's level down to that body's level, all into `builder`.
- */
-function fallSheets(layout: Layout, builder: MeshBuilder): void {
-  const { ground, bm } = layout;
-  const store = ground.store;
-  const v = store.volume;
-  const out = bm / 8;
-  for (const b of store.water) {
-    for (const fall of b.falls) {
-      const to = store.waterBody(fall.to);
-      if (!to || to.levelMm >= b.levelMm) continue;
-      let dir: readonly [number, number] | undefined;
-      // The face whose neighbour column holds the downstream body below the lip.
-      for (const d of DIRECTIONS) {
-        for (let y = fall.at.y; y >= 0 && !dir; y--) {
-          if (ground.waterAtCell({ x: fall.at.x + d[0], y, z: fall.at.z + d[1] })?.id === fall.to) dir = d;
-        }
-        if (dir) break;
-      }
-      dir ??= DIRECTIONS.find((d) => !ground.solidAt({ x: fall.at.x + d[0], y: fall.at.y, z: fall.at.z + d[1] })) ?? DIRECTIONS[0];
-      const top = b.levelMm / 1000;
-      const base = to.levelMm / 1000;
-      const x0 = v.origin.x + fall.at.x * bm;
-      const z0 = v.origin.z + fall.at.z * bm;
-      const n: [number, number, number] = [dir[0], 0, dir[1]];
-      if (dir[0] !== 0) {
-        const x = dir[0] > 0 ? x0 + bm + out : x0 - out;
-        builder.quad([[x, top, z0], [x, base, z0], [x, base, z0 + bm], [x, top, z0 + bm]], n);
-      } else {
-        const z = dir[1] > 0 ? z0 + bm + out : z0 - out;
-        builder.quad([[x0, top, z], [x0, base, z], [x0 + bm, base, z], [x0 + bm, top, z]], n);
-      }
-    }
-  }
-}
-
 /** The surfaces of region `key`, per body ID; bodies with no surface there are absent. */
 function regionBodies(layout: Layout, key: number): Map<string, WaterMeshData> {
   const builders = new Map<number, MeshBuilder>();
@@ -242,7 +195,7 @@ function regionBodies(layout: Layout, key: number): Map<string, WaterMeshData> {
 
 /**
  * The surfaces of every render region, every body's merged, keyed `rx + regionsX * rz`; regions
- * without water are absent. Falls are not included (`waterFalls`).
+ * without water are absent.
  */
 export function waterRegions(ground: Ground): Map<number, WaterMeshData> {
   const layout = layoutOf(ground);
@@ -253,13 +206,6 @@ export function waterRegions(ground: Ground): Map<number, WaterMeshData> {
     if (!b.empty) out.set(key, b.build());
   }
   return out;
-}
-
-/** Every fall's static sheet, as one mesh, or undefined without a fall to draw. */
-export function waterFalls(ground: Ground): WaterMeshData | undefined {
-  const b = new MeshBuilder();
-  fallSheets(layoutOf(ground), b);
-  return b.empty ? undefined : b.build();
 }
 
 /** The open sea past the volume's footprint at the sea body's level, or undefined without a sea. */
@@ -347,15 +293,15 @@ export interface WaterStats {
   regionsBuilt: number;
   /** Surface meshes the last apply moved in place: a level that changed within its layer. */
   moved: number;
-  /** Meshes now in the scene, falls and horizon included. */
+  /** Meshes now in the scene, the horizon included. */
   meshes: number;
 }
 
 export interface WaterRig {
-  /** The surface meshes, the falls and the horizon; add this to the scene. */
+  /** The surface meshes and the horizon; add this to the scene. */
   readonly group: Group;
   readonly sky: Mesh;
-  /** Water's material: every surface of a water body, the falls and the horizon use it. */
+  /** Water's material: every surface of a water body and the horizon use it. */
   readonly material: ShaderMaterial;
   readonly stats: WaterStats;
   /**
@@ -370,8 +316,7 @@ export interface WaterRig {
    * - a body whose level moved within its layer moves its meshes in place, by the level's change;
    * - any other changed body (a new layer, added or removed) rebuilds every region it was or is
    *   labelled in;
-   * - the falls are rebuilt when a cell or a surface changed, the horizon only when the sea's
-   *   level did.
+   * - the horizon is rebuilt only when the sea's level did.
    *
    * A rebuilt region swaps only the meshes whose geometry changed.
    */
@@ -430,7 +375,6 @@ export function createWater(): WaterRig {
   group.name = "water";
   /** Region key, then body ID. */
   const regions = new Map<number, Map<string, Surface>>();
-  let falls: { mesh: Mesh; data: WaterMeshData } | undefined;
   let horizon: Mesh | undefined;
   let applied: Ground | undefined;
   const stats: WaterStats = { regionsBuilt: 0, moved: 0, meshes: 0 };
@@ -458,13 +402,6 @@ export function createWater(): WaterRig {
     const data = waterHorizon(ground);
     horizon = data && sea && make(data, "water_horizon", materialFor(ground.store.materials[ground.store.materialAt(sea.anchor)]!));
     if (horizon) group.add(horizon);
-  };
-  const setFalls = (ground: Ground): void => {
-    const data = waterFalls(ground);
-    if (falls && data && sameData(falls.data, data)) return;
-    if (falls) drop(falls.mesh);
-    falls = data && { mesh: make(data, "water_falls", material), data };
-    if (falls) group.add(falls.mesh);
   };
   /** Rebuilds region `key`: a body's mesh whose geometry is unchanged is kept, with no offset. */
   const rebuild = (layout: Layout, key: number): void => {
@@ -533,26 +470,22 @@ export function createWater(): WaterRig {
         }
         for (let key = 0; key < count; key++) rebuild(layout, key);
         stats.regionsBuilt = count;
-        setFalls(ground);
         setHorizon(ground);
       } else {
         const prev = before.store;
         const next = ground.store;
         const touched = new Set<number>();
-        let surfaces = false;
         let sea = false;
         if (publication.changedCells !== undefined) {
           for (const p of publication.changedCells) if (prev.materialAt(p) !== next.materialAt(p)) touched.add(regionOfBlock(layout, p.x, p.z));
         } else for (const c of publication.changedChunks) touched.add(regionOfChunk(layout, c));
-        if (touched.size > 0) surfaces = true;
         const shift: { id: string; levelMm: number }[] = [];
         for (const id of publication.changedBodies) {
           const a = prev.waterBody(id), b = next.waterBody(id);
           if (a !== undefined && b !== undefined && sameSurface(a, b)) continue;
-          surfaces = true;
           if ((a?.kind === "sea" || b?.kind === "sea") && a?.levelMm !== b?.levelMm) sea = true;
           if (a !== undefined && b !== undefined) {
-            if (a.levelMm === b.levelMm) continue; // its falls only
+            if (a.levelMm === b.levelMm) continue; // its falls only, which falls.ts draws
             if (surfaceKey(ground, a.levelMm) === surfaceKey(ground, b.levelMm)) {
               shift.push({ id, levelMm: b.levelMm });
               continue;
@@ -572,7 +505,6 @@ export function createWater(): WaterRig {
           }
         }
         stats.regionsBuilt = touched.size;
-        if (surfaces) setFalls(ground);
         if (sea) setHorizon(ground);
       }
       applied = ground;
@@ -592,7 +524,6 @@ export function createWater(): WaterRig {
     dispose() {
       for (const bodies of regions.values()) for (const { mesh } of bodies.values()) mesh.geometry.dispose();
       regions.clear();
-      falls?.mesh.geometry.dispose();
       horizon?.geometry.dispose();
       for (const m of materials.values()) m.dispose();
       skyMat.dispose();

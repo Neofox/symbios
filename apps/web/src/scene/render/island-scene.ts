@@ -36,6 +36,7 @@ import { measure, timed } from "../timing.ts";
 import { Readiness } from "./readiness.ts";
 import { addConstructionColumns, buildScatter, type Scatter } from "./scatter.ts";
 import { createWater, type WaterRig } from "./water.ts";
+import { createFalls, type FallsRig } from "./falls.ts";
 import { createFireflies, type Fireflies } from "./fireflies.ts";
 import { lampStrength, lightStaticProps, setLampStrength } from "./lamplight.ts";
 import { GroundContacts } from "./contact-shadows.ts";
@@ -86,8 +87,8 @@ const QUALITY: Record<Quality, { dprMax: number; shadow: number }> = {
  * day, poses, growth, inventories and the ground all come from the runtime.
  *
  * Every derived resource follows the sync's publications: the terrain regions,
- * water, Ground queries (feet, contacts, drinking), props, scatter, fireflies and
- * the sun's shadow bounds. A baseline or a reload replaces them all, its cleared
+ * water and its falls, Ground queries (feet, contacts, drinking), props, scatter,
+ * fireflies and the sun's shadow bounds. A baseline or a reload replaces them all, its cleared
  * props built hidden; an edit refreshes what it touched, per changed chunk, and
  * hides the props it cleared. The old world stays drawn until its replacement is
  * built. A publication the scene cannot use sets `error` and keeps it not ready.
@@ -105,6 +106,8 @@ export class IslandScene {
   readonly ambient = new AmbientLight(0xffffff, 0);
   readonly static = new Group();
   water: WaterRig | undefined;
+  /** Cube particle falls, one emitter per verified fall (plan 5, V3). */
+  falls: FallsRig | undefined;
   /** Spatial queries of the verified block store: feet, contacts, water and drinking. */
   ground: Ground | undefined;
   fireflies: Fireflies | undefined;
@@ -225,6 +228,8 @@ export class IslandScene {
     this.static.add(this.#terrain.group);
     this.water = createWater();
     this.scene.add(this.water.sky, this.water.group);
+    this.falls = createFalls();
+    this.scene.add(this.falls.group);
     this.#contacts = new GroundContacts(this.lib);
     this.scene.add(this.#contacts.group);
     this.resize();
@@ -312,6 +317,7 @@ export class IslandScene {
     // The terrain still takes the new store, so the next publication follows it; nothing is remeshed.
     timed("terrain publish", () => this.#terrain!.publish(liquidOnly ? { ...pub, changedChunks: [], changedCells: [] } : pub));
     timed("water", () => this.water!.apply(ground, pub));
+    timed("falls", () => this.falls!.apply(ground, pub));
     // Only an edit is drawn per changed chunk: a reload the feed redraws whole arrives as a baseline.
     if (fresh) timed("contacts", () => this.#contacts!.setGround(ground, pub.store.props));
     else timed("contacts", () => this.#contacts!.update(ground, pub.store.props, pub.changedChunks));
@@ -472,6 +478,7 @@ export class IslandScene {
     }
     this.#contacts?.trackFeet(creatures);
     this.fireflies?.update(dt, l.night);
+    this.falls?.update(now, l);
     this.rig.update(dt);
     this.#applyLighting(l);
     // Aerial perspective: distant land and sea fade into the horizon colour.
@@ -590,6 +597,7 @@ export class IslandScene {
     this.fireflies?.dispose();
     this.#contacts?.dispose();
     this.water?.dispose();
+    this.falls?.dispose();
     this.renderer.dispose();
   }
 }

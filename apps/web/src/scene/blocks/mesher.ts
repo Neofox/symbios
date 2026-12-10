@@ -22,7 +22,9 @@ import type { BlockPublication } from "./sync.ts";
 //   except below its floor, so the volume's sides are closed and the floor's underside never drawn.
 // - Each chunk is meshed from its cells plus a one-cell halo from its 26 neighbours, so faces, AO
 //   and the grass lip are continuous across chunk and region boundaries.
-// - Coplanar faces merge greedily (voxel/mesher.ts rules) only where tone, lip and AO allow.
+// - Coplanar faces merge greedily (voxel/mesher.ts rules) only where tone, lip, AO and wetness allow.
+// - Every drawn face of a wet cell (ChunkView.wet, plan 5, V4) is WET_SHADE of its dry colour. The
+//   face key's bit 28 carries the bit, so wet and dry faces never merge; tones are unchanged.
 // - The near level bakes corner AO; the far level drops AO and coarsens top patches to 4 x 4 blocks.
 //   Both levels cover exactly the same block faces, so switching never changes the silhouette.
 // - Every normal is axis-aligned and every quad winds counter-clockwise seen from outside. Quads
@@ -43,13 +45,18 @@ const BOTTOM = 3;
 /** Storage chunks per region side: a region is 4 x 4 chunk columns, every layer (32 m of 0.5 m blocks). */
 export const REGION_CHUNKS = 4;
 
+/** Wet ground's shade: every drawn face of a wet cell is this times its dry colour (plan 5, V4). */
+export const WET_SHADE = 0.75;
+
 const N = CHUNK_SIZE;
 const P = N + 2; // padded edge
 const PS = [1, P * P, P] as const; // padded strides along x, y, z
+const CS = [1, N * N, N] as const; // chunk cell strides along x, y, z (cellIndex)
 const PBASE = 1 + P + P * P; // padded index of cell (0, 0, 0)
 const LIP_FROM = 1 - LIP_VOXELS / VOXELS_PER_BLOCK; // the lip's lower edge, in blocks above the block's bottom
 const MAX_TONES = 1024; // tone ids fit 10 bits of a face key
 const NO_AO = 0xff; // all four corners unoccluded
+const WET_KEY = 1 << 28; // a face key's wet bit: the face's cell is wet
 
 // ---------------------------------------------------------------------------------------------
 // Looks
@@ -163,7 +170,7 @@ export function sideTone(looks: BlockLooks, m: number, by: number): number {
 export interface BlockMesh {
   /** Vertex positions, world metres. */
   readonly positions: Float32Array;
-  /** Linear RGB per vertex: the quad's base tone times its baked AO. */
+  /** Linear RGB per vertex: the quad's base tone times its baked AO, and WET_SHADE for a wet cell. */
   readonly colors: Float32Array;
   /** Base tone id per quad (BlockLooks.tones), before AO and light. */
   readonly tones: Uint16Array;
@@ -316,6 +323,7 @@ export function meshChunk(store: BlockStore, index: number, looks: BlockLooks): 
   if (view.uniform !== undefined && solid[view.uniform] === 0) return { ...NOTHING, index };
   if (enclosed(store, looks, cx, cy, cz)) return { ...NOTHING, index };
   gather(store, looks, cx, cy, cz);
+  const wet = view.wet;
 
   const v = store.volume;
   const bm = v.blockMeters;
@@ -363,8 +371,11 @@ export function meshChunk(store: BlockStore, index: number, looks: BlockLooks): 
           const a2 = cornerAo(padSolid[q + su]!, padSolid[q + sv]!, padSolid[q + su + sv]!);
           const a3 = cornerAo(padSolid[q - su]!, padSolid[q + sv]!, padSolid[q - su + sv]!);
           const ao = a0 | (a1 << 2) | (a2 << 4) | (a3 << 6);
-          fineMask[m] = fineTone | (lip << 10) | (ao << 20);
-          coarseMask[m] = coarseTone | (lip << 10) | (NO_AO << 20);
+          // The face's own cell is in this chunk, so its wet bit is too.
+          const cell = i * CS[d]! + j * CS[u]! + k * CS[w]!;
+          const wetKey = wet !== null && ((wet[cell >> 3]! >> (cell & 7)) & 1) === 1 ? WET_KEY : 0;
+          fineMask[m] = fineTone | (lip << 10) | (ao << 20) | wetKey;
+          coarseMask[m] = coarseTone | (lip << 10) | (NO_AO << 20) | wetKey;
         }
       if (!any) continue;
       const emit = (level: Quads) => (j: number, k: number, du: number, dv: number, key: number) =>
@@ -376,9 +387,9 @@ export function meshChunk(store: BlockStore, index: number, looks: BlockLooks): 
   return { index, fine: fineQuads.take(), coarse: coarseQuads.take() };
 }
 
-const faceMerge = (key: number): number => aoMerge(key >>> 20);
+const faceMerge = (key: number): number => aoMerge((key >>> 20) & 0xff);
 
-/** Emits one merged face rectangle; a lipped face becomes its body and its lip band. */
+/** Emits one merged face rectangle, darker when wet; a lipped face becomes its body and its lip band. */
 function emitFace(
   level: Quads,
   f: number,
@@ -398,8 +409,9 @@ function emitFace(
 ): void {
   const tone = key & 1023;
   const lip = (key >>> 10) & 1023;
-  const ao = key >>> 20;
+  const ao = (key >>> 20) & 0xff;
   const a0 = ao & 3, a1 = (ao >> 2) & 3, a2 = (ao >> 4) & 3, a3 = (ao >> 6) & 3;
+  const wet = (key & WET_KEY) !== 0 ? WET_SHADE : 1;
   const plane = base[d]! + (i + (FACE_SIGN[f]! > 0 ? 1 : 0)) * bm;
   const u0 = base[u]! + j * bm, u1 = u0 + du * bm;
   const v0 = base[v]! + k * bm, v1 = v0 + dv * bm;
@@ -413,10 +425,10 @@ function emitFace(
   put(corner, 1, u1, v0);
   put(corner, 2, u1, v1);
   put(corner, 3, u0, v1);
-  shades[0] = AO[a0]!;
-  shades[1] = AO[a1]!;
-  shades[2] = AO[a2]!;
-  shades[3] = AO[a3]!;
+  shades[0] = AO[a0]! * wet;
+  shades[1] = AO[a1]! * wet;
+  shades[2] = AO[a2]! * wet;
+  shades[3] = AO[a3]! * wet;
   const flip = flipsDiagonal(a0, a1, a2, a3);
   if (lip === 0) {
     level.push(corner, shades, flip, tone, f, lin);

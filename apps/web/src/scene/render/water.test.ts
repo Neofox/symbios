@@ -5,11 +5,10 @@ import { body, changeBetween, editBetween, fixture, floor, type Fixture, type Se
 import type { BlockPublication } from "../blocks/sync.ts";
 import { lightingFor } from "./daylight.ts";
 import { LIQUID_LOOKS } from "./liquid-looks.ts";
-import { createWater, waterFalls, waterHorizon, waterRegions, type WaterMeshData } from "./water.ts";
+import { createWater, waterHorizon, waterRegions, type WaterMeshData } from "./water.ts";
 
 // Volume origin (-4, -2, -4) m, 0.5 m blocks: block (x, y, z) spans world x -4 + x/2, y -2 + y/2.
 // Layer 3 is [-0.5, 0] m and layer 4 is [0, 0.5] m.
-const wx = (bx: number): number => -4 + bx / 2;
 const wy = (by: number): number => -2 + by / 2;
 
 interface Quad {
@@ -162,44 +161,6 @@ describe("top faces over the exposed footprint", () => {
   });
 });
 
-describe("falls", () => {
-  // An upper pool at layer 5 (level 1 m) beside the lip cell (4,5,4), draining toward +x into a
-  // lower pool at layer 3 (level -0.3 m) at (5,3,4).
-  const f = fixture((set) => {
-    floor(set);
-    set(4, 4, 4, "stone");
-    set(4, 5, 4, "water");
-    set(5, 3, 4, "water");
-  }, [
-    body("low", { x: 5, y: 3, z: 4 }, -300),
-    body("up", { x: 4, y: 5, z: 4 }, 1000, "pool", [{ at: { x: 4, y: 5, z: 4 }, to: "low" }]),
-  ]);
-
-  it("draws one static sheet from the lip's level to the downstream level", () => {
-    expect([...waterRegions(f.ground).values()].flatMap(quads).filter((q) => q.normal[1] === 0)).toEqual([]);
-    const sheets = quads(waterFalls(f.ground)!).filter((q) => q.normal[1] === 0);
-    expect(sheets.length).toBeGreaterThan(0);
-    for (const q of sheets) {
-      expect(q.normal).toEqual([1, 0, 0]);
-      expect(q.y0).toBe(Math.fround(-0.3));
-      expect(q.y1).toBe(1);
-      expect(q.z0).toBe(wz(4));
-      expect(q.z1).toBe(wz(5));
-      // One voxel (an eighth of a block) outside the lip's face.
-      expect(q.x0).toBeCloseTo(wx(5) + 0.5 / 8, 9);
-    }
-  });
-
-  it("rejects a fall whose target is not a body, so the viewer resyncs instead of drawing it", () => {
-    expect(() =>
-      fixture((set) => {
-        floor(set);
-        set(4, 5, 4, "water");
-      }, [body("up", { x: 4, y: 5, z: 4 }, 1000, "pool", [{ at: { x: 4, y: 5, z: 4 }, to: "gone" }])]),
-    ).toThrow(/targets unknown body "gone"/);
-  });
-});
-const wz = wx;
 
 describe("the water look", () => {
   const rig = createWater();

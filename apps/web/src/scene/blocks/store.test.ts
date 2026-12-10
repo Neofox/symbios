@@ -19,6 +19,7 @@ import tinyJson from "../../../../../contracts/v1/fixtures/valid/BlockWorld/tiny
 import { blocksChangedOf } from "./events.ts";
 import { BlockMismatchError, BlockStore } from "./store.ts";
 import { Authority, breachThePond, buildAWall, digAHole, digBesideTheSpring, springSpreads, tinyRules as authorityRules } from "./test-authority.ts";
+import { body, fixture, floor } from "./test-fixture.ts";
 
 const TINY_FINGERPRINT = "2de5fa3c326c95aa";
 const islandRules = (): BlockRules => structuredClone(parse("WorldManifest", islandManifest).blocks);
@@ -170,6 +171,15 @@ describe("BlockStore.fromFull", () => {
     const r = tinyRules(w);
     r.materials[0]!.slug = "void";
     expect(() => BlockStore.fromFull(w, r)).toThrow(/material 0 must be air/);
+  });
+
+  it("rejects a fall whose target is not a body, so the viewer resyncs instead of drawing it", () => {
+    expect(() =>
+      fixture((set) => {
+        floor(set);
+        set(4, 5, 4, "water");
+      }, [body("up", { x: 4, y: 5, z: 4 }, 1000, "pool", [{ at: { x: 4, y: 5, z: 4 }, to: "gone" }])]),
+    ).toThrow(/targets unknown body "gone"/);
   });
 
   it("refuses a download that names a scenery id twice, and reads cleared props", () => {

@@ -4,15 +4,64 @@
  * refusal that never reloads.
  */
 
-/** A liquid's flat surface: sRGB colour, 0 to 255 per channel, and opacity in [0, 1]. */
+/**
+ * A liquid's falls (plan 5, V3): one emitter of cube particles per fall, rated by its head, the
+ * source body's level above the bottom of the `at` cell's layer. Cubes per lip and their outward
+ * speed scale linearly with the head from `referenceHeadMm`, each within its range. The values
+ * are defaults for the look gate.
+ */
+export interface FallLook {
+  /** Cube edge, metres. */
+  readonly cube: number;
+  /** sRGB, 0 to 255 per channel. */
+  readonly color: readonly [number, number, number];
+  /** The head's range, mm: a head outside it is clamped. */
+  readonly headMm: readonly [number, number];
+  /** The head, mm, at which a lip emits `perLip` cubes at `speed`. */
+  readonly referenceHeadMm: number;
+  /** Cubes per lip at the reference head, and their range. */
+  readonly perLip: number;
+  readonly perLipRange: readonly [number, number];
+  /** Speed outward from the lip face at the reference head, m/s, and its range. */
+  readonly speed: number;
+  readonly speedRange: readonly [number, number];
+  /** Downward acceleration, m/s². */
+  readonly gravity: number;
+}
+
+/** A liquid's flat surface (sRGB colour, 0 to 255 per channel, and opacity in [0, 1]) and its falls. */
 export interface LiquidLook {
   readonly color: readonly [number, number, number];
   readonly opacity: number;
+  readonly fall: FallLook;
 }
 
 /** Water is the voxel look's rgba(28, 191, 255, 192). */
+const WATER_COLOR = Object.freeze([28, 191, 255] as const);
+
+/** `c` mixed `t` of the way toward white. */
+const towardWhite = (c: readonly [number, number, number], t: number): readonly [number, number, number] =>
+  Object.freeze([c[0] + (255 - c[0]) * t, c[1] + (255 - c[1]) * t, c[2] + (255 - c[2]) * t] as const);
+
+/**
+ * Water's falls: 1/8-block cubes in water's colour mixed 40 % toward white; 16 cubes per lip at
+ * 0.5 m/s at the 375 mm spill head (a pool at rest), within 4 to 32 cubes and 0.2 to 1.0 m/s, for
+ * a head clamped to 125 to 2000 mm.
+ */
+export const FALL_DEFAULTS: FallLook = Object.freeze({
+  cube: 0.0625,
+  color: towardWhite(WATER_COLOR, 0.4),
+  headMm: Object.freeze([125, 2000] as const),
+  referenceHeadMm: 375,
+  perLip: 16,
+  perLipRange: Object.freeze([4, 32] as const),
+  speed: 0.5,
+  speedRange: Object.freeze([0.2, 1.0] as const),
+  gravity: 9.8,
+});
+
 export const LIQUID_LOOKS: Readonly<Record<string, LiquidLook>> = Object.freeze({
-  water: Object.freeze({ color: Object.freeze([28, 191, 255] as const), opacity: 192 / 255 }),
+  water: Object.freeze({ color: WATER_COLOR, opacity: 192 / 255, fall: FALL_DEFAULTS }),
 });
 
 /** The look of the liquid `slug`. Throws, naming the slug, when the table has none. */
