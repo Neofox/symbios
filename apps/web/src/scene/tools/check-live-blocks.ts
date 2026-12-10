@@ -16,6 +16,12 @@
 // Viewer A, at the `breach` bookmark, saves breach-drained.png when a flow event first shows wb_lake
 // at 5500 mm or less, and breach-rest.png at rest; the emitter counts before the lake's dig, when
 // the lake's exported falls have all closed, and at rest are reported. No restart follows.
+// At each of those moments, and when a flow event first shows wb_lake above 5500 mm again after the
+// drain (its refill into y27, where it has barely spread), every viewer's drawn liquid is checked too
+// (final review, web Minor 2):
+// its Ground's labels must equal a fresh Ground.fromStore of its store, and its water rig must draw,
+// per body, exactly the surface its store's cells and labels imply (`impliedSurfaces`); at rest that
+// implied surface must also equal the one computed here from /blocks.
 //
 //   pnpm --dir apps/web exec node src/scene/tools/check-live-blocks.ts
 //     [--runtime <binary>]   use a built runtime instead of `go build ./cmd/runtime`
@@ -38,6 +44,8 @@ import { parse } from "@symbios/contracts";
 import { chromium, type Browser, type Page } from "playwright-core";
 import { createServer, type ViteDevServer } from "vite";
 import { ObserverClient } from "../../observer.ts";
+import { Ground } from "../blocks/ground.ts";
+import { BlockStore } from "../blocks/store.ts";
 
 const args = process.argv.slice(2);
 const opt = (name: string, def: string) => {
@@ -300,6 +308,186 @@ function fallsState(page: Page) {
   });
 }
 
+/** Per body: how many columns its surface covers, and an order-free hash of each column and height. */
+type SurfaceDigest = Record<string, { columns: number; hash: number }>;
+
+/**
+ * The water surface a Ground's cells and labels imply, per body: the top cell of each of its
+ * columns (the cell above is not the body's) at min(level, the cell's top) in mm, unless a solid
+ * directly above covers a surface at the cell's top. Self-contained: the page runs it from its
+ * source, so both sides compute one rule. `x,z` keys map to millimetres.
+ */
+function impliedSurfaces(g: Ground): Map<string, Map<string, number>> {
+  const store = g.store;
+  const grid = store.chunkGrid;
+  const v = store.volume;
+  const baseMm = Math.round(v.origin.y * 1000), blockMm = Math.round(v.blockMeters * 1000);
+  const out = new Map<string, Map<string, number>>();
+  for (let c = 0; c < store.chunkCount; c++) {
+    const labels = g.waterLabels(c);
+    if (labels === undefined) continue;
+    const cx = (c % grid.x) * 16, cz = (Math.floor(c / grid.x) % grid.z) * 16, cy = Math.floor(c / (grid.x * grid.z)) * 16;
+    for (let i = 0; i < 4096; i++) {
+      const ord = labels[i]!;
+      if (ord === 0) continue;
+      const body = g.labelBody(ord);
+      if (body === undefined) continue;
+      const x = cx + (i & 15), z = cz + ((i >> 4) & 15), y = cy + (i >> 8);
+      if (g.waterAtCell({ x, y: y + 1, z })?.id === body.id) continue;
+      const top = baseMm + (y + 1) * blockMm;
+      const h = Math.min(body.levelMm, top);
+      if (h >= top && g.solidAt({ x, y: y + 1, z })) continue;
+      let m = out.get(body.id);
+      if (m === undefined) out.set(body.id, (m = new Map()));
+      m.set(`${x},${z}`, h);
+    }
+  }
+  return out;
+}
+
+/** The digest of surfaces per body, `x,z` keys to millimetres (see SurfaceDigest). */
+function digestOf(surfaces: Map<string, Map<string, number>>): SurfaceDigest {
+  const out: SurfaceDigest = {};
+  for (const [id, cols] of [...surfaces].sort((a, b) => (a[0] < b[0] ? -1 : 1))) {
+    let hash = 0;
+    for (const [k, h] of cols) {
+      const [x, z] = k.split(",").map(Number) as [number, number];
+      hash = (hash + ((Math.imul(x, 73856093) ^ Math.imul(z, 19349663) ^ Math.imul(h, 83492791)) >>> 0)) >>> 0;
+    }
+    out[id] = { columns: cols.size, hash };
+  }
+  return out;
+}
+
+/** What a viewer draws against its store: label and surface mismatches, and its implied digest. */
+interface DrawState {
+  eventCursor: number;
+  labelledCells: number;
+  labelMismatches: number;
+  labelExamples: string[];
+  drawnColumns: number;
+  impliedColumns: number;
+  missing: number;
+  extra: number;
+  wrongHeight: number;
+  surfaceExamples: string[];
+  implied: SurfaceDigest;
+}
+
+/**
+ * A viewer's drawn liquid, once the scene draws the sync's store: its Ground's labels against
+ * Ground.fromStore of the same store (a fresh flood, or the download's verified labels), and its
+ * water rig's surfaces, read from the meshes, against `impliedSurfaces` of that fresh Ground.
+ */
+async function drawState(page: Page): Promise<DrawState> {
+  await page.waitForFunction(() => window.symbios!.scene.ground?.store === window.symbios!.sync.store, undefined, { timeout: 30_000, polling: 50 });
+  return page.evaluate(
+    ({ implied: impliedSrc, digest: digestSrc }) => {
+      type G = NonNullable<NonNullable<Window["symbios"]>["scene"]["ground"]>;
+      const impliedOf = (0, eval)(`(${impliedSrc})`) as (g: G) => Map<string, Map<string, number>>;
+      const digestFn = (0, eval)(`(${digestSrc})`) as (m: Map<string, Map<string, number>>) => Record<string, { columns: number; hash: number }>;
+      const s = window.symbios!;
+      const g = s.scene.ground!;
+      const store = g.store;
+      const fresh = g.update({ kind: "baseline", store, previous: undefined, changedChunks: [], changedBodies: [], changedCells: undefined, cellBodies: undefined, changedScenery: [] });
+      let labelledCells = 0, labelMismatches = 0;
+      const labelExamples: string[] = [];
+      for (let c = 0; c < store.chunkCount; c++) {
+        const a = g.waterLabels(c), b = fresh.waterLabels(c);
+        if (a === undefined && b === undefined) continue;
+        for (let i = 0; i < 4096; i++) {
+          const ia = a?.[i] ? g.labelBody(a[i]!)?.id : undefined, ib = b?.[i] ? fresh.labelBody(b[i]!)?.id : undefined;
+          if (ib !== undefined) labelledCells++;
+          if (ia === ib) continue;
+          labelMismatches++;
+          if (labelExamples.length < 5) labelExamples.push(`chunk ${c} cell ${i}: drawn ${ia}, fresh ${ib}`);
+        }
+      }
+      const implied = impliedOf(fresh);
+      const v = store.volume;
+      const drawn = new Map<string, Map<string, number>>();
+      for (const o of s.scene.water!.group.children) {
+        const m = /^water_region_\d+_(.+?)(_capped)?$/.exec(o.name);
+        if (m === null) continue;
+        const mesh = o as unknown as { geometry: { getAttribute(n: string): { array: ArrayLike<number> } }; position: { y: number } };
+        const p = mesh.geometry.getAttribute("position").array;
+        let cols = drawn.get(m[1]!);
+        if (cols === undefined) drawn.set(m[1]!, (cols = new Map()));
+        // MeshBuilder.top: four corners per quad, (x0, z0), (x0, z1), (x1, z1), (x1, z0).
+        for (let q = 0; q < p.length; q += 12) {
+          const h = Math.round((p[q + 1]! + mesh.position.y) * 1000);
+          const bx0 = Math.round((p[q]! - v.origin.x) / v.blockMeters), bx1 = Math.round((p[q + 6]! - v.origin.x) / v.blockMeters);
+          const bz0 = Math.round((p[q + 2]! - v.origin.z) / v.blockMeters), bz1 = Math.round((p[q + 8]! - v.origin.z) / v.blockMeters);
+          for (let x = bx0; x < bx1; x++) for (let z = bz0; z < bz1; z++) cols.set(`${x},${z}`, h);
+        }
+      }
+      let missing = 0, extra = 0, wrongHeight = 0, drawnColumns = 0, impliedColumns = 0;
+      const surfaceExamples: string[] = [];
+      const note = (t: string) => {
+        if (surfaceExamples.length < 8) surfaceExamples.push(t);
+      };
+      for (const [id, want] of implied) {
+        impliedColumns += want.size;
+        const got = drawn.get(id) ?? new Map<string, number>();
+        for (const [k, h] of want) {
+          const d = got.get(k);
+          if (d === undefined) {
+            missing++;
+            note(`${id} ${k}: not drawn, implied at ${h} mm`);
+          } else if (Math.abs(d - h) > 1) {
+            wrongHeight++;
+            note(`${id} ${k}: drawn at ${d} mm, implied at ${h} mm`);
+          }
+        }
+      }
+      for (const [id, got] of drawn) {
+        drawnColumns += got.size;
+        const want = implied.get(id);
+        for (const k of got.keys()) {
+          if (want?.has(k)) continue;
+          extra++;
+          note(`${id} ${k}: drawn, not implied`);
+        }
+      }
+      return {
+        eventCursor: s.sync.status.eventCursor ?? 0,
+        labelledCells, labelMismatches, labelExamples, drawnColumns, impliedColumns, missing, extra, wrongHeight, surfaceExamples,
+        implied: digestFn(implied),
+      };
+    },
+    { implied: impliedSurfaces.toString(), digest: digestOf.toString() },
+  );
+}
+
+/** Fails on any label or surface mismatch in `d`. */
+function compareDrawn(label: string, d: DrawState): void {
+  if (d.labelMismatches > 0) fail(`${label}: ${d.labelMismatches} of ${d.labelledCells} water labels differ from Ground.fromStore: ${d.labelExamples.join("; ")}`);
+  if (d.missing + d.extra + d.wrongHeight > 0) {
+    fail(`${label}: the water rig draws ${d.drawnColumns} columns, the store implies ${d.impliedColumns}: ${d.missing} missing, ${d.extra} extra, ${d.wrongHeight} at the wrong height: ${d.surfaceExamples.join("; ")}`);
+  }
+}
+
+/** The surface /blocks implies, by the same rule, labelled here from a full download. */
+async function surfacesInBlocks(port: number): Promise<SurfaceDigest> {
+  const world = parse("BlockWorld", await (await fetch(`http://127.0.0.1:${port}/v1/worlds/${WORLD}/blocks`)).json());
+  const rules = parse("WorldManifest", JSON.parse(readFileSync(join(repo, "worlds/island/manifest.json"), "utf8"))).blocks;
+  return digestOf(impliedSurfaces(Ground.fromStore(BlockStore.fromFull(world, rules), rules)));
+}
+
+/** The drawn state of every viewer at a sample moment, checked and kept for the report. */
+async function sampleDrawn(moment: string, viewers: readonly { label: string; page: Page }[], at: number): Promise<Record<string, Omit<DrawState, "implied">>> {
+  const out: Record<string, Omit<DrawState, "implied">> = {};
+  for (const v of viewers) {
+    await reached(v.page, at);
+    const full = await drawState(v.page);
+    compareDrawn(`${v.label} (${moment}, read at event ${full.eventCursor})`, full);
+    const { implied: _implied, ...d } = full;
+    out[v.label] = d;
+    console.log(`${v.label} (${moment}): read at event ${d.eventCursor}; ${d.labelMismatches} of ${d.labelledCells} labels differ; draws ${d.drawnColumns} columns, implies ${d.impliedColumns} (${d.missing} missing, ${d.extra} extra, ${d.wrongHeight} wrong height)`);
+  }
+  return out;
+}
+
 /** Waits until the viewer's sync has applied event `seq`. */
 function reached(page: Page, seq: number): Promise<unknown> {
   return page.waitForFunction((seq) => (window.symbios!.sync.status.eventCursor ?? 0) >= seq, seq, { timeout: 30_000, polling: 50 });
@@ -385,12 +573,15 @@ try {
     let lowest = Infinity;
     const [a] = viewers;
     const emitters: Record<string, unknown> = {};
+    const drawn: Record<string, unknown> = {};
     // Before the lake's dig: the export's falls (the pond's breach opens none).
     emitters.start = await fallsState(a!.page);
     let drained: { seq: number; levelMm: number } | undefined;
     let closed: { seq: number; falls: string[] } | undefined;
+    let refilled: { seq: number; levelMm: number } | undefined;
     let drainedDone = false;
     let closedDone = false;
+    let refilledDone = false;
     const started = Date.now();
     await until("the island to come to rest", REST_MILLIS, async () => {
       for (const e of await observer.backfill(WORLD, lastSeq)) {
@@ -407,6 +598,7 @@ try {
               const falls = lake.falls.map((f) => `${f.at.x},${f.at.y},${f.at.z},${f.to}`);
               if (drained === undefined && lake.levelMm <= DRAINED_MM) drained = { seq: e.seq, levelMm: lake.levelMm };
               if (closed === undefined && drained !== undefined && !exportedLakeFalls.some((k) => falls.includes(k))) closed = { seq: e.seq, falls };
+              if (refilled === undefined && drained !== undefined && lake.levelMm > DRAINED_MM) refilled = { seq: e.seq, levelMm: lake.levelMm };
             }
           }
         }
@@ -418,14 +610,22 @@ try {
         drainedDone = true;
         await reached(a!.page, drained.seq);
         await a!.page.screenshot({ path: join(out, "breach-drained.png"), type: "png" });
-        emitters.drained = { ...drained, ...(await fallsState(a!.page)) };
-        console.log(`breach-drained.png: wb_lake at ${drained.levelMm} mm (event ${drained.seq}); viewer A ${JSON.stringify(emitters.drained)}`);
+        const state = await fallsState(a!.page);
+        emitters.drained = { ...drained, ...state };
+        console.log(`breach-drained.png: wb_lake at ${drained.levelMm} mm from event ${drained.seq}, read at event ${state.eventCursor}; viewer A ${JSON.stringify(emitters.drained)}`);
+        drawn.drained = await sampleDrawn("drained", viewers, drained.seq);
       }
       if (closed !== undefined && !closedDone) {
         closedDone = true;
         await reached(a!.page, closed.seq);
-        emitters.exportedLakeFallsClosed = { ...closed, ...(await fallsState(a!.page)) };
-        console.log(`the lake's ${exportedLakeFalls.length} exported y27 falls are closed (event ${closed.seq}); viewer A ${JSON.stringify(emitters.exportedLakeFallsClosed)}`);
+        const state = await fallsState(a!.page);
+        emitters.exportedLakeFallsClosed = { ...closed, ...state };
+        console.log(`the lake's ${exportedLakeFalls.length} exported y27 falls are closed from event ${closed.seq}, read at event ${state.eventCursor}; viewer A ${JSON.stringify(emitters.exportedLakeFallsClosed)}`);
+        drawn.closed = await sampleDrawn("the exported falls closed", viewers, closed.seq);
+      }
+      if (refilled !== undefined && !refilledDone) {
+        refilledDone = true;
+        drawn.refilled = { ...refilled, viewers: await sampleDrawn(`refilled to ${refilled.levelMm} mm`, viewers, refilled.seq) };
       }
       if (stopped !== undefined) return true;
       // Quiet counts from the later of the last flow event and the script's end: the walk between
@@ -435,6 +635,7 @@ try {
     }).catch((e: unknown) => fail(`rest: ${String(e)} (${completed.size} of ${script.length} completed, ${flows} flow events)`));
     if (stopped !== undefined) fail(`script stopped: ${stopped}`);
     if (drained === undefined) fail(`no flow event showed wb_lake at ${DRAINED_MM} mm or less (lowest ${lowest})`);
+    if (refilled === undefined) fail(`no flow event showed wb_lake above ${DRAINED_MM} mm after the drain`);
     report.script = { file: SCRIPT, commands: script.length, completed: completed.size, events: lastSeq, flows, blocksChanged: edits.length, firstEdits: edits.slice(0, 8), lastEdit: edits.at(-1), lakeLowestMm: lowest, waitedMillis: Date.now() - started };
     console.log(`script: ${completed.size} of ${script.length} commands completed; ${edits.length} blocks_changed (${flows} flow), last event ${lastSeq}; lake lowest ${lowest} mm; at rest after ${Date.now() - started} ms`);
     for (const v of viewers) await reached(v.page, lastSeq).catch(() => fail(`${v.label}: its sync did not reach event ${lastSeq}`));
@@ -444,9 +645,18 @@ try {
     report.restSnapshot = { ...rest, falls: restFalls };
     console.log(`at rest: blocks ${JSON.stringify(rest.blocks)}, event cursor ${rest.eventCursor}, ${restFalls.length} falls in /blocks`);
     const atRest: Record<string, unknown> = {};
+    const restSurfaces = await surfacesInBlocks(runtimePort);
+    const restDrawn: Record<string, unknown> = {};
     for (const v of viewers) {
       const state = await viewerState(v.page, contracts);
       compare(`${v.label} (at rest)`, state, rest);
+      const d = await drawState(v.page);
+      compareDrawn(`${v.label} (at rest)`, d);
+      const differ = [...new Set([...Object.keys(d.implied), ...Object.keys(restSurfaces)])].filter((id) => JSON.stringify(d.implied[id]) !== JSON.stringify(restSurfaces[id]));
+      if (differ.length > 0) fail(`${v.label} (at rest): the surface its store implies differs from the one /blocks implies for ${differ.join(", ")}`);
+      const { implied: _implied, ...kept } = d;
+      restDrawn[v.label] = kept;
+      console.log(`${v.label} (at rest): ${d.labelMismatches} of ${d.labelledCells} labels differ; draws ${d.drawnColumns} columns, implies ${d.impliedColumns} (${d.missing} missing, ${d.extra} extra, ${d.wrongHeight} wrong height); /blocks implies the same surface for ${Object.keys(restSurfaces).length - differ.length} of ${Object.keys(restSurfaces).length} bodies`);
       const falls = await fallsState(v.page);
       const missing = restFalls.filter((k) => !falls.keys.includes(k));
       const extra = falls.keys.filter((k) => !restFalls.includes(k));
@@ -469,6 +679,7 @@ try {
     if (JSON.stringify(restAgain) !== JSON.stringify(rest)) fail(`the runtime moved while the viewers were read: ${JSON.stringify(restAgain)}`);
     report.emitters = emitters;
     report.atRest = atRest;
+    report.drawn = { ...drawn, rest: restDrawn, restSurfacesInBlocks: Object.keys(restSurfaces).length };
   }
 
   if (!untilRest) {

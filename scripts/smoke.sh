@@ -53,9 +53,14 @@ export SMOKE_ADMIN_TOKEN="$ADMIN_TOKEN" SMOKE_MIND_TOKEN="$MIND_TOKEN"
 go run ./tools/smokecheck
 
 # Plan 5: a second runtime breaches the pond and the lake (scripts/examples/breach.json).
+# It runs without SYMBIOS_DATABASE_URL, on in-memory stores, in both modes: with
+# the variable set, the first runtime, still running, holds the world's writer
+# lock (store.AcquireWriter), so a second Postgres-backed runtime would exit;
+# and the breach must start from the installed island, not from a world the
+# first runtime dug and built, once worlds persist (Wave 1B).
 BREACH_PORT="${SMOKE_BREACH_PORT:-18081}"
-echo "smoke: starting the breach runtime on :$BREACH_PORT"
-SYMBIOS_ADDR="127.0.0.1:$BREACH_PORT" SYMBIOS_ADMIN_TOKEN="$ADMIN_TOKEN" SYMBIOS_TIME_SCALE=10 \
+echo "smoke: starting the breach runtime on :$BREACH_PORT (in-memory stores)"
+env -u SYMBIOS_DATABASE_URL SYMBIOS_ADDR="127.0.0.1:$BREACH_PORT" SYMBIOS_ADMIN_TOKEN="$ADMIN_TOKEN" SYMBIOS_TIME_SCALE=10 \
   SYMBIOS_COMMAND_FILE=scripts/examples/breach.json \
   SYMBIOS_WORLD_DIR=worlds/island "$WORK/runtime" 2>"$WORK/breach.log" &
 PIDS+=($!)
