@@ -82,9 +82,9 @@ type checkpoint struct {
 }
 
 // Format 7 adds the liquids (plan 5, W15, I30): per liquid, ascending by
-// material ID, its dirty cells, waiting cells, scans, each body's lips (M8)
-// and its ledger; beside them the liquid inputs (R1) and the next wb_f
-// number. Format 6, from which it keeps one action cursor per pending
+// material ID, its dirty cells, waiting cells, scans, each body's lips (M8),
+// its open split searches (W6) and its ledger; beside them the liquid inputs
+// (R1) and the next wb_f number, past every wb_f body held. Format 6, from which it keeps one action cursor per pending
 // command and the optional scenery overlay, is refused: no migration.
 const checkpointVersion = 7
 

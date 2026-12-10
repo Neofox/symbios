@@ -61,7 +61,8 @@ func (s *State) relevel(b bodySlot) {
 // a finite body merged into the sea counts in seaIn, into the spring against
 // springOut (I12). The survivor's level follows LevelOf over the union; the
 // absorbed cells and lips go back to the dirty set, so cells above the new
-// level drain and the new lowest lip sets the spill level.
+// level drain and the new lowest lip sets the spill level. keep takes both
+// bodies' pending seeds, and gone's anchor when gone has seeds (W6).
 func (s *State) mergeBodies(a, b bodySlot) bodySlot {
 	x := s.liquids.index
 	if x.liquidOf(a) != x.liquidOf(b) || a == b {
@@ -72,6 +73,7 @@ func (s *State) mergeBodies(a, b bodySlot) bodySlot {
 		keep, gone = b, a
 	}
 	run := s.runOf(x.liquidOf(keep))
+	seeds := mergeSeeds(x, keep, gone)
 	cells, reads := x.cellsOf(gone)
 	for _, i := range cells {
 		x.setSlot(x.cellAt(i), keep)
@@ -88,8 +90,12 @@ func (s *State) mergeBodies(a, b bodySlot) bodySlot {
 	}
 	x.setLips(gone, nil)
 	keepID, goneID := x.idOf(keep), x.idOf(gone)
+	x.setPending(gone, nil)
 	x.removeBody(gone)
 	s.liquids.forget(goneID)
+	// keep's cells changed: its search, if any, restarts from the seeds of
+	// both (M15).
+	s.setSeeds(keep, settled(seeds))
 	if p := s.liquids.pass; p != nil && p.spec.Material == x.liquidOf(keep) {
 		p.t.slotReads += reads
 		p.t.merged[goneID] = keepID
@@ -126,11 +132,13 @@ func formedID(id contracts.WaterBodyID) bool {
 	return len(id) > 4 && id[:4] == "wb_f"
 }
 
-// cutLiquid takes cell c, just written to air, out of body b (W7, I9): a
-// body whose last cell drained is removed; otherwise its anchor moves off c
-// to the smallest-index face-neighbour of b, and a finite body's level
-// follows its cells. Falls at c drop at the commit, which lists only b's
-// cells as at. Task 7 adds the local split test.
+// cutLiquid takes cell c, just written to air or built over, out of body b
+// (W6, W7, I9): a body whose last cell left is removed. Otherwise the local
+// test gives b its seeds (cutSeeds) and restarts its search; its anchor moves
+// off c to the smallest-index face-neighbour of c in b or, when c had none,
+// to its smallest seed, even a lone one: every other part of a body holds a
+// seed. A finite
+// body's level follows its cells. The caller checks cutFits first.
 func (s *State) cutLiquid(c Cell, b bodySlot) {
 	x := s.liquids.index
 	if x.empty(b) {
@@ -139,32 +147,24 @@ func (s *State) cutLiquid(c Cell, b bodySlot) {
 		}
 		id := x.idOf(b)
 		x.setLips(b, nil)
+		x.setPending(b, nil)
 		x.removeBody(b)
 		s.liquids.forget(id)
 		return
 	}
+	seeds := cutSeeds(s, c, b)
 	if x.anchorOf(b) == c {
-		x.setAnchor(b, x.nextAnchor(c, b))
-	}
-	s.relevel(b)
-}
-
-// nextAnchor is body b's anchor once cell c leaves it (W7): the smallest-index
-// face-neighbour of c in b, or, when none is, b's smallest-index cell.
-func (x *liquidIndex) nextAnchor(c Cell, b bodySlot) Cell {
-	best := int32(-1)
-	for _, f := range faces {
-		if n := (Cell{c.X + f.X, c.Y + f.Y, c.Z + f.Z}); x.slotAt(n) == b {
-			if i := x.index(n); best < 0 || i < best {
-				best = i
+		n, ok := x.smallestNeighbour(c, b)
+		if !ok {
+			if len(seeds) == 0 {
+				panic(fmt.Sprintf("world: body %s lost its anchor's part and holds no seed", x.idOf(b)))
 			}
+			n = x.cellAt(seeds[0])
 		}
+		x.setAnchor(b, n)
 	}
-	if best < 0 {
-		cells, _ := x.cellsOf(b)
-		best = slices.Min(cells)
-	}
-	return x.cellAt(best)
+	s.setSeeds(b, settled(seeds))
+	s.relevel(b)
 }
 
 // runOf is the saved work of the liquid whose material is m.
@@ -177,9 +177,10 @@ func (s *State) runOf(m uint16) *liquidRun {
 	panic(fmt.Sprintf("world: no liquid of material %d", m))
 }
 
-// forget drops every scan naming body id, which is gone.
+// forget drops every scan and the search naming body id, which is gone.
 func (l *liquidState) forget(id contracts.WaterBodyID) {
 	for k := range l.runs {
 		l.runs[k].scans = slices.DeleteFunc(l.runs[k].scans, func(sc liquidScan) bool { return sc.Body == id })
+		l.runs[k].dropSplit(id)
 	}
 }

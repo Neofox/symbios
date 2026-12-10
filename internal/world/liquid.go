@@ -24,7 +24,8 @@ import (
 //	3 dirty cells: the scans and the creature and cap waiters join the dirty
 //	  set, which the dirty-cell rule pops under the tick's write and chunk
 //	  budgets (liquidpass.go);
-//	4 split: Task 7;
+//	4 split: the searches of the liquid's bodies with seeds resolve, under
+//	  the tick's visit budget (liquidsplit.go);
 //
 // and then, once for the tick, 5 emit: one blocks_changed, cause flow, when a
 // cell or a body changed. The body list is written only when a body differs
@@ -40,7 +41,7 @@ type LiquidSystem struct {
 }
 
 // liquidCost is what one step did.
-type liquidCost struct{ CellReads, Writes, Chunks int }
+type liquidCost struct{ CellReads, Writes, Chunks, Visits int }
 
 // liquidLimits are the per-tick budgets the liquids due on a tick share
 // (W9, I31). A zero field takes W9's value.
@@ -82,7 +83,8 @@ func (LiquidSystem) Cadence(s *State) int {
 
 // Dirty lists, ascending, the chunks the next step reads first: those of
 // every liquid's dirty cells, of the waiters it rechecks on every step
-// (creature and cap), and of the body cells its scans add.
+// (creature and cap), of the body cells its scans add, and of the cell each
+// open split group visits next.
 func (LiquidSystem) Dirty(s *State) []int {
 	x := s.liquids.index
 	var chunks []int
@@ -93,6 +95,13 @@ func (LiquidSystem) Dirty(s *State) []int {
 		for _, w := range run.waiting {
 			if w.Reason != reasonDepth {
 				chunks = append(chunks, x.chunkOf(x.cellAt(int32(w.Cell))))
+			}
+		}
+		for _, sp := range run.splits {
+			for _, g := range sp.Groups {
+				if len(g.Queue) > 0 {
+					chunks = append(chunks, x.chunkOf(x.cellAt(int32(g.Queue[0]))))
+				}
 			}
 		}
 		for _, sc := range run.scans {
@@ -139,7 +148,7 @@ func (l LiquidSystem) step(s *State, out *StepOutput) liquidCost {
 		t.spill(spec, run)
 		t.relevel(spec, run)
 		t.dirtyPass(spec, run)
-		// Phase 4, the split searches, comes with Task 7 under l.limits.
+		t.splitPass(spec, run)
 	}
 	t.changes = t.batch.finish()
 	t.rename()
@@ -158,15 +167,19 @@ func (l LiquidSystem) step(s *State, out *StepOutput) liquidCost {
 
 // liquidTick is one tick's work across the liquids due on it.
 type liquidTick struct {
-	s       *State
-	limits  liquidLimits
-	before  []contracts.WaterBody                           // the body list as the tick began, ascending by ID
-	liters  []int64                                         // by slot − 1: a finite body's litres in phases 0–2 of the liquid stepping
-	batch   *cellBatch                                      // the tick's cell writes, finished once (W11)
-	writes  int                                             // the writes admitted (W9)
-	touched []int                                           // ascending: the chunks the admitted writes can touch (W9)
-	merged  map[contracts.WaterBodyID]contracts.WaterBodyID // absorbed → survivor, this tick (W5)
-	changes []contracts.BlockCellChange
+	s      *State
+	limits liquidLimits
+	before []contracts.WaterBody // the body list as the tick began, ascending by ID
+	liters []int64               // by slot − 1: a finite body's litres in phases 0–2 of the liquid stepping
+	batch  *cellBatch            // the tick's cell writes, finished once (W11)
+	writes int                   // the writes admitted (W9)
+	visits int                   // the split visits spent (W9)
+	// released is what each fixed-level body sent through its falls in
+	// phase 1, which its pours in phase 3 may not send again (a lookup only).
+	released map[contracts.WaterBodyID]int64
+	touched  []int                                           // ascending: the chunks the admitted writes can touch (W9)
+	merged   map[contracts.WaterBodyID]contracts.WaterBodyID // absorbed → survivor, this tick (W5)
+	changes  []contracts.BlockCellChange
 	// reads, when the step is counted, collects the cells its dirty passes
 	// read, and slotReads the liquid index slots their scans and merges read.
 	reads     *liquidReads
@@ -178,7 +191,8 @@ type liquidReads struct{ cells []int32 }
 
 func (s *State) newLiquidTick(limits liquidLimits) *liquidTick {
 	x := s.liquids.index
-	t := &liquidTick{s: s, limits: limits, before: s.volume.Water(), batch: s.newCellBatch(), merged: map[contracts.WaterBodyID]contracts.WaterBodyID{}}
+	t := &liquidTick{s: s, limits: limits, before: s.volume.Water(), batch: s.newCellBatch(), merged: map[contracts.WaterBodyID]contracts.WaterBodyID{},
+		released: map[contracts.WaterBodyID]int64{}}
 	for _, w := range t.before {
 		b, ok := x.slotOf(w.ID)
 		if !ok {
@@ -260,7 +274,7 @@ func (t *liquidTick) cost() liquidCost {
 		chunks = append(chunks, x.chunkOf(cellOf(ch.B)))
 	}
 	slices.Sort(chunks)
-	c := liquidCost{Writes: t.writes, Chunks: len(slices.Compact(chunks))}
+	c := liquidCost{Writes: t.writes, Chunks: len(slices.Compact(chunks)), Visits: t.visits}
 	if r := t.reads; r != nil {
 		slices.Sort(r.cells)
 		c.CellReads = len(slices.Compact(r.cells)) + t.slotReads
@@ -362,6 +376,7 @@ func (t *liquidTick) spill(spec liquidSpec, run *liquidRun) {
 		var m int64
 		if fixedLevel(x.kindOf(b)) {
 			m = run.ledger.release(t.mustPrior(x.idOf(b)), spec, p.lipCells)
+			t.released[x.idOf(b)] += m
 		} else {
 			m = min(t.liters[b-1]-blocks.LitersAt(x.baseMm, x.layers(b), p.spill), spec.Cap*p.lipCells)
 			if m <= 0 {
@@ -414,9 +429,9 @@ func (t *liquidTick) relevel(spec liquidSpec, run *liquidRun) {
 // removed one: each body as the liquid index holds it, its anchor, level and
 // litres, and its falls from the lips counted at its level as the step began,
 // as the spill counted them (I15), into bodies strictly lower than it now
-// (I7). A body the tick formed counts its lips at its level now. A fall that
-// carried water this step is published with it, and closes on the next
-// step. It reports whether it wrote.
+// (I7). A body the tick formed counts its lips at its level now. Each body
+// lists its pending seeds as the index holds them. It reports whether it
+// wrote.
 func (t *liquidTick) commit(due []int) bool {
 	s, x := t.s, t.s.liquids.index
 	stepped := func(m uint16) bool {
@@ -439,6 +454,7 @@ func (t *liquidTick) commit(due []int) bool {
 				w.LevelMm, w.VolumeLiters = x.levelOf(b), &liters
 			}
 			w.Falls = s.fallsAt(b, t.startLevel(b))
+			w.Pending = x.pendingPos(b)
 			changed = changed || !sameBody(w, prior)
 		}
 		after = append(after, w)
@@ -539,6 +555,7 @@ type liquidRun struct {
 	dirty   []int32      // volume cell indices, ascending and unique
 	waiting []liquidWait // ascending by cell
 	scans   []liquidScan // ascending by body, then layer
+	splits  []splitState // the open searches, ascending by body (W6)
 	ledger  liquidLedger
 }
 
@@ -592,6 +609,13 @@ func (l *liquidState) clone() *liquidState {
 	for i := range out.runs {
 		r := &out.runs[i]
 		r.dirty, r.waiting, r.scans = slices.Clone(r.dirty), slices.Clone(r.waiting), slices.Clone(r.scans)
+		if r.splits != nil {
+			splits := make([]splitState, len(r.splits))
+			for j, sp := range r.splits {
+				splits[j] = sp.clone()
+			}
+			r.splits = splits
+		}
 	}
 	return out
 }
@@ -669,13 +693,15 @@ func (s *State) LiquidLedger(slug contracts.BlockMaterialSlug) liquidLedger {
 }
 
 // savedLiquid is one liquid's entry in checkpoint v7 and in the hash (W15,
-// I30, M8): its saved work and each of its bodies' lips.
+// I30, M8): its saved work, its open split searches and each of its bodies'
+// lips.
 type savedLiquid struct {
 	Material contracts.BlockMaterialSlug `json:"material"`
 	Dirty    []int64                     `json:"dirty"`
 	Waiting  []liquidWait                `json:"waiting"`
 	Scans    []liquidScan                `json:"scans"`
 	Lips     []savedLips                 `json:"lips"`
+	Splits   []splitState                `json:"splits"`
 	Ledger   liquidLedger                `json:"ledger"`
 }
 
@@ -694,7 +720,10 @@ func (s *State) savedLiquids() []savedLiquid {
 	for k, spec := range s.bundle.liquidSpecs {
 		run := s.liquids.runs[k]
 		saved := savedLiquid{Material: spec.Slug, Dirty: make([]int64, len(run.dirty)), Waiting: slices.Clone(run.waiting),
-			Scans: slices.Clone(run.scans), Lips: []savedLips{}, Ledger: run.ledger}
+			Scans: slices.Clone(run.scans), Lips: []savedLips{}, Splits: []splitState{}, Ledger: run.ledger}
+		for _, sp := range run.splits {
+			saved.Splits = append(saved.Splits, sp.clone())
+		}
 		for i, c := range run.dirty {
 			saved.Dirty[i] = int64(c)
 		}
@@ -771,6 +800,12 @@ func (s *State) restoreLiquids(saved []savedLiquid, inputs []LiquidInput, nextBo
 			run.scans = slices.Clone(in.Scans)
 		}
 		run.ledger = in.Ledger
+		if err := s.checkSplits(spec, in.Splits); err != nil {
+			return err
+		}
+		for _, sp := range in.Splits {
+			run.splits = append(run.splits, sp.clone())
+		}
 	}
 	if err := s.checkInputs(inputs); err != nil {
 		return fmt.Errorf("world: checkpoint inputs: %w", err)
@@ -780,8 +815,10 @@ func (s *State) restoreLiquids(saved []savedLiquid, inputs []LiquidInput, nextBo
 			return fmt.Errorf("world: checkpoint inputs are not ascending by ID")
 		}
 	}
-	if nextBody < 1 {
-		return fmt.Errorf("world: checkpoint next body number %d is not positive", nextBody)
+	// The next wb_f number lies past every wb_f body the checkpoint holds:
+	// newLiquidState's floor (the Task 5 review's Minor 4).
+	if nextBody < s.liquids.nextBody {
+		return fmt.Errorf("world: checkpoint next body number %d is not past its bodies' (%d)", nextBody, s.liquids.nextBody)
 	}
 	for k := range specs {
 		for _, lips := range saved[k].Lips {

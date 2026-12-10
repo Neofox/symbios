@@ -7,13 +7,16 @@ import (
 	"testing"
 
 	"symbios/generated/go/contracts"
+	"symbios/internal/blocks"
+	bt "symbios/internal/blocks/blockstest"
 )
 
 // conservationScript is TestMaterialsAreConserved's work world script, one
 // queue per creature. ent_000001 digs the stone at (10, 2, 7), clears the
 // tree, crafts planks, gathers the bush twice, digs two more stones, crafts
-// two cobble, builds the cobble into two of its holes and three planks, then
-// asks for a third cobble it no longer has (refused, insufficient_resources).
+// two cobble, builds the cobble into two of its holes and three planks, builds
+// its last plank into the pool's (9, 2, 10) (W7b), then asks for a third
+// cobble it no longer has (refused, insufficient_resources).
 // ent_000002 digs the same stone in the same tick: both are admitted, and
 // ent_000002's dig fails at completion (not_diggable) once the cell is air.
 func conservationScript() editScript {
@@ -33,6 +36,7 @@ func conservationScript() editScript {
 			buildAction("block.plank", 10, 3, 7),
 			buildAction("block.plank", 9, 3, 7),
 			buildAction("block.plank", 8, 3, 7),
+			buildAction("block.plank", 9, 2, 10),
 			buildAction("block.cobble", 7, 2, 7),
 		},
 		"ent_000002": {
@@ -140,7 +144,19 @@ func netOf(into map[contracts.Slug]int64, sign int64, stacks []contracts.ItemSta
 // inventories and a scan of the whole volume.
 func TestMaterialsAreConserved(t *testing.T) {
 	s := workWorld(t)
+	// wb_test gains (9, 2, 10), which the script builds a plank into: 2
+	// cells, 100 L at 1200 mm.
+	b := mustSlot(t, s, "wb_test")
+	s.applyCells([]cellWrite{{C: Cell{9, 2, 10}, M: bt.Water, Body: b}})
+	bodies := s.volume.Water()
+	bodies[0].LevelMm = blocks.LevelOf(0, s.liquids.index.layers(b), *bodies[0].VolumeLiters)
+	s.setWater(bodies)
+	requireRestores(t, s, "the two-cell pool")
 	start := s.Clone()
+	volumes := map[contracts.WaterBodyID]int64{}
+	for _, w := range start.volume.Water() {
+		volumes[w.ID] = *w.VolumeLiters
+	}
 	run := runScripted(t, s, conservationScript(), 2000)
 
 	// The accountant's static data: materials, scenery kinds and recipes.
@@ -224,7 +240,7 @@ func TestMaterialsAreConserved(t *testing.T) {
 			t.Fatalf("%s ended %s", id, final)
 		}
 	}
-	wantKinds := map[contracts.ActionKind]int{contracts.ActionKindDig: 3, contracts.ActionKindBuildBlock: 5, contracts.ActionKindClear: 1,
+	wantKinds := map[contracts.ActionKind]int{contracts.ActionKindDig: 3, contracts.ActionKindBuildBlock: 6, contracts.ActionKindClear: 1,
 		contracts.ActionKindGather: 2, contracts.ActionKindCraft: 3}
 	if !maps.Equal(completed, wantKinds) || len(refused) != 1 || len(failed) != 1 {
 		t.Fatalf("completed %v, refused %v, failed %v", completed, refused, failed)
@@ -235,7 +251,7 @@ func TestMaterialsAreConserved(t *testing.T) {
 	delta := map[contracts.EntityID]map[contracts.Slug]int64{"ent_000001": {}, "ent_000002": {}}
 	after := held(start)
 	cells := map[contracts.BlockMaterialSlug]int{}
-	builds, digs := map[contracts.BlockMaterialSlug]int{}, map[contracts.BlockMaterialSlug]int{}
+	builds, digs, displaced := map[contracts.BlockMaterialSlug]int{}, map[contracts.BlockMaterialSlug]int{}, map[contracts.BlockMaterialSlug]int{}
 	for _, id := range run.order {
 		b, cmd := books[id], run.cmds[id]
 		if b.other != 0 {
@@ -269,8 +285,10 @@ func TestMaterialsAreConserved(t *testing.T) {
 			t.Fatalf("%s %s drafted %d blocks_changed", kind, id, len(b.edits))
 		} else {
 			edit = b.edits[0]
-			if len(edit.Water.Bodies) != 0 || len(edit.Water.Removed) != 0 {
-				t.Fatalf("%s moved water: %+v", id, edit.Water)
+			for _, ch := range edit.Changes[min(1, len(edit.Changes)):] {
+				if ch.From != ch.To || ch.Body != nil {
+					t.Fatalf("%s: change %+v after the edit's own is not wet-only", id, ch)
+				}
 			}
 			for _, ch := range edit.Changes {
 				cells[ch.To]++
@@ -291,11 +309,25 @@ func TestMaterialsAreConserved(t *testing.T) {
 			netOf(want, 1, []contracts.ItemStack{{ItemType: *m.Yields, Quantity: 1}})
 			digs[m.Slug]++
 		case p.BuildBlockParams != nil:
-			// air → m, plus −1 block.m.
+			// air → m, or a liquid → m, which replaces the liquid's body with
+			// the same volume (W7b); plus −1 block.m.
 			m, ok := materialForItem(s.bundle.manifest.Blocks, p.BuildBlockParams.ItemType)
-			if !ok || edit.Cause != contracts.BlockChangeCauseBuild || len(edit.Changes) != 1 || len(edit.Scenery) != 0 ||
-				edit.Changes[0] != (contracts.BlockCellChange{B: p.BuildBlockParams.Cell, From: "air", To: slugOf(m)}) {
+			if !ok || edit.Cause != contracts.BlockChangeCauseBuild || len(edit.Changes) == 0 || len(edit.Scenery) != 0 ||
+				edit.Changes[0].B != p.BuildBlockParams.Cell || edit.Changes[0].To != slugOf(m) || edit.Changes[0].Body != nil {
 				t.Fatalf("build %s: %+v", id, edit)
+			}
+			switch from := edit.Changes[0].From; {
+			case from == "air":
+				if len(edit.Water.Bodies) != 0 || len(edit.Water.Removed) != 0 {
+					t.Fatalf("build %s moved water: %+v", id, edit.Water)
+				}
+			case materialBySlug[from].Category == contracts.BlockCategoryFluid:
+				displaced[from]++
+				if w := edit.Water; len(w.Bodies) != 1 || len(w.Removed) != 0 || w.Bodies[0].VolumeLiters == nil || *w.Bodies[0].VolumeLiters != volumes[w.Bodies[0].ID] {
+					t.Fatalf("build %s into %s changed the volume: %+v (was %v)", id, from, w, volumes)
+				}
+			default:
+				t.Fatalf("build %s over %s", id, from)
 			}
 			netOf(want, -1, []contracts.ItemStack{{ItemType: p.BuildBlockParams.ItemType, Quantity: 1}})
 			builds[slugOf(m)]++
@@ -341,7 +373,7 @@ func TestMaterialsAreConserved(t *testing.T) {
 			}
 		}
 	}
-	wantHeld := map[contracts.Slug]int64{"block.log": 1, "block.plank": 1, "material.reed": 2, "block.stone": 1}
+	wantHeld := map[contracts.Slug]int64{"block.log": 1, "material.reed": 2, "block.stone": 1}
 	if !maps.Equal(end["ent_000001"], wantHeld) || len(end["ent_000002"]) != 0 {
 		t.Fatalf("held %v and %v, want %v and nothing", end["ent_000001"], end["ent_000002"], wantHeld)
 	}
@@ -354,11 +386,11 @@ func TestMaterialsAreConserved(t *testing.T) {
 		if moved != cells[m.Slug] {
 			t.Fatalf("%s: %d cells moved, the drafts changed %d", m.Slug, moved, cells[m.Slug])
 		}
-		if m.Slug != "air" && moved != builds[m.Slug]-digs[m.Slug] {
-			t.Fatalf("%s: %d cells moved, %d builds and %d digs", m.Slug, moved, builds[m.Slug], digs[m.Slug])
+		if m.Slug != "air" && moved != builds[m.Slug]-digs[m.Slug]-displaced[m.Slug] {
+			t.Fatalf("%s: %d cells moved, %d builds, %d digs and %d displaced", m.Slug, moved, builds[m.Slug], digs[m.Slug], displaced[m.Slug])
 		}
 	}
-	wantCells := map[contracts.BlockMaterialSlug]int{"stone": -3, "cobble": 2, "plank": 3, "air": -2}
+	wantCells := map[contracts.BlockMaterialSlug]int{"stone": -3, "cobble": 2, "plank": 4, "air": -2, "water": -1}
 	for _, m := range materials {
 		if moved := now[m.Slug] - was[m.Slug]; moved != wantCells[m.Slug] {
 			t.Fatalf("%s: %d cells moved, want %d", m.Slug, moved, wantCells[m.Slug])

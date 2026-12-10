@@ -151,7 +151,6 @@ func TestDigBesideTheSeaReadsFewCells(t *testing.T) {
 			break
 		}
 	}
-	t.Logf("the step cost %+v", probe.cost)
 	if probe.cost.CellReads < 1 || probe.cost.CellReads > 64 || probe.cost.Writes != 1 {
 		t.Fatalf("the step cost %+v", probe.cost)
 	}

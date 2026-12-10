@@ -568,12 +568,13 @@ func TestLastCellDrainRemovesTheBody(t *testing.T) {
 	requireRestores(t, s, "the removal")
 }
 
-// TestEdgeIsAWallForNow (I13, deferred): wb_e spreads into a dug cell on
-// the volume's edge (x = 0) that touches no sea cell. Merging it into the sea
-// there would leave sea cells outside the sea's region, which the validators
-// refuse, so until Task 7's pending seeds the cell stays wb_e's: 2 cells at
+// TestEdgeIsAWall (I13, the Task 7 ruling): the volume's edge is a
+// permanent wall for every liquid. wb_e spreads into a dug cell on the edge
+// (x = 0) that touches no sea cell, and the cell stays wb_e's: 2 cells at
 // 1200 mm, 100 L, the sea and the ledger untouched, and the world restores.
-func TestEdgeIsAWallForNow(t *testing.T) {
+// A finite body joins the sea only by face contact
+// (TestFiniteBodyJoinsTheSeaByFaceContact).
+func TestEdgeIsAWall(t *testing.T) {
 	sea := map[Cell]uint16{{1, 2, 20}: bt.Water}
 	for _, c := range []Cell{{0, 2, 10}, {1, 2, 10}, {0, 2, 11}, {1, 2, 11}} {
 		sea[c] = bt.Water
@@ -700,12 +701,26 @@ func TestEveryCommitValidates(t *testing.T) {
 	t.Run("drain", func(t *testing.T) {
 		s := workWorld(t)
 		b := mustSlot(t, s, "wb_test")
-		// One cell: draining a column of two in ascending order would strand
-		// the upper cell, a cut that Task 7's split search resolves.
 		s.applyCells([]cellWrite{{C: Cell{8, 3, 10}, M: bt.Water, Body: b}})
 		check(t, s, 2)
 		if s.volume.At(8, 3, 10) != air {
 			t.Fatal("the cell above the level did not drain")
+		}
+	})
+	// The Task 6 review's Important 2: a column of two drains in ascending
+	// order, so the first step strands the upper cell behind a pending seed,
+	// and every save until it drains validates.
+	t.Run("disconnecting drain", func(t *testing.T) {
+		s := workWorld(t)
+		b := mustSlot(t, s, "wb_test")
+		s.applyCells([]cellWrite{{C: Cell{8, 3, 10}, M: bt.Water, Body: b}, {C: Cell{8, 4, 10}, M: bt.Water, Body: b}})
+		check(t, s, 3)
+		// The pool's cell, the anchor's part, is the part the search exhausts
+		// first: it becomes wb_f000001 with the 100 L, and wb_test keeps the
+		// stranded cell, which drains empty (B1).
+		w := s.volume.Water()
+		if s.volume.At(8, 3, 10) != air || s.volume.At(8, 4, 10) != air || len(w) != 1 || w[0].ID != "wb_f000001" || *w[0].VolumeLiters != 100 || len(w[0].Pending) != 0 {
+			t.Fatalf("the column did not drain: %s", jsonOf(t, w))
 		}
 	})
 	// Review focus 2 itself: wb_t spills to 1875 mm at its first step, and
@@ -877,4 +892,132 @@ func TestIndexRefusesBodyMistakes(t *testing.T) {
 	requirePanics(t, "holds cells", func() { x.removeBody(a) })
 	requirePanics(t, "already", func() { x.addBody("wb_b", contracts.WaterBodyKindPool, bt.Water, 0, 0, Cell{1, 2, 1}) })
 	requirePanics(t, "names body wb_b", func() { s.applyCells([]cellWrite{{C: Cell{4, 2, 10}, M: bt.Water, Body: b}}) })
+}
+
+// TestFiniteBodyJoinsTheSeaByFaceContact (W5, I12, I13): a dug cell between
+// wb_e (1400 mm) and the sea (1375 mm) is wb_e's to spread into, and the
+// new cell's face contact merges wb_e into the sea, which always survives:
+// wb_e is removed, its 100 L counted in seaIn, both its cells become the
+// sea's, and the event names the sea on the written cell.
+func TestFiniteBodyJoinsTheSeaByFaceContact(t *testing.T) {
+	sea := map[Cell]uint16{{3, 2, 10}: bt.Water}
+	for _, c := range []Cell{{0, 2, 10}, {1, 2, 10}, {0, 2, 11}, {1, 2, 11}} {
+		sea[c] = bt.Water
+	}
+	s := liquidWorld(t, basinCells(sea), []contracts.WaterBody{
+		pool("wb_e", Cell{3, 2, 10}, nil, []int32{0, 0, 1}, 1400),
+		{ID: "wb_sea", Kind: contracts.WaterBodyKindSea, Anchor: posOf(Cell{0, 2, 10}), LevelMm: 1375, Falls: []contracts.WaterFall{}},
+	})
+	start := finiteLiters(s)
+	clearCell(t, s, Cell{2, 2, 10})
+	e := flowOf(t, s, stepToWater(t, s))
+	if ch := e.Changes[0]; ch.B != blockPos(2, 2, 10) || ch.To != "water" || ch.Body == nil || *ch.Body != "wb_sea" {
+		t.Fatalf("changes %s", jsonOf(t, e.Changes))
+	}
+	if len(e.Water.Bodies) != 0 || !slices.Equal(e.Water.Removed, []contracts.WaterBodyID{"wb_e"}) {
+		t.Fatalf("water %s", jsonOf(t, e.Water))
+	}
+	if l := s.LiquidLedger("water"); l != (liquidLedger{SeaIn: 100}) || finiteLiters(s) != 0 {
+		t.Fatalf("ledger %+v, finite %d L", l, finiteLiters(s))
+	}
+	requireLedger(t, s, start)
+	sea0 := mustSlot(t, s, "wb_sea")
+	if s.liquids.index.slotAt(Cell{3, 2, 10}) != sea0 {
+		t.Fatal("wb_e's cell is not the sea's")
+	}
+	requireIndexMatchesABuild(t, s, "the sea merge")
+	requireRestores(t, s, "the sea merge")
+}
+
+// TestTwoMergesFromOneFill (W5, the Task 10 ruling): wb_a spreads into the
+// dug (4,2,9), then the dug (5,2,10) touches wb_a, wb_b and wb_c. Its
+// claimant wb_c (1400 mm) spreads into it, and the one write merges wb_a
+// into wb_c (equal starts, the smaller ID: wb_a survives) and then wb_a
+// into wb_b (250 L against 200). Both written cells name wb_b, the final
+// owner, which holds the 450 L over 9 cells at 1200 mm.
+func TestTwoMergesFromOneFill(t *testing.T) {
+	set := map[Cell]uint16{{4, 2, 10}: bt.Water, {5, 2, 11}: bt.Water}
+	for x := 6; x <= 10; x++ {
+		set[Cell{x, 2, 10}] = bt.Water
+	}
+	s := liquidWorld(t, basinCells(set), []contracts.WaterBody{
+		pool("wb_a", Cell{4, 2, 10}, nil, []int32{0, 0, 1}, 1400),
+		pool("wb_b", Cell{6, 2, 10}, nil, []int32{0, 0, 5}, 1200),
+		pool("wb_c", Cell{5, 2, 11}, nil, []int32{0, 0, 1}, 1400),
+	})
+	start := finiteLiters(s)
+	clearCell(t, s, Cell{4, 2, 9})
+	clearCell(t, s, Cell{5, 2, 10})
+	e := flowOf(t, s, stepToWater(t, s))
+	for k, c := range []Cell{{4, 2, 9}, {5, 2, 10}} {
+		if ch := e.Changes[k]; ch.B != posOf(c) || ch.To != "water" || ch.Body == nil || *ch.Body != "wb_b" {
+			t.Fatalf("change %d: %s", k, jsonOf(t, e.Changes))
+		}
+	}
+	if len(e.Water.Bodies) != 1 || e.Water.Bodies[0].ID != "wb_b" || !slices.Equal(e.Water.Removed, []contracts.WaterBodyID{"wb_a", "wb_c"}) {
+		t.Fatalf("water %s", jsonOf(t, e.Water))
+	}
+	requirePool(t, s, "wb_b", 450, 1200, map[int]int32{2: 9})
+	requireLedger(t, s, start)
+	requireIndexMatchesABuild(t, s, "the merges")
+	requireRestores(t, s, "the merges")
+}
+
+// TestChunkBudgetCarriesTheWrite (W9, I31): with one chunk a step, wb_p's
+// spread into (13,2,10), in chunk 0, is written, and its spread into
+// (16,2,10), across the chunk edge, is refused, stays dirty and is written
+// at the next step.
+func TestChunkBudgetCarriesTheWrite(t *testing.T) {
+	s := liquidWorld(t, basinCells(map[Cell]uint16{{14, 2, 10}: bt.Water, {15, 2, 10}: bt.Water}),
+		[]contracts.WaterBody{pool("wb_p", Cell{14, 2, 10}, nil, []int32{0, 0, 2}, 1400)})
+	one := LiquidSystem{limits: liquidLimits{Chunks: 1}}
+	clearCell(t, s, Cell{13, 2, 10})
+	clearCell(t, s, Cell{16, 2, 10})
+	x := s.liquids.index
+	if x.chunkOf(Cell{13, 2, 10}) == x.chunkOf(Cell{16, 2, 10}) {
+		t.Fatal("the two cells share a chunk")
+	}
+	e := flowOf(t, s, stepWaterWith(t, s, one))
+	if len(e.Changes) != 1 || e.Changes[0].B != blockPos(13, 2, 10) || s.volume.At(16, 2, 10) != air {
+		t.Fatalf("step 1: changes %s", jsonOf(t, e.Changes))
+	}
+	if _, found := slices.BinarySearch(s.liquids.runs[0].dirty, x.index(Cell{16, 2, 10})); !found {
+		t.Fatalf("(16,2,10) is not carried: dirty %v", s.liquids.runs[0].dirty)
+	}
+	requireRestores(t, s, "the refused write")
+	e = flowOf(t, s, stepWaterWith(t, s, one))
+	if e.Changes[0].B != blockPos(16, 2, 10) || e.Changes[0].To != "water" {
+		t.Fatalf("step 2: changes %s", jsonOf(t, e.Changes))
+	}
+	requirePool(t, s, "wb_p", 200, 1200, map[int]int32{2: 4})
+}
+
+// TestSpringPourIsCappedByItsRelease (W4, I8; the Task 6 review's carried
+// item): wb_spring, 40 L a tick, has two counted lips: (7,4,10) over wb_low,
+// its fall, and (4,4,11) over solid. Phase 1 sends the step's 200 L through
+// the fall, all a spring can emit; the pour at (4,4,11) in phase 3 then has
+// nothing left to send, so no body forms and springOut grows by 200 only.
+func TestSpringPourIsCappedByItsRelease(t *testing.T) {
+	set := map[Cell]uint16{{7, 2, 10}: bt.Water, {8, 2, 10}: bt.Water, {7, 4, 11}: bt.Stone, {4, 4, 10}: bt.Stone}
+	for x := 5; x <= 6; x++ {
+		for z := 10; z <= 11; z++ {
+			set[Cell{x, 3, z}], set[Cell{x, 4, z}] = bt.Stone, bt.Water
+		}
+		set[Cell{x, 4, 9}], set[Cell{x, 4, 12}] = bt.Stone, bt.Stone
+	}
+	inflow := int64(40)
+	spring := contracts.WaterBody{ID: "wb_spring", Kind: contracts.WaterBodyKindSpring, Anchor: posOf(Cell{5, 4, 10}), LevelMm: 2375,
+		InflowLitersPerTick: &inflow, Falls: []contracts.WaterFall{{At: posOf(Cell{6, 4, 10}), To: "wb_low"}}}
+	s := liquidWorld(t, basinCells(set), []contracts.WaterBody{pool("wb_low", Cell{7, 2, 10}, nil, []int32{0, 0, 2}, 1200), spring})
+	start := finiteLiters(s)
+	s.liquids.markDirty([]int32{s.liquids.index.index(Cell{4, 4, 11})})
+	stepToWater(t, s)
+	if l := s.LiquidLedger("water"); l != (liquidLedger{SpringOut: 200}) || len(s.volume.Water()) != 2 {
+		t.Fatalf("ledger %+v, bodies %s", l, jsonOf(t, s.volume.Water()))
+	}
+	if b := bodyOf(t, s, "wb_low"); *b.VolumeLiters != 300 {
+		t.Fatalf("wb_low %s", jsonOf(t, b))
+	}
+	requireLedger(t, s, start)
+	requireRestores(t, s, "the spring step")
 }

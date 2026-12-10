@@ -9,11 +9,12 @@ import (
 
 // dig and build_block edit one block each (A2, A4). Dig turns a diggable block
 // into air for its material's yields; build_block places one carried block
-// item into an empty, supported cell. Each takes the material's digMillis
-// (I7 for build_block), re-runs its checks at completion, writes the cell with
-// applyCells, which keeps the index pages and contact wetness, and then
-// drafts one blocks_changed (E1), the write and any wet-only flip, before its
-// inventory change (E3).
+// item into an empty or liquid, supported cell (W12). Each takes the
+// material's digMillis (I7 for build_block), re-runs its checks at
+// completion, writes the cell with applyCells, which keeps the index pages
+// and contact wetness, and then drafts one blocks_changed (E1), the write
+// and any wet-only flip, and for a build into a liquid its body's
+// replacement (W7b), before its inventory change (E3).
 
 // air is material 0; ValidateRules makes it the only air material.
 const air uint16 = 0
@@ -120,7 +121,8 @@ func (s *State) occupied(c Cell, above int, holds func(*contracts.SceneryKind) b
 // changes and scenery states, and every chunk holding a changed cell,
 // ascending, with its fingerprint after the edit. A wet-only change stamps its
 // chunk too, so a flip across a chunk edge reaches the viewer (W8). Water
-// stays empty until it flows (plan 5). Every list is present, if empty.
+// is empty: the caller sets it for a flow or a build into a liquid. Every
+// list is present, if empty.
 func (s *State) blocksChanged(cause contracts.BlockChangeCause, cells []contracts.BlockCellChange, scenery []contracts.SceneryChange) contracts.BlocksChangedEvent {
 	touched := make([]int, 0, len(cells))
 	for _, ch := range cells {
@@ -222,7 +224,7 @@ func (s *State) checkBuild(actor *contracts.Entity, cmd contracts.ActionCommand)
 		return c, m, contracts.ActionReasonCodeNotPlaceable
 	case itemCount(actor.Inventory, p.ItemType) < 1:
 		return c, m, contracts.ActionReasonCodeInsufficientResources
-	case s.volume.At(c.X, c.Y, c.Z) != air: // water included in plan 4
+	case s.volume.At(c.X, c.Y, c.Z) != air && !s.buildableLiquid(c):
 		return c, m, contracts.ActionReasonCodeCellNotEmpty
 	case !s.neighbourIs(c, contracts.BlockCategoryGround, contracts.BlockCategoryBuilding, contracts.BlockCategoryBedrock):
 		return c, m, contracts.ActionReasonCodeNoSupport
@@ -252,9 +254,67 @@ func completeBuild(s *State, actor *contracts.Entity, cmd contracts.ActionComman
 	if !ok {
 		return contracts.ActionReasonCodeInsufficientResources // unreachable: checkBuild counted the item
 	}
-	emitBlocksChanged(out, cmd, s.blocksChanged(contracts.BlockChangeCauseBuild, s.applyCells([]cellWrite{{C: c, M: m}}), nil))
+	cells, water := s.editCell(c, m)
+	e := s.blocksChanged(contracts.BlockChangeCauseBuild, cells, nil)
+	e.Water = water
+	emitBlocksChanged(out, cmd, e)
 	s.emitInventory(out, cmd, changes)
 	return ""
+}
+
+// buildableLiquid reports whether cell c holds a liquid a build may replace
+// (W12): any liquid, unless c is its body's last cell or the cut would pass
+// the seed bound (cutFits).
+func (s *State) buildableLiquid(c Cell) bool {
+	if _, ok := s.bundle.specOf(s.volume.At(c.X, c.Y, c.Z)); !ok {
+		return false
+	}
+	x := s.liquids.index
+	b := x.slotAt(c)
+	if chunks := x.chunksOf(b); len(chunks) == 1 && chunks[0].Cells == 1 {
+		return false
+	}
+	return s.cutFits(c, b)
+}
+
+// editCell writes solid m into cell c outside the liquid step (W7b) and
+// returns the cell changes and the water change of the edit. A cell of a
+// body leaves it: the body keeps its volume and takes the level LevelOf
+// gives over its cells, its anchor moves when it stood on c, its falls at c
+// drop, and the local test gives it its seeds (cutLiquid). Each fall into a
+// body whose level rose to its source's drops too (I7). The cell and its
+// neighbours are dirty for the next liquid step, which sees the rise.
+func (s *State) editCell(c Cell, m uint16) ([]contracts.BlockCellChange, contracts.WaterChange) {
+	x := s.liquids.index
+	before := s.volume.Water()
+	b := x.slotAt(c)
+	changes := s.applyCells([]cellWrite{{C: c, M: m}})
+	if b == 0 {
+		return changes, contracts.WaterChange{Bodies: []contracts.WaterBody{}, Removed: []contracts.WaterBodyID{}}
+	}
+	s.cutLiquid(c, b)
+	after := make([]contracts.WaterBody, 0, len(x.byID))
+	for _, w := range before {
+		d, ok := x.slotOf(w.ID)
+		if !ok {
+			continue
+		}
+		if d == b {
+			w.Anchor = posOf(x.anchorOf(d))
+			if !fixedLevel(w.Kind) {
+				liters := x.litersOf(d)
+				w.LevelMm, w.VolumeLiters = x.levelOf(d), &liters
+			}
+			w.Pending = x.pendingPos(d)
+		}
+		w.Falls = slices.DeleteFunc(slices.Clone(w.Falls), func(f contracts.WaterFall) bool {
+			to, ok := x.slotOf(f.To)
+			return cellOf(f.At) == c || !ok || x.levelOf(to) >= x.levelOf(d)
+		})
+		after = append(after, w)
+	}
+	s.setWater(after)
+	return changes, s.bodyChange(before)
 }
 
 func buildTarget(s *State, cmd contracts.ActionCommand) *contracts.Vec3 {

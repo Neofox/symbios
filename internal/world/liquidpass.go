@@ -9,11 +9,12 @@ import (
 	"symbios/internal/blocks"
 )
 
-// Phase 3 of the liquid step: the dirty-cell rule (plan 5, W2, W3, W5, W13,
-// I7–I11, I15, I16; I13's edge merge waits for Task 7, see fill). The pass pops the liquid's dirty cells in ascending
-// volume index (I10) and applies the rule to each:
+// Phase 3 of the liquid step: the dirty-cell rule (plan 5, W2, W3, W5, W6,
+// W13, I7–I11, I15, I16). The pass pops the liquid's dirty cells in
+// ascending volume index (I10) and applies the rule to each:
 //
-//   - a cell of a body B at or above B's level drains (cutLiquid);
+//   - a cell of a body B at or above B's level drains (cutLiquid), unless
+//     the cut would give B more than 64 seeds: it then waits with reason cap;
 //   - a cell of B below its level queues its air face-neighbours below it;
 //   - an air cell is classified (classify): it spreads, waits, or is a lip
 //     that keeps or opens falls, merges with a body that is not lower, or
@@ -106,6 +107,10 @@ func (p *liquidPass) apply(i int32) passOutcome {
 		level := x.levelOf(b)
 		if x.bottom(c.Y) >= level {
 			// Drain (W2): the level lies at or below the cell's bottom.
+			if !s.cutFits(c, b) {
+				p.run.wait(i, reasonCap)
+				return settledCell
+			}
 			if !p.admit(c) {
 				return budgetSpent
 			}
@@ -138,6 +143,10 @@ func (p *liquidPass) apply(i int32) passOutcome {
 		p.run.wait(i, reasonDepth)
 	case spreads:
 		x.dropLip(i, 0)
+		if !s.mergeFits(c, f.Body, spec.Material) {
+			p.run.wait(i, reasonCap)
+			return settledCell
+		}
 		if !p.admit(c) {
 			return budgetSpent
 		}
@@ -167,6 +176,10 @@ func (p *liquidPass) lip(c Cell, f frontier) passOutcome {
 		if x.slotAt(Cell{c.X, c.Y - 1, c.Z}) != d {
 			return staysDirty
 		}
+		if !s.mergeFits(c, b, p.spec.Material) {
+			p.run.wait(x.index(c), reasonCap)
+			return settledCell
+		}
 		if !p.admit(c) {
 			return budgetSpent
 		}
@@ -187,7 +200,7 @@ func (p *liquidPass) lip(c Cell, f frontier) passOutcome {
 	if share <= 0 {
 		return settledCell
 	}
-	if len(x.byID) >= maxLiquidBodies {
+	if len(x.byID) >= maxLiquidBodies || !s.mergeFits(f.Landing, 0, p.spec.Material) {
 		p.run.wait(x.index(c), reasonCap)
 		return settledCell
 	}
@@ -211,8 +224,10 @@ func (p *liquidPass) lip(c Cell, f frontier) passOutcome {
 // pourShare is lip c's own share of claimant b's spill (I8): the spill law
 // over b's lips counted at its start-of-step level (I15), this lip included,
 // with the spill level they give, divided evenly over the counted lips. A
-// lip's portion with no fall pours at its landing; the remainder of the
-// division stays in the body. counted is false when c itself does not count.
+// fixed-level body pours what it can emit less what phase 1 already sent
+// through its falls this step. A lip's portion with no fall pours at its
+// landing; the remainder of the division stays in the body. counted is false
+// when c itself does not count.
 func (p *liquidPass) pourShare(b bodySlot, c Cell) (share int64, counted bool) {
 	x := p.t.s.liquids.index
 	start := p.t.startLevel(b)
@@ -229,7 +244,7 @@ func (p *liquidPass) pourShare(b bodySlot, c Cell) (share int64, counted bool) {
 	}
 	var m int64
 	if fixedLevel(x.kindOf(b)) {
-		m = emitted(p.t.mustPrior(x.idOf(b)), p.spec, lipCells)
+		m = emitted(p.t.mustPrior(x.idOf(b)), p.spec, lipCells) - p.t.released[x.idOf(b)]
 	} else {
 		spill := x.bottom(lowest) + p.spec.SpillHeadMm
 		m = min(x.litersOf(b)-blocks.LitersAt(x.baseMm, x.layers(b), spill), p.spec.Cap*lipCells)
@@ -243,13 +258,9 @@ func (p *liquidPass) pourShare(b bodySlot, c Cell) (share int64, counted bool) {
 // fill writes cell c as body b's liquid: a spread, a connecting write (I7)
 // or a pour's landing (I8). A finite body keeps its litres, so its level
 // follows LevelOf over its cells. The new cell then merges b with every other
-// body of its liquid beside it (W5).
-//
-// I13's merge of a finite body into the sea at the volume's edge is not made
-// here: it only differs from W5 when the body touches no sea cell, and then
-// the sea would own cells its anchor's region cannot reach, which the
-// validators refuse ("lies in no water body's region"). It waits for the
-// pending seeds of Task 7 and a ruling; until then the edge is a wall.
+// body of its liquid beside it (W5). The volume's edge is a wall for every
+// liquid: a finite body joins the sea only by face contact (the Task 7
+// ruling on I13).
 func (p *liquidPass) fill(c Cell, b bodySlot) {
 	s, x := p.t.s, p.t.s.liquids.index
 	p.t.batch.write(cellWrite{C: c, M: p.spec.Material, Body: b})

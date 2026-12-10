@@ -289,7 +289,8 @@ var buildRefusals = []editRefusal{
 	{"apple", carrying(stack("food.apple", 1)), buildAction("food.apple", 9, 3, 7), contracts.ActionReasonCodeNotPlaceable},
 	{"missing_item", carrying(stack("block.dirt", 1)), buildAction("block.stone", 9, 3, 7), contracts.ActionReasonCodeInsufficientResources},
 	{"stone", carrying(stack("block.stone", 1)), buildAction("block.stone", 9, 2, 7), contracts.ActionReasonCodeCellNotEmpty},
-	{"water", carrying(stack("block.stone", 1)), buildAction("block.stone", 8, 2, 10), contracts.ActionReasonCodeCellNotEmpty},
+	// The one-cell pool's last cell (W12).
+	{"last_cell", carrying(stack("block.stone", 1)), buildAction("block.stone", 8, 2, 10), contracts.ActionReasonCodeCellNotEmpty},
 	{"floating", carrying(stack("block.stone", 1)), buildAction("block.stone", 9, 5, 7), contracts.ActionReasonCodeNoSupport},
 	{"own_body", carrying(stack("block.stone", 1)), buildAction("block.stone", 8, 3, 8), contracts.ActionReasonCodePlacementBlocked},
 	// A body is the feet cell and the three above: (8, 4, 8), held by a
@@ -569,9 +570,9 @@ func TestCheckpointRestoreMidDigAndBuild(t *testing.T) {
 	requireNavigationMatchesOverlay(t, again)
 }
 
-// Plan 4 refuses an edit that would let water flow (building into it, digging
-// beside it), so every edit it allows near water leaves a checkpoint that
-// RestoreVolume's water validation accepts.
+// Edits near water, a dig two cells from the pool and builds beside and on it,
+// leave a checkpoint that RestoreVolume's water validation accepts. No
+// liquid step runs, so the pool stays as exported.
 func TestEditsNearWaterLeaveARestorableCheckpoint(t *testing.T) {
 	s := workWorld(t)
 	setItems(t, s, "ent_000001", stack("block.stone", 2))
@@ -650,4 +651,82 @@ func TestBundleChecksDigAndBuildDurations(t *testing.T) {
 	}
 	// The island's materials fit both definitions.
 	islandBundle(t)
+}
+
+// filmWorld is TestMinimumDepthStopsAFilm's end state: wb_test holds 100 L
+// over (8..10, 2, 10) at 1133 mm, the dug (11,2,10) waits for depth, and
+// ent_000001 carries the three stones it dug.
+func filmWorld(t testing.TB) *State {
+	t.Helper()
+	s := workWorld(t)
+	digCell(t, s, LiquidSystem{}, "ent_000001", Cell{9, 2, 10})
+	digCell(t, s, LiquidSystem{}, "ent_000001", Cell{10, 2, 10})
+	stepToWater(t, s)
+	digCell(t, s, LiquidSystem{}, "ent_000001", Cell{11, 2, 10})
+	stepToWater(t, s)
+	requirePool(t, s, "wb_test", 100, 1133, map[int]int32{2: 3})
+	if waitingOf(s, Cell{11, 2, 10}) != reasonDepth {
+		t.Fatal("(11,2,10) does not wait for depth")
+	}
+	return s
+}
+
+// TestBuildIntoWater (W7b, W12, W8): building stone into the pool's
+// (8,2,10) is one blocks_changed, cause build: the cell's change, then the
+// wet-only flip of the dirt under it, now dry, and wb_test's replacement:
+// 2 cells, the same 100 L, the risen 1200 mm, its anchor moved to the
+// smallest same-body face-neighbour (9,2,10). The rise sends the depth waiter
+// back, and the next water step spreads into it: 3 cells at 1133 mm.
+func TestBuildIntoWater(t *testing.T) {
+	s := filmWorld(t)
+	start := finiteLiters(s)
+	e := blocksChangedIn(t, buildCell(t, s, LiquidSystem{}, "ent_000001", Cell{8, 2, 10}, "block.stone"), contracts.BlockChangeCauseBuild)
+	want := []contracts.BlockCellChange{
+		{B: blockPos(8, 2, 10), From: "water", To: "stone"},
+		{B: blockPos(8, 1, 10), From: "dirt", To: "dirt", Wet: false},
+	}
+	if jsonOf(t, e.Changes) != jsonOf(t, want) {
+		t.Fatalf("changes %s, want %s", jsonOf(t, e.Changes), jsonOf(t, want))
+	}
+	hundred := int64(100)
+	body := contracts.WaterBody{ID: "wb_test", Kind: contracts.WaterBodyKindPool, Anchor: blockPos(9, 2, 10), LevelMm: 1200, VolumeLiters: &hundred, Falls: []contracts.WaterFall{}}
+	if jsonOf(t, e.Water.Bodies) != jsonOf(t, []contracts.WaterBody{body}) || len(e.Water.Removed) != 0 {
+		t.Fatalf("water %s", jsonOf(t, e.Water))
+	}
+	if s.volume.Wet(8, 1, 10) {
+		t.Fatal("the dirt under the build stays wet")
+	}
+	requirePool(t, s, "wb_test", 100, 1200, map[int]int32{2: 2})
+	requireLedger(t, s, start)
+	requireIndexMatchesABuild(t, s, "the build")
+	f := flowOf(t, s, stepToWater(t, s))
+	if ch := f.Changes[0]; ch.B != blockPos(11, 2, 10) || ch.To != "water" || ch.Body == nil || *ch.Body != "wb_test" {
+		t.Fatalf("changes %s", jsonOf(t, f.Changes))
+	}
+	requirePool(t, s, "wb_test", 100, 1133, map[int]int32{2: 3})
+	requireLedger(t, s, start)
+}
+
+// TestBuildIntoWaterSavesBeforeTheNextStep (review focus 1): a checkpoint
+// taken in the tick of the build, before the next water step, holds the
+// depth waiter sent back by the rise and the build's dirty cells, restores,
+// and publishes the same flow event on the same tick as the straight run.
+func TestBuildIntoWaterSavesBeforeTheNextStep(t *testing.T) {
+	s := filmWorld(t)
+	buildCell(t, s, LiquidSystem{}, "ent_000001", Cell{8, 2, 10}, "block.stone")
+	x, run := s.liquids.index, s.liquids.runs[0]
+	if waitingOf(s, Cell{11, 2, 10}) != "" || !slices.Contains(run.dirty, x.index(Cell{11, 2, 10})) || !slices.Contains(run.dirty, x.index(Cell{8, 2, 10})) {
+		t.Fatalf("dirty %v, waiting %v", run.dirty, run.waiting)
+	}
+	r := requireRestores(t, s, "the build")
+	if fmt.Sprintf("%+v", r.liquids.runs) != fmt.Sprintf("%+v", s.liquids.runs) {
+		t.Fatalf("restored %+v, saved %+v", r.liquids.runs, s.liquids.runs)
+	}
+	a, b := stepToWater(t, s), stepToWater(t, r)
+	if s.Tick != r.Tick || eventsJSON(t, a.Events) != eventsJSON(t, b.Events) || hash(t, r) != hash(t, s) {
+		t.Fatalf("the restored run differs:\n%s\n%s", eventsJSON(t, a.Events), eventsJSON(t, b.Events))
+	}
+	if e := flowOf(t, s, a); e.Changes[0].B != blockPos(11, 2, 10) {
+		t.Fatalf("changes %s", jsonOf(t, e.Changes))
+	}
 }

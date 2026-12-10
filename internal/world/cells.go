@@ -102,7 +102,12 @@ func (b *cellBatch) write(w cellWrite) bool {
 	if !v.Set(c.X, c.Y, c.Z, w.M) {
 		return false
 	}
+	old := x.slotAt(c)
 	x.setSlot(c, body)
+	// A write to a cell of a body with an open split search restarts it
+	// (M15): its visited cells no longer describe the body.
+	s.restartSplit(old)
+	s.restartSplit(body)
 	a := appliedWrite{c: c, from: from, to: w.M}
 	if body != 0 {
 		a.body = x.idOf(body)
@@ -209,7 +214,7 @@ func (s *State) contactWet(c Cell) bool {
 }
 
 // setWater replaces the volume's body list and keeps the liquid index's
-// copies of each body's kind, anchor, level and litres exact (Task 3 review,
+// copies of each body's kind, anchor, level, litres and pending seeds exact (Task 3 review,
 // Minor 4). It is the only writer of the body list in this package. The list
 // must name exactly the index's bodies: adding or removing a body goes
 // through the index's addBody or removeBody first.
@@ -229,6 +234,11 @@ func (s *State) setWater(bodies []contracts.WaterBody) {
 		}
 		x.setBody(b, w.Kind, w.LevelMm, liters)
 		x.setAnchor(b, cellOf(w.Anchor))
+		var seeds []int32
+		for _, p := range w.Pending {
+			seeds = append(seeds, x.index(cellOf(p)))
+		}
+		x.setPending(b, seeds)
 	}
 	s.volume.SetWater(bodies)
 	s.waterWrites++

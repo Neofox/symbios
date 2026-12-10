@@ -64,6 +64,9 @@ type liquidBody struct {
 	layers []int32       // cells per layer, sized by the volume's y
 	chunks []liquidChunk // ascending by chunk
 	lips   []int32       // volume cell indices, ascending
+	// pending copies the body list's seeds (W6): volume cell indices,
+	// ascending and unique, at most 64; nil when the body has none.
+	pending []int32
 }
 
 // columnCount is one body's number of top columns in a chunk column.
@@ -119,7 +122,7 @@ func floodLiquids(v *blocks.Volume, specs []liquidSpec) (*liquidIndex, []int32, 
 	sx, sy, sz := v.Size()
 	water := v.Water()
 	if len(water) >= 1<<16 {
-		return nil, nil, fmt.Errorf("world: %d water bodies do not fit the liquid index", len(water))
+		return nil, nil, fmt.Errorf("world: %d bodies do not fit the liquid index", len(water))
 	}
 	x := &liquidIndex{
 		sx: sx, sy: sy, sz: sz, nx: sx / blocks.ChunkSize, nz: sz / blocks.ChunkSize, baseMm: blocks.BaseMm(v.Spec()),
@@ -142,13 +145,16 @@ func floodLiquids(v *blocks.Volume, specs []liquidSpec) (*liquidIndex, []int32, 
 		slot := bodySlot(k + 1)
 		a := cellOf(w.Anchor)
 		if !v.Inside(a.X, a.Y, a.Z) || !liquid(v.At(a.X, a.Y, a.Z)) {
-			return nil, nil, fmt.Errorf("world: water body %s: anchor %v is not a liquid cell", w.ID, a)
+			return nil, nil, fmt.Errorf("world: body %s: anchor %v is not a liquid cell", w.ID, a)
 		}
 		mine := v.At(a.X, a.Y, a.Z)
 		body := &liquidBody{owner: g, id: w.ID, kind: w.Kind, liquid: mine, anchor: x.index(a), level: w.LevelMm, layers: make([]int32, sy)}
 		if w.VolumeLiters != nil {
 			body.liters = *w.VolumeLiters
 			body.start = body.liters
+		}
+		for _, p := range w.Pending {
+			body.pending = append(body.pending, x.index(cellOf(p)))
 		}
 		x.bodies[k], x.byID[k] = body, idSlot{w.ID, slot}
 		label := func(c Cell) {
@@ -172,14 +178,14 @@ func floodLiquids(v *blocks.Volume, specs []liquidSpec) (*liquidIndex, []int32, 
 		for _, p := range seeds {
 			c := cellOf(p)
 			if !v.Inside(c.X, c.Y, c.Z) || v.At(c.X, c.Y, c.Z) != mine {
-				return nil, nil, fmt.Errorf("world: water body %s: seed %v is not a cell of its liquid", w.ID, c)
+				return nil, nil, fmt.Errorf("world: body %s: seed %v is not a cell of its liquid", w.ID, c)
 			}
 			switch b := x.slotAt(c); b {
 			case slot:
 			case 0:
 				label(c)
 			default:
-				return nil, nil, fmt.Errorf("world: water body %s: seed %v lies in the region of %s", w.ID, c, x.idOf(b))
+				return nil, nil, fmt.Errorf("world: body %s: seed %v lies in the region of %s", w.ID, c, x.idOf(b))
 			}
 		}
 		for head := 0; head < len(queue); head++ {
@@ -196,7 +202,7 @@ func floodLiquids(v *blocks.Volume, specs []liquidSpec) (*liquidIndex, []int32, 
 						label(n)
 					case slot:
 					default:
-						return nil, nil, fmt.Errorf("world: water body %s: its region reaches %s's", w.ID, x.idOf(b))
+						return nil, nil, fmt.Errorf("world: body %s: its region reaches %s's", w.ID, x.idOf(b))
 					}
 				case m == air && x.bottom(n.Y) < w.LevelMm:
 					frontier = append(frontier, x.index(n))
@@ -326,6 +332,7 @@ func (x *liquidIndex) ownedBody(b bodySlot) *liquidBody {
 		out.layers = slices.Clone(body.layers)
 		out.chunks = slices.Clone(body.chunks)
 		out.lips = slices.Clone(body.lips)
+		out.pending = slices.Clone(body.pending)
 		body = &out
 		x.bodies[b-1] = body
 	}
@@ -402,6 +409,7 @@ func (x *liquidIndex) chunksOf(b bodySlot) []liquidChunk         { return x.bodi
 func (x *liquidIndex) lips(b bodySlot) []int32                   { return x.bodies[b-1].lips }
 func (x *liquidIndex) anchorOf(b bodySlot) Cell                  { return x.cellAt(x.bodies[b-1].anchor) }
 func (x *liquidIndex) startOf(b bodySlot) int64                  { return x.bodies[b-1].start }
+func (x *liquidIndex) pendingOf(b bodySlot) []int32              { return x.bodies[b-1].pending }
 
 // empty reports whether body b holds no cell.
 func (x *liquidIndex) empty(b bodySlot) bool { return len(x.bodies[b-1].chunks) == 0 }
@@ -578,6 +586,18 @@ func (x *liquidIndex) setStart(b bodySlot, liters int64) {
 	if x.bodies[b-1].start != liters {
 		x.ownedBody(b).start = liters
 	}
+}
+
+// setPending replaces body b's pending seeds, which must be ascending and
+// unique volume indices; an empty list is stored as none.
+func (x *liquidIndex) setPending(b bodySlot, seeds []int32) {
+	if slices.Equal(x.pendingOf(b), seeds) {
+		return
+	}
+	if len(seeds) == 0 {
+		seeds = nil
+	}
+	x.ownedBody(b).pending = slices.Clone(seeds)
 }
 
 // setLips replaces body b's lips, which must be ascending volume indices.
