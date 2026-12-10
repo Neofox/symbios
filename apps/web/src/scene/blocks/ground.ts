@@ -175,17 +175,20 @@ export class Ground {
   }
 
   /**
-   * Whether `pub`, an edit of this Ground's store, moved only liquid (plan 5, V5): every block
-   * keeps its solidity and its wet bit (it wrote only liquid over air, liquid or another liquid),
-   * and no prop was cleared or restored. Such an edit changes no terrain mesh, no exterior column
-   * and no shadow caster.
+   * Whether `pub`, an edit of this Ground's store, moved only liquid (plan 5, V5): every cell it
+   * wrote is non-solid before and after (air or a liquid, becoming air or a liquid) unless its
+   * material is unchanged, every wet bit is unchanged, and no prop was cleared or restored. Such
+   * an edit changes no terrain mesh, no exterior column and no shadow caster. A solid that
+   * becomes another solid is never one: its look changes.
    */
   movesOnlyLiquid(pub: Pick<BlockPublication, "kind" | "store" | "previous" | "changedCells" | "changedScenery">): boolean {
     if (pub.kind !== "edit" || pub.previous !== this.store || pub.changedCells === undefined || pub.changedScenery.length > 0) return false;
     const a = this.store, b = pub.store;
-    return pub.changedCells.every(
-      (p) => (this.#category[a.materialAt(p)] === SOLID) === (this.#category[b.materialAt(p)] === SOLID) && a.wetAt(p) === b.wetAt(p),
-    );
+    return pub.changedCells.every((p) => {
+      const was = a.materialAt(p), is = b.materialAt(p);
+      const solid = this.#category[was] === SOLID || this.#category[is] === SOLID;
+      return (!solid || was === is) && a.wetAt(p) === b.wetAt(p);
+    });
   }
 
   /** The chunks, ascending, that hold a labelled cell of body `id`; empty for a body the store lacks. */

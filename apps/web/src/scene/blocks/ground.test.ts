@@ -475,6 +475,16 @@ describe("incremental labels (plan 5, V1)", () => {
     // A level that moves with no cell written moves only liquid; a cleared prop casts a shadow.
     expect(before.ground.movesOnlyLiquid({ ...pub, changedCells: [] })).toBe(true);
     expect(before.ground.movesOnlyLiquid({ ...pub, changedCells: [], changedScenery: ["prop_tree"] })).toBe(false);
+    // A solid that becomes another solid keeps its solidity but changes its look.
+    const paved = (cobble: boolean) => fixture((set) => {
+      floor(set);
+      if (cobble) set(20, 3, 20, "cobble");
+    }, []);
+    const stone = paved(false);
+    const pave = editBetween(stone, paved(true));
+    expect(pave.change.cells.map((c) => c.pos)).toEqual([{ x: 20, y: 3, z: 20 }]);
+    expect(pave.pub.previous).toBe(stone.ground.store);
+    expect(stone.ground.movesOnlyLiquid(pave.pub)).toBe(false);
     // Only an edit of the Ground's own store qualifies.
     expect(before.ground.movesOnlyLiquid({ ...pub, kind: "reload" })).toBe(false);
     expect(g2.movesOnlyLiquid(pub)).toBe(false);
