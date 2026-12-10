@@ -5,6 +5,7 @@ import (
 	"go/parser"
 	"go/token"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -157,16 +158,8 @@ func (w *slurryWatch) flowTicks() []contracts.Tick {
 	for tick := range w.flows {
 		out = append(out, tick)
 	}
-	slicesSortTicks(out)
+	slices.Sort(out)
 	return out
-}
-
-func slicesSortTicks(ticks []contracts.Tick) {
-	for i := 1; i < len(ticks); i++ {
-		for j := i; j > 0 && ticks[j] < ticks[j-1]; j-- {
-			ticks[j], ticks[j-1] = ticks[j-1], ticks[j]
-		}
-	}
 }
 
 // waitingIn is cell c's waiting reason in liquid k's run, or "".
@@ -246,7 +239,7 @@ func TestLiquidCoreIsNotWater(t *testing.T) {
 		w.run(s, 5)
 		x := s.liquids.index
 		for _, c := range cleared {
-			if _, found := slicesBinarySearch(s.liquids.runs[1].dirty, x.index(c)); !found || w.flows[5] != nil {
+			if _, found := slices.BinarySearch(s.liquids.runs[1].dirty, x.index(c)); !found || w.flows[5] != nil {
 				t.Fatalf("after tick 5 slurry's dirty set lacks %v (I30)", c)
 			}
 		}
@@ -323,19 +316,6 @@ func TestLiquidCoreIsNotWater(t *testing.T) {
 		requireIndexMatchesABuild(t, s, "the merge")
 		requireRestores(t, s, "the merge")
 	})
-}
-
-func slicesBinarySearch(list []int32, i int32) (int, bool) {
-	lo, hi := 0, len(list)
-	for lo < hi {
-		m := (lo + hi) / 2
-		if list[m] < i {
-			lo = m + 1
-		} else {
-			hi = m
-		}
-	}
-	return lo, lo < len(list) && list[lo] == i
 }
 
 // TestLiquidCoreHasNoWaterValues (L3): the non-test liquid*.go files hold no

@@ -558,20 +558,17 @@ func TestSpillThroughTheSeaAndTheSpring(t *testing.T) {
 	}
 }
 
-// stepBeforeThePass runs phases 0–2 of a liquid step for every liquid and
-// commits, as a step would before its dirty pass: the scans, dirty cells and
-// waiters are as phase 2 leaves them, before phase 3 consumes them in the
-// same step (Task 6). The tick does not advance.
+// stepBeforeThePass runs phases 0–2 of a liquid step for every liquid, as
+// the step runs them (levelPhases), and commits, as a step would before its
+// dirty pass: the scans, dirty cells and waiters are as phase 2 leaves them,
+// before phase 3 consumes them in the same step (Task 6). The tick does not
+// advance, and no event is emitted.
 func stepBeforeThePass(t testing.TB, s *State) {
 	t.Helper()
 	tk := s.newLiquidTick(liquidLimits{}.orDefaults())
 	var due []int
 	for k, spec := range s.bundle.liquidSpecs {
-		run := &s.liquids.runs[k]
-		tk.load()
-		tk.addInputs(spec, run)
-		tk.spill(spec, run)
-		tk.relevel(spec, run)
+		tk.levelPhases(spec, &s.liquids.runs[k])
 		due = append(due, k)
 	}
 	tk.commit(due)

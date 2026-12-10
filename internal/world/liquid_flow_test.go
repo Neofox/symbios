@@ -286,21 +286,16 @@ type basinPool struct {
 // cells, so each pool is walled and the air above it lies above its level.
 func basinWorld(t *testing.T, pools ...basinPool) *State {
 	t.Helper()
-	cells := map[Cell]uint16{}
-	for x := range 32 {
-		for z := range 32 {
-			cells[Cell{x, 2, z}] = bt.Stone
-		}
-	}
+	set := map[Cell]uint16{}
 	var bodies []contracts.WaterBody
 	for _, p := range pools {
 		for x := p.x0; x <= p.x1; x++ {
-			cells[Cell{x, 2, 10}] = bt.Water
+			set[Cell{x, 2, 10}] = bt.Water
 		}
 		bodies = append(bodies, pool(p.id, Cell{p.x0, 2, 10}, nil, []int32{0, 0, int32(p.x1 - p.x0 + 1)}, p.level))
 	}
 	slices.SortFunc(bodies, func(a, b contracts.WaterBody) int { return strings.Compare(string(a.ID), string(b.ID)) })
-	return liquidWorld(t, cells, bodies)
+	return liquidWorld(t, basinCells(set), bodies)
 }
 
 // TestMergeSurvivor (W5, M14, review focus 5): a dug cell joins two pools.
@@ -1026,8 +1021,8 @@ func TestFiniteBodyJoinsTheSeaByFaceContact(t *testing.T) {
 
 // TestTwoMergesFromOneFill (W5, the Task 10 ruling): wb_a spreads into the
 // dug (4,2,9), then the dug (5,2,10) touches wb_a, wb_b and wb_c. Its
-// claimant wb_c (1400 mm) spreads into it, and the one write merges wb_a
-// into wb_c (equal starts, the smaller ID: wb_a survives) and then wb_a
+// claimant wb_c (1400 mm) spreads into it, and the one write merges wb_c
+// into wb_a (equal starts, the smaller ID: wb_a survives) and then wb_a
 // into wb_b (250 L against 200). Both written cells name wb_b, the final
 // owner, which holds the 450 L over 9 cells at 1200 mm.
 func TestTwoMergesFromOneFill(t *testing.T) {

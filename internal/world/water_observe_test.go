@@ -123,10 +123,7 @@ func TestObserveWaterOnTheIsland(t *testing.T) {
 	t.Run("after G2", func(t *testing.T) {
 		s := islandState(t)
 		placeCreature(t, s, "ent_000001", Cell{419, 27, 201})
-		before := mustObserve(t, s, "ent_000001")
-		if slices.Contains(waterIDs(before), "wb_river_03") {
-			t.Logf("wb_river_03 is in sight at rest: %v", waterIDs(before))
-		}
+		mustObserve(t, s, "ent_000001")
 		digCell(t, s, LiquidSystem{}, "ent_000001", Cell{419, 26, 202})
 		flowed := false
 		for i := 0; i < 40 && !flowed; i++ {

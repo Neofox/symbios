@@ -518,7 +518,6 @@ func TestLiquidIndexCloneIsCheap(t *testing.T) {
 			liquidSink = s.liquids.clone()
 		}
 	})
-	t.Logf("liquidState.clone: %d B/op, %d allocs/op", r.AllocedBytesPerOp(), r.AllocsPerOp())
 	if r.AllocedBytesPerOp() >= 64<<10 {
 		t.Fatalf("cloning the liquid index allocates %s", r.MemString())
 	}

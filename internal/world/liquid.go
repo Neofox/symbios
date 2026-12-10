@@ -154,11 +154,7 @@ func (l LiquidSystem) step(s *State, out *StepOutput) liquidCost {
 	defer func() { s.liquids.feet = nil }()
 	for _, k := range due {
 		spec, run := specs[k], &s.liquids.runs[k]
-		t.load()
-		t.addInputs(spec, run)
-		t.spill(spec, run)
-		t.relevel(spec, run)
-		t.closeFalls(spec, run)
+		t.levelPhases(spec, run)
 		t.dirtyPass(spec, run)
 		t.splitPass(spec, run)
 	}
@@ -175,6 +171,17 @@ func (l LiquidSystem) step(s *State, out *StepOutput) liquidCost {
 	}
 	emitFlow(out, e)
 	return cost
+}
+
+// levelPhases runs phases 0–2 of liquid spec: its inputs, its spill, its
+// bodies' levels and the falls that closed. Tests stop a step here
+// (stepBeforeThePass).
+func (t *liquidTick) levelPhases(spec liquidSpec, run *liquidRun) {
+	t.load()
+	t.addInputs(spec, run)
+	t.spill(spec, run)
+	t.relevel(spec, run)
+	t.closeFalls(spec, run)
 }
 
 // liquidTick is one tick's work across the liquids due on it.
