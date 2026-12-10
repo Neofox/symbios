@@ -1,8 +1,8 @@
 # World-first plan — a living world before the creature mind
 
-**Status** — Drafted 2026-12-10, for review by Jérôme. Not yet approved for execution. Written against `block-world/base` at `9cdef65a`; status lines updated at `fffea00` the same day.
+**Status** — Drafted 2026-12-10 and approved by Jérôme the same day. W0 is plan 5, in execution; each later phase becomes its own execution plan, reviewed by Jérôme before it runs. Written against `block-world/base` at `9cdef65a`; status lines updated at `fffea00` the same day.
 
-> **For agentic workers:** this plan is a direction document, not an execution plan yet. Do not start implementing W0-W7 from it until Jérôme approves it. When approved, each phase W0-W7 becomes its own execution plan in the style of plans 1-5 (spec, tasks with checkboxes, gate, ledger), run in task order with a fresh implementer per task. A task reviewer goes only to the tasks where a bug would stay silent (simulation core, merges and splits, incremental viewer state), not to schema, wiring or gate tasks. Every phase ends with a whole-branch review. No Fable agents. Every phase ends with `make test` and `make smoke` green. Phases that touch the store also run `make db-test` against a local Postgres.
+> **For agentic workers:** this plan is an approved direction document, not an execution plan. Do not implement a phase from it directly: each phase W1-W7 first becomes its own execution plan in the style of plans 1-5 (spec, tasks with checkboxes, gate, ledger), run in task order with a fresh implementer per task. A task reviewer goes only to the tasks where a bug would stay silent (simulation core, merges and splits, incremental viewer state), not to schema, wiring or gate tasks. Every phase ends with a whole-branch review. No Fable agents. Every phase ends with `make test` and `make smoke` green. Phases that touch the store also run `make db-test` against a local Postgres.
 
 **Sources** — `docs/architecture.md` §2, §4, §12; `docs/brainstorming/Symbios Cognitive Architecture and Emergent Intelligence.md`; `docs/brainstorming/Symbios Core Architecture and Agent Implementation Plan.md`; `docs/brainstorming/Symbios Universe Engine Ecology and World Lab.md`; `docs/superpowers/plans/2026-12-08-block-world-roadmap.md`; `docs/superpowers/plans/2026-12-10-block-world-5-water.md`; `docs/adr/0012-block-world.md`; `docs/adr/0011-shared-island-terrain.md`; `docs/adr/0004-action-lifecycle-and-determinism.md`; `worlds/island/manifest.json`; `worlds/island/entities.json`.
 
@@ -355,7 +355,7 @@ Do not paper over these. Each one needs a ruling recorded as an amendment to the
 
 ## 8. Ledger
 
-- [ ] 2026-12-10: drafted for review, not yet approved for execution.
+- [x] 2026-12-10: drafted for review.
 - [x] 2026-12-10: Jérôme ruled the mind waits until the world is finished (§5.1). Status lines, W0 tasks, W1 kernel basis, W2 rain scope and split-search risk, the W5 lava option, the review policy and contradiction 14 updated after a controller read.
-- [ ] Approval by Jérôme: pending. Record the approval and any revisions here.
+- [x] 2026-12-10: approved by Jérôme, with the edits above.
 - [ ] On approval, split W0-W7 into execution plans in the style of plans 1-5, and relabel the roadmap (plan 6 becomes 3.1.0, not 2.3.0).
