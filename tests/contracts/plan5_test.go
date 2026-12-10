@@ -3,6 +3,7 @@ package contracts_test
 import (
 	"os"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"strings"
 	"testing"
@@ -76,9 +77,10 @@ func TestPlan5Surface(t *testing.T) {
 		if _, err := contracts.Decode[contracts.Observation](raw); err != nil {
 			t.Fatal(err)
 		}
-		without := strings.Replace(string(raw), `"water": [],`, "", 1)
+		// The fixture's list may be empty or hold bodies: drop it whole.
+		without := regexp.MustCompile(`(?s)"water":\s*\[.*?\],`).ReplaceAllString(string(raw), "")
 		if without == string(raw) {
-			t.Fatal("fixture has no water: []")
+			t.Fatal("fixture has no water list")
 		}
 		if _, err := contracts.Decode[contracts.Observation]([]byte(without)); err == nil {
 			t.Error("Observation without water accepted")

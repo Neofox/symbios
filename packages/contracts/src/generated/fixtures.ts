@@ -2630,7 +2630,21 @@ export const ObservationFixtures: Readonly<Record<string, T.Observation>> = {
         "gatherable": false
       }
     ],
-    "water": [],
+    "water": [
+      {
+        "bodyId": "wb_pond",
+        "kind": "pool",
+        "levelMm": 375,
+        "flowing": false,
+        "nearest": {
+          "x": 274,
+          "y": 16,
+          "z": 266
+        },
+        "distanceMeters": 14.03,
+        "cellsInRange": 64
+      }
+    ],
     "visibleEntities": [
       {
         "entityId": "ent_000010",
@@ -2790,7 +2804,21 @@ export const ObservationFixtures: Readonly<Record<string, T.Observation>> = {
       "nearest": []
     },
     "scenery": [],
-    "water": [],
+    "water": [
+      {
+        "bodyId": "wb_pond",
+        "kind": "pool",
+        "levelMm": 375,
+        "flowing": false,
+        "nearest": {
+          "x": 274,
+          "y": 16,
+          "z": 266
+        },
+        "distanceMeters": 14.03,
+        "cellsInRange": 64
+      }
+    ],
     "visibleEntities": [
       {
         "entityId": "ent_000010",
