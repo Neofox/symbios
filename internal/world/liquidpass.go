@@ -300,12 +300,16 @@ func (p *liquidPass) admit(c Cell) bool {
 	return true
 }
 
-// queueRule queues cell i by the liquid-cell row: unless it was settled this
-// step (I10).
+// queueRule queues cell i by the liquid-cell row. A cell already settled
+// this step is not popped again (I10), but it stays dirty for the next step:
+// it was settled against levels that have moved since, and no later write
+// may come beside it to unsettle it (G1; the Task 6 review's Important 1).
 func (p *liquidPass) queueRule(i int32) {
-	if _, done := p.settled[i]; !done {
-		p.queue.push(i)
+	if _, done := p.settled[i]; done {
+		p.carry = append(p.carry, i)
+		return
 	}
+	p.queue.push(i)
 }
 
 // requeue queues cell i again: a write to it or beside it, a scan, a merge or

@@ -600,9 +600,81 @@ func TestEdgeIsAWallForNow(t *testing.T) {
 	noBlocksChanged(t, stepToWater(t, s))
 }
 
+// settledWorld is the Task 6 review's reproduction (fix round 1): a basin
+// world where
+//   - wb_b is (6,2,10) and (7,2,10) at 1180 mm (90 L);
+//   - L = (8,2,10) is air beside it, which a third cell would leave too
+//     shallow (W2);
+//   - wb_s fills x 9–13, z 8–11 at y3 on stone, at 2000 mm (2,500 L), walled
+//     at y3 by stone at x 8 and 14 (z 8–11) and z 7 and 12 (x 9–13); the wall
+//     cell l = (8,3,10) stands over L;
+//   - n = (6,3,10) is air over wb_b, walled by stone at (5,3,10), (7,3,10),
+//     (6,3,11) and (6,3,9).
+func settledWorld(t *testing.T) *State {
+	t.Helper()
+	set := map[Cell]uint16{{6, 2, 10}: bt.Water, {7, 2, 10}: bt.Water, {8, 2, 10}: air}
+	for x := 9; x <= 13; x++ {
+		for z := 8; z <= 11; z++ {
+			set[Cell{x, 3, z}] = bt.Water
+		}
+		set[Cell{x, 3, 7}], set[Cell{x, 3, 12}] = bt.Stone, bt.Stone
+	}
+	for z := 8; z <= 11; z++ {
+		set[Cell{8, 3, z}], set[Cell{14, 3, z}] = bt.Stone, bt.Stone
+	}
+	for _, c := range []Cell{{5, 3, 10}, {7, 3, 10}, {6, 3, 11}, {6, 3, 9}} {
+		set[c] = bt.Stone
+	}
+	return liquidWorld(t, basinCells(set), []contracts.WaterBody{
+		pool("wb_b", Cell{6, 2, 10}, nil, []int32{0, 0, 2}, 1180),
+		pool("wb_s", Cell{9, 3, 8}, nil, []int32{0, 0, 0, 20}, 2000),
+	})
+}
+
+// TestSettledFrontierIsCarried (G1, I10; the Task 6 review's Important 1):
+// clearing (6,3,9) dirties n, which the pass settles first as no frontier.
+// Clearing l opens wb_s over L: its pour and the merges that follow end with
+// wb_s holding wb_b's cells and 2,590 L at 1922 mm, above n's bottom. The
+// rise reaches n only through wb_b's old cells, after n was settled, so n
+// must stay dirty for the next step rather than be dropped; it then spreads,
+// and the world comes to rest with nothing dirty and only depth waiters.
+func TestSettledFrontierIsCarried(t *testing.T) {
+	s := settledWorld(t)
+	start := finiteLiters(s)
+	n := Cell{6, 3, 10}
+	clearCell(t, s, Cell{6, 3, 9})
+	clearCell(t, s, Cell{8, 3, 10})
+	e := flowOf(t, s, stepToWater(t, s))
+	if !slices.Equal(e.Water.Removed, []contracts.WaterBodyID{"wb_b"}) {
+		t.Fatalf("step 1: water %s", jsonOf(t, e.Water))
+	}
+	if b := bodyOf(t, s, "wb_s"); b.LevelMm != 1922 || *b.VolumeLiters != 2590 {
+		t.Fatalf("step 1: wb_s %s", jsonOf(t, b))
+	}
+	for step := range 6 {
+		stepToWater(t, s)
+		requireLedger(t, s, start)
+		requireIndexMatchesABuild(t, s, fmt.Sprintf("step %d", step+2))
+	}
+	if f := s.classify(n, waterSpec(t, s)); s.volume.At(n.X, n.Y, n.Z) != bt.Water || f.Kind != notFrontier {
+		t.Fatalf("n holds %d and classifies %+v", s.volume.At(n.X, n.Y, n.Z), f)
+	}
+	// Through n and the cleared (6,3,9), wb_s spreads over the open stone of
+	// y3 until a further cell would leave less than 125 mm: 3 cells in y2
+	// and 71 in y3 at 1625 mm. The cells beyond wait for depth, which is rest.
+	requirePool(t, s, "wb_s", 2590, 1625, map[int]int32{2: 3, 3: 71})
+	run := s.liquids.runs[0]
+	if len(run.dirty) != 0 || len(run.scans) != 0 || slices.ContainsFunc(run.waiting, func(w liquidWait) bool { return w.Reason != reasonDepth }) {
+		t.Fatalf("at rest: dirty %v, waiting %v, scans %v", run.dirty, run.waiting, run.scans)
+	}
+	noBlocksChanged(t, stepToWater(t, s))
+	requireRestores(t, s, "at rest")
+}
+
 // TestEveryCommitValidates (review focus 2): with a write budget of 1 the
-// pit, the drain and the island's enclosed pit take several steps, and every
-// state between water steps validates, restores and hashes alike.
+// pit, the drain, the terrace's drain and the island's enclosed pit take
+// several steps, and every state between water steps validates, restores and
+// hashes alike.
 func TestEveryCommitValidates(t *testing.T) {
 	one := LiquidSystem{limits: liquidLimits{Writes: 1}}
 	// After every water step the state validates and restores, and the
@@ -635,6 +707,20 @@ func TestEveryCommitValidates(t *testing.T) {
 		if s.volume.At(8, 3, 10) != air {
 			t.Fatal("the cell above the level did not drain")
 		}
+	})
+	// Review focus 2 itself: wb_t spills to 1875 mm at its first step, and
+	// its 5 cells in y4 now lie above the level; one write a step drains them
+	// one by one, so each save in between holds cells above the level.
+	t.Run("terrace mid-drain", func(t *testing.T) {
+		s := terraceWorld(t)
+		for left := int32(4); left >= 0; left-- {
+			check(t, s, 1)
+			b := bodyOf(t, s, "wb_t")
+			if got := s.liquids.index.layers(mustSlot(t, s, "wb_t"))[4]; got != left || b.LevelMm != 1875 {
+				t.Fatalf("wb_t holds %d cells in y4 at %d mm, want %d at 1875", got, b.LevelMm, left)
+			}
+		}
+		requirePool(t, s, "wb_t", 375, 1875, map[int]int32{3: 4})
 	})
 	t.Run("island pit", func(t *testing.T) {
 		if testing.Short() {
