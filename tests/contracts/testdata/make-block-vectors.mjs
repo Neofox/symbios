@@ -534,6 +534,21 @@ const wSlurry = worldCase("a water body and a slurry body face to face", (() => 
   ],
 }, []);
 
+// W9. Contact wetness across x and z chunk faces (plan 5, W8): a pool sunk one block into grass
+// at x 12..15, z 12..15, in chunk 0, wets the grass beside it at x 16, in chunk 1, and at z 16, in
+// chunk 2. 16 water blocks at -3625 mm, so 16 * 375 / 4 L.
+const wWetFaces = worldCase("contact wetness across x and z chunk faces", (() => {
+  const p = painter(V16.size);
+  p.ground(0, 32, 0, 32, 8, "grass");
+  p.ground(12, 16, 12, 16, 7, "pond_bed").water(12, 16, 8, 9, 12, 16);
+  return p.wetBesideWater();
+})(), {
+  volume: V16,
+  water: [
+    { id: "wb_pool", kind: "pool", anchor: { x: 12, y: 8, z: 12 }, levelMm: -3625, volumeLiters: 1500, falls: [] },
+  ],
+}, []);
+
 // Fingerprints only: the world fingerprint hashes volumeLiters as an int64, so a volume that needs
 // its high word is pinned here, on W3's chunks. No validator reads these.
 const fingerprintCases = [];
@@ -758,6 +773,8 @@ rejectWorld("a dry wettable cell beside water", "chunk 0: wettable cell (0,3,0) 
 rejectWorld("the first offending cell wins", "chunk 0: wet cell (0,2,0) has no water face-neighbour", (w) => { dry(w, 0, [1, 3, 0]); wetten(w, 0, [0, 2, 0]); });
 rejectWorld("the first offending chunk wins", "chunk 0: wettable cell (0,3,0) touches a wetting liquid and is not wet", (w) => { wetten(w, 3, [24, 8, 24]); dry(w, 0, [0, 3, 0]); });
 rejectWorld("dry sand under the sea, across a chunk face", "chunk 0: wettable cell (0,15,0) touches a wetting liquid and is not wet", (w) => { dry(w, 0, [0, 15, 0]); }, worldCases[2].world);
+rejectWorld("dry grass beside water, across an x chunk face", "chunk 1: wettable cell (16,8,12) touches a wetting liquid and is not wet", (w) => { dry(w, 1, [16, 8, 12]); }, wWetFaces);
+rejectWorld("dry grass beside water, across a z chunk face", "chunk 2: wettable cell (12,8,16) touches a wetting liquid and is not wet", (w) => { dry(w, 2, [12, 8, 16]); }, wWetFaces);
 rejectWorld("a wet cell beside slurry only", "chunk 0: wet cell (8,7,4) has no water face-neighbour", (w) => { wetten(w, 0, [8, 7, 4]); }, wSlurry);
 
 // VerifyFingerprints guards the volume before it sizes anything. Some of these volumes are

@@ -616,6 +616,20 @@ func (x *liquidIndex) addLip(b bodySlot, i int32) {
 	}
 }
 
+// lipOwners is the bodies whose lips hold cell i, in ascending slot.
+func (x *liquidIndex) lipOwners(i int32) []bodySlot {
+	var out []bodySlot
+	for k, body := range x.bodies {
+		if body == nil || len(body.lips) == 0 {
+			continue
+		}
+		if _, found := slices.BinarySearch(body.lips, i); found {
+			out = append(out, bodySlot(k+1))
+		}
+	}
+	return out
+}
+
 // dropLip removes cell i from every body's lips but keep's (0 for none): a
 // stale lip may belong to a body it no longer touches (I15).
 func (x *liquidIndex) dropLip(i int32, keep bodySlot) {

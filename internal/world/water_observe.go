@@ -63,14 +63,15 @@ func (s *State) observedWater(from contracts.Vec3, feet Cell) ([]contracts.Obser
 		dist  float64
 	}
 	list := make([]ranked, 0, len(found))
+	var bodies []contracts.WaterBody // the body list, copied once, ascending by ID
+	if len(found) > 0 {
+		bodies = s.volume.Water()
+	}
 	for b, bst := range found {
 		id := x.idOf(b)
 		flowing := x.kindOf(b) == contracts.WaterBodyKindSpring
-		for _, w := range s.volume.Water() {
-			if w.ID == id {
-				flowing = flowing || len(w.Falls) > 0
-				break
-			}
+		if k, ok := slices.BinarySearchFunc(bodies, id, func(w contracts.WaterBody, id contracts.WaterBodyID) int { return cmp.Compare(w.ID, id) }); ok {
+			flowing = flowing || len(bodies[k].Falls) > 0
 		}
 		list = append(list, ranked{contracts.ObservedWater{BodyID: id, Kind: x.kindOf(b), LevelMm: x.levelOf(b), Flowing: flowing,
 			Nearest:        contracts.BlockPos{X: int64(bst.cell.X), Y: int64(bst.cell.Y), Z: int64(bst.cell.Z)},

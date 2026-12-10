@@ -4,8 +4,6 @@ import (
 	"cmp"
 	"fmt"
 	"slices"
-	"strconv"
-	"strings"
 
 	"symbios/generated/go/contracts"
 	"symbios/internal/blocks"
@@ -247,8 +245,10 @@ func (t *liquidTick) startLevel(b bodySlot) int64 {
 	return x.levelOf(b)
 }
 
-// rename makes each change's body the one that owns the cell at the end of
-// the tick, following the tick's merges (the Task 10 ruling).
+// rename makes each change's body the cell's owner after the step's merges,
+// following the tick's merges (the Task 10 ruling, as amended by the final
+// review): a same-tick split relabels after the write, and the viewer floods
+// each fresh body from its anchor.
 func (t *liquidTick) rename() {
 	for i := range t.changes {
 		ch := &t.changes[i]
@@ -458,6 +458,39 @@ func (t *liquidTick) closeFalls(spec liquidSpec, run *liquidRun) {
 	run.dirty = mergeSorted(run.dirty, slices.Compact(lips))
 }
 
+// redirtyClosed sends body b's lips beside the at of each fall in was that
+// now lacks, and whose target still exists and is not lower than b, back to
+// its liquid's dirty set. closeFalls covers a fall that phases 1 and 2
+// close; this covers one the step's pass closes (a merge or a pour lifts the
+// target, a spread lowers the source), dropped at commit, and one an edit
+// closes (editCell). The next pass then runs the lip rule at the levels
+// that closed it: a target that is not lower takes the connecting write
+// that merges the two (W5, I7). Without it the source's lips stay settled
+// and the pair rests apart for good.
+func (s *State) redirtyClosed(b bodySlot, was, now []contracts.WaterFall) {
+	x := s.liquids.index
+	var lips []int32
+	for _, f := range was {
+		if slices.Contains(now, f) {
+			continue
+		}
+		if d, ok := x.slotOf(f.To); !ok || x.levelOf(d) < x.levelOf(b) {
+			continue
+		}
+		for _, i := range x.lips(b) {
+			if touches(x.cellAt(i), cellOf(f.At)) {
+				lips = append(lips, i)
+			}
+		}
+	}
+	if len(lips) == 0 {
+		return
+	}
+	slices.Sort(lips)
+	run := s.runOf(x.liquidOf(b))
+	run.dirty = mergeSorted(run.dirty, slices.Compact(lips))
+}
+
 // commit writes the body list once for the tick, and only when a body of a
 // liquid that stepped differs from the tick's start, or the tick formed or
 // removed one: each body as the liquid index holds it, its anchor, level and
@@ -488,6 +521,7 @@ func (t *liquidTick) commit(due []int) bool {
 				w.LevelMm, w.VolumeLiters = x.levelOf(b), &liters
 			}
 			w.Falls = s.fallsAt(b, t.startLevel(b))
+			s.redirtyClosed(b, prior.Falls, w.Falls)
 			w.Pending = x.pendingPos(b)
 			changed = changed || !sameBody(w, prior)
 		}
@@ -631,7 +665,7 @@ func compareScan(a, b liquidScan) int {
 func newLiquidState(b *Bundle, index *liquidIndex) *liquidState {
 	l := &liquidState{index: index, runs: make([]liquidRun, len(b.liquidSpecs)), nextBody: 1}
 	for _, e := range index.byID {
-		if n, err := strconv.ParseUint(strings.TrimPrefix(string(e.id), "wb_f"), 10, 64); err == nil && strings.HasPrefix(string(e.id), "wb_f") {
+		if n, ok := formedNumber(e.id); ok {
 			l.nextBody = max(l.nextBody, n+1)
 		}
 	}

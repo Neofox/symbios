@@ -281,18 +281,28 @@ func (s *State) buildableLiquid(c Cell) bool {
 // returns the cell changes and the water change of the edit. A cell of a
 // body leaves it: the body keeps its volume and takes the level LevelOf
 // gives over its cells, its anchor moves when it stood on c, its falls at c
-// drop, and the local test gives it its seeds (cutLiquid). Each fall into a
-// body whose level rose to its source's drops too (I7). The cell and its
-// neighbours are dirty for the next liquid step, which sees the rise.
+// drop, and the local test gives it its seeds (cutLiquid). A lip at c stops
+// being one (dropLip), and each body that held it keeps only the falls its
+// other lips still give (fallsOf), so the build lists no fall through the
+// block and the next step spills none through it. Each fall into a
+// body whose level rose to its source's drops too (I7), and the source's
+// lips beside its at go back to the dirty set (redirtyClosed), so the next
+// pass merges the pair. The cell and its neighbours are dirty for the next
+// liquid step, which sees the rise.
 func (s *State) editCell(c Cell, m uint16) ([]contracts.BlockCellChange, contracts.WaterChange) {
 	x := s.liquids.index
 	before := s.volume.Water()
 	b := x.slotAt(c)
+	i := x.index(c)
+	lost := x.lipOwners(i)
 	changes := s.applyCells([]cellWrite{{C: c, M: m}})
-	if b == 0 {
+	if b == 0 && len(lost) == 0 {
 		return changes, contracts.WaterChange{Bodies: []contracts.WaterBody{}, Removed: []contracts.WaterBodyID{}}
 	}
-	s.cutLiquid(c, b)
+	if b != 0 {
+		s.cutLiquid(c, b)
+	}
+	x.dropLip(i, 0)
 	after := make([]contracts.WaterBody, 0, len(x.byID))
 	for _, w := range before {
 		d, ok := x.slotOf(w.ID)
@@ -307,10 +317,17 @@ func (s *State) editCell(c Cell, m uint16) ([]contracts.BlockCellChange, contrac
 			}
 			w.Pending = x.pendingPos(d)
 		}
+		was := w.Falls
 		w.Falls = slices.DeleteFunc(slices.Clone(w.Falls), func(f contracts.WaterFall) bool {
 			to, ok := x.slotOf(f.To)
 			return cellOf(f.At) == c || !ok || x.levelOf(to) >= x.levelOf(d)
 		})
+		if slices.Contains(lost, d) {
+			// A fall the remaining lips no longer give drops; none is added.
+			now := s.fallsOf(d)
+			w.Falls = slices.DeleteFunc(w.Falls, func(f contracts.WaterFall) bool { return !slices.Contains(now, f) })
+		}
+		s.redirtyClosed(d, was, w.Falls)
 		after = append(after, w)
 	}
 	s.setWater(after)

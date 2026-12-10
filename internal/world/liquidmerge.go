@@ -3,6 +3,8 @@ package world
 import (
 	"fmt"
 	"slices"
+	"strconv"
+	"strings"
 
 	"symbios/generated/go/contracts"
 	"symbios/internal/blocks"
@@ -54,12 +56,13 @@ func (s *State) relevel(b bodySlot) {
 }
 
 // mergeBodies merges bodies a and b of one liquid, whose cells touch, and
-// returns the survivor (W5): the sea, else the spring, else the larger
-// start-of-step volume, then an ID without the wb_f prefix, then the smaller
-// ID. The other body's cells move to the survivor through its own chunk
-// list, so the sea, which always survives, is never relabelled. Volumes add;
-// a finite body merged into the sea counts in seaIn, into the spring against
-// springOut (I12). The survivor's level follows LevelOf over the union; the
+// returns the survivor (W5): the sea, else the spring, else an ID without
+// the wb_f prefix (formedID), then the larger start-of-step volume, then the
+// smaller ID: a body the step formed never absorbs a named one, whatever
+// their volumes. The other body's cells move to the survivor through its own
+// chunk list, so the sea, which always survives, is never relabelled. Volumes
+// add; a finite body merged into the sea counts in seaIn, into the spring
+// against springOut (I12). The survivor's level follows LevelOf over the union; the
 // absorbed cells and lips go back to the dirty set, so cells above the new
 // level drain and the new lowest lip sets the spill level. keep takes both
 // bodies' pending seeds, and gone's anchor when gone has seeds (W6).
@@ -118,18 +121,31 @@ func (s *State) outlives(b, a bodySlot) bool {
 	if rb, ra := survivorRank(x.kindOf(b)), survivorRank(x.kindOf(a)); rb != ra {
 		return rb > ra
 	}
-	if sb, sa := x.startOf(b), x.startOf(a); sb != sa {
-		return sb > sa
-	}
 	if fb, fa := formedID(x.idOf(b)), formedID(x.idOf(a)); fb != fa {
 		return !fb
+	}
+	if sb, sa := x.startOf(b), x.startOf(a); sb != sa {
+		return sb > sa
 	}
 	return x.idOf(b) < x.idOf(a)
 }
 
-// formedID reports whether id names a body the liquid step formed (I8).
+// formedID reports whether id names a body the liquid step formed (I8):
+// wb_f followed by digits only, as newLiquidState reads it.
 func formedID(id contracts.WaterBodyID) bool {
-	return len(id) > 4 && id[:4] == "wb_f"
+	_, ok := formedNumber(id)
+	return ok
+}
+
+// formedNumber is the number of a body the liquid step formed, wb_f
+// followed by digits only; ok is false for any other ID.
+func formedNumber(id contracts.WaterBodyID) (uint64, bool) {
+	digits, ok := strings.CutPrefix(string(id), "wb_f")
+	if !ok || digits == "" || strings.TrimLeft(digits, "0123456789") != "" {
+		return 0, false
+	}
+	n, err := strconv.ParseUint(digits, 10, 64)
+	return n, err == nil
 }
 
 // cutLiquid takes cell c, just written to air or built over, out of body b

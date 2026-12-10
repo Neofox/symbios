@@ -212,6 +212,11 @@ func inBody(feet, c Cell, above int) bool {
 	return feet.X == c.X && feet.Z == c.Z && c.Y >= feet.Y && c.Y <= feet.Y+above
 }
 
+// maxFalls is the schema's bound on a body's falls (falls.maxItems): a body
+// with more would make its checkpoint unrestorable and its stream message
+// invalid.
+const maxFalls = 256
+
 // counted reports whether lip cell c counts toward body b's spill: its bottom
 // lies below b's level (I15).
 func (x *liquidIndex) counted(b bodySlot, c Cell) bool { return x.countsAt(c, x.levelOf(b)) }
@@ -223,7 +228,9 @@ func (x *liquidIndex) countsAt(c Cell, level int64) bool { return x.bottom(c.Y) 
 // fallsOf is body b's falls (I6): the distinct (at, to) pairs over every
 // contact between one of b's counted lips and a face-adjacent cell of b, where
 // to is the body of the same liquid the lip's trace reaches, strictly lower
-// than b (I7). They are in canonical order: by at's volume index, then by to.
+// than b (I7). They are in canonical order: by at's volume index, then by to,
+// and only the first maxFalls are kept: a lip beside none of them counts
+// toward the first fall (planSpill), as a lip beside no fall's at does (W3).
 func (s *State) fallsOf(b bodySlot) []contracts.WaterFall {
 	return s.fallsAt(b, s.liquids.index.levelOf(b))
 }
@@ -259,6 +266,7 @@ func (s *State) fallsAt(b bodySlot, level int64) []contracts.WaterFall {
 		return cmp.Or(cmp.Compare(a.at, b.at), cmp.Compare(a.to, b.to))
 	})
 	falls = slices.Compact(falls)
+	falls = falls[:min(len(falls), maxFalls)]
 	out := make([]contracts.WaterFall, len(falls))
 	for j, f := range falls {
 		out[j] = contracts.WaterFall{At: posOf(x.cellAt(f.at)), To: f.to}
