@@ -30,12 +30,17 @@ function quads(m: WaterMeshData): Quad[] {
   return out;
 }
 
-/** The cells ("x,z" block columns) covered by up-facing surface triangles at world y, merged quads included. */
+/**
+ * The cells ("x,z" block columns) covered by up-facing surface triangles at world y, merged quads
+ * included. Positions are float32, so y is compared as float32: -0.3 m, a level a one-cell pool
+ * reaches (plan 5, W1), is not exact.
+ */
 function topCells(meshes: Iterable<WaterMeshData>, y: number): Set<string> {
   const cells = new Set<string>();
+  const f32 = Math.fround(y);
   for (const m of meshes) {
     for (const q of quads(m)) {
-      if (q.normal[1] !== 1 || q.y0 !== y || q.y1 !== y) continue;
+      if (q.normal[1] !== 1 || q.y0 !== f32 || q.y1 !== f32) continue;
       // Triangles of a rectangle share its bounding box: rasterise cell centres inside it.
       for (let bx = Math.round((q.x0 + 4) * 2); bx < Math.round((q.x1 + 4) * 2); bx++)
         for (let bz = Math.round((q.z0 + 4) * 2); bz < Math.round((q.z1 + 4) * 2); bz++) cells.add(`${bx},${bz}`);
@@ -62,8 +67,8 @@ describe("top faces over the exposed footprint", () => {
     const f = fixture((set) => {
       floor(set);
       carve(set, 3, cells);
-    }, [body("p1", { x: 4, y: 3, z: 4 }, -250)]);
-    expect(tops(f, -0.25)).toEqual(new Set(cells.map(([x, z]) => `${x},${z}`)));
+    }, [body("p1", { x: 4, y: 3, z: 4 }, -300)]);
+    expect(tops(f, -0.3)).toEqual(new Set(cells.map(([x, z]) => `${x},${z}`)));
     const meshes = [...waterRegions(f.ground).values()];
     expect(meshes).toHaveLength(1);
     expect(area(meshes[0]!)).toBeCloseTo(5 * 0.25, 9);
@@ -75,9 +80,9 @@ describe("top faces over the exposed footprint", () => {
     const f = fixture((set) => {
       floor(set);
       carve(set, 3, [...a, ...b]);
-    }, [body("p1", { x: 4, y: 3, z: 4 }, -250), body("p2", { x: 12, y: 3, z: 12 }, -250)]);
-    expect(tops(f, -0.25)).toEqual(new Set([...a, ...b].map(([x, z]) => `${x},${z}`)));
-    expect(tops(f, -0.25).has("8,8")).toBe(false);
+    }, [body("p1", { x: 4, y: 3, z: 4 }, -300), body("p2", { x: 12, y: 3, z: 12 }, -300)]);
+    expect(tops(f, -0.3)).toEqual(new Set([...a, ...b].map(([x, z]) => `${x},${z}`)));
+    expect(tops(f, -0.3).has("8,8")).toBe(false);
   });
 
   it("keeps different levels at their own Y", () => {
@@ -86,9 +91,9 @@ describe("top faces over the exposed footprint", () => {
       carve(set, 3, [[4, 4]]);
       set(10, 3, 10, "water");
       set(10, 4, 10, "water");
-    }, [body("a", { x: 4, y: 3, z: 4 }, -250), body("b", { x: 10, y: 3, z: 10 }, 250)]);
-    expect(tops(f, -0.25)).toEqual(new Set(["4,4"]));
-    expect(tops(f, 0.25)).toEqual(new Set(["10,10"]));
+    }, [body("a", { x: 4, y: 3, z: 4 }, -300), body("b", { x: 10, y: 3, z: 10 }, 300)]);
+    expect(tops(f, -0.3)).toEqual(new Set(["4,4"]));
+    expect(tops(f, 0.3)).toEqual(new Set(["10,10"]));
   });
 
   it("draws water under a bridge at its own Y, deck above untouched", () => {
@@ -97,8 +102,8 @@ describe("top faces over the exposed footprint", () => {
       floor(set);
       carve(set, 3, cells);
       for (const [x, z] of cells) set(x, 6, z, "plank"); // a deck two blocks above the water
-    }, [body("p1", { x: 4, y: 3, z: 4 }, -250)]);
-    expect(tops(f, -0.25)).toEqual(new Set(cells.map(([x, z]) => `${x},${z}`)));
+    }, [body("p1", { x: 4, y: 3, z: 4 }, -300)]);
+    expect(tops(f, -0.3)).toEqual(new Set(cells.map(([x, z]) => `${x},${z}`)));
     // No surface appears at the deck.
     for (const m of waterRegions(f.ground).values()) for (const q of quads(m)) expect(q.y0).toBeLessThan(wy(6) - 1e-9);
   });
@@ -117,8 +122,8 @@ describe("top faces over the exposed footprint", () => {
       floor(set);
       carve(set, 3, [[8, 8]]);
       set(8, 4, 8, "plank");
-    }, [body("p1", { x: 8, y: 3, z: 8 }, -250)]);
-    expect(tops(f, -0.25)).toEqual(new Set(["8,8"]));
+    }, [body("p1", { x: 8, y: 3, z: 8 }, -300)]);
+    expect(tops(f, -0.3)).toEqual(new Set(["8,8"]));
   });
 
   it("skips water below its level's cell and cells a body's level does not reach", () => {
@@ -127,9 +132,9 @@ describe("top faces over the exposed footprint", () => {
       floor(set);
       set(5, 3, 5, "water");
       set(5, 4, 5, "water");
-    }, [body("p1", { x: 5, y: 3, z: 5 }, 250)]);
-    expect(tops(f, 0.25)).toEqual(new Set(["5,5"]));
-    expect(tops(f, -0.25).size).toBe(0);
+    }, [body("p1", { x: 5, y: 3, z: 5 }, 300)]);
+    expect(tops(f, 0.3)).toEqual(new Set(["5,5"]));
+    expect(tops(f, -0.3).size).toBe(0);
   });
 
   it("covers a sea with a horizon outside the volume, and no sea without a horizon", () => {
@@ -150,21 +155,21 @@ describe("top faces over the exposed footprint", () => {
     const pond = fixture((set) => {
       floor(set);
       set(5, 3, 5, "water");
-    }, [body("p1", { x: 5, y: 3, z: 5 }, -250)]);
+    }, [body("p1", { x: 5, y: 3, z: 5 }, -300)]);
     expect(waterHorizon(pond.ground)).toBeUndefined();
   });
 });
 
 describe("falls", () => {
   // An upper pool at layer 5 (level 1 m) beside the lip cell (4,5,4), draining toward +x into a
-  // lower pool at layer 3 (level -0.25 m) at (5,3,4).
+  // lower pool at layer 3 (level -0.3 m) at (5,3,4).
   const f = fixture((set) => {
     floor(set);
     set(4, 4, 4, "stone");
     set(4, 5, 4, "water");
     set(5, 3, 4, "water");
   }, [
-    body("low", { x: 5, y: 3, z: 4 }, -250),
+    body("low", { x: 5, y: 3, z: 4 }, -300),
     body("up", { x: 4, y: 5, z: 4 }, 1000, "pool", [{ at: { x: 4, y: 5, z: 4 }, to: "low" }]),
   ]);
 
@@ -173,7 +178,7 @@ describe("falls", () => {
     expect(sheets.length).toBeGreaterThan(0);
     for (const q of sheets) {
       expect(q.normal).toEqual([1, 0, 0]);
-      expect(q.y0).toBe(-0.25);
+      expect(q.y0).toBe(Math.fround(-0.3));
       expect(q.y1).toBe(1);
       expect(q.z0).toBe(wz(4));
       expect(q.z1).toBe(wz(5));
@@ -214,7 +219,7 @@ describe("the water look", () => {
     const f = fixture((set) => {
       floor(set);
       set(5, 3, 5, "water");
-    }, [body("p1", { x: 5, y: 3, z: 5 }, -250)]);
+    }, [body("p1", { x: 5, y: 3, z: 5 }, -300)]);
     rig.apply(f.ground);
     const meshes = rig.group.children.filter((o): o is Mesh => (o as Mesh).isMesh);
     expect(meshes.length).toBe(1);
@@ -233,7 +238,7 @@ describe("incremental updates", () => {
     floor(set, size);
     set(4, 3, 4, "water");
     set(70, 3, 4, "water");
-  }, [body("a", { x: 4, y: 3, z: 4 }, -250), body("b", { x: 70, y: 3, z: 4 }, -250)], size);
+  }, [body("a", { x: 4, y: 3, z: 4 }, -300), body("b", { x: 70, y: 3, z: 4 }, -300)], size);
   const pub = (prev: Fixture, next: Fixture, changedChunks: number[], changedBodies: string[]): BlockPublication => ({
     kind: "edit", store: next.store, previous: prev.store, changedChunks, changedBodies, changedCells: undefined, changedScenery: [],
   });
@@ -250,7 +255,7 @@ describe("incremental updates", () => {
       set(4, 3, 4, "water");
       set(5, 3, 4, "water");
       set(70, 3, 4, "water");
-    }, [body("a", { x: 4, y: 3, z: 4 }, -250), body("b", { x: 70, y: 3, z: 4 }, -250)], size);
+    }, [body("a", { x: 4, y: 3, z: 4 }, -300), body("b", { x: 70, y: 3, z: 4 }, -300)], size);
     // chunk 0 holds x 0..15
     rig.apply(a.ground.update(pub(a, b, [0], [])), pub(a, b, [0], []));
     const after = rig.group.children.slice();

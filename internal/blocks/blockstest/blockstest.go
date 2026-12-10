@@ -116,3 +116,36 @@ func World(r c.BlockRules, fill func(int, int, int) uint16, wet func(int, int, i
 	w.Fingerprint = blocks.WorldFingerprint(fps, w.Water)
 	return w
 }
+
+// WaterLiquid is a fresh copy of water's liquid rules (plan 5, L1), as the
+// island manifest carries them.
+func WaterLiquid() *c.LiquidRules {
+	for _, m := range manifest().Blocks.Materials {
+		if m.Slug == "water" && m.Liquid != nil {
+			l := *m.Liquid
+			return &l
+		}
+	}
+	panic("the island manifest has no water liquid")
+}
+
+// ContactWet is the wet function of contact wetness (plan 5, W8) for a world
+// filled by fill: a cell is wet when its material is wettable and a
+// face-neighbour inside the volume holds a liquid that wets. Pass it as
+// World's wet function so a test world meets ValidateWorld's last step.
+func ContactWet(r c.BlockRules, fill func(x, y, z int) uint16) func(x, y, z int) bool {
+	size := r.Volume.Size
+	wets := func(x, y, z int) bool {
+		if x < 0 || y < 0 || z < 0 || int64(x) >= size.X || int64(y) >= size.Y || int64(z) >= size.Z {
+			return false
+		}
+		l := r.Materials[fill(x, y, z)].Liquid
+		return l != nil && l.Wets
+	}
+	return func(x, y, z int) bool {
+		if !r.Materials[fill(x, y, z)].Wettable {
+			return false
+		}
+		return wets(x-1, y, z) || wets(x+1, y, z) || wets(x, y-1, z) || wets(x, y+1, z) || wets(x, y, z-1) || wets(x, y, z+1)
+	}
+}

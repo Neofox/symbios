@@ -11,13 +11,15 @@ import {
   decodeWet,
   encodeRuns,
   encodeWet,
+  levelOf,
+  litersAt,
   validateRules,
   validateWorld,
   verifyFingerprints,
   worldFingerprint,
 } from "../src/blocks.ts";
 import { sha256 } from "../src/sha256.ts";
-import type { BlockRules, BlockVolumeSpec, BlockWorld } from "../src/generated/types.ts";
+import type { BlockMaterial, BlockRules, BlockVolumeSpec, BlockWorld } from "../src/generated/types.ts";
 import { parse } from "../src/validate.ts";
 
 const WET_BYTES = 512;
@@ -36,10 +38,14 @@ function wetFromSet(set: number[]): Uint8Array {
 
 const islandRules = (): BlockRules => structuredClone(parse("WorldManifest", islandManifest).blocks);
 
-/** The island's rules with the given volume: every world uses the manifest's material table. */
-function rulesWith(volume: BlockVolumeSpec): BlockRules {
+/**
+ * The island's rules with the given volume: every world uses the manifest's material table, with a
+ * case's extra materials appended.
+ */
+function rulesWith(volume: BlockVolumeSpec, extra: readonly unknown[] = []): BlockRules {
   const r = islandRules();
   r.volume = structuredClone(volume);
+  r.materials.push(...(structuredClone(extra) as BlockMaterial[]));
   validateRules(r);
   return r;
 }
@@ -54,7 +60,8 @@ function messageOf(fn: () => void): string {
   return "";
 }
 
-type RejectedWorld = (typeof vectors.rejectedWorlds)[number] & { schemaInvalid?: boolean };
+type RejectedWorld = (typeof vectors.rejectedWorlds)[number] & { schemaInvalid?: boolean; extraMaterials?: unknown[] };
+type WorldCase = (typeof vectors.worldCases)[number] & { extraMaterials?: unknown[] };
 
 /** A rejected world: parsed with schema validation, unless it breaks the schema on purpose. */
 const rejectedWorld = (c: RejectedWorld): BlockWorld =>
@@ -78,16 +85,35 @@ describe("vectors", () => {
     });
   }
 
-  for (const c of vectors.worldCases) {
+  for (const c of vectors.worldCases as WorldCase[]) {
     it(`world: ${c.name}`, () => {
       const w = parse("BlockWorld", c.world);
-      validateWorld(w, rulesWith(c.rulesVolume));
+      validateWorld(w, rulesWith(c.rulesVolume, c.extraMaterials));
       verifyFingerprints(w);
       const chunks: string[] = c.chunkFingerprints.map(() => "");
       for (const ch of w.chunks) chunks[ch.i] = ch.fingerprint;
       for (const i of c.omitted) expect(chunks[i]).toBe("");
       expect(chunks).toEqual(c.chunkFingerprints);
       expect(worldFingerprint(chunks, w.water)).toBe(c.worldFingerprint);
+    });
+  }
+
+  it("carries fingerprint and level cases", () => {
+    expect(vectors.fingerprintCases.length).toBeGreaterThan(0);
+    expect(vectors.levelCases.length).toBeGreaterThan(0);
+  });
+
+  // Hashed without validation: these bodies need not fit a world (a volume >= 2^32 L).
+  for (const c of vectors.fingerprintCases) {
+    it(`fingerprint: ${c.name}`, () => {
+      expect(worldFingerprint(c.chunkFingerprints, parse("BlockWorld", { ...vectors.worldCases[0]!.world, water: c.water }).water)).toBe(c.worldFingerprint);
+    });
+  }
+
+  for (const c of vectors.levelCases) {
+    it(`level: ${c.name}`, () => {
+      expect(levelOf(c.baseMm, c.counts, c.liters)).toBe(c.levelMm);
+      expect(litersAt(c.baseMm, c.counts, c.levelMm)).toBe(c.litersAtLevel);
     });
   }
 });
@@ -123,7 +149,7 @@ describe("rejects non-canonical input", () => {
   for (const c of vectors.rejectedWorlds as RejectedWorld[]) {
     it(`world: ${c.name}`, () => {
       const w = rejectedWorld(c);
-      expect(messageOf(() => validateWorld(w, rulesWith(c.rulesVolume)))).toBe(c.want);
+      expect(messageOf(() => validateWorld(w, rulesWith(c.rulesVolume, c.extraMaterials)))).toBe(c.want);
     });
   }
   // Some of these volumes break the schema on purpose; verifyFingerprints must refuse them on its
@@ -136,7 +162,7 @@ describe("rejects non-canonical input", () => {
   it("world errors name their subject: a chunk index, a body id, or the rules", () => {
     for (const c of vectors.rejectedWorlds as RejectedWorld[]) {
       const w = rejectedWorld(c);
-      const message = messageOf(() => validateWorld(w, rulesWith(c.rulesVolume)));
+      const message = messageOf(() => validateWorld(w, rulesWith(c.rulesVolume, c.extraMaterials)));
       expect(message, c.name).not.toBe("");
       if (/chunk \d+/.test(c.want)) expect(message, c.name).toMatch(/chunk \d+/);
       else if (c.want.includes('water body "')) expect(message, c.name).toContain('water body "wb_');
@@ -244,6 +270,7 @@ describe("validateRules", () => {
     m.diggable = false;
     m.placeable = false;
     m.wettable = false;
+    delete m.liquid;
   };
 
   it("accepts the island rules", () => {
@@ -259,8 +286,7 @@ describe("validateRules", () => {
     ["duplicate slug", 'material 9 repeats slug "grass" of material 3', (r) => { r.materials[index(r, "dirt")]!.slug = "grass"; }],
     ["two bedrocks", "want exactly one bedrock material, have 2", (r) => { recategorize(r, "marsh", "bedrock"); }],
     ["no bedrock", "want exactly one bedrock material, have 0", (r) => { recategorize(r, "bedrock", "ground"); }],
-    ["two fluids", "want exactly one fluid material, have 2", (r) => { recategorize(r, "marsh", "fluid"); }],
-    ["no fluid", "want exactly one fluid material, have 0", (r) => { recategorize(r, "water", "ground"); }],
+    ["no fluid", "want at least one fluid material, have 0", (r) => { recategorize(r, "water", "ground"); }],
     ["diggable without digMillis", 'diggable material 9 ("dirt") has no digMillis', (r) => { delete r.materials[index(r, "dirt")]!.digMillis; }],
     ["diggable without yields", 'diggable material 9 ("dirt") has no yields', (r) => { delete r.materials[index(r, "dirt")]!.yields; }],
     ["fluid placeable", 'material 2 ("water") is fluid and cannot be placeable', (r) => { r.materials[index(r, "water")]!.placeable = true; }],
@@ -284,6 +310,35 @@ describe("validateRules", () => {
       expect(messageOf(() => validateRules(r))).toBe(want);
     });
   }
+
+  // The liquid rules of plan 5 (L1, I27, I28), pinned in Go's TestValidateRulesLiquids too. want
+  // is "" when the rules are accepted.
+  const water = (r: BlockRules) => r.materials[index(r, "water")]!;
+  const liquids: [string, string, (r: BlockRules) => void][] = [
+    ["a fluid without liquid", 'material 2 ("water") is fluid and has no liquid rules', (r) => { delete water(r).liquid; }],
+    ["liquid on a ground material", 'material 9 ("dirt") is ground and cannot have liquid rules', (r) => { r.materials[index(r, "dirt")]!.liquid = structuredClone(water(r).liquid!); }],
+    ["spillHeadMm below minDepthMm", 'material 2 ("water"): liquid spillHeadMm 100 is below its minDepthMm 125', (r) => { water(r).liquid!.spillHeadMm = 100; }],
+    ["spillHeadMm above the block edge", 'material 2 ("water"): liquid spillHeadMm 501 is above the block edge of 500 mm', (r) => { water(r).liquid!.spillHeadMm = 501; }],
+    ["spillHeadMm at the block edge", "", (r) => { water(r).liquid!.spillHeadMm = 500; }],
+    ["spillHeadMm at minDepthMm", "", (r) => { water(r).liquid!.spillHeadMm = 125; }],
+    ["a fluid in 0.25 m blocks", 'material 2 ("water") is fluid in a volume of blockMeters 0.25; liquids need blockMeters 0.5', (r) => { r.volume.blockMeters = 0.25; }],
+    ["a second fluid", "", (r) => {
+      recategorize(r, "marsh", "fluid");
+      const m = r.materials[index(r, "marsh")]!;
+      delete m.digMillis;
+      delete m.yields;
+      m.liquid = { minDepthMm: 250, spillHeadMm: 250, lipLitersPerTick: 50, stepTicks: 10, wets: false };
+    }],
+    ["no fluid at all", "want at least one fluid material, have 0", (r) => { recategorize(r, "water", "ground"); }],
+  ];
+  for (const [name, want, mutate] of liquids) {
+    it(`liquids: ${name}`, () => {
+      const r = islandRules();
+      expect(water(r).liquid).toEqual({ minDepthMm: 125, spillHeadMm: 375, lipLitersPerTick: 125, stepTicks: 5, wets: true });
+      mutate(r);
+      expect(messageOf(() => validateRules(r))).toBe(want);
+    });
+  }
 });
 
 it("worldFingerprint ignores body order", () => {
@@ -294,6 +349,21 @@ it("worldFingerprint ignores body order", () => {
   const shuffled = [w.water[2]!, w.water[0]!, w.water[1]!];
   expect(worldFingerprint(chunks, shuffled)).toBe(c.worldFingerprint);
   expect(shuffled.map((b) => b.id)).toEqual([w.water[2]!.id, w.water[0]!.id, w.water[1]!.id]);
+});
+
+// The pending seeds follow the falls in the fingerprint (plan 5, I17): a seed changes it, and so
+// does another seed. Go's TestWorldFingerprintCoversPending also checks plan 4's bytes.
+it("worldFingerprint covers pending seeds", () => {
+  const c = vectors.worldCases[0]!;
+  const w = parse("BlockWorld", c.world);
+  const chunks = [...c.chunkFingerprints];
+  const none = worldFingerprint(chunks, w.water);
+  const seeded = structuredClone(w.water);
+  seeded[0]!.pending = [{ x: 6, y: 8, z: 17 }];
+  const one = worldFingerprint(chunks, seeded);
+  expect(one).not.toBe(none);
+  seeded[0]!.pending = [{ x: 6, y: 8, z: 18 }];
+  expect(worldFingerprint(chunks, seeded)).not.toBe(one);
 });
 
 it("worldFingerprint treats unassigned slots as omitted chunks", () => {

@@ -5,7 +5,7 @@
 // Decoders accept exactly what the encoders produce. They reject; they never
 // repair.
 
-import type { BlockRules, BlockVolumeSpec, BlockWorld, WaterBody } from "./generated/types.ts";
+import type { BlockMaterial, BlockRules, BlockVolumeSpec, BlockWorld, WaterBody } from "./generated/types.ts";
 import { sha256 } from "./sha256.ts";
 
 export const CHUNK_SIZE = 16;
@@ -244,6 +244,17 @@ export function worldFingerprint(chunks: readonly string[], bodies: readonly Wat
       av.setInt16(4, f.at.z, true);
       parts.push(at, utf8.encode(f.to), new Uint8Array(1));
     }
+    // The pending seeds follow the falls: a uint16 count, then each cell (plan 5, I17).
+    const pending = b.pending ?? [];
+    const seeds = new Uint8Array(2 + 6 * pending.length);
+    const sv = new DataView(seeds.buffer);
+    sv.setUint16(0, pending.length, true);
+    pending.forEach((p, k) => {
+      sv.setInt16(2 + 6 * k, p.x, true);
+      sv.setInt16(4 + 6 * k, p.y, true);
+      sv.setInt16(6 + 6 * k, p.z, true);
+    });
+    parts.push(seeds);
   }
   const total = parts.reduce((n, p) => n + p.length, 0);
   const buf = new Uint8Array(total);
@@ -328,27 +339,28 @@ function wetOnDry(values: Uint16Array, wet: Uint8Array, wettable: Uint8Array): n
   return -1;
 }
 
-/** A chunk's region labels, UNASSIGNED on every water cell, or undefined when it holds none. */
-function waterCells(values: Uint16Array, fluid: Uint8Array): Uint16Array | undefined {
+/**
+ * A chunk's region labels, or undefined when it holds no liquid: 0 for a cell that is not a
+ * liquid, and `free[m]`, the unassigned label of its liquid, for a cell of liquid m.
+ */
+function liquidCells(values: Uint16Array, free: Uint16Array): Uint16Array | undefined {
   let first = 0;
-  while (first < CHUNK_CELLS && fluid[values[first]!] === 0) first++;
+  while (first < CHUNK_CELLS && free[values[first]!] === 0) first++;
   if (first === CHUNK_CELLS) return undefined;
   const cells = new Uint16Array(CHUNK_CELLS);
-  for (let i = first; i < CHUNK_CELLS; i++) if (fluid[values[i]!] !== 0) cells[i] = UNASSIGNED;
+  for (let i = first; i < CHUNK_CELLS; i++) cells[i] = free[values[i]!]!;
   return cells;
 }
 
 /**
- * Labels `mine` on the unassigned water cells 6-connected to volume cell `start` (labelled by the
- * caller) and returns the smallest volume cell index of the region. `slot` maps a chunk index to
- * its `labels` entry, or -1 for a chunk without water.
+ * Labels `label` on the cells 6-connected to the queued volume cells (labelled by the caller) whose
+ * label is `mine`, the unassigned label of the body's liquid, and counts the region's cells per
+ * layer into `layers`. `slot` maps a chunk index to its `labels` entry, or -1 for a chunk without
+ * liquid.
  */
-function flood(start: number, mine: number, size: BlockVolumeSpec["size"], slot: Int32Array, labels: readonly Uint16Array[], queue: number[]): number {
+function flood(queue: number[], mine: number, label: number, size: BlockVolumeSpec["size"], slot: Int32Array, labels: readonly Uint16Array[], layers: Int32Array): void {
   const X = size.x, Y = size.y, Z = size.z;
   const nx = X >> 4, nz = Z >> 4;
-  queue.length = 0;
-  queue.push(start);
-  let least = start;
   for (let head = 0; head < queue.length; head++) {
     const p = queue[head]!;
     const x = p % X, t = (p - x) / X, z = t % Z, y = (t - z) / Z;
@@ -359,14 +371,12 @@ function flood(start: number, mine: number, size: BlockVolumeSpec["size"], slot:
       if (s < 0) continue;
       const cells = labels[s]!;
       const i = (qx & 15) + CHUNK_SIZE * ((qz & 15) + CHUNK_SIZE * (qy & 15));
-      if (cells[i] !== UNASSIGNED) continue;
-      cells[i] = mine;
-      const q = qx + X * (qz + Z * qy);
-      queue.push(q);
-      if (q < least) least = q;
+      if (cells[i] !== mine) continue;
+      cells[i] = label;
+      queue.push(qx + X * (qz + Z * qy));
+      layers[qy]!++;
     }
   }
-  return least;
 }
 
 /** The six face neighbours of a cell. */
@@ -375,26 +385,38 @@ const STEP_Y = [0, 0, -1, 1, 0, 0];
 const STEP_Z = [0, 0, 0, 0, -1, 1];
 /** The schema's bound on water bodies. Region labels rely on it. */
 const MAX_BODIES = 256;
-/** Labels a water cell that no body's region holds yet. */
+/**
+ * The label of a cell of the first fluid material that no body's region holds yet; the n-th
+ * fluid's is UNASSIGNED - n. Every such label is above MAX_BODIES.
+ */
 const UNASSIGNED = 0xffff;
 
 /**
  * Validates a full download against the rules, in this order (ADR 0012, "Decoding"):
  *
  * 1. The volume equals the rules', field by field: origin, blockMeters, size, chunkSize. The
- *    material table equals the rules'.
+ *    material table equals the rules', and every material's liquid rules hold (plan 5, L1, I27,
+ *    I28).
  * 2. The chunk list is ascending, unique, in range and decodable, and wet bits are set only on
  *    cells whose material is wettable.
  * 3. There are at most 256 bodies, the schema's bound. Then, per body in order: its id is unique
  *    and ascending by bytes, and it is not a second sea.
  * 4. Kind fields: a sea has neither volumeLiters nor inflowLitersPerTick, a spring has
  *    inflowLitersPerTick only, a pool has volumeLiters only.
- * 5. Every anchor is a water cell (a cell whose material is fluid) inside the volume.
- * 6. Each body's region, the 6-connected component of water cells that contains its anchor, holds
- *    no other body's anchor, and the anchor is its smallest volume cell index.
- * 7. Every water cell lies in a region.
- * 8. Falls: to is another body, which exists and has a lower level; at is a cell of this body's
- *    region; the list is strictly ascending in canonical order.
+ * 5. Every anchor is a water cell (a cell whose material is fluid) inside the volume. The anchor's
+ *    material is the body's liquid.
+ * 6. Pending seeds: each lies inside the volume and is a cell of the body's liquid, and the list is
+ *    ascending by volume cell index and unique.
+ * 7. Each body's region, the 6-connected component of cells of its liquid flooded from its anchor
+ *    and its pending seeds together, holds no other body's anchor or pending seed.
+ * 8. Every water cell, of any liquid, lies in a region.
+ * 9. Each pool's levelMm is levelOf its volumeLiters over its region's cells per layer (plan 5,
+ *    W1).
+ * 10. Falls: to is another body of the same liquid, which exists and has a lower level; at is a
+ *     cell of this body's region; the list is strictly ascending in canonical order.
+ * 11. Contact wetness: a wet cell has a face-neighbour holding a liquid that wets, and a wettable
+ *     cell with one is wet (plan 5, W8). The first offending chunk, then cell, ascending, is
+ *     reported.
  *
  * Fingerprints are checked by verifyFingerprints. The messages are internal/blocks/codec.go's
  * text: strings between double quotes without escaping, numbers as String(n) prints them (Go's
@@ -429,17 +451,29 @@ function* validating(w: BlockWorld, r: BlockRules, keep: DecodedChunk[] | undefi
   if (w.materials.length !== r.materials.length) {
     throw new Error(`materials has ${w.materials.length} entries, the rules have ${r.materials.length}`);
   }
-  const fluid = new Uint8Array(r.materials.length);
-  const wettable = new Uint8Array(r.materials.length);
   w.materials.forEach((m, i) => {
     const rule = r.materials[i]!;
     if (m !== rule.slug) throw new Error(`materials[${i}] is "${m}", the rules say "${rule.slug}"`);
-    fluid[i] = rule.category === "fluid" ? 1 : 0;
-    wettable[i] = rule.wettable ? 1 : 0;
   });
+  // Region labels: 0 for a cell that is not a liquid, the index + 1 of the body whose region holds
+  // it, or, for a cell no region holds yet, a label of its own liquid above MAX_BODIES:
+  // UNASSIGNED - its ordinal among the fluid materials. The schema bounds the table at 256.
+  const wettable = new Uint8Array(r.materials.length);
+  const wets = new Uint8Array(r.materials.length);
+  const free = new Uint16Array(r.materials.length);
+  const liquids: number[] = []; // the material of each free label, by ordinal
+  r.materials.forEach((m, i) => {
+    checkLiquid(i, m, r.volume);
+    wettable[i] = m.wettable ? 1 : 0;
+    if (m.category === "fluid") {
+      free[i] = UNASSIGNED - liquids.length;
+      liquids.push(i);
+      wets[i] = m.liquid!.wets ? 1 : 0;
+    }
+  });
+  const liquidOf = (l: number): number => liquids[UNASSIGNED - l]!;
 
-  // Chunks: decode, check wet bits, label water cells. A chunk with water gets one label per cell:
-  // 0 for a cell that is not water, UNASSIGNED, or the index + 1 of the body whose region holds it.
+  // Chunks: decode, check wet bits, label liquid cells.
   const [nx, ny, nz] = volumeGrid(w.volume);
   const X = a.size.x, Y = a.size.y, Z = a.size.z;
   const slot = new Int32Array(nx * ny * nz).fill(-1);
@@ -456,7 +490,7 @@ function* validating(w: BlockWorld, r: BlockRules, keep: DecodedChunk[] | undefi
       const [x, y, z] = position(c.i, wrong);
       throw new Error(`chunk ${c.i}: wet cell (${x},${y},${z}) is "${w.materials[values[wrong]!]}", which is not wettable`);
     }
-    const cells = waterCells(values, fluid);
+    const cells = liquidCells(values, free);
     if (cells !== undefined) {
       slot[c.i] = labels.length;
       labels.push(cells);
@@ -465,7 +499,7 @@ function* validating(w: BlockWorld, r: BlockRules, keep: DecodedChunk[] | undefi
     yield;
   }
   // The label slot of (x, y, z), which must lie inside the volume: labels entry * 4096 + cell
-  // index, or -1 when its chunk holds no water. label() reads 0 (not water) for -1.
+  // index, or -1 when its chunk holds no liquid. label() reads 0 (not a liquid) for -1.
   const slotOf = (x: number, y: number, z: number): number => {
     const s = slot[(x >> 4) + nx * ((z >> 4) + nz * (y >> 4))]!;
     return s < 0 ? -1 : s * CHUNK_CELLS + (x & 15) + CHUNK_SIZE * ((z & 15) + CHUNK_SIZE * (y & 15));
@@ -475,6 +509,7 @@ function* validating(w: BlockWorld, r: BlockRules, keep: DecodedChunk[] | undefi
     labels[Math.floor(i / CHUNK_CELLS)]![i % CHUNK_CELLS] = v;
   };
   const inVolume = (p: { x: number; y: number; z: number }) => p.x >= 0 && p.x < X && p.y >= 0 && p.y < Y && p.z >= 0 && p.z < Z;
+  const cellOf = (p: { x: number; y: number; z: number }) => p.x + X * (p.z + Z * p.y);
 
   // The body list.
   if (w.water.length > MAX_BODIES) throw new Error(`water has ${w.water.length} bodies, more than ${MAX_BODIES}`);
@@ -506,42 +541,82 @@ function* validating(w: BlockWorld, r: BlockRules, keep: DecodedChunk[] | undefi
     }
   }
 
-  // Anchors.
-  for (const body of w.water) {
+  // Anchors. own[k] is the unassigned label of body k's liquid.
+  const own = w.water.map((body) => {
     const { x, y, z } = body.anchor;
     if (!inVolume(body.anchor)) throw new Error(`water body "${body.id}": anchor (${x},${y},${z}) is outside the volume`);
-    if (label(slotOf(x, y, z)) === 0) throw new Error(`water body "${body.id}": anchor (${x},${y},${z}) is not a water cell`);
-  }
+    const l = label(slotOf(x, y, z));
+    if (l === 0) throw new Error(`water body "${body.id}": anchor (${x},${y},${z}) is not a water cell`);
+    return l;
+  });
 
-  // Regions: a flood fill from each anchor over 6-adjacent water cells. A region that reached an
-  // earlier body's anchor would have been refused at that body, so every fill starts on an
-  // unassigned cell. The fill is inlined: it visits every water cell of the world once.
+  // Pending seeds: on the body's liquid, ascending and unique.
+  w.water.forEach((body, k) => {
+    let prev = -1;
+    (body.pending ?? []).forEach((p, j) => {
+      const { x, y, z } = p;
+      if (!inVolume(p)) throw new Error(`water body "${body.id}": pending (${x},${y},${z}) is outside the volume`);
+      const l = label(slotOf(x, y, z));
+      if (l === 0) throw new Error(`water body "${body.id}": pending (${x},${y},${z}) is not a water cell`);
+      if (l !== own[k]) throw new Error(`water body "${body.id}": pending (${x},${y},${z}) is "${w.materials[liquidOf(l)]}", not its anchor's "${w.materials[liquidOf(own[k]!)]}"`);
+      const cell = cellOf(p);
+      if (j > 0 && cell === prev) throw new Error(`water body "${body.id}": pending ${j} duplicates pending ${j - 1}`);
+      if (j > 0 && cell < prev) throw new Error(`water body "${body.id}": pending ${j} is not ascending by cell index`);
+      prev = cell;
+    });
+  });
+
+  // Regions: a flood fill over 6-adjacent cells of the body's liquid from its anchor and its
+  // pending seeds together. A region that reached another body's anchor or seed is refused at
+  // once, so every fill starts on cells no earlier fill labelled. counts[k] holds body k's cells
+  // per layer.
+  const sources: { body: number; seed: number; slot: number }[] = []; // seed is -1 for the anchor
+  w.water.forEach((body, k) => {
+    sources.push({ body: k, seed: -1, slot: slotOf(body.anchor.x, body.anchor.y, body.anchor.z) });
+    (body.pending ?? []).forEach((p, j) => sources.push({ body: k, seed: j, slot: slotOf(p.x, p.y, p.z) }));
+  });
+  const counts: Int32Array[] = [];
   const queue: number[] = [];
   for (let k = 0; k < w.water.length; k++) {
     const body = w.water[k]!;
-    const mine = k + 1;
-    const { x: ax, y: ay, z: az } = body.anchor;
-    const start = ax + X * (az + Z * ay);
-    setLabel(slotOf(ax, ay, az), mine);
-    const least = flood(start, mine, a.size, slot, labels, queue);
-    w.water.forEach((other, j) => {
-      if (j !== k && label(slotOf(other.anchor.x, other.anchor.y, other.anchor.z)) === mine) {
-        throw new Error(`water body "${body.id}": its region holds the anchor of water body "${other.id}"; bodies that touch are one body`);
-      }
-    });
-    if (least !== start) {
-      const x = least % X, t = (least - x) / X, z = t % Z, y = (t - z) / Z;
-      throw new Error(`water body "${body.id}": anchor (${ax},${ay},${az}) is not the smallest cell of its region; (${x},${y},${z}) is`);
+    const mine = own[k]!;
+    const layers = new Int32Array(Y);
+    queue.length = 0;
+    for (const s of sources) {
+      if (s.body !== k || label(s.slot) !== mine) continue;
+      setLabel(s.slot, k + 1);
+      const p = s.seed < 0 ? body.anchor : body.pending![s.seed]!;
+      queue.push(cellOf(p));
+      layers[p.y]!++;
     }
+    flood(queue, mine, k + 1, a.size, slot, labels, layers);
+    for (const s of sources) {
+      if (s.body === k || label(s.slot) !== k + 1) continue;
+      const other = w.water[s.body]!;
+      if (s.seed < 0) throw new Error(`water body "${body.id}": its region holds the anchor of water body "${other.id}"; bodies that touch are one body`);
+      const { x, y, z } = other.pending![s.seed]!;
+      throw new Error(`water body "${body.id}": its region holds pending (${x},${y},${z}) of water body "${other.id}"; bodies that touch are one body`);
+    }
+    counts.push(layers);
     yield;
   }
 
-  // No orphan water.
+  // No orphan water, of any liquid.
   labels.forEach((cells, s) => {
-    const i = cells.indexOf(UNASSIGNED);
+    const i = cells.findIndex((l) => l > MAX_BODIES);
     if (i >= 0) {
       const [x, y, z] = position(labelled[s]!, i);
       throw new Error(`chunk ${labelled[s]}: water cell (${x},${y},${z}) lies in no water body's region`);
+    }
+  });
+
+  // Levels: a pool's volume is authoritative and its level derives from it.
+  const base = baseMm(w.volume);
+  w.water.forEach((body, k) => {
+    if (body.kind !== "pool") return;
+    const level = levelOf(base, counts[k]!, body.volumeLiters!);
+    if (level !== body.levelMm) {
+      throw new Error(`water body "${body.id}": levelMm ${body.levelMm} does not match volumeLiters ${body.volumeLiters} over its region, which give ${level}`);
     }
   });
 
@@ -553,12 +628,13 @@ function* validating(w: BlockWorld, r: BlockRules, keep: DecodedChunk[] | undefi
       if (f.to === body.id) throw new Error(`water body "${body.id}": fall ${j} targets its own body`);
       const t = index.get(f.to);
       if (t === undefined) throw new Error(`water body "${body.id}": fall ${j} targets unknown body "${f.to}"`);
+      if (own[t] !== own[k]) throw new Error(`water body "${body.id}": fall ${j} targets "${f.to}", a body of another liquid`);
       const level = w.water[t]!.levelMm;
       if (level >= body.levelMm) throw new Error(`water body "${body.id}": fall ${j} targets "${f.to}" at ${level} mm, not below this body's ${body.levelMm} mm`);
       const { x, y, z } = f.at;
       if (!inVolume(f.at)) throw new Error(`water body "${body.id}": fall ${j} at (${x},${y},${z}) is outside the volume`);
       if (label(slotOf(x, y, z)) !== k + 1) throw new Error(`water body "${body.id}": fall ${j} at (${x},${y},${z}) is not a cell of this body's region`);
-      const cell = x + X * (z + Z * y);
+      const cell = cellOf(f.at);
       if (j > 0 && cell === prevCell && f.to === prevTo) {
         throw new Error(`water body "${body.id}": fall ${j} duplicates fall ${j - 1}`);
       }
@@ -570,7 +646,69 @@ function* validating(w: BlockWorld, r: BlockRules, keep: DecodedChunk[] | undefi
     });
   });
 
-  // Every water cell now holds its body's label, k + 1.
+  // Contact wetness (plan 5, W8): wet ⇔ wettable ∧ a face-neighbour holds a liquid that wets. The
+  // face-neighbours of every cell of a wetting liquid are marked, then marks and wet bits are
+  // compared in the chunks that hold either, in ascending order: never a scan of the neighbours of
+  // every cell of the volume.
+  const wetting = new Uint8Array(w.water.length + 1); // by region label
+  own.forEach((l, k) => {
+    wetting[k + 1] = wets[liquidOf(l)]!;
+  });
+  const marks: (Uint8Array | undefined)[] = new Array<Uint8Array | undefined>(nx * ny * nz);
+  const set = (c: number, i: number): void => {
+    (marks[c] ??= new Uint8Array(WET_BYTES))[i >> 3]! |= 1 << (i & 7);
+  };
+  // Marks (x, y, z) unless it lies outside the volume or is a liquid, which is never wettable.
+  const mark = (x: number, y: number, z: number): void => {
+    if (x < 0 || y < 0 || z < 0 || x >= X || y >= Y || z >= Z) return;
+    if (label(slotOf(x, y, z)) !== 0) return;
+    set((x >> 4) + nx * ((z >> 4) + nz * (y >> 4)), (x & 15) + CHUNK_SIZE * ((z & 15) + CHUNK_SIZE * (y & 15)));
+  };
+  for (let s = 0; s < labels.length; s++) {
+    const cells = labels[s]!;
+    const c = labelled[s]!;
+    for (let i = 0; i < CHUNK_CELLS; i++) {
+      if (wetting[cells[i]!] === 0) continue;
+      const [x, y, z] = position(c, i);
+      // Neighbours inside the chunk read its own labels; the others go through the volume.
+      if ((i & 15) > 0) { if (cells[i - 1] === 0) set(c, i - 1); } else mark(x - 1, y, z);
+      if ((i & 15) < 15) { if (cells[i + 1] === 0) set(c, i + 1); } else mark(x + 1, y, z);
+      if (((i >> 4) & 15) > 0) { if (cells[i - 16] === 0) set(c, i - 16); } else mark(x, y, z - 1);
+      if (((i >> 4) & 15) < 15) { if (cells[i + 16] === 0) set(c, i + 16); } else mark(x, y, z + 1);
+      if (i >> 8 > 0) { if (cells[i - 256] === 0) set(c, i - 256); } else mark(x, y - 1, z);
+      if (i >> 8 < 15) { if (cells[i + 256] === 0) set(c, i + 256); } else mark(x, y + 1, z);
+    }
+    yield;
+  }
+  // An omitted chunk is air and dry: its marks never land on a wettable cell.
+  for (const ch of w.chunks) {
+    const m = marks[ch.i];
+    if (m === undefined && ch.wet === undefined) continue;
+    // Both decoded once already in chunkWalk, so neither can fail here.
+    const values = decodeRuns(ch.data, w.materials.length);
+    const wet = ch.wet === undefined ? null : decodeWet(ch.wet);
+    for (let byte = 0; byte < WET_BYTES; byte++) {
+      const wb = wet === null ? 0 : wet[byte]!;
+      const mb = m === undefined ? 0 : m[byte]!;
+      for (let bits = wb | mb, k = 0; bits !== 0; k++, bits >>= 1) {
+        if ((bits & 1) === 0) continue;
+        const i = (byte << 3) | k;
+        const isWet = ((wb >> k) & 1) !== 0;
+        const marked = ((mb >> k) & 1) !== 0;
+        if (isWet && !marked) {
+          const [x, y, z] = position(ch.i, i);
+          throw new Error(`chunk ${ch.i}: wet cell (${x},${y},${z}) has no water face-neighbour`);
+        }
+        if (!isWet && marked && wettable[values[i]!] !== 0) {
+          const [x, y, z] = position(ch.i, i);
+          throw new Error(`chunk ${ch.i}: wettable cell (${x},${y},${z}) touches a wetting liquid and is not wet`);
+        }
+      }
+    }
+    yield;
+  }
+
+  // Every liquid cell now holds its body's label, k + 1.
   const out = new Array<Uint16Array | undefined>(nx * ny * nz).fill(undefined);
   labelled.forEach((c, k) => {
     out[c] = labels[k];
@@ -649,6 +787,93 @@ export function* verifyingWorld(w: BlockWorld, r: BlockRules): Generator<void, V
   return { chunks, waterLabels };
 }
 
+// ---- liquids ----
+
+/**
+ * The units of a liquid body (plan 5, W1, I4, I28). They belong to the 0.5 m block, not to a
+ * liquid: a layer is 500 mm, a full block holds 125 L, and 1 mm over a 0.25 m² cell is 0.25 L.
+ * validateRules refuses a fluid in a volume of any other block size. internal/blocks/liquid.go
+ * implements the same formulas, and block-vectors.json pins both.
+ */
+export const LAYER_MM = 500;
+export const BLOCK_LITERS = 125;
+/** The only block edge a volume with a fluid may have. */
+const LIQUID_BLOCK_METERS = 0.5;
+
+/**
+ * The world y, in millimetres, of the bottom of layer 0: Math.round(1000 · origin.y). Layer y's
+ * bottom is baseMm + LAYER_MM · y.
+ */
+export function baseMm(v: BlockVolumeSpec): number {
+  // Math.round returns -0 for -0.5; the + 0 makes it 0.
+  return Math.round(1000 * v.origin.y) + 0;
+}
+
+/** The highest layer with cells, or -1. */
+function topLayer(counts: ArrayLike<number>): number {
+  for (let y = counts.length - 1; y >= 0; y--) if (counts[y]! > 0) return y;
+  return -1;
+}
+
+/**
+ * The level, in millimetres, of `liters` spread over a region whose cells per layer are `counts`
+ * (counts[y] cells in layer y). The lower layers fill first; the top layer t holds the rest:
+ * level = bottom(t) + round_half_up(4 · (V − 125 · cellsBelow(t)) / cells(t)), where t is the
+ * lowest layer the volume does not overfill, or the highest layer with cells, so a level may rise
+ * above the region's top. With no cell at all it returns baseMm. Every intermediate is an exact
+ * integer below 2^53 for volumes the schema accepts.
+ */
+export function levelOf(baseMm: number, counts: ArrayLike<number>, liters: number): number {
+  const top = topLayer(counts);
+  let below = 0;
+  for (let y = 0; y <= top; y++) {
+    const n = counts[y]!;
+    if (n <= 0) continue;
+    if (liters <= below + BLOCK_LITERS * n || y === top) {
+      return baseMm + LAYER_MM * y + Math.floor((8 * (liters - below) + n) / (2 * n));
+    }
+    below += BLOCK_LITERS * n;
+  }
+  return baseMm;
+}
+
+/**
+ * The inverse of levelOf: the litres a region holds at `levelMm`. Each layer's cells hold the
+ * depth of the level above the layer's bottom, between 0 and 500 mm, except the highest layer
+ * with cells, which is not capped. The sum, in millimetres over 0.25 m² cells, is divided by 4
+ * once per body, rounded half up.
+ */
+export function litersAt(baseMm: number, counts: ArrayLike<number>, levelMm: number): number {
+  const top = topLayer(counts);
+  let x = 0;
+  for (let y = 0; y <= top; y++) {
+    const n = counts[y]!;
+    if (n <= 0) continue;
+    let d = Math.max(levelMm - (baseMm + LAYER_MM * y), 0);
+    if (y !== top) d = Math.min(d, LAYER_MM);
+    x += n * d;
+  }
+  return Math.floor((x + 2) / 4);
+}
+
+/**
+ * Checks material i's liquid rules (plan 5, L1, I27, I28): a fluid has them and nothing else does,
+ * its spill head lies between its minimum depth and the block edge, and its volume is cut into
+ * 0.5 m blocks.
+ */
+function checkLiquid(i: number, m: BlockMaterial, v: BlockVolumeSpec): void {
+  const fluid = m.category === "fluid";
+  if (fluid && m.liquid === undefined) throw new Error(`material ${i} ("${m.slug}") is fluid and has no liquid rules`);
+  if (!fluid && m.liquid !== undefined) throw new Error(`material ${i} ("${m.slug}") is ${m.category} and cannot have liquid rules`);
+  if (!fluid) return;
+  const l = m.liquid!;
+  if (l.spillHeadMm < l.minDepthMm) throw new Error(`material ${i} ("${m.slug}"): liquid spillHeadMm ${l.spillHeadMm} is below its minDepthMm ${l.minDepthMm}`);
+  if (l.spillHeadMm > LAYER_MM) throw new Error(`material ${i} ("${m.slug}"): liquid spillHeadMm ${l.spillHeadMm} is above the block edge of ${LAYER_MM} mm`);
+  if (v.blockMeters !== LIQUID_BLOCK_METERS) {
+    throw new Error(`material ${i} ("${m.slug}") is fluid in a volume of blockMeters ${v.blockMeters}; liquids need blockMeters ${LIQUID_BLOCK_METERS}`);
+  }
+}
+
 // ---- rules ----
 
 /**
@@ -679,9 +904,10 @@ export function validateRules(r: BlockRules): void {
     if (m.wettable && !editable) throw new Error(`material ${i} ("${m.slug}") is ${m.category} and cannot be wettable`);
     if (m.diggable && m.digMillis === undefined) throw new Error(`diggable material ${i} ("${m.slug}") has no digMillis`);
     if (m.diggable && m.yields === undefined) throw new Error(`diggable material ${i} ("${m.slug}") has no yields`);
+    checkLiquid(i, m, r.volume);
   });
   if (bedrock !== 1) throw new Error(`want exactly one bedrock material, have ${bedrock}`);
-  if (fluid !== 1) throw new Error(`want exactly one fluid material, have ${fluid}`);
+  if (fluid < 1) throw new Error(`want at least one fluid material, have ${fluid}`);
   const c = r.volume.chunkSize;
   if (c !== CHUNK_SIZE) throw new Error(`chunkSize is ${c}, the codec fixes it at ${CHUNK_SIZE}`);
   const s = r.volume.size;
@@ -689,3 +915,4 @@ export function validateRules(r: BlockRules): void {
     throw new Error(`size ${s.x}x${s.y}x${s.z} is not divisible by chunkSize ${c}`);
   }
 }
+

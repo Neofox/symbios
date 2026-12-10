@@ -348,6 +348,10 @@ func WorldFingerprint(chunks []string, bodies []contracts.WaterBody) string {
 			buf.WriteString(string(f.To))
 			buf.WriteByte(0)
 		}
+		buf.Write(binary.LittleEndian.AppendUint16(nil, uint16(len(b.Pending))))
+		for _, p := range b.Pending {
+			int16s(p.X, p.Y, p.Z)
+		}
 	}
 	return hash8(buf.Bytes())
 }
@@ -408,12 +412,15 @@ func walkChunks(w contracts.BlockWorld, visit func(c contracts.BlockChunk, value
 // maxBodies is the schema's bound on water bodies. Region labels rely on it.
 const maxBodies = 256
 
-// unassigned labels a water cell that no body's region holds yet.
+// unassigned is the label of a cell of the first fluid material that no
+// body's region holds yet; the n-th fluid's is unassigned − n. Every such
+// label is above maxBodies.
 const unassigned = 0xffff
 
-// waterCells labels the water cells of the chunks that hold water: 0 for a
-// cell that is not water, unassigned, or the index + 1 of the body whose
-// region holds it. Omitted chunks and chunks without water have no labels.
+// waterCells labels the liquid cells of the chunks that hold liquid: 0 for a
+// cell that is not a liquid, a label above maxBodies for a cell no region
+// holds yet, or the index + 1 of the body whose region holds it. Omitted
+// chunks and chunks without liquid have no labels.
 type waterCells struct {
 	size   contracts.BlockExtent
 	nx, nz int64
@@ -466,7 +473,8 @@ func sameVolume(w, r contracts.BlockVolumeSpec) error {
 // (ADR 0012, "Decoding"):
 //
 //  1. The volume equals the rules', field by field: origin, blockMeters, size,
-//     chunkSize. The material table equals the rules'.
+//     chunkSize. The material table equals the rules', and every material's
+//     liquid rules hold (plan 5, L1, I27, I28).
 //  2. The chunk list is ascending, unique, in range and decodable, and wet
 //     bits are set only on cells whose material is wettable.
 //  3. There are at most 256 bodies, the schema's bound. Then, per body in
@@ -475,14 +483,21 @@ func sameVolume(w, r contracts.BlockVolumeSpec) error {
 //  4. Kind fields: a sea has neither volumeLiters nor inflowLitersPerTick, a
 //     spring has inflowLitersPerTick only, a pool has volumeLiters only.
 //  5. Every anchor is a water cell (a cell whose material is fluid) inside the
-//     volume.
-//  6. Each body's region, the 6-connected component of water cells that
-//     contains its anchor, holds no other body's anchor, and the anchor is its
-//     smallest volume cell index.
-//  7. Every water cell lies in a region.
-//  8. Falls: to is another body, which exists and has a lower level; at is a
-//     cell of this body's region; the list is strictly ascending in canonical
-//     order.
+//     volume. The anchor's material is the body's liquid.
+//  6. Pending seeds: each lies inside the volume and is a cell of the body's
+//     liquid, and the list is ascending by volume cell index and unique.
+//  7. Each body's region, the 6-connected component of cells of its liquid
+//     flooded from its anchor and its pending seeds together, holds no other
+//     body's anchor or pending seed.
+//  8. Every water cell, of any liquid, lies in a region.
+//  9. Each pool's levelMm is LevelOf its volumeLiters over its region's cells
+//     per layer (plan 5, W1).
+//  10. Falls: to is another body of the same liquid, which exists and has a
+//     lower level; at is a cell of this body's region; the list is strictly
+//     ascending in canonical order.
+//  11. Contact wetness: a wet cell has a face-neighbour holding a liquid that
+//     wets, and a wettable cell with one is wet (plan 5, W8). The first
+//     offending chunk, then cell, ascending, is reported.
 //
 // Fingerprints are checked by VerifyFingerprints.
 func ValidateWorld(w contracts.BlockWorld, r contracts.BlockRules) error {
@@ -492,15 +507,31 @@ func ValidateWorld(w contracts.BlockWorld, r contracts.BlockRules) error {
 	if len(w.Materials) != len(r.Materials) {
 		return fmt.Errorf("blocks: materials has %d entries, the rules have %d", len(w.Materials), len(r.Materials))
 	}
-	fluid := make([]bool, len(r.Materials))
 	wettable := make([]bool, len(r.Materials))
+	wets := make([]bool, len(r.Materials))
+	// Region labels: 0 for a cell that is not a liquid, the index + 1 of the
+	// body whose region holds it, or, for a cell no region holds yet, a label
+	// of its own liquid above maxBodies: unassigned − its ordinal among the
+	// fluid materials. The schema bounds the table at 256 materials.
+	free := make([]uint16, len(r.Materials))
+	var liquids []int // the material of each free label, by ordinal
 	for i, m := range w.Materials {
 		if m != r.Materials[i].Slug {
 			return fmt.Errorf(`blocks: materials[%d] is "%s", the rules say "%s"`, i, m, r.Materials[i].Slug)
 		}
-		fluid[i] = r.Materials[i].Category == contracts.BlockCategoryFluid
-		wettable[i] = r.Materials[i].Wettable
 	}
+	for i, m := range r.Materials {
+		if err := checkLiquid(i, m, r.Volume); err != nil {
+			return err
+		}
+		wettable[i] = m.Wettable
+		if m.Category == contracts.BlockCategoryFluid {
+			free[i] = unassigned - uint16(len(liquids))
+			liquids = append(liquids, i)
+			wets[i] = m.Liquid.Wets
+		}
+	}
+	liquidOf := func(l uint16) int { return liquids[unassigned-l] }
 
 	// Chunks: decode, check wet bits, label water cells.
 	nx, ny, nz, err := volumeGrid(w.Volume)
@@ -526,11 +557,11 @@ func ValidateWorld(w contracts.BlockWorld, r contracts.BlockRules) error {
 		}
 		var labels []uint16
 		for i, m := range values {
-			if fluid[m] {
+			if l := free[m]; l != 0 {
 				if labels == nil {
 					labels = make([]uint16, ChunkCells)
 				}
-				labels[i] = unassigned
+				labels[i] = l
 			}
 		}
 		if labels != nil {
@@ -585,29 +616,79 @@ func ValidateWorld(w contracts.BlockWorld, r contracts.BlockRules) error {
 		}
 	}
 
-	// Anchors.
-	for _, b := range w.Water {
+	// Anchors. own[k] is the free label of body k's liquid.
+	own := make([]uint16, len(w.Water))
+	for k, b := range w.Water {
 		a := b.Anchor
 		if !inVolume(size, a) {
 			return fmt.Errorf(`blocks: water body "%s": anchor (%d,%d,%d) is outside the volume`, b.ID, a.X, a.Y, a.Z)
 		}
-		if l := water.at(a.X, a.Y, a.Z); l == nil || *l == 0 {
+		l := water.at(a.X, a.Y, a.Z)
+		if l == nil || *l == 0 {
 			return fmt.Errorf(`blocks: water body "%s": anchor (%d,%d,%d) is not a water cell`, b.ID, a.X, a.Y, a.Z)
+		}
+		own[k] = *l
+	}
+
+	// Pending seeds: on the body's liquid, ascending and unique.
+	cellOf := func(p contracts.BlockPos) int64 { return p.X + size.X*(p.Z+size.Z*p.Y) }
+	for k, b := range w.Water {
+		prev := int64(-1)
+		for j, p := range b.Pending {
+			if !inVolume(size, p) {
+				return fmt.Errorf(`blocks: water body "%s": pending (%d,%d,%d) is outside the volume`, b.ID, p.X, p.Y, p.Z)
+			}
+			l := water.at(p.X, p.Y, p.Z)
+			if l == nil || *l == 0 {
+				return fmt.Errorf(`blocks: water body "%s": pending (%d,%d,%d) is not a water cell`, b.ID, p.X, p.Y, p.Z)
+			}
+			if *l != own[k] {
+				return fmt.Errorf(`blocks: water body "%s": pending (%d,%d,%d) is "%s", not its anchor's "%s"`, b.ID, p.X, p.Y, p.Z, w.Materials[liquidOf(*l)], w.Materials[liquidOf(own[k])])
+			}
+			cell := cellOf(p)
+			if j > 0 && cell == prev {
+				return fmt.Errorf(`blocks: water body "%s": pending %d duplicates pending %d`, b.ID, j, j-1)
+			}
+			if j > 0 && cell < prev {
+				return fmt.Errorf(`blocks: water body "%s": pending %d is not ascending by cell index`, b.ID, j)
+			}
+			prev = cell
 		}
 	}
 
-	// Regions: a flood fill from each anchor over 6-adjacent water cells. A
-	// region that reached an earlier body's anchor would have been refused at
-	// that body, so every fill starts on an unassigned cell.
+	// Regions: a flood fill over 6-adjacent cells of the body's liquid from its
+	// anchor and its pending seeds together. A region that reached another
+	// body's anchor or seed is refused at once, so every fill starts on cells
+	// no earlier fill labelled. counts[k] holds body k's cells per layer.
+	type source struct {
+		body, seed int // seed is -1 for the anchor
+		label      *uint16
+	}
+	var sources []source
+	for k, b := range w.Water {
+		sources = append(sources, source{k, -1, water.at(b.Anchor.X, b.Anchor.Y, b.Anchor.Z)})
+		for j, p := range b.Pending {
+			sources = append(sources, source{k, j, water.at(p.X, p.Y, p.Z)})
+		}
+	}
 	steps := [6][3]int64{{-1, 0, 0}, {1, 0, 0}, {0, -1, 0}, {0, 1, 0}, {0, 0, -1}, {0, 0, 1}}
+	counts := make([][]int32, len(w.Water))
 	var queue []int64
 	for k, b := range w.Water {
-		label := uint16(k + 1)
-		a := b.Anchor
-		start := a.X + size.X*(a.Z+size.Z*a.Y)
-		*water.at(a.X, a.Y, a.Z) = label
-		queue = append(queue[:0], start)
-		least := start
+		label, mine := uint16(k+1), own[k]
+		layers := make([]int32, size.Y)
+		queue = queue[:0]
+		for _, s := range sources {
+			if s.body == k && *s.label == mine {
+				*s.label = label
+				p := b.Anchor
+				if s.seed >= 0 {
+					p = b.Pending[s.seed]
+				}
+				queue = append(queue, cellOf(p))
+				layers[p.Y]++
+			}
+		}
 		for head := 0; head < len(queue); head++ {
 			p := queue[head]
 			x, z, y := p%size.X, p/size.X%size.Z, p/(size.X*size.Z)
@@ -616,32 +697,45 @@ func ValidateWorld(w contracts.BlockWorld, r contracts.BlockRules) error {
 				if nx < 0 || ny < 0 || nz < 0 || nx >= size.X || ny >= size.Y || nz >= size.Z {
 					continue
 				}
-				if l := water.at(nx, ny, nz); l != nil && *l == unassigned {
+				if l := water.at(nx, ny, nz); l != nil && *l == mine {
 					*l = label
-					q := nx + size.X*(nz+size.Z*ny)
-					queue = append(queue, q)
-					least = min(least, q)
+					queue = append(queue, nx+size.X*(nz+size.Z*ny))
+					layers[ny]++
 				}
 			}
 		}
-		for j, o := range w.Water {
-			if j != k && *water.at(o.Anchor.X, o.Anchor.Y, o.Anchor.Z) == label {
+		for _, s := range sources {
+			if s.body == k || *s.label != label {
+				continue
+			}
+			o := w.Water[s.body]
+			if s.seed < 0 {
 				return fmt.Errorf(`blocks: water body "%s": its region holds the anchor of water body "%s"; bodies that touch are one body`, b.ID, o.ID)
 			}
+			p := o.Pending[s.seed]
+			return fmt.Errorf(`blocks: water body "%s": its region holds pending (%d,%d,%d) of water body "%s"; bodies that touch are one body`, b.ID, p.X, p.Y, p.Z, o.ID)
 		}
-		if least != start {
-			x, z, y := least%size.X, least/size.X%size.Z, least/(size.X*size.Z)
-			return fmt.Errorf(`blocks: water body "%s": anchor (%d,%d,%d) is not the smallest cell of its region; (%d,%d,%d) is`, b.ID, a.X, a.Y, a.Z, x, y, z)
-		}
+		counts[k] = layers
 	}
 
-	// No orphan water.
+	// No orphan water, of any liquid.
 	for s, labels := range water.labels {
 		for i, l := range labels {
-			if l == unassigned {
+			if l > maxBodies {
 				x, y, z := water.position(water.chunks[s], i)
 				return fmt.Errorf("blocks: chunk %d: water cell (%d,%d,%d) lies in no water body's region", water.chunks[s], x, y, z)
 			}
+		}
+	}
+
+	// Levels: a pool's volume is authoritative and its level derives from it.
+	base := BaseMm(w.Volume)
+	for k, b := range w.Water {
+		if b.Kind != contracts.WaterBodyKindPool {
+			continue
+		}
+		if level := LevelOf(base, counts[k], *b.VolumeLiters); level != b.LevelMm {
+			return fmt.Errorf(`blocks: water body "%s": levelMm %d does not match volumeLiters %d over its region, which give %d`, b.ID, b.LevelMm, *b.VolumeLiters, level)
 		}
 	}
 
@@ -658,6 +752,9 @@ func ValidateWorld(w contracts.BlockWorld, r contracts.BlockRules) error {
 			if !ok {
 				return fmt.Errorf(`blocks: water body "%s": fall %d targets unknown body "%s"`, b.ID, j, f.To)
 			}
+			if own[t] != own[k] {
+				return fmt.Errorf(`blocks: water body "%s": fall %d targets "%s", a body of another liquid`, b.ID, j, f.To)
+			}
 			if level := w.Water[t].LevelMm; level >= b.LevelMm {
 				return fmt.Errorf(`blocks: water body "%s": fall %d targets "%s" at %d mm, not below this body's %d mm`, b.ID, j, f.To, level, b.LevelMm)
 			}
@@ -668,7 +765,7 @@ func ValidateWorld(w contracts.BlockWorld, r contracts.BlockRules) error {
 			if l := water.at(at.X, at.Y, at.Z); l == nil || *l != label {
 				return fmt.Errorf(`blocks: water body "%s": fall %d at (%d,%d,%d) is not a cell of this body's region`, b.ID, j, at.X, at.Y, at.Z)
 			}
-			cell := at.X + size.X*(at.Z+size.Z*at.Y)
+			cell := cellOf(at)
 			if j > 0 && cell == prevCell && f.To == prevTo {
 				return fmt.Errorf(`blocks: water body "%s": fall %d duplicates fall %d`, b.ID, j, j-1)
 			}
@@ -676,6 +773,136 @@ func ValidateWorld(w contracts.BlockWorld, r contracts.BlockRules) error {
 				return fmt.Errorf(`blocks: water body "%s": fall %d is not in canonical order (by cell of at, then by to)`, b.ID, j)
 			}
 			prevCell, prevTo = cell, f.To
+		}
+	}
+
+	return contactWetness(w, water, own, liquidOf, wets, wettable)
+}
+
+// contactWetness is ValidateWorld's last step (plan 5, W8): wet ⇔ wettable ∧ a
+// face-neighbour holds a liquid that wets. It marks the face-neighbours of
+// every cell of a wetting liquid, then compares marks and wet bits in the
+// chunks that hold either, in ascending order: it never scans the neighbours
+// of every cell of the volume.
+func contactWetness(w contracts.BlockWorld, water *waterCells, own []uint16, liquidOf func(uint16) int, wets, wettable []bool) error {
+	wetting := make([]bool, len(own)+1) // by region label
+	for k, l := range own {
+		wetting[k+1] = wets[liquidOf(l)]
+	}
+	size := water.size
+	marks := make([][]byte, len(water.slot))
+	set := func(c int64, i int) {
+		m := marks[c]
+		if m == nil {
+			m = make([]byte, WetBytes)
+			marks[c] = m
+		}
+		m[i>>3] |= 1 << (i & 7)
+	}
+	// mark marks (x, y, z) unless it lies outside the volume or is a liquid,
+	// which is never wettable.
+	mark := func(x, y, z int64) {
+		if x < 0 || y < 0 || z < 0 || x >= size.X || y >= size.Y || z >= size.Z {
+			return
+		}
+		if l := water.at(x, y, z); l != nil && *l != 0 {
+			return
+		}
+		set((x>>4)+water.nx*((z>>4)+water.nz*(y>>4)), CellIndex(int(x&15), int(y&15), int(z&15)))
+	}
+	for s, labels := range water.labels {
+		c := water.chunks[s]
+		for i, l := range labels {
+			if !wetting[l] {
+				continue
+			}
+			x, y, z := water.position(c, i)
+			// Neighbours inside the chunk read its own labels; the others go
+			// through the volume.
+			if i&15 > 0 {
+				if labels[i-1] == 0 {
+					set(c, i-1)
+				}
+			} else {
+				mark(x-1, y, z)
+			}
+			if i&15 < 15 {
+				if labels[i+1] == 0 {
+					set(c, i+1)
+				}
+			} else {
+				mark(x+1, y, z)
+			}
+			if i>>4&15 > 0 {
+				if labels[i-16] == 0 {
+					set(c, i-16)
+				}
+			} else {
+				mark(x, y, z-1)
+			}
+			if i>>4&15 < 15 {
+				if labels[i+16] == 0 {
+					set(c, i+16)
+				}
+			} else {
+				mark(x, y, z+1)
+			}
+			if i>>8 > 0 {
+				if labels[i-256] == 0 {
+					set(c, i-256)
+				}
+			} else {
+				mark(x, y-1, z)
+			}
+			if i>>8 < 15 {
+				if labels[i+256] == 0 {
+					set(c, i+256)
+				}
+			} else {
+				mark(x, y+1, z)
+			}
+		}
+	}
+	// An omitted chunk is air and dry: its marks never land on a wettable cell.
+	for _, ch := range w.Chunks {
+		m := marks[ch.I]
+		if m == nil && ch.Wet == nil {
+			continue
+		}
+		// Both decoded once already in walkChunks, so neither can fail here.
+		values, err := DecodeRuns(ch.Data, len(w.Materials))
+		if err != nil {
+			return fmt.Errorf("blocks: chunk %d: data: %w", ch.I, err)
+		}
+		var wet []byte
+		if ch.Wet != nil {
+			if wet, err = DecodeWet(*ch.Wet); err != nil {
+				return fmt.Errorf("blocks: chunk %d: wet: %w", ch.I, err)
+			}
+		}
+		for b := range WetBytes {
+			var wb, mb byte
+			if wet != nil {
+				wb = wet[b]
+			}
+			if m != nil {
+				mb = m[b]
+			}
+			for k, bits := 0, wb|mb; bits != 0; k, bits = k+1, bits>>1 {
+				if bits&1 == 0 {
+					continue
+				}
+				i := b<<3 | k
+				isWet, marked := wb>>k&1 != 0, mb>>k&1 != 0
+				switch {
+				case isWet && !marked:
+					x, y, z := water.position(ch.I, i)
+					return fmt.Errorf("blocks: chunk %d: wet cell (%d,%d,%d) has no water face-neighbour", ch.I, x, y, z)
+				case !isWet && marked && wettable[values[i]]:
+					x, y, z := water.position(ch.I, i)
+					return fmt.Errorf("blocks: chunk %d: wettable cell (%d,%d,%d) touches a wetting liquid and is not wet", ch.I, x, y, z)
+				}
+			}
 		}
 	}
 	return nil

@@ -4,13 +4,15 @@ import (
 	"testing"
 
 	"symbios/generated/go/contracts"
+	"symbios/internal/blocks"
 	bt "symbios/internal/blocks/blockstest"
 )
 
 // workWorld is a 32³ volume at the origin with 0.5 m blocks: bedrock at y0,
 // dirt at y1 and stone at y2, air above (see workBlock). A one-cell pool
-// wb_test replaces the stone at (8, 2, 10), and a wet dirt cell replaces it
-// at (9, 2, 9). It defines the island's move_to and the five plan 4 kinds,
+// wb_test replaces the stone at (8, 2, 10) and wets the dirt (8, 1, 10) under
+// it, and a dry dirt cell replaces the stone at (9, 2, 9) (plan 5, I23). It
+// defines the island's move_to and the five plan 4 kinds,
 // the island inventory rules and three recipes, and holds two empty-handed
 // creatures standing on the stone and a crate ent_000030, a 2 × 2 blocker
 // whose box is (6..7, 3, 5..6). Four scenery props stand on the stone (see
@@ -101,7 +103,7 @@ func workBundleProps(t testing.TB, edit func(*contracts.WorldManifest, *contract
 	if edit != nil {
 		edit(&m, &cat)
 	}
-	w := bt.World(m.Blocks, workBlock(nil), workWet(nil), workWater())
+	w := bt.World(m.Blocks, workBlock(nil), workWet(m.Blocks, nil), workWater())
 	w.WorldID = m.WorldID
 	w.Props = workProps()
 	if props != nil {
@@ -134,16 +136,19 @@ func workBlock(edits map[Cell]uint16) func(x, y, z int) uint16 {
 	}
 }
 
-// workWet marks the dirt at (9, 2, 9) wet, unless dry lists it.
-func workWet(dry map[Cell]bool) func(x, y, z int) bool {
-	return func(x, y, z int) bool { return x == 9 && y == 2 && z == 9 && !dry[Cell{x, y, z}] }
+// workWet is contact wetness (plan 5, W8) over the work world with edits:
+// a wettable cell is wet when a face-neighbour holds water. Unedited, only
+// the dirt (8, 1, 10) under the pool is wet.
+func workWet(r contracts.BlockRules, edits map[Cell]uint16) func(x, y, z int) bool {
+	return bt.ContactWet(r, workBlock(edits))
 }
 
-// workWater is the pool wb_test: the one water cell (8, 2, 10).
+// workWater is the pool wb_test: the one water cell (8, 2, 10), holding
+// 100 L at 1400 mm (a one-cell pool's level is its bottom + 4·V, I23).
 func workWater() []contracts.WaterBody {
-	liters := int64(125)
+	liters := blocks.LitersAt(0, []int32{0, 0, 1}, 1400)
 	return []contracts.WaterBody{{ID: "wb_test", Kind: contracts.WaterBodyKindPool, Anchor: contracts.BlockPos{X: 8, Y: 2, Z: 10},
-		LevelMm: 1500, VolumeLiters: &liters, Falls: []contracts.WaterFall{}}}
+		LevelMm: 1400, VolumeLiters: &liters, Falls: []contracts.WaterFall{}}}
 }
 
 // workCrate is ent_000030, a blocking 2 × 2 crate on the stone with box

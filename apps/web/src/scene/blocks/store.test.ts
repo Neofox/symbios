@@ -18,7 +18,7 @@ import tinyJson from "../../../../../contracts/v1/fixtures/valid/BlockWorld/tiny
 import { BlockMismatchError, BlockStore } from "./store.ts";
 import { Authority, breachThePond, buildAWall, digAHole, tinyRules as authorityRules } from "./test-authority.ts";
 
-const TINY_FINGERPRINT = "7deea757ff5ba750";
+const TINY_FINGERPRINT = "2de5fa3c326c95aa";
 const islandRules = (): BlockRules => structuredClone(parse("WorldManifest", islandManifest).blocks);
 const tiny = (): BlockWorld => parse("BlockWorld", structuredClone(tinyJson));
 /** The island's material table with tiny's own volume, as the contract tests do. */
@@ -126,7 +126,9 @@ describe("BlockStore.fromFull", () => {
   });
 
   it("hashes unassigned slots as omitted chunks", () => {
-    const w = withAir(1, 0, true);
+    // Chunk 2, before the present chunk 3: omitting chunk 1 would take the water at (16,12,15)
+    // and leave chunk 3's wet dirt (16,12,16) with no water face-neighbour (plan 5, W8).
+    const w = withAir(2, 0, true);
     const s = BlockStore.fromFull(w, tinyRules(w));
     expect(s.fingerprint).toBe(w.fingerprint);
   });
@@ -214,7 +216,7 @@ describe("island export", () => {
     const raw = gunzipSync(readFileSync(new URL("../../../../../assets/runtime/world/island.blocks.json.gz", import.meta.url))).toString("utf8");
     const w = parse("BlockWorld", JSON.parse(raw));
     const s = BlockStore.fromFull(w, islandRules());
-    expect(s.fingerprint).toBe("3e5df26d335c01ad");
+    expect(s.fingerprint).toBe("70252d4ed62a11b0");
     expect(s.chunkCount).toBe(5120);
     expect(s.chunkGrid).toEqual({ x: 32, y: 5, z: 32 });
     expect(w.chunks).toHaveLength(2258);

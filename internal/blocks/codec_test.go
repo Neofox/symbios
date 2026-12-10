@@ -2,6 +2,8 @@ package blocks
 
 import (
 	"bytes"
+	"encoding/binary"
+	"encoding/hex"
 	"encoding/json"
 	"os"
 	"regexp"
@@ -26,9 +28,28 @@ type worldCase struct {
 	Name             string                    `json:"name"`
 	World            json.RawMessage           `json:"world"`
 	RulesVolume      contracts.BlockVolumeSpec `json:"rulesVolume"`
+	ExtraMaterials   []contracts.BlockMaterial `json:"extraMaterials"`
 	ChunkFingerprint []string                  `json:"chunkFingerprints"`
 	WorldFingerprint string                    `json:"worldFingerprint"`
 	Omitted          []int                     `json:"omitted"`
+}
+
+// fingerprintCase is hashed without validation: its bodies need not fit a
+// world (a volume >= 2^32 L).
+type fingerprintCase struct {
+	Name              string                `json:"name"`
+	ChunkFingerprints []string              `json:"chunkFingerprints"`
+	Water             []contracts.WaterBody `json:"water"`
+	WorldFingerprint  string                `json:"worldFingerprint"`
+}
+
+type levelCase struct {
+	Name          string  `json:"name"`
+	BaseMm        int64   `json:"baseMm"`
+	Counts        []int32 `json:"counts"`
+	Liters        int64   `json:"liters"`
+	LevelMm       int64   `json:"levelMm"`
+	LitersAtLevel int64   `json:"litersAtLevel"`
 }
 
 type rejectedRun struct {
@@ -45,11 +66,12 @@ type rejectedWet struct {
 }
 
 type rejectedWorld struct {
-	Name          string                    `json:"name"`
-	Want          string                    `json:"want"`
-	World         json.RawMessage           `json:"world"`
-	RulesVolume   contracts.BlockVolumeSpec `json:"rulesVolume"`
-	SchemaInvalid bool                      `json:"schemaInvalid"`
+	Name           string                    `json:"name"`
+	Want           string                    `json:"want"`
+	World          json.RawMessage           `json:"world"`
+	RulesVolume    contracts.BlockVolumeSpec `json:"rulesVolume"`
+	ExtraMaterials []contracts.BlockMaterial `json:"extraMaterials"`
+	SchemaInvalid  bool                      `json:"schemaInvalid"`
 }
 
 type rejectedFingerprints struct {
@@ -64,11 +86,13 @@ type numberText struct {
 }
 
 type vectors struct {
-	NumberTexts    []numberText `json:"numberTexts"`
-	AirFingerprint string       `json:"airFingerprint"`
-	ChunkCases     []chunkCase
-	WorldCases     []worldCase
-	Tiny           struct {
+	NumberTexts      []numberText `json:"numberTexts"`
+	AirFingerprint   string       `json:"airFingerprint"`
+	ChunkCases       []chunkCase
+	WorldCases       []worldCase
+	FingerprintCases []fingerprintCase
+	LevelCases       []levelCase
+	Tiny             struct {
 		ChunkFingerprints []string `json:"chunkFingerprints"`
 		WorldFingerprint  string   `json:"worldFingerprint"`
 	} `json:"tiny"`
@@ -110,11 +134,13 @@ func wetFromSet(set []int) []byte {
 }
 
 // rulesWith is the island's rules with the given volume: every world uses the
-// manifest's material table. The rules themselves must be valid.
-func rulesWith(t *testing.T, volume contracts.BlockVolumeSpec) contracts.BlockRules {
+// manifest's material table, with a case's extra materials appended. The rules
+// themselves must be valid.
+func rulesWith(t *testing.T, volume contracts.BlockVolumeSpec, extra ...contracts.BlockMaterial) contracts.BlockRules {
 	t.Helper()
 	r := islandRules(t)
 	r.Volume = volume
+	r.Materials = append(r.Materials, extra...)
 	if err := ValidateRules(r); err != nil {
 		t.Fatalf("vector rules: %v", err)
 	}
@@ -188,7 +214,7 @@ func TestVectors(t *testing.T) {
 	for _, c := range v.WorldCases {
 		t.Run(c.Name, func(t *testing.T) {
 			w := decodeWorld(t, c.World)
-			if err := ValidateWorld(w, rulesWith(t, c.RulesVolume)); err != nil {
+			if err := ValidateWorld(w, rulesWith(t, c.RulesVolume, c.ExtraMaterials...)); err != nil {
 				t.Fatal(err)
 			}
 			if err := VerifyFingerprints(w); err != nil {
@@ -210,6 +236,26 @@ func TestVectors(t *testing.T) {
 			}
 			if got := WorldFingerprint(chunks, w.Water); got != c.WorldFingerprint {
 				t.Fatalf("WorldFingerprint = %s, want %s", got, c.WorldFingerprint)
+			}
+		})
+	}
+	if len(v.FingerprintCases) == 0 || len(v.LevelCases) == 0 {
+		t.Fatal("the vectors carry no fingerprint or level cases")
+	}
+	for _, c := range v.FingerprintCases {
+		t.Run("fingerprint/"+c.Name, func(t *testing.T) {
+			if got := WorldFingerprint(c.ChunkFingerprints, c.Water); got != c.WorldFingerprint {
+				t.Fatalf("WorldFingerprint = %s, want %s", got, c.WorldFingerprint)
+			}
+		})
+	}
+	for _, c := range v.LevelCases {
+		t.Run("level/"+c.Name, func(t *testing.T) {
+			if got := LevelOf(c.BaseMm, c.Counts, c.Liters); got != c.LevelMm {
+				t.Errorf("LevelOf = %d, want %d", got, c.LevelMm)
+			}
+			if got := LitersAt(c.BaseMm, c.Counts, c.LevelMm); got != c.LitersAtLevel {
+				t.Errorf("LitersAt = %d, want %d", got, c.LitersAtLevel)
 			}
 		})
 	}
@@ -284,7 +330,7 @@ func TestRejectsNonCanonical(t *testing.T) {
 	}
 	for _, c := range v.RejectedWorlds {
 		t.Run("world/"+c.Name, func(t *testing.T) {
-			mustSay(t, ValidateWorld(c.world(t), rulesWith(t, c.RulesVolume)), "blocks: "+c.Want)
+			mustSay(t, ValidateWorld(c.world(t), rulesWith(t, c.RulesVolume, c.ExtraMaterials...)), "blocks: "+c.Want)
 		})
 	}
 	// Some of these volumes break the schema on purpose; VerifyFingerprints
@@ -306,7 +352,7 @@ func TestWorldErrorsNameTheirSubject(t *testing.T) {
 	v := loadVectors(t)
 	chunk := regexp.MustCompile(`chunk \d+`)
 	for _, c := range v.RejectedWorlds {
-		err := ValidateWorld(c.world(t), rulesWith(t, c.RulesVolume))
+		err := ValidateWorld(c.world(t), rulesWith(t, c.RulesVolume, c.ExtraMaterials...))
 		if err == nil {
 			t.Errorf("%s: accepted", c.Name)
 			continue
@@ -416,6 +462,68 @@ func TestWorldFingerprintIgnoresBodyOrder(t *testing.T) {
 	if shuffled[0].ID == w.Water[0].ID && shuffled[1].ID == w.Water[1].ID && shuffled[2].ID == w.Water[2].ID {
 		t.Fatal("test did not shuffle")
 	}
+}
+
+// The pending seeds follow the falls in the fingerprint (plan 5, I17): one
+// seed more changes it, and an empty list hashes its zero count, so it differs
+// from plan 4's bytes, which ended at the falls.
+func TestWorldFingerprintCoversPending(t *testing.T) {
+	v := loadVectors(t)
+	c := v.WorldCases[0]
+	w := decodeWorld(t, c.World)
+	chunks := slices.Clone(c.ChunkFingerprint)
+	none := WorldFingerprint(chunks, w.Water)
+	seeded := slices.Clone(w.Water)
+	seeded[0].Pending = []contracts.BlockPos{{X: 6, Y: 8, Z: 17}}
+	one := WorldFingerprint(chunks, seeded)
+	if one == none {
+		t.Fatal("a pending seed does not change the fingerprint")
+	}
+	seeded[0].Pending = []contracts.BlockPos{{X: 6, Y: 8, Z: 18}}
+	if WorldFingerprint(chunks, seeded) == one {
+		t.Fatal("another seed hashes the same")
+	}
+	if plan4 := plan4Fingerprint(chunks, w.Water); none == plan4 {
+		t.Fatalf("an empty pending list hashes as plan 4's bytes, %s", plan4)
+	}
+}
+
+// plan4Fingerprint is the world fingerprint as plan 4 hashed it: each body
+// ends at its falls, with no pending count.
+func plan4Fingerprint(chunks []string, bodies []contracts.WaterBody) string {
+	var buf []byte
+	for _, f := range chunks {
+		if f == "" {
+			f = AirFingerprint()
+		}
+		raw, _ := hex.DecodeString(f)
+		buf = append(buf, raw...)
+	}
+	i16 := func(xs ...int64) {
+		for _, x := range xs {
+			buf = binary.LittleEndian.AppendUint16(buf, uint16(int16(x)))
+		}
+	}
+	for _, b := range bodies {
+		buf = append(append(buf, b.ID...), 0, map[contracts.WaterBodyKind]byte{contracts.WaterBodyKindSea: 0, contracts.WaterBodyKindSpring: 1, contracts.WaterBodyKindPool: 2}[b.Kind])
+		i16(b.Anchor.X, b.Anchor.Y, b.Anchor.Z)
+		buf = binary.LittleEndian.AppendUint32(buf, uint32(int32(b.LevelMm)))
+		volume, inflow := int64(-1), int64(-1)
+		if b.VolumeLiters != nil {
+			volume = *b.VolumeLiters
+		}
+		if b.InflowLitersPerTick != nil {
+			inflow = *b.InflowLitersPerTick
+		}
+		buf = binary.LittleEndian.AppendUint64(buf, uint64(volume))
+		buf = binary.LittleEndian.AppendUint32(buf, uint32(int32(inflow)))
+		buf = binary.LittleEndian.AppendUint16(buf, uint16(len(b.Falls)))
+		for _, f := range b.Falls {
+			i16(f.At.X, f.At.Y, f.At.Z)
+			buf = append(append(buf, f.To...), 0)
+		}
+	}
+	return hash8(buf)
 }
 
 // The schema bounds water at 256 bodies, so the vectors cannot carry more. The

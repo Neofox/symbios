@@ -23,7 +23,7 @@ describe("daylight", () => {
     const f = fixture((set) => {
       floor(set);
       set(5, 3, 5, "water");
-    }, [body("p1", { x: 5, y: 3, z: 5 }, -250)]);
+    }, [body("p1", { x: 5, y: 3, z: 5 }, -300)]);
     rig.apply(f.ground);
     const l = lightingFor(0.5, 1);
     rig.update(l);

@@ -17,16 +17,21 @@ export {
 } from "./validate.ts";
 export { type StreamAction, StreamTracker } from "./stream.ts";
 export {
+  BLOCK_LITERS,
   CHUNK_CELLS,
   CHUNK_SIZE,
+  LAYER_MM,
   WET_BYTES,
   airFingerprint,
+  baseMm,
   cellIndex,
   chunkFingerprint,
   decodeRuns,
   decodeWet,
   encodeRuns,
   encodeWet,
+  levelOf,
+  litersAt,
   validateRules,
   validateWorld,
   verifyFingerprints,

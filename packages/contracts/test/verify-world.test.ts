@@ -3,7 +3,7 @@ import islandManifest from "../../../worlds/island/manifest.json" with { type: "
 import vectors from "../../../tests/contracts/testdata/block-vectors.json" with { type: "json" };
 import tinyJson from "../../../contracts/v1/fixtures/valid/BlockWorld/tiny.json" with { type: "json" };
 import { CHUNK_CELLS, decodeRuns, decodeWet, validateRules, validateWorld, verifyFingerprints, verifyingWorld, verifyWorld } from "../src/blocks.ts";
-import type { BlockRules, BlockVolumeSpec, BlockWorld } from "../src/generated/types.ts";
+import type { BlockMaterial, BlockRules, BlockVolumeSpec, BlockWorld } from "../src/generated/types.ts";
 import { parse } from "../src/validate.ts";
 
 // verifyWorld is validateWorld then verifyFingerprints with each chunk decoded once and hashed
@@ -11,9 +11,10 @@ import { parse } from "../src/validate.ts";
 
 const islandRules = (): BlockRules => structuredClone(parse("WorldManifest", islandManifest).blocks);
 
-function rulesWith(volume: BlockVolumeSpec): BlockRules {
+function rulesWith(volume: BlockVolumeSpec, extra: readonly unknown[] = []): BlockRules {
   const r = islandRules();
   r.volume = structuredClone(volume);
+  r.materials.push(...(structuredClone(extra) as BlockMaterial[]));
   validateRules(r);
   return r;
 }
@@ -42,15 +43,20 @@ const sequence = (w: BlockWorld, r: BlockRules): string =>
     verifyFingerprints(w);
   });
 
-type Case = { name: string; world: unknown; rules: BlockRules; schemaInvalid?: boolean };
+type Case = { name: string; world: unknown; rules: BlockRules; schemaInvalid?: boolean; accepted?: boolean };
 
 const cases: Case[] = [
-  ...vectors.worldCases.map((c) => ({ name: c.name, world: c.world, rules: rulesWith(c.rulesVolume) })),
-  { name: "tiny", world: tinyJson, rules: rulesWith((tinyJson as unknown as BlockWorld).volume) },
-  ...(vectors.rejectedWorlds as ((typeof vectors.rejectedWorlds)[number] & { schemaInvalid?: boolean })[]).map((c) => ({
+  ...(vectors.worldCases as ((typeof vectors.worldCases)[number] & { extraMaterials?: unknown[] })[]).map((c) => ({
     name: c.name,
     world: c.world,
-    rules: rulesWith(c.rulesVolume),
+    rules: rulesWith(c.rulesVolume, c.extraMaterials),
+    accepted: true,
+  })),
+  { name: "tiny", world: tinyJson, rules: rulesWith((tinyJson as unknown as BlockWorld).volume), accepted: true },
+  ...(vectors.rejectedWorlds as ((typeof vectors.rejectedWorlds)[number] & { schemaInvalid?: boolean; extraMaterials?: unknown[] })[]).map((c) => ({
+    name: c.name,
+    world: c.world,
+    rules: rulesWith(c.rulesVolume, c.extraMaterials),
     ...(c.schemaInvalid ? { schemaInvalid: true } : {}),
   })),
   ...vectors.rejectedFingerprints.map((c) => ({ name: c.name, world: c.world, rules: rulesFor((c.world as unknown as BlockWorld).volume), schemaInvalid: true })),
@@ -70,7 +76,11 @@ function bothBroken(): BlockWorld {
 describe("verifyWorld", () => {
   for (const c of cases) {
     it(`throws what validateWorld then verifyFingerprints throw: ${c.name}`, () => {
-      expect(messageOf(() => verifyWorld(worldOf(c), c.rules))).toBe(sequence(worldOf(c), c.rules));
+      const want = sequence(worldOf(c), c.rules);
+      // An accepted world passes both, so the comparison is not two equal refusals.
+      if (c.accepted) expect(want).toBe("");
+      else expect(want).not.toBe("");
+      expect(messageOf(() => verifyWorld(worldOf(c), c.rules))).toBe(want);
     });
   }
 

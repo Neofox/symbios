@@ -116,7 +116,7 @@ func TestObserveProjectsBlocksAndScenery(t *testing.T) {
 	if len(b.Nearby) != 64 || b.Nearby[0] != (contracts.ObservedBlock{B: blockPos(8, 2, 8), Material: "stone"}) {
 		t.Fatalf("nearby has %d entries, first %+v; want 64 (69 in reach), the support cell first", len(b.Nearby), b.Nearby[0])
 	}
-	// The wet dirt at (9, 2, 9) is the nearest dirt that a creature can stand
+	// The dirt at (9, 2, 9) is the nearest dirt that a creature can stand
 	// on; bedrock and water are not diggable.
 	wantNearest := []contracts.NearestMaterial{{Material: "dirt", B: blockPos(9, 2, 9)}, {Material: "stone", B: blockPos(8, 2, 8)}}
 	if !slices.Equal(b.Nearest, wantNearest) {

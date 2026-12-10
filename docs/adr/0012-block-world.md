@@ -22,6 +22,7 @@ The island was a heightfield with prefab objects on a 1 m grid. Creatures must b
 - `WorldManifest.blocks.materials` lists the materials. A material's index is its position in the list. Index 0 is `air`.
 - The table is append-only. A slug is never moved, reused or removed.
 - Only ground and building materials may be diggable, placeable or wettable. `ValidateRules` enforces it.
+- **Liquids (plan 5, L1).** At least one material is `fluid`, and a material carries `liquid` (`minDepthMm`, `spillHeadMm`, `lipLitersPerTick`, `stepTicks`, `wets`) exactly when its category is `fluid`. `spillHeadMm` lies between `minDepthMm` and 500, the block edge in millimetres, so a pool at its spill level never sits below its own minimum depth (I27). A volume with a fluid has `blockMeters` 0.5: the 500 mm layer and the 125 L block belong to the 0.5 m block, not to a liquid, so the integer litre arithmetic below never meets another edge (I28). `ValidateRules` and `ValidateWorld` refuse each breach, naming the material.
 - Two ground materials are added to today's palette, `autumn_floor` and `pond_bed`, so the converted island keeps its autumn wood and pond beds.
 
 ### Run encoding
@@ -57,7 +58,11 @@ SHA-256 over the following, in order. The fingerprint is the first 8 bytes as 16
    - `volumeLiters` as int64 little-endian, −1 when absent;
    - `inflowLitersPerTick` as int32 little-endian, −1 when absent;
    - the fall count as uint16 little-endian;
-   - then each fall in list order: `at.x`, `at.y`, `at.z` (block coordinates, int16 little-endian each), followed by `to` in UTF-8 and `0x00`.
+   - then each fall in list order: `at.x`, `at.y`, `at.z` (block coordinates, int16 little-endian each), followed by `to` in UTF-8 and `0x00`;
+   - the pending seed count as uint16 little-endian, 0 when `pending` is absent;
+   - then each pending seed in list order: `x`, `y`, `z` (block coordinates, int16 little-endian each).
+
+Plan 5 added the pending count and seeds (I17), so every world fingerprint changed once, the island export's included: its cells, wet bits and bodies did not.
 
 "Absent" means the optional field is missing from the body: an infinite volume for the sea and springs, and no inflow for bodies that are not springs.
 
@@ -67,21 +72,25 @@ SHA-256 over the following, in order. The fingerprint is the first 8 bytes as 16
 
 The bodies are flat surfaces at a level, with falls between them, as in the voxel study.
 
-1. **Water cell.** A cell is a water cell when its material's category is `fluid`. The rules have exactly one fluid material, as they have exactly one bedrock.
-2. **Anchor.** Every body has a required `anchor`: its water cell with the smallest volume cell index `x + sizeX·(z + sizeZ·y)`. That is the lowest cell, then the one furthest north (−z), then the one furthest west (−x).
-3. **Region.** A body's region is the 6-connected component of water cells that contains its anchor. The flood fill crosses chunk boundaries, and an omitted chunk is air.
-   - The anchor is a water cell, and it is the smallest volume cell index of its region.
-   - Regions of different bodies are different components. Water cells of different bodies are therefore never 6-adjacent: bodies that touch are one body (spec §6).
-   - Every water cell of the world lies in exactly one body's region. There is no orphan water.
+1. **Water cell.** A cell is a water cell when its material's category is `fluid`. Plan 5 allows more than one fluid material, each a liquid (L1); "water cell" then means a cell of any liquid, and a body's liquid is its anchor's material.
+2. **Anchor.** Every body has a required `anchor`, a cell of its region; validators require nothing more (plan 5, W7). A converted starting world still anchors each body at its cell with the smallest volume cell index `x + sizeX·(z + sizeZ·y)`: the lowest cell, then the one furthest north (−z), then the one furthest west (−x). Under W7, when the anchor cell leaves its body, the new anchor is its smallest-index face-neighbour in the same body; the world applies this as plan 5's edits and flow land.
+3. **Region.** A body's region is the 6-connected component of cells of its liquid flooded from its anchor and its `pending` seeds together. The flood fill crosses chunk boundaries, and an omitted chunk is air. It never crosses onto another liquid: two liquids that touch are two regions (L2).
+   - The anchor is a cell of the body's liquid. Each pending seed is a cell of the same liquid, and the list is ascending by volume cell index and unique.
+   - Regions of different bodies are different components. Cells of one liquid in different bodies are therefore never 6-adjacent: bodies that touch are one body (spec §6). A region holds no other body's anchor or pending seed.
+   - Every water cell of the world, of any liquid, lies in exactly one body's region. There is no orphan water.
 4. **Kind fields.** A sea has neither `volumeLiters` nor `inflowLitersPerTick`. A spring has `inflowLitersPerTick` and no `volumeLiters`. A pool has `volumeLiters` and no `inflowLitersPerTick`. At most one body is a sea.
-5. **Falls.** A fall's `to` is not its own body's id, and it names an existing body whose `levelMm` is lower than this body's. Its `at` is a cell of this body's region.
-6. **Wet.** Wet bits may be set only on cells whose material is `wettable` in the rules. Only ground and building materials may be wettable, so air, water and bedrock never are.
+5. **Falls.** A fall's `to` is not its own body's id, and it names an existing body of the same liquid (I29) whose `levelMm` is lower than this body's. Its `at` is a cell of this body's region.
+6. **Wet (contact wetness, plan 5, W8).** A cell is wet exactly when its material is `wettable` and one of its six face-neighbours holds a liquid whose `wets` is true. Only ground and building materials may be wettable, so air, liquids and bedrock never are. Both validators check it (plan 5 Task 2). Under W8, every cell write, by edit or flow, recomputes the wet bit of the written cell and its six neighbours; the world does so from plan 5 Task 4, and until then an edit does not update its neighbours' wet bits. Plan 4 only required wet bits to sit on wettable materials; that let dry dirt be built on a pool.
 
 ### Water units
 
-`levelMm` is world y in millimetres (the sea is at 375). `levelMm` and `volumeLiters` are integers, so hashing and the simulation are exact. One block holds 125 L.
+`levelMm` is world y in millimetres (the sea is at 375). `levelMm` and `volumeLiters` are integers, so hashing and the simulation are exact. One block holds 125 L (`BlockLiters`), one layer is 500 mm (`LayerMm`), and 1 mm over a 0.25 m² cell is 0.25 L. The sea is an infinite body at 375 mm. This is a stated exception to ADR 0003's metres.
 
-A starting world's pool volume is `round(Σ over the region's cells of (min(levelMm, cellTopMm) − cellBottomMm) / 4)` litres, where `cellBottomMm` and `cellTopMm` are the cell's bottom and top in world millimetres, rounded once per body, half up. (A full 500 mm cell gives 125 L.) Validators do not check it: `volumeLiters` is whatever the export wrote, and plan 5 may make it authoritative. The sea is an infinite body at 375 mm. This is a stated exception to ADR 0003's metres.
+**A pool's volume is authoritative and its level derives from it (plan 5, W1).** With `base = round(1000 · origin.y)` (half up, as `Math.round`), layer y's bottom is `base + 500·y`. Let `n(y)` be the body's region cells in layer y. The lower layers fill first: walking the layers that hold cells upward, with `below` the litres of the full layers passed, the level lies in the first layer t where `V ≤ below + 125·n(t)`, or in the highest layer with cells, so a level may rise above the region's top:
+
+    levelMm = bottom(t) + floor((8·(V − below) + n(t)) / (2·n(t)))
+
+that is, `4·(V − below) / n(t)` millimetres above the layer's bottom, rounded half up. `ValidateWorld` refuses a pool whose `levelMm` is not this value. Springs and the sea keep their stated levels. The inverse, the litres a region holds at a level, sums each layer's depth `clamp(levelMm − bottom(y), 0, 500)` times `n(y)` (the highest layer is not capped at 500), and divides by 4 once per body, half up: `floor((Σ + 2) / 4)`. A starting world's pool volume is this inverse at its authored level, and a converter refuses an authored level that the forward formula does not give back. `blocks.LevelOf`, `blocks.LitersAt` and `blocks.BaseMm` in Go, `levelOf`, `litersAt` and `baseMm` in TypeScript, implement both; `block-vectors.json` pins them. This closes the item plan 4 left open ("Open" below).
 
 ### Decoding
 
@@ -104,14 +113,17 @@ Run encoding, for chunk data and wet strings:
 
 `ValidateWorld` checks a full download against the rules, in this order:
 
-1. The volume equals the rules', compared field by field in schema order: `origin`, `blockMeters`, `size`, `chunkSize`. The error names the first field that differs. The material table equals the rules'.
+1. The volume equals the rules', compared field by field in schema order: `origin`, `blockMeters`, `size`, `chunkSize`. The error names the first field that differs. The material table equals the rules', and every material's liquid rules hold (L1, I27, I28).
 2. The volume is cut into whole 16-block chunks, as above. Chunk entries are ascending by index, unique and inside the chunk range, and each one decodes. Wet bits are set only on wettable materials. The chunks are checked one by one, in order.
 3. There are at most 256 bodies, the schema's bound. Then, per body in order: its id is unique and ascending by bytes after the previous body's, and it is not a second sea.
 4. Each body has the fields its kind requires, and none that it forbids.
-5. Every anchor lies inside the volume and is a water cell.
-6. For each body in order, its region holds no other body's anchor, and its anchor is the smallest cell of its region.
-7. Every water cell lies in a body's region. An orphan is reported in its chunk.
-8. For each body's falls, in order: `to` is another body; that body exists; its level is lower; `at` lies inside the volume; `at` is a cell of this body's region. The list is in canonical order, strictly ascending, with no duplicates.
+5. Every anchor lies inside the volume and is a water cell. Its material is the body's liquid.
+6. Each body's pending seeds, in order: a seed lies inside the volume, is a water cell, and is the body's liquid; the list is ascending by volume cell index, with no duplicate.
+7. For each body in order, its region, flooded from its anchor and its seeds, holds no other body's anchor or pending seed.
+8. Every water cell, of any liquid, lies in a body's region. An orphan is reported in its chunk.
+9. Each pool's `levelMm` is the level its `volumeLiters` gives over its region (W1, "Water units").
+10. For each body's falls, in order: `to` is another body; that body exists; it is a body of the same liquid; its level is lower; `at` lies inside the volume; `at` is a cell of this body's region. The list is in canonical order, strictly ascending, with no duplicates.
+11. Contact wetness (W8): a wet cell has a face-neighbour holding a liquid that wets, and a wettable cell with one is wet. The first offending chunk, then cell, in ascending order, is reported. Validators mark the face-neighbours of every cell of a wetting liquid, then compare marks and wet bits in the chunks that hold either: never a scan of every neighbour of every cell.
 
 ### One island input
 
@@ -167,4 +179,4 @@ Contracts are changed in place in `contracts/v1`, removals included, while the p
 
 ## Open
 
-- Whether pool volume becomes authoritative and checked by validators (plan 5).
+- ~~Whether pool volume becomes authoritative and checked by validators (plan 5).~~ Closed by plan 5 (W1): the volume is authoritative and both validators check the level it gives ("Water units").

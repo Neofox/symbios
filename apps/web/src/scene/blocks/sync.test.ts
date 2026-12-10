@@ -1,6 +1,8 @@
 import {
+  baseMm,
   chunkFingerprint,
   CURRENT_PROTOCOL_VERSION,
+  litersAt,
   parse,
   worldFingerprint,
   type BlocksChangedEvent,
@@ -490,7 +492,11 @@ describe("BlockSync: drift and reload()", () => {
     const pos = { x: 2, y: 1, z: 2 };
     expect(h.authority.wetAt(pos)).toBe(false);
     const pool = h.authority.water.find((b) => b.id === "wb_pool")!;
-    h.authority.drift({ cells: [{ pos, to: "ore" }], bodies: [{ ...pool, levelMm: 1250 }] });
+    // A pool's level derives from its volume (plan 5, W1): the drift moves both.
+    const layers = new Array<number>(h.authority.volume.size.y).fill(0);
+    for (const c of h.authority.region(pool.anchor)) layers[c.y]!++;
+    const volumeLiters = litersAt(baseMm(h.authority.volume), layers, 1250);
+    h.authority.drift({ cells: [{ pos, to: "ore" }], bodies: [{ ...pool, levelMm: 1250, volumeLiters }] });
     expect(h.heartbeat().kind).toBe("ignore"); // nothing for motion, but the summary still counts
     expect(h.sync.status.state).toBe("resyncing");
     expect(h.downloads).toHaveLength(2);

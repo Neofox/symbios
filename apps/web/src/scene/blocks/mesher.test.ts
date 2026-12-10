@@ -1,8 +1,10 @@
 import { readFileSync } from "node:fs";
 import { gunzipSync } from "node:zlib";
 import {
+  WET_BYTES,
   chunkFingerprint,
   encodeRuns,
+  encodeWet,
   parse,
   worldFingerprint,
   type BlockChunk,
@@ -34,6 +36,7 @@ import {
 import { Ground } from "./ground.ts";
 import { BlockStore } from "./store.ts";
 import type { BlockPublication } from "./sync.ts";
+import { contactWet, fillVolumes } from "./test-fixture.ts";
 
 const islandRules = (): BlockRules => structuredClone(parse("WorldManifest", islandManifest).blocks);
 const LOOKS: BlockLooks = compileLooks(islandRules().materials);
@@ -99,20 +102,26 @@ class Dense {
     return r;
   }
 
-  /** One pool body per call of `water`, anchored at the smallest water cell index. */
+  /**
+   * One pool body per call of `water`, anchored at the smallest water cell index, holding the
+   * volume its level gives; wettable cells beside water are wet (plan 5, W1, W8).
+   */
   store(levelMm = 0): BlockStore {
     const s = this.size;
-    const water: WaterBody[] = [];
+    const rules = this.rules();
+    let water: WaterBody[] = [];
     const W = mat("water");
     for (let i = 0; i < this.data.length; i++) {
       if (this.data[i] === W) {
         const x = i % s.x;
         const z = Math.floor(i / s.x) % s.z;
         const y = Math.floor(i / (s.x * s.z));
-        water.push({ id: "wb_pond", kind: "pool", anchor: { x, y, z }, levelMm, volumeLiters: 1, falls: [] });
+        water.push({ id: "wb_pond", kind: "pool", anchor: { x, y, z }, levelMm, volumeLiters: 0, falls: [] });
         break;
       }
     }
+    water = fillVolumes(water, this.data, s, rules);
+    const wetAt = contactWet(this.data, s, rules);
     const n = { x: s.x / 16, y: s.y / 16, z: s.z / 16 };
     const chunks: BlockChunk[] = [];
     const fps: string[] = [];
@@ -120,15 +129,23 @@ class Dense {
       for (let cz = 0; cz < n.z; cz++)
         for (let cx = 0; cx < n.x; cx++) {
           const values = new Uint16Array(4096);
+          const bits = new Uint8Array(WET_BYTES);
+          let wet = false;
           for (let y = 0; y < 16; y++)
             for (let z = 0; z < 16; z++)
-              for (let x = 0; x < 16; x++) values[x + 16 * (z + 16 * y)] = this.get(cx * 16 + x, cy * 16 + y, cz * 16 + z);
-          const fingerprint = chunkFingerprint(values, null);
+              for (let x = 0; x < 16; x++) {
+                const k = x + 16 * (z + 16 * y);
+                values[k] = this.get(cx * 16 + x, cy * 16 + y, cz * 16 + z);
+                if (wetAt(cx * 16 + x, cy * 16 + y, cz * 16 + z)) {
+                  bits[k >> 3]! |= 1 << (k & 7);
+                  wet = true;
+                }
+              }
+          const fingerprint = chunkFingerprint(values, wet ? bits : null);
           fps.push(fingerprint);
           if (values.every((v) => v === 0)) continue;
-          chunks.push({ i: cx + n.x * (cz + n.z * cy), revision: 0, fingerprint, data: encodeRuns(values) });
+          chunks.push({ i: cx + n.x * (cz + n.z * cy), revision: 0, fingerprint, data: encodeRuns(values), ...(wet ? { wet: encodeWet(bits) } : {}) });
         }
-    const rules = this.rules();
     const world: BlockWorld = {
       format: 1,
       worldId: "wld_test",

@@ -9,7 +9,12 @@
 // Math.random, a fixed seed for the pseudo-random case.
 //
 // Every world uses the island's material table (worlds/island/manifest.json);
-// tests build their rules as the island rules with the world's volume.
+// tests build their rules as the island rules with the world's volume, plus the
+// case's extraMaterials appended when it has them (the test_slurry liquid).
+// Accepted worlds keep plan 5's rules: each pool's level derives from its volume
+// over its region (levelCases pin LevelOf and LitersAt), and wet cells are
+// exactly the wettable cells beside a liquid that wets. fingerprintCases are
+// hashed without validation.
 //
 // Every rejection's want is the full message, so Go and TypeScript must print
 // the same text. Go adds "blocks: " to world and fingerprint messages; run and
@@ -106,8 +111,42 @@ function worldFp(chunkFps, bodies) {
     n.writeUInt16LE(b.falls.length);
     parts.push(n);
     for (const f of b.falls) parts.push(int16(f.at.x, f.at.y, f.at.z), Buffer.from(f.to, "utf8"), Buffer.from([0]));
+    // The pending seeds follow the falls: a uint16 count, then each cell (plan 5, I17).
+    const pending = b.pending ?? [];
+    const k = Buffer.alloc(2);
+    k.writeUInt16LE(pending.length);
+    parts.push(k);
+    for (const s of pending) parts.push(int16(s.x, s.y, s.z));
   }
   return hex(sha8(Buffer.concat(parts)));
+}
+
+// ---- liquid units, straight from the plan 5 formula block (W1, I4) ----
+//
+// bottom(y) = baseMm + 500 y; only layers with cells count. LevelOf fills the lower layers and
+// spreads the rest over the top layer, rounded half up; LitersAt is its inverse, rounded once.
+const LAYER_MM = 500;
+const BLOCK_LITERS = 125;
+const baseMmOf = (volume) => Math.round(1000 * volume.origin.y);
+function levelOf(baseMm, counts, liters) {
+  const layers = counts.flatMap((n, y) => (n > 0 ? [y] : []));
+  let below = 0;
+  for (const [k, y] of layers.entries()) {
+    const n = counts[y];
+    if (liters <= below + BLOCK_LITERS * n || k === layers.length - 1) return baseMm + LAYER_MM * y + Math.floor((8 * (liters - below) + n) / (2 * n));
+    below += BLOCK_LITERS * n;
+  }
+  throw new Error("levelOf: no layer holds a cell");
+}
+function litersAt(baseMm, counts, levelMm) {
+  const top = counts.findLastIndex((n) => n > 0);
+  let x = 0;
+  counts.forEach((n, y) => {
+    if (n === 0) return;
+    const d = Math.max(levelMm - (baseMm + LAYER_MM * y), 0);
+    x += n * (y === top ? d : Math.min(d, LAYER_MM));
+  });
+  return Math.floor((x + 2) / 4);
 }
 
 // ---- chunk cases ----
@@ -171,10 +210,19 @@ chunkCase("all dry (no wet string)", 3, [[1, 256], [2, 768], [0, 3072]], []);
 
 const island = JSON.parse(readFileSync(join(repo, "worlds/island/manifest.json"), "utf8")).blocks;
 const SLUGS = island.materials.map((m) => m.slug);
-const M = Object.fromEntries(SLUGS.map((s, i) => [s, i]));
-const WETTABLE = island.materials.map((m) => m.wettable);
-const FLUID = island.materials.map((m) => m.category === "fluid");
-if (FLUID.filter(Boolean).length !== 1 || !FLUID[M.water]) throw new Error("the island table must have water as its one fluid");
+if (island.materials.filter((m) => m.category === "fluid").map((m) => m.slug).join() !== "water") throw new Error("the island table must have water as its one fluid");
+// A second liquid that wets nothing (plan 5, L4). Vectors share the island rules, so a world that
+// uses it carries extraMaterials, which the harnesses append to the rules' table.
+const SLURRY = {
+  slug: "test_slurry", category: "fluid", diggable: false, placeable: false, wettable: false,
+  liquid: { minDepthMm: 250, spillHeadMm: 250, lipLitersPerTick: 50, stepTicks: 10, wets: false },
+};
+const TABLE = [...island.materials, SLURRY];
+const M = Object.fromEntries(TABLE.map((m, i) => [m.slug, i]));
+const WETTABLE = TABLE.map((m) => m.wettable);
+const FLUID = TABLE.map((m) => m.category === "fluid");
+const WETS = TABLE.map((m) => m.category === "fluid" && m.liquid.wets);
+const STEPS = [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]];
 
 const volumeOf = (origin, size) => ({ origin, blockMeters: 0.5, size, chunkSize: 16 });
 
@@ -204,15 +252,32 @@ function painter(size) {
     water(x0, x1, y0, y1, z0, z1) {
       return p.box(x0, x1, y0, y1, z0, z1, "water");
     },
-    // The starting-world wet rule: every wettable cell 6-adjacent to water is wet.
+    // Contact wetness (plan 5, W8): a wettable cell is wet exactly when a face-neighbour holds a
+    // liquid that wets.
+    contactWet: (x, y, z) => WETTABLE[p.get(x, y, z)] && STEPS.some(([dx, dy, dz]) => inside(x + dx, y + dy, z + dz) && WETS[p.get(x + dx, y + dy, z + dz)]),
     wetBesideWater() {
-      for (let y = 0; y < Y; y++) for (let z = 0; z < Z; z++) for (let x = 0; x < X; x++) {
-        if (!WETTABLE[p.get(x, y, z)]) continue;
-        const near = [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]]
-          .some(([dx, dy, dz]) => inside(x + dx, y + dy, z + dz) && FLUID[p.get(x + dx, y + dy, z + dz)]);
-        if (near) wet[at(x, y, z)] = 1;
-      }
+      for (let y = 0; y < Y; y++) for (let z = 0; z < Z; z++) for (let x = 0; x < X; x++) if (p.contactWet(x, y, z)) wet[at(x, y, z)] = 1;
       return p;
+    },
+    // The region of a body: its anchor's material, flooded from the anchor and its pending seeds,
+    // with the region's cell count per layer.
+    region(b) {
+      const material = p.get(b.anchor.x, b.anchor.y, b.anchor.z);
+      const counts = new Array(Y).fill(0);
+      const seen = new Set();
+      const queue = [b.anchor, ...(b.pending ?? [])].filter((c) => p.get(c.x, c.y, c.z) === material);
+      for (const c of queue) seen.add(at(c.x, c.y, c.z));
+      for (let head = 0; head < queue.length; head++) {
+        const c = queue[head];
+        counts[c.y]++;
+        for (const [dx, dy, dz] of STEPS) {
+          const x = c.x + dx, y = c.y + dy, z = c.z + dz;
+          if (!inside(x, y, z) || p.get(x, y, z) !== material || seen.has(at(x, y, z))) continue;
+          seen.add(at(x, y, z));
+          queue.push({ x, y, z });
+        }
+      }
+      return { material, counts, cells: seen };
     },
   };
   return p;
@@ -252,18 +317,43 @@ function chunksOf(p, revisions = {}) {
   return { chunks, fps };
 }
 
-// Anchors are hand-written from the painted boxes; this only checks that each one is water.
-function checkAnchors(p, water, name) {
+// Anchors, pending seeds and volumes are hand-written from the painted boxes; this checks that an
+// accepted world keeps every plan 5 rule: anchors and seeds on their body's liquid, seeds
+// ascending, regions apart, no orphan liquid, each pool's level derived from its volume, and
+// contact wetness.
+function checkWorld(p, water, materials, volume, name) {
+  const { x: X, y: Y, z: Z } = p.size;
+  const owner = new Map();
   for (const b of water) {
     const { x, y, z } = b.anchor;
-    if (!FLUID[p.get(x, y, z)]) throw new Error(`${name}: ${b.id} anchor ${x},${y},${z} is not water`);
+    if (!FLUID[p.get(x, y, z)]) throw new Error(`${name}: ${b.id} anchor ${x},${y},${z} is not a liquid`);
+    const seeds = b.pending ?? [];
+    seeds.forEach((s, j) => {
+      if (p.get(s.x, s.y, s.z) !== p.get(x, y, z)) throw new Error(`${name}: ${b.id} pending ${j} is not its anchor's liquid`);
+      if (j > 0 && p.at(s.x, s.y, s.z) <= p.at(seeds[j - 1].x, seeds[j - 1].y, seeds[j - 1].z)) throw new Error(`${name}: ${b.id} pending ${j} is not ascending`);
+    });
+    const r = p.region(b);
+    for (const c of r.cells) {
+      if (owner.has(c)) throw new Error(`${name}: ${b.id} shares cell ${c} with ${owner.get(c)}`);
+      owner.set(c, b.id);
+    }
+    if (b.kind === "pool" && levelOf(baseMmOf(volume), r.counts, b.volumeLiters) !== b.levelMm) {
+      throw new Error(`${name}: ${b.id} holds ${b.volumeLiters} L at ${b.levelMm} mm; its region gives ${levelOf(baseMmOf(volume), r.counts, b.volumeLiters)} mm`);
+    }
+  }
+  for (let y = 0; y < Y; y++) for (let z = 0; z < Z; z++) for (let x = 0; x < X; x++) {
+    const m = p.get(x, y, z);
+    if (m >= materials.length) throw new Error(`${name}: cell ${x},${y},${z} is material ${m}, outside its table`);
+    if (FLUID[m] && !owner.has(p.at(x, y, z))) throw new Error(`${name}: liquid ${x},${y},${z} lies in no region`);
+    if ((p.wet[p.at(x, y, z)] === 1) !== p.contactWet(x, y, z)) throw new Error(`${name}: cell ${x},${y},${z} breaks contact wetness`);
   }
 }
 
-function worldOf(name, p, { volume, worldId = "wld_vectors", eventCursor = 0, revisions = {}, water, props = [], scatterSeed = 12345 }) {
-  checkAnchors(p, water, name);
+function worldOf(name, p, { volume, worldId = "wld_vectors", eventCursor = 0, revisions = {}, water, extraMaterials = [], props = [], scatterSeed = 12345 }) {
+  const materials = [...SLUGS, ...extraMaterials.map((m) => m.slug)];
+  checkWorld(p, water, materials, volume, name);
   const { chunks, fps } = chunksOf(p, revisions);
-  const world = { format: 1, worldId, eventCursor, volume, materials: SLUGS, chunks, water, props, scatterSeed, fingerprint: worldFp(fps, water) };
+  const world = { format: 1, worldId, eventCursor, volume, materials, chunks, water, props, scatterSeed, fingerprint: worldFp(fps, water) };
   return { world, fps };
 }
 
@@ -273,7 +363,9 @@ function worldCase(name, p, options, omitted) {
   const { world, fps } = worldOf(name, p, options);
   const got = fps.flatMap((f, i) => (f === "" ? [i] : []));
   if (JSON.stringify(got) !== JSON.stringify(omitted)) throw new Error(`${name}: omitted ${got}, want ${omitted}`);
-  worldCases.push({ name, world, rulesVolume: options.volume, chunkFingerprints: fps, worldFingerprint: world.fingerprint, omitted });
+  const c = { name, world, rulesVolume: options.volume, chunkFingerprints: fps, worldFingerprint: world.fingerprint, omitted };
+  if (options.extraMaterials) c.extraMaterials = options.extraMaterials;
+  worldCases.push(c);
   return world;
 }
 
@@ -281,44 +373,45 @@ function worldCase(name, p, options, omitted) {
 // with a pool, one block deep, that pours into the sea through a notch at (5, z 16).
 // Blocks y are world -8 + 0.5 y m: the sea (water 4..5) is at -5125 mm, the pool (water 8) at
 // -3625 mm.
-const w0 = (() => {
+const w0Painter = () => {
   const p = painter(V16.size);
   p.ground(0, 16, 0, 16, 3, "sand", "sand").water(0, 16, 4, 6, 0, 16);
   p.ground(0, 32, 16, 32, 8, "grass");
   p.ground(4, 8, 17, 21, 7, "pond_bed").ground(5, 6, 16, 17, 7, "pond_bed");
   p.water(4, 8, 8, 9, 17, 21).water(5, 6, 8, 9, 16, 17);
-  p.wetBesideWater();
-  return worldCase("4 chunks, one omitted, a sea and a pool with a fall and negative levels", p, {
-    volume: V16,
-    eventCursor: 42,
-    revisions: { 2: 7, 3: 1 },
-    water: [
-      // 17 water blocks 375 mm deep: 17 * 375 / 4 L.
-      { id: "wb_pool", kind: "pool", anchor: { x: 5, y: 8, z: 16 }, levelMm: -3625, volumeLiters: 1594, falls: [{ at: { x: 5, y: 8, z: 16 }, to: "wb_sea" }] },
-      { id: "wb_sea", kind: "sea", anchor: { x: 0, y: 4, z: 0 }, levelMm: -5125, falls: [] },
-    ],
-  }, [1]);
-})();
+  return p.wetBesideWater();
+};
+const w0Water = (poolAnchor) => [
+  // 17 water blocks 375 mm deep: 17 * 375 / 4 L, whose level is -3625 mm.
+  { id: "wb_pool", kind: "pool", anchor: poolAnchor, levelMm: -3625, volumeLiters: 1594, falls: [{ at: { x: 5, y: 8, z: 16 }, to: "wb_sea" }] },
+  { id: "wb_sea", kind: "sea", anchor: { x: 0, y: 4, z: 0 }, levelMm: -5125, falls: [] },
+];
+const w0 = worldCase("4 chunks, one omitted, a sea and a pool with a fall and negative levels", w0Painter(), {
+  volume: V16,
+  eventCursor: 42,
+  revisions: { 2: 7, 3: 1 },
+  water: w0Water({ x: 5, y: 8, z: 16 }),
+}, [1]);
 
 // W1. Everything in chunk 0; chunks 1..3 are omitted. Blocks y are world -4 + 0.5 y m. A spring
-// (water 10, 1375 mm) in row z 8, x 3..6, pours into a U-shaped pool (water 7, level 0 mm) at
-// (3, z 9) and (6, z 9), and into the sea (water 6..8, 375 mm; x 7..15, z 0..8) at (6, z 8): two
-// falls share a cell.
+// (water 10, 1375 mm) in row z 8, x 3..6, pours into a U-shaped pool (water 8, level 0 mm, the
+// bottom of its one layer, so 0 L) at (3, z 9) and (6, z 9), and into the sea (water 6..8,
+// 375 mm; x 7..15, z 0..8) at (6, z 8): two falls share a cell.
 const V16UP = volumeOf({ x: -8, y: -4, z: -8 }, { x: 32, y: 16, z: 32 });
 const w1 = (() => {
   const p = painter(V16UP.size);
   p.ground(0, 16, 0, 16, 11, "grass");
   p.ground(7, 16, 0, 9, 5, "sand", "sand").water(7, 16, 6, 9, 0, 9);
   p.ground(3, 7, 8, 9, 9, "glade_moss").water(3, 7, 10, 11, 8, 9);
-  p.ground(3, 7, 10, 11, 6, "pond_bed").ground(3, 4, 9, 10, 6, "pond_bed").ground(6, 7, 9, 10, 6, "pond_bed");
-  p.water(3, 7, 7, 8, 10, 11).water(3, 4, 7, 8, 9, 10).water(6, 7, 7, 8, 9, 10);
+  p.ground(3, 7, 10, 11, 7, "pond_bed").ground(3, 4, 9, 10, 7, "pond_bed").ground(6, 7, 9, 10, 7, "pond_bed");
+  p.water(3, 7, 8, 9, 10, 11).water(3, 4, 8, 9, 9, 10).water(6, 7, 8, 9, 9, 10);
   p.wetBesideWater();
   return worldCase("three chunks omitted, all three kinds, level 0, volume 0, inflow, fall ties", p, {
     volume: V16UP,
     eventCursor: 3,
     revisions: { 0: 3 },
     water: [
-      { id: "wb_pool", kind: "pool", anchor: { x: 3, y: 7, z: 9 }, levelMm: 0, volumeLiters: 0, falls: [] },
+      { id: "wb_pool", kind: "pool", anchor: { x: 3, y: 8, z: 9 }, levelMm: 0, volumeLiters: 0, falls: [] },
       { id: "wb_sea", kind: "sea", anchor: { x: 7, y: 6, z: 0 }, levelMm: 375, falls: [] },
       {
         id: "wb_spring", kind: "spring", anchor: { x: 3, y: 10, z: 8 }, levelMm: 1375, inflowLitersPerTick: 5,
@@ -355,29 +448,34 @@ worldCase("2 x 2 x 2 chunks, water in the upper chunk layer", (() => {
 
 // W3. 32 chunks in a row; only chunks 18 and 19 (x 288..319) hold blocks. A sea (water 4..5,
 // -5125 mm) at x 288..299 and a pool (water 7, -4125 mm) at x 301..304, z 4..7 that pours into
-// it through a notch at (300, z 6): the anchors and the fall have x >= 256, and the pool's
-// volume needs the high word of its int64.
+// it through a notch at (300, z 6): the anchors and the fall have x >= 256. The pool holds its
+// derived 17 * 375 / 4 L; volumeLiters >= 2^32 lives in fingerprintCases, which no validator
+// reads.
 const VROW = volumeOf({ x: -128, y: -8, z: -8 }, { x: 512, y: 16, z: 16 });
-worldCase("32 chunks in a row, 30 omitted, a fall and anchors at x >= 256, volumeLiters >= 2^32", (() => {
+const w3Painter = () => {
   const p = painter(VROW.size);
   p.ground(288, 320, 0, 16, 8, "grass");
   p.ground(288, 300, 0, 16, 3, "sand", "sand").water(288, 300, 4, 6, 0, 16);
   p.ground(301, 305, 4, 8, 6, "pond_bed").ground(300, 301, 6, 7, 6, "pond_bed");
   p.water(301, 305, 7, 8, 4, 8).water(300, 301, 7, 8, 6, 7);
   return p.wetBesideWater();
-})(), {
+};
+const w3Water = (poolLiters, seaAnchor) => [
+  { id: "wb_pool", kind: "pool", anchor: { x: 301, y: 7, z: 4 }, levelMm: -4125, volumeLiters: poolLiters, falls: [{ at: { x: 300, y: 7, z: 6 }, to: "wb_sea" }] },
+  { id: "wb_sea", kind: "sea", anchor: seaAnchor, levelMm: -5125, falls: [] },
+];
+const VROW_OMITTED = Array.from({ length: 32 }, (_, i) => i).filter((i) => i !== 18 && i !== 19);
+const w3 = worldCase("32 chunks in a row, 30 omitted, a fall and anchors at x >= 256", w3Painter(), {
   volume: VROW,
-  water: [
-    { id: "wb_pool", kind: "pool", anchor: { x: 301, y: 7, z: 4 }, levelMm: -4125, volumeLiters: 4294967301, falls: [{ at: { x: 300, y: 7, z: 6 }, to: "wb_sea" }] },
-    { id: "wb_sea", kind: "sea", anchor: { x: 288, y: 4, z: 0 }, levelMm: -5125, falls: [] },
-  ],
-}, Array.from({ length: 32 }, (_, i) => i).filter((i) => i !== 18 && i !== 19));
+  water: w3Water(1594, { x: 288, y: 4, z: 0 }),
+}, VROW_OMITTED);
 
 // W4. 2 x 2 x 2 chunks holding one hooked pool and nothing else, so its region crosses chunk faces
 // in the negative directions. From the anchor (20, 2, 20) a column rises through y 15/16 to y 18,
 // a row runs -x along z 20 from x 20 to x 10 (through x 16/15), a row runs -z along x 10 from z 20
 // to z 10 (through z 16/15), and a column falls at (10, z 10) from y 18 to y 10 (through y 16/15).
-// A fill that never steps -x, -z or -y across a chunk face leaves orphan water. 45 blocks.
+// A fill that never steps -x, -z or -y across a chunk face leaves orphan water. 45 blocks: 24 full
+// below y 18 and 21 in layer 18, 375 mm deep, so (24 * 500 + 21 * 375) / 4 L, rounded half up.
 worldCase("2 x 2 x 2 chunks, a hooked region that crosses chunk faces toward -x, -z and -y", (() => {
   const p = painter(V32.size);
   p.water(20, 21, 2, 19, 20, 21).water(10, 21, 18, 19, 20, 21).water(10, 11, 18, 19, 10, 21).water(10, 11, 10, 19, 10, 11);
@@ -385,9 +483,97 @@ worldCase("2 x 2 x 2 chunks, a hooked region that crosses chunk faces toward -x,
 })(), {
   volume: V32,
   water: [
-    { id: "wb_hook", kind: "pool", anchor: { x: 20, y: 2, z: 20 }, levelMm: 1375, volumeLiters: 5625, falls: [] },
+    { id: "wb_hook", kind: "pool", anchor: { x: 20, y: 2, z: 20 }, levelMm: 1375, volumeLiters: 4969, falls: [] },
   ],
 }, [1, 2, 5]);
+
+// W5, W6. The anchor need only be a water cell of its region (plan 5, W7): W0 with the pool
+// anchored inside its basin, and W3 with the sea anchored above its region's smallest cell.
+worldCase("an anchor that is not its region's smallest cell", w0Painter(), {
+  volume: V16,
+  eventCursor: 42,
+  revisions: { 2: 7, 3: 1 },
+  water: w0Water({ x: 6, y: 8, z: 17 }),
+}, [1]);
+worldCase("an anchor above its region's smallest cell", w3Painter(), {
+  volume: VROW,
+  water: w3Water(1594, { x: 288, y: 5, z: 0 }),
+}, VROW_OMITTED);
+
+// W7. One pool in two basins that grass keeps apart, the second across a chunk face: its pending
+// seed joins them into one region (plan 5, W6). 32 water blocks at -3625 mm, so 32 * 375 / 4 L;
+// the level counts both basins.
+const wPending = worldCase("two components joined by a pending seed", (() => {
+  const p = painter(V16.size);
+  p.ground(0, 32, 0, 32, 8, "grass");
+  p.ground(4, 8, 4, 8, 7, "pond_bed").ground(20, 24, 4, 8, 7, "pond_bed");
+  p.water(4, 8, 8, 9, 4, 8).water(20, 24, 8, 9, 4, 8);
+  return p.wetBesideWater();
+})(), {
+  volume: V16,
+  water: [
+    { id: "wb_pool", kind: "pool", anchor: { x: 4, y: 8, z: 4 }, levelMm: -3625, volumeLiters: 3000, falls: [], pending: [{ x: 20, y: 8, z: 4 }] },
+  ],
+}, []);
+
+// W8. A water pool and a test_slurry pool face to face in one basin (x 4..7 water, x 8..11
+// slurry): two regions, because a region floods its anchor's liquid only (plan 5, L2), and wet
+// cells only beside the water, because slurry does not wet. 16 blocks each at -3625 mm.
+const wSlurry = worldCase("a water body and a slurry body face to face", (() => {
+  const p = painter(V16.size);
+  p.ground(0, 32, 0, 32, 8, "grass");
+  p.ground(4, 12, 4, 8, 7, "pond_bed");
+  p.water(4, 8, 8, 9, 4, 8).box(8, 12, 8, 9, 4, 8, "test_slurry");
+  return p.wetBesideWater();
+})(), {
+  volume: V16,
+  extraMaterials: [SLURRY],
+  water: [
+    { id: "wb_slurry", kind: "pool", anchor: { x: 8, y: 8, z: 4 }, levelMm: -3625, volumeLiters: 1500, falls: [] },
+    { id: "wb_water", kind: "pool", anchor: { x: 4, y: 8, z: 4 }, levelMm: -3625, volumeLiters: 1500, falls: [] },
+  ],
+}, []);
+
+// Fingerprints only: the world fingerprint hashes volumeLiters as an int64, so a volume that needs
+// its high word is pinned here, on W3's chunks. No validator reads these.
+const fingerprintCases = [];
+{
+  const c = worldCases.find((k) => k.world === w3);
+  const water = w3Water(4294967301, { x: 288, y: 4, z: 0 });
+  fingerprintCases.push({ name: "volumeLiters >= 2^32, on W3's chunks", chunkFingerprints: c.chunkFingerprints, water, worldFingerprint: worldFp(c.chunkFingerprints, water) });
+}
+
+// ---- level and volume (plan 5, W1) ----
+//
+// Each case gives a region's cells per layer: LevelOf(baseMm, counts, liters) is levelMm and
+// LitersAt(baseMm, counts, levelMm) is litersAtLevel. The plan's pinned rows are literals here;
+// the generator's own formulas must reproduce them.
+const levelCases = [];
+function levelCase(name, baseMm, layers, liters, levelMm, litersAtLevel) {
+  const counts = new Array(Math.max(...Object.keys(layers).map(Number)) + 1).fill(0);
+  for (const [y, n] of Object.entries(layers)) counts[Number(y)] = n;
+  const got = [levelOf(baseMm, counts, liters), litersAt(baseMm, counts, levelMm)];
+  if (got[0] !== levelMm || got[1] !== litersAtLevel) throw new Error(`level case ${name}: got ${got}, want ${levelMm},${litersAtLevel}`);
+  levelCases.push({ name, baseMm, counts, liters, levelMm, litersAtLevel });
+}
+const LAKE = { 25: 896, 26: 2608, 27: 3332 };
+const DUG_LAKE = { 25: 896, 26: 2609, 27: 3332 };
+levelCase("lake at rest", -8000, LAKE, 750375, 5875, 750375);
+levelCase("lake at 5375", -8000, LAKE, 356500, 5375, 356500);
+levelCase("lake after G2's dig", -8000, DUG_LAKE, 750375, 5875, 750500);
+levelCase("lake after G2's dig, at its spill level", -8000, DUG_LAKE, 356594, 5375, 356594);
+levelCase("pond, bank dug (G3)", -8000, { 16: 73 }, 6750, 370, 6753);
+levelCase("pond, bed dug (G3)", -8000, { 15: 1, 16: 72 }, 6750, 368, 6749);
+levelCase("wb_river_13 with a pit (W5)", -8000, { 26: 1, 27: 1, 28: 108 }, 10125, 6366, 10132);
+[1400, 1200, 1133, 1100].forEach((level, i) => levelCase(`workWorld pool over ${i + 1} cell(s) (I23)`, 0, { 2: i + 1 }, 100, level, 100));
+[1300, 1282, 1267, 1253, 1240].forEach((level, i) => levelCase(`slurryWorld wb_low over ${16 + i} cells (L4)`, 0, { 2: 16 + i }, 1200, level, [1200, 1199, 1202, 1202, 1200][i]));
+levelCase("no litres: the lowest layer's bottom", -8000, { 3: 4, 4: 4 }, 0, -6500, 0);
+levelCase("a full layer gives its top, not the next layer's bottom", 0, { 2: 4, 5: 4 }, 500, 1500, 500);
+levelCase("the rest spreads over the next layer", 0, { 2: 4, 3: 2 }, 600, 1700, 600);
+levelCase("overfilled: above the highest layer's top", 0, { 2: 1 }, 200, 1800, 200);
+levelCase("a half millimetre rounds up", 0, { 0: 8 }, 1, 1, 2);
+levelCase("a level below every layer holds nothing", 0, { 2: 4 }, 0, 1000, 0);
+levelCase("negative base, odd count", -8000, { 16: 3 }, 1, 1, 1);
 
 // ---- rejected inputs ----
 
@@ -451,7 +637,9 @@ const rejectedWorlds = [];
 function rejectWorld(name, want, mutate, source = w0, schemaInvalid = false) {
   const world = clone(source);
   mutate(world);
-  const c = { name, want, world, rulesVolume: caseOf(source).rulesVolume };
+  const from = caseOf(source);
+  const c = { name, want, world, rulesVolume: from.rulesVolume };
+  if (from.extraMaterials) c.extraMaterials = from.extraMaterials;
   if (schemaInvalid) c.schemaInvalid = true;
   rejectedWorlds.push(c);
 }
@@ -469,12 +657,15 @@ function paint(w, i, [x, y, z], slug) {
   values[cellIn(x, y, z)] = M[slug];
   c.data = encodeValues(values);
 }
-function wetten(w, i, [x, y, z]) {
+function wetten(w, i, [x, y, z], wet = true) {
   const c = chunkAt(w, i);
-  const set = c.wet ? decodedValues(c.wet).flatMap((v, k) => (v ? [k] : [])) : [];
-  set.push(cellIn(x, y, z));
-  c.wet = encodeWet(set.sort((a, b) => a - b));
+  const set = (c.wet ? decodedValues(c.wet).flatMap((v, k) => (v ? [k] : [])) : []).filter((k) => k !== cellIn(x, y, z));
+  if (wet) set.push(cellIn(x, y, z));
+  const encoded = encodeWet(set.sort((a, b) => a - b));
+  if (encoded === null) delete c.wet;
+  else c.wet = encoded;
 }
+const dry = (w, i, cell) => wetten(w, i, cell, false);
 const body = (w, id) => w.water.find((b) => b.id === id);
 
 // Rules agreement.
@@ -519,18 +710,35 @@ rejectWorld("a pool with inflow", "water body \"wb_pool\": kind pool forbids inf
 rejectWorld("anchor outside the volume", "water body \"wb_pool\": anchor (32,8,16) is outside the volume", (w) => { body(w, "wb_pool").anchor.x = 32; });
 rejectWorld("anchor on ground", "water body \"wb_pool\": anchor (5,7,16) is not a water cell", (w) => { body(w, "wb_pool").anchor.y = 7; });
 rejectWorld("anchor in an omitted chunk", "water body \"wb_sea\": anchor (20,4,0) is not a water cell", (w) => { body(w, "wb_sea").anchor.x = 20; });
-// Regions.
+// Pending seeds (plan 5, W6, I17): inside the volume, on the anchor's liquid, ascending and unique.
+const pendingOf = (w, id, cells) => { body(w, id).pending = cells; };
+rejectWorld("pending outside the volume", "water body \"wb_pool\": pending (32,8,16) is outside the volume", (w) => pendingOf(w, "wb_pool", [{ x: 32, y: 8, z: 16 }]));
+rejectWorld("pending on ground", "water body \"wb_pool\": pending (5,7,16) is not a water cell", (w) => pendingOf(w, "wb_pool", [{ x: 5, y: 7, z: 16 }]));
+rejectWorld("pending on another liquid", "water body \"wb_water\": pending (8,8,4) is \"test_slurry\", not its anchor's \"water\"", (w) => pendingOf(w, "wb_water", [{ x: 8, y: 8, z: 4 }]), wSlurry);
+rejectWorld("pending not ascending", "water body \"wb_pool\": pending 1 is not ascending by cell index", (w) => pendingOf(w, "wb_pool", [{ x: 20, y: 8, z: 4 }, { x: 5, y: 8, z: 4 }]), wPending);
+rejectWorld("duplicate pending", "water body \"wb_pool\": pending 1 duplicates pending 0", (w) => pendingOf(w, "wb_pool", [{ x: 20, y: 8, z: 4 }, { x: 20, y: 8, z: 4 }]), wPending);
+// Regions: each floods its anchor's liquid from the anchor and every pending seed (plan 5, W7, L2).
 rejectWorld("anchor in another body's region", "water body \"wb_pool\": its region holds the anchor of water body \"wb_sea\"; bodies that touch are one body", (w) => { body(w, "wb_sea").anchor = { x: 6, y: 8, z: 17 }; });
-rejectWorld("two bodies whose water touches", "water body \"wb_pool\": its region holds the anchor of water body \"wb_sea\"; bodies that touch are one body", (w) => { paint(w, 0, [7, 7, 9], "water"); }, w1);
-rejectWorld("anchor not the smallest cell of its region", "water body \"wb_pool\": anchor (6,8,17) is not the smallest cell of its region; (5,8,16) is", (w) => { body(w, "wb_pool").anchor = { x: 6, y: 8, z: 17 }; });
-rejectWorld("anchor not the smallest cell, below it", "water body \"wb_sea\": anchor (288,5,0) is not the smallest cell of its region; (288,4,0) is", (w) => { body(w, "wb_sea").anchor.y = 5; }, worldCases[3].world);
+rejectWorld("two bodies whose water touches", "water body \"wb_pool\": its region holds the anchor of water body \"wb_sea\"; bodies that touch are one body", (w) => { paint(w, 0, [7, 8, 9], "water"); }, w1);
+rejectWorld("pending in another body's region", "water body \"wb_pool\": its region holds pending (6,8,17) of water body \"wb_sea\"; bodies that touch are one body", (w) => pendingOf(w, "wb_sea", [{ x: 6, y: 8, z: 17 }]));
+rejectWorld("a component without a pending seed", "chunk 1: water cell (20,8,4) lies in no water body's region", (w) => { delete body(w, "wb_pool").pending; }, wPending);
 rejectWorld("water outside every region", "chunk 3: water cell (24,2,24) lies in no water body's region", (w) => { paint(w, 3, [24, 2, 24], "water"); });
 rejectWorld("water of a removed body", "chunk 2: water cell (5,8,16) lies in no water body's region", (w) => { w.water.shift(); });
+rejectWorld("slurry outside every region", "chunk 3: water cell (24,9,24) lies in no water body's region", (w) => { paint(w, 3, [24, 9, 24], "test_slurry"); }, wSlurry);
+// Levels: a pool's levelMm is LevelOf its volume over its region's layers (plan 5, W1).
+const levelWant = (id, level, liters, gives) => `water body "${id}": levelMm ${level} does not match volumeLiters ${liters} over its region, which give ${gives}`;
+const regionCounts = (p, b) => p.region(b).counts;
+{
+  const counts = regionCounts(w0Painter(), w0.water[0]);
+  rejectWorld("pool level off its volume", levelWant("wb_pool", -3600, 1594, levelOf(-8000, counts, 1594)), (w) => { body(w, "wb_pool").levelMm = -3600; });
+  rejectWorld("pool volume off its level", levelWant("wb_pool", -3625, 1700, levelOf(-8000, counts, 1700)), (w) => { body(w, "wb_pool").volumeLiters = 1700; });
+}
 // Falls.
 rejectWorld("fall to its own body", "water body \"wb_pool\": fall 0 targets its own body", (w) => { body(w, "wb_pool").falls[0].to = "wb_pool"; });
 rejectWorld("fall to an unknown body", "water body \"wb_pool\": fall 0 targets unknown body \"wb_nowhere\"", (w) => { w.water[0].falls[0].to = "wb_nowhere"; });
-rejectWorld("fall to a body at the same level", "water body \"wb_pool\": fall 0 targets \"wb_sea\" at -5125 mm, not below this body's -5125 mm", (w) => { body(w, "wb_pool").levelMm = -5125; });
-rejectWorld("fall to a higher body", "water body \"wb_pool\": fall 0 targets \"wb_sea\" at -5125 mm, not below this body's -6000 mm", (w) => { body(w, "wb_pool").levelMm = -6000; });
+rejectWorld("fall to a body of another liquid", "water body \"wb_water\": fall 0 targets \"wb_slurry\", a body of another liquid", (w) => { body(w, "wb_water").falls = [{ at: { x: 7, y: 8, z: 4 }, to: "wb_slurry" }]; }, wSlurry);
+rejectWorld("fall to a body at the same level", "water body \"wb_pool\": fall 0 targets \"wb_sea\" at -3625 mm, not below this body's -3625 mm", (w) => { body(w, "wb_sea").levelMm = -3625; });
+rejectWorld("fall to a higher body", "water body \"wb_pool\": fall 0 targets \"wb_sea\" at -3000 mm, not below this body's -3625 mm", (w) => { body(w, "wb_sea").levelMm = -3000; });
 rejectWorld("fall at x beyond the volume", "water body \"wb_pool\": fall 0 at (32,8,16) is outside the volume", (w) => { w.water[0].falls[0].at.x = 32; });
 rejectWorld("fall at y beyond the volume", "water body \"wb_pool\": fall 0 at (5,16,16) is outside the volume", (w) => { w.water[0].falls[0].at.y = 16; });
 rejectWorld("fall at z beyond the volume", "water body \"wb_pool\": fall 0 at (5,8,32) is outside the volume", (w) => { w.water[0].falls[0].at.z = 32; });
@@ -542,6 +750,15 @@ rejectWorld("falls reversed", notCanonical, (w) => { w.water[2].falls.reverse();
 rejectWorld("falls descending by cell with equal target", notCanonical, (w) => { const f = w.water[2].falls; [f[0], f[1]] = [f[1], f[0]]; }, w1);
 rejectWorld("falls equal cell, descending target", "water body \"wb_spring\": fall 2 is not in canonical order (by cell of at, then by to)", (w) => { const f = w.water[2].falls; [f[1], f[2]] = [f[2], f[1]]; }, w1);
 rejectWorld("duplicate fall", "water body \"wb_spring\": fall 1 duplicates fall 0", (w) => { w.water[2].falls[1] = clone(w.water[2].falls[0]); }, w1);
+// Contact wetness (plan 5, W8, L1): a wettable cell is wet exactly when a face-neighbour holds a
+// liquid that wets; the first offending chunk, then cell, ascending, is reported. W0's chunk 0 has
+// sand at y 1..3 under the sea's y 4.
+rejectWorld("a wet cell with no water face-neighbour", "chunk 0: wet cell (0,2,0) has no water face-neighbour", (w) => { wetten(w, 0, [0, 2, 0]); });
+rejectWorld("a dry wettable cell beside water", "chunk 0: wettable cell (0,3,0) touches a wetting liquid and is not wet", (w) => { dry(w, 0, [0, 3, 0]); });
+rejectWorld("the first offending cell wins", "chunk 0: wet cell (0,2,0) has no water face-neighbour", (w) => { dry(w, 0, [1, 3, 0]); wetten(w, 0, [0, 2, 0]); });
+rejectWorld("the first offending chunk wins", "chunk 0: wettable cell (0,3,0) touches a wetting liquid and is not wet", (w) => { wetten(w, 3, [24, 8, 24]); dry(w, 0, [0, 3, 0]); });
+rejectWorld("dry sand under the sea, across a chunk face", "chunk 0: wettable cell (0,15,0) touches a wetting liquid and is not wet", (w) => { dry(w, 0, [0, 15, 0]); }, worldCases[2].world);
+rejectWorld("a wet cell beside slurry only", "chunk 0: wet cell (8,7,4) has no water face-neighbour", (w) => { wetten(w, 0, [8, 7, 4]); }, wSlurry);
 
 // VerifyFingerprints guards the volume before it sizes anything. Some of these volumes are
 // schema-invalid on purpose: tests decode them without schema validation.
@@ -621,6 +838,8 @@ const vectors = {
   airFingerprint: airFp,
   chunkCases,
   worldCases,
+  fingerprintCases,
+  levelCases,
   tiny: {
     rulesVolume: TINY,
     chunkFingerprints: tiny.chunks.map((c) => c.fingerprint),
@@ -641,4 +860,4 @@ if (check) {
   console.log("block vectors: generated files match make-block-vectors.mjs");
   process.exit(0);
 }
-console.log(`wrote ${chunkCases.length} chunk cases, ${worldCases.length} world cases, ${rejectedRuns.length + rejectedWet.length + rejectedWorlds.length + rejectedFingerprints.length} rejected inputs, tiny ${tiny.fingerprint}`);
+console.log(`wrote ${chunkCases.length} chunk cases, ${worldCases.length} world cases, ${fingerprintCases.length} fingerprint cases, ${levelCases.length} level cases, ${rejectedRuns.length + rejectedWet.length + rejectedWorlds.length + rejectedFingerprints.length} rejected inputs, tiny ${tiny.fingerprint}`);

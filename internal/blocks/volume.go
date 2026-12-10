@@ -66,6 +66,7 @@ func copyWater(in []c.WaterBody) []c.WaterBody {
 	out := slices.Clone(in)
 	for i, b := range in {
 		out[i].Falls = slices.Clone(b.Falls)
+		out[i].Pending = slices.Clone(b.Pending)
 		if b.VolumeLiters != nil {
 			n := *b.VolumeLiters
 			out[i].VolumeLiters = &n

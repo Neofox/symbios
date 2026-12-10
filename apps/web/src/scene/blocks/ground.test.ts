@@ -15,6 +15,7 @@ import { Ground } from "./ground.ts";
 import { BlockStore } from "./store.ts";
 import type { BlockPublication } from "./sync.ts";
 import { Authority, breachThePond, digAHole, tinyRules } from "./test-authority.ts";
+import { fixture as sharedFixture } from "./test-fixture.ts";
 
 const islandRules = (): BlockRules => structuredClone(parse("WorldManifest", islandManifest).blocks);
 
@@ -29,60 +30,15 @@ interface Fixture {
   readonly ground: Ground;
 }
 
-function rulesFor(size: { x: number; y: number; z: number }, origin: BlockPos): BlockRules {
-  const r = islandRules();
-  r.volume = { origin, blockMeters: 0.5, size, chunkSize: 16 };
-  return r;
-}
-
-/** Builds a verified store: `fill` writes blocks by slug into a dense array, `water` names the bodies. */
+/**
+ * Builds a verified store: `fill` writes blocks by slug into a dense array, `water` names the bodies.
+ * test-fixture.ts gives each pool its volume and sets contact wetness (plan 5, W1, W8).
+ */
 function fixture(fill: (set: (x: number, y: number, z: number, slug: string) => void) => void, water: WaterBody[]): Fixture {
-  const rules = rulesFor({ x: SIZE, y: SIZE, z: SIZE }, { x: -4, y: -2, z: -4 });
-  const slugs = rules.materials.map((m) => m.slug);
-  const dense = new Uint16Array(SIZE * SIZE * SIZE);
-  fill((x, y, z, slug) => {
-    const m = slugs.indexOf(slug);
-    if (m < 0) throw new Error(`unknown material ${slug}`);
-    dense[x + SIZE * (z + SIZE * y)] = m;
-  });
-  const n = SIZE / 16;
-  const chunks: BlockChunk[] = [];
-  const fps: string[] = [];
-  for (let cy = 0; cy < n; cy++) {
-    for (let cz = 0; cz < n; cz++) {
-      for (let cx = 0; cx < n; cx++) {
-        const values = new Uint16Array(4096);
-        for (let y = 0; y < 16; y++) {
-          for (let z = 0; z < 16; z++) {
-            for (let x = 0; x < 16; x++) {
-              values[x + 16 * (z + 16 * y)] = dense[cx * 16 + x + SIZE * (cz * 16 + z + SIZE * (cy * 16 + y))]!;
-            }
-          }
-        }
-        const fingerprint = chunkFingerprint(values, null);
-        const i = cx + n * (cz + n * cy);
-        fps[i] = fingerprint;
-        chunks.push({ i, revision: 0, fingerprint, data: encodeRuns(values) });
-      }
-    }
-  }
-  const world: BlockWorld = {
-    format: 1,
-    worldId: "wld_test",
-    eventCursor: 0,
-    volume: structuredClone(rules.volume),
-    materials: slugs,
-    chunks,
-    water,
-    props: [],
-    scatterSeed: 1,
-    fingerprint: worldFingerprint(fps, water),
-  };
-  const store = BlockStore.fromFull(world, rules);
-  return { store, rules, ground: Ground.fromStore(store, rules) };
+  return sharedFixture(fill, water, { x: SIZE, y: SIZE, z: SIZE }, { x: -4, y: -2, z: -4 });
 }
 
-const pool = (id: string, anchor: BlockPos): WaterBody => ({ id, kind: "pool", anchor, levelMm: 1000, volumeLiters: 1, falls: [] });
+const pool = (id: string, anchor: BlockPos): WaterBody => ({ id, kind: "pool", anchor, levelMm: 1000, volumeLiters: 0, falls: [] });
 
 /** Stone floor y 0..3 everywhere; the tests add to it. */
 function floor(set: (x: number, y: number, z: number, slug: string) => void): void {

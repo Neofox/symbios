@@ -1,4 +1,4 @@
-import { cellIndex, decodeRuns, decodeWet, parse, validateRules, validateWorld, verifyFingerprints, type BlockWorld, type WaterBody } from "@symbios/contracts";
+import { baseMm, cellIndex, decodeRuns, decodeWet, levelOf, parse, validateRules, validateWorld, verifyFingerprints, type BlockWorld, type WaterBody } from "@symbios/contracts";
 import { readFileSync } from "node:fs";
 import { gunzipSync } from "node:zlib";
 import { describe, expect, it } from "vitest";
@@ -390,6 +390,25 @@ describe("convertIsland", { timeout: 60_000 }, () => {
       const i = least.get(b.id)!;
       expect(b.anchor, b.id).toEqual({ x: i % X, y: Math.floor(i / (X * Z)), z: Math.floor(i / X) % Z });
     }
+  });
+
+  // Plan 5, W1: a pool's level derives from its volume over its region's water blocks per layer.
+  // The layers are counted from the decoded blocks and the terrain's columns, not the converter.
+  it("every pool's level is its volume's level", () => {
+    const w = world();
+    const d = decoded();
+    const { water } = d.materials;
+    const layers = new Map<string, Int32Array>();
+    forEachColumn((x, z) => {
+      const a = bodyOfColumn(x, z);
+      if (a === undefined) return;
+      const counts = layers.get(a) ?? new Int32Array(Y);
+      layers.set(a, counts);
+      for (let y = d.topWater(x, z); y >= 0 && d.block(x, y, z) === water; y--) counts[y]!++;
+    });
+    const pools = w.water.filter((b) => b.kind === "pool");
+    expect(pools.map((b) => b.id)).toEqual(["wb_lake", "wb_pond", "wb_river_02", "wb_river_03", "wb_river_13"]);
+    for (const b of pools) expect(levelOf(baseMm(rules.volume), layers.get(b.id)!, b.volumeLiters!), b.id).toBe(b.levelMm);
   });
 
   it("marks every wettable block beside water wet, and nothing else", () => {

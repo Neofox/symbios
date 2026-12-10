@@ -308,18 +308,37 @@ export function buildAWall(_a: Authority): Edit {
 }
 
 /**
- * Breaches the pond: its water drains, its wet bed dries, the pool body is removed, and the
- * spring, whose falls fed the pool, now falls to the sea.
+ * Breaches the pond: its water drains, its wet bed and banks dry, the pool body is removed, and
+ * the spring, whose falls fed the pool, now falls to the sea. A bank cell stays wet while another
+ * face-neighbour still holds water (contact wetness, plan 5, W8). The dried cells are listed bed
+ * first, then by ascending volume cell index.
  */
 export function breachThePond(a: Authority): Edit {
   const pool = a.water.find((b) => b.id === "wb_pool");
   const spring = a.water.find((b) => b.id === "wb_spring");
   if (pool === undefined || spring === undefined) throw new Error("breachThePond: tiny has no pool or spring");
   const region = a.region(pool.anchor);
-  const bed = region.map((p) => ({ x: p.x, y: p.y - 1, z: p.z })).filter((p) => a.wetAt(p));
+  const s = a.volume.size;
+  const key = (p: BlockPos) => p.x + s.x * (p.z + s.z * p.y);
+  const drained = new Set(region.map(key));
+  const water = a.material("water");
+  const inside = (p: BlockPos) => p.x >= 0 && p.y >= 0 && p.z >= 0 && p.x < s.x && p.y < s.y && p.z < s.z;
+  const steps = [[-1, 0, 0], [1, 0, 0], [0, -1, 0], [0, 1, 0], [0, 0, -1], [0, 0, 1]] as const;
+  const around = (p: BlockPos) => steps.map(([dx, dy, dz]) => ({ x: p.x + dx, y: p.y + dy, z: p.z + dz })).filter(inside);
+  const stillWet = (p: BlockPos) => around(p).some((q) => !drained.has(key(q)) && a.materialAt(q) === water);
+  const bed = region.map((p) => ({ x: p.x, y: p.y - 1, z: p.z })).filter((p) => a.wetAt(p) && !stillWet(p));
+  const dried = new Set(bed.map(key));
+  const banks = new Map<number, BlockPos>();
+  for (const p of region) {
+    for (const q of around(p)) {
+      const k = key(q);
+      if (!drained.has(k) && !dried.has(k) && a.wetAt(q) && !stillWet(q)) banks.set(k, q);
+    }
+  }
+  const sides = [...banks].sort((x, y) => x[0] - y[0]).map(([, p]) => p);
   return {
     cells: region.map((pos) => ({ pos, to: "air" })),
-    wet: bed.map((pos) => ({ pos, wet: false })),
+    wet: [...bed, ...sides].map((pos) => ({ pos, wet: false })),
     removedBodies: ["wb_pool"],
     bodies: [{ ...structuredClone(spring), falls: spring.falls.map((f) => ({ at: { ...f.at }, to: "wb_sea" })) }],
   };

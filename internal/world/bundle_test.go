@@ -44,9 +44,14 @@ func TestCheckpointCarriesBlockChangesMidWalk(t *testing.T) {
 	if len(s.actions) != 1 {
 		t.Fatal("no walk in progress")
 	}
-	s.setBlock(1, 78, 1, bt.Dirt)
-	s.setWet(1, 78, 1, true)
-	s.setChunkRevision(s.volume.ChunkOf(1, 78, 1), 3)
+	// Dirt on the sea's surface water (1, 16, 1) is wet by contact (plan 5,
+	// W8), so the restored volume still validates.
+	if s.volume.At(1, 16, 1) != bt.Water || s.volume.At(1, 17, 1) != bt.Air {
+		t.Fatal("(1, 16, 1) is not the sea's surface")
+	}
+	s.setBlock(1, 17, 1, bt.Dirt)
+	s.setWet(1, 17, 1, true)
+	s.setChunkRevision(s.volume.ChunkOf(1, 17, 1), 3)
 	s.setBlocksRevision(3)
 	raw, err := s.MarshalCheckpoint()
 	if err != nil || len(raw) >= 128<<10 {

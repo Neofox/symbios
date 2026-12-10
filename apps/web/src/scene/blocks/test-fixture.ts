@@ -5,9 +5,14 @@
 
 import {
   CHUNK_CELLS,
+  WET_BYTES,
+  baseMm,
   cellIndex,
   chunkFingerprint,
   encodeRuns,
+  encodeWet,
+  levelOf,
+  litersAt,
   parse,
   worldFingerprint,
   type BlockChunk,
@@ -39,10 +44,65 @@ export function rulesFor(size: Size, origin: BlockPos): BlockRules {
   return r;
 }
 
-/** A body of water at `levelMm` anchored at `anchor` (the caller keeps the anchor canonical). */
+/**
+ * A body of water at `levelMm` anchored at `anchor` (the caller keeps the anchor canonical). A
+ * pool's volumeLiters is a placeholder: fixture() replaces it with the litres its region holds at
+ * levelMm (plan 5, W1).
+ */
 export const body = (id: string, anchor: BlockPos, levelMm: number, kind: WaterBody["kind"] = "pool", falls: WaterBody["falls"] = []): WaterBody => ({
-  id, kind, anchor, levelMm, ...(kind === "sea" ? {} : { volumeLiters: 1 }), falls,
+  id, kind, anchor, levelMm, ...(kind === "pool" ? { volumeLiters: 0 } : kind === "spring" ? { inflowLitersPerTick: 1 } : {}), falls,
 });
+
+const STEPS = [[-1, 0, 0], [1, 0, 0], [0, -1, 0], [0, 1, 0], [0, 0, -1], [0, 0, 1]] as const;
+
+/**
+ * Each pool's volumeLiters, from its region's cells per layer at its levelMm: the region is the
+ * component of the anchor's liquid flooded from the anchor and the pending seeds. Throws when the
+ * level is one levelOf cannot give back for that region, so a test picks a reachable level instead
+ * of a volume being bent to fit.
+ */
+export function fillVolumes(water: WaterBody[], dense: Uint16Array, size: Size, rules: BlockRules): WaterBody[] {
+  const at = (x: number, y: number, z: number) => x + size.x * (z + size.z * y);
+  const inside = (x: number, y: number, z: number) => x >= 0 && y >= 0 && z >= 0 && x < size.x && y < size.y && z < size.z;
+  const base = baseMm(rules.volume);
+  return water.map((b) => {
+    if (b.kind !== "pool") return b;
+    const liquid = dense[at(b.anchor.x, b.anchor.y, b.anchor.z)]!;
+    const seen = new Uint8Array(dense.length);
+    const layers = new Int32Array(size.y);
+    const queue: BlockPos[] = [b.anchor, ...(b.pending ?? [])];
+    for (const p of queue) seen[at(p.x, p.y, p.z)] = 1;
+    for (let head = 0; head < queue.length; head++) {
+      const p = queue[head]!;
+      layers[p.y]!++;
+      for (const [dx, dy, dz] of STEPS) {
+        const x = p.x + dx, y = p.y + dy, z = p.z + dz;
+        if (!inside(x, y, z) || seen[at(x, y, z)] || dense[at(x, y, z)] !== liquid) continue;
+        seen[at(x, y, z)] = 1;
+        queue.push({ x, y, z });
+      }
+    }
+    const volumeLiters = litersAt(base, layers, b.levelMm);
+    const back = levelOf(base, layers, volumeLiters);
+    if (back !== b.levelMm) throw new Error(`test fixture: ${b.id} at ${b.levelMm} mm holds ${volumeLiters} L, which give ${back} mm; pick a level levelOf reaches`);
+    return { ...b, volumeLiters };
+  });
+}
+
+/**
+ * Contact wetness (plan 5, W8) over a dense volume (x fastest, then z, then y): a wettable cell is
+ * wet when a face-neighbour inside the volume holds a liquid that wets.
+ */
+export function contactWet(dense: Uint16Array, size: Size, rules: BlockRules): (x: number, y: number, z: number) => boolean {
+  const wettable = rules.materials.map((m) => m.wettable);
+  const wets = rules.materials.map((m) => m.liquid?.wets === true);
+  return (x, y, z) =>
+    wettable[dense[x + size.x * (z + size.z * y)]!]! &&
+    STEPS.some(([dx, dy, dz]) => {
+      const qx = x + dx, qy = y + dy, qz = z + dz;
+      return qx >= 0 && qy >= 0 && qz >= 0 && qx < size.x && qy < size.y && qz < size.z && wets[dense[qx + size.x * (qz + size.z * qy)]!]!;
+    });
+}
 
 export function fixture(
   fill: (set: Setter) => void,
@@ -58,6 +118,8 @@ export function fixture(
     if (m < 0) throw new Error(`unknown material ${slug}`);
     dense[x + size.x * (z + size.z * y)] = m;
   });
+  water = fillVolumes(water, dense, size, rules);
+  const wetAt = contactWet(dense, size, rules);
   const nx = size.x / 16, ny = size.y / 16, nz = size.z / 16;
   const chunks: BlockChunk[] = [];
   const fps: string[] = [];
@@ -65,14 +127,22 @@ export function fixture(
     for (let cz = 0; cz < nz; cz++)
       for (let cx = 0; cx < nx; cx++) {
         const values = new Uint16Array(4096);
+        const bits = new Uint8Array(WET_BYTES);
+        let wet = false;
         for (let y = 0; y < 16; y++)
           for (let z = 0; z < 16; z++)
-            for (let x = 0; x < 16; x++)
-              values[x + 16 * (z + 16 * y)] = dense[cx * 16 + x + size.x * (cz * 16 + z + size.z * (cy * 16 + y))]!;
-        const fingerprint = chunkFingerprint(values, null);
+            for (let x = 0; x < 16; x++) {
+              const k = x + 16 * (z + 16 * y);
+              values[k] = dense[cx * 16 + x + size.x * (cz * 16 + z + size.z * (cy * 16 + y))]!;
+              if (wetAt(cx * 16 + x, cy * 16 + y, cz * 16 + z)) {
+                bits[k >> 3]! |= 1 << (k & 7);
+                wet = true;
+              }
+            }
+        const fingerprint = chunkFingerprint(values, wet ? bits : null);
         const i = cx + nx * (cz + nz * cy);
         fps[i] = fingerprint;
-        chunks.push({ i, revision: 0, fingerprint, data: encodeRuns(values) });
+        chunks.push({ i, revision: 0, fingerprint, data: encodeRuns(values), ...(wet ? { wet: encodeWet(bits) } : {}) });
       }
   const world: BlockWorld = {
     format: 1,
@@ -96,8 +166,9 @@ export function floor(set: Setter, size: Size = DEFAULT_SIZE): void {
 }
 
 /**
- * Writes `to` into each cell of a dry fixture as one edit, event `seq`, stamped with the shared
- * codec, and returns its edit publication with the Ground that follows it.
+ * Writes `to` into each cell of a fixture as one edit, event `seq`, stamped with the shared codec,
+ * and returns its edit publication with the Ground that follows it. Wet bits are kept as they are:
+ * the written cells must not change contact wetness.
  */
 export function editFixture(f: Fixture, writes: readonly { pos: BlockPos; to: string }[], seq = f.store.eventCursor + 1): { pub: BlockPublication; ground: Ground } {
   const store = f.store;
@@ -115,7 +186,7 @@ export function editFixture(f: Fixture, writes: readonly { pos: BlockPos; to: st
     v[k] = store.materials.indexOf(to);
     return { pos, from, to: v[k]! };
   });
-  const chunks = [...values].sort((a, b) => a[0] - b[0]).map(([i, v]) => ({ i, revision: seq, fingerprint: chunkFingerprint(v, null) }));
+  const chunks = [...values].sort((a, b) => a[0] - b[0]).map(([i, v]) => ({ i, revision: seq, fingerprint: chunkFingerprint(v, store.chunk(i).wet) }));
   const applied = store.applyChange({ cells, wet: [], bodies: [], removedBodies: [], chunks, scenery: [] }, seq);
   const pub: BlockPublication = { kind: "edit", previous: store, ...applied };
   return { pub, ground: f.ground.update(pub) };

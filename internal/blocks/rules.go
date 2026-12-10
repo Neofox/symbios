@@ -17,10 +17,13 @@ import (
 //     material has category air.
 //   - Slugs are unique.
 //   - Exactly one material is bedrock.
-//   - Exactly one material is fluid: its cells are the water cells of a world.
+//   - At least one material is fluid: a liquid, whose cells are the water
+//     cells of a world (plan 5, L1, I27).
 //   - Only ground and building materials may be diggable, placeable or
 //     wettable.
 //   - A diggable material has digMillis and yields.
+//   - A fluid has liquid rules and no other material does; its spillHeadMm
+//     lies in [minDepthMm, 500], and its volume has 0.5 m blocks (I28).
 //   - chunkSize is 16, the codec's chunk edge.
 //   - Every volume axis is divisible by chunkSize.
 func ValidateRules(r contracts.BlockRules) error {
@@ -67,12 +70,15 @@ func ValidateRules(r contracts.BlockRules) error {
 		if m.Diggable && m.Yields == nil {
 			return fmt.Errorf(`blocks: diggable material %d ("%s") has no yields`, i, m.Slug)
 		}
+		if err := checkLiquid(i, m, r.Volume); err != nil {
+			return err
+		}
 	}
 	if bedrock != 1 {
 		return fmt.Errorf("blocks: want exactly one bedrock material, have %d", bedrock)
 	}
-	if fluid != 1 {
-		return fmt.Errorf("blocks: want exactly one fluid material, have %d", fluid)
+	if fluid < 1 {
+		return fmt.Errorf("blocks: want at least one fluid material, have %d", fluid)
 	}
 	c := r.Volume.ChunkSize
 	if c != ChunkSize {

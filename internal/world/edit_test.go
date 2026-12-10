@@ -39,10 +39,11 @@ func feetCentre(p Cell) contracts.Vec3 {
 }
 
 // referenceChunk is chunk i's fingerprint in a work world built from scratch,
-// with edits over its blocks and the dry cells' wet bits cleared.
-func referenceChunk(t testing.TB, s *State, i int, edits map[Cell]uint16, dry map[Cell]bool) string {
+// with edits over its blocks and contact wetness over the result.
+func referenceChunk(t testing.TB, s *State, i int, edits map[Cell]uint16) string {
 	t.Helper()
-	w := bt.World(s.bundle.manifest.Blocks, workBlock(edits), workWet(dry), workWater())
+	r := s.bundle.manifest.Blocks
+	w := bt.World(r, workBlock(edits), workWet(r, edits), workWater())
 	for _, ch := range w.Chunks {
 		if ch.I == int64(i) {
 			return ch.Fingerprint
@@ -118,7 +119,7 @@ func TestDigCompletes(t *testing.T) {
 	chunk := s.volume.ChunkOf(9, 2, 7)
 	requireEffects(t, s, out, c, editEvent(contracts.BlockChangeCauseDig,
 		contracts.BlockCellChange{B: blockPos(9, 2, 7), From: "stone", To: "air", Wet: false},
-		chunk, referenceChunk(t, s, chunk, map[Cell]uint16{{9, 2, 7}: bt.Air}, nil)), change("block.stone", 1, 1))
+		chunk, referenceChunk(t, s, chunk, map[Cell]uint16{{9, 2, 7}: bt.Air})), change("block.stone", 1, 1))
 	o := outcomeOf(t, s, c.CommandID)
 	requireOutcome(t, o, contracts.ActionStatusCompleted, "")
 	if *o.EndedTick != T+60 || actor.Activity != nil || len(s.actions) != 0 {
@@ -132,17 +133,18 @@ func TestDigCompletes(t *testing.T) {
 
 func TestDigClearsWetExplicitly(t *testing.T) {
 	s := workWorld(t)
-	if s.volume.At(9, 2, 9) != bt.Dirt || !s.volume.Wet(9, 2, 9) {
-		t.Fatal("the work world has no wet dirt at (9, 2, 9)")
+	// The wet dirt under the pool, 1.25 m from ent_000001 (plan 5, I23).
+	cell := Cell{8, 1, 10}
+	if s.volume.At(8, 1, 10) != bt.Dirt || !s.volume.Wet(8, 1, 10) {
+		t.Fatal("the work world has no wet dirt at (8, 1, 10)")
 	}
-	c := workCommand(s, "cmd_dig000002", digAction(9, 2, 9))
+	c := workCommand(s, "cmd_dig000002", digAction(8, 1, 10))
 	_, out := finishWork(t, s, c)
-	chunk := s.volume.ChunkOf(9, 2, 9)
-	cell := Cell{9, 2, 9}
-	want := referenceChunk(t, s, chunk, map[Cell]uint16{cell: bt.Air}, map[Cell]bool{cell: true})
+	chunk := s.volume.ChunkOf(8, 1, 10)
+	want := referenceChunk(t, s, chunk, map[Cell]uint16{cell: bt.Air})
 	requireEffects(t, s, out, c, editEvent(contracts.BlockChangeCauseDig,
-		contracts.BlockCellChange{B: blockPos(9, 2, 9), From: "dirt", To: "air", Wet: false}, chunk, want), change("block.dirt", 1, 1))
-	if s.volume.Wet(9, 2, 9) {
+		contracts.BlockCellChange{B: blockPos(8, 1, 10), From: "dirt", To: "air", Wet: false}, chunk, want), change("block.dirt", 1, 1))
+	if s.volume.Wet(8, 1, 10) {
 		t.Fatal("the dug cell is still wet")
 	}
 
@@ -163,7 +165,7 @@ func TestDigClearsWetExplicitly(t *testing.T) {
 		t.Fatal(err)
 	}
 	stale := make([]byte, blocks.WetBytes)
-	k := blocks.CellIndex(9, 2, 9)
+	k := blocks.CellIndex(8, 1, 10)
 	stale[k/8] |= 1 << uint(k%8)
 	if served[0].Fingerprint != want || blocks.ChunkFingerprint(cells, stale) == want {
 		t.Fatal("the chunk fingerprint does not reflect the cleared wet byte")
@@ -216,7 +218,7 @@ func TestBuildBlockCompletes(t *testing.T) {
 	chunk := s.volume.ChunkOf(9, 3, 9)
 	requireEffects(t, s, out, c, editEvent(contracts.BlockChangeCauseBuild,
 		contracts.BlockCellChange{B: blockPos(9, 3, 9), From: "air", To: "stone", Wet: false},
-		chunk, referenceChunk(t, s, chunk, map[Cell]uint16{target: bt.Stone}, nil)), change("block.stone", -1, 0))
+		chunk, referenceChunk(t, s, chunk, map[Cell]uint16{target: bt.Stone})), change("block.stone", -1, 0))
 	o := outcomeOf(t, s, c.CommandID)
 	requireOutcome(t, o, contracts.ActionStatusCompleted, "")
 	if *o.EndedTick != T+60 || s.volume.At(9, 3, 9) != bt.Stone || len(items(s, "ent_000001")) != 0 {

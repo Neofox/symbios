@@ -37,7 +37,7 @@ func small(t *testing.T) *blocks.Volume {
 func TestIslandVolumeRoundTrip(t *testing.T) {
 	v, w := island(t)
 	got, err := v.Chunks(nil)
-	if err != nil || v.Fingerprint() != "3e5df26d335c01ad" || !reflect.DeepEqual(got, w.Chunks) || !reflect.DeepEqual(v.Water(), w.Water) {
+	if err != nil || v.Fingerprint() != "70252d4ed62a11b0" || !reflect.DeepEqual(got, w.Chunks) || !reflect.DeepEqual(v.Water(), w.Water) {
 		t.Fatal("export round trip", err)
 	}
 }
@@ -132,6 +132,9 @@ func TestDiffAndRestore(t *testing.T) {
 	v := small(t)
 	o := v.Clone()
 	o.Set(0, 0, 0, bt.Plank)
+	// A one-cell pool on the dirt wets the dirt under it (contact wetness):
+	// 100 L over one cell of layer 2 sit at 1400 mm (plan 5, I23).
+	o.Set(16, 2, 0, bt.Water)
 	o.SetWet(16, 1, 0, true)
 	o.SetChunkRevision(2, 7)
 	o.Set(48, 0, 0, bt.Stone)
@@ -140,8 +143,19 @@ func TestDiffAndRestore(t *testing.T) {
 	if len(diff) != 3 || diff[0].I != 0 || diff[1].I != 1 || diff[2].I != 2 {
 		t.Fatal(diff)
 	}
-	s, err := blocks.RestoreVolume(v, diff, o.Water())
-	if err != nil || s.Fingerprint() != o.Fingerprint() || s.ChunkRevision(2) != 7 || !s.Wet(16, 1, 0) || s.At(0, 0, 0) != bt.Plank {
+	liters := blocks.LitersAt(0, []int32{0, 0, 1}, 1400)
+	water := []c.WaterBody{{ID: "wb_pool", Kind: c.WaterBodyKindPool, Anchor: c.BlockPos{X: 16, Y: 2}, LevelMm: 1400, VolumeLiters: &liters, Falls: []c.WaterFall{}}}
+	s, err := blocks.RestoreVolume(v, diff, water)
+	if err != nil || s.ChunkRevision(2) != 7 || !s.Wet(16, 1, 0) || s.At(0, 0, 0) != bt.Plank || s.At(16, 2, 0) != bt.Water || !reflect.DeepEqual(s.Water(), water) {
+		t.Fatal(err)
+	}
+	for i := range s.ChunkCount() {
+		if s.ChunkFingerprint(i) != o.ChunkFingerprint(i) {
+			t.Fatalf("chunk %d", i)
+		}
+	}
+	// Without its water the wet dirt touches no liquid.
+	if _, err := blocks.RestoreVolume(v, diff, nil); err == nil || !strings.Contains(err.Error(), "lies in no water body's region") {
 		t.Fatal(err)
 	}
 }

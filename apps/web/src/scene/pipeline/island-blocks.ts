@@ -7,9 +7,11 @@
 import {
   CHUNK_SIZE,
   WET_BYTES,
+  baseMm,
   chunkFingerprint,
   encodeRuns,
   encodeWet,
+  levelOf,
   worldFingerprint,
   type BlockChunk,
   type BlockRules,
@@ -102,6 +104,8 @@ interface Group {
   anchor: number;
   /** The number of the group's water blocks. */
   cells: number;
+  /** The group's water blocks per layer y. */
+  layers: Int32Array;
 }
 
 /** Converts the island heightfield to its starting block world of the given world, at event cursor 0 and revision 0. */
@@ -268,7 +272,7 @@ export function convertIsland(t: TerrainData, rules: BlockRules, worldId: string
     const g = groups[root];
     const kind: WaterBody["kind"] = i === 0 ? "sea" : i === spring ? "spring" : "pool";
     if (!g) {
-      groups[root] = { id: b.id, kind, levelMm: b.levelMm, depthMm: 0, falls: [], anchor: Infinity, cells: 0 };
+      groups[root] = { id: b.id, kind, levelMm: b.levelMm, depthMm: 0, falls: [], anchor: Infinity, cells: 0, layers: new Int32Array(Y) };
       return;
     }
     if (g.kind !== "sea" && (kind === "sea" || compareBytes(b.id, g.id) < 0)) g.id = b.id;
@@ -287,6 +291,7 @@ export function convertIsland(t: TerrainData, rules: BlockRules, worldId: string
       // The column's lowest water block; every body column holds at least one.
       g.anchor = Math.min(g.anchor, x + X * (z + Z * (top[col]! + 1)));
       g.cells += waterTop[col]! - top[col]!;
+      for (let y = top[col]! + 1; y <= waterTop[col]!; y++) g.layers[y]!++;
       for (const [dx, dz] of NEIGHBOURS) {
         const nx = x + dx, nz = z + dz;
         if (nx < 0 || nz < 0 || nx >= X || nz >= Z) continue;
@@ -315,7 +320,15 @@ export function convertIsland(t: TerrainData, rules: BlockRules, worldId: string
       if (falls.length > MAX_FALLS) throw new Error(`island blocks: ${g.id} has ${falls.length} falls, more than ${MAX_FALLS}`);
       const anchor = { x: g.anchor % X, y: Math.floor(g.anchor / (X * Z)), z: Math.floor(g.anchor / X) % Z };
       const body: WaterBody = { id: g.id, kind: g.kind, anchor, levelMm: g.levelMm, falls: falls.map((f) => ({ at: f.at, to: f.to })) };
-      if (g.kind === "pool") body.volumeLiters = Math.round(g.depthMm / 4);
+      if (g.kind === "pool") {
+        body.volumeLiters = Math.round(g.depthMm / 4);
+        // A pool's level derives from its volume (plan 5, W1): the authored level must be one that
+        // levelOf reproduces, or the export would not validate. Never adjusted silently.
+        const level = levelOf(baseMm(v), g.layers, body.volumeLiters);
+        if (level !== g.levelMm) {
+          throw new Error(`island blocks: ${g.id} level ${g.levelMm} mm holds ${body.volumeLiters} L over its water blocks, which give ${level} mm`);
+        }
+      }
       if (g.kind === "spring") body.inflowLitersPerTick = SPRING_INFLOW_LITERS_PER_TICK;
       return body;
     });
