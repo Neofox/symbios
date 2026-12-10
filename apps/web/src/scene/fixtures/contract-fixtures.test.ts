@@ -6,9 +6,9 @@ import { islandBlocks } from "./island-export.ts";
 
 // The contract fixtures drive the viewer's interpolation and recovery tests against the island's
 // block export, so they must describe that world: the export's blocks, and positions on its ground.
-const STREAMS = ["island-walk", "revision-gap", "epoch-change", "dig-a-hole", "build-a-wall"] as const;
+const STREAMS = ["island-walk", "revision-gap", "epoch-change", "dig-a-hole", "build-a-wall", "breach-the-lake"] as const;
 /** The streams that record block edits; every other one leaves the export as it is. */
-const EDITS = ["dig-a-hole", "build-a-wall"] as const;
+const EDITS = ["dig-a-hole", "build-a-wall", "breach-the-lake"] as const;
 const SNAPSHOT = "island-midmorning";
 
 describe("contract fixtures on the island export", () => {

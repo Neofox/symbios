@@ -1,0 +1,72 @@
+[
+  {
+    "commandId": "cmd_00000000000000000000000001",
+    "worldId": "wld_island",
+    "creatureId": "ent_000001",
+    "issuer": "test_script",
+    "observedTick": 0,
+    "expiresAtTick": 0,
+    "issuedAtUnixMillis": 0,
+    "action": {
+      "kind": "move_to",
+      "position": {
+        "x": 10.75,
+        "y": 0,
+        "z": 5.25
+      },
+      "arriveWithinMeters": 0
+    }
+  },
+  {
+    "commandId": "cmd_00000000000000000000000002",
+    "worldId": "wld_island",
+    "creatureId": "ent_000001",
+    "issuer": "test_script",
+    "observedTick": 0,
+    "expiresAtTick": 0,
+    "issuedAtUnixMillis": 0,
+    "action": {
+      "kind": "dig",
+      "cell": {
+        "x": 277,
+        "y": 16,
+        "z": 265
+      }
+    }
+  },
+  {
+    "commandId": "cmd_00000000000000000000000003",
+    "worldId": "wld_island",
+    "creatureId": "ent_000001",
+    "issuer": "test_script",
+    "observedTick": 0,
+    "expiresAtTick": 0,
+    "issuedAtUnixMillis": 0,
+    "action": {
+      "kind": "move_to",
+      "position": {
+        "x": 81.75,
+        "y": 5.5,
+        "z": -27.25
+      },
+      "arriveWithinMeters": 0
+    }
+  },
+  {
+    "commandId": "cmd_00000000000000000000000004",
+    "worldId": "wld_island",
+    "creatureId": "ent_000001",
+    "issuer": "test_script",
+    "observedTick": 0,
+    "expiresAtTick": 0,
+    "issuedAtUnixMillis": 0,
+    "action": {
+      "kind": "dig",
+      "cell": {
+        "x": 419,
+        "y": 26,
+        "z": 202
+      }
+    }
+  }
+]

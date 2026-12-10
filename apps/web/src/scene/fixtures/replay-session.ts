@@ -8,7 +8,7 @@ import { DayStream } from "./day-stream.ts";
 import { RecordedBlocks } from "./recorded-blocks.ts";
 
 /** The recordings the dev page can replay with the runtime stopped. */
-export const REPLAY_STREAMS = ["day", "island-walk", "revision-gap", "epoch-change", "dig-a-hole", "build-a-wall"] as const;
+export const REPLAY_STREAMS = ["day", "island-walk", "revision-gap", "epoch-change", "dig-a-hole", "build-a-wall", "breach-the-lake"] as const;
 
 export interface ReplaySessionOptions {
   /** "day" or a contract stream fixture name; an unknown name replays island-walk. */

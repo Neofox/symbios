@@ -27,5 +27,11 @@
     "finalRevision": 100,
     "finalEventCursor": 49,
     "note": "island-walk's hello and snapshot, then four cobble builds, one in each chunk around the render-region corner nearest the home bookmark, with a heartbeat every 2 s; the builder is taken to carry four cobble"
+  },
+  "breach-the-lake": {
+    "result": "ok",
+    "finalRevision": 100,
+    "finalEventCursor": 49,
+    "note": "island-walk's opening, then the lake breach of plan 5 G2 recorded from Go: the dig, the new fall and two level drops; the digger is taken to stand at (419,27,201)"
   }
 }
