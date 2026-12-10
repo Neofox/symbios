@@ -1,0 +1,352 @@
+# World-first plan — a living world before the creature mind
+
+**Status** — Drafted 2026-12-10, for review by Jérôme. Not yet approved for execution. Written against `block-world/base` at `9cdef65a`.
+
+> **For agentic workers:** this plan is a direction document, not an execution plan yet. Do not start implementing W0-W7 from it until Jérôme approves it. When approved, each phase W0-W7 becomes its own execution plan in the style of plans 1-5 (spec, tasks with checkboxes, gate, ledger), run in task order with a fresh implementer and a fresh reviewer per task, then a whole-branch review. No Fable agents. Every phase ends with `make test` and `make smoke` green. Phases that touch the store also run `make db-test` against a local Postgres.
+
+**Sources** — `docs/architecture.md` §2, §4, §12; `docs/brainstorming/Symbios Cognitive Architecture and Emergent Intelligence.md`; `docs/brainstorming/Symbios Core Architecture and Agent Implementation Plan.md`; `docs/brainstorming/Symbios Universe Engine Ecology and World Lab.md`; `docs/superpowers/plans/2026-12-08-block-world-roadmap.md`; `docs/superpowers/plans/2026-12-10-block-world-5-water.md`; `docs/adr/0012-block-world.md`; `docs/adr/0011-shared-island-terrain.md`; `docs/adr/0004-action-lifecycle-and-determinism.md`; `worlds/island/manifest.json`; `worlds/island/entities.json`.
+
+**Where the world stands at the head of this plan** — Plans 1-4 are done. Plan 5 (water) tasks 1-2 of 12 are done: contracts 3.0.0 and the block codec. Tasks 3-12 are not in the tree. 6 of 15 manifest actions are implemented in Go (`move_to`, `craft`, `clear`, `gather`, `dig`, `build_block`). The LLM scheduler is not wired: `MindClient.Decide` has no caller in production, so the creature runs scripted only. The production runtime runs exactly one system, `ActionSystem`; `cmd/runtime/main.go` passes `nil` systems. World events are held in memory in Wave 0A and do not survive restart.
+
+## 1. Goal and ordering principle
+
+**Goal** — Finish the world first, so it is complete, expansible, and gives creatures a lot of options, challenges, and things to do. The world must be living even without creatures in it: seasons, climate, vegetation, water, and soil that change on their own. Then, and only then, attack the creature and its mind.
+
+**Ordering principle** — Living without creatures first (clock, water, climate, soil, vegetation), then resource depth, then crafting and combination depth. Do not start the mind scheduler until the world gates below are green. Each phase builds on the real interfaces of the previous one, not on guessed ones.
+
+**Creative-first direction (agreed 2026-12-09)** — The world shows how an intelligence chooses to live and create, not whether it survives a demanding simulation. No scripted career, no survival challenge, no permanent death in Genesis. Humans are visitors only. Experiments run in isolated headless World Lab worlds, never in the live world.
+
+### 1.1 What the mind will need later, and what the world must not do now
+
+The mind background, from the cognitive architecture docs, so the world plan does not contradict it:
+
+- Decision levels. Current Genesis baseline is 3 levels: deterministic survival and routine policy, deliberation with an inexpensive model, and occasional reflective reasoning with a more capable model, on sleep or a meaningful milestone. The future design expands this to 5 levels: L0 native programmatic reasoning, L1 acquired programmatic reasoning, L2 semantic decisions, L3 small inexpensive LLM, L4 large expensive LLM. Levels describe cost, generality, and typical use, not rigid steps every decision must traverse.
+- The LLM is not the creature. It is a reasoning resource available to a persistent mind. An older creature should solve familiar problems more effectively and cheaply than a newborn using the same underlying models. Intelligence should accumulate through experience rather than repeatedly purchasing intelligence from a language model.
+- Learning turns expensive episodes into validated skills, rules, and reasoning mechanisms: unfamiliar problem, hypothesis, test in bounded conditions, observe real outcomes, extract a reusable rule or skill, validate against varied and held-out cases, then a versioned personal reasoning library. States are candidate, experimental, validated, deprecated, revoked. Do not execute arbitrary model-generated Go or JavaScript in the main process.
+- Specialization is emergent, not assigned. No hardcoded classes, roles, or careers. One individual might become a sculptor, a gardener, an inventor, or an explorer because of its history, skills, beliefs, and competence, not because the world assigned it a role.
+- Communication is explicit, with provenance. An explorer can share a map, a builder can teach bridge construction, a gardener can describe crop conditions. The recipient receives testimony, an artifact, or a demonstration and may learn, practice, test, disagree, or adapt it. Do not silently copy the sender's full memory or grant its privileges.
+- Adaptation means belief revision (contradictions revise, they do not silently overwrite), a fallible spatial model kept separate from ground truth, capability discovery (existence, perceptibility, knowledge, competence, and authorization are five different things), and a persistent goal graph that can be suspended, resumed, abandoned, and reconsidered without being reset on every model call.
+
+**World rule that follows from this:** the world must expose perceptible affordances, bounded observations, typed events, and outcomes. It must not leak hidden ecological formulas, undiscovered recipes, omniscient maps, or optimal unexplored routes through prompts, action definitions, validation messages, or context retrieval. A creature's knowledge of a material, a recipe, a place, or a capability must be discoverable and learnable, not granted by a world dump.
+
+## 2. Phases W0-W7
+
+### W0 — Finish plan 5 water, tasks 3-12
+
+**Goal** — Water actually flows, deterministically, under the already approved 3.0.0 contracts.
+
+**Systems** — Liquid system I and II at 2 Hz (every 5 ticks); derived liquid index (cell to body, per-body layer counts, chunks and lips, top liquid per column); one batched cell writer that keeps navigation pages, wet bits, and the index in step; spill law, spread and drain, lips, falls, merges, splits via pending seeds (at most 64); build-into-liquid and splits; lake-breach wiring; `Observation.water` filled. Use the existing `State.SetLiquidInputs` hook for rain, but do not build weather yet.
+
+**Tasks**
+
+- [ ] Liquid system I: index, spill pass upstream-first, batched writes, wetness
+- [ ] Liquid system II: falls, merges, splits with pending seeds
+- [ ] Build-into-liquid and split handling
+- [ ] Lake-breach wiring
+- [ ] `Observation.water` (at most 8 bodies in sight, deterministic order)
+- [ ] Checkpoint v7: liquid state, lips, split-search state
+- [ ] Plan 5 task-12 breach gate: stream, captures, smoke
+
+**Materials unlocked** — None new. Water becomes a usable, visible, finite resource instead of frozen geometry. Wet ground becomes real state.
+
+**Creature options unlocked** — Drink source dynamics (once `drink` lands, see W6); wet and dry ground as a navigation and building constraint; breach and fall as observable events.
+
+**Contracts and version impact** — None new if tasks 1-2 are already in 3.0.0. Checkpoint moves to v7 as specified in plan 5. That is a breaking save change (old checkpoints refused), not a protocol break if no schema changes.
+
+**Determinism and perf risks** — Fixed cell-visit budget per tick, so machine speed cannot change which tick publishes a split. Checkpointing mid-drain and mid-edit. The sea (271,220 cells) must never be scanned per event. Chunk-boundary dams. A stamp failure after `Append` leaves tick events in the log for a world never installed.
+
+**Gate** — Plan 5 task-12 breach gate green, plus a conservation ledger check over a long run (finite volume accounted to the litre) and a determinism replay (same seed, same hash at same tick).
+
+### W1 — Durable world and multi-rate kernel (Wave 1B, kernel extraction)
+
+**Goal** — A long run survives restart, and systems run at their own cadences without breaking determinism.
+
+**Systems** — Durable event log and checkpoint save and load in `cmd/runtime` (Wave 1B). Multi-rate kernel, from `docs/architecture.md:12` and Universe Engine §B: 10 Hz movement, 1 Hz bio and ecology, 2 Hz water, plus celestial and light, weather and climate, soil and fields, vegetation and growth, decomposition and populations. Each system declares cadence, phase and order, read and write sets, dependencies, and emitted events. Checkpoint must capture clock, RNG state, system phases and next-due ticks, universe and law versions, pending actions, active fields, and the durable cursor.
+
+**Tasks**
+
+- [ ] Durable event log (Postgres and file parity) and checkpoint save and load
+- [ ] Multi-rate kernel: system registry, fixed order, per-system cadence and phase
+- [ ] Restart into a new epoch: restore, replay to the same hash
+- [ ] `make db-test` in CI
+
+**Materials unlocked** — None directly. This unlocks time. Without it, seasons and ecology cannot be tested over multi-year runs.
+
+**Creature options unlocked** — None directly. It unlocks a world that is still there tomorrow.
+
+**Contracts and version impact** — `world-snapshot` and checkpoint version bump (v7 from W0, then v8 if fields are added). A save-format bump is breaking for old saves by design (`RestoreCheckpoint` refuses other versions). Do not bump the protocol version for a save-only change unless a schema changes.
+
+**Determinism and perf risks** — Checkpoint-then-flow ordering. Mid-system checkpoint capture. Postgres versus file checkpoint parity. Replay determinism after restore (RNG state, pending split seeds, liquid inputs).
+
+**Gate** — Stop the runtime mid-run, restart into a new epoch, replay to the same hash. Two viewers agree after restart. `make db-test` in CI.
+
+### W2 — Celestial clock, seasons, climate, weather
+
+**Goal** — The world has a day, a year, and weather that actually does something, with no creatures present.
+
+**Systems** — Celestial clock: sun and moon, axial tilt, latitude, day length, daylight curve, cloud cover to surface light. Season as a recurring condition derived from calendar plus climate, not four hardcoded themes. Seeded deterministic weather: regional temperature, humidity, precipitation, and wind conditioned on celestial forcing. Weather state and RNG persisted, so storms do not reroll on restart. Rain drives plan 5 `SetLiquidInputs`. Prioritise rain, light, and temperature before snow, ice, and circulation, per Universe Engine §6.2.
+
+**Tasks**
+
+- [ ] Celestial clock and daylight curve, persisted
+- [ ] Season as a field-derived condition (calendar plus climate)
+- [ ] Seeded deterministic weather, persisted RNG and state
+- [ ] Rain to `SetLiquidInputs` (accounted litres)
+- [ ] Accelerated lab clock (see §6, decision 1)
+- [ ] `environment` variables populated for real (temperature, humidity, precipitation, wind, season, daylight, cloud cover, with provenance and freshness)
+
+**Materials unlocked** — Snow, ice, rainwater (as a liquid input, not a new block), mud (wet soil state). Snow and ice are new `BlockMaterial` entries, with `liquid` rules where applicable (ice is not a liquid; snow melts to water under temperature).
+
+**Creature options unlocked** — Seasonal scarcity, shelter from rain and cold, daylight as a work window, wet, dry, hot, and cold as challenges, weather as a reason to plan.
+
+**Contracts and version impact** — `environment.schema.json` gains real variables; `Observation` gains local environment values. Additive, so plan it as 3.1.0, not 4.0.0, unless a field is removed or reshaped. `world-manifest` gains calendar and climate parameters (year length, tilt, season rules).
+
+**Determinism and perf risks** — Weather RNG must be seeded and persisted. Per-tick cost of field updates: use coarse and sparse fields, not per-block updates. Season length versus testability: a 60-day year at 12 real hours per simulated day is untestable in real time, so the kernel needs an accelerated lab clock. Do not leak the weather formula to the mind, only perceptible values.
+
+**Gate** — Headless multi-year run (accelerated) showing distinct seasons, rain events that add accounted litres, temperature and light curves that match the celestial model, and no reroll after restart. This is the Universe Engine §17 acceptance slice, minus vegetation (W4).
+
+### W3 — Soil, fields, and hydrology coupling
+
+**Goal** — Ground that remembers water, heat, and nutrients, and water that goes somewhere other than a pool.
+
+**Systems** — Coarse and sparse fields, separate from solid occupancy: soil moisture, temperature, nutrients, light, water depth, later wind. Rain adds accounted water. Runoff guided by terrain. Soil absorbs and releases water. Evaporation removes surface and soil water. Plants consume it. Saturation can pool and flood.
+
+**Resolve first: the wetness contradiction (see §7, item 1).** Plan 5 W8 says a wettable cell is wet exactly while a face-neighbour holds a wetting liquid, with no drying timers. The spec §6 says wet ground decays over time and is used for plant growth. Decision for this plan: keep contact wetness from W8, and add a separate soil-moisture field that carries the post-flood interval. Do not reuse the wet bit as a moisture timer. The second-opinion cost is exactly the gap this phase closes: a drained bank dries immediately, and plants lose the post-flood moisture interval.
+
+**Tasks**
+
+- [ ] Field store: soil moisture, temperature, nutrients, light, water depth (coarse, sparse)
+- [ ] Rain, runoff, absorption, evaporation, plant consumption, pooling and flooding, all ledgered
+- [ ] Wetness ruling recorded as an amendment to the spec and ADR 0012
+- [ ] Rain pulse experiment in World Lab (see W7)
+
+**Materials unlocked** — Loam, peat, gravel, mud, compost. Soil becomes a resource, not just a colour.
+
+**Creature options unlocked** — Irrigation by digging a channel (dig, water flow, soil absorption, plant response; emergent, not an irrigation feature). Choosing wet versus dry ground for planting. Flood risk as a building constraint.
+
+**Contracts and version impact** — New field state is internal to Go unless the observer needs it. If exposed, add a field-overlay or environment extension additively (3.1.0). Checkpoint version bump if fields are saved.
+
+**Determinism and perf risks** — Field resolution versus perf (sparse and coarse, not per fine voxel). Evaporation and rain accounting must stay in the conservation ledger. Soil moisture must not become a hidden global the mind can query omnisciently.
+
+**Gate** — Rain pulse experiment: rain, runoff, soil moisture rises, a pool forms in a hollow, evaporation drains it, all ledgered. A dug channel measurably wets downstream soil.
+
+### W4 — Vegetation lifecycle, one species first
+
+**Goal** — Plants that live, grow, reproduce, and die without any creature touching them.
+
+**Systems** — Data-driven species stages: seed, germination, growth, seeds, decomposition. This replaces timer-based respawn progressively. Species definitions live in the manifest and bundle, with stage requirements (light, moisture, temperature, nutrients), growth rates, reproduction and dispersal, and death. Start with one species end to end, then add a second with a different niche. Regrowth for cleared scenery: cleared trees regrow from the seed bank and nearby parents, not by timer respawn. Decomposition returns nutrients to soil. Keep the plan-4 scenery IDs (`scn_NNNNNN`) and the reserved `species` field. Decide the plan-6 flora-density question here (trees as scenery with identity versus block density) and record it. Do not leave it as a look-gate aside.
+
+**Tasks**
+
+- [ ] Species definition format in the manifest and bundle
+- [ ] One complete lifecycle end to end (seed to decomposition)
+- [ ] Second species with a different niche
+- [ ] Regrowth from seed bank and nearby parents; decomposition to soil nutrients
+- [ ] Flora-density decision recorded (scenery with identity versus block density)
+- [ ] Fingerprint ruling: if vegetation state lives in scenery, fix the ADR 0012 fingerprint blind spot (chunks plus water only), or store vegetation state in a fingerprinted store
+
+**Materials unlocked** — Seeds per species (`seed.oak`, `seed.apple`, `seed.berry`, `seed.flax`, `seed.wheat`), saplings, bark, sap and resin, fibre (`material.flax_fibre`), fruit (`food.plum`, `food.nut`), mushrooms, herbs (`material.herb`). `seed.carrot` finally has a use, and the carrot sprout entity (`ent_000031`, growth stage `sprout`, progress 0.25, `plantedTick` 30000) becomes a real lifecycle stage rather than inert data.
+
+**Creature options unlocked** — Foraging with real scarcity and seasons, planting and watering as meaningful actions, succession (a cleared grove becomes shrubs before trees), choosing what to plant where.
+
+**Contracts and version impact** — Species and lifecycle state is internal unless observed. `Observation` gains growth and construction state for visible entities (already in the contract's intent), and `availableActions` must reflect growth stage (for example gather only when fruiting). Additive, 3.1.0. Fingerprint: see the task above.
+
+**Determinism and perf risks** — Per-plant tick cost (bio tick, sparse, staged, not per-block per tick). Succession and competition can collapse a species if parameters are wrong, so the gate must include a long run. Do not hardcode four seasons as the only driver; species respond to the actual fields.
+
+**Gate** — Headless multi-year run with no creatures showing germination, growth, seeding, dispersal, death, decomposition, and succession. A cleared grove regrows on a plausible timescale. Biomass and diversity charts are non-degenerate (not a monoculture, not extinction).
+
+### W5 — Resource depth and geology (materials as a system, not a list)
+
+**Goal** — The island has places worth going to, and digging in the right place matters.
+
+**Systems** — Subsoil layering made real (not just converter visual bands). Mineral veins as sparse, seeded, finite deposits. Erosion and deposition as slow, bounded processes if cheap; otherwise defer erosion to a later phase and say so. Resource-entity `gather` (carried from plan 4 to Wave 1A) lands here: entities with `resource` quantity and `regenPerHour` actually regenerate, and `gather` from an entity is permitted with the same validation as scenery gather. This unblocks `material.twig` and `food.berry`, which are currently unreachable.
+
+**Tasks**
+
+- [ ] Vein generation: seeded, deterministic, finite deposits
+- [ ] Subsoil layering as world state, not converter visuals
+- [ ] Entity `gather` with regeneration (`regenPerHour`)
+- [ ] Erosion and deposition: implement if cheap, otherwise record the deferral
+
+**Materials unlocked** — Gravel, limestone, granite, sandstone, salt, sulfur, coal, metal ore (iron ore as a distinct ore, not generic `block.ore`), gemstone (rare, decorative only, no functional use, to test whether the mind invents a use). Clay variants and peat.
+
+**Creature options unlocked** — Prospecting, quarrying, choosing a settlement near a resource, trade-offs between depleting a vein and travelling further, seasonal access (a clay bank under water in the wet season).
+
+**Contracts and version impact** — `world-manifest` gains vein, species, and resource definitions. `Observation` gains nearest-material and resource quantity (already intended). Additive, 3.1.0, unless a material is removed.
+
+**Determinism and perf risks** — Finite veins must be accounted (no duplication through dig, build, and craft). Vein generation must be seeded and deterministic. Do not make the whole island uniform, or prospecting is meaningless.
+
+**Gate** — A prospecting walk finds distinct deposits in distinct places. Depleting a vein is permanent in that world. `block.ore` has a downstream use (see §4, chain 6).
+
+### W6 — Crafting and combination depth (stations, tools, multi-step chains)
+
+**Goal** — Materials combine into new stuff, with tools and stations as the gating, not a flat one-step craft list.
+
+**Systems** — Implement the missing action handlers that are world-side, not mind-side: `inspect`, `place`, `plant`, `water`, `eat`, `drink`, `rest`, `sleep`, `wait` (world validation, duration, outcomes, and event emission only; see §5 for what stays deferred). Stations as bounded, placeable, persistent objects (workbench, kiln, loom, mill, still) with station-gated recipes. Tools as durable items with effects (axe, pick, spade, knife) that change dig and gather speed and unlock materials; wear if cheap, otherwise no durability yet. A material-property table (nutrition, fuel value, heat, hardness, buoyancy, edibility) as data, not as hidden mind knowledge. Recipes become multi-step chains (see §4). A recipe is only shown to the mind when its station and ingredients are perceptibly available, per the no-leak rule in §1.1.
+
+**Tasks**
+
+- [ ] World-side handlers: `inspect`, `place`, `plant`, `water`, `eat`, `drink`, `rest`, `sleep`, `wait`
+- [ ] Stations: workbench, kiln, loom, mill, still (placeable, persistent, station-gated recipes)
+- [ ] Tools: axe, pick, spade, knife (durable items, speed and unlock effects)
+- [ ] Material-property table as manifest and bundle data
+- [ ] Multi-step chains from §4, all data-driven, none hardcoded in Go
+- [ ] Scripted smoke path: build a tool, use it to build a station, use the station to make a second-order product
+
+**Materials unlocked** — Charcoal, glass, mortar, thread, cloth, rope, flour, metal ingot, dye, glue, paper, candle.
+
+**Creature options unlocked** — Specialisation by tool and station access (a builder with a kiln is not the same as a forager), multi-day projects, choosing between a quick crude tool and a slow good one, building a workshop as a place.
+
+**Contracts and version impact** — `action-command` gains station and tool parameters. `world-manifest` gains stations, tools, and material properties. `Observation` gains recipes (only those perceptibly available) and station state. This is the most contract-heavy phase; plan it as 3.2.0 if additive, 4.0.0 only if a param variant is removed or reshaped. Keep `craft` stationless recipes working (plan 4 rule) so old scripts do not break.
+
+**Determinism and perf risks** — Recipe explosion (cap the chain depth, data-drive it). Tool wear and station state add checkpoint surface. Do not let crafting become a menu the mind can browse omnisciently.
+
+**Gate** — Every chain in §4 is craftable end to end from a fresh island, with no unreachable ingredient and no dead-end material left in the manifest. A scripted smoke path builds a tool, then uses it to build a station, then uses the station to make a second-order product.
+
+### W7 — World Lab (in parallel from W2 onward, not after everything)
+
+**Goal** — The world can be tested without a browser, a creature, or a human watching.
+
+**Systems** — Isolated headless kernel runs, seeded experiments, run, pause, step, accelerate, field overlays (light, temperature, rainfall, moisture, water, nutrients, vegetation), charts (water balance, biomass, birth and death, diversity), fork-and-compare, replay, determinism checks. Minimal version is a CLI and headless runner plus structured JSON and CSV output (Universe Engine §13.2). Experiment catalog (§13.3): rain pulse, irrigation emergence, seasonal response, drought and recovery, long-run ecology, novel material, determinism and restore. Live-world law and field controls are lab-only. Nothing promotes experimental mutations into the live world.
+
+**Tasks**
+
+- [ ] Headless runner (CLI) with seed, run, pause, step, accelerate
+- [ ] Field overlays and charts as JSON and CSV output
+- [ ] Fork-and-compare and replay from seed plus command log
+- [ ] Experiment catalog: rain pulse, irrigation emergence, seasonal response, drought and recovery, long-run ecology, novel material, determinism and restore
+- [ ] Every W2-W6 gate run in the lab, not by hand
+
+**Materials and options unlocked** — None directly. This unlocks confidence. It is the harness that makes the W2-W6 gates cheap.
+
+**Contracts and version impact** — Lab output is JSON and CSV, not a protocol change. No version bump for the lab itself.
+
+**Determinism and perf risks** — Lab drift from live (same kernel, same bundle, or the lab proves nothing). The accelerated clock must not change outcomes except through the same tick rules.
+
+**Gate** — Every W2-W6 gate above is run in the lab, and the lab can reproduce a failure from a seed plus command log.
+
+**Order note** — Do not start plans 6 (buildings and nature), 7 (light, sky, camera), or 8 (integration) as written until W0-W2 are gated. Fold their flora-density and look-gate questions into W4 and W6 instead of leaving them as separate look gates. Roadmap relabelling from plan 5 task 12: plan 6 becomes 3.1.0, not 2.3.0, because plan 5 landed as 3.0.0.
+
+## 3. Material and resource taxonomy
+
+### 3.1 Base materials today (26 block materials)
+
+From `worlds/island/manifest.json`, 26 slugs. 23 diggable, 11 placeable. All dig yields are exactly 1 item. There is no separate item and material table beyond these block items plus the free-form item slugs below, and no nutrition, fuel, tool, or durability data anywhere in the manifest.
+
+- Air: `air` (not diggable, not placeable).
+- Bedrock: `bedrock` (not diggable, not placeable).
+- Fluid: `water` (liquid rules: `minDepthMm` 125, `spillHeadMm` 375, `lipLitersPerTick` 125, `stepTicks` 5, `wets` true).
+- Ground: `grass`, `meadow_grass`, `forest_floor`, `autumn_floor`, `glade_moss`, `marsh`, `path`, `tilled_soil`, `pond_bed` (all dig in 2000 ms, yield `block.dirt`, not placeable, wettable); `dirt` (2000 ms, yields `block.dirt`, placeable, wettable); `sand`, `dune_sand` (1500 ms, yield `block.sand`, sand placeable, dune sand not, wettable); `clay` (3000 ms, yields `block.clay`, placeable, wettable); `stone`, `rock` (6000 ms, yield `block.stone`, stone placeable, rock not, not wettable); `ore` (8000 ms, yields `block.ore`, not placeable, not wettable).
+- Building: `plank` (2000 ms), `log` (3000 ms), `cobble` (4000 ms), `cut_stone` (5000 ms), `brick` (4000 ms), `clay_tile` (3000 ms), `thatch` (1500 ms). All yield their own `block.<slug>` and are placeable.
+
+Existing recipes (7, all stationless, all via `craft`): `recipe.twig_stool` (6x `material.twig` to 1x `furniture.stool`, 90,000 ms); `recipe.plank` (1x `block.log` to 4x `block.plank`, 2,000 ms); `recipe.cobble` (1x `block.stone` to 1x `block.cobble`, 2,000 ms); `recipe.cut_stone` (2x `block.stone` to 1x `block.cut_stone`, 2,000 ms); `recipe.brick` (1x `block.clay` to 1x `block.brick`, 2,000 ms); `recipe.clay_tile` (1x `block.clay` to 1x `block.clay_tile`, 2,000 ms); `recipe.thatch` (2x `material.reed` to 1x `block.thatch`, 2,000 ms).
+
+Crafting chains today are flat, one step deep: dig or gather, craft, place (`build_block`). `block.ore` has no recipe and no downstream use. `brick`, `clay_tile`, and `cut_stone` have no downstream use beyond placement.
+
+Scenery (13 kinds, all `support: ground`): `tree_small` (clear to 2x log), `tree` (3x log), `tree_large` (4x log), `apple_tree` (clear to 3x log; gather to 1x `food.apple`, 5 uses), `shrub` (clear to 2x `material.reed`; gather to 1x reed, 3 uses; does not block walking), `boulder` (clear to 4x stone), `boulder_small` (clear to 1x stone; does not block walking), `driftwood` (clear to 1x log), `quarry` (gather to 1x stone, 12 uses, no clear), `clay_mound` (gather to 1x clay, 8 uses, no clear), `ore_vein` (gather to 1x ore, 6 uses, no clear), `landmark` (16 assets, blocks walking and building, no clear or gather), `decor` (blocks building only, no clear or gather). Gather uses never regenerate (only decremented); clearing is permanent.
+
+Entities (`worlds/island/entities.json`, 6 entities): `ent_000001` creature, needs satiety 0.62, hydration 0.31, energy 0.74, health 0.98, max speed 1.4 m/s, carry capacity 16, inventory 3x `food.berry`, 2x `seed.carrot`; `ent_000010` berry bush, affordances inspect, gather, eat, resource `food.berry` qty 7 of 12, `regenPerHour` 0.5, growth stage `fruiting`, progress 0.4; `ent_000011` oak tree, affordances inspect and gather, resource `material.twig` 20 of 20, `regenPerHour` 2; `ent_000014` pond, affordances inspect and drink; `ent_000020` cabin, affordances inspect, sleep, rest, construction anchor (232, 18, 272), footprint 8x10, rotation 2, state `complete`, progress 1; `ent_000031` carrot, affordances inspect and water, growth stage `sprout`, progress 0.25, `plantedTick` 30000.
+
+Free-form item slugs already referenced (no table): `material.twig`, `material.reed`, `food.apple`, `food.berry`, `seed.carrot`, `furniture.stool`.
+
+### 3.2 Proposed new materials, grouped by source
+
+- Terrain and geology (W5): gravel, loam, peat, limestone, granite, sandstone, salt, sulfur, coal, metal ore (iron ore as a distinct ore, not generic `block.ore`), gemstone (rare, decorative only, no functional use, to test whether the mind invents a use).
+- Vegetation (W4): seed per species (`seed.oak`, `seed.apple`, `seed.berry`, `seed.flax`, `seed.wheat`), sapling, bark, sap and resin, fibre (`material.flax_fibre`), fruit (`food.plum`, `food.nut`), mushroom, herb (`material.herb`).
+- Water, climate, and season (W2-W3): snow, ice, rainwater (liquid input), mud, compost.
+- Crafting intermediates (W6): charcoal, glass, mortar, thread, cloth, rope, flour, metal ingot, dye, glue, paper, candle.
+- Animal and ecology: no fauna materials in the world phase. If fauna is added later, the candidates are bone, hide, feather, honey, and wax, but they require a fauna system that does not exist in any plan. Do not invent them as items without the system.
+
+## 4. Combination and crafting chains
+
+All chains use only world systems from §2. Station is named where required; stationless chains are marked as such. Each chain must be data-driven in the manifest and bundle, not hardcoded in Go, and each intermediate must have at least one downstream use or be marked decorative with a reason. No chain may require a mind decision; all steps are world actions (`dig`, `gather`, `craft`, `place`, `build_block`, `plant`, `water`) with the station or tool as a world precondition.
+
+- [ ] Chain 1, log to plank to stool (existing, extended): `block.log` to 4x `block.plank` (stationless, existing), then `block.plank` x4 plus `material.twig` x2 to `furniture.stool` (workbench). Uses W6 stations. Fixes the currently uncraftable twig stool by unblocking entity gather in W5.
+- [ ] Chain 2, clay plus water to brick wall: `block.clay` plus water (wetting, W0) to `material.wet_clay`, kiln (W6, heat) to `block.brick` (existing), then `block.brick` x4 plus `material.mortar` to `block.brick_wall` (placeable). Mortar is chain 3.
+- [ ] Chain 3, mortar: `block.sand` plus `block.clay` plus water to `material.mortar` (stationless, mixing). Unlocks brick and stone construction as second-order products.
+- [ ] Chain 4, stone to wall: `block.stone` to `block.cobble` (existing), then `block.cobble` x2 plus `material.mortar` to `block.stone_wall`. Uses W6.
+- [ ] Chain 5, sand plus heat to glass: `block.sand` plus charcoal (chain 6) in a kiln to `material.glass`, then `material.glass` plus `block.plank` to `furniture.window` (placeable, lets light in, a reason to build a cabin with windows). Uses W6 heat.
+- [ ] Chain 6, wood to charcoal to metal: `block.log` in a kiln with restricted air to `material.charcoal`, then `material.charcoal` plus `block.ore` (iron ore, W5) in a kiln to `material.iron_ingot`, then `material.iron_ingot` plus `block.plank` to `tool.axe` or `tool.pick` (W6 tools). This gives `block.ore` its first downstream use.
+- [ ] Chain 7, reed to thatch to roof: `material.reed` x2 to `block.thatch` (existing), then `block.thatch` x4 plus `material.rope` (chain 9) to `block.thatch_roof` (placeable, rain shelter, a reason to care about W2 weather).
+- [ ] Chain 8, flax to cloth to bag: `seed.flax` plus tilled soil plus water (W4 planting, W3 soil moisture) to flax plant, to `material.flax_fibre`, loom (W6) to `material.thread`, to `material.cloth`, then `material.cloth` x2 plus `material.rope` to `item.bag` (increases carry capacity, a concrete efficiency gain).
+- [ ] Chain 9, fibre to rope: `material.flax_fibre` x3 or `material.reed` x3 to `material.rope` (stationless, twisting). Rope is an intermediate for chains 7, 8, and 10.
+- [ ] Chain 10, wheat to bread: `seed.wheat` plus tilled soil plus water to wheat, mill (W6) to `material.flour`, then `material.flour` plus water plus heat (kiln or oven) to `food.bread` (nutrition, once `eat` and needs are wired in the creature phase; in the world phase, bread is a storable food item with a nutrition value in the material-property table, not a mind effect).
+- [ ] Chain 11, berry plus water to drink: `food.berry` x3 plus water to `food.juice` (stationless), then `food.juice` plus time (fermentation, W6, a timed world process) to `food.fermented_drink` (storability, a reason to plan ahead).
+- [ ] Chain 12, sap plus fibre to torch and glue: `material.sap` (W4, from a tapped tree, a `gather` variant) plus `material.flax_fibre` to `material.torch` (light, extends the work window in W2 darkness), and separately `material.sap` plus heat to `material.glue` (binds wood and stone in chains 1 and 4 as an alternative to mortar).
+- [ ] Chain 13, mushroom plus herb to dye: `material.mushroom` plus `material.herb` to `material.dye` (colours cloth and blocks, a creative material with no survival use, which is the point for a creative-first world). Do not give it a survival effect in the world phase.
+- [ ] Chain 14, mud plus straw to daub: `material.mud` (W3, wet soil) plus `material.reed` to `material.daub`, then `material.daub` plus `block.plank` to `block.wattle_wall` (a cheap wall that is weaker than brick and stone, a real trade-off).
+
+## 5. Deferred to the creature and mind phase, and hooks to leave now
+
+### 5.1 Deferred, explicitly
+
+- The scheduler and deliberation loop (`MindClient.Decide` has no caller in production; do not wire it in the world phase). The mind is exercised standalone and in smoke tests; that is enough until the world gates are green.
+- L1 acquired reasoning, L2 semantic decisions, L3 and L4 LLM deliberation and reflection, the reasoning router, and metacognition. No learned mechanisms, no DSL execution, no skill promotion.
+- Memory, journal, goals, and reflection as runtime systems. Schemas exist (`goal`, `memory`, `journal-entry`); no runtime consumer exists. Do not build a memory store in the world phase.
+- Needs and metabolism as a creature system (satiety, hydration, energy, and health changing; eating, drinking, resting, and sleeping as restorative actions). The world phase may implement `eat`, `drink`, `rest`, and `sleep` as world actions with validation and outcomes (see W6), but must not implement the need dynamics that make them restorative. That is the creature phase. The current state is the opposite: needs are schema plus static seed values, nothing depletes or restores them, and `eat`, `drink`, `rest`, and `sleep` are unimplemented.
+- Social cognition, communication, teaching, trust and reputation, shared projects, and multi-creature support. Design for many from day one (namespace by creature ID, no private-memory reads), but Genesis stays one creature.
+- Specialization as a mind system. The world must not assign roles or careers; it must provide the tools, stations, and materials that make specialization possible.
+- Visitor and invention, IoT and device actuation, and physical devices. `docs/architecture.md` §7 sensor input is a future influence, not a world-phase system.
+- Fauna, genetics, reproduction, natural selection, and evolution. Universe Engine §12 defers these. Do not add animals as a shortcut to a living world.
+
+### 5.2 Hooks to leave in place now
+
+- Observation fields, filled, not just schema: `Observation.water` (currently always `[]`, `internal/world/observe.go:71`), `KnownPlaces` and `RecentEvents` (always `[]`, "stay empty until a scheduler feeds them"). Fill water in W0, known places and recent events in W1 (from the durable event log and the creature's own spatial map, not an omniscient map). Keep the bounds (at most 8 water bodies in sight, at most 32 visible entities, at most 32 known places, at most 16 recent events) and the deterministic ordering.
+- Events: one durable `blocks_changed` with cause `flow` per step (plan 5 W11), plus typed `WorldEvent` records with durable monotonic sequence, tick, wall time, world ID, actor and subject IDs, typed payload, and correlation ID, as specified in Architecture §3. Do not invent a second event shape in the world phase.
+- Action kinds: implement the world-side handlers for `inspect`, `place`, `plant`, `water`, `eat`, `drink`, `rest`, `sleep`, and `wait` in W6 (world validation, duration, outcomes, and event emission), but leave the need effects and the mind's choice of when to use them to the creature phase. `availableActions` must list only kinds the manifest defines and Go implements (the current `observe.go` rule). Do not list a kind the mind cannot actually perform.
+- Affordances: keep entity and scenery affordances (inspect, gather, eat, drink, sleep, rest, water) as data in the bundle, and keep `gather` from entities refused until W5, then permit it with the same validation as scenery gather. Do not make an affordance decorative after W6.
+- Recipes: show only recipes whose station and ingredients are perceptibly available, per the no-leak rule in §1.1. The material-property table (nutrition, fuel, heat, hardness, buoyancy, edibility) is world data; the mind's knowledge of a recipe is a learned belief, not a world dump.
+- Capability registry: keep the authoritative registry shape from Cognitive §12 (typed inputs and outputs, effect class, version, allowed targets, quotas, approval rules) as a world-side registry, even if only one creature exists. Discovery is a mind event; existence is a world fact.
+- Budget and grant shape: keep `DecisionRequest` and `DecisionProposal` contracts unchanged in the world phase. Do not change the mind interface to fit a world system.
+- Clock, RNG, and checkpoint: keep the determinism invariants (fixed step, seeded `world.Rand`, ascending-ID iteration, `State.Hash()`, import ban on clock, randomness, IO, and network in `internal/world` and `internal/blocks`). Any new system must run behind the `System` interface, in fixed order, on `IsBioTick()` where appropriate, and must be checkpointed (clock, RNG, system phases and next-due ticks, universe and law versions, pending actions, active fields, durable cursor).
+
+## 6. Open decisions
+
+### 6.1 World size and time scale
+
+- Options: (a) Keep 512x80x512 at 0.5 m blocks, 60-day year, 12 real hours per simulated day (the illustrative calendar in Universe Engine §5). (b) Shrink the playable island to a smaller, denser region for faster ecology iteration, keeping the full volume for terrain. (c) Keep the volume, but make the simulated day much shorter in the lab (accelerated clock) and keep 12 real hours per day only for the live world.
+- Pick: (c). Keep the island and the calendar, but make the lab clock accelerated from W2 onward. The live world needs a slow, watchable day; the ecology needs multi-year runs that are impossible at 12 real hours per day. The accelerated clock must use the same tick rules, or lab results prove nothing.
+
+### 6.2 Season length and how many seasons
+
+- Options: (a) Four seasons, fixed calendar quarters, species respond to season name. (b) Seasons as recurring conditions derived from temperature, light, and moisture fields, no fixed names, species respond to the fields. (c) Two seasons (wet and dry) plus a cold snap, simpler to test.
+- Pick: (b), as the Universe Engine doc already specifies ("seasons are recurring conditions from calendar plus climate, not four hardcoded themes"). It is more work in W2, but it is the only option that lets a species respond to a real field rather than a label, and it avoids hardcoding a temperate Northern Hemisphere year into a world that may later have other climates.
+
+### 6.3 How deterministic versus stochastic should ecology be
+
+- Options: (a) Fully deterministic: every ecological event is a function of seed plus state, replayable to the same hash. (b) Deterministic core with a seeded stochastic layer (weather, dispersal, mutation) that is persisted and replayable. (c) Stochastic with a best-effort seed, accepting that replays diverge.
+- Pick: (b). The docs already require seeded deterministic weather with persisted state and RNG so storms do not reroll on restart, and the determinism hash is a core invariant. Pure determinism (a) makes ecology feel mechanical; pure stochasticity (c) breaks the replay and World Lab gates. Seeded stochasticity with persisted RNG is the documented compromise. Do not let a new system introduce unseeded randomness or wall-clock time.
+
+### 6.4 Resource scarcity
+
+- Options: (a) Abundant: resources regenerate fast, scarcity is never a real constraint, the world is a creative sandbox. (b) Real scarcity: finite veins, slow regrowth, seasonal gaps, multi-year runs show scarcity, succession, and collapse (Universe Engine §17 acceptance). (c) Abundant in the live world, scarce in World Lab experiments.
+- Pick: (b) for the live world, with (c) as a lab mode. The goal is a world that gives creatures a lot of options and challenges; abundance removes the challenge and makes prospecting, planting, and storing meaningless. Scarcity must be real but not punishing: regrowth exists (W4), veins are finite but discoverable (W5), and the gate is a multi-year run that shows scarcity without total collapse. Do not make scarcity a survival challenge; make it a creative constraint (you cannot build a brick wall in winter if the clay bank is flooded).
+
+### 6.5 Whether to add fauna or flora species now
+
+- Options: (a) Add a minimal fauna system in the world phase (one herbivore, one pollinator, simple movement and eating). (b) Add flora species only in the world phase (W4), defer all fauna to the creature phase or later. (c) Add neither; make the world living through plants, water, and climate only.
+- Pick: (b). Flora is already in the docs as the Genesis Ecology slice (one complete lifecycle first), and the manifest already has species-adjacent data (growth stages, `regenPerHour`, `plantedTick`). Fauna requires movement, eating, reproduction, and population dynamics that no plan specifies, and it would compete with the creature for the mind's attention. A world with seasons, water, soil, and plants that grow, seed, and die is already living without creatures; fauna can be the first creature-phase-adjacent extension, not a world-phase shortcut.
+
+## 7. Known contradictions to resolve in W2-W3
+
+Do not paper over these. Each one needs a ruling recorded as an amendment to the spec, ADR, or roadmap it touches, in the style of plan 5 (L1-L4, R1-R2).
+
+1. Wetness decay versus contact rule (spec §6 versus plan 5 W8). Spec says wet ground decays over time and is used for plant growth. Plan 5 W8 plus the second-opinion doc replace this with contact wetness (wet only while touching water, dries instantly). Cost, noted in the second opinion: a drained bank dries immediately, plants lose the post-flood moisture interval, and the viewer loses the lingering dark shoreline. Resolution in W3: keep contact wetness, add a separate soil-moisture field for the post-flood interval.
+2. Water event shape (spec §5 versus plan 4 and ADR 0012). Spec originally specified a separate `water_changed` event. Plan 4 settled one `blocks_changed` carrying water replacements and removals (ADR 0012, "Edits"). The spec carries an amendment note; consistent now, but the original §5 text is stale.
+3. Flow cadence and ordering (spec §6 versus plan 5). Spec says "Flow, on each tick" and "bodies are processed in ascending ID". Plan 5 W9 says every 5 ticks; W3 says spill pass upstream-first (descending start-of-step level, ties by ID). Both are marked as amendments in plan 5.
+4. "Everything outside the volume counts as sea" (spec §6) versus plan 5 I13: a liquid with no sea body has a wall at the volume edge. Marked as amending the spec.
+5. Roadmap plan-5 gate versus plan 5 G: roadmap says "Breaching the pond lowers its level and opens a waterfall". Plan 5 proves the pond can never open a waterfall (pond sits at sea level, no lower ground within 30 m) and splits the gate (pond is level drop only, lake is waterfall). Roadmap text not yet updated.
+6. Contract versions (roadmap versus plan 5 I22): roadmap rows say plan 5 is 2.2.0 and plan 6 is 2.3.0. Plan 5 rules 3.0.0 (deleting `holds_back_water` is a major removal under ADR 0012's change policy) and plan 6 becomes 3.1.0. Task 12 of plan 5 is assigned to relabel the roadmap.
+7. One fluid versus many (ADR 0012 versus plan 5 L1 and L2): ADR 0012 originally required exactly one fluid material. Plan 5 amends it to "at least one" with per-material `liquid` rules and per-liquid regions. ADR 0012's text already carries the L1 and L2 amendments.
+8. Architecture §2 versus the block-world plans (stale promises): `architecture.md` §2 asserts flora grows and resources replenish through deterministic ecological rules, 1 Hz bio and ecology updates, and `plant` and `water` actions, but no block-world plan implements any of them. Plan 4 explicitly excludes regrowth and species lifecycles, and ADR 0004 only provides the `IsBioTick` hook. The architecture text also still describes a "simple 2D navigation grid" (§2, World model) that ADR 0012 superseded with the 0.5 m block grid.
+9. Trees: entities versus scenery (spec versus plan-4 amendment): spec "Decisions already made" says "trees and plants stay living entities". The 2026-12-09 plan-4 amendment (spec amendment plus D1-D3) makes them clearable scenery with persistent IDs, not entities, except the resource oak, which stays an entity. The two statements coexist in the spec file via the amendment note.
+10. World Lab sequencing gap: the brainstorming doc says the next initiative "can start on 9 December 2026 if the block-world integration and review gates are met", but on this branch plan 3's look gate is still open, plans 6-8 have no plan files, and plan 5 is approved-but-unexecuted per the docs. The gate condition is not yet met in the docs.
+11. Missing weather plan: plan 5 R2 carries rain-on-dry-ground, puddles, runoff, soil moisture, and evaporation to "a weather plan not yet in the roadmap". No such plan, spec, or ADR exists. The World Lab doc's §6.2-6.3 describes that system, but as brainstorming, not as a roadmap item. This plan (W2-W3) is that weather plan.
+12. Fingerprint excludes scenery (ADR 0012, acknowledged cost): the world fingerprint covers chunks plus water only. A viewer that mis-applies a clear or gather is not detected by fingerprint, only by the summary revision moving. Relevant to ecology later: any future vegetation state stored as scenery would inherit this blind spot unless the fingerprint rule changes (see W4).
+13. Lake-breach prediction gap (plan 5 G2): "What follows the cut has not been simulated". The predicted refill-and-return-to-5875 outcome is a prediction from §11.7.3, not a tested result. Task 8 of plan 5 records the end state without matching a prediction.
+
+## 8. Ledger
+
+- [ ] 2026-12-10: drafted for review, not yet approved for execution.
+- [ ] Approval by Jérôme: pending. Record the approval and any revisions here.
+- [ ] On approval, split W0-W7 into execution plans in the style of plans 1-5, and relabel the roadmap (plan 6 becomes 3.1.0, not 2.3.0).

@@ -1,0 +1,126 @@
+# Symbios
+
+Symbios is a persistent artificial-life platform: a voxel world where a creature controlled by a language model lives, changes its environment, adapts, and creates. The world keeps running with no browser open and no human prompts, and the observer is meant to be compelling enough to leave open as a live digital nature documentary.
+
+The direction is creative first. Symbios shows how an intelligence chooses to live and create, not whether it survives a demanding simulation. Building, drawing, writing, communication, exploration, and rest come before survival or technological optimization. There is no scripted career, no productivity target, and no permanent death in Genesis. Humans are visitors only: they may observe and later leave bounded words or drawings, but never move creatures, edit blocks, spawn resources, change time or laws, or assign goals.
+
+## Status
+
+This branch is `block-world/base`, the working branch for the block world.
+
+- Plans 1 to 4 of the [block world roadmap](docs/superpowers/plans/2026-12-08-block-world-roadmap.md) are done: foundation, Go world on blocks, viewer on blocks, digging and building.
+- Plan 5 (water) is in progress: tasks 1 and 2 of 12 are done, contracts 3.0.0 and the block codec. Water does not flow yet.
+- The current goal is to finish the **world first**: a living world with seasons, climate, vegetation, water, and soil that changes on its own, even with no creatures in it, and with materials that combine into new things. See the [world-first plan](docs/superpowers/plans/2026-12-10-world-first.md).
+- The creature mind is **not wired up yet**. The mind service exists and works standalone, but the runtime does not call it in production, so the creature currently acts from scripted command files only.
+
+## How it works
+
+The Go runtime owns the deterministic simulation and the voxel world. A fixed 100 ms step advances the world, with 1 s biological and ecology updates. The TypeScript mind service turns bounded observations into decisions, using OpenAI when a key is configured and a deterministic rule-based fallback otherwise. The web app is a thin observer: it streams world state and renders it in Three.js, with no simulation logic of its own. PostgreSQL holds persistence. All traffic between processes is governed by versioned JSON contracts in `contracts/v1`, which are the single source of truth; Go and TypeScript bindings are generated from them, and the protocol version must match exactly on every side.
+
+```
+Browser (observer) <-- HTTP + WebSocket --> Go runtime (authoritative world)
+                                              |  HTTP POST /v1/decisions
+                                              v
+                                    TypeScript mind --> OpenAI Responses API
+                                              |
+                                              v
+                                          PostgreSQL
+```
+
+| Service | Address |
+| --- | --- |
+| Go runtime | `127.0.0.1:8080` |
+| Mind | `127.0.0.1:8090` |
+| Web observer (Vite dev) | `127.0.0.1:5173` |
+| PostgreSQL (Docker Compose) | `127.0.0.1:5432` |
+
+The one world so far is Genesis Island (`worlds/island`): a 512 by 80 by 512 volume of 0.5 m blocks, 26 materials, seeded terrain with woodland, a pond, a garden, a shelter, and a workshop.
+
+## Quickstart
+
+Prerequisites: [mise](https://mise.jdx.dev/) (it provisions Go 1.27.4, Node 26, and pnpm 12 from `mise.toml`), and Docker for PostgreSQL.
+
+```sh
+mise install
+cp .env.example .env   # fill in values; never commit real secrets
+make setup             # pnpm install --frozen-lockfile
+docker compose -f infra/compose.yaml --env-file .env up -d   # PostgreSQL
+```
+
+Run the pieces (each in its own terminal):
+
+```sh
+go run ./cmd/runtime
+SYMBIOS_MIND_TOKEN=... node apps/mind/src/main.ts
+pnpm --filter @symbios/web dev
+```
+
+Watch the scripted creature walk to the oak, or dig and build:
+
+```sh
+SYMBIOS_COMMAND_FILE=scripts/examples/walk-to-oak.json go run ./cmd/runtime
+SYMBIOS_COMMAND_FILE=scripts/examples/dig-and-build.json go run ./cmd/runtime
+```
+
+Then look at the snapshot and event stream at `http://127.0.0.1:8080/v1/worlds/wld_island/snapshot` and `http://127.0.0.1:8080/v1/worlds/wld_island/events?after=0`.
+
+Tests and checks:
+
+```sh
+make test      # check-gen, fmt-check, vet, Go tests, TS typecheck, TS tests
+make smoke     # runtime + mind end to end, no OpenAI calls
+make db-test   # Postgres store tests; needs SYMBIOS_TEST_DATABASE_URL
+make ci        # make test plus make smoke
+```
+
+Without `SYMBIOS_TEST_DATABASE_URL`, the Postgres tests are skipped, not passed. No live OpenAI calls happen in tests, CI, or the smoke test.
+
+## Project layout
+
+| Path | What lives there |
+| --- | --- |
+| `cmd/runtime` | Go runtime entry point |
+| `internal/world` | Pure simulation: state, steps, actions, navigation, observation, checkpoints |
+| `internal/blocks` | Voxel codec, volume, liquid and block rules |
+| `internal/runtime` | Simulation loop, scripts, mind client, budget |
+| `internal/api` | HTTP and WebSocket transport, validation, streaming |
+| `internal/store` | PostgreSQL persistence, migrations |
+| `internal/budget` | LLM spend ledger, grants, settlement |
+| `apps/mind` | TypeScript cognition worker: OpenAI provider and rule-based fallback |
+| `apps/web` | Observer client: protocol client and Three.js voxel renderer |
+| `contracts/v1` | Versioned JSON Schemas, the single source of truth (protocol 3.0.0) |
+| `generated`, `packages/contracts` | Generated Go and TypeScript bindings, never hand-written |
+| `worlds/island` | Genesis Island manifest and entities |
+| `docs` | Architecture (the specification), ADRs, brainstorming, and plans |
+| `tools/contractgen` | Contract code generator (`make gen`, `make check-gen`) |
+
+## Roadmap: world first, then the mind
+
+The world-first plan is [docs/superpowers/plans/2026-12-10-world-first.md](docs/superpowers/plans/2026-12-10-world-first.md). In order:
+
+- **W0** Finish plan 5 water: water actually flows, deterministically.
+- **W1** Durable world and multi-rate kernel: events and checkpoints survive restart.
+- **W2** Celestial clock, seasons, climate, weather: a day, a year, and weather that does something.
+- **W3** Soil, fields, and hydrology: ground that remembers water, heat, and nutrients.
+- **W4** Vegetation lifecycle: plants that grow, seed, and die with no creature touching them.
+- **W5** Resource depth and geology: seeded, finite mineral veins worth prospecting for.
+- **W6** Crafting and combination depth: stations, tools, and multi-step chains that turn materials into new things.
+- **W7** World Lab, in parallel from W2: isolated headless experiments, accelerated runs, and determinism checks.
+
+Only when the world gates are green does the creature and mind phase start: multi-level decisions (deterministic routine, cheap deliberation, occasional reflection, and later acquired reasoning and semantic decisions), learning that turns expensive episodes into validated skills, specialization that emerges from history rather than assigned roles, communication by explicit testimony and teaching, and adaptation through belief revision and a persistent goal graph. The full design is in [docs/brainstorming/Symbios Cognitive Architecture and Emergent Intelligence.md](docs/brainstorming/Symbios%20Cognitive%20Architecture%20and%20Emergent%20Intelligence.md).
+
+## Key invariants
+
+These come from [AGENTS.md](AGENTS.md) and [docs/architecture.md](docs/architecture.md). They are load-bearing, not style preferences.
+
+- A tick is a transaction. Block operations are the only way the world changes.
+- Every change is validated, deterministic, and costed. The world package has no dependency on networking, databases, AI, wall clocks, or map-order dependence.
+- Simulation state is never copied into the mind or the web. The mind proposes; the world validates and decides.
+- Scripts are data, never executed.
+- Contracts are generated, never hand-written. If you edit `contracts/v1`, run `make gen` and `make check-gen`.
+- Secrets come from the environment only. Never commit `.env`, keys, or real tokens. Never log secrets, prompts, or model output.
+- Report honestly: give the exact commands you ran and their real results. Never claim a test passed if you did not run it.
+
+## Working in this repo
+
+Read [AGENTS.md](AGENTS.md), [docs/architecture.md](docs/architecture.md), the ADRs in [docs/adr](docs/adr), and [contracts/README.md](contracts/README.md) before changing anything. The architecture document is the specification. This is a private project; the docs are the spec, and the plans in [docs/superpowers/plans](docs/superpowers/plans) are the record of what is decided, in progress, and done. CI runs on push to `main` and on pull requests (`.github/workflows/ci.yml`): `make test`, `make db-test`, and `make smoke`.
