@@ -11,8 +11,9 @@ import (
 // into air for its material's yields; build_block places one carried block
 // item into an empty, supported cell. Each takes the material's digMillis
 // (I7 for build_block), re-runs its checks at completion, writes the cell with
-// setBlock, which refreshes the index pages, and then drafts one
-// blocks_changed (E1) before its inventory change (E3).
+// applyCells, which keeps the index pages and contact wetness, and then
+// drafts one blocks_changed (E1), the write and any wet-only flip, before its
+// inventory change (E3).
 
 // air is material 0; ValidateRules makes it the only air material.
 const air uint16 = 0
@@ -115,17 +116,11 @@ func (s *State) occupied(c Cell, above int, holds func(*contracts.SceneryKind) b
 	return false
 }
 
-// cellChange is cell c's change from material from, read back from the
-// volume after the write: its material and its wet bit now.
-func (s *State) cellChange(c Cell, from contracts.BlockMaterialSlug) contracts.BlockCellChange {
-	return contracts.BlockCellChange{B: contracts.BlockPos{X: int64(c.X), Y: int64(c.Y), Z: int64(c.Z)},
-		From: from, To: s.material(c).Slug, Wet: s.volume.Wet(c.X, c.Y, c.Z)}
-}
-
 // blocksChanged is the blocks_changed of an edit already applied: its cell
 // changes and scenery states, and every chunk holding a changed cell,
-// ascending, with its fingerprint after the edit. Water stays empty until it
-// flows (plan 5). Every list is present, if empty.
+// ascending, with its fingerprint after the edit. A wet-only change stamps its
+// chunk too, so a flip across a chunk edge reaches the viewer (W8). Water
+// stays empty until it flows (plan 5). Every list is present, if empty.
 func (s *State) blocksChanged(cause contracts.BlockChangeCause, cells []contracts.BlockCellChange, scenery []contracts.SceneryChange) contracts.BlocksChangedEvent {
 	touched := make([]int, 0, len(cells))
 	for _, ch := range cells {
@@ -199,8 +194,7 @@ func completeDig(s *State, actor *contracts.Entity, cmd contracts.ActionCommand,
 	if !ok {
 		return contracts.ActionReasonCodeInventoryFull // unreachable: checkDig planned this transfer
 	}
-	s.setBlock(c.X, c.Y, c.Z, air)
-	emitBlocksChanged(out, cmd, s.blocksChanged(contracts.BlockChangeCauseDig, []contracts.BlockCellChange{s.cellChange(c, m.Slug)}, nil))
+	emitBlocksChanged(out, cmd, s.blocksChanged(contracts.BlockChangeCauseDig, s.applyCells([]cellWrite{{C: c, M: air}}), nil))
 	s.emitInventory(out, cmd, changes)
 	return ""
 }
@@ -258,9 +252,7 @@ func completeBuild(s *State, actor *contracts.Entity, cmd contracts.ActionComman
 	if !ok {
 		return contracts.ActionReasonCodeInsufficientResources // unreachable: checkBuild counted the item
 	}
-	from := s.material(c).Slug
-	s.setBlock(c.X, c.Y, c.Z, m)
-	emitBlocksChanged(out, cmd, s.blocksChanged(contracts.BlockChangeCauseBuild, []contracts.BlockCellChange{s.cellChange(c, from)}, nil))
+	emitBlocksChanged(out, cmd, s.blocksChanged(contracts.BlockChangeCauseBuild, s.applyCells([]cellWrite{{C: c, M: m}}), nil))
 	s.emitInventory(out, cmd, changes)
 	return ""
 }

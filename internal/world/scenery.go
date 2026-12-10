@@ -236,12 +236,7 @@ func (s *State) restoreScenery(overlay []sceneryState) (bool, error) {
 // layers down.
 func (s *State) refreshIndexBox(box blockBox) {
 	box.min.Y = max(1, box.min.Y-3)
-	s.index = slices.Clone(s.index)
-	s.indexUpdates = 0
-	for _, i := range chunksIn(s.volume, box) {
-		s.index[i] = s.bundle.buildPage(s.volume, s.static, i)
-		s.indexUpdates++
-	}
+	s.refreshPages(chunksIn(s.volume, box))
 }
 
 // props serves the bundle's props with the overlay (I14): cleared only when

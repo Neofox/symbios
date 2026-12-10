@@ -296,7 +296,7 @@ var buildRefusals = []editRefusal{
 	// stone set at (9, 4, 8), is ent_000001's second layer.
 	{"own_body_above_feet", func(t testing.TB, s *State) {
 		setItems(t, s, "ent_000001", stack("block.stone", 1))
-		s.setBlock(9, 4, 8, bt.Stone)
+		writeCell(s, Cell{9, 4, 8}, bt.Stone)
 	}, buildAction("block.stone", 8, 4, 8), contracts.ActionReasonCodePlacementBlocked},
 	{"other_creature", carrying(stack("block.stone", 1)), buildAction("block.stone", 12, 3, 8), contracts.ActionReasonCodePlacementBlocked},
 	{"entity", carrying(stack("block.stone", 1)), buildAction("block.stone", 7, 3, 6), contracts.ActionReasonCodePlacementBlocked},
@@ -363,7 +363,7 @@ func TestBuildRefusals(t *testing.T) {
 	s = workWorld(t)
 	setItems(t, s, "ent_000001", stack("block.stone", 1))
 	for _, c := range []Cell{{8, 1, 6}, {7, 1, 6}, {9, 1, 6}, {8, 1, 5}, {8, 1, 7}, {8, 2, 6}} {
-		s.setBlock(c.X, c.Y, c.Z, bt.Air)
+		writeCell(s, c, bt.Air)
 	}
 	requireOutcome(t, s.SubmitAction(workCommand(s, "cmd_build0010", buildAction("block.stone", 8, 1, 6)), &StepOutput{}), contracts.ActionStatusAccepted, "")
 }

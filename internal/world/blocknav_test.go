@@ -56,20 +56,20 @@ func TestStandableRules(t *testing.T) {
 		}
 	}
 	check(true)
-	s.setBlock(4, 6, 4, bt.Stone)
+	writeCell(s, Cell{4, 6, 4}, bt.Stone)
 	check(false)
-	s.setBlock(4, 6, 4, 0)
-	s.setBlock(4, 7, 4, bt.Stone)
+	writeCell(s, Cell{4, 6, 4}, 0)
+	writeCell(s, Cell{4, 7, 4}, bt.Stone)
 	check(true)
-	s.setBlock(4, 3, 4, bt.Water)
+	writeCell(s, Cell{4, 3, 4}, bt.Water)
 	check(true)
-	s.setBlock(4, 4, 4, bt.Water)
+	writeCell(s, Cell{4, 4, 4}, bt.Water)
 	check(false)
-	s.setBlock(4, 4, 4, 0)
-	s.setBlock(4, 3, 4, 0)
-	s.setBlock(4, 2, 4, bt.Water)
+	writeCell(s, Cell{4, 4, 4}, 0)
+	writeCell(s, Cell{4, 3, 4}, 0)
+	writeCell(s, Cell{4, 2, 4}, bt.Water)
 	check(false)
-	s.setBlock(4, 2, 4, 0)
+	writeCell(s, Cell{4, 2, 4}, 0)
 	check(false)
 	at.Y = 1
 	check(true)
@@ -79,18 +79,18 @@ func TestStandableRules(t *testing.T) {
 func TestStepRules(t *testing.T) {
 	s := navFloor(t, 16)
 	a, b := Cell{2, 3, 2}, Cell{3, 4, 2}
-	s.setBlock(3, 3, 2, bt.Stone)
+	writeCell(s, Cell{3, 3, 2}, bt.Stone)
 	n := blockNav(t, s)
 	if !n.Step(a, b) || !n.Step(b, a) {
 		t.Fatal("open step")
 	}
-	s.setBlock(2, 7, 2, bt.Stone)
+	writeCell(s, Cell{2, 7, 2}, bt.Stone)
 	n = blockNav(t, s)
 	if n.Step(a, b) || n.Step(b, a) {
 		t.Fatal("swept headroom")
 	}
-	s.setBlock(2, 7, 2, 0)
-	s.setBlock(3, 4, 2, bt.Stone)
+	writeCell(s, Cell{2, 7, 2}, 0)
+	writeCell(s, Cell{3, 4, 2}, bt.Stone)
 	if blockNav(t, s).Step(a, Cell{3, 5, 2}) {
 		t.Fatal("two-layer step")
 	}
@@ -104,7 +104,7 @@ func TestRouteTieBreak(t *testing.T) {
 }
 func TestRouteAvoidsLevelChangesOnEqualLength(t *testing.T) {
 	s := navFloor(t, 16)
-	s.setBlock(2, 3, 1, bt.Stone)
+	writeCell(s, Cell{2, 3, 1}, bt.Stone)
 	want := []Cell{{1, 3, 1}, {1, 3, 2}, {2, 3, 2}}
 	if got := blockNav(t, s).Route(want[0], want[2]); !slices.Equal(got, want) {
 		t.Fatal(got)
@@ -143,9 +143,9 @@ func TestFreeStandingFootprintSnaps(t *testing.T) {
 }
 func TestIndexUpdatesPerChunk(t *testing.T) {
 	s := navFloor(t, 32)
-	s.setBlock(4, 12, 4, bt.Stone)
+	writeCell(s, Cell{4, 12, 4}, bt.Stone)
 	old := blockNav(t, s)
-	s.setBlock(4, 16, 4, bt.Stone)
+	writeCell(s, Cell{4, 16, 4}, bt.Stone)
 	if s.indexUpdates != 2 {
 		t.Fatal(s.indexUpdates)
 	}

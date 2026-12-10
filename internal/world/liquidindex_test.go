@@ -16,18 +16,7 @@ import (
 func liquidWorld(t testing.TB, cells map[Cell]uint16, bodies []contracts.WaterBody) *State {
 	t.Helper()
 	m, cat := flatInputs(32)
-	fill := func(x, y, z int) uint16 {
-		if m, ok := cells[Cell{x, y, z}]; ok {
-			return m
-		}
-		switch {
-		case y == 0:
-			return bt.Bedrock
-		case y == 1:
-			return bt.Stone
-		}
-		return bt.Air
-	}
+	fill := liquidFill(cells)
 	w := bt.World(m.Blocks, fill, bt.ContactWet(m.Blocks, fill), bodies)
 	w.WorldID = m.WorldID
 	b, err := NewBundle(m, cat, w, testBundleID)
@@ -39,6 +28,23 @@ func liquidWorld(t testing.TB, cells map[Cell]uint16, bodies []contracts.WaterBo
 		t.Fatal(err)
 	}
 	return s
+}
+
+// liquidFill fills liquidWorld: cells over bedrock at y0, stone at y1 and
+// air above.
+func liquidFill(cells map[Cell]uint16) func(x, y, z int) uint16 {
+	return func(x, y, z int) uint16 {
+		if m, ok := cells[Cell{x, y, z}]; ok {
+			return m
+		}
+		switch {
+		case y == 0:
+			return bt.Bedrock
+		case y == 1:
+			return bt.Stone
+		}
+		return bt.Air
+	}
 }
 
 // pool is a pool body with the given anchor and pending seeds whose level
@@ -583,7 +589,7 @@ func TestRestoreRebuildsTheLiquidIndex(t *testing.T) {
 	if x := restore(); x.chunks[i] != s.bundle.liquidStart.chunks[i] {
 		t.Fatal("an unchanged volume rebuilt the index")
 	}
-	s.setBlock(1, 78, 1, bt.Dirt)
+	writeCell(s, Cell{1, 78, 1}, bt.Dirt)
 	if x := restore(); x.chunks[i] == s.bundle.liquidStart.chunks[i] {
 		t.Fatal("a changed volume kept the bundle's index")
 	}

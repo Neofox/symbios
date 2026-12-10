@@ -176,16 +176,19 @@ func (b *Bundle) buildPage(v *blocks.Volume, static []*cellBits, i int) *standPa
 	}
 	return page
 }
-func (s *State) refreshIndex(x, y, z int) {
+
+// refreshPages rebuilds each of pages, from one copy of the page slice, and
+// counts the distinct pages it rebuilt in indexUpdates. It sorts pages.
+func (s *State) refreshPages(pages []int) {
+	slices.Sort(pages)
+	pages = slices.Compact(pages)
+	s.indexUpdates = len(pages)
+	if len(pages) == 0 {
+		return
+	}
 	s.index = slices.Clone(s.index)
-	_, h, _ := s.volume.Size()
-	low := max(y-3, 1) >> 4
-	high := min(y+1, h-1) >> 4
-	s.indexUpdates = 0
-	for cy := low; cy <= high; cy++ {
-		i := s.volume.ChunkOf(x, cy*16, z)
+	for _, i := range pages {
 		s.index[i] = s.bundle.buildPage(s.volume, s.static, i)
-		s.indexUpdates++
 	}
 }
 

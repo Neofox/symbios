@@ -45,12 +45,13 @@ func TestCheckpointCarriesBlockChangesMidWalk(t *testing.T) {
 		t.Fatal("no walk in progress")
 	}
 	// Dirt on the sea's surface water (1, 16, 1) is wet by contact (plan 5,
-	// W8), so the restored volume still validates.
+	// W8), which applyCells keeps, so the restored volume still validates.
 	if s.volume.At(1, 16, 1) != bt.Water || s.volume.At(1, 17, 1) != bt.Air {
 		t.Fatal("(1, 16, 1) is not the sea's surface")
 	}
-	s.setBlock(1, 17, 1, bt.Dirt)
-	s.setWet(1, 17, 1, true)
+	if ch := writeCell(s, Cell{1, 17, 1}, bt.Dirt); len(ch) != 1 || !ch[0].Wet || !s.volume.Wet(1, 17, 1) {
+		t.Fatalf("dirt on the sea is not wet: %+v", ch)
+	}
 	s.setChunkRevision(s.volume.ChunkOf(1, 17, 1), 3)
 	s.setBlocksRevision(3)
 	raw, err := s.MarshalCheckpoint()
@@ -75,7 +76,7 @@ func TestCheckpointCarriesBlockChangesMidWalk(t *testing.T) {
 func TestHashCoversBlocks(t *testing.T) {
 	s := islandState(t)
 	before := hash(t, s)
-	s.setBlock(1, 78, 1, bt.Dirt)
+	writeCell(s, Cell{1, 78, 1}, bt.Dirt)
 	dry := hash(t, s)
 	if before == dry {
 		t.Fatal("content omitted")
@@ -85,7 +86,7 @@ func TestHashCoversBlocks(t *testing.T) {
 		t.Fatal("wetness omitted")
 	}
 	s.setChunkRevision(s.volume.ChunkOf(1, 78, 1), 2)
-	s.setBlock(1, 78, 1, bt.Air)
+	writeCell(s, Cell{1, 78, 1}, bt.Air)
 	if hash(t, s) == before {
 		t.Fatal("revision omitted")
 	}
@@ -95,7 +96,7 @@ func TestCloneIsIndependentAndCheap(t *testing.T) {
 	before := hash(t, s)
 	copy := s.Clone()
 	stepWalk(copy)
-	copy.setBlock(1, 78, 1, bt.Dirt)
+	writeCell(copy, Cell{1, 78, 1}, bt.Dirt)
 	if hash(t, s) != before {
 		t.Fatal("original changed")
 	}
@@ -110,7 +111,7 @@ func TestCloneIsIndependentAndCheap(t *testing.T) {
 }
 func TestRestoreRejects(t *testing.T) {
 	s := islandState(t)
-	s.setBlock(1, 78, 1, bt.Dirt)
+	writeCell(s, Cell{1, 78, 1}, bt.Dirt)
 	cmd := readWorldJSON[[]c.ActionCommand](t, "../../scripts/examples/walk-to-oak.json")[0]
 	s.SubmitAction(cmd, &StepOutput{})
 	stepWalk(s)
@@ -177,7 +178,7 @@ func TestRestoreRequiresConsistentBlockRevision(t *testing.T) {
 
 func TestRestoreValidatesWireShapeOfChangedChunks(t *testing.T) {
 	s := navFloor(t, 32)
-	s.setBlock(17, 7, 1, bt.Plank)
+	writeCell(s, Cell{17, 7, 1}, bt.Plank)
 	s.setChunkRevision(1, 3)
 	s.setBlocksRevision(3)
 	raw, err := s.MarshalCheckpoint()

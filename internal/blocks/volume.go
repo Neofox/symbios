@@ -168,6 +168,15 @@ func (v *Volume) SetWet(x, y, z int, wet bool) bool {
 	v.fingerprint = ""
 	return true
 }
+
+// SetWater replaces the body list with a copy of bodies and clears the cached
+// world fingerprint, which covers the bodies. It validates nothing: the
+// caller keeps the bodies consistent with the cells. Clones share the old
+// list, which is never written in place.
+func (v *Volume) SetWater(bodies []c.WaterBody) {
+	v.water = copyWater(bodies)
+	v.fingerprint = ""
+}
 func (v *Volume) ChunkRevision(i int) c.EventCursor { return v.chunks[i].revision }
 func (v *Volume) SetChunkRevision(i int, rev c.EventCursor) {
 	if v.ChunkRevision(i) != rev {

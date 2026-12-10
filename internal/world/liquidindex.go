@@ -542,6 +542,16 @@ func (cols *liquidColumns) count(b bodySlot, d int32) {
 	}
 }
 
+// setBody writes body b's copies of its kind, level and litres, as the body
+// list holds them.
+func (x *liquidIndex) setBody(b bodySlot, kind contracts.WaterBodyKind, level, liters int64) {
+	if body := x.bodies[b-1]; body.kind == kind && body.level == level && body.liters == liters {
+		return
+	}
+	body := x.ownedBody(b)
+	body.kind, body.level, body.liters = kind, level, liters
+}
+
 // setLips replaces body b's lips, which must be ascending volume indices.
 func (x *liquidIndex) setLips(b bodySlot, lips []int32) {
 	if slices.Equal(x.lips(b), lips) {

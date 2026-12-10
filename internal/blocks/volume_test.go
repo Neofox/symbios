@@ -181,6 +181,39 @@ func TestRestoreRejects(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+// TestSetWaterReplacesTheSlice: SetWater on a clone leaves the original's
+// bodies and world fingerprint, keeps no alias of the caller's list, and
+// recomputes the clone's fingerprint over the new bodies. It validates
+// nothing: the lake's new level does not match its volume.
+func TestSetWaterReplacesTheSlice(t *testing.T) {
+	v, w := island(t)
+	before, fp := v.Water(), v.Fingerprint()
+	clone := v.Clone()
+	bodies := clone.Water()
+	if bodies[0].ID != "wb_lake" {
+		t.Fatalf("the first body is %s", bodies[0].ID)
+	}
+	bodies[0].LevelMm += 500
+	*bodies[0].VolumeLiters += 7
+	bodies[0].Falls = bodies[0].Falls[:1]
+	clone.SetWater(bodies)
+	want := clone.Water()
+	bodies[0].LevelMm, bodies[0].Falls[0].To = 0, "wb_sea" // the caller's list is not kept
+	if !reflect.DeepEqual(v.Water(), before) || !reflect.DeepEqual(v.Water(), w.Water) || v.Fingerprint() != fp {
+		t.Fatal("SetWater on a clone changed the original")
+	}
+	if got := clone.Water(); !reflect.DeepEqual(got, want) || got[0].LevelMm != before[0].LevelMm+500 || len(got[0].Falls) != 1 {
+		t.Fatalf("the clone's bodies are %+v", got[0])
+	}
+	fps := make([]string, clone.ChunkCount())
+	for i := range fps {
+		fps[i] = clone.ChunkFingerprint(i)
+	}
+	if got := clone.Fingerprint(); got != blocks.WorldFingerprint(fps, want) || got == fp {
+		t.Fatalf("the clone's fingerprint %s was not recomputed (the original's is %s)", got, fp)
+	}
+}
 func BenchmarkIslandNewVolume(b *testing.B) {
 	m, w := bt.Island(b)
 	for b.Loop() {

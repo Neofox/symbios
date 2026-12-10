@@ -16,7 +16,7 @@ func wall(s *State, x int) {
 	_, _, d := s.volume.Size()
 	for z := 0; z < d; z++ {
 		for y := 3; y <= 5; y++ {
-			s.setBlock(x, y, z, bt.Stone)
+			writeCell(s, Cell{x, y, z}, bt.Stone)
 		}
 	}
 }
@@ -56,12 +56,12 @@ func TestAdvanceWalkCarriesBudgetAndStopsBeforeIllegalEdge(t *testing.T) {
 	if blocked || math.Abs(used-.5) > 1e-12 || pos != wp(.75, .4) || yaw != 0 || len(rest) != 2 {
 		t.Fatal(pos, yaw, rest, used, blocked)
 	}
-	s.setBlock(2, 4, 1, bt.Stone)
+	writeCell(s, Cell{2, 4, 1}, bt.Stone)
 	pos, yaw, rest, used, blocked = advanceWalk(blockNav(t, s), pos, yaw, rest, 10)
 	if !blocked || pos != path[1] || len(rest) != 1 {
 		t.Fatal(pos, rest, used)
 	}
-	s.setBlock(2, 4, 1, 0)
+	writeCell(s, Cell{2, 4, 1}, 0)
 	pos, yaw, rest, _, blocked = advanceWalk(blockNav(t, s), pos, yaw, rest, 10)
 	if blocked || len(rest) != 0 || yaw != math.Pi/2 || pos != path[2] {
 		t.Fatal(pos, yaw, rest)
@@ -159,7 +159,7 @@ func TestPlanWalkFromFractionalPose(t *testing.T) {
 	if why != "" || len(path) != 1 || math.Abs(path[0].X-.65) > 1e-12 {
 		t.Fatal(path, why)
 	}
-	s.setBlock(1, 5, 2, bt.Stone)
+	writeCell(s, Cell{1, 5, 2}, bt.Stone)
 	path, why = planWalk(blockNav(t, s), from, targetPoint(wp(3.25, 1.25)), .1)
 	if why != "" || slices.Contains(path, wp(.75, 1.25)) {
 		t.Fatal(path, why)
@@ -167,7 +167,7 @@ func TestPlanWalkFromFractionalPose(t *testing.T) {
 }
 func TestStepUpChangesContactHeightAtTheColumnEdge(t *testing.T) {
 	s := navFloor(t, 16)
-	s.setBlock(2, 3, 1, bt.Stone)
+	writeCell(s, Cell{2, 3, 1}, bt.Stone)
 	n := blockNav(t, s)
 	at := wp(.75, .75)
 	dest := n.Centre(Cell{2, 4, 1})
@@ -203,7 +203,7 @@ func TestArrivalMeasuredFromFootprintEdge(t *testing.T) {
 func TestPositionTargetPicksLevel(t *testing.T) {
 	s := navFloor(t, 16)
 	for x := 0; x < 5; x++ {
-		s.setBlock(x, 8, 2, bt.Stone)
+		writeCell(s, Cell{x, 8, 2}, bt.Stone)
 	}
 	n := blockNav(t, s)
 	for _, layer := range []int{3, 9} {
@@ -229,7 +229,7 @@ func TestArrivalIgnoresOtherLevels(t *testing.T) {
 }
 func TestReplanOnColumnBoundary(t *testing.T) {
 	s := navFloor(t, 16)
-	s.setBlock(2, 3, 1, bt.Stone)
+	writeCell(s, Cell{2, 3, 1}, bt.Stone)
 	n := blockNav(t, s)
 	from := c.Vec3{X: 1, Y: 2, Z: .75}
 	path, why := planWalk(n, from, targetPoint(wp(.25, .75)), 0)
@@ -243,7 +243,7 @@ func TestReplanOnColumnBoundary(t *testing.T) {
 }
 func TestCheckpointMidStepAcrossLevel(t *testing.T) {
 	s := walkingWorld(t, 10000, true)
-	s.setBlock(2, 2, 5, bt.Dirt)
+	writeCell(s, Cell{2, 2, 5}, bt.Dirt)
 	a := s.Entity("ent_000001")
 	a.Transform.Position.X = .63
 	cmd := walkCommand("cmd_boundary", 1, 2.5)

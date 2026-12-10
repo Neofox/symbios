@@ -382,7 +382,7 @@ func TestMovementTargetChangesAtExecution(t *testing.T) {
 			box, _ := s.bundle.entityBox(*e)
 			for x := box.min.X - 1; x <= box.max.X+1; x++ {
 				for z := box.min.Z - 1; z <= box.max.Z+1; z++ {
-					s.setBlock(x, 4, z, bt.Stone)
+					writeCell(s, Cell{x, 4, z}, bt.Stone)
 				}
 			}
 		}, contracts.ActionReasonCodePathNotFound},
