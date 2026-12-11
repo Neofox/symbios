@@ -1,7 +1,12 @@
 package main
 
 import (
+	"cmp"
+	"math"
+	"slices"
+
 	"symbios/generated/go/contracts"
+	"symbios/internal/runtime"
 	"symbios/internal/world"
 )
 
@@ -23,6 +28,31 @@ func surfaceAt(bed world.Cell, g world.LabGround) contracts.LabSurface {
 	return sample
 }
 
+// W3 plants stay at their initial pivots. Index every candidate, including
+// plants over currently bare rock. RootAt checks the live support after edits.
+func newFieldView(start contracts.LabStart, inputs runtime.LabInputs, entities []contracts.Entity) fieldView {
+	v := fieldView{start: start, inputs: inputs, plantsAt: make(map[world.Cell][]contracts.EntityID)}
+	vol := start.Blocks.Volume
+	for _, e := range entities {
+		if e.Kind != contracts.EntityKindFlora {
+			continue
+		}
+		v.plants = append(v.plants, e.ID)
+		p := e.Transform.Position
+		bed := world.Cell{
+			X: int(math.Floor((p.X - vol.Origin.X) / vol.BlockMeters)),
+			Y: int(math.Round((p.Y-vol.Origin.Y)/vol.BlockMeters)) - 1,
+			Z: int(math.Floor((p.Z - vol.Origin.Z) / vol.BlockMeters)),
+		}
+		v.plantsAt[bed] = append(v.plantsAt[bed], e.ID)
+	}
+	slices.Sort(v.plants)
+	for _, ids := range v.plantsAt {
+		slices.Sort(ids)
+	}
+	return v
+}
+
 func (v *fieldView) sampleFrame(s *world.State, epoch contracts.Epoch, bed world.Cell) contracts.LabFrame {
 	f := contracts.LabFrame{Type: "lab_fields", BundleID: v.start.BundleID, Epoch: epoch, Tick: s.Tick, EventCursor: s.DurableCursor()}
 	g := s.LabGroundAt(bed)
@@ -39,17 +69,56 @@ func (v *fieldView) sampleFrame(s *world.State, epoch contracts.Epoch, bed world
 	if g.Status != "outside" {
 		f.Tiles = nearbySurfaces(s, bed, v.start.Blocks.Volume.Size)
 	}
-	s.Each(func(e *contracts.Entity) {
-		if len(f.Plants) >= 64 || e.Kind != contracts.EntityKindFlora {
-			return
+	v.projectPlants(s, bed, &f)
+	return f
+}
+
+// Visit rooted tiles nearest to the selected support first. At most 256
+// tiles need ranking. Use remaining slots for the usual ID-ordered overview.
+func (v *fieldView) projectPlants(s *world.State, selected world.Cell, f *contracts.LabFrame) {
+	const limit = 64
+	type plantTile struct {
+		bed      world.Cell
+		distance int
+	}
+	var nearby []plantTile
+	for _, tile := range f.Tiles {
+		bed := cellAt(tile.Support)
+		if tile.Soil == nil || len(v.plantsAt[bed]) == 0 {
+			continue
 		}
-		if r, ok := s.RootAt(e.ID); ok {
-			f.Plants = append(f.Plants, contracts.LabPlant{EntityID: e.ID, Support: blockPos(r.Support), ConditionPermille: r.ConditionPermille,
+		dx, dy, dz := bed.X-selected.X, bed.Y-selected.Y, bed.Z-selected.Z
+		nearby = append(nearby, plantTile{bed, dx*dx + dy*dy + dz*dz})
+	}
+	// Stable ties retain the tile frame's (z,x) order, then entity ID.
+	slices.SortStableFunc(nearby, func(a, b plantTile) int { return cmp.Compare(a.distance, b.distance) })
+	included := make(map[contracts.EntityID]bool)
+	add := func(id contracts.EntityID) {
+		if r, ok := s.RootAt(id); ok {
+			included[id] = true
+			f.Plants = append(f.Plants, contracts.LabPlant{EntityID: id, Support: blockPos(r.Support), ConditionPermille: r.ConditionPermille,
 				WaterRequestedMl: r.WaterRequestedML, WaterUptakeMl: r.WaterUptakeML, NutrientsRequested: r.NutrientsRequested,
 				NutrientsTaken: r.NutrientsTaken, SubmergedTicks: r.SubmergedTicks, LimitingFactor: r.LimitingFactor})
 		}
-	})
-	return f
+	}
+localPlants:
+	for _, tile := range nearby {
+		for _, id := range v.plantsAt[tile.bed] {
+			if len(f.Plants) == limit {
+				break localPlants
+			}
+			add(id)
+		}
+	}
+	for _, id := range v.plants {
+		if len(f.Plants) == limit {
+			break
+		}
+		if !included[id] {
+			add(id)
+		}
+	}
+	slices.SortFunc(f.Plants, func(a, b contracts.LabPlant) int { return cmp.Compare(a.EntityID, b.EntityID) })
 }
 
 // Project the effective rain rate at this tick without changing the

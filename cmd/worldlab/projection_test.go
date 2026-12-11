@@ -2,6 +2,7 @@ package main
 
 import (
 	"bytes"
+	"fmt"
 	"slices"
 	"testing"
 	"time"
@@ -56,7 +57,7 @@ func TestW3FieldSocketProjectionIsReadOnly(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	v := fieldView{start: start, inputs: inputs}
+	v := newFieldView(start, inputs, data.Entities)
 	_, err = runtime.RunLabWithInputs(data, 18000, func() time.Time { return time.Unix(1800000000, 0) }, inputs, func(s *world.State, _ []contracts.WorldEvent) error {
 		if s.Tick != 18000 {
 			return nil
@@ -93,6 +94,64 @@ func TestW3FieldSocketProjectionIsReadOnly(t *testing.T) {
 		return nil
 	})
 	if err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestW3FieldSocketSelectedPlantBeyondCap(t *testing.T) {
+	l, err := newTerrain("orchard", 96, 48, contracts.Vec3{X: -12, Y: -2, Z: 7})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for i := range 80 {
+		x, z := 2+i%16*2, 2+i/16*2
+		l.column(x, 2, z, "loam")
+		l.plant(contracts.EntityID(fmt.Sprintf("ent_crop%03d", i)), x, 2, z)
+	}
+	for i, x := range []int{77, 79} {
+		l.column(x, 3, 31, "loam")
+		l.plant(contracts.EntityID(fmt.Sprintf("ent_remote%d", i)), x, 3, 31)
+	}
+	data, err := l.build()
+	if err != nil {
+		t.Fatal(err)
+	}
+	start, err := runtime.LoadLabStart(data, labPath(layoutAssets))
+	if err != nil {
+		t.Fatal(err)
+	}
+	s, err := world.NewState(data.Bundle, data.Entities)
+	if err != nil {
+		t.Fatal(err)
+	}
+	v := newFieldView(start, runtime.LabInputs{}, data.Entities)
+	bed := world.Cell{X: 79, Y: 3, Z: 31}
+	const epoch = "ep_00000000000000000001"
+	f := v.sampleFrame(s, epoch, bed)
+	if len(f.Plants) != 64 {
+		t.Fatalf("projected %d plants", len(f.Plants))
+	}
+	for _, id := range []contracts.EntityID{"ent_remote0", "ent_remote1"} {
+		root, ok := s.RootAt(id)
+		if !ok {
+			t.Fatalf("unrooted fixture %s", id)
+		}
+		if !slices.ContainsFunc(f.Plants, func(p contracts.LabPlant) bool {
+			return p.EntityID == id && p.Support == blockPos(root.Support) && p.ConditionPermille == root.ConditionPermille
+		}) {
+			t.Errorf("missing selected or nearby plant %s", id)
+		}
+	}
+	for i := 1; i < len(f.Plants); i++ {
+		if f.Plants[i-1].EntityID >= f.Plants[i].EntityID {
+			t.Fatal("duplicate or unordered plant")
+		}
+	}
+	f2 := v.sampleFrame(s, epoch, bed)
+	if !slices.Equal(f.Plants, f2.Plants) {
+		t.Fatal("paused projection changed")
+	}
+	if _, err := contracts.Encode(f); err != nil {
 		t.Fatal(err)
 	}
 }

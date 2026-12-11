@@ -52,8 +52,10 @@ func view(args []string, progress io.Writer) error {
 
 // The same advertised start owns both the upgrade check and every projection.
 type fieldView struct {
-	start  contracts.LabStart
-	inputs runtime.LabInputs
+	start    contracts.LabStart
+	inputs   runtime.LabInputs
+	plantsAt map[world.Cell][]contracts.EntityID
+	plants   []contracts.EntityID
 }
 
 func loadViewHandler(name, arm string) (http.Handler, error) {
@@ -81,7 +83,7 @@ func loadViewHandler(name, arm string) (http.Handler, error) {
 	if err != nil {
 		return nil, err
 	}
-	fields := fieldView{start: start, inputs: inputs}
+	fields := newFieldView(start, inputs, data.Entities)
 	// The legacy scalar endpoint always runs the installed, unforced world.
 	weather := sync.OnceValues(func() (runtime.WorldData, error) {
 		if name == "island" {
