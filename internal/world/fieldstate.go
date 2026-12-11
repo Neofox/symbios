@@ -44,6 +44,7 @@ type fieldPatch struct {
 	GroundRates       groundRates  `json:"groundRates"`
 	Zones             []fieldZone  `json:"zones"`
 	Beds              []bedBalance `json:"beds"`        // sparse surface balances in bed order
+	DryFlats          []dryFlat    `json:"dryFlats"`    // in terrain order, allocated on first retained dry path
 	Evaporation       []int64      `json:"evaporation"` // per supporting bed in terrain order, allocated on first use
 
 	groundCapacityML int64
@@ -118,6 +119,7 @@ func (f *fieldState) editPatch(i int) *fieldPatch {
 		out.owner = f.owner
 		out.Zones = slices.Clone(p.Zones)
 		out.Beds = slices.Clone(p.Beds)
+		out.DryFlats = slices.Clone(p.DryFlats)
 		out.Evaporation = slices.Clone(p.Evaporation)
 		f.Patches[i] = &out
 	}
@@ -362,6 +364,14 @@ func (s *State) restoreSurface() error {
 		}
 	}
 	for _, p := range f.Patches {
+		if len(p.DryFlats) > 0 && len(p.DryFlats) != len(p.terrain) {
+			return fmt.Errorf("world: invalid field dry flat area")
+		}
+		for j, mark := range p.DryFlats {
+			if mark > flatQueued || mark == flatQueued && !seeds[p.terrain[j].bed] {
+				return fmt.Errorf("world: invalid field dry flat work")
+			}
+		}
 		for _, b := range p.Beds {
 			if b.Routing && !seeds[b.Bed] {
 				return fmt.Errorf("world: missing field surface work")

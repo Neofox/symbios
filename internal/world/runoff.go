@@ -14,6 +14,17 @@ const (
 	surfaceLayerML    = blocks.LayerMm * columnMLPerMM
 )
 
+// A dry member of a closed, water-bearing contour can become a spill
+// path between storms. An edit wakes a search from the affected face,
+// without pinning a donor that may itself have dried out or moved.
+type dryFlat uint8
+
+const (
+	flatNone dryFlat = iota
+	flatRetained
+	flatQueued
+)
+
 // An offer references the film on its bed. No water goes into transit
 // and no liquid slot or body identity survives a topology change.
 type poolOffer struct {
@@ -300,19 +311,31 @@ func (s *State) moveFilm(from, to Cell, ml int64, onward bool) {
 	}
 }
 
-func (s *State) finishFilm(bed Cell, offer bool) {
+func (s *State) finishFilm(bed Cell, w *surfaceWalk) {
 	f := s.fields
 	i, _ := f.patchIndex(s.bundle.fields.patchKey(bed.X, bed.Z))
 	var ml int64
 	if j, ok := slices.BinarySearchFunc(f.Patches[i].Beds, bed, compareBalance); ok {
 		b := &f.editPatch(i).Beds[j]
 		b.Routing = false
-		if !offer && b.FilmML > 0 {
-			// An existing hold stays funded while rising to the next
-			// contour. readyPool delays it without resetting its age.
-			return
-		}
 		ml = b.FilmML
+	}
+	retained := ml == 0 && w != nil && w.Outlet == nil && w.ML > 0
+	if len(f.Patches[i].DryFlats) > 0 || retained {
+		p := f.editPatch(i)
+		j, _ := slices.BinarySearchFunc(p.terrain, bed, compareSurface)
+		if p.DryFlats == nil {
+			p.DryFlats = make([]dryFlat, len(p.terrain))
+		}
+		p.DryFlats[j] = flatNone
+		if retained {
+			p.DryFlats[j] = flatRetained
+		}
+	}
+	if ml > 0 && w != nil && w.rises() && s.openAbove(w, bed) {
+		// An existing hold stays funded while rising to the next
+		// contour. readyPool delays it without resetting its age.
+		return
 	}
 	if ml > 0 || len(f.Pools) > 0 {
 		s.queuePool(bed, ml)
@@ -381,15 +404,14 @@ func (s *State) openAbove(w *surfaceWalk, bed Cell) bool {
 	return s.volume.Inside(bed.X, w.Level+2, bed.Z) && s.volume.At(bed.X, w.Level+2, bed.Z) == air
 }
 
-func (s *State) liftSurface(w *surfaceWalk, bed Cell) bool {
+func (s *State) liftSurface(w *surfaceWalk, bed Cell) {
 	if !w.rises() || !s.openAbove(w, bed) {
-		return false
+		return
 	}
 	if w.above == nil {
 		w.above = &surfaceWalk{Level: w.Level + 1, seen: make(map[Cell]bool)}
 	}
 	w.above.enqueue(bed)
-	return true
 }
 
 func (w *surfaceWalk) target(i int) int64 {
@@ -426,7 +448,7 @@ func (s *State) balanceSurface(w *surfaceWalk) bool {
 		// Without a drop or enough water for one new cell, there
 		// is no reason to spread a thin film onto adjacent dry land.
 		if s.localFilm(w) {
-			s.finishFilm(c, true)
+			s.finishFilm(c, w)
 			w.Donor++
 			w.Receiver++
 			return false
@@ -437,9 +459,9 @@ func (s *State) balanceSurface(w *surfaceWalk) bool {
 				s.moveFilm(c, *w.Outlet, delta, true)
 				w.ML -= delta
 			}
-			lift := s.liftSurface(w, c)
+			s.liftSurface(w, c)
 			if delta >= 0 {
-				s.finishFilm(c, !lift)
+				s.finishFilm(c, w)
 			}
 			w.Donor++
 			if w.Outlet != nil {
@@ -455,7 +477,7 @@ func (s *State) balanceSurface(w *surfaceWalk) bool {
 			from := w.Beds[w.Donor]
 			s.moveFilm(from, c, min(need, s.filmML(from)-w.target(w.Donor)), false)
 			if s.filmML(c) == w.target(w.Receiver) {
-				s.finishFilm(c, !w.rises() || !s.openAbove(w, c))
+				s.finishFilm(c, w)
 				w.Receiver++
 			}
 		} else {
@@ -471,24 +493,30 @@ func (s *State) startSurface(bed Cell) *surfaceWalk {
 		return nil
 	}
 	i, ok := slices.BinarySearchFunc(p.Beds, bed, compareBalance)
-	if !ok || !p.Beds[i].Routing {
+	probe := false
+	if len(p.DryFlats) > 0 {
+		j, found := slices.BinarySearchFunc(p.terrain, bed, compareSurface)
+		probe = found && p.DryFlats[j] == flatQueued
+	}
+	if !probe && (!ok || !p.Beds[i].Routing) {
 		return nil
 	}
-	if p.Beds[i].FilmML == 0 || !s.volume.Inside(bed.X, bed.Y+1, bed.Z) || s.volume.At(bed.X, bed.Y+1, bed.Z) != air {
-		s.finishFilm(bed, true)
+	if (!probe && p.Beds[i].FilmML == 0) || !s.volume.Inside(bed.X, bed.Y+1, bed.Z) || s.volume.At(bed.X, bed.Y+1, bed.Z) != air {
+		s.finishFilm(bed, nil)
 		return nil
 	}
 	// A real drop beside the seed can be used immediately. An
 	// already-filled lower column instead participates in the flat.
+	// A dry probe must first find the other beds holding the water.
 	w := &surfaceWalk{Level: bed.Y}
 	for _, n := range s.downhill(bed) {
 		if c, ok := s.surfaceLanding(n.X, bed.Y, n.Z); ok && s.surfaceSink(w, c) {
 			w.outlet(c)
 		}
 	}
-	if w.Outlet != nil {
+	if w.Outlet != nil && !probe {
 		s.moveFilm(bed, *w.Outlet, p.Beds[i].FilmML, true)
-		s.finishFilm(bed, false)
+		s.finishFilm(bed, nil)
 		return nil
 	}
 	w.seen = make(map[Cell]bool)

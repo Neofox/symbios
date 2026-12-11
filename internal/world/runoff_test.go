@@ -122,11 +122,14 @@ func TestW3RunoffExtent(t *testing.T) {
 		work                                           int
 		floor, twin, ramp, outlet, across, transferred int64
 	}
-	measure := func(w, d, x, z int, origin contracts.Vec3) []trace {
+	measure := func(w, d, x, z int, origin contracts.Vec3, extra int64) []trace {
 		s, c := runoffLayout(t, w, d, x, z, origin, true)
 		var out []trace
-		for i, ml := range []int64{250000, 40000, 0, 3000} {
+		for i, ml := range []int64{250000, extra, 0, 3000} {
 			if i == 2 {
+				if extra == 10000 && runoffFilm(t, s, c.saddle) != 0 {
+					t.Fatal("saddle should still be dry")
+				}
 				stampTerrain(t, s, cellWrite{C: Cell{c.cut.X, 3, c.cut.Z}, M: air})
 			} else {
 				runoffPulse(t, s, c.inlet, ml)
@@ -135,17 +138,58 @@ func TestW3RunoffExtent(t *testing.T) {
 			out = append(out, trace{n, runoffFilm(t, s, c.floor), runoffFilm(t, s, c.twin), runoffFilm(t, s, c.ramp),
 				runoffFilm(t, s, c.outlet), runoffFilm(t, s, c.across), s.WaterBudget().RunoffML})
 		}
-		if out[1].outlet != 0 || out[1].floor != 135000 || out[1].ramp != 10000 || out[2].outlet != 40000 || out[3].outlet != 43000 || out[3].across != 0 {
+		if extra == 40000 && (out[1].floor != 135000 || out[1].ramp != 10000) {
+			t.Fatalf("incorrect area fill: %+v", out[1])
+		}
+		if out[1].outlet != 0 || out[2].work == 0 || out[2].outlet != extra || out[3].outlet != extra+3000 || out[3].across != 0 {
 			t.Fatalf("incorrect area fill or cut: %+v", out)
 		}
 		return out
 	}
-	a := measure(48, 32, 4, 4, contracts.Vec3{})
-	b := measure(96, 48, 12, 8, contracts.Vec3{X: -16, Y: -4.5, Z: 12})
-	if !slices.Equal(a, b) {
-		t.Fatalf("translated local traces differ: %+v vs %+v", a, b)
+	for _, extra := range []int64{40000, 10000} {
+		a := measure(48, 32, 4, 4, contracts.Vec3{}, extra)
+		b := measure(96, 48, 12, 8, contracts.Vec3{X: -16, Y: -4.5, Z: 12}, extra)
+		if !slices.Equal(a, b) {
+			t.Fatalf("translated local traces differ: %+v vs %+v", a, b)
+		}
+		t.Logf("extra %d mL, both extents: %+v", extra, a)
 	}
-	t.Logf("both extents: %+v", a)
+}
+
+func TestW3RunoffDryPath(t *testing.T) {
+	m, cat := fieldTestInputs(t)
+	m.Blocks.Volume.Size.X = 48
+	m.Soil.GroundwaterInitialFillPermille = 0
+	s := liquidTestState(t, m, cat, func(x, y, z int) uint16 {
+		if z == 4 && x >= 4 && x <= 28 && y == 2 || x == 28 && z == 4 && y == 3 || x == 29 && z == 4 && y == 1 {
+			return bt.Stone
+		}
+		return air
+	}, nil)
+	for i := range s.weather.Regions {
+		s.weather.Regions[i].HumidityPermille = 1000
+	}
+	source, lip, outlet := Cell{4, 2, 4}, Cell{27, 2, 4}, Cell{29, 1, 4}
+	runoffPulse(t, s, source, 10000)
+	runoffFinish(t, s, 1)
+	if runoffFilm(t, s, source) != 10000 || runoffFilm(t, s, lip) != 0 {
+		t.Fatal("expected a dry 23-cell path")
+	}
+	before := mustHash(t, s)
+	for _, r := range []*State{s.Clone(), requireRestores(t, s, "retained dry path")} {
+		stampTerrain(t, r, cellWrite{C: Cell{28, 3, 4}, M: air})
+		r = requireRestores(t, r, "dry path queued after edit")
+		if r.routeSurface(1) != 1 || runoffFilm(t, r, outlet) != 0 {
+			t.Fatal("dry flat walked outside its budget")
+		}
+		r = requireRestores(t, r, "dry search in progress")
+		if n := runoffFinish(t, r, 1); n < 23 || runoffFilm(t, r, source) != 0 || runoffFilm(t, r, outlet) != 10000 || r.WaterBudget().RunoffML != 10000 {
+			t.Fatalf("dry path failed to release exactly once after %d more visits", n)
+		}
+	}
+	if mustHash(t, s) != before || s.routeSurface(1) != 0 {
+		t.Fatal("staged wake leaked into parent")
+	}
 }
 
 func TestW3RunoffDeferred(t *testing.T) {

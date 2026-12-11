@@ -191,6 +191,17 @@ func (s *State) rebuildPatch(origin Cell) {
 	if exists {
 		old := f.Patches[i]
 		s.repartition(old, next)
+		for j, mark := range old.DryFlats {
+			if mark == flatNone {
+				continue
+			}
+			if k, ok := slices.BinarySearchFunc(next.terrain, old.terrain[j].bed, compareSurface); ok {
+				if next.DryFlats == nil {
+					next.DryFlats = make([]dryFlat, len(next.terrain))
+				}
+				next.DryFlats[k] = mark
+			}
+		}
 		for j, r := range old.Evaporation {
 			if r == 0 {
 				continue
@@ -504,10 +515,20 @@ func (s *State) wakeSurfaceColumn(c Cell) {
 		}
 	}
 	p, _ := s.fieldColumn(c.X, c.Z)
-	if p == nil || len(p.Beds) == 0 {
+	if p == nil || len(p.Beds) == 0 && len(p.DryFlats) == 0 {
 		return
 	}
 	j, _ := f.patchIndex(p.Key)
+	if len(p.DryFlats) > 0 {
+		start, _ := slices.BinarySearchFunc(p.terrain, c, compareSurface)
+		for k := start; k < len(p.terrain) && surfaceColumn(p.terrain[k].bed) == c; k++ {
+			if p.DryFlats[k] == flatRetained {
+				p = f.editPatch(j)
+				p.DryFlats[k] = flatQueued
+				f.Surface.Seeds = append(f.Surface.Seeds, p.terrain[k].bed)
+			}
+		}
+	}
 	k, _ := slices.BinarySearchFunc(p.Beds, c, compareBalance)
 	for k < len(p.Beds) && surfaceColumn(p.Beds[k].Bed) == c {
 		if p.Beds[k].FilmML > 0 && !p.Beds[k].Routing {
