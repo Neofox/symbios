@@ -2,7 +2,11 @@
 
 This audit compares the Symbios art at `a0e2dfb` with the sibling project's `BRIEF.md`, `analysis/style-guide.md`, proportion and palette tables, lighting data, and `analysis/genesis-tuning.md`. The brief defines the deliverables. The Genesis tuning notes propose experiments for a particular renderer. The study's viewer and reference models are authoring aids.
 
-## Deliverables in the brief
+## December 11 model revision
+
+The [gallery comparison](captures/model-gallery/comparison.jpg) pairs the models at `409a5ee` with the revised exports, using the same camera angle and lighting. The new sprout has a 14-row head, larger mittens and separate boots. Its drinking clip pitches forward 87.5° to bring the longer muzzle to the water. The broadleaf adds a flared root collar, the pine opens gaps between its three boughs, and the ore outcrop exposes its copper seam in three broad steps. All meshes are built from the procedural Symbios sources.
+
+## Deliverables at the audited revision
 
 | Requested | What the island has | Remaining difference |
 | --- | --- | --- |

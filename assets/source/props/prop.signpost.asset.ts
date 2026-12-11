@@ -25,7 +25,7 @@ function build(ctx: BuildContext): BuildResult {
 
 export default {
   assetId: "prop.signpost",
-  version: 1,
+  version: 2,
   category: "prop",
   footprint: { width: 2, depth: 2 },
   blocksNavigation: true,

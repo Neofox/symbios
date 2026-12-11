@@ -1,6 +1,10 @@
+<script setup>
+import homestead from '../../assets/captures/model-gallery/island-home.jpg'
+</script>
+
 # World settings
 
-![Genesis Island's cabin, grounds and surrounding planting](../../assets/captures/block-world-3/after/day-home.jpg)
+<img :src="homestead" alt="The clay-roofed cabin, pine grove and pond on Genesis Island." />
 
 ## Installed parameters
 

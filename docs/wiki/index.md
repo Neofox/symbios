@@ -2,8 +2,12 @@
 layout: page
 title: Genesis Island
 ---
+<script setup>
+import island from '../../assets/captures/model-gallery/island-wide.jpg'
+</script>
+
 <div class="cover">
-  <img class="landscape" src="../../assets/captures/block-world-3/after/day-island.jpg" alt="The Genesis voxel island, with forest, waterways and buildings seen from above." />
+  <img class="landscape" :src="island" alt="The Genesis voxel island, with forest, waterways and buildings seen from above." />
   <div class="cover-title"><span>Symbios field guide</span><h1>Genesis Island</h1></div>
 </div>
 

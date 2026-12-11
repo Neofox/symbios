@@ -15,11 +15,16 @@ import { Vol, type V3 } from "./kit.ts";
 
 export type Lobe = [V3, V3];
 
-/** Squared ellipsoid distance to the nearest lobe, wobbled so clumps don't read as spheres. */
+/** Distance to the nearest box-shaped lobe, with clipped corners and a gently irregular edge. */
 export function lobeField(ctx: BuildContext, lobes: Lobe[], seed: number, wobble = 0.3): (x: number, y: number, z: number) => number {
   return (x, y, z) => {
     let best = Infinity;
-    for (const [[cx, cy, cz], [rx, ry, rz]] of lobes) best = Math.min(best, ((x - cx) / rx) ** 2 + ((y - cy) / ry) ** 2 + ((z - cz) / rz) ** 2);
+    for (const [[cx, cy, cz], [rx, ry, rz]] of lobes) {
+      const dx = ((x - cx) / rx) ** 2;
+      const dy = ((y - cy) / ry) ** 2;
+      const dz = ((z - cz) / rz) ** 2;
+      best = Math.min(best, Math.max(dx, dy, dz, (dx + dy + dz) / 1.75));
+    }
     return best - (ctx.noise2(x * 0.1 + y * 0.05, z * 0.1, seed) - 0.5) * wobble;
   };
 }
@@ -38,7 +43,7 @@ export function clumps(
   colors: { top: string[]; mid: string[]; under: string[] },
   seed: number,
   freq = 0.3,
-  ragged = 0.4,
+  ragged = 0.14,
 ): Set<string> {
   const [x0, y0, z0] = v.min;
   const [x1, y1, z1] = v.max;
@@ -171,7 +176,7 @@ export function birch(ctx: BuildContext, seed: number, s: number): BuildResult {
   // A gentle S-curve, kept well inside the 1 × 1 footprint.
   const cx = (y: number) => Math.sin((y / H) * Math.PI * 1.3 + phase) * 1.6 * s;
   const cz = (y: number) => Math.sin((y / H) * Math.PI * 0.9 + phase * 0.5) * 1.1 * s;
-  const rad = (y: number) => (y < 3 ? 0.6 : 0) + (1.5 + 1.2 * s) * (1 - (Math.max(0, y) / leader) * 0.5);
+  const rad = (y: number) => (y < 3 ? 0.6 : 0) + (2.3 + 1.8 * s) * (1 - (Math.max(0, y) / leader) * 0.5);
 
   const trunk = new Vol(ctx, [-16, -3, -16], [16, H, 16]);
   const bark = c("birch.bark");
@@ -218,16 +223,16 @@ export function birch(ctx: BuildContext, seed: number, s: number): BuildResult {
       const by = y - 7 * s;
       const end: V3 = [cx(by) + Math.cos(a) * d, y, cz(by) + Math.sin(a) * d];
       trunk.line([cx(by), by, cz(by)], end, (t) => (0.9 + 0.4 * s) * (1 - t * 0.4), twig);
-      const lr = s > 0.8 ? 7 + r() * 1.5 : (8 + r() * 1.5) * s + 1.5;
-      lobes.push([end, [lr, lr * 0.72, lr]]);
-      // Weeping strand on the outer side of most clumps.
-      if (ctx.hash3(lobes.length, 0, 0, seed + 4) < 0.55) {
+      const lr = (10 + r() * 2) * s + 1.5;
+      lobes.push([end, [lr, lr * 0.87, lr]]);
+      // Weeping strand on the outer side of occasional clumps.
+      if (ctx.hash3(lobes.length, 0, 0, seed + 4) < 0.28) {
         const sa = a + (ctx.hash3(lobes.length, 1, 0, seed + 4) - 0.5) * 1.2;
         strands.push([end[0] + Math.cos(sa) * lr * 0.6, end[2] + Math.sin(sa) * lr * 0.6, y - lr * 1.5, y]);
       }
     }
   }
-  lobes.push([[cx(leader), H * 0.89, cz(leader)], [7.5 * s + 1.5, 8 * s + 1, 7.5 * s + 1.5]]);
+  lobes.push([[cx(leader), H * 0.89, cz(leader)], [9 * s + 1.5, 9 * s + 1, 9 * s + 1.5]]);
   const field = lobeField(ctx, lobes, seed, 0.2);
   const inside = (x: number, y: number, z: number) => {
     let d = field(x, y, z);

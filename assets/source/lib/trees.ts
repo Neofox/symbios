@@ -3,66 +3,70 @@ import type { BuildContext, BuildResult } from "../../../apps/web/src/scene/voxe
 import { clumps, hideInside } from "./biomes.ts";
 import { Vol, type V3 } from "./kit.ts";
 
-/** A narrow spruce with a continuous crown and a stepped leader, on a coarse forest grid. */
-export function pine(ctx: BuildContext, seed: number, scale: number): BuildResult {
-  const block = Math.round(8 * scale);
-  const wood = new Vol(ctx, [-block, -3, -block], [block - 1, block * 9, block - 1]);
-  const bark = ctx.c("bark.mid");
-  wood.box(-block, -3, -block, block - 1, block * 6, block - 1, bark);
-  wood.box(-block + 1, block * 6, -block + 1, block - 2, block * 9, block - 2, bark);
-  const crown = new Vol(ctx, [-5 * block, 5 * block, -5 * block], [5 * block - 1, 20 * block - 1, 5 * block - 1]);
-  const bend = ctx.hash3(0, 0, 0, seed) < 0.5 ? -1 : 1;
-  // Distances are in landscape blocks. The bevel clips just the corners of each tier.
-  const inside = (x: number, y: number, z: number) => {
-    const row = Math.floor(y / block);
-    // A tall, slightly leaning crown with a heavy lower bough on one side.
-    const radius = row < 7 ? 3.1 : row < 12 ? 4.15 : row < 16 ? 3.6 : row < 19 ? 2.6 : 1.6;
-    const offset = row < 10 ? -0.5 : row < 16 ? 0 : 0.5;
-    const dx = Math.abs(x / block - bend * offset);
-    const dz = Math.abs(z / block) * 1.09;
-    return Math.max(dx, dz, (dx + dz) / 1.65) / radius;
-  };
-  clumps(ctx, crown, block, inside, {
-    top: ["pine.mid", "pine.light"], mid: ["pine.mid"], under: ["pine.dark"],
-  }, seed, 0.22, 0);
-  return { parts: [wood.part("trunk"), crown.part("needles", { sway: { fromY: 0, ramp: 15 * block } })] };
+/** One landscape-block course, with just the corner blocks cut off. */
+function crownCourse(v: Vol, block: number, cx: number, cz: number, radiusX: number, radiusZ: number,
+  bottom: number, top: number, color: number): void {
+  for (let z = -radiusZ; z <= radiusZ; z++) {
+    const trim = Math.abs(z) === radiusZ ? 1 : 0;
+    const left = (cx - radiusX + trim) * block;
+    const right = (cx + radiusX + 1 - trim) * block - 1;
+    v.box(left, bottom * block, (cz + z) * block, right, (top + 1) * block - 1, (cz + z + 1) * block - 1, color);
+  }
 }
 
-/** Tall, blunt oak. The trunk and crown use half-metre blocks on the mature tree. */
+/** Three whorls separated by visible stretches of trunk. Each has a dark skirt and a smaller top. */
+export function pine(ctx: BuildContext, seed: number, scale: number): BuildResult {
+  const b = Math.round(8 * scale);
+  const lean = ctx.hash3(0, 0, 0, seed) < 0.5 ? -1 : 1;
+  const wood = new Vol(ctx, [-b, -3, -b], [b - 1, 19 * b, b - 1]);
+  wood.box(-b, -3, -b, b - 1, b, b - 1, ctx.c("bark.dark"));
+  const stem = Math.round(b * .7);
+  wood.box(-stem, b, -stem, stem - 1, 18 * b, stem - 1, ctx.c("bark.mid"));
+  const crown = new Vol(ctx, [-5*b, 4*b, -5*b], [6*b-1, 20*b-1, 6*b-1]);
+  const shade = ctx.c("pine.dark"), needle = ctx.c("pine.mid"), tip = ctx.c("pine.light");
+  crownCourse(crown, b, 0, -1, 3, 3, 4, 4, shade);
+  crownCourse(crown, b, 0, 0, 4, 3, 5, 7, needle);
+  crownCourse(crown, b, 0, 0, 3, 2, 8, 9, tip);
+  crownCourse(crown, b, lean, 0, 2, 2, 11, 11, shade);
+  crownCourse(crown, b, lean, 0, 3, 2, 12, 13, needle);
+  crownCourse(crown, b, lean, 0, 2, 1, 14, 15, tip);
+  crownCourse(crown, b, 0, 0, 2, 1, 17, 18, needle);
+  crown.box(-b, 19*b, -b, b-1, 20*b-1, b-1, tip);
+  hideInside(wood, crown);
+  return { parts: [wood.part("trunk"), crown.part("needles", { sway: { fromY: 0, ramp: 16*b } })] };
+}
+
+/** A stocky oak with a squared root collar and three overlapping shoulders cut on the forest grid. */
 export function broadleaf(ctx: BuildContext, seed: number, scale: number): BuildResult {
-  const block = Math.round(8 * scale);
-  const halfTrunk = Math.min(8, block);
-  const wood = new Vol(ctx, [-3 * block, -3, -3 * block], [3 * block - 1, 10 * block, 3 * block - 1]);
-  const bark = ctx.c("bark.mid");
-  const dark = ctx.c("bark.dark");
-  wood.box(-halfTrunk, -3, -halfTrunk, halfTrunk - 1, 8 * block, halfTrunk - 1, bark);
-  wood.box(-halfTrunk, -3, -halfTrunk, -halfTrunk + 2, 6 * block, 0, dark);
+  const b = Math.round(8 * scale);
   const lean = ctx.hash3(0, 1, 0, seed) < 0.5 ? -1 : 1;
-  wood.box(block * lean, 6 * block, -block, 2 * block * lean, 9 * block - 1, block - 1, bark);
-  const canopy = new Vol(ctx, [-6 * block, 6 * block, -6 * block], [6 * block - 1, 16 * block - 1, 6 * block - 1]);
-  // One tall central crown and two lower shoulders. A bevel along each edge
-  // lets the light describe a solid mass all the way out to the island camera.
-  const lobes: [V3, V3][] = [
-    [[0, 11.5, 0], [3.9, 4.6, 3.7]],
-    [[-2.5, 10.1, 0.9], [2.6, 3.4, 3.2]],
-    [[2.6, 9.5, -1.3], [2.4, 3.5, 2.8]],
-  ];
-  const inside = (x: number, y: number, z: number) => {
-    let distance = Infinity;
-    for (const [[cx, cy, cz], [rx, ry, rz]] of lobes) {
-      const dx = Math.abs(x * lean / block - cx) / rx;
-      const dy = Math.abs(y / block - cy) / ry;
-      const dz = Math.abs(z / block - cz) / rz;
-      const bevel = Math.max(dx + dy, dy + dz, dz + dx) / 1.65;
-      distance = Math.min(distance, Math.max(dx, dy, dz, bevel));
-    }
-    return distance;
-  };
-  clumps(ctx, canopy, block, inside, {
-    top: ["oak.mid", "oak.light"], mid: ["oak.mid"], under: ["oak.dark"],
-  }, seed, 0.2, 0);
-  hideInside(wood, canopy);
-  return { parts: [wood.part("trunk"), canopy.part("canopy", { sway: { fromY: 0, ramp: 10 * block } })] };
+  const wood = new Vol(ctx, [-3*b, -3, -3*b], [3*b-1, 11*b, 3*b-1]);
+  const foot = Math.min(scale > 1 ? 16 : 8, Math.round(b * 1.5)), bark = ctx.c("bark.mid"), shadow = ctx.c("bark.dark");
+  const trunk = Math.round(foot * .73);
+  wood.box(-foot, -3, -trunk, foot - 1, b - 1, trunk - 1, bark);
+  wood.box(-trunk, -2, -foot, trunk - 1, b - 1, foot - 1, bark);
+  wood.box(-trunk, b, -trunk, trunk - 1, 8 * b, trunk - 1, bark);
+  wood.box(-trunk, b, -trunk, -trunk + 2, 4 * b, -2, shadow);
+  wood.box(-2 * b, 5 * b, -b, b, 8 * b, b - 1, bark);
+  wood.box(-b, 7 * b, -b, 2 * b, 9 * b, b - 1, bark);
+
+  const crown = new Vol(ctx, [-6 * b, 5 * b, -6 * b], [7 * b - 1, 16 * b - 1, 7 * b - 1]);
+  const green = ctx.c("oak.mid"), under = ctx.c("oak.dark"), light = ctx.c("oak.light");
+  crownCourse(crown, b, 0, 0, 3, 3, 6, 6, under);
+  crownCourse(crown, b, 0, 0, 4, 4, 7, 8, under);
+  crownCourse(crown, b, 0, 0, 5, 4, 9, 12, green);
+  crownCourse(crown, b, 0, 0, 4, 4, 13, 13, green);
+  crownCourse(crown, b, 0, 0, 4, 3, 14, 14, light);
+  crownCourse(crown, b, 0, 0, 3, 3, 15, 15, light);
+  // A lower bough and a folded shoulder break the outline at opposite corners.
+  crownCourse(crown, b, -2 * lean, 2, 2, 2, 6, 7, under);
+  crownCourse(crown, b, 3 * lean, -2, 2, 2, 10, 13, green);
+  // Step the shade boundary by one block in a few wide patches along the lip.
+  crown.box(-3 * b, 8 * b, 4 * b, -b - 1, 9 * b - 1, 5 * b - 1, green);
+  crown.box(b, 8 * b, 4 * b, 3 * b - 1, 9 * b - 1, 5 * b - 1, green);
+  crown.box(4 * b, 8 * b, -2 * b, 5 * b - 1, 9 * b - 1, b - 1, green);
+  hideInside(wood, crown);
+  return { parts: [wood.part("trunk"), crown.part("canopy", { sway: { fromY: 0, ramp: 11*b } })] };
 }
 
 /** A wild shrub without fruit. */
@@ -80,28 +84,18 @@ export function shrub(ctx: BuildContext, seed: number, s: number): BuildResult {
   return { parts: [v.part("shrub", { sway: { fromY: 2, ramp: 14 } })] };
 }
 
-/** A mossy boulder cluster. */
+/** A split fieldstone. The shelf and the missing corner reveal its bedding planes. */
 export function boulder(ctx: BuildContext, seed: number, s: number): BuildResult {
-  const c = ctx.c;
   const v = new Vol(ctx, [-16, -2, -16], [16, 18, 16]);
-  const r = ctx.rng(seed);
-  // Three fractured blocks. Each has a broad face, a cut corner and a moss cap.
-  const stone = (cx: number, cy: number, cz: number, rx: number, ry: number, rz: number) => {
-    for (let y = -2; y <= Math.ceil(cy + ry); y++) {
-      for (let z = Math.floor(cz - rz); z < cz + rz; z++) {
-        for (let x = Math.floor(cx - rx); x < cx + rx; x++) {
-          const dx = (x + 0.5 - cx) / rx;
-          const dy = (y + 0.5 - cy) / ry;
-          const dz = (z + 0.5 - cz) / rz;
-          if (Math.max(Math.abs(dx), Math.abs(dy), Math.abs(dz)) > 1 || dx + dz > 1.35 || dy - dx > 1.44 || dy + dz > 1.55) continue;
-          const moss = dy > 0.62 && dx - dz < -0.2;
-          v.set(x, y, z, c(moss ? "stone.moss" : dy < -0.35 ? "stone.dark" : dy > 0.65 ? "stone.light" : "stone.mid"));
-        }
-      }
-    }
-  };
-  stone(0, 4 * s, 0, 9 * s, 7 * s, 8 * s);
-  stone((r() - 0.5) * 10 * s, 2 * s, 8 * s, 5 * s, 4 * s, 4 * s);
-  stone(9 * s, s, (r() - 0.5) * 9 * s, 4 * s, 3 * s, 4 * s);
+  const side = ctx.hash3(0, 0, 0, seed) < .5 ? -1 : 1;
+  const slab = (x0: number, y0: number, z0: number, x1: number, y1: number, z1: number, role: string) =>
+    v.box(Math.round(side*x0*s), Math.round(y0*s), Math.round(z0*s),
+      Math.round(side*x1*s), Math.round(y1*s), Math.round(z1*s), ctx.c(role));
+  slab(-10, -2, -8, 9, 1, 8, "fieldstone.shadow");
+  slab(-10, 2, -8, 7, 10, 7, "fieldstone.face");
+  slab(-8, 10, -8, 7, 12, 5, "fieldstone.face");
+  slab(-8, 12, -7, 5, 13, 4, "fieldstone.edge");
+  slab(8, 2, -7, 10, 8, 4, "fieldstone.edge");
+  slab(6, 0, 6, 11, 5, 9, "fieldstone.shadow");
   return { parts: [v.part("rock")] };
 }

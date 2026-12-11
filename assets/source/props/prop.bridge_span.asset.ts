@@ -43,7 +43,7 @@ function build(ctx: BuildContext): BuildResult {
 
 export default {
   assetId: "prop.bridge_span",
-  version: 1,
+  version: 2,
   category: "prop",
   footprint: { width: 2, depth: 2 },
   blocksNavigation: false,

@@ -2,7 +2,7 @@
 import { computed, onMounted, onBeforeUnmount, ref, watch } from 'vue'
 import { withBase } from 'vitepress'
 import catalog from '../../../assets/runtime/manifest.json'
-import creaturePhoto from '../../../assets/captures/block-world-3/after/day-creature-closeup.jpg'
+import creaturePhoto from '../../../assets/captures/model-gallery/sprout.jpg'
 
 const assets = catalog.assets.filter(a => a.runtime)
 const categories = [...new Set(assets.map(a => a.category))]
@@ -63,7 +63,7 @@ onBeforeUnmount(() => { disposed = true; stage?.dispose() })
   </label>
   <div class="viewport" role="img" :aria-label="'3D preview of ' + selected">
     <div ref="host" class="canvas-host"></div>
-    <img v-if="failed && model.category === 'creature'" :src="creaturePhoto" alt="The original sprout creature on Genesis Island" />
+    <img v-if="failed && model.category === 'creature'" :src="creaturePhoto" alt="Sprout in its leaf hood, linen coat and field boots" />
   </div>
   <p v-if="status" role="status">{{ status }}</p>
   <div class="controls">
@@ -79,8 +79,8 @@ onBeforeUnmount(() => { disposed = true; stage?.dispose() })
 </div>
 </template>
 <style scoped>
-.viewport {position:relative;margin:12px 0; background:#e2e8d9;height:clamp(260px,40vw,415px);overflow:hidden}
+.viewport {position:relative;margin:12px 0; background:#e8e4d9;height:clamp(260px,40vw,415px);overflow:hidden}
 .canvas-host,.viewport img {width:100%;height:100%;position:absolute;inset:0}
-.viewport img {object-fit:cover}.canvas-host :deep(canvas) {display:block;width:100%;height:100%;touch-action:none}
+.viewport img {object-fit:contain}.canvas-host :deep(canvas) {display:block;width:100%;height:100%;touch-action:none}
 label>select {display:block;margin-top:3px}
 </style>

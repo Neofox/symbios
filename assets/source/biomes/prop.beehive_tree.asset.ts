@@ -3,7 +3,7 @@ import { beehiveTree } from "../lib/biomes.ts";
 
 export default {
   assetId: "prop.beehive_tree",
-  version: 1,
+  version: 2,
   category: "prop",
   footprint: { width: 4, depth: 4 },
   blocksNavigation: true,

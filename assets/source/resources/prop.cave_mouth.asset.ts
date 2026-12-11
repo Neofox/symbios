@@ -159,7 +159,7 @@ function build(ctx: BuildContext): BuildResult {
 
 export default {
   assetId: "prop.cave_mouth",
-  version: 1,
+  version: 2,
   category: "prop",
   footprint: { width: 10, depth: 4 },
   blocksNavigation: true,

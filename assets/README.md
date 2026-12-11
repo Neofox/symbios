@@ -12,7 +12,7 @@ pnpm --dir apps/web run preview-asset prop.a [prop.b] [--lod all] [--time 0.95] 
 
 `preview-asset` compiles the sources in a headless page (`apps/web/src/scene/dev/preview.html`), next to the creature for scale, with the footprint outlined, from the front and the back, and writes PNGs and stats to `apps/web/.captures/preview/` (not committed). It is the loop for authoring an asset; the build is for shipping it.
 
-The pipeline builds catalog **1.0.0**. Builds and drift checks validate the island world manifest and compare its `assetManifestVersion` with the version compiled from the asset sources. A catalog version change requires a full build before partial asset updates can resume.
+The [generated manifest](runtime/manifest.json) records the current catalog version. Builds and drift checks validate the island world manifest and compare its `assetManifestVersion` with the version compiled from the asset sources. A catalog version change requires a full build before partial asset updates can resume.
 
 ## Grid and conventions ([ADR 0012](../docs/adr/0012-block-world.md#grid))
 
@@ -29,7 +29,7 @@ The pipeline builds catalog **1.0.0**. Builds and drift checks validate the isla
 
 ## Palette
 
-`source/palette.json` (`palette.island_warm`) holds 180 named sRGB colours in groups (grass, dirt, stone, sand, oak, pine, roof, plank, fur, mantle…). Each entry may carry:
+`source/palette.json` (`palette.island_warm`) holds named sRGB colours in groups (grass, dirt, stone, sand, oak, pine, roof, plank, fur, mantle…). Each entry may carry:
 
 - `sway` (0–1): wind weight, multiplied by the part's height ramp. Foliage, flowers and reeds sway; bark and stone don't.
 - `emissive` (0 or 1): self-lit at night (windows, lanterns, embers). By day these read as a dim warm interior.
@@ -71,8 +71,8 @@ Determinism: colour variation comes from hashed coordinates (`ctx.hash3`, `ctx.n
 
 | Asset | Notes |
 | - | - |
-| `creature.prototype` | Moss-hooded sprout with mitten paws and a rust neckerchief. The head occupies 11 of the figure’s 26 voxels, with the seedling adding another four. Rigid rig: body, head, eye_l/eye_r (blink), sprout (droop), arm_l/arm_r, leg_l/leg_r, tail. Clips: idle, walk, run, gather, eat, drink, rest, sleep, plant, water, craft, work, inspect. Animated muzzle and sole markers locate the water and ground contacts. Attachments: `hand_r`, `head` |
-| `structure.cabin.small` | 4 × 5 timber-frame cottage with recessed plaster panels, wooden shutters, a bracketed porch, a square stone flue and three broad ochre roof courses per slope. The door opening is 35 voxels high. Cutaway groups `walls_upper` and `roof`. Hearth and porch light hints. Bed, table, shelf, crate, barrel inside. Attachments: `door`, `bed`, `hearth` |
+| `creature.prototype` | Moss-hooded sprout with mitten paws and a rust neckerchief. The 33-row figure has a 14-row head, a folded leaf hood, a linen coat and field boots. Rigid rig: body, head, eye_l/eye_r (blink), sprout (droop), arm_l/arm_r, leg_l/leg_r, tail. Clips: idle, walk, run, gather, eat, drink, rest, sleep, plant, water, craft, work, inspect. Animated muzzle and sole markers locate the water and ground contacts. Attachments: `hand_r`, `head` |
+| `structure.cabin.small` | 4 × 5 timber-frame cottage with recessed plaster panels, wooden shutters, a bracketed porch, a square stone flue and stepped terracotta roof courses. The door opening is 35 voxels high. Cutaway groups `walls_upper` and `roof`. Hearth and porch light hints. Bed, table, shelf, crate, barrel inside. Attachments: `door`, `bed`, `hearth` |
 | `flora.oak_tree.large` | Old oak. Twig piles as `fill` variants (material.twig) |
 | `flora.berry_bush` | Berry clusters as `fill` variants (food.berry) |
 | `flora.carrot` | Growth variants: seed, sprout, young, mature (also fruiting), withered |
@@ -87,7 +87,7 @@ Determinism: colour variation comes from hashed coordinates (`ctx.hash3`, `ctx.n
 | `flora.birch`, `.birch.small`, `flora.maple`, `flora.apple_tree`, `flora.giant_mushroom`, `prop.beehive_tree` | Biomes: the autumn birch wood, the orchard, the mushroom glade, the wildflower meadow's hive tree |
 | `item.*` | Held items: `item.food.berry`, `item.material.twig` (shown in `hand_r` from `creature.heldItem`) |
 
-Totals: 56 assets, 141,558 triangles at full detail and 10.7 MB of GLB including LODs. The shipwreck has the most triangles (19,244).
+Totals: 56 assets, 140,136 triangles at full detail and 10.8 MB of GLB including LODs. The shipwreck has the most triangles (19,244).
 
 ## Terrain
 
@@ -102,6 +102,8 @@ Rules the build enforces (it throws, so a bad edit cannot ship):
 - **Everything is reachable:** a flood fill from home (equal height, or one step over a ramp, or along a bridge deck) reaches every site except the lake islet, on purpose (a reachability test that retired with the heightfield mesher). Trails carve stairs so each cell differs from the last by at most one step.
 
 ## Captures
+
+The [gallery comparison](captures/model-gallery/comparison.jpg) shows eight earlier and revised models in matched lighting.
 
 The [voxel-study audit](voxel-study-audit.md) tracks the art brief against the island.
 

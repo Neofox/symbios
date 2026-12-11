@@ -103,7 +103,7 @@ function build(ctx: BuildContext): BuildResult {
 
 export default {
   assetId: "prop.quarry_blocks",
-  version: 1,
+  version: 2,
   category: "prop",
   footprint: { width: 4, depth: 4 },
   blocksNavigation: true,

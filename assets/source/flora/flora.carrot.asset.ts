@@ -8,27 +8,22 @@ function build(ctx: BuildContext): BuildResult {
   const c = ctx.c;
   // Soil mound shared by every stage.
   const mound = new Vol(ctx, [-4, 0, -4], [3, 1, 3]);
-  mound.ell(0, 0, 0, 4.2, 1.6, 4.2, (x, y, z) => c(ctx.hash3(x, y, z, 61) < 0.5 ? "soil.tilled_dark" : "soil.wet"));
+  mound.box(-4, 0, -3, 3, 0, 3, c("soil.tilled_dark"));
+  mound.box(-3, 1, -3, 2, 1, 2, c("soil.tilled"));
 
   const stage = (fill: (v: Vol) => void) => {
     const v = new Vol(ctx, [-8, 0, -8], [8, 20, 8]);
     fill(v);
     return v;
   };
-  /** A feathery frond: a stalk with alternating leaflets, leaning outward. */
-  const frond = (v: Vol, a: number, len: number, lean: number, light: boolean) => {
-    const dx = Math.cos(a);
-    const dz = Math.sin(a);
-    for (let i = 0; i < len; i++) {
-      const out = (i * i * lean) / len;
-      const x = Math.round(dx * out);
-      const z = Math.round(dz * out);
-      v.set(x, 2 + i, z, c(light && i > len / 2 ? "carrot.leaf_light" : "carrot.leaf"));
-      if (i > 1 && i % 2 === 0) {
-        const s = i % 4 === 0 ? 1 : -1;
-        v.set(x + Math.round(-dz * s), 2 + i, z + Math.round(dx * s), c("carrot.leaf_light"));
-      }
-    }
+  // Stepped flat blades with an exposed stem between the crown and leaf tips.
+  const leaves = (v: Vol, y: number, reach: number) => {
+    v.box(-1, y, -1, 1, y + 3, 1, c("carrot.leaf"));
+    v.box(1, y + 2, -1, reach, y + 3, 1, c("carrot.leaf"));
+    v.box(reach - 1, y + 4, -1, reach + 1, y + 5, 1, c("carrot.leaf_light"));
+    v.box(-reach, y + 3, 0, -1, y + 4, 2, c("carrot.leaf"));
+    v.box(-reach - 1, y + 5, 0, -reach + 1, y + 6, 1, c("carrot.leaf_light"));
+    v.box(0, y + 2, -reach, 1, y + 5, -1, c("carrot.leaf"));
   };
   const seed = stage((v) => {
     v.set(0, 2, 0, c("straw.dark"));
@@ -42,13 +37,14 @@ function build(ctx: BuildContext): BuildResult {
   });
   const young = stage((v) => {
     v.box(-1, 1, -1, 0, 2, 0, c("carrot.orange"));
-    for (let i = 0; i < 4; i++) frond(v, (i / 4) * Math.PI * 2 + 0.4, 6, 0.4, i % 2 === 0);
+    leaves(v, 3, 2);
   });
   const mature = stage((v) => {
-    v.box(-2, 1, -2, 1, 3, 1, c("carrot.orange"));
-    v.box(-2, 2, -2, 1, 2, 1, c("carrot.dark"));
-    v.box(-1, 4, -1, 0, 4, 0, c("carrot.orange"));
-    for (let i = 0; i < 6; i++) frond(v, (i / 6) * Math.PI * 2 + 0.2, 9 + (i % 3), 0.6, i % 2 === 0);
+    v.box(-3, 1, -3, 3, 3, 3, c("carrot.dark"));
+    v.box(-4, 3, -3, 3, 5, 3, c("carrot.orange"));
+    v.box(-3, 3, -4, 2, 5, 4, c("carrot.orange"));
+    v.box(-3, 6, -2, 2, 6, 2, c("carrot.dark"));
+    leaves(v, 7, 4);
   });
   const withered = stage((v) => {
     v.box(-1, 1, -1, 0, 2, 0, c("carrot.dark"));
@@ -72,7 +68,7 @@ function build(ctx: BuildContext): BuildResult {
 
 export default {
   assetId: "flora.carrot",
-  version: 1,
+  version: 2,
   category: "flora",
   footprint: { width: 2, depth: 2 },
   blocksNavigation: false,

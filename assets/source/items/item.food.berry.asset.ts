@@ -4,7 +4,7 @@ import { Vol } from "../lib/kit.ts";
 
 export default {
   assetId: "item.food.berry",
-  version: 1,
+  version: 2,
   category: "item",
   footprint: { width: 2, depth: 2 },
   blocksNavigation: false,

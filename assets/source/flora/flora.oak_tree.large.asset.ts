@@ -31,7 +31,7 @@ function build(ctx: BuildContext): BuildResult {
 
 export default {
   assetId: "flora.oak_tree.large",
-  version: 2,
+  version: 3,
   category: "flora",
   footprint: { width: 4, depth: 4 },
   blocksNavigation: true,

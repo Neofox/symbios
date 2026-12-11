@@ -62,7 +62,7 @@ function build(ctx: BuildContext): BuildResult {
 
 export default {
   assetId: "flora.berry_bush",
-  version: 1,
+  version: 2,
   category: "flora",
   footprint: { width: 2, depth: 2 },
   blocksNavigation: true,

@@ -172,7 +172,7 @@ function build(ctx: BuildContext): BuildResult {
 
 export default {
   assetId: "prop.sea_stack",
-  version: 1,
+  version: 2,
   category: "prop",
   footprint: { width: 6, depth: 6 },
   blocksNavigation: true,

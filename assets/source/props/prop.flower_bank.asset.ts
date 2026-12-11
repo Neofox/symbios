@@ -4,7 +4,7 @@ import { Vol } from "../lib/kit.ts";
 
 export default {
   assetId: "prop.flower_bank",
-  version: 1,
+  version: 2,
   category: "prop",
   footprint: { width: 6, depth: 4 },
   blocksNavigation: false,

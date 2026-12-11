@@ -3,7 +3,7 @@ import { shrub } from "../lib/trees.ts";
 
 export default {
   assetId: "flora.shrub",
-  version: 1,
+  version: 2,
   category: "flora",
   footprint: { width: 2, depth: 2 },
   blocksNavigation: false,

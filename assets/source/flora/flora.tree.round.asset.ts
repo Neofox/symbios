@@ -3,7 +3,7 @@ import { broadleaf } from "../lib/trees.ts";
 
 export default {
   assetId: "flora.tree.round",
-  version: 2,
+  version: 3,
   category: "flora",
   footprint: { width: 2, depth: 2 },
   blocksNavigation: true,

@@ -48,7 +48,7 @@ function build(ctx: BuildContext): BuildResult {
 
 export default {
   assetId: "prop.fence.garden",
-  version: 1,
+  version: 2,
   category: "prop",
   footprint: { width: 8, depth: 6 },
   blocksNavigation: false,

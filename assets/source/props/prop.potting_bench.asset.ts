@@ -1,29 +1,34 @@
-// A potting bench with trestle feet, a deep seed tray and a folded indigo cloth.
+// Low planting bench with a thick inset worktop and a seed drawer under the lip.
 import type { AssetSource } from "../../../apps/web/src/scene/voxel/asset.ts";
 import { Vol } from "../lib/kit.ts";
 
 export default {
   assetId: "prop.potting_bench",
-  version: 2,
+  version: 3,
   category: "prop",
   footprint: { width: 4, depth: 2 },
   blocksNavigation: false,
   provenance: { author: "symbios-3d-lead", tool: "symbios-voxel-pipeline" },
   build(ctx) {
     const c = ctx.c;
-    const v = new Vol(ctx, [-13, 0, -6], [12, 14, 5]);
+    const v = new Vol(ctx, [-11, 0, -8], [10, 13, 7]);
+    // Heavy side cheeks carry the top. The open knee space is visible from the front.
     for (const x of [-10, 6]) {
-      v.box(x, 0, -5, x + 3, 1, 4, c("beam.dark"));
-      v.box(x, 2, -3, x + 3, 8, 2, c("beam.mid"));
+      v.box(x, 0, -7, x + 3, 1, 6, c("beam.dark"));
+      v.box(x, 2, -6, x + 3, 8, 5, c("plank.dark"));
+      v.box(x, 2, 5, x + 3, 3, 6, c("plank.mid"));
     }
-    v.box(-10, 3, -1, 9, 4, 0, c("beam.dark"));
-    v.box(-13, 8, -6, 12, 9, 5, c("plank.dark"));
-    v.box(-13, 10, -6, 12, 10, 5, c("plank.light"));
-    v.box(-10, 11, -4, 1, 13, 3, c("beam.dark"));
-    v.box(-9, 13, -3, 0, 13, 2, c("soil.tilled"));
-    v.box(-7, 14, -1, -6, 14, 0, c("sprout.mid"));
-    v.box(5, 11, -2, 9, 11, 5, c("cloth.blue"));
-    v.box(5, 9, 5, 9, 10, 5, c("cloth.blue"));
+    v.box(-7, 2, -6, 6, 3, 3, c("plank.dark"));
+    v.box(-7, 4, -6, 6, 6, -4, c("beam.dark"));
+    v.box(-11, 7, -8, 10, 10, 7, c("plank.dark"));
+    v.box(-10, 10, -7, 9, 10, 6, c("plank.mid"));
+    v.box(-8, 10, -6, 7, 10, 5, c("plank.light"));
+    v.box(-8, 6, 7, -1, 8, 7, c("plank.mid"));
+    v.box(-5, 7, 7, -4, 7, 7, c("brass.worn"));
+    // A little terracotta seed pot gives the bench its purpose at island scale.
+    v.box(4, 11, -5, 7, 12, -2, c("clay.dark"));
+    v.box(3, 13, -6, 8, 13, -1, c("clay.light"));
+    v.box(4, 13, -5, 7, 13, -2, c("soil.tilled"));
     return {
       parts: [v.part("bench")],
       attachments: [
