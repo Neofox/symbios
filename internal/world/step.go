@@ -26,8 +26,9 @@ type StepOutput struct {
 func (o *StepOutput) Emit(e EventDraft) { o.Events = append(o.Events, e) }
 
 // System is one ordered piece of simulation logic (navigation, metabolism,
-// ecology...). Systems run in registration order every tick and must be
-// deterministic functions of State.
+// ecology...). Systems run in registration order and must be deterministic
+// functions of State. State.Step runs each on every tick; the Kernel runs
+// only Scheduled systems, each on its due ticks.
 type System interface {
 	Name() string
 	Step(s *State, out *StepOutput)

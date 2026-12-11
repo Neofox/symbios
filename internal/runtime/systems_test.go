@@ -100,3 +100,40 @@ func TestRuntimeRegistersActionsOnce(t *testing.T) {
 		t.Fatalf("a probe registered twice: %v", err)
 	}
 }
+
+// draftingProbe drafts a blocks_changed its Spec does not declare.
+type draftingProbe struct{}
+
+func (draftingProbe) Name() string             { return "drafting probe" }
+func (draftingProbe) Cadence(*world.State) int { return 1 }
+func (draftingProbe) Dirty(*world.State) []int { return nil }
+func (draftingProbe) Spec() world.SystemSpec   { return world.SystemSpec{Version: 1} }
+func (draftingProbe) Step(_ *world.State, out *world.StepOutput) {
+	out.Emit(world.EventDraft{SubjectIDs: []contracts.EntityID{}, Payload: contracts.WorldEventPayload{BlocksChangedEvent: &contracts.BlocksChangedEvent{}}})
+}
+
+// TestUndeclaredEmitFailsTheRuntimeTick: the kernel's step error fails the
+// tick, naming it, and commits nothing (D6; D3 lands with Task 4).
+func TestUndeclaredEmitFailsTheRuntimeTick(t *testing.T) {
+	data, err := runtime.LoadWorld("../../worlds/island", "../../assets/runtime")
+	if err != nil {
+		t.Fatal(err)
+	}
+	log := runtime.NewMemoryEventLog()
+	r, err := runtime.New(runtime.Config{}, data, []world.System{draftingProbe{}}, log)
+	if err != nil {
+		t.Fatal(err)
+	}
+	err = r.Tick(t.Context())
+	if err == nil {
+		t.Fatal("an undeclared blocks_changed committed")
+	}
+	for _, w := range []string{"tick 1", `"drafting probe"`, `"blocks_changed"`} {
+		if !strings.Contains(err.Error(), w) {
+			t.Errorf("error %q does not name %s", err, w)
+		}
+	}
+	if c := log.Cursor(r.WorldID()); c != 0 {
+		t.Fatalf("cursor %d after a failed tick", c)
+	}
+}
