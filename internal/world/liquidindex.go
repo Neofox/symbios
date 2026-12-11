@@ -173,6 +173,9 @@ func floodLiquids(v *blocks.Volume, specs []liquidSpec) (*liquidIndex, []int32, 
 			queue = append(queue, x.index(c))
 		}
 		queue, touched = queue[:0], touched[:0]
+		if len(w.Pending) == maxPendingSeeds && !anchorPartHasSeed(v, w, mine) {
+			return nil, nil, fmt.Errorf("world: body %s: none of its %d pending seeds lies in its anchor's part, and the anchor cannot be a %dth seed", w.ID, maxPendingSeeds, maxPendingSeeds+1)
+		}
 		seeds := append([]contracts.BlockPos{w.Anchor}, w.Pending...)
 		for _, p := range seeds {
 			c := cellOf(p)
@@ -222,6 +225,37 @@ func floodLiquids(v *blocks.Volume, specs []liquidSpec) (*liquidIndex, []int32, 
 	// and a clone of it never writes into its source.
 	x.owner = nil
 	return x, frontier, nil
+}
+
+// anchorPartHasSeed floods body w's anchor's part alone, inside the material
+// mine and across faces, and reports whether it reaches a pending seed. Only a
+// body at the seed bound needs it: a cut leaves room for the anchor as a seed
+// below the bound, and a body at it with no seed in the anchor's part would
+// orphan that part (plan 5 carry).
+func anchorPartHasSeed(v *blocks.Volume, w contracts.WaterBody, mine uint16) bool {
+	sx, sy, _ := v.Size()
+	key := func(c Cell) int { return c.X + sx*(c.Y+sy*c.Z) }
+	seeds := make(map[int]bool, len(w.Pending))
+	for _, p := range w.Pending {
+		seeds[key(cellOf(p))] = true
+	}
+	a := cellOf(w.Anchor)
+	seen := map[int]bool{key(a): true}
+	queue := []Cell{a}
+	for head := 0; head < len(queue); head++ {
+		c := queue[head]
+		if seeds[key(c)] {
+			return true
+		}
+		for _, d := range faces {
+			n := Cell{c.X + d.X, c.Y + d.Y, c.Z + d.Z}
+			if v.Inside(n.X, n.Y, n.Z) && v.At(n.X, n.Y, n.Z) == mine && !seen[key(n)] {
+				seen[key(n)] = true
+				queue = append(queue, n)
+			}
+		}
+	}
+	return false
 }
 
 // buildColumns derives every chunk column's top cells and counts from the
