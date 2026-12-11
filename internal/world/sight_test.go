@@ -139,3 +139,28 @@ func TestW3OcclusionChunkSeam(t *testing.T) {
 		t.Fatalf("missing floor on chunk seam: %v", o.Blocks.Nearest)
 	}
 }
+
+func TestW3OcclusionHidesMoistureOnVisibleSide(t *testing.T) {
+	bed := Cell{19, 4, 8}
+	s := soilEditState(t, 500, map[Cell]contracts.BlockMaterialSlug{bed: "loam"}, false)
+	check := func(covered bool) {
+		t.Helper()
+		if f, ok := s.FieldAt(bed); !ok || !f.HasSoil || f.WaterML*2 != f.CapacityML {
+			t.Fatalf("expected a damp bed, got %+v", f)
+		}
+		for _, b := range mustObserve(t, s, "ent_000001").Blocks.Nearby {
+			if b.B == posOf(bed) {
+				if covered && b.GroundCondition != nil || !covered && (b.GroundCondition == nil || *b.GroundCondition != contracts.GroundConditionDamp) {
+					t.Fatalf("visible side with covered=%t: %+v", covered, b)
+				}
+				return
+			}
+		}
+		t.Fatal("side face should remain in sight")
+	}
+	check(false)
+	// This overhang screens the top face from the eye without touching
+	// the bed or obscuring the lower ray to the west face.
+	stampTerrain(t, s, cellWrite{C: Cell{18, 5, 8}, M: bt.Plank})
+	check(true)
+}

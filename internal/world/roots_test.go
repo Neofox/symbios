@@ -386,14 +386,9 @@ func TestW3RootOrderAndDay(t *testing.T) {
 
 func TestW3RootInstalled(t *testing.T) {
 	// Test the actual entity pivots against the installed solid layers.
-	// Enable only the two soils the three flora are standing on.
 	b := *islandBundle(t)
-	b.manifest.Soil = &contracts.SoilRules{Profiles: []contracts.SoilProfile{
-		{Material: "grass", CapacityMm: 100, InitialFillPermille: 500, Nutrients: 50},
-		{Material: "tilled_soil", CapacityMm: 100, InitialFillPermille: 500, Nutrients: 50},
-	}}
-	if err := b.compileFields(); err != nil {
-		t.Fatal(err)
+	if b.fields == nil {
+		t.Fatal("installed roots have no soil profiles")
 	}
 	b.manifest.Clock.StartTimeOfDay = 0.5
 	_, entities := loadIsland(t)

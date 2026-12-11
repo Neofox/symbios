@@ -491,3 +491,60 @@ func TestBreachCheckpointMidDrain(t *testing.T) {
 		})
 	}
 }
+
+func TestW3InstalledMaterials(t *testing.T) {
+	b := islandBundle(t)
+	if b.fields == nil {
+		t.Fatal("no installed profiles")
+	}
+	// One isolated column per material. All start with the same fill
+	// fraction and receive the same one-hour 60 mm pulse.
+	m, cat := fieldTestInputs(t)
+	m.Soil = b.manifest.Soil
+	for i, mat := range b.manifest.Blocks.Materials {
+		if mat.Category == contracts.BlockCategoryFluid || mat.Category == contracts.BlockCategoryAir {
+			continue
+		}
+		p := b.fields.profiles[i]
+		s := liquidTestState(t, m, cat, func(x, y, z int) uint16 {
+			if x == 1 && y == 1 && z == 1 {
+				return uint16(i)
+			}
+			return air
+		}, nil)
+		bed := Cell{1, 1, 1}
+		f, ok := s.FieldAt(bed)
+		if !ok || p.Material != mat.Slug {
+			t.Fatalf("%s has no support or profile", mat.Slug)
+		}
+		var capacity, infiltration, drainage, nutrients int64
+		var mud bool
+		switch mat.Slug {
+		case "sand", "dune_sand":
+			capacity, infiltration, drainage, nutrients = 40, 5000, 5000, 10
+		case "clay":
+			capacity, infiltration, drainage, nutrients, mud = 120, 1000, 500, 30, true
+		case "grass", "meadow_grass", "forest_floor", "autumn_floor", "glade_moss", "marsh", "dirt", "path", "tilled_soil", "pond_bed":
+			capacity, infiltration, drainage, nutrients, mud = 100, 5000, 2000, 50, true
+		}
+		if f.HasSoil != (capacity > 0) || f.WaterML != 125*capacity || f.CapacityML != 250*capacity ||
+			f.Nutrients != nutrients || p.MudEligible != mud || p.CompostDose != 0 || f.GroundML != 12500 {
+			t.Fatalf("opening %s: %+v, %+v", mat.Slug, f, p)
+		}
+		s.weather.Regions[0].HumidityPermille = 1000
+		s.admitRain(contracts.WeatherRegionNorthwest, 60)
+		if mat.Slug == "sand" || mat.Slug == "dune_sand" {
+			// The hour-long comparison hits the storage cap. A shorter
+			// window independently exercises both uncapped sand rates.
+			short := s.Clone()
+			short.exchangeSoil(millisPerHour / 4)
+			if got := short.WaterBudget(); got.InfiltrationML != 3750 || got.DrainageML != 1500 || got.ResidualML != 0 {
+				t.Fatalf("%s after 15 minutes: %+v", mat.Slug, got)
+			}
+		}
+		s.exchangeSoil(millisPerHour)
+		if got := s.WaterBudget(); got.InfiltrationML != infiltration || got.DrainageML != drainage || got.ResidualML != 0 {
+			t.Fatalf("%s: %+v", mat.Slug, got)
+		}
+	}
+}

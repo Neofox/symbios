@@ -1,6 +1,7 @@
 package main
 
 import (
+	"bytes"
 	"context"
 	"fmt"
 	"net/http/httptest"
@@ -18,6 +19,7 @@ func TestLabViewer(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	trace := newWeatherTrace(t, data)
 	srv := httptest.NewServer(viewHandler(data))
 	defer srv.Close()
 	ctx, cancel := context.WithTimeout(t.Context(), 20*time.Second)
@@ -68,18 +70,37 @@ func TestLabViewer(t *testing.T) {
 	if read(b).HelloMessage.Epoch == first.Epoch || read(b).SnapshotMessage.Snapshot.Tick != 0 {
 		t.Fatal("two tabs share a run")
 	}
-	// The southeast pond receives its first whole mm at tick 45,115.
-	for tick := 3000; tick <= 45000; tick += 3000 {
+	// Intervening flows, cursors and fingerprints follow the direct kernel.
+	// The southeast pulse need not be the first (or only) flow.
+	for tick := contracts.Tick(3000); ; tick = min(45115, tick+3000) {
+		want := trace.advance(t, tick)
 		send(a, fmt.Sprint(tick))
-		if s := read(a).SnapshotMessage.Snapshot; s.Tick != contracts.Tick(tick) || s.EventCursor != 1 {
-			t.Fatalf("step at %d, seq %d", s.Tick, s.EventCursor)
+		for _, expected := range want {
+			msg := read(a)
+			ev := msg.EventMessage
+			if ev == nil || ev.Event.Seq != expected.Seq || ev.Event.Tick != expected.Tick {
+				t.Fatalf("expected flow %d at %d, got %s", expected.Seq, expected.Tick, msg.Type())
+			}
+			payload, err := contracts.Encode(expected.Payload)
+			if err != nil {
+				t.Fatal(err)
+			}
+			received, err := contracts.Encode(ev.Event.Payload)
+			if err != nil || !bytes.Equal(payload, received) {
+				t.Fatalf("flow %d differs from kernel: %v", expected.Seq, err)
+			}
 		}
-	}
-	send(a, "45115")
-	ev := read(a).EventMessage.Event
-	after := read(a).SnapshotMessage.Snapshot
-	if ev.Seq != 2 || ev.Payload.BlocksChangedEvent == nil || ev.Tick != 45115 || after.Tick != 45115 || after.EventCursor != 2 || after.Blocks.Fingerprint == first.Blocks.Fingerprint {
-		t.Fatal("lost storm edit or wrong final fingerprint")
+		msg := read(a)
+		if msg.SnapshotMessage == nil {
+			t.Fatalf("expected snapshot at %d, got %s", tick, msg.Type())
+		}
+		s := msg.SnapshotMessage.Snapshot
+		if s.Tick != tick || s.EventCursor != trace.state.DurableCursor() || s.Blocks != trace.state.BlockSummary() {
+			t.Fatalf("step at %d, seq %d, blocks %+v", s.Tick, s.EventCursor, s.Blocks)
+		}
+		if tick == 45115 {
+			break
+		}
 	}
 	send(b, "1")
 	if s := read(b).SnapshotMessage.Snapshot; s.Tick != 1 || s.Blocks.Fingerprint != first.Blocks.Fingerprint {

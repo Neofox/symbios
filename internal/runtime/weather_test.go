@@ -5,10 +5,16 @@ import (
 	"testing"
 
 	"symbios/generated/go/contracts"
+	bt "symbios/internal/blocks/blockstest"
+	"symbios/internal/world"
 )
 
 func TestWeatherSnapshotObservationAndDelta(t *testing.T) {
-	data := stagedIsland(t) // the staged digger is northeast, across the spawn's north/south edge
+	data, err := LoadWorld("../../worlds/island", "../../assets/runtime")
+	if err != nil {
+		t.Fatal(err)
+	}
+	data = withCreatureAt(t, data, stagedFeet) // northeast, across the spawn's north/south edge
 	r, err := New(Config{CheckpointEveryTicks: 600}, data, ProductionSystems(), NewMemoryEventLog())
 	if err != nil {
 		t.Fatal(err)
@@ -28,7 +34,26 @@ func TestWeatherSnapshotObservationAndDelta(t *testing.T) {
 	if err := r.Tick(t.Context()); err != nil {
 		t.Fatal(err)
 	}
+	// A flow on the weather boundary arrives before its delta. The
+	// projection's cursor must include that exact committed event.
+	if n := len(sub.Frames()); n != 2 {
+		t.Fatalf("expected a coincident flow and delta, got %d frames", n)
+	}
+	flow := <-sub.Frames()
+	if _, err := flow.JSON(); err != nil {
+		t.Fatal(err)
+	}
+	ev := flow.Message.EventMessage
+	if ev == nil || ev.Event.Tick != 3000 || ev.Event.Payload.BlocksChangedEvent == nil ||
+		ev.Event.Payload.BlocksChangedEvent.Cause != contracts.BlockChangeCauseFlow {
+		t.Fatalf("missing coincident flow: %s", flow.Message.Type())
+	}
 	frame := <-sub.Frames()
+	snap := r.Snapshot()
+	if frame.State == nil || frame.State.EventCursor != contracts.EventCursor(ev.Event.Seq) || *frame.State != *stateOf(snap) ||
+		frame.State.Blocks.Revision != frame.State.EventCursor {
+		t.Fatalf("projection at seq %d: %+v", ev.Event.Seq, frame.State)
+	}
 	delta := frame.Message.DeltaMessage
 	if delta == nil || delta.Delta.Environment == nil {
 		t.Fatal(frame.Message.Type())
@@ -36,7 +61,7 @@ func TestWeatherSnapshotObservationAndDelta(t *testing.T) {
 	if _, err := frame.JSON(); err != nil {
 		t.Fatal(err)
 	}
-	w := r.Snapshot().Environment
+	w := snap.Environment
 	if w.Region == nil || *w.Region != contracts.WeatherRegionSoutheast || !reflect.DeepEqual(*delta.Delta.Environment, w) || old.Variables[1].UpdatedTick != 0 || w.Variables[1].UpdatedTick != 3000 {
 		t.Fatal(old, w)
 	}
@@ -87,3 +112,61 @@ func CheckStormTick(t *testing.T, tick contracts.Tick, reference, recovered *Run
 		t.Fatalf("tick %d: uninterrupted bodies %+v, recovered %+v", tick, a.Water, b.Water)
 	}
 }
+
+// StormWorld uses the installed climate, materials and actor on a compact
+// plateau. Soil runs every 429 ticks, water every 5. A submerged bed must
+// retain its withdrawal request across a checkpoint between those steps.
+func StormWorld(t *testing.T) WorldData {
+	t.Helper()
+	m, _, err := readContract[contracts.WorldManifest]("../../worlds/island/manifest.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	catalog, assets, err := readContract[contracts.AssetManifest]("../../assets/runtime/manifest.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	entities, err := readEntities("../../worlds/island/entities.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	m.Blocks = bt.Rules(16, 16, 16)
+	m.Clock.StepMillis, m.Clock.BioStepMillis = 700, 1400
+	m.Placement = contracts.PlacementBounds{Min: contracts.BlockPos{X: 1, Y: 1, Z: 1}, Max: contracts.BlockPos{X: 14, Y: 14, Z: 14}}
+	fill := func(x, y, z int) uint16 {
+		switch {
+		case y == 0:
+			return bt.Bedrock
+		case y == 2 && x >= 10 && x < 12 && z >= 10 && z < 12:
+			return bt.Water
+		case y == 2 && x == 6 && z == 4:
+			return bt.Stone
+		case y <= 2:
+			return bt.Grass
+		default:
+			return bt.Air
+		}
+	}
+	export := bt.World(m.Blocks, fill, bt.ContactWet(m.Blocks, fill), []contracts.WaterBody{{
+		ID: "wb_test", Kind: contracts.WaterBodyKindPool, Anchor: contracts.BlockPos{X: 10, Y: 2, Z: 10},
+		LevelMm: 1375, VolumeLiters: new(int64(375)), Falls: []contracts.WaterFall{},
+	}})
+	manifest, err := contracts.Encode(m)
+	if err != nil {
+		t.Fatal(err)
+	}
+	blocks, err := contracts.Encode(export)
+	if err != nil {
+		t.Fatal(err)
+	}
+	bundle, err := world.NewBundle(m, catalog, export, bundleID(world.NavigationRulesVersion, manifest, blocks, assets))
+	if err != nil {
+		t.Fatal(err)
+	}
+	entities[0].Transform.Position = contracts.Vec3{X: 2.25, Y: 1.5, Z: 2.25}
+	entities[1].Transform.Position = contracts.Vec3{X: 4.25, Y: 1.5, Z: 4.25}
+	return WorldData{Manifest: m, Entities: entities[:2], Bundle: bundle}
+}
+
+// StormState is a test-only snapshot of a synchronously stepped runtime.
+func StormState(r *Runtime) *world.State { return r.state.Clone() }

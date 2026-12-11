@@ -46,15 +46,15 @@ func TestStartupRequiresConfiguredBlockExport(t *testing.T) {
 	}
 }
 
-// Production steps regional weather, rain and liquids before actions;
+// Production steps regional weather, rain, soil and liquids before actions;
 // runtime.New adds the action system after them.
 func TestProductionWeatherSchedule(t *testing.T) {
 	var names []string
 	for _, s := range productionSystems() {
 		names = append(names, s.Name())
 	}
-	if !slices.Equal(names, []string{"weather", "rain", "liquids"}) {
-		t.Fatalf("production systems %v, want [weather rain liquids]", names)
+	if !slices.Equal(names, []string{"weather", "rain", "soil", "liquids"}) {
+		t.Fatalf("production systems %v, want [weather rain soil liquids]", names)
 	}
 }
 

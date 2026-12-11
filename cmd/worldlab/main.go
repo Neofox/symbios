@@ -135,6 +135,7 @@ func (lab *weatherExperiment) measure(data runtime.WorldData) (map[string]any, e
 	report := lab.result
 	report["seed"], report["bundle"] = data.Manifest.Seed, data.Bundle.ID()
 	report["clock"], report["climate"] = data.Manifest.Clock, data.Manifest.Climate
+	report["soilEnabled"] = data.Manifest.Soil != nil
 	report["schedule"], report["initialEntities"] = schedule, len(data.Entities)
 	report["elapsedSeconds"], report["ticksPerSecond"] = elapsed, float64(lab.ticks)/elapsed
 	return report, nil
@@ -151,6 +152,12 @@ type weatherExperiment struct {
 
 func (lab *weatherExperiment) observe(s *world.State, _ []contracts.WorldEvent) error {
 	if s.Tick%lab.period == 0 || s.Tick == lab.ticks {
+		// The finite ledger includes both directions of liquid/field
+		// transfer. The combined balance counts each external source
+		// and sink once, including natural rain on dry ground.
+		if err := s.CheckFieldBalances(); err != nil {
+			return fmt.Errorf("weather: tick %d: %w", s.Tick, err)
+		}
 		if err := writeSample(lab.writer, s); err != nil {
 			return err
 		}
@@ -174,15 +181,15 @@ func (lab *weatherExperiment) observe(s *world.State, _ []contracts.WorldEvent) 
 	}
 	finalLiters := s.FiniteLiquidLiters("water")
 	ledger := s.LiquidLedger("water")
-	if want := lab.initialLiters + ledger.SpringOut - ledger.SeaIn + ledger.SeaOut + ledger.InputIn; want != finalLiters {
-		return fmt.Errorf("weather: finite water holds %d liters, ledger predicts %d", finalLiters, want)
-	}
+	budget := s.WaterBudget()
 	hash, err := s.Hash()
 	if err != nil {
 		return err
 	}
 	lab.result = map[string]any{
 		"ticks": s.Tick, "sampleEveryTicks": lab.period, "events": s.DurableCursor(), "waterLedger": ledger,
+		"admittedRainMl": budget.AdmittedRainML, "excludedRainMl": budget.ExcludedRainML,
+		"waterResidualMl": budget.ResidualML, "waterResidualUl": budget.ResidualUL,
 		"initialFiniteLiters": lab.initialLiters, "finalFiniteLiters": finalLiters, "finalHash": hash,
 		"checkpointCount": 0, "storeBytes": 0,
 	}

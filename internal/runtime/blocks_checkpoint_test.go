@@ -13,6 +13,7 @@ import (
 	"testing"
 
 	"symbios/generated/go/contracts"
+	"symbios/internal/blocks/blockstest"
 	"symbios/internal/world"
 )
 
@@ -35,7 +36,7 @@ func stateHash(t *testing.T, s *world.State) string {
 }
 
 func TestIslandOakWalkOnBlocks(t *testing.T) {
-	data, err := LoadWorld("../../worlds/island", "../../assets/runtime")
+	data, err := LoadWorld(blockstest.LegacyIslandDir(t), "../../assets/runtime")
 	if err != nil {
 		t.Fatal(err)
 	}

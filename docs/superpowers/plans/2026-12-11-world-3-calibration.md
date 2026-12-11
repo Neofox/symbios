@@ -4,6 +4,19 @@
 
 These are engineering choices for the first comparison runs. The small fixtures in [soil_test.go](../../../internal/world/soil_test.go) pin the coefficients and windows below. They use elapsed simulation milliseconds. They hold weather fixed for individual comparisons. The seeded weather law and its random streams stay unchanged.
 
+### Installed materials
+
+The initial profiles apply by slug across all maps that use this material table. Each 0.25 m² support opens with the listed share of its capacity and the listed nutrient stock. Groundwater opens at 250‰ of 200 mm capacity per supported column. No installed material adds a compost dose. The island geometry and weather law stay unchanged.
+
+| Material slugs | Capacity (mm) | Infiltration (mm/h) | Drainage (mm/h) | Opening fill (‰) | Nutrients | Mud eligible |
+| --- | ---: | ---: | ---: | ---: | ---: | --- |
+| grass, meadow_grass, forest_floor, autumn_floor, glade_moss, marsh, dirt, path, tilled_soil, pond_bed | 100 | 20 | 8 | 500 | 50 | Yes |
+| sand, dune_sand | 40 | 60 | 24 | 500 | 10 | No |
+| clay | 120 | 4 | 2 | 500 | 30 | Yes |
+| bedrock, stone, rock, ore, plank, log, cobble, cut_stone, brick, clay_tile, thatch | 0 | 0 | 0 | 0 | 0 | No |
+
+[TestW3InstalledMaterials](../../../internal/world/water_island_test.go) gives one isolated support per material 60 mm of rain in saturated air. Over one hour ordinary soil absorbs 5,000 mL and drains 2,000 mL. Sand reaches its 5,000 mL of spare capacity and drains all 5,000 mL. Over a separate 15-minute window it absorbs 3,750 mL and drains 1,500 mL before either rate is capped. Clay absorbs 1,000 mL and drains 500 mL. Impervious surfaces absorb and drain zero. These are first comparison values for the three response times. The separate playable bundle provides the new finite sources.
+
 ### Supply and rate limits
 
 Each wet 0.25 m² column contributes 250 mL per mm. Multiply the configured infiltration rate in mm/h by 250 and the elapsed milliseconds. Divide by 3,600,000 to get mL, carrying the remainder in the zone. Each wet bed supplies at most its allowance, including any rate credit carried once through a zone join. A bed draws from its film first and may request the balance from finite water immediately above it. Dry columns lend no area. Whole mL must fit alongside any credited µL already in the receiving zone. Unused whole demand expires.

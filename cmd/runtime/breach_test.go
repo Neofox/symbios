@@ -8,6 +8,7 @@ import (
 
 	"symbios/generated/go/contracts"
 	"symbios/internal/blocks"
+	"symbios/internal/blocks/blockstest"
 	"symbios/internal/runtime"
 )
 
@@ -43,7 +44,7 @@ func TestBreachScriptCompletes(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	data, err := runtime.LoadWorld("../../worlds/island", "../../assets/runtime")
+	data, err := runtime.LoadWorld(blockstest.LegacyIslandDir(t), "../../assets/runtime")
 	if err != nil {
 		t.Fatal(err)
 	}

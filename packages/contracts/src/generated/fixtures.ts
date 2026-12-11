@@ -4643,6 +4643,252 @@ export const WorldManifestFixtures: Readonly<Record<string, T.WorldManifest>> = 
       "latitudeDegrees": 40,
       "regionLayout": "quadrants"
     },
+    "soil": {
+      "profiles": [
+        {
+          "material": "bedrock",
+          "capacityMm": 0,
+          "infiltrationMmPerHour": 0,
+          "drainageMmPerHour": 0,
+          "initialFillPermille": 0,
+          "nutrients": 0,
+          "mudEligible": false,
+          "compostDose": 0
+        },
+        {
+          "material": "grass",
+          "capacityMm": 100,
+          "infiltrationMmPerHour": 20,
+          "drainageMmPerHour": 8,
+          "initialFillPermille": 500,
+          "nutrients": 50,
+          "mudEligible": true,
+          "compostDose": 0
+        },
+        {
+          "material": "meadow_grass",
+          "capacityMm": 100,
+          "infiltrationMmPerHour": 20,
+          "drainageMmPerHour": 8,
+          "initialFillPermille": 500,
+          "nutrients": 50,
+          "mudEligible": true,
+          "compostDose": 0
+        },
+        {
+          "material": "forest_floor",
+          "capacityMm": 100,
+          "infiltrationMmPerHour": 20,
+          "drainageMmPerHour": 8,
+          "initialFillPermille": 500,
+          "nutrients": 50,
+          "mudEligible": true,
+          "compostDose": 0
+        },
+        {
+          "material": "autumn_floor",
+          "capacityMm": 100,
+          "infiltrationMmPerHour": 20,
+          "drainageMmPerHour": 8,
+          "initialFillPermille": 500,
+          "nutrients": 50,
+          "mudEligible": true,
+          "compostDose": 0
+        },
+        {
+          "material": "glade_moss",
+          "capacityMm": 100,
+          "infiltrationMmPerHour": 20,
+          "drainageMmPerHour": 8,
+          "initialFillPermille": 500,
+          "nutrients": 50,
+          "mudEligible": true,
+          "compostDose": 0
+        },
+        {
+          "material": "marsh",
+          "capacityMm": 100,
+          "infiltrationMmPerHour": 20,
+          "drainageMmPerHour": 8,
+          "initialFillPermille": 500,
+          "nutrients": 50,
+          "mudEligible": true,
+          "compostDose": 0
+        },
+        {
+          "material": "dirt",
+          "capacityMm": 100,
+          "infiltrationMmPerHour": 20,
+          "drainageMmPerHour": 8,
+          "initialFillPermille": 500,
+          "nutrients": 50,
+          "mudEligible": true,
+          "compostDose": 0
+        },
+        {
+          "material": "sand",
+          "capacityMm": 40,
+          "infiltrationMmPerHour": 60,
+          "drainageMmPerHour": 24,
+          "initialFillPermille": 500,
+          "nutrients": 10,
+          "mudEligible": false,
+          "compostDose": 0
+        },
+        {
+          "material": "dune_sand",
+          "capacityMm": 40,
+          "infiltrationMmPerHour": 60,
+          "drainageMmPerHour": 24,
+          "initialFillPermille": 500,
+          "nutrients": 10,
+          "mudEligible": false,
+          "compostDose": 0
+        },
+        {
+          "material": "clay",
+          "capacityMm": 120,
+          "infiltrationMmPerHour": 4,
+          "drainageMmPerHour": 2,
+          "initialFillPermille": 500,
+          "nutrients": 30,
+          "mudEligible": true,
+          "compostDose": 0
+        },
+        {
+          "material": "stone",
+          "capacityMm": 0,
+          "infiltrationMmPerHour": 0,
+          "drainageMmPerHour": 0,
+          "initialFillPermille": 0,
+          "nutrients": 0,
+          "mudEligible": false,
+          "compostDose": 0
+        },
+        {
+          "material": "rock",
+          "capacityMm": 0,
+          "infiltrationMmPerHour": 0,
+          "drainageMmPerHour": 0,
+          "initialFillPermille": 0,
+          "nutrients": 0,
+          "mudEligible": false,
+          "compostDose": 0
+        },
+        {
+          "material": "ore",
+          "capacityMm": 0,
+          "infiltrationMmPerHour": 0,
+          "drainageMmPerHour": 0,
+          "initialFillPermille": 0,
+          "nutrients": 0,
+          "mudEligible": false,
+          "compostDose": 0
+        },
+        {
+          "material": "path",
+          "capacityMm": 100,
+          "infiltrationMmPerHour": 20,
+          "drainageMmPerHour": 8,
+          "initialFillPermille": 500,
+          "nutrients": 50,
+          "mudEligible": true,
+          "compostDose": 0
+        },
+        {
+          "material": "tilled_soil",
+          "capacityMm": 100,
+          "infiltrationMmPerHour": 20,
+          "drainageMmPerHour": 8,
+          "initialFillPermille": 500,
+          "nutrients": 50,
+          "mudEligible": true,
+          "compostDose": 0
+        },
+        {
+          "material": "pond_bed",
+          "capacityMm": 100,
+          "infiltrationMmPerHour": 20,
+          "drainageMmPerHour": 8,
+          "initialFillPermille": 500,
+          "nutrients": 50,
+          "mudEligible": true,
+          "compostDose": 0
+        },
+        {
+          "material": "plank",
+          "capacityMm": 0,
+          "infiltrationMmPerHour": 0,
+          "drainageMmPerHour": 0,
+          "initialFillPermille": 0,
+          "nutrients": 0,
+          "mudEligible": false,
+          "compostDose": 0
+        },
+        {
+          "material": "log",
+          "capacityMm": 0,
+          "infiltrationMmPerHour": 0,
+          "drainageMmPerHour": 0,
+          "initialFillPermille": 0,
+          "nutrients": 0,
+          "mudEligible": false,
+          "compostDose": 0
+        },
+        {
+          "material": "cobble",
+          "capacityMm": 0,
+          "infiltrationMmPerHour": 0,
+          "drainageMmPerHour": 0,
+          "initialFillPermille": 0,
+          "nutrients": 0,
+          "mudEligible": false,
+          "compostDose": 0
+        },
+        {
+          "material": "cut_stone",
+          "capacityMm": 0,
+          "infiltrationMmPerHour": 0,
+          "drainageMmPerHour": 0,
+          "initialFillPermille": 0,
+          "nutrients": 0,
+          "mudEligible": false,
+          "compostDose": 0
+        },
+        {
+          "material": "brick",
+          "capacityMm": 0,
+          "infiltrationMmPerHour": 0,
+          "drainageMmPerHour": 0,
+          "initialFillPermille": 0,
+          "nutrients": 0,
+          "mudEligible": false,
+          "compostDose": 0
+        },
+        {
+          "material": "clay_tile",
+          "capacityMm": 0,
+          "infiltrationMmPerHour": 0,
+          "drainageMmPerHour": 0,
+          "initialFillPermille": 0,
+          "nutrients": 0,
+          "mudEligible": false,
+          "compostDose": 0
+        },
+        {
+          "material": "thatch",
+          "capacityMm": 0,
+          "infiltrationMmPerHour": 0,
+          "drainageMmPerHour": 0,
+          "initialFillPermille": 0,
+          "nutrients": 0,
+          "mudEligible": false,
+          "compostDose": 0
+        }
+      ],
+      "groundwaterCapacityMm": 200,
+      "groundwaterInitialFillPermille": 250
+    },
     "placement": {
       "min": {
         "x": 16,

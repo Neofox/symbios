@@ -149,3 +149,27 @@ func ContactWet(r c.BlockRules, fill func(x, y, z int) uint16) func(x, y, z int)
 		return wets(x-1, y, z) || wets(x+1, y, z) || wets(x, y-1, z) || wets(x, y+1, z) || wets(x, y, z-1) || wets(x, y, z+1)
 	}
 }
+
+// LegacyIslandDir keeps the original block and W2 weather regressions
+// independent of the optional soil model. Load it with the installed assets.
+func LegacyIslandDir(t testing.TB) string {
+	t.Helper()
+	dir := t.TempDir()
+	m := manifest()
+	m.Soil = nil
+	raw, err := c.Encode(m)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "manifest.json"), raw, 0600); err != nil {
+		t.Fatal(err)
+	}
+	entities, err := os.ReadFile(filepath.Join(root(), "worlds/island/entities.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "entities.json"), entities, 0600); err != nil {
+		t.Fatal(err)
+	}
+	return dir
+}

@@ -147,3 +147,24 @@ func TestUndeclaredEmitFailsTheRuntimeTick(t *testing.T) {
 		t.Fatalf("tick after a failed step: %v", err)
 	}
 }
+
+func TestW3Production(t *testing.T) {
+	data, err := runtime.LoadWorld("../../worlds/island", "../../assets/runtime")
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, err := runtime.RunLab(data, 0, runtime.StagedConfig().Now, func(*world.State, []contracts.WorldEvent) error { return nil })
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := []world.ScheduleEntry{
+		{Name: "weather", Version: 1, Cadence: 3000},
+		{Name: "rain", Version: 2, Cadence: 5},
+		{Name: "soil", Version: 1, Cadence: 3000},
+		{Name: "liquids", Version: 3, Cadence: 5},
+		{Name: "actions", Version: 2, Cadence: 1},
+	}
+	if !slices.Equal(got, want) || world.CheckpointVersion != 10 {
+		t.Fatalf("production schedule %v, checkpoint %d, want %v, checkpoint 10", got, world.CheckpointVersion, want)
+	}
+}

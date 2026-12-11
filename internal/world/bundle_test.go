@@ -25,10 +25,20 @@ func islandBundle(t testing.TB) *Bundle {
 	})
 	return installed
 }
+
+// The block-world regression suite hashes and checkpoints every tick. Keep its
+// original no-soil physical model independent of installed field evolution.
+func legacyIslandBundle(t testing.TB) *Bundle {
+	t.Helper()
+	b := *islandBundle(t)
+	b.manifest.Soil, b.fields = nil, nil
+	return &b
+}
+
 func islandState(t testing.TB) *State {
 	t.Helper()
 	_, entities := loadIsland(t)
-	s, err := NewState(islandBundle(t), entities)
+	s, err := NewState(legacyIslandBundle(t), entities)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -198,6 +208,24 @@ func TestRestoreValidatesWireShapeOfChangedChunks(t *testing.T) {
 		}
 		if _, err := RestoreCheckpoint(corrupt, s.bundle); err == nil {
 			t.Errorf("accepted diff missing %s", field)
+		}
+	}
+}
+
+func TestW3InitialExportLimit(t *testing.T) {
+	m, cat := liquidTestInputs(t, 256, 256, 336, bt.Rules(256, 256, 336).Materials)
+	for _, count := range []int{5120, 5121} {
+		// 5,376 physical chunks. Only the nonempty entries count.
+		w := bt.World(m.Blocks, func(x, y, z int) uint16 {
+			if x%16 == 0 && y%16 == 0 && z%16 == 0 && x/16+16*(z/16+21*(y/16)) < count {
+				return bt.Stone
+			}
+			return bt.Air
+		}, nil, nil)
+		w.WorldID = m.WorldID
+		_, err := NewBundle(m, cat, w, testBundleID)
+		if len(w.Chunks) != count || (err == nil) != (count == 5120) {
+			t.Fatalf("%d exported chunks: %v", len(w.Chunks), err)
 		}
 	}
 }

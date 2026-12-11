@@ -132,12 +132,15 @@ func TestKernelStepsOnlyDueSystems(t *testing.T) {
 // TestKernelSchedule: the island's production schedule, in kernel order, and
 // their declared facets and dependencies.
 func TestKernelSchedule(t *testing.T) {
-	s := islandState(t)
-	k, err := NewKernel(s, []System{WeatherSystem{}, RainSystem{}, LiquidSystem{}, ActionSystem{}})
+	s, err := NewState(islandBundle(t), nil)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got, want := k.Schedule(), []ScheduleEntry{{"weather", 1, 3000, 0}, {"rain", 2, 5, 0}, {"liquids", 3, 5, 0}, {"actions", 2, 1, 0}}; !reflect.DeepEqual(got, want) {
+	k, err := NewKernel(s, []System{WeatherSystem{}, RainSystem{}, SoilSystem{}, LiquidSystem{}, ActionSystem{}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, want := k.Schedule(), []ScheduleEntry{{"weather", 1, 3000, 0}, {"rain", 2, 5, 0}, {"soil", 1, 3000, 0}, {"liquids", 3, 5, 0}, {"actions", 2, 1, 0}}; !reflect.DeepEqual(got, want) {
 		t.Fatalf("schedule %v, want %v", got, want)
 	}
 	rain := SystemSpec{Version: 2, After: []string{"weather"},
@@ -145,6 +148,12 @@ func TestKernelSchedule(t *testing.T) {
 		Writes: []Facet{FacetWeather, FacetLiquidInputs, FacetFields}}
 	if got := (RainSystem{}).Spec(); !reflect.DeepEqual(got, rain) {
 		t.Fatalf("rain spec %+v, want %+v", got, rain)
+	}
+	soil := SystemSpec{Version: 1, After: []string{"rain"},
+		Reads:  []Facet{FacetWeather, FacetBlocks, FacetLiquids, FacetEntities, FacetFields},
+		Writes: []Facet{FacetFields}}
+	if got := (SoilSystem{}).Spec(); !reflect.DeepEqual(got, soil) {
+		t.Fatalf("soil spec %+v, want %+v", got, soil)
 	}
 	liquids := SystemSpec{Version: 3, After: []string{"rain", "soil"},
 		Reads:  []Facet{FacetBlocks, FacetLiquids, FacetLiquidInputs, FacetEntities, FacetFields},
@@ -242,5 +251,35 @@ func TestUndeclaredEmitFailsTheTick(t *testing.T) {
 		if !strings.Contains(err.Error(), w) {
 			t.Errorf("error %q does not name %s", err, w)
 		}
+	}
+}
+
+func TestW3KernelAndLegacyStepGuards(t *testing.T) {
+	m, cat := fieldTestInputs(t)
+	m.Clock.StepMillis, m.Clock.BioStepMillis = 700, 1400
+	s := liquidTestState(t, m, cat, fieldTestFill, nil)
+	manual := s.Clone()
+	systems := []System{WeatherSystem{}, RainSystem{}, SoilSystem{}, LiquidSystem{}, ActionSystem{}}
+	k, err := NewKernel(s, systems)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := k.Schedule(); got[2].Cadence != 429 || got[3].Cadence != 5 {
+		t.Fatal(got)
+	}
+	for s.Tick < 2150 {
+		got, err := k.Step(s)
+		want := manual.Step(systems)
+		if err != nil || !reflect.DeepEqual(got, want) {
+			t.Fatalf("tick %d: %v, kernel %+v, manual %+v", s.Tick, err, got, want)
+		}
+		if s.Tick == 428 || s.Tick%429 == 0 || s.Tick == 2150 {
+			if hash(t, manual) != hash(t, s) || s.weather.UpdatedTick != s.Tick/429*429 {
+				t.Fatalf("cadence diverged at %d", s.Tick)
+			}
+		}
+	}
+	if s.WaterBudget().SoilEvaporationML == 0 {
+		t.Fatal("soil exchange never ran")
 	}
 }

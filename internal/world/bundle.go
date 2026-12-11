@@ -41,6 +41,9 @@ func NewBundle(m contracts.WorldManifest, catalog contracts.AssetManifest, start
 	if start.WorldID != m.WorldID || start.EventCursor != 0 || start.Epoch != nil {
 		return nil, fmt.Errorf("world: block export must identify the manifest world at tick zero without an epoch")
 	}
+	if len(start.Chunks) > maxExportedChunks {
+		return nil, fmt.Errorf("world: starting export has %d chunks, maximum %d", len(start.Chunks), maxExportedChunks)
+	}
 	for _, ch := range start.Chunks {
 		if ch.Revision != 0 {
 			return nil, fmt.Errorf("world: starting chunk %d has revision %d", ch.I, ch.Revision)

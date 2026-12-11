@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"symbios/generated/go/contracts"
+	"symbios/internal/blocks/blockstest"
 	"symbios/internal/runtime"
 	"symbios/internal/store"
 	"symbios/internal/store/filelog"
@@ -236,7 +237,7 @@ func TestBreachRestartMidDrain(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	data, err := runtime.LoadWorld("../../worlds/island", "../../assets/runtime")
+	data, err := runtime.LoadWorld(blockstest.LegacyIslandDir(t), "../../assets/runtime")
 	if err != nil {
 		t.Fatal(err)
 	}

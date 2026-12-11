@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"symbios/generated/go/contracts"
+	"symbios/internal/blocks/blockstest"
 	"symbios/internal/runtime"
 	"symbios/internal/store/filelog"
 	"symbios/internal/world"
@@ -66,19 +67,45 @@ func TestWeatherCLI(t *testing.T) {
 	var report struct {
 		Seed, Ticks, InitialEntities, InitialFiniteLiters, FinalFiniteLiters, Events int64
 		FinalHash, Bundle                                                            string
+		SoilEnabled                                                                  bool
+		WaterResidualMl, WaterResidualUl                                             *int64
 		Schedule                                                                     []world.ScheduleEntry
 		ElapsedSeconds, TicksPerSecond                                               float64
 	}
 	if err := json.Unmarshal(b, &report, json.MatchCaseInsensitiveNames(true)); err != nil {
 		t.Fatal(err)
 	}
-	if report.Ticks != 3100 || report.Seed != 20261207 || report.InitialEntities != 5 || report.InitialFiniteLiters <= 0 ||
-		report.InitialFiniteLiters != report.FinalFiniteLiters || report.Events != 1 || len(report.FinalHash) != 64 || len(report.Bundle) != 64 ||
-		len(report.Schedule) != 4 || report.ElapsedSeconds <= 0 || report.TicksPerSecond <= 0 {
-		t.Fatal(report)
+	data, err := weatherWorld("../../worlds/island", "../../assets/runtime")
+	if err != nil {
+		t.Fatal(err)
+	}
+	trace := newWeatherTrace(t, data)
+	trace.advance(t, 3100)
+	budget := trace.state.WaterBudget()
+	if !report.SoilEnabled || report.Ticks != 3100 || report.Seed != 20261207 || report.InitialEntities != 5 || report.InitialFiniteLiters <= 0 ||
+		report.InitialFiniteLiters*1000 != budget.OpeningFiniteML || report.FinalFiniteLiters*1000 != budget.FiniteML || budget.FieldOutML <= 0 ||
+		report.WaterResidualMl == nil || *report.WaterResidualMl != 0 || report.WaterResidualUl == nil || *report.WaterResidualUl != 0 ||
+		report.Events != int64(trace.state.DurableCursor()) || report.FinalHash != trace.hash(t) || report.Bundle != data.Bundle.ID() ||
+		!slices.Equal(report.Schedule, trace.kernel.Schedule()) || report.ElapsedSeconds <= 0 || report.TicksPerSecond <= 0 {
+		t.Fatalf("soil enabled %t, unexpected weather report %+v", report.SoilEnabled, report)
 	}
 	if err := run(args, io.Discard); err == nil {
 		t.Fatal("overwrote the outputs of an existing experiment")
+	}
+}
+
+func TestWeatherLegacySummary(t *testing.T) {
+	data, err := weatherWorld(blockstest.LegacyIslandDir(t), "../../assets/runtime")
+	if err != nil {
+		t.Fatal(err)
+	}
+	lab := weatherExperiment{ticks: 45115, period: 3000, writer: csv.NewWriter(io.Discard), start: time.Now()}
+	report, err := lab.measure(data)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if report["soilEnabled"] != false || report["admittedRainMl"] != int64(0) || report["waterResidualMl"] != int64(0) {
+		t.Fatalf("legacy rain path: %+v", report)
 	}
 }
 
@@ -160,7 +187,7 @@ func TestWeatherSamplingAndDurableStormParity(t *testing.T) {
 		t.Fatal(err)
 	}
 	data.Entities = slices.DeleteFunc(data.Entities, func(e contracts.Entity) bool { return e.Kind == contracts.EntityKindCreature })
-	// First actual pulse over the southeast pond, between file checkpoints.
+	// First southeast pulse. A rain credit alone need not draft a flow.
 	const stormTick = 45115
 	clock := func() time.Time { return time.Unix(12345, 0) }
 	type observation struct {
@@ -197,8 +224,9 @@ func TestWeatherSamplingAndDurableStormParity(t *testing.T) {
 			if s.Tick == stormTick {
 				got.hash = lab.result["finalHash"].(string)
 				got.blocks, got.regional = s.BlockSummary(), s.WorldEnvironment()
-				if s.LiquidLedger("water").InputIn <= 0 {
-					t.Fatal("storm did not credit finite water")
+				if budget := s.WaterBudget(); budget.AdmittedRainML <= 0 || budget.OtherInputsML != 0 ||
+					lab.result["admittedRainMl"] != budget.AdmittedRainML || lab.result["excludedRainMl"] != budget.ExcludedRainML {
+					t.Fatal("storm did not credit the fields", budget)
 				}
 			}
 			return nil
@@ -215,10 +243,19 @@ func TestWeatherSamplingAndDurableStormParity(t *testing.T) {
 	if len(first.events) < 2 {
 		t.Fatalf("storm produced only %d events", len(first.events))
 	}
-	last := first.events[len(first.events)-1]
-	if last.Payload.BlocksChangedEvent == nil || last.Payload.BlocksChangedEvent.Cause != contracts.BlockChangeCauseFlow ||
-		last.Tick != stormTick || first.blocks.Revision != contracts.EventCursor(last.Seq) {
-		t.Fatal("missing stamped storm flow", last, first.blocks)
+	const checkpointPeriod = 600
+	const checkpoint = stormTick / checkpointPeriod * checkpointPeriod
+	trace := newWeatherTrace(t, data)
+	trace.advance(t, checkpoint)
+	wantCursor, wantHash := trace.state.DurableCursor(), trace.hash(t)
+	// A restart resumes at the last durable tick, even when the
+	// experiment continues through an event-free tail.
+	resume := max(contracts.Tick(checkpoint), first.events[len(first.events)-1].Tick)
+	trace.advance(t, resume)
+	resumeHash, resumeCursor := trace.hash(t), trace.state.DurableCursor()
+	trace.advance(t, stormTick)
+	if first.hash != trace.hash(t) || trace.state.DurableCursor() != contracts.EventCursor(len(first.events)) {
+		t.Fatalf("lab differs from kernel at %d", stormTick)
 	}
 
 	ctx := t.Context()
@@ -227,7 +264,7 @@ func TestWeatherSamplingAndDurableStormParity(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	cfg := runtime.Config{Now: clock, CheckpointEveryTicks: 600}
+	cfg := runtime.Config{Now: clock, CheckpointEveryTicks: checkpointPeriod}
 	rt, err := runtime.New(cfg, data, runtime.ProductionSystems(), log)
 	if err != nil {
 		t.Fatal(err)
@@ -240,19 +277,15 @@ func TestWeatherSamplingAndDurableStormParity(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	check := func(rt *runtime.Runtime) {
-		t.Helper()
-		hash, err := rt.StateHash()
-		if err != nil || hash != first.hash {
-			t.Fatalf("durable hash %s, lab hash %s: %v", hash, first.hash, err)
-		}
-		snap := rt.Snapshot()
-		if snap.Tick != stormTick || snap.EventCursor != contracts.EventCursor(last.Seq) ||
-			!reflect.DeepEqual(snap.Environment, first.regional) || !reflect.DeepEqual(snap.Blocks, first.blocks) {
-			t.Fatalf("durable snapshot differs at tick %d", snap.Tick)
-		}
+	hash, err := rt.StateHash()
+	if err != nil || hash != first.hash {
+		t.Fatalf("durable hash %s, lab hash %s: %v", hash, first.hash, err)
 	}
-	check(rt)
+	snap := rt.Snapshot()
+	if snap.Tick != stormTick || snap.EventCursor != trace.state.DurableCursor() ||
+		!reflect.DeepEqual(snap.Environment, first.regional) || !reflect.DeepEqual(snap.Blocks, first.blocks) {
+		t.Fatalf("durable snapshot differs at tick %d", snap.Tick)
+	}
 	durable, more, err := log.After(ctx, data.Manifest.WorldID, 0, len(first.events))
 	if err != nil || more || len(durable) != len(first.events) {
 		t.Fatalf("file event count %d, more %t: %v", len(durable), more, err)
@@ -285,12 +318,79 @@ func TestWeatherSamplingAndDurableStormParity(t *testing.T) {
 	}
 	defer reopened.Close()
 	cp, ok, err := reopened.LatestCheckpoint(ctx, data.Manifest.WorldID)
-	if err != nil || !ok || cp.Tick != 45000 || cp.EventCursor >= contracts.EventCursor(last.Seq) {
-		t.Fatalf("expected a file checkpoint preceding the storm event: tick %d cursor %d: %v", cp.Tick, cp.EventCursor, err)
+	if err != nil || !ok || cp.Tick != checkpoint || cp.EventCursor != wantCursor {
+		t.Fatalf("file checkpoint tick %d cursor %d: %v", cp.Tick, cp.EventCursor, err)
+	}
+	saved, err := world.RestoreCheckpoint(cp.State, data.Bundle)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if h, err := saved.Hash(); err != nil || h != wantHash {
+		t.Fatalf("checkpoint hash %s, expected %s: %v", h, wantHash, err)
 	}
 	restored, err := runtime.Restore(ctx, cfg, data, runtime.ProductionSystems(), reopened)
 	if err != nil {
 		t.Fatal(err)
 	}
-	check(restored)
+	if snap := restored.Snapshot(); snap.Tick != resume || snap.EventCursor != resumeCursor {
+		t.Fatalf("resume tick %d, cursor %d, expected %d/%d", snap.Tick, snap.EventCursor, resume, resumeCursor)
+	}
+	if h, err := restored.StateHash(); err != nil || h != resumeHash {
+		t.Fatalf("replayed hash %s, expected %s: %v", h, resumeHash, err)
+	}
+}
+
+// A direct kernel trace has no runtime log, sampler or socket. Count the
+// cold start and stamp the kernel's flow drafts independently of RunLab.
+type weatherTrace struct {
+	state  *world.State
+	kernel *world.Kernel
+}
+
+func newWeatherTrace(t *testing.T, data runtime.WorldData) weatherTrace {
+	t.Helper()
+	s, err := world.NewState(data.Bundle, data.Entities)
+	if err != nil {
+		t.Fatal(err)
+	}
+	k, err := world.NewKernel(s, append(runtime.ProductionSystems(), world.ActionSystem{}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	s.SetDurableCursor(1)
+	return weatherTrace{s, k}
+}
+
+func (trace weatherTrace) advance(t *testing.T, target contracts.Tick) []contracts.WorldEvent {
+	t.Helper()
+	s := trace.state
+	var events []contracts.WorldEvent
+	for s.Tick < target {
+		out, err := trace.kernel.Step(s)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, draft := range out.Events {
+			flow := draft.Payload.BlocksChangedEvent
+			if flow == nil || flow.Cause != contracts.BlockChangeCauseFlow {
+				t.Fatalf("unexpected weather event at %d", s.Tick)
+			}
+			seq := contracts.EventSeq(s.DurableCursor() + 1)
+			if err := s.StampBlocks(seq, flow); err != nil {
+				t.Fatal(err)
+			}
+			s.SetDurableCursor(contracts.EventCursor(seq))
+			events = append(events, contracts.WorldEvent{Seq: seq, Tick: s.Tick, Payload: draft.Payload})
+		}
+	}
+	return events
+}
+
+func (trace weatherTrace) hash(t *testing.T) string {
+	t.Helper()
+	h, err := trace.state.Hash()
+	if err != nil {
+		t.Fatal(err)
+	}
+	return h
 }
