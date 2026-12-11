@@ -3,6 +3,7 @@ package world
 import (
 	"cmp"
 	"fmt"
+	"maps"
 	"slices"
 
 	"symbios/generated/go/contracts"
@@ -15,11 +16,12 @@ import (
 // liquidState is the State's liquid simulation. Clone copies it, sharing the
 // index copy-on-write and copying the rest.
 type liquidState struct {
-	exportedChunks int // derived only for extents larger than the download limit
-	index          *liquidIndex
-	runs           []liquidRun   // one per liquid, as the bundle's liquidSpecs
-	inputs         []LiquidInput // ascending by ID (R1)
-	nextBody       uint64        // the number of the next wb_f body
+	exportedChunks   int          // derived only for extents larger than the download limit
+	unstampedExports map[int]bool // chunk membership across batches until the first stamp
+	index            *liquidIndex
+	runs             []liquidRun   // one per liquid, as the bundle's liquidSpecs
+	inputs           []LiquidInput // ascending by ID (R1)
+	nextBody         uint64        // the number of the next wb_f body
 
 	// Set only while a liquid step runs, never cloned or saved:
 	feet  []Cell       // the creatures' feet cells (creatureFeet)
@@ -94,6 +96,9 @@ func newLiquidState(b *Bundle, index *liquidIndex) *liquidState {
 
 func (l *liquidState) clone() *liquidState {
 	out := &liquidState{exportedChunks: l.exportedChunks, index: l.index.clone(), runs: slices.Clone(l.runs), inputs: slices.Clone(l.inputs), nextBody: l.nextBody}
+	if len(l.unstampedExports) > 0 {
+		out.unstampedExports = maps.Clone(l.unstampedExports)
+	}
 	for i := range out.runs {
 		r := &out.runs[i]
 		r.denied = slices.Clone(r.denied)

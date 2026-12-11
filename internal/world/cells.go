@@ -64,7 +64,6 @@ func (s *State) applyCells(writes []cellWrite) []contracts.BlockCellChange {
 // the wet bits once for the batch and lists its changes.
 type cellBatch struct {
 	s           *State
-	touched     map[int]bool  // on oversize layouts, count a new export once per batch
 	rainColumns map[Cell]bool // first write in each column, only with fields
 	done        []appliedWrite
 	pages       []int
@@ -79,9 +78,27 @@ type appliedWrite struct {
 
 func (s *State) newCellBatch() *cellBatch { return &cellBatch{s: s} }
 
-func (b *cellBatch) needsExport(i int) bool {
-	v := b.s.volume
-	return v.ChunkCount() > maxExportedChunks && !b.touched[i] && v.ChunkRevision(i) == 0 && v.ChunkFingerprint(i) == blocks.AirFingerprint()
+// A revision-zero chunk can become all air between two writes in the
+// same tick. Its first change already commits it to the export, even
+// when the next batch runs before StampBlocks assigns that revision.
+func (s *State) needsExport(i int) bool {
+	v := s.volume
+	return v.ChunkCount() > maxExportedChunks && v.ChunkRevision(i) == 0 &&
+		!s.liquids.unstampedExports[i] && v.ChunkFingerprint(i) == blocks.AirFingerprint()
+}
+
+func (s *State) trackExport(i int) {
+	l := s.liquids
+	if s.volume.ChunkRevision(i) != 0 || l.unstampedExports[i] {
+		return
+	}
+	if s.needsExport(i) {
+		l.exportedChunks++
+	}
+	if l.unstampedExports == nil {
+		l.unstampedExports = make(map[int]bool)
+	}
+	l.unstampedExports[i] = true
 }
 
 // write applies one write to the volume and the liquid index and dirties its
@@ -121,14 +138,7 @@ func (b *cellBatch) write(w cellWrite) bool {
 		}
 	}
 	if from != w.M && v.ChunkCount() > maxExportedChunks {
-		i := v.ChunkOf(c.X, c.Y, c.Z)
-		if b.needsExport(i) {
-			s.liquids.exportedChunks++
-		}
-		if b.touched == nil {
-			b.touched = make(map[int]bool)
-		}
-		b.touched[i] = true
+		s.trackExport(v.ChunkOf(c.X, c.Y, c.Z))
 	}
 	if !v.Set(c.X, c.Y, c.Z, w.M) {
 		return false

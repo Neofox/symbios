@@ -371,27 +371,43 @@ func TestW3CompostUptake(t *testing.T) {
 	}
 }
 
-// Two actors competing for the last export slot can both start. Only the
-// lower ID's build may finish. Bare air in a new chunk becomes unbuildable,
-// but the guard must still allow edits inside an exported chunk.
-func TestW3SoilExportPressure(t *testing.T) {
+// Chunks 336 and 337 are directly above supports at the seam. Leave
+// both empty, or start 336 with a single diggable block.
+func soilExportState(t *testing.T, count int, singleBlock bool) *State {
+	t.Helper()
 	m := soilEditManifest(t, 0)
 	m.Blocks.Volume.Size = contracts.BlockExtent{X: 256, Y: 256, Z: 336}
 	m.Placement.Max = blockPos(254, 254, 334)
 	cat := readWorldJSON[contracts.AssetManifest](t, "../../assets/runtime/manifest.json")
 	compost := stack("block.compost", 1)
-	s := liquidTestState(t, m, cat, func(x, y, z int) uint16 {
-		if y == 15 && (x == 15 || x == 16) && (z == 2 || z == 3) {
+	first := soilActor("ent_000001", Cell{15, 16, 3}, compost)
+	limit := count + 2
+	if singleBlock {
+		first.Inventory.Items = []contracts.ItemStack{}
+		limit--
+	}
+	return liquidTestState(t, m, cat, func(x, y, z int) uint16 {
+		if singleBlock && x == 15 && y == 16 && z == 2 {
+			return bt.Dirt
+		}
+		if y == 15 && x >= 14 && x <= 16 && (z == 2 || z == 3) {
 			return bt.Stone
 		}
 		if x%16 == 0 && z%16 == 0 && y%16 == 0 {
 			i := x/16 + 16*(z/16+21*(y/16))
-			if i < 5121 && i != 336 && i != 337 {
+			if i < limit && i != 336 && i != 337 {
 				return bt.Stone
 			}
 		}
 		return air
-	}, nil, soilActor("ent_000001", Cell{15, 16, 3}, compost), soilActor("ent_000002", Cell{16, 16, 3}, compost))
+	}, nil, first, soilActor("ent_000002", Cell{16, 16, 3}, compost))
+}
+
+// Two actors competing for the last export slot can both start. Only the
+// lower ID's build may finish. Bare air in a new chunk becomes unbuildable,
+// but the guard must still allow edits inside an exported chunk.
+func TestW3SoilExportPressure(t *testing.T) {
+	s := soilExportState(t, 5119, false)
 	first := workCommand(s, "cmd_firstslot", buildAction("block.compost", 15, 16, 2))
 	last := workCommand(s, "cmd_otherslot", buildAction("block.compost", 16, 16, 2))
 	last.CreatureID = "ent_000002"
@@ -431,6 +447,44 @@ func TestW3SoilExportPressure(t *testing.T) {
 	}
 	if err := s.CheckFieldBalances(); err != nil {
 		t.Fatal(err)
+	}
+}
+
+func TestW3SoilExportSameTick(t *testing.T) {
+	for _, count := range []int{5119, 5120} {
+		t.Run(fmt.Sprint(count), func(t *testing.T) {
+			s := soilExportState(t, count, true)
+			dig := workCommand(s, "cmd_diglastone", digAction(15, 16, 2))
+			build := workCommand(s, "cmd_movesoil", buildAction("block.compost", 14, 16, 2))
+			build.CreatureID = "ent_000002"
+			for _, cmd := range []contracts.ActionCommand{build, dig} {
+				if o := s.SubmitAction(cmd, &StepOutput{}); o.Status != contracts.ActionStatusAccepted {
+					t.Fatal(o)
+				}
+			}
+			var out StepOutput
+			for range 20 {
+				out = stepWork(s)
+			}
+			if d, b := outcomeOf(t, s, dig.CommandID), outcomeOf(t, s, build.CommandID); d.Status != contracts.ActionStatusCompleted || b.Status != contracts.ActionStatusCompleted {
+				t.Fatalf("same chunk, same tick: dig %s, build %s", d.Status, b.Status)
+			}
+			// Only now do the event revisions become available to the world.
+			var seq testSeq
+			seq.commit(t, s, out)
+			if chunks, err := s.BlockChunks(nil); err != nil || len(chunks) != count {
+				t.Fatalf("got %d exported chunks, want %d: %v", len(chunks), count, err)
+			}
+			restored := requireRestores(t, s, "same-tick dig and build")
+			next := workCommand(s, "cmd_nextchunk", buildAction("block.dirt", 16, 16, 2))
+			a, b := s.SubmitAction(next, &StepOutput{}), restored.SubmitAction(next, &StepOutput{})
+			if !reflect.DeepEqual(a, b) || mustHash(t, s) != mustHash(t, restored) {
+				t.Fatalf("new chunk after %d exports: live %s, restored %s", count, a.Status, b.Status)
+			}
+			if count == 5119 && a.Status != contracts.ActionStatusAccepted || count == 5120 && (a.Status != contracts.ActionStatusRejected || a.ReasonCode == nil || *a.ReasonCode != contracts.ActionReasonCodePlacementBlocked) {
+				t.Fatalf("new chunk after %d exports: %+v", count, a)
+			}
+		})
 	}
 }
 

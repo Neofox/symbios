@@ -414,7 +414,7 @@ func (p *liquidPass) admit(c Cell) bool {
 	s, x := t.s, t.s.liquids.index
 	// Wet-only neighbours are already exported because they contain
 	// a solid. Only the written cell can need another chunk.
-	if t.writes >= t.limits.Writes || s.liquids.exportedChunks >= maxExportedChunks && t.batch.needsExport(x.chunkOf(c)) {
+	if t.writes >= t.limits.Writes || s.liquids.exportedChunks >= maxExportedChunks && s.needsExport(x.chunkOf(c)) {
 		return false
 	}
 	rules := s.bundle.manifest.Blocks.Materials

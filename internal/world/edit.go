@@ -246,7 +246,7 @@ func (s *State) checkBuild(actor *contracts.Entity, cmd contracts.ActionCommand)
 		return c, m, contracts.ActionReasonCodePlacementBlocked
 	// Only a build can introduce an exported chunk. A dig starts with
 	// a non-air cell, and even an emptied chunk retains its revision.
-	case s.liquids.exportedChunks >= maxExportedChunks && s.newCellBatch().needsExport(s.volume.ChunkOf(c.X, c.Y, c.Z)):
+	case s.liquids.exportedChunks >= maxExportedChunks && s.needsExport(s.volume.ChunkOf(c.X, c.Y, c.Z)):
 		return c, m, contracts.ActionReasonCodePlacementBlocked
 	}
 	return c, m, ""

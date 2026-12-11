@@ -263,6 +263,7 @@ func (s *State) StampBlocks(seq contracts.EventSeq, e *contracts.BlocksChangedEv
 	}
 	for _, ch := range e.Chunks {
 		s.setChunkRevision(int(ch.C), rev)
+		delete(s.liquids.unstampedExports, int(ch.C))
 	}
 	s.setBlocksRevision(rev)
 	return nil
