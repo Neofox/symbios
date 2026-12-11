@@ -6,7 +6,10 @@
 // blocks_changed, then apply every edit live: after the script and one heartbeat each matches the
 // snapshot again, hides exactly the scenery /blocks lists as cleared, and published no reload after
 // its baseline. Then the runtime is restarted on the same port: both viewers must leave `live`,
-// download the new epoch's blocks and converge on it, again matching the new snapshot. Everything
+// download the new epoch's blocks and converge on it, again matching the new snapshot. With
+// --store-dir the runtime keeps its world in a file store there (SYMBIOS_STORE=file; W1), so the
+// restart restores it: the new snapshot and both viewers must also match the block fingerprint from
+// before the stop. Without it the runtime runs on SYMBIOS_STORE=memory and restarts cold. Everything
 // the check starts is stopped before it exits.
 //
 // With --until-rest (plan 5, Task 12) it runs --script instead and, once every command completed,
@@ -15,7 +18,12 @@
 // for every fall /blocks lists and no other, and neither published a reload after its baseline.
 // Viewer A, at the `breach` bookmark, saves breach-drained.png when a flow event first shows wb_lake
 // at 5500 mm or less, and breach-rest.png at rest; the emitter counts before the lake's dig, when
-// the lake's exported falls have all closed, and at rest are reported. No restart follows.
+// the lake's exported falls have all closed, and at rest are reported. No restart follows, unless
+// --restart-mid-drain (W1, Task 9): then the runtime is stopped and restarted on its file store at
+// that wb_lake moment, both viewers must leave `live` and converge on the new epoch, and the run goes
+// on to rest. At rest each viewer must then match the snapshot in the new epoch, hold one baseline
+// per epoch and publish no reload after its new baseline. Its store is --store-dir, or a fresh
+// temporary directory.
 // At each of those moments, and when a flow event first shows wb_lake above 5500 mm again after the
 // drain (its refill into y27, where it has barely spread), every viewer's drawn liquid is checked too
 // (final review, web Minor 2):
@@ -27,6 +35,9 @@
 //     [--runtime <binary>]   use a built runtime instead of `go build ./cmd/runtime`
 //     [--script scripts/examples/breach.json]   the runtime's command file (default dig-and-build)
 //     [--until-rest]         run the script to rest and check the falls, as above
+//     [--store-dir <dir>]    keep the world in a file store in <dir> (relative to the repo root, like
+//                            --out; e.g. .data/check-live), which must be new or empty
+//     [--restart-mid-drain]  with --until-rest: restart the runtime when wb_lake first drains to 5500 mm
 //     [--out apps/web/.captures/live-blocks]   report.json and one screenshot per viewer
 //                            (apps/web/.captures/breach-live with --until-rest)
 //     [--window-position x,y]
@@ -35,7 +46,7 @@
 // comparison and on any page error or console error other than the refused WebSocket connections
 // while the runtime is down.
 import { spawn, spawnSync, type ChildProcess } from "node:child_process";
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { createServer as createNetServer } from "node:net";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
@@ -55,6 +66,17 @@ const opt = (name: string, def: string) => {
 const repo = fileURLToPath(new URL("../../../../../", import.meta.url));
 const web = join(repo, "apps/web");
 const untilRest = args.includes("--until-rest");
+const restartMidDrain = args.includes("--restart-mid-drain");
+if (restartMidDrain && !untilRest) {
+  console.error("--restart-mid-drain needs --until-rest");
+  process.exit(2);
+}
+/** The runtime's file store (W1), or "" for SYMBIOS_STORE=memory. Relative to the repo root. */
+let storeDir = opt("store-dir", "") === "" ? "" : resolve(repo, opt("store-dir", ""));
+if (storeDir !== "" && existsSync(storeDir) && readdirSync(storeDir).length > 0) {
+  console.error(`--store-dir ${storeDir} is not empty: the check needs a fresh store`);
+  process.exit(2);
+}
 const out = resolve(repo, opt("out", untilRest ? "apps/web/.captures/breach-live" : "apps/web/.captures/live-blocks"));
 const windowPosition = opt("window-position", "");
 const WORLD = "wld_island";
@@ -186,6 +208,9 @@ async function startRuntime(bin: string, port: number): Promise<void> {
     SYMBIOS_ASSET_DIR: "assets/runtime",
     SYMBIOS_COMMAND_FILE: SCRIPT,
     SYMBIOS_DATABASE_URL: "",
+    // Never the operator's world store (pre-flight M17): memory, or the check's own file store.
+    SYMBIOS_STORE: storeDir === "" ? "memory" : "file",
+    SYMBIOS_STORE_DIR: storeDir,
     SYMBIOS_ADMIN_TOKEN: "",
     SYMBIOS_PRICING_FILE: "",
     SYMBIOS_TIME_SCALE: TIME_SCALE,
@@ -529,6 +554,69 @@ function reached(page: Page, seq: number): Promise<unknown> {
   return page.waitForFunction((seq) => (window.symbios!.sync.status.eventCursor ?? 0) >= seq, seq, { timeout: 30_000, polling: 50 });
 }
 
+/** What a restart observed: the viewers while the runtime was down, the new snapshot, each viewer's convergence. */
+interface Restart {
+  whileDown: Record<string, string>;
+  restartedMillis: number;
+  snapshot: Snapshot;
+  converged: { ok: boolean; millis: number }[];
+  /** The runtime's `runtime: restored` log line, when it restored a store. */
+  restoredLog: string | undefined;
+}
+
+/**
+ * Stops the runtime (SIGTERM, which writes nothing more: a clean stop and a crash take the same
+ * path, W1 D4) and starts it again on the same port and store. Both viewers must leave `live` while
+ * it is down and converge on the new epoch, which must differ from `previousEpoch`. The console
+ * errors of the outage are expected until the viewers have converged.
+ */
+async function restart(bin: string, port: number, viewers: readonly { label: string; page: Page }[], previousEpoch: string): Promise<Restart> {
+  outage = true;
+  const stoppedAt = Date.now();
+  await stopRuntime();
+  const whileDown: Record<string, string> = {};
+  for (const v of viewers) {
+    whileDown[v.label] = await until(`${v.label} to leave live`, 15_000, async () => {
+      const ph = await v.page.evaluate(() => window.symbios!.driver.info.phase);
+      return ph !== "live" ? ph : undefined;
+    }).catch((e: unknown) => {
+      fail(`${v.label}: ${String(e)}`);
+      return "live";
+    });
+  }
+  console.log(`runtime stopped; viewers: ${JSON.stringify(whileDown)}`);
+  const logged = runtimeLog.length;
+  await startRuntime(bin, port);
+  const restartedAt = Date.now();
+  const snap = await snapshot(port);
+  const restoredLog = runtimeLog.slice(logged).find((l) => l.includes("runtime: restored"));
+  console.log(`runtime restarted after ${restartedAt - stoppedAt} ms, epoch ${snap.epoch}, blocks ${JSON.stringify(snap.blocks)}${restoredLog ? `; ${restoredLog}` : ""}`);
+  if (snap.epoch === previousEpoch) fail(`the restarted runtime kept epoch ${previousEpoch}`);
+  if (storeDir !== "" && restoredLog === undefined) fail("the restarted runtime did not log `runtime: restored`: it did not restore its store");
+  // Both viewers wait at once, so each one's time is its own.
+  const converged = await Promise.all(
+    viewers.map(async (v) => {
+      const ok = await v.page
+        .waitForFunction(
+          (epoch) => {
+            const s = window.symbios!;
+            return s.ready && s.driver.info.phase === "live" && s.driver.info.epoch === epoch && s.sync.status.epoch === epoch && s.scene.ground?.store.epoch === epoch;
+          },
+          snap.epoch,
+          { timeout: CONVERGE_MILLIS, polling: 100 },
+        )
+        .then(() => true, () => false);
+      return { ok, millis: Date.now() - restartedAt };
+    }),
+  );
+  // Refused reconnects that began before the restart may still be reported; the outage ends here.
+  outage = false;
+  for (const [k, v] of viewers.entries()) {
+    if (!converged[k]!.ok) fail(`${v.label}: did not converge on epoch ${snap.epoch} within ${CONVERGE_MILLIS} ms`);
+  }
+  return { whileDown, restartedMillis: restartedAt - stoppedAt, snapshot: snap, converged, restoredLog };
+}
+
 mkdirSync(out, { recursive: true });
 const work = mkdtempSync(join(tmpdir(), "symbios-live-blocks-"));
 let vite: ViteDevServer | undefined;
@@ -542,6 +630,9 @@ try {
   const runtimePort = await freePort();
   const vitePort = await freePort();
   report.ports = { runtime: runtimePort, vite: vitePort };
+  // --restart-mid-drain must restore, so it keeps a store even without --store-dir.
+  if (restartMidDrain && storeDir === "") storeDir = join(work, "store");
+  report.store = storeDir === "" ? { kind: "memory" } : { kind: "file", dir: storeDir };
   const bin = opt("runtime", "") || buildRuntime(work);
   await startRuntime(bin, runtimePort);
   const first = await snapshot(runtimePort);
@@ -615,6 +706,8 @@ try {
     let drainedDone = false;
     let closedDone = false;
     let refilledDone = false;
+    /** --restart-mid-drain: the restart at the drained moment, once it happened. */
+    let restarted: Restart | undefined;
     const started = Date.now();
     await until("the island to come to rest", REST_MILLIS, async () => {
       await watch.poll((e) => {
@@ -643,6 +736,12 @@ try {
         emitters.drained = { ...drained, ...state };
         console.log(`breach-drained.png: wb_lake at ${drained.levelMm} mm from event ${drained.seq}, read at event ${state.eventCursor}; viewer A ${JSON.stringify(emitters.drained)}`);
         drawn.drained = await sampleDrawn("drained", viewers, drained.seq);
+        if (restartMidDrain) {
+          restarted = await restart(bin, runtimePort, viewers, first.epoch);
+          // The outage is not quiet: rest counts from the restart at the earliest.
+          lastFlowAt = Date.now();
+          report.restart = { atEvent: drained.seq, lakeMm: drained.levelMm, whileDown: restarted.whileDown, restartedMillis: restarted.restartedMillis, snapshot: restarted.snapshot, convergedMillis: Object.fromEntries(viewers.map((v, k) => [v.label, restarted!.converged[k]!.millis])), restoredLog: restarted.restoredLog };
+        }
       }
       if (closed !== undefined && !closedDone) {
         closedDone = true;
@@ -674,6 +773,10 @@ try {
     const restFalls = await fallsInBlocks(runtimePort);
     report.restSnapshot = { ...rest, falls: restFalls };
     console.log(`at rest: blocks ${JSON.stringify(rest.blocks)}, event cursor ${rest.eventCursor}, ${restFalls.length} falls in /blocks`);
+    if (restartMidDrain && restarted === undefined) fail("--restart-mid-drain: the runtime was never restarted");
+    if (restarted !== undefined && rest.epoch !== restarted.snapshot.epoch) fail(`at rest: epoch ${rest.epoch}, not the restarted ${restarted.snapshot.epoch}`);
+    /** One baseline and one block download per epoch the viewers saw. */
+    const epochs = restarted === undefined ? 1 : 2;
     const atRest: Record<string, unknown> = {};
     const restSurfaces = await surfacesInBlocks(runtimePort);
     const restDrawn: Record<string, unknown> = {};
@@ -692,16 +795,21 @@ try {
       const extra = falls.keys.filter((k) => !restFalls.includes(k));
       if (missing.length > 0 || extra.length > 0) fail(`${v.label}: falls rig misses [${missing.join(" ")}] and draws [${extra.join(" ")}] beyond /blocks`);
       const pubs = await publications(v.page);
-      const baseline = pubs[0];
-      if (baseline?.kind !== "baseline") fail(`${v.label}: its first publication is ${baseline?.kind ?? "missing"}, not a baseline`);
-      const later = pubs.slice(1);
+      if (pubs[0]?.kind !== "baseline") fail(`${v.label}: its first publication is ${pubs[0]?.kind ?? "missing"}, not a baseline`);
+      // After a restart the viewer's baseline is its new epoch's: rebase every count on it.
+      const at = pubs.findLastIndex((p) => p.kind === "baseline");
+      const baseline = at >= 0 ? pubs[at] : undefined;
+      const baselines = pubs.filter((p) => p.kind === "baseline").length;
+      if (baselines !== epochs) fail(`${v.label}: ${baselines} baselines, want ${epochs} (one per epoch): ${JSON.stringify(pubs.filter((p) => p.kind !== "edit"))}`);
+      if (baseline !== undefined && baseline.epoch !== rest.epoch) fail(`${v.label}: its last baseline is in epoch ${baseline.epoch}, not ${rest.epoch}`);
+      const later = pubs.slice(at + 1);
       const reloads = later.filter((p) => p.kind !== "edit").length;
       if (reloads !== 0) fail(`${v.label}: ${reloads} reloads or baselines after its baseline: ${JSON.stringify(later.filter((p) => p.kind !== "edit"))}`);
       const live = edits.filter((e) => e.seq > (baseline?.eventCursor ?? Infinity)).length;
       if (later.length !== live) fail(`${v.label}: ${later.length} edit publications, the runtime made ${live} blocks_changed after its baseline`);
-      if (state.downloads !== 1) fail(`${v.label}: ${state.downloads} block downloads, want 1`);
-      atRest[v.label] = { ...state, falls: { emitters: falls.emitters, cubes: falls.cubes }, baselineCursor: baseline?.eventCursor, editsApplied: later.length, reloads };
-      console.log(`${v.label}: baseline at event ${baseline?.eventCursor}, ${later.length} edits applied live, ${reloads} reloads; falls ${falls.emitters} emitters, ${falls.cubes} cubes (/blocks ${restFalls.length}); ${JSON.stringify(state)}`);
+      if (state.downloads !== epochs) fail(`${v.label}: ${state.downloads} block downloads, want ${epochs}`);
+      atRest[v.label] = { ...state, falls: { emitters: falls.emitters, cubes: falls.cubes }, baselines, baselineEpoch: baseline?.epoch, baselineCursor: baseline?.eventCursor, editsApplied: later.length, reloads };
+      console.log(`${v.label}: ${baselines} baselines, the last at event ${baseline?.eventCursor}, ${later.length} edits applied live after it, ${reloads} reloads; falls ${falls.emitters} emitters, ${falls.cubes} cubes (/blocks ${restFalls.length}); ${JSON.stringify(state)}`);
     }
     emitters.rest = await fallsState(a!.page);
     await a!.page.screenshot({ path: join(out, "breach-rest.png"), type: "png" });
@@ -774,54 +882,27 @@ try {
     report.edited = live;
 
     // ---- restart: a new process is a new epoch
-    outage = true;
-    const stoppedAt = Date.now();
-    await stopRuntime();
-    const left: Record<string, string> = {};
-    for (const v of viewers) {
-      left[v.label] = await until(`${v.label} to leave live`, 15_000, async () => {
-        const ph = await v.page.evaluate(() => window.symbios!.driver.info.phase);
-        return ph !== "live" ? ph : undefined;
-      }).catch((e: unknown) => {
-        fail(`${v.label}: ${String(e)}`);
-        return "live";
-      });
-    }
-    report.whileDown = left;
-    console.log(`runtime stopped; viewers: ${JSON.stringify(left)}`);
-    await startRuntime(bin, runtimePort);
-    const restartedAt = Date.now();
-    const second = await snapshot(runtimePort);
+    const restarted = await restart(bin, runtimePort, viewers, first.epoch);
+    const second = restarted.snapshot;
+    report.whileDown = restarted.whileDown;
     report.secondSnapshot = second;
-    console.log(`runtime restarted after ${restartedAt - stoppedAt} ms, epoch ${second.epoch}, blocks ${JSON.stringify(second.blocks)}`);
-    if (second.epoch === first.epoch) fail(`the restarted runtime kept epoch ${first.epoch}`);
-
-    // Both viewers wait at once, so each one's time is its own.
-    const converged = await Promise.all(
-      viewers.map(async (v) => {
-        const ok = await v.page
-          .waitForFunction(
-            (epoch) => {
-              const s = window.symbios!;
-              return s.ready && s.driver.info.phase === "live" && s.driver.info.epoch === epoch && s.sync.status.epoch === epoch && s.scene.ground?.store.epoch === epoch;
-            },
-            second.epoch,
-            { timeout: CONVERGE_MILLIS, polling: 100 },
-          )
-          .then(() => true, () => false);
-        return { ok, millis: Date.now() - restartedAt };
-      }),
-    );
-    // Refused reconnects that began before the restart may still be reported; the outage ends here.
-    outage = false;
+    report.restart = { restartedMillis: restarted.restartedMillis, restoredLog: restarted.restoredLog };
+    // A restored store resumes the world as it was before the stop.
+    if (storeDir !== "" && second.blocks.fingerprint !== edited.blocks.fingerprint) {
+      fail(`the restored runtime's block fingerprint ${second.blocks.fingerprint} is not the pre-stop ${edited.blocks.fingerprint}`);
+    }
+    const converged = restarted.converged;
     const after: Record<string, ViewerState & { convergedMillis: number }> = {};
     for (const [k, v] of viewers.entries()) {
       const c = converged[k]!;
-      if (!c.ok) fail(`${v.label}: did not converge on epoch ${second.epoch} within ${CONVERGE_MILLIS} ms`);
       const state = await viewerState(v.page, contracts);
       after[v.label] = { ...state, convergedMillis: c.millis };
       compare(`${v.label} (new epoch)`, state, second);
-      // The new process starts the script again; its first edit is about 30 s away.
+      if (storeDir !== "" && state.recomputedFingerprint !== edited.blocks.fingerprint) {
+        fail(`${v.label} (new epoch): recomputed fingerprint ${state.recomputedFingerprint} is not the pre-stop ${edited.blocks.fingerprint}`);
+      }
+      // A cold restart (memory) starts the script again, its first edit about 30 s away; a restored
+      // one resumes it through dedupe, with no new edit.
       compareScenery(`${v.label} (new epoch)`, await sceneryState(v.page), await clearedInBlocks(runtimePort));
       if (state.downloads <= before[v.label]!.downloads) fail(`${v.label}: no new block download (${before[v.label]!.downloads} -> ${state.downloads})`);
       console.log(`${v.label}: converged ${c.millis} ms after the restart; ${JSON.stringify(state)}`);

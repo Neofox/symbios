@@ -1,9 +1,11 @@
 package world
 
 import (
+	"encoding/json/v2"
 	"fmt"
 	"maps"
 	"slices"
+	"strings"
 	"testing"
 
 	"symbios/generated/go/contracts"
@@ -646,5 +648,91 @@ func BenchmarkIslandLiquidIndex(b *testing.B) {
 		if _, err := buildLiquidIndex(bundle.start, bundle.liquidSpecs); err != nil {
 			b.Fatal(err)
 		}
+	}
+}
+
+// TestFloodRefusesSeedsOutsideTheAnchorPart: a body with 64 pending seeds none
+// of which lies in the part holding its anchor is refused at load, by NewBundle
+// and by RestoreCheckpoint alike, because the anchor cannot become a 65th seed.
+// The pool has part A, the anchor and (5, 2, 4), and part B, 8 × 8 cells at
+// y2, face-disconnected from A.
+func TestFloodRefusesSeedsOutsideTheAnchorPart(t *testing.T) {
+	anchor, inA := Cell{4, 2, 4}, Cell{5, 2, 4}
+	cells := map[Cell]uint16{anchor: bt.Water, inA: bt.Water}
+	var partB []Cell
+	for z := 10; z < 18; z++ {
+		for x := 10; x < 18; x++ {
+			c := Cell{x, 2, z}
+			cells[c] = bt.Water
+			partB = append(partB, c)
+		}
+	}
+	seedsOf := func(inPartA bool, nB int) []Cell {
+		var s []Cell
+		if inPartA {
+			s = append(s, inA)
+		}
+		return append(s, partB[:nB]...)
+	}
+	cases := []struct {
+		name   string
+		seeds  []Cell
+		refuse bool
+	}{
+		{"64 in B", seedsOf(false, 64), true},
+		{"63 in B and 1 in A", seedsOf(true, 63), false},
+		{"63 in B", seedsOf(false, 63), false},
+	}
+	fill := liquidFill(cells)
+	m, cat := flatInputs(32)
+	build := func(seeds []Cell) (*Bundle, error) {
+		w := bt.World(m.Blocks, fill, bt.ContactWet(m.Blocks, fill),
+			[]contracts.WaterBody{pool("wb_test", anchor, seeds, []int32{0, 0, 66}, 1400)})
+		w.WorldID = m.WorldID
+		return NewBundle(m, cat, w, testBundleID)
+	}
+	base, err := build(seedsOf(true, 1))
+	if err != nil {
+		t.Fatal(err)
+	}
+	s, err := NewState(base, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	raw, err := s.MarshalCheckpoint()
+	if err != nil {
+		t.Fatal(err)
+	}
+	var doc map[string]any
+	if err := json.Unmarshal(raw, &doc); err != nil {
+		t.Fatal(err)
+	}
+	water := doc["blocks"].(map[string]any)["water"].([]any)[0].(map[string]any)
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			check := func(what string, err error) {
+				t.Helper()
+				switch {
+				case tc.refuse && (err == nil || !strings.Contains(err.Error(), "wb_test") || !strings.Contains(err.Error(), "anchor")):
+					t.Fatalf("%s: error %v, want one naming wb_test and its anchor", what, err)
+				case !tc.refuse && err != nil:
+					t.Fatalf("%s: %v", what, err)
+				}
+			}
+			_, err := build(tc.seeds)
+			check("NewBundle", err)
+			var pend []any
+			for _, c := range tc.seeds {
+				p := posOf(c)
+				pend = append(pend, map[string]any{"x": p.X, "y": p.Y, "z": p.Z})
+			}
+			water["pending"] = pend
+			edited, err := json.Marshal(doc)
+			if err != nil {
+				t.Fatal(err)
+			}
+			_, err = RestoreCheckpoint(edited, base)
+			check("RestoreCheckpoint", err)
+		})
 	}
 }

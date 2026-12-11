@@ -178,6 +178,21 @@ type ActionSystem struct{}
 
 func (ActionSystem) Name() string { return "actions" }
 
+// Cadence is 1: the actions step on every tick.
+func (ActionSystem) Cadence(*State) int { return 1 }
+
+// Dirty is nil: the actions declare no dirty region.
+func (ActionSystem) Dirty(*State) []int { return nil }
+
+// Spec declares the actions after the liquids. An action's step moves
+// creatures, edits blocks and scenery (which dirties the liquids), changes
+// inventories and finishes commands.
+func (ActionSystem) Spec() SystemSpec {
+	all := []Facet{FacetEntities, FacetActions, FacetCommands, FacetBlocks, FacetLiquids, FacetScenery}
+	return SystemSpec{Version: 1, After: []string{"liquids"}, Reads: all, Writes: slices.Clone(all),
+		Emits: []string{"action_status_changed", "blocks_changed", "inventory_changed"}}
+}
+
 func (ActionSystem) Step(s *State, out *StepOutput) {
 	for i := 0; i < len(s.actions); {
 		a := &s.actions[i]
@@ -202,7 +217,7 @@ func (ActionSystem) Step(s *State, out *StepOutput) {
 // it failed with no change. Any terminal status clears the creature's Activity
 // and, by returning true, the cursor.
 func (s *State) stepTimed(a *activeAction, out *StepOutput) bool {
-	rec := s.Commands.byID[a.CommandID]
+	rec := s.Commands.mut(a.CommandID)
 	h, _ := handlerFor(a.Kind)
 	rec.Outcome.Progress = min(1, float64(s.Tick-a.AcceptedAt)/float64(a.DoneAt-a.AcceptedAt))
 	actor, reason := s.actionActor(a.CreatureID)
@@ -235,7 +250,7 @@ func (s *State) stepTimed(a *activeAction, out *StepOutput) bool {
 // Internal callers select transitions from the lifecycle table. An illegal
 // internal transition would be a programming error, never a command rejection.
 func (s *State) transitionAction(id contracts.CommandID, status contracts.ActionStatus, reason contracts.ActionReasonCode, out *StepOutput) {
-	rec := s.Commands.byID[id]
+	rec := s.Commands.record(id)
 	var why *contracts.ActionReasonCode
 	if reason != "" {
 		why = &reason
@@ -250,7 +265,7 @@ func (s *State) transitionAction(id contracts.CommandID, status contracts.Action
 // finishAction ends a command and clears its creature's Activity.
 func (s *State) finishAction(id contracts.CommandID, status contracts.ActionStatus, reason contracts.ActionReasonCode, out *StepOutput) {
 	s.transitionAction(id, status, reason, out)
-	actor := s.Entity(s.Commands.byID[id].Command.CreatureID)
+	actor := s.Entity(s.Commands.record(id).Command.CreatureID)
 	if actor != nil && actor.Activity != nil && actor.Activity.CommandID == id {
 		actor.Activity = nil
 	}
@@ -262,7 +277,8 @@ func (s *State) finishAction(id contracts.CommandID, status contracts.ActionStat
 func (s *State) restoreActions(actions []activeAction) error {
 	seen := make(map[contracts.CommandID]bool, len(actions))
 	for i, a := range actions {
-		rec, ok := s.Commands.byID[a.CommandID]
+		rec := s.Commands.record(a.CommandID)
+		ok := rec != nil
 		def, defined := s.actionDefinition(a.Kind)
 		_, implemented := handlerFor(a.Kind)
 		if i > 0 && actions[i-1].CreatureID >= a.CreatureID || !ok || !defined || !implemented ||
@@ -300,11 +316,11 @@ func (s *State) restoreActions(actions []activeAction) error {
 	}
 	// Each cursor above belongs to a distinct command (its creature IDs are
 	// strictly ordered). The reverse check catches a lost cursor too.
-	if len(s.Commands.byID) != len(s.Commands.order) {
+	if s.Commands.size != len(s.Commands.order) {
 		return fmt.Errorf("world: duplicate command IDs in checkpoint")
 	}
 	for _, id := range s.Commands.order {
-		if pending := s.Commands.byID[id].pending(); pending && !seen[id] {
+		if pending := s.Commands.record(id).pending(); pending && !seen[id] {
 			return fmt.Errorf("world: pending command %s has no action cursor", id)
 		}
 	}

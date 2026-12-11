@@ -28,13 +28,35 @@ type Config struct {
 	TimeScale float64
 	Now       func() time.Time
 	Logger    *slog.Logger
+	// CheckpointEveryTicks is the checkpoint period (D4): the step commit of
+	// every tick with tick % CheckpointEveryTicks == 0 carries a checkpoint.
+	// 0 means DefaultCheckpointEveryTicks.
+	CheckpointEveryTicks int
+	// CommitTimeout bounds every durable commit (D3). A commit still running
+	// at the deadline fails like any other: the runtime stops and the restart
+	// replays. 0 means DefaultCommitTimeout.
+	CommitTimeout time.Duration
 }
+
+// DefaultCheckpointEveryTicks is about one checkpoint a second (ADR 0008).
+const DefaultCheckpointEveryTicks = 10
+
+// DefaultCommitTimeout is generous against the measured checkpoint commits
+// (about 3.4 ms on Postgres and 30 ms on the file store with fsync, M1 Max), so
+// only a stalled store reaches it.
+const DefaultCommitTimeout = 5 * time.Second
+
+// ErrRuntimeFailed is returned by every Tick, SubmitAction, SetPaused and
+// Start after a durable commit failed (D3). The commit may have landed with
+// its acknowledgement lost, so the runtime never retries it: the process
+// exits and a restart recovers the state from the log.
+var ErrRuntimeFailed = errors.New("runtime: stopped after a failed commit")
 
 // Runtime owns one world.
 type Runtime struct {
 	cfg      Config
 	manifest contracts.WorldManifest
-	systems  []world.System
+	kernel   *world.Kernel
 	events   EventLog
 	epoch    contracts.Epoch
 
@@ -47,6 +69,10 @@ type Runtime struct {
 	cognition contracts.CognitionState
 	env       contracts.Environment
 	afterTick []func(context.Context) error
+	// failed is the commit failure that stopped the runtime (D3).
+	failed error
+	// restoredFrom is the tick Restore resumed at; nil for a cold start.
+	restoredFrom *contracts.Tick
 
 	// Stream observers (stream.go). published is the projection the last
 	// delta described; it is nil while nobody subscribes.
@@ -54,10 +80,25 @@ type Runtime struct {
 	published *projection
 }
 
-// New builds a runtime from loaded world data. Systems run in the supplied
-// order. The action system runs at its first explicit position, or after
-// custom systems when omitted.
+// New builds a runtime from loaded world data. Its kernel runs the systems
+// in the supplied order, each on its declared cadence and phase (D6). The
+// action system runs at its first explicit position, or after custom systems
+// when omitted. Every system must be world.Scheduled, and a declaration the
+// kernel refuses fails New.
 func New(cfg Config, data WorldData, systems []world.System, events EventLog) (*Runtime, error) {
+	cfg, err := prepare(cfg, data)
+	if err != nil {
+		return nil, err
+	}
+	s, err := world.NewState(data.Bundle, data.Entities)
+	if err != nil {
+		return nil, err
+	}
+	return build(cfg, data, systems, events, s)
+}
+
+// prepare fills cfg's defaults and checks data's bundle against its manifest.
+func prepare(cfg Config, data WorldData) (Config, error) {
 	if cfg.TimeScale <= 0 {
 		cfg.TimeScale = 1
 	}
@@ -67,14 +108,32 @@ func New(cfg Config, data WorldData, systems []world.System, events EventLog) (*
 	if cfg.Logger == nil {
 		cfg.Logger = slog.Default()
 	}
+	if cfg.CheckpointEveryTicks < 0 {
+		return cfg, fmt.Errorf("runtime: checkpoint period %d ticks is negative", cfg.CheckpointEveryTicks)
+	}
+	if cfg.CheckpointEveryTicks == 0 {
+		cfg.CheckpointEveryTicks = DefaultCheckpointEveryTicks
+	}
+	if cfg.CommitTimeout < 0 {
+		return cfg, fmt.Errorf("runtime: commit timeout %s is negative", cfg.CommitTimeout)
+	}
+	if cfg.CommitTimeout == 0 {
+		cfg.CommitTimeout = DefaultCommitTimeout
+	}
 	if data.Bundle == nil || !data.Bundle.MatchesManifest(data.Manifest) {
-		return nil, errors.New("runtime: bundle and world manifest differ")
+		return cfg, errors.New("runtime: bundle and world manifest differ")
 	}
-	s, err := world.NewState(data.Bundle, data.Entities)
+	return cfg, nil
+}
+
+// build binds a kernel to s, a new or a restored state (so NewKernel checks a
+// restored schedule), and returns a runtime on it in a new epoch.
+func build(cfg Config, data WorldData, systems []world.System, events EventLog, s *world.State) (*Runtime, error) {
+	kernel, err := world.NewKernel(s, withActions(systems))
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("runtime: %w", err)
 	}
-	r := &Runtime{cfg: cfg, manifest: data.Manifest, systems: withActions(systems), events: events, epoch: NewEpoch(), state: s, bundle: data.Bundle,
+	r := &Runtime{cfg: cfg, manifest: data.Manifest, kernel: kernel, events: events, epoch: NewEpoch(), state: s, bundle: data.Bundle,
 		cognition: contracts.CognitionStateDisabled}
 	r.env = r.baselineEnvironment()
 	return r, nil
@@ -120,6 +179,9 @@ func (r *Runtime) Running() bool {
 func (r *Runtime) SetPaused(ctx context.Context, paused bool, reason string) error {
 	r.mu.Lock()
 	defer r.mu.Unlock()
+	if err := r.stopped(); err != nil {
+		return err
+	}
 	if r.paused == paused {
 		return nil
 	}
@@ -127,8 +189,10 @@ func (r *Runtime) SetPaused(ctx context.Context, paused bool, reason string) err
 	if paused {
 		state = contracts.SimulationStatePaused
 	}
-	events, err := r.commit(ctx, r.state, []world.EventDraft{{Payload: contracts.WorldEventPayload{
-		SimulationStateChangedEvent: &contracts.SimulationStateChangedEvent{State: state, Reason: reason}}}})
+	events, err := r.change(ctx, false, func(*world.State) ([]world.EventDraft, contracts.CommandID, error) {
+		return []world.EventDraft{{Payload: contracts.WorldEventPayload{
+			SimulationStateChangedEvent: &contracts.SimulationStateChangedEvent{State: state, Reason: reason}}}}, "", nil
+	})
 	if err != nil {
 		return err
 	}
@@ -137,52 +201,137 @@ func (r *Runtime) SetPaused(ctx context.Context, paused bool, reason string) err
 	return nil
 }
 
-// commit appends drafts to the event log for the current tick and returns the
-// committed events. Callers hold mu. Once the log has assigned seqs, it links
-// each status event to its command's outcome (effect events are linked by
-// correlationId only) and stamps each blocks_changed seq onto s as the
-// revision of the chunks it lists and of the block summary (ADR 0012). A
-// stamping error fails the commit. In Wave 1B this becomes one transaction
-// with the state change.
-func (r *Runtime) commit(ctx context.Context, s *world.State, drafts []world.EventDraft) ([]contracts.WorldEvent, error) {
-	if len(drafts) == 0 {
+// commit makes s's drafts durable in one Commit (D2). Callers hold mu, and s
+// is staged: the caller drops it when commit fails. The runtime assigns seqs
+// from the log's cursor + 1, links each status event to its command's outcome
+// (effect events are linked by correlationId only) and stamps each
+// blocks_changed seq onto s as the revision of the chunks it lists and of the
+// block summary (ADR 0012), all before anything is written, so a stamp
+// failure writes nothing. The commit carries a command row per command the
+// events touch and, when checkpointable and s.Tick is a checkpoint tick, a
+// checkpoint of s (D4, pre-flight I2). It runs under context.WithoutCancel:
+// once it starts, a caller that goes away cannot stop it (D3). It is bounded
+// by cfg.CommitTimeout instead, so a stalled store fails the commit and stops
+// the runtime rather than freezing the world while it holds mu; the restart
+// replays. Postgres honours the deadline; the file store's fsync ignores
+// contexts, so a stalled disk there is not bounded. admitted names the
+// command whose admission drafted the events, if any.
+func (r *Runtime) commit(ctx context.Context, s *world.State, drafts []world.EventDraft, admitted contracts.CommandID, checkpointable bool) ([]contracts.WorldEvent, error) {
+	due := checkpointable && s.Tick%contracts.Tick(r.cfg.CheckpointEveryTicks) == 0
+	if len(drafts) == 0 && !due {
 		return nil, nil
 	}
-	events, err := r.events.Append(ctx, r.manifest.WorldID, s.Tick, s.SimMillis(), r.cfg.Now(), drafts)
-	if err != nil {
-		return nil, err
+	worldID := r.manifest.WorldID
+	cursor := r.events.Cursor(worldID)
+	var events []contracts.WorldEvent
+	if len(drafts) > 0 {
+		events = make([]contracts.WorldEvent, 0, len(drafts))
+		sim, wall := s.SimMillis(), contracts.UnixMillis(r.cfg.Now().UnixMilli())
+		for i, d := range drafts {
+			subjects := d.SubjectIDs
+			if subjects == nil {
+				subjects = []contracts.EntityID{}
+			}
+			events = append(events, contracts.WorldEvent{
+				Seq: contracts.EventSeq(cursor) + contracts.EventSeq(i+1), WorldID: worldID, Tick: s.Tick, SimMillis: sim,
+				WallUnixMillis: wall, ActorID: d.ActorID, SubjectIDs: subjects, CorrelationID: d.CorrelationID, Payload: d.Payload,
+			})
+		}
 	}
+	var touched []contracts.CommandID // in the order of their first status event
 	for _, e := range events {
 		switch p := e.Payload; {
 		case p.ActionStatusChangedEvent != nil:
-			s.Commands.RecordEvent(p.ActionStatusChangedEvent.CommandID, e.Seq)
+			id := p.ActionStatusChangedEvent.CommandID
+			s.Commands.RecordEvent(id, e.Seq)
+			if !slices.Contains(touched, id) {
+				touched = append(touched, id)
+			}
 		case p.BlocksChangedEvent != nil:
 			if err := s.StampBlocks(e.Seq, p.BlocksChangedEvent); err != nil {
-				return nil, fmt.Errorf("runtime: stamp event %d: %w", e.Seq, err)
+				return nil, fmt.Errorf("runtime: tick %d: stamp event %d: %w", s.Tick, e.Seq, err)
 			}
 		}
+	}
+	c := Commit{WorldID: worldID, Tick: s.Tick, Events: events, Commands: commandRows(s, touched, admitted, events)}
+	durable := cursor + contracts.EventCursor(len(events))
+	s.SetDurableCursor(durable)
+	if due {
+		state, err := s.MarshalCheckpoint()
+		if err != nil {
+			return nil, fmt.Errorf("runtime: tick %d: checkpoint: %w", s.Tick, err)
+		}
+		c.Checkpoint = &Checkpoint{Tick: s.Tick, EventCursor: durable, Format: world.CheckpointVersion, State: state}
+	}
+	cctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), r.cfg.CommitTimeout)
+	defer cancel()
+	if err := r.events.Commit(cctx, c); err != nil {
+		return nil, fmt.Errorf("runtime: tick %d: commit: %w", s.Tick, err)
 	}
 	return events, nil
 }
 
-// change publishes the proposed state only after its semantic events commit.
-// The in-memory log's Append always succeeds, so the normal 10 Hz loop can
-// mutate in place. With a fallible log, stage on a copy-on-write state.
-// Wave 1B can replace this staging copy with its tick transaction.
-func (r *Runtime) change(ctx context.Context, apply func(*world.State) []world.EventDraft) ([]contracts.WorldEvent, error) {
+// commandRows are the rows of the commands touched, in order: the admitted
+// command's admission row, whose FirstSeq is the commit's first seq (under
+// supersession that is the older command's cancelled, D1), and an update row
+// for every other command.
+func commandRows(s *world.State, touched []contracts.CommandID, admitted contracts.CommandID, events []contracts.WorldEvent) []CommandRow {
+	if len(touched) == 0 {
+		return nil
+	}
+	rows := make([]CommandRow, 0, len(touched))
+	for _, id := range touched {
+		rec, ok := s.Commands.Record(id)
+		if !ok {
+			continue // a status event for an unknown command links nothing (RecordEvent)
+		}
+		row := CommandRow{Command: rec.Command, Outcome: rec.Outcome}
+		if id == admitted {
+			row.FirstSeq = events[0].Seq
+		}
+		rows = append(rows, row)
+	}
+	return rows
+}
+
+// change stages apply on a clone of the state and makes it current only after
+// its events commit. A caller's cancelled context returns before staging and
+// changes nothing. Any later error (the step, a stamp, the commit) drops the
+// staged state and stops the runtime (D3).
+func (r *Runtime) change(ctx context.Context, checkpointable bool, apply func(*world.State) ([]world.EventDraft, contracts.CommandID, error)) ([]contracts.WorldEvent, error) {
+	if err := r.stopped(); err != nil {
+		return nil, err
+	}
 	if err := ctx.Err(); err != nil {
-		return nil, err
+		return nil, fmt.Errorf("runtime: tick %d: %w", r.state.Tick, err)
 	}
-	next := r.state
-	if _, infallible := r.events.(*MemoryEventLog); !infallible {
-		next = r.state.Clone()
-	}
-	events, err := r.commit(ctx, next, apply(next))
+	next := r.state.Clone()
+	drafts, admitted, err := apply(next)
 	if err != nil {
-		return nil, err
+		return nil, r.fail(err)
+	}
+	events, err := r.commit(ctx, next, drafts, admitted, checkpointable)
+	if err != nil {
+		return nil, r.fail(err)
 	}
 	r.state = next
 	return events, nil
+}
+
+// fail stops the runtime on err (D3) and returns it.
+func (r *Runtime) fail(err error) error {
+	r.failed = err
+	r.cfg.Logger.Error("runtime stopped", "err", err)
+	return err
+}
+
+// stopped returns ErrRuntimeFailed, with its cause, once a commit failed.
+// Callers hold mu.
+func (r *Runtime) stopped() error {
+	if r.failed != nil {
+		return fmt.Errorf("%w: %w", ErrRuntimeFailed, r.failed)
+	}
+	return nil
 }
 
 // SubmitAction admits a generated action at the current tick. Semantic
@@ -193,15 +342,42 @@ func (r *Runtime) SubmitAction(ctx context.Context, cmd contracts.ActionCommand)
 	}
 	r.mu.Lock()
 	defer r.mu.Unlock()
+	if err := r.stopped(); err != nil {
+		return contracts.ActionOutcome{}, err
+	}
+	if err := ctx.Err(); err != nil {
+		return contracts.ActionOutcome{}, fmt.Errorf("runtime: tick %d: %w", r.state.Tick, err)
+	}
+	// The book's dedupe runs first on both the running and the paused path,
+	// and a duplicate changes nothing, so it needs no staged clone.
+	if replayed, ok := r.state.Commands.Outcome(cmd.CommandID); ok {
+		replayed.Replayed = true
+		return replayed, nil
+	}
+	// A command the book pruned (or never held) may still have a durable row:
+	// its stored outcome is replayed, with no event and no state change (D7,
+	// ADR 0004). A failed read commits nothing, so it does not stop the
+	// runtime.
+	if row, ok, err := r.events.Command(ctx, cmd.CommandID); err != nil {
+		return contracts.ActionOutcome{}, fmt.Errorf("runtime: tick %d: look up command %s: %w", r.state.Tick, cmd.CommandID, err)
+	} else if ok {
+		replayed := row.Outcome
+		replayed.EventSeqs = slices.Clone(replayed.EventSeqs)
+		replayed.Replayed = true
+		return replayed, nil
+	}
 	var admitted contracts.ActionOutcome
-	events, err := r.change(ctx, func(s *world.State) []world.EventDraft {
+	events, err := r.change(ctx, false, func(s *world.State) ([]world.EventDraft, contracts.CommandID, error) {
 		var out world.StepOutput
 		if r.paused {
 			admitted = s.SubmitActionWhilePaused(cmd, &out)
 		} else {
 			admitted = s.SubmitAction(cmd, &out)
 		}
-		return out.Events
+		if admitted.Replayed {
+			return out.Events, "", nil
+		}
+		return out.Events, cmd.CommandID, nil
 	})
 	if err != nil {
 		return contracts.ActionOutcome{}, err
@@ -211,6 +387,16 @@ func (r *Runtime) SubmitAction(ctx context.Context, cmd contracts.ActionCommand)
 	result, _ := r.state.Commands.Outcome(cmd.CommandID)
 	result.Replayed = admitted.Replayed
 	return result, nil
+}
+
+// StateHash returns the hash of the committed world state (world.State.Hash).
+// It is a diagnostic accessor, read under the tick lock: the restart gate
+// compares it with an uninterrupted run's at the resume tick (J2). It is not
+// part of any contract and no observer sees it.
+func (r *Runtime) StateHash() (string, error) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	return r.state.Hash()
 }
 
 // Outcome returns the current outcome of a known command.
@@ -229,12 +415,24 @@ func (r *Runtime) AfterTick(fn func(context.Context) error) {
 	r.afterTick = append(r.afterTick, fn)
 }
 
-// Start commits the world_started event. Call once before Run.
+// Start commits the world_started event. A cold start's commit carries the
+// tick-0 checkpoint, so every durable log names its bundle, schedule and
+// protocol from seq 1 (D4). A restored runtime's (Restore) is
+// world_started{restored, restoredFromTick} at its resume tick, committed even
+// while paused, and carries no checkpoint (pre-flight I2). Call once before
+// Run.
 func (r *Runtime) Start(ctx context.Context) error {
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	events, err := r.commit(ctx, r.state, []world.EventDraft{{Payload: contracts.WorldEventPayload{WorldStartedEvent: &contracts.WorldStartedEvent{
-		Mode: contracts.WorldStartModeColdStart, Epoch: r.epoch}}}})
+	started := &contracts.WorldStartedEvent{Mode: contracts.WorldStartModeColdStart, Epoch: r.epoch}
+	cold := r.restoredFrom == nil
+	if !cold {
+		from := *r.restoredFrom
+		started.Mode, started.RestoredFromTick = contracts.WorldStartModeRestored, &from
+	}
+	events, err := r.change(ctx, cold, func(*world.State) ([]world.EventDraft, contracts.CommandID, error) {
+		return []world.EventDraft{{Payload: contracts.WorldEventPayload{WorldStartedEvent: started}}}, "", nil
+	})
 	if err != nil {
 		return err
 	}
@@ -303,14 +501,22 @@ func (r *Runtime) Tick(ctx context.Context) error {
 func (r *Runtime) tick(ctx context.Context) (bool, error) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
+	if err := r.stopped(); err != nil {
+		return false, err
+	}
 	if r.paused {
 		return false, nil
 	}
-	events, err := r.change(ctx, func(s *world.State) []world.EventDraft {
-		return s.Step(r.systems).Events
+	events, err := r.change(ctx, true, func(s *world.State) ([]world.EventDraft, contracts.CommandID, error) {
+		out, err := r.kernel.Step(s)
+		if err != nil {
+			// A kernel error already names its tick.
+			return nil, "", fmt.Errorf("runtime: %w", err)
+		}
+		return out.Events, "", nil
 	})
 	if err != nil {
-		return false, fmt.Errorf("runtime: tick %d: %w", r.state.Tick+1, err)
+		return false, err
 	}
 	r.publish(events, true)
 	return true, nil

@@ -76,10 +76,10 @@ The mind background, from the cognitive architecture docs, so the world plan doe
 
 **Tasks** — Execution plan: [W1 durable world and multi-rate kernel](2026-12-11-world-1-durable-kernel.md), approved 2026-12-11.
 
-- [ ] Durable event log (Postgres and file parity) and checkpoint save and load
-- [ ] Multi-rate kernel: system registry, fixed order, per-system cadence and phase
-- [ ] Restart into a new epoch: restore, replay to the same hash
-- [ ] `make db-test` in CI
+- [x] Durable event log (Postgres and file parity) and checkpoint save and load (W1 Tasks 2, 4, 6, 7, 8: one commit per tick, checkpoint v8, `SYMBIOS_STORE`)
+- [x] Multi-rate kernel: system registry, fixed order, per-system cadence and phase (W1 Task 1: `world.Kernel` over `Scheduled`)
+- [x] Restart into a new epoch: restore, replay to the same hash (W1 Tasks 5 and 9: `TestBreachRestartMidDrain` on the file store and Postgres; two headed viewers converge after a restart mid-drain)
+- [ ] `make db-test` in CI: runs in `.github/workflows/ci.yml` on the draft PR to `main`; not established at the Task 9 commit (local `make db-test` passed on Postgres 18.7)
 
 **Materials unlocked** — None directly. This unlocks time. Without it, seasons and ecology cannot be tested over multi-year runs.
 
@@ -372,3 +372,4 @@ Do not paper over these. Each one needs a ruling recorded as an amendment to the
 - [x] 2026-12-10: Jérôme ruled the mind waits until the world is finished (§5.1). Status lines, W0 tasks, W1 kernel basis, W2 rain scope and split-search risk, the W5 lava option, the review policy and contradiction 14 updated after a controller read.
 - [x] 2026-12-10: approved by Jérôme, with the edits above.
 - [ ] On approval, split W0-W7 into execution plans in the style of plans 1-5, and relabel the roadmap (plan 6 becomes 3.1.0, not 2.3.0).
+- [x] 2026-12-11: W1 built on `world/w1-durable-kernel` ([W1 plan](2026-12-11-world-1-durable-kernel.md), Tasks 1–9). Its gate evidence (the restart test on the file store and Postgres, two headed viewers, measurements on the M1 Max) is in the W1 plan's Ledger. The whole-branch review and the draft PR's CI run are pending.

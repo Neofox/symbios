@@ -2,6 +2,8 @@ package runtime
 
 import (
 	"encoding/json/v2"
+	"errors"
+	"fmt"
 	"math"
 	"os"
 	"path/filepath"
@@ -107,26 +109,39 @@ type editCheckpoint struct {
 
 // restoredRuntime resumes cp on data: a runtime whose log holds the first
 // cursor events of from and whose state is cp restored. It does not Start:
-// its log already holds world_started.
+// its log already holds world_started. Its kernel is built on the restored
+// state, as Restore builds it, so a changed schedule is refused.
 func restoredRuntime(t *testing.T, data WorldData, from []contracts.WorldEvent, cp editCheckpoint) (*Runtime, *MemoryEventLog) {
 	t.Helper()
 	log := NewMemoryEventLog()
 	log.events["wld_island"] = slices.Clone(from[:cp.cursor])
-	r, err := New(stagedConfig(), data, nil, log)
+	cfg, err := prepare(stagedConfig(), data)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if r.state, err = world.RestoreCheckpoint(cp.data, data.Bundle); err != nil {
+	s, err := world.RestoreCheckpoint(cp.data, data.Bundle)
+	if err != nil {
+		t.Fatal(err)
+	}
+	r, err := build(cfg, data, nil, log, s)
+	if err != nil {
 		t.Fatal(err)
 	}
 	return r, log
 }
 
-// Review focus 1: the staged dig and build through a CommandScript, resumed
-// from checkpoints taken mid-dig, between the two, mid-build and after, keep
-// the cold run's hash, stamped revisions and events on every tick. A fresh
-// script resumes by replaying the commands it already submitted.
-func TestIslandEditsRestoreContinuity(t *testing.T) {
+// coldEdits is the staged dig and build run cold through a CommandScript,
+// read on every tick, with a checkpoint taken after each tick.
+type coldEdits struct {
+	data                              WorldData
+	events                            []contracts.WorldEvent
+	ticks                             map[contracts.Tick]editTick
+	checkpoints                       map[contracts.Tick]editCheckpoint
+	digDone, buildAt, buildDone, last contracts.Tick
+}
+
+func runColdEdits(t *testing.T) coldEdits {
+	t.Helper()
 	data := stagedIsland(t)
 	const tail = 20 // ticks run after the script finishes
 	cold, coldLog := stagedRuntime(t, data)
@@ -134,9 +149,7 @@ func TestIslandEditsRestoreContinuity(t *testing.T) {
 	if err := script.Pump(t.Context(), cold); err != nil {
 		t.Fatal(err)
 	}
-	ticks := map[contracts.Tick]editTick{}
-	checkpoints := map[contracts.Tick]editCheckpoint{}
-	var digDone, buildAt, buildDone, last contracts.Tick
+	run := coldEdits{data: data, ticks: map[contracts.Tick]editTick{}, checkpoints: map[contracts.Tick]editCheckpoint{}}
 	for left := tail; left > 0; {
 		if err := cold.Tick(t.Context()); err != nil {
 			t.Fatal(err)
@@ -146,47 +159,55 @@ func TestIslandEditsRestoreContinuity(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		checkpoints[tick] = editCheckpoint{tick: tick, data: cp, cursor: int(coldLog.Cursor("wld_island"))}
-		if o, _ := cold.Outcome(stagedDigID); digDone == 0 && o.Status == contracts.ActionStatusCompleted {
-			digDone = tick
+		run.checkpoints[tick] = editCheckpoint{tick: tick, data: cp, cursor: int(coldLog.Cursor("wld_island"))}
+		if o, _ := cold.Outcome(stagedDigID); run.digDone == 0 && o.Status == contracts.ActionStatusCompleted {
+			run.digDone = tick
 		}
-		if o, _ := cold.Outcome(stagedBuildID); buildDone == 0 && o.Status == contracts.ActionStatusCompleted {
-			buildDone = tick
+		if o, _ := cold.Outcome(stagedBuildID); run.buildDone == 0 && o.Status == contracts.ActionStatusCompleted {
+			run.buildDone = tick
 		}
 		if err := script.Pump(t.Context(), cold); err != nil {
 			t.Fatal(err)
 		}
-		if o, ok := cold.Outcome(stagedBuildID); buildAt == 0 && ok {
-			buildAt = o.AppliedTick
+		if o, ok := cold.Outcome(stagedBuildID); run.buildAt == 0 && ok {
+			run.buildAt = o.AppliedTick
 		}
-		ticks[tick] = readEditTick(t, cold)
+		run.ticks[tick] = readEditTick(t, cold)
 		if script.Done() {
 			left--
 		}
 		if tick > 400 {
 			t.Fatal("the staged script did not finish")
 		}
-		last = tick
+		run.last = tick
 	}
-	coldEvents := committed(t, coldLog)
-	if digDone == 0 || buildAt != digDone || buildDone <= buildAt {
-		t.Fatalf("dig done %d, build applied %d, done %d", digDone, buildAt, buildDone)
+	run.events = committed(t, coldLog)
+	if run.digDone == 0 || run.buildAt != run.digDone || run.buildDone <= run.buildAt {
+		t.Fatalf("dig done %d, build applied %d, done %d", run.digDone, run.buildAt, run.buildDone)
 	}
-	if final := ticks[last]; final.blocks.Revision == 0 || final.chunk != final.blocks.Revision {
+	if final := run.ticks[run.last]; final.blocks.Revision == 0 || final.chunk != final.blocks.Revision {
 		t.Fatalf("the cold run ended unstamped: %+v", final)
 	}
+	return run
+}
 
+// Review focus 1: the staged dig and build through a CommandScript, resumed
+// from checkpoints taken mid-dig, between the two, mid-build and after, keep
+// the cold run's hash, stamped revisions and events on every tick. A fresh
+// script resumes by replaying the commands it already submitted.
+func TestIslandEditsRestoreContinuity(t *testing.T) {
+	cold := runColdEdits(t)
 	for _, at := range []struct {
 		name string
 		tick contracts.Tick
 	}{
-		{"mid-dig", digDone / 2},
-		{"between", digDone},
-		{"mid-build", (buildAt + buildDone) / 2},
-		{"after", buildDone},
+		{"mid-dig", cold.digDone / 2},
+		{"between", cold.digDone},
+		{"mid-build", (cold.buildAt + cold.buildDone) / 2},
+		{"after", cold.buildDone},
 	} {
 		t.Run(at.name, func(t *testing.T) {
-			r, log := restoredRuntime(t, data, coldEvents, checkpoints[at.tick])
+			r, log := restoredRuntime(t, cold.data, cold.events, cold.checkpoints[at.tick])
 			script := NewCommandScript(stagedCommands())
 			for tick := at.tick; ; tick++ {
 				if tick > at.tick {
@@ -197,31 +218,48 @@ func TestIslandEditsRestoreContinuity(t *testing.T) {
 				if err := script.Pump(t.Context(), r); err != nil {
 					t.Fatal(err)
 				}
-				if got := readEditTick(t, r); got != ticks[tick] {
-					t.Fatalf("tick %d: resumed %+v, cold %+v", tick, got, ticks[tick])
+				if got := readEditTick(t, r); got != cold.ticks[tick] {
+					t.Fatalf("tick %d: resumed %+v, cold %+v", tick, got, cold.ticks[tick])
 				}
-				if tick == last {
+				if tick == cold.last {
 					break
 				}
 			}
-			if got := committed(t, log); !reflect.DeepEqual(got, coldEvents) {
-				t.Fatalf("resumed run committed %d events, cold %d, or they differ", len(got), len(coldEvents))
+			if got := committed(t, log); !reflect.DeepEqual(got, cold.events) {
+				t.Fatalf("resumed run committed %d events, cold %d, or they differ", len(got), len(cold.events))
 			}
 		})
 	}
+}
 
-	// A seq the log assigns below the stamped revision fails the commit: here a
-	// resumed runtime whose log lost the events before its checkpoint.
-	stale := checkpoints[(buildAt+buildDone)/2]
+// D2 (plan 4 carry): the runtime stamps blocks before anything is written, so
+// a seq below the stamped revision fails the tick with nothing committed. Here
+// a resumed runtime's log lost the events before its checkpoint. A stamp
+// failure is a commit failure: the runtime stops (pre-flight M9).
+func TestStampFailureWritesNothing(t *testing.T) {
+	cold := runColdEdits(t)
+	stale := cold.checkpoints[(cold.buildAt+cold.buildDone)/2]
 	stale.cursor = 0
-	r, _ := restoredRuntime(t, data, coldEvents, stale)
-	for tick := stale.tick + 1; tick < buildDone; tick++ {
+	r, log := restoredRuntime(t, cold.data, cold.events, stale)
+	for tick := stale.tick + 1; tick < cold.buildDone; tick++ {
 		if err := r.Tick(t.Context()); err != nil {
 			t.Fatalf("tick %d: %v", tick, err)
 		}
 	}
-	if err := r.Tick(t.Context()); err == nil || !strings.Contains(err.Error(), "not above the block revision") {
+	cursor, events := log.Cursor("wld_island"), committed(t, log)
+	snap := r.Snapshot()
+	err := r.Tick(t.Context())
+	if err == nil || !strings.Contains(err.Error(), "not above the block revision") || !strings.Contains(err.Error(), fmt.Sprintf("tick %d", cold.buildDone)) {
 		t.Fatalf("the build's stale seq committed: %v", err)
+	}
+	if c := log.Cursor("wld_island"); c != cursor || !reflect.DeepEqual(committed(t, log), events) {
+		t.Fatalf("a failed stamp wrote: cursor %d, was %d", c, cursor)
+	}
+	if got := r.Snapshot(); got.Tick != snap.Tick || got.Revision != snap.Revision || got.Blocks != snap.Blocks {
+		t.Fatalf("a failed stamp published tick %d revision %d, was %d, %d", got.Tick, got.Revision, snap.Tick, snap.Revision)
+	}
+	if err := r.Tick(t.Context()); !errors.Is(err, ErrRuntimeFailed) {
+		t.Fatalf("tick after a failed stamp: %v", err)
 	}
 }
 

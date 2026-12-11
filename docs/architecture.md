@@ -378,7 +378,7 @@ Wave 0B added `assets/` and `apps/web/src/scene/`. Firmware belongs to Wave 1F a
   - observer protocol client.
 - **Not implemented, by design:**
   - simulation systems (1A);
-  - durable event log and checkpoints (1B);
+  - ~~durable event log and checkpoints (1B)~~: **done** in W1 (2026-12-11): per-tick commits to the Postgres `WorldLog` or the file store (`SYMBIOS_STORE`), checkpoint v8, the multi-rate kernel, and restart by restore and replay into a new epoch ([ADR 0008](adr/0008-persistence-and-migrations.md#amended-2026-12-11-w1-the-durable-world-log));
   - the scheduler and WebSocket stream (1D);
   - the renderer (0B);
   - panels (1E);
@@ -399,7 +399,7 @@ Wave 0B added `assets/` and `apps/web/src/scene/`. Firmware belongs to Wave 1F a
 | ~~Models and efforts~~: **decided**: Terra 6.2 `low` (deliberation), Sol 6.2 `high` (reflection); Terra API ID to confirm | Jérôme | 0006 |
 | Output caps per mode; verified prices; credit reset date and time zone; final thresholds; per-mode budget share | Jérôme (operator) + 1D | 0006, 0007 |
 | Tokenizer-based input estimate vs byte bound | 1C/1D | 0006 |
-| sqlc vs hand-written pgx; data retention | 1B | 0008 |
+| ~~sqlc vs hand-written pgx~~: **decided**: hand-written pgx (W1 D9). World log retention **decided**: events never pruned, newest 3 checkpoints per world (W1). Telemetry retention and long-run sizing stay open. | 1B | [0008](adr/0008-persistence-and-migrations.md#amended-2026-12-11-w1-the-durable-world-log) |
 | WebSocket library (`coder/websocket` proposed); delta coalescing rate; heartbeat interval | 1D | 0005 |
 | A validated `supersedesCommandId` cancels an interruptible walk atomically during admission. | 1A | [0004](adr/0004-action-lifecycle-and-determinism.md) |
 | ~~Public observer boundary~~: **decided**: LAN-only for Genesis; public access is a future feature that needs an ADR | Jérôme | 0009 |

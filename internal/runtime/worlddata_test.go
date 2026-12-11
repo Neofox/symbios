@@ -47,6 +47,15 @@ func (checkSystem) Name() string { return "check navigation" }
 
 func (f checkSystem) Step(s *world.State, _ *world.StepOutput) { f(s) }
 
+func (checkSystem) Cadence(*world.State) int { return 1 }
+func (checkSystem) Dirty(*world.State) []int { return nil }
+
+// Spec declares what Navigation reads (the blocks, the entities' boxes and
+// the walking-blocking scenery) and no writes: it runs before actions.
+func (checkSystem) Spec() world.SystemSpec {
+	return world.SystemSpec{Version: 1, Reads: []world.Facet{world.FacetBlocks, world.FacetEntities, world.FacetScenery}}
+}
+
 func TestInstalledBlocksReachRuntimeSystems(t *testing.T) {
 	worldDir, assetDir := installedIsland(t)
 	t.Chdir(t.TempDir())

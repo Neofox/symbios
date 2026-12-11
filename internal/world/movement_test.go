@@ -290,7 +290,7 @@ func TestMovementCheckpointBetweenCellCentres(t *testing.T) {
 		t.Fatal(err)
 	}
 	var cp checkpoint
-	if err := json.Unmarshal(raw, &cp); err != nil || cp.Version != checkpointVersion {
+	if err := json.Unmarshal(raw, &cp); err != nil || cp.Version != CheckpointVersion {
 		t.Fatalf("terrain checkpoint without an active move: version %d, %v", cp.Version, err)
 	}
 }

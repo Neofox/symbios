@@ -111,7 +111,7 @@ func (s *State) walkTarget(p *contracts.MoveToParams) (walkTarget, float64, cont
 
 func (s *State) stepMove(a *activeAction, out *StepOutput) bool {
 	m := a.Move
-	rec := s.Commands.byID[a.CommandID]
+	rec := s.Commands.mut(a.CommandID)
 	actor, reason := s.walkActor(a.CreatureID)
 	fail := func(reason contracts.ActionReasonCode) bool {
 		updateMoveProgress(&rec.Outcome, m)

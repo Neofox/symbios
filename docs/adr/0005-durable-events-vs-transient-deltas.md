@@ -41,7 +41,7 @@ Conflating the two either makes poses durable, which is expensive, or makes hist
 4. **Ordering:**
    - A semantic state change, such as an inventory change, is sent as its durable event first and its delta second.
    - Poses and action progress may be streamed before the commit that eventually records the action's outcome. They are never authoritative.
-   - A restart resumes from the last committed checkpoint, not from the last streamed pose.
+   - A restart resumes at the last durable tick, the latest checkpoint plus the log's replayed tail (W1, ADR 0008 amendment), not from the last streamed pose. Its `world_started {mode: restored}` is a durable event in a new epoch.
 5. **Resume:**
    - The client connects with `?epoch=&revision=` (`StreamTracker.resumeParams()`). The server answers `hello { epoch, resume: deltas | snapshot }`.
    - If the epoch differs from the one the client held, all transient state is void: `epoch_changed`, then resync.
@@ -61,7 +61,7 @@ The Go test `tests/contracts/invariants_test.go` checks that producer-side fixtu
 
 - Observers can drop and rejoin at any time. A gap costs one snapshot.
 - History is exact. Timeline, journal and "since last visit" views build on `seq` and never on revision.
-- In Wave 0A the event log is in memory (`runtime.MemoryEventLog`). Durability of the event, command and checkpoint transaction is Wave 1B. A non-durable log that restarts would hand out reused seqs, so the 409 rule protects clients.
+- Since W1 (2026-12-11) the event, command and checkpoint transaction is durable (Postgres or the file store, ADR 0008 amendment), and a restart continues the same seqs. `SYMBIOS_STORE=memory` keeps the log in memory for development only; such a runtime restarts from seq 1 and hands out reused seqs, so the 409 rule still protects clients.
 
 ## Alternatives
 

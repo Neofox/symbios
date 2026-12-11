@@ -38,7 +38,24 @@ type State struct {
 	order          []contracts.EntityID // ascending; the only iteration order
 	nextEntity     uint64
 	Commands       *CommandBook
+
+	// schedule is the kernel's schedule: the one NewKernel last bound, or the
+	// one RestoreCheckpoint loaded. scheduleSaved marks a non-empty restored
+	// schedule, which NewKernel must match (D8). durableCursor is the last seq
+	// whose effects the state includes. The checkpoint saves all three; the
+	// hash covers none.
+	schedule      []ScheduleEntry
+	scheduleSaved bool
+	durableCursor contracts.EventCursor
 }
+
+// SetDurableCursor records the last event seq whose effects s includes, for
+// the next checkpoint. It does not change the hash.
+func (s *State) SetDurableCursor(c contracts.EventCursor) { s.durableCursor = c }
+
+// DurableCursor is the cursor SetDurableCursor recorded or the checkpoint
+// carried.
+func (s *State) DurableCursor() contracts.EventCursor { return s.durableCursor }
 
 // NewState creates tick zero from an installed bundle.
 func NewState(bundle *Bundle, initial []contracts.Entity) (*State, error) {

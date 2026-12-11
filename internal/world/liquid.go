@@ -76,10 +76,21 @@ func (l liquidLimits) orDefaults() liquidLimits {
 
 func (LiquidSystem) Name() string { return "liquids" }
 
+// Spec declares the liquids first in the kernel: they read the blocks, their
+// own state and inputs, and the creatures' feet, and write cells and bodies.
+// Its Phase must stay 0: Step gates each liquid on tick % StepTicks itself,
+// so any other phase would leave the kernel stepping it only on ticks where
+// no liquid is due, and the water would stop.
+func (LiquidSystem) Spec() SystemSpec {
+	return SystemSpec{Version: 1,
+		Reads:  []Facet{FacetBlocks, FacetLiquids, FacetLiquidInputs, FacetEntities},
+		Writes: []Facet{FacetBlocks, FacetLiquids},
+		Emits:  []string{"blocks_changed"}}
+}
+
 // Cadence is the gcd of the bundle's liquids' stepTicks (I38): the system
-// does nothing on a tick that is not its multiple. It is 0 for a bundle with
-// no liquid, which never steps. No production code consults it yet
-// (Scheduled).
+// does nothing on a tick that is not its multiple, and the kernel steps it
+// only on those. It is 0 for a bundle with no liquid, which never steps.
 func (LiquidSystem) Cadence(s *State) int {
 	g := 0
 	for _, spec := range s.bundle.liquidSpecs {
