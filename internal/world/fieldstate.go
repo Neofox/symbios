@@ -13,17 +13,25 @@ type fieldGeneration struct{ marker byte }
 type fieldState struct {
 	fieldRecord
 	owner *fieldGeneration
+
+	// Derived from the current surfaces and offsets, never saved.
+	landColumns [4]int64
+	covered     []Cell // liquid tops under a solid, ordered by column
+	unflushedML int64
 }
 
 type fieldRecord struct {
-	Patches            []*fieldPatch `json:"patches"`
-	Active             []patchKey    `json:"active"`
-	Pending            []bedBalance  `json:"pending"`            // sites with no receiving surface yet
-	ExcavatedNutrients int64         `json:"excavatedNutrients"` // cumulative loss for the nutrient ledger
+	fieldLedger
+	RainMM   [4]int64      `json:"rainMm"`
+	PoolRain []poolCredit  `json:"poolRain"`
+	Patches  []*fieldPatch `json:"patches"`
+	Active   []patchKey    `json:"active"`
+	Pending  []bedBalance  `json:"pending"` // sites with no receiving surface yet
 }
 
 type fieldPatch struct {
 	Key               patchKey     `json:"key"`
+	AppliedMM         [4]int64     `json:"appliedMm"`
 	GroundML          int64        `json:"groundMl"`
 	GroundRemainderUL int64        `json:"groundRemainderUl"`
 	Zones             []fieldZone  `json:"zones"`
@@ -79,6 +87,8 @@ func (f *fieldState) detach() {
 		f.Patches = slices.Clone(f.Patches)
 		f.Active = slices.Clone(f.Active)
 		f.Pending = slices.Clone(f.Pending)
+		f.PoolRain = slices.Clone(f.PoolRain)
+		f.covered = slices.Clone(f.covered)
 	}
 }
 
@@ -121,8 +131,11 @@ func (s *State) savedFields() *fieldRecord {
 // output compares directly; allow reordered object members on input too.
 func (r *fieldRecord) UnmarshalJSON(data []byte) error {
 	type wire fieldRecord
-	var v wire
-	if err := json.Unmarshal(data, &v, json.RejectUnknownMembers(true)); err != nil {
+	return decodeCompleteRecord(data, (*wire)(r))
+}
+
+func decodeCompleteRecord(data []byte, v any) error {
+	if err := json.Unmarshal(data, v, json.RejectUnknownMembers(true)); err != nil {
 		return err
 	}
 	b, err := json.Marshal(v)
@@ -135,7 +148,6 @@ func (r *fieldRecord) UnmarshalJSON(data []byte) error {
 			return fmt.Errorf("world: incomplete field checkpoint record")
 		}
 	}
-	*r = fieldRecord(v)
 	return nil
 }
 
@@ -193,11 +205,23 @@ func (s *State) restoreFields(r *fieldRecord) error {
 	}
 	// The private lab reports whole-world balances in exact integers.
 	// Check remaining headroom before summing untrusted checkpoint values.
-	const limit = 1<<53 - 1
-	if r.ExcavatedNutrients < 0 || r.ExcavatedNutrients > limit {
-		return fmt.Errorf("world: invalid field nutrient loss")
+	if !r.fieldLedger.valid() {
+		return fmt.Errorf("world: invalid field counters")
 	}
-	waterRoom, stockRoom := fieldRoom(limit*1000), limit-r.ExcavatedNutrients
+	waterRoom, stockRoom := fieldRoom(fieldLimit*1000), fieldLimit-r.ExcavatedNutrients
+	for _, mm := range r.RainMM {
+		if mm < 0 || mm > fieldLimit/columnMLPerMM {
+			return fmt.Errorf("world: invalid field rain depth")
+		}
+	}
+	x := s.liquids.index
+	for i, c := range r.PoolRain {
+		b, ok := x.slotOf(c.Body)
+		if !ok || fixedLevel(x.kindOf(b)) || x.liquidOf(b) != s.bundle.fields.water || c.ML <= 0 || !waterRoom.take(c.ML, 0) ||
+			i > 0 && r.PoolRain[i-1].Body >= c.Body {
+			return fmt.Errorf("world: invalid field pool rain %d", i)
+		}
+	}
 	for i, b := range r.Pending {
 		c := b.Bed
 		if !s.volume.Inside(c.X, c.Y, c.Z) || !waterRoom.takeFilm(r.Pending, i) {
@@ -215,6 +239,11 @@ func (s *State) restoreFields(r *fieldRecord) error {
 		}
 		p.groundCapacityML = g.groundCapacityML
 		p.terrain = g.terrain
+		for j, mm := range p.AppliedMM {
+			if mm < 0 || mm > r.RainMM[j] {
+				return fmt.Errorf("world: invalid field rain offset in patch %d", i)
+			}
+		}
 		rates := make(map[int]rateCarry)
 		for j, zone := range g.Zones {
 			z := &p.Zones[j]
@@ -242,5 +271,11 @@ func (s *State) restoreFields(r *fieldRecord) error {
 		}
 	}
 	s.fields = f
-	return nil
+	for i, p := range f.Patches {
+		if !waterRoom.take(s.patchRain(p, false), 0) {
+			return fmt.Errorf("world: invalid field rain total at patch %d", i)
+		}
+	}
+	s.indexRain()
+	return s.CheckFieldBalances()
 }

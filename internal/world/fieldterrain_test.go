@@ -307,6 +307,11 @@ func TestW3SurfacesRepartition(t *testing.T) {
 	zone := terrainPatch(t, s, left).zoneAt(left)
 	zone.WaterML, zone.WaterRemainderUL = 40_000, 3
 	zone.TempDeciC, zone.Nutrients = -15, 7
+	// The hand-seeded zone replaces the ordinary 37,500 mL and nine
+	// nutrient units at opening.
+	s.fields.OpeningML += 2500
+	s.fields.OpeningRemainderUL = 3
+	s.fields.OpeningNutrients -= 2
 	zone.InfiltrationRemainder, zone.DrainageRemainder = 13, 21
 	original := mustHash(t, s)
 	staged := s.Clone()
@@ -334,6 +339,7 @@ func TestW3SurfacesRepartition(t *testing.T) {
 	// capacity and its exact fraction move out to the new local surface.
 	zone = terrainPatch(t, s, left).zoneAt(left)
 	zone.WaterML = 70_000
+	s.fields.OpeningML += 30_000
 	stampTerrain(t, s, cellWrite{C: middle, M: air})
 	sample, ok := s.FieldAt(Cell{middle.X, 0, middle.Z})
 	if !ok || sample.FilmML != 20000 || sample.FilmRemainderUL != 3 || sample.HasSoil {
@@ -361,6 +367,8 @@ func TestW3SurfacesPending(t *testing.T) {
 	}, nil)
 	p := terrainPatch(t, s, bed)
 	p.Beds = []bedBalance{{Bed: bed, FilmML: 250, FilmRemainderUL: 9}}
+	s.fields.OpeningML += 250
+	s.fields.OpeningRemainderUL += 9
 	stampTerrain(t, s, cellWrite{C: bed, M: air})
 	if _, ok := s.FieldAt(bed); ok || len(s.fields.Patches) != 0 || len(s.fields.Pending) != 1 || s.fields.ExcavatedNutrients != 3 {
 		t.Fatalf("last support retained or unaccounted: %+v", s.fields.fieldRecord)
@@ -393,6 +401,7 @@ func TestW3SurfacesCheckpoint(t *testing.T) {
 	bed := Cell{0, 1, 0}
 	p := terrainPatch(t, s, bed)
 	p.Beds = []bedBalance{{Bed: bed, FilmML: 1}}
+	s.fields.OpeningML++
 	for _, tc := range []struct {
 		name        string
 		breakRecord func(*fieldState, *fieldPatch)
@@ -420,6 +429,8 @@ func TestW3SurfacesCheckpoint(t *testing.T) {
 	}
 	p = terrainPatch(t, s, bed)
 	p.Beds[0] = bedBalance{Bed: bed, FilmRemainderUL: 750}
+	s.fields.OpeningML--
+	s.fields.OpeningRemainderUL = 750
 	restored := requireRestores(t, s, "fractional-only film")
 	if sample, _ := restored.FieldAt(bed); sample.FilmML != 0 || sample.FilmRemainderUL != 750 {
 		t.Fatalf("film: %+v", sample)

@@ -37,12 +37,20 @@ type liquidRun struct {
 
 // liquidLedger is one liquid's cumulative transfers across its boundary
 // (W4, R1). Per liquid, after every step, the finite bodies hold their
-// litres at tick zero + SpringOut − SeaIn + SeaOut + InputIn.
+// litres at tick zero + SpringOut − SeaIn + SeaOut + InputIn
+// + FieldIn − FieldOut. Only committed whole litres cross this boundary.
 type liquidLedger struct {
 	SpringOut int64 `json:"springOut"`
 	SeaIn     int64 `json:"seaIn"`
 	SeaOut    int64 `json:"seaOut"`
 	InputIn   int64 `json:"inputIn"`
+	FieldIn   int64 `json:"fieldIn"`
+	FieldOut  int64 `json:"fieldOut"`
+}
+
+func (l *liquidLedger) UnmarshalJSON(data []byte) error {
+	type wire liquidLedger
+	return decodeCompleteRecord(data, (*wire)(l))
 }
 
 type waitReason string
@@ -194,7 +202,7 @@ type savedLiquid struct {
 	Scans    []liquidScan                `json:"scans"`
 	Lips     []savedLips                 `json:"lips"`
 	Splits   []splitState                `json:"splits"`
-	Ledger   liquidLedger                `json:"ledger"`
+	Ledger   *liquidLedger               `json:"ledger"`
 }
 
 // savedLips is one body's lips, ascending volume indices. A body without lips
@@ -212,7 +220,7 @@ func (s *State) savedLiquids() []savedLiquid {
 	for k, spec := range s.bundle.liquidSpecs {
 		run := s.liquids.runs[k]
 		saved := savedLiquid{Material: spec.Slug, Denied: slices.Clone(run.denied), Dirty: make([]int64, len(run.dirty)), Waiting: slices.Clone(run.waiting),
-			Scans: slices.Clone(run.scans), Lips: []savedLips{}, Splits: []splitState{}, Ledger: run.ledger}
+			Scans: slices.Clone(run.scans), Lips: []savedLips{}, Splits: []splitState{}, Ledger: &run.ledger}
 		for _, sp := range run.splits {
 			saved.Splits = append(saved.Splits, sp.clone())
 		}
@@ -300,7 +308,11 @@ func (s *State) restoreLiquids(saved []savedLiquid, inputs []LiquidInput, nextBo
 		if len(in.Scans) > 0 {
 			run.scans = slices.Clone(in.Scans)
 		}
-		run.ledger = in.Ledger
+		if in.Ledger == nil || in.Ledger.FieldIn < 0 || in.Ledger.FieldOut < 0 ||
+			((s.bundle.fields == nil || spec.Material != s.bundle.fields.water) && (in.Ledger.FieldIn != 0 || in.Ledger.FieldOut != 0)) {
+			return fmt.Errorf("world: invalid checkpoint liquid ledger for %s", spec.Slug)
+		}
+		run.ledger = *in.Ledger
 		if err := s.checkSplits(spec, in.Splits); err != nil {
 			return err
 		}

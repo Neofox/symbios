@@ -14,15 +14,16 @@ const millisPerHour int64 = 3_600_000
 var rainInputIDs = [...]string{"weather.northwest", "weather.northeast", "weather.southwest", "weather.southeast"}
 
 // RainSystem converts the last water step's precipitation into whole
-// millimetres of water over each region. LiquidSystem applies each input
-// to its own finite surface columns and owns all volume rounding.
+// millimetres over each region. Fields partition each pulse if enabled.
+// Legacy bundles continue to drive LiquidSystem's area inputs.
 type RainSystem struct{}
 
 func (RainSystem) Name() string       { return "rain" }
 func (RainSystem) Dirty(*State) []int { return nil }
 func (RainSystem) Spec() SystemSpec {
-	return SystemSpec{Version: 1, After: []string{"weather"},
-		Reads: []Facet{FacetWeather, FacetLiquidInputs}, Writes: []Facet{FacetWeather, FacetLiquidInputs}}
+	return SystemSpec{Version: 2, After: []string{"weather"},
+		Reads:  []Facet{FacetWeather, FacetLiquidInputs, FacetBlocks, FacetLiquids, FacetFields},
+		Writes: []Facet{FacetWeather, FacetLiquidInputs, FacetFields}}
 }
 func (RainSystem) Cadence(s *State) int {
 	if s.weather != nil {
@@ -53,7 +54,11 @@ func (rain RainSystem) Step(s *State, _ *StepOutput) {
 		remainders[i] = amount % millisPerHour
 		changed = changed || region.RainRemainder != remainders[i]
 		if mm := amount / millisPerHour; mm > 0 {
-			pulses = append(pulses, LiquidInput{ID: rainInputIDs[i], Area: s.weatherArea(i), Material: "water", MmPerStep: mm})
+			if s.fields != nil {
+				s.admitRain(region.ID, mm)
+			} else {
+				pulses = append(pulses, LiquidInput{ID: rainInputIDs[i], Area: s.weatherArea(i), Material: "water", MmPerStep: mm})
+			}
 		}
 	}
 	if changed {
@@ -94,7 +99,7 @@ func (s *State) setRainInputs(pulses []LiquidInput) {
 func (s *State) checkRainInput(in LiquidInput, region int) error {
 	step := int64((RainSystem{}).Cadence(s))
 	maxDepth := (millisPerHour - 1 + step*s.StepMillis*maxWeatherRainMmPerHour) / millisPerHour
-	if step == 0 || in.Material != "water" || in.Area != s.weatherArea(region) || in.MmPerStep <= 0 || in.MmPerStep > maxDepth {
+	if s.bundle.fields != nil || step == 0 || in.Material != "water" || in.Area != s.weatherArea(region) || in.MmPerStep <= 0 || in.MmPerStep > maxDepth {
 		return fmt.Errorf("world: invalid regional rain input %s", in.ID)
 	}
 	return nil

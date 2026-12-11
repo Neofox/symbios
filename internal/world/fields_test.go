@@ -167,6 +167,7 @@ func TestW3FieldStateCloneCheckpoint(t *testing.T) {
 	z := p.zoneAt(bed)
 	z.WaterML -= 37
 	z.Nutrients--
+	staged.fields.UptakeNutrients++
 	z.TempDeciC = -23
 	z.InfiltrationRemainder = millisPerHour - 1
 	z.DrainageRemainder = 17

@@ -217,6 +217,10 @@ func (s *State) initFields() {
 		}
 	}
 	s.fields = f
+	s.indexRain()
+	open := s.WaterBudget()
+	f.OpeningML, f.OpeningRemainderUL = open.StoredML, open.StoredRemainderUL
+	f.OpeningNutrients = open.AvailableNutrients
 }
 
 func (p *fieldPatch) zoneAt(bed Cell) *fieldZone {
@@ -239,6 +243,9 @@ func (s *State) FieldAt(bed Cell) (FieldSample, bool) {
 	out := FieldSample{GroundML: p.GroundML, GroundRemainderUL: p.GroundRemainderUL,
 		DepthMM: s.liquids.index.bedDepthMM(bed, s.bundle.fields.water)}
 	if j == len(column)-1 {
+		if top, _ := s.liquids.index.top(bed.X, bed.Z); top < bed.Y {
+			out.FilmML = s.fields.rainML(p, column[j].region)
+		}
 		// Water transmits direct light. Only a higher solid screens it.
 		sky, _ := s.CelestialAt(s.Tick)
 		r := &s.weather.Regions[column[j].region]
@@ -250,7 +257,7 @@ func (s *State) FieldAt(bed Cell) (FieldSample, bool) {
 		out.WaterML, out.CapacityML, out.Nutrients, out.TempDeciC = z.WaterML, z.capacityML, z.Nutrients, z.TempDeciC
 	}
 	if j, ok := slices.BinarySearchFunc(p.Beds, bed, compareBalance); ok {
-		out.FilmML = p.Beds[j].FilmML
+		out.FilmML += p.Beds[j].FilmML
 		out.FilmRemainderUL = p.Beds[j].FilmRemainderUL
 	}
 	return out, true

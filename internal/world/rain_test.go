@@ -268,3 +268,60 @@ func TestRainInstalledStormCreditsFiniteWater(t *testing.T) {
 	}
 	t.Fatal("no installed storm credited the southeast pond")
 }
+
+// The rate drops to zero exactly when the old rate completes its first
+// millimetre. Sleep through a long dry gap and resume without a second
+// credit for the old interval. Each pulse covers 64 land columns.
+func TestW3RainBoundaryAndRestart(t *testing.T) {
+	m, cat := fieldTestInputs(t)
+	build := func() *State {
+		s := liquidTestState(t, m, cat, fieldTestFill, nil)
+		holdRain(s, [4]int{6})
+		for range 5995 {
+			s.Step([]System{RainSystem{}})
+		}
+		return s
+	}
+	s := build()
+	if s.WaterBudget().AdmittedRainML != 0 || s.weather.Regions[0].RainRemainder != 3_597_000 {
+		t.Fatalf("wrong credit at step 1199: %+v", s.WaterBudget())
+	}
+	h := mustHash(t, s)
+	var want string
+	for _, next := range []*State{build(), s.Clone(), requireRestores(t, s, "W3 rain remainder")} {
+		next.Tick = 6000
+		sample := *next.weather
+		sample.UpdatedTick = next.Tick
+		sample.Regions[0].PreviousRainMmPerHour = 6
+		next.weather = &sample
+		holdRain(next, [4]int{})
+		RainSystem{}.Step(next, &StepOutput{})
+		if got := next.WaterBudget(); got.AdmittedRainML != 16_000 || got.FilmML != 16_000 || got.ResidualML != 0 || len(next.LiquidInputs()) > 0 {
+			t.Fatalf("step 1200: %+v", got)
+		}
+		next = requireRestores(t, next, "first pulse before exchange")
+		for range 100_000 {
+			next.Tick += 5
+			RainSystem{}.Step(next, &StepOutput{})
+		}
+		if got := next.WaterBudget(); got.AdmittedRainML != 16_000 || got.FilmML != 16_000 {
+			t.Fatalf("dry spell: %+v", got)
+		}
+		holdRain(next, [4]int{6})
+		for range 1200 {
+			next.Tick += 5
+			RainSystem{}.Step(next, &StepOutput{})
+		}
+		if got := next.WaterBudget(); got.AdmittedRainML != 32_000 || got.ResidualML != 0 {
+			t.Fatalf("resumed: %+v", got)
+		}
+		if got := mustHash(t, next); want != "" && got != want {
+			t.Fatal("restored or repeated rain diverged")
+		} else {
+			want = got
+		}
+	}
+	if mustHash(t, s) != h {
+		t.Fatal("clone changed original")
+	}
+}

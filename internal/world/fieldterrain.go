@@ -169,6 +169,9 @@ func (s *State) rebuildPatch(origin Cell) {
 	}
 	f.detach()
 	next.owner = f.owner
+	// The old surfaces received their entire catch before the first
+	// write. No new surface inherits rain from an earlier pulse.
+	next.AppliedMM = f.RainMM
 	if exists {
 		old := f.Patches[i]
 		s.repartition(old, next)

@@ -62,10 +62,11 @@ func (s *State) applyCells(writes []cellWrite) []contracts.BlockCellChange {
 // liquid index and the dirty sets at once; finish refreshes the pages and
 // the wet bits once for the batch and lists its changes.
 type cellBatch struct {
-	s     *State
-	done  []appliedWrite
-	pages []int
-	dirty []int32 // cells to mark dirty at finish, when no dirty pass is running
+	s           *State
+	rainColumns map[Cell]bool // first write in each column, only with fields
+	done        []appliedWrite
+	pages       []int
+	dirty       []int32 // cells to mark dirty at finish, when no dirty pass is running
 }
 
 type appliedWrite struct {
@@ -98,6 +99,19 @@ func (b *cellBatch) write(w cellWrite) bool {
 			panic(fmt.Sprintf("world: a write of liquid %d at %v names body %s, but the cell is %s's", w.M, c, x.idOf(w.Body), x.idOf(x.slotAt(c))))
 		}
 		body = w.Body
+	}
+	if s.fields != nil && from != w.M {
+		column := Cell{X: c.X, Z: c.Z}
+		if !b.rainColumns[column] {
+			if b.rainColumns == nil {
+				b.rainColumns = make(map[Cell]bool)
+			}
+			b.rainColumns[column] = true
+			if i, ok := s.fields.patchIndex(s.bundle.fields.patchKey(c.X, c.Z)); ok {
+				s.flushPatchRain(i)
+			}
+			s.countRainColumn(c.X, c.Z, -1)
+		}
 	}
 	if !v.Set(c.X, c.Y, c.Z, w.M) {
 		return false
@@ -154,6 +168,13 @@ func (b *cellBatch) finish() []contracts.BlockCellChange {
 		}
 		if len(solids) > 0 {
 			s.rebuildBeds(solids)
+		}
+		for _, a := range b.done {
+			c := Cell{X: a.c.X, Z: a.c.Z}
+			if b.rainColumns[c] {
+				s.countRainColumn(c.X, c.Z, 1)
+				delete(b.rainColumns, c)
+			}
 		}
 	}
 
@@ -259,6 +280,9 @@ func (s *State) setWater(bodies []contracts.WaterBody) {
 			seeds = append(seeds, x.index(cellOf(p)))
 		}
 		x.setPending(b, seeds)
+	}
+	if s.fields != nil && len(s.fields.PoolRain) > 0 {
+		s.reassignPoolRain()
 	}
 	s.volume.SetWater(bodies)
 	s.waterWrites++
