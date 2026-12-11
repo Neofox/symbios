@@ -94,7 +94,7 @@ Without `SYMBIOS_TEST_DATABASE_URL`, the Postgres tests are skipped, not passed.
 | `internal/budget` | LLM spend ledger, grants, settlement |
 | `apps/mind` | TypeScript cognition worker: OpenAI provider and rule-based fallback |
 | `apps/web` | Observer client: protocol client and Three.js voxel renderer |
-| `contracts/v1` | Versioned JSON Schemas, the single source of truth (protocol 4.0.0) |
+| `contracts/v1` | Versioned JSON Schemas, the single source of truth (protocol 4.1.0) |
 | `generated`, `packages/contracts` | Generated Go and TypeScript bindings, never hand-written |
 | `worlds/island` | Genesis Island manifest and entities |
 | `docs` | Architecture (the specification), ADRs, brainstorming, and plans |

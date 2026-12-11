@@ -3,7 +3,7 @@
 
 import type * as T from "./types.ts";
 
-export const CURRENT_PROTOCOL_VERSION = "4.0.0";
+export const CURRENT_PROTOCOL_VERSION = "4.1.0";
 export const SCHEMA_BASE_URI = "https://symbios.invalid/contracts/v1/";
 
 /** Absolute schema location of every contract. */
@@ -163,6 +163,8 @@ export const schemaLocations = {
   Baseline: "https://symbios.invalid/contracts/v1/environment-mapping.schema.json#/$defs/Baseline",
   FreshnessPolicy: "https://symbios.invalid/contracts/v1/environment-mapping.schema.json#/$defs/FreshnessPolicy",
   Environment: "https://symbios.invalid/contracts/v1/environment.schema.json",
+  WeatherRegion: "https://symbios.invalid/contracts/v1/environment.schema.json#/$defs/WeatherRegion",
+  SeasonalCondition: "https://symbios.invalid/contracts/v1/environment.schema.json#/$defs/SeasonalCondition",
   EnvironmentVariable: "https://symbios.invalid/contracts/v1/environment.schema.json#/$defs/EnvironmentVariable",
   EnvironmentSource: "https://symbios.invalid/contracts/v1/environment.schema.json#/$defs/EnvironmentSource",
   Freshness: "https://symbios.invalid/contracts/v1/environment.schema.json#/$defs/Freshness",
@@ -235,6 +237,8 @@ export const schemaLocations = {
   BlockMaterial: "https://symbios.invalid/contracts/v1/world-manifest.schema.json#/$defs/BlockMaterial",
   LiquidRules: "https://symbios.invalid/contracts/v1/world-manifest.schema.json#/$defs/LiquidRules",
   BlockCategory: "https://symbios.invalid/contracts/v1/world-manifest.schema.json#/$defs/BlockCategory",
+  ClimateRules: "https://symbios.invalid/contracts/v1/world-manifest.schema.json#/$defs/ClimateRules",
+  WeatherRegionLayout: "https://symbios.invalid/contracts/v1/world-manifest.schema.json#/$defs/WeatherRegionLayout",
   ClockRules: "https://symbios.invalid/contracts/v1/world-manifest.schema.json#/$defs/ClockRules",
   PlacementBounds: "https://symbios.invalid/contracts/v1/world-manifest.schema.json#/$defs/PlacementBounds",
   PerceptionRules: "https://symbios.invalid/contracts/v1/world-manifest.schema.json#/$defs/PerceptionRules",
@@ -408,6 +412,8 @@ export interface ContractTypes {
   Baseline: T.Baseline;
   FreshnessPolicy: T.FreshnessPolicy;
   Environment: T.Environment;
+  WeatherRegion: T.WeatherRegion;
+  SeasonalCondition: T.SeasonalCondition;
   EnvironmentVariable: T.EnvironmentVariable;
   EnvironmentSource: T.EnvironmentSource;
   Freshness: T.Freshness;
@@ -480,6 +486,8 @@ export interface ContractTypes {
   BlockMaterial: T.BlockMaterial;
   LiquidRules: T.LiquidRules;
   BlockCategory: T.BlockCategory;
+  ClimateRules: T.ClimateRules;
+  WeatherRegionLayout: T.WeatherRegionLayout;
   ClockRules: T.ClockRules;
   PlacementBounds: T.PlacementBounds;
   PerceptionRules: T.PerceptionRules;

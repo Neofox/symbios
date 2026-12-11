@@ -2,7 +2,9 @@
 
 `contracts/v1/` is the single source of truth for every message that crosses a process or language boundary. Nobody writes DTOs by hand. Go and TypeScript bindings, schema copies and typed fixtures are generated from these files by `tools/contractgen`. CI fails when generated output drifts (`make check-gen`).
 
-The wire protocol is **4.0.0**. Creature observations expose each visible resource’s type and apparent fill (empty, partial or full) and each plant’s visible growth stage. Exact counts, regeneration rates, growth progress and planting ticks belong to the authoritative entity contract. Snapshots and heartbeats carry the current block fingerprint and its event revision under [ADR 0012](../docs/adr/0012-block-world.md).
+The wire protocol is **4.1.0**. Creature observations expose each visible resource’s type and apparent fill (empty, partial or full) and each plant’s visible growth stage. Exact counts, regeneration rates, growth progress and planting ticks belong to the authoritative entity contract. Snapshots and heartbeats carry the current block fingerprint and its event revision under [ADR 0012](../docs/adr/0012-block-world.md).
+
+The island's optional `climate` configures its 60-day year, 25° axial tilt, 40° north latitude and quadrant layout. Each day lasts 43,200,000 simulated milliseconds at the existing 100 ms tick. The bundle ID covers the complete manifest bytes. World snapshots and deltas sample the southeast quadrant containing the installed spawn. Observations sample the creature's quadrant. A regional Environment can identify its `region` and rolling `seasonalCondition`. Weather measurements use the existing `variables` array and provenance fields. See [ADR 0013](../docs/adr/0013-regional-weather-contract.md) for the block boundaries, units and domains.
 
 The generator can also load a schema namespace that is not part of the wire protocol (`loadModel` takes additional sources). None is installed: the island's old terrain v3 disk format was retired with the viewer's move to blocks. The Go runtime and the viewer load the block world.
 
@@ -34,7 +36,7 @@ These rules keep the bindings simple, the validators equivalent across languages
 4. Every number has a finite `minimum` and `maximum`. Integers stay within ±(2^53−1), so JS numbers are exact.
 5. Every string has `maxLength` or an anchored (`^…$`) `pattern`. Every array has `maxItems`.
 6. Enum values are `lower_snake_case`.
-7. No maps (`additionalProperties: <schema>`), no `patternProperties`, no `format`, no `if/then/else`, no `allOf`.
+7. No maps (`additionalProperties: <schema>`), `patternProperties`, or `format`. Canonical objects may use `allOf` solely for validation-only scalar conditions. Each `if` selects one constant from a required enum field. Its `then` constrains required fields to enum members or bounded numbers. See [ADR 0013](../docs/adr/0013-regional-weather-contract.md).
 8. References target a file root or `/$defs/<Name>`. Every `$ref` must resolve.
 
 ## Nullability and optionality

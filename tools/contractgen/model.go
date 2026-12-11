@@ -232,7 +232,7 @@ func (m *model) build(t *namedType) {
 		m.buildUnion(t)
 	case n.getString("type") == "object":
 		t.kind = kindStruct
-		m.checkKeys(f, ptr, n, typeKeys)
+		m.checkKeys(f, ptr, n, append(slices.Clone(typeKeys), "allOf"))
 		m.buildStruct(t)
 	case n.has("enum"):
 		t.kind = kindEnum
@@ -290,6 +290,9 @@ func (m *model) buildStruct(t *namedType) {
 		}
 		t.fields = append(t.fields, fl)
 	}
+	if cases := n.get("allOf"); cases != nil {
+		m.checkScalarConditions(t, cases)
+	}
 	if one := n.get("oneOf"); one != nil {
 		if strict {
 			m.errorf(f, ptr, "strict-output schemas cannot use oneOf")
@@ -308,6 +311,52 @@ func (m *model) buildStruct(t *namedType) {
 			t.exactlyOne = append(t.exactlyOne, req)
 		}
 	}
+}
+
+// Scalar conditions only refine existing required fields at validation time.
+// The two wire validators evaluate the source JSON Schema; no DTO shape changes.
+func (m *model) checkScalarConditions(t *namedType, cases *node) {
+	f, ptr := t.file, t.pointer+"/allOf"
+	if strictOutputFiles[f.name] || cases.kind != '[' || len(cases.arr) == 0 {
+		m.errorf(f, ptr, "allOf requires a nonempty list of scalar conditions in a canonical contract")
+		return
+	}
+	declared, required := t.n.get("properties"), t.n.get("required").strings()
+	for i, c := range cases.arr {
+		loc := fmt.Sprintf("%s/%d", ptr, i)
+		guard, result := c.get("if"), c.get("then")
+		when, then := guard.get("properties"), result.get("properties")
+		if len(c.keys) != 2 || when == nil || len(when.keys) != 1 || len(guard.keys) != 1 ||
+			then == nil || len(then.keys) == 0 || len(result.keys) != 1 {
+			m.errorf(f, loc, "expected if/then with a single enum guard and scalar property constraints")
+			continue
+		}
+		key := when.keys[0]
+		if !slices.Contains(required, key) || !m.enumConstraint(f, loc, declared.get(key), when.get(key)) {
+			m.errorf(f, loc, "if must select a member of a required enum field")
+		}
+		for _, key := range then.keys {
+			base, constraint := declared.get(key), then.get(key)
+			if !slices.Contains(required, key) {
+				m.errorf(f, loc, "then may refine only required fields")
+				continue
+			}
+			if constraint.getString("type") == "number" && base.getString("type") == "number" {
+				m.checkKeys(f, loc, constraint, []string{"type", "minimum", "maximum"})
+				m.checkScalar(f, loc, constraint, "number")
+			} else if !m.enumConstraint(f, loc, base, constraint) {
+				m.errorf(f, loc, "then must bound a number or select an enum member")
+			}
+		}
+	}
+}
+
+func (m *model) enumConstraint(f *schemaFile, ptr string, base, constraint *node) bool {
+	if !base.has("$ref") || len(constraint.keys) != 1 || !constraint.has("const") {
+		return false
+	}
+	enum := m.resolveRef(f, ptr, base.getString("$ref"))
+	return enum != nil && slices.Contains(enum.n.get("enum").strings(), constraint.getString("const"))
 }
 
 func (m *model) buildUnion(t *namedType) {

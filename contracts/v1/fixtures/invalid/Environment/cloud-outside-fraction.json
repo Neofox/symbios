@@ -1,0 +1,18 @@
+{
+  "description": "Invalid regional weather measurement",
+  "expectPath": "/variables/0/value",
+  "data": {
+    "timeOfDay": 0.5,
+    "daylight": 0.4,
+    "variables": [
+      {
+        "variable": "cloud_cover",
+        "value": 1.01,
+        "unit": "relative",
+        "source": "simulated",
+        "freshness": "fresh",
+        "updatedTick": 12000
+      }
+    ]
+  }
+}

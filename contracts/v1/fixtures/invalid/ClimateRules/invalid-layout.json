@@ -1,0 +1,10 @@
+{
+  "description": "Climate parameter is outside the supported domain",
+  "expectPath": "/regionLayout",
+  "data": {
+    "yearLengthDays": 60,
+    "axialTiltDegrees": 25,
+    "latitudeDegrees": 40,
+    "regionLayout": "overlapping"
+  }
+}

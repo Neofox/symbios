@@ -10,8 +10,11 @@ type WorldManifest struct {
 	Name            string          `json:"name"`
 	// Seed: Root seed of the world PRNG (PCG). Same seed + inputs + scripted
 	// decisions => same history.
-	Seed       int64           `json:"seed"`
-	Clock      ClockRules      `json:"clock"`
+	Seed  int64      `json:"seed"`
+	Clock ClockRules `json:"clock"`
+	// Climate: Optional regional weather and celestial calendar. An omitted
+	// climate retains the legacy environment.
+	Climate    *ClimateRules   `json:"climate,omitzero"`
 	Placement  PlacementBounds `json:"placement"`
 	Perception PerceptionRules `json:"perception"`
 	Blocks     BlockRules      `json:"blocks"`
@@ -124,6 +127,43 @@ var BlockCategoryValues = []BlockCategory{BlockCategoryAir, BlockCategoryGround,
 func (v BlockCategory) Valid() bool {
 	switch v {
 	case BlockCategoryAir, BlockCategoryGround, BlockCategoryBuilding, BlockCategoryFluid, BlockCategoryBedrock:
+		return true
+	}
+	return false
+}
+
+// ClimateRules: Celestial parameters and partition of the horizontal block
+// volume for the regional climate law. Each day of the year lasts
+// clock.dayLengthMillis milliseconds.
+type ClimateRules struct {
+	YearLengthDays   int64   `json:"yearLengthDays"`
+	AxialTiltDegrees float64 `json:"axialTiltDegrees"`
+	// LatitudeDegrees: North is positive.
+	LatitudeDegrees float64             `json:"latitudeDegrees"`
+	RegionLayout    WeatherRegionLayout `json:"regionLayout"`
+}
+
+// SchemaName returns the contract name used for validation.
+func (ClimateRules) SchemaName() string { return "ClimateRules" }
+
+// WeatherRegionLayout: quadrants partitions all local block columns, at every
+// height. West has 0 <= x < floor(size.x/2); east has floor(size.x/2) <= x <
+// size.x. North has 0 <= z < floor(size.z/2); south has floor(size.z/2) <= z <
+// size.z. The four intersections are northwest, northeast, southwest and
+// southeast.
+type WeatherRegionLayout string
+
+const (
+	WeatherRegionLayoutQuadrants WeatherRegionLayout = "quadrants"
+)
+
+// WeatherRegionLayoutValues lists every WeatherRegionLayout in schema order.
+var WeatherRegionLayoutValues = []WeatherRegionLayout{WeatherRegionLayoutQuadrants}
+
+// Valid reports whether v is a declared WeatherRegionLayout.
+func (v WeatherRegionLayout) Valid() bool {
+	switch v {
+	case WeatherRegionLayoutQuadrants:
 		return true
 	}
 	return false

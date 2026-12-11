@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://symbios.invalid/contracts/v1/environment.schema.json",
   "title": "Environment",
-  "description": "Effective environment used by the simulation after sensor mapping. Raw readings are stored separately (SensorReading).",
+  "description": "Effective environment used by the simulation. For regional weather, world snapshots and stream deltas sample the fixed island spawn quadrant (southeast); creature observations sample the quadrant containing the creature. Raw sensor readings are stored separately.",
   "type": "object",
   "additionalProperties": false,
   "required": ["timeOfDay", "daylight", "variables"],
@@ -15,6 +15,8 @@
       "description": "Effective light level driving lighting and photosynthesis.",
       "$ref": "common.schema.json#/$defs/UnitInterval"
     },
+    "region": { "$ref": "#/$defs/WeatherRegion" },
+    "seasonalCondition": { "$ref": "#/$defs/SeasonalCondition" },
     "variables": {
       "type": "array",
       "maxItems": 16,
@@ -22,10 +24,22 @@
     }
   },
   "$defs": {
+    "WeatherRegion": {
+      "title": "WeatherRegion",
+      "description": "Stable local block-volume quadrant, as defined by WeatherRegionLayout.",
+      "type": "string",
+      "enum": ["northwest", "northeast", "southwest", "southeast"]
+    },
+    "SeasonalCondition": {
+      "title": "SeasonalCondition",
+      "description": "Regional condition derived from rolling temperature and moisture under the active weather law.",
+      "type": "string",
+      "enum": ["cool_dry", "cool_wet", "warm_dry", "warm_wet"]
+    },
     "EnvironmentVariable": {
       "title": "EnvironmentVariable",
       "type": "string",
-      "enum": ["daylight", "air_temperature", "humidity", "soil_moisture", "co2_level"]
+      "enum": ["daylight", "air_temperature", "humidity", "soil_moisture", "co2_level", "precipitation_rate", "cloud_cover", "wind_speed"]
     },
     "EnvironmentSource": {
       "title": "EnvironmentSource",
@@ -43,6 +57,20 @@
       "type": "object",
       "additionalProperties": false,
       "required": ["variable", "value", "unit", "source", "freshness", "updatedTick"],
+      "allOf": [
+        {
+          "if": { "properties": { "variable": { "const": "precipitation_rate" } } },
+          "then": { "properties": { "value": { "type": "number", "minimum": 0, "maximum": 1000 }, "unit": { "const": "millimeters_per_hour" } } }
+        },
+        {
+          "if": { "properties": { "variable": { "const": "cloud_cover" } } },
+          "then": { "properties": { "value": { "type": "number", "minimum": 0, "maximum": 1 }, "unit": { "const": "relative" } } }
+        },
+        {
+          "if": { "properties": { "variable": { "const": "wind_speed" } } },
+          "then": { "properties": { "value": { "type": "number", "minimum": 0, "maximum": 150 }, "unit": { "const": "meters_per_second" } } }
+        }
+      ],
       "properties": {
         "variable": { "$ref": "#/$defs/EnvironmentVariable" },
         "value": { "type": "number", "minimum": -1000000, "maximum": 1000000 },

@@ -47,25 +47,28 @@ func (v SensorMetric) Valid() bool {
 	return false
 }
 
-// SensorUnit: lux; celsius; percent (relative humidity, 0-100); relative
-// (calibrated 0-1); ppm.
+// SensorUnit: lux, celsius, percent (relative humidity, 0-100), relative
+// (fraction, 0-1), ppm, millimeters_per_hour (liquid precipitation rate),
+// meters_per_second (wind speed).
 type SensorUnit string
 
 const (
-	SensorUnitLux      SensorUnit = "lux"
-	SensorUnitCelsius  SensorUnit = "celsius"
-	SensorUnitPercent  SensorUnit = "percent"
-	SensorUnitRelative SensorUnit = "relative"
-	SensorUnitPpm      SensorUnit = "ppm"
+	SensorUnitLux                SensorUnit = "lux"
+	SensorUnitCelsius            SensorUnit = "celsius"
+	SensorUnitPercent            SensorUnit = "percent"
+	SensorUnitRelative           SensorUnit = "relative"
+	SensorUnitPpm                SensorUnit = "ppm"
+	SensorUnitMillimetersPerHour SensorUnit = "millimeters_per_hour"
+	SensorUnitMetersPerSecond    SensorUnit = "meters_per_second"
 )
 
 // SensorUnitValues lists every SensorUnit in schema order.
-var SensorUnitValues = []SensorUnit{SensorUnitLux, SensorUnitCelsius, SensorUnitPercent, SensorUnitRelative, SensorUnitPpm}
+var SensorUnitValues = []SensorUnit{SensorUnitLux, SensorUnitCelsius, SensorUnitPercent, SensorUnitRelative, SensorUnitPpm, SensorUnitMillimetersPerHour, SensorUnitMetersPerSecond}
 
 // Valid reports whether v is a declared SensorUnit.
 func (v SensorUnit) Valid() bool {
 	switch v {
-	case SensorUnitLux, SensorUnitCelsius, SensorUnitPercent, SensorUnitRelative, SensorUnitPpm:
+	case SensorUnitLux, SensorUnitCelsius, SensorUnitPercent, SensorUnitRelative, SensorUnitPpm, SensorUnitMillimetersPerHour, SensorUnitMetersPerSecond:
 		return true
 	}
 	return false

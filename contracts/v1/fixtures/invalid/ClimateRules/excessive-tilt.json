@@ -1,0 +1,10 @@
+{
+  "description": "Climate parameter is outside the supported domain",
+  "expectPath": "/axialTiltDegrees",
+  "data": {
+    "yearLengthDays": 60,
+    "axialTiltDegrees": 91,
+    "latitudeDegrees": 40,
+    "regionLayout": "quadrants"
+  }
+}

@@ -3749,7 +3749,7 @@ export const schemaDocuments: Readonly<Record<string, object>> = {
     "$schema": "https://json-schema.org/draft/2020-12/schema",
     "$id": "https://symbios.invalid/contracts/v1/environment.schema.json",
     "title": "Environment",
-    "description": "Effective environment used by the simulation after sensor mapping. Raw readings are stored separately (SensorReading).",
+    "description": "Effective environment used by the simulation. For regional weather, world snapshots and stream deltas sample the fixed island spawn quadrant (southeast); creature observations sample the quadrant containing the creature. Raw sensor readings are stored separately.",
     "type": "object",
     "additionalProperties": false,
     "required": [
@@ -3766,6 +3766,12 @@ export const schemaDocuments: Readonly<Record<string, object>> = {
         "description": "Effective light level driving lighting and photosynthesis.",
         "$ref": "common.schema.json#/$defs/UnitInterval"
       },
+      "region": {
+        "$ref": "#/$defs/WeatherRegion"
+      },
+      "seasonalCondition": {
+        "$ref": "#/$defs/SeasonalCondition"
+      },
       "variables": {
         "type": "array",
         "maxItems": 16,
@@ -3775,6 +3781,28 @@ export const schemaDocuments: Readonly<Record<string, object>> = {
       }
     },
     "$defs": {
+      "WeatherRegion": {
+        "title": "WeatherRegion",
+        "description": "Stable local block-volume quadrant, as defined by WeatherRegionLayout.",
+        "type": "string",
+        "enum": [
+          "northwest",
+          "northeast",
+          "southwest",
+          "southeast"
+        ]
+      },
+      "SeasonalCondition": {
+        "title": "SeasonalCondition",
+        "description": "Regional condition derived from rolling temperature and moisture under the active weather law.",
+        "type": "string",
+        "enum": [
+          "cool_dry",
+          "cool_wet",
+          "warm_dry",
+          "warm_wet"
+        ]
+      },
       "EnvironmentVariable": {
         "title": "EnvironmentVariable",
         "type": "string",
@@ -3783,7 +3811,10 @@ export const schemaDocuments: Readonly<Record<string, object>> = {
           "air_temperature",
           "humidity",
           "soil_moisture",
-          "co2_level"
+          "co2_level",
+          "precipitation_rate",
+          "cloud_cover",
+          "wind_speed"
         ]
       },
       "EnvironmentSource": {
@@ -3816,6 +3847,71 @@ export const schemaDocuments: Readonly<Record<string, object>> = {
           "source",
           "freshness",
           "updatedTick"
+        ],
+        "allOf": [
+          {
+            "if": {
+              "properties": {
+                "variable": {
+                  "const": "precipitation_rate"
+                }
+              }
+            },
+            "then": {
+              "properties": {
+                "value": {
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 1000
+                },
+                "unit": {
+                  "const": "millimeters_per_hour"
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "variable": {
+                  "const": "cloud_cover"
+                }
+              }
+            },
+            "then": {
+              "properties": {
+                "value": {
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 1
+                },
+                "unit": {
+                  "const": "relative"
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "variable": {
+                  "const": "wind_speed"
+                }
+              }
+            },
+            "then": {
+              "properties": {
+                "value": {
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 150
+                },
+                "unit": {
+                  "const": "meters_per_second"
+                }
+              }
+            }
+          }
         ],
         "properties": {
           "variable": {
@@ -4652,14 +4748,16 @@ export const schemaDocuments: Readonly<Record<string, object>> = {
       },
       "SensorUnit": {
         "title": "SensorUnit",
-        "description": "lux; celsius; percent (relative humidity, 0-100); relative (calibrated 0-1); ppm.",
+        "description": "lux, celsius, percent (relative humidity, 0-100), relative (fraction, 0-1), ppm, millimeters_per_hour (liquid precipitation rate), meters_per_second (wind speed).",
         "type": "string",
         "enum": [
           "lux",
           "celsius",
           "percent",
           "relative",
-          "ppm"
+          "ppm",
+          "millimeters_per_hour",
+          "meters_per_second"
         ]
       },
       "ReadingQuality": {
@@ -5538,6 +5636,10 @@ export const schemaDocuments: Readonly<Record<string, object>> = {
       "clock": {
         "$ref": "#/$defs/ClockRules"
       },
+      "climate": {
+        "$ref": "#/$defs/ClimateRules",
+        "description": "Optional regional weather and celestial calendar. An omitted climate retains the legacy environment."
+      },
       "placement": {
         "$ref": "#/$defs/PlacementBounds"
       },
@@ -5770,6 +5872,47 @@ export const schemaDocuments: Readonly<Record<string, object>> = {
           "building",
           "fluid",
           "bedrock"
+        ]
+      },
+      "ClimateRules": {
+        "title": "ClimateRules",
+        "description": "Celestial parameters and partition of the horizontal block volume for the regional climate law. Each day of the year lasts clock.dayLengthMillis milliseconds.",
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "yearLengthDays",
+          "axialTiltDegrees",
+          "latitudeDegrees",
+          "regionLayout"
+        ],
+        "properties": {
+          "yearLengthDays": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 10000
+          },
+          "axialTiltDegrees": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 90
+          },
+          "latitudeDegrees": {
+            "type": "number",
+            "minimum": -90,
+            "maximum": 90,
+            "description": "North is positive."
+          },
+          "regionLayout": {
+            "$ref": "#/$defs/WeatherRegionLayout"
+          }
+        }
+      },
+      "WeatherRegionLayout": {
+        "title": "WeatherRegionLayout",
+        "description": "quadrants partitions all local block columns, at every height. West has 0 <= x < floor(size.x/2); east has floor(size.x/2) <= x < size.x. North has 0 <= z < floor(size.z/2); south has floor(size.z/2) <= z < size.z. The four intersections are northwest, northeast, southwest and southeast.",
+        "type": "string",
+        "enum": [
+          "quadrants"
         ]
       },
       "ClockRules": {
