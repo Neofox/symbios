@@ -173,6 +173,12 @@ func (l LiquidSystem) step(s *State, out *StepOutput) liquidCost {
 	t.changes = t.batch.finish()
 	t.rename()
 	cost := t.cost()
+	if s.fields != nil {
+		w := s.tickFieldWork()
+		w.LiquidWrites += cost.Writes
+		w.TouchedChunks += cost.Chunks
+		w.SplitVisits += cost.Visits
+	}
 	if !t.commit(due) && len(t.changes) == 0 {
 		return cost
 	}

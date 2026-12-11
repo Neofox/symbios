@@ -17,6 +17,7 @@ func (x *liquidIndex) setSlot(c Cell, b bodySlot) {
 	if old == b || !x.inside(c) {
 		return
 	}
+	x.spillRevision++ // merges and splits can relabel an unchanged material
 	i := x.chunkOf(c)
 	ch := x.ownedChunk(i)
 	ch.slots[localCell(c)] = b
@@ -107,6 +108,9 @@ func (x *liquidIndex) setBody(b bodySlot, kind contracts.WaterBodyKind, level, l
 		return
 	}
 	body := x.ownedBody(b)
+	if body.level != level {
+		x.spillRevision++
+	}
 	body.kind, body.level, body.liters = kind, level, liters
 }
 
@@ -142,7 +146,9 @@ func (x *liquidIndex) setLips(b bodySlot, lips []int32) {
 	if slices.Equal(x.lips(b), lips) {
 		return
 	}
-	x.ownedBody(b).lips = slices.Clone(lips)
+	body := x.ownedBody(b)
+	body.lips = slices.Clone(lips)
+	body.spill = nil
 }
 
 // addLip makes cell i one of body b's lips.

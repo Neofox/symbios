@@ -90,6 +90,9 @@ func (t *liquidTick) survivingFalls(b contracts.WaterBodyID, falls []contracts.W
 // that merges the two (W5, I7). Without it the source's lips stay settled
 // and the pair rests apart for good.
 func (s *State) redirtyClosed(b bodySlot, was, now []contracts.WaterFall) {
+	if slices.Equal(was, now) {
+		return
+	}
 	x := s.liquids.index
 	var lips []int32
 	for _, f := range was {

@@ -363,6 +363,7 @@ func (s *State) finishFilm(bed Cell, w *surfaceWalk) {
 // then falls to the first support. In particular it cannot climb onto
 // a roof, cross a different liquid or drain through the volume edge.
 func (s *State) surfaceLanding(x, level, z int) (Cell, bool) {
+	s.tickFieldWork().ColumnInspections++
 	if !s.volume.Inside(x, level+1, z) {
 		return Cell{}, false
 	}
@@ -573,5 +574,6 @@ func (s *State) routeSurface(limit int) int {
 	if q.Cursor == len(q.Seeds) {
 		f.Surface = surfaceQueue{}
 	}
+	s.tickFieldWork().RouteVisits += visits
 	return visits
 }

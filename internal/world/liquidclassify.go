@@ -241,6 +241,9 @@ func (s *State) fallsOf(b bodySlot) []contracts.WaterFall {
 // spill counted them (I15); the target stays strictly lower than b's level
 // now (I7).
 func (s *State) fallsAt(b bodySlot, level int64) []contracts.WaterFall {
+	if p := s.cachedPlan(b, level); p != nil {
+		return p.falls
+	}
 	x := s.liquids.index
 	spec, _ := s.bundle.specOf(x.liquidOf(b))
 	type fall struct {

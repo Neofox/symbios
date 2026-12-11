@@ -39,6 +39,7 @@ func (s *State) countRainColumn(x, z int, delta int64) {
 
 // Rebuild thermal membership and exposed rain receivers together.
 func (s *State) indexFields() {
+	s.fields.indexPatchDirectory()
 	s.indexWaterSurfaces()
 	for _, p := range s.fields.Patches {
 		if len(p.Zones) > 0 {
@@ -50,8 +51,16 @@ func (s *State) indexFields() {
 				s.countRainColumn(c.X, c.Z, 1)
 			}
 		}
-		s.fields.unflushedML += s.patchRain(p, false)
+		if ml := s.patchRain(p, false); ml > 0 {
+			s.fields.unflushedML += ml
+			for r, applied := range p.AppliedMM {
+				if applied != s.fields.RainMM[r] {
+					s.fields.pendingRegions |= 1 << r
+				}
+			}
+		}
 	}
+	s.fields.work = FieldWork{} // startup and restore rebuilds are outside the tick budget
 }
 
 func (s *State) admitRain(region contracts.WeatherRegion, mm int64) {
@@ -97,7 +106,13 @@ func (s *State) admitRain(region contracts.WeatherRegion, mm int64) {
 		}
 		f.creditPool(e.id, ml)
 	}
-	f.unflushedML += addRain(&f.AdmittedRainML, f.landColumns[i], perColumn)
+	if f.unflushedML == 0 {
+		f.pendingRegions = 0
+	}
+	if f.landColumns[i] > 0 {
+		f.pendingRegions |= 1 << i
+		f.unflushedML += addRain(&f.AdmittedRainML, f.landColumns[i], perColumn)
+	}
 }
 
 func addRain(total *int64, columns, perColumn int64) int64 {
@@ -204,6 +219,7 @@ func (s *State) flushPatchRain(i int) {
 		return
 	}
 	p := f.editPatch(i)
+	s.tickFieldWork().ColumnInspections += len(p.terrain)
 	if ml := s.patchRain(p, true); ml > 0 {
 		f.unflushedML -= ml
 		f.setActive(p.Key, true)
@@ -220,11 +236,24 @@ func (s *State) flushRain() {
 	// Merge once in patch order. A broad storm can otherwise insert
 	// thousands of keys into the middle of the active slice.
 	var woke []patchKey
-	for i, p := range f.Patches {
-		if s.patchRain(p, false) > 0 {
-			f.unflushedML -= s.patchRain(f.editPatch(i), true)
-			woke = append(woke, p.Key)
+	for regions, indices := range f.catchments {
+		if uint8(regions)&f.pendingRegions == 0 {
+			continue
+		}
+		for _, i := range indices {
+			p := f.Patches[i]
+			if p.AppliedMM == f.RainMM {
+				continue
+			}
+			s.tickFieldWork().ColumnInspections += len(p.terrain)
+			if s.patchRain(p, false) > 0 {
+				s.tickFieldWork().ColumnInspections += len(p.terrain)
+				f.unflushedML -= s.patchRain(f.editPatch(i), true)
+				woke = append(woke, p.Key)
+			}
 		}
 	}
+	f.pendingRegions = 0
+	slices.SortFunc(woke, comparePatch)
 	f.Active = mergePatchKeys(f.Active, woke)
 }

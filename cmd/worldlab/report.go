@@ -99,8 +99,7 @@ func (a *trial) mark(name string, t contracts.Tick) {
 func (a *trial) observe(s *world.State, events []contracts.WorldEvent) error {
 	tick := s.LabTickReading()
 	a.checkTick(s.Tick, tick)
-	a.stats["peakActivePatches"] = max(a.stats["peakActivePatches"], int64(tick.ActivePatches))
-	a.stats["peakRoutingSeeds"] = max(a.stats["peakRoutingSeeds"], int64(tick.QueuedSeeds))
+	a.measureWork(s.Tick, tick.Work)
 	if a.named[s.Tick] {
 		var memory goruntime.MemStats
 		goruntime.ReadMemStats(&memory)

@@ -1,0 +1,187 @@
+package runtime_test
+
+import (
+	"context"
+	"log/slog"
+	"reflect"
+	"slices"
+	"testing"
+	"time"
+
+	"symbios/generated/go/contracts"
+	"symbios/internal/runtime"
+	"symbios/internal/store/filelog"
+	"symbios/internal/world"
+)
+
+func TestW3WorkBoundsStaged(t *testing.T) {
+	data := runtime.StormWorld(t)
+	cfg := runtime.StagedConfig()
+	cfg.CheckpointEveryTicks = 429
+	cfg.Logger = slog.New(slog.DiscardHandler)
+	log := runtime.NewMemoryEventLog()
+	run, err := runtime.New(cfg, data, runtime.ProductionSystems(), log)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := run.Start(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	var columns, visits int
+	for tick := 1; tick <= 6435; tick++ {
+		if err := run.Tick(t.Context()); err != nil {
+			t.Fatal(err)
+		}
+		w := runtime.StormState(run).FieldWork()
+		if w.RouteVisits > 8192 {
+			t.Fatalf("tick %d: %+v", tick, w)
+		}
+		columns += w.ColumnInspections
+		visits += w.RouteVisits
+	}
+	if columns == 0 {
+		t.Fatal("staged owner measurements never ran")
+	}
+	cp, ok, err := log.LatestCheckpoint(t.Context(), run.WorldID())
+	if err != nil || !ok || cp.Tick != 6435 {
+		t.Fatal(cp.Tick, ok, err)
+	}
+	recovered, err := runtime.Restore(t.Context(), cfg, data, runtime.ProductionSystems(), log)
+	if err != nil || runtime.StateHash(t, run) != runtime.StateHash(t, recovered) {
+		t.Fatal("restore divergence", err)
+	}
+	t.Logf("staged: %d column inspections, %d route visits, checkpoint %d bytes", columns, visits, len(cp.State))
+}
+
+// Private probes at different locations and periods read the same physical
+// event history, including a continuation from the middle of the storm.
+func TestW3WorkBoundsSampleSchedules(t *testing.T) {
+	d := runtime.StormWorld(t)
+	in := runtime.LabInputs{Rain: []contracts.LabRainInterval{{StartTick: 0, EndTick: 430, Region: "northwest", MmPerHour: 1000}}}
+	const resume, end contracts.Tick = 431, 1300
+	cp := new(runtime.LabCheckpoint)
+	in.Checkpoints = map[contracts.Tick]*runtime.LabCheckpoint{resume: cp}
+	trace := func(period contracts.Tick, x int) (string, []contracts.WorldEvent) {
+		var h string
+		var events []contracts.WorldEvent
+		_, err := runtime.RunLabWithInputs(d, end, runtime.StagedConfig().Now, in, func(s *world.State, ev []contracts.WorldEvent) error {
+			events = append(events, ev...)
+			if s.Tick%period == 0 {
+				before := s.FieldWork()
+				s.LabGroundAt(world.Cell{X: x, Y: 2, Z: 3})
+				s.LabRegions()
+				s.LabTickReading()
+				s.WaterBudget()
+				if after := s.FieldWork(); after != before {
+					t.Fatalf("observation changed work at %d: %+v -> %+v", s.Tick, before, after)
+				}
+			}
+			if s.Tick == end {
+				var err error
+				h, err = s.Hash()
+				return err
+			}
+			return nil
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return h, events
+	}
+	h, ev := trace(1, 3)
+	h2, ev2 := trace(17, 9)
+	if h != h2 || !reflect.DeepEqual(ev, ev2) {
+		t.Fatal("sample schedule changed history")
+	}
+	in.Resume, in.Checkpoints = cp, nil
+	hr, tail := trace(23, 6)
+	i := slices.IndexFunc(ev, func(e contracts.WorldEvent) bool { return e.Tick > resume })
+	if i < 0 || h != hr || !reflect.DeepEqual(ev[i:], tail) {
+		t.Fatal("restored samples changed history")
+	}
+}
+
+// Measure the installed production schedule and staged commit path. A file
+// checkpoint every 600 ticks is the longest production setting. The cold
+// start also writes tick zero. Close and reopen the log before validating it.
+type workLog struct {
+	runtime.EventLog
+	writes, lastBytes int
+	writeTime         time.Duration
+}
+
+func (l *workLog) Commit(ctx context.Context, c runtime.Commit) error {
+	start := time.Now()
+	if err := l.EventLog.Commit(ctx, c); err != nil {
+		return err
+	}
+	if c.Checkpoint != nil {
+		l.writes++
+		l.lastBytes = len(c.Checkpoint.State)
+		l.writeTime += time.Since(start)
+	}
+	return nil
+}
+
+func BenchmarkW3CatchmentStaged(b *testing.B) {
+	data, err := runtime.LoadWorld("../../worlds/island", "../../assets/runtime")
+	if err != nil {
+		b.Fatal(err)
+	}
+	data.Entities = slices.DeleteFunc(data.Entities, func(e contracts.Entity) bool { return e.Kind == contracts.EntityKindCreature })
+	dir := b.TempDir()
+	open := func() *filelog.Log {
+		l, err := filelog.Open(dir, data.Manifest.WorldID, filelog.Options{})
+		if err != nil {
+			b.Fatal(err)
+		}
+		return l
+	}
+	store := open()
+	log := &workLog{EventLog: store}
+	cfg := runtime.Config{Now: func() time.Time { return time.Unix(0, 0) }, Logger: slog.New(slog.DiscardHandler), CheckpointEveryTicks: 600}
+	r, err := runtime.New(cfg, data, runtime.ProductionSystems(), log)
+	if err != nil {
+		b.Fatal(err)
+	}
+	if err = r.Start(b.Context()); err != nil {
+		b.Fatal(err)
+	}
+	var durations []time.Duration
+	var checkTime, backlog, peakBacklog time.Duration
+	for b.Loop() {
+		before := time.Now()
+		if err = r.Tick(b.Context()); err != nil {
+			b.Fatal(err)
+		}
+		d := time.Since(before)
+		durations = append(durations, d)
+		backlog = max(0, backlog+d-100*time.Millisecond)
+		peakBacklog = max(peakBacklog, backlog)
+		if len(durations)%600 == 0 {
+			checkTime += d
+		}
+	}
+	if err = store.Close(); err != nil {
+		b.Fatal(err)
+	}
+	store = open()
+	defer store.Close()
+	cp, ok, err := store.LatestCheckpoint(b.Context(), r.WorldID())
+	if err != nil || !ok || int(cp.Tick) != b.N/600*600 || log.writes != 1+b.N/600 || len(cp.State) != log.lastBytes {
+		b.Fatalf("checkpoint %d, bytes %d, writes %d, error %v", cp.Tick, len(cp.State), log.writes, err)
+	}
+	slices.Sort(durations)
+	n := len(durations)
+	b.ReportMetric(float64(durations[(n-1)/2]), "p50-ns")
+	b.ReportMetric(float64(durations[(n*95+99)/100-1]), "p95-ns")
+	b.ReportMetric(float64(durations[n-1]), "max-ns")
+	b.ReportMetric(float64(log.lastBytes), "checkpoint-B")
+	b.ReportMetric(float64(log.writes), "checkpoints")
+	b.ReportMetric(float64(log.writeTime.Nanoseconds())/float64(log.writes), "checkpoint-write-ns")
+	if n >= 600 {
+		b.ReportMetric(float64(checkTime.Nanoseconds())/float64(n/600), "checkpoint-tick-ns")
+	}
+	b.ReportMetric(float64(peakBacklog.Nanoseconds())/1e6, "peak-backlog-ms")
+	b.ReportMetric(float64(backlog.Nanoseconds())/1e6, "end-backlog-ms")
+}

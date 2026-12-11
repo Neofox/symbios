@@ -135,6 +135,7 @@ func (s *State) exchangeSoil(dtMS int64) {
 	work := f.soilWork(now)
 	f.LastSoil = now
 	pass := s.beginSoilPass()
+	s.tickFieldWork().SoilPatches += len(work)
 	pages := make([]*fieldPatch, 0, len(work))
 	for _, key := range work {
 		i, _ := f.patchIndex(key)
@@ -170,6 +171,7 @@ func (pass *soilPass) absorb(p *fieldPatch, z *fieldZone, dtMS int64) {
 		if rate == 0 || z.spareML() <= pass.receiving[z.Bed] {
 			break
 		}
+		s.tickFieldWork().ColumnInspections++
 		i, film := slices.BinarySearchFunc(p.Beds, bed, compareBalance)
 		source := Cell{bed.X, bed.Y + 1, bed.Z}
 		b := s.liquids.index.slotAt(source)
@@ -229,6 +231,7 @@ func evaporation(temp, light, dry, dtMS int64, sheltered bool, rest *int64) int6
 func (s *State) evaporateLand(p *fieldPatch, now [4]soilForcing, dtMS int64) bool {
 	active := p.GroundML > 0 || p.GroundRemainderUL > 0
 	for j, surface := range p.terrain {
+		s.tickFieldWork().ColumnInspections++
 		bed := surface.bed
 		if s.liquids.index.slotAt(Cell{bed.X, bed.Y + 1, bed.Z}) != 0 {
 			active = active || surface.zone > 0
@@ -333,6 +336,7 @@ func (pass *soilPass) evaporateWater(now [4]soilForcing, dtMS int64) {
 		}
 		for _, run := range page.runs {
 			const side = blocks.ChunkSize
+			s.tickFieldWork().ColumnInspections++
 			j := int(run.local)
 			c := Cell{k%x.nx*side + j%side, int(run.top), k/x.nx*side + j/side}
 			b := x.slotAt(c)

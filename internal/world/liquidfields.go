@@ -42,6 +42,8 @@ func (t *liquidTick) settleFields(spec liquidSpec, run *liquidRun) {
 		case b == 0:
 			if len(x.byID) < maxLiquidBodies && ml/1000*1000 >= spec.MinDepthMm*columnMLPerMM {
 				t.pools = append(t.pools, o)
+			} else if len(x.byID) >= maxLiquidBodies && ml/1000*1000 >= spec.MinDepthMm*columnMLPerMM {
+				s.tickFieldWork().BodyCapacityDenials++
 			}
 			continue
 		case fixedLevel(x.kindOf(b)):

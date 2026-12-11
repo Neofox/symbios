@@ -10,6 +10,7 @@ import (
 // LabTickReading separates withdrawals observed at the roots this tick from
 // the cumulative credits of the water and nutrient ledgers.
 type LabTickReading struct {
+	Work                                                  FieldWork
 	WaterResidualML, WaterResidualUL, NutrientResidual    int64
 	RootWaterML, RootNutrients, UptakeML, UptakeNutrients int64
 	MaxWaitTicks                                          contracts.Tick
@@ -63,6 +64,7 @@ func (s *State) LabTickReading() LabTickReading {
 		}
 	}
 	a.MaxWaitTicks, a.Delay = s.poolWait()
+	a.Work = s.fieldWork(a.MaxWaitTicks)
 	a.CapacityLimited = a.Delay != nil
 	l := s.LiquidLedger("water")
 	a.FiniteNetML = (l.InputIn + l.SpringOut + l.SeaOut - l.SeaIn + l.FieldIn - l.FieldOut) * 1000

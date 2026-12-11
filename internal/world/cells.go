@@ -83,7 +83,7 @@ func (s *State) newCellBatch() *cellBatch { return &cellBatch{s: s} }
 // when the next batch runs before StampBlocks assigns that revision.
 func (s *State) needsExport(i int) bool {
 	v := s.volume
-	return v.ChunkCount() > maxExportedChunks && v.ChunkRevision(i) == 0 &&
+	return v.ChunkRevision(i) == 0 &&
 		!s.liquids.unstampedExports[i] && v.ChunkFingerprint(i) == blocks.AirFingerprint()
 }
 
@@ -137,12 +137,13 @@ func (b *cellBatch) write(w cellWrite) bool {
 			s.countRainColumn(c.X, c.Z, -1)
 		}
 	}
-	if from != w.M && v.ChunkCount() > maxExportedChunks {
+	if from != w.M {
 		s.trackExport(v.ChunkOf(c.X, c.Y, c.Z))
 	}
 	if !v.Set(c.X, c.Y, c.Z, w.M) {
 		return false
 	}
+	x.spillRevision++ // a solid edit can redirect a falling lip
 	old := x.slotAt(c)
 	x.setSlot(c, body)
 	// Removing a vertex can invalidate a whole visited region. Adding one

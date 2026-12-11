@@ -17,6 +17,24 @@ type spillPlan struct {
 	spill    int64                 // the spill level, when lipCells > 0
 }
 
+// A plan depends on the source lips, geometry and relative body levels.
+// Volumes at unchanged levels only change the amount poured. Every stored
+// slice is immutable and the owning body row detaches before replacement.
+type cachedSpill struct {
+	revision uint64
+	level    int64
+	plan     spillPlan
+}
+
+func (s *State) cachedPlan(b bodySlot, level int64) *spillPlan {
+	x := s.liquids.index
+	c := x.bodies[b-1].spill
+	if c != nil && c.revision == x.spillRevision && c.level == level && s.liquids.reads == nil {
+		return &c.plan
+	}
+	return nil
+}
+
 // planSpill shares body b's counted lips across its falls: each lip counts
 // once, toward the first fall whose at is one of its face-neighbours (I6);
 // a lip beside no fall's at counts toward the first fall. A self-lip, whose
@@ -25,6 +43,9 @@ type spillPlan struct {
 // the lip a creature cell that waits instead (the Task 6 review's Minor 4).
 func (s *State) planSpill(b bodySlot) spillPlan {
 	x := s.liquids.index
+	if plan := s.cachedPlan(b, x.levelOf(b)); plan != nil {
+		return *plan
+	}
 	p := spillPlan{falls: s.fallsOf(b)}
 	p.lips = make([]int64, len(p.falls))
 	for _, i := range x.lips(b) {
@@ -39,6 +60,9 @@ func (s *State) planSpill(b bodySlot) spillPlan {
 		}
 	}
 	p.spill, _ = s.spillLevel(b)
+	if s.liquids.reads == nil {
+		x.ownedBody(b).spill = &cachedSpill{x.spillRevision, x.levelOf(b), p}
+	}
 	return p
 }
 

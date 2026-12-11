@@ -6,14 +6,21 @@ import (
 	"encoding/json/v2"
 	"fmt"
 	"slices"
+
+	"symbios/generated/go/contracts"
 )
 
 type fieldGeneration struct{ marker byte }
 
 type fieldState struct {
 	fieldRecord
-	owner     *fieldGeneration
-	labStocks *labStockIndex // optional derived measurement, never checkpointed
+	workTick       contracts.Tick
+	work           FieldWork
+	catchments     [16][]int        // immutable patch indices grouped by their regional coverage
+	pendingRegions uint8            // regions with unflushed rain since the last soil exchange
+	patchDirectory map[patchKey]int // immutable until an edit adds or removes a patch
+	owner          *fieldGeneration
+	labStocks      *labStockIndex // optional derived measurement, never checkpointed
 
 	// Derived from the current surfaces and offsets, never saved.
 	poolCapped  bool // all offers checked with no free slot, reset by local changes
@@ -22,6 +29,55 @@ type fieldState struct {
 	unflushedML int64
 	thermal     []patchKey          // derived index of patches with heat-bearing soil
 	waterPages  []*waterSurfacePage // independent vertical runs, by horizontal chunk
+}
+
+// FieldWork reports work completed during the current simulation tick. Gauges
+// describe pending work at the instant of observation. None enters a save.
+type FieldWork struct {
+	ExportedChunks, ExportLimit                                int
+	ActivePatches, SoilPatches, ColumnInspections, RouteVisits int
+	QueuedSeeds, WaitingPools, BodyCapacityDenials             int
+	MaxWaitTicks                                               contracts.Tick
+	Bodies, BodyLimit, RouteLimit                              int
+	LiquidWrites, TouchedChunks, SplitVisits                   int
+}
+
+func (s *State) tickFieldWork() *FieldWork {
+	f := s.fields
+	if f.workTick != s.Tick {
+		f.workTick = s.Tick
+		f.work = FieldWork{}
+	}
+	return &f.work
+}
+
+// FieldWork reads only the active offer list to determine its oldest age.
+func (s *State) FieldWork() FieldWork {
+	var age contracts.Tick
+	if s.fields != nil {
+		for _, o := range s.fields.Pools {
+			age = max(age, s.Tick-o.Since)
+		}
+	}
+	return s.fieldWork(age)
+}
+
+func (s *State) fieldWork(age contracts.Tick) FieldWork {
+	f := s.fields
+	if f == nil {
+		return FieldWork{}
+	}
+	var w FieldWork
+	if f.workTick == s.Tick {
+		w = f.work
+	}
+	w.ActivePatches = len(f.Active)
+	w.QueuedSeeds = len(f.Surface.Seeds) - f.Surface.Cursor
+	w.WaitingPools = len(f.Pools)
+	w.MaxWaitTicks = age
+	w.ExportedChunks, w.ExportLimit = s.liquids.exportedChunks, maxExportedChunks
+	w.Bodies, w.BodyLimit, w.RouteLimit = len(s.liquids.index.byID), maxLiquidBodies, surfaceVisitLimit
+	return w
 }
 
 type fieldRecord struct {
@@ -92,6 +148,10 @@ type floorFilm struct {
 func compareFloor(a floorFilm, b Cell) int { return compareBed(a.Base, b) }
 
 func (f *fieldState) patchIndex(key patchKey) (int, bool) {
+	if i, ok := f.patchDirectory[key]; ok {
+		return i, true
+	}
+	// A missing key also needs its sorted insertion point for a new bed.
 	return slices.BinarySearchFunc(f.Patches, key, func(p *fieldPatch, key patchKey) int { return comparePatch(p.Key, key) })
 }
 

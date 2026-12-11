@@ -16,7 +16,7 @@ import (
 // liquidState is the State's liquid simulation. Clone copies it, sharing the
 // index copy-on-write and copying the rest.
 type liquidState struct {
-	exportedChunks   int          // derived only for extents larger than the download limit
+	exportedChunks   int          // derived exported chunk membership
 	unstampedExports map[int]bool // chunk membership across batches until the first stamp
 	index            *liquidIndex
 	runs             []liquidRun   // one per liquid, as the bundle's liquidSpecs
@@ -374,9 +374,6 @@ func (s *State) restoreLiquids(saved []savedLiquid, inputs []LiquidInput, nextBo
 const maxExportedChunks = 5120
 
 func countExportedChunks(v *blocks.Volume) int {
-	if v.ChunkCount() <= maxExportedChunks {
-		return 0
-	}
 	n := 0
 	for i := range v.ChunkCount() {
 		if v.ChunkRevision(i) != 0 || v.ChunkFingerprint(i) != blocks.AirFingerprint() {

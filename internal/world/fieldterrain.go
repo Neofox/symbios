@@ -252,16 +252,21 @@ func (s *State) rebuildPatch(origin Cell) {
 		}
 		if len(next.terrain) == 0 {
 			f.Patches = slices.Delete(f.Patches, i, i+1)
+			f.indexPatchDirectory()
 			f.setActive(key, false)
 			return
 		}
 		f.Patches[i] = next
+		if old.rainRegions() != next.rainRegions() {
+			f.indexPatchDirectory()
+		}
 	} else {
 		for j := range next.Zones {
 			z := &next.Zones[j]
 			z.TempDeciC = int64(s.weather.Regions[z.region].TemperatureDeciC)
 		}
 		f.Patches = slices.Insert(f.Patches, i, next)
+		f.indexPatchDirectory()
 	}
 	f.setActive(key, true)
 	if len(f.Pending) > 0 {
@@ -469,6 +474,7 @@ func (s *State) indexWaterSurfaces() {
 }
 
 func (s *State) indexWaterColumn(cx, cz int) {
+	s.tickFieldWork().ColumnInspections++
 	const side = blocks.ChunkSize
 	f, x := s.fields, s.liquids.index
 	k := (cz/side)*x.nx + cx/side
@@ -574,4 +580,28 @@ func (s *State) wakeSurfaceColumn(c Cell) {
 		}
 		k++
 	}
+}
+
+// Indices address the current page directory, so copy-on-write field patches
+// can be replaced without changing this immutable lookup. A topology edit
+// changing page order builds a new directory on the editing branch only.
+func (f *fieldState) indexPatchDirectory() {
+	d := make(map[patchKey]int, len(f.Patches))
+	var catchments [16][]int
+	for i, p := range f.Patches {
+		d[p.Key] = i
+		mask := p.rainRegions()
+		catchments[mask] = append(catchments[mask], i)
+	}
+	f.patchDirectory = d
+	f.catchments = catchments
+}
+
+// The regional partition can cut across a patch on a translated world.
+func (p *fieldPatch) rainRegions() uint8 {
+	var mask uint8
+	for _, bed := range p.terrain {
+		mask |= 1 << bed.region
+	}
+	return mask
 }

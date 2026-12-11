@@ -52,6 +52,7 @@ type liquidChunk struct{ Chunk, Cells int32 }
 // body list's fields, which classify reads per neighbour and the liquid step
 // moves before it writes the list; the rest is derived from the cells.
 type liquidBody struct {
+	spill  *cachedSpill // immutable across clones
 	owner  *liquidGen
 	id     contracts.WaterBodyID
 	kind   contracts.WaterBodyKind
@@ -88,17 +89,18 @@ type idSlot struct {
 }
 
 type liquidIndex struct {
-	owner        *liquidGen // nil until the next write mints one
-	sx, sy, sz   int        // the volume's size in blocks
-	nx, nz       int        // chunks along x and z
-	baseMm       int64
-	chunks       []*slotChunk // by chunk index
-	chunksOwner  *liquidGen
-	bodies       []*liquidBody // by slot − 1; nil is a free slot
-	bodiesOwner  *liquidGen
-	columns      []*liquidColumns // by chunk column (x>>4) + nx·(z>>4)
-	columnsOwner *liquidGen
-	byID         []idSlot // ascending by id; replaced whole, never written in place
+	spillRevision uint64     // changes to geometry, slot ownership or any water level
+	owner         *liquidGen // nil until the next write mints one
+	sx, sy, sz    int        // the volume's size in blocks
+	nx, nz        int        // chunks along x and z
+	baseMm        int64
+	chunks        []*slotChunk // by chunk index
+	chunksOwner   *liquidGen
+	bodies        []*liquidBody // by slot − 1; nil is a free slot
+	bodiesOwner   *liquidGen
+	columns       []*liquidColumns // by chunk column (x>>4) + nx·(z>>4)
+	columnsOwner  *liquidGen
+	byID          []idSlot // ascending by id; replaced whole, never written in place
 }
 
 // buildLiquidIndex floods every body of v from its anchor and pending seeds,
