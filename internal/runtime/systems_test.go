@@ -1,7 +1,9 @@
 package runtime_test
 
 import (
+	"errors"
 	"math"
+	"reflect"
 	"slices"
 	"strings"
 	"testing"
@@ -113,17 +115,19 @@ func (draftingProbe) Step(_ *world.State, out *world.StepOutput) {
 }
 
 // TestUndeclaredEmitFailsTheRuntimeTick: the kernel's step error fails the
-// tick, naming it, and commits nothing (D6; D3 lands with Task 4).
+// tick, naming it, and commits nothing (D6). The tick was staged on a clone,
+// so the snapshot keeps the tick before it, and the runtime stops (D3).
 func TestUndeclaredEmitFailsTheRuntimeTick(t *testing.T) {
 	data, err := runtime.LoadWorld("../../worlds/island", "../../assets/runtime")
 	if err != nil {
 		t.Fatal(err)
 	}
 	log := runtime.NewMemoryEventLog()
-	r, err := runtime.New(runtime.Config{}, data, []world.System{draftingProbe{}}, log)
+	r, err := runtime.New(runtime.StagedConfig(), data, []world.System{draftingProbe{}}, log)
 	if err != nil {
 		t.Fatal(err)
 	}
+	before := r.Snapshot()
 	err = r.Tick(t.Context())
 	if err == nil {
 		t.Fatal("an undeclared blocks_changed committed")
@@ -135,5 +139,11 @@ func TestUndeclaredEmitFailsTheRuntimeTick(t *testing.T) {
 	}
 	if c := log.Cursor(r.WorldID()); c != 0 {
 		t.Fatalf("cursor %d after a failed tick", c)
+	}
+	if after := r.Snapshot(); after.Tick != 0 || !reflect.DeepEqual(after, before) {
+		t.Fatalf("a failed step changed the snapshot: tick %d, %+v", after.Tick, after)
+	}
+	if err := r.Tick(t.Context()); !errors.Is(err, runtime.ErrRuntimeFailed) {
+		t.Fatalf("tick after a failed step: %v", err)
 	}
 }

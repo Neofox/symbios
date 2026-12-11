@@ -6,11 +6,9 @@ import (
 	"slices"
 	"sync"
 	"testing"
-	"time"
 
 	"symbios/generated/go/contracts"
 	"symbios/internal/runtime"
-	"symbios/internal/world"
 )
 
 func movingRuntime(t *testing.T, log runtime.EventLog) *runtime.Runtime {
@@ -111,7 +109,8 @@ func TestRuntimeMovesAndLinksCommittedSequences(t *testing.T) {
 }
 
 func TestPausedAdmissionAndSupersessionLinkEachCommand(t *testing.T) {
-	r := movingRuntime(t, runtime.NewMemoryEventLog())
+	log := runtime.NewMemoryEventLog()
+	r := movingRuntime(t, log)
 	first := moveCommand("cmd_move0001")
 	submit(t, r, first)
 	if err := r.SetPaused(t.Context(), true, "operator"); err != nil {
@@ -140,53 +139,147 @@ func TestPausedAdmissionAndSupersessionLinkEachCommand(t *testing.T) {
 		!slices.Equal(older.EventSeqs, []contracts.EventSeq{2, 6}) || !slices.Equal(newer.EventSeqs, []contracts.EventSeq{7}) {
 		t.Fatalf("replacement sequence attribution: old %+v, new %+v", older, newer)
 	}
+	// The superseding admission's commit begins with the older command's
+	// cancelled (seq 6), so its FirstSeq is 6, not its own accepted (7): replay
+	// re-submits it before seq 6 (D1). The older row keeps its own FirstSeq.
+	for id, want := range map[contracts.CommandID]contracts.EventSeq{first.CommandID: 2, replacement.CommandID: 6} {
+		if row, ok, err := log.Command(t.Context(), id); err != nil || !ok || row.FirstSeq != want {
+			t.Fatalf("%s: row %+v (%v, %v), want FirstSeq %d", id, row, ok, err, want)
+		}
+	}
 }
 
+// failingLog refuses commits while fail is set. With landed set too, the
+// commit lands and its acknowledgement is lost: it reports the error after
+// storing everything (review focus 1).
 type failingLog struct {
 	*runtime.MemoryEventLog
-	fail bool
+	fail, landed bool
 }
 
-func (log *failingLog) Append(ctx context.Context, id contracts.WorldID, tick contracts.Tick, sim contracts.SimMillis, wall time.Time, drafts []world.EventDraft) ([]contracts.WorldEvent, error) {
-	if log.fail {
-		return nil, errors.New("event append failed")
+func (log *failingLog) Commit(ctx context.Context, c runtime.Commit) error {
+	if !log.fail {
+		return log.MemoryEventLog.Commit(ctx, c)
 	}
-	return log.MemoryEventLog.Append(ctx, id, tick, sim, wall, drafts)
+	if log.landed {
+		if err := log.MemoryEventLog.Commit(ctx, c); err != nil {
+			return err
+		}
+	}
+	return errors.New("event commit failed")
 }
 
-func TestActionAndTickRetryAfterAppendFailure(t *testing.T) {
+// D3: a failed durable commit stops the runtime. The staged state is dropped,
+// and every later Tick, SubmitAction and SetPaused returns ErrRuntimeFailed,
+// even once the log works again: the commit may have landed with its
+// acknowledgement lost, so retrying under the same seqs is never safe.
+func TestDurableCommitFailureStopsTheRuntime(t *testing.T) {
 	log := &failingLog{MemoryEventLog: runtime.NewMemoryEventLog()}
 	r := movingRuntime(t, log)
 	cmd := moveCommand("cmd_move0001")
 	log.fail = true
+	if _, err := r.SubmitAction(t.Context(), cmd); err == nil || errors.Is(err, runtime.ErrRuntimeFailed) {
+		t.Fatalf("failed commit: %v", err)
+	}
+	log.fail = false
+	if err := r.Tick(t.Context()); !errors.Is(err, runtime.ErrRuntimeFailed) {
+		t.Fatalf("tick after a failed commit: %v", err)
+	}
+	if _, err := r.SubmitAction(t.Context(), cmd); !errors.Is(err, runtime.ErrRuntimeFailed) {
+		t.Fatalf("submit after a failed commit: %v", err)
+	}
+	if err := r.SetPaused(t.Context(), true, "operator"); !errors.Is(err, runtime.ErrRuntimeFailed) {
+		t.Fatalf("pause after a failed commit: %v", err)
+	}
+	if err := r.SetPaused(t.Context(), false, "operator"); !errors.Is(err, runtime.ErrRuntimeFailed) {
+		t.Fatalf("a no-op resume after a failed commit: %v", err)
+	}
+	if s := r.Snapshot(); s.Tick != 0 || s.Revision != 0 || s.EventCursor != 1 || s.Status.Simulation != contracts.SimulationStateRunning {
+		t.Fatalf("failed commit published state: %+v", s)
+	}
+	if _, ok := r.Outcome(cmd.CommandID); ok {
+		t.Fatal("the failed admission was kept")
+	}
+
+	// A commit that landed but reported failure stops the runtime too: no
+	// retry rewrites its seqs, and the restart replays it (Task 5). The
+	// snapshot's cursor reads the log, so it is not checked here.
+	log = &failingLog{MemoryEventLog: runtime.NewMemoryEventLog()}
+	r = movingRuntime(t, log)
+	log.fail, log.landed = true, true
 	if _, err := r.SubmitAction(t.Context(), cmd); err == nil {
-		t.Fatal("failed append accepted the command")
-	}
-	if err := r.SetPaused(t.Context(), true, "operator"); err == nil {
-		t.Fatal("failed pause append reported success")
-	}
-	if s := r.Snapshot(); s.Revision != 0 || s.EventCursor != 1 || s.Status.Simulation != contracts.SimulationStateRunning {
-		t.Fatalf("failed append published state: %+v", s)
+		t.Fatal("a lost acknowledgement reported success")
 	}
 	log.fail = false
-	out := submit(t, r, cmd)
-	if out.Replayed || !slices.Equal(out.EventSeqs, []contracts.EventSeq{2}) {
-		t.Fatalf("failed admission was retained: %+v", out)
+	landed := log.Cursor(r.WorldID())
+	if landed != 2 {
+		t.Fatalf("the landed admission left cursor %d, want 2", landed)
 	}
-	log.fail = true
-	if err := r.Tick(t.Context()); err == nil {
-		t.Fatal("tick append unexpectedly succeeded")
+	if err := r.Tick(t.Context()); !errors.Is(err, runtime.ErrRuntimeFailed) {
+		t.Fatalf("tick after a lost acknowledgement: %v", err)
 	}
-	if s := r.Snapshot(); s.Tick != 0 || s.Revision != 1 || s.EventCursor != 2 || s.Entities[0].Transform.Position.X != 0.5 {
-		t.Fatalf("failed tick published state: %+v", s)
+	if _, err := r.SubmitAction(t.Context(), cmd); !errors.Is(err, runtime.ErrRuntimeFailed) {
+		t.Fatalf("retry after a lost acknowledgement: %v", err)
 	}
-	log.fail = false
+	if c := log.Cursor(r.WorldID()); c != landed {
+		t.Fatalf("the stopped runtime committed again: cursor %d, was %d", c, landed)
+	}
+}
+
+// cancellingLog cancels the caller's context inside Commit and refuses the
+// commit if the context it was handed is then done (pre-flight M7), so the
+// test fails unless the runtime commits under context.WithoutCancel.
+type cancellingLog struct {
+	*runtime.MemoryEventLog
+	cancel func()
+}
+
+func (log *cancellingLog) Commit(ctx context.Context, c runtime.Commit) error {
+	if log.cancel != nil {
+		log.cancel()
+		if err := ctx.Err(); err != nil {
+			return err
+		}
+	}
+	return log.MemoryEventLog.Commit(ctx, c)
+}
+
+// D3: a caller's cancelled context returns its error before staging and stops
+// nothing; once a commit starts, cancelling the caller does not fail it.
+func TestCallerCancelDoesNotStopTheRuntime(t *testing.T) {
+	log := &cancellingLog{MemoryEventLog: runtime.NewMemoryEventLog()}
+	r := movingRuntime(t, log)
+	cmd := moveCommand("cmd_move0001")
+	ctx, cancel := context.WithCancel(t.Context())
+	cancel()
+	if _, err := r.SubmitAction(ctx, cmd); !errors.Is(err, context.Canceled) {
+		t.Fatalf("cancelled submit: %v", err)
+	}
+	if c := log.Cursor(r.WorldID()); c != 1 {
+		t.Fatalf("a cancelled submit committed: cursor %d", c)
+	}
+	if _, ok := r.Outcome(cmd.CommandID); ok {
+		t.Fatal("a cancelled submit admitted its command")
+	}
 	if err := r.Tick(t.Context()); err != nil {
-		t.Fatal(err)
+		t.Fatalf("tick after a cancelled submit: %v", err)
 	}
-	out = submit(t, r, cmd)
-	if out.Status != contracts.ActionStatusRunning || !slices.Equal(out.EventSeqs, []contracts.EventSeq{2, 3}) {
-		t.Fatalf("tick retry lost a transition: %+v", out)
+
+	ctx, cancel = context.WithCancel(t.Context())
+	log.cancel = cancel
+	out, err := r.SubmitAction(ctx, cmd)
+	log.cancel = nil
+	if err != nil || out.Status != contracts.ActionStatusAccepted || !slices.Equal(out.EventSeqs, []contracts.EventSeq{2}) {
+		t.Fatalf("submit cancelled mid-commit: %+v, %v", out, err)
+	}
+	if ctx.Err() == nil {
+		t.Fatal("the log's hook did not cancel the caller")
+	}
+	if err := r.Tick(t.Context()); err != nil {
+		t.Fatalf("tick after a mid-commit cancel: %v", err)
+	}
+	if o, _ := r.Outcome(cmd.CommandID); o.Status != contracts.ActionStatusRunning {
+		t.Fatalf("outcome after the next tick: %+v", o)
 	}
 }
 
