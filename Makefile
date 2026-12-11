@@ -40,7 +40,7 @@ test: check-gen fmt-check vet test-go typecheck test-ts
 
 db-test:          ## Postgres-backed store tests; needs SYMBIOS_TEST_DATABASE_URL
 	@test -n "$$SYMBIOS_TEST_DATABASE_URL" || { echo "set SYMBIOS_TEST_DATABASE_URL (see .env.example)"; exit 1; }
-	go test -count=1 ./internal/store/
+	go test -count=1 ./internal/store/... ./internal/runtime/ ./cmd/runtime/
 
 smoke:            ## start runtime + mind locally and check them end to end (no OpenAI calls)
 	./scripts/smoke.sh

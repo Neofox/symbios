@@ -31,6 +31,7 @@ func Run(t *testing.T, open func(t *testing.T) (reopen func() runtime.EventLog))
 	t.Run("AfterPages", func(t *testing.T) { afterPages(t, open(t)()) })
 	t.Run("CheckpointRetention", func(t *testing.T) { checkpointRetention(t, open(t)()) })
 	t.Run("CheckpointOnlyCommit", func(t *testing.T) { checkpointOnlyCommit(t, open(t)()) })
+	t.Run("CheckpointNotAboveLatest", func(t *testing.T) { checkpointNotAboveLatest(t, open(t)()) })
 	t.Run("AdmissionsOrdered", func(t *testing.T) { admissionsOrdered(t, open(t)()) })
 	t.Run("CommandLookup", func(t *testing.T) { commandLookup(t, open(t)()) })
 	t.Run("Reopen", func(t *testing.T) { reopen(t, open(t)) })
@@ -252,6 +253,39 @@ func checkpointOnlyCommit(t *testing.T, log runtime.EventLog) {
 	}
 	if got := all(t, log); !sameEvents(got, events(t, 1, 1, 0)) {
 		t.Fatalf("events %+v", got)
+	}
+}
+
+// checkpointNotAboveLatest: a commit whose checkpoint tick is not above the
+// latest checkpoint's is refused and stores none of its events, rows or
+// checkpoint; the log stays usable (Task 6 review, Minor 3). The error is the
+// store's own, so only its presence is checked.
+func checkpointNotAboveLatest(t *testing.T, log runtime.EventLog) {
+	cp := checkpoint(10, 1)
+	commit(t, log, runtime.Commit{Tick: 10, Events: events(t, 1, 1, 10), Checkpoint: cp})
+	for _, tick := range []contracts.Tick{10, 5} {
+		c := runtime.Commit{WorldID: WorldID, Tick: tick, Events: events(t, 2, 2, tick),
+			Commands: []runtime.CommandRow{row(t, first, contracts.ActionStatusAccepted, tick, 2, 2)}, Checkpoint: checkpoint(tick, 2)}
+		if err := log.Commit(t.Context(), c); err == nil {
+			t.Fatalf("a checkpoint at tick %d after one at tick 10 was accepted", tick)
+		}
+		if c := log.Cursor(WorldID); c != 1 {
+			t.Fatalf("cursor %d after a refused checkpoint at tick %d, want 1", c, tick)
+		}
+		if got := all(t, log); !sameEvents(got, events(t, 1, 1, 10)) {
+			t.Fatalf("a refused checkpoint at tick %d stored events %+v", tick, got)
+		}
+		if r, ok := lookup(t, log, first); ok {
+			t.Fatalf("a refused checkpoint at tick %d stored row %+v", tick, r)
+		}
+		if got, ok := latest(t, log); !ok || !reflect.DeepEqual(got, *cp) {
+			t.Fatalf("latest checkpoint %+v (%v) after a refused one at tick %d, want %+v", got, ok, tick, *cp)
+		}
+	}
+	next := checkpoint(20, 2)
+	commit(t, log, runtime.Commit{Tick: 20, Events: events(t, 2, 2, 20), Checkpoint: next})
+	if got, ok := latest(t, log); !ok || !reflect.DeepEqual(got, *next) {
+		t.Fatalf("latest checkpoint %+v (%v), want %+v", got, ok, *next)
 	}
 }
 

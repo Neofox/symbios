@@ -104,6 +104,9 @@ func (l *MemoryEventLog) Commit(_ context.Context, c Commit) error {
 			return fmt.Errorf("runtime: event %d names world %s in a commit for %s", e.Seq, e.WorldID, c.WorldID)
 		}
 	}
+	if cp, kept := c.Checkpoint, l.checkpoints[c.WorldID]; cp != nil && len(kept) > 0 && cp.Tick <= kept[len(kept)-1].Tick {
+		return fmt.Errorf("runtime: checkpoint at tick %d is not above the latest, at tick %d", cp.Tick, kept[len(kept)-1].Tick)
+	}
 	l.events[c.WorldID] = append(log, c.Events...)
 	for _, row := range c.Commands {
 		row = copyRow(row)
