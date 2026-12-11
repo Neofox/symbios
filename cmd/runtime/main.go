@@ -172,7 +172,7 @@ func run(log *slog.Logger) error {
 			if err != nil {
 				return err
 			}
-			defer func() { _ = lock.Release(context.Background()) }()
+			defer releaseLock(lock)
 		}
 		budgetStore = store.NewBudgetStore(pool)
 	} else {
@@ -231,6 +231,10 @@ func run(log *slog.Logger) error {
 		err = serr
 	}
 	// The loop finishes its tick before the deferred release closes the log.
+	// The wait is bounded: a tick's commit runs under runtime.Config's
+	// CommitTimeout, after which Run returns the failure (the file store's
+	// fsync, which ignores contexts, is the one exception). Returning before
+	// the loop does would close the log under a running commit.
 	if running {
 		if rerr := <-ran; rerr != nil && err == nil {
 			err = rerr
@@ -272,7 +276,7 @@ func openLog(ctx context.Context, cfg config, worldID contracts.WorldID) (runtim
 			return nil, nil, fmt.Errorf("runtime: open the Postgres store: %w", err)
 		}
 		release := func() {
-			_ = lock.Release(context.Background())
+			releaseLock(lock)
 			pool.Close()
 		}
 		l, err := store.OpenWorldLog(ctx, pool, worldID)
@@ -285,6 +289,20 @@ func openLog(ctx context.Context, cfg config, worldID contracts.WorldID) (runtim
 		return runtime.NewMemoryEventLog(), func() {}, nil
 	}
 	return nil, nil, fmt.Errorf("runtime: unknown store %q", cfg.store)
+}
+
+// releaseTimeout bounds the writer lock's unlock at exit, so a stalled
+// Postgres cannot hold the process open after a failed commit. Postgres drops
+// the lock with the session anyway. The pool's Close that follows is bounded
+// by pgxpool itself (15 s per connection); with a frozen postmaster the
+// process exited about 20 s after the failed commit (M1 Max).
+const releaseTimeout = 5 * time.Second
+
+// releaseLock unlocks lock within releaseTimeout.
+func releaseLock(lock *store.WriterLock) {
+	ctx, cancel := context.WithTimeout(context.Background(), releaseTimeout)
+	defer cancel()
+	_ = lock.Release(ctx)
 }
 
 // startWorld builds the runtime on events and starts it. The log's cursor

@@ -491,4 +491,4 @@ All evidence goes into the Ledger.
   **Flags (not gating):** the file store's checkpoint tick is above 25 ms p99 (29.5 ms) and its event tick above 5 ms p99 (11.4 ms): fsync bound, since the marshal is under 0.1 ms. Memory and Postgres are within both. `SYMBIOS_CHECKPOINT_EVERY_TICKS` stays 10: a longer period makes the file store's slow ticks rarer but not shorter, the file store serves development (J1), and at real time a 100 ms tick holds either. Measured with an uncommitted harness (`go test -overlay`), recorded in the Task 9 report.
 - [x] 2026-12-11: `make ci` passed (`make test` and `make smoke`) and `make db-test` passed on a throwaway local Postgres 18.7 (removed afterwards).
 - [ ] Whole-branch review.
-- [ ] J3: the draft PR to `main` and its CI run (`make db-test` in CI). Not established at the Task 9 commit: the controller pushes and opens it.
+- [x] J3: the draft PR to `main` and its CI run (`make db-test` in CI): draft PR #3. Its CI is green: job "test" passed in 5m44s (Actions run 48707341985), and GitGuardian passed.

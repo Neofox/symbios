@@ -32,10 +32,19 @@ type Config struct {
 	// every tick with tick % CheckpointEveryTicks == 0 carries a checkpoint.
 	// 0 means DefaultCheckpointEveryTicks.
 	CheckpointEveryTicks int
+	// CommitTimeout bounds every durable commit (D3). A commit still running
+	// at the deadline fails like any other: the runtime stops and the restart
+	// replays. 0 means DefaultCommitTimeout.
+	CommitTimeout time.Duration
 }
 
 // DefaultCheckpointEveryTicks is about one checkpoint a second (ADR 0008).
 const DefaultCheckpointEveryTicks = 10
+
+// DefaultCommitTimeout is generous against the measured checkpoint commits
+// (about 3.4 ms on Postgres and 30 ms on the file store with fsync, M1 Max), so
+// only a stalled store reaches it.
+const DefaultCommitTimeout = 5 * time.Second
 
 // ErrRuntimeFailed is returned by every Tick, SubmitAction, SetPaused and
 // Start after a durable commit failed (D3). The commit may have landed with
@@ -104,6 +113,12 @@ func prepare(cfg Config, data WorldData) (Config, error) {
 	}
 	if cfg.CheckpointEveryTicks == 0 {
 		cfg.CheckpointEveryTicks = DefaultCheckpointEveryTicks
+	}
+	if cfg.CommitTimeout < 0 {
+		return cfg, fmt.Errorf("runtime: commit timeout %s is negative", cfg.CommitTimeout)
+	}
+	if cfg.CommitTimeout == 0 {
+		cfg.CommitTimeout = DefaultCommitTimeout
 	}
 	if data.Bundle == nil || !data.Bundle.MatchesManifest(data.Manifest) {
 		return cfg, errors.New("runtime: bundle and world manifest differ")
@@ -195,8 +210,12 @@ func (r *Runtime) SetPaused(ctx context.Context, paused bool, reason string) err
 // failure writes nothing. The commit carries a command row per command the
 // events touch and, when checkpointable and s.Tick is a checkpoint tick, a
 // checkpoint of s (D4, pre-flight I2). It runs under context.WithoutCancel:
-// once it starts, a caller that goes away cannot stop it (D3). admitted names
-// the command whose admission drafted the events, if any.
+// once it starts, a caller that goes away cannot stop it (D3). It is bounded
+// by cfg.CommitTimeout instead, so a stalled store fails the commit and stops
+// the runtime rather than freezing the world while it holds mu; the restart
+// replays. Postgres honours the deadline; the file store's fsync ignores
+// contexts, so a stalled disk there is not bounded. admitted names the
+// command whose admission drafted the events, if any.
 func (r *Runtime) commit(ctx context.Context, s *world.State, drafts []world.EventDraft, admitted contracts.CommandID, checkpointable bool) ([]contracts.WorldEvent, error) {
 	due := checkpointable && s.Tick%contracts.Tick(r.cfg.CheckpointEveryTicks) == 0
 	if len(drafts) == 0 && !due {
@@ -244,7 +263,9 @@ func (r *Runtime) commit(ctx context.Context, s *world.State, drafts []world.Eve
 		}
 		c.Checkpoint = &Checkpoint{Tick: s.Tick, EventCursor: durable, Format: world.CheckpointVersion, State: state}
 	}
-	if err := r.events.Commit(context.WithoutCancel(ctx), c); err != nil {
+	cctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), r.cfg.CommitTimeout)
+	defer cancel()
+	if err := r.events.Commit(cctx, c); err != nil {
 		return nil, fmt.Errorf("runtime: tick %d: commit: %w", s.Tick, err)
 	}
 	return events, nil

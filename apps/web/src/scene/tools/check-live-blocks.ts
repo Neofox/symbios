@@ -35,7 +35,8 @@
 //     [--runtime <binary>]   use a built runtime instead of `go build ./cmd/runtime`
 //     [--script scripts/examples/breach.json]   the runtime's command file (default dig-and-build)
 //     [--until-rest]         run the script to rest and check the falls, as above
-//     [--store-dir <dir>]    keep the world in a file store in <dir>, which must be new or empty
+//     [--store-dir <dir>]    keep the world in a file store in <dir> (relative to the repo root, like
+//                            --out; e.g. .data/check-live), which must be new or empty
 //     [--restart-mid-drain]  with --until-rest: restart the runtime when wb_lake first drains to 5500 mm
 //     [--out apps/web/.captures/live-blocks]   report.json and one screenshot per viewer
 //                            (apps/web/.captures/breach-live with --until-rest)
@@ -70,8 +71,8 @@ if (restartMidDrain && !untilRest) {
   console.error("--restart-mid-drain needs --until-rest");
   process.exit(2);
 }
-/** The runtime's file store (W1), or "" for SYMBIOS_STORE=memory. */
-let storeDir = opt("store-dir", "") === "" ? "" : resolve(process.cwd(), opt("store-dir", ""));
+/** The runtime's file store (W1), or "" for SYMBIOS_STORE=memory. Relative to the repo root. */
+let storeDir = opt("store-dir", "") === "" ? "" : resolve(repo, opt("store-dir", ""));
 if (storeDir !== "" && existsSync(storeDir) && readdirSync(storeDir).length > 0) {
   console.error(`--store-dir ${storeDir} is not empty: the check needs a fresh store`);
   process.exit(2);
