@@ -171,12 +171,19 @@ func TestW3RootThermalHistory(t *testing.T) {
 	cold, warm := rootWorld(t, 500, 50, rootID), rootWorld(t, 500, 50, rootID)
 	bed := Cell{1, 1, 1}
 	terrainPatch(t, cold, bed).Zones[0].TempDeciC = 50
-	warm.Entity(rootID).Growth = nil
-	for _, s := range []*State{cold, warm} {
+	withoutGrowth := rootWorld(t, 500, 50, rootID)
+	withoutGrowth.Entity(rootID).Growth = nil
+	if !reflect.DeepEqual(cold.Entity(rootID).Growth, warm.Entity(rootID).Growth) {
+		t.Fatal("thermal comparison varies growth as well as soil temperature")
+	}
+	for _, s := range []*State{cold, warm, withoutGrowth} {
 		s.exchangeSoil(300000)
 	}
 	// Warming from 5 to 5.8 °C first permits 38% activity, or 3 mL.
 	a, b := rootReading(t, cold), rootReading(t, warm)
+	if got := rootReading(t, withoutGrowth); got != b {
+		t.Fatalf("growth metadata changed warm root activity: %+v vs %+v", got, b)
+	}
 	if a.WaterUptakeML != 3 || b.WaterUptakeML != 8 || a.ConditionPermille >= b.ConditionPermille || a.LimitingFactor != "cold" {
 		t.Fatalf("equal air erased different soils: %+v %+v", a, b)
 	}
