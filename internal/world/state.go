@@ -6,7 +6,6 @@ import (
 	"encoding/json/v2"
 	"errors"
 	"fmt"
-	"math"
 	"slices"
 
 	"symbios/generated/go/contracts"
@@ -98,9 +97,8 @@ func (s *State) SimMillis() contracts.SimMillis {
 
 // TimeOfDay is the fraction of the simulated day in [0, 1).
 func (s *State) TimeOfDay() float64 {
-	day := float64(s.Clock.DayLengthMillis)
-	t := float64(s.SimMillis())/day + float64(s.Clock.StartTimeOfDay)
-	return t - math.Floor(t)
+	_, fraction := s.calendarDayAt(s.Tick)
+	return fraction
 }
 
 // Insert adds an entity with an existing ID (loading world data or restoring).
