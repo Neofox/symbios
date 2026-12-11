@@ -126,7 +126,7 @@ Protocol 4.1.0 and checkpoint format 9 deliver four-region weather. Two creature
 
 **Goal** — Ground that remembers water, heat, and nutrients, and water that goes somewhere other than a pool.
 
-Once W2 merges, W3 starts from protocol 4.1.0, checkpoint format 9 and liquid law 2. Use that baseline for future contract estimates.
+**Verification, 12 December 2026.** The W3 branch passed the ten controlled trials and both unforced 51,840,000-tick runs with zero water and nutrient residuals. A legal channel dig increased the downstream plant's condition from the control's 460‰ to 687‰ at tick 72,000. The island ended with 6,974,164 L of finite water over 39,359 m². The independent basins ended with 280,812 L over 276.5 m². The isolated 3D lab matched the headless readings. Local CI, smoke and disposable PostgreSQL recovery passed. The independent whole-branch review remains open. [Execution ledger](2026-12-11-world-3-soil-and-hydrology.md#task-18-evidence) · [Measured hydrology](2026-12-11-world-3-calibration.md#two-year-gate-on-the-reviewed-solver)
 
 **Systems** — Coarse and sparse fields, separate from solid occupancy: soil moisture, temperature, nutrients, light, water depth, later wind. Rain adds accounted water. Runoff guided by terrain. Soil absorbs and releases water. Evaporation removes surface and soil water. Plants consume it. Saturation can pool and flood.
 
@@ -134,16 +134,16 @@ Once W2 merges, W3 starts from protocol 4.1.0, checkpoint format 9 and liquid la
 
 **Tasks**
 
-- [ ] Field store: soil moisture, temperature, nutrients, light, water depth (coarse, sparse)
-- [ ] Rain, runoff, absorption, evaporation, plant consumption, pooling and flooding, all ledgered
-- [ ] Wetness ruling recorded as an amendment to the spec and ADR 0012
-- [ ] Rain pulse experiment in World Lab (see W7)
+- [x] Field store: soil moisture, temperature, nutrients, light, water depth (coarse, sparse)
+- [x] Rain, runoff, absorption, evaporation, plant consumption, pooling and flooding, all ledgered
+- [x] Wetness ruling recorded as an amendment to the spec and ADR 0012
+- [x] Rain pulse experiment in World Lab (see W7)
 
 **Materials unlocked** — Loam, peat, gravel, mud, compost. Soil becomes a resource, not just a colour.
 
 **Creature options unlocked** — Irrigation by digging a channel (dig, water flow, soil absorption, plant response; emergent, not an irrigation feature). Choosing wet versus dry ground for planting. Flood risk as a building constraint.
 
-**Contracts and version impact** — New field state is internal to Go unless the observer needs it. If exposed, add a field-overlay or environment extension additively (3.1.0). Checkpoint version bump if fields are saved.
+**Contracts and versions** — W3 moved from protocol 4.1.0, checkpoint format 9 and liquid law 2 to protocol 4.2.0, format 10 and liquid law 3. Go persists field state. Exact readings use private World Lab frames. The creature receives bounded visible ground and plant condition bands.
 
 **Determinism and perf risks** — Field resolution versus perf (sparse and coarse, not per fine voxel). Evaporation and rain accounting must stay in the conservation ledger. Soil moisture must not become a hidden global the mind can query omnisciently.
 

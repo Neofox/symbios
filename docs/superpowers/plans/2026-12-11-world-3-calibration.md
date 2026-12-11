@@ -201,3 +201,101 @@ The same day-47 checkpoint advanced 100,000 exact ticks to 19,983,743. With per-
 - **Basins.** The complete independent, unforced Task 14 CLI preflight needed 58.84 s and retained 28,241,497 bytes, including both checkpoints. Budget roughly one minute and 29 MB. Both layouts together are projected at roughly 55 minutes and 122 MB. The final Task 18 runs will supply actual durations and retention.
 
 Raw logs and standalone timing sources are under the ignored `.data/task17/` directory. The reviewed implementation’s repeated W3 measurements are under `.data/task17/fix1/`. Repeat the range and staged checks with `go test -count=1 ./internal/world/ ./internal/runtime/ -run W3WorkBounds -bench W3Catchment -benchmem`. Use `-run '^$' -bench '^BenchmarkW3CatchmentStaged$' -benchtime 100000x` in the runtime package to repeat the full staged measurement.
+
+### Natural rain, soil and visible plant condition
+
+The installed southeast carrot sprout, `ent_000031` at (261,17,275), began its first storm in daylight. Between ticks 39,000 and 45,000 its region's clear-sky light increased from 0.421 to 0.476 while cloud cover increased from 0.568 to 0.882. Effective daylight fell from 0.242 to 0.161 and natural rain rose from 0 to 27 mm/h. The accumulated regional fraction had yet to reach a whole mm at 45,000. By 48,000 the island had admitted 31,461 L more rain, the carrot's bed had risen from 99,405 to 101,398 mL and it granted the full 7 mL root request. At 51,000 the bed held 103,387 mL and condition was 782‰. This short sequence establishes that the unforced weather reached the bed. The following comparison isolates the contribution of rain to a visible change in plant condition.
+
+A second cold run kept the island, weather RNGs, clock and inhabitants, with a single intervention. It set the admitted northeast rain rate to zero for ticks [11,700,000, 12,210,000). The northeast berry bush, `ent_000010` at (265,17,249), started that interval at 220,889 mL of zone water, condition 967‰ and 16 mL of root uptake in both runs. At 11,946,000 the natural region had zero daylight, 85.6% humidity, air at 15.5 °C and rain at 20 mm/h. The storm contributed to saturation and later flooding. The root's light exposure matched across all the selected comparisons.
+
+| Tick | Natural zone water (mL) | With local rain suppressed (mL) | Natural condition | With local rain suppressed |
+| ---: | ---: | ---: | --- | --- |
+| 11,730,000 | 223,746 | 219,746 | 1,000‰, healthy | 1,000‰, healthy |
+| 11,979,000 | 382,464 | 343,818 | 937‰, waterlogged | 946‰, shaded |
+| 12,081,000 | 399,964 | 398,469 | 597‰, drooping | 801‰, healthy |
+| 12,171,000 | 399,983 | 399,887 | 297‰, wilted | 501‰, drooping |
+| 12,177,000 | 399,983 | 399,956 | 277‰, flood stress at 125 mm | 481‰, waterlogged |
+
+The first condition difference occurred at soil tick 11,979,000. Whole-island rain admission at that point differed by 131,404 L. Both runs subsequently waterlogged the bed as other sources continued to supply it. Earlier exposure in the natural case accounts for the lower condition even when their final zone stocks were nearly equal. The condition bands are those used for visible flora by the ordinary observer. The separate run's complete selected series is in `raincontrol.csv` and the joined field, weather and condition readings are in `plant-trace.csv`.
+
+### Two-year gate on the reviewed solver
+
+Both layouts ran from their original seeds through all 51,840,000 ticks. Each produced 17,281 regular budget samples plus the exact day-47 checkpoint. The independent verifier re-summed every recorded water, fractional-water and nutrient identity and authenticated both saved checkpoint files against each layout's frozen input identity. All residuals were zero. No tick reported a funded, unrepresented depth that would have left a blocked route passable. The reports retain the first offending tick when an invariant fails.
+
+| Layout | Wall time including CLI startup | Simulation ticks/s | Peak RSS (bytes) | Retained result files (bytes) |
+| --- | ---: | ---: | ---: | ---: |
+| Island | 2,715.19 s | 19,095 | 394,297,344 | 88,990,423 |
+| Basins | 40.42 s | 1,296,333 | 37,224,448 | 28,241,795 |
+
+The retention figures sum the result directory's file lengths, including both full checkpoints. The per-case timing log, binaries and build caches are outside that directory. The table below uses whole litres for finite water and counts the union of inundated columns at 0.25 m² per column. The island includes the sea footprint. Fixed sea and spring bodies contribute area without finite volume.
+
+| Layout | Opening finite L / m² | Day 47 finite L / m² | End of year 1 finite L / m² | End of year 2 finite L / m² |
+| --- | ---: | ---: | ---: | ---: |
+| W2 island | 814,875 / 25,310 | 1,654,640 / 28,343 | 2,015,250 / 28,343 | 2,015,250 / 28,343 |
+| W3 island | 814,875 / 25,310 | 6,801,472 / 39,050.5 | 6,974,507 / 39,359 | 6,974,164 / 39,359 |
+| W3 basins | 3,600 / 12.5 | 219,185 / 259.25 | 280,870 / 276.5 | 280,812 / 276.5 |
+
+At day 47 W2 had credited 1,859,336 L of direct rain to finite bodies. W3 admitted 49,770,471 L over its exposed catchment. The W3 island held 5,146,832 L more finite water and its water footprint was 10,707.5 m² larger at that instant. Its other stocks included 4,042,712.450 L of root-zone water, 9,165,323.333 L of shallow groundwater and 8,207.100 L of film. All stocks together were 20,017,714.883 L at that checkpoint.
+
+The W2 coverage reference uses daily samples plus the exact checkpoint. W3 samples the budget every 3,000 ticks. These ranges and declines describe recorded samples in the two successive 60-day intervals, including the shared boundary. A decline is the largest observed fall from an earlier peak within the same interval. The per-tick W3 peaks are recorded separately below.
+
+| Layout | Elapsed year | Observed finite range (L) | Largest decline (L) | From tick → to tick | Observed area range (m²) | Largest area decline (m²) |
+| --- | ---: | ---: | ---: | --- | ---: | ---: |
+| W2 island | 1 | 814,875–2,015,250 | 0 | — | 25,310–28,343 | 0 |
+| W2 island | 2 | 2,015,250–2,015,250 | 0 | — | 28,343–28,343 | 0 |
+| W3 island | 1 | 812,786–6,974,744 | 17,431 | 23,769,000 → 25,662,000 | 25,310–39,359 | 56 |
+| W3 island | 2 | 6,810,948–6,974,750 | 163,794 | 26,226,000 → 35,268,000 | 39,359–39,359 | 0 |
+| W3 basins | 1 | 1,636–280,876 | 1,964 | 0 → 567,000 | 12.5–276.5 | 0 |
+| W3 basins | 2 | 277,569–280,876 | 3,306 | 26,226,000 → 34,320,000 | 276.5–276.5 | 0 |
+
+The summer and winter windows match the W2 climate verifier at year phases [0.125, 0.375) and [0.625, 0.875). The W3 seasonal change is finite volume at the closing boundary minus volume at the opening boundary. W2 peaks use its daily observations. The W3 rain totals include all admitted catchment rain in each window.
+
+| Year and season | W2 island peak (L) | W3 island peak (L) | W3 island change (L) | W3 island rain (L) | W3 basins peak (L) | W3 basins change (L) | W3 basins rain (L) |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 1 summer | 824,033 | 1,245,940 | +291,448 | 5,598,546 | 8,992 | +5,908 | 51,669.5 |
+| 1 winter | 2,015,250 | 6,974,735 | +711,474 | 37,922,446 | 280,876 | +195,709 | 350,164 |
+| 2 summer | 2,015,250 | 6,973,713 | -97,541 | 4,086,890 | 280,873 | -1,153 | 37,713 |
+| 2 winter | 2,015,250 | 6,974,750 | -242 | 35,261,859 | 280,876 | -30 | 326,162.25 |
+
+All 69,124 shared regional observations matched the W2 archive in day/year phase, clear and effective light, air temperature, humidity, natural rain, cloud, wind and seasonal condition. The retained W2 weather CSV has SHA-256 `211273153828d94054d3bc072c45729e0753e1e6f93574861a3692e95a9c2443`. The island's changed hydrograph follows the new ground catchment and transfer laws under that same weather.
+
+### Where the water went
+
+| Cumulative balance or closing stock (L) | W3 island | W3 basins |
+| --- | ---: | ---: |
+| Opening total | 6,370,705 | 21,825 |
+| Admitted rain | 145,466,807 | 1,342,945.25 |
+| Signed net spring release | 2,072,741,068.681 | -833,228.458 |
+| Liquid export to sea | 2,189,391,328.211 | 0 |
+| Groundwater export to sea | 102,523.528 | 0 |
+| Open-water evaporation | 3,868,936.716 | 65,263.359 |
+| Film evaporation | 358,811.934 | 1,465.652 |
+| Soil evaporation | 10,180,427.467 | 70,391.524 |
+| Plant uptake | 296.667 | 197.655 |
+| Closing finite water | 6,974,164 | 280,812 |
+| Closing film | 8,842.591 | 351.216 |
+| Closing root-zone water | 4,028,561.529 | 36,262.39 |
+| Closing groundwater | 9,664,688.038 | 76,797.996 |
+| Closing transit and whole mL from credited fractions | 0 | 0 |
+| Closing total | 20,676,256.158 | 394,223.602 |
+
+Both runs had zero ordinary external input and zero sea release. Fixed surfaces excluded 85,711,433 L on the island and 11,614.75 L on basins from admission. Internal runoff totals were 92,489,295.46 and 426,988.381 L respectively. Water can cross more than one support. Internal runoff, infiltration, capillary return, drainage and seepage therefore stay outside the external sum. Negative net spring release on the basins layout records absorption at fixed sources. Final nutrient stocks were 7,989,760 and 10,014 units on island and basins respectively, after 2,000 and 168 units of uptake.
+
+### Seasonal checkpoints and work
+
+| Layout | Tick / event cursor | Canonical state SHA-256 |
+| --- | ---: | --- |
+| island | 19,883,743 / 120,186 | `d71154b0a64a1966a397840cf3c5230d2d95c39457cd8dfd09498cf412839954` |
+| island | 51,840,000 / 292,198 | `25641d215c40bbbb5c50623722ddfa8963d1bcdc77164d1dc964d3f9e2e91b4e` |
+| basins | 19,883,743 / 11,039 | `73ca805a4f00170b5def28bf13858c14748037565fff67ce83045be7948f5deb` |
+| basins | 51,840,000 / 26,666 | `f10c1f5fcb88f0ffaa131d02c08bb838727820424664e32781e4b64be95ff4a2` |
+
+**Island.** The stamped event stream SHA-256 was `61049159206d005d0c523a0189637c832c959cc9028b8aeb1085d99073910c52`. Continuous finite water peaked at 6,974,750 L on tick 22,289,000. Water covered up to 39,359 m² on tick 20,458,000. The maximum funded wait was 34 ticks. Per-tick peaks were 16,384 active patches, 8,192 route visits, 256 liquid writes and 25 charged chunks. Peak body count and exported chunks were 131 and 2,258.
+
+**Basins.** The stamped event stream SHA-256 was `5e3728701f70697fce850eb6f617f3e739a01f0995bd6d7a36c4dfa638ee9da0`. Continuous finite water peaked at 280,876 L on tick 21,945,655. Water covered up to 276.5 m² on tick 20,062,500. The maximum funded wait was 0 ticks. Per-tick peaks were 96 active patches, 4,602 route visits, 7 liquid writes and 3 charged chunks. Peak body count and exported chunks were 6 and 6.
+
+Both layouts retained standing water at the end. In the island's second summer, finite volume fell 97,541 L while ground-level footprint stayed constant. Recession reduced depth within occupied columns. Across both years the island exported 2,189,391,328.211 L of surface water to sea, exceeding net spring release by 116,650,259.530 L. Rain replenished the finite bodies, soil and aquifer while evaporation and coastal discharge continued. In the basins, absorption at the fixed sources plus atmospheric losses accounted for the water leaving the catchment.
+
+The frozen island took 45 min 15 s against the 54-minute estimate. Its two checkpoints occupied 16,181,807 and 17,179,981 bytes. All 16,384 island soil patches were visited on each of the 17,280 scheduled exchanges, reaching 283,115,520 patch visits. This is the measured cost of the installed active world. The quiet-water fixture in Task 17 separately demonstrated zero field scans. The basins checkpoints occupied 202,372 and 210,403 bytes. Both matched the preliminary basins files byte for byte. The frozen island likewise reproduced the preliminary day-47 checkpoint and its binding sidecar.
+
+The original Task 17 estimates remain above for comparison. Full per-season series, peak-to-trough ticks, independent balance checks and the chart are retained in `.data/w3.v1Q5xdMB/{season-*.json,two-year-water.png}`. The data cover these two layouts and this seed. The drainage, dry-floor, capacity and translation claims also have their own controlled fixtures.
