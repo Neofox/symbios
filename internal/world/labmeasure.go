@@ -176,24 +176,22 @@ type LabCapacityDelay struct {
 	Body                                                          contracts.WaterBodyID
 }
 
+// One projection per receiving body, or per isolated offer that needs a new
+// body. Source is the first funded offer to this receiver in stable bed order.
+type poolProjection struct {
+	slot             bodySlot
+	source           poolOffer
+	sourceML, liters int64
+	layers           []int32 // projected populations, allocated only for added feet
+	claims           []int32 // new feet cells funded by the ready offers
+}
+
 func (s *State) poolWait() (contracts.Tick, *LabCapacityDelay) {
 	f, x := s.fields, s.liquids.index
 	if len(f.Pools) == 0 {
 		return 0, nil
 	}
 	spec, _ := s.bundle.specOf(s.bundle.fields.water)
-	var age contracts.Tick
-	var delay *LabCapacityDelay
-	var nav *Navigation
-	// Multiple funded films may feed the same pool. Compute its level
-	// from the combined whole-litre credits and actual layer populations.
-	type projection struct {
-		credits int64
-		layers  []int32
-	}
-	var shared [maxLiquidBodies + 1]projection
-	// Resolve occupancy only for funded offers, once per reading. The
-	// writer will credit a film even while a creature prevents spread.
 	feet := s.liquids.feet
 	occupied := func(c Cell) bool {
 		if feet == nil {
@@ -201,103 +199,138 @@ func (s *State) poolWait() (contracts.Tick, *LabCapacityDelay) {
 		}
 		return occupiedByCreature(feet, c)
 	}
-	receiver := func(bed Cell) bodySlot {
-		foot := Cell{bed.X, bed.Y + 1, bed.Z}
-		if slot := x.slotAt(foot); slot != 0 {
-			return slot
-		}
-		return s.claimant(foot, spec.Material)
-	}
-	for _, o := range f.Pools {
-		age = max(age, s.Tick-o.Since)
-		if amount := s.readyPool(o); amount >= 1000 {
-			if slot := receiver(o.Bed); slot != 0 {
-				p := &shared[slot]
-				p.credits += amount / 1000
-				foot := Cell{o.Bed.X, o.Bed.Y + 1, o.Bed.Z}
-				if x.slotAt(foot) == 0 && !fixedLevel(x.kindOf(slot)) && !occupied(foot) {
-					if p.layers == nil {
-						p.layers = slices.Clone(x.layers(slot))
-					}
-					for len(p.layers) <= foot.Y {
-						p.layers = append(p.layers, 0)
-					}
-					p.layers[foot.Y]++
-				}
-			}
-		}
-	}
-	for _, o := range f.Pools {
-		// A preexisting hold can be inside the live saddle search. Its film
-		// and age still count, but only the writer's resolved amount has a
-		// physical destination. Comparing the raw hold with an isolated-cell
-		// capacity can claim an impossible wall of water on a wide flat.
-		ml := s.readyPool(o)
+	var age contracts.Tick
+	var projections []poolProjection
+	var bySlot [maxLiquidBodies + 1]int // one-based index into projections
+	for _, offer := range f.Pools {
+		age = max(age, s.Tick-offer.Since)
+		ml := s.readyPool(offer)
 		if ml < 1000 {
 			continue
 		}
-		bed := o.Bed
-		if !s.volume.Inside(bed.X, bed.Y+2, bed.Z) {
-			continue
-		}
-		slot := receiver(bed)
-		var depth int64
-		var body contracts.WaterBodyID
+		foot := Cell{offer.Bed.X, offer.Bed.Y + 1, offer.Bed.Z}
+		member := x.slotAt(foot)
+		slot := member
 		if slot == 0 {
-			depth = (ml / 1000) * 1000 / columnMLPerMM
-		} else {
-			body = x.idOf(slot)
-			level := x.levelOf(slot)
-			if !fixedLevel(x.kindOf(slot)) {
-				p := &shared[slot]
-				counts := p.layers
-				if counts == nil {
-					counts = x.layers(slot)
-				}
-				level = levelWith(x.baseMm, counts, bed.Y+2, x.litersOf(slot)+p.credits)
-			}
-			depth = level - x.bottom(bed.Y+1)
+			slot = s.claimant(foot, spec.Material)
 		}
-		if depth < blocks.LayerMm+spec.MinDepthMm {
+		i := bySlot[slot]
+		if i == 0 {
+			projections = append(projections, poolProjection{slot: slot, source: offer, sourceML: ml})
+			i = len(projections)
+			if slot != 0 {
+				bySlot[slot] = i
+			}
+		}
+		p := &projections[i-1]
+		p.liters += ml / 1000
+		if member != 0 || occupied(foot) {
 			continue
+		}
+		p.claims = append(p.claims, x.index(foot))
+		if slot != 0 && !fixedLevel(x.kindOf(slot)) {
+			if p.layers == nil {
+				p.layers = slices.Clone(x.layers(slot))
+			}
+			for len(p.layers) <= foot.Y {
+				p.layers = append(p.layers, 0)
+			}
+			p.layers[foot.Y]++
+		}
+	}
+	var nav *Navigation
+	canBlock := func(foot Cell) bool {
+		if foot.Y+1 >= x.sy || occupied(foot) || occupied(Cell{foot.X, foot.Y + 1, foot.Z}) {
+			return false
+		}
+		page := s.index[x.chunkOf(foot)]
+		if page == nil || !page.feet.has(localCell(foot)) {
+			return false
 		}
 		if nav == nil {
 			nav, _ = s.Navigation()
 		}
-		if nav == nil {
+		return nav != nil && nav.Standable(foot)
+	}
+	for _, p := range projections {
+		foot, depth, found := p.blockedSupport(x, spec, canBlock)
+		if !found {
 			continue
 		}
-		foot := Cell{bed.X, bed.Y + 1, bed.Z}
-		if occupied(foot) {
-			// The occupied column cannot spread. Inspect an adjoining receiver at the
-			// same level, including when the occupied source is the only hold.
-			if slot == 0 {
-				continue
-			}
-			found := false
-			for _, dir := range cardinal {
-				n := Cell{foot.X + dir.X, foot.Y, foot.Z + dir.Z}
-				if x.inside(n) && x.slotAt(n) == slot && !occupied(n) && nav.Standable(n) {
-					foot, found = n, true
-					break
-				}
-			}
-			if !found {
-				continue
-			}
-		} else if !nav.Standable(foot) {
-			continue
+		bed := Cell{foot.X, foot.Y - 1, foot.Z}
+		var body contracts.WaterBodyID
+		if p.slot != 0 {
+			body = x.idOf(p.slot)
 		}
-		affected := Cell{foot.X, foot.Y - 1, foot.Z}
-		source, _ := s.FieldAt(bed)
-		delay = &LabCapacityDelay{
-			Bed: affected, Source: bed, OfferML: o.ML, FundedML: ml, FilmUL: 1000*source.FilmML + source.FilmRemainderUL,
-			CommittedDepthMM: x.bedDepthMM(affected, spec.Material), ProjectedDepthMM: depth, Since: o.Since,
+		source, _ := s.FieldAt(p.source.Bed)
+		return age, &LabCapacityDelay{
+			Bed: bed, Source: p.source.Bed, OfferML: p.source.ML, FundedML: p.sourceML,
+			FilmUL: source.FilmML*1000 + source.FilmRemainderUL, Since: p.source.Since,
+			CommittedDepthMM: x.bedDepthMM(bed, spec.Material), ProjectedDepthMM: depth,
 			Bodies: len(x.byID), RoutingSeeds: len(f.Surface.Seeds) - f.Surface.Cursor, Body: body,
 		}
-		break
 	}
-	return age, delay
+	return age, nil
+}
+
+// A funded rise affects every support of a finite receiver. First test the
+// layer volumes against the writer's minimum for adding a second cell. Only
+// potentially blocking layers read member cells, from that body's chunk index.
+func (p poolProjection) blockedSupport(x *liquidIndex, spec liquidSpec, canBlock func(Cell) bool) (Cell, int64, bool) {
+	minimum := blocks.LayerMm + spec.MinDepthMm
+	if p.slot == 0 {
+		depth := p.liters * 1000 / columnMLPerMM
+		if len(p.claims) > 0 && depth >= minimum {
+			foot := x.cellAt(p.claims[0])
+			if canBlock(foot) {
+				return foot, depth, true
+			}
+		}
+		return Cell{}, 0, false
+	}
+	slices.Sort(p.claims)
+	if fixedLevel(x.kindOf(p.slot)) {
+		// Existing water at a fixed boundary keeps its level when it
+		// accepts film. Only a new claimant can change geometry here.
+		for _, i := range p.claims {
+			foot := x.cellAt(i)
+			depth := x.levelOf(p.slot) - x.bottom(foot.Y)
+			if depth >= minimum && canBlock(foot) {
+				return foot, depth, true
+			}
+		}
+		return Cell{}, 0, false
+	}
+	members := x.layers(p.slot)
+	counts := p.layers
+	if counts == nil {
+		counts = members
+	}
+	liters := x.litersOf(p.slot) + p.liters
+	var cells []int32
+	for y, count := range counts {
+		if count == 0 || y+1 >= x.sy {
+			continue
+		}
+		depth := levelWith(x.baseMm, counts, y+1, liters) - x.bottom(y)
+		if depth < minimum {
+			continue
+		}
+		cells = cells[:0]
+		if y < len(members) && members[y] > 0 {
+			cells, _ = x.cellsIn(p.slot, y, cells)
+		}
+		start, _ := slices.BinarySearch(p.claims, x.index(Cell{Y: y}))
+		stop, _ := slices.BinarySearch(p.claims, x.index(Cell{Y: y + 1}))
+		cells = mergeSorted(cells, p.claims[start:stop])
+		for _, i := range cells {
+			foot := x.cellAt(i)
+			if canBlock(foot) {
+				return foot, depth, true
+			}
+		}
+	}
+	return Cell{}, 0, false
 }
 
 type LabRegion struct {

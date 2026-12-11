@@ -822,6 +822,49 @@ func TestW3OccupiedOnlyOffer(t *testing.T) {
 	}
 }
 
+// A ceiling leaves enough room for two water cells at x=3 but no standing
+// approach. A funded source there (or in x=2 under the actor) raises the
+// whole pool, including the standable column beyond the ceiling at x=4.
+func TestW3PoolWaitSearchesReceiver(t *testing.T) {
+	for _, tc := range []struct {
+		name   string
+		source Cell
+	}{
+		{"occupied claimant", Cell{2, 1, 3}},
+		{"ineligible wet donor", Cell{3, 1, 3}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			s := occupiedClaimantBasin(t, 50000)
+			fieldWaterStep(t, s, LiquidSystem{})
+			stampTerrain(t, s, cellWrite{C: Cell{3, 4, 3}, M: bt.Stone})
+			p := terrainPatch(t, s, tc.source)
+			p.Beds = creditFilm(p.Beds, bedBalance{Bed: tc.source, FilmML: 160000})
+			s.fields.AdmittedRainML += 160000
+			s.queuePool(tc.source, 160000)
+			r := requireRestores(t, s, "funded basin under low ceiling")
+			for _, state := range []*State{s, r} {
+				open := Cell{4, 2, 3}
+				nav := blockNav(t, state)
+				if nav.Standable(Cell{3, 2, 3}) || !nav.Standable(open) || state.LabGroundAt(Cell{4, 1, 3}).DepthMM != 400 {
+					t.Fatal("expected only the far wet approach to be initially passable")
+				}
+				before := state.LabTickReading()
+				if !before.CapacityLimited || before.Delay == nil || before.Delay.Source != tc.source || before.Delay.Bed != (Cell{4, 1, 3}) || before.Delay.FundedML != 160000 || before.Delay.CommittedDepthMM != 400 {
+					t.Errorf("receiver-wide access failure missing or mislocalized: %+v", before.Delay)
+				}
+				fieldWaterStep(t, state, LiquidSystem{})
+				b := state.WaterBudget()
+				if b.FiniteML != 360000 || b.PendingML != 0 || b.ResidualML != 0 || b.ResidualUL != 0 || state.LabGroundAt(Cell{4, 1, 3}).DepthMM != 720 || blockNav(t, state).Standable(open) {
+					t.Fatalf("real writer must block the far approach: %+v", b)
+				}
+			}
+			if mustHash(t, s) != mustHash(t, r) {
+				t.Fatal("low-ceiling restore diverged")
+			}
+		})
+	}
+}
+
 func TestW3BetweenSampleStocks(t *testing.T) {
 	s := soilWorld(t, 0, 0, 0, false)
 	s.admitRain(contracts.WeatherRegionNorthwest, 4)
