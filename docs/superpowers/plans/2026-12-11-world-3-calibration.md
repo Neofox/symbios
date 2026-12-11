@@ -320,3 +320,28 @@ At continuous 10 Hz the default writes 86,400 checkpoints per day. Extrapolating
 A fresh W3 operator can set `SYMBIOS_CHECKPOINT_EVERY_TICKS` from 1 to 600. The default gives frequent quiet-world durability and short restart replay. At 600 the runtime writes 1,440 periodic checkpoints per day at 10 Hz. At the reviewed year-two snapshot size that projects to **24.74 decimal GB/day**, with up to 599 ticks to replay to the last durable event after restart. Both settings also checkpoint tick zero, retain the newest three files and preserve journaled events. See the [fresh-store command](../../../README.md#quickstart).
 
 Repeat the default-cadence measurement with `go test ./internal/runtime -run '^$' -bench '^BenchmarkW3CatchmentStagedDefault$' -benchtime=6000x -count=1`. The preceding Task 17 run used 600 ticks and excluded the creature. The difference in runs includes both cadence and starting population.
+
+## Post-review release measurements
+
+On 12 December 2026 the frozen CLI from `35ec153` reran both seasonal single-arm experiments after the two simulation fixes. Both ran all 51,840,000 ticks with seed 20261207, the installed clock and natural weather. `d4deb76` is the reviewed combined implementation. The intervening changes affected the private view, tests, a file-store benchmark and operator documentation. Raw outputs and replay helpers are in `.data/w3-release.GEffro7u/`. The initial run above remains in `.data/w3.v1Q5xdMB/`.
+
+| Layout | Day 47 finite L / m² | Final finite L / m² | Wall s | Simulation ticks/s | Peak RSS bytes | Retained result bytes |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| island | 6,801,472 / 39,050.5 | 6,974,164 / 39,359 | 2,696.26 | 19,228 | 391,233,536 | 88,990,422 |
+| basins | 219,185 / 259.25 | 280,812 / 276.5 | 39.13 | 1,326,153 | 34,799,616 | 28,241,794 |
+
+| Single-arm case | Final canonical SHA-256 | Stamped event SHA-256 |
+| --- | --- | --- |
+| pulse | `fe0f2b6d961b7f018aaa5f15ce87d8749ab77cd605080bdcd121c25bf2bf89ec` | `50cf43a251b052c3d8fcb32ff2c59fceade5c65133bfc5556b1ed95bf183ae62` |
+| flood | `7b17aa11f67dada23bbddad1a29a5d351a37e23fabc03f93c07c79d2a5bec54b` | `426062b51b88479c194eee9b63c8c84559489a77ee4b898543ad7739959db918` |
+| building | `e2ccbceef6cbb0088558ec4ad64eb4f421bd39cdd12fda424d9fbca2ef92290d` | `951f590207d19fbafc711615a34895b7bab7befc788b7fc3a141b1edf4b561aa` |
+| island | `25641d215c40bbbb5c50623722ddfa8963d1bcdc77164d1dc964d3f9e2e91b4e` | `61049159206d005d0c523a0189637c832c959cc9028b8aeb1085d99073910c52` |
+| basins | `f10c1f5fcb88f0ffaa131d02c08bb838727820424664e32781e4b64be95ff4a2` | `5e3728701f70697fce850eb6f617f3e739a01f0995bd6d7a36c4dfa638ee9da0` |
+
+An independent calculation from the four saved checkpoints closed the finite-liquid ledger, combined water stock in whole mL and remaining µL, and nutrients. The day-47 and final files also authenticated against their frozen inputs. Restoring all four with the combined implementation reproduced each reported canonical hash and event cursor. `checkpoint-audit-final.log` records the component sums, raw and input-bound SHA-256s. `checkpoint-restore-final.log` records the restored hashes. The eight seasonal CSV files and four checkpoints matched the initial acceptance files byte for byte. All 34,564 sampled water and nutrient balances closed. Maximum funded waits were 34 ticks on the island and zero in the basins. The 69,124 W2/W3 regional weather observations still matched. `two-year-water.png` and `season-{island,basins}.json` retain the fresh curves and peak-to-recession values.
+
+The pre-optimization island also finished the full experiment in 10,106.08 s. Its seasonal CSVs, checkpoint bytes, input bindings, canonical hash and stamped digest matched the release evidence. Its raw data are in `.data/w3-island-preflight.JWeewfeq/`.
+
+In the fresh northeast plant trial, suppressing only rain from tick 11,700,000 changed the berry bush at tick 12,081,000 from 597‰ condition under natural rain to 801‰ at the same light. The island and matched control reproduce all 171 control samples and the earlier plant trace. See `plant-trace.csv` and `raincontrol.csv` in the release output.
+
+The default-cadence file benchmark at `cfa3dbf` measured 5,492,836,694 periodic payload bytes over 6,000 ticks with three retained checkpoints and zero 10 Hz backlog. A 40-tick repeat at `d4deb76` made five writes including tick zero and retained three checkpoint files totaling 23,695,933 bytes. The fresh day-47 and year-two checkpoint sizes reproduce the 1.398 and 1.484 decimal TB/day serialized-payload estimates for default 10-tick checkpoints at 10 Hz. The year-two size projects to 24.74 GB/day at 600 ticks. The reports are `.data/whole-fix-benchmark-default.log` and `.data/w3-release.GEffro7u/default-retention.log`. The estimates exclude device-level and PostgreSQL write traffic.
