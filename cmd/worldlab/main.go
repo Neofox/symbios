@@ -28,8 +28,11 @@ func main() {
 }
 
 func run(args []string, progress io.Writer) error {
+	if len(args) > 0 && args[0] == "view" {
+		return view(args[1:], progress)
+	}
 	if len(args) < 1 || args[0] != "weather" {
-		return errors.New("usage: worldlab weather -ticks N -sample-every N -csv FILE -summary FILE")
+		return errors.New("usage: worldlab view | worldlab weather -ticks N -sample-every N -csv FILE -summary FILE")
 	}
 	f := flag.NewFlagSet("weather", flag.ContinueOnError)
 	f.SetOutput(progress)
@@ -46,18 +49,13 @@ func run(args []string, progress io.Writer) error {
 	if f.NArg() != 0 || *ticks < 0 || *period <= 0 || *progressEvery < 0 {
 		return errors.New("weather requires nonnegative tick and progress limits and a positive sample period")
 	}
-	data, err := runtime.LoadWorld(*worldDir, *assets)
+	data, err := weatherWorld(*worldDir, *assets)
 	if err != nil {
 		return err
-	}
-	if data.Manifest.Climate == nil {
-		return errors.New("weather requires an installed climate")
 	}
 	if *ticks > (1<<53-1)/data.Manifest.Clock.StepMillis {
 		return errors.New("weather tick limit exceeds the simulated millisecond range")
 	}
-	// Preserve every installed non-creature entity, including resources and scenery.
-	data.Entities = slices.DeleteFunc(data.Entities, func(e contracts.Entity) bool { return e.Kind == contracts.EntityKindCreature })
 
 	samples, err := os.OpenFile(*csvPath, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0666)
 	if err != nil {
@@ -77,6 +75,16 @@ func run(args []string, progress io.Writer) error {
 		return err
 	}
 	return publishSummary(*summaryPath, report)
+}
+
+func weatherWorld(worldDir, assets string) (runtime.WorldData, error) {
+	data, err := runtime.LoadWorld(worldDir, assets)
+	if err == nil && data.Manifest.Climate == nil {
+		err = errors.New("weather requires an installed climate")
+	}
+	// Preserve every installed non-creature entity, including resources and scenery.
+	data.Entities = slices.DeleteFunc(data.Entities, func(e contracts.Entity) bool { return e.Kind == contracts.EntityKindCreature })
+	return data, err
 }
 
 func checkSummaryPath(path string) error {
