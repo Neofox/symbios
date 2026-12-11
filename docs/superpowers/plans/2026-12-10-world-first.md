@@ -29,6 +29,16 @@ The mind background, from the cognitive architecture docs, so the world plan doe
 
 **World rule that follows from this:** the world must expose perceptible affordances, bounded observations, typed events, and outcomes. It must not leak hidden ecological formulas, undiscovered recipes, omniscient maps, or optimal unexplored routes through prompts, action definitions, validation messages, or context retrieval. A creature's knowledge of a material, a recipe, a place, or a capability must be discoverable and learnable, not granted by a world dump.
 
+### 1.2 Architecture follow-ups from the December 11 review
+
+| When | Open work and how to verify it |
+| --- | --- |
+| Alongside W1, in a separate perception change | **Sight through solid blocks.** [PR #1](https://github.com/Neofox/symbios/pull/1) limits the resource and growth details a creature receives. The world still selects visible entities and nearby material locations by distance. Put a bush and a distinctive material within range behind a solid wall. Both should disappear from the observation and reappear when a doorway gives the creature a clear view. |
+| After W1, before keeping a long-lived island | **Recover the bundle a save needs.** Restore checks the bundle ID. Preserve the exact bundle for a retained save and select it by that ID. Checkpoint on island A, install bundle B, then reopen A with its compatible runtime and recover the recorded hash. Moving A onto new rules or a new protocol needs a separate migration decision. The [W2 draft](2026-12-11-world-2-weather.md#decisions-proposed-for-review) already proposes retaining the W1 store. |
+| W2, already scheduled in the draft | **Measure the full simulation.** Task 6 calls for 100,000 ticks including a storm, recording ticks per second, peak memory, checkpoint cost and store growth. Use that evidence to choose lab retention before Task 7’s two-year run. Record both results in the [existing W2 plan](2026-12-11-world-2-weather.md#implementation-tasks). |
+| Before enabling the mind scheduler | **Recover a retried decision.** Persist the status and completed result under the decision request ID. With a mock provider, retry concurrently, lose the response, and restart the worker. A completed request should return its recorded result with one provider call and one settlement. Also exercise a crash after dispatch but before recording the result and define how to recover an unknown outcome without automatically spending twice. |
+| Creature phase, when projects persist | **Verify authorship and continuity.** Give the creature general building primitives and let it choose what to make. Interrupt the project, restore it on another simulated day, and inspect the artifact and action history for evidence that the creature recognized its work and chose to resume, revise, or abandon it. This exercises the [cognitive acceptance criteria](<../../brainstorming/Symbios Cognitive Architecture and Emergent Intelligence.md#18-acceptance-criteria-and-experiments>). |
+
 ## 2. Phases W0-W7
 
 ### W0 — Finish plan 5 water, tasks 3-12
@@ -85,6 +95,8 @@ The mind background, from the cognitive architecture docs, so the world plan doe
 
 **Goal** — The world has a day, a year, and weather that actually does something, with no creatures present.
 
+The [W2 weather and World Lab execution plan](2026-12-11-world-2-weather.md) is drafted for review. Implementation starts from the accepted W1 branch. Its performance experiment is tracked in Tasks 6–7.
+
 **Systems** — Celestial clock: sun and moon, axial tilt, latitude, day length, daylight curve, cloud cover to surface light. Season as a recurring condition derived from calendar plus climate, not four hardcoded themes. Seeded deterministic weather: regional temperature, humidity, precipitation, and wind conditioned on celestial forcing. Weather state and RNG persisted, so storms do not reroll on restart. Rain drives plan 5 `SetLiquidInputs`. Prioritise rain, light, and temperature before snow, ice, and circulation, per Universe Engine §6.2.
 
 **Tasks**
@@ -106,7 +118,7 @@ The mind background, from the cognitive architecture docs, so the world plan doe
 
 **Rain reaches bodies only until W3.** Plan 5 R1 adds rain to the finite water bodies under the rain area; rain on dry ground adds nothing and the sea gains nothing. Runoff, soil absorption and puddles on dry ground are W3. W2's rain gate is therefore measured over bodies.
 
-**Resolve: split search under steady rain.** Plan 5 restarts a body's split search on any write to that body (ruling M15), so a body written every step never finishes a split. Plan 5 never writes a body every step, but steady rain does: a pool cut in two while it rains stays one body until the rain stops. Decide this in W2 before rain runs for long, for example by letting a volume-only write (rain, spill) keep the search open, since adding litres to existing cells cannot connect two groups.
+**Split search under steady rain.** The W2 preflight split a dammed pool while rain continued adding volume. The remaining case is rainfall that repeatedly changes cell occupancy during a split search. Task 5 tests progress and checkpoint continuity under those changes. [W2 experiment and preflight](2026-12-11-world-2-weather.md#reproducible-dam-experiment)
 
 **Gate** — Headless multi-year run (accelerated) showing distinct seasons, rain events over bodies that add accounted litres, temperature and light curves that match the celestial model, and no reroll after restart. This is the Universe Engine §17 acceptance slice, minus vegetation (W4).
 
@@ -349,10 +361,10 @@ Do not paper over these. Each one needs a ruling recorded as an amendment to the
 8. Architecture §2 versus the block-world plans (stale promises): `architecture.md` §2 asserts flora grows and resources replenish through deterministic ecological rules, 1 Hz bio and ecology updates, and `plant` and `water` actions, but no block-world plan implements any of them. Plan 4 explicitly excludes regrowth and species lifecycles, and ADR 0004 only provides the `IsBioTick` hook. The architecture text also still describes a "simple 2D navigation grid" (§2, World model) that ADR 0012 superseded with the 0.5 m block grid.
 9. Trees: entities versus scenery (spec versus plan-4 amendment): spec "Decisions already made" says "trees and plants stay living entities". The 2026-12-09 plan-4 amendment (spec amendment plus D1-D3) makes them clearable scenery with persistent IDs, not entities, except the resource oak, which stays an entity. The two statements coexist in the spec file via the amendment note.
 10. World Lab sequencing gap: the brainstorming doc says the next initiative "can start on 9 December 2026 if the block-world integration and review gates are met", but on this branch plan 3's look gate is still open, plans 6-8 have no plan files, and plan 5 is approved-but-unexecuted per the docs. The gate condition is not yet met in the docs.
-11. Missing weather plan: plan 5 R2 carries rain-on-dry-ground, puddles, runoff, soil moisture, and evaporation to "a weather plan not yet in the roadmap". No such plan, spec, or ADR exists. The World Lab doc's §6.2-6.3 describes that system, but as brainstorming, not as a roadmap item. This plan (W2-W3) is that weather plan.
+11. Plan 5 R2 deferred how rain reaches the ground. The W2 draft covers rain over water bodies. Runoff, dry-ground puddles and soil moisture belong to W3.
 12. Fingerprint excludes scenery (ADR 0012, acknowledged cost): the world fingerprint covers chunks plus water only. A viewer that mis-applies a clear or gather is not detected by fingerprint, only by the summary revision moving. Relevant to ecology later: any future vegetation state stored as scenery would inherit this blind spot unless the fingerprint rule changes (see W4).
 13. Lake-breach prediction gap (plan 5 G2): "What follows the cut has not been simulated". The predicted refill-and-return-to-5875 outcome is a prediction from §11.7.3, not a tested result. Resolved in plan 5: Jérôme chose gate option A (the breach is transient, the island is kept), and task 8 records the end state instead of matching a prediction.
-14. Split search versus steady rain (plan 5 ruling M15 versus W2 rain): see W2, "Resolve: split search under steady rain".
+14. Split search during rainfall is tracked in W2 Task 5. See “Split search under steady rain” above.
 
 ## 8. Ledger
 
