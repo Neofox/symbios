@@ -4,6 +4,7 @@ import (
 	"encoding/json/v2"
 	"errors"
 	"reflect"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -80,7 +81,7 @@ func TestCheckpointV8CarriesScheduleProtocolAndCursor(t *testing.T) {
 	if err := json.Unmarshal(b, &head); err != nil {
 		t.Fatal(err)
 	}
-	if head.Version != 8 || CheckpointVersion != 8 || head.Protocol != "3.0.0" || head.EventCursor != 42 {
+	if head.Version != 8 || CheckpointVersion != 8 || head.Protocol != string(contracts.CurrentProtocolVersion) || head.EventCursor != 42 {
 		t.Fatalf("version %d (const %d), protocol %q, eventCursor %d", head.Version, CheckpointVersion, head.Protocol, head.EventCursor)
 	}
 	wantJSON := []map[string]any{
@@ -139,7 +140,7 @@ func TestRestoreRejectsOtherProtocol(t *testing.T) {
 	if err == nil {
 		t.Fatal("a protocol 2.9.0 checkpoint restored")
 	}
-	for _, w := range []string{`"2.9.0"`, `"3.0.0"`} {
+	for _, w := range []string{`"2.9.0"`, strconv.Quote(string(contracts.CurrentProtocolVersion))} {
 		if !strings.Contains(err.Error(), w) {
 			t.Errorf("error %q does not name %s", err, w)
 		}
