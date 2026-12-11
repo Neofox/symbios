@@ -51,6 +51,8 @@ requested ─▶ accepted ─▶ running ─▶ completed
   - `Step` advances exactly one tick of `stepMillis` (100 ms);
   - biology and ecology systems run when `IsBioTick()` (every `bioStepMillis / stepMillis` ticks);
   - systems run in a fixed order.
+- **The kernel (W1, 2026-12-11).** The runtime steps its systems through `world.Kernel`, built on `Scheduled`. Each system declares a `SystemSpec`: its law version, its phase, the systems it runs `After`, the state facets it reads and writes, and the event types it `Emits`. `NewKernel` keeps the list's order and refuses a plain `System`, an `After` naming itself or a later system (a name absent from the list is ignored), and a facet conflict not ordered through `After`. `Kernel.Step` runs a system only on ticks where `(tick − phase) % cadence == 0`. A drafted event whose type the system does not declare fails the tick. `Dirty` stays declared but is not consulted (the liquid step moves the ledger at rest). `State.Step` stays for tests.
+- **Checkpoint v8 (W1).** `world.CheckpointVersion` is 8. Beyond v7's clock, RNG, actions, command book, liquids and inputs, v8 pins `schedule` (each system's name, version, cadence and phase, in kernel order), `protocol` (exact match with `contracts.CurrentProtocolVersion`) and `eventCursor`, the last seq whose effects the checkpoint includes (saved, not hashed). A restore under another bundle, schedule (`world.ErrScheduleChanged`) or protocol is refused, and v7 is refused with no migration. A checkpoint is taken only at a tick boundary, after every system and the block stamps.
 - **Randomness:** only `world.Rand`, a seeded PCG from `math/rand/v2`. Its 16-byte state is serialized into every checkpoint.
 - **Iteration:** entities are visited in ascending ID order. No map iteration may affect results.
 - **Inputs are explicit:** commands, external environment values and the step count. There is no wall clock in `internal/world`; the import boundary test enforces this.
@@ -58,12 +60,13 @@ requested ─▶ accepted ─▶ running ─▶ completed
   - `State.Hash()` is a SHA-256 of a deterministic JSON v2 encoding;
   - same seed and same inputs give the same hash and the same event drafts;
   - a different seed gives a different hash;
-  - checkpoint → restore → continue gives the same hash as running straight through.
+  - checkpoint → restore → continue gives the same hash as running straight through;
+  - since W1, a restart restores the latest checkpoint and replays the durable log's tail to the same hash at the resume tick. After it, the durable log is the uninterrupted one with one `world_started {mode: restored}` inserted per restart and every later seq shifted (W1 J2; `TestBreachRestartMidDrain` in `cmd/runtime`). The hash itself differs after the resume point, because it covers seq-stamped block revisions and command `eventSeqs`.
 - **Scope of the guarantee:** one binary on one CPU architecture. Go may fuse floating-point multiply-add (FMA) on arm64 but not on amd64. Cross-architecture replay would need explicit `float64()` rounding at fusion sites or fixed-point arithmetic, and that is not required for Genesis.
 
 ### Offline time
 
-Offline time is not simulated retroactively. After a restart the world resumes from the last committed checkpoint, at the tick it had reached.
+Offline time is not simulated retroactively. After a restart the world resumes at its last durable tick: the latest checkpoint, then the log's tail replayed (W1, ADR 0008 amendment). Event-free ticks after the last commit were never durable, so the restored world simulates them again; the time the process was down is never simulated.
 
 ## Consequences
 

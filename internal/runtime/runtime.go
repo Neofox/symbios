@@ -368,6 +368,16 @@ func (r *Runtime) SubmitAction(ctx context.Context, cmd contracts.ActionCommand)
 	return result, nil
 }
 
+// StateHash returns the hash of the committed world state (world.State.Hash).
+// It is a diagnostic accessor, read under the tick lock: the restart gate
+// compares it with an uninterrupted run's at the resume tick (J2). It is not
+// part of any contract and no observer sees it.
+func (r *Runtime) StateHash() (string, error) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	return r.state.Hash()
+}
+
 // Outcome returns the current outcome of a known command.
 func (r *Runtime) Outcome(id contracts.CommandID) (contracts.ActionOutcome, bool) {
 	r.mu.Lock()

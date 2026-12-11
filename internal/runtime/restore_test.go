@@ -2,6 +2,7 @@ package runtime
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"os"
@@ -644,5 +645,167 @@ func TestRestartRefusesACheckpointCursorMismatch(t *testing.T) {
 	_, err := Restore(t.Context(), stagedConfig(), data, nil, skewedLog{log})
 	if err == nil || !strings.Contains(err.Error(), "cursor") {
 		t.Fatalf("restore with a skewed checkpoint cursor: %v", err)
+	}
+}
+
+// contractJSON is v as contract JSON: carried tests compare values by JSON,
+// not reflect.DeepEqual (Task 6 review Minor 5).
+func contractJSON(t *testing.T, v contracts.Contract) string {
+	t.Helper()
+	b, err := contracts.Marshal(v)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return string(b)
+}
+
+// Task 5 review Minor 6, carried to Task 9: a double restart whose second
+// replay steps through the first run's events. Run 1 is abandoned at tick 13,
+// its tail after the tick-10 checkpoint holding the dig's admission (tick 12)
+// and its running event (tick 13). Its restore starts, runs event-free to
+// tick 17 and is abandoned in turn. The second Restore steps 10 -> 12,
+// re-admits the dig, steps to 13 and consumes the first
+// world_started{restored}, and resumes at tick 13 with the uninterrupted
+// hash. Run on to tick 120, the log is the uninterrupted log with two
+// world_started{restored} inserted and every other event equal but for its
+// seq, shifted once per earlier insertion (J2).
+func TestDoubleRestartReplaysTheFirstRunsEvents(t *testing.T) {
+	data := stagedIsland(t)
+	ctx := t.Context()
+	whole, wholeLog := tailRun(t, data)
+	hashes := map[contracts.Tick]string{13: stateHash(t, whole.state)}
+	wholeScript := NewCommandScript(stagedCommands()[:1])
+	if err := wholeScript.Pump(ctx, whole); err != nil {
+		t.Fatal(err)
+	}
+	pumpUntil(t, whole, wholeScript, 120, hashes)
+
+	_, log := tailRun(t, data)
+	firstAbandoned := log.Cursor("wld_island")
+	once := restoreStarted(t, stagedConfig(), data, log)
+	if once.currentTick() != 13 {
+		t.Fatalf("first restart at tick %d, want 13", once.currentTick())
+	}
+	pumpUntil(t, once, nil, 17, nil)
+	secondAbandoned := log.Cursor("wld_island")
+	tail := tailAfter(t, log)
+	if len(tail) != 3 || tail[0].Tick != 12 || tail[1].Tick != 13 || !isRestoredStart(tail[2], 13, once.Epoch()) {
+		t.Fatalf("tail after the tick-10 checkpoint: %+v; want the admission at 12, running at 13 and the first restored start", tail)
+	}
+
+	twice, err := Restore(ctx, stagedConfig(), data, nil, log)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if twice.currentTick() != 13 || stateHash(t, twice.state) != hashes[13] {
+		t.Fatalf("second restart at tick %d, hash equal %v; want 13 and the uninterrupted hash", twice.currentTick(), stateHash(t, twice.state) == hashes[13])
+	}
+	if err := twice.Start(ctx); err != nil {
+		t.Fatal(err)
+	}
+	script := NewCommandScript(stagedCommands()[:1])
+	if err := script.Pump(ctx, twice); err != nil {
+		t.Fatal(err)
+	}
+	pumpUntil(t, twice, script, 120, nil)
+
+	want, got := committed(t, wholeLog), committed(t, log)
+	if len(got) != len(want)+2 {
+		t.Fatalf("the restored log holds %d events, the uninterrupted %d + 2", len(got), len(want))
+	}
+	if !isRestoredStart(got[firstAbandoned], 13, once.Epoch()) || !isRestoredStart(got[secondAbandoned], 13, twice.Epoch()) || once.Epoch() == twice.Epoch() {
+		t.Fatalf("seqs %d and %d: %+v, %+v; want world_started{restored} from tick 13 in each restart's epoch", firstAbandoned+1, secondAbandoned+1, got[firstAbandoned], got[secondAbandoned])
+	}
+	inserted := 0
+	for i, e := range got {
+		if contracts.EventCursor(i) == firstAbandoned || contracts.EventCursor(i) == secondAbandoned {
+			inserted++
+			continue
+		}
+		w := want[i-inserted]
+		w.Seq += contracts.EventSeq(inserted)
+		if i == 0 {
+			e, w = withEpoch(e, ""), withEpoch(w, "")
+		}
+		if a, b := contractJSON(t, e), contractJSON(t, w); a != b {
+			t.Fatalf("seq %d: restored log %s, uninterrupted %s", e.Seq, a, b)
+		}
+	}
+	if a, b := twice.Snapshot().Blocks.Fingerprint, whole.Snapshot().Blocks.Fingerprint; a != b {
+		t.Fatalf("block fingerprint %s after two restarts, uninterrupted %s", a, b)
+	}
+}
+
+// Task 5 review Minor 6, carried to Task 9: under the default period the
+// build's admission lands on the tick-60 checkpoint tick, after that tick's
+// step commit, so it is the first event of the tail. Abandoned at tick 61,
+// the restore re-admits it without a step and gives the abandoned tick, hash
+// and block summary.
+func TestAdmissionOnADefaultPeriodCheckpointTickRestores(t *testing.T) {
+	data := stagedIsland(t)
+	log := NewMemoryEventLog()
+	first, script := startStaged(t, stagedConfig(), data, log)
+	pumpUntil(t, first, script, 61, nil)
+	cp, _, err := log.LatestCheckpoint(t.Context(), "wld_island")
+	if err != nil {
+		t.Fatal(err)
+	}
+	tail := tailAfter(t, log)
+	if cp.Tick != 60 || len(tail) == 0 || tail[0].Tick != 60 || tail[0].Payload.ActionStatusChangedEvent == nil {
+		t.Fatalf("checkpoint at tick %d, tail %+v; want the tick-60 checkpoint and an admission first", cp.Tick, tail)
+	}
+	rows, err := log.Admissions(t.Context(), "wld_island", cp.EventCursor)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(rows) != 1 || rows[0].Command.CommandID != stagedBuildID || rows[0].FirstSeq != tail[0].Seq {
+		t.Fatalf("admissions after the checkpoint %+v; want the build's at seq %d", rows, tail[0].Seq)
+	}
+	r, err := Restore(t.Context(), stagedConfig(), data, nil, log)
+	if err != nil {
+		t.Fatal(err)
+	}
+	sameRestored(t, r, first)
+}
+
+// protocolLog serves its latest checkpoint with the state's protocol set to
+// protocol.
+type protocolLog struct {
+	*MemoryEventLog
+	protocol contracts.ProtocolVersion
+}
+
+func (l protocolLog) LatestCheckpoint(ctx context.Context, worldID contracts.WorldID) (Checkpoint, bool, error) {
+	cp, ok, err := l.MemoryEventLog.LatestCheckpoint(ctx, worldID)
+	if err != nil || !ok {
+		return cp, ok, err
+	}
+	var doc map[string]json.RawMessage
+	if err := json.Unmarshal(cp.State, &doc); err != nil {
+		return cp, ok, err
+	}
+	if doc["protocol"], err = json.Marshal(l.protocol); err != nil {
+		return cp, ok, err
+	}
+	cp.State, err = json.Marshal(doc)
+	return cp, ok, err
+}
+
+// Task 5 review Minor 6, carried to Task 9: D8 at the Restore level, a
+// checkpoint saved under another protocol refuses the restart, naming both
+// protocols, and leaves the log untouched. The other protocol is derived from
+// the current one, never a literal (PR #1 ruling).
+func TestRestoreRefusesAnotherProtocol(t *testing.T) {
+	data := stagedIsland(t)
+	_, log := tailRun(t, data)
+	before := readLog(t, log)
+	other := contracts.ProtocolVersion(string(contracts.CurrentProtocolVersion) + "-other")
+	_, err := Restore(t.Context(), stagedConfig(), data, nil, protocolLog{MemoryEventLog: log, protocol: other})
+	if err == nil || !strings.Contains(err.Error(), "protocol") || !strings.Contains(err.Error(), string(other)) ||
+		!strings.Contains(err.Error(), string(contracts.CurrentProtocolVersion)) {
+		t.Fatalf("restore of a checkpoint under protocol %s: %v", other, err)
+	}
+	if after := readLog(t, log); !reflect.DeepEqual(after, before) {
+		t.Fatal("a refused restart changed the log")
 	}
 }

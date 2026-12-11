@@ -32,13 +32,15 @@ Run once: `mise install && pnpm install --frozen-lockfile`
 | Full CI equivalent | `make ci`, plus `make db-test` |
 | Download the block world | `curl --compressed http://127.0.0.1:8080/v1/worlds/wld_island/blocks` |
 | Run the runtime | `go run ./cmd/runtime` (env: see `.env.example`) |
+| Choose the world store | `SYMBIOS_STORE=postgres` (the default whenever `SYMBIOS_DATABASE_URL` is set), `SYMBIOS_STORE=file` with `SYMBIOS_STORE_DIR=<dir>` (development, World Lab, smoke), or `SYMBIOS_STORE=memory` (the default without a URL; lost on restart). A restart restores the durable store and replays its log tail into a new epoch. `SYMBIOS_CHECKPOINT_EVERY_TICKS` (1–600, default 10) sets the checkpoint period. |
+| Start a world over (a durable world refuses to start on another bundle, schedule or protocol, or on a diverged replay) | Stop the runtime, then give it a fresh store: a new, empty `SYMBIOS_STORE_DIR`, or on Postgres `BEGIN; DELETE FROM world_events WHERE world_id = 'wld_island'; DELETE FROM commands WHERE world_id = 'wld_island'; DELETE FROM checkpoints WHERE world_id = 'wld_island'; COMMIT;` (the usage ledger is not world state and stays) |
 | Walk to the oak on the installed island | `SYMBIOS_COMMAND_FILE=scripts/examples/walk-to-oak.json go run ./cmd/runtime`. Watch the creature in `/v1/worlds/wld_island/snapshot` and its action transitions in `/v1/worlds/wld_island/events?after=0`. |
 | Dig and build on the island | `SYMBIOS_COMMAND_FILE=scripts/examples/dig-and-build.json go run ./cmd/runtime`. After the oak walk the creature gathers at the quarry, digs a stone, crafts cobble, clears a small tree, crafts planks and builds a 2 × 2 wall; each edit is one `blocks_changed` in `/v1/worlds/wld_island/events?after=0`. |
 | Breach the pond and the lake | `SYMBIOS_COMMAND_FILE=scripts/examples/breach.json go run ./cmd/runtime`. The creature digs the pond's bank, then walks to the lake and digs under its edge. Watch `wb_lake` in `/v1/worlds/wld_island/blocks` and the `flow` events in `/v1/worlds/wld_island/events?after=0`. |
 | Run the mind | `SYMBIOS_MIND_TOKEN=… node apps/mind/src/main.ts` |
 | One Go package / one TS package | `go test ./internal/world/` / `pnpm --filter @symbios/mind test` |
 
-Without `SYMBIOS_TEST_DATABASE_URL`, `go test ./...` **skips** the Postgres tests (`internal/store`). Report that as "skipped", not "passed".
+Without `SYMBIOS_TEST_DATABASE_URL`, `go test ./...` **skips** the Postgres tests in every package `make db-test` runs (`internal/store`, `internal/runtime`'s world log parity test and `cmd/runtime`'s `TestBreachRestartMidDrain/postgres`). Report that as "skipped", not "passed".
 
 On macOS, Postgres needs `wal_sync_method = fsync_writethrough` for its commits to survive power loss (the default skips `F_FULLFSYNC`); the Wave 2 host setup sets it on the M2.
 
