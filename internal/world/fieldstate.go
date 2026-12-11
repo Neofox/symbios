@@ -15,6 +15,7 @@ type fieldState struct {
 	owner *fieldGeneration
 
 	// Derived from the current surfaces and offsets, never saved.
+	poolCapped  bool // all offers checked with no free slot, reset by local changes
 	landColumns [4]int64
 	covered     []Cell // liquid tops under a solid, ordered by column
 	unflushedML int64

@@ -40,6 +40,16 @@ func (s *State) relevel(b bodySlot) {
 			run.scan(x.idOf(b), min(lo, hi), max(lo, hi))
 		}
 	}
+	// At the floor layer, and in broad pools with a rounded
+	// submillimetre level, the last litre can leave without a
+	// layer transition. Still examine the cells for drainage.
+	if p == nil && x.litersOf(b) == 0 && x.layerOf(old) == x.layerOf(level) {
+		for y, n := range x.layers(b) {
+			if n > 0 {
+				run.scan(x.idOf(b), y, y)
+			}
+		}
+	}
 	if level > old {
 		back := run.takeDepth(x, b)
 		if p != nil {

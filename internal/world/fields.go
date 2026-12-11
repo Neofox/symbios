@@ -19,11 +19,19 @@ const (
 // FieldSample gives the zone's totals, the patch's groundwater and the
 // measurements local to a single supporting cell.
 type FieldSample struct {
+	PendingML, PendingDepthMM                            int64
+	WaitTicks                                            contracts.Tick
 	HasSoil                                              bool
 	WaterML, CapacityML, GroundML                        int64
 	TempDeciC, Nutrients                                 int64
 	LightPermille, DepthMM, FilmML                       int64
 	WaterRemainderUL, GroundRemainderUL, FilmRemainderUL int64
+}
+
+// ExposureDepthMM includes waiting films for roots and shading. DepthMM
+// itself remains the committed geometry used for liquid observations.
+func (f FieldSample) ExposureDepthMM() int64 {
+	return f.DepthMM + f.FilmML/columnMLPerMM
 }
 
 type fieldRules struct {
@@ -268,6 +276,12 @@ func (s *State) FieldAt(bed Cell) (FieldSample, bool) {
 	if j, ok := slices.BinarySearchFunc(p.Beds, bed, compareBalance); ok {
 		out.FilmML += p.Beds[j].FilmML
 		out.FilmRemainderUL = p.Beds[j].FilmRemainderUL
+		if k, ok := slices.BinarySearchFunc(s.fields.Pools, bed, compareOffer); ok {
+			offer := s.fields.Pools[k]
+			out.PendingML = min(offer.ML, p.Beds[j].FilmML)
+			out.PendingDepthMM = out.PendingML / columnMLPerMM
+			out.WaitTicks = s.Tick - offer.Since
+		}
 	}
 	return out, true
 }

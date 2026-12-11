@@ -34,14 +34,15 @@ const maxLiquidBodies = 256
 
 // liquidPass is one liquid's dirty-cell pass within a tick.
 type liquidPass struct {
-	t       *liquidTick
-	spec    liquidSpec
-	run     *liquidRun
-	queues  map[contracts.WaterBodyID]*cellQueue
-	ids     []contracts.WaterBodyID // bounded set of queues, sorted by body ID
-	queued  sparseCells
-	settled sparseCells // cells popped this step and not written since (I10)
-	carry   sparseCells
+	t           *liquidTick
+	spec        liquidSpec
+	run         *liquidRun
+	queues      map[contracts.WaterBodyID]*cellQueue
+	ids         []contracts.WaterBodyID // bounded set of queues, sorted by body ID
+	queued      sparseCells
+	settled     sparseCells // cells popped this step and not written since (I10)
+	carry       sparseCells
+	poolRefused bool // a funded offer was blocked by the shared write or chunk budget
 }
 
 type passOutcome uint8
@@ -57,7 +58,7 @@ const (
 // a budget is spent.
 func (t *liquidTick) dirtyPass(spec liquidSpec, run *liquidRun) {
 	s, x := t.s, t.s.liquids.index
-	if len(run.dirty) == 0 && len(run.scans) == 0 && len(run.waiting) == 0 {
+	if len(t.pools) == 0 && len(run.dirty) == 0 && len(run.scans) == 0 && len(run.waiting) == 0 {
 		return
 	}
 	p := &liquidPass{t: t, spec: spec, run: run, queues: map[contracts.WaterBodyID]*cellQueue{}}
@@ -136,7 +137,14 @@ func (p *liquidPass) dispatch() {
 	served := map[contracts.WaterBodyID]bool{}
 	var order []contracts.WaterBodyID
 	known := -1
-	for p.queued.count > 0 {
+	// All new basins share one turn per round. A missed turn goes
+	// first next time, but never twice in a row ahead of a debtor.
+	poolServed := false
+	if p.run.poolDenied {
+		poolServed = p.poolTurn()
+	}
+	p.run.poolDenied = false
+	for p.queued.count > 0 || len(p.t.pools) > 0 {
 		if known != len(p.ids) {
 			known = len(p.ids)
 			order = append(order[:0], denied...)
@@ -164,6 +172,16 @@ func (p *liquidPass) dispatch() {
 				served[id] = true
 			}
 		}
+		if len(p.t.pools) > 0 {
+			if p.poolTurn() {
+				poolServed = true
+				continue
+			}
+			if len(p.t.pools) > 0 {
+				p.poolRefused = true
+				p.t.pools = nil
+			}
+		}
 		if !attempted {
 			// With no named work left, finish the unclaimed cells. During
 			// named turns they interleave in index order. A blocked turn
@@ -175,6 +193,7 @@ func (p *liquidPass) dispatch() {
 			break
 		}
 	}
+	p.run.poolDenied = p.poolRefused && !poolServed
 	// A later body's merge can remove a debtor in this same pass.
 	p.run.denied = slices.DeleteFunc(p.run.denied, func(id contracts.WaterBodyID) bool { _, ok := p.t.s.liquids.index.slotOf(id); return !ok })
 }
@@ -393,7 +412,9 @@ func (p *liquidPass) fill(c Cell, b bodySlot) {
 func (p *liquidPass) admit(c Cell) bool {
 	t := p.t
 	s, x := t.s, t.s.liquids.index
-	if t.writes >= t.limits.Writes {
+	// Wet-only neighbours are already exported because they contain
+	// a solid. Only the written cell can need another chunk.
+	if t.writes >= t.limits.Writes || s.liquids.exportedChunks >= maxExportedChunks && t.batch.needsExport(x.chunkOf(c)) {
 		return false
 	}
 	rules := s.bundle.manifest.Blocks.Materials

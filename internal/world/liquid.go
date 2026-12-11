@@ -14,7 +14,8 @@ import (
 // many ticks' worth of litres. A step runs, per liquid due:
 //
 //	0 inputs: each input of the liquid adds its litres to the finite bodies
-//	  under its area (R1, liquidinput.go);
+//	  under its area (R1, liquidinput.go), then fields exchange with
+//	  finite bodies and offer new pools to phase 3 (liquidfields.go);
 //	1 spill: every body with counted lips, and the spring, upstream first,
 //	  pours what lies above its spill level through its falls (the spill law,
 //	  liquidspill.go);
@@ -76,15 +77,15 @@ func (l liquidLimits) orDefaults() liquidLimits {
 
 func (LiquidSystem) Name() string { return "liquids" }
 
-// Spec declares the liquids after rain in the kernel: they read the blocks, their
-// own state and inputs, and the creatures' feet, and write cells and bodies.
+// Spec declares the liquids after rain and soil in the kernel: they read the blocks, their
+// own state and inputs, and the creatures' feet, and write fields, cells and bodies.
 // Its Phase must stay 0: Step gates each liquid on tick % StepTicks itself,
 // so any other phase would leave the kernel stepping it only on ticks where
 // no liquid is due, and the water would stop.
 func (LiquidSystem) Spec() SystemSpec {
-	return SystemSpec{Version: 2, After: []string{"rain"},
-		Reads:  []Facet{FacetBlocks, FacetLiquids, FacetLiquidInputs, FacetEntities},
-		Writes: []Facet{FacetBlocks, FacetLiquids},
+	return SystemSpec{Version: 3, After: []string{"rain", "soil"},
+		Reads:  []Facet{FacetBlocks, FacetLiquids, FacetLiquidInputs, FacetEntities, FacetFields},
+		Writes: []Facet{FacetBlocks, FacetLiquids, FacetFields},
 		Emits:  []string{"blocks_changed"}}
 }
 
@@ -190,6 +191,7 @@ func (l LiquidSystem) step(s *State, out *StepOutput) liquidCost {
 func (t *liquidTick) levelPhases(spec liquidSpec, run *liquidRun) {
 	t.load()
 	t.addInputs(spec, run)
+	t.settleFields(spec, run)
 	t.spill(spec, run)
 	t.relevel(spec, run)
 	t.closeFalls(spec, run)
@@ -203,6 +205,7 @@ type liquidTick struct {
 	liters []int64               // by slot − 1: a finite body's litres in phases 0–2 of the liquid stepping
 	batch  *cellBatch            // the tick's cell writes, finished once (W11)
 	writes int                   // the writes admitted (W9)
+	pools  []poolOffer           // offers needing a new cell in this liquid's dirty pass
 	visits int                   // the split visits spent (W9)
 	// released is what each fixed-level body sent through its falls in
 	// phase 1, which its pours in phase 3 may not send again (a lookup only).

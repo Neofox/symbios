@@ -6,6 +6,7 @@ import (
 	"slices"
 
 	"symbios/generated/go/contracts"
+	"symbios/internal/blocks"
 )
 
 // The liquid state (W14, W15, I30): the derived index, and per liquid the
@@ -14,10 +15,11 @@ import (
 // liquidState is the State's liquid simulation. Clone copies it, sharing the
 // index copy-on-write and copying the rest.
 type liquidState struct {
-	index    *liquidIndex
-	runs     []liquidRun   // one per liquid, as the bundle's liquidSpecs
-	inputs   []LiquidInput // ascending by ID (R1)
-	nextBody uint64        // the number of the next wb_f body
+	exportedChunks int // derived only for extents larger than the download limit
+	index          *liquidIndex
+	runs           []liquidRun   // one per liquid, as the bundle's liquidSpecs
+	inputs         []LiquidInput // ascending by ID (R1)
+	nextBody       uint64        // the number of the next wb_f body
 
 	// Set only while a liquid step runs, never cloned or saved:
 	feet  []Cell       // the creatures' feet cells (creatureFeet)
@@ -27,12 +29,13 @@ type liquidState struct {
 
 // liquidRun is one liquid's saved work.
 type liquidRun struct {
-	denied  []contracts.WaterBodyID // unserved bodies, oldest denial first
-	dirty   []int32                 // volume cell indices, ascending and unique
-	waiting []liquidWait            // ascending by cell
-	scans   []liquidScan            // ascending by body, then layer
-	splits  []splitState            // the open searches, ascending by body (W6)
-	ledger  liquidLedger
+	poolDenied bool                    // a funded pool missed its turn on the last eligible step
+	denied     []contracts.WaterBodyID // unserved bodies, oldest denial first
+	dirty      []int32                 // volume cell indices, ascending and unique
+	waiting    []liquidWait            // ascending by cell
+	scans      []liquidScan            // ascending by body, then layer
+	splits     []splitState            // the open searches, ascending by body (W6)
+	ledger     liquidLedger
 }
 
 // liquidLedger is one liquid's cumulative transfers across its boundary
@@ -80,6 +83,7 @@ func compareScan(a, b liquidScan) int {
 // input, an empty ledger, and the next wb_f number past any the bodies hold.
 func newLiquidState(b *Bundle, index *liquidIndex) *liquidState {
 	l := &liquidState{index: index, runs: make([]liquidRun, len(b.liquidSpecs)), nextBody: 1}
+	l.exportedChunks = countExportedChunks(b.start)
 	for _, e := range index.byID {
 		if n, ok := formedNumber(e.id); ok {
 			l.nextBody = max(l.nextBody, n+1)
@@ -89,7 +93,7 @@ func newLiquidState(b *Bundle, index *liquidIndex) *liquidState {
 }
 
 func (l *liquidState) clone() *liquidState {
-	out := &liquidState{index: l.index.clone(), runs: slices.Clone(l.runs), inputs: slices.Clone(l.inputs), nextBody: l.nextBody}
+	out := &liquidState{exportedChunks: l.exportedChunks, index: l.index.clone(), runs: slices.Clone(l.runs), inputs: slices.Clone(l.inputs), nextBody: l.nextBody}
 	for i := range out.runs {
 		r := &out.runs[i]
 		r.denied = slices.Clone(r.denied)
@@ -195,14 +199,15 @@ func (s *State) FiniteLiquidLiters(slug contracts.BlockMaterialSlug) int64 {
 // I30, M8): its saved work, its open split searches and each of its bodies'
 // lips.
 type savedLiquid struct {
-	Denied   []contracts.WaterBodyID     `json:"denied,omitempty"`
-	Material contracts.BlockMaterialSlug `json:"material"`
-	Dirty    []int64                     `json:"dirty"`
-	Waiting  []liquidWait                `json:"waiting"`
-	Scans    []liquidScan                `json:"scans"`
-	Lips     []savedLips                 `json:"lips"`
-	Splits   []splitState                `json:"splits"`
-	Ledger   *liquidLedger               `json:"ledger"`
+	PoolDenied bool                        `json:"poolDenied,omitempty"`
+	Denied     []contracts.WaterBodyID     `json:"denied,omitempty"`
+	Material   contracts.BlockMaterialSlug `json:"material"`
+	Dirty      []int64                     `json:"dirty"`
+	Waiting    []liquidWait                `json:"waiting"`
+	Scans      []liquidScan                `json:"scans"`
+	Lips       []savedLips                 `json:"lips"`
+	Splits     []splitState                `json:"splits"`
+	Ledger     *liquidLedger               `json:"ledger"`
 }
 
 // savedLips is one body's lips, ascending volume indices. A body without lips
@@ -219,7 +224,7 @@ func (s *State) savedLiquids() []savedLiquid {
 	out := make([]savedLiquid, len(s.liquids.runs))
 	for k, spec := range s.bundle.liquidSpecs {
 		run := s.liquids.runs[k]
-		saved := savedLiquid{Material: spec.Slug, Denied: slices.Clone(run.denied), Dirty: make([]int64, len(run.dirty)), Waiting: slices.Clone(run.waiting),
+		saved := savedLiquid{PoolDenied: run.poolDenied, Material: spec.Slug, Denied: slices.Clone(run.denied), Dirty: make([]int64, len(run.dirty)), Waiting: slices.Clone(run.waiting),
 			Scans: slices.Clone(run.scans), Lips: []savedLips{}, Splits: []splitState{}, Ledger: &run.ledger}
 		for _, sp := range run.splits {
 			saved.Splits = append(saved.Splits, sp.clone())
@@ -282,6 +287,10 @@ func (s *State) restoreLiquids(saved []savedLiquid, inputs []LiquidInput, nextBo
 				return fmt.Errorf("world: checkpoint %s denied body %s is unknown or repeated", spec.Slug, id)
 			}
 		}
+		if in.PoolDenied && (s.bundle.fields == nil || spec.Material != s.bundle.fields.water) {
+			return fmt.Errorf("world: invalid pool admission debt for %s", spec.Slug)
+		}
+		run.poolDenied = in.PoolDenied
 		run.denied = slices.Clone(in.Denied)
 		for i, w := range in.Waiting {
 			if w.Cell < 0 || w.Cell >= cells || (i > 0 && w.Cell <= in.Waiting[i-1].Cell) ||
@@ -343,9 +352,31 @@ func (s *State) restoreLiquids(saved []savedLiquid, inputs []LiquidInput, nextBo
 			x.setLips(b, cells)
 		}
 	}
+	s.liquids.exportedChunks = countExportedChunks(s.volume)
+	if s.liquids.exportedChunks > maxExportedChunks {
+		return fmt.Errorf("world: checkpoint exceeds the block export limit")
+	}
 	s.liquids.runs, s.liquids.nextBody = runs, nextBody
 	if len(inputs) > 0 {
 		s.liquids.inputs = slices.Clone(inputs)
 	}
 	return nil
+}
+
+// A sparse world may have more physical chunks than a full download
+// can include. Count once at load or restore. Even empty chunks remain
+// exported after their first stamped write.
+const maxExportedChunks = 5120
+
+func countExportedChunks(v *blocks.Volume) int {
+	if v.ChunkCount() <= maxExportedChunks {
+		return 0
+	}
+	n := 0
+	for i := range v.ChunkCount() {
+		if v.ChunkRevision(i) != 0 || v.ChunkFingerprint(i) != blocks.AirFingerprint() {
+			n++
+		}
+	}
+	return n
 }

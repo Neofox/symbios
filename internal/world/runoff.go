@@ -53,6 +53,14 @@ func (s *State) poolAmount(bed Cell, ml int64) int64 {
 	if !s.liquids.index.inside(c) {
 		return 0
 	}
+	// A fixed boundary can absorb an exact mL transfer. A local
+	// fraction at a finite body is film, not a blocked admission.
+	if ml < 1000 {
+		x := s.liquids.index
+		if b := x.slotAt(c); b == 0 || x.liquidOf(b) != water || !fixedLevel(x.kindOf(b)) {
+			return 0
+		}
+	}
 	switch s.at(c) {
 	case water:
 		return ml
@@ -80,6 +88,7 @@ func (s *State) queuePool(bed Cell, ml int64) {
 	if f == nil {
 		return
 	}
+	f.poolCapped = false
 	ml = s.poolAmount(bed, min(ml, s.filmML(bed)))
 	i, ok := slices.BinarySearchFunc(f.Pools, bed, compareOffer)
 	if ok {

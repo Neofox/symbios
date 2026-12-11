@@ -112,7 +112,7 @@ func TestW3RainExternalAndFieldLedger(t *testing.T) {
 	for range 5 {
 		s.Step([]System{RainSystem{}, LiquidSystem{}})
 	}
-	if b := s.WaterBudget(); b.OtherInputsML != 1000 || b.OpeningFiniteML != 50_000 || b.FiniteML != 51_000 || b.AdmittedRainML != 16_000 || b.TransitML != 250 || b.FilmML != 15_750 {
+	if b := s.WaterBudget(); b.OtherInputsML != 1000 || b.OpeningFiniteML != 50_000 || b.FiniteML != 51_000 || b.AdmittedRainML != 16_000 || b.TransitML != 0 || b.FilmML != 16_000 || runoffFilm(t, s, Cell{2, 1, 2}) != 250 {
 		t.Fatalf("weather counted with external input: %+v", b)
 	}
 	if err := s.CheckFieldBalances(); err != nil {
@@ -313,12 +313,15 @@ func TestW3RainMerge(t *testing.T) {
 		r := requireRestores(t, s, "rain through merge")
 		for _, next := range []*State{s, r} {
 			next.admitRain(contracts.WeatherRegionNorthwest, 1)
+			// Clearing the plug exposes the pond to three 250 mL
+			// land films. They leave via the sea, or combine with
+			// 250 mL of open rain for a whole litre at the pool.
 			b := next.WaterBudget()
 			if sea {
-				if b.LiquidToSeaML != 100_000 || b.TransitML != 0 || b.FilmML != 31_000 || b.ExcludedRainML != 1000 {
+				if b.LiquidToSeaML != 100_750 || b.SurfaceToSeaML != 750 || b.TransitML != 0 || b.FilmML != 30_250 || b.ExcludedRainML != 1000 {
 					t.Fatalf("rain at sea merge: %+v", b)
 				}
-			} else if b.TransitML != 1250 || b.FilmML != 30_750 || b.ExcludedRainML != 0 {
+			} else if b.TransitML != 750 || b.FilmML != 30_250 || b.ExcludedRainML != 0 || b.FieldInML != 1000 || b.FiniteML != 201000 {
 				t.Fatalf("rain at pool merge: %+v", b)
 			}
 			if err := next.CheckFieldBalances(); err != nil {
@@ -328,5 +331,21 @@ func TestW3RainMerge(t *testing.T) {
 		if mustHash(t, s) != mustHash(t, r) {
 			t.Fatal("restored exposure diverged")
 		}
+	}
+}
+
+func TestW3RainRejectedWrite(t *testing.T) {
+	s := rainColumns(t, contracts.WaterBodyKindSea)
+	s.admitRain(contracts.WeatherRegionNorthwest, 1)
+	other := s.Clone()
+	before := mustHash(t, s)
+	if changes := s.applyCells([]cellWrite{{C: Cell{1, 1, 2}, M: ^uint16(0)}}); len(changes) != 0 || mustHash(t, s) != before {
+		t.Error("invalid material flushed the deferred rain")
+	}
+	for _, state := range []*State{s, other} {
+		state.admitRain(contracts.WeatherRegionNorthwest, 1)
+	}
+	if mustHash(t, s) != mustHash(t, other) || s.WaterBudget() != other.WaterBudget() {
+		t.Fatal("rejection changed the next rain pulse")
 	}
 }

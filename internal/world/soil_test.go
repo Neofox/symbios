@@ -432,13 +432,18 @@ func TestW3SoilExchangeMerge(t *testing.T) {
 		if !slices.Equal(e.Water.Removed, []contracts.WaterBodyID{"wb_b"}) {
 			t.Fatalf("merge: %+v", e.Water)
 		}
-		r := requireRestores(t, s, "unsettled merge")
+		r := requireRestores(t, s, "settled merge")
+		if len(r.fields.Withdrawals) != 0 {
+			t.Fatal("merge duplicated a settled request")
+		}
 		if sea {
-			if len(r.fields.Withdrawals) > 0 {
-				t.Fatal("sea still held as finite source")
+			if b := r.WaterBudget(); b.FieldOutML != 1000 || b.OpenEvaporationML != 200 || b.InfiltrationML != 800 || b.FiniteML != 0 {
+				t.Fatalf("reservations at sea merge: %+v", b)
 			}
-		} else if got := r.requestBedWater(Cell{2, 1, 2}, 101000); got != 99050 {
-			t.Fatalf("merged 101 L less 950 + 1000 mL reservations left %d mL", got)
+		} else if b := r.WaterBudget(); b.FieldOutML != 2000 || b.OpenEvaporationML != 400 || b.InfiltrationML != 1550 || b.FilmML != 50 || b.FiniteML != 99000 {
+			t.Fatalf("settled 1,950 mL at pool merge: %+v", b)
+		} else if got := r.requestBedWater(Cell{2, 1, 2}, 101000); got != 99000 {
+			t.Fatalf("merged body has %d mL available, want 99,000", got)
 		}
 		if err := r.CheckFieldBalances(); err != nil {
 			t.Fatal(err)

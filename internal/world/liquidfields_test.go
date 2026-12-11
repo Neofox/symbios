@@ -1,0 +1,608 @@
+package world
+
+import (
+	"fmt"
+	"testing"
+
+	"symbios/generated/go/contracts"
+	bt "symbios/internal/blocks/blockstest"
+)
+
+// Every actual flow has one wire-valid event, and every exchange leaves
+// both the independent field sum and the per-liquid total balanced.
+func fieldWaterStep(t *testing.T, s *State, sys LiquidSystem) *contracts.BlocksChangedEvent {
+	t.Helper()
+	out := stepWaterWith(t, s, sys)
+	var e *contracts.BlocksChangedEvent
+	if len(out.Events) > 0 {
+		e = flowOf(t, s, out)
+		if len(e.Changes)+len(e.Water.Bodies)+len(e.Water.Removed) == 0 {
+			t.Fatal("empty flow")
+		}
+		if err := s.StampBlocks(contracts.EventSeq(s.BlocksRevision()+1), e); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := s.CheckFieldBalances(); err != nil {
+		t.Fatal(err)
+	}
+	return e
+}
+
+func TestW3PoolLifecycle(t *testing.T) {
+	s := soilWorld(t, 0, 0, 0, false)
+	bed := Cell{1, 1, 1}
+	s.weather.Regions[0].HumidityPermille = 1000
+	s.admitRain(contracts.WeatherRegionNorthwest, 124)
+	s.exchangeSoil(millisPerHour)
+	if fieldWaterStep(t, s, LiquidSystem{}) != nil || s.volume.Wet(1, 1, 1) || runoffFilm(t, s, bed) != 31000 {
+		t.Fatal("31 L changed the terrain")
+	}
+	bodiesAt31 := len(s.volume.Water())
+	s.admitRain(contracts.WeatherRegionNorthwest, 4)
+	s.exchangeSoil(millisPerHour)
+	e := fieldWaterStep(t, s, LiquidSystem{})
+	bodiesAt32 := len(s.volume.Water())
+	if !(bodiesAt31 == 0 && bodiesAt32 == 1) {
+		t.Fatalf("bodies at 31 L and 32 L = %d, %d", bodiesAt31, bodiesAt32)
+	}
+	if e == nil || !s.volume.Wet(1, 1, 1) || runoffFilm(t, s, bed) != 0 {
+		t.Fatal("promotion lost contact, retained film or missed the flow")
+	}
+	requirePool(t, s, "wb_f000001", 32, 1128, map[int]int32{2: 1})
+	requireLedger(t, s, 0)
+	if got := s.requestBedWater(bed, 1000); got != 1000 {
+		t.Fatalf("got %d", got)
+	}
+	fieldWaterStep(t, s, LiquidSystem{})
+	requirePool(t, s, "wb_f000001", 31, 1124, map[int]int32{2: 1})
+	if !s.volume.Wet(1, 1, 1) || s.WaterBudget().SoilML != 1000 {
+		t.Fatal("reversal below the formation depth lost contact")
+	}
+	requireLedger(t, s, 0)
+	requireRestores(t, s, "reversal")
+}
+
+func TestW3LastLitre(t *testing.T) {
+	s := soilWorld(t, 0, 3, 1, false)
+	s.exchangeSoil(millisPerHour)
+	before := mustHash(t, s)
+	discard := s.Clone()
+	e := flowOf(t, discard, stepWaterWith(t, discard, LiquidSystem{}))
+	if discard.StampBlocks(0, e) == nil || before != mustHash(t, s) {
+		t.Fatal("refused commit changed source")
+	}
+	r := requireRestores(t, s, "last litre reserved")
+	for _, next := range []*State{s, r} {
+		e := fieldWaterStep(t, next, LiquidSystem{})
+		b := next.WaterBudget()
+		if e == nil || len(e.Water.Removed) != 1 || len(next.volume.Water()) != 0 || next.volume.Wet(1, 1, 1) ||
+			b.SoilML != 750 || b.OpenEvaporationML != 200 || b.FilmML != 50 || b.FieldOutML != 1000 || len(next.fields.Withdrawals) != 0 {
+			t.Fatalf("last litre spent incorrectly: %+v, %+v", b, e)
+		}
+		requireLedger(t, next, 1)
+		requireRestores(t, next, "drained")
+	}
+	if mustHash(t, s) != mustHash(t, r) {
+		t.Fatal("last litre replay diverged")
+	}
+}
+
+// 16×16 isolated one-litre pools leave no free slot. A separate dry
+// hollow can hold two layers, with an unobstructed approach from above.
+func fieldFullTable(t *testing.T) (*State, Cell) {
+	t.Helper()
+	m, cat := liquidTestInputs(t, 64, 16, 64, bt.Rules(64, 16, 64).Materials)
+	template, _ := fieldTestInputs(t)
+	m.Climate, m.Soil = template.Climate, template.Soil
+	m.Soil.GroundwaterInitialFillPermille = 0
+	m.Soil.Profiles[0].InitialFillPermille = 0
+	m.Soil.Profiles[0].InfiltrationMmPerHour = 1
+	var bodies []contracts.WaterBody
+	for i := 0; i < 256; i++ {
+		bodies = append(bodies, pool(contracts.WaterBodyID(fmt.Sprintf("wb_p%03d", i)), Cell{i % 16 * 2, 2, i / 16 * 2}, nil, []int32{0, 0, 1}, 1004))
+	}
+	bed := Cell{40, 1, 40}
+	s := liquidTestState(t, m, cat, func(x, y, z int) uint16 {
+		switch {
+		case x == bed.X && z == bed.Z && y == 1:
+			return bt.Dirt
+		case x == bed.X && z == bed.Z && y > 1:
+			return air
+		case x < 32 && z < 32 && x%2 == 0 && z%2 == 0 && y == 2:
+			return bt.Water
+		case y <= 3:
+			return bt.Stone
+		}
+		return air
+	}, bodies)
+	for i := range s.weather.Regions {
+		s.weather.Regions[i].HumidityPermille = 1000
+	}
+	return s, bed
+}
+
+func TestW3FullTable(t *testing.T) {
+	s, bed := fieldFullTable(t)
+	p := terrainPatch(t, s, bed)
+	p.Beds = []bedBalance{{Bed: bed, FilmML: 160450}}
+	s.fields.AdmittedRainML += 160450
+	s.seedSurface()
+	if fieldWaterStep(t, s, LiquidSystem{}) != nil {
+		t.Fatal("full table fabricated a flow")
+	}
+	pendingBeforeML := s.WaterBudget().PendingML
+	if pendingBeforeML != 160450 {
+		t.Fatalf("full table holds %d mL", pendingBeforeML)
+	}
+	feet := Cell{40, 2, 40}
+	s.weather.Regions[3].HumidityPermille = 0
+	s.weather.Regions[3].TemperatureDeciC = 300
+	s.exchangeSoil(millisPerHour)
+	fieldWaterStep(t, s, LiquidSystem{})
+	b := s.WaterBudget()
+	sample, _ := s.FieldAt(bed)
+	if sample.PendingML != 160000 || sample.PendingDepthMM != 640 || sample.DepthMM != 0 || sample.ExposureDepthMM() != 640 || sample.WaitTicks != 5 || b.MaxWaitTicks != 5 || !b.CapacityLimited {
+		t.Fatalf("pending depth, route and age: %+v, %+v", sample, b)
+	}
+	lostML := b.InfiltrationML + b.FilmEvaporationML
+	if lostML != 450 || b.PendingML != 160000 || s.volume.Wet(40, 1, 40) || !blockNav(t, s).Standable(feet) {
+		t.Fatalf("waiting film: %+v", b)
+	}
+	r := requireRestores(t, s, "deferred promotion")
+	for _, next := range []*State{s, r} {
+		if n := next.beginSoilPass().reserve(Cell{0, 2, 0}, nil, 1000); n != 1000 {
+			t.Fatalf("draining slot: %d", n)
+		}
+		for range 3 {
+			fieldWaterStep(t, next, LiquidSystem{})
+		}
+		promotedML := next.WaterBudget().FieldInML
+		fieldWaterStep(t, next, LiquidSystem{})
+		duplicateCredits := next.WaterBudget().FieldInML - promotedML
+		if !(pendingBeforeML-lostML == promotedML && duplicateCredits == 0) || blockNav(t, next).Standable(feet) ||
+			!next.volume.Wet(40, 1, 40) || len(next.volume.Water()) != 256 || next.WaterBudget().PendingML != 0 {
+			t.Fatalf("pending %d, lost %d, promoted %d, duplicate %d, standable %t, wet %t, bodies %d, pending now %d", pendingBeforeML, lostML, promotedML, duplicateCredits, blockNav(t, next).Standable(feet), next.volume.Wet(40, 1, 40), len(next.volume.Water()), next.WaterBudget().PendingML)
+		}
+		requirePool(t, next, "wb_f000001", 160, 1640, map[int]int32{2: 1, 3: 1})
+		requireLedger(t, next, 256)
+		if b := next.WaterBudget(); b.MaxWaitTicks != 0 || b.CapacityLimited {
+			t.Fatal("cleared hold still affecting access")
+		}
+	}
+	if mustHash(t, s) != mustHash(t, r) {
+		t.Fatal("deferred promotion replay diverged")
+	}
+}
+
+func TestW3FullTableOvertop(t *testing.T) {
+	s, bed := fieldFullTable(t)
+	// Open a saddle 500 mm over the floor to a second hollow.
+	outlet := Cell{42, 1, 40}
+	stampTerrain(t, s,
+		cellWrite{C: Cell{41, 3, 40}, M: air},
+		cellWrite{C: Cell{42, 3, 40}, M: air}, cellWrite{C: Cell{42, 2, 40}, M: air})
+	p := terrainPatch(t, s, bed)
+	p.Beds = []bedBalance{{Bed: bed, FilmML: 160000}}
+	s.fields.AdmittedRainML += 160000
+	s.seedSurface()
+	fieldWaterStep(t, s, LiquidSystem{})
+	if runoffFilm(t, s, bed) != 125000 || runoffFilm(t, s, outlet) != 35000 || s.WaterBudget().PendingML != 160000 || s.WaterBudget().CapacityLimited {
+		t.Fatalf("waiting film did not overflow: %+v", s.WaterBudget())
+	}
+	r := requireRestores(t, s, "overtopped with no spare body")
+	for range 5 {
+		staged := s.Clone()
+		fieldWaterStep(t, staged, LiquidSystem{})
+		if staged.fields.owner != nil {
+			t.Fatal("a quiet full-table retry copied the patch directory")
+		}
+		s = staged
+		fieldWaterStep(t, r, LiquidSystem{})
+	}
+	if mustHash(t, s) != mustHash(t, r) {
+		t.Fatal("blocked restart changed future")
+	}
+}
+
+func TestW3PoolDryAndRevive(t *testing.T) {
+	s := soilWorld(t, 0, 0, 0, false)
+	k, err := NewKernel(s, []System{RainSystem{}, SoilSystem{}, LiquidSystem{}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	// Isolate the kernel's real soil and liquid cadences under
+	// constant local heat, dry air and measured rain.
+	s.admitRain(contracts.WeatherRegionNorthwest, 129)
+	var formed contracts.WaterBodyID
+	sawFilm := false
+	for range 3000 * 2100 {
+		out, err := k.Step(s)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(out.Events) > 0 {
+			e := flowOf(t, s, out)
+			if err := s.StampBlocks(contracts.EventSeq(s.BlocksRevision()+1), e); err != nil {
+				t.Fatal(err)
+			}
+		}
+		if s.Tick%3000 != 0 {
+			continue
+		}
+		if err := s.CheckFieldBalances(); err != nil {
+			t.Fatal(err)
+		}
+		b := s.WaterBudget()
+		if b.FiniteML > 0 && formed == "" {
+			formed = s.volume.Water()[0].ID
+		}
+		if b.FiniteML == 0 && b.FilmML > 0 && b.FilmML < 50 {
+			sawFilm = true
+		}
+		if b.StoredML == 0 {
+			break
+		}
+	}
+	b := s.WaterBudget()
+	if formed == "" || !sawFilm || b.StoredML != 0 || b.OpenEvaporationML+b.FilmEvaporationML != 32250 || s.volume.Wet(1, 1, 1) || len(s.volume.Water()) > 0 {
+		t.Fatalf("evaporation stopped at tick %d: %+v, formed %q, final film seen %t", s.Tick, b, formed, sawFilm)
+	}
+	s.admitRain(contracts.WeatherRegionNorthwest, 129)
+	for range 3000 {
+		out, err := k.Step(s)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(out.Events) > 0 {
+			e := flowOf(t, s, out)
+			if err := s.StampBlocks(contracts.EventSeq(s.BlocksRevision()+1), e); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
+	if len(s.volume.Water()) != 1 || s.volume.Water()[0].ID == formed || !s.volume.Wet(1, 1, 1) || s.WaterBudget().AdmittedRainML != 64500 {
+		t.Fatal("failed to revive once with fresh identity")
+	}
+	requireLedger(t, s, 0)
+	if err := s.CheckFieldBalances(); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestW3PoolSharedStock(t *testing.T) {
+	s := soilWorld(t, 0, 24, 2, false)
+	s.exchangeSoil(300000)
+	fieldWaterStep(t, s, LiquidSystem{})
+	if b := s.WaterBudget(); b.FiniteML != 0 || b.SoilML != 1000 || b.FieldOutML != 1000 || b.FilmML != 0 || b.OpenEvaporationML != 0 || s.volume.Wet(1, 1, 1) || s.volume.Wet(2, 1, 1) {
+		t.Fatalf("two beds spent the last litre twice: %+v", b)
+	}
+	requireRestores(t, s, "two beds shared the final litre")
+}
+
+func TestW3PoolDryFloor(t *testing.T) {
+	m, cat := fieldTestInputs(t)
+	s := liquidTestState(t, m, cat, func(x, y, z int) uint16 {
+		if x == 1 && y == 0 && z == 1 {
+			return bt.Water
+		}
+		return air
+	}, []contracts.WaterBody{pool("wb_floor", Cell{1, 0, 1}, nil, []int32{1}, 4)})
+	s.beginSoilPass().reserve(Cell{1, 0, 1}, nil, 1000)
+	fieldWaterStep(t, s, LiquidSystem{})
+	if len(s.volume.Water()) != 0 || s.at(Cell{1, 0, 1}) != air {
+		t.Fatal("floor layer kept a zero-litre pool")
+	}
+}
+
+func TestW3PoolFairTurn(t *testing.T) {
+	for _, limits := range []liquidLimits{{Writes: 1}, {Chunks: 1}} {
+		m, cat := liquidTestInputs(t, 32, 16, 16, bt.Rules(32, 16, 16).Materials)
+		template, _ := fieldTestInputs(t)
+		m.Climate, m.Soil = template.Climate, template.Soil
+		s := liquidTestState(t, m, cat, func(x, y, z int) uint16 {
+			if y == 2 && z == 3 {
+				switch x {
+				case 2:
+					return bt.Water
+				case 18:
+					return air
+				}
+			}
+			if y <= 3 {
+				return bt.Stone
+			}
+			return air
+		}, []contracts.WaterBody{pool("wb_river", Cell{2, 2, 3}, nil, []int32{0, 0, 1}, 1400)})
+		bed := Cell{18, 1, 3}
+		p := terrainPatch(t, s, bed)
+		p.Beds = []bedBalance{{Bed: bed, FilmML: 32000}}
+		s.fields.AdmittedRainML += 32000
+		s.queuePool(bed, 32000)
+		stampTerrain(t, s, cellWrite{C: Cell{3, 2, 3}, M: air})
+		sys := LiquidSystem{limits: limits}
+		fieldWaterStep(t, s, sys)
+		if s.at(Cell{3, 2, 3}) != bt.Water || s.at(Cell{18, 2, 3}) != air || s.WaterBudget().PendingML != 32000 {
+			t.Fatal("first turn did not respect the shared budget")
+		}
+		r := requireRestores(t, s, "one denied basin")
+		for _, next := range []*State{s, r} {
+			stampTerrain(t, next, cellWrite{C: Cell{4, 2, 3}, M: air})
+			fieldWaterStep(t, next, sys)
+			if next.at(Cell{4, 2, 3}) != air || next.at(Cell{18, 2, 3}) != bt.Water {
+				t.Fatalf("new basin starved behind a busy river at %+v", limits)
+			}
+			fieldWaterStep(t, next, sys)
+			if next.at(Cell{4, 2, 3}) != bt.Water || next.WaterBudget().FieldInML != 32000 {
+				t.Fatal("existing river lost its next turn")
+			}
+		}
+		if mustHash(t, s) != mustHash(t, r) {
+			t.Fatal("restore changed the order of admissions")
+		}
+	}
+}
+
+func TestW3PoolSeedCap(t *testing.T) {
+	m, cat := fieldTestInputs(t)
+	s := liquidTestState(t, m, cat, func(x, y, z int) uint16 {
+		if x < 8 && z < 8 && y == 2 {
+			return bt.Water
+		}
+		if y <= 2 {
+			return bt.Stone
+		}
+		return air
+	}, []contracts.WaterBody{pool("wb_flat", Cell{0, 2, 0}, nil, []int32{0, 0, 64}, 1004)})
+	withSeeds(t, s, "wb_flat", 64)
+	s.beginSoilPass().reserve(Cell{0, 2, 0}, nil, 64000)
+	sys := LiquidSystem{limits: liquidLimits{Visits: 1}}
+	fieldWaterStep(t, s, sys)
+	if len(bodyOf(t, s, "wb_flat").Pending) != 64 || s.WaterBudget().FieldOutML != 64000 || s.at(Cell{0, 2, 0}) != bt.Water {
+		t.Fatal("a drain bypassed the seed or visit budget")
+	}
+	r := requireRestores(t, s, "empty 64-seed pool awaiting a cut")
+	for _, next := range []*State{s, r} {
+		for range 150 {
+			if len(next.volume.Water()) == 0 {
+				break
+			}
+			fieldWaterStep(t, next, sys)
+		}
+		if len(next.volume.Water()) != 0 || next.WaterBudget().OpenEvaporationML != 64000 {
+			t.Fatalf("split starved or duplicated the drain: %+v", next.WaterBudget())
+		}
+	}
+	if mustHash(t, s) != mustHash(t, r) {
+		t.Fatal("seed deferral changed replay")
+	}
+}
+
+func TestW3PoolSplitPriority(t *testing.T) {
+	s, bed := fieldFullTable(t)
+	// A permitted authored partition can begin with seeds but no
+	// search yet. Its last open slot must survive the first storm.
+	w := s.volume.Water()
+	w[0] = pool("wb_p000", Cell{0, 2, 0}, []Cell{{0, 2, 0}, {2, 2, 0}}, []int32{0, 0, 2}, 1004)
+	w = append(w[:1], w[2:]...)
+	m := s.bundle.manifest
+	_, cat := fieldTestInputs(t)
+	old := s
+	s = liquidTestState(t, m, cat, func(x, y, z int) uint16 { return old.volume.At(x, y, z) }, w)
+	p := terrainPatch(t, s, bed)
+	p.Beds = []bedBalance{{Bed: bed, FilmML: 32000}}
+	s.fields.AdmittedRainML += 32000
+	s.queuePool(bed, 32000)
+	fieldWaterStep(t, s, LiquidSystem{})
+	if len(bodyOf(t, s, "wb_p000").Pending) != 0 || len(s.volume.Water()) != 256 || s.WaterBudget().PendingML != 32000 || s.at(Cell{40, 2, 40}) != air {
+		t.Fatal("a new pool stole the last split slot")
+	}
+	s.beginSoilPass().reserve(Cell{0, 2, 0}, nil, 1000)
+	for range 2 {
+		fieldWaterStep(t, s, LiquidSystem{})
+	}
+	if s.WaterBudget().FieldInML != 32000 || s.WaterBudget().FieldOutML != 1000 || s.WaterBudget().PendingML != 0 {
+		t.Fatal("pool did not follow split")
+	}
+	requireRestores(t, s, "split followed by basin")
+}
+
+func TestW3PoolOtherLiquid(t *testing.T) {
+	m, cat := fieldTestInputs(t)
+	slug := uint16(len(m.Blocks.Materials))
+	m.Blocks.Materials = append(m.Blocks.Materials, slurryMaterial())
+	s := liquidTestState(t, m, cat, func(x, y, z int) uint16 {
+		switch {
+		case y == 2 && z == 2 && x == 2:
+			return slug
+		case y == 2 && z == 2 && x == 3:
+			return air
+		case y == 1:
+			return bt.Dirt
+		case y == 2:
+			return bt.Stone
+		}
+		return air
+	}, []contracts.WaterBody{pool("wb_slurry", Cell{2, 2, 2}, nil, []int32{0, 0, 1}, 1252)})
+	bed := Cell{3, 1, 2}
+	s.weather.Regions[0].HumidityPermille = 1000
+	runoffPulse(t, s, bed, 32000)
+	fieldWaterStep(t, s, LiquidSystem{})
+	fieldWaterStep(t, s, LiquidSystem{})
+	if s.FiniteLiquidLiters("test_slurry") != 63 || s.FiniteLiquidLiters("water") != 32 || s.LiquidLedger("test_slurry") != (liquidLedger{}) || !s.volume.Wet(3, 1, 2) || s.volume.Wet(2, 1, 2) {
+		t.Fatal("another material accepted water or changed contact")
+	}
+	requireRestores(t, s, "neighbouring fluids")
+}
+
+func TestW3PoolFractionalRain(t *testing.T) {
+	s := soilWorld(t, 0, 0, 1, false)
+	for i := 1; i <= 4; i++ {
+		s.admitRain(contracts.WeatherRegionNorthwest, 1)
+		e := fieldWaterStep(t, s, LiquidSystem{})
+		if (i == 4) != (e != nil) || s.WaterBudget().FilmML != int64(i*250%1000) || s.WaterBudget().TransitML != 0 {
+			t.Fatalf("pulse %d: %+v", i, s.WaterBudget())
+		}
+	}
+	if b := s.WaterBudget(); b.FiniteML != 2000 || b.FieldInML != 1000 || b.OtherInputsML != 0 {
+		t.Fatalf("open rain: %+v", b)
+	}
+	s.admitRain(contracts.WeatherRegionNorthwest, 4)
+	s.requestBedWater(Cell{1, 1, 1}, 1000)
+	if fieldWaterStep(t, s, LiquidSystem{}) != nil {
+		t.Fatal("a matched exchange fabricated an event")
+	}
+	if b := s.WaterBudget(); b.FiniteML != 2000 || b.FieldInML != 2000 || b.FieldOutML != 1000 || b.SoilML != 1000 {
+		t.Fatalf("matched exchange: %+v", b)
+	}
+}
+
+func TestW3PoolFixedReceiver(t *testing.T) {
+	for _, kind := range []contracts.WaterBodyKind{contracts.WaterBodyKindSpring, contracts.WaterBodyKindSea} {
+		s := rainColumns(t, kind)
+		bed := Cell{6, 1, 2}
+		// Enclose the fixed source so its normal falls cannot release water.
+		for _, d := range cardinal {
+			stampTerrain(t, s, cellWrite{C: Cell{6 + d.X, 2, 2 + d.Z}, M: bt.Stone})
+		}
+		s.weather.Regions[0].HumidityPermille = 1000
+		runoffPulse(t, s, bed, 387)
+		if flow := fieldWaterStep(t, s, LiquidSystem{}); flow != nil {
+			t.Fatalf("fixed boundary emitted a flow: %+v, %+v", flow, s.WaterBudget())
+		}
+		b := s.WaterBudget()
+		if b.FilmML != 0 || b.FieldInML != 0 || b.FieldOutML != 0 || kind == contracts.WaterBodyKindSpring && b.SpringOutML != -387 || kind == contracts.WaterBodyKindSea && b.LiquidToSeaML != 387 {
+			t.Fatalf("boundary %s: %+v", kind, b)
+		}
+		requireRestores(t, s, "direct surface export")
+	}
+}
+
+func TestW3PoolWireLevel(t *testing.T) {
+	m, cat := fieldTestInputs(t)
+	bed := Cell{2, 1, 2}
+	s := liquidTestState(t, m, cat, func(x, y, z int) uint16 {
+		if x == 2 && z == 2 && y == 2 {
+			return air
+		}
+		if y <= 3 {
+			return bt.Stone
+		}
+		return air
+	}, nil)
+	p := terrainPatch(t, s, bed)
+	p.Beds = []bedBalance{{Bed: bed, FilmML: 8000000}}
+	s.fields.AdmittedRainML += 8000000
+	s.queuePool(bed, 8000000)
+	fieldWaterStep(t, s, LiquidSystem{})
+	requirePool(t, s, "wb_f000001", 7750, 32000, map[int]int32{2: 1})
+	fieldWaterStep(t, s, LiquidSystem{})
+	if runoffFilm(t, s, bed) != 250000 || s.WaterBudget().PendingML != 250000 {
+		t.Fatal("wire-level refusal spent the excess film")
+	}
+	requireRestores(t, s, "maximum level with excess")
+}
+
+func TestW3PoolExportPressure(t *testing.T) {
+	// 5,376 physical chunks. A pair of supports on a chunk boundary
+	// compete for the last export slot in the layer above them.
+	m, cat := liquidTestInputs(t, 256, 256, 336, bt.Rules(256, 256, 336).Materials)
+	template, _ := fieldTestInputs(t)
+	m.Climate, m.Soil = template.Climate, template.Soil
+	s := liquidTestState(t, m, cat, func(x, y, z int) uint16 {
+		if x%16 != 0 || z%16 != 0 {
+			return air
+		}
+		if z == 0 && x < 32 && y == 15 {
+			return bt.Stone
+		}
+		index := x/16 + 16*(z/16+21*(y/16))
+		if y%16 == 0 && index < 5121 && index != 336 && index != 337 {
+			return bt.Stone
+		}
+		return air
+	}, nil)
+	for _, bed := range []Cell{{0, 15, 0}, {16, 15, 0}} {
+		p := terrainPatch(t, s, bed)
+		p.Beds = []bedBalance{{Bed: bed, FilmML: 32000}}
+		s.fields.AdmittedRainML += 32000
+		s.queuePool(bed, 32000)
+	}
+	fieldWaterStep(t, s, LiquidSystem{})
+	fieldWaterStep(t, s, LiquidSystem{})
+	chunks, err := s.BlockChunks(nil)
+	if err != nil || len(chunks) != 5120 || s.WaterBudget().FieldInML != 32000 || s.WaterBudget().PendingML != 32000 {
+		t.Fatalf("exported %d chunks, finite %d mL, pending %d mL, err %v", len(chunks), s.WaterBudget().FieldInML, s.WaterBudget().PendingML, err)
+	}
+	r := requireRestores(t, s, "full chunk export")
+	if fieldWaterStep(t, r, LiquidSystem{}) != nil || r.WaterBudget().PendingML != 32000 {
+		t.Fatal("restore lost the export limit")
+	}
+}
+
+func TestW3PoolLocalRemainder(t *testing.T) {
+	s := soilWorld(t, 0, 0, 0, false)
+	bed := Cell{1, 1, 1}
+	s.weather.Regions[0].HumidityPermille = 1000
+	runoffPulse(t, s, bed, 32500)
+	for range 3 {
+		fieldWaterStep(t, s, LiquidSystem{})
+	}
+	b := s.WaterBudget()
+	if b.PendingML != 0 || b.FilmML != 500 || b.FieldInML != 32000 || b.MaxWaitTicks != 0 {
+		t.Fatalf("fractional change still waiting for a slot: %+v", b)
+	}
+	s.admitRain(contracts.WeatherRegionNorthwest, 2)
+	fieldWaterStep(t, s, LiquidSystem{})
+	if b := s.WaterBudget(); b.FiniteML != 33000 || b.FilmML != 0 || b.PendingML != 0 {
+		t.Fatalf("local film and rain did not combine: %+v", b)
+	}
+}
+
+func TestW3FullTableContact(t *testing.T) {
+	s, _ := fieldFullTable(t)
+	bed := Cell{31, 1, 0}
+	stampTerrain(t, s, cellWrite{C: Cell{31, 2, 0}, M: air})
+	runoffPulse(t, s, bed, 63000)
+	fieldWaterStep(t, s, LiquidSystem{})
+	if len(s.volume.Water()) != 256 || s.WaterBudget().FieldInML != 63000 || s.WaterBudget().PendingML != 0 || s.at(Cell{31, 2, 0}) != bt.Water {
+		t.Fatalf("contact with a full table: %+v", s.WaterBudget())
+	}
+	requirePool(t, s, "wb_p015", 64, 1128, map[int]int32{2: 2})
+	requireRestores(t, s, "contact under the body cap")
+}
+
+func TestW3FullTableLevelChange(t *testing.T) {
+	// An initially empty body can rise through an ordinary input.
+	// With no cell write, the former non-claimant must still wake
+	// the offer on its new frontier. Restore cannot change that.
+	base, _ := fieldFullTable(t)
+	bodies := base.volume.Water()
+	w := &bodies[15]
+	w.LevelMm, *w.VolumeLiters = 1000, 0
+	_, cat := fieldTestInputs(t)
+	s := liquidTestState(t, base.bundle.manifest, cat, func(x, y, z int) uint16 {
+		if x == 31 && y == 2 && z == 0 {
+			return air
+		}
+		return base.volume.At(x, y, z)
+	}, bodies)
+	bed := Cell{31, 1, 0}
+	p := terrainPatch(t, s, bed)
+	p.Beds = []bedBalance{{Bed: bed, FilmML: 63000}}
+	s.fields.AdmittedRainML += 63000
+	s.queuePool(bed, 63000)
+	if err := s.SetLiquidInputs([]LiquidInput{{ID: "rise", Area: ColumnArea{X0: 30, X1: 30}, Material: "water", MmPerStep: 4}}); err != nil {
+		t.Fatal(err)
+	}
+	fieldWaterStep(t, s, LiquidSystem{})
+	if err := s.SetLiquidInputs(nil); err != nil {
+		t.Fatal(err)
+	}
+	r := requireRestores(t, s, "changed level at the body cap")
+	fieldWaterStep(t, s, LiquidSystem{})
+	fieldWaterStep(t, r, LiquidSystem{})
+	if mustHash(t, s) != mustHash(t, r) || s.WaterBudget().FieldInML != 63000 {
+		t.Fatalf("live credit %d mL differs from restored %d mL", s.WaterBudget().FieldInML, r.WaterBudget().FieldInML)
+	}
+}

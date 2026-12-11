@@ -1,6 +1,10 @@
 package world
 
-import "fmt"
+import (
+	"fmt"
+
+	"symbios/generated/go/contracts"
+)
 
 // Every counter must fit the exact integer range in an experimental
 // report. This leaves room for converting the entire field stock to µL,
@@ -15,6 +19,8 @@ type fieldLedger struct {
 	OpeningNutrients      int64 `json:"openingNutrients"`
 	AdmittedRainML        int64 `json:"admittedRainMl"`
 	ExcludedRainML        int64 `json:"excludedRainMl"`
+	SurfaceToSeaML        int64 `json:"surfaceToSeaMl"`
+	SurfaceToSpringML     int64 `json:"surfaceToSpringMl"`
 	GroundwaterToSeaML    int64 `json:"groundwaterToSeaMl"`
 	OpenEvaporationML     int64 `json:"openEvaporationMl"`
 	FilmEvaporationML     int64 `json:"filmEvaporationMl"`
@@ -36,6 +42,8 @@ type fieldLedger struct {
 // atmospheric credits awaiting the liquid writer. Never include a pending
 // withdrawal while the source still owns the water.
 type WaterBudget struct {
+	MaxWaitTicks    contracts.Tick
+	CapacityLimited bool
 	fieldLedger
 	OpeningFiniteML, FiniteML, FilmML, SoilML, GroundwaterML, TransitML, CreditedFractionsML int64
 	StoredML, StoredRemainderUL, PendingML, ResidualML, ResidualUL                           int64
@@ -62,6 +70,8 @@ func (s *State) WaterBudget() WaterBudget {
 	b.FieldInML, b.FieldOutML = l.FieldIn*1000, l.FieldOut*1000
 	if f := s.fields; f != nil {
 		b.fieldLedger = f.fieldLedger
+		b.LiquidToSeaML += f.SurfaceToSeaML
+		b.SpringOutML -= f.SurfaceToSpringML
 		var ul int64
 		for _, credit := range f.PoolRain {
 			b.TransitML += credit.ML
@@ -73,8 +83,24 @@ func (s *State) WaterBudget() WaterBudget {
 		b.FilmML = b.PendingML
 		// Offers are holds on supported films. Count their waiting
 		// volume only in the diagnostic, never a second time in storage.
+		var nav *Navigation
+		spec, _ := s.bundle.specOf(s.bundle.fields.water)
 		for _, offer := range f.Pools {
 			b.PendingML += offer.ML
+			b.MaxWaitTicks = max(b.MaxWaitTicks, s.Tick-offer.Since)
+			// One cell at the feet remains passable. An independent
+			// column can block the cell above it once a whole layer
+			// and the next layer's spread depth are both funded.
+			if !b.CapacityLimited && offer.ML/1000*1000 >= surfaceLayerML+spec.MinDepthMm*columnMLPerMM {
+				bed := offer.Bed
+				if !s.volume.Inside(bed.X, bed.Y+2, bed.Z) {
+					continue
+				}
+				if nav == nil {
+					nav, _ = s.Navigation()
+				}
+				b.CapacityLimited = nav != nil && nav.Standable(Cell{bed.X, bed.Y + 1, bed.Z})
+			}
 		}
 		for _, p := range f.Patches {
 			b.FilmML += s.patchRain(p, false)
@@ -102,7 +128,7 @@ func (s *State) WaterBudget() WaterBudget {
 
 func (l fieldLedger) valid() bool {
 	for _, n := range [...]int64{l.OpeningML, l.OpeningNutrients, l.AdmittedRainML, l.ExcludedRainML,
-		l.GroundwaterToSeaML, l.OpenEvaporationML, l.FilmEvaporationML, l.SoilEvaporationML, l.UptakeML,
+		l.SurfaceToSeaML, l.SurfaceToSpringML, l.GroundwaterToSeaML, l.OpenEvaporationML, l.FilmEvaporationML, l.SoilEvaporationML, l.UptakeML,
 		l.InfiltrationML, l.DrainageML, l.GroundwaterExchangeML, l.CapillaryRiseML, l.SeepageML, l.RunoffML,
 		l.CompostNutrients, l.UptakeNutrients, l.ExcavatedNutrients} {
 		if n < 0 || n > fieldLimit {
@@ -129,7 +155,7 @@ func (s *State) CheckFieldBalances() error {
 		}
 	}
 	b := s.WaterBudget()
-	if b.FiniteML != b.OpeningFiniteML+b.OtherInputsML+b.SpringOutML+b.SeaOutML-b.LiquidToSeaML+b.FieldInML-b.FieldOutML {
+	if b.FiniteML != b.OpeningFiniteML+1000*(l.InputIn+l.SpringOut+l.SeaOut-l.SeaIn+l.FieldIn-l.FieldOut) {
 		return fmt.Errorf("world: field liquid ledger differs from finite water")
 	}
 	if b.ResidualML != 0 || b.ResidualUL != 0 {

@@ -5,6 +5,7 @@ import (
 	"slices"
 
 	"symbios/generated/go/contracts"
+	"symbios/internal/blocks"
 )
 
 // Cell writes (plan 5, W8, W10). applyCells is the single path for every cell
@@ -63,6 +64,7 @@ func (s *State) applyCells(writes []cellWrite) []contracts.BlockCellChange {
 // the wet bits once for the batch and lists its changes.
 type cellBatch struct {
 	s           *State
+	touched     map[int]bool  // on oversize layouts, count a new export once per batch
 	rainColumns map[Cell]bool // first write in each column, only with fields
 	done        []appliedWrite
 	pages       []int
@@ -77,13 +79,18 @@ type appliedWrite struct {
 
 func (s *State) newCellBatch() *cellBatch { return &cellBatch{s: s} }
 
+func (b *cellBatch) needsExport(i int) bool {
+	v := b.s.volume
+	return v.ChunkCount() > maxExportedChunks && !b.touched[i] && v.ChunkRevision(i) == 0 && v.ChunkFingerprint(i) == blocks.AirFingerprint()
+}
+
 // write applies one write to the volume and the liquid index and dirties its
 // cell and neighbours. It reports whether the cell changed.
 func (b *cellBatch) write(w cellWrite) bool {
 	s := b.s
 	v, x := s.volume, s.liquids.index
 	c := w.C
-	if !v.Inside(c.X, c.Y, c.Z) {
+	if !v.Inside(c.X, c.Y, c.Z) || int(w.M) >= len(s.bundle.manifest.Blocks.Materials) {
 		return false
 	}
 	from := v.At(c.X, c.Y, c.Z)
@@ -112,6 +119,16 @@ func (b *cellBatch) write(w cellWrite) bool {
 			}
 			s.countRainColumn(c.X, c.Z, -1)
 		}
+	}
+	if from != w.M && v.ChunkCount() > maxExportedChunks {
+		i := v.ChunkOf(c.X, c.Y, c.Z)
+		if b.needsExport(i) {
+			s.liquids.exportedChunks++
+		}
+		if b.touched == nil {
+			b.touched = make(map[int]bool)
+		}
+		b.touched[i] = true
 	}
 	if !v.Set(c.X, c.Y, c.Z, w.M) {
 		return false
@@ -288,14 +305,7 @@ func (s *State) setWater(bodies []contracts.WaterBody) {
 		}
 		x.setPending(b, seeds)
 	}
-	if s.fields != nil && len(s.fields.PoolRain) > 0 {
-		s.reassignPoolRain()
-	}
-	if s.fields != nil && len(s.fields.Withdrawals) > 0 {
-		// Resolve any still-pending reservations against the final slots
-		// and volumes after a cut, merge, split or ordinary liquid loss.
-		s.beginSoilPass()
-	}
+	s.reconcileFieldReceivers()
 	s.volume.SetWater(bodies)
 	s.waterWrites++
 }

@@ -18,6 +18,22 @@ func (x *liquidIndex) bedDepthMM(bed Cell, material uint16) int64 {
 	return max(0, x.levelOf(slot)-x.bottom(above.Y))
 }
 
+// An edit or flow can change a receiver without a local cell write.
+// In particular a rising body becomes a claimant even with all slots
+// occupied. Recheck the offers next step. Resolve surviving reservations
+// now, while the previous anchor list can still identify a merge.
+func (s *State) reconcileFieldReceivers() {
+	if f := s.fields; f != nil {
+		f.poolCapped = false
+		if len(f.PoolRain) > 0 {
+			s.reassignPoolRain()
+		}
+		if len(f.Withdrawals) > 0 {
+			s.beginSoilPass()
+		}
+	}
+}
+
 // rename makes each change's body the cell's owner after the step's merges,
 // following the tick's merges (the Task 10 ruling, as amended by the final
 // review): a same-tick split relabels after the write, and the viewer floods

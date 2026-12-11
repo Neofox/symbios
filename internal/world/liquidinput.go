@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	"symbios/generated/go/contracts"
+	"symbios/internal/blocks"
 )
 
 // Liquid inputs (plan 5, R1, I34, I35) carry regional rain and other explicit
@@ -127,4 +128,26 @@ func (t *liquidTick) addInputs(spec liquidSpec, run *liquidRun) {
 			run.ledger.InputIn += liters
 		}
 	}
+}
+
+// The block contract bounds a body's level and volume even in a
+// sealed column. Leave excess field credits at their source until
+// space opens. The slow search is only needed at the wire ceiling.
+const maxBodyLevelMM = 32000
+
+func (x *liquidIndex) fieldCredit(b bodySlot, current, offered int64) int64 {
+	room := min(offered, max(0, 1<<40-current))
+	if room == 0 || blocks.LevelOf(x.baseMm, x.layers(b), current+room) <= maxBodyLevelMM {
+		return room
+	}
+	lo, hi := int64(0), room
+	for lo+1 < hi {
+		mid := (lo + hi) / 2
+		if blocks.LevelOf(x.baseMm, x.layers(b), current+mid) > maxBodyLevelMM {
+			hi = mid
+		} else {
+			lo = mid
+		}
+	}
+	return lo
 }

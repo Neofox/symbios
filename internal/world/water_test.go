@@ -94,11 +94,11 @@ func finiteLiters(s *State) int64 {
 
 // requireLedger checks W4's identity with R1's inputs: the pools hold their
 // litres at tick zero plus what the spring sent and the inputs added, less
-// what the sea took, plus what the sea released.
+// what the sea took, plus what the sea released and net field transfers.
 func requireLedger(t testing.TB, s *State, start int64) {
 	t.Helper()
 	l := s.LiquidLedger("water")
-	if got, want := finiteLiters(s), start+l.SpringOut-l.SeaIn+l.SeaOut+l.InputIn; got != want {
+	if got, want := finiteLiters(s), start+l.SpringOut-l.SeaIn+l.SeaOut+l.InputIn+l.FieldIn-l.FieldOut; got != want {
 		t.Fatalf("tick %d: the pools hold %d L, the ledger %+v gives %d", s.Tick, got, l, want)
 	}
 }

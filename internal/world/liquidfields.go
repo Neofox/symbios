@@ -1,0 +1,233 @@
+package world
+
+import (
+	"cmp"
+	"slices"
+
+	"symbios/generated/go/contracts"
+)
+
+// The writer resolves existing receivers against the live index before
+// spill. A film that needs a new cell competes later in the dirty pass,
+// after existing bodies have taken their new levels.
+func (t *liquidTick) settleFields(spec liquidSpec, run *liquidRun) {
+	t.pools = nil
+	s := t.s
+	f, x := s.fields, s.liquids.index
+	if f == nil || spec.Material != s.bundle.fields.water {
+		return
+	}
+	if s.routeSurface(surfaceVisitLimit) > 0 {
+		f.poolCapped = false
+	}
+	recheck := len(f.Withdrawals) > 0 || len(f.PoolRain) > 0
+	if recheck {
+		t.settleBodies(run)
+	}
+	if len(f.Pools) == 0 || !recheck && f.poolCapped && len(x.byID) >= maxLiquidBodies {
+		return
+	}
+	f.poolCapped = len(x.byID) >= maxLiquidBodies
+	for _, o := range f.Pools {
+		ml := s.readyPool(o)
+		if ml == 0 {
+			continue
+		}
+		c := Cell{o.Bed.X, o.Bed.Y + 1, o.Bed.Z}
+		b := x.slotAt(c)
+		if b == 0 {
+			b = s.claimant(c, spec.Material)
+		}
+		switch {
+		case b == 0:
+			if len(x.byID) < maxLiquidBodies && ml/1000*1000 >= spec.MinDepthMm*columnMLPerMM {
+				t.pools = append(t.pools, o)
+			}
+			continue
+		case fixedLevel(x.kindOf(b)):
+			// Runoff reaching a fixed boundary leaves in mL. It
+			// never becomes a whole-litre finite-body credit.
+			if x.kindOf(b) == contracts.WaterBodyKindSea {
+				f.SurfaceToSeaML += ml
+			} else {
+				f.SurfaceToSpringML += ml
+			}
+		default:
+			ml = 1000 * x.fieldCredit(b, t.liters[b-1], ml/1000)
+			if ml == 0 {
+				continue
+			}
+			t.liters[b-1] += ml / 1000
+			run.ledger.FieldIn += ml / 1000
+			if x.slotAt(c) == 0 {
+				run.dirty = mergeSorted(run.dirty, []int32{x.index(c)})
+			}
+		}
+		s.takeFilm(o.Bed, ml)
+		recheck = true
+	}
+	// Recheck in one pass after debits. The slice was immutable
+	// while selecting and applying credits.
+	if recheck {
+		f.detach()
+		s.recheckPools()
+	}
+	slices.SortFunc(t.pools, func(a, b poolOffer) int {
+		return cmp.Or(cmp.Compare(a.Since, b.Since), compareBed(a.Bed, b.Bed))
+	})
+}
+
+// Replaying the queue validates each source and reserves each zone's
+// spare capacity once, before any credits. A column can request both
+// infiltration and evaporation. The two share one body-wide stock.
+func (t *liquidTick) settleBodies(run *liquidRun) {
+	s := t.s
+	f, x := s.fields, s.liquids.index
+	f.detach()
+	pass := s.beginSoilPass()
+	var source [maxLiquidBodies + 1]Cell
+	for _, w := range f.Withdrawals {
+		source[x.slotAt(w.Source)] = w.Source
+		if w.AbsorbML > 0 {
+			bed := Cell{w.Source.X, w.Source.Y - 1, w.Source.Z}
+			i, _ := f.patchIndex(s.bundle.fields.patchKey(bed.X, bed.Z))
+			p := f.editPatch(i)
+			p.zoneAt(bed).WaterML += w.AbsorbML
+			f.InfiltrationML += w.AbsorbML
+			f.setActive(p.Key, true)
+		}
+		f.OpenEvaporationML += w.EvaporateML
+	}
+	f.Withdrawals = nil
+	var rain fieldReservations
+	for _, in := range f.PoolRain {
+		b, _ := x.slotOf(in.Body)
+		rain[b] = in.ML
+		if pass.held[b] == 0 {
+			source[b] = x.anchorOf(b)
+		}
+	}
+	f.PoolRain = nil
+	for _, e := range x.byID {
+		b := e.slot
+		withdraw, credit := pass.held[b], rain[b]
+		if withdraw == 0 && credit == 0 {
+			continue
+		}
+		// Round just once per body. Give the excess part of a litre
+		// to the last requesting surface. On the next exchange spend
+		// that local change before breaking another litre.
+		in, out := credit/1000, (withdraw+999)/1000
+		change := credit%1000 + out*1000 - withdraw
+		if change > 0 {
+			whole := s.returnChange(source[b], change)
+			offset := min(out, whole)
+			out -= offset
+			in += whole - offset
+		}
+		if accepted := x.fieldCredit(b, t.liters[b-1]-out, in); accepted < in {
+			f.creditPool(e.id, 1000*(in-accepted))
+			in = accepted
+		}
+		t.liters[b-1] += in - out
+		run.ledger.FieldIn += in
+		run.ledger.FieldOut += out
+	}
+}
+
+func (s *State) returnChange(source Cell, ml int64) int64 {
+	f := s.fields
+	bed, ok := s.surfaceAfterEdit(source)
+	if !ok {
+		f.Pending = creditFilm(f.Pending, bedBalance{Bed: source, FilmML: ml})
+		return 0
+	}
+	i, _ := f.patchIndex(s.bundle.fields.patchKey(bed.X, bed.Z))
+	p := f.editPatch(i)
+	p.Beds = creditFilm(p.Beds, bedBalance{Bed: bed, FilmML: ml})
+	f.setActive(p.Key, true)
+	j, _ := slices.BinarySearchFunc(p.Beds, bed, compareBalance)
+	site := p.Beds[j]
+	if site.Routing || f.Surface.Walk != nil && f.Surface.Walk.contains(surfaceColumn(bed)) {
+		return 0
+	}
+	// Only this exchange and prior fractional change can offset
+	// the debit. Whole litres awaiting admission stay in their offer.
+	liters := ((site.FilmML-ml)%1000 + ml) / 1000
+	if liters > 0 {
+		s.takeFilm(bed, liters*1000)
+	}
+	return liters
+}
+
+func (s *State) takeFilm(bed Cell, ml int64) {
+	f := s.fields
+	i, _ := f.patchIndex(s.bundle.fields.patchKey(bed.X, bed.Z))
+	p := f.editPatch(i)
+	j, ok := slices.BinarySearchFunc(p.Beds, bed, compareBalance)
+	if !ok || ml <= 0 || p.Beds[j].FilmML < ml {
+		panic("world: unfunded film transfer")
+	}
+	p.Beds[j].FilmML -= ml
+	if p.Beds[j].FilmML == 0 && p.Beds[j].FilmRemainderUL == 0 {
+		p.Beds = slices.Delete(p.Beds, j, j+1)
+	}
+}
+
+// Admit at most one new basin this round. Open split searches have
+// first claim on a free slot. Never consume a formation ID on refusal.
+func (p *liquidPass) poolTurn() bool {
+	t := p.t
+	for len(t.pools) > 0 {
+		x := t.s.liquids.index
+		// A saved or authored seed set may still be waiting for its
+		// first split pass. Reserve the last slot for that search.
+		if len(x.byID) >= maxLiquidBodies || len(x.byID) == maxLiquidBodies-1 && slices.ContainsFunc(x.byID, func(e idSlot) bool { return len(x.pendingOf(e.slot)) > 0 }) {
+			t.pools = nil
+			break
+		}
+		if t.writes >= t.limits.Writes {
+			break
+		}
+		o := t.pools[0]
+		t.pools = t.pools[1:]
+		if p.admitPool(o.Bed) {
+			return true
+		}
+	}
+	return false
+}
+
+func (p *liquidPass) admitPool(bed Cell) bool {
+	s := p.t.s
+	f, x := s.fields, s.liquids.index
+	i, ok := slices.BinarySearchFunc(f.Pools, bed, compareOffer)
+	if !ok || len(x.byID) >= maxLiquidBodies {
+		return false
+	}
+	ml := s.readyPool(f.Pools[i])
+	c := Cell{bed.X, bed.Y + 1, bed.Z}
+	bottom := x.bottom(c.Y)
+	liters := min(ml/1000, (maxBodyLevelMM-bottom)*columnMLPerMM/1000)
+	if bottom < -8000 || liters <= 0 || liters*1000 < p.spec.MinDepthMm*columnMLPerMM || s.at(c) != air || s.creatureCell(c) {
+		return false
+	}
+	// A previous turn may have brought a body here. Its next
+	// pre-spill settlement will resolve the offer at the new owner.
+	for _, d := range faces {
+		if b := x.slotAt(Cell{c.X + d.X, c.Y + d.Y, c.Z + d.Z}); b != 0 && x.liquidOf(b) == p.spec.Material {
+			return false
+		}
+	}
+	if !p.admit(c) {
+		p.poolRefused = true
+		return false
+	}
+	s.takeFilm(bed, liters*1000)
+	s.queuePool(bed, ml-liters*1000)
+	p.run.ledger.FieldIn += liters
+	id := s.liquids.newFormedID()
+	b := x.addBody(id, contracts.WaterBodyKindPool, p.spec.Material, levelWith(x.baseMm, nil, c.Y, liters), liters, c)
+	p.fill(c, b)
+	return true
+}
