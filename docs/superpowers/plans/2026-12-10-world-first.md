@@ -33,7 +33,7 @@ The mind background, from the cognitive architecture docs, so the world plan doe
 
 | When | Open work and how to verify it |
 | --- | --- |
-| Alongside W1, in a separate perception change | **Sight through solid blocks.** [PR #1](https://github.com/Neofox/symbios/pull/1) limits the resource and growth details a creature receives. The world still selects visible entities and nearby material locations by distance. Put a bush and a distinctive material within range behind a solid wall. Both should disappear from the observation and reappear when a doorway gives the creature a clear view. |
+| Next independent perception change | **Sight through solid blocks.** [PR #1](https://github.com/Neofox/symbios/pull/1) limits the resource and growth details a creature receives. The world still selects visible entities and nearby material locations by distance. Put a bush and a distinctive material within range behind a solid wall. Both should disappear from the observation and reappear when a doorway gives the creature a clear view. |
 | After W1, before keeping a long-lived island | **Recover the bundle a save needs.** Restore checks the bundle ID. Preserve the exact bundle for a retained save and select it by that ID. Checkpoint on island A, install bundle B, then reopen A with its compatible runtime and recover the recorded hash. Moving A onto new rules or a new protocol needs a separate migration decision. The [W2 draft](2026-12-11-world-2-weather.md#decisions-proposed-for-review) already proposes retaining the W1 store. |
 | W2, already scheduled in the draft | **Measure the full simulation.** Task 6 calls for 100,000 ticks including a storm, recording ticks per second, peak memory, checkpoint cost and store growth. Use that evidence to choose lab retention before Task 7’s two-year run. Record both results in the [existing W2 plan](2026-12-11-world-2-weather.md#implementation-tasks). |
 | Before enabling the mind scheduler | **Recover a retried decision.** Persist the status and completed result under the decision request ID. With a mock provider, retry concurrently, lose the response, and restart the worker. A completed request should return its recorded result with one provider call and one settlement. Also exercise a crash after dispatch but before recording the result and define how to recover an unknown outcome without automatically spending twice. |
@@ -79,7 +79,7 @@ The mind background, from the cognitive architecture docs, so the world plan doe
 - [x] Durable event log (Postgres and file parity) and checkpoint save and load (W1 Tasks 2, 4, 6, 7, 8: one commit per tick, checkpoint v8, `SYMBIOS_STORE`)
 - [x] Multi-rate kernel: system registry, fixed order, per-system cadence and phase (W1 Task 1: `world.Kernel` over `Scheduled`)
 - [x] Restart into a new epoch: restore, replay to the same hash (W1 Tasks 5 and 9: `TestBreachRestartMidDrain` on the file store and Postgres; two headed viewers converge after a restart mid-drain)
-- [ ] `make db-test` in CI: runs in `.github/workflows/ci.yml` on the draft PR to `main`; not established at the Task 9 commit (local `make db-test` passed on Postgres 18.7)
+- [x] `make db-test` passed on PostgreSQL in the final W1 PR run, alongside `make test` and `make smoke`. [W1 CI](https://github.com/Neofox/symbios/actions/runs/48712136317/job/149737795526)
 
 **Materials unlocked** — None directly. This unlocks time. Without it, seasons and ecology cannot be tested over multi-year runs.
 
@@ -95,7 +95,7 @@ The mind background, from the cognitive architecture docs, so the world plan doe
 
 **Goal** — The world has a day, a year, and weather that actually does something, with no creatures present.
 
-The [W2 weather and World Lab execution plan](2026-12-11-world-2-weather.md) is drafted for review. Implementation starts from the accepted W1 branch. Its performance experiment is tracked in Tasks 6–7.
+The [W2 weather and World Lab execution plan](2026-12-11-world-2-weather.md) is drafted for review. After review, implementation starts from `main`, which includes W1 and protocol 4.0.0. Its performance experiment is tracked in Tasks 6–7.
 
 **Systems** — Celestial clock: sun and moon, axial tilt, latitude, day length, daylight curve, cloud cover to surface light. Season as a recurring condition derived from calendar plus climate, not four hardcoded themes. Seeded deterministic weather: regional temperature, humidity, precipitation, and wind conditioned on celestial forcing. Weather state and RNG persisted, so storms do not reroll on restart. Rain drives plan 5 `SetLiquidInputs`. Prioritise rain, light, and temperature before snow, ice, and circulation, per Universe Engine §6.2.
 
@@ -112,7 +112,7 @@ The [W2 weather and World Lab execution plan](2026-12-11-world-2-weather.md) is 
 
 **Creature options unlocked** — Seasonal scarcity, shelter from rain and cold, daylight as a work window, wet, dry, hot, and cold as challenges, weather as a reason to plan.
 
-**Contracts and version impact** — `environment.schema.json` gains real variables; `Observation` gains local environment values. Additive, so plan it as 3.1.0, not 4.0.0, unless a field is removed or reshaped. `world-manifest` gains calendar and climate parameters (year length, tilt, season rules).
+**Contracts and version impact** — `environment.schema.json` gains real variables; `Observation` gains local environment values. From the merged 4.0.0 baseline, an additive W2 change targets 4.1.0. `world-manifest` gains calendar and climate parameters (year length, tilt, season rules).
 
 **Determinism and perf risks** — Weather RNG must be seeded and persisted. Per-tick cost of field updates: use coarse and sparse fields, not per-block updates. Season length versus testability: a 60-day year at 12 real hours per simulated day is untestable in real time, so the kernel needs an accelerated lab clock. Do not leak the weather formula to the mind, only perceptible values.
 
@@ -372,4 +372,4 @@ Do not paper over these. Each one needs a ruling recorded as an amendment to the
 - [x] 2026-12-10: Jérôme ruled the mind waits until the world is finished (§5.1). Status lines, W0 tasks, W1 kernel basis, W2 rain scope and split-search risk, the W5 lava option, the review policy and contradiction 14 updated after a controller read.
 - [x] 2026-12-10: approved by Jérôme, with the edits above.
 - [ ] On approval, split W0-W7 into execution plans in the style of plans 1-5, and relabel the roadmap (plan 6 becomes 3.1.0, not 2.3.0).
-- [x] 2026-12-11: W1 built on `world/w1-durable-kernel` ([W1 plan](2026-12-11-world-1-durable-kernel.md), Tasks 1–9). Its gate evidence (the restart test on the file store and Postgres, two headed viewers, measurements on the M1 Max) is in the W1 plan's Ledger. The whole-branch review and the draft PR's CI run are pending.
+- [x] 2026-12-11: W1 built on `world/w1-durable-kernel` ([W1 plan](2026-12-11-world-1-durable-kernel.md), Tasks 1–9). Its gate evidence (the restart test on the file store and Postgres, two headed viewers, measurements on the M1 Max) is in the W1 plan's Ledger. The final CI run passed before [PR #3](https://github.com/Neofox/symbios/pull/3) merged as `4023cf8`.
