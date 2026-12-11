@@ -39,18 +39,58 @@ type SelfState struct {
 func (SelfState) SchemaName() string { return "SelfState" }
 
 type ObservedEntity struct {
-	EntityID       EntityID      `json:"entityId"`
-	Kind           EntityKind    `json:"kind"`
-	Label          string        `json:"label"`
-	Position       Vec3          `json:"position"`
-	DistanceMeters float64       `json:"distanceMeters"`
-	Affordances    []ActionKind  `json:"affordances"`
-	Resource       *ResourceNode `json:"resource,omitzero"`
-	Growth         *Growth       `json:"growth,omitzero"`
+	EntityID       EntityID          `json:"entityId"`
+	Kind           EntityKind        `json:"kind"`
+	Label          string            `json:"label"`
+	Position       Vec3              `json:"position"`
+	DistanceMeters float64           `json:"distanceMeters"`
+	Affordances    []ActionKind      `json:"affordances"`
+	Resource       *ObservedResource `json:"resource,omitzero"`
+	Growth         *ObservedGrowth   `json:"growth,omitzero"`
 }
 
 // SchemaName returns the contract name used for validation.
 func (ObservedEntity) SchemaName() string { return "ObservedEntity" }
+
+// ObservedResource: The visible resource and the apparent fullness of its
+// source.
+type ObservedResource struct {
+	ResourceType Slug         `json:"resourceType"`
+	Fill         ResourceFill `json:"fill"`
+}
+
+// SchemaName returns the contract name used for validation.
+func (ObservedResource) SchemaName() string { return "ObservedResource" }
+
+// ResourceFill: The visual fill variants of a resource: empty, partial, or
+// full.
+type ResourceFill string
+
+const (
+	ResourceFillEmpty   ResourceFill = "empty"
+	ResourceFillPartial ResourceFill = "partial"
+	ResourceFillFull    ResourceFill = "full"
+)
+
+// ResourceFillValues lists every ResourceFill in schema order.
+var ResourceFillValues = []ResourceFill{ResourceFillEmpty, ResourceFillPartial, ResourceFillFull}
+
+// Valid reports whether v is a declared ResourceFill.
+func (v ResourceFill) Valid() bool {
+	switch v {
+	case ResourceFillEmpty, ResourceFillPartial, ResourceFillFull:
+		return true
+	}
+	return false
+}
+
+// ObservedGrowth: The growth stage visible to the creature.
+type ObservedGrowth struct {
+	Stage GrowthStage `json:"stage"`
+}
+
+// SchemaName returns the contract name used for validation.
+func (ObservedGrowth) SchemaName() string { return "ObservedGrowth" }
 
 // KnownPlace: A remembered location (spatial knowledge), possibly out of
 // sight.

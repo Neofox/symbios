@@ -2,7 +2,7 @@
 
 `contracts/v1/` is the single source of truth for every message that crosses a process or language boundary. Nobody writes DTOs by hand. Go and TypeScript bindings, schema copies and typed fixtures are generated from these files by `tools/contractgen`. CI fails when generated output drifts (`make check-gen`).
 
-The wire protocol is **3.0.0** (major: flowing water removes `holds_back_water`, ADR 0012). Snapshots and heartbeats carry the current block fingerprint and its event revision under [ADR 0012](../docs/adr/0012-block-world.md).
+The wire protocol is **4.0.0**. Creature observations expose each visible resource’s type and apparent fill (empty, partial or full) and each plant’s visible growth stage. Exact counts, regeneration rates, growth progress and planting ticks belong to the authoritative entity contract. Snapshots and heartbeats carry the current block fingerprint and its event revision under [ADR 0012](../docs/adr/0012-block-world.md).
 
 The generator can also load a schema namespace that is not part of the wire protocol (`loadModel` takes additional sources). None is installed: the island's old terrain v3 disk format was retired with the viewer's move to blocks. The Go runtime and the viewer load the block world.
 

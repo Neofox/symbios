@@ -4295,10 +4295,52 @@ export const schemaDocuments: Readonly<Record<string, object>> = {
             }
           },
           "resource": {
-            "$ref": "entity.schema.json#/$defs/ResourceNode"
+            "$ref": "#/$defs/ObservedResource"
           },
           "growth": {
-            "$ref": "entity.schema.json#/$defs/Growth"
+            "$ref": "#/$defs/ObservedGrowth"
+          }
+        }
+      },
+      "ObservedResource": {
+        "title": "ObservedResource",
+        "description": "The visible resource and the apparent fullness of its source.",
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "resourceType",
+          "fill"
+        ],
+        "properties": {
+          "resourceType": {
+            "$ref": "common.schema.json#/$defs/Slug"
+          },
+          "fill": {
+            "$ref": "#/$defs/ResourceFill"
+          }
+        }
+      },
+      "ResourceFill": {
+        "title": "ResourceFill",
+        "description": "The visual fill variants of a resource: empty, partial, or full.",
+        "type": "string",
+        "enum": [
+          "empty",
+          "partial",
+          "full"
+        ]
+      },
+      "ObservedGrowth": {
+        "title": "ObservedGrowth",
+        "description": "The growth stage visible to the creature.",
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "stage"
+        ],
+        "properties": {
+          "stage": {
+            "$ref": "entity.schema.json#/$defs/GrowthStage"
           }
         }
       },

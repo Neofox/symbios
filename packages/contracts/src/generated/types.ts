@@ -1435,8 +1435,23 @@ export interface ObservedEntity {
   position: Vec3;
   distanceMeters: number;
   affordances: ActionKind[];
-  resource?: ResourceNode;
-  growth?: Growth;
+  resource?: ObservedResource;
+  growth?: ObservedGrowth;
+}
+
+/** The visible resource and the apparent fullness of its source. */
+export interface ObservedResource {
+  resourceType: Slug;
+  fill: ResourceFill;
+}
+
+/** The visual fill variants of a resource: empty, partial, or full. */
+export type ResourceFill = "empty" | "partial" | "full";
+export const ResourceFillValues = ["empty", "partial", "full"] as const satisfies readonly ResourceFill[];
+
+/** The growth stage visible to the creature. */
+export interface ObservedGrowth {
+  stage: GrowthStage;
 }
 
 /** A remembered location (spatial knowledge), possibly out of sight. */
