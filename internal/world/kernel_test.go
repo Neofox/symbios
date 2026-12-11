@@ -175,6 +175,7 @@ func TestNewKernelRefuses(t *testing.T) {
 		{"After a later system", []System{probe("a", SystemSpec{After: []string{"b"}}), probe("b", SystemSpec{})}, []string{`"a"`, `"b"`, "later"}},
 		{"After itself", []System{probe("a", SystemSpec{After: []string{"a"}})}, []string{`"a"`, "itself"}},
 		{"actions before liquids", []System{ActionSystem{}, LiquidSystem{}}, []string{`"actions"`, `"liquids"`}},
+		{"unordered field reader", []System{probe("soil", SystemSpec{Writes: []Facet{FacetFields}}), probe("roots", SystemSpec{Reads: []Facet{FacetFields}})}, []string{`"soil"`, `"roots"`, `"fields"`}},
 		{"unordered writers", []System{probe("a", blocks), probe("b", blocks)}, []string{`"a"`, `"b"`, `"blocks"`}},
 		{"reader after an unordered writer", []System{probe("a", blocks), probe("b", SystemSpec{Reads: []Facet{FacetBlocks}})}, []string{`"a"`, `"b"`, `"blocks"`}},
 		{"phase at the cadence", []System{&kernelProbe{name: "p", cadence: 3, spec: SystemSpec{Version: 1, Phase: 3}}}, []string{`"p"`, "phase 3"}},
@@ -199,6 +200,7 @@ func TestNewKernelRefuses(t *testing.T) {
 		name    string
 		systems []System
 	}{
+		{"ordered field reader", []System{probe("soil", SystemSpec{Writes: []Facet{FacetFields}}), probe("roots", SystemSpec{After: []string{"soil"}, Reads: []Facet{FacetFields}})}},
 		{"writers ordered by After", []System{probe("a", blocks), probe("b", SystemSpec{After: []string{"a"}, Writes: []Facet{FacetBlocks}})}},
 		{"reader reaching the writer transitively", []System{probe("a", blocks), probe("b", SystemSpec{After: []string{"a"}}), probe("c", SystemSpec{After: []string{"b"}, Reads: []Facet{FacetBlocks}})}},
 		{"read-only probe before actions", []System{probe("probe", reader), ActionSystem{}}},

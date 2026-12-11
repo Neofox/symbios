@@ -1,0 +1,240 @@
+package world
+
+import (
+	"cmp"
+	"fmt"
+	"math"
+	"slices"
+
+	"symbios/generated/go/contracts"
+	"symbios/internal/blocks"
+)
+
+// A 2 m patch covers at most sixteen 0.5 m columns (ADR 0012).
+const (
+	patchSide           = 4
+	columnMLPerMM int64 = 250
+)
+
+// FieldSample gives the zone's totals, the patch's groundwater and the
+// measurements local to a single supporting cell.
+type FieldSample struct {
+	HasSoil                        bool
+	WaterML, CapacityML, GroundML  int64
+	TempDeciC, Nutrients           int64
+	LightPermille, DepthMM, FilmML int64
+}
+
+type fieldRules struct {
+	originX, originZ int                     // signed block coordinates of the volume's first column
+	profiles         []contracts.SoilProfile // resolved once, indexed by material
+}
+
+func (b *Bundle) compileFields() error {
+	m := b.manifest
+	if m.Soil == nil {
+		return nil
+	}
+	if m.Climate == nil {
+		return fmt.Errorf("world: soil requires climate")
+	}
+	// Check even manifests built directly in Go. Axes <=4096 make the size
+	// product safe. Capacity <=10,000 mm and fill <=1,000 keep the largest
+	// opening product at 16 * 250 * 10,000 * 1,000, well within int64.
+	v := m.Blocks.Volume
+	for _, rule := range []contracts.Contract{v, m.Clock, *m.Climate, *m.Soil} {
+		if _, err := contracts.Encode(rule); err != nil {
+			return fmt.Errorf("world: soil: %w", err)
+		}
+	}
+	if v.Size.X*v.Size.Y*v.Size.Z > 1<<31 {
+		return fmt.Errorf("world: soil volume exceeds signed liquid cell indices")
+	}
+	if len(m.Blocks.Materials) > 256 {
+		return fmt.Errorf("world: at most 256 soil materials")
+	}
+	ids := make(map[contracts.BlockMaterialSlug]int, len(m.Blocks.Materials))
+	for i, mat := range m.Blocks.Materials {
+		ids[mat.Slug] = i
+	}
+	if i, ok := ids["water"]; !ok || m.Blocks.Materials[i].Category != contracts.BlockCategoryFluid {
+		return fmt.Errorf("world: soil requires liquid water")
+	}
+	rules := &fieldRules{
+		originX:  int(math.Floor(v.Origin.X / v.BlockMeters)),
+		originZ:  int(math.Floor(v.Origin.Z / v.BlockMeters)),
+		profiles: make([]contracts.SoilProfile, len(m.Blocks.Materials)),
+	}
+	for _, profile := range m.Soil.Profiles {
+		i, ok := ids[profile.Material]
+		if !ok {
+			return fmt.Errorf("world: unknown soil material %q", profile.Material)
+		}
+		category := m.Blocks.Materials[i].Category
+		if category == contracts.BlockCategoryAir || category == contracts.BlockCategoryFluid {
+			return fmt.Errorf("world: soil requires a solid support, got %q", profile.Material)
+		}
+		if rules.profiles[i].Material != "" {
+			return fmt.Errorf("world: duplicate soil profile %q", profile.Material)
+		}
+		rules.profiles[i] = profile
+	}
+	b.fields = rules
+	return nil
+}
+
+// Patch identity is independent of the volume's width and local zero.
+// Arithmetic right shift floors signed coordinates, including at -1.
+type patchKey struct {
+	ChunkX int `json:"cx"`
+	ChunkZ int `json:"cz"`
+	Offset int `json:"offset"` // z then x within the chunk
+}
+
+func (r *fieldRules) patchKey(x, z int) patchKey {
+	x, z = x+r.originX, z+r.originZ
+	return patchKey{x >> 4, z >> 4, (z&15)/patchSide*(blocks.ChunkSize/patchSide) + (x&15)/patchSide}
+}
+
+func comparePatch(a, b patchKey) int {
+	return cmp.Or(cmp.Compare(a.ChunkZ, b.ChunkZ), cmp.Compare(a.ChunkX, b.ChunkX), cmp.Compare(a.Offset, b.Offset))
+}
+
+func compareBed(a, b Cell) int {
+	return cmp.Or(cmp.Compare(a.Z, b.Z), cmp.Compare(a.X, b.X), cmp.Compare(a.Y, b.Y))
+}
+
+func (s *State) fieldSupport(c Cell) bool {
+	v := s.volume
+	return v.Inside(c.X, c.Y, c.Z) && s.solid(v.At(c.X, c.Y, c.Z)) &&
+		(!v.Inside(c.X, c.Y+1, c.Z) || !s.solid(v.At(c.X, c.Y+1, c.Z)))
+}
+
+// fieldGeometry reconstructs membership from the current solids alone. The
+// opening balances are applied separately and never during restore or edits.
+func (s *State) fieldGeometry() []*fieldPatch {
+	rules := s.bundle.fields
+	w, _, d := s.volume.Size()
+	var patches []*fieldPatch
+	for z := -(rules.originZ & (patchSide - 1)); z < d; z += patchSide {
+		for x := -(rules.originX & (patchSide - 1)); x < w; x += patchSide {
+			if p := s.patchGeometry(x, z); p != nil {
+				patches = append(patches, p)
+			}
+		}
+	}
+	slices.SortFunc(patches, func(a, b *fieldPatch) int { return comparePatch(a.Key, b.Key) })
+	return patches
+}
+
+// Each horizontal flood is confined to one patch, level, material and
+// weather region. Encounter seeds in (z,x,y) order so the first bed in a
+// component is its stable key. A deck never counts its column twice.
+func (s *State) patchGeometry(x0, z0 int) *fieldPatch {
+	rules := s.bundle.fields
+	w, h, d := s.volume.Size()
+	p := &fieldPatch{Key: rules.patchKey(x0, z0)}
+	seen := make(map[Cell]bool)
+	var columns int64
+	for z := max(z0, 0); z < min(z0+patchSide, d); z++ {
+		for x := max(x0, 0); x < min(x0+patchSide, w); x++ {
+			covered := false
+			for y := 0; y < h; y++ {
+				c := Cell{x, y, z}
+				if !s.fieldSupport(c) {
+					continue
+				}
+				covered = true
+				mat := s.volume.At(x, y, z)
+				profile := rules.profiles[mat]
+				if profile.CapacityMm == 0 || seen[c] {
+					continue
+				}
+				p.Zones = append(p.Zones, s.connectedZone(c, p.Key, mat, seen))
+			}
+			if covered {
+				columns++
+			}
+		}
+	}
+	if columns == 0 {
+		return nil
+	}
+	p.groundCapacityML = columns * columnMLPerMM * s.bundle.manifest.Soil.GroundwaterCapacityMm
+	return p
+}
+
+func (s *State) connectedZone(seed Cell, key patchKey, mat uint16, seen map[Cell]bool) fieldZone {
+	region := s.weatherRegionAt(seed.X, seed.Z)
+	beds := []Cell{seed}
+	seen[seed] = true
+	for i := 0; i < len(beds); i++ {
+		for _, off := range cardinal {
+			n := Cell{beds[i].X + off.X, seed.Y, beds[i].Z + off.Z}
+			if seen[n] || s.bundle.fields.patchKey(n.X, n.Z) != key || !s.fieldSupport(n) ||
+				s.volume.At(n.X, n.Y, n.Z) != mat || s.weatherRegionAt(n.X, n.Z) != region {
+				continue
+			}
+			seen[n] = true
+			beds = append(beds, n)
+		}
+	}
+	slices.SortFunc(beds, compareBed)
+	profile := s.bundle.fields.profiles[mat]
+	return fieldZone{Bed: seed, beds: beds, material: mat, region: slices.Index(weatherRegions[:], region),
+		capacityML: int64(len(beds)) * columnMLPerMM * profile.CapacityMm}
+}
+
+func (s *State) initFields() {
+	soil := s.bundle.manifest.Soil
+	if soil == nil {
+		return
+	}
+	f := &fieldState{}
+	f.Patches = s.fieldGeometry()
+	for _, p := range f.Patches {
+		p.GroundML = p.groundCapacityML * soil.GroundwaterInitialFillPermille / 1000
+		for i := range p.Zones {
+			z := &p.Zones[i]
+			profile := s.bundle.fields.profiles[z.material]
+			z.WaterML = z.capacityML * profile.InitialFillPermille / 1000
+			z.TempDeciC = int64(s.weather.Regions[z.region].TemperatureDeciC)
+			z.Nutrients = int64(len(z.beds)) * profile.Nutrients
+		}
+		if len(p.Zones) > 0 || p.GroundML > 0 {
+			f.Active = append(f.Active, p.Key)
+		}
+	}
+	s.fields = f
+}
+
+func (p *fieldPatch) zoneAt(bed Cell) *fieldZone {
+	for i := range p.Zones {
+		if slices.Contains(p.Zones[i].beds, bed) {
+			return &p.Zones[i]
+		}
+	}
+	return nil
+}
+
+// FieldAt samples a supporting solid, including a non-soil surface.
+// A disabled field system, air, liquid or buried block has no sample.
+func (s *State) FieldAt(bed Cell) (FieldSample, bool) {
+	if s.fields == nil || !s.fieldSupport(bed) {
+		return FieldSample{}, false
+	}
+	i, ok := s.fields.patchIndex(s.bundle.fields.patchKey(bed.X, bed.Z))
+	if !ok {
+		return FieldSample{}, false
+	}
+	p := s.fields.Patches[i]
+	out := FieldSample{GroundML: p.GroundML}
+	if z := p.zoneAt(bed); z != nil {
+		out.HasSoil = true
+		out.WaterML, out.CapacityML, out.Nutrients, out.TempDeciC = z.WaterML, z.capacityML, z.Nutrients, z.TempDeciC
+	}
+	if j, ok := slices.BinarySearchFunc(p.Beds, bed, func(b bedBalance, c Cell) int { return compareBed(b.Bed, c) }); ok {
+		out.FilmML = p.Beds[j].FilmML
+	}
+	return out, true
+}

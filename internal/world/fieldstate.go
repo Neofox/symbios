@@ -1,0 +1,180 @@
+package world
+
+import (
+	"bytes"
+	"encoding/json/jsontext"
+	"encoding/json/v2"
+	"fmt"
+	"slices"
+)
+
+type fieldGeneration struct{ marker byte }
+
+type fieldState struct {
+	fieldRecord
+	owner *fieldGeneration
+}
+
+type fieldRecord struct {
+	Patches []*fieldPatch `json:"patches"`
+	Active  []patchKey    `json:"active"`
+}
+
+type fieldPatch struct {
+	Key      patchKey     `json:"key"`
+	GroundML int64        `json:"groundMl"`
+	Zones    []fieldZone  `json:"zones"`
+	Beds     []bedBalance `json:"beds"` // sparse surface balances in bed order
+
+	groundCapacityML int64
+	owner            *fieldGeneration
+}
+
+type fieldZone struct {
+	Bed                   Cell  `json:"bed"` // smallest supporting cell
+	WaterML               int64 `json:"waterMl"`
+	TempDeciC             int64 `json:"tempDeciC"`
+	Nutrients             int64 `json:"nutrients"`
+	InfiltrationRemainder int64 `json:"infiltrationRemainder"`
+	DrainageRemainder     int64 `json:"drainageRemainder"`
+
+	// Rebuilt from the current volume, immutable across clones.
+	beds       []Cell
+	material   uint16
+	region     int
+	capacityML int64
+}
+
+type bedBalance struct {
+	Bed    Cell  `json:"bed"`
+	FilmML int64 `json:"filmMl"`
+}
+
+func (f *fieldState) patchIndex(key patchKey) (int, bool) {
+	return slices.BinarySearchFunc(f.Patches, key, func(p *fieldPatch, key patchKey) int { return comparePatch(p.Key, key) })
+}
+
+// Cloning revokes the writer on both branches. The next write copies the
+// page directory once, and each changed patch only on its first write.
+func (f *fieldState) clone() *fieldState {
+	if f == nil {
+		return nil
+	}
+	f.owner = nil
+	out := *f
+	return &out
+}
+
+func (f *fieldState) detach() {
+	if f.owner == nil {
+		f.owner = &fieldGeneration{}
+		f.Patches = slices.Clone(f.Patches)
+		f.Active = slices.Clone(f.Active)
+	}
+}
+
+func (f *fieldState) editPatch(i int) *fieldPatch {
+	f.detach()
+	if p := f.Patches[i]; p.owner != f.owner {
+		out := *p
+		out.owner = f.owner
+		out.Zones = slices.Clone(p.Zones)
+		out.Beds = slices.Clone(p.Beds)
+		f.Patches[i] = &out
+	}
+	return f.Patches[i]
+}
+
+func (f *fieldState) setActive(key patchKey, active bool) {
+	i, found := slices.BinarySearchFunc(f.Active, key, comparePatch)
+	if active == found {
+		return
+	}
+	f.detach()
+	if active {
+		f.Active = slices.Insert(f.Active, i, key)
+	} else {
+		f.Active = slices.Delete(f.Active, i, i+1)
+	}
+}
+
+// savedFields is a read-only view for the hash and checkpoint encoders.
+// Unexported geometry and copy-on-write tokens never enter the record.
+func (s *State) savedFields() *fieldRecord {
+	if s.fields == nil {
+		return nil
+	}
+	return &s.fields.fieldRecord
+}
+
+// Require the complete private record, including zero balances. A missing
+// or null counter must not silently restore as zero. The normal encoder's
+// output compares directly; allow reordered object members on input too.
+func (r *fieldRecord) UnmarshalJSON(data []byte) error {
+	type wire fieldRecord
+	var v wire
+	if err := json.Unmarshal(data, &v, json.RejectUnknownMembers(true)); err != nil {
+		return err
+	}
+	b, err := json.Marshal(v)
+	if err != nil {
+		return err
+	}
+	if !bytes.Equal(data, b) {
+		src, dst := jsontext.Value(data).Clone(), jsontext.Value(b)
+		if src.Format(jsontext.ReorderRawObjects(true)) != nil || dst.Format(jsontext.ReorderRawObjects(true)) != nil || !bytes.Equal(src, dst) {
+			return fmt.Errorf("world: incomplete field checkpoint record")
+		}
+	}
+	*r = fieldRecord(v)
+	return nil
+}
+
+func (s *State) restoreFields(r *fieldRecord) error {
+	if (s.bundle.fields == nil) != (r == nil) {
+		return fmt.Errorf("world: checkpoint fields differ from manifest soil")
+	}
+	if r == nil {
+		return nil
+	}
+	geometry := s.fieldGeometry()
+	if len(r.Patches) != len(geometry) {
+		return fmt.Errorf("world: invalid field patch count")
+	}
+	// The private lab reports whole-world balances in exact integers.
+	// Check remaining headroom before summing untrusted checkpoint values.
+	var filmRoom, stockRoom int64 = 1<<53 - 1, 1<<53 - 1
+	for i, g := range geometry {
+		p := r.Patches[i]
+		if p == nil || p.Key != g.Key || p.GroundML < 0 || p.GroundML > g.groundCapacityML || len(p.Zones) != len(g.Zones) {
+			return fmt.Errorf("world: invalid field patch %d", i)
+		}
+		p.groundCapacityML = g.groundCapacityML
+		for j, zone := range g.Zones {
+			z := &p.Zones[j]
+			if z.Bed != zone.Bed || z.WaterML < 0 || z.WaterML > zone.capacityML ||
+				z.TempDeciC < -1000 || z.TempDeciC > 1500 || z.Nutrients < 0 || z.Nutrients > stockRoom ||
+				z.InfiltrationRemainder < 0 || z.InfiltrationRemainder >= millisPerHour ||
+				z.DrainageRemainder < 0 || z.DrainageRemainder >= millisPerHour {
+				return fmt.Errorf("world: invalid field zone %d in patch %d", j, i)
+			}
+			stockRoom -= z.Nutrients
+			z.beds, z.material, z.region, z.capacityML = zone.beds, zone.material, zone.region, zone.capacityML
+		}
+		for j, b := range p.Beds {
+			if b.FilmML <= 0 || b.FilmML > filmRoom || !s.fieldSupport(b.Bed) ||
+				s.bundle.fields.patchKey(b.Bed.X, b.Bed.Z) != p.Key || (j > 0 && compareBed(p.Beds[j-1].Bed, b.Bed) >= 0) {
+				return fmt.Errorf("world: invalid field bed %d in patch %d", j, i)
+			}
+			filmRoom -= b.FilmML
+		}
+	}
+	f := &fieldState{fieldRecord: *r}
+	for i, key := range f.Active {
+		if _, ok := f.patchIndex(key); !ok || (i > 0 && comparePatch(f.Active[i-1], key) >= 0) {
+			return fmt.Errorf("world: invalid active field patch %d", i)
+		}
+	}
+	s.fields = f
+	return nil
+}

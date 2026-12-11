@@ -67,6 +67,7 @@ const (
 	FacetScenery      Facet = "scenery"
 	FacetRand         Facet = "rand"
 	FacetWeather      Facet = "weather"
+	FacetFields       Facet = "fields"
 )
 
 // SystemSpec is what a Scheduled system declares to the Kernel.
@@ -123,6 +124,7 @@ type checkpoint struct {
 	Commands   []CommandRecordState `json:"commands"`
 	Liquids    []savedLiquid        `json:"liquids"`
 	Weather    *weatherState        `json:"weather,omitzero"`
+	Fields     *fieldRecord         `json:"fields,omitzero"`
 	Inputs     []LiquidInput        `json:"inputs"`
 	NextBody   uint64               `json:"nextBody"`
 	// Format 8 (W1, D5).
@@ -131,7 +133,8 @@ type checkpoint struct {
 	Protocol    contracts.ProtocolVersion `json:"protocol"`
 }
 
-// Format 9 adds all regional weather measurements, prior rates, rolling
+// Format 10 adds the sparse field balances and active keys when soil is
+// configured. Format 9 added all regional weather measurements, prior rates, rolling
 // means, rain remainders and independent PCG streams for climate-enabled bundles.
 // Format 8 (W1, D5) added the kernel's schedule ({name, version, cadence,
 // phase} per system, in kernel order; empty for a state no kernel bound),
@@ -142,9 +145,9 @@ type checkpoint struct {
 // material ID, its dirty cells, waiting cells, scans, each body's lips (M8),
 // its open split searches (W6) and its ledger; beside them the liquid inputs
 // (R1) and the next wb_f number, past every wb_f body held; one action cursor
-// per pending command and the optional scenery overlay. Format 8 and older are
+// per pending command and the optional scenery overlay. Format 9 and older are
 // refused: no migration. The stores record it as their format_version.
-const CheckpointVersion = 9
+const CheckpointVersion = 10
 
 type checkpointBlocks struct {
 	Revision *contracts.EventCursor `json:"revision"`
@@ -164,7 +167,7 @@ func (s *State) MarshalCheckpoint() ([]byte, error) {
 		Blocks:  checkpointBlocks{Revision: &s.blocksRevision, Chunks: s.volume.Diff(s.bundle.start), Water: s.volume.Water()},
 		WorldID: s.WorldID, Seed: s.Seed, Tick: s.Tick, Clock: s.Clock,
 		RNG: rng, NextEntity: s.nextEntity, Entities: s.Entities(), Commands: s.Commands.Records(),
-		Weather: s.weather, Liquids: s.savedLiquids(), Inputs: s.liquids.inputs, NextBody: s.liquids.nextBody,
+		Weather: s.weather, Fields: s.savedFields(), Liquids: s.savedLiquids(), Inputs: s.liquids.inputs, NextBody: s.liquids.nextBody,
 		Schedule: s.schedule, EventCursor: s.durableCursor, Protocol: contracts.CurrentProtocolVersion,
 	}
 	return json.Marshal(c, json.Deterministic(true))
@@ -184,7 +187,7 @@ var blockRecordDecoders = json.WithUnmarshalers(json.JoinUnmarshalers(
 	json.UnmarshalFunc(decodeCheckpointContract[contracts.WaterBody]),
 ))
 
-// RestoreCheckpoint restores format 9 against the exact installed bundle and
+// RestoreCheckpoint restores format 10 against the exact installed bundle and
 // protocol. The restored state keeps the saved schedule for NewKernel to
 // compare, and the durable cursor.
 func RestoreCheckpoint(b []byte, bundle *Bundle) (*State, error) {
@@ -269,6 +272,9 @@ func RestoreCheckpoint(b []byte, bundle *Bundle) (*State, error) {
 	// The lips are the checkpoint's, not derived: the classifier depends on
 	// where creatures stand (M8).
 	if err := s.restoreLiquids(c.Liquids, c.Inputs, c.NextBody); err != nil {
+		return nil, err
+	}
+	if err := s.restoreFields(c.Fields); err != nil {
 		return nil, err
 	}
 	s.Commands.restore(c.Commands)

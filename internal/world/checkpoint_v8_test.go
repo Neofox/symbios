@@ -81,7 +81,7 @@ func TestCheckpointV8CarriesScheduleProtocolAndCursor(t *testing.T) {
 	if err := json.Unmarshal(b, &head); err != nil {
 		t.Fatal(err)
 	}
-	if head.Version != CheckpointVersion || CheckpointVersion != 9 || head.Protocol != string(contracts.CurrentProtocolVersion) || head.EventCursor != 42 {
+	if head.Version != CheckpointVersion || CheckpointVersion != 10 || head.Protocol != string(contracts.CurrentProtocolVersion) || head.EventCursor != 42 {
 		t.Fatalf("version %d (const %d), protocol %q, eventCursor %d", head.Version, CheckpointVersion, head.Protocol, head.EventCursor)
 	}
 	wantJSON := []map[string]any{
@@ -113,19 +113,21 @@ func TestCheckpointV8CarriesScheduleProtocolAndCursor(t *testing.T) {
 	}
 }
 
-func TestRestoreRejectsVersion8Checkpoint(t *testing.T) {
+func TestRestoreRejectsVersion8And9Checkpoints(t *testing.T) {
 	s := boundIsland(t)
 	b, err := s.MarshalCheckpoint()
 	if err != nil {
 		t.Fatal(err)
 	}
-	_, err = RestoreCheckpoint(patchCheckpoint(t, b, "version", 8), s.bundle)
-	if err == nil {
-		t.Fatal("a version 8 checkpoint restored")
-	}
-	for _, w := range []string{"version 8", "version 9"} {
-		if !strings.Contains(err.Error(), w) {
-			t.Errorf("error %q does not name %s", err, w)
+	for _, old := range []int{8, 9} {
+		_, err = RestoreCheckpoint(patchCheckpoint(t, b, "version", old), s.bundle)
+		if err == nil {
+			t.Fatalf("a version %d checkpoint restored", old)
+		}
+		for _, w := range []string{"version " + strconv.Itoa(old), "version 10"} {
+			if !strings.Contains(err.Error(), w) {
+				t.Errorf("error %q does not name %s", err, w)
+			}
 		}
 	}
 }

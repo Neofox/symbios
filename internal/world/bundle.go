@@ -33,6 +33,7 @@ type Bundle struct {
 	liquidStart    *liquidIndex
 	liquidFrontier []int32
 
+	fields *fieldRules
 	assets map[contracts.Slug]assetFootprint
 }
 
@@ -87,6 +88,9 @@ func NewBundle(m contracts.WorldManifest, catalog contracts.AssetManifest, start
 		if crafts && recipe.DurationMillis > craft.MaxDurationMillis {
 			return nil, fmt.Errorf("world: %s takes %d ms, longer than craft's %d", recipe.RecipeID, recipe.DurationMillis, craft.MaxDurationMillis)
 		}
+	}
+	if err := b.compileFields(); err != nil {
+		return nil, err
 	}
 	b.start, err = blocks.NewVolume(start, b.manifest.Blocks)
 	if err != nil {

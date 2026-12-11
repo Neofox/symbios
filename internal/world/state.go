@@ -32,6 +32,7 @@ type State struct {
 	volume         *blocks.Volume
 	liquids        *liquidState  // the liquid index, derived from the volume and shared copy-on-write, and the liquids' saved state
 	weather        *weatherState // immutable between samples, shared by staged clones
+	fields         *fieldState   // sparse soil and bed balances, shared copy-on-write
 	waterWrites    int           // body list writes, which tests count: a steady state makes none
 	blocksRevision contracts.EventCursor
 	entities       map[contracts.EntityID]*contracts.Entity
@@ -81,6 +82,7 @@ func NewState(bundle *Bundle, initial []contracts.Entity) (*State, error) {
 		Commands: NewCommandBook(DefaultCommandRetentionTicks),
 	}
 	s.initWeather()
+	s.initFields()
 	for _, e := range initial {
 		if err := s.Insert(e); err != nil {
 			return nil, err
@@ -175,6 +177,7 @@ type hashDoc struct {
 	Commands   []CommandRecordState `json:"commands"`
 	Liquids    []savedLiquid        `json:"liquids"`
 	Weather    *weatherState        `json:"weather,omitzero"`
+	Fields     *fieldRecord         `json:"fields,omitzero"`
 	Inputs     []LiquidInput        `json:"inputs"`
 	NextBody   uint64               `json:"nextBody"`
 }
@@ -187,7 +190,7 @@ func (s *State) Hash() (string, error) {
 		return "", err
 	}
 	doc := hashDoc{Actions: s.actions, Scenery: s.scenery, WorldID: s.WorldID, Tick: s.Tick, RNG: rng, NextEntity: s.nextEntity, Entities: s.Entities(), Commands: s.Commands.Records(),
-		Weather: s.weather, Liquids: s.savedLiquids(), Inputs: s.liquids.inputs, NextBody: s.liquids.nextBody}
+		Weather: s.weather, Fields: s.savedFields(), Liquids: s.savedLiquids(), Inputs: s.liquids.inputs, NextBody: s.liquids.nextBody}
 	doc.Bundle = s.bundle.ID()
 	doc.Blocks = blockHash{Fingerprint: s.BlocksFingerprint(), Revision: s.BlocksRevision()}
 	for i := 0; i < s.volume.ChunkCount(); i++ {

@@ -253,7 +253,7 @@ func TestRuntimeRestartsFromAFileStore(t *testing.T) {
 	}
 }
 
-func TestWeatherStartupRefusesW1SaveBeforeWriting(t *testing.T) {
+func TestStartupRefusesW1AndW2SavesBeforeWriting(t *testing.T) {
 	data, err := runtime.LoadWorld("../../worlds/island", "../../assets/runtime")
 	if err != nil {
 		t.Fatal(err)
@@ -272,7 +272,7 @@ func TestWeatherStartupRefusesW1SaveBeforeWriting(t *testing.T) {
 		t.Fatal(err)
 	}
 	cp, ok, err := log.LatestCheckpoint(t.Context(), worldID)
-	if !ok || err != nil {
+	if !ok || err != nil || cp.Format != 10 {
 		t.Fatal(cp, ok, err)
 	}
 	for range 3000 {
@@ -288,8 +288,12 @@ func TestWeatherStartupRefusesW1SaveBeforeWriting(t *testing.T) {
 		name   string
 		format int
 		state  []byte
+		want   string
 	}{
-		{"W1 state", 9, []byte(`{"version":8}`)}, {"W1 row", 8, cp.State},
+		{"W1 state", cp.Format, []byte(`{"version":8}`), "version 8"},
+		{"W1 row", 8, cp.State, "row format 8"},
+		{"W2 state", cp.Format, []byte(`{"version":9}`), "version 9"},
+		{"W2 row", 9, cp.State, "row format 9"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			store := runtime.NewMemoryEventLog()
@@ -299,8 +303,8 @@ func TestWeatherStartupRefusesW1SaveBeforeWriting(t *testing.T) {
 				t.Fatal(err)
 			}
 			_, err := startWorld(t.Context(), cfg, logger, data, store)
-			if err == nil || !strings.Contains(err.Error(), "8") || !strings.Contains(err.Error(), "9") {
-				t.Fatalf("W1 restore: %v", err)
+			if err == nil || !strings.Contains(err.Error(), tc.want) || !strings.Contains(err.Error(), "10") {
+				t.Fatalf("restore: %v, want %s and current format 10", err, tc.want)
 			}
 			kept, ok, err := store.LatestCheckpoint(t.Context(), worldID)
 			if !ok || err != nil || !slices.Equal(kept.State, old.State) || kept.Format != old.Format || store.Cursor(worldID) != cp.EventCursor {
