@@ -241,14 +241,13 @@ func commandRows(s *world.State, touched []contracts.CommandID, admitted contrac
 	if len(touched) == 0 {
 		return nil
 	}
-	records := s.Commands.Records()
 	rows := make([]CommandRow, 0, len(touched))
 	for _, id := range touched {
-		i := slices.IndexFunc(records, func(rec world.CommandRecordState) bool { return rec.Command.CommandID == id })
-		if i < 0 {
+		rec, ok := s.Commands.Record(id)
+		if !ok {
 			continue // a status event for an unknown command links nothing (RecordEvent)
 		}
-		row := CommandRow{Command: records[i].Command, Outcome: records[i].Outcome}
+		row := CommandRow{Command: rec.Command, Outcome: rec.Outcome}
 		if id == admitted {
 			row.FirstSeq = events[0].Seq
 		}
@@ -307,6 +306,15 @@ func (r *Runtime) SubmitAction(ctx context.Context, cmd contracts.ActionCommand)
 	defer r.mu.Unlock()
 	if err := r.stopped(); err != nil {
 		return contracts.ActionOutcome{}, err
+	}
+	if err := ctx.Err(); err != nil {
+		return contracts.ActionOutcome{}, fmt.Errorf("runtime: tick %d: %w", r.state.Tick, err)
+	}
+	// The book's dedupe runs first on both the running and the paused path,
+	// and a duplicate changes nothing, so it needs no staged clone.
+	if replayed, ok := r.state.Commands.Outcome(cmd.CommandID); ok {
+		replayed.Replayed = true
+		return replayed, nil
 	}
 	var admitted contracts.ActionOutcome
 	events, err := r.change(ctx, false, func(s *world.State) ([]world.EventDraft, contracts.CommandID, error) {

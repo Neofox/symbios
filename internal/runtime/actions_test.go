@@ -4,8 +4,10 @@ import (
 	"context"
 	"errors"
 	"slices"
+	"strings"
 	"sync"
 	"testing"
+	"time"
 
 	"symbios/generated/go/contracts"
 	"symbios/internal/runtime"
@@ -178,7 +180,7 @@ func TestDurableCommitFailureStopsTheRuntime(t *testing.T) {
 	r := movingRuntime(t, log)
 	cmd := moveCommand("cmd_move0001")
 	log.fail = true
-	if _, err := r.SubmitAction(t.Context(), cmd); err == nil || errors.Is(err, runtime.ErrRuntimeFailed) {
+	if _, err := r.SubmitAction(t.Context(), cmd); err == nil || errors.Is(err, runtime.ErrRuntimeFailed) || !strings.Contains(err.Error(), "runtime: tick 0: commit: event commit failed") {
 		t.Fatalf("failed commit: %v", err)
 	}
 	log.fail = false
@@ -223,6 +225,28 @@ func TestDurableCommitFailureStopsTheRuntime(t *testing.T) {
 	}
 	if c := log.Cursor(r.WorldID()); c != landed {
 		t.Fatalf("the stopped runtime committed again: cursor %d, was %d", c, landed)
+	}
+}
+
+// D3 on the tick path: Run returns the failed step commit, naming its tick,
+// and the stopped runtime refuses the next tick.
+func TestRunReturnsATickCommitFailure(t *testing.T) {
+	log := &failingLog{MemoryEventLog: runtime.NewMemoryEventLog()}
+	r := movingRuntime(t, log)
+	submit(t, r, moveCommand("cmd_move0001"))
+	log.fail = true
+	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
+	defer cancel()
+	err := r.Run(ctx)
+	if err == nil || errors.Is(err, runtime.ErrRuntimeFailed) || !strings.Contains(err.Error(), "runtime: tick 1: commit: event commit failed") {
+		t.Fatalf("Run after a failed tick commit: %v", err)
+	}
+	log.fail = false
+	if err := r.Tick(t.Context()); !errors.Is(err, runtime.ErrRuntimeFailed) {
+		t.Fatalf("tick after Run failed: %v", err)
+	}
+	if s := r.Snapshot(); s.Tick != 0 || s.EventCursor != 2 {
+		t.Fatalf("the failed tick published tick %d, cursor %d", s.Tick, s.EventCursor)
 	}
 }
 

@@ -98,7 +98,8 @@ func copyCommand(c contracts.ActionCommand) contracts.ActionCommand {
 // Clone isolates mutable tick state before a fallible event-log commit. The
 // index, static occupancy and the scenery overlay are shared: writers replace
 // them (copy-on-write) and never write into them. The liquid state shares its
-// index the same way and copies its saved fields.
+// index the same way and copies its saved fields. The command book is
+// copy-on-write too (CommandBook), so a clone does not copy its kept commands.
 func (s *State) Clone() *State {
 	out := *s
 	out.volume = s.volume.Clone()
@@ -110,8 +111,7 @@ func (s *State) Clone() *State {
 		e := copyEntity(*s.entities[id])
 		out.entities[id] = &e
 	}
-	out.Commands = NewCommandBook(s.Commands.retain)
-	out.Commands.restore(s.Commands.Records())
+	out.Commands = s.Commands.clone()
 	out.schedule = slices.Clone(s.schedule)
 	out.actions = slices.Clone(s.actions)
 	for i, a := range s.actions {
