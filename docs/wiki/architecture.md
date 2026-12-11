@@ -18,6 +18,6 @@ The standalone TypeScript worker receives a bounded observation. Its rule-based 
 
 ## What survives a restart
 
-On the block-world baseline, world events live in process memory. PostgreSQL can already store the usage ledger. Durable world checkpoints and event replay are the active W1 work described in the [roadmap](/roadmap).
+Every tick that changes the world commits its events, command rows and, every 10 ticks, a checkpoint in one durable write. The runtime uses PostgreSQL when a database URL is set and a file store under `SYMBIOS_STORE_DIR` otherwise. A write that fails or stalls past 5 s stops the runtime rather than continuing on unsaved state. On restart it restores the latest checkpoint, replays the logged tail and checks every regenerated event against the log, then starts a new epoch that viewers follow. A world refuses to restart on another bundle, schedule or protocol, or on a replay that diverges.
 
-<!-- sources:cmd/runtime/main.go internal/world/step.go apps/mind/src/main.ts -->
+<!-- sources:cmd/runtime/main.go internal/runtime/restore.go internal/world/kernel.go internal/world/step.go apps/mind/src/main.ts -->

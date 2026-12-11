@@ -7,7 +7,7 @@ const assetFile = 'assets/runtime/manifest.json'
 const replayFile = 'contracts/v1/fixtures/streams/breach-the-lake.jsonl'
 const sources = [
   worldFile, assetFile, replayFile, 'internal/world/observe.go', 'internal/world/actions.go',
-  'cmd/runtime/main.go', 'apps/mind/src/main.ts', 'internal/world/step.go', 'docs/architecture.md',
+  'cmd/runtime/main.go', 'internal/runtime/restore.go', 'internal/world/kernel.go', 'apps/mind/src/main.ts', 'internal/world/step.go', 'docs/architecture.md',
   'docs/superpowers/plans/2026-12-10-world-first.md', 'docs/superpowers/plans/2026-12-11-world-1-durable-kernel.md',
   'docs/brainstorming/Symbios Cognitive Architecture and Emergent Intelligence.md'
 ]
