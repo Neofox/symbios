@@ -33,6 +33,12 @@ Review five boundaries: midnight and the year seam (Task 2), stage/restore isola
 
 ## Implementation tasks
 
+### Implementation handoff, December 11
+
+W2 started from `main` at `4b85b36`. The island uses the proposed four regions, 12-hour day, 60-day year, 25° axial tilt and 40° north latitude. W2 covers liquid rain. Experiments use a fresh store. The two-year gate covers 51,840,000 fixed 100 ms ticks.
+
+Foundation owns the additive 4.1.0 wire contract. The world engine owns the calendar, regional weather streams and rain remainders. It projects the environment at a position and saves its state in the world checkpoint. The runtime uses the spawn region for world snapshots and the creature’s own region for its observations and commits the checkpoint through the existing W1 store interface. World Lab samples the same schedule and projections from its isolated island.
+
 Each task starts with its named tests, runs them to establish the missing behavior, and ends with a focused commit once they pass. Keep the calendar fixtures small in unit tests. Use the island calendar for the multi-year gate.
 
 ### 1. Define calendar, climate and projection contracts
