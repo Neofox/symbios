@@ -310,11 +310,15 @@ func (s *State) moveFilm(from, to Cell, ml int64, onward bool) {
 	if p.Beds[j].FilmML == 0 && p.Beds[j].FilmRemainderUL == 0 {
 		p.Beds = slices.Delete(p.Beds, j, j+1)
 	}
+	f.RunoffML += ml
+	if s.at(to) == s.bundle.fields.water {
+		s.receiveUnsupportedRunoff(to, ml)
+		return
+	}
 	i, _ = f.patchIndex(s.bundle.fields.patchKey(to.X, to.Z))
 	p = f.editPatch(i)
 	p.Beds = creditFilm(p.Beds, bedBalance{Bed: to, FilmML: ml})
 	f.setActive(p.Key, true)
-	f.RunoffML += ml
 	if onward {
 		if s.at(Cell{to.X, to.Y + 1, to.Z}) == s.bundle.fields.water {
 			s.queuePool(to, s.filmML(to))
@@ -369,8 +373,25 @@ func (s *State) surfaceLanding(x, level, z int) (Cell, bool) {
 	}
 	for y := level + 1; y >= 0; y-- {
 		m := s.volume.At(x, y, z)
-		if m == air || m == s.bundle.fields.water {
+		if m == air {
 			continue
+		}
+		if m == s.bundle.fields.water {
+			// The receiving body can reach the floor or hang above another
+			// surface. Only use a bed directly supporting this same run.
+			contact := Cell{x, y, z}
+			owner := s.liquids.index.slotAt(contact)
+			for y > 0 {
+				below := Cell{x, y - 1, z}
+				if s.solid(s.at(below)) {
+					return below, true
+				}
+				if s.liquids.index.slotAt(below) != owner {
+					break
+				}
+				y--
+			}
+			return contact, true
 		}
 		return Cell{x, y, z}, y <= level && s.solid(m)
 	}
@@ -380,7 +401,7 @@ func (s *State) surfaceLanding(x, level, z int) (Cell, bool) {
 func (w *surfaceWalk) base(b Cell) int64 { return int64(w.Level-b.Y) * surfaceLayerML }
 
 func (s *State) surfaceSink(w *surfaceWalk, b Cell) bool {
-	return s.at(Cell{b.X, b.Y + 1, b.Z}) == s.bundle.fields.water || b.Y < w.Level && s.filmML(b) < w.base(b)
+	return s.at(b) == s.bundle.fields.water || s.at(Cell{b.X, b.Y + 1, b.Z}) == s.bundle.fields.water || b.Y < w.Level && s.filmML(b) < w.base(b)
 }
 
 func (w *surfaceWalk) outlet(b Cell) {

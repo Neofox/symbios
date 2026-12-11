@@ -46,14 +46,8 @@ func (t *liquidTick) settleFields(spec liquidSpec, run *liquidRun) {
 				s.tickFieldWork().BodyCapacityDenials++
 			}
 			continue
-		case fixedLevel(x.kindOf(b)):
-			// Runoff reaching a fixed boundary leaves in mL. It
-			// never becomes a whole-litre finite-body credit.
-			if x.kindOf(b) == contracts.WaterBodyKindSea {
-				f.SurfaceToSeaML += ml
-			} else {
-				f.SurfaceToSpringML += ml
-			}
+		case f.absorbFixedRunoff(x.kindOf(b), ml):
+			// The boundary accepted all the offered mL.
 		default:
 			ml = 1000 * x.fieldCredit(b, t.liters[b-1], ml/1000)
 			if ml == 0 {
@@ -77,6 +71,36 @@ func (t *liquidTick) settleFields(spec liquidSpec, run *liquidRun) {
 	slices.SortFunc(t.pools, func(a, b poolOffer) int {
 		return cmp.Or(cmp.Compare(a.Since, b.Since), compareBed(a.Bed, b.Bed))
 	})
+}
+
+// A liquid without a supporting bed receives the runoff at contact. Queue
+// whole litres for the same writer that settles direct rain on a body and
+// leave fractional change in this column. Fixed levels absorb exact mL.
+func (s *State) receiveUnsupportedRunoff(contact Cell, ml int64) {
+	x := s.liquids.index
+	b := x.slotAt(contact)
+	if s.fields.absorbFixedRunoff(x.kindOf(b), ml) {
+		return
+	}
+	liters := ml / 1000
+	if change := ml % 1000; change > 0 {
+		liters += s.returnChange(contact, change)
+	}
+	if liters > 0 {
+		s.fields.creditPool(x.idOf(b), liters*1000)
+	}
+}
+
+func (f *fieldState) absorbFixedRunoff(kind contracts.WaterBodyKind, ml int64) bool {
+	switch kind {
+	case contracts.WaterBodyKindSea:
+		f.SurfaceToSeaML += ml
+	case contracts.WaterBodyKindSpring:
+		f.SurfaceToSpringML += ml
+	default:
+		return false
+	}
+	return true
 }
 
 // Replaying the queue validates each source and reserves each zone's
@@ -279,18 +303,12 @@ func (p *liquidPass) takeFloodedFilm(c Cell, b bodySlot) {
 		return
 	}
 	x := s.liquids.index
-	kind := x.kindOf(b)
-	switch kind {
-	case contracts.WaterBodyKindSea:
-		s.fields.SurfaceToSeaML += ml
-	case contracts.WaterBodyKindSpring:
-		s.fields.SurfaceToSpringML += ml
-	default:
+	if !s.fields.absorbFixedRunoff(x.kindOf(b), ml) {
 		liters := x.fieldCredit(b, x.litersOf(b), ml/1000)
 		if liters == 0 {
 			return
 		}
-		x.setBody(b, kind, x.levelOf(b), x.litersOf(b)+liters)
+		x.setBody(b, x.kindOf(b), x.levelOf(b), x.litersOf(b)+liters)
 		p.run.ledger.FieldIn += liters
 		ml = liters * 1000
 	}

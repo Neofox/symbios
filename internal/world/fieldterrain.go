@@ -8,7 +8,7 @@ import (
 
 // One supporting solid, including each lower level under an overhang.
 // drop holds the landing Y plus one across each cardinal face. A zero
-// means there is no downhill edge. The largest valid Y is 4095.
+// means no downhill edge; -1 is an open drop to the physical floor.
 type fieldSurface struct {
 	bed    Cell
 	region int
@@ -47,8 +47,10 @@ func (s *State) indexSurface(bed Cell) fieldSurface {
 		if !s.volume.Inside(x, bed.Y+1, z) || s.solid(s.volume.At(x, bed.Y+1, z)) {
 			continue
 		}
+		f.drop[i] = -1
 		for y := bed.Y; y >= 0; y-- {
 			if s.solid(s.volume.At(x, y, z)) {
+				f.drop[i] = 0
 				if y < bed.Y {
 					f.drop[i] = int16(y + 1)
 				}
@@ -104,8 +106,14 @@ func (s *State) downhill(bed Cell) []Cell {
 	}
 	var out []Cell
 	for i, y := range col[j].drop {
+		x, z := bed.X+cardinal[i].X, bed.Z+cardinal[i].Z
 		if y > 0 {
-			out = append(out, Cell{bed.X + cardinal[i].X, int(y) - 1, bed.Z + cardinal[i].Z})
+			out = append(out, Cell{x, int(y) - 1, z})
+		} else if y < 0 {
+			// Liquid can appear or recede independently of the solid index.
+			if top, _ := s.liquids.index.top(x, z); top >= 0 {
+				out = append(out, Cell{x, top, z})
+			}
 		}
 	}
 	slices.SortFunc(out, compareBed)

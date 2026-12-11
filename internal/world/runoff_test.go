@@ -605,3 +605,66 @@ func TestW3OpenContourPassability(t *testing.T) {
 		t.Fatal("open contour restore diverged")
 	}
 }
+
+func TestW3RunoffIntoExistingLiquid(t *testing.T) {
+	for _, kind := range []contracts.WaterBodyKind{"sea", "spring", "pool"} {
+		for _, substrate := range []string{"rock", "water", "air"} {
+			t.Run(string(kind)+"/"+substrate, func(t *testing.T) {
+				m, cat := fieldTestInputs(t)
+				m.Soil.GroundwaterInitialFillPermille = 0
+				bank := Cell{1, 3, 1}
+				target := Cell{2, 1, 1}
+				counts := []int32{0, 1}
+				if substrate == "water" {
+					counts[0]++
+				}
+				body := pool("wb_receiver", target, nil, counts, 876)
+				if kind != "pool" {
+					body.Kind, body.VolumeLiters, body.LevelMm = kind, nil, 875
+				}
+				if kind == "spring" {
+					body.InflowLitersPerTick = new(int64(1))
+				}
+				s := liquidTestState(t, m, cat, func(x, y, z int) uint16 {
+					if x == target.X && z == target.Z {
+						if y == target.Y || y == 0 && substrate == "water" {
+							return bt.Water
+						}
+						if y == 0 && substrate == "rock" {
+							return bt.Stone
+						}
+						return air
+					}
+					if y <= bank.Y {
+						return bt.Stone
+					}
+					return air
+				}, []contracts.WaterBody{body})
+				for i := range s.weather.Regions {
+					s.weather.Regions[i].HumidityPermille = 1000
+				}
+				const pulse = 1250
+				runoffPulse(t, s, bank, pulse)
+				if n := runoffFinish(t, s, 1); n != 1 {
+					t.Fatalf("adjacent lower liquid required %d visits", n)
+				}
+				r := requireRestores(t, s, "routed but unsettled")
+				for _, next := range []*State{s, r} {
+					for range 2 {
+						fieldWaterStep(t, next, LiquidSystem{})
+					}
+					b := next.WaterBudget()
+					if b.RunoffML != pulse || next.filmML(bank) != 0 || b.ResidualML != 0 || b.TransitML != 0 ||
+						kind == "sea" && b.SurfaceToSeaML != pulse || kind == "spring" && b.SurfaceToSpringML != pulse ||
+						kind == "pool" && (b.FieldInML != 1000 || b.FilmML != 250) {
+						t.Fatalf("bank film %d, budget %+v", next.filmML(bank), b)
+					}
+					requireRestores(t, next, "after writer")
+				}
+				if mustHash(t, r) != mustHash(t, s) {
+					t.Fatal("diverged after restore")
+				}
+			})
+		}
+	}
+}
