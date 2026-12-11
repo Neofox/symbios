@@ -18,7 +18,7 @@ import { fallLook, type FallLook } from "./liquid-looks.ts";
  * source gets one emitter on the face of its `at` cell that looks toward the target: the first of
  * +x, -x, +z, -z whose neighbour column holds the target at or below the lip, or, when none does
  * (the lip's pour lands elsewhere first), the first whose neighbour at the `at` cell's height is
- * not solid, else +x. Every listed fall therefore draws, and only listed falls. Its cubes leave that
+ * not solid, else +x. An outlet may stay listed after a pool stops spilling. Its cubes leave that
  * face at the source's level, move outward and fall under gravity to the target's level, then
  * start again. Every number comes from the source body's liquid (`liquidLook(slug).fall`), rated by
  * the head, the source's level above the bottom of the `at` cell's layer. A cube's place is a pure
@@ -58,7 +58,7 @@ export interface FallEmitter {
 }
 
 export interface FallsStats {
-  /** Emitters drawn, and their cubes. */
+  /** Verified outlets, and visible cubes across active outlets. */
   emitters: number;
   cubes: number;
   /** Emitters the last apply added and removed, by `(at, to)`. */
@@ -77,7 +77,7 @@ export interface FallsRig {
   /** Places every cube at `nowMs` (any clock: positions depend on it alone) and lights them. */
   update(nowMs: number, light: LightingState): void;
   stats(): FallsStats;
-  /** The drawn emitters' keys (`x,y,z,to`), in draw order. */
+  /** Verified outlet keys (`x,y,z,to`), including dormant outlets. */
   keys(): string[];
   dispose(): void;
 }
@@ -182,6 +182,30 @@ export function createFalls(): FallsRig {
   const stats: FallsStats = { emitters: 0, cubes: 0, opened: 0, closed: 0 };
   /** The last time placed: a layout between an update and the render places its cubes there. */
   let last = 0;
+  const draining = new Map<string, number>();
+  let expires = Infinity;
+  let current: Ground | undefined;
+
+  // Falls describe topology, not measured flux. Keep particles on spring-fed paths
+  // even when their volumes are constant. Elsewhere give an observed loss a short
+  // tail across water steps (500 ms apart). Never change the block mirror.
+  function refreshSupply(now: number): void {
+    if (!current) return;
+    expires = Infinity;
+    const supplied = new Set<string>();
+    // Each target is strictly lower, so one pass covers the entire chain.
+    for (const b of [...current.store.water].sort((a, b) => b.levelMm - a.levelMm)) {
+      const until = draining.get(b.id) ?? 0;
+      if (until > now) expires = Math.min(expires, until);
+      else draining.delete(b.id);
+      if (b.kind === "sea" || (b.inflowLitersPerTick ?? 0) > 0 || until > now) supplied.add(b.id);
+      if (supplied.has(b.id)) for (const f of b.falls) supplied.add(f.to);
+    }
+    const active = [...emitters.values()].filter((e) => supplied.has(e.from));
+    if (drawn.length !== active.length || active.some((e, i) => drawn[i]?.emitter !== e)) {
+      layout(active, current.store.volume.blockMeters);
+    }
+  }
 
   /** Every cube's place at `nowMs`, written into the matrices in place. */
   const place = (nowMs: number): void => {
@@ -253,32 +277,37 @@ export function createFalls(): FallsRig {
     mesh.count = total;
     mesh.instanceColor!.needsUpdate = true;
     place(last);
-    stats.emitters = list.length;
     stats.cubes = total;
   };
 
   return {
     group,
-    apply(ground) {
+    apply(ground, pub) {
+      current = ground;
+      if (pub?.kind !== "edit") draining.clear();
+      else {
+        for (const id of pub.changedBodies) {
+          const before = pub.previous?.waterBody(id)?.volumeLiters;
+          const after = ground.store.waterBody(id)?.volumeLiters;
+          if (after === undefined) draining.delete(id);
+          else if (before !== undefined && before > after) draining.set(id, last + 1200);
+        }
+      }
       const next = new Map<string, FallEmitter>();
       let opened = 0;
-      let changed = false;
       for (const e of fallEmitters(ground)) {
         const old = emitters.get(e.key);
         if (old === undefined) opened++;
         const keep = old !== undefined && sameEmitter(old, e);
-        if (!keep) changed = true;
         next.set(e.key, keep ? old : e);
       }
       let closed = 0;
       for (const key of emitters.keys()) if (!next.has(key)) closed++;
-      // The same emitters in the same order keep their layout; anything else is laid out again.
-      const order = [...next.keys()];
-      const same = !changed && closed === 0 && order.every((k, i) => drawn[i]?.emitter.key === k);
       emitters = next;
+      stats.emitters = next.size;
       stats.opened = opened;
       stats.closed = closed;
-      if (!same) layout([...next.values()], ground.store.volume.blockMeters);
+      refreshSupply(last);
     },
     update(nowMs, light) {
       // The water surface's light (water.ts), for an upward face.
@@ -287,10 +316,11 @@ export function createFalls(): FallsRig {
       // Math.sqrt, not Math.hypot: V8 allocates for hypot's arguments.
       const intensity = Math.sqrt(scratch.r * scratch.r + scratch.g * scratch.g) * (light.keyDir[1] * 0.5 + 0.5);
       if (material.color.r !== intensity || material.color.g !== intensity || material.color.b !== intensity) material.color.setScalar(intensity);
+      if (nowMs >= expires) refreshSupply(nowMs);
       place(nowMs);
     },
     stats: () => ({ ...stats }),
-    keys: () => drawn.map((d) => d.emitter.key),
+    keys: () => [...emitters.keys()],
     dispose() {
       group.remove(mesh);
       mesh.dispose();
@@ -298,6 +328,8 @@ export function createFalls(): FallsRig {
       material.dispose();
       drawn = [];
       emitters = new Map();
+      draining.clear();
+      current = undefined;
     },
   };
 }

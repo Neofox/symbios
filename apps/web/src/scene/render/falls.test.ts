@@ -37,7 +37,7 @@ const centres = (rig: FallsRig): [number, number, number][] => {
 
 const keyOf = (at: { x: number; y: number; z: number }, to: string): string => `${at.x},${at.y},${at.z},${to}`;
 
-// Default fixture: origin (-4, -2, -4) m, 0.5 m blocks; layer 5 spans 0.5 to 1 m. The upper pool's
+// Default fixture: origin (-4, -2, -4) m, 0.5 m blocks; layer 5 spans 0.5 to 1 m. The spring’s
 // four cells at (4,5,4..7) stand on stone; its fall at (4,5,4) pours over the air at (5,5,4) into the
 // one-cell pool `low` at (5,3,4), level -0.3 m.
 const pools = (levelMm: number, liquid = "water") =>
@@ -48,9 +48,34 @@ const pools = (levelMm: number, liquid = "water") =>
       set(4, 5, z, liquid);
     }
     set(5, 3, 4, liquid);
-  }, [body("low", { x: 5, y: 3, z: 4 }, -300), body("up", { x: 4, y: 5, z: 4 }, levelMm, "pool", [{ at: { x: 4, y: 5, z: 4 }, to: "low" }])], undefined, undefined, liquid === "water" ? [] : [TEST_SLURRY]);
+  }, [body("low", { x: 5, y: 3, z: 4 }, -300), body("up", { x: 4, y: 5, z: 4 }, levelMm, "spring", [{ at: { x: 4, y: 5, z: 4 }, to: "low" }])], undefined, undefined, liquid === "water" ? [] : [TEST_SLURRY]);
 
 describe("fall emitters (plan 5, V3)", () => {
+  it("a stranded 94 L pool keeps its outlet but stops drawing water after the last discharge", () => {
+    const pocket = (level: number) => fixture((set) => {
+      floor(set);
+      set(4, 4, 4, "stone");
+      set(4, 5, 4, "water");
+      set(5, 3, 4, "water");
+    }, [body("low", { x: 5, y: 3, z: 4 }, -300),
+      body("up", { x: 4, y: 5, z: 4 }, level, "pool", [{ at: { x: 4, y: 5, z: 4 }, to: "low" }])]);
+    const rig = createFalls();
+    const full = pocket(988), rest = pocket(876);
+    expect(rest.store.waterBody("up")!.volumeLiters).toBe(94);
+    rig.apply(full.ground, undefined);
+    rig.update(100, light);
+    const { ground, pub } = editBetween(full, rest);
+    rig.apply(ground, pub);
+    rig.update(300, light);
+    expect(cubes(rig).count).toBeGreaterThan(0);
+    rig.update(3_000, light);
+    expect(cubes(rig).count).toBe(0);
+    expect(rig.keys()).toEqual(["4,5,4,low"]);
+    rig.apply(ground, undefined);
+    expect(cubes(rig).count).toBe(0);
+    rig.dispose();
+  });
+
   it("one emitter per fall lip", () => {
     const { store, ground } = islandBlocks();
     const falls = store.water.flatMap((b) => b.falls.map((f) => keyOf(f.at, f.to)));
