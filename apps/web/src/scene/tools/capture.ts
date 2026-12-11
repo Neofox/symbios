@@ -10,9 +10,8 @@
 //     [--edit]          only time the recorded block edits (build-a-wall) per frame; its report goes to
 //                       apps/web/.captures/edit unless --out is given
 //     [--breach]        only replay breach-the-lake (plan 5's lake breach) at view=breach and rate 10,
-//                       with the shipped falls and with ?falls=dense: frames to draw each flow
-//                       publication (budget EDIT_FRAMES), water and falls swaps, the lake before and
-//                       after, and breach-before.png, breach-after.png and breach-after-dense.png; its
+//                       frames to draw each flow publication (budget EDIT_FRAMES), water and falls
+//                       swaps, the lake before and after, and breach-before.png and breach-after.png; its
 //                       report goes to apps/web/.captures/breach unless --out is given
 //     [--live]          also check the live page (needs `go run ./cmd/runtime` behind the dev proxy),
 //                       and that a stalled socket turns the page stale within 2.5 heartbeats
@@ -576,7 +575,6 @@ try {
   if (breachOnly) {
     const variants: { name: string; query: string; before?: string; after: string }[] = [
       { name: "default", query: "", before: "breach-before.png", after: "breach-after.png" },
-      { name: "dense", query: "&falls=dense", after: "breach-after-dense.png" },
     ];
     const runs: Record<string, unknown> = {};
     for (const v of variants) {

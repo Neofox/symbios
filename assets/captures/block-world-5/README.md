@@ -94,6 +94,8 @@ Each run ended live on event 49 with one download, no banner and the drawn store
 
 ## The captures (for the look gate)
 
+Look gate decided 2026-12-11: Jérôme chose the dense falls; it is now the shipped look. The `falls=dense` preset and `breach-after-dense.png` no longer exist; the figures and shots below record the gate as it was run.
+
 All five frame the bookmark `breach` (target (81.5, 5, −27), the dug cell's corner): the lake's dam face seen from the south-east, with the notch where the lake spills into `wb_river_03` below.
 
 - **`apps/web/.captures/breach/breach-before.png`** (3200 × 1800, replay, before the dig). The lake above, the river below, the stepped dam between them in stone and dirt bands. The export's falls already spill through the dam's notch: a thin curtain of small light-blue cubes (16 per lip at 1/8 block) runs down the notch face from the lake's lip into the river. Daylight, with long tree shadows on the grass.

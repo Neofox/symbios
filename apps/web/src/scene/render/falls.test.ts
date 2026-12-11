@@ -73,17 +73,17 @@ describe("fall emitters (plan 5, V3)", () => {
       let holds = false;
       for (let y = e.at.y; y >= 0 && !holds; y--) holds = ground.waterAtCell({ x: beyond.x, y, z: beyond.z })?.id === e.to;
       expect(holds, e.key).toBe(true);
-      // At rest every head is the 375 mm spill head: 16 cubes at 0.5 m/s, in water's falls look.
+      // At rest every head is the 375 mm spill head: 32 cubes at 0.5 m/s, in water's falls look.
       const from = store.waterBody(e.from)!, to = store.waterBody(e.to)!;
       expect(from.falls.some((f) => keyOf(f.at, f.to) === e.key)).toBe(true);
-      expect([e.headMm, e.cubes, e.speed, e.liquid], e.key).toEqual([375, 16, 0.5, "water"]);
+      expect([e.headMm, e.cubes, e.speed, e.liquid], e.key).toEqual([375, 32, 0.5, "water"]);
       expect(e.look).toBe(FALL_DEFAULTS);
       expect(e.seed).toBe(fallSeed(e.key));
       expect(e.life, e.key).toBeCloseTo(Math.sqrt((2 * (from.levelMm - to.levelMm)) / 1000 / 9.8), 12);
     }
     const rig = createFalls();
     rig.apply(ground, undefined);
-    expect(rig.stats()).toMatchObject({ emitters: 47, cubes: 47 * 16 });
+    expect(rig.stats()).toMatchObject({ emitters: 47, cubes: 47 * 32 });
     rig.dispose();
   });
 
@@ -103,7 +103,7 @@ describe("fall emitters (plan 5, V3)", () => {
     a.update(12_345.6, light);
     b.update(12_345.6, light);
     const first = matrices(a);
-    expect(first).toHaveLength(47 * 16 * 16);
+    expect(first).toHaveLength(47 * 32 * 16);
     expect(matrices(b)).toEqual(first);
     // A pure function of the time: the same time gives the same cubes whatever was drawn before,
     // in the same buffer.
@@ -132,7 +132,7 @@ describe("fall emitters (plan 5, V3)", () => {
     for (const nowMs of [0, 137, 1000, 4321.5, 86_400_000]) {
       rig.update(nowMs, light);
       const all = centres(rig);
-      expect(all).toHaveLength(16);
+      expect(all).toHaveLength(32);
       for (const [x, y, z] of all) {
         expect(x).toBeGreaterThanOrEqual(wx(5) + c / 2 - eps); // outside the face
         expect(x).toBeLessThanOrEqual(wx(5) + c / 2 + e.speed * e.life + eps);
@@ -154,12 +154,17 @@ describe("fall emitters (plan 5, V3)", () => {
     const rest = pools(875), raised = pools(1250);
     const [a] = fallEmitters(rest.ground) as [FallEmitter];
     const [b] = fallEmitters(raised.ground) as [FallEmitter];
-    expect([a.headMm, a.cubes, a.speed]).toEqual([375, 16, 0.5]);
+    expect([a.headMm, a.cubes, a.speed]).toEqual([375, 32, 0.5]);
+    // The cubes per lip are already at the range's cap, so only the speed doubles.
     expect([b.headMm, b.cubes, b.speed]).toEqual([750, 32, 1]);
+    // Below the reference head the cubes per lip fall with it.
+    const [low] = fallEmitters(pools(688).ground) as [FallEmitter];
+    expect([low.headMm, low.cubes]).toEqual([188, 16]);
+    expect(low.speed).toBeCloseTo(0.25, 2);
     expect(b.life).toBeGreaterThan(a.life);
     const rig = createFalls();
     rig.apply(rest.ground, undefined);
-    expect(rig.stats().cubes).toBe(16);
+    expect(rig.stats().cubes).toBe(32);
     // A level-only publication keeps the emitter, at the new rate.
     const { pub, ground } = editBetween(rest, raised);
     expect(pub.changedBodies).toEqual(["up"]);
@@ -202,19 +207,19 @@ describe("fall emitters (plan 5, V3)", () => {
     expect(pub.changedBodies).toEqual(["wb_lake"]);
     const after = ground.update(pub);
     rig.apply(after, pub);
-    expect(rig.stats()).toEqual({ emitters: 40, cubes: 39 * 16 + 32, opened: 1, closed: 8 });
+    expect(rig.stats()).toEqual({ emitters: 40, cubes: 39 * 32 + 32, opened: 1, closed: 8 });
     const keys = fallEmitters(after).map((e) => e.key);
     for (const f of lake.falls) expect(keys).not.toContain(keyOf(f.at, f.to));
     const fresh = fallEmitters(after).find((e) => e.key === keyOf(opened.at, opened.to))!;
     expect([fresh.dir, fresh.headMm, fresh.cubes, fresh.speed]).toEqual([[1, 0], 875, 32, 1]);
     rig.update(2_000, light);
-    expect(centres(rig)).toHaveLength(39 * 16 + 32);
+    expect(centres(rig)).toHaveLength(39 * 32 + 32);
     rig.dispose();
   });
 
-  it("the dense preset draws 32 cubes of a quarter block per lip at rest, laid out once", () => {
+  it("the default rig draws 32 cubes of a quarter block per lip at rest, laid out once", () => {
     const { ground } = islandBlocks();
-    const rig = createFalls("dense");
+    const rig = createFalls();
     rig.apply(ground, undefined);
     expect(rig.stats()).toMatchObject({ emitters: 47, cubes: 47 * 32 });
     const before = cubes(rig);

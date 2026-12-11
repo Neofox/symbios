@@ -19,7 +19,7 @@ import { bindCameraInput } from "./input.ts";
  * stopped: the synthetic day stream or a contract fixture, with the committed block export as the
  * recording's block download. URL parameters (all optional):
  *   stream=day|island-walk|revision-gap|epoch-change|dig-a-hole|build-a-wall|breach-the-lake   view=island|home|creature|cabin|pond|garden|breach
- *   seek=<sim seconds into the day stream>  rate=<replay speed>  quality=high|balanced|low  falls=default|dense
+ *   seek=<sim seconds into the day stream>  rate=<replay speed>  quality=high|balanced|low
  *   dpr=<fixed pixel ratio>  hud=0  follow=1  cinematic=1  bench=<seconds>
  */
 
@@ -77,7 +77,6 @@ async function main(): Promise<void> {
     assetBase: base,
     quality: (params.get("quality") as Quality | null) ?? "high",
     ...(dpr ? { pixelRatio: Number(dpr) } : {}),
-    falls: params.get("falls") === "dense" ? "dense" : "default",
   });
   await scene.init(world);
 
