@@ -1,0 +1,169 @@
+import { execFileSync } from 'node:child_process'
+import { existsSync, readFileSync, mkdirSync, writeFileSync } from 'node:fs'
+import { dirname, join, relative } from 'node:path'
+
+const worldFile = 'worlds/island/manifest.json'
+const assetFile = 'assets/runtime/manifest.json'
+const replayFile = 'contracts/v1/fixtures/streams/breach-the-lake.jsonl'
+const sources = [
+  worldFile, assetFile, replayFile, 'internal/world/observe.go', 'internal/world/actions.go',
+  'cmd/runtime/main.go', 'apps/mind/src/main.ts', 'internal/world/step.go', 'docs/architecture.md',
+  'docs/superpowers/plans/2026-12-10-world-first.md', 'docs/superpowers/plans/2026-12-11-world-1-durable-kernel.md',
+  'docs/brainstorming/Symbios Cognitive Architecture and Emergent Intelligence.md'
+]
+
+const name = s => s.replace(/^.*\./, '').replaceAll('_', ' ')
+const stack = items => items.map(i => i.quantity + ' × ' + i.itemType).join(' + ')
+const seconds = ms => (ms / 1000) + ' s'
+const table = (cols, rows) => [cols, cols.map(() => '---'), ...rows]
+  .map(row => '| ' + row.map(cell => String(cell).replaceAll('|', '\\|')).join(' | ') + ' |').join('\n')
+
+function source(file, label = file) {
+  if (!sources.includes(file)) throw new Error('Unknown wiki source ' + file)
+  return '[' + label + '](/source/' + encodeURI(file) + '.txt)'
+}
+
+export function sourceLinks(files) {
+  return '\n\nSources · ' + files.map(file => source(file)).join(' · ') + '\n'
+}
+
+function writeChanged(path, value) {
+  const bytes = Buffer.isBuffer(value) ? value : Buffer.from(value)
+  if (existsSync(path) && readFileSync(path).equals(bytes)) return
+  mkdirSync(dirname(path), { recursive: true })
+  writeFileSync(path, bytes)
+}
+
+export function refreshReference(root) {
+  for (const [name, content] of Object.entries(buildReference(root))) {
+    writeChanged(join(root, 'docs/wiki/.generated', name + '.md'), content + '\n')
+  }
+  refreshBranches(root)
+}
+
+let previousWorktrees
+function inlineCode(value) {
+  const ticks = '`'.repeat(1 + Math.max(0, ...(value.match(/`+/g) ?? []).map(s => s.length)))
+  return ticks + ' ' + value + ' ' + ticks
+}
+
+function refreshBranches(root) {
+  const git = (...args) => execFileSync('git', args, { cwd: root, encoding: 'utf8', stdio: ['ignore','pipe','pipe'] }).trim()
+  const out = join(root, 'docs/wiki/.generated/branches.md')
+  try {
+    const worktrees = git('worktree', 'list', '--porcelain')
+    if (worktrees === previousWorktrees && existsSync(out)) return
+    const checkouts = worktrees.split(/\n\n+/)
+    const rows = checkouts.flatMap(entry => {
+      const head = entry.match(/^HEAD ([0-9a-f]+)$/m)?.[1]
+      if (!head) return []
+      const branch = entry.match(/^branch refs\/heads\/(.+)$/m)?.[1] ?? 'Detached checkout'
+      return [[inlineCode(branch), inlineCode(head.slice(0,7)), inlineCode(git('show','-s','--format=%s',head))]]
+    })
+    const current = git('rev-parse','--abbrev-ref','HEAD')
+    writeChanged(out, 'This catalog reads ' + inlineCode(current) + '. Latest commits in local worktrees:\n\n' +
+      table(['Checkout', 'Commit', 'Latest change'], rows) + '\n')
+    previousWorktrees = worktrees
+  } catch {
+    previousWorktrees = undefined
+    writeChanged(out, 'Git worktree information is unavailable in this copy.\n')
+  }
+}
+
+export function watchReference(root, server) {
+  const trees = ['worlds/island/', 'assets/runtime/', 'internal/world/', 'internal/runtime/', 'internal/blocks/', 'generated/go/contracts/', 'docs/wiki/observe/']
+  server.watcher.add([...sources, ...trees].map(path => join(root, path)))
+  let timer
+  server.watcher.on('all', (event, file) => {
+    if (!['change','add','unlink'].includes(event) || file.endsWith('_test.go')) return
+    const path = relative(root, file)
+    if (!sources.includes(path) && !trees.some(tree => path.startsWith(tree))) return
+    clearTimeout(timer)
+    timer = setTimeout(() => {
+      try { refreshReference(root) }
+      catch (err) { server.config.logger.error('Wiki refresh failed: ' + err.message) }
+    }, 350)
+  })
+  // Git may update refs outside this checkout. Refresh the small activity table
+  // independently so another agent's commits are visible without rebuilding Go.
+  const branchTimer = setInterval(() => refreshBranches(root), 15000)
+  server.httpServer?.once('close', () => {
+    clearTimeout(timer)
+    clearInterval(branchTimer)
+  })
+}
+
+function buildReference(root) {
+  const read = file => readFileSync(join(root, file), 'utf8')
+  const world = JSON.parse(read(worldFile))
+  const assets = JSON.parse(read(assetFile)).assets
+  const observation = execFileSync('mise', ['exec', '--', 'go', 'run', './docs/wiki/observe'], { cwd: root, encoding: 'utf8' })
+  const obs = JSON.parse(observation)
+  const offered = new Set(obs.availableActions.map(a => a.kind))
+  const publicDir = join(root, 'docs/wiki/public/source')
+  const gallery = join(root, 'docs/wiki/public/gallery')
+  writeChanged(join(gallery, 'manifest.json'), read(assetFile))
+  for (const asset of assets.filter(a => a.runtime)) {
+    const path = asset.runtime.path
+    if (!/^assets\/runtime\/[\w./-]+\.glb$/.test(path) || path.includes('..')) throw new Error('Invalid model path ' + path)
+    const target = join(gallery, path.slice('assets/runtime/'.length))
+    writeChanged(target, readFileSync(join(root, path)))
+  }
+  for (const file of sources) {
+    const out = join(publicDir, file + '.txt')
+    writeChanged(out, read(file))
+  }
+  writeChanged(join(publicDir, 'observation.json'), observation)
+  const materialLink = item => world.blocks.materials.some(m => 'block.' + m.slug === item)
+    ? '[' + name(item) + '](/materials#' + item.slice(6).replaceAll('_', '-') + ')' : name(item)
+  const quantityLinks = items => items.map(i => i.quantity + ' × ' + materialLink(i.itemType)).join(' + ')
+  const recipesFor = item => world.recipes.filter(r => r.inputs.some(i => i.itemType === item))
+    .map(r => '[' + name(r.recipeId) + '](/recipes#' + r.recipeId.slice(7).replaceAll('_','-') + ')').join(', ')
+  const v = world.blocks.volume
+  const xyz = p => [p.x, p.y, p.z].join(' × ')
+  const actionsTable = list => table(['Action','Purpose','Target','Configured range','Time limit'],
+    list.map(a => [a.kind, a.description, a.target.replaceAll('_',' '), a.rangeMeters ? a.rangeMeters + ' m' : '—', seconds(a.maxDurationMillis)]))
+
+  return {
+    summary: '**' + assets.length + ' models** · **' + world.blocks.materials.length + ' block materials** · **' +
+      world.recipes.length + ' recipes** · **' + offered.size + ' actions offered**',
+    actions: [
+      '## Offered by Go (' + offered.size + ')', actionsTable(world.actions.filter(a => offered.has(a.kind))),
+      '## Declared in the manifest (' + world.actions.filter(a => !offered.has(a.kind)).length + ' awaiting handlers)',
+      actionsTable(world.actions.filter(a => !offered.has(a.kind))),
+      '## Initial perception', 'At tick ' + obs.tick + ', ' + obs.creatureId + ' can see ' + obs.visibleEntities.length +
+      ' entities and ' + obs.scenery.length + ' scenery props. Go checks reach, inventory, and targets again when a command arrives. [Read the complete initial observation](/source/observation.json).'
+    ].join('\n\n'),
+    materials: world.blocks.materials.map(m => {
+      const details = [m.category, m.diggable ? 'dig in ' + seconds(m.digMillis) + ' → ' + m.yields : 'cannot be dug',
+        m.placeable ? 'placeable' : 'cannot be placed', m.wettable ? 'can become wet' : 'stays dry']
+      const recipes = recipesFor(m.yields)
+      if (recipes) details.push('recipes using its yield: ' + recipes)
+      if (m.liquid) details.push('flow every ' + m.liquid.stepTicks + ' ticks, spill head ' + m.liquid.spillHeadMm + ' mm, minimum depth ' + m.liquid.minDepthMm + ' mm, ' + m.liquid.lipLitersPerTick + ' L per lip per tick')
+      return '## ' + name(m.slug) + '\n\n' + details.join(' · ') + '.'
+    }).join('\n\n'),
+    recipes: world.recipes.map(r => '## ' + name(r.recipeId) + '\n\n**' + quantityLinks(r.inputs) + ' → ' + quantityLinks(r.outputs) +
+      '**\n\n' + seconds(r.durationMillis) + ' · ' + (r.stationAssetId || 'Hand crafting') + ' · `' + r.recipeId + '`').join('\n\n'),
+    scenery: table(['Scenery','Gather yield per use','Uses','Clear yield'], world.scenery.map(s =>
+      [name(s.kind), s.gather ? stack(s.gather.yields) : '—', s.gather?.uses ?? '—', s.clear ? stack(s.clear.yields) : '—'])),
+    world: table(['Parameter','Installed value'], [
+      ['Island', world.name + ' · ' + world.worldId], ['Seed', world.seed], ['Protocol',world.protocolVersion],
+      ['Asset manifest',world.assetManifestVersion], ['Fixed step',world.clock.stepMillis + ' ms'],
+      ['Biological step setting',world.clock.bioStepMillis + ' ms'], ['Day length', world.clock.dayLengthMillis / 3600000 + ' hours'],
+      ['Starting fraction of day',world.clock.startTimeOfDay], ['Block volume (X × Y × Z)',xyz(v.size)],
+      ['Origin in metres (X × Y × Z)',xyz(v.origin)], ['Block edge',v.blockMeters + ' m'], ['Chunk edge',v.chunkSize + ' blocks'],
+      ['Asset voxel edge',world.blocks.voxelMeters + ' m'], ['Build bounds (inclusive)',xyz(world.placement.min) + ' to ' + xyz(world.placement.max)],
+      ['Vision range',world.perception.visionRangeMeters + ' m'], ['Visible entity limit',world.perception.maxVisibleEntities],
+      ['Known place limit',world.perception.maxKnownPlaces], ['Recent event limit',world.perception.maxRecentEvents],
+      ['Inventory',world.inventory.slots + ' slots, ' + world.inventory.maxStack + ' per stack'],
+      ['Declared environment variables',world.environmentVariables.join(', ')]
+    ]),
+    indexModels: table(['Model','Category','Triangles','Clips'],assets.map(a => [
+      '<a href="./models.html?asset=' + encodeURIComponent(a.assetId) + '#model-viewer" target="_self">' + a.assetId + '</a>',a.category,a.runtime?.triangles ?? '—',a.animationClips.map(c=>c.name).join(', ') || '—'])),
+    references: [source('docs/architecture.md','Genesis architecture and acceptance criteria'),
+      source('docs/superpowers/plans/2026-12-10-world-first.md','World-first plan'),
+      source('docs/superpowers/plans/2026-12-11-world-1-durable-kernel.md','Durable world execution plan'),
+      source('docs/brainstorming/Symbios Cognitive Architecture and Emergent Intelligence.md','Cognitive design and experiments')]
+      .map(link => '- ' + link).join('\n')
+  }
+}

@@ -1,0 +1,5 @@
+/.vitepress/cache/
+/.vitepress/dist/
+/.generated/
+/public/source/
+/public/gallery/

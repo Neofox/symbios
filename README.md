@@ -4,6 +4,12 @@ Symbios is a persistent artificial-life platform: a voxel world where a creature
 
 The direction is creative first. Symbios shows how an intelligence chooses to live and create, not whether it survives a demanding simulation. Building, drawing, writing, communication, exploration, and rest come before survival or technological optimization. There is no scripted career, no productivity target, and no permanent death in Genesis. Humans are visitors only: they may observe and later leave bounded words or drawings, but never move creatures, edit blocks, spawn resources, change time or laws, or assign goals.
 
+## Illustrated project wiki
+
+The [Symbios field guide](docs/wiki/index.md) covers the project roadmap, interactive 3D models, the runtime and cognition architecture, a recorded lake breach, and the island's actions, materials, recipes and settings. Its catalog is built from the checkout. Action availability comes from a cold-start Go observation.
+
+After `mise install` and `pnpm install --frozen-lockfile`, run `mise exec -- sh docs/wiki/run.sh dev --host 127.0.0.1 --port 4174` and open [the local wiki](http://127.0.0.1:4174/). The launcher fetches the pinned VitePress CLI on first use. The dev server watches this checkout's inputs and refreshes the reference as they change. Agents can read the same generated Markdown under `docs/wiki/.generated/` while the server runs or after a build. Update `docs/wiki/roadmap.md` when a milestone changes. Use `mise exec -- sh docs/wiki/run.sh build` for a searchable static site in `docs/wiki/.vitepress/dist`.
+
 ## Status
 
 This branch is `block-world/base`, the working branch for the block world.

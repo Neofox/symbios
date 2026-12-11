@@ -1,0 +1,32 @@
+:root {
+  --vp-c-brand-1: #346045; --vp-c-brand-2: #416a45; --vp-c-brand-3: #4c744e;
+  --vp-c-bg: #fbfaf4; --vp-nav-bg-color: #fbfaf4; --vp-sidebar-bg-color: #f1f1e8;
+  --vp-c-bg-soft: #efeee4; --vp-c-bg-alt: #f1f1e8; --vp-c-divider: #d9dbca;
+  --vp-c-text-1:#27382a; --vp-c-text-2:#50604e;
+  --vp-font-family-base: 'Source Sans 3', 'Helvetica Neue', sans-serif;
+  --vp-font-family-mono:'IBM Plex Mono', monospace;
+}
+.vp-doc h1,.vp-doc h2,.contents h2,.cover h1 {font-family: 'Baskervville',Georgia,serif;font-weight:500}
+.vp-doc h1 {font-size:clamp(2.6rem,5vw,4.3rem);line-height:1.06;letter-spacing:-.055em}
+.vp-doc h2,.contents h2 {font-size:1.9rem;line-height:1.2;letter-spacing:-.035em}
+.vp-doc table,.contents table {font-size:.91rem} .vp-doc th,.vp-doc td {text-align:left}
+.vp-doc tr:nth-child(2n) {background:transparent}
+.cover,.contents {max-width:1040px;margin:auto}
+.cover {position:relative;background:#243d37;overflow:hidden}
+.cover img {width:100%;height:clamp(310px,42vw,530px);object-fit:cover;display:block}
+.cover-title {position:absolute;bottom:0;left:0;right:0;padding:clamp(22px,5vw,66px);padding-top:80px;color:#fffbed;background:linear-gradient(transparent,rgba(21,39,32,.9))}
+.cover-title span {font-size:.82rem;font-weight:650;letter-spacing:.13em;text-transform:uppercase}
+.cover h1 {font-size:clamp(3.6rem,8vw,7.6rem);line-height:1;letter-spacing:-.065em;margin-top:8px}
+.contents {padding:24px clamp(20px,5vw,68px) 65px}
+.contents h2 {margin:24px 0 14px}.contents p {margin:.8em 0}.contents a,.stage a {color:var(--vp-c-brand-1);text-decoration:underline;text-underline-offset:.16em}
+.contents th,.contents td {padding:10px 14px 10px 0;text-align:left;border-bottom:1px solid var(--vp-c-divider)}
+.stage {margin:1.25rem 0;padding:clamp(12px,2.8vw,24px);background:#eceee3;color:#293b2c;border:1px solid #d3d8c5}
+.stage label {display:block;font-weight:650;font-size:.87rem}
+.stage select,.stage button {background:#fafaf2;border:1px solid #9da993;color:#243f30;border-radius:4px;padding:6px 12px;font:inherit}
+.stage select {max-width:100%;appearance:auto}
+.stage button {cursor:pointer}.stage button:hover {background:#dde6d5}.stage button:disabled {opacity:.5;cursor:default}
+.stage :focus-visible {outline:3px solid #b56024;outline-offset:2px}
+.controls {display:flex;flex-wrap:wrap;align-items:end;gap:8px 12px}
+.stage small,.small-info {color:#475943;font-size:.84rem}
+.stage h3 {margin:1rem 0 .4rem}.stage figure {margin:0}
+@media (prefers-reduced-motion: reduce) { .stage * {animation:none!important;transition:none!important} }
