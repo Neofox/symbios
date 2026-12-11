@@ -224,6 +224,11 @@ func TestCommitFsyncsBeforeItsHooks(t *testing.T) {
 		AfterCheckpointFile: func() error { atCheckpoint = slices.Clone(synced); return nil },
 		AfterJournalWrite:   func() error { atJournal = slices.Clone(synced); return nil },
 	})
+	// Open makes the new world directory's entry durable in its parent,
+	// then the journal's entry in the world directory.
+	if !slices.Equal(synced, []string{dir, w}) {
+		t.Fatalf("Open synced %v, want the parent directory then the world directory", synced)
+	}
 	synced = nil
 	mustCommit(t, log, runtime.Commit{Tick: 10, Events: events(1, 1, 10), Checkpoint: checkpoint(10, 1)})
 	tmp, cpDir, journal := filepath.Join(w, "checkpoints", "10.json.tmp"), filepath.Join(w, "checkpoints"), filepath.Join(w, "journal.jsonl")
@@ -323,6 +328,12 @@ func TestCorruptJournalRefusesToOpen(t *testing.T) {
 		{"the last line repeats a seq", func(t *testing.T, w string, lines [][]byte) {
 			writeLines(t, w, append(lines, lines[0]))
 		}, "line 4"},
+		{"a whole last line that is valid JSON but does not decode", func(t *testing.T, w string, lines [][]byte) {
+			// A finished, newline-terminated write is a committed tick (D8):
+			// an unknown member refuses rather than truncates.
+			lines[2] = append([]byte(`{"extra":1,`), lines[2][1:]...)
+			writeLines(t, w, lines)
+		}, "line 3"},
 		{"a line names another world", func(t *testing.T, w string, lines [][]byte) {
 			lines[2] = bytes.Replace(lines[2], []byte(`"worldId":"wld_logtest"`), []byte(`"worldId":"wld_another"`), 1)
 			writeLines(t, w, lines)

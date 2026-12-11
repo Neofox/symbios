@@ -14,15 +14,21 @@
 //
 // A checkpoint file becomes part of the log only when a durable journal line
 // names it. Open replays the journal into memory, truncates a torn last line
-// (incomplete, or one that does not parse), and deletes checkpoint files no
-// kept line names. Any other damage refuses to open and changes nothing
-// (D8: refuse, never repair).
+// (one with no newline, or one that is not valid JSON), and deletes
+// checkpoint files no kept line names. Any other damage, including a whole
+// last line of valid JSON that does not decode, refuses to open and changes
+// nothing (D8: refuse, never repair).
+//
+// The whole journal is held in memory (every event and command row) and
+// replayed on each Open, so memory use and open time grow with the world's
+// history. That suits a development store; the long run uses Postgres (J1).
 package filelog
 
 import (
 	"bufio"
 	"cmp"
 	"context"
+	jsonv1 "encoding/json"
 	"encoding/json/v2"
 	"errors"
 	"fmt"
@@ -144,6 +150,10 @@ func Open(dir string, worldID contracts.WorldID, opts Options) (*Log, error) {
 	if err := os.MkdirAll(filepath.Join(l.dir, checkpointsName), 0o755); err != nil {
 		return nil, fmt.Errorf("filelog: %w", err)
 	}
+	// The world directory's own entry is durable before anything in it is.
+	if err := l.syncDir(dir); err != nil {
+		return nil, err
+	}
 	// The lock comes first: nothing is read, truncated or deleted under
 	// another writer.
 	lock, err := os.OpenFile(filepath.Join(l.dir, lockName), os.O_RDWR|os.O_CREATE, 0o644)
@@ -189,13 +199,18 @@ func (l *Log) load() error {
 		if err != nil {
 			return fmt.Errorf("filelog: read %s: %w", path, err)
 		}
-		var ln line
-		if perr := json.Unmarshal(b[:len(b)-1], &ln, json.RejectUnknownMembers(true)); perr != nil {
+		if !jsonv1.Valid(b[:len(b)-1]) {
 			if _, peek := r.Peek(1); errors.Is(peek, io.EOF) {
-				torn = true // the last line: a crash mid-write
+				torn = true // the last line, not valid JSON: a crash mid-write
 				break
 			}
-			return fmt.Errorf("filelog: %s line %d does not parse, and only a torn last line is dropped: %w", path, n, perr)
+			return fmt.Errorf("filelog: %s line %d is not valid JSON, and only a torn last line is dropped", path, n)
+		}
+		// A whole, newline-terminated line of valid JSON is a finished write,
+		// a committed tick: if it does not decode, refuse (D8).
+		var ln line
+		if err := json.Unmarshal(b[:len(b)-1], &ln, json.RejectUnknownMembers(true)); err != nil {
+			return fmt.Errorf("filelog: %s line %d does not decode: %w", path, n, err)
 		}
 		if err := l.check(ln); err != nil {
 			return fmt.Errorf("filelog: %s line %d: %w", path, n, err)
