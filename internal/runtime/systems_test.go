@@ -3,6 +3,7 @@ package runtime_test
 import (
 	"math"
 	"slices"
+	"strings"
 	"testing"
 
 	"symbios/generated/go/contracts"
@@ -10,14 +11,24 @@ import (
 	"symbios/internal/world"
 )
 
+// positionProbe samples the creature's x into a sequence the probes of one
+// case share. It reads the entities and writes nothing, so it may run before
+// actions; one listed after actions declares after ["actions"] (D6).
 type positionProbe struct {
-	samples []float64
+	name    string
+	after   []string
+	samples *[]float64
 }
 
-func (*positionProbe) Name() string { return "position probe" }
+func (p *positionProbe) Name() string           { return p.name }
+func (*positionProbe) Cadence(*world.State) int { return 1 }
+func (*positionProbe) Dirty(*world.State) []int { return nil }
+func (p *positionProbe) Spec() world.SystemSpec {
+	return world.SystemSpec{Version: 1, After: p.after, Reads: []world.Facet{world.FacetEntities}}
+}
 
 func (p *positionProbe) Step(s *world.State, _ *world.StepOutput) {
-	p.samples = append(p.samples, s.Entity("ent_000001").Transform.Position.X)
+	*p.samples = append(*p.samples, s.Entity("ent_000001").Transform.Position.X)
 }
 
 func TestRuntimeRegistersActionsOnce(t *testing.T) {
@@ -28,7 +39,11 @@ func TestRuntimeRegistersActionsOnce(t *testing.T) {
 	const startX = 0.5
 	// The first segment points from spawn to the adjacent block centre.
 	afterOneStep := startX + 0.12*0.75/math.Hypot(0.75, 0.25)
-	probe := &positionProbe{}
+	var samples []float64
+	probe := func(name string, after ...string) *positionProbe {
+		return &positionProbe{name: name, after: after, samples: &samples}
+	}
+	before, after, last := probe("probe before"), probe("probe after", "actions"), probe("probe last", "actions")
 	for _, tc := range []struct {
 		name    string
 		systems []world.System
@@ -36,15 +51,16 @@ func TestRuntimeRegistersActionsOnce(t *testing.T) {
 	}{
 		{"default", nil, nil},
 		{"empty", []world.System{}, nil},
-		{"custom only", []world.System{probe}, []float64{startX}},
-		{"explicit value", []world.System{probe, world.ActionSystem{}, probe}, []float64{startX, afterOneStep}},
-		{"explicit pointer", []world.System{&world.ActionSystem{}, probe}, []float64{afterOneStep}},
-		{"repeated registrations", []world.System{probe, &world.ActionSystem{}, probe, world.ActionSystem{}, probe}, []float64{startX, afterOneStep, afterOneStep}},
+		{"custom only", []world.System{before}, []float64{startX}},
+		{"explicit value", []world.System{before, world.ActionSystem{}, after}, []float64{startX, afterOneStep}},
+		{"explicit pointer", []world.System{&world.ActionSystem{}, after}, []float64{afterOneStep}},
+		{"repeated registrations", []world.System{before, &world.ActionSystem{}, after, world.ActionSystem{}, last}, []float64{startX, afterOneStep, afterOneStep}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			probe.samples = nil
+			samples = nil
 			systems := tc.systems
-			sentinel := &positionProbe{}
+			var replaced []float64
+			sentinel := &positionProbe{name: "replacement", samples: &replaced}
 			if systems != nil {
 				// The caller owns the extra slot as well as the registered elements.
 				backing := append(slices.Clone(systems), sentinel)
@@ -73,9 +89,14 @@ func TestRuntimeRegistersActionsOnce(t *testing.T) {
 			if got := r.Snapshot().Entities[0].Transform.Position.X; !close(got, afterOneStep) {
 				t.Errorf("x after one action step = %g, want %g", got, afterOneStep)
 			}
-			if !slices.EqualFunc(probe.samples, tc.samples, close) || len(sentinel.samples) != 0 {
-				t.Errorf("custom systems observed %v, want %v; caller's replacement ran %d times", probe.samples, tc.samples, len(sentinel.samples))
+			if !slices.EqualFunc(samples, tc.samples, close) || len(replaced) != 0 {
+				t.Errorf("custom systems observed %v, want %v; caller's replacement ran %d times", samples, tc.samples, len(replaced))
 			}
 		})
+	}
+	// One probe registered twice is a duplicate name the kernel refuses.
+	if _, err := runtime.New(runtime.Config{}, data, []world.System{before, world.ActionSystem{}, before}, runtime.NewMemoryEventLog()); err == nil ||
+		!strings.Contains(err.Error(), `duplicate system "probe before"`) {
+		t.Fatalf("a probe registered twice: %v", err)
 	}
 }

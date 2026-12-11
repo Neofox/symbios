@@ -33,18 +33,57 @@ type System interface {
 	Step(s *State, out *StepOutput)
 }
 
-// Scheduled is the optional extension of a System that works on its own
-// cadence and knows where its next step works (plan 5, W9, I38). Its Step
-// still runs every tick and returns at once off the cadence. Nothing in
-// production consults Cadence or Dirty yet: the runtime steps every system
-// every tick, and only tests pin them (the roadmap carries wiring Dirty to
-// W1).
+// Scheduled is a System the Kernel can run (W1, D6). It declares the tick
+// multiple it steps on, where its next step works, and its SystemSpec.
+// Kernel.Step consults Cadence and Phase and steps the system only on its due
+// ticks. Dirty stays declared but is not consulted: an empty Dirty cannot skip
+// a liquid step, because the step moves the ledger at rest (D6; W3's
+// active-region fields are its first possible consumer). Under State.Step,
+// which tests keep, Step still runs every tick and returns at once off the
+// cadence.
 type Scheduled interface {
 	System
 	// Cadence is the tick multiple the system steps on; 0 means never.
 	Cadence(s *State) int
 	// Dirty lists, ascending, the chunks the next step reads first.
 	Dirty(s *State) []int
+	// Spec declares the system's law version, phase, order, facets and
+	// event types.
+	Spec() SystemSpec
+}
+
+// Facet names a part of State a system reads or writes. NewKernel orders the
+// systems that share a facet with a writer (D6).
+type Facet string
+
+const (
+	FacetEntities     Facet = "entities"
+	FacetActions      Facet = "actions"
+	FacetCommands     Facet = "commands"
+	FacetBlocks       Facet = "blocks"
+	FacetLiquids      Facet = "liquids"
+	FacetLiquidInputs Facet = "liquid_inputs"
+	FacetScenery      Facet = "scenery"
+	FacetRand         Facet = "rand"
+)
+
+// SystemSpec is what a Scheduled system declares to the Kernel.
+type SystemSpec struct {
+	// Version is the system's law version: bump it when its outputs change.
+	Version uint32
+	// Phase offsets the cadence: the system steps on ticks where
+	// (tick − Phase) % Cadence == 0. It lies in [0, Cadence), and is 0 for a
+	// cadence of 0.
+	Phase int
+	// After names the systems that must run before this one. Each must be
+	// listed earlier; a name absent from the list is ignored.
+	After []string
+	// Reads and Writes are the facets of State the system's Step reads and
+	// writes.
+	Reads, Writes []Facet
+	// Emits lists the WorldEventPayload.Type() discriminators the system's
+	// Step may draft. Drafting any other type fails the tick.
+	Emits []string
 }
 
 // IsBioTick reports whether the current tick is on the biology/ecology cadence.
@@ -53,7 +92,8 @@ func (s *State) IsBioTick() bool {
 	return int64(s.Tick)%every == 0
 }
 
-// Step advances exactly one fixed tick and runs systems in order.
+// Step advances exactly one fixed tick and runs every system in order on every
+// tick, consulting no declaration. Tests keep it; the runtime steps a Kernel.
 func (s *State) Step(systems []System) StepOutput {
 	s.Tick++
 	var out StepOutput

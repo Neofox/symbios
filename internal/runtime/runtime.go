@@ -34,7 +34,7 @@ type Config struct {
 type Runtime struct {
 	cfg      Config
 	manifest contracts.WorldManifest
-	systems  []world.System
+	kernel   *world.Kernel
 	events   EventLog
 	epoch    contracts.Epoch
 
@@ -54,9 +54,11 @@ type Runtime struct {
 	published *projection
 }
 
-// New builds a runtime from loaded world data. Systems run in the supplied
-// order. The action system runs at its first explicit position, or after
-// custom systems when omitted.
+// New builds a runtime from loaded world data. Its kernel runs the systems
+// in the supplied order, each on its declared cadence and phase (D6). The
+// action system runs at its first explicit position, or after custom systems
+// when omitted. Every system must be world.Scheduled, and a declaration the
+// kernel refuses fails New.
 func New(cfg Config, data WorldData, systems []world.System, events EventLog) (*Runtime, error) {
 	if cfg.TimeScale <= 0 {
 		cfg.TimeScale = 1
@@ -74,7 +76,11 @@ func New(cfg Config, data WorldData, systems []world.System, events EventLog) (*
 	if err != nil {
 		return nil, err
 	}
-	r := &Runtime{cfg: cfg, manifest: data.Manifest, systems: withActions(systems), events: events, epoch: NewEpoch(), state: s, bundle: data.Bundle,
+	kernel, err := world.NewKernel(s, withActions(systems))
+	if err != nil {
+		return nil, fmt.Errorf("runtime: %w", err)
+	}
+	r := &Runtime{cfg: cfg, manifest: data.Manifest, kernel: kernel, events: events, epoch: NewEpoch(), state: s, bundle: data.Bundle,
 		cognition: contracts.CognitionStateDisabled}
 	r.env = r.baselineEnvironment()
 	return r, nil
@@ -169,7 +175,10 @@ func (r *Runtime) commit(ctx context.Context, s *world.State, drafts []world.Eve
 // The in-memory log's Append always succeeds, so the normal 10 Hz loop can
 // mutate in place. With a fallible log, stage on a copy-on-write state.
 // Wave 1B can replace this staging copy with its tick transaction.
-func (r *Runtime) change(ctx context.Context, apply func(*world.State) []world.EventDraft) ([]contracts.WorldEvent, error) {
+// An apply error drops the drafts and commits nothing. With the in-memory log
+// the state has then already changed in place; W1's staged durable commit
+// (D3) removes that.
+func (r *Runtime) change(ctx context.Context, apply func(*world.State) ([]world.EventDraft, error)) ([]contracts.WorldEvent, error) {
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
@@ -177,7 +186,11 @@ func (r *Runtime) change(ctx context.Context, apply func(*world.State) []world.E
 	if _, infallible := r.events.(*MemoryEventLog); !infallible {
 		next = r.state.Clone()
 	}
-	events, err := r.commit(ctx, next, apply(next))
+	drafts, err := apply(next)
+	if err != nil {
+		return nil, err
+	}
+	events, err := r.commit(ctx, next, drafts)
 	if err != nil {
 		return nil, err
 	}
@@ -194,14 +207,14 @@ func (r *Runtime) SubmitAction(ctx context.Context, cmd contracts.ActionCommand)
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	var admitted contracts.ActionOutcome
-	events, err := r.change(ctx, func(s *world.State) []world.EventDraft {
+	events, err := r.change(ctx, func(s *world.State) ([]world.EventDraft, error) {
 		var out world.StepOutput
 		if r.paused {
 			admitted = s.SubmitActionWhilePaused(cmd, &out)
 		} else {
 			admitted = s.SubmitAction(cmd, &out)
 		}
-		return out.Events
+		return out.Events, nil
 	})
 	if err != nil {
 		return contracts.ActionOutcome{}, err
@@ -306,11 +319,13 @@ func (r *Runtime) tick(ctx context.Context) (bool, error) {
 	if r.paused {
 		return false, nil
 	}
-	events, err := r.change(ctx, func(s *world.State) []world.EventDraft {
-		return s.Step(r.systems).Events
+	next := r.state.Tick + 1
+	events, err := r.change(ctx, func(s *world.State) ([]world.EventDraft, error) {
+		out, err := r.kernel.Step(s)
+		return out.Events, err
 	})
 	if err != nil {
-		return false, fmt.Errorf("runtime: tick %d: %w", r.state.Tick+1, err)
+		return false, fmt.Errorf("runtime: tick %d: %w", next, err)
 	}
 	r.publish(events, true)
 	return true, nil

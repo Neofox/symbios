@@ -1,0 +1,237 @@
+package world
+
+import (
+	"reflect"
+	"slices"
+	"strings"
+	"testing"
+
+	"symbios/generated/go/contracts"
+)
+
+// The multi-rate kernel (W1, Task 1, D6): declared systems in a fixed order,
+// stepped on their cadence and phase, checked against their declared events.
+
+// kernelProbe is a Scheduled test system with a free declaration. It records
+// the ticks it steps on and runs emit, when set, on each of them.
+type kernelProbe struct {
+	name    string
+	cadence int
+	spec    SystemSpec
+	steps   []contracts.Tick
+	emit    func(s *State, out *StepOutput)
+}
+
+func (p *kernelProbe) Name() string       { return p.name }
+func (p *kernelProbe) Cadence(*State) int { return p.cadence }
+func (p *kernelProbe) Dirty(*State) []int { return nil }
+func (p *kernelProbe) Spec() SystemSpec   { return p.spec }
+func (p *kernelProbe) Step(s *State, out *StepOutput) {
+	p.steps = append(p.steps, s.Tick)
+	if p.emit != nil {
+		p.emit(s, out)
+	}
+}
+
+// probe is a cadence-1 kernelProbe at version 1.
+func probe(name string, spec SystemSpec) *kernelProbe {
+	spec.Version = 1
+	return &kernelProbe{name: name, cadence: 1, spec: spec}
+}
+
+// liquidSpy is the liquid system, recording the ticks the kernel steps it on.
+// LiquidSystem.Step gates itself and drafts nothing at rest, so only a spy
+// can show the kernel skipping it (M4).
+type liquidSpy struct {
+	LiquidSystem
+	steps []contracts.Tick
+}
+
+func (l *liquidSpy) Step(s *State, out *StepOutput) {
+	l.steps = append(l.steps, s.Tick)
+	l.LiquidSystem.Step(s, out)
+}
+
+// plainSystem is a System that is not Scheduled.
+type plainSystem struct{}
+
+func (plainSystem) Name() string             { return "plain" }
+func (plainSystem) Step(*State, *StepOutput) {}
+
+// TestKernelMatchesStateStep: through the lake breach's drain, the kernel's
+// [liquids, actions] keeps State.Step's hash and drafts on every tick. The
+// kernel skips the liquids off their cadence of 5, where State.Step runs them
+// to return at once.
+func TestKernelMatchesStateStep(t *testing.T) {
+	s := islandState(t)
+	breach(t, s, LiquidSystem{})
+	b := s.Clone()
+	k, err := NewKernel(b, []System{LiquidSystem{}, ActionSystem{}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	flows := 0
+	for range 1500 {
+		want := s.Step([]System{LiquidSystem{}, ActionSystem{}})
+		got, err := k.Step(b)
+		if err != nil {
+			t.Fatalf("tick %d: %v", b.Tick, err)
+		}
+		if !reflect.DeepEqual(got, want) {
+			t.Fatalf("tick %d: kernel drafts %+v, State.Step drafts %+v", b.Tick, got, want)
+		}
+		hs, err := s.Hash()
+		if err != nil {
+			t.Fatal(err)
+		}
+		hb, err := b.Hash()
+		if err != nil {
+			t.Fatal(err)
+		}
+		if hs != hb || s.Tick != b.Tick {
+			t.Fatalf("tick %d: kernel hash %s, State.Step hash %s at tick %d", b.Tick, hb, hs, s.Tick)
+		}
+		flows += len(want.Events)
+	}
+	if flows == 0 {
+		t.Fatal("the drain drafted nothing: the comparison saw no change")
+	}
+	t.Logf("%d drafts over 1,500 ticks", flows)
+}
+
+// TestKernelStepsOnlyDueSystems: a system steps on ticks where
+// (tick − Phase) % Cadence == 0, and a cadence of 0 never steps.
+func TestKernelStepsOnlyDueSystems(t *testing.T) {
+	s := islandState(t)
+	liquids := &liquidSpy{}
+	third := &kernelProbe{name: "third", cadence: 3, spec: SystemSpec{Version: 1, Phase: 1}}
+	never := &kernelProbe{name: "never", spec: SystemSpec{Version: 1}}
+	k, err := NewKernel(s, []System{liquids, third, never})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for range 10 {
+		if _, err := k.Step(s); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if s.Tick != 10 {
+		t.Fatalf("tick %d after 10 steps", s.Tick)
+	}
+	if want := []contracts.Tick{1, 4, 7, 10}; !slices.Equal(third.steps, want) {
+		t.Fatalf("cadence 3, phase 1 stepped on %v, want %v", third.steps, want)
+	}
+	if want := []contracts.Tick{5, 10}; !slices.Equal(liquids.steps, want) {
+		t.Fatalf("liquids stepped on %v, want %v", liquids.steps, want)
+	}
+	if len(never.steps) != 0 {
+		t.Fatalf("cadence 0 stepped on %v", never.steps)
+	}
+}
+
+// TestKernelSchedule: the island's production schedule, in kernel order, and
+// the specs the two production systems declare.
+func TestKernelSchedule(t *testing.T) {
+	s := islandState(t)
+	k, err := NewKernel(s, []System{LiquidSystem{}, ActionSystem{}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, want := k.Schedule(), []ScheduleEntry{{"liquids", 1, 5, 0}, {"actions", 1, 1, 0}}; !reflect.DeepEqual(got, want) {
+		t.Fatalf("schedule %v, want %v", got, want)
+	}
+	liquids := SystemSpec{Version: 1,
+		Reads:  []Facet{FacetBlocks, FacetLiquids, FacetLiquidInputs, FacetEntities},
+		Writes: []Facet{FacetBlocks, FacetLiquids},
+		Emits:  []string{"blocks_changed"}}
+	if got := (LiquidSystem{}).Spec(); !reflect.DeepEqual(got, liquids) {
+		t.Fatalf("liquids spec %+v, want %+v", got, liquids)
+	}
+	all := []Facet{FacetEntities, FacetActions, FacetCommands, FacetBlocks, FacetLiquids, FacetScenery}
+	actions := SystemSpec{Version: 1, After: []string{"liquids"}, Reads: all, Writes: all,
+		Emits: []string{"action_status_changed", "blocks_changed", "inventory_changed"}}
+	if got := (ActionSystem{}).Spec(); !reflect.DeepEqual(got, actions) {
+		t.Fatalf("actions spec %+v, want %+v", got, actions)
+	}
+	if c, d := (ActionSystem{}).Cadence(s), (ActionSystem{}).Dirty(s); c != 1 || d != nil {
+		t.Fatalf("actions cadence %d, dirty %v", c, d)
+	}
+}
+
+// TestNewKernelRefuses: NewKernel refuses an undeclared system, a duplicate
+// name, an After naming a later system, a facet conflict that no After
+// orders, and a phase outside the cadence, naming the systems or facet.
+func TestNewKernelRefuses(t *testing.T) {
+	s := islandState(t)
+	blocks := SystemSpec{Writes: []Facet{FacetBlocks}}
+	reader := SystemSpec{Reads: []Facet{FacetEntities}}
+	for _, tc := range []struct {
+		name    string
+		systems []System
+		want    []string // substrings of the error
+	}{
+		{"plain System", []System{plainSystem{}}, []string{`"plain"`, "Scheduled"}},
+		{"duplicate name", []System{probe("a", reader), probe("a", reader)}, []string{`"a"`, "duplicate"}},
+		{"After a later system", []System{probe("a", SystemSpec{After: []string{"b"}}), probe("b", SystemSpec{})}, []string{`"a"`, `"b"`, "later"}},
+		{"actions before liquids", []System{ActionSystem{}, LiquidSystem{}}, []string{`"actions"`, `"liquids"`}},
+		{"unordered writers", []System{probe("a", blocks), probe("b", blocks)}, []string{`"a"`, `"b"`, `"blocks"`}},
+		{"reader after an unordered writer", []System{probe("a", blocks), probe("b", SystemSpec{Reads: []Facet{FacetBlocks}})}, []string{`"a"`, `"b"`, `"blocks"`}},
+		{"phase at the cadence", []System{&kernelProbe{name: "p", cadence: 3, spec: SystemSpec{Version: 1, Phase: 3}}}, []string{`"p"`, "phase 3"}},
+		{"negative phase", []System{&kernelProbe{name: "p", cadence: 3, spec: SystemSpec{Version: 1, Phase: -1}}}, []string{`"p"`, "phase -1"}},
+		{"phase on cadence 0", []System{&kernelProbe{name: "p", spec: SystemSpec{Version: 1, Phase: 1}}}, []string{`"p"`, "phase 1"}},
+		{"negative cadence", []System{&kernelProbe{name: "p", cadence: -1, spec: SystemSpec{Version: 1}}}, []string{`"p"`, "cadence -1"}},
+		{"unknown facet", []System{probe("a", SystemSpec{Reads: []Facet{"weather"}})}, []string{`"a"`, `"weather"`}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			_, err := NewKernel(s, tc.systems)
+			if err == nil {
+				t.Fatal("accepted")
+			}
+			for _, w := range tc.want {
+				if !strings.Contains(err.Error(), w) {
+					t.Errorf("error %q does not name %s", err, w)
+				}
+			}
+		})
+	}
+	for _, tc := range []struct {
+		name    string
+		systems []System
+	}{
+		{"writers ordered by After", []System{probe("a", blocks), probe("b", SystemSpec{After: []string{"a"}, Writes: []Facet{FacetBlocks}})}},
+		{"reader reaching the writer transitively", []System{probe("a", blocks), probe("b", SystemSpec{After: []string{"a"}}), probe("c", SystemSpec{After: []string{"b"}, Reads: []Facet{FacetBlocks}})}},
+		{"read-only probe before actions", []System{probe("probe", reader), ActionSystem{}}},
+		{"actions alone", []System{ActionSystem{}}},
+		{"cadence 0, phase 0", []System{&kernelProbe{name: "p", spec: SystemSpec{Version: 1}}}},
+		{"production order", []System{LiquidSystem{}, ActionSystem{}}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			if _, err := NewKernel(s, tc.systems); err != nil {
+				t.Fatal(err)
+			}
+		})
+	}
+}
+
+// TestUndeclaredEmitFailsTheTick: a system that drafts a type its Emits does
+// not declare fails the tick with an error naming it and the type.
+func TestUndeclaredEmitFailsTheTick(t *testing.T) {
+	s := islandState(t)
+	p := probe("silent", SystemSpec{Emits: []string{}})
+	p.emit = func(_ *State, out *StepOutput) {
+		out.Emit(EventDraft{SubjectIDs: []contracts.EntityID{}, Payload: contracts.WorldEventPayload{BlocksChangedEvent: &contracts.BlocksChangedEvent{}}})
+	}
+	k, err := NewKernel(s, []System{p})
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, err = k.Step(s)
+	if err == nil {
+		t.Fatal("an undeclared blocks_changed passed")
+	}
+	for _, w := range []string{`"silent"`, `"blocks_changed"`} {
+		if !strings.Contains(err.Error(), w) {
+			t.Errorf("error %q does not name %s", err, w)
+		}
+	}
+}

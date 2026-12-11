@@ -178,6 +178,21 @@ type ActionSystem struct{}
 
 func (ActionSystem) Name() string { return "actions" }
 
+// Cadence is 1: the actions step on every tick.
+func (ActionSystem) Cadence(*State) int { return 1 }
+
+// Dirty is nil: the actions declare no dirty region.
+func (ActionSystem) Dirty(*State) []int { return nil }
+
+// Spec declares the actions after the liquids. An action's step moves
+// creatures, edits blocks and scenery (which dirties the liquids), changes
+// inventories and finishes commands.
+func (ActionSystem) Spec() SystemSpec {
+	all := []Facet{FacetEntities, FacetActions, FacetCommands, FacetBlocks, FacetLiquids, FacetScenery}
+	return SystemSpec{Version: 1, After: []string{"liquids"}, Reads: all, Writes: slices.Clone(all),
+		Emits: []string{"action_status_changed", "blocks_changed", "inventory_changed"}}
+}
+
 func (ActionSystem) Step(s *State, out *StepOutput) {
 	for i := 0; i < len(s.actions); {
 		a := &s.actions[i]
