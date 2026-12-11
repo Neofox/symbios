@@ -159,6 +159,9 @@ func Open(dir string, worldID contracts.WorldID, opts Options) (*Log, error) {
 	}
 	l.lock = lock
 	if err := l.load(); err != nil {
+		if l.jrnl != nil {
+			l.jrnl.Close()
+		}
 		l.release()
 		return nil, err
 	}

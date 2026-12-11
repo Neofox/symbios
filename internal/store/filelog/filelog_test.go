@@ -207,6 +207,73 @@ func TestAckLostAfterJournalWriteIsRecovered(t *testing.T) {
 	log.Close()
 }
 
+// The checkpoint file and its directory are fsynced before the journal line
+// is written, and the journal before Commit returns.
+func TestCommitFsyncsBeforeItsHooks(t *testing.T) {
+	dir := t.TempDir()
+	var synced []string
+	saved := syncFile
+	syncFile = func(f *os.File) error {
+		synced = append(synced, f.Name())
+		return saved(f)
+	}
+	t.Cleanup(func() { syncFile = saved })
+	w := filepath.Join(dir, string(testWorld))
+	var atCheckpoint, atJournal []string
+	log := open(t, dir, Options{
+		AfterCheckpointFile: func() error { atCheckpoint = slices.Clone(synced); return nil },
+		AfterJournalWrite:   func() error { atJournal = slices.Clone(synced); return nil },
+	})
+	synced = nil
+	mustCommit(t, log, runtime.Commit{Tick: 10, Events: events(1, 1, 10), Checkpoint: checkpoint(10, 1)})
+	tmp, cpDir, journal := filepath.Join(w, "checkpoints", "10.json.tmp"), filepath.Join(w, "checkpoints"), filepath.Join(w, "journal.jsonl")
+	if !slices.Equal(atCheckpoint, []string{tmp, cpDir}) {
+		t.Fatalf("synced by AfterCheckpointFile: %v, want the temp file then its directory", atCheckpoint)
+	}
+	if !slices.Equal(atJournal, []string{tmp, cpDir, journal}) {
+		t.Fatalf("synced by AfterJournalWrite: %v, want the journal after the checkpoint", atJournal)
+	}
+	synced = nil
+	mustCommit(t, log, runtime.Commit{Tick: 11, Events: events(2, 2, 11)})
+	if !slices.Equal(synced, []string{journal}) {
+		t.Fatalf("an event commit synced %v, want the journal", synced)
+	}
+}
+
+// Review focus 1: the journal's fsync fails after its write. Commit fails,
+// the log refuses later commits, and a reopened log holds the line.
+func TestJournalFsyncFailureFailsTheLog(t *testing.T) {
+	dir := t.TempDir()
+	syncErr := errors.New("injected: fsync failed")
+	saved := syncFile
+	syncFile = func(f *os.File) error {
+		if filepath.Base(f.Name()) == "journal.jsonl" {
+			return syncErr
+		}
+		return saved(f)
+	}
+	t.Cleanup(func() { syncFile = saved })
+	log := open(t, dir, Options{})
+	err := log.Commit(t.Context(), runtime.Commit{WorldID: testWorld, Tick: 0, Events: events(1, 1, 0), Checkpoint: checkpoint(0, 1)})
+	if !errors.Is(err, syncErr) {
+		t.Fatalf("commit whose journal fsync fails: %v", err)
+	}
+	if err := log.Commit(t.Context(), runtime.Commit{WorldID: testWorld, Tick: 1, Events: events(1, 1, 1)}); !errors.Is(err, ErrFailed) {
+		t.Fatalf("commit after a failed fsync: %v, want ErrFailed", err)
+	}
+	log.Close()
+	syncFile = saved
+
+	log = open(t, dir, Options{})
+	if c := log.Cursor(testWorld); c != 1 {
+		t.Fatalf("reopened cursor %d, want the written line's 1", c)
+	}
+	if cp := latest(t, log); cp.Tick != 0 {
+		t.Fatalf("reopened checkpoint %+v", cp)
+	}
+	log.Close()
+}
+
 func TestSecondOpenIsRefused(t *testing.T) {
 	dir := t.TempDir()
 	log := open(t, dir, Options{})
