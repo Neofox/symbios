@@ -80,6 +80,9 @@ func (a *trial) checkTick(t contracts.Tick, r world.LabTickReading) {
 	if r.FiniteML != a.startFinite+r.FiniteNetML {
 		a.fail(t, "finite_water", "%d mL stored, opening %d plus net transfers %d", r.FiniteML, a.startFinite, r.FiniteNetML)
 	}
+	if r.WaterResidualML != 0 || r.WaterResidualUL != 0 || r.NutrientResidual != 0 {
+		a.fail(t, "stores", "water %d mL + %d µL, nutrients %d", r.WaterResidualML, r.WaterResidualUL, r.NutrientResidual)
+	}
 	a.peakWait = max(a.peakWait, r.MaxWaitTicks)
 	if r.FiniteML > a.peakFinite {
 		a.peakFinite = r.FiniteML
@@ -180,7 +183,9 @@ func (a *trial) observe(s *world.State, events []contracts.WorldEvent) error {
 		a.fail(s.Tick, "bounded_wait", "pool hold waited %d ticks, limit %d", tick.MaxWaitTicks, a.soilEvery)
 	}
 	soil := s.Tick > 0 && s.Tick%a.soilEvery == 0
-	if !sample && !soil && !geometry {
+	// These small fixtures assert continuous exposure at a fixed support.
+	continuous := a.d.name == "sites" || a.d.name == "wetland" && s.Tick <= 216000
+	if !sample && !soil && !geometry && !continuous {
 		return nil
 	}
 	for _, p := range a.d.sites {
@@ -211,6 +216,9 @@ func (a *trial) observe(s *world.State, events []contracts.WorldEvent) error {
 			if _, ok := a.first[p.name+"_receded"]; ok {
 				a.mark(p.name+"_damp_uptake", s.Tick)
 			}
+		}
+		if a.d.name == "sites" && p.name == "east" && s.Tick <= a.d.duration {
+			a.require(s.Tick, v.Ground.Status == "ok" && v.Ground.DepthMM >= 125, "persistent_flood", "eastern plot must remain flooded throughout the comparison")
 		}
 		if a.d.name == "wetland" && p.name == "pond" && s.Tick <= 216000 {
 			if v.Ground.CapacityML <= 0 || v.Ground.WaterML != v.Ground.CapacityML {

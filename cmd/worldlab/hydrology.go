@@ -270,10 +270,11 @@ func (a *trial) evaluate() {
 				"new_pool", "empty site must refill under a new body")
 		}
 		if a.report.Experiment.Arm == "treatment" {
-			_, dip := a.first["below_saturation"]
+			if dip, ok := a.first["below_saturation"]; ok {
+				a.fail(dip, "retaining_wetland", "recharged bed fell below saturation during the dry window")
+			}
 			a.require(216000,
-				!dip &&
-					a.samples[216000].Budget.SeepageML > 0,
+				a.samples[216000].Budget.SeepageML > 0,
 				"retaining_wetland", "recharged bed must remain saturated during the dry window")
 		}
 	case "building":
@@ -308,9 +309,13 @@ func (a *trial) evaluate() {
 				s[damp].Root.ConditionPermille > s["east"].Root.ConditionPermille &&
 				s["east"].Ground.DepthMM >= 125,
 			"plant_sites", "damp plant must fare best under matched fertility and light")
-		a.require(81,
-			a.first["west_visible"] == 81 &&
-				a.first["middle_visible"] == 0,
+		middle, visible := a.first["middle_visible"]
+		a.require(0, visible && middle == 0, "initial_visibility", "middle plot must be visible at tick zero")
+		west, visible := a.first["west_visible"]
+		if visible && west < 81 {
+			a.fail(west, "doorway", "west plot visible before doorway opened")
+		}
+		a.require(81, visible && west == 81,
 			"doorway", "west plot must be hidden by the wall and revealed when the doorway opens")
 		_, far := a.first["east_visible"]
 		a.require(end, !far, "reach", "outside reach the flooded plot must not have a detailed soil band")
@@ -384,10 +389,18 @@ func compareArms(c, t *trial) {
 				a["garden"].Ground.LightPermille > 0 &&
 				b["garden"].Ground.WaterML < a["garden"].Ground.WaterML &&
 				b["garden"].Root.WaterRequestedML < a["garden"].Root.WaterRequestedML &&
-				b["section"].Ground.DepthMM > 0 &&
-				b["deck"].Ground.DepthMM == 0 &&
-				!b["deck"].Ground.Wet,
+				b["section"].Ground.DepthMM > 0,
 			"cover", "roof must intercept rain and light; water must move below the dry deck")
+		for _, arm := range []*trial{c, t} {
+			covered := arm.samples[18000].Sites
+			deck, below := covered["deck"].Ground, covered["section"].Ground
+			arm.require(18000, deck.Status == "ok" && deck.Material == "plank" && !deck.Wet && deck.DepthMM == 0 && below.DepthMM > 0,
+				"deck", "known dry plank must span a flooded section")
+			open := arm.samples[42021].Sites
+			arm.require(42021, open["deck"].Ground.Status == "unknown" && open["section"].Ground.Status == "ok" &&
+				open["section"].Ground.DepthMM > 0 && open["section"].Ground.LightPermille > below.LightPermille,
+				"deck_removed", "removing the plank must expose the still-flooded channel")
+		}
 		entity := b["entity"].Ground
 		t.require(18000,
 			entity.RainReceiver &&

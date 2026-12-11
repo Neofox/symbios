@@ -3,7 +3,9 @@ package main
 import (
 	"bytes"
 	"crypto/sha256"
+	"encoding/csv"
 	"encoding/hex"
+	"io"
 	"os"
 	"path/filepath"
 	"slices"
@@ -280,4 +282,131 @@ func TestW3ReportDamagedKernelTrace(t *testing.T) {
 		t.Fatalf("clean=%+v damaged=%+v", clean.report.FirstViolation, v)
 	}
 	t.Logf("deleted 1 mL at unsampled tick 3000: passed=%t %s", damaged.report.Passed, v.Detail)
+}
+
+func TestW3ReportCoverRemoval(t *testing.T) {
+	for _, arm := range []string{"control", "treatment"} {
+		d, in, e := experimentFor("cover", arm)
+		if e != nil {
+			t.Fatal(e)
+		}
+		var removed bool
+		_, e = runtime.RunLabWithInputs(d, 72000, func() time.Time { return time.Unix(0, 0) }, in, func(s *world.State, events []contracts.WorldEvent) error {
+			deck := s.LabGroundAt(world.Cell{X: 16, Y: 6, Z: 7})
+			section := s.LabGroundAt(world.Cell{X: 16, Y: 3, Z: 7})
+			if s.Tick == 18000 && (deck.Status != "ok" || deck.Material != "plank" || deck.Wet || section.DepthMM == 0) {
+				t.Fatalf("covered section: %+v %+v", deck, section)
+			}
+			for _, ev := range events {
+				if a := ev.Payload.ActionStatusChangedEvent; a != nil && a.Status == contracts.ActionStatusCompleted {
+					for _, entry := range in.Commands {
+						dig := entry.Command.Action.DigParams
+						if entry.Command.CommandID == a.CommandID && dig != nil && dig.Cell == (contracts.BlockPos{X: 16, Y: 6, Z: 7}) && deck.Status == "unknown" && section.DepthMM > 0 && section.LightPermille > 0 {
+							removed = true
+						}
+					}
+				}
+			}
+			return nil
+		})
+		if e != nil {
+			t.Fatal(e)
+		}
+		if !removed {
+			t.Fatalf("%s deck was never legally removed over the flowing section", arm)
+		}
+	}
+}
+
+func TestW3ReportEarliestCaseEvidence(t *testing.T) {
+	for _, name := range []string{"wetland", "sites"} {
+		d, _ := hydrologyCase(name)
+		data, in, e := experimentFor(name, "treatment")
+		if e != nil {
+			t.Fatal(e)
+		}
+		a := newTrial(d, "treatment", data, in, d.duration, 10000, t.TempDir())
+		if e = a.run(data, in); e != nil {
+			t.Fatal(e)
+		}
+		want := contracts.Tick(1234)
+		if name == "wetland" {
+			a.first["below_saturation"] = want
+		} else {
+			delete(a.first, "middle_visible")
+			want = 0
+		}
+		a.evaluate()
+		if v := a.report.FirstViolation; v == nil || v.Tick != want {
+			t.Errorf("%s localized first failure at %+v, want %d", name, v, want)
+		}
+	}
+}
+
+func TestW3ReportTransientStocks(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		tick world.LabTickReading
+	}{
+		{"soil water", world.LabTickReading{WaterResidualML: -1}},
+		{"fraction", world.LabTickReading{WaterResidualUL: -1}},
+		{"nutrient", world.LabTickReading{NutrientResidual: -1}},
+	} {
+		a := trial{report: contracts.LabReport{Passed: true, SampleEveryTicks: 10000}}
+		a.checkTick(0, world.LabTickReading{})
+		a.checkTick(4321, tc.tick)
+		a.checkTick(4322, world.LabTickReading{})
+		a.checkTick(10000, world.LabTickReading{})
+		if a.report.Passed || a.report.FirstViolation.Tick != 4321 {
+			t.Fatalf("%s transient not localized: %+v", tc.name, a.report.FirstViolation)
+		}
+	}
+}
+
+func TestW3ReportFloodContinuity(t *testing.T) {
+	d, _ := hydrologyCase("sites")
+	data, in, e := experimentFor("sites", "control")
+	if e != nil {
+		t.Fatal(e)
+	}
+	a := newTrial(d, "control", data, in, d.duration, 10000, t.TempDir())
+	discard := csv.NewWriter(io.Discard)
+	a.sites, a.regions, a.budgets, a.bodies = discard, discard, discard, discard
+	east := a.d.sites[2].at
+	_, e = runtime.RunLabWithInputs(data, 100, func() time.Time { return time.Unix(0, 0) }, in, func(s *world.State, evs []contracts.WorldEvent) error {
+		if s.Tick == 22 {
+			a.d.sites[2].at = a.d.sites[0].at
+		} else {
+			a.d.sites[2].at = east
+		}
+		return a.observe(s, evs)
+	})
+	if e != nil {
+		t.Fatal(e)
+	}
+	if a.report.Passed || a.report.FirstViolation.Tick != 22 {
+		t.Fatalf("intermediate loss of east plot flood: %+v", a.report.FirstViolation)
+	}
+}
+
+func TestW3ReportUnknownDeck(t *testing.T) {
+	d, _ := hydrologyCase("cover")
+	var trials []*trial
+	for _, arm := range arms(d) {
+		data, in, e := experimentFor(d.name, arm)
+		if e != nil {
+			t.Fatal(e)
+		}
+		a := newTrial(d, arm, data, in, d.duration, 10000, t.TempDir())
+		if e = a.run(data, in); e != nil {
+			t.Fatal(e)
+		}
+		trials = append(trials, a)
+	}
+	trials[0].samples[18000].Sites["deck"] = reading{Ground: world.LabGround{Status: "unknown"}}
+	compareArms(trials[0], trials[1])
+	v := trials[0].report.FirstViolation
+	if v == nil || v.Invariant != "deck" || v.Tick != 18000 {
+		t.Fatalf("unknown support certified as dry plank: %+v", v)
+	}
 }

@@ -170,6 +170,7 @@ func (s *State) rebuildBeds(changed []Cell) {
 		if i, ok := slices.BinarySearchFunc(f.Floor, c, compareFloor); ok && s.solid(s.at(c)) {
 			j, _ := f.patchIndex(rules.patchKey(c.X, c.Z))
 			s.relocateFilm(f.editPatch(j), bedBalance{Bed: c, FilmML: f.Floor[i].ML})
+			f.labStocks.markSparse()
 			f.Floor = slices.Delete(f.Floor, i, i+1)
 		}
 	}
@@ -215,6 +216,7 @@ func (s *State) rebuildPatch(origin Cell) {
 		next = &fieldPatch{Key: key}
 	}
 	f.detach()
+	f.labStocks.mark(key)
 	next.owner = f.owner
 	f.setPatchKey(&f.thermal, key, len(next.Zones) > 0)
 	// The old surfaces received their entire catch before the first
@@ -405,6 +407,7 @@ func (s *State) relocateFilm(p *fieldPatch, b bedBalance) {
 		b.Routing = false // the old spatial key can no longer supply it
 	}
 	if !ok {
+		s.fields.labStocks.markSparse()
 		s.fields.Pending = creditFilm(s.fields.Pending, b)
 		return
 	}
@@ -415,6 +418,7 @@ func (s *State) relocateFilm(p *fieldPatch, b bedBalance) {
 // Pending sites are rare. Look up only this patch's supported columns
 // rather than walking all unresolved sites on each edit.
 func (s *State) resolveSites(p *fieldPatch) {
+	s.fields.labStocks.markSparse()
 	pending := s.fields.Pending
 	for j, v := range p.terrain {
 		c := v.bed

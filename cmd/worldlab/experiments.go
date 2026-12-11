@@ -58,6 +58,7 @@ func hydrologyCase(name string) (design, error) {
 		d.compare = []contracts.Tick{41, 61, 3000, 6000, 18000, 36000, 36021, 39000, 72000}
 		d.sites = []probe{garden, site("roof", 18, 7, 10, ""), section, site("deck", 16, 6, 7, ""), site("wet", 14, 4, 10, ""), site("dry", 13, 4, 10, "")}
 		if name == "cover" {
+			d.compare = append(d.compare, 42001, 42021, 45000)
 			d.sites = append(d.sites, site("entity", 24, 4, 24, ""))
 		}
 	case "sites":
@@ -212,6 +213,9 @@ func experimentFor(name, arm string) (data runtime.WorldData, in runtime.LabInpu
 		if treated {
 			build(41, 18, 7, 10, "block.plank")
 			dig(36001, 18, 7, 10)
+		}
+		if name == "cover" {
+			dig(42001, 16, 6, 7)
 		}
 		if name == "heat" {
 			l.manifest.Soil.GroundwaterInitialFillPermille = 850

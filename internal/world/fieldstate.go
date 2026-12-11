@@ -12,7 +12,8 @@ type fieldGeneration struct{ marker byte }
 
 type fieldState struct {
 	fieldRecord
-	owner *fieldGeneration
+	owner     *fieldGeneration
+	labStocks *labStockIndex // optional derived measurement, never checkpointed
 
 	// Derived from the current surfaces and offsets, never saved.
 	poolCapped  bool // all offers checked with no free slot, reset by local changes
@@ -102,6 +103,7 @@ func (f *fieldState) clone() *fieldState {
 	}
 	f.owner = nil
 	out := *f
+	out.labStocks = nil
 	return &out
 }
 
@@ -126,6 +128,7 @@ func (f *fieldState) detach() {
 
 func (f *fieldState) editPatch(i int) *fieldPatch {
 	f.detach()
+	f.labStocks.mark(f.Patches[i].Key)
 	if p := f.Patches[i]; p.owner != f.owner {
 		out := *p
 		out.owner = f.owner

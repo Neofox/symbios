@@ -141,6 +141,7 @@ func (s *State) returnChange(source Cell, ml int64) int64 {
 	if !ok {
 		// No solid below the run. The physical floor is closed and
 		// owns change even after the last liquid cell disappears.
+		f.labStocks.markSparse()
 		base := surfaceColumn(source)
 		i, found := slices.BinarySearchFunc(f.Floor, base, compareFloor)
 		if !found {

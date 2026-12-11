@@ -305,6 +305,9 @@ func (pass *soilPass) evaporateWater(now [4]soilForcing, dtMS int64) {
 		}
 		return demand
 	}
+	if len(f.Floor) > 0 {
+		f.labStocks.markSparse()
+	}
 	for i := range f.Floor {
 		site := &f.Floor[i]
 		if x.slotAt(site.Base) == 0 {

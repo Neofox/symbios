@@ -1,6 +1,8 @@
 package world
 
 import (
+	"slices"
+
 	"symbios/generated/go/contracts"
 	"symbios/internal/blocks"
 )
@@ -8,6 +10,7 @@ import (
 // LabTickReading separates withdrawals observed at the roots this tick from
 // the cumulative credits of the water and nutrient ledgers.
 type LabTickReading struct {
+	WaterResidualML, WaterResidualUL, NutrientResidual    int64
 	RootWaterML, RootNutrients, UptakeML, UptakeNutrients int64
 	MaxWaitTicks                                          contracts.Tick
 	CapacityLimited                                       bool
@@ -69,7 +72,97 @@ func (s *State) LabTickReading() LabTickReading {
 			a.FiniteML += s.liquids.index.litersOf(b) * 1000
 		}
 	}
+	stock := f.measuredStock()
+	b := WaterBudget{fieldLedger: f.fieldLedger, StoredML: a.FiniteML + stock.ml + stock.ul/1000,
+		StoredRemainderUL: stock.ul % 1000, AvailableNutrients: stock.nutrients}
+	b.setLiquidTransfers(l)
+	b.LiquidToSeaML += f.SurfaceToSeaML
+	b.SpringOutML -= f.SurfaceToSpringML
+	b.closeIdentities()
+	a.WaterResidualML, a.WaterResidualUL, a.NutrientResidual = b.ResidualML, b.ResidualUL, b.NutrientResidual
 	return a
+}
+
+// Optional for lab readers. The owner marks a patch on first write. A read
+// replaces its previous measured stock with its actual current contents.
+// Untouched pages cost no work. Each restored or cloned state starts cold.
+type labStock struct{ ml, ul, nutrients int64 }
+type labStockIndex struct {
+	pages         map[patchKey]labStock
+	marked        map[patchKey]bool
+	dirty         []patchKey
+	total, sparse labStock
+	sparseChanged bool
+}
+
+func (a *labStockIndex) mark(key patchKey) {
+	if a != nil && !a.marked[key] {
+		a.marked[key] = true
+		a.dirty = append(a.dirty, key)
+	}
+}
+func (a *labStockIndex) markSparse() {
+	if a != nil {
+		a.sparseChanged = true
+	}
+}
+
+func measurePatchStock(p *fieldPatch) labStock {
+	stock := labStock{ml: p.GroundML, ul: p.GroundRemainderUL}
+	for _, zone := range p.Zones {
+		stock.ml += zone.WaterML
+		stock.ul += zone.WaterRemainderUL
+		stock.nutrients += zone.Nutrients
+	}
+	for _, bed := range p.Beds {
+		stock.ml += bed.FilmML
+		stock.ul += bed.FilmRemainderUL
+	}
+	return stock
+}
+
+func (f *fieldState) measuredStock() labStock {
+	a := f.labStocks
+	if a == nil {
+		a = &labStockIndex{pages: make(map[patchKey]labStock), marked: make(map[patchKey]bool), sparseChanged: true}
+		for _, p := range f.Patches {
+			a.mark(p.Key)
+		}
+		f.labStocks = a
+	}
+	for _, key := range a.dirty {
+		old := a.pages[key]
+		var current labStock
+		if i, ok := f.patchIndex(key); ok {
+			current = measurePatchStock(f.Patches[i])
+			a.pages[key] = current
+		} else {
+			delete(a.pages, key)
+		}
+		a.total.ml += current.ml - old.ml
+		a.total.ul += current.ul - old.ul
+		a.total.nutrients += current.nutrients - old.nutrients
+		delete(a.marked, key)
+	}
+	a.dirty = a.dirty[:0]
+	if a.sparseChanged {
+		a.sparse = labStock{}
+		for _, bed := range f.Pending {
+			a.sparse.ml += bed.FilmML
+			a.sparse.ul += bed.FilmRemainderUL
+		}
+		for _, floor := range f.Floor {
+			a.sparse.ml += floor.ML
+		}
+		a.sparseChanged = false
+	}
+	stock := a.total
+	stock.ml += a.sparse.ml + f.unflushedML
+	stock.ul += a.sparse.ul
+	for _, rain := range f.PoolRain {
+		stock.ml += rain.ML
+	}
+	return stock
 }
 
 // LabCapacityDelay localizes a funded, settled hold which would occupy
@@ -93,7 +186,11 @@ func (s *State) poolWait() (contracts.Tick, *LabCapacityDelay) {
 	var nav *Navigation
 	// Multiple funded films may feed the same pool. Compute its level
 	// from the combined whole-litre credits and actual layer populations.
-	var credits [maxLiquidBodies + 1]int64
+	type projection struct {
+		credits int64
+		layers  []int32
+	}
+	var shared [maxLiquidBodies + 1]projection
 	receiver := func(bed Cell) bodySlot {
 		foot := Cell{bed.X, bed.Y + 1, bed.Z}
 		if slot := x.slotAt(foot); slot != 0 {
@@ -105,7 +202,18 @@ func (s *State) poolWait() (contracts.Tick, *LabCapacityDelay) {
 		age = max(age, s.Tick-o.Since)
 		if amount := s.readyPool(o); amount >= 1000 {
 			if slot := receiver(o.Bed); slot != 0 {
-				credits[slot] += amount / 1000
+				p := &shared[slot]
+				p.credits += amount / 1000
+				foot := Cell{o.Bed.X, o.Bed.Y + 1, o.Bed.Z}
+				if x.slotAt(foot) == 0 && !fixedLevel(x.kindOf(slot)) {
+					if p.layers == nil {
+						p.layers = slices.Clone(x.layers(slot))
+					}
+					for len(p.layers) <= foot.Y {
+						p.layers = append(p.layers, 0)
+					}
+					p.layers[foot.Y]++
+				}
 			}
 		}
 	}
@@ -131,14 +239,12 @@ func (s *State) poolWait() (contracts.Tick, *LabCapacityDelay) {
 			body = x.idOf(slot)
 			level := x.levelOf(slot)
 			if !fixedLevel(x.kindOf(slot)) {
-				counts := x.layers(slot)
-				if x.slotAt(Cell{bed.X, bed.Y + 1, bed.Z}) == 0 {
-					added := make([]int32, max(len(counts), bed.Y+2))
-					copy(added, counts)
-					counts = added
-					counts[bed.Y+1]++
+				p := &shared[slot]
+				counts := p.layers
+				if counts == nil {
+					counts = x.layers(slot)
 				}
-				level = levelWith(x.baseMm, counts, bed.Y+2, x.litersOf(slot)+credits[slot])
+				level = levelWith(x.baseMm, counts, bed.Y+2, x.litersOf(slot)+p.credits)
 			}
 			depth = level - x.bottom(bed.Y+1)
 		}

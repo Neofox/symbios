@@ -711,3 +711,84 @@ func TestW3FullTableLevelChange(t *testing.T) {
 		t.Fatalf("live credit %d mL differs from restored %d mL", s.WaterBudget().FieldInML, r.WaterBudget().FieldInML)
 	}
 }
+
+func TestW3SharedClaimantDepth(t *testing.T) {
+	m, cat := fieldTestInputs(t)
+	center := Cell{3, 2, 3}
+	s := liquidTestState(t, m, cat, func(x, y, z int) uint16 {
+		if z == 3 && x >= 2 && x <= 4 && y >= 2 {
+			if (Cell{x, y, z}) == center {
+				return bt.Water
+			}
+			return air
+		}
+		if y <= 4 {
+			return bt.Stone
+		}
+		return air
+	}, []contracts.WaterBody{pool("wb_head", center, nil, []int32{0, 0, 1}, 1400)})
+	for _, x := range []int{2, 4} {
+		bed := Cell{x, 1, 3}
+		p := terrainPatch(t, s, bed)
+		p.Beds = creditFilm(p.Beds, bedBalance{Bed: bed, FilmML: 100000})
+		s.fields.AdmittedRainML += 100000
+		s.queuePool(bed, 100000)
+	}
+	for _, state := range []*State{s, requireRestores(t, s, "shared-claimant projection")} {
+		r := state.LabTickReading()
+		if r.CapacityLimited || state.WaterBudget().PendingML != 200000 {
+			t.Fatalf("300 L over three claimant columns should be 400 mm: %+v", r.Delay)
+		}
+		fieldWaterStep(t, state, LiquidSystem{})
+		for x := 2; x <= 4; x++ {
+			g := state.LabGroundAt(Cell{x, 1, 3})
+			if g.DepthMM != 400 || g.Body != "wb_head" || !blockNav(t, state).Standable(Cell{x, 2, 3}) {
+				t.Fatalf("settled 300 L geometry %+v", g)
+			}
+		}
+	}
+}
+
+func TestW3BetweenSampleStocks(t *testing.T) {
+	s := soilWorld(t, 0, 0, 0, false)
+	s.admitRain(contracts.WeatherRegionNorthwest, 4)
+	s.flushRain()
+	// Use ordinary owner writes, with a lost credit which is returned one
+	// tick later. The sampled endpoints are both balanced.
+	key := s.fields.Patches[0].Key
+	edit := func() *fieldPatch { i, _ := s.fields.patchIndex(key); return s.fields.editPatch(i) }
+	p := edit()
+	if len(p.Zones) == 0 || len(p.Beds) == 0 {
+		t.Fatal("missing test stocks")
+	}
+	p.Zones[0].WaterML += 2
+	p.GroundML += 2
+	s.fields.AdmittedRainML += 4
+	_ = s.LabTickReading()
+	for _, tc := range []struct {
+		name            string
+		mutate          func(*fieldPatch, int64)
+		water, nutrient int64
+	}{
+		{"soil", func(p *fieldPatch, n int64) { p.Zones[0].WaterML += n }, -1, 0},
+		{"film", func(p *fieldPatch, n int64) { p.Beds[0].FilmML += n }, -1, 0},
+		{"groundwater", func(p *fieldPatch, n int64) { p.GroundML += n }, -1, 0},
+		{"nutrients", func(p *fieldPatch, n int64) { p.Zones[0].Nutrients += n }, 0, -1},
+	} {
+		s.Tick++
+		tc.mutate(edit(), -1)
+		r := s.LabTickReading()
+		if r.WaterResidualML != tc.water || r.NutrientResidual != tc.nutrient {
+			t.Errorf("%s lost at %d: %+v", tc.name, s.Tick, r)
+		}
+		s.Tick++
+		tc.mutate(edit(), 1)
+		r = s.LabTickReading()
+		if r.WaterResidualML != 0 || r.NutrientResidual != 0 {
+			t.Fatal("restored stocks", r)
+		}
+	}
+	if err := s.CheckFieldBalances(); err != nil {
+		t.Fatal(err)
+	}
+}

@@ -150,6 +150,7 @@ func (s *State) reassignPoolRain() {
 			p.Beds = creditFilm(p.Beds, bedBalance{Bed: bed, FilmML: c.ML})
 			f.setActive(p.Key, true)
 		} else {
+			f.labStocks.markSparse()
 			f.Pending = creditFilm(f.Pending, bedBalance{Bed: a, FilmML: c.ML})
 		}
 	}

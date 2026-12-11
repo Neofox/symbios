@@ -65,9 +65,7 @@ func (s *State) WaterBudget() WaterBudget {
 	b.OpeningML = b.OpeningFiniteML
 	b.FiniteML = s.FiniteLiquidLiters("water") * 1000
 	l := s.LiquidLedger("water")
-	b.OtherInputsML, b.SpringOutML = l.InputIn*1000, l.SpringOut*1000
-	b.SeaOutML, b.LiquidToSeaML = l.SeaOut*1000, l.SeaIn*1000
-	b.FieldInML, b.FieldOutML = l.FieldIn*1000, l.FieldOut*1000
+	b.setLiquidTransfers(l)
 	if f := s.fields; f != nil {
 		b.fieldLedger = f.fieldLedger
 		b.LiquidToSeaML += f.SurfaceToSeaML
@@ -108,11 +106,21 @@ func (s *State) WaterBudget() WaterBudget {
 		b.CreditedFractionsML, b.StoredRemainderUL = ul/1000, ul%1000
 	}
 	b.StoredML = b.FiniteML + b.FilmML + b.SoilML + b.GroundwaterML + b.TransitML + b.CreditedFractionsML
+	b.closeIdentities()
+	return b
+}
+
+func (b *WaterBudget) setLiquidTransfers(l liquidLedger) {
+	b.OtherInputsML, b.SpringOutML = l.InputIn*1000, l.SpringOut*1000
+	b.SeaOutML, b.LiquidToSeaML = l.SeaOut*1000, l.SeaIn*1000
+	b.FieldInML, b.FieldOutML = l.FieldIn*1000, l.FieldOut*1000
+}
+
+func (b *WaterBudget) closeIdentities() {
 	b.ResidualML = b.StoredML - b.OpeningML - b.AdmittedRainML - b.OtherInputsML - b.SpringOutML - b.SeaOutML +
 		b.LiquidToSeaML + b.GroundwaterToSeaML + b.OpenEvaporationML + b.FilmEvaporationML + b.SoilEvaporationML + b.UptakeML
 	b.ResidualUL = b.StoredRemainderUL - b.OpeningRemainderUL
 	b.NutrientResidual = b.AvailableNutrients - b.OpeningNutrients - b.CompostNutrients + b.UptakeNutrients + b.ExcavatedNutrients
-	return b
 }
 
 // The checkpoint bounds both the cumulative input and the combined
