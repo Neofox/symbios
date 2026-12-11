@@ -242,3 +242,37 @@ func (p *liquidPass) admitPool(bed Cell) bool {
 	p.fill(c, b)
 	return true
 }
+
+// When a spread reaches a film during the dirty pass, the receiving body
+// exists now. Settle its funded stock before relevel and the next frontier
+// decision. Otherwise a new water cell can have a second, deep pool of
+// waiting water on its own bed until the next routing pass.
+func (p *liquidPass) takeFloodedFilm(c Cell, b bodySlot) {
+	s := p.t.s
+	if s.fields == nil || p.spec.Material != s.bundle.fields.water || c.Y == 0 {
+		return
+	}
+	bed := Cell{c.X, c.Y - 1, c.Z}
+	ml := s.filmML(bed)
+	if ml == 0 {
+		return
+	}
+	x := s.liquids.index
+	kind := x.kindOf(b)
+	switch kind {
+	case contracts.WaterBodyKindSea:
+		s.fields.SurfaceToSeaML += ml
+	case contracts.WaterBodyKindSpring:
+		s.fields.SurfaceToSpringML += ml
+	default:
+		liters := x.fieldCredit(b, x.litersOf(b), ml/1000)
+		if liters == 0 {
+			return
+		}
+		x.setBody(b, kind, x.levelOf(b), x.litersOf(b)+liters)
+		p.run.ledger.FieldIn += liters
+		ml = liters * 1000
+	}
+	s.takeFilm(bed, ml)
+	s.queuePool(bed, s.filmML(bed))
+}

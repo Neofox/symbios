@@ -86,25 +86,11 @@ func (s *State) WaterBudget() WaterBudget {
 		}
 		// Offers are holds on supported films. Count their waiting
 		// volume only in the diagnostic, never a second time in storage.
-		var nav *Navigation
-		spec, _ := s.bundle.specOf(s.bundle.fields.water)
 		for _, offer := range f.Pools {
 			b.PendingML += offer.ML
-			b.MaxWaitTicks = max(b.MaxWaitTicks, s.Tick-offer.Since)
-			// One cell at the feet remains passable. An independent
-			// column can block the cell above it once a whole layer
-			// and the next layer's spread depth are both funded.
-			if !b.CapacityLimited && offer.ML/1000*1000 >= surfaceLayerML+spec.MinDepthMm*columnMLPerMM {
-				bed := offer.Bed
-				if !s.volume.Inside(bed.X, bed.Y+2, bed.Z) {
-					continue
-				}
-				if nav == nil {
-					nav, _ = s.Navigation()
-				}
-				b.CapacityLimited = nav != nil && nav.Standable(Cell{bed.X, bed.Y + 1, bed.Z})
-			}
 		}
+		age, delay := s.poolWait()
+		b.MaxWaitTicks, b.CapacityLimited = age, delay != nil
 		for _, p := range f.Patches {
 			b.FilmML += s.patchRain(p, false)
 			b.GroundwaterML += p.GroundML

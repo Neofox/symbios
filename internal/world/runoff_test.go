@@ -438,6 +438,36 @@ func TestW3RunoffWaterReceiver(t *testing.T) {
 	}
 }
 
+// Once routed water reaches an occupied bed it has a physical receiver.
+// Its clearance cannot depend on finishing unrelated upstream work.
+func TestW3RunoffReadyReceiver(t *testing.T) {
+	s := rainColumns(t, contracts.WaterBodyKindSea)
+	from, to := Cell{1, 1, 2}, Cell{2, 1, 2}
+	p := terrainPatch(t, s, from)
+	p.Beds = creditFilm(p.Beds, bedBalance{Bed: from, FilmML: 209347})
+	s.fields.AdmittedRainML += 209347
+	s.moveFilm(from, to, 209347, true)
+	if len(s.fields.Pools) != 1 || s.readyPool(s.fields.Pools[0]) != 209347 {
+		t.Fatal("arrival at existing pool did not offer its water")
+	}
+	// The next soil step may seed that site while an older walk is
+	// still finding the other contributors to the outlet.
+	a := terrainPatch(t, s, to)
+	i, ok := slices.BinarySearchFunc(a.Beds, to, compareBalance)
+	if !ok {
+		t.Fatal("missing funded outlet")
+	}
+	a.Beds[i].Routing = true
+	s.fields.Surface.Seeds = append(s.fields.Surface.Seeds, to)
+	if s.readyPool(s.fields.Pools[0]) != 209347 {
+		t.Fatal("a routing flag withheld settled outlet water")
+	}
+	fieldWaterStep(t, s, LiquidSystem{})
+	if b := s.WaterBudget(); b.FieldInML != 209000 || b.FilmML != 347 || b.ResidualML != 0 {
+		t.Fatalf("outlet credit %+v", b)
+	}
+}
+
 func TestW3RunoffInvalidCheckpoint(t *testing.T) {
 	s, c := runoffLayout(t, 48, 32, 4, 4, contracts.Vec3{}, false)
 	runoffPulse(t, s, c.floor, 90000)
@@ -545,5 +575,33 @@ func TestW3RunoffWaitingAge(t *testing.T) {
 	runoffFinish(t, s, 1)
 	if len(s.fields.Pools) != 3 || s.fields.Pools[0].Since != first || s.fields.Pools[0].ML != 125000 {
 		t.Fatalf("overtopping reset a funded waiting site's age: %+v", s.fields.Pools)
+	}
+}
+
+// A funding hold from a preceding contour remains visible until the writer
+// can resolve it. Its transient concentration in one column does not predict
+// the depth after the open two-column basin has balanced.
+func TestW3OpenContourPassability(t *testing.T) {
+	s, c := runoffLayout(t, 48, 32, 4, 4, contracts.Vec3{}, false)
+	runoffPulse(t, s, c.floor, 250000)
+	s.queuePool(c.floor, 250000)
+	if s.routeSurface(1) != 1 || s.fields.Surface.Walk == nil {
+		t.Fatal("open contour was not staged")
+	}
+	b := s.WaterBudget()
+	if b.PendingML != 250000 || b.FilmML != 250000 || b.CapacityLimited {
+		t.Fatalf("premature isolated-column access verdict: %+v", b)
+	}
+	r := requireRestores(t, s, "open contour")
+	for _, state := range []*State{s, r} {
+		runoffFinish(t, state, 1)
+		fieldWaterStep(t, state, LiquidSystem{})
+		a, ok := state.FieldAt(c.floor)
+		if !ok || a.DepthMM != 500 || !blockNav(t, state).Standable(Cell{c.floor.X, c.floor.Y + 1, c.floor.Z}) || state.WaterBudget().PendingML != 0 {
+			t.Fatalf("actual resolved geometry %+v %+v", a, state.WaterBudget())
+		}
+	}
+	if mustHash(t, r) != mustHash(t, s) {
+		t.Fatal("open contour restore diverged")
 	}
 }

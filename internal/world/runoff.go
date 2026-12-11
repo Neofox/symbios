@@ -115,7 +115,11 @@ func (s *State) readyPool(o poolOffer) int64 {
 	if !ok || f.Pools[i] != o {
 		return 0
 	}
-	if w := f.Surface.Walk; w != nil && (w.contains(surfaceColumn(o.Bed)) || w.Outlet != nil && *w.Outlet == o.Bed) {
+	// A walk never borrows film from its outlet. When that outlet is
+	// already liquid the funded offer has a real receiver, independent of
+	// the remaining upstream traversal.
+	direct := s.at(Cell{o.Bed.X, o.Bed.Y + 1, o.Bed.Z}) == s.bundle.fields.water
+	if w := f.Surface.Walk; w != nil && (w.contains(surfaceColumn(o.Bed)) || !direct && w.Outlet != nil && *w.Outlet == o.Bed) {
 		return 0
 	}
 	p, _ := s.fieldColumn(o.Bed.X, o.Bed.Z)
@@ -123,7 +127,7 @@ func (s *State) readyPool(o poolOffer) int64 {
 		return 0
 	}
 	j, ok := slices.BinarySearchFunc(p.Beds, o.Bed, compareBalance)
-	if !ok || p.Beds[j].Routing {
+	if !ok || !direct && p.Beds[j].Routing {
 		return 0
 	}
 	return s.poolAmount(o.Bed, min(o.ML, p.Beds[j].FilmML))
@@ -312,6 +316,10 @@ func (s *State) moveFilm(from, to Cell, ml int64, onward bool) {
 	f.setActive(p.Key, true)
 	f.RunoffML += ml
 	if onward {
+		if s.at(Cell{to.X, to.Y + 1, to.Z}) == s.bundle.fields.water {
+			s.queuePool(to, s.filmML(to))
+			return
+		}
 		j, _ = slices.BinarySearchFunc(p.Beds, to, compareBalance)
 		if !p.Beds[j].Routing {
 			p.Beds[j].Routing = true
