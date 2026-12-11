@@ -95,7 +95,10 @@ def verify(samples, summary):
                     bucket.temperature_sum += temperature
                     bucket.daylit_samples += clear > 0
                     bucket.warm_samples += condition.startswith("warm_")
-        require(all(a >= b for a, b in zip(this_ledger, last_ledger)), f"tick {tick}: decreasing ledger")
+        # springOut is signed net flow: a spring can absorb water. The three
+        # remaining counters record cumulative transfers in one direction.
+        for name, current, previous in zip(LEDGER[1:], this_ledger[1:], last_ledger[1:]):
+            require(current >= previous, f"tick {tick}: decreasing {name}")
         if tick == 0:
             require(this_ledger == last_ledger, "expected an empty initial ledger")
         elif this_ledger[3] > last_ledger[3]:
