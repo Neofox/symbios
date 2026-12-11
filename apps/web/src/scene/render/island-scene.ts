@@ -37,6 +37,7 @@ import { Readiness } from "./readiness.ts";
 import { addConstructionColumns, buildScatter, type Scatter } from "./scatter.ts";
 import { createWater, type WaterRig } from "./water.ts";
 import { createFalls, type FallsRig } from "./falls.ts";
+import { createRain } from "./rain.ts";
 import { createFireflies, type Fireflies } from "./fireflies.ts";
 import { lampStrength, lightStaticProps, setLampStrength } from "./lamplight.ts";
 import { GroundContacts } from "./contact-shadows.ts";
@@ -436,8 +437,11 @@ export class IslandScene {
     return this.#dpr;
   }
 
-  /** One frame. `now` is the wall clock (performance.now()). */
-  frame(now: number): void {
+  #labTime = 0;
+  #rain: ReturnType<typeof createRain> | undefined;
+
+  /** A paused experiment still accepts camera input. */
+  frame(now: number, lab?: "playing" | "paused"): void {
     const dtMs = this.#last ? Math.min(250, now - this.#last) : 16;
     this.#last = now;
     const dt = dtMs / 1000;
@@ -446,7 +450,9 @@ export class IslandScene {
 
     const d = this.driver;
     if (d) {
-      d.tick(now);
+      // Only the regular observer expects unsolicited heartbeats. A lab socket
+      // waits at the last requested tick and times out outstanding requests itself.
+      if (!lab) d.tick(now);
       this.interp.setFrozen(d.info.phase !== "live");
       const env = d.store.environment;
       if (env) {
@@ -455,7 +461,8 @@ export class IslandScene {
       }
     }
     this.interp.update(now, dtMs);
-    sceneUniforms.uTime.value += dt;
+    const effectsDt = lab === "paused" ? 0 : dt;
+    sceneUniforms.uTime.value += effectsDt;
 
     const l = (this.lighting = lightingFor(this.timeOfDay, this.daylight));
     sceneUniforms.uNight.value = l.night;
@@ -479,9 +486,17 @@ export class IslandScene {
       }
     }
     this.#contacts?.trackFeet(creatures);
-    this.fireflies?.update(dt, l.night);
-    this.falls?.update(now, l);
+    this.fireflies?.update(effectsDt, l.night);
     this.rig.update(dt);
+    if (lab) {
+      this.#labTime += effectsDt * 1000;
+      if (!this.#rain) {
+        this.#rain = createRain();
+        this.scene.add(this.#rain.lines);
+      }
+      this.#rain.update(this.#labTime / 1000, this.rig.cur, d?.store.environment, this.ground);
+    }
+    this.falls?.update(lab ? this.#labTime : now, l);
     this.#applyLighting(l);
     // Aerial perspective: distant land and sea fade into the horizon colour.
     (this.scene.fog as FogExp2).density = this.rig.cur.perspective ? FOG_DENSITY : 0;
@@ -600,6 +615,7 @@ export class IslandScene {
     this.#contacts?.dispose();
     this.water?.dispose();
     this.falls?.dispose();
+    this.#rain?.dispose();
     this.renderer.dispose();
   }
 }

@@ -1,4 +1,5 @@
-import type { Entity, WorldEvent } from "@symbios/contracts";
+import type { Entity, Environment, WaterBody, WorldEvent } from "@symbios/contracts";
+import { readings } from "./readings.ts";
 import type { ConnectionInfo } from "../stream/driver.ts";
 import type { MetricsSnapshot } from "../render/metrics.ts";
 
@@ -18,12 +19,22 @@ const CSS = `
 .hud .card::before,.hud .card::after{content:"";position:absolute;top:4px;width:6px;height:6px;border-radius:50%;background:radial-gradient(circle at 35% 35%,#b9b3a7,#4a4540 70%)}
 .hud .card::before{left:4px}.hud .card::after{right:4px}
 .hud .tl{top:14px;left:14px;width:236px}
-.hud .bl{bottom:14px;left:14px;display:flex;gap:5px;flex-wrap:wrap;max-width:520px;padding:9px 12px}
+.hud .bl{bottom:max(14px,env(safe-area-inset-bottom));left:14px;display:flex;gap:6px;flex-wrap:wrap;align-items:center;max-width:min(520px,100vw - 60px);padding:9px 12px}
+.hud .tools{position:absolute;bottom:calc(100% + 9px);left:-3px;min-width:calc(100% - 28px);width:max-content;max-width:min(480px,100vw - 64px);display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+.hud .tools[hidden],.hud .br[hidden]{display:none}
+.hud .weather{display:grid;grid-template-columns:1fr 1fr;gap:5px 14px;border-top:1px solid #bba476;margin-top:7px;padding-top:7px}
+.hud .weather div{display:flex;justify-content:space-between;align-items:baseline;color:#705330;gap:4px}
+.hud .weather b{font:600 12px/1.5 system-ui,sans-serif;font-variant-numeric:tabular-nums;color:#3d2c19}
+.hud .water{grid-column:1/-1}
+.hud .tl{font-variant-numeric:tabular-nums;max-height:calc(100% - 144px);overflow:auto}
+.hud .weather-head{margin-top:7px;text-transform:capitalize;font-weight:bold}
+.hud .weather-head span:last-child{float:right}
+.hud button:disabled{opacity:.55;cursor:default}
 .hud .br{bottom:14px;right:14px;width:252px;font:10.5px/1.45 ui-monospace,Menlo,monospace;color:#4a3720;opacity:.92}
 .hud .tr{top:14px;right:14px;width:224px}
 .hud h1{font-size:15px;font-weight:700;margin:0 0 6px;letter-spacing:.01em;display:flex;justify-content:space-between;align-items:center;color:#4a2c12;border-bottom:1px solid rgba(107,68,38,.35);padding-bottom:5px;font-variant:small-caps}
 .hud .badge{font:700 9.5px/1 ui-rounded,system-ui,sans-serif;padding:3px 7px;border-radius:4px;color:#fff8e6;text-transform:uppercase;letter-spacing:.08em;box-shadow:inset 0 -1px 0 rgba(0,0,0,.25)}
-.hud .row{display:flex;justify-content:space-between;color:#6b5133;font-size:11px}
+.hud .row{display:flex;gap:6px;justify-content:space-between;color:#6b5133;font-size:11px}
 .hud .act{font-size:14px;font-weight:700;margin:7px 0 4px;color:#3a2a17;font-style:italic}
 .hud .bar{height:7px;border-radius:2px;background:#d9c08e;box-shadow:inset 0 1px 2px rgba(60,35,10,.45);overflow:hidden;margin:2px 0 5px;border:1px solid rgba(107,68,38,.45)}
 .hud .bar>i{display:block;height:100%;background:#c8792e;background-image:repeating-linear-gradient(90deg,rgba(255,255,255,.0) 0 9px,rgba(60,30,0,.18) 9px 10px)}
@@ -37,6 +48,16 @@ const CSS = `
 .hud select{color:#3a2a17;background:#f6e7c4;text-shadow:none}
 .hud .warn{color:#9b3420}
 .hud.hidden .card{display:none}
+@media(max-width:870px){.hud .br{display:none}.hud .tr{top:auto;bottom:130px}}
+@media(max-width:740px){
+  .hud:not(.expanded) .needs{grid-template-columns:46px 1fr 52px 1fr;gap:1px 5px;font-size:10.5px}
+  .hud:not(.expanded) .animation,.hud:not(.expanded) .ev:not(.warn),
+  .hud:not(.expanded) .act ~ .weather .secondary{display:none}
+  .hud:not(.expanded) .weather{gap:2px 14px;margin-top:5px;padding-top:5px}
+  .hud:not(.expanded) .weather-head{margin-top:4px}
+}
+@media(pointer:coarse){.hud select,.hud button{min-height:36px}}
+@media(max-height:520px){.hud .tl{max-height:calc(100% - 120px)}.hud .br{display:none}}
 `;
 
 const PHASE_COLOR: Record<string, string> = {
@@ -58,6 +79,7 @@ export class Hud {
   readonly #creature: HTMLDivElement;
   readonly #metrics: HTMLDivElement;
   readonly #controls: HTMLDivElement;
+  readonly #tools: HTMLDivElement;
   readonly #selected: HTMLDivElement;
   readonly #buttons: { el: HTMLButtonElement; active?: () => boolean }[] = [];
 
@@ -71,6 +93,10 @@ export class Hud {
     this.#creature = document.createElement("div");
     this.#metrics = card("br");
     this.#controls = card("bl");
+    this.#tools = card("tools");
+    this.#tools.hidden = true;
+    this.#metrics.hidden = true;
+    this.#controls.append(this.#tools);
     this.#selected = card("tr");
     this.#selected.style.display = "none";
     this.#status.append(this.#creature);
@@ -86,11 +112,19 @@ export class Hud {
     return !this.root.classList.contains("hidden");
   }
 
-  addControl(el: HTMLElement): void {
-    this.#controls.append(el);
+  addControl(el: HTMLElement, tools = false): void {
+    (tools ? this.#tools : this.#controls).append(el);
   }
 
-  addButtons(b: HudButtons): void {
+  toggleTools(): void {
+    this.#tools.hidden = !this.#tools.hidden;
+    this.#metrics.hidden = this.#tools.hidden;
+    this.root.classList.toggle("expanded", this.toolsOpen);
+  }
+
+  get toolsOpen(): boolean { return !this.#tools.hidden; }
+
+  addButtons(b: HudButtons, tools = false): void {
     for (const [label, spec] of Object.entries(b)) {
       const el = document.createElement("button");
       el.textContent = label;
@@ -98,13 +132,17 @@ export class Hud {
         spec.onClick();
         this.refreshButtons();
       };
-      this.#controls.append(el);
+      this.addControl(el, tools);
       this.#buttons.push(spec.active ? { el, active: spec.active } : { el });
     }
   }
 
   refreshButtons(): void {
-    for (const b of this.#buttons) if (b.active) b.el.classList.toggle("on", b.active());
+    for (const b of this.#buttons) if (b.active) {
+      const on = b.active();
+      b.el.classList.toggle("on", on);
+      b.el.setAttribute("aria-pressed", String(on));
+    }
   }
 
   update(args: {
@@ -118,15 +156,19 @@ export class Hud {
     warnings: string[];
     selected: Entity | undefined;
     streamName: string;
+    labState: "running" | "paused" | "stopped" | undefined;
+    calendar: string | undefined;
+    environment: Environment | undefined;
+    water: readonly WaterBody[] | undefined;
   }): void {
     const { info, creature: c } = args;
     const hh = Math.floor(args.timeOfDay * 24);
     const mm = Math.floor((args.timeOfDay * 24 - hh) * 60);
     const clock = `${String(hh).padStart(2, "0")}:${String(mm).padStart(2, "0")}`;
-    const head = `<h1><span>Genesis Island · ${clock}</span><span class="badge" style="background:${PHASE_COLOR[info.phase] ?? "#777"}">${info.phase}</span></h1>
-<div class="row"><span>tick ${args.tick}</span><span>rev ${info.revision ?? "–"}</span><span>seq ${info.eventCursor}</span></div>
-<div class="row"><span>${esc(info.detail)}</span><span>${info.epoch ? info.epoch.slice(0, 9) + "…" : ""}</span></div>
-<div class="row"><span>stream: ${esc(args.streamName)}</span><span>resyncs ${info.resyncCount}</span></div>`;
+    const badge = info.phase === "live" ? args.labState ?? (args.streamName === "live" ? "live" : "replay") : info.phase;
+    const color = badge === "paused" ? "#956020" : badge === "stopped" ? "#943523" : PHASE_COLOR[info.phase];
+    const head = `<h1><span>${args.labState ? "World Lab" : "Genesis Island"} · ${clock}</span><span class="badge" style="background:${color}">${badge}</span></h1>
+<div class="row"><span>${esc(args.calendar ?? args.streamName)}</span><span>Tick ${args.tick.toLocaleString("en-US")}</span></div>`;
     let body = "";
     if (c) {
       const a = c.activity;
@@ -139,16 +181,26 @@ export class Hud {
           .map((k) => `<span>${k}</span><div class="bar"><i style="width:${Math.round(n[k] * 100)}%;background:${needColor(n[k])}"></i></div>`)
           .join("")}</div>`;
       }
-      body += `<div class="row"><span>animation</span><span>${args.clip ?? "–"}</span></div>`;
+      body += `<div class="row animation"><span>animation</span><span>${args.clip ?? "–"}</span></div>`;
     }
-    const ev = args.events.slice(-4).reverse();
+    const r = readings(args.environment, args.water);
+    if (r.region) {
+      const field = (label: string, value?: string, style = "") => value === undefined ? "" :
+        `<div class="${style}"><span>${label}</span><b>${esc(value)}</b></div>`;
+      body += `<div class="weather-head"><span>${esc(r.region)}</span><span>${esc(r.condition ?? "")}</span></div>
+<div class="weather">${field("Air", r.temp)}${field("Rain", r.rain)}${field("Cloud", r.cloud, "secondary")}${field("Light", r.light, "secondary")}${field("Wind", r.wind, "secondary")}${field("Humidity", r.humidity, "secondary")}</div>
+<div class="weather">${field("Pond", r.pond, "water")}${field("Lake", r.lake, "water")}${field("Breach pool", r.breach, "water")}</div>`;
+    }
+    const ev = args.events.filter(({ payload }) => payload.type !== "blocks_changed" || payload.cause !== "flow").slice(-2).reverse();
     if (ev.length) body += `<div class="ev">${ev.map((e) => `<div>#${e.seq} ${esc(describe(e))}</div>`).join("")}</div>`;
     if (args.warnings.length) body += `<div class="ev warn">${args.warnings.slice(-2).map((w) => `<div title="${esc(w)}">${esc(w)}</div>`).join("")}</div>`;
     this.#status.innerHTML = head;
     this.#creature.innerHTML = body;
     this.#status.append(this.#creature);
     const m = args.metrics;
-    this.#metrics.innerHTML = `frame p50 ${m.intervalP50.toFixed(1)} · p95 ${m.intervalP95.toFixed(1)} · p99 ${m.intervalP99.toFixed(1)} ms<br>
+    this.#metrics.innerHTML = `rev ${info.revision ?? "–"} · seq ${info.eventCursor} · resyncs ${info.resyncCount}<br>
+${esc(info.detail)}<br>
+frame p50 ${m.intervalP50.toFixed(1)} · p95 ${m.intervalP95.toFixed(1)} · p99 ${m.intervalP99.toFixed(1)} ms<br>
 cpu   p50 ${m.cpuP50.toFixed(2)} · p95 ${m.cpuP95.toFixed(2)} ms${m.gpuP50 !== undefined ? `<br>gpu   p50 ${m.gpuP50.toFixed(2)} · p95 ${m.gpuP95!.toFixed(2)} ms` : ""}<br>
 ${m.calls} calls · ${(m.triangles / 1000).toFixed(0)}k tris · dpr ${m.pixelRatio.toFixed(2)}<br>
 ${m.width}×${m.height}${m.heapMB !== undefined ? ` · heap ${m.heapMB.toFixed(0)} MB` : ""}<br>
@@ -183,6 +235,8 @@ function esc(s: string): string {
 function describe(e: WorldEvent): string {
   const p = e.payload;
   switch (p.type) {
+    case "blocks_changed":
+      return p.cause === "flow" ? "Water changed" : p.cause.replaceAll("_", " ");
     case "action_status_changed":
       return `${p.kind.replace("_", " ")} ${p.status}`;
     case "inventory_changed":

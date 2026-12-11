@@ -1,0 +1,35 @@
+import { describe, expect, it } from "vitest";
+import { EnvironmentFixtures } from "@symbios/contracts/fixtures";
+import { islandBlocks } from "../fixtures/island-export.ts";
+import { BOOKMARKS } from "./camera.ts";
+import { createRain } from "./rain.ts";
+
+describe("regional rain", () => {
+  it("only draws measured precipitation in the sampled quadrant, moving on the effects clock", () => {
+    const { ground } = islandBlocks();
+    const rain = createRain();
+    const env = EnvironmentFixtures["regional-weather"]!;
+    const pond = BOOKMARKS.pond!;
+    const points = () => Array.from(rain.lines.geometry.getAttribute("position").array)
+      .slice(0, rain.lines.geometry.drawRange.count * 3);
+    rain.update(0, pond, env, ground);
+    const wet = points();
+    expect(wet.length).toBeGreaterThan(0);
+    for (let i = 0; i < wet.length; i += 6) {
+      expect(wet[i]).toBeGreaterThanOrEqual(0);
+      expect(wet[i + 2]).toBeGreaterThanOrEqual(0);
+      expect(wet[i + 1]).toBeGreaterThanOrEqual(ground.exterior(wet[i]!, wet[i + 2]!)?.topY ?? -8);
+    }
+    rain.update(0, pond, env, ground);
+    expect(points()).toEqual(wet);
+    rain.update(0.05, pond, env, ground);
+    expect(points()).not.toEqual(wet);
+    rain.update(1, BOOKMARKS.lake!, env, ground);
+    expect(points()).toHaveLength(0);
+    rain.update(2, pond, { ...env, variables: [] }, ground);
+    expect(points()).toHaveLength(0);
+    rain.update(3, pond, { ...env, variables: env.variables.map((v) => ({ ...v, value: 0 })) }, ground);
+    expect(points()).toHaveLength(0);
+    rain.dispose();
+  });
+});

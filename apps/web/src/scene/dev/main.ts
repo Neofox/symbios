@@ -9,16 +9,19 @@ import { IslandScene, type Quality } from "../render/island-scene.ts";
 import type { StreamDriver } from "../stream/driver.ts";
 import type { ReplayTransport } from "../stream/replay.ts";
 import { liveSession, WsTransport } from "../stream/ws.ts";
+import { labSession, LabTransport } from "../stream/lab.ts";
 import { Hud } from "./hud.ts";
+import { calendarLabel } from "./readings.ts";
 import { bindCameraInput } from "./input.ts";
 
 /**
  * 0B harness. By default it observes the live runtime for wld_island over its WebSocket stream (hello,
  * snapshot, deltas, events and heartbeats), with event pages and the verified `/blocks` download
- * over HTTP, all through the same-origin `/v1` API; the Vite dev server proxies it to the runtime. With `stream=` it replays a recording with the runtime
+ * over HTTP, all through the same-origin `/v1` API. With `stream=lab` it drives a private
+ * World Lab experiment through the lab dev server. Other streams replay a recording with the runtime
  * stopped: the synthetic day stream or a contract fixture, with the committed block export as the
  * recording's block download. URL parameters (all optional):
- *   stream=day|island-walk|revision-gap|epoch-change|dig-a-hole|build-a-wall|breach-the-lake   view=island|home|creature|cabin|pond|garden|breach
+ *   stream=lab|day|island-walk|revision-gap|epoch-change|dig-a-hole|build-a-wall|breach-the-lake   view=island|home|creature|cabin|pond|garden|breach
  *   seek=<sim seconds into the day stream>  rate=<replay speed>  quality=high|balanced|low
  *   dpr=<fixed pixel ratio>  hud=0  follow=1  cinematic=1  bench=<seconds>
  */
@@ -26,6 +29,9 @@ import { bindCameraInput } from "./input.ts";
 const params = new URLSearchParams(location.search);
 const replayName = params.get("stream");
 const live = replayName === null;
+declare const __LAB_VIEWER__: boolean;
+const labEnabled = typeof __LAB_VIEWER__ !== "undefined" && __LAB_VIEWER__;
+const experiment = replayName === "lab";
 const streamName = live ? "live" : replayName;
 /** The live observer's world: explicit, never guessed. */
 const LIVE_WORLD = "wld_island";
@@ -34,11 +40,11 @@ const base = "./";
 declare global {
   interface Window {
     symbios?: {
-      readonly mode: "live" | "replay";
+      readonly mode: "live" | "replay" | "lab";
       scene: IslandScene;
       driver: StreamDriver;
       sync: BlockSync;
-      transport: ReplayTransport | WsTransport;
+      transport: ReplayTransport | WsTransport | LabTransport;
       /** The scene draws an accepted baseline of the current epoch. */
       readonly ready: boolean;
       bench?: unknown;
@@ -68,7 +74,7 @@ async function main(): Promise<void> {
   await nextTask();
   const canvas = document.querySelector<HTMLCanvasElement>("#scene")!;
   const banner = statusBanner();
-  banner(live ? `live ${LIVE_WORLD}: connecting to the runtime` : `replay ${replayName}: loading`, "info");
+  banner(experiment ? "Starting World Lab…" : live ? `live ${LIVE_WORLD}: connecting to the runtime` : `replay ${replayName}: loading`, "info");
   const world = parse("WorldManifest", islandManifest);
   await nextTask();
   const dpr = params.get("dpr");
@@ -83,7 +89,8 @@ async function main(): Promise<void> {
   // ---- stream and block source
   let driver: StreamDriver;
   let sync: BlockSync;
-  let transport: ReplayTransport | WsTransport;
+  let transport: ReplayTransport | WsTransport | LabTransport;
+  let lab: LabTransport | undefined;
   let replay: ReplayTransport | undefined;
   if (live) {
     // Same origin: the deployed page's own API, or the dev server's /v1 proxy to the runtime.
@@ -94,6 +101,11 @@ async function main(): Promise<void> {
       origin: location.origin,
     });
     ({ driver, sync, transport } = session);
+  } else if (experiment) {
+    const initial = await fetchRecordedWorld(`${base}${RECORDED_WORLD_PATH}`);
+    const session = labSession(initial, world.blocks);
+    ({ driver, sync, transport } = session);
+    lab = session.transport;
   } else {
     const recorded = await fetchRecordedWorld(`${base}${RECORDED_WORLD_PATH}`);
     const session = replaySession({
@@ -110,7 +122,9 @@ async function main(): Promise<void> {
   if (transport instanceof WsTransport) transport.start();
 
   // ---- camera
-  const view = BOOKMARKS[params.get("view") ?? "island"] ?? BOOKMARKS.island!;
+  const requested = params.get("view");
+  const initialView = lab && (!requested || requested === "creature") ? "pond" : requested ?? "island";
+  const view = Object.hasOwn(BOOKMARKS, initialView) ? BOOKMARKS[initialView]! : BOOKMARKS.island!;
   scene.rig.go(view, true);
   const followCreature = () => {
     scene.rig.follow = {
@@ -121,30 +135,63 @@ async function main(): Promise<void> {
       },
     };
   };
-  if (params.get("follow") === "1" || params.get("view") === "creature") followCreature();
+  if (!lab && (params.get("follow") === "1" || params.get("view") === "creature")) followCreature();
   if (params.get("cinematic") === "1") {
     scene.rig.cinematic = true;
-    followCreature();
+    if (!lab) followCreature();
   }
 
   // ---- HUD and controls
   const hud = new Hud(document.body);
   hud.visible = params.get("hud") !== "0" && params.get("cinematic") !== "1";
   const select = document.createElement("select");
-  for (const n of ["live", ...REPLAY_STREAMS]) {
+  select.setAttribute("aria-label", "Data source");
+  for (const n of ["live", ...(labEnabled || lab ? ["lab"] : []), ...REPLAY_STREAMS]) {
     const o = document.createElement("option");
     o.value = n;
-    o.textContent = `stream: ${n}`;
+    o.textContent = n === "lab" ? "World Lab" : n === "live" ? "Live island" : `Replay · ${n}`;
     o.selected = n === streamName;
     select.append(o);
   }
-  select.onchange = () => {
-    if (select.value === "live") params.delete("stream");
-    else params.set("stream", select.value);
+  const switchSource = (source: string) => {
+    if (source === "live") params.delete("stream");
+    else params.set("stream", source);
     params.delete("seek");
+    if (source === "lab") {
+      params.set("view", "pond");
+      params.delete("follow");
+    }
     location.search = params.toString();
   };
-  hud.addControl(select);
+  select.onchange = () => switchSource(select.value);
+  hud.addControl(select, true);
+  if (labEnabled && !lab) hud.addButtons({ "World Lab": { onClick: () => switchSource("lab") } });
+  let updateLabControls: (() => void) | undefined;
+  if (lab) {
+    const run = lab;
+    const toggle = document.createElement("button");
+    const step = document.createElement("button");
+    step.textContent = "Step";
+    step.title = "Advance one simulation tick";
+    const speed = document.createElement("select");
+    speed.setAttribute("aria-label", "Simulation speed");
+    for (const rate of [1, 60, 600, 1800, 7200]) {
+      speed.add(new Option(`${rate}×`, String(rate), false, rate === run.speed));
+    }
+    speed.onchange = () => { run.speed = Number(speed.value); };
+    const refresh = () => {
+      toggle.textContent = run.playing ? "Pause" : "Play";
+      toggle.disabled = !scene.ready || !!run.error;
+      step.disabled = toggle.disabled || run.playing || run.busy;
+      speed.disabled = !!run.error;
+    };
+    toggle.onclick = () => { run.playing = !run.playing; refresh(); };
+    step.onclick = () => { run.step(); refresh(); };
+    updateLabControls = refresh;
+    refresh();
+    for (const el of [toggle, step, speed]) hud.addControl(el);
+    hud.addButtons({ Restart: { onClick: () => location.reload() } });
+  }
   let dropped = false;
   // A simulated drop is a replay control; the live page has no socket to drop.
   if (replay !== undefined) {
@@ -161,13 +208,13 @@ async function main(): Promise<void> {
         },
         active: () => dropped,
       },
-    });
+    }, true);
   }
   hud.addButtons({
-    follow: {
+    ...(!lab ? { follow: {
       onClick: () => (scene.rig.follow ? (scene.rig.follow = undefined) : followCreature()),
       active: () => !!scene.rig.follow,
-    },
+    } } : {}),
     perspective: { onClick: () => scene.rig.togglePerspective(), active: () => scene.rig.goal.perspective },
     cutaway: {
       onClick: () => {
@@ -179,32 +226,39 @@ async function main(): Promise<void> {
     cinematic: {
       onClick: () => {
         scene.rig.cinematic = !scene.rig.cinematic;
-        if (scene.rig.cinematic) followCreature();
+        if (scene.rig.cinematic && !lab) followCreature();
       },
       active: () => scene.rig.cinematic,
     },
     fullscreen: { onClick: () => void (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen()) },
-  });
-  for (const [i, name] of Object.keys(BOOKMARKS).entries())
-    hud.addButtons({
-      [i < 9 ? `${i + 1} ${name}` : name]: {
-        onClick: () => {
-          scene.rig.follow = undefined;
-          scene.rig.go(BOOKMARKS[name]!);
-          if (name === "creature") followCreature();
-        },
-      },
-    });
+  }, true);
+  const views = document.createElement("select");
+  views.setAttribute("aria-label", "Camera position");
+  for (const name of Object.keys(BOOKMARKS)) {
+    if (lab && name === "creature") continue;
+    views.add(new Option(`View · ${name}`, name, false, BOOKMARKS[name] === view));
+  }
+  const go = (name: string) => {
+    if (lab && name === "creature") return;
+    scene.rig.follow = undefined;
+    scene.rig.go(BOOKMARKS[name]!);
+    if (name === "creature") followCreature();
+    views.value = name;
+  };
+  views.onchange = () => go(views.value);
+  hud.addControl(views);
+  hud.addButtons({ Tools: { onClick: () => hud.toggleTools(), active: () => hud.toolsOpen } });
 
   bindCameraInput(canvas, scene.rig, (x, y) => {
     scene.selected = scene.pick(x, y);
   });
   addEventListener("keydown", (e) => {
-    if (e.target instanceof HTMLSelectElement) return;
+    if (e.target instanceof HTMLSelectElement || e.metaKey || e.ctrlKey || e.altKey) return;
+    if (e.key === "Tab" && (e.target instanceof HTMLButtonElement || e.shiftKey)) return;
     const k = e.key.toLowerCase();
     if (k === "q") scene.rig.rotate(Math.PI / 4);
     else if (k === "e") scene.rig.rotate(-Math.PI / 4);
-    else if (k === "f") scene.rig.follow ? (scene.rig.follow = undefined) : followCreature();
+    else if (k === "f" && !lab) scene.rig.follow ? (scene.rig.follow = undefined) : followCreature();
     else if (k === "p") scene.rig.togglePerspective();
     else if (k === "c") {
       scene.autoCutaway = false;
@@ -215,12 +269,10 @@ async function main(): Promise<void> {
       e.preventDefault();
       scene.rig.cinematic = !scene.rig.cinematic;
       hud.visible = !scene.rig.cinematic;
-      if (scene.rig.cinematic) followCreature();
+      if (scene.rig.cinematic && !lab) followCreature();
     } else if (/^[1-9]$/.test(k)) {
       const name = Object.keys(BOOKMARKS)[Number(k) - 1]!;
-      scene.rig.follow = undefined;
-      scene.rig.go(BOOKMARKS[name]!);
-      if (name === "creature") followCreature();
+      go(name);
     } else if (k === "w" || k === "arrowup") scene.rig.pan(0, 0.05);
     else if (k === "s" || k === "arrowdown") scene.rig.pan(0, -0.05);
     else if (k === "a" || k === "arrowleft") scene.rig.pan(-0.05, 0);
@@ -231,7 +283,8 @@ async function main(): Promise<void> {
 
   // ---- status: loading, error and stale states (never a stand-in island)
   const describe = (): [string | undefined, "info" | "error"] => {
-    const mode = live ? `live ${LIVE_WORLD}` : `replay ${replayName}`;
+    const mode = lab ? "World Lab" : live ? `live ${LIVE_WORLD}` : `replay ${replayName}`;
+    if (lab?.error) return [lab.error, "error"];
     if (scene.error !== undefined) return [`${mode}: ${scene.error}`, "error"];
     const info = driver.info;
     if (info.phase === "fatal") return [`${mode}: stream stopped: ${info.detail}`, "error"];
@@ -251,7 +304,14 @@ async function main(): Promise<void> {
   let statusTimer = 0;
   const loop = (now: number) => {
     for (const m of transport.pump(now)) driver.receive(m, now);
-    scene.frame(now);
+    if (lab) {
+      const state = sync.status.state;
+      if (driver.info.phase === "fatal" || state === "fatal" || state === "stale" || state === "resyncing" || scene.error) {
+        lab.stop(scene.error ?? (driver.info.phase === "fatal" ? driver.info.detail : sync.status.detail));
+      }
+      lab.advance(now, scene.ready && state === "live" && !document.hidden);
+    }
+    scene.frame(now, lab ? (lab.playing ? "playing" : "paused") : undefined);
     if (now - statusTimer > 250) {
       statusTimer = now;
       banner(...describe());
@@ -259,10 +319,15 @@ async function main(): Promise<void> {
     if (now - hudTimer > 250 && hud.visible) {
       hudTimer = now;
       const store = driver.store;
+      updateLabControls?.();
       hud.update({
         info: driver.info,
         tick: store.tick,
-        timeOfDay: scene.timeOfDay,
+        timeOfDay: store.environment?.timeOfDay ?? scene.timeOfDay,
+        labState: lab ? (lab.error ? "stopped" : lab.playing ? "running" : "paused") : undefined,
+        calendar: store.environment?.region && world.climate ? calendarLabel(store.simMillis, world.clock, world.climate.yearLengthDays) : undefined,
+        environment: store.environment,
+        water: sync.store?.water,
         creature: store.entities.get("ent_000001"),
         events: store.recentEvents,
         metrics: scene.metrics.snapshot(scene.renderer),
@@ -276,7 +341,7 @@ async function main(): Promise<void> {
     requestAnimationFrame(loop);
   };
   window.symbios = {
-    mode: live ? "live" : "replay",
+    mode: lab ? "lab" : live ? "live" : "replay",
     scene,
     driver,
     sync,

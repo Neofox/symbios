@@ -1,0 +1,38 @@
+import { describe, expect, it } from "vitest";
+import { EnvironmentFixtures } from "@symbios/contracts/fixtures";
+import { calendarLabel, readings } from "./readings.ts";
+
+describe("observer readings", () => {
+  it("rolls day and year at local midnight, including the dawn offset", () => {
+    const clock = { dayLengthMillis: 43200000, startTimeOfDay: 0.25 };
+    expect(calendarLabel(0, clock, 60)).toBe("Year 1 · Day 1");
+    expect(calendarLabel(32399999, clock, 60)).toBe("Year 1 · Day 1");
+    expect(calendarLabel(32400000, clock, 60)).toBe("Year 1 · Day 2");
+    expect(calendarLabel(2592000000 - 10800000, clock, 60)).toBe("Year 2 · Day 1");
+  });
+
+  it("shows measured regional weather, separates volume from level and omits absent readings", () => {
+    const e = EnvironmentFixtures["regional-weather"]!;
+    const report = readings(e, [{ id: "wb_lake", kind: "pool", volumeLiters: 94, levelMm: 5376, falls: [] }]);
+    expect(report).toMatchObject({
+      region: "Southeast", rain: "6 mm/h", cloud: "70%", wind: "3.5 m/s",
+      humidity: "85%", lake: "5.376 m · 94 L",
+    });
+    expect(readings({ ...e, variables:[] }, undefined).rain).toBeUndefined();
+    expect(readings(undefined, undefined).lake).toBeUndefined();
+  });
+
+  it("shows the pond and distinguishes a stranded breach from the same pool linked to the lake", () => {
+    const pool = { kind: "pool" as const, falls: [], levelMm: 375, volumeLiters: 6750 };
+    const pond = { ...pool, id: "wb_pond" };
+    const lake = { ...pool, id: "wb_lake", levelMm: 5875 };
+    const pocket = {
+      ...pool, id: "split", levelMm: 5376, volumeLiters: 94,
+      falls: [{ at: { x: 419, y: 26, z: 202 }, to: "wb_river_03" }],
+    };
+    expect(readings(undefined, [lake, pond])).toMatchObject({ pond: "0.375 m · 6,750 L", breach: undefined });
+    expect(readings(undefined, [lake, pond, pocket]).breach).toBe("94 L · isolated");
+    const refilled = { ...lake, falls: [{ at: { x: 418, y: 27, z: 202 }, to: pocket.id }] };
+    expect(readings(undefined, [refilled, pocket]).breach).toBe("94 L · linked to lake");
+  });
+});

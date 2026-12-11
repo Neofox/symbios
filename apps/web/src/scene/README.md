@@ -18,10 +18,11 @@ pnpm --filter @symbios/web assets      # compile assets/source → assets/runtim
 pnpm --filter @symbios/web dev         # http://127.0.0.1:5173/ (live; start the runtime: go run ./cmd/runtime)
 ```
 
-Without `stream`, the page observes the live runtime for `wld_island` through its own origin: the WebSocket `/v1/worlds/wld_island/stream` (hello, snapshot, deltas, events, heartbeats), plus HTTP event pages for missed events and one verified `/blocks` download per epoch. The dev and preview servers proxy `/v1` (WebSocket included, `changeOrigin` off so the runtime's same-origin check passes) to `http://127.0.0.1:8080` (`SYMBIOS_RUNTIME_URL` overrides it). A closed socket reconnects with backoff (500 ms to 8 s) and resumes into whatever epoch the runtime has. While it is down or silent the page shows a stale or unreachable banner and never a stand-in island. With `stream`, it replays a recording with the runtime stopped, using the committed block export (`world/island.blocks.json.gz`) as the recording's block download.
+Without `stream`, the page observes the live runtime for `wld_island` through its own origin: the WebSocket `/v1/worlds/wld_island/stream` (hello, snapshot, deltas, events, heartbeats), plus HTTP event pages for missed events and one verified `/blocks` download per epoch. The dev and preview servers proxy `/v1` (WebSocket included, `changeOrigin` off so the runtime's same-origin check passes) to `http://127.0.0.1:8080` (`SYMBIOS_RUNTIME_URL` overrides it). A closed socket reconnects with backoff (500 ms to 8 s) and resumes into whatever epoch the runtime has. While it is down or silent the page shows a stale or unreachable banner and never a stand-in island. With a replay stream, it plays a recording with the runtime stopped, using the committed block export (`world/island.blocks.json.gz`) as the recording's block download.
 
 | URL parameter | Values | Effect |
 | - | - | - |
+| `stream` | `lab` | Isolated Go weather experiment with the lab dev server |
 | `stream` | absent (live), `day`, `island-walk`, `revision-gap`, `epoch-change`, `dig-a-hole`, `build-a-wall`, `breach-the-lake` | Live runtime, synthetic day, or a contract fixture from `@symbios/contracts/fixtures`. `dig-a-hole` and `build-a-wall` replay four recorded block edits near the `home` bookmark. `breach-the-lake` replays plan 5's lake breach from Go: the dig, the new fall and two level drops (watch it at `view=breach`, `rate=10`) |
 | `seek` | seconds | Start the day stream mid-day (server snapshot at that time) |
 | `view` | `island`, `home`, `creature`, `cabin`, `lake`, `spine`, `cove`, `birch`, `map`, `pond`, `bank`, `garden`, `glade`, `stones`, `falls`, `spring`, `quarry`, `tower`, `cave`, `headland`, `wreck`, `breach` | Camera bookmark (keys `1`–`9` are the first nine) |
@@ -36,7 +37,25 @@ On a touchscreen, drag with one finger to rotate the camera. Slide two fingers t
 
 The cottage lantern warms the path as the sun goes down. In follow mode the roof opens when it shelters the sprout or blocks the sightline. Individual tree crowns fade when they cross the sightline, including the resource oak. Use `?view=creature&seek=36` to follow the sprout out of the cottage, or `?view=bank&seek=103` to watch its muzzle reach the pond and a single ripple spread from the contact.
 
-The HUD's "drop connection" button simulates a socket drop. Pressing it again reconnects, skipping the messages the server sent during the outage.
+Use **View** to jump to a bookmark and **Tools** to change the data source or camera settings. During replays the "drop connection" button simulates a socket drop. Pressing it again reconnects, skipping the messages the server sent during the outage.
+
+## Watch World Lab in 3D
+
+Run these commands in separate terminals from the repository root.
+
+```sh
+mise exec -- go run ./cmd/worldlab view
+mise exec -- pnpm --filter @symbios/web dev --config src/scene/dev/lab.vite.ts --port 5174
+```
+
+Open [the pond in World Lab](http://127.0.0.1:5174/?stream=lab&view=pond&quality=balanced). Each tab starts a fresh, seeded `worldlab weather` run with no creatures, saved world or mind. Up to four runs can coexist. The browser asks Go for a target tick and displays the intervening events with the matching snapshot. The installed block export supplies tick zero only. A failed validation or disconnect stops the run.
+
+- **Pause** lets the outstanding request finish. **Step** advances one 100 ms tick. **Play** resumes at the selected speed. The default 1800× targets a 24-second day. Rendering and compute time may limit playback.
+- **Restart** begins again at dawn. Leaving the page discards the experiment. **Tools → Live island** switches to the regular observer if the runtime is running.
+- Weather readings describe the southeast quadrant, even when the camera moves. Watch the pond for rainfall, changing light and rising water. The view draws rain near the ground in this quadrant only.
+- Water levels are elevations in metres. The adjacent numbers are stored litres. In the live breach scenario a split pool at the dig gets a separate row. Its lake link describes connectivity. The stream supplies no per-outlet flow rate. For a refilling pool, particles wait for upstream supply and the estimated spill height at the lowest visible outlet. A recent volume drop also draws a short trail of particles.
+
+The lab uses a loopback WebSocket at `/v1/lab/weather`. For a different port, pair `worldlab view -port <port>` with `SYMBIOS_LAB_URL=http://127.0.0.1:<port>` on the Vite command. The ordinary dev server continues to proxy only to the runtime.
 
 ## Layout
 
@@ -45,6 +64,7 @@ The HUD's "drop connection" button simulates a socket drop. Pressing it again re
 | `stream/driver.ts` | Wraps `StreamTracker`. Applies actions, requests resync and backfill, tracks connection phase (live, resyncing, stale, disconnected) |
 | `stream/world-store.ts` | Projection of snapshots and deltas (upserts, then poses, then removals), plus a ring of recent events |
 | `stream/interpolation.ts` | Sim-time playback 150 ms behind the newest sample. No extrapolation. Speed-capped catch-up (max(2.2 m/s, 2× server speed), snap beyond 10 m). Holds while frozen |
+| `stream/lab.ts` | Browser pacing, validation and verified block sync for an isolated weather run |
 | `stream/replay.ts` | Stand-in for the 1D socket: schedules recorded messages on sim time, answers resync and backfill, simulates drops and reconnects |
 | `fixtures/day-stream.ts` | Synthetic compressed day (600 s) on the shared terrain: sleep, wake, water, gather, eat, drink, inspect, rest, plant, sleep. Every message validates |
 | `voxel/` | Grid DSL, AO greedy mesher, deterministic quantized GLB writer, asset source types |
@@ -56,7 +76,8 @@ The HUD's "drop connection" button simulates a socket drop. Pressing it again re
 | `render/camera.ts` | Elevated perspective three-quarter view by default, an ortho map bookmark, follow, cinematic drift. Everything eases |
 | `render/materials.ts` | The one voxel material: vertex colours, flat shading, wind sway and emissive from `_fx`, moonlit night grade |
 | `render/water.ts` | Flat water per 32 m region and body from verified water bodies at `levelMm / 1000`, in each liquid's look (`render/liquid-looks.ts`). A level that moves within its layer moves its meshes in place; a cell change rebuilds only its region. A sea horizon, sky dome |
-| `render/falls.ts` | Falls as cube particles: one emitter per verified fall on its lip face, in its liquid's fall look, rated by the source's head over the lip. Positions are a pure function of the fall's seed, the cube and the time; one instanced mesh, unlit, no shadows |
+| `render/falls.ts` | One emitter per verified outlet. Visible particles use the liquid look and source head, in one instanced mesh |
+| `render/rain.ts` | World Lab rain streaks in the sampled quadrant, driven by precipitation and the pausable visual clock |
 | `render/props.ts`, `render/scatter.ts` | Instanced terrain props per asset and LOD, culled per instance; seeded cosmetic scatter in lazy 16 m chunks |
 | `render/metrics.ts` | Frame interval, CPU and GPU-timer percentiles, draw calls, triangles, renderer string |
 | `dev/` | Harness and HUD (original timber-and-parchment skin, CSS only); `preview.html` renders asset sources live for authoring |
