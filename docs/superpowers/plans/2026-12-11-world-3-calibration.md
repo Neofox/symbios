@@ -82,3 +82,48 @@ All rates use elapsed simulated milliseconds divided by 3,600,000. Keep the frac
 | Same reserve at 90.1% fill under a half-full bed, two hours | Release 50 mL total to the film. Reabsorb it once. |
 | One bed at 1,500 mm, 75% reserve fill, sea at 1,100 mm, one hour | Export 250 mL. At 50% fill or lower, a sealed bank, a spring or a closed edge, export zero. |
 | Two saturated 25 L beds at 12 mm/h, one full and one empty 50 L reserve, 30 °C darkness with one hour at 100% RH followed by 144 five-minute steps at 0% RH | The charged wetland retains saturated soil and film through all 12 dry hours. The draining bed ends below half soil capacity. Each loses 2,400 mL to evaporation, from film and soil respectively. |
+
+## Plant response in soil law 1
+
+The [root fixtures](../../../internal/world/roots_test.go) use one taproot per flora entity. The pivot selects its half-open horizontal cell. Its base must meet the top of a soil-bearing support within 10⁻⁹ block heights. Other layers, nearby footprint cells and static scenery contribute no additional roots. Removing a plant ends its history. Loss of support stops withdrawal and stresses the plant until contact resumes.
+
+### Demand and grants
+
+Each soil step samples the zone after heating and before evaporation. Potential demand at full activity is **2,400 mL and 48 nutrient units per manifest day**. Let T be soil temperature in tenths of a degree Celsius and L be effective surface light in permille. All divisions below round down.
+
+```text
+thermal activity = clamp(min((T − 20) × 10, (420 − T) × 10), 0, 1,000)
+activity = min(thermal activity, floor(L × 1,000 / 300))
+numerator = daily demand × activity × elapsed ms + prior remainder
+request = floor(numerator / (1,000 × dayLengthMillis))
+```
+
+Demand is zero in darkness and at or beyond 2 °C and 42 °C. It rises linearly to full activity at 12–32 °C and at least 300‰ light. Keep the division remainder separately for water and nutrients on each plant. Grant each request up to the credited whole stock in ascending entity ID order. Unmet whole demand expires. Transpiration and nutrient use count only actual withdrawals.
+
+### Condition and exposure
+
+Condition starts at 700‰, stays within 0–1,000‰ and carries its fraction in units of 1/3,600,000 of a permille. Apply the first limiting factor below to each interval. Rates are per 3,600,000 elapsed simulation milliseconds. Growth stages, planted ticks and resource quantities have no role in this calculation.
+
+| Factor | Criterion | Change per hour |
+| --- | --- | --- |
+| Unsupported | No contact with a soil bed | −120‰ |
+| Flood | Committed depth plus whole mm of film at least 125 mm for more than 30 continuous minutes | −120‰ |
+| Waterlogged | At least 950‰ of soil capacity | −120‰ |
+| Drought | Below 200‰ of capacity or an incomplete water grant | −120‰ |
+| Nutrients | Empty stock or an incomplete nutrient grant | −120‰ |
+| Cold or heat | Below 12 °C or above 32 °C | −120‰ |
+| Shade | Less than 100‰ light, including night | −18‰ |
+| None | Adequate supply, temperature and light | +90‰ |
+
+Measure stock and moisture immediately before each plant's grant, including credited µL. A plant taking the last full unit has enough for that request. Submergence uses elapsed milliseconds and includes pending water. Only time beyond the 30-minute allowance contributes flood stress. Apply ordinary condition rates during the allowance. Depth below 125 mm resets the timer even if the bed still has contact.
+
+### Fixed comparisons
+
+| Fixture and window | Expected result |
+| --- | --- |
+| Clear noon held fixed, 24-hour day, 25 L bed, 22 °C air, 30 °C soil, twelve five-minute intervals | At half fill, condition rises from 700 to 790‰. Dry soil falls to 580‰. With 125 mm of standing water on the half-full bed it reaches 685‰. At 124 mm it reaches 790‰. |
+| One hour each at 7 °C and 37 °C, under a solid roof, and in full light at 30 °C | The respective water withdrawals are 50, 50, 0 and 100 mL. After relief each stressed plant recovers by 90‰ in the next hour. |
+| Two plants sharing 125 mL and three nutrient units for one hour | The lower ID gets 100 mL and two units. The other gets 25 mL and one unit in either insertion order. |
+| Half-full beds starting at 5 °C and 30 °C under the same clear 22 °C air | After heating, the first five-minute grants are 3 and 8 mL. Temperatures and condition converge within 180 further intervals. |
+| A 32 L pool above a half-full bed, clear noon held fixed at 22 °C and 0% humidity | Within 820 five-minute exchanges the pool loses contact. The damp soil still supplies the next request. Over 150 more intervals the soil dries, and restart at contact loss reproduces every grant, balance, condition and hash. |
+| Installed 12-hour clock with clear noon and suitable grass and tilled soil | Each of the three installed flora takes 200 mL and four units in one hour. Scenery contributes zero. |

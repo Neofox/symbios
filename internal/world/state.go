@@ -120,6 +120,9 @@ func (s *State) Insert(e contracts.Entity) error {
 	s.entities[e.ID] = &c
 	i, _ := slices.BinarySearch(s.order, e.ID)
 	s.order = slices.Insert(s.order, i, e.ID)
+	if s.fields != nil && e.Kind == contracts.EntityKindFlora {
+		s.fields.insertRoot(e.ID)
+	}
 	return nil
 }
 
@@ -141,6 +144,9 @@ func (s *State) Remove(id contracts.EntityID) bool {
 		return false
 	}
 	delete(s.entities, id)
+	if s.fields != nil {
+		s.fields.removeRoot(id)
+	}
 	i, _ := slices.BinarySearch(s.order, id)
 	s.order = slices.Delete(s.order, i, i+1)
 	return true

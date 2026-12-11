@@ -210,6 +210,20 @@ func (z *fieldZone) spareML() int64 {
 	return spareWholeML(z.capacityML, z.WaterML, z.WaterRemainderUL)
 }
 
+// Roots spend only credited whole units. In particular an outstanding
+// request to the liquid writer cannot supply a plant this interval.
+func (f *fieldState) supplyRoot(z *fieldZone, r *RootSample) {
+	r.WaterUptakeML = min(z.WaterML, r.WaterRequestedML)
+	r.NutrientsTaken = min(z.Nutrients, r.NutrientsRequested)
+	if r.WaterUptakeML > fieldLimit-f.UptakeML || r.NutrientsTaken > fieldLimit-f.UptakeNutrients {
+		panic("world: root uptake overflow")
+	}
+	z.WaterML -= r.WaterUptakeML
+	z.Nutrients -= r.NutrientsTaken
+	f.UptakeML += r.WaterUptakeML
+	f.UptakeNutrients += r.NutrientsTaken
+}
+
 func (p *fieldPatch) spareGroundML() int64 {
 	return spareWholeML(p.groundCapacityML, p.GroundML, p.GroundRemainderUL)
 }

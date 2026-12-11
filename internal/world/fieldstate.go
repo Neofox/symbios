@@ -27,6 +27,7 @@ type fieldRecord struct {
 	Surface surfaceQueue `json:"surface"`
 	Pools   []poolOffer  `json:"pools"`
 	fieldLedger
+	Roots       []rootRecord      `json:"roots"`
 	Withdrawals []fieldWithdrawal `json:"withdrawals"`
 	OpenRates   []openRate        `json:"openRates"`
 	LastSoil    [4]soilForcing    `json:"lastSoil"`
@@ -110,6 +111,7 @@ func (f *fieldState) detach() {
 		f.Patches = slices.Clone(f.Patches)
 		f.Active = slices.Clone(f.Active)
 		f.thermal = slices.Clone(f.thermal)
+		f.Roots = slices.Clone(f.Roots)
 		f.Withdrawals = slices.Clone(f.Withdrawals)
 		f.OpenRates = slices.Clone(f.OpenRates)
 		f.Pending = slices.Clone(f.Pending)
@@ -243,6 +245,9 @@ func (s *State) restoreFields(r *fieldRecord) error {
 	// Check remaining headroom before summing untrusted checkpoint values.
 	if !r.fieldLedger.valid() {
 		return fmt.Errorf("world: invalid field counters")
+	}
+	if !s.validRoots(r) {
+		return fmt.Errorf("world: invalid field roots")
 	}
 	waterRoom, stockRoom := fieldRoom(fieldLimit*1000), fieldLimit-r.ExcavatedNutrients
 	for _, mm := range r.RainMM {

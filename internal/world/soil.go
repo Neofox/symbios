@@ -34,6 +34,13 @@ func (SoilSystem) Dirty(s *State) []int {
 	for _, site := range f.Floor {
 		chunks = append(chunks, x.chunkOf(site.Base))
 	}
+	// A dry zone can sleep at thermal equilibrium while its plant
+	// continues to respond to drought.
+	for i := range f.Roots {
+		if bed, _, ok := s.rootBed(f.Roots[i].ID); ok {
+			chunks = append(chunks, x.chunkOf(bed))
+		}
+	}
 	for _, key := range f.soilWork(s.soilForcing()) {
 		i, _ := f.patchIndex(key)
 		for _, a := range f.Patches[i].terrain {
@@ -140,8 +147,7 @@ func (s *State) exchangeSoil(dtMS int64) {
 		}
 	}
 
-	// Root demand belongs here, after heat and before evaporation.
-	// Only the credited WaterML in each zone is available to roots.
+	s.stepRoots(dtMS)
 	f.Active = f.Active[:0]
 	for _, p := range pages {
 		if s.evaporateLand(p, now, dtMS) {
