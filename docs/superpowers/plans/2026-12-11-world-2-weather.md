@@ -1,6 +1,6 @@
 # W2 · Weather and the first World Lab experiment
 
-> **Draft for Jérôme’s review.** Based on main at `f6897c5` and the W1 kernel at `62e8d1e`. Begin implementation from the accepted W1 head. Use the world-first plan’s task-by-task execution and review process.
+> **Draft for Jérôme’s review.** The preflight below used `f6897c5` and the W1 kernel at `62e8d1e`. After review, branch from current `main`, which includes W1 (`4023cf8`) and protocol 4.0.0 (`3436aed`). Use the world-first plan’s task-by-task execution and review process.
 
 **Goal.** Run the island through two years without a creature. Day length and temperature vary through the year, rain adds measurable water to finite bodies, and restarting during a storm reproduces the weather and water that would have followed.
 
@@ -39,7 +39,7 @@ Each task starts with its named tests, runs them to establish the missing behavi
 
 - [ ] Foundation adds calendar and climate parameters in `contracts/v1/world-manifest.schema.json` and configures `worlds/island/manifest.json`. Validate region bounds, positive year length and parameter ranges. Bind the configuration into the existing bundle ID.
 - [ ] Extend `environment.schema.json` and the referenced units in `sensor-reading.schema.json` for precipitation rate (mm/hour), cloud cover (0–1) and wind speed (m/s). Define a typed seasonal condition separately from numeric sensor values. Reuse existing temperature, humidity, normalized daylight, source, freshness and updated-tick fields. Keep existing schema alternatives valid. Document what region a world-level Environment describes.
-- [ ] Use valid and invalid fixtures under `contracts/v1/fixtures`, including a legacy Environment, a complete weather projection and out-of-range configuration. Review exhaustive enum consumers. Follow the repo’s additive-version policy (3.1.0 if W1 ends at 3.0.0), regenerate bindings and fixtures, and verify exact-version clients. Run `make gen`, `make check-gen`, and `make test`.
+- [ ] Use valid and invalid fixtures under `contracts/v1/fixtures`, including a legacy Environment, a complete weather projection and out-of-range configuration. Review exhaustive enum consumers. For additive weather fields on the 4.0.0 baseline, target 4.1.0. Regenerate bindings and fixtures and verify exact-version clients. Run `make gen`, `make check-gen`, and `make test`.
 
 ### 2. Compute celestial forcing from the fixed clock
 
