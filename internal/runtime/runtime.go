@@ -319,13 +319,13 @@ func (r *Runtime) tick(ctx context.Context) (bool, error) {
 	if r.paused {
 		return false, nil
 	}
-	next := r.state.Tick + 1
 	events, err := r.change(ctx, func(s *world.State) ([]world.EventDraft, error) {
 		out, err := r.kernel.Step(s)
 		return out.Events, err
 	})
 	if err != nil {
-		return false, fmt.Errorf("runtime: tick %d: %w", next, err)
+		// A kernel error already names its tick.
+		return false, fmt.Errorf("runtime: %w", err)
 	}
 	r.publish(events, true)
 	return true, nil

@@ -123,14 +123,24 @@ type checkpoint struct {
 	Liquids    []savedLiquid        `json:"liquids"`
 	Inputs     []LiquidInput        `json:"inputs"`
 	NextBody   uint64               `json:"nextBody"`
+	// Format 8 (W1, D5).
+	Schedule    []ScheduleEntry           `json:"schedule"`
+	EventCursor contracts.EventCursor     `json:"eventCursor"`
+	Protocol    contracts.ProtocolVersion `json:"protocol"`
 }
 
-// Format 7 adds the liquids (plan 5, W15, I30): per liquid, ascending by
+// Format 8 (W1, D5) adds the kernel's schedule ({name, version, cadence,
+// phase} per system, in kernel order; empty for a state no kernel bound),
+// which NewKernel compares, the protocol, which must equal
+// contracts.CurrentProtocolVersion, and eventCursor, the durable cursor: the
+// last seq whose effects the checkpoint includes. None is hashed. It keeps
+// format 7's members: the liquids (plan 5, W15, I30), per liquid, ascending by
 // material ID, its dirty cells, waiting cells, scans, each body's lips (M8),
 // its open split searches (W6) and its ledger; beside them the liquid inputs
-// (R1) and the next wb_f number, past every wb_f body held. Format 6, from which it keeps one action cursor per pending
-// command and the optional scenery overlay, is refused: no migration.
-const checkpointVersion = 7
+// (R1) and the next wb_f number, past every wb_f body held; one action cursor
+// per pending command and the optional scenery overlay. Format 7 and older are
+// refused: no migration. The stores record it as their format_version.
+const CheckpointVersion = 8
 
 type checkpointBlocks struct {
 	Revision *contracts.EventCursor `json:"revision"`
@@ -146,11 +156,12 @@ func (s *State) MarshalCheckpoint() ([]byte, error) {
 		return nil, err
 	}
 	c := checkpoint{
-		Version: checkpointVersion, Bundle: s.bundle.ID(), Actions: s.actions, Scenery: s.scenery,
+		Version: CheckpointVersion, Bundle: s.bundle.ID(), Actions: s.actions, Scenery: s.scenery,
 		Blocks:  checkpointBlocks{Revision: &s.blocksRevision, Chunks: s.volume.Diff(s.bundle.start), Water: s.volume.Water()},
 		WorldID: s.WorldID, Seed: s.Seed, Tick: s.Tick, Clock: s.Clock,
 		RNG: rng, NextEntity: s.nextEntity, Entities: s.Entities(), Commands: s.Commands.Records(),
 		Liquids: s.savedLiquids(), Inputs: s.liquids.inputs, NextBody: s.liquids.nextBody,
+		Schedule: s.schedule, EventCursor: s.durableCursor, Protocol: contracts.CurrentProtocolVersion,
 	}
 	return json.Marshal(c, json.Deterministic(true))
 }
@@ -169,18 +180,24 @@ var blockRecordDecoders = json.WithUnmarshalers(json.JoinUnmarshalers(
 	json.UnmarshalFunc(decodeCheckpointContract[contracts.WaterBody]),
 ))
 
-// RestoreCheckpoint restores format 7 against the exact installed bundle.
+// RestoreCheckpoint restores format 8 against the exact installed bundle and
+// protocol. The restored state keeps the saved schedule for NewKernel to
+// compare, and the durable cursor.
 func RestoreCheckpoint(b []byte, bundle *Bundle) (*State, error) {
-	// Read the version alone first, so an older format is named rather than
-	// failing on a member this format no longer has.
+	// Read the version and protocol alone first, so an older format is named
+	// rather than failing on a member this format no longer has.
 	var head struct {
-		Version int `json:"version"`
+		Version  int                       `json:"version"`
+		Protocol contracts.ProtocolVersion `json:"protocol"`
 	}
 	if err := json.Unmarshal(b, &head); err != nil {
 		return nil, fmt.Errorf("world: decode checkpoint: %w", err)
 	}
-	if head.Version != checkpointVersion {
-		return nil, fmt.Errorf("world: checkpoint version %d unsupported; this runtime restores version %d", head.Version, checkpointVersion)
+	if head.Version != CheckpointVersion {
+		return nil, fmt.Errorf("world: checkpoint version %d unsupported; this runtime restores version %d", head.Version, CheckpointVersion)
+	}
+	if head.Protocol != contracts.CurrentProtocolVersion {
+		return nil, fmt.Errorf("world: checkpoint protocol %q unsupported; this runtime speaks %q", head.Protocol, contracts.CurrentProtocolVersion)
 	}
 	var c checkpoint
 	if err := json.Unmarshal(b, &c, json.RejectUnknownMembers(true), blockRecordDecoders); err != nil {
@@ -192,6 +209,9 @@ func RestoreCheckpoint(b []byte, bundle *Bundle) (*State, error) {
 	m := bundle.manifest
 	if m.WorldID != c.WorldID || m.Clock != c.Clock || uint64(m.Seed) != c.Seed {
 		return nil, fmt.Errorf("world: checkpoint world, clock or seed differs from bundle")
+	}
+	if c.EventCursor < 0 || c.EventCursor > 1<<53-1 {
+		return nil, fmt.Errorf("world: invalid checkpoint event cursor %d", c.EventCursor)
 	}
 	if c.Blocks.Chunks == nil || c.Blocks.Water == nil || c.Blocks.Revision == nil || *c.Blocks.Revision < 0 || *c.Blocks.Revision > 1<<53-1 {
 		return nil, fmt.Errorf("world: invalid checkpoint block summary")
@@ -209,6 +229,7 @@ func RestoreCheckpoint(b []byte, bundle *Bundle) (*State, error) {
 		WorldID: c.WorldID, Seed: c.Seed, Tick: c.Tick, StepMillis: c.Clock.StepMillis, Clock: c.Clock,
 		Rand: &Rand{}, bundle: bundle, volume: volume, blocksRevision: *c.Blocks.Revision, entities: map[contracts.EntityID]*contracts.Entity{}, nextEntity: c.NextEntity,
 		Commands: NewCommandBook(DefaultCommandRetentionTicks),
+		schedule: c.Schedule, scheduleSaved: len(c.Schedule) > 0, durableCursor: c.EventCursor,
 	}
 	// Static occupancy follows the overlay, and the index follows both it and
 	// the edited chunks.

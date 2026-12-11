@@ -112,6 +112,7 @@ func (s *State) Clone() *State {
 	}
 	out.Commands = NewCommandBook(s.Commands.retain)
 	out.Commands.restore(s.Commands.Records())
+	out.schedule = slices.Clone(s.schedule)
 	out.actions = slices.Clone(s.actions)
 	for i, a := range s.actions {
 		if a.Move != nil {

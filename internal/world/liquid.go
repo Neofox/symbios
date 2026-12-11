@@ -78,6 +78,9 @@ func (LiquidSystem) Name() string { return "liquids" }
 
 // Spec declares the liquids first in the kernel: they read the blocks, their
 // own state and inputs, and the creatures' feet, and write cells and bodies.
+// Its Phase must stay 0: Step gates each liquid on tick % StepTicks itself,
+// so any other phase would leave the kernel stepping it only on ticks where
+// no liquid is due, and the water would stop.
 func (LiquidSystem) Spec() SystemSpec {
 	return SystemSpec{Version: 1,
 		Reads:  []Facet{FacetBlocks, FacetLiquids, FacetLiquidInputs, FacetEntities},

@@ -1,6 +1,7 @@
 package world
 
 import (
+	"errors"
 	"fmt"
 	"slices"
 )
@@ -10,12 +11,16 @@ import (
 // drafts against the types it declares. NewKernel validates the declarations
 // once; State.Step stays for tests and consults none of them.
 
+// ErrScheduleChanged: NewKernel was given another schedule than the one the
+// restored checkpoint was saved under (D8).
+var ErrScheduleChanged = errors.New("world: kernel: schedule changed since the checkpoint")
+
 // ScheduleEntry is one system of a kernel's schedule, in kernel order.
 type ScheduleEntry struct {
-	Name    string
-	Version uint32
-	Cadence int
-	Phase   int
+	Name    string `json:"name"`
+	Version uint32 `json:"version"`
+	Cadence int    `json:"cadence"`
+	Phase   int    `json:"phase"`
 }
 
 // Kernel steps a validated list of Scheduled systems.
@@ -41,10 +46,15 @@ var knownFacets = []Facet{FacetEntities, FacetActions, FacetCommands, FacetBlock
 //   - an After naming the system itself or a system listed later (a name
 //     absent from the list is ignored);
 //   - a system that reads or writes a facet an earlier system writes without
-//     reaching that system through After, directly or transitively.
+//     reaching that system through After, directly or transitively;
+//   - with ErrScheduleChanged, a schedule other than the non-empty one a
+//     restored checkpoint saved (checkpoint v8, D8), naming the first entry
+//     that differs. A checkpoint saved with no kernel binds to any.
 //
 // Each system's own declaration is checked first, then the order, each in
-// list order. An error names the systems and facet involved.
+// list order, then the saved schedule. An error names the systems and facet
+// involved. On success s carries the kernel's schedule for its next
+// checkpoint; a refusal leaves s unchanged.
 func NewKernel(s *State, systems []System) (*Kernel, error) {
 	k := &Kernel{systems: make([]kernelEntry, 0, len(systems))}
 	at := make(map[string]int, len(systems))
@@ -88,7 +98,10 @@ func NewKernel(s *State, systems []System) (*Kernel, error) {
 			if !listed {
 				continue
 			}
-			if j >= i {
+			if j == i {
+				return nil, fmt.Errorf("world: kernel: system %q runs after itself", name)
+			}
+			if j > i {
 				return nil, fmt.Errorf("world: kernel: system %q runs after %q, which is listed later", e.system.Name(), name)
 			}
 			before[i][j] = true
@@ -108,7 +121,34 @@ func NewKernel(s *State, systems []System) (*Kernel, error) {
 			}
 		}
 	}
+	schedule := k.Schedule()
+	if s.scheduleSaved {
+		if err := sameSchedule(s.schedule, schedule); err != nil {
+			return nil, err
+		}
+	}
+	s.schedule = schedule
 	return k, nil
+}
+
+// sameSchedule compares a saved schedule with a kernel's, entry by entry,
+// and names the first that differs.
+func sameSchedule(saved, now []ScheduleEntry) error {
+	for i := range max(len(saved), len(now)) {
+		switch {
+		case i >= len(saved):
+			return fmt.Errorf("%w: system %q (version %d, cadence %d, phase %d) was not in the saved schedule",
+				ErrScheduleChanged, now[i].Name, now[i].Version, now[i].Cadence, now[i].Phase)
+		case i >= len(now):
+			return fmt.Errorf("%w: saved system %q (version %d, cadence %d, phase %d) is missing",
+				ErrScheduleChanged, saved[i].Name, saved[i].Version, saved[i].Cadence, saved[i].Phase)
+		case saved[i] != now[i]:
+			a, b := saved[i], now[i]
+			return fmt.Errorf("%w: entry %d was %q version %d, cadence %d, phase %d; now %q version %d, cadence %d, phase %d",
+				ErrScheduleChanged, i, a.Name, a.Version, a.Cadence, a.Phase, b.Name, b.Version, b.Cadence, b.Phase)
+		}
+	}
+	return nil
 }
 
 // Step advances exactly one fixed tick: it steps the due systems in order,

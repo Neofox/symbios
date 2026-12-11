@@ -173,6 +173,7 @@ func TestNewKernelRefuses(t *testing.T) {
 		{"plain System", []System{plainSystem{}}, []string{`"plain"`, "Scheduled"}},
 		{"duplicate name", []System{probe("a", reader), probe("a", reader)}, []string{`"a"`, "duplicate"}},
 		{"After a later system", []System{probe("a", SystemSpec{After: []string{"b"}}), probe("b", SystemSpec{})}, []string{`"a"`, `"b"`, "later"}},
+		{"After itself", []System{probe("a", SystemSpec{After: []string{"a"}})}, []string{`"a"`, "itself"}},
 		{"actions before liquids", []System{ActionSystem{}, LiquidSystem{}}, []string{`"actions"`, `"liquids"`}},
 		{"unordered writers", []System{probe("a", blocks), probe("b", blocks)}, []string{`"a"`, `"b"`, `"blocks"`}},
 		{"reader after an unordered writer", []System{probe("a", blocks), probe("b", SystemSpec{Reads: []Facet{FacetBlocks}})}, []string{`"a"`, `"b"`, `"blocks"`}},
