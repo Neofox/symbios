@@ -130,6 +130,35 @@ func TestCelestialPhasesStayBelowOne(t *testing.T) {
 	}
 }
 
+func TestCelestialMidnightCarryUsesUnroundedOffset(t *testing.T) {
+	last := math.Nextafter(1, 0)
+	later := math.Nextafter(0.25, 1)
+	for _, tc := range []struct {
+		name                               string
+		start, wantDay, wantYear, wantMoon float64
+	}{
+		{"before", math.Nextafter(0.25, 0), last, last, last},
+		{"at", 0.25, 0, 0, 0},
+		{"after", later, later - 0.25, (later - 0.25) / 60, (later - 0.25) / 28},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			s := celestialWorld(t, 60, 40, 25, tc.start)
+			// At either boundary exactly three quarters of the last day
+			// have elapsed before the authored clock offset is added.
+			s.Tick = 35_850
+			year := celestialSampleAt(t, s, s.Tick)
+			if s.TimeOfDay() != tc.wantDay || year.DayFraction != tc.wantDay || year.YearFraction != tc.wantYear {
+				t.Errorf("year boundary at tick %d: clock %.18g sample %+v, want day %.18g year %.18g", s.Tick, s.TimeOfDay(), year, tc.wantDay, tc.wantYear)
+			}
+			s.Tick = 16_650
+			moon := celestialSampleAt(t, s, s.Tick)
+			if moon.DayFraction != tc.wantDay || moon.MoonPhase != tc.wantMoon {
+				t.Errorf("moon boundary at tick %d: sample %+v, want day %.18g moon %.18g", s.Tick, moon, tc.wantDay, tc.wantMoon)
+			}
+		})
+	}
+}
+
 func TestCelestialCheckpointAndArbitraryTick(t *testing.T) {
 	s := celestialWorld(t, 60, 40, 25, 0.25)
 	s.Tick = 43*celestialDayTicks + 17

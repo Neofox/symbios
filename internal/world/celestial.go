@@ -29,12 +29,15 @@ func (s *State) calendarDayAt(tick contracts.Tick) (int64, float64) {
 	elapsed := int64(tick) * s.StepMillis
 	length := s.Clock.DayLengthMillis
 	day := elapsed / length
-	fraction := float64(elapsed%length)/float64(length) + s.Clock.StartTimeOfDay
-	if fraction >= 1 {
-		day++
-		fraction--
+	remainder := elapsed % length
+	// FMA keeps the sign of the distance from midnight even when adding
+	// the two normalized fractions would round to exactly one.
+	fromMidnight := math.FMA(s.Clock.StartTimeOfDay, float64(length), float64(remainder-length))
+	if fromMidnight >= 0 {
+		return day + 1, fromMidnight / float64(length)
 	}
-	return day, fraction
+	fraction := float64(remainder)/float64(length) + s.Clock.StartTimeOfDay
+	return day, min(fraction, math.Nextafter(1, 0))
 }
 
 func cyclePhase(day int64, fraction float64, periodDays int64) float64 {
