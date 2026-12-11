@@ -60,7 +60,13 @@ func crashStorm(t *testing.T, worldDir string, write func(runtime.EventLog), ver
 		if err != nil {
 			t.Fatal(err)
 		}
-		t.Fatal(p.Kill())
+		if err := p.Kill(); err != nil {
+			t.Fatal(err)
+		}
+		// The kernel can return from Kill before delivering SIGKILL.
+		// Keep the writer alive so the parent observes the signal status.
+		<-t.Context().Done()
+		t.Fatal("storm writer context ended before SIGKILL")
 	}
 
 	test := t.Name()
