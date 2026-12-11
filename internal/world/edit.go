@@ -22,6 +22,24 @@ const air uint16 = 0
 // faces are the six face neighbours of a cell.
 var faces = [6]Cell{{X: -1}, {X: 1}, {Y: -1}, {Y: 1}, {Z: -1}, {Z: 1}}
 
+// surfaceAfterEdit follows a buried bed to the top of the contiguous
+// fill, or a removed bed down to the first solid below. A roof separated
+// by air cannot take water from the sheltered bed. With no floor in this
+// column the balance must wait at its old site.
+func (s *State) surfaceAfterEdit(bed Cell) (Cell, bool) {
+	v := s.volume
+	for !s.solid(v.At(bed.X, bed.Y, bed.Z)) {
+		if bed.Y == 0 {
+			return Cell{}, false
+		}
+		bed.Y--
+	}
+	for v.Inside(bed.X, bed.Y+1, bed.Z) && s.solid(v.At(bed.X, bed.Y+1, bed.Z)) {
+		bed.Y++
+	}
+	return bed, true
+}
+
 func cellOf(p contracts.BlockPos) Cell { return Cell{int(p.X), int(p.Y), int(p.Z)} }
 
 func (box blockBox) contains(c Cell) bool {

@@ -142,6 +142,20 @@ func (b *cellBatch) finish() []contracts.BlockCellChange {
 	}
 	s.refreshPages(b.pages)
 	s.liquids.markDirty(b.dirty)
+	if s.fields != nil {
+		var solids []Cell
+		for _, a := range b.done {
+			if s.solid(a.from) || s.solid(a.to) {
+				solids = append(solids, a.c)
+			}
+			// For air ↔ liquid, slotAt and top already reflect the
+			// batch. These writes never alter solid geometry or soil.
+			s.wakeFieldNeighbours(a.c)
+		}
+		if len(solids) > 0 {
+			s.rebuildBeds(solids)
+		}
+	}
 
 	// Contact wetness reads the batch's final cells, so each cell's bit is
 	// the same whatever the order it is recomputed in, and a cell seen twice

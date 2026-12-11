@@ -19,13 +19,15 @@ const (
 // FieldSample gives the zone's totals, the patch's groundwater and the
 // measurements local to a single supporting cell.
 type FieldSample struct {
-	HasSoil                        bool
-	WaterML, CapacityML, GroundML  int64
-	TempDeciC, Nutrients           int64
-	LightPermille, DepthMM, FilmML int64
+	HasSoil                                              bool
+	WaterML, CapacityML, GroundML                        int64
+	TempDeciC, Nutrients                                 int64
+	LightPermille, DepthMM, FilmML                       int64
+	WaterRemainderUL, GroundRemainderUL, FilmRemainderUL int64
 }
 
 type fieldRules struct {
+	water            uint16
 	originX, originZ int                     // signed block coordinates of the volume's first column
 	profiles         []contracts.SoilProfile // resolved once, indexed by material
 }
@@ -61,6 +63,7 @@ func (b *Bundle) compileFields() error {
 		return fmt.Errorf("world: soil requires liquid water")
 	}
 	rules := &fieldRules{
+		water:    uint16(ids["water"]),
 		originX:  int(math.Floor(v.Origin.X / v.BlockMeters)),
 		originZ:  int(math.Floor(v.Origin.Z / v.BlockMeters)),
 		profiles: make([]contracts.SoilProfile, len(m.Blocks.Materials)),
@@ -145,6 +148,7 @@ func (s *State) patchGeometry(x0, z0 int) *fieldPatch {
 					continue
 				}
 				covered = true
+				p.terrain = append(p.terrain, s.indexSurface(c))
 				mat := s.volume.At(x, y, z)
 				profile := rules.profiles[mat]
 				if profile.CapacityMm == 0 || seen[c] {
@@ -227,21 +231,27 @@ func (p *fieldPatch) zoneAt(bed Cell) *fieldZone {
 // FieldAt samples a supporting solid, including a non-soil surface.
 // A disabled field system, air, liquid or buried block has no sample.
 func (s *State) FieldAt(bed Cell) (FieldSample, bool) {
-	if s.fields == nil || !s.fieldSupport(bed) {
-		return FieldSample{}, false
-	}
-	i, ok := s.fields.patchIndex(s.bundle.fields.patchKey(bed.X, bed.Z))
+	p, column := s.fieldColumn(bed.X, bed.Z)
+	j, ok := slices.BinarySearchFunc(column, bed, compareSurface)
 	if !ok {
 		return FieldSample{}, false
 	}
-	p := s.fields.Patches[i]
-	out := FieldSample{GroundML: p.GroundML}
+	out := FieldSample{GroundML: p.GroundML, GroundRemainderUL: p.GroundRemainderUL,
+		DepthMM: s.liquids.index.bedDepthMM(bed, s.bundle.fields.water)}
+	if j == len(column)-1 {
+		// Water transmits direct light. Only a higher solid screens it.
+		sky, _ := s.CelestialAt(s.Tick)
+		r := &s.weather.Regions[column[j].region]
+		out.LightPermille = int64(sky.ClearDaylightPermille*(4000-3*r.CloudPermille)) / 4000
+	}
 	if z := p.zoneAt(bed); z != nil {
 		out.HasSoil = true
+		out.WaterRemainderUL = z.WaterRemainderUL
 		out.WaterML, out.CapacityML, out.Nutrients, out.TempDeciC = z.WaterML, z.capacityML, z.Nutrients, z.TempDeciC
 	}
-	if j, ok := slices.BinarySearchFunc(p.Beds, bed, func(b bedBalance, c Cell) int { return compareBed(b.Bed, c) }); ok {
+	if j, ok := slices.BinarySearchFunc(p.Beds, bed, compareBalance); ok {
 		out.FilmML = p.Beds[j].FilmML
+		out.FilmRemainderUL = p.Beds[j].FilmRemainderUL
 	}
 	return out, true
 }

@@ -6,6 +6,18 @@ import (
 	"symbios/generated/go/contracts"
 )
 
+// Read the live index at the bed, never the highest liquid in the column.
+// This also observes level-only commits, splits and merges without visiting
+// every affected bed when the body list changes.
+func (x *liquidIndex) bedDepthMM(bed Cell, material uint16) int64 {
+	above := Cell{bed.X, bed.Y + 1, bed.Z}
+	slot := x.slotAt(above)
+	if slot == 0 || x.liquidOf(slot) != material {
+		return 0
+	}
+	return max(0, x.levelOf(slot)-x.bottom(above.Y))
+}
+
 // rename makes each change's body the cell's owner after the step's merges,
 // following the tick's merges (the Task 10 ruling, as amended by the final
 // review): a same-tick split relabels after the write, and the viewer floods

@@ -1,0 +1,481 @@
+package world
+
+import (
+	"encoding/json/jsontext"
+	"encoding/json/v2"
+	"math"
+	"os"
+	"slices"
+	"testing"
+
+	"symbios/generated/go/contracts"
+	bt "symbios/internal/blocks/blockstest"
+)
+
+func stampTerrain(t *testing.T, s *State, writes ...cellWrite) {
+	t.Helper()
+	changes := s.applyCells(writes)
+	e := s.blocksChanged(contracts.BlockChangeCauseAdmin, changes, nil)
+	if err := s.StampBlocks(contracts.EventSeq(s.BlocksRevision()+1), &e); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestW3Surfaces(t *testing.T) {
+	m, cat := fieldTestInputs(t)
+	m.Clock.StartTimeOfDay = 0.5
+	cat.Assets = append(cat.Assets, contracts.AssetDefinition{AssetID: "structure.test", Footprint: contracts.GridFootprint{Width: 1, Depth: 1}})
+	fill := func(x, y, z int) uint16 {
+		switch {
+		case y == 1:
+			return bt.Dirt
+		case y == 2 && z == 2 && x >= 2 && x <= 5:
+			return bt.Water
+		case y == 2:
+			return bt.Stone
+		}
+		return air
+	}
+	s := liquidTestState(t, m, cat, fill, []contracts.WaterBody{pool("wb_channel", Cell{2, 2, 2}, nil, []int32{0, 0, 4}, 1250)})
+	bed, roof := Cell{3, 1, 2}, Cell{3, 4, 2}
+	before, ok := s.FieldAt(bed)
+	env, _ := s.EnvironmentForRegion(contracts.WeatherRegionNorthwest)
+	if !ok || before.LightPermille != int64(math.Floor(env.Daylight*1000)) || before.LightPermille == 0 || before.DepthMM != 250 || before.WaterML == 0 {
+		t.Fatalf("open noon channel: %+v (daylight %v)", before, env.Daylight)
+	}
+	water := Cell{3, 2, 2}
+	if c, ok := s.rainSurface(3, 2); !ok || c != water {
+		t.Fatalf("open channel catches on %v", c)
+	}
+	initial := mustHash(t, s)
+	staged := s.Clone()
+	staged.editCell(roof, bt.Plank)
+	below, ok := staged.FieldAt(bed)
+	deck, exists := staged.FieldAt(roof)
+	if !ok || !exists || !(below.LightPermille == 0 && below.WaterML == before.WaterML && below.DepthMM > 0 && deck.DepthMM == 0) || deck.LightPermille != before.LightPermille {
+		t.Fatalf("bed and deck lost independent exposure: %+v / %+v", below, deck)
+	}
+	if c, ok := staged.rainSurface(3, 2); !ok || c != roof {
+		t.Fatalf("covered channel catches on %v", c)
+	}
+	// A change to level alone must reach a sheltered bed.
+	if err := staged.SetLiquidInputs([]LiquidInput{{ID: "rise", Material: "water", Area: ColumnArea{X0: 2, X1: 5, Z0: 2, Z1: 2}, MmPerStep: 10}}); err != nil {
+		t.Fatal(err)
+	}
+	e := flowOf(t, staged, stepWaterWith(t, staged, LiquidSystem{}))
+	if len(e.Changes) != 0 {
+		t.Fatalf("unexpected cell writes: %+v", e.Changes)
+	}
+	if sample, _ := staged.FieldAt(bed); sample.DepthMM != 260 || sample.LightPermille != 0 {
+		t.Fatalf("level-only under cover: %+v", sample)
+	}
+	stampTerrain(t, staged, cellWrite{C: roof, M: air})
+	if _, ok := staged.FieldAt(roof); ok {
+		t.Fatal("removed deck still sampled")
+	}
+	if sample, _ := staged.FieldAt(bed); sample.DepthMM != 260 || sample.LightPermille == 0 {
+		t.Fatalf("after deck removal: %+v", sample)
+	}
+	restored := requireRestores(t, staged, "removing deck")
+	if a, _ := restored.FieldAt(bed); a.DepthMM != 260 || a.LightPermille == 0 {
+		t.Fatalf("rebuilt channel: %+v", a)
+	}
+	if mustHash(t, s) != initial {
+		t.Fatal("staged edits leaked to original")
+	}
+	structure := contracts.Entity{ID: "ent_awning", Kind: contracts.EntityKindStructure, AssetID: "structure.test", Transform: contracts.Transform{Position: blockCentreOf(m.Blocks.Volume, posOf(roof))}}
+	if err := s.Insert(structure); err != nil {
+		t.Fatal(err)
+	}
+	if a, _ := s.FieldAt(bed); a != before {
+		t.Fatalf("entity shadow: %+v", a)
+	}
+	if c, ok := s.rainSurface(3, 2); !ok || c != water {
+		t.Fatalf("entity intercepted rain at %v", c)
+	}
+}
+
+// Exercise the same contact and fingerprint vector as both block codecs.
+// Grass here is wettable, but has no root-zone storage.
+func TestW3SurfacesContact(t *testing.T) {
+	raw, err := os.ReadFile("../../tests/contracts/testdata/block-vectors.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var cases struct {
+		WorldCases []struct {
+			Name  string         `json:"name"`
+			World jsontext.Value `json:"world"`
+		} `json:"worldCases"`
+	}
+	if err := json.Unmarshal(raw, &cases); err != nil {
+		t.Fatal(err)
+	}
+	for _, c := range cases.WorldCases {
+		if c.Name != "contact wetness across x and z chunk faces" {
+			continue
+		}
+		w, err := contracts.Decode[contracts.BlockWorld](c.World)
+		if err != nil {
+			t.Fatal(err)
+		}
+		m, cat := fieldTestInputs(t)
+		m.WorldID, m.Blocks.Volume = w.WorldID, w.Volume
+		m.Soil.Profiles[1] = contracts.SoilProfile{Material: "grass"}
+		b, err := NewBundle(m, cat, w, testBundleID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		s, err := NewState(b, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if s.BlocksFingerprint() != w.Fingerprint {
+			t.Fatal("shared vector fingerprint mismatch")
+		}
+		bank := Cell{16, 8, 12}
+		wetBefore := s.volume.Wet(16, 8, 12)
+		sample, ok := s.FieldAt(bank)
+		changes, _ := s.editCell(Cell{15, 8, 12}, air)
+		wetAfter := s.volume.Wet(16, 8, 12)
+		if !ok || !(wetBefore && !wetAfter && !sample.HasSoil) || !slices.Contains(changes, contracts.BlockCellChange{B: posOf(bank), From: "grass", To: "grass", Wet: false}) {
+			t.Fatalf("bank contact %v → %v: %+v, writes %+v", wetBefore, wetAfter, sample, changes)
+		}
+		if surface, _ := s.rainSurface(15, 12); surface != (Cell{15, 7, 12}) {
+			t.Fatalf("drained receiver: %v", surface)
+		}
+		// Independently encoded with the TS codec after the remaining
+		// fifteen cells share 1,500 L at a level of -3,600 mm.
+		if got := s.BlocksFingerprint(); got != "01c7b09571dabf7d" {
+			t.Fatalf("drained fingerprint differs from TS: %s", got)
+		}
+		summary := s.BlockSummary()
+		s.fields.editPatch(0).GroundML--
+		if s.BlockSummary() != summary {
+			t.Fatal("field-only update changed block revision or fingerprint")
+		}
+		return
+	}
+	t.Fatal("shared contact fixture missing")
+}
+
+// Re-scan physical cells for every query without the index. Cross the open
+// face immediately above a bed and descend to the first solid, never through
+// a wall, an upper deck or a physical edge.
+func checkTerrainAgainstVolume(t *testing.T, s *State) {
+	t.Helper()
+	w, h, d := s.volume.Size()
+	solid := func(x, y, z int) bool {
+		return s.volume.Inside(x, y, z) && s.volume.At(x, y, z) != air && s.volume.At(x, y, z) != bt.Water
+	}
+	for z := range d {
+		for x := range w {
+			top, highest := -1, -1
+			for y := h - 1; y >= 0; y-- {
+				if top == -1 && s.volume.At(x, y, z) != air {
+					top = y
+				}
+				if highest == -1 && solid(x, y, z) {
+					highest = y
+				}
+			}
+			rain, ok := s.rainSurface(x, z)
+			if ok != (top >= 0) || ok && rain != (Cell{x, top, z}) {
+				t.Fatalf("rain at %d,%d got %v,%t want y=%d", x, z, rain, ok, top)
+			}
+			env, _ := s.EnvironmentForRegion(s.weatherRegionAt(x, z))
+			for y := range h {
+				bed := Cell{x, y, z}
+				sample, ok := s.FieldAt(bed)
+				if ok != (solid(x, y, z) && !solid(x, y+1, z)) {
+					t.Fatalf("support %v: %v", bed, ok)
+				}
+				if !ok {
+					continue
+				}
+				var light int64
+				if y == highest {
+					light = int64(math.Round(env.Daylight*4_000_000)) / 4000
+				}
+				if sample.LightPermille != light || sample.DepthMM != 0 {
+					t.Fatalf("sample at %v: %+v, want light %d and dry", bed, sample, light)
+				}
+				var drops []Cell
+				for _, off := range []Cell{{X: -1}, {X: 1}, {Z: -1}, {Z: 1}} {
+					nx, nz := x+off.X, z+off.Z
+					if !s.volume.Inside(nx, y+1, nz) {
+						continue
+					}
+					for ny := y + 1; ny >= 0; ny-- {
+						if solid(nx, ny, nz) {
+							if ny < y {
+								drops = append(drops, Cell{nx, ny, nz})
+							}
+							break
+						}
+					}
+				}
+				got := s.downhill(bed)
+				slices.SortFunc(drops, compareBed)
+				if !slices.Equal(got, drops) {
+					t.Fatalf("drops from %v: got %v, want %v", bed, got, drops)
+				}
+			}
+		}
+	}
+}
+
+func TestW3SurfacesRoutes(t *testing.T) {
+	for _, offset := range []int{0, 8} {
+		m, cat := fieldTestInputs(t)
+		m.Blocks.Volume.Size.X = 48
+		m.Clock.StartTimeOfDay = 0.5
+		// Different signed origins preserve the same local patch offsets.
+		m.Blocks.Volume.Origin.X = -8 - float64(offset)/2
+		s := liquidTestState(t, m, cat, func(x, y, z int) uint16 {
+			height := 3
+			if x == offset+8 {
+				height = 5
+			} // ridge
+			if z == 5 && x != offset+8 {
+				height = 1
+			} // one-column trench
+			if y <= height {
+				return bt.Dirt
+			}
+			if z == 5 && (y == 8 || y == 11) && x >= offset+7 && x <= offset+9 {
+				return bt.Plank
+			}
+			return air
+		}, nil)
+		checkTerrainAgainstVolume(t, s)
+		before := mustHash(t, s)
+		staged := s.Clone()
+		// A cut at the seam changes the drop from its immediate neighbour.
+		var cut []cellWrite
+		for y := 5; y >= 1; y-- {
+			cut = append(cut, cellWrite{C: Cell{8 + offset, y, 5}, M: air})
+		}
+		stampTerrain(t, staged, cut...)
+		if !slices.Contains(staged.downhill(Cell{7 + offset, 1, 5}), Cell{8 + offset, 0, 5}) {
+			t.Fatal("cross-seam cut missed")
+		}
+		checkTerrainAgainstVolume(t, staged)
+		rebuilt := requireRestores(t, staged, "cut through ridge")
+		checkTerrainAgainstVolume(t, rebuilt)
+		if mustHash(t, s) != before {
+			t.Fatal("route edit changed original state")
+		}
+		checkTerrainAgainstVolume(t, s)
+		// Reverse input order, holding the post-batch geometry fixed.
+		slices.Reverse(cut)
+		stampTerrain(t, s, cut...)
+		if mustHash(t, s) != mustHash(t, staged) {
+			t.Fatal("repartition depended on write order")
+		}
+		for _, state := range []*State{staged, rebuilt} {
+			stampTerrain(t, state, cellWrite{C: Cell{8 + offset, 1, 5}, M: bt.Stone}, cellWrite{C: Cell{8 + offset, 2, 5}, M: bt.Stone})
+			checkTerrainAgainstVolume(t, state)
+		}
+		if mustHash(t, rebuilt) != mustHash(t, staged) {
+			t.Fatal("diverged after restored obstruction")
+		}
+	}
+}
+
+func terrainPatch(t *testing.T, s *State, bed Cell) *fieldPatch {
+	t.Helper()
+	i, ok := s.fields.patchIndex(s.bundle.fields.patchKey(bed.X, bed.Z))
+	if !ok {
+		t.Fatalf("no patch for %v", bed)
+	}
+	return s.fields.editPatch(i)
+}
+
+func TestW3SurfacesRepartition(t *testing.T) {
+	m, cat := fieldTestInputs(t)
+	left, middle, right := Cell{1, 1, 1}, Cell{2, 1, 1}, Cell{3, 1, 1}
+	s := liquidTestState(t, m, cat, func(x, y, z int) uint16 {
+		if y == 0 {
+			return bt.Bedrock
+		}
+		if z == 1 && x >= 1 && x <= 3 && y == 1 {
+			return bt.Dirt
+		}
+		return air
+	}, nil)
+	zone := terrainPatch(t, s, left).zoneAt(left)
+	zone.WaterML, zone.WaterRemainderUL = 40_000, 3
+	zone.TempDeciC, zone.Nutrients = -15, 7
+	zone.InfiltrationRemainder, zone.DrainageRemainder = 13, 21
+	original := mustHash(t, s)
+	staged := s.Clone()
+	stampTerrain(t, staged, cellWrite{C: middle, M: bt.Stone})
+	p := terrainPatch(t, staged, left)
+	a, b := p.zoneAt(left), p.zoneAt(right)
+	if a == nil || b == nil || a == b || a.WaterML != 20000 || a.WaterRemainderUL != 2 || b.WaterML != 20000 || b.WaterRemainderUL != 1 ||
+		a.Nutrients != 4 || b.Nutrients != 3 || a.TempDeciC != -15 || b.TempDeciC != -15 ||
+		a.InfiltrationRemainder != 7 || b.InfiltrationRemainder != 6 || a.DrainageRemainder != 11 || b.DrainageRemainder != 10 {
+		t.Fatalf("split over remaining supports: %+v / %+v", a, b)
+	}
+	if mustHash(t, s) != original {
+		t.Fatal("split leaked from staged state")
+	}
+	a.InfiltrationRemainder, b.InfiltrationRemainder = millisPerHour-1, 2
+	a.DrainageRemainder, b.DrainageRemainder = millisPerHour-1, 3
+	stampTerrain(t, staged, cellWrite{C: middle, M: bt.Dirt})
+	restored := requireRestores(t, staged, "joined soil")
+	joined := terrainPatch(t, restored, left).zoneAt(left)
+	if joined == nil || joined.WaterML != 40000 || joined.WaterRemainderUL != 3 || joined.Nutrients != 7 ||
+		joined.InfiltrationRemainder != 1 || joined.InfiltrationCarryML != 1 || joined.DrainageRemainder != 2 || joined.DrainageCarryML != 1 {
+		t.Fatalf("joined with new unfunded soil: %+v", joined)
+	}
+	// One column disappears from a full bed. Only the lost storage
+	// capacity and its exact fraction move out to the new local surface.
+	zone = terrainPatch(t, s, left).zoneAt(left)
+	zone.WaterML = 70_000
+	stampTerrain(t, s, cellWrite{C: middle, M: air})
+	sample, ok := s.FieldAt(Cell{middle.X, 0, middle.Z})
+	if !ok || sample.FilmML != 20000 || sample.FilmRemainderUL != 3 || sample.HasSoil {
+		t.Fatalf("displaced water: %+v", sample)
+	}
+	for _, bed := range []Cell{left, right} {
+		sample, ok = s.FieldAt(bed)
+		if !ok || sample.WaterML != 25000 || sample.WaterRemainderUL != 0 {
+			t.Fatalf("split capacity: %+v", sample)
+		}
+	}
+	requireRestores(t, s, "fractional displacement")
+}
+
+func TestW3SurfacesPending(t *testing.T) {
+	m, cat := fieldTestInputs(t)
+	m.Soil.GroundwaterCapacityMm, m.Soil.GroundwaterInitialFillPermille = 1, 3
+	m.Soil.Profiles[0].CapacityMm, m.Soil.Profiles[0].InitialFillPermille = 1, 3
+	bed := Cell{1, 1, 1}
+	s := liquidTestState(t, m, cat, func(x, y, z int) uint16 {
+		if (Cell{x, y, z}) == bed {
+			return bt.Dirt
+		}
+		return air
+	}, nil)
+	p := terrainPatch(t, s, bed)
+	p.Beds = []bedBalance{{Bed: bed, FilmML: 250, FilmRemainderUL: 9}}
+	stampTerrain(t, s, cellWrite{C: bed, M: air})
+	if _, ok := s.FieldAt(bed); ok || len(s.fields.Patches) != 0 || len(s.fields.Pending) != 1 || s.fields.ExcavatedNutrients != 3 {
+		t.Fatalf("last support retained or unaccounted: %+v", s.fields.fieldRecord)
+	}
+	// No support remains. The old film and both 750 µL stores wait together.
+	want := bedBalance{Bed: bed, FilmML: 251, FilmRemainderUL: 509}
+	if s.fields.Pending[0] != want {
+		t.Fatalf("pending %+v want %+v", s.fields.Pending, want)
+	}
+	original := mustHash(t, s)
+	restored := requireRestores(t, s, "support gone")
+	clone := s.Clone()
+	for _, r := range []*State{clone, restored} {
+		stampTerrain(t, r, cellWrite{C: bed, M: bt.Dirt})
+		stampTerrain(t, r, cellWrite{C: Cell{1, 4, 1}, M: bt.Plank})
+		sample, ok := r.FieldAt(bed)
+		if !ok || sample.FilmML != 251 || sample.FilmRemainderUL != 509 || sample.WaterML != 0 || sample.WaterRemainderUL != 0 || sample.GroundML != 0 || sample.GroundRemainderUL != 0 || sample.Nutrients != 0 || len(r.fields.Pending) != 0 || r.fields.ExcavatedNutrients != 3 {
+			t.Fatalf("resolved twice or new block funded: %+v", sample)
+		}
+		requireRestores(t, r, "new receiver")
+	}
+	if mustHash(t, s) != original || mustHash(t, restored) != mustHash(t, clone) {
+		t.Fatal("site balance leaked or restore diverged")
+	}
+}
+
+func TestW3SurfacesCheckpoint(t *testing.T) {
+	m, cat := fieldTestInputs(t)
+	s := liquidTestState(t, m, cat, fieldTestFill, nil)
+	bed := Cell{0, 1, 0}
+	p := terrainPatch(t, s, bed)
+	p.Beds = []bedBalance{{Bed: bed, FilmML: 1}}
+	for _, tc := range []struct {
+		name        string
+		breakRecord func(*fieldState, *fieldPatch)
+	}{
+		{"negative film credit", func(_ *fieldState, p *fieldPatch) { p.Beds[0].FilmRemainderUL = -1 }},
+		{"whole film credit", func(_ *fieldState, p *fieldPatch) { p.Beds[0].FilmRemainderUL = 1000 }},
+		{"duplicate pending credit", func(f *fieldState, p *fieldPatch) { f.Pending = []bedBalance{p.Beds[0]} }},
+		{"pending outside", func(f *fieldState, p *fieldPatch) { f.Pending = []bedBalance{{Bed: Cell{-1, 1, 0}, FilmML: 3}} }},
+		{"excavation", func(f *fieldState, _ *fieldPatch) { f.ExcavatedNutrients = -1 }},
+		{"infiltration", func(_ *fieldState, p *fieldPatch) { p.Zones[0].InfiltrationCarryML = 16 }},
+		{"drainage", func(_ *fieldState, p *fieldPatch) { p.Zones[0].DrainageCarryML = -1 }},
+		{"insufficient film headroom", func(_ *fieldState, p *fieldPatch) { p.Beds[0].FilmML = 1<<53 - 1 }},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			clone := s.Clone()
+			tc.breakRecord(clone.fields, terrainPatch(t, clone, bed))
+			data, err := clone.MarshalCheckpoint()
+			if err != nil {
+				t.Fatal(err)
+			}
+			if _, err := RestoreCheckpoint(data, s.bundle); err == nil {
+				t.Fatal("invalid terrain balances survived restore")
+			}
+		})
+	}
+	p = terrainPatch(t, s, bed)
+	p.Beds[0] = bedBalance{Bed: bed, FilmRemainderUL: 750}
+	restored := requireRestores(t, s, "fractional-only film")
+	if sample, _ := restored.FieldAt(bed); sample.FilmML != 0 || sample.FilmRemainderUL != 750 {
+		t.Fatalf("film: %+v", sample)
+	}
+}
+
+func TestW3SurfacesUnderDeckFlow(t *testing.T) {
+	m, cat := fieldTestInputs(t)
+	m.Clock.StartTimeOfDay = 0.5
+	s := liquidTestState(t, m, cat, func(x, y, z int) uint16 {
+		switch {
+		case y == 1:
+			return bt.Dirt
+		case y == 2 && z == 5 && x == 4:
+			return bt.Water
+		case y == 2:
+			return bt.Stone
+		case y == 4 && z == 5 && x == 5:
+			return bt.Plank
+		}
+		return air
+	}, []contracts.WaterBody{pool("wb_test", Cell{4, 2, 5}, nil, []int32{0, 0, 1}, 1400)})
+	bed, deck := Cell{5, 1, 5}, Cell{5, 4, 5}
+	stampTerrain(t, s, cellWrite{C: Cell{5, 2, 5}, M: air})
+	opening, ok := s.FieldAt(bed)
+	if !ok || opening.LightPermille != 0 || opening.DepthMM != 0 {
+		t.Fatalf("opening: %+v", opening)
+	}
+	// Wake both sides of a sleeping patch seam without repartitioning
+	// every soil zone for an air-to-liquid write.
+	for _, x := range []int{4, 5} {
+		s.fields.setActive(s.bundle.fields.patchKey(x, 5), false)
+	}
+	staged := s.Clone()
+	e := flowOf(t, staged, stepWaterWith(t, staged, LiquidSystem{}))
+	if err := staged.StampBlocks(2, e); err != nil {
+		t.Fatal(err)
+	}
+	for _, next := range []*State{staged, requireRestores(t, staged, "under-deck flow")} {
+		below, ok := next.FieldAt(bed)
+		if !ok || below.WaterML != opening.WaterML || below.DepthMM != 200 || below.LightPermille != 0 {
+			t.Fatalf("covered bed after spread: %+v", below)
+		}
+		if sample, ok := next.FieldAt(deck); !ok || sample.DepthMM != 0 || sample.LightPermille <= 0 {
+			t.Fatalf("deck after spread: %+v", sample)
+		}
+		if c, ok := next.rainSurface(5, 5); !ok || c != deck {
+			t.Fatalf("water stole roof rain: %v", c)
+		}
+		for _, x := range []int{4, 5} {
+			if !slices.Contains(next.fields.Active, next.bundle.fields.patchKey(x, 5)) {
+				t.Fatalf("flow did not wake patch at x=%d", x)
+			}
+		}
+	}
+	if original, _ := s.FieldAt(bed); original != opening {
+		t.Fatal("under-deck flow leaked to parent")
+	}
+}

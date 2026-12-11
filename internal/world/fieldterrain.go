@@ -1,0 +1,351 @@
+package world
+
+import "slices"
+
+// One supporting solid, including each lower level under an overhang.
+// drop holds the landing Y plus one across each cardinal face. A zero
+// means there is no downhill edge. The largest valid Y is 4095.
+type fieldSurface struct {
+	bed    Cell
+	region int
+	drop   [4]int16
+}
+
+func compareSurface(a fieldSurface, b Cell) int { return compareBed(a.bed, b) }
+
+func (s *State) indexSurface(bed Cell) fieldSurface {
+	f := fieldSurface{bed: bed, region: slices.Index(weatherRegions[:], s.weatherRegionAt(bed.X, bed.Z))}
+	for i, off := range cardinal {
+		x, z := bed.X+off.X, bed.Z+off.Z
+		if !s.volume.Inside(x, bed.Y+1, z) || s.solid(s.volume.At(x, bed.Y+1, z)) {
+			continue
+		}
+		for y := bed.Y; y >= 0; y-- {
+			if s.solid(s.volume.At(x, y, z)) {
+				if y < bed.Y {
+					f.drop[i] = int16(y + 1)
+				}
+				break
+			}
+		}
+	}
+	return f
+}
+
+// The terrain of a patch is sorted by column, then from lowest to highest.
+func (s *State) fieldColumn(x, z int) (*fieldPatch, []fieldSurface) {
+	if s.fields == nil || !s.volume.Inside(x, 0, z) {
+		return nil, nil
+	}
+	i, ok := s.fields.patchIndex(s.bundle.fields.patchKey(x, z))
+	if !ok {
+		return nil, nil
+	}
+	p := s.fields.Patches[i]
+	start, _ := slices.BinarySearchFunc(p.terrain, Cell{x, 0, z}, compareSurface)
+	end := start
+	for end < len(p.terrain) && p.terrain[end].bed.X == x && p.terrain[end].bed.Z == z {
+		end++
+	}
+	return p, p.terrain[start:end]
+}
+
+// The liquid index maintains the highest fluid independently, even if
+// there is no supporting solid. Exactly one cell catches rain per column.
+func (s *State) rainSurface(x, z int) (Cell, bool) {
+	if s.fields == nil {
+		return Cell{}, false
+	}
+	_, col := s.fieldColumn(x, z)
+	top, _ := s.liquids.index.top(x, z)
+	if len(col) > 0 && col[len(col)-1].bed.Y > top {
+		return col[len(col)-1].bed, true
+	}
+	if top >= 0 {
+		return Cell{x, top, z}, true
+	}
+	return Cell{}, false
+}
+
+// downhill gives strictly lower, face-connected landings in bed order.
+// Traversing a flat or overtopping a saddle needs a separate water head.
+func (s *State) downhill(bed Cell) []Cell {
+	_, col := s.fieldColumn(bed.X, bed.Z)
+	j, ok := slices.BinarySearchFunc(col, bed, compareSurface)
+	if !ok {
+		return nil
+	}
+	var out []Cell
+	for i, y := range col[j].drop {
+		if y > 0 {
+			out = append(out, Cell{bed.X + cardinal[i].X, int(y) - 1, bed.Z + cardinal[i].Z})
+		}
+	}
+	slices.SortFunc(out, compareBed)
+	return out
+}
+
+func (s *State) wakeFieldNeighbours(c Cell) {
+	wake := func(x, z int) {
+		key := s.bundle.fields.patchKey(x, z)
+		if _, ok := s.fields.patchIndex(key); ok {
+			s.fields.setActive(key, true)
+		}
+	}
+	wake(c.X, c.Z)
+	for _, off := range cardinal {
+		wake(c.X+off.X, c.Z+off.Z)
+	}
+}
+
+// Rebuild once per patch from the batch's final solids, then repair only
+// the incoming edges of neighbouring columns. A route consists of these
+// one-face edges, so no remote path survives an invalidated link.
+func (s *State) rebuildBeds(changed []Cell) {
+	f := s.fields
+	if f == nil || len(changed) == 0 {
+		return
+	}
+	rules := s.bundle.fields
+	rebuilt := make(map[patchKey]bool)
+	var origins, neighbours []Cell
+	for _, c := range changed {
+		if !s.volume.Inside(c.X, c.Y, c.Z) {
+			continue
+		}
+		key := rules.patchKey(c.X, c.Z)
+		if !rebuilt[key] {
+			rebuilt[key] = true
+			x0 := c.X - ((c.X + rules.originX) & (patchSide - 1))
+			z0 := c.Z - ((c.Z + rules.originZ) & (patchSide - 1))
+			origins = append(origins, Cell{x0, 0, z0})
+		}
+		for _, off := range cardinal {
+			n := Cell{c.X + off.X, 0, c.Z + off.Z}
+			if rules.patchKey(n.X, n.Z) != key {
+				neighbours = append(neighbours, n)
+			}
+		}
+	}
+	slices.SortFunc(origins, compareBed)
+	for _, origin := range origins {
+		s.rebuildPatch(origin)
+	}
+	// Neighbours retain their exact zones, reserves and pending work.
+	slices.SortFunc(neighbours, compareBed)
+	copied := make(map[patchKey]bool)
+	for _, n := range slices.Compact(neighbours) {
+		p, col := s.fieldColumn(n.X, n.Z)
+		if p == nil || rebuilt[p.Key] {
+			continue
+		}
+		for _, old := range col {
+			next := s.indexSurface(old.bed)
+			if next == old {
+				continue
+			}
+			if !copied[p.Key] {
+				i, _ := f.patchIndex(p.Key)
+				p = f.editPatch(i)
+				p.terrain = slices.Clone(p.terrain)
+				copied[p.Key] = true
+			}
+			j, _ := slices.BinarySearchFunc(p.terrain, old.bed, compareSurface)
+			p.terrain[j] = next
+		}
+	}
+}
+
+func (s *State) rebuildPatch(origin Cell) {
+	f := s.fields
+	key := s.bundle.fields.patchKey(origin.X, origin.Z)
+	i, exists := f.patchIndex(key)
+	next := s.patchGeometry(origin.X, origin.Z)
+	if next == nil && !exists {
+		return
+	}
+	if next == nil {
+		next = &fieldPatch{Key: key}
+	}
+	f.detach()
+	next.owner = f.owner
+	if exists {
+		old := f.Patches[i]
+		s.repartition(old, next)
+		for _, b := range old.Beds {
+			s.relocateFilm(next, b)
+		}
+		if len(next.terrain) == 0 {
+			f.Patches = slices.Delete(f.Patches, i, i+1)
+			f.setActive(key, false)
+			return
+		}
+		f.Patches[i] = next
+	} else {
+		for j := range next.Zones {
+			z := &next.Zones[j]
+			z.TempDeciC = int64(s.weather.Regions[z.region].TemperatureDeciC)
+		}
+		f.Patches = slices.Insert(f.Patches, i, next)
+	}
+	f.setActive(key, true)
+	if len(f.Pending) > 0 {
+		s.resolveSites(next)
+	}
+}
+
+// bedShare gives one equal-area contribution. Earlier beds in compareBed
+// order receive the indivisible units. No volume × area intermediate.
+func bedShare(amount int64, index, count int) int64 {
+	q := amount / int64(count)
+	if int64(index) < amount%int64(count) {
+		q++
+	}
+	return q
+}
+
+func (s *State) repartition(old, next *fieldPatch) {
+	// Seed only temperature for newly exposed area. For each overlapping
+	// cell replace that term with its old temperature before averaging.
+	zones := make(map[Cell]*fieldZone)
+	for j := range next.Zones {
+		z := &next.Zones[j]
+		z.TempDeciC = int64(len(z.beds)) * int64(s.weather.Regions[z.region].TemperatureDeciC)
+		for _, bed := range z.beds {
+			zones[bed] = z
+		}
+	}
+	for j := range old.Zones {
+		s.moveZone(&old.Zones[j], next, zones)
+	}
+	for j := range next.Zones {
+		z := &next.Zones[j]
+		z.TempDeciC /= int64(len(z.beds))
+		// A material change may also reduce capacity at the same height.
+		ul := z.WaterML*1000 + z.WaterRemainderUL
+		if excess := ul - z.capacityML*1000; excess > 0 {
+			z.WaterML, z.WaterRemainderUL = z.capacityML, 0
+			s.displaceWater(next, z.beds, excess)
+		}
+		// This is unused rate, never credited water. The next eligible
+		// exchange consumes the carry once, even if supply is exhausted.
+		z.InfiltrationCarryML = z.InfiltrationRemainder / millisPerHour
+		z.InfiltrationRemainder %= millisPerHour
+		z.DrainageCarryML = z.DrainageRemainder / millisPerHour
+		z.DrainageRemainder %= millisPerHour
+	}
+	next.GroundML, next.GroundRemainderUL = old.GroundML, old.GroundRemainderUL
+	if excess := (next.GroundML-next.groundCapacityML)*1000 + next.GroundRemainderUL; excess > 0 {
+		next.GroundML, next.GroundRemainderUL = next.groundCapacityML, 0
+		var lost []Cell
+		for i, v := range old.terrain {
+			c := v.bed
+			if i+1 < len(old.terrain) && old.terrain[i+1].bed.X == c.X && old.terrain[i+1].bed.Z == c.Z {
+				continue
+			}
+			j, _ := slices.BinarySearchFunc(next.terrain, Cell{c.X, 0, c.Z}, compareSurface)
+			if j == len(next.terrain) || next.terrain[j].bed.X != c.X || next.terrain[j].bed.Z != c.Z {
+				lost = append(lost, c)
+			}
+		}
+		s.displaceWater(next, lost, excess)
+	}
+}
+
+func (s *State) moveZone(old *fieldZone, next *fieldPatch, zones map[Cell]*fieldZone) {
+	var kept, removed []Cell
+	for _, bed := range old.beds {
+		if zones[bed] != nil {
+			kept = append(kept, bed)
+		} else {
+			removed = append(removed, bed)
+		}
+	}
+	ul := old.WaterML*1000 + old.WaterRemainderUL
+	// Retain water over the remaining overlap up to its former capacity.
+	// Release displaced storage at the cut, never across a ridge.
+	available := old.capacityML / int64(len(old.beds)) * int64(len(kept)) * 1000
+	if ul > available {
+		s.displaceWater(next, removed, ul-available)
+		ul = available
+	}
+	if len(kept) == 0 {
+		// If a lower soil was uncovered, it still owns the site's stock.
+		var receivers []*fieldZone
+		for _, bed := range removed {
+			if c, ok := s.surfaceAfterEdit(bed); ok && zones[c] != nil {
+				receivers = append(receivers, zones[c])
+			}
+		}
+		if len(receivers) == 0 {
+			s.fields.ExcavatedNutrients += old.Nutrients
+		}
+		for i, z := range receivers {
+			z.Nutrients += bedShare(old.Nutrients, i, len(receivers))
+		}
+		return
+	}
+	for i, bed := range kept {
+		z := zones[bed]
+		share := bedShare(ul, i, len(kept)) + z.WaterRemainderUL
+		z.WaterML += share / 1000
+		z.WaterRemainderUL = share % 1000
+		z.Nutrients += bedShare(old.Nutrients, i, len(kept))
+		z.TempDeciC += old.TempDeciC - int64(s.weather.Regions[z.region].TemperatureDeciC)
+		z.InfiltrationRemainder += bedShare(old.InfiltrationCarryML*millisPerHour+old.InfiltrationRemainder, i, len(kept))
+		z.DrainageRemainder += bedShare(old.DrainageCarryML*millisPerHour+old.DrainageRemainder, i, len(kept))
+	}
+}
+
+func (s *State) displaceWater(p *fieldPatch, sites []Cell, ul int64) {
+	for i, c := range sites {
+		n := bedShare(ul, i, len(sites))
+		if n > 0 {
+			s.relocateFilm(p, bedBalance{Bed: c, FilmML: n / 1000, FilmRemainderUL: n % 1000})
+		}
+	}
+}
+
+func compareBalance(b bedBalance, c Cell) int { return compareBed(b.Bed, c) }
+
+func creditFilm(balances []bedBalance, b bedBalance) []bedBalance {
+	i, ok := slices.BinarySearchFunc(balances, b.Bed, compareBalance)
+	if !ok {
+		return slices.Insert(balances, i, b)
+	}
+	dst := &balances[i]
+	ul := dst.FilmRemainderUL + b.FilmRemainderUL
+	dst.FilmML += b.FilmML + ul/1000
+	dst.FilmRemainderUL = ul % 1000
+	return balances
+}
+
+func (s *State) relocateFilm(p *fieldPatch, b bedBalance) {
+	bed, ok := s.surfaceAfterEdit(b.Bed)
+	if !ok {
+		s.fields.Pending = creditFilm(s.fields.Pending, b)
+		return
+	}
+	b.Bed = bed
+	p.Beds = creditFilm(p.Beds, b)
+}
+
+// Pending sites are rare. Look up only this patch's supported columns
+// rather than walking all unresolved sites on each edit.
+func (s *State) resolveSites(p *fieldPatch) {
+	pending := s.fields.Pending
+	for j, v := range p.terrain {
+		c := v.bed
+		if j > 0 && p.terrain[j-1].bed.X == c.X && p.terrain[j-1].bed.Z == c.Z {
+			continue
+		}
+		i, _ := slices.BinarySearchFunc(pending, c, compareBalance)
+		start := i
+		for i < len(pending) && pending[i].Bed.X == c.X && pending[i].Bed.Z == c.Z {
+			s.relocateFilm(p, pending[i])
+			i++
+		}
+		pending = slices.Delete(pending, start, i)
+	}
+	s.fields.Pending = pending
+}

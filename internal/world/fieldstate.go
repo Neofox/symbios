@@ -16,8 +16,10 @@ type fieldState struct {
 }
 
 type fieldRecord struct {
-	Patches []*fieldPatch `json:"patches"`
-	Active  []patchKey    `json:"active"`
+	Patches            []*fieldPatch `json:"patches"`
+	Active             []patchKey    `json:"active"`
+	Pending            []bedBalance  `json:"pending"`            // sites with no receiving surface yet
+	ExcavatedNutrients int64         `json:"excavatedNutrients"` // cumulative loss for the nutrient ledger
 }
 
 type fieldPatch struct {
@@ -28,6 +30,7 @@ type fieldPatch struct {
 	Beds              []bedBalance `json:"beds"` // sparse surface balances in bed order
 
 	groundCapacityML int64
+	terrain          []fieldSurface // immutable, compareBed order
 	owner            *fieldGeneration
 }
 
@@ -39,6 +42,8 @@ type fieldZone struct {
 	Nutrients             int64 `json:"nutrients"`
 	InfiltrationRemainder int64 `json:"infiltrationRemainder"`
 	DrainageRemainder     int64 `json:"drainageRemainder"`
+	InfiltrationCarryML   int64 `json:"infiltrationCarryMl"`
+	DrainageCarryML       int64 `json:"drainageCarryMl"`
 
 	// Rebuilt from the current volume, immutable across clones.
 	beds       []Cell
@@ -48,8 +53,9 @@ type fieldZone struct {
 }
 
 type bedBalance struct {
-	Bed    Cell  `json:"bed"`
-	FilmML int64 `json:"filmMl"`
+	Bed             Cell  `json:"bed"`
+	FilmML          int64 `json:"filmMl"`
+	FilmRemainderUL int64 `json:"filmRemainderUl"`
 }
 
 func (f *fieldState) patchIndex(key patchKey) (int, bool) {
@@ -72,6 +78,7 @@ func (f *fieldState) detach() {
 		f.owner = &fieldGeneration{}
 		f.Patches = slices.Clone(f.Patches)
 		f.Active = slices.Clone(f.Active)
+		f.Pending = slices.Clone(f.Pending)
 	}
 }
 
@@ -137,6 +144,42 @@ func validFieldBalance(wholeML, remainderUL, capacityML int64) bool {
 		(wholeML < capacityML || remainderUL == 0)
 }
 
+// All stored water may eventually become film. Reserve headroom in µL
+// for that transfer before accepting any part of the saved field record.
+type fieldRoom int64
+
+func (room *fieldRoom) take(ml, ul int64) bool {
+	if ml < 0 || ml > int64(*room)/1000 || ul < 0 || ul >= 1000 {
+		return false
+	}
+	*room -= fieldRoom(ml*1000 + ul)
+	return *room >= 0
+}
+
+func (room *fieldRoom) takeFilm(list []bedBalance, i int) bool {
+	b := list[i]
+	return (b.FilmML > 0 || b.FilmRemainderUL > 0) && room.take(b.FilmML, b.FilmRemainderUL) &&
+		(i == 0 || compareBed(list[i-1].Bed, b.Bed) < 0)
+}
+
+// A rate remainder follows overlapping cells only. Before the next
+// exchange, even repeated splits and joins cannot collect more than
+// sixteen original fractions at a given elevation in a patch.
+type rateCarry struct{ infiltration, drainage int64 }
+
+func (c *rateCarry) add(z *fieldZone) bool {
+	const maxOwners = patchSide * patchSide
+	if z.InfiltrationCarryML < 0 || z.InfiltrationCarryML >= maxOwners ||
+		z.DrainageCarryML < 0 || z.DrainageCarryML >= maxOwners ||
+		z.InfiltrationRemainder < 0 || z.InfiltrationRemainder >= millisPerHour ||
+		z.DrainageRemainder < 0 || z.DrainageRemainder >= millisPerHour {
+		return false
+	}
+	c.infiltration += z.InfiltrationCarryML*millisPerHour + z.InfiltrationRemainder
+	c.drainage += z.DrainageCarryML*millisPerHour + z.DrainageRemainder
+	return c.infiltration < maxOwners*millisPerHour && c.drainage < maxOwners*millisPerHour
+}
+
 func (s *State) restoreFields(r *fieldRecord) error {
 	if (s.bundle.fields == nil) != (r == nil) {
 		return fmt.Errorf("world: checkpoint fields differ from manifest soil")
@@ -150,30 +193,46 @@ func (s *State) restoreFields(r *fieldRecord) error {
 	}
 	// The private lab reports whole-world balances in exact integers.
 	// Check remaining headroom before summing untrusted checkpoint values.
-	var filmRoom, stockRoom int64 = 1<<53 - 1, 1<<53 - 1
+	const limit = 1<<53 - 1
+	if r.ExcavatedNutrients < 0 || r.ExcavatedNutrients > limit {
+		return fmt.Errorf("world: invalid field nutrient loss")
+	}
+	waterRoom, stockRoom := fieldRoom(limit*1000), limit-r.ExcavatedNutrients
+	for i, b := range r.Pending {
+		c := b.Bed
+		if !s.volume.Inside(c.X, c.Y, c.Z) || !waterRoom.takeFilm(r.Pending, i) {
+			return fmt.Errorf("world: invalid pending field site %d", i)
+		}
+		if _, ok := s.surfaceAfterEdit(c); ok {
+			return fmt.Errorf("world: pending field site %d already has a receiver", i)
+		}
+	}
 	for i, g := range geometry {
 		p := r.Patches[i]
-		if p == nil || p.Key != g.Key || !validFieldBalance(p.GroundML, p.GroundRemainderUL, g.groundCapacityML) || len(p.Zones) != len(g.Zones) {
+		if p == nil || p.Key != g.Key || !validFieldBalance(p.GroundML, p.GroundRemainderUL, g.groundCapacityML) ||
+			!waterRoom.take(p.GroundML, p.GroundRemainderUL) || len(p.Zones) != len(g.Zones) {
 			return fmt.Errorf("world: invalid field patch %d", i)
 		}
 		p.groundCapacityML = g.groundCapacityML
+		p.terrain = g.terrain
+		rates := make(map[int]rateCarry)
 		for j, zone := range g.Zones {
 			z := &p.Zones[j]
+			carry := rates[z.Bed.Y]
 			if z.Bed != zone.Bed || !validFieldBalance(z.WaterML, z.WaterRemainderUL, zone.capacityML) ||
 				z.TempDeciC < -1000 || z.TempDeciC > 1500 || z.Nutrients < 0 || z.Nutrients > stockRoom ||
-				z.InfiltrationRemainder < 0 || z.InfiltrationRemainder >= millisPerHour ||
-				z.DrainageRemainder < 0 || z.DrainageRemainder >= millisPerHour {
+				!waterRoom.take(z.WaterML, z.WaterRemainderUL) || !carry.add(z) {
 				return fmt.Errorf("world: invalid field zone %d in patch %d", j, i)
 			}
+			rates[z.Bed.Y] = carry
 			stockRoom -= z.Nutrients
 			z.beds, z.material, z.region, z.capacityML = zone.beds, zone.material, zone.region, zone.capacityML
 		}
 		for j, b := range p.Beds {
-			if b.FilmML <= 0 || b.FilmML > filmRoom || !s.fieldSupport(b.Bed) ||
-				s.bundle.fields.patchKey(b.Bed.X, b.Bed.Z) != p.Key || (j > 0 && compareBed(p.Beds[j-1].Bed, b.Bed) >= 0) {
+			if !waterRoom.takeFilm(p.Beds, j) || !s.fieldSupport(b.Bed) ||
+				s.bundle.fields.patchKey(b.Bed.X, b.Bed.Z) != p.Key {
 				return fmt.Errorf("world: invalid field bed %d in patch %d", j, i)
 			}
-			filmRoom -= b.FilmML
 		}
 	}
 	f := &fieldState{fieldRecord: *r}
