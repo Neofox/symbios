@@ -8,7 +8,7 @@
 
 ## Where things stand
 
-Status reviewed on **11 December 2026** against merged W1 and the tested W2 weather branch (protocol 4.1.0). Catalog pages are rebuilt from the checkout.
+Status reviewed on **11 December 2026** against W1 durability and W2 regional weather (protocol 4.1.0). Catalog pages are rebuilt from the checkout.
 
 | Area | Current evidence | Next proof |
 | --- | --- | --- |

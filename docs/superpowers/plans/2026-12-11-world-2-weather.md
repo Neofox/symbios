@@ -1,6 +1,6 @@
 # W2 · Weather and the first World Lab experiment
 
-> **Implementation status, 11 December 2026.** W2 runs on `world/w2-weather-lab` with protocol 4.1.0, checkpoint format 9 and liquid law 2. Both 51,840,000-tick island runs finished. The [weather gate](#two-year-weather-gate) records the measured outcome. The local CI and database gates passed. Task 7 tracks the whole-branch review.
+> **Implementation status, 11 December 2026.** W2 is complete with protocol 4.1.0, checkpoint format 9 and liquid law 2. Both 51,840,000-tick island runs finished with identical results. The [weather gate](#two-year-weather-gate) records the measurements. Local CI, PostgreSQL recovery and the whole-branch review passed.
 
 **Goal.** Run the island through two years without a creature. Day length and temperature vary through the year, rain adds measurable water to finite bodies, and restarting during a storm reproduces the weather and water that would have followed.
 
@@ -82,7 +82,7 @@ Each task starts with its named tests, runs them to establish the missing behavi
 - [x] Run two full 60-day years with no creatures and the approved island clock. Record the exact CLI, seed, bundle, schedule, elapsed time, and compact per-region seasonal summaries. Check recurring temperature/daylight differences across both years, daytime cloud attenuation, at least one storm over finite water, and the liquid conservation identity. A constant environment, a rain rate rounded to zero, or a calendar seam discontinuity must fail.
 - [x] Reproduce a storm interval on W1’s file store. Kill and restore during a fractional rain pulse after a checkpoint. Replayed state must hash equally at the resume point. Later compare weather, ledger and water bodies tick for tick and allow W1’s extra restored-start event and shifted sequence numbers. Repeat the short parity case on Postgres when a test database is available.
 - [x] Confirm the observer and local observation, keep the mind mocked, run `make ci` and `make db-test` with the test database, record skipped checks and machine details, and update the world-first ledger.
-- [ ] Complete the whole-branch review.
+- [x] Complete the whole-branch review. The reviewer approved the simulation and recovery implementation. The final review at `0ebdd53` confirmed three corrections. The compatibility guide names checkpoint format 9, the verifier accepts signed net spring flow, and the island decoder runs its existing 150 ms check in isolation before the remaining Go tests.
 
 ## Two-year weather gate
 
