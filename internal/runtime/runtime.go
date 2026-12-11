@@ -139,7 +139,7 @@ func build(cfg Config, data WorldData, systems []world.System, events EventLog, 
 
 // ProductionSystems is the shared fixed-step order before runtime actions.
 func ProductionSystems() []world.System {
-	return []world.System{world.WeatherSystem{}, world.LiquidSystem{}}
+	return []world.System{world.WeatherSystem{}, world.RainSystem{}, world.LiquidSystem{}}
 }
 
 func withActions(systems []world.System) []world.System {

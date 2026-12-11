@@ -17,7 +17,8 @@ import (
 // tenths of m/s, rain in whole mm/hour. All divisions truncate toward zero.
 // The equations below and TestWeatherSeedVectors pin the restart law.
 const weatherIntervalMillis = 300_000
-const weatherMemory = 128 // exponential mean with weight 1/128 per sample (~10.7 simulated hours)
+const maxWeatherRainMmPerHour = 44 // (1000-735)/6, at saturated humidity and cloud cover
+const weatherMemory = 128          // exponential mean with weight 1/128 per sample (~10.7 simulated hours)
 
 var weatherRegions = [...]contracts.WeatherRegion{
 	contracts.WeatherRegionNorthwest, contracts.WeatherRegionNortheast,
@@ -37,6 +38,7 @@ type regionalWeather struct {
 	WindDeciMPS       int                     `json:"windDeciMps"`
 	TemperatureMemory int                     `json:"temperatureMemory"` // scaled by weatherMemory
 	HumidityMemory    int                     `json:"humidityMemory"`
+	RainRemainder     int64                   `json:"rainRemainder"` // mm·ms/hour left after whole-mm pulses
 	// At sample tick T, the elapsed interval ending at T still has this
 	// rate. rainMmPerHour() applies from T onward. A water step spans
 	// at most 100 s, so it crosses at most one five-minute weather boundary.
@@ -224,13 +226,13 @@ func decodeWeatherRecord(data []byte, dst any, fieldCount int) error {
 func (r *regionalWeather) UnmarshalJSON(data []byte) error {
 	type wire regionalWeather
 	var v wire
-	if err := decodeWeatherRecord(data, &v, 9); err != nil {
+	if err := decodeWeatherRecord(data, &v, 10); err != nil {
 		return err
 	}
 	*r = regionalWeather(v)
-	if r.RNG == nil || r.TemperatureDeciC < -400 || r.TemperatureDeciC > 500 ||
+	if r.RainRemainder < 0 || r.RainRemainder >= millisPerHour || r.RNG == nil || r.TemperatureDeciC < -400 || r.TemperatureDeciC > 500 ||
 		r.HumidityPermille < 0 || r.HumidityPermille > 1000 || r.CloudPermille < 0 || r.CloudPermille > 1000 ||
-		r.WindDeciMPS < 0 || r.WindDeciMPS > 250 || r.PreviousRainMmPerHour < 0 || r.PreviousRainMmPerHour > 44 ||
+		r.WindDeciMPS < 0 || r.WindDeciMPS > 250 || r.PreviousRainMmPerHour < 0 || r.PreviousRainMmPerHour > maxWeatherRainMmPerHour ||
 		r.TemperatureMemory < -400*weatherMemory || r.TemperatureMemory > 500*weatherMemory ||
 		r.HumidityMemory < 0 || r.HumidityMemory > 1000*weatherMemory {
 		return fmt.Errorf("world: invalid weather sample for region %q", r.ID)

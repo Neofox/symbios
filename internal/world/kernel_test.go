@@ -130,17 +130,17 @@ func TestKernelStepsOnlyDueSystems(t *testing.T) {
 }
 
 // TestKernelSchedule: the island's production schedule, in kernel order, and
-// the specs the two production systems declare.
+// their declared facets and dependencies.
 func TestKernelSchedule(t *testing.T) {
 	s := islandState(t)
-	k, err := NewKernel(s, []System{LiquidSystem{}, ActionSystem{}})
+	k, err := NewKernel(s, []System{WeatherSystem{}, RainSystem{}, LiquidSystem{}, ActionSystem{}})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got, want := k.Schedule(), []ScheduleEntry{{"liquids", 1, 5, 0}, {"actions", 1, 1, 0}}; !reflect.DeepEqual(got, want) {
+	if got, want := k.Schedule(), []ScheduleEntry{{"weather", 1, 3000, 0}, {"rain", 1, 5, 0}, {"liquids", 1, 5, 0}, {"actions", 1, 1, 0}}; !reflect.DeepEqual(got, want) {
 		t.Fatalf("schedule %v, want %v", got, want)
 	}
-	liquids := SystemSpec{Version: 1,
+	liquids := SystemSpec{Version: 1, After: []string{"rain"},
 		Reads:  []Facet{FacetBlocks, FacetLiquids, FacetLiquidInputs, FacetEntities},
 		Writes: []Facet{FacetBlocks, FacetLiquids},
 		Emits:  []string{"blocks_changed"}}

@@ -101,7 +101,8 @@ func copyCommand(c contracts.ActionCommand) contracts.ActionCommand {
 // index the same way and copies its saved fields. The command book is
 // copy-on-write too, so a clone does not copy its kept commands.
 // A weather sample shares its regional array and RNGs
-// until WeatherSystem replaces the array and clones its streams.
+// until RainSystem replaces its remainders or WeatherSystem replaces the
+// sample and clones its streams.
 func (s *State) Clone() *State {
 	out := *s
 	out.volume = s.volume.Clone()

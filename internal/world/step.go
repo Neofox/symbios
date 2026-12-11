@@ -132,7 +132,7 @@ type checkpoint struct {
 }
 
 // Format 9 adds all regional weather measurements, prior rates, rolling
-// means and independent PCG streams for climate-enabled bundles.
+// means, rain remainders and independent PCG streams for climate-enabled bundles.
 // Format 8 (W1, D5) added the kernel's schedule ({name, version, cadence,
 // phase} per system, in kernel order; empty for a state no kernel bound),
 // which NewKernel compares, the protocol, which must equal
