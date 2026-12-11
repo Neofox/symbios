@@ -139,8 +139,19 @@ func (s *State) returnChange(source Cell, ml int64) int64 {
 	f := s.fields
 	bed, ok := s.surfaceAfterEdit(source)
 	if !ok {
-		f.Pending = creditFilm(f.Pending, bedBalance{Bed: source, FilmML: ml})
-		return 0
+		// No solid below the run. The physical floor is closed and
+		// owns change even after the last liquid cell disappears.
+		base := surfaceColumn(source)
+		i, found := slices.BinarySearchFunc(f.Floor, base, compareFloor)
+		if !found {
+			f.Floor = slices.Insert(f.Floor, i, floorFilm{Base: base})
+		}
+		ml += f.Floor[i].ML
+		f.Floor[i].ML = ml % 1000
+		if f.Floor[i].ML == 0 {
+			f.Floor = slices.Delete(f.Floor, i, i+1)
+		}
+		return ml / 1000
 	}
 	i, _ := f.patchIndex(s.bundle.fields.patchKey(bed.X, bed.Z))
 	p := f.editPatch(i)

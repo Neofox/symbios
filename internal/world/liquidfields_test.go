@@ -280,18 +280,116 @@ func TestW3PoolSharedStock(t *testing.T) {
 	requireRestores(t, s, "two beds shared the final litre")
 }
 
-func TestW3PoolDryFloor(t *testing.T) {
+func floorWater(t *testing.T, liters int64) *State {
+	t.Helper()
 	m, cat := fieldTestInputs(t)
+	m.Climate.LatitudeDegrees, m.Climate.AxialTiltDegrees = 0, 0
 	s := liquidTestState(t, m, cat, func(x, y, z int) uint16 {
 		if x == 1 && y == 0 && z == 1 {
 			return bt.Water
 		}
 		return air
-	}, []contracts.WaterBody{pool("wb_floor", Cell{1, 0, 1}, nil, []int32{1}, 4)})
-	s.beginSoilPass().reserve(Cell{1, 0, 1}, nil, 1000)
+	}, []contracts.WaterBody{pool("wb_floor", Cell{1, 0, 1}, nil, []int32{1}, 4*liters)})
+	s.weather.Regions[0].HumidityPermille = 0
+	s.weather.Regions[0].TemperatureDeciC = 300
+	return s
+}
+
+func TestW3PoolDryFloor(t *testing.T) {
+	s := floorWater(t, 1)
+	s.exchangeSoil(millisPerHour)
 	fieldWaterStep(t, s, LiquidSystem{})
-	if len(s.volume.Water()) != 0 || s.at(Cell{1, 0, 1}) != air {
-		t.Fatal("floor layer kept a zero-litre pool")
+	if b := s.WaterBudget(); len(s.volume.Water()) != 0 || s.at(Cell{1, 0, 1}) != air || b.OpenEvaporationML != 200 || b.FilmML != 800 {
+		t.Fatalf("floor layer did not drain into an 800 mL film: %+v", b)
+	}
+	r := requireRestores(t, s, "floor film")
+	for _, next := range []*State{s, r} {
+		for hour := int64(1); hour <= 4; hour++ {
+			next.exchangeSoil(millisPerHour)
+			if fieldWaterStep(t, next, LiquidSystem{}) != nil {
+				t.Fatal("evaporating floor film produced a flow")
+			}
+			if b := next.WaterBudget(); b.PendingML != 0 || b.FilmML != 800-200*hour || b.FilmEvaporationML != 200*hour || b.StoredML != b.FilmML {
+				t.Fatalf("hour %d after drainage: %+v", hour, b)
+			}
+		}
+	}
+	if mustHash(t, s) != mustHash(t, r) {
+		t.Fatal("physical floor evaporation diverged after restore")
+	}
+}
+
+func TestW3PoolFloorRain(t *testing.T) {
+	s := floorWater(t, 1)
+	pulse := func(next *State) {
+		next.admitRain(contracts.WeatherRegionNorthwest, 1)
+		fieldWaterStep(t, next, LiquidSystem{})
+	}
+	pulse(s)
+	pulse(s)
+	if b := s.WaterBudget(); b.FiniteML != 1000 || b.FilmML != 500 {
+		t.Fatalf("two quarter-litre pulses: %+v", b)
+	}
+	r := requireRestores(t, s, "floor rain")
+	for _, next := range []*State{s, r} {
+		pulse(next)
+		pulse(next)
+		if b := next.WaterBudget(); b.FiniteML != 2000 || b.FilmML != 0 || b.FieldInML != 1000 || b.AdmittedRainML != 1000 {
+			t.Fatalf("four quarter-litre pulses: %+v", b)
+		}
+		for range 2 {
+			next.exchangeSoil(millisPerHour)
+			fieldWaterStep(t, next, LiquidSystem{})
+		}
+		if b := next.WaterBudget(); b.FiniteML != 1000 || b.FilmML != 600 || b.OpenEvaporationML != 400 || b.FilmEvaporationML != 0 || b.FieldOutML != 1000 {
+			t.Fatalf("floor film and liquid must share a single demand: %+v", b)
+		}
+	}
+	if mustHash(t, s) != mustHash(t, r) {
+		t.Fatal("physical floor rain diverged after restore")
+	}
+}
+
+func TestW3PoolFloorCover(t *testing.T) {
+	s := floorWater(t, 1)
+	s.exchangeSoil(millisPerHour)
+	fieldWaterStep(t, s, LiquidSystem{})
+	stampTerrain(t, s, cellWrite{C: Cell{1, 3, 1}, M: bt.Plank})
+	s.exchangeSoil(millisPerHour)
+	if b := s.WaterBudget(); b.FilmML != 750 || b.FilmEvaporationML != 50 {
+		t.Fatalf("sheltered floor film: %+v", b)
+	}
+	stampTerrain(t, s, cellWrite{C: Cell{1, 0, 1}, M: bt.Stone}, cellWrite{C: Cell{1, 1, 1}, M: bt.Stone})
+	r := requireRestores(t, s, "floor covered by contiguous fill")
+	if sample, ok := r.FieldAt(Cell{1, 1, 1}); !ok || sample.FilmML != 750 || r.WaterBudget().FilmML != 750 {
+		t.Fatalf("fill must lift the film onto the new support: %+v", sample)
+	}
+}
+
+func TestW3PoolFloorCarry(t *testing.T) {
+	s := floorWater(t, 1)
+	// Each nine seconds adds half a millilitre of demand. The same
+	// surface must carry that rate through the last cell and restart.
+	s.exchangeSoil(millisPerHour + 9000)
+	fieldWaterStep(t, s, LiquidSystem{})
+	original := mustHash(t, s)
+	clone, restored := s.Clone(), requireRestores(t, s, "floor rate")
+	for _, next := range []*State{clone, restored} {
+		next.exchangeSoil(9000)
+		if b := next.WaterBudget(); b.FilmEvaporationML != 1 || b.FilmML != 799 || b.ResidualML != 0 {
+			t.Fatalf("floor evaporation rate lost on transition: %+v", b)
+		}
+	}
+	if original != mustHash(t, s) || mustHash(t, clone) != mustHash(t, restored) {
+		t.Fatal("floor film leaked into the source or diverged across restore")
+	}
+	clone.fields.Floor[0].Base.Y++
+	raw, err := clone.MarshalCheckpoint()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := RestoreCheckpoint(raw, s.bundle); err == nil {
+		t.Fatal("accepted a floor film above the physical floor")
 	}
 }
 

@@ -141,6 +141,21 @@ func (s *State) rebuildBeds(changed []Cell) {
 	for _, origin := range origins {
 		s.rebuildPatch(origin)
 	}
+	// A floor film follows a contiguous fill at Y=0, never a roof.
+	// Look up only changed floor cells against the final terrain.
+	for _, c := range changed {
+		if len(f.Floor) == 0 {
+			break
+		}
+		if c.Y != 0 {
+			continue
+		}
+		if i, ok := slices.BinarySearchFunc(f.Floor, c, compareFloor); ok && s.solid(s.at(c)) {
+			j, _ := f.patchIndex(rules.patchKey(c.X, c.Z))
+			s.relocateFilm(f.editPatch(j), bedBalance{Bed: c, FilmML: f.Floor[i].ML})
+			f.Floor = slices.Delete(f.Floor, i, i+1)
+		}
+	}
 	// Release reservations whose receiving zones disappeared or shrank.
 	if len(f.Withdrawals) > 0 {
 		s.beginSoilPass()

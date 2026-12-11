@@ -32,6 +32,7 @@ type fieldRecord struct {
 	LastSoil    [4]soilForcing    `json:"lastSoil"`
 	RainMM      [4]int64          `json:"rainMm"`
 	PoolRain    []poolCredit      `json:"poolRain"`
+	Floor       []floorFilm       `json:"floor"` // sub-litre change at the closed lower boundary
 	Patches     []*fieldPatch     `json:"patches"`
 	Active      []patchKey        `json:"active"`
 	Pending     []bedBalance      `json:"pending"` // sites with no receiving surface yet
@@ -81,6 +82,13 @@ type bedBalance struct {
 	FilmRemainderUL int64 `json:"filmRemainderUl"`
 }
 
+type floorFilm struct {
+	Base Cell  `json:"base"`
+	ML   int64 `json:"ml"`
+}
+
+func compareFloor(a floorFilm, b Cell) int { return compareBed(a.Base, b) }
+
 func (f *fieldState) patchIndex(key patchKey) (int, bool) {
 	return slices.BinarySearchFunc(f.Patches, key, func(p *fieldPatch, key patchKey) int { return comparePatch(p.Key, key) })
 }
@@ -105,6 +113,7 @@ func (f *fieldState) detach() {
 		f.Withdrawals = slices.Clone(f.Withdrawals)
 		f.OpenRates = slices.Clone(f.OpenRates)
 		f.Pending = slices.Clone(f.Pending)
+		f.Floor = slices.Clone(f.Floor)
 		f.PoolRain = slices.Clone(f.PoolRain)
 		f.Surface.detach()
 		f.Pools = slices.Clone(f.Pools)
@@ -259,6 +268,14 @@ func (s *State) restoreFields(r *fieldRecord) error {
 		if !ok || fixedLevel(x.kindOf(b)) || x.liquidOf(b) != s.bundle.fields.water || c.ML <= 0 || !waterRoom.take(c.ML, 0) ||
 			i > 0 && r.PoolRain[i-1].Body >= c.Body {
 			return fmt.Errorf("world: invalid field pool rain %d", i)
+		}
+	}
+	for i, site := range r.Floor {
+		c := site.Base
+		if c.Y != 0 || !s.volume.Inside(c.X, c.Y, c.Z) || s.solid(s.at(c)) ||
+			site.ML <= 0 || site.ML >= 1000 || !waterRoom.take(site.ML, 0) ||
+			i > 0 && compareFloor(r.Floor[i-1], c) >= 0 {
+			return fmt.Errorf("world: invalid field floor film %d", i)
 		}
 	}
 	for i, b := range r.Pending {

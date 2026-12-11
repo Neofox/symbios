@@ -31,6 +31,9 @@ func (SoilSystem) Dirty(s *State) []int {
 	}
 	x := s.liquids.index
 	var chunks []int
+	for _, site := range f.Floor {
+		chunks = append(chunks, x.chunkOf(site.Base))
+	}
 	for _, key := range f.soilWork(s.soilForcing()) {
 		i, _ := f.patchIndex(key)
 		for _, a := range f.Patches[i].terrain {
@@ -277,6 +280,35 @@ func (pass *soilPass) evaporateWater(now [4]soilForcing, dtMS int64) {
 	s := pass.s
 	f, x := s.fields, s.liquids.index
 	before := len(f.OpenRates)
+	// A run on the physical floor keeps its rate when it shrinks
+	// to a film. Only the exposed owner makes a demand this step.
+	demandAt := func(base Cell, sheltered bool) int64 {
+		region := slices.Index(weatherRegions[:], s.weatherRegionAt(base.X, base.Z))
+		r := now[region]
+		i, ok := slices.BinarySearchFunc(f.OpenRates[:before], base, func(a openRate, b Cell) int { return compareBed(a.Base, b) })
+		var rest int64
+		if ok {
+			rest = f.OpenRates[i].Remainder
+		}
+		dry := int64(1000 - s.weather.Regions[region].HumidityPermille)
+		demand := evaporation(r.Air, r.Light, dry, dtMS, sheltered, &rest)
+		if ok {
+			f.OpenRates[i].Remainder = rest
+		} else if rest > 0 {
+			f.OpenRates = append(f.OpenRates, openRate{base, rest})
+		}
+		return demand
+	}
+	for i := range f.Floor {
+		site := &f.Floor[i]
+		if x.slotAt(site.Base) == 0 {
+			_, col := s.fieldColumn(site.Base.X, site.Base.Z)
+			loss := min(site.ML, demandAt(site.Base, len(col) > 0))
+			site.ML -= loss
+			f.FilmEvaporationML += loss
+		}
+	}
+	f.Floor = slices.DeleteFunc(f.Floor, func(site floorFilm) bool { return site.ML == 0 })
 	var finite [maxLiquidBodies + 1]bool
 	for _, e := range x.byID {
 		finite[e.slot] = x.liquidOf(e.slot) == s.bundle.fields.water && !fixedLevel(x.kindOf(e.slot))
@@ -298,22 +330,8 @@ func (pass *soilPass) evaporateWater(now [4]soilForcing, dtMS int64) {
 			if !finite[b] || x.litersOf(b)*1000 <= pass.held[b] {
 				continue
 			}
-			region := slices.Index(weatherRegions[:], s.weatherRegionAt(c.X, c.Z))
-			r := now[region]
 			base := Cell{c.X, int(run.bottom), c.Z}
-			i, ok := slices.BinarySearchFunc(f.OpenRates[:before], base, func(a openRate, b Cell) int { return compareBed(a.Base, b) })
-			var rest int64
-			if ok {
-				rest = f.OpenRates[i].Remainder
-			}
-			dry := int64(1000 - s.weather.Regions[region].HumidityPermille)
-			demand := evaporation(r.Air, r.Light, dry, dtMS, run.sheltered, &rest)
-			if ok {
-				f.OpenRates[i].Remainder = rest
-			} else if rest > 0 {
-				f.OpenRates = append(f.OpenRates, openRate{base, rest})
-			}
-			if demand > 0 {
+			if demand := demandAt(base, run.sheltered); demand > 0 {
 				pass.reserve(c, nil, demand)
 			}
 		}

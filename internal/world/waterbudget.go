@@ -81,6 +81,9 @@ func (s *State) WaterBudget() WaterBudget {
 			ul += site.FilmRemainderUL
 		}
 		b.FilmML = b.PendingML
+		for _, site := range f.Floor {
+			b.FilmML += site.ML
+		}
 		// Offers are holds on supported films. Count their waiting
 		// volume only in the diagnostic, never a second time in storage.
 		var nav *Navigation
