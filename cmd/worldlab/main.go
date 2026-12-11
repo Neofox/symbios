@@ -28,11 +28,14 @@ func main() {
 }
 
 func run(args []string, progress io.Writer) error {
+	if len(args) > 0 && args[0] == "hydrology" {
+		return runHydrology(args[1:], progress)
+	}
 	if len(args) > 0 && args[0] == "view" {
 		return view(args[1:], progress)
 	}
 	if len(args) < 1 || args[0] != "weather" {
-		return errors.New("usage: worldlab view | worldlab weather -ticks N -sample-every N -csv FILE -summary FILE")
+		return errors.New("usage: worldlab hydrology -case NAME -out DIR | worldlab view | worldlab weather -ticks N -sample-every N -csv FILE -summary FILE")
 	}
 	f := flag.NewFlagSet("weather", flag.ContinueOnError)
 	f.SetOutput(progress)

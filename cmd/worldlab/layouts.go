@@ -3,6 +3,8 @@ package main
 import (
 	"cmp"
 	"fmt"
+	"os"
+	"path/filepath"
 	"slices"
 
 	"symbios/generated/go/contracts"
@@ -16,7 +18,7 @@ const layoutAssets = "assets/runtime"
 // Experiments construct their other worlds from a separate seed and palette.
 func loadLayout(name string) (runtime.WorldData, error) {
 	if name == "island" {
-		return runtime.LoadWorld("worlds/island", layoutAssets)
+		return runtime.LoadWorld(labPath("worlds/island"), labPath(layoutAssets))
 	}
 	l, err := fieldLayout(name)
 	if err != nil {
@@ -38,7 +40,7 @@ type terrain struct {
 }
 
 func newTerrain(name string, width, depth int, origin contracts.Vec3) (*terrain, error) {
-	m, seed, err := runtime.LoadLabSeed("worlds/fieldlab")
+	m, seed, err := runtime.LoadLabSeed(labPath("worlds/fieldlab"))
 	if err != nil {
 		return nil, err
 	}
@@ -176,7 +178,7 @@ func (l *terrain) build() (runtime.WorldData, error) {
 		return runtime.WorldData{}, err
 	}
 	l.start.Chunks, l.start.Fingerprint = chunks, v.Fingerprint()
-	return runtime.NewLabWorld(l.manifest, l.entities, l.start, layoutAssets)
+	return runtime.NewLabWorld(l.manifest, l.entities, l.start, labPath(layoutAssets))
 }
 
 func fieldLayout(name string) (*terrain, error) {
@@ -321,4 +323,23 @@ func (l *terrain) garden() {
 		l.plant([]contracts.EntityID{"ent_plotone", "ent_plottwo", "ent_plotthree"}[i], x, 3, 21)
 	}
 	l.water("wb_plot", "pool", 13, 4, 20, 2, 2, 400)
+}
+
+// Resolve package and repository-root invocations to the same assets. The
+// operator's data and environment never participate in this lookup.
+func labPath(relative string) string {
+	dir, err := os.Getwd()
+	if err != nil {
+		return relative
+	}
+	for {
+		if _, err := os.Stat(filepath.Join(dir, "worlds", "fieldlab", "manifest.json")); err == nil {
+			return filepath.Join(dir, relative)
+		}
+		up := filepath.Dir(dir)
+		if up == dir {
+			return relative
+		}
+		dir = up
+	}
 }

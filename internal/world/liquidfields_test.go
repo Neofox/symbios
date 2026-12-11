@@ -131,6 +131,13 @@ func TestW3FullTable(t *testing.T) {
 	if fieldWaterStep(t, s, LiquidSystem{}) != nil {
 		t.Fatal("full table fabricated a flow")
 	}
+	tick := s.LabTickReading()
+	d := tick.Delay
+	if !tick.CapacityLimited || tick.MaxWaitTicks != 0 || d == nil || d.Bed != bed ||
+		d.Since != s.Tick || d.Bodies != maxLiquidBodies || d.FilmUL != 160450000 ||
+		d.CommittedDepthMM != 0 || d.ProjectedDepthMM != 640 {
+		t.Fatalf("first denied writer tick %d: %+v", s.Tick, d)
+	}
 	pendingBeforeML := s.WaterBudget().PendingML
 	if pendingBeforeML != 160450 {
 		t.Fatalf("full table holds %d mL", pendingBeforeML)

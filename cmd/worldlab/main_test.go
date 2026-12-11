@@ -5,6 +5,7 @@ import (
 	"encoding/csv"
 	"encoding/json/v2"
 	"errors"
+	"flag"
 	"io"
 	"os"
 	"path/filepath"
@@ -393,4 +394,11 @@ func (trace weatherTrace) hash(t *testing.T) string {
 		t.Fatal(err)
 	}
 	return h
+}
+
+func TestHydrologyUsage(t *testing.T) {
+	var out bytes.Buffer
+	if err := run([]string{"hydrology", "-h"}, &out); !errors.Is(err, flag.ErrHelp) || !strings.Contains(out.String(), "-sample-every") {
+		t.Fatal(err, out.String())
+	}
 }
