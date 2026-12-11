@@ -169,13 +169,19 @@ func (b *cellBatch) finish() []contracts.BlockCellChange {
 		if len(solids) > 0 {
 			s.rebuildBeds(solids)
 		}
+		var changed []Cell
 		for _, a := range b.done {
 			c := Cell{X: a.c.X, Z: a.c.Z}
 			if b.rainColumns[c] {
+				changed = append(changed, c)
 				s.countRainColumn(c.X, c.Z, 1)
 				s.indexWaterColumn(c.X, c.Z)
 				delete(b.rainColumns, c)
 			}
+		}
+		slices.SortFunc(changed, compareBed)
+		for _, col := range changed {
+			s.refreshSurface(col)
 		}
 	}
 

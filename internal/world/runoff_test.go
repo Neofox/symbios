@@ -1,0 +1,505 @@
+package world
+
+import (
+	"slices"
+	"testing"
+
+	"symbios/generated/go/contracts"
+	bt "symbios/internal/blocks/blockstest"
+)
+
+// A two-column floor, a flat saddle and a second low spot behind
+// a higher bank, all in the same 4×4 patch except the eastern outlet.
+// The western ramp has a roof one cell above the incoming stream.
+type runoffCut struct {
+	inlet, ramp, floor, twin, saddle, cut, outlet, across Cell
+}
+
+func runoffLayout(t *testing.T, w, d, x, z int, origin contracts.Vec3, closed bool) (*State, runoffCut) {
+	t.Helper()
+	m, cat := liquidTestInputs(t, w, 32, d, bt.Rules(w, 32, d).Materials)
+	template, _ := fieldTestInputs(t)
+	m.Blocks.Volume.Origin = origin
+	m.Climate, m.Soil = template.Climate, template.Soil
+	m.Soil.GroundwaterInitialFillPermille = 0
+	c := runoffCut{
+		Cell{x, 3, z}, Cell{x + 1, 2, z}, Cell{x + 2, 1, z}, Cell{x + 2, 1, z + 1},
+		Cell{x + 3, 2, z}, Cell{x + 4, 2, z}, Cell{x + 5, 0, z}, Cell{x + 2, 1, z + 3},
+	}
+	s := liquidTestState(t, m, cat, func(a, y, b int) uint16 {
+		if a == x+1 && y == 5 && b == z {
+			return bt.Plank
+		}
+		height := 5
+		for _, bed := range []Cell{c.inlet, c.ramp, c.floor, c.twin, c.saddle, c.cut, c.outlet, c.across} {
+			if bed.X == a && bed.Z == b {
+				height = bed.Y
+			}
+		}
+		if a == x+2 && b == z+2 || closed && a == x+4 && b == z {
+			height = 3
+		}
+		if y <= height {
+			return bt.Stone
+		}
+		return air
+	}, nil)
+	for i := range s.weather.Regions {
+		s.weather.Regions[i].HumidityPermille = 1000
+	}
+	return s, c
+}
+
+// Account for a measured pulse at one support independently of the
+// regional rain integrator. Production exchange must seed all routing.
+func runoffPulse(t *testing.T, s *State, bed Cell, ml int64) {
+	t.Helper()
+	p := terrainPatch(t, s, bed)
+	p.Beds = creditFilm(p.Beds, bedBalance{Bed: bed, FilmML: ml})
+	s.fields.setActive(p.Key, true)
+	s.fields.AdmittedRainML += ml
+	s.exchangeSoil(300000)
+}
+
+func runoffFilm(t *testing.T, s *State, bed Cell) int64 {
+	t.Helper()
+	v, ok := s.FieldAt(bed)
+	if !ok {
+		t.Fatalf("missing support at %v", bed)
+	}
+	return v.FilmML
+}
+
+func runoffFinish(t *testing.T, s *State, limit int) int {
+	t.Helper()
+	var total int
+	for range 10000 {
+		n := s.routeSurface(limit)
+		if n < 0 || n > limit {
+			t.Fatalf("visited %d with budget %d", n, limit)
+		}
+		if err := s.CheckFieldBalances(); err != nil {
+			t.Fatal(err)
+		}
+		if n == 0 {
+			return total
+		}
+		total += n
+	}
+	t.Fatal("surface work never drained")
+	return 0
+}
+
+func TestW3Runoff(t *testing.T) {
+	s, c := runoffLayout(t, 48, 32, 4, 4, contracts.Vec3{}, false)
+	before := s.BlockSummary()
+	for _, ml := range []int64{249998, 2, 7001} {
+		runoffPulse(t, s, c.inlet, ml)
+		runoffFinish(t, s, 8192)
+		b := s.WaterBudget()
+		crossRidgeML, outletML := runoffFilm(t, s, c.across), runoffFilm(t, s, c.outlet)
+		// Two columns × 500 mm × 250 mL/mm, then the next mL
+		// crosses the two-cell saddle, but never the higher bank.
+		if ml == 7001 {
+			if !(crossRidgeML == 0 && outletML > 0) || outletML != 7001 {
+				t.Fatalf("across ridge %d, outlet %d, want 0 and 7001", crossRidgeML, outletML)
+			}
+		} else if crossRidgeML != 0 || outletML != 0 {
+			t.Fatalf("escaped before overtopping: %d + %d", crossRidgeML, outletML)
+		}
+		want := min(b.AdmittedRainML/2, 125000)
+		if a, d := runoffFilm(t, s, c.floor), runoffFilm(t, s, c.twin); a != want || d != want || b.RunoffML == 0 {
+			t.Fatalf("no routed surface flow: beds %d and %d, want %d each, runoff %d", a, d, want, b.RunoffML)
+		}
+		if s.BlockSummary() != before || b.FilmML != b.AdmittedRainML || b.TransitML != 0 {
+			t.Fatalf("field-only routing changed geometry or lost stock: %+v", b)
+		}
+	}
+}
+
+func TestW3RunoffExtent(t *testing.T) {
+	type trace struct {
+		work                                           int
+		floor, twin, ramp, outlet, across, transferred int64
+	}
+	measure := func(w, d, x, z int, origin contracts.Vec3) []trace {
+		s, c := runoffLayout(t, w, d, x, z, origin, true)
+		var out []trace
+		for i, ml := range []int64{250000, 40000, 0, 3000} {
+			if i == 2 {
+				stampTerrain(t, s, cellWrite{C: Cell{c.cut.X, 3, c.cut.Z}, M: air})
+			} else {
+				runoffPulse(t, s, c.inlet, ml)
+			}
+			n := runoffFinish(t, s, 1)
+			out = append(out, trace{n, runoffFilm(t, s, c.floor), runoffFilm(t, s, c.twin), runoffFilm(t, s, c.ramp),
+				runoffFilm(t, s, c.outlet), runoffFilm(t, s, c.across), s.WaterBudget().RunoffML})
+		}
+		if out[1].outlet != 0 || out[1].floor != 135000 || out[1].ramp != 10000 || out[2].outlet != 40000 || out[3].outlet != 43000 || out[3].across != 0 {
+			t.Fatalf("incorrect area fill or cut: %+v", out)
+		}
+		return out
+	}
+	a := measure(48, 32, 4, 4, contracts.Vec3{})
+	b := measure(96, 48, 12, 8, contracts.Vec3{X: -16, Y: -4.5, Z: 12})
+	if !slices.Equal(a, b) {
+		t.Fatalf("translated local traces differ: %+v vs %+v", a, b)
+	}
+	t.Logf("both extents: %+v", a)
+}
+
+func TestW3RunoffDeferred(t *testing.T) {
+	newState := func() (*State, runoffCut) {
+		s, c := runoffLayout(t, 48, 32, 12, 8, contracts.Vec3{}, false)
+		p := terrainPatch(t, s, c.inlet)
+		p.Beds = []bedBalance{{Bed: c.inlet, FilmRemainderUL: 775}}
+		s.fields.OpeningRemainderUL = 775
+		runoffPulse(t, s, c.inlet, 283000)
+		return s, c
+	}
+	s, c := newState()
+	quiet := s.bundle.fields.patchKey(c.outlet.X, c.outlet.Z)
+	if slices.Contains(s.fields.Active, quiet) {
+		t.Fatal("lower patch not asleep")
+	}
+	before := mustHash(t, s)
+	if n := s.routeSurface(0); n != 0 || mustHash(t, s) != before {
+		t.Fatal("zero budget changed state")
+	}
+	parent := s
+	s = s.Clone()
+	for range 3 {
+		if s.routeSurface(1) != 1 {
+			t.Fatal("dry hollow never reached")
+		}
+	}
+	if mustHash(t, parent) != before {
+		t.Fatal("in-flight walk escaped clone")
+	}
+	r := requireRestores(t, s, "inside priority flood")
+	for range 200 {
+		previous := mustHash(t, s)
+		discarded := s.Clone()
+		discarded.routeSurface(8192)
+		if mustHash(t, s) != previous {
+			t.Fatal("discarding a flood changed its parent")
+		}
+		n := s.routeSurface(1)
+		if n != r.routeSurface(1) || mustHash(t, r) != mustHash(t, s) {
+			t.Fatal("resumed flood diverged")
+		}
+		if err := s.CheckFieldBalances(); err != nil {
+			t.Fatal(err)
+		}
+		if n == 0 {
+			break
+		}
+		r = requireRestores(t, r, "budget cut")
+	}
+	fresh, _ := newState()
+	runoffFinish(t, fresh, 8192)
+	if mustHash(t, fresh) != mustHash(t, s) || !slices.Contains(s.fields.Active, quiet) {
+		t.Fatal("smaller budget changed results or receiver asleep")
+	}
+	if b := s.WaterBudget(); b.AdmittedRainML != 283000 || b.StoredRemainderUL != 775 || b.PendingML != 283000 || b.FilmML != 283000 || b.TransitML != 0 {
+		t.Fatalf("duplicate catch or lost remainder: %+v", b)
+	}
+	if v, _ := s.FieldAt(c.inlet); v.FilmML != 0 || v.FilmRemainderUL != 775 {
+		t.Fatalf("source fraction moved: %+v", v)
+	}
+	if got := runoffFilm(t, s, c.outlet); got != 33000 {
+		t.Fatalf("outlet %d", got)
+	}
+}
+
+func TestW3RunoffBlockedOffer(t *testing.T) {
+	s := soilWorld(t, 0, 1, 0, false)
+	bed := Cell{1, 1, 1}
+	s.admitRain(contracts.WeatherRegionNorthwest, 136)
+	s.exchangeSoil(millisPerHour)
+	runoffFinish(t, s, 1)
+	if b := s.WaterBudget(); b.FilmML != 33550 || b.PendingML != 33550 || b.InfiltrationML != 250 || b.FilmEvaporationML != 200 {
+		t.Fatalf("expected one funded, undepleted offer: %+v", b)
+	}
+	s.queuePool(bed, 500000)
+	s.queuePool(bed, 500000)
+	if len(s.fields.Pools) != 1 || s.fields.Pools[0].ML != 33550 {
+		t.Fatalf("duplicate or overdrawn offers: %+v", s.fields.Pools)
+	}
+	first := s.fields.Pools[0].Since
+	for i := int64(1); i <= 4; i++ {
+		s.exchangeSoil(millisPerHour)
+		runoffFinish(t, s, 1)
+		b := s.WaterBudget()
+		if b.FilmML != 33550-i*450 || b.AdmittedRainML != 34000 {
+			t.Fatalf("waiting water immune to loss or counted twice: %+v", b)
+		}
+		if i < 4 && (b.PendingML != b.FilmML || len(s.fields.Pools) != 1 || s.fields.Pools[0].Since != first) {
+			t.Fatal("lost request or wait age")
+		}
+	}
+	if len(s.fields.Pools) != 0 || s.WaterBudget().PendingML != 0 || runoffFilm(t, s, bed) != 31750 {
+		t.Fatal("promoted less than 32 L")
+	}
+}
+
+func TestW3RunoffUnavailable(t *testing.T) {
+	m, cat := fieldTestInputs(t)
+	m.Soil.GroundwaterInitialFillPermille = 0
+	s := liquidTestState(t, m, cat, func(x, y, z int) uint16 {
+		if z == 1 && x == 4 && y == 3 {
+			return bt.Stone
+		}
+		return air
+	}, nil)
+	for i := range s.weather.Regions {
+		s.weather.Regions[i].HumidityPermille = 1000
+	}
+	source, receiver := Cell{4, 3, 1}, Cell{5, 1, 1}
+	runoffPulse(t, s, source, 33000)
+	runoffFinish(t, s, 1)
+	if runoffFilm(t, s, source) != 33000 {
+		t.Fatal("unavailable receiver lost water")
+	}
+	s = requireRestores(t, s, "missing receiving column")
+	stampTerrain(t, s, cellWrite{C: receiver, M: bt.Stone})
+	runoffFinish(t, s, 1)
+	if runoffFilm(t, s, receiver) != 33000 || s.WaterBudget().RunoffML != 33000 {
+		t.Fatal("receiver did not resume exactly once")
+	}
+	stampTerrain(t, s, cellWrite{C: receiver, M: air})
+	if b := s.WaterBudget(); b.PendingML != 33000 || len(s.fields.Pools) > 0 {
+		t.Fatalf("unsupported offer duplicated: %+v", b)
+	}
+	s = requireRestores(t, s, "temporarily missing support")
+	stampTerrain(t, s, cellWrite{C: receiver, M: bt.Stone})
+	runoffFinish(t, s, 1)
+	if len(s.fields.Pools) != 1 || s.fields.Pools[0].Bed != receiver || s.WaterBudget().StoredML != 33000 {
+		t.Fatal("missing restored offer")
+	}
+}
+
+func TestW3RunoffFlat(t *testing.T) {
+	s, c := runoffLayout(t, 48, 32, 4, 4, contracts.Vec3{}, true)
+	runoffPulse(t, s, c.floor, 31999)
+	runoffFinish(t, s, 1)
+	if runoffFilm(t, s, c.floor) != 31999 || runoffFilm(t, s, c.twin) != 0 || s.WaterBudget().PendingML != 0 {
+		t.Fatal("sub-threshold film left its site on a closed flat")
+	}
+}
+
+func TestW3RunoffRepeatedExchange(t *testing.T) {
+	s, c := runoffLayout(t, 48, 32, 4, 4, contracts.Vec3{}, true)
+	runoffPulse(t, s, c.inlet, 290000)
+	for range 80 {
+		// An unfinished flood should survive even an artificially tiny
+		// budget spanning many more soil exchanges than in production.
+		s.routeSurface(1)
+		if runoffFilm(t, s, c.saddle) == 10000 && runoffFilm(t, s, c.ramp) == 10000 {
+			break
+		}
+		s.exchangeSoil(300000)
+	}
+	if runoffFilm(t, s, c.saddle) != 10000 || s.WaterBudget().AdmittedRainML != 290000 {
+		t.Fatal("repeated soil steps starved the deferred flat")
+	}
+}
+
+func TestW3RunoffObstruction(t *testing.T) {
+	s, c := runoffLayout(t, 48, 32, 12, 8, contracts.Vec3{}, false)
+	runoffPulse(t, s, c.inlet, 290000)
+	for range 100 {
+		s.routeSurface(1)
+		if w := s.fields.Surface.Walk; w != nil && w.Outlet != nil {
+			break
+		}
+	}
+	if w := s.fields.Surface.Walk; w == nil || w.Outlet == nil {
+		t.Fatal("did not pause at the spill")
+	}
+	stampTerrain(t, s, cellWrite{C: Cell{c.cut.X, 3, c.cut.Z}, M: bt.Stone})
+	s = requireRestores(t, s, "obstruction during spill")
+	runoffFinish(t, s, 1)
+	if runoffFilm(t, s, c.outlet) != 0 || runoffFilm(t, s, c.floor) != 135000 {
+		t.Fatal("followed an obstructed path")
+	}
+}
+
+func TestW3RunoffDense(t *testing.T) {
+	m, cat := fieldTestInputs(t)
+	m.Blocks.Volume.Size.X, m.Blocks.Volume.Size.Z = 96, 48
+	m.Soil.GroundwaterInitialFillPermille = 0
+	s := liquidTestState(t, m, cat, func(x, y, z int) uint16 {
+		if y == 1 {
+			return bt.Stone
+		}
+		return air
+	}, nil)
+	for i, r := range weatherRegions {
+		s.weather.Regions[i].HumidityPermille = 1000
+		s.admitRain(r, 1)
+	}
+	s.exchangeSoil(300000)
+	before := s.WaterBudget()
+	work := s.routeSurface(100000)
+	if work != 8192 {
+		t.Fatalf("unexpected first budget %d", work)
+	}
+	work += runoffFinish(t, s, 8192)
+	if work > 5*96*48 || before != s.WaterBudget() {
+		t.Fatalf("whole-flat search repeated for individual seeds or changed water: work %d", work)
+	}
+	h := mustHash(t, s)
+	for range 50 {
+		if s.routeSurface(8192) != 0 {
+			t.Fatal("quiet visit")
+		}
+	}
+	if h != mustHash(t, s) {
+		t.Fatal("quiet steps changed field work")
+	}
+}
+
+func TestW3RunoffRainDuringWalk(t *testing.T) {
+	s, c := runoffLayout(t, 48, 32, 4, 4, contracts.Vec3{}, false)
+	runoffPulse(t, s, c.floor, 70000)
+	s.routeSurface(1)
+	s.admitRain(contracts.WeatherRegionNorthwest, 2)
+	// A change away from the flood, but in its patch, flushes
+	// the patch's entire prior catch before altering the exposure.
+	stampTerrain(t, s, cellWrite{C: Cell{4, 6, 7}, M: bt.Plank})
+	r := requireRestores(t, s, "same-patch surface rain")
+	for _, w := range []*State{s, r} {
+		runoffFinish(t, w, 1)
+		if w.WaterBudget().AdmittedRainML != 70000+24*16*500 {
+			t.Fatal("second credit for the same pulse")
+		}
+	}
+	if mustHash(t, s) != mustHash(t, r) {
+		t.Fatal("rain during traversal changed replay")
+	}
+}
+
+func TestW3RunoffWaterReceiver(t *testing.T) {
+	s := rainColumns(t, contracts.WaterBodyKindSea)
+	for i := range s.weather.Regions {
+		s.weather.Regions[i].HumidityPermille = 1000
+	}
+	source, under := Cell{1, 1, 2}, Cell{2, 1, 2}
+	before := s.BlockSummary()
+	runoffPulse(t, s, source, 2001)
+	runoffFinish(t, s, 1)
+	if s.BlockSummary() != before || runoffFilm(t, s, under) != 2001 || len(s.fields.Pools) != 1 || s.fields.Pools[0].Bed != under {
+		t.Fatal("film did not reach the finite body")
+	}
+}
+
+func TestW3RunoffInvalidCheckpoint(t *testing.T) {
+	s, c := runoffLayout(t, 48, 32, 4, 4, contracts.Vec3{}, false)
+	runoffPulse(t, s, c.floor, 90000)
+	s.routeSurface(1)
+	requireRestores(t, s, "valid flat")
+	check := func(name string, corrupt func(*fieldState)) {
+		t.Helper()
+		u := s.Clone()
+		u.fields.detach()
+		corrupt(u.fields)
+		raw, err := u.MarshalCheckpoint()
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := RestoreCheckpoint(raw, u.bundle); err == nil {
+			t.Fatalf("accepted %s", name)
+		}
+	}
+	check("unbounded cursor", func(f *fieldState) { f.Surface.Cursor = 3 })
+	check("inflated flood", func(f *fieldState) { f.Surface.Walk.ML++ })
+	check("invalid frontier", func(f *fieldState) { f.Surface.Walk.Frontier[0].Y-- })
+	check("unreachable frontier", func(f *fieldState) { f.Surface.Walk.Frontier[0] = c.across })
+	check("unreachable outlet", func(f *fieldState) { f.Surface.Walk.Outlet = &c.outlet })
+	check("orphan seed", func(f *fieldState) { f.Surface.Seeds = []Cell{c.ramp} })
+	runoffFinish(t, s, 1)
+	check("duplicate offer", func(f *fieldState) { f.Pools[1] = f.Pools[0] })
+	check("inflated offer", func(f *fieldState) { f.Pools[0].ML++ })
+	check("future offer", func(f *fieldState) { f.Pools[0].Since = s.Tick + 1 })
+}
+
+func TestW3RunoffFairRetry(t *testing.T) {
+	s, c := runoffLayout(t, 48, 32, 4, 4, contracts.Vec3{}, true)
+	runoffPulse(t, s, c.floor, 90000)
+	runoffPulse(t, s, c.across, 33000)
+	if s.routeSurface(1) != 1 {
+		t.Fatal("expected a partially visited contour")
+	}
+	// Repeated edits at the first seed must not postpone the other
+	// basin forever. No water or pending offer crosses this bank.
+	for i := range 32 {
+		m := bt.Plank
+		if i%2 == 1 {
+			m = air
+		}
+		stampTerrain(t, s, cellWrite{C: Cell{c.floor.X, 6, c.floor.Z}, M: m})
+		s.routeSurface(1)
+		if len(s.fields.Pools) > 0 && s.fields.Pools[0].Bed == c.across {
+			break
+		}
+	}
+	if len(s.fields.Pools) != 1 || s.fields.Pools[0].Bed != c.across {
+		t.Fatal("restarted seed starved independent hollow")
+	}
+	runoffFinish(t, s, 1)
+	if len(s.fields.Pools) != 3 || s.WaterBudget().PendingML != 123000 {
+		t.Fatal("restarted basin never caught up")
+	}
+}
+
+func TestW3RunoffRevalidate(t *testing.T) {
+	s, c := runoffLayout(t, 48, 32, 4, 4, contracts.Vec3{}, true)
+	runoffPulse(t, s, c.inlet, 90000)
+	runoffFinish(t, s, 1)
+	offer := s.fields.Pools[0]
+	if s.readyPool(offer) != 45000 {
+		t.Fatal("funded bed unavailable")
+	}
+	s.exchangeSoil(300000)
+	if s.readyPool(offer) != 0 {
+		t.Fatal("reserved water during possible overflow")
+	}
+	runoffFinish(t, s, 1)
+	stampTerrain(t, s, cellWrite{C: Cell{offer.Bed.X, offer.Bed.Y + 1, offer.Bed.Z}, M: bt.Stone})
+	if s.readyPool(offer) != 0 {
+		t.Fatal("accepted stale offer on buried support")
+	}
+	runoffFinish(t, s, 1)
+	if s.WaterBudget().PendingML != 90000 || runoffFilm(t, s, c.twin) != 90000 {
+		t.Fatal("relocated water did not reach the remaining hollow")
+	}
+}
+
+func TestW3RunoffDeferredFraction(t *testing.T) {
+	s, c := runoffLayout(t, 48, 32, 4, 4, contracts.Vec3{}, false)
+	p := terrainPatch(t, s, c.inlet)
+	p.Beds = []bedBalance{{Bed: c.inlet, FilmRemainderUL: 375}}
+	s.fields.OpeningRemainderUL = 375
+	runoffPulse(t, s, c.inlet, 25)
+	s.weather.Regions[0].HumidityPermille = 0
+	s.weather.Regions[0].TemperatureDeciC = 300
+	s.exchangeSoil(millisPerHour)
+	runoffFinish(t, s, 1)
+	if a, _ := s.FieldAt(c.inlet); a.FilmML != 0 || a.FilmRemainderUL != 375 || s.WaterBudget().RunoffML != 0 {
+		t.Fatalf("deferred fraction moved after evaporation: %+v", a)
+	}
+}
+
+func TestW3RunoffWaitingAge(t *testing.T) {
+	s, c := runoffLayout(t, 48, 32, 4, 4, contracts.Vec3{}, false)
+	runoffPulse(t, s, c.floor, 250000)
+	runoffFinish(t, s, 1)
+	first := s.fields.Pools[0].Since
+	s.Tick += 3000
+	runoffPulse(t, s, c.floor, 42000)
+	runoffFinish(t, s, 1)
+	if len(s.fields.Pools) != 3 || s.fields.Pools[0].Since != first || s.fields.Pools[0].ML != 125000 {
+		t.Fatalf("overtopping reset a funded waiting site's age: %+v", s.fields.Pools)
+	}
+}

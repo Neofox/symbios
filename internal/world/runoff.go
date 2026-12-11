@@ -1,0 +1,532 @@
+package world
+
+import (
+	"container/heap"
+	"maps"
+	"slices"
+
+	"symbios/generated/go/contracts"
+	"symbios/internal/blocks"
+)
+
+const (
+	surfaceVisitLimit = 8192
+	surfaceLayerML    = blocks.LayerMm * columnMLPerMM
+)
+
+// An offer references the film on its bed. No water goes into transit
+// and no liquid slot or body identity survives a topology change.
+type poolOffer struct {
+	Bed   Cell           `json:"bed"`
+	ML    int64          `json:"ml"`
+	Since contracts.Tick `json:"since"`
+}
+
+func compareOffer(a poolOffer, b Cell) int { return compareBed(a.Bed, b) }
+
+func (s *State) filmML(bed Cell) int64 {
+	if p, _ := s.fieldColumn(bed.X, bed.Z); p != nil {
+		if i, ok := slices.BinarySearchFunc(p.Beds, bed, compareBalance); ok {
+			return p.Beds[i].FilmML
+		}
+	}
+	return 0
+}
+
+func (s *State) poolAmount(bed Cell, ml int64) int64 {
+	if ml <= 0 || !s.fieldSupport(bed) {
+		return 0
+	}
+	water := s.bundle.fields.water
+	c := Cell{bed.X, bed.Y + 1, bed.Z}
+	if !s.liquids.index.inside(c) {
+		return 0
+	}
+	switch s.at(c) {
+	case water:
+		return ml
+	case air:
+		spec, _ := s.bundle.specOf(water)
+		// The writer uses whole litres. A 125 mm minimum over one
+		// cell needs 32 L. A compatible neighbour can take less.
+		if ml/1000*1000 >= spec.MinDepthMm*columnMLPerMM {
+			return ml
+		}
+		for _, d := range faces {
+			n := Cell{c.X + d.X, c.Y + d.Y, c.Z + d.Z}
+			if s.liquids.index.inside(n) && s.at(n) == water {
+				return ml
+			}
+		}
+	}
+	return 0
+}
+
+// Replace, never add to, an offer. During a capacity delay the film
+// can still infiltrate, evaporate or escape over a saddle.
+func (s *State) queuePool(bed Cell, ml int64) {
+	f := s.fields
+	if f == nil {
+		return
+	}
+	ml = s.poolAmount(bed, min(ml, s.filmML(bed)))
+	i, ok := slices.BinarySearchFunc(f.Pools, bed, compareOffer)
+	if ok {
+		f.detach()
+		if ml == 0 {
+			f.Pools = slices.Delete(f.Pools, i, i+1)
+		} else {
+			f.Pools[i].ML = ml
+		}
+	} else if ml > 0 {
+		f.detach()
+		f.Pools = slices.Insert(f.Pools, i, poolOffer{bed, ml, s.Tick})
+	}
+}
+
+// The liquid writer calls this immediately before acceptance. Until a
+// walk has resolved, the same water could still have a lower outlet.
+func (s *State) readyPool(o poolOffer) int64 {
+	f := s.fields
+	if f == nil {
+		return 0
+	}
+	i, ok := slices.BinarySearchFunc(f.Pools, o.Bed, compareOffer)
+	if !ok || f.Pools[i] != o {
+		return 0
+	}
+	if w := f.Surface.Walk; w != nil && (w.contains(surfaceColumn(o.Bed)) || w.Outlet != nil && *w.Outlet == o.Bed) {
+		return 0
+	}
+	p, _ := s.fieldColumn(o.Bed.X, o.Bed.Z)
+	if p == nil {
+		return 0
+	}
+	j, ok := slices.BinarySearchFunc(p.Beds, o.Bed, compareBalance)
+	if !ok || p.Beds[j].Routing {
+		return 0
+	}
+	return s.poolAmount(o.Bed, min(o.ML, p.Beds[j].FilmML))
+}
+
+type surfaceQueue struct {
+	Seeds  []Cell       `json:"seeds"`
+	Cursor int          `json:"cursor"`
+	Walk   *surfaceWalk `json:"walk"`
+}
+
+// Rotate a disrupted walk behind the other seeds. A busy construction
+// site must not repeatedly consume an independent catchment's next turn.
+func (q *surfaceQueue) retry() {
+	q.Seeds = append(q.Seeds, q.Seeds[q.Cursor])
+	q.Cursor++
+	q.Walk = nil
+}
+
+// A walk opens one 500 mm contour at a time. On that contour its heap
+// orders positions by (z,x,y). Only when all lower storage is full can
+// any work at the next elevation begin. Cells below a bridge are separate
+// from the deck. Keep the actual support at every height.
+type surfaceWalk struct {
+	Level    int             `json:"level"`
+	Frontier surfaceFrontier `json:"frontier"`
+	Beds     []Cell          `json:"beds"`
+	Outlet   *Cell           `json:"outlet,omitzero"`
+	Open     *Cell           `json:"open,omitzero"`
+	ML       int64           `json:"ml"`
+	Donor    int             `json:"donor"`
+	Receiver int             `json:"receiver"`
+
+	// Derived from the explored and frontier cells, one entry per
+	// position on this contour. True after counting the bed's water.
+	seen map[Cell]bool
+	// Built one donor visit at a time, only on overflow. Restoring
+	// replays the prefix Beds[:Donor] to reconstruct this heap.
+	above *surfaceWalk
+}
+
+type surfaceFrontier []Cell
+
+func (q surfaceFrontier) Len() int           { return len(q) }
+func (q surfaceFrontier) Less(i, j int) bool { return compareBed(q[i], q[j]) < 0 }
+func (q surfaceFrontier) Swap(i, j int)      { q[i], q[j] = q[j], q[i] }
+func (q *surfaceFrontier) Push(c any)        { *q = append(*q, c.(Cell)) }
+func (q *surfaceFrontier) Pop() any {
+	last := len(*q) - 1
+	c := (*q)[last]
+	*q = (*q)[:last]
+	return c
+}
+
+func (q *surfaceQueue) detach() {
+	// The prefix is immutable. Sorting and appending new seeds always
+	// starts at its end, so a capacity fence preserves both branches.
+	q.Seeds = slices.Clip(q.Seeds)
+	if q.Walk != nil {
+		w := *q.Walk
+		w.Frontier = slices.Clone(w.Frontier)
+		w.Beds = slices.Clone(w.Beds)
+		w.seen = maps.Clone(w.seen)
+		if w.above != nil {
+			up := *w.above
+			up.Frontier = slices.Clone(up.Frontier)
+			up.seen = maps.Clone(up.seen)
+			w.above = &up
+		}
+		q.Walk = &w
+	}
+}
+
+func surfaceColumn(b Cell) Cell { return Cell{X: b.X, Z: b.Z} }
+
+func (w *surfaceWalk) contains(col Cell) bool {
+	_, ok := w.seen[col]
+	return ok
+}
+
+func (w *surfaceWalk) enqueue(bed Cell) {
+	col := surfaceColumn(bed)
+	if !w.contains(col) {
+		w.seen[col] = false
+		heap.Push(&w.Frontier, bed)
+	}
+}
+
+// Seed the residual films once, after absorption, evaporation and
+// groundwater release. Old work has precedence over the new storm.
+func (s *State) seedSurface() {
+	f := s.fields
+	q := &f.Surface
+	s.reconcileSurface()
+	q.Seeds = q.Seeds[q.Cursor:]
+	q.Cursor = 0
+	start := len(q.Seeds)
+	for _, k := range f.Active {
+		i, _ := f.patchIndex(k)
+		p := f.Patches[i]
+		if len(p.Beds) == 0 {
+			continue
+		}
+		for j := range f.editPatch(i).Beds {
+			b := &f.Patches[i].Beds[j]
+			if b.FilmML > 0 && !b.Routing {
+				b.Routing = true
+				q.Seeds = append(q.Seeds, b.Bed)
+			}
+		}
+	}
+	// High sources precede their landings, independent of patch and
+	// chunk order. A flat is serviced once for all its wet seeds.
+	slices.SortFunc(q.Seeds[start:], func(a, b Cell) int {
+		if a.Y != b.Y {
+			return b.Y - a.Y
+		}
+		return compareBed(a, b)
+	})
+	s.recheckPools()
+}
+
+func (s *State) recheckPools() {
+	f := s.fields
+	kept := f.Pools[:0]
+	for _, o := range f.Pools {
+		if o.ML = s.poolAmount(o.Bed, min(o.ML, s.filmML(o.Bed))); o.ML > 0 {
+			kept = append(kept, o)
+		}
+	}
+	f.Pools = kept
+}
+
+// Soil can consume water before a walk finishes. Keep the spatial
+// search if its support still holds, even across many soil steps. If a
+// lower layer has fallen below the current contour it is a drain again.
+func (s *State) reconcileSurface() {
+	q := &s.fields.Surface
+	w := q.Walk
+	if w == nil {
+		return
+	}
+	var ml int64
+	for _, bed := range w.Frontier {
+		if s.surfaceSink(w, bed) {
+			q.retry()
+			return
+		}
+	}
+	for i, bed := range w.Beds {
+		amount := s.filmML(bed)
+		if amount < w.base(bed) {
+			q.retry()
+			return
+		}
+		ml += amount - w.base(bed)
+		if !s.localFilm(w) && (i < w.Donor && amount > w.target(i) || i < w.Receiver && amount < w.target(i)) {
+			w.Donor, w.Receiver, w.above = 0, 0, nil
+		}
+	}
+	if ml != w.ML {
+		w.ML, w.Donor, w.Receiver, w.above = ml, 0, 0, nil
+	}
+}
+
+// Only move whole mL. Leave any credited µL on the original support.
+// The source and the receiver are updated in the same visit.
+func (s *State) moveFilm(from, to Cell, ml int64, onward bool) {
+	f := s.fields
+	i, _ := f.patchIndex(s.bundle.fields.patchKey(from.X, from.Z))
+	p := f.editPatch(i)
+	j, ok := slices.BinarySearchFunc(p.Beds, from, compareBalance)
+	if !ok || ml <= 0 || p.Beds[j].FilmML < ml || f.RunoffML > fieldLimit-ml {
+		panic("world: invalid runoff transfer")
+	}
+	p.Beds[j].FilmML -= ml
+	if i, ok := slices.BinarySearchFunc(f.Pools, from, compareOffer); ok {
+		s.queuePool(from, min(f.Pools[i].ML, p.Beds[j].FilmML))
+	}
+	if p.Beds[j].FilmML == 0 && p.Beds[j].FilmRemainderUL == 0 {
+		p.Beds = slices.Delete(p.Beds, j, j+1)
+	}
+	i, _ = f.patchIndex(s.bundle.fields.patchKey(to.X, to.Z))
+	p = f.editPatch(i)
+	p.Beds = creditFilm(p.Beds, bedBalance{Bed: to, FilmML: ml})
+	f.setActive(p.Key, true)
+	f.RunoffML += ml
+	if onward {
+		j, _ = slices.BinarySearchFunc(p.Beds, to, compareBalance)
+		if !p.Beds[j].Routing {
+			p.Beds[j].Routing = true
+			f.Surface.Seeds = append(f.Surface.Seeds, to)
+		}
+	}
+}
+
+func (s *State) finishFilm(bed Cell, offer bool) {
+	f := s.fields
+	i, _ := f.patchIndex(s.bundle.fields.patchKey(bed.X, bed.Z))
+	var ml int64
+	if j, ok := slices.BinarySearchFunc(f.Patches[i].Beds, bed, compareBalance); ok {
+		b := &f.editPatch(i).Beds[j]
+		b.Routing = false
+		if !offer && b.FilmML > 0 {
+			// An existing hold stays funded while rising to the next
+			// contour. readyPool delays it without resetting its age.
+			return
+		}
+		ml = b.FilmML
+	}
+	if ml > 0 || len(f.Pools) > 0 {
+		s.queuePool(bed, ml)
+	}
+}
+
+// Water at the current spill height crosses an open horizontal face,
+// then falls to the first support. In particular it cannot climb onto
+// a roof, cross a different liquid or drain through the volume edge.
+func (s *State) surfaceLanding(x, level, z int) (Cell, bool) {
+	if !s.volume.Inside(x, level+1, z) {
+		return Cell{}, false
+	}
+	for y := level + 1; y >= 0; y-- {
+		m := s.volume.At(x, y, z)
+		if m == air || m == s.bundle.fields.water {
+			continue
+		}
+		return Cell{x, y, z}, y <= level && s.solid(m)
+	}
+	return Cell{}, false
+}
+
+func (w *surfaceWalk) base(b Cell) int64 { return int64(w.Level-b.Y) * surfaceLayerML }
+
+func (s *State) surfaceSink(w *surfaceWalk, b Cell) bool {
+	return s.at(Cell{b.X, b.Y + 1, b.Z}) == s.bundle.fields.water || b.Y < w.Level && s.filmML(b) < w.base(b)
+}
+
+func (w *surfaceWalk) outlet(b Cell) {
+	if w.Outlet == nil || b.Y < w.Outlet.Y || b.Y == w.Outlet.Y && compareBed(b, *w.Outlet) < 0 {
+		w.Outlet = &b
+	}
+}
+
+func (s *State) exploreSurface(w *surfaceWalk) {
+	bed := heap.Pop(&w.Frontier).(Cell)
+	w.Beds = append(w.Beds, bed)
+	w.seen[surfaceColumn(bed)] = true
+	w.ML += s.filmML(bed) - w.base(bed)
+	if w.Open == nil && s.openAbove(w, bed) {
+		w.Open = &bed
+	}
+	for _, d := range cardinal {
+		x, z := bed.X+d.X, bed.Z+d.Z
+		if w.contains(Cell{X: x, Z: z}) {
+			continue
+		}
+		n, ok := s.surfaceLanding(x, w.Level, z)
+		if !ok {
+			continue
+		}
+		if s.surfaceSink(w, n) {
+			w.outlet(n)
+		} else {
+			w.enqueue(n)
+		}
+	}
+}
+
+func (w *surfaceWalk) rises() bool {
+	return w.Outlet == nil && w.Open != nil && w.ML > int64(len(w.Beds))*surfaceLayerML
+}
+
+func (s *State) openAbove(w *surfaceWalk, bed Cell) bool {
+	return s.volume.Inside(bed.X, w.Level+2, bed.Z) && s.volume.At(bed.X, w.Level+2, bed.Z) == air
+}
+
+func (s *State) liftSurface(w *surfaceWalk, bed Cell) bool {
+	if !w.rises() || !s.openAbove(w, bed) {
+		return false
+	}
+	if w.above == nil {
+		w.above = &surfaceWalk{Level: w.Level + 1, seen: make(map[Cell]bool)}
+	}
+	w.above.enqueue(bed)
+	return true
+}
+
+func (w *surfaceWalk) target(i int) int64 {
+	bed := w.Beds[i]
+	base := w.base(bed)
+	if w.Outlet != nil {
+		return base
+	}
+	if w.rises() {
+		// Hold the surplus once for the next contour. None of it can
+		// be offered to the writer while this basin is overtopping.
+		if bed == *w.Open {
+			base += w.ML - int64(len(w.Beds))*surfaceLayerML
+		}
+		return base + surfaceLayerML
+	}
+	return base + bedShare(w.ML, i, len(w.Beds))
+}
+
+func (s *State) localFilm(w *surfaceWalk) bool {
+	spec, _ := s.bundle.specOf(s.bundle.fields.water)
+	return w.Outlet == nil && w.ML/1000*1000 < spec.MinDepthMm*columnMLPerMM
+}
+
+// Each visit either finalizes one bed or pairs one donor with one
+// receiver. There is no unbudgeted second pass over a wide flood.
+func (s *State) balanceSurface(w *surfaceWalk) bool {
+	n := len(w.Beds)
+	if w.Donor == n && w.Receiver == n {
+		return true
+	}
+	if w.Donor < n {
+		c := w.Beds[w.Donor]
+		// Without a drop or enough water for one new cell, there
+		// is no reason to spread a thin film onto adjacent dry land.
+		if s.localFilm(w) {
+			s.finishFilm(c, true)
+			w.Donor++
+			w.Receiver++
+			return false
+		}
+		delta := s.filmML(c) - w.target(w.Donor)
+		if delta <= 0 || w.Outlet != nil {
+			if delta > 0 {
+				s.moveFilm(c, *w.Outlet, delta, true)
+				w.ML -= delta
+			}
+			lift := s.liftSurface(w, c)
+			if delta >= 0 {
+				s.finishFilm(c, !lift)
+			}
+			w.Donor++
+			if w.Outlet != nil {
+				w.Receiver++
+			}
+			return false
+		}
+	}
+	if w.Receiver < n {
+		c := w.Beds[w.Receiver]
+		need := w.target(w.Receiver) - s.filmML(c)
+		if need > 0 {
+			from := w.Beds[w.Donor]
+			s.moveFilm(from, c, min(need, s.filmML(from)-w.target(w.Donor)), false)
+			if s.filmML(c) == w.target(w.Receiver) {
+				s.finishFilm(c, !w.rises() || !s.openAbove(w, c))
+				w.Receiver++
+			}
+		} else {
+			w.Receiver++
+		}
+	}
+	return false
+}
+
+func (s *State) startSurface(bed Cell) *surfaceWalk {
+	p, _ := s.fieldColumn(bed.X, bed.Z)
+	if p == nil {
+		return nil
+	}
+	i, ok := slices.BinarySearchFunc(p.Beds, bed, compareBalance)
+	if !ok || !p.Beds[i].Routing {
+		return nil
+	}
+	if p.Beds[i].FilmML == 0 || !s.volume.Inside(bed.X, bed.Y+1, bed.Z) || s.volume.At(bed.X, bed.Y+1, bed.Z) != air {
+		s.finishFilm(bed, true)
+		return nil
+	}
+	// A real drop beside the seed can be used immediately. An
+	// already-filled lower column instead participates in the flat.
+	w := &surfaceWalk{Level: bed.Y}
+	for _, n := range s.downhill(bed) {
+		if c, ok := s.surfaceLanding(n.X, bed.Y, n.Z); ok && s.surfaceSink(w, c) {
+			w.outlet(c)
+		}
+	}
+	if w.Outlet != nil {
+		s.moveFilm(bed, *w.Outlet, p.Beds[i].FilmML, true)
+		s.finishFilm(bed, false)
+		return nil
+	}
+	w.seen = make(map[Cell]bool)
+	w.enqueue(bed)
+	s.exploreSurface(w)
+	return w
+}
+
+func (s *State) routeSurface(limit int) int {
+	f := s.fields
+	if f == nil || limit <= 0 || f.Surface.Cursor == len(f.Surface.Seeds) {
+		return 0
+	}
+	f.detach()
+	q := &f.Surface
+	visits := 0
+	for visits < min(limit, surfaceVisitLimit) && q.Cursor < len(q.Seeds) {
+		visits++
+		w := q.Walk
+		switch {
+		case w == nil:
+			q.Walk = s.startSurface(q.Seeds[q.Cursor])
+			if q.Walk == nil {
+				q.Cursor++
+			}
+		case len(w.Frontier) > 0:
+			s.exploreSurface(w)
+		case s.balanceSurface(w):
+			if w.above != nil {
+				q.Walk = w.above
+			} else {
+				q.Walk = nil
+				q.Cursor++
+			}
+		}
+	}
+	if q.Cursor == len(q.Seeds) {
+		f.Surface = surfaceQueue{}
+	}
+	return visits
+}

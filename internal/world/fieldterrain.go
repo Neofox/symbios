@@ -358,6 +358,9 @@ func creditFilm(balances []bedBalance, b bedBalance) []bedBalance {
 
 func (s *State) relocateFilm(p *fieldPatch, b bedBalance) {
 	bed, ok := s.surfaceAfterEdit(b.Bed)
+	if !ok || bed != b.Bed {
+		b.Routing = false // the old spatial key can no longer supply it
+	}
 	if !ok {
 		s.fields.Pending = creditFilm(s.fields.Pending, b)
 		return
@@ -464,4 +467,54 @@ func (s *State) indexWaterColumn(cx, cz int) {
 		y--
 	}
 	page.runs = slices.Replace(page.runs, i, end, runs...)
+}
+
+// Changes to a face or one of its landings must wake water even
+// between soil steps. A distant fill or drain leaves the walk intact.
+func (s *State) refreshSurface(col Cell) {
+	f := s.fields
+	f.detach()
+	neighbours := [5]Cell{col}
+	for i, d := range cardinal {
+		neighbours[i+1] = Cell{X: col.X + d.X, Z: col.Z + d.Z}
+	}
+	for _, c := range neighbours {
+		if w := f.Surface.Walk; w != nil && w.contains(c) {
+			f.Surface.retry()
+			// A partly balanced walk may already have finalized its
+			// original seed. All remaining volume is still on a bed.
+			for _, bed := range w.Beds {
+				s.wakeSurfaceColumn(surfaceColumn(bed))
+			}
+		}
+		s.wakeSurfaceColumn(c)
+	}
+}
+
+func (s *State) wakeSurfaceColumn(c Cell) {
+	f := s.fields
+	// An existing offer may have lost its support or liquid receiver.
+	i, _ := slices.BinarySearchFunc(f.Pools, c, compareOffer)
+	for i < len(f.Pools) && surfaceColumn(f.Pools[i].Bed) == c {
+		old := f.Pools[i]
+		before := len(f.Pools)
+		s.queuePool(old.Bed, old.ML)
+		if len(f.Pools) == before {
+			i++
+		}
+	}
+	p, _ := s.fieldColumn(c.X, c.Z)
+	if p == nil || len(p.Beds) == 0 {
+		return
+	}
+	j, _ := f.patchIndex(p.Key)
+	k, _ := slices.BinarySearchFunc(p.Beds, c, compareBalance)
+	for k < len(p.Beds) && surfaceColumn(p.Beds[k].Bed) == c {
+		if p.Beds[k].FilmML > 0 && !p.Beds[k].Routing {
+			p = f.editPatch(j)
+			p.Beds[k].Routing = true
+			f.Surface.Seeds = append(f.Surface.Seeds, p.Beds[k].Bed)
+		}
+		k++
+	}
 }

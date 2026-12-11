@@ -23,6 +23,8 @@ type fieldState struct {
 }
 
 type fieldRecord struct {
+	Surface surfaceQueue `json:"surface"`
+	Pools   []poolOffer  `json:"pools"`
 	fieldLedger
 	Withdrawals []fieldWithdrawal `json:"withdrawals"`
 	OpenRates   []openRate        `json:"openRates"`
@@ -71,6 +73,7 @@ type fieldZone struct {
 }
 
 type bedBalance struct {
+	Routing         bool  `json:"routing"`
 	Bed             Cell  `json:"bed"`
 	FilmML          int64 `json:"filmMl"`
 	FilmRemainderUL int64 `json:"filmRemainderUl"`
@@ -101,6 +104,8 @@ func (f *fieldState) detach() {
 		f.OpenRates = slices.Clone(f.OpenRates)
 		f.Pending = slices.Clone(f.Pending)
 		f.PoolRain = slices.Clone(f.PoolRain)
+		f.Surface.detach()
+		f.Pools = slices.Clone(f.Pools)
 		f.covered = slices.Clone(f.covered)
 		f.waterPages = slices.Clone(f.waterPages)
 	}
@@ -255,7 +260,7 @@ func (s *State) restoreFields(r *fieldRecord) error {
 	}
 	for i, b := range r.Pending {
 		c := b.Bed
-		if !s.volume.Inside(c.X, c.Y, c.Z) || !waterRoom.takeFilm(r.Pending, i) {
+		if b.Routing || !s.volume.Inside(c.X, c.Y, c.Z) || !waterRoom.takeFilm(r.Pending, i) {
 			return fmt.Errorf("world: invalid pending field site %d", i)
 		}
 		if _, ok := s.surfaceAfterEdit(c); ok {
@@ -312,6 +317,9 @@ func (s *State) restoreFields(r *fieldRecord) error {
 		}
 	}
 	s.fields = f
+	if err := s.restoreSurface(); err != nil {
+		return err
+	}
 	if len(f.Withdrawals) > 0 {
 		// A valid checkpoint replays exactly. Reject unknown, duplicate
 		// or overdrawn requests instead of silently clipping them.
@@ -328,4 +336,97 @@ func (s *State) restoreFields(r *fieldRecord) error {
 	}
 	s.indexFields()
 	return s.CheckFieldBalances()
+}
+
+// A saved contour contains coordinates only. Check its bounds, local
+// storage and heap before rebuilding the one-column-per-layer index.
+func (s *State) restoreSurface() error {
+	f := s.fields
+	for i, o := range f.Pools {
+		if o.ML <= 0 || o.Since < 0 || o.Since > s.Tick || s.filmML(o.Bed) < o.ML || s.poolAmount(o.Bed, o.ML) != o.ML ||
+			i > 0 && compareBed(f.Pools[i-1].Bed, o.Bed) >= 0 {
+			return fmt.Errorf("world: invalid field pool offer %d", i)
+		}
+	}
+	q := &f.Surface
+	if q.Cursor < 0 || q.Cursor >= len(q.Seeds) && (len(q.Seeds) > 0 || q.Cursor != 0 || q.Walk != nil) {
+		return fmt.Errorf("world: invalid field surface cursor")
+	}
+	seeds := make(map[Cell]bool)
+	for i, c := range q.Seeds {
+		if !s.volume.Inside(c.X, c.Y, c.Z) {
+			return fmt.Errorf("world: invalid field surface seed %d", i)
+		}
+		if i >= q.Cursor {
+			seeds[c] = true
+		}
+	}
+	for _, p := range f.Patches {
+		for _, b := range p.Beds {
+			if b.Routing && !seeds[b.Bed] {
+				return fmt.Errorf("world: missing field surface work")
+			}
+		}
+	}
+	w := q.Walk
+	if w == nil {
+		return nil
+	}
+	n := len(w.Beds)
+	_, h, _ := s.volume.Size()
+	seed := q.Seeds[q.Cursor]
+	if w.Level < seed.Y || w.Level >= h-1 || n+len(w.Frontier) == 0 || w.ML < 0 || w.ML > fieldLimit ||
+		w.Donor < 0 || w.Donor > n || w.Receiver < 0 || w.Receiver > n ||
+		len(w.Frontier) > 0 && (w.Donor != 0 || w.Receiver != 0) || (w.Outlet != nil || s.localFilm(w)) && w.Donor != w.Receiver {
+		return fmt.Errorf("world: invalid field surface walk")
+	}
+	w.seen = make(map[Cell]bool)
+	check := func(b Cell, start bool) bool {
+		c, ok := s.surfaceLanding(b.X, w.Level, b.Z)
+		col := surfaceColumn(b)
+		if !ok || c != b || w.contains(col) {
+			return false
+		}
+		// New positions must touch an already explored face. A rising
+		// contour may also start over a full lower column.
+		if start {
+			return b == seed
+		}
+		for _, d := range cardinal {
+			if w.seen[Cell{X: b.X + d.X, Z: b.Z + d.Z}] {
+				return true
+			}
+		}
+		return w.Level > seed.Y && b.Y < w.Level && s.filmML(b) >= w.base(b)
+	}
+	var open *Cell
+	total := w.ML
+	for i, c := range w.Beds {
+		if !check(c, i == 0 && w.Level == seed.Y) || s.surfaceSink(w, c) {
+			return fmt.Errorf("world: invalid field surface bed")
+		}
+		w.seen[surfaceColumn(c)] = true
+		ml := s.filmML(c)
+		base := w.base(c)
+		if ml < base || ml-base > total || !s.localFilm(w) && (i < w.Donor && ml > w.target(i) || i < w.Receiver && ml < w.target(i)) {
+			return fmt.Errorf("world: invalid field surface share")
+		}
+		total -= ml - base
+		if open == nil && s.openAbove(w, c) {
+			open = &c
+		}
+		if i < w.Donor {
+			s.liftSurface(w, c)
+		}
+	}
+	for i, c := range w.Frontier {
+		if !check(c, false) || s.surfaceSink(w, c) || i > 0 && w.Frontier.Less(i, (i-1)/2) {
+			return fmt.Errorf("world: invalid field surface frontier")
+		}
+		w.seen[surfaceColumn(c)] = false
+	}
+	if total != 0 || (open == nil) != (w.Open == nil) || open != nil && *open != *w.Open || w.Outlet != nil && !check(*w.Outlet, false) {
+		return fmt.Errorf("world: invalid field surface contour")
+	}
+	return nil
 }
