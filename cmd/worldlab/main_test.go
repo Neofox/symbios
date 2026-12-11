@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/csv"
 	"encoding/json/v2"
+	"errors"
 	"io"
 	"os"
 	"path/filepath"
@@ -78,6 +79,70 @@ func TestWeatherCLI(t *testing.T) {
 	}
 	if err := run(args, io.Discard); err == nil {
 		t.Fatal("overwrote the outputs of an existing experiment")
+	}
+}
+
+type progressFunc func([]byte) (int, error)
+
+func (f progressFunc) Write(p []byte) (int, error) { return f(p) }
+
+func TestWeatherSummaryPublication(t *testing.T) {
+	dir := t.TempDir()
+	summary := filepath.Join(dir, "report.json")
+	args := func(csv string) []string {
+		return []string{"weather", "-world", "../../worlds/island", "-assets", "../../assets/runtime",
+			"-ticks", "2", "-sample-every", "1", "-progress-every", "1", "-csv", filepath.Join(dir, csv), "-summary", summary}
+	}
+	interrupted := errors.New("simulated progress output failure")
+	fail := progressFunc(func([]byte) (int, error) { return 0, interrupted })
+	if err := run(args("partial.csv"), fail); !errors.Is(err, interrupted) {
+		t.Fatal(err)
+	}
+	if _, err := os.Lstat(summary); !os.IsNotExist(err) {
+		t.Fatalf("failed experiment published the summary: %v", err)
+	}
+	partial, err := os.ReadFile(filepath.Join(dir, "partial.csv"))
+	if err != nil || !bytes.Contains(partial, []byte("1,100,northwest,")) {
+		t.Fatalf("partial observations missing: %s: %v", partial, err)
+	}
+	// A competing writer wins the name after preflight, during this retry.
+	other := []byte("another run")
+	first := true
+	compete := progressFunc(func(p []byte) (int, error) {
+		if first {
+			first = false
+			if err := os.WriteFile(summary, other, 0600); err != nil {
+				return 0, err
+			}
+		}
+		return len(p), nil
+	})
+	if err := run(args("retry.csv"), compete); !errors.Is(err, os.ErrExist) {
+		t.Fatalf("summary publication should lose to another writer: %v", err)
+	}
+	// A third invocation should detect the occupied name before simulating.
+	if err := run(args("conflict.csv"), fail); !errors.Is(err, os.ErrExist) {
+		t.Fatalf("expected preflight conflict: %v", err)
+	}
+	contents, err := os.ReadFile(summary)
+	if err != nil || !bytes.Equal(contents, other) {
+		t.Fatalf("overwrote competing summary: %s: %v", contents, err)
+	}
+	entries, err := os.ReadDir(dir)
+	if err != nil || len(entries) != 3 {
+		t.Fatalf("left a temporary file or empty CSV: %v: %v", entries, err)
+	}
+}
+
+func TestFailedSummaryEncodingLeavesNoReport(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, "summary.json")
+	if err := publishSummary(path, map[string]any{"invalid": func() {}}); err == nil {
+		t.Fatal("serialization of an unsupported value succeeded")
+	}
+	entries, err := os.ReadDir(dir)
+	if err != nil || len(entries) != 0 {
+		t.Fatalf("failed encoding left output: %v: %v", entries, err)
 	}
 }
 

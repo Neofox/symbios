@@ -10,6 +10,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"path/filepath"
 	"slices"
 	"strconv"
 	"time"
@@ -26,7 +27,7 @@ func main() {
 	}
 }
 
-func run(args []string, progress io.Writer) (err error) {
+func run(args []string, progress io.Writer) error {
 	if len(args) < 1 || args[0] != "weather" {
 		return errors.New("usage: worldlab weather -ticks N -sample-every N -csv FILE -summary FILE")
 	}
@@ -62,39 +63,73 @@ func run(args []string, progress io.Writer) (err error) {
 	if err != nil {
 		return err
 	}
-	defer func() { err = errors.Join(err, samples.Close()) }()
-	summary, err := os.OpenFile(*summaryPath, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0666)
-	if err != nil {
-		// No samples have been written. Roll back the file we just created.
-		os.Remove(*csvPath)
-		return err
+	// Check after opening the CSV so aliases for the same new path also
+	// conflict. Before simulation the empty file can be rolled back.
+	if err := checkSummaryPath(*summaryPath); err != nil {
+		return errors.Join(err, samples.Close(), os.Remove(*csvPath))
 	}
-	defer func() { err = errors.Join(err, summary.Close()) }()
 	lab := weatherExperiment{
 		ticks: contracts.Tick(*ticks), period: contracts.Tick(*period), progressEvery: contracts.Tick(*progressEvery),
 		writer: csv.NewWriter(samples), progress: progress, start: time.Now(),
 	}
-	if err := lab.writer.Write([]string{"tick", "simMillis", "region", "dayFraction", "yearFraction", "clearDaylight", "daylight", "temperatureC", "humidityPct", "rainMmPerHour", "cloudCover", "windMPS", "condition", "springOut", "seaIn", "seaOut", "inputIn"}); err != nil {
+	report, runErr := lab.measure(data)
+	if err := errors.Join(runErr, samples.Close()); err != nil {
 		return err
+	}
+	return publishSummary(*summaryPath, report)
+}
+
+func checkSummaryPath(path string) error {
+	if _, err := os.Lstat(path); err == nil {
+		return &os.PathError{Op: "create summary", Path: path, Err: os.ErrExist}
+	} else if !errors.Is(err, os.ErrNotExist) {
+		return err
+	}
+	dir := filepath.Dir(path)
+	info, err := os.Stat(dir)
+	if err != nil {
+		return err
+	}
+	if !info.IsDir() {
+		return fmt.Errorf("summary directory %s is not a directory", dir)
+	}
+	return nil
+}
+
+// Publish only a fully written and closed summary. A hard link in the same
+// directory appears atomically and refuses to replace a competing output.
+func publishSummary(path string, report map[string]any) (err error) {
+	tmp, err := os.CreateTemp(filepath.Dir(path), ".worldlab-summary-*")
+	if err != nil {
+		return err
+	}
+	defer func() { err = errors.Join(err, os.Remove(tmp.Name())) }()
+	err = json.MarshalWrite(tmp, report, json.Deterministic(true))
+	if err == nil {
+		_, err = tmp.WriteString("\n")
+	}
+	if err = errors.Join(err, tmp.Close()); err != nil {
+		return err
+	}
+	return os.Link(tmp.Name(), path)
+}
+
+func (lab *weatherExperiment) measure(data runtime.WorldData) (map[string]any, error) {
+	if err := lab.writer.Write([]string{"tick", "simMillis", "region", "dayFraction", "yearFraction", "clearDaylight", "daylight", "temperatureC", "humidityPct", "rainMmPerHour", "cloudCover", "windMPS", "condition", "springOut", "seaIn", "seaOut", "inputIn"}); err != nil {
+		return nil, err
 	}
 	// Identical input ticks have identical wall stamps across lab invocations.
 	schedule, err := runtime.RunLab(data, lab.ticks, func() time.Time { return time.Unix(0, 0) }, lab.observe)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	elapsed := time.Since(lab.start).Seconds()
 	report := lab.result
 	report["seed"], report["bundle"] = data.Manifest.Seed, data.Bundle.ID()
 	report["clock"], report["climate"] = data.Manifest.Clock, data.Manifest.Climate
 	report["schedule"], report["initialEntities"] = schedule, len(data.Entities)
-	report["elapsedSeconds"], report["ticksPerSecond"] = elapsed, float64(*ticks)/elapsed
-	if err := json.MarshalWrite(summary, report, json.Deterministic(true)); err != nil {
-		return err
-	}
-	if _, err := summary.WriteString("\n"); err != nil {
-		return err
-	}
-	return nil
+	report["elapsedSeconds"], report["ticksPerSecond"] = elapsed, float64(lab.ticks)/elapsed
+	return report, nil
 }
 
 type weatherExperiment struct {
