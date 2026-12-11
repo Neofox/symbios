@@ -121,11 +121,12 @@ func readTail(ctx context.Context, log EventLog, worldID contracts.WorldID, curs
 func (r *Runtime) replay(ctx context.Context, sink *replaySink, admissions []CommandRow) error {
 	next := 0 // the next admission to re-submit
 	for sink.next < len(sink.tail) {
-		e := sink.tail[sink.next]
+		at := sink.next
+		e := sink.tail[at]
 		if err := r.replayTo(ctx, e); err != nil {
 			return err
 		}
-		if sink.next < len(sink.tail) && sink.tail[sink.next].Seq != e.Seq {
+		if sink.next > at {
 			continue // the steps drafted e
 		}
 		switch p := e.Payload; {
@@ -151,7 +152,7 @@ func (r *Runtime) replay(ctx context.Context, sink *replaySink, admissions []Com
 				return err
 			}
 		}
-		if sink.next < len(sink.tail) && sink.tail[sink.next].Seq == e.Seq {
+		if sink.next == at {
 			return fmt.Errorf("%w: seq %d (tick %d, %s) was not regenerated", ErrReplayDiverged, e.Seq, e.Tick, e.Payload.Type())
 		}
 	}

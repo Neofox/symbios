@@ -277,6 +277,105 @@ func TestReplayUnderAnotherCheckpointPeriodWritesNone(t *testing.T) {
 	}
 }
 
+// tailAfter is log's tail after its latest checkpoint.
+func tailAfter(t *testing.T, log *MemoryEventLog) []contracts.WorldEvent {
+	t.Helper()
+	cp, ok, err := log.LatestCheckpoint(t.Context(), "wld_island")
+	if err != nil || !ok {
+		t.Fatal(ok, err)
+	}
+	return committed(t, log)[cp.EventCursor:]
+}
+
+// sameRestored fails unless r restored a's tick, hash and block summary,
+// revision included (the stamps replay rebuilt).
+func sameRestored(t *testing.T, r, a *Runtime) {
+	t.Helper()
+	if r.currentTick() != a.currentTick() || stateHash(t, r.state) != stateHash(t, a.state) || r.Snapshot().Blocks != a.Snapshot().Blocks {
+		t.Fatalf("restored tick %d, blocks %+v; abandoned tick %d, blocks %+v; hash equal %v",
+			r.currentTick(), r.Snapshot().Blocks, a.currentTick(), a.Snapshot().Blocks, stateHash(t, r.state) == stateHash(t, a.state))
+	}
+}
+
+// Replay stamps blocks and links commands at the logged seqs (pre-flight
+// M12): with a period of 7 the tick-56 checkpoint precedes the dig's
+// completion at tick 60 (blocks_changed, inventory_changed) and the build's
+// admission on that same tick after the step's events (pre-flight I2's
+// tick). Restored at tick 61, the hash and the stamped block summary are the
+// abandoned run's.
+func TestRestartReplaysTheDigCompletionAndBuildAdmission(t *testing.T) {
+	data := stagedIsland(t)
+	cfg := stagedConfig()
+	cfg.CheckpointEveryTicks = 7
+	log := NewMemoryEventLog()
+	first, script := startStaged(t, cfg, data, log)
+	pumpUntil(t, first, script, 61, nil)
+	tail := tailAfter(t, log)
+	rows, err := log.Admissions(t.Context(), "wld_island", 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	build := slices.IndexFunc(rows, func(c CommandRow) bool { return c.Command.CommandID == stagedBuildID })
+	if build < 0 {
+		t.Fatal("no admission row for the build")
+	}
+	stamped := slices.ContainsFunc(tail, func(e contracts.WorldEvent) bool {
+		return e.Tick == 60 && e.Payload.BlocksChangedEvent != nil && e.Seq < rows[build].FirstSeq
+	})
+	if tail[0].Tick != 60 || !stamped {
+		t.Fatalf("tail %+v, build row %d: want the tick-60 step's blocks_changed before the build's admission", tail, build)
+	}
+	r, err := Restore(t.Context(), cfg, data, nil, log)
+	if err != nil {
+		t.Fatal(err)
+	}
+	sameRestored(t, r, first)
+	for _, id := range []contracts.CommandID{stagedDigID, stagedBuildID} {
+		a, _ := r.Outcome(id)
+		b, _ := first.Outcome(id)
+		if !reflect.DeepEqual(a, b) {
+			t.Fatalf("restored %s %+v, abandoned %+v", id, a, b)
+		}
+	}
+}
+
+// Replay under the production schedule ([LiquidSystem]): the lake breach,
+// abandoned at tick 25 with the new fall (a flow with cell changes) in the
+// tail after the tick-20 checkpoint, restores to the abandoned tick, hash and
+// stamped block summary.
+func TestRestartMidBreachReplaysLiquidFlow(t *testing.T) {
+	data := waterIsland(t, breachFeet)
+	systems := []world.System{world.LiquidSystem{}}
+	log := NewMemoryEventLog()
+	first, err := New(stagedConfig(), data, systems, log)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := first.Start(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	script := NewCommandScript([]contracts.ActionCommand{{CommandID: breachDigID, WorldID: "wld_island", CreatureID: "ent_000001",
+		Issuer: contracts.CommandIssuerTestScript, IssuedAtUnixMillis: stagedWallMilli,
+		Action: contracts.ActionParams{DigParams: &contracts.DigParams{Cell: breachDig}}}})
+	if err := script.Pump(t.Context(), first); err != nil {
+		t.Fatal(err)
+	}
+	// The dig completes at tick 20, in the commit of the tick-20 checkpoint;
+	// the new fall is the flow at tick 25.
+	pumpUntil(t, first, script, 25, nil)
+	if !slices.ContainsFunc(tailAfter(t, log), func(e contracts.WorldEvent) bool {
+		p := e.Payload.BlocksChangedEvent
+		return p != nil && p.Cause == contracts.BlockChangeCauseFlow && len(p.Changes) > 0
+	}) {
+		t.Fatalf("no flow with changes in the tail %+v", tailAfter(t, log))
+	}
+	r, err := Restore(t.Context(), stagedConfig(), data, systems, log)
+	if err != nil {
+		t.Fatal(err)
+	}
+	sameRestored(t, r, first)
+}
+
 // A restart, then a pause and a resume and 3 event-free ticks, then a second
 // restart before the next checkpoint: the second replay consumes
 // world_started{restored} and both simulation_state_changed without stepping
