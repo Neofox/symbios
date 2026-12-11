@@ -185,6 +185,13 @@ func (s *State) connectedZone(seed Cell, key patchKey, mat uint16, seen map[Cell
 		capacityML: int64(len(beds)) * columnMLPerMM * profile.CapacityMm}
 }
 
+// A permille of a millilitre is a microlitre. Keep the credited fraction
+// on its owner, separate from rate remainders that have not moved water.
+func openingFill(capacityML, fillPermille int64) (wholeML, remainderUL int64) {
+	ul := capacityML * fillPermille
+	return ul / 1000, ul % 1000
+}
+
 func (s *State) initFields() {
 	soil := s.bundle.manifest.Soil
 	if soil == nil {
@@ -193,15 +200,15 @@ func (s *State) initFields() {
 	f := &fieldState{}
 	f.Patches = s.fieldGeometry()
 	for _, p := range f.Patches {
-		p.GroundML = p.groundCapacityML * soil.GroundwaterInitialFillPermille / 1000
+		p.GroundML, p.GroundRemainderUL = openingFill(p.groundCapacityML, soil.GroundwaterInitialFillPermille)
 		for i := range p.Zones {
 			z := &p.Zones[i]
 			profile := s.bundle.fields.profiles[z.material]
-			z.WaterML = z.capacityML * profile.InitialFillPermille / 1000
+			z.WaterML, z.WaterRemainderUL = openingFill(z.capacityML, profile.InitialFillPermille)
 			z.TempDeciC = int64(s.weather.Regions[z.region].TemperatureDeciC)
 			z.Nutrients = int64(len(z.beds)) * profile.Nutrients
 		}
-		if len(p.Zones) > 0 || p.GroundML > 0 {
+		if len(p.Zones) > 0 || p.GroundML > 0 || p.GroundRemainderUL > 0 {
 			f.Active = append(f.Active, p.Key)
 		}
 	}

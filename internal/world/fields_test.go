@@ -237,6 +237,12 @@ func TestW3FieldStateInvalidCheckpoint(t *testing.T) {
 		{"unknown active patch", func(f *fieldRecord, p *fieldPatch) { f.Active[0].ChunkX-- }},
 		{"unordered work", func(f *fieldRecord, p *fieldPatch) { f.Active[0], f.Active[1] = f.Active[1], f.Active[0] }},
 		{"duplicate work", func(f *fieldRecord, p *fieldPatch) { f.Active[1] = f.Active[0] }},
+		{"negative ground credit", func(f *fieldRecord, p *fieldPatch) { p.GroundRemainderUL = -1 }},
+		{"whole ground credit", func(f *fieldRecord, p *fieldPatch) { p.GroundRemainderUL = 1000 }},
+		{"ground credit above capacity", func(f *fieldRecord, p *fieldPatch) { p.GroundML = 50000; p.GroundRemainderUL = 1 }},
+		{"negative soil credit", func(f *fieldRecord, p *fieldPatch) { p.Zones[0].WaterRemainderUL = -1 }},
+		{"whole soil credit", func(f *fieldRecord, p *fieldPatch) { p.Zones[0].WaterRemainderUL = 1000 }},
+		{"soil credit above capacity", func(f *fieldRecord, p *fieldPatch) { p.Zones[0].WaterML = 25000; p.Zones[0].WaterRemainderUL = 1 }},
 		{"negative reserve", func(f *fieldRecord, p *fieldPatch) { p.GroundML = -1 }},
 		{"excess reserve", func(f *fieldRecord, p *fieldPatch) { p.GroundML = 50001 }},
 		{"negative soil", func(f *fieldRecord, p *fieldPatch) { p.Zones[0].WaterML = -1 }},
@@ -271,5 +277,61 @@ func TestW3FieldStateInvalidCheckpoint(t *testing.T) {
 				t.Fatalf("malformed checkpoint: %v", err)
 			}
 		})
+	}
+}
+
+// A 1 mm capacity over one 0.25 m² column at 3‰ fill holds 750 µL.
+// Four isolated columns therefore carry 3 mL in each enabled store.
+func TestW3FieldStateFractionalFill(t *testing.T) {
+	m, cat := fieldTestInputs(t)
+	m.Soil.GroundwaterCapacityMm = 1
+	m.Soil.GroundwaterInitialFillPermille = 3
+	m.Soil.Profiles[0].CapacityMm = 1
+	m.Soil.Profiles[0].InitialFillPermille = 3
+	for _, mat := range []uint16{bt.Dirt, bt.Stone} {
+		s := liquidTestState(t, m, cat, func(x, y, z int) uint16 {
+			if y == 1 && x%8 == 0 && z%8 == 0 {
+				return mat
+			}
+			return bt.Air
+		}, nil)
+		if len(s.fields.Patches) != 4 || len(s.fields.Active) != 4 {
+			t.Fatalf("material %d: %d patches, %d active", mat, len(s.fields.Patches), len(s.fields.Active))
+		}
+		before := mustHash(t, s)
+		b, err := s.MarshalCheckpoint()
+		if err != nil {
+			t.Fatal(err)
+		}
+		r, err := RestoreCheckpoint(b, s.bundle)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if mustHash(t, r) != before {
+			t.Fatal("restoring fractional balances changed hash")
+		}
+		for _, p := range r.fields.Patches {
+			if p.GroundML != 0 || p.GroundRemainderUL != 750 {
+				t.Fatalf("ground at %+v: %d mL + %d µL", p.Key, p.GroundML, p.GroundRemainderUL)
+			}
+			if mat == bt.Dirt {
+				if len(p.Zones) != 1 || p.Zones[0].WaterML != 0 || p.Zones[0].WaterRemainderUL != 750 {
+					t.Fatalf("fractional root water: %+v", p.Zones)
+				}
+			}
+		}
+		clone := r.Clone()
+		p := clone.fields.editPatch(0)
+		p.GroundRemainderUL = 500
+		changed := mustHash(t, clone)
+		if changed == before || mustHash(t, r) != before {
+			t.Fatal("fractional groundwater omitted from hash or leaked across clone")
+		}
+		if mat == bt.Dirt {
+			p.Zones[0].WaterRemainderUL = 250
+			if mustHash(t, clone) == changed || mustHash(t, r) != before {
+				t.Fatal("fractional soil water omitted from hash or leaked across clone")
+			}
+		}
 	}
 }

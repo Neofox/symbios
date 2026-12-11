@@ -21,10 +21,11 @@ type fieldRecord struct {
 }
 
 type fieldPatch struct {
-	Key      patchKey     `json:"key"`
-	GroundML int64        `json:"groundMl"`
-	Zones    []fieldZone  `json:"zones"`
-	Beds     []bedBalance `json:"beds"` // sparse surface balances in bed order
+	Key               patchKey     `json:"key"`
+	GroundML          int64        `json:"groundMl"`
+	GroundRemainderUL int64        `json:"groundRemainderUl"`
+	Zones             []fieldZone  `json:"zones"`
+	Beds              []bedBalance `json:"beds"` // sparse surface balances in bed order
 
 	groundCapacityML int64
 	owner            *fieldGeneration
@@ -33,6 +34,7 @@ type fieldPatch struct {
 type fieldZone struct {
 	Bed                   Cell  `json:"bed"` // smallest supporting cell
 	WaterML               int64 `json:"waterMl"`
+	WaterRemainderUL      int64 `json:"waterRemainderUl"`
 	TempDeciC             int64 `json:"tempDeciC"`
 	Nutrients             int64 `json:"nutrients"`
 	InfiltrationRemainder int64 `json:"infiltrationRemainder"`
@@ -130,6 +132,11 @@ func (r *fieldRecord) UnmarshalJSON(data []byte) error {
 	return nil
 }
 
+func validFieldBalance(wholeML, remainderUL, capacityML int64) bool {
+	return wholeML >= 0 && wholeML <= capacityML && remainderUL >= 0 && remainderUL < 1000 &&
+		(wholeML < capacityML || remainderUL == 0)
+}
+
 func (s *State) restoreFields(r *fieldRecord) error {
 	if (s.bundle.fields == nil) != (r == nil) {
 		return fmt.Errorf("world: checkpoint fields differ from manifest soil")
@@ -146,13 +153,13 @@ func (s *State) restoreFields(r *fieldRecord) error {
 	var filmRoom, stockRoom int64 = 1<<53 - 1, 1<<53 - 1
 	for i, g := range geometry {
 		p := r.Patches[i]
-		if p == nil || p.Key != g.Key || p.GroundML < 0 || p.GroundML > g.groundCapacityML || len(p.Zones) != len(g.Zones) {
+		if p == nil || p.Key != g.Key || !validFieldBalance(p.GroundML, p.GroundRemainderUL, g.groundCapacityML) || len(p.Zones) != len(g.Zones) {
 			return fmt.Errorf("world: invalid field patch %d", i)
 		}
 		p.groundCapacityML = g.groundCapacityML
 		for j, zone := range g.Zones {
 			z := &p.Zones[j]
-			if z.Bed != zone.Bed || z.WaterML < 0 || z.WaterML > zone.capacityML ||
+			if z.Bed != zone.Bed || !validFieldBalance(z.WaterML, z.WaterRemainderUL, zone.capacityML) ||
 				z.TempDeciC < -1000 || z.TempDeciC > 1500 || z.Nutrients < 0 || z.Nutrients > stockRoom ||
 				z.InfiltrationRemainder < 0 || z.InfiltrationRemainder >= millisPerHour ||
 				z.DrainageRemainder < 0 || z.DrainageRemainder >= millisPerHour {
