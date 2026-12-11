@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { streamFixtures } from "@symbios/contracts/fixtures";
+import { LabFrameFixtures, LabStartFixtures, streamFixtures } from "@symbios/contracts/fixtures";
 import type { WebSocketLike } from "./ws.ts";
 import { LabTransport } from "./lab.ts";
 
@@ -9,20 +9,23 @@ function setup() {
     readyState: 1, onopen: null, onmessage: null, onclose: null, onerror: null,
     send: (value) => requests.push(value), close: () => {},
   };
-  const lab = new LabTransport(socket, "wld_island");
+  const start = LabStartFixtures.plot!;
+  const lab = new LabTransport(socket, start);
+  lab.playing = true;
   const fixture = streamFixtures["island-walk"]!;
-  const hello = fixture.find((m) => m.type === "hello")!;
+  const hello = { ...fixture.find((m) => m.type === "hello")!, worldId: start.manifest.worldId };
   const initial = fixture.find((m) => m.type === "snapshot")!.snapshot;
   const event = fixture.find((m) => m.type === "event")!.event;
   const receive = (m: unknown) => socket.onmessage!({ data: JSON.stringify(m) });
   function snapshot(tick: number, eventCursor = 1) {
+    receive({ ...LabFrameFixtures["dry-bank"]!, tick, eventCursor, epoch: hello.epoch });
     receive({ type: "snapshot", snapshot: {
-      ...initial, tick, simMillis: tick * 100, revision: tick + 1, eventCursor,
+      ...initial, worldId: hello.worldId, blocks: { revision: 0, fingerprint: start.blocks.fingerprint }, tick, simMillis: tick * 100, revision: tick + 1, eventCursor,
     } });
   }
   receive(hello);
   snapshot(0);
-  return { lab, requests, receive, snapshot, event };
+  return { lab, requests, receive, snapshot, event: { ...event, worldId: hello.worldId } };
 }
 
 describe("browser-paced World Lab", () => {
@@ -35,15 +38,15 @@ describe("browser-paced World Lab", () => {
     expect(requests).toEqual([]);
     lab.advance(5100, true);
     lab.advance(5200, true);
-    expect(requests).toEqual(["600"]);
+    expect(requests).toEqual(['{"targetTick":600}']);
     lab.playing = false;
     snapshot(600);
     lab.pump(5300);
     lab.advance(20000, true);
-    expect(requests).toEqual(["600"]);
+    expect(requests).toEqual(['{"targetTick":600}']);
     lab.step();
     lab.step();
-    expect(requests).toEqual(["600", "601"]);
+    expect(requests).toEqual(['{"targetTick":600}', '{"targetTick":601}']);
     snapshot(601);
     lab.pump(20100);
     lab.advance(20200, true);
@@ -80,6 +83,37 @@ describe("browser-paced World Lab", () => {
     other.lab.step();
     other.receive({});
     expect(other.lab.error).toBeTruthy();
+  });
+
+  it("sends bounded batches to the requested tick and permits several events per tick", () => {
+    const { lab, requests, receive, snapshot, event } = setup();
+    lab.pump(0);
+    lab.seek(3002);
+    lab.advance(0, true);
+    expect(requests).toEqual(['{"targetTick":3000}']);
+    for (let i = 0; i < 3002; i++) receive({ type: "event", event: { ...event, tick: 1, simMillis: 100, seq: 2+i } });
+    snapshot(3000, 3003);
+    expect(lab.pump(1)).toHaveLength(3003);
+    lab.advance(2, true);
+    expect(requests[1]).toBe('{"targetTick":3002}');
+    snapshot(3002, 3003);
+    lab.pump(3);
+    lab.advance(4, true);
+    expect(lab.playing).toBe(false);
+    expect(requests).toHaveLength(2);
+  });
+
+  it("rejects the 8,193rd event and discards the previous reading on failure", () => {
+    const { lab, receive, event } = setup();
+    lab.pump(0);
+    lab.step();
+    for (let i = 0; i < 8192; i++) receive({ type: "event", event: { ...event, tick: 1, simMillis: 100, seq: 2 + i } });
+    expect(lab.error).toBeUndefined();
+    receive({ type: "event", event: { ...event, tick: 1, simMillis: 100, seq: 8194 } });
+    expect(lab.error).toMatch(/sequence/);
+    expect(lab.frame).toBeUndefined();
+    expect(lab.pump(1)).toEqual([]);
+    expect(lab.resumeState().tick).toBe(1);
   });
 
   it("only times out an outstanding request", () => {

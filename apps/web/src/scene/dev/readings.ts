@@ -1,4 +1,34 @@
-import type { ClockRules, Environment, WaterBody } from "@symbios/contracts";
+import type { ClockRules, Environment, LabFrame, WaterBody } from "@symbios/contracts";
+import { sameSupport } from "../stream/field-session.ts";
+
+const percent = (permille: number): string => `${permille / 10}%`;
+const quantity = (n: number): string => n.toLocaleString("en-US");
+
+export function fieldReadings(frame: LabFrame) {
+  const p = frame.probe;
+  const bed = p.status === "ok" ? p.sample.support : p.support;
+  const location = `${bed.x}, ${bed.y}, ${bed.z}`;
+  const fields: [string, string][] = [];
+  const plants = frame.plants.filter(plant => sameSupport(bed, plant.support)).map(plant => ({
+    id: plant.entityId, condition: percent(plant.conditionPermille), limit: plant.limitingFactor.replaceAll("_", " "),
+    water: `${quantity(plant.waterUptakeMl)} / ${quantity(plant.waterRequestedMl)} mL`,
+    nutrients: `${quantity(plant.nutrientsTaken)} / ${quantity(plant.nutrientsRequested)}`,
+  }));
+  if (p.status !== "ok") return { location, status: p.status === "unknown" ? "No sampled surface" : "Outside map",
+    region: undefined, material: undefined, fields, plants: [] };
+  const s = p.sample, soil = s.soil;
+  fields.push(["Moisture", soil ? percent(soil.moisturePermille) : "No root zone"],
+    ["Soil heat", soil ? `${(soil.temperatureDeciC / 10).toFixed(1).replace("-", "−")} °C` : "—"],
+    ["Nutrients", soil ? quantity(soil.nutrients) : "—"], ["Light", percent(s.lightPermille)],
+    ["Depth", `${quantity(s.depthMm)} mm`], ["Contact", s.wet ? "Wet" : "Dry"]);
+  if (s.bodyId) fields.push(["Water body", s.bodyId]);
+  if (soil) fields.push(["Zone water", `${quantity(soil.waterMl)} / ${quantity(soil.capacityMl)} mL`]);
+  fields.push(["Surface film", `${quantity(s.filmMl)} mL`], ["Groundwater", `${quantity(s.groundwaterMl)} mL`]);
+  if (s.pendingMl) fields.push(["Pending", `${quantity(s.pendingMl)} mL · ${quantity(s.waitTicks)} ticks`]);
+  const rain = p.weather.variables.find(v => v.variable === "precipitation_rate");
+  if (rain) fields.push(["Rain", `${rain.value} mm/h`]);
+  return { location, status: undefined, region: p.weather.region, material: s.material, fields, plants };
+}
 
 export function calendarLabel(millis: number, clock: Pick<ClockRules, "dayLengthMillis" | "startTimeOfDay">, yearDays: number): string {
   const days = Math.floor(millis / clock.dayLengthMillis + clock.startTimeOfDay);

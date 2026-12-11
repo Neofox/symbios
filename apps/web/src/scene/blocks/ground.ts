@@ -251,6 +251,28 @@ export class Ground {
     return by < 0 ? undefined : this.#hit(bx, by, bz);
   }
 
+  /** The supporting bed behind a terrain ray hit. A side face belongs to its
+   * contiguous solid stack; a ceiling hit selects the bed in the space beneath. */
+  supportAtFace(point: { x: number; y: number; z: number }, normal: { x: number; y: number; z: number }): BlockPos | undefined {
+    const { origin, blockMeters: b } = this.store.volume;
+    if (normal.y < -0.5) return this.supportBelow(point.x, point.y, point.z)?.block;
+    const inside = b * 1e-4;
+    const p = { x: Math.floor((point.x - normal.x * inside - origin.x) / b),
+      y: Math.floor((point.y - normal.y * inside - origin.y) / b),
+      z: Math.floor((point.z - normal.z * inside - origin.z) / b) };
+    if (!this.solidAt(p)) return undefined;
+    while (this.solidAt({ ...p, y: p.y + 1 })) p.y++;
+    return p;
+  }
+
+  /** Cycle from deck to bed, wrapping to the exterior once the bottom bed is reached. */
+  nextLayer(bed: BlockPos): BlockPos | undefined {
+    const { origin, blockMeters: b } = this.store.volume;
+    const x = origin.x + (bed.x + 0.5) * b, z = origin.z + (bed.z + 0.5) * b;
+    const other = this.supportBelow(x, origin.y + bed.y * b, z) ?? this.exterior(x, z);
+    return other && other.block.y !== bed.y ? other.block : undefined;
+  }
+
   /** The highest exposed solid top in the column holding (x, z), or undefined. */
   exterior(x: number, z: number): SolidHit | undefined {
     const v = this.store.volume;

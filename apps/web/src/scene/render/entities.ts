@@ -1,4 +1,4 @@
-import type { BlockVolumeSpec, Entity, GrowthStage } from "@symbios/contracts";
+import type { BlockVolumeSpec, Entity, GrowthStage, LabPlant } from "@symbios/contracts";
 import { Box3, Group, type Material, Matrix4, Mesh, type Object3D, type PointLight, type Raycaster, Vector3 } from "three";
 import type { PoseInterpolator } from "../stream/interpolation.ts";
 import type { WorldStore } from "../stream/world-store.ts";
@@ -40,6 +40,7 @@ interface Visual {
   occlusion?: { line?: FollowSightline; revision: number; matrix: Matrix4; blocksCanopy: boolean; blocksCottage: boolean };
   lights: { light: PointLight; base: number }[];
   placementWarned: boolean;
+  plantParts?: { node: Object3D; roll: number; height: number }[];
   /** Held item slug and its visual, parented to the right paw. */
   held: { slug: string; obj: Object3D | undefined } | undefined;
 }
@@ -67,6 +68,7 @@ export class EntityRegistry {
   /** The verified block world's queries, for cosmetic foot placement; set by the scene. */
   ground: Ground | undefined;
   volume: BlockVolumeSpec;
+  readonly #conditions = new Map<string, number>();
   #cutaway = false;
   shadowRevision = 0;
   readonly #localTarget = new Vector3();
@@ -86,8 +88,27 @@ export class EntityRegistry {
     return this.#visuals.get(id)?.root;
   }
 
-  pick(ray: Raycaster): string | undefined {
+  setPlantConditions(plants: readonly LabPlant[]): void {
+    this.#conditions.clear();
+    for (const p of plants) this.#conditions.set(p.entityId, p.conditionPermille);
+    for (const v of this.#visuals.values()) this.#posePlant(v);
+  }
+
+  #posePlant(v: Visual): void {
+    if (!v.plantParts) return;
+    const stress = 1 - (this.#conditions.get(v.id) ?? 1000) / 1000;
+    for (const { node, roll, height } of v.plantParts) {
+      const lean = roll + stress * 1.15;
+      if (node.rotation.z === lean) continue;
+      node.rotation.z = lean;
+      node.scale.y = height * (1 - stress * 0.43);
+      this.shadowRevision++;
+    }
+  }
+
+  pick(ray: Raycaster, maxDistance = Infinity): string | undefined {
     for (const hit of ray.intersectObject(this.group, true)) {
+      if (hit.distance > maxDistance) break;
       const id = visibleEntityId(hit.object);
       if (id !== undefined) return id;
     }
@@ -178,11 +199,11 @@ export class EntityRegistry {
     const v: Visual = { id: e.id, assetId: e.assetId, root, model: undefined, creature: undefined, variantKey: "", variants: [], cutaways: [], cutawayMeshes: [], lights: [], placementWarned: false, held: undefined };
     this.#visuals.set(e.id, v);
     this.group.add(root);
-    void this.#lib.get(e.assetId).then((t) => this.#attach(v, t));
+    void this.#lib.get(e.assetId).then((t) => this.#attach(v, t, e.kind === "flora"));
     return v;
   }
 
-  #attach(v: Visual, t: AssetTemplate): void {
+  #attach(v: Visual, t: AssetTemplate, flora: boolean): void {
     if (this.#visuals.get(v.id) !== v) return; // removed meanwhile
     const model = AssetLibrary.instantiate(t);
     v.model = model;
@@ -206,6 +227,11 @@ export class EntityRegistry {
       }
       if (h.light) v.lights.push(addAuthoredLight(o, h.light));
     });
+    if (flora) {
+      const stages = v.variants.filter(part => part.hints.variant?.growthStage).map(part => part.node);
+      v.plantParts = (stages.length ? stages : [model]).map(node => ({ node, roll: node.rotation.z, height: node.scale.y }));
+      this.#posePlant(v);
+    }
     if (v.cutaways.length || v.canopy) {
       v.occlusion = { revision: -1, matrix: new Matrix4(), blocksCanopy: false, blocksCottage: false };
     }

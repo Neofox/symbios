@@ -1,5 +1,5 @@
-import type { Entity, Environment, WaterBody, WorldEvent } from "@symbios/contracts";
-import { readings } from "./readings.ts";
+import type { Entity, Environment, LabExperiment, LabFrame, WaterBody, WorldEvent } from "@symbios/contracts";
+import { fieldReadings, readings } from "./readings.ts";
 import type { ConnectionInfo } from "../stream/driver.ts";
 import type { MetricsSnapshot } from "../render/metrics.ts";
 
@@ -56,6 +56,30 @@ const CSS = `
   .hud:not(.expanded) .weather{gap:2px 14px;margin-top:5px;padding-top:5px}
   .hud:not(.expanded) .weather-head{margin-top:4px}
 }
+.hud.lab .tl{width:230px;padding:12px 15px;background:#fbf6e9f5;border:1px solid #bba98a;box-shadow:0 2px 12px #201c1830;color:#342d22}
+.hud.lab .tl::before,.hud.lab .tl::after{display:none}
+.hud.lab .tl h1{font:600 18px/1.3 Georgia,serif;letter-spacing:0;text-transform:capitalize;font-variant:normal}
+.hud.lab .tl .row,.hud.lab dl{font:12px/1.35 system-ui,sans-serif}
+.hud.lab .site{margin:12px 0 3px;font-weight:bold;font-size:15px;text-transform:capitalize}
+.hud.lab .bed{color:#615a4e;font:12px/1.5 ui-monospace,monospace}
+.hud.lab dl{display:grid;grid-template-columns:auto 1fr;column-gap:6px;row-gap:3px;margin:7px 0 2px}
+.hud.lab dt{color:#635b50}.hud.lab dd{margin:0;text-align:right;font-variant-numeric:tabular-nums;font-weight:550}
+.hud.lab .plant{border-top:1px solid #cdbfa6;margin-top:9px;padding-top:7px}
+.hud.lab .plant strong{font:600 13px/1.25 system-ui,sans-serif}.hud.lab .plant .cond{float:right;color:#386341}
+.hud.lab .hint{color:#615a4e;font:11px/1.4 system-ui,sans-serif;margin-top:8px}
+.hud.lab .bl{background:#fbf6e9f5;border:1px solid #bba98a;box-shadow:0 2px 12px #201c1830}
+.hud.lab .bl::before,.hud.lab .bl::after{display:none}
+.hud.lab input{width:80px;border:1px solid #897c65;border-radius:4px;padding:4px;font:12px system-ui,sans-serif}
+.hud.lab form{display:inline-flex;gap:4px}
+@media(max-width:640px){
+ .hud.lab .tl{width:calc(100% - 48px);max-height:28vh;top:8px;left:8px;padding:8px 14px}
+ .hud.lab .tl h1{font-size:15px;margin-bottom:3px}
+ .hud.lab .tl .site{display:inline-block;margin:4px 8px 1px 0;font-size:13px}
+ .hud.lab .bed{display:inline}
+ .hud.lab dl{grid-template-columns:auto 1fr auto 1fr;font-size:10px;column-gap:5px;row-gap:1px}
+ .hud.lab .plant{margin-top:4px;padding-top:3px}
+ .hud.lab .bl{left:8px;bottom:8px;gap:4px;padding:6px}
+}
 @media(pointer:coarse){.hud select,.hud button{min-height:36px}}
 @media(max-height:520px){.hud .tl{max-height:calc(100% - 120px)}.hud .br{display:none}}
 `;
@@ -83,12 +107,12 @@ export class Hud {
   readonly #selected: HTMLDivElement;
   readonly #buttons: { el: HTMLButtonElement; active?: () => boolean }[] = [];
 
-  constructor(parent: HTMLElement) {
+  constructor(parent: HTMLElement, lab = false) {
     const style = document.createElement("style");
     style.textContent = CSS;
     document.head.append(style);
     this.root = document.createElement("div");
-    this.root.className = "hud";
+    this.root.className = lab ? "hud lab" : "hud";
     this.#status = card("tl");
     this.#creature = document.createElement("div");
     this.#metrics = card("br");
@@ -157,6 +181,9 @@ export class Hud {
     selected: Entity | undefined;
     streamName: string;
     labState: "running" | "paused" | "stopped" | undefined;
+    experiment?: LabExperiment;
+    sample?: LabFrame;
+    plantLabel?(id: string): string | undefined;
     calendar: string | undefined;
     environment: Environment | undefined;
     water: readonly WaterBody[] | undefined;
@@ -167,10 +194,24 @@ export class Hud {
     const clock = `${String(hh).padStart(2, "0")}:${String(mm).padStart(2, "0")}`;
     const badge = info.phase === "live" ? args.labState ?? (args.streamName === "live" ? "live" : "replay") : info.phase;
     const color = badge === "paused" ? "#956020" : badge === "stopped" ? "#943523" : PHASE_COLOR[info.phase];
-    const head = `<h1><span>${args.labState ? "World Lab" : "Genesis Island"} · ${clock}</span><span class="badge" style="background:${color}">${badge}</span></h1>
+    let head = `<h1><span>${args.labState ? "World Lab" : "Genesis Island"} · ${clock}</span><span class="badge" style="background:${color}">${badge}</span></h1>
 <div class="row"><span>${esc(args.calendar ?? args.streamName)}</span><span>Tick ${args.tick.toLocaleString("en-US")}</span></div>`;
     let body = "";
-    if (c) {
+    if (args.experiment) {
+      const { caseId, arm } = args.experiment;
+      head = `<h1><span>${esc(caseId.replaceAll("_", " "))}</span><span class="badge" style="background:${color}">${badge}</span></h1>
+<div class="row"><span>${arm === "single" ? "World Lab" : esc(arm)}</span><span>Tick ${args.tick.toLocaleString("en-US")}</span></div>`;
+      if (args.sample) {
+        const r = fieldReadings(args.sample);
+        body = `<div class="site">${esc(r.material ?? r.status ?? "")}${r.region ? " · " + esc(r.region) : ""}</div>
+<div class="bed">Block ${esc(r.location)}</div>${fieldList(r.fields)}`;
+        for (const p of r.plants) {
+          body += `<div class="plant"><strong title="${esc(p.id)}">${esc(args.plantLabel?.(p.id) ?? p.id)}<span class="cond">${esc(p.condition)} condition</span></strong>
+${fieldList([["Condition limit", p.limit], ["Water uptake", p.water], ["Nutrient uptake", p.nutrients]])}</div>`;
+        }
+        body += '<div class="hint">Select ground or a plant to inspect its bed.</div>';
+      } else body = '<div class="hint">Waiting for matching field readings.</div>';
+    } else if (c) {
       const a = c.activity;
       const label = c.creature?.asleep ? "sleeping" : a ? `${a.kind.replace("_", " ")} · ${a.phase}` : "idle";
       body += `<div class="act">${esc(c.label ?? "the creature")} — ${label}</div>`;
@@ -183,8 +224,8 @@ export class Hud {
       }
       body += `<div class="row animation"><span>animation</span><span>${args.clip ?? "–"}</span></div>`;
     }
-    const r = readings(args.environment, args.water);
-    if (r.region) {
+    const r = args.experiment ? undefined : readings(args.environment, args.water);
+    if (r?.region) {
       const field = (label: string, value?: string, style = "") => value === undefined ? "" :
         `<div class="${style}"><span>${label}</span><b>${esc(value)}</b></div>`;
       body += `<div class="weather-head"><span>${esc(r.region)}</span><span>${esc(r.condition ?? "")}</span></div>
@@ -192,7 +233,7 @@ export class Hud {
 <div class="weather">${field("Pond", r.pond, "water")}${field("Lake", r.lake, "water")}${field("Breach pool", r.breach, "water")}</div>`;
     }
     const ev = args.events.filter(({ payload }) => payload.type !== "blocks_changed" || payload.cause !== "flow").slice(-2).reverse();
-    if (ev.length) body += `<div class="ev">${ev.map((e) => `<div>#${e.seq} ${esc(describe(e))}</div>`).join("")}</div>`;
+    if (!args.experiment && ev.length) body += `<div class="ev">${ev.map((e) => `<div>#${e.seq} ${esc(describe(e))}</div>`).join("")}</div>`;
     if (args.warnings.length) body += `<div class="ev warn">${args.warnings.slice(-2).map((w) => `<div title="${esc(w)}">${esc(w)}</div>`).join("")}</div>`;
     this.#status.innerHTML = head;
     this.#creature.innerHTML = body;
@@ -216,6 +257,11 @@ ${m.width}×${m.height}${m.heapMB !== undefined ? ` · heap ${m.heapMB.toFixed(0
       this.#selected.innerHTML = parts.join("");
     } else this.#selected.style.display = "none";
   }
+}
+
+function fieldList(rows: [string, string][]): string {
+  if (!rows.length) return "";
+  return "<dl>" + rows.map(([k,v]) => `<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join("") + "</dl>";
 }
 
 function card(pos: string): HTMLDivElement {

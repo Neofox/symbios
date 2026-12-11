@@ -42,10 +42,14 @@ export class AssetLibrary {
     this.base = base.endsWith("/") ? base : `${base}/`;
   }
 
-  async loadManifest(): Promise<AssetManifest> {
-    const res = await fetch(`${this.base}manifest.json`);
-    if (!res.ok) throw new Error(`asset manifest: HTTP ${res.status}`);
-    this.manifest = parse("AssetManifest", await res.json());
+  async loadManifest(supplied?: AssetManifest): Promise<AssetManifest> {
+    if (supplied) {
+      this.manifest = supplied;
+    } else {
+      const res = await fetch(`${this.base}manifest.json`);
+      if (!res.ok) throw new Error(`asset manifest: HTTP ${res.status}`);
+      this.manifest = parse("AssetManifest", await res.json());
+    }
     for (const a of this.manifest.assets) this.#defs.set(a.assetId, a);
     return this.manifest;
   }

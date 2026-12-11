@@ -117,6 +117,14 @@ describe("two walkable levels in one column, and a thin deck over a lower bank",
     expect(g.supportBelow(cx(8), topOf(14) + 0.01, cx(8))?.block.y).toBe(14);
     expect(g.exterior(cx(8), cx(8))?.block.y).toBe(14); // a column maximum is the deck
   });
+  it("picks the supporting face of the bank and deck and cycles the layers in that column", () => {
+    const normal = { x: 0, y: 1, z: 0 };
+    const bank = { x: 8, y: 3, z: 8 }, deck = { ...bank, y: 14 };
+    expect(g.supportAtFace({ x: cx(8), y: topOf(3), z: cx(8) }, normal)).toEqual(bank);
+    expect(g.supportAtFace({ x: cx(8), y: topOf(14), z: cx(8) }, normal)).toEqual(deck);
+    expect(g.nextLayer(deck)).toEqual(bank);
+    expect(g.nextLayer(bank)).toEqual(deck);
+  });
   it("includes a top exactly at the probe and excludes one a hair above it", () => {
     expect(g.supportBelow(cx(8), topOf(14), cx(8))?.block.y).toBe(14);
     expect(g.supportBelow(cx(8), topOf(14) - 0.0001, cx(8))?.block.y).toBe(3);

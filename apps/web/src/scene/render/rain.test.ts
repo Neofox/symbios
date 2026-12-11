@@ -26,6 +26,15 @@ describe("regional rain", () => {
     expect(points()).not.toEqual(wet);
     rain.update(1, BOOKMARKS.lake!, env, ground);
     expect(points()).toHaveLength(0);
+    const nw = { ...env, region: "northwest" as const };
+    const west = { ...pond, target: [-8, 1, -8] as [number, number, number] };
+    rain.update(1, west, nw, ground);
+    const northwest = points();
+    expect(northwest.length).toBeGreaterThan(0);
+    for (let i = 0; i < northwest.length; i += 6) {
+      expect(northwest[i]).toBeLessThan(0);
+      expect(northwest[i + 2]).toBeLessThan(0);
+    }
     rain.update(2, pond, { ...env, variables: [] }, ground);
     expect(points()).toHaveLength(0);
     rain.update(3, pond, { ...env, variables: env.variables.map((v) => ({ ...v, value: 0 })) }, ground);

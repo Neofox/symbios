@@ -1,4 +1,4 @@
-import { parse } from "@symbios/contracts";
+import { parse, validate, type LabFrame, type LabStart } from "@symbios/contracts";
 import islandManifest from "../../../../../worlds/island/manifest.json" with { type: "json" };
 import { ObserverClient } from "../../observer.ts";
 import type { BlockSync } from "../blocks/sync.ts";
@@ -10,6 +10,8 @@ import type { StreamDriver } from "../stream/driver.ts";
 import type { ReplayTransport } from "../stream/replay.ts";
 import { liveSession, WsTransport } from "../stream/ws.ts";
 import { labSession, LabTransport } from "../stream/lab.ts";
+import { loadLabStart, resumeLab } from "../stream/field-session.ts";
+import { sampleView } from "../render/field-overlay.ts";
 import { Hud } from "./hud.ts";
 import { calendarLabel } from "./readings.ts";
 import { bindCameraInput } from "./input.ts";
@@ -28,10 +30,11 @@ import { bindCameraInput } from "./input.ts";
 
 const params = new URLSearchParams(location.search);
 const replayName = params.get("stream");
-const live = replayName === null;
+
 declare const __LAB_VIEWER__: boolean;
 const labEnabled = typeof __LAB_VIEWER__ !== "undefined" && __LAB_VIEWER__;
-const experiment = replayName === "lab";
+const experiment = labEnabled && replayName === "lab";
+const live = replayName === null || (replayName === "lab" && !labEnabled);
 const streamName = live ? "live" : replayName;
 /** The live observer's world: explicit, never guessed. */
 const LIVE_WORLD = "wld_island";
@@ -75,16 +78,30 @@ async function main(): Promise<void> {
   const canvas = document.querySelector<HTMLCanvasElement>("#scene")!;
   const banner = statusBanner();
   banner(experiment ? "Starting World Lab…" : live ? `live ${LIVE_WORLD}: connecting to the runtime` : `replay ${replayName}: loading`, "info");
-  const world = parse("WorldManifest", islandManifest);
+  let start: LabStart | undefined;
+  if (experiment) {
+    try {
+      start = await loadLabStart();
+    } catch (error) {
+      banner(`World Lab: ${(error as Error).message}`, "error");
+      const retry = document.createElement("button");
+      retry.textContent = "Reconnect";
+      retry.style.cssText = "position:fixed;left:12px;top:12px;padding:7px 12px";
+      retry.onclick = () => location.reload();
+      document.body.append(retry);
+      return;
+    }
+  }
+  const world = start?.manifest ?? parse("WorldManifest", islandManifest);
   await nextTask();
   const dpr = params.get("dpr");
   const scene = new IslandScene({
-    canvas,
+    canvas, manifest: world,
     assetBase: base,
     quality: (params.get("quality") as Quality | null) ?? "high",
     ...(dpr ? { pixelRatio: Number(dpr) } : {}),
   });
-  await scene.init(world);
+  await scene.init(world, start?.assetManifest);
 
   // ---- stream and block source
   let driver: StreamDriver;
@@ -101,11 +118,18 @@ async function main(): Promise<void> {
       origin: location.origin,
     });
     ({ driver, sync, transport } = session);
-  } else if (experiment) {
-    const initial = await fetchRecordedWorld(`${base}${RECORDED_WORLD_PATH}`);
-    const session = labSession(initial, world.blocks);
+  } else if (start) {
+    const session = labSession(start);
     ({ driver, sync, transport } = session);
     lab = session.transport;
+    const saved = resumeLab(start, history.state?.lab);
+    if (saved) {
+      lab.speed = saved.speed;
+      lab.seek(saved.tick);
+      lab.probe(saved.support);
+      lab.playing = saved.playing;
+    }
+    history.replaceState(null, "");
   } else {
     const recorded = await fetchRecordedWorld(`${base}${RECORDED_WORLD_PATH}`);
     const session = replaySession({
@@ -123,8 +147,8 @@ async function main(): Promise<void> {
 
   // ---- camera
   const requested = params.get("view");
-  const initialView = lab && (!requested || requested === "creature") ? "pond" : requested ?? "island";
-  const view = Object.hasOwn(BOOKMARKS, initialView) ? BOOKMARKS[initialView]! : BOOKMARKS.island!;
+  const initialView = requested ?? "island";
+  const view = start ? sampleView(start) : Object.hasOwn(BOOKMARKS, initialView) ? BOOKMARKS[initialView]! : BOOKMARKS.island!;
   scene.rig.go(view, true);
   const followCreature = () => {
     scene.rig.follow = {
@@ -142,7 +166,7 @@ async function main(): Promise<void> {
   }
 
   // ---- HUD and controls
-  const hud = new Hud(document.body);
+  const hud = new Hud(document.body, !!lab);
   hud.visible = params.get("hud") !== "0" && params.get("cinematic") !== "1";
   const select = document.createElement("select");
   select.setAttribute("aria-label", "Data source");
@@ -158,7 +182,7 @@ async function main(): Promise<void> {
     else params.set("stream", source);
     params.delete("seek");
     if (source === "lab") {
-      params.set("view", "pond");
+      params.delete("view");
       params.delete("follow");
     }
     location.search = params.toString();
@@ -179,18 +203,61 @@ async function main(): Promise<void> {
       speed.add(new Option(`${rate}×`, String(rate), false, rate === run.speed));
     }
     speed.onchange = () => { run.speed = Number(speed.value); };
+    const seekForm = document.createElement("form");
+    const target = document.createElement("input");
+    target.type = "number";
+    target.min = "0";
+    target.max = String(Math.floor(Number.MAX_SAFE_INTEGER / world.clock.stepMillis));
+    target.step = "1";
+    target.required = true;
+    target.placeholder = "Go to tick";
+    target.setAttribute("aria-label", "Target tick");
+    const seek = document.createElement("button");
+    seek.type = "submit"; seek.textContent = "Go";
+    seekForm.append(target, seek);
+    const reconnect = (tick?: number) => {
+      history.replaceState({ lab: run.resumeState(tick) }, "");
+      location.reload();
+    };
+    seekForm.onsubmit = event => {
+      event.preventDefault();
+      const tick = target.valueAsNumber;
+      if (!validate("Tick", tick).ok) return;
+      run.pause();
+      // A rewind requires a fresh Go state, including when an advance is already in flight.
+      if (tick < run.requestedTick) reconnect(tick);
+      else run.seek(tick);
+      target.blur();
+      refresh();
+    };
+    const layer = document.createElement("button");
+    layer.textContent = "Other layer";
+    layer.title = "Inspect the next supporting surface in this column";
+    const nextLayer = () => {
+      const p = scene.fieldFrame?.probe;
+      return p?.status === "ok" ? scene.ground?.nextLayer(p.sample.support) : undefined;
+    };
+    layer.onclick = () => { const other = nextLayer(); if (other) run.probe(other); };
+    const reconnectButton = document.createElement("button");
+    reconnectButton.textContent = "Reconnect";
+    reconnectButton.onclick = () => reconnect();
     const refresh = () => {
-      toggle.textContent = run.playing ? "Pause" : "Play";
+      toggle.textContent = run.playing || run.destination !== undefined ? "Pause" : "Play";
       toggle.disabled = !scene.ready || !!run.error;
-      step.disabled = toggle.disabled || run.playing || run.busy;
+      step.disabled = toggle.disabled || run.playing || run.destination !== undefined || run.busy;
+      target.disabled = seek.disabled = toggle.disabled;
+      layer.hidden = !nextLayer();
       speed.disabled = !!run.error;
     };
-    toggle.onclick = () => { run.playing = !run.playing; refresh(); };
+    toggle.onclick = () => {
+      if (run.playing || run.destination !== undefined) run.pause(); else run.playing = true;
+      refresh();
+    };
     step.onclick = () => { run.step(); refresh(); };
     updateLabControls = refresh;
     refresh();
-    for (const el of [toggle, step, speed]) hud.addControl(el);
-    hud.addButtons({ Restart: { onClick: () => location.reload() } });
+    for (const el of [toggle, step, speed, seekForm, layer]) hud.addControl(el);
+    hud.addControl(reconnectButton, true);
   }
   let dropped = false;
   // A simulated drop is a replay control; the live page has no socket to drop.
@@ -210,11 +277,11 @@ async function main(): Promise<void> {
       },
     }, true);
   }
-  hud.addButtons({
-    ...(!lab ? { follow: {
+  if (!lab) hud.addButtons({
+    follow: {
       onClick: () => (scene.rig.follow ? (scene.rig.follow = undefined) : followCreature()),
       active: () => !!scene.rig.follow,
-    } } : {}),
+    },
     perspective: { onClick: () => scene.rig.togglePerspective(), active: () => scene.rig.goal.perspective },
     cutaway: {
       onClick: () => {
@@ -234,26 +301,28 @@ async function main(): Promise<void> {
   }, true);
   const views = document.createElement("select");
   views.setAttribute("aria-label", "Camera position");
-  for (const name of Object.keys(BOOKMARKS)) {
-    if (lab && name === "creature") continue;
+  if (!lab) for (const name of Object.keys(BOOKMARKS)) {
     views.add(new Option(`View · ${name}`, name, false, BOOKMARKS[name] === view));
   }
   const go = (name: string) => {
-    if (lab && name === "creature") return;
+    if (lab || !Object.hasOwn(BOOKMARKS, name)) return;
     scene.rig.follow = undefined;
     scene.rig.go(BOOKMARKS[name]!);
     if (name === "creature") followCreature();
     views.value = name;
   };
   views.onchange = () => go(views.value);
-  hud.addControl(views);
+  if (!lab) hud.addControl(views);
   hud.addButtons({ Tools: { onClick: () => hud.toggleTools(), active: () => hud.toolsOpen } });
 
   bindCameraInput(canvas, scene.rig, (x, y) => {
-    scene.selected = scene.pick(x, y);
+    if (lab) {
+      const bed = scene.pickSupport(x, y);
+      if (bed) lab.probe(bed);
+    } else scene.selected = scene.pick(x, y);
   });
   addEventListener("keydown", (e) => {
-    if (e.target instanceof HTMLSelectElement || e.metaKey || e.ctrlKey || e.altKey) return;
+    if (e.target instanceof HTMLInputElement || e.target instanceof HTMLSelectElement || e.metaKey || e.ctrlKey || e.altKey) return;
     if (e.key === "Tab" && (e.target instanceof HTMLButtonElement || e.shiftKey)) return;
     const k = e.key.toLowerCase();
     if (k === "q") scene.rig.rotate(Math.PI / 4);
@@ -300,6 +369,8 @@ async function main(): Promise<void> {
   };
 
   // ---- loop
+  let framedSample = false;
+  let hudFrame: LabFrame | undefined;
   let hudTimer = 0;
   let statusTimer = 0;
   const loop = (now: number) => {
@@ -309,14 +380,21 @@ async function main(): Promise<void> {
       if (driver.info.phase === "fatal" || state === "fatal" || state === "stale" || state === "resyncing" || scene.error) {
         lab.stop(scene.error ?? (driver.info.phase === "fatal" ? driver.info.detail : sync.status.detail));
       }
-      lab.advance(now, scene.ready && state === "live" && !document.hidden);
+      scene.showFields(lab.frame);
+      if (!framedSample && start && scene.fieldFrame) {
+        const { probe, tiles } = scene.fieldFrame;
+        scene.rig.go(sampleView(start, tiles, probe.status === "ok" ? probe.sample.support : probe.support), true);
+        framedSample = true;
+      }
+      lab.advance(now, scene.ready && state === "live" && !document.hidden && scene.fieldFrame === lab.frame);
     }
-    scene.frame(now, lab ? (lab.playing ? "playing" : "paused") : undefined);
+    scene.frame(now, lab ? (!lab.error && (lab.playing || !!lab.destination) ? "playing" : "paused") : undefined);
     if (now - statusTimer > 250) {
       statusTimer = now;
       banner(...describe());
     }
-    if (now - hudTimer > 250 && hud.visible) {
+    if (hud.visible && (now - hudTimer > 250 || scene.fieldFrame !== hudFrame)) {
+      hudFrame = scene.fieldFrame;
       hudTimer = now;
       const store = driver.store;
       updateLabControls?.();
@@ -324,7 +402,15 @@ async function main(): Promise<void> {
         info: driver.info,
         tick: store.tick,
         timeOfDay: store.environment?.timeOfDay ?? scene.timeOfDay,
-        labState: lab ? (lab.error ? "stopped" : lab.playing ? "running" : "paused") : undefined,
+        labState: lab ? (lab.error ? "stopped" : lab.playing || !!lab.destination ? "running" : "paused") : undefined,
+        ...(start ? {
+          experiment: start.experiment,
+          ...(scene.fieldFrame ? { sample: scene.fieldFrame } : {}),
+          plantLabel: (id: string) => {
+            const plant = store.entities.get(id);
+            return plant?.label ?? plant?.assetId.split(".").at(-1)?.replaceAll("_", " ");
+          },
+        } : {}),
         calendar: store.environment?.region && world.climate ? calendarLabel(store.simMillis, world.clock, world.climate.yearLengthDays) : undefined,
         environment: store.environment,
         water: sync.store?.water,
@@ -350,10 +436,22 @@ async function main(): Promise<void> {
       return scene.ready;
     },
   };
+  if (lab) {
+    addEventListener("pagehide", event => {
+      if (event.persisted) history.replaceState({ lab: lab.resumeState() }, "");
+      lab.stop("Page closed");
+      scene.showFields(undefined);
+      scene.dispose();
+    }, { once: true });
+    addEventListener("pageshow", event => { if (event.persisted) location.reload(); });
+  }
   requestAnimationFrame(loop);
 }
 
 main().catch((e: unknown) => {
-  document.body.insertAdjacentHTML("beforeend", `<pre style="position:fixed;top:8px;left:8px;color:#a00;background:#fff8;padding:8px">${String((e as Error).stack ?? e)}</pre>`);
+  const detail = document.createElement("pre");
+  detail.style.cssText = "position:fixed;top:8px;left:8px;color:#a00;background:#fff8;padding:8px";
+  detail.textContent = String((e as Error).stack ?? e);
+  document.body.append(detail);
   throw e;
 });

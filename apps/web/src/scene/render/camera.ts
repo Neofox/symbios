@@ -60,6 +60,8 @@ export class CameraRig {
   readonly cur: CameraView;
   follow: { id: string; get(): [number, number, number] | undefined } | undefined;
   cinematic = false;
+  maxPitch = 1.35;
+  panBounds = { minX: -PAN_LIMIT, maxX: PAN_LIMIT, minZ: -PAN_LIMIT, maxZ: PAN_LIMIT };
   #aspect = 16 / 9;
   #blend = 0; // 0 ortho → 1 perspective
   #t = 0;
@@ -96,7 +98,7 @@ export class CameraRig {
 
   orbit(dYaw: number, dPitch: number): void {
     this.goal.yaw += dYaw;
-    this.goal.pitch = MathUtils.clamp(this.goal.pitch + dPitch, 0.18, 1.35);
+    this.goal.pitch = MathUtils.clamp(this.goal.pitch + dPitch, 0.18, this.maxPitch);
   }
 
   zoom(factor: number): void {
@@ -113,8 +115,8 @@ export class CameraRig {
     const up = h / Math.max(0.35, Math.sin(this.goal.pitch));
     this.goal.target[0] += (c * dx * h * this.#aspect - s * dy * up) * 1;
     this.goal.target[2] += (-s * dx * h * this.#aspect - c * dy * up) * 1;
-    this.goal.target[0] = MathUtils.clamp(this.goal.target[0], -PAN_LIMIT, PAN_LIMIT);
-    this.goal.target[2] = MathUtils.clamp(this.goal.target[2], -PAN_LIMIT, PAN_LIMIT);
+    this.goal.target[0] = MathUtils.clamp(this.goal.target[0], this.panBounds.minX, this.panBounds.maxX);
+    this.goal.target[2] = MathUtils.clamp(this.goal.target[2], this.panBounds.minZ, this.panBounds.maxZ);
   }
 
   togglePerspective(): void {

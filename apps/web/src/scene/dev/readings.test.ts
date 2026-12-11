@@ -1,6 +1,19 @@
 import { describe, expect, it } from "vitest";
-import { EnvironmentFixtures } from "@symbios/contracts/fixtures";
-import { calendarLabel, readings } from "./readings.ts";
+import { EnvironmentFixtures, LabFrameFixtures } from "@symbios/contracts/fixtures";
+import { calendarLabel, fieldReadings, readings } from "./readings.ts";
+
+describe("private readings", () => {
+  it("describes the selected local region, soil reserves and plant without landmark assumptions", () => {
+    const r = fieldReadings(LabFrameFixtures["dry-bank"]!);
+    expect(r.location).toBe("5, 1, 7");
+    expect(r.region).toBe("northwest");
+    expect(Object.fromEntries(r.fields)).toMatchObject({ Moisture: "50%", "Soil heat": "−0.9 °C",
+      Light: "40%", Nutrients: "1,600", Depth: "0 mm", "Zone water": "200,000 / 400,000 mL", Groundwater: "150,000 mL" });
+    expect(r.plants[0]?.condition).toBe("45%");
+    expect(fieldReadings(LabFrameFixtures.unknown!).fields).toEqual([]);
+    expect(fieldReadings(LabFrameFixtures.outside!).status).toBe("Outside map");
+  });
+});
 
 describe("observer readings", () => {
   it("rolls day and year at local midnight, including the dawn offset", () => {

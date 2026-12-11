@@ -8,8 +8,7 @@ const WIDTH = 26;
 const HEIGHT = 10;
 const wrap = (x: number, span: number) => x - Math.floor(x / span) * span;
 
-/** World-space streaks around the observer. The W2 world projection only
- * measures the southeast quadrant (ADR 0013). Never extrapolate to the lake.
+/** World-space streaks around the observer. Draw only inside the sampled Go weather region (ADR 0013).
  * Density follows measured rainfall. Motion uses visual seconds like falls. */
 export function createRain() {
   const geometry = new BufferGeometry();
@@ -23,13 +22,15 @@ export function createRain() {
   lines.name = "regional rain";
 
   function update(seconds: number, view: CameraView, env: Environment | undefined, ground: Ground | undefined): void {
-    const rate = env?.region === "southeast" && env.variables.find((v) => v.variable === "precipitation_rate")?.value;
+    const rate = env?.region && env.variables.find((v) => v.variable === "precipitation_rate")?.value;
     geometry.setDrawRange(0, 0);
     lines.visible = false;
     if (!ground || !rate || rate <= 0 || view.height >= 45) return;
     const { origin, size, blockMeters: bm } = ground.store.volume;
     const east = origin.x + Math.floor(size.x / 2) * bm;
     const south = origin.z + Math.floor(size.z / 2) * bm;
+    const isEast = env.region!.endsWith("east");
+    const isSouth = env.region!.startsWith("south");
     const left = view.target[0] - WIDTH / 2;
     const back = view.target[2] - WIDTH / 2;
     // Wrap a fixed pattern around the focus, keeping drops stationary in x/z when panning.
@@ -38,7 +39,7 @@ export function createRain() {
     for (let i = 1; i <= count; i++) {
       const x = left + wrap(i * 17.1323 - left, WIDTH);
       const z = back + wrap(i * 9.3137 - back, WIDTH);
-      if (x < east || z < south || x >= origin.x + size.x * bm || z >= origin.z + size.z * bm) continue;
+      if ((x >= east) !== isEast || (z >= south) !== isSouth) continue;
       const surface = ground.exterior(x, z)?.topY;
       if (surface === undefined) continue;
       const y = surface + wrap(i * 3.8417 - seconds * 8, HEIGHT);

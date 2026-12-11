@@ -1,4 +1,4 @@
-import { parse, type AssetManifest, type WorldManifest } from "@symbios/contracts";
+import { parse, type AssetManifest, type BlockPos, type LabFrame, type WorldManifest } from "@symbios/contracts";
 import islandManifest from "../../../../../worlds/island/manifest.json" with { type: "json" };
 import {
   AmbientLight,
@@ -18,6 +18,7 @@ import {
   Vector3,
   WebGLRenderer,
 } from "three";
+import { FieldOverlay } from "./field-overlay.ts";
 import { Ground } from "../blocks/ground.ts";
 import { compileLooks } from "../blocks/mesher.ts";
 import type { BlockPublication, BlockSync } from "../blocks/sync.ts";
@@ -50,6 +51,7 @@ export type Quality = "high" | "balanced" | "low";
 
 export interface IslandSceneOptions {
   canvas: HTMLCanvasElement;
+  manifest?: WorldManifest;
   /** URL prefix where assets/runtime is served (manifest.json, *.glb). */
   assetBase: string;
   quality?: Quality;
@@ -117,7 +119,9 @@ export class IslandScene {
   /** Why the scene cannot draw the verified world (an invalid publication, a failed build). */
   error: string | undefined;
   /** The world manifest `init` checked the catalog and every store against. */
-  world: WorldManifest = parse("WorldManifest", islandManifest);
+  world: WorldManifest;
+  #fields: FieldOverlay | undefined;
+  #fieldFrame: LabFrame | undefined;
   #catalog: AssetManifest | undefined;
   #detachStream: (() => void) | undefined;
   #detachSync: (() => void) | undefined;
@@ -171,6 +175,7 @@ export class IslandScene {
   #footprintKey = "";
 
   constructor(opts: IslandSceneOptions) {
+    this.world = opts.manifest ?? parse("WorldManifest", islandManifest);
     this.quality = opts.quality ?? "high";
     this.renderer = new WebGLRenderer({ canvas: opts.canvas, antialias: true, powerPreference: "high-performance", stencil: false });
     this.renderer.outputColorSpace = SRGBColorSpace;
@@ -210,7 +215,7 @@ export class IslandScene {
    * Loads the asset catalog and checks it against the world manifest, then sets up the drawing
    * resources that wait for the block world. Call before `attach`.
    */
-  async init(world = this.world): Promise<void> {
+  async init(world = this.world, labCatalog?: AssetManifest): Promise<void> {
     this.world = world;
     this.entities.volume = world.blocks.volume;
     let t0 = performance.now();
@@ -219,7 +224,16 @@ export class IslandScene {
       this.loadTimings[name] = Math.round(now - t0);
       t0 = now;
     };
-    const catalog = await this.lib.loadManifest();
+    const catalog = await this.lib.loadManifest(labCatalog);
+    if (labCatalog) {
+      const v = world.blocks.volume;
+      this.rig.maxPitch = 1.55;
+      this.rig.panBounds = { minX: v.origin.x, maxX: v.origin.x + v.size.x * v.blockMeters,
+        minZ: v.origin.z, maxZ: v.origin.z + v.size.z * v.blockMeters };
+      this.#fields = new FieldOverlay(v);
+      // Neutral inspection fill keeps soil and crop silhouettes readable at dusk.
+      this.scene.add(this.#fields.group, new AmbientLight(0xfff0d4, 1.1));
+    }
     // Catalog version, voxel size and stations now; each store's volume, materials and props on publication.
     validateBlockAssets({ worldId: world.worldId, volume: world.blocks.volume, materials: world.blocks.materials.map((m) => m.slug), props: [] }, world, catalog);
     this.#catalog = catalog;
@@ -250,6 +264,21 @@ export class IslandScene {
       this.ground.store.epoch === epoch &&
       this.#readiness.drawn
     );
+  }
+
+  /** Private samples may be drawn only against the accepted snapshot and its drawn block edits. */
+  get fieldFrame(): LabFrame | undefined { return this.#fieldFrame; }
+
+  showFields(frame: LabFrame | undefined): void {
+    if (!this.#fields) return;
+    const sync = this.sync?.status, d = this.driver;
+    if (!this.ready || this.#terrain?.busy || sync?.state !== "live" || d?.info.phase !== "live" ||
+      sync.eventCursor !== frame?.eventCursor || d.store.tick !== frame?.tick || d.store.epoch !== frame?.epoch) frame = undefined;
+    if (this.#fieldFrame === frame) return;
+    this.#fieldFrame = frame;
+    if (frame) this.#fields.apply(frame);
+    else this.#fields.clear();
+    this.entities.setPlantConditions(frame?.plants ?? []);
   }
 
   /** Per-category visibility counters for the perf report. */
@@ -454,11 +483,11 @@ export class IslandScene {
       // waits at the last requested tick and times out outstanding requests itself.
       if (!lab) d.tick(now);
       this.interp.setFrozen(d.info.phase !== "live");
-      const env = d.store.environment;
-      if (env) {
-        this.timeOfDay = approachCyclic(this.timeOfDay, env.timeOfDay, 2.5, dt);
-        this.daylight += (env.daylight - this.daylight) * (1 - Math.exp(-dt * 2));
-      }
+      const probe = this.#fieldFrame?.probe;
+      const env = lab ? (probe?.status === "ok" ? probe.weather : undefined) : d.store.environment;
+      const clock = d.store.environment;
+      if (clock) this.timeOfDay = approachCyclic(this.timeOfDay, clock.timeOfDay, 2.5, dt);
+      if (env) this.daylight += (env.daylight - this.daylight) * (1 - Math.exp(-dt * 2));
     }
     this.interp.update(now, dtMs);
     const effectsDt = lab === "paused" ? 0 : dt;
@@ -494,7 +523,8 @@ export class IslandScene {
         this.#rain = createRain();
         this.scene.add(this.#rain.lines);
       }
-      this.#rain.update(this.#labTime / 1000, this.rig.cur, d?.store.environment, this.ground);
+      const probe = this.#fieldFrame?.probe;
+      this.#rain.update(this.#labTime / 1000, this.rig.cur, probe?.status === "ok" ? probe.weather : undefined, this.ground);
     }
     this.falls?.update(lab ? this.#labTime : now, l);
     this.#applyLighting(l);
@@ -595,12 +625,26 @@ export class IslandScene {
     else if (m.intervalP95 < 19 && this.#dpr < max) this.setPixelRatio(Math.min(max, this.#dpr + 0.25));
   }
 
-  /** Entity under a canvas-relative pixel, for inspection. */
-  pick(x: number, y: number): string | undefined {
+  #setPickRay(x: number, y: number): void {
     const c = this.renderer.domElement;
     const ndc = new Vector2((x / c.clientWidth) * 2 - 1, -(y / c.clientHeight) * 2 + 1);
     this.#ray.setFromCamera(ndc, this.rig.active);
+  }
+
+  pick(x: number, y: number): string | undefined {
+    this.#setPickRay(x, y);
     return this.entities.pick(this.#ray);
+  }
+
+  /** Pick the drawn block face, or the selected plant's root if its model is in front. */
+  pickSupport(x: number, y: number): BlockPos | undefined {
+    if (!this.#fields || !this.ready || !this.#terrain || this.#terrain.busy) return undefined;
+    this.#setPickRay(x, y);
+    const hit = this.#ray.intersectObjects(this.#terrain.group.children.filter(mesh => mesh.visible), false)[0];
+    const entity = this.entities.pick(this.#ray, hit?.distance);
+    const plant = this.#fieldFrame?.plants.find(p => p.entityId === entity);
+    if (plant) return plant.support;
+    return hit?.face ? this.ground?.supportAtFace(hit.point, hit.face.normal) : undefined;
   }
 
   dispose(): void {
@@ -616,6 +660,7 @@ export class IslandScene {
     this.water?.dispose();
     this.falls?.dispose();
     this.#rain?.dispose();
+    this.#fields?.dispose();
     this.renderer.dispose();
   }
 }

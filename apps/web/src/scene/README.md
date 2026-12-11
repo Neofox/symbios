@@ -22,7 +22,7 @@ Without `stream`, the page observes the live runtime for `wld_island` through it
 
 | URL parameter | Values | Effect |
 | - | - | - |
-| `stream` | `lab` | Isolated Go weather experiment with the lab dev server |
+| `stream` | `lab` | Isolated Go experiment with the lab dev server |
 | `stream` | absent (live), `day`, `island-walk`, `revision-gap`, `epoch-change`, `dig-a-hole`, `build-a-wall`, `breach-the-lake` | Live runtime, synthetic day, or a contract fixture from `@symbios/contracts/fixtures`. `dig-a-hole` and `build-a-wall` replay four recorded block edits near the `home` bookmark. `breach-the-lake` replays plan 5's lake breach from Go: the dig, the new fall and two level drops (watch it at `view=breach`, `rate=10`) |
 | `seek` | seconds | Start the day stream mid-day (server snapshot at that time) |
 | `view` | `island`, `home`, `creature`, `cabin`, `lake`, `spine`, `cove`, `birch`, `map`, `pond`, `bank`, `garden`, `glade`, `stones`, `falls`, `spring`, `quarry`, `tower`, `cave`, `headland`, `wreck`, `breach` | Camera bookmark (keys `1`–`9` are the first nine) |
@@ -44,18 +44,17 @@ Use **View** to jump to a bookmark and **Tools** to change the data source or ca
 Run these commands in separate terminals from the repository root.
 
 ```sh
-mise exec -- go run ./cmd/worldlab view
+mise exec -- go run ./cmd/worldlab view -case irrigation -arm treatment
 mise exec -- pnpm --filter @symbios/web dev --config src/scene/dev/lab.vite.ts --port 5174
 ```
 
-Open [the pond in World Lab](http://127.0.0.1:5174/?stream=lab&view=pond&quality=balanced). Each tab starts a fresh, seeded `worldlab weather` run with no creatures, saved world or mind. Up to four runs can coexist. The browser asks Go for a target tick and displays the intervening events with the matching snapshot. The installed block export supplies tick zero only. A failed validation or disconnect stops the run.
+Each tab opens a fresh Go run at tick zero. The viewer checks the selected experiment's initial block export and asset catalogue, then frames its default sampling site. Up to four sessions can coexist. [Open World Lab](http://127.0.0.1:5174/?stream=lab&quality=balanced).
 
-- **Pause** lets the outstanding request finish. **Step** advances one 100 ms tick. **Play** resumes at the selected speed. The default 1800× targets a 24-second day. Rendering and compute time may limit playback.
-- **Restart** begins again at dawn. Leaving the page discards the experiment. **Tools → Live island** switches to the regular observer if the runtime is running.
-- Weather readings describe the southeast quadrant, even when the camera moves. Watch the pond for rainfall, changing light and rising water. The view draws rain near the ground in this quadrant only.
-- Water levels are elevations in metres. The adjacent numbers are stored litres. In the live breach scenario a split pool at the dig gets a separate row. Its lake link describes connectivity. The stream supplies no per-outlet flow rate. For a refilling pool, particles wait for upstream supply and the estimated spill height at the lowest visible outlet. A recent volume drop also draws a short trail of particles.
-
-The lab uses a loopback WebSocket at `/v1/lab/weather`. For a different port, pair `worldlab view -port <port>` with `SYMBIOS_LAB_URL=http://127.0.0.1:<port>` on the Vite command. The ordinary dev server continues to proxy only to the runtime.
+- Click or tap a block face or plant to inspect its supporting bed. **Other layer** cycles the supports beneath a bridge or roof. The highlighted square marks the probe. The inspector shows regional weather, soil moisture, heat, nutrients, light, committed water depth, surface film, shallow groundwater and any plant rooted there. Zone water and capacity refer to the whole connected soil zone. Uptake shows the amount granted and requested at the last soil step.
+- Moist soil darkens with its measured moisture. Contact follows the block wet bit. Crops lean and straighten with Go's condition. Rain appears only in the sampled weather region. A missing support displays its status and coordinates. The inspector withholds private readings while the scene catches up to a verified batch.
+- **Step** advances one simulation tick. **Play** advances at the selected speed. **Pause** allows the current request to finish. Type an absolute tick and press **Go** for a comparison. Go advances at most 3,000 ticks per request. Going backward starts a fresh replay.
+- To compare irrigation arms, inspect the channel plant at (19, 3, 7) at tick 72,000. Launch the Go command with `-arm control` for the other arm. **Tools → Reconnect** fetches the current start again. The same case, arm and bundle replay to the requested tick and probe in a new epoch. A changed run opens at its own default site and tick zero.
+- The isolated dev server proxies `/v1/lab/start` and the matching `/v1/lab/fields` socket. For alternate ports, pair `worldlab view -port <port>` with `SYMBIOS_LAB_URL=http://127.0.0.1:<port>` on the Vite command. **Tools → Live island** opens the ordinary read-only observer. On the standard dev server or production build, even a lab URL selects that observer.
 
 ## Layout
 
@@ -64,7 +63,9 @@ The lab uses a loopback WebSocket at `/v1/lab/weather`. For a different port, pa
 | `stream/driver.ts` | Wraps `StreamTracker`. Applies actions, requests resync and backfill, tracks connection phase (live, resyncing, stale, disconnected) |
 | `stream/world-store.ts` | Projection of snapshots and deltas (upserts, then poses, then removals), plus a ring of recent events |
 | `stream/interpolation.ts` | Sim-time playback 150 ms behind the newest sample. No extrapolation. Speed-capped catch-up (max(2.2 m/s, 2× server speed), snap beyond 10 m). Holds while frozen |
-| `stream/lab.ts` | Browser pacing, validation and verified block sync for an isolated weather run |
+| `stream/lab.ts` | Browser pacing and verified block sync for a private lab run |
+| `stream/field-session.ts` | Validated lab startup and atomic pairing of the private sample, ordered events and snapshot |
+| `render/field-overlay.ts` | Sample framing, one instanced soil tint and the selected support marker |
 | `stream/replay.ts` | Stand-in for the 1D socket: schedules recorded messages on sim time, answers resync and backfill, simulates drops and reconnects |
 | `fixtures/day-stream.ts` | Synthetic compressed day (600 s) on the shared terrain: sleep, wake, water, gather, eat, drink, inspect, rest, plant, sleep. Every message validates |
 | `voxel/` | Grid DSL, AO greedy mesher, deterministic quantized GLB writer, asset source types |
