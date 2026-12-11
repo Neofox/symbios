@@ -202,9 +202,9 @@ func readBlockExport(path string) ([]byte, error) {
 }
 
 // LoadLabStart projects the untouched initial state, never a live download.
-// The viewer can replace the layout-level defaults with a specific trial
-// and probe before validating and serving its LabStart.
-func LoadLabStart(data WorldData, assets string) (contracts.LabStart, error) {
+// The first preferred site with a field sample becomes the default probe.
+// The viewer supplies the case identity before validating and serving it.
+func LoadLabStart(data WorldData, assets string, preferred ...contracts.BlockPos) (contracts.LabStart, error) {
 	var start contracts.LabStart
 	catalog, raw, err := readContract[contracts.AssetManifest](filepath.Join(assets, "manifest.json"))
 	if err != nil {
@@ -227,18 +227,53 @@ func LoadLabStart(data WorldData, assets string) (contracts.LabStart, error) {
 	if err := blocks.VerifyFingerprints(w); err != nil {
 		return start, err
 	}
-	p := contracts.BlockPos{X: w.Volume.Size.X / 2, Z: w.Volume.Size.Z / 2}
-	for y := w.Volume.Size.Y - 1; y >= 0; y-- {
-		if _, ok := s.FieldAt(world.Cell{X: int(p.X), Y: int(y), Z: int(p.Z)}); ok {
-			p.Y = y
-			break
-		}
-	}
 	start = contracts.LabStart{Type: "lab_start", ProtocolVersion: contracts.CurrentProtocolVersion, BundleID: contracts.LabDigest(data.sourceID),
-		Experiment: contracts.LabExperiment{CaseID: strings.TrimPrefix(string(w.WorldID), "wld_"), Arm: "single"}, DefaultSupport: p,
+		Experiment: contracts.LabExperiment{CaseID: strings.TrimPrefix(string(w.WorldID), "wld_"), Arm: "single"}, DefaultSupport: labDefaultSupport(s, w, data.Manifest.Soil != nil, preferred),
 		Manifest: data.Manifest, AssetManifest: catalog, Blocks: w}
 	if _, err := contracts.Encode(start); err != nil {
 		return contracts.LabStart{}, err
 	}
 	return start, nil
+}
+
+// Prefer a known trial site, then the highest center support. For hollow
+// centers search only exported (nonempty) chunks, in stable export order.
+// An entirely unsampled volume reports unknown at its in-volume center.
+func labDefaultSupport(s *world.State, w contracts.BlockWorld, enabled bool, preferred []contracts.BlockPos) contracts.BlockPos {
+	size := w.Volume.Size
+	center := contracts.BlockPos{X: size.X / 2, Z: size.Z / 2}
+	if !enabled {
+		return center
+	}
+	known := func(p contracts.BlockPos) bool {
+		_, ok := s.FieldAt(world.Cell{X: int(p.X), Y: int(p.Y), Z: int(p.Z)})
+		return ok
+	}
+	for _, p := range preferred {
+		if known(p) {
+			return p
+		}
+	}
+	for y := size.Y - 1; y >= 0; y-- {
+		p := contracts.BlockPos{X: center.X, Y: y, Z: center.Z}
+		if known(p) {
+			return p
+		}
+	}
+	edge := w.Volume.ChunkSize
+	nx, nz := size.X/edge, size.Z/edge
+	for _, chunk := range w.Chunks {
+		x0, y0, z0 := chunk.I%nx*edge, chunk.I/(nx*nz)*edge, chunk.I/nx%nz*edge
+		for z := range edge {
+			for x := range edge {
+				for y := edge - 1; y >= 0; y-- {
+					p := contracts.BlockPos{X: x0 + x, Y: y0 + y, Z: z0 + z}
+					if known(p) {
+						return p
+					}
+				}
+			}
+		}
+	}
+	return center
 }

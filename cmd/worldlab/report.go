@@ -11,7 +11,6 @@ import (
 	"path/filepath"
 	"reflect"
 	goruntime "runtime"
-	"slices"
 	"strings"
 
 	"symbios/generated/go/contracts"
@@ -477,12 +476,7 @@ func wireBudgets(b world.WaterBudget) (contracts.LabWaterBudget, contracts.LabNu
 	return water, nutrients
 }
 func newTrial(d design, arm string, data runtime.WorldData, in runtime.LabInputs, end, period contracts.Tick, dir string) *trial {
-	if d.name == "seams" && arm == "treatment" {
-		d.sites = slices.Clone(d.sites)
-		for i := range d.sites {
-			d.sites[i].at.X += 8
-		}
-	}
+	d.sites = d.sitesForArm(arm)
 	a := &trial{
 		d: d, dir: dir, events: sha256.New(),
 		actions: map[contracts.CommandID]contracts.Tick{}, first: map[string]contracts.Tick{},

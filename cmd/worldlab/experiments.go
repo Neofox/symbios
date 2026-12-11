@@ -29,6 +29,18 @@ type design struct {
 	sites    []probe
 }
 
+// The translated seam layout uses the same landmarks in local coordinates.
+func (d design) sitesForArm(arm string) []probe {
+	if d.name != "seams" || arm != "treatment" {
+		return d.sites
+	}
+	sites := slices.Clone(d.sites)
+	for i := range sites {
+		sites[i].at.X += 8
+	}
+	return sites
+}
+
 func hydrologyCase(name string) (design, error) {
 	d := design{name: name}
 	channel := site("plant", 19, 3, 7, "ent_channel")
