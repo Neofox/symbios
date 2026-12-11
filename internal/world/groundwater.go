@@ -18,9 +18,9 @@ const (
 	seepRate         = 4 * columnMLPerMM // mL/h at a single outlet
 )
 
-// Derived with patch geometry. Count a column once, at its lowest
-// permeable support. The four-bit masks retain which columns touch
-// each side, so a pair of patches cannot exchange through a solid bank.
+// Keep every permeable support for seeps and sea contact. Only the
+// lowest one in each column contributes to the mean bed elevation.
+// The four-bit side masks prevent exchange through a solid bank.
 type groundGeometry struct {
 	baseMM int64
 	beds   []Cell
@@ -33,16 +33,18 @@ func (s *State) indexGroundwater(p *fieldPatch) {
 	}
 	r := s.bundle.fields
 	g := &p.ground
-	var height int64
+	var height, columns int64
 	for _, a := range p.terrain {
 		if a.zone == 0 || r.profiles[p.Zones[a.zone-1].material].DrainageMmPerHour == 0 {
 			continue
 		}
 		c := a.bed
-		if n := len(g.beds); n > 0 && g.beds[n-1].X == c.X && g.beds[n-1].Z == c.Z {
+		n := len(g.beds)
+		g.beds = append(g.beds, c)
+		if n > 0 && g.beds[n-1].X == c.X && g.beds[n-1].Z == c.Z {
 			continue
 		}
-		g.beds = append(g.beds, c)
+		columns++
 		height += int64(c.Y+1) * blocks.LayerMm
 		x, z := (c.X+r.originX)&(patchSide-1), (c.Z+r.originZ)&(patchSide-1)
 		if z == 0 {
@@ -58,8 +60,8 @@ func (s *State) indexGroundwater(p *fieldPatch) {
 			g.sides[3] |= 1 << z
 		}
 	}
-	if len(g.beds) > 0 {
-		g.baseMM = s.liquids.index.bottom(0) + height/int64(len(g.beds)) - groundDepthMM
+	if columns > 0 {
+		g.baseMM = s.liquids.index.bottom(0) + height/columns - groundDepthMM
 	}
 }
 

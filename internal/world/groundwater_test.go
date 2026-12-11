@@ -256,6 +256,65 @@ func TestW3GroundwaterSeep(t *testing.T) {
 	}
 }
 
+func TestW3GroundwaterStackedBeds(t *testing.T) {
+	for _, tc := range []struct {
+		name        string
+		seep, coast int64
+	}{
+		{"open upper bed", 1000, 0},
+		{"sea on upper bed", 0, 600},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			m, cat := fieldTestInputs(t)
+			m.Soil.GroundwaterInitialFillPermille = 1000
+			m.Soil.Profiles[0].DrainageMmPerHour = 12
+			bodies := []contracts.WaterBody{{
+				Kind: contracts.WaterBodyKindSpring, ID: "wb_lower", Anchor: posOf(Cell{1, 2, 1}),
+				LevelMm: 1250, InflowLitersPerTick: new(int64(1)), Falls: []contracts.WaterFall{},
+			}}
+			if tc.coast > 0 {
+				bodies = append(bodies, contracts.WaterBody{
+					Kind: contracts.WaterBodyKindSea, ID: "wb_upper", Anchor: posOf(Cell{1, 5, 1}),
+					LevelMm: 2750, Falls: []contracts.WaterFall{},
+				})
+			}
+			s := liquidTestState(t, m, cat, func(x, y, z int) uint16 {
+				if z == 1 {
+					if x == 1 && (y == 1 || y == 4) || x >= 2 && x <= 4 && y == 7 {
+						return bt.Dirt
+					}
+					if x == 1 && (y == 2 || y == 5 && tc.coast > 0) {
+						return bt.Water
+					}
+				}
+				return air
+			}, bodies)
+			// Four columns determine head and capacity. The spring
+			// covers the lowest bed, leaving only the upper outlet.
+			upper := Cell{1, 4, 1}
+			if head := s.headMM(upper); head != 3350 {
+				t.Fatalf("head = %d mm, want 3350", head)
+			}
+			r := requireRestores(t, s, "stacked permeable beds")
+			for _, w := range []*State{s, r} {
+				w.exchangeGroundwater(millisPerHour)
+				v, _ := w.FieldAt(upper)
+				b := w.WaterBudget()
+				if v.FilmML != tc.seep || b.SeepageML != tc.seep || b.GroundwaterToSeaML != tc.coast ||
+					b.SpringOutML != 0 || b.GroundwaterML != 200000-tc.seep-tc.coast {
+					t.Fatalf("seep %d, coast %d, upper film %d, remaining %d mL", b.SeepageML, b.GroundwaterToSeaML, v.FilmML, b.GroundwaterML)
+				}
+				if err := w.CheckFieldBalances(); err != nil {
+					t.Fatal(err)
+				}
+			}
+			if mustHash(t, s) != mustHash(t, r) {
+				t.Fatal("outlet changed across restore")
+			}
+		})
+	}
+}
+
 func TestW3GroundwaterBoundaries(t *testing.T) {
 	for _, tc := range []struct {
 		name          string
