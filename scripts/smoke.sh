@@ -1,7 +1,10 @@
 #!/usr/bin/env bash
 # Executable smoke test: builds the runtime, starts the mind (rule-based only,
-# no OpenAI key) and the runtime (in-memory stores unless
-# SYMBIOS_DATABASE_URL is set), then checks both from TypeScript and Go.
+# no OpenAI key) and the runtime, then checks both from TypeScript and Go.
+# Every runtime keeps its world in a fresh file store under $WORK
+# (SYMBIOS_STORE=file), so smoke never touches an operator's store; the usage
+# ledger stays in memory unless SYMBIOS_DATABASE_URL is set. The breach
+# runtime is killed with kill -9 mid-drain and restarted on its store.
 # Never calls the OpenAI API.
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -40,6 +43,7 @@ PIDS+=($!)
 
 echo "smoke: starting runtime on :$RUNTIME_PORT"
 SYMBIOS_ADDR="127.0.0.1:$RUNTIME_PORT" SYMBIOS_ADMIN_TOKEN="$ADMIN_TOKEN" SYMBIOS_TIME_SCALE=10 \
+  SYMBIOS_STORE=file SYMBIOS_STORE_DIR="$WORK/runtime-store" SYMBIOS_CHECKPOINT_EVERY_TICKS=10 \
   SYMBIOS_COMMAND_FILE=scripts/examples/dig-and-build.json \
   SYMBIOS_WORLD_DIR=worlds/island "$WORK/runtime" 2>"$WORK/runtime.log" &
 PIDS+=($!)
@@ -52,22 +56,47 @@ export SMOKE_ADMIN_TOKEN="$ADMIN_TOKEN" SMOKE_MIND_TOKEN="$MIND_TOKEN"
 (cd apps/web && node scripts/smoke-check.ts)
 go run ./tools/smokecheck
 
-# Plan 5: a second runtime breaches the pond and the lake (scripts/examples/breach.json).
-# It runs without SYMBIOS_DATABASE_URL, on in-memory stores, in both modes: with
-# the variable set, the first runtime, still running, holds the world's writer
-# lock (store.AcquireWriter), so a second Postgres-backed runtime would exit;
-# and the breach must start from the installed island, not from a world the
-# first runtime dug and built, once worlds persist (Wave 1B).
+# Plan 5: a second runtime breaches the pond and the lake (scripts/examples/breach.json),
+# on its own file store. It runs without SYMBIOS_DATABASE_URL: with the variable set, the
+# first runtime, still running, holds the world's Postgres writer lock (store.AcquireWriter),
+# so a second Postgres-backed runtime would exit. Its own store makes it start from the
+# installed island, not from the world the first runtime dug and built.
+# W1 (Task 8): once the lake drains (G2), kill -9 it and restart it on the same store and
+# port; the restart restores the latest checkpoint and replays the log's tail. Checkpoints
+# every 600 ticks (the longest period) put the drain's first flow events (from tick ~1205; the
+# lake reaches 5500 mm at tick 1455) after the tick-1200 checkpoint, so the restart always
+# replays a tail rather than resuming on a checkpoint of the last durable tick.
 BREACH_PORT="${SMOKE_BREACH_PORT:-18081}"
-echo "smoke: starting the breach runtime on :$BREACH_PORT (in-memory stores)"
-env -u SYMBIOS_DATABASE_URL SYMBIOS_ADDR="127.0.0.1:$BREACH_PORT" SYMBIOS_ADMIN_TOKEN="$ADMIN_TOKEN" SYMBIOS_TIME_SCALE=10 \
-  SYMBIOS_COMMAND_FILE=scripts/examples/breach.json \
-  SYMBIOS_WORLD_DIR=worlds/island "$WORK/runtime" 2>"$WORK/breach.log" &
-PIDS+=($!)
-wait_for "http://127.0.0.1:$BREACH_PORT/readyz" "breach runtime" "$WORK/breach.log"
-(cd apps/web && SMOKE_RUNTIME_URL="http://127.0.0.1:$BREACH_PORT" node scripts/smoke-check.ts --breach)
+start_breach() { # logfile
+  env -u SYMBIOS_DATABASE_URL SYMBIOS_ADDR="127.0.0.1:$BREACH_PORT" SYMBIOS_ADMIN_TOKEN="$ADMIN_TOKEN" SYMBIOS_TIME_SCALE=10 \
+    SYMBIOS_STORE=file SYMBIOS_STORE_DIR="$WORK/breach-store" SYMBIOS_CHECKPOINT_EVERY_TICKS=600 \
+    SYMBIOS_COMMAND_FILE=scripts/examples/breach.json \
+    SYMBIOS_WORLD_DIR=worlds/island "$WORK/runtime" 2>"$1" &
+  BREACH_PID=$!
+  PIDS+=("$BREACH_PID")
+}
+now_ms() { node -e 'process.stdout.write(String(Date.now()))'; }
 
-for log in runtime breach; do
+echo "smoke: starting the breach runtime on :$BREACH_PORT (file store)"
+start_breach "$WORK/breach.log"
+wait_for "http://127.0.0.1:$BREACH_PORT/readyz" "breach runtime" "$WORK/breach.log"
+(cd apps/web && SMOKE_RUNTIME_URL="http://127.0.0.1:$BREACH_PORT" node scripts/smoke-check.ts --breach-until-drain)
+
+echo "smoke: kill -9 the breach runtime mid-drain and restart it on its store"
+kill -9 "$BREACH_PID"
+wait "$BREACH_PID" 2>/dev/null || true
+began="$(now_ms)"
+start_breach "$WORK/breach-restarted.log"
+wait_for "http://127.0.0.1:$BREACH_PORT/readyz" "restarted breach runtime" "$WORK/breach-restarted.log"
+echo "smoke: the breach runtime restarted in $(( $(now_ms) - began )) ms (process start to /readyz)"
+restored="$(grep '"msg":"runtime: restored"' "$WORK/breach-restarted.log" || true)"
+echo "$restored"
+if ! grep -Eq '"replayedEvents":[1-9]' <<<"$restored"; then
+  echo "smoke: the restarted runtime did not restore by replaying a tail; log follows" >&2; cat "$WORK/breach-restarted.log" >&2; exit 1
+fi
+(cd apps/web && SMOKE_RUNTIME_URL="http://127.0.0.1:$BREACH_PORT" node scripts/smoke-check.ts --breach --restarted)
+
+for log in runtime breach breach-restarted; do
   if grep -q '"level":"ERROR"' "$WORK/$log.log"; then
     echo "smoke: $log runtime logged errors" >&2; cat "$WORK/$log.log" >&2; exit 1
   fi

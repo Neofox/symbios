@@ -27,7 +27,7 @@ Run once: `mise install && pnpm install --frozen-lockfile`
 | Regenerate bindings after editing `contracts/v1` | `make gen` |
 | Fail on generated drift | `make check-gen` |
 | Everything CI runs, except Postgres and smoke | `make test` (check-gen, fmt-check, vet, `go test ./...`, `pnpm -r run typecheck`, `pnpm -r run test`) |
-| Postgres store tests | `SYMBIOS_TEST_DATABASE_URL=postgres://… make db-test` (start Postgres with `docker compose -f infra/compose.yaml --env-file .env up -d`, or use any local Postgres ≥ 16) |
+| Postgres tests (store, world log, runtime parity and restart) | `SYMBIOS_TEST_DATABASE_URL=postgres://… make db-test` runs `./internal/store/...`, `./internal/runtime/` and `./cmd/runtime/` against it, each test in a fresh schema (start Postgres with `docker compose -f infra/compose.yaml --env-file .env up -d`, or use any local Postgres ≥ 16) |
 | End-to-end smoke (runtime + mind, no OpenAI) | `make smoke` |
 | Full CI equivalent | `make ci`, plus `make db-test` |
 | Download the block world | `curl --compressed http://127.0.0.1:8080/v1/worlds/wld_island/blocks` |
@@ -39,6 +39,8 @@ Run once: `mise install && pnpm install --frozen-lockfile`
 | One Go package / one TS package | `go test ./internal/world/` / `pnpm --filter @symbios/mind test` |
 
 Without `SYMBIOS_TEST_DATABASE_URL`, `go test ./...` **skips** the Postgres tests (`internal/store`). Report that as "skipped", not "passed".
+
+On macOS, Postgres needs `wal_sync_method = fsync_writethrough` for its commits to survive power loss (the default skips `F_FULLFSYNC`); the Wave 2 host setup sets it on the M2.
 
 ## Ownership (non-overlapping paths)
 

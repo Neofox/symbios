@@ -27,6 +27,12 @@ const replayPage = 4096
 //     command through the world path (the paused path when paused);
 //   - every other event is drafted again by the kernel's steps.
 //
+// Those three are the only inputs replay knows: world_started,
+// simulation_state_changed and admissions. A future event that enters the
+// log as an input (one no system drafts, such as an operator edit) is not
+// regenerated, so replay refuses it as a divergence and the restart stops
+// until replay learns to apply it.
+//
 // Before each logged event the world steps to its tick. Every event replay
 // drafts goes through the commit path (seqs, command links, block stamps)
 // into a sink that compares it with the logged one, wall time aside, and
