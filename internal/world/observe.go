@@ -20,7 +20,7 @@ import (
 //     over the entities.
 //
 // Every list is ordered nearest first, then by volume index or ID. env is the
-// runtime's environment, passed in (I5). recentEvents and knownPlaces stay
+// fallback environment on manifests without regional weather (I5). recentEvents and knownPlaces stay
 // empty until a scheduler feeds them. The result shares no memory with s.
 func Observe(s *State, creature contracts.EntityID, env contracts.Environment) (contracts.Observation, error) {
 	obs, _, err := observe(s, creature, env)
@@ -58,7 +58,11 @@ func observe(s *State, id contracts.EntityID, env contracts.Environment) (contra
 		return contracts.Observation{}, cost, fmt.Errorf("world: creature %s stands outside the block volume", id)
 	}
 	self := copyEntity(*e)
-	env.Variables = slices.Clone(env.Variables)
+	if regional, ok := s.EnvironmentForRegion(s.weatherRegionAt(feet.X, feet.Z)); ok {
+		env = regional
+	} else {
+		env.Variables = slices.Clone(env.Variables)
+	}
 	if env.Variables == nil {
 		env.Variables = []contracts.EnvironmentValue{}
 	}

@@ -119,10 +119,9 @@ func main() {
 }
 
 // productionSystems are the world systems the runtime steps before the
-// actions (plan 5, W9): the liquids, so a dig is answered at the next water
-// step.
+// actions. World Lab uses the same runtime builder.
 func productionSystems() []world.System {
-	return []world.System{world.LiquidSystem{}}
+	return runtime.ProductionSystems()
 }
 
 func run(log *slog.Logger) error {

@@ -1,6 +1,7 @@
 package world
 
 import (
+	"encoding/json/v2"
 	"fmt"
 	"math/rand/v2"
 )
@@ -44,3 +45,20 @@ func (g *Rand) UnmarshalBinary(b []byte) error {
 }
 
 func (g *Rand) clone() *Rand { pcg := *g.pcg; return &Rand{pcg: &pcg, r: rand.New(&pcg)} }
+
+// The checkpoint encodes independent regional streams as base64 PCG state,
+// the same encoding it uses for the world's main RNG.
+func (g *Rand) MarshalJSON() ([]byte, error) {
+	b, err := g.MarshalBinary()
+	if err != nil {
+		return nil, err
+	}
+	return json.Marshal(b)
+}
+func (g *Rand) UnmarshalJSON(data []byte) error {
+	var b []byte
+	if err := json.Unmarshal(data, &b); err != nil {
+		return err
+	}
+	return g.UnmarshalBinary(b)
+}

@@ -17,6 +17,7 @@
       "maximum": 9007199254740991
     },
     "clock": { "$ref": "#/$defs/ClockRules" },
+    "climate": { "$ref": "#/$defs/ClimateRules", "description": "Optional regional weather and celestial calendar. An omitted climate retains the legacy environment." },
     "placement": { "$ref": "#/$defs/PlacementBounds" },
     "perception": { "$ref": "#/$defs/PerceptionRules" },
     "blocks": { "$ref": "#/$defs/BlockRules" },
@@ -129,6 +130,25 @@
       "title": "BlockCategory",
       "type": "string",
       "enum": ["air", "ground", "building", "fluid", "bedrock"]
+    },
+    "ClimateRules": {
+      "title": "ClimateRules",
+      "description": "Celestial parameters and partition of the horizontal block volume for the regional climate law. Each day of the year lasts clock.dayLengthMillis milliseconds.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["yearLengthDays", "axialTiltDegrees", "latitudeDegrees", "regionLayout"],
+      "properties": {
+        "yearLengthDays": { "type": "integer", "minimum": 1, "maximum": 10000 },
+        "axialTiltDegrees": { "type": "number", "minimum": 0, "maximum": 90 },
+        "latitudeDegrees": { "type": "number", "minimum": -90, "maximum": 90, "description": "North is positive." },
+        "regionLayout": { "$ref": "#/$defs/WeatherRegionLayout" }
+      }
+    },
+    "WeatherRegionLayout": {
+      "title": "WeatherRegionLayout",
+      "description": "quadrants partitions all local block columns, at every height. West has 0 <= x < floor(size.x/2); east has floor(size.x/2) <= x < size.x. North has 0 <= z < floor(size.z/2); south has floor(size.z/2) <= z < size.z. The four intersections are northwest, northeast, southwest and southeast.",
+      "type": "string",
+      "enum": ["quadrants"]
     },
     "ClockRules": {
       "title": "ClockRules",

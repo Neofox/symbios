@@ -1,6 +1,6 @@
 {
   "type": "hello",
-  "protocolVersion": "4.0.0",
+  "protocolVersion": "4.1.0",
   "worldId": "wld_island",
   "epoch": "ep_01jf8yzz7q3m2w4k6t8v0b2n4p",
   "serverUnixMillis": 1796637600000,

@@ -81,11 +81,11 @@ func TestCheckpointV8CarriesScheduleProtocolAndCursor(t *testing.T) {
 	if err := json.Unmarshal(b, &head); err != nil {
 		t.Fatal(err)
 	}
-	if head.Version != 8 || CheckpointVersion != 8 || head.Protocol != string(contracts.CurrentProtocolVersion) || head.EventCursor != 42 {
+	if head.Version != CheckpointVersion || CheckpointVersion != 9 || head.Protocol != string(contracts.CurrentProtocolVersion) || head.EventCursor != 42 {
 		t.Fatalf("version %d (const %d), protocol %q, eventCursor %d", head.Version, CheckpointVersion, head.Protocol, head.EventCursor)
 	}
 	wantJSON := []map[string]any{
-		{"name": "liquids", "version": 1.0, "cadence": 5.0, "phase": 0.0},
+		{"name": "liquids", "version": 2.0, "cadence": 5.0, "phase": 0.0},
 		{"name": "actions", "version": 1.0, "cadence": 1.0, "phase": 0.0},
 	}
 	if !reflect.DeepEqual(head.Schedule, wantJSON) {
@@ -95,7 +95,7 @@ func TestCheckpointV8CarriesScheduleProtocolAndCursor(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got, want := r.schedule, []ScheduleEntry{{"liquids", 1, 5, 0}, {"actions", 1, 1, 0}}; !reflect.DeepEqual(got, want) {
+	if got, want := r.schedule, []ScheduleEntry{{"liquids", 2, 5, 0}, {"actions", 1, 1, 0}}; !reflect.DeepEqual(got, want) {
 		t.Fatalf("restored schedule %v, want %v", got, want)
 	}
 	if r.DurableCursor() != 42 {
@@ -113,17 +113,17 @@ func TestCheckpointV8CarriesScheduleProtocolAndCursor(t *testing.T) {
 	}
 }
 
-func TestRestoreRejectsVersion7Checkpoint(t *testing.T) {
+func TestRestoreRejectsVersion8Checkpoint(t *testing.T) {
 	s := boundIsland(t)
 	b, err := s.MarshalCheckpoint()
 	if err != nil {
 		t.Fatal(err)
 	}
-	_, err = RestoreCheckpoint(patchCheckpoint(t, b, "version", 7), s.bundle)
+	_, err = RestoreCheckpoint(patchCheckpoint(t, b, "version", 8), s.bundle)
 	if err == nil {
-		t.Fatal("a version 7 checkpoint restored")
+		t.Fatal("a version 8 checkpoint restored")
 	}
-	for _, w := range []string{"version 7", "version 8"} {
+	for _, w := range []string{"version 8", "version 9"} {
 		if !strings.Contains(err.Error(), w) {
 			t.Errorf("error %q does not name %s", err, w)
 		}
@@ -166,8 +166,8 @@ func TestKernelRefusesAChangedSchedule(t *testing.T) {
 		liquids System
 		want    string
 	}{
-		{"law version", liquidsAs{version: 2}, "version 2"},
-		{"phase", liquidsAs{version: 1, phase: 1}, "phase 1"},
+		{"law version", liquidsAs{version: 1}, "version 1"},
+		{"phase", liquidsAs{version: 2, phase: 1}, "phase 1"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			r := restore(b)
@@ -180,7 +180,7 @@ func TestKernelRefusesAChangedSchedule(t *testing.T) {
 					t.Errorf("error %q does not name %s", err, w)
 				}
 			}
-			if want := []ScheduleEntry{{"liquids", 1, 5, 0}, {"actions", 1, 1, 0}}; !reflect.DeepEqual(r.schedule, want) {
+			if want := []ScheduleEntry{{"liquids", 2, 5, 0}, {"actions", 1, 1, 0}}; !reflect.DeepEqual(r.schedule, want) {
 				t.Errorf("a refused kernel rewrote the schedule: %v", r.schedule)
 			}
 		})

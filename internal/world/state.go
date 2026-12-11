@@ -6,7 +6,6 @@ import (
 	"encoding/json/v2"
 	"errors"
 	"fmt"
-	"math"
 	"slices"
 
 	"symbios/generated/go/contracts"
@@ -31,8 +30,9 @@ type State struct {
 	scenery        []sceneryState // the scenery overlay, sorted by ID; copy-on-write
 	indexUpdates   int
 	volume         *blocks.Volume
-	liquids        *liquidState // the liquid index, derived from the volume and shared copy-on-write, and the liquids' saved state
-	waterWrites    int          // body list writes, which tests count: a steady state makes none
+	liquids        *liquidState  // the liquid index, derived from the volume and shared copy-on-write, and the liquids' saved state
+	weather        *weatherState // immutable between samples, shared by staged clones
+	waterWrites    int           // body list writes, which tests count: a steady state makes none
 	blocksRevision contracts.EventCursor
 	entities       map[contracts.EntityID]*contracts.Entity
 	order          []contracts.EntityID // ascending; the only iteration order
@@ -80,6 +80,7 @@ func NewState(bundle *Bundle, initial []contracts.Entity) (*State, error) {
 		entities: map[contracts.EntityID]*contracts.Entity{},
 		Commands: NewCommandBook(DefaultCommandRetentionTicks),
 	}
+	s.initWeather()
 	for _, e := range initial {
 		if err := s.Insert(e); err != nil {
 			return nil, err
@@ -98,9 +99,8 @@ func (s *State) SimMillis() contracts.SimMillis {
 
 // TimeOfDay is the fraction of the simulated day in [0, 1).
 func (s *State) TimeOfDay() float64 {
-	day := float64(s.Clock.DayLengthMillis)
-	t := float64(s.SimMillis())/day + float64(s.Clock.StartTimeOfDay)
-	return t - math.Floor(t)
+	_, fraction := s.calendarDayAt(s.Tick)
+	return fraction
 }
 
 // Insert adds an entity with an existing ID (loading world data or restoring).
@@ -174,6 +174,7 @@ type hashDoc struct {
 	Entities   []contracts.Entity   `json:"entities"`
 	Commands   []CommandRecordState `json:"commands"`
 	Liquids    []savedLiquid        `json:"liquids"`
+	Weather    *weatherState        `json:"weather,omitzero"`
 	Inputs     []LiquidInput        `json:"inputs"`
 	NextBody   uint64               `json:"nextBody"`
 }
@@ -186,7 +187,7 @@ func (s *State) Hash() (string, error) {
 		return "", err
 	}
 	doc := hashDoc{Actions: s.actions, Scenery: s.scenery, WorldID: s.WorldID, Tick: s.Tick, RNG: rng, NextEntity: s.nextEntity, Entities: s.Entities(), Commands: s.Commands.Records(),
-		Liquids: s.savedLiquids(), Inputs: s.liquids.inputs, NextBody: s.liquids.nextBody}
+		Weather: s.weather, Liquids: s.savedLiquids(), Inputs: s.liquids.inputs, NextBody: s.liquids.nextBody}
 	doc.Bundle = s.bundle.ID()
 	doc.Blocks = blockHash{Fingerprint: s.BlocksFingerprint(), Revision: s.BlocksRevision()}
 	for i := 0; i < s.volume.ChunkCount(); i++ {

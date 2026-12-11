@@ -104,10 +104,10 @@ func (b *cellBatch) write(w cellWrite) bool {
 	}
 	old := x.slotAt(c)
 	x.setSlot(c, body)
-	// A write to a cell of a body with an open split search restarts it
-	// (M15): its visited cells no longer describe the body.
+	// Removing a vertex can invalidate a whole visited region. Adding one
+	// can only extend a reached region or connect two of them.
 	s.restartSplit(old)
-	s.restartSplit(body)
+	s.extendSplit(body, c)
 	a := appliedWrite{c: c, from: from, to: w.M}
 	if body != 0 {
 		a.body = x.idOf(body)

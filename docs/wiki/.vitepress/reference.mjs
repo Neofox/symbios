@@ -9,6 +9,7 @@ const sources = [
   worldFile, assetFile, replayFile, 'internal/world/observe.go', 'internal/world/actions.go',
   'cmd/runtime/main.go', 'internal/runtime/restore.go', 'internal/world/kernel.go', 'apps/mind/src/main.ts', 'internal/world/step.go', 'docs/architecture.md',
   'docs/superpowers/plans/2026-12-10-world-first.md', 'docs/superpowers/plans/2026-12-11-world-1-durable-kernel.md',
+  'docs/superpowers/plans/2026-12-11-world-2-weather.md',
   'docs/brainstorming/Symbios Cognitive Architecture and Emergent Intelligence.md'
 ]
 
@@ -163,6 +164,7 @@ function buildReference(root) {
     references: [source('docs/architecture.md','Genesis architecture and acceptance criteria'),
       source('docs/superpowers/plans/2026-12-10-world-first.md','World-first plan'),
       source('docs/superpowers/plans/2026-12-11-world-1-durable-kernel.md','Durable world execution plan'),
+      source('docs/superpowers/plans/2026-12-11-world-2-weather.md','Weather experiment and two-year gate'),
       source('docs/brainstorming/Symbios Cognitive Architecture and Emergent Intelligence.md','Cognitive design and experiments')]
       .map(link => '- ' + link).join('\n')
   }

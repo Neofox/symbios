@@ -1,6 +1,8 @@
 package runtime
 
 import (
+	"os"
+	"path/filepath"
 	"slices"
 	"testing"
 
@@ -15,7 +17,26 @@ const digAndBuildObservation = "../../contracts/v1/fixtures/valid/Observation/di
 // staged dig must be one of its nearby blocks and stone one of its nearest
 // materials.
 func TestDigAndBuildObservationFixture(t *testing.T) {
-	r, _ := stagedRuntime(t, stagedIsland(t))
+	// This W0 fixture describes an installation without regional climate.
+	worldDir, assetDir := installedIsland(t)
+	path := filepath.Join(worldDir, "manifest.json")
+	m, _, err := readContract[contracts.WorldManifest](path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	m.Climate = nil
+	raw, err := contracts.Encode(m)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err = os.WriteFile(path, raw, 0644); err != nil {
+		t.Fatal(err)
+	}
+	data, err := LoadWorld(worldDir, assetDir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	r, _ := stagedRuntime(t, withCreatureAt(t, data, stagedFeet))
 	obs, err := r.Observe("ent_000001")
 	if err != nil {
 		t.Fatal(err)

@@ -2,36 +2,89 @@
 
 package contracts
 
-// Environment: Effective environment used by the simulation after sensor
-// mapping. Raw readings are stored separately (SensorReading).
+// Environment: Effective environment used by the simulation. For regional
+// weather, world snapshots and stream deltas sample the fixed island spawn
+// quadrant (southeast); creature observations sample the quadrant containing
+// the creature. Raw sensor readings are stored separately.
 type Environment struct {
 	// TimeOfDay: Fraction of the simulated day: 0 is midnight, 0.5 is noon.
 	TimeOfDay UnitInterval `json:"timeOfDay"`
 	// Daylight: Effective light level driving lighting and photosynthesis.
-	Daylight  UnitInterval       `json:"daylight"`
-	Variables []EnvironmentValue `json:"variables"`
+	Daylight          UnitInterval       `json:"daylight"`
+	Region            *WeatherRegion     `json:"region,omitzero"`
+	SeasonalCondition *SeasonalCondition `json:"seasonalCondition,omitzero"`
+	Variables         []EnvironmentValue `json:"variables"`
 }
 
 // SchemaName returns the contract name used for validation.
 func (Environment) SchemaName() string { return "Environment" }
 
+// WeatherRegion: Stable local block-volume quadrant, as defined by
+// WeatherRegionLayout.
+type WeatherRegion string
+
+const (
+	WeatherRegionNorthwest WeatherRegion = "northwest"
+	WeatherRegionNortheast WeatherRegion = "northeast"
+	WeatherRegionSouthwest WeatherRegion = "southwest"
+	WeatherRegionSoutheast WeatherRegion = "southeast"
+)
+
+// WeatherRegionValues lists every WeatherRegion in schema order.
+var WeatherRegionValues = []WeatherRegion{WeatherRegionNorthwest, WeatherRegionNortheast, WeatherRegionSouthwest, WeatherRegionSoutheast}
+
+// Valid reports whether v is a declared WeatherRegion.
+func (v WeatherRegion) Valid() bool {
+	switch v {
+	case WeatherRegionNorthwest, WeatherRegionNortheast, WeatherRegionSouthwest, WeatherRegionSoutheast:
+		return true
+	}
+	return false
+}
+
+// SeasonalCondition: Regional condition derived from rolling temperature and
+// moisture under the active weather law.
+type SeasonalCondition string
+
+const (
+	SeasonalConditionCoolDry SeasonalCondition = "cool_dry"
+	SeasonalConditionCoolWet SeasonalCondition = "cool_wet"
+	SeasonalConditionWarmDry SeasonalCondition = "warm_dry"
+	SeasonalConditionWarmWet SeasonalCondition = "warm_wet"
+)
+
+// SeasonalConditionValues lists every SeasonalCondition in schema order.
+var SeasonalConditionValues = []SeasonalCondition{SeasonalConditionCoolDry, SeasonalConditionCoolWet, SeasonalConditionWarmDry, SeasonalConditionWarmWet}
+
+// Valid reports whether v is a declared SeasonalCondition.
+func (v SeasonalCondition) Valid() bool {
+	switch v {
+	case SeasonalConditionCoolDry, SeasonalConditionCoolWet, SeasonalConditionWarmDry, SeasonalConditionWarmWet:
+		return true
+	}
+	return false
+}
+
 type EnvironmentVariable string
 
 const (
-	EnvironmentVariableDaylight       EnvironmentVariable = "daylight"
-	EnvironmentVariableAirTemperature EnvironmentVariable = "air_temperature"
-	EnvironmentVariableHumidity       EnvironmentVariable = "humidity"
-	EnvironmentVariableSoilMoisture   EnvironmentVariable = "soil_moisture"
-	EnvironmentVariableCO2Level       EnvironmentVariable = "co2_level"
+	EnvironmentVariableDaylight          EnvironmentVariable = "daylight"
+	EnvironmentVariableAirTemperature    EnvironmentVariable = "air_temperature"
+	EnvironmentVariableHumidity          EnvironmentVariable = "humidity"
+	EnvironmentVariableSoilMoisture      EnvironmentVariable = "soil_moisture"
+	EnvironmentVariableCO2Level          EnvironmentVariable = "co2_level"
+	EnvironmentVariablePrecipitationRate EnvironmentVariable = "precipitation_rate"
+	EnvironmentVariableCloudCover        EnvironmentVariable = "cloud_cover"
+	EnvironmentVariableWindSpeed         EnvironmentVariable = "wind_speed"
 )
 
 // EnvironmentVariableValues lists every EnvironmentVariable in schema order.
-var EnvironmentVariableValues = []EnvironmentVariable{EnvironmentVariableDaylight, EnvironmentVariableAirTemperature, EnvironmentVariableHumidity, EnvironmentVariableSoilMoisture, EnvironmentVariableCO2Level}
+var EnvironmentVariableValues = []EnvironmentVariable{EnvironmentVariableDaylight, EnvironmentVariableAirTemperature, EnvironmentVariableHumidity, EnvironmentVariableSoilMoisture, EnvironmentVariableCO2Level, EnvironmentVariablePrecipitationRate, EnvironmentVariableCloudCover, EnvironmentVariableWindSpeed}
 
 // Valid reports whether v is a declared EnvironmentVariable.
 func (v EnvironmentVariable) Valid() bool {
 	switch v {
-	case EnvironmentVariableDaylight, EnvironmentVariableAirTemperature, EnvironmentVariableHumidity, EnvironmentVariableSoilMoisture, EnvironmentVariableCO2Level:
+	case EnvironmentVariableDaylight, EnvironmentVariableAirTemperature, EnvironmentVariableHumidity, EnvironmentVariableSoilMoisture, EnvironmentVariableCO2Level, EnvironmentVariablePrecipitationRate, EnvironmentVariableCloudCover, EnvironmentVariableWindSpeed:
 		return true
 	}
 	return false

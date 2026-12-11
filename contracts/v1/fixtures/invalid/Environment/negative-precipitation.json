@@ -1,0 +1,18 @@
+{
+  "description": "Invalid regional weather measurement",
+  "expectPath": "/variables/0/value",
+  "data": {
+    "timeOfDay": 0.5,
+    "daylight": 0.4,
+    "variables": [
+      {
+        "variable": "precipitation_rate",
+        "value": -0.001,
+        "unit": "millimeters_per_hour",
+        "source": "simulated",
+        "freshness": "fresh",
+        "updatedTick": 12000
+      }
+    ]
+  }
+}

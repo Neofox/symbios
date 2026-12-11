@@ -28,8 +28,9 @@ import (
 //
 // The search is saved (checkpoint v7) and hashed: per group its queue and its
 // visited cells as sorted half-open ranges of volume indices, in the
-// round-robin order, the next group to visit first. A further cut, or any
-// write to a cell of the body, restarts it from all the body's seeds (M15).
+// round-robin order, the next group to visit first. Cuts restart the search.
+// Growth extends the reached group's frontier; a bridge between reached
+// groups invalidates the partition and restarts from the seeds.
 
 // maxPendingSeeds is the schema's bound on a body's pending seeds: a cut that
 // would need more is refused (a build) or waits with reason cap (a drain).
@@ -232,6 +233,57 @@ func (s *State) restartSplit(b bodySlot) {
 	run := s.runOf(x.liquidOf(b))
 	if _, found := run.splitAt(x.idOf(b)); found {
 		s.setSeeds(b, x.pendingOf(b))
+	}
+}
+
+// extendSplit incorporates a newly occupied cell without losing progress on
+// a disconnected basin. With no reached neighbour the ordinary frontier will
+// discover it. With one reached group it belongs to that group, even if its
+// queue had emptied at the body cap. Two reached groups now have a new path.
+func (s *State) extendSplit(b bodySlot, c Cell) {
+	if b == 0 {
+		return
+	}
+	x := s.liquids.index
+	run := s.runOf(x.liquidOf(b))
+	j, ok := run.splitAt(x.idOf(b))
+	if !ok {
+		return
+	}
+	var reached *splitGroup
+	for k := range run.splits[j].Groups {
+		g := &run.splits[j].Groups[k]
+		for _, f := range faces {
+			n := Cell{c.X + f.X, c.Y + f.Y, c.Z + f.Z}
+			if x.slotAt(n) != b || !inRanges(g.Visited, int64(x.index(n))) {
+				continue
+			}
+			if reached != nil {
+				s.restartSplit(b)
+				return
+			}
+			reached = g
+			break
+		}
+	}
+	if reached != nil {
+		i := int64(x.index(c))
+		reached.Queue = append(reached.Queue, i)
+		// A single cell may extend either adjacent range, or join both.
+		r := reached.Visited
+		at, _ := slices.BinarySearchFunc(r, i, func(v [2]int64, i int64) int { return cmp.Compare(v[0], i) })
+		left, right := at > 0 && r[at-1][1] == i, at < len(r) && r[at][0] == i+1
+		switch {
+		case left && right:
+			r[at-1][1] = r[at][1]
+			reached.Visited = slices.Delete(r, at, at+1)
+		case left:
+			r[at-1][1]++
+		case right:
+			r[at][0]--
+		default:
+			reached.Visited = slices.Insert(r, at, [2]int64{i, i + 1})
+		}
 	}
 }
 

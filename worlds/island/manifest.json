@@ -1,13 +1,19 @@
 {
-  "protocolVersion": "4.0.0",
+  "protocolVersion": "4.1.0",
   "worldId": "wld_island",
   "name": "Genesis Island",
   "seed": 20261207,
   "clock": {
     "stepMillis": 100,
     "bioStepMillis": 1000,
-    "dayLengthMillis": 86400000,
+    "dayLengthMillis": 43200000,
     "startTimeOfDay": 0.25
+  },
+  "climate": {
+    "yearLengthDays": 60,
+    "axialTiltDegrees": 25,
+    "latitudeDegrees": 40,
+    "regionLayout": "quadrants"
   },
   "placement": {
     "min": {
@@ -819,7 +825,10 @@
     "air_temperature",
     "humidity",
     "soil_moisture",
-    "co2_level"
+    "co2_level",
+    "precipitation_rate",
+    "cloud_cover",
+    "wind_speed"
   ],
   "assetManifestVersion": "2.0.0"
 }

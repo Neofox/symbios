@@ -34,9 +34,9 @@
     },
     "SensorUnit": {
       "title": "SensorUnit",
-      "description": "lux; celsius; percent (relative humidity, 0-100); relative (calibrated 0-1); ppm.",
+      "description": "lux, celsius, percent (relative humidity, 0-100), relative (fraction, 0-1), ppm, millimeters_per_hour (liquid precipitation rate), meters_per_second (wind speed).",
       "type": "string",
-      "enum": ["lux", "celsius", "percent", "relative", "ppm"]
+      "enum": ["lux", "celsius", "percent", "relative", "ppm", "millimeters_per_hour", "meters_per_second"]
     },
     "ReadingQuality": {
       "title": "ReadingQuality",

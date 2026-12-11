@@ -27,8 +27,10 @@ vet:
 build:
 	go build -o bin/runtime ./cmd/runtime
 
+# Run the island's 150 ms decode gate before other test packages compete for CPU.
 test-go:          ## Go unit + contract tests (Postgres tests skip without SYMBIOS_TEST_DATABASE_URL)
-	go test ./...
+	go test -count=1 -v -run '^TestIslandExportAgrees$$' ./internal/blocks/
+	go test -skip '^TestIslandExportAgrees$$' ./...
 
 typecheck:
 	pnpm -r run typecheck

@@ -103,3 +103,31 @@ func TestDiskSchemaResolvesRelativeRefsOnlyInItsOwnNamespace(t *testing.T) {
 		t.Fatalf("disk schema resolved an unqualified reference to a wire schema: %v", err)
 	}
 }
+
+func TestLintScalarConditions(t *testing.T) {
+	const doc = `{
+      "$schema":"https://json-schema.org/draft/2020-12/schema",
+      "$id":"https://symbios.invalid/contracts/v1/thing.schema.json",
+      "title":"Thing","type":"object","additionalProperties":false,
+      "required":["metric","value"],
+      "properties":{"metric":{"$ref":"#/$defs/Metric"},"value":{"type":"number","minimum":-100,"maximum":100}},
+      "$defs":{"Metric":{"type":"string","title":"Metric","enum":["fraction"]}},
+      "allOf":[{"if":{"properties":{"metric":{"const":"fraction"}}},"then":{"properties":{"value":{"type":"number","minimum":0,"maximum":1}}}}]
+    }`
+	if err := loadLint(t, doc); err != nil {
+		t.Fatal(err)
+	}
+	for name, pair := range map[string][2]string{
+		"unreachable guard":    {`"const":"fraction"`, `"const":"typo"`},
+		"optional guard":       {`"required":["metric","value"]`, `"required":["value"]`},
+		"unbounded refinement": {`"minimum":0,"maximum":1`, `"minimum":0`},
+		"undeclared target":    {`"then":{"properties":{"value"`, `"then":{"properties":{"other"`},
+		"additional keyword":   {`"then":{"properties"`, `"then":{"not":{},"properties"`},
+	} {
+		t.Run(name, func(t *testing.T) {
+			if err := loadLint(t, strings.Replace(doc, pair[0], pair[1], 1)); err == nil {
+				t.Fatal("accepted invalid condition")
+			}
+		})
+	}
+}

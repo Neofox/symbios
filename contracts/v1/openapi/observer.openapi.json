@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "Symbios runtime observer API",
-    "version": "4.0.0",
+    "version": "4.1.0",
     "description": "HTTP surface of the Go runtime. Bodies are the canonical JSON Schemas in contracts/v1 (validated before sending). Every non-2xx JSON body is an ApiError. Loopback by default; non-loopback binds require SYMBIOS_ADMIN_TOKEN."
   },
   "jsonSchemaDialect": "https://json-schema.org/draft/2020-12/schema",

@@ -67,7 +67,6 @@ type Runtime struct {
 	paused    bool
 	running   bool
 	cognition contracts.CognitionState
-	env       contracts.Environment
 	afterTick []func(context.Context) error
 	// failed is the commit failure that stopped the runtime (D3).
 	failed error
@@ -129,14 +128,27 @@ func prepare(cfg Config, data WorldData) (Config, error) {
 // build binds a kernel to s, a new or a restored state (so NewKernel checks a
 // restored schedule), and returns a runtime on it in a new epoch.
 func build(cfg Config, data WorldData, systems []world.System, events EventLog, s *world.State) (*Runtime, error) {
+	kernel, err := newKernel(s, systems)
+	if err != nil {
+		return nil, err
+	}
+	r := &Runtime{cfg: cfg, manifest: data.Manifest, kernel: kernel, events: events, epoch: NewEpoch(), state: s, bundle: data.Bundle,
+		cognition: contracts.CognitionStateDisabled}
+	return r, nil
+}
+
+// newKernel binds both live and lab worlds to the same action ordering.
+func newKernel(s *world.State, systems []world.System) (*world.Kernel, error) {
 	kernel, err := world.NewKernel(s, withActions(systems))
 	if err != nil {
 		return nil, fmt.Errorf("runtime: %w", err)
 	}
-	r := &Runtime{cfg: cfg, manifest: data.Manifest, kernel: kernel, events: events, epoch: NewEpoch(), state: s, bundle: data.Bundle,
-		cognition: contracts.CognitionStateDisabled}
-	r.env = r.baselineEnvironment()
-	return r, nil
+	return kernel, nil
+}
+
+// ProductionSystems is the shared fixed-step order before runtime actions.
+func ProductionSystems() []world.System {
+	return []world.System{world.WeatherSystem{}, world.RainSystem{}, world.LiquidSystem{}}
 }
 
 func withActions(systems []world.System) []world.System {
@@ -223,17 +235,40 @@ func (r *Runtime) commit(ctx context.Context, s *world.State, drafts []world.Eve
 	}
 	worldID := r.manifest.WorldID
 	cursor := r.events.Cursor(worldID)
+	events, touched, err := stampEvents(s, cursor, drafts, r.cfg.Now)
+	if err != nil {
+		return nil, err
+	}
+	c := Commit{WorldID: worldID, Tick: s.Tick, Events: events, Commands: commandRows(s, touched, admitted, events)}
+	if due {
+		state, err := s.MarshalCheckpoint()
+		if err != nil {
+			return nil, fmt.Errorf("runtime: tick %d: checkpoint: %w", s.Tick, err)
+		}
+		c.Checkpoint = &Checkpoint{Tick: s.Tick, EventCursor: s.DurableCursor(), Format: world.CheckpointVersion, State: state}
+	}
+	cctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), r.cfg.CommitTimeout)
+	defer cancel()
+	if err := r.events.Commit(cctx, c); err != nil {
+		return nil, fmt.Errorf("runtime: tick %d: commit: %w", s.Tick, err)
+	}
+	return events, nil
+}
+
+// stampEvents assigns the stream cursor and stamps the corresponding command
+// and block state. Both the durable runtime and the isolated lab use it.
+func stampEvents(s *world.State, cursor contracts.EventCursor, drafts []world.EventDraft, now func() time.Time) ([]contracts.WorldEvent, []contracts.CommandID, error) {
 	var events []contracts.WorldEvent
 	if len(drafts) > 0 {
 		events = make([]contracts.WorldEvent, 0, len(drafts))
-		sim, wall := s.SimMillis(), contracts.UnixMillis(r.cfg.Now().UnixMilli())
+		sim, wall := s.SimMillis(), contracts.UnixMillis(now().UnixMilli())
 		for i, d := range drafts {
 			subjects := d.SubjectIDs
 			if subjects == nil {
 				subjects = []contracts.EntityID{}
 			}
 			events = append(events, contracts.WorldEvent{
-				Seq: contracts.EventSeq(cursor) + contracts.EventSeq(i+1), WorldID: worldID, Tick: s.Tick, SimMillis: sim,
+				Seq: contracts.EventSeq(cursor) + contracts.EventSeq(i+1), WorldID: s.WorldID, Tick: s.Tick, SimMillis: sim,
 				WallUnixMillis: wall, ActorID: d.ActorID, SubjectIDs: subjects, CorrelationID: d.CorrelationID, Payload: d.Payload,
 			})
 		}
@@ -249,26 +284,12 @@ func (r *Runtime) commit(ctx context.Context, s *world.State, drafts []world.Eve
 			}
 		case p.BlocksChangedEvent != nil:
 			if err := s.StampBlocks(e.Seq, p.BlocksChangedEvent); err != nil {
-				return nil, fmt.Errorf("runtime: tick %d: stamp event %d: %w", s.Tick, e.Seq, err)
+				return nil, nil, fmt.Errorf("runtime: tick %d: stamp event %d: %w", s.Tick, e.Seq, err)
 			}
 		}
 	}
-	c := Commit{WorldID: worldID, Tick: s.Tick, Events: events, Commands: commandRows(s, touched, admitted, events)}
-	durable := cursor + contracts.EventCursor(len(events))
-	s.SetDurableCursor(durable)
-	if due {
-		state, err := s.MarshalCheckpoint()
-		if err != nil {
-			return nil, fmt.Errorf("runtime: tick %d: checkpoint: %w", s.Tick, err)
-		}
-		c.Checkpoint = &Checkpoint{Tick: s.Tick, EventCursor: durable, Format: world.CheckpointVersion, State: state}
-	}
-	cctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), r.cfg.CommitTimeout)
-	defer cancel()
-	if err := r.events.Commit(cctx, c); err != nil {
-		return nil, fmt.Errorf("runtime: tick %d: commit: %w", s.Tick, err)
-	}
-	return events, nil
+	s.SetDurableCursor(cursor + contracts.EventCursor(len(events)))
+	return events, touched, nil
 }
 
 // commandRows are the rows of the commands touched, in order: the admitted
@@ -424,20 +445,23 @@ func (r *Runtime) AfterTick(fn func(context.Context) error) {
 func (r *Runtime) Start(ctx context.Context) error {
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	started := &contracts.WorldStartedEvent{Mode: contracts.WorldStartModeColdStart, Epoch: r.epoch}
-	cold := r.restoredFrom == nil
-	if !cold {
-		from := *r.restoredFrom
-		started.Mode, started.RestoredFromTick = contracts.WorldStartModeRestored, &from
-	}
-	events, err := r.change(ctx, cold, func(*world.State) ([]world.EventDraft, contracts.CommandID, error) {
-		return []world.EventDraft{{Payload: contracts.WorldEventPayload{WorldStartedEvent: started}}}, "", nil
+	events, err := r.change(ctx, r.restoredFrom == nil, func(*world.State) ([]world.EventDraft, contracts.CommandID, error) {
+		return startDrafts(r.epoch, r.restoredFrom), "", nil
 	})
 	if err != nil {
 		return err
 	}
 	r.publish(events, false)
 	return nil
+}
+
+func startDrafts(epoch contracts.Epoch, restoredFrom *contracts.Tick) []world.EventDraft {
+	started := &contracts.WorldStartedEvent{Mode: contracts.WorldStartModeColdStart, Epoch: epoch}
+	if restoredFrom != nil {
+		from := *restoredFrom
+		started.Mode, started.RestoredFromTick = contracts.WorldStartModeRestored, &from
+	}
+	return []world.EventDraft{{Payload: contracts.WorldEventPayload{WorldStartedEvent: started}}}
 }
 
 // Run advances the world on the fixed step until ctx is cancelled. A slow
@@ -552,9 +576,7 @@ func (r *Runtime) snapshot() contracts.WorldSnapshot {
 	if r.paused {
 		sim = contracts.SimulationStatePaused
 	}
-	env := r.env
-	env.Variables = slices.Clone(env.Variables)
-	env.TimeOfDay = r.state.TimeOfDay()
+
 	return contracts.WorldSnapshot{
 		Blocks:          r.state.BlockSummary(),
 		ProtocolVersion: contracts.CurrentProtocolVersion,
@@ -566,28 +588,23 @@ func (r *Runtime) snapshot() contracts.WorldSnapshot {
 		WallUnixMillis:  contracts.UnixMillis(r.cfg.Now().UnixMilli()),
 		EventCursor:     r.events.Cursor(r.manifest.WorldID),
 		Entities:        r.state.Entities(),
-		Environment:     env,
+		Environment:     r.state.WorldEnvironment(),
 		Status: contracts.RuntimeStatus{Simulation: sim, Cognition: r.cognition,
 			Telemetry: contracts.TelemetryStateSyntheticOnly, TimeScale: r.cfg.TimeScale},
 	}
 }
 
 // Observe projects what creature perceives in the committed state: the
-// world's bounded observation (O1) under the runtime's environment at the
-// current time of day, as the snapshot reports it. Its tick is the
-// observedTick of the commands planned from it.
+// world's bounded observation (O1) under the creature's regional weather.
+// Its tick is the observedTick of the commands planned from it.
 func (r *Runtime) Observe(creature contracts.EntityID) (contracts.Observation, error) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	env := r.env
-	env.TimeOfDay = r.state.TimeOfDay()
-	return world.Observe(r.state, creature, env)
-}
-
-// baselineEnvironment is a placeholder until internal/telemetry (Wave 1F)
-// provides mapped values.
-func (r *Runtime) baselineEnvironment() contracts.Environment {
-	return contracts.Environment{TimeOfDay: r.state.TimeOfDay(), Daylight: 0.5, Variables: []contracts.EnvironmentValue{}}
+	var fallback contracts.Environment
+	if r.manifest.Climate == nil {
+		fallback = r.state.WorldEnvironment()
+	}
+	return world.Observe(r.state, creature, fallback)
 }
 
 const epochAlphabet = "0123456789abcdefghjkmnpqrstvwxyz"

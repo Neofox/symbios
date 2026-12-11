@@ -1,0 +1,18 @@
+{
+  "description": "Invalid regional weather measurement",
+  "expectPath": "/variables/0/unit",
+  "data": {
+    "timeOfDay": 0.5,
+    "daylight": 0.4,
+    "variables": [
+      {
+        "variable": "wind_speed",
+        "value": 2,
+        "unit": "lux",
+        "source": "simulated",
+        "freshness": "fresh",
+        "updatedTick": 12000
+      }
+    ]
+  }
+}

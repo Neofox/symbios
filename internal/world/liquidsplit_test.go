@@ -382,12 +382,9 @@ func visitedCells(t testing.TB, s *State, id contracts.WaterBodyID) int64 {
 	return n
 }
 
-// TestWritesRestartTheSearch (M15): with 64 visits a step the dam's search
-// is open after a step. A build into a cell of the pool that cuts nothing
-// restarts it from its two seeds at once; a spread into a dug cell beside
-// the pool restarts it in the step's dirty pass, so the step's search ends
-// with fewer cells reached than the same step without the dig.
-func TestWritesRestartTheSearch(t *testing.T) {
+// A cut restarts an open search. Adding an unreached cell preserves the
+// queues and visited regions until the frontier reaches it.
+func TestSplitAfterCutAndSpread(t *testing.T) {
 	slow := LiquidSystem{limits: liquidLimits{Visits: 64}}
 	s := damWorld(t, "pool")
 	damBuild(t, s, slow)
@@ -409,7 +406,7 @@ func TestWritesRestartTheSearch(t *testing.T) {
 		clearCell(t, dug, Cell{10, 4, 63})
 		e := flowOf(t, dug, stepWaterWith(t, dug, slow))
 		stepWaterWith(t, plain, slow)
-		if e.Changes[0].B != blockPos(10, 4, 63) || visitedCells(t, dug, "wb_pool") >= visitedCells(t, plain, "wb_pool") {
+		if e.Changes[0].B != blockPos(10, 4, 63) || visitedCells(t, dug, "wb_pool") != visitedCells(t, plain, "wb_pool") {
 			t.Fatalf("changes %s; reached %d cells, %d without the dig", jsonOf(t, e.Changes), visitedCells(t, dug, "wb_pool"), visitedCells(t, plain, "wb_pool"))
 		}
 		requireRestores(t, dug, "the restart")
@@ -580,4 +577,157 @@ func TestWorldFileSeedsIncludeTheAnchor(t *testing.T) {
 		t.Fatalf("water %s, want %s", jsonOf(t, e.Water.Bodies), jsonOf(t, want))
 	}
 	requireSplitBodiesValid(t, s, "the world file's split")
+}
+
+func TestDamSplitsUnderVolumeOnlyRain(t *testing.T) {
+	s := damWorld(t, "pool")
+	water := LiquidSystem{limits: liquidLimits{Visits: 512}}
+	damBuild(t, s, water)
+	rain := LiquidInput{ID: "rain", Material: "water", MmPerStep: 1, Area: ColumnArea{X0: 2, Z0: 2, X1: 5, Z1: 5}}
+	if err := s.SetLiquidInputs([]LiquidInput{rain}); err != nil {
+		t.Fatal(err)
+	}
+	for step := 1; step <= 64; step++ {
+		out := stepWaterWith(t, s, water)
+		for _, e := range out.Events {
+			if flow := e.Payload.BlocksChangedEvent; flow != nil && len(flow.Changes) > 0 {
+				t.Fatalf("step %d changed %d cells", step, len(flow.Changes))
+			}
+		}
+		if got := s.LiquidLedger("water").InputIn; got != int64(step*4) {
+			t.Fatalf("step %d received %d L", step, got)
+		}
+		requireLedger(t, s, damTotal)
+		if _, ok := s.liquids.index.slotOf("wb_f000001"); ok {
+			t.Logf("split at step %d, tick %d, after %d L", step, s.Tick, step*4)
+			return
+		}
+	}
+	t.Fatal("dam still unsplit after 64 water steps")
+}
+
+// Flood the material from each published anchor. Every physical component
+// must have exactly one anchor, and all wet cells must carry its body's slot.
+func requireWaterComponents(t *testing.T, s *State, want int) {
+	t.Helper()
+	v, x := s.volume, s.liquids.index
+	if got := len(v.Water()); got != want {
+		t.Fatalf("found %d bodies, want %d components", got, want)
+	}
+	seen := map[Cell]bool{}
+	for _, w := range v.Water() {
+		a := cellOf(w.Anchor)
+		if seen[a] || len(w.Pending) != 0 {
+			t.Fatalf("body %s shares a component or still has seeds", w.ID)
+		}
+		slot := mustSlot(t, s, w.ID)
+		queue := []Cell{a}
+		seen[a] = true
+		for n := 0; n < len(queue); n++ {
+			c := queue[n]
+			if v.At(c.X, c.Y, c.Z) != bt.Water || x.slotAt(c) != slot {
+				t.Fatalf("cell %v flooded from %s has material %d slot %d", c, w.ID, v.At(c.X, c.Y, c.Z), x.slotAt(c))
+			}
+			for _, f := range faces {
+				d := Cell{c.X + f.X, c.Y + f.Y, c.Z + f.Z}
+				if v.Inside(d.X, d.Y, d.Z) && v.At(d.X, d.Y, d.Z) == bt.Water && !seen[d] {
+					seen[d] = true
+					queue = append(queue, d)
+				}
+			}
+		}
+	}
+	sx, sy, sz := v.Size()
+	for y := range sy {
+		for z := range sz {
+			for x := range sx {
+				if v.At(x, y, z) == bt.Water && !seen[Cell{x, y, z}] {
+					t.Fatalf("water at (%d,%d,%d) has no anchor", x, y, z)
+				}
+			}
+		}
+	}
+}
+
+func TestRainSpreadsDuringSplit(t *testing.T) {
+	// A narrow channel from x3 through x27 has one basin to its west.
+	// At 120 mm its air cells wait for the 125 mm spreading threshold.
+	set := map[Cell]uint16{}
+	for x := 3; x <= 27; x++ {
+		set[Cell{x, 2, 8}] = bt.Water
+	}
+	for z := 9; z <= 28; z++ {
+		for x := 2; x <= 14; x++ {
+			set[Cell{x, 2, z}] = air
+		}
+	}
+	s := liquidWorld(t, basinCells(set), []contracts.WaterBody{pool("wb_channel", Cell{3, 2, 8}, nil, []int32{0, 0, 25}, 1120)})
+	start := finiteLiters(s)
+	gate := Cell{15, 2, 8}
+	s.editCell(gate, bt.Stone)
+	s.liquids.markDirty([]int32{s.liquids.index.index(Cell{3, 2, 9})})
+	water := LiquidSystem{limits: liquidLimits{Visits: 2}}
+	// The same basin in dry conditions never advances into the western air.
+	dry := s.Clone()
+	for range 5 {
+		for _, e := range stepWaterWith(t, dry, water).Events {
+			if f := e.Payload.BlocksChangedEvent; f != nil && len(f.Changes) > 0 {
+				t.Fatalf("control moved cells without rain: %+v", f.Changes)
+			}
+		}
+	}
+	rain := LiquidInput{ID: "rain", Material: "water", MmPerStep: 32, Area: ColumnArea{X0: 3, Z0: 8, X1: 6, Z1: 8}}
+	if err := s.SetLiquidInputs([]LiquidInput{rain}); err != nil {
+		t.Fatal(err)
+	}
+	checkStep := func(s *State) StepOutput {
+		t.Helper()
+		out := stepWaterWith(t, s, water)
+		requireLedger(t, s, start)
+		if s.LiquidLedger("water").InputIn != int64(s.Tick/5)*32 {
+			t.Fatalf("rain ledger %+v at %d", s.LiquidLedger("water"), s.Tick)
+		}
+		return out
+	}
+	for step := 1; step <= 5; step++ {
+		out := checkStep(s)
+		e := flowOf(t, s, out)
+		if !slices.ContainsFunc(e.Changes, func(c contracts.BlockCellChange) bool {
+			return c.From == "air" && c.To == "water" && c.B.X < 15 && c.B.Z >= 9
+		}) || len(s.liquids.runs[0].splits) != 1 {
+			t.Fatalf("step %d did not grow the west basin during the search: %+v", step, e.Changes)
+		}
+	}
+	for _, tc := range []struct {
+		name   string
+		reopen bool
+		parts  int
+	}{{"disconnected", false, 2}, {"reconnected", true, 1}} {
+		t.Run(tc.name, func(t *testing.T) {
+			a := s.Clone()
+			b := requireRestores(t, a, "mid-search under rain")
+			if tc.reopen {
+				clearCell(t, a, gate)
+				clearCell(t, b, gate)
+			}
+			for step := 6; step <= 32; step++ {
+				e1, e2 := checkStep(a), checkStep(b)
+				if eventsJSON(t, e1.Events) != eventsJSON(t, e2.Events) || hash(t, a) != hash(t, b) {
+					t.Fatalf("restored continuation differs at step %d", step)
+				}
+				if tc.reopen && step == 6 && a.volume.At(gate.X, gate.Y, gate.Z) != bt.Water {
+					t.Fatal("rain did not reconnect the two reached channel ends")
+				}
+				if len(a.liquids.runs[0].splits) == 0 {
+					requireWaterComponents(t, a, tc.parts)
+					if tc.reopen && a.liquids.nextBody != 1 {
+						t.Fatal("reconnection temporarily published a false split")
+					}
+					t.Logf("resolved at water step %d", step)
+					return
+				}
+			}
+			t.Fatal("search did not resolve through continued rain-driven writes")
+		})
+	}
 }

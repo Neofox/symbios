@@ -1,0 +1,86 @@
+{
+  "protocolVersion": "4.1.0",
+  "worldId": "wld_island",
+  "name": "Legacy island without weather",
+  "seed": 20261207,
+  "clock": {
+    "stepMillis": 100,
+    "bioStepMillis": 1000,
+    "dayLengthMillis": 86400000,
+    "startTimeOfDay": 0.25
+  },
+  "placement": {
+    "min": {
+      "x": 16,
+      "y": 1,
+      "z": 16
+    },
+    "max": {
+      "x": 495,
+      "y": 63,
+      "z": 495
+    }
+  },
+  "perception": {
+    "visionRangeMeters": 18,
+    "maxVisibleEntities": 32,
+    "maxKnownPlaces": 32,
+    "maxRecentEvents": 16
+  },
+  "blocks": {
+    "volume": {
+      "origin": {
+        "x": -128,
+        "y": -8,
+        "z": -128
+      },
+      "blockMeters": 0.5,
+      "size": {
+        "x": 512,
+        "y": 80,
+        "z": 512
+      },
+      "chunkSize": 16
+    },
+    "materials": [
+      {
+        "slug": "air",
+        "category": "air",
+        "diggable": false,
+        "placeable": false,
+        "wettable": false
+      },
+      {
+        "slug": "bedrock",
+        "category": "bedrock",
+        "diggable": false,
+        "placeable": false,
+        "wettable": false
+      },
+      {
+        "slug": "water",
+        "category": "fluid",
+        "diggable": false,
+        "placeable": false,
+        "wettable": false,
+        "liquid": {
+          "minDepthMm": 125,
+          "spillHeadMm": 375,
+          "lipLitersPerTick": 125,
+          "stepTicks": 5,
+          "wets": true
+        }
+      }
+    ],
+    "voxelMeters": 0.0625
+  },
+  "inventory": {
+    "slots": 16,
+    "maxStack": 32
+  },
+  "scenery": [],
+  "actions": [],
+  "recipes": [],
+  "environmentVariables": [],
+  "assetManifestVersion": "2.0.0"
+}

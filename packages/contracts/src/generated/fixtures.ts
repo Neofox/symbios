@@ -824,7 +824,7 @@ export const DecisionProposalFixtures: Readonly<Record<string, T.DecisionProposa
 export const DecisionRequestFixtures: Readonly<Record<string, T.DecisionRequest>> = {
   "deliberation-with-budget": {
     "requestId": "req_01jf8z6tzz0a1b2c3d4e5f6g7h",
-    "protocolVersion": "4.0.0",
+    "protocolVersion": "4.1.0",
     "worldId": "wld_island",
     "creatureId": "ent_000001",
     "mode": "deliberation",
@@ -1101,7 +1101,7 @@ export const DecisionRequestFixtures: Readonly<Record<string, T.DecisionRequest>
   },
   "rule-based-no-budget": {
     "requestId": "req_01jf8z6tzz0a1b2c3d4e5f6g7j",
-    "protocolVersion": "4.0.0",
+    "protocolVersion": "4.1.0",
     "worldId": "wld_island",
     "creatureId": "ent_000001",
     "mode": "deliberation",
@@ -1724,6 +1724,62 @@ export const EnvironmentFixtures: Readonly<Record<string, T.Environment>> = {
         "source": "simulated",
         "freshness": "missing",
         "updatedTick": 35990
+      }
+    ]
+  },
+  "regional-weather": {
+    "timeOfDay": 0.5,
+    "daylight": 0.45,
+    "region": "southeast",
+    "seasonalCondition": "warm_wet",
+    "variables": [
+      {
+        "variable": "daylight",
+        "value": 0.45,
+        "unit": "relative",
+        "source": "simulated",
+        "freshness": "fresh",
+        "updatedTick": 12000
+      },
+      {
+        "variable": "air_temperature",
+        "value": 18.25,
+        "unit": "celsius",
+        "source": "simulated",
+        "freshness": "fresh",
+        "updatedTick": 12000
+      },
+      {
+        "variable": "humidity",
+        "value": 85,
+        "unit": "percent",
+        "source": "simulated",
+        "freshness": "fresh",
+        "updatedTick": 12000
+      },
+      {
+        "variable": "precipitation_rate",
+        "value": 6,
+        "unit": "millimeters_per_hour",
+        "source": "simulated",
+        "freshness": "fresh",
+        "updatedTick": 12000
+      },
+      {
+        "variable": "cloud_cover",
+        "value": 0.7,
+        "unit": "relative",
+        "source": "simulated",
+        "freshness": "fresh",
+        "updatedTick": 12000
+      },
+      {
+        "variable": "wind_speed",
+        "value": 3.5,
+        "unit": "meters_per_second",
+        "source": "simulated",
+        "freshness": "fresh",
+        "updatedTick": 12000
       }
     ]
   },
@@ -2978,7 +3034,7 @@ export const StreamMessageFixtures: Readonly<Record<string, T.StreamMessage>> = 
   },
   "hello": {
     "type": "hello",
-    "protocolVersion": "4.0.0",
+    "protocolVersion": "4.1.0",
     "worldId": "wld_island",
     "epoch": "ep_01jf8yzz7q3m2w4k6t8v0b2n4p",
     "serverUnixMillis": 1796637600000,
@@ -3206,15 +3262,21 @@ export const WorldEventFixtures: Readonly<Record<string, T.WorldEvent>> = {
 
 export const WorldManifestFixtures: Readonly<Record<string, T.WorldManifest>> = {
   "island": {
-    "protocolVersion": "4.0.0",
+    "protocolVersion": "4.1.0",
     "worldId": "wld_island",
     "name": "Genesis Island",
     "seed": 20261207,
     "clock": {
       "stepMillis": 100,
       "bioStepMillis": 1000,
-      "dayLengthMillis": 86400000,
+      "dayLengthMillis": 43200000,
       "startTimeOfDay": 0.25
+    },
+    "climate": {
+      "yearLengthDays": 60,
+      "axialTiltDegrees": 25,
+      "latitudeDegrees": 40,
+      "regionLayout": "quadrants"
     },
     "placement": {
       "min": {
@@ -4026,15 +4088,104 @@ export const WorldManifestFixtures: Readonly<Record<string, T.WorldManifest>> = 
       "air_temperature",
       "humidity",
       "soil_moisture",
-      "co2_level"
+      "co2_level",
+      "precipitation_rate",
+      "cloud_cover",
+      "wind_speed"
     ],
+    "assetManifestVersion": "2.0.0"
+  },
+  "without-climate": {
+    "protocolVersion": "4.1.0",
+    "worldId": "wld_island",
+    "name": "Legacy island without weather",
+    "seed": 20261207,
+    "clock": {
+      "stepMillis": 100,
+      "bioStepMillis": 1000,
+      "dayLengthMillis": 86400000,
+      "startTimeOfDay": 0.25
+    },
+    "placement": {
+      "min": {
+        "x": 16,
+        "y": 1,
+        "z": 16
+      },
+      "max": {
+        "x": 495,
+        "y": 63,
+        "z": 495
+      }
+    },
+    "perception": {
+      "visionRangeMeters": 18,
+      "maxVisibleEntities": 32,
+      "maxKnownPlaces": 32,
+      "maxRecentEvents": 16
+    },
+    "blocks": {
+      "volume": {
+        "origin": {
+          "x": -128,
+          "y": -8,
+          "z": -128
+        },
+        "blockMeters": 0.5,
+        "size": {
+          "x": 512,
+          "y": 80,
+          "z": 512
+        },
+        "chunkSize": 16
+      },
+      "materials": [
+        {
+          "slug": "air",
+          "category": "air",
+          "diggable": false,
+          "placeable": false,
+          "wettable": false
+        },
+        {
+          "slug": "bedrock",
+          "category": "bedrock",
+          "diggable": false,
+          "placeable": false,
+          "wettable": false
+        },
+        {
+          "slug": "water",
+          "category": "fluid",
+          "diggable": false,
+          "placeable": false,
+          "wettable": false,
+          "liquid": {
+            "minDepthMm": 125,
+            "spillHeadMm": 375,
+            "lipLitersPerTick": 125,
+            "stepTicks": 5,
+            "wets": true
+          }
+        }
+      ],
+      "voxelMeters": 0.0625
+    },
+    "inventory": {
+      "slots": 16,
+      "maxStack": 32
+    },
+    "scenery": [],
+    "actions": [],
+    "recipes": [],
+    "environmentVariables": [],
     "assetManifestVersion": "2.0.0"
   },
 };
 
 export const WorldSnapshotFixtures: Readonly<Record<string, T.WorldSnapshot>> = {
   "island-midmorning": {
-    "protocolVersion": "4.0.0",
+    "protocolVersion": "4.1.0",
     "worldId": "wld_island",
     "epoch": "ep_01jf8yzz7q3m2w4k6t8v0b2n4p",
     "revision": 100,
@@ -4284,7 +4435,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
   "breach-the-lake": [
     {
       "type": "hello",
-      "protocolVersion": "4.0.0",
+      "protocolVersion": "4.1.0",
       "worldId": "wld_island",
       "epoch": "ep_01jf8yzz7q3m2w4k6t8v0b2n4p",
       "serverUnixMillis": 1796637600000,
@@ -4295,7 +4446,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
     {
       "type": "snapshot",
       "snapshot": {
-        "protocolVersion": "4.0.0",
+        "protocolVersion": "4.1.0",
         "worldId": "wld_island",
         "epoch": "ep_01jf8yzz7q3m2w4k6t8v0b2n4p",
         "revision": 100,
@@ -5374,7 +5525,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
   "build-a-wall": [
     {
       "type": "hello",
-      "protocolVersion": "4.0.0",
+      "protocolVersion": "4.1.0",
       "worldId": "wld_island",
       "epoch": "ep_01jf8yzz7q3m2w4k6t8v0b2n4p",
       "serverUnixMillis": 1796637600000,
@@ -5385,7 +5536,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
     {
       "type": "snapshot",
       "snapshot": {
-        "protocolVersion": "4.0.0",
+        "protocolVersion": "4.1.0",
         "worldId": "wld_island",
         "epoch": "ep_01jf8yzz7q3m2w4k6t8v0b2n4p",
         "revision": 100,
@@ -5915,7 +6066,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
   "dig-a-hole": [
     {
       "type": "hello",
-      "protocolVersion": "4.0.0",
+      "protocolVersion": "4.1.0",
       "worldId": "wld_island",
       "epoch": "ep_01jf8yzz7q3m2w4k6t8v0b2n4p",
       "serverUnixMillis": 1796637600000,
@@ -5926,7 +6077,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
     {
       "type": "snapshot",
       "snapshot": {
-        "protocolVersion": "4.0.0",
+        "protocolVersion": "4.1.0",
         "worldId": "wld_island",
         "epoch": "ep_01jf8yzz7q3m2w4k6t8v0b2n4p",
         "revision": 100,
@@ -6456,7 +6607,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
   "epoch-change": [
     {
       "type": "hello",
-      "protocolVersion": "4.0.0",
+      "protocolVersion": "4.1.0",
       "worldId": "wld_island",
       "epoch": "ep_01jf8yzz7q3m2w4k6t8v0b2n4p",
       "serverUnixMillis": 1796637600000,
@@ -6467,7 +6618,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
     {
       "type": "snapshot",
       "snapshot": {
-        "protocolVersion": "4.0.0",
+        "protocolVersion": "4.1.0",
         "worldId": "wld_island",
         "epoch": "ep_01jf8yzz7q3m2w4k6t8v0b2n4p",
         "revision": 100,
@@ -6712,7 +6863,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
     },
     {
       "type": "hello",
-      "protocolVersion": "4.0.0",
+      "protocolVersion": "4.1.0",
       "worldId": "wld_island",
       "epoch": "ep_01jf9a0b1c2d3e4f5g6h7j8k9m",
       "serverUnixMillis": 1796637600000,
@@ -6757,7 +6908,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
   "island-walk": [
     {
       "type": "hello",
-      "protocolVersion": "4.0.0",
+      "protocolVersion": "4.1.0",
       "worldId": "wld_island",
       "epoch": "ep_01jf8yzz7q3m2w4k6t8v0b2n4p",
       "serverUnixMillis": 1796637600000,
@@ -6768,7 +6919,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
     {
       "type": "snapshot",
       "snapshot": {
-        "protocolVersion": "4.0.0",
+        "protocolVersion": "4.1.0",
         "worldId": "wld_island",
         "epoch": "ep_01jf8yzz7q3m2w4k6t8v0b2n4p",
         "revision": 100,
@@ -7249,7 +7400,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
   "revision-gap": [
     {
       "type": "hello",
-      "protocolVersion": "4.0.0",
+      "protocolVersion": "4.1.0",
       "worldId": "wld_island",
       "epoch": "ep_01jf8yzz7q3m2w4k6t8v0b2n4p",
       "serverUnixMillis": 1796637600000,
@@ -7260,7 +7411,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
     {
       "type": "snapshot",
       "snapshot": {
-        "protocolVersion": "4.0.0",
+        "protocolVersion": "4.1.0",
         "worldId": "wld_island",
         "epoch": "ep_01jf8yzz7q3m2w4k6t8v0b2n4p",
         "revision": 100,

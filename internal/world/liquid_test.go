@@ -260,6 +260,8 @@ func TestLiquidStateRestoreRefusesDamage(t *testing.T) {
 	}
 	for name, edit := range map[string]func(*checkpoint){
 		"no liquid":        func(c *checkpoint) { c.Liquids = nil },
+		"denied unknown":   func(c *checkpoint) { c.Liquids[0].Denied = []contracts.WaterBodyID{"wb_none"} },
+		"denied twice":     func(c *checkpoint) { c.Liquids[0].Denied = []contracts.WaterBodyID{"wb_test", "wb_test"} },
 		"material":         func(c *checkpoint) { c.Liquids[0].Material = "dirt" },
 		"dirty order":      func(c *checkpoint) { c.Liquids[0].Dirty = []int64{9, 5} },
 		"dirty outside":    func(c *checkpoint) { c.Liquids[0].Dirty = []int64{32 * 32 * 32} },

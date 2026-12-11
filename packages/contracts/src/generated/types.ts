@@ -1262,19 +1262,33 @@ export interface FreshnessPolicy {
 // ---- environment.schema.json ----
 
 /**
- * Effective environment used by the simulation after sensor mapping. Raw readings are stored
- * separately (SensorReading).
+ * Effective environment used by the simulation. For regional weather, world snapshots and
+ * stream deltas sample the fixed island spawn quadrant (southeast); creature observations
+ * sample the quadrant containing the creature. Raw sensor readings are stored separately.
  */
 export interface Environment {
   /** Fraction of the simulated day: 0 is midnight, 0.5 is noon. */
   timeOfDay: UnitInterval;
   /** Effective light level driving lighting and photosynthesis. */
   daylight: UnitInterval;
+  region?: WeatherRegion;
+  seasonalCondition?: SeasonalCondition;
   variables: EnvironmentValue[];
 }
 
-export type EnvironmentVariable = "daylight" | "air_temperature" | "humidity" | "soil_moisture" | "co2_level";
-export const EnvironmentVariableValues = ["daylight", "air_temperature", "humidity", "soil_moisture", "co2_level"] as const satisfies readonly EnvironmentVariable[];
+/** Stable local block-volume quadrant, as defined by WeatherRegionLayout. */
+export type WeatherRegion = "northwest" | "northeast" | "southwest" | "southeast";
+export const WeatherRegionValues = ["northwest", "northeast", "southwest", "southeast"] as const satisfies readonly WeatherRegion[];
+
+/**
+ * Regional condition derived from rolling temperature and moisture under the active weather
+ * law.
+ */
+export type SeasonalCondition = "cool_dry" | "cool_wet" | "warm_dry" | "warm_wet";
+export const SeasonalConditionValues = ["cool_dry", "cool_wet", "warm_dry", "warm_wet"] as const satisfies readonly SeasonalCondition[];
+
+export type EnvironmentVariable = "daylight" | "air_temperature" | "humidity" | "soil_moisture" | "co2_level" | "precipitation_rate" | "cloud_cover" | "wind_speed";
+export const EnvironmentVariableValues = ["daylight", "air_temperature", "humidity", "soil_moisture", "co2_level", "precipitation_rate", "cloud_cover", "wind_speed"] as const satisfies readonly EnvironmentVariable[];
 
 export type EnvironmentSource = "simulated" | "real" | "hybrid";
 export const EnvironmentSourceValues = ["simulated", "real", "hybrid"] as const satisfies readonly EnvironmentSource[];
@@ -1561,9 +1575,12 @@ export interface SensorReading {
 export type SensorMetric = "illuminance" | "air_temperature" | "relative_humidity" | "soil_moisture" | "co2_concentration";
 export const SensorMetricValues = ["illuminance", "air_temperature", "relative_humidity", "soil_moisture", "co2_concentration"] as const satisfies readonly SensorMetric[];
 
-/** lux; celsius; percent (relative humidity, 0-100); relative (calibrated 0-1); ppm. */
-export type SensorUnit = "lux" | "celsius" | "percent" | "relative" | "ppm";
-export const SensorUnitValues = ["lux", "celsius", "percent", "relative", "ppm"] as const satisfies readonly SensorUnit[];
+/**
+ * lux, celsius, percent (relative humidity, 0-100), relative (fraction, 0-1), ppm,
+ * millimeters_per_hour (liquid precipitation rate), meters_per_second (wind speed).
+ */
+export type SensorUnit = "lux" | "celsius" | "percent" | "relative" | "ppm" | "millimeters_per_hour" | "meters_per_second";
+export const SensorUnitValues = ["lux", "celsius", "percent", "relative", "ppm", "millimeters_per_hour", "meters_per_second"] as const satisfies readonly SensorUnit[];
 
 export type ReadingQuality = "good" | "degraded" | "invalid";
 export const ReadingQualityValues = ["good", "degraded", "invalid"] as const satisfies readonly ReadingQuality[];
@@ -1841,6 +1858,11 @@ export interface WorldManifest {
    */
   seed: number;
   clock: ClockRules;
+  /**
+   * Optional regional weather and celestial calendar. An omitted climate retains the legacy
+   * environment.
+   */
+  climate?: ClimateRules;
   placement: PlacementBounds;
   perception: PerceptionRules;
   blocks: BlockRules;
@@ -1932,6 +1954,27 @@ export interface LiquidRules {
 
 export type BlockCategory = "air" | "ground" | "building" | "fluid" | "bedrock";
 export const BlockCategoryValues = ["air", "ground", "building", "fluid", "bedrock"] as const satisfies readonly BlockCategory[];
+
+/**
+ * Celestial parameters and partition of the horizontal block volume for the regional climate
+ * law. Each day of the year lasts clock.dayLengthMillis milliseconds.
+ */
+export interface ClimateRules {
+  yearLengthDays: number;
+  axialTiltDegrees: number;
+  /** North is positive. */
+  latitudeDegrees: number;
+  regionLayout: WeatherRegionLayout;
+}
+
+/**
+ * quadrants partitions all local block columns, at every height. West has 0 <= x <
+ * floor(size.x/2); east has floor(size.x/2) <= x < size.x. North has 0 <= z <
+ * floor(size.z/2); south has floor(size.z/2) <= z < size.z. The four intersections are
+ * northwest, northeast, southwest and southeast.
+ */
+export type WeatherRegionLayout = "quadrants";
+export const WeatherRegionLayoutValues = ["quadrants"] as const satisfies readonly WeatherRegionLayout[];
 
 export interface ClockRules {
   /** Fixed authoritative step (default 100 ms = 10 Hz). */
