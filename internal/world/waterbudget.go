@@ -129,6 +129,13 @@ func (s *State) WaterBudget() WaterBudget {
 	return b
 }
 
+// The checkpoint bounds both the cumulative input and the combined
+// available and excavated stock. Repartitioning preserves their sum.
+func (l fieldLedger) fitsCompost(units int64) bool {
+	stock := l.OpeningNutrients + l.CompostNutrients - l.UptakeNutrients
+	return units <= fieldLimit-l.CompostNutrients && units <= fieldLimit-stock
+}
+
 func (l fieldLedger) valid() bool {
 	for _, n := range [...]int64{l.OpeningML, l.OpeningNutrients, l.AdmittedRainML, l.ExcludedRainML,
 		l.SurfaceToSeaML, l.SurfaceToSpringML, l.GroundwaterToSeaML, l.OpenEvaporationML, l.FilmEvaporationML, l.SoilEvaporationML, l.UptakeML,

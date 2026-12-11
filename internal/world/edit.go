@@ -172,10 +172,6 @@ func (s *State) reachesBlock(actor *contracts.Entity, kind contracts.ActionKind,
 	return blockInReach(actor.Transform.Position, s.volume.Spec(), p, def.RangeMeters)
 }
 
-func digYield(m contracts.BlockMaterial) []contracts.ItemStack {
-	return []contracts.ItemStack{{ItemType: *m.Yields, Quantity: 1}}
-}
-
 // checkDig runs dig's checks in their refusal order, at admission and again
 // at completion.
 func (s *State) checkDig(actor *contracts.Entity, cmd contracts.ActionCommand) (Cell, contracts.BlockMaterial, contracts.ActionReasonCode) {
@@ -193,7 +189,7 @@ func (s *State) checkDig(actor *contracts.Entity, cmd contracts.ActionCommand) (
 	case s.wouldUnsupport(p):
 		return c, m, contracts.ActionReasonCodeWouldUnsupport
 	}
-	_, _, reason := s.planTransfer(actor, nil, digYield(m))
+	_, _, reason := s.planTransfer(actor, nil, s.digYieldAt(c, m))
 	return c, m, reason
 }
 
@@ -210,7 +206,7 @@ func completeDig(s *State, actor *contracts.Entity, cmd contracts.ActionCommand,
 	if reason != "" {
 		return reason
 	}
-	changes, ok := s.transferItems(actor, nil, digYield(m))
+	changes, ok := s.transferItems(actor, nil, s.digYieldAt(c, m))
 	if !ok {
 		return contracts.ActionReasonCodeInventoryFull // unreachable: checkDig planned this transfer
 	}
@@ -246,7 +242,11 @@ func (s *State) checkBuild(actor *contracts.Entity, cmd contracts.ActionCommand)
 		return c, m, contracts.ActionReasonCodeCellNotEmpty
 	case !s.neighbourIs(c, contracts.BlockCategoryGround, contracts.BlockCategoryBuilding, contracts.BlockCategoryBedrock):
 		return c, m, contracts.ActionReasonCodeNoSupport
-	case s.placementBlocked(p.Cell):
+	case s.placementBlocked(p.Cell) || !s.canAmend(c, m):
+		return c, m, contracts.ActionReasonCodePlacementBlocked
+	// Only a build can introduce an exported chunk. A dig starts with
+	// a non-air cell, and even an emptied chunk retains its revision.
+	case s.liquids.exportedChunks >= maxExportedChunks && s.newCellBatch().needsExport(s.volume.ChunkOf(c.X, c.Y, c.Z)):
 		return c, m, contracts.ActionReasonCodePlacementBlocked
 	}
 	return c, m, ""
@@ -273,6 +273,9 @@ func completeBuild(s *State, actor *contracts.Entity, cmd contracts.ActionComman
 		return contracts.ActionReasonCodeInsufficientResources // unreachable: checkBuild counted the item
 	}
 	cells, water := s.editCell(c, m)
+	if s.fields != nil {
+		s.applyAmendment(c, s.bundle.fields.profiles[m].CompostDose)
+	}
 	e := s.blocksChanged(contracts.BlockChangeCauseBuild, cells, nil)
 	e.Water = water
 	emitBlocksChanged(out, cmd, e)

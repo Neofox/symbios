@@ -186,10 +186,10 @@ func (ActionSystem) Dirty(*State) []int { return nil }
 
 // Spec declares the actions after the liquids. An action's step moves
 // creatures, edits blocks and scenery (which dirties the liquids), changes
-// inventories and finishes commands.
+// soil and inventories, and finishes commands.
 func (ActionSystem) Spec() SystemSpec {
-	all := []Facet{FacetEntities, FacetActions, FacetCommands, FacetBlocks, FacetLiquids, FacetScenery}
-	return SystemSpec{Version: 1, After: []string{"liquids"}, Reads: all, Writes: slices.Clone(all),
+	all := []Facet{FacetEntities, FacetActions, FacetCommands, FacetBlocks, FacetLiquids, FacetScenery, FacetFields}
+	return SystemSpec{Version: 2, After: []string{"liquids"}, Reads: all, Writes: slices.Clone(all),
 		Emits: []string{"action_status_changed", "blocks_changed", "inventory_changed"}}
 }
 

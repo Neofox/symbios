@@ -23,6 +23,23 @@ func (p *fieldPatch) sheltered(i int) bool {
 
 func compareSurface(a fieldSurface, b Cell) int { return compareBed(a.bed, b) }
 
+// These indices follow patch key and then first supporting bed order.
+// Valid only until the next terrain edit, including across a patch copy.
+type zoneIndex struct{ patch, zone int }
+
+func (s *State) zoneIndexAt(c Cell) (zoneIndex, bool) {
+	i, ok := s.fields.patchIndex(s.bundle.fields.patchKey(c.X, c.Z))
+	if !ok {
+		return zoneIndex{}, false
+	}
+	surfaces := s.fields.Patches[i].terrain
+	j, ok := slices.BinarySearchFunc(surfaces, c, compareSurface)
+	if !ok || surfaces[j].zone == 0 {
+		return zoneIndex{}, false
+	}
+	return zoneIndex{i, surfaces[j].zone - 1}, true
+}
+
 func (s *State) indexSurface(bed Cell) fieldSurface {
 	f := fieldSurface{bed: bed, region: slices.Index(weatherRegions[:], s.weatherRegionAt(bed.X, bed.Z))}
 	for i, off := range cardinal {

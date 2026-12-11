@@ -86,7 +86,7 @@ func TestCheckpointV8CarriesScheduleProtocolAndCursor(t *testing.T) {
 	}
 	wantJSON := []map[string]any{
 		{"name": "liquids", "version": 3.0, "cadence": 5.0, "phase": 0.0},
-		{"name": "actions", "version": 1.0, "cadence": 1.0, "phase": 0.0},
+		{"name": "actions", "version": 2.0, "cadence": 1.0, "phase": 0.0},
 	}
 	if !reflect.DeepEqual(head.Schedule, wantJSON) {
 		t.Fatalf("saved schedule %v, want %v", head.Schedule, wantJSON)
@@ -95,7 +95,7 @@ func TestCheckpointV8CarriesScheduleProtocolAndCursor(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got, want := r.schedule, []ScheduleEntry{{"liquids", 3, 5, 0}, {"actions", 1, 1, 0}}; !reflect.DeepEqual(got, want) {
+	if got, want := r.schedule, []ScheduleEntry{{"liquids", 3, 5, 0}, {"actions", 2, 1, 0}}; !reflect.DeepEqual(got, want) {
 		t.Fatalf("restored schedule %v, want %v", got, want)
 	}
 	if r.DurableCursor() != 42 {
@@ -183,11 +183,19 @@ func TestKernelRefusesAChangedSchedule(t *testing.T) {
 					t.Errorf("error %q does not name %s", err, w)
 				}
 			}
-			if want := []ScheduleEntry{{"liquids", 3, 5, 0}, {"actions", 1, 1, 0}}; !reflect.DeepEqual(r.schedule, want) {
+			if want := []ScheduleEntry{{"liquids", 3, 5, 0}, {"actions", 2, 1, 0}}; !reflect.DeepEqual(r.schedule, want) {
 				t.Errorf("a refused kernel rewrote the schedule: %v", r.schedule)
 			}
 		})
 	}
+	t.Run("prior action law", func(t *testing.T) {
+		prior := []ScheduleEntry{{"liquids", 3, 5, 0}, {"actions", 1, 1, 0}}
+		r := restore(patchCheckpoint(t, b, "schedule", prior))
+		_, err := NewKernel(r, []System{LiquidSystem{}, ActionSystem{}})
+		if !errors.Is(err, ErrScheduleChanged) || !strings.Contains(err.Error(), "actions") || !reflect.DeepEqual(r.schedule, prior) {
+			t.Fatalf("prior action schedule %v, error %v", r.schedule, err)
+		}
+	})
 	t.Run("same schedule", func(t *testing.T) {
 		if _, err := NewKernel(restore(b), []System{LiquidSystem{}, ActionSystem{}}); err != nil {
 			t.Fatal(err)
@@ -211,7 +219,7 @@ func TestKernelRefusesAChangedSchedule(t *testing.T) {
 		if _, err := NewKernel(r, []System{liquidsAs{version: 3}, ActionSystem{}}); err != nil {
 			t.Fatal(err)
 		}
-		if want := []ScheduleEntry{{"liquids", 3, 5, 0}, {"actions", 1, 1, 0}}; !reflect.DeepEqual(r.schedule, want) {
+		if want := []ScheduleEntry{{"liquids", 3, 5, 0}, {"actions", 2, 1, 0}}; !reflect.DeepEqual(r.schedule, want) {
 			t.Fatalf("bound schedule %v, want %v", r.schedule, want)
 		}
 	})
