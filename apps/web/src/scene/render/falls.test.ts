@@ -51,6 +51,31 @@ const pools = (levelMm: number, liquid = "water") =>
   }, [body("low", { x: 5, y: 3, z: 4 }, -300), body("up", { x: 4, y: 5, z: 4 }, levelMm, "spring", [{ at: { x: 4, y: 5, z: 4 }, to: "low" }])], undefined, undefined, liquid === "water" ? [] : [TEST_SLURRY]);
 
 describe("fall emitters (plan 5, V3)", () => {
+  it("waits for a refilling spring-fed pool to reach its spill head before drawing the next fall", () => {
+    const cascade = (level: number) => fixture((set) => {
+      floor(set);
+      set(3, 6, 4, "stone");
+      set(3, 7, 4, "water");
+      for (let z = 4; z < 8; z++) {
+        set(4, 4, z, "stone");
+        set(4, 5, z, "water");
+      }
+      set(5, 3, 4, "water");
+    }, [
+      body("low", { x: 5, y: 3, z: 4 }, -300),
+      body("pool", { x: 4, y: 5, z: 4 }, level, "pool", [{ at: { x: 4, y: 5, z: 4 }, to: "low" }]),
+      body("spring", { x: 3, y: 7, z: 4 }, 1875, "spring", [{ at: { x: 3, y: 7, z: 4 }, to: "pool" }]),
+    ]);
+    const rig = createFalls();
+    const filling = cascade(799), full = cascade(875);
+    rig.apply(filling.ground, undefined);
+    expect(rig.stats()).toMatchObject({ emitters: 2, cubes: 32 });
+    const { ground, pub } = editBetween(filling, full);
+    rig.apply(ground, pub);
+    expect(rig.stats()).toMatchObject({ emitters: 2, cubes: 64 });
+    rig.dispose();
+  });
+
   it("a stranded 94 L pool keeps its outlet but stops drawing water after the last discharge", () => {
     const pocket = (level: number) => fixture((set) => {
       floor(set);

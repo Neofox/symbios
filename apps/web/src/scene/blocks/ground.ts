@@ -225,6 +225,11 @@ export class Ground {
     return ord === undefined ? [] : (this.#bodyChunks.get(ord) ?? []);
   }
 
+  /** Configured spill head for a verified liquid cell, in millimetres. */
+  spillHeadMm(at: BlockPos): number | undefined {
+    return this.#rules.materials[this.store.materialAt(at)]?.liquid?.spillHeadMm;
+  }
+
   /**
    * The nearest exposed solid top at or below `y`, in the column holding (x, z), or undefined.
    * A solid block whose top lies above the probe is skipped, so a probe inside a block finds the

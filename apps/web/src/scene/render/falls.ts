@@ -193,13 +193,27 @@ export function createFalls(): FallsRig {
     if (!current) return;
     expires = Infinity;
     const supplied = new Set<string>();
+    const volume = current.store.volume;
+    const base = baseMm(volume);
+    const layer = Math.round(volume.blockMeters * 1000);
     // Each target is strictly lower, so one pass covers the entire chain.
     for (const b of [...current.store.water].sort((a, b) => b.levelMm - a.levelMm)) {
       const until = draining.get(b.id) ?? 0;
       if (until > now) expires = Math.min(expires, until);
       else draining.delete(b.id);
       if (b.kind === "sea" || (b.inflowLitersPerTick ?? 0) > 0 || until > now) supplied.add(b.id);
-      if (supplied.has(b.id)) for (const f of b.falls) supplied.add(f.to);
+      if (!supplied.has(b.id) || !b.falls.length) continue;
+      // A reconnected lake may still retain the entire spring input. Use the
+      // lowest visible outlet layer as a proxy for the engine's lowest lip.
+      // An actual loss above takes precedence over this visual estimate.
+      if (b.kind === "pool" && until <= now) {
+        const spillHead = current.spillHeadMm(b.anchor) ?? Infinity;
+        if (!b.falls.some(({ at }) => b.levelMm >= base + layer * at.y + spillHead)) {
+          supplied.delete(b.id);
+          continue;
+        }
+      }
+      for (const f of b.falls) supplied.add(f.to);
     }
     const active = [...emitters.values()].filter((e) => supplied.has(e.from));
     if (drawn.length !== active.length || active.some((e, i) => drawn[i]?.emitter !== e)) {
