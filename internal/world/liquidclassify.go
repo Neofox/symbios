@@ -170,6 +170,10 @@ func (s *State) creatureCell(c Cell) bool {
 	if feet == nil {
 		feet = s.creatureFeet()
 	}
+	return occupiedByCreature(feet, c)
+}
+
+func occupiedByCreature(feet []Cell, c Cell) bool {
 	j, _ := slices.BinarySearchFunc(feet, c, compareColumn)
 	for ; j < len(feet) && compareColumn(feet[j], c) == 0; j++ {
 		if inBody(feet[j], c, 3) {

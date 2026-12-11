@@ -712,7 +712,8 @@ func TestW3FullTableLevelChange(t *testing.T) {
 	}
 }
 
-func TestW3SharedClaimantDepth(t *testing.T) {
+func sharedClaimantBasin(t *testing.T, filmML int64) *State {
+	t.Helper()
 	m, cat := fieldTestInputs(t)
 	center := Cell{3, 2, 3}
 	s := liquidTestState(t, m, cat, func(x, y, z int) uint16 {
@@ -730,10 +731,15 @@ func TestW3SharedClaimantDepth(t *testing.T) {
 	for _, x := range []int{2, 4} {
 		bed := Cell{x, 1, 3}
 		p := terrainPatch(t, s, bed)
-		p.Beds = creditFilm(p.Beds, bedBalance{Bed: bed, FilmML: 100000})
-		s.fields.AdmittedRainML += 100000
-		s.queuePool(bed, 100000)
+		p.Beds = creditFilm(p.Beds, bedBalance{Bed: bed, FilmML: filmML})
+		s.fields.AdmittedRainML += filmML
+		s.queuePool(bed, filmML)
 	}
+	return s
+}
+
+func TestW3SharedClaimantDepth(t *testing.T) {
+	s := sharedClaimantBasin(t, 100000)
 	for _, state := range []*State{s, requireRestores(t, s, "shared-claimant projection")} {
 		r := state.LabTickReading()
 		if r.CapacityLimited || state.WaterBudget().PendingML != 200000 {
@@ -745,6 +751,73 @@ func TestW3SharedClaimantDepth(t *testing.T) {
 			if g.DepthMM != 400 || g.Body != "wb_head" || !blockNav(t, state).Standable(Cell{x, 2, 3}) {
 				t.Fatalf("settled 300 L geometry %+v", g)
 			}
+		}
+	}
+}
+
+func occupiedClaimantBasin(t *testing.T, filmML int64) *State {
+	t.Helper()
+	s := sharedClaimantBasin(t, filmML)
+	actor := workCreature("ent_000001", 0, 0)
+	actor.Transform.Position = s.volume.Spec().Origin
+	if err := s.Insert(actor); err != nil {
+		t.Fatal(err)
+	}
+	placeCreature(t, s, actor.ID, Cell{2, 2, 3})
+	return s
+}
+
+func TestW3OccupiedClaimantDepth(t *testing.T) {
+	s := occupiedClaimantBasin(t, 130000)
+	occupied, open := Cell{2, 2, 3}, Cell{4, 2, 3}
+	restored := requireRestores(t, s, "creature in claimant column")
+	for _, state := range []*State{s, restored} {
+		if state.classify(occupied, waterSpec(t, state)).Kind != waitCreature || !blockNav(t, state).Standable(open) {
+			t.Fatal("occupied claimant or initially passable approach missing")
+		}
+		before := state.LabTickReading()
+		if !before.CapacityLimited || before.Delay == nil || before.Delay.Bed != (Cell{3, 1, 3}) || before.Delay.FundedML != 130000 {
+			t.Errorf("360 L has only two receiving columns; expected a delay at the open approach, got %+v", before.Delay)
+		}
+		fieldWaterStep(t, state, LiquidSystem{})
+		b := state.WaterBudget()
+		if b.FiniteML != 360000 || b.FieldInML != 260000 || b.FilmML != 0 || b.ResidualML != 0 {
+			t.Fatalf("both funded films must reach the receiver: %+v", b)
+		}
+		for _, x := range []int{3, 4} {
+			g := state.LabGroundAt(Cell{x, 1, 3})
+			if g.DepthMM != 720 || g.Body != "wb_head" || blockNav(t, state).Standable(Cell{x, 2, 3}) {
+				t.Fatalf("resolved open column %+v", g)
+			}
+		}
+		g := state.LabGroundAt(Cell{occupied.X, occupied.Y - 1, occupied.Z})
+		if g.DepthMM != 0 || waitingOf(state, occupied) != reasonCreature {
+			t.Fatalf("occupied column admitted liquid: %+v", g)
+		}
+	}
+	if mustHash(t, s) != mustHash(t, restored) {
+		t.Fatal("restored occupied claimant diverged")
+	}
+}
+
+// An occupied claimant can be the only remaining film donor. Its wet
+// neighbour receives the litres and is the site whose passability changes.
+func TestW3OccupiedOnlyOffer(t *testing.T) {
+	s := occupiedClaimantBasin(t, 50000)
+	fieldWaterStep(t, s, LiquidSystem{})
+	bed := Cell{2, 1, 3}
+	p := terrainPatch(t, s, bed)
+	p.Beds = creditFilm(p.Beds, bedBalance{Bed: bed, FilmML: 160000})
+	s.fields.AdmittedRainML += 160000
+	s.queuePool(bed, 160000)
+	for _, state := range []*State{s, requireRestores(t, s, "occupied sole film donor")} {
+		before := state.LabTickReading()
+		if !before.CapacityLimited || before.Delay == nil || before.Delay.Source != bed || before.Delay.Bed != (Cell{3, 1, 3}) || before.Delay.FundedML != 160000 {
+			t.Errorf("occupied film donor must identify its receiving neighbour: %+v", before.Delay)
+		}
+		fieldWaterStep(t, state, LiquidSystem{})
+		if depth := state.LabGroundAt(Cell{3, 1, 3}).DepthMM; depth != 720 || state.LabGroundAt(bed).DepthMM != 0 || blockNav(t, state).Standable(Cell{3, 2, 3}) {
+			t.Fatalf("real receiver depth %d", depth)
 		}
 	}
 }

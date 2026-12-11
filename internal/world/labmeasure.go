@@ -166,9 +166,10 @@ func (f *fieldState) measuredStock() labStock {
 }
 
 // LabCapacityDelay localizes a funded, settled hold which would occupy
-// the second body cell on a currently standable support.
+// the second body cell on a currently standable support. Source owns the
+// pending film. Bed is the support whose access changes.
 type LabCapacityDelay struct {
-	Bed                                                           Cell
+	Bed, Source                                                   Cell
 	OfferML, FundedML, FilmUL, CommittedDepthMM, ProjectedDepthMM int64
 	Since                                                         contracts.Tick
 	Bodies, RoutingSeeds                                          int
@@ -191,6 +192,15 @@ func (s *State) poolWait() (contracts.Tick, *LabCapacityDelay) {
 		layers  []int32
 	}
 	var shared [maxLiquidBodies + 1]projection
+	// Resolve occupancy only for funded offers, once per reading. The
+	// writer will credit a film even while a creature prevents spread.
+	feet := s.liquids.feet
+	occupied := func(c Cell) bool {
+		if feet == nil {
+			feet = s.creatureFeet()
+		}
+		return occupiedByCreature(feet, c)
+	}
 	receiver := func(bed Cell) bodySlot {
 		foot := Cell{bed.X, bed.Y + 1, bed.Z}
 		if slot := x.slotAt(foot); slot != 0 {
@@ -205,7 +215,7 @@ func (s *State) poolWait() (contracts.Tick, *LabCapacityDelay) {
 				p := &shared[slot]
 				p.credits += amount / 1000
 				foot := Cell{o.Bed.X, o.Bed.Y + 1, o.Bed.Z}
-				if x.slotAt(foot) == 0 && !fixedLevel(x.kindOf(slot)) {
+				if x.slotAt(foot) == 0 && !fixedLevel(x.kindOf(slot)) && !occupied(foot) {
 					if p.layers == nil {
 						p.layers = slices.Clone(x.layers(slot))
 					}
@@ -254,15 +264,38 @@ func (s *State) poolWait() (contracts.Tick, *LabCapacityDelay) {
 		if nav == nil {
 			nav, _ = s.Navigation()
 		}
-		if nav != nil && nav.Standable(Cell{bed.X, bed.Y + 1, bed.Z}) {
-			g, _ := s.FieldAt(bed)
-			delay = &LabCapacityDelay{
-				Bed: bed, OfferML: o.ML, FundedML: ml, FilmUL: 1000*g.FilmML + g.FilmRemainderUL,
-				CommittedDepthMM: g.DepthMM, ProjectedDepthMM: depth, Since: o.Since,
-				Bodies: len(x.byID), RoutingSeeds: len(f.Surface.Seeds) - f.Surface.Cursor, Body: body,
-			}
-			break
+		if nav == nil {
+			continue
 		}
+		foot := Cell{bed.X, bed.Y + 1, bed.Z}
+		if occupied(foot) {
+			// The occupied column cannot spread. Inspect an adjoining receiver at the
+			// same level, including when the occupied source is the only hold.
+			if slot == 0 {
+				continue
+			}
+			found := false
+			for _, dir := range cardinal {
+				n := Cell{foot.X + dir.X, foot.Y, foot.Z + dir.Z}
+				if x.inside(n) && x.slotAt(n) == slot && !occupied(n) && nav.Standable(n) {
+					foot, found = n, true
+					break
+				}
+			}
+			if !found {
+				continue
+			}
+		} else if !nav.Standable(foot) {
+			continue
+		}
+		affected := Cell{foot.X, foot.Y - 1, foot.Z}
+		source, _ := s.FieldAt(bed)
+		delay = &LabCapacityDelay{
+			Bed: affected, Source: bed, OfferML: o.ML, FundedML: ml, FilmUL: 1000*source.FilmML + source.FilmRemainderUL,
+			CommittedDepthMM: x.bedDepthMM(affected, spec.Material), ProjectedDepthMM: depth, Since: o.Since,
+			Bodies: len(x.byID), RoutingSeeds: len(f.Surface.Seeds) - f.Surface.Cursor, Body: body,
+		}
+		break
 	}
 	return age, delay
 }
