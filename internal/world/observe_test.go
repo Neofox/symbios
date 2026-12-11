@@ -22,11 +22,11 @@ func observeEnv() contracts.Environment {
 	return contracts.Environment{TimeOfDay: 0.25, Daylight: 0.5, Variables: []contracts.EnvironmentValue{}}
 }
 
-// exposedInReach is the reference for blocks.nearby: every solid cell of the
-// whole volume with an air or fluid face neighbour inside the volume, whose
-// centre lies within r of from, nearest first and then by volume index.
+// On the flat work world every solid at y=2 has a visible top. Its only
+// other exposed block, the pool bed at (8,1,10), is hidden by the lip:
+// the ray to its top centre crosses z=10 before clearing y=3.
 func exposedInReach(s *State, from contracts.Vec3, r float64) []contracts.ObservedBlock {
-	w, h, d := s.volume.Size()
+	w, _, d := s.volume.Size()
 	spec := s.volume.Spec()
 	type ranked struct {
 		block contracts.ObservedBlock
@@ -34,23 +34,22 @@ func exposedInReach(s *State, from contracts.Vec3, r float64) []contracts.Observ
 		index int
 	}
 	var all []ranked
-	for y := range h {
-		for z := range d {
-			for x := range w {
-				c := Cell{x, y, z}
-				switch s.material(c).Category {
-				case contracts.BlockCategoryGround, contracts.BlockCategoryBuilding, contracts.BlockCategoryBedrock:
-				default:
-					continue
-				}
-				p := contracts.BlockPos{X: int64(x), Y: int64(y), Z: int64(z)}
-				if !s.neighbourIs(c, contracts.BlockCategoryAir, contracts.BlockCategoryFluid) || !blockInReach(from, spec, p, r) {
-					continue
-				}
-				centre := blockCentreOf(spec, p)
-				dx, dy, dz := centre.X-from.X, centre.Y-from.Y, centre.Z-from.Z
-				all = append(all, ranked{contracts.ObservedBlock{B: p, Material: s.material(c).Slug}, dx*dx + dy*dy + dz*dz, x + w*(z+d*y)})
+	const y = 2
+	for z := range d {
+		for x := range w {
+			c := Cell{x, y, z}
+			switch s.material(c).Category {
+			case contracts.BlockCategoryGround, contracts.BlockCategoryBuilding, contracts.BlockCategoryBedrock:
+			default:
+				continue
 			}
+			p := contracts.BlockPos{X: int64(x), Y: int64(y), Z: int64(z)}
+			if !blockInReach(from, spec, p, r) {
+				continue
+			}
+			centre := blockCentreOf(spec, p)
+			dx, dy, dz := centre.X-from.X, centre.Y-from.Y, centre.Z-from.Z
+			all = append(all, ranked{contracts.ObservedBlock{B: p, Material: s.material(c).Slug}, dx*dx + dy*dy + dz*dz, x + w*(z+d*y)})
 		}
 	}
 	slices.SortFunc(all, func(a, b ranked) int { return cmp.Or(cmp.Compare(a.dist, b.dist), cmp.Compare(a.index, b.index)) })
@@ -158,7 +157,7 @@ func TestObserveProjectsBlocksAndScenery(t *testing.T) {
 		t.Fatalf("nearby\n got %v\nwant %v", b.Nearby, want)
 	}
 	if len(b.Nearby) != 64 || b.Nearby[0] != (contracts.ObservedBlock{B: blockPos(8, 2, 8), Material: "stone"}) {
-		t.Fatalf("nearby has %d entries, first %+v; want 64 (69 in reach), the support cell first", len(b.Nearby), b.Nearby[0])
+		t.Fatalf("nearby has %d entries, first %+v; want 64 (68 visible), the support cell first", len(b.Nearby), b.Nearby[0])
 	}
 	// The dirt at (9, 2, 9) is the nearest dirt that a creature can stand
 	// on; bedrock and water are not diggable.
@@ -346,6 +345,112 @@ func TestObserveIsDeterministic(t *testing.T) {
 	for name, other := range map[string]*State{"again": s, "rerun": observedState(t), "clone": s.Clone(), "restored": restored} {
 		if got := encode(other); !bytes.Equal(got, want) {
 			t.Fatalf("%s observation differs\n got %s\nwant %s", name, got, want)
+		}
+	}
+}
+
+// BenchmarkObserveSight covers flat, built-up and steep terrain with the
+// installed perception bounds. Exclude setup and contract serialization.
+func BenchmarkObserveSight(b *testing.B) {
+	s := islandState(b)
+	for _, spot := range []struct {
+		name string
+		at   Cell
+	}{{"spawn", spawnSpot}, {"quarry", quarrySpot}, {"cliff", cliffSpot}} {
+		b.Run(spot.name, func(b *testing.B) {
+			placeCreature(b, s, "ent_000001", spot.at)
+			b.ReportAllocs()
+			for b.Loop() {
+				if _, err := Observe(s, "ent_000001", observeEnv()); err != nil {
+					b.Fatal(err)
+				}
+			}
+		})
+	}
+}
+
+// A selector only knows the nearby blocks in the generated contract.
+func chooseDampSite(obs contracts.Observation) (contracts.BlockPos, bool) {
+	for _, b := range obs.Blocks.Nearby {
+		if b.GroundCondition != nil && *b.GroundCondition == contracts.GroundConditionDamp {
+			return b.B, true
+		}
+	}
+	return contracts.BlockPos{}, false
+}
+
+func TestW3GroundChoice(t *testing.T) {
+	for _, x := range []int64{13, 17} {
+		damp, dry := blockPos(x, 2, 8), blockPos(30-x, 2, 8)
+		s := soilEditState(t, 500, map[Cell]contracts.BlockMaterialSlug{
+			cellOf(damp): "loam", cellOf(dry): "loam",
+			{15, 2, 6}: "dirt", {14, 2, 6}: "water", {14, 1, 6}: "dirt", {20, 2, 8}: "gravel",
+		}, false)
+		placeCreature(t, s, "ent_000001", Cell{15, 3, 7})
+		// Fill one bed from the dry plot. Drain the flooded bed to the
+		// aquifer. The two sites still have the same material and nutrients.
+		z := terrainPatch(t, s, cellOf(dry)).zoneAt(cellOf(dry))
+		saturated := Cell{15, 2, 6}
+		terrainPatch(t, s, saturated).zoneAt(saturated).WaterML += z.WaterML
+		z.WaterML = 0
+		flooded := Cell{14, 1, 6}
+		p := terrainPatch(t, s, flooded)
+		p.GroundML += p.zoneAt(flooded).WaterML
+		p.zoneAt(flooded).WaterML = 0
+		other := s.Clone()
+		a := terrainPatch(t, other, cellOf(damp))
+		b := terrainPatch(t, other, cellOf(dry))
+		a.zoneAt(cellOf(damp)).Nutrients--
+		b.zoneAt(cellOf(dry)).Nutrients++
+		a.GroundML++
+		terrainPatch(t, other, flooded).GroundML--
+		for _, state := range []*State{s, other} {
+			if err := state.CheckFieldBalances(); err != nil {
+				t.Fatal(err)
+			}
+		}
+		obsA, obsB := mustObserve(t, s, "ent_000001"), mustObserve(t, other, "ent_000001")
+		if !reflect.DeepEqual(obsA, obsB) {
+			t.Fatal("hidden aquifer or nutrient balances leaked")
+		}
+		if got, ok := chooseDampSite(obsA); !ok || got != damp {
+			t.Errorf("damp choice %v (%v), want %v", got, ok, damp)
+		}
+		for _, want := range []struct {
+			pos  contracts.BlockPos
+			band contracts.GroundCondition
+		}{
+			{damp, contracts.GroundConditionDamp}, {dry, contracts.GroundConditionDry},
+			{blockPos(15, 2, 6), contracts.GroundConditionSaturated},
+			{blockPos(14, 1, 6), contracts.GroundConditionStandingWater},
+		} {
+			if !slices.ContainsFunc(obsA.Blocks.Nearby, func(b contracts.ObservedBlock) bool {
+				return b.B == want.pos && b.GroundCondition != nil && *b.GroundCondition == want.band
+			}) {
+				t.Errorf("%v missing %s", want.pos, want.band)
+			}
+		}
+		// Gravel is visible just beyond reach.
+		far := blockPos(20, 2, 8)
+		if !slices.Contains(obsA.Blocks.Nearest, contracts.NearestMaterial{B: far, Material: "gravel"}) ||
+			slices.ContainsFunc(obsA.Blocks.Nearby, func(b contracts.ObservedBlock) bool { return b.B == far }) {
+			t.Fatal("out-of-reach gravel must have a location only")
+		}
+	}
+}
+
+func TestW3GroundChoicePlantStress(t *testing.T) {
+	s := soilEditState(t, 0, map[Cell]contracts.BlockMaterialSlug{{16, 2, 6}: "loam"}, true)
+	for _, tc := range []struct {
+		hours int64
+		want  contracts.PlantCondition
+	}{{0, contracts.PlantConditionHealthy}, {1, contracts.PlantConditionDrooping}, {3, contracts.PlantConditionWilted}} {
+		s.stepRoots(tc.hours * millisPerHour)
+		obs := mustObserve(t, s, "ent_000001")
+		if !slices.ContainsFunc(obs.VisibleEntities, func(e contracts.ObservedEntity) bool {
+			return e.EntityID == rootID && e.PlantCondition != nil && *e.PlantCondition == tc.want
+		}) {
+			t.Errorf("after another %d h of drought: want %s, got %v", tc.hours, tc.want, obs.VisibleEntities)
 		}
 	}
 }

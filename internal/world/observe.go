@@ -19,9 +19,10 @@ import (
 //   - scenery is one pass over the bundle's props, visibleEntities one pass
 //     over the entities.
 //
-// Every list is ordered nearest first, then by volume index or ID. env is the
-// fallback environment on manifests without regional weather (I5). recentEvents and knownPlaces stay
-// empty until a scheduler feeds them. The result shares no memory with s.
+// Sight tests are bounded by each candidate's distance from the eye.
+// Distance ties break by volume index or ID. env is the fallback environment
+// on manifests without regional weather (I5). recentEvents and knownPlaces
+// stay empty until a scheduler feeds them. The result shares no memory with s.
 func Observe(s *State, creature contracts.EntityID, env contracts.Environment) (contracts.Observation, error) {
 	obs, _, err := observe(s, creature, env)
 	return obs, err
@@ -144,6 +145,7 @@ func (s *State) solid(m uint16) bool {
 // many distinct cells it read. Reads are memoized over the box grown by one
 // cell, which holds every face neighbour.
 func (s *State) nearbyBlocks(from contracts.Vec3) ([]contracts.ObservedBlock, int) {
+	eye := s.eyePosition(from)
 	reach := s.reachMeters()
 	spec := s.volume.Spec()
 	lo, hi := s.cellsWithin(from, reach)
@@ -189,7 +191,7 @@ func (s *State) nearbyBlocks(from contracts.Vec3) ([]contracts.ObservedBlock, in
 					continue
 				}
 				m := at(c)
-				if !s.solid(m) || !exposed(c) {
+				if !s.solid(m) || !exposed(c) || !s.lineOfSight(eye, c) {
 					continue
 				}
 				found = append(found, ranked{contracts.ObservedBlock{B: p, Material: s.bundle.manifest.Blocks.Materials[m].Slug},
@@ -200,9 +202,38 @@ func (s *State) nearbyBlocks(from contracts.Vec3) ([]contracts.ObservedBlock, in
 	slices.SortFunc(found, func(a, b ranked) int { return cmp.Or(cmp.Compare(a.dist, b.dist), cmp.Compare(a.index, b.index)) })
 	out := make([]contracts.ObservedBlock, 0, min(len(found), maxNearbyBlocks))
 	for _, r := range found[:min(len(found), maxNearbyBlocks)] {
+		r.block.GroundCondition = s.groundCondition(eye, cellOf(r.block.B))
 		out = append(out, r.block)
 	}
 	return out, reads
+}
+
+// A visible side alone reveals no moisture on the surface above. Missing
+// soil is distinct from dry soil. Standing water can cover either.
+func (s *State) groundCondition(eye contracts.Vec3, bed Cell) *contracts.GroundCondition {
+	if s.fields == nil || !s.sightRay(eye, bed, Cell{Y: 1}) {
+		return nil
+	}
+	f, ok := s.FieldAt(bed)
+	if !ok {
+		return nil
+	}
+	if f.ExposureDepthMM() > 0 {
+		return new(contracts.GroundConditionStandingWater)
+	}
+	if !f.HasSoil {
+		return nil
+	}
+	// Match the moisture bands roots experience, including credited μL.
+	fill := (f.WaterML*1000 + f.WaterRemainderUL) / f.CapacityML
+	switch {
+	case fill < 200:
+		return new(contracts.GroundConditionDry)
+	case fill >= 950:
+		return new(contracts.GroundConditionSaturated)
+	default:
+		return new(contracts.GroundConditionDamp)
+	}
 }
 
 // nearestMaterials gives, for each diggable material, the nearest exposed
@@ -211,6 +242,7 @@ func (s *State) nearbyBlocks(from contracts.Vec3) ([]contracts.ObservedBlock, in
 // chunks within vision and reads the floor of each feet cell in sight. Ties
 // go to the lower volume index. It reports how many pages it visited.
 func (s *State) nearestMaterials(from contracts.Vec3) ([]contracts.NearestMaterial, int) {
+	eye := s.eyePosition(from)
 	vision := s.bundle.manifest.Perception.VisionRangeMeters
 	spec := s.volume.Spec()
 	materials := s.bundle.manifest.Blocks.Materials
@@ -226,7 +258,9 @@ func (s *State) nearestMaterials(from contracts.Vec3) ([]contracts.NearestMateri
 	if lo.X > hi.X || lo.Y > hi.Y || lo.Z > hi.Z {
 		return []contracts.NearestMaterial{}, 0
 	}
-	for cy := lo.Y >> 4; cy <= hi.Y>>4; cy++ {
+	// The indexed feet are one layer above the candidate floors.
+	top := min(hi.Y+1, int(spec.Size.Y)-1)
+	for cy := (lo.Y + 1) >> 4; cy <= top>>4; cy++ {
 		for cz := lo.Z >> 4; cz <= hi.Z>>4; cz++ {
 			for cx := lo.X >> 4; cx <= hi.X>>4; cx++ {
 				i := s.volume.ChunkOf(cx<<4, cy<<4, cz<<4)
@@ -250,7 +284,9 @@ func (s *State) nearestMaterials(from contracts.Vec3) ([]contracts.NearestMateri
 							continue
 						}
 						index := s.volumeIndex(floor)
-						if b := &nearest[m]; !b.found || d < b.dist || d == b.dist && index < b.index {
+						// An already visible winner rules out a worse candidate.
+						// Only a visible floor can establish or replace that winner.
+						if b := &nearest[m]; (!b.found || d < b.dist || d == b.dist && index < b.index) && s.lineOfSight(eye, floor) {
 							*b = best{floor, d, index, true}
 						}
 					}
@@ -274,6 +310,7 @@ func (s *State) nearestMaterials(from contracts.Vec3) ([]contracts.NearestMateri
 // from the prop's kind and state, not from reach: a depleted prop is not
 // gatherable. It reports how many props it examined.
 func (s *State) observedScenery(from contracts.Vec3) ([]contracts.ObservedScenery, int) {
+	eye := s.eyePosition(from)
 	vision := s.bundle.manifest.Perception.VisionRangeMeters
 	type ranked struct {
 		scenery contracts.ObservedScenery
@@ -283,7 +320,7 @@ func (s *State) observedScenery(from contracts.Vec3) ([]contracts.ObservedScener
 	for i, p := range s.bundle.props {
 		pivot := contracts.Vec3{X: p.X, Y: p.Y, Z: p.Z}
 		d := dist2(from, pivot)
-		if d > float64(vision*vision) || s.isCleared(i) {
+		if d > float64(vision*vision) || s.isCleared(i) || !s.visiblePivot(eye, pivot) {
 			continue
 		}
 		kind := s.bundle.sceneryKind(i)
@@ -321,6 +358,7 @@ func observedResource(r *contracts.ResourceNode) *contracts.ObservedResource {
 func (s *State) visibleEntities(self contracts.Entity) []contracts.ObservedEntity {
 	rules := s.bundle.manifest.Perception
 	from := self.Transform.Position
+	eye := s.eyePosition(from)
 	type ranked struct {
 		entity contracts.ObservedEntity
 		dist   float64
@@ -328,7 +366,7 @@ func (s *State) visibleEntities(self contracts.Entity) []contracts.ObservedEntit
 	var found []ranked
 	s.Each(func(e *contracts.Entity) {
 		d := dist2(from, e.Transform.Position)
-		if e.ID == self.ID || d > float64(rules.VisionRangeMeters*rules.VisionRangeMeters) {
+		if e.ID == self.ID || d > float64(rules.VisionRangeMeters*rules.VisionRangeMeters) || !s.visiblePivot(eye, e.Transform.Position) {
 			return
 		}
 		label := []rune(string(e.AssetID))
@@ -350,6 +388,16 @@ func (s *State) visibleEntities(self contracts.Entity) []contracts.ObservedEntit
 	limit := max(0, min(len(found), int(rules.MaxVisibleEntities), maxVisibleEntities))
 	out := make([]contracts.ObservedEntity, 0, limit)
 	for _, r := range found[:limit] {
+		if root, ok := s.RootAt(r.entity.EntityID); ok {
+			switch {
+			case root.ConditionPermille < 300:
+				r.entity.PlantCondition = new(contracts.PlantConditionWilted)
+			case root.ConditionPermille < 600:
+				r.entity.PlantCondition = new(contracts.PlantConditionDrooping)
+			default:
+				r.entity.PlantCondition = new(contracts.PlantConditionHealthy)
+			}
+		}
 		out = append(out, r.entity)
 	}
 	return out
