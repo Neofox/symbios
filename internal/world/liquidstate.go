@@ -171,6 +171,18 @@ func (s *State) LiquidLedger(slug contracts.BlockMaterialSlug) liquidLedger {
 	return liquidLedger{}
 }
 
+// FiniteLiquidLiters sums the authoritative volumes of finite bodies of the
+// requested material, independently of the boundary-transfer ledger.
+func (s *State) FiniteLiquidLiters(slug contracts.BlockMaterialSlug) int64 {
+	var liters int64
+	for _, b := range s.volume.Water() {
+		if b.VolumeLiters != nil && s.material(cellOf(b.Anchor)).Slug == slug {
+			liters += *b.VolumeLiters
+		}
+	}
+	return liters
+}
+
 // savedLiquid is one liquid's entry in checkpoint v7 and in the hash (W15,
 // I30, M8): its saved work, its open split searches and each of its bodies'
 // lips.
