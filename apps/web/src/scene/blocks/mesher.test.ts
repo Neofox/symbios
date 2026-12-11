@@ -15,6 +15,7 @@ import {
 } from "@symbios/contracts";
 import { PerspectiveCamera } from "three";
 import { describe, expect, it } from "vitest";
+import fieldManifest from "../../../../../worlds/fieldlab/manifest.json" with { type: "json" };
 import islandManifest from "../../../../../worlds/island/manifest.json" with { type: "json" };
 import { AO_CURVE, BAND_LAYERS, BLOCK_LOOKS, LIP_VOXELS, VOXELS_PER_BLOCK } from "../../../../../assets/source/blocks/looks.ts";
 import { voxelMaterial } from "../render/materials.ts";
@@ -107,11 +108,11 @@ class Dense {
    * One pool body per call of `water`, anchored at the smallest water cell index, holding the
    * volume its level gives; wettable cells beside water are wet (plan 5, W1, W8).
    */
-  store(levelMm = 0): BlockStore {
+  store(levelMm = 0, rules = this.rules()): BlockStore {
     const s = this.size;
-    const rules = this.rules();
+    const slugs = rules.materials.map((m) => m.slug);
     let water: WaterBody[] = [];
-    const W = mat("water");
+    const W = slugs.indexOf("water");
     for (let i = 0; i < this.data.length; i++) {
       if (this.data[i] === W) {
         const x = i % s.x;
@@ -152,7 +153,7 @@ class Dense {
       worldId: "wld_test",
       eventCursor: 0,
       volume: structuredClone(rules.volume),
-      materials: SLUGS,
+      materials: slugs,
       chunks,
       water,
       props: [],
@@ -295,6 +296,25 @@ const hexOf = (tone: string): string => (tone.startsWith("#") ? tone : islandPal
 // ---- looks ----
 
 describe("block looks", () => {
+  it("keeps the field garden soils distinct in the near and far meshes", () => {
+    const rules = parse("WorldManifest", fieldManifest).blocks;
+    const looks = compileLooks(rules.materials);
+    const { size, origin } = rules.volume;
+    const d = new Dense(size, origin);
+    const soils = ["loam", "peat", "gravel", "compost", "dirt", "clay"];
+    soils.forEach((slug, x) => {
+      const index = looks.materials.indexOf(slug);
+      expect(index, slug).toBeGreaterThan(0);
+      d.data[2 * x + size.x * size.z] = index;
+    });
+    const meshes = meshChunk(d.store(0, rules), 0, looks);
+    for (const mesh of [meshes.fine, meshes.coarse]) {
+      const tops = [...quads([mesh], origin)].filter((q) => q.face === TOP);
+      expect(tops).toHaveLength(soils.length);
+      expect(new Set(tops.map((q) => hexOf(looks.tones[q.tone]!))).size).toBe(soils.length);
+    }
+  });
+
   it("gives every drawable manifest material one look of at most two top and two side tones", () => {
     for (const m of islandRules().materials) {
       if (m.category === "air" || m.category === "fluid") {

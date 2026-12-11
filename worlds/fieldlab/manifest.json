@@ -1,0 +1,64 @@
+{
+  "protocolVersion": "4.2.0",
+  "worldId": "wld_fieldlab",
+  "name": "Field garden",
+  "seed": 20261211,
+  "clock": {"stepMillis": 100, "bioStepMillis": 1000, "dayLengthMillis": 43200000, "startTimeOfDay": 0.42},
+  "climate": {"yearLengthDays": 60, "axialTiltDegrees": 25, "latitudeDegrees": 40, "regionLayout": "quadrants"},
+  "soil": {
+    "groundwaterCapacityMm": 200,
+    "groundwaterInitialFillPermille": 0,
+    "profiles": [
+      {"material": "loam", "capacityMm": 100, "infiltrationMmPerHour": 24, "drainageMmPerHour": 8, "initialFillPermille": 0, "nutrients": 7, "mudEligible": true, "compostDose": 0},
+      {"material": "peat", "capacityMm": 160, "infiltrationMmPerHour": 16, "drainageMmPerHour": 2, "initialFillPermille": 500, "nutrients": 11, "mudEligible": true, "compostDose": 0},
+      {"material": "gravel", "capacityMm": 40, "infiltrationMmPerHour": 80, "drainageMmPerHour": 24, "initialFillPermille": 500, "nutrients": 2, "mudEligible": false, "compostDose": 0},
+      {"material": "compost", "capacityMm": 100, "infiltrationMmPerHour": 20, "drainageMmPerHour": 0, "initialFillPermille": 0, "nutrients": 0, "mudEligible": false, "compostDose": 25},
+      {"material": "dirt", "capacityMm": 100, "infiltrationMmPerHour": 20, "drainageMmPerHour": 0, "initialFillPermille": 500, "nutrients": 0, "mudEligible": false, "compostDose": 0},
+      {"material": "clay", "capacityMm": 120, "infiltrationMmPerHour": 4, "drainageMmPerHour": 2, "initialFillPermille": 1000, "nutrients": 30, "mudEligible": true, "compostDose": 0},
+      {"material": "grass", "capacityMm": 100, "infiltrationMmPerHour": 24, "drainageMmPerHour": 8, "initialFillPermille": 500, "nutrients": 7, "mudEligible": true, "compostDose": 0}
+    ]
+  },
+  "placement": {"min": {"x": 1, "y": 1, "z": 1}, "max": {"x": 30, "y": 14, "z": 30}},
+  "perception": {"visionRangeMeters": 18, "maxVisibleEntities": 32, "maxKnownPlaces": 32, "maxRecentEvents": 16},
+  "blocks": {
+    "volume": {
+      "origin": {"x": -8, "y": -2, "z": -8},
+      "blockMeters": 0.5, "size": {"x": 32, "y": 16, "z": 32}, "chunkSize": 16
+    },
+    "materials": [
+      {"slug": "air", "category": "air", "diggable": false, "placeable": false, "wettable": false},
+      {"slug": "bedrock", "category": "bedrock", "diggable": false, "placeable": false, "wettable": false},
+      {"slug": "water", "category": "fluid", "diggable": false, "placeable": false, "wettable": false,
+        "liquid": {"minDepthMm": 125, "spillHeadMm": 375, "lipLitersPerTick": 125, "stepTicks": 5, "wets": true}},
+      {"slug": "stone", "category": "ground", "diggable": true, "digMillis": 6000, "yields": "block.stone", "placeable": true, "wettable": true},
+      {"slug": "plank", "category": "building", "diggable": true, "digMillis": 2000, "yields": "block.plank", "placeable": true, "wettable": false},
+      {"slug": "grass", "category": "ground", "diggable": true, "digMillis": 2000, "yields": "block.dirt", "placeable": false, "wettable": true},
+      {"slug": "dirt", "category": "ground", "diggable": true, "digMillis": 2000, "yields": "block.dirt", "placeable": true, "wettable": true},
+      {"slug": "clay", "category": "ground", "diggable": true, "digMillis": 2000, "yields": "block.clay", "placeable": true, "wettable": true},
+      {"slug": "loam", "category": "ground", "diggable": true, "digMillis": 2000, "yields": "block.loam", "placeable": true, "wettable": true},
+      {"slug": "peat", "category": "ground", "diggable": true, "digMillis": 2000, "yields": "block.peat", "placeable": true, "wettable": true},
+      {"slug": "gravel", "category": "ground", "diggable": true, "digMillis": 2000, "yields": "block.gravel", "placeable": true, "wettable": true},
+      {"slug": "compost", "category": "ground", "diggable": true, "digMillis": 2000, "yields": "block.dirt", "placeable": true, "wettable": true}
+    ],
+    "voxelMeters": 0.0625
+  },
+  "inventory": {"slots": 16, "maxStack": 32},
+  "scenery": [{
+    "kind": "scenery.litter", "assetIds": ["deco.fern"], "support": "ground", "blocksWalking": false, "blocksBuilding": true,
+    "gather": {"uses": 1, "durationMillis": 2000, "yields": [{"itemType": "block.compost", "quantity": 1}]}
+  }],
+  "actions": [
+    {"kind": "move_to", "description": "Walk to an entity or position.", "target": "entity_or_position", "paramsContract": "MoveToParams", "maxDurationMillis": 600000, "interruptible": true, "exclusive": false, "rangeMeters": 0},
+    {"kind": "gather", "description": "Gather one portion of litter.", "target": "scenery", "paramsContract": "GatherParams", "maxDurationMillis": 60000, "interruptible": true, "exclusive": true, "rangeMeters": 2.5},
+    {"kind": "craft", "description": "Pack mud into a dirt block.", "target": "none", "paramsContract": "CraftParams", "maxDurationMillis": 120000, "interruptible": true, "exclusive": true, "rangeMeters": 0},
+    {"kind": "dig", "description": "Dig out a block within reach.", "target": "cell", "paramsContract": "DigParams", "maxDurationMillis": 30000, "interruptible": true, "exclusive": true, "rangeMeters": 2.5},
+    {"kind": "build_block", "description": "Place a carried block within reach.", "target": "cell", "paramsContract": "BuildBlockParams", "maxDurationMillis": 30000, "interruptible": true, "exclusive": true, "rangeMeters": 2.5}
+  ],
+  "recipes": [{
+    "recipeId": "recipe.pack_mud", "durationMillis": 2000,
+    "inputs": [{"itemType": "material.mud", "quantity": 1}],
+    "outputs": [{"itemType": "block.dirt", "quantity": 1}]
+  }],
+  "environmentVariables": ["daylight", "air_temperature", "humidity", "soil_moisture", "precipitation_rate", "cloud_cover", "wind_speed"],
+  "assetManifestVersion": "2.0.0"
+}

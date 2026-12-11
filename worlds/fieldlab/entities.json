@@ -1,0 +1,24 @@
+{
+  "entities": [
+    {
+      "id": "ent_gardener", "kind": "creature", "assetId": "creature.prototype",
+      "transform": {"position": {"x": -0.25, "y": 0.5, "z": -3.25}, "yaw": 0},
+      "creature": {
+        "species": "creature.prototype",
+        "needs": {"satiety": 0.8, "hydration": 0.8, "energy": 0.8, "health": 1},
+        "maxSpeedMetersPerSecond": 1.4, "carryCapacity": 16, "asleep": false
+      },
+      "inventory": {"capacity": 16, "items": [{"itemType": "block.plank", "quantity": 8}]}
+    },
+    {
+      "id": "ent_channel", "kind": "flora", "assetId": "flora.carrot",
+      "transform": {"position": {"x": 1.5, "y": 0, "z": -4.5}, "yaw": 0},
+      "growth": {"stage": "young", "progress": 0.4}
+    },
+    {
+      "id": "ent_garden", "kind": "flora", "assetId": "flora.carrot",
+      "transform": {"position": {"x": 1.25, "y": 0.5, "z": -2.75}, "yaw": 0},
+      "growth": {"stage": "young", "progress": 0.4}
+    }
+  ]
+}

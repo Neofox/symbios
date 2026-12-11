@@ -14,6 +14,7 @@ import (
 	"strings"
 
 	"symbios/generated/go/contracts"
+	"symbios/internal/blocks"
 	"symbios/internal/world"
 )
 
@@ -23,6 +24,12 @@ type WorldData struct {
 	Manifest contracts.WorldManifest
 	Entities []contracts.Entity
 	Bundle   *world.Bundle
+
+	// Derived when binding the original bytes. A later lab download must
+	// not mix another bundle or a changed catalog into this run.
+	sourceID    string
+	catalogHash [sha256.Size]byte
+	fingerprint string
 }
 
 // LoadWorld reads the island seed and its installed asset bundle. Both the
@@ -39,10 +46,6 @@ func LoadWorld(worldDir, assetDir string) (WorldData, error) {
 	if err != nil {
 		return WorldData{}, err
 	}
-	catalog, catalogBytes, err := readContract[contracts.AssetManifest](filepath.Join(assetDir, "manifest.json"))
-	if err != nil {
-		return WorldData{}, err
-	}
 	path := filepath.Join(assetDir, "world", strings.TrimPrefix(string(m.WorldID), "wld_")+".blocks.json.gz")
 	raw, err := readBlockExport(path)
 	if err != nil {
@@ -55,12 +58,54 @@ func LoadWorld(worldDir, assetDir string) (WorldData, error) {
 	if err := checkIslandSea(m.WorldID, start); err != nil {
 		return WorldData{}, fmt.Errorf("runtime: %s: %w", path, err)
 	}
+	return bindWorld(m, entities, start, manifestBytes, raw, assetDir)
+}
+
+// LoadLabSeed reads the same validated seed files as LoadWorld, before
+// the experiment chooses the dimensions and builds its terrain.
+func LoadLabSeed(dir string) (contracts.WorldManifest, []contracts.Entity, error) {
+	m, _, err := readContract[contracts.WorldManifest](filepath.Join(dir, "manifest.json"))
+	if err != nil {
+		return m, nil, err
+	}
+	entities, err := readEntities(filepath.Join(dir, "entities.json"))
+	return m, entities, err
+}
+
+// NewLabWorld binds a generated terrain export and seed to the shared catalog.
+// The generated contract encodings are the original bytes of this layout.
+func NewLabWorld(m contracts.WorldManifest, entities []contracts.Entity, start contracts.BlockWorld, assets string) (WorldData, error) {
+	if m.ProtocolVersion != contracts.CurrentProtocolVersion {
+		return WorldData{}, fmt.Errorf("runtime: incompatible lab protocol %s", m.ProtocolVersion)
+	}
+	manifest, err := contracts.Encode(m)
+	if err != nil {
+		return WorldData{}, err
+	}
+	raw, err := contracts.Encode(start)
+	if err != nil {
+		return WorldData{}, err
+	}
+	for _, e := range entities {
+		if _, err := contracts.Encode(e); err != nil {
+			return WorldData{}, err
+		}
+	}
+	return bindWorld(m, entities, start, manifest, raw, assets)
+}
+
+func bindWorld(m contracts.WorldManifest, entities []contracts.Entity, start contracts.BlockWorld, manifestBytes, raw []byte, assetDir string) (WorldData, error) {
+	catalog, catalogBytes, err := readContract[contracts.AssetManifest](filepath.Join(assetDir, "manifest.json"))
+	if err != nil {
+		return WorldData{}, err
+	}
 	id := bundleID(world.NavigationRulesVersion, manifestBytes, raw, catalogBytes)
 	bundle, err := world.NewBundle(m, catalog, start, id)
 	if err != nil {
 		return WorldData{}, fmt.Errorf("runtime: bundle %s: %w", assetDir, err)
 	}
-	return WorldData{Manifest: m, Entities: entities, Bundle: bundle}, nil
+	return WorldData{Manifest: m, Entities: entities, Bundle: bundle, sourceID: id,
+		catalogHash: sha256.Sum256(catalogBytes), fingerprint: start.Fingerprint}, nil
 }
 
 // islandSeaLevelMm is the installed island's sea surface. The generic block
@@ -154,4 +199,46 @@ func readBlockExport(path string) ([]byte, error) {
 		return nil, fmt.Errorf("uncompressed export exceeds %d bytes", limit)
 	}
 	return raw, nil
+}
+
+// LoadLabStart projects the untouched initial state, never a live download.
+// The viewer can replace the layout-level defaults with a specific trial
+// and probe before validating and serving its LabStart.
+func LoadLabStart(data WorldData, assets string) (contracts.LabStart, error) {
+	var start contracts.LabStart
+	catalog, raw, err := readContract[contracts.AssetManifest](filepath.Join(assets, "manifest.json"))
+	if err != nil {
+		return start, err
+	}
+	if data.Bundle == nil || data.Bundle.ID() != data.sourceID || !data.Bundle.MatchesManifest(data.Manifest) || sha256.Sum256(raw) != data.catalogHash {
+		return start, fmt.Errorf("runtime: lab bundle, manifest or catalog changed")
+	}
+	s, err := world.NewState(data.Bundle, data.Entities)
+	if err != nil {
+		return start, err
+	}
+	w, err := s.BlockWorld(nil)
+	if err != nil {
+		return start, err
+	}
+	if w.WorldID != data.Manifest.WorldID || w.Fingerprint != data.fingerprint {
+		return start, fmt.Errorf("runtime: lab export changed")
+	}
+	if err := blocks.VerifyFingerprints(w); err != nil {
+		return start, err
+	}
+	p := contracts.BlockPos{X: w.Volume.Size.X / 2, Z: w.Volume.Size.Z / 2}
+	for y := w.Volume.Size.Y - 1; y >= 0; y-- {
+		if _, ok := s.FieldAt(world.Cell{X: int(p.X), Y: int(y), Z: int(p.Z)}); ok {
+			p.Y = y
+			break
+		}
+	}
+	start = contracts.LabStart{Type: "lab_start", ProtocolVersion: contracts.CurrentProtocolVersion, BundleID: contracts.LabDigest(data.sourceID),
+		Experiment: contracts.LabExperiment{CaseID: strings.TrimPrefix(string(w.WorldID), "wld_"), Arm: "single"}, DefaultSupport: p,
+		Manifest: data.Manifest, AssetManifest: catalog, Blocks: w}
+	if _, err := contracts.Encode(start); err != nil {
+		return contracts.LabStart{}, err
+	}
+	return start, nil
 }

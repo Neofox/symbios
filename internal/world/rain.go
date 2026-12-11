@@ -16,7 +16,7 @@ var rainInputIDs = [...]string{"weather.northwest", "weather.northeast", "weathe
 // RainSystem converts the last water step's precipitation into whole
 // millimetres over each region. Fields partition each pulse if enabled.
 // Legacy bundles continue to drive LiquidSystem's area inputs.
-type RainSystem struct{}
+type RainSystem struct{ lab *labRain }
 
 func (RainSystem) Name() string       { return "rain" }
 func (RainSystem) Dirty(*State) []int { return nil }
@@ -43,13 +43,14 @@ func (rain RainSystem) Step(s *State, _ *StepOutput) {
 	}
 	// [tick-step, tick) crosses at most one weather update. An update at
 	// tick contributes zero time at its new rate.
-	oldTicks := max(0, s.weather.UpdatedTick-(s.Tick-step))
-	newTicks := step - oldTicks
+	start := s.Tick - step
+	boundary := max(start, s.weather.UpdatedTick)
 	var remainders [4]int64
 	var pulses []LiquidInput
 	changed := false
 	for i, region := range s.weather.Regions {
-		elapsed := int64(oldTicks)*int64(region.PreviousRainMmPerHour) + int64(newTicks)*int64(region.rainMmPerHour())
+		elapsed := rain.lab.integrate(i, start, boundary, region.PreviousRainMmPerHour) +
+			rain.lab.integrate(i, boundary, s.Tick, region.rainMmPerHour())
 		amount := region.RainRemainder + s.StepMillis*elapsed
 		remainders[i] = amount % millisPerHour
 		changed = changed || region.RainRemainder != remainders[i]
