@@ -45,3 +45,40 @@ Retain the division remainder at the land support or the lowest cell of each con
 | Dry beds starting at 12 and 8 °C under identical dark 10 °C air | Temperatures still differ after five minutes and both read 10 °C after 120 further five-minute steps. |
 | Saturated beds starting at 40 and 0 °C, dark 20 °C air at 0% RH, one hour | They reach 35 and 5 °C and lose 225 and 75 mL from soil. |
 | Two 1 L pools separated by a solid deck, dry 30 °C air, darkness, twelve five-minute steps with restart after the first | The upper pool reserves 200 mL for evaporation and the sheltered pool reserves 50 mL. Adding a roof above both reduces the next hour to 50 mL per pool. |
+
+## Shallow groundwater in soil law 1
+
+The [groundwater fixtures](../../../internal/world/groundwater_test.go) use small strips and isolated columns. The coefficients below are engineering choices for the first comparison runs. Only a root-bearing material with a positive drainage rate connects to the shallow reserve. A zero groundwater capacity disables this exchange.
+
+### Storage and elevation
+
+Each supported column contributes its 250 mL/mm to patch capacity once, including where there are multiple levels. The table follows the mean elevation of the lowest permeable support in each permeable column. A higher deck leaves that reference unchanged. Elevations include the block volume's vertical origin.
+
+```text
+base mm = floor(mean permeable bed top mm) − 900
+head mm = base mm + floor(stored groundwater µL / groundwater capacity mL)
+```
+
+The modeled rise from empty to full is 1,000 mm. At 90% fill the table reaches a level bed. A hollow can intersect it sooner. Neither the fraction of fill nor the head creates any water.
+
+### Transfer order
+
+1. Above half of soil capacity, a zone can drain at its material's mm/h times 250 mL/mm per bed. Test the starting head against each bed. A table at or above that bed prevents downward drainage. Limit the debit to whole mL of excess and unused reserve space. Drainage fractions follow the existing zone split and join rules.
+2. Freeze all heads and balances after drainage. A pair of cardinal patches exchanges through aligned permeable columns on the common edge. Each matched pair conducts 1 mL/h per mm of positive head difference, capped at 1,000 mL/h. Scale total outgoing requests to stock, then incoming requests to spare capacity. Each scaling takes differences of successive cumulative shares rounded down in north, east, south, west order of travel. Debit only accepted amounts.
+3. Before crediting incoming transfers, allow one coastal outlet per patch where a permeable bed has a face against an actual sea cell. Apply 1 mL/h per mm of positive head above that sea, up to 1,000 mL/h. Count it once in groundwater-to-sea loss. A map edge and a fixed spring provide no outlet.
+4. When the table is at most 250 mm below a permeable root zone, return up to 2 mm/h per contributing bed to dry roots. Stop at half soil capacity and preserve the space held for pending pool water. Then release up to 1,000 mL/h to the lowest intersecting open bed. Include any finite water level and whole mm of film in its outlet elevation. Break ties by (z,x,y). A fixed body cannot receive a seep. Both sea and seep releases are capped by the stock above their outlets.
+5. Credit transfers to neighbouring reserves and wake the receiving patches. The new water becomes available for onward flow on the next soil step.
+
+All rates use elapsed simulated milliseconds divided by 3,600,000. Keep the fractional mL allowance for each outgoing direction, coastal loss, capillary return and seep at the patch across steps, edits and saves. It contributes zero stored water. Each whole-mL transfer leaves credited µL intact.
+
+### Fixed comparisons
+
+| Fixture and observation window | Expected result |
+| --- | --- |
+| One saturated 25 L bed at 12 mm/h over an empty 50 L reserve, one hour | Drain 3,000 mL. At 50.1% initial soil fill only 25 mL is available. |
+| Four-column patches along a single strip, 0.5 m step down from A to B, level B and C, 100 L in A and zero elsewhere | One hour moves 1,000 mL from A to B. The next hour moves 5 mL from B to C. Sealing their only connecting face stops exchange across that edge. |
+| Two equal requests competing for 5 mL of stock or space | Grants of 2 and 3 mL in either enumeration order. |
+| One 25 L bed, 50 L reserve, dry roots, one hour | At 65% reserve fill return 500 mL. At 64.9% return none. A 24,750 mL reservation leaves 250 mL free. |
+| Same reserve at 90.1% fill under a half-full bed, two hours | Release 50 mL total to the film. Reabsorb it once. |
+| One bed at 1,500 mm, 75% reserve fill, sea at 1,100 mm, one hour | Export 250 mL. At 50% fill or lower, a sealed bank, a spring or a closed edge, export zero. |
+| Two saturated 25 L beds at 12 mm/h, one full and one empty 50 L reserve, 30 °C darkness with one hour at 100% RH followed by 144 five-minute steps at 0% RH | The charged wetland retains saturated soil and film through all 12 dry hours. The draining bed ends below half soil capacity. Each loses 2,400 mL to evaporation, from film and soil respectively. |

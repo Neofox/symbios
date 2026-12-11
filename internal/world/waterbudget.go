@@ -173,8 +173,16 @@ type soilPass struct {
 }
 
 func (z *fieldZone) spareML() int64 {
-	room := z.capacityML - z.WaterML
-	if z.WaterRemainderUL != 0 {
+	return spareWholeML(z.capacityML, z.WaterML, z.WaterRemainderUL)
+}
+
+func (p *fieldPatch) spareGroundML() int64 {
+	return spareWholeML(p.groundCapacityML, p.GroundML, p.GroundRemainderUL)
+}
+
+func spareWholeML(capacity, stored, remainderUL int64) int64 {
+	room := capacity - stored
+	if remainderUL != 0 {
 		room--
 	}
 	return room

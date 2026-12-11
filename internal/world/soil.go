@@ -146,7 +146,8 @@ func (s *State) exchangeSoil(dtMS int64) {
 		}
 	}
 	pass.evaporateWater(now, dtMS)
-	// Groundwater and then surface routing follow evaporation.
+	pass.exchangeGroundwater(dtMS)
+	// Surface routing follows groundwater release.
 }
 
 func (pass *soilPass) absorb(p *fieldPatch, z *fieldZone, dtMS int64) {

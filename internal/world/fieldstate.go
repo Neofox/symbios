@@ -39,11 +39,13 @@ type fieldPatch struct {
 	AppliedMM         [4]int64     `json:"appliedMm"`
 	GroundML          int64        `json:"groundMl"`
 	GroundRemainderUL int64        `json:"groundRemainderUl"`
+	GroundRates       groundRates  `json:"groundRates"`
 	Zones             []fieldZone  `json:"zones"`
 	Beds              []bedBalance `json:"beds"`        // sparse surface balances in bed order
 	Evaporation       []int64      `json:"evaporation"` // per supporting bed in terrain order, allocated on first use
 
 	groundCapacityML int64
+	ground           groundGeometry
 	terrain          []fieldSurface // immutable, compareBed order
 	owner            *fieldGeneration
 }
@@ -262,11 +264,12 @@ func (s *State) restoreFields(r *fieldRecord) error {
 	}
 	for i, g := range geometry {
 		p := r.Patches[i]
-		if p == nil || p.Key != g.Key || !validFieldBalance(p.GroundML, p.GroundRemainderUL, g.groundCapacityML) ||
+		if p == nil || p.Key != g.Key || !p.GroundRates.valid() || !validFieldBalance(p.GroundML, p.GroundRemainderUL, g.groundCapacityML) ||
 			!waterRoom.take(p.GroundML, p.GroundRemainderUL) || len(p.Zones) != len(g.Zones) {
 			return fmt.Errorf("world: invalid field patch %d", i)
 		}
 		p.groundCapacityML = g.groundCapacityML
+		p.ground = g.ground
 		p.terrain = g.terrain
 		if len(p.Evaporation) != 0 && len(p.Evaporation) != len(p.terrain) {
 			return fmt.Errorf("world: invalid field evaporation area in patch %d", i)

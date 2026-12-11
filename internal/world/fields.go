@@ -175,6 +175,7 @@ func (s *State) patchGeometry(x0, z0 int) *fieldPatch {
 		}
 	}
 	p.groundCapacityML = columns * columnMLPerMM * s.bundle.manifest.Soil.GroundwaterCapacityMm
+	s.indexGroundwater(p)
 	return p
 }
 

@@ -269,6 +269,7 @@ func (s *State) repartition(old, next *fieldPatch) {
 		z.DrainageRemainder %= millisPerHour
 	}
 	next.GroundML, next.GroundRemainderUL = old.GroundML, old.GroundRemainderUL
+	next.GroundRates = old.GroundRates
 	if excess := (next.GroundML-next.groundCapacityML)*1000 + next.GroundRemainderUL; excess > 0 {
 		next.GroundML, next.GroundRemainderUL = next.groundCapacityML, 0
 		var lost []Cell
