@@ -82,7 +82,7 @@ func (LiquidSystem) Name() string { return "liquids" }
 // so any other phase would leave the kernel stepping it only on ticks where
 // no liquid is due, and the water would stop.
 func (LiquidSystem) Spec() SystemSpec {
-	return SystemSpec{Version: 1, After: []string{"rain"},
+	return SystemSpec{Version: 2, After: []string{"rain"},
 		Reads:  []Facet{FacetBlocks, FacetLiquids, FacetLiquidInputs, FacetEntities},
 		Writes: []Facet{FacetBlocks, FacetLiquids},
 		Emits:  []string{"blocks_changed"}}

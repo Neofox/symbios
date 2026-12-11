@@ -27,10 +27,11 @@ type liquidState struct {
 
 // liquidRun is one liquid's saved work.
 type liquidRun struct {
-	dirty   []int32      // volume cell indices, ascending and unique
-	waiting []liquidWait // ascending by cell
-	scans   []liquidScan // ascending by body, then layer
-	splits  []splitState // the open searches, ascending by body (W6)
+	denied  []contracts.WaterBodyID // unserved bodies, oldest denial first
+	dirty   []int32                 // volume cell indices, ascending and unique
+	waiting []liquidWait            // ascending by cell
+	scans   []liquidScan            // ascending by body, then layer
+	splits  []splitState            // the open searches, ascending by body (W6)
 	ledger  liquidLedger
 }
 
@@ -83,6 +84,7 @@ func (l *liquidState) clone() *liquidState {
 	out := &liquidState{index: l.index.clone(), runs: slices.Clone(l.runs), inputs: slices.Clone(l.inputs), nextBody: l.nextBody}
 	for i := range out.runs {
 		r := &out.runs[i]
+		r.denied = slices.Clone(r.denied)
 		r.dirty, r.waiting, r.scans = slices.Clone(r.dirty), slices.Clone(r.waiting), slices.Clone(r.scans)
 		if r.splits != nil {
 			splits := make([]splitState, len(r.splits))
@@ -173,6 +175,7 @@ func (s *State) LiquidLedger(slug contracts.BlockMaterialSlug) liquidLedger {
 // I30, M8): its saved work, its open split searches and each of its bodies'
 // lips.
 type savedLiquid struct {
+	Denied   []contracts.WaterBodyID     `json:"denied,omitempty"`
 	Material contracts.BlockMaterialSlug `json:"material"`
 	Dirty    []int64                     `json:"dirty"`
 	Waiting  []liquidWait                `json:"waiting"`
@@ -196,7 +199,7 @@ func (s *State) savedLiquids() []savedLiquid {
 	out := make([]savedLiquid, len(s.liquids.runs))
 	for k, spec := range s.bundle.liquidSpecs {
 		run := s.liquids.runs[k]
-		saved := savedLiquid{Material: spec.Slug, Dirty: make([]int64, len(run.dirty)), Waiting: slices.Clone(run.waiting),
+		saved := savedLiquid{Material: spec.Slug, Denied: slices.Clone(run.denied), Dirty: make([]int64, len(run.dirty)), Waiting: slices.Clone(run.waiting),
 			Scans: slices.Clone(run.scans), Lips: []savedLips{}, Splits: []splitState{}, Ledger: run.ledger}
 		for _, sp := range run.splits {
 			saved.Splits = append(saved.Splits, sp.clone())
@@ -251,6 +254,15 @@ func (s *State) restoreLiquids(saved []savedLiquid, inputs []LiquidInput, nextBo
 		if !ascending(in.Dirty) {
 			return fmt.Errorf("world: checkpoint %s dirty cells are not ascending volume indices", spec.Slug)
 		}
+		if len(in.Denied) > maxLiquidBodies {
+			return fmt.Errorf("world: checkpoint %s has too many denied bodies", spec.Slug)
+		}
+		for j, id := range in.Denied {
+			if _, ok := body(id, spec.Material); !ok || slices.Contains(in.Denied[:j], id) {
+				return fmt.Errorf("world: checkpoint %s denied body %s is unknown or repeated", spec.Slug, id)
+			}
+		}
+		run.denied = slices.Clone(in.Denied)
 		for i, w := range in.Waiting {
 			if w.Cell < 0 || w.Cell >= cells || (i > 0 && w.Cell <= in.Waiting[i-1].Cell) ||
 				(w.Reason != reasonCreature && w.Reason != reasonDepth && w.Reason != reasonCap) {

@@ -137,10 +137,10 @@ func TestKernelSchedule(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got, want := k.Schedule(), []ScheduleEntry{{"weather", 1, 3000, 0}, {"rain", 1, 5, 0}, {"liquids", 1, 5, 0}, {"actions", 1, 1, 0}}; !reflect.DeepEqual(got, want) {
+	if got, want := k.Schedule(), []ScheduleEntry{{"weather", 1, 3000, 0}, {"rain", 1, 5, 0}, {"liquids", 2, 5, 0}, {"actions", 1, 1, 0}}; !reflect.DeepEqual(got, want) {
 		t.Fatalf("schedule %v, want %v", got, want)
 	}
-	liquids := SystemSpec{Version: 1, After: []string{"rain"},
+	liquids := SystemSpec{Version: 2, After: []string{"rain"},
 		Reads:  []Facet{FacetBlocks, FacetLiquids, FacetLiquidInputs, FacetEntities},
 		Writes: []Facet{FacetBlocks, FacetLiquids},
 		Emits:  []string{"blocks_changed"}}

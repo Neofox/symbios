@@ -58,20 +58,7 @@ func (s *State) classify(c Cell, spec liquidSpec) frontier {
 		return frontier{}
 	}
 	bottom := x.bottom(c.Y)
-	var claim bodySlot
-	for _, d := range faces {
-		n := Cell{c.X + d.X, c.Y + d.Y, c.Z + d.Z}
-		if !v.Inside(n.X, n.Y, n.Z) || s.at(n) != spec.Material {
-			continue
-		}
-		b := x.slotAt(n)
-		if b == 0 || bottom >= x.levelOf(b) {
-			continue
-		}
-		if claim == 0 || x.outranks(b, claim) {
-			claim = b
-		}
-	}
+	claim := s.claimant(c, spec.Material)
 	if claim == 0 {
 		return frontier{}
 	}
@@ -96,6 +83,25 @@ func (s *State) classify(c Cell, spec liquidSpec) frontier {
 		return frontier{Kind: waitDepth, Body: claim}
 	}
 	return frontier{Kind: spreads, Body: claim}
+}
+
+// claimant is the body that owns an air cell's frontier work. Both
+// scheduling and classify use the same level and ID tie-break.
+func (s *State) claimant(c Cell, material uint16) bodySlot {
+	x := s.liquids.index
+	bottom := x.bottom(c.Y)
+	var claim bodySlot
+	for _, d := range faces {
+		n := Cell{c.X + d.X, c.Y + d.Y, c.Z + d.Z}
+		if !x.inside(n) || s.at(n) != material {
+			continue
+		}
+		b := x.slotAt(n)
+		if b != 0 && bottom < x.levelOf(b) && (claim == 0 || x.outranks(b, claim)) {
+			claim = b
+		}
+	}
+	return claim
 }
 
 // trace falls from air cell c through air (a creature's cells are air) to the

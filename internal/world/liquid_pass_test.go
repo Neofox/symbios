@@ -337,3 +337,163 @@ func TestChunkBudgetCarriesTheWrite(t *testing.T) {
 	}
 	requirePool(t, s, "wb_p", 200, 1200, map[int]int32{2: 4})
 }
+
+func competingBasins(t *testing.T, activeHigh, oneHighCell bool) *State {
+	t.Helper()
+	m, cat := liquidTestInputs(t, 64, 32, 64, bt.Rules(1, 1, 1).Materials)
+	fill := func(x, y, z int) uint16 {
+		switch {
+		case y == 0:
+			return bt.Bedrock
+		case y == 1 || y == 17:
+			return bt.Stone
+		case (y == 2 || y == 18) && x < 16:
+			return bt.Water
+		case y == 18 && oneHighCell && (x != 16 || z != 0):
+			return bt.Stone
+		default:
+			return air
+		}
+	}
+	basin := func(id contracts.WaterBodyID, y int) contracts.WaterBody {
+		layers := make([]int32, y+1)
+		layers[y] = 16 * 64
+		return pool(id, Cell{0, y, 0}, nil, layers, int64(y*500+490))
+	}
+	// The higher cells get the lexically first body ID, deliberately
+	// opposing the old global cell priority.
+	s := liquidTestState(t, m, cat, fill, []contracts.WaterBody{basin("wb_a", 18), basin("wb_z", 2)})
+	for _, y := range []int{2, 18} {
+		if y == 18 && !activeHigh {
+			continue
+		}
+		s.liquids.markDirty([]int32{s.liquids.index.index(Cell{16, y, 0})})
+	}
+	return s
+}
+
+func TestCompetingBodiesShareFlowBudget(t *testing.T) {
+	for _, tc := range []struct {
+		name   string
+		high   bool
+		limits liquidLimits
+	}{
+		{"sustained", true, liquidLimits{}},
+		{"idle share", false, liquidLimits{}},
+		{"short queue", true, liquidLimits{}},
+		{"denied body first", true, liquidLimits{Writes: 4, Chunks: 1}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			s := competingBasins(t, tc.high, tc.name == "short queue")
+			water := LiquidSystem{limits: tc.limits}
+			var restored *State
+			for step := 1; step <= 4; step++ {
+				out := stepWaterWith(t, s, water)
+				if restored != nil {
+					r := stepWaterWith(t, restored, water)
+					if eventsJSON(t, out.Events) != eventsJSON(t, r.Events) || hash(t, s) != hash(t, restored) {
+						t.Fatalf("step %d differs after restore", step)
+					}
+				}
+				e := flowOf(t, s, out)
+				limits := tc.limits.orDefaults()
+				byID := map[contracts.WaterBodyID]int{}
+				for _, c := range e.Changes {
+					if c.From != c.To {
+						if c.Body == nil {
+							t.Fatal("unexpected drain")
+						}
+						byID[*c.Body]++
+					}
+				}
+				if len(e.Chunks) > limits.Chunks || byID["wb_a"]+byID["wb_z"] != limits.Writes {
+					t.Fatalf("step %d: %d chunks and writes %v", step, len(e.Chunks), byID)
+				}
+				switch tc.name {
+				case "sustained":
+					if byID["wb_a"] != 128 || byID["wb_z"] != 128 || *e.Changes[0].Body != "wb_a" {
+						t.Fatalf("step %d first %v, writes %v", step, *e.Changes[0].Body, byID)
+					}
+				case "idle share":
+					if byID["wb_z"] != 256 {
+						t.Fatalf("step %d reused %d writes", step, byID["wb_z"])
+					}
+				case "short queue":
+					wantHigh := 0
+					if step == 1 {
+						wantHigh = 1
+					}
+					if byID["wb_a"] != wantHigh || byID["wb_z"] != 256-wantHigh {
+						t.Fatalf("step %d: short queue, writes %v", step, byID)
+					}
+				case "denied body first":
+					first := contracts.WaterBodyID("wb_a")
+					if step%2 == 0 {
+						first = "wb_z"
+					}
+					if byID[first] != 4 {
+						t.Fatalf("step %d should serve %s, writes %v", step, first, byID)
+					}
+				}
+				if step == 1 {
+					restored = requireRestores(t, s, "under sustained competition")
+				}
+			}
+		})
+	}
+}
+
+func TestFourChunkWritesRotateAfterDenial(t *testing.T) {
+	// Each opening is a corner with wettable faces in three other chunks.
+	// Every admitted write consumes the complete four-chunk budget.
+	m, cat := liquidTestInputs(t, 64, 48, 64, bt.Rules(1, 1, 1).Materials)
+	set := map[Cell]uint16{}
+	basin := func(id contracts.WaterBodyID, first Cell) contracts.WaterBody {
+		for x := first.X; x <= first.X+16; x++ {
+			set[Cell{x, first.Y, first.Z - 2}] = bt.Water
+		}
+		for _, x := range []int{first.X, first.X + 16} {
+			set[Cell{x, first.Y, first.Z - 1}] = bt.Water
+			set[Cell{x + 1, first.Y, first.Z}] = bt.Dirt
+			set[Cell{x, first.Y + 1, first.Z}] = bt.Dirt
+			set[Cell{x, first.Y, first.Z + 1}] = bt.Dirt
+		}
+		layers := make([]int32, first.Y+1)
+		layers[first.Y] = 19
+		return pool(id, Cell{first.X, first.Y, first.Z - 2}, nil, layers, int64(first.Y*500+490))
+	}
+	high, low := Cell{31, 31, 47}, Cell{15, 15, 15}
+	bodies := []contracts.WaterBody{basin("wb_a", high), basin("wb_z", low)}
+	fill := func(x, y, z int) uint16 {
+		if material, ok := set[Cell{x, y, z}]; ok {
+			return material
+		}
+		if y == 0 {
+			return bt.Bedrock
+		}
+		return bt.Stone
+	}
+	s := liquidTestState(t, m, cat, fill, bodies)
+	water := LiquidSystem{limits: liquidLimits{Chunks: 4}}
+	for step, want := range []Cell{high, low, {high.X + 16, high.Y, high.Z}, {low.X + 16, low.Y, low.Z}} {
+		if step <= 1 {
+			clearCell(t, s, Cell{high.X + step*16, high.Y, high.Z})
+			clearCell(t, s, Cell{low.X + step*16, low.Y, low.Z})
+		}
+		e := flowOf(t, s, stepWaterWith(t, s, water))
+		if len(e.Chunks) != 4 || len(e.Changes) != 4 || e.Changes[0].B != posOf(want) || e.Changes[0].To != "water" {
+			t.Fatalf("step %d: want %v with three wet flips, got %+v, chunks %+v", step+1, want, e.Changes, e.Chunks)
+		}
+		if step == 0 {
+			if got := s.liquids.runs[0].denied; !slices.Equal(got, []contracts.WaterBodyID{"wb_z"}) {
+				t.Fatalf("denied %v", got)
+			}
+			s = requireRestores(t, s, "four chunks spent before second body's turn")
+			c := s.Clone()
+			c.liquids.runs[0].denied = nil
+			if hash(t, c) == hash(t, s) {
+				t.Fatal("service priority is missing from the hash")
+			}
+		}
+	}
+}

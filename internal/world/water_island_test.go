@@ -266,7 +266,7 @@ func splitsFrom(prev, x *liquidIndex, id contracts.WaterBodyID) []contracts.Wate
 //     falls at 5875 mm, and the second step lowers it (I24);
 //   - until the cut the lake never rises, wb_river_02 and wb_river_03 stay at
 //     875 and 1375 mm, and wb_river_13 never falls below 6375 mm (its pours
-//     wait behind the y27 drain under the write budget: it peaks, recorded
+//     share the write budget with the lake’s y27 drain; its peak is recorded
 //     in the log); wb_river_16 stays at 7875 mm on every step;
 //   - the lake reaches 5500 mm or less and its 8 exported falls close;
 //   - the drain splits wb_lake exactly once: the stranded part is a wb_f body
@@ -472,16 +472,15 @@ func TestBreachCheckpointMidDrain(t *testing.T) {
 				}
 				if !cut && s.at(breachCut) == air {
 					cut = true
-					w, bodies := bodyOf(t, s, "wb_lake"), s.volume.Water()
-					if c.l.limits.Visits != 0 && (len(w.Pending) == 0 || len(bodies) != 7) {
-						t.Fatalf("step %d: the arm's split is not pending: %s", step, jsonOf(t, bodies))
+					w := bodyOf(t, s, "wb_lake")
+					arm := s.liquids.index.slotAt(breachDig)
+					// River 13 may have active pours at the cut. Check the
+					// stranded water itself, independently of unrelated bodies.
+					if c.l.limits.Visits != 0 && (len(w.Pending) == 0 || arm != lake) {
+						t.Fatalf("step %d: arm slot %d, lake slot %d, pending %v", step, arm, lake, w.Pending)
 					}
-					// By default the search resolves in the cut's own step: the
-					// stranded part has just been published.
-					if c.l.limits.Visits == 0 && (len(w.Pending) != 0 || len(bodies) != 8 || !slices.ContainsFunc(bodies, func(b contracts.WaterBody) bool {
-						return strings.HasPrefix(string(b.ID), "wb_f")
-					})) {
-						t.Fatalf("step %d: no stranded part at the cut: %s", step, jsonOf(t, bodies))
+					if c.l.limits.Visits == 0 && (len(w.Pending) != 0 || arm == 0 || !formedID(s.liquids.index.idOf(arm))) {
+						t.Fatalf("step %d: arm slot %d, pending %v", step, arm, w.Pending)
 					}
 					save(fmt.Sprintf("the cut, step %d", step))
 				}
