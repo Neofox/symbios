@@ -1,0 +1,549 @@
+package runtime
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"os"
+	"path/filepath"
+	"reflect"
+	"slices"
+	"strings"
+	"testing"
+	"time"
+
+	"symbios/generated/go/contracts"
+	"symbios/internal/world"
+)
+
+// stagedEnd is a tick past the end of the staged dig and build.
+const stagedEnd = 300
+
+// startStaged starts a runtime on log and the staged dig and build in a
+// CommandScript pumped once, as cmd/runtime does after Start.
+func startStaged(t *testing.T, cfg Config, data WorldData, log EventLog) (*Runtime, *CommandScript) {
+	t.Helper()
+	r, err := New(cfg, data, nil, log)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := r.Start(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	script := NewCommandScript(stagedCommands())
+	if err := script.Pump(t.Context(), r); err != nil {
+		t.Fatal(err)
+	}
+	return r, script
+}
+
+// pumpUntil ticks r, pumping script after each tick, until tick until. When
+// hashes is not nil it records the hash after each tick and its pump.
+func pumpUntil(t *testing.T, r *Runtime, script *CommandScript, until contracts.Tick, hashes map[contracts.Tick]string) {
+	t.Helper()
+	for r.currentTick() < until {
+		if err := r.Tick(t.Context()); err != nil {
+			t.Fatal(err)
+		}
+		if script != nil {
+			if err := script.Pump(t.Context(), r); err != nil {
+				t.Fatal(err)
+			}
+		}
+		if hashes != nil {
+			hashes[r.currentTick()] = stateHash(t, r.state)
+		}
+	}
+}
+
+// restoreStarted restores log and starts the restored runtime.
+func restoreStarted(t *testing.T, cfg Config, data WorldData, log EventLog) *Runtime {
+	t.Helper()
+	r, err := Restore(t.Context(), cfg, data, nil, log)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := r.Start(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	return r
+}
+
+// logState is everything a refused restart must leave unchanged.
+type logState struct {
+	events     []contracts.WorldEvent
+	cursor     contracts.EventCursor
+	checkpoint Checkpoint
+	admissions []CommandRow
+}
+
+func readLog(t *testing.T, log *MemoryEventLog) logState {
+	t.Helper()
+	cp, _, err := log.LatestCheckpoint(t.Context(), "wld_island")
+	if err != nil {
+		t.Fatal(err)
+	}
+	rows, err := log.Admissions(t.Context(), "wld_island", 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return logState{events: committed(t, log), cursor: log.Cursor("wld_island"), checkpoint: cp, admissions: rows}
+}
+
+// isRestoredStart reports whether e is world_started{restored} at tick from,
+// restored from it, in epoch.
+func isRestoredStart(e contracts.WorldEvent, from contracts.Tick, epoch contracts.Epoch) bool {
+	p := e.Payload.WorldStartedEvent
+	return p != nil && p.Mode == contracts.WorldStartModeRestored && p.Epoch == epoch && e.Tick == from &&
+		p.RestoredFromTick != nil && *p.RestoredFromTick == from
+}
+
+// withEpoch is e with a world_started's epoch replaced by epoch: two cold
+// runs differ only there.
+func withEpoch(e contracts.WorldEvent, epoch contracts.Epoch) contracts.WorldEvent {
+	if p := e.Payload.WorldStartedEvent; p != nil {
+		started := *p
+		started.Epoch = epoch
+		e.Payload.WorldStartedEvent = &started
+	}
+	return e
+}
+
+// J2: a run abandoned mid-dig, between checkpoints (pre-flight I7: tick 33),
+// restores to the uninterrupted hash at its resume tick (the tick-30
+// checkpoint). After it, its log is the uninterrupted log with one
+// world_started{restored} inserted at the abandoned cursor + 1 and every
+// later event equal but for seq + 1, and nothing is consumed twice.
+func TestRestartMidDigResumesTheSameHash(t *testing.T) {
+	data := stagedIsland(t)
+	ctx := t.Context()
+
+	whole, wholeScript := startStaged(t, stagedConfig(), data, NewMemoryEventLog())
+	hashes := map[contracts.Tick]string{}
+	pumpUntil(t, whole, wholeScript, stagedEnd, hashes)
+	wholeLog := whole.events.(*MemoryEventLog)
+	if !wholeScript.Done() {
+		t.Fatal("the uninterrupted staged script did not finish")
+	}
+	var digDone contracts.Tick
+	if o, _ := whole.Outcome(stagedDigID); o.Status == contracts.ActionStatusCompleted && o.EndedTick != nil {
+		digDone = *o.EndedTick
+	}
+	stop := digDone/2 + 3
+	if digDone != 60 || stop%DefaultCheckpointEveryTicks == 0 {
+		t.Fatalf("dig done at %d, stop at %d", digDone, stop)
+	}
+
+	log := NewMemoryEventLog()
+	first, script := startStaged(t, stagedConfig(), data, log)
+	pumpUntil(t, first, script, stop, nil)
+	abandoned := log.Cursor("wld_island") // first is abandoned here
+	cp, ok, err := log.LatestCheckpoint(ctx, "wld_island")
+	if err != nil || !ok {
+		t.Fatal(ok, err)
+	}
+	resume := max(committed(t, log)[abandoned-1].Tick, cp.Tick)
+	if resume != 30 {
+		t.Fatalf("resume tick %d, want 30 (pre-flight I7)", resume)
+	}
+
+	r, err := Restore(ctx, stagedConfig(), data, nil, log)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := r.currentTick(); got != resume {
+		t.Fatalf("restored at tick %d, want %d", got, resume)
+	}
+	if stateHash(t, r.state) != hashes[resume] {
+		t.Fatalf("restored hash at tick %d differs from the uninterrupted run's", resume)
+	}
+	if snap := r.Snapshot(); r.Epoch() == first.Epoch() || snap.Revision != 0 || snap.EventCursor != abandoned {
+		t.Fatalf("restored epoch %s (was %s), revision %d, cursor %d (log %d)", r.Epoch(), first.Epoch(), snap.Revision, snap.EventCursor, abandoned)
+	}
+	kept := MemoryCheckpoints(log, "wld_island")
+	if err := r.Start(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if got := MemoryCheckpoints(log, "wld_island"); !reflect.DeepEqual(got, kept) {
+		t.Fatalf("the restored start wrote a checkpoint: %d kept, was %d (pre-flight I2)", len(got), len(kept))
+	}
+	script = NewCommandScript(stagedCommands())
+	if err := script.Pump(ctx, r); err != nil {
+		t.Fatal(err)
+	}
+	pumpUntil(t, r, script, stagedEnd, nil)
+	if !script.Done() || len(script.Stopped()) != 0 {
+		t.Fatalf("the resumed script: done %v, stopped %+v", script.Done(), script.Stopped())
+	}
+
+	want, got := committed(t, wholeLog), committed(t, log)
+	if len(got) != len(want)+1 {
+		t.Fatalf("restored log has %d events, uninterrupted %d (+1 expected)", len(got), len(want))
+	}
+	for i, e := range got {
+		switch {
+		case contracts.EventCursor(i) < abandoned:
+			if !reflect.DeepEqual(withEpoch(e, whole.Epoch()), want[i]) {
+				t.Fatalf("seq %d differs before the restart: %+v, want %+v", e.Seq, e, want[i])
+			}
+		case contracts.EventCursor(i) == abandoned:
+			if e.Seq != contracts.EventSeq(abandoned)+1 || !isRestoredStart(e, resume, r.Epoch()) || e.WallUnixMillis != stagedWallMilli {
+				t.Fatalf("inserted event %+v, want world_started{restored, %d} at seq %d", e, resume, abandoned+1)
+			}
+		default:
+			shifted := want[i-1]
+			shifted.Seq++
+			if !reflect.DeepEqual(e, shifted) {
+				t.Fatalf("seq %d is not the uninterrupted seq %d shifted: %+v, want %+v", e.Seq, want[i-1].Seq, e, shifted)
+			}
+		}
+	}
+	if a, b := r.state.Entity("ent_000001").Inventory.Items, whole.state.Entity("ent_000001").Inventory.Items; !slices.Equal(a, b) {
+		t.Fatalf("restored inventory %v, uninterrupted %v", a, b)
+	}
+	if a, b := r.Snapshot().Blocks.Fingerprint, whole.Snapshot().Blocks.Fingerprint; a != b {
+		t.Fatalf("restored block fingerprint %s, uninterrupted %s", a, b)
+	}
+}
+
+// tailRun is pre-flight M14's scenario: the staged dig submitted at tick 12
+// on a log with the default checkpoint period, run to tick 13, where it is
+// abandoned. Its tail after the tick-10 checkpoint holds the dig's admission
+// (tick 12) and its running event (tick 13).
+func tailRun(t *testing.T, data WorldData) (*Runtime, *MemoryEventLog) {
+	t.Helper()
+	log := NewMemoryEventLog()
+	r, err := New(stagedConfig(), data, nil, log)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := r.Start(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	pumpUntil(t, r, nil, 12, nil)
+	script := NewCommandScript(stagedCommands()[:1])
+	if err := script.Pump(t.Context(), r); err != nil {
+		t.Fatal(err)
+	}
+	pumpUntil(t, r, script, 13, nil)
+	if o, _ := r.Outcome(stagedDigID); o.Status != contracts.ActionStatusRunning || o.AppliedTick != 13 {
+		t.Fatalf("the dig at tick 13: %+v", o)
+	}
+	return r, log
+}
+
+func TestRestartReplaysTheTailSinceTheCheckpoint(t *testing.T) {
+	data := stagedIsland(t)
+	first, log := tailRun(t, data)
+	cp, ok, err := log.LatestCheckpoint(t.Context(), "wld_island")
+	if err != nil || !ok || cp.Tick != 10 {
+		t.Fatalf("latest checkpoint at tick %d (%v, %v), want 10", cp.Tick, ok, err)
+	}
+	tail := committed(t, log)[cp.EventCursor:]
+	if len(tail) != 2 || tail[0].Tick != 12 || tail[1].Tick != 13 {
+		t.Fatalf("tail after the checkpoint: %+v", tail)
+	}
+	r, err := Restore(t.Context(), stagedConfig(), data, nil, log)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if r.currentTick() != 13 || stateHash(t, r.state) != stateHash(t, first.state) {
+		t.Fatalf("restored at tick %d, hash equal %v; want tick 13 and the abandoned hash", r.currentTick(), stateHash(t, r.state) == stateHash(t, first.state))
+	}
+	a, _ := r.Outcome(stagedDigID)
+	b, _ := first.Outcome(stagedDigID)
+	if !reflect.DeepEqual(a, b) {
+		t.Fatalf("restored dig %+v, abandoned %+v", a, b)
+	}
+}
+
+// Task 4 carry: replay writes no checkpoint, even when the period changed
+// between runs so that a replayed step (tick 12) is a checkpoint tick.
+func TestReplayUnderAnotherCheckpointPeriodWritesNone(t *testing.T) {
+	data := stagedIsland(t)
+	first, log := tailRun(t, data)
+	kept := MemoryCheckpoints(log, "wld_island")
+	cfg := stagedConfig()
+	cfg.CheckpointEveryTicks = 4
+	r, err := Restore(t.Context(), cfg, data, nil, log)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if r.currentTick() != 13 || stateHash(t, r.state) != stateHash(t, first.state) {
+		t.Fatalf("restored at tick %d, hash equal %v", r.currentTick(), stateHash(t, r.state) == stateHash(t, first.state))
+	}
+	if got := MemoryCheckpoints(log, "wld_island"); !reflect.DeepEqual(got, kept) {
+		t.Fatalf("replay wrote a checkpoint: %d kept, was %d", len(got), len(kept))
+	}
+}
+
+// A restart, then a pause and a resume and 3 event-free ticks, then a second
+// restart before the next checkpoint: the second replay consumes
+// world_started{restored} and both simulation_state_changed without stepping
+// and resumes at the tick-30 checkpoint with the uninterrupted hash.
+func TestSecondRestartInsideOneInterval(t *testing.T) {
+	data := stagedIsland(t)
+	ctx := t.Context()
+	whole, wholeScript := startStaged(t, stagedConfig(), data, NewMemoryEventLog())
+	hashes := map[contracts.Tick]string{}
+	pumpUntil(t, whole, wholeScript, 40, hashes)
+
+	log := NewMemoryEventLog()
+	first, script := startStaged(t, stagedConfig(), data, log)
+	pumpUntil(t, first, script, 33, nil)
+	once := restoreStarted(t, stagedConfig(), data, log)
+	if once.currentTick() != 30 {
+		t.Fatalf("first restart at tick %d, want 30", once.currentTick())
+	}
+	if err := once.SetPaused(ctx, true, "operator"); err != nil {
+		t.Fatal(err)
+	}
+	if err := once.SetPaused(ctx, false, "operator"); err != nil {
+		t.Fatal(err)
+	}
+	pumpUntil(t, once, nil, 33, nil)
+
+	cp, _, err := log.LatestCheckpoint(ctx, "wld_island")
+	if err != nil || cp.Tick != 30 {
+		t.Fatalf("latest checkpoint at %d (%v), want 30", cp.Tick, err)
+	}
+	tail := committed(t, log)[cp.EventCursor:]
+	if len(tail) != 3 || !isRestoredStart(tail[0], 30, once.Epoch()) ||
+		tail[1].Payload.SimulationStateChangedEvent == nil || tail[2].Payload.SimulationStateChangedEvent == nil ||
+		tail[1].Tick != 30 || tail[2].Tick != 30 {
+		t.Fatalf("tail after the tick-30 checkpoint: %+v", tail)
+	}
+	twice, err := Restore(ctx, stagedConfig(), data, nil, log)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if twice.currentTick() != 30 || stateHash(t, twice.state) != hashes[30] || twice.Snapshot().Status.Simulation != contracts.SimulationStateRunning {
+		t.Fatalf("second restart at tick %d, %s, hash equal %v", twice.currentTick(), twice.Snapshot().Status.Simulation, stateHash(t, twice.state) == hashes[30])
+	}
+	if err := twice.Start(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if all := committed(t, log); !isRestoredStart(all[len(all)-1], 30, twice.Epoch()) || twice.Epoch() == once.Epoch() {
+		t.Fatalf("second start committed %+v", all[len(all)-1])
+	}
+}
+
+// Review focus 3: a logged event that replay does not regenerate refuses the
+// restart by its seq and leaves the log as it was.
+func TestReplayDivergenceRefusesToStart(t *testing.T) {
+	data := stagedIsland(t)
+	_, log := tailRun(t, data)
+	events := log.events["wld_island"]
+	i := slices.IndexFunc(events, func(e contracts.WorldEvent) bool {
+		p := e.Payload.ActionStatusChangedEvent
+		return e.Tick == 13 && p != nil && p.Status == contracts.ActionStatusRunning
+	})
+	if i < 0 {
+		t.Fatal("no running event at tick 13")
+	}
+	tampered := *events[i].Payload.ActionStatusChangedEvent
+	tampered.Issuer = contracts.CommandIssuerMind
+	events[i].Payload.ActionStatusChangedEvent = &tampered
+	before := readLog(t, log)
+
+	_, err := Restore(t.Context(), stagedConfig(), data, nil, log)
+	if !errors.Is(err, ErrReplayDiverged) || !strings.Contains(err.Error(), fmt.Sprintf("seq %d", events[i].Seq)) {
+		t.Fatalf("restore of a tampered seq %d: %v", events[i].Seq, err)
+	}
+	if after := readLog(t, log); !reflect.DeepEqual(after, before) {
+		t.Fatal("a refused restart changed the log")
+	}
+}
+
+// Review focus 5: replay never compares wall time.
+func TestReplayIgnoresWallTime(t *testing.T) {
+	data := stagedIsland(t)
+	first, log := tailRun(t, data)
+	cfg := stagedConfig()
+	cfg.Now = func() time.Time { return time.UnixMilli(stagedWallMilli).Add(time.Hour) }
+	r, err := Restore(t.Context(), cfg, data, nil, log)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if r.currentTick() != 13 || stateHash(t, r.state) != stateHash(t, first.state) {
+		t.Fatalf("restored an hour later at tick %d, hash equal %v", r.currentTick(), stateHash(t, r.state) == stateHash(t, first.state))
+	}
+}
+
+// Review focus 5 and D7: a paused world restarts paused, replaying a paused
+// admission on the paused path, and commits world_started{restored} while
+// paused.
+func TestPausedWorldRestartsPaused(t *testing.T) {
+	data := stagedIsland(t)
+	ctx := t.Context()
+	log := NewMemoryEventLog()
+	first, script := startStaged(t, stagedConfig(), data, log)
+	pumpUntil(t, first, script, 5, nil)
+	if err := first.SetPaused(ctx, true, "operator"); err != nil {
+		t.Fatal(err)
+	}
+	build := restamp(stagedCommands()[1], first.currentTick())
+	if o, err := first.SubmitAction(ctx, build); err != nil || o.Status != contracts.ActionStatusRejected ||
+		o.ReasonCode == nil || *o.ReasonCode != contracts.ActionReasonCodeWorldPaused {
+		t.Fatalf("paused build: %+v, %v", o, err)
+	}
+	hash := stateHash(t, first.state)
+
+	r, err := Restore(ctx, stagedConfig(), data, nil, log)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if r.Snapshot().Status.Simulation != contracts.SimulationStatePaused || stateHash(t, r.state) != hash {
+		t.Fatalf("restored %s, hash equal %v", r.Snapshot().Status.Simulation, stateHash(t, r.state) == hash)
+	}
+	if err := r.Start(ctx); err != nil {
+		t.Fatal(err)
+	}
+	all := committed(t, log)
+	if !isRestoredStart(all[len(all)-1], 5, r.Epoch()) || r.Snapshot().Status.Simulation != contracts.SimulationStatePaused {
+		t.Fatalf("restored start %+v, simulation %s", all[len(all)-1], r.Snapshot().Status.Simulation)
+	}
+	if err := r.Tick(ctx); err != nil || r.currentTick() != 5 {
+		t.Fatalf("a paused restored world ticked to %d: %v", r.currentTick(), err)
+	}
+	if o, _ := r.Outcome(stagedBuildID); o.Status != contracts.ActionStatusRejected {
+		t.Fatalf("restored build outcome %+v", o)
+	}
+}
+
+// Review focus 4 and D7: a command the book pruned is looked up in the log's
+// rows. Resubmitting it replays its stored outcome and changes nothing.
+func TestPrunedCommandIsDedupedDurably(t *testing.T) {
+	data := stagedIsland(t)
+	ctx := t.Context()
+	r, log := stagedRuntime(t, data)
+	r.state.Commands = world.NewCommandBook(20)
+	script := NewCommandScript(stagedCommands())
+	if err := script.Pump(ctx, r); err != nil {
+		t.Fatal(err)
+	}
+	for !script.Done() {
+		if r.currentTick() > stagedEnd {
+			t.Fatal("the staged script did not finish")
+		}
+		pumpUntil(t, r, script, r.currentTick()+1, nil)
+	}
+	pumpUntil(t, r, script, r.currentTick()+30, nil)
+	if o, held := r.Outcome(stagedDigID); held {
+		t.Fatalf("the book still holds the dig: %+v", o)
+	}
+	stored, ok, err := log.Command(ctx, stagedDigID)
+	if err != nil || !ok || stored.Outcome.Status != contracts.ActionStatusCompleted {
+		t.Fatalf("stored dig row %+v (%v, %v)", stored, ok, err)
+	}
+	inventory := slices.Clone(r.state.Entity("ent_000001").Inventory.Items)
+	cursor := log.Cursor("wld_island")
+
+	o, err := r.SubmitAction(ctx, restamp(stagedCommands()[0], r.currentTick()))
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := stored.Outcome
+	want.Replayed = true
+	if !reflect.DeepEqual(o, want) {
+		t.Fatalf("resubmitted dig %+v, want the stored %+v", o, want)
+	}
+	if c := log.Cursor("wld_island"); c != cursor {
+		t.Fatalf("the resubmission committed %d events", c-cursor)
+	}
+	if got := r.state.Entity("ent_000001").Inventory.Items; !slices.Equal(got, inventory) {
+		t.Fatalf("inventory %v after the resubmission, was %v", got, inventory)
+	}
+}
+
+// D8: a log written on the island refuses another bundle at its latest
+// checkpoint (tick 0: the log stops before tick 10, pre-flight M15).
+func TestRestoreRefusesAnotherBundle(t *testing.T) {
+	worldDir, assetDir := installedIsland(t)
+	data, err := LoadWorld(worldDir, assetDir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	log := NewMemoryEventLog()
+	r, err := New(stagedConfig(), data, nil, log)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := r.Start(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	pumpUntil(t, r, nil, 3, nil)
+
+	path := filepath.Join(worldDir, "manifest.json")
+	raw, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(path, append(raw, '\n'), 0644); err != nil {
+		t.Fatal(err)
+	}
+	edited, err := LoadWorld(worldDir, assetDir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	before := readLog(t, log)
+	_, err = Restore(t.Context(), stagedConfig(), edited, nil, log)
+	if err == nil || !strings.Contains(err.Error(), "tick-0 checkpoint") || !strings.Contains(err.Error(), "bundle") {
+		t.Fatalf("restore with another bundle: %v", err)
+	}
+	if after := readLog(t, log); !reflect.DeepEqual(after, before) {
+		t.Fatal("a refused restart changed the log")
+	}
+}
+
+// D8: another schedule (here the liquids added) refuses the restart with
+// world.ErrScheduleChanged.
+func TestRestartRefusesAnotherSchedule(t *testing.T) {
+	data := stagedIsland(t)
+	_, log := tailRun(t, data)
+	before := readLog(t, log)
+	_, err := Restore(t.Context(), stagedConfig(), data, []world.System{world.LiquidSystem{}}, log)
+	if !errors.Is(err, world.ErrScheduleChanged) {
+		t.Fatalf("restore under another schedule: %v", err)
+	}
+	if after := readLog(t, log); !reflect.DeepEqual(after, before) {
+		t.Fatal("a refused restart changed the log")
+	}
+}
+
+// D4: a log with events and no checkpoint is damaged, and an empty log has
+// nothing to restore. Both are refused.
+func TestRestartRefusesALogWithoutCheckpoint(t *testing.T) {
+	data := stagedIsland(t)
+	if _, err := Restore(t.Context(), stagedConfig(), data, nil, NewMemoryEventLog()); err == nil || !strings.Contains(err.Error(), "empty") {
+		t.Fatalf("restore of an empty log: %v", err)
+	}
+	log := NewMemoryEventLog()
+	started := contracts.WorldEvent{Seq: 1, WorldID: "wld_island", SubjectIDs: []contracts.EntityID{}, WallUnixMillis: stagedWallMilli,
+		Payload: contracts.WorldEventPayload{WorldStartedEvent: &contracts.WorldStartedEvent{Mode: contracts.WorldStartModeColdStart, Epoch: NewEpoch()}}}
+	if err := log.Commit(t.Context(), Commit{WorldID: "wld_island", Events: []contracts.WorldEvent{started}}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := Restore(t.Context(), stagedConfig(), data, nil, log); err == nil || !strings.Contains(err.Error(), "no checkpoint") {
+		t.Fatalf("restore of a log with no checkpoint: %v", err)
+	}
+}
+
+// skewedLog reports its latest checkpoint's row cursor one past the state's.
+type skewedLog struct{ *MemoryEventLog }
+
+func (l skewedLog) LatestCheckpoint(ctx context.Context, worldID contracts.WorldID) (Checkpoint, bool, error) {
+	cp, ok, err := l.MemoryEventLog.LatestCheckpoint(ctx, worldID)
+	cp.EventCursor++
+	return cp, ok, err
+}
+
+// The checkpoint's DurableCursor must equal its row's (D5).
+func TestRestartRefusesACheckpointCursorMismatch(t *testing.T) {
+	data := stagedIsland(t)
+	_, log := tailRun(t, data)
+	_, err := Restore(t.Context(), stagedConfig(), data, nil, skewedLog{log})
+	if err == nil || !strings.Contains(err.Error(), "cursor") {
+		t.Fatalf("restore with a skewed checkpoint cursor: %v", err)
+	}
+}

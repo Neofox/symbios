@@ -62,6 +62,8 @@ type Runtime struct {
 	afterTick []func(context.Context) error
 	// failed is the commit failure that stopped the runtime (D3).
 	failed error
+	// restoredFrom is the tick Restore resumed at; nil for a cold start.
+	restoredFrom *contracts.Tick
 
 	// Stream observers (stream.go). published is the projection the last
 	// delta described; it is nil while nobody subscribes.
@@ -75,6 +77,19 @@ type Runtime struct {
 // when omitted. Every system must be world.Scheduled, and a declaration the
 // kernel refuses fails New.
 func New(cfg Config, data WorldData, systems []world.System, events EventLog) (*Runtime, error) {
+	cfg, err := prepare(cfg, data)
+	if err != nil {
+		return nil, err
+	}
+	s, err := world.NewState(data.Bundle, data.Entities)
+	if err != nil {
+		return nil, err
+	}
+	return build(cfg, data, systems, events, s)
+}
+
+// prepare fills cfg's defaults and checks data's bundle against its manifest.
+func prepare(cfg Config, data WorldData) (Config, error) {
 	if cfg.TimeScale <= 0 {
 		cfg.TimeScale = 1
 	}
@@ -85,18 +100,20 @@ func New(cfg Config, data WorldData, systems []world.System, events EventLog) (*
 		cfg.Logger = slog.Default()
 	}
 	if cfg.CheckpointEveryTicks < 0 {
-		return nil, fmt.Errorf("runtime: checkpoint period %d ticks is negative", cfg.CheckpointEveryTicks)
+		return cfg, fmt.Errorf("runtime: checkpoint period %d ticks is negative", cfg.CheckpointEveryTicks)
 	}
 	if cfg.CheckpointEveryTicks == 0 {
 		cfg.CheckpointEveryTicks = DefaultCheckpointEveryTicks
 	}
 	if data.Bundle == nil || !data.Bundle.MatchesManifest(data.Manifest) {
-		return nil, errors.New("runtime: bundle and world manifest differ")
+		return cfg, errors.New("runtime: bundle and world manifest differ")
 	}
-	s, err := world.NewState(data.Bundle, data.Entities)
-	if err != nil {
-		return nil, err
-	}
+	return cfg, nil
+}
+
+// build binds a kernel to s, a new or a restored state (so NewKernel checks a
+// restored schedule), and returns a runtime on it in a new epoch.
+func build(cfg Config, data WorldData, systems []world.System, events EventLog, s *world.State) (*Runtime, error) {
 	kernel, err := world.NewKernel(s, withActions(systems))
 	if err != nil {
 		return nil, fmt.Errorf("runtime: %w", err)
@@ -316,6 +333,18 @@ func (r *Runtime) SubmitAction(ctx context.Context, cmd contracts.ActionCommand)
 		replayed.Replayed = true
 		return replayed, nil
 	}
+	// A command the book pruned (or never held) may still have a durable row:
+	// its stored outcome is replayed, with no event and no state change (D7,
+	// ADR 0004). A failed read commits nothing, so it does not stop the
+	// runtime.
+	if row, ok, err := r.events.Command(ctx, cmd.CommandID); err != nil {
+		return contracts.ActionOutcome{}, fmt.Errorf("runtime: tick %d: look up command %s: %w", r.state.Tick, cmd.CommandID, err)
+	} else if ok {
+		replayed := row.Outcome
+		replayed.EventSeqs = slices.Clone(replayed.EventSeqs)
+		replayed.Replayed = true
+		return replayed, nil
+	}
 	var admitted contracts.ActionOutcome
 	events, err := r.change(ctx, false, func(s *world.State) ([]world.EventDraft, contracts.CommandID, error) {
 		var out world.StepOutput
@@ -355,15 +384,23 @@ func (r *Runtime) AfterTick(fn func(context.Context) error) {
 	r.afterTick = append(r.afterTick, fn)
 }
 
-// Start commits the world_started event with the tick-0 checkpoint, so every
-// durable log names its bundle, schedule and protocol from seq 1 (D4). Call
-// once before Run.
+// Start commits the world_started event. A cold start's commit carries the
+// tick-0 checkpoint, so every durable log names its bundle, schedule and
+// protocol from seq 1 (D4). A restored runtime's (Restore) is
+// world_started{restored, restoredFromTick} at its resume tick, committed even
+// while paused, and carries no checkpoint (pre-flight I2). Call once before
+// Run.
 func (r *Runtime) Start(ctx context.Context) error {
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	events, err := r.change(ctx, true, func(*world.State) ([]world.EventDraft, contracts.CommandID, error) {
-		return []world.EventDraft{{Payload: contracts.WorldEventPayload{WorldStartedEvent: &contracts.WorldStartedEvent{
-			Mode: contracts.WorldStartModeColdStart, Epoch: r.epoch}}}}, "", nil
+	started := &contracts.WorldStartedEvent{Mode: contracts.WorldStartModeColdStart, Epoch: r.epoch}
+	cold := r.restoredFrom == nil
+	if !cold {
+		from := *r.restoredFrom
+		started.Mode, started.RestoredFromTick = contracts.WorldStartModeRestored, &from
+	}
+	events, err := r.change(ctx, cold, func(*world.State) ([]world.EventDraft, contracts.CommandID, error) {
+		return []world.EventDraft{{Payload: contracts.WorldEventPayload{WorldStartedEvent: started}}}, "", nil
 	})
 	if err != nil {
 		return err

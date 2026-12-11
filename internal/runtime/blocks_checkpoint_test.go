@@ -109,16 +109,22 @@ type editCheckpoint struct {
 
 // restoredRuntime resumes cp on data: a runtime whose log holds the first
 // cursor events of from and whose state is cp restored. It does not Start:
-// its log already holds world_started.
+// its log already holds world_started. Its kernel is built on the restored
+// state, as Restore builds it, so a changed schedule is refused.
 func restoredRuntime(t *testing.T, data WorldData, from []contracts.WorldEvent, cp editCheckpoint) (*Runtime, *MemoryEventLog) {
 	t.Helper()
 	log := NewMemoryEventLog()
 	log.events["wld_island"] = slices.Clone(from[:cp.cursor])
-	r, err := New(stagedConfig(), data, nil, log)
+	cfg, err := prepare(stagedConfig(), data)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if r.state, err = world.RestoreCheckpoint(cp.data, data.Bundle); err != nil {
+	s, err := world.RestoreCheckpoint(cp.data, data.Bundle)
+	if err != nil {
+		t.Fatal(err)
+	}
+	r, err := build(cfg, data, nil, log, s)
+	if err != nil {
 		t.Fatal(err)
 	}
 	return r, log
