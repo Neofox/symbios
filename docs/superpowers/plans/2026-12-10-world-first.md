@@ -64,7 +64,7 @@ The mind background, from the cognitive architecture docs, so the world plan doe
 
 **Systems** — Durable event log and checkpoint save and load in `cmd/runtime` (Wave 1B). Multi-rate kernel, built on the `Scheduled` interface plan 5 task 5 added in `internal/world/step.go` (a system declares its cadence and its dirty chunks), not on a new registry, from `docs/architecture.md:12` and Universe Engine §B: 10 Hz movement, 1 Hz bio and ecology, 2 Hz water, plus celestial and light, weather and climate, soil and fields, vegetation and growth, decomposition and populations. Each system declares cadence, phase and order, read and write sets, dependencies, and emitted events. Checkpoint must capture clock, RNG state, system phases and next-due ticks, universe and law versions, pending actions, active fields, and the durable cursor.
 
-**Tasks**
+**Tasks** — Execution plan: [W1 durable world and multi-rate kernel](2026-12-11-world-1-durable-kernel.md), approved 2026-12-11.
 
 - [ ] Durable event log (Postgres and file parity) and checkpoint save and load
 - [ ] Multi-rate kernel: system registry, fixed order, per-system cadence and phase

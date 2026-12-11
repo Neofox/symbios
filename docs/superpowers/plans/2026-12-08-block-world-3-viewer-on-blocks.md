@@ -1,6 +1,6 @@
 # Plan 3 · Viewer on blocks implementation plan
 
-**Status** — Approved by Jérôme on 2026-12-09 with the rulings below, based on `block-world/base` at `a357882`. The Plan 3 look gate is still open: it needs his approval of the Task 8 captures.
+**Status** — Approved by Jérôme on 2026-12-09 with the rulings below, based on `block-world/base` at `a357882`. Jérôme closed the Plan 3 look gate on 2026-12-11.
 
 > **For agentic workers:** After approval, use `superpowers:subagent-driven-development` in roadmap order. Use a fresh implementer and reviewer per task, followed by whole-branch review. No Fable agents. Steps are checkboxes for the executor.
 

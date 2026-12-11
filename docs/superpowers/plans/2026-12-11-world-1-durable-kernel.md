@@ -1,6 +1,6 @@
 # W1 · Durable world and multi-rate kernel implementation plan
 
-**Status** — Drafted 2026-12-10 for Jérôme's review, against `block-world/base` at `ee446cd` (plan 5 complete; no code change since `79d5dda`). It turns phase W1 of the [world-first plan](2026-12-10-world-first.md) into an execution plan. Nothing runs until Jérôme approves it. Four choices only he can make are listed first, each with the default this plan assumes.
+**Status** — Approved by Jérôme on 2026-12-11 with every default: J1 Postgres whenever `SYMBIOS_DATABASE_URL` is set, the file store for development, World Lab and the smoke test; J2 the hash at the resume point, then the same history shifted by one seq; J3 a draft PR to `main` at the end of Task 9 (go-ahead given); J4 one executor. Drafted 2026-12-10 against `ee446cd`; it runs on branch `world/w1-durable-kernel`, cut from `main` after plan 5 merged there on 2026-12-11. It turns phase W1 of the [world-first plan](2026-12-10-world-first.md) into an execution plan.
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking. **Execution: subagent-driven.** A fresh implementer per task, in task order. A task reviewer goes only to the tasks marked **Review: yes** (Tasks 1, 4, 5, 6), where a bug would stay silent. A whole-branch review closes the plan. No Fable agents; reviews run on Opus.
 
@@ -470,10 +470,10 @@ All evidence goes into the Ledger.
 
   Flag, without gating on it, a checkpoint tick above 25 ms p99 or an event tick above 5 ms p99, and tune `SYMBIOS_CHECKPOINT_EVERY_TICKS` in the Ledger if needed.
 - [ ] **Docs** as listed in the Files above.
-- [ ] **Run** `make ci` and `make db-test` (Postgres ≥ 16 local). **Expected:** PASS; record the commands and the real results. Per J3, open the draft PR only with Jérôme's go-ahead and record the CI run, or mark it not established. Commit `w1: gate — durable breach restart, live viewers, measurements, docs`.
+- [ ] **Run** `make ci` and `make db-test` (Postgres ≥ 16 local). **Expected:** PASS; record the commands and the real results. Per J3 (go-ahead given 2026-12-11), open the draft PR to `main` and record the CI run, or mark it not established. Commit `w1: gate — durable breach restart, live viewers, measurements, docs`.
 
 ## Ledger
 
 - [x] 2026-12-10: drafted against `ee446cd` for Jérôme's review (J1–J3 open with assumed defaults).
-- [ ] Approved by Jérôme, with his rulings on J1–J3.
+- [x] 2026-12-11: approved by Jérôme with every default (J1–J4); the J3 draft PR has his go-ahead.
 - [ ] Tasks 1–9; whole-branch review; gate evidence (CI part, manual viewers, measurements).
