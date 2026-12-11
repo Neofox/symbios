@@ -31,11 +31,11 @@ The mind background, from the cognitive architecture docs, so the world plan doe
 
 ### 1.2 Architecture follow-ups from the December 11 review
 
-| When | Open work and how to verify it |
+| When | Work and evidence |
 | --- | --- |
 | Next independent perception change | **Sight through solid blocks.** [PR #1](https://github.com/Neofox/symbios/pull/1) limits the resource and growth details a creature receives. The world still selects visible entities and nearby material locations by distance. Put a bush and a distinctive material within range behind a solid wall. Both should disappear from the observation and reappear when a doorway gives the creature a clear view. |
-| After W1, before keeping a long-lived island | **Recover the bundle a save needs.** Restore checks the bundle ID. Preserve the exact bundle for a retained save and select it by that ID. Checkpoint on island A, install bundle B, then reopen A with its compatible runtime and recover the recorded hash. Moving A onto new rules or a new protocol needs a separate migration decision. The [W2 draft](2026-12-11-world-2-weather.md#decisions-proposed-for-review) already proposes retaining the W1 store. |
-| W2, already scheduled in the draft | **Measure the full simulation.** Task 6 calls for 100,000 ticks including a storm, recording ticks per second, peak memory, checkpoint cost and store growth. Use that evidence to choose lab retention before Task 7’s two-year run. Record both results in the [existing W2 plan](2026-12-11-world-2-weather.md#implementation-tasks). |
+| After W1, before keeping a long-lived island | **Recover the bundle a save needs.** Restore checks the bundle ID. Preserve the exact bundle for a retained save and select it by that ID. Checkpoint on island A, install bundle B, then reopen A with its compatible runtime and recover the recorded hash. Moving A onto new rules or a new protocol needs a separate migration decision. W2 keeps the W1 store and starts its format 9 world in a fresh store. [W2 decisions](2026-12-11-world-2-weather.md#w2-decisions) |
+| W2, measured | At 100,000 ticks the file store sustained 468 ticks/s with 10,000 periodic checkpoints. The bounded runner sustained 308,303 ticks/s with identical events and end state. Its two-year run took 254.061 s on the M1 Max. [Measurements and retention](2026-12-11-world-2-weather.md#why-world-lab-streams) |
 | Before enabling the mind scheduler | **Recover a retried decision.** Persist the status and completed result under the decision request ID. With a mock provider, retry concurrently, lose the response, and restart the worker. A completed request should return its recorded result with one provider call and one settlement. Also exercise a crash after dispatch but before recording the result and define how to recover an unknown outcome without automatically spending twice. |
 | Creature phase, when projects persist | **Verify authorship and continuity.** Give the creature general building primitives and let it choose what to make. Interrupt the project, restore it on another simulated day, and inspect the artifact and action history for evidence that the creature recognized its work and chose to resume, revise, or abandon it. This exercises the [cognitive acceptance criteria](<../../brainstorming/Symbios Cognitive Architecture and Emergent Intelligence.md#18-acceptance-criteria-and-experiments>). |
 
@@ -95,36 +95,38 @@ The mind background, from the cognitive architecture docs, so the world plan doe
 
 **Goal** — The world has a day, a year, and weather that actually does something, with no creatures present.
 
-The [W2 weather and World Lab execution plan](2026-12-11-world-2-weather.md) is drafted for review. After review, implementation starts from `main`, which includes W1 and protocol 4.0.0. Its performance experiment is tracked in Tasks 6–7.
+Protocol 4.1.0 and checkpoint format 9 deliver four-region weather. Two creature-free 60-day years completed on the installed island. [W2 weather gate, CLI and measurements](2026-12-11-world-2-weather.md#two-year-weather-gate)
 
 **Systems** — Celestial clock: sun and moon, axial tilt, latitude, day length, daylight curve, cloud cover to surface light. Season as a recurring condition derived from calendar plus climate, not four hardcoded themes. Seeded deterministic weather: regional temperature, humidity, precipitation, and wind conditioned on celestial forcing. Weather state and RNG persisted, so storms do not reroll on restart. Rain drives plan 5 `SetLiquidInputs`. Prioritise rain, light, and temperature before snow, ice, and circulation, per Universe Engine §6.2.
 
 **Tasks**
 
-- [ ] Celestial clock and daylight curve, persisted
-- [ ] Season as a field-derived condition (calendar plus climate)
-- [ ] Seeded deterministic weather, persisted RNG and state
-- [ ] Rain to `SetLiquidInputs` (accounted litres)
-- [ ] Accelerated lab clock (see §6, decision 1)
-- [ ] `environment` variables populated for real (temperature, humidity, precipitation, wind, season, daylight, cloud cover, with provenance and freshness)
+- [x] Celestial clock and daylight curve, persisted
+- [x] Season as a field-derived condition (calendar plus climate)
+- [x] Seeded deterministic weather, persisted RNG and state
+- [x] Rain to `SetLiquidInputs` (accounted litres)
+- [x] Accelerated lab clock (see §6, decision 1)
+- [x] `environment` variables populated for real (temperature, humidity, precipitation, wind, season, daylight, cloud cover, with provenance and freshness)
 
-**Materials unlocked** — Snow, ice, rainwater (as a liquid input, not a new block), mud (wet soil state). Snow and ice are new `BlockMaterial` entries, with `liquid` rules where applicable (ice is not a liquid; snow melts to water under temperature).
+**Materials unlocked** — Liquid rain supplies existing finite water bodies. Soil moisture, mud, puddles and runoff belong to W3. Snow, ice and phase changes await a cold-weather task.
 
-**Creature options unlocked** — Seasonal scarcity, shelter from rain and cold, daylight as a work window, wet, dry, hot, and cold as challenges, weather as a reason to plan.
+**Creature observations** — Each creature receives light, air temperature, humidity, precipitation, cloud, wind and the rolling condition in its own quadrant. Shelter effects, scarcity and plans based on weather belong to later phases.
 
-**Contracts and version impact** — `environment.schema.json` gains real variables; `Observation` gains local environment values. From the merged 4.0.0 baseline, an additive W2 change targets 4.1.0. `world-manifest` gains calendar and climate parameters (year length, tilt, season rules).
+**Contracts and version impact** — Protocol 4.1.0 adds regional environment values and manifest climate parameters. World snapshots and deltas sample the installed spawn quadrant. Creature observations sample the creature's position. [ADR 0013](../../adr/0013-regional-weather-contract.md)
 
 **Determinism and perf risks** — Weather RNG must be seeded and persisted. Per-tick cost of field updates: use coarse and sparse fields, not per-block updates. Season length versus testability: a 60-day year at 12 real hours per simulated day is untestable in real time, so the kernel needs an accelerated lab clock. Do not leak the weather formula to the mind, only perceptible values.
 
 **Rain reaches bodies only until W3.** Plan 5 R1 adds rain to the finite water bodies under the rain area; rain on dry ground adds nothing and the sea gains nothing. Runoff, soil absorption and puddles on dry ground are W3. W2's rain gate is therefore measured over bodies.
 
-**Split search under steady rain.** The W2 preflight split a dammed pool while rain continued adding volume. The remaining case is rainfall that repeatedly changes cell occupancy during a split search. Task 5 tests progress and checkpoint continuity under those changes. [W2 experiment and preflight](2026-12-11-world-2-weather.md#reproducible-dam-experiment)
+**Split search under steady rain.** Liquid law 2 completes both the volume-only dam split and the split beside cells that rain fills. An opened dam reconnects the two components. Mid-search restore reproduces subsequent edits. [W2 dam regressions](2026-12-11-world-2-weather.md#reproducible-dam-experiment)
 
 **Gate** — Headless multi-year run (accelerated) showing distinct seasons, rain events over bodies that add accounted litres, temperature and light curves that match the celestial model, and no reroll after restart. This is the Universe Engine §17 acceptance slice, minus vegetation (W4).
 
 ### W3 — Soil, fields, and hydrology coupling
 
 **Goal** — Ground that remembers water, heat, and nutrients, and water that goes somewhere other than a pool.
+
+Once W2 merges, W3 starts from protocol 4.1.0, checkpoint format 9 and liquid law 2. Use that baseline for future contract estimates.
 
 **Systems** — Coarse and sparse fields, separate from solid occupancy: soil moisture, temperature, nutrients, light, water depth, later wind. Rain adds accounted water. Runoff guided by terrain. Soil absorbs and releases water. Evaporation removes surface and soil water. Plants consume it. Saturation can pool and flood.
 
@@ -230,7 +232,8 @@ The [W2 weather and World Lab execution plan](2026-12-11-world-2-weather.md) is 
 
 **Tasks**
 
-- [ ] Headless runner (CLI) with seed, run, pause, step, accelerate
+- [x] Run the installed island's seed through every fixed tick without waiting on wall time (`worldlab weather`), publishing regional CSV samples and a final JSON summary
+- [ ] Add interactive pause and single-step controls
 - [ ] Field overlays and charts as JSON and CSV output
 - [ ] Fork-and-compare and replay from seed plus command log
 - [ ] Experiment catalog: rain pulse, irrigation emergence, seasonal response, drought and recovery, long-run ecology, novel material, determinism and restore
@@ -272,7 +275,7 @@ Free-form item slugs already referenced (no table): `material.twig`, `material.r
 
 - Terrain and geology (W5): gravel, loam, peat, limestone, granite, sandstone, salt, sulfur, coal, metal ore (iron ore as a distinct ore, not generic `block.ore`), gemstone (rare, decorative only, no functional use, to test whether the mind invents a use).
 - Vegetation (W4): seed per species (`seed.oak`, `seed.apple`, `seed.berry`, `seed.flax`, `seed.wheat`), sapling, bark, sap and resin, fibre (`material.flax_fibre`), fruit (`food.plum`, `food.nut`), mushroom, herb (`material.herb`).
-- Water, climate, and season (W2-W3): snow, ice, rainwater (liquid input), mud, compost.
+- Water, climate, and season: W2 supplies rainwater to finite bodies. W3 covers soils, mud and compost. Snow and ice await the separate cold-weather task.
 - Crafting intermediates (W6): charcoal, glass, mortar, thread, cloth, rope, flour, metal ingot, dye, glue, paper, candle.
 - Animal and ecology: no fauna materials in the world phase. If fauna is added later, the candidates are bone, hide, feather, honey, and wax, but they require a fauna system that does not exist in any plan. Do not invent them as items without the system.
 
@@ -361,10 +364,10 @@ Do not paper over these. Each one needs a ruling recorded as an amendment to the
 8. Architecture §2 versus the block-world plans (stale promises): `architecture.md` §2 asserts flora grows and resources replenish through deterministic ecological rules, 1 Hz bio and ecology updates, and `plant` and `water` actions, but no block-world plan implements any of them. Plan 4 explicitly excludes regrowth and species lifecycles, and ADR 0004 only provides the `IsBioTick` hook. The architecture text also still describes a "simple 2D navigation grid" (§2, World model) that ADR 0012 superseded with the 0.5 m block grid.
 9. Trees: entities versus scenery (spec versus plan-4 amendment): spec "Decisions already made" says "trees and plants stay living entities". The 2026-12-09 plan-4 amendment (spec amendment plus D1-D3) makes them clearable scenery with persistent IDs, not entities, except the resource oak, which stays an entity. The two statements coexist in the spec file via the amendment note.
 10. World Lab sequencing gap: the brainstorming doc says the next initiative "can start on 9 December 2026 if the block-world integration and review gates are met", but on this branch plan 3's look gate is still open, plans 6-8 have no plan files, and plan 5 is approved-but-unexecuted per the docs. The gate condition is not yet met in the docs.
-11. Plan 5 R2 deferred how rain reaches the ground. The W2 draft covers rain over water bodies. Runoff, dry-ground puddles and soil moisture belong to W3.
+11. Plan 5 R2 deferred how rain reaches the ground. W2 accounts for rain over finite water bodies. Runoff, dry-ground puddles and soil moisture belong to W3.
 12. Fingerprint excludes scenery (ADR 0012, acknowledged cost): the world fingerprint covers chunks plus water only. A viewer that mis-applies a clear or gather is not detected by fingerprint, only by the summary revision moving. Relevant to ecology later: any future vegetation state stored as scenery would inherit this blind spot unless the fingerprint rule changes (see W4).
 13. Lake-breach prediction gap (plan 5 G2): "What follows the cut has not been simulated". The predicted refill-and-return-to-5875 outcome is a prediction from §11.7.3, not a tested result. Resolved in plan 5: Jérôme chose gate option A (the breach is transient, the island is kept), and task 8 records the end state instead of matching a prediction.
-14. Split search during rainfall is tracked in W2 Task 5. See “Split search under steady rain” above.
+14. W2 Task 5 closed the split-search regression for sustained rain and changing occupancy. See “Split search under steady rain” above.
 
 ## 8. Ledger
 
@@ -373,3 +376,4 @@ Do not paper over these. Each one needs a ruling recorded as an amendment to the
 - [x] 2026-12-10: approved by Jérôme, with the edits above.
 - [ ] On approval, split W0-W7 into execution plans in the style of plans 1-5, and relabel the roadmap (plan 6 becomes 3.1.0, not 2.3.0).
 - [x] 2026-12-11: W1 built on `world/w1-durable-kernel` ([W1 plan](2026-12-11-world-1-durable-kernel.md), Tasks 1–9). Its gate evidence (the restart test on the file store and Postgres, two headed viewers, measurements on the M1 Max) is in the W1 plan's Ledger. The final CI run passed before [PR #3](https://github.com/Neofox/symbios/pull/3) merged as `4023cf8`.
+- [x] 2026-12-11: W2 completed two 51,840,000-tick weather runs on the installed island. Four regions reproduced longer, warmer summers, cloud attenuation and positive rain credits in both years. Finite water balanced to the litre. The streaming CSVs and state hashes matched byte for byte. A production file-store restart replayed the storm from tick 45,000 to 45,115. The regression passed on the file store and PostgreSQL 18.7 through tick 48,000. Local `make ci` and `make db-test` passed. [Commands, per-region results and crash recovery](2026-12-11-world-2-weather.md#two-year-weather-gate)
