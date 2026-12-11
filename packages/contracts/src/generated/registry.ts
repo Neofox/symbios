@@ -3,7 +3,7 @@
 
 import type * as T from "./types.ts";
 
-export const CURRENT_PROTOCOL_VERSION = "4.1.0";
+export const CURRENT_PROTOCOL_VERSION = "4.2.0";
 export const SCHEMA_BASE_URI = "https://symbios.invalid/contracts/v1/";
 
 /** Absolute schema location of every contract. */
@@ -175,12 +175,34 @@ export const schemaLocations = {
   ProvenanceSource: "https://symbios.invalid/contracts/v1/goal.schema.json#/$defs/ProvenanceSource",
   Provenance: "https://symbios.invalid/contracts/v1/goal.schema.json#/$defs/Provenance",
   JournalEntry: "https://symbios.invalid/contracts/v1/journal-entry.schema.json",
+  LabFrame: "https://symbios.invalid/contracts/v1/lab-frame.schema.json",
+  LabProbe: "https://symbios.invalid/contracts/v1/lab-frame.schema.json#/$defs/LabProbe",
+  LabProbeReading: "https://symbios.invalid/contracts/v1/lab-frame.schema.json#/$defs/LabProbeReading",
+  LabProbeUnknown: "https://symbios.invalid/contracts/v1/lab-frame.schema.json#/$defs/LabProbeUnknown",
+  LabProbeOutside: "https://symbios.invalid/contracts/v1/lab-frame.schema.json#/$defs/LabProbeOutside",
+  LabSurface: "https://symbios.invalid/contracts/v1/lab-frame.schema.json#/$defs/LabSurface",
+  LabSoil: "https://symbios.invalid/contracts/v1/lab-frame.schema.json#/$defs/LabSoil",
+  LabPlant: "https://symbios.invalid/contracts/v1/lab-frame.schema.json#/$defs/LabPlant",
+  LabReport: "https://symbios.invalid/contracts/v1/lab-report.schema.json",
+  LabLaw: "https://symbios.invalid/contracts/v1/lab-report.schema.json#/$defs/LabLaw",
+  LabCommand: "https://symbios.invalid/contracts/v1/lab-report.schema.json#/$defs/LabCommand",
+  LabRainInterval: "https://symbios.invalid/contracts/v1/lab-report.schema.json#/$defs/LabRainInterval",
+  LabSite: "https://symbios.invalid/contracts/v1/lab-report.schema.json#/$defs/LabSite",
+  LabCheckpointRef: "https://symbios.invalid/contracts/v1/lab-report.schema.json#/$defs/LabCheckpointRef",
+  LabWaterBudget: "https://symbios.invalid/contracts/v1/lab-report.schema.json#/$defs/LabWaterBudget",
+  LabNutrientBudget: "https://symbios.invalid/contracts/v1/lab-report.schema.json#/$defs/LabNutrientBudget",
+  LabViolation: "https://symbios.invalid/contracts/v1/lab-report.schema.json#/$defs/LabViolation",
+  LabRequest: "https://symbios.invalid/contracts/v1/lab-request.schema.json",
+  LabStart: "https://symbios.invalid/contracts/v1/lab-start.schema.json",
+  LabDigest: "https://symbios.invalid/contracts/v1/lab-start.schema.json#/$defs/LabDigest",
+  LabExperiment: "https://symbios.invalid/contracts/v1/lab-start.schema.json#/$defs/LabExperiment",
   Memory: "https://symbios.invalid/contracts/v1/memory.schema.json",
   MemoryType: "https://symbios.invalid/contracts/v1/memory.schema.json#/$defs/MemoryType",
   EpistemicStatus: "https://symbios.invalid/contracts/v1/memory.schema.json#/$defs/EpistemicStatus",
   Observation: "https://symbios.invalid/contracts/v1/observation.schema.json",
   SelfState: "https://symbios.invalid/contracts/v1/observation.schema.json#/$defs/SelfState",
   ObservedEntity: "https://symbios.invalid/contracts/v1/observation.schema.json#/$defs/ObservedEntity",
+  PlantCondition: "https://symbios.invalid/contracts/v1/observation.schema.json#/$defs/PlantCondition",
   ObservedResource: "https://symbios.invalid/contracts/v1/observation.schema.json#/$defs/ObservedResource",
   ResourceFill: "https://symbios.invalid/contracts/v1/observation.schema.json#/$defs/ResourceFill",
   ObservedGrowth: "https://symbios.invalid/contracts/v1/observation.schema.json#/$defs/ObservedGrowth",
@@ -189,6 +211,7 @@ export const schemaLocations = {
   AvailableAction: "https://symbios.invalid/contracts/v1/observation.schema.json#/$defs/AvailableAction",
   ObservedBlocks: "https://symbios.invalid/contracts/v1/observation.schema.json#/$defs/ObservedBlocks",
   ObservedBlock: "https://symbios.invalid/contracts/v1/observation.schema.json#/$defs/ObservedBlock",
+  GroundCondition: "https://symbios.invalid/contracts/v1/observation.schema.json#/$defs/GroundCondition",
   NearestMaterial: "https://symbios.invalid/contracts/v1/observation.schema.json#/$defs/NearestMaterial",
   ObservedWater: "https://symbios.invalid/contracts/v1/observation.schema.json#/$defs/ObservedWater",
   ObservedScenery: "https://symbios.invalid/contracts/v1/observation.schema.json#/$defs/ObservedScenery",
@@ -237,6 +260,8 @@ export const schemaLocations = {
   BlockMaterial: "https://symbios.invalid/contracts/v1/world-manifest.schema.json#/$defs/BlockMaterial",
   LiquidRules: "https://symbios.invalid/contracts/v1/world-manifest.schema.json#/$defs/LiquidRules",
   BlockCategory: "https://symbios.invalid/contracts/v1/world-manifest.schema.json#/$defs/BlockCategory",
+  SoilRules: "https://symbios.invalid/contracts/v1/world-manifest.schema.json#/$defs/SoilRules",
+  SoilProfile: "https://symbios.invalid/contracts/v1/world-manifest.schema.json#/$defs/SoilProfile",
   ClimateRules: "https://symbios.invalid/contracts/v1/world-manifest.schema.json#/$defs/ClimateRules",
   WeatherRegionLayout: "https://symbios.invalid/contracts/v1/world-manifest.schema.json#/$defs/WeatherRegionLayout",
   ClockRules: "https://symbios.invalid/contracts/v1/world-manifest.schema.json#/$defs/ClockRules",
@@ -424,12 +449,34 @@ export interface ContractTypes {
   ProvenanceSource: T.ProvenanceSource;
   Provenance: T.Provenance;
   JournalEntry: T.JournalEntry;
+  LabFrame: T.LabFrame;
+  LabProbe: T.LabProbe;
+  LabProbeReading: T.LabProbeReading;
+  LabProbeUnknown: T.LabProbeUnknown;
+  LabProbeOutside: T.LabProbeOutside;
+  LabSurface: T.LabSurface;
+  LabSoil: T.LabSoil;
+  LabPlant: T.LabPlant;
+  LabReport: T.LabReport;
+  LabLaw: T.LabLaw;
+  LabCommand: T.LabCommand;
+  LabRainInterval: T.LabRainInterval;
+  LabSite: T.LabSite;
+  LabCheckpointRef: T.LabCheckpointRef;
+  LabWaterBudget: T.LabWaterBudget;
+  LabNutrientBudget: T.LabNutrientBudget;
+  LabViolation: T.LabViolation;
+  LabRequest: T.LabRequest;
+  LabStart: T.LabStart;
+  LabDigest: T.LabDigest;
+  LabExperiment: T.LabExperiment;
   Memory: T.Memory;
   MemoryType: T.MemoryType;
   EpistemicStatus: T.EpistemicStatus;
   Observation: T.Observation;
   SelfState: T.SelfState;
   ObservedEntity: T.ObservedEntity;
+  PlantCondition: T.PlantCondition;
   ObservedResource: T.ObservedResource;
   ResourceFill: T.ResourceFill;
   ObservedGrowth: T.ObservedGrowth;
@@ -438,6 +485,7 @@ export interface ContractTypes {
   AvailableAction: T.AvailableAction;
   ObservedBlocks: T.ObservedBlocks;
   ObservedBlock: T.ObservedBlock;
+  GroundCondition: T.GroundCondition;
   NearestMaterial: T.NearestMaterial;
   ObservedWater: T.ObservedWater;
   ObservedScenery: T.ObservedScenery;
@@ -486,6 +534,8 @@ export interface ContractTypes {
   BlockMaterial: T.BlockMaterial;
   LiquidRules: T.LiquidRules;
   BlockCategory: T.BlockCategory;
+  SoilRules: T.SoilRules;
+  SoilProfile: T.SoilProfile;
   ClimateRules: T.ClimateRules;
   WeatherRegionLayout: T.WeatherRegionLayout;
   ClockRules: T.ClockRules;

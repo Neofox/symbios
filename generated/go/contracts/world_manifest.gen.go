@@ -14,7 +14,10 @@ type WorldManifest struct {
 	Clock ClockRules `json:"clock"`
 	// Climate: Optional regional weather and celestial calendar. An omitted
 	// climate retains the legacy environment.
-	Climate    *ClimateRules   `json:"climate,omitzero"`
+	Climate *ClimateRules `json:"climate,omitzero"`
+	// Soil: Optional W3 soil and shallow groundwater stores. Omit for legacy
+	// surface water.
+	Soil       *SoilRules      `json:"soil,omitzero"`
 	Placement  PlacementBounds `json:"placement"`
 	Perception PerceptionRules `json:"perception"`
 	Blocks     BlockRules      `json:"blocks"`
@@ -131,6 +134,36 @@ func (v BlockCategory) Valid() bool {
 	}
 	return false
 }
+
+// SoilRules: Profiles are unique by material slug, checked at bundle load.
+// Groundwater capacity is an equivalent water depth over one patch. Initial
+// fills apply only at world creation.
+type SoilRules struct {
+	Profiles                       []SoilProfile `json:"profiles"`
+	GroundwaterCapacityMm          int64         `json:"groundwaterCapacityMm"`
+	GroundwaterInitialFillPermille int64         `json:"groundwaterInitialFillPermille"`
+}
+
+// SchemaName returns the contract name used for validation.
+func (SoilRules) SchemaName() string { return "SoilRules" }
+
+// SoilProfile: Properties per exposed supporting material. Capacity is a water
+// depth. Rates use simulated hours. Zero capacity gives no root zone.
+type SoilProfile struct {
+	Material              BlockMaterialSlug `json:"material"`
+	CapacityMm            int64             `json:"capacityMm"`
+	InfiltrationMmPerHour int64             `json:"infiltrationMmPerHour"`
+	DrainageMmPerHour     int64             `json:"drainageMmPerHour"`
+	InitialFillPermille   int64             `json:"initialFillPermille"`
+	// Nutrients: Opening nutrient units per supporting cell.
+	Nutrients   int64 `json:"nutrients"`
+	MudEligible bool  `json:"mudEligible"`
+	// CompostDose: Nutrient units supplied once by placement.
+	CompostDose int64 `json:"compostDose"`
+}
+
+// SchemaName returns the contract name used for validation.
+func (SoilProfile) SchemaName() string { return "SoilProfile" }
 
 // ClimateRules: Celestial parameters and partition of the horizontal block
 // volume for the regional climate law. Each day of the year lasts

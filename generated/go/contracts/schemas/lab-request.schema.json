@@ -1,0 +1,13 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://symbios.invalid/contracts/v1/lab-request.schema.json",
+  "title": "LabRequest",
+  "description": "Request an absolute tick in the isolated run. The lab checks the advance against its current tick. A probe identifies the supporting solid, including its elevation.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["targetTick"],
+  "properties": {
+    "targetTick": { "$ref": "common.schema.json#/$defs/Tick" },
+    "support": { "$ref": "common.schema.json#/$defs/BlockPos" }
+  }
+}

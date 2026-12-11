@@ -1377,6 +1377,249 @@ export interface JournalEntry {
   provenance: Provenance;
 }
 
+// ---- lab-frame.schema.json ----
+
+/**
+ * Private lab readings for one committed WorldSnapshot. Apply only to the matching bundle,
+ * epoch, tick and event cursor.
+ */
+export interface LabFrame {
+  type: "lab_fields";
+  bundleId: LabDigest;
+  epoch: Epoch;
+  tick: Tick;
+  eventCursor: EventCursor;
+  probe: LabProbe;
+  tiles: LabSurface[];
+  plants: LabPlant[];
+}
+
+/** A dry reading has status ok and zero depth. Unknown and outside probes have no sample. */
+export type LabProbe = LabProbeReading | LabProbeUnknown | LabProbeOutside;
+export const LabProbeDiscriminator = "status";
+
+export interface LabProbeReading {
+  status: "ok";
+  sample: LabSurface;
+  /** Weather in the sampled cell's actual region, including any lab forcing. */
+  weather: Environment;
+}
+
+export interface LabProbeUnknown {
+  status: "unknown";
+  support: BlockPos;
+}
+
+export interface LabProbeOutside {
+  status: "outside";
+  support: BlockPos;
+}
+
+/**
+ * One supporting cell. Depth comes from committed liquid. Pending water is a subset of film
+ * awaiting a body slot. Omit soil where no root zone exists.
+ */
+export interface LabSurface {
+  support: BlockPos;
+  material: BlockMaterialSlug;
+  /** Six-face contact bit. */
+  wet: boolean;
+  soil?: LabSoil;
+  groundwaterMl: number;
+  lightPermille: number;
+  bodyId?: WaterBodyId;
+  depthMm: number;
+  filmMl: number;
+  pendingDepthMm: number;
+  pendingMl: number;
+  waitTicks: Tick;
+}
+
+/** Values for the connected root zone at the supporting cell. */
+export interface LabSoil {
+  waterMl: number;
+  capacityMl: number;
+  moisturePermille: number;
+  temperatureDeciC: number;
+  nutrients: number;
+}
+
+/**
+ * Visible rooted entity with the latest soil step's demand and withdrawals. Limiting factors
+ * are private diagnostics.
+ */
+export interface LabPlant {
+  entityId: EntityId;
+  support: BlockPos;
+  conditionPermille: number;
+  waterRequestedMl: number;
+  waterUptakeMl: number;
+  nutrientsRequested: number;
+  nutrientsTaken: number;
+  submergedTicks: Tick;
+  limitingFactor: Slug;
+}
+
+// ---- lab-report.schema.json ----
+
+/**
+ * One isolated run. Schedule and inputs retain execution order. Samples and raw checkpoints
+ * are separate files.
+ */
+export interface LabReport {
+  protocolVersion: ProtocolVersion;
+  bundleId: LabDigest;
+  experiment: LabExperiment;
+  seed: number;
+  clock: ClockRules;
+  schedule: LabLaw[];
+  durationTicks: Tick;
+  commands: LabCommand[];
+  rain: LabRainInterval[];
+  sampleEveryTicks: number;
+  sites: LabSite[];
+  checkpoints: LabCheckpointRef[];
+  water: LabWaterBudget;
+  nutrients: LabNutrientBudget;
+  finalHash: LabDigest;
+  firstViolation?: LabViolation;
+  passed: boolean;
+  ticksPerSecond: number;
+}
+
+/** One system in kernel order. Cadence and phase use simulation ticks. */
+export interface LabLaw {
+  name: string;
+  version: number;
+  cadence: number;
+  phase: number;
+}
+
+/** Submit the command at this tick through ordinary action admission. */
+export interface LabCommand {
+  submitTick: Tick;
+  command: ActionCommand;
+}
+
+/**
+ * Explicit regional rain forcing in simulated millimetres per hour, inclusive start and
+ * exclusive end.
+ */
+export interface LabRainInterval {
+  startTick: Tick;
+  endTick: Tick;
+  region: WeatherRegion;
+  mmPerHour: number;
+}
+
+/** A fixed site follows the supporting cell through changes to liquid bodies. */
+export interface LabSite {
+  name: string;
+  support: BlockPos;
+}
+
+/** Checkpoint file reference and state hash at its committed tick. */
+export interface LabCheckpointRef {
+  tick: Tick;
+  eventCursor: EventCursor;
+  file: string;
+  hash: LabDigest;
+}
+
+/**
+ * Volumes in mL. Opening and final stores are absolute. Transfers accumulate positive
+ * amounts in their named direction. Spring outflow is signed. Pending water is included in
+ * film. Residual is measured change minus net external inputs.
+ */
+export interface LabWaterBudget {
+  openingMl: number;
+  finiteMl: number;
+  filmMl: number;
+  soilMl: number;
+  groundwaterMl: number;
+  transitMl: number;
+  creditedFractionsMl: number;
+  admittedRainMl: number;
+  excludedRainMl: number;
+  otherInputsMl: number;
+  springOutMl: number;
+  seaOutMl: number;
+  liquidToSeaMl: number;
+  groundwaterToSeaMl: number;
+  openEvaporationMl: number;
+  filmEvaporationMl: number;
+  soilEvaporationMl: number;
+  uptakeMl: number;
+  infiltrationMl: number;
+  drainageMl: number;
+  groundwaterExchangeMl: number;
+  capillaryRiseMl: number;
+  seepageMl: number;
+  runoffMl: number;
+  fieldInMl: number;
+  fieldOutMl: number;
+  pendingMl: number;
+  maxWaitTicks: Tick;
+  capacityLimited: boolean;
+  residualMl: number;
+}
+
+/**
+ * Nutrient units. Residual equals available minus opening minus compost plus uptake and
+ * excavation losses.
+ */
+export interface LabNutrientBudget {
+  opening: number;
+  available: number;
+  compost: number;
+  uptake: number;
+  excavationLoss: number;
+  residual: number;
+}
+
+/** First failed invariant and the tick where it failed. */
+export interface LabViolation {
+  tick: Tick;
+  invariant: string;
+  detail: string;
+}
+
+// ---- lab-request.schema.json ----
+
+/**
+ * Request an absolute tick in the isolated run. The lab checks the advance against its
+ * current tick. A probe identifies the supporting solid, including its elevation.
+ */
+export interface LabRequest {
+  targetTick: Tick;
+  support?: BlockPos;
+}
+
+// ---- lab-start.schema.json ----
+
+/**
+ * Isolated lab run and its initial export. Verify the protocol, manifest, asset catalogue
+ * and block fingerprints before rendering the first snapshot.
+ */
+export interface LabStart {
+  type: "lab_start";
+  protocolVersion: ProtocolVersion;
+  bundleId: LabDigest;
+  experiment: LabExperiment;
+  defaultSupport: BlockPos;
+  manifest: WorldManifest;
+  assetManifest: AssetManifest;
+  blocks: BlockWorld;
+}
+
+/** Full lowercase SHA-256 digest. */
+export type LabDigest = string;
+
+export interface LabExperiment {
+  caseId: string;
+  arm: string;
+}
+
 // ---- memory.schema.json ----
 
 /**
@@ -1451,7 +1694,12 @@ export interface ObservedEntity {
   affordances: ActionKind[];
   resource?: ObservedResource;
   growth?: ObservedGrowth;
+  plantCondition?: PlantCondition;
 }
+
+/** Visible posture of a plant. Exact condition and limiting factors stay private. */
+export type PlantCondition = "wilted" | "drooping" | "healthy";
+export const PlantConditionValues = ["wilted", "drooping", "healthy"] as const satisfies readonly PlantCondition[];
 
 /** The visible resource and the apparent fullness of its source. */
 export interface ObservedResource {
@@ -1517,7 +1765,12 @@ export interface ObservedBlocks {
 export interface ObservedBlock {
   b: BlockPos;
   material: BlockMaterialSlug;
+  groundCondition?: GroundCondition;
 }
+
+/** Apparent condition of visible ground within reach. */
+export type GroundCondition = "dry" | "damp" | "saturated" | "standing_water";
+export const GroundConditionValues = ["dry", "damp", "saturated", "standing_water"] as const satisfies readonly GroundCondition[];
 
 export interface NearestMaterial {
   material: BlockMaterialSlug;
@@ -1863,6 +2116,8 @@ export interface WorldManifest {
    * environment.
    */
   climate?: ClimateRules;
+  /** Optional W3 soil and shallow groundwater stores. Omit for legacy surface water. */
+  soil?: SoilRules;
   placement: PlacementBounds;
   perception: PerceptionRules;
   blocks: BlockRules;
@@ -1954,6 +2209,33 @@ export interface LiquidRules {
 
 export type BlockCategory = "air" | "ground" | "building" | "fluid" | "bedrock";
 export const BlockCategoryValues = ["air", "ground", "building", "fluid", "bedrock"] as const satisfies readonly BlockCategory[];
+
+/**
+ * Profiles are unique by material slug, checked at bundle load. Groundwater capacity is an
+ * equivalent water depth over one patch. Initial fills apply only at world creation.
+ */
+export interface SoilRules {
+  profiles: SoilProfile[];
+  groundwaterCapacityMm: number;
+  groundwaterInitialFillPermille: number;
+}
+
+/**
+ * Properties per exposed supporting material. Capacity is a water depth. Rates use simulated
+ * hours. Zero capacity gives no root zone.
+ */
+export interface SoilProfile {
+  material: BlockMaterialSlug;
+  capacityMm: number;
+  infiltrationMmPerHour: number;
+  drainageMmPerHour: number;
+  initialFillPermille: number;
+  /** Opening nutrient units per supporting cell. */
+  nutrients: number;
+  mudEligible: boolean;
+  /** Nutrient units supplied once by placement. */
+  compostDose: number;
+}
 
 /**
  * Celestial parameters and partition of the horizontal block volume for the regional climate

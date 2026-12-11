@@ -1,0 +1,121 @@
+{
+  "worldId": "wld_island",
+  "creatureId": "ent_000001",
+  "tick": 36000,
+  "simMillis": 3600000,
+  "self": {
+    "transform": {
+      "position": {
+        "x": 0.5,
+        "y": 1,
+        "z": 2.5
+      },
+      "yaw": 0
+    },
+    "body": {
+      "species": "creature.prototype",
+      "needs": {
+        "satiety": 0.62,
+        "hydration": 0.31,
+        "energy": 0.74,
+        "health": 0.98
+      },
+      "maxSpeedMetersPerSecond": 1.4,
+      "carryCapacity": 16,
+      "asleep": false
+    },
+    "inventory": {
+      "capacity": 16,
+      "items": [
+        {
+          "itemType": "food.berry",
+          "quantity": 3
+        },
+        {
+          "itemType": "seed.carrot",
+          "quantity": 2
+        }
+      ]
+    }
+  },
+  "blocks": {
+    "origin": {
+      "x": -128,
+      "y": -8,
+      "z": -128
+    },
+    "blockMeters": 0.5,
+    "cell": {
+      "x": 257,
+      "y": 18,
+      "z": 261
+    },
+    "placeable": [],
+    "nearby": [
+      {
+        "b": {
+          "x": 257,
+          "y": 17,
+          "z": 261
+        },
+        "material": "loam",
+        "groundCondition": "damp"
+      }
+    ],
+    "nearest": []
+  },
+  "scenery": [],
+  "water": [],
+  "visibleEntities": [
+    {
+      "entityId": "ent_000010",
+      "kind": "flora",
+      "label": "berry bush",
+      "position": {
+        "x": 4.5,
+        "y": 1,
+        "z": -3.5
+      },
+      "distanceMeters": 7.2,
+      "affordances": [
+        "inspect",
+        "gather",
+        "eat"
+      ],
+      "resource": {
+        "resourceType": "food.berry",
+        "fill": "partial"
+      },
+      "growth": {
+        "stage": "fruiting"
+      },
+      "plantCondition": "drooping"
+    }
+  ],
+  "knownPlaces": [],
+  "recentEvents": [],
+  "environment": {
+    "timeOfDay": 0.42,
+    "daylight": 0.81,
+    "variables": [
+      {
+        "variable": "daylight",
+        "value": 0.81,
+        "unit": "relative",
+        "source": "hybrid",
+        "freshness": "fresh",
+        "updatedTick": 35990,
+        "mappingVersion": 1
+      },
+      {
+        "variable": "air_temperature",
+        "value": 19.5,
+        "unit": "celsius",
+        "source": "simulated",
+        "freshness": "missing",
+        "updatedTick": 35990
+      }
+    ]
+  },
+  "availableActions": []
+}

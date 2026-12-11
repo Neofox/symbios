@@ -47,10 +47,33 @@ type ObservedEntity struct {
 	Affordances    []ActionKind      `json:"affordances"`
 	Resource       *ObservedResource `json:"resource,omitzero"`
 	Growth         *ObservedGrowth   `json:"growth,omitzero"`
+	PlantCondition *PlantCondition   `json:"plantCondition,omitzero"`
 }
 
 // SchemaName returns the contract name used for validation.
 func (ObservedEntity) SchemaName() string { return "ObservedEntity" }
+
+// PlantCondition: Visible posture of a plant. Exact condition and limiting
+// factors stay private.
+type PlantCondition string
+
+const (
+	PlantConditionWilted   PlantCondition = "wilted"
+	PlantConditionDrooping PlantCondition = "drooping"
+	PlantConditionHealthy  PlantCondition = "healthy"
+)
+
+// PlantConditionValues lists every PlantCondition in schema order.
+var PlantConditionValues = []PlantCondition{PlantConditionWilted, PlantConditionDrooping, PlantConditionHealthy}
+
+// Valid reports whether v is a declared PlantCondition.
+func (v PlantCondition) Valid() bool {
+	switch v {
+	case PlantConditionWilted, PlantConditionDrooping, PlantConditionHealthy:
+		return true
+	}
+	return false
+}
 
 // ObservedResource: The visible resource and the apparent fullness of its
 // source.
@@ -147,12 +170,35 @@ type ObservedBlocks struct {
 func (ObservedBlocks) SchemaName() string { return "ObservedBlocks" }
 
 type ObservedBlock struct {
-	B        BlockPos          `json:"b"`
-	Material BlockMaterialSlug `json:"material"`
+	B               BlockPos          `json:"b"`
+	Material        BlockMaterialSlug `json:"material"`
+	GroundCondition *GroundCondition  `json:"groundCondition,omitzero"`
 }
 
 // SchemaName returns the contract name used for validation.
 func (ObservedBlock) SchemaName() string { return "ObservedBlock" }
+
+// GroundCondition: Apparent condition of visible ground within reach.
+type GroundCondition string
+
+const (
+	GroundConditionDry           GroundCondition = "dry"
+	GroundConditionDamp          GroundCondition = "damp"
+	GroundConditionSaturated     GroundCondition = "saturated"
+	GroundConditionStandingWater GroundCondition = "standing_water"
+)
+
+// GroundConditionValues lists every GroundCondition in schema order.
+var GroundConditionValues = []GroundCondition{GroundConditionDry, GroundConditionDamp, GroundConditionSaturated, GroundConditionStandingWater}
+
+// Valid reports whether v is a declared GroundCondition.
+func (v GroundCondition) Valid() bool {
+	switch v {
+	case GroundConditionDry, GroundConditionDamp, GroundConditionSaturated, GroundConditionStandingWater:
+		return true
+	}
+	return false
+}
 
 type NearestMaterial struct {
 	Material BlockMaterialSlug `json:"material"`

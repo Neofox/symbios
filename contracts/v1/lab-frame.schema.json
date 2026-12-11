@@ -1,0 +1,114 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://symbios.invalid/contracts/v1/lab-frame.schema.json",
+  "title": "LabFrame",
+  "description": "Private lab readings for one committed WorldSnapshot. Apply only to the matching bundle, epoch, tick and event cursor.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["type", "bundleId", "epoch", "tick", "eventCursor", "probe", "tiles", "plants"],
+  "properties": {
+    "type": { "const": "lab_fields" },
+    "bundleId": { "$ref": "lab-start.schema.json#/$defs/LabDigest" },
+    "epoch": { "$ref": "common.schema.json#/$defs/Epoch" },
+    "tick": { "$ref": "common.schema.json#/$defs/Tick" },
+    "eventCursor": { "$ref": "common.schema.json#/$defs/EventCursor" },
+    "probe": { "$ref": "#/$defs/LabProbe" },
+    "tiles": { "type": "array", "maxItems": 256, "items": { "$ref": "#/$defs/LabSurface" } },
+    "plants": { "type": "array", "maxItems": 64, "items": { "$ref": "#/$defs/LabPlant" } }
+  },
+  "$defs": {
+    "LabProbe": {
+      "title": "LabProbe",
+      "description": "A dry reading has status ok and zero depth. Unknown and outside probes have no sample.",
+      "oneOf": [
+        { "$ref": "#/$defs/LabProbeReading" },
+        { "$ref": "#/$defs/LabProbeUnknown" },
+        { "$ref": "#/$defs/LabProbeOutside" }
+      ]
+    },
+    "LabProbeReading": {
+      "title": "LabProbeReading",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["status", "sample", "weather"],
+      "properties": {
+        "status": { "const": "ok" },
+        "sample": { "$ref": "#/$defs/LabSurface" },
+        "weather": { "$ref": "environment.schema.json", "description": "Weather in the sampled cell's actual region, including any lab forcing." }
+      }
+    },
+    "LabProbeUnknown": {
+      "title": "LabProbeUnknown",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["status", "support"],
+      "properties": {
+        "status": { "const": "unknown" },
+        "support": { "$ref": "common.schema.json#/$defs/BlockPos" }
+      }
+    },
+    "LabProbeOutside": {
+      "title": "LabProbeOutside",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["status", "support"],
+      "properties": {
+        "status": { "const": "outside" },
+        "support": { "$ref": "common.schema.json#/$defs/BlockPos" }
+      }
+    },
+    "LabSurface": {
+      "title": "LabSurface",
+      "description": "One supporting cell. Depth comes from committed liquid. Pending water is a subset of film awaiting a body slot. Omit soil where no root zone exists.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["support", "material", "wet", "groundwaterMl", "lightPermille", "depthMm", "filmMl", "pendingDepthMm", "pendingMl", "waitTicks"],
+      "properties": {
+        "support": { "$ref": "common.schema.json#/$defs/BlockPos" },
+        "material": { "$ref": "world-manifest.schema.json#/$defs/BlockMaterialSlug" },
+        "wet": { "type": "boolean", "description": "Six-face contact bit." },
+        "soil": { "$ref": "#/$defs/LabSoil" },
+        "groundwaterMl": { "type": "integer", "minimum": 0, "maximum": 9007199254740991 },
+        "lightPermille": { "type": "integer", "minimum": 0, "maximum": 1000 },
+        "bodyId": { "$ref": "block-world.schema.json#/$defs/WaterBodyId" },
+        "depthMm": { "type": "integer", "minimum": 0, "maximum": 9007199254740991 },
+        "filmMl": { "type": "integer", "minimum": 0, "maximum": 9007199254740991 },
+        "pendingDepthMm": { "type": "integer", "minimum": 0, "maximum": 9007199254740991 },
+        "pendingMl": { "type": "integer", "minimum": 0, "maximum": 9007199254740991 },
+        "waitTicks": { "$ref": "common.schema.json#/$defs/Tick" }
+      }
+    },
+    "LabSoil": {
+      "title": "LabSoil",
+      "description": "Values for the connected root zone at the supporting cell.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["waterMl", "capacityMl", "moisturePermille", "temperatureDeciC", "nutrients"],
+      "properties": {
+        "waterMl": { "type": "integer", "minimum": 0, "maximum": 9007199254740991 },
+        "capacityMl": { "type": "integer", "minimum": 1, "maximum": 9007199254740991 },
+        "moisturePermille": { "type": "integer", "minimum": 0, "maximum": 1000 },
+        "temperatureDeciC": { "type": "integer", "minimum": -1000, "maximum": 1500 },
+        "nutrients": { "type": "integer", "minimum": 0, "maximum": 9007199254740991 }
+      }
+    },
+    "LabPlant": {
+      "title": "LabPlant",
+      "description": "Visible rooted entity with the latest soil step's demand and withdrawals. Limiting factors are private diagnostics.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["entityId", "support", "conditionPermille", "waterRequestedMl", "waterUptakeMl", "nutrientsRequested", "nutrientsTaken", "submergedTicks", "limitingFactor"],
+      "properties": {
+        "entityId": { "$ref": "common.schema.json#/$defs/EntityId" },
+        "support": { "$ref": "common.schema.json#/$defs/BlockPos" },
+        "conditionPermille": { "type": "integer", "minimum": 0, "maximum": 1000 },
+        "waterRequestedMl": { "type": "integer", "minimum": 0, "maximum": 9007199254740991 },
+        "waterUptakeMl": { "type": "integer", "minimum": 0, "maximum": 9007199254740991 },
+        "nutrientsRequested": { "type": "integer", "minimum": 0, "maximum": 9007199254740991 },
+        "nutrientsTaken": { "type": "integer", "minimum": 0, "maximum": 9007199254740991 },
+        "submergedTicks": { "$ref": "common.schema.json#/$defs/Tick" },
+        "limitingFactor": { "$ref": "common.schema.json#/$defs/Slug" }
+      }
+    }
+  }
+}

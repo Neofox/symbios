@@ -80,8 +80,15 @@
           "items": { "$ref": "action-definition.schema.json#/$defs/ActionKind" }
         },
         "resource": { "$ref": "#/$defs/ObservedResource" },
-        "growth": { "$ref": "#/$defs/ObservedGrowth" }
+        "growth": { "$ref": "#/$defs/ObservedGrowth" },
+        "plantCondition": { "$ref": "#/$defs/PlantCondition" }
       }
+    },
+    "PlantCondition": {
+      "title": "PlantCondition",
+      "description": "Visible posture of a plant. Exact condition and limiting factors stay private.",
+      "type": "string",
+      "enum": ["wilted", "drooping", "healthy"]
     },
     "ObservedResource": {
       "title": "ObservedResource",
@@ -188,8 +195,15 @@
       "required": ["b", "material"],
       "properties": {
         "b": { "$ref": "common.schema.json#/$defs/BlockPos" },
-        "material": { "$ref": "world-manifest.schema.json#/$defs/BlockMaterialSlug" }
+        "material": { "$ref": "world-manifest.schema.json#/$defs/BlockMaterialSlug" },
+        "groundCondition": { "$ref": "#/$defs/GroundCondition" }
       }
+    },
+    "GroundCondition": {
+      "title": "GroundCondition",
+      "description": "Apparent condition of visible ground within reach.",
+      "type": "string",
+      "enum": ["dry", "damp", "saturated", "standing_water"]
     },
     "NearestMaterial": {
       "title": "NearestMaterial",

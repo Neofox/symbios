@@ -4145,6 +4145,885 @@ export const schemaDocuments: Readonly<Record<string, object>> = {
       }
     }
   },
+  "https://symbios.invalid/contracts/v1/lab-frame.schema.json": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$id": "https://symbios.invalid/contracts/v1/lab-frame.schema.json",
+    "title": "LabFrame",
+    "description": "Private lab readings for one committed WorldSnapshot. Apply only to the matching bundle, epoch, tick and event cursor.",
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+      "type",
+      "bundleId",
+      "epoch",
+      "tick",
+      "eventCursor",
+      "probe",
+      "tiles",
+      "plants"
+    ],
+    "properties": {
+      "type": {
+        "const": "lab_fields"
+      },
+      "bundleId": {
+        "$ref": "lab-start.schema.json#/$defs/LabDigest"
+      },
+      "epoch": {
+        "$ref": "common.schema.json#/$defs/Epoch"
+      },
+      "tick": {
+        "$ref": "common.schema.json#/$defs/Tick"
+      },
+      "eventCursor": {
+        "$ref": "common.schema.json#/$defs/EventCursor"
+      },
+      "probe": {
+        "$ref": "#/$defs/LabProbe"
+      },
+      "tiles": {
+        "type": "array",
+        "maxItems": 256,
+        "items": {
+          "$ref": "#/$defs/LabSurface"
+        }
+      },
+      "plants": {
+        "type": "array",
+        "maxItems": 64,
+        "items": {
+          "$ref": "#/$defs/LabPlant"
+        }
+      }
+    },
+    "$defs": {
+      "LabProbe": {
+        "title": "LabProbe",
+        "description": "A dry reading has status ok and zero depth. Unknown and outside probes have no sample.",
+        "oneOf": [
+          {
+            "$ref": "#/$defs/LabProbeReading"
+          },
+          {
+            "$ref": "#/$defs/LabProbeUnknown"
+          },
+          {
+            "$ref": "#/$defs/LabProbeOutside"
+          }
+        ]
+      },
+      "LabProbeReading": {
+        "title": "LabProbeReading",
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "status",
+          "sample",
+          "weather"
+        ],
+        "properties": {
+          "status": {
+            "const": "ok"
+          },
+          "sample": {
+            "$ref": "#/$defs/LabSurface"
+          },
+          "weather": {
+            "$ref": "environment.schema.json",
+            "description": "Weather in the sampled cell's actual region, including any lab forcing."
+          }
+        }
+      },
+      "LabProbeUnknown": {
+        "title": "LabProbeUnknown",
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "status",
+          "support"
+        ],
+        "properties": {
+          "status": {
+            "const": "unknown"
+          },
+          "support": {
+            "$ref": "common.schema.json#/$defs/BlockPos"
+          }
+        }
+      },
+      "LabProbeOutside": {
+        "title": "LabProbeOutside",
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "status",
+          "support"
+        ],
+        "properties": {
+          "status": {
+            "const": "outside"
+          },
+          "support": {
+            "$ref": "common.schema.json#/$defs/BlockPos"
+          }
+        }
+      },
+      "LabSurface": {
+        "title": "LabSurface",
+        "description": "One supporting cell. Depth comes from committed liquid. Pending water is a subset of film awaiting a body slot. Omit soil where no root zone exists.",
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "support",
+          "material",
+          "wet",
+          "groundwaterMl",
+          "lightPermille",
+          "depthMm",
+          "filmMl",
+          "pendingDepthMm",
+          "pendingMl",
+          "waitTicks"
+        ],
+        "properties": {
+          "support": {
+            "$ref": "common.schema.json#/$defs/BlockPos"
+          },
+          "material": {
+            "$ref": "world-manifest.schema.json#/$defs/BlockMaterialSlug"
+          },
+          "wet": {
+            "type": "boolean",
+            "description": "Six-face contact bit."
+          },
+          "soil": {
+            "$ref": "#/$defs/LabSoil"
+          },
+          "groundwaterMl": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "lightPermille": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 1000
+          },
+          "bodyId": {
+            "$ref": "block-world.schema.json#/$defs/WaterBodyId"
+          },
+          "depthMm": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "filmMl": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "pendingDepthMm": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "pendingMl": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "waitTicks": {
+            "$ref": "common.schema.json#/$defs/Tick"
+          }
+        }
+      },
+      "LabSoil": {
+        "title": "LabSoil",
+        "description": "Values for the connected root zone at the supporting cell.",
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "waterMl",
+          "capacityMl",
+          "moisturePermille",
+          "temperatureDeciC",
+          "nutrients"
+        ],
+        "properties": {
+          "waterMl": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "capacityMl": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
+          "moisturePermille": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 1000
+          },
+          "temperatureDeciC": {
+            "type": "integer",
+            "minimum": -1000,
+            "maximum": 1500
+          },
+          "nutrients": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          }
+        }
+      },
+      "LabPlant": {
+        "title": "LabPlant",
+        "description": "Visible rooted entity with the latest soil step's demand and withdrawals. Limiting factors are private diagnostics.",
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "entityId",
+          "support",
+          "conditionPermille",
+          "waterRequestedMl",
+          "waterUptakeMl",
+          "nutrientsRequested",
+          "nutrientsTaken",
+          "submergedTicks",
+          "limitingFactor"
+        ],
+        "properties": {
+          "entityId": {
+            "$ref": "common.schema.json#/$defs/EntityId"
+          },
+          "support": {
+            "$ref": "common.schema.json#/$defs/BlockPos"
+          },
+          "conditionPermille": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 1000
+          },
+          "waterRequestedMl": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "waterUptakeMl": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "nutrientsRequested": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "nutrientsTaken": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "submergedTicks": {
+            "$ref": "common.schema.json#/$defs/Tick"
+          },
+          "limitingFactor": {
+            "$ref": "common.schema.json#/$defs/Slug"
+          }
+        }
+      }
+    }
+  },
+  "https://symbios.invalid/contracts/v1/lab-report.schema.json": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$id": "https://symbios.invalid/contracts/v1/lab-report.schema.json",
+    "title": "LabReport",
+    "description": "One isolated run. Schedule and inputs retain execution order. Samples and raw checkpoints are separate files.",
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+      "protocolVersion",
+      "bundleId",
+      "experiment",
+      "seed",
+      "clock",
+      "schedule",
+      "durationTicks",
+      "commands",
+      "rain",
+      "sampleEveryTicks",
+      "sites",
+      "checkpoints",
+      "water",
+      "nutrients",
+      "finalHash",
+      "passed",
+      "ticksPerSecond"
+    ],
+    "properties": {
+      "protocolVersion": {
+        "$ref": "common.schema.json#/$defs/ProtocolVersion"
+      },
+      "bundleId": {
+        "$ref": "lab-start.schema.json#/$defs/LabDigest"
+      },
+      "experiment": {
+        "$ref": "lab-start.schema.json#/$defs/LabExperiment"
+      },
+      "seed": {
+        "type": "integer",
+        "minimum": 0,
+        "maximum": 9007199254740991
+      },
+      "clock": {
+        "$ref": "world-manifest.schema.json#/$defs/ClockRules"
+      },
+      "schedule": {
+        "type": "array",
+        "minItems": 1,
+        "maxItems": 64,
+        "items": {
+          "$ref": "#/$defs/LabLaw"
+        }
+      },
+      "durationTicks": {
+        "$ref": "common.schema.json#/$defs/Tick"
+      },
+      "commands": {
+        "type": "array",
+        "maxItems": 4096,
+        "items": {
+          "$ref": "#/$defs/LabCommand"
+        }
+      },
+      "rain": {
+        "type": "array",
+        "maxItems": 4096,
+        "items": {
+          "$ref": "#/$defs/LabRainInterval"
+        }
+      },
+      "sampleEveryTicks": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 9007199254740991
+      },
+      "sites": {
+        "type": "array",
+        "maxItems": 256,
+        "items": {
+          "$ref": "#/$defs/LabSite"
+        }
+      },
+      "checkpoints": {
+        "type": "array",
+        "maxItems": 4096,
+        "items": {
+          "$ref": "#/$defs/LabCheckpointRef"
+        }
+      },
+      "water": {
+        "$ref": "#/$defs/LabWaterBudget"
+      },
+      "nutrients": {
+        "$ref": "#/$defs/LabNutrientBudget"
+      },
+      "finalHash": {
+        "$ref": "lab-start.schema.json#/$defs/LabDigest"
+      },
+      "firstViolation": {
+        "$ref": "#/$defs/LabViolation"
+      },
+      "passed": {
+        "type": "boolean"
+      },
+      "ticksPerSecond": {
+        "type": "number",
+        "minimum": 0,
+        "maximum": 9007199254740991
+      }
+    },
+    "$defs": {
+      "LabLaw": {
+        "title": "LabLaw",
+        "description": "One system in kernel order. Cadence and phase use simulation ticks.",
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "name",
+          "version",
+          "cadence",
+          "phase"
+        ],
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80
+          },
+          "version": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 4294967295
+          },
+          "cadence": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
+          "phase": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          }
+        }
+      },
+      "LabCommand": {
+        "title": "LabCommand",
+        "description": "Submit the command at this tick through ordinary action admission.",
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "submitTick",
+          "command"
+        ],
+        "properties": {
+          "submitTick": {
+            "$ref": "common.schema.json#/$defs/Tick"
+          },
+          "command": {
+            "$ref": "action-command.schema.json"
+          }
+        }
+      },
+      "LabRainInterval": {
+        "title": "LabRainInterval",
+        "description": "Explicit regional rain forcing in simulated millimetres per hour, inclusive start and exclusive end.",
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "startTick",
+          "endTick",
+          "region",
+          "mmPerHour"
+        ],
+        "properties": {
+          "startTick": {
+            "$ref": "common.schema.json#/$defs/Tick"
+          },
+          "endTick": {
+            "$ref": "common.schema.json#/$defs/Tick"
+          },
+          "region": {
+            "$ref": "environment.schema.json#/$defs/WeatherRegion"
+          },
+          "mmPerHour": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 1000
+          }
+        }
+      },
+      "LabSite": {
+        "title": "LabSite",
+        "description": "A fixed site follows the supporting cell through changes to liquid bodies.",
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "name",
+          "support"
+        ],
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80
+          },
+          "support": {
+            "$ref": "common.schema.json#/$defs/BlockPos"
+          }
+        }
+      },
+      "LabCheckpointRef": {
+        "title": "LabCheckpointRef",
+        "description": "Checkpoint file reference and state hash at its committed tick.",
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "tick",
+          "eventCursor",
+          "file",
+          "hash"
+        ],
+        "properties": {
+          "tick": {
+            "$ref": "common.schema.json#/$defs/Tick"
+          },
+          "eventCursor": {
+            "$ref": "common.schema.json#/$defs/EventCursor"
+          },
+          "file": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 256
+          },
+          "hash": {
+            "$ref": "lab-start.schema.json#/$defs/LabDigest"
+          }
+        }
+      },
+      "LabWaterBudget": {
+        "title": "LabWaterBudget",
+        "description": "Volumes in mL. Opening and final stores are absolute. Transfers accumulate positive amounts in their named direction. Spring outflow is signed. Pending water is included in film. Residual is measured change minus net external inputs.",
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "openingMl",
+          "finiteMl",
+          "filmMl",
+          "soilMl",
+          "groundwaterMl",
+          "transitMl",
+          "creditedFractionsMl",
+          "admittedRainMl",
+          "excludedRainMl",
+          "otherInputsMl",
+          "springOutMl",
+          "seaOutMl",
+          "liquidToSeaMl",
+          "groundwaterToSeaMl",
+          "openEvaporationMl",
+          "filmEvaporationMl",
+          "soilEvaporationMl",
+          "uptakeMl",
+          "infiltrationMl",
+          "drainageMl",
+          "groundwaterExchangeMl",
+          "capillaryRiseMl",
+          "seepageMl",
+          "runoffMl",
+          "fieldInMl",
+          "fieldOutMl",
+          "pendingMl",
+          "maxWaitTicks",
+          "capacityLimited",
+          "residualMl"
+        ],
+        "properties": {
+          "openingMl": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "finiteMl": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "filmMl": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "soilMl": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "groundwaterMl": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "transitMl": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "creditedFractionsMl": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "admittedRainMl": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "excludedRainMl": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "otherInputsMl": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "springOutMl": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "seaOutMl": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "liquidToSeaMl": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "groundwaterToSeaMl": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "openEvaporationMl": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "filmEvaporationMl": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "soilEvaporationMl": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "uptakeMl": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "infiltrationMl": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "drainageMl": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "groundwaterExchangeMl": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "capillaryRiseMl": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "seepageMl": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "runoffMl": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "fieldInMl": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "fieldOutMl": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "pendingMl": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "maxWaitTicks": {
+            "$ref": "common.schema.json#/$defs/Tick"
+          },
+          "capacityLimited": {
+            "type": "boolean"
+          },
+          "residualMl": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          }
+        }
+      },
+      "LabNutrientBudget": {
+        "title": "LabNutrientBudget",
+        "description": "Nutrient units. Residual equals available minus opening minus compost plus uptake and excavation losses.",
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "opening",
+          "available",
+          "compost",
+          "uptake",
+          "excavationLoss",
+          "residual"
+        ],
+        "properties": {
+          "opening": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "available": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "compost": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "uptake": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "excavationLoss": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "residual": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          }
+        }
+      },
+      "LabViolation": {
+        "title": "LabViolation",
+        "description": "First failed invariant and the tick where it failed.",
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "tick",
+          "invariant",
+          "detail"
+        ],
+        "properties": {
+          "tick": {
+            "$ref": "common.schema.json#/$defs/Tick"
+          },
+          "invariant": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80
+          },
+          "detail": {
+            "type": "string",
+            "maxLength": 1024
+          }
+        }
+      }
+    }
+  },
+  "https://symbios.invalid/contracts/v1/lab-request.schema.json": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$id": "https://symbios.invalid/contracts/v1/lab-request.schema.json",
+    "title": "LabRequest",
+    "description": "Request an absolute tick in the isolated run. The lab checks the advance against its current tick. A probe identifies the supporting solid, including its elevation.",
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+      "targetTick"
+    ],
+    "properties": {
+      "targetTick": {
+        "$ref": "common.schema.json#/$defs/Tick"
+      },
+      "support": {
+        "$ref": "common.schema.json#/$defs/BlockPos"
+      }
+    }
+  },
+  "https://symbios.invalid/contracts/v1/lab-start.schema.json": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$id": "https://symbios.invalid/contracts/v1/lab-start.schema.json",
+    "title": "LabStart",
+    "description": "Isolated lab run and its initial export. Verify the protocol, manifest, asset catalogue and block fingerprints before rendering the first snapshot.",
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+      "type",
+      "protocolVersion",
+      "bundleId",
+      "experiment",
+      "defaultSupport",
+      "manifest",
+      "assetManifest",
+      "blocks"
+    ],
+    "properties": {
+      "type": {
+        "const": "lab_start"
+      },
+      "protocolVersion": {
+        "$ref": "common.schema.json#/$defs/ProtocolVersion"
+      },
+      "bundleId": {
+        "$ref": "#/$defs/LabDigest"
+      },
+      "experiment": {
+        "$ref": "#/$defs/LabExperiment"
+      },
+      "defaultSupport": {
+        "$ref": "common.schema.json#/$defs/BlockPos"
+      },
+      "manifest": {
+        "$ref": "world-manifest.schema.json"
+      },
+      "assetManifest": {
+        "$ref": "asset-manifest.schema.json"
+      },
+      "blocks": {
+        "$ref": "block-world.schema.json"
+      }
+    },
+    "$defs": {
+      "LabDigest": {
+        "title": "LabDigest",
+        "description": "Full lowercase SHA-256 digest.",
+        "type": "string",
+        "pattern": "^[0-9a-f]{64}$"
+      },
+      "LabExperiment": {
+        "title": "LabExperiment",
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "caseId",
+          "arm"
+        ],
+        "properties": {
+          "caseId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80
+          },
+          "arm": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80
+          }
+        }
+      }
+    }
+  },
   "https://symbios.invalid/contracts/v1/memory.schema.json": {
     "$schema": "https://json-schema.org/draft/2020-12/schema",
     "$id": "https://symbios.invalid/contracts/v1/memory.schema.json",
@@ -4395,8 +5274,21 @@ export const schemaDocuments: Readonly<Record<string, object>> = {
           },
           "growth": {
             "$ref": "#/$defs/ObservedGrowth"
+          },
+          "plantCondition": {
+            "$ref": "#/$defs/PlantCondition"
           }
         }
+      },
+      "PlantCondition": {
+        "title": "PlantCondition",
+        "description": "Visible posture of a plant. Exact condition and limiting factors stay private.",
+        "type": "string",
+        "enum": [
+          "wilted",
+          "drooping",
+          "healthy"
+        ]
       },
       "ObservedResource": {
         "title": "ObservedResource",
@@ -4582,8 +5474,22 @@ export const schemaDocuments: Readonly<Record<string, object>> = {
           },
           "material": {
             "$ref": "world-manifest.schema.json#/$defs/BlockMaterialSlug"
+          },
+          "groundCondition": {
+            "$ref": "#/$defs/GroundCondition"
           }
         }
+      },
+      "GroundCondition": {
+        "title": "GroundCondition",
+        "description": "Apparent condition of visible ground within reach.",
+        "type": "string",
+        "enum": [
+          "dry",
+          "damp",
+          "saturated",
+          "standing_water"
+        ]
       },
       "NearestMaterial": {
         "title": "NearestMaterial",
@@ -5640,6 +6546,10 @@ export const schemaDocuments: Readonly<Record<string, object>> = {
         "$ref": "#/$defs/ClimateRules",
         "description": "Optional regional weather and celestial calendar. An omitted climate retains the legacy environment."
       },
+      "soil": {
+        "$ref": "#/$defs/SoilRules",
+        "description": "Optional W3 soil and shallow groundwater stores. Omit for legacy surface water."
+      },
       "placement": {
         "$ref": "#/$defs/PlacementBounds"
       },
@@ -5873,6 +6783,92 @@ export const schemaDocuments: Readonly<Record<string, object>> = {
           "fluid",
           "bedrock"
         ]
+      },
+      "SoilRules": {
+        "title": "SoilRules",
+        "description": "Profiles are unique by material slug, checked at bundle load. Groundwater capacity is an equivalent water depth over one patch. Initial fills apply only at world creation.",
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "profiles",
+          "groundwaterCapacityMm",
+          "groundwaterInitialFillPermille"
+        ],
+        "properties": {
+          "profiles": {
+            "type": "array",
+            "maxItems": 256,
+            "items": {
+              "$ref": "#/$defs/SoilProfile"
+            }
+          },
+          "groundwaterCapacityMm": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 10000
+          },
+          "groundwaterInitialFillPermille": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 1000
+          }
+        }
+      },
+      "SoilProfile": {
+        "title": "SoilProfile",
+        "description": "Properties per exposed supporting material. Capacity is a water depth. Rates use simulated hours. Zero capacity gives no root zone.",
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "material",
+          "capacityMm",
+          "infiltrationMmPerHour",
+          "drainageMmPerHour",
+          "initialFillPermille",
+          "nutrients",
+          "mudEligible",
+          "compostDose"
+        ],
+        "properties": {
+          "material": {
+            "$ref": "#/$defs/BlockMaterialSlug"
+          },
+          "capacityMm": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 10000
+          },
+          "infiltrationMmPerHour": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 10000
+          },
+          "drainageMmPerHour": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 10000
+          },
+          "initialFillPermille": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 1000
+          },
+          "nutrients": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 1000000,
+            "description": "Opening nutrient units per supporting cell."
+          },
+          "mudEligible": {
+            "type": "boolean"
+          },
+          "compostDose": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 1000000,
+            "description": "Nutrient units supplied once by placement."
+          }
+        }
       },
       "ClimateRules": {
         "title": "ClimateRules",

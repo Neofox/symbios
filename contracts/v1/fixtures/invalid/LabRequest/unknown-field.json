@@ -1,0 +1,12 @@
+{
+  "description": "The lab accepts a target tick and optional support only.",
+  "data": {
+    "targetTick": 3000,
+    "support": {
+      "x": 5,
+      "y": 1,
+      "z": 7
+    },
+    "reset": true
+  }
+}

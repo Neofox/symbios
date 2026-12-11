@@ -18,6 +18,7 @@
     },
     "clock": { "$ref": "#/$defs/ClockRules" },
     "climate": { "$ref": "#/$defs/ClimateRules", "description": "Optional regional weather and celestial calendar. An omitted climate retains the legacy environment." },
+    "soil": { "$ref": "#/$defs/SoilRules", "description": "Optional W3 soil and shallow groundwater stores. Omit for legacy surface water." },
     "placement": { "$ref": "#/$defs/PlacementBounds" },
     "perception": { "$ref": "#/$defs/PerceptionRules" },
     "blocks": { "$ref": "#/$defs/BlockRules" },
@@ -130,6 +131,35 @@
       "title": "BlockCategory",
       "type": "string",
       "enum": ["air", "ground", "building", "fluid", "bedrock"]
+    },
+    "SoilRules": {
+      "title": "SoilRules",
+      "description": "Profiles are unique by material slug, checked at bundle load. Groundwater capacity is an equivalent water depth over one patch. Initial fills apply only at world creation.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["profiles", "groundwaterCapacityMm", "groundwaterInitialFillPermille"],
+      "properties": {
+        "profiles": { "type": "array", "maxItems": 256, "items": { "$ref": "#/$defs/SoilProfile" } },
+        "groundwaterCapacityMm": { "type": "integer", "minimum": 0, "maximum": 10000 },
+        "groundwaterInitialFillPermille": { "type": "integer", "minimum": 0, "maximum": 1000 }
+      }
+    },
+    "SoilProfile": {
+      "title": "SoilProfile",
+      "description": "Properties per exposed supporting material. Capacity is a water depth. Rates use simulated hours. Zero capacity gives no root zone.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["material", "capacityMm", "infiltrationMmPerHour", "drainageMmPerHour", "initialFillPermille", "nutrients", "mudEligible", "compostDose"],
+      "properties": {
+        "material": { "$ref": "#/$defs/BlockMaterialSlug" },
+        "capacityMm": { "type": "integer", "minimum": 0, "maximum": 10000 },
+        "infiltrationMmPerHour": { "type": "integer", "minimum": 0, "maximum": 10000 },
+        "drainageMmPerHour": { "type": "integer", "minimum": 0, "maximum": 10000 },
+        "initialFillPermille": { "type": "integer", "minimum": 0, "maximum": 1000 },
+        "nutrients": { "type": "integer", "minimum": 0, "maximum": 1000000, "description": "Opening nutrient units per supporting cell." },
+        "mudEligible": { "type": "boolean" },
+        "compostDose": { "type": "integer", "minimum": 0, "maximum": 1000000, "description": "Nutrient units supplied once by placement." }
+      }
     },
     "ClimateRules": {
       "title": "ClimateRules",

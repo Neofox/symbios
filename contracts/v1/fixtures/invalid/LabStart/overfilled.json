@@ -1,0 +1,178 @@
+{
+  "description": "Initial root-zone fill cannot exceed 1000 permille.",
+  "expectPath": "/manifest/soil/profiles/0/initialFillPermille",
+  "data": {
+    "type": "lab_start",
+    "protocolVersion": "4.2.0",
+    "bundleId": "865abba934ab99f466df816463de726b590e85e78732d342e366cdfd655fd71d",
+    "experiment": {
+      "caseId": "rain-pulse",
+      "arm": "control"
+    },
+    "defaultSupport": {
+      "x": 5,
+      "y": 1,
+      "z": 7
+    },
+    "manifest": {
+      "protocolVersion": "4.2.0",
+      "worldId": "wld_test",
+      "name": "Lab plot",
+      "seed": 20261207,
+      "clock": {
+        "stepMillis": 100,
+        "bioStepMillis": 1000,
+        "dayLengthMillis": 86400000,
+        "startTimeOfDay": 0.25
+      },
+      "placement": {
+        "min": {
+          "x": 0,
+          "y": 1,
+          "z": 0
+        },
+        "max": {
+          "x": 15,
+          "y": 15,
+          "z": 15
+        }
+      },
+      "perception": {
+        "visionRangeMeters": 18,
+        "maxVisibleEntities": 32,
+        "maxKnownPlaces": 32,
+        "maxRecentEvents": 16
+      },
+      "blocks": {
+        "volume": {
+          "origin": {
+            "x": -4,
+            "y": -1,
+            "z": -4
+          },
+          "blockMeters": 0.5,
+          "size": {
+            "x": 16,
+            "y": 16,
+            "z": 16
+          },
+          "chunkSize": 16
+        },
+        "materials": [
+          {
+            "slug": "air",
+            "category": "air",
+            "diggable": false,
+            "placeable": false,
+            "wettable": false
+          },
+          {
+            "slug": "bedrock",
+            "category": "bedrock",
+            "diggable": false,
+            "placeable": false,
+            "wettable": false
+          },
+          {
+            "slug": "water",
+            "category": "fluid",
+            "diggable": false,
+            "placeable": false,
+            "wettable": false,
+            "liquid": {
+              "minDepthMm": 125,
+              "spillHeadMm": 375,
+              "lipLitersPerTick": 125,
+              "stepTicks": 5,
+              "wets": true
+            }
+          },
+          {
+            "slug": "loam",
+            "category": "ground",
+            "diggable": true,
+            "digMillis": 500,
+            "yields": "block.loam",
+            "placeable": true,
+            "wettable": true
+          }
+        ],
+        "voxelMeters": 0.0625
+      },
+      "inventory": {
+        "slots": 16,
+        "maxStack": 32
+      },
+      "scenery": [],
+      "actions": [],
+      "recipes": [],
+      "environmentVariables": [],
+      "assetManifestVersion": "2.0.0",
+      "climate": {
+        "yearLengthDays": 60,
+        "axialTiltDegrees": 25,
+        "latitudeDegrees": 40,
+        "regionLayout": "quadrants"
+      },
+      "soil": {
+        "profiles": [
+          {
+            "material": "loam",
+            "capacityMm": 100,
+            "infiltrationMmPerHour": 20,
+            "drainageMmPerHour": 5,
+            "initialFillPermille": 1001,
+            "nutrients": 100,
+            "mudEligible": true,
+            "compostDose": 0
+          }
+        ],
+        "groundwaterCapacityMm": 150,
+        "groundwaterInitialFillPermille": 250
+      }
+    },
+    "assetManifest": {
+      "manifestVersion": "2.0.0",
+      "voxelSizeMeters": 0.0625,
+      "paletteId": "lab.plot",
+      "assets": []
+    },
+    "blocks": {
+      "format": 1,
+      "worldId": "wld_test",
+      "eventCursor": 0,
+      "volume": {
+        "origin": {
+          "x": -4,
+          "y": -1,
+          "z": -4
+        },
+        "blockMeters": 0.5,
+        "size": {
+          "x": 16,
+          "y": 16,
+          "z": 16
+        },
+        "chunkSize": 16
+      },
+      "materials": [
+        "air",
+        "bedrock",
+        "water",
+        "loam"
+      ],
+      "chunks": [
+        {
+          "i": 0,
+          "revision": 0,
+          "data": "AQAAAQMAAAEAAAAO",
+          "fingerprint": "14a498fabeae3598"
+        }
+      ],
+      "water": [],
+      "props": [],
+      "scatterSeed": 42,
+      "fingerprint": "6b9957fc46683ad4"
+    }
+  }
+}

@@ -234,8 +234,8 @@ The study uses a coarse hydrology simulation with a flat surface, not a particle
   - Water that reaches a lip with lower ground beyond it forms a **waterfall channel**. The channel carries volume to the body below at a bounded rate.
   - Two bodies whose regions touch **merge**.
   - A body that drains to nothing is removed.
-- **Wetness.** Ground cells that water reaches or borders become wet. Wetness is world state: 1A uses it for plant growth, and the viewer shows wet ground darker. It decays over time.
-  *Amended 2026-12-09 (plan 5):* no gradual decay. A wettable block is wet while any of its six face neighbours holds water and dries when the last contact disappears, the same rule the island exporter uses.
+- **Contact wetness and soil moisture.** *Amended 2026-12-11 ([W3](2026-12-11-world-3-hydrology-design.md), retaining plan 5 contact).* A wettable block is wet exactly while at least one face neighbour contains a wetting liquid. Recompute contact on each edit or flow. Root-zone moisture persists separately and changes only through accounted transfers. Roots and lingering ground colour use that field. The contact bit has no timer.
+  The last contact clears immediately, even on saturated soil. Both codecs still check all six faces. Wet-only changes, the run encoding and block fingerprints stay as specified in [ADR 0012](../../adr/0012-block-world.md). A pool keeps its last cell until zero whole litres remain. Any sub-litre remainder stays at that surface, available for evaporation or transfer without setting a contact bit.
 - **Today's island** converts to:
   - the sea;
   - the spring-fed river, as bodies at today's levels (.375 and .875 m) joined by waterfall channels where today's falls are;

@@ -1,0 +1,17 @@
+{
+  "type": "lab_fields",
+  "bundleId": "865abba934ab99f466df816463de726b590e85e78732d342e366cdfd655fd71d",
+  "epoch": "ep_00000001",
+  "tick": 3000,
+  "eventCursor": 1,
+  "probe": {
+    "status": "unknown",
+    "support": {
+      "x": 5,
+      "y": 15,
+      "z": 7
+    }
+  },
+  "tiles": [],
+  "plants": []
+}

@@ -21,13 +21,14 @@ import (
 
 const fixtureRoot = "../../contracts/v1/fixtures"
 
-// requiredContracts are the schemas the architecture (section 3) requires.
+// requiredContracts covers the architecture (section 3) and isolated lab roots.
 // Each needs at least one valid and one invalid fixture.
 var requiredContracts = []string{
 	"BlockWorld", "WorldManifest", "Entity", "CreatureBody", "Observation", "ActionDefinition",
 	"ActionCommand", "ActionOutcome", "WorldEvent", "WorldSnapshot", "EntityDelta",
 	"Goal", "Memory", "JournalEntry", "DecisionRequest", "DecisionProposal",
 	"SensorReading", "DeviceStatus", "EnvironmentMapping", "CapabilityDefinition",
+	"LabStart", "LabRequest", "LabFrame", "LabReport",
 }
 
 type invalidFixture struct {

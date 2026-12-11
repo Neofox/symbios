@@ -176,6 +176,14 @@ Decided by plan 5 (2026-12-10). The plan's Decisions table (`docs/superpowers/pl
 - **Checkpoint v7 (W15).** A checkpoint saves and hashes, per liquid in ascending material ID, the dirty cells, the waiting cells with their reasons, the scheduled layer scans, the open split searches (each group's queue and visited ranges, groups saved rotated, next-to-visit first), each body's lip set and the ledger; beside them the liquid inputs and the next `wb_f` number. The cadence phase is `tick % stepTicks`, not stored. v6 checkpoints are refused; there is no migration.
 - **Inputs (R1).** `State` holds saved, hashed `inputs`, each `{ID, Material, Area {X0, Z0, X1, Z1}, MmPerStep}`, set through `(*State).SetLiquidInputs`. On each step of that liquid, before the spill pass, every finite body of the input's material gets `round_half_up(MmPerStep · columns / 4)` litres, where `columns` counts its surface columns inside the area; the sea and the spring are skipped. `inputIn` counts them. Plan 5 only exposes and tests inputs; a later weather system or the environment mapping drives them.
 
+### Amended 2026-12-11 (W3, contact and soil)
+
+A wettable block is wet exactly while at least one face neighbour contains a wetting liquid. Recompute contact on each edit or flow. Root-zone moisture persists separately and changes only through accounted transfers. Roots and lingering ground colour use that field. The contact bit has no timer.
+
+The last contact clears immediately. A wettable material can have zero soil capacity. Go and TypeScript keep the W8 six-face validation, wet-only flips, run encoding and chunk and world fingerprints above. Field changes alone emit no block event and advance no block revision.
+
+The spread threshold governs adding cells. A draining pool retains its final cell until it has zero whole litres left. At removal, credit any sub-litre remainder once to the local surface balance in millilitres. This water can evaporate or transfer and has no contact bit. One millimetre over a 0.25 m² column contributes 250 mL. Exchange with the whole-litre ledger adds `fieldIn` and subtracts `fieldOut` from the finite total. The [W3 design](../superpowers/specs/2026-12-11-world-3-hydrology-design.md) defines the combined balance.
+
 ### Change policy
 
 Contracts are changed in place in `contracts/v1`, removals included, while the project is pre-release. Each change bumps `contracts/v1/VERSION`. Pre-release peers require an exact version match, so the bump is a label: minor when a change only adds surface (a new required field for a new feature counts), major when it removes or changes existing surface. There is no `v2/` directory and no migration of stored data. `contracts/README.md` carries the rule.

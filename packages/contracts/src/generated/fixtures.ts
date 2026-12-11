@@ -824,7 +824,7 @@ export const DecisionProposalFixtures: Readonly<Record<string, T.DecisionProposa
 export const DecisionRequestFixtures: Readonly<Record<string, T.DecisionRequest>> = {
   "deliberation-with-budget": {
     "requestId": "req_01jf8z6tzz0a1b2c3d4e5f6g7h",
-    "protocolVersion": "4.1.0",
+    "protocolVersion": "4.2.0",
     "worldId": "wld_island",
     "creatureId": "ent_000001",
     "mode": "deliberation",
@@ -1101,7 +1101,7 @@ export const DecisionRequestFixtures: Readonly<Record<string, T.DecisionRequest>
   },
   "rule-based-no-budget": {
     "requestId": "req_01jf8z6tzz0a1b2c3d4e5f6g7j",
-    "protocolVersion": "4.1.0",
+    "protocolVersion": "4.2.0",
     "worldId": "wld_island",
     "creatureId": "ent_000001",
     "mode": "deliberation",
@@ -1916,6 +1916,449 @@ export const JournalEntryFixtures: Readonly<Record<string, T.JournalEntry>> = {
       "sourceEventSeqs": [
         42
       ]
+    }
+  },
+};
+
+export const LabFrameFixtures: Readonly<Record<string, T.LabFrame>> = {
+  "dry-bank": {
+    "type": "lab_fields",
+    "bundleId": "865abba934ab99f466df816463de726b590e85e78732d342e366cdfd655fd71d",
+    "epoch": "ep_00000001",
+    "tick": 3000,
+    "eventCursor": 1,
+    "probe": {
+      "status": "ok",
+      "sample": {
+        "support": {
+          "x": 5,
+          "y": 1,
+          "z": 7
+        },
+        "material": "loam",
+        "wet": false,
+        "soil": {
+          "waterMl": 200000,
+          "capacityMl": 400000,
+          "moisturePermille": 500,
+          "temperatureDeciC": -9,
+          "nutrients": 1600
+        },
+        "groundwaterMl": 150000,
+        "lightPermille": 400,
+        "depthMm": 0,
+        "filmMl": 25,
+        "pendingDepthMm": 0,
+        "pendingMl": 0,
+        "waitTicks": 0
+      },
+      "weather": {
+        "timeOfDay": 0.25,
+        "daylight": 0.4,
+        "region": "northwest",
+        "variables": [
+          {
+            "variable": "precipitation_rate",
+            "value": 12,
+            "unit": "millimeters_per_hour",
+            "source": "simulated",
+            "freshness": "fresh",
+            "updatedTick": 3000
+          }
+        ]
+      }
+    },
+    "tiles": [
+      {
+        "support": {
+          "x": 5,
+          "y": 1,
+          "z": 7
+        },
+        "material": "loam",
+        "wet": false,
+        "soil": {
+          "waterMl": 200000,
+          "capacityMl": 400000,
+          "moisturePermille": 500,
+          "temperatureDeciC": -9,
+          "nutrients": 1600
+        },
+        "groundwaterMl": 150000,
+        "lightPermille": 400,
+        "depthMm": 0,
+        "filmMl": 25,
+        "pendingDepthMm": 0,
+        "pendingMl": 0,
+        "waitTicks": 0
+      }
+    ],
+    "plants": [
+      {
+        "entityId": "ent_000010",
+        "support": {
+          "x": 5,
+          "y": 1,
+          "z": 7
+        },
+        "conditionPermille": 450,
+        "waterRequestedMl": 50,
+        "waterUptakeMl": 25,
+        "nutrientsRequested": 3,
+        "nutrientsTaken": 3,
+        "submergedTicks": 0,
+        "limitingFactor": "cold"
+      }
+    ]
+  },
+  "outside": {
+    "type": "lab_fields",
+    "bundleId": "865abba934ab99f466df816463de726b590e85e78732d342e366cdfd655fd71d",
+    "epoch": "ep_00000001",
+    "tick": 3000,
+    "eventCursor": 1,
+    "probe": {
+      "status": "outside",
+      "support": {
+        "x": 16,
+        "y": 1,
+        "z": 7
+      }
+    },
+    "tiles": [],
+    "plants": []
+  },
+  "unknown": {
+    "type": "lab_fields",
+    "bundleId": "865abba934ab99f466df816463de726b590e85e78732d342e366cdfd655fd71d",
+    "epoch": "ep_00000001",
+    "tick": 3000,
+    "eventCursor": 1,
+    "probe": {
+      "status": "unknown",
+      "support": {
+        "x": 5,
+        "y": 15,
+        "z": 7
+      }
+    },
+    "tiles": [],
+    "plants": []
+  },
+};
+
+export const LabReportFixtures: Readonly<Record<string, T.LabReport>> = {
+  "rain-pulse": {
+    "protocolVersion": "4.2.0",
+    "bundleId": "865abba934ab99f466df816463de726b590e85e78732d342e366cdfd655fd71d",
+    "experiment": {
+      "caseId": "rain-pulse",
+      "arm": "control"
+    },
+    "seed": 20261207,
+    "clock": {
+      "stepMillis": 100,
+      "bioStepMillis": 1000,
+      "dayLengthMillis": 86400000,
+      "startTimeOfDay": 0.25
+    },
+    "schedule": [
+      {
+        "name": "weather",
+        "version": 1,
+        "cadence": 3000,
+        "phase": 0
+      },
+      {
+        "name": "liquids",
+        "version": 3,
+        "cadence": 5,
+        "phase": 0
+      }
+    ],
+    "durationTicks": 6000,
+    "commands": [
+      {
+        "submitTick": 0,
+        "command": {
+          "commandId": "cmd_01jf8z7a0000000000000000d1",
+          "worldId": "wld_test",
+          "creatureId": "ent_000001",
+          "issuer": "test_script",
+          "observedTick": 0,
+          "expiresAtTick": 300,
+          "issuedAtUnixMillis": 1796637601000,
+          "action": {
+            "kind": "dig",
+            "cell": {
+              "x": 6,
+              "y": 1,
+              "z": 7
+            }
+          }
+        }
+      }
+    ],
+    "rain": [
+      {
+        "startTick": 0,
+        "endTick": 3000,
+        "region": "northwest",
+        "mmPerHour": 12
+      }
+    ],
+    "sampleEveryTicks": 3000,
+    "sites": [
+      {
+        "name": "bank",
+        "support": {
+          "x": 5,
+          "y": 1,
+          "z": 7
+        }
+      }
+    ],
+    "checkpoints": [
+      {
+        "tick": 0,
+        "eventCursor": 1,
+        "file": "initial.json",
+        "hash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      }
+    ],
+    "water": {
+      "openingMl": 5600000,
+      "finiteMl": 0,
+      "filmMl": 0,
+      "soilMl": 3216000,
+      "groundwaterMl": 2400000,
+      "transitMl": 0,
+      "creditedFractionsMl": 0,
+      "admittedRainMl": 16000,
+      "excludedRainMl": 0,
+      "otherInputsMl": 0,
+      "springOutMl": 0,
+      "seaOutMl": 0,
+      "liquidToSeaMl": 0,
+      "groundwaterToSeaMl": 0,
+      "openEvaporationMl": 0,
+      "filmEvaporationMl": 0,
+      "soilEvaporationMl": 0,
+      "uptakeMl": 0,
+      "infiltrationMl": 16000,
+      "drainageMl": 0,
+      "groundwaterExchangeMl": 0,
+      "capillaryRiseMl": 0,
+      "seepageMl": 0,
+      "runoffMl": 0,
+      "fieldInMl": 0,
+      "fieldOutMl": 0,
+      "pendingMl": 0,
+      "maxWaitTicks": 0,
+      "capacityLimited": false,
+      "residualMl": 0
+    },
+    "nutrients": {
+      "opening": 25600,
+      "available": 25600,
+      "compost": 0,
+      "uptake": 0,
+      "excavationLoss": 0,
+      "residual": 0
+    },
+    "finalHash": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+    "passed": true,
+    "ticksPerSecond": 1500.5
+  },
+};
+
+export const LabRequestFixtures: Readonly<Record<string, T.LabRequest>> = {
+  "advance": {
+    "targetTick": 6000
+  },
+  "probe": {
+    "targetTick": 3000,
+    "support": {
+      "x": 5,
+      "y": 1,
+      "z": 7
+    }
+  },
+};
+
+export const LabStartFixtures: Readonly<Record<string, T.LabStart>> = {
+  "plot": {
+    "type": "lab_start",
+    "protocolVersion": "4.2.0",
+    "bundleId": "865abba934ab99f466df816463de726b590e85e78732d342e366cdfd655fd71d",
+    "experiment": {
+      "caseId": "rain-pulse",
+      "arm": "control"
+    },
+    "defaultSupport": {
+      "x": 5,
+      "y": 1,
+      "z": 7
+    },
+    "manifest": {
+      "protocolVersion": "4.2.0",
+      "worldId": "wld_test",
+      "name": "Lab plot",
+      "seed": 20261207,
+      "clock": {
+        "stepMillis": 100,
+        "bioStepMillis": 1000,
+        "dayLengthMillis": 86400000,
+        "startTimeOfDay": 0.25
+      },
+      "placement": {
+        "min": {
+          "x": 0,
+          "y": 1,
+          "z": 0
+        },
+        "max": {
+          "x": 15,
+          "y": 15,
+          "z": 15
+        }
+      },
+      "perception": {
+        "visionRangeMeters": 18,
+        "maxVisibleEntities": 32,
+        "maxKnownPlaces": 32,
+        "maxRecentEvents": 16
+      },
+      "blocks": {
+        "volume": {
+          "origin": {
+            "x": -4,
+            "y": -1,
+            "z": -4
+          },
+          "blockMeters": 0.5,
+          "size": {
+            "x": 16,
+            "y": 16,
+            "z": 16
+          },
+          "chunkSize": 16
+        },
+        "materials": [
+          {
+            "slug": "air",
+            "category": "air",
+            "diggable": false,
+            "placeable": false,
+            "wettable": false
+          },
+          {
+            "slug": "bedrock",
+            "category": "bedrock",
+            "diggable": false,
+            "placeable": false,
+            "wettable": false
+          },
+          {
+            "slug": "water",
+            "category": "fluid",
+            "diggable": false,
+            "placeable": false,
+            "wettable": false,
+            "liquid": {
+              "minDepthMm": 125,
+              "spillHeadMm": 375,
+              "lipLitersPerTick": 125,
+              "stepTicks": 5,
+              "wets": true
+            }
+          },
+          {
+            "slug": "loam",
+            "category": "ground",
+            "diggable": true,
+            "digMillis": 500,
+            "yields": "block.loam",
+            "placeable": true,
+            "wettable": true
+          }
+        ],
+        "voxelMeters": 0.0625
+      },
+      "inventory": {
+        "slots": 16,
+        "maxStack": 32
+      },
+      "scenery": [],
+      "actions": [],
+      "recipes": [],
+      "environmentVariables": [],
+      "assetManifestVersion": "2.0.0",
+      "climate": {
+        "yearLengthDays": 60,
+        "axialTiltDegrees": 25,
+        "latitudeDegrees": 40,
+        "regionLayout": "quadrants"
+      },
+      "soil": {
+        "profiles": [
+          {
+            "material": "loam",
+            "capacityMm": 100,
+            "infiltrationMmPerHour": 20,
+            "drainageMmPerHour": 5,
+            "initialFillPermille": 500,
+            "nutrients": 100,
+            "mudEligible": true,
+            "compostDose": 0
+          }
+        ],
+        "groundwaterCapacityMm": 150,
+        "groundwaterInitialFillPermille": 250
+      }
+    },
+    "assetManifest": {
+      "manifestVersion": "2.0.0",
+      "voxelSizeMeters": 0.0625,
+      "paletteId": "lab.plot",
+      "assets": []
+    },
+    "blocks": {
+      "format": 1,
+      "worldId": "wld_test",
+      "eventCursor": 0,
+      "volume": {
+        "origin": {
+          "x": -4,
+          "y": -1,
+          "z": -4
+        },
+        "blockMeters": 0.5,
+        "size": {
+          "x": 16,
+          "y": 16,
+          "z": 16
+        },
+        "chunkSize": 16
+      },
+      "materials": [
+        "air",
+        "bedrock",
+        "water",
+        "loam"
+      ],
+      "chunks": [
+        {
+          "i": 0,
+          "revision": 0,
+          "data": "AQAAAQMAAAEAAAAO",
+          "fingerprint": "14a498fabeae3598"
+        }
+      ],
+      "water": [],
+      "props": [],
+      "scatterSeed": 42,
+      "fingerprint": "6b9957fc46683ad4"
     }
   },
 };
@@ -2792,6 +3235,127 @@ export const ObservationFixtures: Readonly<Record<string, T.Observation>> = {
       }
     ]
   },
+  "local-conditions": {
+    "worldId": "wld_island",
+    "creatureId": "ent_000001",
+    "tick": 36000,
+    "simMillis": 3600000,
+    "self": {
+      "transform": {
+        "position": {
+          "x": 0.5,
+          "y": 1,
+          "z": 2.5
+        },
+        "yaw": 0
+      },
+      "body": {
+        "species": "creature.prototype",
+        "needs": {
+          "satiety": 0.62,
+          "hydration": 0.31,
+          "energy": 0.74,
+          "health": 0.98
+        },
+        "maxSpeedMetersPerSecond": 1.4,
+        "carryCapacity": 16,
+        "asleep": false
+      },
+      "inventory": {
+        "capacity": 16,
+        "items": [
+          {
+            "itemType": "food.berry",
+            "quantity": 3
+          },
+          {
+            "itemType": "seed.carrot",
+            "quantity": 2
+          }
+        ]
+      }
+    },
+    "blocks": {
+      "origin": {
+        "x": -128,
+        "y": -8,
+        "z": -128
+      },
+      "blockMeters": 0.5,
+      "cell": {
+        "x": 257,
+        "y": 18,
+        "z": 261
+      },
+      "placeable": [],
+      "nearby": [
+        {
+          "b": {
+            "x": 257,
+            "y": 17,
+            "z": 261
+          },
+          "material": "loam",
+          "groundCondition": "damp"
+        }
+      ],
+      "nearest": []
+    },
+    "scenery": [],
+    "water": [],
+    "visibleEntities": [
+      {
+        "entityId": "ent_000010",
+        "kind": "flora",
+        "label": "berry bush",
+        "position": {
+          "x": 4.5,
+          "y": 1,
+          "z": -3.5
+        },
+        "distanceMeters": 7.2,
+        "affordances": [
+          "inspect",
+          "gather",
+          "eat"
+        ],
+        "resource": {
+          "resourceType": "food.berry",
+          "fill": "partial"
+        },
+        "growth": {
+          "stage": "fruiting"
+        },
+        "plantCondition": "drooping"
+      }
+    ],
+    "knownPlaces": [],
+    "recentEvents": [],
+    "environment": {
+      "timeOfDay": 0.42,
+      "daylight": 0.81,
+      "variables": [
+        {
+          "variable": "daylight",
+          "value": 0.81,
+          "unit": "relative",
+          "source": "hybrid",
+          "freshness": "fresh",
+          "updatedTick": 35990,
+          "mappingVersion": 1
+        },
+        {
+          "variable": "air_temperature",
+          "value": 19.5,
+          "unit": "celsius",
+          "source": "simulated",
+          "freshness": "missing",
+          "updatedTick": 35990
+        }
+      ]
+    },
+    "availableActions": []
+  },
   "near-pond": {
     "worldId": "wld_island",
     "creatureId": "ent_000001",
@@ -3034,7 +3598,7 @@ export const StreamMessageFixtures: Readonly<Record<string, T.StreamMessage>> = 
   },
   "hello": {
     "type": "hello",
-    "protocolVersion": "4.1.0",
+    "protocolVersion": "4.2.0",
     "worldId": "wld_island",
     "epoch": "ep_01jf8yzz7q3m2w4k6t8v0b2n4p",
     "serverUnixMillis": 1796637600000,
@@ -3262,7 +3826,7 @@ export const WorldEventFixtures: Readonly<Record<string, T.WorldEvent>> = {
 
 export const WorldManifestFixtures: Readonly<Record<string, T.WorldManifest>> = {
   "island": {
-    "protocolVersion": "4.1.0",
+    "protocolVersion": "4.2.0",
     "worldId": "wld_island",
     "name": "Genesis Island",
     "seed": 20261207,
@@ -4096,7 +4660,7 @@ export const WorldManifestFixtures: Readonly<Record<string, T.WorldManifest>> = 
     "assetManifestVersion": "2.0.0"
   },
   "without-climate": {
-    "protocolVersion": "4.1.0",
+    "protocolVersion": "4.2.0",
     "worldId": "wld_island",
     "name": "Legacy island without weather",
     "seed": 20261207,
@@ -4185,7 +4749,7 @@ export const WorldManifestFixtures: Readonly<Record<string, T.WorldManifest>> = 
 
 export const WorldSnapshotFixtures: Readonly<Record<string, T.WorldSnapshot>> = {
   "island-midmorning": {
-    "protocolVersion": "4.1.0",
+    "protocolVersion": "4.2.0",
     "worldId": "wld_island",
     "epoch": "ep_01jf8yzz7q3m2w4k6t8v0b2n4p",
     "revision": 100,
@@ -4420,6 +4984,10 @@ export const validFixtures = {
   EventPage: EventPageFixtures,
   Goal: GoalFixtures,
   JournalEntry: JournalEntryFixtures,
+  LabFrame: LabFrameFixtures,
+  LabReport: LabReportFixtures,
+  LabRequest: LabRequestFixtures,
+  LabStart: LabStartFixtures,
   Memory: MemoryFixtures,
   Observation: ObservationFixtures,
   PoseUpdate: PoseUpdateFixtures,
@@ -4435,7 +5003,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
   "breach-the-lake": [
     {
       "type": "hello",
-      "protocolVersion": "4.1.0",
+      "protocolVersion": "4.2.0",
       "worldId": "wld_island",
       "epoch": "ep_01jf8yzz7q3m2w4k6t8v0b2n4p",
       "serverUnixMillis": 1796637600000,
@@ -4446,7 +5014,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
     {
       "type": "snapshot",
       "snapshot": {
-        "protocolVersion": "4.1.0",
+        "protocolVersion": "4.2.0",
         "worldId": "wld_island",
         "epoch": "ep_01jf8yzz7q3m2w4k6t8v0b2n4p",
         "revision": 100,
@@ -5525,7 +6093,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
   "build-a-wall": [
     {
       "type": "hello",
-      "protocolVersion": "4.1.0",
+      "protocolVersion": "4.2.0",
       "worldId": "wld_island",
       "epoch": "ep_01jf8yzz7q3m2w4k6t8v0b2n4p",
       "serverUnixMillis": 1796637600000,
@@ -5536,7 +6104,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
     {
       "type": "snapshot",
       "snapshot": {
-        "protocolVersion": "4.1.0",
+        "protocolVersion": "4.2.0",
         "worldId": "wld_island",
         "epoch": "ep_01jf8yzz7q3m2w4k6t8v0b2n4p",
         "revision": 100,
@@ -6066,7 +6634,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
   "dig-a-hole": [
     {
       "type": "hello",
-      "protocolVersion": "4.1.0",
+      "protocolVersion": "4.2.0",
       "worldId": "wld_island",
       "epoch": "ep_01jf8yzz7q3m2w4k6t8v0b2n4p",
       "serverUnixMillis": 1796637600000,
@@ -6077,7 +6645,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
     {
       "type": "snapshot",
       "snapshot": {
-        "protocolVersion": "4.1.0",
+        "protocolVersion": "4.2.0",
         "worldId": "wld_island",
         "epoch": "ep_01jf8yzz7q3m2w4k6t8v0b2n4p",
         "revision": 100,
@@ -6607,7 +7175,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
   "epoch-change": [
     {
       "type": "hello",
-      "protocolVersion": "4.1.0",
+      "protocolVersion": "4.2.0",
       "worldId": "wld_island",
       "epoch": "ep_01jf8yzz7q3m2w4k6t8v0b2n4p",
       "serverUnixMillis": 1796637600000,
@@ -6618,7 +7186,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
     {
       "type": "snapshot",
       "snapshot": {
-        "protocolVersion": "4.1.0",
+        "protocolVersion": "4.2.0",
         "worldId": "wld_island",
         "epoch": "ep_01jf8yzz7q3m2w4k6t8v0b2n4p",
         "revision": 100,
@@ -6863,7 +7431,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
     },
     {
       "type": "hello",
-      "protocolVersion": "4.1.0",
+      "protocolVersion": "4.2.0",
       "worldId": "wld_island",
       "epoch": "ep_01jf9a0b1c2d3e4f5g6h7j8k9m",
       "serverUnixMillis": 1796637600000,
@@ -6908,7 +7476,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
   "island-walk": [
     {
       "type": "hello",
-      "protocolVersion": "4.1.0",
+      "protocolVersion": "4.2.0",
       "worldId": "wld_island",
       "epoch": "ep_01jf8yzz7q3m2w4k6t8v0b2n4p",
       "serverUnixMillis": 1796637600000,
@@ -6919,7 +7487,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
     {
       "type": "snapshot",
       "snapshot": {
-        "protocolVersion": "4.1.0",
+        "protocolVersion": "4.2.0",
         "worldId": "wld_island",
         "epoch": "ep_01jf8yzz7q3m2w4k6t8v0b2n4p",
         "revision": 100,
@@ -7400,7 +7968,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
   "revision-gap": [
     {
       "type": "hello",
-      "protocolVersion": "4.1.0",
+      "protocolVersion": "4.2.0",
       "worldId": "wld_island",
       "epoch": "ep_01jf8yzz7q3m2w4k6t8v0b2n4p",
       "serverUnixMillis": 1796637600000,
@@ -7411,7 +7979,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
     {
       "type": "snapshot",
       "snapshot": {
-        "protocolVersion": "4.1.0",
+        "protocolVersion": "4.2.0",
         "worldId": "wld_island",
         "epoch": "ep_01jf8yzz7q3m2w4k6t8v0b2n4p",
         "revision": 100,
