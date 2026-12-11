@@ -1,0 +1,28 @@
+{
+  "description": "Creature observations exclude plantedTick",
+  "expectPath": "/growth",
+  "data": {
+    "entityId": "ent_000010",
+    "kind": "flora",
+    "label": "berry bush",
+    "position": {
+      "x": 4.5,
+      "y": 1.0,
+      "z": -3.5
+    },
+    "distanceMeters": 7.2,
+    "affordances": [
+      "inspect",
+      "gather",
+      "eat"
+    ],
+    "resource": {
+      "resourceType": "food.berry",
+      "fill": "partial"
+    },
+    "growth": {
+      "stage": "fruiting",
+      "plantedTick": 0
+    }
+  }
+}

@@ -296,6 +296,21 @@ func (s *State) observedScenery(from contracts.Vec3) ([]contracts.ObservedScener
 	return out, len(s.bundle.props)
 }
 
+// observedResource uses the same fill bands as the rendered resource.
+func observedResource(r *contracts.ResourceNode) *contracts.ObservedResource {
+	if r == nil {
+		return nil
+	}
+	fill := contracts.ResourceFillPartial
+	switch {
+	case r.Quantity == 0:
+		fill = contracts.ResourceFillEmpty
+	case 5*r.Quantity > 3*max(1, r.MaxQuantity):
+		fill = contracts.ResourceFillFull
+	}
+	return &contracts.ObservedResource{ResourceType: r.ResourceType, Fill: fill}
+}
+
 // visibleEntities lists every other entity within vision of self, nearest
 // first, then by ID, at most the manifest's maxVisibleEntities. A distance is
 // rounded to the centimetre.
@@ -307,23 +322,23 @@ func (s *State) visibleEntities(self contracts.Entity) []contracts.ObservedEntit
 		dist   float64
 	}
 	var found []ranked
-	s.Each(func(live *contracts.Entity) {
-		d := dist2(from, live.Transform.Position)
-		if live.ID == self.ID || d > float64(rules.VisionRangeMeters*rules.VisionRangeMeters) {
+	s.Each(func(e *contracts.Entity) {
+		d := dist2(from, e.Transform.Position)
+		if e.ID == self.ID || d > float64(rules.VisionRangeMeters*rules.VisionRangeMeters) {
 			return
 		}
-		e := copyEntity(*live)
 		label := []rune(string(e.AssetID))
 		if e.Label != nil {
 			label = []rune(*e.Label)
 		}
-		affordances := e.Affordances
-		if affordances == nil {
-			affordances = []contracts.ActionKind{}
+		affordances := append([]contracts.ActionKind{}, e.Affordances...)
+		var growth *contracts.ObservedGrowth
+		if e.Growth != nil {
+			growth = &contracts.ObservedGrowth{Stage: e.Growth.Stage}
 		}
 		found = append(found, ranked{contracts.ObservedEntity{EntityID: e.ID, Kind: e.Kind, Label: string(label[:min(len(label), maxLabelRunes)]),
 			Position: e.Transform.Position, DistanceMeters: math.Round(math.Sqrt(d)*100) / 100, Affordances: affordances,
-			Resource: e.Resource, Growth: e.Growth}, d})
+			Resource: observedResource(e.Resource), Growth: growth}, d})
 	})
 	slices.SortFunc(found, func(a, b ranked) int {
 		return cmp.Or(cmp.Compare(a.dist, b.dist), cmp.Compare(a.entity.EntityID, b.entity.EntityID))

@@ -3,7 +3,7 @@
 
 import type * as T from "./types.ts";
 
-export const CURRENT_PROTOCOL_VERSION = "3.0.0";
+export const CURRENT_PROTOCOL_VERSION = "4.0.0";
 export const SCHEMA_BASE_URI = "https://symbios.invalid/contracts/v1/";
 
 /** Absolute schema location of every contract. */
@@ -179,6 +179,9 @@ export const schemaLocations = {
   Observation: "https://symbios.invalid/contracts/v1/observation.schema.json",
   SelfState: "https://symbios.invalid/contracts/v1/observation.schema.json#/$defs/SelfState",
   ObservedEntity: "https://symbios.invalid/contracts/v1/observation.schema.json#/$defs/ObservedEntity",
+  ObservedResource: "https://symbios.invalid/contracts/v1/observation.schema.json#/$defs/ObservedResource",
+  ResourceFill: "https://symbios.invalid/contracts/v1/observation.schema.json#/$defs/ResourceFill",
+  ObservedGrowth: "https://symbios.invalid/contracts/v1/observation.schema.json#/$defs/ObservedGrowth",
   KnownPlace: "https://symbios.invalid/contracts/v1/observation.schema.json#/$defs/KnownPlace",
   EventRef: "https://symbios.invalid/contracts/v1/observation.schema.json#/$defs/EventRef",
   AvailableAction: "https://symbios.invalid/contracts/v1/observation.schema.json#/$defs/AvailableAction",
@@ -421,6 +424,9 @@ export interface ContractTypes {
   Observation: T.Observation;
   SelfState: T.SelfState;
   ObservedEntity: T.ObservedEntity;
+  ObservedResource: T.ObservedResource;
+  ResourceFill: T.ResourceFill;
+  ObservedGrowth: T.ObservedGrowth;
   KnownPlace: T.KnownPlace;
   EventRef: T.EventRef;
   AvailableAction: T.AvailableAction;

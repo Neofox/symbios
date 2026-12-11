@@ -88,13 +88,10 @@
       ],
       "resource": {
         "resourceType": "food.berry",
-        "quantity": 7,
-        "maxQuantity": 12,
-        "regenPerHour": 0.5
+        "fill": "partial"
       },
       "growth": {
-        "stage": "fruiting",
-        "progress": 0.4
+        "stage": "fruiting"
       }
     },
     {

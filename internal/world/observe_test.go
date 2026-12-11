@@ -92,6 +92,50 @@ func mustObserve(t testing.TB, s *State, id contracts.EntityID) contracts.Observ
 	return obs
 }
 
+// Hidden ecology can change without giving the creature new sensory evidence.
+func TestObserveHiddenEcology(t *testing.T) {
+	s := islandState(t)
+	bush := s.Entity("ent_000010")
+	before := mustObserve(t, s, "ent_000001")
+	if !slices.ContainsFunc(before.VisibleEntities, func(e contracts.ObservedEntity) bool {
+		return e.EntityID == bush.ID && e.Resource != nil && e.Growth != nil
+	}) {
+		t.Fatal("the fruiting berry bush must be visible")
+	}
+	bush.Resource.RegenPerHour++
+	after := mustObserve(t, s, "ent_000001")
+	if !reflect.DeepEqual(before, after) {
+		t.Fatal("changing only the hidden regeneration rate changed the observation")
+	}
+	planted := contracts.Tick(0)
+	bush.Growth.PlantedTick = &planted
+	bush.Growth.Progress = 0.75
+	bush.Resource.Quantity *= 2
+	bush.Resource.MaxQuantity *= 2
+	if !reflect.DeepEqual(before, mustObserve(t, s, "ent_000001")) {
+		t.Fatal("same appearance exposed hidden growth timing or exact resource counts")
+	}
+}
+
+func TestObservedResourceFill(t *testing.T) {
+	for _, tc := range []struct {
+		quantity int64
+		want     contracts.ResourceFill
+	}{
+		{0, contracts.ResourceFillEmpty},
+		{1, contracts.ResourceFillPartial},
+		{6, contracts.ResourceFillPartial},
+		{7, contracts.ResourceFillFull},
+		{10, contracts.ResourceFillFull},
+	} {
+		r := contracts.ResourceNode{ResourceType: "food.berry", MaxQuantity: 10, Quantity: tc.quantity}
+		got := observedResource(&r)
+		if got.ResourceType != r.ResourceType || got.Fill != tc.want {
+			t.Errorf("%d berries: got %+v, want %s %s", tc.quantity, got, r.ResourceType, tc.want)
+		}
+	}
+}
+
 func TestObserveProjectsBlocksAndScenery(t *testing.T) {
 	s := observeWorld(t)
 	setItems(t, s, "ent_000001", stack("block.ore", 1), stack("block.stone", 2), stack("food.apple", 1))

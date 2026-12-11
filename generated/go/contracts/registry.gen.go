@@ -4,7 +4,7 @@
 package contracts
 
 // CurrentProtocolVersion is the contract set version (contracts/v1/VERSION).
-const CurrentProtocolVersion ProtocolVersion = "3.0.0"
+const CurrentProtocolVersion ProtocolVersion = "4.0.0"
 
 // SchemaBaseURI is the $id prefix of the v1 wire protocol.
 const SchemaBaseURI = "https://symbios.invalid/contracts/v1/"
@@ -215,6 +215,9 @@ var schemaLocations = map[string]string{
 	"Observation":                   "https://symbios.invalid/contracts/v1/observation.schema.json",
 	"SelfState":                     "https://symbios.invalid/contracts/v1/observation.schema.json#/$defs/SelfState",
 	"ObservedEntity":                "https://symbios.invalid/contracts/v1/observation.schema.json#/$defs/ObservedEntity",
+	"ObservedResource":              "https://symbios.invalid/contracts/v1/observation.schema.json#/$defs/ObservedResource",
+	"ResourceFill":                  "https://symbios.invalid/contracts/v1/observation.schema.json#/$defs/ResourceFill",
+	"ObservedGrowth":                "https://symbios.invalid/contracts/v1/observation.schema.json#/$defs/ObservedGrowth",
 	"KnownPlace":                    "https://symbios.invalid/contracts/v1/observation.schema.json#/$defs/KnownPlace",
 	"EventRef":                      "https://symbios.invalid/contracts/v1/observation.schema.json#/$defs/EventRef",
 	"AvailableAction":               "https://symbios.invalid/contracts/v1/observation.schema.json#/$defs/AvailableAction",
@@ -384,6 +387,8 @@ var factories = map[string]func() Contract{
 	"Observation":                   func() Contract { return new(Observation) },
 	"SelfState":                     func() Contract { return new(SelfState) },
 	"ObservedEntity":                func() Contract { return new(ObservedEntity) },
+	"ObservedResource":              func() Contract { return new(ObservedResource) },
+	"ObservedGrowth":                func() Contract { return new(ObservedGrowth) },
 	"KnownPlace":                    func() Contract { return new(KnownPlace) },
 	"EventRef":                      func() Contract { return new(EventRef) },
 	"AvailableAction":               func() Contract { return new(AvailableAction) },
