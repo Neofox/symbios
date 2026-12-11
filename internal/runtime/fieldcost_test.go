@@ -2,7 +2,9 @@ package runtime_test
 
 import (
 	"context"
+	"io/fs"
 	"log/slog"
+	"path/filepath"
 	"reflect"
 	"slices"
 	"testing"
@@ -108,6 +110,7 @@ func TestW3WorkBoundsSampleSchedules(t *testing.T) {
 type workLog struct {
 	runtime.EventLog
 	writes, lastBytes int
+	payloadBytes      int64
 	writeTime         time.Duration
 }
 
@@ -119,17 +122,30 @@ func (l *workLog) Commit(ctx context.Context, c runtime.Commit) error {
 	if c.Checkpoint != nil {
 		l.writes++
 		l.lastBytes = len(c.Checkpoint.State)
+		l.payloadBytes += int64(l.lastBytes)
 		l.writeTime += time.Since(start)
 	}
 	return nil
 }
 
 func BenchmarkW3CatchmentStaged(b *testing.B) {
+	benchmarkCatchmentStaged(b, 600, false)
+}
+
+// The unoverridden runtime config exercises the operator default, including
+// the installed creature. Both cases write and reopen disposable file stores.
+func BenchmarkW3CatchmentStagedDefault(b *testing.B) {
+	benchmarkCatchmentStaged(b, 0, true)
+}
+
+func benchmarkCatchmentStaged(b *testing.B, every int, inhabitants bool) {
 	data, err := runtime.LoadWorld("../../worlds/island", "../../assets/runtime")
 	if err != nil {
 		b.Fatal(err)
 	}
-	data.Entities = slices.DeleteFunc(data.Entities, func(e contracts.Entity) bool { return e.Kind == contracts.EntityKindCreature })
+	if !inhabitants {
+		data.Entities = slices.DeleteFunc(data.Entities, func(e contracts.Entity) bool { return e.Kind == contracts.EntityKindCreature })
+	}
 	dir := b.TempDir()
 	open := func() *filelog.Log {
 		l, err := filelog.Open(dir, data.Manifest.WorldID, filelog.Options{})
@@ -140,7 +156,7 @@ func BenchmarkW3CatchmentStaged(b *testing.B) {
 	}
 	store := open()
 	log := &workLog{EventLog: store}
-	cfg := runtime.Config{Now: func() time.Time { return time.Unix(0, 0) }, Logger: slog.New(slog.DiscardHandler), CheckpointEveryTicks: 600}
+	cfg := runtime.Config{Now: func() time.Time { return time.Unix(0, 0) }, Logger: slog.New(slog.DiscardHandler), CheckpointEveryTicks: every}
 	r, err := runtime.New(cfg, data, runtime.ProductionSystems(), log)
 	if err != nil {
 		b.Fatal(err)
@@ -148,6 +164,11 @@ func BenchmarkW3CatchmentStaged(b *testing.B) {
 	if err = r.Start(b.Context()); err != nil {
 		b.Fatal(err)
 	}
+	if every == 0 {
+		every = runtime.DefaultCheckpointEveryTicks
+	}
+	initialBytes := log.payloadBytes
+	var elapsed time.Duration
 	var durations []time.Duration
 	var checkTime, backlog, peakBacklog time.Duration
 	for b.Loop() {
@@ -156,10 +177,11 @@ func BenchmarkW3CatchmentStaged(b *testing.B) {
 			b.Fatal(err)
 		}
 		d := time.Since(before)
+		elapsed += d
 		durations = append(durations, d)
 		backlog = max(0, backlog+d-100*time.Millisecond)
 		peakBacklog = max(peakBacklog, backlog)
-		if len(durations)%600 == 0 {
+		if len(durations)%every == 0 {
 			checkTime += d
 		}
 	}
@@ -169,9 +191,35 @@ func BenchmarkW3CatchmentStaged(b *testing.B) {
 	store = open()
 	defer store.Close()
 	cp, ok, err := store.LatestCheckpoint(b.Context(), r.WorldID())
-	if err != nil || !ok || int(cp.Tick) != b.N/600*600 || log.writes != 1+b.N/600 || len(cp.State) != log.lastBytes {
+	if err != nil || !ok || int(cp.Tick) != b.N/every*every || log.writes != 1+b.N/every || len(cp.State) != log.lastBytes {
 		b.Fatalf("checkpoint %d, bytes %d, writes %d, error %v", cp.Tick, len(cp.State), log.writes, err)
 	}
+	var storeBytes, retainedBytes int64
+	files := 0
+	err = filepath.WalkDir(dir, func(path string, entry fs.DirEntry, err error) error {
+		if err != nil || entry.IsDir() {
+			return err
+		}
+		info, err := entry.Info()
+		if err != nil {
+			return err
+		}
+		storeBytes += info.Size()
+		if filepath.Base(filepath.Dir(path)) == "checkpoints" {
+			files++
+			retainedBytes += info.Size()
+		}
+		return nil
+	})
+	if err != nil || files != min(log.writes, filelog.DefaultCheckpointsKept) {
+		b.Fatalf("retained %d checkpoint files: %v", files, err)
+	}
+	b.ReportMetric(float64(files), "retained-checkpoints")
+	b.ReportMetric(float64(retainedBytes), "retained-checkpoint-B")
+	b.ReportMetric(float64(storeBytes), "retained-store-B")
+	b.ReportMetric(float64(every), "cadence-ticks")
+	b.ReportMetric(float64(log.payloadBytes-initialBytes), "periodic-payload-B")
+	b.ReportMetric(float64(b.N)/elapsed.Seconds(), "ticks/s")
 	slices.Sort(durations)
 	n := len(durations)
 	b.ReportMetric(float64(durations[(n-1)/2]), "p50-ns")
@@ -180,8 +228,8 @@ func BenchmarkW3CatchmentStaged(b *testing.B) {
 	b.ReportMetric(float64(log.lastBytes), "checkpoint-B")
 	b.ReportMetric(float64(log.writes), "checkpoints")
 	b.ReportMetric(float64(log.writeTime.Nanoseconds())/float64(log.writes), "checkpoint-write-ns")
-	if n >= 600 {
-		b.ReportMetric(float64(checkTime.Nanoseconds())/float64(n/600), "checkpoint-tick-ns")
+	if n >= every {
+		b.ReportMetric(float64(checkTime.Nanoseconds())/float64(n/every), "checkpoint-tick-ns")
 	}
 	b.ReportMetric(float64(peakBacklog.Nanoseconds())/1e6, "peak-backlog-ms")
 	b.ReportMetric(float64(backlog.Nanoseconds())/1e6, "end-backlog-ms")

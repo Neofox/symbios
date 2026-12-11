@@ -299,3 +299,24 @@ Both layouts retained standing water at the end. In the island's second summer, 
 The frozen island took 45 min 15 s against the 54-minute estimate. Its two checkpoints occupied 16,181,807 and 17,179,981 bytes. All 16,384 island soil patches were visited on each of the 17,280 scheduled exchanges, reaching 283,115,520 patch visits. This is the measured cost of the installed active world. The quiet-water fixture in Task 17 separately demonstrated zero field scans. The basins checkpoints occupied 202,372 and 210,403 bytes. Both matched the preliminary basins files byte for byte. The frozen island likewise reproduced the preliminary day-47 checkpoint and its binding sidecar.
 
 The original Task 17 estimates remain above for comparison. Full per-season series, peak-to-trough ticks, independent balance checks and the chart are retained in `.data/w3.v1Q5xdMB/{season-*.json,two-year-water.png}`. The data cover these two layouts and this seed. The drainage, dry-floor, capacity and translation claims also have their own controlled fixtures.
+
+### Default file checkpoint cadence
+
+The installed island with all inhabitants ran for 6,000 staged ticks on an Apple M2 Pro using the file store and the runtime default of 10 ticks. The harness wrote the cold-start checkpoint and 600 periodic checkpoints, crossed two soil intervals, then reopened the journal and verified the latest checkpoint at tick 6,000. The Go benchmark cleaned up its temporary store. The wall timer ran unpaced and included the real file commits and syncs.
+
+| Measured quantity | Result |
+| --- | ---: |
+| Tick throughput, excluding startup | 277.9 ticks/s |
+| Tick p50 / p95 / maximum | 0.0058 / 35.490 / 65.225 ms |
+| Mean checkpoint tick including serialization and commit | 35.834 ms |
+| Mean file commit with checkpoint | 13.636 ms |
+| Peak / final simulated 10 Hz backlog | 0 / 0 ms |
+| Periodic checkpoint payload, 600 writes | 5,492,836,694 bytes |
+| Final checkpoint | 10,543,843 bytes |
+| Three retained checkpoint files / entire retained file store | 31,333,135 / 31,427,334 bytes |
+
+At continuous 10 Hz the default writes 86,400 checkpoints per day. Extrapolating this early run's average payload of 9,154,728 bytes gives **0.791 decimal TB/day**. At the final checkpoint size it gives **0.911 TB/day**. At the earlier reviewed island day-47 and year-two sizes, 16,181,807 and 17,179,981 bytes, the corresponding projections are **1.398 and 1.484 TB/day**. These estimates count application-level serialized bytes. Actual device writes, filesystem compression, write amplification, PostgreSQL traffic and long-term disk wear were outside the measurement. The real temporary file writes above covered 600 simulated seconds.
+
+A fresh W3 operator can set `SYMBIOS_CHECKPOINT_EVERY_TICKS` from 1 to 600. The default gives frequent quiet-world durability and short restart replay. At 600 the runtime writes 1,440 periodic checkpoints per day at 10 Hz. At the reviewed year-two snapshot size that projects to **24.74 decimal GB/day**, with up to 599 ticks to replay to the last durable event after restart. Both settings also checkpoint tick zero, retain the newest three files and preserve journaled events. See the [fresh-store command](../../../README.md#quickstart).
+
+Repeat the default-cadence measurement with `go test ./internal/runtime -run '^$' -bench '^BenchmarkW3CatchmentStagedDefault$' -benchtime=6000x -count=1`. The preceding Task 17 run used 600 ticks and excluded the creature. The difference in runs includes both cadence and starting population.

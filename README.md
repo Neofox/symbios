@@ -61,6 +61,15 @@ SYMBIOS_MIND_TOKEN=... node apps/mind/src/main.ts
 pnpm --filter @symbios/web dev
 ```
 
+For a durable W3 file store, start with a fresh directory. The checkpoint interval accepts 1–600 ticks. At 10 Hz the default of 10 saves once a second. A 600-tick interval saves once a minute and reduces serialized checkpoint traffic by a factor of 60 at equal snapshot size. A restart can then replay up to 599 ticks of journaled history. Quiet ticks after the last durable record can be lost on a crash. The file store retains three checkpoints and keeps its event journal. For example:
+
+```sh
+SYMBIOS_STORE=file SYMBIOS_STORE_DIR="$(mktemp -d ./w3-store.XXXXXX)" \
+  SYMBIOS_CHECKPOINT_EVERY_TICKS=600 go run ./cmd/runtime
+```
+
+Keep the chosen directory path for subsequent restarts. See the [measured W3 checkpoint costs](docs/superpowers/plans/2026-12-11-world-3-calibration.md#default-file-checkpoint-cadence).
+
 Watch the scripted creature walk to the oak, or dig and build:
 
 ```sh
