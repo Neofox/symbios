@@ -181,7 +181,7 @@ func TestNewKernelRefuses(t *testing.T) {
 		{"negative phase", []System{&kernelProbe{name: "p", cadence: 3, spec: SystemSpec{Version: 1, Phase: -1}}}, []string{`"p"`, "phase -1"}},
 		{"phase on cadence 0", []System{&kernelProbe{name: "p", spec: SystemSpec{Version: 1, Phase: 1}}}, []string{`"p"`, "phase 1"}},
 		{"negative cadence", []System{&kernelProbe{name: "p", cadence: -1, spec: SystemSpec{Version: 1}}}, []string{`"p"`, "cadence -1"}},
-		{"unknown facet", []System{probe("a", SystemSpec{Reads: []Facet{"weather"}})}, []string{`"a"`, `"weather"`}},
+		{"unknown facet", []System{probe("a", SystemSpec{Reads: []Facet{"unregistered"}})}, []string{`"a"`, `"unregistered"`}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			_, err := NewKernel(s, tc.systems)

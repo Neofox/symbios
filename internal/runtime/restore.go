@@ -62,6 +62,9 @@ func Restore(ctx context.Context, cfg Config, data WorldData, systems []world.Sy
 		}
 		return nil, fmt.Errorf("runtime: restore %s: the log is empty; start cold", worldID)
 	}
+	if cp.Format != world.CheckpointVersion {
+		return nil, fmt.Errorf("runtime: tick-%d checkpoint row format %d unsupported; this runtime restores format %d", cp.Tick, cp.Format, world.CheckpointVersion)
+	}
 	s, err := world.RestoreCheckpoint(cp.State, data.Bundle)
 	if err != nil {
 		return nil, fmt.Errorf("runtime: restore the tick-%d checkpoint: %w", cp.Tick, err)

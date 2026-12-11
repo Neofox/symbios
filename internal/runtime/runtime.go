@@ -67,7 +67,6 @@ type Runtime struct {
 	paused    bool
 	running   bool
 	cognition contracts.CognitionState
-	env       contracts.Environment
 	afterTick []func(context.Context) error
 	// failed is the commit failure that stopped the runtime (D3).
 	failed error
@@ -135,8 +134,12 @@ func build(cfg Config, data WorldData, systems []world.System, events EventLog, 
 	}
 	r := &Runtime{cfg: cfg, manifest: data.Manifest, kernel: kernel, events: events, epoch: NewEpoch(), state: s, bundle: data.Bundle,
 		cognition: contracts.CognitionStateDisabled}
-	r.env = r.baselineEnvironment()
 	return r, nil
+}
+
+// ProductionSystems is the shared fixed-step order before runtime actions.
+func ProductionSystems() []world.System {
+	return []world.System{world.WeatherSystem{}, world.LiquidSystem{}}
 }
 
 func withActions(systems []world.System) []world.System {
@@ -552,9 +555,7 @@ func (r *Runtime) snapshot() contracts.WorldSnapshot {
 	if r.paused {
 		sim = contracts.SimulationStatePaused
 	}
-	env := r.env
-	env.Variables = slices.Clone(env.Variables)
-	env.TimeOfDay = r.state.TimeOfDay()
+
 	return contracts.WorldSnapshot{
 		Blocks:          r.state.BlockSummary(),
 		ProtocolVersion: contracts.CurrentProtocolVersion,
@@ -566,28 +567,23 @@ func (r *Runtime) snapshot() contracts.WorldSnapshot {
 		WallUnixMillis:  contracts.UnixMillis(r.cfg.Now().UnixMilli()),
 		EventCursor:     r.events.Cursor(r.manifest.WorldID),
 		Entities:        r.state.Entities(),
-		Environment:     env,
+		Environment:     r.state.WorldEnvironment(),
 		Status: contracts.RuntimeStatus{Simulation: sim, Cognition: r.cognition,
 			Telemetry: contracts.TelemetryStateSyntheticOnly, TimeScale: r.cfg.TimeScale},
 	}
 }
 
 // Observe projects what creature perceives in the committed state: the
-// world's bounded observation (O1) under the runtime's environment at the
-// current time of day, as the snapshot reports it. Its tick is the
-// observedTick of the commands planned from it.
+// world's bounded observation (O1) under the creature's regional weather.
+// Its tick is the observedTick of the commands planned from it.
 func (r *Runtime) Observe(creature contracts.EntityID) (contracts.Observation, error) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	env := r.env
-	env.TimeOfDay = r.state.TimeOfDay()
-	return world.Observe(r.state, creature, env)
-}
-
-// baselineEnvironment is a placeholder until internal/telemetry (Wave 1F)
-// provides mapped values.
-func (r *Runtime) baselineEnvironment() contracts.Environment {
-	return contracts.Environment{TimeOfDay: r.state.TimeOfDay(), Daylight: 0.5, Variables: []contracts.EnvironmentValue{}}
+	var fallback contracts.Environment
+	if r.manifest.Climate == nil {
+		fallback = r.state.WorldEnvironment()
+	}
+	return world.Observe(r.state, creature, fallback)
 }
 
 const epochAlphabet = "0123456789abcdefghjkmnpqrstvwxyz"

@@ -46,6 +46,11 @@ func waterIsland(t testing.TB, feet contracts.BlockPos) WorldData {
 	if err != nil {
 		t.Fatal(err)
 	}
+	return withCreatureAt(t, data, feet)
+}
+
+func withCreatureAt(t testing.TB, data WorldData, feet contracts.BlockPos) WorldData {
+	t.Helper()
 	data.Entities = slices.Clone(data.Entities)
 	i := slices.IndexFunc(data.Entities, func(e contracts.Entity) bool { return e.ID == "ent_000001" })
 	if i < 0 {

@@ -46,15 +46,15 @@ func TestStartupRequiresConfiguredBlockExport(t *testing.T) {
 	}
 }
 
-// TestProductionSystemsAreLiquids (plan 5, W9): production runs the liquids;
+// Production steps regional weather and liquids before actions;
 // runtime.New adds the action system after them.
-func TestProductionSystemsAreLiquids(t *testing.T) {
+func TestProductionWeatherSchedule(t *testing.T) {
 	var names []string
 	for _, s := range productionSystems() {
 		names = append(names, s.Name())
 	}
-	if !slices.Equal(names, []string{"liquids"}) {
-		t.Fatalf("production systems %v, want [liquids]", names)
+	if !slices.Equal(names, []string{"weather", "liquids"}) {
+		t.Fatalf("production systems %v, want [weather liquids]", names)
 	}
 }
 
@@ -250,5 +250,62 @@ func TestRuntimeRestartsFromAFileStore(t *testing.T) {
 	w := restored.Payload.WorldStartedEvent
 	if restored.Seq <= cold.Seq || w.Mode != contracts.WorldStartModeRestored || w.Epoch != r2.Epoch() || w.RestoredFromTick == nil || *w.RestoredFromTick != durable {
 		t.Fatalf("restored world_started: seq %d %+v (from %v), want epoch %s from tick %d", restored.Seq, w, w.RestoredFromTick, r2.Epoch(), durable)
+	}
+}
+
+func TestWeatherStartupRefusesW1SaveBeforeWriting(t *testing.T) {
+	data, err := runtime.LoadWorld("../../worlds/island", "../../assets/runtime")
+	if err != nil {
+		t.Fatal(err)
+	}
+	data.Entities = nil // World Lab and the server share an empty-island schedule.
+	cfg := config{checkpointEvery: 600}
+	logger := slog.New(slog.DiscardHandler)
+	log := runtime.NewMemoryEventLog()
+	r, err := startWorld(t.Context(), cfg, logger, data, log)
+	if err != nil {
+		t.Fatal(err)
+	}
+	worldID := data.Manifest.WorldID
+	events, _, err := log.After(t.Context(), worldID, 0, 10)
+	if err != nil {
+		t.Fatal(err)
+	}
+	cp, ok, err := log.LatestCheckpoint(t.Context(), worldID)
+	if !ok || err != nil {
+		t.Fatal(cp, ok, err)
+	}
+	for range 3000 {
+		if err := r.Tick(t.Context()); err != nil {
+			t.Fatal(err)
+		}
+	}
+	env := r.Snapshot().Environment
+	if env.Region == nil || *env.Region != contracts.WeatherRegionSoutheast || env.Variables[1].UpdatedTick != 3000 {
+		t.Fatal(env)
+	}
+	for _, tc := range []struct {
+		name   string
+		format int
+		state  []byte
+	}{
+		{"W1 state", 9, []byte(`{"version":8}`)}, {"W1 row", 8, cp.State},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			store := runtime.NewMemoryEventLog()
+			old := cp
+			old.Format, old.State = tc.format, tc.state
+			if err := store.Commit(t.Context(), runtime.Commit{WorldID: worldID, Events: events, Checkpoint: &old}); err != nil {
+				t.Fatal(err)
+			}
+			_, err := startWorld(t.Context(), cfg, logger, data, store)
+			if err == nil || !strings.Contains(err.Error(), "8") || !strings.Contains(err.Error(), "9") {
+				t.Fatalf("W1 restore: %v", err)
+			}
+			kept, ok, err := store.LatestCheckpoint(t.Context(), worldID)
+			if !ok || err != nil || !slices.Equal(kept.State, old.State) || kept.Format != old.Format || store.Cursor(worldID) != cp.EventCursor {
+				t.Fatalf("refused restore modified the checkpoint or cursor, err %v", err)
+			}
+		})
 	}
 }
