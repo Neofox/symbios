@@ -15,6 +15,15 @@ describe("private readings", () => {
   });
 });
 
+it("reads film and funded wait separately from committed depth and contact", () => {
+  const f = LabFrameFixtures["dry-bank"]!;
+  if (f.probe.status !== "ok") throw Error("expected sample");
+  const sample = {...f.probe.sample, filmMl: 160000, pendingMl: 160000, pendingDepthMm: 640, waitTicks: 35};
+  const view = Object.fromEntries(fieldReadings({...f, probe: {...f.probe, sample}}).fields);
+  expect(view).toMatchObject({ "Surface film": "160,000 mL · uncommitted", "Pending depth": "640 mm",
+    "Pending volume": "160,000 mL", "Waiting": "35 ticks", Depth: "0 mm", Contact: "Dry" });
+});
+
 describe("observer readings", () => {
   it("rolls day and year at local midnight, including the dawn offset", () => {
     const clock = { dayLengthMillis: 43200000, startTimeOfDay: 0.25 };

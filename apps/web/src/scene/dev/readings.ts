@@ -23,8 +23,9 @@ export function fieldReadings(frame: LabFrame) {
     ["Depth", `${quantity(s.depthMm)} mm`], ["Contact", s.wet ? "Wet" : "Dry"]);
   if (s.bodyId) fields.push(["Water body", s.bodyId]);
   if (soil) fields.push(["Zone water", `${quantity(soil.waterMl)} / ${quantity(soil.capacityMl)} mL`]);
-  fields.push(["Surface film", `${quantity(s.filmMl)} mL`], ["Groundwater", `${quantity(s.groundwaterMl)} mL`]);
-  if (s.pendingMl) fields.push(["Pending", `${quantity(s.pendingMl)} mL · ${quantity(s.waitTicks)} ticks`]);
+  fields.push(["Surface film", s.filmMl ? `${quantity(s.filmMl)} mL · uncommitted` : "0 mL"], ["Groundwater", `${quantity(s.groundwaterMl)} mL`]);
+  if (s.pendingMl) fields.push(["Pending depth", `${quantity(s.pendingDepthMm)} mm`],
+    ["Pending volume", `${quantity(s.pendingMl)} mL`], ["Waiting", `${quantity(s.waitTicks)} ticks`]);
   const rain = p.weather.variables.find(v => v.variable === "precipitation_rate");
   if (rain) fields.push(["Rain", `${rain.value} mm/h`]);
   return { location, status: undefined, region: p.weather.region, material: s.material, fields, plants };

@@ -22,7 +22,7 @@ export function sampleView(start: LabStart, tiles: readonly LabSurface[] = [], b
     pitch: Math.min(1.51, Math.max(0.85, Math.atan2(rise, 0.45))), yaw: 0.46, perspective: false };
 }
 
-/** One instanced draw for up to 256 soil tops. Retains the ground's voxel colours and shading. */
+/** One instanced draw for up to 256 sampled ground faces. Retains the ground's voxel colours and shading. */
 export class FieldOverlay {
   readonly group = new Group();
   readonly tiles: InstancedMesh<PlaneGeometry, MeshBasicMaterial>;
@@ -49,12 +49,17 @@ export class FieldOverlay {
 
   apply(frame: LabFrame): void {
     let count = 0;
+    const mlPerMm = 1000 * this.#volume.blockMeters ** 2;
     for (const tile of frame.tiles) {
       const moisture = (tile.soil?.moisturePermille ?? 0) / 1000;
-      if (!moisture) continue;
+      // Film volume includes the pending share. A shallow film darkens its
+      // supporting face, reaching half strength at 8 mm.
+      const filmMm = tile.filmMl / mlPerMm;
+      const shade = Math.max(moisture, filmMm / (filmMm + 8));
+      if (!shade) continue;
       const [x, y, z] = surfaceCenter(this.#volume, tile.support);
       this.tiles.setMatrixAt(count, this.#matrix.makeTranslation(x, y + 0.001, z));
-      this.tiles.setColorAt(count, this.#tone.setRGB(1 - 0.72 * moisture, 1 - 0.56 * moisture, 1 - 0.4 * moisture));
+      this.tiles.setColorAt(count, this.#tone.setRGB(1 - 0.72 * shade, 1 - 0.56 * shade, 1 - 0.4 * shade));
       count++;
     }
     this.tiles.count = count;

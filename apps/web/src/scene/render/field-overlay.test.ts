@@ -1,6 +1,6 @@
 import { expect, it } from "vitest";
 import { LabFrameFixtures, LabStartFixtures } from "@symbios/contracts/fixtures";
-import { Group, Matrix4, Vector3 } from "three";
+import { Color, Group, Matrix4, Vector3 } from "three";
 import { EntityRegistry } from "./entities.ts";
 import { AssetLibrary } from "./assets.ts";
 import { PoseInterpolator } from "../stream/interpolation.ts";
@@ -77,6 +77,27 @@ it("clears a stale bundle", () => {
   expect(oldTile.visible).toBe(false);
   expect(overlay.marker.visible).toBe(false);
   overlay.apply(LabFrameFixtures.outside!);
+  expect(overlay.tiles.count).toBe(0);
+  overlay.dispose();
+});
+
+it("shades the measured pulse hollow and deep waiting water on the stone face", () => {
+  // World Lab pulse, tick 3000, hollow. Stone has no soil and no liquid contact.
+  const stone = { support: {x: 16, y: 3, z: 8}, material: "stone", wet: false, groundwaterMl: 0,
+    lightPermille: 523, depthMm: 0, filmMl: 2434, pendingMl: 0, pendingDepthMm: 0, waitTicks: 0 };
+  const overlay = new FieldOverlay(start.blocks.volume);
+  overlay.apply({...frame, tiles: [stone]});
+  expect(overlay.tiles.count).toBe(1);
+  const thin = new Color(), deep = new Color(), low = new Matrix4(), high = new Matrix4();
+  overlay.tiles.getMatrixAt(0, low);
+  overlay.tiles.getColorAt(0, thin);
+  expect(thin.r).toBeLessThan(1);
+  overlay.apply({...frame, tiles: [{...stone, filmMl: 160000, pendingMl: 160000, pendingDepthMm: 640}]});
+  overlay.tiles.getColorAt(0, deep);
+  overlay.tiles.getMatrixAt(0, high);
+  expect(deep.r).toBeLessThan(thin.r);
+  expect(high.elements).toEqual(low.elements);
+  overlay.apply({...frame, tiles: [{...stone, filmMl: 0}]});
   expect(overlay.tiles.count).toBe(0);
   overlay.dispose();
 });
