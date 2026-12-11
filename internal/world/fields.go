@@ -164,6 +164,16 @@ func (s *State) patchGeometry(x0, z0 int) *fieldPatch {
 	if columns == 0 {
 		return nil
 	}
+	for i := range p.Zones {
+		z := &p.Zones[i]
+		for _, c := range z.beds {
+			j, _ := slices.BinarySearchFunc(p.terrain, c, compareSurface)
+			p.terrain[j].zone = i + 1
+			if !p.sheltered(j) {
+				z.exposed++
+			}
+		}
+	}
 	p.groundCapacityML = columns * columnMLPerMM * s.bundle.manifest.Soil.GroundwaterCapacityMm
 	return p
 }
@@ -217,17 +227,15 @@ func (s *State) initFields() {
 		}
 	}
 	s.fields = f
-	s.indexRain()
+	s.indexFields()
 	open := s.WaterBudget()
 	f.OpeningML, f.OpeningRemainderUL = open.StoredML, open.StoredRemainderUL
 	f.OpeningNutrients = open.AvailableNutrients
 }
 
 func (p *fieldPatch) zoneAt(bed Cell) *fieldZone {
-	for i := range p.Zones {
-		if slices.Contains(p.Zones[i].beds, bed) {
-			return &p.Zones[i]
-		}
+	if i, ok := slices.BinarySearchFunc(p.terrain, bed, compareSurface); ok && p.terrain[i].zone > 0 {
+		return &p.Zones[p.terrain[i].zone-1]
 	}
 	return nil
 }
@@ -249,7 +257,7 @@ func (s *State) FieldAt(bed Cell) (FieldSample, bool) {
 		// Water transmits direct light. Only a higher solid screens it.
 		sky, _ := s.CelestialAt(s.Tick)
 		r := &s.weather.Regions[column[j].region]
-		out.LightPermille = int64(sky.ClearDaylightPermille*(4000-3*r.CloudPermille)) / 4000
+		out.LightPermille = int64(r.transmittedLight(sky)) / 4000
 	}
 	if z := p.zoneAt(bed); z != nil {
 		out.HasSoil = true

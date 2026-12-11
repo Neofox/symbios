@@ -151,3 +151,98 @@ func (s *State) reserveLiquidML(held *fieldReservations, b bodySlot, amount int6
 	held[b] += granted
 	return granted
 }
+
+// A withdrawal stays at its source until the liquid writer accepts it.
+// Source is the actual liquid cell, so a merge or split follows the cell's
+// new owner without persisting a slot. Absorption credits the bed directly
+// below it. Evaporation draws from the surface of a column.
+type fieldWithdrawal struct {
+	Source      Cell  `json:"source"`
+	AbsorbML    int64 `json:"absorbMl"`
+	EvaporateML int64 `json:"evaporateMl"`
+}
+
+// Replay pending withdrawals once per allocation pass, oldest first.
+// The two maps are lookups only. Newly accepted amounts coalesce in
+// place, bounding the queue by the number of liquid cells.
+type soilPass struct {
+	s         *State
+	held      fieldReservations
+	receiving map[Cell]int64 // reserved capacity by zone key
+	requests  map[Cell]int   // index in Withdrawals by source
+}
+
+func (z *fieldZone) spareML() int64 {
+	room := z.capacityML - z.WaterML
+	if z.WaterRemainderUL != 0 {
+		room--
+	}
+	return room
+}
+
+func (s *State) beginSoilPass() *soilPass {
+	p := &soilPass{s: s, receiving: make(map[Cell]int64), requests: make(map[Cell]int)}
+	f := s.fields
+	if len(f.Withdrawals) == 0 {
+		return p
+	}
+	f.detach()
+	old := f.Withdrawals
+	f.Withdrawals = old[:0]
+	for _, w := range old {
+		if w.AbsorbML > 0 {
+			p.requestBedWater(Cell{w.Source.X, w.Source.Y - 1, w.Source.Z}, w.AbsorbML)
+		}
+		if w.EvaporateML > 0 {
+			p.reserve(w.Source, nil, w.EvaporateML)
+		}
+	}
+	return p
+}
+
+// requestBedWater handles a single caller outside a soil exchange. The
+// scheduled law shares one pass across all beds and open surfaces.
+func (s *State) requestBedWater(bed Cell, ml int64) int64 {
+	if s.fields == nil || ml <= 0 {
+		return 0
+	}
+	return s.beginSoilPass().requestBedWater(bed, ml)
+}
+
+func (p *soilPass) requestBedWater(bed Cell, ml int64) int64 {
+	patch, _ := p.s.fieldColumn(bed.X, bed.Z)
+	if patch == nil {
+		return 0
+	}
+	z := patch.zoneAt(bed)
+	if z == nil {
+		return 0
+	}
+	return p.reserve(Cell{bed.X, bed.Y + 1, bed.Z}, z, ml)
+}
+
+func (p *soilPass) reserve(source Cell, z *fieldZone, ml int64) int64 {
+	if z != nil {
+		ml = min(ml, z.spareML()-p.receiving[z.Bed])
+	}
+	s := p.s
+	ml = s.reserveLiquidML(&p.held, s.liquids.index.slotAt(source), ml)
+	if ml == 0 {
+		return 0
+	}
+	f := s.fields
+	f.detach()
+	i, ok := p.requests[source]
+	if !ok {
+		i = len(f.Withdrawals)
+		p.requests[source] = i
+		f.Withdrawals = append(f.Withdrawals, fieldWithdrawal{Source: source})
+	}
+	if z == nil {
+		f.Withdrawals[i].EvaporateML += ml
+	} else {
+		f.Withdrawals[i].AbsorbML += ml
+		p.receiving[z.Bed] += ml
+	}
+	return ml
+}

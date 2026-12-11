@@ -18,15 +18,19 @@ type fieldState struct {
 	landColumns [4]int64
 	covered     []Cell // liquid tops under a solid, ordered by column
 	unflushedML int64
+	thermal     []patchKey // derived index of patches with heat-bearing soil
 }
 
 type fieldRecord struct {
 	fieldLedger
-	RainMM   [4]int64      `json:"rainMm"`
-	PoolRain []poolCredit  `json:"poolRain"`
-	Patches  []*fieldPatch `json:"patches"`
-	Active   []patchKey    `json:"active"`
-	Pending  []bedBalance  `json:"pending"` // sites with no receiving surface yet
+	Withdrawals []fieldWithdrawal `json:"withdrawals"`
+	OpenRates   []openRate        `json:"openRates"`
+	LastSoil    [4]soilForcing    `json:"lastSoil"`
+	RainMM      [4]int64          `json:"rainMm"`
+	PoolRain    []poolCredit      `json:"poolRain"`
+	Patches     []*fieldPatch     `json:"patches"`
+	Active      []patchKey        `json:"active"`
+	Pending     []bedBalance      `json:"pending"` // sites with no receiving surface yet
 }
 
 type fieldPatch struct {
@@ -35,7 +39,8 @@ type fieldPatch struct {
 	GroundML          int64        `json:"groundMl"`
 	GroundRemainderUL int64        `json:"groundRemainderUl"`
 	Zones             []fieldZone  `json:"zones"`
-	Beds              []bedBalance `json:"beds"` // sparse surface balances in bed order
+	Beds              []bedBalance `json:"beds"`        // sparse surface balances in bed order
+	Evaporation       []int64      `json:"evaporation"` // per supporting bed in terrain order, allocated on first use
 
 	groundCapacityML int64
 	terrain          []fieldSurface // immutable, compareBed order
@@ -47,6 +52,7 @@ type fieldZone struct {
 	WaterML               int64 `json:"waterMl"`
 	WaterRemainderUL      int64 `json:"waterRemainderUl"`
 	TempDeciC             int64 `json:"tempDeciC"`
+	HeatRemainder         int64 `json:"heatRemainder"`
 	Nutrients             int64 `json:"nutrients"`
 	InfiltrationRemainder int64 `json:"infiltrationRemainder"`
 	DrainageRemainder     int64 `json:"drainageRemainder"`
@@ -58,6 +64,7 @@ type fieldZone struct {
 	material   uint16
 	region     int
 	capacityML int64
+	exposed    int64
 }
 
 type bedBalance struct {
@@ -86,6 +93,9 @@ func (f *fieldState) detach() {
 		f.owner = &fieldGeneration{}
 		f.Patches = slices.Clone(f.Patches)
 		f.Active = slices.Clone(f.Active)
+		f.thermal = slices.Clone(f.thermal)
+		f.Withdrawals = slices.Clone(f.Withdrawals)
+		f.OpenRates = slices.Clone(f.OpenRates)
 		f.Pending = slices.Clone(f.Pending)
 		f.PoolRain = slices.Clone(f.PoolRain)
 		f.covered = slices.Clone(f.covered)
@@ -99,21 +109,26 @@ func (f *fieldState) editPatch(i int) *fieldPatch {
 		out.owner = f.owner
 		out.Zones = slices.Clone(p.Zones)
 		out.Beds = slices.Clone(p.Beds)
+		out.Evaporation = slices.Clone(p.Evaporation)
 		f.Patches[i] = &out
 	}
 	return f.Patches[i]
 }
 
 func (f *fieldState) setActive(key patchKey, active bool) {
-	i, found := slices.BinarySearchFunc(f.Active, key, comparePatch)
-	if active == found {
+	f.setPatchKey(&f.Active, key, active)
+}
+
+func (f *fieldState) setPatchKey(keys *[]patchKey, key patchKey, want bool) {
+	i, found := slices.BinarySearchFunc(*keys, key, comparePatch)
+	if want == found {
 		return
 	}
 	f.detach()
-	if active {
-		f.Active = slices.Insert(f.Active, i, key)
+	if want {
+		*keys = slices.Insert(*keys, i, key)
 	} else {
-		f.Active = slices.Delete(f.Active, i, i+1)
+		*keys = slices.Delete(*keys, i, i+1)
 	}
 }
 
@@ -214,6 +229,18 @@ func (s *State) restoreFields(r *fieldRecord) error {
 			return fmt.Errorf("world: invalid field rain depth")
 		}
 	}
+	for _, v := range r.LastSoil {
+		if v.Light < 0 || v.Light > 1000 || v.Air < -400 || v.Air > 500 {
+			return fmt.Errorf("world: invalid field forcing")
+		}
+	}
+	for i, rate := range r.OpenRates {
+		c := rate.Column
+		if !s.volume.Inside(c.X, c.Y, c.Z) || c.Y != 0 || rate.Remainder <= 0 || rate.Remainder >= evaporationScale ||
+			i > 0 && compareBed(r.OpenRates[i-1].Column, c) >= 0 {
+			return fmt.Errorf("world: invalid field evaporation column %d", i)
+		}
+	}
 	x := s.liquids.index
 	for i, c := range r.PoolRain {
 		b, ok := x.slotOf(c.Body)
@@ -239,6 +266,14 @@ func (s *State) restoreFields(r *fieldRecord) error {
 		}
 		p.groundCapacityML = g.groundCapacityML
 		p.terrain = g.terrain
+		if len(p.Evaporation) != 0 && len(p.Evaporation) != len(p.terrain) {
+			return fmt.Errorf("world: invalid field evaporation area in patch %d", i)
+		}
+		for _, rest := range p.Evaporation {
+			if rest < 0 || rest >= evaporationScale {
+				return fmt.Errorf("world: invalid field evaporation in patch %d", i)
+			}
+		}
 		for j, mm := range p.AppliedMM {
 			if mm < 0 || mm > r.RainMM[j] {
 				return fmt.Errorf("world: invalid field rain offset in patch %d", i)
@@ -249,13 +284,14 @@ func (s *State) restoreFields(r *fieldRecord) error {
 			z := &p.Zones[j]
 			carry := rates[z.Bed.Y]
 			if z.Bed != zone.Bed || !validFieldBalance(z.WaterML, z.WaterRemainderUL, zone.capacityML) ||
+				z.HeatRemainder <= -heatScale || z.HeatRemainder >= heatScale ||
 				z.TempDeciC < -1000 || z.TempDeciC > 1500 || z.Nutrients < 0 || z.Nutrients > stockRoom ||
 				!waterRoom.take(z.WaterML, z.WaterRemainderUL) || !carry.add(z) {
 				return fmt.Errorf("world: invalid field zone %d in patch %d", j, i)
 			}
 			rates[z.Bed.Y] = carry
 			stockRoom -= z.Nutrients
-			z.beds, z.material, z.region, z.capacityML = zone.beds, zone.material, zone.region, zone.capacityML
+			z.beds, z.material, z.region, z.capacityML, z.exposed = zone.beds, zone.material, zone.region, zone.capacityML, zone.exposed
 		}
 		for j, b := range p.Beds {
 			if !waterRoom.takeFilm(p.Beds, j) || !s.fieldSupport(b.Bed) ||
@@ -271,11 +307,20 @@ func (s *State) restoreFields(r *fieldRecord) error {
 		}
 	}
 	s.fields = f
+	if len(f.Withdrawals) > 0 {
+		// A valid checkpoint replays exactly. Reject unknown, duplicate
+		// or overdrawn requests instead of silently clipping them.
+		saved := f.Withdrawals
+		s.beginSoilPass() // detaches, leaving saved untouched
+		if !slices.Equal(saved, f.Withdrawals) {
+			return fmt.Errorf("world: invalid field withdrawals")
+		}
+	}
 	for i, p := range f.Patches {
 		if !waterRoom.take(s.patchRain(p, false), 0) {
 			return fmt.Errorf("world: invalid field rain total at patch %d", i)
 		}
 	}
-	s.indexRain()
+	s.indexFields()
 	return s.CheckFieldBalances()
 }

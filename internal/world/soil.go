@@ -1,0 +1,322 @@
+package world
+
+import (
+	"slices"
+
+	"symbios/generated/go/contracts"
+	"symbios/internal/blocks"
+)
+
+// SoilSystem samples the current weather on its own cadence. The water
+// step can land between soil steps. It never changes their elapsed time.
+type SoilSystem struct{}
+
+func (SoilSystem) Name() string { return "soil" }
+func (SoilSystem) Spec() SystemSpec {
+	return SystemSpec{Version: 1, After: []string{"rain"},
+		Reads:  []Facet{FacetWeather, FacetBlocks, FacetLiquids, FacetEntities, FacetFields},
+		Writes: []Facet{FacetFields}}
+}
+func (SoilSystem) Cadence(s *State) int {
+	if s.fields == nil {
+		return 0
+	}
+	return (WeatherSystem{}).Cadence(s)
+}
+
+func (SoilSystem) Dirty(s *State) []int {
+	f := s.fields
+	if f == nil {
+		return nil
+	}
+	x := s.liquids.index
+	var chunks []int
+	for _, key := range f.soilWork(s.soilForcing()) {
+		i, _ := f.patchIndex(key)
+		for _, a := range f.Patches[i].terrain {
+			chunks = append(chunks, x.chunkOf(a.bed))
+		}
+	}
+	if f.unflushedML > 0 {
+		for _, p := range f.Patches {
+			for _, a := range p.terrain {
+				if f.rainML(p, a.region) > 0 {
+					chunks = append(chunks, x.chunkOf(a.bed))
+				}
+			}
+		}
+	}
+	for _, e := range x.byID {
+		if x.liquidOf(e.slot) == s.bundle.fields.water && !fixedLevel(x.kindOf(e.slot)) {
+			for _, ch := range x.chunksOf(e.slot) {
+				chunks = append(chunks, int(ch.Chunk))
+			}
+		}
+	}
+	slices.Sort(chunks)
+	return slices.Compact(chunks)
+}
+
+func (sys SoilSystem) Step(s *State, _ *StepOutput) {
+	step := contracts.Tick(sys.Cadence(s))
+	if step == 0 || s.Tick < step || s.Tick%step != 0 {
+		return
+	}
+	s.exchangeSoil(int64(step) * s.StepMillis)
+}
+
+type soilForcing struct {
+	Air   int64 `json:"air"`
+	Light int64 `json:"light"`
+}
+
+func (s *State) soilForcing() [4]soilForcing {
+	sky, _ := s.CelestialAt(s.Tick)
+	var out [4]soilForcing
+	for i, r := range s.weather.Regions {
+		out[i] = soilForcing{int64(r.TemperatureDeciC), int64(r.transmittedLight(sky)) / 4000}
+	}
+	return out
+}
+
+// Dry beds at their thermal target can skip identical forcing. Rain,
+// geometry and neighbouring cell changes wake their patches directly.
+// A forcing change wakes all soil zones, skipping bare rock and empty land.
+func (f *fieldState) soilWork(now [4]soilForcing) []patchKey {
+	if now == f.LastSoil {
+		return f.Active
+	}
+	return mergePatchKeys(f.Active, f.thermal)
+}
+
+func mergePatchKeys(a, b []patchKey) []patchKey {
+	out := make([]patchKey, 0, len(a)+len(b))
+	for len(a) > 0 && len(b) > 0 {
+		c := comparePatch(a[0], b[0])
+		switch {
+		case c < 0:
+			out = append(out, a[0])
+			a = a[1:]
+		case c > 0:
+			out = append(out, b[0])
+			b = b[1:]
+		default:
+			out = append(out, a[0])
+			a, b = a[1:], b[1:]
+		}
+	}
+	return append(append(out, a...), b...)
+}
+
+func (s *State) exchangeSoil(dtMS int64) {
+	f := s.fields
+	if f == nil || dtMS <= 0 {
+		return
+	}
+	// The kernel interval is <=300999 ms. Bound intermediates for
+	// callers integrating longer fixed-forcing windows as well.
+	for dtMS > millisPerHour {
+		s.exchangeSoil(millisPerHour)
+		dtMS -= millisPerHour
+	}
+	s.flushRain()
+	now := s.soilForcing()
+	f.detach()
+	work := f.soilWork(now)
+	f.LastSoil = now
+	pass := s.beginSoilPass()
+	pages := make([]*fieldPatch, 0, len(work))
+	for _, key := range work {
+		i, _ := f.patchIndex(key)
+		p := f.editPatch(i)
+		pages = append(pages, p)
+		for j := range p.Zones {
+			z := &p.Zones[j]
+			pass.absorb(p, z, dtMS)
+			z.relax(now[z.region], dtMS)
+		}
+	}
+
+	// Root demand belongs here, after heat and before evaporation.
+	// Only the credited WaterML in each zone is available to roots.
+	f.Active = f.Active[:0]
+	for _, p := range pages {
+		if s.evaporateLand(p, now, dtMS) {
+			f.Active = append(f.Active, p.Key)
+		}
+	}
+	pass.evaporateWater(now, dtMS)
+	// Groundwater and then surface routing follow evaporation.
+}
+
+func (pass *soilPass) absorb(p *fieldPatch, z *fieldZone, dtMS int64) {
+	s := pass.s
+	rate := s.bundle.fields.profiles[z.material].InfiltrationMmPerHour
+	// At most 10000 mm/h * 250 mL/mm * 3600000 ms per wet
+	// column. Never let a dry neighbour lend its infiltration area.
+	carry := z.InfiltrationCarryML
+	z.InfiltrationCarryML = 0
+	for _, bed := range z.beds {
+		if rate == 0 || z.spareML() <= pass.receiving[z.Bed] {
+			break
+		}
+		i, film := slices.BinarySearchFunc(p.Beds, bed, compareBalance)
+		source := Cell{bed.X, bed.Y + 1, bed.Z}
+		b := s.liquids.index.slotAt(source)
+		available := b != 0 && s.liquids.index.liquidOf(b) == s.bundle.fields.water && !fixedLevel(s.liquids.index.kindOf(b))
+		if !film && !available {
+			continue
+		}
+		n := rate*columnMLPerMM*dtMS + z.InfiltrationRemainder
+		ml := min(z.spareML()-pass.receiving[z.Bed], n/millisPerHour+carry)
+		z.InfiltrationRemainder = n % millisPerHour
+		carry = 0
+		if film {
+			take := min(ml, p.Beds[i].FilmML)
+			p.Beds[i].FilmML -= take
+			z.WaterML += take
+			s.fields.InfiltrationML += take
+			ml -= take
+		}
+		if available && ml > 0 {
+			pass.reserve(source, z, ml)
+		}
+	}
+}
+
+const heatScale = millisPerHour // signed 1/3,600,000 of a deci-degree
+
+func (z *fieldZone) target(r soilForcing) int64 {
+	// 8 °C at full direct light over the entire connected zone.
+	return r.Air + 80*r.Light*z.exposed/(1000*int64(len(z.beds)))
+}
+
+func (z *fieldZone) relax(r soilForcing, dtMS int64) {
+	// One to four hours, linear in actual fill. A zone holds at
+	// most 40 billion µL. Both products fit signed 64-bit counters.
+	tau := millisPerHour + 3*millisPerHour*(z.WaterML*1000+z.WaterRemainderUL)/(z.capacityML*1000)
+	change := (z.target(r)-z.TempDeciC)*dtMS*heatScale/tau + z.HeatRemainder
+	z.TempDeciC += change / heatScale
+	z.HeatRemainder = change % heatScale
+}
+
+// One demand per surface. At 30 °C in dry air a 0.25 m² column
+// loses 200 mL/h in darkness and 600 mL/h in full daylight.
+// Sheltered surfaces retain a quarter of the dark rate.
+const evaporationScale = 4_000_000 * millisPerHour
+
+func evaporation(temp, light, dry, dtMS int64, sheltered bool, rest *int64) int64 {
+	exposure := 4 * (500 + light)
+	if sheltered {
+		exposure = 500
+	}
+	// 600 * 1000 * 6000 * 3600000 < 1.3e16
+	n := min(600, max(0, temp+100))*dry*exposure*dtMS + *rest
+	*rest = n % evaporationScale
+	return n / evaporationScale
+}
+
+func (s *State) evaporateLand(p *fieldPatch, now [4]soilForcing, dtMS int64) bool {
+	active := p.GroundML > 0 || p.GroundRemainderUL > 0
+	for j, surface := range p.terrain {
+		bed := surface.bed
+		if s.liquids.index.slotAt(Cell{bed.X, bed.Y + 1, bed.Z}) != 0 {
+			active = active || surface.zone > 0
+			continue // submerged ground gets no second demand
+		}
+		r := now[surface.region]
+		temp := r.Air
+		i, film := slices.BinarySearchFunc(p.Beds, bed, compareBalance)
+		film = film && p.Beds[i].FilmML > 0
+		var z *fieldZone
+		if !film {
+			if surface.zone == 0 {
+				continue
+			}
+			z = &p.Zones[surface.zone-1]
+			if z.WaterML == 0 {
+				continue
+			}
+			temp = z.TempDeciC
+		}
+		if len(p.Evaporation) == 0 {
+			p.Evaporation = make([]int64, len(p.terrain))
+		}
+		dry := int64(1000 - s.weather.Regions[surface.region].HumidityPermille)
+		demand := evaporation(temp, r.Light, dry, dtMS, p.sheltered(j), &p.Evaporation[j])
+		if film {
+			loss := min(demand, p.Beds[i].FilmML)
+			p.Beds[i].FilmML -= loss
+			s.fields.FilmEvaporationML += loss
+		} else {
+			loss := min(demand, z.WaterML)
+			z.WaterML -= loss
+			s.fields.SoilEvaporationML += loss
+		}
+	}
+	p.Beds = slices.DeleteFunc(p.Beds, func(b bedBalance) bool { return b.FilmML == 0 && b.FilmRemainderUL == 0 })
+	for j := range p.Zones {
+		z := &p.Zones[j]
+		if z.WaterML > 0 || z.WaterRemainderUL > 0 || z.TempDeciC != z.target(now[z.region]) {
+			return true
+		}
+	}
+	return active || len(p.Beds) > 0
+}
+
+// Open water uses the highest liquid in each column, including columns
+// with no solid floor. Its fractional demand follows the location through
+// a changing water level, a split, a merge or a dry interval.
+type openRate struct {
+	Column    Cell  `json:"column"` // Y is zero
+	Remainder int64 `json:"remainder"`
+}
+
+func (pass *soilPass) evaporateWater(now [4]soilForcing, dtMS int64) {
+	s := pass.s
+	f, x := s.fields, s.liquids.index
+	before := len(f.OpenRates)
+	var finite [maxLiquidBodies + 1]bool
+	for _, e := range x.byID {
+		finite[e.slot] = x.liquidOf(e.slot) == s.bundle.fields.water && !fixedLevel(x.kindOf(e.slot))
+	}
+	for k, cols := range x.columns {
+		if cols == nil || !slices.ContainsFunc(cols.counts, func(c columnCount) bool { return finite[c.Body] }) {
+			continue
+		}
+		for j, y := range cols.top {
+			if y < 0 {
+				continue
+			}
+			const side = blocks.ChunkSize
+			c := Cell{k%x.nx*side + j%side, int(y), k/x.nx*side + j/side}
+			b := x.slotAt(c)
+			if !finite[b] || x.litersOf(b)*1000 <= pass.held[b] {
+				continue
+			}
+			_, covered := slices.BinarySearchFunc(f.covered, c, compareBed)
+			region := slices.Index(weatherRegions[:], s.weatherRegionAt(c.X, c.Z))
+			r := now[region]
+			col := Cell{X: c.X, Z: c.Z}
+			i, ok := slices.BinarySearchFunc(f.OpenRates[:before], col, func(a openRate, b Cell) int { return compareBed(a.Column, b) })
+			var rest int64
+			if ok {
+				rest = f.OpenRates[i].Remainder
+			}
+			dry := int64(1000 - s.weather.Regions[region].HumidityPermille)
+			demand := evaporation(r.Air, r.Light, dry, dtMS, covered, &rest)
+			if ok {
+				f.OpenRates[i].Remainder = rest
+			} else if rest > 0 {
+				f.OpenRates = append(f.OpenRates, openRate{col, rest})
+			}
+			if demand > 0 {
+				pass.reserve(c, nil, demand)
+			}
+		}
+	}
+	if len(f.OpenRates) != before {
+		slices.SortFunc(f.OpenRates, func(a, b openRate) int { return compareBed(a.Column, b.Column) })
+	}
+	f.OpenRates = slices.DeleteFunc(f.OpenRates, func(a openRate) bool { return a.Remainder == 0 })
+}

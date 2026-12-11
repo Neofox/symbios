@@ -8,7 +8,13 @@ import "slices"
 type fieldSurface struct {
 	bed    Cell
 	region int
+	zone   int // one-based index in the patch, zero for an impermeable support
 	drop   [4]int16
+}
+
+func (p *fieldPatch) sheltered(i int) bool {
+	c := p.terrain[i].bed
+	return i+1 < len(p.terrain) && p.terrain[i+1].bed.X == c.X && p.terrain[i+1].bed.Z == c.Z
 }
 
 func compareSurface(a fieldSurface, b Cell) int { return compareBed(a.bed, b) }
@@ -131,6 +137,10 @@ func (s *State) rebuildBeds(changed []Cell) {
 	for _, origin := range origins {
 		s.rebuildPatch(origin)
 	}
+	// Release reservations whose receiving zones disappeared or shrank.
+	if len(f.Withdrawals) > 0 {
+		s.beginSoilPass()
+	}
 	// Neighbours retain their exact zones, reserves and pending work.
 	slices.SortFunc(neighbours, compareBed)
 	copied := make(map[patchKey]bool)
@@ -141,6 +151,7 @@ func (s *State) rebuildBeds(changed []Cell) {
 		}
 		for _, old := range col {
 			next := s.indexSurface(old.bed)
+			next.zone = old.zone
 			if next == old {
 				continue
 			}
@@ -169,12 +180,24 @@ func (s *State) rebuildPatch(origin Cell) {
 	}
 	f.detach()
 	next.owner = f.owner
+	f.setPatchKey(&f.thermal, key, len(next.Zones) > 0)
 	// The old surfaces received their entire catch before the first
 	// write. No new surface inherits rain from an earlier pulse.
 	next.AppliedMM = f.RainMM
 	if exists {
 		old := f.Patches[i]
 		s.repartition(old, next)
+		for j, r := range old.Evaporation {
+			if r == 0 {
+				continue
+			}
+			if k, ok := slices.BinarySearchFunc(next.terrain, old.terrain[j].bed, compareSurface); ok {
+				if next.Evaporation == nil {
+					next.Evaporation = make([]int64, len(next.terrain))
+				}
+				next.Evaporation[k] = r
+			}
+		}
 		for _, b := range old.Beds {
 			s.relocateFilm(next, b)
 		}
@@ -223,7 +246,11 @@ func (s *State) repartition(old, next *fieldPatch) {
 	}
 	for j := range next.Zones {
 		z := &next.Zones[j]
-		z.TempDeciC /= int64(len(z.beds))
+		// Average the signed residual separately. Adding a roof over
+		// a cooling bed cannot advance its displayed temperature.
+		n := int64(len(z.beds))
+		rem := (z.TempDeciC%n*heatScale + z.HeatRemainder) / n
+		z.TempDeciC, z.HeatRemainder = z.TempDeciC/n+rem/heatScale, rem%heatScale
 		// A material change may also reduce capacity at the same height.
 		ul := z.WaterML*1000 + z.WaterRemainderUL
 		if excess := ul - z.capacityML*1000; excess > 0 {
@@ -295,6 +322,7 @@ func (s *State) moveZone(old *fieldZone, next *fieldPatch, zones map[Cell]*field
 		z.WaterRemainderUL = share % 1000
 		z.Nutrients += bedShare(old.Nutrients, i, len(kept))
 		z.TempDeciC += old.TempDeciC - int64(s.weather.Regions[z.region].TemperatureDeciC)
+		z.HeatRemainder += old.HeatRemainder
 		z.InfiltrationRemainder += bedShare(old.InfiltrationCarryML*millisPerHour+old.InfiltrationRemainder, i, len(kept))
 		z.DrainageRemainder += bedShare(old.DrainageCarryML*millisPerHour+old.DrainageRemainder, i, len(kept))
 	}

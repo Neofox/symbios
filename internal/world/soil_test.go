@@ -1,0 +1,493 @@
+package world
+
+import (
+	"slices"
+	"testing"
+
+	"symbios/generated/go/contracts"
+	bt "symbios/internal/blocks/blockstest"
+)
+
+func soilWorld(t *testing.T, fill, infiltration int64, poolWidth int, roof bool) *State {
+	t.Helper()
+	m, cat := fieldTestInputs(t)
+	m.Soil.GroundwaterInitialFillPermille = 0
+	m.Soil.Profiles[0].InitialFillPermille = fill
+	m.Soil.Profiles[0].InfiltrationMmPerHour = infiltration
+	m.Climate.LatitudeDegrees, m.Climate.AxialTiltDegrees = 0, 0
+	var bodies []contracts.WaterBody
+	if poolWidth > 0 {
+		bodies = append(bodies, pool("wb_test", Cell{1, 2, 1}, nil, []int32{0, 0, int32(poolWidth)}, 1000+4/int64(poolWidth)))
+	}
+	s := liquidTestState(t, m, cat, func(x, y, z int) uint16 {
+		if z != 1 || x < 1 || x > max(1, poolWidth) {
+			return air
+		}
+		if y == 1 {
+			return bt.Dirt
+		}
+		if y == 2 && poolWidth > 0 {
+			return bt.Water
+		}
+		if y == 4 && roof {
+			return bt.Plank
+		}
+		return air
+	}, bodies)
+	s.weather.Regions[0].HumidityPermille = 0
+	s.weather.Regions[0].TemperatureDeciC = 300
+	s.weather.Regions[0].CloudPermille = 0
+	terrainPatch(t, s, Cell{1, 1, 1}).Zones[0].TempDeciC = 300
+	return s
+}
+
+func TestW3SoilExchange(t *testing.T) {
+	bed := Cell{1, 1, 1}
+	for _, tt := range []struct{ rate, absorbed, filmLoss, soilLoss int64 }{
+		{0, 0, 200, 0}, {1, 250, 200, 0}, {4, 1000, 0, 200}, {10000, 1000, 0, 200},
+	} {
+		s := soilWorld(t, 0, tt.rate, 0, false)
+		s.admitRain(contracts.WeatherRegionNorthwest, 4)
+		before := s.BlockSummary()
+		s.exchangeSoil(millisPerHour)
+		b := s.WaterBudget()
+		if b.InfiltrationML != tt.absorbed || b.SoilML != tt.absorbed-tt.soilLoss ||
+			b.FilmEvaporationML != tt.filmLoss || b.SoilEvaporationML != tt.soilLoss ||
+			b.FilmML != 1000-tt.absorbed-tt.filmLoss || before != s.BlockSummary() {
+			t.Errorf("rate %d mm/h: %+v", tt.rate, b)
+		}
+		if err := s.CheckFieldBalances(); err != nil {
+			t.Fatal(err)
+		}
+	}
+	t.Run("last litre", func(t *testing.T) {
+		s := soilWorld(t, 0, 3, 1, false)
+		before := mustHash(t, s)
+		staged := s.Clone()
+		staged.exchangeSoil(millisPerHour)
+		b := staged.WaterBudget()
+		if b.FiniteML != 1000 || b.SoilML != 0 || b.OpenEvaporationML != 0 || b.InfiltrationML != 0 || b.TransitML != 0 || b.ResidualML != 0 {
+			t.Fatalf("reservation already credited: %+v", b)
+		}
+		restored := requireRestores(t, staged, "pending bed and evaporation")
+		for _, state := range []*State{staged, restored} {
+			state.exchangeSoil(millisPerHour)
+			var absorbedML, evaporatedML int64
+			for _, req := range state.fields.Withdrawals {
+				absorbedML += req.AbsorbML
+				evaporatedML += req.EvaporateML
+			}
+			if absorbedML+evaporatedML > 1000 || absorbedML != 800 || evaporatedML != 200 || state.requestBedWater(bed, 1) != 0 {
+				t.Fatalf("reserved %d to soil, %d to evaporation, want 800 + 200", absorbedML, evaporatedML)
+			}
+			if err := state.CheckFieldBalances(); err != nil {
+				t.Fatal(err)
+			}
+		}
+		if before != mustHash(t, s) || mustHash(t, staged) != mustHash(t, restored) {
+			t.Fatal("rejected or restored transfer changed future")
+		}
+	})
+	t.Run("shared capacity and stock", func(t *testing.T) {
+		s := soilWorld(t, 990, 24, 2, false) // only 500 mL free in a connected 50 L bed
+		if a, b := s.requestBedWater(bed, 400), s.requestBedWater(Cell{2, 1, 1}, 400); a != 400 || b != 100 {
+			t.Fatalf("shared capacity granted %d + %d", a, b)
+		}
+		other := soilWorld(t, 0, 24, 2, false)
+		other.exchangeSoil(300000)
+		if q := other.fields.Withdrawals; len(q) != 2 || q[0].Source.X != 1 || q[0].AbsorbML != 500 || q[1].Source.X != 2 || q[1].AbsorbML != 500 ||
+			q[0].EvaporateML+q[1].EvaporateML != 0 {
+			t.Fatalf("shared stock: %+v", q)
+		}
+		fixed := rainColumns(t, contracts.WaterBodyKindSea)
+		if fixed.requestBedWater(Cell{6, 1, 2}, 1) != 0 {
+			t.Fatal("sea credited soil")
+		}
+	})
+	t.Run("dry and sheltered", func(t *testing.T) {
+		dry := soilWorld(t, 0, 24, 0, false)
+		dry.exchangeSoil(millisPerHour)
+		if b := dry.WaterBudget(); b.StoredML != 0 || b.SoilEvaporationML != 0 || b.FilmEvaporationML != 0 {
+			t.Fatal(b)
+		}
+		for _, tc := range []struct {
+			covered       bool
+			humidity, air int
+			want          int64
+		}{
+			{false, 0, 300, 600}, {false, 500, 300, 300}, {false, 1000, 300, 0}, {false, 0, 100, 300}, {true, 0, 300, 50},
+		} {
+			s := soilWorld(t, 0, 0, 0, tc.covered)
+			s.Tick = 432000 // noon at latitude zero, no axial tilt
+			s.weather.Regions[0].TemperatureDeciC, s.weather.Regions[0].HumidityPermille = tc.air, tc.humidity
+			p := terrainPatch(t, s, bed)
+			p.Beds = []bedBalance{{Bed: bed, FilmML: 1000}}
+			s.fields.OpeningML += 1000
+			s.exchangeSoil(millisPerHour)
+			if b := s.WaterBudget(); b.FilmEvaporationML != tc.want || b.ResidualML != 0 {
+				t.Errorf("%+v: %+v", tc, b)
+			}
+		}
+	})
+}
+
+func TestW3ThermalLag(t *testing.T) {
+	bed := Cell{1, 1, 1}
+	read := func(s *State) int64 { v, _ := s.FieldAt(bed); return v.TempDeciC }
+	var worlds []*State
+	for _, tc := range []struct{ fill, want int64 }{{0, 120}, {500, 108}, {1000, 105}} {
+		s := soilWorld(t, tc.fill, 0, 0, false)
+		terrainPatch(t, s, bed).Zones[0].TempDeciC = 100
+		s.weather.Regions[0].HumidityPermille = 1000
+		s.weather.Regions[0].TemperatureDeciC = 340
+		s.exchangeSoil(300000)
+		if got := read(s); got != tc.want {
+			t.Errorf("fill %d warmed to %d, want %d", tc.fill, got, tc.want)
+		}
+		worlds = append(worlds, s)
+	}
+	warm, cool := worlds[0], soilWorld(t, 0, 0, 0, false)
+	cool.weather.Regions[0].HumidityPermille = 1000
+	terrainPatch(t, cool, bed).Zones[0].TempDeciC = 80
+	for _, s := range []*State{warm, cool} {
+		s.weather.Regions[0].TemperatureDeciC = 100
+		s.exchangeSoil(300000)
+	}
+	if read(warm) <= read(cool) {
+		t.Fatal("identical air erased preheating immediately")
+	}
+	restored := requireRestores(t, warm, "signed cooling remainder")
+	for range 120 {
+		for _, s := range []*State{warm, cool, restored} {
+			s.exchangeSoil(300000)
+		}
+	}
+	if read(warm) != 100 || read(cool) != 100 || mustHash(t, warm) != mustHash(t, restored) {
+		t.Fatalf("convergence after ten hours: %d, %d", read(warm), read(cool))
+	}
+}
+
+func TestW3SoilExchangeCadence(t *testing.T) {
+	var sys Scheduled = SoilSystem{}
+	s := soilWorld(t, 0, 12, 0, false)
+	s.admitRain(contracts.WeatherRegionNorthwest, 4)
+	s.Tick = 2998
+	s.Step([]System{sys})
+	if b := s.WaterBudget(); b.FilmML != 1000 || b.InfiltrationML != 0 {
+		t.Fatal("off-cadence", b)
+	}
+	if out := s.Step([]System{sys}); len(out.Events) != 0 || s.WaterBudget().InfiltrationML != 250 || !slices.Equal(sys.Dirty(s), []int{0}) {
+		t.Fatalf("cadence: %+v, %v", s.WaterBudget(), sys.Dirty(s))
+	}
+	m, cat := fieldTestInputs(t)
+	m.Soil = nil
+	legacy := liquidTestState(t, m, cat, fieldTestFill, nil)
+	if sys.Cadence(legacy) != 0 || len(sys.Dirty(legacy)) != 0 {
+		t.Fatal("legacy enabled")
+	}
+}
+
+func TestW3SoilExchangeWake(t *testing.T) {
+	bed := Cell{1, 1, 1}
+	sleep := soilWorld(t, 0, 12, 0, false)
+	awake := soilWorld(t, 0, 12, 0, false)
+	for step := range 6 {
+		for _, s := range []*State{sleep, awake} {
+			switch step {
+			case 1:
+				s.Tick = 432000 // thermal wake at noon
+			case 2:
+				stampTerrain(t, s, cellWrite{C: Cell{1, 4, 1}, M: bt.Plank})
+			case 3:
+				s.admitRain(contracts.WeatherRegionNorthwest, 2)
+			case 4:
+				stampTerrain(t, s, cellWrite{C: Cell{1, 4, 1}, M: air})
+			case 5:
+				s.admitRain(contracts.WeatherRegionNorthwest, 1)
+			}
+			if s == awake {
+				for _, p := range s.fields.Patches {
+					s.fields.setActive(p.Key, true)
+				}
+			}
+			s.exchangeSoil(300000)
+			if err := s.CheckFieldBalances(); err != nil {
+				t.Fatal(err)
+			}
+		}
+		if mustHash(t, sleep) != mustHash(t, awake) {
+			t.Fatalf("sleep diverged at step %d", step)
+		}
+		if step == 0 && len(sleep.fields.Active) != 0 {
+			t.Fatal("equilibrium bed stayed awake")
+		}
+		if step == 1 {
+			if sample, _ := sleep.FieldAt(bed); sample.TempDeciC <= 300 {
+				t.Fatal("sun did not heat sleeping soil")
+			}
+		}
+		sleep = requireRestores(t, sleep, "soil work")
+	}
+}
+
+func TestW3SoilExchangeFractions(t *testing.T) {
+	s := soilWorld(t, 0, 1, 0, false)
+	s.admitRain(contracts.WeatherRegionNorthwest, 4)
+	s.exchangeSoil(300000)
+	r := requireRestores(t, s, "film, infiltration and evaporation fractions")
+	for range 11 {
+		for _, w := range []*State{s, r} {
+			w.exchangeSoil(300000)
+		}
+	}
+	if b := s.WaterBudget(); b.InfiltrationML != 250 || b.FilmEvaporationML != 200 || b.FilmML != 550 || b.ResidualML != 0 || mustHash(t, s) != mustHash(t, r) {
+		t.Fatal(b)
+	}
+	water := soilWorld(t, 0, 0, 1, true)
+	for range 12 {
+		water.exchangeSoil(300000)
+		water = requireRestores(t, water, "open-water fraction")
+	}
+	if q := water.fields.Withdrawals; len(q) != 1 || q[0].EvaporateML != 50 {
+		t.Fatalf("sheltered pool request: %+v", q)
+	}
+}
+
+func TestW3SoilExchangeInvalidCheckpoint(t *testing.T) {
+	bed := Cell{1, 1, 1}
+	s := soilWorld(t, 990, 12, 1, false)
+	s.exchangeSoil(300000)
+	requireRestores(t, s, "valid reservations")
+	for _, tc := range []struct {
+		name   string
+		change func(*fieldState, *fieldPatch)
+	}{
+		{"unbounded heat", func(_ *fieldState, p *fieldPatch) { p.Zones[0].HeatRemainder = heatScale }},
+		{"whole evaporation", func(_ *fieldState, p *fieldPatch) { p.Evaporation = []int64{evaporationScale} }},
+		{"extra bed", func(_ *fieldState, p *fieldPatch) { p.Evaporation = []int64{1, 2} }},
+		{"negative open rate", func(f *fieldState, _ *fieldPatch) { f.OpenRates[0].Remainder = -1 }},
+		{"duplicate open owner", func(f *fieldState, _ *fieldPatch) { f.OpenRates = append(f.OpenRates, f.OpenRates[0]) }},
+		{"outside column", func(f *fieldState, _ *fieldPatch) { f.OpenRates[0].Column.X = -1 }},
+		{"impossible forcing", func(f *fieldState, _ *fieldPatch) { f.LastSoil[0].Light = 1001 }},
+		{"negative withdrawal", func(f *fieldState, _ *fieldPatch) { f.Withdrawals[0].AbsorbML = -1 }},
+		{"over capacity", func(f *fieldState, _ *fieldPatch) { f.Withdrawals[0].AbsorbML = 251 }},
+		{"overdrawn", func(f *fieldState, _ *fieldPatch) { f.Withdrawals[0].EvaporateML = 751 }},
+		{"duplicate source", func(f *fieldState, _ *fieldPatch) { f.Withdrawals = append(f.Withdrawals, f.Withdrawals[0]) }},
+		{"no source", func(f *fieldState, _ *fieldPatch) { f.Withdrawals[0].Source = bed }},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			clone := s.Clone()
+			tc.change(clone.fields, terrainPatch(t, clone, bed))
+			raw, err := clone.MarshalCheckpoint()
+			if err != nil {
+				t.Fatal(err)
+			}
+			if _, err := RestoreCheckpoint(raw, s.bundle); err == nil {
+				t.Fatal("accepted invalid exchange")
+			}
+		})
+	}
+}
+
+func TestW3SoilExchangeEdit(t *testing.T) {
+	bed := Cell{1, 1, 1}
+	s := soilWorld(t, 0, 1, 1, false)
+	s.weather.Regions[0].TemperatureDeciC = 280
+	s.exchangeSoil(300000)
+	before, _ := s.FieldAt(bed)
+	p := terrainPatch(t, s, bed)
+	rem := p.Zones[0].HeatRemainder
+	stampTerrain(t, s, cellWrite{C: Cell{1, 4, 1}, M: bt.Plank})
+	after, _ := s.FieldAt(bed)
+	if before.TempDeciC != after.TempDeciC || rem >= 0 || terrainPatch(t, s, bed).Zones[0].HeatRemainder != rem {
+		t.Errorf("roof changed cooling %d (%d) to %d", before.TempDeciC, rem, after.TempDeciC)
+	}
+	stampTerrain(t, s, cellWrite{C: bed, M: bt.Stone})
+	if q := s.fields.Withdrawals; len(q) != 1 || q[0].AbsorbML != 0 || q[0].EvaporateML != 15 {
+		t.Fatalf("lost receiver held water: %+v", q)
+	}
+	requireRestores(t, s, "cancelled absorption")
+}
+
+func TestW3SoilExchangeFlow(t *testing.T) {
+	m, cat := fieldTestInputs(t)
+	m.Soil.GroundwaterInitialFillPermille = 0
+	m.Soil.Profiles[0].InitialFillPermille = 0
+	m.Soil.Profiles[0].InfiltrationMmPerHour = 12
+	s := liquidTestState(t, m, cat, func(x, y, z int) uint16 {
+		switch {
+		case y == 1:
+			return bt.Dirt
+		case y == 2 && z == 5 && x == 4:
+			return bt.Water
+		case y == 2:
+			return bt.Stone
+		}
+		return air
+	}, []contracts.WaterBody{pool("wb_test", Cell{4, 2, 5}, nil, []int32{0, 0, 1}, 1400)})
+	bed := Cell{5, 1, 5}
+	stampTerrain(t, s, cellWrite{C: Cell{5, 2, 5}, M: air})
+	s.exchangeSoil(300000)
+	key := s.bundle.fields.patchKey(5, 5)
+	if slices.Contains(s.fields.Active, key) {
+		t.Fatal("dry neighbour stayed active")
+	}
+	awake := requireRestores(t, s, "before neighbouring flow")
+	for _, next := range []*State{s, awake} {
+		if next == awake {
+			for _, p := range next.fields.Patches {
+				next.fields.setActive(p.Key, true)
+			}
+		}
+		e := flowOf(t, next, stepWaterWith(t, next, LiquidSystem{}))
+		if err := next.StampBlocks(2, e); err != nil {
+			t.Fatal(err)
+		}
+		next.exchangeSoil(300000)
+		if sample, _ := next.FieldAt(bed); sample.DepthMM == 0 || sample.WaterML != 0 {
+			t.Fatal(sample)
+		}
+		if !slices.ContainsFunc(next.fields.Withdrawals, func(q fieldWithdrawal) bool { return q.Source == (Cell{5, 2, 5}) && q.AbsorbML == 250 }) {
+			t.Fatalf("missed flow: %+v", next.fields.Withdrawals)
+		}
+		if err := next.CheckFieldBalances(); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if mustHash(t, s) != mustHash(t, awake) {
+		t.Fatal("sleeping bed diverged during adjacent flow")
+	}
+}
+
+func TestW3SoilExchangeElapsedTime(t *testing.T) {
+	m, cat := fieldTestInputs(t)
+	m.Clock.StepMillis, m.Clock.BioStepMillis = 700, 1400
+	m.Blocks.Materials[bt.Water].Liquid.StepTicks = 5
+	m.Soil.Profiles[0].InfiltrationMmPerHour = 120
+	m.Soil.Profiles[0].InitialFillPermille = 0
+	build := func() *State {
+		s := liquidTestState(t, m, cat, func(x, y, z int) uint16 {
+			if (Cell{x, y, z}) == (Cell{1, 1, 1}) {
+				return bt.Dirt
+			}
+			return air
+		}, nil)
+		s.admitRain(contracts.WeatherRegionNorthwest, 20)
+		return s
+	}
+	s, reference := build(), build()
+	systems := []System{WeatherSystem{}, RainSystem{}, SoilSystem{}}
+	k, err := NewKernel(s, systems)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if entries := k.Schedule(); entries[2] != (ScheduleEntry{Name: "soil", Version: 1, Cadence: 429}) {
+		t.Fatal(entries)
+	}
+	for range 429 {
+		if _, err := k.Step(s); err != nil {
+			t.Fatal(err)
+		}
+		reference.Step(systems)
+	}
+	// 429 * 700 ms = 300300 ms. 120 mm/h supplies 2502.5 mL.
+	if b := s.WaterBudget(); b.InfiltrationML != 2502 || b.ResidualML != 0 || mustHash(t, s) != mustHash(t, reference) {
+		t.Fatal(b)
+	}
+	requireRestores(t, s, "between water steps")
+}
+
+// Pending demands follow the liquid cell through a merge. The low
+// pool has one litre and the other source is either 100 L or fixed.
+func TestW3SoilExchangeMerge(t *testing.T) {
+	for _, sea := range []bool{false, true} {
+		m, cat := fieldTestInputs(t)
+		m.Soil.Profiles[0].CapacityMm = 1000
+		m.Soil.Profiles[0].InfiltrationMmPerHour = 3
+		target := pool("wb_a", Cell{2, 2, 2}, nil, []int32{0, 0, 1}, 1400)
+		if sea {
+			target.Kind, target.VolumeLiters = contracts.WaterBodyKindSea, nil
+		}
+		s := liquidTestState(t, m, cat, func(x, y, z int) uint16 {
+			switch {
+			case y == 1:
+				return bt.Dirt
+			case y == 2 && z == 2 && (x == 2 || x == 4):
+				return bt.Water
+			case y == 2:
+				return bt.Stone
+			}
+			return air
+		}, []contracts.WaterBody{target, pool("wb_b", Cell{4, 2, 2}, nil, []int32{0, 0, 1}, 1004)})
+		s.weather.Regions[0].TemperatureDeciC, s.weather.Regions[0].HumidityPermille = 300, 0
+		s.exchangeSoil(millisPerHour)
+		if got := s.requestBedWater(Cell{4, 1, 2}, 1000); got != 50 {
+			t.Fatalf("last litre had %d free", got)
+		}
+		stampTerrain(t, s, cellWrite{C: Cell{3, 2, 2}, M: air})
+		e := flowOf(t, s, stepWaterWith(t, s, LiquidSystem{}))
+		if err := s.StampBlocks(2, e); err != nil {
+			t.Fatal(err)
+		}
+		if !slices.Equal(e.Water.Removed, []contracts.WaterBodyID{"wb_b"}) {
+			t.Fatalf("merge: %+v", e.Water)
+		}
+		r := requireRestores(t, s, "unsettled merge")
+		if sea {
+			if len(r.fields.Withdrawals) > 0 {
+				t.Fatal("sea still held as finite source")
+			}
+		} else if got := r.requestBedWater(Cell{2, 1, 2}, 101000); got != 99050 {
+			t.Fatalf("merged 101 L less 950 + 1000 mL reservations left %d mL", got)
+		}
+		if err := r.CheckFieldBalances(); err != nil {
+			t.Fatal(err)
+		}
+	}
+}
+
+// Two half-millilitre rate credits become one whole mL when the
+// separating cell is replaced. Credit once and respect spare capacity.
+func TestW3SoilExchangeCarry(t *testing.T) {
+	m, cat := fieldTestInputs(t)
+	m.Soil.Profiles[0].InfiltrationMmPerHour = 1
+	m.Soil.Profiles[0].InitialFillPermille = 0
+	s := liquidTestState(t, m, cat, func(x, y, z int) uint16 {
+		if y == 1 && z == 1 && (x == 1 || x == 3) {
+			return bt.Dirt
+		}
+		return air
+	}, nil)
+	s.weather.Regions[0].HumidityPermille = 1000
+	s.admitRain(contracts.WeatherRegionNorthwest, 1)
+	s.exchangeSoil(7200)
+	stampTerrain(t, s, cellWrite{C: Cell{2, 1, 1}, M: bt.Dirt})
+	r := requireRestores(t, s, "merged infiltration fractions")
+	for _, next := range []*State{s, r} {
+		for _, want := range []int64{2, 3} {
+			next.exchangeSoil(7200)
+			if b := next.WaterBudget(); b.InfiltrationML != want || b.ResidualML != 0 {
+				t.Fatalf("merged rate, want %d mL: %+v", want, b)
+			}
+		}
+	}
+	if mustHash(t, s) != mustHash(t, r) {
+		t.Fatal("carry changed at restart")
+	}
+}
+
+func TestW3ThermalLagLoss(t *testing.T) {
+	// Both start saturated, with the same 20 °C air and no direct
+	// light. After one hour they retain three quarters of the gap.
+	for _, tc := range []struct{ start, temp, loss int64 }{{400, 350, 225}, {0, 50, 75}} {
+		s := soilWorld(t, 1000, 0, 0, false)
+		s.weather.Regions[0].TemperatureDeciC = 200
+		bed := Cell{1, 1, 1}
+		terrainPatch(t, s, bed).Zones[0].TempDeciC = tc.start
+		s.exchangeSoil(millisPerHour)
+		sample, _ := s.FieldAt(bed)
+		if b := s.WaterBudget(); sample.TempDeciC != tc.temp || b.SoilEvaporationML != tc.loss || b.ResidualML != 0 {
+			t.Fatalf("start %d, soil %d, evaporation %d mL", tc.start, sample.TempDeciC, b.SoilEvaporationML)
+		}
+	}
+}

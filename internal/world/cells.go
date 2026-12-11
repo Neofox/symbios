@@ -284,6 +284,11 @@ func (s *State) setWater(bodies []contracts.WaterBody) {
 	if s.fields != nil && len(s.fields.PoolRain) > 0 {
 		s.reassignPoolRain()
 	}
+	if s.fields != nil && len(s.fields.Withdrawals) > 0 {
+		// Resolve any still-pending reservations against the final slots
+		// and volumes after a cut, merge, split or ordinary liquid loss.
+		s.beginSoilPass()
+	}
 	s.volume.SetWater(bodies)
 	s.waterWrites++
 }

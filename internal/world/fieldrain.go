@@ -37,8 +37,12 @@ func (s *State) countRainColumn(x, z int, delta int64) {
 	}
 }
 
-func (s *State) indexRain() {
+// Rebuild thermal membership and exposed rain receivers together.
+func (s *State) indexFields() {
 	for _, p := range s.fields.Patches {
+		if len(p.Zones) > 0 {
+			s.fields.thermal = append(s.fields.thermal, p.Key)
+		}
 		for i, a := range p.terrain {
 			c := a.bed
 			if i == 0 || p.terrain[i-1].bed.X != c.X || p.terrain[i-1].bed.Z != c.Z {
@@ -205,9 +209,14 @@ func (s *State) flushRain() {
 	if f == nil || f.unflushedML == 0 {
 		return
 	}
+	// Merge once in patch order. A broad storm can otherwise insert
+	// thousands of keys into the middle of the active slice.
+	var woke []patchKey
 	for i, p := range f.Patches {
 		if s.patchRain(p, false) > 0 {
-			s.flushPatchRain(i)
+			f.unflushedML -= s.patchRain(f.editPatch(i), true)
+			woke = append(woke, p.Key)
 		}
 	}
+	f.Active = mergePatchKeys(f.Active, woke)
 }

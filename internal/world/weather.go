@@ -169,6 +169,12 @@ func (s *State) weatherRegionAt(x, z int) contracts.WeatherRegion {
 	return weatherRegions[i]
 }
 
+// transmittedLight retains the weather projection's full precision.
+// At full cover 25% of clear-sky daylight reaches exposed ground.
+func (r regionalWeather) transmittedLight(sky CelestialSample) int {
+	return sky.ClearDaylightPermille * (4000 - 3*r.CloudPermille)
+}
+
 // EnvironmentForRegion projects a detached sample at the committed tick.
 // Light uses today's sun and the last regional cloud sample. Every other
 // measurement retains the tick at which weather last stepped.
@@ -179,8 +185,7 @@ func (s *State) EnvironmentForRegion(id contracts.WeatherRegion) (contracts.Envi
 	}
 	r := s.weather.Regions[i]
 	sky, _ := s.CelestialAt(s.Tick)
-	// Overcast transmits 25% of clear-sky daylight, linearly between limits.
-	light := float64(sky.ClearDaylightPermille*(4000-3*r.CloudPermille)) / 4_000_000
+	light := float64(r.transmittedLight(sky)) / 4_000_000
 	value := func(v contracts.EnvironmentVariable, n float64, unit contracts.SensorUnit, t contracts.Tick) contracts.EnvironmentValue {
 		return contracts.EnvironmentValue{Variable: v, Value: n, Unit: unit, Source: contracts.EnvironmentSourceSimulated, Freshness: contracts.FreshnessFresh, UpdatedTick: t}
 	}
