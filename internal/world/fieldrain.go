@@ -39,6 +39,7 @@ func (s *State) countRainColumn(x, z int, delta int64) {
 
 // Rebuild thermal membership and exposed rain receivers together.
 func (s *State) indexFields() {
+	s.indexWaterSurfaces()
 	for _, p := range s.fields.Patches {
 		if len(p.Zones) > 0 {
 			s.fields.thermal = append(s.fields.thermal, p.Key)

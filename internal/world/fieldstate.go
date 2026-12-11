@@ -18,7 +18,8 @@ type fieldState struct {
 	landColumns [4]int64
 	covered     []Cell // liquid tops under a solid, ordered by column
 	unflushedML int64
-	thermal     []patchKey // derived index of patches with heat-bearing soil
+	thermal     []patchKey          // derived index of patches with heat-bearing soil
+	waterPages  []*waterSurfacePage // independent vertical runs, by horizontal chunk
 }
 
 type fieldRecord struct {
@@ -99,6 +100,7 @@ func (f *fieldState) detach() {
 		f.Pending = slices.Clone(f.Pending)
 		f.PoolRain = slices.Clone(f.PoolRain)
 		f.covered = slices.Clone(f.covered)
+		f.waterPages = slices.Clone(f.waterPages)
 	}
 }
 
@@ -235,10 +237,10 @@ func (s *State) restoreFields(r *fieldRecord) error {
 		}
 	}
 	for i, rate := range r.OpenRates {
-		c := rate.Column
-		if !s.volume.Inside(c.X, c.Y, c.Z) || c.Y != 0 || rate.Remainder <= 0 || rate.Remainder >= evaporationScale ||
-			i > 0 && compareBed(r.OpenRates[i-1].Column, c) >= 0 {
-			return fmt.Errorf("world: invalid field evaporation column %d", i)
+		c := rate.Base
+		if !s.volume.Inside(c.X, c.Y, c.Z) || rate.Remainder <= 0 || rate.Remainder >= evaporationScale ||
+			i > 0 && compareBed(r.OpenRates[i-1].Base, c) >= 0 {
+			return fmt.Errorf("world: invalid field evaporation base %d", i)
 		}
 	}
 	x := s.liquids.index

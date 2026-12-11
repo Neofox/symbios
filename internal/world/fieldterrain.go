@@ -1,6 +1,10 @@
 package world
 
-import "slices"
+import (
+	"slices"
+
+	"symbios/internal/blocks"
+)
 
 // One supporting solid, including each lower level under an overhang.
 // drop holds the landing Y plus one across each cardinal face. A zero
@@ -379,4 +383,84 @@ func (s *State) resolveSites(p *fieldPatch) {
 		pending = slices.Delete(pending, start, i)
 	}
 	s.fields.Pending = pending
+}
+
+// Rain only needs each column's highest liquid. Evaporation also sees
+// the surfaces below bridges and independently flooded upper floors.
+// Index contiguous water runs once, then repair only edited columns.
+// Body slots are resolved at use, including after a split or a merge.
+type waterSurfacePage struct {
+	owner  *fieldGeneration
+	runs   []waterRun // local column order, then descending height
+	hidden int        // surfaces below the highest liquid
+}
+
+type waterRun struct {
+	local             uint8
+	bottom, top       int16
+	sheltered, hidden bool
+}
+
+func (s *State) indexWaterSurfaces() {
+	const side = blocks.ChunkSize
+	x := s.liquids.index
+	s.fields.waterPages = make([]*waterSurfacePage, len(x.columns))
+	for k, cols := range x.columns {
+		if cols == nil {
+			continue
+		}
+		for j, top := range cols.top {
+			if top >= 0 {
+				s.indexWaterColumn(k%x.nx*side+j%side, k/x.nx*side+j/side)
+			}
+		}
+	}
+}
+
+func (s *State) indexWaterColumn(cx, cz int) {
+	const side = blocks.ChunkSize
+	f, x := s.fields, s.liquids.index
+	k := (cz/side)*x.nx + cx/side
+	local := uint8((cz%side)*side + cx%side)
+	highest, _ := x.top(cx, cz)
+	page := f.waterPages[k]
+	if highest < 0 && page == nil {
+		return
+	}
+	f.detach()
+	if page == nil {
+		page = &waterSurfacePage{owner: f.owner}
+		f.waterPages[k] = page
+	} else if page.owner != f.owner {
+		page = &waterSurfacePage{owner: f.owner, runs: slices.Clone(page.runs), hidden: page.hidden}
+		f.waterPages[k] = page
+	}
+	i, _ := slices.BinarySearchFunc(page.runs, local, func(run waterRun, target uint8) int { return int(run.local) - int(target) })
+	end := i
+	for end < len(page.runs) && page.runs[end].local == local {
+		if page.runs[end].hidden {
+			page.hidden--
+		}
+		end++
+	}
+	_, supports := s.fieldColumn(cx, cz)
+	var small [2]waterRun
+	runs := small[:0]
+	for y := highest; y >= 0; {
+		if s.volume.At(cx, y, cz) != s.bundle.fields.water {
+			y--
+			continue
+		}
+		top := y
+		for y > 0 && s.volume.At(cx, y-1, cz) == s.bundle.fields.water {
+			y--
+		}
+		covered := len(supports) > 0 && supports[len(supports)-1].bed.Y > top
+		runs = append(runs, waterRun{local, int16(y), int16(top), covered, top < highest})
+		if top < highest {
+			page.hidden++
+		}
+		y--
+	}
+	page.runs = slices.Replace(page.runs, i, end, runs...)
 }

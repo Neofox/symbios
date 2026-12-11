@@ -32,7 +32,7 @@ exposure = 4 × (500 + L) in the open, 500 under solid cover
 mL = warmth × (1,000 − H) × exposure × elapsed ms / (4,000,000 × 3,600,000)
 ```
 
-Retain the division remainder at the land support or open-water column, including through a dry interval. One demand applies to a water surface, to an uncovered film, or to soil with no overlying water supply. Sheltered surfaces receive a quarter of the dark rate. Limit loss to available whole mL after roots. Charge open-water loss only when the liquid writer settles the request.
+Retain the division remainder at the land support or the lowest cell of each continuous vertical run of water, including through a dry interval. One demand applies to a water surface, to an uncovered film, or to soil with no overlying water supply. Sheltered surfaces receive a quarter of the dark rate. Limit loss to available whole mL after roots. Charge open-water loss only when the liquid writer settles the request.
 
 ### Fixed comparisons
 
@@ -44,3 +44,4 @@ Retain the division remainder at the land support or open-water column, includin
 | Three 10 °C soils, 34 °C air, darkness and saturated air, five minutes | Dry soil reaches 12 °C, half-full soil 10.8 °C and saturated soil 10.5 °C. |
 | Dry beds starting at 12 and 8 °C under identical dark 10 °C air | Temperatures still differ after five minutes and both read 10 °C after 120 further five-minute steps. |
 | Saturated beds starting at 40 and 0 °C, dark 20 °C air at 0% RH, one hour | They reach 35 and 5 °C and lose 225 and 75 mL from soil. |
+| Two 1 L pools separated by a solid deck, dry 30 °C air, darkness, twelve five-minute steps with restart after the first | The upper pool reserves 200 mL for evaporation and the sheltered pool reserves 50 mL. Adding a roof above both reduces the next hour to 50 mL per pool. |

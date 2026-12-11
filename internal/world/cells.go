@@ -173,6 +173,7 @@ func (b *cellBatch) finish() []contracts.BlockCellChange {
 			c := Cell{X: a.c.X, Z: a.c.Z}
 			if b.rainColumns[c] {
 				s.countRainColumn(c.X, c.Z, 1)
+				s.indexWaterColumn(c.X, c.Z)
 				delete(b.rainColumns, c)
 			}
 		}

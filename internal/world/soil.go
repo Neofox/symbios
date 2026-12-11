@@ -264,11 +264,11 @@ func (s *State) evaporateLand(p *fieldPatch, now [4]soilForcing, dtMS int64) boo
 	return active || len(p.Beds) > 0
 }
 
-// Open water uses the highest liquid in each column, including columns
-// with no solid floor. Its fractional demand follows the location through
-// a changing water level, a split, a merge or a dry interval.
+// Key each vertical water run by its bottom cell. Its top may rise
+// or fall without resetting the rate. Two levels at the same (x,z)
+// stay independent even if both belong to one body.
 type openRate struct {
-	Column    Cell  `json:"column"` // Y is zero
+	Base      Cell  `json:"base"`
 	Remainder int64 `json:"remainder"`
 }
 
@@ -280,35 +280,37 @@ func (pass *soilPass) evaporateWater(now [4]soilForcing, dtMS int64) {
 	for _, e := range x.byID {
 		finite[e.slot] = x.liquidOf(e.slot) == s.bundle.fields.water && !fixedLevel(x.kindOf(e.slot))
 	}
-	for k, cols := range x.columns {
-		if cols == nil || !slices.ContainsFunc(cols.counts, func(c columnCount) bool { return finite[c.Body] }) {
+	for k, page := range f.waterPages {
+		if page == nil || len(page.runs) == 0 {
 			continue
 		}
-		for j, y := range cols.top {
-			if y < 0 {
-				continue
-			}
+		// Rain's top-only counts can rule out a fixed boundary chunk
+		// only when no deeper water surface is hidden beneath a top.
+		if page.hidden == 0 && !slices.ContainsFunc(x.columns[k].counts, func(c columnCount) bool { return finite[c.Body] }) {
+			continue
+		}
+		for _, run := range page.runs {
 			const side = blocks.ChunkSize
-			c := Cell{k%x.nx*side + j%side, int(y), k/x.nx*side + j/side}
+			j := int(run.local)
+			c := Cell{k%x.nx*side + j%side, int(run.top), k/x.nx*side + j/side}
 			b := x.slotAt(c)
 			if !finite[b] || x.litersOf(b)*1000 <= pass.held[b] {
 				continue
 			}
-			_, covered := slices.BinarySearchFunc(f.covered, c, compareBed)
 			region := slices.Index(weatherRegions[:], s.weatherRegionAt(c.X, c.Z))
 			r := now[region]
-			col := Cell{X: c.X, Z: c.Z}
-			i, ok := slices.BinarySearchFunc(f.OpenRates[:before], col, func(a openRate, b Cell) int { return compareBed(a.Column, b) })
+			base := Cell{c.X, int(run.bottom), c.Z}
+			i, ok := slices.BinarySearchFunc(f.OpenRates[:before], base, func(a openRate, b Cell) int { return compareBed(a.Base, b) })
 			var rest int64
 			if ok {
 				rest = f.OpenRates[i].Remainder
 			}
 			dry := int64(1000 - s.weather.Regions[region].HumidityPermille)
-			demand := evaporation(r.Air, r.Light, dry, dtMS, covered, &rest)
+			demand := evaporation(r.Air, r.Light, dry, dtMS, run.sheltered, &rest)
 			if ok {
 				f.OpenRates[i].Remainder = rest
 			} else if rest > 0 {
-				f.OpenRates = append(f.OpenRates, openRate{col, rest})
+				f.OpenRates = append(f.OpenRates, openRate{base, rest})
 			}
 			if demand > 0 {
 				pass.reserve(c, nil, demand)
@@ -316,7 +318,7 @@ func (pass *soilPass) evaporateWater(now [4]soilForcing, dtMS int64) {
 		}
 	}
 	if len(f.OpenRates) != before {
-		slices.SortFunc(f.OpenRates, func(a, b openRate) int { return compareBed(a.Column, b.Column) })
+		slices.SortFunc(f.OpenRates, func(a, b openRate) int { return compareBed(a.Base, b.Base) })
 	}
 	f.OpenRates = slices.DeleteFunc(f.OpenRates, func(a openRate) bool { return a.Remainder == 0 })
 }

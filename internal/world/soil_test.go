@@ -267,7 +267,7 @@ func TestW3SoilExchangeInvalidCheckpoint(t *testing.T) {
 		{"extra bed", func(_ *fieldState, p *fieldPatch) { p.Evaporation = []int64{1, 2} }},
 		{"negative open rate", func(f *fieldState, _ *fieldPatch) { f.OpenRates[0].Remainder = -1 }},
 		{"duplicate open owner", func(f *fieldState, _ *fieldPatch) { f.OpenRates = append(f.OpenRates, f.OpenRates[0]) }},
-		{"outside column", func(f *fieldState, _ *fieldPatch) { f.OpenRates[0].Column.X = -1 }},
+		{"outside column", func(f *fieldState, _ *fieldPatch) { f.OpenRates[0].Base.X = -1 }},
 		{"impossible forcing", func(f *fieldState, _ *fieldPatch) { f.LastSoil[0].Light = 1001 }},
 		{"negative withdrawal", func(f *fieldState, _ *fieldPatch) { f.Withdrawals[0].AbsorbML = -1 }},
 		{"over capacity", func(f *fieldState, _ *fieldPatch) { f.Withdrawals[0].AbsorbML = 251 }},
@@ -489,5 +489,83 @@ func TestW3ThermalLagLoss(t *testing.T) {
 		if b := s.WaterBudget(); sample.TempDeciC != tc.temp || b.SoilEvaporationML != tc.loss || b.ResidualML != 0 {
 			t.Fatalf("start %d, soil %d, evaporation %d mL", tc.start, sample.TempDeciC, b.SoilEvaporationML)
 		}
+	}
+}
+
+// A pool on the deck catches rain. It must not remove the independent
+// evaporation demand of the lower pool or borrow its rate remainder.
+func TestW3SoilExchangeStackedPools(t *testing.T) {
+	m, cat := fieldTestInputs(t)
+	below, above := Cell{1, 2, 1}, Cell{1, 5, 1}
+	s := liquidTestState(t, m, cat, func(x, y, z int) uint16 {
+		if x == 1 && z == 1 {
+			switch y {
+			case 1:
+				return bt.Stone
+			case 2, 5:
+				return bt.Water
+			case 4:
+				return bt.Plank
+			}
+		}
+		return air
+	}, []contracts.WaterBody{
+		pool("wb_above", above, nil, []int32{0, 0, 0, 0, 0, 1}, 2504),
+		pool("wb_below", below, nil, []int32{0, 0, 1}, 1004),
+	})
+	s.weather.Regions[0].TemperatureDeciC = 300
+	s.weather.Regions[0].HumidityPermille = 0
+	s.admitRain(contracts.WeatherRegionNorthwest, 1)
+	s.exchangeSoil(300000)
+	r := requireRestores(t, s, "two independent water evaporation remainders")
+	for _, state := range []*State{s, r} {
+		for range 11 {
+			state.exchangeSoil(300000)
+		}
+		var upper, lower int64
+		for _, w := range state.fields.Withdrawals {
+			switch w.Source {
+			case above:
+				upper += w.EvaporateML
+			case below:
+				lower += w.EvaporateML
+			}
+		}
+		if upper != 200 || lower != 50 {
+			t.Errorf("upper %d mL, lower %d mL, want 200 and 50", upper, lower)
+		}
+		if !slices.Equal(state.fields.PoolRain, []poolCredit{{"wb_above", 250}}) {
+			t.Fatal(state.fields.PoolRain)
+		}
+		if err := state.CheckFieldBalances(); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if mustHash(t, s) != mustHash(t, r) {
+		t.Fatal("stacked surfaces diverged after restart")
+	}
+
+	// A staged roof over the upper pool should shelter both levels.
+	// Rebuild only the touched column and leave the parent exposed.
+	staged := s.Clone()
+	stampTerrain(t, staged, cellWrite{C: Cell{1, 7, 1}, M: bt.Plank})
+	reloaded := requireRestores(t, staged, "new roof over two pools")
+	for _, state := range []*State{staged, reloaded, s} {
+		state.exchangeSoil(millisPerHour)
+		for _, w := range state.fields.Withdrawals {
+			want := int64(100)
+			if w.Source == above {
+				want = 250
+				if state == s {
+					want = 400
+				}
+			}
+			if w.EvaporateML != want {
+				t.Fatalf("surface %v reserved %d mL after roof, want %d", w.Source, w.EvaporateML, want)
+			}
+		}
+	}
+	if mustHash(t, staged) != mustHash(t, reloaded) {
+		t.Fatal("roof edit did not match rebuilt water surfaces")
 	}
 }
