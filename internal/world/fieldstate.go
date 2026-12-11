@@ -16,9 +16,9 @@ type fieldState struct {
 	fieldRecord
 	workTick       contracts.Tick
 	work           FieldWork
-	catchments     [16][]int        // immutable patch indices grouped by their regional coverage
+	catchments     [16][]patchKey   // sorted patch keys grouped by their regional coverage
 	pendingRegions uint8            // regions with unflushed rain since the last soil exchange
-	patchDirectory map[patchKey]int // immutable until an edit adds or removes a patch
+	patchDirectory map[patchKey]int // immutable hints from startup, verified after structural edits
 	owner          *fieldGeneration
 	labStocks      *labStockIndex // optional derived measurement, never checkpointed
 
@@ -34,6 +34,7 @@ type fieldState struct {
 // FieldWork reports work completed during the current simulation tick. Gauges
 // describe pending work at the instant of observation. None enters a save.
 type FieldWork struct {
+	WaterPageProbes, EditRegionInspections                     int
 	ExportedChunks, ExportLimit                                int
 	ActivePatches, SoilPatches, ColumnInspections, RouteVisits int
 	QueuedSeeds, WaitingPools, BodyCapacityDenials             int
@@ -148,10 +149,11 @@ type floorFilm struct {
 func compareFloor(a floorFilm, b Cell) int { return compareBed(a.Base, b) }
 
 func (f *fieldState) patchIndex(key patchKey) (int, bool) {
-	if i, ok := f.patchDirectory[key]; ok {
+	if i, ok := f.patchDirectory[key]; ok && i < len(f.Patches) && f.Patches[i].Key == key {
 		return i, true
 	}
-	// A missing key also needs its sorted insertion point for a new bed.
+	// A shifted or new key takes the sorted lookup. A local insertion never
+	// rewrites the startup hints or touches the terrain of another patch.
 	return slices.BinarySearchFunc(f.Patches, key, func(p *fieldPatch, key patchKey) int { return comparePatch(p.Key, key) })
 }
 

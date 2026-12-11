@@ -3,6 +3,7 @@ package world
 import (
 	"fmt"
 	"reflect"
+	"slices"
 	"testing"
 
 	"symbios/generated/go/contracts"
@@ -17,6 +18,10 @@ func costStorm(t testing.TB, width, wet int) *State {
 	m.Blocks.Volume.Size.X = int64(width)
 	m.Soil.GroundwaterInitialFillPermille = 0
 	s := liquidTestState(t, m, cat, func(x, y, z int) uint16 {
+		// Reserve a genuinely empty patch for a local insertion.
+		if x >= 1 && x <= 4 && z >= 9 && z <= 12 {
+			return air
+		}
 		h := 3
 		if x%4 == 2 && z == 2 {
 			h = 1
@@ -75,7 +80,16 @@ func TestW3WorkBounds(t *testing.T) {
 }
 
 func TestW3WorkBoundsReference(t *testing.T) {
-	s, c := runoffLayout(t, 48, 32, 4, 4, contracts.Vec3{}, true)
+	rock, c := runoffLayout(t, 48, 32, 4, 4, contracts.Vec3{}, true)
+	// The edit exposes a permeable floor that on subsequent exchanges
+	// can take water from the already flooded basin.
+	m := rock.bundle.manifest
+	soil := *m.Soil
+	soil.Profiles = slices.Clone(soil.Profiles)
+	soil.Profiles[0].InfiltrationMmPerHour = 30
+	m.Soil = &soil
+	_, cat := fieldTestInputs(t)
+	s := liquidTestState(t, m, cat, func(x, y, z int) uint16 { return rock.at(Cell{x, y, z}) }, nil)
 	awake := s.Clone()
 	for _, branch := range []*State{s, awake} {
 		i, _ := branch.fields.patchIndex(branch.bundle.fields.patchKey(c.inlet.X, c.inlet.Z))
@@ -104,12 +118,33 @@ func TestW3WorkBoundsReference(t *testing.T) {
 		t.Fatal("measurement escaped staged state", base, s.FieldWork(), staged.FieldWork())
 	}
 	for _, branch := range []*State{s, r, awake} {
-		stampTerrain(t, branch, cellWrite{C: Cell{c.cut.X, 3, c.cut.Z}, M: air})
+		stampTerrain(t, branch, cellWrite{C: Cell{c.cut.X, 3, c.cut.Z}, M: air}, cellWrite{C: c.floor, M: bt.Dirt})
 	}
-	for step := range 25 {
+	soilExchanges := 0
+	initial, _ := s.FieldAt(c.floor)
+	for step := range 6005 {
 		var want StepOutput
 		for j, branch := range []*State{awake, s, r} {
-			out := branch.Step([]System{LiquidSystem{}})
+			due := (branch.Tick+1)%contracts.Tick((SoilSystem{}).Cadence(branch)) == 0
+			if j == 0 && due {
+				for _, p := range branch.fields.Patches {
+					branch.fields.setActive(p.Key, true)
+				}
+			}
+			out := branch.Step([]System{SoilSystem{}, LiquidSystem{}})
+			for _, draft := range out.Events {
+				if e := draft.Payload.BlocksChangedEvent; e != nil {
+					if err := branch.StampBlocks(contracts.EventSeq(branch.BlocksRevision()+1), e); err != nil {
+						t.Fatal(err)
+					}
+				}
+			}
+			if due && j == 0 && branch.FieldWork().SoilPatches == len(branch.fields.Patches) {
+				soilExchanges++
+			}
+			if j > 0 && due && mustHash(t, branch) != mustHash(t, awake) {
+				t.Fatalf("soil exchange diverged at %d", branch.Tick)
+			}
 			if j == 0 {
 				want = out
 			} else if !reflect.DeepEqual(out, want) {
@@ -117,6 +152,11 @@ func TestW3WorkBoundsReference(t *testing.T) {
 			}
 		}
 	}
+	last, _ := s.FieldAt(c.floor)
+	if soilExchanges < 2 || !last.HasSoil || last.WaterML == initial.WaterML {
+		t.Fatalf("missed post-edit soil exchange: exchanges=%d water %d -> %d", soilExchanges, initial.WaterML, last.WaterML)
+	}
+	t.Logf("after the edit and mid-queue restore: %d soil exchanges, %d -> %d mL in edited bed", soilExchanges, initial.WaterML, last.WaterML)
 	if s.FieldWork().QueuedSeeds != 0 || mustHash(t, s) != mustHash(t, r) || mustHash(t, s) != mustHash(t, awake) || s.WaterBudget().ResidualML != 0 {
 		t.Fatal("edited catchment diverged")
 	}
@@ -129,9 +169,9 @@ func TestW3WorkBoundsRegionalRain(t *testing.T) {
 	all := s.Clone()
 	// Feed the independent reference every patch, in original patch order.
 	// Identical admissions and soils must yield identical canonical state.
-	all.fields.catchments = [16][]int{}
-	for i := range all.fields.Patches {
-		all.fields.catchments[15] = append(all.fields.catchments[15], i)
+	all.fields.catchments = [16][]patchKey{}
+	for _, p := range all.fields.Patches {
+		all.fields.catchments[15] = append(all.fields.catchments[15], p.Key)
 	}
 	for _, r := range []*State{s, cold, all} {
 		r.exchangeSoil(300000)
@@ -195,6 +235,125 @@ func TestW3WorkBoundsCapacity(t *testing.T) {
 	}
 }
 
+func TestW3WorkBoundsChargedChunks(t *testing.T) {
+	m, cat := fieldTestInputs(t)
+	m.Blocks.Volume.Size.X = 32
+	m.Soil.GroundwaterInitialFillPermille = 0
+	s := liquidTestState(t, m, cat, func(x, y, z int) uint16 {
+		switch {
+		case x == 17 && y == 2 && z == 2:
+			return bt.Water
+		case x == 16 && y == 2 && z == 2:
+			return bt.Dirt
+		case x == 15 && y >= 2 && z == 2:
+			return air
+		case y <= 3:
+			return bt.Stone
+		default:
+			return air
+		}
+	}, []contracts.WaterBody{pool("wb_wet", Cell{17, 2, 2}, nil, []int32{0, 0, 1}, 1004)})
+	bed := Cell{15, 1, 2}
+	if !s.volume.Wet(16, 2, 2) {
+		t.Fatal("cross-chunk neighbour must already be wet")
+	}
+	p := terrainPatch(t, s, bed)
+	p.Beds = []bedBalance{{Bed: bed, FilmML: 40000}}
+	s.fields.AdmittedRainML += 40000
+	s.queuePool(bed, 40000)
+	e := fieldWaterStep(t, s, LiquidSystem{})
+	if e == nil || len(e.Chunks) != 1 || s.FieldWork().TouchedChunks != 2 || !s.volume.Wet(16, 2, 2) {
+		t.Fatalf("flow=%+v work=%+v", e, s.FieldWork())
+	}
+}
+
+func TestW3WorkBoundsLastSlot(t *testing.T) {
+	base, first := fieldFullTable(t)
+	bodies := base.volume.Water()
+	empty := cellOf(bodies[len(bodies)-1].Anchor)
+	// Remove one authored body. The second dry hollow is independent
+	// of the first and both can fund a formation in the same pass.
+	second := Cell{48, 1, 40}
+	_, cat := fieldTestInputs(t)
+	s := liquidTestState(t, base.bundle.manifest, cat, func(x, y, z int) uint16 {
+		if (Cell{x, y, z}) == empty {
+			return bt.Stone
+		}
+		if x == second.X && z == second.Z && y > second.Y {
+			return air
+		}
+		return base.at(Cell{x, y, z})
+	}, bodies[:len(bodies)-1])
+	for _, bed := range []Cell{first, second} {
+		p := terrainPatch(t, s, bed)
+		p.Beds = []bedBalance{{Bed: bed, FilmML: 40000}}
+		s.fields.AdmittedRainML += 40000
+		s.queuePool(bed, 40000)
+	}
+	if w := s.FieldWork(); w.Bodies != 255 || w.WaitingPools != 2 {
+		t.Fatal(w)
+	}
+	fieldWaterStep(t, s, LiquidSystem{})
+	w := s.FieldWork()
+	if w.Bodies != 256 || w.WaitingPools != 1 || w.BodyCapacityDenials != 1 || s.WaterBudget().PendingML != 40000 {
+		t.Fatalf("last-slot accounting: %+v", w)
+	}
+}
+
+func TestW3WorkBoundsLocalEdit(t *testing.T) {
+	measure := func(width, wet int) FieldWork {
+		s := costStorm(t, width, wet)
+		s.exchangeSoil(300000)
+		fieldWaterStep(t, s, LiquidSystem{})
+		s.Tick++
+		bed := Cell{1, 1, 9}
+		if p, _ := s.fieldColumn(bed.X, bed.Z); p != nil {
+			t.Fatal("patch already exists")
+		}
+		stampTerrain(t, s, cellWrite{C: bed, M: bt.Dirt})
+		s.exchangeSoil(300000)
+		w := s.FieldWork()
+		if w.WaterPageProbes != (wet+3)/4 || w.EditRegionInspections != 1 {
+			t.Fatalf("width %d storm %d: %+v", width, wet, w)
+		}
+		t.Logf("width %d storm %d after insertion: %+v", width, wet, w)
+		return w
+	}
+	a, b, c := measure(32, 2), measure(96, 2), measure(96, 6)
+	if a.WaterPageProbes != b.WaterPageProbes || a.EditRegionInspections != b.EditRegionInspections || a.ColumnInspections != b.ColumnInspections || c.ColumnInspections <= b.ColumnInspections {
+		t.Fatal(a, b, c)
+	}
+}
+
+// A structural edit shifts later indices in the sorted checkpoint record.
+// Compare the live lookup against a freshly rebuilt directory through both
+// insertion and removal. The untouched sibling must keep its old membership.
+func TestW3WorkBoundsEditMembership(t *testing.T) {
+	parent := costStorm(t, 96, 0)
+	before := mustHash(t, parent)
+	live := parent.Clone()
+	bed := Cell{1, 1, 9}
+	for _, material := range []uint16{bt.Dirt, air} {
+		stampTerrain(t, live, cellWrite{C: bed, M: material})
+		rebuilt := requireRestores(t, live, "structural terrain edit")
+		for _, s := range []*State{live, rebuilt} {
+			for i, region := range weatherRegions {
+				s.admitRain(region, int64(i+1))
+			}
+			s.flushRain()
+			if err := s.CheckFieldBalances(); err != nil {
+				t.Fatal(err)
+			}
+		}
+		if mustHash(t, live) != mustHash(t, rebuilt) {
+			t.Fatal("edited rain membership diverged from restored geometry")
+		}
+	}
+	if mustHash(t, parent) != before {
+		t.Fatal("edit leaked to parent")
+	}
+}
+
 func TestW3WorkBoundsSpillInvalidation(t *testing.T) {
 	s := shareWorld(t)
 	src, _ := s.liquids.index.slotOf("wb_s")
@@ -230,6 +389,30 @@ func BenchmarkW3Catchment(b *testing.B) {
 			}
 			b.ReportMetric(float64(w.ColumnInspections), "columns/op")
 			b.ReportMetric(float64(w.RouteVisits), "visits/op")
+		})
+	}
+}
+
+// Measure the complete local edit on a fork. Timing and allocations include
+// copy-on-write directories and shifts of the sorted checkpoint patch list.
+func BenchmarkW3CatchmentLocalEdit(b *testing.B) {
+	for _, c := range []struct{ width, wet int }{{32, 2}, {96, 2}, {96, 6}} {
+		b.Run(fmt.Sprintf("width%d/storm%d", c.width, c.wet), func(b *testing.B) {
+			start := costStorm(b, c.width, c.wet)
+			start.exchangeSoil(300000)
+			start.Tick += 5
+			(LiquidSystem{}).Step(start, &StepOutput{})
+			start.Tick++
+			var w FieldWork
+			for b.Loop() {
+				s := start.Clone()
+				stampTerrain(b, s, cellWrite{C: Cell{1, 1, 9}, M: bt.Dirt})
+				s.exchangeSoil(300000)
+				w = s.FieldWork()
+			}
+			b.ReportMetric(float64(w.WaterPageProbes), "water-pages/op")
+			b.ReportMetric(float64(w.EditRegionInspections), "region-inspections/op")
+			b.ReportMetric(float64(w.ColumnInspections), "columns/op")
 		})
 	}
 }

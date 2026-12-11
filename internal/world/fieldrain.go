@@ -236,11 +236,12 @@ func (s *State) flushRain() {
 	// Merge once in patch order. A broad storm can otherwise insert
 	// thousands of keys into the middle of the active slice.
 	var woke []patchKey
-	for regions, indices := range f.catchments {
+	for regions, keys := range f.catchments {
 		if uint8(regions)&f.pendingRegions == 0 {
 			continue
 		}
-		for _, i := range indices {
+		for _, key := range keys {
+			i, _ := f.patchIndex(key)
 			p := f.Patches[i]
 			if p.AppliedMM == f.RainMM {
 				continue

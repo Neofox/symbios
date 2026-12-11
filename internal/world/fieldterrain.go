@@ -222,6 +222,13 @@ func (s *State) rebuildPatch(origin Cell) {
 	// The old surfaces received their entire catch before the first
 	// write. No new surface inherits rain from an earlier pulse.
 	next.AppliedMM = f.RainMM
+	var oldMask uint8
+	if exists {
+		oldMask = f.Patches[i].rainRegions()
+		s.tickFieldWork().EditRegionInspections += len(f.Patches[i].terrain)
+	}
+	s.tickFieldWork().EditRegionInspections += len(next.terrain)
+	f.updateCatchment(key, oldMask, next.rainRegions())
 	if exists {
 		old := f.Patches[i]
 		s.repartition(old, next)
@@ -252,21 +259,16 @@ func (s *State) rebuildPatch(origin Cell) {
 		}
 		if len(next.terrain) == 0 {
 			f.Patches = slices.Delete(f.Patches, i, i+1)
-			f.indexPatchDirectory()
 			f.setActive(key, false)
 			return
 		}
 		f.Patches[i] = next
-		if old.rainRegions() != next.rainRegions() {
-			f.indexPatchDirectory()
-		}
 	} else {
 		for j := range next.Zones {
 			z := &next.Zones[j]
 			z.TempDeciC = int64(s.weather.Regions[z.region].TemperatureDeciC)
 		}
 		f.Patches = slices.Insert(f.Patches, i, next)
-		f.indexPatchDirectory()
 	}
 	f.setActive(key, true)
 	if len(f.Pending) > 0 {
@@ -446,6 +448,7 @@ func (s *State) resolveSites(p *fieldPatch) {
 // Index contiguous water runs once, then repair only edited columns.
 // Body slots are resolved at use, including after a split or a merge.
 type waterSurfacePage struct {
+	chunk  int // horizontal chunk index, stable across copies
 	owner  *fieldGeneration
 	runs   []waterRun // local column order, then descending height
 	hidden int        // surfaces below the highest liquid
@@ -460,7 +463,7 @@ type waterRun struct {
 func (s *State) indexWaterSurfaces() {
 	const side = blocks.ChunkSize
 	x := s.liquids.index
-	s.fields.waterPages = make([]*waterSurfacePage, len(x.columns))
+	s.fields.waterPages = nil
 	for k, cols := range x.columns {
 		if cols == nil {
 			continue
@@ -480,18 +483,22 @@ func (s *State) indexWaterColumn(cx, cz int) {
 	k := (cz/side)*x.nx + cx/side
 	local := uint8((cz%side)*side + cx%side)
 	highest, _ := x.top(cx, cz)
-	page := f.waterPages[k]
-	if highest < 0 && page == nil {
+	pageIndex, present := slices.BinarySearchFunc(f.waterPages, k, func(p *waterSurfacePage, k int) int { return p.chunk - k })
+	if highest < 0 && !present {
 		return
 	}
 	f.detach()
-	if page == nil {
-		page = &waterSurfacePage{owner: f.owner}
-		f.waterPages[k] = page
-	} else if page.owner != f.owner {
-		page = &waterSurfacePage{owner: f.owner, runs: slices.Clone(page.runs), hidden: page.hidden}
-		f.waterPages[k] = page
+	var page *waterSurfacePage
+	if present {
+		page = f.waterPages[pageIndex]
+		if page.owner != f.owner {
+			page = &waterSurfacePage{chunk: k, owner: f.owner, runs: slices.Clone(page.runs), hidden: page.hidden}
+			f.waterPages[pageIndex] = page
+		}
+	} else {
+		page = &waterSurfacePage{chunk: k, owner: f.owner}
 	}
+
 	i, _ := slices.BinarySearchFunc(page.runs, local, func(run waterRun, target uint8) int { return int(run.local) - int(target) })
 	end := i
 	for end < len(page.runs) && page.runs[end].local == local {
@@ -520,6 +527,11 @@ func (s *State) indexWaterColumn(cx, cz int) {
 		y--
 	}
 	page.runs = slices.Replace(page.runs, i, end, runs...)
+	if len(page.runs) == 0 && present {
+		f.waterPages = slices.Delete(f.waterPages, pageIndex, pageIndex+1)
+	} else if len(page.runs) > 0 && !present {
+		f.waterPages = slices.Insert(f.waterPages, pageIndex, page)
+	}
 }
 
 // Changes to a face or one of its landings must wake water even
@@ -582,19 +594,33 @@ func (s *State) wakeSurfaceColumn(c Cell) {
 	}
 }
 
-// Indices address the current page directory, so copy-on-write field patches
-// can be replaced without changing this immutable lookup. A topology edit
-// changing page order builds a new directory on the editing branch only.
+// Snapshot a fast path for the initial ordered keys. Rain membership uses
+// stable keys, so a local terrain edit never renumbers a whole catchment.
 func (f *fieldState) indexPatchDirectory() {
 	d := make(map[patchKey]int, len(f.Patches))
-	var catchments [16][]int
+	var catchments [16][]patchKey
 	for i, p := range f.Patches {
 		d[p.Key] = i
 		mask := p.rainRegions()
-		catchments[mask] = append(catchments[mask], i)
+		catchments[mask] = append(catchments[mask], p.Key)
 	}
-	f.patchDirectory = d
-	f.catchments = catchments
+	f.patchDirectory, f.catchments = d, catchments
+}
+
+func (f *fieldState) updateCatchment(key patchKey, oldMask, newMask uint8) {
+	if oldMask == newMask {
+		return
+	}
+	if oldMask != 0 {
+		keys := slices.Clone(f.catchments[oldMask])
+		i, _ := slices.BinarySearchFunc(keys, key, comparePatch)
+		f.catchments[oldMask] = slices.Delete(keys, i, i+1)
+	}
+	if newMask != 0 {
+		keys := slices.Clone(f.catchments[newMask])
+		i, _ := slices.BinarySearchFunc(keys, key, comparePatch)
+		f.catchments[newMask] = slices.Insert(keys, i, key)
+	}
 }
 
 // The regional partition can cut across a patch on a translated world.

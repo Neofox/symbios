@@ -176,7 +176,7 @@ func (l LiquidSystem) step(s *State, out *StepOutput) liquidCost {
 	if s.fields != nil {
 		w := s.tickFieldWork()
 		w.LiquidWrites += cost.Writes
-		w.TouchedChunks += cost.Chunks
+		w.TouchedChunks += len(t.touched)
 		w.SplitVisits += cost.Visits
 	}
 	if !t.commit(due) && len(t.changes) == 0 {

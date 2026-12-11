@@ -325,10 +325,9 @@ func (pass *soilPass) evaporateWater(now [4]soilForcing, dtMS int64) {
 	for _, e := range x.byID {
 		finite[e.slot] = x.liquidOf(e.slot) == s.bundle.fields.water && !fixedLevel(x.kindOf(e.slot))
 	}
-	for k, page := range f.waterPages {
-		if page == nil || len(page.runs) == 0 {
-			continue
-		}
+	for _, page := range f.waterPages {
+		s.tickFieldWork().WaterPageProbes++
+		k := page.chunk
 		// Rain's top-only counts can rule out a fixed boundary chunk
 		// only when no deeper water surface is hidden beneath a top.
 		if page.hidden == 0 && !slices.ContainsFunc(x.columns[k].counts, func(c columnCount) bool { return finite[c.Body] }) {

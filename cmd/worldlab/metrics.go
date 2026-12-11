@@ -31,6 +31,8 @@ func (a *trial) measureWork(t contracts.Tick, w world.FieldWork) {
 	peak("peakSplitVisitsPerTick", w.SplitVisits)
 	count("bodyCapacityDenials", w.BodyCapacityDenials)
 	count("columnInspections", w.ColumnInspections)
+	count("waterPageProbes", w.WaterPageProbes)
+	count("editRegionInspections", w.EditRegionInspections)
 	count("soilPatchVisits", w.SoilPatches)
 	count("routeVisits", w.RouteVisits)
 	if w.RouteVisits > w.RouteLimit || w.Bodies > w.BodyLimit || w.ExportedChunks > w.ExportLimit || w.LiquidWrites > 256 || w.TouchedChunks > 192 || w.SplitVisits > 8192 {

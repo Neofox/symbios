@@ -197,6 +197,13 @@ func (p *liquidPass) poolTurn() bool {
 		// A saved or authored seed set may still be waiting for its
 		// first split pass. Reserve the last slot for that search.
 		if len(x.byID) >= maxLiquidBodies || len(x.byID) == maxLiquidBodies-1 && slices.ContainsFunc(x.byID, func(e idSlot) bool { return len(x.pendingOf(e.slot)) > 0 }) {
+			// Report the remaining candidates the slot decision defers.
+			// A previous formation can already have reached another bed.
+			for _, o := range t.pools {
+				if _, liters := p.formationVolume(o.Bed); liters > 0 {
+					t.s.tickFieldWork().BodyCapacityDenials++
+				}
+			}
 			t.pools = nil
 			break
 		}
@@ -212,27 +219,38 @@ func (p *liquidPass) poolTurn() bool {
 	return false
 }
 
-func (p *liquidPass) admitPool(bed Cell) bool {
+func (p *liquidPass) formationVolume(bed Cell) (ml, liters int64) {
 	s := p.t.s
 	f, x := s.fields, s.liquids.index
 	i, ok := slices.BinarySearchFunc(f.Pools, bed, compareOffer)
-	if !ok || len(x.byID) >= maxLiquidBodies {
-		return false
+	if !ok {
+		return 0, 0
 	}
-	ml := s.readyPool(f.Pools[i])
+	ml = s.readyPool(f.Pools[i])
 	c := Cell{bed.X, bed.Y + 1, bed.Z}
 	bottom := x.bottom(c.Y)
-	liters := min(ml/1000, (maxBodyLevelMM-bottom)*columnMLPerMM/1000)
+	liters = min(ml/1000, (maxBodyLevelMM-bottom)*columnMLPerMM/1000)
 	if bottom < -8000 || liters <= 0 || liters*1000 < p.spec.MinDepthMm*columnMLPerMM || s.at(c) != air || s.creatureCell(c) {
-		return false
+		return 0, 0
 	}
 	// A previous turn may have brought a body here. Its next
 	// pre-spill settlement will resolve the offer at the new owner.
 	for _, d := range faces {
 		if b := x.slotAt(Cell{c.X + d.X, c.Y + d.Y, c.Z + d.Z}); b != 0 && x.liquidOf(b) == p.spec.Material {
-			return false
+			return 0, 0
 		}
 	}
+	return ml, liters
+}
+
+func (p *liquidPass) admitPool(bed Cell) bool {
+	s := p.t.s
+	x := s.liquids.index
+	ml, liters := p.formationVolume(bed)
+	if liters == 0 {
+		return false
+	}
+	c := Cell{bed.X, bed.Y + 1, bed.Z}
 	if !p.admit(c) {
 		p.poolRefused = true
 		return false

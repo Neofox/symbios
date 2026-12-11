@@ -12,7 +12,7 @@ import (
 	bt "symbios/internal/blocks/blockstest"
 )
 
-func stampTerrain(t *testing.T, s *State, writes ...cellWrite) {
+func stampTerrain(t testing.TB, s *State, writes ...cellWrite) {
 	t.Helper()
 	changes := s.applyCells(writes)
 	e := s.blocksChanged(contracts.BlockChangeCauseAdmin, changes, nil)

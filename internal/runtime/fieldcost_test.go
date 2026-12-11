@@ -27,7 +27,7 @@ func TestW3WorkBoundsStaged(t *testing.T) {
 	if err := run.Start(t.Context()); err != nil {
 		t.Fatal(err)
 	}
-	var columns, visits int
+	var columns, visits, pageProbes int
 	for tick := 1; tick <= 6435; tick++ {
 		if err := run.Tick(t.Context()); err != nil {
 			t.Fatal(err)
@@ -36,10 +36,11 @@ func TestW3WorkBoundsStaged(t *testing.T) {
 		if w.RouteVisits > 8192 {
 			t.Fatalf("tick %d: %+v", tick, w)
 		}
+		pageProbes += w.WaterPageProbes
 		columns += w.ColumnInspections
 		visits += w.RouteVisits
 	}
-	if columns == 0 {
+	if columns == 0 || pageProbes == 0 {
 		t.Fatal("staged owner measurements never ran")
 	}
 	cp, ok, err := log.LatestCheckpoint(t.Context(), run.WorldID())
@@ -50,7 +51,7 @@ func TestW3WorkBoundsStaged(t *testing.T) {
 	if err != nil || runtime.StateHash(t, run) != runtime.StateHash(t, recovered) {
 		t.Fatal("restore divergence", err)
 	}
-	t.Logf("staged: %d column inspections, %d route visits, checkpoint %d bytes", columns, visits, len(cp.State))
+	t.Logf("staged: %d column inspections, %d water-page probes, %d route visits, checkpoint %d bytes", columns, pageProbes, visits, len(cp.State))
 }
 
 // Private probes at different locations and periods read the same physical
