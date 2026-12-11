@@ -432,13 +432,20 @@ func (s *State) resolveSites(p *fieldPatch) {
 		if j > 0 && p.terrain[j-1].bed.X == c.X && p.terrain[j-1].bed.Z == c.Z {
 			continue
 		}
-		i, _ := slices.BinarySearchFunc(pending, c, compareBalance)
-		start := i
+		i, _ := slices.BinarySearchFunc(pending, surfaceColumn(c), compareBalance)
+		keep := i
 		for i < len(pending) && pending[i].Bed.X == c.X && pending[i].Bed.Z == c.Z {
-			s.relocateFilm(p, pending[i])
+			b := pending[i]
+			if bed, ok := s.surfaceAfterEdit(b.Bed); ok {
+				b.Bed = bed
+				p.Beds = creditFilm(p.Beds, b)
+			} else {
+				pending[keep] = b
+				keep++
+			}
 			i++
 		}
-		pending = slices.Delete(pending, start, i)
+		pending = slices.Delete(pending, keep, i)
 	}
 	s.fields.Pending = pending
 }

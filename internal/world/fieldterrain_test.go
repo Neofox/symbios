@@ -490,3 +490,33 @@ func TestW3SurfacesUnderDeckFlow(t *testing.T) {
 		t.Fatal("under-deck flow leaked to parent")
 	}
 }
+
+func TestW3PendingRefillUnderDeck(t *testing.T) {
+	for _, height := range []int{1, 4} {
+		m, cat := fieldTestInputs(t)
+		bed := Cell{1, height, 1}
+		deck := Cell{1, height + 2, 1}
+		other := Cell{2, height, 1}
+		s := liquidTestState(t, m, cat, func(x, y, z int) uint16 {
+			switch (Cell{x, y, z}) {
+			case bed, other:
+				return bt.Dirt
+			case deck:
+				return bt.Plank
+			}
+			return air
+		}, nil)
+		stampTerrain(t, s, cellWrite{C: bed, M: air}, cellWrite{C: other, M: air})
+		if len(s.fields.Pending) != 2 {
+			t.Fatalf("displaced water at two sites: %+v", s.fields.Pending)
+		}
+		waiting, untouched := s.fields.Pending[0], s.fields.Pending[1]
+		stampTerrain(t, s, cellWrite{C: Cell{1, height + 1, 1}, M: bt.Plank})
+		requireRestores(t, s, "before connecting deck")
+		stampTerrain(t, s, cellWrite{C: bed, M: bt.Plank})
+		requireRestores(t, s, "after connecting deck")
+		if !slices.Equal(s.fields.Pending, []bedBalance{untouched}) || s.filmML(deck) != waiting.FilmML || waiting.FilmML <= 0 {
+			t.Fatalf("height %d: film at deck %d, pending %+v, initial %+v", height, s.filmML(deck), s.fields.Pending, waiting)
+		}
+	}
+}
