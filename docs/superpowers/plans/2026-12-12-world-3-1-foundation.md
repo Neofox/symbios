@@ -57,7 +57,7 @@
 - [x] Inspect the complete diff, trace old paths, update current instructions and record the breaking version. Keep archived measurements distinguishable from new runs.
 - [x] Run `make ci`, disposable PostgreSQL `make db-test`, `pnpm --filter @symbios/web build` and real private browser checks. Verify both installed and alternate worlds.
 - [x] Run the ten controlled hydrology cases and the two-year basins case. Independently compare numeric CSVs, water and nutrient balances, events, and an installed-island sample against W3. Compare hashes only within the same protocol and bundle. Resolve unexpected differences.
-- [ ] Complete independent whole-branch review, resolve its findings and repeat affected gates.
+- [x] Complete independent whole-branch review, resolve its findings and repeat affected gates.
 - [x] Record actual commands, skipped checks, results and commits. Verify clean status and `git diff --check`. Keep integration separate from publication.
 
 ## Ledger
@@ -96,6 +96,14 @@ Tests below used `acb2f73` on 12 December 2026. Foundation `6aa0bb8` documented 
 **Whole-branch fixes** — World `d830a46` bounds external offers and admits only litres that fit the body and cumulative material ledger before spill. This changes delivery at capacity, so liquid law 4 replaces law 3. Rain stays at law 2. Recovery requires a complete input list, including explicit zeros. Runtime `309f0d6` tests refusal of the prior schedule, incomplete records and unsafe rates before writing. Foundation `c093a66` aligns the `LabReport` fixtures and recovery guide with law 4.
 
 `go test -count=1 ./internal/world -run 'Rain|Input|Kernel|LiquidState|LiquidCore|Checkpoint'` and `go test -count=1 -v ./internal/runtime ./cmd/runtime -run '^Test(W3Production|StartupRefusesIncompatibleSavesBeforeWriting)$'` passed. The 20 startup refusal cases preserved the checkpoint and cursor. `make gen`, `make check-gen`, `go test -count=1 ./tests/contracts`, `pnpm --filter @symbios/contracts typecheck` and `pnpm --filter @symbios/contracts test` passed with 469 TypeScript tests. These focused checks skipped PostgreSQL.
+
+### Final review and verification
+
+**Complete on 12 December 2026 on `codex/w31-foundation`.** The whole-branch review covered `bba6ffd..834ded9`. Independent review of `834ded9..56ff271` confirmed all three findings resolved, including the local evidence references added in `56ff271`. W4 remains separate.
+
+- On the final engine at `309f0d6`, `rtk proxy bash .data/w31/verify-final.sh` passed CI, disposable PostgreSQL, the production web build, private Chrome checks, file recovery and the original overflow reproduction. The former −1 L credit was refused before mutation. The PostgreSQL suite had no skips. A separate `rtk proxy mise exec -- env -u SYMBIOS_DATABASE_URL -u OPENAI_API_KEY -u SYMBIOS_TEST_DATABASE_URL SMOKE_RUNTIME_PORT=18180 SMOKE_MIND_PORT=18190 SMOKE_BREACH_PORT=18181 make ci` passed at `56ff271` after regeneration of the lab fixtures.
+- The repeat comparison checked liquid law 3 on W3 and law 4 on W3.1, with all other schedule entries unchanged. All 96 CSVs and 24 event digests matched again. All seven paired comparisons passed. Independently reconstructed water and nutrient budgets balanced across all 28,517 rows. The repeat included two years on basins and 60,000 ticks on the installed island.
+- Local-only evidence lives in `.data/w31/final.awDWNZH7/`, `.data/w31/release.SHGfHMs4/`, `.data/w31/ci-56ff271.log` and `.data/w31/reviews/final-fix-report.md`. These scripts and logs are ignored. The commands below reproduce the simulation outputs from a fresh checkout.
 
 ### Release commands
 

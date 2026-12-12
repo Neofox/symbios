@@ -153,7 +153,7 @@ Protocol 4.1.0 and checkpoint format 9 deliver four-region weather. Two creature
 
 [W3.1](2026-12-12-world-3-1-foundation.md#ledger) supersedes the earlier optional climate and soil rules. Protocol 5.0.0 requires both in all worlds. Rain enters the fields once. Explicit liquid sources remain separate. Runtime, replay and private experiments advance through the same scheduled kernel. The private viewer uses only the field socket. Keep W2 and W3 saves with their original runtimes and bundles and start 5.0.0 with empty storage. [ADR 0014](../../adr/0014-complete-worlds.md)
 
-**Gate** — Match W3 physical outputs and events across the controlled cases, two years in the alternate basins and a sample of the installed island. Verify the private viewer and both durable stores. The W2 and W3 measurements above describe their original versions.
+**Gate passed on 12 December 2026.** With liquid law 4 and rain law 2, all 96 CSVs and 24 event digests matched W3 across the controlled cases and two years in the alternate basins. The installed island matched through a 60,000-tick sample. The private viewer and both durable stores passed. The W2 and W3 measurements above describe their original versions. [Final checks](2026-12-12-world-3-1-foundation.md#final-review-and-verification)
 
 ### W4 — Vegetation lifecycle, one species first
 
