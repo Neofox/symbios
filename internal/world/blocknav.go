@@ -192,7 +192,45 @@ func (s *State) refreshPages(pages []int) {
 	}
 }
 
+// Plant masks are independent of terrain and shared by navigation
+// snapshots until the population changes. A liquid or construction edit
+// can replace stand pages without rebuilding every tree's mask.
+type plantMask struct {
+	bodies, feet map[int]*cellBits
+	boxes        []blockBox
+}
+
+func (s *State) plantMask() *plantMask {
+	if s.plants.mask != nil {
+		return s.plants.mask
+	}
+	mask := &plantMask{bodies: make(map[int]*cellBits), feet: make(map[int]*cellBits), boxes: s.plantSpace().boxes}
+	mark := func(pages map[int]*cellBits, p Cell) {
+		if !s.volume.Inside(p.X, p.Y, p.Z) {
+			return
+		}
+		k := s.volume.ChunkOf(p.X, p.Y, p.Z)
+		if pages[k] == nil {
+			pages[k] = new(cellBits)
+		}
+		pages[k].mark(localCell(p))
+	}
+	for _, box := range mask.boxes {
+		if !box.blocking {
+			continue
+		}
+		// The union of possible four-block bodies intersecting the trunk
+		// extends three layers below its base.
+		box.each(func(p Cell) { mark(mask.bodies, p) })
+		box.min.Y = max(1, box.min.Y-3)
+		box.each(func(p Cell) { mark(mask.feet, p) })
+	}
+	s.plants.mask = mask
+	return mask
+}
+
 type Navigation struct {
+	plants   *plantMask
 	volume   *blocks.Volume
 	index    []*standPage
 	static   []*cellBits
@@ -201,14 +239,21 @@ type Navigation struct {
 }
 
 func (s *State) Navigation() (*Navigation, error) {
-	n := &Navigation{volume: s.volume.Clone(), index: slices.Clone(s.index), static: s.static, occupied: make(map[int]*cellBits)}
+	n := &Navigation{plants: s.plantMask(), volume: s.volume.Clone(), index: slices.Clone(s.index), static: s.static, occupied: make(map[int]*cellBits)}
 	masked := make(map[int]bool)
 	for _, id := range s.order {
+		if s.entities[id].Kind == c.EntityKindFlora {
+			if _, ok := s.bundle.assets[s.entities[id].AssetID]; !ok {
+				return nil, fmt.Errorf("entity %s: unknown asset %s", id, s.entities[id].AssetID)
+			}
+			continue
+		}
 		box, err := s.bundle.entityBox(*s.entities[id])
 		if err != nil {
 			return nil, fmt.Errorf("entity %s: %w", id, err)
 		}
 		n.boxes = append(n.boxes, box)
+
 		if !box.blocking {
 			continue
 		}
@@ -269,8 +314,9 @@ func (n *Navigation) Standable(p Cell) bool {
 	if !n.volume.Inside(p.X, p.Y, p.Z) {
 		return false
 	}
-	page := n.index[n.volume.ChunkOf(p.X, p.Y, p.Z)]
-	return page != nil && page.feet.has(localCell(p))
+	i := n.volume.ChunkOf(p.X, p.Y, p.Z)
+	page := n.index[i]
+	return page != nil && page.feet.has(localCell(p)) && !n.plants.feet[i].has(localCell(p))
 }
 func (n *Navigation) clearAbove(p Cell) bool {
 	y := p.Y + 4
@@ -280,7 +326,7 @@ func (n *Navigation) clearAbove(p Cell) bool {
 	}
 	i := n.volume.ChunkOf(p.X, y, p.Z)
 	j := localCell(Cell{p.X, y, p.Z})
-	return n.volume.At(p.X, y, p.Z) == 0 && !n.static[i].has(j) && !n.occupied[i].has(j)
+	return n.volume.At(p.X, y, p.Z) == 0 && !n.static[i].has(j) && !n.occupied[i].has(j) && !n.plants.bodies[i].has(j)
 }
 func (n *Navigation) Step(a, b Cell) bool {
 	if absInt(a.X-b.X)+absInt(a.Z-b.Z) != 1 || absInt(a.Y-b.Y) > 1 || !n.Standable(a) || !n.Standable(b) {
@@ -381,8 +427,13 @@ func (n *Navigation) routeToAny(from Cell, goal func(Cell) bool) []Cell {
 
 // overlapsEntity includes non-blocking assets because all entities reserve their space.
 func (n *Navigation) overlapsEntity(box blockBox) bool {
+	for _, other := range n.plants.boxes {
+		if box.intersects(other) {
+			return true
+		}
+	}
 	for _, other := range n.boxes {
-		if box.min.X <= other.max.X && box.max.X >= other.min.X && box.min.Y <= other.max.Y && box.max.Y >= other.min.Y && box.min.Z <= other.max.Z && box.max.Z >= other.min.Z {
+		if box.intersects(other) {
 			return true
 		}
 	}

@@ -123,12 +123,21 @@ func (s *State) occupied(c Cell, above int, holds func(*contracts.SceneryKind) b
 			}
 			continue
 		}
+		if e.Kind == contracts.EntityKindFlora {
+			continue
+		}
 		if box, err := s.bundle.entityBox(*e); err != nil || box.contains(c) {
 			return true
 		}
 	}
+	ix := s.plantSpace()
+	for _, i := range ix.stems[s.volume.ChunkOf(c.X, c.Y, c.Z)] {
+		if ix.boxes[i].contains(c) {
+			return true
+		}
+	}
 	for _, j := range s.bundle.propsByChunk[s.volume.ChunkOf(c.X, c.Y, c.Z)] {
-		if prop := int(j); s.bundle.propBoxes[prop].contains(c) && !s.isCleared(prop) && holds(s.bundle.sceneryKind(prop)) {
+		if prop := int(j); s.bundle.propBoxes[prop].contains(c) && !s.isCleared(prop) && s.bundle.sceneryKind(prop).Species == nil && holds(s.bundle.sceneryKind(prop)) {
 			return true
 		}
 	}

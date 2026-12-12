@@ -89,6 +89,20 @@ func (b *Bundle) compileProfile(sp *speciesProfile) error {
 		}
 		sp.stages[st.Stage] = st
 	}
+	// Death and the perennial return from fruiting are unconditional.
+	// They must never require space outside the already reserved trunk.
+	fits := func(next, from *contracts.StageProfile) bool {
+		return next.Width <= from.Width && next.Depth <= from.Depth && next.Height <= from.Height
+	}
+	for i := range sp.Stages {
+		st := &sp.Stages[i]
+		if st.Stage != "seed" && !fits(sp.stages["withered"], st) {
+			return fmt.Errorf("withered stage expands beyond %s", st.Stage)
+		}
+	}
+	if sp.ReproductiveMode == "perennial" && !fits(sp.stages["mature"], sp.stages["fruiting"]) {
+		return fmt.Errorf("mature stage expands on crop expiry")
+	}
 	seed := false
 	for i := range sp.Yields {
 		y := &sp.Yields[i]

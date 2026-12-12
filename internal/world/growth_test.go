@@ -178,10 +178,17 @@ func TestW4GrowthStress(t *testing.T) {
 		t.Fatal("recovery", low, p.ConditionPermille)
 	}
 	p.ProgressPermille = 1000
+	requireSoilStep(t, s.allocateRoots(300000))
 	writeCell(s, Cell{1, 3, 1}, bt.Plank)
-	step()
+	if err := s.vegetationStep(&StepOutput{}); err != nil {
+		t.Fatal(err)
+	}
 	if p.Stage != "sprout" || p.LimitingFactor != "blocked" {
 		t.Fatal("blocked stage advanced")
+	}
+	step()
+	if p.Stage != "sprout" || p.LimitingFactor != "shade" {
+		t.Fatal("inactive plant lost opening limitation", p.LimitingFactor)
 	}
 	p.AgeMS = s.bundle.species[p.Species].MaxAgeMs - 1
 	step()

@@ -137,7 +137,7 @@ func (b *Bundle) staticChunk(i int, cleared func(prop int) bool) *cellBits {
 	o := chunkOrigin(b.start, i)
 	var bits *cellBits
 	for _, j := range b.propsByChunk[i] {
-		if !b.sceneryKind(int(j)).BlocksWalking || cleared(int(j)) {
+		if b.sceneryKind(int(j)).Species != nil || !b.sceneryKind(int(j)).BlocksWalking || cleared(int(j)) {
 			continue
 		}
 		box := b.propBoxes[j]

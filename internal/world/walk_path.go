@@ -125,6 +125,23 @@ func walkLerp(a, b, fraction float64) float64 {
 	return min(max(a+fraction*(b-a), min(a, b)), max(a, b))
 }
 
+// A trunk can occupy a later waypoint or a swept head cell while
+// the actor is between centres. Replan before spending any of this tick.
+func (n *Navigation) pathClear(pos contracts.Vec3, path []contracts.Vec3) bool {
+	prev, ok := n.CellAt(pos)
+	if !ok || !n.Standable(prev) {
+		return false
+	}
+	for _, point := range path {
+		dest, ok := n.CellAt(point)
+		if !ok || (prev != dest && !n.Step(prev, dest)) {
+			return false
+		}
+		prev = dest
+	}
+	return true
+}
+
 func advanceWalk(n *Navigation, pos contracts.Vec3, yaw float64, remaining []contracts.Vec3, budget float64) (next contracts.Vec3, heading float64, rest []contracts.Vec3, consumed float64, blocked bool) {
 	c, ok := n.CellAt(pos)
 	if !ok || !n.Standable(c) {

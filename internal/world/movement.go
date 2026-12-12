@@ -87,6 +87,9 @@ func (s *State) walkTarget(p *contracts.MoveToParams) (walkTarget, float64, cont
 			return goal, 0, contracts.ActionReasonCodeOutOfBounds
 		}
 		box, err := s.bundle.entityBox(*e)
+		if i, ok := s.plants.index(contracts.PlantKey(e.ID)); ok {
+			box, err = s.plantSpace().boxes[i], nil
+		}
 		if err != nil {
 			return goal, 0, contracts.ActionReasonCodePreconditionFailed
 		}
@@ -137,7 +140,7 @@ func (s *State) stepMove(a *activeAction, out *StepOutput) bool {
 		return fail(contracts.ActionReasonCodeTimeout)
 	}
 	starting := rec.Outcome.Status == contracts.ActionStatusAccepted
-	if starting || target != m.Target {
+	if starting || target != m.Target || !nav.pathClear(actor.Transform.Position, m.Waypoints) {
 		if reason = m.plan(nav, actor.Transform.Position, target, radius); reason != "" {
 			return fail(reason)
 		}

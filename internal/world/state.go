@@ -153,7 +153,27 @@ func (s *State) insertEntity(e contracts.Entity) error {
 	if _, dup := s.entities[e.ID]; dup {
 		return fmt.Errorf("world: duplicate entity %s", e.ID)
 	}
-	if _, err := s.bundle.entityBox(e); err != nil {
+	// At restore the named owner has not been loaded yet. Check its
+	// stage at the supplied pivot, never the visual asset's larger box.
+	if e.Kind == contracts.EntityKindFlora {
+		f := s.bundle.founders[contracts.PlantKey(e.ID)]
+		if f == nil {
+			return fmt.Errorf("world: missing founder %s", e.ID)
+		}
+		stage := f.Stage
+		if e.Growth != nil {
+			stage = e.Growth.Stage
+		}
+		st := s.bundle.species[f.Species].stages[stage]
+		support, err := plantSupport(s.volume.Spec(), e.Transform.Position)
+		if err != nil || support != f.Support || st == nil || !slices.Contains(st.Assets, e.AssetID) || e.Construction != nil {
+			return fmt.Errorf("world: invalid flora entity %s", e.ID)
+		}
+		box := s.stageBox(e.Transform.Position, support, plantRotation(&e), e.AssetID, st)
+		if !s.volume.Inside(box.min.X, box.min.Y, box.min.Z) || !s.volume.Inside(box.max.X, box.max.Y, box.max.Z) {
+			return fmt.Errorf("world: plant %s footprint outside block volume", e.ID)
+		}
+	} else if _, err := s.bundle.entityBox(e); err != nil {
 		return fmt.Errorf("world: entity %s: %w", e.ID, err)
 	}
 	if err := s.bundle.checkInventory(e); err != nil {
@@ -288,7 +308,12 @@ func (s *State) BlocksRevision() contracts.EventCursor { return s.blocksRevision
 
 // invalidateProjection expires the cached summary on any prop or plant write.
 // Terrain writes are detected independently via the volume's digest.
-func (s *State) invalidateProjection() { s.publicFingerprint = "" }
+func (s *State) invalidateProjection() {
+	s.publicFingerprint = ""
+	if s.plants != nil {
+		s.plants.space, s.plants.mask = nil, nil
+	}
+}
 
 func (s *State) BlocksFingerprint() string {
 	terrain := s.volume.Fingerprint()

@@ -14,23 +14,10 @@ func (s *State) sampleSeedBeds() {
 	s.plants.detach()
 	for i := range s.plants.Lots {
 		l := &s.plants.Lots[i]
-		l.opening, _ = s.FieldAt(cellOf(l.Support))
+		bed := cellOf(l.Support)
+		l.opening, _ = s.FieldAt(bed)
+		l.opening.LightPermille = s.shadedLight(bed, 0, "", l.opening.LightPermille)
 	}
-}
-
-// Single stem headroom. Broader footprint reservations are settled with
-// competitors, not by spending a second root grant.
-func (s *State) canEstablish(sp *speciesProfile, pos c.BlockPos, st *c.StageProfile) bool {
-	if !s.plantSoil(sp, pos) {
-		return false
-	}
-	b := cellOf(pos)
-	for y := b.Y + 1; y <= b.Y+int(st.Height); y++ {
-		if !s.volume.Inside(b.X, y, b.Z) || s.solid(s.volume.At(b.X, y, b.Z)) {
-			return false
-		}
-	}
-	return true
 }
 
 // The parent and source ordinal name a paid release. Successful arrivals
@@ -269,17 +256,15 @@ func (pop *plantState) recordArrivals() {
 
 // Only opening lots enter the draw. Candidate indices are in canonical
 // cohort order, then sorted by support independently of the patch layout.
-func (s *State) settleRecruits(dtMS int64) error {
+func (s *State) settleGrowth(dtMS int64, intents []growthIntent) error {
 	pop := s.plants
-	if len(pop.Lots) == 0 {
-		return s.bankArrivals()
-	}
 	slices.SortFunc(pop.Lots, s.compareSeeds)
-	occupied := make(map[c.BlockPos]bool, len(pop.Records))
-	for _, p := range pop.Records {
-		occupied[p.Support] = true
+	occupied := make(map[c.BlockPos]bool)
+	if len(pop.Lots) > 0 {
+		for i := range pop.Records {
+			occupied[pop.Records[i].Support] = true
+		}
 	}
-	var candidates []int
 	for i := range pop.Lots {
 		l := &pop.Lots[i]
 		sp := s.bundle.species[l.Species]
@@ -290,21 +275,27 @@ func (s *State) settleRecruits(dtMS int64) error {
 			continue
 		}
 		l.SuitableMS = min(st.DurationMs, l.SuitableMS+min(dtMS, remaining))
-		if l.SuitableMS == st.DurationMs && !occupied[l.Support] && s.canEstablish(sp, l.Support, sp.stages["sprout"]) {
-			candidates = append(candidates, i)
+		if l.SuitableMS == st.DurationMs && !occupied[l.Support] && s.plantSoil(sp, l.Support) {
+			stage := sp.stages["sprout"]
+			p := plantRecord{Support: l.Support, AssetID: stage.Assets[0]}
+			intents = append(intents, growthIntent{bed: cellOf(l.Support), index: i, stage: stage, box: s.plantBox(&p, stage)})
 		}
 	}
-	slices.SortStableFunc(candidates, func(i, j int) int { return compareBed(cellOf(pop.Lots[i].Support), cellOf(pop.Lots[j].Support)) })
-	for len(candidates) > 0 {
-		n := 1
-		bed := pop.Lots[candidates[0]].Support
-		for n < len(candidates) && pop.Lots[candidates[n]].Support == bed {
-			n++
+	for _, d := range s.reserveGrowth(intents) {
+		if d.owner != "" {
+			if !d.allowed {
+				pop.Records[d.index].LimitingFactor = "blocked"
+			} else if err := s.reserveStage(d.growthIntent); err != nil {
+				return err
+			}
+			continue
 		}
-		if err := s.chooseRecruit(candidates[:n]); err != nil {
+		l := &pop.Lots[d.index]
+		if d.stalled {
+			pop.transitions = append(pop.transitions, seedTransition{source: l.selection(), cause: "population_capacity", count: l.Count})
+		} else if err := s.sprout(l, d.ordinal); err != nil {
 			return err
 		}
-		candidates = candidates[n:]
 	}
 	kept := pop.Lots[:0]
 	for _, l := range pop.Lots {
@@ -323,31 +314,6 @@ func (s *State) settleRecruits(dtMS int64) error {
 	}
 	pop.Lots = kept
 	return s.bankArrivals()
-}
-
-func (s *State) chooseRecruit(indices []int) error {
-	pop := s.plants
-	total := 0
-	for _, i := range indices {
-		total += int(pop.Lots[i].Count)
-	}
-	rank := 0
-	if total > 1 {
-		rank = pop.RNG.IntN(total)
-	}
-	for _, i := range indices {
-		l := &pop.Lots[i]
-		if rank >= int(l.Count) {
-			rank -= int(l.Count)
-			continue
-		}
-		if len(pop.Records) >= 32768 {
-			pop.transitions = append(pop.transitions, seedTransition{source: l.selection(), cause: "population_capacity", count: l.Count})
-			return nil
-		}
-		return s.sprout(l, int64(rank))
-	}
-	return fmt.Errorf("world: invalid seed priority")
 }
 
 func (s *State) sprout(l *seedCohort, offset int64) error {

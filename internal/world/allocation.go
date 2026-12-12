@@ -104,8 +104,9 @@ func (s *State) allocateRoots(dtMS int64) error {
 			continue
 		}
 		r.opening = soil
-		r.LightPermille, r.EffectiveLightPermille = soil.LightPermille, soil.LightPermille
 		st := s.bundle.species[p.Species].stages[p.Stage]
+		r.LightPermille = soil.LightPermille
+		r.EffectiveLightPermille = s.shadedLight(bed, int(st.Height), p.ID, soil.LightPermille)
 		activity := rootActivity(soil.TempDeciC, r.EffectiveLightPermille)
 		r.WaterRequestedML = rootDemand(st.WaterMlPerDay, activity, dtMS, s.Clock.DayLengthMillis, &r.WaterRemainder)
 		r.NutrientsRequested = rootDemand(st.NutrientsPerDay, activity, dtMS, s.Clock.DayLengthMillis, &r.NutrientRemainder)

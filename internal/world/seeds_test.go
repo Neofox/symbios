@@ -251,6 +251,10 @@ func TestW4SeedsMergedSiblings(t *testing.T) {
 	p := seedParent(t, s, bed)
 	sp := s.bundle.species[p.Species]
 	sp.DispersalRadius = 1
+	// This test requires establishment one block from a standing parent.
+	for i := range sp.Stages {
+		sp.Stages[i].Width, sp.Stages[i].Depth = 1, 1
+	}
 	// Pick a deterministic stream with four sibling landings together and
 	// a winner from the middle of the merged range.
 	for seed := uint64(1); seed < 10000; seed++ {
@@ -314,5 +318,80 @@ func TestW4SeedsWind(t *testing.T) {
 	}
 	if !farther {
 		t.Fatal("no wind bias")
+	}
+}
+
+func TestW4SeedsIndependentLimits(t *testing.T) {
+	for _, limit := range []string{"cohorts", "patch"} {
+		t.Run(limit, func(t *testing.T) {
+			parent, bed := blockPos(4, 1, 5), blockPos(5, 1, 5)
+			lots := []c.SeedLot{{Support: parent, Count: 4}}
+			for i := range int64(16) {
+				l := c.SeedLot{Support: bed, Count: 1, AgeMs: i}
+				if limit == "patch" {
+					l.Support = blockPos(5+i%4, 1, 5+i/4)
+					l.Count = 64
+					if i == 0 {
+						l.Support.Y = 5
+					}
+				}
+				lots = append(lots, l)
+			}
+			s := seedWorld(t)
+			if limit == "patch" {
+				writeCell(s, Cell{5, 5, 5}, bt.Dirt)
+			}
+			for i := range lots {
+				lots[i].Species = s.bundle.manifest.Vegetation.Species[0].Slug
+			}
+			s.bundle.manifest.Vegetation.SeedLots = lots
+			if err := s.initPlants(); err != nil {
+				t.Fatal(err)
+			}
+			p := seedParent(t, s, parent)
+			s.bundle.species[p.Species].DispersalRadius = 1
+			for seed := uint64(1); ; seed++ {
+				if seedFlight(NewRand(seed), 1, 0) == (seedOffset{x: 1}) {
+					s.plants.RNG = NewRand(seed)
+					break
+				}
+			}
+			if err := s.disperse(p, 1); err != nil {
+				t.Fatal(err)
+			}
+			if err := s.bankArrivals(); err != nil {
+				t.Fatal(err)
+			}
+			tr := s.seedTransitions()
+			if len(tr) != 1 || tr[0].cause != "capacity" || tr[0].target.Support != bed || len(s.plants.Lots) != 16 || s.plants.OnSiteSeedMass != 2 {
+				t.Fatal(tr)
+			}
+			if err := s.checkPlantBalance(); err != nil {
+				t.Fatal(err)
+			}
+		})
+	}
+}
+
+func TestW4SeedsPopulationStall(t *testing.T) {
+	s := seedWorld(t, c.SeedLot{Support: blockPos(5, 1, 5), Count: 2})
+	pop := s.plants
+	l := &pop.Lots[0]
+	l.AgeMs = s.bundle.species[l.Species].stages["seed"].DurationMs
+	l.SuitableMS = l.AgeMs
+	s.sampleSeedBeds()
+	// Only the global population count matters here. All occupied stems
+	// are away from the target.
+	pop.Records = make([]plantRecord, 32768)
+	for i := range pop.Records {
+		pop.Records[i] = plantRecord{Species: l.Species, Stage: "sprout", Support: blockPos(1, 1, 1)}
+	}
+	s.invalidateProjection()
+	before, stock := pop.NextOrdinal, pop.pools
+	if err := s.settleGrowth(300000, nil); err != nil {
+		t.Fatal(err)
+	}
+	if len(pop.transitions) != 1 || pop.transitions[0].cause != "population_capacity" || len(pop.Lots) != 1 || pop.Lots[0].Count != 2 || pop.Lots[0].FirstOrdinal != 0 || pop.Lots[0].AgeMs != l.SuitableMS+300000 || pop.pools != stock || pop.NextOrdinal != before {
+		t.Fatal("stalled recruitment spent stock or identity", pop.transitions)
 	}
 }

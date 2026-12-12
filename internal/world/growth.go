@@ -101,33 +101,24 @@ func (s *State) growPlant(p *plantRecord, dtMS int64) error {
 		return nil
 	}
 	p.advanceProgress(st, activity, dtMS)
-	if p.ProgressPermille < 1000 || p.Biomass < st.MinimumMass {
-		return nil
+	return nil
+}
+
+func (s *State) planStage(i int, intents []growthIntent) ([]growthIntent, error) {
+	p := &s.plants.Records[i]
+	sp := s.bundle.species[p.Species]
+	st := sp.stages[p.Stage]
+	// Preserve the opening diagnosis when inactivity alone prevents growth.
+	if p.Stage == "withered" || p.Stage == "fruiting" || p.ProgressPermille < 1000 || p.Biomass < st.MinimumMass || p.productivity(sp, st) == 0 {
+		return intents, nil
 	}
 	next := sp.Stages[slices.Index(c.GrowthStageValues, p.Stage)+1].Stage
-	if !s.canEstablish(sp, p.Support, sp.stages[next]) {
+	if !s.plantSoil(sp, p.Support) {
 		p.LimitingFactor = "blocked"
-		return nil
+		return intents, nil
 	}
-	if activity == 0 {
-		return nil
-	}
-	return s.reserveStage(p, sp, next, st.MinimumMass)
-}
-
-func (p *plantRecord) enter(sp *speciesProfile, next c.GrowthStage) {
-	// Preserve an authored variant across stages whenever possible.
-	assets := sp.stages[next].Assets
-	if !slices.Contains(assets, p.AssetID) {
-		index := slices.Index(sp.stages[p.Stage].Assets, p.AssetID)
-		p.AssetID = assets[index%len(assets)]
-	}
-	p.Stage, p.ProgressPermille, p.ProgressRemainder = next, 0, 0
-}
-
-// Only missing stock costs new reserves. An item that remains available
-// across the boundary keeps its original investment.
-func (s *State) reserveStage(p *plantRecord, sp *speciesProfile, next c.GrowthStage, retain int64) error {
+	// Only missing stock costs new reserves. An item that remains available
+	// across the boundary keeps its original investment.
 	var cost plantStock
 	var products []c.ItemStack
 	for _, y := range sp.Yields {
@@ -137,13 +128,22 @@ func (s *State) reserveStage(p *plantRecord, sp *speciesProfile, next c.GrowthSt
 		products = append(products, c.ItemStack{ItemType: y.ItemType, Quantity: y.Quantity})
 		if n := y.Quantity - p.quantity(y.ItemType); n > 0 {
 			if err := cost.add(y.MassCost, y.NutrientCost, n); err != nil {
-				return err
+				return nil, err
 			}
 		}
 	}
-	if cost.mass > p.Biomass-retain || cost.nutrients > p.NutrientReserve {
-		return nil
+	if cost.mass > p.Biomass-st.MinimumMass || cost.nutrients > p.NutrientReserve {
+		return intents, nil
 	}
+
+	stage := sp.stages[next]
+	return append(intents, growthIntent{bed: cellOf(p.Support), index: i, owner: p.ID, stage: stage, box: s.plantBox(p, stage), cost: cost, products: products}), nil
+}
+
+func (s *State) reserveStage(g growthIntent) error {
+	p := &s.plants.Records[g.index]
+	sp := s.bundle.species[p.Species]
+	next, cost, products := g.stage.Stage, g.cost, g.products
 	if err := s.transferPlant(stemPool, cropPool, cost); err != nil {
 		return err
 	}
@@ -161,6 +161,16 @@ func (s *State) reserveStage(p *plantRecord, sp *speciesProfile, next c.GrowthSt
 	p.Products = products
 	p.enter(sp, next)
 	return nil
+}
+
+func (p *plantRecord) enter(sp *speciesProfile, next c.GrowthStage) {
+	// Preserve an authored variant across stages whenever possible.
+	assets := sp.stages[next].Assets
+	if !slices.Contains(assets, p.AssetID) {
+		index := slices.Index(sp.stages[p.Stage].Assets, p.AssetID)
+		p.AssetID = assets[index%len(assets)]
+	}
+	p.Stage, p.ProgressPermille, p.ProgressRemainder = next, 0, 0
 }
 
 func (s *State) spoil(p *plantRecord, y *c.PlantYield, n int64) error {

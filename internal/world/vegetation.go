@@ -57,6 +57,9 @@ func (s *State) vegetationStep(out *StepOutput) error {
 		return err
 	}
 
+	// Freeze all occupied volumes before ageing or retirement.
+	s.plantSpace()
+	var intents []growthIntent
 	var retired []c.PlantKey
 	for i := range pop.Records {
 		p := &pop.Records[i]
@@ -67,12 +70,20 @@ func (s *State) vegetationStep(out *StepOutput) error {
 			retired = append(retired, p.ID)
 			continue
 		}
+		var err error
+		intents, err = s.planStage(i, intents)
+		if err != nil {
+			return err
+		}
+	}
+	if err := s.settleGrowth(dt, intents); err != nil {
+		return err
+	}
+	for i := range pop.Records {
+		p := &pop.Records[i]
 		if e := s.entities[c.EntityID(p.ID)]; e != nil {
 			p.projectEntity(e, s.bundle.species[p.Species])
 		}
-	}
-	if err := s.settleRecruits(dt); err != nil {
-		return err
 	}
 	for _, id := range retired {
 		if s.Remove(c.EntityID(id)) {

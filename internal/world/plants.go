@@ -32,6 +32,8 @@ type plantRecord struct {
 }
 
 type plantState struct {
+	mask                  *plantMask
+	space                 *plantSpace
 	arrivals, transitions []seedTransition // transient, in release and settlement order
 	changes               []plantChange    // transient receipts for the last vegetation interval
 	plantFlows

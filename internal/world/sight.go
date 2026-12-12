@@ -47,6 +47,29 @@ func (s *State) sightRay(eye contracts.Vec3, target, face Cell) bool {
 		return false
 	}
 
+	// A ray aimed at a trunk's pivot can traverse that owner's own
+	// cells. A plant and its supporting ground remain observable together
+	// as in W3. A ray to anything beyond them still stops at the trunk.
+	ix := s.plantSpace()
+	blocked := func(p Cell) bool {
+		for _, i := range ix.stems[v.ChunkOf(p.X, p.Y, p.Z)] {
+			box := ix.boxes[i]
+			if !box.blocking || !box.contains(p) {
+				continue
+			}
+			if face == (Cell{}) && box.contains(target) {
+				continue
+			}
+			if target.Y+1 != box.min.Y || !box.contains(Cell{target.X, target.Y + 1, target.Z}) {
+				return true
+			}
+		}
+		return false
+	}
+	if blocked(Cell{at[0], at[1], at[2]}) {
+		return false
+	}
+
 	// Quantize sub-cell movement once. With at most 4096 blocks per
 	// axis plus eye height, the cross products below fit in 59 bits.
 	const unit int64 = 1 << 16
@@ -100,7 +123,7 @@ func (s *State) sightRay(eye contracts.Vec3, target, face Cell) bool {
 			x := at[0] + step[0]*(subset&1)
 			y := at[1] + step[1]*(subset>>1&1)
 			z := at[2] + step[2]*(subset>>2&1)
-			if v.Inside(x, y, z) && s.solid(v.At(x, y, z)) {
+			if v.Inside(x, y, z) && (s.solid(v.At(x, y, z)) || blocked(Cell{x, y, z})) {
 				return false
 			}
 		}
