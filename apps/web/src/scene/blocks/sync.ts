@@ -123,7 +123,9 @@ export interface BlockSyncOptions {
 interface Recovery {
   readonly done: PromiseWithResolvers<void>;
   /** Changes of events delivered after `from`, kept until a candidate is published. */
-  readonly from: number;
+  from: number;
+  /** Hint for coalescing orphaned parts. Only delivered events can advance from. */
+  readonly suffixThrough: number;
   readonly buffer: Map<number, BlockChange>;
   /** Cursors inside a completed batch are never valid download boundaries. */
   readonly prefixes: Set<number>;
@@ -323,7 +325,7 @@ export class BlockSync {
       if (!r || ![...r.buffer.values()].some(change => change.plants)) return false;
     }
     this.#summary = undefined;
-    this.#begin(this.#batch.lastSeq ?? this.#stream!, "interrupted plant batch", true);
+    this.#begin(this.#stream!, "interrupted plant batch", true, this.#batch.lastSeq);
     return true;
   }
 
@@ -385,7 +387,13 @@ export class BlockSync {
       const edits = e.payload.type === "blocks_changed" && e.payload.plants;
       const through = edits && edits.part > 0 && edits.part < edits.parts && edits.parts <= 1024
         ? e.seq + edits.parts - edits.part - 1 : e.seq;
-      if (this.#ready) this.#begin(through, `event ${e.seq}: unreadable block change: ${message(err)}`, true);
+      const r = this.#recovery;
+      if (r && !this.#mirror && edits && edits.part > 0 && e.seq === r.from + 1 && e.seq <= r.suffixThrough) {
+        r.from = e.seq;
+        this.#batch.reset();
+        return;
+      }
+      if (this.#ready) this.#begin(e.seq, `event ${e.seq}: unreadable block change: ${message(err)}`, true, through);
       return;
     }
     const r = this.#recovery;
@@ -503,7 +511,7 @@ export class BlockSync {
    * Starts a recovery whose download must reflect at least event `from`. A recovery already
    * running absorbs the request, unless `restart` says its download can no longer be used.
    */
-  #begin(from: number, detail: string, restart = false): void {
+  #begin(from: number, detail: string, restart = false, suffixThrough = from): void {
     if (this.#recovery !== undefined && !restart) return;
     this.#end();
     this.#dropMirror();
@@ -511,7 +519,7 @@ export class BlockSync {
     this.#attempts = 0;
     this.#gen++;
     this.#batch.reset();
-    this.#recovery = { prefixes: new Set(), done: Promise.withResolvers<void>(), from, buffer: new Map(), cancelTimer: undefined, downloading: false };
+    this.#recovery = { suffixThrough, prefixes: new Set(), done: Promise.withResolvers<void>(), from, buffer: new Map(), cancelTimer: undefined, downloading: false };
     const resync = this.#published !== undefined && this.#published.epoch === this.#epoch;
     this.#setState(resync ? "resyncing" : "loading", detail);
     this.#request();
@@ -580,8 +588,7 @@ export class BlockSync {
 
   #onVerified(gen: number, r: Recovery, store: BlockStore): void {
     if (gen !== this.#gen || r !== this.#recovery) return; // expired while it was verified
-    if (r.prefixes.has(store.eventCursor) || (this.#batch.pending && store.eventCursor >= this.#batch.firstSeq! &&
-      store.eventCursor < this.#batch.lastSeq!)) {
+    if (r.prefixes.has(store.eventCursor)) {
       this.#fail("block download ends inside a plant batch");
       return;
     }
@@ -589,7 +596,9 @@ export class BlockSync {
       this.#fail(`block download at event ${store.eventCursor} is older than delivered event ${r.from}`);
       return;
     }
-    if (this.#batch.pending && store.eventCursor >= this.#batch.lastSeq!) this.#batch.reset();
+    // A download ahead of the delivered prefix must still match a summary.
+    // Its cursor may be below a corrupt part count's predicted final seq.
+    if (this.#batch.pending && store.eventCursor >= this.#batch.firstSeq!) this.#batch.reset();
     this.#mirror = store;
     this.#cursor = store.eventCursor;
     this.#verified = false;

@@ -1082,6 +1082,26 @@ describe("W4 resync", () => {
     expect(h.sync.store?.plants).toEqual(h.authority.plants);
   });
 
+  it.each(["rejected", "interrupted"])("recovers at the last observed event when the %s batch overstates its length", async failure => {
+    const h = harness(499);
+    await h.live();
+    const [first, last] = grove(h) as [WorldEvent, WorldEvent];
+    if (failure === "interrupted") (first.payload as BlocksChangedEvent).plants!.parts = 3;
+    (last.payload as BlocksChangedEvent).plants!.parts = 3;
+    h.send(first);
+    h.send(last);
+    if (failure === "interrupted") h.driver.tick(5001);
+    expect(h.published).toHaveLength(1);
+    expect(h.sync.status.state).toBe("resyncing");
+    expect(h.authority.eventCursor).toBe(501);
+    h.heartbeat();
+    h.serve();
+    await flush();
+    expect(h.sync.status).toMatchObject({ state: "live", eventCursor: 501, blockRevision: 501, downloads: 2 });
+    expect(h.published.map(p => p.kind)).toEqual(["baseline", "reload"]);
+    expect(h.sync.store?.plants).toEqual(h.authority.plants);
+  });
+
   it("times out an unfinished batch even if older heartbeats keep arriving", async () => {
     const h = harness(499);
     await h.live();
