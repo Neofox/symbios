@@ -44,6 +44,19 @@ func seedTestPlants(t *testing.T, m *contracts.WorldManifest, es []contracts.Ent
 	m.Vegetation.Species = []contracts.SpeciesProfile{sp}
 }
 
+// Adjacent synthetic owners share a soil zone along Z. Keep the physical
+// stem one cell deep so their roots can compete without overlapping stems.
+func seedAdjacentTestPlants(t *testing.T, m *contracts.WorldManifest, es []contracts.Entity) {
+	t.Helper()
+	seedTestPlants(t, m, es)
+	if len(es) < 2 {
+		return
+	}
+	for i := range m.Vegetation.Species[0].Stages {
+		m.Vegetation.Species[0].Stages[i].Depth = 1
+	}
+}
+
 // One 25 L bed in a translated volume. The clock starts at clear noon,
 // the regional air stays at 22 °C and the bed is at its 30 °C target.
 func rootWorld(t *testing.T, fill, nutrients int64, ids ...contracts.EntityID) *State {
@@ -68,7 +81,7 @@ func rootWorld(t *testing.T, fill, nutrients int64, ids ...contracts.EntityID) *
 			Growth:    &contracts.Growth{Stage: contracts.GrowthStageSprout, Progress: 0.25},
 		})
 	}
-	seedTestPlants(t, &m, entities)
+	seedAdjacentTestPlants(t, &m, entities)
 	s := liquidTestState(t, m, cat, func(x, y, z int) uint16 {
 		if x == 1 && y == 1 && z >= 1 && z <= len(ids) {
 			return bt.Dirt

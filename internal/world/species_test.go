@@ -1,6 +1,7 @@
 package world
 
 import (
+	"math"
 	"slices"
 	"testing"
 
@@ -61,7 +62,7 @@ func TestW4Species(t *testing.T) {
 		change func(*c.VegetationConfig)
 	}{
 		{"duplicate", func(v *c.VegetationConfig) { v.Species = append(v.Species, v.Species[0]) }},
-		{"overlap", func(v *c.VegetationConfig) { v.Founders[0].Support = v.Founders[1].Support }},
+		{"misplaced support", func(v *c.VegetationConfig) { v.Founders[0].Support = v.Founders[1].Support }},
 		{"unknown owner", func(v *c.VegetationConfig) { v.Founders[0].OwnerID = "ent_unknown" }},
 		{"unbound", func(v *c.VegetationConfig) { v.Founders = v.Founders[1:] }},
 		{"cyclic", func(v *c.VegetationConfig) { v.Species[0].Stages[2].Stage = "sprout" }},
@@ -210,5 +211,55 @@ func TestW4SpeciesSuccessionIntervals(t *testing.T) {
 	seedInterval(t, s)
 	if len(s.plants.Lots) != 0 || s.plants.OnSiteSeedMass != 12 || s.plants.OnSiteSeedNutrients != 6 {
 		t.Fatalf("expected expired stock in litter, lots=%d, mass=%d, nutrients=%d", len(s.plants.Lots), s.plants.OnSiteSeedMass, s.plants.OnSiteSeedNutrients)
+	}
+}
+
+func TestW4StemFootprints(t *testing.T) {
+	m, cat := fieldTestInputs(t)
+	cat.Assets = append(cat.Assets, c.AssetDefinition{AssetID: "flora.test", Footprint: c.GridFootprint{Width: 1, Depth: 1}})
+	// Supports (2,1,2) and (2,1,3) share a crown but not a stem until
+	// the first 2x1 stem turns toward +Z. A third sits on the upper deck.
+	var entities []c.Entity
+	for i, pos := range []c.Vec3{{X: -7.25, Y: 1, Z: .75}, {X: -7.25, Y: 1, Z: 1.25}, {X: -7.25, Y: 3, Z: .75}} {
+		entities = append(entities, c.Entity{ID: []c.EntityID{"ent_one", "ent_two", "ent_top"}[i], Kind: c.EntityKindFlora, AssetID: "flora.test",
+			Transform: c.Transform{Position: pos}, Growth: &c.Growth{Stage: "mature", Progress: .25}})
+	}
+	seedAdjacentTestPlants(t, &m, entities)
+	w := bt.World(m.Blocks, func(x, y, z int) uint16 {
+		if x == 2 && y == 5 && z == 2 {
+			return bt.Dirt
+		}
+		return fieldTestFill(x, y, z)
+	}, nil, nil)
+	w.WorldID = m.WorldID
+	bt.Reseal(&w)
+	b, err := NewBundle(m, cat, w, testBundleID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	s, err := NewState(b, entities)
+	if err != nil {
+		t.Fatal(err)
+	}
+	requireRestores(t, s, "stacked and adjacent")
+	entities[0].Transform.Yaw = math.Pi / 2
+	if _, err := NewState(b, entities); err == nil {
+		t.Error("accepted overlapping opening stems")
+	}
+	s.entities["ent_one"].Transform.Yaw = math.Pi / 2
+	p, _ := s.plant("ent_one")
+	p.Rotation = 1
+	raw, err := s.MarshalCheckpoint()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := RestoreCheckpoint(raw, b); err == nil {
+		t.Error("restored overlapping stems")
+	}
+	// The authored pivot can put the extra cell on the other side of
+	// the support. Snapping it to the centre would falsely report overlap.
+	entities[0].Transform.Position.Z = .6
+	if _, err := NewState(b, entities); err != nil {
+		t.Fatal(err)
 	}
 }

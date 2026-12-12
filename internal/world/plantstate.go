@@ -181,16 +181,14 @@ func (s *State) validatePlants() error {
 		return fmt.Errorf("world: invalid field roots")
 	}
 	var stock plantStock
-	occupied := make(map[c.BlockPos]bool, len(p.Records))
 	for i := range p.Records {
 		r := &p.Records[i]
 		sp := s.bundle.species[r.Species]
 		pos := cellOf(r.Support)
-		if i > 0 && blocks.ComparePlantKeys(p.Records[i-1].ID, r.ID) >= 0 || occupied[r.Support] || !s.volume.Inside(pos.X, pos.Y, pos.Z) || !s.volume.Inside(pos.X, pos.Y+1, pos.Z) ||
+		if i > 0 && blocks.ComparePlantKeys(p.Records[i-1].ID, r.ID) >= 0 || !s.volume.Inside(pos.X, pos.Y, pos.Z) || !s.volume.Inside(pos.X, pos.Y+1, pos.Z) ||
 			sp == nil || !sp.validContinuation(r) || !slices.Contains(sp.stages[r.Stage].Assets, r.AssetID) || r.Rotation < 0 || r.Rotation > 3 || !s.validPlantOwner(r) {
 			return fmt.Errorf("world: invalid plant owner or support %s", r.ID)
 		}
-		occupied[r.Support] = true
 		for j := 1; j < len(r.Products); j++ {
 			if r.Products[j-1].ItemType >= r.Products[j].ItemType {
 				return fmt.Errorf("world: unordered plant products %s", r.ID)
@@ -204,6 +202,9 @@ func (s *State) validatePlants() error {
 		if err := stock.addRecord(sp, *r); err != nil {
 			return err
 		}
+	}
+	if err := s.validateStemSpace(); err != nil {
+		return err
 	}
 	for _, id := range s.order {
 		if s.entities[id].Kind == c.EntityKindFlora {

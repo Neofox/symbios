@@ -188,7 +188,7 @@ func TestW4PlantStateUptake(t *testing.T) {
 			for i := range tc.reserves {
 				entities = append(entities, c.Entity{ID: []c.EntityID{"ent_first", "ent_second"}[i], Kind: c.EntityKindFlora, AssetID: "flora.test", Transform: c.Transform{Position: c.Vec3{X: -7.75, Y: 1, Z: 0.75 + float64(i)*0.5}}})
 			}
-			seedTestPlants(t, &m, entities)
+			seedAdjacentTestPlants(t, &m, entities)
 			for i, n := range tc.reserves {
 				m.Vegetation.Founders[i].NutrientReserve = n
 			}

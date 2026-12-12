@@ -2,6 +2,7 @@ package world
 
 import (
 	"cmp"
+	"fmt"
 	"math"
 	"slices"
 
@@ -79,6 +80,30 @@ func (s *State) plantSpace() *plantSpace {
 	}
 	s.plants.space = ix
 	return ix
+}
+
+// At creation and restore, owners and stages are validated before building
+// the index. Every stem contains the cell above its support, so intersecting
+// boxes also catch duplicate supports. Crowns impose no such restriction.
+func (s *State) validateStemSpace() error {
+	ix := s.plantSpace()
+	for i, box := range ix.boxes {
+		id := s.plants.Records[i].ID
+		if !s.volume.Inside(box.min.X, box.min.Y, box.min.Z) || !s.volume.Inside(box.max.X, box.max.Y, box.max.Z) {
+			return fmt.Errorf("world: plant %s footprint outside block volume", id)
+		}
+		for _, chunk := range chunksIn(s.volume, box) {
+			for _, j := range ix.stems[chunk] {
+				if j >= i {
+					break
+				}
+				if box.intersects(ix.boxes[j]) {
+					return fmt.Errorf("world: overlapping stems %s and %s", s.plants.Records[j].ID, id)
+				}
+			}
+		}
+	}
+	return nil
 }
 
 func (s *State) plantLight(bed Cell, height int, self c.PlantKey) int64 {

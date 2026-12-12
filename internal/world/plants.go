@@ -202,13 +202,11 @@ func (s *State) initPlants() error {
 			return fmt.Errorf("world: unbound founder %s", f.OwnerID)
 		}
 	}
+	if err := s.validateStemSpace(); err != nil {
+		return err
+	}
 	var opening plantStock
-	occupied := make(map[c.BlockPos]bool)
 	for _, p := range pop.Records {
-		if occupied[p.Support] {
-			return fmt.Errorf("world: duplicate stem at %v", p.Support)
-		}
-		occupied[p.Support] = true
 		if err := opening.addRecord(s.bundle.species[p.Species], p); err != nil {
 			return err
 		}
