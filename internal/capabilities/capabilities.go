@@ -31,7 +31,12 @@ var ErrPolicy = errors.New("capabilities: policy violation")
 //   - external_network and publish require human approval on every use;
 //   - workshop_compute requires approval at install at least.
 func CheckPolicy(d contracts.CapabilityDefinition) error {
+	if !d.Approval.Valid() {
+		return fmt.Errorf("%w: %s: unknown approval policy", ErrPolicy, d.CapabilityID)
+	}
 	switch d.EffectClass {
+	case contracts.EffectClassObserve, contracts.EffectClassVirtualWorld:
+		// No additional approval requirement.
 	case contracts.EffectClassPhysicalActuation:
 		return fmt.Errorf("%w: %s: physical actuation is not permitted", ErrPolicy, d.CapabilityID)
 	case contracts.EffectClassExternalNetwork, contracts.EffectClassPublish:
@@ -42,6 +47,8 @@ func CheckPolicy(d contracts.CapabilityDefinition) error {
 		if d.Approval == contracts.ApprovalPolicyNone {
 			return fmt.Errorf("%w: %s: workshop_compute requires human approval", ErrPolicy, d.CapabilityID)
 		}
+	default:
+		return fmt.Errorf("%w: %s: unknown effect class", ErrPolicy, d.CapabilityID)
 	}
 	return nil
 }

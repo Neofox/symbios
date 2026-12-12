@@ -26,6 +26,11 @@ func TestCheckPolicy(t *testing.T) {
 		approval contracts.ApprovalPolicy
 		ok       bool
 	}{
+		{"", contracts.ApprovalPolicyNone, false},
+		{"unknown", contracts.ApprovalPolicyHumanEachUse, false},
+		{contracts.EffectClassObserve, "unknown", false},
+		{contracts.EffectClassWorkshopCompute, "", false},
+		{contracts.EffectClassWorkshopCompute, "unknown", false},
 		{contracts.EffectClassPhysicalActuation, contracts.ApprovalPolicyHumanEachUse, false},
 		{contracts.EffectClassExternalNetwork, contracts.ApprovalPolicyHumanOnInstall, false},
 		{contracts.EffectClassExternalNetwork, contracts.ApprovalPolicyHumanEachUse, true},
