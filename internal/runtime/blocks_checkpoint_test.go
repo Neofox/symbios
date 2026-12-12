@@ -13,7 +13,6 @@ import (
 	"testing"
 
 	"symbios/generated/go/contracts"
-	"symbios/internal/blocks/blockstest"
 	"symbios/internal/world"
 )
 
@@ -36,7 +35,7 @@ func stateHash(t *testing.T, s *world.State) string {
 }
 
 func TestIslandOakWalkOnBlocks(t *testing.T) {
-	data, err := LoadWorld(blockstest.LegacyIslandDir(t), "../../assets/runtime")
+	data, err := LoadWorld("../../worlds/island", "../../assets/runtime")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -57,13 +56,16 @@ func TestIslandOakWalkOnBlocks(t *testing.T) {
 		}
 	}
 	for tick := 1; tick <= 600; tick++ {
-		for _, s := range []*world.State{first, second, resumed} {
-			if s != nil {
-				s.Step([]world.System{world.ActionSystem{}})
+		systems := []world.System{world.ActionSystem{}}
+		want := first.Step(systems)
+		for _, s := range []*world.State{second, resumed} {
+			if s == nil {
+				continue
 			}
-		}
-		if stateHash(t, first) != stateHash(t, second) || resumed != nil && stateHash(t, first) != stateHash(t, resumed) {
-			t.Fatalf("diverged at tick %d", tick)
+			if got := s.Step(systems); !reflect.DeepEqual(got, want) ||
+				!reflect.DeepEqual(s.Entity(cmd.CreatureID), first.Entity(cmd.CreatureID)) {
+				t.Fatalf("walk diverged at tick %d", tick)
+			}
 		}
 		if tick == 20 {
 			cp, err := first.MarshalCheckpoint()
@@ -82,6 +84,9 @@ func TestIslandOakWalkOnBlocks(t *testing.T) {
 			if o.Status != contracts.ActionStatusCompleted || dist > 1.5 || resumed == nil {
 				t.Fatal(o.Status, p, dist)
 			}
+			if h := stateHash(t, first); h != stateHash(t, second) || h != stateHash(t, resumed) {
+				t.Fatalf("walk state diverged at tick %d", tick)
+			}
 			return
 		}
 	}
@@ -92,12 +97,12 @@ func TestIslandOakWalkOnBlocks(t *testing.T) {
 type editTick struct {
 	hash   string
 	blocks contracts.BlockSummary
-	chunk  contracts.EventCursor // stagedChunk's revision
+	chunk  contracts.EventCursor // the plateau chunk revision
 }
 
 func readEditTick(t *testing.T, r *Runtime) editTick {
 	t.Helper()
-	return editTick{hash: stateHash(t, r.state), blocks: r.Snapshot().Blocks, chunk: chunkRevision(t, r.state, stagedChunk)}
+	return editTick{hash: stateHash(t, r.state), blocks: r.Snapshot().Blocks, chunk: chunkRevision(t, r.state, 0)}
 }
 
 // editCheckpoint is a checkpoint taken after tick and before its pump, with
@@ -143,10 +148,10 @@ type coldEdits struct {
 
 func runColdEdits(t *testing.T) coldEdits {
 	t.Helper()
-	data := stagedIsland(t)
+	data := editWorld(t)
 	const tail = 20 // ticks run after the script finishes
 	cold, coldLog := stagedRuntime(t, data)
-	script := NewCommandScript(stagedCommands())
+	script := NewCommandScript(editCommands())
 	if err := script.Pump(t.Context(), cold); err != nil {
 		t.Fatal(err)
 	}
@@ -196,7 +201,7 @@ func runColdEdits(t *testing.T) coldEdits {
 // from checkpoints taken mid-dig, between the two, mid-build and after, keep
 // the cold run's hash, stamped revisions and events on every tick. A fresh
 // script resumes by replaying the commands it already submitted.
-func TestIslandEditsRestoreContinuity(t *testing.T) {
+func TestEditsRestoreContinuity(t *testing.T) {
 	cold := runColdEdits(t)
 	for _, at := range []struct {
 		name string
@@ -209,7 +214,7 @@ func TestIslandEditsRestoreContinuity(t *testing.T) {
 	} {
 		t.Run(at.name, func(t *testing.T) {
 			r, log := restoredRuntime(t, cold.data, cold.events, cold.checkpoints[at.tick])
-			script := NewCommandScript(stagedCommands())
+			script := NewCommandScript(editCommands())
 			for tick := at.tick; ; tick++ {
 				if tick > at.tick {
 					if err := r.Tick(t.Context()); err != nil {

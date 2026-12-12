@@ -7,11 +7,11 @@ import (
 	"time"
 
 	"symbios/generated/go/contracts"
-	"symbios/internal/blocks/blockstest"
 	"symbios/internal/runtime"
 	"symbios/internal/store"
 	"symbios/internal/store/filelog"
 	"symbios/internal/store/storetest"
+	"symbios/internal/world"
 )
 
 // drainedMm is G2's lake level: the durable run stops at the first flow
@@ -23,7 +23,7 @@ const drainedMm = 5500
 const restartWallMilli = 1_796_637_600_000
 
 func restartConfig() runtime.Config {
-	return runtime.Config{Logger: slog.New(slog.DiscardHandler), Now: func() time.Time { return time.UnixMilli(restartWallMilli) }}
+	return runtime.Config{CheckpointEveryTicks: 227, Logger: slog.New(slog.DiscardHandler), Now: func() time.Time { return time.UnixMilli(restartWallMilli) }}
 }
 
 // tickView is what must stay equal tick for tick across the restart (J2).
@@ -34,8 +34,9 @@ type tickView struct {
 
 // breachRun is the uninterrupted breach on a memory log, run to rest.
 type breachRun struct {
-	views  map[contracts.Tick]tickView
-	hashes map[contracts.Tick]string
+	views      map[contracts.Tick]tickView
+	drainHash  string
+	restBudget world.WaterBudget
 	// drainTick is the tick of the first flow event with wb_lake at or below
 	// drainedMm; drainBodies the bodies (sea aside) after it.
 	drainTick   contracts.Tick
@@ -59,15 +60,36 @@ func drains(e contracts.WorldEvent) bool {
 	return false
 }
 
-// viewOf reads r's tick, its view and its hash.
-func viewOf(t *testing.T, r *runtime.Runtime) (contracts.Tick, tickView, string) {
+// Compare the full state once at the replay boundary. Later revisions
+// include the restored start event and legitimately differ.
+func drainHash(t *testing.T, r *runtime.Runtime) string {
 	t.Helper()
-	snap := r.Snapshot()
 	h, err := r.StateHash()
 	if err != nil {
 		t.Fatal(err)
 	}
-	return snap.Tick, tickView{fingerprint: snap.Blocks.Fingerprint, entities: jsonString(t, snap.Entities)}, h
+	return h
+}
+
+func viewOf(t *testing.T, r *runtime.Runtime) (contracts.Tick, tickView) {
+	t.Helper()
+	snap := r.Snapshot()
+	return snap.Tick, tickView{fingerprint: snap.Blocks.Fingerprint, entities: jsonString(t, snap.Entities)}
+}
+
+// The 227-tick period places a checkpoint at rest (tick 10215), allowing
+// a direct comparison of both ledgers after all the resumed edits.
+func restBudget(t *testing.T, log runtime.EventLog, data runtime.WorldData, tick contracts.Tick) world.WaterBudget {
+	t.Helper()
+	cp, ok, err := log.LatestCheckpoint(t.Context(), data.Manifest.WorldID)
+	if err != nil || !ok || cp.Tick != tick {
+		t.Fatalf("rest checkpoint at %d, want %d: %v", cp.Tick, tick, err)
+	}
+	s, err := world.RestoreCheckpoint(cp.State, data.Bundle)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return s.WaterBudget()
 }
 
 // bodiesOf is r's water bodies but the sea, as JSON.
@@ -167,14 +189,14 @@ func step(t *testing.T, r *runtime.Runtime, script *runtime.CommandScript, log r
 
 // runUninterrupted runs breach.json on a memory log to rest (restTicks with
 // no flow event after the script is done), recording each tick's view and
-// hash.
+// the hash at the drain.
 func runUninterrupted(t *testing.T, data runtime.WorldData, cmds []contracts.ActionCommand) breachRun {
 	t.Helper()
 	log := runtime.NewMemoryEventLog()
 	r, script := startBreach(t, data, cmds, log)
-	run := breachRun{views: map[contracts.Tick]tickView{}, hashes: map[contracts.Tick]string{}}
-	tick, view, h := viewOf(t, r)
-	run.views[tick], run.hashes[tick] = view, h
+	run := breachRun{views: map[contracts.Tick]tickView{}}
+	tick, view := viewOf(t, r)
+	run.views[tick] = view
 	var (
 		cursor   = log.Cursor("wld_island")
 		lastFlow contracts.Tick
@@ -186,8 +208,8 @@ func runUninterrupted(t *testing.T, data runtime.WorldData, cmds []contracts.Act
 		}
 		var events []contracts.WorldEvent
 		events, cursor = step(t, r, script, log, cursor)
-		tick, view, h = viewOf(t, r)
-		run.views[tick], run.hashes[tick] = view, h
+		tick, view = viewOf(t, r)
+		run.views[tick] = view
 		for _, e := range events {
 			if p := e.Payload.BlocksChangedEvent; p != nil && p.Cause == contracts.BlockChangeCauseFlow {
 				lastFlow = e.Tick
@@ -198,6 +220,7 @@ func runUninterrupted(t *testing.T, data runtime.WorldData, cmds []contracts.Act
 		}
 		if drained && tick == run.drainTick && run.drainBodies == "" {
 			run.drainBodies = bodiesOf(t, r)
+			run.drainHash = drainHash(t, r)
 		}
 		if drained && script.Done() && tick-lastFlow >= restTicks {
 			break
@@ -207,6 +230,7 @@ func runUninterrupted(t *testing.T, data runtime.WorldData, cmds []contracts.Act
 		t.Fatalf("the uninterrupted breach stopped: %+v", script.Stopped())
 	}
 	run.restTick = r.Snapshot().Tick
+	run.restBudget = restBudget(t, log, data, run.restTick)
 	if got, want := bodiesOf(t, r), canonicalBodies(t, breachEndBodies); got != want {
 		t.Fatalf("the uninterrupted breach rests on %s, not breachEndBodies", got)
 	}
@@ -237,7 +261,7 @@ func TestBreachRestartMidDrain(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	data, err := runtime.LoadWorld(blockstest.LegacyIslandDir(t), "../../assets/runtime")
+	data, err := runtime.LoadWorld("../../worlds/island", "../../assets/runtime")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -313,9 +337,10 @@ func restartMidDrain(t *testing.T, whole breachRun, data runtime.WorldData, cmds
 	}
 	t.Logf("abandoned at tick %d, cursor %d; restored from the tick-%d checkpoint, replaying %d events, in %s",
 		stopTick, abandoned, cp.Tick, abandoned-cp.EventCursor, time.Since(began))
-	tick, view, h := viewOf(t, r)
-	if tick != stopTick || h != whole.hashes[tick] {
-		t.Fatalf("restored at tick %d, hash equal %v; want tick %d and the uninterrupted hash", tick, h == whole.hashes[tick], stopTick)
+	tick, view := viewOf(t, r)
+	h := drainHash(t, r)
+	if tick != stopTick || h != whole.drainHash {
+		t.Fatalf("restored at tick %d, hash equal %v; want tick %d and the uninterrupted hash", tick, h == whole.drainHash, stopTick)
 	}
 	if view != whole.views[tick] {
 		t.Fatalf("restored view %+v, uninterrupted %+v", view, whole.views[tick])
@@ -337,7 +362,7 @@ func restartMidDrain(t *testing.T, whole breachRun, data runtime.WorldData, cmds
 	cursor = log.Cursor("wld_island")
 	for r.Snapshot().Tick < whole.restTick {
 		_, cursor = step(t, r, script, log, cursor)
-		tick, view, _ := viewOf(t, r)
+		tick, view := viewOf(t, r)
 		if view != whole.views[tick] {
 			t.Fatalf("tick %d: restored view %+v, uninterrupted %+v", tick, view, whole.views[tick])
 		}
@@ -347,6 +372,10 @@ func restartMidDrain(t *testing.T, whole breachRun, data runtime.WorldData, cmds
 	}
 	if got, want := bodiesOf(t, r), canonicalBodies(t, breachEndBodies); got != want {
 		t.Fatalf("the restored breach rests on %s, not breachEndBodies", got)
+	}
+
+	if got := restBudget(t, log, data, whole.restTick); got != whole.restBudget {
+		t.Fatalf("rest budget %+v, uninterrupted %+v", got, whole.restBudget)
 	}
 
 	// J2: the uninterrupted log with one world_started{restored} at the

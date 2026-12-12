@@ -118,6 +118,25 @@ func CheckStormTick(t *testing.T, tick contracts.Tick, reference, recovered *Run
 // retain its withdrawal request across a checkpoint between those steps.
 func StormWorld(t *testing.T) WorldData {
 	t.Helper()
+	return plateauWorld(t, 700, 1400)
+}
+
+// The same single-chunk terrain at the island tick rate lets recovery
+// tests take and compare complete checkpoints at every action tick.
+func editWorld(t *testing.T) WorldData {
+	t.Helper()
+	return plateauWorld(t, 100, 1000)
+}
+
+func editCommands() []contracts.ActionCommand {
+	cmds := stagedCommands()
+	cmds[0].Action.DigParams.Cell = contracts.BlockPos{X: 6, Y: 2, Z: 4}
+	cmds[1].Action.BuildBlockParams.Cell = contracts.BlockPos{X: 5, Y: 3, Z: 4}
+	return cmds
+}
+
+func plateauWorld(t *testing.T, step, bio int64) WorldData {
+	t.Helper()
 	m, _, err := readContract[contracts.WorldManifest]("../../worlds/island/manifest.json")
 	if err != nil {
 		t.Fatal(err)
@@ -131,7 +150,7 @@ func StormWorld(t *testing.T) WorldData {
 		t.Fatal(err)
 	}
 	m.Blocks = bt.Rules(16, 16, 16)
-	m.Clock.StepMillis, m.Clock.BioStepMillis = 700, 1400
+	m.Clock.StepMillis, m.Clock.BioStepMillis = step, bio
 	m.Placement = contracts.PlacementBounds{Min: contracts.BlockPos{X: 1, Y: 1, Z: 1}, Max: contracts.BlockPos{X: 14, Y: 14, Z: 14}}
 	fill := func(x, y, z int) uint16 {
 		switch {

@@ -91,7 +91,7 @@ func TestW3StormRestart(t *testing.T) {
 		}
 		return r
 	}
-	crashStorm(t, "", func(log runtime.EventLog) {
+	crashStorm(t, func(log runtime.EventLog) {
 		advance(t, log, resume+2)
 	}, func(t *testing.T, log runtime.EventLog) {
 		cp := latestOf(t, log)

@@ -228,7 +228,7 @@ func LoadLabStart(data WorldData, assets string, preferred ...contracts.BlockPos
 		return start, err
 	}
 	start = contracts.LabStart{Type: "lab_start", ProtocolVersion: contracts.CurrentProtocolVersion, BundleID: contracts.LabDigest(data.sourceID),
-		Experiment: contracts.LabExperiment{CaseID: strings.TrimPrefix(string(w.WorldID), "wld_"), Arm: "single"}, DefaultSupport: labDefaultSupport(s, w, data.Manifest.Soil != nil, preferred),
+		Experiment: contracts.LabExperiment{CaseID: strings.TrimPrefix(string(w.WorldID), "wld_"), Arm: "single"}, DefaultSupport: labDefaultSupport(s, w, preferred),
 		Manifest: data.Manifest, AssetManifest: catalog, Blocks: w}
 	if _, err := contracts.Encode(start); err != nil {
 		return contracts.LabStart{}, err
@@ -239,12 +239,9 @@ func LoadLabStart(data WorldData, assets string, preferred ...contracts.BlockPos
 // Prefer a known trial site, then the highest center support. For hollow
 // centers search only exported (nonempty) chunks, in stable export order.
 // An entirely unsampled volume reports unknown at its in-volume center.
-func labDefaultSupport(s *world.State, w contracts.BlockWorld, enabled bool, preferred []contracts.BlockPos) contracts.BlockPos {
+func labDefaultSupport(s *world.State, w contracts.BlockWorld, preferred []contracts.BlockPos) contracts.BlockPos {
 	size := w.Volume.Size
 	center := contracts.BlockPos{X: size.X / 2, Z: size.Z / 2}
-	if !enabled {
-		return center
-	}
 	known := func(p contracts.BlockPos) bool {
 		_, ok := s.FieldAt(world.Cell{X: int(p.X), Y: int(p.Y), Z: int(p.Z)})
 		return ok

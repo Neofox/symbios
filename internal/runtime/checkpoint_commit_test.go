@@ -35,11 +35,11 @@ func (l *checkpointLog) Commit(ctx context.Context, c Commit) error {
 }
 
 // A checkpoint committed with the tick's events is taken after their stamps
-// (D2, D4): during the breach drain, with a period of 5 (the liquids'
+// (D2, D4): during irrigation and a dig, with a period of 5 (the liquids'
 // cadence), each one restores to the live state at its tick, block revisions
 // and durable cursor included.
 func TestCheckpointInAStampedCommitRestores(t *testing.T) {
-	data := waterIsland(t, breachFeet)
+	data := editWorld(t)
 	cfg := stagedConfig()
 	cfg.CheckpointEveryTicks = 5
 	log := &checkpointLog{MemoryEventLog: NewMemoryEventLog()}
@@ -47,12 +47,17 @@ func TestCheckpointInAStampedCommitRestores(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	// One litre over the plateau pool per step changes the committed
+	// volume without overflowing it, even after all 40 checkpoints.
+	if err := r.state.SetLiquidInputs([]world.LiquidInput{{
+		ID: "irrigation", Material: "water", Area: world.ColumnArea{X0: 10, X1: 11, Z0: 10, Z1: 11}, MmPerStep: 1,
+	}}); err != nil {
+		t.Fatal(err)
+	}
 	if err := r.Start(t.Context()); err != nil {
 		t.Fatal(err)
 	}
-	script := NewCommandScript([]contracts.ActionCommand{{CommandID: breachDigID, WorldID: "wld_island", CreatureID: "ent_000001",
-		Issuer: contracts.CommandIssuerTestScript, IssuedAtUnixMillis: stagedWallMilli,
-		Action: contracts.ActionParams{DigParams: &contracts.DigParams{Cell: breachDig}}}})
+	script := NewCommandScript(editCommands())
 	type live struct {
 		hash   string
 		blocks contracts.BlockSummary
@@ -86,7 +91,7 @@ func TestCheckpointInAStampedCommitRestores(t *testing.T) {
 				cp.Tick, s.BlockSummary(), s.DurableCursor(), cp.EventCursor, want.blocks, want.cursor, h == want.hash)
 		}
 	}
-	if stamped < 10 {
-		t.Fatalf("%d checkpoints shared a commit with a blocks_changed, want at least 10", stamped)
+	if stamped != 40 {
+		t.Fatalf("%d checkpoints shared a commit with a blocks_changed, want 40", stamped)
 	}
 }

@@ -1,8 +1,6 @@
 package runtime
 
 import (
-	"os"
-	"path/filepath"
 	"slices"
 	"testing"
 
@@ -19,27 +17,7 @@ const (
 // observation. The W3 view keeps the same dig within reach while hiding
 // scenery and material locations behind opaque blocks.
 func TestDigAndBuildObservationFixture(t *testing.T) {
-	// This W0 fixture describes an installation without regional climate or soil.
-	worldDir, assetDir := installedIsland(t)
-	path := filepath.Join(worldDir, "manifest.json")
-	m, _, err := readContract[contracts.WorldManifest](path)
-	if err != nil {
-		t.Fatal(err)
-	}
-	m.Climate = nil
-	m.Soil = nil
-	raw, err := contracts.Encode(m)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err = os.WriteFile(path, raw, 0644); err != nil {
-		t.Fatal(err)
-	}
-	data, err := LoadWorld(worldDir, assetDir)
-	if err != nil {
-		t.Fatal(err)
-	}
-	r, _ := stagedRuntime(t, withCreatureAt(t, data, stagedFeet))
+	r, _ := stagedRuntime(t, stagedIsland(t))
 	obs, err := r.Observe("ent_000001")
 	if err != nil {
 		t.Fatal(err)

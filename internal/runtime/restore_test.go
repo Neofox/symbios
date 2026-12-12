@@ -31,7 +31,7 @@ func startStaged(t *testing.T, cfg Config, data WorldData, log EventLog) (*Runti
 	if err := r.Start(t.Context()); err != nil {
 		t.Fatal(err)
 	}
-	script := NewCommandScript(stagedCommands())
+	script := NewCommandScript(editCommands())
 	if err := script.Pump(t.Context(), r); err != nil {
 		t.Fatal(err)
 	}
@@ -116,7 +116,7 @@ func withEpoch(e contracts.WorldEvent, epoch contracts.Epoch) contracts.WorldEve
 // world_started{restored} inserted at the abandoned cursor + 1 and every
 // later event equal but for seq + 1, and nothing is consumed twice.
 func TestRestartMidDigResumesTheSameHash(t *testing.T) {
-	data := stagedIsland(t)
+	data := editWorld(t)
 	ctx := t.Context()
 
 	whole, wholeScript := startStaged(t, stagedConfig(), data, NewMemoryEventLog())
@@ -168,7 +168,7 @@ func TestRestartMidDigResumesTheSameHash(t *testing.T) {
 	if got := MemoryCheckpoints(log, "wld_island"); !reflect.DeepEqual(got, kept) {
 		t.Fatalf("the restored start wrote a checkpoint: %d kept, was %d (pre-flight I2)", len(got), len(kept))
 	}
-	script = NewCommandScript(stagedCommands())
+	script = NewCommandScript(editCommands())
 	if err := script.Pump(ctx, r); err != nil {
 		t.Fatal(err)
 	}
@@ -222,7 +222,7 @@ func tailRun(t *testing.T, data WorldData) (*Runtime, *MemoryEventLog) {
 		t.Fatal(err)
 	}
 	pumpUntil(t, r, nil, 12, nil)
-	script := NewCommandScript(stagedCommands()[:1])
+	script := NewCommandScript(editCommands()[:1])
 	if err := script.Pump(t.Context(), r); err != nil {
 		t.Fatal(err)
 	}
@@ -234,7 +234,7 @@ func tailRun(t *testing.T, data WorldData) (*Runtime, *MemoryEventLog) {
 }
 
 func TestRestartReplaysTheTailSinceTheCheckpoint(t *testing.T) {
-	data := stagedIsland(t)
+	data := editWorld(t)
 	first, log := tailRun(t, data)
 	cp, ok, err := log.LatestCheckpoint(t.Context(), "wld_island")
 	if err != nil || !ok || cp.Tick != 10 {
@@ -261,7 +261,7 @@ func TestRestartReplaysTheTailSinceTheCheckpoint(t *testing.T) {
 // Task 4 carry: replay writes no checkpoint, even when the period changed
 // between runs so that a replayed step (tick 12) is a checkpoint tick.
 func TestReplayUnderAnotherCheckpointPeriodWritesNone(t *testing.T) {
-	data := stagedIsland(t)
+	data := editWorld(t)
 	first, log := tailRun(t, data)
 	kept := MemoryCheckpoints(log, "wld_island")
 	cfg := stagedConfig()
@@ -305,7 +305,7 @@ func sameRestored(t *testing.T, r, a *Runtime) {
 // tick). Restored at tick 61, the hash and the stamped block summary are the
 // abandoned run's.
 func TestRestartReplaysTheDigCompletionAndBuildAdmission(t *testing.T) {
-	data := stagedIsland(t)
+	data := editWorld(t)
 	cfg := stagedConfig()
 	cfg.CheckpointEveryTicks = 7
 	log := NewMemoryEventLog()
@@ -382,7 +382,7 @@ func TestRestartMidBreachReplaysLiquidFlow(t *testing.T) {
 // world_started{restored} and both simulation_state_changed without stepping
 // and resumes at the tick-30 checkpoint with the uninterrupted hash.
 func TestSecondRestartInsideOneInterval(t *testing.T) {
-	data := stagedIsland(t)
+	data := editWorld(t)
 	ctx := t.Context()
 	whole, wholeScript := startStaged(t, stagedConfig(), data, NewMemoryEventLog())
 	hashes := map[contracts.Tick]string{}
@@ -431,7 +431,7 @@ func TestSecondRestartInsideOneInterval(t *testing.T) {
 // Review focus 3: a logged event that replay does not regenerate refuses the
 // restart by its seq and leaves the log as it was.
 func TestReplayDivergenceRefusesToStart(t *testing.T) {
-	data := stagedIsland(t)
+	data := editWorld(t)
 	_, log := tailRun(t, data)
 	events := log.events["wld_island"]
 	i := slices.IndexFunc(events, func(e contracts.WorldEvent) bool {
@@ -457,7 +457,7 @@ func TestReplayDivergenceRefusesToStart(t *testing.T) {
 
 // Review focus 5: replay never compares wall time.
 func TestReplayIgnoresWallTime(t *testing.T) {
-	data := stagedIsland(t)
+	data := editWorld(t)
 	first, log := tailRun(t, data)
 	cfg := stagedConfig()
 	cfg.Now = func() time.Time { return time.UnixMilli(stagedWallMilli).Add(time.Hour) }
@@ -474,7 +474,7 @@ func TestReplayIgnoresWallTime(t *testing.T) {
 // admission on the paused path, and commits world_started{restored} while
 // paused.
 func TestPausedWorldRestartsPaused(t *testing.T) {
-	data := stagedIsland(t)
+	data := editWorld(t)
 	ctx := t.Context()
 	log := NewMemoryEventLog()
 	first, script := startStaged(t, stagedConfig(), data, log)
@@ -482,7 +482,7 @@ func TestPausedWorldRestartsPaused(t *testing.T) {
 	if err := first.SetPaused(ctx, true, "operator"); err != nil {
 		t.Fatal(err)
 	}
-	build := restamp(stagedCommands()[1], first.currentTick())
+	build := restamp(editCommands()[1], first.currentTick())
 	if o, err := first.SubmitAction(ctx, build); err != nil || o.Status != contracts.ActionStatusRejected ||
 		o.ReasonCode == nil || *o.ReasonCode != contracts.ActionReasonCodeWorldPaused {
 		t.Fatalf("paused build: %+v, %v", o, err)
@@ -514,11 +514,11 @@ func TestPausedWorldRestartsPaused(t *testing.T) {
 // Review focus 4 and D7: a command the book pruned is looked up in the log's
 // rows. Resubmitting it replays its stored outcome and changes nothing.
 func TestPrunedCommandIsDedupedDurably(t *testing.T) {
-	data := stagedIsland(t)
+	data := editWorld(t)
 	ctx := t.Context()
 	r, log := stagedRuntime(t, data)
 	r.state.Commands = world.NewCommandBook(20)
-	script := NewCommandScript(stagedCommands())
+	script := NewCommandScript(editCommands())
 	if err := script.Pump(ctx, r); err != nil {
 		t.Fatal(err)
 	}
@@ -539,7 +539,7 @@ func TestPrunedCommandIsDedupedDurably(t *testing.T) {
 	inventory := slices.Clone(r.state.Entity("ent_000001").Inventory.Items)
 	cursor := log.Cursor("wld_island")
 
-	o, err := r.SubmitAction(ctx, restamp(stagedCommands()[0], r.currentTick()))
+	o, err := r.SubmitAction(ctx, restamp(editCommands()[0], r.currentTick()))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -599,7 +599,7 @@ func TestRestoreRefusesAnotherBundle(t *testing.T) {
 // D8: another schedule (here the liquids added) refuses the restart with
 // world.ErrScheduleChanged.
 func TestRestartRefusesAnotherSchedule(t *testing.T) {
-	data := stagedIsland(t)
+	data := editWorld(t)
 	_, log := tailRun(t, data)
 	before := readLog(t, log)
 	_, err := Restore(t.Context(), stagedConfig(), data, []world.System{world.LiquidSystem{}}, log)
@@ -614,7 +614,7 @@ func TestRestartRefusesAnotherSchedule(t *testing.T) {
 // D4: a log with events and no checkpoint is damaged, and an empty log has
 // nothing to restore. Both are refused.
 func TestRestartRefusesALogWithoutCheckpoint(t *testing.T) {
-	data := stagedIsland(t)
+	data := editWorld(t)
 	if _, err := Restore(t.Context(), stagedConfig(), data, nil, NewMemoryEventLog()); err == nil || !strings.Contains(err.Error(), "empty") {
 		t.Fatalf("restore of an empty log: %v", err)
 	}
@@ -640,7 +640,7 @@ func (l skewedLog) LatestCheckpoint(ctx context.Context, worldID contracts.World
 
 // The checkpoint's DurableCursor must equal its row's (D5).
 func TestRestartRefusesACheckpointCursorMismatch(t *testing.T) {
-	data := stagedIsland(t)
+	data := editWorld(t)
 	_, log := tailRun(t, data)
 	_, err := Restore(t.Context(), stagedConfig(), data, nil, skewedLog{log})
 	if err == nil || !strings.Contains(err.Error(), "cursor") {
@@ -670,11 +670,11 @@ func contractJSON(t *testing.T, v contracts.Contract) string {
 // world_started{restored} inserted and every other event equal but for its
 // seq, shifted once per earlier insertion (J2).
 func TestDoubleRestartReplaysTheFirstRunsEvents(t *testing.T) {
-	data := stagedIsland(t)
+	data := editWorld(t)
 	ctx := t.Context()
 	whole, wholeLog := tailRun(t, data)
 	hashes := map[contracts.Tick]string{13: stateHash(t, whole.state)}
-	wholeScript := NewCommandScript(stagedCommands()[:1])
+	wholeScript := NewCommandScript(editCommands()[:1])
 	if err := wholeScript.Pump(ctx, whole); err != nil {
 		t.Fatal(err)
 	}
@@ -703,7 +703,7 @@ func TestDoubleRestartReplaysTheFirstRunsEvents(t *testing.T) {
 	if err := twice.Start(ctx); err != nil {
 		t.Fatal(err)
 	}
-	script := NewCommandScript(stagedCommands()[:1])
+	script := NewCommandScript(editCommands()[:1])
 	if err := script.Pump(ctx, twice); err != nil {
 		t.Fatal(err)
 	}
@@ -742,7 +742,7 @@ func TestDoubleRestartReplaysTheFirstRunsEvents(t *testing.T) {
 // the restore re-admits it without a step and gives the abandoned tick, hash
 // and block summary.
 func TestAdmissionOnADefaultPeriodCheckpointTickRestores(t *testing.T) {
-	data := stagedIsland(t)
+	data := editWorld(t)
 	log := NewMemoryEventLog()
 	first, script := startStaged(t, stagedConfig(), data, log)
 	pumpUntil(t, first, script, 61, nil)
@@ -796,7 +796,7 @@ func (l protocolLog) LatestCheckpoint(ctx context.Context, worldID contracts.Wor
 // protocols, and leaves the log untouched. The other protocol is derived from
 // the current one, never a literal (PR #1 ruling).
 func TestRestoreRefusesAnotherProtocol(t *testing.T) {
-	data := stagedIsland(t)
+	data := editWorld(t)
 	_, log := tailRun(t, data)
 	before := readLog(t, log)
 	other := contracts.ProtocolVersion(string(contracts.CurrentProtocolVersion) + "-other")

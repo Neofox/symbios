@@ -13,7 +13,6 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"symbios/generated/go/contracts"
-	"symbios/internal/blocks/blockstest"
 	"symbios/internal/runtime"
 	"symbios/internal/store"
 	"symbios/internal/store/storetest"
@@ -51,7 +50,7 @@ func startStorm(t *testing.T, data runtime.WorldData, cfg runtime.Config, log ru
 
 // crashStorm runs the writer in a subprocess with no deferred close or cleanup.
 // Only the child receives the private store address. The parent reopens it.
-func crashStorm(t *testing.T, worldDir string, write func(runtime.EventLog), verify func(*testing.T, runtime.EventLog)) {
+func crashStorm(t *testing.T, write func(runtime.EventLog), verify func(*testing.T, runtime.EventLog)) {
 	t.Helper()
 	if args := flag.Args(); len(args) == 2 && args[0] == "storm-writer" {
 		write(stormLog(t, args[1], os.Getenv("SYMBIOS_TEST_STORM_STORE")))
@@ -77,7 +76,7 @@ func crashStorm(t *testing.T, worldDir string, write func(runtime.EventLog), ver
 				location = storetest.URL(t) // fresh isolated schema; skips without the test URL
 			}
 			child := exec.CommandContext(t.Context(), os.Args[0], "-test.run=^"+test+"$", "--", "storm-writer", backend)
-			child.Env = append(os.Environ(), "SYMBIOS_TEST_STORM_STORE="+location, "SYMBIOS_TEST_STORM_WORLD="+worldDir)
+			child.Env = append(os.Environ(), "SYMBIOS_TEST_STORM_STORE="+location)
 			output, err := child.CombinedOutput()
 			var exit *exec.ExitError
 			if !errors.As(err, &exit) || exit.Sys().(syscall.WaitStatus).Signal() != syscall.SIGKILL {
@@ -91,19 +90,14 @@ func crashStorm(t *testing.T, worldDir string, write func(runtime.EventLog), ver
 
 func TestStormRestartParity(t *testing.T) {
 	ctx := t.Context()
-	// The parent owns the temporary legacy bundle, including across SIGKILL.
-	worldDir := os.Getenv("SYMBIOS_TEST_STORM_WORLD")
-	if worldDir == "" {
-		worldDir = blockstest.LegacyIslandDir(t)
-	}
-	data, err := runtime.LoadWorld(worldDir, "../../assets/runtime")
+	data, err := runtime.LoadWorld("../../worlds/island", "../../assets/runtime")
 	if err != nil {
 		t.Fatal(err)
 	}
 	data.Entities = slices.DeleteFunc(data.Entities, func(e contracts.Entity) bool { return e.Kind == contracts.EntityKindCreature })
 	cfg := runtime.StagedConfig() // independent processes share the same event wall time
 	cfg.CheckpointEveryTicks = 600
-	crashStorm(t, worldDir, func(log runtime.EventLog) {
+	crashStorm(t, func(log runtime.EventLog) {
 		r := startStorm(t, data, cfg, log)
 		for range pondPulseTick + 2 {
 			if err := r.Tick(ctx); err != nil {
@@ -130,8 +124,10 @@ func TestStormRestartParity(t *testing.T) {
 			t.Fatalf("expected a fractional southeast mm at tick 45000: tick %d, regions %v", cp.Tick, regions)
 		}
 		before := allEvents(t, log)
-		if len(before) != int(cp.EventCursor)+1 || before[len(before)-1].Tick != pondPulseTick {
-			t.Fatalf("expected the pond event after the checkpoint, got %v", before)
+		// Eight settlement events follow the weather boundary. The ninth
+		// credits the first southeast millimetre over the pond.
+		if len(before) != int(cp.EventCursor)+9 || before[len(before)-1].Tick != pondPulseTick {
+			t.Fatalf("expected nine events after cursor %d, got %d total", cp.EventCursor, len(before))
 		}
 		recovered, err := runtime.Restore(t.Context(), cfg, data, runtime.ProductionSystems(), log)
 		if err != nil {
@@ -163,8 +159,15 @@ func TestStormRestartParity(t *testing.T) {
 			runtime.CheckStormTick(t, tick, control, recovered)
 		}
 
+		state := runtime.StormState(recovered)
+		if err := state.CheckFieldBalances(); err != nil {
+			t.Fatal(err)
+		}
+		if got, want := state.WaterBudget(), runtime.StormState(control).WaterBudget(); got != want || got.AdmittedRainML == 0 || got.OtherInputsML != 0 {
+			t.Fatalf("storm budget %+v, uninterrupted %+v", got, want)
+		}
 		later := checkStormHistory(t, log, controlLog, len(before), recovered, pondPulseTick)
-		t.Logf("SIGKILL at %d, checkpoint %d (SE remainder %d/3600000 mm), replayed %d event to %d, hash %s; parity through %d, %d later events",
+		t.Logf("SIGKILL at %d, checkpoint %d (SE remainder %d/3600000 mm), replayed %d events to %d, hash %s; parity through %d, %d later events",
 			pondPulseTick+2, cp.Tick, regions[3].RainRemainder, len(before)-int(cp.EventCursor), pondPulseTick, got, endTick, later)
 	})
 }

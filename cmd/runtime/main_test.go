@@ -1,6 +1,8 @@
 package main
 
 import (
+	"encoding/json/jsontext"
+	"encoding/json/v2"
 	"errors"
 	"io"
 	"io/fs"
@@ -253,7 +255,7 @@ func TestRuntimeRestartsFromAFileStore(t *testing.T) {
 	}
 }
 
-func TestStartupRefusesW1AndW2SavesBeforeWriting(t *testing.T) {
+func TestStartupRefusesIncompatibleSavesBeforeWriting(t *testing.T) {
 	data, err := runtime.LoadWorld("../../worlds/island", "../../assets/runtime")
 	if err != nil {
 		t.Fatal(err)
@@ -284,6 +286,23 @@ func TestStartupRefusesW1AndW2SavesBeforeWriting(t *testing.T) {
 	if env.Region == nil || *env.Region != contracts.WeatherRegionSoutheast || env.Variables[1].UpdatedTick != 3000 {
 		t.Fatal(env)
 	}
+	alter := func(key, replacement string) []byte {
+		t.Helper()
+		var record map[string]jsontext.Value
+		if err := json.Unmarshal(cp.State, &record); err != nil {
+			t.Fatal(err)
+		}
+		if replacement == "" {
+			delete(record, key)
+		} else {
+			record[key] = jsontext.Value(replacement)
+		}
+		raw, err := json.Marshal(record)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return raw
+	}
 	for _, tc := range []struct {
 		name   string
 		format int
@@ -294,6 +313,14 @@ func TestStartupRefusesW1AndW2SavesBeforeWriting(t *testing.T) {
 		{"W1 row", 8, cp.State, "row format 8"},
 		{"W2 state", cp.Format, []byte(`{"version":9}`), "version 9"},
 		{"W2 row", 9, cp.State, "row format 9"},
+		{"W3 protocol", cp.Format, alter("protocol", `"4.2.0"`), "protocol"},
+		{"missing weather", cp.Format, alter("weather", ""), "weather"},
+		{"null weather", cp.Format, alter("weather", "null"), "weather"},
+		{"missing fields", cp.Format, alter("fields", ""), "fields"},
+		{"null fields", cp.Format, alter("fields", "null"), "fields"},
+		{"missing schedule", cp.Format, alter("schedule", ""), "schedule"},
+		{"null schedule", cp.Format, alter("schedule", "null"), "schedule"},
+		{"empty schedule", cp.Format, alter("schedule", "[]"), "schedule"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			store := runtime.NewMemoryEventLog()
@@ -303,8 +330,11 @@ func TestStartupRefusesW1AndW2SavesBeforeWriting(t *testing.T) {
 				t.Fatal(err)
 			}
 			_, err := startWorld(t.Context(), cfg, logger, data, store)
-			if err == nil || !strings.Contains(err.Error(), tc.want) || !strings.Contains(err.Error(), "10") {
-				t.Fatalf("restore: %v, want %s and current format 10", err, tc.want)
+			if err == nil || !strings.Contains(err.Error(), tc.want) {
+				t.Fatalf("restore: %v, want %s", err, tc.want)
+			}
+			if (tc.format != cp.Format || strings.Contains(tc.want, "version")) && !strings.Contains(err.Error(), "10") {
+				t.Fatalf("restore: %v, want current format 10", err)
 			}
 			kept, ok, err := store.LatestCheckpoint(t.Context(), worldID)
 			if !ok || err != nil || !slices.Equal(kept.State, old.State) || kept.Format != old.Format || store.Cursor(worldID) != cp.EventCursor {

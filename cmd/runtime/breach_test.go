@@ -8,7 +8,6 @@ import (
 
 	"symbios/generated/go/contracts"
 	"symbios/internal/blocks"
-	"symbios/internal/blocks/blockstest"
 	"symbios/internal/runtime"
 )
 
@@ -17,15 +16,14 @@ const breachScript = "../../scripts/examples/breach.json"
 // restTicks is Task 8's rest: 120 water steps of 5 ticks with no flow event.
 const restTicks = 120 * 5
 
-// breachEndBodies is the liquid law 2 end state for G2 on the island
-// (TestBreachOpensAWaterfall's log; the Task 5 weather report), every body but
-// the sea, with the pond at G3's breached 370 mm: wb_lake back at 5875 mm
+// The installed laws leave the pond at 365 mm after three field exchanges.
+// The other non-sea bodies match the liquid-only G2 run: wb_lake at 5875 mm
 // with 9 falls and 187 L short of the export, and the dug cell its own body
 // wb_f000006, fed by the lake and falling into wb_river_03.
 const breachEndBodies = `[
 {"id":"wb_f000006","kind":"pool","anchor":{"x":419,"y":26,"z":202},"levelMm":5376,"volumeLiters":94,"falls":[{"at":{"x":419,"y":26,"z":202},"to":"wb_river_03"}]},
 {"id":"wb_lake","kind":"pool","anchor":{"x":348,"y":25,"z":154},"levelMm":5875,"volumeLiters":750188,"falls":[{"at":{"x":418,"y":27,"z":202},"to":"wb_f000006"},{"at":{"x":418,"y":27,"z":203},"to":"wb_river_03"},{"at":{"x":419,"y":27,"z":203},"to":"wb_f000006"},{"at":{"x":419,"y":27,"z":203},"to":"wb_river_03"},{"at":{"x":417,"y":27,"z":204},"to":"wb_river_03"},{"at":{"x":417,"y":27,"z":205},"to":"wb_river_03"},{"at":{"x":417,"y":27,"z":206},"to":"wb_river_03"},{"at":{"x":416,"y":27,"z":207},"to":"wb_river_03"},{"at":{"x":417,"y":27,"z":207},"to":"wb_river_03"}]},
-{"id":"wb_pond","kind":"pool","anchor":{"x":274,"y":16,"z":266},"levelMm":370,"volumeLiters":6750,"falls":[]},
+{"id":"wb_pond","kind":"pool","anchor":{"x":274,"y":16,"z":266},"levelMm":365,"volumeLiters":6658,"falls":[]},
 {"id":"wb_river_02","kind":"pool","anchor":{"x":444,"y":17,"z":222},"levelMm":875,"volumeLiters":21750,"falls":[{"at":{"x":461,"y":17,"z":234},"to":"wb_sea"},{"at":{"x":461,"y":17,"z":235},"to":"wb_sea"},{"at":{"x":461,"y":17,"z":236},"to":"wb_sea"},{"at":{"x":460,"y":17,"z":237},"to":"wb_sea"},{"at":{"x":461,"y":17,"z":237},"to":"wb_sea"},{"at":{"x":459,"y":17,"z":238},"to":"wb_sea"},{"at":{"x":458,"y":17,"z":239},"to":"wb_sea"},{"at":{"x":459,"y":17,"z":239},"to":"wb_sea"},{"at":{"x":457,"y":17,"z":240},"to":"wb_sea"},{"at":{"x":456,"y":17,"z":241},"to":"wb_sea"},{"at":{"x":457,"y":17,"z":241},"to":"wb_sea"}]},
 {"id":"wb_river_03","kind":"pool","anchor":{"x":420,"y":18,"z":202},"levelMm":1375,"volumeLiters":25875,"falls":[{"at":{"x":444,"y":18,"z":221},"to":"wb_river_02"},{"at":{"x":445,"y":18,"z":221},"to":"wb_river_02"},{"at":{"x":443,"y":18,"z":222},"to":"wb_river_02"},{"at":{"x":442,"y":18,"z":223},"to":"wb_river_02"},{"at":{"x":443,"y":18,"z":223},"to":"wb_river_02"},{"at":{"x":441,"y":18,"z":224},"to":"wb_river_02"},{"at":{"x":441,"y":18,"z":225},"to":"wb_river_02"},{"at":{"x":441,"y":18,"z":226},"to":"wb_river_02"},{"at":{"x":440,"y":18,"z":227},"to":"wb_river_02"},{"at":{"x":441,"y":18,"z":227},"to":"wb_river_02"}]},
 {"id":"wb_river_13","kind":"pool","anchor":{"x":268,"y":28,"z":114},"levelMm":6375,"volumeLiters":10125,"falls":[{"at":{"x":275,"y":28,"z":124},"to":"wb_lake"},{"at":{"x":274,"y":28,"z":125},"to":"wb_lake"},{"at":{"x":275,"y":28,"z":125},"to":"wb_lake"},{"at":{"x":273,"y":28,"z":126},"to":"wb_lake"},{"at":{"x":273,"y":28,"z":127},"to":"wb_lake"}]},
@@ -36,7 +34,7 @@ const breachEndBodies = `[
 // runs on the installed island under productionSystems(). It breaches the
 // pond (G3: dig the bank from the pond) and then the lake (G2: dig the
 // pond_bed under the lake's edge from (419,27,201)). Every command
-// completes; the pond ends at 370 mm over 73 cells; a flow event shows the
+// completes; the pond ends at 365 mm over 73 cells; a flow event shows the
 // lake's new fall and the lake at 5500 mm or less; the island comes to rest
 // on the recorded end state; and the snapshot names the download.
 func TestBreachScriptCompletes(t *testing.T) {
@@ -44,12 +42,12 @@ func TestBreachScriptCompletes(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	data, err := runtime.LoadWorld(blockstest.LegacyIslandDir(t), "../../assets/runtime")
+	data, err := runtime.LoadWorld("../../worlds/island", "../../assets/runtime")
 	if err != nil {
 		t.Fatal(err)
 	}
 	log := runtime.NewMemoryEventLog()
-	r, err := runtime.New(runtime.Config{Logger: slog.New(slog.DiscardHandler)}, data, productionSystems(), log)
+	r, err := runtime.New(runtime.Config{CheckpointEveryTicks: 600, Logger: slog.New(slog.DiscardHandler)}, data, productionSystems(), log)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -167,7 +165,7 @@ func TestBreachScriptCompletes(t *testing.T) {
 		for _, b := range got {
 			t.Logf("end: %s", jsonString(t, b))
 		}
-		t.Fatal("the bodies at rest differ from the liquid law 2 end state")
+		t.Fatal("the bodies at rest differ from the installed end state")
 	}
 	if n := cellsOf(t, full, contracts.BlockPos{X: 274, Y: 16, Z: 266}); n != 73 {
 		t.Fatalf("wb_pond holds %d cells, want 73", n)

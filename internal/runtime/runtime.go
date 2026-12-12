@@ -600,11 +600,7 @@ func (r *Runtime) snapshot() contracts.WorldSnapshot {
 func (r *Runtime) Observe(creature contracts.EntityID) (contracts.Observation, error) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	var fallback contracts.Environment
-	if r.manifest.Climate == nil {
-		fallback = r.state.WorldEnvironment()
-	}
-	return world.Observe(r.state, creature, fallback)
+	return world.Observe(r.state, creature)
 }
 
 const epochAlphabet = "0123456789abcdefghjkmnpqrstvwxyz"

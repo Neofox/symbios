@@ -6,7 +6,6 @@ import (
 	"time"
 
 	"symbios/generated/go/contracts"
-	"symbios/internal/blocks/blockstest"
 	"symbios/internal/world"
 )
 
@@ -39,11 +38,11 @@ func stagedIsland(t testing.TB) WorldData {
 	return waterIsland(t, stagedFeet)
 }
 
-// waterIsland is the pre-soil island with ent_000001 moved to the centre of
+// waterIsland is the installed island with ent_000001 moved to the centre of
 // feet (plan 5, Task 8). Its inventory is the seed's.
 func waterIsland(t testing.TB, feet contracts.BlockPos) WorldData {
 	t.Helper()
-	data, err := LoadWorld(blockstest.LegacyIslandDir(t), "../../assets/runtime")
+	data, err := LoadWorld("../../worlds/island", "../../assets/runtime")
 	if err != nil {
 		t.Fatal(err)
 	}
