@@ -90,6 +90,7 @@ export class StreamTracker {
         // A hello selects the connection epoch before its first snapshot.
         // Compare with the epoch that actually supplied our previous state.
         const newEpoch = this.#snapshotEpoch !== undefined && s.epoch !== this.#snapshotEpoch;
+        if (!newEpoch && this.#revision !== undefined && s.revision < this.#revision) return { kind: "ignore" };
         this.#snapshotEpoch = s.epoch;
         this.#epoch = s.epoch;
         this.#revision = s.revision;
@@ -108,9 +109,8 @@ export class StreamTracker {
         const d = msg.delta;
         if (this.#awaitingSnapshot || this.#revision === undefined) return { kind: "ignore" };
         if (d.epoch !== this.#epoch) return this.#resync("epoch_changed");
-        if (d.baseRevision !== this.#revision) {
-          return d.revision <= this.#revision ? { kind: "ignore" } : this.#resync("revision_gap");
-        }
+        if (d.revision <= this.#revision) return { kind: "ignore" };
+        if (d.baseRevision !== this.#revision) return this.#resync("revision_gap");
         this.#revision = d.revision;
         return { kind: "apply" };
       }

@@ -80,6 +80,25 @@ describe("StreamTracker edge cases", () => {
     expect(t.accept(delta)).toEqual({ kind: "ignore" });
   });
 
+  it("ignores non-advancing deltas even when their base matches", () => {
+    const { tracker } = run([hello, snapshot]);
+    const baseRevision = snapshot.snapshot.revision;
+    for (const revision of [baseRevision, baseRevision - 1]) {
+      const message = { ...delta, delta: { ...delta.delta, baseRevision, revision } };
+      expect(validate("StreamMessage", message).ok).toBe(true);
+      expect(tracker.accept(message)).toEqual({ kind: "ignore" });
+      expect(tracker.revision).toBe(baseRevision);
+    }
+    expect(tracker.accept(delta)).toEqual({ kind: "apply" });
+  });
+
+  it("cannot rewind a live projection with a delayed snapshot in the same epoch", () => {
+    const { tracker } = run([hello, snapshot, delta]);
+    expect(tracker.accept(snapshot)).toEqual({ kind: "ignore" });
+    expect(tracker.revision).toBe(delta.delta.revision);
+    expect(tracker.awaitingSnapshot).toBe(false);
+  });
+
   it("ignores deltas until a snapshot arrives", () => {
     const t = new StreamTracker();
     t.accept(hello);
