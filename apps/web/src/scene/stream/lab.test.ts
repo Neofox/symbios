@@ -29,6 +29,28 @@ function setup() {
 }
 
 describe("browser-paced World Lab", () => {
+  it("keeps fractional time across frames at 1× without catching up after a pause", () => {
+    const { lab, snapshot } = setup();
+    lab.speed = 1;
+    lab.pump(0);
+    lab.advance(0, true);
+    lab.advance(160, true);
+    expect(lab.requestedTick).toBe(1);
+    snapshot(1);
+    lab.pump(170);
+    lab.advance(220, true);
+    expect(lab.requestedTick).toBe(2);
+    snapshot(2);
+    lab.pump(230);
+    lab.pause();
+    lab.playing = true;
+    lab.advance(10000, true);
+    lab.advance(10090, true);
+    expect(lab.requestedTick).toBe(2);
+    lab.advance(10100, true);
+    expect(lab.requestedTick).toBe(3);
+  });
+
   it("waits for the verified scene, never queues a second request and can step one tick while paused", () => {
     const { lab, requests, snapshot } = setup();
     expect(lab.pump(0).map((m) => m.type)).toEqual(["hello", "snapshot"]);

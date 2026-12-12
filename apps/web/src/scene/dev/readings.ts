@@ -2,7 +2,7 @@ import type { ClockRules, Environment, LabFrame, WaterBody } from "@symbios/cont
 import { sameSupport } from "../stream/field-session.ts";
 
 const percent = (permille: number): string => `${permille / 10}%`;
-const quantity = (n: number): string => n.toLocaleString("en-US");
+const quantity = new Intl.NumberFormat("en-US").format;
 
 export function fieldReadings(frame: LabFrame) {
   const p = frame.probe;
@@ -24,8 +24,11 @@ export function fieldReadings(frame: LabFrame) {
   if (s.bodyId) fields.push(["Water body", s.bodyId]);
   if (soil) fields.push(["Zone water", `${quantity(soil.waterMl)} / ${quantity(soil.capacityMl)} mL`]);
   fields.push(["Surface film", s.filmMl ? `${quantity(s.filmMl)} mL · uncommitted` : "0 mL"], ["Groundwater", `${quantity(s.groundwaterMl)} mL`]);
-  if (s.pendingMl) fields.push(["Pending depth", `${quantity(s.pendingDepthMm)} mm`],
-    ["Pending volume", `${quantity(s.pendingMl)} mL`], ["Waiting", `${quantity(s.waitTicks)} ticks`]);
+  if (s.pendingMl) fields.push(
+    ["Pending depth", `${quantity(s.pendingDepthMm)} mm`],
+    ["Pending volume", `${quantity(s.pendingMl)} mL`],
+    ["Waiting", `${quantity(s.waitTicks)} ${s.waitTicks === 1 ? "tick" : "ticks"}`],
+  );
   const rain = p.weather.variables.find(v => v.variable === "precipitation_rate");
   if (rain) fields.push(["Rain", `${rain.value} mm/h`]);
   return { location, status: undefined, region: p.weather.region, material: s.material, fields, plants };
@@ -36,12 +39,11 @@ export function calendarLabel(millis: number, clock: Pick<ClockRules, "dayLength
   return `Year ${1 + Math.floor(days / yearDays)} · Day ${1 + days % yearDays}`;
 }
 
-const liters = new Intl.NumberFormat("en-US");
 type Pool = Pick<WaterBody, "id" | "kind" | "volumeLiters" | "levelMm" | "falls">;
 
 function levelAndVolume(pool: Pool | undefined): string | undefined {
   if (pool?.volumeLiters === undefined) return undefined;
-  return `${(pool.levelMm / 1000).toFixed(3)} m · ${liters.format(pool.volumeLiters)} L`;
+  return `${(pool.levelMm / 1000).toFixed(3)} m · ${quantity(pool.volumeLiters)} L`;
 }
 
 // The breach bookmark follows the G2 dig. The ID assigned to a split pool
@@ -51,7 +53,7 @@ function breachReading(water: readonly Pool[] | undefined, lake: Pool | undefine
   if (pocket?.volumeLiters === undefined) return undefined;
   const feeds = (b: Pool) => b.falls.some((f) => f.to === pocket.id);
   const link = lake && feeds(lake) ? "linked to lake" : water?.some(feeds) ? "connected" : "isolated";
-  return `${liters.format(pocket.volumeLiters)} L · ${link}`;
+  return `${quantity(pocket.volumeLiters)} L · ${link}`;
 }
 
 /** Only observer projections. A missing weather channel isn't a zero reading. */

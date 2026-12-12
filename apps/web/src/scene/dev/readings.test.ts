@@ -15,13 +15,13 @@ describe("private readings", () => {
   });
 });
 
-it("reads film and funded wait separately from committed depth and contact", () => {
+it.each([[1, "1 tick"], [35, "35 ticks"]] as const)("keeps %i pending ticks separate from committed depth and contact", (waitTicks, waiting) => {
   const f = LabFrameFixtures["dry-bank"]!;
   if (f.probe.status !== "ok") throw Error("expected sample");
-  const sample = {...f.probe.sample, filmMl: 160000, pendingMl: 160000, pendingDepthMm: 640, waitTicks: 35};
+  const sample = {...f.probe.sample, filmMl: 160000, pendingMl: 160000, pendingDepthMm: 640, waitTicks};
   const view = Object.fromEntries(fieldReadings({...f, probe: {...f.probe, sample}}).fields);
   expect(view).toMatchObject({ "Surface film": "160,000 mL · uncommitted", "Pending depth": "640 mm",
-    "Pending volume": "160,000 mL", "Waiting": "35 ticks", Depth: "0 mm", Contact: "Dry" });
+    "Pending volume": "160,000 mL", "Waiting": waiting, Depth: "0 mm", Contact: "Dry" });
 });
 
 describe("observer readings", () => {

@@ -10,6 +10,7 @@ export class LabTransport implements StreamTransport {
   readonly #start: LabStart;
   readonly #session: FieldSession;
   #last: number | undefined;
+  #remainderMillis = 0;
   #waitingSince: number | undefined;
   #destination: number | undefined;
   #selected: BlockPos;
@@ -83,8 +84,12 @@ export class LabTransport implements StreamTransport {
     this.#last ??= now;
     const elapsed = now - this.#last;
     if (elapsed < 50) return;
-    const ticks = Math.floor(Math.min(elapsed, 250) * this.speed / this.#start.manifest.clock.stepMillis);
+    const { stepMillis } = this.#start.manifest.clock;
+    const simulated = this.#remainderMillis + Math.min(elapsed, 250) * this.speed;
+    const ticks = Math.floor(simulated / stepMillis);
     if (ticks < 1) return;
+    // Keep sub-tick time across frames, without queuing work past the batch cap.
+    this.#remainderMillis = simulated % stepMillis;
     this.#last = now;
     this.#request(tick + Math.min(ticks, MAX_BATCH_TICKS));
   }
@@ -95,12 +100,16 @@ export class LabTransport implements StreamTransport {
   }
 
   seek(tick: number): void {
-    this.playing = false;
-    this.#last = undefined;
+    this.pause();
     this.#destination = parse("Tick", tick);
   }
 
-  pause(): void { this.playing = false; this.#destination = undefined; this.#last = undefined; }
+  pause(): void {
+    this.playing = false;
+    this.#destination = undefined;
+    this.#last = undefined;
+    this.#remainderMillis = 0;
+  }
 
   step(): void {
     this.pause();
