@@ -78,7 +78,7 @@
 
 World `9ead7ca`, Runtime `1e29213` and Lab `acb2f73` removed the weather reservation and unscheduled tick API. `go test ./internal/world -run 'Rain|Input|Kernel'` exposed the old reservation, then passed. All 64 external slots work during rain. Both setter and restore reject a 65th. At the coincident weather boundary 239 receivers admitted 59,750 mL once, with two external litres each for water and slurry. Replay from 2,999 matched through 3,005. Law 2 kept its cadence and physical outputs.
 
-`go test ./internal/world ./internal/runtime ./cmd/worldlab`, `go test ./cmd/runtime -run 'Breach|Restart|Storm' -v` and `go vet ./internal/world ./internal/runtime ./cmd/worldlab` passed. PostgreSQL skipped here. Engine review completed. One extreme external input can overflow the litre calculation. It remains open for whole-branch review.
+`go test ./internal/world ./internal/runtime ./cmd/worldlab`, `go test ./cmd/runtime -run 'Breach|Restart|Storm' -v` and `go vet ./internal/world ./internal/runtime ./cmd/worldlab` passed. PostgreSQL skipped here. Engine review found an extreme external input could overflow the litre calculation. See the whole-branch fixes below.
 
 ### Task 4 · Release evidence
 
@@ -89,7 +89,13 @@ Tests below used `acb2f73` on 12 December 2026. Foundation `6aa0bb8` documented 
 - The web build and private Chrome runs passed. Island sampled southeast grass at tick 3,000. At 33,001 the pulse probe showed dry stone with no root zone and 32,578 mL pending. At 18,000 the cover probe switched from a dry deck to 143 mm below without changing tick or cursor. Irrigation showed 68.7% carrot condition at 72,000. Step, play, pause, replay at 72,061 in a new epoch and replacement with pulse at tick zero passed. The controller’s field socket race checks also passed.
 - All ten controlled cases and the 51,840,000-tick basins run passed. Compared with archived W3 outputs, 96 CSVs matched byte for byte, all 24 reports matched on inputs, schedules, event digests, cursors, measurements and balances, and seven paired comparisons passed. Independent sums over 28,517 budget rows closed to zero mL, µL and nutrient units with no capacity flags. Basins finished with 280,812 L of finite water.
 - The installed island sample covered 60,000 ticks. The regional weather CSV, 200-event count, 175,451,000 mL admitted rain and final 815,010 L matched W3. A temporary Go test sampled ten island sites every 3,000 ticks and matched the W3 regions, sites, bodies and budget CSV prefixes. The two-year island run remains archived W3 evidence. W3.1 did not repeat that full island run or compare state or checkpoint hashes across protocols.
-- `git diff --check bba6ffd..HEAD` passed and `git status -sb` was clean after both documentation commits. Whole-branch review is pending. No operator data, live inference, merge or publication.
+- `git diff --check bba6ffd..HEAD` passed and `git status -sb` was clean after both documentation commits. Whole-branch review followed this run. No operator data, live inference, merge or publication.
+
+**Local-only evidence for `acb2f73`** — The archived Task 4 report at `.data/w31/reviews/task-4-report.md` records the exact private Chrome, disposable storage and independent comparison commands. The original logs, exit codes and budget row checks are under `.data/w31/task4.myPcnoId/`. The browser captures are under `.data/w31/view/` and simulation outputs under `.data/w31/release.OR0siRgg/`. Git ignores these files. This run used liquid law 3.
+
+**Whole-branch fixes** — World `d830a46` bounds external offers and admits only litres that fit the body and cumulative material ledger before spill. This changes delivery at capacity, so liquid law 4 replaces law 3. Rain stays at law 2. Recovery requires a complete input list, including explicit zeros. Runtime `309f0d6` tests refusal of the prior schedule, incomplete records and unsafe rates before writing. Foundation `c093a66` aligns the `LabReport` fixtures and recovery guide with law 4.
+
+`go test -count=1 ./internal/world -run 'Rain|Input|Kernel|LiquidState|LiquidCore|Checkpoint'` and `go test -count=1 -v ./internal/runtime ./cmd/runtime -run '^Test(W3Production|StartupRefusesIncompatibleSavesBeforeWriting)$'` passed. The 20 startup refusal cases preserved the checkpoint and cursor. `make gen`, `make check-gen`, `go test -count=1 ./tests/contracts`, `pnpm --filter @symbios/contracts typecheck` and `pnpm --filter @symbios/contracts test` passed with 469 TypeScript tests. These focused checks skipped PostgreSQL.
 
 ### Release commands
 
