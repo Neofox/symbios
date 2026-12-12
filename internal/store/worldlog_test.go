@@ -385,3 +385,42 @@ func assertCommandColumns(t *testing.T, pool *pgxpool.Pool, id contracts.Command
 }
 
 func ptr[T any](v T) *T { return &v }
+
+func TestLostWriterSessionCannotCommit(t *testing.T) {
+	ctx := t.Context()
+	pool := testPool(t)
+	const world = "wld_writerloss"
+	lock, err := store.AcquireWriter(ctx, pool, world)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer lock.Release(context.Background())
+	log, err := lock.OpenWorldLog(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := store.DropWriterConnection(lock); err != nil {
+		t.Fatal(err)
+	}
+	replacement, err := store.AcquireWriter(ctx, pool, world)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer replacement.Release(context.Background())
+
+	// Same cursor, checkpoint-only tick. A max(seq) check cannot fence this write.
+	c := runtime.Commit{WorldID: world, Tick: 10, Checkpoint: checkpoint(10, 0)}
+	if err := log.Commit(ctx, c); err == nil {
+		t.Fatal("the old runtime committed after losing the writer session")
+	}
+	if _, ok, err := log.LatestCheckpoint(ctx, world); err != nil || ok {
+		t.Fatalf("checkpoint after failed commit: present=%v, err=%v", ok, err)
+	}
+	next, err := replacement.OpenWorldLog(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := next.Commit(ctx, c); err != nil {
+		t.Fatalf("replacement writer could not commit: %v", err)
+	}
+}

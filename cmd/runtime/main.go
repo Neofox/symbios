@@ -239,7 +239,7 @@ func run(log *slog.Logger) error {
 // a func that releases what it holds.
 //   - postgres: a pool of its own (pre-flight M16), Migrate, the world's
 //     writer lock (a second writer gets store.ErrWriterActive), then
-//     store.OpenWorldLog. The release unlocks and closes the pool.
+//     lock.OpenWorldLog. The release unlocks and closes the pool.
 //   - file: filelog.Open on cfg.storeDir, whose lock refuses a second writer
 //     (filelog.ErrLocked). The release closes the log and its lock.
 //   - memory: runtime.NewMemoryEventLog; nothing survives the process.
@@ -271,7 +271,7 @@ func openLog(ctx context.Context, cfg config, worldID contracts.WorldID) (runtim
 			releaseLock(lock)
 			pool.Close()
 		}
-		l, err := store.OpenWorldLog(ctx, pool, worldID)
+		l, err := lock.OpenWorldLog(ctx)
 		if err != nil {
 			release()
 			return nil, nil, fmt.Errorf("runtime: open the Postgres store: %w", err)

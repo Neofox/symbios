@@ -22,8 +22,7 @@ const checkpointsKept = 3
 // WorldLog is one world's durable runtime.EventLog in Postgres (W1, Task 7):
 // its events in world_events, its command rows in commands and its newest
 // checkpoints in checkpoints. Each Commit is one transaction (ADR 0008). The
-// caller holds the world's writer lock (AcquireWriter) for the log's life,
-// and runs Migrate before OpenWorldLog.
+// runtime opens it through WriterLock.OpenWorldLog after Migrate.
 //
 // The cursor is read once at open and kept in memory; it advances only after
 // a COMMIT succeeds. Each Commit also checks it against the table's max(seq),
@@ -39,6 +38,7 @@ const checkpointsKept = 3
 // Its methods are safe for concurrent use.
 type WorldLog struct {
 	pool  *pgxpool.Pool
+	begin func(context.Context) (pgx.Tx, error)
 	world contracts.WorldID
 
 	mu     sync.Mutex
@@ -49,13 +49,26 @@ type WorldLog struct {
 	beforeCommit, afterCommit func() error
 }
 
-// OpenWorldLog opens worldID's log on pool and reads its cursor.
+// OpenWorldLog binds every transaction to the session holding the writer
+// lock. If that session dies, the old runtime must fail its next commit,
+// even when a replacement writer has not yet advanced the event cursor.
+func (w *WriterLock) OpenWorldLog(ctx context.Context) (*WorldLog, error) {
+	log, err := OpenWorldLog(ctx, w.pool, contracts.WorldID(w.worldID))
+	if err != nil {
+		return nil, err
+	}
+	log.begin = w.conn.Begin
+	return log, nil
+}
+
+// OpenWorldLog opens a log without a writer lock for isolated test schemas.
+// The running server must use WriterLock.OpenWorldLog instead.
 func OpenWorldLog(ctx context.Context, pool *pgxpool.Pool, worldID contracts.WorldID) (*WorldLog, error) {
 	var cursor int64
 	if err := pool.QueryRow(ctx, `SELECT coalesce(max(seq), 0) FROM world_events WHERE world_id = $1`, worldID).Scan(&cursor); err != nil {
 		return nil, fmt.Errorf("store: read the cursor of world %s: %w", worldID, err)
 	}
-	return &WorldLog{pool: pool, world: worldID, cursor: contracts.EventCursor(cursor)}, nil
+	return &WorldLog{pool: pool, begin: pool.Begin, world: worldID, cursor: contracts.EventCursor(cursor)}, nil
 }
 
 // encodedRow is a command row's JSON, encoded before the transaction begins.
@@ -114,12 +127,12 @@ func (l *WorldLog) Commit(ctx context.Context, c runtime.Commit) error {
 		rows[i] = encodedRow{row: r, command: cmd, outcome: out}
 	}
 
-	tx, err := l.pool.Begin(ctx)
+	tx, err := l.begin(ctx)
 	if err != nil {
 		return fmt.Errorf("store: begin the tick-%d commit: %w", c.Tick, err)
 	}
 	// A no-op once the transaction committed.
-	defer tx.Rollback(context.WithoutCancel(ctx))
+	defer tx.Rollback(ctx)
 
 	var stored int64
 	var latest *int64

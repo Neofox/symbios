@@ -122,8 +122,9 @@ var ErrWriterActive = errors.New("store: another runtime holds the writer lock f
 // WriterLock is a session-level advisory lock held on a dedicated connection.
 // PostgreSQL releases it automatically if the process dies.
 type WriterLock struct {
-	conn *pgxpool.Conn
-	key  string
+	conn    *pgx.Conn
+	pool    *pgxpool.Pool
+	worldID string
 }
 
 // AcquireWriter takes the single-writer lock for a world or fails fast.
@@ -135,19 +136,22 @@ func AcquireWriter(ctx context.Context, pool *pgxpool.Pool, worldID string) (*Wr
 	key := "symbios.writer." + worldID
 	var ok bool
 	if err := conn.QueryRow(ctx, `SELECT pg_try_advisory_lock(hashtextextended($1, 0))`, key).Scan(&ok); err != nil {
-		conn.Release()
+		// The server may have taken the lock before the reply failed.
+		_ = conn.Hijack().Close(ctx)
 		return nil, err
 	}
 	if !ok {
 		conn.Release()
 		return nil, ErrWriterActive
 	}
-	return &WriterLock{conn: conn, key: key}, nil
+	// Keep the session exclusively for writes. Reads can still borrow from
+	// a one-connection pool, and this session can never return to it locked.
+	return &WriterLock{conn: conn.Hijack(), pool: pool, worldID: worldID}, nil
 }
 
-// Release unlocks and returns the connection.
+// Release unlocks and closes the dedicated session after the last commit.
 func (l *WriterLock) Release(ctx context.Context) error {
-	defer l.conn.Release()
-	_, err := l.conn.Exec(ctx, `SELECT pg_advisory_unlock(hashtextextended($1, 0))`, l.key)
+	defer l.conn.Close(ctx)
+	_, err := l.conn.Exec(ctx, `SELECT pg_advisory_unlock(hashtextextended($1, 0))`, "symbios.writer."+l.worldID)
 	return err
 }
