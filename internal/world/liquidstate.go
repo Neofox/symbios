@@ -296,6 +296,11 @@ func (s *State) restoreLiquids(saved []savedLiquid, inputs []LiquidInput, nextBo
 		if in.Material != spec.Slug {
 			return fmt.Errorf("world: checkpoint liquid %d is %s, the bundle's %s", k, in.Material, spec.Slug)
 		}
+		// The encoder writes [] even when idle. Missing work can silently
+		// change the next flow step without changing the current volume.
+		if in.Dirty == nil || in.Waiting == nil || in.Scans == nil || in.Lips == nil || in.Splits == nil {
+			return fmt.Errorf("world: checkpoint %s requires dirty, waiting, scans, lips and splits lists", spec.Slug)
+		}
 		if !ascending(in.Dirty) {
 			return fmt.Errorf("world: checkpoint %s dirty cells are not ascending volume indices", spec.Slug)
 		}

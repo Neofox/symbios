@@ -1,6 +1,7 @@
 package world
 
 import (
+	"encoding/json/jsontext"
 	"encoding/json/v2"
 	"fmt"
 	"reflect"
@@ -255,6 +256,34 @@ func TestLiquidStateRoundTripsAndIsHashed(t *testing.T) {
 		if hash(t, roundTrip(t, c)) != hash(t, c) {
 			t.Fatalf("%s does not round-trip", name)
 		}
+	}
+}
+
+func TestLiquidCheckpointRequiresWorkLists(t *testing.T) {
+	s := liquidStateWorld(t)
+	cp := checkpointFields(t, s)
+	var liquids []map[string]jsontext.Value
+	if err := json.Unmarshal(cp["liquids"], &liquids); err != nil {
+		t.Fatal(err)
+	}
+	for _, key := range []string{"dirty", "waiting", "scans", "lips", "splits"} {
+		saved := liquids[0][key]
+		for _, bad := range []string{"missing", "null"} {
+			if bad == "missing" {
+				delete(liquids[0], key)
+			} else {
+				liquids[0][key] = jsontext.Value("null")
+			}
+			raw, err := json.Marshal(liquids)
+			if err != nil {
+				t.Fatal(err)
+			}
+			cp["liquids"] = raw
+			if err := restoreFields(t, cp, s.bundle); err == nil {
+				t.Errorf("restored a liquid with %s %s", bad, key)
+			}
+		}
+		liquids[0][key] = saved
 	}
 }
 
