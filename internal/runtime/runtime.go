@@ -34,7 +34,8 @@ type Config struct {
 	CheckpointEveryTicks int
 	// CommitTimeout bounds every durable commit (D3). A commit still running
 	// at the deadline fails like any other: the runtime stops and the restart
-	// replays. 0 means DefaultCommitTimeout.
+	// replays. It also bounds command lookups under the tick lock. A failed
+	// read rejects only that submission. 0 means DefaultCommitTimeout.
 	CommitTimeout time.Duration
 }
 
@@ -381,8 +382,12 @@ func (r *Runtime) SubmitAction(ctx context.Context, cmd contracts.ActionCommand)
 	// A command the book pruned (or never held) may still have a durable row:
 	// its stored outcome is replayed, with no event and no state change (D7,
 	// ADR 0004). A failed read commits nothing, so it does not stop the
-	// runtime.
-	if row, ok, err := r.events.Command(ctx, cmd.CommandID); err != nil {
+	// runtime. Keep the caller's cancellation and bound the wait under mu
+	// even when a script supplies a context without a deadline.
+	lookup, cancel := context.WithTimeout(ctx, r.cfg.CommitTimeout)
+	row, ok, err := r.events.Command(lookup, cmd.CommandID)
+	cancel()
+	if err != nil {
 		return contracts.ActionOutcome{}, fmt.Errorf("runtime: tick %d: look up command %s: %w", r.state.Tick, cmd.CommandID, err)
 	} else if ok {
 		replayed := row.Outcome

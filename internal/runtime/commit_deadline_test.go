@@ -7,6 +7,7 @@ import (
 	"testing"
 	"time"
 
+	"symbios/generated/go/contracts"
 	"symbios/internal/runtime"
 )
 
@@ -152,5 +153,31 @@ func TestRunReturnsAStalledCommitAfterCancel(t *testing.T) {
 		}
 	case <-time.After(10 * time.Second):
 		t.Fatal("Run did not return after its commit's deadline")
+	}
+}
+
+type stalledLookup struct{ *runtime.MemoryEventLog }
+
+func (log stalledLookup) Command(ctx context.Context, _ contracts.CommandID) (runtime.CommandRow, bool, error) {
+	if deadline, ok := ctx.Deadline(); !ok || time.Until(deadline) > time.Second {
+		return runtime.CommandRow{}, false, errors.New("command lookup has no short deadline")
+	}
+	<-ctx.Done()
+	return runtime.CommandRow{}, false, ctx.Err()
+}
+
+func TestStalledLookupLeavesRuntimeRunning(t *testing.T) {
+	log := stalledLookup{runtime.NewMemoryEventLog()}
+	r := deadlineRuntime(t, runtime.Config{CommitTimeout: 50 * time.Millisecond}, log)
+	cmd := moveCommand("cmd_move0001")
+	before := log.Cursor(r.WorldID())
+	if _, err := r.SubmitAction(context.Background(), cmd); !errors.Is(err, context.DeadlineExceeded) {
+		t.Fatalf("command lookup: got %v, want deadline exceeded", err)
+	}
+	if _, exists := r.Outcome(cmd.CommandID); exists || log.Cursor(r.WorldID()) != before {
+		t.Fatal("timed-out lookup admitted a command or advanced the log")
+	}
+	if err := r.Tick(t.Context()); err != nil {
+		t.Fatalf("failed read stopped the world: %v", err)
 	}
 }
