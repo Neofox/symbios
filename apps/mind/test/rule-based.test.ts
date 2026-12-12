@@ -139,11 +139,11 @@ describe("RuleBasedMindProvider works blocks and scenery", () => {
       satisfied((o) => {
         o.blocks.nearby = [];
         o.blocks.nearest = o.blocks.nearest.filter((m) => m.material !== "grass");
-        expect(o.blocks.nearest[0]).toEqual({ material: "meadow_grass", b: { x: 273, y: 16, z: 260 } });
+        expect(o.blocks.nearest[0]).toEqual({ material: "meadow_grass", b: { x: 271, y: 16, z: 268 } });
       }),
     );
-    // The top face of (273, 16, 260): origin + 0.5 × (273.5, 17, 260.5).
-    expect(actions).toEqual([{ kind: "move_to", position: { x: 8.75, y: 0.5, z: 2.25 }, arriveWithinMeters: 2 }]);
+    // The visible meadow's top face is at origin + 0.5 × (271.5, 17, 268.5).
+    expect(actions).toEqual([{ kind: "move_to", position: { x: 7.75, y: 0.5, z: 6.25 }, arriveWithinMeters: 2 }]);
   });
 
   it("never moves toward its own support", async () => {
@@ -153,7 +153,7 @@ describe("RuleBasedMindProvider works blocks and scenery", () => {
         expect(o.blocks.nearest[0]).toEqual({ material: "grass", b: SUPPORT });
       }),
     );
-    expect(actions).toEqual([{ kind: "move_to", position: { x: 8.75, y: 0.5, z: 2.25 }, arriveWithinMeters: 2 }]);
+    expect(actions).toEqual([{ kind: "move_to", position: { x: 7.75, y: 0.5, z: 6.25 }, arriveWithinMeters: 2 }]);
   });
 
   it("needs come first", async () => {
