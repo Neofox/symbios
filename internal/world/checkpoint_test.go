@@ -8,6 +8,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"sync"
 	"testing"
 
 	"symbios/generated/go/contracts"
@@ -113,6 +114,25 @@ func TestCheckpointCarriesScheduleProtocolAndCursor(t *testing.T) {
 	if again, err := c.MarshalCheckpoint(); err != nil || string(again) != string(b) {
 		t.Fatalf("the clone's checkpoint differs (err %v)", err)
 	}
+}
+
+// Concurrent lab viewers may resume the very first checkpoint on one bundle.
+// Run with -race to catch writes to state shared across those sessions.
+func TestCheckpointRestoreSharesImmutableBundle(t *testing.T) {
+	s := boundWorld(t)
+	b, err := s.MarshalCheckpoint()
+	if err != nil {
+		t.Fatal(err)
+	}
+	var viewers sync.WaitGroup
+	for range 2 {
+		viewers.Go(func() {
+			if _, err := RestoreCheckpoint(b, s.bundle); err != nil {
+				t.Error(err)
+			}
+		})
+	}
+	viewers.Wait()
 }
 
 func TestCheckpointRequiresEnvelope(t *testing.T) {

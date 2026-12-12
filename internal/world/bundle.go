@@ -137,6 +137,9 @@ func NewBundle(m contracts.WorldManifest, catalog contracts.AssetManifest, start
 	if err := b.initIndex(); err != nil {
 		return nil, err
 	}
+	// Fingerprint caches its first result. Populate it before concurrent
+	// checkpoint restores can read or clone the shared starting volume.
+	b.start.Fingerprint()
 	return b, nil
 }
 
