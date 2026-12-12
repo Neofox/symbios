@@ -66,45 +66,44 @@ func (s *State) WaterBudget() WaterBudget {
 	b.FiniteML = s.FiniteLiquidLiters("water") * 1000
 	l := s.LiquidLedger("water")
 	b.setLiquidTransfers(l)
-	if f := s.fields; f != nil {
-		b.fieldLedger = f.fieldLedger
-		b.LiquidToSeaML += f.SurfaceToSeaML
-		b.SpringOutML -= f.SurfaceToSpringML
-		var ul int64
-		for _, credit := range f.PoolRain {
-			b.TransitML += credit.ML
+	f := s.fields
+	b.fieldLedger = f.fieldLedger
+	b.LiquidToSeaML += f.SurfaceToSeaML
+	b.SpringOutML -= f.SurfaceToSpringML
+	var ul int64
+	for _, credit := range f.PoolRain {
+		b.TransitML += credit.ML
+	}
+	for _, site := range f.Pending {
+		b.PendingML += site.FilmML
+		ul += site.FilmRemainderUL
+	}
+	b.FilmML = b.PendingML
+	for _, site := range f.Floor {
+		b.FilmML += site.ML
+	}
+	// Offers are holds on supported films. Count their waiting
+	// volume only in the diagnostic, never a second time in storage.
+	for _, offer := range f.Pools {
+		b.PendingML += offer.ML
+	}
+	age, delay := s.poolWait()
+	b.MaxWaitTicks, b.CapacityLimited = age, delay != nil
+	for _, p := range f.Patches {
+		b.FilmML += s.patchRain(p, false)
+		b.GroundwaterML += p.GroundML
+		ul += p.GroundRemainderUL
+		for _, z := range p.Zones {
+			b.SoilML += z.WaterML
+			b.AvailableNutrients += z.Nutrients
+			ul += z.WaterRemainderUL
 		}
-		for _, site := range f.Pending {
-			b.PendingML += site.FilmML
+		for _, site := range p.Beds {
+			b.FilmML += site.FilmML
 			ul += site.FilmRemainderUL
 		}
-		b.FilmML = b.PendingML
-		for _, site := range f.Floor {
-			b.FilmML += site.ML
-		}
-		// Offers are holds on supported films. Count their waiting
-		// volume only in the diagnostic, never a second time in storage.
-		for _, offer := range f.Pools {
-			b.PendingML += offer.ML
-		}
-		age, delay := s.poolWait()
-		b.MaxWaitTicks, b.CapacityLimited = age, delay != nil
-		for _, p := range f.Patches {
-			b.FilmML += s.patchRain(p, false)
-			b.GroundwaterML += p.GroundML
-			ul += p.GroundRemainderUL
-			for _, z := range p.Zones {
-				b.SoilML += z.WaterML
-				b.AvailableNutrients += z.Nutrients
-				ul += z.WaterRemainderUL
-			}
-			for _, site := range p.Beds {
-				b.FilmML += site.FilmML
-				ul += site.FilmRemainderUL
-			}
-		}
-		b.CreditedFractionsML, b.StoredRemainderUL = ul/1000, ul%1000
 	}
+	b.CreditedFractionsML, b.StoredRemainderUL = ul/1000, ul%1000
 	b.StoredML = b.FiniteML + b.FilmML + b.SoilML + b.GroundwaterML + b.TransitML + b.CreditedFractionsML
 	b.closeIdentities()
 	return b
@@ -145,7 +144,7 @@ func (l fieldLedger) valid() bool {
 // CheckFieldBalances checks both identities. Moving water into a field
 // can balance the combined budget even when a liquid entry is missing.
 func (s *State) CheckFieldBalances() error {
-	if s.fields != nil && !s.fields.fieldLedger.valid() {
+	if !s.fields.fieldLedger.valid() {
 		return fmt.Errorf("world: invalid field ledger")
 	}
 	l := s.LiquidLedger("water")
@@ -178,7 +177,7 @@ type fieldReservations [maxLiquidBodies + 1]int64
 
 func (s *State) reserveLiquidML(held *fieldReservations, b bodySlot, amount int64) int64 {
 	x := s.liquids.index
-	if s.fields == nil || b == 0 || amount <= 0 || x.liquidOf(b) != s.bundle.fields.water || fixedLevel(x.kindOf(b)) {
+	if b == 0 || amount <= 0 || x.liquidOf(b) != s.bundle.fields.water || fixedLevel(x.kindOf(b)) {
 		return 0
 	}
 	// VolumeLiters is bounded at 2^40 by the block contract.
@@ -260,7 +259,7 @@ func (s *State) beginSoilPass() *soilPass {
 // requestBedWater handles a single caller outside a soil exchange. The
 // scheduled law shares one pass across all beds and open surfaces.
 func (s *State) requestBedWater(bed Cell, ml int64) int64 {
-	if s.fields == nil || ml <= 0 {
+	if ml <= 0 {
 		return 0
 	}
 	return s.beginSoilPass().requestBedWater(bed, ml)

@@ -179,12 +179,7 @@ func TestW3SoilExchangeCadence(t *testing.T) {
 	if out := s.Step([]System{sys}); len(out.Events) != 0 || s.WaterBudget().InfiltrationML != 250 || !slices.Equal(sys.Dirty(s), []int{0}) {
 		t.Fatalf("cadence: %+v, %v", s.WaterBudget(), sys.Dirty(s))
 	}
-	m, cat := fieldTestInputs(t)
-	m.Soil = nil
-	legacy := liquidTestState(t, m, cat, fieldTestFill, nil)
-	if sys.Cadence(legacy) != 0 || len(sys.Dirty(legacy)) != 0 {
-		t.Fatal("legacy enabled")
-	}
+
 }
 
 func TestW3SoilExchangeWake(t *testing.T) {

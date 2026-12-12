@@ -15,7 +15,7 @@ func weatherWorld(t *testing.T) *State {
 	b.manifest.Seed = 20261207
 	b.manifest.Clock.DayLengthMillis = 43_200_000
 	b.manifest.Clock.StartTimeOfDay = 0.25
-	b.manifest.Climate = &contracts.ClimateRules{YearLengthDays: 60, LatitudeDegrees: 40, AxialTiltDegrees: 25, RegionLayout: contracts.WeatherRegionLayoutQuadrants}
+	b.manifest.Climate = contracts.ClimateRules{YearLengthDays: 60, LatitudeDegrees: 40, AxialTiltDegrees: 25, RegionLayout: contracts.WeatherRegionLayoutQuadrants}
 	s, err := NewState(&b, nil)
 	if err != nil {
 		t.Fatal(err)
@@ -65,7 +65,7 @@ func TestWeatherStageAndCheckpointContinuity(t *testing.T) {
 	}
 }
 
-func TestWeatherEnvironmentRegionsAndLegacy(t *testing.T) {
+func TestWeatherEnvironmentRegions(t *testing.T) {
 	s := weatherWorld(t)
 	s.Tick = 108000 // local noon
 	seen := map[float64]bool{}
@@ -87,7 +87,7 @@ func TestWeatherEnvironmentRegionsAndLegacy(t *testing.T) {
 		if _, err := contracts.Encode(e); err != nil {
 			t.Fatal(err)
 		}
-		sky, _ := s.CelestialAt(s.Tick)
+		sky := s.CelestialAt(s.Tick)
 		if e.Daylight >= float64(sky.ClearDaylightPermille)/1000 {
 			t.Fatal("no attenuation", e)
 		}
@@ -110,10 +110,7 @@ func TestWeatherEnvironmentRegionsAndLegacy(t *testing.T) {
 	if len(seen) < 2 {
 		t.Fatal("no spatial variation")
 	}
-	legacy := navFloor(t, 16)
-	if (WeatherSystem{}).Cadence(legacy) != 0 || !reflect.DeepEqual(legacy.WorldEnvironment(), contracts.Environment{TimeOfDay: legacy.TimeOfDay(), Daylight: 0.5, Variables: []contracts.EnvironmentValue{}}) {
-		t.Fatal("legacy environment changed")
-	}
+
 }
 
 func TestWeatherRejectsMalformedCheckpoint(t *testing.T) {
@@ -127,6 +124,9 @@ func TestWeatherRejectsMalformedCheckpoint(t *testing.T) {
 		edit func(map[string]any)
 	}{
 		{"missing", func(w map[string]any) { delete(w, "weather") }},
+		{"null", func(w map[string]any) { w["weather"] = nil }},
+		{"missing fields", func(w map[string]any) { delete(w, "fields") }},
+		{"null fields", func(w map[string]any) { w["fields"] = nil }},
 		{"off cadence", func(w map[string]any) { w["weather"].(map[string]any)["updatedTick"] = 1 }},
 		{"missing tick", func(w map[string]any) { delete(w["weather"].(map[string]any), "updatedTick") }},
 		{"missing region", func(w map[string]any) { w["weather"].(map[string]any)["regions"] = []any{} }},
@@ -273,7 +273,7 @@ func TestWeatherSeasonalResponse(t *testing.T) {
 func TestWeatherLightAndRateBounds(t *testing.T) {
 	s := weatherWorld(t)
 	s.Tick = 108000
-	sky, _ := s.CelestialAt(s.Tick)
+	sky := s.CelestialAt(s.Tick)
 	clear := float64(sky.ClearDaylightPermille) / 1000
 	for _, tc := range []struct {
 		cover     int

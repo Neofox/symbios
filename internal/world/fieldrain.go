@@ -66,7 +66,7 @@ func (s *State) indexFields() {
 func (s *State) admitRain(region contracts.WeatherRegion, mm int64) {
 	i := slices.Index(weatherRegions[:], region)
 	f := s.fields
-	if f == nil || i < 0 || mm <= 0 {
+	if i < 0 || mm <= 0 {
 		return
 	}
 	// The regional depth includes dry air columns with no receiver.
@@ -230,7 +230,7 @@ func (s *State) flushPatchRain(i int) {
 // intervals and wake sleeping owners only if their exposure caught rain.
 func (s *State) flushRain() {
 	f := s.fields
-	if f == nil || f.unflushedML == 0 {
+	if f.unflushedML == 0 {
 		return
 	}
 	// Merge once in patch order. A broad storm can otherwise insert

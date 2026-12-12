@@ -85,9 +85,6 @@ func (s *State) poolAmount(bed Cell, ml int64) int64 {
 // can still infiltrate, evaporate or escape over a saddle.
 func (s *State) queuePool(bed Cell, ml int64) {
 	f := s.fields
-	if f == nil {
-		return
-	}
 	f.poolCapped = false
 	ml = s.poolAmount(bed, min(ml, s.filmML(bed)))
 	i, ok := slices.BinarySearchFunc(f.Pools, bed, compareOffer)
@@ -108,9 +105,6 @@ func (s *State) queuePool(bed Cell, ml int64) {
 // walk has resolved, the same water could still have a lower outlet.
 func (s *State) readyPool(o poolOffer) int64 {
 	f := s.fields
-	if f == nil {
-		return 0
-	}
 	i, ok := slices.BinarySearchFunc(f.Pools, o.Bed, compareOffer)
 	if !ok || f.Pools[i] != o {
 		return 0
@@ -566,7 +560,7 @@ func (s *State) startSurface(bed Cell) *surfaceWalk {
 
 func (s *State) routeSurface(limit int) int {
 	f := s.fields
-	if f == nil || limit <= 0 || f.Surface.Cursor == len(f.Surface.Seeds) {
+	if limit <= 0 || f.Surface.Cursor == len(f.Surface.Seeds) {
 		return 0
 	}
 	f.detach()

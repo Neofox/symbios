@@ -47,13 +47,9 @@ func cyclePhase(day int64, fraction float64, periodDays int64) float64 {
 	return min(phase, math.Nextafter(1, 0))
 }
 
-// CelestialAt samples the given world tick without advancing the state. A
-// manifest without climate selects the legacy environment and returns false.
-func (s *State) CelestialAt(tick contracts.Tick) (CelestialSample, bool) {
+// CelestialAt samples the given world tick without advancing the state.
+func (s *State) CelestialAt(tick contracts.Tick) CelestialSample {
 	c := s.bundle.manifest.Climate
-	if c == nil {
-		return CelestialSample{}, false
-	}
 	day, dayFraction := s.calendarDayAt(tick)
 	yearFraction := cyclePhase(day, dayFraction, c.YearLengthDays)
 	moonPhase := cyclePhase(day, dayFraction, moonPeriodDays)
@@ -70,5 +66,5 @@ func (s *State) CelestialAt(tick contracts.Tick) (CelestialSample, bool) {
 		SunElevationMilliDegrees: int(math.Round(1000 * math.Asin(sinElevation) / radiansPerDegree)),
 		ClearDaylightPermille:    int(math.Round(1000 * max(0, sinElevation))),
 		SeasonalPermille:         int(math.Round(1000 * seasonal)),
-	}, true
+	}
 }

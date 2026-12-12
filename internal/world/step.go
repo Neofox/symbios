@@ -123,8 +123,8 @@ type checkpoint struct {
 	Entities   []contracts.Entity   `json:"entities"`
 	Commands   []CommandRecordState `json:"commands"`
 	Liquids    []savedLiquid        `json:"liquids"`
-	Weather    *weatherState        `json:"weather,omitzero"`
-	Fields     *fieldRecord         `json:"fields,omitzero"`
+	Weather    *weatherState        `json:"weather"`
+	Fields     *fieldRecord         `json:"fields"`
 	Inputs     []LiquidInput        `json:"inputs"`
 	NextBody   uint64               `json:"nextBody"`
 	// Format 8 (W1, D5).
@@ -133,9 +133,9 @@ type checkpoint struct {
 	Protocol    contracts.ProtocolVersion `json:"protocol"`
 }
 
-// Format 10 adds the sparse field balances and active keys when soil is
-// configured. Format 9 added all regional weather measurements, prior rates, rolling
-// means, rain remainders and independent PCG streams for climate-enabled bundles.
+// Format 10 requires sparse field balances and active keys, together with
+// the regional measurements, prior rates, rolling means, rain remainders
+// and independent PCG streams introduced in format 9.
 // Format 8 (W1, D5) added the kernel's schedule ({name, version, cadence,
 // phase} per system, in kernel order; empty for a state no kernel bound),
 // which NewKernel compares, the protocol, which must equal
@@ -217,6 +217,9 @@ func RestoreCheckpoint(b []byte, bundle *Bundle) (*State, error) {
 	if m.WorldID != c.WorldID || m.Clock != c.Clock || uint64(m.Seed) != c.Seed {
 		return nil, fmt.Errorf("world: checkpoint world, clock or seed differs from bundle")
 	}
+	if c.Schedule == nil {
+		return nil, fmt.Errorf("world: checkpoint schedule is required")
+	}
 	if c.EventCursor < 0 || c.EventCursor > 1<<53-1 {
 		return nil, fmt.Errorf("world: invalid checkpoint event cursor %d", c.EventCursor)
 	}
@@ -236,7 +239,7 @@ func RestoreCheckpoint(b []byte, bundle *Bundle) (*State, error) {
 		WorldID: c.WorldID, Seed: c.Seed, Tick: c.Tick, StepMillis: c.Clock.StepMillis, Clock: c.Clock,
 		Rand: &Rand{}, bundle: bundle, volume: volume, blocksRevision: *c.Blocks.Revision, entities: map[contracts.EntityID]*contracts.Entity{}, nextEntity: c.NextEntity,
 		Commands: NewCommandBook(DefaultCommandRetentionTicks),
-		schedule: c.Schedule, scheduleSaved: len(c.Schedule) > 0, durableCursor: c.EventCursor,
+		schedule: c.Schedule, scheduleSaved: true, durableCursor: c.EventCursor,
 	}
 	if err := s.restoreWeather(c.Weather); err != nil {
 		return nil, err
@@ -265,7 +268,7 @@ func RestoreCheckpoint(b []byte, bundle *Bundle) (*State, error) {
 		return nil, err
 	}
 	for _, e := range c.Entities {
-		if err := s.Insert(e); err != nil {
+		if err := s.insertEntity(e); err != nil {
 			return nil, err
 		}
 	}

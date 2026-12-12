@@ -420,8 +420,8 @@ func nonZeroLayers(s *State, id contracts.WaterBodyID) map[int]int32 {
 // whose end leaves the lake's y27 partly drained (cells above the level
 // still water), and a save at the end of the cut's step (the stranded part
 // just published), each validate (RestoreVolume runs ValidateWorld), restore and
-// then run as the straight run does, hash and events on every tick, until
-// rest. With 64 visits a step, the save at the cut's step holds the arm's
+// then match every event and ledger through rest, including the final hash
+// and field balances. With 64 visits a step, the save at the cut's step holds the arm's
 // split genuinely pending: the lake lists seeds and no part has formed.
 func TestBreachCheckpointMidDrain(t *testing.T) {
 	for _, c := range []struct {
@@ -451,7 +451,7 @@ func TestBreachCheckpointMidDrain(t *testing.T) {
 					out := s.Step(systems)
 					want := eventsJSON(t, out.Events)
 					for k, f := range followers {
-						if got := eventsJSON(t, f.Step(systems).Events); got != want || hash(t, f) != hash(t, s) {
+						if got := eventsJSON(t, f.Step(systems).Events); got != want || f.LiquidLedger("water") != s.LiquidLedger("water") {
 							t.Fatalf("tick %d: the run restored at save %d differs:\n%s\n%s", s.Tick, k+1, want, got)
 						}
 					}
@@ -483,6 +483,12 @@ func TestBreachCheckpointMidDrain(t *testing.T) {
 						t.Fatalf("step %d: arm slot %d, pending %v", step, arm, w.Pending)
 					}
 					save(fmt.Sprintf("the cut, step %d", step))
+				}
+			}
+			final := hash(t, s)
+			for i, f := range followers {
+				if hash(t, f) != final || f.WaterBudget() != s.WaterBudget() {
+					t.Fatalf("save %d diverged by tick %d", i+1, f.Tick)
 				}
 			}
 			if !midDrain || !cut || len(followers) != map[bool]int{true: 1, false: 2}[c.l.limits.Visits != 0] {

@@ -69,9 +69,6 @@ func (s *State) rootBed(id contracts.EntityID) (Cell, FieldSample, bool) {
 
 // RootAt returns a detached reading for a plant currently touching soil.
 func (s *State) RootAt(id contracts.EntityID) (RootSample, bool) {
-	if s.fields == nil {
-		return RootSample{}, false
-	}
 	i, ok := s.fields.rootIndex(id)
 	if !ok {
 		return RootSample{}, false
@@ -102,7 +99,7 @@ func rootDemand(daily, activity, dtMS, dayMS int64, rest *int64) int64 {
 
 func (s *State) stepRoots(dtMS int64) {
 	f := s.fields
-	if f == nil || len(f.Roots) == 0 || dtMS <= 0 {
+	if len(f.Roots) == 0 || dtMS <= 0 {
 		return
 	}
 	for dtMS > millisPerHour {

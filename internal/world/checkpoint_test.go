@@ -11,7 +11,7 @@ import (
 	"symbios/generated/go/contracts"
 )
 
-// Checkpoint v8 (W1, Task 2, D5): the checkpoint pins the kernel's schedule
+// The checkpoint pins the kernel's schedule
 // and the protocol, and carries the durable cursor, which it does not hash.
 
 // liquidsAs is the liquid system declaring another law version or phase.
@@ -27,10 +27,10 @@ func (l liquidsAs) Spec() SystemSpec {
 	return spec
 }
 
-// boundIsland is the island state bound to the Task 1 production kernel.
-func boundIsland(t *testing.T) *State {
+// Use a small world to exercise checkpoint metadata independently of terrain.
+func boundWorld(t *testing.T) *State {
 	t.Helper()
-	s := islandState(t)
+	s := navFloor(t, 16)
 	if _, err := NewKernel(s, []System{LiquidSystem{}, ActionSystem{}}); err != nil {
 		t.Fatal(err)
 	}
@@ -61,8 +61,8 @@ func mustHash(t *testing.T, s *State) string {
 	return h
 }
 
-func TestCheckpointV8CarriesScheduleProtocolAndCursor(t *testing.T) {
-	s := boundIsland(t)
+func TestCheckpointCarriesScheduleProtocolAndCursor(t *testing.T) {
+	s := boundWorld(t)
 	before := mustHash(t, s)
 	s.SetDurableCursor(42)
 	if got := mustHash(t, s); got != before {
@@ -114,7 +114,7 @@ func TestCheckpointV8CarriesScheduleProtocolAndCursor(t *testing.T) {
 }
 
 func TestRestoreRejectsVersion8And9Checkpoints(t *testing.T) {
-	s := boundIsland(t)
+	s := boundWorld(t)
 	b, err := s.MarshalCheckpoint()
 	if err != nil {
 		t.Fatal(err)
@@ -133,7 +133,7 @@ func TestRestoreRejectsVersion8And9Checkpoints(t *testing.T) {
 }
 
 func TestRestoreRejectsOtherProtocol(t *testing.T) {
-	s := boundIsland(t)
+	s := boundWorld(t)
 	b, err := s.MarshalCheckpoint()
 	if err != nil {
 		t.Fatal(err)
@@ -150,7 +150,7 @@ func TestRestoreRejectsOtherProtocol(t *testing.T) {
 }
 
 func TestKernelRefusesAChangedSchedule(t *testing.T) {
-	saved := boundIsland(t)
+	saved := boundWorld(t)
 	b, err := saved.MarshalCheckpoint()
 	if err != nil {
 		t.Fatal(err)
@@ -208,7 +208,7 @@ func TestKernelRefusesAChangedSchedule(t *testing.T) {
 		}
 	})
 	t.Run("saved with no kernel", func(t *testing.T) {
-		unbound, err := islandState(t).MarshalCheckpoint()
+		unbound, err := navFloor(t, 16).MarshalCheckpoint()
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -216,11 +216,11 @@ func TestKernelRefusesAChangedSchedule(t *testing.T) {
 		if len(r.schedule) != 0 {
 			t.Fatalf("an unbound state saved schedule %v", r.schedule)
 		}
-		if _, err := NewKernel(r, []System{liquidsAs{version: 3}, ActionSystem{}}); err != nil {
-			t.Fatal(err)
+		if _, err := NewKernel(r, []System{LiquidSystem{}, ActionSystem{}}); !errors.Is(err, ErrScheduleChanged) {
+			t.Fatalf("bound a different kernel over an empty saved schedule: %v", err)
 		}
-		if want := []ScheduleEntry{{"liquids", 3, 5, 0}, {"actions", 2, 1, 0}}; !reflect.DeepEqual(r.schedule, want) {
-			t.Fatalf("bound schedule %v, want %v", r.schedule, want)
+		if _, err := NewKernel(r, nil); err != nil {
+			t.Fatal(err)
 		}
 	})
 }

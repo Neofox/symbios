@@ -38,6 +38,9 @@ type Bundle struct {
 }
 
 func NewBundle(m contracts.WorldManifest, catalog contracts.AssetManifest, start contracts.BlockWorld, id string) (*Bundle, error) {
+	if m.ProtocolVersion != contracts.CurrentProtocolVersion {
+		return nil, fmt.Errorf("world: manifest protocol %q unsupported, expected %q", m.ProtocolVersion, contracts.CurrentProtocolVersion)
+	}
 	if start.WorldID != m.WorldID || start.EventCursor != 0 || start.Epoch != nil {
 		return nil, fmt.Errorf("world: block export must identify the manifest world at tick zero without an epoch")
 	}

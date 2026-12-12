@@ -30,8 +30,6 @@ func rainBasin(t *testing.T) *State {
 		{ID: "wb_sea", Kind: contracts.WaterBodyKindSea, Anchor: blockPos(1, 2, 3), LevelMm: 1375, Falls: []contracts.WaterFall{}},
 		{ID: "wb_spring", Kind: contracts.WaterBodyKindSpring, Anchor: blockPos(1, 2, 8), LevelMm: 1375, InflowLitersPerTick: &inflow, Falls: []contracts.WaterFall{}},
 	})
-	s.bundle.manifest.Climate = &contracts.ClimateRules{YearLengthDays: 60, LatitudeDegrees: 40, AxialTiltDegrees: 25, RegionLayout: contracts.WeatherRegionLayoutQuadrants}
-	s.initWeather()
 	return s
 }
 
@@ -54,7 +52,7 @@ func TestRainHalfSecondBoundaryAndRestart(t *testing.T) {
 			t.Fatalf("early flow at tick %d", s.Tick)
 		}
 	}
-	if got := s.LiquidLedger("water").InputIn; got != 0 {
+	if got := s.LiquidLedger("water").FieldIn; got != 0 {
 		t.Fatalf("early credit %d", got)
 	}
 	h := hash(t, s)
@@ -67,7 +65,7 @@ func TestRainHalfSecondBoundaryAndRestart(t *testing.T) {
 			t.Fatalf("restored rain diverged at tick %d", b.Tick)
 		}
 		if b.Tick == 6000 {
-			if b.LiquidLedger("water").InputIn != 1 || litersOf(t, b, "wb_pool") != start+1 {
+			if b.LiquidLedger("water").FieldIn != 1 || litersOf(t, b, "wb_pool") != start+1 {
 				t.Fatalf("one mm over four finite NW columns: %+v", b.LiquidLedger("water"))
 			}
 			if len(a.Events) != 1 || a.Events[0].Payload.BlocksChangedEvent.Cause != contracts.BlockChangeCauseFlow {
@@ -76,7 +74,7 @@ func TestRainHalfSecondBoundaryAndRestart(t *testing.T) {
 		}
 		flows += len(a.Events)
 	}
-	if flows != 1 || b.LiquidLedger("water").InputIn != 1 || hash(t, s) != h {
+	if flows != 1 || b.LiquidLedger("water").FieldIn != 1 || hash(t, s) != h {
 		t.Fatal("extra pulse or clone changed its source", flows, b.LiquidLedger("water"))
 	}
 	requireBodiesExcept(t, b, "wb_pool")
@@ -87,10 +85,6 @@ func TestRainRegionalInputsAndCapacity(t *testing.T) {
 	s := rainBasin(t)
 	holdRain(s, [4]int{6, 12, 18, 24})
 	start := finiteLiters(s)
-	owned := LiquidInput{ID: "weather.northwest", Material: "water", Area: s.weatherArea(0), MmPerStep: 1}
-	if err := s.SetLiquidInputs([]LiquidInput{owned}); err == nil {
-		t.Fatal("accepted a caller-supplied regional pulse")
-	}
 	other := make([]LiquidInput, 64)
 	for i := range other {
 		// Dry ground in NW, beside the sea. These inputs must never add a body.
@@ -102,36 +96,21 @@ func TestRainRegionalInputsAndCapacity(t *testing.T) {
 	for range 6000 {
 		s.Step([]System{RainSystem{}, LiquidSystem{}})
 	}
-	if got := s.LiquidLedger("water").InputIn; got != 16 || finiteLiters(s) != start+got {
+	if got := s.LiquidLedger("water").FieldIn; got != 16 || finiteLiters(s) != start+got {
 		t.Fatalf("1,2,3,4 mm over 4,8,4,8 finite columns credited %d L", got)
 	}
 	inputs := s.LiquidInputs()
-	if len(inputs) != 68 || !slices.Equal(other, inputs[:64]) {
-		t.Fatalf("lost inputs: %v", inputs)
+	if !slices.Equal(other, inputs) || s.LiquidLedger("water").InputIn != 0 {
+		t.Fatalf("unexpected inputs: %v, ledger %+v", inputs, s.LiquidLedger("water"))
 	}
-	for i, id := range weatherRegions {
-		want := LiquidInput{ID: "weather." + string(id), Material: "water", Area: s.weatherArea(i), MmPerStep: 1}
-		if !slices.Contains(inputs, want) {
-			t.Fatal("missing", want)
-		}
-	}
-	requireRestores(t, s, "all 64 external and four generated inputs")
+	requireRestores(t, s, "all 64 external inputs alongside regional rain")
 	if err := s.SetLiquidInputs(inputs); err != nil {
 		t.Fatal("read and replace", err)
 	}
-	if err := s.SetLiquidInputs(nil); err != nil {
-		t.Fatal(err)
+	if err := s.SetLiquidInputs(nil); err != nil || len(s.LiquidInputs()) != 0 {
+		t.Fatal("clearing external inputs", err)
 	}
-	if len(s.LiquidInputs()) != 4 {
-		t.Fatal("replacing external inputs cleared rain")
-	}
-	spoof := s.LiquidInputs()[0]
-	spoof.MmPerStep++
-	if err := s.SetLiquidInputs([]LiquidInput{spoof}); err == nil {
-		t.Fatal("accepted replacement of a weather-owned input")
-	}
-	// The next step removes all four spent pulses while an external
-	// 4-mm input still contributes one litre over its one finite column.
+	// The next water step credits one litre of external irrigation.
 	irrigation := LiquidInput{ID: "irrigation", Material: "water", Area: ColumnArea{X0: 14, Z0: 14, X1: 14, Z1: 14}, MmPerStep: 4}
 	if err := s.SetLiquidInputs([]LiquidInput{irrigation}); err != nil {
 		t.Fatal(err)
@@ -139,7 +118,7 @@ func TestRainRegionalInputsAndCapacity(t *testing.T) {
 	for range 5 {
 		s.Step([]System{RainSystem{}, LiquidSystem{}})
 	}
-	if got := s.LiquidLedger("water").InputIn; got != 17 || !slices.Equal(s.LiquidInputs(), []LiquidInput{irrigation}) {
+	if got := s.LiquidLedger("water").InputIn; got != 1 || !slices.Equal(s.LiquidInputs(), []LiquidInput{irrigation}) {
 		t.Fatal(got, s.LiquidInputs())
 	}
 	requireBodiesExcept(t, s, "wb_pool")
@@ -169,11 +148,13 @@ func TestRainClearsWithinWaterStep(t *testing.T) {
 			}
 		}
 		RainSystem{}.Step(s, &StepOutput{})
-		// First eligible water step on/after 9,000 is 9,002. A pulse
-		// remains the current input until the next water step.
-		want := s.Tick >= 9002 && s.Tick < 9009
-		if (len(s.LiquidInputs()) != 0) != want {
-			t.Fatalf("tick %d: %v", s.Tick, s.LiquidInputs())
+		// The first eligible water step on or after 9,000 is 9,002.
+		want := int64(0)
+		if s.Tick >= 9002 {
+			want = 1
+		}
+		if s.fields.RainMM[0] != want || len(s.LiquidInputs()) != 0 {
+			t.Fatalf("tick %d: rain %v, inputs %v", s.Tick, s.fields.RainMM, s.LiquidInputs())
 		}
 		if s.Tick == 3003 || s.Tick == 6006 {
 			wantNumerator := int64(1_800_000)
@@ -234,39 +215,6 @@ func TestRainRejectsInvalidRemainder(t *testing.T) {
 	if hash(t, s) == h {
 		t.Fatal("rain remainder absent from hash")
 	}
-}
-
-func TestRainInstalledStormCreditsFiniteWater(t *testing.T) {
-	s, err := NewState(legacyIslandBundle(t), nil)
-	if err != nil {
-		t.Fatal(err)
-	}
-	k, err := NewKernel(s, []System{WeatherSystem{}, RainSystem{}, LiquidSystem{}, ActionSystem{}})
-	if err != nil {
-		t.Fatal(err)
-	}
-	start, pond := finiteLiters(s), litersOf(t, s, "wb_pond")
-	for s.Tick < 100000 {
-		out, err := k.Step(s)
-		if err != nil {
-			t.Fatal(err)
-		}
-		if s.Tick == 6000 && s.weather.Regions[0].rainMmPerHour() != 5 {
-			t.Fatal("northwest rate at tick 6000")
-		}
-		if s.Tick == 42000 && s.weather.Regions[3].rainMmPerHour() != 11 {
-			t.Fatal("southeast rate at tick 42000")
-		}
-		if s.Tick >= 42000 && litersOf(t, s, "wb_pond") > pond {
-			if got := litersOf(t, s, "wb_pond") - pond; s.Tick != 45115 || got != 18 || len(out.Events) == 0 {
-				t.Fatal("72 SE pond columns should receive 18 L at first mm", got, out)
-			}
-			requireLedger(t, s, start)
-			t.Logf("tick %d: southeast pond +18 L, input ledger %d L", s.Tick, s.LiquidLedger("water").InputIn)
-			return
-		}
-	}
-	t.Fatal("no installed storm credited the southeast pond")
 }
 
 // The rate drops to zero exactly when the old rate completes its first

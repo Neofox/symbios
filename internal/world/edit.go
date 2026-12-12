@@ -273,9 +273,7 @@ func completeBuild(s *State, actor *contracts.Entity, cmd contracts.ActionComman
 		return contracts.ActionReasonCodeInsufficientResources // unreachable: checkBuild counted the item
 	}
 	cells, water := s.editCell(c, m)
-	if s.fields != nil {
-		s.applyAmendment(c, s.bundle.fields.profiles[m].CompostDose)
-	}
+	s.applyAmendment(c, s.bundle.fields.profiles[m].CompostDose)
 	e := s.blocksChanged(contracts.BlockChangeCauseBuild, cells, nil)
 	e.Water = water
 	emitBlocksChanged(out, cmd, e)

@@ -15,8 +15,8 @@ func fieldTestInputs(t testing.TB) (contracts.WorldManifest, contracts.AssetMani
 	t.Helper()
 	m, cat := liquidTestInputs(t, 16, 16, 16, bt.Rules(16, 16, 16).Materials)
 	m.Blocks.Volume.Origin = contracts.Vec3{X: -8.5, Z: -0.5}
-	m.Climate = &contracts.ClimateRules{YearLengthDays: 60, LatitudeDegrees: 40, AxialTiltDegrees: 25, RegionLayout: contracts.WeatherRegionLayoutQuadrants}
-	m.Soil = &contracts.SoilRules{
+	m.Climate = contracts.ClimateRules{YearLengthDays: 60, LatitudeDegrees: 40, AxialTiltDegrees: 25, RegionLayout: contracts.WeatherRegionLayoutQuadrants}
+	m.Soil = contracts.SoilRules{
 		GroundwaterCapacityMm: 200, GroundwaterInitialFillPermille: 250,
 		Profiles: []contracts.SoilProfile{
 			{Material: "dirt", CapacityMm: 100, InitialFillPermille: 500, Nutrients: 3},
@@ -108,10 +108,10 @@ func TestW3FieldState(t *testing.T) {
 	if got, ok := permuted.FieldAt(bed); !ok || got != p {
 		t.Fatalf("palette permutation gave %+v, want %+v", got, p)
 	}
-	m.Soil = nil
-	legacy := liquidTestState(t, m, cat, fieldTestFill, nil)
-	if _, ok := legacy.FieldAt(bed); ok {
-		t.Fatal("fields enabled without soil rules")
+	m.Soil = contracts.SoilRules{Profiles: []contracts.SoilProfile{}}
+	rock := liquidTestState(t, m, cat, fieldTestFill, nil)
+	if sample, ok := rock.FieldAt(bed); !ok || sample.HasSoil || sample.GroundML != 0 {
+		t.Fatalf("expected support without roots or groundwater: %+v, %t", sample, ok)
 	}
 }
 
@@ -120,7 +120,9 @@ func TestW3FieldStateRules(t *testing.T) {
 		name   string
 		change func(*contracts.WorldManifest)
 	}{
-		{"missing climate", func(m *contracts.WorldManifest) { m.Climate = nil }},
+		{"old protocol", func(m *contracts.WorldManifest) { m.ProtocolVersion = "4.2.0" }},
+		{"missing climate", func(m *contracts.WorldManifest) { m.Climate = contracts.ClimateRules{} }},
+		{"missing soil", func(m *contracts.WorldManifest) { m.Soil = contracts.SoilRules{} }},
 		{"missing water", func(m *contracts.WorldManifest) { m.Blocks.Materials[bt.Water] = slurryMaterial() }},
 		{"duplicate profile", func(m *contracts.WorldManifest) { m.Soil.Profiles[1].Material = "dirt" }},
 		{"unknown profile", func(m *contracts.WorldManifest) { m.Soil.Profiles[0].Material = "absent" }},

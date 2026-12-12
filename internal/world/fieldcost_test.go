@@ -84,10 +84,10 @@ func TestW3WorkBoundsReference(t *testing.T) {
 	// The edit exposes a permeable floor that on subsequent exchanges
 	// can take water from the already flooded basin.
 	m := rock.bundle.manifest
-	soil := *m.Soil
+	soil := m.Soil
 	soil.Profiles = slices.Clone(soil.Profiles)
 	soil.Profiles[0].InfiltrationMmPerHour = 30
-	m.Soil = &soil
+	m.Soil = soil
 	_, cat := fieldTestInputs(t)
 	s := liquidTestState(t, m, cat, func(x, y, z int) uint16 { return rock.at(Cell{x, y, z}) }, nil)
 	awake := s.Clone()

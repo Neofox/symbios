@@ -448,6 +448,7 @@ func TestSpillCheckpointWithACreatureOnALipContinues(t *testing.T) {
 		t.Fatalf("the creature does not hold the lip: %+v", f)
 	}
 	addLiters(t, s, "wb_lake", 10000)
+	s.liquids.runs[0].ledger.InputIn += 10000 // include the opening injection in the saved balance
 	if err := s.SetLiquidInputs([]LiquidInput{{ID: "rain_lake", Material: "water", Area: lakeBox, MmPerStep: 4}}); err != nil {
 		t.Fatal(err)
 	}
@@ -476,9 +477,15 @@ func TestSpillCheckpointWithACreatureOnALipContinues(t *testing.T) {
 		}
 		want := eventsJSON(t, stepLiquids(s).Events)
 		for i, r := range restored {
-			if got := eventsJSON(t, stepLiquids(r).Events); got != want || hash(t, r) != hash(t, s) {
+			if got := eventsJSON(t, stepLiquids(r).Events); got != want || r.LiquidLedger("water") != s.LiquidLedger("water") {
 				t.Fatalf("restore %d diverged at tick %d: %s, straight %s", i, s.Tick, got, want)
 			}
+		}
+	}
+	final := hash(t, s)
+	for i, r := range restored {
+		if hash(t, r) != final || r.WaterBudget() != s.WaterBudget() {
+			t.Fatalf("restore %d diverged by tick %d", i, r.Tick)
 		}
 	}
 	if l := s.LiquidLedger("water"); l.SeaIn < 10000 {

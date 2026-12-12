@@ -11,7 +11,7 @@ import (
 // support has a zone. Contact wetness is independent of saturation.
 func (s *State) digYieldAt(c Cell, m contracts.BlockMaterial) []contracts.ItemStack {
 	item := *m.Yields
-	if s.fields != nil && s.bundle.fields.profiles[s.at(c)].MudEligible {
+	if s.bundle.fields.profiles[s.at(c)].MudEligible {
 		if bed, ok := s.FieldAt(c); ok && bed.HasSoil && bed.WaterML == bed.CapacityML {
 			item = "material.mud"
 		}
@@ -22,9 +22,6 @@ func (s *State) digYieldAt(c Cell, m contracts.BlockMaterial) []contracts.ItemSt
 // An amendment needs a receiving bed. Check this before taking the
 // item, even for a buried placement or a profile without its own soil.
 func (s *State) canAmend(c Cell, m uint16) bool {
-	if s.fields == nil {
-		return true
-	}
 	p := s.bundle.fields.profiles[m]
 	if p.CompostDose == 0 {
 		return true

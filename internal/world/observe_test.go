@@ -18,10 +18,6 @@ func observeWorld(t testing.TB) *State {
 	return workWorldWith(t, func(m *contracts.WorldManifest, _ *contracts.AssetManifest) { m.Perception = island.Perception })
 }
 
-func observeEnv() contracts.Environment {
-	return contracts.Environment{TimeOfDay: 0.25, Daylight: 0.5, Variables: []contracts.EnvironmentValue{}}
-}
-
 // On the flat work world every solid at y=2 has a visible top. Its only
 // other exposed block, the pool bed at (8,1,10), is hidden by the lip:
 // the ray to its top centre crosses z=10 before clearing y=3.
@@ -81,7 +77,7 @@ func observedScenery(t testing.TB, obs contracts.Observation, id contracts.Scene
 
 func mustObserve(t testing.TB, s *State, id contracts.EntityID) contracts.Observation {
 	t.Helper()
-	obs, err := Observe(s, id, observeEnv())
+	obs, err := Observe(s, id)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -139,9 +135,10 @@ func TestObserveProjectsBlocksAndScenery(t *testing.T) {
 	s := observeWorld(t)
 	setItems(t, s, "ent_000001", stack("block.ore", 1), stack("block.stone", 2), stack("food.apple", 1))
 	obs := mustObserve(t, s, "ent_000001")
+	wantEnv, ok := s.EnvironmentForRegion(contracts.WeatherRegionNorthwest)
 
 	if obs.WorldID != s.WorldID || obs.CreatureID != "ent_000001" || obs.Tick != s.Tick || obs.SimMillis != s.SimMillis() ||
-		!reflect.DeepEqual(obs.Environment, observeEnv()) {
+		!ok || !reflect.DeepEqual(obs.Environment, wantEnv) {
 		t.Fatalf("header %s %s %d %d %+v", obs.WorldID, obs.CreatureID, obs.Tick, obs.SimMillis, obs.Environment)
 	}
 
@@ -229,12 +226,12 @@ func TestObserveProjectsBlocksAndScenery(t *testing.T) {
 func TestObserveRefusesWhatCannotObserve(t *testing.T) {
 	s := observeWorld(t)
 	for _, id := range []contracts.EntityID{"ent_000099", "ent_000030"} {
-		if _, err := Observe(s, id, observeEnv()); err == nil {
+		if _, err := Observe(s, id); err == nil {
 			t.Fatalf("observed %s", id)
 		}
 	}
 	s.Entity("ent_000001").Transform.Position.Y = -1
-	if _, err := Observe(s, "ent_000001", observeEnv()); err == nil {
+	if _, err := Observe(s, "ent_000001"); err == nil {
 		t.Fatal("observed from outside the volume")
 	}
 }
@@ -261,7 +258,7 @@ func TestObserveCostIsBounded(t *testing.T) {
 		spec := s.volume.Spec()
 		s.Entity("ent_000001").Transform.Position = contracts.Vec3{X: spec.Origin.X + (float64(spot.at.X)+0.5)*spec.BlockMeters,
 			Y: spec.Origin.Y + float64(spot.at.Y)*spec.BlockMeters, Z: spec.Origin.Z + (float64(spot.at.Z)+0.5)*spec.BlockMeters}
-		obs, cost, err := observe(s, "ent_000001", observeEnv())
+		obs, cost, err := observe(s, "ent_000001")
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -361,7 +358,7 @@ func BenchmarkObserveSight(b *testing.B) {
 			placeCreature(b, s, "ent_000001", spot.at)
 			b.ReportAllocs()
 			for b.Loop() {
-				if _, err := Observe(s, "ent_000001", observeEnv()); err != nil {
+				if _, err := Observe(s, "ent_000001"); err != nil {
 					b.Fatal(err)
 				}
 			}

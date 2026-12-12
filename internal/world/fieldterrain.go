@@ -63,7 +63,7 @@ func (s *State) indexSurface(bed Cell) fieldSurface {
 
 // The terrain of a patch is sorted by column, then from lowest to highest.
 func (s *State) fieldColumn(x, z int) (*fieldPatch, []fieldSurface) {
-	if s.fields == nil || !s.volume.Inside(x, 0, z) {
+	if !s.volume.Inside(x, 0, z) {
 		return nil, nil
 	}
 	i, ok := s.fields.patchIndex(s.bundle.fields.patchKey(x, z))
@@ -82,9 +82,6 @@ func (s *State) fieldColumn(x, z int) (*fieldPatch, []fieldSurface) {
 // The liquid index maintains the highest fluid independently, even if
 // there is no supporting solid. Exactly one cell catches rain per column.
 func (s *State) rainSurface(x, z int) (Cell, bool) {
-	if s.fields == nil {
-		return Cell{}, false
-	}
 	_, col := s.fieldColumn(x, z)
 	top, _ := s.liquids.index.top(x, z)
 	if len(col) > 0 && col[len(col)-1].bed.Y > top {
@@ -138,7 +135,7 @@ func (s *State) wakeFieldNeighbours(c Cell) {
 // one-face edges, so no remote path survives an invalidated link.
 func (s *State) rebuildBeds(changed []Cell) {
 	f := s.fields
-	if f == nil || len(changed) == 0 {
+	if len(changed) == 0 {
 		return
 	}
 	rules := s.bundle.fields

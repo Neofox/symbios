@@ -55,19 +55,14 @@ func (s *State) tickFieldWork() *FieldWork {
 // FieldWork reads only the active offer list to determine its oldest age.
 func (s *State) FieldWork() FieldWork {
 	var age contracts.Tick
-	if s.fields != nil {
-		for _, o := range s.fields.Pools {
-			age = max(age, s.Tick-o.Since)
-		}
+	for _, o := range s.fields.Pools {
+		age = max(age, s.Tick-o.Since)
 	}
 	return s.fieldWork(age)
 }
 
 func (s *State) fieldWork(age contracts.Tick) FieldWork {
 	f := s.fields
-	if f == nil {
-		return FieldWork{}
-	}
 	var w FieldWork
 	if f.workTick == s.Tick {
 		w = f.work
@@ -160,9 +155,6 @@ func (f *fieldState) patchIndex(key patchKey) (int, bool) {
 // Cloning revokes the writer on both branches. The next write copies the
 // page directory once, and each changed patch only on its first write.
 func (f *fieldState) clone() *fieldState {
-	if f == nil {
-		return nil
-	}
 	f.owner = nil
 	out := *f
 	out.labStocks = nil
@@ -223,9 +215,6 @@ func (f *fieldState) setPatchKey(keys *[]patchKey, key patchKey, want bool) {
 // savedFields is a read-only view for the hash and checkpoint encoders.
 // Unexported geometry and copy-on-write tokens never enter the record.
 func (s *State) savedFields() *fieldRecord {
-	if s.fields == nil {
-		return nil
-	}
 	return &s.fields.fieldRecord
 }
 
@@ -296,11 +285,8 @@ func (c *rateCarry) add(z *fieldZone) bool {
 }
 
 func (s *State) restoreFields(r *fieldRecord) error {
-	if (s.bundle.fields == nil) != (r == nil) {
-		return fmt.Errorf("world: checkpoint fields differ from manifest soil")
-	}
 	if r == nil {
-		return nil
+		return fmt.Errorf("world: checkpoint fields are required")
 	}
 	geometry := s.fieldGeometry()
 	if len(r.Patches) != len(geometry) {

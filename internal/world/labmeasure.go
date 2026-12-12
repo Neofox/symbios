@@ -50,9 +50,6 @@ func (s *State) LabGroundAt(bed Cell) LabGround {
 func (s *State) LabTickReading() LabTickReading {
 	var a LabTickReading
 	f := s.fields
-	if f == nil {
-		return a
-	}
 	a.ActivePatches = len(f.Active)
 	a.QueuedSeeds = len(f.Surface.Seeds) - f.Surface.Cursor
 	a.UptakeML, a.UptakeNutrients = f.UptakeML, f.UptakeNutrients
@@ -343,9 +340,6 @@ type LabRegion struct {
 
 func (s *State) LabRegions() [4]LabRegion {
 	var out [4]LabRegion
-	if s.fields == nil {
-		return out
-	}
 	for i, id := range weatherRegions {
 		r := s.weatherArea(i)
 		out[i] = LabRegion{ID: id, Columns: int64((r.X1 - r.X0 + 1) * (r.Z1 - r.Z0 + 1)), RainRemainder: s.weather.Regions[i].RainRemainder}
@@ -386,7 +380,7 @@ func (s *State) LabWetColumns(visit func(x, z int)) {
 }
 func (s *State) LabWetColumn(x, z int) bool {
 	top, b := s.liquids.index.top(x, z)
-	if b == 0 || s.bundle.fields == nil {
+	if b == 0 {
 		return false
 	}
 	if s.liquids.index.liquidOf(b) == s.bundle.fields.water {

@@ -211,7 +211,7 @@ func (s *State) groundGrants(donors []int, dtMS int64, directions [4]int) []grou
 // Standalone calls need the same receiving limits as the scheduled
 // exchange. The latter reuses its existing pass and reservations.
 func (s *State) exchangeGroundwater(dtMS int64) {
-	if s.fields != nil && dtMS > 0 {
+	if dtMS > 0 {
 		s.beginSoilPass().exchangeGroundwater(dtMS)
 	}
 }

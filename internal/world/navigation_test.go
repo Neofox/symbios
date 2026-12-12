@@ -27,7 +27,15 @@ func readWorldJSON[T any](t testing.TB, path string) T {
 }
 
 func flatInputs(size int) (contracts.WorldManifest, contracts.AssetManifest) {
-	m := contracts.WorldManifest{WorldID: "wld_test", Clock: contracts.ClockRules{StepMillis: 100, BioStepMillis: 1000, DayLengthMillis: 86400000}, Blocks: bt.Rules(size, size, size), AssetManifestVersion: "test", Inventory: contracts.InventoryRules{Slots: 16, MaxStack: 32}, Placement: contracts.PlacementBounds{Max: contracts.BlockPos{X: int64(size - 1), Y: int64(size - 1), Z: int64(size - 1)}}}
+	m := contracts.WorldManifest{
+		ProtocolVersion: contracts.CurrentProtocolVersion, WorldID: "wld_test",
+		Clock:   contracts.ClockRules{StepMillis: 100, BioStepMillis: 1000, DayLengthMillis: 86400000},
+		Climate: contracts.ClimateRules{YearLengthDays: 60, LatitudeDegrees: 40, AxialTiltDegrees: 25, RegionLayout: contracts.WeatherRegionLayoutQuadrants},
+		Soil:    contracts.SoilRules{Profiles: []contracts.SoilProfile{}},
+		Blocks:  bt.Rules(size, size, size), AssetManifestVersion: "test",
+		Inventory: contracts.InventoryRules{Slots: 16, MaxStack: 32},
+		Placement: contracts.PlacementBounds{Max: contracts.BlockPos{X: int64(size - 1), Y: int64(size - 1), Z: int64(size - 1)}},
+	}
 	return m, contracts.AssetManifest{ManifestVersion: "test", VoxelSizeMeters: 0.0625}
 }
 func TestDynamicFootprintsFollowEntityChanges(t *testing.T) {

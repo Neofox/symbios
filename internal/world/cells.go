@@ -124,7 +124,7 @@ func (b *cellBatch) write(w cellWrite) bool {
 		}
 		body = w.Body
 	}
-	if s.fields != nil && from != w.M {
+	if from != w.M {
 		column := Cell{X: c.X, Z: c.Z}
 		if !b.rainColumns[column] {
 			if b.rainColumns == nil {
@@ -184,33 +184,31 @@ func (b *cellBatch) finish() []contracts.BlockCellChange {
 	}
 	s.refreshPages(b.pages)
 	s.liquids.markDirty(b.dirty)
-	if s.fields != nil {
-		var solids []Cell
-		for _, a := range b.done {
-			if s.solid(a.from) || s.solid(a.to) {
-				solids = append(solids, a.c)
-			}
-			// For air ↔ liquid, slotAt and top already reflect the
-			// batch. These writes never alter solid geometry or soil.
-			s.wakeFieldNeighbours(a.c)
+	var solids []Cell
+	for _, a := range b.done {
+		if s.solid(a.from) || s.solid(a.to) {
+			solids = append(solids, a.c)
 		}
-		if len(solids) > 0 {
-			s.rebuildBeds(solids)
+		// For air ↔ liquid, slotAt and top already reflect the
+		// batch. These writes never alter solid geometry or soil.
+		s.wakeFieldNeighbours(a.c)
+	}
+	if len(solids) > 0 {
+		s.rebuildBeds(solids)
+	}
+	var changed []Cell
+	for _, a := range b.done {
+		c := Cell{X: a.c.X, Z: a.c.Z}
+		if b.rainColumns[c] {
+			changed = append(changed, c)
+			s.countRainColumn(c.X, c.Z, 1)
+			s.indexWaterColumn(c.X, c.Z)
+			delete(b.rainColumns, c)
 		}
-		var changed []Cell
-		for _, a := range b.done {
-			c := Cell{X: a.c.X, Z: a.c.Z}
-			if b.rainColumns[c] {
-				changed = append(changed, c)
-				s.countRainColumn(c.X, c.Z, 1)
-				s.indexWaterColumn(c.X, c.Z)
-				delete(b.rainColumns, c)
-			}
-		}
-		slices.SortFunc(changed, compareBed)
-		for _, col := range changed {
-			s.refreshSurface(col)
-		}
+	}
+	slices.SortFunc(changed, compareBed)
+	for _, col := range changed {
+		s.refreshSurface(col)
 	}
 
 	// Contact wetness reads the batch's final cells, so each cell's bit is

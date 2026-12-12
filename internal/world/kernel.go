@@ -47,9 +47,8 @@ var knownFacets = []Facet{FacetEntities, FacetActions, FacetCommands, FacetBlock
 //     absent from the list is ignored);
 //   - a system that reads or writes a facet an earlier system writes without
 //     reaching that system through After, directly or transitively;
-//   - with ErrScheduleChanged, a schedule other than the non-empty one a
-//     restored checkpoint saved (checkpoint v8, D8), naming the first entry
-//     that differs. A checkpoint saved with no kernel binds to any.
+//   - with ErrScheduleChanged, a schedule other than the one a restored
+//     checkpoint saved (D8), naming the first entry that differs.
 //
 // Each system's own declaration is checked first, then the order, each in
 // list order, then the saved schedule. An error names the systems and facet

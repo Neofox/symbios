@@ -14,7 +14,7 @@ func (t *liquidTick) settleFields(spec liquidSpec, run *liquidRun) {
 	t.pools = nil
 	s := t.s
 	f, x := s.fields, s.liquids.index
-	if f == nil || spec.Material != s.bundle.fields.water {
+	if spec.Material != s.bundle.fields.water {
 		return
 	}
 	if s.routeSurface(surfaceVisitLimit) > 0 {
@@ -294,7 +294,7 @@ func (p *liquidPass) admitPool(bed Cell) bool {
 // waiting water on its own bed until the next routing pass.
 func (p *liquidPass) takeFloodedFilm(c Cell, b bodySlot) {
 	s := p.t.s
-	if s.fields == nil || p.spec.Material != s.bundle.fields.water || c.Y == 0 {
+	if p.spec.Material != s.bundle.fields.water || c.Y == 0 {
 		return
 	}
 	bed := Cell{c.X, c.Y - 1, c.Z}

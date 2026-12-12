@@ -292,7 +292,7 @@ func (s *State) restoreLiquids(saved []savedLiquid, inputs []LiquidInput, nextBo
 				return fmt.Errorf("world: checkpoint %s denied body %s is unknown or repeated", spec.Slug, id)
 			}
 		}
-		if in.PoolDenied && (s.bundle.fields == nil || spec.Material != s.bundle.fields.water) {
+		if in.PoolDenied && (spec.Material != s.bundle.fields.water) {
 			return fmt.Errorf("world: invalid pool admission debt for %s", spec.Slug)
 		}
 		run.poolDenied = in.PoolDenied
@@ -323,7 +323,7 @@ func (s *State) restoreLiquids(saved []savedLiquid, inputs []LiquidInput, nextBo
 			run.scans = slices.Clone(in.Scans)
 		}
 		if in.Ledger == nil || in.Ledger.FieldIn < 0 || in.Ledger.FieldOut < 0 ||
-			((s.bundle.fields == nil || spec.Material != s.bundle.fields.water) && (in.Ledger.FieldIn != 0 || in.Ledger.FieldOut != 0)) {
+			((spec.Material != s.bundle.fields.water) && (in.Ledger.FieldIn != 0 || in.Ledger.FieldOut != 0)) {
 			return fmt.Errorf("world: invalid checkpoint liquid ledger for %s", spec.Slug)
 		}
 		run.ledger = *in.Ledger

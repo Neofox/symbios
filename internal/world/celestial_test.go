@@ -15,7 +15,7 @@ func celestialWorld(t *testing.T, yearDays int64, latitude, tilt, start float64)
 	b := *navFloor(t, 16).bundle
 	b.manifest.Clock.DayLengthMillis = 60_000
 	b.manifest.Clock.StartTimeOfDay = start
-	b.manifest.Climate = &contracts.ClimateRules{YearLengthDays: yearDays, LatitudeDegrees: latitude,
+	b.manifest.Climate = contracts.ClimateRules{YearLengthDays: yearDays, LatitudeDegrees: latitude,
 		AxialTiltDegrees: tilt, RegionLayout: contracts.WeatherRegionLayoutQuadrants}
 	s, err := NewState(&b, nil)
 	if err != nil {
@@ -26,11 +26,7 @@ func celestialWorld(t *testing.T, yearDays int64, latitude, tilt, start float64)
 
 func celestialSampleAt(t *testing.T, s *State, tick contracts.Tick) CelestialSample {
 	t.Helper()
-	v, ok := s.CelestialAt(tick)
-	if !ok {
-		t.Fatalf("missing celestial sample at tick %d", tick)
-	}
-	return v
+	return s.CelestialAt(tick)
 }
 
 func TestCelestialEquinoxMidnightAndNoon(t *testing.T) {
@@ -178,12 +174,5 @@ func TestCelestialCheckpointAndArbitraryTick(t *testing.T) {
 	}
 	if hash(t, s) != initial || hash(t, r) != initial {
 		t.Fatal("sampling changed the authoritative state")
-	}
-}
-
-func TestCelestialLegacyManifest(t *testing.T) {
-	s := navFloor(t, 16)
-	if v, ok := s.CelestialAt(17); ok || v != (CelestialSample{}) {
-		t.Fatalf("sample for manifest without climate: %+v, available %v", v, ok)
 	}
 }

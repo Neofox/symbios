@@ -3,6 +3,7 @@ package world
 import (
 	"bytes"
 	"encoding/json/v2"
+	"reflect"
 	c "symbios/generated/go/contracts"
 	bt "symbios/internal/blocks/blockstest"
 	"sync"
@@ -26,19 +27,10 @@ func islandBundle(t testing.TB) *Bundle {
 	return installed
 }
 
-// The block-world regression suite hashes and checkpoints every tick. Keep its
-// original no-soil physical model independent of installed field evolution.
-func legacyIslandBundle(t testing.TB) *Bundle {
-	t.Helper()
-	b := *islandBundle(t)
-	b.manifest.Soil, b.fields = nil, nil
-	return &b
-}
-
 func islandState(t testing.TB) *State {
 	t.Helper()
 	_, entities := loadIsland(t)
-	s, err := NewState(legacyIslandBundle(t), entities)
+	s, err := NewState(islandBundle(t), entities)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -65,7 +57,13 @@ func TestCheckpointCarriesBlockChangesMidWalk(t *testing.T) {
 	s.setChunkRevision(s.volume.ChunkOf(1, 17, 1), 3)
 	s.setBlocksRevision(3)
 	raw, err := s.MarshalCheckpoint()
-	if err != nil || len(raw) >= 128<<10 {
+	if err != nil {
+		t.Fatal(err)
+	}
+	// Keep the sparse block checkpoint bound separate from the installed
+	// island's roughly 7.9 MB of field records.
+	fields, err := json.Marshal(s.savedFields())
+	if err != nil || len(raw)-len(fields) >= 128<<10 {
 		t.Fatal(len(raw), err)
 	}
 	restored, err := RestoreCheckpoint(raw, s.bundle)
@@ -76,11 +74,13 @@ func TestCheckpointCarriesBlockChangesMidWalk(t *testing.T) {
 		t.Fatal("fingerprint lost")
 	}
 	for range 50 {
-		stepWalk(s)
-		stepWalk(restored)
-		if hash(t, s) != hash(t, restored) {
+		if !reflect.DeepEqual(stepWalk(s), stepWalk(restored)) ||
+			!reflect.DeepEqual(s.Entity(cmd.CreatureID), restored.Entity(cmd.CreatureID)) {
 			t.Fatalf("diverged at tick %d", s.Tick)
 		}
+	}
+	if hash(t, s) != hash(t, restored) {
+		t.Fatal("restored walk changed state")
 	}
 }
 

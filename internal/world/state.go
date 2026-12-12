@@ -41,7 +41,7 @@ type State struct {
 	Commands       *CommandBook
 
 	// schedule is the kernel's schedule: the one NewKernel last bound, or the
-	// one RestoreCheckpoint loaded. scheduleSaved marks a non-empty restored
+	// one RestoreCheckpoint loaded. scheduleSaved marks a restored
 	// schedule, which NewKernel must match (D8). durableCursor is the last seq
 	// whose effects the state includes. The checkpoint saves all three; the
 	// hash covers none.
@@ -105,8 +105,19 @@ func (s *State) TimeOfDay() float64 {
 	return fraction
 }
 
-// Insert adds an entity with an existing ID (loading world data or restoring).
+// Insert adds an entity with an existing ID and initializes its root record.
 func (s *State) Insert(e contracts.Entity) error {
+	if err := s.insertEntity(e); err != nil {
+		return err
+	}
+	if e.Kind == contracts.EntityKindFlora {
+		s.fields.insertRoot(e.ID)
+	}
+	return nil
+}
+
+// A restore loads the matching saved roots after it verifies the entities.
+func (s *State) insertEntity(e contracts.Entity) error {
 	if _, dup := s.entities[e.ID]; dup {
 		return fmt.Errorf("world: duplicate entity %s", e.ID)
 	}
@@ -120,9 +131,6 @@ func (s *State) Insert(e contracts.Entity) error {
 	s.entities[e.ID] = &c
 	i, _ := slices.BinarySearch(s.order, e.ID)
 	s.order = slices.Insert(s.order, i, e.ID)
-	if s.fields != nil && e.Kind == contracts.EntityKindFlora {
-		s.fields.insertRoot(e.ID)
-	}
 	return nil
 }
 
@@ -144,9 +152,7 @@ func (s *State) Remove(id contracts.EntityID) bool {
 		return false
 	}
 	delete(s.entities, id)
-	if s.fields != nil {
-		s.fields.removeRoot(id)
-	}
+	s.fields.removeRoot(id)
 	i, _ := slices.BinarySearch(s.order, id)
 	s.order = slices.Delete(s.order, i, i+1)
 	return true
@@ -182,8 +188,8 @@ type hashDoc struct {
 	Entities   []contracts.Entity   `json:"entities"`
 	Commands   []CommandRecordState `json:"commands"`
 	Liquids    []savedLiquid        `json:"liquids"`
-	Weather    *weatherState        `json:"weather,omitzero"`
-	Fields     *fieldRecord         `json:"fields,omitzero"`
+	Weather    *weatherState        `json:"weather"`
+	Fields     *fieldRecord         `json:"fields"`
 	Inputs     []LiquidInput        `json:"inputs"`
 	NextBody   uint64               `json:"nextBody"`
 }

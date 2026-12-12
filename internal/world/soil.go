@@ -18,17 +18,11 @@ func (SoilSystem) Spec() SystemSpec {
 		Writes: []Facet{FacetFields}}
 }
 func (SoilSystem) Cadence(s *State) int {
-	if s.fields == nil {
-		return 0
-	}
 	return (WeatherSystem{}).Cadence(s)
 }
 
 func (SoilSystem) Dirty(s *State) []int {
 	f := s.fields
-	if f == nil {
-		return nil
-	}
 	x := s.liquids.index
 	var chunks []int
 	for _, site := range f.Floor {
@@ -69,7 +63,7 @@ func (SoilSystem) Dirty(s *State) []int {
 
 func (sys SoilSystem) Step(s *State, _ *StepOutput) {
 	step := contracts.Tick(sys.Cadence(s))
-	if step == 0 || s.Tick < step || s.Tick%step != 0 {
+	if s.Tick < step || s.Tick%step != 0 {
 		return
 	}
 	s.exchangeSoil(int64(step) * s.StepMillis)
@@ -81,7 +75,7 @@ type soilForcing struct {
 }
 
 func (s *State) soilForcing() [4]soilForcing {
-	sky, _ := s.CelestialAt(s.Tick)
+	sky := s.CelestialAt(s.Tick)
 	var out [4]soilForcing
 	for i, r := range s.weather.Regions {
 		out[i] = soilForcing{int64(r.TemperatureDeciC), int64(r.transmittedLight(sky)) / 4000}
@@ -120,7 +114,7 @@ func mergePatchKeys(a, b []patchKey) []patchKey {
 
 func (s *State) exchangeSoil(dtMS int64) {
 	f := s.fields
-	if f == nil || dtMS <= 0 {
+	if dtMS <= 0 {
 		return
 	}
 	// The kernel interval is <=300999 ms. Bound intermediates for

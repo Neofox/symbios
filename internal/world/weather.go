@@ -67,10 +67,7 @@ func (r regionalWeather) cloudTarget() int {
 }
 
 func (s *State) initWeather() {
-	sky, ok := s.CelestialAt(0)
-	if !ok {
-		return
-	}
+	sky := s.CelestialAt(0)
 	temp, humidity := weatherTargets(sky)
 	w := &weatherState{}
 	for i, id := range weatherRegions {
@@ -98,18 +95,15 @@ func (WeatherSystem) Spec() SystemSpec {
 	return SystemSpec{Version: 1, Reads: []Facet{FacetWeather}, Writes: []Facet{FacetWeather}}
 }
 func (WeatherSystem) Cadence(s *State) int {
-	if s.bundle.manifest.Climate == nil {
-		return 0
-	}
 	return int((weatherIntervalMillis + s.StepMillis - 1) / s.StepMillis)
 }
 
 func (w WeatherSystem) Step(s *State, _ *StepOutput) {
 	cadence := w.Cadence(s)
-	if cadence == 0 || int64(s.Tick)%int64(cadence) != 0 {
+	if int64(s.Tick)%int64(cadence) != 0 {
 		return
 	}
-	sky, _ := s.CelestialAt(s.Tick)
+	sky := s.CelestialAt(s.Tick)
 	temp, humidity := weatherTargets(sky)
 	next := *s.weather
 	next.UpdatedTick = s.Tick
@@ -180,11 +174,11 @@ func (r regionalWeather) transmittedLight(sky CelestialSample) int {
 // measurement retains the tick at which weather last stepped.
 func (s *State) EnvironmentForRegion(id contracts.WeatherRegion) (contracts.Environment, bool) {
 	i := slices.Index(weatherRegions[:], id)
-	if i < 0 || s.weather == nil {
+	if i < 0 {
 		return contracts.Environment{}, false
 	}
 	r := s.weather.Regions[i]
-	sky, _ := s.CelestialAt(s.Tick)
+	sky := s.CelestialAt(s.Tick)
 	light := float64(r.transmittedLight(sky)) / 4_000_000
 	value := func(v contracts.EnvironmentVariable, n float64, unit contracts.SensorUnit, t contracts.Tick) contracts.EnvironmentValue {
 		return contracts.EnvironmentValue{Variable: v, Value: n, Unit: unit, Source: contracts.EnvironmentSourceSimulated, Freshness: contracts.FreshnessFresh, UpdatedTick: t}
@@ -203,10 +197,8 @@ func (s *State) EnvironmentForRegion(id contracts.WeatherRegion) (contracts.Envi
 
 // WorldEnvironment samples the fixed installed spawn quadrant (ADR 0013).
 func (s *State) WorldEnvironment() contracts.Environment {
-	if e, ok := s.EnvironmentForRegion(contracts.WeatherRegionSoutheast); ok {
-		return e
-	}
-	return contracts.Environment{TimeOfDay: s.TimeOfDay(), Daylight: 0.5, Variables: []contracts.EnvironmentValue{}}
+	e, _ := s.EnvironmentForRegion(contracts.WeatherRegionSoutheast)
+	return e
 }
 
 // All weather checkpoint members are required. Inspect the JSON shape before
@@ -261,11 +253,8 @@ func (w *weatherState) UnmarshalJSON(data []byte) error {
 }
 
 func (s *State) restoreWeather(w *weatherState) error {
-	if (s.bundle.manifest.Climate == nil) != (w == nil) {
-		return fmt.Errorf("world: checkpoint weather differs from the manifest climate")
-	}
 	if w == nil {
-		return nil
+		return fmt.Errorf("world: checkpoint weather is required")
 	}
 	cadence := contracts.Tick((WeatherSystem{}).Cadence(s))
 	if w.UpdatedTick < 0 || w.UpdatedTick > s.Tick || w.UpdatedTick%cadence != 0 {

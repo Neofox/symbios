@@ -20,11 +20,11 @@ import (
 //     over the entities.
 //
 // Sight tests are bounded by each candidate's distance from the eye.
-// Distance ties break by volume index or ID. env is the fallback environment
-// on manifests without regional weather (I5). recentEvents and knownPlaces
+// Distance ties break by volume index or ID. The environment is sampled
+// at the creature's feet. recentEvents and knownPlaces
 // stay empty until a scheduler feeds them. The result shares no memory with s.
-func Observe(s *State, creature contracts.EntityID, env contracts.Environment) (contracts.Observation, error) {
-	obs, _, err := observe(s, creature, env)
+func Observe(s *State, creature contracts.EntityID) (contracts.Observation, error) {
+	obs, _, err := observe(s, creature)
 	return obs, err
 }
 
@@ -47,7 +47,7 @@ const (
 // scenery pass examines.
 type observeCost struct{ CellReads, Pages, Props, WaterColumns int }
 
-func observe(s *State, id contracts.EntityID, env contracts.Environment) (contracts.Observation, observeCost, error) {
+func observe(s *State, id contracts.EntityID) (contracts.Observation, observeCost, error) {
 	var cost observeCost
 	e := s.entities[id]
 	if e == nil || e.Kind != contracts.EntityKindCreature || e.Creature == nil {
@@ -59,14 +59,7 @@ func observe(s *State, id contracts.EntityID, env contracts.Environment) (contra
 		return contracts.Observation{}, cost, fmt.Errorf("world: creature %s stands outside the block volume", id)
 	}
 	self := copyEntity(*e)
-	if regional, ok := s.EnvironmentForRegion(s.weatherRegionAt(feet.X, feet.Z)); ok {
-		env = regional
-	} else {
-		env.Variables = slices.Clone(env.Variables)
-	}
-	if env.Variables == nil {
-		env.Variables = []contracts.EnvironmentValue{}
-	}
+	env, _ := s.EnvironmentForRegion(s.weatherRegionAt(feet.X, feet.Z))
 	spec := s.volume.Spec()
 	visible := s.visibleEntities(self)
 	obs := contracts.Observation{
@@ -211,7 +204,7 @@ func (s *State) nearbyBlocks(from contracts.Vec3) ([]contracts.ObservedBlock, in
 // A visible side alone reveals no moisture on the surface above. Missing
 // soil is distinct from dry soil. Standing water can cover either.
 func (s *State) groundCondition(eye contracts.Vec3, bed Cell) *contracts.GroundCondition {
-	if s.fields == nil || !s.sightRay(eye, bed, Cell{Y: 1}) {
+	if !s.sightRay(eye, bed, Cell{Y: 1}) {
 		return nil
 	}
 	f, ok := s.FieldAt(bed)

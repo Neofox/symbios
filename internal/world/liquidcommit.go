@@ -23,14 +23,13 @@ func (x *liquidIndex) bedDepthMM(bed Cell, material uint16) int64 {
 // occupied. Recheck the offers next step. Resolve surviving reservations
 // now, while the previous anchor list can still identify a merge.
 func (s *State) reconcileFieldReceivers() {
-	if f := s.fields; f != nil {
-		f.poolCapped = false
-		if len(f.PoolRain) > 0 {
-			s.reassignPoolRain()
-		}
-		if len(f.Withdrawals) > 0 {
-			s.beginSoilPass()
-		}
+	f := s.fields
+	f.poolCapped = false
+	if len(f.PoolRain) > 0 {
+		s.reassignPoolRain()
+	}
+	if len(f.Withdrawals) > 0 {
+		s.beginSoilPass()
 	}
 }
 

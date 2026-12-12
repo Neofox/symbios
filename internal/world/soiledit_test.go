@@ -19,7 +19,7 @@ func soilEditManifest(t *testing.T, fill int64) contracts.WorldManifest {
 	m.Clock.StartTimeOfDay = 0.5
 	m.Climate.LatitudeDegrees, m.Climate.AxialTiltDegrees = 0, 0
 	m.Inventory.Slots = 1
-	m.Soil = &contracts.SoilRules{GroundwaterCapacityMm: 200, Profiles: []contracts.SoilProfile{
+	m.Soil = contracts.SoilRules{GroundwaterCapacityMm: 200, Profiles: []contracts.SoilProfile{
 		{Material: "dirt", CapacityMm: 100, InfiltrationMmPerHour: 20, InitialFillPermille: 500},
 		{Material: "loam", CapacityMm: 100, InfiltrationMmPerHour: 24, DrainageMmPerHour: 8, InitialFillPermille: fill, Nutrients: 7, MudEligible: true},
 		{Material: "peat", CapacityMm: 160, InfiltrationMmPerHour: 16, DrainageMmPerHour: 2, InitialFillPermille: fill, Nutrients: 11, MudEligible: true},

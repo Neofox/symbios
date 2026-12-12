@@ -188,7 +188,7 @@ func liquidStateWorld(t *testing.T) *State {
 	run.dirty = []int32{5, workDug[3]}
 	run.waiting = []liquidWait{{Cell: int64(workDug[5]), Reason: reasonDepth}}
 	run.scans = []liquidScan{{Body: "wb_test", Layer: 2}}
-	run.ledger = liquidLedger{SpringOut: 1, SeaIn: 2, SeaOut: 3, InputIn: 4}
+	run.ledger = liquidLedger{SpringOut: 1, SeaIn: 8, SeaOut: 3, InputIn: 4}
 	slot, _ := s.liquids.index.slotOf("wb_test")
 	s.liquids.index.setLips(slot, []int32{workDug[6]})
 	if err := s.SetLiquidInputs([]LiquidInput{{ID: "rain_a", Material: "water", Area: ColumnArea{X0: 0, Z0: 0, X1: 3, Z1: 3}, MmPerStep: 8}}); err != nil {
@@ -243,6 +243,14 @@ func TestLiquidStateRoundTripsAndIsHashed(t *testing.T) {
 		}
 		if hash(t, s) != base {
 			t.Fatalf("editing %s in a clone changed the original", name)
+		}
+		// After testing the isolated hash mutation, match the pool volume
+		// to the changed ledger so the checkpoint is physically valid.
+		switch name {
+		case "springOut", "seaOut", "inputIn":
+			addLiters(t, c, "wb_test", 1)
+		case "seaIn":
+			addLiters(t, c, "wb_test", -1)
 		}
 		if hash(t, roundTrip(t, c)) != hash(t, c) {
 			t.Fatalf("%s does not round-trip", name)

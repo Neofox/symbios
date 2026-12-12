@@ -42,17 +42,16 @@ type fieldRules struct {
 
 func (b *Bundle) compileFields() error {
 	m := b.manifest
-	if m.Soil == nil {
-		return nil
-	}
-	if m.Climate == nil {
-		return fmt.Errorf("world: soil requires climate")
+	// json/v2 encodes a nil slice as []. Require an explicit profile list
+	// so a zero-value SoilRules cannot stand in for a missing configuration.
+	if m.Soil.Profiles == nil {
+		return fmt.Errorf("world: soil profiles are required")
 	}
 	// Check even manifests built directly in Go. Axes <=4096 make the size
 	// product safe. Capacity <=10,000 mm and fill <=1,000 keep the largest
 	// opening product at 16 * 250 * 10,000 * 1,000, well within int64.
 	v := m.Blocks.Volume
-	for _, rule := range []contracts.Contract{v, m.Clock, *m.Climate, *m.Soil} {
+	for _, rule := range []contracts.Contract{v, m.Clock, m.Climate, m.Soil} {
 		if _, err := contracts.Encode(rule); err != nil {
 			return fmt.Errorf("world: soil: %w", err)
 		}
@@ -217,9 +216,6 @@ func openingFill(capacityML, fillPermille int64) (wholeML, remainderUL int64) {
 
 func (s *State) initFields() {
 	soil := s.bundle.manifest.Soil
-	if soil == nil {
-		return
-	}
 	f := &fieldState{}
 	f.Patches = s.fieldGeometry()
 	for _, p := range f.Patches {
@@ -250,7 +246,7 @@ func (p *fieldPatch) zoneAt(bed Cell) *fieldZone {
 }
 
 // FieldAt samples a supporting solid, including a non-soil surface.
-// A disabled field system, air, liquid or buried block has no sample.
+// Air, liquid and buried blocks have no sample.
 func (s *State) FieldAt(bed Cell) (FieldSample, bool) {
 	p, column := s.fieldColumn(bed.X, bed.Z)
 	j, ok := slices.BinarySearchFunc(column, bed, compareSurface)
@@ -264,7 +260,7 @@ func (s *State) FieldAt(bed Cell) (FieldSample, bool) {
 			out.FilmML = s.fields.rainML(p, column[j].region)
 		}
 		// Water transmits direct light. Only a higher solid screens it.
-		sky, _ := s.CelestialAt(s.Tick)
+		sky := s.CelestialAt(s.Tick)
 		r := &s.weather.Regions[column[j].region]
 		out.LightPermille = int64(r.transmittedLight(sky)) / 4000
 	}
