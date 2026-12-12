@@ -1,7 +1,9 @@
 package runtime_test
 
 import (
+	"bytes"
 	"context"
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -108,6 +110,18 @@ func TestMindClientValidatesBothDirections(t *testing.T) {
 	}
 	if res.DecisionProposal == nil || res.DecisionProposal.Provider != contracts.CognitionProviderRuleBased {
 		t.Fatalf("unexpected result %+v", res)
+	}
+	// A complete proposal plus whitespace fills the limit exactly. A
+	// trailing byte outside that prefix must not evade validation.
+	payload := append(resRaw, bytes.Repeat([]byte(" "), (1<<20)-len(resRaw))...)
+	large := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, hr *http.Request) {
+		_, _ = w.Write(payload)
+		_, _ = w.Write([]byte("!"))
+	}))
+	defer large.Close()
+	oversized := &runtime.MindClient{BaseURL: large.URL, Token: "secret"}
+	if _, err := oversized.Decide(t.Context(), req); !errors.Is(err, runtime.ErrMindUnavailable) {
+		t.Errorf("oversized response: %v", err)
 	}
 	bad := &runtime.MindClient{BaseURL: srv.URL, Token: "wrong"}
 	if _, err := bad.Decide(context.Background(), req); err == nil {

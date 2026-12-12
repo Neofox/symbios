@@ -52,9 +52,12 @@ func (c *MindClient) Decide(ctx context.Context, req contracts.DecisionRequest) 
 		return out, fmt.Errorf("%w: %v", ErrMindUnavailable, err)
 	}
 	defer resp.Body.Close()
-	raw, err := io.ReadAll(io.LimitReader(resp.Body, maxMindResponse))
+	raw, err := io.ReadAll(io.LimitReader(resp.Body, maxMindResponse+1))
 	if err != nil {
 		return out, fmt.Errorf("%w: %v", ErrMindUnavailable, err)
+	}
+	if len(raw) > maxMindResponse {
+		return out, fmt.Errorf("%w: response exceeds %d bytes", ErrMindUnavailable, maxMindResponse)
 	}
 	if resp.StatusCode != http.StatusOK {
 		apiErr, derr := contracts.Decode[contracts.APIError](raw)
