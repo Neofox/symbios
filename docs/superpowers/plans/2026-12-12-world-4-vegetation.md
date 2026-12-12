@@ -717,3 +717,17 @@ CI, isolated PostgreSQL with no skips, race, assets, fixtures, production web, f
 A pilot peak of 14 cohorts left too little room for weather variation. At the actual refusal all 16 cohorts were shrub seeds from the previous 32 days. Test a shorter viable period for **all** short-lived pioneers, retaining the existing expiry and litter laws. This amendment extends only the pioneer viability lower bound from half to one quarter of the original 75 days, or 18.75 days. Older dormant stock may no longer bridge a long drought. Use the same profiles in every world, and rerun the full pilot and all recovery controls. Inspect the opening parent mix and delays on both layouts. Keep the original beds and geometry, natural weather, 16 cohorts, 64 seeds per support and all ecological and timing requirements. No intervention to rescue a gap.
 
 Retain 20261211 as the sole pilot seed. Reserve the next integers after both prior validation seeds, **20261208** for the controls and both repeats, **20261220** for the two held-out histories. Generate only opening commitments until independent review. The failed 20261219 island may additionally be replayed as a recorded regression, never as an unused validation case. Freeze 1 and its checker remain reproducible at `dea46ee`. The final release script must bind only the reviewed replacement set.
+
+### T21 · Freeze 2 for independent review · 13 December 2026
+
+The [second calibration](2026-12-12-world-4-calibration.md#freeze-2-calibration-13-december-2026) at `3a4b0954f3704747017534fad20eae0960666be8` has file SHA-256 `631aae621b3f6813506f40ece9a7f80ec33307e60421f30a87f83f1b278b7982`. At `c53fb2d` the shared pioneer viability changed to 18.75 days and the mature tree interval to 144 simulated hours. No changes to the schedule, opening stocks, weather, eligibility, supports, inputs, verifier or pass conditions in the Freeze 1 tables above. Keep all three region hashes. No validation clock advanced before approval.
+
+| Input commitment | Arms | SHA-256 |
+| --- | ---: | --- |
+| 20261211 pilot | 135 | `94db4db416b7cb45952379fa69cfe31686a3f67326e0f9a9b0d95a77cf06e68b` |
+| 20261208 controls and independent forest repetitions | 132 | `aa3ba91a5067354d3666a6e5a9179cc69ac24e4397047894556e0d79c52a874f` |
+| 20261220 held-out forests | 2 | `9f30b5ba709c7e2709bcda56ea5a1f3ecad56260afbb007dc8435b61d4f8fece` |
+
+All 135 arms passed under `.data/w4.2ZM0jy4w`. The island had pioneer dominance on days 7–41, trees on days 42–180 and fresh canopy for 147 days. Peak pressure fell to 9/16 cohorts. Basin pioneers led days 3–122 and trees days 123–180. Two basin species met both diversity checks. One tree recruited from parents alone in the grove. The three-year **known** 20261219 regression in `.data/w4/ref-c53fb2d.v4rgbpuA/regression` passed with zero denials and 9 pioneer days followed by 153 tree days. This replay cannot count as fresh evidence.
+
+The same M2 Pro and pinned tools measured 26,682 vs 26,570 ticks/s, 235,257,856 vs 235,814,912 bytes RSS and 10,612,683 vs 11,536,135 checkpoint bytes for the initial W3.1 / W4 pair. All six further pairs passed under variable load. Warm p95 and p99 were 16.8 ms. The 51,840,000-tick water run, five Chrome checks, `make test` and production build passed. The new release trials still require both stores and independent validation.
