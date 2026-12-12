@@ -237,7 +237,7 @@ func watchWeather(ctx context.Context, c *websocket.Conn, data runtime.WorldData
 		return err
 	}
 	var target contracts.Tick
-	limit := contracts.Tick((1<<53 - 1) / data.Manifest.Clock.StepMillis)
+	limit := labTickLimit(data.Manifest.Clock)
 	_, err := runtime.RunLab(data, limit, func() time.Time { return time.Unix(0, 0) }, func(s *world.State, events []contracts.WorldEvent) error {
 		if err := writeLabEvents(ctx, c, s.Tick, events); err != nil {
 			return err
@@ -268,7 +268,7 @@ func (v *fieldView) watchFields(ctx context.Context, c *websocket.Conn, data run
 	var target contracts.Tick
 	var previousCursor contracts.EventCursor
 	bed := cellAt(v.start.DefaultSupport)
-	limit := contracts.Tick((1<<53 - 1) / data.Manifest.Clock.StepMillis)
+	limit := labTickLimit(data.Manifest.Clock)
 	_, err := runtime.RunLabWithInputs(data, limit, func() time.Time { return time.Unix(1800000000, 0) }, inputs, func(s *world.State, events []contracts.WorldEvent) error {
 		if s.DurableCursor()-previousCursor > labBatchEvents {
 			return errors.New("lab batch event limit reached")

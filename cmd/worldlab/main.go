@@ -27,6 +27,11 @@ func main() {
 	}
 }
 
+// Both reports and streams must represent simulated milliseconds exactly.
+func labTickLimit(clock contracts.ClockRules) contracts.Tick {
+	return contracts.Tick((1<<53 - 1) / clock.StepMillis)
+}
+
 func run(args []string, progress io.Writer) error {
 	if len(args) > 0 && args[0] == "hydrology" {
 		return runHydrology(args[1:], progress)
@@ -56,7 +61,7 @@ func run(args []string, progress io.Writer) error {
 	if err != nil {
 		return err
 	}
-	if *ticks > (1<<53-1)/data.Manifest.Clock.StepMillis {
+	if contracts.Tick(*ticks) > labTickLimit(data.Manifest.Clock) {
 		return errors.New("weather tick limit exceeds the simulated millisecond range")
 	}
 

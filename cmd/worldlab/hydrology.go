@@ -44,17 +44,20 @@ func runHydrology(args []string, progress io.Writer) error {
 	if f.NArg() != 0 || *out == "" || *period < 1 || *period > 1<<53-1 || *ticks < int64(d.duration) {
 		return fmt.Errorf("%s requires -out DIR, at least %d ticks and a positive sample period", d.name, d.duration)
 	}
-	if e = os.Mkdir(*out, 0755); e != nil {
-		return e
-	}
 	var trials []*trial
-	for _, arm := range arms(d) {
+	for i, arm := range arms(d) {
 		data, in, e := experimentFor(*name, arm)
 		if e != nil {
 			return e
 		}
-		if *ticks > (1<<53-1)/data.Manifest.Clock.StepMillis {
+		if contracts.Tick(*ticks) > labTickLimit(data.Manifest.Clock) {
 			return fmt.Errorf("hydrology tick limit exceeds the simulated millisecond range")
+		}
+		// Reserve the run only after validating the duration against its clock.
+		if i == 0 {
+			if err := os.Mkdir(*out, 0755); err != nil {
+				return err
+			}
 		}
 		dir := *out
 		if arm != "" {

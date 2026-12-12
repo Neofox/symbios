@@ -20,8 +20,13 @@ import (
 func TestW3Experiments(t *testing.T) {
 	out := filepath.Join(t.TempDir(), "irrigation")
 	var progress bytes.Buffer
-	if err := run([]string{"hydrology", "-case", "irrigation", "-out", out, "-ticks", "1"}, &progress); err == nil {
-		t.Fatal("truncated gate accepted")
+	for _, ticks := range []string{"1", "90071992547410"} { // too short, then > 2^53-1 simulated ms
+		if err := run([]string{"hydrology", "-case", "irrigation", "-out", out, "-ticks", ticks}, &progress); err == nil {
+			t.Fatalf("invalid duration %s accepted", ticks)
+		}
+		if _, err := os.Stat(out); !os.IsNotExist(err) {
+			t.Fatalf("invalid duration %s reserved the output directory: %v", ticks, err)
+		}
 	}
 	if err := run([]string{"hydrology", "-case", "irrigation", "-out", out}, &progress); err != nil {
 		t.Fatal(err)
