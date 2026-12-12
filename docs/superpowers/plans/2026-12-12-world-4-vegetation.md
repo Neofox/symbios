@@ -280,15 +280,15 @@ Run all commands in the worktree under `mise exec --` with `OPENAI_API_KEY`, ope
 
 **Interfaces.** Consume T4 checkpoint and T12 batches. Produce `runtime.ProductionSystems() []world.System` in shared order before `withActions`, and the existing `RunLabWithInputs` and `Restore` paths using that exact schedule.
 
-- [ ] **Red.** `TestW4Restart` and `TestW4Schedule` compare uninterrupted and crash/replay hashes and semantic events through germination, cohort merge, harvest and decay. Require `if snapshotAfterFailure.Blocks != snapshotBefore.Blocks || framesPublished != 0 { t.Fatal("uncommitted publication") }`. Inject a failed commit with 65 changes, truncate a batch and corrupt each schedule field.
+- [x] **Red.** `TestW4Restart` and `TestW4Schedule` compare uninterrupted and crash/replay hashes and semantic events through germination, cohort merge, harvest and decay. Require `if snapshotAfterFailure.Blocks != snapshotBefore.Blocks || framesPublished != 0 { t.Fatal("uncommitted publication") }`. Inject a failed commit with 65 changes, truncate a batch and corrupt each schedule field.
 
-- [ ] Run `go test -count=1 ./internal/runtime ./cmd/runtime -run "W4|Restart|Schedule|Parity"`. Expect failure. The production registry lacks vegetation.
+- [x] Run `go test -count=1 ./internal/runtime ./cmd/runtime -run "W4|Restart|Schedule|Parity"`. Expect failure. The production registry lacks vegetation.
 
-- [ ] **Implement.** Use only `ProductionSystems` in runtime and experiment paths, preserving pinned rain injection. Bind exact phases. Exercise the installed script on the 100 ms clock and a shifted test world at another allowed cadence. Validate event parts in `stampEvents` before commit. Reject a checkpoint cursor in a partial batch. Do not expose partial batches under slow-subscriber backpressure. Replay recorded commands and full inputs, allowing only epoch and wall metadata to differ. Verify store refusal before writes under a mismatched protocol, bundle or law and compare private run and production snapshots. Keep smoke deadlines and the revision-based pond check.
+- [x] **Implement.** Use only `ProductionSystems` in runtime and experiment paths, preserving pinned rain injection. Bind exact phases. Exercise the installed script on the 100 ms clock and a shifted test world at another allowed cadence. Validate event parts in `stampEvents` before commit. Reject a checkpoint cursor in a partial batch. Do not expose partial batches under slow-subscriber backpressure. Replay recorded commands and full inputs, allowing only epoch and wall metadata to differ. Verify store refusal before writes under a mismatched protocol, bundle or law and compare private run and production snapshots. Keep smoke deadlines and the revision-based pond check.
 
-- [ ] **Green.** Repeat the focused command and require PASS. Run `make db-test` on a disposable local PostgreSQL ≥16 instance with `GOFLAGS=-v` and verify no database skips. Run `TestW4Restart` in both stores, including scripted harvesting in a supported trial fixture. Require file/PostgreSQL parity plus restored event order.
+- [x] **Green.** Repeat the focused command and require PASS. Run `make db-test` on a disposable local PostgreSQL ≥16 instance with `GOFLAGS=-v` and verify no database skips. Run `TestW4Restart` in both stores, including scripted harvesting in a supported trial fixture. Require file/PostgreSQL parity plus restored event order.
 
-- [ ] Commit `Run vegetation on the shared kernel and replay entire batches`.
+- [x] Commit `Run vegetation on the shared kernel and replay entire batches`.
 
 ### Task 14 · 3D and World · Bind the woodland and preserve authored variants
 
@@ -619,3 +619,9 @@ Controller review approved species validation and all three named records. The F
 `go test ./internal/world -run "W4PlantDiff|Blocks|Scenery" -count=1` went red on unchanged bands and soil-driven condition changes, then green. `make test` passed. PostgreSQL and smoke skipped.
 
 ★ Independent review approved ordered batches and same-tick action changes. Capture happens before soil withdrawal. Existing edit construction, harvest invalidation and clone handling suffice. T13 will cover a fresh recruit in the reconstruction test and verify recovery.
+
+### T13 · `3f33bf1..5b5b1c4`
+
+`go test -count=1 ./internal/runtime ./cmd/runtime -run "W4|Restart|Schedule|Parity"` went red then green. `go test -count=1 ./internal/runtime ./internal/world -run "W4MaximumStream|W4PlantDiff|W4RestartFailure"` and `make test` passed. `GOFLAGS=-v bash .data/w4/db-test.sh` ran `make db-test` against a disposable PostgreSQL 18.7 socket. All four packages passed, including `TestW4Restart/file` and `/postgres`, zero skips in `.data/w4/db13.log`. Smoke skipped.
+
+★ Review approved shared activation, refusal of partial checkpoints and replay of 65 births, a harvest, seed merge and decay. A synthetic 1,024-part stream backfilled in pages of 500, 500 and 24. The T12 insertion test now reconstructs a real recruit. T17 checks the received summary before publishing.
