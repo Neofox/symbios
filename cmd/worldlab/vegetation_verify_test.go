@@ -344,3 +344,26 @@ func TestW4VerificationClippedLanding(t *testing.T) {
 		t.Fatal("accepted impossible seed flight")
 	}
 }
+
+func TestW4VerificationGroveOrder(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		tree c.Tick
+		want bool
+	}{{"earlier", 90000, false}, {"simultaneous", 108000, false}, {"later", 900000, true}} {
+		t.Run(tc.name, func(t *testing.T) {
+			arms := map[string]*armProof{}
+			for _, arm := range []string{"bank", "parents", "neither", "flood", "both"} {
+				arms[arm] = newArmProof(c.LabReport{})
+			}
+			arms["bank"].firstTree, arms["parents"].firstTree = 1, 1
+			p := arms["both"]
+			p.recruit(&history{species: "flora.shrub", born: 108000}, []c.Slug{"gap"}, 181)
+			p.recruit(&history{species: "flora.oak", born: tc.tree}, []c.Slug{"gap"}, 181)
+			p.pioneer.firstEnd, p.tree.firstEnd, p.canopy.firstEnd = 6, 11, 25
+			if err := verifyMatrix("grove", arms); (err == nil) != tc.want {
+				t.Fatalf("wrong recruitment order verdict: %v", err)
+			}
+		})
+	}
+}

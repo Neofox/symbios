@@ -174,6 +174,9 @@ func verifyMatrix(name string, arms map[string]*armProof) error {
 		if flood.gapBirths >= both.gapBirths && flood.floodDays < both.floodDays+10 {
 			return fmt.Errorf("no flooding effect")
 		}
+		if both.firstTree <= both.firstPioneer {
+			return fmt.Errorf("grove tree recruitment must follow pioneers, pioneer/tree ticks %d/%d", both.firstPioneer, both.firstTree)
+		}
 		return both.succession()
 	case "scale":
 		x, y := arms["dense"], arms["expanded"]
