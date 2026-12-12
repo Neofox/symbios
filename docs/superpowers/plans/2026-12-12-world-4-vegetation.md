@@ -786,3 +786,30 @@ On 13 December 2026 Jérôme chose to keep the strict gate open and preserve the
 These trials used previously seen weather. Their setup patches are archived separately from the active simulation. The [last comparison](2026-12-12-world-4-calibration.md#prospective-light-test-failed-on-opposite-outcomes) had both a tree-led gap and a shrub-led gap. An ecologically plausible local outcome can still fail the required succession test.
 
 The CSV distinguishes the independent gate result from successful completion of the simulation. It records the first failed check, input and event digests, final state and checksum of the daily series. Its SHA-256 is `1ddb7095d8f197ab887310794efabf189e0900b961a43437a9667cb3ea4de70c`. All 4,935 files indexed under `.data/w4.qW55Xfnw` passed checksum verification. The local `.data/w4/W4-basin-results.zip` packages the index, source patches, 25 daily series, logs, manifests and report files. Its SHA-256 is `e4df906049f44c1baac3abe6b17b1b1de0ab772716e4bc81db95042cc419662f`. Full checkpoints and large raw tables stay in the local run directories.
+
+### Verification after branch review
+
+The whole-branch review covered `36a9729..7fa6cf7`. The independent follow-up on `135b6f3..84fa4ca` confirmed all four fixes. Both Mind decision paths can select a plant product. Opening and restored populations reject overlapping stem footprints. The lab now checks whether a seed could travel to the reported landing and compares each plant’s nutrient stock with its checkpoint. Only synthetic test fixtures needed different stem geometry. The installed profiles, climates and succession criteria stayed fixed.
+
+The controller checked `84fa4ca` against the stored Freeze 2 exports. The [separate pilot repeat](2026-12-12-world-4-calibration.md#independent-island-repeat-and-disposition) in `b7f025a` used the earlier binary. No new validation seed was used.
+
+- `make ci` exited 0, including smoke, with 489 contract, 51 Mind and 531 web tests. The default run skips database tests. `env GOFLAGS=-v bash .data/w4/db-test.sh` ran `make db-test` in an isolated PostgreSQL cluster and exited 0 with no skips.
+- `go test -count=1 -race ./internal/world ./internal/runtime ./cmd/worldlab -run 'W4|W3FieldSocket'` exited 0 in all three packages.
+- `bash scripts/verify-vegetation.sh .data/w4.qoaHfaou` exited 1 at the first basin succession failure. The controller also verified every directory separately so the remaining results were checked. All five control groups and all three island runs passed. Both repeated basin histories failed succession and the held-out basin fell short of two established species.
+- All 11 independently computed daily files matched the originals byte for byte across 90,177 data rows. The three failed histories remain in that count. Local commands, individual exit codes, logs and copies of the daily summaries are in `.data/w4/integrity-review`.
+
+The following commands show the separate verification for each directory. Use a new destination for any repeat. The failing checks leave complete daily files for comparison.
+
+```bash
+base=.data/w4.qoaHfaou
+dest=.data/w4/integrity-review
+mkdir "$dest" || exit 1
+go build -o "$dest/worldlab" ./cmd/worldlab || exit 1
+for folder in check-{lineage,competition,geometry,products,grove} forest-{basins,island}-{first,repeat,held}
+do
+  status=0
+  "$dest/worldlab" verify-vegetation -out "$base/$folder" -csv "$dest/$folder.csv" || status=$?
+  printf '%s exit=%s\n' "$folder" "$status"
+  cmp "$dest/$folder.csv" "$base/$folder.csv" || exit 1
+done
+```
