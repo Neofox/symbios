@@ -6,6 +6,8 @@
 
 **W4 vegetation remains open.** [Follow a carrot and its offspring](/lab#follow-a-carrot-lineage) from a recorded experiment. The second validation passed all 130 controlled trials and all three island runs. Each landscape must also sustain at least two species with established offspring through years two and three. Only shrub met that standard in the three new basin runs.
 
+The [follow-up basin comparisons](/lab#can-either-group-stay-ahead) kept the same strict criteria. Eight of 25 runs passed. No starting stand passed all five climates.
+
 The [first validation](/lab#can-trees-return-too-quickly) failed on the island. In the second validation both island histories finished with seven living species. The repeated runs matched across 193 files on each landscape. [The basin openings](/lab#when-seeds-cannot-take-root) show how flooding and nearby plants can block local recovery.
 
 | Phase | What you can verify |

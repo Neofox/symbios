@@ -77,6 +77,14 @@ Its bed at (8, 7, 2) was vacant, with suitable soil and at most 4 mm of water. I
 
 On the same terrain with seed 20261220 two birches did sprout in the gap. New crowns covered at least 26 of 64 faces for ten days. Across the entire landscape, only shrub had at least three established offspring at both year ends. [The release remains open](/roadmap).
 
+## Can either group stay ahead?
+
+Yes. A separate comparison used the same five weather histories for each of five starting stands. Eight of the 25 runs passed. None of the stands passed under all five histories.
+
+The last stand gave every founder enough potential light at the start. In one climate, birches arrived first and trees held the majority from day 10 through day 180. In another, shrubs held it from day 3 onward. Only two pine seeds reached that opening. One expired. The other sprouted and died from nutrient stress before forming a crown.
+
+The gate still requires five consecutive days of pioneer dominance followed by five consecutive days of tree dominance. Finishing a three-year run with balanced water, nutrients and biomass is one part of that test. [W4 remains open](/roadmap).
+
 ## Can a pond disappear?
 
 Yes. The wetland trial starts with an 8 L pond above saturated gravel. With an empty groundwater reserve, the last pool cell disappears at tick 15,000. The soil still holds water. Rain returns after tick 216,000 and a new pool reaches 632 mm at tick 219,000. In the paired run, a full reserve keeps the soil saturated throughout the dry interval.

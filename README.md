@@ -14,6 +14,8 @@ After `mise install` and `pnpm install --frozen-lockfile`, run `mise exec -- sh 
 
 **13 December 2026 · W4 vegetation remains open.** The [basin trials](docs/superpowers/plans/2026-12-12-world-4-calibration.md#freeze-2-basins) missed the required offspring counts. A tracked carrot produced a fertile descendant on another bed. [Follow the lineage](docs/wiki/lab.md#follow-a-carrot-lineage) in a recorded run. A single dig in the irrigation experiment raised the downstream carrot’s condition from 46% to 68.7% after two simulated hours. [Compare the captures in the local wiki](http://127.0.0.1:4174/lab) or [run the experiment](#private-world-lab).
 
+The [W4 release decision](docs/superpowers/plans/2026-12-12-world-4-vegetation.md#release-decision) keeps the strict gate open. The [25 basin comparisons](docs/superpowers/evidence/2026-12-13-w4-basins.csv) record both successful and failed outcomes.
+
 The historical [W3.1 checks](docs/superpowers/plans/2026-12-12-world-3-1-foundation.md#final-review-and-verification) matched W3 across 96 CSVs and 24 event digests. Water and nutrients balanced at every one of 28,517 samples. The repeat covered ten controlled cases, two years in the alternate basins and 60,000 ticks on Genesis Island.
 
 - [W3.1](docs/superpowers/plans/2026-12-12-world-3-1-foundation.md) requires regional weather and ground fields in every world. The Go kernel runs the same laws for live ticks, recovery and private experiments.

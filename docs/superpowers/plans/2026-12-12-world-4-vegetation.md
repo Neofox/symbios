@@ -2,6 +2,8 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
+**Status · 13 December 2026.** The strict W4 release gate remains open. The implementation and checker are on the review branch. [Read the decision and preserved results](#release-decision).
+
 **Goal:** Demonstrate a living, moving forest whose future depends on seed supply, light, space, water and nutrients, from one carrot lineage through verified multi-year succession on unrelated terrain.
 
 **Architecture:** Go owns an indexed plant population. Soil allocates finite resources, vegetation settles competing changes, and actions consume the committed result. The live observer, private 3D viewer and chart reader use generated projections from the same kernel.
@@ -464,11 +466,11 @@ Proposed release thresholds below must be checked against measured pilots. T21 r
 
 **Interfaces.** Consume the T21 signed-off freeze and run verifier. Produce `bash scripts/verify-vegetation.sh DIR` with a nonzero exit for any missing or failed gate. Each directory holds the named validation arms and a freeze digest.
 
-- [ ] **Red.** Start with `empty="$(mktemp -d)"`. `if bash scripts/verify-vegetation.sh "$empty"; then exit 1; fi` must diagnose missing manifest, repetition or layout. Drop one event digest from a complete pilot copy and require a second failure.
+- [x] **Red.** Start with `empty="$(mktemp -d)"`. `if bash scripts/verify-vegetation.sh "$empty"; then exit 1; fi` must diagnose missing manifest, repetition or layout. Drop one event digest from a complete pilot copy and require a second failure.
 
-- [ ] Run `bash scripts/verify-vegetation.sh "$empty"`. Expect failure. Missing script, followed by a descriptive refusal after implementation.
+- [x] Run `bash scripts/verify-vegetation.sh "$empty"`. Expect failure. Missing script, followed by a descriptive refusal after implementation.
 
-- [ ] **Implement.** Implement the final directory checker invoked by the release commands below. Run the commands separately. Verify the input freeze, both layouts and exact same-seed equivalence. Exercise a real observer through vegetation while retaining all existing breach checks. Include a late read after soil exchange. Re-run W3 gated cases, both stores, production build, private desktop/mobile viewer, and the current wiki. Report measured differences against W3.1. Keep old proof tables versioned. Update all six W4 roadmap boxes and W7 evidence only when proved.
+- [x] **Implement.** Implement the final directory checker invoked by the release commands below. Run the commands separately. Verify the input freeze, both layouts and exact same-seed equivalence. Exercise a real observer through vegetation while retaining all existing breach checks. Include a late read after soil exchange. Re-run W3 gated cases, both stores, production build, private desktop/mobile viewer, and the current wiki. Report measured differences against W3.1. Keep old proof tables versioned. Update all six W4 roadmap boxes and W7 evidence only when proved.
 
 - [ ] **Green.** Require the empty and corrupt inputs to fail for the right reasons and `bash scripts/verify-vegetation.sh "$out"` to pass. Record every exit and artifact. Commission the final independent whole-branch review from `36a9729`, resolve findings and rerun affected gates, including frozen runs after semantic changes. Check `git diff --check 36a9729..HEAD`. Keep this branch available for integration review.
 
@@ -766,3 +768,21 @@ Test a forest edge along the long axis of the plot. Reserve one full crown diame
 The last diagnostic placed 13 of 16 light-demanding shrubs under two taller crowns. Additive shade reached 1,080‰, capped at 1,000‰, with no possibility of meeting the species minimum while those crowns remain. An independent calculation reproduced all 550 opening readings. Keep the shadowed diagnostic and the current reference checkout separate.
 
 Before any further validation, test one deterministic admission check on the same candidate positions and phases. Process eligible shrub sites first, then canopy candidates in stable order. Admit a tree only if that addition allows every admitted founder to meet its minimum light under an unobstructed 1,000‰ sky using the common crown calculation. Alternate species by accepted tree ordinal to avoid a systematic species bias when a site is skipped. No relocation or thinning during simulation. Require actual opening potential light on each plant and both species in the upper population. Test the calculation against the simulation, on the original and an irregular plot. Keep all prior restrictions and the five-climate requirement. If unsuccessful, preserve the observed comparison without promoting it to a release or drawing any fresh seed.
+
+### Release decision
+
+On 13 December 2026 Jérôme chose to keep the strict gate open and preserve the results. The checker remains bound to Freeze 2. Its expected outcome on the recorded matrix is a nonzero exit. The two unused seeds reserved for a possible third validation have not been run. No third candidate was approved. Task 22’s failure checks and implementation are complete. The green gate and release sign-off remain unchecked.
+
+[Freeze 2](2026-12-12-world-4-calibration.md#freeze-2-disposition) passed all 130 control executions and three island runs. The repeated basin and its independent weather run did not maintain two established populations. The separate [25 basin diagnostics](../evidence/2026-12-13-w4-basins.csv) held the same laws fixed. Every trial reached 77,760,000 ticks with zero accounting residuals. Eight passed the ecological checks. No opening passed in all five climates.
+
+| Diagnostic starting stand | Passed out of five |
+| --- | ---: |
+| Valley with maturity starting at 950‰ | 1 |
+| Valley with maturity starting at 825‰ | 1 |
+| Upland strips | 0 |
+| Forest edge | 3 |
+| Forest edge screened for light | 3 |
+
+These trials used previously seen weather. Their setup patches are archived separately from the active simulation. The [last comparison](2026-12-12-world-4-calibration.md#prospective-light-test-failed-on-opposite-outcomes) had both a tree-led gap and a shrub-led gap. An ecologically plausible local outcome can still fail the required succession test.
+
+The CSV distinguishes the independent gate result from successful completion of the simulation. It records the first failed check, input and event digests, final state and checksum of the daily series. Its SHA-256 is `1ddb7095d8f197ab887310794efabf189e0900b961a43437a9667cb3ea4de70c`. All 4,935 files indexed under `.data/w4.qW55Xfnw` passed checksum verification. The local `.data/w4/W4-basin-results.zip` packages the index, source patches, 25 daily series, logs, manifests and report files. Its SHA-256 is `e4df906049f44c1baac3abe6b17b1b1de0ab772716e4bc81db95042cc419662f`. Full checkpoints and large raw tables stay in the local run directories.
