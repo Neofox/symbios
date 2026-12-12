@@ -1,0 +1,426 @@
+# W4 vegetation calibration and validation commitments
+
+This record accompanies [Task 21 and the validation procedure](2026-12-12-world-4-vegetation.md). The pilot used **20261211 only**. The validation design uses **20261207** for each short case and for two fresh, independent runs on each reference layout, then **20261219** once on each layout. Only opening data for the validation seeds was constructed. No validation clock advanced during calibration.
+
+**Candidate** — profiles and measured build `0f559c3`, browser proof `09aff0a` and `353a974`, observations and case definitions `bb8a3d2`, generated fixture `9d23aa9`, independent verifier `c19a8e0` and `ba482b2`, basin opening `32fb34f` and external grove stands `e935e90`. The plan ledger names the commit containing this document. Validation may start only after the independent freeze review and both records agree.
+
+## Gates fixed before validation
+
+One day lasts 43,200,000 simulated ms or 432,000 ticks at 100 ms. Each year is 60 days. Three years run to tick **77,760,000**, including **25,921** regular samples every 3,000 ticks from zero. The grove runs through **77,760,181**. Every tick runs, including all rain, drought, cold and flood intervals. The observation calendar adds action, trace and comparison ticks. A short diagnostic never qualifies.
+
+The schedule is weather 1 / 3,000, rain 2 / 5, soil 2 / 3,000, liquids 4 / 5, vegetation 1 / 3,000 and actions 3 / 1, each at phase zero. These are law versions and tick periods. Protocol 6.0.0, checkpoint 11 and block format 2 apply throughout.
+
+| Scope | Requirement |
+| --- | --- |
+| Every arm | Match the opening bundle, roster, command history, forcing, schedule, comparison ticks, input and run digests. Require complete canonical rows including zeros, all checkpoints, generated-contract validation, correct terminal status and inventory, unique owners, full support height and every transfer. Zero water residual in mL and µL, zero soil, total nutrient and biomass residuals at each check. Any technical saturation, unobserved transfer, missing transition, forced respawn, failed restore, truncation or replay drift fails. Ecological obstruction and loss still count. |
+| Lineage | One known carrot seed, every stage, fertile traced descendant off the parent bed, failed seed and litter return within 60 days. Identical state, semantic events and canonical ecology series with tracing off. No birth without seeds. The dry comparison must show drought. |
+| Competition and geometry | Ten days. Verify grant shortfalls in paired scarce water and nutrient plots and their ID reversals, isolated shade and denied growth. Require identical first establishment time and closing vegetation budget for the translated and rotated trial. One survivor of two competing seeds at first establishment, a later lower-bed recruit under the removed deck, two excavated seeds in burial, off-map loss at the edge, no spontaneous birth in the bare plot. |
+| Products | All 21 products across eligible, immature, depleted, inventory-full and untouched arms. One real matching inventory credit and reserve debit per yield. Reject incorrect action histories and selectors. Taking the seed crop must remove the matched later release. |
+| Grove `both` and each forest | First fresh pioneer in the fixed gap by day 30 and fresh tree ID by day 90. The living tree crown **union** must cover ≥16 of 64 eligible faces for ten consecutive daily samples ending by day 150. Each qualifying day requires a contribution from a tree newly rooted inside the gap. Also measure that subset’s union separately. No credit just for opening overhang. |
+| Dominance | A pioneer group over half the nonzero live gap biomass for five consecutive daily samples, followed by the tree group over half for five consecutive days. A tie or empty day breaks a streak. Count whole plants by their support, include prepaid crop, exclude dormant seeds, litter and withered owners. Shrub and berry are pioneers. Oak, pine, birch, maple, round, apple and plum are trees. Other species remain in the denominator. |
+| Grove controls | All arms start the recovery clock after successful clearance at tick 181. The bank and parents arms must each recruit a fresh tree in the gap. Neither source means zero births everywhere. Require fewer gap recruits under flood or ≥10 additional flooded days versus `both`. A flooded day has at least 32 gap faces at ≥125 mm depth. |
+| Global forest diversity | At least two species must each have a living established child observed together with its parent and ≥3 independently established offspring at both year 2 and year 3 ends. Established means a traced post-opening recruit at young, mature or fruiting stage with its own occupied support. At least two species must each hold ≥5% of global live mass on ≥30 of days 121–180. Keep all extinctions, immigration and temporary reversals visible. |
+| Repetition | Compare independent runs of 20261207 byte-for-byte for canonical series, ordered semantic event digest, comparison checkpoints and final state hashes. Each repeat and each held-out run must independently pass its gates. No averaging away failures. A failed freeze requires a new record and an unused validation seed before any recalibration. |
+| Work and performance | Equal active work under unchanged local conditions on 1× and 4× area, no quiet-tick growth scans, no per-tick history retained in the kernel and no new roots for landmarks. On the same host require island headless throughput ≥50% of W3.1 and peak RSS and checkpoint bytes each ≤2× W3.1. Require warm balanced 1440 × 900 p95 frame interval ≤33.3 ms. |
+
+`worldlab verify-vegetation -out DIR -csv NEW_FILE` independently checks a complete arm matrix and optionally emits daily CSV. A successful exit is essential, since a diagnostic failure may leave a partial CSV. The verifier streams the sampled budgets and receipts, reconstructs seed ordinals through merge and remap, checks the next unused scenery ID against opening props, and matches restored owners, crop, soil and surface observations. Gap area comes from radius disks, positive shade, living crown height and exposed solid soil. A solid roof blocks coverage. Water above the highest soil face does not itself erase a crown. The verifier rechecks local occupancy against each selected support. A nonzero seed trajectory can hit a cliff immediately. The verifier accepts a return to the launch column only at the original support with an adjacent solid in reach at the restored launch height. Open air, the map boundary and a different support height never certify such a return. Daily samples use exact whole-day ticks, offset by 181 in the grove.
+
+In the daily CSV, `living` and `mass` are per species. Divide by `totalMass` only when positive. `richness` is the number of species with live stems. `births`, `immigrants` and `extinctions` are cumulative. An immigrant germinates locally from a parent rooted outside the region. A loss to zero is counted at the first compared tick after positive occupancy, even when recolonization occurs before the next daily row. The grove clearance itself therefore appears in local losses. `establishedGlobal`, `overlapGlobal` and `globalShareDays` belong to that species worldwide. Gap mass, face counts and consecutive-day counters repeat on each species row for the same arm and day. `treeDays` starts only after the qualifying pioneer streak. The daily reader retains full zero rows. File digests detect accidental replacement. Authenticating a run to a third party would also require a trusted external copy of those digests.
+
+## Calibration history
+
+All changes were opening data or shared catalog parameters under the approved bounds. No natural reference weather was pinned. Neither reference received commands, an actor, a seeded gap, selective help or terrain editing. The island keeps its installed geometry and original founders. All controls use the same ecological laws. Diagnostic roots below are under `.data/`. Their receipts remain separate from the final matrix. In `w4.nLnCGksJ`, `w4.W9mctMUy`, `w4.de9riCuC` and the superseded `w4.NZwidNOc/pilot-grove`, superseded non-island CSV and JSONL files over 1 MiB now have a `.gz` suffix and the original file hashes are in `compressed.sha256`. The calibration scripts used 432,000-tick diagnostic samples where indicated, with budget and transfer recording at every vegetation interval.
+
+| Pilot observations | Decision and retained evidence |
+| --- | --- |
+| Starting point `0d2c37a` | In `w4.ZdGApbYx` the basin stand lost all live plants by day 38 and ended without seed or litter. The sealed flat grove accumulated 4,626 mm of water by day 180. Its brief early trees could not support sustained recovery. The initial island recorded 4,912 waterlogging deaths. Its 1,236 living plants across nine species at opening fell to 45 at year one, then 15 shrubs at year two and six shrubs at year three, with final biomass 129. In `w4/task-19-checks/lineage-steady` four hours/day of 1 mm/h rain left the annual unable to complete the required fertile succession. |
+| First adjustment | `w4.WjBKLY1x` used the perennial suitability, stage durations and stress tolerance below, with production 30 for pioneers and 24 for trees, half nutrient demand including oak. The carrot retained 45-day seed viability. Five hours/day of 1 mm/h rain produced a fertile child but left two dormant seeds with no observed expiry. The grove’s external oak moved from x=20 to x=22 to separate adjacent crowns. The sealed plot still lost its stand. The southern basin stand at z=29 failed opening validation and moved to z=28. `w4.KS9vIe82` retained 10 pines, 13 birches and 12 shrubs and observed 222 births, but the selected lower gap did not recruit a tree. |
+| Second adjustment | `w4.gNg9MFdt` halved carrot viability to 22.5 days, raised tree production to 32, reduced pioneer production to 24 and restored oak demand to 4 units/day. The tracked carrot child fruited on a new bed and seven seeds expired. The grove had only four consecutive pioneer days. Relocating the western stand to a floodplain removed the eligible basin window. A western margin at z=10 in `w4.4enQeG9E` had tree dominance without sustained pioneers. |
+| Third adjustment | `w4.yyOHDuw6` used final pioneer production 27. The grove first held pioneer dominance for six days, with trees ahead from day seven, but still submerged later. The western basin shrub at z=8 left no eligible window. `w4.t8K20XhK` used z=9 and birch z=13, yielding pioneers alone in the gap. `w4.5fsUUvqO` used birch z=10 and pine z=13, which doubled shade on nearby trees. `w4.OJHhXBbK` moved pine to z=15 and tested birch opening progress 500‰. Trees dominated too early. `w4.1ZInRiVh` used 100‰ for that birch stand, and observed both sustained majorities and repeated local loss. |
+| Common downstream boundary | The grove has the same downstream sea receiver at x=31 in every arm. The flood arm adds a basin rim, initial pool and full groundwater. A shrub initially overlapped the stone rim at x=18, so the external shrubs moved to x=19 across all source arms. `w4.ZWagiLqz` verified startup. `w4.1ZInRiVh` observed recovery without late universal submergence in the open control. |
+| Opening reference rule | The old count-only ranking in `w4.W9mctMUy` selected island (192,27,144), with a single distant pine and three shrub sources. Its early releases missed the gap. Before the final pilot, `w4.RNw7w44m` compared opening geometry only. The same source and tie-break rule below now applies on both layouts. |
+| Scale control | The 32×32 and 64×64 plots straddled different climate seams, changing owner, population and transfer history. The final 64×64 and 128×128 plots use the same side of each seam. The 24×24 soil core stays fixed. `w4.nLnCGksJ/pilot-scale` is the failed match. `w4.nLnCGksJ/matched-scale` is the corrected pilot. |
+| Seed bank limit | At tick 30,975,000 in `w4.W9mctMUy`, a shrub seed from `scn_010465` reached (346,52,68). That bed already held 20 seeds across 16 cohorts. The limit is technical, so the island failed. The full run recorded 1,132 refusals. The revised gap in `w4.nLnCGksJ` did not change the laws or the seed bank. At diagnosis, counts of live cohorts per species at one support reached 16 for shrub, five for apple, four for birch, pine and round, three for maple, two for oak and one for berry. Counting only the past 37.5 days brought the observed shrub peak to 13. This is a retrospective estimate. |
+| Pioneer viability and release | `0324fce` shortened seed viability from 75 to 37.5 days and restored the original three-day fruiting period for shrub and berry across every layout. No capacity changed. The full rerun in `w4.de9riCuC` gave its first basin gap tree at 5,610,000 and shrub at 7,002,000. Trees led throughout occupancy. The independent verifier rejected this arm despite 155 days of canopy and two species above 5% biomass throughout year three. |
+| Basin opening | In `w4.Wg1KOuqG` the two shrubs on the western terrace began halfway through fruiting, taking them back to an approximately 18-hour opening delay. They had begun at 950‰ of the preceding mature stage. This changed the timing of the first seed crop on that terrace. Days 3–19 had pioneer majorities followed by trees. The final basin pilot uses this opening. |
+| Second refusal | The three-day fruiting profile in `w4.de9riCuC` reached 16 shrub cohorts again at tick 37,755,000 on (356,52,64). The next technical refusal there was a shrub seed from `scn_007982` at tick 41,133,000. The full run had eight refusals. Tree biomass dominated the selected gap throughout days 13–180. The adjusted basin had passed independently, but this disqualified the candidate. |
+| Intermediate duration | The island-only diagnostic `w4.5zqQ6K5V/diag` used a common fruiting period of 27 hours (2.25 days) for shrub and berry, keeping the same fixed gap. A tree germinated in the gap at 5,190,000 and a shrub at 7,392,000. Trees led every day from 13 to 180. Even 156 days of canopy did not compensate for the missing pioneer interval. The run reached 16 concurrent shrub cohorts on one support at 65,052,000 but refused none. Its first verifier stopped at 1,944,000 on a cliff-clipped seed return. The corrected verifier `ba482b2` restored the full history and failed this trial on dominance. |
+| Full mature interval and smaller pioneer crops | `w4.NZwidNOc` retained three days of pioneer fruiting. It restored the authored 96-hour mature tree interval before fruiting to delay first tree dispersal. It also reduced shrub and berry crops from five to three seeds after the measured cohort pressure. Each seed still requires two mass and one nutrient unit. Either harvest or dispersal consumes the same prepaid stock. The combined trial measures the two changes together. It does not isolate the effect of either change. |
+| Grove parent obstruction | `w4.NZwidNOc/pilot-grove` failed the parent-only gate. Two external oaks at 800‰ mature first released on tick 2,994,000. Their stand and descendants released 58 seeds but only one reached the gap, on (13,4,16) at 11,253,000. It expired at 63,093,000. Across 240 restored observations while that lot was present, 236 had accumulated enough suitable time. At all 240 a neighboring shrub intersected the oak sprout footprint. Empty support alone did not mean room to grow. |
+| Earlier and denser parent stands | `w4.NZwidNOc/earlier` tried a 900‰ mature opening to restore the shorter pre-fruiting wait. First oak release at 2,166,000, two landings, no recruits. `w4.NZwidNOc/north` restored 800‰ and mirrored the east oak pair to the north. Thirteen reached the gap, none before tick 27,600,000. None established. |
+| Disturbance beside fruiting parents | In `w4.NZwidNOc/fruiting` all four external oak parents began 500‰ through fruiting. Their first release at tick 648,000 came well after both clearances. The stand and descendants released 148 oak seeds, with 17 gap landings and one germination. The same starting conditions apply to every arm with parents. The bank-only and neither-source openings remained byte-identical. |
+
+### Final shared profiles
+
+These changes are relative to the starting data at `0d2c37a`. Moisture, light and thermal bands apply to every stage of the family. The same approved ±100‰ suitability and ±4 °C bounds apply at all stages. All rate and duration adjustments lie within ½–2×. No branch in the laws recognizes any species, date, layout or population for this calibration.
+
+| Family | Moisture ‰, temperature °C, minimum light ‰ | Seed / sprout / young / mature / fruiting duration in simulated hours | Production, active nutrients per day | Stress at zero condition |
+| --- | --- | --- | --- | --- |
+| Shrub and berry | 80–1000, 2–36, 200 | 3 / 12 / 18 / 18 / 36 | 27, 3 | 48 h |
+| All trees | 50–1000, 0–34, 80 | 12 / 18 / 54 / 96 / 36 | 32, 2 except oak 4 | 48 h |
+
+Carrot viability alone changed among annual and fungal profiles, from 1,944,000,000 to 972,000,000 ms. Shrub and berry viability changed from 3,240,000,000 to 1,620,000,000 ms. Tree seed viability and tree seed count, water demand, geometry, release radius, nutrient and mass costs, maintenance, canopy shade and maximum ages remained as authored. The complete profiles, stage costs and founder lists are the manifest bytes identified below.
+
+- `worlds/fieldlab/manifest.json` SHA-256 `e5d9118b284a006808551e967538cdad34eaf0c21c1c27ad64febf85000eb960`.
+- `worlds/island/manifest.json` and its generated-contract source fixture SHA-256 `75a11c6a02177d2774800d5e402860e6e1909a6ee90eab65103c2633e7dd6366`.
+
+## Fixed support lists and trial inputs
+
+The executable trial definitions are `cmd/worldlab/vegetation_cases.go` and `cmd/worldlab/harvest.go` in the candidate. The grove actor stays west of the gap at (9,5,13). It clears mature oaks on (11,4,11) and (11,4,15). Bank sources are shrub on (11,4,11) and (15,4,11) and oak on (11,4,15) and (15,4,15). Parent sources are fruiting oak on (22,4,10), (22,4,15), (10,4,5), (15,4,5) at 500‰ and mature shrub on (19,4,12), (19,4,17) at 900‰. The oak stands are five blocks outside the opening within a ten-block release radius. The shrub row is two blocks beyond the east edge with six-block reach. No other stand supplies the opening.
+
+The independent catchment retains its original two valleys, springs and existing flora. Its new upper stands have base (x,z) at (1,28), (25,1) and (25,28), y=7. Each has mature birch at x, pine at x+4 and shrub at x+7, progress 700, 500 and 900‰ respectively. The western lower terrace has mature birch at z=10 and pine at z=15 with x=1,3,5,7 and y=4, progress 100 and 700‰. Two fruiting shrubs at (9,5,9) and (11,5,9) start at 500‰. Each of these founders has age 216,000,000 ms, condition 900‰, mass 64, nutrient reserve 24 and its stage’s declared products. No forest seeds were inserted in the gaps.
+
+Enumerate eight-by-eight windows in ascending z then x. Require all 64 faces exposed and unoccupied with viable shrub and birch sprout footprints. Check west, east, north, south adjacent stands, each with 64 rain-receiving soil faces. Require mature or fruiting pioneers and trees with actual unobstructed seed trajectories in range. Rank by the number of reachable tree parents because of their longer release cycle, then the combined number of tree and pioneer parents, then the smallest sum of their squared distances to the nearest gap edge. Keep the first tie. No simulated landings, later soil states or held-out results enter selection.
+
+For each row below, the entire ordered bed list is `(x0+i, y[j], z0+j)`, j=0…7 outermost and i=0…7 innermost. A single height repeats on every row. The digest is SHA-256 of the compact ordered region object including the label and every coordinate. Each case stores gap then reference.
+
+| Case | Region | x0, z0 | y by row | SHA-256 |
+| --- | --- | --- | --- | --- |
+| grove | gap | 10, 10 | 4 | `b39bc53daa4b8a8b5aae7201ea7633b33b37ed1945aada489ad27a69abe5d84c` |
+| grove | reference | 18, 10 | 4 | `5e94fa986e63ee74ab00c88902298409777315fe470cc7668eaa15c1860f980d` |
+| forest-basins | gap | 2, 0 | 8 7 7 7 6 6 6 5 | `84a6ac0c1e8b25d6e95757e72557eb764170feee231fd9fa5c4245b2e5decbed` |
+| forest-basins | reference | 2, 8 | 5 5 4 4 4 4 4 4 | `50c480ded9453d12069814387681b22625c18c39d28f6f2c2e3e37a4ed3cb2d2` |
+| forest-island | gap | 128, 352 | 22 | `44002b7abff5c81fd226c66dc2bd32778708eddb341a6209f6eecd1572491e6b` |
+| forest-island | reference | 120, 352 | 22 | `4b9fe0fd90d31b34de2f7480dfb0e0912be4e5479a20f35d1c4f368392b012f2` |
+
+Full region-array SHA-256 values are `38ec246f1b708c58b6a2eed38c32f6c875a3a70dc8676d0223c9d8b1a4223974` for grove, `b60d51121f951f8a35834045690b0abc10190d873f8e8058c7305b469e2409ff` for basins and `af9eaeab9bcdc0a9d2567cf1e78b524638f7131a0fcf0e65b7d765c990b4a585` for island. The flood rim covers some reference faces east of the gap. Its gap retains the same 64 soil supports.
+
+### Precomputed commitments
+
+Input hashes cover exact generated `inputs.json` bytes. The run digest additionally binds protocol, checkpoint format and actual opening entities with inventory and pose. It contains no outcome or wall-clock values. One commitment per seed covers every arm prescribed for that seed. The following roots are SHA-256 of ASCII rows sorted by case and arm. Rows contain the slash-separated case/arm, then the input, run and region-array hashes, separated by single spaces and terminated with LF. The short cases include lineage, competition, grove, geometry and all products. Scale is a pilot-only resource window.
+
+| Seed | Arms | Root |
+| --- | ---: | --- |
+| 20261211 | 135 | `e2a6c5861c9fcedbcc143828334aec534955bf1bcb659e31380a875a67b40536` |
+| 20261207 | 132 | `25b85b60e11b6c88c8b93bf703cd824b89e6ff393c48ed6bb9ec001d52490d3b` |
+| 20261219 | 2 | `3eac2196d6fba4b955c0ac5b78df2887f0b5309ad365026b29752515b7b0e6ba` |
+
+| Seed | Forest | Input SHA-256 | Run SHA-256 |
+| --- | --- | --- | --- |
+| 20261211 | basins | `9ba1937309de687f8b895185acef85f5da2793d11a3804b63a7d87affbe85ff2` | `394fb4605de5e9eba5e0a0981bdd8d7b02945b4423527203b771940b901bec5b` |
+| 20261211 | island | `c6d2e68af900edceafdcb6d0792c4e6cbfa85ed14cd58d307df0e8c1ca6958d2` | `07071a231fa32794d21858b95f97787079f8a7ef154737cbad5938d1ecc32d80` |
+| 20261207 | basins | `033dd61bc994efb7d16dd68ac3e9fa91495f5999032203fd6831f5139730793e` | `1817574c7d66c6cb52cf7d965c3db1233fbc96ebf31434738198a71bf2b5438d` |
+| 20261207 | island | `e106232604356812a230de321aa152976f490c2eaf177bd177e11bc1891c0bae` | `3450948cfaef34c9c62c5fa5ef4aea52a3a2f486a9d92ada46e14f5a81e84e37` |
+| 20261219 | basins | `1e5b1ee378cae87d9396af07741b20b62263dc85a7bcbe5fde0f9a4a2cd32dea` | `983ba2f9af9b49e756b410163a1abee9dcd421300d55422dd5b2aeed0c5009e2` |
+| 20261219 | island | `608673b5a4c6dbd12a695de2bf3bcae28776efbfad53f2f3c5896900c3855eb6` | `5c2fe06d2bfb5c34300b56bc01aeb0c773db20223e81716a46e0b08ffaad6111` |
+
+Regenerate every commitment with the pinned tools from the repository root. The only command involving a validation seed here is `vegetation -inputs-only`, which initializes tick zero and writes no simulation report. It is safe to repeat in a fresh directory before validation.
+
+```sh
+set -eu
+unset OPENAI_API_KEY SYMBIOS_DATABASE_URL SYMBIOS_TEST_DATABASE_URL SYMBIOS_STORE_DIR
+mkdir -p .data
+out=$(mktemp -d .data/w4.XXXXXXXX)
+go build -o "$out/worldlab" ./cmd/worldlab
+python3 - "$out" <<'PY'
+import hashlib, json, pathlib, subprocess, sys
+out = pathlib.Path(sys.argv[1])
+sha = lambda data: hashlib.sha256(data).hexdigest()
+forests = ["forest-basins", "forest-island"]
+short = ["lineage", "competition", "grove", "geometry", "products"]
+for seed, cases in [("20261211", short + forests + ["scale"]),
+                    ("20261207", short + forests), ("20261219", forests)]:
+    rows = []
+    for case in cases:
+        dst = out / (seed + "-" + case)
+        result = subprocess.run([out / "worldlab", "vegetation", "-case", case,
+            "-seed", seed, "-inputs-only", "-out", dst],
+            check=True, text=True, capture_output=True)
+        for line in result.stderr.splitlines():
+            name, ih, rh = line.split()
+            arm = name.split("/")[1]
+            raw = (dst / arm / "inputs.json").read_bytes()
+            assert ih == "input=" + sha(raw)
+            region = json.dumps(json.loads(raw)["regions"], separators=(",", ":")).encode()
+            rows.append((name, sha(raw), rh.removeprefix("run="), sha(region)))
+    data = "".join(" ".join(row) + "\n" for row in sorted(rows)).encode()
+    print(seed, len(rows), sha(data))
+    with (out / (seed + ".sha256")).open("xb") as f:
+        f.write(data)
+PY
+```
+
+## Pilot observations, separate from release limits
+
+The local evidence root is `.data/w4.NZwidNOc`. Use its `fruiting` subdirectory for the final grove, browser and input commitments. Each `pilot-CASE/ARM` holds the report, canonical series, comparison checkpoints, weather and plant budgets, opening data, commands, seed causes and digest. Exact input bytes were checked against the opening-only plan. The rerun below reproduced the commitments without advancing a validation seed. The final daily measurements are `checked-CASE.csv` in the evidence root. Use the `checked-CASE.log` status with each file. The earlier `cert-pilot-CASE.csv` files preserve the original verifier results.
+
+```sh
+for name in lineage competition grove geometry products scale forest-island forest-basins
+do
+  "$out/worldlab" vegetation -case "$name" -seed 20261211 -out "$out/pilot-$name"
+  "$out/worldlab" verify-vegetation -out "$out/pilot-$name" -csv "$out/daily-$name.csv"
+done
+python3 - "$out/20261211.sha256" "$out/pilot-" <<'PY'
+import hashlib, json, pathlib, sys
+sha = lambda b: hashlib.sha256(b).hexdigest()
+for line in pathlib.Path(sys.argv[1]).read_text().splitlines():
+    name, ih, rh, gh = line.split()
+    arm = pathlib.Path(sys.argv[2] + name)
+    raw = (arm / "inputs.json").read_bytes()
+    report = json.loads((arm / "report.json").read_bytes())
+    v = report["vegetation"]
+    assert report["passed"] and v["complete"]
+    assert sha(raw) == v["inputDigest"] == ih and v["runDigest"] == rh
+    regions = json.dumps(json.loads(raw)["regions"], separators=(",", ":")).encode()
+    assert sha(regions) == gh
+PY
+```
+
+The last check takes a commitment file and output prefix. Repeat it with the corresponding commitments for each validation run, after review.
+
+The pilot matrix ran independent cases concurrently. The island ran from an isolated archive with production Go sources and manifest bytes identical to `0f559c3`. The subsequent grove-only revision changed exactly the three external-source arms in the two applicable input plans. Its comparison settings matched the other pilots. Verification reads their original files, never edits a report and never substitutes a shortened run. The verification fix in `ba482b2` only reads restored terrain. The raw pilot measurements did not change. The rollup below separates outside immigration from within-region germination and a temporary local majority from survival at the end.
+
+### Controlled cases
+
+- **Carrot.** The tracked lot at (18,4,10), ordinal 0, germinated at 489,000, advanced at 1,695,000 and 3,546,000, fruited at 5,583,000 and withered at 6,447,000. Its first child `scn_000004` germinated at (16,4,12) at 6,873,000, fruited at 11,775,000 and released seed at 12,639,000. The next tracked child emerged at 13,407,000 and died of cold at 16,119,000. Fourteen births, seven expiries and 2,325 nutrient units returned across the trial. No living carrot or viable lot remained on day 60. Without rain the single sprout died of drought at 4,137,000. Empty soil had zero births. Traced and untracked runs matched on final state `7a156f29a4debbdd48c57891ee310ce78b1c1455739300d9179f2b8d9da71cd2` and events `619dfe7f0f8b6b47a27db0e077a26f1e083404ec1393cb199ced0fd8c4413ce6`. Their extra trace checkpoints differ by design.
+- **Competition.** At tick 9,000 the single root received 7 of 17 mL. Each shared root received 0 of 17 mL and saw rival demand 17 mL. At tick 27,000 the solitary root received 1 of 1 nutrient unit and each shared root received 0 of 1 with rival demand 1. Reversing IDs reproduced both splits. At tick 9,000 the birch saw 515‰ incident and 515‰ effective light in the open versus 515‰ and 236‰ under the pine. The obstructed young birch recorded 656 expansion denials. The open birch advanced with none.
+- **Geometry.** Base, shifted and rotated ground each had one germination at 483,000, one dormant seed at closing and the same vegetation budget. On the deck, removing the upper support exported its seed at 72,021. Lower ground admitted one recruit at 810,000. Burial followed by excavation exported both seeds and new ground remained bare. The edge plant lost two seeds off-map and two failed placements. The bare control gained nothing.
+- **Products.** All 105 arms passed, spanning 21 actual yield credits, 21 unpicked controls and 63 rejections. The latter comprised 32 depleted, ten not-clearable and 21 inventory-full responses. The six named seed crop controls released seed only when unpicked. Harvested oak seed, for example, credited four items at tick 21 against eight mass and four nutrient units. Its untouched match released four seeds at 3,000. The revised berry seed crop credited three at tick 21 against six mass and three nutrient units.
+- **Grove.** The actor stayed outside the gap and completed both legal clearances at ticks 81 and 181. The earliest release was at 648,000. Bank, parents and both observed fresh gap oaks 899,819, 1,670,819 and 899,819 ticks after clearance. Fresh canopy reached the threshold on days 16–94 for bank and 18–89 for parents. The neither-source arm had zero births. The flood arm had 20 births outside the gap, none inside, and 180 flooded post-clearance days against zero in `both`. No flood-plot plants remained at closing.
+- **Grove with both sources.** Pioneers led days 1–6, then trees on days 7–134, then pioneers again to day 180. Total and fresh tree crowns both covered exactly 50 faces throughout days 16–25. Both reached ≥16 through day 148. The last local oak was gone by day 149, leaving eight faces of overhang. Ten gap shrubs remained with mass 1,294. One of three oak and 13 of 19 shrub recruits were immigrants. Globally six oaks and 141 shrubs remained with 2,366 and 15,530 biomass. The return to shrubs is part of the result.
+
+### Independent basin forest
+
+The first gap shrub `scn_000020` germinated at tick 915,000, followed by birch `scn_000045` at 8,664,000 and pine `scn_000060` at 13,044,000. Pioneers led days 3–42 and trees days 43–112. The opening stand overhung 11 faces. The total and newly rooted crown unions each had a minimum of 42 faces on days 36–45. New trees rooted inside the gap covered ≥42 faces from days 36–112. Living plants disappeared locally on days 113–129. Trees then led again from day 130 to 180. Fresh canopy returned on day 142 and reached 42 faces on day 180, with 47 covered in total. One gap birch held 441 mass at closing. All four birch and both pine recruits arrived from outside, as did six of eight shrubs. Shrub disappeared locally three times. Birch and pine each disappeared once. The whole forest registered 107 births and 206 seed expiries. Both opening carrots disappeared. Global richness went from four species to three.
+
+| Species | Year 2 living / established | Year 3 living / established | Final live biomass / share | Days ≥5% in year 3 |
+| --- | --- | --- | --- | ---: |
+| Birch | 11 / 7 | 9 / 9 | 3,904 / 56.09% | 60 |
+| Pine | 4 / 3 | 7 / 7 | 1,773 / 25.47% | 60 |
+| Shrub | 8 / 7 | 10 / 8 | 1,283 / 18.43% | 60 |
+
+All three showed direct parent–child overlap and met the minimum established population across years 2 and 3. Closing state `75be0b222239cb65eb3c2b954414a4e67f15cad170d058512e1098d467af93f6`, semantic events `53ce984a2542e63e7a9ce3a2f667ae6c7a640bf1a6924ccb7e7c998c9b1c02c3`.
+
+### Installed island forest
+
+The gap was empty through day 6. Shrub `scn_001841` germinated at tick 2,664,000, birch `scn_003133` at 7,902,000 and maple `scn_012724` at 45,858,000. Pioneers held a majority on days 7–70 and trees on days 71–180, 64 and 110 consecutive days respectively. Opening tree overhang covered 31 of 64 faces. On days 57–66 the full union covered 55 and the two new mature birches covered 44, every day. The fresh union stayed at or above 16 for 124 days, through day 180. At closing the total and fresh unions covered 64 and 63 faces.
+
+Of eleven gap recruits, four of five birches, three of five shrubs and the one maple were immigrants. The local shrub population reached zero by day 100 and did not return. Three birches and a maple held 3,514 and 393 mass at closing. The global living population went from 1,236 across nine species at opening to 7,684 across seven at day 120 and 7,510 across seven at day 180. The run recorded 16,876 births and 79,799 expired seeds. The last global carrot loss was recorded by day 32 after three losses to zero. Berry disappeared by day 35.
+
+| Species | Year 2 living / established | Year 3 living / established | Final live biomass / share | Days ≥5% in year 3 |
+| --- | --- | --- | --- | ---: |
+| Apple | 199 / 176 | 217 / 194 | 262,471 / 5.00% | 19 |
+| Berry | 0 / 0 | 0 / 0 | 0 / 0.00% | 0 |
+| Birch | 376 / 270 | 373 / 279 | 414,254 / 7.89% | 60 |
+| Carrot | 0 / 0 | 0 / 0 | 0 / 0.00% | 0 |
+| Maple | 233 / 192 | 250 / 216 | 242,188 / 4.61% | 0 |
+| Oak | 7 / 6 | 10 / 9 | 10,082 / 0.19% | 0 |
+| Pine | 2,616 / 1,761 | 3,096 / 2,320 | 2,923,874 / 55.71% | 60 |
+| Round | 905 / 707 | 1,198 / 1,054 | 996,344 / 18.98% | 60 |
+| Shrub | 3,348 / 2,807 | 2,366 / 1,997 | 399,278 / 7.61% | 60 |
+
+All seven surviving species had direct parent–child overlap and enough established offspring at both year ends. Four exceeded the 5% threshold throughout year three. Apple’s closing share rounded to 5.00% but it qualified for only 19 days. The closing live mass was 5,248,491. Live seed cohorts on a support peaked at 14 of 16 at tick 40,248,000, all shrub, on (357,52,64). No technical denial occurred. That leaves limited headroom under different weather. No numerical limit changed.
+
+The simulation took 6,576.97 s with peak RSS 724,680,704 bytes while exporting the full series. The independent verifier checked all 181 checkpoints and 25,921 regular samples in 183.19 s. Closing state `31fcb753d5ea81f57bd6f90ee9803741bb3381314a4b13a2b066390c3139bf1b`, semantic events `36585b4720e1e33687f2b63f6e2e8e20fb3c3049c550daffd821895b0d28290e`. The verifier distributed with the original pilot binary had stopped at 2,301,000 on the same immediate wall collision diagnosed above. Both its failed log and the independent result remain available.
+
+### Resources and presentation
+
+Apple M2 Pro, Darwin 27.0.0 arm64, Go 1.27.4, Node 26.14.0, pnpm 12.27.0. Clean archives of `36a9729` and `0f559c3` used the same 100,000-tick weather invocation, 3,000-tick samples and checkpoint harness. Throughput below is the value in the full weather summary. Maximum resident size comes from `/usr/bin/time -l` on that process. Checkpoint length is the uncompressed state at tick 100,000, and latency is one timed resume at that tick. Parallel trials shared host resources.
+
+An earlier pair on `0324fce` failed the throughput criterion. W3.1 ran at 25,381.59 ticks/s with RSS 238,190,592 bytes. W4 ran at 12,643.23 ticks/s with RSS 243,712,000 bytes. Its 49.81% throughput coincided with the start of `make test` on W4 alone. Wall and user times were 4.59 and 4.25 s for W3.1 versus 8.87 and 4.93 s for W4. To remove this asymmetric load, the controller fixed a second procedure before resampling. Between suite runs, six pairs ran in the order ABBA × 3 with A for W3.1 and B for W4. Each independent process had to match its own version's original weather samples byte for byte. The earlier repeat produced median throughput and peak RSS ratios of 1.027 and 1.038. The full observations are in `.data/w4/{pair-t4-36a9729,pair-t4-0324fce,abba-t4}.log`.
+
+The final build used both procedures. Its initial pair and all six repeated pairs passed. The live observer shared the host during the first half of the repeated measurements. The reported medians cover all six pairs. Checkpoint and resume figures come from the original matched harness.
+
+| Measure | W3.1 | W4 | W4 / W3.1 |
+| --- | ---: | ---: | ---: |
+| Initial ticks/s | 27,053.63 | 27,190.31 | 1.005 |
+| Initial peak RSS, bytes | 228,130,816 | 237,043,712 | 1.039 |
+| Median ticks/s | 23,718.57 | 22,985.67 | 0.969 |
+| Median peak RSS, bytes | 238,936,064 | 243,089,408 | 1.017 |
+| Checkpoint, bytes | 10,612,683 | 11,536,118 | 1.087 |
+| Resume, ns | 455,115,250 | 486,742,541 | 1.069 |
+
+| Pair and order | W3.1 ticks/s | W4 ticks/s | W3.1 peak RSS in bytes | W4 peak RSS in bytes |
+| --- | ---: | ---: | ---: | ---: |
+| 1 AB | 21,065.40 | 23,016.22 | 223,608,832 | 235,257,856 |
+| 2 BA | 23,540.05 | 22,755.96 | 240,746,496 | 246,628,352 |
+| 3 AB | 21,468.22 | 22,297.88 | 237,125,632 | 247,250,944 |
+| 4 BA | 23,908.92 | 22,955.12 | 248,872,960 | 243,679,232 |
+| 5 AB | 25,632.47 | 24,643.14 | 226,181,120 | 242,499,584 |
+| 6 BA | 23,897.10 | 24,810.76 | 249,151,488 | 231,866,368 |
+
+The scale plots span 100,000 ticks, with 33 due intervals and identical 24×24 soil cores. Mature shrub stride 8 gives nine plants. Stride 2 gives 144. Root demand plus growth visited 18 records on both first and last sparse intervals, 594 overall. Both dense windows recorded 288 first, 288 last and 9,504 total. There were no visits on quiet ticks. Owner, population, occupancy, causes and transfer series matched byte for byte between 64×64 and 128×128. Throughput was 721,515.69, 680,172.82 and 629,815.13 ticks/s respectively. The compressed dense and expanded comparison checkpoints were 7,936 and 12,025 bytes. Separate timed runs of each arm had maximum RSS 33,423,360, 34,275,328 and 38,141,952 bytes. Run `/usr/bin/time -l "$out/worldlab" vegetation -case scale -arm "$arm" -seed 20261211 -out "$out/timed-$arm"` with `arm` set to `sparse`, `dense` and `expanded`. All files except the timing-bearing report matched the corresponding matrix files byte for byte. The cold seed-only local-work test also doubles each dimension. The counters increment in the actual active root, growth, seed and litter loops and reset each tick. The kernel stores one counter and no time series. At opening, scenery without a bound species must have no root. Recruits start strictly above the highest existing prop ID.
+
+The event measurement counts every canonical event including its LF after clearing wall time. It includes non-plant events. The part count is the maximum number of segments in a vegetation batch at a tick. The following are observed pilot sizes, independent of the cold baseline.
+
+| Arm | Ticks/s | Event bytes total / simulated day | Max parts | Final compressed checkpoint / sample series bytes |
+| --- | ---: | --- | ---: | --- |
+| Lineage seeded | 704,686 | 23,951 / 399 | 1 | 5,609 / 92,516,154 |
+| Grove both | 971,295 | 2,229,099 / 12,384 | 1 | 35,077 / 435,825,566 |
+| Forest basins | 377,402 | 30,499,118 / 169,440 | 1 | 43,571 / 447,655,068 |
+| Forest island | 11,827 | 5,251,533,285 / 29,175,185 | 18 | 3,441,958 / 323,323,544 |
+
+The controller’s separate W3 hydrology regression in the `0f559c3` archive ran 51,840,000 ticks, two complete years, at 14,715 ticks/s. Its own W3 default weather seed applies unchanged. It had 145,466,807,000 mL of admitted rain and a peak finite volume of 6,974,750,000 mL. Water and nutrient residuals were both zero, the maximum wait was 34 ticks and no capacity limit fired. The command took 3,523.39 s with peak RSS 470,581,248 bytes. The summary in `.data/w4/hydro-t6.log` records exit 0. This comparison does not generate W4 vegetation validation outputs.
+
+Chrome 158.0.8127.108 with the Metal M2 Pro renderer, balanced 1440 × 900 and DPR 1, observed the live production build from tick 694 through 3,008 at time scale 10. Following five warm-up seconds, 1,644 frames had p50 16.7 ms, p95 16.8 ms and p99 16.8 ms. JS heap was 75.19 MiB. No long frame, browser error or context loss appeared. The Vite proxy logged a connection reset on teardown. Logs are in `.data/w4/{pair-t6-36a9729,pair-t6-0f559c3,abba-t6,frames-t6}.log`. `.data/w4/ref-0f559c3.3b3Y1feT` holds `frame-times.json`, `balanced.png` and the hydrology comparison. `.data/w4/ref-36a9729.bXD6oVnI` holds the older comparison.
+
+The real private viewer and installed Chrome verified five arms, each with desktop and 390 × 844 mobile captures, chart values, seeking, disconnection, reconnect, four concurrent sessions and rejection of a fifth. The live runtime rejected the private route with 404. Late join at tick 2,790 showed the public island without private stock. Keep the authored density. At opening the shore, paths and stands are distinct. The sprout at (11,4,11) was visible after the oak disappeared. At 4,752,000 the fruiting shrub was visible on mobile. At 6,912,000 a neighboring crown obscured the now mature shrub from the initial angle. The reverse view also suffered partial obstruction. The west view shows the same owner between the trees and the actor, with light 85.3% → 39.2%. The full-stand view at 77,760,181 shows dense shrubs and surviving oaks. A new young shrub occupies the selected bed and the global history reads 147 plants with 17,896 biomass. This is an engineering inspection of the recorded look. Captures and `proof.json` are under `fruiting/final-{lineage,dry,deck,shade,grove}`. The grove directory includes `shade-west.png`, `shade-east.png`, `shade-reverse.png` and `final-stand.png`.
+
+## Reproducing the performance comparison and look inspection
+
+From a prepared worktree use the pinned shell described in the plan, with operator environment variables unset. Use fresh paths. These commands reproduce the archive measurements without any dependency on old trial files. `ref` below points to the last archive, the W4 build.
+
+```sh
+set -eu
+unset OPENAI_API_KEY SYMBIOS_DATABASE_URL SYMBIOS_TEST_DATABASE_URL SYMBIOS_STORE_DIR
+mkdir -p .data
+work=$(mktemp -d "$PWD/.data/w4.XXXXXXXX")
+cat > "$work/size.go" <<'GO'
+package main
+
+import (
+	"fmt"
+	"slices"
+	"symbios/generated/go/contracts"
+	"symbios/internal/runtime"
+	"symbios/internal/world"
+	"time"
+)
+
+func main() {
+	const tick contracts.Tick = 100000
+	data, err := runtime.LoadWorld("worlds/island", "assets/runtime")
+	if err != nil {
+		panic(err)
+	}
+	data.Entities = slices.DeleteFunc(data.Entities, func(e contracts.Entity) bool { return e.Kind == contracts.EntityKindCreature })
+	cp := new(runtime.LabCheckpoint)
+	inputs := runtime.LabInputs{Checkpoints: map[contracts.Tick]*runtime.LabCheckpoint{tick: cp}}
+	now := func() time.Time { return time.Unix(0, 0) }
+	visit := func(*world.State, []contracts.WorldEvent) error { return nil }
+	if _, err := runtime.RunLabWithInputs(data, tick, now, inputs, visit); err != nil {
+		panic(err)
+	}
+	if len(cp.State) == 0 {
+		panic("no checkpoint")
+	}
+	start := time.Now()
+	if _, err := runtime.RunLabWithInputs(data, tick, now, runtime.LabInputs{Resume: cp}, visit); err != nil {
+		panic(err)
+	}
+	fmt.Printf("tick=%d bytes=%d digest=%x restore_ns=%d\n", tick, len(cp.State), cp.Digest, time.Since(start).Nanoseconds())
+}
+GO
+for rev in 36a9729 0f559c3
+do
+  ref="$work/ref-$rev"
+  mkdir "$ref"
+  git archive "$rev" | tar -x -C "$ref"
+  cp "$work/size.go" "$ref/size.go"
+  (
+    cd "$ref"
+    go version
+    uname -msr
+    sysctl -n machdep.cpu.brand_string
+    go build -o worldlab ./cmd/worldlab
+    go build -o size ./size.go
+    /usr/bin/time -l ./worldlab weather -ticks 100000 -sample-every 3000 -csv samples.csv -summary summary.json 2> timing.log
+    grep -E "maximum resident|peak memory|elapsed" timing.log
+    ./size | tee checkpoint.log
+    python3 -c 'import json; r=json.load(open("summary.json")); print(r["ticksPerSecond"],r["schedule"])'
+  )
+done
+python3 - "$work" <<'PY'
+import json, pathlib, re, statistics, subprocess, sys
+work = pathlib.Path(sys.argv[1])
+data = {"A": [], "B": []}
+for n, k in enumerate("ABBA"*3, 1):
+    dst = work / f"{n:02d}-{k}"
+    dst.mkdir()
+    src = work / ("ref-36a9729" if k == "A" else "ref-0f559c3")
+    with (dst / "timing.log").open("xb") as f:
+        subprocess.run(["/usr/bin/time", "-l", "./worldlab", "weather", "-ticks", "100000",
+            "-sample-every", "3000", "-csv", dst / "samples.csv", "-summary", dst / "summary.json"],
+            cwd=src, stdout=f, stderr=subprocess.STDOUT, check=True)
+    assert (dst / "samples.csv").read_bytes() == (src / "samples.csv").read_bytes()
+    hz = json.loads((dst / "summary.json").read_bytes())["ticksPerSecond"]
+    rss = int(re.search(r"(\d+)\s+maximum resident", (dst / "timing.log").read_text())[1])
+    data[k].append((hz, rss))
+    print(dst.name, hz, rss)
+for k, rows in data.items():
+    print(k, list(map(statistics.median, zip(*rows))))
+PY
+(cd "$ref" && /usr/bin/time -l ./worldlab hydrology -case island -out hydrology-island)
+```
+
+Production observer harness, using the same shell and W4 archive. The temporary module is two levels below the repository root so it can import the pinned Playwright and Vite installations.
+
+```sh
+cat > "$work/frames.mjs" <<'JS'
+import { chromium } from '../../apps/web/node_modules/playwright-core/index.mjs'
+import { preview } from '../../apps/web/node_modules/vite/dist/node/index.js'
+import { resolve } from 'node:path'
+import { writeFile } from 'node:fs/promises'
+import assert from 'node:assert/strict'
+const base = resolve(process.argv[2])
+const target = process.env.SYMBIOS_RUNTIME_URL
+assert(new URL(target).hostname === '127.0.0.1')
+const srv = await preview({ root:resolve(base,'apps/web'),configFile:false,preview:{host:'127.0.0.1',port:5189,strictPort:true,proxy:{'/v1':{target,ws:true,changeOrigin:false}}} })
+let browser
+try {
+  browser=await chromium.launch({channel:'chrome',headless:true,args:['--enable-precise-memory-info','--disable-background-timer-throttling','--disable-renderer-backgrounding','--disable-backgrounding-occluded-windows']})
+  const page=await browser.newPage({viewport:{width:1440,height:900},deviceScaleFactor:1})
+  const errors=[]
+  page.on('pageerror',e=>errors.push(e.message))
+  page.on('console',m=>{if(m.type()==='error') errors.push(m.text())})
+  page.on('response',r=>{if(r.status()>=400)errors.push(r.url()+' '+r.status())})
+  await page.goto('http://127.0.0.1:5189/?quality=balanced&view=island&dpr=1')
+  await page.waitForFunction(()=>window.symbios?.ready && window.symbios.mode==='live' && window.symbios.driver.store.tick>0,null,{timeout:60000})
+  await page.waitForTimeout(5000)
+  const start=await page.evaluate(()=>{const {scene,driver}=window.symbios; scene.metrics.reset();return driver.store.tick})
+  await page.waitForFunction(()=>{const {scene,driver}=window.symbios;return scene.metrics.snapshot(scene.renderer).frames>=1200&&driver.store.tick>=3000},null,{polling:250,timeout:120000})
+  const data=await page.evaluate(()=>{const {scene,driver}=window.symbios;return {...scene.metrics.snapshot(scene.renderer),tick:driver.store.tick,phase:driver.info.phase,mode:window.symbios.mode,contextLost:scene.renderer.getContext().isContextLost(),warnings:[...scene.lib.warnings,...scene.entities.warnings]}})
+  const proof={...data,start,errors,browser:browser.version(),quality:'balanced',warmupMS:5000}
+  console.log(JSON.stringify(proof))
+  await writeFile(resolve(base,'frame-times.json'),JSON.stringify(proof,null,2)+'\n',{flag:'wx'})
+  await page.screenshot({path:resolve(base,'balanced.png')})
+  assert(data.tick>start&&data.width===1440&&data.height===900&&!data.contextLost)
+  assert.deepEqual(errors,[]);assert.deepEqual(data.warnings,[])
+  assert(data.intervalP95<=33.3)
+} finally {await browser?.close();await new Promise(resolve=>srv.httpServer.close(resolve))}
+JS
+(
+  cd "$ref"
+  pnpm install --frozen-lockfile
+  pnpm --filter @symbios/web build
+  go build -o runtime ./cmd/runtime
+  export SYMBIOS_RUNTIME_URL=http://127.0.0.1:18375
+  SYMBIOS_ADDR=127.0.0.1:18375 SYMBIOS_TIME_SCALE=10 SYMBIOS_STORE=memory ./runtime > frames-runtime.log 2>&1 &
+  pid=$!
+  trap 'kill "$pid" 2>/dev/null || true; wait "$pid" || true' EXIT
+  until curl -fsS "$SYMBIOS_RUNTIME_URL/readyz" >/dev/null 2>&1
+  do
+    kill -0 "$pid"
+    sleep .25
+  done
+  node "$work/frames.mjs" "$ref"
+)
+```
+
+For the private proof, retain `out` from the pilot reproduction section. Run `SYMBIOS_STORE=memory SYMBIOS_ADDR=127.0.0.1:8080 go run ./cmd/runtime` and `pnpm --filter @symbios/web dev --config src/scene/dev/lab.vite.ts --port 5174 --strictPort` in separate pinned shells. Use fresh capture directories. Stop both servers when finished.
+
+```sh
+check_arm() {
+  name=$1
+  arm=$2
+  target=$3
+  shift 3
+  "$out/worldlab" view -case "$name" -arm "$arm" -seed 20261211 -results "$out/pilot-$name/$arm" &
+  pid=$!
+  trap 'kill "$pid" 2>/dev/null || true' EXIT
+  until curl -sf http://127.0.0.1:8091/v1/lab/start >/dev/null
+  do
+    kill -0 "$pid"
+    sleep .3
+  done
+  node apps/web/src/scene/tools/check-vegetation.ts --url 'http://127.0.0.1:5174/?stream=lab&quality=balanced' --results "$out/pilot-$name/$arm" --out "$out/$target" "$@"
+  kill "$pid"
+  wait "$pid" || true
+  trap - EXIT
+}
+check_arm lineage seeded final-lineage --runtime http://127.0.0.1:8080
+check_arm lineage dry final-dry
+check_arm geometry deck final-deck
+check_arm competition shade final-shade
+check_arm grove both final-grove
+```
