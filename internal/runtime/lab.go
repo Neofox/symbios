@@ -13,9 +13,13 @@ import (
 // LabInputs is local to a trial. Commands are ordered by submission tick,
 // then command ID. A resumed trial takes the same complete input lists.
 type LabInputs struct {
-	Commands []contracts.LabCommand
-	Rain     []contracts.LabRainInterval
-	Resume   *LabCheckpoint
+	// Trace selects a starting seed. OnLineage receives detached rows before
+	// checkpoint capture and visit, so it can request a checkpoint this tick.
+	Trace     *contracts.LabTraceSelection
+	OnLineage func([]contracts.LabLineageEntry) error
+	Commands  []contracts.LabCommand
+	Rain      []contracts.LabRainInterval
+	Resume    *LabCheckpoint
 	// Optional, in-process destinations at named ticks. Each is filled
 	// before visit, using the original validated inputs, after admissions.
 	Checkpoints map[contracts.Tick]*LabCheckpoint
@@ -25,25 +29,34 @@ type LabInputs struct {
 // stamped cursor) with the identity of the experiment that produced it.
 // This in-process record never enters a production store or world hash.
 type LabCheckpoint struct {
+	Trace  *lineage
 	State  []byte
 	Digest [sha256.Size]byte
 }
 
 // Pin the original input lists once, before any callback. Seed entities
 // are part of the experiment, but not part of the block bundle ID.
-func labIdentity(data WorldData, commands []contracts.LabCommand, rain []contracts.LabRainInterval) ([sha256.Size]byte, error) {
-	raw, err := json.Marshal([]any{data.Bundle.ID(), data.Entities, commands, rain}, json.Deterministic(true))
+func labIdentity(data WorldData, commands []contracts.LabCommand, rain []contracts.LabRainInterval, trace *contracts.LabTraceSelection) ([sha256.Size]byte, error) {
+	raw, err := json.Marshal([]any{data.Bundle.ID(), data.Entities, commands, rain, trace}, json.Deterministic(true))
 	if err != nil {
 		return [sha256.Size]byte{}, err
 	}
 	return sha256.Sum256(raw), nil
 }
 
-func labDigest(id [sha256.Size]byte, state []byte) [sha256.Size]byte {
+func labDigest(id [sha256.Size]byte, state []byte, trace *lineage) ([sha256.Size]byte, error) {
 	h := sha256.New()
 	h.Write(id[:])
+	if trace != nil {
+		raw, err := json.Marshal(trace, json.Deterministic(true))
+		if err != nil {
+			return [sha256.Size]byte{}, err
+		}
+		cursor := sha256.Sum256(raw)
+		h.Write(cursor[:])
+	}
 	h.Write(state)
-	return [sha256.Size]byte(h.Sum(nil))
+	return [sha256.Size]byte(h.Sum(nil)), nil
 }
 
 func labCommands(entries []contracts.LabCommand) ([]contracts.LabCommand, error) {
@@ -105,16 +118,21 @@ func RunLabWithInputs(data WorldData, ticks contracts.Tick, now func() time.Time
 
 	var identity [sha256.Size]byte
 	if inputs.Resume != nil || inputs.Checkpoints != nil {
-		identity, err = labIdentity(data, commands, inputs.Rain)
+		identity, err = labIdentity(data, commands, inputs.Rain, inputs.Trace)
 		if err != nil {
 			return nil, err
 		}
 	}
+	var trace *lineage
 	var s *world.State
 	var drafts []world.EventDraft
 	if cp := inputs.Resume; cp != nil {
-		if labDigest(identity, cp.State) != cp.Digest {
+		digest, err := labDigest(identity, cp.State, cp.Trace)
+		if err != nil || digest != cp.Digest || (inputs.Trace == nil) != (cp.Trace == nil) {
 			return nil, fmt.Errorf("runtime: lab checkpoint or inputs changed")
+		}
+		if cp.Trace != nil {
+			trace = new(*cp.Trace)
 		}
 		s, err = world.RestoreCheckpoint(cp.State, data.Bundle)
 		if err != nil {
@@ -130,6 +148,15 @@ func RunLabWithInputs(data WorldData, ticks contracts.Tick, now func() time.Time
 		s, err = world.NewState(data.Bundle, data.Entities)
 		if err != nil {
 			return nil, err
+		}
+		if inputs.Trace != nil {
+			if _, err := contracts.Encode(*inputs.Trace); err != nil {
+				return nil, err
+			}
+			if !s.HasSeed(*inputs.Trace) {
+				return nil, fmt.Errorf("runtime: missing starting seed")
+			}
+			trace = &lineage{Source: *inputs.Trace, Generation: 1}
 		}
 		// No clients subscribe to this fixed, reproducible cold epoch.
 		drafts = startDrafts("ep_00000000000000000000", nil)
@@ -149,6 +176,7 @@ func RunLabWithInputs(data WorldData, ticks contracts.Tick, now func() time.Time
 	if err != nil {
 		return nil, err
 	}
+	resuming := inputs.Resume != nil
 	for {
 		var events []contracts.WorldEvent
 		if len(drafts) > 0 {
@@ -169,12 +197,28 @@ func RunLabWithInputs(data WorldData, ticks contracts.Tick, now func() time.Time
 			}
 			events = append(events, admitted...)
 		}
+		if trace != nil && !resuming {
+			rows := trace.advance(s)
+			if len(rows) > 0 && inputs.OnLineage != nil {
+				if err := inputs.OnLineage(rows); err != nil {
+					return nil, err
+				}
+			}
+		}
+		resuming = false
 		if cp := inputs.Checkpoints[s.Tick]; cp != nil {
 			state, err := s.MarshalCheckpoint()
 			if err != nil {
 				return nil, err
 			}
-			*cp = LabCheckpoint{State: state, Digest: labDigest(identity, state)}
+			digest, err := labDigest(identity, state, trace)
+			if err != nil {
+				return nil, err
+			}
+			*cp = LabCheckpoint{State: state, Digest: digest}
+			if trace != nil {
+				cp.Trace = new(*trace)
+			}
 		}
 		if err := visit(s, events); err != nil {
 			return nil, err

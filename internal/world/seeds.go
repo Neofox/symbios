@@ -20,18 +20,6 @@ func (s *State) sampleSeedBeds() {
 	}
 }
 
-// The parent and source ordinal name a paid release. Successful arrivals
-// carry their final bank ordinal, including any merge with earlier siblings.
-// Germination, remapping and expiry consume ranges in that same namespace.
-type seedTransition struct {
-	source, target c.LabTraceSelection
-	parent, owner  c.PlantKey
-	cause          c.Slug
-	count          int64
-}
-
-func (s *State) seedTransitions() []seedTransition { return slices.Clone(s.plants.transitions) }
-
 func (l seedCohort) selection() c.LabTraceSelection {
 	return c.LabTraceSelection{Support: l.Support, Species: l.Species, CohortTick: l.Released, Ordinal: l.FirstOrdinal}
 }
