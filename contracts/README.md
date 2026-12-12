@@ -60,7 +60,7 @@ See ADR 0003 for the rationale.
 
 ## Isolated World Lab
 
-The `worldlab weather` command checks both finite liquid and combined water balances at every CSV sample, including the final tick. Its JSON summary reports `soilEnabled`, admitted and excluded rain in mL, and residuals in mL and µL. With soil enabled, use `admittedRainMl` for natural rain and include `fieldIn` and `fieldOut` in the finite ledger. The CSV's `inputIn` counts ordinary external inputs. Reserve [verify-weather.py](../scripts/verify-weather.py) for historical W2 runs without soil.
+The `worldlab weather` command checks both finite liquid and combined water balances at every CSV sample, including the final tick. Its JSON summary reports `soilEnabled`, admitted and excluded rain in mL, and residuals in mL and µL. With soil enabled, use `admittedRainMl` for natural rain and include `fieldIn` and `fieldOut` in the finite ledger. The CSV's `inputIn` counts ordinary external inputs.
 
 The four lab roots are private to isolated experiments. The public `StreamMessage` and `WorldSnapshot` contracts stay unchanged.
 

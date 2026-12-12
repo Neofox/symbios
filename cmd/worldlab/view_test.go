@@ -4,7 +4,6 @@ import (
 	"bytes"
 	"context"
 	"encoding/json/v2"
-	"fmt"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -20,108 +19,15 @@ import (
 	"symbios/internal/world"
 )
 
-func TestLabViewer(t *testing.T) {
-	t.Setenv("SYMBIOS_DATABASE_URL", "unusable")
-	data, err := weatherWorld("../../worlds/island", "../../assets/runtime")
-	if err != nil {
-		t.Fatal(err)
+func TestLabViewerRemovedWeatherEndpoint(t *testing.T) {
+	server, _ := fieldServer(t, "pulse", "")
+	path := "ws" + strings.TrimPrefix(server.URL, "http") + "/v1/lab/weather"
+	c, response, err := websocket.Dial(t.Context(), path, nil)
+	if c != nil {
+		c.CloseNow()
 	}
-	trace := newWeatherTrace(t, data)
-	h, err := loadViewHandler("island", "")
-	if err != nil {
-		t.Fatal(err)
-	}
-	srv := httptest.NewServer(h)
-	defer srv.Close()
-	ctx, cancel := context.WithTimeout(t.Context(), 20*time.Second)
-	defer cancel()
-	open := func() *websocket.Conn {
-		t.Helper()
-		c, _, err := websocket.Dial(ctx, "ws"+strings.TrimPrefix(srv.URL, "http")+"/v1/lab/weather", nil)
-		if err != nil {
-			t.Fatal(err)
-		}
-		t.Cleanup(func() { c.CloseNow() })
-		return c
-	}
-	read := func(c *websocket.Conn) contracts.StreamMessage {
-		t.Helper()
-		kind, raw, err := c.Read(ctx)
-		if err != nil || kind != websocket.MessageText {
-			t.Fatalf("read: %v, %v", kind, err)
-		}
-		msg, err := contracts.Decode[contracts.StreamMessage](raw)
-		if err != nil {
-			t.Fatal(err)
-		}
-		return msg
-	}
-	send := func(c *websocket.Conn, tick string) {
-		t.Helper()
-		if err := c.Write(ctx, websocket.MessageText, []byte(tick)); err != nil {
-			t.Fatal(err)
-		}
-	}
-	a := open()
-	hello := read(a).HelloMessage
-	first := read(a).SnapshotMessage.Snapshot
-	if hello == nil || hello.Epoch != first.Epoch || first.Tick != 0 || first.EventCursor != 1 || len(first.Entities) != 5 {
-		t.Fatal("expected a fresh weather run")
-	}
-	for _, e := range first.Entities {
-		if e.Kind == contracts.EntityKindCreature {
-			t.Fatal("lab contains a creature")
-		}
-	}
-	send(a, "1")
-	if s := read(a).SnapshotMessage.Snapshot; s.Tick != 1 || s.SimMillis != 100 {
-		t.Fatalf("single step at %d", s.Tick)
-	}
-	b := open()
-	if read(b).HelloMessage.Epoch == first.Epoch || read(b).SnapshotMessage.Snapshot.Tick != 0 {
-		t.Fatal("two tabs share a run")
-	}
-	// Intervening flows, cursors and fingerprints follow the direct kernel.
-	// The southeast pulse need not be the first (or only) flow.
-	for tick := contracts.Tick(3000); ; tick = min(45115, tick+3000) {
-		want := trace.advance(t, tick)
-		send(a, fmt.Sprint(tick))
-		for _, expected := range want {
-			msg := read(a)
-			ev := msg.EventMessage
-			if ev == nil || ev.Event.Seq != expected.Seq || ev.Event.Tick != expected.Tick {
-				t.Fatalf("expected flow %d at %d, got %s", expected.Seq, expected.Tick, msg.Type())
-			}
-			payload, err := contracts.Encode(expected.Payload)
-			if err != nil {
-				t.Fatal(err)
-			}
-			received, err := contracts.Encode(ev.Event.Payload)
-			if err != nil || !bytes.Equal(payload, received) {
-				t.Fatalf("flow %d differs from kernel: %v", expected.Seq, err)
-			}
-		}
-		msg := read(a)
-		if msg.SnapshotMessage == nil {
-			t.Fatalf("expected snapshot at %d, got %s", tick, msg.Type())
-		}
-		s := msg.SnapshotMessage.Snapshot
-		if s.Tick != tick || s.EventCursor != trace.state.DurableCursor() || s.Blocks != trace.state.BlockSummary() {
-			t.Fatalf("step at %d, seq %d, blocks %+v", s.Tick, s.EventCursor, s.Blocks)
-		}
-		if tick == 45115 {
-			break
-		}
-	}
-	send(b, "1")
-	if s := read(b).SnapshotMessage.Snapshot; s.Tick != 1 || s.Blocks.Fingerprint != first.Blocks.Fingerprint {
-		t.Fatal("second run advanced with first")
-	}
-	for conn, bad := range map[*websocket.Conn]string{a: "45115", b: "3002"} {
-		send(conn, bad)
-		if _, _, err := conn.Read(ctx); websocket.CloseStatus(err) != websocket.StatusPolicyViolation {
-			t.Fatalf("invalid target %s: %v", bad, err)
-		}
+	if err == nil || response == nil || response.StatusCode != http.StatusNotFound {
+		t.Fatalf("retired weather endpoint: want HTTP 404, got %v, %v", response, err)
 	}
 }
 
@@ -146,8 +52,8 @@ func fieldServer(t *testing.T, name, arm string) (*httptest.Server, contracts.La
 		t.Fatal(err)
 	}
 	start, err := contracts.Decode[contracts.LabStart](raw)
-	if err != nil {
-		t.Fatal(err)
+	if err != nil || start.ProtocolVersion != contracts.CurrentProtocolVersion {
+		t.Fatalf("lab start protocol %q: %v", start.ProtocolVersion, err)
 	}
 	return server, start
 }
@@ -179,10 +85,12 @@ func openFields(t *testing.T, server *httptest.Server, start contracts.LabStart)
 	t.Cleanup(func() { c.CloseNow() })
 	client := &fieldClient{t: t, ctx: ctx, c: c, start: start, cursor: 1}
 	msg, err := contracts.Decode[contracts.StreamMessage](client.read())
-	if err != nil || msg.HelloMessage == nil || msg.HelloMessage.WorldID != start.Manifest.WorldID || msg.HelloMessage.ProtocolVersion != start.ProtocolVersion {
+	hello := msg.HelloMessage
+	if err != nil || hello == nil || hello.WorldID != start.Manifest.WorldID || hello.ProtocolVersion != start.ProtocolVersion ||
+		hello.StepMillis != start.Manifest.Clock.StepMillis || hello.Resume != contracts.ResumeModeSnapshot {
 		t.Fatalf("expected hello for %s, got %+v: %v", start.Manifest.WorldID, msg, err)
 	}
-	client.epoch = msg.HelloMessage.Epoch
+	client.epoch = hello.Epoch
 	return client
 }
 
@@ -226,7 +134,7 @@ func (a *fieldClient) batch(target contracts.Tick) (contracts.LabFrame, contract
 				a.t.Fatalf("expected snapshot after frame: %v", err)
 			}
 			s := msg.SnapshotMessage.Snapshot
-			if frame.Tick != s.Tick || frame.EventCursor != s.EventCursor || frame.Epoch != s.Epoch || frame.BundleID != a.start.BundleID ||
+			if frame.Tick != s.Tick || frame.EventCursor != s.EventCursor || frame.Epoch != s.Epoch || frame.BundleID != a.start.BundleID || s.ProtocolVersion != a.start.ProtocolVersion ||
 				s.Epoch != a.epoch || s.Tick != target || s.Revision != contracts.Revision(target)+1 || s.EventCursor != a.cursor ||
 				s.WorldID != a.start.Manifest.WorldID || s.SimMillis != contracts.SimMillis(target)*contracts.SimMillis(a.start.Manifest.Clock.StepMillis) {
 				a.t.Fatalf("unmatched frame/snapshot at %d: %d/%d, cursor %d/%d, epoch %s/%s", target, frame.Tick, s.Tick, frame.EventCursor, s.EventCursor, frame.Epoch, s.Epoch)
@@ -428,7 +336,7 @@ func TestW3FieldSocketRejections(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			a := openFields(t, server, start)
 			a.batch(0)
-			// Valid formatted LabRequest exceeds the old scalar's 64-byte cap.
+			// Formatting whitespace is allowed within the LabRequest wire limit.
 			err := a.c.Write(a.ctx, websocket.MessageText, []byte(strings.Repeat(" ", 70)+`{"targetTick":2,"support":{"x":15,"y":4,"z":7}}`))
 			if err != nil {
 				t.Fatal(err)
@@ -444,33 +352,26 @@ func TestW3FieldSocketRejections(t *testing.T) {
 	}
 }
 
-func TestW3FieldSocketFourSharedRuns(t *testing.T) {
+func TestW3FieldSocketFourIsolatedRuns(t *testing.T) {
 	server, start := fieldServer(t, "pulse", "")
-	for range 3 {
+	var clients [4]*fieldClient
+	epochs := make(map[contracts.Epoch]bool)
+	for i := range clients {
 		a := openFields(t, server, start)
-		a.batch(0)
-	}
-	c, _, err := websocket.Dial(t.Context(), "ws"+strings.TrimPrefix(server.URL, "http")+"/v1/lab/weather", nil)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer c.CloseNow()
-	_, raw, err := c.Read(t.Context())
-	if err != nil {
-		t.Fatal(err)
-	}
-	hello, err := contracts.Decode[contracts.StreamMessage](raw)
-	if err != nil || hello.HelloMessage == nil || hello.HelloMessage.WorldID != "wld_island" {
-		t.Fatalf("legacy endpoint did not retain island: %v", err)
-	}
-	for _, path := range []string{fieldsURL(server, start), "ws" + strings.TrimPrefix(server.URL, "http") + "/v1/lab/weather"} {
-		extra, response, err := websocket.Dial(t.Context(), path, nil)
-		if extra != nil {
-			extra.CloseNow()
+		frame, snap, _ := a.batch(0)
+		if epochs[a.epoch] || snap.Blocks.Fingerprint != start.Blocks.Fingerprint ||
+			frame.Probe.LabProbeReading == nil || frame.Probe.LabProbeReading.Sample.Support != start.DefaultSupport {
+			t.Fatalf("wrong initial identity for run %d: epoch %s, blocks %+v, probe %+v", i+1, a.epoch, snap.Blocks, frame.Probe)
 		}
-		if err == nil || response == nil || response.StatusCode != http.StatusServiceUnavailable {
-			t.Fatalf("fifth run: %v, %v", response, err)
-		}
+		epochs[a.epoch] = true
+		clients[i] = a
+	}
+	extra, response, err := websocket.Dial(t.Context(), fieldsURL(server, start), nil)
+	if extra != nil {
+		extra.CloseNow()
+	}
+	if err == nil || response == nil || response.StatusCode != http.StatusServiceUnavailable {
+		t.Fatalf("fifth run: %v, %v", response, err)
 	}
 	resp, err := http.Get(server.URL + "/v1/lab/start")
 	if err != nil {
@@ -479,6 +380,12 @@ func TestW3FieldSocketFourSharedRuns(t *testing.T) {
 	resp.Body.Close()
 	if resp.StatusCode != http.StatusOK {
 		t.Fatal("metadata consumed a simulation slot", resp.Status)
+	}
+	// Each client can advance to a tick earlier than the previous client's.
+	for i, a := range clients {
+		target := contracts.Tick(len(clients) - i)
+		a.send(target, nil)
+		a.batch(target)
 	}
 }
 
@@ -579,6 +486,7 @@ func TestW3FieldSocketLocalOrigin(t *testing.T) {
 }
 
 func TestW3FieldSocketInstalledNatural(t *testing.T) {
+	t.Setenv("SYMBIOS_DATABASE_URL", "unusable")
 	server, start := fieldServer(t, "island", "")
 	if start.Experiment != (contracts.LabExperiment{CaseID: "island", Arm: "single"}) || start.Blocks.Fingerprint != "70252d4ed62a11b0" {
 		t.Fatal("wrong installed lab start", start.Experiment, start.Blocks.Fingerprint)
@@ -588,6 +496,50 @@ func TestW3FieldSocketInstalledNatural(t *testing.T) {
 	if f.Probe.LabProbeReading == nil || f.Probe.LabProbeReading.Sample.Support != start.DefaultSupport || len(s.Entities) != 5 {
 		t.Fatal("missing installed probe or seed entities", start.DefaultSupport, len(s.Entities))
 	}
-	a.send(1, nil)
-	a.batch(1)
+	for _, e := range s.Entities {
+		if e.Kind == contracts.EntityKindCreature {
+			t.Fatal("lab contains a creature")
+		}
+	}
+	data, err := weatherWorld("../../worlds/island", "../../assets/runtime")
+	if err != nil {
+		t.Fatal(err)
+	}
+	trace := newWeatherTrace(t, data)
+	// Compare every intervening flow and sample with the direct kernel trace.
+	const finalTick = 45115
+	flows := 0
+	for tick := contracts.Tick(1); ; tick = min(finalTick, tick+labBatchTicks) {
+		want := trace.advance(t, tick)
+		a.send(tick, nil)
+		_, snap, got := a.batch(tick)
+		if len(got) != len(want) {
+			t.Fatalf("flow count at %d: got %d, want %d", tick, len(got), len(want))
+		}
+		flows += len(got)
+		for i, expected := range want {
+			e := got[i]
+			if e.Seq != expected.Seq || e.Tick != expected.Tick {
+				t.Fatalf("flow at %d: got %d at %d, want %d at %d", tick, e.Seq, e.Tick, expected.Seq, expected.Tick)
+			}
+			payload, err := contracts.Encode(expected.Payload)
+			if err != nil {
+				t.Fatal(err)
+			}
+			received, err := contracts.Encode(e.Payload)
+			if err != nil || !bytes.Equal(payload, received) {
+				t.Fatalf("flow %d differs from kernel: %v", e.Seq, err)
+			}
+		}
+		if snap.EventCursor != trace.state.DurableCursor() || snap.Blocks != trace.state.BlockSummary() ||
+			!reflect.DeepEqual(snap.Environment, trace.state.WorldEnvironment()) {
+			t.Fatalf("snapshot at %d differs from kernel: cursor %d, blocks %+v", tick, snap.EventCursor, snap.Blocks)
+		}
+		if tick == finalTick {
+			break
+		}
+	}
+	if flows == 0 {
+		t.Fatal("natural weather trace observed no flow")
+	}
 }

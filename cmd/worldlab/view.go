@@ -2,7 +2,6 @@ package main
 
 import (
 	"context"
-	"encoding/json/v2"
 	"errors"
 	"flag"
 	"fmt"
@@ -11,7 +10,6 @@ import (
 	"net/netip"
 	"net/url"
 	"strings"
-	"sync"
 	"time"
 
 	"github.com/coder/websocket"
@@ -84,13 +82,6 @@ func loadViewHandler(name, arm string) (http.Handler, error) {
 		return nil, err
 	}
 	fields := newFieldView(start, inputs, data.Entities)
-	// The legacy scalar endpoint always runs the installed, unforced world.
-	weather := sync.OnceValues(func() (runtime.WorldData, error) {
-		if name == "island" {
-			return data, nil
-		}
-		return weatherWorld(labPath("worlds/island"), labPath(layoutAssets))
-	})
 
 	slots := make(chan struct{}, 4)
 	mux := http.NewServeMux()
@@ -106,20 +97,7 @@ func loadViewHandler(name, arm string) (http.Handler, error) {
 			http.Error(w, "lab start changed", http.StatusConflict)
 			return
 		}
-		// Validate the generated object after bounding its wire bytes. The
-		// envelope accommodates all legal values plus formatting whitespace.
-		serveLabSocket(w, r, slots, 4<<10, func(ctx context.Context, c *websocket.Conn) error {
-			return fields.watchFields(ctx, c, data, inputs)
-		})
-	})
-	mux.HandleFunc("GET /v1/lab/weather", func(w http.ResponseWriter, r *http.Request) {
-		serveLabSocket(w, r, slots, 64, func(ctx context.Context, c *websocket.Conn) error {
-			data, err := weather()
-			if err != nil {
-				return err
-			}
-			return watchWeather(ctx, c, data)
-		})
+		fields.serveSocket(w, r, slots, data)
 	})
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if !localLabOrigin(r) {
@@ -168,7 +146,7 @@ func localLabOrigin(r *http.Request) bool {
 	return strings.EqualFold(origin.Hostname(), host.Hostname()) && port(origin.Port()) == port(host.Port())
 }
 
-func serveLabSocket(w http.ResponseWriter, r *http.Request, slots chan struct{}, limit int64, run func(context.Context, *websocket.Conn) error) {
+func (v *fieldView) serveSocket(w http.ResponseWriter, r *http.Request, slots chan struct{}, data runtime.WorldData) {
 	select {
 	case slots <- struct{}{}:
 		defer func() { <-slots }()
@@ -176,15 +154,16 @@ func serveLabSocket(w http.ResponseWriter, r *http.Request, slots chan struct{},
 		w.WriteHeader(http.StatusServiceUnavailable)
 		return
 	}
-	// localLabOrigin has already checked the Host and normalized Origin on
-	// both upgrade paths, including the request's effective port.
+	// localLabOrigin has already checked Host and Origin, including the
+	// request's effective port.
 	c, err := websocket.Accept(w, r, &websocket.AcceptOptions{InsecureSkipVerify: true})
 	if err != nil {
 		return
 	}
 	defer c.CloseNow()
-	c.SetReadLimit(limit)
-	if err := run(r.Context(), c); errors.Is(err, errTarget) {
+	// Bound the bytes before decoding, with room for formatting whitespace.
+	c.SetReadLimit(4 << 10)
+	if err := v.watchFields(r.Context(), c, data); errors.Is(err, errTarget) {
 		c.Close(websocket.StatusPolicyViolation, "invalid lab request or target tick")
 	} else if err != nil && websocket.CloseStatus(err) == -1 {
 		c.Close(websocket.StatusInternalError, "lab experiment stopped")
@@ -231,36 +210,7 @@ func writeLabEvents(ctx context.Context, c *websocket.Conn, tick contracts.Tick,
 	return nil
 }
 
-func watchWeather(ctx context.Context, c *websocket.Conn, data runtime.WorldData) error {
-	epoch := runtime.NewEpoch()
-	if err := writeLab(ctx, c, labHello(data, epoch)); err != nil {
-		return err
-	}
-	var target contracts.Tick
-	limit := labTickLimit(data.Manifest.Clock)
-	_, err := runtime.RunLab(data, limit, func() time.Time { return time.Unix(0, 0) }, func(s *world.State, events []contracts.WorldEvent) error {
-		if err := writeLabEvents(ctx, c, s.Tick, events); err != nil {
-			return err
-		}
-		if s.Tick != target {
-			return nil
-		}
-		if err := writeLab(ctx, c, labSnapshot(s, epoch)); err != nil || s.Tick == limit {
-			return err
-		}
-		kind, raw, err := c.Read(ctx)
-		if err != nil {
-			return err
-		}
-		if kind != websocket.MessageText || contracts.Validate("Tick", raw) != nil || json.Unmarshal(raw, &target) != nil || target <= s.Tick || target > limit || target-s.Tick > labBatchTicks {
-			return errTarget
-		}
-		return nil
-	})
-	return err
-}
-
-func (v *fieldView) watchFields(ctx context.Context, c *websocket.Conn, data runtime.WorldData, inputs runtime.LabInputs) error {
+func (v *fieldView) watchFields(ctx context.Context, c *websocket.Conn, data runtime.WorldData) error {
 	epoch := runtime.NewEpoch()
 	if err := writeLab(ctx, c, labHello(data, epoch)); err != nil {
 		return err
@@ -269,7 +219,7 @@ func (v *fieldView) watchFields(ctx context.Context, c *websocket.Conn, data run
 	var previousCursor contracts.EventCursor
 	bed := cellAt(v.start.DefaultSupport)
 	limit := labTickLimit(data.Manifest.Clock)
-	_, err := runtime.RunLabWithInputs(data, limit, func() time.Time { return time.Unix(1800000000, 0) }, inputs, func(s *world.State, events []contracts.WorldEvent) error {
+	_, err := runtime.RunLabWithInputs(data, limit, func() time.Time { return time.Unix(1800000000, 0) }, v.inputs, func(s *world.State, events []contracts.WorldEvent) error {
 		if s.DurableCursor()-previousCursor > labBatchEvents {
 			return errors.New("lab batch event limit reached")
 		}
