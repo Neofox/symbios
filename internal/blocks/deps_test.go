@@ -5,6 +5,7 @@ import (
 	"go/token"
 	"os/exec"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
 )
@@ -26,7 +27,10 @@ func TestImportBoundary(t *testing.T) {
 			t.Fatal(err)
 		}
 		for _, imp := range af.Imports {
-			p := strings.Trim(imp.Path.Value, `"`)
+			p, err := strconv.Unquote(imp.Path.Value)
+			if err != nil {
+				t.Fatalf("%s: invalid import %s: %v", f, imp.Path.Value, err)
+			}
 			if strings.Contains(strings.Split(p, "/")[0], ".") || strings.HasPrefix(p, "symbios/") {
 				if !allowedModule[p] {
 					t.Errorf("%s imports %s; blocks may only import stdlib and generated contracts", f, p)

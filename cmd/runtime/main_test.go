@@ -64,6 +64,13 @@ func storeEnv(t *testing.T, kv map[string]string) {
 	}
 }
 
+func TestTimeScaleRejectsNaN(t *testing.T) {
+	storeEnv(t, map[string]string{"SYMBIOS_TIME_SCALE": "NaN"})
+	if _, err := loadConfig(); err == nil {
+		t.Fatal("accepted a non-finite simulation rate")
+	}
+}
+
 // TestLoadConfigStore (J1): SYMBIOS_STORE picks the world's store; empty
 // means postgres when a database URL is set and memory otherwise. The file
 // store needs a directory, postgres a URL, and the checkpoint period is in

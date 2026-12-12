@@ -64,7 +64,7 @@ func loadConfig() (config, error) {
 	}
 	if v := os.Getenv("SYMBIOS_TIME_SCALE"); v != "" {
 		f, err := strconv.ParseFloat(v, 64)
-		if err != nil || f <= 0 || f > 1000 {
+		if err != nil || !(f > 0 && f <= 1000) {
 			return c, fmt.Errorf("SYMBIOS_TIME_SCALE must be in (0, 1000], got %q", v)
 		}
 		c.timeScale = f
