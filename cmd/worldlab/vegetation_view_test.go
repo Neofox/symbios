@@ -3,6 +3,7 @@ package main
 import (
 	"bytes"
 	"context"
+	"fmt"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -180,7 +181,15 @@ func TestW4FieldViewResults(t *testing.T) {
 	client.send(ref.Tick+3000, nil)
 	client.batch(ref.Tick + 3000)
 	client.send(ref.Tick+6001, nil)
-	for _, bad := range []*fieldClient{client, open(510001), open(1)} {
+	last := start.Checkpoints[len(start.Checkpoints)-1]
+	final := open(last.Tick)
+	if _, err := c.Decode[c.BlockWorld](final.read()); err != nil {
+		t.Fatal(err)
+	}
+	final.cursor = last.EventCursor
+	final.batch(last.Tick)
+	final.send(last.Tick+1, nil)
+	for _, bad := range []*fieldClient{client, final, open(510001), open(1)} {
 		if _, _, e := bad.c.Read(bad.ctx); websocket.CloseStatus(e) != websocket.StatusPolicyViolation {
 			t.Fatal(e)
 		}
@@ -198,5 +207,41 @@ func TestW4FieldViewResults(t *testing.T) {
 	}
 	if _, err = load("seeded"); err == nil {
 		t.Fatal("accepted changed sample file")
+	}
+}
+
+func TestW4FieldViewWithoutResults(t *testing.T) {
+	h, err := vegetationHandler("products", "seed.carrot-eligible", 20261211, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	server := httptest.NewServer(h)
+	defer server.Close()
+	res, err := http.Get(server.URL + "/v1/lab/start")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer res.Body.Close()
+	raw, err := io.ReadAll(res.Body)
+	if err != nil {
+		t.Fatal(err)
+	}
+	start, err := c.Decode[c.LabStart](raw)
+	if err != nil || start.RunDigest != nil || len(start.Checkpoints) != 0 {
+		t.Fatalf("unrecorded lab start: %v", err)
+	}
+	_, end := vegetationDesign("products")
+	for _, advance := range []c.Tick{1, labBatchTicks} {
+		t.Run(fmt.Sprintf("advance%d", advance), func(t *testing.T) {
+			client := openFields(t, server, start)
+			client.batch(0)
+			client.send(end, nil)
+			client.batch(end)
+			client.send(end+advance, nil)
+			frame, _, _ := client.batch(end + advance)
+			if frame.Vegetation == nil || frame.Vegetation.Support != start.DefaultSupport {
+				t.Fatal("lost selected bed after trial duration")
+			}
+		})
 	}
 }

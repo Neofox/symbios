@@ -243,8 +243,10 @@ func (v *fieldView) watchFields(ctx context.Context, c *websocket.Conn, data run
 	inputs := v.inputs
 	var lineage []contracts.LabLineageEntry
 	if veg := v.vegetation; veg != nil {
-		limit = veg.run.report.DurationTicks
+		// Only a recorded timeline has a final sample. A cold experiment
+		// can run past its trial duration like any other live Lab session.
 		if v.start.RunDigest != nil {
+			limit = veg.run.report.DurationTicks
 			// Only the opening request can select an authenticated checkpoint.
 			kind, raw, err := c.Read(ctx)
 			if err != nil {

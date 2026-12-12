@@ -3,13 +3,12 @@ import { LabFrameFixtures, LabStartFixtures, streamFixtures } from "@symbios/con
 import type { WebSocketLike } from "./ws.ts";
 import { LabTransport } from "./lab.ts";
 
-function setup() {
+function setup(start = LabStartFixtures.plot!) {
   const requests: string[] = [];
   const socket: WebSocketLike = {
     readyState: 1, onopen: null, onmessage: null, onclose: null, onerror: null,
     send: (value) => requests.push(value), close: () => {},
   };
-  const start = LabStartFixtures.plot!;
   const lab = new LabTransport(socket, start);
   lab.playing = true;
   const fixture = streamFixtures["island-walk"]!;
@@ -29,6 +28,29 @@ function setup() {
 }
 
 describe("browser-paced World Lab", () => {
+  it("plays and steps past the products trial duration without recorded results", () => {
+    for (const step of [false, true]) {
+      const { lab, snapshot, requests } = setup({
+        ...LabStartFixtures.plot!, experiment: { caseId: "products", arm: "seed.carrot-eligible" },
+      });
+      lab.speed = 7200;
+      lab.pump(0);
+      lab.advance(0, true);
+      lab.advance(100, true);
+      snapshot(3000);
+      lab.pump(101);
+      if (step) lab.step();
+      else lab.advance(200, true);
+      const target = step ? 3001 : 6000;
+      expect(requests).toEqual(['{"targetTick":3000}', JSON.stringify({ targetTick: target })]);
+      snapshot(target);
+      lab.pump(201);
+      expect(lab.error).toBeUndefined();
+      expect(lab.frame?.tick).toBe(target);
+      expect(lab.playing).toBe(!step);
+    }
+  });
+
   it("keeps fractional time across frames at 1× without catching up after a pause", () => {
     const { lab, snapshot } = setup();
     lab.speed = 1;
