@@ -30,6 +30,9 @@ var sceneryIDPattern = regexp.MustCompile(`^scn_([0-9]{6}|[1-9][0-9]{6,14})$`)
 func (b *Bundle) initScenery() error {
 	for _, sp := range b.manifest.Vegetation.Species {
 		for _, y := range sp.Yields {
+			if def, ok := b.manifestDefinition(contracts.ActionKindClear); ok && y.ClearReserve != nil && y.ClearReserve.DurationMs > int64(def.MaxDurationMillis) {
+				return fmt.Errorf("world: %s product %s exceeds clear duration", sp.Slug, y.ItemType)
+			}
 			if def, ok := b.manifestDefinition(contracts.ActionKind(y.Mode)); ok && y.DurationMs > int64(def.MaxDurationMillis) {
 				return fmt.Errorf("world: %s product %s exceeds %s duration", sp.Slug, y.ItemType, y.Mode)
 			}

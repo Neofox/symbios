@@ -7,6 +7,17 @@ import (
 	c "symbios/generated/go/contracts"
 )
 
+// Structural stock shares one prepaid stack with the gatherable surplus.
+func structuralStock(y *c.PlantYield, n int64) (quantity, duration int64) {
+	if y.Mode == c.PlantYieldModeClear {
+		return n, y.DurationMs
+	}
+	if r := y.ClearReserve; r != nil {
+		return min(n, r.Quantity), r.DurationMs
+	}
+	return 0, 0
+}
+
 // Count choices across the entire profile, before considering stage or stock.
 // Losing the last fruit must never turn an ambiguous request into a sap tap.
 func (p *plantRecord) gatherOffer(sp *speciesProfile, item c.Slug, limit int64) (c.ItemStack, int64, c.ActionReasonCode) {
@@ -32,7 +43,9 @@ func (p *plantRecord) gatherOffer(sp *speciesProfile, item c.Slug, limit int64) 
 	if y == nil || y.Mode != c.PlantYieldModeGather {
 		return empty, 0, c.ActionReasonCodeNotGatherable
 	}
-	n := min(limit, p.quantity(item))
+	available := p.quantity(item)
+	reserved, _ := structuralStock(y, available)
+	n := min(limit, available-reserved)
 	if n == 0 || !slices.Contains(y.Stages, p.Stage) {
 		return empty, 0, c.ActionReasonCodeDepleted
 	}
@@ -46,9 +59,10 @@ func (p *plantRecord) clearOffer(sp *speciesProfile) ([]c.ItemStack, int64) {
 	var duration int64
 	for _, stock := range p.Products {
 		y := sp.yields[stock.ItemType]
-		if y.Mode == c.PlantYieldModeClear && slices.Contains(y.Stages, p.Stage) {
+		if n, ms := structuralStock(y, stock.Quantity); n > 0 && slices.Contains(y.Stages, p.Stage) {
+			stock.Quantity = n
 			bundle = append(bundle, stock)
-			duration = max(duration, y.DurationMs)
+			duration = max(duration, ms)
 		}
 	}
 	return bundle, duration
@@ -101,12 +115,16 @@ func (s *State) clearPlant(id c.SceneryID) error {
 	next.Litter = slices.Clip(next.Litter)
 	for _, stock := range p.Products {
 		y := sp.yields[stock.ItemType]
-		if y.Mode == c.PlantYieldModeClear {
-			if err := staged.transferPlant(cropPool, harvest, plantStock{y.MassCost * stock.Quantity, y.NutrientCost * stock.Quantity}); err != nil {
+		n, _ := structuralStock(y, stock.Quantity)
+		if n > 0 {
+			if err := staged.transferPlant(cropPool, harvest, plantStock{y.MassCost * n, y.NutrientCost * n}); err != nil {
 				return err
 			}
-		} else if err := staged.spoil(p, y, stock.Quantity); err != nil {
-			return err
+		}
+		if left := stock.Quantity - n; left > 0 {
+			if err := staged.spoil(p, y, left); err != nil {
+				return err
+			}
 		}
 	}
 	if err := staged.depositLitter(stemPool, p.Support, p.Species, plantStock{p.Biomass, p.NutrientReserve}); err != nil {
@@ -119,4 +137,12 @@ func (s *State) clearPlant(id c.SceneryID) error {
 		s.setScenery(prop, sceneryState{Cleared: true})
 	}
 	return nil
+}
+
+// LabHarvestBalance rescans the live stores at trial boundaries.
+func (s *State) LabHarvestBalance() (mass, nutrients, seeds int64, err error) {
+	for _, lot := range s.plants.Lots {
+		seeds += lot.Count
+	}
+	return s.plants.HarvestedMass, s.plants.HarvestedNutrients, seeds, s.checkPlantBalance()
 }

@@ -267,7 +267,7 @@
           {"stage": "seed", "durationMs": 21600000, "minimumMass": 0, "assets": ["flora.shrub"], "width": 2, "depth": 2, "height": 2, "canopyRadius": 0, "shadePermille": 0, "minLightPermille": 300, "maxLightPermille": 1000, "minMoisturePermille": 180, "maxMoisturePermille": 900, "minTemperatureDeciC": 60, "maxTemperatureDeciC": 340, "waterMlPerDay": 0, "nutrientsPerDay": 0},
           {"stage": "sprout", "durationMs": 86400000, "minimumMass": 4, "assets": ["flora.shrub"], "width": 2, "depth": 2, "height": 2, "canopyRadius": 0, "shadePermille": 0, "minLightPermille": 300, "maxLightPermille": 1000, "minMoisturePermille": 180, "maxMoisturePermille": 900, "minTemperatureDeciC": 60, "maxTemperatureDeciC": 340, "waterMlPerDay": 1200, "nutrientsPerDay": 6},
           {"stage": "young", "durationMs": 129600000, "minimumMass": 12, "assets": ["flora.shrub"], "width": 2, "depth": 2, "height": 2, "canopyRadius": 0, "shadePermille": 0, "minLightPermille": 300, "maxLightPermille": 1000, "minMoisturePermille": 180, "maxMoisturePermille": 900, "minTemperatureDeciC": 60, "maxTemperatureDeciC": 340, "waterMlPerDay": 1200, "nutrientsPerDay": 6},
-          {"stage": "mature", "durationMs": 129600000, "minimumMass": 24, "assets": ["flora.shrub"], "width": 2, "depth": 2, "height": 2, "canopyRadius": 2, "shadePermille": 160, "minLightPermille": 300, "maxLightPermille": 1000, "minMoisturePermille": 180, "maxMoisturePermille": 900, "minTemperatureDeciC": 60, "maxTemperatureDeciC": 340, "waterMlPerDay": 1200, "nutrientsPerDay": 6, "opening": {"ageMs": 345600000, "progressPermille": 350, "conditionPermille": 700, "biomass": 36, "nutrientReserve": 8, "products": [{"itemType": "material.reed", "quantity": 3}]}},
+          {"stage": "mature", "durationMs": 129600000, "minimumMass": 24, "assets": ["flora.shrub"], "width": 2, "depth": 2, "height": 2, "canopyRadius": 2, "shadePermille": 160, "minLightPermille": 300, "maxLightPermille": 1000, "minMoisturePermille": 180, "maxMoisturePermille": 900, "minTemperatureDeciC": 60, "maxTemperatureDeciC": 340, "waterMlPerDay": 1200, "nutrientsPerDay": 6, "opening": {"ageMs": 345600000, "progressPermille": 350, "conditionPermille": 700, "biomass": 36, "nutrientReserve": 8, "products": [{"itemType": "material.reed", "quantity": 5}]}},
           {"stage": "fruiting", "durationMs": 129600000, "minimumMass": 0, "assets": ["flora.shrub"], "width": 2, "depth": 2, "height": 2, "canopyRadius": 2, "shadePermille": 160, "minLightPermille": 300, "maxLightPermille": 1000, "minMoisturePermille": 180, "maxMoisturePermille": 900, "minTemperatureDeciC": 60, "maxTemperatureDeciC": 340, "waterMlPerDay": 1200, "nutrientsPerDay": 6},
           {"stage": "withered", "durationMs": 259200000, "minimumMass": 0, "assets": ["flora.shrub"], "width": 2, "depth": 2, "height": 2, "canopyRadius": 0, "shadePermille": 0, "minLightPermille": 300, "maxLightPermille": 1000, "minMoisturePermille": 180, "maxMoisturePermille": 900, "minTemperatureDeciC": 60, "maxTemperatureDeciC": 340, "waterMlPerDay": 0, "nutrientsPerDay": 0}
         ],
@@ -293,7 +293,8 @@
               "mature",
               "fruiting"
             ],
-            "quantity": 3,
+            "quantity": 5,
+            "clearReserve": {"quantity": 2, "durationMs": 3000},
             "durationMs": 2000,
             "massCost": 2,
             "nutrientCost": 1,
@@ -710,6 +711,156 @@
             "seed": true
           }
         ]
+      },
+      {
+        "slug": "flora.wheat",
+        "allowedSoils": ["loam", "peat", "gravel", "compost", "dirt", "clay", "grass"],
+        "stages": [
+          {"stage": "seed", "durationMs": 21600000, "minimumMass": 0, "assets": ["flora.wheat"], "width": 2, "depth": 2, "height": 2, "canopyRadius": 0, "shadePermille": 0, "minLightPermille": 180, "maxLightPermille": 1000, "minMoisturePermille": 200, "maxMoisturePermille": 900, "minTemperatureDeciC": 120, "maxTemperatureDeciC": 320, "waterMlPerDay": 0, "nutrientsPerDay": 0},
+          {"stage": "sprout", "durationMs": 43200000, "minimumMass": 4, "assets": ["flora.wheat"], "width": 2, "depth": 2, "height": 2, "canopyRadius": 0, "shadePermille": 0, "minLightPermille": 180, "maxLightPermille": 1000, "minMoisturePermille": 200, "maxMoisturePermille": 900, "minTemperatureDeciC": 120, "maxTemperatureDeciC": 320, "waterMlPerDay": 2400, "nutrientsPerDay": 48},
+          {"stage": "young", "durationMs": 86400000, "minimumMass": 12, "assets": ["flora.wheat"], "width": 2, "depth": 2, "height": 2, "canopyRadius": 0, "shadePermille": 0, "minLightPermille": 180, "maxLightPermille": 1000, "minMoisturePermille": 200, "maxMoisturePermille": 900, "minTemperatureDeciC": 120, "maxTemperatureDeciC": 320, "waterMlPerDay": 2400, "nutrientsPerDay": 48},
+          {"stage": "mature", "durationMs": 86400000, "minimumMass": 24, "assets": ["flora.wheat"], "width": 2, "depth": 2, "height": 2, "canopyRadius": 1, "shadePermille": 50, "minLightPermille": 180, "maxLightPermille": 1000, "minMoisturePermille": 200, "maxMoisturePermille": 900, "minTemperatureDeciC": 120, "maxTemperatureDeciC": 320, "waterMlPerDay": 2400, "nutrientsPerDay": 48},
+          {"stage": "fruiting", "durationMs": 86400000, "minimumMass": 0, "assets": ["flora.wheat"], "width": 2, "depth": 2, "height": 2, "canopyRadius": 1, "shadePermille": 50, "minLightPermille": 180, "maxLightPermille": 1000, "minMoisturePermille": 200, "maxMoisturePermille": 900, "minTemperatureDeciC": 120, "maxTemperatureDeciC": 320, "waterMlPerDay": 2400, "nutrientsPerDay": 48},
+          {"stage": "withered", "durationMs": 129600000, "minimumMass": 0, "assets": ["flora.wheat"], "width": 2, "depth": 2, "height": 2, "canopyRadius": 0, "shadePermille": 0, "minLightPermille": 180, "maxLightPermille": 1000, "minMoisturePermille": 200, "maxMoisturePermille": 900, "minTemperatureDeciC": 120, "maxTemperatureDeciC": 320, "waterMlPerDay": 0, "nutrientsPerDay": 0}
+        ],
+        "reproductiveMode": "annual",
+        "dispersalRadius": 3,
+        "windBiasPermille": 0,
+        "seedsPerRelease": 4,
+        "viabilityMs": 1944000000,
+        "maxAgeMs": 1036800000,
+        "stressToleranceMs": 86400000,
+        "floodDepthMm": 125,
+        "floodGraceMs": 1800000,
+        "decayMs": 129600000,
+        "productionPerDay": 24,
+        "maintenancePerDay": 1,
+        "seedMass": 2,
+        "seedNutrients": 1,
+        "yields": [
+          {"itemType": "seed.wheat", "mode": "gather", "stages": ["fruiting"], "quantity": 4, "durationMs": 2000, "massCost": 2, "nutrientCost": 1, "seed": true},
+          {"itemType": "material.wheat", "mode": "clear", "stages": ["mature", "fruiting"], "quantity": 3, "durationMs": 3000, "massCost": 2, "nutrientCost": 1, "seed": false}
+        ]
+      },
+      {
+        "slug": "flora.flax",
+        "allowedSoils": ["loam", "peat", "gravel", "compost", "dirt", "clay", "grass"],
+        "stages": [
+          {"stage": "seed", "durationMs": 21600000, "minimumMass": 0, "assets": ["flora.flax"], "width": 2, "depth": 2, "height": 2, "canopyRadius": 0, "shadePermille": 0, "minLightPermille": 180, "maxLightPermille": 1000, "minMoisturePermille": 200, "maxMoisturePermille": 900, "minTemperatureDeciC": 120, "maxTemperatureDeciC": 320, "waterMlPerDay": 0, "nutrientsPerDay": 0},
+          {"stage": "sprout", "durationMs": 43200000, "minimumMass": 4, "assets": ["flora.flax"], "width": 2, "depth": 2, "height": 2, "canopyRadius": 0, "shadePermille": 0, "minLightPermille": 180, "maxLightPermille": 1000, "minMoisturePermille": 200, "maxMoisturePermille": 900, "minTemperatureDeciC": 120, "maxTemperatureDeciC": 320, "waterMlPerDay": 2400, "nutrientsPerDay": 48},
+          {"stage": "young", "durationMs": 86400000, "minimumMass": 12, "assets": ["flora.flax"], "width": 2, "depth": 2, "height": 2, "canopyRadius": 0, "shadePermille": 0, "minLightPermille": 180, "maxLightPermille": 1000, "minMoisturePermille": 200, "maxMoisturePermille": 900, "minTemperatureDeciC": 120, "maxTemperatureDeciC": 320, "waterMlPerDay": 2400, "nutrientsPerDay": 48},
+          {"stage": "mature", "durationMs": 86400000, "minimumMass": 24, "assets": ["flora.flax"], "width": 2, "depth": 2, "height": 2, "canopyRadius": 1, "shadePermille": 50, "minLightPermille": 180, "maxLightPermille": 1000, "minMoisturePermille": 200, "maxMoisturePermille": 900, "minTemperatureDeciC": 120, "maxTemperatureDeciC": 320, "waterMlPerDay": 2400, "nutrientsPerDay": 48},
+          {"stage": "fruiting", "durationMs": 86400000, "minimumMass": 0, "assets": ["flora.flax"], "width": 2, "depth": 2, "height": 2, "canopyRadius": 1, "shadePermille": 50, "minLightPermille": 180, "maxLightPermille": 1000, "minMoisturePermille": 200, "maxMoisturePermille": 900, "minTemperatureDeciC": 120, "maxTemperatureDeciC": 320, "waterMlPerDay": 2400, "nutrientsPerDay": 48},
+          {"stage": "withered", "durationMs": 129600000, "minimumMass": 0, "assets": ["flora.flax"], "width": 2, "depth": 2, "height": 2, "canopyRadius": 0, "shadePermille": 0, "minLightPermille": 180, "maxLightPermille": 1000, "minMoisturePermille": 200, "maxMoisturePermille": 900, "minTemperatureDeciC": 120, "maxTemperatureDeciC": 320, "waterMlPerDay": 0, "nutrientsPerDay": 0}
+        ],
+        "reproductiveMode": "annual",
+        "dispersalRadius": 3,
+        "windBiasPermille": 0,
+        "seedsPerRelease": 4,
+        "viabilityMs": 1944000000,
+        "maxAgeMs": 1036800000,
+        "stressToleranceMs": 86400000,
+        "floodDepthMm": 125,
+        "floodGraceMs": 1800000,
+        "decayMs": 129600000,
+        "productionPerDay": 24,
+        "maintenancePerDay": 1,
+        "seedMass": 2,
+        "seedNutrients": 1,
+        "yields": [
+          {"itemType": "seed.flax", "mode": "gather", "stages": ["fruiting"], "quantity": 4, "durationMs": 2000, "massCost": 2, "nutrientCost": 1, "seed": true},
+          {"itemType": "material.flax_fibre", "mode": "clear", "stages": ["mature", "fruiting"], "quantity": 3, "durationMs": 3000, "massCost": 2, "nutrientCost": 1, "seed": false}
+        ]
+      },
+      {
+        "slug": "flora.herb",
+        "allowedSoils": ["loam", "peat", "gravel", "compost", "dirt", "clay", "grass"],
+        "stages": [
+          {"stage": "seed", "durationMs": 21600000, "minimumMass": 0, "assets": ["deco.flower_white"], "width": 2, "depth": 2, "height": 2, "canopyRadius": 0, "shadePermille": 0, "minLightPermille": 180, "maxLightPermille": 1000, "minMoisturePermille": 200, "maxMoisturePermille": 900, "minTemperatureDeciC": 120, "maxTemperatureDeciC": 320, "waterMlPerDay": 0, "nutrientsPerDay": 0},
+          {"stage": "sprout", "durationMs": 43200000, "minimumMass": 4, "assets": ["deco.flower_white"], "width": 2, "depth": 2, "height": 2, "canopyRadius": 0, "shadePermille": 0, "minLightPermille": 180, "maxLightPermille": 1000, "minMoisturePermille": 200, "maxMoisturePermille": 900, "minTemperatureDeciC": 120, "maxTemperatureDeciC": 320, "waterMlPerDay": 2400, "nutrientsPerDay": 48},
+          {"stage": "young", "durationMs": 86400000, "minimumMass": 12, "assets": ["deco.flower_white"], "width": 2, "depth": 2, "height": 2, "canopyRadius": 0, "shadePermille": 0, "minLightPermille": 180, "maxLightPermille": 1000, "minMoisturePermille": 200, "maxMoisturePermille": 900, "minTemperatureDeciC": 120, "maxTemperatureDeciC": 320, "waterMlPerDay": 2400, "nutrientsPerDay": 48},
+          {"stage": "mature", "durationMs": 86400000, "minimumMass": 24, "assets": ["deco.flower_white"], "width": 2, "depth": 2, "height": 2, "canopyRadius": 1, "shadePermille": 50, "minLightPermille": 180, "maxLightPermille": 1000, "minMoisturePermille": 200, "maxMoisturePermille": 900, "minTemperatureDeciC": 120, "maxTemperatureDeciC": 320, "waterMlPerDay": 2400, "nutrientsPerDay": 48},
+          {"stage": "fruiting", "durationMs": 86400000, "minimumMass": 0, "assets": ["deco.flower_white"], "width": 2, "depth": 2, "height": 2, "canopyRadius": 1, "shadePermille": 50, "minLightPermille": 180, "maxLightPermille": 1000, "minMoisturePermille": 200, "maxMoisturePermille": 900, "minTemperatureDeciC": 120, "maxTemperatureDeciC": 320, "waterMlPerDay": 2400, "nutrientsPerDay": 48},
+          {"stage": "withered", "durationMs": 129600000, "minimumMass": 0, "assets": ["deco.flower_white"], "width": 2, "depth": 2, "height": 2, "canopyRadius": 0, "shadePermille": 0, "minLightPermille": 180, "maxLightPermille": 1000, "minMoisturePermille": 200, "maxMoisturePermille": 900, "minTemperatureDeciC": 120, "maxTemperatureDeciC": 320, "waterMlPerDay": 0, "nutrientsPerDay": 0}
+        ],
+        "reproductiveMode": "annual",
+        "dispersalRadius": 3,
+        "windBiasPermille": 0,
+        "seedsPerRelease": 4,
+        "viabilityMs": 1944000000,
+        "maxAgeMs": 1036800000,
+        "stressToleranceMs": 86400000,
+        "floodDepthMm": 125,
+        "floodGraceMs": 1800000,
+        "decayMs": 129600000,
+        "productionPerDay": 24,
+        "maintenancePerDay": 1,
+        "seedMass": 2,
+        "seedNutrients": 1,
+        "yields": [
+          {"itemType": "material.herb", "mode": "gather", "stages": ["fruiting"], "quantity": 3, "durationMs": 2000, "massCost": 2, "nutrientCost": 1, "seed": false}
+        ]
+      },
+      {
+        "slug": "flora.mushroom",
+        "allowedSoils": ["loam", "peat", "gravel", "compost", "dirt", "clay", "grass"],
+        "stages": [
+          {"stage": "seed", "durationMs": 21600000, "minimumMass": 0, "assets": ["deco.mushroom"], "width": 2, "depth": 2, "height": 2, "canopyRadius": 0, "shadePermille": 0, "minLightPermille": 30, "maxLightPermille": 500, "minMoisturePermille": 450, "maxMoisturePermille": 980, "minTemperatureDeciC": 120, "maxTemperatureDeciC": 320, "waterMlPerDay": 0, "nutrientsPerDay": 0},
+          {"stage": "sprout", "durationMs": 43200000, "minimumMass": 4, "assets": ["deco.mushroom"], "width": 2, "depth": 2, "height": 2, "canopyRadius": 0, "shadePermille": 0, "minLightPermille": 30, "maxLightPermille": 500, "minMoisturePermille": 450, "maxMoisturePermille": 980, "minTemperatureDeciC": 120, "maxTemperatureDeciC": 320, "waterMlPerDay": 2400, "nutrientsPerDay": 48},
+          {"stage": "young", "durationMs": 86400000, "minimumMass": 12, "assets": ["deco.mushroom"], "width": 2, "depth": 2, "height": 2, "canopyRadius": 0, "shadePermille": 0, "minLightPermille": 30, "maxLightPermille": 500, "minMoisturePermille": 450, "maxMoisturePermille": 980, "minTemperatureDeciC": 120, "maxTemperatureDeciC": 320, "waterMlPerDay": 2400, "nutrientsPerDay": 48},
+          {"stage": "mature", "durationMs": 86400000, "minimumMass": 24, "assets": ["deco.mushroom"], "width": 2, "depth": 2, "height": 2, "canopyRadius": 1, "shadePermille": 50, "minLightPermille": 30, "maxLightPermille": 500, "minMoisturePermille": 450, "maxMoisturePermille": 980, "minTemperatureDeciC": 120, "maxTemperatureDeciC": 320, "waterMlPerDay": 2400, "nutrientsPerDay": 48},
+          {"stage": "fruiting", "durationMs": 86400000, "minimumMass": 0, "assets": ["deco.mushroom"], "width": 2, "depth": 2, "height": 2, "canopyRadius": 1, "shadePermille": 50, "minLightPermille": 30, "maxLightPermille": 500, "minMoisturePermille": 450, "maxMoisturePermille": 980, "minTemperatureDeciC": 120, "maxTemperatureDeciC": 320, "waterMlPerDay": 2400, "nutrientsPerDay": 48},
+          {"stage": "withered", "durationMs": 129600000, "minimumMass": 0, "assets": ["deco.mushroom"], "width": 2, "depth": 2, "height": 2, "canopyRadius": 0, "shadePermille": 0, "minLightPermille": 30, "maxLightPermille": 500, "minMoisturePermille": 450, "maxMoisturePermille": 980, "minTemperatureDeciC": 120, "maxTemperatureDeciC": 320, "waterMlPerDay": 0, "nutrientsPerDay": 0}
+        ],
+        "reproductiveMode": "annual",
+        "dispersalRadius": 3,
+        "windBiasPermille": 0,
+        "seedsPerRelease": 4,
+        "viabilityMs": 1944000000,
+        "maxAgeMs": 1036800000,
+        "stressToleranceMs": 86400000,
+        "floodDepthMm": 125,
+        "floodGraceMs": 1800000,
+        "decayMs": 129600000,
+        "productionPerDay": 24,
+        "maintenancePerDay": 1,
+        "seedMass": 2,
+        "seedNutrients": 1,
+        "yields": [
+          {"itemType": "material.mushroom", "mode": "gather", "stages": ["fruiting"], "quantity": 3, "durationMs": 2000, "massCost": 2, "nutrientCost": 1, "seed": false}
+        ]
+      },
+      {
+        "slug": "flora.plum",
+        "allowedSoils": ["loam", "peat", "gravel", "compost", "dirt", "clay", "grass"],
+        "stages": [
+          {"stage": "seed", "durationMs": 21600000, "minimumMass": 0, "assets": ["flora.plum"], "width": 2, "depth": 2, "height": 8, "canopyRadius": 0, "shadePermille": 0, "minLightPermille": 100, "maxLightPermille": 1000, "minMoisturePermille": 150, "maxMoisturePermille": 920, "minTemperatureDeciC": 40, "maxTemperatureDeciC": 320, "waterMlPerDay": 0, "nutrientsPerDay": 0},
+          {"stage": "sprout", "durationMs": 129600000, "minimumMass": 4, "assets": ["flora.plum"], "width": 2, "depth": 2, "height": 8, "canopyRadius": 0, "shadePermille": 0, "minLightPermille": 100, "maxLightPermille": 1000, "minMoisturePermille": 150, "maxMoisturePermille": 920, "minTemperatureDeciC": 40, "maxTemperatureDeciC": 320, "waterMlPerDay": 1800, "nutrientsPerDay": 4},
+          {"stage": "young", "durationMs": 388800000, "minimumMass": 12, "assets": ["flora.plum"], "width": 2, "depth": 2, "height": 8, "canopyRadius": 0, "shadePermille": 0, "minLightPermille": 100, "maxLightPermille": 1000, "minMoisturePermille": 150, "maxMoisturePermille": 920, "minTemperatureDeciC": 40, "maxTemperatureDeciC": 320, "waterMlPerDay": 1800, "nutrientsPerDay": 4},
+          {"stage": "mature", "durationMs": 345600000, "minimumMass": 24, "assets": ["flora.plum"], "width": 2, "depth": 2, "height": 8, "canopyRadius": 4, "shadePermille": 540, "minLightPermille": 100, "maxLightPermille": 1000, "minMoisturePermille": 150, "maxMoisturePermille": 920, "minTemperatureDeciC": 40, "maxTemperatureDeciC": 320, "waterMlPerDay": 1800, "nutrientsPerDay": 4},
+          {"stage": "fruiting", "durationMs": 259200000, "minimumMass": 0, "assets": ["flora.plum"], "width": 2, "depth": 2, "height": 8, "canopyRadius": 4, "shadePermille": 540, "minLightPermille": 100, "maxLightPermille": 1000, "minMoisturePermille": 150, "maxMoisturePermille": 920, "minTemperatureDeciC": 40, "maxTemperatureDeciC": 320, "waterMlPerDay": 1800, "nutrientsPerDay": 4},
+          {"stage": "withered", "durationMs": 518400000, "minimumMass": 0, "assets": ["flora.plum"], "width": 2, "depth": 2, "height": 8, "canopyRadius": 0, "shadePermille": 0, "minLightPermille": 100, "maxLightPermille": 1000, "minMoisturePermille": 150, "maxMoisturePermille": 920, "minTemperatureDeciC": 40, "maxTemperatureDeciC": 320, "waterMlPerDay": 0, "nutrientsPerDay": 0}
+        ],
+        "reproductiveMode": "perennial",
+        "dispersalRadius": 10,
+        "windBiasPermille": 0,
+        "seedsPerRelease": 4,
+        "viabilityMs": 5184000000,
+        "maxAgeMs": 15552000000,
+        "stressToleranceMs": 86400000,
+        "floodDepthMm": 125,
+        "floodGraceMs": 1800000,
+        "decayMs": 518400000,
+        "productionPerDay": 24,
+        "maintenancePerDay": 1,
+        "seedMass": 2,
+        "seedNutrients": 1,
+        "yields": [
+          {"itemType": "material.sapling", "mode": "clear", "stages": ["young"], "quantity": 1, "durationMs": 6000, "massCost": 2, "nutrientCost": 1, "seed": false},
+          {"itemType": "block.log", "mode": "clear", "stages": ["mature", "fruiting"], "quantity": 3, "durationMs": 8000, "massCost": 4, "nutrientCost": 1, "seed": false},
+          {"itemType": "material.bark", "mode": "clear", "stages": ["mature", "fruiting"], "quantity": 1, "durationMs": 8000, "massCost": 2, "nutrientCost": 1, "seed": false},
+          {"itemType": "food.plum", "mode": "gather", "stages": ["fruiting"], "quantity": 5, "durationMs": 2000, "massCost": 2, "nutrientCost": 1, "seed": false}
+        ]
       }
     ],
     "founders": [
@@ -760,10 +911,26 @@
   "scenery": [{
     "kind": "scenery.litter", "assetIds": ["deco.fern"], "support": "ground", "blocksWalking": false, "blocksBuilding": true,
     "gather": {"uses": 1, "durationMillis": 2000, "yields": [{"itemType": "block.compost", "quantity": 1}]}
-  }],
+  },
+    {"kind": "scenery.carrot", "assetIds": ["flora.carrot"], "species": "flora.carrot", "support": "ground", "blocksWalking": false, "blocksBuilding": true},
+    {"kind": "scenery.berry", "assetIds": ["flora.berry_bush"], "species": "flora.berry", "support": "ground", "blocksWalking": true, "blocksBuilding": true},
+    {"kind": "scenery.oak", "assetIds": ["flora.oak_tree.large"], "species": "flora.oak", "support": "ground", "blocksWalking": true, "blocksBuilding": true},
+    {"kind": "scenery.shrub", "assetIds": ["flora.shrub"], "species": "flora.shrub", "support": "ground", "blocksWalking": false, "blocksBuilding": true},
+    {"kind": "scenery.pine", "assetIds": ["flora.pine.small", "flora.pine.tall"], "species": "flora.pine", "support": "ground", "blocksWalking": true, "blocksBuilding": true},
+    {"kind": "scenery.birch", "assetIds": ["flora.birch", "flora.birch.small"], "species": "flora.birch", "support": "ground", "blocksWalking": true, "blocksBuilding": true},
+    {"kind": "scenery.round", "assetIds": ["flora.tree.round", "flora.tree.round_small"], "species": "flora.round", "support": "ground", "blocksWalking": true, "blocksBuilding": true},
+    {"kind": "scenery.maple", "assetIds": ["flora.maple"], "species": "flora.maple", "support": "ground", "blocksWalking": true, "blocksBuilding": true},
+    {"kind": "scenery.apple", "assetIds": ["flora.apple_tree"], "species": "flora.apple", "support": "ground", "blocksWalking": true, "blocksBuilding": true},
+    {"kind": "scenery.wheat", "assetIds": ["flora.wheat"], "species": "flora.wheat", "support": "ground", "blocksWalking": false, "blocksBuilding": true},
+    {"kind": "scenery.flax", "assetIds": ["flora.flax"], "species": "flora.flax", "support": "ground", "blocksWalking": false, "blocksBuilding": true},
+    {"kind": "scenery.herb", "assetIds": ["deco.flower_white"], "species": "flora.herb", "support": "ground", "blocksWalking": false, "blocksBuilding": true},
+    {"kind": "scenery.mushroom", "assetIds": ["deco.mushroom"], "species": "flora.mushroom", "support": "ground", "blocksWalking": false, "blocksBuilding": true},
+    {"kind": "scenery.plum", "assetIds": ["flora.plum"], "species": "flora.plum", "support": "ground", "blocksWalking": true, "blocksBuilding": true}
+  ],
   "actions": [
     {"kind": "move_to", "description": "Walk to an entity or position.", "target": "entity_or_position", "paramsContract": "MoveToParams", "maxDurationMillis": 600000, "interruptible": true, "exclusive": false, "rangeMeters": 0},
-    {"kind": "gather", "description": "Gather one portion of litter.", "target": "scenery", "paramsContract": "GatherParams", "maxDurationMillis": 60000, "interruptible": true, "exclusive": true, "rangeMeters": 2.5},
+    {"kind": "gather", "description": "Gather litter or a selected plant product.", "target": "scenery", "paramsContract": "GatherParams", "maxDurationMillis": 60000, "interruptible": true, "exclusive": true, "rangeMeters": 2.5},
+    {"kind": "clear", "description": "Clear a scenery prop within reach for its clear yields.", "target": "scenery", "paramsContract": "ClearParams", "maxDurationMillis": 30000, "interruptible": true, "exclusive": true, "rangeMeters": 2.5},
     {"kind": "craft", "description": "Pack mud into a dirt block.", "target": "none", "paramsContract": "CraftParams", "maxDurationMillis": 120000, "interruptible": true, "exclusive": true, "rangeMeters": 0},
     {"kind": "dig", "description": "Dig out a block within reach.", "target": "cell", "paramsContract": "DigParams", "maxDurationMillis": 30000, "interruptible": true, "exclusive": true, "rangeMeters": 2.5},
     {"kind": "build_block", "description": "Place a carried block within reach.", "target": "cell", "paramsContract": "BuildBlockParams", "maxDurationMillis": 30000, "interruptible": true, "exclusive": true, "rangeMeters": 2.5}

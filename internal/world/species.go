@@ -127,6 +127,9 @@ func (b *Bundle) compileProfile(sp *speciesProfile) error {
 		if sp.yields[y.ItemType] != nil || y.MassCost > fieldLimit/y.Quantity || y.NutrientCost > fieldLimit/y.Quantity {
 			return fmt.Errorf("invalid product %s", y.ItemType)
 		}
+		if r := y.ClearReserve; r != nil && (y.Seed || y.Mode != contracts.PlantYieldModeGather || r.Quantity >= y.Quantity) {
+			return fmt.Errorf("invalid clear reserve for %s", y.ItemType)
+		}
 		if y.Seed {
 			if seed || y.MassCost != sp.SeedMass || y.NutrientCost != sp.SeedNutrients || y.Quantity > sp.SeedsPerRelease || len(y.Stages) != 1 || y.Stages[0] != "fruiting" {
 				return fmt.Errorf("invalid seed product %s", y.ItemType)

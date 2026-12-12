@@ -42,6 +42,10 @@ type terrain struct {
 }
 
 func newTerrain(name string, width, depth int, origin contracts.Vec3) (*terrain, error) {
+	return newPlot(name, width, 0, depth, origin)
+}
+
+func newPlot(name string, width, height, depth int, origin contracts.Vec3) (*terrain, error) {
 	m, seed, err := runtime.LoadLabSeed(labPath("worlds/fieldlab"))
 	if err != nil {
 		return nil, err
@@ -52,6 +56,9 @@ func newTerrain(name string, width, depth int, origin contracts.Vec3) (*terrain,
 	}
 	v := &m.Blocks.Volume
 	v.Origin = origin
+	if height > 0 {
+		v.Size.Y = int64(height)
+	}
 	v.Size.X, v.Size.Z = int64(width), int64(depth)
 	m.Placement.Max = contracts.BlockPos{X: v.Size.X - 2, Y: v.Size.Y - 2, Z: v.Size.Z - 2}
 	if _, err := contracts.Encode(m); err != nil {
@@ -195,12 +202,14 @@ func (l *terrain) build() (runtime.WorldData, error) {
 	if err != nil {
 		return runtime.WorldData{}, err
 	}
-	l.start.Plants, err = world.OpeningNamedPlants(l.manifest.Vegetation, l.entities)
+	named, err := world.OpeningNamedPlants(l.manifest.Vegetation, l.entities)
 	if err != nil {
 		return runtime.WorldData{}, err
 	}
-	l.start.Chunks, l.start.Fingerprint = chunks, v.PublicFingerprint(l.start.Props, l.start.Plants)
-	return runtime.NewLabWorld(l.manifest, l.entities, l.start, labPath(layoutAssets))
+	start := l.start
+	start.Plants = append(named, start.Plants...)
+	start.Chunks, start.Fingerprint = chunks, v.PublicFingerprint(start.Props, start.Plants)
+	return runtime.NewLabWorld(l.manifest, l.entities, start, labPath(layoutAssets))
 }
 
 func fieldLayout(name string) (*terrain, error) {

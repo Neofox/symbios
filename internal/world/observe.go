@@ -352,8 +352,9 @@ func (s *State) observedScenery(from contracts.Vec3) ([]contracts.ObservedScener
 			if gather {
 				for _, stock := range p.Products {
 					y := sp.yields[stock.ItemType]
-					if y.Mode == contracts.PlantYieldModeGather && slices.Contains(y.Stages, p.Stage) {
-						fill := observedResource(&contracts.ResourceNode{Quantity: stock.Quantity, MaxQuantity: y.Quantity}).Fill
+					reserved, _ := structuralStock(y, y.Quantity)
+					if stock.Quantity > reserved && slices.Contains(y.Stages, p.Stage) {
+						fill := observedResource(&contracts.ResourceNode{Quantity: stock.Quantity - reserved, MaxQuantity: y.Quantity - reserved}).Fill
 						sc.Products = append(sc.Products, contracts.PlantProduct{ItemType: stock.ItemType, Fill: fill})
 					}
 				}

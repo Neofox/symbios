@@ -305,18 +305,27 @@ func OpeningNamedPlants(v c.VegetationConfig, entities []c.Entity) ([]c.PublicPl
 		if i < 0 {
 			return nil, fmt.Errorf("world: missing founder %s", e.ID)
 		}
-		p := newPlant(v.Founders[i], e.AssetID, plantRotation(&e))
-		j := slices.IndexFunc(v.Species, func(sp c.SpeciesProfile) bool { return sp.Slug == p.Species })
-		if j < 0 {
-			return nil, fmt.Errorf("world: unknown species %s", p.Species)
+		p, err := OpeningPlant(v, v.Founders[i], e.AssetID, plantRotation(&e))
+		if err != nil {
+			return nil, err
 		}
-		sp := v.Species[j]
-		k := slices.IndexFunc(sp.Stages, func(st c.StageProfile) bool { return st.Stage == p.Stage })
-		if k < 0 {
-			return nil, fmt.Errorf("world: unknown stage %s", p.Stage)
-		}
-		out = append(out, p.public(&sp.Stages[k], sp.Yields))
+		out = append(out, p)
 	}
 	slices.SortFunc(out, func(a, b c.PublicPlant) int { return blocks.ComparePlantKeys(a.OwnerID, b.OwnerID) })
 	return out, nil
+}
+
+// OpeningPlant projects an explicit entity or scenery founder before sealing a plot.
+func OpeningPlant(v c.VegetationConfig, f c.PlantFounder, asset c.Slug, rotation c.QuarterTurns) (c.PublicPlant, error) {
+	p := newPlant(f, asset, rotation)
+	j := slices.IndexFunc(v.Species, func(sp c.SpeciesProfile) bool { return sp.Slug == p.Species })
+	if j < 0 {
+		return c.PublicPlant{}, fmt.Errorf("world: unknown species %s", p.Species)
+	}
+	sp := v.Species[j]
+	k := slices.IndexFunc(sp.Stages, func(st c.StageProfile) bool { return st.Stage == p.Stage })
+	if k < 0 {
+		return c.PublicPlant{}, fmt.Errorf("world: unknown stage %s", p.Stage)
+	}
+	return p.public(&sp.Stages[k], sp.Yields), nil
 }

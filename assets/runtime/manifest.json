@@ -870,6 +870,49 @@
       }
     },
     {
+      "assetId": "flora.flax",
+      "version": 1,
+      "category": "flora",
+      "source": {
+        "path": "assets/source/flora/flora.flax.asset.ts",
+        "format": "procedural"
+      },
+      "runtime": {
+        "path": "assets/runtime/flora/flora.flax.glb",
+        "sizeBytes": 110444,
+        "triangles": 1270
+      },
+      "dimensionsVoxels": {
+        "x": 9,
+        "y": 14,
+        "z": 9
+      },
+      "boundsMeters": {
+        "min": {
+          "x": -0.25,
+          "y": 0,
+          "z": -0.25
+        },
+        "max": {
+          "x": 0.3125,
+          "y": 0.875,
+          "z": 0.3125
+        }
+      },
+      "footprint": {
+        "width": 2,
+        "depth": 2
+      },
+      "blocksNavigation": false,
+      "animationClips": [],
+      "attachmentPoints": [],
+      "provenance": {
+        "author": "symbios-3d-lead",
+        "tool": "symbios-voxel-pipeline",
+        "license": "LicenseRef-Symbios-Original"
+      }
+    },
+    {
       "assetId": "flora.giant_mushroom",
       "version": 1,
       "category": "flora",
@@ -1089,6 +1132,49 @@
       }
     },
     {
+      "assetId": "flora.plum",
+      "version": 1,
+      "category": "flora",
+      "source": {
+        "path": "assets/source/flora/flora.plum.asset.ts",
+        "format": "procedural"
+      },
+      "runtime": {
+        "path": "assets/runtime/flora/flora.plum.glb",
+        "sizeBytes": 492404,
+        "triangles": 6170
+      },
+      "dimensionsVoxels": {
+        "x": 54,
+        "y": 59,
+        "z": 54
+      },
+      "boundsMeters": {
+        "min": {
+          "x": -1.6875,
+          "y": -0.1875,
+          "z": -1.6875
+        },
+        "max": {
+          "x": 1.6875,
+          "y": 3.5,
+          "z": 1.6875
+        }
+      },
+      "footprint": {
+        "width": 2,
+        "depth": 2
+      },
+      "blocksNavigation": true,
+      "animationClips": [],
+      "attachmentPoints": [],
+      "provenance": {
+        "author": "symbios-3d-lead",
+        "tool": "symbios-voxel-pipeline",
+        "license": "LicenseRef-Symbios-Original"
+      }
+    },
+    {
       "assetId": "flora.shrub",
       "version": 2,
       "category": "flora",
@@ -1218,6 +1304,49 @@
         "tool": "symbios-voxel-pipeline",
         "license": "LicenseRef-Symbios-Original",
         "notes": "Cosmetic forest dressing (terrain prop)."
+      }
+    },
+    {
+      "assetId": "flora.wheat",
+      "version": 1,
+      "category": "flora",
+      "source": {
+        "path": "assets/source/flora/flora.wheat.asset.ts",
+        "format": "procedural"
+      },
+      "runtime": {
+        "path": "assets/runtime/flora/flora.wheat.glb",
+        "sizeBytes": 99492,
+        "triangles": 1070
+      },
+      "dimensionsVoxels": {
+        "x": 9,
+        "y": 16,
+        "z": 7
+      },
+      "boundsMeters": {
+        "min": {
+          "x": -0.25,
+          "y": 0,
+          "z": -0.1875
+        },
+        "max": {
+          "x": 0.3125,
+          "y": 1,
+          "z": 0.25
+        }
+      },
+      "footprint": {
+        "width": 2,
+        "depth": 2
+      },
+      "blocksNavigation": false,
+      "animationClips": [],
+      "attachmentPoints": [],
+      "provenance": {
+        "author": "symbios-3d-lead",
+        "tool": "symbios-voxel-pipeline",
+        "license": "LicenseRef-Symbios-Original"
       }
     },
     {

@@ -12,6 +12,30 @@ const seasonalTicks contracts.Tick = 51840000
 const day47 contracts.Tick = 19883743
 const wetlandDryEnd contracts.Tick = 216000
 
+// Choose one canonical source for shared products. This is a trial roster,
+// not a second yield table. Each trial binds the ordinary Field Lab profile.
+var harvestSources = []struct {
+	species contracts.Slug
+	stage   contracts.GrowthStage
+	items   []contracts.Slug
+}{
+	{"flora.carrot", "fruiting", []contracts.Slug{"seed.carrot"}},
+	{"flora.wheat", "fruiting", []contracts.Slug{"seed.wheat"}},
+	{"flora.wheat", "mature", []contracts.Slug{"material.wheat"}},
+	{"flora.flax", "fruiting", []contracts.Slug{"seed.flax"}},
+	{"flora.flax", "mature", []contracts.Slug{"material.flax_fibre"}},
+	{"flora.shrub", "mature", []contracts.Slug{"material.reed"}},
+	{"flora.berry", "fruiting", []contracts.Slug{"seed.berry", "food.berry"}},
+	{"flora.herb", "fruiting", []contracts.Slug{"material.herb"}},
+	{"flora.mushroom", "fruiting", []contracts.Slug{"material.mushroom"}},
+	{"flora.oak", "fruiting", []contracts.Slug{"seed.oak", "food.nut", "material.sap", "material.twig"}},
+	{"flora.oak", "mature", []contracts.Slug{"block.log", "material.bark"}},
+	{"flora.apple", "fruiting", []contracts.Slug{"seed.apple", "food.apple"}},
+	{"flora.plum", "fruiting", []contracts.Slug{"food.plum"}},
+	{"flora.pine", "mature", []contracts.Slug{"material.resin"}},
+	{"flora.pine", "young", []contracts.Slug{"material.sapling"}},
+}
+
 type probe struct {
 	name  string
 	at    contracts.BlockPos

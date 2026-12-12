@@ -67,6 +67,11 @@ func TestW4Species(t *testing.T) {
 		{"cyclic", func(v *c.VegetationConfig) { v.Species[0].Stages[2].Stage = "sprout" }},
 		{"age", func(v *c.VegetationConfig) { v.Founders[0].AgeMs = fieldLimit }},
 		{"product", func(v *c.VegetationConfig) { v.Founders[0].Products[0].Quantity = 10000 }},
+		{"reserve consumes entire product", func(v *c.VegetationConfig) { y := &v.Species[3].Yields[0]; y.ClearReserve.Quantity = y.Quantity }},
+		{"reserve on seed", func(v *c.VegetationConfig) {
+			v.Species[0].Yields[0].ClearReserve = &c.PlantClearReserve{Quantity: 1, DurationMs: 3000}
+		}},
+		{"reserve duration", func(v *c.VegetationConfig) { v.Species[3].Yields[0].ClearReserve.DurationMs = 30001 }},
 		{"seed cost", func(v *c.VegetationConfig) { v.Species[0].SeedMass = fieldLimit }},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
