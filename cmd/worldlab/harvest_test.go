@@ -54,7 +54,7 @@ func TestW4Products(t *testing.T) {
 	}{
 		{"seed.carrot", 4, 8, 4}, {"seed.wheat", 4, 8, 4}, {"seed.flax", 4, 8, 4},
 		{"material.wheat", 3, 6, 3}, {"material.flax_fibre", 3, 6, 3},
-		{"material.reed", 3, 6, 3}, {"seed.berry", 5, 10, 5}, {"food.berry", 12, 24, 12},
+		{"material.reed", 3, 6, 3}, {"seed.berry", 3, 6, 3}, {"food.berry", 12, 24, 12},
 		{"material.herb", 3, 6, 3}, {"material.mushroom", 3, 6, 3},
 		{"seed.oak", 4, 8, 4}, {"food.nut", 3, 6, 3}, {"material.sap", 2, 4, 2},
 		{"seed.apple", 4, 8, 4}, {"food.apple", 5, 10, 5}, {"food.plum", 5, 10, 5},

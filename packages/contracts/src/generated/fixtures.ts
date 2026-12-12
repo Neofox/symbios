@@ -4596,7 +4596,7 @@ export const WorldManifestFixtures: Readonly<Record<string, T.WorldManifest>> = 
           "reproductiveMode": "perennial",
           "dispersalRadius": 6,
           "windBiasPermille": 0,
-          "seedsPerRelease": 5,
+          "seedsPerRelease": 3,
           "viabilityMs": 1620000000,
           "maxAgeMs": 3240000000,
           "stressToleranceMs": 172800000,
@@ -4626,7 +4626,7 @@ export const WorldManifestFixtures: Readonly<Record<string, T.WorldManifest>> = 
               "stages": [
                 "fruiting"
               ],
-              "quantity": 5,
+              "quantity": 3,
               "durationMs": 2000,
               "massCost": 2,
               "nutrientCost": 1,
@@ -4714,7 +4714,7 @@ export const WorldManifestFixtures: Readonly<Record<string, T.WorldManifest>> = 
             },
             {
               "stage": "mature",
-              "durationMs": 172800000,
+              "durationMs": 345600000,
               "minimumMass": 24,
               "assets": [
                 "flora.oak_tree.large"
@@ -5039,7 +5039,7 @@ export const WorldManifestFixtures: Readonly<Record<string, T.WorldManifest>> = 
           "reproductiveMode": "perennial",
           "dispersalRadius": 6,
           "windBiasPermille": 0,
-          "seedsPerRelease": 5,
+          "seedsPerRelease": 3,
           "viabilityMs": 1620000000,
           "maxAgeMs": 3240000000,
           "stressToleranceMs": 172800000,
@@ -5074,7 +5074,7 @@ export const WorldManifestFixtures: Readonly<Record<string, T.WorldManifest>> = 
               "stages": [
                 "fruiting"
               ],
-              "quantity": 5,
+              "quantity": 3,
               "durationMs": 0,
               "massCost": 2,
               "nutrientCost": 1,
@@ -5179,7 +5179,7 @@ export const WorldManifestFixtures: Readonly<Record<string, T.WorldManifest>> = 
             },
             {
               "stage": "mature",
-              "durationMs": 172800000,
+              "durationMs": 345600000,
               "minimumMass": 24,
               "assets": [
                 "flora.pine.tall"
@@ -5440,7 +5440,7 @@ export const WorldManifestFixtures: Readonly<Record<string, T.WorldManifest>> = 
             },
             {
               "stage": "mature",
-              "durationMs": 172800000,
+              "durationMs": 345600000,
               "minimumMass": 24,
               "assets": [
                 "flora.birch"
@@ -5684,7 +5684,7 @@ export const WorldManifestFixtures: Readonly<Record<string, T.WorldManifest>> = 
             },
             {
               "stage": "mature",
-              "durationMs": 172800000,
+              "durationMs": 345600000,
               "minimumMass": 24,
               "assets": [
                 "flora.tree.round"
@@ -5911,7 +5911,7 @@ export const WorldManifestFixtures: Readonly<Record<string, T.WorldManifest>> = 
             },
             {
               "stage": "mature",
-              "durationMs": 172800000,
+              "durationMs": 345600000,
               "minimumMass": 24,
               "assets": [
                 "flora.maple"
@@ -6137,7 +6137,7 @@ export const WorldManifestFixtures: Readonly<Record<string, T.WorldManifest>> = 
             },
             {
               "stage": "mature",
-              "durationMs": 172800000,
+              "durationMs": 345600000,
               "minimumMass": 24,
               "assets": [
                 "flora.apple_tree"
