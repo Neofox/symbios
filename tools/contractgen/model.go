@@ -381,6 +381,10 @@ func (m *model) buildUnion(t *namedType) {
 		// Discriminator: the required const property shared by every variant.
 		var dKey, dVal string
 		props := vt.n.get("properties")
+		if props == nil || props.kind != '{' {
+			m.errorf(f, bp, "union variant %s must declare properties", vt.name)
+			continue
+		}
 		for _, k := range props.keys {
 			if c := props.obj[k].get("const"); c != nil {
 				if dKey != "" {

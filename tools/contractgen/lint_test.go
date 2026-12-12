@@ -131,3 +131,34 @@ func TestLintScalarConditions(t *testing.T) {
 		})
 	}
 }
+
+func TestLintUnionVariantWithoutProperties(t *testing.T) {
+	doc := `{
+	  "$schema": "https://json-schema.org/draft/2020-12/schema",
+	  "$id": "https://symbios.invalid/contracts/v1/thing.schema.json",
+	  "title": "Thing",
+	  "oneOf": [{"$ref":"#/$defs/Branch"}],
+	  "$defs": {"Branch":{"title":"Branch","type":"object","additionalProperties":false}}
+	}`
+	if err := loadLint(t, doc); err == nil || !strings.Contains(err.Error(), "properties") {
+		t.Fatalf("expected diagnostic for the incomplete branch: %v", err)
+	}
+}
+
+func TestStrictArrayNullability(t *testing.T) {
+	m := &model{}
+	plain := typeRef{prim: "boolean"}
+	nullable := typeRef{prim: "boolean", nullable: true}
+	for _, tc := range []struct {
+		field          field
+		goType, tsType string
+	}{
+		{field{required: true, t: typeRef{array: &plain}}, "[]bool", "boolean[]"},
+		{field{required: true, t: typeRef{array: &plain, nullable: true}}, "*[]bool", "boolean[] | null"},
+		{field{required: true, t: typeRef{array: &nullable}}, "[]*bool", "(boolean | null)[]"},
+	} {
+		if got := m.goFieldType(tc.field); got != tc.goType || tsType(tc.field.t) != tc.tsType {
+			t.Errorf("got %s and %s, want %s and %s", got, tsType(tc.field.t), tc.goType, tc.tsType)
+		}
+	}
+}

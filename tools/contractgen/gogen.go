@@ -73,6 +73,13 @@ func wrap(s string, width int) []string {
 }
 
 func (m *model) goType(t typeRef) string {
+	// Nullability belongs to the value, including a nested array element.
+	// A nil slice alone encodes as [] in json/v2, so a nullable slice
+	// needs a pointer to distinguish null from an empty array.
+	if t.nullable {
+		t.nullable = false
+		return "*" + m.goType(t)
+	}
 	switch {
 	case t.array != nil:
 		return "[]" + m.goType(*t.array)
@@ -92,10 +99,8 @@ func (m *model) goType(t typeRef) string {
 
 func (m *model) goFieldType(fl field) string {
 	base := m.goType(fl.t)
-	if fl.t.array != nil {
-		return base // nil slice = absent (optional) or [] (required, json/v2)
-	}
-	if !fl.required || fl.t.nullable {
+	// Optional non-null slices already distinguish omission via omitzero.
+	if !fl.required && fl.t.array == nil && !fl.t.nullable {
 		return "*" + base
 	}
 	return base
