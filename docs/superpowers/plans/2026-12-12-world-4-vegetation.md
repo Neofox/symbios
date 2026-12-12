@@ -437,7 +437,7 @@ For every arm write `report.json`, `occupancy.csv`, `population.csv`, `budgets.c
 
 Proposed release thresholds below must be checked against measured pilots. T21 records the final values, profiles, exact region lists, scenario inputs and hashes in the ledger **before** T22 sees any held-out output. Keep old results, explain changes and rerun affected pilots. A failed frozen run is evidence. A new calibration requires a new freeze and unused validation seed.
 
-- Use pilot seed **20261211** only. Validate on **20261207** twice from scratch and held-out **20261219** once per reference layout. A 12-hour day at 100 ms gives 432,000 ticks. Three 60-day years give **77,760,000 ticks per run**, with **25,921** regular samples including tick zero. Stream all ticks. Ignore no drought or flood interval.
+- Use pilot seed **20261211** only. Freeze 1 used **20261207** twice from scratch and held-out **20261219** once per reference layout. After its failure, Freeze 2 uses **20261208** twice and **20261220** once on each layout, as recorded below. A 12-hour day at 100 ms gives 432,000 ticks. Three 60-day years give **77,760,000 ticks per run**, with **25,921** regular samples including tick zero. Stream all ticks. Ignore no drought or flood interval.
 - Require pioneers by day 30, a fresh tree ID within the unassisted gap by day 90 and at least 25% of eligible gap ground covered by live tree crowns by day 150, sustained for 10 consecutive days. Use the same relative window following scripted clearance. Compute canopy as the union of the eligible support faces under living tree crowns per daily sample. In the `both` and reference runs the dominant gap group must change from pioneer to tree. Require each to hold over half of nonzero gap biomass for five consecutive daily samples in that order. Bank-only and parent-only must each recruit a tree. Neither-source control has zero recruits. Record any failed recovery in flooded ground. Require lower recruitment or prolonged stress versus the matched unflooded control.
 - Globally on each reference layout require at least two species with independently established offspring and overlapping generations, each with at least three established individuals at the end of each of years 2 and 3. At least two species each hold ≥5% of live biomass on ≥30 days of the final year. Report local extinctions, immigration, raw counts, richness and shares. Require zero residuals at each check. Fail on artificial saturation, unobserved transfer, missing sample, forced respawn, loss of diversity or replay drift.
 - Compare 100,000 ticks at equal settings on the W3.1 baseline and W4, then cold and mature vegetation at equal density on 1× and 4× empty surrounding area. Require identical active-support work for unchanged local conditions, zero full-world plant scans on quiet ticks, no retained history per tick and zero new roots for landmarks. Pilot ceilings on the same host are 2× baseline peak RSS and checkpoint bytes for the island, ≥50% of baseline headless throughput and warm p95 ≤33.3 ms at 1440 × 900 balanced. Measure throughput, p95/p99 frame interval, memory, serialized sizes, event bytes/day, maximum parts/tick and restore latency. Record machine and build. Use a comparable same-host W3.1 run for ratios. Never hide a breach by dropping samples.
@@ -527,15 +527,15 @@ do
 done
 for name in lineage competition grove geometry products
 do
-  "$out/worldlab" vegetation -case "$name" -seed 20261207 -out "$out/check-$name"
+  "$out/worldlab" vegetation -case "$name" -seed 20261208 -out "$out/check-$name"
   "$out/worldlab" verify-vegetation -out "$out/check-$name"
 done
 for layout in forest-island forest-basins
 do
   for label in first repeat held
   do
-    seed=20261207
-    if [ "$label" = held ]; then seed=20261219; fi
+    seed=20261208
+    if [ "$label" = held ]; then seed=20261220; fi
     dir="$out/$layout-$label"
     "$out/worldlab" vegetation -case "$layout" -seed "$seed" -ticks 77760000 -out "$dir"
     "$out/worldlab" verify-vegetation -out "$dir"
@@ -731,3 +731,5 @@ The [second calibration](2026-12-12-world-4-calibration.md#freeze-2-calibration-
 All 135 arms passed under `.data/w4.2ZM0jy4w`. The island had pioneer dominance on days 7–41, trees on days 42–180 and fresh canopy for 147 days. Peak pressure fell to 9/16 cohorts. Basin pioneers led days 3–122 and trees days 123–180. Two basin species met both diversity checks. One tree recruited from parents alone in the grove. The three-year **known** 20261219 regression in `.data/w4/ref-c53fb2d.v4rgbpuA/regression` passed with zero denials and 9 pioneer days followed by 153 tree days. This replay cannot count as fresh evidence.
 
 The same M2 Pro and pinned tools measured 26,682 vs 26,570 ticks/s, 235,257,856 vs 235,814,912 bytes RSS and 10,612,683 vs 11,536,135 checkpoint bytes for the initial W3.1 / W4 pair. All six further pairs passed under variable load. Warm p95 and p99 were 16.8 ms. The 51,840,000-tick water run, five Chrome checks, `make test` and production build passed. The new release trials still require both stores and independent validation.
+
+★ **Freeze 2 approved at `5fa1460`.** The independent reviewer checked all 269 opening inputs, 135 pilot reports, 65,283 daily observations, five browser proofs and the historical regression. Only the new, unused validation seeds above qualify for this release. The original region and success commitments still apply.
