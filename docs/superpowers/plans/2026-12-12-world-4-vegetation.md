@@ -200,15 +200,15 @@ Run all commands in the worktree under `mise exec --` with `OPENAI_API_KEY`, ope
 
 **Interfaces.** Consume release intents, T4 allocator and T6 journal. Produce `(*State).disperse(p *plantRecord, n int) error`, `(*State).settleRecruits(dtMS int64) error` and `(*State).seedTransitions() []seedTransition` for T16.
 
-- [ ] **Red.** `TestW4Seeds` checks a paid release of four seeds. Assert `if banked+lost+exported != 4 || sameStepBirths != 0 { t.Fatal(totals) }`. Check viability expiry, no sources, full bank, off-map losses, traversing a roof, stable winners under shuffled insertion, parent death, numeric rollover and a fertile second generation.
+- [x] **Red.** `TestW4Seeds` checks a paid release of four seeds. Assert `if banked+lost+exported != 4 || sameStepBirths != 0 { t.Fatal(totals) }`. Check viability expiry, no sources, full bank, off-map losses, traversing a roof, stable winners under shuffled insertion, parent death, numeric rollover and a fertile second generation.
 
-- [ ] Run `go test ./internal/world -run "W4Seeds|W4Growth" -count=1`. Expect failure. No viable seed reaches an unoccupied bed.
+- [x] Run `go test ./internal/world -run "W4Seeds|W4Growth" -count=1`. Expect failure. No viable seed reaches an unoccupied bed.
 
-- [ ] **Implement.** Draw bounded offsets in owner then release order. Use the current scalar wind speed to bias distance within the configured radius, without inventing direction. Use integer block offsets, discard zero distance and cap the number of draws per release, including failed destinations. Clip trajectories at intervening solid faces and resolve the first exposed landing from the incoming side. Canonicalize candidates before drawing priority. Mature cohorts independently, allow only opening lots to germinate, preserve equivalence classes and retain losing viable seeds. Stage fresh IDs only for winners. Log compact ordinal ranges for release, merge, expiry, germination and loss, discarded after the lab observer reads the interval.
+- [x] **Implement.** Draw bounded offsets in owner then release order. Use the current scalar wind speed to bias distance within the configured radius, without inventing direction. Use integer block offsets, discard zero distance and cap the number of draws per release, including failed destinations. Clip trajectories at intervening solid faces and resolve the first exposed landing from the incoming side. Canonicalize candidates before drawing priority. Mature cohorts independently, allow only opening lots to germinate, preserve equivalence classes and retain losing viable seeds. Stage fresh IDs only for winners. Log compact ordinal ranges for release, merge, expiry, germination and loss, discarded after the lab observer reads the interval.
 
-- [ ] **Green.** Repeat the focused command and require PASS. Prove RNG, mass and event identity across checkpoint at release, including no descendants in an empty control.
+- [x] **Green.** Repeat the focused command and require PASS. Prove RNG, mass and event identity across checkpoint at release, including no descendants in an empty control.
 
-- [ ] Commit `Disperse finite seed lots and resolve simultaneous germination`.
+- [x] Commit `Disperse finite seed lots and resolve simultaneous germination`.
 
 ### Task 9 · World · Apply crown shade and reserve solid growth ★
 
@@ -589,3 +589,9 @@ Controller review approved species validation and all three named records. The F
 `go test ./internal/world -run "W4Growth|Kernel" -count=1` failed on an empty scheduled pass, then passed through annual decomposition, perennial return and restoration. `make test` passed. PostgreSQL and smoke skipped.
 
 ★ Independent review approved growth, finite reserves, stress and scheduling. T8 replaces interim parent-bed releases and handles the viability boundary. T9 resolves overlapping growth constraints. T12 verifies ordered public changes. Activation remains in T13.
+
+### T8 · `07f02cf..dc7a006`
+
+`go test ./internal/world -run "W4Seeds|W4Growth" -count=1` reproduced failed dispersal, roof and timing cases, then passed with a fertile descendant. `go test ./internal/world -run W4PlantState -count=1` and `make test` passed after distinguishing tick-zero sibling ordinals. PostgreSQL and smoke skipped.
+
+★ Review approved dispersal and ordinal remapping. Seeds completing germination exactly at expiry can establish. Failed attempts without a usable landing leave litter at the source. Off-map losses are exported. T9 checks additional capacity limits and joint space claims. T16 consumes the transition ranges.
