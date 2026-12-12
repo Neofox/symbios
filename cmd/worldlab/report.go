@@ -356,7 +356,7 @@ func (a *trial) recordSample(s *world.State) error {
 }
 
 func (a *trial) measureChoice(s *world.State) {
-	obs, e := world.Observe(s, "ent_gardener", s.WorldEnvironment())
+	obs, e := world.Observe(s, "ent_gardener")
 	if e != nil {
 		a.fail(s.Tick, "observation", "%v", e)
 		return
@@ -429,7 +429,7 @@ func (a *trial) writeRegions(s *world.State, b world.WaterBudget) error {
 			return e
 		}
 	}
-	sky, _ := s.CelestialAt(s.Tick)
+	sky := s.CelestialAt(s.Tick)
 	for _, r := range s.LabRegions() {
 		env, _ := s.EnvironmentForRegion(r.ID)
 		vars := map[contracts.EnvironmentVariable]float64{}

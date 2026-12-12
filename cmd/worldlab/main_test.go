@@ -16,7 +16,6 @@ import (
 	"time"
 
 	"symbios/generated/go/contracts"
-	"symbios/internal/blocks/blockstest"
 	"symbios/internal/runtime"
 	"symbios/internal/store/filelog"
 	"symbios/internal/world"
@@ -65,10 +64,12 @@ func TestWeatherCLI(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	if bytes.Contains(b, []byte(`"soilEnabled"`)) {
+		t.Fatal("obsolete soilEnabled flag in weather report")
+	}
 	var report struct {
 		Seed, Ticks, InitialEntities, InitialFiniteLiters, FinalFiniteLiters, Events int64
 		FinalHash, Bundle                                                            string
-		SoilEnabled                                                                  bool
 		WaterResidualMl, WaterResidualUl                                             *int64
 		Schedule                                                                     []world.ScheduleEntry
 		ElapsedSeconds, TicksPerSecond                                               float64
@@ -83,30 +84,15 @@ func TestWeatherCLI(t *testing.T) {
 	trace := newWeatherTrace(t, data)
 	trace.advance(t, 3100)
 	budget := trace.state.WaterBudget()
-	if !report.SoilEnabled || report.Ticks != 3100 || report.Seed != 20261207 || report.InitialEntities != 5 || report.InitialFiniteLiters <= 0 ||
+	if report.Ticks != 3100 || report.Seed != 20261207 || report.InitialEntities != 5 || report.InitialFiniteLiters <= 0 ||
 		report.InitialFiniteLiters*1000 != budget.OpeningFiniteML || report.FinalFiniteLiters*1000 != budget.FiniteML || budget.FieldOutML <= 0 ||
 		report.WaterResidualMl == nil || *report.WaterResidualMl != 0 || report.WaterResidualUl == nil || *report.WaterResidualUl != 0 ||
 		report.Events != int64(trace.state.DurableCursor()) || report.FinalHash != trace.hash(t) || report.Bundle != data.Bundle.ID() ||
 		!slices.Equal(report.Schedule, trace.kernel.Schedule()) || report.ElapsedSeconds <= 0 || report.TicksPerSecond <= 0 {
-		t.Fatalf("soil enabled %t, unexpected weather report %+v", report.SoilEnabled, report)
+		t.Fatalf("unexpected weather report %+v", report)
 	}
 	if err := run(args, io.Discard); err == nil {
 		t.Fatal("overwrote the outputs of an existing experiment")
-	}
-}
-
-func TestWeatherLegacySummary(t *testing.T) {
-	data, err := weatherWorld(blockstest.LegacyIslandDir(t), "../../assets/runtime")
-	if err != nil {
-		t.Fatal(err)
-	}
-	lab := weatherExperiment{ticks: 45115, period: 3000, writer: csv.NewWriter(io.Discard), start: time.Now()}
-	report, err := lab.measure(data)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if report["soilEnabled"] != false || report["admittedRainMl"] != int64(0) || report["waterResidualMl"] != int64(0) {
-		t.Fatalf("legacy rain path: %+v", report)
 	}
 }
 

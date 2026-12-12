@@ -87,12 +87,12 @@ func run(args []string, progress io.Writer) error {
 
 func weatherWorld(worldDir, assets string) (runtime.WorldData, error) {
 	data, err := runtime.LoadWorld(worldDir, assets)
-	if err == nil && data.Manifest.Climate == nil {
-		err = errors.New("weather requires an installed climate")
+	if err != nil {
+		return runtime.WorldData{}, err
 	}
 	// Preserve every installed non-creature entity, including resources and scenery.
 	data.Entities = slices.DeleteFunc(data.Entities, func(e contracts.Entity) bool { return e.Kind == contracts.EntityKindCreature })
-	return data, err
+	return data, nil
 }
 
 func checkSummaryPath(path string) error {
@@ -143,7 +143,6 @@ func (lab *weatherExperiment) measure(data runtime.WorldData) (map[string]any, e
 	report := lab.result
 	report["seed"], report["bundle"] = data.Manifest.Seed, data.Bundle.ID()
 	report["clock"], report["climate"] = data.Manifest.Clock, data.Manifest.Climate
-	report["soilEnabled"] = data.Manifest.Soil != nil
 	report["schedule"], report["initialEntities"] = schedule, len(data.Entities)
 	report["elapsedSeconds"], report["ticksPerSecond"] = elapsed, float64(lab.ticks)/elapsed
 	return report, nil
@@ -205,10 +204,7 @@ func (lab *weatherExperiment) observe(s *world.State, _ []contracts.WorldEvent) 
 }
 
 func writeSample(w *csv.Writer, s *world.State) error {
-	sky, ok := s.CelestialAt(s.Tick)
-	if !ok {
-		return errors.New("weather: missing celestial sample")
-	}
+	sky := s.CelestialAt(s.Tick)
 	number := func(v float64) string { return strconv.FormatFloat(v, 'f', -1, 64) }
 	ledger := s.LiquidLedger("water")
 	for _, region := range contracts.WeatherRegionValues {
