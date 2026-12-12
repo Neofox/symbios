@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/rand"
 	"fmt"
+	"slices"
 	"strings"
 	"time"
 
@@ -78,6 +79,10 @@ func NewLedger(store Store, prices PriceTable, policy Policy, now func() time.Ti
 	if err := policy.Validate(); err != nil {
 		return nil, err
 	}
+	prices.Models = slices.Clone(prices.Models)
+	if err := prices.validate(); err != nil {
+		return nil, err
+	}
 	if now == nil {
 		now = time.Now
 	}
@@ -105,15 +110,23 @@ func (l *Ledger) Reserve(ctx context.Context, g GrantRequest) (contracts.BudgetG
 	if !ok {
 		return contracts.BudgetGrant{}, fmt.Errorf("%w: %s", ErrUnknownModel, g.Model)
 	}
-	if g.MaxAttempts < 1 || g.MaxAttempts > 3 || g.MaxInputTokens < 1 || g.MaxOutputTokens < 16 {
-		return contracts.BudgetGrant{}, fmt.Errorf("budget: invalid grant bounds %+v", g)
+	if !g.Mode.Valid() {
+		return contracts.BudgetGrant{}, fmt.Errorf("budget: invalid cognition mode %q", g.Mode)
+	}
+	grant := contracts.BudgetGrant{
+		ReservationID: contracts.ReservationID(newReservationID()), Model: contracts.ModelID(g.Model), ReasoningEffort: g.ReasoningEffort,
+		MaxAttempts: g.MaxAttempts, MaxInputTokensPerAttempt: g.MaxInputTokens, MaxOutputTokensPerAttempt: g.MaxOutputTokens,
+	}
+	// Bound token arithmetic before pricing and never persist an unusable grant.
+	if _, err := contracts.Encode(grant); err != nil {
+		return contracts.BudgetGrant{}, fmt.Errorf("budget: invalid grant: %w", err)
 	}
 	amount := g.MaxAttempts * price.AttemptUpperBound(g.MaxInputTokens, g.MaxOutputTokens)
 	now := l.now()
 	start, _ := l.policy.Period(now)
 	dayStart, days := l.policy.Day(now)
 	r := Reservation{
-		ID: newReservationID(), PeriodStart: start, CreatedAt: now, ExpiresAt: now.Add(l.policy.ReservationTTL),
+		ID: string(grant.ReservationID), PeriodStart: start, CreatedAt: now, ExpiresAt: now.Add(l.policy.ReservationTTL),
 		RequestID: string(g.RequestID), CreatureID: string(g.CreatureID), Mode: g.Mode, Model: g.Model,
 		MaxAttempts: g.MaxAttempts, MaxInputTokens: g.MaxInputTokens, MaxOutputTokens: g.MaxOutputTokens,
 		Reserved: amount, State: StateReserved, Charged: amount,
@@ -121,11 +134,8 @@ func (l *Ledger) Reserve(ctx context.Context, g GrantRequest) (contracts.BudgetG
 	if _, err := l.store.Reserve(ctx, r, dayStart, func(t Totals) error { return l.policy.Check(t, amount, days) }); err != nil {
 		return contracts.BudgetGrant{}, err
 	}
-	return contracts.BudgetGrant{
-		ReservationID: contracts.ReservationID(r.ID), Model: contracts.ModelID(g.Model), ReasoningEffort: g.ReasoningEffort,
-		MaxAttempts: g.MaxAttempts, MaxInputTokensPerAttempt: g.MaxInputTokens, MaxOutputTokensPerAttempt: g.MaxOutputTokens,
-		ReservedMicrodollars: contracts.Microdollars(amount),
-	}, nil
+	grant.ReservedMicrodollars = contracts.Microdollars(amount)
+	return grant, nil
 }
 
 // Settle prices a usage report against its reservation. Attempts without
@@ -136,17 +146,39 @@ func (l *Ledger) Settle(ctx context.Context, id contracts.ReservationID, report 
 	if err != nil {
 		return Reservation{}, err
 	}
+	if r.State == StateSettled {
+		return r, nil
+	}
+	if _, err := contracts.Encode(report); err != nil {
+		return Reservation{}, fmt.Errorf("budget: invalid usage: %w", err)
+	}
+	// A malformed report must leave the full reservation in place. In
+	// particular the schema alone cannot check a report against its grant.
+	price, known := l.prices.Lookup(r.Model)
 	var amount int64
 	var u Usage
-	for _, a := range report.Attempts {
-		price, ok := l.prices.Lookup(string(a.Model))
-		if !ok {
-			price, _ = l.prices.Lookup(r.Model)
+	for i, a := range report.Attempts {
+		if a.Attempt != int64(i+1) || a.Attempt > r.MaxAttempts || string(a.Model) != r.Model ||
+			int64(a.InputTokens) > r.MaxInputTokens || int64(a.OutputTokens) > r.MaxOutputTokens ||
+			a.CachedInputTokens+a.CacheWriteInputTokens > a.InputTokens || a.ReasoningTokens > a.OutputTokens {
+			return Reservation{}, fmt.Errorf("budget: attempt %d inconsistent with reservation", i+1)
 		}
+		// An unreported call keeps its original bound even after a restart
+		// with a different or absent price table.
+		bound := r.Reserved / r.MaxAttempts
 		if !a.UsageReported {
-			amount += price.AttemptUpperBound(r.MaxInputTokens, r.MaxOutputTokens)
+			amount += bound
 			u.UnreportedAttempts++
 			continue
+		}
+		if !l.prices.Verified {
+			return Reservation{}, ErrPricingUnverified
+		}
+		if !known {
+			return Reservation{}, ErrUnknownModel
+		}
+		if price.AttemptUpperBound(r.MaxInputTokens, r.MaxOutputTokens) != bound {
+			return Reservation{}, fmt.Errorf("budget: price no longer matches reservation")
 		}
 		amount += price.Cost(a)
 		u.InputTokens += int64(a.InputTokens)

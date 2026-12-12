@@ -11,6 +11,7 @@ import (
 	"encoding/json/v2"
 	"errors"
 	"fmt"
+	"math"
 	"os"
 	"time"
 
@@ -62,12 +63,23 @@ func LoadPriceTable(path string) (PriceTable, error) {
 	if err := json.Unmarshal(raw, &t, json.RejectUnknownMembers(true)); err != nil {
 		return t, fmt.Errorf("budget: %s: %w", path, err)
 	}
-	for _, m := range t.Models {
-		if m.Model == "" || m.InputPerMTok < 0 || m.CachedInputPerMTok < 0 || m.CacheWriteInputPerMTok < 0 || m.OutputPerMTok < 0 {
-			return t, fmt.Errorf("budget: %s: invalid price entry %+v", path, m)
-		}
+	if err := t.validate(); err != nil {
+		return t, fmt.Errorf("%s: %w", path, err)
 	}
 	return t, nil
+}
+
+func (t PriceTable) validate() error {
+	// The most expensive legal BudgetGrant attempt uses 200k input and
+	// 64k output tokens. Leave room for the rounding in ceilDiv.
+	const maxRate = (math.MaxInt64 - 999_999) / (200_000 + 64_000)
+	for _, m := range t.Models {
+		if m.Model == "" || min(m.InputPerMTok, m.CachedInputPerMTok, m.CacheWriteInputPerMTok, m.OutputPerMTok) < 0 ||
+			max(m.InputPerMTok, m.CachedInputPerMTok, m.CacheWriteInputPerMTok, m.OutputPerMTok) > maxRate {
+			return fmt.Errorf("budget: invalid price entry for %q", m.Model)
+		}
+	}
+	return nil
 }
 
 // Lookup returns the price of a model.
@@ -92,10 +104,10 @@ func (p Price) Cost(u contracts.UsageAttempt) int64 {
 }
 
 // AttemptUpperBound is the most one attempt can cost within the token caps:
-// every input token at the higher of the input and cache-write prices, every
+// every input token at the highest applicable input price, every
 // output token (reasoning included) at the output price.
 func (p Price) AttemptUpperBound(maxIn, maxOut int64) int64 {
-	return ceilDiv(maxIn*max(p.InputPerMTok, p.CacheWriteInputPerMTok)+maxOut*p.OutputPerMTok, 1_000_000)
+	return ceilDiv(maxIn*max(p.InputPerMTok, p.CachedInputPerMTok, p.CacheWriteInputPerMTok)+maxOut*p.OutputPerMTok, 1_000_000)
 }
 
 // Policy holds the budget configuration. Defaults follow the architecture:

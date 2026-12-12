@@ -42,6 +42,10 @@ func capCheck(limit int64) func(budget.Totals) error {
 func Run(t *testing.T, newStore func(t *testing.T) budget.Store) {
 	ctx := context.Background()
 
+	t.Run("grants and reports respect the reservation", func(t *testing.T) {
+		checkLedger(t, newStore(t))
+	})
+
 	t.Run("concurrent reservations never exceed the cap", func(t *testing.T) {
 		s := newStore(t)
 		const amount, allowed, workers = 1000, 10, 40

@@ -226,3 +226,22 @@ func TestExamplePricingLoadsButIsUnverified(t *testing.T) {
 		t.Fatalf("unverified example pricing must refuse grants, got %v", err)
 	}
 }
+
+func TestAttemptUpperBoundCoversCachedInput(t *testing.T) {
+	p := budget.Price{InputPerMTok: 10, CachedInputPerMTok: 20, CacheWriteInputPerMTok: 15}
+	u := contracts.UsageAttempt{InputTokens: 200_000, CachedInputTokens: 200_000, UsageReported: true}
+	if got := p.AttemptUpperBound(200_000, 16); got < p.Cost(u) {
+		t.Fatalf("bound %d below fully cached cost %d", got, p.Cost(u))
+	}
+}
+
+func TestLedgerRejectsUnsafePrices(t *testing.T) {
+	for _, rate := range []int64{-1, 1 << 62} {
+		prices := budget.PriceTable{Verified: true, Models: []budget.ModelPrice{{
+			Model: "example-model", Price: budget.Price{OutputPerMTok: rate},
+		}}}
+		if _, err := budget.NewLedger(budget.NewMemoryStore(), prices, budget.DefaultPolicy(), nil); err == nil {
+			t.Errorf("accepted unsafe rate %d", rate)
+		}
+	}
+}
