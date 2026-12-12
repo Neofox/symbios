@@ -164,12 +164,7 @@ func (s *State) reserveStage(g growthIntent) error {
 }
 
 func (p *plantRecord) enter(sp *speciesProfile, next c.GrowthStage) {
-	// Preserve an authored variant across stages whenever possible.
-	assets := sp.stages[next].Assets
-	if !slices.Contains(assets, p.AssetID) {
-		index := slices.Index(sp.stages[p.Stage].Assets, p.AssetID)
-		p.AssetID = assets[index%len(assets)]
-	}
+	p.AssetID = stageAsset(p.AssetID, sp.stages[p.Stage], sp.stages[next])
 	p.Stage, p.ProgressPermille, p.ProgressRemainder = next, 0, 0
 }
 

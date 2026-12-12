@@ -62,6 +62,16 @@ func (b *Bundle) compileSpecies() error {
 	return nil
 }
 
+// stageAsset preserves an authored variant when possible and otherwise
+// wraps its index into the destination list. Validation and growth must
+// select exactly the same variant.
+func stageAsset(asset contracts.Slug, from, next *contracts.StageProfile) contracts.Slug {
+	if slices.Contains(next.Assets, asset) {
+		return asset
+	}
+	return next.Assets[slices.Index(from.Assets, asset)%len(next.Assets)]
+}
+
 func (b *Bundle) compileProfile(sp *speciesProfile) error {
 	for i, soil := range sp.AllowedSoils {
 		if slices.Contains(sp.AllowedSoils[:i], soil) || !slices.ContainsFunc(b.manifest.Soil.Profiles, func(s contracts.SoilProfile) bool { return s.Material == soil && s.CapacityMm > 0 }) {
@@ -90,18 +100,26 @@ func (b *Bundle) compileProfile(sp *speciesProfile) error {
 		sp.stages[st.Stage] = st
 	}
 	// Death and the perennial return from fruiting are unconditional.
-	// They must never require space outside the already reserved trunk.
+	// They cannot claim more space or block an actor on a walkable stem.
 	fits := func(next, from *contracts.StageProfile) bool {
-		return next.Width <= from.Width && next.Depth <= from.Depth && next.Height <= from.Height
+		if next.Width > from.Width || next.Depth > from.Depth || next.Height > from.Height {
+			return false
+		}
+		for _, asset := range from.Assets {
+			if !b.assets[asset].blocks && b.assets[stageAsset(asset, from, next)].blocks {
+				return false
+			}
+		}
+		return true
 	}
 	for i := range sp.Stages {
 		st := &sp.Stages[i]
 		if st.Stage != "seed" && !fits(sp.stages["withered"], st) {
-			return fmt.Errorf("withered stage expands beyond %s", st.Stage)
+			return fmt.Errorf("withered stage expands or adds blocking after %s", st.Stage)
 		}
 	}
 	if sp.ReproductiveMode == "perennial" && !fits(sp.stages["mature"], sp.stages["fruiting"]) {
-		return fmt.Errorf("mature stage expands on crop expiry")
+		return fmt.Errorf("mature stage expands or adds blocking on crop expiry")
 	}
 	seed := false
 	for i := range sp.Yields {

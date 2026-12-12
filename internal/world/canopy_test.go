@@ -289,3 +289,32 @@ func TestW4CanopyNamedEdge(t *testing.T) {
 		t.Fatal("restored stem lost occupancy")
 	}
 }
+
+func TestW4CanopyForcedVariants(t *testing.T) {
+	for _, tc := range []struct{ from, to c.GrowthStage }{{"young", "withered"}, {"fruiting", "mature"}} {
+		t.Run(string(tc.to), func(t *testing.T) {
+			s := growthWorld(t, "perennial")
+			b := s.bundle
+			sp := b.species[s.plants.Lots[0].Species]
+			passable := b.assets["flora.carrot"]
+			b.assets["flora.low"] = passable
+			b.assets["flora.soft"] = passable
+			trunk := passable
+			trunk.blocks = true
+			b.assets["flora.trunk"] = trunk
+			// Reordering shared variants retains identity, even if their
+			// navigation flags differ. This profile must remain legal.
+			sp.stages[tc.from].Assets = []c.Slug{"flora.carrot", "flora.trunk"}
+			sp.stages[tc.to].Assets = []c.Slug{"flora.trunk", "flora.carrot"}
+			if err := b.compileSpecies(); err != nil {
+				t.Fatal("retained variants", err)
+			}
+			// The third variant wraps to the blocking first slot. This would
+			// strand an actor on the previously walkable stem.
+			sp.stages[tc.from].Assets = []c.Slug{"flora.carrot", "flora.low", "flora.soft"}
+			if err := b.compileSpecies(); err == nil {
+				t.Fatal("forced transition can become blocking", tc)
+			}
+		})
+	}
+}
