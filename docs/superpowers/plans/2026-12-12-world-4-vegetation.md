@@ -152,15 +152,15 @@ Run all commands in the worktree under `mise exec --` with `OPENAI_API_KEY`, ope
 
 **Interfaces.** Consume `plantRecord`, `fieldPatch.zoneAt` and `rootDemand`. Produce `apportion(stock int64, demand []int64, interval uint64) []int64` and `(*State).allocateRoots(dtMS int64) error`.
 
-- [ ] **Red.** `TestW4Allocation` uses IDs in canonical order. Assert `slices.Equal(apportion(5, []int64{1,2,3}, 0), []int64{1,2,2})`. Equal demands `[2,2]` with stock 1 alternate `[1,0]`, `[0,1]`. Nutrient demands `[0,2]` give `[0,1]` either time. Reverse insertion, cross patch seams, split a zone and restore with a partial demand.
+- [x] **Red.** `TestW4Allocation` uses IDs in canonical order. Assert `slices.Equal(apportion(5, []int64{1,2,3}, 0), []int64{1,2,2})`. Equal demands `[2,2]` with stock 1 alternate `[1,0]`, `[0,1]`. Nutrient demands `[0,2]` give `[0,1]` either time. Reverse insertion, cross patch seams, split a zone and restore with a partial demand.
 
-- [ ] Run `go test ./internal/world -run "W4Allocation|Root|SoilExchange" -count=1`. Expect failure. An earlier ID takes the stock first.
+- [x] Run `go test ./internal/world -run "W4Allocation|Root|SoilExchange" -count=1`. Expect failure. An earlier ID takes the stock first.
 
-- [ ] **Implement.** Group by patch and current connected zone in `allocation.go`. Compute both demands from one opening sample before debiting. If oversubscribed use quotient and remainder of `stock*demand/total` with checked wide intermediates. Sort by descending remainder and rotate only tied eligible IDs by interval modulo tie size. Apply grants once, never exceed demand, preserve both carries, refresh activity and record per-owner limiting factors. Call this in place of `stepRoots` from `soil.go`. Propagate invalid arithmetic through `StepOutput.Err error` and `Kernel.Step` before commit. Until T7, store granted nutrients with the owner even if no growth system is installed.
+- [x] **Implement.** Group by patch and current connected zone in `allocation.go`. Compute both demands from one opening sample before debiting. If oversubscribed use quotient and remainder of `stock*demand/total` with checked wide intermediates. Sort by descending remainder and rotate only tied eligible IDs by interval modulo tie size. Apply grants once, never exceed demand, preserve both carries, refresh activity and record per-owner limiting factors. Call this in place of `stepRoots` from `soil.go`. Propagate invalid arithmetic through `StepOutput.Err error` and `Kernel.Step` before commit. Until T7, store granted nutrients with the owner even if no growth system is installed.
 
-- [ ] **Green.** Repeat the focused command and require PASS. Require exact single-root W3 demand and no unexplained water or nutrient change.
+- [x] **Green.** Repeat the focused command and require PASS. Require exact single-root W3 demand and no unexplained water or nutrient change.
 
-- [ ] Commit `Share each root zone fairly without a second withdrawal`.
+- [x] Commit `Share each root zone fairly without a second withdrawal`.
 
 ### Task 6 · World · Budget biomass, crops, litter and soil return ★
 
@@ -571,3 +571,9 @@ Controller review approved species validation and all three named records. The F
 `go test -count=1 ./internal/world -run TestW4PlantState` and `go test ./cmd/runtime -run Refus -count=1` reproduced acceptance of corrupt or old records, then passed. `go test ./...` passed after a fixture and restore ordering fix. PostgreSQL skipped.
 
 ★ Review found overflow across multiple owners and a panic at the limit. Fixed in `5ba9523` with pre-debit checks and kernel errors brought forward from T5. `go test ./internal/world -run 'TestW4PlantStateUptake|TestKernelStepError' -count=1` went red then green. `go test -count=1 ./internal/world ./internal/runtime ./cmd/runtime -run 'TestW4PlantState|Kernel|Root|SoilExchange|Refus|FailedCommit'` and `go vet ./internal/world ./internal/runtime ./cmd/runtime` passed. Re-review approved. The largest representable ordinal denotes exhaustion.
+
+### T5 · `c14167f..36c63fd`
+
+`go test ./internal/world -run "W4Allocation|Root|SoilExchange" -count=1` went red then green. `go test ./internal/world -run W4AllocationSplit -count=1`, `go test -count=1 ./internal/world`, `go vet ./internal/world` and `go test -count=1 ./internal/world ./internal/runtime ./cmd/runtime -run "W4|Root|SoilExchange|Kernel|Refus|FailedCommit"` passed. PostgreSQL skipped.
+
+★ Independent review approved proportional grants, tie rotation and debit checks. T4 provided the error path. Direct test callers now check it. T10 will exercise distinct carries across a zone split.
