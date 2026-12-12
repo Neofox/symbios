@@ -2,6 +2,7 @@ import {
   CURRENT_PROTOCOL_VERSION, parse, validate, type BlockPos, type BlockWorld, type LabExperiment, type LabFrame,
   type LabRequest, type LabStart, type StreamMessage,
 } from "@symbios/contracts";
+import { DEFAULT_BLOCKS_TIMEOUT_MILLIS } from "../../observer.ts";
 import { PlantBatch } from "../blocks/plant-batch.ts";
 import { BlockStore } from "../blocks/store.ts";
 import { validateBlockAssets } from "../render/block-assets.ts";
@@ -14,8 +15,9 @@ export function sameSupport(a: BlockPos, b: BlockPos): boolean {
   return a.x === b.x && a.y === b.y && a.z === b.z;
 }
 
-export async function loadLabStart(): Promise<LabStart> {
-  const response = await fetch("/v1/lab/start", { cache: "no-store" });
+export async function loadLabStart(timeoutMillis = DEFAULT_BLOCKS_TIMEOUT_MILLIS): Promise<LabStart> {
+  // LabStart includes the opening block export, before the socket watchdog runs.
+  const response = await fetch("/v1/lab/start", { cache: "no-store", signal: AbortSignal.timeout(timeoutMillis) });
   if (!response.ok) throw Error(`Lab start returned HTTP ${response.status}`);
   const start = parse("LabStart", await response.json());
   const { manifest, blocks, assetManifest, defaultSupport } = start;

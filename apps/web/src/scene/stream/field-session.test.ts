@@ -79,8 +79,22 @@ describe("lab startup", () => {
   }
   it("validates an offset, non-island export before scene initialization", async () => {
     expect((await load()).blocks.volume.origin).toEqual({ x: -4, y: -1, z: -4 });
-    expect(fetch).toHaveBeenCalledWith("/v1/lab/start", { cache: "no-store" });
+    expect(fetch).toHaveBeenCalledWith("/v1/lab/start", { cache: "no-store", signal: expect.any(AbortSignal) });
   });
+  it.each(["request", "headers"])("times out a lab start stalled after the %s", async (after) => {
+    vi.stubGlobal("fetch", (_url: string, { signal }: RequestInit) => {
+      if (after === "request") {
+        return new Promise<Response>((_, reject) => signal?.addEventListener("abort", () => reject(signal.reason)));
+      }
+      return Promise.resolve(new Response(new ReadableStream({
+        start(controller) {
+          controller.enqueue(new TextEncoder().encode("{"));
+          signal?.addEventListener("abort", () => controller.error(signal.reason));
+        },
+      })));
+    });
+    await expect(loadLabStart(20)).rejects.toMatchObject({ name: "TimeoutError" });
+  }, 1000);
   it("rejects mismatched world, volume, material, catalog, palette and block fingerprint", async () => {
     for (const change of [
       (v: LabStart) => { v.blocks.worldId = "wld_wrong"; },
