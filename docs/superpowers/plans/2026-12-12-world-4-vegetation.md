@@ -296,15 +296,15 @@ Run all commands in the worktree under `mise exec --` with `OPENAI_API_KEY`, ope
 
 **Interfaces.** Consume T3 compiled bindings and T13 runtime. Produce `openingPlants(manifest: WorldManifest, props: readonly StaticProp[]): PublicPlant[]` in `plant-founders.ts` and opening parity through `runtime.LoadWorld`.
 
-- [ ] **Red.** `TestW4Woodland` and `W4 woodland` audit the input export. Require `if adopted != 1233 || named != 3 || duplicateStems != 0 { t.Fatal(audit) }`. Preserve small and tall pines, birch, maple, round trees, shrubs and apple trees. Six giant mushroom landmarks have no roots. A swapped species binding must fail.
+- [x] **Red.** `TestW4Woodland` and `W4 woodland` audit the input export. Require `if adopted != 1233 || named != 3 || duplicateStems != 0 { t.Fatal(audit) }`. Preserve small and tall pines, birch, maple, round trees, shrubs and apple trees. Six giant mushroom landmarks have no roots. A swapped species binding must fail.
 
-- [ ] Run `go test -count=1 ./internal/runtime -run W4Woodland && pnpm --filter @symbios/web exec vitest run -t "W4 woodland"`. Expect failure. Static trees consume no supplies.
+- [x] Run `go test -count=1 ./internal/runtime -run W4Woodland && pnpm --filter @symbios/web exec vitest run -t "W4 woodland"`. Expect failure. Static trees consume no supplies.
 
-- [ ] **Implement.** Bind pioneer shrub and oak first. Split mixed kinds by species and stage without changing original IDs or static prop order. Retain pivots, look, collision and yields as far as legal. Audit supports and overlaps with the actual Go index. Fix invalid sites in authored data and record each before/after position. Never tune a law to a landmark. Adjust sequence fixtures where public ecological events change event counts. Keep the original physics assertions unless measured equilibrium actually changes. Rebuild through `pnpm --filter @symbios/web assets`. Require exact Go and TS opening values. Query each trunk once for placement, sight and root demand.
+- [x] **Implement.** Bind pioneer shrub and oak first. Split mixed kinds by species and stage without changing original IDs or static prop order. Retain pivots, look, collision and yields as far as legal. Audit supports and overlaps with the actual Go index. Fix invalid sites in authored data and record each before/after position. Never tune a law to a landmark. Adjust sequence fixtures where public ecological events change event counts. Keep the original physics assertions unless measured equilibrium actually changes. Rebuild through `pnpm --filter @symbios/web assets`. Require exact Go and TS opening values. Query each trunk once for placement, sight and root demand.
 
-- [ ] **Green.** Repeat the focused command and require PASS. Run `pnpm --filter @symbios/web assets:check` and `go test ./cmd/runtime -run "Script|Breach" -count=1`. Inspect changed starter placements and the oak path.
+- [x] **Green.** Repeat the focused command and require PASS. Run `pnpm --filter @symbios/web assets:check` and `go test ./cmd/runtime -run "Script|Breach" -count=1`. Inspect changed starter placements and the oak path.
 
-- [ ] Commit `Adopt the authored woodland with stable species and supports`.
+- [x] Commit `Adopt the authored woodland with stable species and supports`.
 
 ### Task 15 · Lab and World · Prove every material with a legal interaction
 
@@ -625,3 +625,9 @@ Controller review approved species validation and all three named records. The F
 `go test -count=1 ./internal/runtime ./cmd/runtime -run "W4|Restart|Schedule|Parity"` went red then green. `go test -count=1 ./internal/runtime ./internal/world -run "W4MaximumStream|W4PlantDiff|W4RestartFailure"` and `make test` passed. `GOFLAGS=-v bash .data/w4/db-test.sh` ran `make db-test` against a disposable PostgreSQL 18.7 socket. All four packages passed, including `TestW4Restart/file` and `/postgres`, zero skips in `.data/w4/db13.log`. Smoke skipped.
 
 ★ Review approved shared activation, refusal of partial checkpoints and replay of 65 births, a harvest, seed merge and decay. A synthetic 1,024-part stream backfilled in pages of 500, 500 and 24. The T12 insertion test now reconstructs a real recruit. T17 checks the received summary before publishing.
+
+### T14 · `5ae74aa..b87c1f7`
+
+`go test -count=1 ./internal/runtime -run W4Woodland` and `pnpm --filter @symbios/web exec vitest run -t "W4 woodland"` went red then green. `pnpm --filter @symbios/web assets:check`, `go test ./cmd/runtime -run "Script|Breach" -count=1` and `make test` passed. PostgreSQL skipped. The oak walk, two gathers, dig, clear and four builds completed.
+
+Controller compared uncompressed exports. Only plants and fingerprint changed. All 1,446 prop positions, IDs and rotations remain identical. 1,233 adopted plus three named plants have unique supports. Six giant mushrooms remain landmarks. The passable garden fence now permits building on its perimeter so its hollow interior no longer obstructs the carrot. T15 retains both paid reed interactions on the same shrub.
