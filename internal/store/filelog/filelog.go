@@ -182,7 +182,19 @@ func Open(dir string, worldID contracts.WorldID, opts Options) (*Log, error) {
 // checkpoint file and sweeps the files no kept line names.
 func (l *Log) load() error {
 	path := filepath.Join(l.dir, journalName)
-	f, err := os.OpenFile(path, os.O_RDWR|os.O_CREATE, 0o644)
+	f, err := os.OpenFile(path, os.O_RDWR, 0)
+	if errors.Is(err, os.ErrNotExist) {
+		// The journal is durable before the first commit can write a
+		// checkpoint. Recreating a lost journal would sweep every backup.
+		files, readErr := os.ReadDir(filepath.Join(l.dir, checkpointsName))
+		if readErr != nil {
+			return fmt.Errorf("filelog: %w", readErr)
+		}
+		if len(files) != 0 {
+			return fmt.Errorf("filelog: checkpoints exist without their journal: %w", err)
+		}
+		f, err = os.OpenFile(path, os.O_RDWR|os.O_CREATE|os.O_EXCL, 0o644)
+	}
 	if err != nil {
 		return fmt.Errorf("filelog: %w", err)
 	}

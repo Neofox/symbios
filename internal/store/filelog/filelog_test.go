@@ -607,3 +607,30 @@ func writeLines(t *testing.T, worldDir string, lines [][]byte) {
 	t.Helper()
 	writeFile(t, filepath.Join(worldDir, "journal.jsonl"), string(append(bytes.Join(lines, []byte("\n")), '\n')))
 }
+
+func TestMissingJournalPreservesCheckpoints(t *testing.T) {
+	dir := t.TempDir()
+	log := open(t, dir, Options{})
+	mustCommit(t, log, runtime.Commit{Tick: 0, Events: events(1, 1, 0), Checkpoint: checkpoint(0, 1)})
+	log.Close()
+	w := filepath.Join(dir, string(testWorld))
+	journal := filepath.Join(w, "journal.jsonl")
+	state := filepath.Join(w, "checkpoints", "0.json")
+	before := readFile(t, state)
+	if err := os.Remove(journal); err != nil {
+		t.Fatal(err)
+	}
+	for range 2 {
+		log, err := Open(dir, testWorld, Options{})
+		if err == nil {
+			log.Close()
+			t.Fatal("opened empty log despite retained checkpoint")
+		}
+		if !errors.Is(err, os.ErrNotExist) {
+			t.Fatalf("expected missing journal: %v", err)
+		}
+		if _, err := os.Stat(journal); !errors.Is(err, os.ErrNotExist) || !bytes.Equal(readFile(t, state), before) {
+			t.Fatal("open recreated journal or changed checkpoint")
+		}
+	}
+}
