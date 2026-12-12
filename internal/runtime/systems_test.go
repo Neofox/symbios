@@ -161,7 +161,7 @@ func TestW3Production(t *testing.T) {
 		{Name: "weather", Version: 1, Cadence: 3000},
 		{Name: "rain", Version: 2, Cadence: 5},
 		{Name: "soil", Version: 1, Cadence: 3000},
-		{Name: "liquids", Version: 3, Cadence: 5},
+		{Name: "liquids", Version: 4, Cadence: 5},
 		{Name: "actions", Version: 2, Cadence: 1},
 	}
 	if !slices.Equal(got, want) || world.CheckpointVersion != 10 {

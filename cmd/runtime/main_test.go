@@ -303,7 +303,7 @@ func TestStartupRefusesIncompatibleSavesBeforeWriting(t *testing.T) {
 		}
 		return raw
 	}
-	alterPhase := func(replacement string) []byte {
+	alterSchedule := func(name, key, original, replacement string) []byte {
 		t.Helper()
 		var saved struct {
 			Schedule []map[string]jsontext.Value `json:"schedule"`
@@ -311,13 +311,16 @@ func TestStartupRefusesIncompatibleSavesBeforeWriting(t *testing.T) {
 		if err := json.Unmarshal(cp.State, &saved); err != nil {
 			t.Fatal(err)
 		}
-		if len(saved.Schedule) == 0 || string(saved.Schedule[0]["phase"]) != "0" {
-			t.Fatal("expected a phase-zero first system")
+		i := slices.IndexFunc(saved.Schedule, func(entry map[string]jsontext.Value) bool {
+			return string(entry["name"]) == `"`+name+`"`
+		})
+		if i < 0 || string(saved.Schedule[i][key]) != original {
+			t.Fatalf("expected %s.%s = %s in saved schedule", name, key, original)
 		}
 		if replacement == "" {
-			delete(saved.Schedule[0], "phase")
+			delete(saved.Schedule[i], key)
 		} else {
-			saved.Schedule[0]["phase"] = jsontext.Value(replacement)
+			saved.Schedule[i][key] = jsontext.Value(replacement)
 		}
 		raw, err := json.Marshal(saved.Schedule)
 		if err != nil {
@@ -343,8 +346,14 @@ func TestStartupRefusesIncompatibleSavesBeforeWriting(t *testing.T) {
 		{"missing schedule", cp.Format, alter("schedule", ""), "schedule"},
 		{"null schedule", cp.Format, alter("schedule", "null"), "schedule"},
 		{"empty schedule", cp.Format, alter("schedule", "[]"), "schedule"},
-		{"missing phase", cp.Format, alterPhase(""), "schedule"},
-		{"null phase", cp.Format, alterPhase("null"), "schedule"},
+		{"missing phase", cp.Format, alterSchedule("weather", "phase", "0", ""), "schedule"},
+		{"null phase", cp.Format, alterSchedule("weather", "phase", "0", "null"), "schedule"},
+		{"prior liquid law", cp.Format, alterSchedule("liquids", "version", "4", "3"), "liquids"},
+		{"missing inputs", cp.Format, alter("inputs", ""), "inputs"},
+		{"null inputs", cp.Format, alter("inputs", "null"), "inputs"},
+		{"missing rate", cp.Format, alter("inputs", `[{"id":"a","material":"water","area":{"x0":0,"z0":0,"x1":0,"z1":0}}]`), "input"},
+		{"null coordinate", cp.Format, alter("inputs", `[{"id":"a","material":"water","area":{"x0":null,"z0":0,"x1":0,"z1":0},"mmPerStep":4}]`), "input"},
+		{"unsafe rate", cp.Format, alter("inputs", `[{"id":"a","material":"water","area":{"x0":0,"z0":0,"x1":7,"z1":0},"mmPerStep":9223372036854775807}]`), "input"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			store := runtime.NewMemoryEventLog()
