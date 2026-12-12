@@ -167,6 +167,7 @@ func (k *Kernel) Step(s *State) (StepOutput, error) {
 	// A dig can consume seed ordinals between vegetation intervals. Keep
 	// this tick's vegetation and action receipts together in execution order.
 	if s.plants != nil {
+		s.plants.visits = 0
 		s.plants.transitions = nil
 		if len(s.plants.receipts) > 0 {
 			s.plants.receipts = s.plants.receipts[:0]

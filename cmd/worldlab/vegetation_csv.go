@@ -29,7 +29,7 @@ type vegetationTables map[string]*vegetationFile
 
 func (t *vegetationTables) open(dir string) error {
 	*t = vegetationTables{}
-	budgets := strings.Fields("tick openingRemainderUl storedRemainderUl storedMl")
+	budgets := strings.Fields("tick openingRemainderUl storedRemainderUl storedMl surfaceToSpringMl surfaceToSeaMl plantVisits")
 	budgets = append(budgets, flatRecord(c.LabWaterBudget{}, true, "water_")...)
 	budgets = append(budgets, flatRecord(c.LabNutrientBudget{}, true, "soil_")...)
 	budgets = append(budgets, flatRecord(c.LabVegetationBudget{}, true, "")...)
@@ -139,7 +139,7 @@ func (a *vegetationRun) measure(s *world.State, events []c.WorldEvent, sample bo
 	a.priorNutrients = pop.Nutrients
 	a.report.Water, a.report.Nutrients = wireBudgets(w)
 	v.Budget = *b
-	values := row(t, w.OpeningRemainderUL, w.StoredRemainderUL, w.StoredML)
+	values := row(t, w.OpeningRemainderUL, w.StoredRemainderUL, w.StoredML, w.SurfaceToSpringML, w.SurfaceToSeaML, s.LabPlantVisits())
 	values = append(values, flatRecord(a.report.Water, false, "")...)
 	values = append(values, flatRecord(pop.Nutrients, false, "")...)
 	values = append(values, flatRecord(*b, false, "")...)

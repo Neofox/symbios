@@ -72,18 +72,37 @@ func vegetationCase(name, arm string, seed uint64) (runtime.WorldData, runtime.L
 		}
 		l.manifest.Seed = int64(seed)
 		// Both catchments keep their original landmarks, valleys and springs.
-		for _, x := range []int{4, 28} {
-			l.founder("flora.oak", "mature", x, 4, 12, 700)
-			l.founder("flora.shrub", "mature", x, 4, 16, 500)
-			l.founder("flora.oak", "mature", x+4, 4, 19, 300)
-			l.founder("flora.shrub", "mature", x+4, 4, 14, 800)
+		// Both upper terraces above the spring heads. Alternate two canopy
+		// species at 4-block centres, with pioneers at the stand margins.
+		for _, x := range []int{1, 25} {
+			for _, z := range []int{1, 28} {
+				if z == 1 && x == 1 {
+					continue
+				}
+				l.founder("flora.birch", "mature", x, 7, z, 700)
+				l.founder("flora.pine", "mature", x+4, 7, z, 500)
+				l.founder("flora.shrub", "mature", x+7, 7, z, 900)
+			}
+		}
+		// One stand on the lower terrace with access to the rising ground.
+		for _, x := range []int{1, 3, 5, 7} {
+			l.founder("flora.birch", "mature", x, 4, 10, 100)
+			l.founder("flora.pine", "mature", x, 4, 15, 700)
+		}
+		for _, x := range []int{9, 11} {
+			l.founder("flora.shrub", "mature", x, 5, 9, 950)
 		}
 		d, err = l.build()
 		return d, in, err
 	}
 	size := 32
-	if arm == "expanded" {
+	if name == "scale" {
+		// Keep all active supports on the same side of the climate seams
+		// in both area windows. Only the surrounding stone changes.
 		size = 64
+		if arm == "expanded" {
+			size = 128
+		}
 	}
 	l, err := newPlot(name, size, 32, size, c.Vec3{X: -8, Y: -2, Z: -8})
 	if err != nil {
@@ -115,8 +134,8 @@ func vegetationCase(name, arm string, seed uint64) (runtime.WorldData, runtime.L
 			rate = 0
 		}
 		for t := c.Tick(0); t < duration; t += gardenDay {
-			forceRain(&in, t, t+gardenDay/3, rate)
-			forceRain(&in, t+gardenDay/3, t+gardenDay, 0)
+			forceRain(&in, t, t+gardenDay*5/12, rate)
+			forceRain(&in, t+gardenDay*5/12, t+gardenDay, 0)
 		}
 	case "competition":
 		l.competition(arm)
@@ -231,6 +250,12 @@ func (l *terrain) competition(arm string) {
 }
 
 func (l *terrain) grove(arm string, in *runtime.LabInputs) {
+	// A common downstream boundary keeps the valley open. Without a
+	// receiving body the entire court is a closed rain barrel.
+	for z := range 32 {
+		l.set(31, 4, z, "air")
+	}
+	l.water("wb_coast", "sea", 31, 4, 0, 1, 32, 375)
 	actor := l.seed[0]
 	actor.Transform.Position = l.feet(9, 5, 13)
 	l.entities = []c.Entity{actor}
@@ -246,8 +271,8 @@ func (l *terrain) grove(arm string, in *runtime.LabInputs) {
 	}
 	if arm != "neither" && arm != "bank" {
 		for _, z := range []int{10, 15} {
-			l.founder("flora.oak", "mature", 20, 4, z, 800)
-			l.founder("flora.shrub", "mature", 18, 4, z+2, 900)
+			l.founder("flora.oak", "mature", 22, 4, z, 800)
+			l.founder("flora.shrub", "mature", 19, 4, z+2, 900)
 		}
 	}
 	if arm == "flood" {
@@ -255,13 +280,14 @@ func (l *terrain) grove(arm string, in *runtime.LabInputs) {
 		for z := 9; z <= 18; z++ {
 			for x := 9; x <= 18; x++ {
 				if x == 9 || x == 18 || z == 9 || z == 18 {
-					if x == 9 || x == 18 {
+					if x == 9 && z == 13 {
 						continue
 					}
 					l.set(x, 5, z, "stone")
 				}
 			}
 		}
+		l.set(8, 5, 13, "stone")
 		l.water("wb_gap", "pool", 10, 5, 10, 8, 8, 5600)
 	}
 }
@@ -364,7 +390,10 @@ func treeSpecies(slug c.Slug) bool {
 
 // Enumerate 8x8 windows beside a mature stand. Require a free, exposed
 // pioneer and tree footprint at every gap face and both sources within
-// dispersal range. Prefer a denser reference, then row-major order.
+// dispersal range. Prefer more tree sources beside a pioneer source
+// because trees have the longer interval between releases. Break ties by total
+// reachable parents, then the closest combined distance to the gap.
+// Use only the opening geometry, never realized landings or weather.
 func forestRegions(d runtime.WorldData, s *world.State) ([]c.LabComparisonRegion, error) {
 	size := d.Manifest.Blocks.Volume.Size
 	radii := map[c.Slug]int{}
@@ -429,8 +458,7 @@ func forestRegions(d runtime.WorldData, s *world.State) ([]c.LabComparisonRegion
 				if a < 0 || b < 0 || a+8 > int(size.X) || b+8 > int(size.Z) {
 					continue
 				}
-				var tree, shrub bool
-				n := 0
+				var trees, shrubs, dist int
 				for j := range 8 {
 					for i := range 8 {
 						u, v := a+i, b+j
@@ -443,12 +471,19 @@ func forestRegions(d runtime.WorldData, s *world.State) ([]c.LabComparisonRegion
 						if dx*dx+dz*dz > r*r || !s.LabSeedReach(p.OwnerID, gap.Supports) {
 							continue
 						}
-						tree = tree || treeSpecies(p.Species)
-						shrub = shrub || p.Species == "flora.shrub" || p.Species == "flora.berry"
-						n++
+						if treeSpecies(p.Species) {
+							trees++
+						} else if p.Species == "flora.shrub" || p.Species == "flora.berry" {
+							shrubs++
+						} else {
+							continue
+						}
+						dist += dx*dx + dz*dz
 					}
 				}
-				if !tree || !shrub || n <= score {
+				// At most 64 parents, each within 16 blocks.
+				n := (trees*65+trees+shrubs)*(64*16*16+1) - dist
+				if trees == 0 || shrubs == 0 || n <= score {
 					continue
 				}
 				ref := c.LabComparisonRegion{Region: "reference"}

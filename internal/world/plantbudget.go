@@ -277,6 +277,7 @@ func (s *State) decayLitter(dtMS int64) error {
 	next := make([]plantLitter, 0, len(p.Litter))
 	var moved plantStock
 	for _, l := range p.Litter {
+		p.visits++
 		sp := s.bundle.species[l.Species]
 		if !s.cohortBed(l.Support, sp) {
 			return fmt.Errorf("world: missing litter bed %v", l.Support)

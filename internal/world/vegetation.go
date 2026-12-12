@@ -65,6 +65,7 @@ func (s *State) vegetationStep(out *StepOutput) error {
 	var intents []growthIntent
 	var retired []c.PlantKey
 	for i := range pop.Records {
+		pop.visits++
 		p := &pop.Records[i]
 		if err := s.growPlant(p, dt); err != nil {
 			return err

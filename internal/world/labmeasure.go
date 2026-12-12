@@ -418,3 +418,22 @@ func (s *State) LabPlantAt(id contracts.EntityID) (contracts.LabPlant, bool) {
 		WaterRequestedMl: r.WaterRequestedML, WaterUptakeMl: r.WaterUptakeML, NutrientsRequested: r.NutrientsRequested,
 		NutrientsTaken: r.NutrientsTaken, SubmergedTicks: r.SubmergedTicks, LimitingFactor: r.LimitingFactor}, true
 }
+
+// LabPlantVisits counts active records actually visited by root demand,
+// growth, viable cohort ageing and litter decay this tick. Export and
+// rendering work are outside the simulation and do not add visits.
+func (s *State) LabPlantVisits() int64 { return s.plants.visits }
+
+// LabCropStock returns the prepaid portion of live stock. Restoring a
+// checkpoint rebuilds this pool from the actual products on each plant.
+func (s *State) LabCropStock() (mass, nutrients int64) {
+	p := s.plants.pools[cropPool]
+	return p.mass, p.nutrients
+}
+
+// LabExposedSoil asks about solid cover only. Unlike rain, a crown can
+// still extend over a submerged support.
+func (s *State) LabExposedSoil(bed Cell) bool {
+	p, col := s.fieldColumn(bed.X, bed.Z)
+	return len(col) > 0 && col[len(col)-1].bed == bed && p.zoneAt(bed) != nil
+}

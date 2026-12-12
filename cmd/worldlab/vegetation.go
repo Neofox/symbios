@@ -24,6 +24,7 @@ import (
 func runVegetation(args []string, progress io.Writer) error {
 	f := flag.NewFlagSet("vegetation", flag.ContinueOnError)
 	f.SetOutput(progress)
+	inputsOnly := f.Bool("inputs-only", false, "write inputs and identities without advancing the clock")
 	name := f.String("case", "", "experiment")
 	arm := f.String("arm", "", "one arm (default all)")
 	out := f.String("out", "", "new directory")
@@ -71,6 +72,24 @@ func runVegetation(args []string, progress io.Writer) error {
 	var violations []error
 	for _, run := range plans {
 		a := run.report.Experiment.Arm
+		if *inputsOnly {
+			dir := filepath.Join(*out, a)
+			if err := os.Mkdir(dir, 0700); err != nil {
+				return err
+			}
+			v := run.report.Vegetation
+			raw, err := c.Encode(v.Inputs)
+			if err != nil {
+				return err
+			}
+			if err = writeEvidence(filepath.Join(dir, "inputs.json"), raw); err != nil {
+				return err
+			}
+			if _, err = fmt.Fprintf(progress, "%s/%s input=%s run=%s\n", *name, a, v.InputDigest, v.RunDigest); err != nil {
+				return err
+			}
+			continue
+		}
 		if run.data.Bundle == nil {
 			d, _, err := vegetationCase(*name, a, *seed)
 			if err != nil {
@@ -119,6 +138,8 @@ type vegetationRun struct {
 	priorNutrients             c.LabNutrientBudget
 	species                    map[c.Slug]c.SpeciesProfile
 	completed                  int
+	visits, maxParts           int64
+	firstVisits, lastVisits    int64
 }
 
 func prepareVegetation(name, arm string, seed uint64, end, period c.Tick) (*vegetationRun, error) {
@@ -246,10 +267,16 @@ func (a *vegetationRun) record() (err error) {
 		}
 		return nil
 	}
-	a.events = sha256.New()
+	counter := &eventCounter{Hash: sha256.New()}
+	a.events = counter
 	start := time.Now()
 	_, runErr := runtime.RunLabWithInputs(a.data, r.DurationTicks, vegetationNow, a.in, a.visit)
 	r.TicksPerSecond = float64(a.last) / time.Since(start).Seconds()
+	if a.progress != nil {
+		if _, err := fmt.Fprintf(a.progress, "%s/%s firstVisits=%d lastVisits=%d visits=%d eventBytes=%d maxParts=%d ticksPerSecond=%.2f\n", r.Experiment.CaseID, r.Experiment.Arm, a.firstVisits, a.lastVisits, a.visits, counter.n, a.maxParts, r.TicksPerSecond); err != nil {
+			return err
+		}
+	}
 	if runErr != nil {
 		a.fail(a.last, nil, "simulation", runErr.Error())
 		if r.FinalHash == "" {
@@ -292,6 +319,16 @@ func (a *vegetationRun) fail(t c.Tick, pos *c.BlockPos, rule, detail string) {
 func (a *vegetationRun) visit(s *world.State, events []c.WorldEvent) error {
 	t := s.Tick
 	a.last = t
+	visits := s.LabPlantVisits()
+	if t == a.cadence {
+		a.firstVisits = visits
+	}
+	if t%a.cadence == 0 {
+		a.lastVisits = visits
+	} else if visits != 0 {
+		a.fail(t, nil, "quiet_tick", "unexpected plant visit")
+	}
+	a.visits += visits
 	reading := s.LabTickReading()
 	if t == 0 {
 		a.openingFinite = reading.FiniteML
@@ -315,6 +352,9 @@ func (a *vegetationRun) visit(s *world.State, events []c.WorldEvent) error {
 			return err
 		}
 		if b := e.Payload.BlocksChangedEvent; b != nil {
+			if b.Plants != nil {
+				a.maxParts = max(a.maxParts, b.Plants.Parts)
+			}
 			if b.Plants != nil || b.Cause == "dig" || b.Cause == "build" {
 				a.crowns = nil
 			}
@@ -344,6 +384,17 @@ func (a *vegetationRun) visit(s *world.State, events []c.WorldEvent) error {
 		delete(a.in.Checkpoints, t)
 	}
 	return nil
+}
+
+type eventCounter struct {
+	hash.Hash
+	n int64
+}
+
+func (h *eventCounter) Write(raw []byte) (int, error) {
+	n, err := h.Hash.Write(raw)
+	h.n += int64(n)
+	return n, err
 }
 
 func digestEvent(h hash.Hash, e c.WorldEvent) error {
@@ -405,6 +456,10 @@ func (a *vegetationRun) checkpoint(s *world.State, cp *runtime.LabCheckpoint) er
 // loadCheckpoint takes an entry from the already authenticated local
 // index. Never let a client supply a filename or allocate unbounded output.
 func (a *vegetationRun) loadCheckpoint(dir string, ref c.LabVegetationCheckpointRef) (*runtime.LabCheckpoint, error) {
+	return a.inspectCheckpoint(dir, ref, nil)
+}
+
+func (a *vegetationRun) inspectCheckpoint(dir string, ref c.LabVegetationCheckpointRef, inspect func(*world.State) error) (*runtime.LabCheckpoint, error) {
 	v := a.report.Vegetation
 	if ref.InputDigest != v.InputDigest || ref.RunDigest != v.RunDigest || ref.File != checkpointName(ref.Tick) || ref.Tick > a.report.DurationTicks {
 		return nil, fmt.Errorf("checkpoint identity mismatch")
@@ -442,6 +497,9 @@ func (a *vegetationRun) loadCheckpoint(dir string, ref c.LabVegetationCheckpoint
 		h, e := s.Hash()
 		if e != nil || c.LabDigest(h) != ref.Hash {
 			return fmt.Errorf("checkpoint state mismatch")
+		}
+		if inspect != nil {
+			return inspect(s)
 		}
 		return nil
 	})

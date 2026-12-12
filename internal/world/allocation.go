@@ -86,6 +86,7 @@ func (s *State) allocateRoots(dtMS int64) error {
 	indices := make(map[*fieldZone]int)
 	var groups []rootGroup
 	for i := range s.plants.Records {
+		s.plants.visits++
 		p := &s.plants.Records[i]
 		r := &next[i]
 		*r = p.rootRecord

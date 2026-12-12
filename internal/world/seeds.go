@@ -254,6 +254,7 @@ func (s *State) settleGrowth(dtMS int64, intents []growthIntent) error {
 		}
 	}
 	for i := range pop.Lots {
+		pop.visits++
 		l := &pop.Lots[i]
 		sp := s.bundle.species[l.Species]
 		st := sp.stages["seed"]

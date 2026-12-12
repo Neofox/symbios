@@ -32,6 +32,7 @@ type plantRecord struct {
 }
 
 type plantState struct {
+	visits                int64           // current tick only, excluded from hashes and checkpoints
 	receipts              []labPlantDebit // non-nil only in an instrumented isolated trial
 	mask                  *plantMask
 	space                 *plantSpace
