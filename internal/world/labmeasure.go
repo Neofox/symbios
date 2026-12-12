@@ -55,7 +55,7 @@ func (s *State) LabTickReading() LabTickReading {
 	a.UptakeML, a.UptakeNutrients = f.UptakeML, f.UptakeNutrients
 	cadence := contracts.Tick((SoilSystem{}).Cadence(s))
 	if s.Tick > 0 && s.Tick%cadence == 0 {
-		for _, r := range f.Roots {
+		for _, r := range s.plants.Records {
 			a.RootWaterML += r.WaterUptakeML
 			a.RootNutrients += r.NutrientsTaken
 		}
@@ -398,3 +398,17 @@ func (s *State) LabWetColumn(x, z int) bool {
 // LabWaterBodies returns a detached copy of the bounded body list with
 // authoritative levels and finite volumes, without encoding terrain chunks.
 func (s *State) LabWaterBodies() []contracts.WaterBody { return s.volume.Water() }
+
+// LabPlantAt projects the private readings of one rooted named owner.
+func (s *State) LabPlantAt(id contracts.EntityID) (contracts.LabPlant, bool) {
+	r, ok := s.RootAt(id)
+	if !ok {
+		return contracts.LabPlant{}, false
+	}
+	p, _ := s.plant(contracts.PlantKey(id))
+	light := s.LabGroundAt(r.Support).LightPermille
+	return contracts.LabPlant{OwnerID: p.ID, Species: p.Species, Stage: p.Stage, Support: p.Support, AgeMs: p.AgeMS, Biomass: p.Biomass,
+		LightPermille: light, EffectiveLightPermille: light, ConditionPermille: r.ConditionPermille,
+		WaterRequestedMl: r.WaterRequestedML, WaterUptakeMl: r.WaterUptakeML, NutrientsRequested: r.NutrientsRequested,
+		NutrientsTaken: r.NutrientsTaken, SubmergedTicks: r.SubmergedTicks, LimitingFactor: r.LimitingFactor}, true
+}

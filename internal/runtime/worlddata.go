@@ -11,6 +11,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"reflect"
 	"strings"
 
 	"symbios/generated/go/contracts"
@@ -108,6 +109,17 @@ func bindWorld(m contracts.WorldManifest, entities []contracts.Entity, start con
 	bundle, err := world.NewBundle(m, catalog, start, id)
 	if err != nil {
 		return WorldData{}, fmt.Errorf("runtime: bundle %s: %w", assetDir, err)
+	}
+	s, err := world.NewState(bundle, entities)
+	if err != nil {
+		return WorldData{}, err
+	}
+	opening, err := s.BlockWorld([]int{})
+	if err != nil {
+		return WorldData{}, err
+	}
+	if opening.Fingerprint != start.Fingerprint || !reflect.DeepEqual(opening.Plants, start.Plants) {
+		return WorldData{}, fmt.Errorf("runtime: opening plant projection differs from block export")
 	}
 	return WorldData{Manifest: m, Entities: entities, Bundle: bundle, sourceID: id,
 		catalogHash: sha256.Sum256(catalogBytes), fingerprint: start.Fingerprint}, nil

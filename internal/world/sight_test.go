@@ -12,19 +12,19 @@ import (
 func TestW3Occlusion(t *testing.T) {
 	// Feet at (15,3,8). The closer western bush, litter and two soils
 	// lie behind a wall. The two further loam beds are exactly tied.
-	s := soilEditState(t, 500, map[Cell]contracts.BlockMaterialSlug{
-		{12, 2, 8}: "loam", {12, 2, 9}: "peat",
-		{20, 2, 8}: "loam", {15, 2, 13}: "loam",
-	}, false)
+	var plants []contracts.Entity
 	for _, b := range []struct {
 		id contracts.EntityID
 		x  int
 	}{{"ent_east", 20}, {"ent_west", 12}} {
-		if err := s.Insert(contracts.Entity{ID: b.id, Kind: contracts.EntityKindFlora, AssetID: "flora.berry_bush",
-			Transform: contracts.Transform{Position: feetCentre(Cell{b.x, 3, 8})}}); err != nil {
-			t.Fatal(err)
-		}
+		plants = append(plants, contracts.Entity{ID: b.id, Kind: contracts.EntityKindFlora, AssetID: "flora.berry_bush",
+			Transform: contracts.Transform{Position: feetCentre(Cell{b.x, 3, 8})}})
 	}
+	s := soilEditWithPlants(t, 500, map[Cell]contracts.BlockMaterialSlug{
+		{12, 2, 8}: "loam", {12, 2, 9}: "peat",
+		{20, 2, 8}: "loam", {15, 2, 13}: "loam",
+	}, false, plants)
+
 	var wall, door, closeDoor []cellWrite
 	for z := 6; z <= 11; z++ {
 		for y := 3; y <= 6; y++ {

@@ -14,7 +14,11 @@ import {
   levelOf,
   worldFingerprint,
   type BlockChunk,
-  type BlockRules,
+  comparePlantKeys,
+  type Entity,
+  type PublicPlant,
+  type WorldManifest,
+  type PlantProduct,
   type BlockWorld,
   type StaticProp,
   type WaterBody,
@@ -109,7 +113,8 @@ interface Group {
 }
 
 /** Converts the island heightfield to its starting block world of the given world, at event cursor 0 and revision 0. */
-export function convertIsland(t: TerrainData, rules: BlockRules, worldId: string): BlockWorld {
+export function convertIsland(t: TerrainData, manifest: WorldManifest, entities: Entity[]): BlockWorld {
+  const { blocks: rules, worldId } = manifest;
   const v = rules.volume;
   const X = v.size.x, Y = v.size.y, Z = v.size.z;
   const bm = v.blockMeters;
@@ -476,8 +481,9 @@ export function convertIsland(t: TerrainData, rules: BlockRules, worldId: string
     props.push({ id: sceneryId(props.length + 1), assetId: p.assetId, x: p.x, y, z: p.z, rotation: p.rotation });
   }
 
+  const plants = openingPlants(manifest, entities);
   return {
-    format: 2, plants: [],
+    format: 2, plants,
     worldId,
     eventCursor: 0,
     volume: {
@@ -491,6 +497,33 @@ export function convertIsland(t: TerrainData, rules: BlockRules, worldId: string
     water,
     props,
     scatterSeed: t.scatterSeed,
-    fingerprint: worldFingerprint(fingerprints, water, props, []),
+    fingerprint: worldFingerprint(fingerprints, water, props, plants),
   };
+}
+
+// Match the named Go owners before sealing the export. The authored pivot
+// selects a support face. The species stage supplies the solid dimensions.
+function openingPlants(m: WorldManifest, entities: Entity[]): PublicPlant[] {
+  const { origin, blockMeters } = m.blocks.volume;
+  const plants = entities.filter(e => e.kind === "flora").map((e): PublicPlant => {
+    const f = m.vegetation.founders.find(a => a.ownerId === e.id);
+    const sp = m.vegetation.species.find(a => a.slug === f?.species);
+    const stage = sp?.stages.find(a => a.stage === f?.stage);
+    if (!f || !sp || !stage || !stage.assets.includes(e.assetId)) throw new Error(`unbound flora ${e.id}`);
+    const { x, y, z } = e.transform.position;
+    if (Math.floor((x - origin.x) / blockMeters) !== f.support.x ||
+        (y - origin.y) / blockMeters !== f.support.y + 1 ||
+        Math.floor((z - origin.z) / blockMeters) !== f.support.z) throw new Error(`wrong support for ${e.id}`);
+    const products = sp.yields.filter(a => a.stages.includes(f.stage)).map((y): PlantProduct => {
+      const n = f.products.find(p => p.itemType === y.itemType)?.quantity ?? 0;
+      return { itemType: y.itemType, fill: n === 0 ? "empty" : 5 * n > 3 * y.quantity ? "full" : "partial" };
+    }).sort((a, b) => a.itemType < b.itemType ? -1 : a.itemType > b.itemType ? 1 : 0);
+    return {
+      ownerId: e.id, species: f.species, support: f.support, assetId: e.assetId, stage: f.stage,
+      condition: f.conditionPermille < 300 ? "wilted" : f.conditionPermille < 600 ? "drooping" : "healthy",
+      width: stage.width, depth: stage.depth, height: stage.height,
+      rotation: (Math.round(e.transform.yaw / (Math.PI / 2)) % 4 + 4) % 4, products,
+    };
+  });
+  return plants.sort((a, b) => comparePlantKeys(a.ownerId, b.ownerId));
 }

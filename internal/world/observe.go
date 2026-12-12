@@ -362,6 +362,9 @@ func (s *State) visibleEntities(self contracts.Entity) []contracts.ObservedEntit
 		if e.ID == self.ID || d > float64(rules.VisionRangeMeters*rules.VisionRangeMeters) || !s.visiblePivot(eye, e.Transform.Position) {
 			return
 		}
+		if e.Kind == contracts.EntityKindFlora {
+			e = new(s.projectedEntity(e))
+		}
 		label := []rune(string(e.AssetID))
 		if e.Label != nil {
 			label = []rune(*e.Label)
@@ -382,14 +385,7 @@ func (s *State) visibleEntities(self contracts.Entity) []contracts.ObservedEntit
 	out := make([]contracts.ObservedEntity, 0, limit)
 	for _, r := range found[:limit] {
 		if root, ok := s.RootAt(r.entity.EntityID); ok {
-			switch {
-			case root.ConditionPermille < 300:
-				r.entity.PlantCondition = new(contracts.PlantConditionWilted)
-			case root.ConditionPermille < 600:
-				r.entity.PlantCondition = new(contracts.PlantConditionDrooping)
-			default:
-				r.entity.PlantCondition = new(contracts.PlantConditionHealthy)
-			}
+			r.entity.PlantCondition = new(plantCondition(root.ConditionPermille))
 		}
 		out = append(out, r.entity)
 	}

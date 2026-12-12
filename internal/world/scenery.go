@@ -83,6 +83,31 @@ func (b *Bundle) sceneryKind(prop int) *contracts.SceneryKind {
 	return &b.manifest.Scenery[b.propKinds[prop]]
 }
 
+// sceneryPlant adopts one species-bound prop at its authored pivot.
+// A declared founder overrides the default of a unique stage variant.
+func (s *State) sceneryPlant(prop contracts.StaticProp, sp *speciesProfile) (plantRecord, error) {
+	id := contracts.PlantKey(prop.ID)
+	bed, err := plantSupport(s.volume.Spec(), contracts.Vec3{X: prop.X, Y: prop.Y, Z: prop.Z})
+	if err != nil || !s.plantSoil(sp, bed) {
+		return plantRecord{}, fmt.Errorf("world: invalid soil under %s", id)
+	}
+	f := s.bundle.founders[id]
+	if f == nil {
+		for _, st := range sp.Stages {
+			if o := st.Opening; o != nil && slices.Contains(st.Assets, prop.AssetID) {
+				if f != nil {
+					return plantRecord{}, fmt.Errorf("world: ambiguous opening for %s", id)
+				}
+				f = &contracts.PlantFounder{OwnerID: id, Species: sp.Slug, Support: bed, Stage: st.Stage, AgeMs: o.AgeMs, ProgressPermille: o.ProgressPermille, ConditionPermille: o.ConditionPermille, Biomass: o.Biomass, NutrientReserve: o.NutrientReserve, Products: o.Products}
+			}
+		}
+	}
+	if f == nil || f.Species != sp.Slug || f.Support != bed || !slices.Contains(sp.stages[f.Stage].Assets, prop.AssetID) {
+		return plantRecord{}, fmt.Errorf("world: invalid scenery founder %s", id)
+	}
+	return newPlant(*f, prop.AssetID, prop.Rotation), nil
+}
+
 // chunkOrigin is the lowest cell of chunk i.
 func chunkOrigin(v *blocks.Volume, i int) Cell {
 	w, _, d := v.Size()

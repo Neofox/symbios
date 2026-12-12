@@ -808,6 +808,9 @@
         "resourceType": "material.twig",
         "fill": "full"
       },
+      "growth": {
+        "stage": "mature"
+      },
       "plantCondition": "healthy"
     },
     {

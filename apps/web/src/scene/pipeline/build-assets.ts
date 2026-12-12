@@ -111,7 +111,8 @@ for (const file of walk(sourceRoot, ".terrain.ts")) {
   // The starting block world (ADR 0012). It must validate and verify before it is written.
   const t0 = performance.now();
   validateRules(world.blocks);
-  const blocks = convertIsland(terrain, world.blocks, world.worldId);
+  const { entities } = JSON.parse(readFileSync(join(repo, "worlds/island/entities.json"), "utf8"));
+  const blocks = convertIsland(terrain, world, entities.map((e: unknown) => parse("Entity", e)));
   const ms = performance.now() - t0;
   validateWorld(parse("BlockWorld", blocks), world.blocks);
   verifyFingerprints(blocks);

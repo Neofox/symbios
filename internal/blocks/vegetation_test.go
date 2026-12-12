@@ -39,14 +39,6 @@ func TestW4PublicDigest(t *testing.T) {
 	if digest(props, nil) == original {
 		t.Error("removal did not change fingerprint")
 	}
-	record := struct {
-		public c.PublicPlant
-		mass   int64
-	}{plant, 1}
-	record.mass++
-	if digest(props, []c.PublicPlant{record.public}) != original {
-		t.Error("private mass changed public digest")
-	}
 	later, tree := prop, plant
 	later.ID = "scn_1000000"
 	tree.OwnerID = "scn_999999"

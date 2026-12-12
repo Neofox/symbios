@@ -1,0 +1,130 @@
+package world
+
+import (
+	"fmt"
+	"math"
+	"slices"
+
+	"symbios/generated/go/contracts"
+)
+
+// Profiles point into the bundle's private, immutable manifest. Stage order
+// is part of the contract, including the perennial fruiting -> mature loop.
+type speciesProfile struct {
+	*contracts.SpeciesProfile
+	stages map[contracts.GrowthStage]*contracts.StageProfile
+	yields map[contracts.Slug]*contracts.PlantYield
+}
+
+func (b *Bundle) compileSpecies() error {
+	v := &b.manifest.Vegetation
+	if v.Species == nil || v.Founders == nil || v.SeedLots == nil {
+		return fmt.Errorf("world: explicit vegetation arrays required")
+	}
+	if _, err := contracts.Encode(*v); err != nil {
+		return fmt.Errorf("world: vegetation: %w", err)
+	}
+	b.species = make(map[contracts.Slug]*speciesProfile, len(v.Species))
+	for i := range v.Species {
+		p := &v.Species[i]
+		if b.species[p.Slug] != nil {
+			return fmt.Errorf("world: duplicate species %s", p.Slug)
+		}
+		sp := &speciesProfile{p, make(map[contracts.GrowthStage]*contracts.StageProfile), make(map[contracts.Slug]*contracts.PlantYield)}
+		if err := b.compileProfile(sp); err != nil {
+			return fmt.Errorf("world: species %s: %w", p.Slug, err)
+		}
+		b.species[p.Slug] = sp
+	}
+	for _, k := range b.manifest.Scenery {
+		if k.Species == nil {
+			continue
+		}
+		sp := b.species[*k.Species]
+		if sp == nil {
+			return fmt.Errorf("world: unbound scenery species %s", *k.Species)
+		}
+		for _, asset := range k.AssetIDs {
+			if !slices.ContainsFunc(sp.Stages, func(st contracts.StageProfile) bool { return slices.Contains(st.Assets, asset) }) {
+				return fmt.Errorf("world: %s has no stage for %s", sp.Slug, asset)
+			}
+		}
+	}
+	b.founders = make(map[contracts.PlantKey]*contracts.PlantFounder, len(v.Founders))
+	for i := range v.Founders {
+		f := &v.Founders[i]
+		sp := b.species[f.Species]
+		if b.founders[f.OwnerID] != nil || sp == nil || !sp.validStock(f.Stage, f.AgeMs, f.Products) {
+			return fmt.Errorf("world: invalid or duplicate founder %s", f.OwnerID)
+		}
+		b.founders[f.OwnerID] = f
+	}
+	return nil
+}
+
+func (b *Bundle) compileProfile(sp *speciesProfile) error {
+	for i, soil := range sp.AllowedSoils {
+		if slices.Contains(sp.AllowedSoils[:i], soil) || !slices.ContainsFunc(b.manifest.Soil.Profiles, func(s contracts.SoilProfile) bool { return s.Material == soil && s.CapacityMm > 0 }) {
+			return fmt.Errorf("invalid soil %s", soil)
+		}
+	}
+	// A support can hold 64 seeds. Whole stocks must remain exact on the
+	// wire. Fixed-point rates multiply by 1000 and at most one hour.
+	const maxRate = (math.MaxInt64 - fieldLimit*1000) / (1000 * millisPerHour)
+	if sp.SeedMass > fieldLimit/64 || sp.SeedNutrients > fieldLimit/64 || sp.ProductionPerDay > maxRate || sp.MaintenancePerDay > maxRate {
+		return fmt.Errorf("unsafe seed cost or rate")
+	}
+	if sp.Stages[0].DurationMs > sp.ViabilityMs {
+		return fmt.Errorf("seed expires before germination")
+	}
+	for i := range sp.Stages {
+		st := &sp.Stages[i]
+		if st.Stage != contracts.GrowthStageValues[i] || st.MinLightPermille > st.MaxLightPermille || st.MinMoisturePermille > st.MaxMoisturePermille || st.MinTemperatureDeciC > st.MaxTemperatureDeciC || st.WaterMlPerDay > maxRate || st.NutrientsPerDay > maxRate {
+			return fmt.Errorf("invalid stage %s", st.Stage)
+		}
+		for j, a := range st.Assets {
+			if _, ok := b.assets[a]; !ok || slices.Contains(st.Assets[:j], a) {
+				return fmt.Errorf("unknown or duplicate asset %s", a)
+			}
+		}
+		sp.stages[st.Stage] = st
+	}
+	seed := false
+	for i := range sp.Yields {
+		y := &sp.Yields[i]
+		if sp.yields[y.ItemType] != nil || y.MassCost > fieldLimit/y.Quantity || y.NutrientCost > fieldLimit/y.Quantity {
+			return fmt.Errorf("invalid product %s", y.ItemType)
+		}
+		if y.Seed {
+			if seed || y.MassCost != sp.SeedMass || y.NutrientCost != sp.SeedNutrients || y.Quantity > sp.SeedsPerRelease || len(y.Stages) != 1 || y.Stages[0] != "fruiting" {
+				return fmt.Errorf("invalid seed product %s", y.ItemType)
+			}
+			seed = true
+		}
+		for j, stage := range y.Stages {
+			if stage == "seed" || slices.Contains(y.Stages[:j], stage) {
+				return fmt.Errorf("invalid yield stage %s", stage)
+			}
+		}
+		sp.yields[y.ItemType] = y
+	}
+	for _, st := range sp.Stages {
+		if o := st.Opening; o != nil && !sp.validStock(st.Stage, o.AgeMs, o.Products) {
+			return fmt.Errorf("invalid %s opening", st.Stage)
+		}
+	}
+	return nil
+}
+
+func (sp *speciesProfile) validStock(stage contracts.GrowthStage, age int64, products []contracts.ItemStack) bool {
+	if stage == "seed" || sp.stages[stage] == nil || age < 0 || age >= sp.MaxAgeMs {
+		return false
+	}
+	for i, p := range products {
+		y := sp.yields[p.ItemType]
+		if y == nil || !slices.Contains(y.Stages, stage) || p.Quantity < 1 || p.Quantity > y.Quantity || slices.ContainsFunc(products[:i], func(other contracts.ItemStack) bool { return p.ItemType == other.ItemType }) {
+			return false
+		}
+	}
+	return true
+}

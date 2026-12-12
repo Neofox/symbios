@@ -44,7 +44,7 @@ func TestW3Layouts(t *testing.T) {
 				t.Fatal(err)
 			}
 			if name == "island" {
-				if w.Fingerprint != "1d295b9a3dd212f3" {
+				if w.Fingerprint != "13fe559b442987f2" {
 					t.Fatal("installed world was substituted")
 				}
 				return
@@ -92,6 +92,20 @@ func TestW3Layouts(t *testing.T) {
 			}
 			if name == "fieldlab" {
 				seed, _, err := runtime.LoadLabSeed("worlds/fieldlab")
+				if len(m.Vegetation.Founders) != 5 || len(w.Plants) != 5 {
+					t.Fatal("missing cloned founders")
+				}
+				for _, f := range m.Vegetation.Founders {
+					e := s.Entity(contracts.EntityID(f.OwnerID))
+					if e == nil || e.Kind != contracts.EntityKindFlora || f.Species != "flora.carrot" {
+						t.Fatal(f)
+					}
+					r, ok := s.RootAt(e.ID)
+					if !ok || blockPos(r.Support) != f.Support {
+						t.Fatal("invalid cloned support", f)
+					}
+				}
+				m.Vegetation.Founders = m.Vegetation.Founders[:1]
 				if err != nil || !reflect.DeepEqual(m, seed) {
 					t.Fatal("garden manifest drifted from its authored seed", err)
 				}

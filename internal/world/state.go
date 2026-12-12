@@ -32,8 +32,9 @@ type State struct {
 	volume         *blocks.Volume
 	liquids        *liquidState  // the liquid index, derived from the volume and shared copy-on-write, and the liquids' saved state
 	weather        *weatherState // immutable between samples, shared by staged clones
-	fields         *fieldState   // sparse soil and bed balances, shared copy-on-write
-	waterWrites    int           // body list writes, which tests count: a steady state makes none
+	plants         *plantState
+	fields         *fieldState // sparse soil and bed balances, shared copy-on-write
+	waterWrites    int         // body list writes, which tests count: a steady state makes none
 	blocksRevision contracts.EventCursor
 	entities       map[contracts.EntityID]*contracts.Entity
 	order          []contracts.EntityID // ascending; the only iteration order
@@ -86,9 +87,12 @@ func NewState(bundle *Bundle, initial []contracts.Entity) (*State, error) {
 	s.initWeather()
 	s.initFields()
 	for _, e := range initial {
-		if err := s.Insert(e); err != nil {
+		if err := s.insertEntity(e); err != nil {
 			return nil, err
 		}
+	}
+	if err := s.initPlants(); err != nil {
+		return nil, err
 	}
 	// A creature in a frontier cell makes it wait, not a lip, so the lips
 	// follow the entities.
@@ -107,14 +111,26 @@ func (s *State) TimeOfDay() float64 {
 	return fraction
 }
 
-// Insert adds an entity with an existing ID and initializes its root record.
+// Insert requires an explicit founder for new named flora.
 func (s *State) Insert(e contracts.Entity) error {
+	if e.Kind != contracts.EntityKindFlora {
+		return s.insertEntity(e)
+	}
+	p, err := s.namedPlant(&e)
+	if err != nil {
+		return err
+	}
+	if len(s.plants.Records) >= 32768 || slices.ContainsFunc(s.plants.Records, func(r plantRecord) bool { return p.Support == r.Support }) {
+		return fmt.Errorf("world: no stem space for %s", e.ID)
+	}
 	if err := s.insertEntity(e); err != nil {
 		return err
 	}
-	if e.Kind == contracts.EntityKindFlora {
-		s.fields.insertRoot(e.ID)
-	}
+	p.projectEntity(s.entities[e.ID], s.bundle.species[p.Species])
+	i, _ := s.plants.index(p.ID)
+	s.plants.detach()
+	s.plants.Records = slices.Insert(s.plants.Records, i, p)
+	s.invalidateProjection()
 	return nil
 }
 
@@ -154,7 +170,7 @@ func (s *State) Remove(id contracts.EntityID) bool {
 		return false
 	}
 	delete(s.entities, id)
-	s.fields.removeRoot(id)
+	s.removePlant(contracts.PlantKey(id))
 	i, _ := slices.BinarySearch(s.order, id)
 	s.order = slices.Delete(s.order, i, i+1)
 	return true
@@ -170,10 +186,22 @@ func (s *State) Each(fn func(*contracts.Entity)) {
 	}
 }
 
+// The named entity is a view of the owner. Never trust a stale stage or
+// quantity in the presentation components when projecting a snapshot.
+func (s *State) projectedEntity(e *contracts.Entity) contracts.Entity {
+	out := copyEntity(*e)
+	if e.Kind == contracts.EntityKindFlora {
+		if p, ok := s.plant(contracts.PlantKey(e.ID)); ok {
+			p.projectEntity(&out, s.bundle.species[p.Species])
+		}
+	}
+	return out
+}
+
 // Entities returns copies in ascending ID order (for projection).
 func (s *State) Entities() []contracts.Entity {
 	out := make([]contracts.Entity, 0, len(s.order))
-	s.Each(func(e *contracts.Entity) { out = append(out, copyEntity(*e)) })
+	s.Each(func(e *contracts.Entity) { out = append(out, s.projectedEntity(e)) })
 	return out
 }
 
@@ -191,6 +219,7 @@ type hashDoc struct {
 	Commands   []CommandRecordState `json:"commands"`
 	Liquids    []savedLiquid        `json:"liquids"`
 	Weather    *weatherState        `json:"weather"`
+	Plants     *plantState          `json:"plants"`
 	Fields     *fieldRecord         `json:"fields"`
 	Inputs     []LiquidInput        `json:"inputs"`
 	NextBody   uint64               `json:"nextBody"`
@@ -204,7 +233,7 @@ func (s *State) Hash() (string, error) {
 		return "", err
 	}
 	doc := hashDoc{Actions: s.actions, Scenery: s.scenery, WorldID: s.WorldID, Tick: s.Tick, RNG: rng, NextEntity: s.nextEntity, Entities: s.Entities(), Commands: s.Commands.Records(),
-		Weather: s.weather, Fields: s.savedFields(), Liquids: s.savedLiquids(), Inputs: s.liquids.inputs, NextBody: s.liquids.nextBody}
+		Weather: s.weather, Fields: s.savedFields(), Plants: s.plants, Liquids: s.savedLiquids(), Inputs: s.liquids.inputs, NextBody: s.liquids.nextBody}
 	doc.Bundle = s.bundle.ID()
 	doc.Blocks = blockHash{Fingerprint: s.BlocksFingerprint(), Revision: s.BlocksRevision()}
 	for i := 0; i < s.volume.ChunkCount(); i++ {
@@ -235,19 +264,10 @@ func (s *State) invalidateProjection() { s.publicFingerprint = "" }
 func (s *State) BlocksFingerprint() string {
 	terrain := s.volume.Fingerprint()
 	if s.publicFingerprint == "" || s.fingerprintTerrain != terrain {
-		s.publicFingerprint = s.volume.PublicFingerprint(s.props(), s.bundle.openingPlants)
+		s.publicFingerprint = s.volume.PublicFingerprint(s.props(), s.publicPlants())
 		s.fingerprintTerrain = terrain
 	}
 	return s.publicFingerprint
-}
-
-func copyPublicPlants(src []contracts.PublicPlant) []contracts.PublicPlant {
-	out := make([]contracts.PublicPlant, len(src))
-	copy(out, src)
-	for i := range out {
-		out[i].Products = slices.Clone(out[i].Products)
-	}
-	return out
 }
 
 func (s *State) BlockChunks(indices []int) ([]contracts.BlockChunk, error) {
@@ -262,7 +282,7 @@ func (s *State) BlockWorld(indices []int) (contracts.BlockWorld, error) {
 		return contracts.BlockWorld{}, err
 	}
 	return contracts.BlockWorld{
-		Format: 2, Plants: copyPublicPlants(s.bundle.openingPlants), WorldID: s.WorldID, Volume: s.volume.Spec(), Materials: s.volume.Materials(),
+		Format: 2, Plants: s.publicPlants(), WorldID: s.WorldID, Volume: s.volume.Spec(), Materials: s.volume.Materials(),
 		Chunks: chunks, Water: s.volume.Water(), Props: s.props(),
 		ScatterSeed: s.bundle.scatterSeed, Fingerprint: s.BlocksFingerprint(),
 	}, nil

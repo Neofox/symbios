@@ -1,3 +1,4 @@
+import seed from "../../../../../worlds/island/entities.json" with { type: "json" };
 import { baseMm, cellIndex, decodeRuns, decodeWet, levelOf, parse, validateRules, validateWorld, verifyFingerprints, type BlockWorld, type WaterBody } from "@symbios/contracts";
 import { readFileSync } from "node:fs";
 import { gunzipSync } from "node:zlib";
@@ -14,11 +15,12 @@ import { convertIsland, SEA_LEVEL_MM, SURFACE_MATERIAL } from "./island-blocks.t
 
 const t = island.build();
 const manifest = parse("WorldManifest", manifestFile);
+const entities = seed.entities.map(e => parse("Entity", e));
 const rules = manifest.blocks;
 const worldId = manifest.worldId;
 const assetManifest = parse("AssetManifest", catalogFile);
 let converted: BlockWorld | undefined;
-const world = (): BlockWorld => (converted ??= convertIsland(t, rules, worldId));
+const world = (): BlockWorld => (converted ??= convertIsland(t, manifest, entities));
 
 const X = 512;
 const Y = 80;
@@ -464,8 +466,8 @@ describe("convertIsland", { timeout: 60_000 }, () => {
     const inner = lake.cells.find((c) => [1, -1, W, -W].every((o) => lake.cells.includes(c + o)))!;
     lake.cells = lake.cells.filter((c) => c !== inner);
     const x = 2 * (inner % W), z = 2 * Math.floor(inner / W);
-    expect(() => convertIsland(leaky, rules, worldId)).toThrow(/wb_lake/);
-    expect(() => convertIsland(leaky, rules, worldId)).toThrow(new RegExp(`\\b(${x}|${x + 1}),\\d+,(${z}|${z + 1})\\b`));
+    expect(() => convertIsland(leaky, manifest, entities)).toThrow(/wb_lake/);
+    expect(() => convertIsland(leaky, manifest, entities)).toThrow(new RegExp(`\\b(${x}|${x + 1}),\\d+,(${z}|${z + 1})\\b`));
   });
 
   it("refuses an inland sea", () => {
@@ -477,7 +479,7 @@ describe("convertIsland", { timeout: 60_000 }, () => {
     const cell = Array.from({ length: W * t.gridDepth }, (_, c) => c).find((c) => dry(c) && [1, -1, W, -W].every((o) => dry(c + o)))!;
     inland.heights[cell] = -t.origin.y / t.heightStepMeters; // ground at 0 m, under the sea's 0.375 m
     const x = 2 * (cell % W), z = 2 * Math.floor(cell / W);
-    expect(() => convertIsland(inland, rules, worldId)).toThrow(new RegExp(`wb_sea water (${x}|${x + 1}),16,(${z}|${z + 1}) is not in its region.*inland sea`));
+    expect(() => convertIsland(inland, manifest, entities)).toThrow(new RegExp(`wb_sea water (${x}|${x + 1}),16,(${z}|${z + 1}) is not in its region.*inland sea`));
   });
 
   it("refuses water of two bodies that touch at different levels", () => {
@@ -495,7 +497,7 @@ describe("convertIsland", { timeout: 60_000 }, () => {
       { id: "upper", levelMeters: 1.375, cells: row(100) },
       { id: "lower", levelMeters: 0.875, cells: row(101) },
     ];
-    expect(() => convertIsland(flat, rules, worldId)).toThrow(/wb_upper \(level 1375 mm\) water \d+,17,201 touches water \d+,17,202 of wb_lower/);
+    expect(() => convertIsland(flat, manifest, entities)).toThrow(/wb_upper \(level 1375 mm\) water \d+,17,201 touches water \d+,17,202 of wb_lower/);
   });
 
   it("refuses more than 256 falls on one body", () => {
@@ -513,12 +515,12 @@ describe("convertIsland", { timeout: 60_000 }, () => {
       { id: "upper", levelMeters: 1.375, cells: row(100) },
       { id: "lower", levelMeters: 0.875, cells: row(101) },
     ];
-    expect(() => convertIsland(flat, rules, worldId)).toThrow(/wb_upper.*260 falls/);
+    expect(() => convertIsland(flat, manifest, entities)).toThrow(/wb_upper.*260 falls/);
     flat.ponds[0]!.cells = row(100).slice(0, 128);
     flat.ponds[1]!.cells = row(101).slice(0, 128);
     for (const c of row(100).slice(128)) flat.heights[c] = 4;
     for (const c of row(101).slice(128)) flat.heights[c] = 4;
-    expect(convertIsland(flat, rules, worldId).water.find((b) => b.id === "wb_upper")!.falls.length).toBe(256);
+    expect(convertIsland(flat, manifest, entities).water.find((b) => b.id === "wb_upper")!.falls.length).toBe(256);
   });
 
   it("puts the island sea at 375 mm, in the converter and in the committed export", () => {
@@ -531,7 +533,7 @@ describe("convertIsland", { timeout: 60_000 }, () => {
   });
 
   it("converts deterministically", () => {
-    const again = convertIsland(t, rules, worldId);
+    const again = convertIsland(t, manifest, entities);
     expect(again).toEqual(world());
     expect(JSON.stringify(again)).toBe(JSON.stringify(world()));
   });

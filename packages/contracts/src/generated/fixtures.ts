@@ -3266,6 +3266,9 @@ export const ObservationFixtures: Readonly<Record<string, T.Observation>> = {
           "resourceType": "material.twig",
           "fill": "full"
         },
+        "growth": {
+          "stage": "mature"
+        },
         "plantCondition": "healthy"
       },
       {
@@ -3760,7 +3763,7 @@ export const StreamMessageFixtures: Readonly<Record<string, T.StreamMessage>> = 
   "heartbeat": {
     "blocks": {
       "revision": 0,
-      "fingerprint": "1d295b9a3dd212f3"
+      "fingerprint": "13fe559b442987f2"
     },
     "type": "heartbeat",
     "serverUnixMillis": 1796637602000,
@@ -4270,8 +4273,606 @@ export const WorldManifestFixtures: Readonly<Record<string, T.WorldManifest>> = 
       "groundwaterInitialFillPermille": 250
     },
     "vegetation": {
-      "species": [],
-      "founders": [],
+      "species": [
+        {
+          "slug": "flora.carrot",
+          "allowedSoils": [
+            "grass",
+            "meadow_grass",
+            "forest_floor",
+            "autumn_floor",
+            "glade_moss",
+            "marsh",
+            "dirt",
+            "clay",
+            "path",
+            "tilled_soil"
+          ],
+          "stages": [
+            {
+              "stage": "seed",
+              "durationMs": 21600000,
+              "minimumMass": 0,
+              "assets": [
+                "flora.carrot"
+              ],
+              "width": 2,
+              "depth": 2,
+              "height": 2,
+              "canopyRadius": 0,
+              "shadePermille": 0,
+              "minLightPermille": 180,
+              "maxLightPermille": 1000,
+              "minMoisturePermille": 200,
+              "maxMoisturePermille": 900,
+              "minTemperatureDeciC": 120,
+              "maxTemperatureDeciC": 320,
+              "waterMlPerDay": 0,
+              "nutrientsPerDay": 0
+            },
+            {
+              "stage": "sprout",
+              "durationMs": 43200000,
+              "minimumMass": 4,
+              "assets": [
+                "flora.carrot"
+              ],
+              "width": 2,
+              "depth": 2,
+              "height": 2,
+              "canopyRadius": 0,
+              "shadePermille": 0,
+              "minLightPermille": 180,
+              "maxLightPermille": 1000,
+              "minMoisturePermille": 200,
+              "maxMoisturePermille": 900,
+              "minTemperatureDeciC": 120,
+              "maxTemperatureDeciC": 320,
+              "waterMlPerDay": 2400,
+              "nutrientsPerDay": 48
+            },
+            {
+              "stage": "young",
+              "durationMs": 86400000,
+              "minimumMass": 12,
+              "assets": [
+                "flora.carrot"
+              ],
+              "width": 2,
+              "depth": 2,
+              "height": 2,
+              "canopyRadius": 0,
+              "shadePermille": 0,
+              "minLightPermille": 180,
+              "maxLightPermille": 1000,
+              "minMoisturePermille": 200,
+              "maxMoisturePermille": 900,
+              "minTemperatureDeciC": 120,
+              "maxTemperatureDeciC": 320,
+              "waterMlPerDay": 2400,
+              "nutrientsPerDay": 48
+            },
+            {
+              "stage": "mature",
+              "durationMs": 86400000,
+              "minimumMass": 24,
+              "assets": [
+                "flora.carrot"
+              ],
+              "width": 2,
+              "depth": 2,
+              "height": 2,
+              "canopyRadius": 1,
+              "shadePermille": 50,
+              "minLightPermille": 180,
+              "maxLightPermille": 1000,
+              "minMoisturePermille": 200,
+              "maxMoisturePermille": 900,
+              "minTemperatureDeciC": 120,
+              "maxTemperatureDeciC": 320,
+              "waterMlPerDay": 2400,
+              "nutrientsPerDay": 48
+            },
+            {
+              "stage": "fruiting",
+              "durationMs": 86400000,
+              "minimumMass": 0,
+              "assets": [
+                "flora.carrot"
+              ],
+              "width": 2,
+              "depth": 2,
+              "height": 2,
+              "canopyRadius": 1,
+              "shadePermille": 50,
+              "minLightPermille": 180,
+              "maxLightPermille": 1000,
+              "minMoisturePermille": 200,
+              "maxMoisturePermille": 900,
+              "minTemperatureDeciC": 120,
+              "maxTemperatureDeciC": 320,
+              "waterMlPerDay": 2400,
+              "nutrientsPerDay": 48
+            },
+            {
+              "stage": "withered",
+              "durationMs": 129600000,
+              "minimumMass": 0,
+              "assets": [
+                "flora.carrot"
+              ],
+              "width": 2,
+              "depth": 2,
+              "height": 2,
+              "canopyRadius": 0,
+              "shadePermille": 0,
+              "minLightPermille": 180,
+              "maxLightPermille": 1000,
+              "minMoisturePermille": 200,
+              "maxMoisturePermille": 900,
+              "minTemperatureDeciC": 120,
+              "maxTemperatureDeciC": 320,
+              "waterMlPerDay": 0,
+              "nutrientsPerDay": 0
+            }
+          ],
+          "reproductiveMode": "annual",
+          "dispersalRadius": 3,
+          "windBiasPermille": 0,
+          "seedsPerRelease": 4,
+          "viabilityMs": 1944000000,
+          "maxAgeMs": 1036800000,
+          "stressToleranceMs": 86400000,
+          "floodDepthMm": 125,
+          "floodGraceMs": 1800000,
+          "decayMs": 129600000,
+          "productionPerDay": 24,
+          "maintenancePerDay": 1,
+          "seedMass": 2,
+          "seedNutrients": 1,
+          "yields": [
+            {
+              "itemType": "seed.carrot",
+              "mode": "gather",
+              "stages": [
+                "fruiting"
+              ],
+              "quantity": 4,
+              "durationMs": 2000,
+              "massCost": 2,
+              "nutrientCost": 1,
+              "seed": true
+            }
+          ]
+        },
+        {
+          "slug": "flora.berry",
+          "allowedSoils": [
+            "grass",
+            "meadow_grass",
+            "forest_floor",
+            "autumn_floor",
+            "glade_moss",
+            "marsh",
+            "dirt",
+            "clay",
+            "path",
+            "tilled_soil"
+          ],
+          "stages": [
+            {
+              "stage": "seed",
+              "durationMs": 21600000,
+              "minimumMass": 0,
+              "assets": [
+                "flora.berry_bush"
+              ],
+              "width": 2,
+              "depth": 2,
+              "height": 2,
+              "canopyRadius": 0,
+              "shadePermille": 0,
+              "minLightPermille": 300,
+              "maxLightPermille": 1000,
+              "minMoisturePermille": 180,
+              "maxMoisturePermille": 900,
+              "minTemperatureDeciC": 60,
+              "maxTemperatureDeciC": 340,
+              "waterMlPerDay": 0,
+              "nutrientsPerDay": 0
+            },
+            {
+              "stage": "sprout",
+              "durationMs": 86400000,
+              "minimumMass": 4,
+              "assets": [
+                "flora.berry_bush"
+              ],
+              "width": 2,
+              "depth": 2,
+              "height": 2,
+              "canopyRadius": 0,
+              "shadePermille": 0,
+              "minLightPermille": 300,
+              "maxLightPermille": 1000,
+              "minMoisturePermille": 180,
+              "maxMoisturePermille": 900,
+              "minTemperatureDeciC": 60,
+              "maxTemperatureDeciC": 340,
+              "waterMlPerDay": 1200,
+              "nutrientsPerDay": 6
+            },
+            {
+              "stage": "young",
+              "durationMs": 129600000,
+              "minimumMass": 12,
+              "assets": [
+                "flora.berry_bush"
+              ],
+              "width": 2,
+              "depth": 2,
+              "height": 2,
+              "canopyRadius": 0,
+              "shadePermille": 0,
+              "minLightPermille": 300,
+              "maxLightPermille": 1000,
+              "minMoisturePermille": 180,
+              "maxMoisturePermille": 900,
+              "minTemperatureDeciC": 60,
+              "maxTemperatureDeciC": 340,
+              "waterMlPerDay": 1200,
+              "nutrientsPerDay": 6
+            },
+            {
+              "stage": "mature",
+              "durationMs": 129600000,
+              "minimumMass": 24,
+              "assets": [
+                "flora.berry_bush"
+              ],
+              "width": 2,
+              "depth": 2,
+              "height": 2,
+              "canopyRadius": 2,
+              "shadePermille": 160,
+              "minLightPermille": 300,
+              "maxLightPermille": 1000,
+              "minMoisturePermille": 180,
+              "maxMoisturePermille": 900,
+              "minTemperatureDeciC": 60,
+              "maxTemperatureDeciC": 340,
+              "waterMlPerDay": 1200,
+              "nutrientsPerDay": 6
+            },
+            {
+              "stage": "fruiting",
+              "durationMs": 129600000,
+              "minimumMass": 0,
+              "assets": [
+                "flora.berry_bush"
+              ],
+              "width": 2,
+              "depth": 2,
+              "height": 2,
+              "canopyRadius": 2,
+              "shadePermille": 160,
+              "minLightPermille": 300,
+              "maxLightPermille": 1000,
+              "minMoisturePermille": 180,
+              "maxMoisturePermille": 900,
+              "minTemperatureDeciC": 60,
+              "maxTemperatureDeciC": 340,
+              "waterMlPerDay": 1200,
+              "nutrientsPerDay": 6
+            },
+            {
+              "stage": "withered",
+              "durationMs": 259200000,
+              "minimumMass": 0,
+              "assets": [
+                "flora.berry_bush"
+              ],
+              "width": 2,
+              "depth": 2,
+              "height": 2,
+              "canopyRadius": 0,
+              "shadePermille": 0,
+              "minLightPermille": 300,
+              "maxLightPermille": 1000,
+              "minMoisturePermille": 180,
+              "maxMoisturePermille": 900,
+              "minTemperatureDeciC": 60,
+              "maxTemperatureDeciC": 340,
+              "waterMlPerDay": 0,
+              "nutrientsPerDay": 0
+            }
+          ],
+          "reproductiveMode": "perennial",
+          "dispersalRadius": 6,
+          "windBiasPermille": 0,
+          "seedsPerRelease": 5,
+          "viabilityMs": 3240000000,
+          "maxAgeMs": 3240000000,
+          "stressToleranceMs": 86400000,
+          "floodDepthMm": 125,
+          "floodGraceMs": 1800000,
+          "decayMs": 259200000,
+          "productionPerDay": 24,
+          "maintenancePerDay": 1,
+          "seedMass": 2,
+          "seedNutrients": 1,
+          "yields": [
+            {
+              "itemType": "food.berry",
+              "mode": "gather",
+              "stages": [
+                "fruiting"
+              ],
+              "quantity": 12,
+              "durationMs": 2000,
+              "massCost": 2,
+              "nutrientCost": 1,
+              "seed": false
+            },
+            {
+              "itemType": "seed.berry",
+              "mode": "gather",
+              "stages": [
+                "fruiting"
+              ],
+              "quantity": 5,
+              "durationMs": 2000,
+              "massCost": 2,
+              "nutrientCost": 1,
+              "seed": true
+            }
+          ]
+        },
+        {
+          "slug": "flora.oak",
+          "allowedSoils": [
+            "grass",
+            "meadow_grass",
+            "forest_floor",
+            "autumn_floor",
+            "glade_moss",
+            "marsh",
+            "dirt",
+            "clay",
+            "path",
+            "tilled_soil"
+          ],
+          "stages": [
+            {
+              "stage": "seed",
+              "durationMs": 21600000,
+              "minimumMass": 0,
+              "assets": [
+                "flora.oak_tree.large"
+              ],
+              "width": 4,
+              "depth": 4,
+              "height": 18,
+              "canopyRadius": 0,
+              "shadePermille": 0,
+              "minLightPermille": 100,
+              "maxLightPermille": 1000,
+              "minMoisturePermille": 150,
+              "maxMoisturePermille": 920,
+              "minTemperatureDeciC": 40,
+              "maxTemperatureDeciC": 320,
+              "waterMlPerDay": 0,
+              "nutrientsPerDay": 0
+            },
+            {
+              "stage": "sprout",
+              "durationMs": 129600000,
+              "minimumMass": 4,
+              "assets": [
+                "flora.oak_tree.large"
+              ],
+              "width": 4,
+              "depth": 4,
+              "height": 18,
+              "canopyRadius": 0,
+              "shadePermille": 0,
+              "minLightPermille": 100,
+              "maxLightPermille": 1000,
+              "minMoisturePermille": 150,
+              "maxMoisturePermille": 920,
+              "minTemperatureDeciC": 40,
+              "maxTemperatureDeciC": 320,
+              "waterMlPerDay": 1800,
+              "nutrientsPerDay": 4
+            },
+            {
+              "stage": "young",
+              "durationMs": 388800000,
+              "minimumMass": 12,
+              "assets": [
+                "flora.oak_tree.large"
+              ],
+              "width": 4,
+              "depth": 4,
+              "height": 18,
+              "canopyRadius": 0,
+              "shadePermille": 0,
+              "minLightPermille": 100,
+              "maxLightPermille": 1000,
+              "minMoisturePermille": 150,
+              "maxMoisturePermille": 920,
+              "minTemperatureDeciC": 40,
+              "maxTemperatureDeciC": 320,
+              "waterMlPerDay": 1800,
+              "nutrientsPerDay": 4
+            },
+            {
+              "stage": "mature",
+              "durationMs": 345600000,
+              "minimumMass": 24,
+              "assets": [
+                "flora.oak_tree.large"
+              ],
+              "width": 4,
+              "depth": 4,
+              "height": 18,
+              "canopyRadius": 4,
+              "shadePermille": 540,
+              "minLightPermille": 100,
+              "maxLightPermille": 1000,
+              "minMoisturePermille": 150,
+              "maxMoisturePermille": 920,
+              "minTemperatureDeciC": 40,
+              "maxTemperatureDeciC": 320,
+              "waterMlPerDay": 1800,
+              "nutrientsPerDay": 4
+            },
+            {
+              "stage": "fruiting",
+              "durationMs": 259200000,
+              "minimumMass": 0,
+              "assets": [
+                "flora.oak_tree.large"
+              ],
+              "width": 4,
+              "depth": 4,
+              "height": 18,
+              "canopyRadius": 4,
+              "shadePermille": 540,
+              "minLightPermille": 100,
+              "maxLightPermille": 1000,
+              "minMoisturePermille": 150,
+              "maxMoisturePermille": 920,
+              "minTemperatureDeciC": 40,
+              "maxTemperatureDeciC": 320,
+              "waterMlPerDay": 1800,
+              "nutrientsPerDay": 4
+            },
+            {
+              "stage": "withered",
+              "durationMs": 518400000,
+              "minimumMass": 0,
+              "assets": [
+                "flora.oak_tree.large"
+              ],
+              "width": 4,
+              "depth": 4,
+              "height": 18,
+              "canopyRadius": 0,
+              "shadePermille": 0,
+              "minLightPermille": 100,
+              "maxLightPermille": 1000,
+              "minMoisturePermille": 150,
+              "maxMoisturePermille": 920,
+              "minTemperatureDeciC": 40,
+              "maxTemperatureDeciC": 320,
+              "waterMlPerDay": 0,
+              "nutrientsPerDay": 0
+            }
+          ],
+          "reproductiveMode": "perennial",
+          "dispersalRadius": 10,
+          "windBiasPermille": 0,
+          "seedsPerRelease": 4,
+          "viabilityMs": 5184000000,
+          "maxAgeMs": 15552000000,
+          "stressToleranceMs": 86400000,
+          "floodDepthMm": 125,
+          "floodGraceMs": 1800000,
+          "decayMs": 518400000,
+          "productionPerDay": 24,
+          "maintenancePerDay": 1,
+          "seedMass": 2,
+          "seedNutrients": 1,
+          "yields": [
+            {
+              "itemType": "material.twig",
+              "mode": "gather",
+              "stages": [
+                "mature",
+                "fruiting"
+              ],
+              "quantity": 20,
+              "durationMs": 2000,
+              "massCost": 2,
+              "nutrientCost": 1,
+              "seed": false
+            },
+            {
+              "itemType": "seed.oak",
+              "mode": "gather",
+              "stages": [
+                "fruiting"
+              ],
+              "quantity": 4,
+              "durationMs": 2000,
+              "massCost": 2,
+              "nutrientCost": 1,
+              "seed": true
+            }
+          ]
+        }
+      ],
+      "founders": [
+        {
+          "ownerId": "ent_000010",
+          "species": "flora.berry",
+          "support": {
+            "x": 265,
+            "y": 17,
+            "z": 249
+          },
+          "stage": "fruiting",
+          "ageMs": 397440000,
+          "progressPermille": 400,
+          "conditionPermille": 700,
+          "biomass": 36,
+          "nutrientReserve": 8,
+          "products": [
+            {
+              "itemType": "food.berry",
+              "quantity": 7
+            }
+          ]
+        },
+        {
+          "ownerId": "ent_000011",
+          "species": "flora.oak",
+          "support": {
+            "x": 244,
+            "y": 18,
+            "z": 240
+          },
+          "stage": "mature",
+          "ageMs": 4579200000,
+          "progressPermille": 500,
+          "conditionPermille": 700,
+          "biomass": 128,
+          "nutrientReserve": 32,
+          "products": [
+            {
+              "itemType": "material.twig",
+              "quantity": 20
+            }
+          ]
+        },
+        {
+          "ownerId": "ent_000031",
+          "species": "flora.carrot",
+          "support": {
+            "x": 261,
+            "y": 17,
+            "z": 275
+          },
+          "stage": "sprout",
+          "ageMs": 10800000,
+          "progressPermille": 250,
+          "conditionPermille": 700,
+          "biomass": 3,
+          "nutrientReserve": 1,
+          "products": []
+        }
+      ],
       "seedLots": []
     },
     "placement": {
@@ -5105,7 +5706,7 @@ export const WorldSnapshotFixtures: Readonly<Record<string, T.WorldSnapshot>> = 
     "eventCursor": 41,
     "blocks": {
       "revision": 0,
-      "fingerprint": "1d295b9a3dd212f3"
+      "fingerprint": "13fe559b442987f2"
     },
     "entities": [
       {
@@ -5168,7 +5769,7 @@ export const WorldSnapshotFixtures: Readonly<Record<string, T.WorldSnapshot>> = 
           "resourceType": "food.berry",
           "quantity": 7,
           "maxQuantity": 12,
-          "regenPerHour": 0.5
+          "regenPerHour": 0
         },
         "growth": {
           "stage": "fruiting",
@@ -5196,7 +5797,11 @@ export const WorldSnapshotFixtures: Readonly<Record<string, T.WorldSnapshot>> = 
           "resourceType": "material.twig",
           "quantity": 20,
           "maxQuantity": 20,
-          "regenPerHour": 2
+          "regenPerHour": 0
+        },
+        "growth": {
+          "stage": "mature",
+          "progress": 0.5
         }
       },
       {
@@ -5270,7 +5875,7 @@ export const WorldSnapshotFixtures: Readonly<Record<string, T.WorldSnapshot>> = 
         "growth": {
           "stage": "sprout",
           "progress": 0.25,
-          "plantedTick": 30000
+          "plantedTick": 0
         }
       }
     ],
@@ -5433,7 +6038,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
               "resourceType": "food.berry",
               "quantity": 7,
               "maxQuantity": 12,
-              "regenPerHour": 0.5
+              "regenPerHour": 0
             },
             "growth": {
               "stage": "fruiting",
@@ -5461,7 +6066,11 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
               "resourceType": "material.twig",
               "quantity": 20,
               "maxQuantity": 20,
-              "regenPerHour": 2
+              "regenPerHour": 0
+            },
+            "growth": {
+              "stage": "mature",
+              "progress": 0.5
             }
           },
           {
@@ -5535,7 +6144,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
             "growth": {
               "stage": "sprout",
               "progress": 0.25,
-              "plantedTick": 30000
+              "plantedTick": 0
             }
           }
         ],
@@ -5570,7 +6179,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
         },
         "blocks": {
           "revision": 0,
-          "fingerprint": "1d295b9a3dd212f3"
+          "fingerprint": "13fe559b442987f2"
         }
       }
     },
@@ -5583,7 +6192,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
       "eventCursor": 41,
       "blocks": {
         "revision": 0,
-        "fingerprint": "1d295b9a3dd212f3"
+        "fingerprint": "13fe559b442987f2"
       }
     },
     {
@@ -5595,7 +6204,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
       "eventCursor": 41,
       "blocks": {
         "revision": 0,
-        "fingerprint": "1d295b9a3dd212f3"
+        "fingerprint": "13fe559b442987f2"
       }
     },
     {
@@ -5607,7 +6216,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
       "eventCursor": 41,
       "blocks": {
         "revision": 0,
-        "fingerprint": "1d295b9a3dd212f3"
+        "fingerprint": "13fe559b442987f2"
       }
     },
     {
@@ -5619,7 +6228,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
       "eventCursor": 41,
       "blocks": {
         "revision": 0,
-        "fingerprint": "1d295b9a3dd212f3"
+        "fingerprint": "13fe559b442987f2"
       }
     },
     {
@@ -5631,7 +6240,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
       "eventCursor": 41,
       "blocks": {
         "revision": 0,
-        "fingerprint": "1d295b9a3dd212f3"
+        "fingerprint": "13fe559b442987f2"
       }
     },
     {
@@ -5643,7 +6252,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
       "eventCursor": 41,
       "blocks": {
         "revision": 0,
-        "fingerprint": "1d295b9a3dd212f3"
+        "fingerprint": "13fe559b442987f2"
       }
     },
     {
@@ -5655,7 +6264,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
       "eventCursor": 41,
       "blocks": {
         "revision": 0,
-        "fingerprint": "1d295b9a3dd212f3"
+        "fingerprint": "13fe559b442987f2"
       }
     },
     {
@@ -5667,7 +6276,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
       "eventCursor": 41,
       "blocks": {
         "revision": 0,
-        "fingerprint": "1d295b9a3dd212f3"
+        "fingerprint": "13fe559b442987f2"
       }
     },
     {
@@ -5679,7 +6288,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
       "eventCursor": 41,
       "blocks": {
         "revision": 0,
-        "fingerprint": "1d295b9a3dd212f3"
+        "fingerprint": "13fe559b442987f2"
       }
     },
     {
@@ -5691,7 +6300,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
       "eventCursor": 41,
       "blocks": {
         "revision": 0,
-        "fingerprint": "1d295b9a3dd212f3"
+        "fingerprint": "13fe559b442987f2"
       }
     },
     {
@@ -5703,7 +6312,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
       "eventCursor": 41,
       "blocks": {
         "revision": 0,
-        "fingerprint": "1d295b9a3dd212f3"
+        "fingerprint": "13fe559b442987f2"
       }
     },
     {
@@ -5715,7 +6324,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
       "eventCursor": 41,
       "blocks": {
         "revision": 0,
-        "fingerprint": "1d295b9a3dd212f3"
+        "fingerprint": "13fe559b442987f2"
       }
     },
     {
@@ -5727,7 +6336,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
       "eventCursor": 41,
       "blocks": {
         "revision": 0,
-        "fingerprint": "1d295b9a3dd212f3"
+        "fingerprint": "13fe559b442987f2"
       }
     },
     {
@@ -5739,7 +6348,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
       "eventCursor": 41,
       "blocks": {
         "revision": 0,
-        "fingerprint": "1d295b9a3dd212f3"
+        "fingerprint": "13fe559b442987f2"
       }
     },
     {
@@ -5751,7 +6360,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
       "eventCursor": 41,
       "blocks": {
         "revision": 0,
-        "fingerprint": "1d295b9a3dd212f3"
+        "fingerprint": "13fe559b442987f2"
       }
     },
     {
@@ -5763,7 +6372,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
       "eventCursor": 41,
       "blocks": {
         "revision": 0,
-        "fingerprint": "1d295b9a3dd212f3"
+        "fingerprint": "13fe559b442987f2"
       }
     },
     {
@@ -5775,7 +6384,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
       "eventCursor": 41,
       "blocks": {
         "revision": 0,
-        "fingerprint": "1d295b9a3dd212f3"
+        "fingerprint": "13fe559b442987f2"
       }
     },
     {
@@ -5787,7 +6396,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
       "eventCursor": 41,
       "blocks": {
         "revision": 0,
-        "fingerprint": "1d295b9a3dd212f3"
+        "fingerprint": "13fe559b442987f2"
       }
     },
     {
@@ -5799,7 +6408,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
       "eventCursor": 41,
       "blocks": {
         "revision": 0,
-        "fingerprint": "1d295b9a3dd212f3"
+        "fingerprint": "13fe559b442987f2"
       }
     },
     {
@@ -5811,7 +6420,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
       "eventCursor": 41,
       "blocks": {
         "revision": 0,
-        "fingerprint": "1d295b9a3dd212f3"
+        "fingerprint": "13fe559b442987f2"
       }
     },
     {
@@ -5823,7 +6432,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
       "eventCursor": 41,
       "blocks": {
         "revision": 0,
-        "fingerprint": "1d295b9a3dd212f3"
+        "fingerprint": "13fe559b442987f2"
       }
     },
     {
@@ -5835,7 +6444,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
       "eventCursor": 41,
       "blocks": {
         "revision": 0,
-        "fingerprint": "1d295b9a3dd212f3"
+        "fingerprint": "13fe559b442987f2"
       }
     },
     {
@@ -5847,7 +6456,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
       "eventCursor": 41,
       "blocks": {
         "revision": 0,
-        "fingerprint": "1d295b9a3dd212f3"
+        "fingerprint": "13fe559b442987f2"
       }
     },
     {
@@ -5859,7 +6468,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
       "eventCursor": 41,
       "blocks": {
         "revision": 0,
-        "fingerprint": "1d295b9a3dd212f3"
+        "fingerprint": "13fe559b442987f2"
       }
     },
     {
@@ -5871,7 +6480,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
       "eventCursor": 41,
       "blocks": {
         "revision": 0,
-        "fingerprint": "1d295b9a3dd212f3"
+        "fingerprint": "13fe559b442987f2"
       }
     },
     {
@@ -5883,7 +6492,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
       "eventCursor": 41,
       "blocks": {
         "revision": 0,
-        "fingerprint": "1d295b9a3dd212f3"
+        "fingerprint": "13fe559b442987f2"
       }
     },
     {
@@ -5895,7 +6504,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
       "eventCursor": 41,
       "blocks": {
         "revision": 0,
-        "fingerprint": "1d295b9a3dd212f3"
+        "fingerprint": "13fe559b442987f2"
       }
     },
     {
@@ -5907,7 +6516,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
       "eventCursor": 41,
       "blocks": {
         "revision": 0,
-        "fingerprint": "1d295b9a3dd212f3"
+        "fingerprint": "13fe559b442987f2"
       }
     },
     {
@@ -5919,7 +6528,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
       "eventCursor": 41,
       "blocks": {
         "revision": 0,
-        "fingerprint": "1d295b9a3dd212f3"
+        "fingerprint": "13fe559b442987f2"
       }
     },
     {
@@ -5953,7 +6562,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
       "eventCursor": 42,
       "blocks": {
         "revision": 0,
-        "fingerprint": "1d295b9a3dd212f3"
+        "fingerprint": "13fe559b442987f2"
       }
     },
     {
@@ -6073,7 +6682,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
       "eventCursor": 46,
       "blocks": {
         "revision": 44,
-        "fingerprint": "f1d74ed857db2546"
+        "fingerprint": "5fd10c4334cefc8d"
       }
     },
     {
@@ -6436,7 +7045,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
       "eventCursor": 49,
       "blocks": {
         "revision": 49,
-        "fingerprint": "15c8becb00662eae"
+        "fingerprint": "d56ab1091fc4a777"
       }
     },
   ],
@@ -6523,7 +7132,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
               "resourceType": "food.berry",
               "quantity": 7,
               "maxQuantity": 12,
-              "regenPerHour": 0.5
+              "regenPerHour": 0
             },
             "growth": {
               "stage": "fruiting",
@@ -6551,7 +7160,11 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
               "resourceType": "material.twig",
               "quantity": 20,
               "maxQuantity": 20,
-              "regenPerHour": 2
+              "regenPerHour": 0
+            },
+            "growth": {
+              "stage": "mature",
+              "progress": 0.5
             }
           },
           {
@@ -6625,7 +7238,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
             "growth": {
               "stage": "sprout",
               "progress": 0.25,
-              "plantedTick": 30000
+              "plantedTick": 0
             }
           }
         ],
@@ -6660,7 +7273,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
         },
         "blocks": {
           "revision": 0,
-          "fingerprint": "1d295b9a3dd212f3"
+          "fingerprint": "13fe559b442987f2"
         }
       }
     },
@@ -6673,7 +7286,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
       "eventCursor": 41,
       "blocks": {
         "revision": 0,
-        "fingerprint": "1d295b9a3dd212f3"
+        "fingerprint": "13fe559b442987f2"
       }
     },
     {
@@ -6685,7 +7298,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
       "eventCursor": 41,
       "blocks": {
         "revision": 0,
-        "fingerprint": "1d295b9a3dd212f3"
+        "fingerprint": "13fe559b442987f2"
       }
     },
     {
@@ -6825,7 +7438,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
       "eventCursor": 45,
       "blocks": {
         "revision": 44,
-        "fingerprint": "8c268a23b8911e7b"
+        "fingerprint": "b2cbf214abec9c69"
       }
     },
     {
@@ -6965,7 +7578,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
       "eventCursor": 49,
       "blocks": {
         "revision": 48,
-        "fingerprint": "b7d6f9bb6df3aa24"
+        "fingerprint": "3217acae27380ea4"
       }
     },
     {
@@ -6977,7 +7590,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
       "eventCursor": 49,
       "blocks": {
         "revision": 48,
-        "fingerprint": "b7d6f9bb6df3aa24"
+        "fingerprint": "3217acae27380ea4"
       }
     },
   ],
@@ -7064,7 +7677,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
               "resourceType": "food.berry",
               "quantity": 7,
               "maxQuantity": 12,
-              "regenPerHour": 0.5
+              "regenPerHour": 0
             },
             "growth": {
               "stage": "fruiting",
@@ -7092,7 +7705,11 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
               "resourceType": "material.twig",
               "quantity": 20,
               "maxQuantity": 20,
-              "regenPerHour": 2
+              "regenPerHour": 0
+            },
+            "growth": {
+              "stage": "mature",
+              "progress": 0.5
             }
           },
           {
@@ -7166,7 +7783,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
             "growth": {
               "stage": "sprout",
               "progress": 0.25,
-              "plantedTick": 30000
+              "plantedTick": 0
             }
           }
         ],
@@ -7201,7 +7818,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
         },
         "blocks": {
           "revision": 0,
-          "fingerprint": "1d295b9a3dd212f3"
+          "fingerprint": "13fe559b442987f2"
         }
       }
     },
@@ -7214,7 +7831,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
       "eventCursor": 41,
       "blocks": {
         "revision": 0,
-        "fingerprint": "1d295b9a3dd212f3"
+        "fingerprint": "13fe559b442987f2"
       }
     },
     {
@@ -7226,7 +7843,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
       "eventCursor": 41,
       "blocks": {
         "revision": 0,
-        "fingerprint": "1d295b9a3dd212f3"
+        "fingerprint": "13fe559b442987f2"
       }
     },
     {
@@ -7366,7 +7983,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
       "eventCursor": 45,
       "blocks": {
         "revision": 44,
-        "fingerprint": "13994c44d6e00c38"
+        "fingerprint": "949cfe9b39e86ad6"
       }
     },
     {
@@ -7506,7 +8123,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
       "eventCursor": 49,
       "blocks": {
         "revision": 48,
-        "fingerprint": "b72b1fb91cb9632a"
+        "fingerprint": "c2dafb3cbbc362b0"
       }
     },
     {
@@ -7518,7 +8135,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
       "eventCursor": 49,
       "blocks": {
         "revision": 48,
-        "fingerprint": "b72b1fb91cb9632a"
+        "fingerprint": "c2dafb3cbbc362b0"
       }
     },
   ],
@@ -7605,7 +8222,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
               "resourceType": "food.berry",
               "quantity": 7,
               "maxQuantity": 12,
-              "regenPerHour": 0.5
+              "regenPerHour": 0
             },
             "growth": {
               "stage": "fruiting",
@@ -7633,7 +8250,11 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
               "resourceType": "material.twig",
               "quantity": 20,
               "maxQuantity": 20,
-              "regenPerHour": 2
+              "regenPerHour": 0
+            },
+            "growth": {
+              "stage": "mature",
+              "progress": 0.5
             }
           },
           {
@@ -7707,7 +8328,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
             "growth": {
               "stage": "sprout",
               "progress": 0.25,
-              "plantedTick": 30000
+              "plantedTick": 0
             }
           }
         ],
@@ -7742,7 +8363,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
         },
         "blocks": {
           "revision": 0,
-          "fingerprint": "1d295b9a3dd212f3"
+          "fingerprint": "13fe559b442987f2"
         }
       }
     },
@@ -7906,7 +8527,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
               "resourceType": "food.berry",
               "quantity": 7,
               "maxQuantity": 12,
-              "regenPerHour": 0.5
+              "regenPerHour": 0
             },
             "growth": {
               "stage": "fruiting",
@@ -7934,7 +8555,11 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
               "resourceType": "material.twig",
               "quantity": 20,
               "maxQuantity": 20,
-              "regenPerHour": 2
+              "regenPerHour": 0
+            },
+            "growth": {
+              "stage": "mature",
+              "progress": 0.5
             }
           },
           {
@@ -8008,7 +8633,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
             "growth": {
               "stage": "sprout",
               "progress": 0.25,
-              "plantedTick": 30000
+              "plantedTick": 0
             }
           }
         ],
@@ -8043,7 +8668,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
         },
         "blocks": {
           "revision": 0,
-          "fingerprint": "1d295b9a3dd212f3"
+          "fingerprint": "13fe559b442987f2"
         }
       }
     },
@@ -8211,7 +8836,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
       "eventCursor": 42,
       "blocks": {
         "revision": 0,
-        "fingerprint": "1d295b9a3dd212f3"
+        "fingerprint": "13fe559b442987f2"
       }
     },
     {
@@ -8311,7 +8936,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
       "eventCursor": 43,
       "blocks": {
         "revision": 0,
-        "fingerprint": "1d295b9a3dd212f3"
+        "fingerprint": "13fe559b442987f2"
       }
     },
   ],
@@ -8398,7 +9023,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
               "resourceType": "food.berry",
               "quantity": 7,
               "maxQuantity": 12,
-              "regenPerHour": 0.5
+              "regenPerHour": 0
             },
             "growth": {
               "stage": "fruiting",
@@ -8426,7 +9051,11 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
               "resourceType": "material.twig",
               "quantity": 20,
               "maxQuantity": 20,
-              "regenPerHour": 2
+              "regenPerHour": 0
+            },
+            "growth": {
+              "stage": "mature",
+              "progress": 0.5
             }
           },
           {
@@ -8500,7 +9129,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
             "growth": {
               "stage": "sprout",
               "progress": 0.25,
-              "plantedTick": 30000
+              "plantedTick": 0
             }
           }
         ],
@@ -8535,7 +9164,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
         },
         "blocks": {
           "revision": 0,
-          "fingerprint": "1d295b9a3dd212f3"
+          "fingerprint": "13fe559b442987f2"
         }
       }
     },

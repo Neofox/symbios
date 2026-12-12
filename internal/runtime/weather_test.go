@@ -170,6 +170,15 @@ func plateauWorld(t *testing.T, step, bio int64) WorldData {
 		ID: "wb_test", Kind: contracts.WaterBodyKindPool, Anchor: contracts.BlockPos{X: 10, Y: 2, Z: 10},
 		LevelMm: 1375, VolumeLiters: new(int64(375)), Falls: []contracts.WaterFall{},
 	}})
+	entities[0].Transform.Position = contracts.Vec3{X: 2.25, Y: 1.5, Z: 2.25}
+	entities[1].Transform.Position = contracts.Vec3{X: 4.25, Y: 1.5, Z: 4.25}
+	m.Vegetation.Founders = m.Vegetation.Founders[:1]
+	m.Vegetation.Founders[0].Support = contracts.BlockPos{X: 8, Y: 2, Z: 8}
+	export.Plants, err = world.OpeningNamedPlants(m.Vegetation, entities[:2])
+	if err != nil {
+		t.Fatal(err)
+	}
+	bt.Reseal(&export)
 	manifest, err := contracts.Encode(m)
 	if err != nil {
 		t.Fatal(err)
@@ -182,8 +191,6 @@ func plateauWorld(t *testing.T, step, bio int64) WorldData {
 	if err != nil {
 		t.Fatal(err)
 	}
-	entities[0].Transform.Position = contracts.Vec3{X: 2.25, Y: 1.5, Z: 2.25}
-	entities[1].Transform.Position = contracts.Vec3{X: 4.25, Y: 1.5, Z: 4.25}
 	return WorldData{Manifest: m, Entities: entities[:2], Bundle: bundle}
 }
 

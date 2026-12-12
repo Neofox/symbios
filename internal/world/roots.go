@@ -1,11 +1,10 @@
 package world
 
 import (
-	"cmp"
-	"math"
-	"slices"
+	"strings"
 
 	"symbios/generated/go/contracts"
+	"symbios/internal/blocks"
 )
 
 // RootSample describes the latest soil interval. Uptake is an actual
@@ -21,10 +20,9 @@ type RootSample struct {
 	LimitingFactor     contracts.Slug `json:"limitingFactor"`
 }
 
-// One record per flora entity, in ascending ID order. A soil zone can
+// Embedded in the owner. A soil zone can
 // split or disappear without erasing a plant's history.
 type rootRecord struct {
-	ID contracts.EntityID `json:"id"`
 	RootSample
 	WaterRemainder     int64 `json:"waterRemainder"`
 	NutrientRemainder  int64 `json:"nutrientRemainder"`
@@ -32,52 +30,22 @@ type rootRecord struct {
 	SubmergedMS        int64 `json:"submergedMs"`
 }
 
-func (f *fieldState) rootIndex(id contracts.EntityID) (int, bool) {
-	return slices.BinarySearchFunc(f.Roots, id, func(r rootRecord, id contracts.EntityID) int { return cmp.Compare(r.ID, id) })
-}
-
-func (f *fieldState) insertRoot(id contracts.EntityID) {
-	i, _ := f.rootIndex(id)
-	f.detach()
-	f.Roots = slices.Insert(f.Roots, i, rootRecord{ID: id, RootSample: RootSample{ConditionPermille: 700, LimitingFactor: "none"}})
-}
-
-func (f *fieldState) removeRoot(id contracts.EntityID) {
-	if i, ok := f.rootIndex(id); ok {
-		f.detach()
-		f.Roots = slices.Delete(f.Roots, i, i+1)
-	}
-}
-
-// A single taproot touches the tile under the asset pivot. A neighbouring
-// footprint tile, the highest deck or a lower bed cannot substitute for it.
-func (s *State) rootBed(id contracts.EntityID) (Cell, FieldSample, bool) {
-	e := s.entities[id]
-	if e == nil || e.Kind != contracts.EntityKindFlora {
-		return Cell{}, FieldSample{}, false
-	}
-	v, p := s.volume.Spec(), e.Transform.Position
-	layer := (p.Y - v.Origin.Y) / v.BlockMeters
-	y := math.Round(layer)
-	if math.Abs(layer-y) > 1e-9 || y < 1 || y > float64(v.Size.Y) {
-		return Cell{}, FieldSample{}, false
-	}
-	bed := Cell{int(math.Floor((p.X - v.Origin.X) / v.BlockMeters)), int(y) - 1, int(math.Floor((p.Z - v.Origin.Z) / v.BlockMeters))}
+func (s *State) rootBed(p *plantRecord) (Cell, FieldSample, bool) {
+	bed := cellOf(p.Support)
 	sample, ok := s.FieldAt(bed)
 	return bed, sample, ok && sample.HasSoil
 }
 
-// RootAt returns a detached reading for a plant currently touching soil.
+// RootAt returns a detached reading for a named plant touching soil.
 func (s *State) RootAt(id contracts.EntityID) (RootSample, bool) {
-	i, ok := s.fields.rootIndex(id)
+	rec, ok := s.plant(contracts.PlantKey(id))
+	if !ok || s.entities[id] == nil {
+		return RootSample{}, false
+	}
+	bed, _, ok := s.rootBed(rec)
 	if !ok {
 		return RootSample{}, false
 	}
-	bed, _, ok := s.rootBed(id)
-	if !ok {
-		return RootSample{}, false
-	}
-	rec := &s.fields.Roots[i]
 	out := rec.RootSample
 	out.Support = bed
 	out.SubmergedTicks = contracts.Tick(rec.SubmergedMS / s.StepMillis)
@@ -99,7 +67,7 @@ func rootDemand(daily, activity, dtMS, dayMS int64, rest *int64) int64 {
 
 func (s *State) stepRoots(dtMS int64) {
 	f := s.fields
-	if len(f.Roots) == 0 || dtMS <= 0 {
+	if len(s.plants.Records) == 0 || dtMS <= 0 {
 		return
 	}
 	for dtMS > millisPerHour {
@@ -107,9 +75,11 @@ func (s *State) stepRoots(dtMS int64) {
 		dtMS -= millisPerHour
 	}
 	f.detach()
-	for i := range f.Roots {
-		r := &f.Roots[i]
-		bed, soil, ok := s.rootBed(r.ID)
+	s.plants.detach()
+	s.invalidateProjection()
+	for i := range s.plants.Records {
+		r := &s.plants.Records[i]
+		bed, soil, ok := s.rootBed(r)
 		if !ok {
 			r.RootSample = RootSample{ConditionPermille: r.ConditionPermille}
 			r.SubmergedMS = 0
@@ -186,15 +156,31 @@ func (r *rootRecord) respond(factor contracts.Slug, dtMS int64) {
 func (s *State) validRoots(f *fieldRecord) bool {
 	day := s.Clock.DayLengthMillis
 	water, nutrients := f.UptakeML, f.UptakeNutrients
-	roots := f.Roots
+	if s.plants == nil {
+		return false
+	}
+	named := 0
 	for _, id := range s.order {
-		if s.entities[id].Kind != contracts.EntityKindFlora {
-			continue
+		if s.entities[id].Kind == contracts.EntityKindFlora {
+			named++
 		}
-		if len(roots) == 0 || roots[0].ID != id {
+	}
+	for i := range s.plants.Records {
+		r := &s.plants.Records[i]
+		if i > 0 && blocks.ComparePlantKeys(s.plants.Records[i-1].ID, r.ID) >= 0 {
 			return false
 		}
-		r := &roots[0]
+		sp := s.bundle.species[r.Species]
+		if sp == nil || !sp.validStock(r.Stage, r.AgeMS, r.Products) {
+			return false
+		}
+		if strings.HasPrefix(string(r.ID), "ent_") {
+			e := s.entities[contracts.EntityID(r.ID)]
+			if e == nil || e.Kind != contracts.EntityKindFlora {
+				return false
+			}
+			named--
+		}
 		switch r.LimitingFactor {
 		case "none", "unsupported", "flood", "waterlogged", "drought", "nutrients", "cold", "heat", "shade":
 		default:
@@ -210,7 +196,6 @@ func (s *State) validRoots(f *fieldRecord) bool {
 		}
 		water -= r.WaterUptakeML
 		nutrients -= r.NutrientsTaken
-		roots = roots[1:]
 	}
-	return len(roots) == 0
+	return named == 0
 }

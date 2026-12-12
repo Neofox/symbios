@@ -13,6 +13,7 @@ import (
 
 	"symbios/generated/go/contracts"
 	"symbios/internal/blocks"
+	bt "symbios/internal/blocks/blockstest"
 	"symbios/internal/world"
 )
 
@@ -178,7 +179,7 @@ func exportBytes(t *testing.T, path string) []byte {
 	return raw
 }
 func TestInstalledWorldRejectsInvalidExport(t *testing.T) {
-	for _, name := range []string{"missing", "cursor", "epoch", "revision", "world", "fingerprint", "size"} {
+	for _, name := range []string{"missing", "cursor", "epoch", "revision", "world", "fingerprint", "size", "plants"} {
 		t.Run(name, func(t *testing.T) {
 			wd, ad := installedIsland(t)
 			p := filepath.Join(ad, "world/island.blocks.json.gz")
@@ -205,6 +206,14 @@ func TestInstalledWorldRejectsInvalidExport(t *testing.T) {
 					w.Chunks[0].Revision = 1
 				case "world":
 					w.WorldID = "wld_else"
+				case "plants":
+					// A self-consistent digest does not prove the download matches
+					// the declared founders.
+					w.Plants[0].Condition = "wilted"
+					bt.Reseal(&w)
+					if err := blocks.VerifyFingerprints(w); err != nil {
+						t.Fatal(err)
+					}
 				case "fingerprint":
 					w.Chunks[0].Fingerprint = "0000000000000000"
 				}

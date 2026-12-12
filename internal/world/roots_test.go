@@ -2,6 +2,7 @@ package world
 
 import (
 	"reflect"
+	"slices"
 	"testing"
 
 	"symbios/generated/go/contracts"
@@ -9,6 +10,39 @@ import (
 )
 
 const rootID contracts.EntityID = "ent_plant"
+
+// Bind a real profile to synthetic test beds, preserving the declared
+// asset and pivot of each test plant.
+func seedTestPlants(t *testing.T, m *contracts.WorldManifest, es []contracts.Entity) {
+	t.Helper()
+	cfg := readWorldJSON[contracts.WorldManifest](t, "../../worlds/fieldlab/manifest.json").Vegetation
+	sp := cfg.Species[0]
+	sp.AllowedSoils = nil
+	for _, p := range m.Soil.Profiles {
+		if p.CapacityMm > 0 {
+			sp.AllowedSoils = append(sp.AllowedSoils, p.Material)
+		}
+	}
+	for _, e := range es {
+		if e.Kind != contracts.EntityKindFlora {
+			continue
+		}
+		for i := range sp.Stages {
+			sp.Stages[i].Assets = []contracts.Slug{e.AssetID}
+		}
+		bed, err := plantSupport(m.Blocks.Volume, e.Transform.Position)
+		if err != nil {
+			t.Fatal(err)
+		}
+		f := cfg.Founders[0]
+		f.OwnerID, f.Support = contracts.PlantKey(e.ID), bed
+		if g := e.Growth; g != nil {
+			f.Stage, f.ProgressPermille = g.Stage, int64(g.Progress*1000)
+		}
+		m.Vegetation.Founders = append(m.Vegetation.Founders, f)
+	}
+	m.Vegetation.Species = []contracts.SpeciesProfile{sp}
+}
 
 // One 25 L bed in a translated volume. The clock starts at clear noon,
 // the regional air stays at 22 °C and the bed is at its 30 °C target.
@@ -21,17 +55,22 @@ func rootWorld(t *testing.T, fill, nutrients int64, ids ...contracts.EntityID) *
 	m.Clock.StartTimeOfDay = 0.5
 	m.Climate.LatitudeDegrees, m.Climate.AxialTiltDegrees = 0, 0
 	cat.Assets = append(cat.Assets, contracts.AssetDefinition{AssetID: "flora.test", Footprint: contracts.GridFootprint{Width: 1, Depth: 1}})
+	if len(ids) == 2 {
+		m.Soil.Profiles[0].CapacityMm = 50
+	}
+	sorted := slices.Clone(ids)
+	slices.Sort(sorted)
 	var entities []contracts.Entity
 	for _, id := range ids {
 		entities = append(entities, contracts.Entity{
 			ID: id, Kind: contracts.EntityKindFlora, AssetID: "flora.test",
-			Transform: contracts.Transform{Position: contracts.Vec3{X: -7.75, Y: 1, Z: 0.25}},
+			Transform: contracts.Transform{Position: contracts.Vec3{X: -7.75, Y: 1, Z: 0.25 + float64(slices.Index(sorted, id))*0.5}},
 			Growth:    &contracts.Growth{Stage: contracts.GrowthStageSprout, Progress: 0.25},
-			Resource:  &contracts.ResourceNode{ResourceType: "food.berry", Quantity: 3, MaxQuantity: 8},
 		})
 	}
+	seedTestPlants(t, &m, entities)
 	s := liquidTestState(t, m, cat, func(x, y, z int) uint16 {
-		if x == 1 && y == 1 && z == 1 {
+		if x == 1 && y == 1 && z >= 1 && z <= len(ids) {
 			return bt.Dirt
 		}
 		return bt.Air
@@ -45,7 +84,7 @@ func rootWorld(t *testing.T, fill, nutrients int64, ids ...contracts.EntityID) *
 func TestW3RootResponse(t *testing.T) {
 	run := func(fill, rain int64) RootSample {
 		s := rootWorld(t, fill, 50, rootID)
-		entities, summary := s.Entities(), s.BlockSummary()
+		entities, summary := s.Entities(), s.BlocksRevision()
 		s.admitRain(contracts.WeatherRegionNorthwest, rain)
 		for range 12 {
 			s.exchangeSoil(300000)
@@ -53,7 +92,7 @@ func TestW3RootResponse(t *testing.T) {
 				t.Fatal(err)
 			}
 		}
-		if !reflect.DeepEqual(entities, s.Entities()) || summary != s.BlockSummary() {
+		if !reflect.DeepEqual(entities, s.Entities()) || summary != s.BlocksRevision() {
 			t.Fatal("root activity changed a growth stage, quantity or block revision")
 		}
 		r, _ := s.RootAt(rootID)
@@ -71,18 +110,18 @@ func TestW3RootResponse(t *testing.T) {
 
 func TestW3RootCompetition(t *testing.T) {
 	const a, b = "ent_aaa", "ent_bbb"
-	// A 25 L bed at 5 permille has 125 mL. Two hourly requests
-	// compete for that stock and three nutrient units.
-	left, right := rootWorld(t, 5, 3, a, b), rootWorld(t, 5, 3, b, a)
+	// Two connected 12.5 L beds at 5 permille have 125 mL. Two hourly requests
+	// compete for that stock and two nutrient units.
+	left, right := rootWorld(t, 5, 1, a, b), rootWorld(t, 5, 1, b, a)
 	for _, s := range []*State{left, right} {
 		s.exchangeSoil(millisPerHour)
 		first, _ := s.RootAt(a)
 		last, _ := s.RootAt(b)
 		if first.WaterRequestedML != 100 || last.WaterRequestedML != 100 || first.NutrientsRequested != 2 || last.NutrientsRequested != 2 ||
-			first.WaterUptakeML != 100 || last.WaterUptakeML != 25 || first.NutrientsTaken != 2 || last.NutrientsTaken != 1 {
+			first.WaterUptakeML != 100 || last.WaterUptakeML != 25 || first.NutrientsTaken != 2 || last.NutrientsTaken != 0 {
 			t.Fatalf("wrong grants by ID: %+v %+v", first, last)
 		}
-		if got := s.WaterBudget(); got.UptakeML != 125 || got.SoilML != 0 || got.UptakeNutrients != 3 || got.AvailableNutrients != 0 {
+		if got := s.WaterBudget(); got.UptakeML != 125 || got.SoilML != 0 || got.UptakeNutrients != 2 || got.AvailableNutrients != 0 {
 			t.Fatal(got)
 		}
 		if err := s.CheckFieldBalances(); err != nil {
@@ -210,6 +249,8 @@ func TestW3RootSupport(t *testing.T) {
 		t.Fatal(r)
 	}
 	s.Entity(rootID).Transform.Position.Y = 2.5
+	s.plants.Records[0].Support.Y = 4
+	s.invalidateProjection()
 	s.exchangeSoil(millisPerHour)
 	if r, ok := s.RootAt(rootID); !ok || r.Support != (Cell{1, 4, 1}) || r.WaterUptakeML != 0 || r.NutrientsTaken != 0 {
 		t.Fatalf("upper bed borrowed lower supplies: %+v", r)
@@ -223,6 +264,8 @@ func TestW3RootSupport(t *testing.T) {
 		}
 	}
 	s.Entity(rootID).Transform = plant.Transform
+	s.plants.Records[0].Support.Y = 1
+	s.invalidateProjection()
 	requireRestores(t, s, "lost support")
 	s.exchangeSoil(millisPerHour)
 	if r := rootReading(t, s); r.WaterUptakeML != 100 || r.ConditionPermille >= 700 {
@@ -254,24 +297,24 @@ func TestW3RootInvalidCheckpoint(t *testing.T) {
 	requireRestores(t, s, "fractional demand")
 	for _, tc := range []struct {
 		name   string
-		change func(*fieldState)
+		change func(*plantState)
 	}{
-		{"missing", func(f *fieldState) { f.Roots = nil }},
-		{"duplicate", func(f *fieldState) { f.Roots = append(f.Roots, f.Roots[0]) }},
-		{"wrong entity", func(f *fieldState) { f.Roots[0].ID = "ent_wrong" }},
-		{"condition", func(f *fieldState) { f.Roots[0].ConditionPermille = 1001 }},
-		{"condition carry", func(f *fieldState) { f.Roots[0].ConditionRemainder = 3600000 }},
-		{"water carry", func(f *fieldState) { f.Roots[0].WaterRemainder = 86400000000 }},
-		{"nutrient carry", func(f *fieldState) { f.Roots[0].NutrientRemainder = -1 }},
-		{"water grant", func(f *fieldState) { f.Roots[0].WaterUptakeML++ }},
-		{"nutrient grant", func(f *fieldState) { f.Roots[0].NutrientsTaken++ }},
-		{"depth clock", func(f *fieldState) { f.Roots[0].SubmergedMS = -1 }},
-		{"factor", func(f *fieldState) { f.Roots[0].LimitingFactor = "unknown" }},
+		{"missing", func(f *plantState) { f.Records = nil }},
+		{"duplicate", func(f *plantState) { f.Records = append(f.Records, f.Records[0]) }},
+		{"wrong entity", func(f *plantState) { f.Records[0].ID = "ent_wrong" }},
+		{"condition", func(f *plantState) { f.Records[0].ConditionPermille = 1001 }},
+		{"condition carry", func(f *plantState) { f.Records[0].ConditionRemainder = 3600000 }},
+		{"water carry", func(f *plantState) { f.Records[0].WaterRemainder = 86400000000 }},
+		{"nutrient carry", func(f *plantState) { f.Records[0].NutrientRemainder = -1 }},
+		{"water grant", func(f *plantState) { f.Records[0].WaterUptakeML++ }},
+		{"nutrient grant", func(f *plantState) { f.Records[0].NutrientsTaken++ }},
+		{"depth clock", func(f *plantState) { f.Records[0].SubmergedMS = -1 }},
+		{"factor", func(f *plantState) { f.Records[0].LimitingFactor = "unknown" }},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			cloned := s.Clone()
-			cloned.fields.detach()
-			tc.change(cloned.fields)
+			cloned.plants.detach()
+			tc.change(cloned.plants)
 			if mustHash(t, cloned) == mustHash(t, s) {
 				t.Fatal("root corruption absent from hash or leaked through clone")
 			}
@@ -348,7 +391,7 @@ func TestW3RootDryingBank(t *testing.T) {
 	before := mustHash(t, s)
 	staged := s.Clone()
 	restored := requireRestores(t, s, "last face dry")
-	rev := s.BlockSummary()
+	rev := s.BlocksRevision()
 	var first RootSample
 	for i := range 150 {
 		staged.exchangeSoil(300000)
@@ -357,7 +400,7 @@ func TestW3RootDryingBank(t *testing.T) {
 		if i == 0 {
 			first = a
 		}
-		if a != b || staged.WaterBudget() != restored.WaterBudget() || mustHash(t, staged) != mustHash(t, restored) || staged.BlockSummary() != rev {
+		if a != b || staged.WaterBudget() != restored.WaterBudget() || mustHash(t, staged) != mustHash(t, restored) || staged.BlocksRevision() != rev {
 			t.Fatalf("drying histories differed at %d: %+v %+v", i, a, b)
 		}
 	}
@@ -439,7 +482,9 @@ func TestW3RootSleepingBed(t *testing.T) {
 }
 
 func TestW3RootWaitingDepth(t *testing.T) {
-	s, bed := fieldFullTable(t)
+	plant := contracts.Entity{ID: rootID, Kind: contracts.EntityKindFlora, AssetID: "creature.test",
+		Transform: contracts.Transform{Position: contracts.Vec3{X: 20.25, Y: 1, Z: 20.25}}}
+	s, bed := fieldFullTable(t, plant)
 	p := terrainPatch(t, s, bed)
 	p.Beds = []bedBalance{{Bed: bed, FilmML: 160450}}
 	s.fields.AdmittedRainML += 160450
@@ -447,11 +492,6 @@ func TestW3RootWaitingDepth(t *testing.T) {
 	fieldWaterStep(t, s, LiquidSystem{})
 	if s.WaterBudget().PendingML != 160450 || s.volume.Wet(bed.X, bed.Y, bed.Z) {
 		t.Fatal("expected a deferred pool on an unmarked bed")
-	}
-	plant := contracts.Entity{ID: rootID, Kind: contracts.EntityKindFlora, AssetID: "creature.test",
-		Transform: contracts.Transform{Position: contracts.Vec3{X: 20.25, Y: 1, Z: 20.25}}}
-	if err := s.Insert(plant); err != nil {
-		t.Fatal(err)
 	}
 	s.exchangeSoil(millisPerHour)
 	if r, ok := s.RootAt(rootID); !ok || r.SubmergedTicks != 36000 || r.LimitingFactor != "flood" {

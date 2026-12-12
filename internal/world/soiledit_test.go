@@ -14,6 +14,7 @@ func soilEditManifest(t *testing.T, fill int64) contracts.WorldManifest {
 	t.Helper()
 	m, _ := loadIsland(t)
 	m.WorldID = "wld_soil"
+	m.Vegetation = contracts.VegetationConfig{Species: []contracts.SpeciesProfile{}, Founders: []contracts.PlantFounder{}, SeedLots: []contracts.SeedLot{}}
 	m.Blocks = bt.Rules(48, 16, 16)
 	m.Placement = contracts.PlacementBounds{Min: blockPos(1, 1, 1), Max: blockPos(46, 14, 14)}
 	m.Clock.StartTimeOfDay = 0.5
@@ -53,6 +54,11 @@ func soilActor(id contracts.EntityID, feet Cell, held ...contracts.ItemStack) co
 // stands on (15,2,8), in reach of the site and the litter.
 func soilEditState(t *testing.T, fill int64, terrain map[Cell]contracts.BlockMaterialSlug, plant bool, held ...contracts.ItemStack) *State {
 	t.Helper()
+	return soilEditWithPlants(t, fill, terrain, plant, nil, held...)
+}
+
+func soilEditWithPlants(t *testing.T, fill int64, terrain map[Cell]contracts.BlockMaterialSlug, plant bool, extra []contracts.Entity, held ...contracts.ItemStack) *State {
+	t.Helper()
 	m := soilEditManifest(t, fill)
 	material := make(map[contracts.BlockMaterialSlug]uint16)
 	for i, mat := range m.Blocks.Materials {
@@ -85,6 +91,10 @@ func soilEditState(t *testing.T, fill int64, terrain map[Cell]contracts.BlockMat
 	entities := []contracts.Entity{soilActor("ent_000001", Cell{15, 3, 8}, held...)}
 	if plant {
 		entities = append(entities, contracts.Entity{ID: rootID, Kind: contracts.EntityKindFlora, AssetID: "flora.carrot", Transform: contracts.Transform{Position: feetCentre(Cell{16, 3, 6})}})
+	}
+	entities = append(entities, extra...)
+	if plant || len(extra) > 0 {
+		seedTestPlants(t, &m, entities)
 	}
 	for _, e := range entities {
 		if _, err := contracts.Encode(e); err != nil {

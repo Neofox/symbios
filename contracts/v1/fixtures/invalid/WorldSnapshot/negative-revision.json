@@ -12,7 +12,7 @@
     "eventCursor": 41,
     "blocks": {
       "revision": 0,
-      "fingerprint": "1d295b9a3dd212f3"
+      "fingerprint": "13fe559b442987f2"
     },
     "entities": [
       {
@@ -75,7 +75,7 @@
           "resourceType": "food.berry",
           "quantity": 7,
           "maxQuantity": 12,
-          "regenPerHour": 0.5
+          "regenPerHour": 0
         },
         "growth": {
           "stage": "fruiting",
@@ -103,7 +103,11 @@
           "resourceType": "material.twig",
           "quantity": 20,
           "maxQuantity": 20,
-          "regenPerHour": 2
+          "regenPerHour": 0
+        },
+        "growth": {
+          "stage": "mature",
+          "progress": 0.5
         }
       },
       {
@@ -177,7 +181,7 @@
         "growth": {
           "stage": "sprout",
           "progress": 0.25,
-          "plantedTick": 30000
+          "plantedTick": 0
         }
       }
     ],

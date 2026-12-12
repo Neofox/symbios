@@ -80,7 +80,6 @@ type fieldRecord struct {
 	Surface surfaceQueue `json:"surface"`
 	Pools   []poolOffer  `json:"pools"`
 	fieldLedger
-	Roots       []rootRecord      `json:"roots"`
 	Withdrawals []fieldWithdrawal `json:"withdrawals"`
 	OpenRates   []openRate        `json:"openRates"`
 	LastSoil    [4]soilForcing    `json:"lastSoil"`
@@ -167,7 +166,6 @@ func (f *fieldState) detach() {
 		f.Patches = slices.Clone(f.Patches)
 		f.Active = slices.Clone(f.Active)
 		f.thermal = slices.Clone(f.thermal)
-		f.Roots = slices.Clone(f.Roots)
 		f.Withdrawals = slices.Clone(f.Withdrawals)
 		f.OpenRates = slices.Clone(f.OpenRates)
 		f.Pending = slices.Clone(f.Pending)

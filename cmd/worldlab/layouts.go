@@ -10,6 +10,7 @@ import (
 	"symbios/generated/go/contracts"
 	"symbios/internal/blocks"
 	"symbios/internal/runtime"
+	"symbios/internal/world"
 )
 
 const layoutAssets = "assets/runtime"
@@ -33,6 +34,7 @@ func loadLayout(name string) (runtime.WorldData, error) {
 type terrain struct {
 	manifest       contracts.WorldManifest
 	seed, entities []contracts.Entity
+	gardenFounder  contracts.PlantFounder
 	start          contracts.BlockWorld
 	volume         *blocks.Volume
 	indices        map[contracts.BlockMaterialSlug]uint16
@@ -56,6 +58,11 @@ func newTerrain(name string, width, depth int, origin contracts.Vec3) (*terrain,
 		return nil, err
 	}
 	l := &terrain{manifest: m, seed: seed, indices: make(map[contracts.BlockMaterialSlug]uint16)}
+	if len(m.Vegetation.Founders) != 1 {
+		return nil, fmt.Errorf("expected one garden founder")
+	}
+	l.gardenFounder = m.Vegetation.Founders[0]
+	l.manifest.Vegetation.Founders = []contracts.PlantFounder{}
 	l.start = contracts.BlockWorld{Format: 2, Plants: []contracts.PublicPlant{}, WorldID: m.WorldID, Volume: *v, ScatterSeed: 17}
 	for i, mat := range m.Blocks.Materials {
 		l.indices[mat.Slug] = uint16(i)
@@ -102,12 +109,23 @@ func (l *terrain) feet(x, y, z int) contracts.Vec3 {
 
 // All comparison plants share the same seed traits.
 func (l *terrain) plant(id contracts.EntityID, x, y, z int) {
-	i := slices.IndexFunc(l.seed, func(e contracts.Entity) bool { return e.Kind == contracts.EntityKindFlora })
+	i := slices.IndexFunc(l.seed, func(e contracts.Entity) bool { return contracts.PlantKey(e.ID) == l.gardenFounder.OwnerID })
 	if i < 0 {
 		l.err = fmt.Errorf("layout %s: missing seed plant", l.manifest.Name)
 		return
 	}
+	f := l.gardenFounder
+	f.OwnerID = contracts.PlantKey(id)
+	f.Support = contracts.BlockPos{X: int64(x), Y: int64(y), Z: int64(z)}
+	f.Products = slices.Clone(f.Products)
+	l.manifest.Vegetation.Founders = append(l.manifest.Vegetation.Founders, f)
 	e := l.seed[i]
+	if e.Growth != nil {
+		e.Growth = new(*e.Growth)
+	}
+	if e.Resource != nil {
+		e.Resource = new(*e.Resource)
+	}
 	e.ID = id
 	// A carrot has a 2 x 2 footprint. Centre its pivot on the corner
 	// of the southeast support cell where the root law samples it.
@@ -174,6 +192,10 @@ func (l *terrain) build() (runtime.WorldData, error) {
 	// Volume.Chunks uses the production EncodeRuns, EncodeWet and
 	// ChunkFingerprint, omitting pristine air. Fingerprint includes bodies.
 	chunks, err := v.Chunks(nil)
+	if err != nil {
+		return runtime.WorldData{}, err
+	}
+	l.start.Plants, err = world.OpeningNamedPlants(l.manifest.Vegetation, l.entities)
 	if err != nil {
 		return runtime.WorldData{}, err
 	}
@@ -281,6 +303,8 @@ func (l *terrain) garden() {
 		}
 	}
 	l.entities = slices.Clone(l.seed)
+	l.manifest.Vegetation.Founders = append(l.manifest.Vegetation.Founders, l.gardenFounder)
+	l.plant("ent_channel", 19, 3, 7)
 	// One loam plug separates the header pool from a dry loam bed.
 	l.water("wb_header", "pool", 12, 4, 6, 3, 3, 500)
 	l.set(15, 4, 7, "loam")

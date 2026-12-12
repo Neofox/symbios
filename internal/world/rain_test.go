@@ -344,10 +344,7 @@ func TestW3RainBoundaryAndRestart(t *testing.T) {
 }
 
 func TestW3RainInstalledStorm(t *testing.T) {
-	s, err := NewState(islandBundle(t), nil)
-	if err != nil {
-		t.Fatal(err)
-	}
+	s := islandState(t)
 	if s.fields == nil {
 		t.Fatal("soil disabled")
 	}

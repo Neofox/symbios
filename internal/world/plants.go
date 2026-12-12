@@ -1,0 +1,305 @@
+package world
+
+import (
+	"cmp"
+	"fmt"
+	"math"
+	"slices"
+
+	c "symbios/generated/go/contracts"
+	"symbios/internal/blocks"
+)
+
+// Biomass and NutrientReserve are free stem stock. Products are already
+// paid for and contribute their per-item costs separately to live stock.
+type plantRecord struct {
+	ID               c.PlantKey     `json:"id"`
+	Species          c.Slug         `json:"species"`
+	Support          c.BlockPos     `json:"support"`
+	AssetID          c.Slug         `json:"assetId"`
+	Rotation         c.QuarterTurns `json:"rotation"`
+	Stage            c.GrowthStage  `json:"stage"`
+	AgeMS            int64          `json:"ageMs"`
+	ProgressPermille int64          `json:"progressPermille"`
+	Biomass          int64          `json:"biomass"`
+	NutrientReserve  int64          `json:"nutrientReserve"`
+	Products         []c.ItemStack  `json:"products"`
+	rootRecord
+}
+
+type plantState struct {
+	Records          []plantRecord `json:"records"`
+	Lots             []c.SeedLot   `json:"lots"`
+	OpeningMass      int64         `json:"openingMass"`
+	OpeningNutrients int64         `json:"openingNutrients"`
+	shared           bool
+}
+
+func (p *plantState) detach() {
+	if !p.shared {
+		return
+	}
+	p.Records = slices.Clone(p.Records)
+	for i := range p.Records {
+		p.Records[i].Products = slices.Clone(p.Records[i].Products)
+	}
+	p.Lots = slices.Clone(p.Lots)
+	p.shared = false
+}
+
+func (p *plantState) index(id c.PlantKey) (int, bool) {
+	return slices.BinarySearchFunc(p.Records, id, func(r plantRecord, k c.PlantKey) int { return blocks.ComparePlantKeys(r.ID, k) })
+}
+
+// Read-only until plants.detach. Writers must invalidateProjection on
+// changes to public fields, including a crossing of a condition band.
+func (s *State) plant(id c.PlantKey) (*plantRecord, bool) {
+	i, ok := s.plants.index(id)
+	if !ok {
+		return nil, false
+	}
+	return &s.plants.Records[i], true
+}
+
+func (s *State) removePlant(id c.PlantKey) {
+	if i, ok := s.plants.index(id); ok {
+		s.plants.detach()
+		s.plants.Records = slices.Delete(s.plants.Records, i, i+1)
+		s.invalidateProjection()
+	}
+}
+
+func plantSupport(v c.BlockVolumeSpec, pos c.Vec3) (c.BlockPos, error) {
+	y := (pos.Y - v.Origin.Y) / v.BlockMeters
+	if math.Abs(y-math.Round(y)) > 1e-9 {
+		return c.BlockPos{}, fmt.Errorf("plant pivot off supporting face")
+	}
+	return c.BlockPos{X: int64(math.Floor((pos.X - v.Origin.X) / v.BlockMeters)), Y: int64(math.Round(y)) - 1, Z: int64(math.Floor((pos.Z - v.Origin.Z) / v.BlockMeters))}, nil
+}
+
+func (s *State) plantSoil(sp *speciesProfile, pos c.BlockPos) bool {
+	bed := cellOf(pos)
+	if !s.fieldSupport(bed) || !s.volume.Inside(bed.X, bed.Y+1, bed.Z) {
+		return false
+	}
+	mat := s.volume.At(bed.X, bed.Y, bed.Z)
+	return slices.Contains(sp.AllowedSoils, s.bundle.fields.profiles[mat].Material)
+}
+
+func newPlant(f c.PlantFounder, asset c.Slug, turns c.QuarterTurns) plantRecord {
+	p := plantRecord{ID: f.OwnerID, Species: f.Species, Support: f.Support, AssetID: asset, Rotation: turns, Stage: f.Stage, AgeMS: f.AgeMs, ProgressPermille: f.ProgressPermille, Biomass: f.Biomass, NutrientReserve: f.NutrientReserve, Products: slices.Clone(f.Products)}
+	slices.SortFunc(p.Products, func(a, b c.ItemStack) int { return cmp.Compare(a.ItemType, b.ItemType) })
+	p.ConditionPermille, p.LimitingFactor = f.ConditionPermille, "none"
+	return p
+}
+
+func (p *plantRecord) quantity(item c.Slug) int64 {
+	for _, stock := range p.Products {
+		if stock.ItemType == item {
+			return stock.Quantity
+		}
+	}
+	return 0
+}
+
+func (p *plantRecord) projectEntity(e *c.Entity, sp *speciesProfile) {
+	e.AssetID = p.AssetID
+	if e.Growth == nil {
+		e.Growth = &c.Growth{}
+	}
+	e.Growth.Stage = p.Stage
+	e.Growth.Progress = float64(p.ProgressPermille) / 1000
+	if r := e.Resource; r != nil {
+		if sp.yields[r.ResourceType] == nil {
+			e.Resource = nil
+			return
+		}
+		r.Quantity = p.quantity(r.ResourceType)
+		r.MaxQuantity = sp.yields[r.ResourceType].Quantity
+		r.RegenPerHour = 0
+	}
+}
+
+func (s *State) namedPlant(e *c.Entity) (plantRecord, error) {
+	f := s.bundle.founders[c.PlantKey(e.ID)]
+	bed, err := plantSupport(s.volume.Spec(), e.Transform.Position)
+	if err != nil || f == nil || f.Support != bed {
+		return plantRecord{}, fmt.Errorf("world: missing or misplaced founder %s", e.ID)
+	}
+	sp := s.bundle.species[f.Species]
+	if !s.plantSoil(sp, bed) || !slices.Contains(sp.stages[f.Stage].Assets, e.AssetID) {
+		return plantRecord{}, fmt.Errorf("world: invalid soil or asset for %s at %v", e.ID, bed)
+	}
+	if g := e.Growth; g != nil && (g.Stage != f.Stage || g.Progress != float64(f.ProgressPermille)/1000 || g.PlantedTick != nil && (*g.PlantedTick < 0 || *g.PlantedTick > s.Tick)) {
+		return plantRecord{}, fmt.Errorf("world: inconsistent growth for %s", e.ID)
+	}
+	p := newPlant(*f, e.AssetID, plantRotation(e))
+	if r := e.Resource; r != nil {
+		y := sp.yields[r.ResourceType]
+		if y == nil || r.Quantity != p.quantity(r.ResourceType) || r.MaxQuantity != y.Quantity || r.RegenPerHour != 0 {
+			return plantRecord{}, fmt.Errorf("world: inconsistent resource for %s", e.ID)
+		}
+	}
+	return p, nil
+}
+
+func plantRotation(e *c.Entity) c.QuarterTurns {
+	return c.QuarterTurns((int(math.Round(e.Transform.Yaw/(math.Pi/2)))%4 + 4) % 4)
+}
+
+func (s *State) initPlants() error {
+	pop := &plantState{}
+	s.plants = pop
+	for _, id := range s.order {
+		e := s.entities[id]
+		if e.Kind != c.EntityKindFlora {
+			continue
+		}
+		p, err := s.namedPlant(e)
+		if err != nil {
+			return err
+		}
+		p.projectEntity(e, s.bundle.species[p.Species])
+		pop.Records = append(pop.Records, p)
+	}
+	for i, prop := range s.bundle.props {
+		if slug := s.bundle.sceneryKind(i).Species; slug != nil {
+			p, err := s.sceneryPlant(prop, s.bundle.species[*slug])
+			if err != nil {
+				return err
+			}
+			pop.Records = append(pop.Records, p)
+		}
+	}
+	if len(pop.Records) > 32768 {
+		return fmt.Errorf("world: opening population exceeds limit")
+	}
+	for _, f := range s.bundle.manifest.Vegetation.Founders {
+		if _, ok := s.plant(f.OwnerID); !ok {
+			return fmt.Errorf("world: unbound founder %s", f.OwnerID)
+		}
+	}
+	occupied := make(map[c.BlockPos]bool)
+	for _, p := range pop.Records {
+		if occupied[p.Support] {
+			return fmt.Errorf("world: duplicate stem at %v", p.Support)
+		}
+		occupied[p.Support] = true
+		if err := pop.addOpening(p.Biomass, p.NutrientReserve, 1); err != nil {
+			return err
+		}
+		for _, stock := range p.Products {
+			y := s.bundle.species[p.Species].yields[stock.ItemType]
+			if err := pop.addOpening(y.MassCost, y.NutrientCost, stock.Quantity); err != nil {
+				return err
+			}
+		}
+	}
+	return s.initSeedLots()
+}
+
+func (p *plantState) addOpening(mass, nutrients, count int64) error {
+	if count <= 0 || mass > (fieldLimit-p.OpeningMass)/count || nutrients > (fieldLimit-p.OpeningNutrients)/count {
+		return fmt.Errorf("world: vegetation stock overflow")
+	}
+	p.OpeningMass += mass * count
+	p.OpeningNutrients += nutrients * count
+	return nil
+}
+
+func (s *State) initSeedLots() error {
+	lots := slices.Clone(s.bundle.manifest.Vegetation.SeedLots)
+	patch := func(pos c.BlockPos) patchKey { return s.bundle.fields.patchKey(int(pos.X), int(pos.Z)) }
+	slices.SortFunc(lots, func(a, b c.SeedLot) int {
+		return cmp.Or(comparePatch(patch(a.Support), patch(b.Support)), compareBed(cellOf(a.Support), cellOf(b.Support)), cmp.Compare(a.Species, b.Species), cmp.Compare(b.AgeMs, a.AgeMs))
+	})
+	var face, total int64
+	cohorts := 0
+	for i, l := range lots {
+		sp := s.bundle.species[l.Species]
+		if sp == nil || l.AgeMs >= sp.ViabilityMs || !s.plantSoil(sp, l.Support) {
+			return fmt.Errorf("world: invalid seed lot at %v", l.Support)
+		}
+		if i == 0 || patch(l.Support) != patch(lots[i-1].Support) {
+			total = 0
+		}
+		if i == 0 || l.Support != lots[i-1].Support {
+			face, cohorts = 0, 0
+		}
+		face += l.Count
+		total += l.Count
+		if i > 0 && l.Support == lots[i-1].Support && l.Species == lots[i-1].Species && l.AgeMs == lots[i-1].AgeMs {
+			s.plants.Lots[len(s.plants.Lots)-1].Count += l.Count
+		} else {
+			cohorts++
+			s.plants.Lots = append(s.plants.Lots, l)
+		}
+		if face > 64 || total > 1024 || cohorts > 16 {
+			return fmt.Errorf("world: seed capacity at %v", l.Support)
+		}
+		if err := s.plants.addOpening(sp.SeedMass, sp.SeedNutrients, l.Count); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func plantCondition(n int64) c.PlantCondition {
+	if n < 300 {
+		return c.PlantConditionWilted
+	}
+	if n < 600 {
+		return c.PlantConditionDrooping
+	}
+	return c.PlantConditionHealthy
+}
+
+func (p *plantRecord) public(st *c.StageProfile, yields []c.PlantYield) c.PublicPlant {
+	out := c.PublicPlant{OwnerID: p.ID, Species: p.Species, Support: p.Support, AssetID: p.AssetID, Stage: p.Stage, Condition: plantCondition(p.ConditionPermille), Width: st.Width, Depth: st.Depth, Height: st.Height, Rotation: p.Rotation, Products: []c.PlantProduct{}}
+	for _, y := range yields {
+		if !slices.Contains(y.Stages, p.Stage) {
+			continue
+		}
+		r := observedResource(&c.ResourceNode{ResourceType: y.ItemType, Quantity: p.quantity(y.ItemType), MaxQuantity: y.Quantity})
+		out.Products = append(out.Products, c.PlantProduct{ItemType: y.ItemType, Fill: r.Fill})
+	}
+	slices.SortFunc(out.Products, func(a, b c.PlantProduct) int { return cmp.Compare(a.ItemType, b.ItemType) })
+	return out
+}
+
+func (s *State) publicPlants() []c.PublicPlant {
+	out := make([]c.PublicPlant, len(s.plants.Records))
+	for i, p := range s.plants.Records {
+		sp := s.bundle.species[p.Species]
+		out[i] = p.public(sp.stages[p.Stage], sp.Yields)
+	}
+	return out
+}
+
+// OpeningNamedPlants projects lab-authored entities before the block export
+// is sealed. Binding independently checks the projection against live state.
+func OpeningNamedPlants(v c.VegetationConfig, entities []c.Entity) ([]c.PublicPlant, error) {
+	out := []c.PublicPlant{}
+	for _, e := range entities {
+		if e.Kind != c.EntityKindFlora {
+			continue
+		}
+		i := slices.IndexFunc(v.Founders, func(f c.PlantFounder) bool { return f.OwnerID == c.PlantKey(e.ID) })
+		if i < 0 {
+			return nil, fmt.Errorf("world: missing founder %s", e.ID)
+		}
+		p := newPlant(v.Founders[i], e.AssetID, plantRotation(&e))
+		j := slices.IndexFunc(v.Species, func(sp c.SpeciesProfile) bool { return sp.Slug == p.Species })
+		if j < 0 {
+			return nil, fmt.Errorf("world: unknown species %s", p.Species)
+		}
+		sp := v.Species[j]
+		k := slices.IndexFunc(sp.Stages, func(st c.StageProfile) bool { return st.Stage == p.Stage })
+		if k < 0 {
+			return nil, fmt.Errorf("world: unknown stage %s", p.Stage)
+		}
+		out = append(out, p.public(&sp.Stages[k], sp.Yields))
+	}
+	slices.SortFunc(out, func(a, b c.PublicPlant) int { return blocks.ComparePlantKeys(a.OwnerID, b.OwnerID) })
+	return out, nil
+}

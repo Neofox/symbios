@@ -30,8 +30,8 @@ func (SoilSystem) Dirty(s *State) []int {
 	}
 	// A dry zone can sleep at thermal equilibrium while its plant
 	// continues to respond to drought.
-	for i := range f.Roots {
-		if bed, _, ok := s.rootBed(f.Roots[i].ID); ok {
+	for i := range s.plants.Records {
+		if bed, _, ok := s.rootBed(&s.plants.Records[i]); ok {
 			chunks = append(chunks, x.chunkOf(bed))
 		}
 	}

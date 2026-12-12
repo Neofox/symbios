@@ -159,10 +159,7 @@ func TestKernelStepsOnlyDueSystems(t *testing.T) {
 // TestKernelSchedule: the island's production schedule, in kernel order, and
 // their declared facets and dependencies.
 func TestKernelSchedule(t *testing.T) {
-	s, err := NewState(islandBundle(t), nil)
-	if err != nil {
-		t.Fatal(err)
-	}
+	s := islandState(t)
 	k, err := NewKernel(s, []System{WeatherSystem{}, RainSystem{}, SoilSystem{}, LiquidSystem{}, ActionSystem{}})
 	if err != nil {
 		t.Fatal(err)

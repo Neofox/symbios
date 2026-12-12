@@ -18,7 +18,77 @@
       {"material": "grass", "capacityMm": 100, "infiltrationMmPerHour": 24, "drainageMmPerHour": 8, "initialFillPermille": 500, "nutrients": 7, "mudEligible": true, "compostDose": 0}
     ]
   },
-  "vegetation": { "species": [], "founders": [], "seedLots": [] },
+  "vegetation": {
+    "species": [
+      {
+        "slug": "flora.carrot",
+        "allowedSoils": [
+          "loam",
+          "peat",
+          "gravel",
+          "compost",
+          "dirt",
+          "clay",
+          "grass"
+        ],
+        "stages": [
+          {"stage": "seed", "durationMs": 21600000, "minimumMass": 0, "assets": ["flora.carrot"], "width": 2, "depth": 2, "height": 2, "canopyRadius": 0, "shadePermille": 0, "minLightPermille": 180, "maxLightPermille": 1000, "minMoisturePermille": 200, "maxMoisturePermille": 900, "minTemperatureDeciC": 120, "maxTemperatureDeciC": 320, "waterMlPerDay": 0, "nutrientsPerDay": 0},
+          {"stage": "sprout", "durationMs": 43200000, "minimumMass": 4, "assets": ["flora.carrot"], "width": 2, "depth": 2, "height": 2, "canopyRadius": 0, "shadePermille": 0, "minLightPermille": 180, "maxLightPermille": 1000, "minMoisturePermille": 200, "maxMoisturePermille": 900, "minTemperatureDeciC": 120, "maxTemperatureDeciC": 320, "waterMlPerDay": 2400, "nutrientsPerDay": 48},
+          {"stage": "young", "durationMs": 86400000, "minimumMass": 12, "assets": ["flora.carrot"], "width": 2, "depth": 2, "height": 2, "canopyRadius": 0, "shadePermille": 0, "minLightPermille": 180, "maxLightPermille": 1000, "minMoisturePermille": 200, "maxMoisturePermille": 900, "minTemperatureDeciC": 120, "maxTemperatureDeciC": 320, "waterMlPerDay": 2400, "nutrientsPerDay": 48},
+          {"stage": "mature", "durationMs": 86400000, "minimumMass": 24, "assets": ["flora.carrot"], "width": 2, "depth": 2, "height": 2, "canopyRadius": 1, "shadePermille": 50, "minLightPermille": 180, "maxLightPermille": 1000, "minMoisturePermille": 200, "maxMoisturePermille": 900, "minTemperatureDeciC": 120, "maxTemperatureDeciC": 320, "waterMlPerDay": 2400, "nutrientsPerDay": 48},
+          {"stage": "fruiting", "durationMs": 86400000, "minimumMass": 0, "assets": ["flora.carrot"], "width": 2, "depth": 2, "height": 2, "canopyRadius": 1, "shadePermille": 50, "minLightPermille": 180, "maxLightPermille": 1000, "minMoisturePermille": 200, "maxMoisturePermille": 900, "minTemperatureDeciC": 120, "maxTemperatureDeciC": 320, "waterMlPerDay": 2400, "nutrientsPerDay": 48},
+          {"stage": "withered", "durationMs": 129600000, "minimumMass": 0, "assets": ["flora.carrot"], "width": 2, "depth": 2, "height": 2, "canopyRadius": 0, "shadePermille": 0, "minLightPermille": 180, "maxLightPermille": 1000, "minMoisturePermille": 200, "maxMoisturePermille": 900, "minTemperatureDeciC": 120, "maxTemperatureDeciC": 320, "waterMlPerDay": 0, "nutrientsPerDay": 0}
+        ],
+        "reproductiveMode": "annual",
+        "dispersalRadius": 3,
+        "windBiasPermille": 0,
+        "seedsPerRelease": 4,
+        "viabilityMs": 1944000000,
+        "maxAgeMs": 1036800000,
+        "stressToleranceMs": 86400000,
+        "floodDepthMm": 125,
+        "floodGraceMs": 1800000,
+        "decayMs": 129600000,
+        "productionPerDay": 24,
+        "maintenancePerDay": 1,
+        "seedMass": 2,
+        "seedNutrients": 1,
+        "yields": [
+          {
+            "itemType": "seed.carrot",
+            "mode": "gather",
+            "stages": [
+              "fruiting"
+            ],
+            "quantity": 4,
+            "durationMs": 2000,
+            "massCost": 2,
+            "nutrientCost": 1,
+            "seed": true
+          }
+        ]
+      }
+    ],
+    "founders": [
+      {
+        "ownerId": "ent_garden",
+        "species": "flora.carrot",
+        "support": {
+          "x": 18,
+          "y": 4,
+          "z": 10
+        },
+        "stage": "young",
+        "ageMs": 77760000,
+        "progressPermille": 400,
+        "conditionPermille": 700,
+        "biomass": 8,
+        "nutrientReserve": 2,
+        "products": []
+      }
+    ],
+    "seedLots": []
+  },
   "placement": {"min": {"x": 1, "y": 1, "z": 1}, "max": {"x": 30, "y": 14, "z": 30}},
   "perception": {"visionRangeMeters": 18, "maxVisibleEntities": 32, "maxKnownPlaces": 32, "maxRecentEvents": 16},
   "blocks": {

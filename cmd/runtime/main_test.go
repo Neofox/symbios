@@ -260,7 +260,7 @@ func TestStartupRefusesIncompatibleSavesBeforeWriting(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	data.Entities = nil // World Lab and the server share an empty-island schedule.
+	data.Entities = slices.DeleteFunc(data.Entities, func(e contracts.Entity) bool { return e.Kind == contracts.EntityKindCreature })
 	cfg := config{checkpointEvery: 600}
 	logger := slog.New(slog.DiscardHandler)
 	log := runtime.NewMemoryEventLog()

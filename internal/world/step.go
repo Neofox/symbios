@@ -109,6 +109,7 @@ type checkpoint struct {
 	Commands   []CommandRecordState `json:"commands"`
 	Liquids    []savedLiquid        `json:"liquids"`
 	Weather    *weatherState        `json:"weather"`
+	Plants     *plantState          `json:"plants"`
 	Fields     *fieldRecord         `json:"fields"`
 	Inputs     []LiquidInput        `json:"inputs"`
 	NextBody   uint64               `json:"nextBody"`
@@ -152,7 +153,7 @@ func (s *State) MarshalCheckpoint() ([]byte, error) {
 		Blocks:  checkpointBlocks{Revision: &s.blocksRevision, Chunks: s.volume.Diff(s.bundle.start), Water: s.volume.Water()},
 		WorldID: s.WorldID, Seed: s.Seed, Tick: s.Tick, Clock: s.Clock,
 		RNG: rng, NextEntity: s.nextEntity, Entities: s.Entities(), Commands: s.Commands.Records(),
-		Weather: s.weather, Fields: s.savedFields(), Liquids: s.savedLiquids(), Inputs: s.liquids.inputs, NextBody: s.liquids.nextBody,
+		Weather: s.weather, Fields: s.savedFields(), Plants: s.plants, Liquids: s.savedLiquids(), Inputs: s.liquids.inputs, NextBody: s.liquids.nextBody,
 		Schedule: s.schedule, EventCursor: s.durableCursor, Protocol: contracts.CurrentProtocolVersion,
 	}
 	return json.Marshal(c, json.Deterministic(true))
@@ -265,6 +266,7 @@ func RestoreCheckpoint(b []byte, bundle *Bundle) (*State, error) {
 	if err := s.restoreLiquids(c.Liquids, c.Inputs, c.NextBody); err != nil {
 		return nil, err
 	}
+	s.plants = c.Plants
 	if err := s.restoreFields(c.Fields); err != nil {
 		return nil, err
 	}

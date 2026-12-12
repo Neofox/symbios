@@ -94,20 +94,9 @@ func (v *fieldView) projectPlants(s *world.State, selected world.Cell, f *contra
 	slices.SortStableFunc(nearby, func(a, b plantTile) int { return cmp.Compare(a.distance, b.distance) })
 	included := make(map[contracts.EntityID]bool)
 	add := func(id contracts.EntityID) {
-		if r, ok := s.RootAt(id); ok {
+		if p, ok := s.LabPlantAt(id); ok {
 			included[id] = true
-			// Before species activation, use the authored phenotype and current field light.
-			e := s.Entity(id)
-			stage := contracts.GrowthStageMature
-			if e.Growth != nil {
-				stage = e.Growth.Stage
-			}
-			light := s.LabGroundAt(r.Support).LightPermille
-			f.Plants = append(f.Plants, contracts.LabPlant{
-				OwnerID: contracts.PlantKey(id), Species: e.AssetID, Stage: stage, Support: blockPos(r.Support),
-				LightPermille: light, EffectiveLightPermille: light, ConditionPermille: r.ConditionPermille,
-				WaterRequestedMl: r.WaterRequestedML, WaterUptakeMl: r.WaterUptakeML, NutrientsRequested: r.NutrientsRequested,
-				NutrientsTaken: r.NutrientsTaken, SubmergedTicks: r.SubmergedTicks, LimitingFactor: r.LimitingFactor})
+			f.Plants = append(f.Plants, p)
 		}
 	}
 localPlants:

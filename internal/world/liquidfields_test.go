@@ -91,7 +91,7 @@ func TestW3LastLitre(t *testing.T) {
 
 // 16×16 isolated one-litre pools leave no free slot. A separate dry
 // hollow can hold two layers, with an unobstructed approach from above.
-func fieldFullTable(t *testing.T) (*State, Cell) {
+func fieldFullTable(t *testing.T, plants ...contracts.Entity) (*State, Cell) {
 	t.Helper()
 	m, cat := liquidTestInputs(t, 64, 16, 64, bt.Rules(64, 16, 64).Materials)
 	template, _ := fieldTestInputs(t)
@@ -104,6 +104,9 @@ func fieldFullTable(t *testing.T) (*State, Cell) {
 		bodies = append(bodies, pool(contracts.WaterBodyID(fmt.Sprintf("wb_p%03d", i)), Cell{i % 16 * 2, 2, i / 16 * 2}, nil, []int32{0, 0, 1}, 1004))
 	}
 	bed := Cell{40, 1, 40}
+	if len(plants) > 0 {
+		seedTestPlants(t, &m, plants)
+	}
 	s := liquidTestState(t, m, cat, func(x, y, z int) uint16 {
 		switch {
 		case x == bed.X && z == bed.Z && y == 1:
@@ -116,7 +119,7 @@ func fieldFullTable(t *testing.T) (*State, Cell) {
 			return bt.Stone
 		}
 		return air
-	}, bodies)
+	}, bodies, plants...)
 	for i := range s.weather.Regions {
 		s.weather.Regions[i].HumidityPermille = 1000
 	}
