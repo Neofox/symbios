@@ -3,7 +3,9 @@
 import OpenAI, { APIConnectionError, APIConnectionTimeoutError, APIError, APIUserAbortError } from "openai";
 import { describe, expect, it } from "vitest";
 import { fromOpenAI, type ResponsesRequest, ResponsesError } from "../src/openai/client.ts";
+import { OpenAIMindProvider } from "../src/openai/provider.ts";
 import { strictDraftSchema } from "../src/openai/schema.ts";
+import { budgeted, draft, NOW } from "./helpers.ts";
 
 type Captured = { body: Record<string, unknown>; options: Record<string, unknown> };
 
@@ -92,6 +94,36 @@ describe("fromOpenAI", () => {
     ).create(REQ, { signal: new AbortController().signal, timeoutMillis: 1 });
     expect(cut).toMatchObject({ status: "incomplete", incompleteReason: "max_output_tokens" });
     expect(cut.usage).toBeUndefined();
+  });
+
+  it("marks partial or invalid usage unreported without retrying the proposal", async () => {
+    for (const usage of [
+      { output_tokens: 10 },
+      { input_tokens: 10 },
+      { input_tokens: -1, output_tokens: 10 },
+      { input_tokens: 10, output_tokens: 0.5 },
+      { input_tokens: 10, output_tokens: 10, input_tokens_details: { cached_tokens: -1 } },
+    ]) {
+      const { client, calls } = stub(() => response({ usage, output_text: JSON.stringify(draft()) }));
+      const provider = new OpenAIMindProvider({ client: fromOpenAI(client), now: () => NOW });
+      const result = await provider.decide(budgeted(), new AbortController().signal);
+      expect(calls).toHaveLength(1);
+      expect(result.outcome).toBe("proposal");
+      expect(result.usage.attempts).toMatchObject([{
+        status: "completed", usageReported: false, providerRequestId: "req_abc",
+        inputTokens: 0, cachedInputTokens: 0, cacheWriteInputTokens: 0, outputTokens: 0, reasoningTokens: 0,
+      }]);
+    }
+  });
+
+  it("keeps explicit zero token counts without optional breakdowns", async () => {
+    const usage = { input_tokens: 0, output_tokens: 0 };
+    const { client } = stub(() => response({ usage, output_text: JSON.stringify(draft()) }));
+    const provider = new OpenAIMindProvider({ client: fromOpenAI(client), now: () => NOW });
+    const result = await provider.decide(budgeted(), new AbortController().signal);
+    expect(result.usage.attempts).toMatchObject([{
+      usageReported: true, inputTokens: 0, cachedInputTokens: 0, cacheWriteInputTokens: 0, outputTokens: 0, reasoningTokens: 0,
+    }]);
   });
 
   it("normalizes real SDK errors without echoing provider bodies", async () => {

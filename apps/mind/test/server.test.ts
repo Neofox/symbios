@@ -1,13 +1,15 @@
 import type { AddressInfo } from "node:net";
 import { validate } from "@symbios/contracts";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { MindRouter } from "../src/provider.ts";
 import { RuleBasedMindProvider } from "../src/rule-based.ts";
 import { createMindServer, MAX_BODY_BYTES } from "../src/server.ts";
 import { request } from "./helpers.ts";
 
 const TOKEN = "test-token-0123456789abcdef";
-const server = createMindServer({ provider: new MindRouter(new RuleBasedMindProvider()), token: TOKEN });
+const provider = new MindRouter(new RuleBasedMindProvider());
+const log = vi.fn();
+const server = createMindServer({ provider, token: TOKEN, log });
 let base = "";
 
 beforeAll(async () => {
@@ -45,6 +47,21 @@ describe("mind HTTP server", () => {
       expect(res.status).toBe(status);
       expect(validate("ApiError", res.json).ok).toBe(true);
       expect((res.json as { code: string }).code).toBe(code);
+    }
+  });
+
+  it("keeps unexpected provider exception text out of logs and replies", async () => {
+    const sentinel = "synthetic-private-provider-text";
+    const decide = vi.spyOn(provider, "decide").mockRejectedValueOnce(new Error(sentinel));
+    log.mockClear();
+    try {
+      const { status, json } = await post(JSON.stringify(request("rule-based-no-budget")));
+      expect(status).toBe(500);
+      expect(json).toEqual({ code: "internal", message: "internal error" });
+      expect(log.mock.calls[0]?.[0]).toBe("error");
+      expect(JSON.stringify(log.mock.calls)).not.toContain(sentinel);
+    } finally {
+      decide.mockRestore();
     }
   });
 

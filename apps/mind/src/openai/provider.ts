@@ -8,7 +8,7 @@ import {
   type UsageAttempt,
   validate,
 } from "@symbios/contracts";
-import { type Clock, failure, type MindProvider } from "../provider.ts";
+import { type Clock, failure, type MindProvider, truncateText } from "../provider.ts";
 import { type ResponsesClient, ResponsesError, type ResponsesResult } from "./client.ts";
 import { DraftError, fromDraft } from "./draft.ts";
 import { buildInput, estimateInputTokens, INSTRUCTIONS } from "./prompt.ts";
@@ -158,7 +158,7 @@ export class OpenAIMindProvider implements MindProvider {
       provider: this.name,
       model: req.budget!.model,
       ...parts,
-      rationale: (draft.value as DecisionDraft).rationale.slice(0, 500),
+      rationale: truncateText((draft.value as DecisionDraft).rationale, 500),
       usage: { attempts },
       latencyMillis: Math.max(0, Math.round(latency)),
     };
@@ -183,12 +183,18 @@ function attempt(
   res?: ResponsesResult,
   requestId?: string,
 ): UsageAttempt {
-  const u = res?.usage;
+  // A partial provider response cannot establish the cost. Keep the attempt
+  // unreported so the runtime charges its upper bound (ADR 0007).
+  let u = res?.usage;
+  if (u) {
+    const counts = [u.inputTokens, u.cachedInputTokens, u.cacheWriteInputTokens, u.outputTokens, u.reasoningTokens];
+    if (counts.some((n) => !validate("TokenCount", n).ok)) u = undefined;
+  }
   const id = res?.requestId ?? requestId;
   return {
     attempt: n,
     model,
-    ...(id !== undefined ? { providerRequestId: id.slice(0, 128) } : {}),
+    ...(id !== undefined ? { providerRequestId: truncateText(id, 128) } : {}),
     status,
     usageReported: u !== undefined,
     inputTokens: u?.inputTokens ?? 0,

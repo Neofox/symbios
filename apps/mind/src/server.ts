@@ -124,7 +124,8 @@ export function createMindServer(opts: MindServerOptions): Server {
       send(res, 200, result);
     } catch (e) {
       const err = e instanceof HttpError ? e : new HttpError(500, "internal", "internal error");
-      if (!(e instanceof HttpError)) log("error", "unhandled", { err: String(e) });
+      // Provider exceptions can include prompts or model output.
+      if (!(e instanceof HttpError)) log("error", "unhandled decision error");
       const body: ApiError = { code: err.code, message: err.message };
       if (!res.headersSent) send(res, err.status, body);
       else res.destroy();

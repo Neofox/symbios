@@ -19,6 +19,13 @@ export interface MindProvider {
 
 export type Clock = () => number;
 
+// JSON Schema lengths count Unicode code points. Each uses at most two
+// UTF-16 code units, so only the bounded prefix needs to be expanded.
+export function truncateText(text: string, limit: number): string {
+  if (text.length <= limit) return text.toWellFormed();
+  return Array.from(text.slice(0, 2 * limit)).slice(0, limit).join("").toWellFormed();
+}
+
 export function failure(
   req: DecisionRequest,
   provider: CognitionProvider,
@@ -32,7 +39,7 @@ export function failure(
     requestId: req.requestId,
     provider,
     code,
-    message: message.slice(0, 500),
+    message: truncateText(message, 500),
     usage: { attempts },
     latencyMillis: Math.max(0, Math.round(latencyMillis)),
   };

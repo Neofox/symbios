@@ -110,6 +110,22 @@ describe("OpenAIMindProvider", () => {
     expect(sent.timeoutMillis).toBe(30_000 - 250);
   });
 
+  it("keeps whole Unicode code points at the contract limits", async () => {
+    const rationale = "a".repeat(499) + "🌱";
+    const requestId = "b".repeat(127) + "🌱";
+    const reply = ok(JSON.stringify({ ...draft(), rationale: rationale + "more" }));
+    const client = new MockClient({ ...reply, requestId: requestId + "more" });
+    const proposal = await make(client).decide(budgeted(), signal);
+    expectValid(proposal);
+    expect(proposal).toMatchObject({ outcome: "proposal", rationale });
+    expect(proposal.usage.attempts[0]?.providerRequestId).toBe(requestId);
+
+    const error = new ResponsesError("client", rationale + "more");
+    const failed = await make(new MockClient(error)).decide(budgeted(), signal);
+    expectValid(failed);
+    expect(failed).toMatchObject({ outcome: "failure", message: rationale });
+  });
+
   it("retries invalid output within maxAttempts and reports both attempts", async () => {
     const client = new MockClient(ok("{not json"), ok(JSON.stringify(draft())));
     const res = await make(client).decide(budgeted(), signal);
