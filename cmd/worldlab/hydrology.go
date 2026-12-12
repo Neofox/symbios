@@ -272,8 +272,9 @@ func (a *trial) evaluate() {
 		if a.report.Experiment.Arm == "control" {
 			initial := opening.Sites["pond"].Ground
 			a.require(0, initial.Status == "ok" && initial.Body != "", "initial_pond", "the draining pond must start with water")
-			v := a.samples[216000].Sites["pond"].Ground
-			a.require(216000, v.Status == "ok" && v.Body == "" && a.samples[216000].Budget.FiniteML == 0,
+			dry := a.samples[wetlandDryEnd]
+			v := dry.Sites["pond"].Ground
+			a.require(wetlandDryEnd, v.Status == "ok" && v.Body == "" && dry.Budget.FiniteML == 0,
 				"empty_pond", "draining pond must lose its final cell on a known bed")
 			a.require(end,
 				last.Sites["pond"].Ground.Body != "" &&
@@ -284,8 +285,8 @@ func (a *trial) evaluate() {
 			if dip, ok := a.first["below_saturation"]; ok {
 				a.fail(dip, "retaining_wetland", "recharged bed fell below saturation during the dry window")
 			}
-			a.require(216000,
-				a.samples[216000].Budget.SeepageML > 0,
+			a.require(wetlandDryEnd,
+				a.samples[wetlandDryEnd].Budget.SeepageML > 0,
 				"retaining_wetland", "recharged bed must remain saturated during the dry window")
 		}
 	case "building":

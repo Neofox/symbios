@@ -10,6 +10,7 @@ import (
 
 const seasonalTicks contracts.Tick = 51840000
 const day47 contracts.Tick = 19883743
+const wetlandDryEnd contracts.Tick = 216000
 
 type probe struct {
 	name  string
@@ -89,7 +90,7 @@ func hydrologyCase(name string) (design, error) {
 	case "wetland":
 		d.paired = true
 		d.duration = 252000
-		d.compare = []contracts.Tick{15000, 36000, 108000, 216000, 219000}
+		d.compare = []contracts.Tick{15000, 36000, 108000, wetlandDryEnd, 219000}
 		d.sites = []probe{site("pond", 6, 3, 7, "")}
 	case "seams":
 		d.paired = true
@@ -288,7 +289,7 @@ func experimentFor(name, arm string) (data runtime.WorldData, in runtime.LabInpu
 		storm(0, 3000, 300)
 		storm(3000, 7800, 1000)
 	case "wetland":
-		storm(216000, 252000, 120)
+		storm(wetlandDryEnd, d.duration, 120)
 	case "flood": // Rain only on the upper catchment. Dry downstream probes can only be flooded by a transfer.
 		for _, r := range contracts.WeatherRegionValues {
 			rate := int64(0)

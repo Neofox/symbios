@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"hash"
 	"io"
+	"maps"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -96,6 +97,7 @@ func (a *trial) mark(name string, t contracts.Tick) {
 		a.first[name] = t
 	}
 }
+
 func (a *trial) observe(s *world.State, events []contracts.WorldEvent) error {
 	tick := s.LabTickReading()
 	a.checkTick(s.Tick, tick)
@@ -107,37 +109,74 @@ func (a *trial) observe(s *world.State, events []contracts.WorldEvent) error {
 	}
 
 	if s.Tick == 0 {
-		a.soilEvery = contracts.Tick((world.SoilSystem{}).Cadence(s))
+		a.initSites(s)
+	}
+	geometry, err := a.trackEvents(s, events)
+	if err != nil {
+		return err
+	}
+	if a.progress != nil && s.Tick > 0 && s.Tick%1_000_000 == 0 {
+		if _, e := fmt.Fprintf(a.progress, "%s/%s tick=%d total=%d finiteMl=%d maxWaitTicks=%d\n", a.d.name, a.report.Experiment.Arm, s.Tick, a.report.DurationTicks, tick.FiniteML, a.peakWait); e != nil {
+			return e
+		}
+	}
+	sample := a.named[s.Tick] || s.Tick%contracts.Tick(a.report.SampleEveryTicks) == 0
+	if tick.MaxWaitTicks > a.soilEvery {
+		a.fail(s.Tick, "bounded_wait", "pool hold waited %d ticks, limit %d", tick.MaxWaitTicks, a.soilEvery)
+	}
+	soil := s.Tick > 0 && s.Tick%a.soilEvery == 0
+	// These small fixtures assert continuous exposure at a fixed support.
+	continuous := a.d.name == "sites" || a.d.name == "wetland" && s.Tick <= wetlandDryEnd
+	if !sample && !soil && !geometry && !continuous {
+		return nil
+	}
+	if err := a.readSites(s, soil, sample); err != nil {
+		return err
+	}
+	if a.d.name == "sites" && (s.Tick == 0 || geometry || s.Tick == a.d.duration) {
+		a.measureChoice(s)
+	}
+	if sample {
+		return a.recordSample(s)
+	}
+	return nil
+}
+
+func (a *trial) initSites(s *world.State) {
+	a.soilEvery = contracts.Tick((world.SoilSystem{}).Cadence(s))
+	if a.d.name == "island" {
 		s.Each(func(e *contracts.Entity) {
-			if a.d.name == "island" && e.Kind == contracts.EntityKindFlora {
-				if root, ok := s.RootAt(e.ID); ok && len(a.d.sites) < 12 {
-					c := root.Support
-					a.d.sites = append(a.d.sites, site(string(e.ID), int64(c.X), int64(c.Y), int64(c.Z), e.ID))
-				}
+			if e.Kind != contracts.EntityKindFlora || len(a.d.sites) >= 12 {
+				return
+			}
+			if root, ok := s.RootAt(e.ID); ok {
+				a.d.sites = append(a.d.sites, probe{name: string(e.ID), at: blockPos(root.Support), plant: e.ID})
 			}
 		})
-		if a.d.name == "island" {
-			for _, b := range s.LabWaterBodies() {
-				c := cellAt(b.Anchor)
-				for c.Y >= 0 {
-					c.Y--
-					if s.LabGroundAt(c).Status == "ok" {
-						a.d.sites = append(a.d.sites, site(string(b.ID), int64(c.X), int64(c.Y), int64(c.Z), ""))
-						break
-					}
+		for _, b := range s.LabWaterBodies() {
+			c := cellAt(b.Anchor)
+			for c.Y > 0 {
+				c.Y--
+				if s.LabGroundAt(c).Status == "ok" {
+					a.d.sites = append(a.d.sites, probe{name: string(b.ID), at: blockPos(c)})
+					break
 				}
 			}
 		}
-		for _, p := range a.d.sites {
-			a.report.Sites = append(a.report.Sites, contracts.LabSite{Name: p.name, Support: p.at})
-		}
-		s.LabWetColumns(func(x, z int) { a.waterColumns[[2]int{x, z}] = true })
 	}
+	for _, p := range a.d.sites {
+		a.report.Sites = append(a.report.Sites, contracts.LabSite{Name: p.name, Support: p.at})
+	}
+	s.LabWetColumns(func(x, z int) { a.waterColumns[[2]int{x, z}] = true })
+}
+
+// Digest every event in order. Only changed water columns need resampling.
+func (a *trial) trackEvents(s *world.State, events []contracts.WorldEvent) (bool, error) {
 	geometry := false
 	for _, ev := range events {
 		raw, e := contracts.Marshal(ev)
 		if e != nil {
-			return e
+			return false, e
 		}
 		a.events.Write(raw)
 		a.events.Write([]byte{'\n'})
@@ -171,29 +210,32 @@ func (a *trial) observe(s *world.State, events []contracts.WorldEvent) error {
 		a.peakArea = area
 		a.stats["peakInundatedTick"] = int64(s.Tick)
 	}
-	if a.progress != nil && s.Tick > 0 && s.Tick%1000000 == 0 {
-		if _, e := fmt.Fprintf(a.progress, "%s/%s tick=%d total=%d finiteMl=%d maxWaitTicks=%d\n", a.d.name, a.report.Experiment.Arm, s.Tick, a.report.DurationTicks, tick.FiniteML, a.peakWait); e != nil {
-			return e
+	return geometry, nil
+}
+
+func (a *trial) readSites(s *world.State, soil, sample bool) error {
+	// Both approaches use the same terrain and actor position at this tick.
+	var nav *world.Navigation
+	var from world.Cell
+	if a.d.name == "building" && sample {
+		var err error
+		nav, err = s.Navigation()
+		if err != nil {
+			return err
 		}
-	}
-	sample := a.named[s.Tick] || s.Tick%contracts.Tick(a.report.SampleEveryTicks) == 0
-	if tick.MaxWaitTicks > a.soilEvery {
-		a.fail(s.Tick, "bounded_wait", "pool hold waited %d ticks, limit %d", tick.MaxWaitTicks, a.soilEvery)
-	}
-	soil := s.Tick > 0 && s.Tick%a.soilEvery == 0
-	// These small fixtures assert continuous exposure at a fixed support.
-	continuous := a.d.name == "sites" || a.d.name == "wetland" && s.Tick <= 216000
-	if !sample && !soil && !geometry && !continuous {
-		return nil
+		var ok bool
+		from, ok = nav.CellAt(s.Entity("ent_gardener").Transform.Position)
+		if !ok {
+			return fmt.Errorf("actor lies outside the building trial")
+		}
 	}
 	for _, p := range a.d.sites {
-		old := a.latest[p.name]
-		v := old
-		if old.Ground.DepthMM > 0 {
+		v := a.latest[p.name]
+		wasWet := v.Ground.Wet
+		if v.Ground.DepthMM > 0 {
 			v.InundatedTicks += s.Tick - a.lastRead
 		}
-		c := cellAt(p.at)
-		v.Ground = s.LabGroundAt(c)
+		v.Ground = s.LabGroundAt(cellAt(p.at))
 		if p.plant != "" {
 			v.Root, v.Rooted = s.RootAt(p.plant)
 			if soil {
@@ -201,59 +243,9 @@ func (a *trial) observe(s *world.State, events []contracts.WorldEvent) error {
 				v.NutrientsTaken += v.Root.NutrientsTaken
 			}
 		}
-		if v.Ground.DepthMM > 0 {
-			a.mark(p.name+"_inundated", s.Tick)
-		}
-		if v.Ground.Wet {
-			a.mark(p.name+"_contact", s.Tick)
-		}
-		if old.Ground.Wet && v.Ground.Status == "ok" && !v.Ground.Wet {
-			a.mark(p.name+"_receded", s.Tick)
-		}
-		if v.Ground.HasSoil && !v.Ground.Wet && v.Ground.WaterML > 0 && soil && v.Root.WaterUptakeML > 0 {
-			if _, ok := a.first[p.name+"_receded"]; ok {
-				a.mark(p.name+"_damp_uptake", s.Tick)
-			}
-		}
-		if a.d.name == "sites" && p.name == "east" && s.Tick <= a.d.duration {
-			a.require(s.Tick, v.Ground.Status == "ok" && v.Ground.DepthMM >= 125, "persistent_flood", "eastern plot must remain flooded throughout the comparison")
-		}
-		if a.d.name == "wetland" && p.name == "pond" && s.Tick <= 216000 {
-			if v.Ground.Status != "ok" || !v.Ground.HasSoil {
-				a.fail(s.Tick, "pond_support", "pond bed must remain measurable throughout the dry window")
-			} else if v.Ground.WaterML != v.Ground.CapacityML {
-				a.mark("below_saturation", s.Tick)
-			}
-			if v.Ground.Status == "ok" && v.Ground.Body == "" {
-				a.mark("empty", s.Tick)
-			}
-		}
-		if a.d.name == "building" && sample {
-			nav, e := s.Navigation()
-			if e != nil {
-				return e
-			}
-			from, ok := nav.CellAt(s.Entity("ent_gardener").Transform.Position)
-			if !ok {
-				return fmt.Errorf("actor lies outside the building trial")
-			}
-			dest := c
-			dest.Y++
-			v.Access = len(nav.Route(from, dest)) > 0
-			if a.named[s.Tick] {
-				a.stats[fmt.Sprintf("%s_depth_mm_tick_%d", p.name, s.Tick)] = v.Ground.DepthMM
-				key := fmt.Sprintf("%s_access_tick_%d", p.name, s.Tick)
-				a.stats[key] = 0
-				if v.Access {
-					a.stats[key] = 1
-				}
-			}
-			if from == dest {
-				a.fail(s.Tick, "actor_clear", "actor stands in tested approach")
-			}
-			if p.name == "low" && v.Ground.DepthMM > 0 && v.Ground.DepthMM <= 500 && v.Access {
-				a.mark("shallow_access", s.Tick)
-			}
+		a.trackGround(s.Tick, p.name, v.Ground, wasWet, soil && v.Root.WaterUptakeML > 0)
+		if nav != nil {
+			a.measureAccess(s.Tick, nav, from, p, &v)
 		}
 		a.latest[p.name] = v
 		if sample {
@@ -263,49 +255,102 @@ func (a *trial) observe(s *world.State, events []contracts.WorldEvent) error {
 		}
 	}
 	a.lastRead = s.Tick
-	if a.d.name == "sites" && (s.Tick == 0 || geometry || s.Tick == a.d.duration) {
-		a.measureChoice(s)
+	return nil
+}
+
+func (a *trial) trackGround(t contracts.Tick, name string, g world.LabGround, wasWet, uptake bool) {
+	if a.d.name == "sites" && name == "east" && t <= a.d.duration {
+		a.require(t, g.Status == "ok" && g.DepthMM >= 125, "persistent_flood", "eastern plot must remain flooded throughout the comparison")
 	}
-	if sample {
-		b := s.WaterBudget()
-		if b.ResidualML != 0 || b.ResidualUL != 0 || b.NutrientResidual != 0 {
-			a.fail(s.Tick, "stores", "water %d mL + %d µL, nutrients %d", b.ResidualML, b.ResidualUL, b.NutrientResidual)
+	if a.d.name == "wetland" && name == "pond" && t <= wetlandDryEnd {
+		if g.Status != "ok" || !g.HasSoil {
+			a.fail(t, "pond_support", "pond bed must remain measurable throughout the dry window")
+			return
 		}
-		if e := a.writeRegions(s, b); e != nil {
+		if g.WaterML != g.CapacityML {
+			a.mark("below_saturation", t)
+		}
+		if g.Body == "" {
+			a.mark("empty", t)
+		}
+	}
+	// An excavated support has no contact or depth reading.
+	if g.Status != "ok" {
+		return
+	}
+	if g.DepthMM > 0 {
+		a.mark(name+"_inundated", t)
+	}
+	if g.Wet {
+		a.mark(name+"_contact", t)
+		return
+	}
+	if wasWet {
+		a.mark(name+"_receded", t)
+	}
+	if uptake && g.HasSoil && g.WaterML > 0 {
+		if _, ok := a.first[name+"_receded"]; ok {
+			a.mark(name+"_damp_uptake", t)
+		}
+	}
+}
+
+func (a *trial) measureAccess(t contracts.Tick, nav *world.Navigation, from world.Cell, p probe, v *reading) {
+	dest := cellAt(p.at)
+	dest.Y++
+	v.Access = len(nav.Route(from, dest)) > 0
+	if a.named[t] {
+		a.stats[fmt.Sprintf("%s_depth_mm_tick_%d", p.name, t)] = v.Ground.DepthMM
+		key := fmt.Sprintf("%s_access_tick_%d", p.name, t)
+		a.stats[key] = 0
+		if v.Access {
+			a.stats[key] = 1
+		}
+	}
+	if from == dest {
+		a.fail(t, "actor_clear", "actor stands in tested approach")
+	}
+	if p.name == "low" && v.Ground.DepthMM > 0 && v.Ground.DepthMM <= 500 && v.Access {
+		a.mark("shallow_access", t)
+	}
+}
+
+func (a *trial) recordSample(s *world.State) error {
+	b := s.WaterBudget()
+	if b.ResidualML != 0 || b.ResidualUL != 0 || b.NutrientResidual != 0 {
+		a.fail(s.Tick, "stores", "water %d mL + %d µL, nutrients %d", b.ResidualML, b.ResidualUL, b.NutrientResidual)
+	}
+	if e := a.writeRegions(s, b); e != nil {
+		return e
+	}
+	if a.named[s.Tick] {
+		a.samples[s.Tick] = instant{Sites: maps.Clone(a.latest), Budget: b, Inundated: int64(len(a.waterColumns))}
+	}
+	cp := a.checkpoints[s.Tick]
+	final := s.Tick == a.report.DurationTicks
+	if cp == nil && !final {
+		return nil
+	}
+	// The final checkpoint and report describe the same state.
+	h, err := s.Hash()
+	if err != nil {
+		return err
+	}
+	if cp != nil {
+		file := fmt.Sprintf("checkpoint-%d.json", s.Tick)
+		if e := os.WriteFile(filepath.Join(a.dir, file), cp.State, 0600); e != nil {
 			return e
 		}
-		if a.named[s.Tick] {
-			snapshot := instant{Sites: make(map[string]reading), Budget: b, Inundated: int64(len(a.waterColumns))}
-			for k, v := range a.latest {
-				snapshot.Sites[k] = v
-			}
-			a.samples[s.Tick] = snapshot
+		if e := os.WriteFile(filepath.Join(a.dir, file+".sha256"), []byte(hex.EncodeToString(cp.Digest[:])+"\n"), 0600); e != nil {
+			return e
 		}
-		if a.checkpoints[s.Tick] != nil {
-			cp := a.checkpoints[s.Tick]
-			file := fmt.Sprintf("checkpoint-%d.json", s.Tick)
-			if e := os.WriteFile(filepath.Join(a.dir, file), cp.State, 0600); e != nil {
-				return e
-			}
-			if e := os.WriteFile(filepath.Join(a.dir, file+".sha256"), []byte(hex.EncodeToString(cp.Digest[:])+"\n"), 0600); e != nil {
-				return e
-			}
-			h, e := s.Hash()
-			if e != nil {
-				return e
-			}
-			a.report.Checkpoints = append(a.report.Checkpoints, contracts.LabCheckpointRef{Tick: s.Tick, File: file, Hash: contracts.LabDigest(h), EventCursor: s.DurableCursor()})
-		}
-		if s.Tick == a.report.DurationTicks {
-			h, e := s.Hash()
-			if e != nil {
-				return e
-			}
-			a.report.FinalHash = contracts.LabDigest(h)
-			a.report.Water, a.report.Nutrients = wireBudgets(b)
-			a.report.Water.MaxWaitTicks = a.peakWait
-			a.report.Water.CapacityLimited = a.capacityLimited
-		}
+		a.report.Checkpoints = append(a.report.Checkpoints, contracts.LabCheckpointRef{Tick: s.Tick, File: file, Hash: contracts.LabDigest(h), EventCursor: s.DurableCursor()})
+	}
+	if final {
+		a.report.FinalHash = contracts.LabDigest(h)
+		a.report.Water, a.report.Nutrients = wireBudgets(b)
+		a.report.Water.MaxWaitTicks = a.peakWait
+		a.report.Water.CapacityLimited = a.capacityLimited
 	}
 	return nil
 }
