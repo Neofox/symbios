@@ -216,15 +216,15 @@ Run all commands in the worktree under `mise exec --` with `OPENAI_API_KEY`, ope
 
 **Interfaces.** Consume the frozen population, existing `blockBox` and `FieldAt`. Produce `(*State).plantLight(bed Cell, height int, self contracts.PlantKey) int64` and `(*State).reserveGrowth(intents []growthIntent) []growthDecision`.
 
-- [ ] **Red.** `TestW4Canopy` starts with light 800‰, two taller contributions of 160‰ and 540‰ and expects `if got != 240 { t.Fatal(got) }`. Exclude self, equal-height crowns and separate roof layers. Include a dying tree until the next interval. Contest one support with a recruit and an expanding stem. Place a moving creature across the future trunk edge.
+- [x] **Red.** `TestW4Canopy` starts with light 800‰, two taller contributions of 160‰ and 540‰ and expects `if got != 240 { t.Fatal(got) }`. Exclude self, equal-height crowns and separate roof layers. Include a dying tree until the next interval. Contest one support with a recruit and an expanding stem. Place a moving creature across the future trunk edge.
 
-- [ ] Run `go test ./internal/world -run "W4Canopy|Sight|Movement|Navigation" -count=1`. Expect failure. Crowns do not affect available light or changing clearance.
+- [x] Run `go test ./internal/world -run "W4Canopy|Sight|Movement|Navigation" -count=1`. Expect failure. Crowns do not affect available light or changing clearance.
 
-- [ ] **Implement.** Use a patch index of intersecting crowns. Multiply opening light by `max(0,1000−sumShade)/1000`, flooring once. Shade only connected vertical space. Precompute light for seeds and roots in soil before grants. Reserve current occupants first, then all expansion and establishment intents together in `compareBed` order with seeded priority on equal claims. Reserve each entire footprint or deny the change. Losers keep their viable seeds or current size and pay normal costs. Recheck headroom on the settled terrain. Test actual current creature and structural volumes. Keep blocked plants at the old size. Atomically invalidate affected navigation, sight and path pages. Replan from the true moving pose.
+- [x] **Implement.** Use a patch index of intersecting crowns. Multiply opening light by `max(0,1000−sumShade)/1000`, flooring once. Shade only connected vertical space. Precompute light for seeds and roots in soil before grants. Reserve current occupants first, then all expansion and establishment intents together in `compareBed` order with seeded priority on equal claims. Reserve each entire footprint or deny the change. Losers keep their viable seeds or current size and pay normal costs. Recheck headroom on the settled terrain. Test actual current creature and structural volumes. Keep blocked plants at the old size. Atomically invalidate affected navigation, sight and path pages. Replan from the true moving pose.
 
-- [ ] **Green.** Repeat the focused command and require PASS. Require identical evaporation and rain credit with only plant shade changed and no partial trunk on denial.
+- [x] **Green.** Repeat the focused command and require PASS. Require identical evaporation and rain credit with only plant shade changed and no partial trunk on denial.
 
-- [ ] Commit `Resolve canopy competition and physical growth on layered supports`.
+- [x] Commit `Resolve canopy competition and physical growth on layered supports`.
 
 ### Task 10 · World · Transfer reserves through digs and building ★
 
@@ -595,3 +595,9 @@ Controller review approved species validation and all three named records. The F
 `go test ./internal/world -run "W4Seeds|W4Growth" -count=1` reproduced failed dispersal, roof and timing cases, then passed with a fertile descendant. `go test ./internal/world -run W4PlantState -count=1` and `make test` passed after distinguishing tick-zero sibling ordinals. PostgreSQL and smoke skipped.
 
 ★ Review approved dispersal and ordinal remapping. Seeds completing germination exactly at expiry can establish. Failed attempts without a usable landing leave litter at the source. Off-map losses are exported. T9 checks additional capacity limits and joint space claims. T16 consumes the transition ranges.
+
+### T9 · `b497630..5ed5558`
+
+`go test ./internal/world -run "W4Canopy|Sight|Movement|Navigation" -count=1` went red then green. `go test ./internal/world -run "W4Seeds|W4Growth" -count=1` and `go test ./internal/world -run "W4|W3Occlusion|DynamicFootprints|Move|Walk|Replan" -count=1` passed after correcting ground visibility and asset checks. T7 and T8 follow-ups covered.
+
+★ Review found that equal-size models could change a walkable stem into a blocker on death or return from fruiting. `5ed5558` rejects unsafe forced transitions. `go test ./internal/world -run "W4CanopyForcedVariants" -count=1` went red then green. `make test` passed. Re-review approved. PostgreSQL and smoke skipped.
