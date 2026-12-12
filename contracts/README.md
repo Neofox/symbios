@@ -64,6 +64,8 @@ See ADR 0003 for the rationale.
 
 ## Isolated World Lab
 
+The [World Lab walkthrough](../docs/wiki/lab.md) shows how to reproduce the irrigation comparison and inspect both arms in 3D.
+
 The `worldlab weather` command checks both finite liquid and combined water balances at every CSV sample, including the final tick. Its JSON summary reports `admittedRainMl`, `excludedRainMl` and residuals in mL and µL. Add `fieldIn` and subtract `fieldOut` in the finite ledger, both in whole litres. The CSV's `inputIn` counts ordinary external inputs.
 
 Read `GET /v1/lab/start` on the loopback lab server. Open the `/v1/lab/fields` WebSocket with the advertised `bundleId`, `caseId` and `arm` as query parameters. The four lab contracts are private to isolated experiments.

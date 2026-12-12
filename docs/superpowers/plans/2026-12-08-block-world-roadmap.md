@@ -1,5 +1,7 @@
 # Block world roadmap
 
+> **Progress · 12 December 2026.** Plan 5 completed as W0. Follow the [world-first roadmap](2026-12-10-world-first.md) for the current sequence through W3.1 and the next milestone, W4. Plans 6–8 below describe the original sequence.
+
 **Spec:** `docs/superpowers/specs/2026-12-08-block-world-design.md`, including its 2026-12-08 amendment.
 
 **How it runs.**

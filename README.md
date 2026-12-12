@@ -1,16 +1,20 @@
 # Symbios
 
-Symbios is a persistent artificial-life platform: a voxel world where a creature controlled by a language model lives, changes its environment, adapts, and creates. The world keeps running with no browser open and no human prompts, and the observer is meant to be compelling enough to leave open as a live digital nature documentary.
+Symbios is a persistent voxel world for artificial life. Its goal is a creature that can choose what to do, change its surroundings and learn from the results. The world keeps running with no browser open and no human prompts, and the observer is meant to be compelling enough to leave open as a live digital nature documentary.
 
 The direction is creative first. Symbios shows how an intelligence chooses to live and create, not whether it survives a demanding simulation. Building, drawing, writing, communication, exploration, and rest come before survival or technological optimization. There is no scripted career, no productivity target, and no permanent death in Genesis. Humans are visitors only: they may observe and later leave bounded words or drawings, but never move creatures, edit blocks, spawn resources, change time or laws, or assign goals.
 
 ## Illustrated project wiki
 
-The [Symbios field guide](docs/wiki/index.md) covers the project roadmap, interactive 3D models, the runtime and cognition architecture, a recorded lake breach, and the island's actions, materials, recipes and settings. Its catalog is built from the checkout. Action availability comes from a cold-start Go observation.
+The [Symbios field guide](docs/wiki/index.md) includes a [World Lab walkthrough](docs/wiki/lab.md), the project roadmap, interactive 3D models, the runtime and cognition architecture, and a recorded lake breach. Its action list comes from a fresh Go observation. Material, root zone and climate tables come from the installed island manifest.
 
 After `mise install` and `pnpm install --frozen-lockfile`, run `mise exec -- sh docs/wiki/run.sh dev --host 127.0.0.1 --port 4174` and open [the local wiki](http://127.0.0.1:4174/). The launcher fetches the pinned VitePress CLI on first use. The dev server watches this checkout's inputs and refreshes the reference as they change. Agents can read the same generated Markdown under `docs/wiki/.generated/` while the server runs or after a build. Update `docs/wiki/roadmap.md` when a milestone changes. Use `mise exec -- sh docs/wiki/run.sh build` for a searchable static site in `docs/wiki/.vitepress/dist`.
 
 ## Status
+
+**12 December 2026 · W3.1 complete · W4 vegetation next.** A single dig in the irrigation experiment raised the downstream carrot’s condition from 46% to 68.7% after two simulated hours. [Compare the captures in the local wiki](http://127.0.0.1:4174/lab) or [run the experiment](#private-world-lab).
+
+The [final checks](docs/superpowers/plans/2026-12-12-world-3-1-foundation.md#final-review-and-verification) matched W3 across 96 CSVs and 24 event digests. Water and nutrients balanced at every one of 28,517 samples. The repeat covered ten controlled cases, two years in the alternate basins and 60,000 ticks on Genesis Island.
 
 - [W3.1](docs/superpowers/plans/2026-12-12-world-3-1-foundation.md) requires regional weather and ground fields in every world. The Go kernel runs the same laws for live ticks, recovery and private experiments.
 - **Protocol 5.0.0 breaks compatibility with 4.2.0.** Upgrade the runtime, mind and viewer together. Reload open viewers. Start with a new file store or a new PostgreSQL database. Keep older saves with their matching runtime and bundle. There is no migration. [Recovery rules](contracts/README.md#compatibility-policy)
@@ -22,13 +26,10 @@ After `mise install` and `pnpm install --frozen-lockfile`, run `mise exec -- sh 
 The Go runtime owns the deterministic simulation and the voxel world. At the installed 100 ms step, actions run every tick, rain and water every five ticks, and weather and soil every 3,000 ticks. The TypeScript mind service turns bounded observations into decisions, using OpenAI when a key is configured and a deterministic rule-based fallback otherwise. The web app streams world state and renders it in Three.js. A file store or PostgreSQL keeps durable history. With no store or database configured, the runtime keeps history in memory until shutdown. All processes use Go or TypeScript bindings generated from `contracts/v1` and require an exact protocol match.
 
 ```
-Browser (observer) <-- HTTP + WebSocket --> Go runtime (authoritative world)
-                                              |  HTTP POST /v1/decisions
-                                              v
-                                    TypeScript mind --> OpenAI Responses API
-                                              |
-                                              v
-                                          PostgreSQL
+Live observer  <--- HTTP and WebSocket ---> Go runtime ---> memory, files or PostgreSQL
+Scripted commands -------------------------> Go runtime
+Private viewer <--- lab start and fields --> World Lab  ---> isolated Go simulation
+Standalone Mind <--- decision requests ---- test clients
 ```
 
 | Service | Address |
@@ -42,22 +43,22 @@ Genesis Island (`worlds/island`) has 512 × 80 × 512 half-metre blocks and 26 m
 
 ## Quickstart
 
-Prerequisites: [mise](https://mise.jdx.dev/) (it provisions Go 1.27.4, Node 26, and pnpm 12 from `mise.toml`), and Docker for PostgreSQL.
+[mise](https://mise.jdx.dev/) provisions Go, Node and pnpm from `mise.toml`. The in-memory runtime and World Lab work without Docker. Use Docker only if you want the bundled PostgreSQL service.
 
 ```sh
 mise install
-cp .env.example .env   # fill in values; never commit real secrets
-make setup             # pnpm install --frozen-lockfile
-docker compose -f infra/compose.yaml --env-file .env up -d   # PostgreSQL
+mise exec -- pnpm install --frozen-lockfile
+mise exec -- go mod download
 ```
 
-Run the pieces (each in its own terminal):
+For a live observer, start the runtime and Vite in separate terminals. Open [the island](http://127.0.0.1:5173/). A fresh shell with no store or database settings starts a temporary world. The standalone mind service is optional.
 
 ```sh
-go run ./cmd/runtime
-SYMBIOS_MIND_TOKEN=... node apps/mind/src/main.ts
-pnpm --filter @symbios/web dev
+mise exec -- go run ./cmd/runtime
+mise exec -- pnpm --filter @symbios/web dev
 ```
+
+To use local PostgreSQL, copy `.env.example` to a new `.env` if needed, configure the local password and start the database with `docker compose -f infra/compose.yaml --env-file .env up -d`. Set `SYMBIOS_DATABASE_URL` in the runtime shell to a fresh database before launching Go. Keep credentials out of Git.
 
 For a durable W3.1 file store, start with a fresh directory and leave `SYMBIOS_DATABASE_URL` unset. The checkpoint interval accepts 1–600 ticks. At 10 Hz the default of 10 saves once a second. A 600-tick interval saves once a minute and reduces serialized checkpoint traffic by a factor of 60 at equal snapshot size. A restart can then replay up to 599 ticks of journaled history. Quiet ticks after the last durable record can be lost on a crash. The file store retains three checkpoints and keeps its event journal.
 
@@ -66,7 +67,7 @@ mkdir -p .data
 store="$(mktemp -d .data/w31-store.XXXXXX)"
 echo "$store"
 SYMBIOS_STORE=file SYMBIOS_STORE_DIR="$store" \
-  SYMBIOS_CHECKPOINT_EVERY_TICKS=600 go run ./cmd/runtime
+  SYMBIOS_CHECKPOINT_EVERY_TICKS=600 mise exec -- go run ./cmd/runtime
 ```
 
 Keep the chosen directory path for subsequent restarts. See the [historical W3 checkpoint costs](docs/superpowers/plans/2026-12-11-world-3-calibration.md#default-file-checkpoint-cadence).
@@ -74,19 +75,21 @@ Keep the chosen directory path for subsequent restarts. See the [historical W3 c
 Watch the scripted creature walk to the oak, or dig and build:
 
 ```sh
-SYMBIOS_COMMAND_FILE=scripts/examples/walk-to-oak.json go run ./cmd/runtime
-SYMBIOS_COMMAND_FILE=scripts/examples/dig-and-build.json go run ./cmd/runtime
+SYMBIOS_COMMAND_FILE=scripts/examples/walk-to-oak.json mise exec -- go run ./cmd/runtime
+SYMBIOS_COMMAND_FILE=scripts/examples/dig-and-build.json mise exec -- go run ./cmd/runtime
 ```
 
 Then look at the snapshot and event stream at `http://127.0.0.1:8080/v1/worlds/wld_island/snapshot` and `http://127.0.0.1:8080/v1/worlds/wld_island/events?after=0`.
 
 ### Private World Lab
 
+The [walkthrough](docs/wiki/lab.md) covers the control run, an 8 L pond that dries out and refills, and a probe under a bridge. In the built wiki, switch between both irrigation captures at the same tick.
+
 In separate terminals, start the lab and its local viewer from the repository root.
 
 ```sh
-go run ./cmd/worldlab view -case irrigation -arm treatment
-pnpm --filter @symbios/web dev --config src/scene/dev/lab.vite.ts --port 5174
+mise exec -- go run ./cmd/worldlab view -case irrigation -arm treatment
+mise exec -- pnpm --filter @symbios/web dev --config src/scene/dev/lab.vite.ts --port 5174
 ```
 
 Open the [3D lab](http://127.0.0.1:5174/?stream=lab&quality=balanced), go to tick 72,000 and select the carrot bed at block (19, 3, 7). To inspect natural weather instead, restart the lab with `-case island` and reconnect. The viewer reads `/v1/lab/start` and uses only the private `/v1/lab/fields` socket. See the [headless weather and hydrology commands](docs/superpowers/plans/2026-12-12-world-3-1-foundation.md#release-commands).
@@ -124,17 +127,19 @@ Without `SYMBIOS_TEST_DATABASE_URL`, the Postgres tests are skipped, not passed.
 
 ## Roadmap: world first, then the mind
 
-The world-first plan is [docs/superpowers/plans/2026-12-10-world-first.md](docs/superpowers/plans/2026-12-10-world-first.md). In order:
+The [world-first roadmap](docs/superpowers/plans/2026-12-10-world-first.md) separates shipped work from upcoming experiments.
 
-- **W0** Finish plan 5 water: water actually flows, deterministically.
-- **W1** Durable world and multi-rate kernel: events and checkpoints survive restart.
-- **W2** Celestial clock, seasons, climate, weather: a day, a year, and weather that does something.
-- **W3** Soil, fields, and hydrology: ground that remembers water, heat, and nutrients.
-- **W3.1** Require climate, soil, field-based rain and scheduled ticks in every world.
-- **W4** Vegetation lifecycle: plants that grow, seed, and die with no creature touching them.
-- **W5** Resource depth and geology: seeded, finite mineral veins worth prospecting for.
-- **W6** Crafting and combination depth: stations, tools, and multi-step chains that turn materials into new things.
-- **W7** World Lab, in parallel from W2: isolated headless experiments, accelerated runs, and determinism checks.
+| Phase | Status | Outcome |
+| --- | --- | --- |
+| W0 · Water | Complete | Flow, spills, falls, merging and splitting |
+| W1 · Persistence | Complete | One scheduled kernel, durable events and replay on restart |
+| W2 · Weather | Complete | A celestial clock, seasons and regional rain |
+| W3 · Hydrology | Complete | Soil, groundwater, runoff and plant response |
+| W3.1 · Foundation | Complete | Required climate and soil, one rain budget and strict recovery |
+| W4 · Vegetation | Next | One species grows, reproduces and dies without creature intervention |
+| W5 · Geology | Planned | Finite mineral veins and prospecting |
+| W6 · Crafting | Planned | Stations, tools and multi-step recipes |
+| W7 · World Lab | In progress alongside the other phases | Experiments, replay and 3D inspection work. Charts and arbitrary forks remain. |
 
 Only when the world gates are green does the creature and mind phase start: multi-level decisions (deterministic routine, cheap deliberation, occasional reflection, and later acquired reasoning and semantic decisions), learning that turns expensive episodes into validated skills, specialization that emerges from history rather than assigned roles, communication by explicit testimony and teaching, and adaptation through belief revision and a persistent goal graph. The full design is in [docs/brainstorming/Symbios Cognitive Architecture and Emergent Intelligence.md](docs/brainstorming/Symbios%20Cognitive%20Architecture%20and%20Emergent%20Intelligence.md).
 
@@ -144,7 +149,7 @@ These come from [AGENTS.md](AGENTS.md) and [docs/architecture.md](docs/architect
 
 - A tick is a transaction. Weather and fields can change without a block edit.
 - Every change is validated, deterministic, and costed. The world package has no dependency on networking, databases, AI, wall clocks, or map-order dependence.
-- Simulation state is never copied into the mind or the web. The mind proposes; the world validates and decides.
+- Go owns simulation state. The mind can propose actions from bounded observations. The web displays snapshots and validated updates.
 - Scripts are data, never executed.
 - Contracts are generated, never hand-written. If you edit `contracts/v1`, run `make gen` and `make check-gen`.
 - Secrets come from the environment only. Never commit `.env`, keys, or real tokens. Never log secrets, prompts, or model output.

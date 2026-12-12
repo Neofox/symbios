@@ -1,4 +1,4 @@
-# Scene: the voxel island renderer (Wave 0B)
+# Voxel island renderer and World Lab viewer
 
 This folder holds the observer's 3D world: a handcrafted voxel island, the creature and its home. It is drawn from the shared stream contracts and simulates nothing. Time of day, poses, growth, resources and inventories all come from `StreamMessage`s that pass through `StreamTracker` (ADR 0005). The renderer interpolates and decorates but never decides.
 
@@ -40,6 +40,8 @@ The cottage lantern warms the path as the sun goes down. In follow mode the roof
 Use **View** to jump to a bookmark and **Tools** to change the data source or camera settings. During replays the "drop connection" button simulates a socket drop. Pressing it again reconnects, skipping the messages the server sent during the outage.
 
 ## Watch World Lab in 3D
+
+The [illustrated lab guide](../../../../docs/wiki/lab.md) compares both irrigation runs and lists probe coordinates for the pool, film and bridge trials. Use the same protocol 5.0.0 checkout for Go and the viewer. Reload any older tabs after upgrading.
 
 Run these commands in separate terminals from the repository root.
 

@@ -1,12 +1,12 @@
 # World-first plan — a living world before the creature mind
 
-**Status** — Drafted 2026-12-10 and approved by Jérôme the same day. W0 is plan 5, done on 2026-12-10 (final review, fix wave and refactor included); each later phase becomes its own execution plan, reviewed by Jérôme before it runs. Written against `block-world/base` at `9cdef65a`; status lines updated at `fffea00` the same day.
+**Status · 12 December 2026.** W0 through [W3.1](2026-12-12-world-3-1-foundation.md#final-review-and-verification) are complete. W4 is next. World Lab is already available for [private experiments in 3D](../../wiki/lab.md). Each subsequent phase needs its own reviewed execution plan. Jérôme approved this direction on 10 December 2026.
 
 > **For agentic workers:** this plan is an approved direction document, not an execution plan. Do not implement a phase from it directly: each phase W1-W7 first becomes its own execution plan in the style of plans 1-5 (spec, tasks with checkboxes, gate, ledger), run in task order with a fresh implementer per task. A task reviewer goes only to the tasks where a bug would stay silent (simulation core, merges and splits, incremental viewer state), not to schema, wiring or gate tasks. Every phase ends with a whole-branch review. No Fable agents. Every phase ends with `make test` and `make smoke` green. Phases that touch the store also run `make db-test` against a local Postgres.
 
 **Sources** — `docs/architecture.md` §2, §4, §12; `docs/brainstorming/Symbios Cognitive Architecture and Emergent Intelligence.md`; `docs/brainstorming/Symbios Core Architecture and Agent Implementation Plan.md`; `docs/brainstorming/Symbios Universe Engine Ecology and World Lab.md`; `docs/superpowers/plans/2026-12-08-block-world-roadmap.md`; `docs/superpowers/plans/2026-12-10-block-world-5-water.md`; `docs/adr/0012-block-world.md`; `docs/adr/0011-shared-island-terrain.md`; `docs/adr/0004-action-lifecycle-and-determinism.md`; `worlds/island/manifest.json`; `worlds/island/entities.json`.
 
-**Where the world stands at the head of this plan** — Plans 1-4 are done. Plan 5 (water) is in progress: tasks 1-5 (contracts 3.0.0, codec, liquid index, batched cell writes, liquid system I with checkpoint v7) and the viewer tasks 10-11 are done and pushed; task 6 (spread, drain, falls, merges) is running; tasks 7-9 and 12 remain. 6 of 15 manifest actions are implemented in Go (`move_to`, `craft`, `clear`, `gather`, `dig`, `build_block`). The LLM scheduler is not wired: `MindClient.Decide` has no caller in production, so the creature runs scripted only. The production runtime runs exactly one system, `ActionSystem`; `cmd/runtime/main.go` passes `nil` systems. Plan 5 task 8 changes this: production runs `[LiquidSystem, ActionSystem]`. World events are held in memory in Wave 0A and do not survive restart.
+**Running today.** Production, replay and World Lab advance the same Go systems. Weather and soil run every 3,000 ticks, rain and liquid flow every five, and actions every tick. File and PostgreSQL stores recover checkpoints and replay the event log. Memory is ephemeral. The scripted creature can `move_to`, `craft`, `clear`, `gather`, `dig` and `build_block`. Production does not yet call `MindClient.Decide`.
 
 ## 1. Goal and ordering principle
 
@@ -33,7 +33,7 @@ The mind background, from the cognitive architecture docs, so the world plan doe
 
 | When | Work and evidence |
 | --- | --- |
-| Next independent perception change | **Sight through solid blocks.** [PR #1](https://github.com/Neofox/symbios/pull/1) limits the resource and growth details a creature receives. The world still selects visible entities and nearby material locations by distance. Put a bush and a distinctive material within range behind a solid wall. Both should disappear from the observation and reappear when a doorway gives the creature a clear view. |
+| Implemented · perception | **Sight through solid blocks.** [Observation](../../../internal/world/observe.go) checks visibility for entities, scenery, nearby blocks and nearest materials. [Sight rays](../../../internal/world/sight.go) account for intervening solid blocks. [PR #1](https://github.com/Neofox/symbios/pull/1) also bounded resource and growth details. |
 | After W1, before keeping a long-lived island | **Recover the bundle a save needs.** Restore checks the bundle ID. Preserve the exact bundle for a retained save and select it by that ID. Checkpoint on island A, install bundle B, then reopen A with its compatible runtime and recover the recorded hash. Moving A onto new rules or a new protocol needs a separate migration decision. W2 keeps the W1 store and starts its format 9 world in a fresh store. [W2 decisions](2026-12-11-world-2-weather.md#w2-decisions) |
 | W2, measured | At 100,000 ticks the file store sustained 468 ticks/s with 10,000 periodic checkpoints. The bounded runner sustained 308,303 ticks/s with identical events and end state. Its two-year run took 254.061 s on the M1 Max. [Measurements and retention](2026-12-11-world-2-weather.md#why-world-lab-streams) |
 | Before enabling the mind scheduler | **Recover a retried decision.** Persist the status and completed result under the decision request ID. With a mock provider, retry concurrently, lose the response, and restart the worker. A completed request should return its recorded result with one provider call and one settlement. Also exercise a crash after dispatch but before recording the result and define how to recover an unknown outcome without automatically spending twice. |
@@ -45,7 +45,7 @@ The mind background, from the cognitive architecture docs, so the world plan doe
 
 **Goal** — Water actually flows, deterministically, under the already approved 3.0.0 contracts.
 
-**Systems** — Liquid system I and II at 2 Hz (every 5 ticks); derived liquid index (cell to body, per-body layer counts, chunks and lips, top liquid per column); one batched cell writer that keeps navigation pages, wet bits, and the index in step; spill law, spread and drain, lips, falls, merges, splits via pending seeds (at most 64); build-into-liquid and splits; lake-breach wiring; `Observation.water` filled. Use the existing `State.SetLiquidInputs` hook for rain, but do not build weather yet.
+**Systems** — Liquid system I and II at 2 Hz (every 5 ticks); derived liquid index (cell to body, per-body layer counts, chunks and lips, top liquid per column); one batched cell writer that keeps navigation pages, wet bits, and the index in step; spill law, spread and drain, lips, falls, merges, splits via pending seeds (at most 64); build-into-liquid and splits; lake-breach wiring; `Observation.water` filled. W0 reserved an input hook for rain. W3.1 retired that hook.
 
 **Tasks** — W0 is plan 5 itself: `docs/superpowers/plans/2026-12-10-block-world-5-water.md`, tasks 1-12, tracked in its own ledger. This plan does not restate them.
 
@@ -56,7 +56,7 @@ The mind background, from the cognitive architecture docs, so the world plan doe
 - [x] Task 9: `Observation.water` (at most 8 bodies in sight, deterministic order). The mind prompt line (plan 5 O2) is dropped: the mind waits (§5.1).
 - [x] Tasks 10-11: viewer labels, surfaces in place, fall particles, wet ground
 - [x] Task 12: breach gate (stream, captures, live viewers, smoke, docs)
-- [x] Final whole-branch review, one fix wave, and a behaviour-preserving cleanup and refactor step (2026-12-10). W0 is done; W1 is next.
+- [x] Final whole-branch review, one fix wave, and a behaviour-preserving cleanup and refactor step (2026-12-10). W0 completed.
 
 **Materials unlocked** — None new. Water becomes a usable, visible, finite resource instead of frozen geometry. Wet ground becomes real state.
 
@@ -97,14 +97,14 @@ The mind background, from the cognitive architecture docs, so the world plan doe
 
 Protocol 4.1.0 and checkpoint format 9 deliver four-region weather. Two creature-free 60-day years completed on the installed island. [W2 weather gate, CLI and measurements](2026-12-11-world-2-weather.md#two-year-weather-gate)
 
-**Systems** — Celestial clock: sun and moon, axial tilt, latitude, day length, daylight curve, cloud cover to surface light. Season as a recurring condition derived from calendar plus climate, not four hardcoded themes. Seeded deterministic weather: regional temperature, humidity, precipitation, and wind conditioned on celestial forcing. Weather state and RNG persisted, so storms do not reroll on restart. Rain drives plan 5 `SetLiquidInputs`. Prioritise rain, light, and temperature before snow, ice, and circulation, per Universe Engine §6.2.
+**Systems** — Celestial clock: sun and moon, axial tilt, latitude, day length, daylight curve, cloud cover to surface light. Season as a recurring condition derived from calendar plus climate, not four hardcoded themes. Seeded deterministic weather: regional temperature, humidity, precipitation, and wind conditioned on celestial forcing. Weather state and RNG persisted, so storms do not reroll on restart. W2 used `SetLiquidInputs`. Since W3.1, rain enters the fields directly. Prioritise rain, light, and temperature before snow, ice, and circulation, per Universe Engine §6.2.
 
 **Tasks**
 
 - [x] Celestial clock and daylight curve, persisted
 - [x] Season as a field-derived condition (calendar plus climate)
 - [x] Seeded deterministic weather, persisted RNG and state
-- [x] Rain to `SetLiquidInputs` (accounted litres)
+- [x] Account for rain in litres (W2 used the retired input hook)
 - [x] Accelerated lab clock (see §6, decision 1)
 - [x] `environment` variables populated for real (temperature, humidity, precipitation, wind, season, daylight, cloud cover, with provenance and freshness)
 
@@ -126,11 +126,11 @@ Protocol 4.1.0 and checkpoint format 9 deliver four-region weather. Two creature
 
 **Goal** — Ground that remembers water, heat, and nutrients, and water that goes somewhere other than a pool.
 
-**Complete on the local W3 branch, 12 December 2026.** Independent whole-branch review approved the implementation through `d4deb76` after five fixes. The ten controlled trials and both fresh 51,840,000-tick single-arm runs passed. Island finished with 6,974,164 L over 39,359 m² and basins with 280,812 L over 276.5 m². Both closed to zero mL, remaining µL and nutrient units. The legal channel dig increased downstream carrot condition from 460‰ to 687‰. The private 3D film and plant readings matched Go. CI, file recovery, disposable PostgreSQL recovery and the production web build passed. [Release ledger](2026-12-11-world-3-soil-and-hydrology.md#final-release-review-and-repeat-experiments) · [Post-review measurements](2026-12-11-world-3-calibration.md#post-review-release-measurements)
+**Completed 12 December 2026.** Independent whole-branch review approved the implementation through `d4deb76` after five fixes. The ten controlled trials and both fresh 51,840,000-tick single-arm runs passed. Island finished with 6,974,164 L over 39,359 m² and basins with 280,812 L over 276.5 m². Both closed to zero mL, remaining µL and nutrient units. The legal channel dig increased downstream carrot condition from 460‰ to 687‰. The private 3D film and plant readings matched Go. CI, file recovery, disposable PostgreSQL recovery and the production web build passed. [Release ledger](2026-12-11-world-3-soil-and-hydrology.md#final-release-review-and-repeat-experiments) · [Post-review measurements](2026-12-11-world-3-calibration.md#post-review-release-measurements)
 
 **Systems** — Coarse and sparse fields, separate from solid occupancy: soil moisture, temperature, nutrients, light, water depth, later wind. Rain adds accounted water. Runoff guided by terrain. Soil absorbs and releases water. Evaporation removes surface and soil water. Plants consume it. Saturation can pool and flood.
 
-**Resolve first: the wetness contradiction (see §7, item 1).** Plan 5 W8 says a wettable cell is wet exactly while a face-neighbour holds a wetting liquid, with no drying timers. The spec §6 says wet ground decays over time and is used for plant growth. Decision for this plan: keep contact wetness from W8, and add a separate soil-moisture field that carries the post-flood interval. Do not reuse the wet bit as a moisture timer. The second-opinion cost is exactly the gap this phase closes: a drained bank dries immediately, and plants lose the post-flood moisture interval.
+**Contact and soil moisture.** A wettable block has the contact bit while a face touches wetting liquid. A bank loses that bit when the water recedes. The soil field can retain moisture and supply roots after contact ends. [Block-world decision](../../adr/0012-block-world.md)
 
 **Tasks**
 
@@ -139,9 +139,9 @@ Protocol 4.1.0 and checkpoint format 9 deliver four-region weather. Two creature
 - [x] Wetness ruling recorded as an amendment to the spec and ADR 0012
 - [x] Rain pulse experiment in World Lab (see W7)
 
-**Materials unlocked** — Loam, peat, gravel, mud, compost. Soil becomes a resource, not just a colour.
+**Soil profiles.** The [Field garden](../../../worlds/fieldlab/manifest.json) includes loam, peat, gravel and compost. The [installed island](../../../worlds/island/manifest.json) assigns water and nutrient properties to its own surfaces.
 
-**Creature options unlocked** — Irrigation by digging a channel (dig, water flow, soil absorption, plant response; emergent, not an irrigation feature). Choosing wet versus dry ground for planting. Flood risk as a building constraint.
+**Creature options.** A dig can irrigate downstream soil through ordinary flow and absorption. Visible ground conditions can inform building choices. Choosing where to plant awaits the planting action.
 
 **Contracts and versions** — W3 moved from protocol 4.1.0, checkpoint format 9 and liquid law 2 to protocol 4.2.0, format 10 and liquid law 3. Go persists field state. Exact readings use private World Lab frames. The creature receives bounded visible ground and plant condition bands. Start W3 with fresh durable storage. Recovery validates the saved bundle, protocol and law schedule. A W2 save needs its matching runtime and bundle.
 
@@ -239,10 +239,11 @@ Protocol 4.1.0 and checkpoint format 9 deliver four-region weather. Two creature
 **Tasks**
 
 - [x] Run the installed island's seed through every fixed tick without waiting on wall time (`worldlab weather`), publishing regional CSV samples and a final JSON summary
-- [x] Add interactive pause and single-step controls in the private field viewer
-- [ ] Field overlays and charts as JSON and CSV output
-- [ ] Fork-and-compare and replay from seed plus command log
-- [ ] Experiment catalog: rain pulse, irrigation emergence, seasonal response, drought and recovery, long-run ecology, novel material, determinism and restore
+- [x] Inspect layered supports, weather, water, soil and plants in the [private 3D viewer](../../wiki/lab.md). Pause, step, accelerate or replay to an earlier tick.
+- [x] Export JSON and CSV for paired hydrology trials including rain pulse, irrigation, drought and recovery. Check conservation, determinism and restore.
+- [ ] Extend the probe views with full field overlays and time-series charts
+- [ ] Fork arbitrary runs and replay from seed plus command log
+- [ ] Expand the catalog with long-run ecology and new material experiments
 - [ ] Every W2-W6 gate run in the lab, not by hand
 
 **Materials and options unlocked** — None directly. This unlocks confidence. It is the harness that makes the W2-W6 gates cheap.
@@ -320,7 +321,7 @@ All chains use only world systems from §2. Station is named where required; sta
 
 ### 5.2 Hooks to leave in place now
 
-- Observation fields, filled, not just schema: `Observation.water` (currently always `[]`, `internal/world/observe.go:71`), `KnownPlaces` and `RecentEvents` (always `[]`, "stay empty until a scheduler feeds them"). Fill water in W0, known places and recent events in W1 (from the durable event log and the creature's own spatial map, not an omniscient map). Keep the bounds (at most 8 water bodies in sight, at most 32 visible entities, at most 32 known places, at most 16 recent events) and the deterministic ordering.
+- `Observation.water` reports nearby water surfaces within vision range. `KnownPlaces` and `RecentEvents` remain empty pending creature memory and event selection. Use only what the creature has learned. Preserve deterministic ordering and the bounds of 8 visible water bodies, 32 visible entities, 32 known places and 16 recent events.
 - Events: one durable `blocks_changed` with cause `flow` per step (plan 5 W11), plus typed `WorldEvent` records with durable monotonic sequence, tick, wall time, world ID, actor and subject IDs, typed payload, and correlation ID, as specified in Architecture §3. Do not invent a second event shape in the world phase.
 - Action kinds: implement the world-side handlers for `inspect`, `place`, `plant`, `water`, `eat`, `drink`, `rest`, `sleep`, and `wait` in W6 (world validation, duration, outcomes, and event emission), but leave the need effects and the mind's choice of when to use them to the creature phase. `availableActions` must list only kinds the manifest defines and Go implements (the current `observe.go` rule). Do not list a kind the mind cannot actually perform.
 - Affordances: keep entity and scenery affordances (inspect, gather, eat, drink, sleep, rest, water) as data in the bundle, and keep `gather` from entities refused until W5, then permit it with the same validation as scenery gather. Do not make an affordance decorative after W6.
@@ -356,9 +357,9 @@ All chains use only world systems from §2. Station is named where required; sta
 - Options: (a) Add a minimal fauna system in the world phase (one herbivore, one pollinator, simple movement and eating). (b) Add flora species only in the world phase (W4), defer all fauna to the creature phase or later. (c) Add neither; make the world living through plants, water, and climate only.
 - Pick: (b). Flora is already in the docs as the Genesis Ecology slice (one complete lifecycle first), and the manifest already has species-adjacent data (growth stages, `regenPerHour`, `plantedTick`). Fauna requires movement, eating, reproduction, and population dynamics that no plan specifies, and it would compete with the creature for the mind's attention. A world with seasons, water, soil, and plants that grow, seed, and die is already living without creatures; fauna can be the first creature-phase-adjacent extension, not a world-phase shortcut.
 
-## 7. Known contradictions to resolve in W2-W3
+## 7. Design questions recorded before W2
 
-Do not paper over these. Each one needs a ruling recorded as an amendment to the spec, ADR, or roadmap it touches, in the style of plan 5 (L1-L4, R1-R2).
+The following notes preserve the original questions and branch state. See the phase summaries above, [ADR 0014](../../adr/0014-complete-worlds.md) and the ledger below for subsequent decisions. Record any remaining rulings in the relevant spec, ADR or roadmap.
 
 1. Wetness decay versus contact rule (spec §6 versus plan 5 W8). Spec says wet ground decays over time and is used for plant growth. Plan 5 W8 plus the second-opinion doc replace this with contact wetness (wet only while touching water, dries instantly). Cost, noted in the second opinion: a drained bank dries immediately, plants lose the post-flood moisture interval, and the viewer loses the lingering dark shoreline. Resolution in W3: keep contact wetness, add a separate soil-moisture field for the post-flood interval.
 2. Water event shape (spec §5 versus plan 4 and ADR 0012). Spec originally specified a separate `water_changed` event. Plan 4 settled one `blocks_changed` carrying water replacements and removals (ADR 0012, "Edits"). The spec carries an amendment note; consistent now, but the original §5 text is stale.
@@ -383,3 +384,6 @@ Do not paper over these. Each one needs a ruling recorded as an amendment to the
 - [ ] On approval, split W0-W7 into execution plans in the style of plans 1-5, and relabel the roadmap (plan 6 becomes 3.1.0, not 2.3.0).
 - [x] 2026-12-11: W1 built on `world/w1-durable-kernel` ([W1 plan](2026-12-11-world-1-durable-kernel.md), Tasks 1–9). Its gate evidence (the restart test on the file store and Postgres, two headed viewers, measurements on the M1 Max) is in the W1 plan's Ledger. The final CI run passed before [PR #3](https://github.com/Neofox/symbios/pull/3) merged as `4023cf8`.
 - [x] 2026-12-11: W2 completed two 51,840,000-tick weather runs on the installed island. Four regions reproduced longer, warmer summers, cloud attenuation and positive rain credits in both years. Finite water balanced to the litre. The streaming CSVs and state hashes matched byte for byte. A production file-store restart replayed the storm from tick 45,000 to 45,115. The regression passed on the file store and PostgreSQL 18.7 through tick 48,000. Local `make ci` and `make db-test` passed. [Commands, per-region results and crash recovery](2026-12-11-world-2-weather.md#two-year-weather-gate)
+- [x] 2026-12-12 · [W3](2026-12-11-world-3-soil-and-hydrology.md#final-release-review-and-repeat-experiments) closed the water and nutrient budgets in ten trials and two-year runs on both layouts. A channel raised downstream carrot condition from 46.0% to 68.7%.
+- [x] 2026-12-12 · [W3.1](2026-12-12-world-3-1-foundation.md#final-review-and-verification) made climate and soil mandatory and retired the second rain path and old lab transport. All 96 CSVs and 24 event digests matched the W3 baseline within the stated comparison runs.
+- [ ] W4 · Specify and review the first complete plant lifecycle.

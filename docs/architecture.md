@@ -1,4 +1,6 @@
-**Status:** Proposed architecture and implementation brief for Genesis (v0.1) · December 2026
+# Symbios architecture
+
+**Implementation status · 12 December 2026.** The world is complete through [W3.1](superpowers/plans/2026-12-12-world-3-1-foundation.md#final-review-and-verification). The numbered sections describe the Genesis target. For the current implementation, use the [world-first roadmap](superpowers/plans/2026-12-10-world-first.md), [contract guide](../contracts/README.md) and [decision records](adr/README.md). The bootstrap appendix records the original Wave 0A state.
 
 Symbios is a persistent artificial-life platform inspired by Pino the Bird. A creature inhabits an evolving 3D world, develops goals and memories, writes a journal, and eventually invents tools, modifies its environment and interacts with physical devices. Its world continues running without a browser or human prompts. Real environmental measurements influence, but do not dictate, its ecology. The observer should be compelling enough to leave open as a live digital nature documentary.
 
@@ -9,7 +11,7 @@ Symbios is a persistent artificial-life platform inspired by Pino the Bird. A cr
 - **Forgiving bodies.** Biological maintenance is a lightweight background rhythm, mostly automatic. No detailed nutrition, anatomy, disease, genetics or permanent death in Genesis.
 - **Nobody plays god.** The live world's history belongs to its natural systems and inhabitants. Humans are visitors: they may observe and later leave bounded words or drawings, but never move creatures, edit blocks, spawn resources, change time or laws, or assign goals. Operators do technical maintenance and versioned deployments only.
 - **World Lab.** Experiments, parameter changes and accelerated runs happen in isolated headless worlds that run the real Go simulation, never in the live world.
-- **Next initiatives**, after the block world roadmap passes its integration gate: extract a deterministic multi-rate simulation kernel from the Go world, then a Genesis ecology slice (sun and seasons, rain, water and soil, plant response), and in parallel the cognitive architecture. These directions do not supersede the block world roadmap. Details: [Universe Engine, Ecology and World Lab](brainstorming/Symbios%20Universe%20Engine%20Ecology%20and%20World%20Lab.md), [Cognitive Architecture](brainstorming/Symbios%20Cognitive%20Architecture%20and%20Emergent%20Intelligence.md), [Core Architecture](brainstorming/Symbios%20Core%20Architecture%20and%20Agent%20Implementation%20Plan.md).
+- **Next milestone.** W4 will follow one species from seed through reproduction and death. Geology and crafting follow. World Lab continues alongside those phases. The production mind scheduler waits for the world gates. See the [ecology direction](brainstorming/Symbios%20Universe%20Engine%20Ecology%20and%20World%20Lab.md) and [cognitive design](brainstorming/Symbios%20Cognitive%20Architecture%20and%20Emergent%20Intelligence.md).
 
 This is the source specification for bootstrap and implementation agents. It supersedes the earlier all-TypeScript proposal. Implementation starts with a polished, integrated vertical slice rather than a full feature-complete platform.
 
@@ -57,6 +59,14 @@ flowchart TD
 
 # 2. The living world
 
+## What runs today
+
+The Go runtime advances a block volume. The manifest supplies its extent, origin, clock, materials, climate and soil. The installed island and smaller experimental layouts use the same laws. Navigation follows walkable surfaces in the volume, including vertically stacked supports. The browser renders a validated block download and subsequent edits.
+
+The installed schedule uses 100 ms ticks. When all systems are due, weather runs first (every 3,000 ticks), then rain (5), soil (3,000), liquids (5) and actions (1). Rain enters field accounting once. Root zones, shallow groundwater, films and pools can exchange water. The liquid system settles exchanges and caps external inputs to the receiving body and ledger. Weather and soil can advance without producing a block edit.
+
+The live observer follows the runtime. Each creature sees weather in its own region and coarse conditions on visible ground and plants. The separate [World Lab viewer](wiki/lab.md) pairs private field samples with snapshots by experiment, epoch, tick and event cursor. It can pause and replay an isolated run. The installed creature acts through scripts. The standalone TypeScript worker can propose actions, and its production scheduler remains future work.
+
 ## Initial habitat
 
 A compact, richly rendered island with an explorable woodland, pond or stream, garden, shelter, workshop and an observatory. Begin with a small original creature and no assigned career, mission or scripted personality arc. Basic traits may be configured, but interests and goals must emerge from experiences. Terrain and objects are data-driven and persist; the environment is not a fixed backdrop.
@@ -67,21 +77,21 @@ Genesis supports one creature and one habitat. Flora grows and resources repleni
 
 Entities have stable IDs and composable components: transform, visual asset ID, interactable/action affordances, inventory, resource quantity, growth, construction and creature body. World configuration defines terrain, nav grid, initial resources, rules, environment variables and asset manifests. Keep terrain coordinates and object bounds in shared scene data so art and simulation cannot disagree.
 
-Use meters, a right-handed coordinate convention with Y up, and explicit units for angles and time; document asset origins, scales and coordinate conversion. Use a simple 2D navigation grid on the terrain initially, with height sampling and obstacle/occupancy validation. Full rigid-body physics is not necessary for Genesis; adopt it later only for specific mechanics.
+Use meters, a right-handed coordinate convention with Y up, and explicit units for angles and time; document asset origins, scales and coordinate conversion. Use the shared block volume for support, clearance and collision checks under [ADR 0012](adr/0012-block-world.md). Full rigid-body physics is not necessary for Genesis; adopt it later only for specific mechanics.
 
 World systems: clock, navigation, metabolism, resources, ecology, environmental mapping, action lifecycle, inventory and bounded placement. Biological values are computed, never invented by the model.
 
 ## Clock and action lifecycle
 
-Start with a fixed 10 Hz authoritative simulation step for movement and 1 Hz biological/ecology updates (configurable). The browser runs independently, targeting smooth rendering. Virtual time defaults to real time; headless tests support acceleration and fixed scripted decisions. Never let a slow provider block world ticks.
+Use a fixed authoritative step and a declared schedule per system. The biological step setting is one second on the installed island. Weather and soil run every five simulated minutes. The browser renders independently. Headless runs can accelerate the same schedule. A slow provider must never block world ticks.
 
 Commands are idempotent. A command carries an ID, creature ID, action kind, typed parameters, observation revision and expiry. The runtime validates current preconditions, permissions and target existence, then schedules work. States: requested → accepted → running → completed, failed or cancelled; invalid commands are rejected. Long actions have progress, bounded duration, interruption rules and explicit outcomes. Duplicate command IDs return the previous outcome without repeated side effects. Stale plans must be revalidated at execution.
 
-Initial actions: move_to, inspect, gather, eat, drink, rest, sleep, plant, water, craft (fixed recipes), place (bounded), wait. Journal writing and memory updates are cognition proposals, not physical world actions. Do not pretend a creature performed an action until it is accepted and completed by the world.
+Go currently offers `move_to`, `gather`, `craft`, `dig`, `build_block` and `clear`. The [generated action reference](wiki/actions.md) separates the other manifest declarations from implemented handlers. Journal writing and memory updates are cognition proposals. Record a world action as completed only when Go confirms its outcome.
 
 ## Perception and autonomy
 
-A creature receives its bodily state, nearby observed entities, known places, recent relevant events, local environment and currently feasible actions. No global entity dump or hidden observer data. The observer may inspect the entire island; the creature must discover it. Define visibility/range rules and world knowledge independently of rendering.
+The creature receives its bodily state, nearby observed entities, local conditions and supported actions. Go samples nearby water surfaces and checks sight lines to blocks, plants and scenery independently of rendering. Known places and recent events remain empty until the creature can track what it has learned. The observer may inspect the entire island. The creature must discover it.
 
 # 3. Protocol and persistence
 
@@ -106,6 +116,10 @@ Required schemas: WorldManifest, Entity, CreatureBody, Observation, ActionDefini
 Specify integer timestamp units and finite numeric ranges. Establish stable ID formats, nullability, coordinate system, error codes, schema compatibility policy and example payloads in the foundation PR.
 
 ## Persistence and restart semantics
+
+**Current recovery boundary.** [ADR 0014](adr/0014-complete-worlds.md) requires climate and soil for every world. Start protocol 5.0.0 with empty storage. A saved world requires format 10, its original bundle, the exact schedule (weather 1, rain 2, soil 1, liquids 4, actions 2) and complete saved records. File and PostgreSQL recovery replay from the checkpoint to the last durable tick and open a new epoch. Without a store selection or database URL the runtime uses memory. [Startup options](../README.md#quickstart)
+
+The remaining storage requirements describe the Genesis target.
 
 PostgreSQL stores world configuration, checkpoints, event log, accepted commands, creature identity, goals, memories, decisions, journal entries, telemetry, device metadata, capability definitions and usage ledger. Use migration tooling (e.g. SQL migrations and sqlc or a comparable reviewed Go DB layer). No dedicated vector database initially.
 
@@ -147,8 +161,8 @@ The user should be able to leave it running as a living diorama, follow the crea
 
 - Author original voxel models using a consistent grid and palette; evaluate MagicaVoxel, Blockbench or a procedural voxel asset generator. Export optimized glTF/GLB meshes with vertex colors or palette textures and stylized matte materials. Use an asset manifest with version, dimensions, bounds, animation clips, attachment points, license and provenance. Keep editable voxel sources and optimized runtime exports separate. Merge hidden/adjacent coplanar faces as appropriate; do not instantiate one mesh per voxel. Validate nav geometry and collision footprints against simulation coordinates. Make modular asset definitions machine-readable for future creature-authored furniture and construction.
 
-- Terrain: the world is one authoritative volume of 0.5 m blocks (512 × 80 × 512, in 16³ chunks), ground included. Creatures dig and build only through validated actions on simulation ticks. Materials are conserved.
-  Water is a coarse simulation: bodies with an integer level and volume, flat surfaces, waterfalls at lips, and bodies that merge.
+- **Terrain.** Each world defines its own block volume. Genesis Island uses 512 × 80 × 512 half-metre blocks in 16³ chunks, ground included. Creatures dig and build only through validated actions on simulation ticks. Materials are conserved.
+  Water bodies have an integer level and volume, flat surfaces and falls at outlets. A body can spread, merge, split or disappear as the water budget changes.
   Viewers download the blocks from the backend and apply its numbered changes. They never generate, predict or edit world state, and they re-download when a fingerprint disagrees.
   Blocks are axis-aligned cubes with flat colour per face. Creatures, furniture, plants and fixtures stay fine-voxel models. Trees and plants remain living entities.
   The rules, byte encodings and fingerprints are in [ADR 0012](adr/0012-block-world.md). The design is in the [block world spec](superpowers/specs/2026-12-08-block-world-design.md).
@@ -307,11 +321,13 @@ After automated tests and a short supervised run, let the creature live for seve
 
 # 12. Roadmap and open decisions
 
+**World-first sequence.** [The phase ledger](superpowers/plans/2026-12-10-world-first.md#8-ledger) records completion through W3.1. W4 covers plant reproduction in one species. Creature reproduction and the broader evolution work remain deferred. The longer-term goals and original bootstrap questions follow.
+
 Genesis: single creature, beautiful island, persistence, cognition, journal, observation and read-only telemetry. Discovery: richer flora/fauna, new locations, more construction and experiments. Invention: sandboxed programming, workshop repo, tool creation and approved capability promotion. Symbiosis: safe physical actuation, real plants and distributed devices. Society: multiple minds and shared knowledge. Evolution: independent ecological and genetic processes and additional worlds.
 
-Explicitly deferred: arbitrary generated code, autonomous public publishing, payments, hardware control, multiplayer, advanced physics, large procedural universes and reproduction. Preserve extension points but avoid implementing them speculatively.
+Explicitly deferred: arbitrary generated code, autonomous public publishing, payments, hardware control, multiplayer, advanced physics, large procedural universes and creature reproduction. Preserve extension points but avoid implementing them speculatively.
 
-Open decisions for the bootstrap review: exact stable renderer/library versions; WebGL2 versus WebGPU path; creature species, voxel scale, palette and original asset designs within the Stonehearth-inspired direction; whether to host runtime on a Mac/mini-PC or elsewhere; eligible OpenAI deliberation/reflection models, verified credit terms, reset date, pricing and final budget thresholds; SQL tooling; long-term memory retrieval; mapping from bedroom sensor data; public/private observer boundary. No need to purchase hardware or select a hosting vendor before the vertical slice. Obtain Jérôme's approval on visual direction and budget before committing those decisions.
+Original bootstrap questions (see the [ADRs](adr/README.md) for decisions): exact stable renderer/library versions; WebGL2 versus WebGPU path; creature species, voxel scale, palette and original asset designs within the Stonehearth-inspired direction; whether to host runtime on a Mac/mini-PC or elsewhere; eligible OpenAI deliberation/reflection models, verified credit terms, reset date, pricing and final budget thresholds; SQL tooling; long-term memory retrieval; mapping from bedroom sensor data; public/private observer boundary. No need to purchase hardware or select a hosting vendor before the vertical slice. Obtain Jérôme's approval on visual direction and budget before committing those decisions.
 
 <!-- BEGIN WAVE 0A AMENDMENTS: added by the foundation bootstrap. Everything above this line is the original Page, copied verbatim. -->
 

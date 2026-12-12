@@ -1,5 +1,7 @@
 # W3 Soil, Fields and Hydrology Implementation Plan
 
+> **Historical W3 run.** The commands and measurements below describe that release. [W3.1](2026-12-12-world-3-1-foundation.md#release-commands) requires protocol 5.0.0 and empty storage. Use the [current World Lab guide](../../wiki/lab.md) for the supported viewer and reproduction steps.
+
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Goal:** Make the ground remember water, heat and nutrients, and prove that terrain, soil and water change what plants and a scripted creature can do.

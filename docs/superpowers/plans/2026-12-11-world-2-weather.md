@@ -1,5 +1,7 @@
 # W2 · Weather and the first World Lab experiment
 
+> **Historical W2 run.** The commands and measurements below describe that release. [W3.1](2026-12-12-world-3-1-foundation.md#release-commands) requires protocol 5.0.0 and empty storage. Use the [current World Lab guide](../../wiki/lab.md) for the supported viewer and reproduction steps.
+
 > **Implementation status, 11 December 2026.** W2 is complete with protocol 4.1.0, checkpoint format 9 and liquid law 2. Both 51,840,000-tick island runs finished with identical results. The [weather gate](#two-year-weather-gate) records the measurements. Local CI, PostgreSQL recovery and the whole-branch review passed.
 
 **Goal.** Run the island through two years without a creature. Day length and temperature vary through the year, rain adds measurable water to finite bodies, and restarting during a storm reproduces the weather and water that would have followed.
