@@ -68,6 +68,7 @@ func workBundleProps(t testing.TB, edit func(*contracts.WorldManifest, *contract
 	t.Helper()
 	island, _ := loadIsland(t)
 	m, cat := flatInputs(32)
+	m.Perception = island.Perception
 	m.Placement = contracts.PlacementBounds{Min: contracts.BlockPos{X: 1, Y: 1, Z: 1}, Max: contracts.BlockPos{X: 30, Y: 8, Z: 30}}
 	m.Inventory = contracts.InventoryRules{Slots: 16, MaxStack: 32}
 	for _, def := range island.Actions {

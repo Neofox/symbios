@@ -28,6 +28,13 @@ var sceneryIDPattern = regexp.MustCompile(`^scn_([0-9]{6}|[1-9][0-9]{6,14})$`)
 // initScenery checks the scenery table against the catalog and the action
 // definitions, and gives every prop its kind. It runs before initIndex.
 func (b *Bundle) initScenery() error {
+	for _, sp := range b.manifest.Vegetation.Species {
+		for _, y := range sp.Yields {
+			if def, ok := b.manifestDefinition(contracts.ActionKind(y.Mode)); ok && y.DurationMs > int64(def.MaxDurationMillis) {
+				return fmt.Errorf("world: %s product %s exceeds %s duration", sp.Slug, y.ItemType, y.Mode)
+			}
+		}
+	}
 	kindOf := make(map[contracts.Slug]int)
 	for k, kind := range b.manifest.Scenery {
 		for _, id := range kind.AssetIDs {
@@ -296,129 +303,186 @@ func boxInReach(from contracts.Vec3, spec contracts.BlockVolumeSpec, box blockBo
 	return dx*dx+dy*dy+dz*dz <= r*r
 }
 
-// reaches tells whether actor is within kind's range of prop's box.
-func (s *State) reaches(actor *contracts.Entity, kind contracts.ActionKind, prop int) bool {
-	def, _ := s.actionDefinition(kind)
-	return boxInReach(actor.Transform.Position, s.volume.Spec(), s.bundle.propBoxes[prop], def.RangeMeters)
+// A recruit has no export index. An adopted prop keeps its original ID
+// and pivot but only its current plant box and stock are authoritative.
+type sceneryOwner struct {
+	prop  int
+	plant *plantRecord
+	pivot contracts.Vec3
+	box   blockBox
 }
 
-// sceneryTarget is a prop's pivot, the Activity target of clear and gather.
-func (s *State) sceneryTarget(id contracts.SceneryID) *contracts.Vec3 {
-	i, ok := s.bundle.propIndex(id)
-	if !ok {
+func (s *State) sceneryOwner(id contracts.SceneryID) (sceneryOwner, contracts.ActionReasonCode) {
+	i, exported := s.bundle.propIndex(id)
+	if exported {
+		if s.isCleared(i) {
+			return sceneryOwner{}, contracts.ActionReasonCodeAlreadyCleared
+		}
+		if s.bundle.sceneryKind(i).Species == nil {
+			p := s.bundle.props[i]
+			return sceneryOwner{i, nil, contracts.Vec3{X: p.X, Y: p.Y, Z: p.Z}, s.bundle.propBoxes[i]}, ""
+		}
+	} else {
+		i = -1
+	}
+	p, ok := s.plant(contracts.PlantKey(id))
+	if !ok || !sceneryIDPattern.MatchString(string(id)) {
+		return sceneryOwner{}, contracts.ActionReasonCodeUnknownTarget
+	}
+	return sceneryOwner{i, p, s.plantPivot(p.ID, p.Support), s.plantBox(p, s.bundle.species[p.Species].stages[p.Stage])}, ""
+}
+
+func (s *State) inSceneryReach(from contracts.Vec3, kind contracts.ActionKind, box blockBox) bool {
+	def, ok := s.actionDefinition(kind)
+	return ok && boxInReach(from, s.volume.Spec(), box, def.RangeMeters)
+}
+
+func sceneryID(cmd contracts.ActionCommand) contracts.SceneryID {
+	if p := cmd.Action.ClearParams; p != nil {
+		return p.SceneryID
+	}
+	if id := cmd.Action.GatherParams.SceneryID; id != nil {
+		return *id
+	}
+	return ""
+}
+
+func sceneryTarget(s *State, cmd contracts.ActionCommand) *contracts.Vec3 {
+	owner, why := s.sceneryOwner(sceneryID(cmd))
+	if why != "" {
 		return nil
 	}
-	p := s.bundle.props[i]
-	return &contracts.Vec3{X: p.X, Y: p.Y, Z: p.Z}
+	return &owner.pivot
 }
 
-// checkClear runs clear's checks in their refusal order, at admission and
-// again at completion.
-func (s *State) checkClear(actor *contracts.Entity, cmd contracts.ActionCommand) (int, *contracts.SceneryKind, contracts.ActionReasonCode) {
-	prop, ok := s.bundle.propIndex(cmd.Action.ClearParams.SceneryID)
-	if !ok {
-		return 0, nil, contracts.ActionReasonCodeUnknownTarget
-	}
-	kind := s.bundle.sceneryKind(prop)
-	switch {
-	case s.isCleared(prop):
-		return prop, kind, contracts.ActionReasonCodeAlreadyCleared
-	case kind.Clear == nil:
-		return prop, kind, contracts.ActionReasonCodeNotClearable
-	case !s.reaches(actor, contracts.ActionKindClear, prop):
-		return prop, kind, contracts.ActionReasonCodeTargetOutOfRange
-	}
-	_, _, reason := s.planTransfer(actor, nil, kind.Clear.Yields)
-	return prop, kind, reason
+type sceneryPlan struct {
+	owner         sceneryOwner
+	duration      int64
+	yields, items []contracts.ItemStack
+	changes       []contracts.InventoryChangedEvent
 }
 
-func admitClear(s *State, actor *contracts.Entity, cmd contracts.ActionCommand) (int64, contracts.ActionReasonCode) {
-	_, kind, reason := s.checkClear(actor, cmd)
-	if reason != "" {
-		return 0, reason
+func (s *State) checkScenery(actor *contracts.Entity, cmd contracts.ActionCommand) (sceneryPlan, contracts.ActionReasonCode) {
+	var plan sceneryPlan
+	g := cmd.Action.GatherParams
+	if g != nil {
+		if g.TargetEntityID != nil {
+			return plan, contracts.ActionReasonCodeNotPermitted
+		}
+		if g.SceneryID == nil {
+			return plan, contracts.ActionReasonCodeInvalidParams
+		}
 	}
-	return int64(kind.Clear.DurationMillis), ""
+	o, why := s.sceneryOwner(sceneryID(cmd))
+	if why != "" {
+		return plan, why
+	}
+	plan.owner = o
+	from := actor.Transform.Position
+	if o.plant == nil {
+		kind := s.bundle.sceneryKind(o.prop)
+		if g == nil && kind.Clear == nil {
+			return plan, contracts.ActionReasonCodeNotClearable
+		}
+		if g != nil && kind.Gather == nil {
+			return plan, contracts.ActionReasonCodeNotGatherable
+		}
+	}
+	if !s.inSceneryReach(from, contracts.ActionKind(cmd.Action.Kind()), o.box) {
+		return plan, contracts.ActionReasonCodeTargetOutOfRange
+	}
+	vision := s.bundle.manifest.Perception.VisionRangeMeters
+	if dist2(from, o.pivot) > float64(vision*vision) || !s.visiblePivot(s.eyePosition(from), o.pivot) {
+		return plan, contracts.ActionReasonCodeUnknownTarget
+	}
+	if p := o.plant; p != nil {
+		sp := s.bundle.species[p.Species]
+		if g == nil {
+			plan.yields, plan.duration = p.clearOffer(sp)
+			if len(plan.yields) == 0 {
+				return plan, contracts.ActionReasonCodeNotClearable
+			}
+		} else {
+			var item contracts.Slug
+			var limit int64
+			if g.ItemType != nil {
+				item = *g.ItemType
+			}
+			if g.MaxQuantity != nil {
+				limit = *g.MaxQuantity
+			}
+			var stock contracts.ItemStack
+			stock, plan.duration, why = p.gatherOffer(sp, item, limit)
+			if why != "" {
+				return plan, why
+			}
+			plan.yields = []contracts.ItemStack{stock}
+		}
+	} else {
+		kind := s.bundle.sceneryKind(o.prop)
+		if g == nil {
+			plan.yields, plan.duration = kind.Clear.Yields, int64(kind.Clear.DurationMillis)
+		} else {
+			if s.gathersLeft(o.prop) == 0 {
+				return plan, contracts.ActionReasonCodeDepleted
+			}
+			plan.yields, plan.duration = kind.Gather.Yields, int64(kind.Gather.DurationMillis)
+			if g.ItemType != nil && !slices.ContainsFunc(plan.yields, func(it contracts.ItemStack) bool { return it.ItemType == *g.ItemType }) {
+				return plan, contracts.ActionReasonCodeNotGatherable
+			}
+		}
+	}
+	plan.items, plan.changes, why = s.planTransfer(actor, nil, plan.yields)
+	return plan, why
 }
 
-func completeClear(s *State, actor *contracts.Entity, cmd contracts.ActionCommand, out *StepOutput) contracts.ActionReasonCode {
-	prop, kind, reason := s.checkClear(actor, cmd)
-	if reason != "" {
-		return reason
+func admitScenery(s *State, actor *contracts.Entity, cmd contracts.ActionCommand) (int64, contracts.ActionReasonCode) {
+	plan, why := s.checkScenery(actor, cmd)
+	return plan.duration, why
+}
+
+func completeScenery(s *State, actor *contracts.Entity, cmd contracts.ActionCommand, out *StepOutput) contracts.ActionReasonCode {
+	plan, why := s.checkScenery(actor, cmd)
+	if why != "" {
+		return why
 	}
-	changes, ok := s.transferItems(actor, nil, kind.Clear.Yields)
-	if !ok {
-		return contracts.ActionReasonCodeInventoryFull // unreachable: checkClear planned this transfer
+	clear := cmd.Action.ClearParams != nil
+	o := plan.owner
+	if o.plant != nil {
+		id := sceneryID(cmd)
+		var err error
+		if clear {
+			err = s.clearPlant(id)
+		} else {
+			stock := plan.yields[0]
+			_, err = s.gatherPlant(id, stock.ItemType, stock.Quantity)
+		}
+		if err != nil {
+			out.Err = err
+			return contracts.ActionReasonCodeInternalError
+		}
+	} else {
+		st := s.sceneryOf(o.prop)
+		if clear {
+			st.Cleared = true
+		} else {
+			left := s.gathersLeft(o.prop) - 1
+			st.GathersLeft = &left
+		}
+		s.setScenery(o.prop, st)
 	}
-	st := s.sceneryOf(prop)
-	st.Cleared = true
-	s.setScenery(prop, st)
-	emitBlocksChanged(out, cmd, s.blocksChanged(contracts.BlockChangeCauseClear, nil, []contracts.SceneryChange{s.sceneryChange(prop)}))
-	s.emitInventory(out, cmd, changes)
+	if actor.Inventory != nil {
+		actor.Inventory.Items = plan.items
+	}
+	cause := contracts.BlockChangeCauseGather
+	if clear {
+		cause = contracts.BlockChangeCauseClear
+	}
+	var overlay []contracts.SceneryChange
+	if o.prop >= 0 && (clear || o.plant == nil) {
+		overlay = []contracts.SceneryChange{s.sceneryChange(o.prop)}
+	}
+	emitBlocksChanged(out, cmd, s.blocksChanged(cause, nil, overlay))
+	s.emitInventory(out, cmd, plan.changes)
 	return ""
-}
-
-func clearTarget(s *State, cmd contracts.ActionCommand) *contracts.Vec3 {
-	return s.sceneryTarget(cmd.Action.ClearParams.SceneryID)
-}
-
-// checkGather runs gather's checks in their refusal order, at admission and
-// again at completion. Plan 4 gathers scenery only (S2).
-func (s *State) checkGather(actor *contracts.Entity, cmd contracts.ActionCommand) (int, *contracts.SceneryKind, contracts.ActionReasonCode) {
-	p := cmd.Action.GatherParams
-	if p.TargetEntityID != nil {
-		return 0, nil, contracts.ActionReasonCodeNotPermitted
-	}
-	if p.SceneryID == nil {
-		return 0, nil, contracts.ActionReasonCodeInvalidParams // the schema requires one target
-	}
-	prop, ok := s.bundle.propIndex(*p.SceneryID)
-	if !ok {
-		return 0, nil, contracts.ActionReasonCodeUnknownTarget
-	}
-	kind := s.bundle.sceneryKind(prop)
-	switch {
-	case s.isCleared(prop):
-		return prop, kind, contracts.ActionReasonCodeAlreadyCleared
-	case kind.Gather == nil:
-		return prop, kind, contracts.ActionReasonCodeNotGatherable
-	case s.gathersLeft(prop) == 0:
-		return prop, kind, contracts.ActionReasonCodeDepleted
-	case !s.reaches(actor, contracts.ActionKindGather, prop):
-		return prop, kind, contracts.ActionReasonCodeTargetOutOfRange
-	}
-	_, _, reason := s.planTransfer(actor, nil, kind.Gather.Yields)
-	return prop, kind, reason
-}
-
-func admitGather(s *State, actor *contracts.Entity, cmd contracts.ActionCommand) (int64, contracts.ActionReasonCode) {
-	_, kind, reason := s.checkGather(actor, cmd)
-	if reason != "" {
-		return 0, reason
-	}
-	return int64(kind.Gather.DurationMillis), ""
-}
-
-func completeGather(s *State, actor *contracts.Entity, cmd contracts.ActionCommand, out *StepOutput) contracts.ActionReasonCode {
-	prop, kind, reason := s.checkGather(actor, cmd)
-	if reason != "" {
-		return reason
-	}
-	changes, ok := s.transferItems(actor, nil, kind.Gather.Yields)
-	if !ok {
-		return contracts.ActionReasonCodeInventoryFull // unreachable: checkGather planned this transfer
-	}
-	left := s.gathersLeft(prop) - 1
-	st := s.sceneryOf(prop)
-	st.GathersLeft = &left
-	s.setScenery(prop, st)
-	emitBlocksChanged(out, cmd, s.blocksChanged(contracts.BlockChangeCauseGather, nil, []contracts.SceneryChange{s.sceneryChange(prop)}))
-	s.emitInventory(out, cmd, changes)
-	return ""
-}
-
-func gatherTarget(s *State, cmd contracts.ActionCommand) *contracts.Vec3 {
-	if id := cmd.Action.GatherParams.SceneryID; id != nil {
-		return s.sceneryTarget(*id)
-	}
-	return nil
 }

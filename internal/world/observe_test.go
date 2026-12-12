@@ -170,8 +170,8 @@ func TestObserveProjectsBlocksAndScenery(t *testing.T) {
 	wantScenery := map[contracts.SceneryID]contracts.ObservedScenery{
 		"scn_000001": {ID: "scn_000001", Kind: "test.tree", Position: contracts.Vec3{X: 3, Y: 1.5, Z: 4.5}, Clearable: true},
 		"scn_000002": {ID: "scn_000002", Kind: "test.bush", Position: contracts.Vec3{X: 5.5, Y: 1.5, Z: 4.5}, Clearable: true, Gatherable: true},
-		// Out of reach, but in sight: the flags say what applies to the prop.
-		"scn_000004": {ID: "scn_000004", Kind: "test.bush", Position: contracts.Vec3{X: 12.5, Y: 1.5, Z: 4.5}, Clearable: true, Gatherable: true},
+		// A visible prop outside reach offers no interaction.
+		"scn_000004": {ID: "scn_000004", Kind: "test.bush", Position: contracts.Vec3{X: 12.5, Y: 1.5, Z: 4.5}},
 		"scn_000003": {ID: "scn_000003", Kind: "test.rock", Position: contracts.Vec3{X: 12.5, Y: 1.5, Z: 12.5}},
 	}
 	for id, want := range wantScenery {

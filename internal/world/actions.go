@@ -40,10 +40,8 @@ func handlerFor(kind contracts.ActionKind) (actionHandler, bool) {
 		return actionHandler{admit: admitMove}, true
 	case contracts.ActionKindCraft:
 		return actionHandler{admit: admitCraft, complete: completeCraft}, true
-	case contracts.ActionKindClear:
-		return actionHandler{admit: admitClear, complete: completeClear, target: clearTarget}, true
-	case contracts.ActionKindGather:
-		return actionHandler{admit: admitGather, complete: completeGather, target: gatherTarget}, true
+	case contracts.ActionKindClear, contracts.ActionKindGather:
+		return actionHandler{admit: admitScenery, complete: completeScenery, target: sceneryTarget}, true
 	case contracts.ActionKindDig:
 		return actionHandler{admit: admitDig, complete: completeDig, target: digTarget}, true
 	case contracts.ActionKindBuildBlock:
@@ -226,6 +224,12 @@ func (s *State) stepTimed(a *activeAction, out *StepOutput) bool {
 		return true
 	}
 	if rec.Outcome.Status == contracts.ActionStatusAccepted {
+		if a.Kind == contracts.ActionKindClear || a.Kind == contracts.ActionKindGather {
+			if _, why := h.admit(s, actor, rec.Command); why != "" {
+				s.finishAction(a.CommandID, contracts.ActionStatusFailed, why, out)
+				return true
+			}
+		}
 		phase := contracts.ActionPhasePerform
 		rec.Outcome.Phase = &phase
 		s.transitionAction(a.CommandID, contracts.ActionStatusRunning, "", out)

@@ -16,7 +16,7 @@ import (
 //     can touch, at most 11³ with 2.5 m reach and 0.5 m blocks;
 //   - blocks.nearest walks only the index pages of the chunks within vision;
 //   - water reads the top-liquid index of at most 73 × 73 block columns;
-//   - scenery is one pass over the bundle's props, visibleEntities one pass
+//   - scenery is one pass over the props and recruits, visibleEntities one pass
 //     over the entities.
 //
 // Sight tests are bounded by each candidate's distance from the eye.
@@ -298,36 +298,75 @@ func (s *State) nearestMaterials(from contracts.Vec3) ([]contracts.NearestMateri
 	return out[:min(len(out), maxNearestBlocks)], pages
 }
 
-// observedScenery lists the uncleared props whose pivot lies within vision of
-// from, nearest first, then by ID, at most 16. clearable and gatherable come
-// from the prop's kind and state, not from reach: a depleted prop is not
-// gatherable. It reports how many props it examined.
+// Rank visible pivots before deriving obtainable products. Never enumerate
+// an adopted prop twice or expose a named entity as scenery.
 func (s *State) observedScenery(from contracts.Vec3) ([]contracts.ObservedScenery, int) {
 	eye := s.eyePosition(from)
 	vision := s.bundle.manifest.Perception.VisionRangeMeters
 	type ranked struct {
-		scenery contracts.ObservedScenery
-		dist    float64
+		id   contracts.SceneryID
+		dist float64
 	}
 	var found []ranked
-	for i, p := range s.bundle.props {
-		pivot := contracts.Vec3{X: p.X, Y: p.Y, Z: p.Z}
+	add := func(id contracts.SceneryID, pivot contracts.Vec3) {
 		d := dist2(from, pivot)
-		if d > float64(vision*vision) || s.isCleared(i) || !s.visiblePivot(eye, pivot) {
+		if d <= float64(vision*vision) && s.visiblePivot(eye, pivot) {
+			found = append(found, ranked{id, d})
+		}
+	}
+	for i, p := range s.bundle.props {
+		if !s.isCleared(i) {
+			add(p.ID, contracts.Vec3{X: p.X, Y: p.Y, Z: p.Z})
+		}
+	}
+	// Recruits sort after every named owner and export, including tombstones.
+	first, _ := s.plants.index(contracts.PlantKey(fmt.Sprintf("scn_%06d", s.bundle.firstPlantOrdinal())))
+	recruits := s.plants.Records[first:]
+	for i := range recruits {
+		p := &recruits[i]
+		add(contracts.SceneryID(p.ID), s.plantPivot("", p.Support))
+	}
+	slices.SortFunc(found, func(a, b ranked) int { return cmp.Or(cmp.Compare(a.dist, b.dist), compareScenery(a.id, b.id)) })
+	limit := min(len(found), maxObservedScenery)
+	out := make([]contracts.ObservedScenery, 0, limit)
+	for _, r := range found[:limit] {
+		o, why := s.sceneryOwner(r.id)
+		if why != "" {
 			continue
 		}
-		kind := s.bundle.sceneryKind(i)
-		found = append(found, ranked{contracts.ObservedScenery{ID: p.ID, Kind: kind.Kind, Position: pivot,
-			Clearable: kind.Clear != nil, Gatherable: kind.Gather != nil && s.gathersLeft(i) > 0}, d})
+		sc := contracts.ObservedScenery{ID: r.id, Position: o.pivot}
+		if o.prop >= 0 {
+			sc.Kind = s.bundle.sceneryKind(o.prop).Kind
+		} else {
+			sc.Kind = o.plant.Species
+		}
+		clear := s.inSceneryReach(from, contracts.ActionKindClear, o.box)
+		gather := s.inSceneryReach(from, contracts.ActionKindGather, o.box)
+		if p := o.plant; p != nil {
+			sp := s.bundle.species[p.Species]
+			sc.Stage, sc.Condition = new(p.Stage), new(plantCondition(p.ConditionPermille))
+			if clear {
+				bundle, _ := p.clearOffer(sp)
+				sc.Clearable = len(bundle) > 0
+			}
+			if gather {
+				for _, stock := range p.Products {
+					y := sp.yields[stock.ItemType]
+					if y.Mode == contracts.PlantYieldModeGather && slices.Contains(y.Stages, p.Stage) {
+						fill := observedResource(&contracts.ResourceNode{Quantity: stock.Quantity, MaxQuantity: y.Quantity}).Fill
+						sc.Products = append(sc.Products, contracts.PlantProduct{ItemType: stock.ItemType, Fill: fill})
+					}
+				}
+				sc.Gatherable = len(sc.Products) > 0
+			}
+		} else {
+			kind := s.bundle.sceneryKind(o.prop)
+			sc.Clearable = clear && kind.Clear != nil
+			sc.Gatherable = gather && s.gathersLeft(o.prop) > 0
+		}
+		out = append(out, sc)
 	}
-	slices.SortFunc(found, func(a, b ranked) int {
-		return cmp.Or(cmp.Compare(a.dist, b.dist), cmp.Compare(a.scenery.ID, b.scenery.ID))
-	})
-	out := make([]contracts.ObservedScenery, 0, min(len(found), maxObservedScenery))
-	for _, r := range found[:min(len(found), maxObservedScenery)] {
-		out = append(out, r.scenery)
-	}
-	return out, len(s.bundle.props)
+	return out, len(s.bundle.props) + len(recruits)
 }
 
 // observedResource uses the same fill bands as the rendered resource.
