@@ -328,15 +328,15 @@ Run all commands in the worktree under `mise exec --` with `OPENAI_API_KEY`, ope
 
 **Interfaces.** Consume ordered `seedTransition` ranges from T8. Produce `(*State).VisitSeedTransfers(visit func(SeedTransfer))` and `(*lineage).advance(s *world.State) []contracts.LabLineageEntry`. Pass `contracts.LabTraceSelection` through `LabInputs` and save the trace cursor in `LabCheckpoint`.
 
-- [ ] **Red.** `TestW4Lineage` selects the second sibling, merges two equal-age lots, restores immediately, then loses the selected descendant. Assert `if hashOn != hashOff || eventsOn != eventsOff || !slices.Equal(trace, resumed) { t.Fatal("observer effect") }` using canonical digests and ordered trace IDs. Compare the next RNG word too.
+- [x] **Red.** `TestW4Lineage` selects the second sibling, merges two equal-age lots, restores immediately, then loses the selected descendant. Assert `if hashOn != hashOff || eventsOn != eventsOff || !slices.Equal(trace, resumed) { t.Fatal("observer effect") }` using canonical digests and ordered trace IDs. Compare the next RNG word too.
 
-- [ ] Run `go test ./internal/runtime -run "W4Lineage|LabInputs" -count=1`. Expect failure. An ordinal cannot be recovered after a merge.
+- [x] Run `go test ./internal/runtime -run "W4Lineage|LabInputs" -count=1`. Expect failure. An ordinal cannot be recovered after a merge.
 
-- [ ] **Implement.** Expose detached, in-process ranges only. Hold the selected ordinal in a lab-only cursor, never in `State`. Use zero-based lot ordinal in parent and release order, remap the selected offset through stable splits, track first viable offspring even when it later fails, and terminate with a cause. Bound to 32 generations with an explicit limit marker. Bind selection and continuation to the lab checkpoint digest outside `State.Hash`. Reject a changed selection. Resume before emitting the first post-checkpoint sample.
+- [x] **Implement.** Expose detached, in-process ranges only. Hold the selected ordinal in a lab-only cursor, never in `State`. Use zero-based lot ordinal in parent and release order, remap the selected offset through stable splits, track first viable offspring even when it later fails, and terminate with a cause. Bound to 32 generations with an explicit limit marker. Bind selection and continuation to the lab checkpoint digest outside `State.Hash`. Reject a changed selection. Resume before emitting the first post-checkpoint sample.
 
-- [ ] **Green.** Repeat the focused command and require PASS. Verify the original world hash, event cursor, RNG and sibling results are identical with tracing disabled.
+- [x] **Green.** Repeat the focused command and require PASS. Verify the original world hash, event cursor, RNG and sibling results are identical with tracing disabled.
 
-- [ ] Commit `Follow a designated seed lineage across merges and restart`.
+- [x] Commit `Follow a designated seed lineage across merges and restart`.
 
 ### Task 17 · 3D · Stage plant updates and resync atomically ★
 
@@ -637,3 +637,9 @@ Controller compared uncompressed exports. Only plants and fingerprint changed. A
 `go test ./cmd/worldlab -run TestW4Products -count=1` went red then green across 21 products and 84 eligibility and rejection arms, repeats, seed comparisons and reed clearing. `make test` and `pnpm --filter @symbios/web assets:check` passed. PostgreSQL, smoke and visual checks skipped.
 
 Controller verified matching paid stock, inventory deltas and refusal tests. `6ccd52c` adds a structural reserve on one product so the same shrub can yield three gathered reeds and two more on clear. Young pines retain two logs plus one sapling.
+
+### T16 · `5c717a6..37208ce`
+
+`go test ./internal/runtime -run "W4Lineage|LabInputs" -count=1` went red then green. `make test` passed. PostgreSQL and smoke skipped.
+
+★ Review approved the private cursor, merged sibling ordinal and observation neutrality. The test tracked a release at tick 1,500 through a checkpoint to expiry at 2,100. T19 adds a resumed event digest comparison.
