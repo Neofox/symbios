@@ -411,7 +411,7 @@ async function main(): Promise<void> {
             return plant?.label ?? plant?.assetId.split(".").at(-1)?.replaceAll("_", " ");
           },
         } : {}),
-        calendar: store.environment?.region && world.climate ? calendarLabel(store.simMillis, world.clock, world.climate.yearLengthDays) : undefined,
+        calendar: store.environment?.region ? calendarLabel(store.simMillis, world.clock, world.climate.yearLengthDays) : undefined,
         environment: store.environment,
         water: sync.store?.water,
         creature: store.entities.get("ent_000001"),
