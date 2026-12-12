@@ -3138,7 +3138,7 @@ export const ObservationFixtures: Readonly<Record<string, T.Observation>> = {
           "y": 1,
           "z": -3.375
         },
-        "clearable": true,
+        "clearable": false,
         "gatherable": false
       },
       {
@@ -3160,7 +3160,7 @@ export const ObservationFixtures: Readonly<Record<string, T.Observation>> = {
           "y": 3.5,
           "z": -16.3125
         },
-        "clearable": true,
+        "clearable": false,
         "gatherable": false
       },
       {
@@ -3171,7 +3171,7 @@ export const ObservationFixtures: Readonly<Record<string, T.Observation>> = {
           "y": 1,
           "z": -18.625
         },
-        "clearable": true,
+        "clearable": false,
         "gatherable": false
       },
       {
@@ -3193,7 +3193,7 @@ export const ObservationFixtures: Readonly<Record<string, T.Observation>> = {
           "y": 4.5,
           "z": -23.25
         },
-        "clearable": true,
+        "clearable": false,
         "gatherable": false
       },
       {
@@ -3204,8 +3204,8 @@ export const ObservationFixtures: Readonly<Record<string, T.Observation>> = {
           "y": 3.5,
           "z": -8.5
         },
-        "clearable": true,
-        "gatherable": true
+        "clearable": false,
+        "gatherable": false
       }
     ],
     "water": [
