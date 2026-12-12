@@ -199,3 +199,28 @@ func TestW4PlantBudgetCorruption(t *testing.T) {
 		}
 	}
 }
+
+func TestW4PlantBudgetPrematureReturn(t *testing.T) {
+	s, d := budgetLitter(t)
+	for _, age := range []int64{0, d / 2} {
+		w := s.Clone()
+		w.plants.detach()
+		requireSoilStep(t, w.decayLitter(age))
+		l := &w.plants.Litter[0]
+		if l.NutrientRemainder != 0 || l.Held != 0 {
+			t.Fatal(l)
+		}
+		l.Held = l.Nutrients
+		raw, err := w.MarshalCheckpoint()
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err = RestoreCheckpoint(raw, w.bundle); err == nil {
+			t.Errorf("accepted %d held nutrients at age %d", l.Held, age)
+		}
+		before := mustHash(t, w)
+		if w.decayLitter(1) == nil || before != mustHash(t, w) {
+			t.Errorf("premature return at age %d", age)
+		}
+	}
+}

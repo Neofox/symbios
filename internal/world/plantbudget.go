@@ -209,10 +209,11 @@ func (s *State) checkPlantBalance() error {
 // Linear release with the original rate, even after earlier whole quanta
 // have left. remaining * duration - carry = original * (duration - age).
 // The products can exceed 64 bits. The quotient never exceeds fieldLimit.
-func decayQuantum(remaining, carry, age, duration, dt int64) (int64, int64, error) {
-	if remaining < 0 || remaining > fieldLimit || age < 0 || age > duration || carry < 0 || carry >= duration || dt < 0 {
+func decayQuantum(total, held, carry, age, duration, dt int64) (int64, int64, error) {
+	if held < 0 || held > total || total > fieldLimit || age < 0 || age > duration || carry < 0 || carry >= duration || dt < 0 {
 		return 0, 0, fmt.Errorf("world: invalid litter decay")
 	}
+	remaining := total - held
 	if age == duration {
 		if remaining != 0 || carry != 0 {
 			return 0, 0, fmt.Errorf("world: unfinished litter decay")
@@ -227,7 +228,8 @@ func decayQuantum(remaining, carry, age, duration, dt int64) (int64, int64, erro
 		return 0, 0, fmt.Errorf("world: invalid decay carry")
 	}
 	rate, r := bits.Div64(hi, lo, left)
-	if r != 0 || rate > uint64(fieldLimit) {
+	// The original stock must also cover all mineralized units still held here.
+	if r != 0 || rate < uint64(total) || rate > uint64(fieldLimit) {
 		return 0, 0, fmt.Errorf("world: invalid decay rate")
 	}
 	hi, lo = bits.Mul64(rate, min(left, uint64(dt)))
@@ -238,14 +240,11 @@ func decayQuantum(remaining, carry, age, duration, dt int64) (int64, int64, erro
 }
 
 func (l *plantLitter) advance(duration, dt int64) (int64, error) {
-	if l.Held < 0 || l.Held > l.Nutrients || l.Nutrients > fieldLimit {
-		return 0, fmt.Errorf("world: invalid held nutrients")
-	}
-	m, mr, err := decayQuantum(l.Mass, l.MassRemainder, l.AgeMS, duration, dt)
+	m, mr, err := decayQuantum(l.Mass, 0, l.MassRemainder, l.AgeMS, duration, dt)
 	if err != nil {
 		return 0, err
 	}
-	n, nr, err := decayQuantum(l.Nutrients-l.Held, l.NutrientRemainder, l.AgeMS, duration, dt)
+	n, nr, err := decayQuantum(l.Nutrients, l.Held, l.NutrientRemainder, l.AgeMS, duration, dt)
 	if err != nil {
 		return 0, err
 	}
