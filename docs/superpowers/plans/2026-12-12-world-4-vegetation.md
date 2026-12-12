@@ -232,15 +232,15 @@ Run all commands in the worktree under `mise exec --` with `OPENAI_API_KEY`, ope
 
 **Interfaces.** Consume `plantBalance`, `Cell` and T9 occupancy. Produce `(*State).editPlantBed(bed Cell, excavated bool) error` in `plantedits.go` and hook it into accepted cell writes.
 
-- [ ] **Red.** `TestW4PlantBed` covers a buried lot with 3 nutrients, a deck and an overlapping zone split. Assert `if excavatedDelta != 3 || upperBedSeeds != 0 { t.Fatal(report) }` for a fixture with zero loose soil stock. Repeat an uncovered decay and an inventory rejection. Dig a supporting cell while a living trunk occupies it.
+- [x] **Red.** `TestW4PlantBed` covers a buried lot with 3 nutrients, a deck and an overlapping zone split. Assert `if excavatedDelta != 3 || upperBedSeeds != 0 { t.Fatal(report) }` for a fixture with zero loose soil stock. Repeat an uncovered decay and an inventory rejection. Dig a supporting cell while a living trunk occupies it.
 
-- [ ] Run `go test ./internal/world -run "W4PlantBed|SoilEdit|Dig|Build" -count=1`. Expect failure. Edits orphan, duplicate or teleport stored nutrients.
+- [x] Run `go test ./internal/world -run "W4PlantBed|SoilEdit|Dig|Build" -count=1`. Expect failure. Edits orphan, duplicate or teleport stored nutrients.
 
-- [ ] **Implement.** Preserve surviving support identity and buried ages on cover. Disallow germination while covered. Hold inaccessible returns until uncovering. Debit seed and litter stock once on actual support excavation, separate from W3 soil exports. Preserve rejection of unsupported actors or props, clear living occupants through existing legal actions, and recompute affected zone memberships before the next grant.
+- [x] **Implement.** Preserve surviving support identity and buried ages on cover. Disallow germination while covered. Hold inaccessible returns until uncovering. Debit seed and litter stock once on actual support excavation, separate from W3 soil exports. Preserve rejection of unsupported actors or props, clear living occupants through existing legal actions, and recompute affected zone memberships before the next grant.
 
-- [ ] **Green.** Repeat the focused command and require PASS. Verify split, rejoin, failed edit and checkpoint variants with independent ledgers.
+- [x] **Green.** Repeat the focused command and require PASS. Verify split, rejoin, failed edit and checkpoint variants with independent ledgers.
 
-- [ ] Commit `Keep seed and litter balances attached to their support`.
+- [x] Commit `Keep seed and litter balances attached to their support`.
 
 ### Task 11 · World · Expose and harvest only real stock ★
 
@@ -601,3 +601,9 @@ Controller review approved species validation and all three named records. The F
 `go test ./internal/world -run "W4Canopy|Sight|Movement|Navigation" -count=1` went red then green. `go test ./internal/world -run "W4Seeds|W4Growth" -count=1` and `go test ./internal/world -run "W4|W3Occlusion|DynamicFootprints|Move|Walk|Replan" -count=1` passed after correcting ground visibility and asset checks. T7 and T8 follow-ups covered.
 
 ★ Review found that equal-size models could change a walkable stem into a blocker on death or return from fruiting. `5ed5558` rejects unsafe forced transitions. `go test ./internal/world -run "W4CanopyForcedVariants" -count=1` went red then green. `make test` passed. Re-review approved. PostgreSQL and smoke skipped.
+
+### T10 · `e8c6e60..f2c935e`
+
+`go test ./internal/world -run "W4PlantBed|SoilEdit|Dig|Build" -count=1` went red on omitted exports, invalid saved lots and a partial edit, then passed. `go test ./internal/world -run "W4AllocationSplit" -count=1` and `make test` passed. PostgreSQL and smoke skipped.
+
+★ Independent review approved the support-specific edits, receipts, split and rejoin. T5 follow-up resolved with distinct carries. The existing W3 terrain rules remain in place. T11 handles clearing and T16 must read transitions on every tick, including excavation between growth steps.
