@@ -23,7 +23,6 @@ import (
 	"symbios/internal/runtime"
 	"symbios/internal/store"
 	"symbios/internal/store/filelog"
-	"symbios/internal/world"
 )
 
 type config struct {
@@ -116,12 +115,6 @@ func main() {
 		log.Error("runtime: exiting", "err", err)
 		os.Exit(1)
 	}
-}
-
-// productionSystems are the world systems the runtime steps before the
-// actions. World Lab uses the same runtime builder.
-func productionSystems() []world.System {
-	return runtime.ProductionSystems()
 }
 
 func run(log *slog.Logger) error {
@@ -315,14 +308,14 @@ func startWorld(ctx context.Context, cfg config, log *slog.Logger, data runtime.
 	worldID := data.Manifest.WorldID
 	cursor := events.Cursor(worldID)
 	if cursor == 0 {
-		rt, err := runtime.New(rcfg, data, productionSystems(), events)
+		rt, err := runtime.New(rcfg, data, runtime.ProductionSystems(), events)
 		if err != nil {
 			return nil, err
 		}
 		return rt, rt.Start(ctx)
 	}
 	began := time.Now()
-	rt, err := runtime.Restore(ctx, rcfg, data, productionSystems(), events)
+	rt, err := runtime.Restore(ctx, rcfg, data, runtime.ProductionSystems(), events)
 	if err != nil {
 		return nil, err
 	}

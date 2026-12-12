@@ -152,10 +152,15 @@ func (r *Runtime) publish(events []contracts.WorldEvent, bump bool) {
 		frames = append(frames, &Frame{Message: contracts.StreamMessage{DeltaMessage: &contracts.DeltaMessage{Delta: delta}}, State: stateOf(snap)})
 	}
 	for _, s := range slices.Clone(r.subs) {
+		// Reserve the entire commit, including its delta, before sending
+		// any part. All writers hold mu. Readers can only free more slots.
+		if cap(s.frames)-len(s.frames) < len(frames) {
+			r.remove(s)
+			close(s.dropped)
+			continue
+		}
 		for _, f := range frames {
-			if r.send(s, f); s.gone {
-				break
-			}
+			s.frames <- f
 		}
 	}
 }

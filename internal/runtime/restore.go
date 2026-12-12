@@ -77,6 +77,20 @@ func Restore(ctx context.Context, cfg Config, data WorldData, systems []world.Sy
 	if err != nil {
 		return nil, fmt.Errorf("runtime: restore the tick-%d checkpoint: %w", cp.Tick, err)
 	}
+	// Replay checks every event after the cursor, but cannot detect a
+	// prefix stranded at the cursor when the log ends there.
+	if cp.EventCursor > 0 {
+		page, _, err := log.After(ctx, worldID, cp.EventCursor-1, 1)
+		if err != nil {
+			return nil, fmt.Errorf("runtime: read checkpoint boundary: %w", err)
+		}
+		if len(page) != 1 || contracts.EventCursor(page[0].Seq) != cp.EventCursor {
+			return nil, fmt.Errorf("%w: missing event at checkpoint cursor %d", ErrReplayDiverged, cp.EventCursor)
+		}
+		if e := page[0].Payload.BlocksChangedEvent; e != nil && e.Cause == contracts.BlockChangeCauseVegetation && (e.Plants == nil || e.Plants.Part+1 != e.Plants.Parts) {
+			return nil, fmt.Errorf("%w: checkpoint cursor %d splits a plant batch", ErrReplayDiverged, cp.EventCursor)
+		}
+	}
 	admissions, err := log.Admissions(ctx, worldID, cp.EventCursor)
 	if err != nil {
 		return nil, fmt.Errorf("runtime: restore %s: admissions: %w", worldID, err)

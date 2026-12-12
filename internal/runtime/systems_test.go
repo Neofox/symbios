@@ -148,7 +148,7 @@ func TestUndeclaredEmitFailsTheRuntimeTick(t *testing.T) {
 	}
 }
 
-func TestW3Production(t *testing.T) {
+func TestW4Schedule(t *testing.T) {
 	data, err := runtime.LoadWorld("../../worlds/island", "../../assets/runtime")
 	if err != nil {
 		t.Fatal(err)
@@ -162,6 +162,7 @@ func TestW3Production(t *testing.T) {
 		{Name: "rain", Version: 2, Cadence: 5},
 		{Name: "soil", Version: 2, Cadence: 3000},
 		{Name: "liquids", Version: 4, Cadence: 5},
+		{Name: "vegetation", Version: 1, Cadence: 3000},
 		{Name: "actions", Version: 3, Cadence: 1},
 	}
 	if !slices.Equal(got, want) || world.CheckpointVersion != 11 {

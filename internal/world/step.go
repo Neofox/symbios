@@ -148,6 +148,9 @@ type checkpointBlocks struct {
 // MarshalCheckpoint serializes the complete state, including RNG and pending
 // commands, for atomic persistence.
 func (s *State) MarshalCheckpoint() ([]byte, error) {
+	if s.PlantBatchPending() {
+		return nil, fmt.Errorf("world: cannot checkpoint an incomplete plant batch")
+	}
 	rng, err := s.Rand.MarshalBinary()
 	if err != nil {
 		return nil, err

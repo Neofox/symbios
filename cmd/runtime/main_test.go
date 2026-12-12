@@ -48,18 +48,6 @@ func TestStartupRequiresConfiguredBlockExport(t *testing.T) {
 	}
 }
 
-// Production steps regional weather, rain, soil and liquids before actions;
-// runtime.New adds the action system after them.
-func TestProductionWeatherSchedule(t *testing.T) {
-	var names []string
-	for _, s := range productionSystems() {
-		names = append(names, s.Name())
-	}
-	if !slices.Equal(names, []string{"weather", "rain", "soil", "liquids"}) {
-		t.Fatalf("production systems %v, want [weather rain soil liquids]", names)
-	}
-}
-
 // storeEnv pins every variable loadConfig reads that an operator's shell
 // could otherwise leak into a test.
 func storeEnv(t *testing.T, kv map[string]string) {
@@ -255,7 +243,7 @@ func TestRuntimeRestartsFromAFileStore(t *testing.T) {
 	}
 }
 
-func TestStartupRefusesIncompatibleSavesBeforeWriting(t *testing.T) {
+func TestW4ScheduleRefusesIncompatibleSavesBeforeWriting(t *testing.T) {
 	data, err := runtime.LoadWorld("../../worlds/island", "../../assets/runtime")
 	if err != nil {
 		t.Fatal(err)
@@ -349,6 +337,11 @@ func TestStartupRefusesIncompatibleSavesBeforeWriting(t *testing.T) {
 		{"missing schedule", cp.Format, alter("schedule", ""), "schedule"},
 		{"null schedule", cp.Format, alter("schedule", "null"), "schedule"},
 		{"empty schedule", cp.Format, alter("schedule", "[]"), "schedule"},
+		{"wrong name", cp.Format, alterSchedule("vegetation", "name", `"vegetation"`, `"regrowth"`), "vegetation"},
+		{"wrong law", cp.Format, alterSchedule("vegetation", "version", "1", "2"), "vegetation"},
+		{"wrong cadence", cp.Format, alterSchedule("vegetation", "cadence", "3000", "3001"), "vegetation"},
+		{"wrong phase", cp.Format, alterSchedule("vegetation", "phase", "0", "1"), "vegetation"},
+		{"wrong bundle", cp.Format, alter("bundle", `"changed"`), "original bundle"},
 		{"missing phase", cp.Format, alterSchedule("weather", "phase", "0", ""), "schedule"},
 		{"null phase", cp.Format, alterSchedule("weather", "phase", "0", "null"), "schedule"},
 		{"prior liquid law", cp.Format, alterSchedule("liquids", "version", "4", "3"), "liquids"},

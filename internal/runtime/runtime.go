@@ -148,7 +148,7 @@ func newKernel(s *world.State, systems []world.System) (*world.Kernel, error) {
 
 // ProductionSystems is the shared fixed-step order before runtime actions.
 func ProductionSystems() []world.System {
-	return []world.System{world.WeatherSystem{}, world.RainSystem{}, world.SoilSystem{}, world.LiquidSystem{}}
+	return []world.System{world.WeatherSystem{}, world.RainSystem{}, world.SoilSystem{}, world.LiquidSystem{}, world.VegetationSystem{}}
 }
 
 func withActions(systems []world.System) []world.System {

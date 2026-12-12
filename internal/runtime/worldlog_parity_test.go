@@ -86,11 +86,11 @@ func TestWorldLogParityWithFile(t *testing.T) {
 				t.Fatalf("stopping at tick %d left no tail after the tick-%d checkpoint", stop, pgCP.Tick)
 			}
 
-			restoredPG, err := runtime.Restore(t.Context(), cfg, data, nil, pg)
+			restoredPG, err := runtime.Restore(t.Context(), cfg, data, runtime.ProductionSystems(), pg)
 			if err != nil {
 				t.Fatalf("restore from Postgres: %v", err)
 			}
-			restoredFile, err := runtime.Restore(t.Context(), cfg, data, nil, fl)
+			restoredFile, err := runtime.Restore(t.Context(), cfg, data, runtime.ProductionSystems(), fl)
 			if err != nil {
 				t.Fatalf("restore from the file log: %v", err)
 			}
@@ -109,7 +109,7 @@ func TestWorldLogParityWithFile(t *testing.T) {
 // returns the state hash there.
 func runStaged(t *testing.T, cfg runtime.Config, data runtime.WorldData, log runtime.EventLog, stop contracts.Tick) string {
 	t.Helper()
-	r, err := runtime.New(cfg, data, nil, log)
+	r, err := runtime.New(cfg, data, runtime.ProductionSystems(), log)
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -153,7 +153,7 @@ func coldEpochless(e contracts.WorldEvent) contracts.WorldEvent {
 // after Start, as cmd/runtime does.
 func startBreach(t *testing.T, data runtime.WorldData, cmds []contracts.ActionCommand, log runtime.EventLog) (*runtime.Runtime, *runtime.CommandScript) {
 	t.Helper()
-	r, err := runtime.New(restartConfig(), data, productionSystems(), log)
+	r, err := runtime.New(restartConfig(), data, runtime.ProductionSystems(), log)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -331,7 +331,7 @@ func restartMidDrain(t *testing.T, whole breachRun, data runtime.WorldData, cmds
 
 	log = open()
 	began := time.Now()
-	r, err := runtime.Restore(ctx, restartConfig(), data, productionSystems(), log)
+	r, err := runtime.Restore(ctx, restartConfig(), data, runtime.ProductionSystems(), log)
 	if err != nil {
 		t.Fatal(err)
 	}

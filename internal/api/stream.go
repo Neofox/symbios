@@ -26,7 +26,9 @@ import (
 // revision the client has not been sent. The only client message is resync;
 // anything else is answered with a non-fatal invalid_contract error.
 const (
-	streamQueue            = 256
+	// Leave the ordinary 256-frame headroom alongside a complete
+	// replacement of 32,768 owners by 32,768 others (ADR 0015).
+	streamQueue            = 256 + 1024
 	defaultStreamHeartbeat = 2 * time.Second
 	maxClientMessage       = 4 << 10
 	clientErrorReplies     = 4

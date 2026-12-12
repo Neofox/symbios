@@ -1,12 +1,22 @@
 package runtime_test
 
 import (
+	"context"
+	"fmt"
+	"log/slog"
+	"net/http/httptest"
 	"reflect"
 	"slices"
+	"strings"
 	"testing"
+	"time"
+
+	"github.com/coder/websocket"
 
 	"symbios/generated/go/contracts"
+	"symbios/internal/api"
 	"symbios/internal/runtime"
+	"symbios/internal/world"
 )
 
 // oakWalk walks the creature to the old oak, far enough to span many ticks.
@@ -385,4 +395,135 @@ func TestEditTickPublishesEventsBeforeDelta(t *testing.T) {
 		return
 	}
 	t.Fatal("the staged dig never completed")
+}
+
+// A transport fixture injects drafts only. Actual state and fingerprint
+// changes are tested against the live population in TestW4Restart.
+type replacementFrames struct {
+	drafts []world.EventDraft
+}
+
+func (replacementFrames) Name() string             { return "transport fixture" }
+func (replacementFrames) Dirty(*world.State) []int { return nil }
+func (replacementFrames) Spec() world.SystemSpec {
+	return world.SystemSpec{Version: 1, Emits: []string{"blocks_changed"}}
+}
+func (replacementFrames) Cadence(*world.State) int                     { return 1 }
+func (f replacementFrames) Step(_ *world.State, out *world.StepOutput) { out.Events = f.drafts }
+
+func TestW4MaximumStream(t *testing.T) {
+	data := grove(t)
+	state, err := world.NewState(data.Bundle, data.Entities)
+	if err != nil {
+		t.Fatal(err)
+	}
+	opening, err := state.BlockWorld(nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	const parts = 1024
+	fixture := replacementFrames{}
+	for part := range parts {
+		edits := &contracts.PlantEdits{Part: int64(part), Parts: parts, Removed: []contracts.PlantKey{}, Upserts: []contracts.PublicPlant{}}
+		for j := range 64 {
+			id := contracts.PlantKey(fmt.Sprintf("scn_%06d", 100000+part*64+j))
+			if part < parts/2 {
+				edits.Removed = append(edits.Removed, id)
+			} else {
+				p := opening.Plants[0]
+				p.OwnerID = id
+				edits.Upserts = append(edits.Upserts, p)
+			}
+		}
+		b := &contracts.BlocksChangedEvent{
+			Cause: "vegetation", Plants: edits, Changes: []contracts.BlockCellChange{},
+			Chunks: []contracts.BlockChunkStamp{}, Scenery: []contracts.SceneryChange{},
+			Water: contracts.WaterChange{Bodies: []contracts.WaterBody{}, Removed: []contracts.WaterBodyID{}},
+		}
+		fixture.drafts = append(fixture.drafts, world.EventDraft{Payload: contracts.WorldEventPayload{BlocksChangedEvent: b}})
+	}
+	t.Run("truncated before commit", func(t *testing.T) {
+		log := runtime.NewMemoryEventLog()
+		cfg := runtime.StagedConfig()
+		cfg.Logger = slog.New(slog.DiscardHandler)
+		prefix := replacementFrames{drafts: fixture.drafts[:1]}
+		r, err := runtime.New(cfg, data, []world.System{prefix}, log)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := r.Tick(t.Context()); err == nil || !strings.Contains(err.Error(), "incomplete plant batch") || log.Cursor(r.WorldID()) != 0 {
+			t.Fatal("truncated draft", err)
+		}
+	})
+	log := runtime.NewMemoryEventLog()
+	r, err := runtime.New(runtime.StagedConfig(), data, []world.System{fixture}, log)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := r.Start(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	slow := r.Subscribe(parts) // just short of the final delta
+	defer slow.Close()
+	drain(t, slow)
+	server := &api.Server{Runtime: r, Events: log, StreamHeartbeat: time.Minute}
+	srv := httptest.NewServer(server.Handler())
+	defer srv.Close()
+	ctx, cancel := context.WithTimeout(t.Context(), 30*time.Second)
+	defer cancel()
+	const base = "/v1/worlds/wld_island/"
+	conn, _, err := websocket.Dial(ctx, "ws"+strings.TrimPrefix(srv.URL, "http")+base+"stream", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer conn.Close(websocket.StatusNormalClosure, "")
+	read := func() contracts.StreamMessage {
+		_, raw, err := conn.Read(ctx)
+		if err != nil {
+			t.Fatal(err)
+		}
+		m, err := contracts.Decode[contracts.StreamMessage](raw)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return m
+	}
+	if read().HelloMessage == nil || read().SnapshotMessage == nil {
+		t.Fatal("handshake")
+	}
+	if err := r.Tick(ctx); err != nil {
+		t.Fatal(err)
+	}
+	select {
+	case <-slow.Dropped():
+	default:
+		t.Fatal("slow subscriber kept")
+	}
+	if len(slow.Frames()) != 0 {
+		t.Errorf("queued %d frames of an incomplete revision", len(slow.Frames()))
+	}
+	for i := range parts {
+		m := read()
+		if m.EventMessage == nil || m.EventMessage.Event.Seq != contracts.EventSeq(i+2) || m.EventMessage.Event.Payload.BlocksChangedEvent.Plants.Part != int64(i) {
+			t.Fatal("stream gap", i)
+		}
+	}
+	if m := read(); m.DeltaMessage == nil || r.Snapshot().Blocks.Revision != parts+1 {
+		t.Fatal("no matching revision")
+	}
+	after := contracts.EventCursor(1)
+	for _, n := range []int{500, 500, 24} {
+		w := httptest.NewRecorder()
+		srv.Config.Handler.ServeHTTP(w, httptest.NewRequest("GET", fmt.Sprintf("%sevents?after=%d&limit=500", base, after), nil))
+		page, err := contracts.Decode[contracts.EventPage](w.Body.Bytes())
+		if err != nil || len(page.Events) != n || page.Cursor != after+contracts.EventCursor(n) || page.HasMore != (n == 500) {
+			t.Fatal(after, n, err)
+		}
+		for _, e := range page.Events {
+			if e.Payload.BlocksChangedEvent.Plants.Part != int64(after)-1 {
+				t.Fatal("page gap", after)
+			}
+			after++
+		}
+	}
 }

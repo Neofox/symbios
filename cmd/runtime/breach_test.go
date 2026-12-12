@@ -31,7 +31,7 @@ const breachEndBodies = `[
 ]`
 
 // TestBreachScriptCompletes (plan 5, Task 12): scripts/examples/breach.json
-// runs on the installed island under productionSystems(). It breaches the
+// runs on the installed island under runtime.ProductionSystems(). It breaches the
 // pond (G3: dig the bank from the pond) and then the lake (G2: dig the
 // pond_bed under the lake's edge from (419,27,201)). Every command
 // completes; the pond ends at 365 mm over 73 cells; a flow event shows the
@@ -47,7 +47,7 @@ func TestBreachScriptCompletes(t *testing.T) {
 		t.Fatal(err)
 	}
 	log := runtime.NewMemoryEventLog()
-	r, err := runtime.New(runtime.Config{CheckpointEveryTicks: 600, Logger: slog.New(slog.DiscardHandler)}, data, productionSystems(), log)
+	r, err := runtime.New(runtime.Config{CheckpointEveryTicks: 600, Logger: slog.New(slog.DiscardHandler)}, data, runtime.ProductionSystems(), log)
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -121,6 +121,9 @@ func TestW4PlantDiff(t *testing.T) {
 		t.Fatal("unsorted")
 	}
 	requireSoilStep(t, s.StampBlocks(6, first))
+	if _, err := s.MarshalCheckpoint(); err == nil {
+		t.Fatal("checkpoint saved a partial batch")
+	}
 	bad = *last
 	edit = *last.Plants
 	edit.Removed = []c.PlantKey{"scn_1000000"}
@@ -132,14 +135,23 @@ func TestW4PlantDiff(t *testing.T) {
 	if rev, chunk := revisions(t, s, 0); rev != 7 || chunk != 0 {
 		t.Fatal(rev, chunk)
 	}
+	reconstructPlants(t, s, w, parts)
+}
+
+func reconstructPlants(t *testing.T, s *State, w c.BlockWorld, parts []EventDraft) {
+	t.Helper()
 	for _, d := range parts {
 		b := d.Payload.BlocksChangedEvent
 		for _, id := range b.Plants.Removed {
 			w.Plants = slices.DeleteFunc(w.Plants, func(p c.PublicPlant) bool { return p.OwnerID == id })
 		}
 		for _, p := range b.Plants.Upserts {
-			i := slices.IndexFunc(w.Plants, func(old c.PublicPlant) bool { return old.OwnerID == p.OwnerID })
-			w.Plants[i] = p
+			i, found := slices.BinarySearchFunc(w.Plants, p.OwnerID, func(old c.PublicPlant, key c.PlantKey) int { return blocks.ComparePlantKeys(old.OwnerID, key) })
+			if found {
+				w.Plants[i] = p
+			} else {
+				w.Plants = slices.Insert(w.Plants, i, p)
+			}
 		}
 		for _, sc := range b.Scenery {
 			w.Props[0].Cleared = &sc.Cleared
@@ -210,4 +222,23 @@ func TestW4PlantDiffNamed(t *testing.T) {
 			}
 		}
 	}
+}
+
+func TestW4PlantDiffRecruit(t *testing.T) {
+	s := seedWorld(t, c.SeedLot{Support: blockPos(8, 1, 8), Count: 1})
+	w, err := s.BlockWorld(nil)
+	requireSoilStep(t, err)
+	l := &s.plants.Lots[0]
+	l.SuitableMS = s.bundle.species[l.Species].stages["seed"].DurationMs - 300000
+	l.AgeMs = l.SuitableMS
+	s.Tick += c.Tick((SoilSystem{}).Cadence(s))
+	s.sampleSeedBeds()
+	var out StepOutput
+	requireSoilStep(t, s.vegetationStep(&out))
+	var q testSeq
+	q.commit(t, s, out)
+	if len(out.Events) != 1 || len(w.Plants) != 0 || len(s.publicPlants()) != 1 || s.BlocksFingerprint() == w.Fingerprint {
+		t.Fatal("missing birth or stale digest")
+	}
+	reconstructPlants(t, s, w, out.Events)
 }
