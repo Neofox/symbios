@@ -164,6 +164,11 @@ func sameSchedule(saved, now []ScheduleEntry) error {
 // with the drafts so far; the caller must drop the state.
 func (k *Kernel) Step(s *State) (StepOutput, error) {
 	s.Tick++
+	// A dig can consume seed ordinals between vegetation intervals. Keep
+	// this tick's vegetation and action receipts together in execution order.
+	if s.plants != nil {
+		s.plants.transitions = nil
+	}
 	var out StepOutput
 	for _, e := range k.systems {
 		if e.cadence == 0 || (int64(s.Tick)-int64(e.spec.Phase))%int64(e.cadence) != 0 {

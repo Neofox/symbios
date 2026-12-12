@@ -38,6 +38,8 @@ func (p *plantState) UnmarshalJSON(data []byte) error {
 
 func (p *plantState) clone() *plantState {
 	p.shared = true
+	// Later actions may append receipts on either side of a staged clone.
+	p.transitions = slices.Clip(p.transitions)
 	out := *p
 	out.RNG = p.RNG.clone()
 	return &out

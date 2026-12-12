@@ -215,6 +215,10 @@ func completeDig(s *State, actor *contracts.Entity, cmd contracts.ActionCommand,
 	if reason != "" {
 		return reason
 	}
+	if err := s.editPlantBed(c, true); err != nil {
+		out.Err = err
+		return contracts.ActionReasonCodePreconditionFailed
+	}
 	changes, ok := s.transferItems(actor, nil, s.digYieldAt(c, m))
 	if !ok {
 		return contracts.ActionReasonCodeInventoryFull // unreachable: checkDig planned this transfer
@@ -275,6 +279,10 @@ func completeBuild(s *State, actor *contracts.Entity, cmd contracts.ActionComman
 	c, m, reason := s.checkBuild(actor, cmd)
 	if reason != "" {
 		return reason
+	}
+	if err := s.editPlantBed(Cell{c.X, c.Y - 1, c.Z}, false); err != nil {
+		out.Err = err
+		return contracts.ActionReasonCodePreconditionFailed
 	}
 	item := cmd.Action.BuildBlockParams.ItemType
 	changes, ok := s.transferItems(actor, []contracts.ItemStack{{ItemType: item, Quantity: 1}}, nil)

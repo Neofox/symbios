@@ -36,8 +36,30 @@ func TestW4AllocationSplit(t *testing.T) {
 	}
 	plants := []c.Entity{plant("ent_zzz", 13, 6), plant("ent_aaa", 15, 4), plant("ent_mid", 17, 6)}
 	s := soilEditWithPlants(t, 1, terrain, false, plants)
+	s.bundle.manifest.Vegetation.SeedLots = []c.SeedLot{
+		{Species: "flora.carrot", Support: blockPos(15, 2, 6), Count: 3},
+		{Species: "flora.carrot", Support: blockPos(14, 2, 6), Count: 2},
+		{Species: "flora.carrot", Support: blockPos(16, 2, 6), Count: 1},
+	}
+	requireSoilStep(t, s.initPlants())
 	for i := range s.weather.Regions {
 		s.weather.Regions[i].CloudPermille = 0
+	}
+	// Distinct sub-unit carries expose any owner swap even when demands match.
+	offsets := map[c.PlantKey]int64{"ent_aaa": 7, "ent_mid": 19, "ent_zzz": 31}
+	for i := range s.plants.Records {
+		p := &s.plants.Records[i]
+		p.WaterRemainder, p.NutrientRemainder = offsets[p.ID], 2*offsets[p.ID]
+	}
+	checkCarries := func(w *State, steps int64) {
+		t.Helper()
+		for _, r := range w.plants.Records {
+			start := offsets[r.ID]
+			scale := w.Clock.DayLengthMillis * 1000
+			if start == 0 || r.WaterRemainder != (start+steps*2400*1000*300000)%scale || r.NutrientRemainder != (2*start+steps*48*1000*300000)%scale {
+				t.Fatal(steps, r)
+			}
+		}
 	}
 	for _, x := range []int{14, 16} {
 		bed := Cell{x, 2, 6}
@@ -55,10 +77,15 @@ func TestW4AllocationSplit(t *testing.T) {
 			t.Fatal(p)
 		}
 	}
+	checkCarries(s, 1)
 	s.admitRain(c.WeatherRegionNorthwest, 1)
 	soilAction(t, s, digAction(15, 2, 6), stack("block.loam", 1))
 	restored := requireRestores(t, s, "split with partial demand")
 	for _, w := range []*State{s, restored} {
+		checkCarries(w, 1)
+		if w.plants.ExcavatedNutrients != 3 || len(w.plants.Lots) != 2 || w.plants.Lots[0].Support != blockPos(14, 2, 6) || w.plants.Lots[1].Support != blockPos(16, 2, 6) {
+			t.Fatal(w.plants.Lots, w.plants.plantFlows)
+		}
 		var stocks []int64
 		for _, r := range w.plants.Records {
 			_, soil, ok := w.rootBed(&r)
@@ -71,13 +98,30 @@ func TestW4AllocationSplit(t *testing.T) {
 			t.Fatal(err)
 		}
 		for i, r := range w.plants.Records {
-			if r.CompetingWaterML != 0 || r.NutrientRemainder != 2*48*1000*300000 || r.WaterRequestedML != 17 || r.WaterUptakeML != min(17, stocks[i]) {
+			if r.CompetingWaterML != 0 || r.WaterRequestedML != 17 || r.WaterUptakeML != min(17, stocks[i]) {
 				t.Fatal(r, stocks)
 			}
 		}
-		if err := w.CheckFieldBalances(); err != nil {
-			t.Fatal(err)
+		checkCarries(w, 2)
+		requireSoilStep(t, w.CheckFieldBalances())
+		requireSoilStep(t, w.checkPlantBalance())
+		soilAction(t, w, buildAction("block.loam", 15, 2, 6))
+		checkCarries(w, 2)
+		requireSoilStep(t, w.allocateRoots(300000))
+		checkCarries(w, 3)
+		for _, r := range w.plants.Records {
+			_, soil, ok := w.rootBed(&r)
+			capacity, competing := int64(125000), int64(17)
+			if r.ID == "ent_mid" {
+				capacity, competing = 50000, 0
+			}
+			if !ok || soil.CapacityML != capacity || r.CompetingWaterML != competing {
+				t.Fatal(r, soil)
+			}
 		}
+		requireSoilStep(t, w.CheckFieldBalances())
+		requireSoilStep(t, w.checkPlantBalance())
+		checkCarries(requireRestores(t, w, "rejoined with partial demand"), 3)
 	}
 	if mustHash(t, s) != mustHash(t, restored) {
 		t.Fatal("restored allocation diverged")
