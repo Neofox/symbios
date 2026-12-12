@@ -33,6 +33,22 @@ func labTickLimit(clock contracts.ClockRules) contracts.Tick {
 }
 
 func run(args []string, progress io.Writer) error {
+	if len(args) > 0 && args[0] == "verify-vegetation" {
+		f := flag.NewFlagSet("verify-vegetation", flag.ContinueOnError)
+		f.SetOutput(progress)
+		dir := f.String("out", "", "run directory")
+		csvPath := f.String("csv", "", "optional new file for independently checked daily metrics")
+		if err := f.Parse(args[1:]); err != nil {
+			return err
+		}
+		if *dir == "" || f.NArg() != 0 {
+			return errors.New("verify-vegetation requires -out DIR")
+		}
+		if *csvPath == "" {
+			return verifyVegetation(*dir)
+		}
+		return writeVerification(*dir, *csvPath)
+	}
 	if len(args) > 0 && args[0] == "vegetation" {
 		return runVegetation(args[1:], progress)
 	}
@@ -43,7 +59,7 @@ func run(args []string, progress io.Writer) error {
 		return view(args[1:], progress)
 	}
 	if len(args) < 1 || args[0] != "weather" {
-		return errors.New("usage: worldlab vegetation -case NAME -seed N -out DIR | worldlab hydrology -case NAME -out DIR | worldlab view | worldlab weather -ticks N -sample-every N -csv FILE -summary FILE")
+		return errors.New("usage: worldlab verify-vegetation -out DIR | worldlab vegetation -case NAME -seed N -out DIR | worldlab hydrology -case NAME -out DIR | worldlab view | worldlab weather -ticks N -sample-every N -csv FILE -summary FILE")
 	}
 	f := flag.NewFlagSet("weather", flag.ContinueOnError)
 	f.SetOutput(progress)

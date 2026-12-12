@@ -1,9 +1,10 @@
 package world
 
 import (
+	"testing"
+
 	c "symbios/generated/go/contracts"
 	bt "symbios/internal/blocks/blockstest"
-	"testing"
 )
 
 func TestW4LocalWork(t *testing.T) {

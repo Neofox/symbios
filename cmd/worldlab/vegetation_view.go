@@ -24,9 +24,10 @@ import (
 )
 
 type vegetationView struct {
-	run   *vegetationRun
-	pages map[int64][]byte // immutable compressed generated pages, keyed by first sample index
-	trace []c.LabLineageEntry
+	run     *vegetationRun
+	pages   map[int64][]byte // immutable compressed generated pages, keyed by first sample index
+	trace   []c.LabLineageEntry
+	inspect func(c.LabVegetationSample) error // headless verification streams one sample at a time
 }
 
 func vegetationHandler(name, arm string, seed uint64, dir string) (http.Handler, error) {
@@ -232,6 +233,12 @@ func (v *vegetationView) readSamples(sum c.LabDigest, refs []c.LabVegetationChec
 			next += c.Tick(a.report.SampleEveryTicks)
 		}
 		last = s.Tick
+		if v.inspect != nil {
+			if err := v.inspect(s); err != nil {
+				return fmt.Errorf("tick %d: %w", s.Tick, err)
+			}
+			continue
+		}
 		page.Samples = append(page.Samples, s)
 		if len(page.Samples) == 64 || last == a.report.DurationTicks {
 			cursor := page.Cursor + int64(len(page.Samples))
