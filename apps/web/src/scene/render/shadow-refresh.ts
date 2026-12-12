@@ -7,10 +7,17 @@ const MAX_CACHE_MS = 2000;
 /** Schedules the island's directional shadow pass using the last map actually drawn. */
 export class ShadowRefresh {
   #dirty = true;
+  #vegetation: number | undefined;
   #lastMs = 0;
   #animated = false;
   readonly #view: CameraView = { target: [0, 0, 0], yaw: 0, pitch: 0, height: 0, perspective: false };
   readonly #sun: [number, number, number] = [0, 0, 0];
+
+  /** Product or condition edits may leave every visible caster unchanged. */
+  vegetation(revision: number | undefined): void {
+    if (revision !== this.#vegetation) this.invalidate();
+    this.#vegetation = revision;
+  }
 
   /** A caster, its visibility, the viewport or the upstream scene changed. */
   invalidate(): void {

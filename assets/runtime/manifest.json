@@ -653,7 +653,7 @@
     },
     {
       "assetId": "flora.apple_tree",
-      "version": 2,
+      "version": 3,
       "category": "flora",
       "source": {
         "path": "assets/source/biomes/flora.apple_tree.asset.ts",
@@ -661,8 +661,8 @@
       },
       "runtime": {
         "path": "assets/runtime/biomes/flora.apple_tree.glb",
-        "sizeBytes": 459196,
-        "triangles": 5730
+        "sizeBytes": 434176,
+        "triangles": 5168
       },
       "dimensionsVoxels": {
         "x": 54,
@@ -828,7 +828,7 @@
     },
     {
       "assetId": "flora.carrot",
-      "version": 2,
+      "version": 3,
       "category": "flora",
       "source": {
         "path": "assets/source/flora/flora.carrot.asset.ts",
@@ -836,8 +836,8 @@
       },
       "runtime": {
         "path": "assets/runtime/flora/flora.carrot.glb",
-        "sizeBytes": 79640,
-        "triangles": 922
+        "sizeBytes": 116408,
+        "triangles": 1426
       },
       "dimensionsVoxels": {
         "x": 11,
@@ -954,6 +954,49 @@
         "tool": "symbios-voxel-pipeline",
         "license": "LicenseRef-Symbios-Original",
         "notes": "Giant mushroom, landmark of the glowing mushroom glade (POI: mushroom_glade)."
+      }
+    },
+    {
+      "assetId": "flora.growth",
+      "version": 1,
+      "category": "flora",
+      "source": {
+        "path": "assets/source/flora/flora.growth.asset.ts",
+        "format": "procedural"
+      },
+      "runtime": {
+        "path": "assets/runtime/flora/flora.growth.glb",
+        "sizeBytes": 651780,
+        "triangles": 7222
+      },
+      "dimensionsVoxels": {
+        "x": 38,
+        "y": 22,
+        "z": 37
+      },
+      "boundsMeters": {
+        "min": {
+          "x": -1.125,
+          "y": 0,
+          "z": -1.125
+        },
+        "max": {
+          "x": 1.25,
+          "y": 1.375,
+          "z": 1.1875
+        }
+      },
+      "footprint": {
+        "width": 1,
+        "depth": 1
+      },
+      "blocksNavigation": false,
+      "animationClips": [],
+      "attachmentPoints": [],
+      "provenance": {
+        "author": "symbios-3d-lead",
+        "tool": "symbios-voxel-pipeline",
+        "license": "LicenseRef-Symbios-Original"
       }
     },
     {
@@ -1133,7 +1176,7 @@
     },
     {
       "assetId": "flora.plum",
-      "version": 1,
+      "version": 2,
       "category": "flora",
       "source": {
         "path": "assets/source/flora/flora.plum.asset.ts",
@@ -1141,8 +1184,8 @@
       },
       "runtime": {
         "path": "assets/runtime/flora/flora.plum.glb",
-        "sizeBytes": 492404,
-        "triangles": 6170
+        "sizeBytes": 471988,
+        "triangles": 5496
       },
       "dimensionsVoxels": {
         "x": 54,

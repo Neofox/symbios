@@ -59,6 +59,11 @@ export function isCanopy(name: string): boolean {
   return /^(?:canopy|needles)(?:__lod\d+)?__geo$/.test(name);
 }
 
+/** Orchard fruit uses the crown's coverage and must never obstruct the ray independently. */
+export function isCrownDetail(name: string): boolean {
+  return /^fruit_(?:full|partial)(?:__lod\d+)?__geo$/.test(name);
+}
+
 /** Opaque screen-door coverage. Matching discard positions on every leaf layer leave the creature visible. */
 export function canopyMaterial(base: Material, instanced: boolean): Material {
   const material = base.clone();

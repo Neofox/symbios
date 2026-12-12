@@ -170,6 +170,8 @@ export class EntityRegistry {
     const seen = new Set<string>();
     for (const id of store.sortedIds()) {
       const e = store.entities.get(id)!;
+      // The committed plant owns this pivot, including its picking and cutaway.
+      if (this.ground?.store.plant(id)) continue;
       seen.add(id);
       let v = this.#visuals.get(id);
       if (v && v.assetId !== e.assetId) {

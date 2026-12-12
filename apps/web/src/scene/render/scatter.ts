@@ -62,7 +62,7 @@ export interface Scatter {
    * Follows a verified update: regenerates the scatter chunks over `changedChunks` (block chunk
    * indices), or all of them when it is undefined. The volume must not change.
    */
-  setGround(ground: Ground, changedChunks?: readonly number[]): void;
+  setGround(ground: Ground, changedChunks?: readonly number[], changedPlants?: readonly string[]): void;
   stats(): { chunksBuilt: number; chunksVisible: number; instances: number };
   /** Removes the scatter and frees its instance buffers. */
   dispose(): void;
@@ -162,7 +162,7 @@ export async function buildScatter(initial: Ground, lib: AssetLibrary): Promise<
         const x = volume.origin.x + (tx + 0.5) * tile;
         const z = volume.origin.z + (tz + 0.5) * tile;
         const top = ground.exterior(x, z);
-        if (top === undefined) continue;
+        if (top === undefined || store.plantAt(top.block)) continue;
         const surface = slugs[top.material]!;
         let open: boolean | undefined;
         for (let li = 0; li < layers.length; li++) {
@@ -290,7 +290,8 @@ export async function buildScatter(initial: Ground, lib: AssetLibrary): Promise<
       for (const c of cells) hidden.add(c);
       dirty = true;
     },
-    setGround(next, changedChunks) {
+    setGround(next, changedChunks, changedPlants = []) {
+      const previous = ground.store;
       ground = next;
       const g = next.store.chunkGrid;
       const chunkMeters = next.store.volume.chunkSize * bm;
@@ -305,6 +306,14 @@ export async function buildScatter(initial: Ground, lib: AssetLibrary): Promise<
             for (let sx = Math.floor(bx / CHUNK); sx <= Math.floor((bx + chunkMeters - 1e-6) / CHUNK); sx++)
               if (sx < cw && sz < cd) redo.add(sz * cw + sx);
         }
+      // A plant edit need not write a single terrain chunk. Regenerate only
+      // on occupancy changes, checking exact XYZ at generation time.
+      for (const id of changedPlants) {
+        const a = previous.plant(id)?.support, b = next.store.plant(id)?.support;
+        if (a && b && a.x === b.x && a.y === b.y && a.z === b.z) continue;
+        for (const bed of [a, b]) if (bed) redo.add(Math.floor(bed.z * bm / CHUNK) * cw + Math.floor(bed.x * bm / CHUNK));
+      }
+      if (!redo.size) return;
       for (const i of redo) {
         boxes[i] = boxOf(i % cw, Math.floor(i / cw));
         chunks.delete(i);

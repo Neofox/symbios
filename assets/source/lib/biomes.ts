@@ -360,6 +360,8 @@ export function appleTree(ctx: BuildContext, seed: number): BuildResult {
   // empty macro cell beside a leaf clump and flush against it. Filling most of
   // a 4-voxel cell keeps the red dots at the 4× LOD as well.
   const fruit = c("apple.fruit");
+  const partial = new Vol(ctx, canopy.min, canopy.max);
+  const full = new Vol(ctx, canopy.min, canopy.max);
   const blossom = c("apple.blossom");
   const sides: V3[] = [
     [1, 0, 0],
@@ -374,7 +376,9 @@ export function appleTree(ctx: BuildContext, seed: number): BuildResult {
     if (cells.has(`${mx + dx},${my},${mz + dz}`)) continue;
     const x0 = (mx + dx) * m + (dx < 0 ? 1 : 0) + (dx === 0 ? Math.floor(ctx.hash3(mx, my, mz, seed + 9) * 2) : 0);
     const z0 = (mz + dz) * m + (dz < 0 ? 1 : 0) + (dz === 0 ? Math.floor(ctx.hash3(mx, my, mz, seed + 10) * 2) : 0);
-    canopy.box(x0, my * m, z0, x0 + 2, my * m + 2, z0 + 2, fruit);
+    // Two leaf faces can fill the same fruit cell. Keep both on one layer.
+    const crop = ctx.hash3(mx + dx, my, mz + dz, seed + 11) < 0.5 ? partial : full;
+    crop.box(x0, my * m, z0, x0 + 2, my * m + 2, z0 + 2, fruit);
   }
   // Blossoms: small pale patches on the sunlit top.
   const hit = (dir: V3, from: V3): V3 | undefined => {
@@ -406,6 +410,8 @@ export function appleTree(ctx: BuildContext, seed: number): BuildResult {
     parts: [
       trunk.part("trunk"),
       canopy.part("canopy", { sway: { fromY: 0, ramp: 36 } }, [0, 0, 0]),
+      partial.part("fruit_partial", { sway: { fromY: 0, ramp: 36 } }),
+      full.part("fruit_full", { sway: { fromY: 0, ramp: 36 } }),
       fallen.part("windfalls", { sway: { fromY: 8, ramp: 1 } }),
     ],
   };

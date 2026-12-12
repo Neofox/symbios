@@ -128,7 +128,7 @@ export class GroundContacts {
     this.#feet = [];
     if (ground === undefined) return;
     for (const prop of props) {
-      if (this.#contactsOf(prop) === undefined) continue;
+      if (this.#contactsOf(prop) === undefined || ground.store.plant(prop.id)) continue;
       this.#statics.set(prop.id, prop.cleared === true ? [] : this.#lay(prop, ground));
     }
   }
@@ -153,7 +153,7 @@ export class GroundContacts {
     for (const prop of props) {
       const patches = this.#statics.get(prop.id);
       if (patches === undefined) continue;
-      if (prop.cleared === true) {
+      if (prop.cleared === true || ground.store.plant(prop.id)) {
         for (const patch of patches) this.#drop(patch);
         this.#statics.set(prop.id, []);
       } else if (patches.length === 0 || patches.some(over)) {

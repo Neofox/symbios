@@ -28,6 +28,7 @@ import { AssetLibrary } from "./assets.ts";
 import { validateBlockAssets } from "./block-assets.ts";
 import { CameraRig } from "./camera.ts";
 import { approachCyclic, lightingFor, type LightingState } from "./daylight.ts";
+import { VegetationLayer } from "./vegetation.ts";
 import { EntityRegistry } from "./entities.ts";
 import { voxelMaterial, sceneUniforms } from "./materials.ts";
 import { RenderMetrics } from "./metrics.ts";
@@ -166,6 +167,8 @@ export class IslandScene {
   #contacts: GroundContacts | undefined;
   #propLights: ReturnType<typeof lightStaticProps> = [];
   props: PropField | undefined;
+  vegetation: VegetationLayer | undefined;
+  #building = false;
   /** Milliseconds per startup step, for the dev HUD and the perf report. */
   readonly loadTimings: Record<string, number> = {};
   readonly #ray = new Raycaster();
@@ -279,6 +282,7 @@ export class IslandScene {
     if (frame) this.#fields.apply(frame);
     else this.#fields.clear();
     this.entities.setPlantConditions(frame?.plants ?? []);
+    if (this.ground && !this.#building) this.vegetation?.setConditions(this.ground.store, frame?.plants ?? []);
   }
 
   /** Per-category visibility counters for the perf report. */
@@ -323,6 +327,7 @@ export class IslandScene {
         changedCells: undefined,
         cellBodies: undefined,
         changedScenery: store.clearedScenery(),
+        changedPlants: store.plants.map(p => p.ownerId),
       });
     }
   }
@@ -351,31 +356,38 @@ export class IslandScene {
     timed("water", () => this.water!.apply(ground, pub));
     timed("falls", () => this.falls!.apply(ground, pub));
     // Only an edit is drawn per changed chunk: a reload the feed redraws whole arrives as a baseline.
+    const terrainChanged = fresh || (!liquidOnly && pub.changedChunks.length > 0);
     if (fresh) timed("contacts", () => this.#contacts!.setGround(ground, pub.store.props));
-    else timed("contacts", () => this.#contacts!.update(ground, pub.store.props, pub.changedChunks));
+    else if (terrainChanged || pub.changedScenery.length) timed("contacts", () => this.#contacts!.update(ground, pub.store.props, pub.changedChunks));
     // The shadow ground keeps reading the previous Ground: its exterior columns are this one's.
-    if (!liquidOnly || this.#sunGround === undefined) this.#sunGround = timed("shadow ground", () => blockShadowGround(ground));
+    if (terrainChanged || this.#sunGround === undefined) this.#sunGround = timed("shadow ground", () => blockShadowGround(ground));
     if (fresh || this.fireflies === undefined) {
       this.fireflies?.dispose();
       this.fireflies = timed("fireflies", () => createFireflies(ground));
       this.scene.add(this.fireflies.points);
     } else timed("fireflies", () => this.fireflies!.reground(ground, pub.changedChunks, pub.changedBodies));
     if (generation !== undefined) void this.#buildStatic(generation);
-    else {
-      this.#scatter?.setGround(ground, pub.changedChunks);
+    else if (!this.#building) {
+      this.vegetation?.sync(pub.store, pub.changedPlants ?? []);
+      this.#scatter?.setGround(ground, pub.changedChunks, pub.changedPlants);
       // A baseline or reload builds its props from its store, cleared ones hidden (#buildStatic).
       this.props?.hide(pub.changedScenery.filter((id) => pub.store.isCleared(id)));
     }
     // Water is no shadow caster: a liquid-only edit leaves the shadow map as it is.
-    if (!liquidOnly) this.#shadows.invalidate();
+    if (terrainChanged || pub.changedScenery.some(id => pub.store.isCleared(id))) this.#shadows.invalidate();
   }
 
   /** Props and scatter of a new world, built aside, then swapped for the old ones. */
   async #buildStatic(generation: number): Promise<void> {
+    this.#building = true;
+    let vegetation: VegetationLayer | undefined;
     try {
       const built = this.ground!;
+      const assets = this.world.vegetation.species.flatMap(s => s.stages.flatMap(stage => stage.assets));
+      vegetation = await VegetationLayer.load(this.lib, assets, this.driver?.store.entities);
+      if (!this.#readiness.current(generation)) return;
       let start = performance.now();
-      const props = await buildProps(built.store.props, this.lib);
+      const props = await buildProps(built.store.props, this.lib, id => !!built.store.plant(id));
       measure("props", start);
       if (!this.#readiness.current(generation)) {
         props.dispose();
@@ -406,11 +418,15 @@ export class IslandScene {
         scatter.setGround(this.ground!);
         props.hide(this.ground!.store.clearedScenery());
       }
+      const current = this.ground!.store;
+      vegetation.sync(current, current.plants.map(p => p.ownerId));
+      this.vegetation?.dispose();
+      this.vegetation = vegetation;
       this.props?.dispose();
       this.#scatter?.dispose();
       this.props = props;
       this.#scatter = scatter;
-      this.static.add(props.group, scatter.group);
+      this.static.add(props.group, scatter.group, vegetation.group);
       freeze(props.group);
       freeze(scatter.group);
       this.#propLights = lights;
@@ -420,6 +436,9 @@ export class IslandScene {
     } catch (e) {
       if (this.#readiness.current(generation)) this.error = `props and scatter: ${message(e)}`;
       console.error(e);
+    } finally {
+      if (this.#readiness.current(generation)) this.#building = false;
+      if (this.vegetation !== vegetation) vegetation?.dispose();
     }
   }
 
@@ -540,6 +559,8 @@ export class IslandScene {
     if (this.#readiness.terrainFrame(terrain, this.ground !== undefined, TERRAIN_BUDGETS)) this.#shadows.invalidate();
     terrain?.update(cam, this.renderer.domElement.height);
     this.props?.update(cam, this.renderer.domElement.height, sightline, dt);
+    this.vegetation?.update(cam, this.renderer.domElement.height, sightline, dt);
+    this.#shadows.vegetation(this.vegetation?.shadowRevision);
     this.#scatter?.update(cam, this.renderer.domElement.height);
     if (this.entities.shadowRevision !== this.#casterRevision) {
       this.#shadows.invalidate();
@@ -633,7 +654,7 @@ export class IslandScene {
 
   pick(x: number, y: number): string | undefined {
     this.#setPickRay(x, y);
-    return this.entities.pick(this.#ray);
+    return this.entities.pick(this.#ray) ?? this.vegetation?.pick(this.#ray);
   }
 
   /** Pick the drawn block face, or the selected plant's root if its model is in front. */
@@ -641,9 +662,8 @@ export class IslandScene {
     if (!this.#fields || !this.ready || !this.#terrain || this.#terrain.busy) return undefined;
     this.#setPickRay(x, y);
     const hit = this.#ray.intersectObjects(this.#terrain.group.children.filter(mesh => mesh.visible), false)[0];
-    const entity = this.entities.pick(this.#ray, hit?.distance);
-    const plant = this.#fieldFrame?.plants.find(p => p.ownerId === entity);
-    if (plant) return plant.support;
+    const owner = this.vegetation?.pick(this.#ray, hit?.distance);
+    if (owner) return this.ground?.store.plant(owner)?.support;
     return hit?.face ? this.ground?.supportAtFace(hit.point, hit.face.normal) : undefined;
   }
 
@@ -653,6 +673,7 @@ export class IslandScene {
     this.#feed.detach();
     this.#readiness.begin();
     this.#terrain?.dispose();
+    this.vegetation?.dispose();
     this.props?.dispose();
     this.#scatter?.dispose();
     this.fireflies?.dispose();

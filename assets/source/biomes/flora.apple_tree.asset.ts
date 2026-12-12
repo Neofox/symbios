@@ -3,7 +3,7 @@ import { appleTree } from "../lib/biomes.ts";
 
 export default {
   assetId: "flora.apple_tree",
-  version: 2,
+  version: 3,
   category: "flora",
   footprint: { width: 2, depth: 2 },
   blocksNavigation: true,

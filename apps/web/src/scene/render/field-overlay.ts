@@ -4,7 +4,7 @@ import {
 } from "three";
 import type { CameraView } from "./camera.ts";
 
-function surfaceCenter(v: BlockVolumeSpec, bed: BlockPos): [number, number, number] {
+export function surfaceCenter(v: BlockVolumeSpec, bed: BlockPos): [number, number, number] {
   const b = v.blockMeters;
   return [v.origin.x + (bed.x + 0.5) * b, v.origin.y + (bed.y + 1) * b, v.origin.z + (bed.z + 0.5) * b];
 }

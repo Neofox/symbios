@@ -1,6 +1,4 @@
-// A carrot in tilled soil, one variant per growth stage (the renderer shows the
-// highest authored stage not beyond the current one): seed, sprout, young,
-// mature (also used for fruiting), withered.
+// Root, leaves, seed umbels and litter share one mound.
 import type { AssetSource, BuildContext, BuildResult } from "../../../apps/web/src/scene/voxel/asset.ts";
 import { Vol } from "../lib/kit.ts";
 
@@ -39,12 +37,21 @@ function build(ctx: BuildContext): BuildResult {
     v.box(-1, 1, -1, 0, 2, 0, c("carrot.orange"));
     leaves(v, 3, 2);
   });
-  const mature = stage((v) => {
+  const mature = (v: Vol) => {
     v.box(-3, 1, -3, 3, 3, 3, c("carrot.dark"));
     v.box(-4, 3, -3, 3, 5, 3, c("carrot.orange"));
     v.box(-3, 3, -4, 2, 5, 4, c("carrot.orange"));
     v.box(-3, 6, -2, 2, 6, 2, c("carrot.dark"));
     leaves(v, 7, 4);
+  };
+  const fruiting = stage(v => {
+    mature(v);
+    v.box(0, 9, 0, 0, 13, 0, c("carrot.leaf_light"));
+    for (const [x, z] of [[0, 0], [-2, 1], [2, 1], [0, -2]] as const) {
+      v.box(x, 12, z, 0, 12, 0, c("carrot.leaf_light"));
+      v.box(x - 1, 13, z - 1, x + 1, 13, z + 1, c("flower.white"));
+      v.set(x, 13, z, c("flower.center"));
+    }
   });
   const withered = stage((v) => {
     v.box(-1, 1, -1, 0, 2, 0, c("carrot.dark"));
@@ -60,7 +67,8 @@ function build(ctx: BuildContext): BuildResult {
       seed.part("stage_seed", { hints: { variant: { growthStage: "seed" } } }),
       sprout.part("stage_sprout", { sway, hints: { variant: { growthStage: "sprout" } } }),
       young.part("stage_young", { sway, hints: { variant: { growthStage: "young" } } }),
-      mature.part("stage_mature", { sway, hints: { variant: { growthStage: "mature" } } }),
+      fruiting.part("stage_fruiting", { sway, hints: { variant: { growthStage: "fruiting" } } }),
+      stage(mature).part("stage_mature", { sway, hints: { variant: { growthStage: "mature" } } }),
       withered.part("stage_withered", { hints: { variant: { growthStage: "withered" } } }),
     ],
   };
@@ -68,7 +76,7 @@ function build(ctx: BuildContext): BuildResult {
 
 export default {
   assetId: "flora.carrot",
-  version: 2,
+  version: 3,
   category: "flora",
   footprint: { width: 2, depth: 2 },
   blocksNavigation: false,

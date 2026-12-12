@@ -1,7 +1,7 @@
 import type { StaticProp } from "@symbios/contracts";
 import { BufferGeometry, type Camera, DynamicDrawUsage, Frustum, Group, InstancedBufferAttribute, InstancedMesh, type Material, Matrix4, type Object3D, type OrthographicCamera, type PerspectiveCamera, Quaternion, Sphere, Vector3 } from "three";
-import { AssetLibrary, type AssetPiece } from "./assets.ts";
-import { approachCoverage, canopyMaterial, type FollowSightline, isCanopy, OCCLUDING_COVERAGE } from "./follow-occlusion.ts";
+import { AssetLibrary, type AssetPiece, type AssetTemplate } from "./assets.ts";
+import { approachCoverage, canopyMaterial, type FollowSightline, isCanopy, isCrownDetail, OCCLUDING_COVERAGE } from "./follow-occlusion.ts";
 
 /**
  * Static props of the block world (BlockWorld.props: forests, boulders, cabin
@@ -45,11 +45,12 @@ interface BatchMesh {
 }
 
 interface InstancedAsset {
+  ids: string[];
   base: Matrix4[];
   centers: Vector3[];
   radius: number;
   batches: Batch[];
-  /** 1 for a hidden (cleared) instance, by local index; the cull skips it. */
+  /** 1 for a cleared instance, by local index. */
   hidden: Uint8Array;
   canopy?: { opacity: Float64Array; blocked: Uint8Array };
 }
@@ -72,73 +73,94 @@ export interface PropField {
   dispose(): void;
 }
 
-export async function buildProps(props: readonly StaticProp[], lib: AssetLibrary): Promise<PropField> {
-  const group = new Group();
-  group.name = "props";
+export async function buildProps(props: readonly StaticProp[], lib: AssetLibrary, adopted?: (id: string) => boolean): Promise<PropField> {
   const byAsset = new Map<string, StaticProp[]>();
+  const plants = new Set<string>();
   for (const p of props) {
+    // Retain the ID for cleared-overlay counts, but allocate no duplicate meshes.
+    if (adopted?.(p.id)) {
+      plants.add(p.id);
+      continue;
+    }
     const list = byAsset.get(p.assetId) ?? [];
     list.push(p);
     byAsset.set(p.assetId, list);
   }
+  return buildInstanceField(await Promise.all([...byAsset].map(async ([assetId, list]) => ({
+    assetId, list, tpl: await lib.get(assetId),
+  }))), plants);
+}
+
+export interface PlacementPose {
+  id: string;
+  x: number;
+  y: number;
+  z: number;
+  rotation: number;
+  yaw?: number;
+  cleared?: boolean;
+}
+
+/** Synchronous for vegetation edits: all stage templates were loaded at baseline. */
+export function buildInstanceField(groups: { assetId: string; list: PlacementPose[]; tpl: AssetTemplate }[], plants = new Set<string>()): PropField {
+  const group = new Group();
+  group.name = "props";
   const q = new Quaternion();
   const up = new Vector3(0, 1, 0);
   const one = new Vector3(1, 1, 1);
   const instanced: InstancedAsset[] = [];
   const placements = new Map<string, Placement>();
-  let total = 0;
+  let total = plants.size;
   let hidden = 0;
 
-  await Promise.all(
-    [...byAsset].map(async ([assetId, list]) => {
-      const tpl = await lib.get(assetId);
-      let lit = false;
-      tpl.scene.traverse((o) => {
-        if ((o.userData as { symbios?: { light?: unknown } }).symbios?.light) lit = true;
-      });
-      const base = list.map((p) => {
-        q.setFromAxisAngle(up, (p.rotation * Math.PI) / 2);
-        return new Matrix4().compose(new Vector3(p.x, p.y, p.z), q, one);
-      });
-      total += base.length;
-      if (lit || tpl.placeholder) {
-        for (const [i, m] of base.entries()) {
-          const o = AssetLibrary.instantiate(tpl);
-          o.applyMatrix4(m);
-          o.name = `prop_${assetId}`;
-          if (list[i]!.cleared === true) {
-            o.visible = false;
-            hidden++;
-          }
-          placements.set(list[i]!.id, { clone: o });
-          group.add(o);
-        }
-        return;
-      }
-      const b = tpl.def?.boundsMeters;
-      const mid = b ? new Vector3((b.min.x + b.max.x) / 2, (b.min.y + b.max.y) / 2, (b.min.z + b.max.z) / 2) : new Vector3(0, 0.5, 0);
-      const radius = b ? Math.hypot(b.max.x - b.min.x, b.max.y - b.min.y, b.max.z - b.min.z) / 2 : 1;
-      const centers = base.map((m) => mid.clone().applyMatrix4(m));
-      const batches: Batch[] = [];
-      for (const [level, pieces] of [...tpl.levels].sort((a, c) => a[0] - c[0])) {
-        const meshes = pieces.map((piece) => meshFor(piece, base.length, `props_${assetId}_lod${level}`, group));
-        const canopy = meshes.find((m) => m.coverage);
-        batches.push({ level, meshes, indices: [], count: 0, ...(canopy && { canopy }) });
-      }
-      const asset: InstancedAsset = { base, centers, radius, batches, hidden: new Uint8Array(base.length) };
-      for (const [i, p] of list.entries()) {
-        placements.set(p.id, { asset, local: i });
-        if (p.cleared === true) {
-          asset.hidden[i] = 1;
+  for (const { assetId, list, tpl } of groups) {
+    let lit = false;
+    tpl.scene.traverse((o) => {
+      if ((o.userData as { symbios?: { light?: unknown } }).symbios?.light) lit = true;
+    });
+    const base = list.map((p) => {
+      q.setFromAxisAngle(up, p.yaw ?? (p.rotation * Math.PI) / 2);
+      return new Matrix4().compose(new Vector3(p.x, p.y, p.z), q, one);
+    });
+    total += base.length;
+    if (lit || tpl.placeholder) {
+      for (const [i, m] of base.entries()) {
+        const o = AssetLibrary.instantiate(tpl);
+        o.applyMatrix4(m);
+        o.name = `prop_${assetId}`;
+        if (list[i]!.cleared === true) {
+          o.visible = false;
           hidden++;
         }
+        placements.set(list[i]!.id, { clone: o });
+        group.add(o);
       }
-      if (batches.some((b) => b.canopy)) {
-        asset.canopy = { opacity: new Float64Array(base.length).fill(1), blocked: new Uint8Array(base.length) };
+      continue;
+    }
+    const b = tpl.def?.boundsMeters;
+    const mid = b ? new Vector3((b.min.x + b.max.x) / 2, (b.min.y + b.max.y) / 2, (b.min.z + b.max.z) / 2) : new Vector3(0, 0.5, 0);
+    const radius = b ? Math.hypot(b.max.x - b.min.x, b.max.y - b.min.y, b.max.z - b.min.z) / 2 : 1;
+    const centers = base.map((m) => mid.clone().applyMatrix4(m));
+    const batches: Batch[] = [];
+    for (const [level, pieces] of [...tpl.levels].sort((a, c) => a[0] - c[0])) {
+      const meshes = pieces.map((piece) => meshFor(piece, base.length, `props_${assetId}_lod${level}`, group));
+      const canopy = meshes.find((_, i) => isCanopy(pieces[i]!.name));
+      if (meshes.length) meshes[0]!.inst.userData.primary = true;
+      batches.push({ level, meshes, indices: [], count: 0, ...(canopy && { canopy }) });
+    }
+    const asset: InstancedAsset = { ids: list.map(p => p.id), base, centers, radius, batches, hidden: new Uint8Array(base.length) };
+    for (const [i, p] of list.entries()) {
+      placements.set(p.id, { asset, local: i });
+      if (p.cleared === true) {
+        asset.hidden[i] = 1;
+        hidden++;
       }
-      instanced.push(asset);
-    }),
-  );
+    }
+    if (batches.some((b) => b.canopy)) {
+      asset.canopy = { opacity: new Float64Array(base.length).fill(1), blocked: new Uint8Array(base.length) };
+    }
+    instanced.push(asset);
+  }
 
   const frustum = new Frustum();
   const vp = new Matrix4();
@@ -179,7 +201,7 @@ export async function buildProps(props: readonly StaticProp[], lib: AssetLibrary
           for (const b of a.batches) b.count = 0;
           const levels = a.batches;
           for (let i = 0; i < a.base.length; i++) {
-            if (a.hidden[i] === 1) continue;
+            if (a.hidden[i]) continue;
             sphere.center.copy(a.centers[i]!);
             sphere.radius = a.radius + SHADOW_MARGIN;
             if (!frustum.intersectsSphere(sphere)) continue;
@@ -193,6 +215,7 @@ export async function buildProps(props: readonly StaticProp[], lib: AssetLibrary
                 break;
               }
             for (const m of pick.meshes) {
+              m.inst.userData.owners[pick.count] = a.ids[i];
               tmp.multiplyMatrices(a.base[i]!, m.local);
               tmp.toArray(m.inst.instanceMatrix.array, pick.count * 16);
             }
@@ -202,6 +225,8 @@ export async function buildProps(props: readonly StaticProp[], lib: AssetLibrary
           }
           for (const b of a.batches)
             for (const m of b.meshes) {
+              m.inst.userData.owners.length = b.count;
+              m.inst.boundingSphere = null; // InstancedMesh.raycast caches the previous cull.
               m.inst.count = b.count;
               m.inst.visible = b.count > 0;
               m.inst.instanceMatrix.needsUpdate = true;
@@ -216,7 +241,6 @@ export async function buildProps(props: readonly StaticProp[], lib: AssetLibrary
         for (const batch of a.batches) {
           const crown = batch.canopy;
           if (!crown?.coverage) continue;
-          const coverage = crown.coverage;
           let changed = recull;
           let hasFade = false;
           for (let slot = 0; slot < batch.count; slot++) {
@@ -231,19 +255,24 @@ export async function buildProps(props: readonly StaticProp[], lib: AssetLibrary
             fading ||= next !== (blocked ? OCCLUDING_COVERAGE : 1);
             if (!recull && current === next) continue;
             canopy.opacity[i] = next;
-            coverage.setX(slot, next);
+            for (const m of batch.meshes) m.coverage?.setX(slot, next);
             changed = true;
           }
           // The ordinary island pass can use early depth rejection across the dense forest.
-          crown.inst.material = hasFade ? crown.fadedMaterial! : crown.opaqueMaterial;
-          if (changed) coverage.needsUpdate = true;
+          for (const m of batch.meshes) if (m.coverage) {
+            m.inst.material = hasFade ? m.fadedMaterial! : m.opaqueMaterial;
+            if (changed) m.coverage.needsUpdate = true;
+          }
         }
       }
     },
     hide(ids) {
       for (const id of ids) {
         const at = placements.get(id);
-        if (at === undefined) continue;
+        if (at === undefined) {
+          if (plants.delete(id)) hidden++;
+          continue;
+        }
         if ("clone" in at) {
           if (!at.clone.visible) continue;
           at.clone.visible = false;
@@ -286,7 +315,8 @@ function meshFor(piece: AssetPiece, capacity: number, name: string, group: Group
   let { geometry } = piece;
   let fadedMaterial: Material | undefined;
   let coverage: InstancedBufferAttribute | undefined;
-  if (isCanopy(piece.name)) {
+  const part = piece.name.split("__")[0]!;
+  if (isCanopy(piece.name) || isCrownDetail(piece.name)) {
     // Isolate the per-batch instance attribute while sharing the asset's original GPU vertex/index buffers.
     geometry = new BufferGeometry();
     for (const [k, attr] of Object.entries(piece.geometry.attributes)) geometry.setAttribute(k, attr);
@@ -297,6 +327,7 @@ function meshFor(piece: AssetPiece, capacity: number, name: string, group: Group
   }
   const inst = new InstancedMesh(geometry, piece.material, capacity);
   inst.name = name;
+  inst.userData = { part, owners: [] };
   inst.castShadow = true;
   inst.receiveShadow = true;
   inst.count = 0;
