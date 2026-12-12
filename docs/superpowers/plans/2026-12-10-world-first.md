@@ -157,9 +157,11 @@ Protocol 4.1.0 and checkpoint format 9 deliver four-region weather. Two creature
 
 ### W4 — Vegetation lifecycle, one species first
 
+**Design approved · 12 December 2026.** Jérôme selected [natural colonization with competition](../specs/2026-12-12-world-4-vegetation-design.md). The [22-task execution plan](2026-12-12-world-4-vegetation.md) awaits review. Implementation has not started. The carrot is the first proof. The release gate includes woodland succession, harvests, recovery and multi-year runs on two layouts.
+
 **Goal** — Plants that live, grow, reproduce, and die without any creature touching them.
 
-**Systems** — Data-driven species stages: seed, germination, growth, seeds, decomposition. This replaces timer-based respawn progressively. Species definitions live in the manifest and bundle, with stage requirements (light, moisture, temperature, nutrients), growth rates, reproduction and dispersal, and death. Start with one species end to end, then add a second with a different niche. Regrowth for cleared scenery: cleared trees regrow from the seed bank and nearby parents, not by timer respawn. Decomposition returns nutrients to soil. Keep the plan-4 scenery IDs (`scn_NNNNNN`) and the reserved `species` field. Decide the plan-6 flora-density question here (trees as scenery with identity versus block density) and record it. Do not leave it as a look-gate aside.
+**Systems.** Species profiles govern germination, growth, reproduction, dispersal, death and nutrient return. A cleared grove can recover from viable seeds already in the ground or from nearby parents. The design keeps individual fine-voxel plants and stable scenery IDs. Record the representation and fingerprint decisions in the successor to ADR 0012.
 
 **Tasks**
 
@@ -172,11 +174,11 @@ Protocol 4.1.0 and checkpoint format 9 deliver four-region weather. Two creature
 
 **Materials unlocked** — Seeds per species (`seed.oak`, `seed.apple`, `seed.berry`, `seed.flax`, `seed.wheat`), saplings, bark, sap and resin, fibre (`material.flax_fibre`), fruit (`food.plum`, `food.nut`), mushrooms, herbs (`material.herb`). `seed.carrot` finally has a use, and the carrot sprout entity (`ent_000031`, growth stage `sprout`, progress 0.25, `plantedTick` 30000) becomes a real lifecycle stage rather than inert data.
 
-**Creature options unlocked** — Foraging with real scarcity and seasons, planting and watering as meaningful actions, succession (a cleared grove becomes shrubs before trees), choosing what to plant where.
+**Creature interactions.** W4 will make scenery gather and clear actions respond to maturity and stock. W5 covers generic entity gathering. W6 covers creature planting and watering. W4 plants disperse seeds independently of the creature.
 
-**Contracts and version impact** — Species and lifecycle state is internal unless observed. `Observation` gains growth and construction state for visible entities (already in the contract's intent), and `availableActions` must reflect growth stage (for example gather only when fruiting). Additive, 3.1.0. Fingerprint: see the task above.
+**Contracts and versions.** The plan targets protocol 6.0.0, checkpoint 11 and block format 2. The public fingerprint will include mutable scenery and plant state. The private lab can explain resource competition while creatures see only local cues and obtainable products. Start with a fresh store at the upgrade.
 
-**Determinism and perf risks** — Per-plant tick cost (bio tick, sparse, staged, not per-block per tick). Succession and competition can collapse a species if parameters are wrong, so the gate must include a long run. Do not hardcode four seasons as the only driver; species respond to the actual fields.
+**Determinism and performance.** Advance occupied patches at the soil cadence, using actual conditions and deterministic dispersal. Prove that simultaneous competitors get reproducible outcomes, and measure costs as the population and map grow.
 
 **Gate** — Headless multi-year run with no creatures showing germination, growth, seeding, dispersal, death, decomposition, and succession. A cleared grove regrows on a plausible timescale. Biomass and diversity charts are non-degenerate (not a monoculture, not extinction).
 
@@ -297,7 +299,7 @@ All chains use only world systems from §2. Station is named where required; sta
 - [ ] Chain 5, sand plus heat to glass: `block.sand` plus charcoal (chain 6) in a kiln to `material.glass`, then `material.glass` plus `block.plank` to `furniture.window` (placeable, lets light in, a reason to build a cabin with windows). Uses W6 heat.
 - [ ] Chain 6, wood to charcoal to metal: `block.log` in a kiln with restricted air to `material.charcoal`, then `material.charcoal` plus `block.ore` (iron ore, W5) in a kiln to `material.iron_ingot`, then `material.iron_ingot` plus `block.plank` to `tool.axe` or `tool.pick` (W6 tools). This gives `block.ore` its first downstream use.
 - [ ] Chain 7, reed to thatch to roof: `material.reed` x2 to `block.thatch` (existing), then `block.thatch` x4 plus `material.rope` (chain 9) to `block.thatch_roof` (placeable, rain shelter, a reason to care about W2 weather).
-- [ ] Chain 8, flax to cloth to bag: `seed.flax` plus tilled soil plus water (W4 planting, W3 soil moisture) to flax plant, to `material.flax_fibre`, loom (W6) to `material.thread`, to `material.cloth`, then `material.cloth` x2 plus `material.rope` to `item.bag` (increases carry capacity, a concrete efficiency gain).
+- [ ] Chain 8, flax to cloth to bag: `seed.flax` plus tilled soil plus water (W4 growth, W6 planting, W3 soil moisture) to flax plant, to `material.flax_fibre`, loom (W6) to `material.thread`, to `material.cloth`, then `material.cloth` x2 plus `material.rope` to `item.bag` (increases carry capacity, a concrete efficiency gain).
 - [ ] Chain 9, fibre to rope: `material.flax_fibre` x3 or `material.reed` x3 to `material.rope` (stationless, twisting). Rope is an intermediate for chains 7, 8, and 10.
 - [ ] Chain 10, wheat to bread: `seed.wheat` plus tilled soil plus water to wheat, mill (W6) to `material.flour`, then `material.flour` plus water plus heat (kiln or oven) to `food.bread` (nutrition, once `eat` and needs are wired in the creature phase; in the world phase, bread is a storable food item with a nutrition value in the material-property table, not a mind effect).
 - [ ] Chain 11, berry plus water to drink: `food.berry` x3 plus water to `food.juice` (stationless), then `food.juice` plus time (fermentation, W6, a timed world process) to `food.fermented_drink` (storability, a reason to plan ahead).
@@ -386,4 +388,5 @@ The following notes preserve the original questions and branch state. See the ph
 - [x] 2026-12-11: W2 completed two 51,840,000-tick weather runs on the installed island. Four regions reproduced longer, warmer summers, cloud attenuation and positive rain credits in both years. Finite water balanced to the litre. The streaming CSVs and state hashes matched byte for byte. A production file-store restart replayed the storm from tick 45,000 to 45,115. The regression passed on the file store and PostgreSQL 18.7 through tick 48,000. Local `make ci` and `make db-test` passed. [Commands, per-region results and crash recovery](2026-12-11-world-2-weather.md#two-year-weather-gate)
 - [x] 2026-12-12 · [W3](2026-12-11-world-3-soil-and-hydrology.md#final-release-review-and-repeat-experiments) closed the water and nutrient budgets in ten trials and two-year runs on both layouts. A channel raised downstream carrot condition from 46.0% to 68.7%.
 - [x] 2026-12-12 · [W3.1](2026-12-12-world-3-1-foundation.md#final-review-and-verification) made climate and soil mandatory and retired the second rain path and old lab transport. All 96 CSVs and 24 event digests matched the W3 baseline within the stated comparison runs.
-- [ ] W4 · Specify and review the first complete plant lifecycle.
+- [x] 2026-12-12 · W4 design approved at `5aa7859`. Plants colonize suitable ground and compete for light, space, water and nutrients.
+- [ ] W4 · Review the [execution plan](2026-12-12-world-4-vegetation.md), implement the six roadmap tasks and verify the release gate.
