@@ -14,14 +14,17 @@ var _ = fmt.Errorf
 // manifest, asset catalogue and block fingerprints before rendering the first
 // snapshot.
 type LabStart struct {
-	Type            string          `json:"type"`
-	ProtocolVersion ProtocolVersion `json:"protocolVersion"`
-	BundleID        LabDigest       `json:"bundleId"`
-	Experiment      LabExperiment   `json:"experiment"`
-	DefaultSupport  BlockPos        `json:"defaultSupport"`
-	Manifest        WorldManifest   `json:"manifest"`
-	AssetManifest   AssetManifest   `json:"assetManifest"`
-	Blocks          BlockWorld      `json:"blocks"`
+	Type            string                       `json:"type"`
+	ProtocolVersion ProtocolVersion              `json:"protocolVersion"`
+	BundleID        LabDigest                    `json:"bundleId"`
+	RunDigest       *LabDigest                   `json:"runDigest,omitzero"`
+	InputDigest     *LabDigest                   `json:"inputDigest,omitzero"`
+	Checkpoints     []LabVegetationCheckpointRef `json:"checkpoints,omitzero"`
+	Experiment      LabExperiment                `json:"experiment"`
+	DefaultSupport  BlockPos                     `json:"defaultSupport"`
+	Manifest        WorldManifest                `json:"manifest"`
+	AssetManifest   AssetManifest                `json:"assetManifest"`
+	Blocks          BlockWorld                   `json:"blocks"`
 }
 
 // SchemaName returns the contract name used for validation.
@@ -35,12 +38,24 @@ func (v LabStart) MarshalJSONTo(enc *jsontext.Encoder) error {
 	return json.MarshalEncode(enc, p)
 }
 
+// LabTraceSelection: Zero-based viable seed ordinal within the named cohort.
+type LabTraceSelection struct {
+	Support    BlockPos `json:"support"`
+	Species    Slug     `json:"species"`
+	CohortTick Tick     `json:"cohortTick"`
+	Ordinal    int64    `json:"ordinal"`
+}
+
+// SchemaName returns the contract name used for validation.
+func (LabTraceSelection) SchemaName() string { return "LabTraceSelection" }
+
 // LabDigest: Full lowercase SHA-256 digest.
 type LabDigest string
 
 type LabExperiment struct {
-	CaseID string `json:"caseId"`
-	Arm    string `json:"arm"`
+	CaseID string             `json:"caseId"`
+	Trace  *LabTraceSelection `json:"trace,omitzero"`
+	Arm    string             `json:"arm"`
 }
 
 // SchemaName returns the contract name used for validation.

@@ -204,7 +204,7 @@ export class Authority {
       chunks.push({ i, revision: c.revision, fingerprint, data: encodeRuns(c.values), ...(dry ? {} : { wet: encodeWet(c.wet) }) });
     });
     return {
-      format: 1,
+      format: 2, plants: [],
       worldId: this.worldId,
       ...(this.epoch === undefined ? {} : { epoch: this.epoch }),
       eventCursor: this.eventCursor,

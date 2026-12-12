@@ -2,7 +2,8 @@
   "description": "pending is absent when empty, never []",
   "expectPath": "/water/0/pending",
   "data": {
-    "format": 1,
+    "format": 2,
+    "plants": [],
     "worldId": "wld_tiny",
     "eventCursor": 0,
     "volume": {

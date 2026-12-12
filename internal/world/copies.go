@@ -66,6 +66,7 @@ func copyCommand(c contracts.ActionCommand) contracts.ActionCommand {
 	if p := a.GatherParams; p != nil {
 		p.TargetEntityID = copyPtr(p.TargetEntityID)
 		p.SceneryID = copyPtr(p.SceneryID)
+		p.ItemType = copyPtr(p.ItemType)
 		p.MaxQuantity = copyPtr(p.MaxQuantity)
 	}
 	a.EatParams = copyPtr(a.EatParams)

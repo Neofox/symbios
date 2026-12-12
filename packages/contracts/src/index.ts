@@ -32,6 +32,8 @@ export {
   encodeWet,
   levelOf,
   litersAt,
+  comparePlantKeys,
+  validatePlantEdits,
   validateRules,
   validateWorld,
   verifyFingerprints,

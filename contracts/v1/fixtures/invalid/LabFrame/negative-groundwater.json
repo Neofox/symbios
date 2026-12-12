@@ -75,7 +75,15 @@
     ],
     "plants": [
       {
-        "entityId": "ent_000010",
+        "species": "carrot",
+        "stage": "young",
+        "ageMs": 300000,
+        "biomass": 4,
+        "lightPermille": 400,
+        "effectiveLightPermille": 400,
+        "competingWaterMl": 0,
+        "competingNutrients": 0,
+        "ownerId": "ent_000010",
         "support": {
           "x": 5,
           "y": 1,

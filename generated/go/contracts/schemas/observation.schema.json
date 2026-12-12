@@ -233,7 +233,7 @@
     },
     "ObservedScenery": {
       "title": "ObservedScenery",
-      "description": "A scenery prop in sight. clearable and gatherable say whether clear and gather apply to it now.",
+      "description": "Visible scenery. For a plant include stage, condition and obtainable products only. clearable and gatherable say whether clear and gather apply to it now.",
       "type": "object",
       "additionalProperties": false,
       "required": ["id", "kind", "position", "clearable", "gatherable"],
@@ -242,6 +242,9 @@
         "kind": { "$ref": "common.schema.json#/$defs/Slug" },
         "position": { "$ref": "common.schema.json#/$defs/Vec3" },
         "clearable": { "type": "boolean" },
+        "stage": { "$ref": "entity.schema.json#/$defs/GrowthStage" },
+        "condition": { "$ref": "observation.schema.json#/$defs/PlantCondition" },
+        "products": { "type": "array", "maxItems": 8, "items": { "$ref": "vegetation.schema.json#/$defs/PlantProduct" } },
         "gatherable": { "type": "boolean" }
       }
     }

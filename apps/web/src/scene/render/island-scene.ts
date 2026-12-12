@@ -642,7 +642,7 @@ export class IslandScene {
     this.#setPickRay(x, y);
     const hit = this.#ray.intersectObjects(this.#terrain.group.children.filter(mesh => mesh.visible), false)[0];
     const entity = this.entities.pick(this.#ray, hit?.distance);
-    const plant = this.#fieldFrame?.plants.find(p => p.entityId === entity);
+    const plant = this.#fieldFrame?.plants.find(p => p.ownerId === entity);
     if (plant) return plant.support;
     return hit?.face ? this.ground?.supportAtFace(hit.point, hit.face.normal) : undefined;
   }

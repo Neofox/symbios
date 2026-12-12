@@ -175,7 +175,7 @@ func TestObserveProjectsBlocksAndScenery(t *testing.T) {
 		"scn_000003": {ID: "scn_000003", Kind: "test.rock", Position: contracts.Vec3{X: 12.5, Y: 1.5, Z: 12.5}},
 	}
 	for id, want := range wantScenery {
-		if got := observedScenery(t, obs, id); got != want {
+		if got := observedScenery(t, obs, id); !reflect.DeepEqual(got, want) {
 			t.Fatalf("%s: %+v, want %+v", id, got, want)
 		}
 	}

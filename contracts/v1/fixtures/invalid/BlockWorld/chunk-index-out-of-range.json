@@ -2,7 +2,7 @@
   "description": "a chunk index above 1048575 is out of range",
   "expectPath": "/chunks/0/i",
   "data": {
-    "format": 1,
+    "format": 2,
     "worldId": "wld_tiny",
     "eventCursor": 0,
     "volume": {
@@ -166,6 +166,7 @@
         "rotation": 1
       }
     ],
+    "plants": [],
     "scatterSeed": 12345,
     "fingerprint": "2de5fa3c326c95aa"
   }

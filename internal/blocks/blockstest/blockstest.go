@@ -78,7 +78,7 @@ func Rules(x, y, z int) c.BlockRules {
 	return r
 }
 func World(r c.BlockRules, fill func(int, int, int) uint16, wet func(int, int, int) bool, water []c.WaterBody) c.BlockWorld {
-	w := c.BlockWorld{Format: 1, WorldID: "wld_island", Volume: r.Volume, Water: water, Chunks: []c.BlockChunk{}, Props: []c.StaticProp{}}
+	w := c.BlockWorld{Format: 2, Plants: []c.PublicPlant{}, WorldID: "wld_island", Volume: r.Volume, Water: water, Chunks: []c.BlockChunk{}, Props: []c.StaticProp{}}
 	if w.Water == nil {
 		w.Water = []c.WaterBody{}
 	}

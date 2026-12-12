@@ -1,5 +1,5 @@
 {
-  "protocolVersion": "5.0.0",
+  "protocolVersion": "6.0.0",
   "worldId": "wld_island",
   "name": "Genesis Island",
   "seed": 20261207,
@@ -261,6 +261,7 @@
     "groundwaterCapacityMm": 200,
     "groundwaterInitialFillPermille": 250
   },
+  "vegetation": { "species": [], "founders": [], "seedLots": [] },
   "placement": {
     "min": {
       "x": 16,

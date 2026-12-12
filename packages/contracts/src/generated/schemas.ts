@@ -204,6 +204,10 @@ export const schemaDocuments: Readonly<Record<string, object>> = {
           "sceneryId": {
             "$ref": "common.schema.json#/$defs/SceneryId"
           },
+          "itemType": {
+            "$ref": "common.schema.json#/$defs/Slug",
+            "description": "Required for a species with multiple gather products, even when only one is available."
+          },
           "maxQuantity": {
             "type": "integer",
             "minimum": 1,
@@ -1017,7 +1021,7 @@ export const schemaDocuments: Readonly<Record<string, object>> = {
     "$schema": "https://json-schema.org/draft/2020-12/schema",
     "$id": "https://symbios.invalid/contracts/v1/block-world.schema.json",
     "title": "BlockWorld",
-    "description": "Response of GET /v1/worlds/{worldId}/blocks: the block volume as run-encoded chunks, water bodies and static props (ADR 0012). Chunks are ascending by index and unique. A full download may omit a chunk only when it is all air, dry and at revision 0. A partial download (?chunks=) lists exactly the requested chunks, ascending, each present even if it is all air; volume, materials, water, props, scatterSeed and fingerprint are always the whole world's, so a client merges the chunks and then verifies.",
+    "description": "Response of GET /v1/worlds/{worldId}/blocks: the block volume as run-encoded chunks, water bodies and static props (ADR 0012). Chunks are ascending by index and unique. A full download may omit a chunk only when it is all air, dry and at revision 0. A partial download (?chunks=) lists exactly the requested chunks, ascending, each present even if it is all air; volume, materials, water, props, plants, scatterSeed and fingerprint are always the whole world's, so a client merges the chunks and then verifies.",
     "type": "object",
     "additionalProperties": false,
     "required": [
@@ -1029,15 +1033,16 @@ export const schemaDocuments: Readonly<Record<string, object>> = {
       "chunks",
       "water",
       "props",
+      "plants",
       "scatterSeed",
       "fingerprint"
     ],
     "properties": {
       "format": {
         "type": "integer",
-        "minimum": 1,
-        "maximum": 1,
-        "description": "Download format. Always 1."
+        "minimum": 2,
+        "maximum": 2,
+        "description": "Download format under ADR 0015."
       },
       "worldId": {
         "$ref": "common.schema.json#/$defs/WorldId"
@@ -1083,6 +1088,13 @@ export const schemaDocuments: Readonly<Record<string, object>> = {
           "$ref": "#/$defs/StaticProp"
         }
       },
+      "plants": {
+        "type": "array",
+        "maxItems": 32768,
+        "items": {
+          "$ref": "vegetation.schema.json#/$defs/PublicPlant"
+        }
+      },
       "scatterSeed": {
         "type": "integer",
         "minimum": 0,
@@ -1091,7 +1103,7 @@ export const schemaDocuments: Readonly<Record<string, object>> = {
       "fingerprint": {
         "type": "string",
         "pattern": "^[0-9a-f]{16}$",
-        "description": "World fingerprint (ADR 0012)."
+        "description": "World fingerprint (ADR 0015)."
       }
     },
     "$defs": {
@@ -1581,9 +1593,9 @@ export const schemaDocuments: Readonly<Record<string, object>> = {
       },
       "SceneryId": {
         "title": "SceneryId",
-        "description": "Persistent identifier of one static prop of the world export, numbered in export order. Never changed or reused.",
+        "description": "Stable scenery owner. Six digits through 999999, then canonical decimal up to 15 digits. Never changed or reused.",
         "type": "string",
-        "pattern": "^scn_[0-9]{6}$"
+        "pattern": "^scn_([0-9]{6}|[1-9][0-9]{6,14})$"
       },
       "CommandId": {
         "title": "CommandId",
@@ -4188,6 +4200,16 @@ export const schemaDocuments: Readonly<Record<string, object>> = {
           "$ref": "#/$defs/LabSurface"
         }
       },
+      "vegetation": {
+        "$ref": "#/$defs/LabVegetationProbe"
+      },
+      "lineage": {
+        "type": "array",
+        "maxItems": 256,
+        "items": {
+          "$ref": "lab-report.schema.json#/$defs/LabLineageEntry"
+        }
+      },
       "plants": {
         "type": "array",
         "maxItems": 64,
@@ -4197,6 +4219,72 @@ export const schemaDocuments: Readonly<Record<string, object>> = {
       }
     },
     "$defs": {
+      "LabSeedCohort": {
+        "title": "LabSeedCohort",
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "species",
+          "cohortTick",
+          "ageMs",
+          "count"
+        ],
+        "properties": {
+          "species": {
+            "$ref": "common.schema.json#/$defs/Slug"
+          },
+          "cohortTick": {
+            "$ref": "common.schema.json#/$defs/Tick"
+          },
+          "ageMs": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "count": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 64
+          }
+        }
+      },
+      "LabVegetationProbe": {
+        "title": "LabVegetationProbe",
+        "description": "Absence of ownerId means an empty bed at this exact elevation.",
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "support",
+          "cohorts",
+          "litterMass",
+          "litterNutrients"
+        ],
+        "properties": {
+          "support": {
+            "$ref": "common.schema.json#/$defs/BlockPos"
+          },
+          "ownerId": {
+            "$ref": "vegetation.schema.json#/$defs/PlantKey"
+          },
+          "cohorts": {
+            "type": "array",
+            "maxItems": 16,
+            "items": {
+              "$ref": "#/$defs/LabSeedCohort"
+            }
+          },
+          "litterMass": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "litterNutrients": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          }
+        }
+      },
       "LabProbe": {
         "title": "LabProbe",
         "description": "A dry reading has status ok and zero depth. Unknown and outside probes have no sample.",
@@ -4379,11 +4467,19 @@ export const schemaDocuments: Readonly<Record<string, object>> = {
       },
       "LabPlant": {
         "title": "LabPlant",
-        "description": "Visible rooted entity with the latest soil step's demand and withdrawals. Limiting factors are private diagnostics.",
+        "description": "Rooted plant with the latest soil step's demand and withdrawals. Limiting factors are private diagnostics.",
         "type": "object",
         "additionalProperties": false,
         "required": [
-          "entityId",
+          "ownerId",
+          "species",
+          "stage",
+          "ageMs",
+          "biomass",
+          "lightPermille",
+          "effectiveLightPermille",
+          "competingWaterMl",
+          "competingNutrients",
           "support",
           "conditionPermille",
           "waterRequestedMl",
@@ -4394,8 +4490,44 @@ export const schemaDocuments: Readonly<Record<string, object>> = {
           "limitingFactor"
         ],
         "properties": {
-          "entityId": {
-            "$ref": "common.schema.json#/$defs/EntityId"
+          "ownerId": {
+            "$ref": "vegetation.schema.json#/$defs/PlantKey"
+          },
+          "species": {
+            "$ref": "common.schema.json#/$defs/Slug"
+          },
+          "stage": {
+            "$ref": "entity.schema.json#/$defs/GrowthStage"
+          },
+          "ageMs": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "biomass": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "lightPermille": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 1000
+          },
+          "effectiveLightPermille": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 1000
+          },
+          "competingWaterMl": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "competingNutrients": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
           },
           "support": {
             "$ref": "common.schema.json#/$defs/BlockPos"
@@ -4463,7 +4595,8 @@ export const schemaDocuments: Readonly<Record<string, object>> = {
     ],
     "properties": {
       "protocolVersion": {
-        "$ref": "common.schema.json#/$defs/ProtocolVersion"
+        "$ref": "common.schema.json#/$defs/ProtocolVersion",
+        "pattern": "^6\\.0\\.0$"
       },
       "bundleId": {
         "$ref": "lab-start.schema.json#/$defs/LabDigest"
@@ -4523,6 +4656,9 @@ export const schemaDocuments: Readonly<Record<string, object>> = {
           "$ref": "#/$defs/LabCheckpointRef"
         }
       },
+      "vegetation": {
+        "$ref": "#/$defs/LabVegetationResult"
+      },
       "water": {
         "$ref": "#/$defs/LabWaterBudget"
       },
@@ -4545,6 +4681,802 @@ export const schemaDocuments: Readonly<Record<string, object>> = {
       }
     },
     "$defs": {
+      "LabHarvest": {
+        "title": "LabHarvest",
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "itemType",
+          "quantity"
+        ],
+        "properties": {
+          "itemType": {
+            "$ref": "common.schema.json#/$defs/Slug"
+          },
+          "quantity": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          }
+        }
+      },
+      "LabVegetationTransfer": {
+        "title": "LabVegetationTransfer",
+        "description": "A debit and matching credit, in execution order. Lot identifies the first seed ordinal in a contiguous transfer.",
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "tick",
+          "source",
+          "destination",
+          "cause",
+          "mass",
+          "nutrients",
+          "waterUl",
+          "count"
+        ],
+        "properties": {
+          "tick": {
+            "$ref": "common.schema.json#/$defs/Tick"
+          },
+          "source": {
+            "$ref": "common.schema.json#/$defs/Slug"
+          },
+          "destination": {
+            "$ref": "common.schema.json#/$defs/Slug"
+          },
+          "cause": {
+            "$ref": "common.schema.json#/$defs/Slug"
+          },
+          "mass": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "nutrients": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "waterUl": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "count": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "support": {
+            "$ref": "common.schema.json#/$defs/BlockPos"
+          },
+          "ownerId": {
+            "$ref": "vegetation.schema.json#/$defs/PlantKey"
+          },
+          "species": {
+            "$ref": "common.schema.json#/$defs/Slug"
+          },
+          "itemType": {
+            "$ref": "common.schema.json#/$defs/Slug"
+          },
+          "lot": {
+            "$ref": "lab-start.schema.json#/$defs/LabTraceSelection"
+          }
+        }
+      },
+      "LabOccupancy": {
+        "title": "LabOccupancy",
+        "description": "One row for each fixed support, including empty sites. Canopy is coverage at that face.",
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "tick",
+          "region",
+          "support",
+          "biomass",
+          "canopy"
+        ],
+        "properties": {
+          "tick": {
+            "$ref": "common.schema.json#/$defs/Tick"
+          },
+          "region": {
+            "$ref": "common.schema.json#/$defs/Slug"
+          },
+          "support": {
+            "$ref": "common.schema.json#/$defs/BlockPos"
+          },
+          "ownerId": {
+            "$ref": "vegetation.schema.json#/$defs/PlantKey"
+          },
+          "species": {
+            "$ref": "common.schema.json#/$defs/Slug"
+          },
+          "stage": {
+            "$ref": "entity.schema.json#/$defs/GrowthStage"
+          },
+          "biomass": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "canopy": {
+            "type": "boolean"
+          }
+        }
+      },
+      "LabVegetationCheckpointRef": {
+        "title": "LabVegetationCheckpointRef",
+        "description": "The run binds the ordered schedule and inputs. Verify the file digest before restoring and the state hash before replay.",
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "tick",
+          "eventCursor",
+          "hash",
+          "file",
+          "fileDigest",
+          "runDigest",
+          "inputDigest"
+        ],
+        "properties": {
+          "tick": {
+            "$ref": "common.schema.json#/$defs/Tick"
+          },
+          "eventCursor": {
+            "$ref": "common.schema.json#/$defs/EventCursor"
+          },
+          "hash": {
+            "$ref": "lab-start.schema.json#/$defs/LabDigest"
+          },
+          "file": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 256
+          },
+          "fileDigest": {
+            "$ref": "lab-start.schema.json#/$defs/LabDigest"
+          },
+          "runDigest": {
+            "$ref": "lab-start.schema.json#/$defs/LabDigest"
+          },
+          "inputDigest": {
+            "$ref": "lab-start.schema.json#/$defs/LabDigest"
+          }
+        }
+      },
+      "LabLineageEntry": {
+        "title": "LabLineageEntry",
+        "description": "Source and offspring retain lot and ordinal across merges. Only a germinated individual has an owner.",
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "tick",
+          "source",
+          "transition"
+        ],
+        "properties": {
+          "tick": {
+            "$ref": "common.schema.json#/$defs/Tick"
+          },
+          "source": {
+            "$ref": "lab-start.schema.json#/$defs/LabTraceSelection"
+          },
+          "transition": {
+            "$ref": "common.schema.json#/$defs/Slug"
+          },
+          "ownerId": {
+            "$ref": "vegetation.schema.json#/$defs/PlantKey"
+          },
+          "parentId": {
+            "$ref": "vegetation.schema.json#/$defs/PlantKey"
+          },
+          "offspring": {
+            "$ref": "lab-start.schema.json#/$defs/LabTraceSelection"
+          },
+          "offspringId": {
+            "$ref": "vegetation.schema.json#/$defs/PlantKey"
+          },
+          "support": {
+            "$ref": "common.schema.json#/$defs/BlockPos"
+          }
+        }
+      },
+      "LabPlantLoss": {
+        "title": "LabPlantLoss",
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "cause",
+          "count",
+          "biomass",
+          "nutrients"
+        ],
+        "properties": {
+          "cause": {
+            "$ref": "common.schema.json#/$defs/Slug"
+          },
+          "count": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "biomass": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "nutrients": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          }
+        }
+      },
+      "LabStagePopulation": {
+        "title": "LabStagePopulation",
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "stage",
+          "count",
+          "biomass"
+        ],
+        "properties": {
+          "stage": {
+            "$ref": "entity.schema.json#/$defs/GrowthStage"
+          },
+          "count": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "biomass": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          }
+        }
+      },
+      "LabSpeciesPopulation": {
+        "title": "LabSpeciesPopulation",
+        "description": "One row per species, including extinct species. Stage rows are ordered seed to withered.",
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "species",
+          "stages",
+          "seeds",
+          "births",
+          "losses",
+          "harvest",
+          "canopyFaces"
+        ],
+        "properties": {
+          "species": {
+            "$ref": "common.schema.json#/$defs/Slug"
+          },
+          "stages": {
+            "type": "array",
+            "minItems": 6,
+            "maxItems": 6,
+            "items": {
+              "$ref": "#/$defs/LabStagePopulation"
+            }
+          },
+          "seeds": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "births": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "losses": {
+            "type": "array",
+            "maxItems": 64,
+            "items": {
+              "$ref": "#/$defs/LabPlantLoss"
+            }
+          },
+          "harvest": {
+            "type": "array",
+            "maxItems": 8,
+            "items": {
+              "$ref": "#/$defs/LabHarvest"
+            }
+          },
+          "canopyFaces": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          }
+        }
+      },
+      "LabRegionPopulation": {
+        "title": "LabRegionPopulation",
+        "description": "Canopy counts distinct eligible support faces under live crowns.",
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "region",
+          "eligibleFaces",
+          "canopyFaces",
+          "species"
+        ],
+        "properties": {
+          "region": {
+            "$ref": "common.schema.json#/$defs/Slug"
+          },
+          "eligibleFaces": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "canopyFaces": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "species": {
+            "type": "array",
+            "maxItems": 256,
+            "items": {
+              "$ref": "#/$defs/LabSpeciesPopulation"
+            }
+          }
+        }
+      },
+      "LabVegetationBudget": {
+        "title": "LabVegetationBudget",
+        "description": "Whole-system mass and nutrient stores and cumulative transfers. Live stock includes standing crops. Soil, compost, root uptake and soil excavation are in LabNutrientBudget.",
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "openingLiveNutrients",
+          "openingSeedNutrients",
+          "openingLitterNutrients",
+          "liveNutrients",
+          "seedNutrients",
+          "litterNutrients",
+          "returnedNutrients",
+          "harvestedNutrients",
+          "excavatedNutrients",
+          "exportedSeedNutrients",
+          "openingMass",
+          "liveMass",
+          "seedMass",
+          "litterMass",
+          "producedMass",
+          "respiredMass",
+          "harvestedMass",
+          "decomposedMass",
+          "excavatedMass",
+          "exportedSeedMass",
+          "nutrientResidual",
+          "massResidual",
+          "waterResidualMl",
+          "waterResidualUl",
+          "capacityDenials",
+          "deniedExpansions",
+          "lostViability",
+          "offMapSeeds",
+          "surplusSeeds"
+        ],
+        "properties": {
+          "openingLiveNutrients": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "openingSeedNutrients": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "openingLitterNutrients": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "liveNutrients": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "seedNutrients": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "litterNutrients": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "returnedNutrients": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "harvestedNutrients": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "excavatedNutrients": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "exportedSeedNutrients": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "openingMass": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "liveMass": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "seedMass": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "litterMass": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "producedMass": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "respiredMass": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "harvestedMass": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "decomposedMass": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "excavatedMass": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "exportedSeedMass": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "nutrientResidual": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "massResidual": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "waterResidualMl": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "waterResidualUl": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "capacityDenials": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "deniedExpansions": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "lostViability": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "offMapSeeds": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "surplusSeeds": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          }
+        }
+      },
+      "LabVegetationSample": {
+        "title": "LabVegetationSample",
+        "description": "Global region followed by the comparison regions. Births, harvest and losses are cumulative.",
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "tick",
+          "regions",
+          "nutrients",
+          "budget"
+        ],
+        "properties": {
+          "tick": {
+            "$ref": "common.schema.json#/$defs/Tick"
+          },
+          "regions": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 16,
+            "items": {
+              "$ref": "#/$defs/LabRegionPopulation"
+            }
+          },
+          "nutrients": {
+            "$ref": "#/$defs/LabNutrientBudget"
+          },
+          "budget": {
+            "$ref": "#/$defs/LabVegetationBudget"
+          }
+        }
+      },
+      "LabVegetationPage": {
+        "title": "LabVegetationPage",
+        "description": "Cursor is the first sample index. Omit nextCursor on the final page.",
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "runDigest",
+          "cursor",
+          "samples"
+        ],
+        "properties": {
+          "runDigest": {
+            "$ref": "lab-start.schema.json#/$defs/LabDigest"
+          },
+          "cursor": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "nextCursor": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "samples": {
+            "type": "array",
+            "maxItems": 256,
+            "items": {
+              "$ref": "#/$defs/LabVegetationSample"
+            }
+          }
+        }
+      },
+      "LabFileDigest": {
+        "title": "LabFileDigest",
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "file",
+          "digest"
+        ],
+        "properties": {
+          "file": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 256
+          },
+          "digest": {
+            "$ref": "lab-start.schema.json#/$defs/LabDigest"
+          }
+        }
+      },
+      "LabComparisonRegion": {
+        "title": "LabComparisonRegion",
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "region",
+          "supports"
+        ],
+        "properties": {
+          "region": {
+            "$ref": "common.schema.json#/$defs/Slug"
+          },
+          "supports": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 4096,
+            "items": {
+              "$ref": "common.schema.json#/$defs/BlockPos"
+            }
+          }
+        }
+      },
+      "LabVegetationInputs": {
+        "title": "LabVegetationInputs",
+        "description": "Immutable experiment inputs in execution order. The bundle identifies opening geometry, profiles and stocks.",
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "bundleId",
+          "experiment",
+          "seed",
+          "clock",
+          "schedule",
+          "durationTicks",
+          "sampleEveryTicks",
+          "commands",
+          "rain",
+          "roster",
+          "regions",
+          "comparisonTicks"
+        ],
+        "properties": {
+          "bundleId": {
+            "$ref": "lab-start.schema.json#/$defs/LabDigest"
+          },
+          "experiment": {
+            "$ref": "lab-start.schema.json#/$defs/LabExperiment"
+          },
+          "seed": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "clock": {
+            "$ref": "world-manifest.schema.json#/$defs/ClockRules"
+          },
+          "schedule": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 64,
+            "items": {
+              "$ref": "#/$defs/LabLaw"
+            }
+          },
+          "durationTicks": {
+            "$ref": "common.schema.json#/$defs/Tick"
+          },
+          "sampleEveryTicks": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
+          "commands": {
+            "type": "array",
+            "maxItems": 4096,
+            "items": {
+              "$ref": "#/$defs/LabCommand"
+            }
+          },
+          "rain": {
+            "type": "array",
+            "maxItems": 4096,
+            "items": {
+              "$ref": "#/$defs/LabRainInterval"
+            }
+          },
+          "roster": {
+            "type": "array",
+            "maxItems": 4096,
+            "items": {
+              "$ref": "common.schema.json#/$defs/EntityId"
+            }
+          },
+          "regions": {
+            "type": "array",
+            "maxItems": 15,
+            "items": {
+              "$ref": "#/$defs/LabComparisonRegion"
+            }
+          },
+          "comparisonTicks": {
+            "type": "array",
+            "maxItems": 65536,
+            "items": {
+              "$ref": "common.schema.json#/$defs/Tick"
+            }
+          }
+        }
+      },
+      "LabVegetationResult": {
+        "title": "LabVegetationResult",
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "runDigest",
+          "inputDigest",
+          "inputs",
+          "files",
+          "checkpointIndex",
+          "eventDigest",
+          "complete",
+          "budget"
+        ],
+        "properties": {
+          "runDigest": {
+            "$ref": "lab-start.schema.json#/$defs/LabDigest"
+          },
+          "inputDigest": {
+            "$ref": "lab-start.schema.json#/$defs/LabDigest"
+          },
+          "inputs": {
+            "$ref": "#/$defs/LabVegetationInputs"
+          },
+          "files": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 256,
+            "items": {
+              "$ref": "#/$defs/LabFileDigest"
+            }
+          },
+          "checkpointIndex": {
+            "$ref": "#/$defs/LabCheckpointIndex"
+          },
+          "eventDigest": {
+            "$ref": "lab-start.schema.json#/$defs/LabDigest"
+          },
+          "complete": {
+            "type": "boolean"
+          },
+          "budget": {
+            "$ref": "#/$defs/LabVegetationBudget"
+          }
+        }
+      },
+      "LabCheckpointIndex": {
+        "title": "LabCheckpointIndex",
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "runDigest",
+          "inputDigest",
+          "checkpoints"
+        ],
+        "properties": {
+          "runDigest": {
+            "$ref": "lab-start.schema.json#/$defs/LabDigest"
+          },
+          "inputDigest": {
+            "$ref": "lab-start.schema.json#/$defs/LabDigest"
+          },
+          "checkpoints": {
+            "type": "array",
+            "maxItems": 4096,
+            "items": {
+              "$ref": "#/$defs/LabVegetationCheckpointRef"
+            }
+          }
+        }
+      },
       "LabLaw": {
         "title": "LabLaw",
         "description": "One system in kernel order. Cadence and phase use simulation ticks.",
@@ -4861,7 +5793,7 @@ export const schemaDocuments: Readonly<Record<string, object>> = {
       },
       "LabNutrientBudget": {
         "title": "LabNutrientBudget",
-        "description": "Nutrient units. Residual equals available minus opening minus compost plus uptake and excavation losses.",
+        "description": "Nutrient units. Residual equals available minus opening minus compost minus returned litter plus uptake and excavation losses.",
         "type": "object",
         "additionalProperties": false,
         "required": [
@@ -4869,6 +5801,7 @@ export const schemaDocuments: Readonly<Record<string, object>> = {
           "available",
           "compost",
           "uptake",
+          "returned",
           "excavationLoss",
           "residual"
         ],
@@ -4889,6 +5822,11 @@ export const schemaDocuments: Readonly<Record<string, object>> = {
             "maximum": 9007199254740991
           },
           "uptake": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "returned": {
             "type": "integer",
             "minimum": 0,
             "maximum": 9007199254740991
@@ -4924,6 +5862,9 @@ export const schemaDocuments: Readonly<Record<string, object>> = {
             "minLength": 1,
             "maxLength": 80
           },
+          "support": {
+            "$ref": "common.schema.json#/$defs/BlockPos"
+          },
           "detail": {
             "type": "string",
             "maxLength": 1024
@@ -4944,6 +5885,9 @@ export const schemaDocuments: Readonly<Record<string, object>> = {
     ],
     "properties": {
       "targetTick": {
+        "$ref": "common.schema.json#/$defs/Tick"
+      },
+      "checkpointTick": {
         "$ref": "common.schema.json#/$defs/Tick"
       },
       "support": {
@@ -4973,10 +5917,24 @@ export const schemaDocuments: Readonly<Record<string, object>> = {
         "const": "lab_start"
       },
       "protocolVersion": {
-        "$ref": "common.schema.json#/$defs/ProtocolVersion"
+        "$ref": "common.schema.json#/$defs/ProtocolVersion",
+        "pattern": "^6\\.0\\.0$"
       },
       "bundleId": {
         "$ref": "#/$defs/LabDigest"
+      },
+      "runDigest": {
+        "$ref": "#/$defs/LabDigest"
+      },
+      "inputDigest": {
+        "$ref": "#/$defs/LabDigest"
+      },
+      "checkpoints": {
+        "type": "array",
+        "maxItems": 4096,
+        "items": {
+          "$ref": "lab-report.schema.json#/$defs/LabVegetationCheckpointRef"
+        }
       },
       "experiment": {
         "$ref": "#/$defs/LabExperiment"
@@ -4995,6 +5953,34 @@ export const schemaDocuments: Readonly<Record<string, object>> = {
       }
     },
     "$defs": {
+      "LabTraceSelection": {
+        "title": "LabTraceSelection",
+        "description": "Zero-based viable seed ordinal within the named cohort.",
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "support",
+          "species",
+          "cohortTick",
+          "ordinal"
+        ],
+        "properties": {
+          "support": {
+            "$ref": "common.schema.json#/$defs/BlockPos"
+          },
+          "species": {
+            "$ref": "common.schema.json#/$defs/Slug"
+          },
+          "cohortTick": {
+            "$ref": "common.schema.json#/$defs/Tick"
+          },
+          "ordinal": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 63
+          }
+        }
+      },
       "LabDigest": {
         "title": "LabDigest",
         "description": "Full lowercase SHA-256 digest.",
@@ -5014,6 +6000,9 @@ export const schemaDocuments: Readonly<Record<string, object>> = {
             "type": "string",
             "minLength": 1,
             "maxLength": 80
+          },
+          "trace": {
+            "$ref": "#/$defs/LabTraceSelection"
           },
           "arm": {
             "type": "string",
@@ -5554,7 +6543,7 @@ export const schemaDocuments: Readonly<Record<string, object>> = {
       },
       "ObservedScenery": {
         "title": "ObservedScenery",
-        "description": "A scenery prop in sight. clearable and gatherable say whether clear and gather apply to it now.",
+        "description": "Visible scenery. For a plant include stage, condition and obtainable products only. clearable and gatherable say whether clear and gather apply to it now.",
         "type": "object",
         "additionalProperties": false,
         "required": [
@@ -5576,6 +6565,19 @@ export const schemaDocuments: Readonly<Record<string, object>> = {
           },
           "clearable": {
             "type": "boolean"
+          },
+          "stage": {
+            "$ref": "entity.schema.json#/$defs/GrowthStage"
+          },
+          "condition": {
+            "$ref": "observation.schema.json#/$defs/PlantCondition"
+          },
+          "products": {
+            "type": "array",
+            "maxItems": 8,
+            "items": {
+              "$ref": "vegetation.schema.json#/$defs/PlantProduct"
+            }
           },
           "gatherable": {
             "type": "boolean"
@@ -5908,6 +6910,620 @@ export const schemaDocuments: Readonly<Record<string, object>> = {
           "fatal": {
             "description": "True when the server will close the connection (e.g. incompatible_version).",
             "type": "boolean"
+          }
+        }
+      }
+    }
+  },
+  "https://symbios.invalid/contracts/v1/vegetation.schema.json": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$id": "https://symbios.invalid/contracts/v1/vegetation.schema.json",
+    "title": "Vegetation",
+    "$defs": {
+      "StageOpening": {
+        "title": "StageOpening",
+        "description": "Default opening stock for props using a matching stage asset. An explicit founder replaces it.",
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "ageMs",
+          "progressPermille",
+          "conditionPermille",
+          "biomass",
+          "nutrientReserve",
+          "products"
+        ],
+        "properties": {
+          "ageMs": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "progressPermille": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 1000
+          },
+          "conditionPermille": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 1000
+          },
+          "biomass": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "nutrientReserve": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "products": {
+            "type": "array",
+            "maxItems": 8,
+            "items": {
+              "$ref": "common.schema.json#/$defs/ItemStack"
+            }
+          }
+        }
+      },
+      "VegetationConfig": {
+        "title": "VegetationConfig",
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "species",
+          "founders",
+          "seedLots"
+        ],
+        "properties": {
+          "species": {
+            "type": "array",
+            "maxItems": 256,
+            "items": {
+              "$ref": "#/$defs/SpeciesProfile"
+            }
+          },
+          "founders": {
+            "type": "array",
+            "maxItems": 32768,
+            "items": {
+              "$ref": "#/$defs/PlantFounder"
+            }
+          },
+          "seedLots": {
+            "type": "array",
+            "maxItems": 32768,
+            "items": {
+              "$ref": "#/$defs/SeedLot"
+            }
+          }
+        }
+      },
+      "PlantKey": {
+        "title": "PlantKey",
+        "type": "string",
+        "pattern": "^(ent_[0-9a-z]{3,40}|scn_([0-9]{6}|[1-9][0-9]{6,14}))$"
+      },
+      "PlantProduct": {
+        "title": "PlantProduct",
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "itemType",
+          "fill"
+        ],
+        "properties": {
+          "itemType": {
+            "$ref": "common.schema.json#/$defs/Slug"
+          },
+          "fill": {
+            "$ref": "observation.schema.json#/$defs/ResourceFill"
+          }
+        }
+      },
+      "PublicPlant": {
+        "title": "PublicPlant",
+        "description": "Canonical digest order under ADR 0015. Dimensions in blocks, rotation in quarter turns. Products ascending by item type.",
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "ownerId",
+          "species",
+          "support",
+          "assetId",
+          "stage",
+          "condition",
+          "width",
+          "depth",
+          "height",
+          "rotation",
+          "products"
+        ],
+        "properties": {
+          "ownerId": {
+            "$ref": "#/$defs/PlantKey"
+          },
+          "species": {
+            "$ref": "common.schema.json#/$defs/Slug"
+          },
+          "support": {
+            "$ref": "common.schema.json#/$defs/BlockPos"
+          },
+          "assetId": {
+            "$ref": "common.schema.json#/$defs/Slug"
+          },
+          "stage": {
+            "$ref": "entity.schema.json#/$defs/GrowthStage"
+          },
+          "condition": {
+            "$ref": "observation.schema.json#/$defs/PlantCondition"
+          },
+          "width": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 64
+          },
+          "depth": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 64
+          },
+          "height": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 80
+          },
+          "rotation": {
+            "$ref": "common.schema.json#/$defs/QuarterTurns"
+          },
+          "products": {
+            "type": "array",
+            "maxItems": 8,
+            "items": {
+              "$ref": "#/$defs/PlantProduct"
+            }
+          }
+        }
+      },
+      "PlantEdits": {
+        "title": "PlantEdits",
+        "description": "Zero-based part below parts. Both lists strictly ascending, disjoint and together containing 1 to 64 owners.",
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "part",
+          "parts",
+          "upserts",
+          "removed"
+        ],
+        "properties": {
+          "part": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 1023
+          },
+          "parts": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 1024
+          },
+          "upserts": {
+            "type": "array",
+            "maxItems": 64,
+            "items": {
+              "$ref": "#/$defs/PublicPlant"
+            }
+          },
+          "removed": {
+            "type": "array",
+            "maxItems": 64,
+            "items": {
+              "$ref": "#/$defs/PlantKey"
+            }
+          }
+        }
+      },
+      "ReproductiveMode": {
+        "title": "ReproductiveMode",
+        "type": "string",
+        "enum": [
+          "annual",
+          "perennial"
+        ]
+      },
+      "PlantYieldMode": {
+        "title": "PlantYieldMode",
+        "type": "string",
+        "enum": [
+          "gather",
+          "clear"
+        ]
+      },
+      "PlantYield": {
+        "title": "PlantYield",
+        "description": "Per-item reservation costs. Seed products share the release stock and use the species seed costs.",
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "itemType",
+          "mode",
+          "stages",
+          "quantity",
+          "durationMs",
+          "massCost",
+          "nutrientCost",
+          "seed"
+        ],
+        "properties": {
+          "itemType": {
+            "$ref": "common.schema.json#/$defs/Slug"
+          },
+          "mode": {
+            "$ref": "#/$defs/PlantYieldMode"
+          },
+          "stages": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 5,
+            "items": {
+              "$ref": "entity.schema.json#/$defs/GrowthStage"
+            }
+          },
+          "quantity": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 10000
+          },
+          "durationMs": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
+          "massCost": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
+          "nutrientCost": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "seed": {
+            "type": "boolean"
+          }
+        }
+      },
+      "StageProfile": {
+        "title": "StageProfile",
+        "description": "Productive time and mass needed to leave this stage. Assets are phenotype variants. Canopy radius and solid dimensions use blocks.",
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "stage",
+          "durationMs",
+          "minimumMass",
+          "assets",
+          "width",
+          "depth",
+          "height",
+          "canopyRadius",
+          "shadePermille",
+          "minLightPermille",
+          "maxLightPermille",
+          "minMoisturePermille",
+          "maxMoisturePermille",
+          "minTemperatureDeciC",
+          "maxTemperatureDeciC",
+          "waterMlPerDay",
+          "nutrientsPerDay"
+        ],
+        "properties": {
+          "stage": {
+            "$ref": "entity.schema.json#/$defs/GrowthStage"
+          },
+          "durationMs": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
+          "minimumMass": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "opening": {
+            "$ref": "#/$defs/StageOpening"
+          },
+          "assets": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 64,
+            "items": {
+              "$ref": "common.schema.json#/$defs/Slug"
+            }
+          },
+          "width": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 64
+          },
+          "depth": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 64
+          },
+          "height": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 80
+          },
+          "canopyRadius": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 16
+          },
+          "shadePermille": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 1000
+          },
+          "minLightPermille": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 1000
+          },
+          "maxLightPermille": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 1000
+          },
+          "minMoisturePermille": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 1000
+          },
+          "maxMoisturePermille": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 1000
+          },
+          "minTemperatureDeciC": {
+            "type": "integer",
+            "minimum": -1000,
+            "maximum": 1500
+          },
+          "maxTemperatureDeciC": {
+            "type": "integer",
+            "minimum": -1000,
+            "maximum": 1500
+          },
+          "waterMlPerDay": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "nutrientsPerDay": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          }
+        }
+      },
+      "SpeciesProfile": {
+        "title": "SpeciesProfile",
+        "description": "Six ordered stages from seed through withered. Rates per manifest day. Viability and seed-stage germination time use simulated milliseconds.",
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "slug",
+          "allowedSoils",
+          "stages",
+          "reproductiveMode",
+          "dispersalRadius",
+          "windBiasPermille",
+          "seedsPerRelease",
+          "viabilityMs",
+          "maxAgeMs",
+          "stressToleranceMs",
+          "floodDepthMm",
+          "floodGraceMs",
+          "decayMs",
+          "productionPerDay",
+          "maintenancePerDay",
+          "seedMass",
+          "seedNutrients",
+          "yields"
+        ],
+        "properties": {
+          "slug": {
+            "$ref": "common.schema.json#/$defs/Slug"
+          },
+          "allowedSoils": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 256,
+            "items": {
+              "$ref": "world-manifest.schema.json#/$defs/BlockMaterialSlug"
+            }
+          },
+          "stages": {
+            "type": "array",
+            "minItems": 6,
+            "maxItems": 6,
+            "items": {
+              "$ref": "#/$defs/StageProfile"
+            }
+          },
+          "reproductiveMode": {
+            "$ref": "#/$defs/ReproductiveMode"
+          },
+          "dispersalRadius": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 16
+          },
+          "windBiasPermille": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 1000
+          },
+          "seedsPerRelease": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 8
+          },
+          "viabilityMs": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
+          "maxAgeMs": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
+          "stressToleranceMs": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
+          "floodDepthMm": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "floodGraceMs": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "decayMs": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
+          "productionPerDay": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "maintenancePerDay": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "seedMass": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
+          "seedNutrients": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "yields": {
+            "type": "array",
+            "maxItems": 8,
+            "items": {
+              "$ref": "#/$defs/PlantYield"
+            }
+          }
+        }
+      },
+      "PlantFounder": {
+        "title": "PlantFounder",
+        "description": "Opening owner stock. Omit zero-count products from this array.",
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "ownerId",
+          "species",
+          "support",
+          "stage",
+          "ageMs",
+          "progressPermille",
+          "conditionPermille",
+          "biomass",
+          "nutrientReserve",
+          "products"
+        ],
+        "properties": {
+          "ownerId": {
+            "$ref": "#/$defs/PlantKey"
+          },
+          "species": {
+            "$ref": "common.schema.json#/$defs/Slug"
+          },
+          "support": {
+            "$ref": "common.schema.json#/$defs/BlockPos"
+          },
+          "stage": {
+            "$ref": "entity.schema.json#/$defs/GrowthStage"
+          },
+          "ageMs": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "progressPermille": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 1000
+          },
+          "conditionPermille": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 1000
+          },
+          "biomass": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "nutrientReserve": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "products": {
+            "type": "array",
+            "maxItems": 8,
+            "items": {
+              "$ref": "common.schema.json#/$defs/ItemStack"
+            }
+          }
+        }
+      },
+      "SeedLot": {
+        "title": "SeedLot",
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "support",
+          "species",
+          "ageMs",
+          "count"
+        ],
+        "properties": {
+          "support": {
+            "$ref": "common.schema.json#/$defs/BlockPos"
+          },
+          "species": {
+            "$ref": "common.schema.json#/$defs/Slug"
+          },
+          "ageMs": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "count": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 64
           }
         }
       }
@@ -6347,12 +7963,13 @@ export const schemaDocuments: Readonly<Record<string, object>> = {
           "clear",
           "gather",
           "flow",
-          "admin"
+          "admin",
+          "vegetation"
         ]
       },
       "BlocksChangedEvent": {
         "title": "BlocksChangedEvent",
-        "description": "One committed edit of blocks, water or scenery (ADR 0012). The event's seq becomes the revision of every listed chunk and of the block summary. chunks lists every chunk with a changed cell, ascending by index, with its fingerprint after the edit. water.bodies replace the bodies with those ids or add new ones; water.removed ids are dropped after.",
+        "description": "One committed edit of blocks, water or scenery (ADR 0012). The event's seq becomes the revision of every listed chunk and, on the final part only, of the block summary (ADR 0015). chunks lists every chunk with a changed cell, ascending by index, with its fingerprint after the edit. water.bodies replace the bodies with those ids or add new ones; water.removed ids are dropped after.",
         "type": "object",
         "additionalProperties": false,
         "required": [
@@ -6383,6 +8000,9 @@ export const schemaDocuments: Readonly<Record<string, object>> = {
             "items": {
               "$ref": "#/$defs/BlockChunkStamp"
             }
+          },
+          "plants": {
+            "$ref": "vegetation.schema.json#/$defs/PlantEdits"
           },
           "scenery": {
             "type": "array",
@@ -6513,6 +8133,7 @@ export const schemaDocuments: Readonly<Record<string, object>> = {
       "seed",
       "clock",
       "climate",
+      "vegetation",
       "soil",
       "placement",
       "perception",
@@ -6526,7 +8147,8 @@ export const schemaDocuments: Readonly<Record<string, object>> = {
     ],
     "properties": {
       "protocolVersion": {
-        "$ref": "common.schema.json#/$defs/ProtocolVersion"
+        "$ref": "common.schema.json#/$defs/ProtocolVersion",
+        "pattern": "^6\\.0\\.0$"
       },
       "worldId": {
         "$ref": "common.schema.json#/$defs/WorldId"
@@ -6547,6 +8169,9 @@ export const schemaDocuments: Readonly<Record<string, object>> = {
       "climate": {
         "$ref": "#/$defs/ClimateRules",
         "description": "Regional weather and celestial calendar."
+      },
+      "vegetation": {
+        "$ref": "vegetation.schema.json#/$defs/VegetationConfig"
       },
       "soil": {
         "$ref": "#/$defs/SoilRules",

@@ -13,14 +13,16 @@ var _ = fmt.Errorf
 // LabFrame: Private lab readings for one committed WorldSnapshot. Apply only
 // to the matching bundle, epoch, tick and event cursor.
 type LabFrame struct {
-	Type        string       `json:"type"`
-	BundleID    LabDigest    `json:"bundleId"`
-	Epoch       Epoch        `json:"epoch"`
-	Tick        Tick         `json:"tick"`
-	EventCursor EventCursor  `json:"eventCursor"`
-	Probe       LabProbe     `json:"probe"`
-	Tiles       []LabSurface `json:"tiles"`
-	Plants      []LabPlant   `json:"plants"`
+	Type        string              `json:"type"`
+	BundleID    LabDigest           `json:"bundleId"`
+	Epoch       Epoch               `json:"epoch"`
+	Tick        Tick                `json:"tick"`
+	EventCursor EventCursor         `json:"eventCursor"`
+	Probe       LabProbe            `json:"probe"`
+	Tiles       []LabSurface        `json:"tiles"`
+	Vegetation  *LabVegetationProbe `json:"vegetation,omitzero"`
+	Lineage     []LabLineageEntry   `json:"lineage,omitzero"`
+	Plants      []LabPlant          `json:"plants"`
 }
 
 // SchemaName returns the contract name used for validation.
@@ -33,6 +35,29 @@ func (v LabFrame) MarshalJSONTo(enc *jsontext.Encoder) error {
 	p.Type = "lab_fields"
 	return json.MarshalEncode(enc, p)
 }
+
+type LabSeedCohort struct {
+	Species    Slug  `json:"species"`
+	CohortTick Tick  `json:"cohortTick"`
+	AgeMs      int64 `json:"ageMs"`
+	Count      int64 `json:"count"`
+}
+
+// SchemaName returns the contract name used for validation.
+func (LabSeedCohort) SchemaName() string { return "LabSeedCohort" }
+
+// LabVegetationProbe: Absence of ownerId means an empty bed at this exact
+// elevation.
+type LabVegetationProbe struct {
+	Support         BlockPos        `json:"support"`
+	OwnerID         *PlantKey       `json:"ownerId,omitzero"`
+	Cohorts         []LabSeedCohort `json:"cohorts"`
+	LitterMass      int64           `json:"litterMass"`
+	LitterNutrients int64           `json:"litterNutrients"`
+}
+
+// SchemaName returns the contract name used for validation.
+func (LabVegetationProbe) SchemaName() string { return "LabVegetationProbe" }
 
 // LabProbe: A dry reading has status ok and zero depth. Unknown and outside
 // probes have no sample.
@@ -190,18 +215,26 @@ type LabSoil struct {
 // SchemaName returns the contract name used for validation.
 func (LabSoil) SchemaName() string { return "LabSoil" }
 
-// LabPlant: Visible rooted entity with the latest soil step's demand and
-// withdrawals. Limiting factors are private diagnostics.
+// LabPlant: Rooted plant with the latest soil step's demand and withdrawals.
+// Limiting factors are private diagnostics.
 type LabPlant struct {
-	EntityID           EntityID `json:"entityId"`
-	Support            BlockPos `json:"support"`
-	ConditionPermille  int64    `json:"conditionPermille"`
-	WaterRequestedMl   int64    `json:"waterRequestedMl"`
-	WaterUptakeMl      int64    `json:"waterUptakeMl"`
-	NutrientsRequested int64    `json:"nutrientsRequested"`
-	NutrientsTaken     int64    `json:"nutrientsTaken"`
-	SubmergedTicks     Tick     `json:"submergedTicks"`
-	LimitingFactor     Slug     `json:"limitingFactor"`
+	OwnerID                PlantKey    `json:"ownerId"`
+	Species                Slug        `json:"species"`
+	Stage                  GrowthStage `json:"stage"`
+	AgeMs                  int64       `json:"ageMs"`
+	Biomass                int64       `json:"biomass"`
+	LightPermille          int64       `json:"lightPermille"`
+	EffectiveLightPermille int64       `json:"effectiveLightPermille"`
+	CompetingWaterMl       int64       `json:"competingWaterMl"`
+	CompetingNutrients     int64       `json:"competingNutrients"`
+	Support                BlockPos    `json:"support"`
+	ConditionPermille      int64       `json:"conditionPermille"`
+	WaterRequestedMl       int64       `json:"waterRequestedMl"`
+	WaterUptakeMl          int64       `json:"waterUptakeMl"`
+	NutrientsRequested     int64       `json:"nutrientsRequested"`
+	NutrientsTaken         int64       `json:"nutrientsTaken"`
+	SubmergedTicks         Tick        `json:"submergedTicks"`
+	LimitingFactor         Slug        `json:"limitingFactor"`
 }
 
 // SchemaName returns the contract name used for validation.

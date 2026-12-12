@@ -1,0 +1,8 @@
+{
+  "description": "Run digest must be lowercase",
+  "data": {
+    "runDigest": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+    "cursor": 0,
+    "samples": []
+  }
+}

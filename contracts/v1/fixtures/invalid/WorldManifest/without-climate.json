@@ -2,7 +2,7 @@
   "description": "The manifest requires climate.",
   "expectPath": "",
   "data": {
-    "protocolVersion": "5.0.0",
+    "protocolVersion": "6.0.0",
     "worldId": "wld_test",
     "name": "Lab plot",
     "seed": 20261207,
@@ -12,6 +12,7 @@
       "dayLengthMillis": 86400000,
       "startTimeOfDay": 0.25
     },
+    "vegetation": { "species": [], "founders": [], "seedLots": [] },
     "placement": {
       "min": {
         "x": 0,

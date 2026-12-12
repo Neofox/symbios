@@ -501,6 +501,12 @@ func sameVolume(w, r contracts.BlockVolumeSpec) error {
 //
 // Fingerprints are checked by VerifyFingerprints.
 func ValidateWorld(w contracts.BlockWorld, r contracts.BlockRules) error {
+	if w.Format != 2 {
+		return fmt.Errorf("blocks: unsupported format %d", w.Format)
+	}
+	if err := validatePublicPlants(w.Plants); err != nil {
+		return err
+	}
 	if err := sameVolume(w.Volume, r.Volume); err != nil {
 		return err
 	}

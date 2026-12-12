@@ -137,13 +137,13 @@ func TestW3FieldSocketSelectedPlantBeyondCap(t *testing.T) {
 			t.Fatalf("unrooted fixture %s", id)
 		}
 		if !slices.ContainsFunc(f.Plants, func(p contracts.LabPlant) bool {
-			return p.EntityID == id && p.Support == blockPos(root.Support) && p.ConditionPermille == root.ConditionPermille
+			return p.OwnerID == contracts.PlantKey(id) && p.Support == blockPos(root.Support) && p.ConditionPermille == root.ConditionPermille
 		}) {
 			t.Errorf("missing selected or nearby plant %s", id)
 		}
 	}
 	for i := 1; i < len(f.Plants); i++ {
-		if f.Plants[i-1].EntityID >= f.Plants[i].EntityID {
+		if f.Plants[i-1].OwnerID >= f.Plants[i].OwnerID {
 			t.Fatal("duplicate or unordered plant")
 		}
 	}

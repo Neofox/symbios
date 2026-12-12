@@ -41,7 +41,8 @@
     "issuedAtUnixMillis": 0,
     "action": {
       "kind": "gather",
-      "sceneryId": "scn_000041"
+      "sceneryId": "scn_000041",
+      "itemType": "block.stone"
     }
   },
   {
@@ -54,7 +55,8 @@
     "issuedAtUnixMillis": 0,
     "action": {
       "kind": "gather",
-      "sceneryId": "scn_000041"
+      "sceneryId": "scn_000041",
+      "itemType": "block.stone"
     }
   },
   {

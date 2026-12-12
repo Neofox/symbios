@@ -8,8 +8,11 @@
   "required": ["type", "protocolVersion", "bundleId", "experiment", "defaultSupport", "manifest", "assetManifest", "blocks"],
   "properties": {
     "type": { "const": "lab_start" },
-    "protocolVersion": { "$ref": "common.schema.json#/$defs/ProtocolVersion" },
+    "protocolVersion": { "$ref": "common.schema.json#/$defs/ProtocolVersion", "pattern": "^6\\.0\\.0$" },
     "bundleId": { "$ref": "#/$defs/LabDigest" },
+    "runDigest": { "$ref": "#/$defs/LabDigest" },
+    "inputDigest": { "$ref": "#/$defs/LabDigest" },
+    "checkpoints": { "type": "array", "maxItems": 4096, "items": { "$ref": "lab-report.schema.json#/$defs/LabVegetationCheckpointRef" } },
     "experiment": { "$ref": "#/$defs/LabExperiment" },
     "defaultSupport": { "$ref": "common.schema.json#/$defs/BlockPos" },
     "manifest": { "$ref": "world-manifest.schema.json" },
@@ -17,6 +20,20 @@
     "blocks": { "$ref": "block-world.schema.json" }
   },
   "$defs": {
+    "LabTraceSelection": {
+      "title": "LabTraceSelection",
+      "description": "Zero-based viable seed ordinal within the named cohort.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["support", "species", "cohortTick", "ordinal"],
+      "properties": {
+        "support": { "$ref": "common.schema.json#/$defs/BlockPos" },
+        "species": { "$ref": "common.schema.json#/$defs/Slug" },
+        "cohortTick": { "$ref": "common.schema.json#/$defs/Tick" },
+        "ordinal": { "type": "integer", "minimum": 0, "maximum": 63 }
+      }
+    },
+
     "LabDigest": {
       "title": "LabDigest",
       "description": "Full lowercase SHA-256 digest.",
@@ -30,6 +47,7 @@
       "required": ["caseId", "arm"],
       "properties": {
         "caseId": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "trace": { "$ref": "#/$defs/LabTraceSelection" },
         "arm": { "type": "string", "minLength": 1, "maxLength": 80 }
       }
     }

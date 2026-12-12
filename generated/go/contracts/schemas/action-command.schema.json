@@ -93,6 +93,7 @@
         "kind": { "const": "gather" },
         "targetEntityId": { "$ref": "common.schema.json#/$defs/EntityId" },
         "sceneryId": { "$ref": "common.schema.json#/$defs/SceneryId" },
+        "itemType": { "$ref": "common.schema.json#/$defs/Slug", "description": "Required for a species with multiple gather products, even when only one is available." },
         "maxQuantity": { "type": "integer", "minimum": 1, "maximum": 100 }
       }
     },

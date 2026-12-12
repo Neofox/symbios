@@ -200,11 +200,11 @@
     "BlockChangeCause": {
       "title": "BlockChangeCause",
       "type": "string",
-      "enum": ["dig", "build", "clear", "gather", "flow", "admin"]
+      "enum": ["dig", "build", "clear", "gather", "flow", "admin", "vegetation"]
     },
     "BlocksChangedEvent": {
       "title": "BlocksChangedEvent",
-      "description": "One committed edit of blocks, water or scenery (ADR 0012). The event's seq becomes the revision of every listed chunk and of the block summary. chunks lists every chunk with a changed cell, ascending by index, with its fingerprint after the edit. water.bodies replace the bodies with those ids or add new ones; water.removed ids are dropped after.",
+      "description": "One committed edit of blocks, water or scenery (ADR 0012). The event's seq becomes the revision of every listed chunk and, on the final part only, of the block summary (ADR 0015). chunks lists every chunk with a changed cell, ascending by index, with its fingerprint after the edit. water.bodies replace the bodies with those ids or add new ones; water.removed ids are dropped after.",
       "type": "object",
       "additionalProperties": false,
       "required": ["type", "cause", "changes", "chunks", "scenery", "water"],
@@ -213,6 +213,7 @@
         "cause": { "$ref": "#/$defs/BlockChangeCause" },
         "changes": { "type": "array", "maxItems": 4096, "items": { "$ref": "#/$defs/BlockCellChange" } },
         "chunks": { "type": "array", "maxItems": 512, "items": { "$ref": "#/$defs/BlockChunkStamp" } },
+        "plants": { "$ref": "vegetation.schema.json#/$defs/PlantEdits" },
         "scenery": { "type": "array", "maxItems": 64, "items": { "$ref": "#/$defs/SceneryChange" } },
         "water": { "$ref": "#/$defs/WaterChange" }
       }

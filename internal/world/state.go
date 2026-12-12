@@ -238,7 +238,7 @@ func (s *State) BlockWorld(indices []int) (contracts.BlockWorld, error) {
 		return contracts.BlockWorld{}, err
 	}
 	return contracts.BlockWorld{
-		Format: 1, WorldID: s.WorldID, Volume: s.volume.Spec(), Materials: s.volume.Materials(),
+		Format: 2, Plants: []contracts.PublicPlant{}, WorldID: s.WorldID, Volume: s.volume.Spec(), Materials: s.volume.Materials(),
 		Chunks: chunks, Water: s.volume.Water(), Props: s.props(),
 		ScatterSeed: s.bundle.scatterSeed, Fingerprint: s.BlocksFingerprint(),
 	}, nil

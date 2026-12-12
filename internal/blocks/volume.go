@@ -269,7 +269,7 @@ func RestoreVolume(start *Volume, diff []c.BlockChunk, water []c.WaterBody) (*Vo
 			return nil, fmt.Errorf("blocks: water body %q: %w", body.ID, err)
 		}
 	}
-	full := c.BlockWorld{Volume: start.Spec(), Materials: start.materials, Water: water}
+	full := c.BlockWorld{Format: 2, Volume: start.Spec(), Materials: start.materials, Water: water}
 	fps := make([]string, start.ChunkCount())
 	next := 0
 	for i := range fps {

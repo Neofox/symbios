@@ -2,12 +2,12 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://symbios.invalid/contracts/v1/block-world.schema.json",
   "title": "BlockWorld",
-  "description": "Response of GET /v1/worlds/{worldId}/blocks: the block volume as run-encoded chunks, water bodies and static props (ADR 0012). Chunks are ascending by index and unique. A full download may omit a chunk only when it is all air, dry and at revision 0. A partial download (?chunks=) lists exactly the requested chunks, ascending, each present even if it is all air; volume, materials, water, props, scatterSeed and fingerprint are always the whole world's, so a client merges the chunks and then verifies.",
+  "description": "Response of GET /v1/worlds/{worldId}/blocks: the block volume as run-encoded chunks, water bodies and static props (ADR 0012). Chunks are ascending by index and unique. A full download may omit a chunk only when it is all air, dry and at revision 0. A partial download (?chunks=) lists exactly the requested chunks, ascending, each present even if it is all air; volume, materials, water, props, plants, scatterSeed and fingerprint are always the whole world's, so a client merges the chunks and then verifies.",
   "type": "object",
   "additionalProperties": false,
-  "required": ["format", "worldId", "eventCursor", "volume", "materials", "chunks", "water", "props", "scatterSeed", "fingerprint"],
+  "required": ["format", "worldId", "eventCursor", "volume", "materials", "chunks", "water", "props", "plants", "scatterSeed", "fingerprint"],
   "properties": {
-    "format": { "type": "integer", "minimum": 1, "maximum": 1, "description": "Download format. Always 1." },
+    "format": { "type": "integer", "minimum": 2, "maximum": 2, "description": "Download format under ADR 0015." },
     "worldId": { "$ref": "common.schema.json#/$defs/WorldId" },
     "epoch": { "$ref": "common.schema.json#/$defs/Epoch", "description": "Runtime epoch of the live download. Absent in the starting-world export." },
     "eventCursor": { "$ref": "common.schema.json#/$defs/EventCursor", "description": "Last committed event reflected in this download." },
@@ -22,8 +22,9 @@
     "chunks": { "type": "array", "maxItems": 5120, "items": { "$ref": "#/$defs/BlockChunk" } },
     "water": { "type": "array", "maxItems": 256, "items": { "$ref": "#/$defs/WaterBody" } },
     "props": { "type": "array", "maxItems": 8192, "items": { "$ref": "#/$defs/StaticProp" } },
+    "plants": { "type": "array", "maxItems": 32768, "items": { "$ref": "vegetation.schema.json#/$defs/PublicPlant" } },
     "scatterSeed": { "type": "integer", "minimum": 0, "maximum": 2147483647 },
-    "fingerprint": { "type": "string", "pattern": "^[0-9a-f]{16}$", "description": "World fingerprint (ADR 0012)." }
+    "fingerprint": { "type": "string", "pattern": "^[0-9a-f]{16}$", "description": "World fingerprint (ADR 0015)." }
   },
   "$defs": {
     "BlockSummary": {

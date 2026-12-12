@@ -5,7 +5,7 @@
 // Decoders accept exactly what the encoders produce. They reject; they never
 // repair.
 
-import type { BlockMaterial, BlockRules, BlockVolumeSpec, BlockWorld, WaterBody } from "./generated/types.ts";
+import type { BlockMaterial, BlockRules, BlockVolumeSpec, BlockWorld, PlantEdits, PlantKey, WaterBody } from "./generated/types.ts";
 import { sha256 } from "./sha256.ts";
 
 export const CHUNK_SIZE = 16;
@@ -431,6 +431,8 @@ export function validateWorld(w: BlockWorld, r: BlockRules): void {
  * water region labels, by chunk index, and pushes every decoded chunk onto `keep` when given.
  */
 function* validating(w: BlockWorld, r: BlockRules, keep: DecodedChunk[] | undefined): Generator<void, (Uint16Array | undefined)[], void> {
+  if (w.format !== 2) throw new Error("blocks: unsupported format " + w.format);
+  validatePublicPlants(w.plants);
   const a = w.volume;
   const b = r.volume;
   // Field by field, in schema order; the error names the first that differs.
@@ -920,3 +922,32 @@ export function validateRules(r: BlockRules): void {
   }
 }
 
+/** Compare canonical scenery IDs by suffix width before comparing bytes. */
+export function comparePlantKeys(a: PlantKey, b: PlantKey): number {
+  if (a.startsWith("scn_") && b.startsWith("scn_") && a.length !== b.length) return a.length - b.length;
+  return a < b ? -1 : a > b ? 1 : 0;
+}
+
+/** Check one decoded part before staging. The publisher checks the whole batch. */
+export function validatePlantEdits(e: PlantEdits): void {
+  if (e.part < 0 || e.part >= e.parts || e.parts > 1024) throw new Error("blocks: invalid plant part");
+  const n = e.upserts.length + e.removed.length;
+  if (n < 1 || n > 64) throw new Error("blocks: invalid plant edit size " + n);
+  validatePublicPlants(e.upserts);
+  let j = 0;
+  for (const [i, key] of e.removed.entries()) {
+    if (i && comparePlantKeys(e.removed[i - 1]!, key) >= 0) throw new Error("blocks: unordered plant removals");
+    while (j < e.upserts.length && comparePlantKeys(e.upserts[j]!.ownerId, key) < 0) j++;
+    if (e.upserts[j]?.ownerId === key) throw new Error("blocks: plant both removed and replaced");
+  }
+}
+
+function validatePublicPlants(plants: BlockWorld["plants"]): void {
+  if (plants.length > 32768) throw new Error("blocks: too many plants");
+  for (const [i, plant] of plants.entries()) {
+    if (i && comparePlantKeys(plants[i - 1]!.ownerId, plant.ownerId) >= 0) throw new Error("blocks: unordered plants");
+    for (let j = 1; j < plant.products.length; j++) {
+      if (plant.products[j - 1]!.itemType >= plant.products[j]!.itemType) throw new Error("blocks: unordered products");
+    }
+  }
+}

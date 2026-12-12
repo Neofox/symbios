@@ -1,0 +1,32 @@
+{
+  "part": 0,
+  "parts": 1,
+  "upserts": [
+    {
+      "ownerId": "ent_abc",
+      "species": "berry",
+      "support": {
+        "x": 1,
+        "y": 2,
+        "z": 3
+      },
+      "assetId": "flora.berry",
+      "stage": "young",
+      "condition": "healthy",
+      "width": 1,
+      "depth": 1,
+      "height": 1,
+      "rotation": 0,
+      "products": [
+        {
+          "itemType": "food.berry",
+          "fill": "partial"
+        }
+      ]
+    }
+  ],
+  "removed": [
+    "scn_999999",
+    "scn_1000000"
+  ]
+}

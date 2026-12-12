@@ -158,7 +158,7 @@ export function fixture(
         chunks.push({ i, revision: 0, fingerprint, data: encodeRuns(values), ...(wet ? { wet: encodeWet(bits) } : {}) });
       }
   const world: BlockWorld = {
-    format: 1,
+    format: 2, plants: [],
     worldId: "wld_test",
     eventCursor: 0,
     volume: structuredClone(rules.volume),

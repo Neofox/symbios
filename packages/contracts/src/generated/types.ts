@@ -58,6 +58,8 @@ export interface GatherParams {
   kind: "gather";
   targetEntityId?: EntityId;
   sceneryId?: SceneryId;
+  /** Required for a species with multiple gather products, even when only one is available. */
+  itemType?: Slug;
   maxQuantity?: number;
 }
 
@@ -335,11 +337,11 @@ export interface AssetDefinition {
  * bodies and static props (ADR 0012). Chunks are ascending by index and unique. A full
  * download may omit a chunk only when it is all air, dry and at revision 0. A partial
  * download (?chunks=) lists exactly the requested chunks, ascending, each present even if it
- * is all air; volume, materials, water, props, scatterSeed and fingerprint are always the
- * whole world's, so a client merges the chunks and then verifies.
+ * is all air; volume, materials, water, props, plants, scatterSeed and fingerprint are
+ * always the whole world's, so a client merges the chunks and then verifies.
  */
 export interface BlockWorld {
-  /** Download format. Always 1. */
+  /** Download format under ADR 0015. */
   format: number;
   worldId: WorldId;
   /** Runtime epoch of the live download. Absent in the starting-world export. */
@@ -352,8 +354,9 @@ export interface BlockWorld {
   chunks: BlockChunk[];
   water: WaterBody[];
   props: StaticProp[];
+  plants: PublicPlant[];
   scatterSeed: number;
-  /** World fingerprint (ADR 0012). */
+  /** World fingerprint (ADR 0015). */
   fingerprint: string;
 }
 
@@ -565,7 +568,7 @@ export type WorldId = string;
 export type EntityId = string;
 
 /**
- * Persistent identifier of one static prop of the world export, numbered in export order.
+ * Stable scenery owner. Six digits through 999999, then canonical decimal up to 15 digits.
  * Never changed or reused.
  */
 export type SceneryId = string;
@@ -1391,7 +1394,25 @@ export interface LabFrame {
   eventCursor: EventCursor;
   probe: LabProbe;
   tiles: LabSurface[];
+  vegetation?: LabVegetationProbe;
+  lineage?: LabLineageEntry[];
   plants: LabPlant[];
+}
+
+export interface LabSeedCohort {
+  species: Slug;
+  cohortTick: Tick;
+  ageMs: number;
+  count: number;
+}
+
+/** Absence of ownerId means an empty bed at this exact elevation. */
+export interface LabVegetationProbe {
+  support: BlockPos;
+  ownerId?: PlantKey;
+  cohorts: LabSeedCohort[];
+  litterMass: number;
+  litterNutrients: number;
 }
 
 /** A dry reading has status ok and zero depth. Unknown and outside probes have no sample. */
@@ -1445,11 +1466,19 @@ export interface LabSoil {
 }
 
 /**
- * Visible rooted entity with the latest soil step's demand and withdrawals. Limiting factors
- * are private diagnostics.
+ * Rooted plant with the latest soil step's demand and withdrawals. Limiting factors are
+ * private diagnostics.
  */
 export interface LabPlant {
-  entityId: EntityId;
+  ownerId: PlantKey;
+  species: Slug;
+  stage: GrowthStage;
+  ageMs: number;
+  biomass: number;
+  lightPermille: number;
+  effectiveLightPermille: number;
+  competingWaterMl: number;
+  competingNutrients: number;
   support: BlockPos;
   conditionPermille: number;
   waterRequestedMl: number;
@@ -1479,12 +1508,212 @@ export interface LabReport {
   sampleEveryTicks: number;
   sites: LabSite[];
   checkpoints: LabCheckpointRef[];
+  vegetation?: LabVegetationResult;
   water: LabWaterBudget;
   nutrients: LabNutrientBudget;
   finalHash: LabDigest;
   firstViolation?: LabViolation;
   passed: boolean;
   ticksPerSecond: number;
+}
+
+export interface LabHarvest {
+  itemType: Slug;
+  quantity: number;
+}
+
+/**
+ * A debit and matching credit, in execution order. Lot identifies the first seed ordinal in
+ * a contiguous transfer.
+ */
+export interface LabVegetationTransfer {
+  tick: Tick;
+  source: Slug;
+  destination: Slug;
+  cause: Slug;
+  mass: number;
+  nutrients: number;
+  waterUl: number;
+  count: number;
+  support?: BlockPos;
+  ownerId?: PlantKey;
+  species?: Slug;
+  itemType?: Slug;
+  lot?: LabTraceSelection;
+}
+
+/** One row for each fixed support, including empty sites. Canopy is coverage at that face. */
+export interface LabOccupancy {
+  tick: Tick;
+  region: Slug;
+  support: BlockPos;
+  ownerId?: PlantKey;
+  species?: Slug;
+  stage?: GrowthStage;
+  biomass: number;
+  canopy: boolean;
+}
+
+/**
+ * The run binds the ordered schedule and inputs. Verify the file digest before restoring and
+ * the state hash before replay.
+ */
+export interface LabVegetationCheckpointRef {
+  tick: Tick;
+  eventCursor: EventCursor;
+  hash: LabDigest;
+  file: string;
+  fileDigest: LabDigest;
+  runDigest: LabDigest;
+  inputDigest: LabDigest;
+}
+
+/**
+ * Source and offspring retain lot and ordinal across merges. Only a germinated individual
+ * has an owner.
+ */
+export interface LabLineageEntry {
+  tick: Tick;
+  source: LabTraceSelection;
+  transition: Slug;
+  ownerId?: PlantKey;
+  parentId?: PlantKey;
+  offspring?: LabTraceSelection;
+  offspringId?: PlantKey;
+  support?: BlockPos;
+}
+
+export interface LabPlantLoss {
+  cause: Slug;
+  count: number;
+  biomass: number;
+  nutrients: number;
+}
+
+export interface LabStagePopulation {
+  stage: GrowthStage;
+  count: number;
+  biomass: number;
+}
+
+/** One row per species, including extinct species. Stage rows are ordered seed to withered. */
+export interface LabSpeciesPopulation {
+  species: Slug;
+  stages: LabStagePopulation[];
+  seeds: number;
+  births: number;
+  losses: LabPlantLoss[];
+  harvest: LabHarvest[];
+  canopyFaces: number;
+}
+
+/** Canopy counts distinct eligible support faces under live crowns. */
+export interface LabRegionPopulation {
+  region: Slug;
+  eligibleFaces: number;
+  canopyFaces: number;
+  species: LabSpeciesPopulation[];
+}
+
+/**
+ * Whole-system mass and nutrient stores and cumulative transfers. Live stock includes
+ * standing crops. Soil, compost, root uptake and soil excavation are in LabNutrientBudget.
+ */
+export interface LabVegetationBudget {
+  openingLiveNutrients: number;
+  openingSeedNutrients: number;
+  openingLitterNutrients: number;
+  liveNutrients: number;
+  seedNutrients: number;
+  litterNutrients: number;
+  returnedNutrients: number;
+  harvestedNutrients: number;
+  excavatedNutrients: number;
+  exportedSeedNutrients: number;
+  openingMass: number;
+  liveMass: number;
+  seedMass: number;
+  litterMass: number;
+  producedMass: number;
+  respiredMass: number;
+  harvestedMass: number;
+  decomposedMass: number;
+  excavatedMass: number;
+  exportedSeedMass: number;
+  nutrientResidual: number;
+  massResidual: number;
+  waterResidualMl: number;
+  waterResidualUl: number;
+  capacityDenials: number;
+  deniedExpansions: number;
+  lostViability: number;
+  offMapSeeds: number;
+  surplusSeeds: number;
+}
+
+/**
+ * Global region followed by the comparison regions. Births, harvest and losses are
+ * cumulative.
+ */
+export interface LabVegetationSample {
+  tick: Tick;
+  regions: LabRegionPopulation[];
+  nutrients: LabNutrientBudget;
+  budget: LabVegetationBudget;
+}
+
+/** Cursor is the first sample index. Omit nextCursor on the final page. */
+export interface LabVegetationPage {
+  runDigest: LabDigest;
+  cursor: number;
+  nextCursor?: number;
+  samples: LabVegetationSample[];
+}
+
+export interface LabFileDigest {
+  file: string;
+  digest: LabDigest;
+}
+
+export interface LabComparisonRegion {
+  region: Slug;
+  supports: BlockPos[];
+}
+
+/**
+ * Immutable experiment inputs in execution order. The bundle identifies opening geometry,
+ * profiles and stocks.
+ */
+export interface LabVegetationInputs {
+  bundleId: LabDigest;
+  experiment: LabExperiment;
+  seed: number;
+  clock: ClockRules;
+  schedule: LabLaw[];
+  durationTicks: Tick;
+  sampleEveryTicks: number;
+  commands: LabCommand[];
+  rain: LabRainInterval[];
+  roster: EntityId[];
+  regions: LabComparisonRegion[];
+  comparisonTicks: Tick[];
+}
+
+export interface LabVegetationResult {
+  runDigest: LabDigest;
+  inputDigest: LabDigest;
+  inputs: LabVegetationInputs;
+  files: LabFileDigest[];
+  checkpointIndex: LabCheckpointIndex;
+  eventDigest: LabDigest;
+  complete: boolean;
+  budget: LabVegetationBudget;
+}
+
+export interface LabCheckpointIndex {
+  runDigest: LabDigest;
+  inputDigest: LabDigest;
+  checkpoints: LabVegetationCheckpointRef[];
 }
 
 /** One system in kernel order. Cadence and phase use simulation ticks. */
@@ -1565,14 +1794,15 @@ export interface LabWaterBudget {
 }
 
 /**
- * Nutrient units. Residual equals available minus opening minus compost plus uptake and
- * excavation losses.
+ * Nutrient units. Residual equals available minus opening minus compost minus returned
+ * litter plus uptake and excavation losses.
  */
 export interface LabNutrientBudget {
   opening: number;
   available: number;
   compost: number;
   uptake: number;
+  returned: number;
   excavationLoss: number;
   residual: number;
 }
@@ -1581,6 +1811,7 @@ export interface LabNutrientBudget {
 export interface LabViolation {
   tick: Tick;
   invariant: string;
+  support?: BlockPos;
   detail: string;
 }
 
@@ -1592,6 +1823,7 @@ export interface LabViolation {
  */
 export interface LabRequest {
   targetTick: Tick;
+  checkpointTick?: Tick;
   support?: BlockPos;
 }
 
@@ -1605,6 +1837,9 @@ export interface LabStart {
   type: "lab_start";
   protocolVersion: ProtocolVersion;
   bundleId: LabDigest;
+  runDigest?: LabDigest;
+  inputDigest?: LabDigest;
+  checkpoints?: LabVegetationCheckpointRef[];
   experiment: LabExperiment;
   defaultSupport: BlockPos;
   manifest: WorldManifest;
@@ -1612,11 +1847,20 @@ export interface LabStart {
   blocks: BlockWorld;
 }
 
+/** Zero-based viable seed ordinal within the named cohort. */
+export interface LabTraceSelection {
+  support: BlockPos;
+  species: Slug;
+  cohortTick: Tick;
+  ordinal: number;
+}
+
 /** Full lowercase SHA-256 digest. */
 export type LabDigest = string;
 
 export interface LabExperiment {
   caseId: string;
+  trace?: LabTraceSelection;
   arm: string;
 }
 
@@ -1793,14 +2037,17 @@ export interface ObservedWater {
 }
 
 /**
- * A scenery prop in sight. clearable and gatherable say whether clear and gather apply to it
- * now.
+ * Visible scenery. For a plant include stage, condition and obtainable products only.
+ * clearable and gatherable say whether clear and gather apply to it now.
  */
 export interface ObservedScenery {
   id: SceneryId;
   kind: Slug;
   position: Vec3;
   clearable: boolean;
+  stage?: GrowthStage;
+  condition?: PlantCondition;
+  products?: PlantProduct[];
   gatherable: boolean;
 }
 
@@ -1915,6 +2162,155 @@ export interface ErrorMessage {
   error: ApiError;
   /** True when the server will close the connection (e.g. incompatible_version). */
   fatal: boolean;
+}
+
+// ---- vegetation.schema.json ----
+
+/**
+ * Default opening stock for props using a matching stage asset. An explicit founder replaces
+ * it.
+ */
+export interface StageOpening {
+  ageMs: number;
+  progressPermille: number;
+  conditionPermille: number;
+  biomass: number;
+  nutrientReserve: number;
+  products: ItemStack[];
+}
+
+export interface VegetationConfig {
+  species: SpeciesProfile[];
+  founders: PlantFounder[];
+  seedLots: SeedLot[];
+}
+
+export type PlantKey = string;
+
+export interface PlantProduct {
+  itemType: Slug;
+  fill: ResourceFill;
+}
+
+/**
+ * Canonical digest order under ADR 0015. Dimensions in blocks, rotation in quarter turns.
+ * Products ascending by item type.
+ */
+export interface PublicPlant {
+  ownerId: PlantKey;
+  species: Slug;
+  support: BlockPos;
+  assetId: Slug;
+  stage: GrowthStage;
+  condition: PlantCondition;
+  width: number;
+  depth: number;
+  height: number;
+  rotation: QuarterTurns;
+  products: PlantProduct[];
+}
+
+/**
+ * Zero-based part below parts. Both lists strictly ascending, disjoint and together
+ * containing 1 to 64 owners.
+ */
+export interface PlantEdits {
+  part: number;
+  parts: number;
+  upserts: PublicPlant[];
+  removed: PlantKey[];
+}
+
+export type ReproductiveMode = "annual" | "perennial";
+export const ReproductiveModeValues = ["annual", "perennial"] as const satisfies readonly ReproductiveMode[];
+
+export type PlantYieldMode = "gather" | "clear";
+export const PlantYieldModeValues = ["gather", "clear"] as const satisfies readonly PlantYieldMode[];
+
+/**
+ * Per-item reservation costs. Seed products share the release stock and use the species seed
+ * costs.
+ */
+export interface PlantYield {
+  itemType: Slug;
+  mode: PlantYieldMode;
+  stages: GrowthStage[];
+  quantity: number;
+  durationMs: number;
+  massCost: number;
+  nutrientCost: number;
+  seed: boolean;
+}
+
+/**
+ * Productive time and mass needed to leave this stage. Assets are phenotype variants. Canopy
+ * radius and solid dimensions use blocks.
+ */
+export interface StageProfile {
+  stage: GrowthStage;
+  durationMs: number;
+  minimumMass: number;
+  opening?: StageOpening;
+  assets: Slug[];
+  width: number;
+  depth: number;
+  height: number;
+  canopyRadius: number;
+  shadePermille: number;
+  minLightPermille: number;
+  maxLightPermille: number;
+  minMoisturePermille: number;
+  maxMoisturePermille: number;
+  minTemperatureDeciC: number;
+  maxTemperatureDeciC: number;
+  waterMlPerDay: number;
+  nutrientsPerDay: number;
+}
+
+/**
+ * Six ordered stages from seed through withered. Rates per manifest day. Viability and
+ * seed-stage germination time use simulated milliseconds.
+ */
+export interface SpeciesProfile {
+  slug: Slug;
+  allowedSoils: BlockMaterialSlug[];
+  stages: StageProfile[];
+  reproductiveMode: ReproductiveMode;
+  dispersalRadius: number;
+  windBiasPermille: number;
+  seedsPerRelease: number;
+  viabilityMs: number;
+  maxAgeMs: number;
+  stressToleranceMs: number;
+  floodDepthMm: number;
+  floodGraceMs: number;
+  decayMs: number;
+  productionPerDay: number;
+  maintenancePerDay: number;
+  seedMass: number;
+  seedNutrients: number;
+  yields: PlantYield[];
+}
+
+/** Opening owner stock. Omit zero-count products from this array. */
+export interface PlantFounder {
+  ownerId: PlantKey;
+  species: Slug;
+  support: BlockPos;
+  stage: GrowthStage;
+  ageMs: number;
+  progressPermille: number;
+  conditionPermille: number;
+  biomass: number;
+  nutrientReserve: number;
+  products: ItemStack[];
+}
+
+export interface SeedLot {
+  support: BlockPos;
+  species: Slug;
+  ageMs: number;
+  count: number;
 }
 
 // ---- world-event.schema.json ----
@@ -2038,20 +2434,22 @@ export interface EnvironmentSourceChangedEvent {
   freshness: Freshness;
 }
 
-export type BlockChangeCause = "dig" | "build" | "clear" | "gather" | "flow" | "admin";
-export const BlockChangeCauseValues = ["dig", "build", "clear", "gather", "flow", "admin"] as const satisfies readonly BlockChangeCause[];
+export type BlockChangeCause = "dig" | "build" | "clear" | "gather" | "flow" | "admin" | "vegetation";
+export const BlockChangeCauseValues = ["dig", "build", "clear", "gather", "flow", "admin", "vegetation"] as const satisfies readonly BlockChangeCause[];
 
 /**
  * One committed edit of blocks, water or scenery (ADR 0012). The event's seq becomes the
- * revision of every listed chunk and of the block summary. chunks lists every chunk with a
- * changed cell, ascending by index, with its fingerprint after the edit. water.bodies
- * replace the bodies with those ids or add new ones; water.removed ids are dropped after.
+ * revision of every listed chunk and, on the final part only, of the block summary (ADR
+ * 0015). chunks lists every chunk with a changed cell, ascending by index, with its
+ * fingerprint after the edit. water.bodies replace the bodies with those ids or add new
+ * ones; water.removed ids are dropped after.
  */
 export interface BlocksChangedEvent {
   type: "blocks_changed";
   cause: BlockChangeCause;
   changes: BlockCellChange[];
   chunks: BlockChunkStamp[];
+  plants?: PlantEdits;
   scenery: SceneryChange[];
   water: WaterChange;
 }
@@ -2113,6 +2511,7 @@ export interface WorldManifest {
   clock: ClockRules;
   /** Regional weather and celestial calendar. */
   climate: ClimateRules;
+  vegetation: VegetationConfig;
   /** Soil and shallow groundwater stores. A material without a profile has no root zone. */
   soil: SoilRules;
   placement: PlacementBounds;

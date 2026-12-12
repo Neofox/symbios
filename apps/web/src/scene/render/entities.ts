@@ -90,7 +90,7 @@ export class EntityRegistry {
 
   setPlantConditions(plants: readonly LabPlant[]): void {
     this.#conditions.clear();
-    for (const p of plants) this.#conditions.set(p.entityId, p.conditionPermille);
+    for (const p of plants) this.#conditions.set(p.ownerId, p.conditionPermille);
     for (const v of this.#visuals.values()) this.#posePlant(v);
   }
 

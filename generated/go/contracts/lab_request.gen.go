@@ -6,8 +6,9 @@ package contracts
 // advance against its current tick. A probe identifies the supporting solid,
 // including its elevation.
 type LabRequest struct {
-	TargetTick Tick      `json:"targetTick"`
-	Support    *BlockPos `json:"support,omitzero"`
+	TargetTick     Tick      `json:"targetTick"`
+	CheckpointTick *Tick     `json:"checkpointTick,omitzero"`
+	Support        *BlockPos `json:"support,omitzero"`
 }
 
 // SchemaName returns the contract name used for validation.

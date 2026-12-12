@@ -23,9 +23,9 @@
     },
     "SceneryId": {
       "title": "SceneryId",
-      "description": "Persistent identifier of one static prop of the world export, numbered in export order. Never changed or reused.",
+      "description": "Stable scenery owner. Six digits through 999999, then canonical decimal up to 15 digits. Never changed or reused.",
       "type": "string",
-      "pattern": "^scn_[0-9]{6}$"
+      "pattern": "^scn_([0-9]{6}|[1-9][0-9]{6,14})$"
     },
     "CommandId": {
       "title": "CommandId",

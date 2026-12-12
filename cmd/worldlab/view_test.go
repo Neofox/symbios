@@ -436,7 +436,7 @@ func TestW3FieldSocketDampBank(t *testing.T) {
 		}
 		found := false
 		for _, p := range f.Plants {
-			if p.EntityID == "ent_bank" && p.Support == bank && p.ConditionPermille == 692 && p.WaterUptakeMl == 17 {
+			if p.OwnerID == "ent_bank" && p.Support == bank && p.ConditionPermille == 692 && p.WaterUptakeMl == 17 {
 				found = true
 			}
 		}

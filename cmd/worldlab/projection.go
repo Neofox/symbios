@@ -96,7 +96,16 @@ func (v *fieldView) projectPlants(s *world.State, selected world.Cell, f *contra
 	add := func(id contracts.EntityID) {
 		if r, ok := s.RootAt(id); ok {
 			included[id] = true
-			f.Plants = append(f.Plants, contracts.LabPlant{EntityID: id, Support: blockPos(r.Support), ConditionPermille: r.ConditionPermille,
+			// Before species activation, use the authored phenotype and current field light.
+			e := s.Entity(id)
+			stage := contracts.GrowthStageMature
+			if e.Growth != nil {
+				stage = e.Growth.Stage
+			}
+			light := s.LabGroundAt(r.Support).LightPermille
+			f.Plants = append(f.Plants, contracts.LabPlant{
+				OwnerID: contracts.PlantKey(id), Species: e.AssetID, Stage: stage, Support: blockPos(r.Support),
+				LightPermille: light, EffectiveLightPermille: light, ConditionPermille: r.ConditionPermille,
 				WaterRequestedMl: r.WaterRequestedML, WaterUptakeMl: r.WaterUptakeML, NutrientsRequested: r.NutrientsRequested,
 				NutrientsTaken: r.NutrientsTaken, SubmergedTicks: r.SubmergedTicks, LimitingFactor: r.LimitingFactor})
 		}
@@ -118,7 +127,7 @@ localPlants:
 			add(id)
 		}
 	}
-	slices.SortFunc(f.Plants, func(a, b contracts.LabPlant) int { return cmp.Compare(a.EntityID, b.EntityID) })
+	slices.SortFunc(f.Plants, func(a, b contracts.LabPlant) int { return cmp.Compare(a.OwnerID, b.OwnerID) })
 }
 
 // Project the effective rain rate at this tick without changing the

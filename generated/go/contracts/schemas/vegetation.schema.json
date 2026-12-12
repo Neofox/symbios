@@ -1,0 +1,182 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://symbios.invalid/contracts/v1/vegetation.schema.json",
+  "title": "Vegetation",
+  "$defs": {
+    "StageOpening": {
+      "title": "StageOpening",
+      "description": "Default opening stock for props using a matching stage asset. An explicit founder replaces it.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["ageMs", "progressPermille", "conditionPermille", "biomass", "nutrientReserve", "products"],
+      "properties": {
+        "ageMs": { "type": "integer", "minimum": 0, "maximum": 9007199254740991 },
+        "progressPermille": { "type": "integer", "minimum": 0, "maximum": 1000 },
+        "conditionPermille": { "type": "integer", "minimum": 0, "maximum": 1000 },
+        "biomass": { "type": "integer", "minimum": 0, "maximum": 9007199254740991 },
+        "nutrientReserve": { "type": "integer", "minimum": 0, "maximum": 9007199254740991 },
+        "products": { "type": "array", "maxItems": 8, "items": { "$ref": "common.schema.json#/$defs/ItemStack" } }
+      }
+    },
+
+    "VegetationConfig": {
+      "title": "VegetationConfig",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["species", "founders", "seedLots"],
+      "properties": {
+        "species": { "type": "array", "maxItems": 256, "items": { "$ref": "#/$defs/SpeciesProfile" } },
+        "founders": { "type": "array", "maxItems": 32768, "items": { "$ref": "#/$defs/PlantFounder" } },
+        "seedLots": { "type": "array", "maxItems": 32768, "items": { "$ref": "#/$defs/SeedLot" } }
+      }
+    },
+    "PlantKey": { "title": "PlantKey", "type": "string", "pattern": "^(ent_[0-9a-z]{3,40}|scn_([0-9]{6}|[1-9][0-9]{6,14}))$" },
+    "PlantProduct": {
+      "title": "PlantProduct",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["itemType", "fill"],
+      "properties": {
+        "itemType": { "$ref": "common.schema.json#/$defs/Slug" },
+        "fill": { "$ref": "observation.schema.json#/$defs/ResourceFill" }
+      }
+    },
+    "PublicPlant": {
+      "title": "PublicPlant",
+      "description": "Canonical digest order under ADR 0015. Dimensions in blocks, rotation in quarter turns. Products ascending by item type.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["ownerId", "species", "support", "assetId", "stage", "condition", "width", "depth", "height", "rotation", "products"],
+      "properties": {
+        "ownerId": { "$ref": "#/$defs/PlantKey" },
+        "species": { "$ref": "common.schema.json#/$defs/Slug" },
+        "support": { "$ref": "common.schema.json#/$defs/BlockPos" },
+        "assetId": { "$ref": "common.schema.json#/$defs/Slug" },
+        "stage": { "$ref": "entity.schema.json#/$defs/GrowthStage" },
+        "condition": { "$ref": "observation.schema.json#/$defs/PlantCondition" },
+        "width": { "type": "integer", "minimum": 1, "maximum": 64 },
+        "depth": { "type": "integer", "minimum": 1, "maximum": 64 },
+        "height": { "type": "integer", "minimum": 1, "maximum": 80 },
+        "rotation": { "$ref": "common.schema.json#/$defs/QuarterTurns" },
+        "products": { "type": "array", "maxItems": 8, "items": { "$ref": "#/$defs/PlantProduct" } }
+      }
+    },
+    "PlantEdits": {
+      "title": "PlantEdits",
+      "description": "Zero-based part below parts. Both lists strictly ascending, disjoint and together containing 1 to 64 owners.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["part", "parts", "upserts", "removed"],
+      "properties": {
+        "part": { "type": "integer", "minimum": 0, "maximum": 1023 },
+        "parts": { "type": "integer", "minimum": 1, "maximum": 1024 },
+        "upserts": { "type": "array", "maxItems": 64, "items": { "$ref": "#/$defs/PublicPlant" } },
+        "removed": { "type": "array", "maxItems": 64, "items": { "$ref": "#/$defs/PlantKey" } }
+      }
+    },
+    "ReproductiveMode": { "title": "ReproductiveMode", "type": "string", "enum": ["annual", "perennial"] },
+    "PlantYieldMode": { "title": "PlantYieldMode", "type": "string", "enum": ["gather", "clear"] },
+    "PlantYield": {
+      "title": "PlantYield",
+      "description": "Per-item reservation costs. Seed products share the release stock and use the species seed costs.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["itemType", "mode", "stages", "quantity", "durationMs", "massCost", "nutrientCost", "seed"],
+      "properties": {
+        "itemType": { "$ref": "common.schema.json#/$defs/Slug" },
+        "mode": { "$ref": "#/$defs/PlantYieldMode" },
+        "stages": { "type": "array", "minItems": 1, "maxItems": 5, "items": { "$ref": "entity.schema.json#/$defs/GrowthStage" } },
+        "quantity": { "type": "integer", "minimum": 1, "maximum": 10000 },
+        "durationMs": { "type": "integer", "minimum": 1, "maximum": 9007199254740991 },
+        "massCost": { "type": "integer", "minimum": 1, "maximum": 9007199254740991 },
+        "nutrientCost": { "type": "integer", "minimum": 0, "maximum": 9007199254740991 },
+        "seed": { "type": "boolean" }
+      }
+    },
+    "StageProfile": {
+      "title": "StageProfile",
+      "description": "Productive time and mass needed to leave this stage. Assets are phenotype variants. Canopy radius and solid dimensions use blocks.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["stage", "durationMs", "minimumMass", "assets", "width", "depth", "height", "canopyRadius", "shadePermille", "minLightPermille", "maxLightPermille", "minMoisturePermille", "maxMoisturePermille", "minTemperatureDeciC", "maxTemperatureDeciC", "waterMlPerDay", "nutrientsPerDay"],
+      "properties": {
+        "stage": { "$ref": "entity.schema.json#/$defs/GrowthStage" },
+        "durationMs": { "type": "integer", "minimum": 1, "maximum": 9007199254740991 },
+        "minimumMass": { "type": "integer", "minimum": 0, "maximum": 9007199254740991 },
+        "opening": { "$ref": "#/$defs/StageOpening" },
+        "assets": { "type": "array", "minItems": 1, "maxItems": 64, "items": { "$ref": "common.schema.json#/$defs/Slug" } },
+        "width": { "type": "integer", "minimum": 1, "maximum": 64 },
+        "depth": { "type": "integer", "minimum": 1, "maximum": 64 },
+        "height": { "type": "integer", "minimum": 1, "maximum": 80 },
+        "canopyRadius": { "type": "integer", "minimum": 0, "maximum": 16 },
+        "shadePermille": { "type": "integer", "minimum": 0, "maximum": 1000 },
+        "minLightPermille": { "type": "integer", "minimum": 0, "maximum": 1000 },
+        "maxLightPermille": { "type": "integer", "minimum": 0, "maximum": 1000 },
+        "minMoisturePermille": { "type": "integer", "minimum": 0, "maximum": 1000 },
+        "maxMoisturePermille": { "type": "integer", "minimum": 0, "maximum": 1000 },
+        "minTemperatureDeciC": { "type": "integer", "minimum": -1000, "maximum": 1500 },
+        "maxTemperatureDeciC": { "type": "integer", "minimum": -1000, "maximum": 1500 },
+        "waterMlPerDay": { "type": "integer", "minimum": 0, "maximum": 9007199254740991 },
+        "nutrientsPerDay": { "type": "integer", "minimum": 0, "maximum": 9007199254740991 }
+      }
+    },
+    "SpeciesProfile": {
+      "title": "SpeciesProfile",
+      "description": "Six ordered stages from seed through withered. Rates per manifest day. Viability and seed-stage germination time use simulated milliseconds.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["slug", "allowedSoils", "stages", "reproductiveMode", "dispersalRadius", "windBiasPermille", "seedsPerRelease", "viabilityMs", "maxAgeMs", "stressToleranceMs", "floodDepthMm", "floodGraceMs", "decayMs", "productionPerDay", "maintenancePerDay", "seedMass", "seedNutrients", "yields"],
+      "properties": {
+        "slug": { "$ref": "common.schema.json#/$defs/Slug" },
+        "allowedSoils": { "type": "array", "minItems": 1, "maxItems": 256, "items": { "$ref": "world-manifest.schema.json#/$defs/BlockMaterialSlug" } },
+        "stages": { "type": "array", "minItems": 6, "maxItems": 6, "items": { "$ref": "#/$defs/StageProfile" } },
+        "reproductiveMode": { "$ref": "#/$defs/ReproductiveMode" },
+        "dispersalRadius": { "type": "integer", "minimum": 0, "maximum": 16 },
+        "windBiasPermille": { "type": "integer", "minimum": 0, "maximum": 1000 },
+        "seedsPerRelease": { "type": "integer", "minimum": 0, "maximum": 8 },
+        "viabilityMs": { "type": "integer", "minimum": 1, "maximum": 9007199254740991 },
+        "maxAgeMs": { "type": "integer", "minimum": 1, "maximum": 9007199254740991 },
+        "stressToleranceMs": { "type": "integer", "minimum": 1, "maximum": 9007199254740991 },
+        "floodDepthMm": { "type": "integer", "minimum": 0, "maximum": 9007199254740991 },
+        "floodGraceMs": { "type": "integer", "minimum": 0, "maximum": 9007199254740991 },
+        "decayMs": { "type": "integer", "minimum": 1, "maximum": 9007199254740991 },
+        "productionPerDay": { "type": "integer", "minimum": 0, "maximum": 9007199254740991 },
+        "maintenancePerDay": { "type": "integer", "minimum": 0, "maximum": 9007199254740991 },
+        "seedMass": { "type": "integer", "minimum": 1, "maximum": 9007199254740991 },
+        "seedNutrients": { "type": "integer", "minimum": 0, "maximum": 9007199254740991 },
+        "yields": { "type": "array", "maxItems": 8, "items": { "$ref": "#/$defs/PlantYield" } }
+      }
+    },
+    "PlantFounder": {
+      "title": "PlantFounder",
+      "description": "Opening owner stock. Omit zero-count products from this array.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["ownerId", "species", "support", "stage", "ageMs", "progressPermille", "conditionPermille", "biomass", "nutrientReserve", "products"],
+      "properties": {
+        "ownerId": { "$ref": "#/$defs/PlantKey" },
+        "species": { "$ref": "common.schema.json#/$defs/Slug" },
+        "support": { "$ref": "common.schema.json#/$defs/BlockPos" },
+        "stage": { "$ref": "entity.schema.json#/$defs/GrowthStage" },
+        "ageMs": { "type": "integer", "minimum": 0, "maximum": 9007199254740991 },
+        "progressPermille": { "type": "integer", "minimum": 0, "maximum": 1000 },
+        "conditionPermille": { "type": "integer", "minimum": 0, "maximum": 1000 },
+        "biomass": { "type": "integer", "minimum": 0, "maximum": 9007199254740991 },
+        "nutrientReserve": { "type": "integer", "minimum": 0, "maximum": 9007199254740991 },
+        "products": { "type": "array", "maxItems": 8, "items": { "$ref": "common.schema.json#/$defs/ItemStack" } }
+      }
+    },
+    "SeedLot": {
+      "title": "SeedLot",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["support", "species", "ageMs", "count"],
+      "properties": {
+        "support": { "$ref": "common.schema.json#/$defs/BlockPos" },
+        "species": { "$ref": "common.schema.json#/$defs/Slug" },
+        "ageMs": { "type": "integer", "minimum": 0, "maximum": 9007199254740991 },
+        "count": { "type": "integer", "minimum": 1, "maximum": 64 }
+      }
+    }
+  }
+}

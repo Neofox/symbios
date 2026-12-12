@@ -225,14 +225,18 @@ type ObservedWater struct {
 // SchemaName returns the contract name used for validation.
 func (ObservedWater) SchemaName() string { return "ObservedWater" }
 
-// ObservedScenery: A scenery prop in sight. clearable and gatherable say
-// whether clear and gather apply to it now.
+// ObservedScenery: Visible scenery. For a plant include stage, condition and
+// obtainable products only. clearable and gatherable say whether clear and
+// gather apply to it now.
 type ObservedScenery struct {
-	ID         SceneryID `json:"id"`
-	Kind       Slug      `json:"kind"`
-	Position   Vec3      `json:"position"`
-	Clearable  bool      `json:"clearable"`
-	Gatherable bool      `json:"gatherable"`
+	ID         SceneryID       `json:"id"`
+	Kind       Slug            `json:"kind"`
+	Position   Vec3            `json:"position"`
+	Clearable  bool            `json:"clearable"`
+	Stage      *GrowthStage    `json:"stage,omitzero"`
+	Condition  *PlantCondition `json:"condition,omitzero"`
+	Products   []PlantProduct  `json:"products,omitzero"`
+	Gatherable bool            `json:"gatherable"`
 }
 
 // SchemaName returns the contract name used for validation.

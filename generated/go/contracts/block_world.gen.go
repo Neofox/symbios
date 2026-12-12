@@ -7,10 +7,10 @@ package contracts
 // ascending by index and unique. A full download may omit a chunk only when it
 // is all air, dry and at revision 0. A partial download (?chunks=) lists
 // exactly the requested chunks, ascending, each present even if it is all air;
-// volume, materials, water, props, scatterSeed and fingerprint are always the
-// whole world's, so a client merges the chunks and then verifies.
+// volume, materials, water, props, plants, scatterSeed and fingerprint are
+// always the whole world's, so a client merges the chunks and then verifies.
 type BlockWorld struct {
-	// Format: Download format. Always 1.
+	// Format: Download format under ADR 0015.
 	Format  int64   `json:"format"`
 	WorldID WorldID `json:"worldId"`
 	// Epoch: Runtime epoch of the live download. Absent in the starting-world
@@ -25,8 +25,9 @@ type BlockWorld struct {
 	Chunks      []BlockChunk        `json:"chunks"`
 	Water       []WaterBody         `json:"water"`
 	Props       []StaticProp        `json:"props"`
+	Plants      []PublicPlant       `json:"plants"`
 	ScatterSeed int64               `json:"scatterSeed"`
-	// Fingerprint: World fingerprint (ADR 0012).
+	// Fingerprint: World fingerprint (ADR 0015).
 	Fingerprint string `json:"fingerprint"`
 }
 

@@ -13,7 +13,8 @@ type WorldManifest struct {
 	Seed  int64      `json:"seed"`
 	Clock ClockRules `json:"clock"`
 	// Climate: Regional weather and celestial calendar.
-	Climate ClimateRules `json:"climate"`
+	Climate    ClimateRules     `json:"climate"`
+	Vegetation VegetationConfig `json:"vegetation"`
 	// Soil and shallow groundwater stores. A material without a profile has no
 	// root zone.
 	Soil       SoilRules       `json:"soil"`

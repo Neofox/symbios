@@ -5,28 +5,272 @@ package contracts
 // LabReport: One isolated run. Schedule and inputs retain execution order.
 // Samples and raw checkpoints are separate files.
 type LabReport struct {
-	ProtocolVersion  ProtocolVersion    `json:"protocolVersion"`
-	BundleID         LabDigest          `json:"bundleId"`
-	Experiment       LabExperiment      `json:"experiment"`
-	Seed             int64              `json:"seed"`
-	Clock            ClockRules         `json:"clock"`
-	Schedule         []LabLaw           `json:"schedule"`
-	DurationTicks    Tick               `json:"durationTicks"`
-	Commands         []LabCommand       `json:"commands"`
-	Rain             []LabRainInterval  `json:"rain"`
-	SampleEveryTicks int64              `json:"sampleEveryTicks"`
-	Sites            []LabSite          `json:"sites"`
-	Checkpoints      []LabCheckpointRef `json:"checkpoints"`
-	Water            LabWaterBudget     `json:"water"`
-	Nutrients        LabNutrientBudget  `json:"nutrients"`
-	FinalHash        LabDigest          `json:"finalHash"`
-	FirstViolation   *LabViolation      `json:"firstViolation,omitzero"`
-	Passed           bool               `json:"passed"`
-	TicksPerSecond   float64            `json:"ticksPerSecond"`
+	ProtocolVersion  ProtocolVersion      `json:"protocolVersion"`
+	BundleID         LabDigest            `json:"bundleId"`
+	Experiment       LabExperiment        `json:"experiment"`
+	Seed             int64                `json:"seed"`
+	Clock            ClockRules           `json:"clock"`
+	Schedule         []LabLaw             `json:"schedule"`
+	DurationTicks    Tick                 `json:"durationTicks"`
+	Commands         []LabCommand         `json:"commands"`
+	Rain             []LabRainInterval    `json:"rain"`
+	SampleEveryTicks int64                `json:"sampleEveryTicks"`
+	Sites            []LabSite            `json:"sites"`
+	Checkpoints      []LabCheckpointRef   `json:"checkpoints"`
+	Vegetation       *LabVegetationResult `json:"vegetation,omitzero"`
+	Water            LabWaterBudget       `json:"water"`
+	Nutrients        LabNutrientBudget    `json:"nutrients"`
+	FinalHash        LabDigest            `json:"finalHash"`
+	FirstViolation   *LabViolation        `json:"firstViolation,omitzero"`
+	Passed           bool                 `json:"passed"`
+	TicksPerSecond   float64              `json:"ticksPerSecond"`
 }
 
 // SchemaName returns the contract name used for validation.
 func (LabReport) SchemaName() string { return "LabReport" }
+
+type LabHarvest struct {
+	ItemType Slug  `json:"itemType"`
+	Quantity int64 `json:"quantity"`
+}
+
+// SchemaName returns the contract name used for validation.
+func (LabHarvest) SchemaName() string { return "LabHarvest" }
+
+// LabVegetationTransfer: A debit and matching credit, in execution order. Lot
+// identifies the first seed ordinal in a contiguous transfer.
+type LabVegetationTransfer struct {
+	Tick        Tick               `json:"tick"`
+	Source      Slug               `json:"source"`
+	Destination Slug               `json:"destination"`
+	Cause       Slug               `json:"cause"`
+	Mass        int64              `json:"mass"`
+	Nutrients   int64              `json:"nutrients"`
+	WaterUl     int64              `json:"waterUl"`
+	Count       int64              `json:"count"`
+	Support     *BlockPos          `json:"support,omitzero"`
+	OwnerID     *PlantKey          `json:"ownerId,omitzero"`
+	Species     *Slug              `json:"species,omitzero"`
+	ItemType    *Slug              `json:"itemType,omitzero"`
+	Lot         *LabTraceSelection `json:"lot,omitzero"`
+}
+
+// SchemaName returns the contract name used for validation.
+func (LabVegetationTransfer) SchemaName() string { return "LabVegetationTransfer" }
+
+// LabOccupancy: One row for each fixed support, including empty sites. Canopy
+// is coverage at that face.
+type LabOccupancy struct {
+	Tick    Tick         `json:"tick"`
+	Region  Slug         `json:"region"`
+	Support BlockPos     `json:"support"`
+	OwnerID *PlantKey    `json:"ownerId,omitzero"`
+	Species *Slug        `json:"species,omitzero"`
+	Stage   *GrowthStage `json:"stage,omitzero"`
+	Biomass int64        `json:"biomass"`
+	Canopy  bool         `json:"canopy"`
+}
+
+// SchemaName returns the contract name used for validation.
+func (LabOccupancy) SchemaName() string { return "LabOccupancy" }
+
+// LabVegetationCheckpointRef: The run binds the ordered schedule and inputs.
+// Verify the file digest before restoring and the state hash before replay.
+type LabVegetationCheckpointRef struct {
+	Tick        Tick        `json:"tick"`
+	EventCursor EventCursor `json:"eventCursor"`
+	Hash        LabDigest   `json:"hash"`
+	File        string      `json:"file"`
+	FileDigest  LabDigest   `json:"fileDigest"`
+	RunDigest   LabDigest   `json:"runDigest"`
+	InputDigest LabDigest   `json:"inputDigest"`
+}
+
+// SchemaName returns the contract name used for validation.
+func (LabVegetationCheckpointRef) SchemaName() string { return "LabVegetationCheckpointRef" }
+
+// LabLineageEntry: Source and offspring retain lot and ordinal across merges.
+// Only a germinated individual has an owner.
+type LabLineageEntry struct {
+	Tick        Tick               `json:"tick"`
+	Source      LabTraceSelection  `json:"source"`
+	Transition  Slug               `json:"transition"`
+	OwnerID     *PlantKey          `json:"ownerId,omitzero"`
+	ParentID    *PlantKey          `json:"parentId,omitzero"`
+	Offspring   *LabTraceSelection `json:"offspring,omitzero"`
+	OffspringID *PlantKey          `json:"offspringId,omitzero"`
+	Support     *BlockPos          `json:"support,omitzero"`
+}
+
+// SchemaName returns the contract name used for validation.
+func (LabLineageEntry) SchemaName() string { return "LabLineageEntry" }
+
+type LabPlantLoss struct {
+	Cause     Slug  `json:"cause"`
+	Count     int64 `json:"count"`
+	Biomass   int64 `json:"biomass"`
+	Nutrients int64 `json:"nutrients"`
+}
+
+// SchemaName returns the contract name used for validation.
+func (LabPlantLoss) SchemaName() string { return "LabPlantLoss" }
+
+type LabStagePopulation struct {
+	Stage   GrowthStage `json:"stage"`
+	Count   int64       `json:"count"`
+	Biomass int64       `json:"biomass"`
+}
+
+// SchemaName returns the contract name used for validation.
+func (LabStagePopulation) SchemaName() string { return "LabStagePopulation" }
+
+// LabSpeciesPopulation: One row per species, including extinct species. Stage
+// rows are ordered seed to withered.
+type LabSpeciesPopulation struct {
+	Species     Slug                 `json:"species"`
+	Stages      []LabStagePopulation `json:"stages"`
+	Seeds       int64                `json:"seeds"`
+	Births      int64                `json:"births"`
+	Losses      []LabPlantLoss       `json:"losses"`
+	Harvest     []LabHarvest         `json:"harvest"`
+	CanopyFaces int64                `json:"canopyFaces"`
+}
+
+// SchemaName returns the contract name used for validation.
+func (LabSpeciesPopulation) SchemaName() string { return "LabSpeciesPopulation" }
+
+// LabRegionPopulation: Canopy counts distinct eligible support faces under
+// live crowns.
+type LabRegionPopulation struct {
+	Region        Slug                   `json:"region"`
+	EligibleFaces int64                  `json:"eligibleFaces"`
+	CanopyFaces   int64                  `json:"canopyFaces"`
+	Species       []LabSpeciesPopulation `json:"species"`
+}
+
+// SchemaName returns the contract name used for validation.
+func (LabRegionPopulation) SchemaName() string { return "LabRegionPopulation" }
+
+// LabVegetationBudget: Whole-system mass and nutrient stores and cumulative
+// transfers. Live stock includes standing crops. Soil, compost, root uptake
+// and soil excavation are in LabNutrientBudget.
+type LabVegetationBudget struct {
+	OpeningLiveNutrients   int64 `json:"openingLiveNutrients"`
+	OpeningSeedNutrients   int64 `json:"openingSeedNutrients"`
+	OpeningLitterNutrients int64 `json:"openingLitterNutrients"`
+	LiveNutrients          int64 `json:"liveNutrients"`
+	SeedNutrients          int64 `json:"seedNutrients"`
+	LitterNutrients        int64 `json:"litterNutrients"`
+	ReturnedNutrients      int64 `json:"returnedNutrients"`
+	HarvestedNutrients     int64 `json:"harvestedNutrients"`
+	ExcavatedNutrients     int64 `json:"excavatedNutrients"`
+	ExportedSeedNutrients  int64 `json:"exportedSeedNutrients"`
+	OpeningMass            int64 `json:"openingMass"`
+	LiveMass               int64 `json:"liveMass"`
+	SeedMass               int64 `json:"seedMass"`
+	LitterMass             int64 `json:"litterMass"`
+	ProducedMass           int64 `json:"producedMass"`
+	RespiredMass           int64 `json:"respiredMass"`
+	HarvestedMass          int64 `json:"harvestedMass"`
+	DecomposedMass         int64 `json:"decomposedMass"`
+	ExcavatedMass          int64 `json:"excavatedMass"`
+	ExportedSeedMass       int64 `json:"exportedSeedMass"`
+	NutrientResidual       int64 `json:"nutrientResidual"`
+	MassResidual           int64 `json:"massResidual"`
+	WaterResidualMl        int64 `json:"waterResidualMl"`
+	WaterResidualUl        int64 `json:"waterResidualUl"`
+	CapacityDenials        int64 `json:"capacityDenials"`
+	DeniedExpansions       int64 `json:"deniedExpansions"`
+	LostViability          int64 `json:"lostViability"`
+	OffMapSeeds            int64 `json:"offMapSeeds"`
+	SurplusSeeds           int64 `json:"surplusSeeds"`
+}
+
+// SchemaName returns the contract name used for validation.
+func (LabVegetationBudget) SchemaName() string { return "LabVegetationBudget" }
+
+// LabVegetationSample: Global region followed by the comparison regions.
+// Births, harvest and losses are cumulative.
+type LabVegetationSample struct {
+	Tick      Tick                  `json:"tick"`
+	Regions   []LabRegionPopulation `json:"regions"`
+	Nutrients LabNutrientBudget     `json:"nutrients"`
+	Budget    LabVegetationBudget   `json:"budget"`
+}
+
+// SchemaName returns the contract name used for validation.
+func (LabVegetationSample) SchemaName() string { return "LabVegetationSample" }
+
+// LabVegetationPage: Cursor is the first sample index. Omit nextCursor on the
+// final page.
+type LabVegetationPage struct {
+	RunDigest  LabDigest             `json:"runDigest"`
+	Cursor     int64                 `json:"cursor"`
+	NextCursor *int64                `json:"nextCursor,omitzero"`
+	Samples    []LabVegetationSample `json:"samples"`
+}
+
+// SchemaName returns the contract name used for validation.
+func (LabVegetationPage) SchemaName() string { return "LabVegetationPage" }
+
+type LabFileDigest struct {
+	File   string    `json:"file"`
+	Digest LabDigest `json:"digest"`
+}
+
+// SchemaName returns the contract name used for validation.
+func (LabFileDigest) SchemaName() string { return "LabFileDigest" }
+
+type LabComparisonRegion struct {
+	Region   Slug       `json:"region"`
+	Supports []BlockPos `json:"supports"`
+}
+
+// SchemaName returns the contract name used for validation.
+func (LabComparisonRegion) SchemaName() string { return "LabComparisonRegion" }
+
+// LabVegetationInputs: Immutable experiment inputs in execution order. The
+// bundle identifies opening geometry, profiles and stocks.
+type LabVegetationInputs struct {
+	BundleID         LabDigest             `json:"bundleId"`
+	Experiment       LabExperiment         `json:"experiment"`
+	Seed             int64                 `json:"seed"`
+	Clock            ClockRules            `json:"clock"`
+	Schedule         []LabLaw              `json:"schedule"`
+	DurationTicks    Tick                  `json:"durationTicks"`
+	SampleEveryTicks int64                 `json:"sampleEveryTicks"`
+	Commands         []LabCommand          `json:"commands"`
+	Rain             []LabRainInterval     `json:"rain"`
+	Roster           []EntityID            `json:"roster"`
+	Regions          []LabComparisonRegion `json:"regions"`
+	ComparisonTicks  []Tick                `json:"comparisonTicks"`
+}
+
+// SchemaName returns the contract name used for validation.
+func (LabVegetationInputs) SchemaName() string { return "LabVegetationInputs" }
+
+type LabVegetationResult struct {
+	RunDigest       LabDigest           `json:"runDigest"`
+	InputDigest     LabDigest           `json:"inputDigest"`
+	Inputs          LabVegetationInputs `json:"inputs"`
+	Files           []LabFileDigest     `json:"files"`
+	CheckpointIndex LabCheckpointIndex  `json:"checkpointIndex"`
+	EventDigest     LabDigest           `json:"eventDigest"`
+	Complete        bool                `json:"complete"`
+	Budget          LabVegetationBudget `json:"budget"`
+}
+
+// SchemaName returns the contract name used for validation.
+func (LabVegetationResult) SchemaName() string { return "LabVegetationResult" }
+
+type LabCheckpointIndex struct {
+	RunDigest   LabDigest                    `json:"runDigest"`
+	InputDigest LabDigest                    `json:"inputDigest"`
+	Checkpoints []LabVegetationCheckpointRef `json:"checkpoints"`
+}
+
+// SchemaName returns the contract name used for validation.
+func (LabCheckpointIndex) SchemaName() string { return "LabCheckpointIndex" }
 
 // LabLaw: One system in kernel order. Cadence and phase use simulation ticks.
 type LabLaw struct {
@@ -124,12 +368,13 @@ type LabWaterBudget struct {
 func (LabWaterBudget) SchemaName() string { return "LabWaterBudget" }
 
 // LabNutrientBudget: Nutrient units. Residual equals available minus opening
-// minus compost plus uptake and excavation losses.
+// minus compost minus returned litter plus uptake and excavation losses.
 type LabNutrientBudget struct {
 	Opening        int64 `json:"opening"`
 	Available      int64 `json:"available"`
 	Compost        int64 `json:"compost"`
 	Uptake         int64 `json:"uptake"`
+	Returned       int64 `json:"returned"`
 	ExcavationLoss int64 `json:"excavationLoss"`
 	Residual       int64 `json:"residual"`
 }
@@ -139,9 +384,10 @@ func (LabNutrientBudget) SchemaName() string { return "LabNutrientBudget" }
 
 // LabViolation: First failed invariant and the tick where it failed.
 type LabViolation struct {
-	Tick      Tick   `json:"tick"`
-	Invariant string `json:"invariant"`
-	Detail    string `json:"detail"`
+	Tick      Tick      `json:"tick"`
+	Invariant string    `json:"invariant"`
+	Support   *BlockPos `json:"support,omitzero"`
+	Detail    string    `json:"detail"`
 }
 
 // SchemaName returns the contract name used for validation.

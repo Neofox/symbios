@@ -477,7 +477,7 @@ export function convertIsland(t: TerrainData, rules: BlockRules, worldId: string
   }
 
   return {
-    format: 1,
+    format: 2, plants: [],
     worldId,
     eventCursor: 0,
     volume: {

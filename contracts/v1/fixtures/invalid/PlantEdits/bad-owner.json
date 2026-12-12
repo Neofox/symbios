@@ -1,0 +1,11 @@
+{
+  "description": "Reject padded long aliases",
+  "data": {
+    "part": 0,
+    "parts": 1,
+    "upserts": [],
+    "removed": [
+      "scn_0123456"
+    ]
+  }
+}

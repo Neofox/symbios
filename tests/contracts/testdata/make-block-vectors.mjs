@@ -353,7 +353,7 @@ function worldOf(name, p, { volume, worldId = "wld_vectors", eventCursor = 0, re
   const materials = [...SLUGS, ...extraMaterials.map((m) => m.slug)];
   checkWorld(p, water, materials, volume, name);
   const { chunks, fps } = chunksOf(p, revisions);
-  const world = { format: 1, worldId, eventCursor, volume, materials, chunks, water, props, scatterSeed, fingerprint: worldFp(fps, water) };
+  const world = { format: 2, worldId, eventCursor, volume, materials, chunks, water, props, plants: [], scatterSeed, fingerprint: worldFp(fps, water) };
   return { world, fps };
 }
 

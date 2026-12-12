@@ -9,8 +9,8 @@ import (
 )
 
 func TestW3Boundary(t *testing.T) {
-	if got := contracts.CurrentProtocolVersion; got != "5.0.0" {
-		t.Errorf("protocol = %s, want 5.0.0", got)
+	if got := contracts.CurrentProtocolVersion; got != "6.0.0" {
+		t.Errorf("protocol = %s, want 6.0.0", got)
 	}
 	for _, field := range []string{"climate", "soil"} {
 		t.Run("missing "+field, func(t *testing.T) {

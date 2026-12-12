@@ -1,0 +1,7 @@
+{
+  "description": "Negative checkpoint tick",
+  "data": {
+    "targetTick": 73000,
+    "checkpointTick": -1
+  }
+}

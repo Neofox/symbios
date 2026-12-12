@@ -452,36 +452,39 @@ func (v EnvironmentSourceChangedEvent) MarshalJSONTo(enc *jsontext.Encoder) erro
 type BlockChangeCause string
 
 const (
-	BlockChangeCauseDig    BlockChangeCause = "dig"
-	BlockChangeCauseBuild  BlockChangeCause = "build"
-	BlockChangeCauseClear  BlockChangeCause = "clear"
-	BlockChangeCauseGather BlockChangeCause = "gather"
-	BlockChangeCauseFlow   BlockChangeCause = "flow"
-	BlockChangeCauseAdmin  BlockChangeCause = "admin"
+	BlockChangeCauseDig        BlockChangeCause = "dig"
+	BlockChangeCauseBuild      BlockChangeCause = "build"
+	BlockChangeCauseClear      BlockChangeCause = "clear"
+	BlockChangeCauseGather     BlockChangeCause = "gather"
+	BlockChangeCauseFlow       BlockChangeCause = "flow"
+	BlockChangeCauseAdmin      BlockChangeCause = "admin"
+	BlockChangeCauseVegetation BlockChangeCause = "vegetation"
 )
 
 // BlockChangeCauseValues lists every BlockChangeCause in schema order.
-var BlockChangeCauseValues = []BlockChangeCause{BlockChangeCauseDig, BlockChangeCauseBuild, BlockChangeCauseClear, BlockChangeCauseGather, BlockChangeCauseFlow, BlockChangeCauseAdmin}
+var BlockChangeCauseValues = []BlockChangeCause{BlockChangeCauseDig, BlockChangeCauseBuild, BlockChangeCauseClear, BlockChangeCauseGather, BlockChangeCauseFlow, BlockChangeCauseAdmin, BlockChangeCauseVegetation}
 
 // Valid reports whether v is a declared BlockChangeCause.
 func (v BlockChangeCause) Valid() bool {
 	switch v {
-	case BlockChangeCauseDig, BlockChangeCauseBuild, BlockChangeCauseClear, BlockChangeCauseGather, BlockChangeCauseFlow, BlockChangeCauseAdmin:
+	case BlockChangeCauseDig, BlockChangeCauseBuild, BlockChangeCauseClear, BlockChangeCauseGather, BlockChangeCauseFlow, BlockChangeCauseAdmin, BlockChangeCauseVegetation:
 		return true
 	}
 	return false
 }
 
 // BlocksChangedEvent: One committed edit of blocks, water or scenery (ADR
-// 0012). The event's seq becomes the revision of every listed chunk and of the
-// block summary. chunks lists every chunk with a changed cell, ascending by
-// index, with its fingerprint after the edit. water.bodies replace the bodies
-// with those ids or add new ones; water.removed ids are dropped after.
+// 0012). The event's seq becomes the revision of every listed chunk and, on
+// the final part only, of the block summary (ADR 0015). chunks lists every
+// chunk with a changed cell, ascending by index, with its fingerprint after
+// the edit. water.bodies replace the bodies with those ids or add new ones;
+// water.removed ids are dropped after.
 type BlocksChangedEvent struct {
 	Type    string            `json:"type"`
 	Cause   BlockChangeCause  `json:"cause"`
 	Changes []BlockCellChange `json:"changes"`
 	Chunks  []BlockChunkStamp `json:"chunks"`
+	Plants  *PlantEdits       `json:"plants,omitzero"`
 	Scenery []SceneryChange   `json:"scenery"`
 	Water   WaterChange       `json:"water"`
 }

@@ -3,7 +3,7 @@
 
 import type * as T from "./types.ts";
 
-export const CURRENT_PROTOCOL_VERSION = "5.0.0";
+export const CURRENT_PROTOCOL_VERSION = "6.0.0";
 export const SCHEMA_BASE_URI = "https://symbios.invalid/contracts/v1/";
 
 /** Absolute schema location of every contract. */
@@ -176,6 +176,8 @@ export const schemaLocations = {
   Provenance: "https://symbios.invalid/contracts/v1/goal.schema.json#/$defs/Provenance",
   JournalEntry: "https://symbios.invalid/contracts/v1/journal-entry.schema.json",
   LabFrame: "https://symbios.invalid/contracts/v1/lab-frame.schema.json",
+  LabSeedCohort: "https://symbios.invalid/contracts/v1/lab-frame.schema.json#/$defs/LabSeedCohort",
+  LabVegetationProbe: "https://symbios.invalid/contracts/v1/lab-frame.schema.json#/$defs/LabVegetationProbe",
   LabProbe: "https://symbios.invalid/contracts/v1/lab-frame.schema.json#/$defs/LabProbe",
   LabProbeReading: "https://symbios.invalid/contracts/v1/lab-frame.schema.json#/$defs/LabProbeReading",
   LabProbeUnknown: "https://symbios.invalid/contracts/v1/lab-frame.schema.json#/$defs/LabProbeUnknown",
@@ -184,6 +186,23 @@ export const schemaLocations = {
   LabSoil: "https://symbios.invalid/contracts/v1/lab-frame.schema.json#/$defs/LabSoil",
   LabPlant: "https://symbios.invalid/contracts/v1/lab-frame.schema.json#/$defs/LabPlant",
   LabReport: "https://symbios.invalid/contracts/v1/lab-report.schema.json",
+  LabHarvest: "https://symbios.invalid/contracts/v1/lab-report.schema.json#/$defs/LabHarvest",
+  LabVegetationTransfer: "https://symbios.invalid/contracts/v1/lab-report.schema.json#/$defs/LabVegetationTransfer",
+  LabOccupancy: "https://symbios.invalid/contracts/v1/lab-report.schema.json#/$defs/LabOccupancy",
+  LabVegetationCheckpointRef: "https://symbios.invalid/contracts/v1/lab-report.schema.json#/$defs/LabVegetationCheckpointRef",
+  LabLineageEntry: "https://symbios.invalid/contracts/v1/lab-report.schema.json#/$defs/LabLineageEntry",
+  LabPlantLoss: "https://symbios.invalid/contracts/v1/lab-report.schema.json#/$defs/LabPlantLoss",
+  LabStagePopulation: "https://symbios.invalid/contracts/v1/lab-report.schema.json#/$defs/LabStagePopulation",
+  LabSpeciesPopulation: "https://symbios.invalid/contracts/v1/lab-report.schema.json#/$defs/LabSpeciesPopulation",
+  LabRegionPopulation: "https://symbios.invalid/contracts/v1/lab-report.schema.json#/$defs/LabRegionPopulation",
+  LabVegetationBudget: "https://symbios.invalid/contracts/v1/lab-report.schema.json#/$defs/LabVegetationBudget",
+  LabVegetationSample: "https://symbios.invalid/contracts/v1/lab-report.schema.json#/$defs/LabVegetationSample",
+  LabVegetationPage: "https://symbios.invalid/contracts/v1/lab-report.schema.json#/$defs/LabVegetationPage",
+  LabFileDigest: "https://symbios.invalid/contracts/v1/lab-report.schema.json#/$defs/LabFileDigest",
+  LabComparisonRegion: "https://symbios.invalid/contracts/v1/lab-report.schema.json#/$defs/LabComparisonRegion",
+  LabVegetationInputs: "https://symbios.invalid/contracts/v1/lab-report.schema.json#/$defs/LabVegetationInputs",
+  LabVegetationResult: "https://symbios.invalid/contracts/v1/lab-report.schema.json#/$defs/LabVegetationResult",
+  LabCheckpointIndex: "https://symbios.invalid/contracts/v1/lab-report.schema.json#/$defs/LabCheckpointIndex",
   LabLaw: "https://symbios.invalid/contracts/v1/lab-report.schema.json#/$defs/LabLaw",
   LabCommand: "https://symbios.invalid/contracts/v1/lab-report.schema.json#/$defs/LabCommand",
   LabRainInterval: "https://symbios.invalid/contracts/v1/lab-report.schema.json#/$defs/LabRainInterval",
@@ -194,6 +213,7 @@ export const schemaLocations = {
   LabViolation: "https://symbios.invalid/contracts/v1/lab-report.schema.json#/$defs/LabViolation",
   LabRequest: "https://symbios.invalid/contracts/v1/lab-request.schema.json",
   LabStart: "https://symbios.invalid/contracts/v1/lab-start.schema.json",
+  LabTraceSelection: "https://symbios.invalid/contracts/v1/lab-start.schema.json#/$defs/LabTraceSelection",
   LabDigest: "https://symbios.invalid/contracts/v1/lab-start.schema.json#/$defs/LabDigest",
   LabExperiment: "https://symbios.invalid/contracts/v1/lab-start.schema.json#/$defs/LabExperiment",
   Memory: "https://symbios.invalid/contracts/v1/memory.schema.json",
@@ -230,6 +250,19 @@ export const schemaLocations = {
   LifecycleMessage: "https://symbios.invalid/contracts/v1/stream-message.schema.json#/$defs/LifecycleMessage",
   HeartbeatMessage: "https://symbios.invalid/contracts/v1/stream-message.schema.json#/$defs/HeartbeatMessage",
   ErrorMessage: "https://symbios.invalid/contracts/v1/stream-message.schema.json#/$defs/ErrorMessage",
+  StageOpening: "https://symbios.invalid/contracts/v1/vegetation.schema.json#/$defs/StageOpening",
+  VegetationConfig: "https://symbios.invalid/contracts/v1/vegetation.schema.json#/$defs/VegetationConfig",
+  PlantKey: "https://symbios.invalid/contracts/v1/vegetation.schema.json#/$defs/PlantKey",
+  PlantProduct: "https://symbios.invalid/contracts/v1/vegetation.schema.json#/$defs/PlantProduct",
+  PublicPlant: "https://symbios.invalid/contracts/v1/vegetation.schema.json#/$defs/PublicPlant",
+  PlantEdits: "https://symbios.invalid/contracts/v1/vegetation.schema.json#/$defs/PlantEdits",
+  ReproductiveMode: "https://symbios.invalid/contracts/v1/vegetation.schema.json#/$defs/ReproductiveMode",
+  PlantYieldMode: "https://symbios.invalid/contracts/v1/vegetation.schema.json#/$defs/PlantYieldMode",
+  PlantYield: "https://symbios.invalid/contracts/v1/vegetation.schema.json#/$defs/PlantYield",
+  StageProfile: "https://symbios.invalid/contracts/v1/vegetation.schema.json#/$defs/StageProfile",
+  SpeciesProfile: "https://symbios.invalid/contracts/v1/vegetation.schema.json#/$defs/SpeciesProfile",
+  PlantFounder: "https://symbios.invalid/contracts/v1/vegetation.schema.json#/$defs/PlantFounder",
+  SeedLot: "https://symbios.invalid/contracts/v1/vegetation.schema.json#/$defs/SeedLot",
   WorldEvent: "https://symbios.invalid/contracts/v1/world-event.schema.json",
   WorldEventPayload: "https://symbios.invalid/contracts/v1/world-event.schema.json#/$defs/WorldEventPayload",
   WorldStartMode: "https://symbios.invalid/contracts/v1/world-event.schema.json#/$defs/WorldStartMode",
@@ -450,6 +483,8 @@ export interface ContractTypes {
   Provenance: T.Provenance;
   JournalEntry: T.JournalEntry;
   LabFrame: T.LabFrame;
+  LabSeedCohort: T.LabSeedCohort;
+  LabVegetationProbe: T.LabVegetationProbe;
   LabProbe: T.LabProbe;
   LabProbeReading: T.LabProbeReading;
   LabProbeUnknown: T.LabProbeUnknown;
@@ -458,6 +493,23 @@ export interface ContractTypes {
   LabSoil: T.LabSoil;
   LabPlant: T.LabPlant;
   LabReport: T.LabReport;
+  LabHarvest: T.LabHarvest;
+  LabVegetationTransfer: T.LabVegetationTransfer;
+  LabOccupancy: T.LabOccupancy;
+  LabVegetationCheckpointRef: T.LabVegetationCheckpointRef;
+  LabLineageEntry: T.LabLineageEntry;
+  LabPlantLoss: T.LabPlantLoss;
+  LabStagePopulation: T.LabStagePopulation;
+  LabSpeciesPopulation: T.LabSpeciesPopulation;
+  LabRegionPopulation: T.LabRegionPopulation;
+  LabVegetationBudget: T.LabVegetationBudget;
+  LabVegetationSample: T.LabVegetationSample;
+  LabVegetationPage: T.LabVegetationPage;
+  LabFileDigest: T.LabFileDigest;
+  LabComparisonRegion: T.LabComparisonRegion;
+  LabVegetationInputs: T.LabVegetationInputs;
+  LabVegetationResult: T.LabVegetationResult;
+  LabCheckpointIndex: T.LabCheckpointIndex;
   LabLaw: T.LabLaw;
   LabCommand: T.LabCommand;
   LabRainInterval: T.LabRainInterval;
@@ -468,6 +520,7 @@ export interface ContractTypes {
   LabViolation: T.LabViolation;
   LabRequest: T.LabRequest;
   LabStart: T.LabStart;
+  LabTraceSelection: T.LabTraceSelection;
   LabDigest: T.LabDigest;
   LabExperiment: T.LabExperiment;
   Memory: T.Memory;
@@ -504,6 +557,19 @@ export interface ContractTypes {
   LifecycleMessage: T.LifecycleMessage;
   HeartbeatMessage: T.HeartbeatMessage;
   ErrorMessage: T.ErrorMessage;
+  StageOpening: T.StageOpening;
+  VegetationConfig: T.VegetationConfig;
+  PlantKey: T.PlantKey;
+  PlantProduct: T.PlantProduct;
+  PublicPlant: T.PublicPlant;
+  PlantEdits: T.PlantEdits;
+  ReproductiveMode: T.ReproductiveMode;
+  PlantYieldMode: T.PlantYieldMode;
+  PlantYield: T.PlantYield;
+  StageProfile: T.StageProfile;
+  SpeciesProfile: T.SpeciesProfile;
+  PlantFounder: T.PlantFounder;
+  SeedLot: T.SeedLot;
   WorldEvent: T.WorldEvent;
   WorldEventPayload: T.WorldEventPayload;
   WorldStartMode: T.WorldStartMode;

@@ -10,7 +10,7 @@ export function fieldReadings(frame: LabFrame) {
   const location = `${bed.x}, ${bed.y}, ${bed.z}`;
   const fields: [string, string][] = [];
   const plants = frame.plants.filter(plant => sameSupport(bed, plant.support)).map(plant => ({
-    id: plant.entityId, condition: percent(plant.conditionPermille), limit: plant.limitingFactor.replaceAll("_", " "),
+    id: plant.ownerId, condition: percent(plant.conditionPermille), limit: plant.limitingFactor.replaceAll("_", " "),
     water: `${quantity(plant.waterUptakeMl)} / ${quantity(plant.waterRequestedMl)} mL`,
     nutrients: `${quantity(plant.nutrientsTaken)} / ${quantity(plant.nutrientsRequested)}`,
   }));

@@ -56,7 +56,7 @@ func newTerrain(name string, width, depth int, origin contracts.Vec3) (*terrain,
 		return nil, err
 	}
 	l := &terrain{manifest: m, seed: seed, indices: make(map[contracts.BlockMaterialSlug]uint16)}
-	l.start = contracts.BlockWorld{Format: 1, WorldID: m.WorldID, Volume: *v, ScatterSeed: 17}
+	l.start = contracts.BlockWorld{Format: 2, Plants: []contracts.PublicPlant{}, WorldID: m.WorldID, Volume: *v, ScatterSeed: 17}
 	for i, mat := range m.Blocks.Materials {
 		l.indices[mat.Slug] = uint16(i)
 		l.start.Materials = append(l.start.Materials, mat.Slug)

@@ -44,13 +44,13 @@ it("bends the crop from Go condition and keeps its soil mound anchored", async (
   const registry = new EntityRegistry(assets, start.blocks.volume);
   const plant = frame.plants[0]!;
   const store = new WorldStore(), poses = new PoseInterpolator();
-  store.entities.set(plant.entityId, { id: plant.entityId, kind: "flora", assetId: "flora.carrot",
+  store.entities.set(plant.ownerId, { id: plant.ownerId, kind: "flora", assetId: "flora.carrot",
     transform: { position: { x: 0, y: 0, z: 0 }, yaw: 0 } });
   registry.setPlantConditions([plant]);
   registry.sync(store, poses, 0, 0);
   await Promise.resolve();
   registry.sync(store, poses, 0, 0);
-  const root = registry.object(plant.entityId)!;
+  const root = registry.object(plant.ownerId)!;
   const shoot = root.getObjectByName("shoot")!;
   const droop = shoot.rotation.z;
   expect(droop).toBeGreaterThan(0);

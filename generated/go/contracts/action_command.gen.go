@@ -291,7 +291,10 @@ type GatherParams struct {
 	Kind           string     `json:"kind"`
 	TargetEntityID *EntityID  `json:"targetEntityId,omitzero"`
 	SceneryID      *SceneryID `json:"sceneryId,omitzero"`
-	MaxQuantity    *int64     `json:"maxQuantity,omitzero"`
+	// ItemType: Required for a species with multiple gather products, even when
+	// only one is available.
+	ItemType    *Slug  `json:"itemType,omitzero"`
+	MaxQuantity *int64 `json:"maxQuantity,omitzero"`
 }
 
 // SchemaName returns the contract name used for validation.
