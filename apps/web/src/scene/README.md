@@ -41,7 +41,7 @@ Use **View** to jump to a bookmark and **Tools** to change the data source or ca
 
 ## Watch World Lab in 3D
 
-The [illustrated lab guide](../../../../docs/wiki/lab.md) compares both irrigation runs and lists probe coordinates for the pool, film and bridge trials. Use the same protocol 5.0.0 checkout for Go and the viewer. Reload any older tabs after upgrading.
+The [illustrated lab guide](../../../../docs/wiki/lab.md) compares both irrigation runs and lists probe coordinates for the pool, film and bridge trials. Use the same protocol 6.0.0 checkout for Go and the viewer. Reload any older tabs after upgrading.
 
 Run these commands in separate terminals from the repository root.
 
@@ -54,9 +54,17 @@ Each tab opens a fresh Go run at tick zero. The viewer checks the selected exper
 
 - Click or tap a block face or plant to inspect its supporting bed. **Other layer** cycles the supports beneath a bridge or roof. The highlighted square marks the probe. The inspector shows regional weather, soil moisture, heat, nutrients, light, committed water depth, surface film, shallow groundwater and any plant rooted there. Zone water and capacity refer to the whole connected soil zone. Uptake shows the amount granted and requested at the last soil step.
 - Moist soil darkens with its measured moisture. Contact follows the block wet bit. Crops lean and straighten with Go's condition. Rain appears only in the sampled weather region. A missing support displays its status and coordinates. The inspector withholds private readings while the scene catches up to a verified batch.
-- **Step** advances one simulation tick. **Play** advances at the selected speed. **Pause** allows the current request to finish. Type an absolute tick and press **Go** for a comparison. Go advances at most 3,000 ticks per request. Going backward starts a fresh replay.
+- **Step** advances one simulation tick. **Play** advances at the selected speed. **Pause** allows the current request to finish. Type an absolute tick and press **Go** for a comparison. Go advances at most 3,000 ticks per request. Going backward replays the run, using an authenticated checkpoint when available.
 - To compare irrigation arms, inspect the channel plant at (19, 3, 7) at tick 72,000. Launch the Go command with `-arm control` for the other arm. **Tools → Reconnect** fetches the current start again. The same case, arm and bundle replay to the requested tick and probe in a new epoch. A changed run opens at its own default site and tick zero.
-- The isolated dev server proxies `/v1/lab/start` and the matching `/v1/lab/fields` socket. For alternate ports, pair `worldlab view -port <port>` with `SYMBIOS_LAB_URL=http://127.0.0.1:<port>` on the Vite command. **Tools → Live island** opens the ordinary read-only observer. On the standard dev server or production build, even a lab URL selects that observer.
+- The isolated dev server proxies `/v1/lab/start`, recorded `/v1/lab/vegetation` pages and the matching `/v1/lab/fields` socket. For alternate ports, pair `worldlab view -port <port>` with `SYMBIOS_LAB_URL=http://127.0.0.1:<port>` on the Vite command. **Tools → Live island** opens the ordinary read-only observer. On the standard dev server or production build, even a lab URL selects that observer.
+
+### Recorded growth and succession
+
+[Export the lineage trial](../../../../docs/wiki/lab.md#follow-a-carrot-lineage) and pass its `seeded` directory to `worldlab view -results` with the matching case, arm and seed. Select a sample in the ecology charts to seek in 3D. Inspect a support through vacancy and replacement, compare incident and effective light and read requested versus granted stock. A new owner on the same bed is a different plant. The live observer has no chart or private samples.
+
+The public mirror stages every contiguous vegetation part. Its summary revision advances at the final part, even when backfill needs several pages. The format 2 fingerprint covers props and public plant records as well as terrain and water. A mismatch triggers a verified reload. A cleared or adopted prop never draws behind its replacement.
+
+For desktop and mobile Chrome checks use the [five-arm procedure](../../../../docs/superpowers/plans/2026-12-12-world-4-calibration.md#reproducing-the-performance-comparison-and-look-inspection). The validation run substitutes `20261207` and `check-CASE` for the pilot seed and paths.
 
 ## Layout
 

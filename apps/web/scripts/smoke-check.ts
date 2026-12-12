@@ -1,9 +1,13 @@
 // Smoke check run by scripts/smoke.sh against live processes. Validates the
 // Go runtime's responses with the TypeScript validators (cross-language
 // contract check) and exercises the mind over HTTP. Exits non-zero on failure.
-import { readFile } from "node:fs/promises";
+import { readFile, writeFile } from "node:fs/promises";
 import { type DecisionRequest, mergePartial, parse, verifyFingerprints, type WorldEvent } from "@symbios/contracts";
 import { DecisionRequestFixtures } from "@symbios/contracts/fixtures";
+import islandManifest from "../../../worlds/island/manifest.json" with { type: "json" };
+import { blocksChangedOf, joinedChange } from "../src/scene/blocks/events.ts";
+import { PlantBatch } from "../src/scene/blocks/plant-batch.ts";
+import { BlockStore } from "../src/scene/blocks/store.ts";
 import { ObserverClient } from "../src/observer.ts";
 
 const runtimeUrl = process.env.SMOKE_RUNTIME_URL!;
@@ -16,7 +20,78 @@ function check(cond: unknown, msg: string): asserts cond {
   console.log(`  ok  ${msg}`);
 }
 
+// Set just one private age on a disposable copy. The unmodified public
+// opening must still match the installed export for the runtime to start.
+if (process.argv.includes("--prepare-vegetation")) {
+  const manifest = parse("WorldManifest", structuredClone(islandManifest));
+  const { founders, species } = manifest.vegetation;
+  const carrot = founders.find(f => f.species === "flora.carrot")!;
+  carrot.ageMs = species.find(s => s.slug === carrot.species)!.maxAgeMs - 1;
+  await writeFile(process.argv[3]!, JSON.stringify(parse("WorldManifest", manifest)), { flag: "wx" });
+  process.exit(0);
+}
+
 const observer = new ObserverClient(runtimeUrl);
+if (process.argv.includes("--vegetation")) {
+  await vegetationCheck();
+  process.exit(0);
+}
+
+// Replay the public log with the actual viewer's batch assembler and
+// block store, then compare an independently verified late download.
+async function vegetationCheck(): Promise<void> {
+  const { worldId, blocks } = parse("WorldManifest", islandManifest);
+  const { epoch } = await observer.snapshot(worldId);
+  const opening = await observer.blocks(worldId, { epoch });
+  let store = BlockStore.fromFull(opening, blocks);
+  const carrot = store.plants.find(p => p.species === "flora.carrot");
+  check(carrot?.stage === "sprout", "opening carrot is a live sprout");
+  const ownerId = carrot.ownerId;
+  const batch = new PlantBatch();
+  const decode = blocksChangedOf(blocks);
+  const deadline = Date.now() + 60_000;
+  let cursor = opening.eventCursor;
+  let changed = 0;
+  // Water keeps moving between requests. Replay only through the cursor
+  // each HTTP response actually represents, including the last batch part.
+  async function replay(through = Infinity): Promise<void> {
+    for (const event of await observer.backfill(worldId, cursor)) {
+      if (event.seq > through) break;
+      cursor = event.seq;
+      const parts = batch.push(event);
+      if (!parts) continue;
+      const change = joinedChange(parts, decode);
+      if (!change) continue;
+      store = store.applyChange(change, cursor).store;
+      if (event.payload.type === "blocks_changed" && event.payload.cause === "vegetation") {
+        check(event.tick === 3_000 && store.plant(ownerId)?.stage === "withered",
+          `age limit withered ${ownerId} at the first vegetation interval`);
+        changed = cursor;
+      }
+    }
+    if (through !== Infinity && (cursor !== through || batch.pending)) throw Error("incomplete replay");
+  }
+  while (!changed && Date.now() < deadline) {
+    await replay();
+    if (!changed) await new Promise(resolve => setTimeout(resolve, 100));
+  }
+  check(changed > 0 && !batch.pending, "received the complete vegetation edit");
+  const late = new ObserverClient(runtimeUrl);
+  const summary = await late.snapshot(worldId);
+  await replay(summary.eventCursor);
+  check(summary.epoch === epoch && summary.blocks.revision === store.eventCursor &&
+    store.fingerprint === summary.blocks.fingerprint, `snapshot matches replay at revision ${summary.blocks.revision}`);
+  const fresh = await late.blocks(worldId, { epoch });
+  verifyFingerprints(fresh);
+  await replay(fresh.eventCursor);
+  check(fresh.fingerprint === store.fingerprint && fresh.fingerprint !== opening.fingerprint &&
+    fresh.plants.some(p => p.ownerId === carrot.ownerId && p.stage === "withered"),
+    `late join after vegetation matches replay at cursor ${fresh.eventCursor}`);
+  check(!/"(ageMs|biomass|cohorts|waterRequestedMl|nutrientReserve|effectiveLight|lineage|limitingFactor)":/.test(JSON.stringify(fresh.plants)),
+    "public plants omit private ecology");
+  check((await fetch(`${runtimeUrl}/v1/lab/vegetation`)).status === 404, "no private vegetation route on the live runtime");
+}
+
 // The lake's new fall once its edge is dug (plan 5, G2): (419,26,202) -> wb_river_03.
 const newFall = "419,26,202,wb_river_03";
 
@@ -206,7 +281,7 @@ async function consistentRead(client: ObserverClient) {
   const b = await client.snapshot("wld_island");
   if (a.epoch !== b.epoch || a.blocks.revision !== b.blocks.revision || w.eventCursor < a.blocks.revision) return undefined;
   verifyFingerprints(w);
-  return { epoch: a.epoch, revision: a.blocks.revision, snapshot: a.blocks.fingerprint, blocks: w.fingerprint, pondMm: w.water.find((x) => x.id === "wb_pond")?.levelMm };
+  return { tick: a.tick, epoch: a.epoch, revision: a.blocks.revision, snapshot: a.blocks.fingerprint, blocks: w.fingerprint, pondMm: w.water.find((x) => x.id === "wb_pond")?.levelMm };
 }
 
 /**
@@ -278,7 +353,7 @@ async function restartedBreachCheck(): Promise<void> {
     if (reads === undefined && r !== undefined && r.event.payload.type === "world_started") {
       attempts++;
       const [x, y] = await Promise.all(observers.map(consistentRead));
-      if (x !== undefined && y !== undefined && x.revision === y.revision) reads = [x, y];
+      if (x !== undefined && y !== undefined && x.tick >= 3_000 && y.tick >= 3_000 && x.revision === y.revision) reads = [x, y];
     }
     // A successful read can be newer than this iteration's event page.
     if (reads && scan.cursor >= reads[0].revision && scan.done() && scan.lake && scan.flows > flowsBefore) break;
@@ -305,7 +380,7 @@ async function restartedBreachCheck(): Promise<void> {
   const from = restart?.payload.type === "world_started" ? restart.payload.restoredFromTick : undefined;
   check(from !== undefined && before !== undefined && from >= before, `restored from tick ${from}, at or after the event before it (tick ${before})`);
   check(scan.flows > flowsBefore, `the lake flows on after the restart (${scan.flows - flowsBefore} flow events after it, ${scan.flows} in all)`);
-  check(reads !== undefined, `two observers made consistent reads at the same block revision (${reads?.[0].revision}; ${attempts} attempts)`);
+  check(reads !== undefined, `two observers made consistent reads after soil exchange at the same block revision (${reads?.[0].revision}; ${attempts} attempts)`);
   const epoch = restart?.payload.type === "world_started" ? restart.payload.epoch : undefined;
   const [x, y] = reads!;
   check(x.epoch === epoch && y.epoch === epoch, `both observers read the restored epoch (${x.epoch})`);

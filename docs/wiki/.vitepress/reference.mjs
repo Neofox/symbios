@@ -6,6 +6,9 @@ const worldFile = 'worlds/island/manifest.json'
 const assetFile = 'assets/runtime/manifest.json'
 const replayFile = 'contracts/v1/fixtures/streams/breach-the-lake.jsonl'
 const sources = [
+  'docs/adr/0015-vegetation.md', 'docs/superpowers/plans/2026-12-12-world-4-vegetation.md',
+  'docs/superpowers/plans/2026-12-12-world-4-calibration.md', 'cmd/worldlab/vegetation.go',
+  'cmd/worldlab/vegetation_verify.go', 'internal/world/vegetation.go', 'internal/world/allocation.go',
   'worlds/fieldlab/manifest.json', 'cmd/worldlab/view.go', 'cmd/worldlab/hydrology.go',
   'internal/runtime/runtime.go', 'internal/world/rain.go', 'internal/world/soil.go', 'internal/world/waterbudget.go',
   'docs/adr/0014-complete-worlds.md', 'contracts/README.md',
@@ -134,6 +137,10 @@ function buildReference(root) {
   const actionsTable = list => table(['Action','Purpose','Target','Configured range','Time limit'],
     list.map(a => [a.kind, a.description, a.target.replaceAll('_',' '), a.rangeMeters ? a.rangeMeters + ' m' : '—', seconds(a.maxDurationMillis)]))
 
+  const yields = (species, mode) => species.yields
+    .filter(y => y.mode === mode || (mode === 'clear' && y.clearReserve))
+    .map(y => '`' + y.itemType + '` (' + y.stages.join(', ') + ')').join('<br>') || '—'
+
   return {
     summary: '**' + assets.length + ' models** · **' + world.blocks.materials.length + ' block materials** · **' +
       world.recipes.length + ' recipes** · **' + offered.size + ' actions offered**',
@@ -161,8 +168,14 @@ function buildReference(root) {
     }).join('\n\n'),
     recipes: world.recipes.map(r => '## ' + name(r.recipeId) + '\n\n**' + quantityLinks(r.inputs) + ' → ' + quantityLinks(r.outputs) +
       '**\n\n' + seconds(r.durationMillis) + ' · ' + (r.stationAssetId || 'Hand crafting') + ' · `' + r.recipeId + '`').join('\n\n'),
-    scenery: table(['Scenery','Gather yield per use','Uses','Clear yield'], world.scenery.map(s =>
-      [name(s.kind), s.gather ? stack(s.gather.yields) : '—', s.gather?.uses ?? '—', s.clear ? stack(s.clear.yields) : '—'])),
+    scenery: [
+      table(['Plant profile', 'Gather at these stages', 'Clear at these stages'], world.vegetation.species.map(s =>
+        [name(s.slug), yields(s, 'gather'), yields(s, 'clear')])),
+      '### Other scenery',
+      table(['Scenery', 'Gather yield per use', 'Uses', 'Clear yield'], world.scenery
+        .filter(s => !s.species && (s.clear || s.gather))
+        .map(s => [name(s.kind), s.gather ? stack(s.gather.yields) : '—', s.gather?.uses ?? '—', s.clear ? stack(s.clear.yields) : '—']))
+    ].join('\n\n'),
     world: table(['Parameter','Installed value'], [
       ['Island', world.name + ' · ' + world.worldId], ['Seed', world.seed], ['Protocol',world.protocolVersion],
       ['Asset manifest',world.assetManifestVersion], ['Fixed step',world.clock.stepMillis + ' ms'],
@@ -182,7 +195,11 @@ function buildReference(root) {
     ]),
     indexModels: table(['Model','Category','Triangles','Clips'],assets.map(a => [
       '<a href="./models.html?asset=' + encodeURIComponent(a.assetId) + '#model-viewer" target="_self">' + a.assetId + '</a>',a.category,a.runtime?.triangles ?? '—',a.animationClips.map(c=>c.name).join(', ') || '—'])),
-    references: [source('docs/superpowers/plans/2026-12-12-world-3-1-foundation.md','W3.1 release checks and final review'),
+    references: [
+      source('docs/superpowers/plans/2026-12-12-world-4-calibration.md','W4 pilots, frozen criteria and validation evidence'),
+      source('docs/superpowers/plans/2026-12-12-world-4-vegetation.md','W4 implementation and release checks'),
+      source('docs/adr/0015-vegetation.md','Plant ownership, schedule and public batches'),
+      source('docs/superpowers/plans/2026-12-12-world-3-1-foundation.md','W3.1 release checks and final review'),
       source('docs/adr/0014-complete-worlds.md','Why all worlds require climate and soil'),
       source('docs/superpowers/plans/2026-12-11-world-3-calibration.md','Soil profiles, paired experiments and two-year results'),
       source('docs/superpowers/plans/2026-12-11-world-3-soil-and-hydrology.md','W3 soil and hydrology implementation record'),

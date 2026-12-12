@@ -96,7 +96,21 @@ if ! grep -Eq '"replayedEvents":[1-9]' <<<"$restored"; then
 fi
 (cd apps/web && SMOKE_RUNTIME_URL="http://127.0.0.1:$BREACH_PORT" node scripts/smoke-check.ts --breach --restarted)
 
-for log in runtime breach breach-restarted; do
+# Only this third runtime changes a founder's private opening age. That
+# makes one real public transition due at tick 3000 on the production laws.
+VEGETATION_PORT="${SMOKE_VEGETATION_PORT:-18082}"
+echo "smoke: starting the vegetation runtime on :$VEGETATION_PORT (disposable opening)"
+mkdir "$WORK/vegetation"
+cp worlds/island/entities.json "$WORK/vegetation/"
+node apps/web/scripts/smoke-check.ts --prepare-vegetation "$WORK/vegetation/manifest.json"
+env -u SYMBIOS_DATABASE_URL -u SYMBIOS_COMMAND_FILE SYMBIOS_ADDR="127.0.0.1:$VEGETATION_PORT" SYMBIOS_TIME_SCALE=30 \
+  SYMBIOS_STORE=file SYMBIOS_STORE_DIR="$WORK/vegetation-store" SYMBIOS_CHECKPOINT_EVERY_TICKS=600 \
+  SYMBIOS_WORLD_DIR="$WORK/vegetation" "$WORK/runtime" 2>"$WORK/vegetation.log" &
+PIDS+=($!)
+wait_for "http://127.0.0.1:$VEGETATION_PORT/readyz" "vegetation runtime" "$WORK/vegetation.log"
+SMOKE_RUNTIME_URL="http://127.0.0.1:$VEGETATION_PORT" node apps/web/scripts/smoke-check.ts --vegetation
+
+for log in runtime breach breach-restarted vegetation; do
   if grep -q '"level":"ERROR"' "$WORK/$log.log"; then
     echo "smoke: $log runtime logged errors" >&2; cat "$WORK/$log.log" >&2; exit 1
   fi

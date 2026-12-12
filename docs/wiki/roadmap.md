@@ -4,7 +4,7 @@
 
 ## Where things stand
 
-**Complete through W3.1.** The next milestone is **W4**, a plant that grows, produces seeds and dies without a creature tending it. Plant condition already responds to water and nutrients. The full lifecycle is still ahead.
+**W4 vegetation remains open.** [Follow the first carrot and its offspring](/lab#follow-a-carrot-lineage) from a recorded experiment. Three runs in the independent basins passed. The held-out island failed two requirements. One bed filled all 16 slots for groups of seeds released at different times. The simulation refused the next seed. In the test opening, trees led from day 15 through day 180. Shrubs never reached the required majority.
 
 | Phase | What you can verify |
 | --- | --- |
@@ -13,18 +13,19 @@
 | W2 · Weather | The island has a 60-day year and four regional weather histories. |
 | W3 · Hydrology | [Compare the same plant](/lab) with a dry bank and a working channel. |
 | W3.1 · Complete worlds | All 96 CSVs and 24 event digests matched W3. Water and nutrients balanced in 28,517 samples. |
+| W4 · Vegetation | Competing roots share limited water and nutrients. A seed can establish on a vacant support and later shade a neighbor. |
 
 The W3.1 checks covered ten controlled cases, two full simulated years in the alternate basins and a 60,000-tick sample of Genesis Island. The original W3 release also ran two years on the island.
 
 ## What comes next
 
-As of **12 December 2026**, protocol 5.0.0 requires regional climate and soil in every world. Start with empty storage and keep older saves with their original runtime and bundle. Catalog pages are rebuilt from the checkout.
+As of **12 December 2026**, protocol 6.0.0 requires climate, soil and a vegetation definition in every world. A barren opening uses empty lists. Start with empty storage and keep older saves with their original runtime and bundle. Catalog pages are rebuilt from the checkout.
 
 | Area | Current evidence | Next proof |
 | --- | --- | --- |
-| Island | Movement, digging, gathering, crafting, building and flowing water landed. Clouds change daylight. Rain soaks into soils, runs downhill and can form pools. Digging a channel can improve a crop’s condition. [Replay the lake breach](/simulation). | W4 vegetation, W5 geology and W6 crafting depth. |
+| Island | Movement, digging, gathering, crafting, building and flowing water landed. Clouds change daylight. Rain soaks into soils, runs downhill and can form pools. Digging a channel can improve a crop’s condition. [Replay the lake breach](/simulation). | Complete the W4 release gate before W5 geology and W6 crafting depth. |
 | Persistence | W1 landed: one durable commit per tick to PostgreSQL or a dev file store, checkpoints every 10 ticks, and restart that restores the latest checkpoint and replays the tail to the same state hash, mid-breach included. | A recoverable seven-day run on the M2, with the host's PostgreSQL set to `wal_sync_method=fsync_writethrough`. |
-| World Lab | The [private 3D viewer](/lab) supports probes, pause, step, acceleration and replay. Headless runs export CSV and JSON. | W7 continues in parallel with charts and experiment forks. |
+| World Lab | The [private 3D viewer](/lab) supports probes, pause, step, acceleration and replay. Recorded vegetation runs add lineage and charts of mass, abundance, richness and biomass share. | Extend W7 to other field charts and arbitrary experiment forks. |
 | Creature and cognition | A creature can see resource type and fill bands, growth stage and local ground and plant condition bands. Standalone provider and rule fallback exist. Live actions are scripted. Mind implementation waits for world gates. | A self-chosen goal survives restart and guides another action. |
 | Learning and discovery | Cognitive design describes beliefs, learned skills and experiments. | A learned skill improves outcomes on unfamiliar cases. |
 | Observer and visitors | The island and creature render from the stream. The observer samples the southeast spawn quadrant. Each creature sees weather in its own quadrant. [Inspect the assets](/models). | Reconstruct what happened since a visit and inspect the creature’s intentions and journal. |

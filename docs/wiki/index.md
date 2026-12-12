@@ -17,7 +17,7 @@ import island from '../../assets/captures/model-gallery/island-wide.jpg'
 
 One dig lets water reach a carrot bed. After two simulated hours, the irrigated plant scores **68.7%** condition and the dry control scores **46%**. [Compare the two runs in World Lab](/lab).
 
-**W3.1 complete** · Regional weather, soil, groundwater and flowing water now run together. [W4 will follow a plant from seed to the next generation](/roadmap).
+**Where did the next carrot come from?** In a W4 trial, a seed landed one block east of its parent. Its offspring grew, fruited and released seeds of its own. [Follow the family in 3D](/lab#follow-a-carrot-lineage) or [check the status of the forest trials](/roadmap).
 
 ## Explore the island
 
@@ -29,7 +29,7 @@ One dig lets water reach a carrot bed. After two simulated hours, the irrigated 
 
 | Section | What you can look up |
 | --- | --- |
-| [World Lab](/lab) | Compare irrigation, watch a pond dry out and learn to inspect the 3D simulation. |
+| [World Lab](/lab) | Trace a seed, compare irrigation, watch a pond dry out and inspect growth charts. |
 | [Roadmap](/roadmap) | What has landed, what is underway, and the next proof for each part of Genesis. |
 | [Actions](/actions) | What Go offers the creature and which actions still need handlers. |
 | [Materials](/materials) | What you can dig, what it yields, and where the yield is used. |

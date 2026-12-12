@@ -20,8 +20,14 @@ Surfaces without a positive capacity, including stone, can carry surface water w
 
 ## Scenery yields
 
-Gathering uses one of a prop’s remaining uses. Clearing removes the prop.
+### Living plants
+
+A stem owns a single face, including its height. An adopted tree keeps the identity of its original prop. A new seedling gets a new ID even if it grows on a previously occupied face. The opening island has 1,233 adopted plants and three named plants. Its six giant mushrooms are landmarks.
+
+The table lists the installed species profiles and the stages at which a product can be taken. A target must still be reachable scenery with available stock. The named garden carrot demonstrates a profile, while generic entity gathering remains future work. Planting and watering are also planned.
+
+Gathering uses finite crop stock. Clearing removes the plant and divides its reserves between products and litter. A shrub can reserve two reeds for clearing even after the three gatherable reeds are gone. Independent seeds remain in the soil. Other props use the fixed yields and counts in the second table.
 
 <!--@include: ./.generated/scenery.md-->
 
-<!-- sources:worlds/island/manifest.json -->
+<!-- sources:worlds/island/manifest.json docs/adr/0015-vegetation.md -->

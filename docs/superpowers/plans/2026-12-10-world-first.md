@@ -1,12 +1,12 @@
 # World-first plan — a living world before the creature mind
 
-**Status · 12 December 2026.** W0 through [W3.1](2026-12-12-world-3-1-foundation.md#final-review-and-verification) are complete. W4 is in progress. World Lab is already available for [private experiments in 3D](../../wiki/lab.md). Each subsequent phase needs its own reviewed execution plan. Jérôme approved this direction on 10 December 2026.
+**Status · 12 December 2026.** W0 through [W3.1](2026-12-12-world-3-1-foundation.md#final-review-and-verification) are complete. W4 remains open after [Freeze 1 validation](2026-12-12-world-4-calibration.md#freeze-1-validation). World Lab is already available for [private experiments in 3D](../../wiki/lab.md). Each subsequent phase needs its own reviewed execution plan. Jérôme approved this direction on 10 December 2026.
 
 > **For agentic workers:** this plan is an approved direction document, not an execution plan. Do not implement a phase from it directly: each phase W1-W7 first becomes its own execution plan in the style of plans 1-5 (spec, tasks with checkboxes, gate, ledger), run in task order with a fresh implementer per task. A task reviewer goes only to the tasks where a bug would stay silent (simulation core, merges and splits, incremental viewer state), not to schema, wiring or gate tasks. Every phase ends with a whole-branch review. No Fable agents. Every phase ends with `make test` and `make smoke` green. Phases that touch the store also run `make db-test` against a local Postgres.
 
 **Sources** — `docs/architecture.md` §2, §4, §12; `docs/brainstorming/Symbios Cognitive Architecture and Emergent Intelligence.md`; `docs/brainstorming/Symbios Core Architecture and Agent Implementation Plan.md`; `docs/brainstorming/Symbios Universe Engine Ecology and World Lab.md`; `docs/superpowers/plans/2026-12-08-block-world-roadmap.md`; `docs/superpowers/plans/2026-12-10-block-world-5-water.md`; `docs/adr/0012-block-world.md`; `docs/adr/0011-shared-island-terrain.md`; `docs/adr/0004-action-lifecycle-and-determinism.md`; `worlds/island/manifest.json`; `worlds/island/entities.json`.
 
-**Running today.** Production, replay and World Lab advance the same Go systems. Weather and soil run every 3,000 ticks, rain and liquid flow every five, and actions every tick. File and PostgreSQL stores recover checkpoints and replay the event log. Memory is ephemeral. The scripted creature can `move_to`, `craft`, `clear`, `gather`, `dig` and `build_block`. Production does not yet call `MindClient.Decide`.
+**Running today.** Production, replay and World Lab advance the same Go systems. Weather, soil and vegetation run every 3,000 ticks, rain and liquid flow every five, and actions every tick. File and PostgreSQL stores recover checkpoints and replay the event log. Memory is ephemeral. The scripted creature can `move_to`, `craft`, `clear`, `gather`, `dig` and `build_block`. Production does not yet call `MindClient.Decide`.
 
 ## 1. Goal and ordering principle
 
@@ -157,28 +157,28 @@ Protocol 4.1.0 and checkpoint format 9 deliver four-region weather. Two creature
 
 ### W4 — Vegetation lifecycle, one species first
 
-**In progress · 12 December 2026.** Jérôme selected [natural colonization with competition](../specs/2026-12-12-world-4-vegetation-design.md). The [22-task execution plan](2026-12-12-world-4-vegetation.md) is approved and underway. The carrot is the first proof. The release gate includes woodland succession, harvests, recovery and multi-year runs on two layouts.
+**Release open · 12 December 2026.** Jérôme selected [natural colonization with competition](../specs/2026-12-12-world-4-vegetation-design.md). The [22-task execution plan](2026-12-12-world-4-vegetation.md) reached release testing. The six implementation tasks below have direct evidence. The [held-out island](2026-12-12-world-4-calibration.md#island-release-runs) failed the separate release gate when a shrub seed reached a full cohort list. Trees also dominated the test opening from the first occupied day. The required pioneer majority never occurred.
 
 **Goal** — Plants that live, grow, reproduce, and die without any creature touching them.
 
-**Systems.** Species profiles govern germination, growth, reproduction, dispersal, death and nutrient return. A cleared grove can recover from viable seeds already in the ground or from nearby parents. The design keeps individual fine-voxel plants and stable scenery IDs. Record the representation and fingerprint decisions in the successor to ADR 0012.
+**Systems.** Species profiles govern germination, growth, reproduction, dispersal, death and nutrient return. A cleared grove can recover from viable seeds already in the ground or from nearby parents. [ADR 0015](../../adr/0015-vegetation.md) records how individual fine-voxel plants keep stable scenery IDs and how public changes enter the world fingerprint.
 
 **Tasks**
 
 - [x] Species definition format in the manifest and bundle
-- [ ] One complete lifecycle end to end (seed to decomposition)
-- [ ] Second species with a different niche
-- [ ] Regrowth from seed bank and nearby parents; decomposition to soil nutrients
+- [x] [One complete lifecycle](2026-12-12-world-4-calibration.md#matched-controls) from seed through decomposition. A carrot produced a fertile child on another bed.
+- [x] Birch needs at least 80‰ light and shrub 200‰. Under the same incident light a shaded birch received 182‰ effective light against 397‰ in the open. Birch and shrub both established offspring in the [independent basins](2026-12-12-world-4-calibration.md#basin-release-runs).
+- [x] The isolated bank and nearby parents each repopulated a cleared grove. The control without either source had no recruits. Decomposing carrot litter returned nutrients to soil.
 - [x] [ADR 0015](../../adr/0015-vegetation.md) keeps individual fine-voxel plants on the 0.5 m block grid.
 - [x] The public fingerprint covers mutable scenery and visible plant state alongside chunks and water.
 
 **Materials unlocked** — Seeds per species (`seed.oak`, `seed.apple`, `seed.berry`, `seed.flax`, `seed.wheat`), saplings, bark, sap and resin, fibre (`material.flax_fibre`), fruit (`food.plum`, `food.nut`), mushrooms, herbs (`material.herb`). The carrot sprout (`ent_000031`) now starts with 0.25 progress and explicit opening age. Its former future planting tick is gone.
 
-**Creature interactions.** W4 will make scenery gather and clear actions respond to maturity and stock. W5 covers generic entity gathering. W6 covers creature planting and watering. W4 plants disperse seeds independently of the creature.
+**Creature interactions.** Scenery gather and clear actions respond to maturity and stock. All 21 [finite product trials](2026-12-12-world-4-calibration.md#matched-controls) credited the expected inventory. W5 covers generic entity gathering. W6 covers creature planting and watering. W4 plants disperse seeds independently of the creature.
 
-**Contracts and versions.** The plan targets protocol 6.0.0, checkpoint 11 and block format 2. The public fingerprint will include mutable scenery and plant state. The private lab can explain resource competition while creatures see only local cues and obtainable products. Start with a fresh store at the upgrade.
+**Contracts and versions.** Protocol 6.0.0 requires checkpoint 11 and block format 2. The public fingerprint includes mutable scenery and visible plant state. The private lab can explain resource competition while creatures see only local cues and obtainable products. Start with a fresh store at the upgrade.
 
-**Determinism and performance.** Advance occupied patches at the soil cadence, using actual conditions and deterministic dispersal. Prove that simultaneous competitors get reproducible outcomes, and measure costs as the population and map grow.
+**Determinism and performance.** Plants advance at the soil cadence using local conditions and deterministic dispersal. Reversing IDs reproduced the same scarce-resource splits in the controlled trials. The [calibration record](2026-12-12-world-4-calibration.md) compares work as the population and map grow.
 
 **Gate** — Headless multi-year run with no creatures showing germination, growth, seeding, dispersal, death, decomposition, and succession. A cleared grove regrows on a plausible timescale. Biomass and diversity charts are non-degenerate (not a monoculture, not extinction).
 
@@ -243,9 +243,11 @@ Protocol 4.1.0 and checkpoint format 9 deliver four-region weather. Two creature
 - [x] Run the installed island's seed through every fixed tick without waiting on wall time (`worldlab weather`), publishing regional CSV samples and a final JSON summary
 - [x] Inspect layered supports, weather, water, soil and plants in the [private 3D viewer](../../wiki/lab.md). Pause, step, accelerate or replay to an earlier tick.
 - [x] Export JSON and CSV for paired hydrology trials including rain pulse, irrigation, drought and recovery. Check conservation, determinism and restore.
-- [ ] Extend the probe views with full field overlays and time-series charts
+- [x] Inspect lineage and charts of biomass, abundance, richness and species share in a [recorded vegetation experiment](../../wiki/lab.md#follow-a-carrot-lineage). Seek backwards to compare stages.
+- [ ] Extend the probe views with full field overlays and time-series charts for the other fields
 - [ ] Fork arbitrary runs and replay from seed plus command log
-- [ ] Expand the catalog with long-run ecology and new material experiments
+- [x] Run controlled lineage, competition, habitat, grove and product experiments and three-year forest trials on two layouts.
+- [ ] Expand the catalog with new material experiments
 - [ ] Every W2-W6 gate run in the lab, not by hand
 
 **Materials and options unlocked** — None directly. This unlocks confidence. It is the harness that makes the W2-W6 gates cheap.
@@ -260,7 +262,9 @@ Protocol 4.1.0 and checkpoint format 9 deliver four-region weather. Two creature
 
 ## 3. Material and resource taxonomy
 
-### 3.1 Base materials today (26 block materials)
+### 3.1 Original base materials (26 block materials)
+
+This is the 10 December planning inventory. In W4 the [manifest](../../../worlds/island/manifest.json) supplies species and opening stocks. [Plant products](../../wiki/materials.md) depend on growth and available reserves. Older fields and counts below describe the original inputs.
 
 From `worlds/island/manifest.json`, 26 slugs. 23 diggable, 11 placeable. All dig yields are exactly 1 item. There is no separate item and material table beyond these block items plus the free-form item slugs below, and no nutrition, fuel, tool, or durability data anywhere in the manifest.
 
@@ -272,7 +276,7 @@ From `worlds/island/manifest.json`, 26 slugs. 23 diggable, 11 placeable. All dig
 
 Existing recipes (7, all stationless, all via `craft`): `recipe.twig_stool` (6x `material.twig` to 1x `furniture.stool`, 90,000 ms); `recipe.plank` (1x `block.log` to 4x `block.plank`, 2,000 ms); `recipe.cobble` (1x `block.stone` to 1x `block.cobble`, 2,000 ms); `recipe.cut_stone` (2x `block.stone` to 1x `block.cut_stone`, 2,000 ms); `recipe.brick` (1x `block.clay` to 1x `block.brick`, 2,000 ms); `recipe.clay_tile` (1x `block.clay` to 1x `block.clay_tile`, 2,000 ms); `recipe.thatch` (2x `material.reed` to 1x `block.thatch`, 2,000 ms).
 
-Crafting chains today are flat, one step deep: dig or gather, craft, place (`build_block`). `block.ore` has no recipe and no downstream use. `brick`, `clay_tile`, and `cut_stone` have no downstream use beyond placement.
+These crafting chains have one step from raw materials to a usable item. The sequence is dig or gather, craft, place (`build_block`). `block.ore` has no recipe and no downstream use. `brick`, `clay_tile`, and `cut_stone` have no downstream use beyond placement.
 
 Scenery (13 kinds, all `support: ground`): `tree_small` (clear to 2x log), `tree` (3x log), `tree_large` (4x log), `apple_tree` (clear to 3x log; gather to 1x `food.apple`, 5 uses), `shrub` (clear to 2x `material.reed`; gather to 1x reed, 3 uses; does not block walking), `boulder` (clear to 4x stone), `boulder_small` (clear to 1x stone; does not block walking), `driftwood` (clear to 1x log), `quarry` (gather to 1x stone, 12 uses, no clear), `clay_mound` (gather to 1x clay, 8 uses, no clear), `ore_vein` (gather to 1x ore, 6 uses, no clear), `landmark` (16 assets, blocks walking and building, no clear or gather), `decor` (blocks building only, no clear or gather). Gather uses never regenerate (only decremented); clearing is permanent.
 
@@ -357,11 +361,11 @@ All chains use only world systems from §2. Station is named where required; sta
 ### 6.5 Whether to add fauna or flora species now
 
 - Options: (a) Add a minimal fauna system in the world phase (one herbivore, one pollinator, simple movement and eating). (b) Add flora species only in the world phase (W4), defer all fauna to the creature phase or later. (c) Add neither; make the world living through plants, water, and climate only.
-- Pick: (b). Flora is already in the docs as the Genesis Ecology slice (one complete lifecycle first), and the manifest already has species-adjacent data (growth stages, `regenPerHour`, `plantedTick`). Fauna requires movement, eating, reproduction, and population dynamics that no plan specifies, and it would compete with the creature for the mind's attention. A world with seasons, water, soil, and plants that grow, seed, and die is already living without creatures; fauna can be the first creature-phase-adjacent extension, not a world-phase shortcut.
+- Pick: (b). W4 follows the Genesis Ecology proposal and starts with a complete lifecycle. The old `regenPerHour` and `plantedTick` fields have given way to founder ages and finite inventories. Fauna requires movement, eating, reproduction, and population dynamics that no plan specifies, and it would compete with the creature for the mind's attention. A world with seasons, water, soil, and plants that grow, seed, and die is already living without creatures; fauna can be the first creature-phase-adjacent extension, not a world-phase shortcut.
 
 ## 7. Design questions recorded before W2
 
-The following notes preserve the original questions and branch state. See the phase summaries above, [ADR 0014](../../adr/0014-complete-worlds.md) and the ledger below for subsequent decisions. Record any remaining rulings in the relevant spec, ADR or roadmap.
+The following notes preserve the original questions and branch state. See the phase summaries above, [ADR 0014](../../adr/0014-complete-worlds.md), [ADR 0015](../../adr/0015-vegetation.md) and the ledger below for subsequent decisions. Record any remaining rulings in the relevant spec, ADR or roadmap.
 
 1. Wetness decay versus contact rule (spec §6 versus plan 5 W8). Spec says wet ground decays over time and is used for plant growth. Plan 5 W8 plus the second-opinion doc replace this with contact wetness (wet only while touching water, dries instantly). Cost, noted in the second opinion: a drained bank dries immediately, plants lose the post-flood moisture interval, and the viewer loses the lingering dark shoreline. Resolution in W3: keep contact wetness, add a separate soil-moisture field for the post-flood interval.
 2. Water event shape (spec §5 versus plan 4 and ADR 0012). Spec originally specified a separate `water_changed` event. Plan 4 settled one `blocks_changed` carrying water replacements and removals (ADR 0012, "Edits"). The spec carries an amendment note; consistent now, but the original §5 text is stale.
@@ -374,7 +378,7 @@ The following notes preserve the original questions and branch state. See the ph
 9. Trees: entities versus scenery (spec versus plan-4 amendment): spec "Decisions already made" says "trees and plants stay living entities". The 2026-12-09 plan-4 amendment (spec amendment plus D1-D3) makes them clearable scenery with persistent IDs, not entities, except the resource oak, which stays an entity. The two statements coexist in the spec file via the amendment note.
 10. World Lab sequencing gap: the brainstorming doc says the next initiative "can start on 9 December 2026 if the block-world integration and review gates are met", but on this branch plan 3's look gate is still open, plans 6-8 have no plan files, and plan 5 is approved-but-unexecuted per the docs. The gate condition is not yet met in the docs.
 11. Plan 5 R2 deferred how rain reaches the ground. W2 accounts for rain over finite water bodies. Runoff, dry-ground puddles and soil moisture belong to W3.
-12. Fingerprint excludes scenery (ADR 0012, acknowledged cost): the world fingerprint covers chunks plus water only. A viewer that mis-applies a clear or gather is not detected by fingerprint, only by the summary revision moving. Relevant to ecology later: any future vegetation state stored as scenery would inherit this blind spot unless the fingerprint rule changes (see W4).
+12. The block-world fingerprint originally covered chunks and water only. [ADR 0015](../../adr/0015-vegetation.md) resolves that gap in W4. The public fingerprint includes visible scenery and plant changes, including a clear or gather.
 13. Lake-breach prediction gap (plan 5 G2): "What follows the cut has not been simulated". The predicted refill-and-return-to-5875 outcome is a prediction from §11.7.3, not a tested result. Resolved in plan 5: Jérôme chose gate option A (the breach is transient, the island is kept), and task 8 records the end state instead of matching a prediction.
 14. W2 Task 5 closed the split-search regression for sustained rain and changing occupancy. See “Split search under steady rain” above.
 
@@ -390,4 +394,5 @@ The following notes preserve the original questions and branch state. See the ph
 - [x] 2026-12-12 · [W3.1](2026-12-12-world-3-1-foundation.md#final-review-and-verification) made climate and soil mandatory and retired the second rain path and old lab transport. All 96 CSVs and 24 event digests matched the W3 baseline within the stated comparison runs.
 - [x] 2026-12-12 · W4 design approved at `5aa7859`. Plants colonize suitable ground and compete for light, space, water and nutrients.
 - [x] 2026-12-12 · W4 [execution plan](2026-12-12-world-4-vegetation.md) approved at `2fe06e3`.
-- [ ] W4 · Implement the six roadmap tasks and verify the release gate.
+- [x] 2026-12-12 · [W4 Freeze 1](2026-12-12-world-4-calibration.md#island-release-runs) recorded 135 passing arm executions and one failed held-out island. Both same-seed forest histories repeated exactly. Seed capacity and the pioneer interval both failed on the held-out island. The W4 gate remains open.
+- [ ] W4 · Verify the release gate on both landscapes and complete whole-branch review.

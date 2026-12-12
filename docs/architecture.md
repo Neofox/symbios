@@ -1,6 +1,6 @@
 # Symbios architecture
 
-**Implementation status · 12 December 2026.** The world is complete through [W3.1](superpowers/plans/2026-12-12-world-3-1-foundation.md#final-review-and-verification). The numbered sections describe the Genesis target. For the current implementation, use the [world-first roadmap](superpowers/plans/2026-12-10-world-first.md), [contract guide](../contracts/README.md) and [decision records](adr/README.md). The bootstrap appendix records the original Wave 0A state.
+**Implementation status · 12 December 2026.** The world is complete through [W3.1](superpowers/plans/2026-12-12-world-3-1-foundation.md#final-review-and-verification). The [W4 implementation](superpowers/plans/2026-12-12-world-4-vegetation.md) remains under review after a [failed held-out island run](superpowers/plans/2026-12-12-world-4-calibration.md#island-release-runs). The numbered sections describe the Genesis target. For the current implementation, use the [world-first roadmap](superpowers/plans/2026-12-10-world-first.md), [contract guide](../contracts/README.md) and [decision records](adr/README.md). The bootstrap appendix records the original Wave 0A state.
 
 Symbios is a persistent artificial-life platform inspired by Pino the Bird. A creature inhabits an evolving 3D world, develops goals and memories, writes a journal, and eventually invents tools, modifies its environment and interacts with physical devices. Its world continues running without a browser or human prompts. Real environmental measurements influence, but do not dictate, its ecology. The observer should be compelling enough to leave open as a live digital nature documentary.
 
@@ -11,7 +11,7 @@ Symbios is a persistent artificial-life platform inspired by Pino the Bird. A cr
 - **Forgiving bodies.** Biological maintenance is a lightweight background rhythm, mostly automatic. No detailed nutrition, anatomy, disease, genetics or permanent death in Genesis.
 - **Nobody plays god.** The live world's history belongs to its natural systems and inhabitants. Humans are visitors: they may observe and later leave bounded words or drawings, but never move creatures, edit blocks, spawn resources, change time or laws, or assign goals. Operators do technical maintenance and versioned deployments only.
 - **World Lab.** Experiments, parameter changes and accelerated runs happen in isolated headless worlds that run the real Go simulation, never in the live world.
-- **Next milestone.** W4 will follow one species from seed through reproduction and death. Geology and crafting follow. World Lab continues alongside those phases. The production mind scheduler waits for the world gates. See the [ecology direction](brainstorming/Symbios%20Universe%20Engine%20Ecology%20and%20World%20Lab.md) and [cognitive design](brainstorming/Symbios%20Cognitive%20Architecture%20and%20Emergent%20Intelligence.md).
+- **Next milestone.** W4 follows a carrot lineage and tests forest succession on two unrelated layouts. Geology and crafting follow. World Lab continues alongside those phases. The production mind scheduler waits for the world gates. See the [ecology direction](brainstorming/Symbios%20Universe%20Engine%20Ecology%20and%20World%20Lab.md) and [cognitive design](brainstorming/Symbios%20Cognitive%20Architecture%20and%20Emergent%20Intelligence.md).
 
 This is the source specification for bootstrap and implementation agents. It supersedes the earlier all-TypeScript proposal. Implementation starts with a polished, integrated vertical slice rather than a full feature-complete platform.
 
@@ -61,17 +61,21 @@ flowchart TD
 
 ## What runs today
 
-The Go runtime advances a block volume. The manifest supplies its extent, origin, clock, materials, climate and soil. The installed island and smaller experimental layouts use the same laws. Navigation follows walkable surfaces in the volume, including vertically stacked supports. The browser renders a validated block download and subsequent edits.
+The Go runtime advances a block volume. The manifest supplies its extent, origin, clock, materials, climate, soil and vegetation. The installed island and smaller experimental layouts use the same laws. Navigation follows walkable surfaces in the volume, including vertically stacked supports. The browser renders a validated block download and subsequent edits.
 
-The installed schedule uses 100 ms ticks. When all systems are due, weather runs first (every 3,000 ticks), then rain (5), soil (3,000), liquids (5) and actions (1). Rain enters field accounting once. Root zones, shallow groundwater, films and pools can exchange water. The liquid system settles exchanges and caps external inputs to the receiving body and ledger. Weather and soil can advance without producing a block edit.
+The installed schedule uses 100 ms ticks. When all systems are due, weather runs first (every 3,000 ticks), then rain (5), soil (3,000), liquids (5), vegetation (3,000) and actions (1). Rain enters field accounting once. Root zones, shallow groundwater, films and pools can exchange water. The liquid system settles exchanges and caps external inputs to the receiving body and ledger. Weather and soil can advance without producing a block edit.
 
-The live observer follows the runtime. Each creature sees weather in its own region and coarse conditions on visible ground and plants. The separate [World Lab viewer](wiki/lab.md) pairs private field samples with snapshots by experiment, epoch, tick and event cursor. It can pause and replay an isolated run. The installed creature acts through scripts. The standalone TypeScript worker can propose actions, and its production scheduler remains future work.
+Each plant occupies a supporting block face, including its elevation. Named plants and adopted scenery keep their original identities. Recruits get new scenery IDs. Go samples the opening canopy and root zone, then allocates scarce water and nutrients separately in proportion to demand. Ties on fractional remainders rotate over stable owner IDs. Vegetation uses those grants once and checks occupancy again after liquids settle. Newly settled water affects exposure in the next interval.
+
+Growth consumes productive time and reserves. Harvest and dispersal share a prepaid crop. Wind can carry viable seed to nearby soil. An empty bed needs a seed source, suitable conditions and space to establish. Withering and litter decay return nutrients, while harvesting and excavation export stock. The [calibration record](superpowers/plans/2026-12-12-world-4-calibration.md) defines the controlled comparisons and conservation checks.
+
+The live observer follows the runtime. Each creature sees weather in its own region and coarse conditions on visible ground and plants. The separate [World Lab viewer](wiki/lab.md) pairs private field samples with snapshots by experiment, epoch, tick and event cursor. It can pause and replay an isolated run. The recorded chart reader checks the run digest and cursor, then links biomass, abundance, richness and species shares to the selected tick. The installed creature acts through scripts. The standalone TypeScript worker can propose actions, and its production scheduler remains future work.
 
 ## Initial habitat
 
 A compact, richly rendered island with an explorable woodland, pond or stream, garden, shelter, workshop and an observatory. Begin with a small original creature and no assigned career, mission or scripted personality arc. Basic traits may be configured, but interests and goals must emerge from experiences. Terrain and objects are data-driven and persist; the environment is not a fixed backdrop.
 
-Genesis supports one creature and one habitat. Flora grows and resources replenish through deterministic ecological rules. Additional organisms, reproduction, genetics, natural selection and additional worlds are planned extensions, not Genesis requirements.
+Genesis supports one creature and one habitat. Plants reproduce and compete through deterministic ecological rules. Creature reproduction, genetics, natural selection and additional inhabited worlds remain future work.
 
 ## World model
 
@@ -83,11 +87,11 @@ World systems: clock, navigation, metabolism, resources, ecology, environmental 
 
 ## Clock and action lifecycle
 
-Use a fixed authoritative step and a declared schedule per system. The biological step setting is one second on the installed island. Weather and soil run every five simulated minutes. The browser renders independently. Headless runs can accelerate the same schedule. A slow provider must never block world ticks.
+Use a fixed authoritative step and a declared schedule per system. The biological step setting is one second on the installed island. Weather, soil and vegetation run every five simulated minutes. The browser renders independently. Headless runs can accelerate the same schedule. A slow provider must never block world ticks.
 
 Commands are idempotent. A command carries an ID, creature ID, action kind, typed parameters, observation revision and expiry. The runtime validates current preconditions, permissions and target existence, then schedules work. States: requested → accepted → running → completed, failed or cancelled; invalid commands are rejected. Long actions have progress, bounded duration, interruption rules and explicit outcomes. Duplicate command IDs return the previous outcome without repeated side effects. Stale plans must be revalidated at execution.
 
-Go currently offers `move_to`, `gather`, `craft`, `dig`, `build_block` and `clear`. The [generated action reference](wiki/actions.md) separates the other manifest declarations from implemented handlers. Journal writing and memory updates are cognition proposals. Record a world action as completed only when Go confirms its outcome.
+Go currently offers `move_to`, `gather`, `craft`, `dig`, `build_block` and `clear`. Gathering from a multi-product plant requires an explicit item selection. Clearing divides its reserves between yield and litter, leaving independent buried seeds in place. The [generated action reference](wiki/actions.md) separates the other manifest declarations from implemented handlers. Journal writing and memory updates are cognition proposals. Record a world action as completed only when Go confirms its outcome.
 
 ## Perception and autonomy
 
@@ -117,7 +121,7 @@ Specify integer timestamp units and finite numeric ranges. Establish stable ID f
 
 ## Persistence and restart semantics
 
-**Current recovery boundary.** [ADR 0014](adr/0014-complete-worlds.md) requires climate and soil for every world. Start protocol 5.0.0 with empty storage. A saved world requires format 10, its original bundle, the exact schedule (weather 1, rain 2, soil 1, liquids 4, actions 2) and complete saved records. File and PostgreSQL recovery replay from the checkpoint to the last durable tick and open a new epoch. Without a store selection or database URL the runtime uses memory. [Startup options](../README.md#quickstart)
+**Current recovery boundary.** [ADR 0014](adr/0014-complete-worlds.md) requires climate and soil for every world. [ADR 0015](adr/0015-vegetation.md) adds a required vegetation catalog and opening population, which may be empty. Start protocol 6.0.0 with empty storage. Recovery requires format 11, its original bundle, the exact schedule (weather 1, rain 2, soil 2, liquids 4, vegetation 1, actions 3) and complete records including seed cohorts, stocks, fractional carries and the vegetation random stream. File and PostgreSQL recovery replay from the checkpoint to the last durable tick and open a new epoch. Without a store selection or database URL the runtime uses memory. [Startup options](../README.md#quickstart)
 
 The remaining storage requirements describe the Genesis target.
 
@@ -164,7 +168,7 @@ The user should be able to leave it running as a living diorama, follow the crea
 - **Terrain.** Each world defines its own block volume. Genesis Island uses 512 × 80 × 512 half-metre blocks in 16³ chunks, ground included. Creatures dig and build only through validated actions on simulation ticks. Materials are conserved.
   Water bodies have an integer level and volume, flat surfaces and falls at outlets. A body can spread, merge, split or disappear as the water budget changes.
   Viewers download the blocks from the backend and apply its numbered changes. They never generate, predict or edit world state, and they re-download when a fingerprint disagrees.
-  Blocks are axis-aligned cubes with flat colour per face. Creatures, furniture, plants and fixtures stay fine-voxel models. Trees and plants remain living entities.
+  Blocks are axis-aligned cubes with flat colour per face. Creatures, furniture, plants and fixtures stay fine-voxel models. Render each living owner once, including adopted props and recruits outside the original export. Block format 2 covers mutable scenery and public plants. Apply a vegetation batch in owner order and publish it only at a verified summary after the final part.
   The rules, byte encodings and fingerprints are in [ADR 0012](adr/0012-block-world.md). The design is in the [block world spec](superpowers/specs/2026-12-08-block-world-design.md).
 
 - Lighting: warm stylized daylight, coherent ambient lighting, soft directional shadows and subtle ambient occlusion emphasizing voxel depth, smooth day/night transition, optional fog/clouds, exposure and tasteful post-processing. Water, foliage and atmosphere can animate visually without altering authoritative state. Bind light/weather cues to environment inputs with smoothing, not abrupt changes.
@@ -321,7 +325,7 @@ After automated tests and a short supervised run, let the creature live for seve
 
 # 12. Roadmap and open decisions
 
-**World-first sequence.** [The phase ledger](superpowers/plans/2026-12-10-world-first.md#8-ledger) records completion through W3.1. W4 covers plant reproduction in one species. Creature reproduction and the broader evolution work remain deferred. The longer-term goals and original bootstrap questions follow.
+**World-first sequence.** [The phase ledger](superpowers/plans/2026-12-10-world-first.md#8-ledger) records completion through W3.1. W4 adds competition, harvests, reproduction and succession. Creature reproduction and the broader evolution work remain deferred. The longer-term goals and original bootstrap questions follow.
 
 Genesis: single creature, beautiful island, persistence, cognition, journal, observation and read-only telemetry. Discovery: richer flora/fauna, new locations, more construction and experiments. Invention: sandboxed programming, workshop repo, tool creation and approved capability promotion. Symbiosis: safe physical actuation, real plants and distributed devices. Society: multiple minds and shared knowledge. Evolution: independent ecological and genetic processes and additional worlds.
 
