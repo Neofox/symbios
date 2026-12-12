@@ -252,6 +252,20 @@ func (a *inspection) checkActions() error {
 	}
 	defer f.Close()
 	scan := bufio.NewScanner(f)
+	// QuantityAfter is the total across every stack of the item. Start with
+	// the pinned roster, then account for each committed inventory delta.
+	type holding struct {
+		entity c.EntityID
+		item   c.Slug
+	}
+	stock := map[holding]int64{}
+	for _, entity := range a.run.data.Entities {
+		if entity.Inventory != nil {
+			for _, stack := range entity.Inventory.Items {
+				stock[holding{entity.ID, stack.ItemType}] += stack.Quantity
+			}
+		}
+	}
 	commands := map[c.CommandID]c.LabCommand{}
 	phases := map[c.CommandID]c.ActionStatus{}
 	for _, cmd := range a.run.in.Commands {
@@ -275,7 +289,15 @@ func (a *inspection) checkActions() error {
 			if inv.EntityID != cmd.Command.CreatureID || phases[id] != "running" {
 				return fmt.Errorf("wrong inventory")
 			}
-			if inv.Delta > 0 && (cmd.Command.Action.GatherParams != nil || cmd.Command.Action.ClearParams != nil) {
+			key := holding{inv.EntityID, inv.ItemType}
+			stock[key] += inv.Delta
+			if inv.Delta == 0 || stock[key] != inv.QuantityAfter {
+				return fmt.Errorf("invalid inventory total for %s", id)
+			}
+			if cmd.Command.Action.GatherParams != nil || cmd.Command.Action.ClearParams != nil {
+				if inv.Delta < 0 {
+					return fmt.Errorf("negative harvest for %s", id)
+				}
 				if a.inventory[last] == nil {
 					a.inventory[last] = map[c.Slug]int64{}
 				}
@@ -284,7 +306,7 @@ func (a *inspection) checkActions() error {
 			continue
 		}
 		status := e.Payload.ActionStatusChangedEvent
-		if status == nil || status.CommandID != id || string(status.Kind) != cmd.Command.Action.Kind() {
+		if status == nil || status.CommandID != id || status.Issuer != cmd.Command.Issuer || string(status.Kind) != cmd.Command.Action.Kind() {
 			return fmt.Errorf("invalid action transition")
 		}
 		switch status.Status {

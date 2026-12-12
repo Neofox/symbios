@@ -254,14 +254,21 @@ func TestW4VerificationActionTransitions(t *testing.T) {
 		}
 	}
 	verify()
-	for _, file := range []string{"actions.jsonl", "transfers.csv"} {
-		t.Run(file, func(t *testing.T) {
+	for _, tc := range []struct{ name, file, from, to string }{
+		{"transition", "actions.jsonl", "accepted", "running"},
+		{"issuer", "actions.jsonl", "test_script", "admin"},
+		{"quantity", "actions.jsonl", `"quantityAfter":4`, `"quantityAfter":0`},
+		{"transfer", "transfers.csv", "", "3000,stem,crop,transfer,1,1,0,1\n"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			file := tc.file
 			raw := evidence(t, path, file)
-			var bad []byte
-			if file == "actions.jsonl" {
-				bad = bytes.Replace(raw, []byte("accepted"), []byte("running"), 1)
-			} else {
-				bad = append(bytes.Clone(raw), []byte("3000,stem,crop,transfer,1,1,0,1\n")...)
+			bad := bytes.Replace(raw, []byte(tc.from), []byte(tc.to), 1)
+			if tc.from == "" {
+				bad = append(bytes.Clone(raw), tc.to...)
+			}
+			if bytes.Equal(raw, bad) {
+				t.Fatal("no corruption")
 			}
 			save := func(data []byte) {
 				if err := os.WriteFile(filepath.Join(path, file), data, 0600); err != nil {
