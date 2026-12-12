@@ -185,6 +185,7 @@ func TestStreamSendsCommittedEventsInOrderBeforeTheirDelta(t *testing.T) {
 	want := rt.Snapshot()
 
 	cursor, revision := snap.EventCursor, snap.Revision
+	writtenTick, writtenCursor := snap.Tick, snap.EventCursor
 	var pending []contracts.WorldEvent // events not yet followed by their delta
 	statuses := map[contracts.ActionStatus]bool{}
 	for revision < want.Revision {
@@ -218,6 +219,14 @@ func TestStreamSendsCommittedEventsInOrderBeforeTheirDelta(t *testing.T) {
 				}
 			}
 			pending, revision = nil, d.Revision
+			writtenTick, writtenCursor = d.Tick, cursor
+		case m.HeartbeatMessage != nil:
+			// A wall-clock heartbeat may arrive between an event and its
+			// delta. Only the last snapshot or delta advances its position.
+			h := m.HeartbeatMessage
+			if h.Epoch != snap.Epoch || h.Revision != revision || h.Tick != writtenTick || h.EventCursor != writtenCursor {
+				t.Fatalf("heartbeat %+v after revision %d tick %d cursor %d", *h, revision, writtenTick, writtenCursor)
+			}
 		default:
 			t.Fatalf("unexpected %s", m.Type())
 		}
