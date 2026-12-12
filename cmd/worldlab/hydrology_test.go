@@ -394,8 +394,12 @@ func TestW3ReportFloodContinuity(t *testing.T) {
 	}
 }
 
-func TestW3ReportUnknownDeck(t *testing.T) {
-	d, _ := hydrologyCase("cover")
+func runReportTrials(t *testing.T, name string) []*trial {
+	t.Helper()
+	d, err := hydrologyCase(name)
+	if err != nil {
+		t.Fatal(err)
+	}
 	var trials []*trial
 	for _, arm := range arms(d) {
 		data, in, e := experimentFor(d.name, arm)
@@ -408,6 +412,43 @@ func TestW3ReportUnknownDeck(t *testing.T) {
 		}
 		trials = append(trials, a)
 	}
+	return trials
+}
+
+func TestW3ReportMissingGround(t *testing.T) {
+	for _, tc := range []struct {
+		name, site, status string
+		tick               contracts.Tick
+	}{
+		{"wetland", "pond", "unknown", 216000},
+		{"flood", "bank", "outside", 8640000},
+		{"seams", "section", "unknown", 18021},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			trials := runReportTrials(t, tc.name)
+			for _, a := range trials {
+				a.evaluate()
+				if !a.report.Passed {
+					t.Fatalf("intact trial: %+v", a.report.FirstViolation)
+				}
+				a.samples[tc.tick].Sites[tc.site] = reading{Ground: world.LabGround{Status: tc.status}}
+				a.evaluate()
+			}
+			checked := trials[0]
+			if tc.name == "seams" {
+				// Matching gaps in both traces are not evidence of equivalent terrain.
+				compareArms(trials[0], trials[1])
+				checked = trials[1]
+			}
+			if v := checked.report.FirstViolation; v == nil || v.Tick != tc.tick {
+				t.Fatalf("%s %s certified as measured ground: %+v", tc.status, tc.site, v)
+			}
+		})
+	}
+}
+
+func TestW3ReportUnknownDeck(t *testing.T) {
+	trials := runReportTrials(t, "cover")
 	trials[0].samples[18000].Sites["deck"] = reading{Ground: world.LabGround{Status: "unknown"}}
 	compareArms(trials[0], trials[1])
 	v := trials[0].report.FirstViolation

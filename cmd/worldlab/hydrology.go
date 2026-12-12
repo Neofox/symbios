@@ -242,34 +242,42 @@ func (a *trial) evaluate() {
 				pulse.FiniteML+pulse.FilmML+pulse.TransitML == (b.FilmEvaporationML-pulse.FilmEvaporationML)+(b.OpenEvaporationML-pulse.OpenEvaporationML),
 			"dry_down", "open and film evaporation must account for every mL after the storm")
 	case "flood":
-		_, saddle := a.first["saddle_inundated"]
-		_, damp := a.first["bank_damp_uptake"]
-		stone := a.samples[18000].Sites["stone"].Ground
+		saddleAt, saddle := a.first["saddle_inundated"]
+		dampAt, damp := a.first["bank_damp_uptake"]
+		flood := a.samples[18000]
+		stone := flood.Sites["stone"].Ground
+		bank := last.Sites["bank"].Ground
+		seep := opening.Sites["seep"].Ground
+		a.require(0, seep.Status == "ok" && seep.HasSoil && seep.WaterML == 0 && seep.WaterRemainderUL == 0,
+			"dry_outlet", "the outlet must start with a measured dry soil bed")
 		discharge := a.samples[87000]
 		localFilm := discharge.Sites["seep"].Ground.FilmML
 		a.require(87000, localFilm > 0 && localFilm == discharge.Budget.SeepageML,
 			"groundwater_outlet", "first groundwater discharge must appear as film on the initially dry downstream bed")
 		a.require(18000,
-			saddle &&
-				a.peakArea > opening.Inundated &&
+			saddle && saddleAt <= 18000 &&
+				flood.Inundated > opening.Inundated &&
 				stone.Wet &&
 				!stone.HasSoil,
 			"flood_saddle", "spill must wet the stone saddle and inundate new ground")
 		a.require(end,
-			damp &&
-				last.Sites["bank"].Ground.WaterML == 0 &&
+			damp && dampAt <= end &&
+				bank.Status == "ok" && bank.HasSoil && !bank.Wet &&
+				bank.WaterML == 0 && bank.WaterRemainderUL == 0 &&
 				b.SeepageML > 0 &&
 				last.Sites["seep"].Ground.WaterML > 0 &&
-				opening.Sites["seep"].Ground.WaterML == 0 &&
-				last.Inundated < a.peakArea,
+				last.Inundated < flood.Inundated,
 			"receded_bank", "expected contact loss, subsequent root uptake, drying and discharge into the sheltered outlet")
 	case "wetland":
 		if a.report.Experiment.Arm == "control" {
+			initial := opening.Sites["pond"].Ground
+			a.require(0, initial.Status == "ok" && initial.Body != "", "initial_pond", "the draining pond must start with water")
 			v := a.samples[216000].Sites["pond"].Ground
-			a.require(216000, v.Body == "" && a.samples[216000].Budget.FiniteML == 0, "empty_pond", "draining pond must lose its final cell")
+			a.require(216000, v.Status == "ok" && v.Body == "" && a.samples[216000].Budget.FiniteML == 0,
+				"empty_pond", "draining pond must lose its final cell on a known bed")
 			a.require(end,
 				last.Sites["pond"].Ground.Body != "" &&
-					last.Sites["pond"].Ground.Body != opening.Sites["pond"].Ground.Body,
+					last.Sites["pond"].Ground.Body != initial.Body,
 				"new_pool", "empty site must refill under a new body")
 		}
 		if a.report.Experiment.Arm == "treatment" {
@@ -438,7 +446,8 @@ func compareArms(c, t *trial) {
 			a, b := c.samples[tick], t.samples[tick]
 			g, h := a.Sites["section"].Ground, b.Sites["section"].Ground
 			t.require(tick,
-				g.FieldSample == h.FieldSample &&
+				g.Status == "ok" && h.Status == "ok" &&
+					g.FieldSample == h.FieldSample &&
 					g.Material == h.Material &&
 					g.Wet == h.Wet &&
 					a.Budget == b.Budget,
