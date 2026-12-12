@@ -130,6 +130,11 @@ func TestInstalledWorldRejectsInvalidInputs(t *testing.T) {
 			if err == nil {
 				t.Fatal("invalid installation accepted")
 			}
+			if tc.input == "manifest" {
+				if _, _, err := LoadLabSeed(worldDir); err == nil {
+					t.Fatal("accepted an incompatible lab seed manifest")
+				}
+			}
 		})
 	}
 }

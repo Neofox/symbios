@@ -35,12 +35,9 @@ type WorldData struct {
 // LoadWorld reads the island seed and its installed asset bundle. Both the
 // renderer and simulation use the asset directory's catalog and block export.
 func LoadWorld(worldDir, assetDir string) (WorldData, error) {
-	m, manifestBytes, err := readContract[contracts.WorldManifest](filepath.Join(worldDir, "manifest.json"))
+	m, manifestBytes, err := readManifest(worldDir)
 	if err != nil {
 		return WorldData{}, err
-	}
-	if m.ProtocolVersion != contracts.CurrentProtocolVersion {
-		return WorldData{}, fmt.Errorf("runtime: manifest protocol %s, runtime speaks %s", m.ProtocolVersion, contracts.CurrentProtocolVersion)
 	}
 	entities, err := readEntities(filepath.Join(worldDir, "entities.json"))
 	if err != nil {
@@ -61,10 +58,18 @@ func LoadWorld(worldDir, assetDir string) (WorldData, error) {
 	return bindWorld(m, entities, start, manifestBytes, raw, assetDir)
 }
 
+func readManifest(dir string) (contracts.WorldManifest, []byte, error) {
+	m, raw, err := readContract[contracts.WorldManifest](filepath.Join(dir, "manifest.json"))
+	if err == nil && m.ProtocolVersion != contracts.CurrentProtocolVersion {
+		err = fmt.Errorf("runtime: manifest protocol %s, runtime speaks %s", m.ProtocolVersion, contracts.CurrentProtocolVersion)
+	}
+	return m, raw, err
+}
+
 // LoadLabSeed reads the same validated seed files as LoadWorld, before
 // the experiment chooses the dimensions and builds its terrain.
 func LoadLabSeed(dir string) (contracts.WorldManifest, []contracts.Entity, error) {
-	m, _, err := readContract[contracts.WorldManifest](filepath.Join(dir, "manifest.json"))
+	m, _, err := readManifest(dir)
 	if err != nil {
 		return m, nil, err
 	}
