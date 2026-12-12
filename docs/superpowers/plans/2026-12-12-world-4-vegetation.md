@@ -448,15 +448,15 @@ Proposed release thresholds below must be checked against measured pilots. T21 r
 
 **Interfaces.** Consume T19 reports and T20 captures. Produce `verifyVegetation(dir string) error` and `worldlab verify-vegetation -out DIR` for a run directory with its arms. `worldlab vegetation -case scale` supplies the matched sparse/dense windows.
 
-- [ ] **Red.** `TestW4Verification` removes a middle row, zeros a failing final species, invents a seed, shifts a gap, swaps a digest and forces saturation separately. Every altered run requires `if err == nil { t.Fatal("accepted corrupt evidence") }`. `TestW4LocalWork` asserts `if localVisits != expandedVisits { t.Fatal("map-wide growth work") }` for an identical inhabited core.
+- [x] **Red.** `TestW4Verification` removes a middle row, zeros a failing final species, invents a seed, shifts a gap, swaps a digest and forces saturation separately. Every altered run requires `if err == nil { t.Fatal("accepted corrupt evidence") }`. `TestW4LocalWork` asserts `if localVisits != expandedVisits { t.Fatal("map-wide growth work") }` for an identical inhabited core.
 
-- [ ] Run `go test -count=1 ./internal/world ./cmd/worldlab -run "W4Verification|W4LocalWork"`. Expect failure. No independent verifier rejects these results.
+- [x] Run `go test -count=1 ./internal/world ./cmd/worldlab -run "W4Verification|W4LocalWork"`. Expect failure. No independent verifier rejects these results.
 
-- [ ] **Implement.** Independently recompute all conservation totals, offspring links, gap occupancy, dominance durations and technical denials from exported rows. Include daily support occupancy and per-species mass in the fixed gap. Reject partial histories, invalid input digests or missing transitions. Run pilot commands below. Measure W3.1 by building from a clean `git archive 36a9729` export in a disposable directory. Use `worldlab weather -ticks 100000 -sample-every 3000 -csv FILE -summary FILE` with separate output files per version. Measure checkpoint bytes at that tick from identical test harnesses using `RunLabWithInputs`. The hydrology island case requires two complete years. Keep pilot observations separate from frozen gates.
+- [x] **Implement.** Independently recompute all conservation totals, offspring links, gap occupancy, dominance durations and technical denials from exported rows. Include daily support occupancy and per-species mass in the fixed gap. Reject partial histories, invalid input digests or missing transitions. Run pilot commands below. Measure W3.1 by building from a clean `git archive 36a9729` export in a disposable directory. Use `worldlab weather -ticks 100000 -sample-every 3000 -csv FILE -summary FILE` with separate output files per version. Measure checkpoint bytes at that tick from identical test harnesses using `RunLabWithInputs`. The hydrology island case requires two complete years. Keep pilot observations separate from frozen gates.
 
-- [ ] **Green.** Repeat the focused command and require PASS. Use pilot subdirectories for tuning, retain failed receipts, and repeat every final pilot arm and the browser proof on the frozen candidate. Record the exact calibration, evidence paths, seed commitments and limits in both freeze locations. Require the ★ review to check the freeze before opening the validation inputs.
+- [x] **Green.** Repeat the focused command and require PASS. Use pilot subdirectories for tuning, retain failed receipts, and repeat every final pilot arm and the browser proof on the frozen candidate. Record the exact calibration, evidence paths, seed commitments and limits in both freeze locations. Require the ★ review to check the freeze before opening the validation inputs.
 
-- [ ] Commit `Freeze measurable succession and resource gates after pilots`.
+- [x] Commit `Freeze measurable succession and resource gates after pilots`.
 
 ### Task 22 · Integration · Verify the frozen multi-year runs and close W4
 
@@ -692,3 +692,9 @@ Clock and pass conditions are fixed by the [complete gate table](2026-12-12-worl
 | Cost | Same local work over 4× area. ≥50% throughput, ≤2× peak resident memory and checkpoint bytes vs W3.1. Balanced 1440 × 900 p95 ≤33.3 ms. Apple M2 Pro, Darwin 27.0.0, Go 1.27.4, six alternating pairs at 100,000 ticks measured 96.91% throughput and 101.74% RSS, checkpoint 11,536,118 vs 10,612,683 bytes. Chrome p95/p99 16.8/16.8 ms. |
 
 Pilot tables are under `.data/w4.NZwidNOc`, with the accepted grove and all commitment lists under `fruiting/`. The separate two-year island hydrology check passed at 51,840,000 ticks in `.data/w4/hydro-t6.log`. The earlier overloaded comparison, failed ecological trials, cliff return verification fix and temporary local extinctions remain in the calibration record.
+
+### T21 · `0d2c37a..96096de`
+
+`go test -count=1 ./internal/world ./cmd/worldlab -run 'W4Verification|W4LocalWork'` went from missing verification and measurement to green. `make test` passed with 489 contract, 46 mind and 531 web tests. Web build, five Chrome comparisons, the cost checks and two-year hydrology passed. PostgreSQL and smoke were outside this task. All 135 pilot arms passed after calibration. See Freeze 1 above for inputs, measurements and failure history.
+
+★ Independent review found three defects. The verifier now rejects tree-first or simultaneous recruitment in the combined grove, forged landing heights and reconstructed capacity breaches. A missing opening checkpoint fails before streaming. The forged basin history failed at tick 648,000. All eight pilot CSV comparisons reproduced 65,283 daily rows byte for byte. The reviewer confirmed each correction and approved **Freeze 1 at `96096de`** before any W4 validation output. This authorizes the release trials, with unchanged inputs and no relaxation of the gates.
