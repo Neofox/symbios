@@ -667,3 +667,28 @@ Controller reviewed exports, input identity, checkpoints and transfer accounting
 `go test -count=1 ./cmd/worldlab -run W4FieldView` and `pnpm --filter @symbios/web exec vitest run -t "W4 charts"` went red then green. `make test`, the web build and `.data/w4.ZM9iy5YP/browser.sh` passed. Chrome captures in `final-{lineage,dry,deck,shade,grove}` show a marked oak bed at ticks 102, 181 and 864,000, from `scn_000002` through vacancy to `scn_000007`. The grove run was a three-day diagnostic. PostgreSQL and smoke skipped.
 
 ★ Review caught an unrecorded playback disconnect. `go test -count=1 ./cmd/worldlab -run W4FieldViewWithoutResults` reproduced the failure. After `5a93a27`, the Go tests, 13 TypeScript tests, `make test` and Chrome playback to 6,001 passed. Recorded playback still stops at the final sample. Re-review approved.
+
+### T21 · Freeze 1 for independent review
+
+The [calibration record](2026-12-12-world-4-calibration.md) at `4c961df9461a841c6997e284cacee8a5900c93ee` binds the full profiles, failed trials, exact support rows, input manifest, ordered checks and reproduction commands. The SHA-256 of that file at this commit is `b1022bc35ac941630741db57360e874cd541139552bd92bc7bc0e94c5ba75ad4`. This record precedes all W4 validation output. T22 requires the independent approval below.
+
+| Commitment | SHA-256 |
+| --- | --- |
+| 20261211 · 135 pilot arms | `e2a6c5861c9fcedbcc143828334aec534955bf1bcb659e31380a875a67b40536` |
+| 20261207 · 132 validation arms, repeat both forests independently | `25b85b60e11b6c88c8b93bf703cd824b89e6ff393c48ed6bb9ec001d52490d3b` |
+| 20261219 · both held-out forests | `3eac2196d6fba4b955c0ac5b78df2887f0b5309ad365026b29752515b7b0e6ba` |
+| Grove regions | `38ec246f1b708c58b6a2eed38c32f6c875a3a70dc8676d0223c9d8b1a4223974` |
+| Basin regions | `b60d51121f951f8a35834045690b0abc10190d873f8e8058c7305b469e2409ff` |
+| Island regions | `af9eaeab9bcdc0a9d2567cf1e78b524638f7131a0fcf0e65b7d765c990b4a585` |
+
+Clock and pass conditions are fixed by the [complete gate table](2026-12-12-world-4-calibration.md#gates-fixed-before-validation). Weather 1/3000, rain 2/5, soil 2/3000, liquids 4/5, vegetation 1/3000 and actions 3/1 all use phase zero. A 100 ms step and 12-hour day give 432,000 ticks per day.
+
+| Gate | Threshold and pilot observation |
+| --- | --- |
+| Every forest | 180 days, 77,760,000 ticks, 25,921 regular samples. No capacity denial, resource imbalance, skipped interval or replay difference allowed. Both pilots completed with zero denials and residuals. Repetition is a separate validation gate. |
+| Succession | Pioneer by d30, tree by d90, ≥16/64 eligible faces with fresh contribution for ten consecutive days by d150. Pioneer and then tree must each exceed 50% of live mass for five consecutive days. Island d7–70 then d71–180, 44 fresh faces d57–66. Basins d3–42 then d43–112, ≥42 fresh faces d36–45. |
+| Diversity | Two species with parent and child overlap and ≥3 established offspring at both year ends 2 and 3. Two species with ≥5% biomass each for ≥30 days in year 3. Island qualified with seven and four species respectively, basins with three and three. |
+| Controls | Require fertile descendant and trace parity, paired resource, space, shade, terrain and product checks. Grove must recover separately from bank and parents and meet succession with both. Neither source gives zero recruits. Flood must reduce recruitment or add ≥10 flooded days. All passed. One tree recruited in parents alone. Combined grove lost local oaks by day 149. |
+| Cost | Same local work over 4× area. ≥50% throughput, ≤2× peak resident memory and checkpoint bytes vs W3.1. Balanced 1440 × 900 p95 ≤33.3 ms. Apple M2 Pro, Darwin 27.0.0, Go 1.27.4, six alternating pairs at 100,000 ticks measured 96.91% throughput and 101.74% RSS, checkpoint 11,536,118 vs 10,612,683 bytes. Chrome p95/p99 16.8/16.8 ms. |
+
+Pilot tables are under `.data/w4.NZwidNOc`, with the accepted grove and all commitment lists under `fruiting/`. The separate two-year island hydrology check passed at 51,840,000 ticks in `.data/w4/hydro-t6.log`. The earlier overloaded comparison, failed ecological trials, cliff return verification fix and temporary local extinctions remain in the calibration record.
