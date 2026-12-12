@@ -670,7 +670,7 @@ Controller reviewed exports, input identity, checkpoints and transfer accounting
 
 ### T21 · Freeze 1 for independent review
 
-The [calibration record](2026-12-12-world-4-calibration.md) at `4c961df9461a841c6997e284cacee8a5900c93ee` binds the full profiles, failed trials, exact support rows, input manifest, ordered checks and reproduction commands. The SHA-256 of that file at this commit is `b1022bc35ac941630741db57360e874cd541139552bd92bc7bc0e94c5ba75ad4`. This record precedes all W4 validation output. T22 requires the independent approval below.
+The [calibration record](2026-12-12-world-4-calibration.md) at `36b7a60a4d70ea448a910a2a846fe7178730e24d` binds the full profiles, failed trials, exact support rows, input manifest, ordered checks and reproduction commands. The SHA-256 of that file at this commit is `ea88f79faffa9473603307e44d986f8efffb0a7e5de41f5db4e544a9ec99a7d8`. This record precedes all W4 validation output. T22 requires the independent approval below.
 
 | Commitment | SHA-256 |
 | --- | --- |
@@ -688,7 +688,7 @@ Clock and pass conditions are fixed by the [complete gate table](2026-12-12-worl
 | Every forest | 180 days, 77,760,000 ticks, 25,921 regular samples. No capacity denial, resource imbalance, skipped interval or replay difference allowed. Both pilots completed with zero denials and residuals. Repetition is a separate validation gate. |
 | Succession | Pioneer by d30, tree by d90, ≥16/64 eligible faces with fresh contribution for ten consecutive days by d150. Pioneer and then tree must each exceed 50% of live mass for five consecutive days. Island d7–70 then d71–180, 44 fresh faces d57–66. Basins d3–42 then d43–112, ≥42 fresh faces d36–45. |
 | Diversity | Two species with parent and child overlap and ≥3 established offspring at both year ends 2 and 3. Two species with ≥5% biomass each for ≥30 days in year 3. Island qualified with seven and four species respectively, basins with three and three. |
-| Controls | Require fertile descendant and trace parity, paired resource, space, shade, terrain and product checks. Grove must recover separately from bank and parents and meet succession with both. Neither source gives zero recruits. Flood must reduce recruitment or add ≥10 flooded days. All passed. One tree recruited in parents alone. Combined grove lost local oaks by day 149. |
+| Controls | Require fertile descendant and trace parity, paired resource, space, shade, terrain and product checks. Grove must recover separately from bank and parents. With both sources the first pioneer must precede the first tree, and succession must pass. Neither source gives zero recruits. Flood must reduce recruitment or add ≥10 flooded days. All passed. One tree recruited in parents alone. Combined grove lost local oaks by day 149. |
 | Cost | Same local work over 4× area. ≥50% throughput, ≤2× peak resident memory and checkpoint bytes vs W3.1. Balanced 1440 × 900 p95 ≤33.3 ms. Apple M2 Pro, Darwin 27.0.0, Go 1.27.4, six alternating pairs at 100,000 ticks measured 96.91% throughput and 101.74% RSS, checkpoint 11,536,118 vs 10,612,683 bytes. Chrome p95/p99 16.8/16.8 ms. |
 
 Pilot tables are under `.data/w4.NZwidNOc`, with the accepted grove and all commitment lists under `fruiting/`. The separate two-year island hydrology check passed at 51,840,000 ticks in `.data/w4/hydro-t6.log`. The earlier overloaded comparison, failed ecological trials, cliff return verification fix and temporary local extinctions remain in the calibration record.
