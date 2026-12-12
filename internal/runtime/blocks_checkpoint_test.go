@@ -50,20 +50,36 @@ func TestIslandOakWalkOnBlocks(t *testing.T) {
 	first, second := coldState(t, data), coldState(t, data)
 	cmd := cmds[0]
 	var resumed *world.State
+	type walk struct {
+		s *world.State
+		k *world.Kernel
+	}
+	var runs []walk
+	bind := func(s *world.State) {
+		t.Helper()
+		k, err := newKernel(s, ProductionSystems())
+		if err != nil {
+			t.Fatal(err)
+		}
+		runs = append(runs, walk{s, k})
+	}
 	for _, s := range []*world.State{first, second} {
+		bind(s)
 		if o := s.SubmitAction(cmd, &world.StepOutput{}); o.Status != contracts.ActionStatusAccepted {
 			t.Fatal(o)
 		}
 	}
 	for tick := 1; tick <= 600; tick++ {
-		systems := []world.System{world.ActionSystem{}}
-		want := first.Step(systems)
-		for _, s := range []*world.State{second, resumed} {
-			if s == nil {
-				continue
+		var want world.StepOutput
+		for i, run := range runs {
+			got, err := run.k.Step(run.s)
+			if err != nil {
+				t.Fatal(err)
 			}
-			if got := s.Step(systems); !reflect.DeepEqual(got, want) ||
-				!reflect.DeepEqual(s.Entity(cmd.CreatureID), first.Entity(cmd.CreatureID)) {
+			if i == 0 {
+				want = got
+			} else if !reflect.DeepEqual(got, want) ||
+				!reflect.DeepEqual(run.s.Entity(cmd.CreatureID), first.Entity(cmd.CreatureID)) {
 				t.Fatalf("walk diverged at tick %d", tick)
 			}
 		}
@@ -76,6 +92,7 @@ func TestIslandOakWalkOnBlocks(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
+			bind(resumed)
 		}
 		o, _ := first.Commands.Outcome(cmd.CommandID)
 		if world.Terminal(o.Status) {
