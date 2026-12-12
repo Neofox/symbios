@@ -72,6 +72,9 @@ func TestW4Species(t *testing.T) {
 			v.Species[0].Yields[0].ClearReserve = &c.PlantClearReserve{Quantity: 1, DurationMs: 3000}
 		}},
 		{"reserve duration", func(v *c.VegetationConfig) { v.Species[3].Yields[0].ClearReserve.DurationMs = 30001 }},
+		{"private nonseed", func(v *c.VegetationConfig) { v.Species[3].Yields[1].Seed = false }},
+		{"missing reserve", func(v *c.VegetationConfig) { v.Species[3].Yields = v.Species[3].Yields[:1] }},
+		{"zero gather duration", func(v *c.VegetationConfig) { v.Species[0].Yields[0].DurationMs = 0 }},
 		{"seed cost", func(v *c.VegetationConfig) { v.Species[0].SeedMass = fieldLimit }},
 	} {
 		t.Run(tc.name, func(t *testing.T) {

@@ -88,17 +88,18 @@ func (v ReproductiveMode) Valid() bool {
 type PlantYieldMode string
 
 const (
-	PlantYieldModeGather PlantYieldMode = "gather"
-	PlantYieldModeClear  PlantYieldMode = "clear"
+	PlantYieldModeGather   PlantYieldMode = "gather"
+	PlantYieldModeClear    PlantYieldMode = "clear"
+	PlantYieldModeDisperse PlantYieldMode = "disperse"
 )
 
 // PlantYieldModeValues lists every PlantYieldMode in schema order.
-var PlantYieldModeValues = []PlantYieldMode{PlantYieldModeGather, PlantYieldModeClear}
+var PlantYieldModeValues = []PlantYieldMode{PlantYieldModeGather, PlantYieldModeClear, PlantYieldModeDisperse}
 
 // Valid reports whether v is a declared PlantYieldMode.
 func (v PlantYieldMode) Valid() bool {
 	switch v {
-	case PlantYieldModeGather, PlantYieldModeClear:
+	case PlantYieldModeGather, PlantYieldModeClear, PlantYieldModeDisperse:
 		return true
 	}
 	return false
@@ -116,7 +117,8 @@ type PlantClearReserve struct {
 func (PlantClearReserve) SchemaName() string { return "PlantClearReserve" }
 
 // PlantYield: Per-item reservation costs. Seed products share the release
-// stock and use the species seed costs.
+// stock and use the species seed costs. Disperse reserves are private,
+// fruiting-only and have zero action duration.
 type PlantYield struct {
 	ItemType     Slug               `json:"itemType"`
 	Mode         PlantYieldMode     `json:"mode"`

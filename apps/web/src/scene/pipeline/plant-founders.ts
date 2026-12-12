@@ -4,7 +4,7 @@ import {
 } from "@symbios/contracts";
 
 function project(f: PlantFounder, sp: SpeciesProfile, st: StageProfile, assetId: string, rotation: number): PublicPlant {
-  const products = sp.yields.filter(y => y.stages.includes(f.stage)).map((y): PlantProduct => {
+  const products = sp.yields.filter(y => y.mode !== "disperse" && y.stages.includes(f.stage)).map((y): PlantProduct => {
     const n = f.products.find(p => p.itemType === y.itemType)?.quantity ?? 0;
     return { itemType: y.itemType, fill: n === 0 ? "empty" : 5 * n > 3 * y.quantity ? "full" : "partial" };
   }).sort((a, b) => a.itemType < b.itemType ? -1 : a.itemType > b.itemType ? 1 : 0);

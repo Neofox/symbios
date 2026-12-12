@@ -2224,8 +2224,8 @@ export interface PlantEdits {
 export type ReproductiveMode = "annual" | "perennial";
 export const ReproductiveModeValues = ["annual", "perennial"] as const satisfies readonly ReproductiveMode[];
 
-export type PlantYieldMode = "gather" | "clear";
-export const PlantYieldModeValues = ["gather", "clear"] as const satisfies readonly PlantYieldMode[];
+export type PlantYieldMode = "gather" | "clear" | "disperse";
+export const PlantYieldModeValues = ["gather", "clear", "disperse"] as const satisfies readonly PlantYieldMode[];
 
 /**
  * Part of a non-seed gather product's total quantity retained exclusively for clearing. It
@@ -2238,7 +2238,7 @@ export interface PlantClearReserve {
 
 /**
  * Per-item reservation costs. Seed products share the release stock and use the species seed
- * costs.
+ * costs. Disperse reserves are private, fruiting-only and have zero action duration.
  */
 export interface PlantYield {
   itemType: Slug;

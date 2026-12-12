@@ -18,6 +18,7 @@ func harvestWorld(t *testing.T) *State {
 		sp := readWorldJSON[c.WorldManifest](t, "../../worlds/fieldlab/manifest.json").Vegetation.Species[0]
 		sp.AllowedSoils = []c.BlockMaterialSlug{"stone"}
 		sp.ReproductiveMode = "perennial"
+		sp.SeedsPerRelease = 0 // Deliberately sterile selector fixture.
 		for i := range sp.Stages {
 			sp.Stages[i].Assets = []c.Slug{"test.tree"}
 			sp.Stages[i].Opening = nil

@@ -6,6 +6,7 @@ import (
 	"time"
 
 	c "symbios/generated/go/contracts"
+	"symbios/internal/blocks"
 	"symbios/internal/runtime"
 	"symbios/internal/world"
 )
@@ -164,6 +165,69 @@ func TestW4ProductsSeedRelease(t *testing.T) {
 			}
 			if counts["untouched"] <= 0 || counts["eligible"] != expected {
 				t.Fatal(counts)
+			}
+		})
+	}
+}
+
+func TestW4PrivateSeeds(t *testing.T) {
+	for _, item := range []c.Slug{"material.reed", "material.resin"} {
+		t.Run(string(item), func(t *testing.T) {
+			data, _, err := harvestTrial(item, "untouched")
+			if err != nil {
+				t.Fatal(err)
+			}
+			start, err := runtime.LoadLabStart(data, labPath(layoutAssets))
+			if err != nil {
+				t.Fatal(err)
+			}
+			f := &data.Manifest.Vegetation.Founders[0]
+			var stock c.PlantYield
+			for _, sp := range data.Manifest.Vegetation.Species {
+				if sp.Slug != f.Species {
+					continue
+				}
+				for _, y := range sp.Yields {
+					if y.Seed {
+						stock = y
+					}
+				}
+			}
+			if stock.Mode != "disperse" {
+				t.Fatal("no private seed reserve", f.Species)
+			}
+			f.Stage = "fruiting"
+			f.Products = append(f.Products, c.ItemStack{ItemType: stock.ItemType, Quantity: stock.Quantity})
+			p, err := world.OpeningPlant(data.Manifest.Vegetation, *f, start.Blocks.Props[0].AssetID, 0)
+			if err != nil {
+				t.Fatal(err)
+			}
+			for _, v := range p.Products {
+				if v.ItemType == stock.ItemType {
+					t.Fatal("public reserve")
+				}
+			}
+			start.Blocks.Plants = []c.PublicPlant{p}
+			chunks := make([]string, start.Blocks.Volume.Size.X*start.Blocks.Volume.Size.Y*start.Blocks.Volume.Size.Z/blocks.ChunkCells)
+			for _, ch := range start.Blocks.Chunks {
+				chunks[ch.I] = ch.Fingerprint
+			}
+			start.Blocks.Fingerprint = blocks.WorldFingerprint(chunks, start.Blocks.Water, start.Blocks.Props, start.Blocks.Plants)
+			d, err := runtime.NewLabWorld(data.Manifest, data.Entities, start.Blocks, labPath(layoutAssets))
+			if err != nil {
+				t.Fatal(err)
+			}
+			s := runHarvest(t, d, runtime.LabInputs{}, 0)
+			o, err := world.Observe(s, "ent_gardener")
+			if err != nil || len(o.Scenery) != 1 || len(o.Scenery[0].Products) != 1 || o.Scenery[0].Products[0].ItemType != item {
+				t.Fatal(o.Scenery, err)
+			}
+			var in runtime.LabInputs
+			commandAt(&in, d.Manifest.WorldID, 1, c.ActionParams{GatherParams: &c.GatherParams{SceneryID: new(harvestID), ItemType: &stock.ItemType}})
+			s = runHarvest(t, d, in, 3000, c.ActionReasonCodeNotGatherable)
+			mass, n, seeds, err := s.LabHarvestBalance()
+			if err != nil || mass+n != 0 || seeds != stock.Quantity {
+				t.Fatal(mass, n, seeds, err)
 			}
 		})
 	}

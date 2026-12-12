@@ -5067,6 +5067,18 @@ export const WorldManifestFixtures: Readonly<Record<string, T.WorldManifest>> = 
               "massCost": 2,
               "nutrientCost": 1,
               "seed": false
+            },
+            {
+              "itemType": "seed.shrub",
+              "mode": "disperse",
+              "stages": [
+                "fruiting"
+              ],
+              "quantity": 5,
+              "durationMs": 0,
+              "massCost": 2,
+              "nutrientCost": 1,
+              "seed": true
             }
           ]
         },
@@ -5316,6 +5328,18 @@ export const WorldManifestFixtures: Readonly<Record<string, T.WorldManifest>> = 
               "massCost": 2,
               "nutrientCost": 1,
               "seed": false
+            },
+            {
+              "itemType": "seed.pine",
+              "mode": "disperse",
+              "stages": [
+                "fruiting"
+              ],
+              "quantity": 4,
+              "durationMs": 0,
+              "massCost": 2,
+              "nutrientCost": 1,
+              "seed": true
             }
           ]
         },
@@ -5548,6 +5572,18 @@ export const WorldManifestFixtures: Readonly<Record<string, T.WorldManifest>> = 
               "massCost": 2,
               "nutrientCost": 1,
               "seed": false
+            },
+            {
+              "itemType": "seed.birch",
+              "mode": "disperse",
+              "stages": [
+                "fruiting"
+              ],
+              "quantity": 4,
+              "durationMs": 0,
+              "massCost": 2,
+              "nutrientCost": 1,
+              "seed": true
             }
           ]
         },
@@ -5780,6 +5816,18 @@ export const WorldManifestFixtures: Readonly<Record<string, T.WorldManifest>> = 
               "massCost": 2,
               "nutrientCost": 1,
               "seed": false
+            },
+            {
+              "itemType": "seed.round",
+              "mode": "disperse",
+              "stages": [
+                "fruiting"
+              ],
+              "quantity": 4,
+              "durationMs": 0,
+              "massCost": 2,
+              "nutrientCost": 1,
+              "seed": true
             }
           ]
         },
@@ -5994,6 +6042,18 @@ export const WorldManifestFixtures: Readonly<Record<string, T.WorldManifest>> = 
               "massCost": 2,
               "nutrientCost": 1,
               "seed": false
+            },
+            {
+              "itemType": "seed.maple",
+              "mode": "disperse",
+              "stages": [
+                "fruiting"
+              ],
+              "quantity": 4,
+              "durationMs": 0,
+              "massCost": 2,
+              "nutrientCost": 1,
+              "seed": true
             }
           ]
         },

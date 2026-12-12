@@ -299,7 +299,8 @@
             "massCost": 2,
             "nutrientCost": 1,
             "seed": false
-          }
+          },
+          {"itemType": "seed.shrub", "mode": "disperse", "stages": ["fruiting"], "quantity": 5, "durationMs": 0, "massCost": 2, "nutrientCost": 1, "seed": true}
         ]
       },
       {
@@ -387,7 +388,8 @@
             "massCost": 2,
             "nutrientCost": 1,
             "seed": false
-          }
+          },
+          {"itemType": "seed.pine", "mode": "disperse", "stages": ["fruiting"], "quantity": 4, "durationMs": 0, "massCost": 2, "nutrientCost": 1, "seed": true}
         ]
       },
       {
@@ -462,7 +464,8 @@
             "massCost": 2,
             "nutrientCost": 1,
             "seed": false
-          }
+          },
+          {"itemType": "seed.birch", "mode": "disperse", "stages": ["fruiting"], "quantity": 4, "durationMs": 0, "massCost": 2, "nutrientCost": 1, "seed": true}
         ]
       },
       {
@@ -537,7 +540,8 @@
             "massCost": 2,
             "nutrientCost": 1,
             "seed": false
-          }
+          },
+          {"itemType": "seed.round", "mode": "disperse", "stages": ["fruiting"], "quantity": 4, "durationMs": 0, "massCost": 2, "nutrientCost": 1, "seed": true}
         ]
       },
       {
@@ -611,7 +615,8 @@
             "massCost": 2,
             "nutrientCost": 1,
             "seed": false
-          }
+          },
+          {"itemType": "seed.maple", "mode": "disperse", "stages": ["fruiting"], "quantity": 4, "durationMs": 0, "massCost": 2, "nutrientCost": 1, "seed": true}
         ]
       },
       {
@@ -798,7 +803,8 @@
         "seedMass": 2,
         "seedNutrients": 1,
         "yields": [
-          {"itemType": "material.herb", "mode": "gather", "stages": ["fruiting"], "quantity": 3, "durationMs": 2000, "massCost": 2, "nutrientCost": 1, "seed": false}
+          {"itemType": "material.herb", "mode": "gather", "stages": ["fruiting"], "quantity": 3, "durationMs": 2000, "massCost": 2, "nutrientCost": 1, "seed": false},
+          {"itemType": "seed.herb", "mode": "disperse", "stages": ["fruiting"], "quantity": 4, "durationMs": 0, "massCost": 2, "nutrientCost": 1, "seed": true}
         ]
       },
       {
@@ -827,7 +833,8 @@
         "seedMass": 2,
         "seedNutrients": 1,
         "yields": [
-          {"itemType": "material.mushroom", "mode": "gather", "stages": ["fruiting"], "quantity": 3, "durationMs": 2000, "massCost": 2, "nutrientCost": 1, "seed": false}
+          {"itemType": "material.mushroom", "mode": "gather", "stages": ["fruiting"], "quantity": 3, "durationMs": 2000, "massCost": 2, "nutrientCost": 1, "seed": false},
+          {"itemType": "spore.mushroom", "mode": "disperse", "stages": ["fruiting"], "quantity": 4, "durationMs": 0, "massCost": 2, "nutrientCost": 1, "seed": true}
         ]
       },
       {
@@ -859,7 +866,8 @@
           {"itemType": "material.sapling", "mode": "clear", "stages": ["young"], "quantity": 1, "durationMs": 6000, "massCost": 2, "nutrientCost": 1, "seed": false},
           {"itemType": "block.log", "mode": "clear", "stages": ["mature", "fruiting"], "quantity": 3, "durationMs": 8000, "massCost": 4, "nutrientCost": 1, "seed": false},
           {"itemType": "material.bark", "mode": "clear", "stages": ["mature", "fruiting"], "quantity": 1, "durationMs": 8000, "massCost": 2, "nutrientCost": 1, "seed": false},
-          {"itemType": "food.plum", "mode": "gather", "stages": ["fruiting"], "quantity": 5, "durationMs": 2000, "massCost": 2, "nutrientCost": 1, "seed": false}
+          {"itemType": "food.plum", "mode": "gather", "stages": ["fruiting"], "quantity": 5, "durationMs": 2000, "massCost": 2, "nutrientCost": 1, "seed": false},
+          {"itemType": "seed.plum", "mode": "disperse", "stages": ["fruiting"], "quantity": 4, "durationMs": 0, "massCost": 2, "nutrientCost": 1, "seed": true}
         ]
       }
     ],

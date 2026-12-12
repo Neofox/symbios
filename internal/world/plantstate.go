@@ -148,7 +148,7 @@ func (s *State) validPlantOwner(r *plantRecord) bool {
 		}
 		if res := e.Resource; res != nil {
 			y := s.bundle.species[r.Species].yields[res.ResourceType]
-			if y == nil || res.Quantity != r.quantity(res.ResourceType) || res.MaxQuantity != y.Quantity || res.RegenPerHour != 0 {
+			if y == nil || y.Mode == c.PlantYieldModeDisperse || res.Quantity != r.quantity(res.ResourceType) || res.MaxQuantity != y.Quantity || res.RegenPerHour != 0 {
 				return false
 			}
 		}

@@ -130,6 +130,10 @@ func (b *Bundle) compileProfile(sp *speciesProfile) error {
 		if r := y.ClearReserve; r != nil && (y.Seed || y.Mode != contracts.PlantYieldModeGather || r.Quantity >= y.Quantity) {
 			return fmt.Errorf("invalid clear reserve for %s", y.ItemType)
 		}
+		private := y.Mode == contracts.PlantYieldModeDisperse
+		if private != (y.DurationMs == 0) || private && !y.Seed || y.Mode == contracts.PlantYieldModeClear && y.Seed {
+			return fmt.Errorf("invalid product mode or duration for %s", y.ItemType)
+		}
 		if y.Seed {
 			if seed || y.MassCost != sp.SeedMass || y.NutrientCost != sp.SeedNutrients || y.Quantity > sp.SeedsPerRelease || len(y.Stages) != 1 || y.Stages[0] != "fruiting" {
 				return fmt.Errorf("invalid seed product %s", y.ItemType)
@@ -142,6 +146,9 @@ func (b *Bundle) compileProfile(sp *speciesProfile) error {
 			}
 		}
 		sp.yields[y.ItemType] = y
+	}
+	if sp.SeedsPerRelease > 0 && !seed {
+		return fmt.Errorf("missing seed reserve")
 	}
 	for _, st := range sp.Stages {
 		if o := st.Opening; o != nil && !sp.validStock(st.Stage, o.AgeMs, o.Products) {

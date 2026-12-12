@@ -7138,7 +7138,8 @@ export const schemaDocuments: Readonly<Record<string, object>> = {
         "type": "string",
         "enum": [
           "gather",
-          "clear"
+          "clear",
+          "disperse"
         ]
       },
       "PlantClearReserve": {
@@ -7165,7 +7166,7 @@ export const schemaDocuments: Readonly<Record<string, object>> = {
       },
       "PlantYield": {
         "title": "PlantYield",
-        "description": "Per-item reservation costs. Seed products share the release stock and use the species seed costs.",
+        "description": "Per-item reservation costs. Seed products share the release stock and use the species seed costs. Disperse reserves are private, fruiting-only and have zero action duration.",
         "type": "object",
         "additionalProperties": false,
         "required": [
@@ -7203,7 +7204,7 @@ export const schemaDocuments: Readonly<Record<string, object>> = {
           },
           "durationMs": {
             "type": "integer",
-            "minimum": 1,
+            "minimum": 0,
             "maximum": 9007199254740991
           },
           "massCost": {

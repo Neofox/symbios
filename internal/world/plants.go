@@ -154,7 +154,7 @@ func (s *State) namedPlant(e *c.Entity) (plantRecord, error) {
 	p := newPlant(*f, e.AssetID, plantRotation(e))
 	if r := e.Resource; r != nil {
 		y := sp.yields[r.ResourceType]
-		if y == nil || r.Quantity != p.quantity(r.ResourceType) || r.MaxQuantity != y.Quantity || r.RegenPerHour != 0 {
+		if y == nil || y.Mode == c.PlantYieldModeDisperse || r.Quantity != p.quantity(r.ResourceType) || r.MaxQuantity != y.Quantity || r.RegenPerHour != 0 {
 			return plantRecord{}, fmt.Errorf("world: inconsistent resource for %s", e.ID)
 		}
 	}
@@ -274,7 +274,7 @@ func plantCondition(n int64) c.PlantCondition {
 func (p *plantRecord) public(st *c.StageProfile, yields []c.PlantYield) c.PublicPlant {
 	out := c.PublicPlant{OwnerID: p.ID, Species: p.Species, Support: p.Support, AssetID: p.AssetID, Stage: p.Stage, Condition: plantCondition(p.ConditionPermille), Width: st.Width, Depth: st.Depth, Height: st.Height, Rotation: p.Rotation, Products: []c.PlantProduct{}}
 	for _, y := range yields {
-		if !slices.Contains(y.Stages, p.Stage) {
+		if y.Mode == c.PlantYieldModeDisperse || !slices.Contains(y.Stages, p.Stage) {
 			continue
 		}
 		r := observedResource(&c.ResourceNode{ResourceType: y.ItemType, Quantity: p.quantity(y.ItemType), MaxQuantity: y.Quantity})

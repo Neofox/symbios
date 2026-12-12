@@ -75,7 +75,7 @@
       }
     },
     "ReproductiveMode": { "title": "ReproductiveMode", "type": "string", "enum": ["annual", "perennial"] },
-    "PlantYieldMode": { "title": "PlantYieldMode", "type": "string", "enum": ["gather", "clear"] },
+    "PlantYieldMode": { "title": "PlantYieldMode", "type": "string", "enum": ["gather", "clear", "disperse"] },
     "PlantClearReserve": {
       "title": "PlantClearReserve",
       "description": "Part of a non-seed gather product's total quantity retained exclusively for clearing. It shares the product's prepaid unit costs.",
@@ -89,7 +89,7 @@
     },
     "PlantYield": {
       "title": "PlantYield",
-      "description": "Per-item reservation costs. Seed products share the release stock and use the species seed costs.",
+      "description": "Per-item reservation costs. Seed products share the release stock and use the species seed costs. Disperse reserves are private, fruiting-only and have zero action duration.",
       "type": "object",
       "additionalProperties": false,
       "required": ["itemType", "mode", "stages", "quantity", "durationMs", "massCost", "nutrientCost", "seed"],
@@ -99,7 +99,7 @@
         "clearReserve": { "$ref": "#/$defs/PlantClearReserve" },
         "stages": { "type": "array", "minItems": 1, "maxItems": 5, "items": { "$ref": "entity.schema.json#/$defs/GrowthStage" } },
         "quantity": { "type": "integer", "minimum": 1, "maximum": 10000 },
-        "durationMs": { "type": "integer", "minimum": 1, "maximum": 9007199254740991 },
+        "durationMs": { "type": "integer", "minimum": 0, "maximum": 9007199254740991 },
         "massCost": { "type": "integer", "minimum": 1, "maximum": 9007199254740991 },
         "nutrientCost": { "type": "integer", "minimum": 0, "maximum": 9007199254740991 },
         "seed": { "type": "boolean" }
