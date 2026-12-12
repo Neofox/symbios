@@ -248,15 +248,15 @@ Run all commands in the worktree under `mise exec --` with `OPENAI_API_KEY`, ope
 
 **Interfaces.** Consume `contracts.GatherParams`, T3 records and T6 costs. Produce `(*State).gatherPlant(id contracts.SceneryID, item contracts.Slug, limit int64) (contracts.ItemStack, error)` and `(*State).clearPlant(id contracts.SceneryID) error` inside the normal action transaction.
 
-- [ ] **Red.** `TestW4Harvest` admits fruit, deletes its availability by advancing the crop window, then finishes the action. Require `if sapAfter != sapBefore || credited != 0 { t.Fatal("substituted product") }`. Test sap selection, absent selector, stale ID at reused support, one visible of two products, wall/door, out-of-reach, capacity failure and duplicate command.
+- [x] **Red.** `TestW4Harvest` admits fruit, deletes its availability by advancing the crop window, then finishes the action. Require `if sapAfter != sapBefore || credited != 0 { t.Fatal("substituted product") }`. Test sap selection, absent selector, stale ID at reused support, one visible of two products, wall/door, out-of-reach, capacity failure and duplicate command.
 
-- [ ] Run `go test ./internal/world -run "W4Harvest|Gather|Clear|Observe" -count=1`. Expect failure. The current scenery-only counters cannot select or deplete a real crop.
+- [x] Run `go test ./internal/world -run "W4Harvest|Gather|Clear|Observe" -count=1`. Expect failure. The current scenery-only counters cannot select or deplete a real crop.
 
-- [ ] **Implement.** Resolve original and dynamic scenery through one owner lookup. Derive products and allowed actions only after visibility and reach filtering. Bind selected item and maximum quantity. For the internal helper use limit 1 if omitted, and the empty item slug only for an unambiguous target. Revalidate on start and completion. Transfer finite crop or sap once and update yield bands. Clearing exports its declared bundle and leaves the remaining litter and independent seeds. Keep ordinary quarry uses working. Do not reveal unseen stocks in errors. Remove inert regeneration for adopted plants and retain W5 boundaries.
+- [x] **Implement.** Resolve original and dynamic scenery through one owner lookup. Derive products and allowed actions only after visibility and reach filtering. Bind selected item and maximum quantity. For the internal helper use limit 1 if omitted, and the empty item slug only for an unambiguous target. Revalidate on start and completion. Transfer finite crop or sap once and update yield bands. Clearing exports its declared bundle and leaves the remaining litter and independent seeds. Keep ordinary quarry uses working. Do not reveal unseen stocks in errors. Remove inert regeneration for adopted plants and retain W5 boundaries.
 
-- [ ] **Green.** Repeat the focused command and require PASS. Repeat after a save mid-command. Require only the six implemented action kinds and identical observations when hidden fertility alone changes.
+- [x] **Green.** Repeat the focused command and require PASS. Repeat after a save mid-command. Require only the six implemented action kinds and identical observations when hidden fertility alone changes.
 
-- [ ] Commit `Select visible harvests and debit the chosen stock exactly once`.
+- [x] Commit `Select visible harvests and debit the chosen stock exactly once`.
 
 ### Task 12 · World · Publish complete, ordered plant edits ★
 
@@ -607,3 +607,9 @@ Controller review approved species validation and all three named records. The F
 `go test ./internal/world -run "W4PlantBed|SoilEdit|Dig|Build" -count=1` went red on omitted exports, invalid saved lots and a partial edit, then passed. `go test ./internal/world -run "W4AllocationSplit" -count=1` and `make test` passed. PostgreSQL and smoke skipped.
 
 ★ Independent review approved the support-specific edits, receipts, split and rejoin. T5 follow-up resolved with distinct carries. The existing W3 terrain rules remain in place. T11 handles clearing and T16 must read transitions on every tick, including excavation between growth steps.
+
+### T11 · `923a50e..7392c3e`
+
+`go test ./internal/world -run "W4Harvest|Gather|Clear|Observe" -count=1` went red then green. `go test ./...` found stale interaction flags. `SYMBIOS_WRITE_FIXTURES=1 go test ./internal/runtime -run '^TestDigAndBuildObservationFixture$' -count=1` refreshed only the observation. `make check-gen` and `make test` passed. PostgreSQL and smoke skipped.
+
+★ Review approved selection, expiry, reach, inventory failure and replay. Existing inventory planning and action lifecycle remain shared. T12 adds plant data to action edits, including new recruits without static props. T14 must preserve paid clear products in the island script.
