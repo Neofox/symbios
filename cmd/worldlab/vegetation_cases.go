@@ -271,8 +271,13 @@ func (l *terrain) grove(arm string, in *runtime.LabInputs) {
 	}
 	if arm != "neither" && arm != "bank" {
 		for _, z := range []int{10, 15} {
-			l.founder("flora.oak", "mature", 22, 4, z, 800)
+			l.founder("flora.oak", "fruiting", 22, 4, z, 500)
 			l.founder("flora.shrub", "mature", 19, 4, z+2, 900)
+		}
+		// Mirror the east oak stand to the north. Both stands are five
+		// blocks outside the gap, within normal dispersal range.
+		for _, x := range []int{10, 15} {
+			l.founder("flora.oak", "fruiting", x, 4, 5, 500)
 		}
 	}
 	if arm == "flood" {
