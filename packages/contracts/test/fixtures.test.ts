@@ -50,6 +50,7 @@ describe("valid fixtures", () => {
 describe("invalid fixtures", () => {
   it.each(["climate", "soil"] as const)("requires %s in a lab start", (field) => {
     const start = validFixtures.LabStart.plot;
+    if (!start) throw new Error("missing LabStart plot fixture");
     const { [field]: omitted, ...manifest } = start.manifest;
     expect(omitted).toBeDefined();
     expect(validate("LabStart", { ...start, manifest }).ok).toBe(false);
