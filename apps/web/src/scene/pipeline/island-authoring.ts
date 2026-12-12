@@ -160,6 +160,13 @@ export function validateTerrainAssets(t: TerrainData, world: WorldManifest, cata
   }
   const assets = new Map(catalog.assets.map((a) => [a.assetId, a]));
   if (assets.size !== catalog.assets.length) throw new Error("terrain: duplicate catalog asset id");
+  for (const sp of world.vegetation.species) {
+    for (const stage of sp.stages) {
+      for (const asset of stage.assets) {
+        if (!assets.has(asset)) throw new Error(`terrain: ${sp.slug} ${stage.stage} references unknown asset ${asset}`);
+      }
+    }
+  }
   for (const { stationAssetId } of world.recipes) {
     if (stationAssetId !== undefined && !assets.has(stationAssetId)) throw new Error(`terrain: unknown station asset ${stationAssetId}`);
   }

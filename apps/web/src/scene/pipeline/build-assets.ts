@@ -124,7 +124,7 @@ for (const file of walk(sourceRoot, ".terrain.ts")) {
   const { size, chunkSize } = blocks.volume;
   const omitted = (size.x / chunkSize) * (size.y / chunkSize) * (size.z / chunkSize) - blocks.chunks.length;
   rows.push(
-    `${`world ${blocks.worldId}`.padEnd(28)} ${`${blocks.chunks.length} chunks`.padEnd(12)} ${omitted} omitted, ${wet} wet, ${blocks.water.length} bodies, ${json.byteLength} B json, ${gz.byteLength} B gz, ${ms.toFixed(0)} ms`,
+    `${`world ${blocks.worldId}`.padEnd(28)} ${`${blocks.chunks.length} chunks`.padEnd(12)} ${omitted} omitted, ${wet} wet, ${blocks.water.length} bodies, ${blocks.plants.length} plants, ${json.byteLength} B json, ${gz.byteLength} B gz, ${ms.toFixed(0)} ms`,
   );
 }
 

@@ -470,7 +470,15 @@ func TestW3RootInstalled(t *testing.T) {
 		ml += r.WaterUptakeML
 		units += r.NutrientsTaken
 	}
-	if b := s.WaterBudget(); b.UptakeML != ml || b.UptakeNutrients != units || !reflect.DeepEqual(props, s.props()) {
+	// Adopted scenery debits the same finite stores as the named roots.
+	var woodlandML int64
+	for _, prop := range props {
+		if p, ok := s.plant(contracts.PlantKey(prop.ID)); ok {
+			woodlandML += p.WaterUptakeML
+			units += p.NutrientsTaken
+		}
+	}
+	if b := s.WaterBudget(); woodlandML == 0 || b.UptakeML != ml+woodlandML || b.UptakeNutrients != units || !reflect.DeepEqual(props, s.props()) {
 		t.Fatal("scenery changed or took hidden supply", b)
 	}
 }

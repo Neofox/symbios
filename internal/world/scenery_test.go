@@ -80,7 +80,7 @@ func referenceStatic(t testing.TB, s *State) []*cellBits {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if !box.blocking || s.sceneryOf(i).Cleared {
+		if !box.blocking || s.bundle.sceneryKind(i).Species != nil || s.sceneryOf(i).Cleared {
 			continue
 		}
 		box.each(func(c Cell) {
@@ -261,7 +261,7 @@ func TestBundleValidatesScenery(t *testing.T) {
 
 	// The island: every prop has a kind and the kind agrees with the catalog.
 	b := islandBundle(t)
-	if len(b.props) != 1446 || len(b.manifest.Scenery) != 13 {
+	if len(b.props) != 1446 || len(b.manifest.Scenery) != 18 {
 		t.Fatalf("island: %d props, %d kinds", len(b.props), len(b.manifest.Scenery))
 	}
 	blocking := 0

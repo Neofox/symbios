@@ -44,7 +44,7 @@ func TestW3Layouts(t *testing.T) {
 				t.Fatal(err)
 			}
 			if name == "island" {
-				if w.Fingerprint != "13fe559b442987f2" {
+				if w.Fingerprint != "4eb30c497f8173c9" {
 					t.Fatal("installed world was substituted")
 				}
 				return

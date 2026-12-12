@@ -3132,13 +3132,15 @@ export const ObservationFixtures: Readonly<Record<string, T.Observation>> = {
     "scenery": [
       {
         "id": "scn_000859",
-        "kind": "scenery.tree",
+        "kind": "scenery.round",
         "position": {
           "x": 17.625,
           "y": 1,
           "z": -3.375
         },
         "clearable": false,
+        "stage": "mature",
+        "condition": "healthy",
         "gatherable": false
       },
       {
@@ -3165,13 +3167,15 @@ export const ObservationFixtures: Readonly<Record<string, T.Observation>> = {
       },
       {
         "id": "scn_000727",
-        "kind": "scenery.tree",
+        "kind": "scenery.round",
         "position": {
           "x": -2.5,
           "y": 1,
           "z": -18.625
         },
         "clearable": false,
+        "stage": "mature",
+        "condition": "healthy",
         "gatherable": false
       },
       {
@@ -3205,6 +3209,8 @@ export const ObservationFixtures: Readonly<Record<string, T.Observation>> = {
           "z": -8.5
         },
         "clearable": false,
+        "stage": "mature",
+        "condition": "healthy",
         "gatherable": false
       }
     ],
@@ -3763,7 +3769,7 @@ export const StreamMessageFixtures: Readonly<Record<string, T.StreamMessage>> = 
   "heartbeat": {
     "blocks": {
       "revision": 0,
-      "fingerprint": "13fe559b442987f2"
+      "fingerprint": "4eb30c497f8173c9"
     },
     "type": "heartbeat",
     "serverUnixMillis": 1796637602000,
@@ -4809,6 +4815,1427 @@ export const WorldManifestFixtures: Readonly<Record<string, T.WorldManifest>> = 
               "massCost": 2,
               "nutrientCost": 1,
               "seed": true
+            },
+            {
+              "itemType": "material.sapling",
+              "mode": "clear",
+              "stages": [
+                "young"
+              ],
+              "quantity": 1,
+              "durationMs": 6000,
+              "massCost": 2,
+              "nutrientCost": 1,
+              "seed": false
+            },
+            {
+              "itemType": "block.log",
+              "mode": "clear",
+              "stages": [
+                "mature",
+                "fruiting"
+              ],
+              "quantity": 4,
+              "durationMs": 8000,
+              "massCost": 4,
+              "nutrientCost": 1,
+              "seed": false
+            },
+            {
+              "itemType": "material.bark",
+              "mode": "clear",
+              "stages": [
+                "mature",
+                "fruiting"
+              ],
+              "quantity": 1,
+              "durationMs": 8000,
+              "massCost": 2,
+              "nutrientCost": 1,
+              "seed": false
+            },
+            {
+              "itemType": "food.nut",
+              "mode": "gather",
+              "stages": [
+                "fruiting"
+              ],
+              "quantity": 3,
+              "durationMs": 2000,
+              "massCost": 2,
+              "nutrientCost": 1,
+              "seed": false
+            },
+            {
+              "itemType": "material.sap",
+              "mode": "gather",
+              "stages": [
+                "mature",
+                "fruiting"
+              ],
+              "quantity": 2,
+              "durationMs": 2000,
+              "massCost": 2,
+              "nutrientCost": 1,
+              "seed": false
+            }
+          ]
+        },
+        {
+          "slug": "flora.shrub",
+          "allowedSoils": [
+            "grass",
+            "meadow_grass",
+            "forest_floor",
+            "autumn_floor",
+            "glade_moss",
+            "marsh",
+            "dirt",
+            "clay",
+            "path",
+            "tilled_soil"
+          ],
+          "stages": [
+            {
+              "stage": "seed",
+              "durationMs": 21600000,
+              "minimumMass": 0,
+              "assets": [
+                "flora.shrub"
+              ],
+              "width": 2,
+              "depth": 2,
+              "height": 2,
+              "canopyRadius": 0,
+              "shadePermille": 0,
+              "minLightPermille": 300,
+              "maxLightPermille": 1000,
+              "minMoisturePermille": 180,
+              "maxMoisturePermille": 900,
+              "minTemperatureDeciC": 60,
+              "maxTemperatureDeciC": 340,
+              "waterMlPerDay": 0,
+              "nutrientsPerDay": 0
+            },
+            {
+              "stage": "sprout",
+              "durationMs": 86400000,
+              "minimumMass": 4,
+              "assets": [
+                "flora.shrub"
+              ],
+              "width": 2,
+              "depth": 2,
+              "height": 2,
+              "canopyRadius": 0,
+              "shadePermille": 0,
+              "minLightPermille": 300,
+              "maxLightPermille": 1000,
+              "minMoisturePermille": 180,
+              "maxMoisturePermille": 900,
+              "minTemperatureDeciC": 60,
+              "maxTemperatureDeciC": 340,
+              "waterMlPerDay": 1200,
+              "nutrientsPerDay": 6
+            },
+            {
+              "stage": "young",
+              "durationMs": 129600000,
+              "minimumMass": 12,
+              "assets": [
+                "flora.shrub"
+              ],
+              "width": 2,
+              "depth": 2,
+              "height": 2,
+              "canopyRadius": 0,
+              "shadePermille": 0,
+              "minLightPermille": 300,
+              "maxLightPermille": 1000,
+              "minMoisturePermille": 180,
+              "maxMoisturePermille": 900,
+              "minTemperatureDeciC": 60,
+              "maxTemperatureDeciC": 340,
+              "waterMlPerDay": 1200,
+              "nutrientsPerDay": 6
+            },
+            {
+              "stage": "mature",
+              "durationMs": 129600000,
+              "minimumMass": 24,
+              "assets": [
+                "flora.shrub"
+              ],
+              "width": 2,
+              "depth": 2,
+              "height": 2,
+              "canopyRadius": 2,
+              "shadePermille": 160,
+              "minLightPermille": 300,
+              "maxLightPermille": 1000,
+              "minMoisturePermille": 180,
+              "maxMoisturePermille": 900,
+              "minTemperatureDeciC": 60,
+              "maxTemperatureDeciC": 340,
+              "waterMlPerDay": 1200,
+              "nutrientsPerDay": 6,
+              "opening": {
+                "ageMs": 345600000,
+                "progressPermille": 350,
+                "conditionPermille": 700,
+                "biomass": 36,
+                "nutrientReserve": 8,
+                "products": [
+                  {
+                    "itemType": "material.reed",
+                    "quantity": 3
+                  }
+                ]
+              }
+            },
+            {
+              "stage": "fruiting",
+              "durationMs": 129600000,
+              "minimumMass": 0,
+              "assets": [
+                "flora.shrub"
+              ],
+              "width": 2,
+              "depth": 2,
+              "height": 2,
+              "canopyRadius": 2,
+              "shadePermille": 160,
+              "minLightPermille": 300,
+              "maxLightPermille": 1000,
+              "minMoisturePermille": 180,
+              "maxMoisturePermille": 900,
+              "minTemperatureDeciC": 60,
+              "maxTemperatureDeciC": 340,
+              "waterMlPerDay": 1200,
+              "nutrientsPerDay": 6
+            },
+            {
+              "stage": "withered",
+              "durationMs": 259200000,
+              "minimumMass": 0,
+              "assets": [
+                "flora.shrub"
+              ],
+              "width": 2,
+              "depth": 2,
+              "height": 2,
+              "canopyRadius": 0,
+              "shadePermille": 0,
+              "minLightPermille": 300,
+              "maxLightPermille": 1000,
+              "minMoisturePermille": 180,
+              "maxMoisturePermille": 900,
+              "minTemperatureDeciC": 60,
+              "maxTemperatureDeciC": 340,
+              "waterMlPerDay": 0,
+              "nutrientsPerDay": 0
+            }
+          ],
+          "reproductiveMode": "perennial",
+          "dispersalRadius": 6,
+          "windBiasPermille": 0,
+          "seedsPerRelease": 5,
+          "viabilityMs": 3240000000,
+          "maxAgeMs": 3240000000,
+          "stressToleranceMs": 86400000,
+          "floodDepthMm": 125,
+          "floodGraceMs": 1800000,
+          "decayMs": 259200000,
+          "productionPerDay": 24,
+          "maintenancePerDay": 1,
+          "seedMass": 2,
+          "seedNutrients": 1,
+          "yields": [
+            {
+              "itemType": "material.reed",
+              "mode": "gather",
+              "stages": [
+                "mature",
+                "fruiting"
+              ],
+              "quantity": 3,
+              "durationMs": 2000,
+              "massCost": 2,
+              "nutrientCost": 1,
+              "seed": false
+            }
+          ]
+        },
+        {
+          "slug": "flora.pine",
+          "allowedSoils": [
+            "grass",
+            "meadow_grass",
+            "forest_floor",
+            "autumn_floor",
+            "glade_moss",
+            "marsh",
+            "dirt",
+            "clay",
+            "path",
+            "tilled_soil"
+          ],
+          "stages": [
+            {
+              "stage": "seed",
+              "durationMs": 21600000,
+              "minimumMass": 0,
+              "assets": [
+                "flora.pine.small"
+              ],
+              "width": 2,
+              "depth": 2,
+              "height": 13,
+              "canopyRadius": 0,
+              "shadePermille": 0,
+              "minLightPermille": 100,
+              "maxLightPermille": 1000,
+              "minMoisturePermille": 150,
+              "maxMoisturePermille": 920,
+              "minTemperatureDeciC": 40,
+              "maxTemperatureDeciC": 320,
+              "waterMlPerDay": 0,
+              "nutrientsPerDay": 0
+            },
+            {
+              "stage": "sprout",
+              "durationMs": 129600000,
+              "minimumMass": 4,
+              "assets": [
+                "flora.pine.small"
+              ],
+              "width": 2,
+              "depth": 2,
+              "height": 13,
+              "canopyRadius": 0,
+              "shadePermille": 0,
+              "minLightPermille": 100,
+              "maxLightPermille": 1000,
+              "minMoisturePermille": 150,
+              "maxMoisturePermille": 920,
+              "minTemperatureDeciC": 40,
+              "maxTemperatureDeciC": 320,
+              "waterMlPerDay": 1800,
+              "nutrientsPerDay": 4
+            },
+            {
+              "stage": "young",
+              "durationMs": 388800000,
+              "minimumMass": 12,
+              "assets": [
+                "flora.pine.small"
+              ],
+              "width": 2,
+              "depth": 2,
+              "height": 13,
+              "canopyRadius": 0,
+              "shadePermille": 0,
+              "minLightPermille": 100,
+              "maxLightPermille": 1000,
+              "minMoisturePermille": 150,
+              "maxMoisturePermille": 920,
+              "minTemperatureDeciC": 40,
+              "maxTemperatureDeciC": 320,
+              "waterMlPerDay": 1800,
+              "nutrientsPerDay": 4,
+              "opening": {
+                "ageMs": 216000000,
+                "progressPermille": 130,
+                "conditionPermille": 700,
+                "biomass": 36,
+                "nutrientReserve": 8,
+                "products": [
+                  {
+                    "itemType": "block.log",
+                    "quantity": 2
+                  },
+                  {
+                    "itemType": "material.sapling",
+                    "quantity": 1
+                  }
+                ]
+              }
+            },
+            {
+              "stage": "mature",
+              "durationMs": 345600000,
+              "minimumMass": 24,
+              "assets": [
+                "flora.pine.tall"
+              ],
+              "width": 2,
+              "depth": 2,
+              "height": 20,
+              "canopyRadius": 4,
+              "shadePermille": 540,
+              "minLightPermille": 100,
+              "maxLightPermille": 1000,
+              "minMoisturePermille": 150,
+              "maxMoisturePermille": 920,
+              "minTemperatureDeciC": 40,
+              "maxTemperatureDeciC": 320,
+              "waterMlPerDay": 1800,
+              "nutrientsPerDay": 4,
+              "opening": {
+                "ageMs": 3542400000,
+                "progressPermille": 110,
+                "conditionPermille": 700,
+                "biomass": 128,
+                "nutrientReserve": 32,
+                "products": [
+                  {
+                    "itemType": "block.log",
+                    "quantity": 4
+                  },
+                  {
+                    "itemType": "material.bark",
+                    "quantity": 1
+                  },
+                  {
+                    "itemType": "material.resin",
+                    "quantity": 2
+                  }
+                ]
+              }
+            },
+            {
+              "stage": "fruiting",
+              "durationMs": 259200000,
+              "minimumMass": 0,
+              "assets": [
+                "flora.pine.tall"
+              ],
+              "width": 2,
+              "depth": 2,
+              "height": 20,
+              "canopyRadius": 4,
+              "shadePermille": 540,
+              "minLightPermille": 100,
+              "maxLightPermille": 1000,
+              "minMoisturePermille": 150,
+              "maxMoisturePermille": 920,
+              "minTemperatureDeciC": 40,
+              "maxTemperatureDeciC": 320,
+              "waterMlPerDay": 1800,
+              "nutrientsPerDay": 4
+            },
+            {
+              "stage": "withered",
+              "durationMs": 518400000,
+              "minimumMass": 0,
+              "assets": [
+                "flora.pine.small"
+              ],
+              "width": 2,
+              "depth": 2,
+              "height": 13,
+              "canopyRadius": 0,
+              "shadePermille": 0,
+              "minLightPermille": 100,
+              "maxLightPermille": 1000,
+              "minMoisturePermille": 150,
+              "maxMoisturePermille": 920,
+              "minTemperatureDeciC": 40,
+              "maxTemperatureDeciC": 320,
+              "waterMlPerDay": 0,
+              "nutrientsPerDay": 0
+            }
+          ],
+          "reproductiveMode": "perennial",
+          "dispersalRadius": 10,
+          "windBiasPermille": 0,
+          "seedsPerRelease": 4,
+          "viabilityMs": 5184000000,
+          "maxAgeMs": 15552000000,
+          "stressToleranceMs": 86400000,
+          "floodDepthMm": 125,
+          "floodGraceMs": 1800000,
+          "decayMs": 518400000,
+          "productionPerDay": 24,
+          "maintenancePerDay": 1,
+          "seedMass": 2,
+          "seedNutrients": 1,
+          "yields": [
+            {
+              "itemType": "material.sapling",
+              "mode": "clear",
+              "stages": [
+                "young"
+              ],
+              "quantity": 1,
+              "durationMs": 6000,
+              "massCost": 2,
+              "nutrientCost": 1,
+              "seed": false
+            },
+            {
+              "itemType": "block.log",
+              "mode": "clear",
+              "stages": [
+                "young",
+                "mature",
+                "fruiting"
+              ],
+              "quantity": 4,
+              "durationMs": 6000,
+              "massCost": 4,
+              "nutrientCost": 1,
+              "seed": false
+            },
+            {
+              "itemType": "material.bark",
+              "mode": "clear",
+              "stages": [
+                "mature",
+                "fruiting"
+              ],
+              "quantity": 1,
+              "durationMs": 8000,
+              "massCost": 2,
+              "nutrientCost": 1,
+              "seed": false
+            },
+            {
+              "itemType": "material.resin",
+              "mode": "gather",
+              "stages": [
+                "mature",
+                "fruiting"
+              ],
+              "quantity": 2,
+              "durationMs": 2000,
+              "massCost": 2,
+              "nutrientCost": 1,
+              "seed": false
+            }
+          ]
+        },
+        {
+          "slug": "flora.birch",
+          "allowedSoils": [
+            "grass",
+            "meadow_grass",
+            "forest_floor",
+            "autumn_floor",
+            "glade_moss",
+            "marsh",
+            "dirt",
+            "clay",
+            "path",
+            "tilled_soil"
+          ],
+          "stages": [
+            {
+              "stage": "seed",
+              "durationMs": 21600000,
+              "minimumMass": 0,
+              "assets": [
+                "flora.birch.small"
+              ],
+              "width": 2,
+              "depth": 2,
+              "height": 7,
+              "canopyRadius": 0,
+              "shadePermille": 0,
+              "minLightPermille": 100,
+              "maxLightPermille": 1000,
+              "minMoisturePermille": 150,
+              "maxMoisturePermille": 920,
+              "minTemperatureDeciC": 40,
+              "maxTemperatureDeciC": 320,
+              "waterMlPerDay": 0,
+              "nutrientsPerDay": 0
+            },
+            {
+              "stage": "sprout",
+              "durationMs": 129600000,
+              "minimumMass": 4,
+              "assets": [
+                "flora.birch.small"
+              ],
+              "width": 2,
+              "depth": 2,
+              "height": 7,
+              "canopyRadius": 0,
+              "shadePermille": 0,
+              "minLightPermille": 100,
+              "maxLightPermille": 1000,
+              "minMoisturePermille": 150,
+              "maxMoisturePermille": 920,
+              "minTemperatureDeciC": 40,
+              "maxTemperatureDeciC": 320,
+              "waterMlPerDay": 1800,
+              "nutrientsPerDay": 4
+            },
+            {
+              "stage": "young",
+              "durationMs": 388800000,
+              "minimumMass": 12,
+              "assets": [
+                "flora.birch.small"
+              ],
+              "width": 2,
+              "depth": 2,
+              "height": 7,
+              "canopyRadius": 0,
+              "shadePermille": 0,
+              "minLightPermille": 100,
+              "maxLightPermille": 1000,
+              "minMoisturePermille": 150,
+              "maxMoisturePermille": 920,
+              "minTemperatureDeciC": 40,
+              "maxTemperatureDeciC": 320,
+              "waterMlPerDay": 1800,
+              "nutrientsPerDay": 4,
+              "opening": {
+                "ageMs": 259200000,
+                "progressPermille": 260,
+                "conditionPermille": 700,
+                "biomass": 36,
+                "nutrientReserve": 8,
+                "products": [
+                  {
+                    "itemType": "block.log",
+                    "quantity": 2
+                  },
+                  {
+                    "itemType": "material.sapling",
+                    "quantity": 1
+                  }
+                ]
+              }
+            },
+            {
+              "stage": "mature",
+              "durationMs": 345600000,
+              "minimumMass": 24,
+              "assets": [
+                "flora.birch"
+              ],
+              "width": 2,
+              "depth": 2,
+              "height": 12,
+              "canopyRadius": 4,
+              "shadePermille": 540,
+              "minLightPermille": 100,
+              "maxLightPermille": 1000,
+              "minMoisturePermille": 150,
+              "maxMoisturePermille": 920,
+              "minTemperatureDeciC": 40,
+              "maxTemperatureDeciC": 320,
+              "waterMlPerDay": 1800,
+              "nutrientsPerDay": 4,
+              "opening": {
+                "ageMs": 2419200000,
+                "progressPermille": 220,
+                "conditionPermille": 700,
+                "biomass": 128,
+                "nutrientReserve": 32,
+                "products": [
+                  {
+                    "itemType": "block.log",
+                    "quantity": 3
+                  },
+                  {
+                    "itemType": "material.bark",
+                    "quantity": 1
+                  }
+                ]
+              }
+            },
+            {
+              "stage": "fruiting",
+              "durationMs": 259200000,
+              "minimumMass": 0,
+              "assets": [
+                "flora.birch"
+              ],
+              "width": 2,
+              "depth": 2,
+              "height": 12,
+              "canopyRadius": 4,
+              "shadePermille": 540,
+              "minLightPermille": 100,
+              "maxLightPermille": 1000,
+              "minMoisturePermille": 150,
+              "maxMoisturePermille": 920,
+              "minTemperatureDeciC": 40,
+              "maxTemperatureDeciC": 320,
+              "waterMlPerDay": 1800,
+              "nutrientsPerDay": 4
+            },
+            {
+              "stage": "withered",
+              "durationMs": 518400000,
+              "minimumMass": 0,
+              "assets": [
+                "flora.birch.small"
+              ],
+              "width": 2,
+              "depth": 2,
+              "height": 7,
+              "canopyRadius": 0,
+              "shadePermille": 0,
+              "minLightPermille": 100,
+              "maxLightPermille": 1000,
+              "minMoisturePermille": 150,
+              "maxMoisturePermille": 920,
+              "minTemperatureDeciC": 40,
+              "maxTemperatureDeciC": 320,
+              "waterMlPerDay": 0,
+              "nutrientsPerDay": 0
+            }
+          ],
+          "reproductiveMode": "perennial",
+          "dispersalRadius": 10,
+          "windBiasPermille": 0,
+          "seedsPerRelease": 4,
+          "viabilityMs": 5184000000,
+          "maxAgeMs": 15552000000,
+          "stressToleranceMs": 86400000,
+          "floodDepthMm": 125,
+          "floodGraceMs": 1800000,
+          "decayMs": 518400000,
+          "productionPerDay": 24,
+          "maintenancePerDay": 1,
+          "seedMass": 2,
+          "seedNutrients": 1,
+          "yields": [
+            {
+              "itemType": "material.sapling",
+              "mode": "clear",
+              "stages": [
+                "young"
+              ],
+              "quantity": 1,
+              "durationMs": 6000,
+              "massCost": 2,
+              "nutrientCost": 1,
+              "seed": false
+            },
+            {
+              "itemType": "block.log",
+              "mode": "clear",
+              "stages": [
+                "young",
+                "mature",
+                "fruiting"
+              ],
+              "quantity": 3,
+              "durationMs": 6000,
+              "massCost": 4,
+              "nutrientCost": 1,
+              "seed": false
+            },
+            {
+              "itemType": "material.bark",
+              "mode": "clear",
+              "stages": [
+                "mature",
+                "fruiting"
+              ],
+              "quantity": 1,
+              "durationMs": 8000,
+              "massCost": 2,
+              "nutrientCost": 1,
+              "seed": false
+            }
+          ]
+        },
+        {
+          "slug": "flora.round",
+          "allowedSoils": [
+            "grass",
+            "meadow_grass",
+            "forest_floor",
+            "autumn_floor",
+            "glade_moss",
+            "marsh",
+            "dirt",
+            "clay",
+            "path",
+            "tilled_soil"
+          ],
+          "stages": [
+            {
+              "stage": "seed",
+              "durationMs": 21600000,
+              "minimumMass": 0,
+              "assets": [
+                "flora.tree.round_small"
+              ],
+              "width": 2,
+              "depth": 2,
+              "height": 12,
+              "canopyRadius": 0,
+              "shadePermille": 0,
+              "minLightPermille": 100,
+              "maxLightPermille": 1000,
+              "minMoisturePermille": 150,
+              "maxMoisturePermille": 920,
+              "minTemperatureDeciC": 40,
+              "maxTemperatureDeciC": 320,
+              "waterMlPerDay": 0,
+              "nutrientsPerDay": 0
+            },
+            {
+              "stage": "sprout",
+              "durationMs": 129600000,
+              "minimumMass": 4,
+              "assets": [
+                "flora.tree.round_small"
+              ],
+              "width": 2,
+              "depth": 2,
+              "height": 12,
+              "canopyRadius": 0,
+              "shadePermille": 0,
+              "minLightPermille": 100,
+              "maxLightPermille": 1000,
+              "minMoisturePermille": 150,
+              "maxMoisturePermille": 920,
+              "minTemperatureDeciC": 40,
+              "maxTemperatureDeciC": 320,
+              "waterMlPerDay": 1800,
+              "nutrientsPerDay": 4
+            },
+            {
+              "stage": "young",
+              "durationMs": 388800000,
+              "minimumMass": 12,
+              "assets": [
+                "flora.tree.round_small"
+              ],
+              "width": 2,
+              "depth": 2,
+              "height": 12,
+              "canopyRadius": 0,
+              "shadePermille": 0,
+              "minLightPermille": 100,
+              "maxLightPermille": 1000,
+              "minMoisturePermille": 150,
+              "maxMoisturePermille": 920,
+              "minTemperatureDeciC": 40,
+              "maxTemperatureDeciC": 320,
+              "waterMlPerDay": 1800,
+              "nutrientsPerDay": 4,
+              "opening": {
+                "ageMs": 302400000,
+                "progressPermille": 390,
+                "conditionPermille": 700,
+                "biomass": 36,
+                "nutrientReserve": 8,
+                "products": [
+                  {
+                    "itemType": "block.log",
+                    "quantity": 2
+                  },
+                  {
+                    "itemType": "material.sapling",
+                    "quantity": 1
+                  }
+                ]
+              }
+            },
+            {
+              "stage": "mature",
+              "durationMs": 345600000,
+              "minimumMass": 24,
+              "assets": [
+                "flora.tree.round"
+              ],
+              "width": 2,
+              "depth": 2,
+              "height": 16,
+              "canopyRadius": 4,
+              "shadePermille": 540,
+              "minLightPermille": 100,
+              "maxLightPermille": 1000,
+              "minMoisturePermille": 150,
+              "maxMoisturePermille": 920,
+              "minTemperatureDeciC": 40,
+              "maxTemperatureDeciC": 320,
+              "waterMlPerDay": 1800,
+              "nutrientsPerDay": 4,
+              "opening": {
+                "ageMs": 5832000000,
+                "progressPermille": 330,
+                "conditionPermille": 700,
+                "biomass": 128,
+                "nutrientReserve": 32,
+                "products": [
+                  {
+                    "itemType": "block.log",
+                    "quantity": 3
+                  },
+                  {
+                    "itemType": "material.bark",
+                    "quantity": 1
+                  }
+                ]
+              }
+            },
+            {
+              "stage": "fruiting",
+              "durationMs": 259200000,
+              "minimumMass": 0,
+              "assets": [
+                "flora.tree.round"
+              ],
+              "width": 2,
+              "depth": 2,
+              "height": 16,
+              "canopyRadius": 4,
+              "shadePermille": 540,
+              "minLightPermille": 100,
+              "maxLightPermille": 1000,
+              "minMoisturePermille": 150,
+              "maxMoisturePermille": 920,
+              "minTemperatureDeciC": 40,
+              "maxTemperatureDeciC": 320,
+              "waterMlPerDay": 1800,
+              "nutrientsPerDay": 4
+            },
+            {
+              "stage": "withered",
+              "durationMs": 518400000,
+              "minimumMass": 0,
+              "assets": [
+                "flora.tree.round_small"
+              ],
+              "width": 2,
+              "depth": 2,
+              "height": 12,
+              "canopyRadius": 0,
+              "shadePermille": 0,
+              "minLightPermille": 100,
+              "maxLightPermille": 1000,
+              "minMoisturePermille": 150,
+              "maxMoisturePermille": 920,
+              "minTemperatureDeciC": 40,
+              "maxTemperatureDeciC": 320,
+              "waterMlPerDay": 0,
+              "nutrientsPerDay": 0
+            }
+          ],
+          "reproductiveMode": "perennial",
+          "dispersalRadius": 10,
+          "windBiasPermille": 0,
+          "seedsPerRelease": 4,
+          "viabilityMs": 5184000000,
+          "maxAgeMs": 15552000000,
+          "stressToleranceMs": 86400000,
+          "floodDepthMm": 125,
+          "floodGraceMs": 1800000,
+          "decayMs": 518400000,
+          "productionPerDay": 24,
+          "maintenancePerDay": 1,
+          "seedMass": 2,
+          "seedNutrients": 1,
+          "yields": [
+            {
+              "itemType": "material.sapling",
+              "mode": "clear",
+              "stages": [
+                "young"
+              ],
+              "quantity": 1,
+              "durationMs": 6000,
+              "massCost": 2,
+              "nutrientCost": 1,
+              "seed": false
+            },
+            {
+              "itemType": "block.log",
+              "mode": "clear",
+              "stages": [
+                "young",
+                "mature",
+                "fruiting"
+              ],
+              "quantity": 3,
+              "durationMs": 6000,
+              "massCost": 4,
+              "nutrientCost": 1,
+              "seed": false
+            },
+            {
+              "itemType": "material.bark",
+              "mode": "clear",
+              "stages": [
+                "mature",
+                "fruiting"
+              ],
+              "quantity": 1,
+              "durationMs": 8000,
+              "massCost": 2,
+              "nutrientCost": 1,
+              "seed": false
+            }
+          ]
+        },
+        {
+          "slug": "flora.maple",
+          "allowedSoils": [
+            "grass",
+            "meadow_grass",
+            "forest_floor",
+            "autumn_floor",
+            "glade_moss",
+            "marsh",
+            "dirt",
+            "clay",
+            "path",
+            "tilled_soil"
+          ],
+          "stages": [
+            {
+              "stage": "seed",
+              "durationMs": 21600000,
+              "minimumMass": 0,
+              "assets": [
+                "flora.maple"
+              ],
+              "width": 2,
+              "depth": 2,
+              "height": 11,
+              "canopyRadius": 0,
+              "shadePermille": 0,
+              "minLightPermille": 100,
+              "maxLightPermille": 1000,
+              "minMoisturePermille": 150,
+              "maxMoisturePermille": 920,
+              "minTemperatureDeciC": 40,
+              "maxTemperatureDeciC": 320,
+              "waterMlPerDay": 0,
+              "nutrientsPerDay": 0
+            },
+            {
+              "stage": "sprout",
+              "durationMs": 129600000,
+              "minimumMass": 4,
+              "assets": [
+                "flora.maple"
+              ],
+              "width": 2,
+              "depth": 2,
+              "height": 11,
+              "canopyRadius": 0,
+              "shadePermille": 0,
+              "minLightPermille": 100,
+              "maxLightPermille": 1000,
+              "minMoisturePermille": 150,
+              "maxMoisturePermille": 920,
+              "minTemperatureDeciC": 40,
+              "maxTemperatureDeciC": 320,
+              "waterMlPerDay": 1800,
+              "nutrientsPerDay": 4
+            },
+            {
+              "stage": "young",
+              "durationMs": 388800000,
+              "minimumMass": 12,
+              "assets": [
+                "flora.maple"
+              ],
+              "width": 2,
+              "depth": 2,
+              "height": 11,
+              "canopyRadius": 0,
+              "shadePermille": 0,
+              "minLightPermille": 100,
+              "maxLightPermille": 1000,
+              "minMoisturePermille": 150,
+              "maxMoisturePermille": 920,
+              "minTemperatureDeciC": 40,
+              "maxTemperatureDeciC": 320,
+              "waterMlPerDay": 1800,
+              "nutrientsPerDay": 4
+            },
+            {
+              "stage": "mature",
+              "durationMs": 345600000,
+              "minimumMass": 24,
+              "assets": [
+                "flora.maple"
+              ],
+              "width": 2,
+              "depth": 2,
+              "height": 11,
+              "canopyRadius": 4,
+              "shadePermille": 540,
+              "minLightPermille": 100,
+              "maxLightPermille": 1000,
+              "minMoisturePermille": 150,
+              "maxMoisturePermille": 920,
+              "minTemperatureDeciC": 40,
+              "maxTemperatureDeciC": 320,
+              "waterMlPerDay": 1800,
+              "nutrientsPerDay": 4,
+              "opening": {
+                "ageMs": 4968000000,
+                "progressPermille": 440,
+                "conditionPermille": 700,
+                "biomass": 128,
+                "nutrientReserve": 32,
+                "products": [
+                  {
+                    "itemType": "block.log",
+                    "quantity": 4
+                  },
+                  {
+                    "itemType": "material.bark",
+                    "quantity": 1
+                  }
+                ]
+              }
+            },
+            {
+              "stage": "fruiting",
+              "durationMs": 259200000,
+              "minimumMass": 0,
+              "assets": [
+                "flora.maple"
+              ],
+              "width": 2,
+              "depth": 2,
+              "height": 11,
+              "canopyRadius": 4,
+              "shadePermille": 540,
+              "minLightPermille": 100,
+              "maxLightPermille": 1000,
+              "minMoisturePermille": 150,
+              "maxMoisturePermille": 920,
+              "minTemperatureDeciC": 40,
+              "maxTemperatureDeciC": 320,
+              "waterMlPerDay": 1800,
+              "nutrientsPerDay": 4
+            },
+            {
+              "stage": "withered",
+              "durationMs": 518400000,
+              "minimumMass": 0,
+              "assets": [
+                "flora.maple"
+              ],
+              "width": 2,
+              "depth": 2,
+              "height": 11,
+              "canopyRadius": 0,
+              "shadePermille": 0,
+              "minLightPermille": 100,
+              "maxLightPermille": 1000,
+              "minMoisturePermille": 150,
+              "maxMoisturePermille": 920,
+              "minTemperatureDeciC": 40,
+              "maxTemperatureDeciC": 320,
+              "waterMlPerDay": 0,
+              "nutrientsPerDay": 0
+            }
+          ],
+          "reproductiveMode": "perennial",
+          "dispersalRadius": 10,
+          "windBiasPermille": 0,
+          "seedsPerRelease": 4,
+          "viabilityMs": 5184000000,
+          "maxAgeMs": 15552000000,
+          "stressToleranceMs": 86400000,
+          "floodDepthMm": 125,
+          "floodGraceMs": 1800000,
+          "decayMs": 518400000,
+          "productionPerDay": 24,
+          "maintenancePerDay": 1,
+          "seedMass": 2,
+          "seedNutrients": 1,
+          "yields": [
+            {
+              "itemType": "material.sapling",
+              "mode": "clear",
+              "stages": [
+                "young"
+              ],
+              "quantity": 1,
+              "durationMs": 6000,
+              "massCost": 2,
+              "nutrientCost": 1,
+              "seed": false
+            },
+            {
+              "itemType": "block.log",
+              "mode": "clear",
+              "stages": [
+                "mature",
+                "fruiting"
+              ],
+              "quantity": 4,
+              "durationMs": 8000,
+              "massCost": 4,
+              "nutrientCost": 1,
+              "seed": false
+            },
+            {
+              "itemType": "material.bark",
+              "mode": "clear",
+              "stages": [
+                "mature",
+                "fruiting"
+              ],
+              "quantity": 1,
+              "durationMs": 8000,
+              "massCost": 2,
+              "nutrientCost": 1,
+              "seed": false
+            }
+          ]
+        },
+        {
+          "slug": "flora.apple",
+          "allowedSoils": [
+            "grass",
+            "meadow_grass",
+            "forest_floor",
+            "autumn_floor",
+            "glade_moss",
+            "marsh",
+            "dirt",
+            "clay",
+            "path",
+            "tilled_soil"
+          ],
+          "stages": [
+            {
+              "stage": "seed",
+              "durationMs": 21600000,
+              "minimumMass": 0,
+              "assets": [
+                "flora.apple_tree"
+              ],
+              "width": 2,
+              "depth": 2,
+              "height": 7,
+              "canopyRadius": 0,
+              "shadePermille": 0,
+              "minLightPermille": 100,
+              "maxLightPermille": 1000,
+              "minMoisturePermille": 150,
+              "maxMoisturePermille": 920,
+              "minTemperatureDeciC": 40,
+              "maxTemperatureDeciC": 320,
+              "waterMlPerDay": 0,
+              "nutrientsPerDay": 0
+            },
+            {
+              "stage": "sprout",
+              "durationMs": 129600000,
+              "minimumMass": 4,
+              "assets": [
+                "flora.apple_tree"
+              ],
+              "width": 2,
+              "depth": 2,
+              "height": 7,
+              "canopyRadius": 0,
+              "shadePermille": 0,
+              "minLightPermille": 100,
+              "maxLightPermille": 1000,
+              "minMoisturePermille": 150,
+              "maxMoisturePermille": 920,
+              "minTemperatureDeciC": 40,
+              "maxTemperatureDeciC": 320,
+              "waterMlPerDay": 1800,
+              "nutrientsPerDay": 4
+            },
+            {
+              "stage": "young",
+              "durationMs": 388800000,
+              "minimumMass": 12,
+              "assets": [
+                "flora.apple_tree"
+              ],
+              "width": 2,
+              "depth": 2,
+              "height": 7,
+              "canopyRadius": 0,
+              "shadePermille": 0,
+              "minLightPermille": 100,
+              "maxLightPermille": 1000,
+              "minMoisturePermille": 150,
+              "maxMoisturePermille": 920,
+              "minTemperatureDeciC": 40,
+              "maxTemperatureDeciC": 320,
+              "waterMlPerDay": 1800,
+              "nutrientsPerDay": 4
+            },
+            {
+              "stage": "mature",
+              "durationMs": 345600000,
+              "minimumMass": 24,
+              "assets": [
+                "flora.apple_tree"
+              ],
+              "width": 2,
+              "depth": 2,
+              "height": 7,
+              "canopyRadius": 4,
+              "shadePermille": 540,
+              "minLightPermille": 100,
+              "maxLightPermille": 1000,
+              "minMoisturePermille": 150,
+              "maxMoisturePermille": 920,
+              "minTemperatureDeciC": 40,
+              "maxTemperatureDeciC": 320,
+              "waterMlPerDay": 1800,
+              "nutrientsPerDay": 4
+            },
+            {
+              "stage": "fruiting",
+              "durationMs": 259200000,
+              "minimumMass": 0,
+              "assets": [
+                "flora.apple_tree"
+              ],
+              "width": 2,
+              "depth": 2,
+              "height": 7,
+              "canopyRadius": 4,
+              "shadePermille": 540,
+              "minLightPermille": 100,
+              "maxLightPermille": 1000,
+              "minMoisturePermille": 150,
+              "maxMoisturePermille": 920,
+              "minTemperatureDeciC": 40,
+              "maxTemperatureDeciC": 320,
+              "waterMlPerDay": 1800,
+              "nutrientsPerDay": 4,
+              "opening": {
+                "ageMs": 1166400000,
+                "progressPermille": 550,
+                "conditionPermille": 700,
+                "biomass": 128,
+                "nutrientReserve": 32,
+                "products": [
+                  {
+                    "itemType": "block.log",
+                    "quantity": 3
+                  },
+                  {
+                    "itemType": "material.bark",
+                    "quantity": 1
+                  },
+                  {
+                    "itemType": "food.apple",
+                    "quantity": 5
+                  },
+                  {
+                    "itemType": "seed.apple",
+                    "quantity": 4
+                  }
+                ]
+              }
+            },
+            {
+              "stage": "withered",
+              "durationMs": 518400000,
+              "minimumMass": 0,
+              "assets": [
+                "flora.apple_tree"
+              ],
+              "width": 2,
+              "depth": 2,
+              "height": 7,
+              "canopyRadius": 0,
+              "shadePermille": 0,
+              "minLightPermille": 100,
+              "maxLightPermille": 1000,
+              "minMoisturePermille": 150,
+              "maxMoisturePermille": 920,
+              "minTemperatureDeciC": 40,
+              "maxTemperatureDeciC": 320,
+              "waterMlPerDay": 0,
+              "nutrientsPerDay": 0
+            }
+          ],
+          "reproductiveMode": "perennial",
+          "dispersalRadius": 10,
+          "windBiasPermille": 0,
+          "seedsPerRelease": 4,
+          "viabilityMs": 5184000000,
+          "maxAgeMs": 15552000000,
+          "stressToleranceMs": 86400000,
+          "floodDepthMm": 125,
+          "floodGraceMs": 1800000,
+          "decayMs": 518400000,
+          "productionPerDay": 24,
+          "maintenancePerDay": 1,
+          "seedMass": 2,
+          "seedNutrients": 1,
+          "yields": [
+            {
+              "itemType": "material.sapling",
+              "mode": "clear",
+              "stages": [
+                "young"
+              ],
+              "quantity": 1,
+              "durationMs": 6000,
+              "massCost": 2,
+              "nutrientCost": 1,
+              "seed": false
+            },
+            {
+              "itemType": "block.log",
+              "mode": "clear",
+              "stages": [
+                "mature",
+                "fruiting"
+              ],
+              "quantity": 3,
+              "durationMs": 8000,
+              "massCost": 4,
+              "nutrientCost": 1,
+              "seed": false
+            },
+            {
+              "itemType": "material.bark",
+              "mode": "clear",
+              "stages": [
+                "mature",
+                "fruiting"
+              ],
+              "quantity": 1,
+              "durationMs": 8000,
+              "massCost": 2,
+              "nutrientCost": 1,
+              "seed": false
+            },
+            {
+              "itemType": "food.apple",
+              "mode": "gather",
+              "stages": [
+                "fruiting"
+              ],
+              "quantity": 5,
+              "durationMs": 2000,
+              "massCost": 2,
+              "nutrientCost": 1,
+              "seed": false
+            },
+            {
+              "itemType": "seed.apple",
+              "mode": "gather",
+              "stages": [
+                "fruiting"
+              ],
+              "quantity": 4,
+              "durationMs": 2000,
+              "massCost": 2,
+              "nutrientCost": 1,
+              "seed": true
             }
           ]
         }
@@ -5153,92 +6580,6 @@ export const WorldManifestFixtures: Readonly<Record<string, T.WorldManifest>> = 
     },
     "scenery": [
       {
-        "kind": "scenery.tree_small",
-        "assetIds": [
-          "flora.pine.small",
-          "flora.birch.small",
-          "flora.tree.round_small"
-        ],
-        "blocksWalking": true,
-        "blocksBuilding": true,
-        "support": "ground",
-        "clear": {
-          "durationMillis": 6000,
-          "yields": [
-            {
-              "itemType": "block.log",
-              "quantity": 2
-            }
-          ]
-        }
-      },
-      {
-        "kind": "scenery.tree",
-        "assetIds": [
-          "flora.tree.round",
-          "flora.birch"
-        ],
-        "blocksWalking": true,
-        "blocksBuilding": true,
-        "support": "ground",
-        "clear": {
-          "durationMillis": 8000,
-          "yields": [
-            {
-              "itemType": "block.log",
-              "quantity": 3
-            }
-          ]
-        }
-      },
-      {
-        "kind": "scenery.tree_large",
-        "assetIds": [
-          "flora.pine.tall",
-          "flora.maple"
-        ],
-        "blocksWalking": true,
-        "blocksBuilding": true,
-        "support": "ground",
-        "clear": {
-          "durationMillis": 8000,
-          "yields": [
-            {
-              "itemType": "block.log",
-              "quantity": 4
-            }
-          ]
-        }
-      },
-      {
-        "kind": "scenery.apple_tree",
-        "assetIds": [
-          "flora.apple_tree"
-        ],
-        "blocksWalking": true,
-        "blocksBuilding": true,
-        "support": "ground",
-        "clear": {
-          "durationMillis": 8000,
-          "yields": [
-            {
-              "itemType": "block.log",
-              "quantity": 3
-            }
-          ]
-        },
-        "gather": {
-          "durationMillis": 2000,
-          "yields": [
-            {
-              "itemType": "food.apple",
-              "quantity": 1
-            }
-          ],
-          "uses": 5
-        }
-      },
-      {
         "kind": "scenery.shrub",
         "assetIds": [
           "flora.shrub"
@@ -5246,25 +6587,87 @@ export const WorldManifestFixtures: Readonly<Record<string, T.WorldManifest>> = 
         "blocksWalking": false,
         "blocksBuilding": true,
         "support": "ground",
-        "clear": {
-          "durationMillis": 3000,
-          "yields": [
-            {
-              "itemType": "material.reed",
-              "quantity": 2
-            }
-          ]
-        },
-        "gather": {
-          "durationMillis": 2000,
-          "yields": [
-            {
-              "itemType": "material.reed",
-              "quantity": 1
-            }
-          ],
-          "uses": 3
-        }
+        "species": "flora.shrub"
+      },
+      {
+        "kind": "scenery.pine_small",
+        "assetIds": [
+          "flora.pine.small"
+        ],
+        "blocksWalking": true,
+        "blocksBuilding": true,
+        "support": "ground",
+        "species": "flora.pine"
+      },
+      {
+        "kind": "scenery.pine",
+        "assetIds": [
+          "flora.pine.tall"
+        ],
+        "blocksWalking": true,
+        "blocksBuilding": true,
+        "support": "ground",
+        "species": "flora.pine"
+      },
+      {
+        "kind": "scenery.birch_small",
+        "assetIds": [
+          "flora.birch.small"
+        ],
+        "blocksWalking": true,
+        "blocksBuilding": true,
+        "support": "ground",
+        "species": "flora.birch"
+      },
+      {
+        "kind": "scenery.birch",
+        "assetIds": [
+          "flora.birch"
+        ],
+        "blocksWalking": true,
+        "blocksBuilding": true,
+        "support": "ground",
+        "species": "flora.birch"
+      },
+      {
+        "kind": "scenery.round_small",
+        "assetIds": [
+          "flora.tree.round_small"
+        ],
+        "blocksWalking": true,
+        "blocksBuilding": true,
+        "support": "ground",
+        "species": "flora.round"
+      },
+      {
+        "kind": "scenery.round",
+        "assetIds": [
+          "flora.tree.round"
+        ],
+        "blocksWalking": true,
+        "blocksBuilding": true,
+        "support": "ground",
+        "species": "flora.round"
+      },
+      {
+        "kind": "scenery.maple",
+        "assetIds": [
+          "flora.maple"
+        ],
+        "blocksWalking": true,
+        "blocksBuilding": true,
+        "support": "ground",
+        "species": "flora.maple"
+      },
+      {
+        "kind": "scenery.apple",
+        "assetIds": [
+          "flora.apple_tree"
+        ],
+        "blocksWalking": true,
+        "blocksBuilding": true,
+        "support": "ground",
+        "species": "flora.apple"
       },
       {
         "kind": "scenery.boulder",
@@ -5404,13 +6807,21 @@ export const WorldManifestFixtures: Readonly<Record<string, T.WorldManifest>> = 
       {
         "kind": "scenery.decor",
         "assetIds": [
-          "prop.fence.garden",
           "prop.potting_bench",
           "prop.flower_bank",
           "prop.ruined_arch"
         ],
         "blocksWalking": false,
         "blocksBuilding": true,
+        "support": "ground"
+      },
+      {
+        "kind": "scenery.garden_fence",
+        "assetIds": [
+          "prop.fence.garden"
+        ],
+        "blocksWalking": false,
+        "blocksBuilding": false,
         "support": "ground"
       }
     ],
@@ -5706,7 +7117,7 @@ export const WorldSnapshotFixtures: Readonly<Record<string, T.WorldSnapshot>> = 
     "eventCursor": 41,
     "blocks": {
       "revision": 0,
-      "fingerprint": "13fe559b442987f2"
+      "fingerprint": "4eb30c497f8173c9"
     },
     "entities": [
       {
@@ -6179,7 +7590,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
         },
         "blocks": {
           "revision": 0,
-          "fingerprint": "13fe559b442987f2"
+          "fingerprint": "4eb30c497f8173c9"
         }
       }
     },
@@ -6192,7 +7603,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
       "eventCursor": 41,
       "blocks": {
         "revision": 0,
-        "fingerprint": "13fe559b442987f2"
+        "fingerprint": "4eb30c497f8173c9"
       }
     },
     {
@@ -6204,7 +7615,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
       "eventCursor": 41,
       "blocks": {
         "revision": 0,
-        "fingerprint": "13fe559b442987f2"
+        "fingerprint": "4eb30c497f8173c9"
       }
     },
     {
@@ -6216,7 +7627,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
       "eventCursor": 41,
       "blocks": {
         "revision": 0,
-        "fingerprint": "13fe559b442987f2"
+        "fingerprint": "4eb30c497f8173c9"
       }
     },
     {
@@ -6228,7 +7639,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
       "eventCursor": 41,
       "blocks": {
         "revision": 0,
-        "fingerprint": "13fe559b442987f2"
+        "fingerprint": "4eb30c497f8173c9"
       }
     },
     {
@@ -6240,7 +7651,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
       "eventCursor": 41,
       "blocks": {
         "revision": 0,
-        "fingerprint": "13fe559b442987f2"
+        "fingerprint": "4eb30c497f8173c9"
       }
     },
     {
@@ -6252,7 +7663,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
       "eventCursor": 41,
       "blocks": {
         "revision": 0,
-        "fingerprint": "13fe559b442987f2"
+        "fingerprint": "4eb30c497f8173c9"
       }
     },
     {
@@ -6264,7 +7675,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
       "eventCursor": 41,
       "blocks": {
         "revision": 0,
-        "fingerprint": "13fe559b442987f2"
+        "fingerprint": "4eb30c497f8173c9"
       }
     },
     {
@@ -6276,7 +7687,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
       "eventCursor": 41,
       "blocks": {
         "revision": 0,
-        "fingerprint": "13fe559b442987f2"
+        "fingerprint": "4eb30c497f8173c9"
       }
     },
     {
@@ -6288,7 +7699,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
       "eventCursor": 41,
       "blocks": {
         "revision": 0,
-        "fingerprint": "13fe559b442987f2"
+        "fingerprint": "4eb30c497f8173c9"
       }
     },
     {
@@ -6300,7 +7711,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
       "eventCursor": 41,
       "blocks": {
         "revision": 0,
-        "fingerprint": "13fe559b442987f2"
+        "fingerprint": "4eb30c497f8173c9"
       }
     },
     {
@@ -6312,7 +7723,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
       "eventCursor": 41,
       "blocks": {
         "revision": 0,
-        "fingerprint": "13fe559b442987f2"
+        "fingerprint": "4eb30c497f8173c9"
       }
     },
     {
@@ -6324,7 +7735,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
       "eventCursor": 41,
       "blocks": {
         "revision": 0,
-        "fingerprint": "13fe559b442987f2"
+        "fingerprint": "4eb30c497f8173c9"
       }
     },
     {
@@ -6336,7 +7747,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
       "eventCursor": 41,
       "blocks": {
         "revision": 0,
-        "fingerprint": "13fe559b442987f2"
+        "fingerprint": "4eb30c497f8173c9"
       }
     },
     {
@@ -6348,7 +7759,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
       "eventCursor": 41,
       "blocks": {
         "revision": 0,
-        "fingerprint": "13fe559b442987f2"
+        "fingerprint": "4eb30c497f8173c9"
       }
     },
     {
@@ -6360,7 +7771,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
       "eventCursor": 41,
       "blocks": {
         "revision": 0,
-        "fingerprint": "13fe559b442987f2"
+        "fingerprint": "4eb30c497f8173c9"
       }
     },
     {
@@ -6372,7 +7783,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
       "eventCursor": 41,
       "blocks": {
         "revision": 0,
-        "fingerprint": "13fe559b442987f2"
+        "fingerprint": "4eb30c497f8173c9"
       }
     },
     {
@@ -6384,7 +7795,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
       "eventCursor": 41,
       "blocks": {
         "revision": 0,
-        "fingerprint": "13fe559b442987f2"
+        "fingerprint": "4eb30c497f8173c9"
       }
     },
     {
@@ -6396,7 +7807,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
       "eventCursor": 41,
       "blocks": {
         "revision": 0,
-        "fingerprint": "13fe559b442987f2"
+        "fingerprint": "4eb30c497f8173c9"
       }
     },
     {
@@ -6408,7 +7819,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
       "eventCursor": 41,
       "blocks": {
         "revision": 0,
-        "fingerprint": "13fe559b442987f2"
+        "fingerprint": "4eb30c497f8173c9"
       }
     },
     {
@@ -6420,7 +7831,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
       "eventCursor": 41,
       "blocks": {
         "revision": 0,
-        "fingerprint": "13fe559b442987f2"
+        "fingerprint": "4eb30c497f8173c9"
       }
     },
     {
@@ -6432,7 +7843,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
       "eventCursor": 41,
       "blocks": {
         "revision": 0,
-        "fingerprint": "13fe559b442987f2"
+        "fingerprint": "4eb30c497f8173c9"
       }
     },
     {
@@ -6444,7 +7855,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
       "eventCursor": 41,
       "blocks": {
         "revision": 0,
-        "fingerprint": "13fe559b442987f2"
+        "fingerprint": "4eb30c497f8173c9"
       }
     },
     {
@@ -6456,7 +7867,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
       "eventCursor": 41,
       "blocks": {
         "revision": 0,
-        "fingerprint": "13fe559b442987f2"
+        "fingerprint": "4eb30c497f8173c9"
       }
     },
     {
@@ -6468,7 +7879,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
       "eventCursor": 41,
       "blocks": {
         "revision": 0,
-        "fingerprint": "13fe559b442987f2"
+        "fingerprint": "4eb30c497f8173c9"
       }
     },
     {
@@ -6480,7 +7891,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
       "eventCursor": 41,
       "blocks": {
         "revision": 0,
-        "fingerprint": "13fe559b442987f2"
+        "fingerprint": "4eb30c497f8173c9"
       }
     },
     {
@@ -6492,7 +7903,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
       "eventCursor": 41,
       "blocks": {
         "revision": 0,
-        "fingerprint": "13fe559b442987f2"
+        "fingerprint": "4eb30c497f8173c9"
       }
     },
     {
@@ -6504,7 +7915,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
       "eventCursor": 41,
       "blocks": {
         "revision": 0,
-        "fingerprint": "13fe559b442987f2"
+        "fingerprint": "4eb30c497f8173c9"
       }
     },
     {
@@ -6516,7 +7927,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
       "eventCursor": 41,
       "blocks": {
         "revision": 0,
-        "fingerprint": "13fe559b442987f2"
+        "fingerprint": "4eb30c497f8173c9"
       }
     },
     {
@@ -6528,7 +7939,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
       "eventCursor": 41,
       "blocks": {
         "revision": 0,
-        "fingerprint": "13fe559b442987f2"
+        "fingerprint": "4eb30c497f8173c9"
       }
     },
     {
@@ -6562,7 +7973,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
       "eventCursor": 42,
       "blocks": {
         "revision": 0,
-        "fingerprint": "13fe559b442987f2"
+        "fingerprint": "4eb30c497f8173c9"
       }
     },
     {
@@ -6682,7 +8093,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
       "eventCursor": 46,
       "blocks": {
         "revision": 44,
-        "fingerprint": "5fd10c4334cefc8d"
+        "fingerprint": "b9b2aba85113381f"
       }
     },
     {
@@ -7045,7 +8456,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
       "eventCursor": 49,
       "blocks": {
         "revision": 49,
-        "fingerprint": "d56ab1091fc4a777"
+        "fingerprint": "656997ca73ff15f1"
       }
     },
   ],
@@ -7273,7 +8684,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
         },
         "blocks": {
           "revision": 0,
-          "fingerprint": "13fe559b442987f2"
+          "fingerprint": "4eb30c497f8173c9"
         }
       }
     },
@@ -7286,7 +8697,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
       "eventCursor": 41,
       "blocks": {
         "revision": 0,
-        "fingerprint": "13fe559b442987f2"
+        "fingerprint": "4eb30c497f8173c9"
       }
     },
     {
@@ -7298,7 +8709,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
       "eventCursor": 41,
       "blocks": {
         "revision": 0,
-        "fingerprint": "13fe559b442987f2"
+        "fingerprint": "4eb30c497f8173c9"
       }
     },
     {
@@ -7438,7 +8849,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
       "eventCursor": 45,
       "blocks": {
         "revision": 44,
-        "fingerprint": "b2cbf214abec9c69"
+        "fingerprint": "c56aeefcdef46896"
       }
     },
     {
@@ -7578,7 +8989,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
       "eventCursor": 49,
       "blocks": {
         "revision": 48,
-        "fingerprint": "3217acae27380ea4"
+        "fingerprint": "771c4b84a26d14be"
       }
     },
     {
@@ -7590,7 +9001,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
       "eventCursor": 49,
       "blocks": {
         "revision": 48,
-        "fingerprint": "3217acae27380ea4"
+        "fingerprint": "771c4b84a26d14be"
       }
     },
   ],
@@ -7818,7 +9229,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
         },
         "blocks": {
           "revision": 0,
-          "fingerprint": "13fe559b442987f2"
+          "fingerprint": "4eb30c497f8173c9"
         }
       }
     },
@@ -7831,7 +9242,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
       "eventCursor": 41,
       "blocks": {
         "revision": 0,
-        "fingerprint": "13fe559b442987f2"
+        "fingerprint": "4eb30c497f8173c9"
       }
     },
     {
@@ -7843,7 +9254,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
       "eventCursor": 41,
       "blocks": {
         "revision": 0,
-        "fingerprint": "13fe559b442987f2"
+        "fingerprint": "4eb30c497f8173c9"
       }
     },
     {
@@ -7983,7 +9394,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
       "eventCursor": 45,
       "blocks": {
         "revision": 44,
-        "fingerprint": "949cfe9b39e86ad6"
+        "fingerprint": "aec32182d7b5ad5b"
       }
     },
     {
@@ -8123,7 +9534,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
       "eventCursor": 49,
       "blocks": {
         "revision": 48,
-        "fingerprint": "c2dafb3cbbc362b0"
+        "fingerprint": "585b6519fe49d3c7"
       }
     },
     {
@@ -8135,7 +9546,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
       "eventCursor": 49,
       "blocks": {
         "revision": 48,
-        "fingerprint": "c2dafb3cbbc362b0"
+        "fingerprint": "585b6519fe49d3c7"
       }
     },
   ],
@@ -8363,7 +9774,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
         },
         "blocks": {
           "revision": 0,
-          "fingerprint": "13fe559b442987f2"
+          "fingerprint": "4eb30c497f8173c9"
         }
       }
     },
@@ -8668,7 +10079,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
         },
         "blocks": {
           "revision": 0,
-          "fingerprint": "13fe559b442987f2"
+          "fingerprint": "4eb30c497f8173c9"
         }
       }
     },
@@ -8836,7 +10247,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
       "eventCursor": 42,
       "blocks": {
         "revision": 0,
-        "fingerprint": "13fe559b442987f2"
+        "fingerprint": "4eb30c497f8173c9"
       }
     },
     {
@@ -8936,7 +10347,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
       "eventCursor": 43,
       "blocks": {
         "revision": 0,
-        "fingerprint": "13fe559b442987f2"
+        "fingerprint": "4eb30c497f8173c9"
       }
     },
   ],
@@ -9164,7 +10575,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
         },
         "blocks": {
           "revision": 0,
-          "fingerprint": "13fe559b442987f2"
+          "fingerprint": "4eb30c497f8173c9"
         }
       }
     },

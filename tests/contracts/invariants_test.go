@@ -234,7 +234,7 @@ func slugs(in ...string) []contracts.Slug {
 	return out
 }
 
-// islandScenery is plan 4's World data table, row for row.
+// islandScenery is the island scenery table including the W4 species bindings.
 func islandScenery() []contracts.SceneryKind {
 	clear := func(ms int64, item string, n int64) *contracts.SceneryClear {
 		return &contracts.SceneryClear{DurationMillis: contracts.DurationMillis(ms), Yields: []contracts.ItemStack{stack(item, n)}}
@@ -248,12 +248,24 @@ func islandScenery() []contracts.SceneryKind {
 			Support: contracts.ScenerySupport("ground"), Clear: c, Gather: g,
 		}
 	}
+	plant := func(name, species, asset string) contracts.SceneryKind {
+		k := kind("scenery."+name, species != "shrub", nil, nil, "flora."+asset)
+		slug := contracts.Slug("flora." + species)
+		k.Species = &slug
+		return k
+	}
+	fence := kind("scenery.garden_fence", false, nil, nil, "prop.fence.garden")
+	fence.BlocksBuilding = false
 	return []contracts.SceneryKind{
-		kind("scenery.tree_small", true, clear(6000, "block.log", 2), nil, "flora.pine.small", "flora.birch.small", "flora.tree.round_small"),
-		kind("scenery.tree", true, clear(8000, "block.log", 3), nil, "flora.tree.round", "flora.birch"),
-		kind("scenery.tree_large", true, clear(8000, "block.log", 4), nil, "flora.pine.tall", "flora.maple"),
-		kind("scenery.apple_tree", true, clear(8000, "block.log", 3), gather(2000, "food.apple", 1, 5), "flora.apple_tree"),
-		kind("scenery.shrub", false, clear(3000, "material.reed", 2), gather(2000, "material.reed", 1, 3), "flora.shrub"),
+		plant("shrub", "shrub", "shrub"),
+		plant("pine_small", "pine", "pine.small"),
+		plant("pine", "pine", "pine.tall"),
+		plant("birch_small", "birch", "birch.small"),
+		plant("birch", "birch", "birch"),
+		plant("round_small", "round", "tree.round_small"),
+		plant("round", "round", "tree.round"),
+		plant("maple", "maple", "maple"),
+		plant("apple", "apple", "apple_tree"),
 		kind("scenery.boulder", true, clear(6000, "block.stone", 4), nil, "prop.boulder"),
 		kind("scenery.boulder_small", false, clear(3000, "block.stone", 1), nil, "prop.boulder_small"),
 		kind("scenery.driftwood", true, clear(3000, "block.log", 1), nil, "prop.driftwood"),
@@ -264,7 +276,8 @@ func islandScenery() []contracts.SceneryKind {
 			"flora.giant_mushroom", "prop.standing_stone", "prop.standing_stone.fallen", "prop.sea_stack", "prop.crystal_cluster",
 			"prop.ruin_wall", "prop.watchtower_ruin", "prop.signpost", "prop.shipwreck", "prop.lantern_post", "prop.stone_altar",
 			"prop.cave_mouth", "prop.beehive_tree", "prop.crate_stack", "prop.woodpile", "prop.stump_seat"),
-		kind("scenery.decor", false, nil, nil, "prop.fence.garden", "prop.potting_bench", "prop.flower_bank", "prop.ruined_arch"),
+		kind("scenery.decor", false, nil, nil, "prop.potting_bench", "prop.flower_bank", "prop.ruined_arch"),
+		fence,
 	}
 }
 

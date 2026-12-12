@@ -1,0 +1,82 @@
+package world
+
+import (
+	"testing"
+
+	c "symbios/generated/go/contracts"
+)
+
+func TestW4WoodlandIndex(t *testing.T) {
+	s := islandState(t)
+	if len(s.plants.Records) != 1236 {
+		t.Fatal("missing woodland", len(s.plants.Records))
+	}
+	pine, ok := s.plant("scn_000232")
+	if !ok || pine.Stage != "young" || pine.AssetID != "flora.pine.small" {
+		t.Fatal("scripted pine lost")
+	}
+	products, ms := pine.clearOffer(s.bundle.species[pine.Species])
+	if ms != 6000 || len(products) != 2 || products[0] != stack("block.log", 2) || products[1] != stack("material.sapling", 1) {
+		t.Fatal("scripted clear", products, ms)
+	}
+	ix := s.plantSpace()
+	var intents []growthIntent
+	for i, p := range s.plants.Records {
+		if j, ok := s.bundle.propIndex(c.SceneryID(p.ID)); ok && ix.boxes[i] != s.bundle.propBoxes[j] {
+			t.Error("changed opening collision", p.ID)
+		}
+		intents = append(intents, growthIntent{owner: p.ID, bed: cellOf(p.Support), box: ix.boxes[i]})
+		base := p.Support
+		base.Y++
+		eye := blockCentreOf(s.volume.Spec(), base)
+		eye.Y += s.volume.Spec().BlockMeters
+		if !s.placementBlocked(base) || !s.visiblePivot(eye, s.plantPivot(p.ID, p.Support)) {
+			t.Error("placement or sight", p.ID)
+		}
+	}
+	for _, d := range s.reserveGrowth(intents) {
+		if !d.allowed {
+			t.Error("overlap", d.owner, d.box)
+		}
+	}
+	s.Tick = c.Tick(SoilSystem{}.Cadence(s))
+	var out StepOutput
+	SoilSystem{}.Step(s, &out)
+	if out.Err != nil {
+		t.Fatal(out.Err)
+	}
+	var uptake int64
+	for _, p := range s.plants.Records {
+		if p.opening.CapacityML == 0 {
+			t.Fatal("missing root sample", p.ID)
+		}
+		uptake += p.WaterUptakeML
+	}
+	if uptake != s.fields.UptakeML {
+		t.Fatal("duplicate root debit", uptake, s.fields.UptakeML)
+	}
+}
+
+// The garden fence surrounds the bed. Its single rectangular asset box
+// must not reserve the soil inside it. Exercise the actual next-stage claim.
+func TestW4WoodlandGarden(t *testing.T) {
+	s := islandState(t)
+	i, ok := s.plants.index("ent_000031")
+	if !ok {
+		t.Fatal("missing carrot")
+	}
+	p := &s.plants.Records[i]
+	next := s.bundle.species[p.Species].stages["young"]
+	g := growthIntent{bed: cellOf(p.Support), owner: p.ID, index: i, stage: next, box: s.plantBox(p, next)}
+	if !s.reserveGrowth([]growthIntent{g})[0].allowed {
+		t.Fatal("garden blocks carrot growth")
+	}
+	if err := s.reserveStage(g); err != nil || p.Stage != "young" {
+		t.Fatal(p.Stage, err)
+	}
+	for i, prop := range s.bundle.props {
+		if prop.AssetID != "prop.fence.garden" && !s.bundle.sceneryKind(i).BlocksBuilding {
+			t.Fatal("lost building reservation", prop.ID)
+		}
+	}
+}

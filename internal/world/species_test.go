@@ -25,8 +25,8 @@ func TestW4Species(t *testing.T) {
 	t.Run("named", func(t *testing.T) {
 		s := islandState(t)
 		w, err := s.BlockWorld(nil)
-		if err != nil || len(w.Plants) != 3 {
-			t.Fatal("expected three island plants", w.Plants, err)
+		if err != nil || len(w.Plants) != 1236 {
+			t.Fatal("expected three named and 1233 scenery plants", len(w.Plants), err)
 		}
 		for i, id := range []c.PlantKey{"ent_000010", "ent_000011", "ent_000031"} {
 			e := s.Entity(c.EntityID(id))

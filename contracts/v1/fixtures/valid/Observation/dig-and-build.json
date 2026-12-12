@@ -674,13 +674,15 @@
   "scenery": [
     {
       "id": "scn_000859",
-      "kind": "scenery.tree",
+      "kind": "scenery.round",
       "position": {
         "x": 17.625,
         "y": 1,
         "z": -3.375
       },
       "clearable": false,
+      "stage": "mature",
+      "condition": "healthy",
       "gatherable": false
     },
     {
@@ -707,13 +709,15 @@
     },
     {
       "id": "scn_000727",
-      "kind": "scenery.tree",
+      "kind": "scenery.round",
       "position": {
         "x": -2.5,
         "y": 1,
         "z": -18.625
       },
       "clearable": false,
+      "stage": "mature",
+      "condition": "healthy",
       "gatherable": false
     },
     {
@@ -747,6 +751,8 @@
         "z": -8.5
       },
       "clearable": false,
+      "stage": "mature",
+      "condition": "healthy",
       "gatherable": false
     }
   ],

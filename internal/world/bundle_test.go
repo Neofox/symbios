@@ -61,9 +61,13 @@ func TestCheckpointCarriesBlockChangesMidWalk(t *testing.T) {
 		t.Fatal(err)
 	}
 	// Keep the sparse block checkpoint bound separate from the installed
-	// island's roughly 7.9 MB of field records.
+	// island's field and population records.
 	fields, err := json.Marshal(s.savedFields())
-	if err != nil || len(raw)-len(fields) >= 128<<10 {
+	if err != nil {
+		t.Fatal(err)
+	}
+	plants, err := json.Marshal(s.plants)
+	if err != nil || len(raw)-len(fields)-len(plants) >= 128<<10 {
 		t.Fatal(len(raw), err)
 	}
 	restored, err := RestoreCheckpoint(raw, s.bundle)
