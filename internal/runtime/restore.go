@@ -144,6 +144,9 @@ func readTail(ctx context.Context, log EventLog, worldID contracts.WorldID, curs
 func (r *Runtime) replay(ctx context.Context, sink *replaySink, admissions []CommandRow) error {
 	next := 0 // the next admission to re-submit
 	for sink.next < len(sink.tail) {
+		if err := ctx.Err(); err != nil {
+			return err
+		}
 		at := sink.next
 		e := sink.tail[at]
 		if err := r.replayTo(ctx, e); err != nil {
@@ -192,6 +195,9 @@ func (r *Runtime) replayTo(ctx context.Context, e contracts.WorldEvent) error {
 		return fmt.Errorf("%w: seq %d is at tick %d, behind the replayed tick %d", ErrReplayDiverged, e.Seq, e.Tick, r.state.Tick)
 	}
 	for r.state.Tick < e.Tick {
+		if err := ctx.Err(); err != nil {
+			return err
+		}
 		if r.paused {
 			return fmt.Errorf("%w: seq %d is at tick %d, but the world is paused at tick %d", ErrReplayDiverged, e.Seq, e.Tick, r.state.Tick)
 		}

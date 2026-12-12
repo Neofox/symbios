@@ -809,3 +809,14 @@ func TestRestoreRefusesAnotherProtocol(t *testing.T) {
 		t.Fatal("a refused restart changed the log")
 	}
 }
+
+func TestReplayStopsBeforeAdvancingCancelledTick(t *testing.T) {
+	r, _ := startStaged(t, stagedConfig(), editWorld(t), NewMemoryEventLog())
+	ctx, cancel := context.WithCancel(t.Context())
+	cancel()
+	before := r.currentTick()
+	err := r.replayTo(ctx, contracts.WorldEvent{Tick: before + 1})
+	if !errors.Is(err, context.Canceled) || r.currentTick() != before {
+		t.Fatalf("cancelled replay advanced from tick %d to %d, err=%v", before, r.currentTick(), err)
+	}
+}
