@@ -81,6 +81,7 @@ func soilEditState(t *testing.T, fill int64, terrain map[Cell]contracts.BlockMat
 	w := bt.World(m.Blocks, block, bt.ContactWet(m.Blocks, block), water)
 	w.WorldID = m.WorldID
 	w.Props = []contracts.StaticProp{{ID: "scn_000001", AssetID: "deco.fern", X: 6.5, Y: 1.5, Z: 4.5}}
+	bt.Reseal(&w)
 	entities := []contracts.Entity{soilActor("ent_000001", Cell{15, 3, 8}, held...)}
 	if plant {
 		entities = append(entities, contracts.Entity{ID: rootID, Kind: contracts.EntityKindFlora, AssetID: "flora.carrot", Transform: contracts.Transform{Position: feetCentre(Cell{16, 3, 6})}})

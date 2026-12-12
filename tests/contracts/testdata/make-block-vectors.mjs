@@ -3,7 +3,7 @@
 // tiny BlockWorld fixture and the three invalid BlockWorld fixtures derived
 // from it.
 //
-// Everything here follows the byte layouts in ADR 0012 using node:crypto only.
+// Everything here follows the byte layouts in ADRs 0012 and 0015 using node:crypto only.
 // It never imports the codec under test. Worlds are painted from boxes, and
 // their anchors are written by hand from those boxes. It is deterministic: no
 // Math.random, a fixed seed for the pseudo-random case.
@@ -93,7 +93,7 @@ const int16 = (...xs) => {
   return b;
 };
 // Bodies are hashed in ascending id byte order; every world here lists them so.
-function worldFp(chunkFps, bodies) {
+function terrainDigest(chunkFps, bodies) {
   const parts = chunkFps.map((f) => Buffer.from(f === "" ? airFp : f, "hex"));
   for (const b of bodies) {
     parts.push(Buffer.from(b.id, "utf8"), Buffer.from([0, KIND[b.kind]]));
@@ -118,7 +118,41 @@ function worldFp(chunkFps, bodies) {
     parts.push(k);
     for (const s of pending) parts.push(int16(s.x, s.y, s.z));
   }
-  return hex(sha8(Buffer.concat(parts)));
+  return sha8(Buffer.concat(parts));
+}
+
+function worldFp(chunks, water, props = [], plants = []) {
+  const hash = createHash("sha256").update("symbios.w4\0").update(terrainDigest(chunks, water));
+  const count = n => {
+    const b = Buffer.alloc(4);
+    b.writeUInt32LE(n);
+    hash.update(b);
+  };
+  const text = s => {
+    count(Buffer.byteLength(s));
+    hash.update(s);
+  };
+  const number = n => {
+    const b = Buffer.alloc(8);
+    b.writeBigInt64LE(BigInt(n));
+    hash.update(b);
+  };
+  count(props.length);
+  for (const p of props) {
+    text(p.id);
+    hash.update(Buffer.from([Number(p.cleared ?? false)]));
+    number(p.gathersLeft ?? -1);
+  }
+  count(plants.length);
+  for (const p of plants) {
+    [p.ownerId, p.species].forEach(text);
+    [p.support.x, p.support.y, p.support.z].forEach(number);
+    [p.assetId, p.stage, p.condition].forEach(text);
+    [p.width, p.depth, p.height, p.rotation].forEach(number);
+    count(p.products.length);
+    for (const { itemType, fill } of p.products) [itemType, fill].forEach(text);
+  }
+  return hash.digest("hex").slice(0, 16);
 }
 
 // ---- liquid units, straight from the plan 5 formula block (W1, I4) ----
@@ -349,11 +383,11 @@ function checkWorld(p, water, materials, volume, name) {
   }
 }
 
-function worldOf(name, p, { volume, worldId = "wld_vectors", eventCursor = 0, revisions = {}, water, extraMaterials = [], props = [], scatterSeed = 12345 }) {
+function worldOf(name, p, { volume, worldId = "wld_vectors", eventCursor = 0, revisions = {}, water, extraMaterials = [], props = [], plants = [], scatterSeed = 12345 }) {
   const materials = [...SLUGS, ...extraMaterials.map((m) => m.slug)];
   checkWorld(p, water, materials, volume, name);
   const { chunks, fps } = chunksOf(p, revisions);
-  const world = { format: 2, worldId, eventCursor, volume, materials, chunks, water, props, plants: [], scatterSeed, fingerprint: worldFp(fps, water) };
+  const world = { format: 2, worldId, eventCursor, volume, materials, chunks, water, props, plants, scatterSeed, fingerprint: worldFp(fps, water, props, plants) };
   return { world, fps };
 }
 
@@ -548,6 +582,22 @@ const wWetFaces = worldCase("contact wetness across x and z chunk faces", (() =>
     { id: "wb_pool", kind: "pool", anchor: { x: 12, y: 8, z: 12 }, levelMm: -3625, volumeLiters: 1500, falls: [] },
   ],
 }, []);
+
+const berry = {
+  ownerId: "ent_abc", species: "berry", support: { x: 1, y: 2, z: 3 }, assetId: "flora.berry",
+  stage: "young", condition: "healthy", width: 2, depth: 3, height: 4, rotation: 1,
+  products: [{ itemType: "food.berry", fill: "partial" }, { itemType: "seed.berry", fill: "empty" }],
+};
+worldCase("W4 public digest with mixed owners and mutable scenery", w0Painter(), {
+  volume: w0.volume, water: w0.water,
+  props: [
+    { id: "scn_000001", assetId: "tree.oak", x: 2, y: 3, z: 4, rotation: 0, cleared: true },
+    { id: "scn_999999", assetId: "flora.berry", x: 4, y: 3, z: 4, rotation: 1, gathersLeft: 0 },
+    { id: "scn_1000000", assetId: "flora.berry", x: 6, y: 3, z: 4, rotation: 2, gathersLeft: 257 },
+  ],
+  plants: [berry, { ...berry, ownerId: "scn_999999", support: { x: 4, y: 2, z: 3 }, products: [] },
+    { ...berry, ownerId: "scn_1000000", support: { x: 6, y: 2, z: 3 } }],
+}, worldCases[0].omitted);
 
 // Fingerprints only: the world fingerprint hashes volumeLiters as an int64, so a volume that needs
 // its high word is pinned here, on W3's chunks. No validator reads these.

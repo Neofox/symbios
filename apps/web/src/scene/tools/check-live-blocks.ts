@@ -265,7 +265,7 @@ async function viewerState(page: Page, contracts: string): Promise<ViewerState> 
         const c = store.chunk(i);
         fingerprints.push(chunkFingerprint(c.cells ?? new Uint16Array(CHUNK_CELLS).fill(c.uniform!), c.wet));
       }
-      recomputedFingerprint = worldFingerprint(fingerprints, store.water);
+      recomputedFingerprint = worldFingerprint(fingerprints, store.water, store.props, store.plants);
       recomputeMillis = Math.round(performance.now() - t0);
     }
     const st = s.sync.status;

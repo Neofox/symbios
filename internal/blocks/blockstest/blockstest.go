@@ -113,8 +113,18 @@ func World(r c.BlockRules, fill func(int, int, int) uint16, wet func(int, int, i
 			}
 		}
 	}
-	w.Fingerprint = blocks.WorldFingerprint(fps, w.Water)
+	w.Fingerprint = blocks.WorldFingerprint(fps, w.Water, w.Props, w.Plants)
 	return w
+}
+
+// Reseal recalculates the digest after authoring a test world's props or plants.
+func Reseal(w *c.BlockWorld) {
+	s := w.Volume.Size
+	fps := make([]string, s.X*s.Y*s.Z/blocks.ChunkCells)
+	for _, ch := range w.Chunks {
+		fps[ch.I] = ch.Fingerprint
+	}
+	w.Fingerprint = blocks.WorldFingerprint(fps, w.Water, w.Props, w.Plants)
 }
 
 // WaterLiquid is a fresh copy of water's liquid rules (plan 5, L1), as the

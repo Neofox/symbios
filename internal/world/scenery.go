@@ -1,7 +1,6 @@
 package world
 
 import (
-	"cmp"
 	"fmt"
 	"regexp"
 	"slices"
@@ -10,7 +9,7 @@ import (
 	"symbios/internal/blocks"
 )
 
-// Scenery is the export's static props, each a scn_NNNNNN ID in export order,
+// Scenery is the export's static props, each a canonical scenery ID in export order,
 // over a sparse State overlay (D2, D3). A prop's kind, from the manifest's
 // scenery table, says whether it blocks walking and building, and whether it
 // can be cleared (destructive) or gathered (non-destructive).
@@ -24,7 +23,7 @@ type sceneryState struct {
 	GathersLeft *int64              `json:"gathersLeft,omitzero"`
 }
 
-var sceneryIDPattern = regexp.MustCompile(`^scn_[0-9]{6}$`)
+var sceneryIDPattern = regexp.MustCompile(`^scn_([0-9]{6}|[1-9][0-9]{6,14})$`)
 
 // initScenery checks the scenery table against the catalog and the action
 // definitions, and gives every prop its kind. It runs before initIndex.
@@ -53,8 +52,8 @@ func (b *Bundle) initScenery() error {
 	}
 	b.propKinds = make([]int, len(b.props))
 	for i, p := range b.props {
-		if !sceneryIDPattern.MatchString(string(p.ID)) || i > 0 && b.props[i-1].ID >= p.ID {
-			return fmt.Errorf("world: scenery ids must be scn_NNNNNN and strictly ascending; prop %d has %q", i, p.ID)
+		if !sceneryIDPattern.MatchString(string(p.ID)) || i > 0 && compareScenery(b.props[i-1].ID, p.ID) >= 0 {
+			return fmt.Errorf("world: scenery ids must be canonical and strictly ascending; prop %d has %q", i, p.ID)
 		}
 		if p.Cleared != nil || p.GathersLeft != nil {
 			return fmt.Errorf("world: exported prop %s carries scenery state", p.ID)
@@ -68,10 +67,14 @@ func (b *Bundle) initScenery() error {
 	return nil
 }
 
+func compareScenery(a, b contracts.SceneryID) int {
+	return blocks.ComparePlantKeys(contracts.PlantKey(a), contracts.PlantKey(b))
+}
+
 // propIndex finds a prop by its scenery ID.
 func (b *Bundle) propIndex(id contracts.SceneryID) (int, bool) {
 	return slices.BinarySearchFunc(b.props, id, func(p contracts.StaticProp, id contracts.SceneryID) int {
-		return cmp.Compare(p.ID, id)
+		return compareScenery(p.ID, id)
 	})
 }
 
@@ -129,7 +132,7 @@ func (b *Bundle) staticChunk(i int, cleared func(prop int) bool) *cellBits {
 
 func (s *State) findScenery(id contracts.SceneryID) (int, bool) {
 	return slices.BinarySearchFunc(s.scenery, id, func(st sceneryState, id contracts.SceneryID) int {
-		return cmp.Compare(st.ID, id)
+		return compareScenery(st.ID, id)
 	})
 }
 
@@ -189,6 +192,7 @@ func (s *State) setScenery(prop int, st sceneryState) {
 		overlay = slices.Insert(overlay, i, st)
 	}
 	s.scenery = overlay
+	s.invalidateProjection()
 	if was != st.Cleared && kind.BlocksWalking {
 		box := s.bundle.propBoxes[prop]
 		s.static = slices.Clone(s.static)
@@ -206,7 +210,7 @@ func (s *State) restoreScenery(overlay []sceneryState) (bool, error) {
 	var touched []int
 	for i, st := range overlay {
 		prop, ok := s.bundle.propIndex(st.ID)
-		if !ok || i > 0 && overlay[i-1].ID >= st.ID {
+		if !ok || i > 0 && compareScenery(overlay[i-1].ID, st.ID) >= 0 {
 			return false, fmt.Errorf("world: scenery overlay has an unknown or unordered id %s", st.ID)
 		}
 		kind := s.bundle.sceneryKind(prop)
@@ -219,6 +223,7 @@ func (s *State) restoreScenery(overlay []sceneryState) (bool, error) {
 		}
 	}
 	s.scenery = overlay
+	s.invalidateProjection()
 	if len(touched) == 0 {
 		return false, nil
 	}

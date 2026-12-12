@@ -295,12 +295,12 @@ var airFingerprint = ChunkFingerprint(make([]uint16, ChunkCells), nil)
 // AirFingerprint is the fingerprint of an all-air, dry chunk.
 func AirFingerprint() string { return airFingerprint }
 
-// WorldFingerprint is the world fingerprint of ADR 0012. chunks has one entry
+// terrainDigest is the terrain fingerprint of ADR 0012. chunks has one entry
 // per chunk index of the volume, ascending; "" stands for an omitted chunk.
 // Every other entry must be 16 lowercase hex characters (it panics
 // otherwise). bodies are hashed in ascending id byte order, whatever order they
 // are given in (the caller's slice is not modified).
-func WorldFingerprint(chunks []string, bodies []contracts.WaterBody) string {
+func terrainDigest(chunks []string, bodies []contracts.WaterBody) string {
 	bodies = slices.Clone(bodies)
 	slices.SortStableFunc(bodies, func(a, b contracts.WaterBody) int { return strings.Compare(string(a.ID), string(b.ID)) })
 	var buf bytes.Buffer
@@ -504,7 +504,7 @@ func ValidateWorld(w contracts.BlockWorld, r contracts.BlockRules) error {
 	if w.Format != 2 {
 		return fmt.Errorf("blocks: unsupported format %d", w.Format)
 	}
-	if err := validatePublicPlants(w.Plants); err != nil {
+	if err := validateProjection(w.Props, w.Plants); err != nil {
 		return err
 	}
 	if err := sameVolume(w.Volume, r.Volume); err != nil {
@@ -934,7 +934,10 @@ func VerifyFingerprints(w contracts.BlockWorld) error {
 	if err != nil {
 		return err
 	}
-	if got := WorldFingerprint(chunks, w.Water); got != w.Fingerprint {
+	if err := validateProjection(w.Props, w.Plants); err != nil {
+		return err
+	}
+	if got := publicDigest(terrainDigest(chunks, w.Water), w.Props, w.Plants); got != w.Fingerprint {
 		return fmt.Errorf(`blocks: world fingerprint is "%s", recomputed "%s"`, w.Fingerprint, got)
 	}
 	return nil

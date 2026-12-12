@@ -2,7 +2,7 @@
 // Go runtime's responses with the TypeScript validators (cross-language
 // contract check) and exercises the mind over HTTP. Exits non-zero on failure.
 import { readFile } from "node:fs/promises";
-import { type DecisionRequest, parse, verifyFingerprints, type WorldEvent } from "@symbios/contracts";
+import { type DecisionRequest, mergePartial, parse, verifyFingerprints, type WorldEvent } from "@symbios/contracts";
 import { DecisionRequestFixtures } from "@symbios/contracts/fixtures";
 import { ObserverClient } from "../src/observer.ts";
 
@@ -92,6 +92,7 @@ verifyFingerprints(full);
 check(full.fingerprint === first.blocks.fingerprint, `/blocks matches the snapshot fingerprint (${full.fingerprint})`);
 const partial = parse("BlockWorld", await (await fetch(`${blockUrl}?chunks=0,1`)).json());
 check(partial.chunks.map((c) => c.i).join(",") === "0,1", "/blocks?chunks=0,1 returns exactly chunks 0 and 1");
+mergePartial(full, partial);
 await new Promise((r) => setTimeout(r, 500));
 const second = await observer.snapshot("wld_island");
 check(second.tick > first.tick && second.epoch === first.epoch, `world advances (tick ${first.tick} -> ${second.tick}, same epoch)`);

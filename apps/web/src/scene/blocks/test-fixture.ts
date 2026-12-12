@@ -167,7 +167,7 @@ export function fixture(
     water,
     props: [],
     scatterSeed: 1,
-    fingerprint: worldFingerprint(fps, water),
+    fingerprint: worldFingerprint(fps, water, [], []),
   };
   const store = BlockStore.fromFull(world, rules);
   return { store, rules, ground: Ground.fromStore(store, rules) };

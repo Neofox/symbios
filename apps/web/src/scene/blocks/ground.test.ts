@@ -541,7 +541,7 @@ describe("full-baseline labelling cost", () => {
     const sea: WaterBody = { id: "wb_sea", kind: "sea", anchor: { x: 0, y: 16, z: 0 }, levelMm: 0, falls: [] };
     const world: BlockWorld = {
       format: 2, plants: [], worldId: "wld_island", eventCursor: 0, volume: structuredClone(rules.volume), materials: slugs,
-      chunks: chunks.sort((a, b) => a.i - b.i), water: [sea], props: [], scatterSeed: 1, fingerprint: worldFingerprint(fps, [sea]),
+      chunks: chunks.sort((a, b) => a.i - b.i), water: [sea], props: [], scatterSeed: 1, fingerprint: worldFingerprint(fps, [sea], [], []),
     };
     const store = BlockStore.fromFull(world, rules);
     const t0 = performance.now();

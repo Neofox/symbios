@@ -320,7 +320,7 @@ func TestInstalledWorldRejectsWrongSeaLevel(t *testing.T) {
 	for _, c := range w.Chunks {
 		fps[c.I] = c.Fingerprint
 	}
-	w.Fingerprint = blocks.WorldFingerprint(fps, w.Water)
+	w.Fingerprint = blocks.WorldFingerprint(fps, w.Water, w.Props, w.Plants)
 	raw, err := json.Marshal(w)
 	if err != nil {
 		t.Fatal(err)

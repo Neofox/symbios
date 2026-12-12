@@ -20,6 +20,9 @@ type Bundle struct {
 	props      []contracts.StaticProp // ascending by scenery ID
 	propKinds  []int                  // index of each prop's kind in manifest.Scenery
 	propBoxes  []blockBox             // each prop's block box, inside the volume
+
+	openingPlants []contracts.PublicPlant
+
 	// propsByChunk lists, ascending, the props whose box touches each chunk,
 	// whether they block walking or not.
 	propsByChunk [][]int32
@@ -123,6 +126,7 @@ func NewBundle(m contracts.WorldManifest, catalog contracts.AssetManifest, start
 		}
 	}
 	b.props = slices.Clone(start.Props)
+	b.openingPlants = copyPublicPlants(start.Plants)
 	b.scatterSeed = start.ScatterSeed
 	if err := b.initScenery(); err != nil {
 		return nil, err

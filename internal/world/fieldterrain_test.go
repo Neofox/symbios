@@ -146,8 +146,8 @@ func TestW3SurfacesContact(t *testing.T) {
 		}
 		// Independently encoded with the TS codec after the remaining
 		// fifteen cells share 1,500 L at a level of -3,600 mm.
-		if got := s.BlocksFingerprint(); got != "01c7b09571dabf7d" {
-			t.Fatalf("drained fingerprint differs from TS: %s", got)
+		if got := s.volume.Fingerprint(); got != "01c7b09571dabf7d" {
+			t.Fatalf("drained terrain digest differs from TS: %s", got)
 		}
 		summary := s.BlockSummary()
 		s.fields.editPatch(0).GroundML--

@@ -62,7 +62,7 @@ func newTerrain(name string, width, depth int, origin contracts.Vec3) (*terrain,
 		l.start.Materials = append(l.start.Materials, mat.Slug)
 	}
 	chunks := v.Size.X * v.Size.Y * v.Size.Z / blocks.ChunkCells
-	l.start.Fingerprint = blocks.WorldFingerprint(make([]string, chunks), nil)
+	l.start.Fingerprint = blocks.WorldFingerprint(make([]string, chunks), nil, nil, nil)
 	l.volume, err = blocks.NewVolume(l.start, m.Blocks)
 	if err != nil {
 		return nil, err
@@ -177,7 +177,7 @@ func (l *terrain) build() (runtime.WorldData, error) {
 	if err != nil {
 		return runtime.WorldData{}, err
 	}
-	l.start.Chunks, l.start.Fingerprint = chunks, v.Fingerprint()
+	l.start.Chunks, l.start.Fingerprint = chunks, v.PublicFingerprint(l.start.Props, l.start.Plants)
 	return runtime.NewLabWorld(l.manifest, l.entities, l.start, labPath(layoutAssets))
 }
 

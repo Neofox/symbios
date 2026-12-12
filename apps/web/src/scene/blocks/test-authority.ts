@@ -74,6 +74,7 @@ export class Authority {
   readonly materials: readonly string[];
   /** The props with their scenery state, as a download serves them (I14). */
   props: StaticProp[];
+  readonly plants: BlockWorld["plants"];
   readonly scatterSeed: number;
   epoch: Epoch | undefined;
   /** Last committed event, of any kind. */
@@ -89,6 +90,7 @@ export class Authority {
     this.volume = structuredClone(base.volume);
     this.materials = [...base.materials];
     this.props = structuredClone(base.props);
+    this.plants = structuredClone(base.plants);
     this.scatterSeed = base.scatterSeed;
     this.epoch = epoch ?? base.epoch;
     this.eventCursor = base.eventCursor;
@@ -204,7 +206,7 @@ export class Authority {
       chunks.push({ i, revision: c.revision, fingerprint, data: encodeRuns(c.values), ...(dry ? {} : { wet: encodeWet(c.wet) }) });
     });
     return {
-      format: 2, plants: [],
+      format: 2, plants: structuredClone(this.plants),
       worldId: this.worldId,
       ...(this.epoch === undefined ? {} : { epoch: this.epoch }),
       eventCursor: this.eventCursor,
@@ -214,7 +216,7 @@ export class Authority {
       water: structuredClone(this.water),
       props: structuredClone(this.props),
       scatterSeed: this.scatterSeed,
-      fingerprint: worldFingerprint(fingerprints, this.water),
+      fingerprint: worldFingerprint(fingerprints, this.water, this.props, this.plants),
     };
   }
 
@@ -258,7 +260,7 @@ export class Authority {
       // A download names `cleared` only when true and `gathersLeft` only after the first gather.
       const { cleared: _, ...rest } = this.props[k]!;
       this.props[k] = { ...rest, ...(w.cleared ? { cleared: true } : {}), ...(w.gathersLeft !== undefined ? { gathersLeft: w.gathersLeft } : {}) };
-      scenery.push({ id: w.id, cleared: w.cleared });
+      scenery.push({ ...w });
     }
     this.#lastWrites = {
       cells,

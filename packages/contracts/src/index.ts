@@ -32,6 +32,7 @@ export {
   encodeWet,
   levelOf,
   litersAt,
+  mergePartial,
   comparePlantKeys,
   validatePlantEdits,
   validateRules,

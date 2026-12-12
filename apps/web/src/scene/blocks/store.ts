@@ -13,6 +13,7 @@ import {
   type BlockVolumeSpec,
   type BlockWorld,
   type Epoch,
+  type PublicPlant,
   type StaticProp,
   type WaterBody,
   type WaterBodyId,
@@ -67,12 +68,12 @@ export interface WetWrite {
 }
 
 /**
- * One scenery write: the prop `id` is cleared, or not, after the change. The viewer mirrors
- * `cleared` only; `gathersLeft` stays with the authority (I14).
+ * A gather supplies the new count. A clear preserves the existing gather overlay.
  */
 export interface SceneryWrite {
   readonly id: string;
   readonly cleared: boolean;
+  readonly gathersLeft?: number;
 }
 
 /** A chunk's revision and fingerprint after a change, as the authority states them. */
@@ -239,6 +240,7 @@ export class BlockStore {
   readonly chunkCount: number;
   readonly water: readonly WaterBody[];
   readonly props: readonly StaticProp[];
+  readonly plants: readonly PublicPlant[];
   readonly scatterSeed: number;
   readonly #chunks: readonly (Slot | undefined)[];
   readonly #fingerprints: readonly string[];
@@ -249,7 +251,7 @@ export class BlockStore {
   #fingerprint: string | undefined;
 
   private constructor(
-    base: Pick<BlockStore, "worldId" | "epoch" | "eventCursor" | "volume" | "materials" | "props" | "scatterSeed">,
+    base: Pick<BlockStore, "worldId" | "epoch" | "eventCursor" | "volume" | "materials" | "props" | "plants" | "scatterSeed">,
     wettable: Uint8Array,
     propIndex: ReadonlyMap<string, number>,
     chunks: readonly (Slot | undefined)[],
@@ -264,6 +266,7 @@ export class BlockStore {
     this.volume = base.volume;
     this.materials = base.materials;
     this.props = base.props;
+    this.plants = base.plants;
     this.scatterSeed = base.scatterSeed;
     const s = base.volume.size;
     this.chunkGrid = { x: s.x / CHUNK_SIZE, y: s.y / CHUNK_SIZE, z: s.z / CHUNK_SIZE };
@@ -290,11 +293,11 @@ export class BlockStore {
   }
 
   /**
-   * World fingerprint of this store's chunks and water. Computed on first read and cached: it
+   * World fingerprint of this store's terrain, props and plants. Computed on first read and cached: it
    * hashes every chunk slot, so read it only where a summary is compared.
    */
   get fingerprint(): string {
-    return (this.#fingerprint ??= worldFingerprint(this.#fingerprints, this.water));
+    return (this.#fingerprint ??= worldFingerprint(this.#fingerprints, this.water, this.props, this.plants));
   }
 
   /**
@@ -361,6 +364,7 @@ export class BlockStore {
         volume: structuredClone(world.volume),
         materials: [...world.materials],
         props: structuredClone(world.props),
+        plants: structuredClone(world.plants),
         scatterSeed: world.scatterSeed,
       },
       wettable,
@@ -586,11 +590,13 @@ export class BlockStore {
       if (named.has(w.id)) throw new BlockMismatchError(`scenery "${w.id}" is written twice`);
       named.add(w.id);
       const p = this.props[at]!;
-      if ((p.cleared === true) === w.cleared) return;
-      // As a download states it: `cleared` only when true.
+      const flipped = (p.cleared === true) !== w.cleared;
+      const count = w.gathersLeft ?? p.gathersLeft;
+      if (!flipped && count === p.gathersLeft) return;
       const { cleared: _, ...rest } = p;
+      if (count !== undefined) rest.gathersLeft = count;
       (ownProps ??= this.props.slice())[at] = w.cleared ? { ...rest, cleared: true } : rest;
-      scenery.push(w.id);
+      if (flipped) scenery.push(w.id);
     });
     const props = ownProps ?? this.props;
 
@@ -603,6 +609,7 @@ export class BlockStore {
         volume: this.volume,
         materials: this.materials,
         props,
+        plants: this.plants,
         scatterSeed: this.scatterSeed,
       },
       this.#wettable,

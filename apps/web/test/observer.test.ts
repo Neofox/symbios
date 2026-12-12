@@ -84,7 +84,7 @@ describe("ObserverClient", () => {
         return json(200, live());
       });
       const w = await client.blocks("wld_island", { epoch: EPOCH });
-      expect(w.fingerprint).toBe("2de5fa3c326c95aa");
+      expect(w.fingerprint).toBe("93b38f6dce0a23a7");
       // A malformed id is still encoded before it reaches the path (the response is refused).
       await client.blocks("wld_a/b?x", { epoch: EPOCH }).catch(() => undefined);
       expect(urls).toEqual(["http://rt/v1/worlds/wld_island/blocks", "http://rt/v1/worlds/wld_a%2Fb%3Fx/blocks"]);

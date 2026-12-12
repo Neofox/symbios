@@ -149,6 +149,10 @@ func TestDiffAndRestore(t *testing.T) {
 	if err != nil || s.ChunkRevision(2) != 7 || !s.Wet(16, 1, 0) || s.At(0, 0, 0) != bt.Plank || s.At(16, 2, 0) != bt.Water || !reflect.DeepEqual(s.Water(), water) {
 		t.Fatal(err)
 	}
+	o.SetWater(water)
+	if s.Fingerprint() != o.Fingerprint() {
+		t.Fatal("restore did not preserve the terrain digest")
+	}
 	for i := range s.ChunkCount() {
 		if s.ChunkFingerprint(i) != o.ChunkFingerprint(i) {
 			t.Fatalf("chunk %d", i)
@@ -210,7 +214,7 @@ func TestSetWaterReplacesTheSlice(t *testing.T) {
 	for i := range fps {
 		fps[i] = clone.ChunkFingerprint(i)
 	}
-	if got := clone.Fingerprint(); got != blocks.WorldFingerprint(fps, want) || got == fp {
+	if got := clone.Fingerprint(); clone.PublicFingerprint(nil, nil) != blocks.WorldFingerprint(fps, want, nil, nil) || got == fp {
 		t.Fatalf("the clone's fingerprint %s was not recomputed (the original's is %s)", got, fp)
 	}
 }

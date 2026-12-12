@@ -419,18 +419,20 @@ describe("BlockSync: scenery", () => {
     expect(p).toMatchObject({ kind: "edit", changedChunks: [], changedBodies: [], changedCells: [], changedScenery: [OAK] });
     expect(p.previous).toBe(h.published[0]!.store);
     expect(p.store.isCleared(OAK)).toBe(true);
-    h.heartbeat(); // revision 9, the fingerprint unchanged
+    h.heartbeat(); // revision 9, new scenery fingerprint
     expect(h.downloads).toHaveLength(1);
     expect(h.sync.status).toMatchObject({ state: "live", eventCursor: 9, blockRevision: 9 });
   });
 
-  it("publishes a gather that changes nothing it mirrors, and the next edit follows its store", async () => {
+  it("publishes a gather that changes only the count, and the next edit follows its store", async () => {
     const h = harness();
     await h.live();
     h.send(h.commit(9, { cause: "gather", scenery: [{ id: OAK, cleared: false, gathersLeft: 2 }] }));
     const g = h.published.at(-1)!;
     expect(g).toMatchObject({ kind: "edit", changedChunks: [], changedBodies: [], changedCells: [], changedScenery: [] });
     expect(g.store.eventCursor).toBe(9);
+    expect(g.store.props[0]!.gathersLeft).toBe(2);
+    expect(g.store.fingerprint).toBe(h.authority.summary().fingerprint);
     expect(h.sync.status).toMatchObject({ eventCursor: 9, blockRevision: 9 });
     h.send(h.commit(10, digAHole));
     const d = h.published.at(-1)!;
@@ -446,7 +448,8 @@ describe("BlockSync: scenery", () => {
     expect(h.sync.status).toMatchObject({ eventCursor: 4, blockRevision: 0 });
     const { fingerprint } = h.authority.summary();
     const e5 = h.commit(5, clearOak); // dropped: never delivered
-    expect(h.authority.summary()).toEqual({ revision: 5, fingerprint }); // no chunk changed, the revision moved
+    expect(h.authority.summary().revision).toBe(5);
+    expect(h.authority.summary().fingerprint).not.toBe(fingerprint);
     expect(h.heartbeat().kind).toBe("backfill");
     expect(h.backfills.map((b) => b.after)).toEqual([4]);
     // Held, not compared: the mirror has not reached the summary's revision.

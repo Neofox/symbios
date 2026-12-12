@@ -42,7 +42,7 @@ func NewVolume(w c.BlockWorld, r c.BlockRules) (*Volume, error) {
 	}
 	nx, ny, nz, _ := volumeGrid(w.Volume)
 	r.Materials = slices.Clone(r.Materials)
-	v := &Volume{rules: r, materials: slices.Clone(w.Materials), water: copyWater(w.Water), chunks: make([]*chunk, nx*ny*nz), nx: int(nx), nz: int(nz), fingerprint: w.Fingerprint}
+	v := &Volume{rules: r, materials: slices.Clone(w.Materials), water: copyWater(w.Water), chunks: make([]*chunk, nx*ny*nz), nx: int(nx), nz: int(nz)}
 	for i := range v.chunks {
 		v.chunks[i] = &pristine
 	}
@@ -170,7 +170,7 @@ func (v *Volume) SetWet(x, y, z int, wet bool) bool {
 }
 
 // SetWater replaces the body list with a copy of bodies and clears the cached
-// world fingerprint, which covers the bodies. It validates nothing: the
+// terrain fingerprint, which covers the bodies. It validates nothing: the
 // caller keeps the bodies consistent with the cells. Clones share the old
 // list, which is never written in place.
 func (v *Volume) SetWater(bodies []c.WaterBody) {
@@ -191,13 +191,15 @@ func (v *Volume) ChunkFingerprint(i int) string {
 	}
 	return ch.fingerprint
 }
+
+// Fingerprint covers only chunks and water (ADR 0012).
 func (v *Volume) Fingerprint() string {
 	if v.fingerprint == "" {
 		fps := make([]string, len(v.chunks))
 		for i := range fps {
 			fps[i] = v.ChunkFingerprint(i)
 		}
-		v.fingerprint = WorldFingerprint(fps, v.water)
+		v.fingerprint = terrainDigest(fps, v.water)
 	}
 	return v.fingerprint
 }
@@ -290,13 +292,13 @@ func RestoreVolume(start *Volume, diff []c.BlockChunk, water []c.WaterBody) (*Vo
 	if err := ValidateWorld(full, start.rules); err != nil {
 		return nil, err
 	}
-	full.Fingerprint = WorldFingerprint(fps, water)
+	full.Fingerprint = WorldFingerprint(fps, water, nil, nil)
 	if err := VerifyFingerprints(full); err != nil {
 		return nil, err
 	}
 	v := start.Clone()
 	v.water = copyWater(water)
-	v.fingerprint = full.Fingerprint
+	v.fingerprint = terrainDigest(fps, water)
 	for _, d := range diff {
 		cells, _ := DecodeRuns(d.Data, len(v.materials))
 		ch := &chunk{data: d.Data, revision: d.Revision, fingerprint: d.Fingerprint, uniform: cells[0]}

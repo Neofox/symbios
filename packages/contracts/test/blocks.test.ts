@@ -13,6 +13,7 @@ import {
   encodeWet,
   levelOf,
   litersAt,
+  mergePartial,
   validateRules,
   validateWorld,
   verifyFingerprints,
@@ -94,7 +95,7 @@ describe("vectors", () => {
       for (const ch of w.chunks) chunks[ch.i] = ch.fingerprint;
       for (const i of c.omitted) expect(chunks[i]).toBe("");
       expect(chunks).toEqual(c.chunkFingerprints);
-      expect(worldFingerprint(chunks, w.water)).toBe(c.worldFingerprint);
+      expect(worldFingerprint(chunks, w.water, w.props, w.plants)).toBe(c.worldFingerprint);
     });
   }
 
@@ -106,7 +107,7 @@ describe("vectors", () => {
   // Hashed without validation: these bodies need not fit a world (a volume >= 2^32 L).
   for (const c of vectors.fingerprintCases) {
     it(`fingerprint: ${c.name}`, () => {
-      expect(worldFingerprint(c.chunkFingerprints, parse("BlockWorld", { ...vectors.worldCases[0]!.world, water: c.water }).water)).toBe(c.worldFingerprint);
+      expect(worldFingerprint(c.chunkFingerprints, parse("BlockWorld", { ...vectors.worldCases[0]!.world, water: c.water }).water, [], [])).toBe(c.worldFingerprint);
     });
   }
 
@@ -345,9 +346,9 @@ it("worldFingerprint ignores body order", () => {
   const c = vectors.worldCases[1]!;
   const w = parse("BlockWorld", c.world);
   const chunks = [...c.chunkFingerprints];
-  expect(worldFingerprint(chunks, w.water)).toBe(c.worldFingerprint);
+  expect(worldFingerprint(chunks, w.water, w.props, w.plants)).toBe(c.worldFingerprint);
   const shuffled = [w.water[2]!, w.water[0]!, w.water[1]!];
-  expect(worldFingerprint(chunks, shuffled)).toBe(c.worldFingerprint);
+  expect(worldFingerprint(chunks, shuffled, w.props, w.plants)).toBe(c.worldFingerprint);
   expect(shuffled.map((b) => b.id)).toEqual([w.water[2]!.id, w.water[0]!.id, w.water[1]!.id]);
 });
 
@@ -357,17 +358,56 @@ it("worldFingerprint covers pending seeds", () => {
   const c = vectors.worldCases[0]!;
   const w = parse("BlockWorld", c.world);
   const chunks = [...c.chunkFingerprints];
-  const none = worldFingerprint(chunks, w.water);
+  const none = worldFingerprint(chunks, w.water, w.props, w.plants);
   const seeded = structuredClone(w.water);
   seeded[0]!.pending = [{ x: 6, y: 8, z: 17 }];
-  const one = worldFingerprint(chunks, seeded);
+  const one = worldFingerprint(chunks, seeded, w.props, w.plants);
   expect(one).not.toBe(none);
   seeded[0]!.pending = [{ x: 6, y: 8, z: 18 }];
-  expect(worldFingerprint(chunks, seeded)).not.toBe(one);
+  expect(worldFingerprint(chunks, seeded, w.props, w.plants)).not.toBe(one);
 });
 
 it("worldFingerprint treats unassigned slots as omitted chunks", () => {
   // new Array(1) has a hole; forEach would skip it and hash nothing.
-  expect(worldFingerprint(new Array<string>(1), [])).toBe("6cb89f0feb4b78f3");
-  expect(worldFingerprint([""], [])).toBe("6cb89f0feb4b78f3");
+  expect(worldFingerprint(new Array<string>(1), [], [], [])).toBe("df68548083519fb6");
+  expect(worldFingerprint([""], [], [], [])).toBe("df68548083519fb6");
+});
+
+it("W4 public digest covers mutable projections and rejects noncanonical order", () => {
+  const prop = parse("BlockWorld", tinyJson).props[0]!;
+  const plant = parse("PublicPlant", {
+    ownerId: "ent_abc", species: "berry", support: { x: 1, y: 2, z: 3 }, assetId: "flora.berry",
+    stage: "young", condition: "healthy", width: 1, depth: 1, height: 1, rotation: 0,
+    products: [{ itemType: "food.berry", fill: "partial" }],
+  });
+  const digest = (props = [prop], plants = [plant]) => worldFingerprint([""], [], props, plants);
+  const original = digest();
+  for (const changed of [
+    digest([{ ...prop, gathersLeft: 0 }]), digest([{ ...prop, cleared: true }]),
+    digest([], [plant]), digest([prop], []), digest([prop], [{ ...plant, depth: 2 }]),
+    digest([prop], [{ ...plant, stage: "mature" }]),
+    digest([prop], [{ ...plant, products: [{ itemType: "food.berry", fill: "full" }] }]),
+  ]) expect(changed).not.toBe(original);
+  const privateRecord = { ...plant, mass: 1 };
+  privateRecord.mass++;
+  expect(digest([prop], [privateRecord])).toBe(original);
+  expect(() => digest([prop, prop])).toThrow();
+  expect(() => digest([{ ...prop, id: "scn_1000000" }, prop])).toThrow();
+  expect(() => digest([prop], [plant, plant])).toThrow();
+  expect(() => digest([prop], [{ ...plant, ownerId: "scn_999999" }, plant])).toThrow();
+  const item = plant.products[0]!;
+  expect(() => digest([prop], [{ ...plant, products: [item, item] }])).toThrow();
+  expect(() => digest([prop], [{ ...plant, products: [{ ...item, itemType: "seed.berry" }, item] }])).toThrow();
+});
+
+it("W4 public digest requires whole props and plants on a partial download", () => {
+  const vector = vectors.worldCases.find(c => c.world.plants.length)!;
+  const full = parse("BlockWorld", vector.world);
+  const partial = { ...full, chunks: full.chunks.slice(0, 1) };
+  expect(partial.chunks.length).toBeLessThan(full.chunks.length);
+  const base = { ...full, plants: [], fingerprint: worldFingerprint(vector.chunkFingerprints, full.water, full.props, []) };
+  verifyFingerprints(base);
+  expect(mergePartial(base, partial)).toEqual(full);
+  expect(() => mergePartial(full, { ...partial, props: [] })).toThrow(/world fingerprint/);
+  expect(() => mergePartial(full, { ...partial, plants: [] })).toThrow(/world fingerprint/);
 });

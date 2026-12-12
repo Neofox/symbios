@@ -158,7 +158,7 @@ class Dense {
       water,
       props: [],
       scatterSeed: 1,
-      fingerprint: worldFingerprint(fps, water),
+      fingerprint: worldFingerprint(fps, water, [], []),
     };
     return BlockStore.fromFull(world, rules);
   }

@@ -513,6 +513,9 @@ func TestSceneryOverlayIsState(t *testing.T) {
 	cl := s.Clone()
 	requireOutcome(t, runAction(t, cl, workCommand(cl, "cmd_clear0004", clearAction("scn_000001"))), contracts.ActionStatusCompleted, "")
 	requireOutcome(t, runAction(t, cl, workCommand(cl, "cmd_gather004", gatherAction("scn_000002"))), contracts.ActionStatusCompleted, "")
+	if cl.BlocksFingerprint() == s.BlocksFingerprint() || cl.volume.Fingerprint() != s.volume.Fingerprint() {
+		t.Fatal("scenery must affect only the public digest")
+	}
 	if !cl.sceneryOf(tree).Cleared || *cl.sceneryOf(bush).GathersLeft != 1 {
 		t.Fatalf("clone overlay %+v", cl.scenery)
 	}
@@ -531,6 +534,9 @@ func TestSceneryOverlayIsState(t *testing.T) {
 	shared := cl.Clone()
 	sharedHash := hash(t, cl)
 	requireOutcome(t, runAction(t, shared, workCommand(shared, "cmd_gather006", gatherAction("scn_000002"))), contracts.ActionStatusCompleted, "")
+	if shared.BlocksFingerprint() == cl.BlocksFingerprint() {
+		t.Fatal("cached fingerprint missed a gather")
+	}
 	if *shared.sceneryOf(bush).GathersLeft != 0 || *cl.sceneryOf(bush).GathersLeft != 1 || hash(t, cl) != sharedHash {
 		t.Fatalf("a gather on a clone of a gathered state changed it: %+v", cl.scenery)
 	}

@@ -3,7 +3,7 @@ import type { StaticProp } from "@symbios/contracts";
 import { type BufferGeometry, InstancedMesh, Material, type Object3D, PerspectiveCamera } from "three";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { BlockStore } from "../blocks/store.ts";
-import { tinyRules, tinyWorld } from "../blocks/test-authority.ts";
+import { Authority, tinyRules, tinyWorld } from "../blocks/test-authority.ts";
 import { AssetLibrary } from "./assets.ts";
 import { buildProps } from "./props.ts";
 
@@ -106,7 +106,7 @@ describe("cleared scenery is hidden by ID", () => {
 
   it("a reload rebuilds every cleared prop hidden, not only the ones it flipped", async () => {
     // The previous store already had scn_000001 cleared; the reload's download also clears scn_000003.
-    const world = (cleared: readonly string[]) => ({ ...tinyWorld(), props: field(cleared) });
+    const world = (cleared: readonly string[]) => new Authority({ ...tinyWorld(), props: field(cleared) }).download();
     const previous = BlockStore.fromFull(world(["scn_000001"]), tinyRules());
     const store = BlockStore.fromFull(world(["scn_000001", "scn_000003"]), tinyRules());
     // What the sync lists for that reload: the flip only.

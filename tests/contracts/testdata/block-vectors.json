@@ -21841,7 +21841,7 @@
     "props": [],
     "plants": [],
     "scatterSeed": 12345,
-    "fingerprint": "18c2658f81c59150"
+    "fingerprint": "c18712c3e2da97d0"
    },
    "rulesVolume": {
     "origin": {
@@ -21863,7 +21863,7 @@
     "8033a9ad4f533ccd",
     "09386faeaabe7507"
    ],
-   "worldFingerprint": "18c2658f81c59150",
+   "worldFingerprint": "c18712c3e2da97d0",
    "omitted": [
     1
    ]
@@ -21990,7 +21990,7 @@
     "props": [],
     "plants": [],
     "scatterSeed": 12345,
-    "fingerprint": "f317fba5480c477c"
+    "fingerprint": "9bde6fbe3d2e325c"
    },
    "rulesVolume": {
     "origin": {
@@ -22012,7 +22012,7 @@
     "",
     ""
    ],
-   "worldFingerprint": "f317fba5480c477c",
+   "worldFingerprint": "9bde6fbe3d2e325c",
    "omitted": [
     1,
     2,
@@ -22148,7 +22148,7 @@
     "props": [],
     "plants": [],
     "scatterSeed": 12345,
-    "fingerprint": "70663438b9adbeee"
+    "fingerprint": "1ea513dff0bfe4ee"
    },
    "rulesVolume": {
     "origin": {
@@ -22174,7 +22174,7 @@
     "71e3ca08b1f522e5",
     "7ffaa061278b4b2d"
    ],
-   "worldFingerprint": "70663438b9adbeee",
+   "worldFingerprint": "1ea513dff0bfe4ee",
    "omitted": []
   },
   {
@@ -22278,7 +22278,7 @@
     "props": [],
     "plants": [],
     "scatterSeed": 12345,
-    "fingerprint": "09c0f3b2e188773a"
+    "fingerprint": "611a2833638a24ad"
    },
    "rulesVolume": {
     "origin": {
@@ -22328,7 +22328,7 @@
     "",
     ""
    ],
-   "worldFingerprint": "09c0f3b2e188773a",
+   "worldFingerprint": "611a2833638a24ad",
    "omitted": [
     0,
     1,
@@ -22459,7 +22459,7 @@
     "props": [],
     "plants": [],
     "scatterSeed": 12345,
-    "fingerprint": "20656a870ed897c3"
+    "fingerprint": "539d86a8255618bc"
    },
    "rulesVolume": {
     "origin": {
@@ -22485,7 +22485,7 @@
     "3fb592a78edc82c5",
     "57e5737249f14186"
    ],
-   "worldFingerprint": "20656a870ed897c3",
+   "worldFingerprint": "539d86a8255618bc",
    "omitted": [
     1,
     2,
@@ -22599,7 +22599,7 @@
     "props": [],
     "plants": [],
     "scatterSeed": 12345,
-    "fingerprint": "0de94b3e3e095fb4"
+    "fingerprint": "bfc5c8a21bb35d96"
    },
    "rulesVolume": {
     "origin": {
@@ -22621,7 +22621,7 @@
     "8033a9ad4f533ccd",
     "09386faeaabe7507"
    ],
-   "worldFingerprint": "0de94b3e3e095fb4",
+   "worldFingerprint": "bfc5c8a21bb35d96",
    "omitted": [
     1
    ]
@@ -22727,7 +22727,7 @@
     "props": [],
     "plants": [],
     "scatterSeed": 12345,
-    "fingerprint": "a680f3d6c584dea0"
+    "fingerprint": "d6ccb97762d38503"
    },
    "rulesVolume": {
     "origin": {
@@ -22777,7 +22777,7 @@
     "",
     ""
    ],
-   "worldFingerprint": "a680f3d6c584dea0",
+   "worldFingerprint": "d6ccb97762d38503",
    "omitted": [
     0,
     1,
@@ -22911,7 +22911,7 @@
     "props": [],
     "plants": [],
     "scatterSeed": 12345,
-    "fingerprint": "25934d5bbdcaf6c8"
+    "fingerprint": "cb55d8b690b6b6f6"
    },
    "rulesVolume": {
     "origin": {
@@ -22933,7 +22933,7 @@
     "09386faeaabe7507",
     "09386faeaabe7507"
    ],
-   "worldFingerprint": "25934d5bbdcaf6c8",
+   "worldFingerprint": "cb55d8b690b6b6f6",
    "omitted": []
   },
   {
@@ -23041,7 +23041,7 @@
     "props": [],
     "plants": [],
     "scatterSeed": 12345,
-    "fingerprint": "1168c31a5495beee"
+    "fingerprint": "1a1b13d93cb0dc92"
    },
    "rulesVolume": {
     "origin": {
@@ -23063,7 +23063,7 @@
     "09386faeaabe7507",
     "09386faeaabe7507"
    ],
-   "worldFingerprint": "1168c31a5495beee",
+   "worldFingerprint": "1a1b13d93cb0dc92",
    "omitted": [],
    "extraMaterials": [
     {
@@ -23176,7 +23176,7 @@
     "props": [],
     "plants": [],
     "scatterSeed": 12345,
-    "fingerprint": "1a72dc52466846a9"
+    "fingerprint": "ab043d20bb4d5f88"
    },
    "rulesVolume": {
     "origin": {
@@ -23198,8 +23198,240 @@
     "2aecdc83af9aab1e",
     "09386faeaabe7507"
    ],
-   "worldFingerprint": "1a72dc52466846a9",
+   "worldFingerprint": "ab043d20bb4d5f88",
    "omitted": []
+  },
+  {
+   "name": "W4 public digest with mixed owners and mutable scenery",
+   "world": {
+    "format": 2,
+    "worldId": "wld_vectors",
+    "eventCursor": 0,
+    "volume": {
+     "origin": {
+      "x": -8,
+      "y": -8,
+      "z": -8
+     },
+     "blockMeters": 0.5,
+     "size": {
+      "x": 32,
+      "y": 16,
+      "z": 32
+     },
+     "chunkSize": 16
+    },
+    "materials": [
+     "air",
+     "bedrock",
+     "water",
+     "grass",
+     "meadow_grass",
+     "forest_floor",
+     "autumn_floor",
+     "glade_moss",
+     "marsh",
+     "dirt",
+     "sand",
+     "dune_sand",
+     "clay",
+     "stone",
+     "rock",
+     "ore",
+     "path",
+     "tilled_soil",
+     "pond_bed",
+     "plank",
+     "log",
+     "cobble",
+     "cut_stone",
+     "brick",
+     "clay_tile",
+     "thatch"
+    ],
+    "chunks": [
+     {
+      "i": 0,
+      "revision": 0,
+      "fingerprint": "4965633b12cca60e",
+      "data": "AQAAAQ0AAAEKAAACAgAAAgAAAAo=",
+      "wet": "AAAAAwEAAAEAAAAM"
+     },
+     {
+      "i": 2,
+      "revision": 0,
+      "fingerprint": "8033a9ad4f533ccd",
+      "data": "AQAAAQ0ABQUJAAEADQAOAAkABAANAAwACQAEAA0ADAAJAAQADQAMAAkABAANALgACQAFABIAAQAJAA4AEgAEAAkADAASAAQACQAMABIABAAJAAwAEgAEAAkAuAADAAUAAgABAAMADgACAAQAAwAMAAIABAADAAwAAgAEAAMADAACAAQAAwC4AAAAAAc=",
+      "wet": "AAAFBwEAAQAAAA4AAQAEAAAADAABAAQAAAAMAAEABAAAAAwAAQAEAAAAvAABAAEAAAABAAEAAgAAAAsAAQABAAAABAABAAEAAAAKAAEAAQAAAAQAAQABAAAACgABAAEAAAAEAAEAAQAAAAoAAQABAAAABAABAAEAAAALAAEABAAAAKgH"
+     },
+     {
+      "i": 3,
+      "revision": 0,
+      "fingerprint": "09386faeaabe7507",
+      "data": "AQAAAQ0AAAYJAAABAwAAAQAAAAc="
+     }
+    ],
+    "water": [
+     {
+      "id": "wb_pool",
+      "kind": "pool",
+      "anchor": {
+       "x": 5,
+       "y": 8,
+       "z": 16
+      },
+      "levelMm": -3625,
+      "volumeLiters": 1594,
+      "falls": [
+       {
+        "at": {
+         "x": 5,
+         "y": 8,
+         "z": 16
+        },
+        "to": "wb_sea"
+       }
+      ]
+     },
+     {
+      "id": "wb_sea",
+      "kind": "sea",
+      "anchor": {
+       "x": 0,
+       "y": 4,
+       "z": 0
+      },
+      "levelMm": -5125,
+      "falls": []
+     }
+    ],
+    "props": [
+     {
+      "id": "scn_000001",
+      "assetId": "tree.oak",
+      "x": 2,
+      "y": 3,
+      "z": 4,
+      "rotation": 0,
+      "cleared": true
+     },
+     {
+      "id": "scn_999999",
+      "assetId": "flora.berry",
+      "x": 4,
+      "y": 3,
+      "z": 4,
+      "rotation": 1,
+      "gathersLeft": 0
+     },
+     {
+      "id": "scn_1000000",
+      "assetId": "flora.berry",
+      "x": 6,
+      "y": 3,
+      "z": 4,
+      "rotation": 2,
+      "gathersLeft": 257
+     }
+    ],
+    "plants": [
+     {
+      "ownerId": "ent_abc",
+      "species": "berry",
+      "support": {
+       "x": 1,
+       "y": 2,
+       "z": 3
+      },
+      "assetId": "flora.berry",
+      "stage": "young",
+      "condition": "healthy",
+      "width": 2,
+      "depth": 3,
+      "height": 4,
+      "rotation": 1,
+      "products": [
+       {
+        "itemType": "food.berry",
+        "fill": "partial"
+       },
+       {
+        "itemType": "seed.berry",
+        "fill": "empty"
+       }
+      ]
+     },
+     {
+      "ownerId": "scn_999999",
+      "species": "berry",
+      "support": {
+       "x": 4,
+       "y": 2,
+       "z": 3
+      },
+      "assetId": "flora.berry",
+      "stage": "young",
+      "condition": "healthy",
+      "width": 2,
+      "depth": 3,
+      "height": 4,
+      "rotation": 1,
+      "products": []
+     },
+     {
+      "ownerId": "scn_1000000",
+      "species": "berry",
+      "support": {
+       "x": 6,
+       "y": 2,
+       "z": 3
+      },
+      "assetId": "flora.berry",
+      "stage": "young",
+      "condition": "healthy",
+      "width": 2,
+      "depth": 3,
+      "height": 4,
+      "rotation": 1,
+      "products": [
+       {
+        "itemType": "food.berry",
+        "fill": "partial"
+       },
+       {
+        "itemType": "seed.berry",
+        "fill": "empty"
+       }
+      ]
+     }
+    ],
+    "scatterSeed": 12345,
+    "fingerprint": "7465bf8666833953"
+   },
+   "rulesVolume": {
+    "origin": {
+     "x": -8,
+     "y": -8,
+     "z": -8
+    },
+    "blockMeters": 0.5,
+    "size": {
+     "x": 32,
+     "y": 16,
+     "z": 32
+    },
+    "chunkSize": 16
+   },
+   "chunkFingerprints": [
+    "4965633b12cca60e",
+    "",
+    "8033a9ad4f533ccd",
+    "09386faeaabe7507"
+   ],
+   "worldFingerprint": "7465bf8666833953",
+   "omitted": [
+    1
+   ]
   }
  ],
  "fingerprintCases": [
@@ -23273,7 +23505,7 @@
      "falls": []
     }
    ],
-   "worldFingerprint": "9b5e3fb64ba82adb"
+   "worldFingerprint": "2001f8e4f5f5bbd5"
   }
  ],
  "levelCases": [
@@ -23747,7 +23979,7 @@
    "bac73af4ad59e90d",
    "5be8712c96a88025"
   ],
-  "worldFingerprint": "2de5fa3c326c95aa"
+  "worldFingerprint": "93b38f6dce0a23a7"
  },
  "rejectedRuns": [
   {
@@ -24070,7 +24302,7 @@
     "props": [],
     "plants": [],
     "scatterSeed": 12345,
-    "fingerprint": "18c2658f81c59150"
+    "fingerprint": "c18712c3e2da97d0"
    },
    "rulesVolume": {
     "origin": {
@@ -24195,7 +24427,7 @@
     "props": [],
     "plants": [],
     "scatterSeed": 12345,
-    "fingerprint": "18c2658f81c59150"
+    "fingerprint": "c18712c3e2da97d0"
    },
    "rulesVolume": {
     "origin": {
@@ -24320,7 +24552,7 @@
     "props": [],
     "plants": [],
     "scatterSeed": 12345,
-    "fingerprint": "18c2658f81c59150"
+    "fingerprint": "c18712c3e2da97d0"
    },
    "rulesVolume": {
     "origin": {
@@ -24445,7 +24677,7 @@
     "props": [],
     "plants": [],
     "scatterSeed": 12345,
-    "fingerprint": "18c2658f81c59150"
+    "fingerprint": "c18712c3e2da97d0"
    },
    "rulesVolume": {
     "origin": {
@@ -24570,7 +24802,7 @@
     "props": [],
     "plants": [],
     "scatterSeed": 12345,
-    "fingerprint": "18c2658f81c59150"
+    "fingerprint": "c18712c3e2da97d0"
    },
    "rulesVolume": {
     "origin": {
@@ -24696,7 +24928,7 @@
     "props": [],
     "plants": [],
     "scatterSeed": 12345,
-    "fingerprint": "18c2658f81c59150"
+    "fingerprint": "c18712c3e2da97d0"
    },
    "rulesVolume": {
     "origin": {
@@ -24820,7 +25052,7 @@
     "props": [],
     "plants": [],
     "scatterSeed": 12345,
-    "fingerprint": "18c2658f81c59150"
+    "fingerprint": "c18712c3e2da97d0"
    },
    "rulesVolume": {
     "origin": {
@@ -24945,7 +25177,7 @@
     "props": [],
     "plants": [],
     "scatterSeed": 12345,
-    "fingerprint": "18c2658f81c59150"
+    "fingerprint": "c18712c3e2da97d0"
    },
    "rulesVolume": {
     "origin": {
@@ -25070,7 +25302,7 @@
     "props": [],
     "plants": [],
     "scatterSeed": 12345,
-    "fingerprint": "18c2658f81c59150"
+    "fingerprint": "c18712c3e2da97d0"
    },
    "rulesVolume": {
     "origin": {
@@ -25195,7 +25427,7 @@
     "props": [],
     "plants": [],
     "scatterSeed": 12345,
-    "fingerprint": "18c2658f81c59150"
+    "fingerprint": "c18712c3e2da97d0"
    },
    "rulesVolume": {
     "origin": {
@@ -25320,7 +25552,7 @@
     "props": [],
     "plants": [],
     "scatterSeed": 12345,
-    "fingerprint": "18c2658f81c59150"
+    "fingerprint": "c18712c3e2da97d0"
    },
    "rulesVolume": {
     "origin": {
@@ -25445,7 +25677,7 @@
     "props": [],
     "plants": [],
     "scatterSeed": 12345,
-    "fingerprint": "18c2658f81c59150"
+    "fingerprint": "c18712c3e2da97d0"
    },
    "rulesVolume": {
     "origin": {
@@ -25570,7 +25802,7 @@
     "props": [],
     "plants": [],
     "scatterSeed": 12345,
-    "fingerprint": "18c2658f81c59150"
+    "fingerprint": "c18712c3e2da97d0"
    },
    "rulesVolume": {
     "origin": {
@@ -25695,7 +25927,7 @@
     "props": [],
     "plants": [],
     "scatterSeed": 12345,
-    "fingerprint": "18c2658f81c59150"
+    "fingerprint": "c18712c3e2da97d0"
    },
    "rulesVolume": {
     "origin": {
@@ -25820,7 +26052,7 @@
     "props": [],
     "plants": [],
     "scatterSeed": 12345,
-    "fingerprint": "18c2658f81c59150"
+    "fingerprint": "c18712c3e2da97d0"
    },
    "rulesVolume": {
     "origin": {
@@ -25945,7 +26177,7 @@
     "props": [],
     "plants": [],
     "scatterSeed": 12345,
-    "fingerprint": "18c2658f81c59150"
+    "fingerprint": "c18712c3e2da97d0"
    },
    "rulesVolume": {
     "origin": {
@@ -26070,7 +26302,7 @@
     "props": [],
     "plants": [],
     "scatterSeed": 12345,
-    "fingerprint": "18c2658f81c59150"
+    "fingerprint": "c18712c3e2da97d0"
    },
    "rulesVolume": {
     "origin": {
@@ -26195,7 +26427,7 @@
     "props": [],
     "plants": [],
     "scatterSeed": 12345,
-    "fingerprint": "18c2658f81c59150"
+    "fingerprint": "c18712c3e2da97d0"
    },
    "rulesVolume": {
     "origin": {
@@ -26320,7 +26552,7 @@
     "props": [],
     "plants": [],
     "scatterSeed": 12345,
-    "fingerprint": "18c2658f81c59150"
+    "fingerprint": "c18712c3e2da97d0"
    },
    "rulesVolume": {
     "origin": {
@@ -26445,7 +26677,7 @@
     "props": [],
     "plants": [],
     "scatterSeed": 12345,
-    "fingerprint": "18c2658f81c59150"
+    "fingerprint": "c18712c3e2da97d0"
    },
    "rulesVolume": {
     "origin": {
@@ -26571,7 +26803,7 @@
     "props": [],
     "plants": [],
     "scatterSeed": 12345,
-    "fingerprint": "18c2658f81c59150"
+    "fingerprint": "c18712c3e2da97d0"
    },
    "rulesVolume": {
     "origin": {
@@ -26696,7 +26928,7 @@
     "props": [],
     "plants": [],
     "scatterSeed": 12345,
-    "fingerprint": "18c2658f81c59150"
+    "fingerprint": "c18712c3e2da97d0"
    },
    "rulesVolume": {
     "origin": {
@@ -26821,7 +27053,7 @@
     "props": [],
     "plants": [],
     "scatterSeed": 12345,
-    "fingerprint": "18c2658f81c59150"
+    "fingerprint": "c18712c3e2da97d0"
    },
    "rulesVolume": {
     "origin": {
@@ -26946,7 +27178,7 @@
     "props": [],
     "plants": [],
     "scatterSeed": 12345,
-    "fingerprint": "18c2658f81c59150"
+    "fingerprint": "c18712c3e2da97d0"
    },
    "rulesVolume": {
     "origin": {
@@ -27086,7 +27318,7 @@
     "props": [],
     "plants": [],
     "scatterSeed": 12345,
-    "fingerprint": "f317fba5480c477c"
+    "fingerprint": "9bde6fbe3d2e325c"
    },
    "rulesVolume": {
     "origin": {
@@ -27212,7 +27444,7 @@
     "props": [],
     "plants": [],
     "scatterSeed": 12345,
-    "fingerprint": "18c2658f81c59150"
+    "fingerprint": "c18712c3e2da97d0"
    },
    "rulesVolume": {
     "origin": {
@@ -27338,7 +27570,7 @@
     "props": [],
     "plants": [],
     "scatterSeed": 12345,
-    "fingerprint": "18c2658f81c59150"
+    "fingerprint": "c18712c3e2da97d0"
    },
    "rulesVolume": {
     "origin": {
@@ -27479,7 +27711,7 @@
     "props": [],
     "plants": [],
     "scatterSeed": 12345,
-    "fingerprint": "f317fba5480c477c"
+    "fingerprint": "9bde6fbe3d2e325c"
    },
    "rulesVolume": {
     "origin": {
@@ -27618,7 +27850,7 @@
     "props": [],
     "plants": [],
     "scatterSeed": 12345,
-    "fingerprint": "f317fba5480c477c"
+    "fingerprint": "9bde6fbe3d2e325c"
    },
    "rulesVolume": {
     "origin": {
@@ -27742,7 +27974,7 @@
     "props": [],
     "plants": [],
     "scatterSeed": 12345,
-    "fingerprint": "18c2658f81c59150"
+    "fingerprint": "c18712c3e2da97d0"
    },
    "rulesVolume": {
     "origin": {
@@ -27868,7 +28100,7 @@
     "props": [],
     "plants": [],
     "scatterSeed": 12345,
-    "fingerprint": "18c2658f81c59150"
+    "fingerprint": "c18712c3e2da97d0"
    },
    "rulesVolume": {
     "origin": {
@@ -27993,7 +28225,7 @@
     "props": [],
     "plants": [],
     "scatterSeed": 12345,
-    "fingerprint": "18c2658f81c59150"
+    "fingerprint": "c18712c3e2da97d0"
    },
    "rulesVolume": {
     "origin": {
@@ -28118,7 +28350,7 @@
     "props": [],
     "plants": [],
     "scatterSeed": 12345,
-    "fingerprint": "18c2658f81c59150"
+    "fingerprint": "c18712c3e2da97d0"
    },
    "rulesVolume": {
     "origin": {
@@ -28243,7 +28475,7 @@
     "props": [],
     "plants": [],
     "scatterSeed": 12345,
-    "fingerprint": "18c2658f81c59150"
+    "fingerprint": "c18712c3e2da97d0"
    },
    "rulesVolume": {
     "origin": {
@@ -28375,7 +28607,7 @@
     "props": [],
     "plants": [],
     "scatterSeed": 12345,
-    "fingerprint": "18c2658f81c59150"
+    "fingerprint": "c18712c3e2da97d0"
    },
    "rulesVolume": {
     "origin": {
@@ -28507,7 +28739,7 @@
     "props": [],
     "plants": [],
     "scatterSeed": 12345,
-    "fingerprint": "18c2658f81c59150"
+    "fingerprint": "c18712c3e2da97d0"
    },
    "rulesVolume": {
     "origin": {
@@ -28637,7 +28869,7 @@
     "props": [],
     "plants": [],
     "scatterSeed": 12345,
-    "fingerprint": "1168c31a5495beee"
+    "fingerprint": "1a1b13d93cb0dc92"
    },
    "rulesVolume": {
     "origin": {
@@ -28776,7 +29008,7 @@
     "props": [],
     "plants": [],
     "scatterSeed": 12345,
-    "fingerprint": "25934d5bbdcaf6c8"
+    "fingerprint": "cb55d8b690b6b6f6"
    },
    "rulesVolume": {
     "origin": {
@@ -28899,7 +29131,7 @@
     "props": [],
     "plants": [],
     "scatterSeed": 12345,
-    "fingerprint": "25934d5bbdcaf6c8"
+    "fingerprint": "cb55d8b690b6b6f6"
    },
    "rulesVolume": {
     "origin": {
@@ -29024,7 +29256,7 @@
     "props": [],
     "plants": [],
     "scatterSeed": 12345,
-    "fingerprint": "18c2658f81c59150"
+    "fingerprint": "c18712c3e2da97d0"
    },
    "rulesVolume": {
     "origin": {
@@ -29164,7 +29396,7 @@
     "props": [],
     "plants": [],
     "scatterSeed": 12345,
-    "fingerprint": "f317fba5480c477c"
+    "fingerprint": "9bde6fbe3d2e325c"
    },
    "rulesVolume": {
     "origin": {
@@ -29296,7 +29528,7 @@
     "props": [],
     "plants": [],
     "scatterSeed": 12345,
-    "fingerprint": "18c2658f81c59150"
+    "fingerprint": "c18712c3e2da97d0"
    },
    "rulesVolume": {
     "origin": {
@@ -29407,7 +29639,7 @@
     "props": [],
     "plants": [],
     "scatterSeed": 12345,
-    "fingerprint": "25934d5bbdcaf6c8"
+    "fingerprint": "cb55d8b690b6b6f6"
    },
    "rulesVolume": {
     "origin": {
@@ -29532,7 +29764,7 @@
     "props": [],
     "plants": [],
     "scatterSeed": 12345,
-    "fingerprint": "18c2658f81c59150"
+    "fingerprint": "c18712c3e2da97d0"
    },
    "rulesVolume": {
     "origin": {
@@ -29636,7 +29868,7 @@
     "props": [],
     "plants": [],
     "scatterSeed": 12345,
-    "fingerprint": "18c2658f81c59150"
+    "fingerprint": "c18712c3e2da97d0"
    },
    "rulesVolume": {
     "origin": {
@@ -29759,7 +29991,7 @@
     "props": [],
     "plants": [],
     "scatterSeed": 12345,
-    "fingerprint": "1168c31a5495beee"
+    "fingerprint": "1a1b13d93cb0dc92"
    },
    "rulesVolume": {
     "origin": {
@@ -29900,7 +30132,7 @@
     "props": [],
     "plants": [],
     "scatterSeed": 12345,
-    "fingerprint": "18c2658f81c59150"
+    "fingerprint": "c18712c3e2da97d0"
    },
    "rulesVolume": {
     "origin": {
@@ -30025,7 +30257,7 @@
     "props": [],
     "plants": [],
     "scatterSeed": 12345,
-    "fingerprint": "18c2658f81c59150"
+    "fingerprint": "c18712c3e2da97d0"
    },
    "rulesVolume": {
     "origin": {
@@ -30150,7 +30382,7 @@
     "props": [],
     "plants": [],
     "scatterSeed": 12345,
-    "fingerprint": "18c2658f81c59150"
+    "fingerprint": "c18712c3e2da97d0"
    },
    "rulesVolume": {
     "origin": {
@@ -30275,7 +30507,7 @@
     "props": [],
     "plants": [],
     "scatterSeed": 12345,
-    "fingerprint": "18c2658f81c59150"
+    "fingerprint": "c18712c3e2da97d0"
    },
    "rulesVolume": {
     "origin": {
@@ -30407,7 +30639,7 @@
     "props": [],
     "plants": [],
     "scatterSeed": 12345,
-    "fingerprint": "1168c31a5495beee"
+    "fingerprint": "1a1b13d93cb0dc92"
    },
    "rulesVolume": {
     "origin": {
@@ -30548,7 +30780,7 @@
     "props": [],
     "plants": [],
     "scatterSeed": 12345,
-    "fingerprint": "18c2658f81c59150"
+    "fingerprint": "c18712c3e2da97d0"
    },
    "rulesVolume": {
     "origin": {
@@ -30673,7 +30905,7 @@
     "props": [],
     "plants": [],
     "scatterSeed": 12345,
-    "fingerprint": "18c2658f81c59150"
+    "fingerprint": "c18712c3e2da97d0"
    },
    "rulesVolume": {
     "origin": {
@@ -30798,7 +31030,7 @@
     "props": [],
     "plants": [],
     "scatterSeed": 12345,
-    "fingerprint": "18c2658f81c59150"
+    "fingerprint": "c18712c3e2da97d0"
    },
    "rulesVolume": {
     "origin": {
@@ -30923,7 +31155,7 @@
     "props": [],
     "plants": [],
     "scatterSeed": 12345,
-    "fingerprint": "18c2658f81c59150"
+    "fingerprint": "c18712c3e2da97d0"
    },
    "rulesVolume": {
     "origin": {
@@ -31048,7 +31280,7 @@
     "props": [],
     "plants": [],
     "scatterSeed": 12345,
-    "fingerprint": "18c2658f81c59150"
+    "fingerprint": "c18712c3e2da97d0"
    },
    "rulesVolume": {
     "origin": {
@@ -31173,7 +31405,7 @@
     "props": [],
     "plants": [],
     "scatterSeed": 12345,
-    "fingerprint": "18c2658f81c59150"
+    "fingerprint": "c18712c3e2da97d0"
    },
    "rulesVolume": {
     "origin": {
@@ -31298,7 +31530,7 @@
     "props": [],
     "plants": [],
     "scatterSeed": 12345,
-    "fingerprint": "18c2658f81c59150"
+    "fingerprint": "c18712c3e2da97d0"
    },
    "rulesVolume": {
     "origin": {
@@ -31438,7 +31670,7 @@
     "props": [],
     "plants": [],
     "scatterSeed": 12345,
-    "fingerprint": "f317fba5480c477c"
+    "fingerprint": "9bde6fbe3d2e325c"
    },
    "rulesVolume": {
     "origin": {
@@ -31578,7 +31810,7 @@
     "props": [],
     "plants": [],
     "scatterSeed": 12345,
-    "fingerprint": "f317fba5480c477c"
+    "fingerprint": "9bde6fbe3d2e325c"
    },
    "rulesVolume": {
     "origin": {
@@ -31718,7 +31950,7 @@
     "props": [],
     "plants": [],
     "scatterSeed": 12345,
-    "fingerprint": "f317fba5480c477c"
+    "fingerprint": "9bde6fbe3d2e325c"
    },
    "rulesVolume": {
     "origin": {
@@ -31858,7 +32090,7 @@
     "props": [],
     "plants": [],
     "scatterSeed": 12345,
-    "fingerprint": "f317fba5480c477c"
+    "fingerprint": "9bde6fbe3d2e325c"
    },
    "rulesVolume": {
     "origin": {
@@ -31983,7 +32215,7 @@
     "props": [],
     "plants": [],
     "scatterSeed": 12345,
-    "fingerprint": "18c2658f81c59150"
+    "fingerprint": "c18712c3e2da97d0"
    },
    "rulesVolume": {
     "origin": {
@@ -32108,7 +32340,7 @@
     "props": [],
     "plants": [],
     "scatterSeed": 12345,
-    "fingerprint": "18c2658f81c59150"
+    "fingerprint": "c18712c3e2da97d0"
    },
    "rulesVolume": {
     "origin": {
@@ -32233,7 +32465,7 @@
     "props": [],
     "plants": [],
     "scatterSeed": 12345,
-    "fingerprint": "18c2658f81c59150"
+    "fingerprint": "c18712c3e2da97d0"
    },
    "rulesVolume": {
     "origin": {
@@ -32359,7 +32591,7 @@
     "props": [],
     "plants": [],
     "scatterSeed": 12345,
-    "fingerprint": "18c2658f81c59150"
+    "fingerprint": "c18712c3e2da97d0"
    },
    "rulesVolume": {
     "origin": {
@@ -32506,7 +32738,7 @@
     "props": [],
     "plants": [],
     "scatterSeed": 12345,
-    "fingerprint": "70663438b9adbeee"
+    "fingerprint": "1ea513dff0bfe4ee"
    },
    "rulesVolume": {
     "origin": {
@@ -32618,7 +32850,7 @@
     "props": [],
     "plants": [],
     "scatterSeed": 12345,
-    "fingerprint": "1a72dc52466846a9"
+    "fingerprint": "ab043d20bb4d5f88"
    },
    "rulesVolume": {
     "origin": {
@@ -32730,7 +32962,7 @@
     "props": [],
     "plants": [],
     "scatterSeed": 12345,
-    "fingerprint": "1a72dc52466846a9"
+    "fingerprint": "ab043d20bb4d5f88"
    },
    "rulesVolume": {
     "origin": {
@@ -32853,7 +33085,7 @@
     "props": [],
     "plants": [],
     "scatterSeed": 12345,
-    "fingerprint": "1168c31a5495beee"
+    "fingerprint": "1a1b13d93cb0dc92"
    },
    "rulesVolume": {
     "origin": {
@@ -32996,7 +33228,7 @@
     "props": [],
     "plants": [],
     "scatterSeed": 12345,
-    "fingerprint": "18c2658f81c59150"
+    "fingerprint": "c18712c3e2da97d0"
    }
   },
   {
@@ -33107,7 +33339,7 @@
     "props": [],
     "plants": [],
     "scatterSeed": 12345,
-    "fingerprint": "18c2658f81c59150"
+    "fingerprint": "c18712c3e2da97d0"
    }
   },
   {
@@ -33218,7 +33450,7 @@
     "props": [],
     "plants": [],
     "scatterSeed": 12345,
-    "fingerprint": "18c2658f81c59150"
+    "fingerprint": "c18712c3e2da97d0"
    }
   },
   {
@@ -33329,7 +33561,7 @@
     "props": [],
     "plants": [],
     "scatterSeed": 12345,
-    "fingerprint": "18c2658f81c59150"
+    "fingerprint": "c18712c3e2da97d0"
    }
   },
   {
@@ -33440,12 +33672,12 @@
     "props": [],
     "plants": [],
     "scatterSeed": 12345,
-    "fingerprint": "18c2658f81c59150"
+    "fingerprint": "c18712c3e2da97d0"
    }
   },
   {
    "name": "world fingerprint tampered",
-   "want": "world fingerprint is \"0000000000000000\", recomputed \"18c2658f81c59150\"",
+   "want": "world fingerprint is \"0000000000000000\", recomputed \"c18712c3e2da97d0\"",
    "world": {
     "format": 2,
     "worldId": "wld_vectors",

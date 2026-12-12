@@ -40,6 +40,8 @@ type State struct {
 	nextEntity     uint64
 	Commands       *CommandBook
 
+	fingerprintTerrain, publicFingerprint string
+
 	// schedule is the kernel's schedule: the one NewKernel last bound, or the
 	// one RestoreCheckpoint loaded. scheduleSaved marks a restored
 	// schedule, which NewKernel must match (D8). durableCursor is the last seq
@@ -225,7 +227,29 @@ type blockHash struct {
 }
 
 func (s *State) BlocksRevision() contracts.EventCursor { return s.blocksRevision }
-func (s *State) BlocksFingerprint() string             { return s.volume.Fingerprint() }
+
+// invalidateProjection expires the cached summary on any prop or plant write.
+// Terrain writes are detected independently via the volume's digest.
+func (s *State) invalidateProjection() { s.publicFingerprint = "" }
+
+func (s *State) BlocksFingerprint() string {
+	terrain := s.volume.Fingerprint()
+	if s.publicFingerprint == "" || s.fingerprintTerrain != terrain {
+		s.publicFingerprint = s.volume.PublicFingerprint(s.props(), s.bundle.openingPlants)
+		s.fingerprintTerrain = terrain
+	}
+	return s.publicFingerprint
+}
+
+func copyPublicPlants(src []contracts.PublicPlant) []contracts.PublicPlant {
+	out := make([]contracts.PublicPlant, len(src))
+	copy(out, src)
+	for i := range out {
+		out[i].Products = slices.Clone(out[i].Products)
+	}
+	return out
+}
+
 func (s *State) BlockChunks(indices []int) ([]contracts.BlockChunk, error) {
 	return s.volume.Chunks(indices)
 }
@@ -238,7 +262,7 @@ func (s *State) BlockWorld(indices []int) (contracts.BlockWorld, error) {
 		return contracts.BlockWorld{}, err
 	}
 	return contracts.BlockWorld{
-		Format: 2, Plants: []contracts.PublicPlant{}, WorldID: s.WorldID, Volume: s.volume.Spec(), Materials: s.volume.Materials(),
+		Format: 2, Plants: copyPublicPlants(s.bundle.openingPlants), WorldID: s.WorldID, Volume: s.volume.Spec(), Materials: s.volume.Materials(),
 		Chunks: chunks, Water: s.volume.Water(), Props: s.props(),
 		ScatterSeed: s.bundle.scatterSeed, Fingerprint: s.BlocksFingerprint(),
 	}, nil

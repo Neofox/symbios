@@ -21,7 +21,7 @@ import { BlockMismatchError, BlockStore } from "./store.ts";
 import { Authority, breachThePond, buildAWall, digAHole, digBesideTheSpring, springSpreads, tinyRules as authorityRules } from "./test-authority.ts";
 import { body, fixture, floor } from "./test-fixture.ts";
 
-const TINY_FINGERPRINT = "2de5fa3c326c95aa";
+const TINY_FINGERPRINT = "93b38f6dce0a23a7";
 const islandRules = (): BlockRules => structuredClone(parse("WorldManifest", islandManifest).blocks);
 const tiny = (): BlockWorld => parse("BlockWorld", structuredClone(tinyJson));
 /** The island's material table with tiny's own volume, as the contract tests do. */
@@ -36,7 +36,7 @@ function reseal(w: BlockWorld): BlockWorld {
   const n = (w.volume.size.x / 16) * (w.volume.size.y / 16) * (w.volume.size.z / 16);
   const fps: string[] = new Array<string>(n).fill("");
   for (const c of w.chunks) fps[c.i] = c.fingerprint;
-  w.fingerprint = worldFingerprint(fps, w.water);
+  w.fingerprint = worldFingerprint(fps, w.water, w.props, w.plants);
   return w;
 }
 
@@ -185,10 +185,11 @@ describe("BlockStore.fromFull", () => {
   it("refuses a download that names a scenery id twice, and reads cleared props", () => {
     const w = tiny();
     w.props = [w.props[0]!, { ...w.props[0]!, x: 6 }];
-    expect(() => BlockStore.fromFull(w, tinyRules(w))).toThrow(/prop 1: scenery id "scn_000001" is used twice/);
+    expect(() => BlockStore.fromFull(w, tinyRules(w))).toThrow(/scenery ids out of order at scn_000001/);
     const cleared = tiny();
     cleared.props = [{ ...cleared.props[0]!, cleared: true }];
-    const s = BlockStore.fromFull(cleared, tinyRules(cleared));
+    expect(() => BlockStore.fromFull(cleared, tinyRules(cleared))).toThrow(/world fingerprint/);
+    const s = BlockStore.fromFull(reseal(cleared), tinyRules(cleared));
     expect(s.isCleared("scn_000001")).toBe(true);
     expect(s.clearedScenery()).toEqual(["scn_000001"]);
   });
@@ -228,7 +229,7 @@ describe("island export", () => {
     const raw = gunzipSync(readFileSync(new URL("../../../../../assets/runtime/world/island.blocks.json.gz", import.meta.url))).toString("utf8");
     const w = parse("BlockWorld", JSON.parse(raw));
     const s = BlockStore.fromFull(w, islandRules());
-    expect(s.fingerprint).toBe("70252d4ed62a11b0");
+    expect(s.fingerprint).toBe("1d295b9a3dd212f3");
     expect(s.chunkCount).toBe(5120);
     expect(s.chunkGrid).toEqual({ x: 32, y: 5, z: 32 });
     expect(w.chunks).toHaveLength(2258);
@@ -424,15 +425,17 @@ describe("BlockStore.applyChange (test operations on generated before/after worl
     // Copy-on-write: the store it came from keeps its props.
     expect(s.isCleared(id)).toBe(false);
     expect(s.props[0]!.cleared).toBeUndefined();
-    // Scenery is outside the world fingerprint, and a download after the clear agrees.
-    expect(r.store.fingerprint).toBe(s.fingerprint);
+    expect(r.store.fingerprint).not.toBe(s.fingerprint);
+    expect(r.store.fingerprint).toBe(truth(a).fingerprint);
     expect(truth(a).isCleared(id)).toBe(true);
     expect(truth(a).props).toEqual(r.store.props);
-    // A write that flips nothing (a gather) changes no prop and reports none.
+    // A gather alters the digest but leaves draw visibility unchanged.
     const gather = a.edit(7, { cause: "gather", scenery: [{ id, cleared: true, gathersLeft: 2 }] });
     const g = r.store.applyChange(gather, 7);
     expect(g.changedScenery).toEqual([]);
-    expect(g.store.props).toBe(r.store.props);
+    expect(g.store.props[0]!.gathersLeft).toBe(2);
+    expect(g.store.fingerprint).not.toBe(r.store.fingerprint);
+    expect(g.store.fingerprint).toBe(truth(a).fingerprint);
     expect(g.store.eventCursor).toBe(7);
     expect(s.isCleared("scn_999999")).toBe(false); // an unknown id is not cleared
   });

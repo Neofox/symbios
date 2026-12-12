@@ -242,6 +242,10 @@ func TestBlocksPartialListsExactlyRequested(t *testing.T) {
 	for _, ch := range w.Chunks {
 		ids = append(ids, ch.I)
 	}
+	full := download(t, srv.URL+blockPath)
+	if !reflect.DeepEqual(w.Props, full.Props) || !reflect.DeepEqual(w.Plants, full.Plants) {
+		t.Fatal("partial omitted public projection")
+	}
 	if !slices.Equal(ids, []int64{0, 17, 5119}) || w.Fingerprint != rt.Snapshot().Blocks.Fingerprint {
 		t.Fatal(ids, w.Fingerprint)
 	}
@@ -326,8 +330,7 @@ func BenchmarkBlocksFullDownload(b *testing.B) {
 
 // TestBlocksEndpointServesSceneryState clears a tall pine and downloads the
 // world (E4, I14): the cleared prop carries cleared: true, no other prop gains
-// scenery state, and gathersLeft stays absent. The world fingerprint ignores
-// scenery, so it is unchanged; the summary revision is the clear's seq.
+// scenery state, and gathersLeft stays absent. Scenery changes the fingerprint; the summary revision is the clear's seq.
 func TestBlocksEndpointServesSceneryState(t *testing.T) {
 	data, err := runtime.LoadWorld("../../worlds/island", "../../assets/runtime")
 	if err != nil {
@@ -395,7 +398,7 @@ func TestBlocksEndpointServesSceneryState(t *testing.T) {
 		}
 	}
 	snap := rt.Snapshot()
-	if clearSeq == 0 || w.Fingerprint != start.Fingerprint || snap.Blocks != (contracts.BlockSummary{Revision: contracts.EventCursor(clearSeq), Fingerprint: start.Fingerprint}) {
+	if clearSeq == 0 || w.Fingerprint == start.Fingerprint || snap.Blocks != (contracts.BlockSummary{Revision: contracts.EventCursor(clearSeq), Fingerprint: w.Fingerprint}) {
 		t.Fatalf("clear seq %d; fingerprint %s, was %s; snapshot blocks %+v", clearSeq, w.Fingerprint, start.Fingerprint, snap.Blocks)
 	}
 	for _, ch := range w.Chunks {

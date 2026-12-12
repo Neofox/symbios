@@ -234,7 +234,7 @@ func TestVectors(t *testing.T) {
 					t.Fatalf("chunk %d fingerprint = %q, want %q", i, chunks[i], want)
 				}
 			}
-			if got := WorldFingerprint(chunks, w.Water); got != c.WorldFingerprint {
+			if got := WorldFingerprint(chunks, w.Water, w.Props, w.Plants); got != c.WorldFingerprint {
 				t.Fatalf("WorldFingerprint = %s, want %s", got, c.WorldFingerprint)
 			}
 		})
@@ -244,7 +244,7 @@ func TestVectors(t *testing.T) {
 	}
 	for _, c := range v.FingerprintCases {
 		t.Run("fingerprint/"+c.Name, func(t *testing.T) {
-			if got := WorldFingerprint(c.ChunkFingerprints, c.Water); got != c.WorldFingerprint {
+			if got := WorldFingerprint(c.ChunkFingerprints, c.Water, nil, nil); got != c.WorldFingerprint {
 				t.Fatalf("WorldFingerprint = %s, want %s", got, c.WorldFingerprint)
 			}
 		})
@@ -449,14 +449,14 @@ func TestWorldFingerprintIgnoresBodyOrder(t *testing.T) {
 	c := v.WorldCases[1]
 	w := decodeWorld(t, c.World)
 	chunks := slices.Clone(c.ChunkFingerprint)
-	want := WorldFingerprint(chunks, w.Water)
+	want := WorldFingerprint(chunks, w.Water, w.Props, w.Plants)
 	if want != c.WorldFingerprint {
 		t.Fatalf("sorted bodies: %s, want %s", want, c.WorldFingerprint)
 	}
 	shuffled := slices.Clone(w.Water)
 	slices.Reverse(shuffled)
 	shuffled[0], shuffled[1] = shuffled[1], shuffled[0]
-	if got := WorldFingerprint(chunks, shuffled); got != want {
+	if got := WorldFingerprint(chunks, shuffled, w.Props, w.Plants); got != want {
 		t.Fatalf("shuffled bodies: %s, want %s", got, want)
 	}
 	if shuffled[0].ID == w.Water[0].ID && shuffled[1].ID == w.Water[1].ID && shuffled[2].ID == w.Water[2].ID {
@@ -472,18 +472,18 @@ func TestWorldFingerprintCoversPending(t *testing.T) {
 	c := v.WorldCases[0]
 	w := decodeWorld(t, c.World)
 	chunks := slices.Clone(c.ChunkFingerprint)
-	none := WorldFingerprint(chunks, w.Water)
+	none := WorldFingerprint(chunks, w.Water, w.Props, w.Plants)
 	seeded := slices.Clone(w.Water)
 	seeded[0].Pending = []contracts.BlockPos{{X: 6, Y: 8, Z: 17}}
-	one := WorldFingerprint(chunks, seeded)
+	one := WorldFingerprint(chunks, seeded, w.Props, w.Plants)
 	if one == none {
 		t.Fatal("a pending seed does not change the fingerprint")
 	}
 	seeded[0].Pending = []contracts.BlockPos{{X: 6, Y: 8, Z: 18}}
-	if WorldFingerprint(chunks, seeded) == one {
+	if WorldFingerprint(chunks, seeded, w.Props, w.Plants) == one {
 		t.Fatal("another seed hashes the same")
 	}
-	if plan4 := plan4Fingerprint(chunks, w.Water); none == plan4 {
+	if plan4 := plan4Fingerprint(chunks, w.Water); terrainDigest(chunks, w.Water) == plan4 {
 		t.Fatalf("an empty pending list hashes as plan 4's bytes, %s", plan4)
 	}
 }

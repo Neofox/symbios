@@ -6,7 +6,8 @@ import (
 	"strings"
 )
 
-// Messages are the same text in Go and TypeScript (ADR 0012, "Decoding"):
+// Decoding errors follow ADR 0012. ADR 0015 uses binary i64 values for
+// the public digest, independent of this text formatting. In both codecs,
 // strings print between double quotes without escaping, integers in decimal,
 // and every other number as JavaScript's String(n) prints it, which jsNumber
 // reproduces. tests/contracts/testdata/block-vectors.json pins the decoding,

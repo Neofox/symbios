@@ -14,7 +14,7 @@ import type { BlockChange, CellWrite } from "./store.ts";
  *   into the write (plan 5, V1 and I19); one without it throws. `body` is present exactly then:
  *   any other change that carries one throws too.
  * - A chunk stamp's `c` is the flat chunk index, and its revision is the event's seq.
- * - Water bodies and removed IDs pass through; scenery keeps `cleared` only (I14).
+ * - Water bodies and removed IDs pass through; only gathers replace the optional gather overlay.
  */
 export function blocksChangedOf(rules: BlockRules): (event: WorldEvent) => BlockChange | undefined {
   const index = new Map(rules.materials.map((m, i) => [m.slug, i]));
@@ -43,7 +43,7 @@ export function blocksChangedOf(rules: BlockRules): (event: WorldEvent) => Block
       bodies: p.water.bodies,
       removedBodies: p.water.removed,
       chunks: p.chunks.map((s) => ({ i: s.c, revision: event.seq, fingerprint: s.fingerprint })),
-      scenery: p.scenery.map((s) => ({ id: s.id, cleared: s.cleared })),
+      scenery: p.scenery.map((s) => ({ id: s.id, cleared: s.cleared, ...(p.cause === "gather" ? { gathersLeft: s.gathersLeft } : {}) })),
     };
   };
 }

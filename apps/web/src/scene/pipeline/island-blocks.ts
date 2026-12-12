@@ -491,6 +491,6 @@ export function convertIsland(t: TerrainData, rules: BlockRules, worldId: string
     water,
     props,
     scatterSeed: t.scatterSeed,
-    fingerprint: worldFingerprint(fingerprints, water),
+    fingerprint: worldFingerprint(fingerprints, water, props, []),
   };
 }

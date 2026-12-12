@@ -5,7 +5,7 @@
 // Decoders accept exactly what the encoders produce. They reject; they never
 // repair.
 
-import type { BlockMaterial, BlockRules, BlockVolumeSpec, BlockWorld, PlantEdits, PlantKey, WaterBody } from "./generated/types.ts";
+import type { BlockMaterial, BlockRules, BlockVolumeSpec, BlockWorld, PlantEdits, PlantKey, PublicPlant, StaticProp, WaterBody } from "./generated/types.ts";
 import { sha256 } from "./sha256.ts";
 
 export const CHUNK_SIZE = 16;
@@ -202,11 +202,11 @@ export function airFingerprint(): string {
 const utf8 = new TextEncoder();
 
 /**
- * The world fingerprint of ADR 0012. `chunks` has one entry per chunk index of the volume,
+ * The terrain digest of ADR 0012. `chunks` has one entry per chunk index of the volume,
  * ascending; "" stands for an omitted chunk. Bodies are hashed in ascending id byte order,
  * whatever order they are given in (the caller's array is not modified).
  */
-export function worldFingerprint(chunks: readonly string[], bodies: readonly WaterBody[]): string {
+function terrainDigest(chunks: readonly string[], bodies: readonly WaterBody[]): Uint8Array {
   const sorted = [...bodies].sort((a, b) => compareBytes(a.id, b.id));
   const parts: Uint8Array[] = [];
   // By index: forEach skips unassigned slots of a sparse array, which are omitted chunks too.
@@ -263,7 +263,74 @@ export function worldFingerprint(chunks: readonly string[], bodies: readonly Wat
     buf.set(p, off);
     off += p.length;
   }
-  return toHex(sha256(buf).subarray(0, 8));
+  return sha256(buf).subarray(0, 8);
+}
+
+/** ADR 0015. Inputs are schema-decoded. Reject unordered projections before hashing. */
+export function worldFingerprint(
+  chunks: readonly string[], bodies: readonly WaterBody[], props: readonly StaticProp[], plants: readonly PublicPlant[],
+): string {
+  validateProjection(props, plants);
+  // Grow one buffer instead of retaining a typed array for each field of up to 32,768 plants.
+  let bytes = new Uint8Array(1024);
+  let view = new DataView(bytes.buffer);
+  let offset = 0;
+  function reserve(n: number): void {
+    if (offset + n <= bytes.length) return;
+    const next = new Uint8Array(Math.max(bytes.length * 2, offset + n));
+    next.set(bytes);
+    bytes = next;
+    view = new DataView(bytes.buffer);
+  }
+  function count(n: number): void {
+    reserve(4);
+    view.setUint32(offset, n, true);
+    offset += 4;
+  }
+  function integer(n: number): void {
+    reserve(8);
+    view.setBigInt64(offset, BigInt(n), true);
+    offset += 8;
+  }
+  function string(s: string): void {
+    reserve(4 + 3 * s.length); // at most three UTF-8 bytes per UTF-16 code unit
+    const { written } = utf8.encodeInto(s, bytes.subarray(offset + 4));
+    count(written);
+    offset += written;
+  }
+
+  const domain = utf8.encode("symbios.w4\0");
+  bytes.set(domain);
+  bytes.set(terrainDigest(chunks, bodies), domain.length);
+  offset = domain.length + 8;
+  count(props.length);
+  for (const p of props) {
+    string(p.id);
+    reserve(1);
+    bytes[offset++] = p.cleared ? 1 : 0;
+    integer(p.gathersLeft ?? -1);
+  }
+  count(plants.length);
+  for (const p of plants) {
+    string(p.ownerId);
+    string(p.species);
+    integer(p.support.x);
+    integer(p.support.y);
+    integer(p.support.z);
+    string(p.assetId);
+    string(p.stage);
+    string(p.condition);
+    integer(p.width);
+    integer(p.depth);
+    integer(p.height);
+    integer(p.rotation);
+    count(p.products.length);
+    for (const product of p.products) {
+      string(product.itemType);
+      string(product.fill);
+    }
+  }
+  return toHex(sha256(bytes.subarray(0, offset)).subarray(0, 8));
 }
 
 // ---- worlds ----
@@ -432,7 +499,7 @@ export function validateWorld(w: BlockWorld, r: BlockRules): void {
  */
 function* validating(w: BlockWorld, r: BlockRules, keep: DecodedChunk[] | undefined): Generator<void, (Uint16Array | undefined)[], void> {
   if (w.format !== 2) throw new Error("blocks: unsupported format " + w.format);
-  validatePublicPlants(w.plants);
+  validateProjection(w.props, w.plants);
   const a = w.volume;
   const b = r.volume;
   // Field by field, in schema order; the error names the first that differs.
@@ -732,6 +799,33 @@ export function verifyFingerprints(w: BlockWorld): void {
   checkWorld(w, chunks);
 }
 
+/**
+ * Merge a schema-decoded ?chunks= response into a verified full download.
+ * Only chunks are incremental. Never fill in missing props or plants from the base.
+ * Verify the result before publishing it. The caller checks the requested indices.
+ */
+export function mergePartial(base: BlockWorld, partial: BlockWorld): BlockWorld {
+  if (partial.format !== 2 || partial.format !== base.format || partial.worldId !== base.worldId ||
+      partial.epoch !== base.epoch || partial.eventCursor < base.eventCursor) throw new Error("incompatible partial download");
+  const a = base.volume, b = partial.volume;
+  if (a.chunkSize !== b.chunkSize || a.blockMeters !== b.blockMeters || base.scatterSeed !== partial.scatterSeed ||
+      a.origin.x !== b.origin.x || a.origin.y !== b.origin.y || a.origin.z !== b.origin.z ||
+      a.size.x !== b.size.x || a.size.y !== b.size.y || a.size.z !== b.size.z ||
+      base.materials.length !== partial.materials.length || base.materials.some((m, i) => m !== partial.materials[i])) {
+    throw new Error("partial download changed volume or palette");
+  }
+  const chunks = new Map(base.chunks.map(c => [c.i, c]));
+  let previous = -1;
+  for (const c of partial.chunks) {
+    if (c.i <= previous) throw new Error("unordered partial download");
+    chunks.set(c.i, c);
+    previous = c.i;
+  }
+  const merged = { ...partial, chunks: [...chunks.values()].sort((a, b) => a.i - b.i) };
+  verifyFingerprints(merged);
+  return merged;
+}
+
 function checkChunk(c: WireChunk, values: Uint16Array, wet: Uint8Array | null): string {
   const got = chunkFingerprint(values, wet);
   if (got !== c.fingerprint) throw new Error(`chunk ${c.i}: fingerprint is "${c.fingerprint}", recomputed "${got}"`);
@@ -739,7 +833,7 @@ function checkChunk(c: WireChunk, values: Uint16Array, wet: Uint8Array | null): 
 }
 
 function checkWorld(w: BlockWorld, chunks: readonly string[]): void {
-  const got = worldFingerprint(chunks, w.water);
+  const got = worldFingerprint(chunks, w.water, w.props, w.plants);
   if (got !== w.fingerprint) throw new Error(`world fingerprint is "${w.fingerprint}", recomputed "${got}"`);
 }
 
@@ -942,10 +1036,19 @@ export function validatePlantEdits(e: PlantEdits): void {
   }
 }
 
-function validatePublicPlants(plants: BlockWorld["plants"]): void {
+function validateProjection(props: readonly StaticProp[], plants: readonly PublicPlant[]): void {
+  if (props.length > 8192) throw new Error("blocks: too many props");
+  for (let i = 1; i < props.length; i++) {
+    if (comparePlantKeys(props[i - 1]!.id, props[i]!.id) >= 0) throw new Error("blocks: scenery ids out of order at " + props[i]!.id);
+  }
+  validatePublicPlants(plants);
+}
+
+function validatePublicPlants(plants: readonly PublicPlant[]): void {
   if (plants.length > 32768) throw new Error("blocks: too many plants");
   for (const [i, plant] of plants.entries()) {
     if (i && comparePlantKeys(plants[i - 1]!.ownerId, plant.ownerId) >= 0) throw new Error("blocks: unordered plants");
+    if (plant.products.length > 8) throw new Error("blocks: too many products");
     for (let j = 1; j < plant.products.length; j++) {
       if (plant.products[j - 1]!.itemType >= plant.products[j]!.itemType) throw new Error("blocks: unordered products");
     }

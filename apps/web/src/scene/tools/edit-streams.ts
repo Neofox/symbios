@@ -109,7 +109,7 @@ export class CodecBlocks {
 
   worldFingerprint(): string {
     const n = this.#grid.x * this.#grid.y * this.#grid.z;
-    return worldFingerprint(Array.from({ length: n }, (_, i) => this.chunkFingerprint(i)), this.#world.water);
+    return worldFingerprint(Array.from({ length: n }, (_, i) => this.chunkFingerprint(i)), this.#world.water, this.#world.props, this.#world.plants);
   }
 
   /** The highest non-air block of column (x, z), or undefined. */

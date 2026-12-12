@@ -109,6 +109,9 @@ func workBundleProps(t testing.TB, edit func(*contracts.WorldManifest, *contract
 	if props != nil {
 		w.Props = props(w.Props)
 	}
+	if blocks.ValidateWorld(w, m.Blocks) == nil {
+		bt.Reseal(&w)
+	}
 	return NewBundle(m, cat, w, testBundleID)
 }
 
