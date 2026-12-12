@@ -168,15 +168,15 @@ Run all commands in the worktree under `mise exec --` with `OPENAI_API_KEY`, ope
 
 **Interfaces.** Consume T5 grants. Produce `(*State).plantBudget() (plantBalance, error)`, `(*State).decayLitter(dtMS int64) error` and `(*State).checkPlantBalance() error` in `plantbudget.go`.
 
-- [ ] **Red.** `TestW4PlantBudget` starts with 7 soil nutrients, transfers 3 through root, crop, seed and litter, then returns 2 and exports 1. Assert `if soil != 6 || exports != 1 || residual != 0 { t.Fatal(balance) }`. Test exact last-quantum decay, stock overflow, duplicate transfer and checkpoint halfway through decay.
+- [x] **Red.** `TestW4PlantBudget` starts with 7 soil nutrients, transfers 3 through root, crop, seed and litter, then returns 2 and exports 1. Assert `if soil != 6 || exports != 1 || residual != 0 { t.Fatal(balance) }`. Test exact last-quantum decay, stock overflow, duplicate transfer and checkpoint halfway through decay.
 
-- [ ] Run `go test ./internal/world -run "W4PlantBudget|WaterBudget" -count=1`. Expect failure. The old soil residual counts all uptake as permanently lost.
+- [x] Run `go test ./internal/world -run "W4PlantBudget|WaterBudget" -count=1`. Expect failure. The old soil residual counts all uptake as permanently lost.
 
-- [ ] **Implement.** Introduce signed checked transfers with nonnegative source and destination balances. Include returned nutrients in both W3 stock-room checks and conservation. Add opening biomass, production, maintenance, decay, export, harvest and cause totals. Hold unavailable returns at the surviving bed. Use per-transfer counters for normal work and independent rescans in tests. Check each batch against these totals, including edits that occur outside a vegetation interval. Make each later mutation use this journal within the staged state.
+- [x] **Implement.** Introduce signed checked transfers with nonnegative source and destination balances. Include returned nutrients in both W3 stock-room checks and conservation. Add opening biomass, production, maintenance, decay, export, harvest and cause totals. Hold unavailable returns at the surviving bed. Use per-transfer counters for normal work and independent rescans in tests. Check each batch against these totals, including edits that occur outside a vegetation interval. Make each later mutation use this journal within the staged state.
 
-- [ ] **Green.** Repeat the focused command and require PASS. Verify every failure leaves the committed hash and ledgers untouched.
+- [x] **Green.** Repeat the focused command and require PASS. Verify every failure leaves the committed hash and ledgers untouched.
 
-- [ ] Commit `Reconcile plant biomass and returned nutrients`.
+- [x] Commit `Reconcile plant biomass and returned nutrients`.
 
 ### Task 7 · World · Drive a carrot through the full lifecycle ★
 
@@ -577,3 +577,9 @@ Controller review approved species validation and all three named records. The F
 `go test ./internal/world -run "W4Allocation|Root|SoilExchange" -count=1` went red then green. `go test ./internal/world -run W4AllocationSplit -count=1`, `go test -count=1 ./internal/world`, `go vet ./internal/world` and `go test -count=1 ./internal/world ./internal/runtime ./cmd/runtime -run "W4|Root|SoilExchange|Kernel|Refus|FailedCommit"` passed. PostgreSQL skipped.
 
 ★ Independent review approved proportional grants, tie rotation and debit checks. T4 provided the error path. Direct test callers now check it. T10 will exercise distinct carries across a zone split.
+
+### T6 · `fd45493..f37eaab`
+
+`go test ./internal/world -run "W4PlantBudget|WaterBudget" -count=1` went red then green. `make test` first stopped on formatting in three T5 test files. `d2c187f` corrected those, then `make test` passed. PostgreSQL and smoke skipped.
+
+★ Review caught a corrupt checkpoint releasing fresh litter immediately. `f37eaab` validates age against total retained nutrients. The focused tests and `go test ./internal/world -run "W4|Root|SoilExchange|Kernel" -count=1` passed after repair. Re-review approved.
