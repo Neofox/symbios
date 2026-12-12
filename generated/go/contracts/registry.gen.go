@@ -4,7 +4,7 @@
 package contracts
 
 // CurrentProtocolVersion is the contract set version (contracts/v1/VERSION).
-const CurrentProtocolVersion ProtocolVersion = "4.2.0"
+const CurrentProtocolVersion ProtocolVersion = "5.0.0"
 
 // SchemaBaseURI is the $id prefix of the v1 wire protocol.
 const SchemaBaseURI = "https://symbios.invalid/contracts/v1/"

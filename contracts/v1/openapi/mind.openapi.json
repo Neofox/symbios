@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "Symbios mind (cognition worker) API",
-    "version": "4.2.0",
+    "version": "5.0.0",
     "description": "Called only by the Go runtime. Requests and results are validated against contracts/v1 on both sides. The mind never writes world state."
   },
   "jsonSchemaDialect": "https://json-schema.org/draft/2020-12/schema",

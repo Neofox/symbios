@@ -2111,13 +2111,10 @@ export interface WorldManifest {
    */
   seed: number;
   clock: ClockRules;
-  /**
-   * Optional regional weather and celestial calendar. An omitted climate retains the legacy
-   * environment.
-   */
-  climate?: ClimateRules;
-  /** Optional W3 soil and shallow groundwater stores. Omit for legacy surface water. */
-  soil?: SoilRules;
+  /** Regional weather and celestial calendar. */
+  climate: ClimateRules;
+  /** Soil and shallow groundwater stores. A material without a profile has no root zone. */
+  soil: SoilRules;
   placement: PlacementBounds;
   perception: PerceptionRules;
   blocks: BlockRules;

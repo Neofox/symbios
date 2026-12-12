@@ -1,6 +1,6 @@
 {
   "type": "lab_start",
-  "protocolVersion": "4.2.0",
+  "protocolVersion": "5.0.0",
   "bundleId": "865abba934ab99f466df816463de726b590e85e78732d342e366cdfd655fd71d",
   "experiment": {
     "caseId": "rain-pulse",
@@ -12,7 +12,7 @@
     "z": 7
   },
   "manifest": {
-    "protocolVersion": "4.2.0",
+    "protocolVersion": "5.0.0",
     "worldId": "wld_test",
     "name": "Lab plot",
     "seed": 20261207,

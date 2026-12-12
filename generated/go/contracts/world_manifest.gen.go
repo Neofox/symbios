@@ -12,12 +12,11 @@ type WorldManifest struct {
 	// decisions => same history.
 	Seed  int64      `json:"seed"`
 	Clock ClockRules `json:"clock"`
-	// Climate: Optional regional weather and celestial calendar. An omitted
-	// climate retains the legacy environment.
-	Climate *ClimateRules `json:"climate,omitzero"`
-	// Soil: Optional W3 soil and shallow groundwater stores. Omit for legacy
-	// surface water.
-	Soil       *SoilRules      `json:"soil,omitzero"`
+	// Climate: Regional weather and celestial calendar.
+	Climate ClimateRules `json:"climate"`
+	// Soil and shallow groundwater stores. A material without a profile has no
+	// root zone.
+	Soil       SoilRules       `json:"soil"`
 	Placement  PlacementBounds `json:"placement"`
 	Perception PerceptionRules `json:"perception"`
 	Blocks     BlockRules      `json:"blocks"`

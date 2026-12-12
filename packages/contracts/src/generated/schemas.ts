@@ -6512,6 +6512,8 @@ export const schemaDocuments: Readonly<Record<string, object>> = {
       "name",
       "seed",
       "clock",
+      "climate",
+      "soil",
       "placement",
       "perception",
       "blocks",
@@ -6544,11 +6546,11 @@ export const schemaDocuments: Readonly<Record<string, object>> = {
       },
       "climate": {
         "$ref": "#/$defs/ClimateRules",
-        "description": "Optional regional weather and celestial calendar. An omitted climate retains the legacy environment."
+        "description": "Regional weather and celestial calendar."
       },
       "soil": {
         "$ref": "#/$defs/SoilRules",
-        "description": "Optional W3 soil and shallow groundwater stores. Omit for legacy surface water."
+        "description": "Soil and shallow groundwater stores. A material without a profile has no root zone."
       },
       "placement": {
         "$ref": "#/$defs/PlacementBounds"

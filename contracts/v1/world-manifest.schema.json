@@ -5,7 +5,7 @@
   "description": "Static world configuration: rules, spatial grid, perception limits and available actions. Loaded from worlds/<name>/manifest.json.",
   "type": "object",
   "additionalProperties": false,
-  "required": ["protocolVersion", "worldId", "name", "seed", "clock", "placement", "perception", "blocks", "inventory", "scenery", "actions", "recipes", "environmentVariables", "assetManifestVersion"],
+  "required": ["protocolVersion", "worldId", "name", "seed", "clock", "climate", "soil", "placement", "perception", "blocks", "inventory", "scenery", "actions", "recipes", "environmentVariables", "assetManifestVersion"],
   "properties": {
     "protocolVersion": { "$ref": "common.schema.json#/$defs/ProtocolVersion" },
     "worldId": { "$ref": "common.schema.json#/$defs/WorldId" },
@@ -17,8 +17,8 @@
       "maximum": 9007199254740991
     },
     "clock": { "$ref": "#/$defs/ClockRules" },
-    "climate": { "$ref": "#/$defs/ClimateRules", "description": "Optional regional weather and celestial calendar. An omitted climate retains the legacy environment." },
-    "soil": { "$ref": "#/$defs/SoilRules", "description": "Optional W3 soil and shallow groundwater stores. Omit for legacy surface water." },
+    "climate": { "$ref": "#/$defs/ClimateRules", "description": "Regional weather and celestial calendar." },
+    "soil": { "$ref": "#/$defs/SoilRules", "description": "Soil and shallow groundwater stores. A material without a profile has no root zone." },
     "placement": { "$ref": "#/$defs/PlacementBounds" },
     "perception": { "$ref": "#/$defs/PerceptionRules" },
     "blocks": { "$ref": "#/$defs/BlockRules" },

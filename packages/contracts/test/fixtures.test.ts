@@ -48,6 +48,13 @@ describe("valid fixtures", () => {
 });
 
 describe("invalid fixtures", () => {
+  it.each(["climate", "soil"] as const)("requires %s in a lab start", (field) => {
+    const start = validFixtures.LabStart.plot;
+    const { [field]: omitted, ...manifest } = start.manifest;
+    expect(omitted).toBeDefined();
+    expect(validate("LabStart", { ...start, manifest }).ok).toBe(false);
+  });
+
   for (const [name, files] of fixtureDirs("invalid")) {
     for (const file of files) {
       it(`${name}/${basename(file)} is rejected`, () => {

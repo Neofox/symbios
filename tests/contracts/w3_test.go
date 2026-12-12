@@ -9,21 +9,34 @@ import (
 )
 
 func TestW3Boundary(t *testing.T) {
-	if got := contracts.CurrentProtocolVersion; got != "4.2.0" {
-		t.Errorf("protocol = %s, want 4.2.0", got)
+	if got := contracts.CurrentProtocolVersion; got != "5.0.0" {
+		t.Errorf("protocol = %s, want 5.0.0", got)
 	}
-	t.Run("legacy shapes", func(t *testing.T) {
-		m, err := contracts.Decode[contracts.WorldManifest](readFixture(t, "valid", "WorldManifest/without-climate.json"))
-		if err != nil {
-			t.Fatal(err)
-		}
-		if m.ProtocolVersion != "4.2.0" || m.Climate != nil || m.Soil != nil {
-			t.Errorf("legacy manifest protocol %q, climate %+v, soil %+v", m.ProtocolVersion, m.Climate, m.Soil)
-		}
-		if _, err := contracts.Decode[contracts.Observation](readFixture(t, "valid", "Observation/near-pond.json")); err != nil {
-			t.Fatal(err)
-		}
-	})
+	for _, field := range []string{"climate", "soil"} {
+		t.Run("missing "+field, func(t *testing.T) {
+			raw := readFixture(t, "valid", "LabStart/plot.json")
+			var start map[string]any
+			if err := json.Unmarshal(raw, &start); err != nil {
+				t.Fatal(err)
+			}
+			manifest := start["manifest"].(map[string]any)
+			delete(manifest, field)
+			m, err := json.Marshal(manifest)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if _, err := contracts.Decode[contracts.WorldManifest](m); err == nil {
+				t.Errorf("decoded WorldManifest without %s", field)
+			}
+			nested, err := json.Marshal(start)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if _, err := contracts.Decode[contracts.LabStart](nested); err == nil {
+				t.Errorf("decoded LabStart without %s", field)
+			}
+		})
+	}
 	t.Run("visible bands only", func(t *testing.T) {
 		raw := readFixture(t, "valid", "Observation/local-conditions.json")
 		if _, err := contracts.Decode[contracts.Observation](raw); err != nil {
