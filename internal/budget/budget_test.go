@@ -245,3 +245,18 @@ func TestLedgerRejectsUnsafePrices(t *testing.T) {
 		}
 	}
 }
+
+func TestDailyPaceAcrossSkippedMidnight(t *testing.T) {
+	loc, err := time.LoadLocation("America/Santiago")
+	if err != nil {
+		t.Skip("tzdata unavailable")
+	}
+	p := budget.DefaultPolicy()
+	p.Location = loc
+	for _, day := range []int{5, 6} {
+		start, remaining := p.Day(time.Date(2026, time.September, day, 12, 0, 0, 0, loc))
+		if start.Day() != day || start.Add(-time.Nanosecond).Day() == day || remaining != 31-day {
+			t.Fatalf("day %d started at %s with %d days remaining", day, start, remaining)
+		}
+	}
+}

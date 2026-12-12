@@ -150,8 +150,12 @@ func (p Policy) Validate() error {
 }
 
 func (p Policy) anchor(year int, month time.Month) time.Time {
-	last := time.Date(year, month+1, 0, 0, 0, 0, 0, p.Location).Day()
-	return time.Date(year, month, min(p.ResetDay, last), p.ResetHour, 0, 0, 0, p.Location)
+	last := time.Date(year, month+1, 0, 0, 0, 0, 0, time.UTC)
+	day := min(p.ResetDay, last.Day())
+	if p.ResetHour == 0 {
+		return midnight(last.Year(), last.Month(), day, p.Location)
+	}
+	return time.Date(year, month, day, p.ResetHour, 0, 0, 0, p.Location)
 }
 
 // Period returns the credit period [start, end) containing now.
@@ -159,22 +163,36 @@ func (p Policy) Period(now time.Time) (start, end time.Time) {
 	local := now.In(p.Location)
 	start = p.anchor(local.Year(), local.Month())
 	if local.Before(start) {
-		prev := local.AddDate(0, 0, -local.Day()) // last day of previous month
-		start = p.anchor(prev.Year(), prev.Month())
+		start = p.anchor(local.Year(), local.Month()-1)
 	}
-	next := time.Date(start.Year(), start.Month()+1, 1, 0, 0, 0, 0, p.Location)
-	return start, p.anchor(next.Year(), next.Month())
+	return start, p.anchor(start.Year(), start.Month()+1)
+}
+
+// Midnight can fall in a spring-forward gap. If Date normalizes it into
+// yesterday, the end of that zone interval is the first instant today.
+func midnight(year int, month time.Month, day int, loc *time.Location) time.Time {
+	t := time.Date(year, month, day, 0, 0, 0, 0, loc)
+	if t.Day() != day {
+		_, end := t.ZoneBounds()
+		if !end.IsZero() && end.Day() == day {
+			return end
+		}
+	}
+	return t
 }
 
 // Day returns the pacing day [start, end) containing now, clipped to the period.
 func (p Policy) Day(now time.Time) (start time.Time, daysRemaining int) {
 	pStart, pEnd := p.Period(now)
 	local := now.In(p.Location)
-	start = time.Date(local.Year(), local.Month(), local.Day(), 0, 0, 0, 0, p.Location)
+	start = midnight(local.Year(), local.Month(), local.Day(), p.Location)
 	if start.Before(pStart) {
 		start = pStart
 	}
-	for d := start; d.Before(pEnd); d = time.Date(d.Year(), d.Month(), d.Day()+1, 0, 0, 0, 0, p.Location) {
+	// Advance calendar dates independently of local clock changes. Repeatedly
+	// constructing tomorrow's missing midnight can return the same instant.
+	date := time.Date(local.Year(), local.Month(), local.Day(), 0, 0, 0, 0, time.UTC)
+	for ; midnight(date.Year(), date.Month(), date.Day(), p.Location).Before(pEnd); date = date.AddDate(0, 0, 1) {
 		daysRemaining++
 	}
 	return start, max(daysRemaining, 1)
