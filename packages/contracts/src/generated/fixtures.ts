@@ -2071,7 +2071,7 @@ export const LabReportFixtures: Readonly<Record<string, T.LabReport>> = {
       },
       {
         "name": "liquids",
-        "version": 3,
+        "version": 4,
         "cadence": 5,
         "phase": 0
       }
