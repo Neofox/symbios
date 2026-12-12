@@ -164,13 +164,15 @@ async function inspect(v:typeof visits[number]) {
   assert.equal(found.marker,"Sample · "+num(tick));
   await page.screenshot({path:join(out!,name+".png")});
   if (caseId==="grove" && name==="shade") {
-    // Look back from the opening side of the same support. Keep the first
-    // shot too so the neighbouring trees and intervening crowns are clear.
+    // Preserve the obstructed wide view. Fruiting stands on both sides
+    // can hide an understory owner from a second direction as well.
     const view = sampleView(start,[],bed);
-    await page.evaluate(v=>window.symbios!.scene.rig.go(v,true),
-      {...view,yaw:view.yaw+Math.PI,pitch:0.62,height:view.height*0.65});
-    await ready(tick,bed);
-    await page.screenshot({path:join(out!,"shade-reverse.png")});
+    for (const [suffix,yaw] of [["reverse",view.yaw+Math.PI],["west",-Math.PI/2],["east",Math.PI/2]] as const) {
+      await page.evaluate(v=>window.symbios!.scene.rig.go(v,true),
+        {...view,yaw,pitch:0.62,height:view.height*0.65});
+      await ready(tick,bed);
+      await page.screenshot({path:join(out!,"shade-"+suffix+".png")});
+    }
   }
   log.push({name,tick,bed,plant,summary:found.summary,cursor:found.cursor,epoch:found.epoch});
 }
@@ -268,6 +270,7 @@ try {
     await page.setViewportSize({width:1440,height:900});
     await page.goto(live.href);
     await page.waitForFunction(()=>window.symbios?.ready&&window.symbios.mode==="live"&&window.symbios.driver.store.tick>0);
+    await page.locator("#scene-status").waitFor({state:"hidden"});
     const plants=await page.evaluate(()=>window.symbios!.sync.store!.plants);
     assert(plants.length);
     assert(!JSON.stringify(plants).match(/cohorts|waterRequested|nutrientReserve|effectiveLight|lineage|limitingFactor/));
