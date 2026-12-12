@@ -184,15 +184,15 @@ Run all commands in the worktree under `mise exec --` with `OPENAI_API_KEY`, ope
 
 **Interfaces.** Consume T5 opening samples and T6 transfers. Produce `VegetationSystem` implementing `Scheduled` with `Name() string` returning `vegetation`, `Spec() SystemSpec`, `Cadence(*State) int`, `Dirty(*State) []int` and `Step(*State, *StepOutput)`, `(*State).growPlant(p *plantRecord, dtMS int64) error` and `(*State).vegetationStep(out *StepOutput) error`.
 
-- [ ] **Red.** `TestW4Growth` steps the real kernel with a supplied viable carrot seed and five-minute intervals. Assert `slices.Equal(stages, []string{"seed","sprout","young","mature","fruiting","withered"})`. Cover paused growth at night, short versus prolonged flooding, blocked growth, gradual recovery, old age and no uptake after withering. Compare ordered events and state hashes for two runs with the same seed and inputs.
+- [x] **Red.** `TestW4Growth` steps the real kernel with a supplied viable carrot seed and five-minute intervals. Assert `slices.Equal(stages, []string{"seed","sprout","young","mature","fruiting","withered"})`. Cover paused growth at night, short versus prolonged flooding, blocked growth, gradual recovery, old age and no uptake after withering. Compare ordered events and state hashes for two runs with the same seed and inputs.
 
-- [ ] Run `go test ./internal/world -run "W4Growth|Kernel" -count=1`. Expect failure. Condition changes but stages do not advance.
+- [x] Run `go test ./internal/world -run "W4Growth|Kernel" -count=1`. Expect failure. Condition changes but stages do not advance.
 
-- [ ] **Implement.** Implement the profile and carry rules in `growth.go`. In `seeds.go` implement the suitable-hours counter and single uncontested germination used by T8. Hold mature crop for the declared window. Record finite release intents and separate remaining stem and crop stock. Process death once, transfer litter and remove the decayed owner. Add `FacetVegetation`, register it in `knownFacets`, declare reads of blocks, liquids, fields, entities, scenery and vegetation, writes to fields, entities, scenery, vegetation and blocks, and `blocks_changed` emission, set soil 2 after rain, vegetation 1 after soil and liquids, and actions 3 after liquids and vegetation, and use T5's step errors. Use `SoilSystem` cadence and dirty occupied patches. Test with the ordered kernel here. Activate production only in T13.
+- [x] **Implement.** Implement the profile and carry rules in `growth.go`. In `seeds.go` implement the suitable-hours counter and single uncontested germination used by T8. Hold mature crop for the declared window. Record finite release intents and separate remaining stem and crop stock. Process death once, transfer litter and remove the decayed owner. Add `FacetVegetation`, register it in `knownFacets`, declare reads of blocks, liquids, fields, entities, scenery and vegetation, writes to fields, entities, scenery, vegetation and blocks, and `blocks_changed` emission, set soil 2 after rain, vegetation 1 after soil and liquids, and actions 3 after liquids and vegetation, and use T5's step errors. Use `SoilSystem` cadence and dirty occupied patches. Test with the ordered kernel here. Activate production only in T13.
 
-- [ ] **Green.** Repeat the focused command and require PASS. Verify every transition including one mature return for a perennial fixture and deterministic restoration at each stage.
+- [x] **Green.** Repeat the focused command and require PASS. Verify every transition including one mature return for a perennial fixture and deterministic restoration at each stage.
 
-- [ ] Commit `Advance growth and finite reproduction under the scheduled kernel`.
+- [x] Commit `Advance growth and finite reproduction under the scheduled kernel`.
 
 ### Task 8 · World · Disperse seeds and arbitrate establishment ★
 
@@ -583,3 +583,9 @@ Controller review approved species validation and all three named records. The F
 `go test ./internal/world -run "W4PlantBudget|WaterBudget" -count=1` went red then green. `make test` first stopped on formatting in three T5 test files. `d2c187f` corrected those, then `make test` passed. PostgreSQL and smoke skipped.
 
 ★ Review caught a corrupt checkpoint releasing fresh litter immediately. `f37eaab` validates age against total retained nutrients. The focused tests and `go test ./internal/world -run "W4|Root|SoilExchange|Kernel" -count=1` passed after repair. Re-review approved.
+
+### T7 · `def671e..9e0d124`
+
+`go test ./internal/world -run "W4Growth|Kernel" -count=1` failed on an empty scheduled pass, then passed through annual decomposition, perennial return and restoration. `make test` passed. PostgreSQL and smoke skipped.
+
+★ Independent review approved growth, finite reserves, stress and scheduling. T8 replaces interim parent-bed releases and handles the viability boundary. T9 resolves overlapping growth constraints. T12 verifies ordered public changes. Activation remains in T13.
