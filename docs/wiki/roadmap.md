@@ -8,14 +8,14 @@
 
 ## Where things stand
 
-Status reviewed on **11 December 2026** against W1 durability and W2 regional weather (protocol 4.1.0). Catalog pages are rebuilt from the checkout.
+Updated **12 December 2026** for W3.1. Protocol 5.0.0 requires regional climate and soil in every world. Start with empty storage and keep older saves with their original runtime and bundle. Catalog pages are rebuilt from the checkout.
 
 | Area | Current evidence | Next proof |
 | --- | --- | --- |
-| Island | Movement, digging, gathering, crafting, building and flowing water landed. Regional clouds change daylight and rain adds water to finite bodies. [Replay the lake breach](/simulation). | W3 soil and runoff, W4 vegetation, W5 geology and W6 crafting depth. |
+| Island | Movement, digging, gathering, crafting, building and flowing water landed. Clouds change daylight. Rain soaks into soils, runs downhill and can form pools. Digging a channel can improve a crop’s condition. [Replay the lake breach](/simulation). | W4 vegetation, W5 geology and W6 crafting depth. |
 | Persistence | W1 landed: one durable commit per tick to PostgreSQL or a dev file store, checkpoints every 10 ticks, and restart that restores the latest checkpoint and replays the tail to the same state hash, mid-breach included. | A recoverable seven-day run on the M2, with the host's PostgreSQL set to `wal_sync_method=fsync_writethrough`. |
-| World Lab | The headless weather runner reproduced two 60-day years twice. All 69,124 regional samples and the final state hash matched. | W7 interactive pause and step, field overlays, and experiment forks. |
-| Creature and cognition | Protocol 4.0.0 exposes a resource’s type and fill band and a plant’s growth stage. Solid walls still do not block creature sight. Standalone provider and rule fallback exist. Live actions are scripted. Mind implementation waits for world gates. | A self-chosen goal survives restart and guides another action. |
+| World Lab | W2 reproduced 69,124 regional samples and its final hash across two runs. W3.1 matched W3 in ten controlled trials and two simulated years in the basins. The private viewer can pause, step and inspect the ground. | W7 charts and experiment forks. |
+| Creature and cognition | A creature can see resource type and fill bands, growth stage and local ground and plant condition bands. Standalone provider and rule fallback exist. Live actions are scripted. Mind implementation waits for world gates. | A self-chosen goal survives restart and guides another action. |
 | Learning and discovery | Cognitive design describes beliefs, learned skills and experiments. | A learned skill improves outcomes on unfamiliar cases. |
 | Observer and visitors | The island and creature render from the stream. The observer samples the southeast spawn quadrant. Each creature sees weather in its own quadrant. [Inspect the assets](/models). | Reconstruct what happened since a visit and inspect the creature’s intentions and journal. |
 | Sensors and operations | Telemetry contracts and interfaces exist. | Demonstrate sensor input and stale fallback, then a recoverable seven-day Genesis run. |

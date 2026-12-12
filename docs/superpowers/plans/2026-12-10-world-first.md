@@ -149,6 +149,12 @@ Protocol 4.1.0 and checkpoint format 9 deliver four-region weather. Two creature
 
 **Gate** — Rain pulse experiment: rain, runoff, soil moisture rises, a pool forms in a hollow, evaporation drains it, all ledgered. A dug channel measurably wets downstream soil.
 
+### W3.1 — One world foundation
+
+[W3.1](2026-12-12-world-3-1-foundation.md#ledger) supersedes the earlier optional climate and soil rules. Protocol 5.0.0 requires both in all worlds. Rain enters the fields once. Explicit liquid sources remain separate. Runtime, replay and private experiments advance through the same scheduled kernel. The private viewer uses only the field socket. Keep W2 and W3 saves with their original runtimes and bundles and start 5.0.0 with empty storage. [ADR 0014](../../adr/0014-complete-worlds.md)
+
+**Gate** — Match W3 physical outputs and events across the controlled cases, two years in the alternate basins and a sample of the installed island. Verify the private viewer and both durable stores. The W2 and W3 measurements above describe their original versions.
+
 ### W4 — Vegetation lifecycle, one species first
 
 **Goal** — Plants that live, grow, reproduce, and die without any creature touching them.
@@ -233,7 +239,7 @@ Protocol 4.1.0 and checkpoint format 9 deliver four-region weather. Two creature
 **Tasks**
 
 - [x] Run the installed island's seed through every fixed tick without waiting on wall time (`worldlab weather`), publishing regional CSV samples and a final JSON summary
-- [ ] Add interactive pause and single-step controls
+- [x] Add interactive pause and single-step controls in the private field viewer
 - [ ] Field overlays and charts as JSON and CSV output
 - [ ] Fork-and-compare and replay from seed plus command log
 - [ ] Experiment catalog: rain pulse, irrigation emergence, seasonal response, drought and recovery, long-run ecology, novel material, determinism and restore
@@ -241,7 +247,7 @@ Protocol 4.1.0 and checkpoint format 9 deliver four-region weather. Two creature
 
 **Materials and options unlocked** — None directly. This unlocks confidence. It is the harness that makes the W2-W6 gates cheap.
 
-**Contracts and version impact** — Lab output is JSON and CSV, not a protocol change. No version bump for the lab itself.
+**Contracts and version impact** — Headless runs write JSON and CSV. The private viewer uses the [generated lab contracts](../../../contracts/README.md#isolated-world-lab) and requires the current protocol.
 
 **Determinism and perf risks** — Lab drift from live (same kernel, same bundle, or the lab proves nothing). The accelerated clock must not change outcomes except through the same tick rules.
 
