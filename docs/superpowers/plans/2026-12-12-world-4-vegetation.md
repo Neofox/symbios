@@ -376,15 +376,15 @@ Run all commands in the worktree under `mise exec --` with `OPENAI_API_KEY`, ope
 
 **Interfaces.** Consume T13 `runtime.RunLabWithInputs`, T15 trials and T16 trace. Produce `runVegetation(args []string, progress io.Writer) error`, `vegetationCase(name, arm string, seed uint64) (runtime.WorldData, runtime.LabInputs, error)` and `(*world.State).VegetationSample() contracts.LabVegetationSample`.
 
-- [ ] **Red.** `TestW4Cases` runs the case matrix below. Assert `if tick != requested || residual != 0 || counted != observed { t.Fatal(row) }`. Detect a missing intermediate seed loss even when final totals agree. Require no new plants in the empty control, no loss hidden by averaging and no creature in reference runs.
+- [x] **Red.** `TestW4Cases` runs the case matrix below. Assert `if tick != requested || residual != 0 || counted != observed { t.Fatal(row) }`. Detect a missing intermediate seed loss even when final totals agree. Require no new plants in the empty control, no loss hidden by averaging and no creature in reference runs.
 
-- [ ] Run `go test -count=1 ./cmd/worldlab -run "W4Cases|Hydrology"`. Expect failure. The CLI has no vegetation entry point.
+- [x] Run `go test -count=1 ./cmd/worldlab -run "W4Cases|Hydrology"`. Expect failure. The CLI has no vegetation entry point.
 
-- [ ] **Implement.** Implement `worldlab vegetation -case NAME -seed N -out NEW_DIR` with optional `-ticks N`, `-sample-every N` and `-arm ARM`. Default to every arm and a 3,000-tick period. Pin tick zero, final tick and all boundaries. Write authenticated session checkpoints once per simulated day and at designated transitions. Bind each to the run, tick, cursor, law order and original inputs. Use an explicit immutable input manifest and SHA-256 file digests in the arm report. Record the configured comparison region and per-support occupancy rows used in T21. Validate before creating output, refuse overwrite. Use one Go kernel for all steps. Stream CSVs and validated JSON, checkpoints, causes and event digests. Include every transfer interval in balance checks even if sampling is coarser. A shortened run must say incomplete and cannot pass a release gate.
+- [x] **Implement.** Implement `worldlab vegetation -case NAME -seed N -out NEW_DIR` with optional `-ticks N`, `-sample-every N` and `-arm ARM`. Default to every arm and a 3,000-tick period. Pin tick zero, final tick and all boundaries. Write authenticated session checkpoints once per simulated day and at designated transitions. Bind each to the run, tick, cursor, law order and original inputs. Use an explicit immutable input manifest and SHA-256 file digests in the arm report. Record the configured comparison region and per-support occupancy rows used in T21. Validate before creating output, refuse overwrite. Use one Go kernel for all steps. Stream CSVs and validated JSON, checkpoints, causes and event digests. Include every transfer interval in balance checks even if sampling is coarser. A shortened run must say incomplete and cannot pass a release gate.
 
-- [ ] **Green.** Repeat the focused command and require PASS. Repeat a short case in a fresh directory and byte-compare deterministic result tables. Compare with and without instrumentation.
+- [x] **Green.** Repeat the focused command and require PASS. Repeat a short case in a fresh directory and byte-compare deterministic result tables. Compare with and without instrumentation.
 
-- [ ] Commit `Run reproducible vegetation experiments and stream measured outcomes`.
+- [x] Commit `Run reproducible vegetation experiments and stream measured outcomes`.
 
 ### Task 20 · Lab and 3D · Inspect a pinned support and compare charts ★
 
@@ -655,3 +655,9 @@ Controller verified matching paid stock, inventory deltas and refusal tests. `6c
 `pnpm --filter @symbios/web exec vitest run -t "W4 growth visuals"` went red then green. `make test`, `pnpm --filter @symbios/web build`, `pnpm --filter @symbios/web assets:check` and `pnpm --filter @symbios/web run fixtures:check` passed. PostgreSQL and smoke skipped.
 
 Controller inspected Chrome captures at `.data/w4/t18-*.png` from `.data/w4/capture18.mjs`. The real scene showed the garden sprout, seed heads, withered state and replacement, and only the selected apple tree lost its fruit. These used staged store inputs. T20 repeats with Go experiments.
+
+### T19 · `6aaa3b0..e2532ca`
+
+`go test -count=1 ./cmd/worldlab -run "W4Cases|Hydrology"` went red then green. `go test ./cmd/worldlab -run W4PrivateSeeds` caught eight sterile profiles. `d71f2f5` adds paid dispersal-only stock, excluded from selectable and public products. `go test ./cmd/worldlab ./internal/world -run 'W4PrivateSeeds|W4Products|W4Species|W4Seeds'` and `make test` passed. Repeated tables and T16 resumed event digests matched. PostgreSQL, browser and smoke skipped.
+
+Controller reviewed exports, input identity, checkpoints and transfer accounting. Diagnostics in `.data/w4/task-19-checks` include nutrient exhaustion and waterlogging. Four hours per day of controlled rain on fertile grass produced four children, two mature but none fruiting before drought. T21 must calibrate and prove fertility. The production island and independent catchment retain natural forcing. No release result yet.
