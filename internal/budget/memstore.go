@@ -36,6 +36,9 @@ func (m *MemoryStore) totals(periodStart, dayStart time.Time) Totals {
 			t.BeforeToday += r.Charged
 		} else {
 			t.Today += r.Charged
+			if r.State == StateSettled || r.State == StateExpired {
+				t.TodaySettled += r.Charged
+			}
 		}
 	}
 	return t

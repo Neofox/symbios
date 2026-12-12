@@ -84,4 +84,11 @@ func checkLedger(t *testing.T, store budget.Store) {
 	if err != nil || r.State != budget.StateSettled || r.Charged != 1200 || r.Usage.UnreportedAttempts != 1 {
 		t.Fatalf("unreported attempt lost its original upper bound: %+v, %v", r, err)
 	}
+
+	// Today's pacing includes the first open grant, but settled spend
+	// only includes the second grant's conservative timeout charge.
+	status, err := l.Status(ctx)
+	if err != nil || status.TodaySettledMicrodollars != 1200 || status.ReservedMicrodollars != 2400 {
+		t.Fatalf("status conflates open and settled charges: %+v, %v", status, err)
+	}
 }

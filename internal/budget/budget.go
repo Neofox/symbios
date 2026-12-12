@@ -188,6 +188,7 @@ type Totals struct {
 	PeriodReserved int64 // open reservations in the period
 	BeforeToday    int64 // all charges created in the period before the pacing day
 	Today          int64 // all charges created during the pacing day
+	TodaySettled   int64 // settled + expired part of Today
 }
 
 // Check decides whether amount may be reserved given totals.

@@ -29,7 +29,8 @@ SELECT
   COALESCE(SUM(charged_microdollars) FILTER (WHERE state IN ('settled','expired')), 0),
   COALESCE(SUM(charged_microdollars) FILTER (WHERE state = 'reserved'), 0),
   COALESCE(SUM(charged_microdollars) FILTER (WHERE created_at <  $2), 0),
-  COALESCE(SUM(charged_microdollars) FILTER (WHERE created_at >= $2), 0)
+  COALESCE(SUM(charged_microdollars) FILTER (WHERE created_at >= $2), 0),
+  COALESCE(SUM(charged_microdollars) FILTER (WHERE created_at >= $2 AND state IN ('settled','expired')), 0)
 FROM usage_reservations WHERE period_start = $1`
 
 type querier interface {
@@ -38,7 +39,7 @@ type querier interface {
 
 func totals(ctx context.Context, q querier, periodStart, dayStart time.Time) (budget.Totals, error) {
 	var t budget.Totals
-	err := q.QueryRow(ctx, totalsSQL, periodStart, dayStart).Scan(&t.PeriodSettled, &t.PeriodReserved, &t.BeforeToday, &t.Today)
+	err := q.QueryRow(ctx, totalsSQL, periodStart, dayStart).Scan(&t.PeriodSettled, &t.PeriodReserved, &t.BeforeToday, &t.Today, &t.TodaySettled)
 	return t, err
 }
 

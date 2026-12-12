@@ -237,7 +237,7 @@ func (l *Ledger) Status(ctx context.Context) (contracts.BudgetStatus, error) {
 		ReservedMicrodollars:         contracts.Microdollars(t.PeriodReserved),
 		RemainingMicrodollars:        contracts.Microdollars(remaining),
 		DailyPaceMicrodollars:        contracts.Microdollars(pace),
-		TodaySettledMicrodollars:     contracts.Microdollars(t.Today),
+		TodaySettledMicrodollars:     contracts.Microdollars(t.TodaySettled),
 		ProjectedPeriodMicrodollars:  contracts.Microdollars(projected),
 		Exhausted:                    remaining == 0,
 		PricingVerified:              l.prices.Verified,
