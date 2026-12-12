@@ -369,20 +369,34 @@ func TestW3ReportTransientStocks(t *testing.T) {
 }
 
 func TestW3ReportFloodContinuity(t *testing.T) {
-	d, _ := hydrologyCase("sites")
-	data, in, e := experimentFor("sites", "control")
+	for _, name := range []string{"sites", "wetland"} {
+		t.Run(name, func(t *testing.T) {
+			testMissingSupport(t, name)
+		})
+	}
+}
+
+func testMissingSupport(t *testing.T, name string) {
+	d, _ := hydrologyCase(name)
+	data, in, e := experimentFor(name, "control")
 	if e != nil {
 		t.Fatal(e)
 	}
 	a := newTrial(d, "control", data, in, d.duration, 10000, t.TempDir())
 	discard := csv.NewWriter(io.Discard)
 	a.sites, a.regions, a.budgets, a.bodies = discard, discard, discard, discard
-	east := a.d.sites[2].at
+	target := &a.d.sites[0]
+	replacement := contracts.BlockPos{Y: 1000}
+	if name == "sites" {
+		target = &a.d.sites[2] // briefly sample the dry west plot in place of the flooded east
+		replacement = a.d.sites[0].at
+	}
+	original := target.at
 	_, e = runtime.RunLabWithInputs(data, 100, func() time.Time { return time.Unix(0, 0) }, in, func(s *world.State, evs []contracts.WorldEvent) error {
 		if s.Tick == 22 {
-			a.d.sites[2].at = a.d.sites[0].at
+			target.at = replacement
 		} else {
-			a.d.sites[2].at = east
+			target.at = original
 		}
 		return a.observe(s, evs)
 	})
@@ -390,7 +404,10 @@ func TestW3ReportFloodContinuity(t *testing.T) {
 		t.Fatal(e)
 	}
 	if a.report.Passed || a.report.FirstViolation.Tick != 22 {
-		t.Fatalf("intermediate loss of east plot flood: %+v", a.report.FirstViolation)
+		t.Fatalf("intermediate loss of %s: %+v", target.name, a.report.FirstViolation)
+	}
+	if _, ok := a.first["empty"]; ok {
+		t.Fatal("unavailable pond was recorded as empty")
 	}
 }
 

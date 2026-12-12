@@ -219,10 +219,12 @@ func (a *trial) observe(s *world.State, events []contracts.WorldEvent) error {
 			a.require(s.Tick, v.Ground.Status == "ok" && v.Ground.DepthMM >= 125, "persistent_flood", "eastern plot must remain flooded throughout the comparison")
 		}
 		if a.d.name == "wetland" && p.name == "pond" && s.Tick <= 216000 {
-			if v.Ground.CapacityML <= 0 || v.Ground.WaterML != v.Ground.CapacityML {
+			if v.Ground.Status != "ok" || !v.Ground.HasSoil {
+				a.fail(s.Tick, "pond_support", "pond bed must remain measurable throughout the dry window")
+			} else if v.Ground.WaterML != v.Ground.CapacityML {
 				a.mark("below_saturation", s.Tick)
 			}
-			if v.Ground.Body == "" {
+			if v.Ground.Status == "ok" && v.Ground.Body == "" {
 				a.mark("empty", s.Tick)
 			}
 		}
