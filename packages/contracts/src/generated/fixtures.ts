@@ -4426,7 +4426,7 @@ export const WorldManifestFixtures: Readonly<Record<string, T.WorldManifest>> = 
           "dispersalRadius": 3,
           "windBiasPermille": 0,
           "seedsPerRelease": 4,
-          "viabilityMs": 1944000000,
+          "viabilityMs": 972000000,
           "maxAgeMs": 1036800000,
           "stressToleranceMs": 86400000,
           "floodDepthMm": 125,
@@ -4468,7 +4468,7 @@ export const WorldManifestFixtures: Readonly<Record<string, T.WorldManifest>> = 
           "stages": [
             {
               "stage": "seed",
-              "durationMs": 21600000,
+              "durationMs": 10800000,
               "minimumMass": 0,
               "assets": [
                 "flora.berry_bush"
@@ -4478,18 +4478,18 @@ export const WorldManifestFixtures: Readonly<Record<string, T.WorldManifest>> = 
               "height": 2,
               "canopyRadius": 0,
               "shadePermille": 0,
-              "minLightPermille": 300,
+              "minLightPermille": 200,
               "maxLightPermille": 1000,
-              "minMoisturePermille": 180,
-              "maxMoisturePermille": 900,
-              "minTemperatureDeciC": 60,
-              "maxTemperatureDeciC": 340,
+              "minMoisturePermille": 80,
+              "maxMoisturePermille": 1000,
+              "minTemperatureDeciC": 20,
+              "maxTemperatureDeciC": 360,
               "waterMlPerDay": 0,
               "nutrientsPerDay": 0
             },
             {
               "stage": "sprout",
-              "durationMs": 86400000,
+              "durationMs": 43200000,
               "minimumMass": 4,
               "assets": [
                 "flora.berry_bush"
@@ -4499,18 +4499,18 @@ export const WorldManifestFixtures: Readonly<Record<string, T.WorldManifest>> = 
               "height": 2,
               "canopyRadius": 0,
               "shadePermille": 0,
-              "minLightPermille": 300,
+              "minLightPermille": 200,
               "maxLightPermille": 1000,
-              "minMoisturePermille": 180,
-              "maxMoisturePermille": 900,
-              "minTemperatureDeciC": 60,
-              "maxTemperatureDeciC": 340,
+              "minMoisturePermille": 80,
+              "maxMoisturePermille": 1000,
+              "minTemperatureDeciC": 20,
+              "maxTemperatureDeciC": 360,
               "waterMlPerDay": 1200,
-              "nutrientsPerDay": 6
+              "nutrientsPerDay": 3
             },
             {
               "stage": "young",
-              "durationMs": 129600000,
+              "durationMs": 64800000,
               "minimumMass": 12,
               "assets": [
                 "flora.berry_bush"
@@ -4520,18 +4520,18 @@ export const WorldManifestFixtures: Readonly<Record<string, T.WorldManifest>> = 
               "height": 2,
               "canopyRadius": 0,
               "shadePermille": 0,
-              "minLightPermille": 300,
+              "minLightPermille": 200,
               "maxLightPermille": 1000,
-              "minMoisturePermille": 180,
-              "maxMoisturePermille": 900,
-              "minTemperatureDeciC": 60,
-              "maxTemperatureDeciC": 340,
+              "minMoisturePermille": 80,
+              "maxMoisturePermille": 1000,
+              "minTemperatureDeciC": 20,
+              "maxTemperatureDeciC": 360,
               "waterMlPerDay": 1200,
-              "nutrientsPerDay": 6
+              "nutrientsPerDay": 3
             },
             {
               "stage": "mature",
-              "durationMs": 129600000,
+              "durationMs": 64800000,
               "minimumMass": 24,
               "assets": [
                 "flora.berry_bush"
@@ -4541,18 +4541,18 @@ export const WorldManifestFixtures: Readonly<Record<string, T.WorldManifest>> = 
               "height": 2,
               "canopyRadius": 2,
               "shadePermille": 160,
-              "minLightPermille": 300,
+              "minLightPermille": 200,
               "maxLightPermille": 1000,
-              "minMoisturePermille": 180,
-              "maxMoisturePermille": 900,
-              "minTemperatureDeciC": 60,
-              "maxTemperatureDeciC": 340,
+              "minMoisturePermille": 80,
+              "maxMoisturePermille": 1000,
+              "minTemperatureDeciC": 20,
+              "maxTemperatureDeciC": 360,
               "waterMlPerDay": 1200,
-              "nutrientsPerDay": 6
+              "nutrientsPerDay": 3
             },
             {
               "stage": "fruiting",
-              "durationMs": 129600000,
+              "durationMs": 64800000,
               "minimumMass": 0,
               "assets": [
                 "flora.berry_bush"
@@ -4562,14 +4562,14 @@ export const WorldManifestFixtures: Readonly<Record<string, T.WorldManifest>> = 
               "height": 2,
               "canopyRadius": 2,
               "shadePermille": 160,
-              "minLightPermille": 300,
+              "minLightPermille": 200,
               "maxLightPermille": 1000,
-              "minMoisturePermille": 180,
-              "maxMoisturePermille": 900,
-              "minTemperatureDeciC": 60,
-              "maxTemperatureDeciC": 340,
+              "minMoisturePermille": 80,
+              "maxMoisturePermille": 1000,
+              "minTemperatureDeciC": 20,
+              "maxTemperatureDeciC": 360,
               "waterMlPerDay": 1200,
-              "nutrientsPerDay": 6
+              "nutrientsPerDay": 3
             },
             {
               "stage": "withered",
@@ -4583,12 +4583,12 @@ export const WorldManifestFixtures: Readonly<Record<string, T.WorldManifest>> = 
               "height": 2,
               "canopyRadius": 0,
               "shadePermille": 0,
-              "minLightPermille": 300,
+              "minLightPermille": 200,
               "maxLightPermille": 1000,
-              "minMoisturePermille": 180,
-              "maxMoisturePermille": 900,
-              "minTemperatureDeciC": 60,
-              "maxTemperatureDeciC": 340,
+              "minMoisturePermille": 80,
+              "maxMoisturePermille": 1000,
+              "minTemperatureDeciC": 20,
+              "maxTemperatureDeciC": 360,
               "waterMlPerDay": 0,
               "nutrientsPerDay": 0
             }
@@ -4599,11 +4599,11 @@ export const WorldManifestFixtures: Readonly<Record<string, T.WorldManifest>> = 
           "seedsPerRelease": 5,
           "viabilityMs": 3240000000,
           "maxAgeMs": 3240000000,
-          "stressToleranceMs": 86400000,
+          "stressToleranceMs": 172800000,
           "floodDepthMm": 125,
           "floodGraceMs": 1800000,
           "decayMs": 259200000,
-          "productionPerDay": 24,
+          "productionPerDay": 27,
           "maintenancePerDay": 1,
           "seedMass": 2,
           "seedNutrients": 1,
@@ -4651,7 +4651,7 @@ export const WorldManifestFixtures: Readonly<Record<string, T.WorldManifest>> = 
           "stages": [
             {
               "stage": "seed",
-              "durationMs": 21600000,
+              "durationMs": 43200000,
               "minimumMass": 0,
               "assets": [
                 "flora.oak_tree.large"
@@ -4661,18 +4661,18 @@ export const WorldManifestFixtures: Readonly<Record<string, T.WorldManifest>> = 
               "height": 18,
               "canopyRadius": 0,
               "shadePermille": 0,
-              "minLightPermille": 100,
+              "minLightPermille": 80,
               "maxLightPermille": 1000,
-              "minMoisturePermille": 150,
-              "maxMoisturePermille": 920,
-              "minTemperatureDeciC": 40,
-              "maxTemperatureDeciC": 320,
+              "minMoisturePermille": 50,
+              "maxMoisturePermille": 1000,
+              "minTemperatureDeciC": 0,
+              "maxTemperatureDeciC": 340,
               "waterMlPerDay": 0,
               "nutrientsPerDay": 0
             },
             {
               "stage": "sprout",
-              "durationMs": 129600000,
+              "durationMs": 64800000,
               "minimumMass": 4,
               "assets": [
                 "flora.oak_tree.large"
@@ -4682,18 +4682,18 @@ export const WorldManifestFixtures: Readonly<Record<string, T.WorldManifest>> = 
               "height": 18,
               "canopyRadius": 0,
               "shadePermille": 0,
-              "minLightPermille": 100,
+              "minLightPermille": 80,
               "maxLightPermille": 1000,
-              "minMoisturePermille": 150,
-              "maxMoisturePermille": 920,
-              "minTemperatureDeciC": 40,
-              "maxTemperatureDeciC": 320,
+              "minMoisturePermille": 50,
+              "maxMoisturePermille": 1000,
+              "minTemperatureDeciC": 0,
+              "maxTemperatureDeciC": 340,
               "waterMlPerDay": 1800,
               "nutrientsPerDay": 4
             },
             {
               "stage": "young",
-              "durationMs": 388800000,
+              "durationMs": 194400000,
               "minimumMass": 12,
               "assets": [
                 "flora.oak_tree.large"
@@ -4703,18 +4703,18 @@ export const WorldManifestFixtures: Readonly<Record<string, T.WorldManifest>> = 
               "height": 18,
               "canopyRadius": 0,
               "shadePermille": 0,
-              "minLightPermille": 100,
+              "minLightPermille": 80,
               "maxLightPermille": 1000,
-              "minMoisturePermille": 150,
-              "maxMoisturePermille": 920,
-              "minTemperatureDeciC": 40,
-              "maxTemperatureDeciC": 320,
+              "minMoisturePermille": 50,
+              "maxMoisturePermille": 1000,
+              "minTemperatureDeciC": 0,
+              "maxTemperatureDeciC": 340,
               "waterMlPerDay": 1800,
               "nutrientsPerDay": 4
             },
             {
               "stage": "mature",
-              "durationMs": 345600000,
+              "durationMs": 172800000,
               "minimumMass": 24,
               "assets": [
                 "flora.oak_tree.large"
@@ -4724,18 +4724,18 @@ export const WorldManifestFixtures: Readonly<Record<string, T.WorldManifest>> = 
               "height": 18,
               "canopyRadius": 4,
               "shadePermille": 540,
-              "minLightPermille": 100,
+              "minLightPermille": 80,
               "maxLightPermille": 1000,
-              "minMoisturePermille": 150,
-              "maxMoisturePermille": 920,
-              "minTemperatureDeciC": 40,
-              "maxTemperatureDeciC": 320,
+              "minMoisturePermille": 50,
+              "maxMoisturePermille": 1000,
+              "minTemperatureDeciC": 0,
+              "maxTemperatureDeciC": 340,
               "waterMlPerDay": 1800,
               "nutrientsPerDay": 4
             },
             {
               "stage": "fruiting",
-              "durationMs": 259200000,
+              "durationMs": 129600000,
               "minimumMass": 0,
               "assets": [
                 "flora.oak_tree.large"
@@ -4745,12 +4745,12 @@ export const WorldManifestFixtures: Readonly<Record<string, T.WorldManifest>> = 
               "height": 18,
               "canopyRadius": 4,
               "shadePermille": 540,
-              "minLightPermille": 100,
+              "minLightPermille": 80,
               "maxLightPermille": 1000,
-              "minMoisturePermille": 150,
-              "maxMoisturePermille": 920,
-              "minTemperatureDeciC": 40,
-              "maxTemperatureDeciC": 320,
+              "minMoisturePermille": 50,
+              "maxMoisturePermille": 1000,
+              "minTemperatureDeciC": 0,
+              "maxTemperatureDeciC": 340,
               "waterMlPerDay": 1800,
               "nutrientsPerDay": 4
             },
@@ -4766,12 +4766,12 @@ export const WorldManifestFixtures: Readonly<Record<string, T.WorldManifest>> = 
               "height": 18,
               "canopyRadius": 0,
               "shadePermille": 0,
-              "minLightPermille": 100,
+              "minLightPermille": 80,
               "maxLightPermille": 1000,
-              "minMoisturePermille": 150,
-              "maxMoisturePermille": 920,
-              "minTemperatureDeciC": 40,
-              "maxTemperatureDeciC": 320,
+              "minMoisturePermille": 50,
+              "maxMoisturePermille": 1000,
+              "minTemperatureDeciC": 0,
+              "maxTemperatureDeciC": 340,
               "waterMlPerDay": 0,
               "nutrientsPerDay": 0
             }
@@ -4782,11 +4782,11 @@ export const WorldManifestFixtures: Readonly<Record<string, T.WorldManifest>> = 
           "seedsPerRelease": 4,
           "viabilityMs": 5184000000,
           "maxAgeMs": 15552000000,
-          "stressToleranceMs": 86400000,
+          "stressToleranceMs": 172800000,
           "floodDepthMm": 125,
           "floodGraceMs": 1800000,
           "decayMs": 518400000,
-          "productionPerDay": 24,
+          "productionPerDay": 32,
           "maintenancePerDay": 1,
           "seedMass": 2,
           "seedNutrients": 1,
@@ -4898,7 +4898,7 @@ export const WorldManifestFixtures: Readonly<Record<string, T.WorldManifest>> = 
           "stages": [
             {
               "stage": "seed",
-              "durationMs": 21600000,
+              "durationMs": 10800000,
               "minimumMass": 0,
               "assets": [
                 "flora.shrub"
@@ -4908,18 +4908,18 @@ export const WorldManifestFixtures: Readonly<Record<string, T.WorldManifest>> = 
               "height": 2,
               "canopyRadius": 0,
               "shadePermille": 0,
-              "minLightPermille": 300,
+              "minLightPermille": 200,
               "maxLightPermille": 1000,
-              "minMoisturePermille": 180,
-              "maxMoisturePermille": 900,
-              "minTemperatureDeciC": 60,
-              "maxTemperatureDeciC": 340,
+              "minMoisturePermille": 80,
+              "maxMoisturePermille": 1000,
+              "minTemperatureDeciC": 20,
+              "maxTemperatureDeciC": 360,
               "waterMlPerDay": 0,
               "nutrientsPerDay": 0
             },
             {
               "stage": "sprout",
-              "durationMs": 86400000,
+              "durationMs": 43200000,
               "minimumMass": 4,
               "assets": [
                 "flora.shrub"
@@ -4929,18 +4929,18 @@ export const WorldManifestFixtures: Readonly<Record<string, T.WorldManifest>> = 
               "height": 2,
               "canopyRadius": 0,
               "shadePermille": 0,
-              "minLightPermille": 300,
+              "minLightPermille": 200,
               "maxLightPermille": 1000,
-              "minMoisturePermille": 180,
-              "maxMoisturePermille": 900,
-              "minTemperatureDeciC": 60,
-              "maxTemperatureDeciC": 340,
+              "minMoisturePermille": 80,
+              "maxMoisturePermille": 1000,
+              "minTemperatureDeciC": 20,
+              "maxTemperatureDeciC": 360,
               "waterMlPerDay": 1200,
-              "nutrientsPerDay": 6
+              "nutrientsPerDay": 3
             },
             {
               "stage": "young",
-              "durationMs": 129600000,
+              "durationMs": 64800000,
               "minimumMass": 12,
               "assets": [
                 "flora.shrub"
@@ -4950,18 +4950,18 @@ export const WorldManifestFixtures: Readonly<Record<string, T.WorldManifest>> = 
               "height": 2,
               "canopyRadius": 0,
               "shadePermille": 0,
-              "minLightPermille": 300,
+              "minLightPermille": 200,
               "maxLightPermille": 1000,
-              "minMoisturePermille": 180,
-              "maxMoisturePermille": 900,
-              "minTemperatureDeciC": 60,
-              "maxTemperatureDeciC": 340,
+              "minMoisturePermille": 80,
+              "maxMoisturePermille": 1000,
+              "minTemperatureDeciC": 20,
+              "maxTemperatureDeciC": 360,
               "waterMlPerDay": 1200,
-              "nutrientsPerDay": 6
+              "nutrientsPerDay": 3
             },
             {
               "stage": "mature",
-              "durationMs": 129600000,
+              "durationMs": 64800000,
               "minimumMass": 24,
               "assets": [
                 "flora.shrub"
@@ -4971,14 +4971,14 @@ export const WorldManifestFixtures: Readonly<Record<string, T.WorldManifest>> = 
               "height": 2,
               "canopyRadius": 2,
               "shadePermille": 160,
-              "minLightPermille": 300,
+              "minLightPermille": 200,
               "maxLightPermille": 1000,
-              "minMoisturePermille": 180,
-              "maxMoisturePermille": 900,
-              "minTemperatureDeciC": 60,
-              "maxTemperatureDeciC": 340,
+              "minMoisturePermille": 80,
+              "maxMoisturePermille": 1000,
+              "minTemperatureDeciC": 20,
+              "maxTemperatureDeciC": 360,
               "waterMlPerDay": 1200,
-              "nutrientsPerDay": 6,
+              "nutrientsPerDay": 3,
               "opening": {
                 "ageMs": 345600000,
                 "progressPermille": 350,
@@ -4995,7 +4995,7 @@ export const WorldManifestFixtures: Readonly<Record<string, T.WorldManifest>> = 
             },
             {
               "stage": "fruiting",
-              "durationMs": 129600000,
+              "durationMs": 64800000,
               "minimumMass": 0,
               "assets": [
                 "flora.shrub"
@@ -5005,14 +5005,14 @@ export const WorldManifestFixtures: Readonly<Record<string, T.WorldManifest>> = 
               "height": 2,
               "canopyRadius": 2,
               "shadePermille": 160,
-              "minLightPermille": 300,
+              "minLightPermille": 200,
               "maxLightPermille": 1000,
-              "minMoisturePermille": 180,
-              "maxMoisturePermille": 900,
-              "minTemperatureDeciC": 60,
-              "maxTemperatureDeciC": 340,
+              "minMoisturePermille": 80,
+              "maxMoisturePermille": 1000,
+              "minTemperatureDeciC": 20,
+              "maxTemperatureDeciC": 360,
               "waterMlPerDay": 1200,
-              "nutrientsPerDay": 6
+              "nutrientsPerDay": 3
             },
             {
               "stage": "withered",
@@ -5026,12 +5026,12 @@ export const WorldManifestFixtures: Readonly<Record<string, T.WorldManifest>> = 
               "height": 2,
               "canopyRadius": 0,
               "shadePermille": 0,
-              "minLightPermille": 300,
+              "minLightPermille": 200,
               "maxLightPermille": 1000,
-              "minMoisturePermille": 180,
-              "maxMoisturePermille": 900,
-              "minTemperatureDeciC": 60,
-              "maxTemperatureDeciC": 340,
+              "minMoisturePermille": 80,
+              "maxMoisturePermille": 1000,
+              "minTemperatureDeciC": 20,
+              "maxTemperatureDeciC": 360,
               "waterMlPerDay": 0,
               "nutrientsPerDay": 0
             }
@@ -5042,11 +5042,11 @@ export const WorldManifestFixtures: Readonly<Record<string, T.WorldManifest>> = 
           "seedsPerRelease": 5,
           "viabilityMs": 3240000000,
           "maxAgeMs": 3240000000,
-          "stressToleranceMs": 86400000,
+          "stressToleranceMs": 172800000,
           "floodDepthMm": 125,
           "floodGraceMs": 1800000,
           "decayMs": 259200000,
-          "productionPerDay": 24,
+          "productionPerDay": 27,
           "maintenancePerDay": 1,
           "seedMass": 2,
           "seedNutrients": 1,
@@ -5099,7 +5099,7 @@ export const WorldManifestFixtures: Readonly<Record<string, T.WorldManifest>> = 
           "stages": [
             {
               "stage": "seed",
-              "durationMs": 21600000,
+              "durationMs": 43200000,
               "minimumMass": 0,
               "assets": [
                 "flora.pine.small"
@@ -5109,18 +5109,18 @@ export const WorldManifestFixtures: Readonly<Record<string, T.WorldManifest>> = 
               "height": 13,
               "canopyRadius": 0,
               "shadePermille": 0,
-              "minLightPermille": 100,
+              "minLightPermille": 80,
               "maxLightPermille": 1000,
-              "minMoisturePermille": 150,
-              "maxMoisturePermille": 920,
-              "minTemperatureDeciC": 40,
-              "maxTemperatureDeciC": 320,
+              "minMoisturePermille": 50,
+              "maxMoisturePermille": 1000,
+              "minTemperatureDeciC": 0,
+              "maxTemperatureDeciC": 340,
               "waterMlPerDay": 0,
               "nutrientsPerDay": 0
             },
             {
               "stage": "sprout",
-              "durationMs": 129600000,
+              "durationMs": 64800000,
               "minimumMass": 4,
               "assets": [
                 "flora.pine.small"
@@ -5130,18 +5130,18 @@ export const WorldManifestFixtures: Readonly<Record<string, T.WorldManifest>> = 
               "height": 13,
               "canopyRadius": 0,
               "shadePermille": 0,
-              "minLightPermille": 100,
+              "minLightPermille": 80,
               "maxLightPermille": 1000,
-              "minMoisturePermille": 150,
-              "maxMoisturePermille": 920,
-              "minTemperatureDeciC": 40,
-              "maxTemperatureDeciC": 320,
+              "minMoisturePermille": 50,
+              "maxMoisturePermille": 1000,
+              "minTemperatureDeciC": 0,
+              "maxTemperatureDeciC": 340,
               "waterMlPerDay": 1800,
-              "nutrientsPerDay": 4
+              "nutrientsPerDay": 2
             },
             {
               "stage": "young",
-              "durationMs": 388800000,
+              "durationMs": 194400000,
               "minimumMass": 12,
               "assets": [
                 "flora.pine.small"
@@ -5151,14 +5151,14 @@ export const WorldManifestFixtures: Readonly<Record<string, T.WorldManifest>> = 
               "height": 13,
               "canopyRadius": 0,
               "shadePermille": 0,
-              "minLightPermille": 100,
+              "minLightPermille": 80,
               "maxLightPermille": 1000,
-              "minMoisturePermille": 150,
-              "maxMoisturePermille": 920,
-              "minTemperatureDeciC": 40,
-              "maxTemperatureDeciC": 320,
+              "minMoisturePermille": 50,
+              "maxMoisturePermille": 1000,
+              "minTemperatureDeciC": 0,
+              "maxTemperatureDeciC": 340,
               "waterMlPerDay": 1800,
-              "nutrientsPerDay": 4,
+              "nutrientsPerDay": 2,
               "opening": {
                 "ageMs": 216000000,
                 "progressPermille": 130,
@@ -5179,7 +5179,7 @@ export const WorldManifestFixtures: Readonly<Record<string, T.WorldManifest>> = 
             },
             {
               "stage": "mature",
-              "durationMs": 345600000,
+              "durationMs": 172800000,
               "minimumMass": 24,
               "assets": [
                 "flora.pine.tall"
@@ -5189,14 +5189,14 @@ export const WorldManifestFixtures: Readonly<Record<string, T.WorldManifest>> = 
               "height": 20,
               "canopyRadius": 4,
               "shadePermille": 540,
-              "minLightPermille": 100,
+              "minLightPermille": 80,
               "maxLightPermille": 1000,
-              "minMoisturePermille": 150,
-              "maxMoisturePermille": 920,
-              "minTemperatureDeciC": 40,
-              "maxTemperatureDeciC": 320,
+              "minMoisturePermille": 50,
+              "maxMoisturePermille": 1000,
+              "minTemperatureDeciC": 0,
+              "maxTemperatureDeciC": 340,
               "waterMlPerDay": 1800,
-              "nutrientsPerDay": 4,
+              "nutrientsPerDay": 2,
               "opening": {
                 "ageMs": 3542400000,
                 "progressPermille": 110,
@@ -5221,7 +5221,7 @@ export const WorldManifestFixtures: Readonly<Record<string, T.WorldManifest>> = 
             },
             {
               "stage": "fruiting",
-              "durationMs": 259200000,
+              "durationMs": 129600000,
               "minimumMass": 0,
               "assets": [
                 "flora.pine.tall"
@@ -5231,14 +5231,14 @@ export const WorldManifestFixtures: Readonly<Record<string, T.WorldManifest>> = 
               "height": 20,
               "canopyRadius": 4,
               "shadePermille": 540,
-              "minLightPermille": 100,
+              "minLightPermille": 80,
               "maxLightPermille": 1000,
-              "minMoisturePermille": 150,
-              "maxMoisturePermille": 920,
-              "minTemperatureDeciC": 40,
-              "maxTemperatureDeciC": 320,
+              "minMoisturePermille": 50,
+              "maxMoisturePermille": 1000,
+              "minTemperatureDeciC": 0,
+              "maxTemperatureDeciC": 340,
               "waterMlPerDay": 1800,
-              "nutrientsPerDay": 4
+              "nutrientsPerDay": 2
             },
             {
               "stage": "withered",
@@ -5252,12 +5252,12 @@ export const WorldManifestFixtures: Readonly<Record<string, T.WorldManifest>> = 
               "height": 13,
               "canopyRadius": 0,
               "shadePermille": 0,
-              "minLightPermille": 100,
+              "minLightPermille": 80,
               "maxLightPermille": 1000,
-              "minMoisturePermille": 150,
-              "maxMoisturePermille": 920,
-              "minTemperatureDeciC": 40,
-              "maxTemperatureDeciC": 320,
+              "minMoisturePermille": 50,
+              "maxMoisturePermille": 1000,
+              "minTemperatureDeciC": 0,
+              "maxTemperatureDeciC": 340,
               "waterMlPerDay": 0,
               "nutrientsPerDay": 0
             }
@@ -5268,11 +5268,11 @@ export const WorldManifestFixtures: Readonly<Record<string, T.WorldManifest>> = 
           "seedsPerRelease": 4,
           "viabilityMs": 5184000000,
           "maxAgeMs": 15552000000,
-          "stressToleranceMs": 86400000,
+          "stressToleranceMs": 172800000,
           "floodDepthMm": 125,
           "floodGraceMs": 1800000,
           "decayMs": 518400000,
-          "productionPerDay": 24,
+          "productionPerDay": 32,
           "maintenancePerDay": 1,
           "seedMass": 2,
           "seedNutrients": 1,
@@ -5360,7 +5360,7 @@ export const WorldManifestFixtures: Readonly<Record<string, T.WorldManifest>> = 
           "stages": [
             {
               "stage": "seed",
-              "durationMs": 21600000,
+              "durationMs": 43200000,
               "minimumMass": 0,
               "assets": [
                 "flora.birch.small"
@@ -5370,18 +5370,18 @@ export const WorldManifestFixtures: Readonly<Record<string, T.WorldManifest>> = 
               "height": 7,
               "canopyRadius": 0,
               "shadePermille": 0,
-              "minLightPermille": 100,
+              "minLightPermille": 80,
               "maxLightPermille": 1000,
-              "minMoisturePermille": 150,
-              "maxMoisturePermille": 920,
-              "minTemperatureDeciC": 40,
-              "maxTemperatureDeciC": 320,
+              "minMoisturePermille": 50,
+              "maxMoisturePermille": 1000,
+              "minTemperatureDeciC": 0,
+              "maxTemperatureDeciC": 340,
               "waterMlPerDay": 0,
               "nutrientsPerDay": 0
             },
             {
               "stage": "sprout",
-              "durationMs": 129600000,
+              "durationMs": 64800000,
               "minimumMass": 4,
               "assets": [
                 "flora.birch.small"
@@ -5391,18 +5391,18 @@ export const WorldManifestFixtures: Readonly<Record<string, T.WorldManifest>> = 
               "height": 7,
               "canopyRadius": 0,
               "shadePermille": 0,
-              "minLightPermille": 100,
+              "minLightPermille": 80,
               "maxLightPermille": 1000,
-              "minMoisturePermille": 150,
-              "maxMoisturePermille": 920,
-              "minTemperatureDeciC": 40,
-              "maxTemperatureDeciC": 320,
+              "minMoisturePermille": 50,
+              "maxMoisturePermille": 1000,
+              "minTemperatureDeciC": 0,
+              "maxTemperatureDeciC": 340,
               "waterMlPerDay": 1800,
-              "nutrientsPerDay": 4
+              "nutrientsPerDay": 2
             },
             {
               "stage": "young",
-              "durationMs": 388800000,
+              "durationMs": 194400000,
               "minimumMass": 12,
               "assets": [
                 "flora.birch.small"
@@ -5412,14 +5412,14 @@ export const WorldManifestFixtures: Readonly<Record<string, T.WorldManifest>> = 
               "height": 7,
               "canopyRadius": 0,
               "shadePermille": 0,
-              "minLightPermille": 100,
+              "minLightPermille": 80,
               "maxLightPermille": 1000,
-              "minMoisturePermille": 150,
-              "maxMoisturePermille": 920,
-              "minTemperatureDeciC": 40,
-              "maxTemperatureDeciC": 320,
+              "minMoisturePermille": 50,
+              "maxMoisturePermille": 1000,
+              "minTemperatureDeciC": 0,
+              "maxTemperatureDeciC": 340,
               "waterMlPerDay": 1800,
-              "nutrientsPerDay": 4,
+              "nutrientsPerDay": 2,
               "opening": {
                 "ageMs": 259200000,
                 "progressPermille": 260,
@@ -5440,7 +5440,7 @@ export const WorldManifestFixtures: Readonly<Record<string, T.WorldManifest>> = 
             },
             {
               "stage": "mature",
-              "durationMs": 345600000,
+              "durationMs": 172800000,
               "minimumMass": 24,
               "assets": [
                 "flora.birch"
@@ -5450,14 +5450,14 @@ export const WorldManifestFixtures: Readonly<Record<string, T.WorldManifest>> = 
               "height": 12,
               "canopyRadius": 4,
               "shadePermille": 540,
-              "minLightPermille": 100,
+              "minLightPermille": 80,
               "maxLightPermille": 1000,
-              "minMoisturePermille": 150,
-              "maxMoisturePermille": 920,
-              "minTemperatureDeciC": 40,
-              "maxTemperatureDeciC": 320,
+              "minMoisturePermille": 50,
+              "maxMoisturePermille": 1000,
+              "minTemperatureDeciC": 0,
+              "maxTemperatureDeciC": 340,
               "waterMlPerDay": 1800,
-              "nutrientsPerDay": 4,
+              "nutrientsPerDay": 2,
               "opening": {
                 "ageMs": 2419200000,
                 "progressPermille": 220,
@@ -5478,7 +5478,7 @@ export const WorldManifestFixtures: Readonly<Record<string, T.WorldManifest>> = 
             },
             {
               "stage": "fruiting",
-              "durationMs": 259200000,
+              "durationMs": 129600000,
               "minimumMass": 0,
               "assets": [
                 "flora.birch"
@@ -5488,14 +5488,14 @@ export const WorldManifestFixtures: Readonly<Record<string, T.WorldManifest>> = 
               "height": 12,
               "canopyRadius": 4,
               "shadePermille": 540,
-              "minLightPermille": 100,
+              "minLightPermille": 80,
               "maxLightPermille": 1000,
-              "minMoisturePermille": 150,
-              "maxMoisturePermille": 920,
-              "minTemperatureDeciC": 40,
-              "maxTemperatureDeciC": 320,
+              "minMoisturePermille": 50,
+              "maxMoisturePermille": 1000,
+              "minTemperatureDeciC": 0,
+              "maxTemperatureDeciC": 340,
               "waterMlPerDay": 1800,
-              "nutrientsPerDay": 4
+              "nutrientsPerDay": 2
             },
             {
               "stage": "withered",
@@ -5509,12 +5509,12 @@ export const WorldManifestFixtures: Readonly<Record<string, T.WorldManifest>> = 
               "height": 7,
               "canopyRadius": 0,
               "shadePermille": 0,
-              "minLightPermille": 100,
+              "minLightPermille": 80,
               "maxLightPermille": 1000,
-              "minMoisturePermille": 150,
-              "maxMoisturePermille": 920,
-              "minTemperatureDeciC": 40,
-              "maxTemperatureDeciC": 320,
+              "minMoisturePermille": 50,
+              "maxMoisturePermille": 1000,
+              "minTemperatureDeciC": 0,
+              "maxTemperatureDeciC": 340,
               "waterMlPerDay": 0,
               "nutrientsPerDay": 0
             }
@@ -5525,11 +5525,11 @@ export const WorldManifestFixtures: Readonly<Record<string, T.WorldManifest>> = 
           "seedsPerRelease": 4,
           "viabilityMs": 5184000000,
           "maxAgeMs": 15552000000,
-          "stressToleranceMs": 86400000,
+          "stressToleranceMs": 172800000,
           "floodDepthMm": 125,
           "floodGraceMs": 1800000,
           "decayMs": 518400000,
-          "productionPerDay": 24,
+          "productionPerDay": 32,
           "maintenancePerDay": 1,
           "seedMass": 2,
           "seedNutrients": 1,
@@ -5604,7 +5604,7 @@ export const WorldManifestFixtures: Readonly<Record<string, T.WorldManifest>> = 
           "stages": [
             {
               "stage": "seed",
-              "durationMs": 21600000,
+              "durationMs": 43200000,
               "minimumMass": 0,
               "assets": [
                 "flora.tree.round_small"
@@ -5614,18 +5614,18 @@ export const WorldManifestFixtures: Readonly<Record<string, T.WorldManifest>> = 
               "height": 12,
               "canopyRadius": 0,
               "shadePermille": 0,
-              "minLightPermille": 100,
+              "minLightPermille": 80,
               "maxLightPermille": 1000,
-              "minMoisturePermille": 150,
-              "maxMoisturePermille": 920,
-              "minTemperatureDeciC": 40,
-              "maxTemperatureDeciC": 320,
+              "minMoisturePermille": 50,
+              "maxMoisturePermille": 1000,
+              "minTemperatureDeciC": 0,
+              "maxTemperatureDeciC": 340,
               "waterMlPerDay": 0,
               "nutrientsPerDay": 0
             },
             {
               "stage": "sprout",
-              "durationMs": 129600000,
+              "durationMs": 64800000,
               "minimumMass": 4,
               "assets": [
                 "flora.tree.round_small"
@@ -5635,18 +5635,18 @@ export const WorldManifestFixtures: Readonly<Record<string, T.WorldManifest>> = 
               "height": 12,
               "canopyRadius": 0,
               "shadePermille": 0,
-              "minLightPermille": 100,
+              "minLightPermille": 80,
               "maxLightPermille": 1000,
-              "minMoisturePermille": 150,
-              "maxMoisturePermille": 920,
-              "minTemperatureDeciC": 40,
-              "maxTemperatureDeciC": 320,
+              "minMoisturePermille": 50,
+              "maxMoisturePermille": 1000,
+              "minTemperatureDeciC": 0,
+              "maxTemperatureDeciC": 340,
               "waterMlPerDay": 1800,
-              "nutrientsPerDay": 4
+              "nutrientsPerDay": 2
             },
             {
               "stage": "young",
-              "durationMs": 388800000,
+              "durationMs": 194400000,
               "minimumMass": 12,
               "assets": [
                 "flora.tree.round_small"
@@ -5656,14 +5656,14 @@ export const WorldManifestFixtures: Readonly<Record<string, T.WorldManifest>> = 
               "height": 12,
               "canopyRadius": 0,
               "shadePermille": 0,
-              "minLightPermille": 100,
+              "minLightPermille": 80,
               "maxLightPermille": 1000,
-              "minMoisturePermille": 150,
-              "maxMoisturePermille": 920,
-              "minTemperatureDeciC": 40,
-              "maxTemperatureDeciC": 320,
+              "minMoisturePermille": 50,
+              "maxMoisturePermille": 1000,
+              "minTemperatureDeciC": 0,
+              "maxTemperatureDeciC": 340,
               "waterMlPerDay": 1800,
-              "nutrientsPerDay": 4,
+              "nutrientsPerDay": 2,
               "opening": {
                 "ageMs": 302400000,
                 "progressPermille": 390,
@@ -5684,7 +5684,7 @@ export const WorldManifestFixtures: Readonly<Record<string, T.WorldManifest>> = 
             },
             {
               "stage": "mature",
-              "durationMs": 345600000,
+              "durationMs": 172800000,
               "minimumMass": 24,
               "assets": [
                 "flora.tree.round"
@@ -5694,14 +5694,14 @@ export const WorldManifestFixtures: Readonly<Record<string, T.WorldManifest>> = 
               "height": 16,
               "canopyRadius": 4,
               "shadePermille": 540,
-              "minLightPermille": 100,
+              "minLightPermille": 80,
               "maxLightPermille": 1000,
-              "minMoisturePermille": 150,
-              "maxMoisturePermille": 920,
-              "minTemperatureDeciC": 40,
-              "maxTemperatureDeciC": 320,
+              "minMoisturePermille": 50,
+              "maxMoisturePermille": 1000,
+              "minTemperatureDeciC": 0,
+              "maxTemperatureDeciC": 340,
               "waterMlPerDay": 1800,
-              "nutrientsPerDay": 4,
+              "nutrientsPerDay": 2,
               "opening": {
                 "ageMs": 5832000000,
                 "progressPermille": 330,
@@ -5722,7 +5722,7 @@ export const WorldManifestFixtures: Readonly<Record<string, T.WorldManifest>> = 
             },
             {
               "stage": "fruiting",
-              "durationMs": 259200000,
+              "durationMs": 129600000,
               "minimumMass": 0,
               "assets": [
                 "flora.tree.round"
@@ -5732,14 +5732,14 @@ export const WorldManifestFixtures: Readonly<Record<string, T.WorldManifest>> = 
               "height": 16,
               "canopyRadius": 4,
               "shadePermille": 540,
-              "minLightPermille": 100,
+              "minLightPermille": 80,
               "maxLightPermille": 1000,
-              "minMoisturePermille": 150,
-              "maxMoisturePermille": 920,
-              "minTemperatureDeciC": 40,
-              "maxTemperatureDeciC": 320,
+              "minMoisturePermille": 50,
+              "maxMoisturePermille": 1000,
+              "minTemperatureDeciC": 0,
+              "maxTemperatureDeciC": 340,
               "waterMlPerDay": 1800,
-              "nutrientsPerDay": 4
+              "nutrientsPerDay": 2
             },
             {
               "stage": "withered",
@@ -5753,12 +5753,12 @@ export const WorldManifestFixtures: Readonly<Record<string, T.WorldManifest>> = 
               "height": 12,
               "canopyRadius": 0,
               "shadePermille": 0,
-              "minLightPermille": 100,
+              "minLightPermille": 80,
               "maxLightPermille": 1000,
-              "minMoisturePermille": 150,
-              "maxMoisturePermille": 920,
-              "minTemperatureDeciC": 40,
-              "maxTemperatureDeciC": 320,
+              "minMoisturePermille": 50,
+              "maxMoisturePermille": 1000,
+              "minTemperatureDeciC": 0,
+              "maxTemperatureDeciC": 340,
               "waterMlPerDay": 0,
               "nutrientsPerDay": 0
             }
@@ -5769,11 +5769,11 @@ export const WorldManifestFixtures: Readonly<Record<string, T.WorldManifest>> = 
           "seedsPerRelease": 4,
           "viabilityMs": 5184000000,
           "maxAgeMs": 15552000000,
-          "stressToleranceMs": 86400000,
+          "stressToleranceMs": 172800000,
           "floodDepthMm": 125,
           "floodGraceMs": 1800000,
           "decayMs": 518400000,
-          "productionPerDay": 24,
+          "productionPerDay": 32,
           "maintenancePerDay": 1,
           "seedMass": 2,
           "seedNutrients": 1,
@@ -5848,7 +5848,7 @@ export const WorldManifestFixtures: Readonly<Record<string, T.WorldManifest>> = 
           "stages": [
             {
               "stage": "seed",
-              "durationMs": 21600000,
+              "durationMs": 43200000,
               "minimumMass": 0,
               "assets": [
                 "flora.maple"
@@ -5858,18 +5858,18 @@ export const WorldManifestFixtures: Readonly<Record<string, T.WorldManifest>> = 
               "height": 11,
               "canopyRadius": 0,
               "shadePermille": 0,
-              "minLightPermille": 100,
+              "minLightPermille": 80,
               "maxLightPermille": 1000,
-              "minMoisturePermille": 150,
-              "maxMoisturePermille": 920,
-              "minTemperatureDeciC": 40,
-              "maxTemperatureDeciC": 320,
+              "minMoisturePermille": 50,
+              "maxMoisturePermille": 1000,
+              "minTemperatureDeciC": 0,
+              "maxTemperatureDeciC": 340,
               "waterMlPerDay": 0,
               "nutrientsPerDay": 0
             },
             {
               "stage": "sprout",
-              "durationMs": 129600000,
+              "durationMs": 64800000,
               "minimumMass": 4,
               "assets": [
                 "flora.maple"
@@ -5879,18 +5879,18 @@ export const WorldManifestFixtures: Readonly<Record<string, T.WorldManifest>> = 
               "height": 11,
               "canopyRadius": 0,
               "shadePermille": 0,
-              "minLightPermille": 100,
+              "minLightPermille": 80,
               "maxLightPermille": 1000,
-              "minMoisturePermille": 150,
-              "maxMoisturePermille": 920,
-              "minTemperatureDeciC": 40,
-              "maxTemperatureDeciC": 320,
+              "minMoisturePermille": 50,
+              "maxMoisturePermille": 1000,
+              "minTemperatureDeciC": 0,
+              "maxTemperatureDeciC": 340,
               "waterMlPerDay": 1800,
-              "nutrientsPerDay": 4
+              "nutrientsPerDay": 2
             },
             {
               "stage": "young",
-              "durationMs": 388800000,
+              "durationMs": 194400000,
               "minimumMass": 12,
               "assets": [
                 "flora.maple"
@@ -5900,18 +5900,18 @@ export const WorldManifestFixtures: Readonly<Record<string, T.WorldManifest>> = 
               "height": 11,
               "canopyRadius": 0,
               "shadePermille": 0,
-              "minLightPermille": 100,
+              "minLightPermille": 80,
               "maxLightPermille": 1000,
-              "minMoisturePermille": 150,
-              "maxMoisturePermille": 920,
-              "minTemperatureDeciC": 40,
-              "maxTemperatureDeciC": 320,
+              "minMoisturePermille": 50,
+              "maxMoisturePermille": 1000,
+              "minTemperatureDeciC": 0,
+              "maxTemperatureDeciC": 340,
               "waterMlPerDay": 1800,
-              "nutrientsPerDay": 4
+              "nutrientsPerDay": 2
             },
             {
               "stage": "mature",
-              "durationMs": 345600000,
+              "durationMs": 172800000,
               "minimumMass": 24,
               "assets": [
                 "flora.maple"
@@ -5921,14 +5921,14 @@ export const WorldManifestFixtures: Readonly<Record<string, T.WorldManifest>> = 
               "height": 11,
               "canopyRadius": 4,
               "shadePermille": 540,
-              "minLightPermille": 100,
+              "minLightPermille": 80,
               "maxLightPermille": 1000,
-              "minMoisturePermille": 150,
-              "maxMoisturePermille": 920,
-              "minTemperatureDeciC": 40,
-              "maxTemperatureDeciC": 320,
+              "minMoisturePermille": 50,
+              "maxMoisturePermille": 1000,
+              "minTemperatureDeciC": 0,
+              "maxTemperatureDeciC": 340,
               "waterMlPerDay": 1800,
-              "nutrientsPerDay": 4,
+              "nutrientsPerDay": 2,
               "opening": {
                 "ageMs": 4968000000,
                 "progressPermille": 440,
@@ -5949,7 +5949,7 @@ export const WorldManifestFixtures: Readonly<Record<string, T.WorldManifest>> = 
             },
             {
               "stage": "fruiting",
-              "durationMs": 259200000,
+              "durationMs": 129600000,
               "minimumMass": 0,
               "assets": [
                 "flora.maple"
@@ -5959,14 +5959,14 @@ export const WorldManifestFixtures: Readonly<Record<string, T.WorldManifest>> = 
               "height": 11,
               "canopyRadius": 4,
               "shadePermille": 540,
-              "minLightPermille": 100,
+              "minLightPermille": 80,
               "maxLightPermille": 1000,
-              "minMoisturePermille": 150,
-              "maxMoisturePermille": 920,
-              "minTemperatureDeciC": 40,
-              "maxTemperatureDeciC": 320,
+              "minMoisturePermille": 50,
+              "maxMoisturePermille": 1000,
+              "minTemperatureDeciC": 0,
+              "maxTemperatureDeciC": 340,
               "waterMlPerDay": 1800,
-              "nutrientsPerDay": 4
+              "nutrientsPerDay": 2
             },
             {
               "stage": "withered",
@@ -5980,12 +5980,12 @@ export const WorldManifestFixtures: Readonly<Record<string, T.WorldManifest>> = 
               "height": 11,
               "canopyRadius": 0,
               "shadePermille": 0,
-              "minLightPermille": 100,
+              "minLightPermille": 80,
               "maxLightPermille": 1000,
-              "minMoisturePermille": 150,
-              "maxMoisturePermille": 920,
-              "minTemperatureDeciC": 40,
-              "maxTemperatureDeciC": 320,
+              "minMoisturePermille": 50,
+              "maxMoisturePermille": 1000,
+              "minTemperatureDeciC": 0,
+              "maxTemperatureDeciC": 340,
               "waterMlPerDay": 0,
               "nutrientsPerDay": 0
             }
@@ -5996,11 +5996,11 @@ export const WorldManifestFixtures: Readonly<Record<string, T.WorldManifest>> = 
           "seedsPerRelease": 4,
           "viabilityMs": 5184000000,
           "maxAgeMs": 15552000000,
-          "stressToleranceMs": 86400000,
+          "stressToleranceMs": 172800000,
           "floodDepthMm": 125,
           "floodGraceMs": 1800000,
           "decayMs": 518400000,
-          "productionPerDay": 24,
+          "productionPerDay": 32,
           "maintenancePerDay": 1,
           "seedMass": 2,
           "seedNutrients": 1,
@@ -6074,7 +6074,7 @@ export const WorldManifestFixtures: Readonly<Record<string, T.WorldManifest>> = 
           "stages": [
             {
               "stage": "seed",
-              "durationMs": 21600000,
+              "durationMs": 43200000,
               "minimumMass": 0,
               "assets": [
                 "flora.apple_tree"
@@ -6084,18 +6084,18 @@ export const WorldManifestFixtures: Readonly<Record<string, T.WorldManifest>> = 
               "height": 7,
               "canopyRadius": 0,
               "shadePermille": 0,
-              "minLightPermille": 100,
+              "minLightPermille": 80,
               "maxLightPermille": 1000,
-              "minMoisturePermille": 150,
-              "maxMoisturePermille": 920,
-              "minTemperatureDeciC": 40,
-              "maxTemperatureDeciC": 320,
+              "minMoisturePermille": 50,
+              "maxMoisturePermille": 1000,
+              "minTemperatureDeciC": 0,
+              "maxTemperatureDeciC": 340,
               "waterMlPerDay": 0,
               "nutrientsPerDay": 0
             },
             {
               "stage": "sprout",
-              "durationMs": 129600000,
+              "durationMs": 64800000,
               "minimumMass": 4,
               "assets": [
                 "flora.apple_tree"
@@ -6105,18 +6105,18 @@ export const WorldManifestFixtures: Readonly<Record<string, T.WorldManifest>> = 
               "height": 7,
               "canopyRadius": 0,
               "shadePermille": 0,
-              "minLightPermille": 100,
+              "minLightPermille": 80,
               "maxLightPermille": 1000,
-              "minMoisturePermille": 150,
-              "maxMoisturePermille": 920,
-              "minTemperatureDeciC": 40,
-              "maxTemperatureDeciC": 320,
+              "minMoisturePermille": 50,
+              "maxMoisturePermille": 1000,
+              "minTemperatureDeciC": 0,
+              "maxTemperatureDeciC": 340,
               "waterMlPerDay": 1800,
-              "nutrientsPerDay": 4
+              "nutrientsPerDay": 2
             },
             {
               "stage": "young",
-              "durationMs": 388800000,
+              "durationMs": 194400000,
               "minimumMass": 12,
               "assets": [
                 "flora.apple_tree"
@@ -6126,18 +6126,18 @@ export const WorldManifestFixtures: Readonly<Record<string, T.WorldManifest>> = 
               "height": 7,
               "canopyRadius": 0,
               "shadePermille": 0,
-              "minLightPermille": 100,
+              "minLightPermille": 80,
               "maxLightPermille": 1000,
-              "minMoisturePermille": 150,
-              "maxMoisturePermille": 920,
-              "minTemperatureDeciC": 40,
-              "maxTemperatureDeciC": 320,
+              "minMoisturePermille": 50,
+              "maxMoisturePermille": 1000,
+              "minTemperatureDeciC": 0,
+              "maxTemperatureDeciC": 340,
               "waterMlPerDay": 1800,
-              "nutrientsPerDay": 4
+              "nutrientsPerDay": 2
             },
             {
               "stage": "mature",
-              "durationMs": 345600000,
+              "durationMs": 172800000,
               "minimumMass": 24,
               "assets": [
                 "flora.apple_tree"
@@ -6147,18 +6147,18 @@ export const WorldManifestFixtures: Readonly<Record<string, T.WorldManifest>> = 
               "height": 7,
               "canopyRadius": 4,
               "shadePermille": 540,
-              "minLightPermille": 100,
+              "minLightPermille": 80,
               "maxLightPermille": 1000,
-              "minMoisturePermille": 150,
-              "maxMoisturePermille": 920,
-              "minTemperatureDeciC": 40,
-              "maxTemperatureDeciC": 320,
+              "minMoisturePermille": 50,
+              "maxMoisturePermille": 1000,
+              "minTemperatureDeciC": 0,
+              "maxTemperatureDeciC": 340,
               "waterMlPerDay": 1800,
-              "nutrientsPerDay": 4
+              "nutrientsPerDay": 2
             },
             {
               "stage": "fruiting",
-              "durationMs": 259200000,
+              "durationMs": 129600000,
               "minimumMass": 0,
               "assets": [
                 "flora.apple_tree"
@@ -6168,14 +6168,14 @@ export const WorldManifestFixtures: Readonly<Record<string, T.WorldManifest>> = 
               "height": 7,
               "canopyRadius": 4,
               "shadePermille": 540,
-              "minLightPermille": 100,
+              "minLightPermille": 80,
               "maxLightPermille": 1000,
-              "minMoisturePermille": 150,
-              "maxMoisturePermille": 920,
-              "minTemperatureDeciC": 40,
-              "maxTemperatureDeciC": 320,
+              "minMoisturePermille": 50,
+              "maxMoisturePermille": 1000,
+              "minTemperatureDeciC": 0,
+              "maxTemperatureDeciC": 340,
               "waterMlPerDay": 1800,
-              "nutrientsPerDay": 4,
+              "nutrientsPerDay": 2,
               "opening": {
                 "ageMs": 1166400000,
                 "progressPermille": 550,
@@ -6214,12 +6214,12 @@ export const WorldManifestFixtures: Readonly<Record<string, T.WorldManifest>> = 
               "height": 7,
               "canopyRadius": 0,
               "shadePermille": 0,
-              "minLightPermille": 100,
+              "minLightPermille": 80,
               "maxLightPermille": 1000,
-              "minMoisturePermille": 150,
-              "maxMoisturePermille": 920,
-              "minTemperatureDeciC": 40,
-              "maxTemperatureDeciC": 320,
+              "minMoisturePermille": 50,
+              "maxMoisturePermille": 1000,
+              "minTemperatureDeciC": 0,
+              "maxTemperatureDeciC": 340,
               "waterMlPerDay": 0,
               "nutrientsPerDay": 0
             }
@@ -6230,11 +6230,11 @@ export const WorldManifestFixtures: Readonly<Record<string, T.WorldManifest>> = 
           "seedsPerRelease": 4,
           "viabilityMs": 5184000000,
           "maxAgeMs": 15552000000,
-          "stressToleranceMs": 86400000,
+          "stressToleranceMs": 172800000,
           "floodDepthMm": 125,
           "floodGraceMs": 1800000,
           "decayMs": 518400000,
-          "productionPerDay": 24,
+          "productionPerDay": 32,
           "maintenancePerDay": 1,
           "seedMass": 2,
           "seedNutrients": 1,
