@@ -5,7 +5,7 @@ const root = fileURLToPath(new URL('../../../', import.meta.url))
 const three = root + 'apps/web/node_modules/three/'
 const pages = [
   ['Overview', '/'], ['Project roadmap', '/roadmap'], ['Architecture', '/architecture'],
-  ['Simulation replay', '/simulation'], ['3D models', '/models'], ['Actions', '/actions'],
+  ['World Lab', '/lab'], ['Simulation replay', '/simulation'], ['3D models', '/models'], ['Actions', '/actions'],
   ['Materials', '/materials'], ['Recipes', '/recipes'], ['World settings', '/world']
 ]
 refreshReference(root)
@@ -28,9 +28,9 @@ export default {
   themeConfig: {
     siteTitle: 'Symbios / Field guide',
     search: { provider: 'local' },
-    nav: [{ text: 'Roadmap', link: '/roadmap' }, { text: 'Model gallery', link: '/models' }],
-    sidebar: [{ text: 'Field guide', items: pages.slice(0, 5).map(([text,link]) => ({ text, link })) },
-      { text: 'Island reference', items: pages.slice(5).map(([text,link]) => ({ text, link })) }],
+    nav: [{ text: 'World Lab', link: '/lab' }, { text: 'Roadmap', link: '/roadmap' }, { text: 'Model gallery', link: '/models' }],
+    sidebar: [{ text: 'Field guide', items: pages.slice(0, 6).map(([text,link]) => ({ text, link })) },
+      { text: 'Island reference', items: pages.slice(6).map(([text,link]) => ({ text, link })) }],
     outline: { level: 2, label: 'On this page' },
     docFooter: { prev: 'Previous', next: 'Next' }
   },

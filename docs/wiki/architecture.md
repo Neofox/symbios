@@ -4,20 +4,38 @@ import ArchitectureFlow from './components/ArchitectureFlow.vue'
 
 # How the island runs
 
-Go owns the world. A browser can join, inspect it, and leave while simulation continues. Follow a scripted action through the current system, or switch to the planned cognition path.
+Go owns world state. Closing the observer leaves the simulation running. Follow a script, trace rain through the ground or preview the planned cognition path.
 
 <ArchitectureFlow />
 
 ## One simulation step
 
-The runtime advances the world on a fixed clock. On this branch the liquid system runs before the action system. A dig can open a new flow path. The next due water step can fill it and produce a separate event. [Step through a recorded example](/simulation).
+Live play, recovery and [World Lab](/lab) use the same scheduled kernel. The installed worlds advance in 100 ms steps. At tick 3,000 all five systems run in this order.
+
+| System | Law | Every | What changes |
+| --- | ---: | ---: | --- |
+| Weather | 1 | 3,000 ticks | Each quadrant samples temperature, humidity, light, clouds, wind and rain. |
+| Rain | 2 | 5 ticks | Elapsed rainfall enters the field budget once. Fractional amounts carry forward. |
+| Soil | 1 | 3,000 ticks | Root zones exchange water and heat. Plants draw water and nutrients. |
+| Liquids | 4 | 5 ticks | Go admits bounded external sources, settles field exchanges and moves water. |
+| Actions | 2 | 1 tick | Go moves the creature and resolves its actions. |
+
+A dig can open a path after liquids have run. The next water step can fill it and produce a separate event. [Step through a recorded breach](/simulation).
+
+## What an observer sees
+
+The live browser receives a snapshot, subsequent changes and durable events. It verifies a block download against the snapshot. Each creature receives a smaller [local observation](/actions). The private viewer pairs its own sample with the matching snapshot, tick and event cursor. That keeps exact soil and plant readings inside the experiment.
 
 ## Where the mind fits
 
-The standalone TypeScript worker receives a bounded observation. Its rule-based provider can choose a proposal locally. Budgeted requests can use the OpenAI Responses adapter when configured. Model IDs come from operator configuration. The checkout’s example prices and IDs are synthetic. Production scheduling, persistent personal goals, and memory retrieval belong to the later creature phase.
+The standalone TypeScript worker can propose a plan using local rules or a budgeted model request. Model IDs and verified prices come from operator configuration. Live actions currently come from command files. The production decision loop, persistent personal goals and memory retrieval belong to the later creature phase.
 
 ## What survives a restart
 
-Every tick that changes the world commits its events, command rows and, every 10 ticks, a checkpoint in one durable write. The runtime uses PostgreSQL when a database URL is set and a file store under `SYMBIOS_STORE_DIR` otherwise. A write that fails or stalls past 5 s stops the runtime rather than continuing on unsaved state. On restart it restores the latest checkpoint, replays the logged tail and checks every regenerated event against the log, then starts a new epoch that viewers follow. A world refuses to restart on another bundle, schedule or protocol, or on a replay that diverges.
+With no database URL or explicit store, history lives in memory and ends with the process. For persistence, choose a file store with `SYMBIOS_STORE=file` and `SYMBIOS_STORE_DIR`, or supply `SYMBIOS_DATABASE_URL` for PostgreSQL.
 
-<!-- sources:cmd/runtime/main.go internal/runtime/restore.go internal/world/kernel.go internal/world/step.go apps/mind/src/main.ts -->
+A durable tick commits its events, command records and any due checkpoint together. The default period is ten ticks. On restart Go restores the latest checkpoint, replays the logged tail and compares regenerated events before starting a new epoch. A crash can lose quiet ticks after the last durable record.
+
+**Start protocol 5.0.0 with empty storage.** Keep earlier saves with their original runtime and bundle. Recovery requires format 10, the same protocol, bundle and exact schedule, including liquid law 4. Missing weather, field or external input records stop startup before any write. An explicit empty input list is valid.
+
+<!-- sources:internal/runtime/runtime.go internal/world/kernel.go internal/world/rain.go internal/world/soil.go internal/world/waterbudget.go cmd/runtime/main.go internal/runtime/restore.go internal/world/step.go apps/mind/src/main.ts -->

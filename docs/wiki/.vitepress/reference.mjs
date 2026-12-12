@@ -6,6 +6,12 @@ const worldFile = 'worlds/island/manifest.json'
 const assetFile = 'assets/runtime/manifest.json'
 const replayFile = 'contracts/v1/fixtures/streams/breach-the-lake.jsonl'
 const sources = [
+  'worlds/fieldlab/manifest.json', 'cmd/worldlab/view.go', 'cmd/worldlab/hydrology.go',
+  'internal/runtime/runtime.go', 'internal/world/rain.go', 'internal/world/soil.go', 'internal/world/waterbudget.go',
+  'docs/adr/0014-complete-worlds.md', 'contracts/README.md',
+  'docs/superpowers/plans/2026-12-11-world-3-soil-and-hydrology.md',
+  'docs/superpowers/plans/2026-12-11-world-3-calibration.md',
+  'docs/superpowers/plans/2026-12-12-world-3-1-foundation.md',
   worldFile, assetFile, replayFile, 'internal/world/observe.go', 'internal/world/actions.go',
   'cmd/runtime/main.go', 'internal/runtime/restore.go', 'internal/world/kernel.go', 'apps/mind/src/main.ts', 'internal/world/step.go', 'docs/architecture.md',
   'docs/superpowers/plans/2026-12-10-world-first.md', 'docs/superpowers/plans/2026-12-11-world-1-durable-kernel.md',
@@ -121,6 +127,9 @@ function buildReference(root) {
   const recipesFor = item => world.recipes.filter(r => r.inputs.some(i => i.itemType === item))
     .map(r => '[' + name(r.recipeId) + '](/recipes#' + r.recipeId.slice(7).replaceAll('_','-') + ')').join(', ')
   const v = world.blocks.volume
+  const { climate, soil } = world
+  const percent = permille => (permille / 10) + '%'
+  const conditions = [...new Set(obs.blocks.nearby.map(b => b.groundCondition).filter(Boolean))]
   const xyz = p => [p.x, p.y, p.z].join(' × ')
   const actionsTable = list => table(['Action','Purpose','Target','Configured range','Time limit'],
     list.map(a => [a.kind, a.description, a.target.replaceAll('_',' '), a.rangeMeters ? a.rangeMeters + ' m' : '—', seconds(a.maxDurationMillis)]))
@@ -133,8 +142,15 @@ function buildReference(root) {
       '## Declared in the manifest (' + world.actions.filter(a => !offered.has(a.kind)).length + ' awaiting handlers)',
       actionsTable(world.actions.filter(a => !offered.has(a.kind))),
       '## Initial perception', 'At tick ' + obs.tick + ', ' + obs.creatureId + ' can see ' + obs.visibleEntities.length +
-      ' entities and ' + obs.scenery.length + ' scenery props. Go checks reach, inventory, and targets again when a command arrives. [Read the complete initial observation](/source/observation.json).'
+      ' entities and ' + obs.scenery.length + ' scenery props in the ' + obs.environment.region + ' region. ' +
+      (conditions.length ? 'Visible ground conditions include ' + conditions.map(name).join(', ') + '. ' : '') +
+      'Go checks reach, inventory, and targets again when a command arrives. [Read the complete initial observation](/source/observation.json).'
     ].join('\n\n'),
+    soils: table(['Surface', 'Capacity (mm)', 'Initial fill', 'Infiltration (mm/h)', 'Drainage (mm/h)', 'Nutrients'],
+      soil.profiles.filter(p => p.capacityMm > 0).map(p => [
+        materialLink('block.' + p.material), p.capacityMm, percent(p.initialFillPermille),
+        p.infiltrationMmPerHour, p.drainageMmPerHour, p.nutrients
+      ])),
     materials: world.blocks.materials.map(m => {
       const details = [m.category, m.diggable ? 'dig in ' + seconds(m.digMillis) + ' → ' + m.yields : 'cannot be dug',
         m.placeable ? 'placeable' : 'cannot be placed', m.wettable ? 'can become wet' : 'stays dry']
@@ -151,7 +167,12 @@ function buildReference(root) {
       ['Island', world.name + ' · ' + world.worldId], ['Seed', world.seed], ['Protocol',world.protocolVersion],
       ['Asset manifest',world.assetManifestVersion], ['Fixed step',world.clock.stepMillis + ' ms'],
       ['Biological step setting',world.clock.bioStepMillis + ' ms'], ['Day length', world.clock.dayLengthMillis / 3600000 + ' hours'],
-      ['Starting fraction of day',world.clock.startTimeOfDay], ['Block volume (X × Y × Z)',xyz(v.size)],
+      ['Starting fraction of day',world.clock.startTimeOfDay],
+      ['Year length', climate.yearLengthDays + ' world days'], ['Latitude',climate.latitudeDegrees + '°'],
+      ['Axial tilt',climate.axialTiltDegrees + '°'], ['Weather regions',name(climate.regionLayout)],
+      ['Shallow groundwater capacity',soil.groundwaterCapacityMm + ' mm'],
+      ['Groundwater at startup',percent(soil.groundwaterInitialFillPermille)],
+      ['Block volume (X × Y × Z)',xyz(v.size)],
       ['Origin in metres (X × Y × Z)',xyz(v.origin)], ['Block edge',v.blockMeters + ' m'], ['Chunk edge',v.chunkSize + ' blocks'],
       ['Asset voxel edge',world.blocks.voxelMeters + ' m'], ['Build bounds (inclusive)',xyz(world.placement.min) + ' to ' + xyz(world.placement.max)],
       ['Vision range',world.perception.visionRangeMeters + ' m'], ['Visible entity limit',world.perception.maxVisibleEntities],
@@ -161,7 +182,12 @@ function buildReference(root) {
     ]),
     indexModels: table(['Model','Category','Triangles','Clips'],assets.map(a => [
       '<a href="./models.html?asset=' + encodeURIComponent(a.assetId) + '#model-viewer" target="_self">' + a.assetId + '</a>',a.category,a.runtime?.triangles ?? '—',a.animationClips.map(c=>c.name).join(', ') || '—'])),
-    references: [source('docs/architecture.md','Genesis architecture and acceptance criteria'),
+    references: [source('docs/superpowers/plans/2026-12-12-world-3-1-foundation.md','W3.1 release checks and final review'),
+      source('docs/adr/0014-complete-worlds.md','Why all worlds require climate and soil'),
+      source('docs/superpowers/plans/2026-12-11-world-3-calibration.md','Soil profiles, paired experiments and two-year results'),
+      source('docs/superpowers/plans/2026-12-11-world-3-soil-and-hydrology.md','W3 soil and hydrology implementation record'),
+      source('contracts/README.md','Protocol, World Lab messages and recovery rules'),
+      source('docs/architecture.md','Genesis architecture and acceptance criteria'),
       source('docs/superpowers/plans/2026-12-10-world-first.md','World-first plan'),
       source('docs/superpowers/plans/2026-12-11-world-1-durable-kernel.md','Durable world execution plan'),
       source('docs/superpowers/plans/2026-12-11-world-2-weather.md','Weather experiment and two-year gate'),

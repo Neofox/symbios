@@ -8,6 +8,12 @@ const routes = {
     ['Event stream','The runtime publishes committed changes and transient pose updates for observers.'],
     ['3D observer','The browser applies the changes and interpolates poses between updates.']
   ],
+  'Rain to roots': [
+    ['Weather','Each region tracks its own rain rate. The previous rate applies to time that elapsed before this tick.'],
+    ['Rain','Every water step converts accumulated rain to whole millimetres. Fractions carry into the next step.'],
+    ['Soil','Ground stores moisture and heat. At a soil update the roots request water and nutrients.'],
+    ['Liquids','The liquid system settles exchanges, updates pool levels and records any resulting flow.']
+  ],
   'Planned cognition': [
     ['Perception','Go limits the observation to what the creature can perceive. The observation projection already exists.'],
     ['Mind worker','The standalone worker can propose a plan using rules or a budgeted model request.'],
