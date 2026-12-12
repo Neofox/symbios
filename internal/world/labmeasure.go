@@ -13,6 +13,7 @@ type LabTickReading struct {
 	Work                                                  FieldWork
 	WaterResidualML, WaterResidualUL, NutrientResidual    int64
 	RootWaterML, RootNutrients, UptakeML, UptakeNutrients int64
+	ReturnedNutrients                                     int64
 	MaxWaitTicks                                          contracts.Tick
 	CapacityLimited                                       bool
 	Delay                                                 *LabCapacityDelay
@@ -50,6 +51,7 @@ func (s *State) LabGroundAt(bed Cell) LabGround {
 func (s *State) LabTickReading() LabTickReading {
 	var a LabTickReading
 	f := s.fields
+	a.ReturnedNutrients = f.ReturnedNutrients
 	a.ActivePatches = len(f.Active)
 	a.QueuedSeeds = len(f.Surface.Seeds) - f.Surface.Cursor
 	a.UptakeML, a.UptakeNutrients = f.UptakeML, f.UptakeNutrients

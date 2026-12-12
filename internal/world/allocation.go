@@ -169,6 +169,7 @@ func (s *State) allocateRoots(dtMS int64) error {
 		p.NutrientReserve += r.NutrientsTaken
 		f.UptakeML += r.WaterUptakeML
 		f.UptakeNutrients += r.NutrientsTaken
+		s.plants.pools[stemPool].nutrients += r.NutrientsTaken
 	}
 	return nil
 }

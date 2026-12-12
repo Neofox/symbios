@@ -154,8 +154,7 @@ func TestW4PlantStateAllocator(t *testing.T) {
 	if _, err := RestoreCheckpoint(missing, b); err == nil {
 		t.Fatal("omitted zero stress counter")
 	}
-	restored.plants.ExportedMass = r.Biomass
-	restored.plants.ExportedNutrients = r.NutrientReserve
+	requireSoilStep(t, restored.transferPlant(stemPool, harvest, plantStock{r.Biomass, r.NutrientReserve}))
 	restored.removePlant(r.ID)
 	retired := requireRestores(t, restored, "retired recruit")
 	if id, err := retired.nextPlantID(); err != nil || id != "scn_1000001" || len(retired.scenery) != 1 {

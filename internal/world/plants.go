@@ -32,6 +32,8 @@ type plantRecord struct {
 }
 
 type plantState struct {
+	plantFlows
+	pools             plantPools
 	Records           []plantRecord `json:"records"`
 	Lots              []seedCohort  `json:"lots"`
 	OpeningMass       int64         `json:"openingMass"`
@@ -209,7 +211,9 @@ func (s *State) initPlants() error {
 		return err
 	}
 	pop.OpeningMass, pop.OpeningNutrients = opening.mass, opening.nutrients
-	return nil
+	var err error
+	pop.pools, err = s.countPlantPools()
+	return err
 }
 
 func (s *State) initSeedLots(opening *plantStock) error {

@@ -292,7 +292,7 @@ func (s *State) restoreFields(r *fieldRecord) error {
 	}
 	// The private lab reports whole-world balances in exact integers.
 	// Check remaining headroom before summing untrusted checkpoint values.
-	if !r.fieldLedger.valid() {
+	if !r.fieldLedger.valid() || r.soilStock() < r.ExcavatedNutrients || r.soilStock() > fieldLimit {
 		return fmt.Errorf("world: invalid field counters")
 	}
 	waterRoom, stockRoom := fieldRoom(fieldLimit*1000), fieldLimit-r.ExcavatedNutrients

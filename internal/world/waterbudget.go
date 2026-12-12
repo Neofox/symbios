@@ -14,6 +14,7 @@ const fieldLimit int64 = 1<<53 - 1
 // fieldLedger holds cumulative field transfers. Only external sources and
 // sinks enter the combined water identity. Internal transfers are diagnostics.
 type fieldLedger struct {
+	ReturnedNutrients     int64 `json:"returnedNutrients"`
 	OpeningML             int64 `json:"openingMl"`
 	OpeningRemainderUL    int64 `json:"openingRemainderUl"`
 	OpeningNutrients      int64 `json:"openingNutrients"`
@@ -125,21 +126,24 @@ func (b *WaterBudget) closeIdentities() {
 	b.ResidualML = b.StoredML - b.OpeningML - b.AdmittedRainML - b.OtherInputsML - b.SpringOutML - b.SeaOutML +
 		b.LiquidToSeaML + b.GroundwaterToSeaML + b.OpenEvaporationML + b.FilmEvaporationML + b.SoilEvaporationML + b.UptakeML
 	b.ResidualUL = b.StoredRemainderUL - b.OpeningRemainderUL
-	b.NutrientResidual = b.AvailableNutrients - b.OpeningNutrients - b.CompostNutrients + b.UptakeNutrients + b.ExcavatedNutrients
+	b.NutrientResidual = b.AvailableNutrients - b.OpeningNutrients - b.CompostNutrients - b.ReturnedNutrients + b.UptakeNutrients + b.ExcavatedNutrients
 }
 
 // The checkpoint bounds both the cumulative input and the combined
 // available and excavated stock. Repartitioning preserves their sum.
+func (l fieldLedger) soilStock() int64 {
+	return l.OpeningNutrients + l.CompostNutrients + l.ReturnedNutrients - l.UptakeNutrients
+}
+
 func (l fieldLedger) fitsCompost(units int64) bool {
-	stock := l.OpeningNutrients + l.CompostNutrients - l.UptakeNutrients
-	return units <= fieldLimit-l.CompostNutrients && units <= fieldLimit-stock
+	return units >= 0 && units <= fieldLimit-l.CompostNutrients && units <= fieldLimit-l.soilStock()
 }
 
 func (l fieldLedger) valid() bool {
 	for _, n := range [...]int64{l.OpeningML, l.OpeningNutrients, l.AdmittedRainML, l.ExcludedRainML,
 		l.SurfaceToSeaML, l.SurfaceToSpringML, l.GroundwaterToSeaML, l.OpenEvaporationML, l.FilmEvaporationML, l.SoilEvaporationML, l.UptakeML,
 		l.InfiltrationML, l.DrainageML, l.GroundwaterExchangeML, l.CapillaryRiseML, l.SeepageML, l.RunoffML,
-		l.CompostNutrients, l.UptakeNutrients, l.ExcavatedNutrients} {
+		l.CompostNutrients, l.ReturnedNutrients, l.UptakeNutrients, l.ExcavatedNutrients} {
 		if n < 0 || n > fieldLimit {
 			return false
 		}

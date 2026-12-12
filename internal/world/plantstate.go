@@ -21,6 +21,7 @@ type seedCohort struct {
 }
 
 type plantLitter struct {
+	Held              int64      `json:"held"`
 	Support           c.BlockPos `json:"support"`
 	Species           c.Slug     `json:"species"`
 	AgeMS             int64      `json:"ageMs"`
@@ -74,8 +75,8 @@ type plantStock struct{ mass, nutrients int64 }
 func (s *State) plantRoom() plantStock {
 	p := s.plants
 	return plantStock{
-		mass:      fieldLimit - p.OpeningMass - p.AddedMass + p.ExportedMass,
-		nutrients: fieldLimit - p.OpeningNutrients - p.AddedNutrients + p.ExportedNutrients - s.fields.UptakeNutrients,
+		mass:      fieldLimit - p.OpeningMass - p.AddedMass + p.ExportedMass + p.RespiredMass + p.DecomposedMass - p.ProducedMass,
+		nutrients: fieldLimit - p.OpeningNutrients - p.AddedNutrients + p.ExportedNutrients - s.fields.UptakeNutrients + s.fields.ReturnedNutrients,
 	}
 }
 
@@ -225,19 +226,11 @@ func (s *State) validatePlants() error {
 	if opening.mass != p.OpeningMass || opening.nutrients != p.OpeningNutrients {
 		return fmt.Errorf("world: invalid plant opening stock")
 	}
-	// Every term is individually bounded at 2^53-1. A cumulative flow
-	// can legitimately put a side above that limit while keeping live stock
-	// below it. The sum of at most three terms still fits in int64.
-	for _, n := range []int64{p.ExportedMass, p.ExportedNutrients, p.AddedMass, p.AddedNutrients} {
-		if n < 0 || n > fieldLimit {
-			return fmt.Errorf("world: invalid plant transfer")
-		}
+	p.pools, err = s.countPlantPools()
+	if err != nil {
+		return err
 	}
-	if opening.mass+p.AddedMass != stock.mass+p.ExportedMass ||
-		opening.nutrients+p.AddedNutrients+s.fields.UptakeNutrients != stock.nutrients+p.ExportedNutrients {
-		return fmt.Errorf("world: plant stock mismatch")
-	}
-	return nil
+	return s.checkPlantJournal()
 }
 
 // A cover can hide a bed without destroying its cohorts.
@@ -289,6 +282,9 @@ func (s *State) validateCohorts(stock *plantStock) error {
 		if !s.cohortBed(l.Support, sp) || l.AgeMS < 0 || l.AgeMS > sp.DecayMs || l.Mass == 0 && l.Nutrients == 0 ||
 			l.MassRemainder < 0 || l.MassRemainder >= sp.DecayMs || l.NutrientRemainder < 0 || l.NutrientRemainder >= sp.DecayMs {
 			return fmt.Errorf("world: invalid plant litter %d", i)
+		}
+		if _, err := l.advance(sp.DecayMs, 0); err != nil {
+			return err
 		}
 		if i > 0 {
 			prev := s.plants.Litter[i-1]

@@ -171,6 +171,9 @@ func (k *Kernel) Step(s *State) (StepOutput, error) {
 		}
 		n := len(out.Events)
 		e.system.Step(s, &out)
+		if out.Err == nil && s.plants != nil {
+			out.Err = s.checkPlantJournal()
+		}
 		if out.Err != nil {
 			return out, fmt.Errorf("world: kernel: tick %d: system %q: %w", s.Tick, e.system.Name(), out.Err)
 		}

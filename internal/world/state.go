@@ -131,9 +131,14 @@ func (s *State) Insert(e contracts.Entity) error {
 	if added.mass-s.plants.AddedMass > room.mass || added.nutrients-s.plants.AddedNutrients > room.nutrients {
 		return fmt.Errorf("world: plant stock overflow inserting %s", e.ID)
 	}
+	pools := s.plants.pools
+	if err := pools.record(s.bundle.species[p.Species], p, 1); err != nil {
+		return err
+	}
 	if err := s.insertEntity(e); err != nil {
 		return err
 	}
+	s.plants.pools = pools
 	s.plants.AddedMass, s.plants.AddedNutrients = added.mass, added.nutrients
 	p.projectEntity(s.entities[e.ID], s.bundle.species[p.Species])
 	i, _ := s.plants.index(p.ID)
@@ -184,6 +189,13 @@ func (s *State) Remove(id contracts.EntityID) bool {
 		if err := exported.addRecord(s.bundle.species[p.Species], *p); err != nil {
 			return false
 		}
+		pools := s.plants.pools
+		if pools.record(s.bundle.species[p.Species], *p, -1) != nil {
+			return false
+		}
+		s.plants.pools = pools
+		s.plants.RemovedMass += exported.mass - s.plants.ExportedMass
+		s.plants.RemovedNutrients += exported.nutrients - s.plants.ExportedNutrients
 		s.plants.ExportedMass, s.plants.ExportedNutrients = exported.mass, exported.nutrients
 	}
 	delete(s.entities, id)
