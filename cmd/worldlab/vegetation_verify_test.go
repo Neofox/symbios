@@ -310,7 +310,9 @@ func TestW4VerificationSibling(t *testing.T) {
 	r.data.Manifest.Vegetation.SeedLots[0].Count = 2
 	a := inspection{run: r, report: r.report, proof: newArmProof(r.report)}
 	b := &a.receipts
-	b.init(r)
+	if err := b.init(r); err != nil {
+		t.Fatal(err)
+	}
 	a.causes = &evidenceRows{reader: csv.NewReader(strings.NewReader("3000,germination,scn_000001,flora.carrot,18,4,10,1,2,1,,0,1,,,,,\n3000,remap,,flora.carrot,18,4,10,1,2,1,,0,0,18,4,10,0,1\n6000,expiry,,flora.carrot,18,4,10,1,2,1,,0,1,,,,,\n"))}
 	a.causes.advance()
 	b.gross = map[string]amount{"seed/stem": {2, 1}}
@@ -343,7 +345,9 @@ func TestW4VerificationFreshOwners(t *testing.T) {
 		t.Fatal(err)
 	}
 	a := inspection{run: r, report: r.report, proof: newArmProof(r.report)}
-	a.receipts.init(r)
+	if err := a.receipts.init(r); err != nil {
+		t.Fatal(err)
+	}
 	a.receipts.gross = map[string]amount{"seed/stem": {2, 1}}
 	a.causes = &evidenceRows{reader: csv.NewReader(strings.NewReader("3000,germination,scn_000002,flora.carrot,18,4,10,1,2,1,,0,0,,,,,\n"))}
 	a.causes.advance()
@@ -354,13 +358,19 @@ func TestW4VerificationFreshOwners(t *testing.T) {
 
 func TestW4VerificationClippedLanding(t *testing.T) {
 	from := c.BlockPos{X: 3, Y: 1, Z: 3}
-	profile := c.SpeciesProfile{DispersalRadius: 2, Stages: []c.StageProfile{{Stage: "fruiting", Height: 2}}}
-	block := func(p world.Cell) (bool, bool) { return true, p.Y == 1 || p == (world.Cell{X: 4, Y: 3, Z: 3}) }
+	profile := c.SpeciesProfile{AllowedSoils: []c.BlockMaterialSlug{"grass"}, DispersalRadius: 2, Stages: []c.StageProfile{{Stage: "fruiting", Height: 2}}}
+	block := func(p world.Cell) world.LabTerrainCell {
+		return world.LabTerrainCell{Inside: true, Solid: p.Y == 1 || p == (world.Cell{X: 4, Y: 3, Z: 3}), Soil: "grass"}
+	}
 	if !validLanding(profile, from, from, block) {
 		t.Fatal("rejected seed striking adjacent wall at fruit height")
 	}
-	flat := func(p world.Cell) (bool, bool) { return true, p.Y <= 2 && p.X == 4 || p.Y == 1 }
-	diagonal := func(p world.Cell) (bool, bool) { return true, p.Y == 1 || p == (world.Cell{X: 4, Y: 3, Z: 4}) }
+	flat := func(p world.Cell) world.LabTerrainCell {
+		return world.LabTerrainCell{Inside: true, Solid: p.Y <= 2 && p.X == 4 || p.Y == 1, Soil: "grass"}
+	}
+	diagonal := func(p world.Cell) world.LabTerrainCell {
+		return world.LabTerrainCell{Inside: true, Solid: p.Y == 1 || p == (world.Cell{X: 4, Y: 3, Z: 4}), Soil: "grass"}
+	}
 	if !validLanding(profile, from, from, diagonal) {
 		t.Fatal("rejected diagonal corner")
 	}
@@ -394,5 +404,149 @@ func TestW4VerificationGroveOrder(t *testing.T) {
 				t.Fatalf("wrong recruitment order verdict: %v", err)
 			}
 		})
+	}
+}
+
+func TestW4VerificationRehashedLanding(t *testing.T) {
+	dir := filepath.Join(t.TempDir(), "products")
+	const arm = "seed.oak-untouched"
+	if err := run([]string{"vegetation", "-case", "products", "-arm", arm, "-seed", "20261211", "-out", dir}, io.Discard); err != nil {
+		t.Fatal(err)
+	}
+	path := filepath.Join(dir, arm)
+	r, err := prepareVegetation("products", arm, 20261211, 3000, 3000)
+	if err != nil {
+		t.Fatal(err)
+	}
+	r.dir = path
+	report, err := c.Decode[c.LabReport](evidence(t, path, "report.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err = verifyArm(r, report, nil); err != nil {
+		t.Fatal(err)
+	}
+	raw := evidence(t, path, "causes.csv")
+	for _, height := range []string{"3", "5", "9999"} {
+		t.Run(height, func(t *testing.T) {
+			bad := bytes.Replace(raw, []byte(",12,4,16,3000,0"), []byte(",12,"+height+",16,3000,0"), 1)
+			if bytes.Equal(raw, bad) {
+				t.Fatal("missing release")
+			}
+			if err := os.WriteFile(filepath.Join(path, "causes.csv"), bad, 0600); err != nil {
+				t.Fatal(err)
+			}
+			for i, f := range report.Vegetation.Files {
+				if f.File == "causes.csv" {
+					report.Vegetation.Files[i].Digest = digest(bad)
+				}
+			}
+			if _, err := verifyArm(r, report, nil); err == nil || !strings.Contains(err.Error(), "invalid landing") {
+				t.Fatalf("invalid seed support: %v", err)
+			}
+		})
+	}
+}
+
+func TestW4VerificationSeedLimits(t *testing.T) {
+	r, err := prepareVegetation("products", "seed.oak-untouched", 20261211, 3000, 3000)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// Negative fractional origin puts x=9..12 and z=15..18 in one W3 patch.
+	v := &r.data.Manifest.Blocks.Volume
+	v.Origin.X, v.Origin.Z = -v.BlockMeters/2, v.BlockMeters
+	for _, kind := range []string{"support", "cohorts", "patch"} {
+		t.Run(kind, func(t *testing.T) {
+			a := inspection{run: r, report: r.report, proof: newArmProof(r.report)}
+			a.terrain = func(p world.Cell) world.LabTerrainCell {
+				return world.LabTerrainCell{Inside: true, Solid: p.Y == 4 || p.Y == 1, Soil: "grass"}
+			}
+			b := &a.receipts
+			if err := b.init(r); err != nil {
+				t.Fatal(err)
+			}
+			b.owners["scn_000001"] = &history{species: "flora.oak", pos: c.BlockPos{X: 16, Y: 4, Z: 16}}
+			b.gross = map[string]amount{"crop/seed": {2, 1}}
+			var last c.LabTraceSelection
+			fill := func(x, y, z int64, tick c.Tick, n int64) {
+				for i := range n {
+					last = c.LabTraceSelection{Support: c.BlockPos{X: x, Y: y, Z: z}, Species: "flora.oak", CohortTick: tick, Ordinal: i}
+					if err := b.addSeed(last, seedOwner{}); err != nil {
+						t.Fatal(err)
+					}
+				}
+			}
+			switch kind {
+			case "support":
+				fill(12, 4, 16, 0, 64)
+			case "cohorts":
+				for i := range 16 {
+					fill(12, 4, 16, c.Tick(i), 1)
+				}
+			case "patch":
+				// Independent lower supports fill the same patch, leaving the target bed empty.
+				for z := int64(15); z <= 18; z++ {
+					for x := int64(9); x <= 12; x++ {
+						fill(x, 1, z, 0, 64)
+					}
+				}
+			}
+			arrival := func() error {
+				a.causes = &evidenceRows{reader: csv.NewReader(strings.NewReader("3000,release,scn_000001,flora.oak,16,4,16,1,2,1,,3000,0,12,4,16,3000,0\n"))}
+				a.causes.advance()
+				return a.attribute(c.LabVegetationSample{Tick: 3000})
+			}
+			if err := arrival(); err == nil || !strings.Contains(err.Error(), "seed capacity") {
+				t.Fatalf("silent %s overflow: %v", kind, err)
+			}
+			b.removeSeed(last)
+			if err := arrival(); err != nil {
+				t.Fatalf("vacated slot: %v", err)
+			}
+		})
+	}
+}
+
+func TestW4VerificationOpeningSeedAges(t *testing.T) {
+	r, err := prepareVegetation("lineage", "dry", 20261211, 6000, 3000)
+	if err != nil {
+		t.Fatal(err)
+	}
+	lot := r.data.Manifest.Vegetation.SeedLots[0]
+	lot.AgeMs = 0
+	lots := []c.SeedLot{lot}
+	for age := int64(1); age <= 15; age++ {
+		lot.AgeMs = age
+		lots = append(lots, lot)
+	}
+	// Same-age opening seeds share a cohort even when split into separate rows.
+	r.data.Manifest.Vegetation.SeedLots = append(lots, lot)
+	var b receiptBook
+	if err := b.init(r); err != nil {
+		t.Fatal(err)
+	}
+	key := c.LabTraceSelection{Support: lot.Support, Species: lot.Species}
+	if b.cohorts[lot.Support] != 16 || b.seedlings[lot.Support] != 17 || b.seeds[key].openingAge != 15 {
+		t.Fatal("opening ages or ordinals lost")
+	}
+	b.removeSeed(key)
+	next := key
+	next.CohortTick = 3000
+	if err := b.addSeed(next, seedOwner{}); err == nil {
+		t.Fatal("vacated cohort with a surviving sibling")
+	}
+	key.Ordinal++
+	b.removeSeed(key)
+	if err := b.addSeed(next, seedOwner{}); err != nil {
+		t.Fatal(err)
+	}
+	next.Ordinal++
+	if err := b.addSeed(next, seedOwner{}); err != nil {
+		t.Fatal("rejected merge into the sixteenth cohort", err)
+	}
+	next.Ordinal += 2
+	if err := b.addSeed(next, seedOwner{}); err == nil {
+		t.Fatal("accepted a gap in the release ordinal range")
 	}
 }

@@ -7,7 +7,6 @@ import (
 	"strings"
 
 	c "symbios/generated/go/contracts"
-	"symbios/internal/world"
 )
 
 type populationKey struct {
@@ -26,23 +25,20 @@ type receiptBook struct {
 	immigrants, extinctions, previousLiving map[populationKey]int64
 	gross                                   map[string]amount
 	members                                 map[c.BlockPos][]c.Slug
-	seeds                                   map[c.LabTraceSelection]c.PlantKey
-	seedlings                               map[c.BlockPos]int64
-	owners                                  map[c.PlantKey]*history
-	counts                                  map[populationKey]*c.LabSpeciesPopulation
-	living                                  map[populationKey]int64
-	blocked                                 map[c.PlantKey]bool
-	trace                                   *evidenceTrace
+	seedIndex
+	owners  map[c.PlantKey]*history
+	counts  map[populationKey]*c.LabSpeciesPopulation
+	living  map[populationKey]int64
+	blocked map[c.PlantKey]bool
+	trace   *evidenceTrace
 }
 
-func (b *receiptBook) init(r *vegetationRun) {
+func (b *receiptBook) init(r *vegetationRun) error {
 	b.nextOrdinal = 1
 	b.immigrants = map[populationKey]int64{}
 	b.extinctions = map[populationKey]int64{}
 	b.previousLiving = map[populationKey]int64{}
 	b.members = map[c.BlockPos][]c.Slug{}
-	b.seeds = map[c.LabTraceSelection]c.PlantKey{}
-	b.seedlings = map[c.BlockPos]int64{}
 	b.owners = map[c.PlantKey]*history{}
 	b.counts = map[populationKey]*c.LabSpeciesPopulation{}
 	b.living = map[populationKey]int64{}
@@ -56,11 +52,7 @@ func (b *receiptBook) init(r *vegetationRun) {
 			b.members[p] = append(b.members[p], region.Region)
 		}
 	}
-	for _, lot := range r.data.Manifest.Vegetation.SeedLots {
-		for i := range lot.Count {
-			b.seed(c.LabTraceSelection{Species: lot.Species, Support: lot.Support, Ordinal: i}, "", 1)
-		}
-	}
+	return b.openingSeeds(r.data.Manifest)
 }
 
 func (b *receiptBook) regions(pos c.BlockPos, species c.Slug, fn func(populationKey)) {
@@ -75,15 +67,6 @@ func (b *receiptBook) population(k populationKey) *c.LabSpeciesPopulation {
 		b.counts[k] = &c.LabSpeciesPopulation{}
 	}
 	return b.counts[k]
-}
-func (b *receiptBook) seed(k c.LabTraceSelection, parent c.PlantKey, delta int64) {
-	if delta > 0 {
-		b.seeds[k] = parent
-	} else {
-		delete(b.seeds, k)
-	}
-	b.seedlings[k.Support] += delta
-	b.regions(k.Support, k.Species, func(key populationKey) { b.population(key).Seeds += delta })
 }
 
 // Recover one designated chain from stock receipts and observed stages.
@@ -265,10 +248,9 @@ func (a *inspection) attribute(s c.LabVegetationSample) error {
 				merge.n--
 			}
 			for range n {
-				if _, exists := b.seeds[to]; exists {
-					return fmt.Errorf("duplicate seed")
+				if err := b.addSeed(to, seedOwner{parent: id}); err != nil {
+					return err
 				}
-				b.seed(to, id, 1)
 				to.Ordinal++
 			}
 		case "merge":
@@ -303,13 +285,13 @@ func (a *inspection) attribute(s c.LabVegetationSample) error {
 						return fmt.Errorf("reused or missing offspring")
 					}
 					b.nextOrdinal++
-					h = &history{pos: pos, species: sp, parent: parent, born: s.Tick}
+					h = &history{pos: pos, species: sp, parent: parent.parent, born: s.Tick}
 					b.owners[id] = h
 					first := from
 					for first.Ordinal > 0 {
 						prior := first
 						prior.Ordinal--
-						if _, ok := b.seeds[prior]; !ok {
+						if sibling, ok := b.seeds[prior]; !ok || sibling.openingAge != parent.openingAge {
 							break
 						}
 						first = prior
@@ -321,7 +303,7 @@ func (a *inspection) attribute(s c.LabVegetationSample) error {
 				} else if id != "" {
 					return fmt.Errorf("unexpected seed owner")
 				}
-				b.seed(from, "", -1)
+				b.removeSeed(from)
 				from.Ordinal++
 			}
 			switch kind {
@@ -410,52 +392,4 @@ func (a *inspection) attribute(s c.LabVegetationSample) error {
 		return fmt.Errorf("denial or seed losses")
 	}
 	return nil
-}
-
-// A nonzero draw can stop in the launch column only at the first crossing.
-// Require both a real obstruction at fruit height and the original support.
-// Probe the most recent restored terrain. Solid edits have their own pins.
-func validLanding(p c.SpeciesProfile, from, to c.BlockPos, terrain func(world.Cell) (inside, solid bool)) bool {
-	dx, dz, r := to.X-from.X, to.Z-from.Z, p.DispersalRadius
-	if dx < -r || dx > r || dz < -r || dz > r || dx*dx+dz*dz > r*r {
-		return false
-	}
-	if dx != 0 || dz != 0 {
-		return true
-	}
-	if to != from || terrain == nil {
-		return false
-	}
-	start := cellAt(from)
-	if _, solid := terrain(start); !solid {
-		return false
-	}
-	for _, stage := range p.Stages {
-		if stage.Stage != "fruiting" {
-			continue
-		}
-		for range stage.Height {
-			next := start
-			next.Y++
-			if in, solid := terrain(next); !in || solid {
-				break
-			}
-			start = next
-		}
-		break
-	}
-	if start.Y == int(from.Y) {
-		return false
-	}
-	for x := -1; x <= 1; x++ {
-		for z := -1; z <= 1; z++ {
-			if x == 0 && z == 0 || int64(x*x+z*z) > r*r {
-				continue
-			}
-			if _, solid := terrain(world.Cell{X: start.X + x, Y: start.Y, Z: start.Z + z}); solid {
-				return true
-			}
-		}
-	}
-	return false
 }

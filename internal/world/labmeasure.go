@@ -438,13 +438,24 @@ func (s *State) LabExposedSoil(bed Cell) bool {
 	return len(col) > 0 && col[len(col)-1].bed == bed && p.zoneAt(bed) != nil
 }
 
-// LabSolidProbe reads a restored volume without keeping the entire checkpoint
-// alive. Use on a stationary state. A cell outside the map is never a wall.
-func (s *State) LabSolidProbe() func(Cell) (inside, solid bool) {
+// LabTerrainCell describes static material at a checkpoint, including the
+// configured soil name when the material has a soil profile.
+type LabTerrainCell struct {
+	Inside, Solid bool
+	Soil          contracts.BlockMaterialSlug
+}
+
+// LabTerrainProbe retains the volume and soil profiles without keeping an
+// entire restored population alive. Use only on a stationary state.
+func (s *State) LabTerrainProbe() func(Cell) LabTerrainCell {
 	terrain := State{volume: s.volume}
-	return func(p Cell) (bool, bool) {
+	profiles := s.bundle.fields.profiles
+	return func(p Cell) LabTerrainCell {
 		v := terrain.volume
-		in := v.Inside(p.X, p.Y, p.Z)
-		return in, in && terrain.solid(v.At(p.X, p.Y, p.Z))
+		if !v.Inside(p.X, p.Y, p.Z) {
+			return LabTerrainCell{}
+		}
+		m := v.At(p.X, p.Y, p.Z)
+		return LabTerrainCell{Inside: true, Solid: terrain.solid(m), Soil: profiles[m].Material}
 	}
 }
