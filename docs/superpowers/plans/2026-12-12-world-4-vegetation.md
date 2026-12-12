@@ -360,15 +360,15 @@ Run all commands in the worktree under `mise exec --` with `OPENAI_API_KEY`, ope
 
 **Interfaces.** Consume T17 `BlockStore.plant`. Produce `VegetationLayer.sync(store: BlockStore, changed: readonly PlantKey[]): void` and `VegetationLayer.dispose(): void`.
 
-- [ ] **Red.** `W4 growth visuals` loads each phase and asserts `expect(instances.filter(i => i.ownerId === owner)).toHaveLength(1)` using a count of logical instances in the actual scene graph, zero for retired individuals. Test a roof, overlapping crowns, a regrown ID, emptied fruit stock, camera cutaway and disposal.
+- [x] **Red.** `W4 growth visuals` loads each phase and asserts `expect(instances.filter(i => i.ownerId === owner)).toHaveLength(1)` using a count of logical instances in the actual scene graph, zero for retired individuals. Test a roof, overlapping crowns, a regrown ID, emptied fruit stock, camera cutaway and disposal.
 
-- [ ] Run `pnpm --filter @symbios/web exec vitest run -t "W4 growth visuals"`. Expect failure. Adopted originals are drawn twice or recruits never appear.
+- [x] Run `pnpm --filter @symbios/web exec vitest run -t "W4 growth visuals"`. Expect failure. Adopted originals are drawn twice or recruits never appear.
 
-- [ ] **Implement.** Use fine-voxel seedling leaves, young stems, mature silhouettes, visible fruit or seed heads and withered litter. Show an unoccupied seed bed via the private probe only, with no public seed marker. Use authored trunk stages and grouped, instanced crown variants. Preserve pivot, yaw and support. Hide original adopted meshes and decorative scatter at occupied supports. Patch dirty instance groups and shadow/occlusion caches only. Cosmetics may interpolate a committed state, never determine a transition.
+- [x] **Implement.** Use fine-voxel seedling leaves, young stems, mature silhouettes, visible fruit or seed heads and withered litter. Show an unoccupied seed bed via the private probe only, with no public seed marker. Use authored trunk stages and grouped, instanced crown variants. Preserve pivot, yaw and support. Hide original adopted meshes and decorative scatter at occupied supports. Patch dirty instance groups and shadow/occlusion caches only. Cosmetics may interpolate a committed state, never determine a transition.
 
-- [ ] **Green.** Repeat the focused command and require PASS. Run `pnpm --filter @symbios/web build` and `pnpm --filter @symbios/web assets:check`. Capture the same bed through emergence, fruiting and replacement.
+- [x] **Green.** Repeat the focused command and require PASS. Run `pnpm --filter @symbios/web build` and `pnpm --filter @symbios/web assets:check`. Capture the same bed through emergence, fruiting and replacement.
 
-- [ ] Commit `Render individual plant stages from committed public state`.
+- [x] Commit `Render individual plant stages from committed public state`.
 
 ### Task 19 · Lab · Run paired ecology cases and stream evidence
 
@@ -649,3 +649,9 @@ Controller verified matching paid stock, inventory deltas and refusal tests. `6c
 `pnpm --filter @symbios/web exec vitest run -t "W4 batch|W4 resync"` went red then green. `pnpm --filter @symbios/web run fixtures:check` and `make test` passed. The day fixture now changes its demo seedling so the recorded export stays coherent. T13 wire checks cover the received delta and heartbeat.
 
 ★ Review found a malformed length could force recovery to wait for a nonexistent event. Fixed in `5004685`. Both new regression tests went red then green at cursor 501, 23 focused and 520 web tests passed. Re-review approved. PostgreSQL and smoke skipped.
+
+### T18 · `de7533c..40cd4be`
+
+`pnpm --filter @symbios/web exec vitest run -t "W4 growth visuals"` went red then green. `make test`, `pnpm --filter @symbios/web build`, `pnpm --filter @symbios/web assets:check` and `pnpm --filter @symbios/web run fixtures:check` passed. PostgreSQL and smoke skipped.
+
+Controller inspected Chrome captures at `.data/w4/t18-*.png` from `.data/w4/capture18.mjs`. The real scene showed the garden sprout, seed heads, withered state and replacement, and only the selected apple tree lost its fruit. These used staged store inputs. T20 repeats with Go experiments.
