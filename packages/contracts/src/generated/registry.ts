@@ -258,6 +258,7 @@ export const schemaLocations = {
   PlantEdits: "https://symbios.invalid/contracts/v1/vegetation.schema.json#/$defs/PlantEdits",
   ReproductiveMode: "https://symbios.invalid/contracts/v1/vegetation.schema.json#/$defs/ReproductiveMode",
   PlantYieldMode: "https://symbios.invalid/contracts/v1/vegetation.schema.json#/$defs/PlantYieldMode",
+  PlantClearReserve: "https://symbios.invalid/contracts/v1/vegetation.schema.json#/$defs/PlantClearReserve",
   PlantYield: "https://symbios.invalid/contracts/v1/vegetation.schema.json#/$defs/PlantYield",
   StageProfile: "https://symbios.invalid/contracts/v1/vegetation.schema.json#/$defs/StageProfile",
   SpeciesProfile: "https://symbios.invalid/contracts/v1/vegetation.schema.json#/$defs/SpeciesProfile",
@@ -565,6 +566,7 @@ export interface ContractTypes {
   PlantEdits: T.PlantEdits;
   ReproductiveMode: T.ReproductiveMode;
   PlantYieldMode: T.PlantYieldMode;
+  PlantClearReserve: T.PlantClearReserve;
   PlantYield: T.PlantYield;
   StageProfile: T.StageProfile;
   SpeciesProfile: T.SpeciesProfile;

@@ -4988,7 +4988,7 @@ export const WorldManifestFixtures: Readonly<Record<string, T.WorldManifest>> = 
                 "products": [
                   {
                     "itemType": "material.reed",
-                    "quantity": 3
+                    "quantity": 5
                   }
                 ]
               }
@@ -5058,7 +5058,11 @@ export const WorldManifestFixtures: Readonly<Record<string, T.WorldManifest>> = 
                 "mature",
                 "fruiting"
               ],
-              "quantity": 3,
+              "quantity": 5,
+              "clearReserve": {
+                "quantity": 2,
+                "durationMs": 3000
+              },
               "durationMs": 2000,
               "massCost": 2,
               "nutrientCost": 1,

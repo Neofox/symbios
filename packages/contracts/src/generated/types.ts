@@ -2228,12 +2228,22 @@ export type PlantYieldMode = "gather" | "clear";
 export const PlantYieldModeValues = ["gather", "clear"] as const satisfies readonly PlantYieldMode[];
 
 /**
+ * Part of a non-seed gather product's total quantity retained exclusively for clearing. It
+ * shares the product's prepaid unit costs.
+ */
+export interface PlantClearReserve {
+  quantity: number;
+  durationMs: number;
+}
+
+/**
  * Per-item reservation costs. Seed products share the release stock and use the species seed
  * costs.
  */
 export interface PlantYield {
   itemType: Slug;
   mode: PlantYieldMode;
+  clearReserve?: PlantClearReserve;
   stages: GrowthStage[];
   quantity: number;
   durationMs: number;

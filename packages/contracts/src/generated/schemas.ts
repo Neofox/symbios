@@ -7141,6 +7141,28 @@ export const schemaDocuments: Readonly<Record<string, object>> = {
           "clear"
         ]
       },
+      "PlantClearReserve": {
+        "title": "PlantClearReserve",
+        "description": "Part of a non-seed gather product's total quantity retained exclusively for clearing. It shares the product's prepaid unit costs.",
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "quantity",
+          "durationMs"
+        ],
+        "properties": {
+          "quantity": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9999
+          },
+          "durationMs": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          }
+        }
+      },
       "PlantYield": {
         "title": "PlantYield",
         "description": "Per-item reservation costs. Seed products share the release stock and use the species seed costs.",
@@ -7162,6 +7184,9 @@ export const schemaDocuments: Readonly<Record<string, object>> = {
           },
           "mode": {
             "$ref": "#/$defs/PlantYieldMode"
+          },
+          "clearReserve": {
+            "$ref": "#/$defs/PlantClearReserve"
           },
           "stages": {
             "type": "array",

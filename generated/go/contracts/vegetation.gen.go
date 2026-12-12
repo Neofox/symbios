@@ -104,17 +104,29 @@ func (v PlantYieldMode) Valid() bool {
 	return false
 }
 
+// PlantClearReserve: Part of a non-seed gather product's total quantity
+// retained exclusively for clearing. It shares the product's prepaid unit
+// costs.
+type PlantClearReserve struct {
+	Quantity   int64 `json:"quantity"`
+	DurationMs int64 `json:"durationMs"`
+}
+
+// SchemaName returns the contract name used for validation.
+func (PlantClearReserve) SchemaName() string { return "PlantClearReserve" }
+
 // PlantYield: Per-item reservation costs. Seed products share the release
 // stock and use the species seed costs.
 type PlantYield struct {
-	ItemType     Slug           `json:"itemType"`
-	Mode         PlantYieldMode `json:"mode"`
-	Stages       []GrowthStage  `json:"stages"`
-	Quantity     int64          `json:"quantity"`
-	DurationMs   int64          `json:"durationMs"`
-	MassCost     int64          `json:"massCost"`
-	NutrientCost int64          `json:"nutrientCost"`
-	Seed         bool           `json:"seed"`
+	ItemType     Slug               `json:"itemType"`
+	Mode         PlantYieldMode     `json:"mode"`
+	ClearReserve *PlantClearReserve `json:"clearReserve,omitzero"`
+	Stages       []GrowthStage      `json:"stages"`
+	Quantity     int64              `json:"quantity"`
+	DurationMs   int64              `json:"durationMs"`
+	MassCost     int64              `json:"massCost"`
+	NutrientCost int64              `json:"nutrientCost"`
+	Seed         bool               `json:"seed"`
 }
 
 // SchemaName returns the contract name used for validation.

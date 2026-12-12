@@ -522,7 +522,7 @@
           {"stage": "seed", "durationMs": 21600000, "minimumMass": 0, "assets": ["flora.shrub"], "width": 2, "depth": 2, "height": 2, "canopyRadius": 0, "shadePermille": 0, "minLightPermille": 300, "maxLightPermille": 1000, "minMoisturePermille": 180, "maxMoisturePermille": 900, "minTemperatureDeciC": 60, "maxTemperatureDeciC": 340, "waterMlPerDay": 0, "nutrientsPerDay": 0},
           {"stage": "sprout", "durationMs": 86400000, "minimumMass": 4, "assets": ["flora.shrub"], "width": 2, "depth": 2, "height": 2, "canopyRadius": 0, "shadePermille": 0, "minLightPermille": 300, "maxLightPermille": 1000, "minMoisturePermille": 180, "maxMoisturePermille": 900, "minTemperatureDeciC": 60, "maxTemperatureDeciC": 340, "waterMlPerDay": 1200, "nutrientsPerDay": 6},
           {"stage": "young", "durationMs": 129600000, "minimumMass": 12, "assets": ["flora.shrub"], "width": 2, "depth": 2, "height": 2, "canopyRadius": 0, "shadePermille": 0, "minLightPermille": 300, "maxLightPermille": 1000, "minMoisturePermille": 180, "maxMoisturePermille": 900, "minTemperatureDeciC": 60, "maxTemperatureDeciC": 340, "waterMlPerDay": 1200, "nutrientsPerDay": 6},
-          {"stage": "mature", "durationMs": 129600000, "minimumMass": 24, "assets": ["flora.shrub"], "width": 2, "depth": 2, "height": 2, "canopyRadius": 2, "shadePermille": 160, "minLightPermille": 300, "maxLightPermille": 1000, "minMoisturePermille": 180, "maxMoisturePermille": 900, "minTemperatureDeciC": 60, "maxTemperatureDeciC": 340, "waterMlPerDay": 1200, "nutrientsPerDay": 6, "opening": {"ageMs": 345600000, "progressPermille": 350, "conditionPermille": 700, "biomass": 36, "nutrientReserve": 8, "products": [{"itemType": "material.reed", "quantity": 3}]}},
+          {"stage": "mature", "durationMs": 129600000, "minimumMass": 24, "assets": ["flora.shrub"], "width": 2, "depth": 2, "height": 2, "canopyRadius": 2, "shadePermille": 160, "minLightPermille": 300, "maxLightPermille": 1000, "minMoisturePermille": 180, "maxMoisturePermille": 900, "minTemperatureDeciC": 60, "maxTemperatureDeciC": 340, "waterMlPerDay": 1200, "nutrientsPerDay": 6, "opening": {"ageMs": 345600000, "progressPermille": 350, "conditionPermille": 700, "biomass": 36, "nutrientReserve": 8, "products": [{"itemType": "material.reed", "quantity": 5}]}},
           {"stage": "fruiting", "durationMs": 129600000, "minimumMass": 0, "assets": ["flora.shrub"], "width": 2, "depth": 2, "height": 2, "canopyRadius": 2, "shadePermille": 160, "minLightPermille": 300, "maxLightPermille": 1000, "minMoisturePermille": 180, "maxMoisturePermille": 900, "minTemperatureDeciC": 60, "maxTemperatureDeciC": 340, "waterMlPerDay": 1200, "nutrientsPerDay": 6},
           {"stage": "withered", "durationMs": 259200000, "minimumMass": 0, "assets": ["flora.shrub"], "width": 2, "depth": 2, "height": 2, "canopyRadius": 0, "shadePermille": 0, "minLightPermille": 300, "maxLightPermille": 1000, "minMoisturePermille": 180, "maxMoisturePermille": 900, "minTemperatureDeciC": 60, "maxTemperatureDeciC": 340, "waterMlPerDay": 0, "nutrientsPerDay": 0}
         ],
@@ -548,7 +548,8 @@
               "mature",
               "fruiting"
             ],
-            "quantity": 3,
+            "quantity": 5,
+            "clearReserve": {"quantity": 2, "durationMs": 3000},
             "durationMs": 2000,
             "massCost": 2,
             "nutrientCost": 1,
