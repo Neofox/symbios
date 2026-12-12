@@ -29,6 +29,35 @@ func TestW4Verification(t *testing.T) {
 		}
 	}
 	report := evidence(t, path, "report.json")
+	t.Run("missing-opening", func(t *testing.T) {
+		defer save("report.json", report)
+		defer save("checkpoints.json", evidence(t, path, "checkpoints.json"))
+		r, err := c.Decode[c.LabReport](report)
+		if err != nil {
+			t.Fatal(err)
+		}
+		ix := &r.Vegetation.CheckpointIndex
+		ix.Checkpoints = ix.Checkpoints[1:]
+		r.Checkpoints = r.Checkpoints[1:]
+		index, err := c.Encode(*ix)
+		if err != nil {
+			t.Fatal(err)
+		}
+		save("checkpoints.json", index)
+		for i, f := range r.Vegetation.Files {
+			if f.File == "checkpoints.json" {
+				r.Vegetation.Files[i].Digest = digest(index)
+			}
+		}
+		changed, err := c.Encode(r)
+		if err != nil {
+			t.Fatal(err)
+		}
+		save("report.json", changed)
+		if err := verifyVegetation(dir); err == nil || !strings.Contains(err.Error(), "incomplete vegetation checkpoints") {
+			t.Fatalf("missing opening checkpoint: %v", err)
+		}
+	})
 	for _, tc := range []struct {
 		name, file string
 		corrupt    func([][]byte) [][]byte

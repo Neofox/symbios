@@ -112,27 +112,7 @@ func (v *vegetationView) verify(report c.LabReport) error {
 	if err != nil {
 		return err
 	}
-	files := strings.Fields("actions.jsonl budgets.csv causes.csv checkpoints.json events.sha256 inputs.json lineage.jsonl occupancy.csv owners.csv population.csv samples.jsonl transfers.csv")
-	if len(got.Files) != len(files) {
-		return errors.New("incomplete vegetation file list")
-	}
-	for i, file := range got.Files {
-		if file.File != files[i] || file.File == "inputs.json" && file.Digest != want.InputDigest ||
-			file.File == "checkpoints.json" && file.Digest != digest(index) ||
-			file.File == "events.sha256" && file.Digest != digest([]byte(got.EventDigest+"\n")) {
-			return errors.New("invalid vegetation file index")
-		}
-		if file.File == "samples.jsonl" {
-			err = v.readSamples(file.Digest, ix.Checkpoints)
-		} else if file.File == "lineage.jsonl" {
-			err = v.readTrace(file.Digest)
-		} else {
-			err = checkDigest(a.dir, file.File, file.Digest)
-		}
-		if err != nil {
-			return err
-		}
-	}
+	// Streaming sample callbacks rely on an authenticated opening state.
 	refs := ix.Checkpoints
 	if len(refs) == 0 || len(refs) != len(report.Checkpoints) || refs[0].Tick != 0 || refs[len(refs)-1].Tick != report.DurationTicks || refs[len(refs)-1].Hash != report.FinalHash {
 		return errors.New("incomplete vegetation checkpoints")
@@ -152,6 +132,27 @@ func (v *vegetationView) verify(report c.LabReport) error {
 	for _, t := range want.Inputs.ComparisonTicks {
 		if !ticks[t] {
 			return errors.New("missing comparison checkpoint")
+		}
+	}
+	files := strings.Fields("actions.jsonl budgets.csv causes.csv checkpoints.json events.sha256 inputs.json lineage.jsonl occupancy.csv owners.csv population.csv samples.jsonl transfers.csv")
+	if len(got.Files) != len(files) {
+		return errors.New("incomplete vegetation file list")
+	}
+	for i, file := range got.Files {
+		if file.File != files[i] || file.File == "inputs.json" && file.Digest != want.InputDigest ||
+			file.File == "checkpoints.json" && file.Digest != digest(index) ||
+			file.File == "events.sha256" && file.Digest != digest([]byte(got.EventDigest+"\n")) {
+			return errors.New("invalid vegetation file index")
+		}
+		if file.File == "samples.jsonl" {
+			err = v.readSamples(file.Digest, ix.Checkpoints)
+		} else if file.File == "lineage.jsonl" {
+			err = v.readTrace(file.Digest)
+		} else {
+			err = checkDigest(a.dir, file.File, file.Digest)
+		}
+		if err != nil {
+			return err
 		}
 	}
 	for _, row := range v.trace {
