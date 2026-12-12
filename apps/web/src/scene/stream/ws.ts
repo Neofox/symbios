@@ -17,6 +17,7 @@ export interface WebSocketLike {
 const OPEN = 1;
 const MIN_BACKOFF_MILLIS = 500;
 const MAX_BACKOFF_MILLIS = 8000;
+const STREAM_SETUP_TIMEOUT_MILLIS = 15_000;
 /** Frames held for the next pump: about a minute of 10 Hz deltas and 2 s heartbeats. */
 export const MAX_QUEUED_FRAMES = 600;
 
@@ -33,6 +34,8 @@ export interface WsTransportOptions {
   readonly url: string;
   /** StreamTracker.resumeParams(), read at every (re)connect. */
   readonly resumeParams: () => Record<string, string>;
+  /** After hello, is the driver still waiting for an initial or replacement snapshot? */
+  readonly awaitingSnapshot?: () => boolean;
   /** HTTP event pages for backfill (ObserverClient provides it). */
   readonly source: { backfill(worldId: WorldId, after: number): Promise<WorldEvent[]> };
   readonly createSocket?: (url: string) => WebSocketLike;
@@ -54,6 +57,16 @@ const defaultSchedule = (run: () => void, millis: number): (() => void) => {
   const id = setTimeout(run, millis);
   return () => clearTimeout(id);
 };
+
+function frameWorld(msg: StreamMessage): WorldId | undefined {
+  switch (msg.type) {
+    case "hello": return msg.worldId;
+    case "snapshot": return msg.snapshot.worldId;
+    case "delta": return msg.delta.worldId;
+    case "event": return msg.event.worldId;
+    default: return undefined;
+  }
+}
 
 /**
  * The live stream transport (ADR 0005): one WebSocket to `/v1/worlds/{id}/stream`.
@@ -86,6 +99,8 @@ export class WsTransport implements StreamTransport {
   #ws: WebSocketLike | undefined;
   #cancelTimer: (() => void) | undefined;
   #attempts = 0;
+  #awaitingHello = true;
+  #waitingSince: number | undefined;
   #stopped = false;
   #started = false;
   /** The queue overflowed: no socket until the next pump. */
@@ -142,11 +157,21 @@ export class WsTransport implements StreamTransport {
   }
 
   /** Messages received since the last pump, in order. A paused transport connects again here. */
-  pump(_wallMillis: number): StreamMessage[] {
+  pump(wallMillis: number): StreamMessage[] {
     if (this.#paused) {
       this.#paused = false;
       this.#connect();
     }
+    // The driver's heartbeat timeout applies only once live. Count the wait for
+    // hello and for a usable snapshot separately, even if deltas keep arriving.
+    if (this.#ws && (this.#awaitingHello || this.#o.awaitingSnapshot?.())) {
+      this.#waitingSince ??= wallMillis;
+      if (wallMillis - this.#waitingSince > STREAM_SETUP_TIMEOUT_MILLIS &&
+          !this.#outbox.some((m) => m.type === "snapshot")) {
+        this.#outbox.length = 0;
+        this.reconnect(`timed out waiting for ${this.#awaitingHello ? "hello" : "snapshot"}`);
+      }
+    } else this.#waitingSince = undefined;
     return this.#outbox.splice(0, this.#outbox.length);
   }
 
@@ -168,6 +193,8 @@ export class WsTransport implements StreamTransport {
     const query = new URLSearchParams(this.#o.resumeParams()).toString();
     const ws = this.#create(query === "" ? this.#o.url : `${this.#o.url}?${query}`);
     this.#ws = ws;
+    this.#awaitingHello = true;
+    this.#waitingSince = undefined;
     this.#setStatus("connecting", "connecting");
     ws.onopen = () => {
       if (this.#ws === ws) this.#setStatus("open", "connected");
@@ -186,6 +213,8 @@ export class WsTransport implements StreamTransport {
     try {
       if (typeof data !== "string") throw new Error("binary frame");
       msg = parse("StreamMessage", JSON.parse(data));
+      const world = frameWorld(msg);
+      if (world !== undefined && world !== this.#o.worldId) throw new Error(`expected world ${this.#o.worldId}, got ${world}`);
     } catch (e) {
       this.#lost(`malformed frame: ${e instanceof Error ? e.message : String(e)}`, true);
       return;
@@ -196,8 +225,11 @@ export class WsTransport implements StreamTransport {
       return;
     }
     this.#outbox.push(msg);
-    if (msg.type === "hello") this.#attempts = 0;
-    else if (msg.type === "error" && msg.fatal) {
+    if (msg.type === "hello") {
+      this.#attempts = 0;
+      this.#awaitingHello = false;
+      this.#waitingSince = undefined;
+    } else if (msg.type === "error" && msg.fatal) {
       this.#stopped = true;
       this.#ws = undefined;
       ws.close();
@@ -277,6 +309,7 @@ export function liveSession(o: LiveSessionOptions): LiveSession {
     worldId: o.worldId,
     url: streamUrl(o.origin, o.worldId),
     resumeParams: () => driver?.resumeParams() ?? {},
+    awaitingSnapshot: () => driver?.info.phase === "connecting" || driver?.info.phase === "resyncing",
     source: o.client,
     ...(o.createSocket ? { createSocket: o.createSocket } : {}),
     ...(o.schedule ? { schedule: o.schedule } : {}),

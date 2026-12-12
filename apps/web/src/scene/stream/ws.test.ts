@@ -105,6 +105,27 @@ describe("WsTransport", () => {
     expect(t.transport.pump(0)).toEqual([]);
   });
 
+  it.each(["hello", "snapshot", "delta", "event"] as const)("refuses a valid %s for another world", (type) => {
+    const frame = structuredClone(fixture.find((m) => m.type === type)!);
+    const wrong = "wld_other";
+    switch (frame.type) {
+      case "hello": frame.worldId = wrong; break;
+      case "snapshot": frame.snapshot.worldId = wrong; break;
+      case "delta": frame.delta.worldId = wrong; break;
+      case "event": frame.event.worldId = wrong; break;
+      default: throw Error("fixture");
+    }
+    const t = setup();
+    t.transport.start();
+    t.sock().open();
+    if (type !== "hello") t.sock().receive(hello);
+    t.transport.pump(0);
+    t.sock().receive(frame);
+    expect(t.transport.pump(1)).toEqual([]);
+    expect(t.sock().closeCalls).toBe(1);
+    expect(t.live()).toHaveLength(1);
+  });
+
   it.each([
     ["bad json", "{nope"],
     ["schema violation", { type: "delta", delta: { revision: "x" } }],
@@ -338,6 +359,51 @@ describe("liveSession", () => {
     wallUnixMillis: 0,
     subjectIds: [],
     payload: { type: "simulation_state_changed", state: "running", reason: `event ${seq}` },
+  });
+
+  it.each(["upgrade", "hello", "snapshot", "resync"])("reconnects when waiting indefinitely for %s", (phase) => {
+    const s = session();
+    s.transport.start();
+    const a = FakeSocket.all.at(-1)!;
+    if (phase !== "upgrade") a.open();
+    if (phase === "snapshot" || phase === "resync") a.receive(hello);
+    if (phase === "resync") {
+      a.receive(snapshot);
+      a.receive(streamFixtures["revision-gap"]![3]);
+    }
+    s.deliver(0);
+    if (phase === "resync") expect(s.driver.info.phase).toBe("resyncing");
+    s.deliver(100);
+    // Traffic while awaiting a snapshot cannot satisfy or renew its deadline.
+    if (phase === "snapshot" || phase === "resync") a.receive(delta);
+    s.deliver(15_000);
+    expect(a.closeCalls).toBe(0);
+    s.deliver(15_101);
+    expect(a.closeCalls).toBe(1);
+    expect(s.driver.info.phase).toBe("disconnected");
+    expect(s.timers).toHaveLength(1);
+    s.timers[0]!();
+    const b = FakeSocket.all.at(-1)!;
+    b.open();
+    b.receive(hello);
+    b.receive(snapshot);
+    s.deliver(16_000);
+    expect(s.driver.info.phase).toBe("live");
+    expect(b.closeCalls).toBe(0);
+  });
+
+  it("accepts the waiting snapshot on the first pump after a hidden interval", () => {
+    const s = session();
+    s.transport.start();
+    const a = FakeSocket.all.at(-1)!;
+    a.open();
+    a.receive(hello);
+    s.deliver(0);
+    s.deliver(50);
+    a.receive(snapshot);
+    s.deliver(120_000);
+    expect(a.closeCalls).toBe(0);
+    expect(s.driver.info.phase).toBe("live");
   });
 
   it("a silent socket: the driver goes stale, and the socket is closed and replaced through the backoff", async () => {
