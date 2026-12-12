@@ -207,7 +207,7 @@ func (a *trial) observe(s *world.State, events []contracts.WorldEvent) error {
 		if v.Ground.Wet {
 			a.mark(p.name+"_contact", s.Tick)
 		}
-		if old.Ground.Wet && !v.Ground.Wet {
+		if old.Ground.Wet && v.Ground.Status == "ok" && !v.Ground.Wet {
 			a.mark(p.name+"_receded", s.Tick)
 		}
 		if v.Ground.HasSoil && !v.Ground.Wet && v.Ground.WaterML > 0 && soil && v.Root.WaterUptakeML > 0 {

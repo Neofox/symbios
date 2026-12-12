@@ -415,6 +415,16 @@ func runReportTrials(t *testing.T, name string) []*trial {
 	return trials
 }
 
+func TestW3ReportDugBank(t *testing.T) {
+	treatment := runReportTrials(t, "irrigation")[1]
+	if !treatment.samples[0].Sites["bank"].Ground.Wet || treatment.samples[21].Sites["bank"].Ground.Status != "unknown" {
+		t.Fatal("expected the dig to remove a wet bank at tick 21")
+	}
+	if tick, ok := treatment.first["bank_receded"]; ok {
+		t.Fatalf("excavation reported as water recession at tick %d", tick)
+	}
+}
+
 func TestW3ReportMissingGround(t *testing.T) {
 	for _, tc := range []struct {
 		name, site, status string
