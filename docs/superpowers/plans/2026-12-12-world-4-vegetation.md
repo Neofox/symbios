@@ -344,15 +344,15 @@ Run all commands in the worktree under `mise exec --` with `OPENAI_API_KEY`, ope
 
 **Interfaces.** Consume T12 and T13. Produce `PlantBatch.push(event: WorldEvent): readonly WorldEvent[] | undefined`, `PlantBatch.reset(): void` and `BlockStore.plant(ownerId: PlantKey): PublicPlant | undefined`.
 
-- [ ] **Red.** `W4 batch` and `W4 resync` replay a 65-owner batch across an event-page boundary. Require `expect(published).toHaveLength(0)` after part zero and exactly one coherent replacement at the matching summary. Lose or reorder part one, begin mid-batch, change epoch, queue a gather during download, or flip just one plant at the correct seq. Require verified reload and no partial drawing.
+- [x] **Red.** `W4 batch` and `W4 resync` replay a 65-owner batch across an event-page boundary. Require `expect(published).toHaveLength(0)` after part zero and exactly one coherent replacement at the matching summary. Lose or reorder part one, begin mid-batch, change epoch, queue a gather during download, or flip just one plant at the correct seq. Require verified reload and no partial drawing.
 
-- [ ] Run `pnpm --filter @symbios/web exec vitest run -t "W4 batch|W4 resync"`. Expect failure. The current event decoder discards plant data and gather counts.
+- [x] Run `pnpm --filter @symbios/web exec vitest run -t "W4 batch|W4 resync"`. Expect failure. The current event decoder discards plant data and gather counts.
 
-- [ ] **Implement.** Preserve all mutable overlay fields. Stage complete batches into a candidate mirror with spatial indexes, recompute the joined fingerprint and publish only through the matching snapshot cursor. Preserve action events after the vegetation batch. Wait for a missing tail only until a later cursor proves a gap or the existing stream timeout expires. Drop staging on reconnect. Update `V/blocks/test-authority.ts` with complete authoritative event data. Use the current verified reload and backfill paths, including partial downloads and late joins. Exercise 1,024 parts.
+- [x] **Implement.** Preserve all mutable overlay fields. Stage complete batches into a candidate mirror with spatial indexes, recompute the joined fingerprint and publish only through the matching snapshot cursor. Preserve action events after the vegetation batch. Wait for a missing tail only until a later cursor proves a gap or the existing stream timeout expires. Drop staging on reconnect. Update `V/blocks/test-authority.ts` with complete authoritative event data. Use the current verified reload and backfill paths, including partial downloads and late joins. Exercise 1,024 parts.
 
-- [ ] **Green.** Repeat the focused command and require PASS. Run `pnpm --filter @symbios/web run fixtures:check`. Verify a fresh store and an incrementally updated store give the same collision and visibility answers.
+- [x] **Green.** Repeat the focused command and require PASS. Run `pnpm --filter @symbios/web run fixtures:check`. Verify a fresh store and an incrementally updated store give the same collision and visibility answers.
 
-- [ ] Commit `Verify complete vegetation batches before scene publication`.
+- [x] Commit `Verify complete vegetation batches before scene publication`.
 
 ### Task 18 · 3D · Show growth, fruit, canopy and death
 
@@ -643,3 +643,9 @@ Controller verified matching paid stock, inventory deltas and refusal tests. `6c
 `go test ./internal/runtime -run "W4Lineage|LabInputs" -count=1` went red then green. `make test` passed. PostgreSQL and smoke skipped.
 
 ★ Review approved the private cursor, merged sibling ordinal and observation neutrality. The test tracked a release at tick 1,500 through a checkpoint to expiry at 2,100. T19 adds a resumed event digest comparison.
+
+### T17 · `b8a8b05..5004685`
+
+`pnpm --filter @symbios/web exec vitest run -t "W4 batch|W4 resync"` went red then green. `pnpm --filter @symbios/web run fixtures:check` and `make test` passed. The day fixture now changes its demo seedling so the recorded export stays coherent. T13 wire checks cover the received delta and heartbeat.
+
+★ Review found a malformed length could force recovery to wait for a nonexistent event. Fixed in `5004685`. Both new regression tests went red then green at cursor 501, 23 focused and 520 web tests passed. Re-review approved. PostgreSQL and smoke skipped.
