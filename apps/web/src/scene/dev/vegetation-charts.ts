@@ -1,3 +1,4 @@
+import { DEFAULT_BLOCKS_TIMEOUT_MILLIS } from "../../observer.ts";
 import { parse, type LabStart, type LabVegetationPage, type LabVegetationSample } from "@symbios/contracts";
 
 export function checkPage(page: LabVegetationPage, digest: string, cursor: number, last: number) {
@@ -31,14 +32,14 @@ function point(s: LabVegetationSample) {
 }
 type Point = ReturnType<typeof point>;
 
-export async function loadCharts(host: HTMLElement, start: LabStart, seek: (tick: number) => void) {
+export async function loadCharts(host: HTMLElement, start: LabStart, seek: (tick: number) => void, timeoutMillis = DEFAULT_BLOCKS_TIMEOUT_MILLIS) {
   const digest = start.runDigest!;
   const end = start.checkpoints!.at(-1)!.tick;
   let cursor: number | undefined = 0;
   const points: Point[] = [];
   while (cursor !== undefined) {
     const params = new URLSearchParams({runDigest:digest, cursor:String(cursor)});
-    const res = await fetch(`/v1/lab/vegetation?${params}`, { cache:"no-store" });
+    const res = await fetch(`/v1/lab/vegetation?${params}`, { cache:"no-store", signal:AbortSignal.timeout(timeoutMillis) });
     if (!res.ok) throw Error("Cannot read vegetation samples");
     const page: LabVegetationPage = parse("LabVegetationPage", await res.json());
     checkPage(page, digest, cursor, points.at(-1)?.tick ?? -1);

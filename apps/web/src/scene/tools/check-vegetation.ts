@@ -52,6 +52,7 @@ for await (const line of lines("owners.csv")) {
   if ((sameSupport(bed,initial) || caseId==="grove") && !visits.some(v=>v.name===stage)) visits.push({name:stage,tick:+tick,bed});
   byBed.set(k,{owner,tick:+tick});
 }
+if (caseId==="competition" && arm==="shade") assert(shade, "No shaded plant in the recorded shade comparison");
 if (caseId==="lineage") {
   const last = byBed.get(key(initial))!;
   const retirement = visits.find(v=>v.name==="withered");

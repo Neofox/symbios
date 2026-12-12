@@ -2,17 +2,32 @@ import { LabTransport } from "../stream/lab.ts";
 import { StreamDriver } from "../stream/driver.ts";
 import type { WebSocketLike } from "../stream/ws.ts";
 
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { LabFrameFixtures, LabStartFixtures, LabVegetationPageFixtures, streamFixtures } from "@symbios/contracts/fixtures";
 import type { LabVegetationSample } from "@symbios/contracts";
 import { FieldSession, resumeLab } from "../stream/field-session.ts";
 import { fieldReadings } from "./readings.ts";
-import { checkPage, pickSample } from "./vegetation-charts.ts";
+import { checkPage, loadCharts, pickSample } from "./vegetation-charts.ts";
 
 const start = LabStartFixtures.plot!;
 const frame = LabFrameFixtures["dry-bank"]!;
 const page = LabVegetationPageFixtures.empty!;
 describe("W4 charts", () => {
+  it("times out a results page stalled after the headers", async () => {
+    const checkpoints = [{tick:0,eventCursor:1,runDigest:page.runDigest,inputDigest:page.runDigest,hash:page.runDigest,fileDigest:page.runDigest,file:"local"}];
+    vi.stubGlobal("fetch", (_url: string, { signal }: RequestInit) => new Response(new ReadableStream({
+      start(controller) {
+        controller.enqueue(new TextEncoder().encode("{"));
+        signal?.addEventListener("abort", () => controller.error(signal.reason));
+      },
+    })));
+    try {
+      await expect(loadCharts({} as HTMLElement, {...start, runDigest:page.runDigest, checkpoints}, () => {}, 20))
+        .rejects.toMatchObject({ name: "TimeoutError" });
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  }, 1000);
   it("selects a real sample and rejects wrong runs, gaps and misordered samples", () => {
     let selectedTick = -1;
     const samples = [0,72000,144000].map(tick => ({tick} as LabVegetationSample));
