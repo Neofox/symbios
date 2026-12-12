@@ -51,6 +51,9 @@ func (s *State) vegetationStep(out *StepOutput) error {
 	if len(pop.Lots)+len(pop.Records)+len(pop.Litter) == 0 {
 		return nil
 	}
+	if out.openingPlants == nil {
+		out.openingPlants = s.publicPlants()
+	}
 	pop.detach()
 	// Settle old litter after the soil sample but before adding fresh losses.
 	if err := s.decayLitter(dt); err != nil {
@@ -96,7 +99,7 @@ func (s *State) vegetationStep(out *StepOutput) error {
 	}
 	s.orderLitter()
 	s.invalidateProjection()
-	return nil
+	return s.emitPlantChanges(out)
 }
 
 func (s *State) depositLitter(from plantAccount, support c.BlockPos, species c.Slug, amount plantStock) error {

@@ -448,7 +448,9 @@ func completeScenery(s *State, actor *contracts.Entity, cmd contracts.ActionComm
 	}
 	clear := cmd.Action.ClearParams != nil
 	o := plan.owner
+	var edits *contracts.PlantEdits
 	if o.plant != nil {
+		before := s.projectPlant(o.plant)
 		id := sceneryID(cmd)
 		var err error
 		if clear {
@@ -460,6 +462,18 @@ func completeScenery(s *State, actor *contracts.Entity, cmd contracts.ActionComm
 		if err != nil {
 			out.Err = err
 			return contracts.ActionReasonCodeInternalError
+		}
+		edits = newPlantPart()
+		if clear {
+			edits.Removed = append(edits.Removed, before.OwnerID)
+		} else {
+			p, _ := s.plant(before.OwnerID)
+			after := s.projectPlant(p)
+			if samePublicPlant(before, after) {
+				edits = nil
+			} else {
+				edits.Upserts = append(edits.Upserts, after)
+			}
 		}
 	} else {
 		st := s.sceneryOf(o.prop)
@@ -482,7 +496,11 @@ func completeScenery(s *State, actor *contracts.Entity, cmd contracts.ActionComm
 	if o.prop >= 0 && (clear || o.plant == nil) {
 		overlay = []contracts.SceneryChange{s.sceneryChange(o.prop)}
 	}
-	emitBlocksChanged(out, cmd, s.blocksChanged(cause, nil, overlay))
+	if len(overlay) > 0 || edits != nil {
+		e := s.blocksChanged(cause, nil, overlay)
+		e.Plants = edits
+		emitBlocksChanged(out, cmd, e)
+	}
 	s.emitInventory(out, cmd, plan.changes)
 	return ""
 }

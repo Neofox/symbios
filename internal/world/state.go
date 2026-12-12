@@ -36,6 +36,7 @@ type State struct {
 	fields         *fieldState // sparse soil and bed balances, shared copy-on-write
 	waterWrites    int         // body list writes, which tests count: a steady state makes none
 	blocksRevision contracts.EventCursor
+	plantBatch     plantBatch
 	entities       map[contracts.EntityID]*contracts.Entity
 	order          []contracts.EntityID // ascending; the only iteration order
 	nextEntity     uint64
@@ -346,8 +347,8 @@ func (s *State) setChunkRevision(i int, rev contracts.EventCursor) { s.volume.Se
 func (s *State) setBlocksRevision(rev contracts.EventCursor)       { s.blocksRevision = rev }
 
 // StampBlocks records that the event log committed e as seq. The seq becomes
-// the revision of every chunk e lists and of the block summary, so a
-// scenery-only edit moves the summary alone (ADR 0012, Edits). The runtime
+// the revision of every chunk e lists. Only a final part advances the
+// summary. Scenery-only edits leave chunk revisions alone. The runtime
 // calls it on the state it is about to install, after the log assigned the
 // seq. A seq that does not move the summary forward, or a chunk outside the
 // volume, is an error that changes nothing.
@@ -358,6 +359,14 @@ func (s *State) StampBlocks(seq contracts.EventSeq, e *contracts.BlocksChangedEv
 	rev := contracts.EventCursor(seq)
 	if rev <= s.blocksRevision {
 		return fmt.Errorf("world: blocks_changed seq %d is not above the block revision %d", seq, s.blocksRevision)
+	}
+	if e.Plants != nil || e.Cause == contracts.BlockChangeCauseVegetation || s.PlantBatchPending() {
+		if err := s.stampPlantPart(seq, e); err != nil {
+			return err
+		}
+		if s.PlantBatchPending() {
+			return nil
+		}
 	}
 	n := int64(s.volume.ChunkCount())
 	for _, ch := range e.Chunks {

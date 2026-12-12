@@ -288,6 +288,9 @@ func stampEvents(s *world.State, cursor contracts.EventCursor, drafts []world.Ev
 			}
 		}
 	}
+	if s.PlantBatchPending() {
+		return nil, nil, fmt.Errorf("runtime: tick %d: incomplete plant batch", s.Tick)
+	}
 	s.SetDurableCursor(cursor + contracts.EventCursor(len(events)))
 	return events, touched, nil
 }

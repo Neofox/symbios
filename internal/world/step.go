@@ -19,8 +19,9 @@ type EventDraft struct {
 
 // StepOutput collects what one tick produced.
 type StepOutput struct {
-	Err    error // a system failure aborts this staged tick
-	Events []EventDraft
+	openingPlants []contracts.PublicPlant // From the opening soil sample through vegetation settlement only.
+	Err           error                   // a system failure aborts this staged tick
+	Events        []EventDraft
 }
 
 // Emit appends an event draft.

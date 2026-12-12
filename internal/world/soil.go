@@ -66,6 +66,7 @@ func (sys SoilSystem) Step(s *State, out *StepOutput) {
 	if s.Tick < step || s.Tick%step != 0 {
 		return
 	}
+	out.openingPlants = s.publicPlants()
 	out.Err = s.exchangeSoil(int64(step) * s.StepMillis)
 }
 
