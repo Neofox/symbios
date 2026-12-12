@@ -5,19 +5,26 @@ import "symbios/generated/go/contracts"
 // RootSample describes the latest soil interval. Uptake is an actual
 // withdrawal, already included in the cumulative water and nutrient budget.
 type RootSample struct {
-	Support            Cell           `json:"-"`
-	ConditionPermille  int64          `json:"conditionPermille"`
-	WaterRequestedML   int64          `json:"waterRequestedMl"`
-	WaterUptakeML      int64          `json:"waterUptakeMl"`
-	NutrientsRequested int64          `json:"nutrientsRequested"`
-	NutrientsTaken     int64          `json:"nutrientsTaken"`
-	SubmergedTicks     contracts.Tick `json:"-"`
-	LimitingFactor     contracts.Slug `json:"limitingFactor"`
+	LightPermille          int64          `json:"lightPermille"`
+	EffectiveLightPermille int64          `json:"effectiveLightPermille"`
+	CompetingWaterML       int64          `json:"competingWaterMl"`
+	CompetingNutrients     int64          `json:"competingNutrients"`
+	Support                Cell           `json:"-"`
+	ConditionPermille      int64          `json:"conditionPermille"`
+	WaterRequestedML       int64          `json:"waterRequestedMl"`
+	WaterUptakeML          int64          `json:"waterUptakeMl"`
+	NutrientsRequested     int64          `json:"nutrientsRequested"`
+	NutrientsTaken         int64          `json:"nutrientsTaken"`
+	SubmergedTicks         contracts.Tick `json:"-"`
+	LimitingFactor         contracts.Slug `json:"limitingFactor"`
 }
 
 // Embedded in the owner. A soil zone can
 // split or disappear without erasing a plant's history.
 type rootRecord struct {
+	// Only for the vegetation pass of this same tick. Every new soil pass
+	// replaces this sample. Only the resulting readings survive a checkpoint.
+	opening FieldSample
 	RootSample
 	WaterRemainder     int64 `json:"waterRemainder"`
 	NutrientRemainder  int64 `json:"nutrientRemainder"`
@@ -47,55 +54,12 @@ func (s *State) RootAt(id contracts.EntityID) (RootSample, bool) {
 	return out, true
 }
 
-const (
-	rootWaterPerDay     = 2400
-	rootNutrientsPerDay = 48
-)
-
 func rootDemand(daily, activity, dtMS, dayMS int64, rest *int64) int64 {
-	// At most 2,400 × 1,000 × 3,600,000 plus a fraction of a day.
+	// compileProfile bounds daily × 1,000 × one hour plus the carry.
 	n := daily*activity*dtMS + *rest
 	scale := dayMS * 1000
 	*rest = n % scale
 	return n / scale
-}
-
-func (s *State) stepRoots(dtMS int64) error {
-	f := s.fields
-	if len(s.plants.Records) == 0 || dtMS <= 0 {
-		return nil
-	}
-	for dtMS > millisPerHour {
-		if err := s.stepRoots(millisPerHour); err != nil {
-			return err
-		}
-		dtMS -= millisPerHour
-	}
-	f.detach()
-	s.plants.detach()
-	s.invalidateProjection()
-	for i := range s.plants.Records {
-		r := &s.plants.Records[i]
-		bed, soil, ok := s.rootBed(r)
-		if !ok {
-			r.RootSample = RootSample{ConditionPermille: r.ConditionPermille}
-			r.SubmergedMS = 0
-			r.respond("unsupported", dtMS)
-			continue
-		}
-		// Temperature and light each cap potential demand. Sample the
-		// current stock again for each ID, including previous grants.
-		activity := max(0, min(1000, (soil.TempDeciC-20)*10, (420-soil.TempDeciC)*10, soil.LightPermille*1000/300))
-		r.WaterRequestedML = rootDemand(rootWaterPerDay, activity, dtMS, s.Clock.DayLengthMillis, &r.WaterRemainder)
-		r.NutrientsRequested = rootDemand(rootNutrientsPerDay, activity, dtMS, s.Clock.DayLengthMillis, &r.NutrientRemainder)
-		j, _ := f.patchIndex(s.bundle.fields.patchKey(bed.X, bed.Z))
-		zone := f.editPatch(j).zoneAt(bed)
-		if err := s.supplyRoot(zone, r); err != nil {
-			return err
-		}
-		r.updateCondition(soil, dtMS, s.StepMillis)
-	}
-	return nil
 }
 
 // Charge only the part of this interval after the 30-minute grace
@@ -158,6 +122,16 @@ func (s *State) validRoots(f *fieldRecord) bool {
 	water, nutrients := f.UptakeML, f.UptakeNutrients
 	for i := range s.plants.Records {
 		r := &s.plants.Records[i]
+		// Growth may have advanced the stage since the last soil interval.
+		sp := s.bundle.species[r.Species]
+		if sp == nil {
+			return false
+		}
+		var waterRate, nutrientRate int64
+		for _, st := range sp.Stages {
+			waterRate = max(waterRate, st.WaterMlPerDay)
+			nutrientRate = max(nutrientRate, st.NutrientsPerDay)
+		}
 		switch r.LimitingFactor {
 		case "none", "unsupported", "flood", "waterlogged", "drought", "nutrients", "cold", "heat", "shade":
 		default:
@@ -166,7 +140,9 @@ func (s *State) validRoots(f *fieldRecord) bool {
 		if r.ConditionPermille < 0 || r.ConditionPermille > 1000 || r.ConditionRemainder < 0 || r.ConditionRemainder >= millisPerHour ||
 			r.ConditionPermille == 1000 && r.ConditionRemainder != 0 || r.SubmergedMS < 0 || r.SubmergedMS > fieldLimit*s.StepMillis ||
 			r.WaterRemainder < 0 || r.WaterRemainder >= day*1000 || r.NutrientRemainder < 0 || r.NutrientRemainder >= day*1000 ||
-			r.WaterRequestedML > (rootWaterPerDay*millisPerHour+day-1)/day || r.NutrientsRequested > (rootNutrientsPerDay*millisPerHour+day-1)/day ||
+			r.LightPermille < 0 || r.LightPermille > 1000 || r.EffectiveLightPermille < 0 || r.EffectiveLightPermille > r.LightPermille ||
+			r.CompetingWaterML < 0 || r.CompetingWaterML > fieldLimit || r.CompetingNutrients < 0 || r.CompetingNutrients > fieldLimit ||
+			r.WaterRequestedML > (waterRate*millisPerHour+day-1)/day || r.NutrientsRequested > (nutrientRate*millisPerHour+day-1)/day ||
 			r.WaterUptakeML < 0 || r.WaterUptakeML > min(water, r.WaterRequestedML) ||
 			r.NutrientsTaken < 0 || r.NutrientsTaken > min(nutrients, r.NutrientsRequested) {
 			return false

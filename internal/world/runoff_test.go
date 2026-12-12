@@ -58,7 +58,7 @@ func runoffPulse(t *testing.T, s *State, bed Cell, ml int64) {
 	p.Beds = creditFilm(p.Beds, bedBalance{Bed: bed, FilmML: ml})
 	s.fields.setActive(p.Key, true)
 	s.fields.AdmittedRainML += ml
-	s.exchangeSoil(300000)
+	requireSoilStep(t, s.exchangeSoil(300000))
 }
 
 func runoffFilm(t *testing.T, s *State, bed Cell) int64 {
@@ -267,7 +267,7 @@ func TestW3RunoffBlockedOffer(t *testing.T) {
 	s := soilWorld(t, 0, 1, 0, false)
 	bed := Cell{1, 1, 1}
 	s.admitRain(contracts.WeatherRegionNorthwest, 136)
-	s.exchangeSoil(millisPerHour)
+	requireSoilStep(t, s.exchangeSoil(millisPerHour))
 	runoffFinish(t, s, 1)
 	if b := s.WaterBudget(); b.FilmML != 33550 || b.PendingML != 33550 || b.InfiltrationML != 250 || b.FilmEvaporationML != 200 {
 		t.Fatalf("expected one funded, undepleted offer: %+v", b)
@@ -279,7 +279,7 @@ func TestW3RunoffBlockedOffer(t *testing.T) {
 	}
 	first := s.fields.Pools[0].Since
 	for i := int64(1); i <= 4; i++ {
-		s.exchangeSoil(millisPerHour)
+		requireSoilStep(t, s.exchangeSoil(millisPerHour))
 		runoffFinish(t, s, 1)
 		b := s.WaterBudget()
 		if b.FilmML != 33550-i*450 || b.AdmittedRainML != 34000 {
@@ -349,7 +349,7 @@ func TestW3RunoffRepeatedExchange(t *testing.T) {
 		if runoffFilm(t, s, c.saddle) == 10000 && runoffFilm(t, s, c.ramp) == 10000 {
 			break
 		}
-		s.exchangeSoil(300000)
+		requireSoilStep(t, s.exchangeSoil(300000))
 	}
 	if runoffFilm(t, s, c.saddle) != 10000 || s.WaterBudget().AdmittedRainML != 290000 {
 		t.Fatal("repeated soil steps starved the deferred flat")
@@ -390,7 +390,7 @@ func TestW3RunoffDense(t *testing.T) {
 		s.weather.Regions[i].HumidityPermille = 1000
 		s.admitRain(r, 1)
 	}
-	s.exchangeSoil(300000)
+	requireSoilStep(t, s.exchangeSoil(300000))
 	before := s.WaterBudget()
 	work := s.routeSurface(100000)
 	if work != 8192 {
@@ -542,7 +542,7 @@ func TestW3RunoffRevalidate(t *testing.T) {
 	if s.readyPool(offer) != 45000 {
 		t.Fatal("funded bed unavailable")
 	}
-	s.exchangeSoil(300000)
+	requireSoilStep(t, s.exchangeSoil(300000))
 	if s.readyPool(offer) != 0 {
 		t.Fatal("reserved water during possible overflow")
 	}
@@ -565,7 +565,7 @@ func TestW3RunoffDeferredFraction(t *testing.T) {
 	runoffPulse(t, s, c.inlet, 25)
 	s.weather.Regions[0].HumidityPermille = 0
 	s.weather.Regions[0].TemperatureDeciC = 300
-	s.exchangeSoil(millisPerHour)
+	requireSoilStep(t, s.exchangeSoil(millisPerHour))
 	runoffFinish(t, s, 1)
 	if a, _ := s.FieldAt(c.inlet); a.FilmML != 0 || a.FilmRemainderUL != 375 || s.WaterBudget().RunoffML != 0 {
 		t.Fatalf("deferred fraction moved after evaporation: %+v", a)

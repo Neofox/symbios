@@ -144,7 +144,7 @@ func (s *State) exchangeSoil(dtMS int64) error {
 		}
 	}
 
-	if err := s.stepRoots(dtMS); err != nil {
+	if err := s.allocateRoots(dtMS); err != nil {
 		return err
 	}
 	f.Active = f.Active[:0]

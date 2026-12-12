@@ -346,7 +346,7 @@ func TestW3CompostUptake(t *testing.T) {
 	// consume a single stack and take the same time.
 	run := func(amend bool) (*State, RootSample) {
 		s := soilEditState(t, 500, map[Cell]contracts.BlockMaterialSlug{{15, 2, 6}: "air", {16, 2, 6}: "dirt", {13, 2, 6}: "dirt"}, true)
-		s.exchangeSoil(millisPerHour)
+		requireSoilStep(t, s.exchangeSoil(millisPerHour))
 		if before, ok := s.RootAt(rootID); !ok || before.LimitingFactor != "nutrients" || before.NutrientsTaken != 0 {
 			t.Fatal(before)
 		}
@@ -357,7 +357,7 @@ func TestW3CompostUptake(t *testing.T) {
 			soilAction(t, s, digAction(13, 2, 6), stack("block.dirt", 1))
 			soilAction(t, s, buildAction("block.dirt", 15, 2, 6))
 		}
-		s.exchangeSoil(millisPerHour)
+		requireSoilStep(t, s.exchangeSoil(millisPerHour))
 		if err := s.CheckFieldBalances(); err != nil {
 			t.Fatal(err)
 		}
@@ -375,7 +375,7 @@ func TestW3CompostUptake(t *testing.T) {
 	}
 	r := requireRestores(t, rich, "compost uptake")
 	for _, s := range []*State{rich, r} {
-		s.exchangeSoil(millisPerHour)
+		requireSoilStep(t, s.exchangeSoil(millisPerHour))
 	}
 	if mustHash(t, rich) != mustHash(t, r) || r.WaterBudget().CompostNutrients != 25 || r.WaterBudget().UptakeNutrients <= b.NutrientsTaken {
 		t.Fatal("amendment changed after restart")
@@ -505,7 +505,7 @@ func TestW3SoilPlots(t *testing.T) {
 	plot := func(name contracts.BlockMaterialSlug, fill int64) FieldSample {
 		c := Cell{15, 2, 6}
 		s := soilEditState(t, fill, map[Cell]contracts.BlockMaterialSlug{c: name}, false)
-		s.exchangeSoil(weatherIntervalMillis)
+		requireSoilStep(t, s.exchangeSoil(weatherIntervalMillis))
 		if err := s.CheckFieldBalances(); err != nil {
 			t.Fatal(err)
 		}

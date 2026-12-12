@@ -49,7 +49,7 @@ func costStorm(t testing.TB, width, wet int) *State {
 func TestW3WorkBounds(t *testing.T) {
 	measure := func(width, wet int) FieldWork {
 		s := costStorm(t, width, wet)
-		s.exchangeSoil(300000)
+		requireSoilStep(t, s.exchangeSoil(300000))
 		s.routeSurface(8192)
 		w := s.FieldWork()
 		if w.ActivePatches != wet || w.SoilPatches != wet || w.RouteVisits == 0 || w.RouteVisits > 8192 || w.ColumnInspections == 0 || w.WaitingPools != wet {
@@ -102,7 +102,7 @@ func TestW3WorkBoundsReference(t *testing.T) {
 				branch.fields.setActive(p.Key, true)
 			}
 		}
-		branch.exchangeSoil(300000)
+		requireSoilStep(t, branch.exchangeSoil(300000))
 		if branch.routeSurface(3) != 3 || branch.fields.Surface.Walk == nil {
 			t.Fatal("no in-flight walk")
 		}
@@ -177,7 +177,7 @@ func TestW3WorkBoundsRegionalRain(t *testing.T) {
 		all.fields.catchments[15] = append(all.fields.catchments[15], p.Key)
 	}
 	for _, r := range []*State{s, cold, all} {
-		r.exchangeSoil(300000)
+		requireSoilStep(t, r.exchangeSoil(300000))
 	}
 	if s.FieldWork().ColumnInspections >= all.FieldWork().ColumnInspections || s.FieldWork() != cold.FieldWork() || mustHash(t, s) != mustHash(t, all) || mustHash(t, cold) != mustHash(t, all) {
 		t.Fatalf("regional/reference work %+v / %+v", s.FieldWork(), all.FieldWork())
@@ -201,7 +201,7 @@ func TestW3WorkBoundsStormQueue(t *testing.T) {
 		s.admitRain(r, 1)
 	}
 	s.Tick = 3000
-	s.exchangeSoil(300000)
+	requireSoilStep(t, s.exchangeSoil(300000))
 	fieldWaterStep(t, s, LiquidSystem{})
 	first := s.FieldWork()
 	if first.RouteVisits != 8192 || first.QueuedSeeds == 0 {
@@ -306,7 +306,7 @@ func TestW3WorkBoundsLastSlot(t *testing.T) {
 func TestW3WorkBoundsLocalEdit(t *testing.T) {
 	measure := func(width, wet int) FieldWork {
 		s := costStorm(t, width, wet)
-		s.exchangeSoil(300000)
+		requireSoilStep(t, s.exchangeSoil(300000))
 		fieldWaterStep(t, s, LiquidSystem{})
 		s.Tick++
 		bed := Cell{1, 1, 9}
@@ -314,7 +314,7 @@ func TestW3WorkBoundsLocalEdit(t *testing.T) {
 			t.Fatal("patch already exists")
 		}
 		stampTerrain(t, s, cellWrite{C: bed, M: bt.Dirt})
-		s.exchangeSoil(300000)
+		requireSoilStep(t, s.exchangeSoil(300000))
 		w := s.FieldWork()
 		if w.WaterPageProbes != (wet+3)/4 || w.EditRegionInspections != 1 {
 			t.Fatalf("width %d storm %d: %+v", width, wet, w)
@@ -386,7 +386,7 @@ func BenchmarkW3Catchment(b *testing.B) {
 			var w FieldWork
 			for b.Loop() {
 				s := start.Clone()
-				s.exchangeSoil(300000)
+				requireSoilStep(b, s.exchangeSoil(300000))
 				s.routeSurface(8192)
 				w = s.FieldWork()
 			}
@@ -402,7 +402,7 @@ func BenchmarkW3CatchmentLocalEdit(b *testing.B) {
 	for _, c := range []struct{ width, wet int }{{32, 2}, {96, 2}, {96, 6}} {
 		b.Run(fmt.Sprintf("width%d/storm%d", c.width, c.wet), func(b *testing.B) {
 			start := costStorm(b, c.width, c.wet)
-			start.exchangeSoil(300000)
+			requireSoilStep(b, start.exchangeSoil(300000))
 			start.Tick += 5
 			(LiquidSystem{}).Step(start, &StepOutput{})
 			start.Tick++
@@ -410,7 +410,7 @@ func BenchmarkW3CatchmentLocalEdit(b *testing.B) {
 			for b.Loop() {
 				s := start.Clone()
 				stampTerrain(b, s, cellWrite{C: Cell{1, 1, 9}, M: bt.Dirt})
-				s.exchangeSoil(300000)
+				requireSoilStep(b, s.exchangeSoil(300000))
 				w = s.FieldWork()
 			}
 			b.ReportMetric(float64(w.WaterPageProbes), "water-pages/op")

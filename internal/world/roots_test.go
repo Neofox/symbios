@@ -87,7 +87,7 @@ func TestW3RootResponse(t *testing.T) {
 		entities, summary := s.Entities(), s.BlocksRevision()
 		s.admitRain(contracts.WeatherRegionNorthwest, rain)
 		for range 12 {
-			s.exchangeSoil(300000)
+			requireSoilStep(t, s.exchangeSoil(300000))
 			if err := s.CheckFieldBalances(); err != nil {
 				t.Fatal(err)
 			}
@@ -114,11 +114,11 @@ func TestW3RootCompetition(t *testing.T) {
 	// compete for that stock and two nutrient units.
 	left, right := rootWorld(t, 5, 1, a, b), rootWorld(t, 5, 1, b, a)
 	for _, s := range []*State{left, right} {
-		s.exchangeSoil(millisPerHour)
+		requireSoilStep(t, s.exchangeSoil(millisPerHour))
 		first, _ := s.RootAt(a)
 		last, _ := s.RootAt(b)
 		if first.WaterRequestedML != 100 || last.WaterRequestedML != 100 || first.NutrientsRequested != 2 || last.NutrientsRequested != 2 ||
-			first.WaterUptakeML != 100 || last.WaterUptakeML != 25 || first.NutrientsTaken != 2 || last.NutrientsTaken != 0 {
+			first.WaterUptakeML != 63 || last.WaterUptakeML != 62 || first.NutrientsTaken != 1 || last.NutrientsTaken != 1 {
 			t.Fatalf("wrong grants by ID: %+v %+v", first, last)
 		}
 		if got := s.WaterBudget(); got.UptakeML != 125 || got.SoilML != 0 || got.UptakeNutrients != 2 || got.AvailableNutrients != 0 {
@@ -166,7 +166,7 @@ func TestW3RootLimitsAndRecovery(t *testing.T) {
 			}
 			prev := rootReading(t, s)
 			for range 12 {
-				s.stepRoots(300000)
+				requireSoilStep(t, s.allocateRoots(300000))
 				got := rootReading(t, s)
 				if got.LimitingFactor != tc.factor || got.ConditionPermille >= prev.ConditionPermille {
 					t.Fatalf("no progressive decline: %+v -> %+v", prev, got)
@@ -195,7 +195,7 @@ func TestW3RootLimitsAndRecovery(t *testing.T) {
 				writeCell(s, Cell{1, 4, 1}, bt.Air)
 			}
 			for range 12 {
-				s.stepRoots(300000)
+				requireSoilStep(t, s.allocateRoots(300000))
 				got := rootReading(t, s)
 				if got.LimitingFactor != "none" || got.ConditionPermille <= prev.ConditionPermille || got.ConditionPermille-prev.ConditionPermille > 8 {
 					t.Fatalf("no gradual recovery: %+v -> %+v", prev, got)
@@ -216,7 +216,7 @@ func TestW3RootThermalHistory(t *testing.T) {
 		t.Fatal("thermal comparison varies growth as well as soil temperature")
 	}
 	for _, s := range []*State{cold, warm, withoutGrowth} {
-		s.exchangeSoil(300000)
+		requireSoilStep(t, s.exchangeSoil(300000))
 	}
 	// Warming from 5 to 5.8 °C first permits 38% activity, or 3 mL.
 	a, b := rootReading(t, cold), rootReading(t, warm)
@@ -227,8 +227,8 @@ func TestW3RootThermalHistory(t *testing.T) {
 		t.Fatalf("equal air erased different soils: %+v %+v", a, b)
 	}
 	for range 180 {
-		cold.exchangeSoil(300000)
-		warm.exchangeSoil(300000)
+		requireSoilStep(t, cold.exchangeSoil(300000))
+		requireSoilStep(t, warm.exchangeSoil(300000))
 	}
 	c, _ := cold.FieldAt(bed)
 	w, _ := warm.FieldAt(bed)
@@ -244,21 +244,21 @@ func TestW3RootSupport(t *testing.T) {
 	// A second soil bed occupies the same column higher up. The
 	// new soil has no opening stock, and the lower bed is shaded.
 	writeCell(s, Cell{1, 4, 1}, bt.Dirt)
-	s.exchangeSoil(millisPerHour)
+	requireSoilStep(t, s.exchangeSoil(millisPerHour))
 	if r := rootReading(t, s); r.WaterUptakeML != 0 || r.LimitingFactor != "shade" {
 		t.Fatal(r)
 	}
 	s.Entity(rootID).Transform.Position.Y = 2.5
 	s.plants.Records[0].Support.Y = 4
 	s.invalidateProjection()
-	s.exchangeSoil(millisPerHour)
+	requireSoilStep(t, s.exchangeSoil(millisPerHour))
 	if r, ok := s.RootAt(rootID); !ok || r.Support != (Cell{1, 4, 1}) || r.WaterUptakeML != 0 || r.NutrientsTaken != 0 {
 		t.Fatalf("upper bed borrowed lower supplies: %+v", r)
 	}
 	writeCell(s, Cell{1, 4, 1}, bt.Air)
 	for _, y := range []float64{2.5, 1.01, 0.99} {
 		s.Entity(rootID).Transform.Position.Y = y
-		s.exchangeSoil(millisPerHour)
+		requireSoilStep(t, s.exchangeSoil(millisPerHour))
 		if _, ok := s.RootAt(rootID); ok || s.WaterBudget().UptakeML != 0 {
 			t.Fatalf("plant at %f drew from distant support", y)
 		}
@@ -267,7 +267,7 @@ func TestW3RootSupport(t *testing.T) {
 	s.plants.Records[0].Support.Y = 1
 	s.invalidateProjection()
 	requireRestores(t, s, "lost support")
-	s.exchangeSoil(millisPerHour)
+	requireSoilStep(t, s.exchangeSoil(millisPerHour))
 	if r := rootReading(t, s); r.WaterUptakeML != 100 || r.ConditionPermille >= 700 {
 		t.Fatal("recontact erased stress or failed to resume use", r)
 	}
@@ -278,7 +278,7 @@ func TestW3RootSupport(t *testing.T) {
 	if _, ok := staged.RootAt(rootID); ok {
 		t.Fatal("removed root still visible")
 	}
-	staged.exchangeSoil(millisPerHour)
+	requireSoilStep(t, staged.exchangeSoil(millisPerHour))
 	if b := staged.WaterBudget(); b.UptakeML != 100 {
 		t.Fatal("removed plant continued to feed", b)
 	}
@@ -293,7 +293,7 @@ func TestW3RootSupport(t *testing.T) {
 
 func TestW3RootInvalidCheckpoint(t *testing.T) {
 	s := rootWorld(t, 500, 50, rootID)
-	s.exchangeSoil(300000)
+	requireSoilStep(t, s.exchangeSoil(300000))
 	requireRestores(t, s, "fractional demand")
 	for _, tc := range []struct {
 		name   string
@@ -308,6 +308,10 @@ func TestW3RootInvalidCheckpoint(t *testing.T) {
 		{"nutrient carry", func(f *plantState) { f.Records[0].NutrientRemainder = -1 }},
 		{"water grant", func(f *plantState) { f.Records[0].WaterUptakeML++ }},
 		{"nutrient grant", func(f *plantState) { f.Records[0].NutrientsTaken++ }},
+		{"light", func(f *plantState) { f.Records[0].LightPermille = 1001 }},
+		{"brightened", func(f *plantState) { f.Records[0].LightPermille = 0 }},
+		{"negative competitors", func(f *plantState) { f.Records[0].CompetingWaterML = -1 }},
+		{"competitor overflow", func(f *plantState) { f.Records[0].CompetingNutrients = fieldLimit + 1 }},
 		{"depth clock", func(f *plantState) { f.Records[0].SubmergedMS = -1 }},
 		{"factor", func(f *plantState) { f.Records[0].LimitingFactor = "unknown" }},
 	} {
@@ -338,14 +342,14 @@ func TestW3RootFloodClock(t *testing.T) {
 		s := rootWorld(t, 500, 50, rootID)
 		s.admitRain(contracts.WeatherRegionNorthwest, tc.depth)
 		hour := s.Clone()
-		hour.stepRoots(millisPerHour)
+		requireSoilStep(t, hour.allocateRoots(millisPerHour))
 		for range 5 {
-			s.stepRoots(300000)
+			requireSoilStep(t, s.allocateRoots(300000))
 		}
 		restored := requireRestores(t, s, "five intervals of film")
 		for _, target := range []*State{s, restored} {
 			for range 7 {
-				target.stepRoots(300000)
+				requireSoilStep(t, target.allocateRoots(300000))
 			}
 		}
 		a, b := rootReading(t, s), rootReading(t, hour)
@@ -359,7 +363,7 @@ func TestW3RootFloodClock(t *testing.T) {
 func TestW3RootDryingBank(t *testing.T) {
 	s := rootWorld(t, 500, 500, rootID)
 	s.admitRain(contracts.WeatherRegionNorthwest, 128)
-	s.exchangeSoil(300000)
+	requireSoilStep(t, s.exchangeSoil(300000))
 	fieldWaterStep(t, s, LiquidSystem{})
 	if !s.volume.Wet(1, 1, 1) {
 		t.Fatal("no initial contact")
@@ -370,7 +374,7 @@ func TestW3RootDryingBank(t *testing.T) {
 	var declining, recovering int
 	prev := rootReading(t, s)
 	for i := 0; i < 820 && s.volume.Wet(1, 1, 1); i++ {
-		s.exchangeSoil(300000)
+		requireSoilStep(t, s.exchangeSoil(300000))
 		fieldWaterStep(t, s, LiquidSystem{})
 		next := rootReading(t, s)
 		if next.LimitingFactor == "flood" && next.ConditionPermille < prev.ConditionPermille {
@@ -394,8 +398,8 @@ func TestW3RootDryingBank(t *testing.T) {
 	rev := s.BlocksRevision()
 	var first RootSample
 	for i := range 150 {
-		staged.exchangeSoil(300000)
-		restored.exchangeSoil(300000)
+		requireSoilStep(t, staged.exchangeSoil(300000))
+		requireSoilStep(t, restored.exchangeSoil(300000))
 		a, b := rootReading(t, staged), rootReading(t, restored)
 		if i == 0 {
 			first = a
@@ -414,13 +418,13 @@ func TestW3RootDryingBank(t *testing.T) {
 func TestW3RootOrderAndDay(t *testing.T) {
 	s := rootWorld(t, 3, 50, rootID)
 	s.weather.Regions[0].HumidityPermille = 0
-	s.exchangeSoil(millisPerHour)
+	requireSoilStep(t, s.exchangeSoil(millisPerHour))
 	if b := s.WaterBudget(); b.UptakeML != 75 || b.SoilEvaporationML != 0 || b.SoilML != 0 {
 		t.Fatalf("evaporation spent root water first: %+v", b)
 	}
 	s = rootWorld(t, 500, 50, rootID)
 	for range 288 {
-		s.stepRoots(300000)
+		requireSoilStep(t, s.allocateRoots(300000))
 	}
 	if b := s.WaterBudget(); b.UptakeML != 2400 || b.UptakeNutrients != 48 || b.ResidualML != 0 || b.NutrientResidual != 0 {
 		t.Fatalf("fractional demand lost over one day: %+v", b)
@@ -450,11 +454,17 @@ func TestW3RootInstalled(t *testing.T) {
 		}
 		z.TempDeciC = 250
 	}
-	s.stepRoots(millisPerHour)
+	requireSoilStep(t, s.allocateRoots(millisPerHour))
+	// One hour on the installed twelve-hour clock, at full activity.
+	want := map[contracts.EntityID][2]int64{
+		"ent_000010": {100, 0}, // berry
+		"ent_000011": {150, 0}, // oak
+		"ent_000031": {200, 4}, // carrot
+	}
 	var ml, units int64
 	for _, e := range entities {
 		r, ok := s.RootAt(e.ID)
-		if ok != (e.Kind == contracts.EntityKindFlora) || ok && (r.WaterUptakeML != 200 || r.NutrientsTaken != 4) {
+		if ok != (e.Kind == contracts.EntityKindFlora) || ok && [2]int64{r.WaterUptakeML, r.NutrientsTaken} != want[e.ID] {
 			t.Fatalf("contact for %s: %+v %t", e.AssetID, r, ok)
 		}
 		ml += r.WaterUptakeML
@@ -467,7 +477,7 @@ func TestW3RootInstalled(t *testing.T) {
 
 func TestW3RootSleepingBed(t *testing.T) {
 	s := rootWorld(t, 0, 50, rootID)
-	s.exchangeSoil(300000)
+	requireSoilStep(t, s.exchangeSoil(300000))
 	before := rootReading(t, s)
 	if len(s.fields.Active) != 0 {
 		t.Fatal("dry bed did not sleep")
@@ -475,7 +485,7 @@ func TestW3RootSleepingBed(t *testing.T) {
 	if chunks := (SoilSystem{}).Dirty(s); len(chunks) != 1 || chunks[0] != 0 {
 		t.Fatalf("missing stressed plant on sleeping bed: %v", chunks)
 	}
-	s.exchangeSoil(300000)
+	requireSoilStep(t, s.exchangeSoil(300000))
 	if after := rootReading(t, s); after.ConditionPermille >= before.ConditionPermille {
 		t.Fatalf("drought stopped at thermal equilibrium: %+v %+v", before, after)
 	}
@@ -493,7 +503,7 @@ func TestW3RootWaitingDepth(t *testing.T) {
 	if s.WaterBudget().PendingML != 160450 || s.volume.Wet(bed.X, bed.Y, bed.Z) {
 		t.Fatal("expected a deferred pool on an unmarked bed")
 	}
-	s.exchangeSoil(millisPerHour)
+	requireSoilStep(t, s.exchangeSoil(millisPerHour))
 	if r, ok := s.RootAt(rootID); !ok || r.SubmergedTicks != 36000 || r.LimitingFactor != "flood" {
 		t.Fatalf("pending depth ignored: %+v", r)
 	}

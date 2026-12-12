@@ -105,7 +105,7 @@ func TestW4SpeciesPublicDigest(t *testing.T) {
 	}
 	dry := rootWorld(t, 0, 50, rootID)
 	cached := dry.BlocksFingerprint()
-	dry.stepRoots(millisPerHour)
+	requireSoilStep(t, dry.allocateRoots(millisPerHour))
 	if dry.BlocksFingerprint() == cached || dry.publicPlants()[0].Condition != "drooping" {
 		t.Fatal("condition change not published")
 	}

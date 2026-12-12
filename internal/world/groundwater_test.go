@@ -38,7 +38,7 @@ func TestW3Groundwater(t *testing.T) {
 	s := parent.Clone()
 	beforeB, _ := s.FieldAt(b)
 	beforeC, _ := s.FieldAt(c)
-	s.exchangeSoil(millisPerHour)
+	requireSoilStep(t, s.exchangeSoil(millisPerHour))
 	afterA, _ := s.FieldAt(a)
 	afterB, _ := s.FieldAt(b)
 	afterC, _ := s.FieldAt(c)
@@ -52,13 +52,13 @@ func TestW3Groundwater(t *testing.T) {
 		t.Fatal("groundwater escaped staged state or changed blocks")
 	}
 	repeat := groundwaterStrip(t, 100000)
-	repeat.exchangeSoil(millisPerHour)
+	requireSoilStep(t, repeat.exchangeSoil(millisPerHour))
 	if mustHash(t, repeat) != mustHash(t, s) {
 		t.Fatal("same seed diverged")
 	}
 	r := requireRestores(t, s, "before B passes water to C")
 	for _, w := range []*State{s, r} {
-		w.exchangeSoil(millisPerHour)
+		requireSoilStep(t, w.exchangeSoil(millisPerHour))
 		if got, _ := w.FieldAt(c); got.GroundML != 5 {
 			t.Fatalf("second step into C: %d mL, want 5", got.GroundML)
 		}
@@ -121,12 +121,12 @@ func TestW3GroundwaterShares(t *testing.T) {
 func TestW3GroundwaterBarrier(t *testing.T) {
 	s := groundwaterStrip(t, 100000)
 	stampTerrain(t, s, cellWrite{C: Cell{5, 1, 1}, M: bt.Stone})
-	s.exchangeSoil(millisPerHour)
+	requireSoilStep(t, s.exchangeSoil(millisPerHour))
 	if b := s.WaterBudget(); b.GroundwaterExchangeML != 0 || b.ResidualML != 0 {
 		t.Fatalf("crossed sealed edge: %+v", b)
 	}
 	stampTerrain(t, s, cellWrite{C: Cell{5, 1, 1}, M: bt.Dirt})
-	s.exchangeSoil(millisPerHour)
+	requireSoilStep(t, s.exchangeSoil(millisPerHour))
 	if b := s.WaterBudget(); b.GroundwaterExchangeML != 1000 || b.ResidualML != 0 {
 		t.Fatalf("did not reopen: %+v", b)
 	}
@@ -161,7 +161,7 @@ func TestW3GroundwaterRecharge(t *testing.T) {
 		{1000, 0, 0, 0}, {1000, 1000, 12, 0},
 	} {
 		s := groundColumn(t, tc.fill, tc.reserve, tc.rate)
-		s.exchangeSoil(millisPerHour)
+		requireSoilStep(t, s.exchangeSoil(millisPerHour))
 		b := s.WaterBudget()
 		if b.DrainageML != tc.drain || b.SoilML != 25*tc.fill-tc.drain || b.ResidualML != 0 {
 			t.Errorf("%+v: %+v", tc, b)
@@ -172,7 +172,7 @@ func TestW3GroundwaterRecharge(t *testing.T) {
 	p.GroundML, p.GroundRemainderUL = 44000, 500
 	s.fields.OpeningML += 44000
 	s.fields.OpeningRemainderUL = 500
-	s.exchangeSoil(millisPerHour)
+	requireSoilStep(t, s.exchangeSoil(millisPerHour))
 	if b := s.WaterBudget(); b.DrainageML != 5999 || b.StoredRemainderUL != 500 || b.ResidualML != 0 {
 		t.Fatalf("filled reserved fraction: %+v", b)
 	}
@@ -183,7 +183,7 @@ func TestW3GroundwaterCapillary(t *testing.T) {
 		{0, 750, 500}, {499, 750, 25}, {500, 750, 0}, {0, 649, 0}, {0, 650, 500},
 	} {
 		s := groundColumn(t, tc.fill, tc.reserve, 12)
-		s.exchangeSoil(millisPerHour)
+		requireSoilStep(t, s.exchangeSoil(millisPerHour))
 		if b := s.WaterBudget(); b.CapillaryRiseML != tc.want || b.GroundwaterML != 50*tc.reserve-tc.want ||
 			b.SoilML != 25*tc.fill+tc.want || b.ResidualML != 0 {
 			t.Errorf("%+v: %+v", tc, b)
@@ -203,7 +203,7 @@ func TestW3GroundwaterCapillary(t *testing.T) {
 	partial := groundColumn(t, 499, 750, 12)
 	terrainPatch(t, partial, Cell{1, 1, 1}).Zones[0].WaterRemainderUL = 500
 	partial.fields.OpeningRemainderUL = 500
-	partial.exchangeSoil(millisPerHour)
+	requireSoilStep(t, partial.exchangeSoil(millisPerHour))
 	if b := partial.WaterBudget(); b.CapillaryRiseML != 24 || b.SoilML != 12499 || b.StoredRemainderUL != 500 {
 		t.Fatalf("rounded past half capacity: %+v", b)
 	}
@@ -211,8 +211,8 @@ func TestW3GroundwaterCapillary(t *testing.T) {
 
 func TestW3GroundwaterSeep(t *testing.T) {
 	s := groundColumn(t, 500, 901, 12)
-	s.exchangeSoil(millisPerHour)
-	s.exchangeSoil(millisPerHour)
+	requireSoilStep(t, s.exchangeSoil(millisPerHour))
+	requireSoilStep(t, s.exchangeSoil(millisPerHour))
 	// The table started 1 mm above the bed. A 50 mL release
 	// reaches the outlet. The film can soak in, never refill for free.
 	if b := s.WaterBudget(); b.SeepageML != 50 || b.InfiltrationML != 50 || b.GroundwaterML != 45000 || b.ResidualML != 0 {
@@ -364,7 +364,7 @@ func TestW3GroundwaterBoundaries(t *testing.T) {
 			w.InflowLitersPerTick = new(int64(1))
 		}
 		s := groundColumn(t, 0, 0, 12, w)
-		s.exchangeSoil(millisPerHour)
+		requireSoilStep(t, s.exchangeSoil(millisPerHour))
 		if b := s.WaterBudget(); b.StoredML != 0 || b.InfiltrationML != 0 || len(s.fields.Withdrawals) != 0 {
 			t.Fatalf("recharged from %s: %+v", kind, b)
 		}
@@ -374,12 +374,12 @@ func TestW3GroundwaterBoundaries(t *testing.T) {
 func TestW3GroundwaterWetland(t *testing.T) {
 	wet, drain := groundColumn(t, 1000, 1000, 12), groundColumn(t, 1000, 0, 12)
 	for _, s := range []*State{wet, drain} {
-		s.exchangeSoil(millisPerHour)
+		requireSoilStep(t, s.exchangeSoil(millisPerHour))
 		s.weather.Regions[0].HumidityPermille = 0
 	}
 	for step := range 144 {
 		for _, s := range []*State{wet, drain} {
-			s.exchangeSoil(300000)
+			requireSoilStep(t, s.exchangeSoil(300000))
 			if err := s.CheckFieldBalances(); err != nil {
 				t.Fatal(err)
 			}
@@ -485,7 +485,7 @@ func TestW3GroundwaterNoReserve(t *testing.T) {
 	for i := range s.weather.Regions {
 		s.weather.Regions[i].HumidityPermille = 1000
 	}
-	s.exchangeSoil(millisPerHour)
+	requireSoilStep(t, s.exchangeSoil(millisPerHour))
 	if b := s.WaterBudget(); b.GroundwaterML != 0 || b.SoilML != b.OpeningML || b.DrainageML != 0 || b.ResidualML != 0 {
 		t.Fatal(b)
 	}

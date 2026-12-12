@@ -49,7 +49,7 @@ func TestW3SoilExchange(t *testing.T) {
 		s := soilWorld(t, 0, tt.rate, 0, false)
 		s.admitRain(contracts.WeatherRegionNorthwest, 4)
 		before := s.BlockSummary()
-		s.exchangeSoil(millisPerHour)
+		requireSoilStep(t, s.exchangeSoil(millisPerHour))
 		b := s.WaterBudget()
 		if b.InfiltrationML != tt.absorbed || b.SoilML != tt.absorbed-tt.soilLoss ||
 			b.FilmEvaporationML != tt.filmLoss || b.SoilEvaporationML != tt.soilLoss ||
@@ -64,14 +64,14 @@ func TestW3SoilExchange(t *testing.T) {
 		s := soilWorld(t, 0, 3, 1, false)
 		before := mustHash(t, s)
 		staged := s.Clone()
-		staged.exchangeSoil(millisPerHour)
+		requireSoilStep(t, staged.exchangeSoil(millisPerHour))
 		b := staged.WaterBudget()
 		if b.FiniteML != 1000 || b.SoilML != 0 || b.OpenEvaporationML != 0 || b.InfiltrationML != 0 || b.TransitML != 0 || b.ResidualML != 0 {
 			t.Fatalf("reservation already credited: %+v", b)
 		}
 		restored := requireRestores(t, staged, "pending bed and evaporation")
 		for _, state := range []*State{staged, restored} {
-			state.exchangeSoil(millisPerHour)
+			requireSoilStep(t, state.exchangeSoil(millisPerHour))
 			var absorbedML, evaporatedML int64
 			for _, req := range state.fields.Withdrawals {
 				absorbedML += req.AbsorbML
@@ -94,7 +94,7 @@ func TestW3SoilExchange(t *testing.T) {
 			t.Fatalf("shared capacity granted %d + %d", a, b)
 		}
 		other := soilWorld(t, 0, 24, 2, false)
-		other.exchangeSoil(300000)
+		requireSoilStep(t, other.exchangeSoil(300000))
 		if q := other.fields.Withdrawals; len(q) != 2 || q[0].Source.X != 1 || q[0].AbsorbML != 500 || q[1].Source.X != 2 || q[1].AbsorbML != 500 ||
 			q[0].EvaporateML+q[1].EvaporateML != 0 {
 			t.Fatalf("shared stock: %+v", q)
@@ -106,7 +106,7 @@ func TestW3SoilExchange(t *testing.T) {
 	})
 	t.Run("dry and sheltered", func(t *testing.T) {
 		dry := soilWorld(t, 0, 24, 0, false)
-		dry.exchangeSoil(millisPerHour)
+		requireSoilStep(t, dry.exchangeSoil(millisPerHour))
 		if b := dry.WaterBudget(); b.StoredML != 0 || b.SoilEvaporationML != 0 || b.FilmEvaporationML != 0 {
 			t.Fatal(b)
 		}
@@ -123,7 +123,7 @@ func TestW3SoilExchange(t *testing.T) {
 			p := terrainPatch(t, s, bed)
 			p.Beds = []bedBalance{{Bed: bed, FilmML: 1000}}
 			s.fields.OpeningML += 1000
-			s.exchangeSoil(millisPerHour)
+			requireSoilStep(t, s.exchangeSoil(millisPerHour))
 			if b := s.WaterBudget(); b.FilmEvaporationML != tc.want || b.ResidualML != 0 {
 				t.Errorf("%+v: %+v", tc, b)
 			}
@@ -140,7 +140,7 @@ func TestW3ThermalLag(t *testing.T) {
 		terrainPatch(t, s, bed).Zones[0].TempDeciC = 100
 		s.weather.Regions[0].HumidityPermille = 1000
 		s.weather.Regions[0].TemperatureDeciC = 340
-		s.exchangeSoil(300000)
+		requireSoilStep(t, s.exchangeSoil(300000))
 		if got := read(s); got != tc.want {
 			t.Errorf("fill %d warmed to %d, want %d", tc.fill, got, tc.want)
 		}
@@ -151,7 +151,7 @@ func TestW3ThermalLag(t *testing.T) {
 	terrainPatch(t, cool, bed).Zones[0].TempDeciC = 80
 	for _, s := range []*State{warm, cool} {
 		s.weather.Regions[0].TemperatureDeciC = 100
-		s.exchangeSoil(300000)
+		requireSoilStep(t, s.exchangeSoil(300000))
 	}
 	if read(warm) <= read(cool) {
 		t.Fatal("identical air erased preheating immediately")
@@ -159,7 +159,7 @@ func TestW3ThermalLag(t *testing.T) {
 	restored := requireRestores(t, warm, "signed cooling remainder")
 	for range 120 {
 		for _, s := range []*State{warm, cool, restored} {
-			s.exchangeSoil(300000)
+			requireSoilStep(t, s.exchangeSoil(300000))
 		}
 	}
 	if read(warm) != 100 || read(cool) != 100 || mustHash(t, warm) != mustHash(t, restored) {
@@ -206,7 +206,7 @@ func TestW3SoilExchangeWake(t *testing.T) {
 					s.fields.setActive(p.Key, true)
 				}
 			}
-			s.exchangeSoil(300000)
+			requireSoilStep(t, s.exchangeSoil(300000))
 			if err := s.CheckFieldBalances(); err != nil {
 				t.Fatal(err)
 			}
@@ -229,11 +229,11 @@ func TestW3SoilExchangeWake(t *testing.T) {
 func TestW3SoilExchangeFractions(t *testing.T) {
 	s := soilWorld(t, 0, 1, 0, false)
 	s.admitRain(contracts.WeatherRegionNorthwest, 4)
-	s.exchangeSoil(300000)
+	requireSoilStep(t, s.exchangeSoil(300000))
 	r := requireRestores(t, s, "film, infiltration and evaporation fractions")
 	for range 11 {
 		for _, w := range []*State{s, r} {
-			w.exchangeSoil(300000)
+			requireSoilStep(t, w.exchangeSoil(300000))
 		}
 	}
 	if b := s.WaterBudget(); b.InfiltrationML != 250 || b.FilmEvaporationML != 200 || b.FilmML != 550 || b.ResidualML != 0 || mustHash(t, s) != mustHash(t, r) {
@@ -241,7 +241,7 @@ func TestW3SoilExchangeFractions(t *testing.T) {
 	}
 	water := soilWorld(t, 0, 0, 1, true)
 	for range 12 {
-		water.exchangeSoil(300000)
+		requireSoilStep(t, water.exchangeSoil(300000))
 		water = requireRestores(t, water, "open-water fraction")
 	}
 	if q := water.fields.Withdrawals; len(q) != 1 || q[0].EvaporateML != 50 {
@@ -252,7 +252,7 @@ func TestW3SoilExchangeFractions(t *testing.T) {
 func TestW3SoilExchangeInvalidCheckpoint(t *testing.T) {
 	bed := Cell{1, 1, 1}
 	s := soilWorld(t, 990, 12, 1, false)
-	s.exchangeSoil(300000)
+	requireSoilStep(t, s.exchangeSoil(300000))
 	requireRestores(t, s, "valid reservations")
 	for _, tc := range []struct {
 		name   string
@@ -289,7 +289,7 @@ func TestW3SoilExchangeEdit(t *testing.T) {
 	bed := Cell{1, 1, 1}
 	s := soilWorld(t, 0, 1, 1, false)
 	s.weather.Regions[0].TemperatureDeciC = 280
-	s.exchangeSoil(300000)
+	requireSoilStep(t, s.exchangeSoil(300000))
 	before, _ := s.FieldAt(bed)
 	p := terrainPatch(t, s, bed)
 	rem := p.Zones[0].HeatRemainder
@@ -323,7 +323,7 @@ func TestW3SoilExchangeFlow(t *testing.T) {
 	}, []contracts.WaterBody{pool("wb_test", Cell{4, 2, 5}, nil, []int32{0, 0, 1}, 1400)})
 	bed := Cell{5, 1, 5}
 	stampTerrain(t, s, cellWrite{C: Cell{5, 2, 5}, M: air})
-	s.exchangeSoil(300000)
+	requireSoilStep(t, s.exchangeSoil(300000))
 	key := s.bundle.fields.patchKey(5, 5)
 	if slices.Contains(s.fields.Active, key) {
 		t.Fatal("dry neighbour stayed active")
@@ -340,7 +340,7 @@ func TestW3SoilExchangeFlow(t *testing.T) {
 		if err := next.StampBlocks(2, e); err != nil {
 			t.Fatal(err)
 		}
-		next.exchangeSoil(300000)
+		requireSoilStep(t, next.exchangeSoil(300000))
 		if sample, _ := next.FieldAt(bed); sample.DepthMM == 0 || sample.WaterML != 0 {
 			t.Fatal(sample)
 		}
@@ -417,7 +417,7 @@ func TestW3SoilExchangeMerge(t *testing.T) {
 			return air
 		}, []contracts.WaterBody{target, pool("wb_b", Cell{4, 2, 2}, nil, []int32{0, 0, 1}, 1004)})
 		s.weather.Regions[0].TemperatureDeciC, s.weather.Regions[0].HumidityPermille = 300, 0
-		s.exchangeSoil(millisPerHour)
+		requireSoilStep(t, s.exchangeSoil(millisPerHour))
 		if got := s.requestBedWater(Cell{4, 1, 2}, 1000); got != 50 {
 			t.Fatalf("last litre had %d free", got)
 		}
@@ -462,12 +462,12 @@ func TestW3SoilExchangeCarry(t *testing.T) {
 	}, nil)
 	s.weather.Regions[0].HumidityPermille = 1000
 	s.admitRain(contracts.WeatherRegionNorthwest, 1)
-	s.exchangeSoil(7200)
+	requireSoilStep(t, s.exchangeSoil(7200))
 	stampTerrain(t, s, cellWrite{C: Cell{2, 1, 1}, M: bt.Dirt})
 	r := requireRestores(t, s, "merged infiltration fractions")
 	for _, next := range []*State{s, r} {
 		for _, want := range []int64{2, 3} {
-			next.exchangeSoil(7200)
+			requireSoilStep(t, next.exchangeSoil(7200))
 			if b := next.WaterBudget(); b.InfiltrationML != want || b.ResidualML != 0 {
 				t.Fatalf("merged rate, want %d mL: %+v", want, b)
 			}
@@ -486,7 +486,7 @@ func TestW3ThermalLagLoss(t *testing.T) {
 		s.weather.Regions[0].TemperatureDeciC = 200
 		bed := Cell{1, 1, 1}
 		terrainPatch(t, s, bed).Zones[0].TempDeciC = tc.start
-		s.exchangeSoil(millisPerHour)
+		requireSoilStep(t, s.exchangeSoil(millisPerHour))
 		sample, _ := s.FieldAt(bed)
 		if b := s.WaterBudget(); sample.TempDeciC != tc.temp || b.SoilEvaporationML != tc.loss || b.ResidualML != 0 {
 			t.Fatalf("start %d, soil %d, evaporation %d mL", tc.start, sample.TempDeciC, b.SoilEvaporationML)
@@ -518,11 +518,11 @@ func TestW3SoilExchangeStackedPools(t *testing.T) {
 	s.weather.Regions[0].TemperatureDeciC = 300
 	s.weather.Regions[0].HumidityPermille = 0
 	s.admitRain(contracts.WeatherRegionNorthwest, 1)
-	s.exchangeSoil(300000)
+	requireSoilStep(t, s.exchangeSoil(300000))
 	r := requireRestores(t, s, "two independent water evaporation remainders")
 	for _, state := range []*State{s, r} {
 		for range 11 {
-			state.exchangeSoil(300000)
+			requireSoilStep(t, state.exchangeSoil(300000))
 		}
 		var upper, lower int64
 		for _, w := range state.fields.Withdrawals {
@@ -553,7 +553,7 @@ func TestW3SoilExchangeStackedPools(t *testing.T) {
 	stampTerrain(t, staged, cellWrite{C: Cell{1, 7, 1}, M: bt.Plank})
 	reloaded := requireRestores(t, staged, "new roof over two pools")
 	for _, state := range []*State{staged, reloaded, s} {
-		state.exchangeSoil(millisPerHour)
+		requireSoilStep(t, state.exchangeSoil(millisPerHour))
 		for _, w := range state.fields.Withdrawals {
 			want := int64(100)
 			if w.Source == above {
@@ -569,5 +569,12 @@ func TestW3SoilExchangeStackedPools(t *testing.T) {
 	}
 	if mustHash(t, staged) != mustHash(t, reloaded) {
 		t.Fatal("roof edit did not match rebuilt water surfaces")
+	}
+}
+
+func requireSoilStep(t testing.TB, err error) {
+	t.Helper()
+	if err != nil {
+		t.Fatal(err)
 	}
 }

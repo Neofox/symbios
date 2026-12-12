@@ -34,13 +34,13 @@ func TestW3PoolLifecycle(t *testing.T) {
 	bed := Cell{1, 1, 1}
 	s.weather.Regions[0].HumidityPermille = 1000
 	s.admitRain(contracts.WeatherRegionNorthwest, 124)
-	s.exchangeSoil(millisPerHour)
+	requireSoilStep(t, s.exchangeSoil(millisPerHour))
 	if fieldWaterStep(t, s, LiquidSystem{}) != nil || s.volume.Wet(1, 1, 1) || runoffFilm(t, s, bed) != 31000 {
 		t.Fatal("31 L changed the terrain")
 	}
 	bodiesAt31 := len(s.volume.Water())
 	s.admitRain(contracts.WeatherRegionNorthwest, 4)
-	s.exchangeSoil(millisPerHour)
+	requireSoilStep(t, s.exchangeSoil(millisPerHour))
 	e := fieldWaterStep(t, s, LiquidSystem{})
 	bodiesAt32 := len(s.volume.Water())
 	if !(bodiesAt31 == 0 && bodiesAt32 == 1) {
@@ -65,7 +65,7 @@ func TestW3PoolLifecycle(t *testing.T) {
 
 func TestW3LastLitre(t *testing.T) {
 	s := soilWorld(t, 0, 3, 1, false)
-	s.exchangeSoil(millisPerHour)
+	requireSoilStep(t, s.exchangeSoil(millisPerHour))
 	before := mustHash(t, s)
 	discard := s.Clone()
 	e := flowOf(t, discard, stepWaterWith(t, discard, LiquidSystem{}))
@@ -149,7 +149,7 @@ func TestW3FullTable(t *testing.T) {
 	feet := Cell{40, 2, 40}
 	s.weather.Regions[3].HumidityPermille = 0
 	s.weather.Regions[3].TemperatureDeciC = 300
-	s.exchangeSoil(millisPerHour)
+	requireSoilStep(t, s.exchangeSoil(millisPerHour))
 	fieldWaterStep(t, s, LiquidSystem{})
 	b := s.WaterBudget()
 	sample, _ := s.FieldAt(bed)
@@ -283,7 +283,7 @@ func TestW3PoolDryAndRevive(t *testing.T) {
 
 func TestW3PoolSharedStock(t *testing.T) {
 	s := soilWorld(t, 0, 24, 2, false)
-	s.exchangeSoil(300000)
+	requireSoilStep(t, s.exchangeSoil(300000))
 	fieldWaterStep(t, s, LiquidSystem{})
 	if b := s.WaterBudget(); b.FiniteML != 0 || b.SoilML != 1000 || b.FieldOutML != 1000 || b.FilmML != 0 || b.OpenEvaporationML != 0 || s.volume.Wet(1, 1, 1) || s.volume.Wet(2, 1, 1) {
 		t.Fatalf("two beds spent the last litre twice: %+v", b)
@@ -308,7 +308,7 @@ func floorWater(t *testing.T, liters int64) *State {
 
 func TestW3PoolDryFloor(t *testing.T) {
 	s := floorWater(t, 1)
-	s.exchangeSoil(millisPerHour)
+	requireSoilStep(t, s.exchangeSoil(millisPerHour))
 	fieldWaterStep(t, s, LiquidSystem{})
 	if b := s.WaterBudget(); len(s.volume.Water()) != 0 || s.at(Cell{1, 0, 1}) != air || b.OpenEvaporationML != 200 || b.FilmML != 800 {
 		t.Fatalf("floor layer did not drain into an 800 mL film: %+v", b)
@@ -316,7 +316,7 @@ func TestW3PoolDryFloor(t *testing.T) {
 	r := requireRestores(t, s, "floor film")
 	for _, next := range []*State{s, r} {
 		for hour := int64(1); hour <= 4; hour++ {
-			next.exchangeSoil(millisPerHour)
+			requireSoilStep(t, next.exchangeSoil(millisPerHour))
 			if fieldWaterStep(t, next, LiquidSystem{}) != nil {
 				t.Fatal("evaporating floor film produced a flow")
 			}
@@ -349,7 +349,7 @@ func TestW3PoolFloorRain(t *testing.T) {
 			t.Fatalf("four quarter-litre pulses: %+v", b)
 		}
 		for range 2 {
-			next.exchangeSoil(millisPerHour)
+			requireSoilStep(t, next.exchangeSoil(millisPerHour))
 			fieldWaterStep(t, next, LiquidSystem{})
 		}
 		if b := next.WaterBudget(); b.FiniteML != 1000 || b.FilmML != 600 || b.OpenEvaporationML != 400 || b.FilmEvaporationML != 0 || b.FieldOutML != 1000 {
@@ -363,10 +363,10 @@ func TestW3PoolFloorRain(t *testing.T) {
 
 func TestW3PoolFloorCover(t *testing.T) {
 	s := floorWater(t, 1)
-	s.exchangeSoil(millisPerHour)
+	requireSoilStep(t, s.exchangeSoil(millisPerHour))
 	fieldWaterStep(t, s, LiquidSystem{})
 	stampTerrain(t, s, cellWrite{C: Cell{1, 3, 1}, M: bt.Plank})
-	s.exchangeSoil(millisPerHour)
+	requireSoilStep(t, s.exchangeSoil(millisPerHour))
 	if b := s.WaterBudget(); b.FilmML != 750 || b.FilmEvaporationML != 50 {
 		t.Fatalf("sheltered floor film: %+v", b)
 	}
@@ -381,12 +381,12 @@ func TestW3PoolFloorCarry(t *testing.T) {
 	s := floorWater(t, 1)
 	// Each nine seconds adds half a millilitre of demand. The same
 	// surface must carry that rate through the last cell and restart.
-	s.exchangeSoil(millisPerHour + 9000)
+	requireSoilStep(t, s.exchangeSoil(millisPerHour + 9000))
 	fieldWaterStep(t, s, LiquidSystem{})
 	original := mustHash(t, s)
 	clone, restored := s.Clone(), requireRestores(t, s, "floor rate")
 	for _, next := range []*State{clone, restored} {
-		next.exchangeSoil(9000)
+		requireSoilStep(t, next.exchangeSoil(9000))
 		if b := next.WaterBudget(); b.FilmEvaporationML != 1 || b.FilmML != 799 || b.ResidualML != 0 {
 			t.Fatalf("floor evaporation rate lost on transition: %+v", b)
 		}
