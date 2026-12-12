@@ -264,15 +264,15 @@ Run all commands in the worktree under `mise exec --` with `OPENAI_API_KEY`, ope
 
 **Interfaces.** Consume T1 `PlantEdits`, T2 digest and T3 projections. Produce `(*State).emitPlantChanges(out *StepOutput) error` and extend `(*State).StampBlocks(seq contracts.EventSeq, e *contracts.BlocksChangedEvent) error`.
 
-- [ ] **Red.** `TestW4PlantDiff` changes 65 owners with 63 upserts and 2 removals. Require `if len(parts) != 2 || firstCount != 64 || lastCount != 1 { t.Fatal(parts) }`. Check interleaving with flow before and clear after, no public event for fractional progress, stock band and owner disappearance.
+- [x] **Red.** `TestW4PlantDiff` changes 65 owners with 63 upserts and 2 removals. Require `if len(parts) != 2 || firstCount != 64 || lastCount != 1 { t.Fatal(parts) }`. Check interleaving with flow before and clear after, no public event for fractional progress, stock band and owner disappearance.
 
-- [ ] Run `go test ./internal/world -run "W4PlantDiff|Blocks|Scenery" -count=1`. Expect failure. A plant-only change leaves the summary unchanged.
+- [x] Run `go test ./internal/world -run "W4PlantDiff|Blocks|Scenery" -count=1`. Expect failure. A plant-only change leaves the summary unchanged.
 
-- [ ] **Implement.** Compare dirty owners against opening public values. Sort once and split per the shared format. Coalesce scenery effects with the same owner. Handle action plant changes in the corresponding action edit, never again on the next vegetation step. Advance summary only at a validated final segment. Synchronize named entity projections, full and partial downloads and cached fingerprints. Reject impossible segmentation or unsorted IDs before publication.
+- [x] **Implement.** Compare dirty owners against opening public values. Sort once and split per the shared format. Coalesce scenery effects with the same owner. Handle action plant changes in the corresponding action edit, never again on the next vegetation step. Advance summary only at a validated final segment. Synchronize named entity projections, full and partial downloads and cached fingerprints. Reject impossible segmentation or unsorted IDs before publication.
 
-- [ ] **Green.** Repeat the focused command and require PASS. Compare reconstructed and fresh downloads after each completed batch and require no changes to terrain-only revisions.
+- [x] **Green.** Repeat the focused command and require PASS. Compare reconstructed and fresh downloads after each completed batch and require no changes to terrain-only revisions.
 
-- [ ] Commit `Publish fingerprinted plant replacements and removals atomically`.
+- [x] Commit `Publish fingerprinted plant replacements and removals atomically`.
 
 ### Task 13 · Runtime · Activate one schedule and prove recovery ★
 
@@ -613,3 +613,9 @@ Controller review approved species validation and all three named records. The F
 `go test ./internal/world -run "W4Harvest|Gather|Clear|Observe" -count=1` went red then green. `go test ./...` found stale interaction flags. `SYMBIOS_WRITE_FIXTURES=1 go test ./internal/runtime -run '^TestDigAndBuildObservationFixture$' -count=1` refreshed only the observation. `make check-gen` and `make test` passed. PostgreSQL and smoke skipped.
 
 ★ Review approved selection, expiry, reach, inventory failure and replay. Existing inventory planning and action lifecycle remain shared. T12 adds plant data to action edits, including new recruits without static props. T14 must preserve paid clear products in the island script.
+
+### T12 · `5a6a0af..d9e5014`
+
+`go test ./internal/world -run "W4PlantDiff|Blocks|Scenery" -count=1` went red on unchanged bands and soil-driven condition changes, then green. `make test` passed. PostgreSQL and smoke skipped.
+
+★ Independent review approved ordered batches and same-tick action changes. Capture happens before soil withdrawal. Existing edit construction, harvest invalidation and clone handling suffice. T13 will cover a fresh recruit in the reconstruction test and verify recovery.
