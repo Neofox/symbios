@@ -1,9 +1,9 @@
 // Package world is the deterministic, headless simulation core.
 //
-// Rules (enforced by internal/world/deps_test.go):
+// Rules (internal/world/deps_test.go checks the import boundary):
 //   - No networking, database, AI, renderer, wall-clock or global randomness.
-//     The only non-stdlib import allowed is the generated contracts package,
-//     used as plain data for components, events and actions.
+//     Imports outside the standard library are limited to internal/blocks
+//     and the generated contracts package.
 //   - Fixed step: Step advances exactly one tick of ClockRules.StepMillis.
 //   - Seeded PCG (Rand) is the only randomness; its state is part of State and
 //     of every checkpoint.
