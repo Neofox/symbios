@@ -223,10 +223,10 @@ func (s *State) savedFields() *fieldRecord {
 // output compares directly; allow reordered object members on input too.
 func (r *fieldRecord) UnmarshalJSON(data []byte) error {
 	type wire fieldRecord
-	return decodeCompleteRecord(data, (*wire)(r))
+	return decodeCompleteRecord(data, (*wire)(r), "field")
 }
 
-func decodeCompleteRecord(data []byte, v any) error {
+func decodeCompleteRecord(data []byte, v any, kind string) error {
 	if err := json.Unmarshal(data, v, json.RejectUnknownMembers(true)); err != nil {
 		return err
 	}
@@ -237,7 +237,7 @@ func decodeCompleteRecord(data []byte, v any) error {
 	if !bytes.Equal(data, b) {
 		src, dst := jsontext.Value(data).Clone(), jsontext.Value(b)
 		if src.Format(jsontext.ReorderRawObjects(true)) != nil || dst.Format(jsontext.ReorderRawObjects(true)) != nil || !bytes.Equal(src, dst) {
-			return fmt.Errorf("world: incomplete field checkpoint record")
+			return fmt.Errorf("world: incomplete %s checkpoint record", kind)
 		}
 	}
 	return nil

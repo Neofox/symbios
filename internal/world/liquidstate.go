@@ -55,7 +55,7 @@ type liquidLedger struct {
 
 func (l *liquidLedger) UnmarshalJSON(data []byte) error {
 	type wire liquidLedger
-	return decodeCompleteRecord(data, (*wire)(l))
+	return decodeCompleteRecord(data, (*wire)(l), "liquid")
 }
 
 type waitReason string

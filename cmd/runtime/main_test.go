@@ -303,6 +303,28 @@ func TestStartupRefusesIncompatibleSavesBeforeWriting(t *testing.T) {
 		}
 		return raw
 	}
+	alterPhase := func(replacement string) []byte {
+		t.Helper()
+		var saved struct {
+			Schedule []map[string]jsontext.Value `json:"schedule"`
+		}
+		if err := json.Unmarshal(cp.State, &saved); err != nil {
+			t.Fatal(err)
+		}
+		if len(saved.Schedule) == 0 || string(saved.Schedule[0]["phase"]) != "0" {
+			t.Fatal("expected a phase-zero first system")
+		}
+		if replacement == "" {
+			delete(saved.Schedule[0], "phase")
+		} else {
+			saved.Schedule[0]["phase"] = jsontext.Value(replacement)
+		}
+		raw, err := json.Marshal(saved.Schedule)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return alter("schedule", string(raw))
+	}
 	for _, tc := range []struct {
 		name   string
 		format int
@@ -321,6 +343,8 @@ func TestStartupRefusesIncompatibleSavesBeforeWriting(t *testing.T) {
 		{"missing schedule", cp.Format, alter("schedule", ""), "schedule"},
 		{"null schedule", cp.Format, alter("schedule", "null"), "schedule"},
 		{"empty schedule", cp.Format, alter("schedule", "[]"), "schedule"},
+		{"missing phase", cp.Format, alterPhase(""), "schedule"},
+		{"null phase", cp.Format, alterPhase("null"), "schedule"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			store := runtime.NewMemoryEventLog()

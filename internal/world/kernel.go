@@ -23,6 +23,13 @@ type ScheduleEntry struct {
 	Phase   int    `json:"phase"`
 }
 
+// Zero is a valid phase and cadence. Require those values to be explicit
+// before comparing the saved schedule with the kernel.
+func (entry *ScheduleEntry) UnmarshalJSON(data []byte) error {
+	type wire ScheduleEntry
+	return decodeCompleteRecord(data, (*wire)(entry), "schedule")
+}
+
 // Kernel steps a validated list of Scheduled systems.
 type Kernel struct {
 	systems []kernelEntry
