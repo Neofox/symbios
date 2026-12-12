@@ -1,6 +1,7 @@
 package world
 
 import (
+	"encoding/json/jsontext"
 	"encoding/json/v2"
 	"errors"
 	"reflect"
@@ -111,6 +112,58 @@ func TestCheckpointCarriesScheduleProtocolAndCursor(t *testing.T) {
 	}
 	if again, err := c.MarshalCheckpoint(); err != nil || string(again) != string(b) {
 		t.Fatalf("the clone's checkpoint differs (err %v)", err)
+	}
+}
+
+func TestCheckpointRequiresEnvelope(t *testing.T) {
+	// This initial state deliberately has zero-valued counters and empty
+	// lists. Losing any of them must not silently restore as a valid zero.
+	s := boundWorld(t)
+	cp := checkpointFields(t, s)
+	for _, key := range []string{
+		"version", "protocol", "bundle", "blocks", "worldId", "seed", "tick", "clock", "rng",
+		"nextEntity", "entities", "commands", "liquids", "weather", "plants", "fields",
+		"inputs", "nextBody", "schedule", "eventCursor",
+	} {
+		saved := cp[key]
+		delete(cp, key)
+		if err := restoreFields(t, cp, s.bundle); err == nil {
+			t.Errorf("restored without %s", key)
+		}
+		cp[key] = jsontext.Value("null")
+		if err := restoreFields(t, cp, s.bundle); err == nil {
+			t.Errorf("restored with null %s", key)
+		}
+		cp[key] = saved
+	}
+	var clock map[string]jsontext.Value
+	if err := json.Unmarshal(cp["clock"], &clock); err != nil {
+		t.Fatal(err)
+	}
+	delete(clock, "startTimeOfDay")
+	raw, err := json.Marshal(clock)
+	if err != nil {
+		t.Fatal(err)
+	}
+	cp["clock"] = raw
+	if err := restoreFields(t, cp, s.bundle); err == nil {
+		t.Error("restored without clock.startTimeOfDay")
+	}
+}
+
+func TestCheckpointTickFitsSimMillis(t *testing.T) {
+	s := boundWorld(t)
+	cp := checkpointFields(t, s)
+	last := (1<<53 - 1) / s.StepMillis
+	cp["tick"] = jsontext.Value(strconv.FormatInt(last, 10))
+	if err := restoreFields(t, cp, s.bundle); err != nil {
+		t.Fatalf("last representable simulated time: %v", err)
+	}
+	for _, tick := range []int64{-1, last + 1, 1<<63 - 1} {
+		cp["tick"] = jsontext.Value(strconv.FormatInt(tick, 10))
+		if err := restoreFields(t, cp, s.bundle); err == nil {
+			t.Errorf("restored invalid tick %d", tick)
+		}
 	}
 }
 
