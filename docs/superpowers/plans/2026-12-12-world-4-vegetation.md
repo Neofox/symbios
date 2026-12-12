@@ -505,7 +505,14 @@ The verifier uses installed Chrome and Playwright Core with a real Go session. R
 
 ### Validation after freeze
 
+Use a new directory for validation. The checker writes the two precommitted input lists before any validation trial. It checks them again alongside the finished histories. Keep the separately recorded time, logs and exit status of each invocation, including each fresh repetition.
+
 ```sh
+set -eu
+unset OPENAI_API_KEY SYMBIOS_DATABASE_URL SYMBIOS_TEST_DATABASE_URL SYMBIOS_STORE_DIR
+mkdir -p .data
+out="$(mktemp -d .data/w4.XXXXXXXX)"
+bash scripts/verify-vegetation.sh --freeze "$out"
 make ci
 GOFLAGS=-v SYMBIOS_TEST_DATABASE_URL="postgres:///postgres?host=${pgdir:?disposable socket required}&sslmode=disable" make db-test
 go test -count=1 -race ./internal/world ./internal/runtime ./cmd/worldlab -run 'W4|W3FieldSocket'
@@ -698,3 +705,15 @@ Pilot tables are under `.data/w4.NZwidNOc`, with the accepted grove and all comm
 `go test -count=1 ./internal/world ./cmd/worldlab -run 'W4Verification|W4LocalWork'` went from missing verification and measurement to green. `make test` passed with 489 contract, 46 mind and 531 web tests. Web build, five Chrome comparisons, the cost checks and two-year hydrology passed. PostgreSQL and smoke were outside this task. All 135 pilot arms passed after calibration. See Freeze 1 above for inputs, measurements and failure history.
 
 ★ Independent review found three defects. The verifier now rejects tree-first or simultaneous recruitment in the combined grove, forged landing heights and reconstructed capacity breaches. A missing opening checkpoint fails before streaming. The forged basin history failed at tick 648,000. All eight pilot CSV comparisons reproduced 65,283 daily rows byte for byte. The reviewer confirmed each correction and approved **Freeze 1 at `96096de`** before any W4 validation output. This authorizes the release trials, with unchanged inputs and no relaxation of the gates.
+
+### T22 · Freeze 1 failed at `dea46ee`
+
+All 136 validation arms ran to their endpoints. The release checker correctly exited 1 after 135 passed. Both repeats matched, including all 193 canonical files apiece. The island under 20261219 had one refused shrub seed at tick 68,745,000, with 20 viable seeds from 16 releases occupying one support. Shrubs peaked at 53/485 gap biomass, so the required transition never occurred. Keep this failure in the [validation record](2026-12-12-world-4-calibration.md). No validation result from this set can certify another calibration.
+
+CI, isolated PostgreSQL with no skips, race, assets, fixtures, production web, five browser arms, ten water trials and wiki build passed. Chrome checked 130 wiki links at desktop and mobile widths. Logs are in `.data/w4.WCauMXg3`. Large historical CSV and JSONL tables are gzip-compressed after an independent SHA-256 round trip. Restore them before historical verification and check against the adjacent checksum lists.
+
+### T21 reopened · Calibration amendment before Freeze 2
+
+A pilot peak of 14 cohorts left too little room for weather variation. At the actual refusal all 16 cohorts were shrub seeds from the previous 32 days. Test a shorter viable period for **all** short-lived pioneers, retaining the existing expiry and litter laws. This amendment extends only the pioneer viability lower bound from half to one quarter of the original 75 days, or 18.75 days. Older dormant stock may no longer bridge a long drought. Use the same profiles in every world, and rerun the full pilot and all recovery controls. Inspect the opening parent mix and delays on both layouts. Keep the original beds and geometry, natural weather, 16 cohorts, 64 seeds per support and all ecological and timing requirements. No intervention to rescue a gap.
+
+Retain 20261211 as the sole pilot seed. Reserve the next integers after both prior validation seeds, **20261208** for the controls and both repeats, **20261220** for the two held-out histories. Generate only opening commitments until independent review. The failed 20261219 island may additionally be replayed as a recorded regression, never as an unused validation case. Freeze 1 and its checker remain reproducible at `dea46ee`. The final release script must bind only the reviewed replacement set.
