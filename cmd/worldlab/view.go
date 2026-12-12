@@ -231,6 +231,17 @@ func writeLabEvents(ctx context.Context, c *websocket.Conn, tick contracts.Tick,
 	return nil
 }
 
+// A LabFrame exposes the most recent 256 transitions. Keep that window per
+// connection for both recorded and live rows, leaving the full trace alone.
+func appendLineage(history, rows []contracts.LabLineageEntry) []contracts.LabLineageEntry {
+	const limit = 256
+	rows = rows[max(0, len(rows)-limit):]
+	if excess := len(history) + len(rows) - limit; excess > 0 {
+		history = slices.Delete(history, 0, excess)
+	}
+	return append(history, rows...)
+}
+
 func (v *fieldView) watchFields(ctx context.Context, c *websocket.Conn, data runtime.WorldData) error {
 	epoch := runtime.NewEpoch()
 	if err := writeLab(ctx, c, labHello(data, epoch)); err != nil {
@@ -270,17 +281,20 @@ func (v *fieldView) watchFields(ctx context.Context, c *websocket.Conn, data run
 				return err
 			}
 			previousCursor = ref.EventCursor
-			for _, row := range veg.trace {
-				if row.Tick <= target {
-					lineage = append(lineage, row)
-				}
+			end := 0
+			for end < len(veg.trace) && veg.trace[end].Tick <= target {
+				end++
 			}
+			lineage = appendLineage(lineage, veg.trace[:end])
 		}
-		inputs.OnLineage = func(rows []contracts.LabLineageEntry) error { lineage = append(lineage, rows...); return nil }
+		inputs.OnLineage = func(rows []contracts.LabLineageEntry) error {
+			lineage = appendLineage(lineage, rows)
+			return nil
+		}
 	}
 	frame := func(s *world.State) contracts.LabFrame {
 		f := v.sampleFrame(s, epoch, bed)
-		f.Lineage = lineage[max(0, len(lineage)-256):]
+		f.Lineage = lineage
 		return f
 	}
 	_, err := runtime.RunLabWithInputs(data, limit, vegetationNow, inputs, func(s *world.State, events []contracts.WorldEvent) error {

@@ -245,3 +245,23 @@ func TestW4FieldViewWithoutResults(t *testing.T) {
 		})
 	}
 }
+
+func TestLineageWindowKeepsOnlyTheDisplayedTail(t *testing.T) {
+	rows := make([]c.LabLineageEntry, 700)
+	for i := range rows {
+		rows[i].Tick = c.Tick(i)
+	}
+	var history []c.LabLineageEntry
+	// A resumed trace, a single live transition, and a batch larger than a frame.
+	for _, span := range [][2]int{{0, 400}, {400, 401}, {401, 700}} {
+		history = appendLineage(history, rows[span[0]:span[1]])
+		if len(history) != 256 || &history[0] == &rows[span[1]-256] {
+			t.Fatalf("expected an independent window, got length %d capacity %d", len(history), cap(history))
+		}
+		for i, row := range history {
+			if int(row.Tick) != span[1]-256+i {
+				t.Fatalf("history out of order at %d: tick %d", i, row.Tick)
+			}
+		}
+	}
+}
