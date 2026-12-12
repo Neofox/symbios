@@ -112,7 +112,7 @@ type Log struct {
 // line is one journal line: one Commit.
 type line struct {
 	WorldID    contracts.WorldID      `json:"worldId"`
-	Tick       contracts.Tick         `json:"tick"`
+	Tick       *contracts.Tick        `json:"tick"`
 	Events     []contracts.WorldEvent `json:"events"`
 	Commands   []lineRow              `json:"commands"`
 	Checkpoint *lineCheckpoint        `json:"checkpoint,omitzero"`
@@ -212,6 +212,10 @@ func (l *Log) load() error {
 		if err := json.Unmarshal(b[:len(b)-1], &ln, json.RejectUnknownMembers(true)); err != nil {
 			return fmt.Errorf("filelog: %s line %d does not decode: %w", path, n, err)
 		}
+		// The writer always emits both arrays, including on checkpoint-only ticks.
+		if ln.Events == nil || ln.Commands == nil {
+			return fmt.Errorf("filelog: %s line %d: missing events or commands", path, n)
+		}
 		if err := l.check(ln); err != nil {
 			return fmt.Errorf("filelog: %s line %d: %w", path, n, err)
 		}
@@ -273,18 +277,24 @@ func (l *Log) sweep() error {
 // that is not the next, or a checkpoint tick not above the latest (its file
 // would replace one an earlier line names).
 func (l *Log) check(ln line) error {
+	if ln.Tick == nil || *ln.Tick < 0 {
+		return errors.New("filelog: missing or invalid commit tick")
+	}
 	if ln.WorldID != l.world {
 		return fmt.Errorf("filelog: a commit for world %s in %s's log", ln.WorldID, l.world)
 	}
 	for i, e := range ln.Events {
 		if want := contracts.EventSeq(len(l.events) + 1 + i); e.Seq != want {
-			return fmt.Errorf("%w: event %d of the tick-%d commit has seq %d, want %d", runtime.ErrNotNextSeq, i, ln.Tick, e.Seq, want)
+			return fmt.Errorf("%w: event %d of the tick-%d commit has seq %d, want %d", runtime.ErrNotNextSeq, i, *ln.Tick, e.Seq, want)
 		}
 		if e.WorldID != l.world {
 			return fmt.Errorf("filelog: event %d names world %s in %s's log", e.Seq, e.WorldID, l.world)
 		}
 	}
 	if cp := ln.Checkpoint; cp != nil {
+		if cp.Tick != *ln.Tick || cp.EventCursor != contracts.EventCursor(len(l.events)+len(ln.Events)) {
+			return fmt.Errorf("filelog: checkpoint tick or cursor disagrees with commit at tick %d", *ln.Tick)
+		}
 		if n := len(l.checkpoints); n > 0 && cp.Tick <= l.checkpoints[n-1].Tick {
 			return fmt.Errorf("filelog: checkpoint at tick %d is not above the latest, at tick %d", cp.Tick, l.checkpoints[n-1].Tick)
 		}
@@ -327,7 +337,7 @@ func (l *Log) Commit(_ context.Context, c runtime.Commit) error {
 	case l.failed != nil:
 		return fmt.Errorf("%w: %w", ErrFailed, l.failed)
 	}
-	ln := line{WorldID: c.WorldID, Tick: c.Tick, Events: c.Events, Commands: make([]lineRow, len(c.Commands))}
+	ln := line{WorldID: c.WorldID, Tick: &c.Tick, Events: c.Events, Commands: make([]lineRow, len(c.Commands))}
 	for i, r := range c.Commands {
 		ln.Commands[i] = lineRow{Command: r.Command, Outcome: r.Outcome, FirstSeq: r.FirstSeq}
 	}

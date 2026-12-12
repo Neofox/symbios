@@ -334,6 +334,14 @@ func TestCorruptJournalRefusesToOpen(t *testing.T) {
 			lines[2] = append([]byte(`{"extra":1,`), lines[2][1:]...)
 			writeLines(t, w, lines)
 		}, "line 3"},
+		{"a complete line omits its event list", func(t *testing.T, w string, lines [][]byte) {
+			lines[2] = []byte(`{"worldId":"wld_logtest","tick":10,"commands":[]}`)
+			writeLines(t, w, lines)
+		}, "line 3"},
+		{"a checkpoint cursor disagrees with its journal", func(t *testing.T, w string, lines [][]byte) {
+			lines[2] = bytes.Replace(lines[2], []byte(`"eventCursor":4`), []byte(`"eventCursor":3`), 1)
+			writeLines(t, w, lines)
+		}, "line 3"},
 		{"a line names another world", func(t *testing.T, w string, lines [][]byte) {
 			lines[2] = bytes.Replace(lines[2], []byte(`"worldId":"wld_logtest"`), []byte(`"worldId":"wld_another"`), 1)
 			writeLines(t, w, lines)
