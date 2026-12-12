@@ -51,7 +51,6 @@ for await (const line of lines("owners.csv")) {
   }
   if ((sameSupport(bed,initial) || caseId==="grove") && !visits.some(v=>v.name===stage)) visits.push({name:stage,tick:+tick,bed});
   byBed.set(k,{owner,tick:+tick});
-  owners.set(tick+"/"+k,fields);
 }
 if (caseId==="lineage") {
   const last = byBed.get(key(initial))!;
@@ -60,7 +59,10 @@ if (caseId==="lineage") {
   if (arm==="seeded") assert(visits.some(v=>v.name==="fruiting"));
   if (arm==="dry") assert(trace.some(row=>row.transition==="drought"));
   visits.push({name:"absent",tick:last.tick+report.sampleEveryTicks,bed:initial});
-  for (const e of trace) if (e.offspringId && e.support) visits.push({name:"offspring",tick:e.tick,bed:e.support});
+  for (const e of trace) if (e.offspringId && e.support) {
+    const name=visits.some(v=>v.name==="offspring")?"offspring-"+e.offspringId:"offspring";
+    visits.push({name,tick:e.tick,bed:e.support});
+  }
 }
 if (caseId==="geometry") {
   const upper=recorded.inputs.regions[0]!.supports.find(p=>p.y>initial.y)!;
@@ -72,6 +74,14 @@ if (caseId==="grove") {
 }
 visits.sort((a,b)=>a.tick-b.tick);
 const wanted = new Set(visits.map(v=>v.tick));
+// Replacement and offspring ticks are known only after the first pass.
+// Retain exactly the pinned rows even in a multi-year arm.
+const probes = new Set(visits.map(v=>v.tick+"/"+key(v.bed)));
+for await(const line of lines("owners.csv")){
+  const fields=line.split(",");
+  const k=fields[0]+"/"+fields.slice(4,7).join("/");
+  if (probes.has(k)) owners.set(k,fields);
+}
 const samples = new Map<number,LabVegetationSample>();
 for await (const line of lines("samples.jsonl")) {
   const tick = Number(/^\{"tick":(\d+)/.exec(line)?.[1]);
@@ -153,6 +163,15 @@ async function inspect(v:typeof visits[number]) {
   assert.deepEqual(found.summary,[num(mass),num(count),num(richness),mass?num(100*share/mass)+"%":"No mass"]);
   assert.equal(found.marker,"Sample · "+num(tick));
   await page.screenshot({path:join(out!,name+".png")});
+  if (caseId==="grove" && name==="shade") {
+    // Look back from the opening side of the same support. Keep the first
+    // shot too so the neighbouring trees and intervening crowns are clear.
+    const view = sampleView(start,[],bed);
+    await page.evaluate(v=>window.symbios!.scene.rig.go(v,true),
+      {...view,yaw:view.yaw+Math.PI,pitch:0.62,height:view.height*0.65});
+    await ready(tick,bed);
+    await page.screenshot({path:join(out!,"shade-reverse.png")});
+  }
   log.push({name,tick,bed,plant,summary:found.summary,cursor:found.cursor,epoch:found.epoch});
 }
 
@@ -212,6 +231,11 @@ try {
     svg.dispatchEvent(new MouseEvent("click",{clientX:box.right}));
   });
   await ready(report.durationTicks,last.bed);
+  if (caseId==="grove") {
+    const view = sampleView(start,[],last.bed);
+    await page.evaluate(v=>window.symbios!.scene.rig.go(v,true),{...view,height:view.height*3.8});
+    await page.screenshot({path:join(out,"final-stand.png")});
+  }
   await page.getByLabel("Seek recorded sample").press("Home");
   await ready(0,last.bed);
   await page.getByRole("button",{name:"Step",exact:true}).click();
