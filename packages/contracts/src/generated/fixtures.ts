@@ -2475,7 +2475,8 @@ export const ObservationFixtures: Readonly<Record<string, T.Observation>> = {
             "y": 17,
             "z": 238
           },
-          "material": "grass"
+          "material": "grass",
+          "groundCondition": "damp"
         },
         {
           "b": {
@@ -2483,7 +2484,8 @@ export const ObservationFixtures: Readonly<Record<string, T.Observation>> = {
             "y": 17,
             "z": 237
           },
-          "material": "grass"
+          "material": "grass",
+          "groundCondition": "damp"
         },
         {
           "b": {
@@ -2491,7 +2493,8 @@ export const ObservationFixtures: Readonly<Record<string, T.Observation>> = {
             "y": 17,
             "z": 238
           },
-          "material": "grass"
+          "material": "grass",
+          "groundCondition": "damp"
         },
         {
           "b": {
@@ -2499,7 +2502,8 @@ export const ObservationFixtures: Readonly<Record<string, T.Observation>> = {
             "y": 17,
             "z": 238
           },
-          "material": "grass"
+          "material": "grass",
+          "groundCondition": "damp"
         },
         {
           "b": {
@@ -2507,7 +2511,8 @@ export const ObservationFixtures: Readonly<Record<string, T.Observation>> = {
             "y": 17,
             "z": 239
           },
-          "material": "grass"
+          "material": "grass",
+          "groundCondition": "damp"
         },
         {
           "b": {
@@ -2515,7 +2520,8 @@ export const ObservationFixtures: Readonly<Record<string, T.Observation>> = {
             "y": 17,
             "z": 237
           },
-          "material": "grass"
+          "material": "grass",
+          "groundCondition": "damp"
         },
         {
           "b": {
@@ -2523,7 +2529,8 @@ export const ObservationFixtures: Readonly<Record<string, T.Observation>> = {
             "y": 17,
             "z": 237
           },
-          "material": "grass"
+          "material": "grass",
+          "groundCondition": "damp"
         },
         {
           "b": {
@@ -2531,7 +2538,8 @@ export const ObservationFixtures: Readonly<Record<string, T.Observation>> = {
             "y": 17,
             "z": 239
           },
-          "material": "grass"
+          "material": "grass",
+          "groundCondition": "damp"
         },
         {
           "b": {
@@ -2539,7 +2547,8 @@ export const ObservationFixtures: Readonly<Record<string, T.Observation>> = {
             "y": 17,
             "z": 239
           },
-          "material": "grass"
+          "material": "grass",
+          "groundCondition": "damp"
         },
         {
           "b": {
@@ -2547,7 +2556,8 @@ export const ObservationFixtures: Readonly<Record<string, T.Observation>> = {
             "y": 17,
             "z": 236
           },
-          "material": "grass"
+          "material": "grass",
+          "groundCondition": "damp"
         },
         {
           "b": {
@@ -2555,7 +2565,8 @@ export const ObservationFixtures: Readonly<Record<string, T.Observation>> = {
             "y": 17,
             "z": 238
           },
-          "material": "grass"
+          "material": "grass",
+          "groundCondition": "damp"
         },
         {
           "b": {
@@ -2563,7 +2574,8 @@ export const ObservationFixtures: Readonly<Record<string, T.Observation>> = {
             "y": 17,
             "z": 238
           },
-          "material": "grass"
+          "material": "grass",
+          "groundCondition": "damp"
         },
         {
           "b": {
@@ -2571,7 +2583,8 @@ export const ObservationFixtures: Readonly<Record<string, T.Observation>> = {
             "y": 17,
             "z": 240
           },
-          "material": "grass"
+          "material": "grass",
+          "groundCondition": "damp"
         },
         {
           "b": {
@@ -2579,7 +2592,8 @@ export const ObservationFixtures: Readonly<Record<string, T.Observation>> = {
             "y": 17,
             "z": 236
           },
-          "material": "grass"
+          "material": "grass",
+          "groundCondition": "damp"
         },
         {
           "b": {
@@ -2587,7 +2601,8 @@ export const ObservationFixtures: Readonly<Record<string, T.Observation>> = {
             "y": 17,
             "z": 236
           },
-          "material": "grass"
+          "material": "grass",
+          "groundCondition": "damp"
         },
         {
           "b": {
@@ -2595,7 +2610,8 @@ export const ObservationFixtures: Readonly<Record<string, T.Observation>> = {
             "y": 17,
             "z": 237
           },
-          "material": "grass"
+          "material": "grass",
+          "groundCondition": "damp"
         },
         {
           "b": {
@@ -2603,7 +2619,8 @@ export const ObservationFixtures: Readonly<Record<string, T.Observation>> = {
             "y": 17,
             "z": 237
           },
-          "material": "grass"
+          "material": "grass",
+          "groundCondition": "damp"
         },
         {
           "b": {
@@ -2611,7 +2628,8 @@ export const ObservationFixtures: Readonly<Record<string, T.Observation>> = {
             "y": 17,
             "z": 239
           },
-          "material": "grass"
+          "material": "grass",
+          "groundCondition": "damp"
         },
         {
           "b": {
@@ -2619,7 +2637,8 @@ export const ObservationFixtures: Readonly<Record<string, T.Observation>> = {
             "y": 17,
             "z": 239
           },
-          "material": "grass"
+          "material": "grass",
+          "groundCondition": "damp"
         },
         {
           "b": {
@@ -2627,7 +2646,8 @@ export const ObservationFixtures: Readonly<Record<string, T.Observation>> = {
             "y": 17,
             "z": 240
           },
-          "material": "grass"
+          "material": "grass",
+          "groundCondition": "damp"
         },
         {
           "b": {
@@ -2635,7 +2655,8 @@ export const ObservationFixtures: Readonly<Record<string, T.Observation>> = {
             "y": 17,
             "z": 240
           },
-          "material": "grass"
+          "material": "grass",
+          "groundCondition": "damp"
         },
         {
           "b": {
@@ -2643,7 +2664,8 @@ export const ObservationFixtures: Readonly<Record<string, T.Observation>> = {
             "y": 17,
             "z": 236
           },
-          "material": "grass"
+          "material": "grass",
+          "groundCondition": "damp"
         },
         {
           "b": {
@@ -2651,7 +2673,8 @@ export const ObservationFixtures: Readonly<Record<string, T.Observation>> = {
             "y": 17,
             "z": 236
           },
-          "material": "grass"
+          "material": "grass",
+          "groundCondition": "damp"
         },
         {
           "b": {
@@ -2659,7 +2682,8 @@ export const ObservationFixtures: Readonly<Record<string, T.Observation>> = {
             "y": 17,
             "z": 240
           },
-          "material": "grass"
+          "material": "grass",
+          "groundCondition": "damp"
         },
         {
           "b": {
@@ -2667,7 +2691,8 @@ export const ObservationFixtures: Readonly<Record<string, T.Observation>> = {
             "y": 17,
             "z": 240
           },
-          "material": "grass"
+          "material": "grass",
+          "groundCondition": "damp"
         },
         {
           "b": {
@@ -2675,7 +2700,8 @@ export const ObservationFixtures: Readonly<Record<string, T.Observation>> = {
             "y": 17,
             "z": 235
           },
-          "material": "grass"
+          "material": "grass",
+          "groundCondition": "damp"
         },
         {
           "b": {
@@ -2683,7 +2709,8 @@ export const ObservationFixtures: Readonly<Record<string, T.Observation>> = {
             "y": 17,
             "z": 238
           },
-          "material": "grass"
+          "material": "grass",
+          "groundCondition": "damp"
         },
         {
           "b": {
@@ -2691,7 +2718,8 @@ export const ObservationFixtures: Readonly<Record<string, T.Observation>> = {
             "y": 17,
             "z": 238
           },
-          "material": "grass"
+          "material": "grass",
+          "groundCondition": "damp"
         },
         {
           "b": {
@@ -2699,7 +2727,8 @@ export const ObservationFixtures: Readonly<Record<string, T.Observation>> = {
             "y": 17,
             "z": 241
           },
-          "material": "grass"
+          "material": "grass",
+          "groundCondition": "damp"
         },
         {
           "b": {
@@ -2707,7 +2736,8 @@ export const ObservationFixtures: Readonly<Record<string, T.Observation>> = {
             "y": 17,
             "z": 235
           },
-          "material": "grass"
+          "material": "grass",
+          "groundCondition": "damp"
         },
         {
           "b": {
@@ -2715,7 +2745,8 @@ export const ObservationFixtures: Readonly<Record<string, T.Observation>> = {
             "y": 17,
             "z": 235
           },
-          "material": "grass"
+          "material": "grass",
+          "groundCondition": "damp"
         },
         {
           "b": {
@@ -2723,7 +2754,8 @@ export const ObservationFixtures: Readonly<Record<string, T.Observation>> = {
             "y": 17,
             "z": 237
           },
-          "material": "grass"
+          "material": "grass",
+          "groundCondition": "damp"
         },
         {
           "b": {
@@ -2731,7 +2763,8 @@ export const ObservationFixtures: Readonly<Record<string, T.Observation>> = {
             "y": 17,
             "z": 237
           },
-          "material": "grass"
+          "material": "grass",
+          "groundCondition": "damp"
         },
         {
           "b": {
@@ -2739,7 +2772,8 @@ export const ObservationFixtures: Readonly<Record<string, T.Observation>> = {
             "y": 17,
             "z": 239
           },
-          "material": "grass"
+          "material": "grass",
+          "groundCondition": "damp"
         },
         {
           "b": {
@@ -2747,7 +2781,8 @@ export const ObservationFixtures: Readonly<Record<string, T.Observation>> = {
             "y": 17,
             "z": 239
           },
-          "material": "grass"
+          "material": "grass",
+          "groundCondition": "damp"
         },
         {
           "b": {
@@ -2755,7 +2790,8 @@ export const ObservationFixtures: Readonly<Record<string, T.Observation>> = {
             "y": 17,
             "z": 241
           },
-          "material": "grass"
+          "material": "grass",
+          "groundCondition": "damp"
         },
         {
           "b": {
@@ -2763,7 +2799,8 @@ export const ObservationFixtures: Readonly<Record<string, T.Observation>> = {
             "y": 17,
             "z": 241
           },
-          "material": "grass"
+          "material": "grass",
+          "groundCondition": "damp"
         },
         {
           "b": {
@@ -2771,7 +2808,8 @@ export const ObservationFixtures: Readonly<Record<string, T.Observation>> = {
             "y": 17,
             "z": 235
           },
-          "material": "grass"
+          "material": "grass",
+          "groundCondition": "damp"
         },
         {
           "b": {
@@ -2779,7 +2817,8 @@ export const ObservationFixtures: Readonly<Record<string, T.Observation>> = {
             "y": 17,
             "z": 235
           },
-          "material": "grass"
+          "material": "grass",
+          "groundCondition": "damp"
         },
         {
           "b": {
@@ -2787,7 +2826,8 @@ export const ObservationFixtures: Readonly<Record<string, T.Observation>> = {
             "y": 17,
             "z": 236
           },
-          "material": "grass"
+          "material": "grass",
+          "groundCondition": "damp"
         },
         {
           "b": {
@@ -2795,7 +2835,8 @@ export const ObservationFixtures: Readonly<Record<string, T.Observation>> = {
             "y": 17,
             "z": 236
           },
-          "material": "grass"
+          "material": "grass",
+          "groundCondition": "damp"
         },
         {
           "b": {
@@ -2803,7 +2844,8 @@ export const ObservationFixtures: Readonly<Record<string, T.Observation>> = {
             "y": 17,
             "z": 240
           },
-          "material": "grass"
+          "material": "grass",
+          "groundCondition": "damp"
         },
         {
           "b": {
@@ -2811,7 +2853,8 @@ export const ObservationFixtures: Readonly<Record<string, T.Observation>> = {
             "y": 17,
             "z": 240
           },
-          "material": "grass"
+          "material": "grass",
+          "groundCondition": "damp"
         },
         {
           "b": {
@@ -2819,7 +2862,8 @@ export const ObservationFixtures: Readonly<Record<string, T.Observation>> = {
             "y": 17,
             "z": 241
           },
-          "material": "grass"
+          "material": "grass",
+          "groundCondition": "damp"
         },
         {
           "b": {
@@ -2827,7 +2871,8 @@ export const ObservationFixtures: Readonly<Record<string, T.Observation>> = {
             "y": 17,
             "z": 241
           },
-          "material": "grass"
+          "material": "grass",
+          "groundCondition": "damp"
         },
         {
           "b": {
@@ -2835,7 +2880,8 @@ export const ObservationFixtures: Readonly<Record<string, T.Observation>> = {
             "y": 17,
             "z": 234
           },
-          "material": "grass"
+          "material": "grass",
+          "groundCondition": "damp"
         },
         {
           "b": {
@@ -2843,7 +2889,8 @@ export const ObservationFixtures: Readonly<Record<string, T.Observation>> = {
             "y": 17,
             "z": 238
           },
-          "material": "grass"
+          "material": "grass",
+          "groundCondition": "damp"
         },
         {
           "b": {
@@ -2851,7 +2898,8 @@ export const ObservationFixtures: Readonly<Record<string, T.Observation>> = {
             "y": 17,
             "z": 238
           },
-          "material": "grass"
+          "material": "grass",
+          "groundCondition": "damp"
         },
         {
           "b": {
@@ -2859,7 +2907,8 @@ export const ObservationFixtures: Readonly<Record<string, T.Observation>> = {
             "y": 17,
             "z": 242
           },
-          "material": "grass"
+          "material": "grass",
+          "groundCondition": "damp"
         },
         {
           "b": {
@@ -2867,7 +2916,8 @@ export const ObservationFixtures: Readonly<Record<string, T.Observation>> = {
             "y": 17,
             "z": 234
           },
-          "material": "grass"
+          "material": "grass",
+          "groundCondition": "damp"
         },
         {
           "b": {
@@ -2875,7 +2925,8 @@ export const ObservationFixtures: Readonly<Record<string, T.Observation>> = {
             "y": 17,
             "z": 234
           },
-          "material": "grass"
+          "material": "grass",
+          "groundCondition": "damp"
         },
         {
           "b": {
@@ -2883,7 +2934,8 @@ export const ObservationFixtures: Readonly<Record<string, T.Observation>> = {
             "y": 17,
             "z": 237
           },
-          "material": "grass"
+          "material": "grass",
+          "groundCondition": "damp"
         },
         {
           "b": {
@@ -2891,7 +2943,8 @@ export const ObservationFixtures: Readonly<Record<string, T.Observation>> = {
             "y": 17,
             "z": 237
           },
-          "material": "grass"
+          "material": "grass",
+          "groundCondition": "damp"
         },
         {
           "b": {
@@ -2899,7 +2952,8 @@ export const ObservationFixtures: Readonly<Record<string, T.Observation>> = {
             "y": 17,
             "z": 239
           },
-          "material": "grass"
+          "material": "grass",
+          "groundCondition": "damp"
         },
         {
           "b": {
@@ -2907,7 +2961,8 @@ export const ObservationFixtures: Readonly<Record<string, T.Observation>> = {
             "y": 17,
             "z": 239
           },
-          "material": "grass"
+          "material": "grass",
+          "groundCondition": "damp"
         },
         {
           "b": {
@@ -2915,7 +2970,8 @@ export const ObservationFixtures: Readonly<Record<string, T.Observation>> = {
             "y": 17,
             "z": 242
           },
-          "material": "grass"
+          "material": "grass",
+          "groundCondition": "damp"
         },
         {
           "b": {
@@ -2923,7 +2979,8 @@ export const ObservationFixtures: Readonly<Record<string, T.Observation>> = {
             "y": 17,
             "z": 242
           },
-          "material": "grass"
+          "material": "grass",
+          "groundCondition": "damp"
         },
         {
           "b": {
@@ -2931,7 +2988,8 @@ export const ObservationFixtures: Readonly<Record<string, T.Observation>> = {
             "y": 17,
             "z": 235
           },
-          "material": "grass"
+          "material": "grass",
+          "groundCondition": "damp"
         },
         {
           "b": {
@@ -2939,7 +2997,8 @@ export const ObservationFixtures: Readonly<Record<string, T.Observation>> = {
             "y": 17,
             "z": 241
           },
-          "material": "grass"
+          "material": "grass",
+          "groundCondition": "damp"
         },
         {
           "b": {
@@ -2947,7 +3006,8 @@ export const ObservationFixtures: Readonly<Record<string, T.Observation>> = {
             "y": 17,
             "z": 241
           },
-          "material": "grass"
+          "material": "grass",
+          "groundCondition": "damp"
         },
         {
           "b": {
@@ -2963,7 +3023,8 @@ export const ObservationFixtures: Readonly<Record<string, T.Observation>> = {
             "y": 17,
             "z": 234
           },
-          "material": "grass"
+          "material": "grass",
+          "groundCondition": "damp"
         },
         {
           "b": {
@@ -2971,7 +3032,8 @@ export const ObservationFixtures: Readonly<Record<string, T.Observation>> = {
             "y": 17,
             "z": 234
           },
-          "material": "grass"
+          "material": "grass",
+          "groundCondition": "damp"
         },
         {
           "b": {
@@ -2979,7 +3041,8 @@ export const ObservationFixtures: Readonly<Record<string, T.Observation>> = {
             "y": 17,
             "z": 236
           },
-          "material": "grass"
+          "material": "grass",
+          "groundCondition": "damp"
         }
       ],
       "nearest": [
@@ -3141,7 +3204,8 @@ export const ObservationFixtures: Readonly<Record<string, T.Observation>> = {
         },
         "growth": {
           "stage": "fruiting"
-        }
+        },
+        "plantCondition": "healthy"
       },
       {
         "entityId": "ent_000011",
@@ -3160,7 +3224,8 @@ export const ObservationFixtures: Readonly<Record<string, T.Observation>> = {
         "resource": {
           "resourceType": "material.twig",
           "fill": "full"
-        }
+        },
+        "plantCondition": "healthy"
       },
       {
         "entityId": "ent_000014",
@@ -3182,8 +3247,59 @@ export const ObservationFixtures: Readonly<Record<string, T.Observation>> = {
     "recentEvents": [],
     "environment": {
       "timeOfDay": 0.25,
-      "daylight": 0.5,
-      "variables": []
+      "daylight": 0.00417025,
+      "region": "northeast",
+      "seasonalCondition": "cool_wet",
+      "variables": [
+        {
+          "variable": "daylight",
+          "value": 0.00417025,
+          "unit": "relative",
+          "source": "simulated",
+          "freshness": "fresh",
+          "updatedTick": 0
+        },
+        {
+          "variable": "air_temperature",
+          "value": 14.7,
+          "unit": "celsius",
+          "source": "simulated",
+          "freshness": "fresh",
+          "updatedTick": 0
+        },
+        {
+          "variable": "humidity",
+          "value": 69.5,
+          "unit": "percent",
+          "source": "simulated",
+          "freshness": "fresh",
+          "updatedTick": 0
+        },
+        {
+          "variable": "precipitation_rate",
+          "value": 0,
+          "unit": "millimeters_per_hour",
+          "source": "simulated",
+          "freshness": "fresh",
+          "updatedTick": 0
+        },
+        {
+          "variable": "cloud_cover",
+          "value": 0.539,
+          "unit": "relative",
+          "source": "simulated",
+          "freshness": "fresh",
+          "updatedTick": 0
+        },
+        {
+          "variable": "wind_speed",
+          "value": 1.9,
+          "unit": "meters_per_second",
+          "source": "simulated",
+          "freshness": "fresh",
+          "updatedTick": 0
+        }
+      ]
     },
     "availableActions": [
       {
