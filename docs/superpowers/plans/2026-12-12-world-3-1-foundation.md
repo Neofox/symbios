@@ -105,6 +105,12 @@ Tests below used `acb2f73` on 12 December 2026. Foundation `6aa0bb8` documented 
 - The repeat comparison checked liquid law 3 on W3 and law 4 on W3.1, with all other schedule entries unchanged. All 96 CSVs and 24 event digests matched again. All seven paired comparisons passed. Independently reconstructed water and nutrient budgets balanced across all 28,517 rows. The repeat included two years on basins and 60,000 ticks on the installed island.
 - Local-only evidence lives in `.data/w31/final.awDWNZH7/`, `.data/w31/release.SHGfHMs4/`, `.data/w31/ci-56ff271.log` and `.data/w31/reviews/final-fix-report.md`. These scripts and logs are ignored. The commands below reproduce the simulation outputs from a fresh checkout.
 
+### Smoke test after integration
+
+[GitHub Actions on `ea71fba`](https://github.com/Neofox/symbios/actions/runs/48923815185) passed the test and database suites. The restart smoke failed when two observers read the same block revision later than on the development machine. Both read 365 mm at revision 1,704. The test still expected 370 mm throughout the drain.
+
+A delayed local read reproduced the same revision and fingerprint (`b663046b52ad3117`). The pond reaches 370 mm at tick 130. Field exchanges at ticks 3,000, 6,000 and 9,000 lower it to 368, 366 and 365 mm. The updated smoke checks the initial spill on `/blocks` during the walk, verifies the same level in the durable history at the lake breach, then checks both restored observers against the last pond update through their shared block revision. The 120-second deadline and the simulation laws remain unchanged.
+
 ### Release commands
 
 From the worktree root with the pinned toolchain, use an empty local PostgreSQL cluster on a private socket. The release run used a temporary cluster and removed it after the tests. Set `pgdir` to the disposable cluster’s socket directory before running these commands.

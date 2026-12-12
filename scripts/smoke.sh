@@ -80,7 +80,7 @@ now_ms() { node -e 'process.stdout.write(String(Date.now()))'; }
 echo "smoke: starting the breach runtime on :$BREACH_PORT (file store)"
 start_breach "$WORK/breach.log"
 wait_for "http://127.0.0.1:$BREACH_PORT/readyz" "breach runtime" "$WORK/breach.log"
-(cd apps/web && SMOKE_RUNTIME_URL="http://127.0.0.1:$BREACH_PORT" node scripts/smoke-check.ts --breach-until-drain)
+(cd apps/web && SMOKE_RUNTIME_URL="http://127.0.0.1:$BREACH_PORT" node scripts/smoke-check.ts --breach)
 
 echo "smoke: kill -9 the breach runtime mid-drain and restart it on its store"
 kill -9 "$BREACH_PID"

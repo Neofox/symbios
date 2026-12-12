@@ -27,6 +27,9 @@ const newFall = "419,26,202,wb_river_03";
  */
 class BreachScan {
   readonly statuses: Map<string, string[]>;
+  // Water changes are partial replacements. Keep only updates to the pond so
+  // a backfill that runs ahead of the observers cannot change their expectation.
+  private readonly pondChanges: { seq: number; levelMm: number | undefined }[] = [];
   flows = 0;
   lake: { seq: number; tick: number; levelMm: number } | undefined;
   cursor = 0;
@@ -38,7 +41,11 @@ class BreachScan {
   take(event: WorldEvent): void {
     this.cursor = event.seq;
     const p = event.payload;
-    if (p.type === "blocks_changed" && p.cause === "flow") {
+    if (p.type === "blocks_changed") {
+      const pond = p.water.bodies.find((body) => body.id === "wb_pond");
+      if (p.water.removed.includes("wb_pond")) this.pondChanges.push({ seq: event.seq, levelMm: undefined });
+      else if (pond) this.pondChanges.push({ seq: event.seq, levelMm: pond.levelMm });
+      if (p.cause !== "flow") return;
       this.flows++;
       const b = p.water.bodies.find((x) => x.id === "wb_lake");
       if (this.lake === undefined && b !== undefined && b.levelMm <= 5500 && b.falls.some((f) => `${f.at.x},${f.at.y},${f.at.z},${f.to}` === newFall)) {
@@ -50,6 +57,10 @@ class BreachScan {
       throw new Error(`smoke: ${p.commandId} (${p.kind}) ${p.status} at tick ${event.tick} (${p.reasonCode})`);
     }
     this.statuses.get(p.commandId)!.push(p.status);
+  }
+
+  pondAt(revision: number): number | undefined {
+    return this.pondChanges.findLast((change) => change.seq <= revision)?.levelMm;
   }
 
   completed(id: string): boolean {
@@ -65,15 +76,8 @@ class BreachScan {
   }
 }
 
-// --breach: the runtime runs scripts/examples/breach.json (plan 5, Task 12) instead; only the
-// breach is checked, and the mind and admin checks below are skipped. --breach-until-drain waits
-// for the lake's drain and exits, so smoke.sh can kill -9 the runtime mid-drain; --breach
-// --restarted then checks the breach across the restart on the same store (W1, Task 8).
-if (process.argv.includes("--breach-until-drain")) {
-  await breachUntilDrain();
-  console.log("smoke: the lake is draining");
-  process.exit(0);
-}
+// Check the pond during the walk, then return as soon as the lake drains.
+// smoke.sh kills the runtime mid-drain and runs --restarted on the same store.
 if (process.argv.includes("--breach")) {
   if (process.argv.includes("--restarted")) await restartedBreachCheck();
   else await breachCheck();
@@ -215,16 +219,17 @@ async function breachCheck(): Promise<void> {
   const script = await breachScript();
   const scan = new BreachScan(script);
   let agreed: Awaited<ReturnType<typeof consistentRead>>;
+  const from = { tick: (await observer.snapshot("wld_island")).tick, at: Date.now() };
   const started = Date.now();
   const deadline = started + 120_000;
-  while (Date.now() < deadline && !(scan.done() && scan.lake !== undefined && agreed !== undefined)) {
+  while (Date.now() < deadline && scan.lake === undefined) {
     for (const event of await observer.backfill("wld_island", scan.cursor)) scan.take(event);
     // The pond's breach is answered within a few water steps; the lake's dig waits for the walk.
     if (agreed === undefined && scan.completed(script[1]!.commandId) && !scan.completed(script[3]!.commandId)) {
       const read = await consistentRead(observer);
       if (read?.pondMm === 370) agreed = read;
     }
-    await new Promise((resolve) => setTimeout(resolve, 100));
+    if (scan.lake === undefined) await new Promise((resolve) => setTimeout(resolve, 100));
   }
   const seconds = ((Date.now() - started) / 1000).toFixed(1);
   const unfinished = scan.unfinished();
@@ -234,23 +239,6 @@ async function breachCheck(): Promise<void> {
   check(scan.flows > 0, `flow events appeared (${scan.flows})`);
   check(agreed!.snapshot === agreed!.blocks, `the snapshot and /blocks fingerprints agree (${agreed!.blocks})`);
   check(Date.now() - started <= 120_000, `within 120 s of wall time (${((Date.now() - started) / 1000).toFixed(1)} s)`);
-}
-
-/**
- * Runs the breach until a flow event shows wb_lake at 5500 mm or less with its new fall (G2), then
- * returns at once, so smoke.sh kills the runtime while the lake still drains. Prints the tick rate:
- * the file store fsyncs every commit.
- */
-async function breachUntilDrain(): Promise<void> {
-  const script = await breachScript();
-  const scan = new BreachScan(script);
-  const from = { tick: (await observer.snapshot("wld_island")).tick, at: Date.now() };
-  const deadline = Date.now() + 120_000;
-  while (Date.now() < deadline && scan.lake === undefined) {
-    for (const event of await observer.backfill("wld_island", scan.cursor)) scan.take(event);
-    if (scan.lake === undefined) await new Promise((resolve) => setTimeout(resolve, 100));
-  }
-  check(scan.lake !== undefined, `the lake drains: a flow event shows wb_lake at ${scan.lake?.levelMm} mm (5500 or less) with the new fall (event ${scan.lake?.seq}, tick ${scan.lake?.tick})`);
   console.log(`  tick rate ${tickRate(from, (await observer.snapshot("wld_island")).tick)} (breach)`);
 }
 
@@ -260,9 +248,9 @@ async function breachUntilDrain(): Promise<void> {
  * fingerprint checks; exactly one world_started{cold_start} at seq 1 and one later
  * world_started{restored} in another epoch, restored from a tick at or after the event before it;
  * gapless seqs (ObserverClient.backfill refuses a gap); flow events after the restart. The quiet
- * walk between the digs is long past, so the pond (G3) is read from /blocks at the end. Two
+ * walk between digs is over. Soil exchanges can change the pond after its initial spill. Two
  * independent ObserverClients each make a consistent read at the same block revision, in the
- * restored epoch, with equal fingerprints.
+ * restored epoch, with equal fingerprints and the pond level recorded at that revision.
  */
 async function restartedBreachCheck(): Promise<void> {
   const script = await breachScript();
@@ -276,7 +264,7 @@ async function restartedBreachCheck(): Promise<void> {
   const restored = () => starts.find((s) => s.event.payload.type === "world_started" && s.event.payload.mode === "restored");
   const started = Date.now();
   const deadline = started + 120_000;
-  while (Date.now() < deadline && !(scan.done() && scan.lake !== undefined && restored() !== undefined && scan.flows > flowsBefore && reads !== undefined)) {
+  while (Date.now() < deadline) {
     for (const event of await observer.backfill("wld_island", scan.cursor, 1_000)) {
       if (event.payload.type === "world_started") {
         starts.push({ event, before: lastTick });
@@ -291,7 +279,11 @@ async function restartedBreachCheck(): Promise<void> {
       const [x, y] = await Promise.all(observers.map(consistentRead));
       if (x !== undefined && y !== undefined && x.revision === y.revision) reads = [x, y];
     }
-    await new Promise((resolve) => setTimeout(resolve, 100));
+    // A successful read can be newer than this iteration's event page.
+    if (reads && scan.cursor >= reads[0].revision && scan.done() && scan.lake && scan.flows > flowsBefore) break;
+    // Two full downloads can take longer than a water step. Back off while the lake drains.
+    const delay = reads ? 100 : Math.min(1_000, 100 * (attempts + 1));
+    await new Promise((resolve) => setTimeout(resolve, delay));
   }
   const seconds = ((Date.now() - started) / 1000).toFixed(1);
   const unfinished = scan.unfinished();
@@ -317,6 +309,10 @@ async function restartedBreachCheck(): Promise<void> {
   const [x, y] = reads!;
   check(x.epoch === epoch && y.epoch === epoch, `both observers read the restored epoch (${x.epoch})`);
   check(x.snapshot === x.blocks && y.snapshot === y.blocks && x.blocks === y.blocks, `the snapshot and /blocks fingerprints agree for both observers (${x.blocks})`);
-  check(x.pondMm === 370 && y.pondMm === 370, `/blocks shows wb_pond at 370 mm (${x.pondMm} mm, block revision ${x.revision})`);
+  check(scan.cursor >= x.revision, `event history covers block revision ${x.revision}`);
+  check(scan.pondAt(scan.lake.seq) === 370, "the durable log records the 370 mm pond at the lake breach");
+  const expected = scan.pondAt(x.revision);
+  check(expected !== undefined && x.pondMm === expected && y.pondMm === expected,
+    `both /blocks pond levels match the log at revision ${x.revision} (expected ${expected} mm, got ${x.pondMm} and ${y.pondMm} mm)`);
   check(Date.now() - started <= 120_000, `within 120 s of wall time after the restart (${seconds} s)`);
 }
