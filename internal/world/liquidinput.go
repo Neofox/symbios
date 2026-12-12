@@ -12,11 +12,11 @@ import (
 // Liquid inputs (plan 5, R1, I34, I35) carry explicit external sources.
 // Rain enters separately through the field budget.
 // On each step of its liquid, before the spill pass, an input adds
-// round_half_up(MmPerStep · columns / 4) litres to every finite body of its
+// up to round_half_up(MmPerStep · columns / 4) litres to each finite body of its
 // liquid, where columns counts the body's top-liquid columns inside the area.
 // The sea and the spring keep their fixed levels and take nothing. The
-// ledger's InputIn counts the litres, and the existing rules then raise,
-// spill or spread them.
+// ledger's InputIn counts only admitted litres. Excess stays outside
+// the world when a body or the cumulative input ledger is full.
 
 // LiquidInput is one input: MmPerStep millimetres of Material over Area, per
 // step of that liquid.
@@ -25,6 +25,12 @@ type LiquidInput struct {
 	Material  contracts.BlockMaterialSlug `json:"material"`
 	Area      ColumnArea                  `json:"area"`
 	MmPerStep int64                       `json:"mmPerStep"`
+}
+
+// Zero is a valid rate and coordinate. Require both explicitly on restore.
+func (i *LiquidInput) UnmarshalJSON(data []byte) error {
+	type wire LiquidInput
+	return decodeCompleteRecord(data, (*wire)(i), "liquid input")
 }
 
 // maxLiquidInputs bounds the caller-supplied list (I34).
@@ -72,6 +78,12 @@ func (s *State) checkInputValues(in []LiquidInput) error {
 		case i.MmPerStep < 0:
 			return fmt.Errorf("world: liquid input %s: %d mm per step is negative", i.ID, i.MmPerStep)
 		}
+		// A single body could occupy the entire rectangle. Bound its
+		// rounded offer before multiplying: (rate*columns+2)/4 <= limit.
+		columns := int64(a.X1-a.X0+1) * int64(a.Z1-a.Z0+1)
+		if i.MmPerStep > (4*maxLedgerLiters+1)/columns {
+			return fmt.Errorf("world: liquid input %s: rate exceeds the ledger limit for its area", i.ID)
+		}
 	}
 	return nil
 }
@@ -90,7 +102,8 @@ func (t *liquidTick) addInputs(spec liquidSpec, run *liquidRun) {
 			if x.liquidOf(b) != spec.Material || fixedLevel(x.kindOf(b)) {
 				continue
 			}
-			liters := (in.MmPerStep*x.topColumns(b, in.Area) + 2) / 4
+			offered := (in.MmPerStep*x.topColumns(b, in.Area) + 2) / 4
+			liters := x.fieldCredit(b, t.liters[b-1], min(offered, maxLedgerLiters-run.ledger.InputIn))
 			t.liters[b-1] += liters
 			run.ledger.InputIn += liters
 		}

@@ -4,6 +4,7 @@ import (
 	"encoding/json/v2"
 	"errors"
 	"reflect"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -85,7 +86,7 @@ func TestCheckpointCarriesScheduleProtocolAndCursor(t *testing.T) {
 		t.Fatalf("version %d (const %d), protocol %q, eventCursor %d", head.Version, CheckpointVersion, head.Protocol, head.EventCursor)
 	}
 	wantJSON := []map[string]any{
-		{"name": "liquids", "version": 3.0, "cadence": 5.0, "phase": 0.0},
+		{"name": "liquids", "version": 4.0, "cadence": 5.0, "phase": 0.0},
 		{"name": "actions", "version": 2.0, "cadence": 1.0, "phase": 0.0},
 	}
 	if !reflect.DeepEqual(head.Schedule, wantJSON) {
@@ -95,7 +96,7 @@ func TestCheckpointCarriesScheduleProtocolAndCursor(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got, want := r.schedule, []ScheduleEntry{{"liquids", 3, 5, 0}, {"actions", 2, 1, 0}}; !reflect.DeepEqual(got, want) {
+	if got, want := r.schedule, []ScheduleEntry{{"liquids", 4, 5, 0}, {"actions", 2, 1, 0}}; !reflect.DeepEqual(got, want) {
 		t.Fatalf("restored schedule %v, want %v", got, want)
 	}
 	if r.DurableCursor() != 42 {
@@ -170,7 +171,7 @@ func TestKernelRefusesAChangedSchedule(t *testing.T) {
 	}{
 		{"law version", liquidsAs{version: 1}, "version 1"},
 		{"prior law", liquidsAs{version: 2}, "version 2"},
-		{"phase", liquidsAs{version: 3, phase: 1}, "phase 1"},
+		{"phase", liquidsAs{version: 4, phase: 1}, "phase 1"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			r := restore(b)
@@ -183,19 +184,23 @@ func TestKernelRefusesAChangedSchedule(t *testing.T) {
 					t.Errorf("error %q does not name %s", err, w)
 				}
 			}
-			if want := []ScheduleEntry{{"liquids", 3, 5, 0}, {"actions", 2, 1, 0}}; !reflect.DeepEqual(r.schedule, want) {
+			if want := []ScheduleEntry{{"liquids", 4, 5, 0}, {"actions", 2, 1, 0}}; !reflect.DeepEqual(r.schedule, want) {
 				t.Errorf("a refused kernel rewrote the schedule: %v", r.schedule)
 			}
 		})
 	}
-	t.Run("prior action law", func(t *testing.T) {
-		prior := []ScheduleEntry{{"liquids", 3, 5, 0}, {"actions", 1, 1, 0}}
-		r := restore(patchCheckpoint(t, b, "schedule", prior))
-		_, err := NewKernel(r, []System{LiquidSystem{}, ActionSystem{}})
-		if !errors.Is(err, ErrScheduleChanged) || !strings.Contains(err.Error(), "actions") || !reflect.DeepEqual(r.schedule, prior) {
-			t.Fatalf("prior action schedule %v, error %v", r.schedule, err)
-		}
-	})
+	for i, version := range []uint32{3, 1} {
+		prior := slices.Clone(saved.schedule)
+		prior[i].Version = version
+		name := prior[i].Name
+		t.Run("prior "+name+" law", func(t *testing.T) {
+			r := restore(patchCheckpoint(t, b, "schedule", prior))
+			_, err := NewKernel(r, []System{LiquidSystem{}, ActionSystem{}})
+			if !errors.Is(err, ErrScheduleChanged) || !strings.Contains(err.Error(), name) || !reflect.DeepEqual(r.schedule, prior) {
+				t.Fatalf("prior %s schedule %v, error %v", name, r.schedule, err)
+			}
+		})
+	}
 	t.Run("same schedule", func(t *testing.T) {
 		if _, err := NewKernel(restore(b), []System{LiquidSystem{}, ActionSystem{}}); err != nil {
 			t.Fatal(err)

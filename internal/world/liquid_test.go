@@ -281,6 +281,7 @@ func TestLiquidStateRestoreRefusesDamage(t *testing.T) {
 		"lips order":       func(c *checkpoint) { c.Liquids[0].Lips[0].Cells = []int64{9, 5} },
 		"lips empty":       func(c *checkpoint) { c.Liquids[0].Lips[0].Cells = []int64{} },
 		"input":            func(c *checkpoint) { c.Inputs[0].Material = "dirt" },
+		"duplicate input":  func(c *checkpoint) { c.Inputs = append(c.Inputs, c.Inputs[0]) },
 		"65 inputs": func(c *checkpoint) {
 			in := c.Inputs[0]
 			c.Inputs = make([]LiquidInput, 65)

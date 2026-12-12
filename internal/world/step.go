@@ -205,6 +205,9 @@ func RestoreCheckpoint(b []byte, bundle *Bundle) (*State, error) {
 	if c.Schedule == nil {
 		return nil, fmt.Errorf("world: checkpoint schedule is required")
 	}
+	if c.Inputs == nil {
+		return nil, fmt.Errorf("world: checkpoint inputs are required")
+	}
 	if c.EventCursor < 0 || c.EventCursor > 1<<53-1 {
 		return nil, fmt.Errorf("world: invalid checkpoint event cursor %d", c.EventCursor)
 	}

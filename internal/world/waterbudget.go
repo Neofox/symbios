@@ -51,17 +51,23 @@ type WaterBudget struct {
 	AvailableNutrients, NutrientResidual                                                     int64
 }
 
+func (s *State) openingFiniteLiters(slug contracts.BlockMaterialSlug) int64 {
+	var liters int64
+	for _, w := range s.bundle.start.Water() {
+		c := cellOf(w.Anchor)
+		if w.VolumeLiters != nil && s.bundle.manifest.Blocks.Materials[s.bundle.start.At(c.X, c.Y, c.Z)].Slug == slug {
+			liters += *w.VolumeLiters
+		}
+	}
+	return liters
+}
+
 // WaterBudget sums the current stores independently of the ledger. Whole
 // owner mL stay in their own store. Sum all credited µL before dividing
 // once, retaining a possible final sub-mL residue even in the opening.
 func (s *State) WaterBudget() WaterBudget {
 	var b WaterBudget
-	for _, w := range s.bundle.start.Water() {
-		c := cellOf(w.Anchor)
-		if w.VolumeLiters != nil && s.bundle.manifest.Blocks.Materials[s.bundle.start.At(c.X, c.Y, c.Z)].Slug == "water" {
-			b.OpeningFiniteML += *w.VolumeLiters * 1000
-		}
-	}
+	b.OpeningFiniteML = s.openingFiniteLiters("water") * 1000
 	b.OpeningML = b.OpeningFiniteML
 	b.FiniteML = s.FiniteLiquidLiters("water") * 1000
 	l := s.LiquidLedger("water")
@@ -147,16 +153,18 @@ func (s *State) CheckFieldBalances() error {
 	if !s.fields.fieldLedger.valid() {
 		return fmt.Errorf("world: invalid field ledger")
 	}
-	l := s.LiquidLedger("water")
-	const maxL = fieldLimit / 1000
-	if l.SpringOut < -maxL || l.SpringOut > maxL {
-		return fmt.Errorf("world: invalid field spring balance")
-	}
-	for _, n := range [...]int64{l.SeaIn, l.SeaOut, l.InputIn, l.FieldIn, l.FieldOut} {
-		if n < 0 || n > maxL {
-			return fmt.Errorf("world: invalid field liquid ledger")
+	for i, spec := range s.bundle.liquidSpecs {
+		l := s.liquids.runs[i].ledger
+		if !l.valid() {
+			return fmt.Errorf("world: invalid field liquid ledger for %s", spec.Slug)
+		}
+		// Other fluids have no field transfers and are absent from WaterBudget.
+		if spec.Material != s.bundle.fields.water &&
+			s.FiniteLiquidLiters(spec.Slug) != s.openingFiniteLiters(spec.Slug)+l.InputIn+l.SpringOut+l.SeaOut-l.SeaIn {
+			return fmt.Errorf("world: liquid ledger differs from finite %s", spec.Slug)
 		}
 	}
+	l := s.LiquidLedger("water")
 	b := s.WaterBudget()
 	if b.FiniteML != b.OpeningFiniteML+1000*(l.InputIn+l.SpringOut+l.SeaOut-l.SeaIn+l.FieldIn-l.FieldOut) {
 		return fmt.Errorf("world: field liquid ledger differs from finite water")

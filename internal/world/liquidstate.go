@@ -58,6 +58,21 @@ func (l *liquidLedger) UnmarshalJSON(data []byte) error {
 	return decodeCompleteRecord(data, (*wire)(l), "liquid")
 }
 
+// Every material's whole-litre counters must fit the exact mL range.
+const maxLedgerLiters = fieldLimit / 1000
+
+func (l liquidLedger) valid() bool {
+	if l.SpringOut < -maxLedgerLiters || l.SpringOut > maxLedgerLiters {
+		return false
+	}
+	for _, n := range [...]int64{l.SeaIn, l.SeaOut, l.InputIn, l.FieldIn, l.FieldOut} {
+		if n < 0 || n > maxLedgerLiters {
+			return false
+		}
+	}
+	return true
+}
+
 type waitReason string
 
 // The three reasons a frontier cell waits (I11).
@@ -322,7 +337,7 @@ func (s *State) restoreLiquids(saved []savedLiquid, inputs []LiquidInput, nextBo
 		if len(in.Scans) > 0 {
 			run.scans = slices.Clone(in.Scans)
 		}
-		if in.Ledger == nil || in.Ledger.FieldIn < 0 || in.Ledger.FieldOut < 0 ||
+		if in.Ledger == nil || !in.Ledger.valid() ||
 			((spec.Material != s.bundle.fields.water) && (in.Ledger.FieldIn != 0 || in.Ledger.FieldOut != 0)) {
 			return fmt.Errorf("world: invalid checkpoint liquid ledger for %s", spec.Slug)
 		}
