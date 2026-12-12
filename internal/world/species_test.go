@@ -168,3 +168,47 @@ func TestW4SpeciesPropAndLots(t *testing.T) {
 		t.Fatal("two stems accepted on one support")
 	}
 }
+
+func TestW4SpeciesSuccessionIntervals(t *testing.T) {
+	const hour = 3600000
+	const viability = 225 * hour // 18.75 twelve-hour world days
+	for _, name := range []string{"fieldlab", "island"} {
+		m := readWorldJSON[c.WorldManifest](t, "../../worlds/"+name+"/manifest.json")
+		for _, sp := range m.Vegetation.Species {
+			switch sp.Slug {
+			case "flora.shrub", "flora.berry":
+				if sp.ViabilityMs != viability {
+					t.Errorf("%s %s viability %d", name, sp.Slug, sp.ViabilityMs)
+				}
+			case "flora.birch", "flora.oak", "flora.maple", "flora.round", "flora.pine", "flora.apple", "flora.plum":
+				if !slices.ContainsFunc(sp.Stages, func(p c.StageProfile) bool { return p.Stage == "mature" && p.DurationMs == 144*hour }) {
+					t.Errorf("%s %s mature interval", name, sp.Slug)
+				}
+			}
+		}
+	}
+	// Use occupied soil to keep each lot dormant through the boundary.
+	s := islandState(t)
+	bundle := *s.bundle
+	s.bundle = &bundle
+	var lots []c.SeedLot
+	for _, slug := range []c.Slug{"flora.shrub", "flora.berry"} {
+		i := slices.IndexFunc(s.plants.Records, func(p plantRecord) bool { return p.Species == slug })
+		if i < 0 {
+			t.Fatal("missing pioneer", slug)
+		}
+		lots = append(lots, c.SeedLot{Species: slug, Support: s.plants.Records[i].Support, Count: 3, AgeMs: viability - 600000})
+	}
+	s.bundle.manifest.Vegetation.SeedLots = lots
+	if err := s.initPlants(); err != nil {
+		t.Fatal(err)
+	}
+	seedInterval(t, s)
+	if len(s.plants.Lots) != 2 || s.plants.OnSiteSeedMass != 0 {
+		t.Fatal("premature seed loss")
+	}
+	seedInterval(t, s)
+	if len(s.plants.Lots) != 0 || s.plants.OnSiteSeedMass != 12 || s.plants.OnSiteSeedNutrients != 6 {
+		t.Fatalf("expected expired stock in litter, lots=%d, mass=%d, nutrients=%d", len(s.plants.Lots), s.plants.OnSiteSeedMass, s.plants.OnSiteSeedNutrients)
+	}
+}
