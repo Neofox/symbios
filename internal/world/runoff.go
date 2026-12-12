@@ -339,7 +339,7 @@ func (s *State) finishFilm(bed Cell, w *surfaceWalk) {
 	if len(f.Patches[i].DryFlats) > 0 || retained {
 		p := f.editPatch(i)
 		j, _ := slices.BinarySearchFunc(p.terrain, bed, compareSurface)
-		if p.DryFlats == nil {
+		if len(p.DryFlats) == 0 {
 			p.DryFlats = make([]dryFlat, len(p.terrain))
 		}
 		p.DryFlats[j] = flatNone

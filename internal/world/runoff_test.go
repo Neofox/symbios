@@ -170,8 +170,15 @@ func TestW3RunoffDryPath(t *testing.T) {
 		s.weather.Regions[i].HumidityPermille = 1000
 	}
 	source, lip, outlet := Cell{4, 2, 4}, Cell{27, 2, 4}, Cell{29, 1, 4}
-	runoffPulse(t, s, source, 10000)
-	runoffFinish(t, s, 1)
+	// Empty dry-flat lists decode as [] before their first allocation.
+	restored := requireRestores(t, s, "before the first retained dry path")
+	for _, branch := range []*State{s, restored} {
+		runoffPulse(t, branch, source, 10000)
+		runoffFinish(t, branch, 1)
+	}
+	if mustHash(t, restored) != mustHash(t, s) {
+		t.Fatal("first retained dry path diverged after restart")
+	}
 	if runoffFilm(t, s, source) != 10000 || runoffFilm(t, s, lip) != 0 {
 		t.Fatal("expected a dry 23-cell path")
 	}
