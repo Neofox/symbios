@@ -10,6 +10,7 @@ import (
 	"testing"
 
 	c "symbios/generated/go/contracts"
+	"symbios/internal/world"
 )
 
 // Recompute the file digest too. Corrupt rows must fail on substance.
@@ -319,5 +320,27 @@ func TestW4VerificationFreshOwners(t *testing.T) {
 	a.causes.advance()
 	if err := a.attribute(c.LabVegetationSample{Tick: 3000}); err == nil {
 		t.Fatal("accepted invented owner")
+	}
+}
+
+func TestW4VerificationClippedLanding(t *testing.T) {
+	from := c.BlockPos{X: 3, Y: 1, Z: 3}
+	profile := c.SpeciesProfile{DispersalRadius: 2, Stages: []c.StageProfile{{Stage: "fruiting", Height: 2}}}
+	block := func(p world.Cell) (bool, bool) { return true, p.Y == 1 || p == (world.Cell{X: 4, Y: 3, Z: 3}) }
+	if !validLanding(profile, from, from, block) {
+		t.Fatal("rejected seed striking adjacent wall at fruit height")
+	}
+	flat := func(p world.Cell) (bool, bool) { return true, p.Y <= 2 && p.X == 4 || p.Y == 1 }
+	diagonal := func(p world.Cell) (bool, bool) { return true, p.Y == 1 || p == (world.Cell{X: 4, Y: 3, Z: 4}) }
+	if !validLanding(profile, from, from, diagonal) {
+		t.Fatal("rejected diagonal corner")
+	}
+	profile.DispersalRadius = 1
+	other := from
+	other.Y++
+	far := from
+	far.X += 1 << 32
+	if validLanding(profile, from, from, flat) || validLanding(profile, from, from, diagonal) || validLanding(profile, from, other, block) || validLanding(profile, from, far, block) {
+		t.Fatal("accepted impossible seed flight")
 	}
 }

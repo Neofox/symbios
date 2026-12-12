@@ -437,3 +437,14 @@ func (s *State) LabExposedSoil(bed Cell) bool {
 	p, col := s.fieldColumn(bed.X, bed.Z)
 	return len(col) > 0 && col[len(col)-1].bed == bed && p.zoneAt(bed) != nil
 }
+
+// LabSolidProbe reads a restored volume without keeping the entire checkpoint
+// alive. Use on a stationary state. A cell outside the map is never a wall.
+func (s *State) LabSolidProbe() func(Cell) (inside, solid bool) {
+	terrain := State{volume: s.volume}
+	return func(p Cell) (bool, bool) {
+		v := terrain.volume
+		in := v.Inside(p.X, p.Y, p.Z)
+		return in, in && terrain.solid(v.At(p.X, p.Y, p.Z))
+	}
+}

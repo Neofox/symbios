@@ -74,6 +74,7 @@ func verifyExperiment(dir string, daily *csv.Writer) error {
 }
 
 type inspection struct {
+	terrain                                                   func(world.Cell) (inside, solid bool)
 	openingFraction                                           int64
 	daily                                                     *csv.Writer
 	exposed                                                   map[c.BlockPos]bool
@@ -215,6 +216,7 @@ func (a *inspection) inspect(s c.LabVegetationSample) error {
 		ref := a.checkpoints[0]
 		a.checkpoints = a.checkpoints[1:]
 		if _, err := a.run.inspectCheckpoint(a.run.dir, ref, func(state *world.State) error {
+			a.terrain = state.LabSolidProbe()
 			actual := state.WaterBudget()
 			if actual.OpeningRemainderUL != a.openingFraction {
 				return fmt.Errorf("restored fractional stock")

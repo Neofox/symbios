@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	c "symbios/generated/go/contracts"
+	"symbios/internal/world"
 )
 
 type populationKey struct {
@@ -254,8 +255,7 @@ func (a *inspection) attribute(s c.LabVegetationSample) error {
 				loss = true
 				break
 			}
-			dx, dz := to.Support.X-pos.X, to.Support.Z-pos.Z
-			if dx*dx+dz*dz > p.DispersalRadius*p.DispersalRadius || dx == 0 && dz == 0 || to.CohortTick != s.Tick || to.Ordinal+n > 64 {
+			if !validLanding(p, pos, to.Support, a.terrain) || to.CohortTick != s.Tick || to.Ordinal+n > 64 {
 				return fmt.Errorf("invalid landing")
 			}
 			merge = passage{from, to, id, n}
@@ -410,4 +410,52 @@ func (a *inspection) attribute(s c.LabVegetationSample) error {
 		return fmt.Errorf("denial or seed losses")
 	}
 	return nil
+}
+
+// A nonzero draw can stop in the launch column only at the first crossing.
+// Require both a real obstruction at fruit height and the original support.
+// Probe the most recent restored terrain. Solid edits have their own pins.
+func validLanding(p c.SpeciesProfile, from, to c.BlockPos, terrain func(world.Cell) (inside, solid bool)) bool {
+	dx, dz, r := to.X-from.X, to.Z-from.Z, p.DispersalRadius
+	if dx < -r || dx > r || dz < -r || dz > r || dx*dx+dz*dz > r*r {
+		return false
+	}
+	if dx != 0 || dz != 0 {
+		return true
+	}
+	if to != from || terrain == nil {
+		return false
+	}
+	start := cellAt(from)
+	if _, solid := terrain(start); !solid {
+		return false
+	}
+	for _, stage := range p.Stages {
+		if stage.Stage != "fruiting" {
+			continue
+		}
+		for range stage.Height {
+			next := start
+			next.Y++
+			if in, solid := terrain(next); !in || solid {
+				break
+			}
+			start = next
+		}
+		break
+	}
+	if start.Y == int(from.Y) {
+		return false
+	}
+	for x := -1; x <= 1; x++ {
+		for z := -1; z <= 1; z++ {
+			if x == 0 && z == 0 || int64(x*x+z*z) > r*r {
+				continue
+			}
+			if _, solid := terrain(world.Cell{X: start.X + x, Y: start.Y, Z: start.Z + z}); solid {
+				return true
+			}
+		}
+	}
+	return false
 }
