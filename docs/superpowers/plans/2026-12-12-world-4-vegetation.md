@@ -120,15 +120,15 @@ Run all commands in the worktree under `mise exec --` with `OPENAI_API_KEY`, ope
 
 **Interfaces.** Consume `contracts.VegetationConfig`. Produce `(*Bundle).compileSpecies() error`, `(*State).initPlants() error`, `(*State).plant(id contracts.PlantKey) (*plantRecord, bool)` and `(*State).publicPlants() []contracts.PublicPlant`.
 
-- [ ] **Red.** `TestW4Species` loads barren rock, the Field garden and named founders. Require one carrot per existing owner, `if ageMS < 0 || plantedTick > tick { t.Fatal("future founder") }`. Reject duplicate profiles, overlapping stems, unbound owners, cyclic stage errors, out-of-range products and seed-cost overflow.
+- [x] **Red.** `TestW4Species` loads barren rock, the Field garden and named founders. Require one carrot per existing owner, `if ageMS < 0 || plantedTick > tick { t.Fatal("future founder") }`. Reject duplicate profiles, overlapping stems, unbound owners, cyclic stage errors, out-of-range products and seed-cost overflow.
 
-- [ ] Run `go test -count=1 ./internal/world -run TestW4Species`. Expect failure. Founders lack binding, or unsupported data loads.
+- [x] Run `go test -count=1 ./internal/world -run TestW4Species`. Expect failure. Founders lack binding, or unsupported data loads.
 
-- [ ] **Implement.** Compile slug-indexed immutable profiles in `NewBundle`. Validate supports in `NewState` after volume, entities and fields exist. Use sorted plant records with one embedded root history. Adapt insertion, removal, cloning, hash and snapshot tests. Replace entity-only root storage, retain `RootAt` as the named-entity query into this one store. Project initial named plants in `V/pipeline/island-blocks.ts` and lab layouts. T14 factors this projection into its own file. Compare the download with the opening projection before returning `WorldData`. Fix the future carrot planting tick, bind oak and berry with explicit stage, stocks and age. Update generated fixtures from real starts. Keep the woodland data expansion in T14.
+- [x] **Implement.** Compile slug-indexed immutable profiles in `NewBundle`. Validate supports in `NewState` after volume, entities and fields exist. Use sorted plant records with one embedded root history. Adapt insertion, removal, cloning, hash and snapshot tests. Replace entity-only root storage, retain `RootAt` as the named-entity query into this one store. Project initial named plants in `V/pipeline/island-blocks.ts` and lab layouts. T14 factors this projection into its own file. Compare the download with the opening projection before returning `WorldData`. Fix the future carrot planting tick, bind oak and berry with explicit stage, stocks and age. Update generated fixtures from real starts. Keep the woodland data expansion in T14.
 
-- [ ] **Green.** Repeat the focused command and require PASS. Require exactly three named island plants and one Field garden founder. Verify any W3 cloned plot receives its own valid founder.
+- [x] **Green.** Repeat the focused command and require PASS. Require exactly three named island plants and one Field garden founder. Verify any W3 cloned plot receives its own valid founder.
 
-- [ ] Commit `Compile vegetation profiles and bind initial plants`.
+- [x] Commit `Compile vegetation profiles and bind initial plants`.
 
 ### Task 4 · World · Save full population and allocator state ★
 
@@ -559,3 +559,9 @@ Controller review approved the generated boundary, ID order, edit bounds and [AD
 `go test ./internal/blocks -run W4 -count=1` and `pnpm --filter @symbios/contracts exec vitest run -t W4` reproduced collisions, then passed. Both languages match `7465bf8666833953`. Regenerated vectors, island, edit streams and breach. Kept the W3 terrain pin. `make check-gen`, `go test -count=1 -run TestIslandExportAgrees ./internal/blocks`, `make test`, `go test ./internal/world -run 'TestSceneryOverlayIsState|TestW3SurfacesContact' -count=1`, `pnpm --filter @symbios/web assets:check -- --only world` and `pnpm --filter @symbios/web fixtures:check` passed. PostgreSQL, browser and smoke skipped.
 
 ★ Independent review approved the byte layout, overlay changes, partial merges and order. T3 will replace the immutable opening projection and test a private mass change on a real owner.
+
+### T3 · `56f81d1..c99616f`
+
+`go test -count=1 ./internal/world -run TestW4Species` failed on missing founders and profiles, then passed. `pnpm --filter @symbios/web assets -- --only world`, `node apps/web/src/scene/tools/edit-streams.ts --write`, `SYMBIOS_WRITE_FIXTURES=1 go test ./internal/runtime/ -run TestBreachTheLakeStream`, `make gen` and `make test` passed after correcting the plateau fixture and refreshed observations. PostgreSQL, smoke and browser skipped.
+
+Controller review approved species validation and all three named records. The Field garden supplies the four comparison clones, preserving channel support (19,3,7). Resolved the T2 minor with a real berry mass mutation in `internal/world/species_test.go`. The named island projection hashes to `13fe559b442987f2` before woodland adoption.

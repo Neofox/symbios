@@ -165,14 +165,14 @@ Protocol 4.1.0 and checkpoint format 9 deliver four-region weather. Two creature
 
 **Tasks**
 
-- [ ] Species definition format in the manifest and bundle
+- [x] Species definition format in the manifest and bundle
 - [ ] One complete lifecycle end to end (seed to decomposition)
 - [ ] Second species with a different niche
 - [ ] Regrowth from seed bank and nearby parents; decomposition to soil nutrients
 - [x] [ADR 0015](../../adr/0015-vegetation.md) keeps individual fine-voxel plants on the 0.5 m block grid.
 - [x] The public fingerprint covers mutable scenery and visible plant state alongside chunks and water.
 
-**Materials unlocked** — Seeds per species (`seed.oak`, `seed.apple`, `seed.berry`, `seed.flax`, `seed.wheat`), saplings, bark, sap and resin, fibre (`material.flax_fibre`), fruit (`food.plum`, `food.nut`), mushrooms, herbs (`material.herb`). `seed.carrot` finally has a use, and the carrot sprout entity (`ent_000031`, growth stage `sprout`, progress 0.25, `plantedTick` 30000) becomes a real lifecycle stage rather than inert data.
+**Materials unlocked** — Seeds per species (`seed.oak`, `seed.apple`, `seed.berry`, `seed.flax`, `seed.wheat`), saplings, bark, sap and resin, fibre (`material.flax_fibre`), fruit (`food.plum`, `food.nut`), mushrooms, herbs (`material.herb`). The carrot sprout (`ent_000031`) now starts with 0.25 progress and explicit opening age. Its former future planting tick is gone.
 
 **Creature interactions.** W4 will make scenery gather and clear actions respond to maturity and stock. W5 covers generic entity gathering. W6 covers creature planting and watering. W4 plants disperse seeds independently of the creature.
 
