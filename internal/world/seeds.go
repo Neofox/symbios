@@ -33,70 +33,325 @@ func (s *State) canEstablish(sp *speciesProfile, pos c.BlockPos, st *c.StageProf
 	return true
 }
 
-// The paid release is bounded by the unharvested seed product. Until
-// spatial dispersal, retain the entire lot at the parent support.
-func (s *State) releaseSeeds(p *plantRecord, n int64) error {
+// The parent and source ordinal name a paid release. Successful arrivals
+// carry their final bank ordinal, including any merge with earlier siblings.
+// Germination, remapping and expiry consume ranges in that same namespace.
+type seedTransition struct {
+	source, target c.LabTraceSelection
+	parent, owner  c.PlantKey
+	cause          c.Slug
+	count          int64
+}
+
+func (s *State) seedTransitions() []seedTransition { return slices.Clone(s.plants.transitions) }
+
+func (l seedCohort) selection() c.LabTraceSelection {
+	return c.LabTraceSelection{Support: l.Support, Species: l.Species, CohortTick: l.Released, Ordinal: l.FirstOrdinal}
+}
+
+type seedOffset struct{ x, z int }
+
+func (o seedOffset) squared() int { return o.x*o.x + o.z*o.z }
+
+// The contract bounds radius to sixteen. Sample the integer disk directly
+// so neither zero offsets nor repeated rejections can cost extra draws.
+var seedDisks = func() [17][]seedOffset {
+	var disks [17][]seedOffset
+	for r := 1; r < len(disks); r++ {
+		for z := -r; z <= r; z++ {
+			for x := -r; x <= r; x++ {
+				o := seedOffset{x, z}
+				if d := o.squared(); d > 0 && d <= r*r {
+					disks[r] = append(disks[r], o)
+				}
+			}
+		}
+	}
+	return disks
+}()
+
+func seedFlight(rng *Rand, radius, bias int) seedOffset {
+	disk := seedDisks[radius]
+	if len(disk) == 0 {
+		return seedOffset{}
+	}
+	// With probability bias/1000 choose the farther of two symmetric draws.
+	draw := func() seedOffset { return disk[rng.Uint64()%uint64(len(disk))] }
+	a := draw()
+	if bias > 0 && int(rng.Uint64()%1000) < bias {
+		if b := draw(); b.squared() > a.squared() {
+			return b
+		}
+	}
+	return a
+}
+
+// Fly horizontally from the fruit, then drop to the first solid face.
+// Compare crossing times as fractions of a cell. At a corner both incident
+// faces must be clear. A wall clips the flight on its incoming side.
+func (s *State) seedLanding(start Cell, dx, dz int) (c.BlockPos, bool) {
+	x, y, z := start.X, start.Y, start.Z
+	solid := func(x, z int) bool { return s.volume.Inside(x, y, z) && s.solid(s.volume.At(x, y, z)) }
+	sx, sz := 1, 1
+	if dx < 0 {
+		sx = -1
+	}
+	if dz < 0 {
+		sz = -1
+	}
+	nx, nz := abs(dx), abs(dz)
+	for i, j := 0, 0; i < nx || j < nz; {
+		tx, tz := (2*i+1)*nz, (2*j+1)*nx
+		if tx <= tz && solid(x+sx, z) || tz <= tx && solid(x, z+sz) {
+			break
+		}
+		if tx == tz && solid(x+sx, z+sz) {
+			break
+		}
+		if tx <= tz {
+			x += sx
+			i++
+		}
+		if tz <= tx {
+			z += sz
+			j++
+		}
+		if !s.volume.Inside(x, y, z) {
+			return c.BlockPos{}, true
+		}
+	}
+	for y >= 0 && !solid(x, z) {
+		y--
+	}
+	return c.BlockPos{X: int64(x), Y: int64(y), Z: int64(z)}, false
+}
+
+// Reserve one bounded batch against this individual's unharvested stock.
+// Arrivals are settled after opening competitors have aged and vacated slots.
+func (s *State) disperse(p *plantRecord, n int) error {
 	sp := s.bundle.species[p.Species]
-	if n <= 0 || n > sp.SeedsPerRelease {
+	i := slices.IndexFunc(p.Products, func(v c.ItemStack) bool { return sp.yields[v.ItemType].Seed })
+	if p.Stage != "fruiting" || n < 1 || int64(n) > sp.SeedsPerRelease || i < 0 || int64(n) > p.Products[i].Quantity {
 		return fmt.Errorf("world: invalid seed release for %s", p.ID)
 	}
-	stock := plantStock{n * sp.SeedMass, n * sp.SeedNutrients}
-	if err := s.transferPlant(cropPool, seedPool, stock); err != nil {
+	if err := s.transferPlant(cropPool, seedPool, plantStock{int64(n) * sp.SeedMass, int64(n) * sp.SeedNutrients}); err != nil {
 		return err
 	}
-	if !s.cohortBed(p.Support, sp) {
-		return s.transferPlant(seedPool, excavation, stock)
+	p.Products[i].Quantity -= int64(n)
+	if p.Products[i].Quantity == 0 {
+		p.Products = slices.Delete(p.Products, i, i+1)
 	}
-	s.plants.Lots = append(s.plants.Lots, seedCohort{SeedLot: c.SeedLot{Support: p.Support, Species: p.Species, Count: n}, Released: s.Tick})
+	start := cellOf(p.Support)
+	region := slices.Index(weatherRegions[:], s.weatherRegionAt(start.X, start.Z))
+	bias := int(sp.WindBiasPermille) * s.weather.Regions[region].WindDeciMPS / 250
+	// Never launch through a ceiling above the stem.
+	for h := int64(0); h < sp.stages[p.Stage].Height; h++ {
+		if !s.volume.Inside(start.X, start.Y+1, start.Z) || s.solid(s.volume.At(start.X, start.Y+1, start.Z)) {
+			break
+		}
+		start.Y++
+	}
+	var first int64
+	if m := len(s.plants.arrivals); m > 0 && s.plants.arrivals[m-1].parent == p.ID {
+		first = s.plants.arrivals[m-1].source.Ordinal + 1
+	}
+	for j := range n {
+		tr := seedTransition{source: c.LabTraceSelection{Support: p.Support, Species: p.Species, CohortTick: s.Tick, Ordinal: first + int64(j)}, parent: p.ID, count: 1}
+		o := seedFlight(s.plants.RNG, int(sp.DispersalRadius), bias)
+		pos, off := s.seedLanding(start, o.x, o.z)
+		switch {
+		case start.Y == int(p.Support.Y) || o.squared() == 0:
+			tr.cause = "placement"
+		case off:
+			tr.cause = "off_map"
+		case !s.plantSoil(sp, pos):
+			tr.cause = "placement"
+		default:
+			tr.target = c.LabTraceSelection{Support: pos, Species: p.Species, CohortTick: s.Tick}
+		}
+		s.plants.arrivals = append(s.plants.arrivals, tr)
+	}
 	return nil
 }
 
-func (s *State) germinate(opening int, dt int64) error {
+func (s *State) compareSeeds(a, b seedCohort) int {
+	return s.compareCohorts(a.Support, b.Support, a.Species, b.Species, a.AgeMs, b.AgeMs)
+}
+
+func (s *State) bankArrivals() error {
 	pop := s.plants
-	if opening == 0 && len(pop.Lots) == 0 {
+	if len(pop.arrivals) == 0 {
 		return nil
 	}
+	type occupancy struct{ seeds, cohorts int64 }
+	faces := make(map[c.BlockPos]occupancy)
+	patches := make(map[patchKey]int64)
+	merged := make(map[c.LabTraceSelection]int)
+	patch := func(pos c.BlockPos) patchKey { return s.bundle.fields.patchKey(int(pos.X), int(pos.Z)) }
+	for _, l := range pop.Lots {
+		f := faces[l.Support]
+		f.seeds += l.Count
+		f.cohorts++
+		faces[l.Support] = f
+		patches[patch(l.Support)] += l.Count
+	}
+	for j, tr := range pop.arrivals {
+		sp := s.bundle.species[tr.source.Species]
+		stock := plantStock{sp.SeedMass, sp.SeedNutrients}
+		pos := tr.target.Support
+		switch tr.cause {
+		case "off_map":
+			if err := s.transferPlant(seedPool, offMapSeed, stock); err != nil {
+				return err
+			}
+		case "placement":
+			// No usable receiving surface. Failed placement leaves the cost at source.
+			if err := s.depositLitter(seedPool, tr.source.Support, tr.source.Species, stock); err != nil {
+				return err
+			}
+		default:
+			f, k := faces[pos], patch(pos)
+			i, ok := merged[tr.target]
+			if f.seeds >= 64 || patches[k] >= 1024 || !ok && f.cohorts >= 16 {
+				tr.cause = "capacity"
+				if err := s.depositLitter(seedPool, pos, tr.source.Species, stock); err != nil {
+					return err
+				}
+			} else {
+				if !ok {
+					i = len(pop.Lots)
+					merged[tr.target] = i
+					pop.Lots = append(pop.Lots, seedCohort{SeedLot: c.SeedLot{Support: pos, Species: tr.target.Species}, Released: s.Tick})
+					f.cohorts++
+				}
+				tr.cause = "release"
+				tr.target.Ordinal = pop.Lots[i].Count
+				pop.Lots[i].Count++
+				f.seeds++
+				faces[pos] = f
+				patches[k]++
+			}
+		}
+		pop.arrivals[j] = tr
+	}
+	pop.recordArrivals()
+	pop.arrivals = nil
+	slices.SortFunc(pop.Lots, s.compareSeeds)
+	return nil
+}
+
+// Adjacent siblings with the same fate form a single contiguous range.
+// Within one parent and destination, successful ordinals advance together.
+func (pop *plantState) recordArrivals() {
+	for rest := pop.arrivals; len(rest) > 0; {
+		tr := rest[0]
+		rest = rest[1:]
+		for len(rest) > 0 && rest[0].parent == tr.parent && rest[0].cause == tr.cause && rest[0].target.Support == tr.target.Support {
+			tr.count++
+			rest = rest[1:]
+		}
+		pop.transitions = append(pop.transitions, tr)
+		if tr.cause != "release" {
+			continue
+		}
+		// The first ordinal created this lot. All subsequent ones merged.
+		if tr.target.Ordinal == 0 {
+			tr.count--
+			tr.source.Ordinal++
+			tr.target.Ordinal++
+		}
+		if tr.count > 0 {
+			tr.cause = "merge"
+			pop.transitions = append(pop.transitions, tr)
+		}
+	}
+}
+
+// Only opening lots enter the draw. Candidate indices are in canonical
+// cohort order, then sorted by support independently of the patch layout.
+func (s *State) settleRecruits(dtMS int64) error {
+	pop := s.plants
+	if len(pop.Lots) == 0 {
+		return s.bankArrivals()
+	}
+	slices.SortFunc(pop.Lots, s.compareSeeds)
 	occupied := make(map[c.BlockPos]bool, len(pop.Records))
 	for _, p := range pop.Records {
 		occupied[p.Support] = true
 	}
+	var candidates []int
+	for i := range pop.Lots {
+		l := &pop.Lots[i]
+		sp := s.bundle.species[l.Species]
+		st := sp.stages["seed"]
+		remaining := sp.ViabilityMs - l.AgeMs
+		l.AgeMs += dtMS
+		if l.opening.ExposureDepthMM() >= sp.FloodDepthMm || !suitableBed(st, l.opening, l.opening.LightPermille) {
+			continue
+		}
+		l.SuitableMS = min(st.DurationMs, l.SuitableMS+min(dtMS, remaining))
+		if l.SuitableMS == st.DurationMs && !occupied[l.Support] && s.canEstablish(sp, l.Support, sp.stages["sprout"]) {
+			candidates = append(candidates, i)
+		}
+	}
+	slices.SortStableFunc(candidates, func(i, j int) int { return compareBed(cellOf(pop.Lots[i].Support), cellOf(pop.Lots[j].Support)) })
+	for len(candidates) > 0 {
+		n := 1
+		bed := pop.Lots[candidates[0]].Support
+		for n < len(candidates) && pop.Lots[candidates[n]].Support == bed {
+			n++
+		}
+		if err := s.chooseRecruit(candidates[:n]); err != nil {
+			return err
+		}
+		candidates = candidates[n:]
+	}
 	kept := pop.Lots[:0]
-	for i, l := range pop.Lots {
-		if i < opening {
-			sp := s.bundle.species[l.Species]
-			l.AgeMs += dt
-			if l.AgeMs >= sp.ViabilityMs {
-				if err := s.depositLitter(seedPool, l.Support, l.Species, plantStock{l.Count * sp.SeedMass, l.Count * sp.SeedNutrients}); err != nil {
-					return err
-				}
-				continue
-			}
-			seed := sp.stages["seed"]
-			if l.opening.ExposureDepthMM() < sp.FloodDepthMm && suitableBed(seed, l.opening, l.opening.LightPermille) {
-				l.SuitableMS = min(seed.DurationMs, l.SuitableMS+dt)
-				if l.SuitableMS == seed.DurationMs && !occupied[l.Support] && s.canEstablish(sp, l.Support, sp.stages["sprout"]) {
-					if err := s.sprout(&l, sp); err != nil {
-						return err
-					}
-					occupied[l.Support] = true
-				}
-			}
+	for _, l := range pop.Lots {
+		if l.Count == 0 {
+			continue
 		}
-		if l.Count > 0 {
+		sp := s.bundle.species[l.Species]
+		if l.AgeMs < sp.ViabilityMs {
 			kept = append(kept, l)
+			continue
 		}
+		if err := s.depositLitter(seedPool, l.Support, l.Species, plantStock{l.Count * sp.SeedMass, l.Count * sp.SeedNutrients}); err != nil {
+			return err
+		}
+		pop.transitions = append(pop.transitions, seedTransition{source: l.selection(), count: l.Count, cause: "expiry"})
 	}
 	pop.Lots = kept
-	slices.SortFunc(kept, func(a, b seedCohort) int {
-		return s.compareCohorts(a.Support, b.Support, a.Species, b.Species, a.AgeMs, b.AgeMs)
-	})
-	return nil
+	return s.bankArrivals()
 }
 
-func (s *State) sprout(l *seedCohort, sp *speciesProfile) error {
-	if len(s.plants.Records) >= 32768 {
-		return fmt.Errorf("world: plant population capacity")
+func (s *State) chooseRecruit(indices []int) error {
+	pop := s.plants
+	total := 0
+	for _, i := range indices {
+		total += int(pop.Lots[i].Count)
 	}
+	rank := 0
+	if total > 1 {
+		rank = pop.RNG.IntN(total)
+	}
+	for _, i := range indices {
+		l := &pop.Lots[i]
+		if rank >= int(l.Count) {
+			rank -= int(l.Count)
+			continue
+		}
+		if len(pop.Records) >= 32768 {
+			pop.transitions = append(pop.transitions, seedTransition{source: l.selection(), cause: "population_capacity", count: l.Count})
+			return nil
+		}
+		return s.sprout(l, int64(rank))
+	}
+	return fmt.Errorf("world: invalid seed priority")
+}
+
+func (s *State) sprout(l *seedCohort, offset int64) error {
+	sp := s.bundle.species[l.Species]
 	id, err := s.nextPlantID()
 	if err != nil {
 		return err
@@ -105,11 +360,21 @@ func (s *State) sprout(l *seedCohort, sp *speciesProfile) error {
 	if err := s.transferPlant(seedPool, stemPool, stock); err != nil {
 		return err
 	}
-	l.FirstOrdinal++
-	l.Count--
 	p := plantRecord{ID: c.PlantKey(id), Support: l.Support, Species: l.Species, Stage: "sprout", AssetID: sp.stages["sprout"].Assets[0], Biomass: stock.mass, NutrientReserve: stock.nutrients}
 	p.ConditionPermille, p.LimitingFactor = 1000, "none"
-	s.plants.Records = append(s.plants.Records, p)
-	s.plants.changes = append(s.plants.changes, plantChange{p.ID, p.Support, p.Species, "birth", stock})
+	pop := s.plants
+	pop.Records = append(pop.Records, p)
+	pop.changes = append(pop.changes, plantChange{p.ID, p.Support, p.Species, "birth", stock})
+	source := l.selection()
+	source.Ordinal += offset
+	pop.transitions = append(pop.transitions, seedTransition{source: source, cause: "germination", owner: p.ID, count: 1})
+	// Move the preceding range one position right. Later ordinals stay
+	// fixed, preserving survivor order without a persistent list of holes.
+	first := l.selection()
+	l.FirstOrdinal++
+	l.Count--
+	if offset > 0 {
+		pop.transitions = append(pop.transitions, seedTransition{source: first, target: l.selection(), cause: "remap", count: offset})
+	}
 	return nil
 }

@@ -109,6 +109,7 @@ func TestW4PlantStateAllocator(t *testing.T) {
 	r := &s.plants.Records[0]
 	s.setScenery(0, sceneryState{Cleared: true})
 	s.plants.Lots[0].FirstOrdinal, s.plants.Lots[0].SuitableMS = 3, 30
+	s.plants.Lots[1].FirstOrdinal = 4 // younger lot shares opening tick zero
 	r.ID = c.PlantKey(got)
 	r.Biomass--
 	r.ProductionRemainder, r.ProgressRemainder, r.MaintenanceRemainder = 1, 2, 3
@@ -123,6 +124,7 @@ func TestW4PlantStateAllocator(t *testing.T) {
 	}{
 		{"future release", func(p *plantState) { p.Lots[0].Released = s.Tick + 1 }},
 		{"seed order", func(p *plantState) { p.Lots[0], p.Lots[1] = p.Lots[1], p.Lots[0] }},
+		{"overlapping ordinal", func(p *plantState) { p.Lots[1].FirstOrdinal = 3 }},
 		{"ordinal", func(p *plantState) { p.Lots[1].FirstOrdinal = 63 }},
 		{"missing RNG", func(p *plantState) { p.RNG = nil }},
 		{"regressed", func(p *plantState) { p.NextOrdinal = 1000000 }},

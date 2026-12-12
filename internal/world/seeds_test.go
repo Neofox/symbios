@@ -1,0 +1,318 @@
+package world
+
+import (
+	"reflect"
+	"slices"
+	"testing"
+
+	c "symbios/generated/go/contracts"
+	bt "symbios/internal/blocks/blockstest"
+)
+
+func seedWorld(t *testing.T, lots ...c.SeedLot) *State {
+	t.Helper()
+	s := growthWorld(t, "annual")
+	s.bundle.manifest.Vegetation.SeedLots = append([]c.SeedLot{}, lots...)
+	for i := range lots {
+		s.bundle.manifest.Vegetation.SeedLots[i].Species = s.bundle.manifest.Vegetation.Species[0].Slug
+	}
+	if err := s.initPlants(); err != nil {
+		t.Fatal(err)
+	}
+	return s
+}
+
+func seedInterval(t *testing.T, s *State) {
+	t.Helper()
+	s.Tick += c.Tick((SoilSystem{}).Cadence(s))
+	s.sampleSeedBeds()
+	if err := s.vegetationStep(&StepOutput{}); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.checkPlantBalance(); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestW4Seeds(t *testing.T) {
+	bed := blockPos(8, 1, 8)
+	t.Run("viability", func(t *testing.T) {
+		s := seedWorld(t, c.SeedLot{Support: bed, Count: 2})
+		l := &s.plants.Lots[0]
+		sp := s.bundle.species[l.Species]
+		sp.ViabilityMs = sp.stages["seed"].DurationMs
+		l.AgeMs = sp.ViabilityMs - 300000
+		l.SuitableMS = l.AgeMs
+		seedInterval(t, s)
+		if len(s.plants.Records) != 1 || len(s.plants.Lots) != 0 || s.plants.OnSiteSeedMass != sp.SeedMass {
+			t.Fatal("exact maturity, then expiry", s.plants)
+		}
+		requireRestores(t, s, "viability")
+	})
+	t.Run("shuffled", func(t *testing.T) {
+		lots := []c.SeedLot{{Support: bed, Count: 2}, {Support: bed, Count: 3, AgeMs: 300000}, {Support: blockPos(10, 1, 8), Count: 1}}
+		a, b := seedWorld(t, lots...), seedWorld(t, lots...)
+		for _, s := range []*State{a, b} {
+			s.plants.NextOrdinal = 999999
+			for i := range s.plants.Lots {
+				l := &s.plants.Lots[i]
+				l.SuitableMS = s.bundle.species[l.Species].stages["seed"].DurationMs - 300000
+				l.AgeMs += l.SuitableMS
+			}
+		}
+		slices.Reverse(b.plants.Lots)
+		seedInterval(t, a)
+		seedInterval(t, b)
+		if len(a.plants.Records) != 2 || a.plants.Records[0].ID != "scn_999999" || a.plants.Records[1].ID != "scn_1000000" || len(a.plants.Lots) != 2 || a.plants.pools[seedPool].mass != 8 || mustHash(t, a) != mustHash(t, b) {
+			t.Fatal("unstable winners or lost seeds", a.plants, b.plants)
+		}
+		requireRestores(t, a, "winners")
+	})
+	t.Run("paid generations", func(t *testing.T) {
+		bed := blockPos(2, 1, 2)
+		a := seedWorld(t, c.SeedLot{Support: bed, Count: 1})
+		control := seedWorld(t)
+		var b *State
+		bind := func(s *State) *Kernel {
+			k, err := NewKernel(s, []System{SoilSystem{}, VegetationSystem{}})
+			if err != nil {
+				t.Fatal(err)
+			}
+			return k
+		}
+		ka, kc := bind(a), bind(control)
+		var kb *Kernel
+		var parent c.PlantKey
+		var released bool
+		for range 60 * 144 {
+			for range (SoilSystem{}).Cadence(a) {
+				oa, err := ka.Step(a)
+				if err != nil {
+					t.Fatal(err)
+				}
+				if _, err := kc.Step(control); err != nil {
+					t.Fatal(err)
+				}
+				if !released {
+					continue
+				}
+				ob, err := kb.Step(b)
+				if err != nil {
+					t.Fatal(err)
+				}
+				if !reflect.DeepEqual(oa, ob) {
+					t.Fatal("event mismatch", a.Tick)
+				}
+			}
+			if err := a.checkPlantBalance(); err != nil {
+				t.Fatal(err)
+			}
+			if len(control.plants.Records)+len(control.plants.Lots) != 0 {
+				t.Fatal("empty control produced plants")
+			}
+			if released {
+				if !slices.Equal(a.plants.changes, b.plants.changes) || !slices.Equal(a.seedTransitions(), b.seedTransitions()) {
+					t.Fatal("restart demographics")
+				}
+				for _, p := range a.plants.Records {
+					if p.ID != parent && p.Support != bed && p.quantity("seed.carrot") == 4 {
+						if mustHash(t, a) != mustHash(t, b) {
+							t.Fatal("replay drift")
+						}
+						if _, ok := a.plant(parent); ok {
+							t.Fatal("parent not retired")
+						}
+						return
+					}
+				}
+				continue
+			}
+			if len(a.plants.Records) == 0 {
+				continue
+			}
+			p := a.plants.Records[0]
+			parent = p.ID
+			if p.Stage != "withered" {
+				continue
+			}
+			totals := a.plants
+			banked, lost, exported := totals.pools[seedPool].mass/2, totals.OnSiteSeedMass/2, totals.ExportedSeedMass/2
+			sameStepBirths := len(totals.Records) - 1
+			if banked+lost+exported != 4 || sameStepBirths != 0 {
+				t.Fatal(totals)
+			}
+			if banked == 0 || len(p.Products) > 0 {
+				t.Fatal("missing viable release")
+			}
+			for _, l := range totals.Lots {
+				if l.Support == bed || l.AgeMs != 0 || l.SuitableMS != 0 {
+					t.Fatal("no viable seed reached an unoccupied bed", l)
+				}
+			}
+			released = true
+			b = requireRestores(t, a, "release")
+			kb = bind(b)
+		}
+		t.Fatal("no fertile second generation")
+	})
+}
+
+func TestW4SeedsTrajectory(t *testing.T) {
+	s := growthWorld(t, "annual")
+	writeCell(s, Cell{4, 3, 2}, bt.Plank)
+	bed, off := s.seedLanding(Cell{2, 3, 2}, 4, 0)
+	if off || bed != blockPos(3, 1, 2) {
+		t.Fatal("passed through roof edge", bed)
+	}
+	writeCell(s, Cell{4, 2, 2}, bt.Dirt)
+	bed, off = s.seedLanding(Cell{2, 4, 2}, 2, 0)
+	if off || bed != blockPos(4, 3, 2) {
+		t.Fatal("passed through roof", bed)
+	}
+}
+
+// Transfer four paid seed units into a ripe parent's crop for targeted
+// release tests. The full kernel trial exercises actual crop production.
+func seedParent(t *testing.T, s *State, bed c.BlockPos) *plantRecord {
+	t.Helper()
+	pop := s.plants
+	i := slices.IndexFunc(pop.Lots, func(l seedCohort) bool { return l.Support == bed })
+	sp := s.bundle.species[pop.Lots[i].Species]
+	if err := s.transferPlant(seedPool, cropPool, plantStock{4 * sp.SeedMass, 4 * sp.SeedNutrients}); err != nil {
+		t.Fatal(err)
+	}
+	pop.Lots = slices.Delete(pop.Lots, i, i+1)
+	id, err := s.nextPlantID()
+	if err != nil {
+		t.Fatal(err)
+	}
+	p := plantRecord{ID: c.PlantKey(id), Support: bed, Species: sp.Slug, Stage: "fruiting", AssetID: sp.stages["fruiting"].Assets[0], Products: []c.ItemStack{{ItemType: "seed.carrot", Quantity: 4}}}
+	p.ProgressPermille = 1000
+	p.LimitingFactor = "none"
+	pop.Records = append(pop.Records, p)
+	return &pop.Records[len(pop.Records)-1]
+}
+
+func TestW4SeedsDestinations(t *testing.T) {
+	for _, tc := range []struct {
+		name   string
+		coord  int64
+		radius int64
+		cause  c.Slug
+	}{
+		{"off map", 0, 16, "off_map"}, {"full", 8, 1, "capacity"}, {"no reach", 8, 0, "placement"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			bed := blockPos(tc.coord, 1, tc.coord)
+			lots := []c.SeedLot{{Support: bed, Count: 4}}
+			if tc.name == "full" {
+				for _, delta := range [][2]int64{{0, 1}, {0, -1}, {1, 0}, {-1, 0}} {
+					lots = append(lots, c.SeedLot{Support: blockPos(8+delta[0], 1, 8+delta[1]), Count: 64})
+				}
+			}
+			s := seedWorld(t, lots...)
+			p := seedParent(t, s, bed)
+			s.bundle.species[p.Species].DispersalRadius = tc.radius
+			seedInterval(t, s)
+			var count int64
+			for _, tr := range s.seedTransitions() {
+				if tr.cause == tc.cause {
+					count += tr.count
+				}
+			}
+			if count == 0 || tc.radius <= 1 && count != 4 {
+				t.Fatal("unaccounted loss", s.seedTransitions())
+			}
+			if tc.radius == 16 && s.plants.ExportedSeedMass != count*2 || tc.radius <= 1 && s.plants.OnSiteSeedMass != 8 {
+				t.Fatal("wrong account")
+			}
+			requireRestores(t, s, "loss")
+		})
+	}
+}
+
+func TestW4SeedsPaidOnce(t *testing.T) {
+	bed := blockPos(8, 1, 8)
+	s := seedWorld(t, c.SeedLot{Support: bed, Count: 4}, c.SeedLot{Support: blockPos(4, 1, 4), Count: 4})
+	seedParent(t, s, bed)
+	seedParent(t, s, blockPos(4, 1, 4))
+	p := &s.plants.Records[0]
+	if err := s.disperse(p, 4); err != nil {
+		t.Fatal(err)
+	}
+	if p.quantity("seed.carrot") != 0 || s.disperse(p, 4) == nil {
+		t.Fatal("parent spent sibling's stock")
+	}
+}
+
+func TestW4SeedsMergedSiblings(t *testing.T) {
+	bed := blockPos(8, 1, 8)
+	s := seedWorld(t, c.SeedLot{Support: bed, Count: 4})
+	p := seedParent(t, s, bed)
+	sp := s.bundle.species[p.Species]
+	sp.DispersalRadius = 1
+	// Pick a deterministic stream with four sibling landings together and
+	// a winner from the middle of the merged range.
+	for seed := uint64(1); seed < 10000; seed++ {
+		rng := NewRand(seed)
+		first := seedFlight(rng, 1, 0)
+		if seedFlight(rng, 1, 0) == first && seedFlight(rng, 1, 0) == first && seedFlight(rng, 1, 0) == first && rng.IntN(4) == 2 {
+			s.plants.RNG = NewRand(seed)
+			break
+		}
+	}
+	seedInterval(t, s)
+	if len(s.plants.Lots) != 1 || s.plants.Lots[0].Count != 4 {
+		t.Fatal("not merged", s.plants.Lots)
+	}
+	var ordinal, merges int64
+	for _, tr := range s.seedTransitions() {
+		if tr.parent != p.ID || tr.target.Support != s.plants.Lots[0].Support || tr.target.CohortTick != s.Tick {
+			t.Fatal(tr)
+		}
+		switch tr.cause {
+		case "release":
+			if tr.source.Ordinal != ordinal || tr.target.Ordinal != ordinal {
+				t.Fatal(tr)
+			}
+			ordinal += tr.count
+		case "merge":
+			merges += tr.count
+		}
+	}
+	if ordinal != 4 || merges != 3 || len(s.seedTransitions()) != 2 {
+		t.Fatal(s.seedTransitions())
+	}
+	restored := requireRestores(t, s, "merged siblings")
+	if len(restored.seedTransitions()) != 0 {
+		t.Fatal("checkpoint retained interval receipts")
+	}
+	for _, x := range []*State{s, restored} {
+		l := &x.plants.Lots[0]
+		l.AgeMs = sp.stages["seed"].DurationMs - 300000
+		l.SuitableMS = l.AgeMs
+		seedInterval(t, x)
+	}
+	tr := s.seedTransitions()
+	if !slices.Equal(tr, restored.seedTransitions()) || mustHash(t, s) != mustHash(t, restored) || len(tr) != 2 ||
+		tr[0].cause != "germination" || tr[0].source.Ordinal != 2 || tr[0].owner != s.plants.Records[1].ID ||
+		tr[1].cause != "remap" || tr[1].source.Ordinal != 0 || tr[1].target.Ordinal != 1 || tr[1].count != 2 {
+		t.Fatal("ordinal continuity", tr)
+	}
+	requireRestores(t, s, "split")
+}
+
+func TestW4SeedsWind(t *testing.T) {
+	farther := false
+	for seed := range uint64(100) {
+		calm := seedFlight(NewRand(seed), 16, 0)
+		windy := seedFlight(NewRand(seed), 16, 1000)
+		if calm.squared() < 1 || windy.squared() > 256 || windy.squared() < calm.squared() {
+			t.Fatal(calm, windy)
+		}
+		farther = farther || windy.squared() > calm.squared()
+	}
+	if !farther {
+		t.Fatal("no wind bias")
+	}
+}

@@ -260,6 +260,9 @@ func (s *State) validateCohorts(stock *plantStock) error {
 			if !before(prev.Support, l.Support, prev.Species, l.Species, prev.AgeMs, l.AgeMs) {
 				return fmt.Errorf("world: unordered seed cohorts")
 			}
+			if prev.Support == l.Support && prev.Species == l.Species && (prev.Released > l.Released || prev.Released == l.Released && (l.Released != 0 || prev.FirstOrdinal+prev.Count > l.FirstOrdinal)) {
+				return fmt.Errorf("world: ambiguous seed ordinals")
+			}
 			if prev.Support != l.Support {
 				face, cohorts = 0, 0
 			}

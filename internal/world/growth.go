@@ -168,17 +168,20 @@ func (s *State) spoil(p *plantRecord, y *c.PlantYield, n int64) error {
 }
 
 func (s *State) finishCrop(p *plantRecord, sp *speciesProfile) error {
+	for _, item := range p.Products {
+		if sp.yields[item.ItemType].Seed {
+			if err := s.disperse(p, int(item.Quantity)); err != nil {
+				return err
+			}
+			break
+		}
+	}
 	kept := p.Products[:0]
 	for _, item := range p.Products {
 		y := sp.yields[item.ItemType]
-		switch {
-		case y.Seed:
-			if err := s.releaseSeeds(p, item.Quantity); err != nil {
-				return err
-			}
-		case slices.Contains(y.Stages, "mature") && sp.ReproductiveMode == "perennial":
+		if slices.Contains(y.Stages, "mature") && sp.ReproductiveMode == "perennial" {
 			kept = append(kept, item)
-		default:
+		} else {
 			if err := s.spoil(p, y, item.Quantity); err != nil {
 				return err
 			}

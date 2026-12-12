@@ -47,6 +47,7 @@ func (s *State) vegetationStep(out *StepOutput) error {
 	dt := int64((SoilSystem{}).Cadence(s)) * s.StepMillis
 	pop := s.plants
 	pop.changes = nil
+	pop.transitions = nil
 	if len(pop.Lots)+len(pop.Records)+len(pop.Litter) == 0 {
 		return nil
 	}
@@ -55,7 +56,7 @@ func (s *State) vegetationStep(out *StepOutput) error {
 	if err := s.decayLitter(dt); err != nil {
 		return err
 	}
-	opening := len(pop.Lots)
+
 	var retired []c.PlantKey
 	for i := range pop.Records {
 		p := &pop.Records[i]
@@ -70,7 +71,7 @@ func (s *State) vegetationStep(out *StepOutput) error {
 			p.projectEntity(e, s.bundle.species[p.Species])
 		}
 	}
-	if err := s.germinate(opening, dt); err != nil {
+	if err := s.settleRecruits(dt); err != nil {
 		return err
 	}
 	for _, id := range retired {

@@ -32,7 +32,8 @@ type plantRecord struct {
 }
 
 type plantState struct {
-	changes []plantChange // transient receipts for the last vegetation interval
+	arrivals, transitions []seedTransition // transient, in release and settlement order
+	changes               []plantChange    // transient receipts for the last vegetation interval
 	plantFlows
 	pools             plantPools
 	Records           []plantRecord `json:"records"`
@@ -223,7 +224,7 @@ func (s *State) initSeedLots(opening *plantStock) error {
 	slices.SortFunc(lots, func(a, b c.SeedLot) int {
 		return cmp.Or(comparePatch(patch(a.Support), patch(b.Support)), compareBed(cellOf(a.Support), cellOf(b.Support)), cmp.Compare(a.Species, b.Species), cmp.Compare(b.AgeMs, a.AgeMs))
 	})
-	var face, total int64
+	var face, total, ordinal int64
 	cohorts := 0
 	for i, l := range lots {
 		sp := s.bundle.species[l.Species]
@@ -236,14 +237,18 @@ func (s *State) initSeedLots(opening *plantStock) error {
 		if i == 0 || l.Support != lots[i-1].Support {
 			face, cohorts = 0, 0
 		}
+		if i == 0 || l.Support != lots[i-1].Support || l.Species != lots[i-1].Species {
+			ordinal = 0
+		}
 		face += l.Count
 		total += l.Count
 		if i > 0 && l.Support == lots[i-1].Support && l.Species == lots[i-1].Species && l.AgeMs == lots[i-1].AgeMs {
 			s.plants.Lots[len(s.plants.Lots)-1].Count += l.Count
 		} else {
 			cohorts++
-			s.plants.Lots = append(s.plants.Lots, seedCohort{SeedLot: l})
+			s.plants.Lots = append(s.plants.Lots, seedCohort{SeedLot: l, FirstOrdinal: ordinal})
 		}
+		ordinal += l.Count
 		if face > 64 || total > 1024 || cohorts > 16 {
 			return fmt.Errorf("world: seed capacity at %v", l.Support)
 		}
