@@ -312,15 +312,15 @@ Run all commands in the worktree under `mise exec --` with `OPENAI_API_KEY`, ope
 
 **Interfaces.** Consume `runtime.NewLabWorld`, `runtime.LabInputs` and T11 actions. Produce `harvestTrial(product contracts.Slug, arm string) (runtime.WorldData, runtime.LabInputs, error)` in `harvest.go`.
 
-- [ ] **Red.** `TestW4Products` enumerates the table below. For each item run an eligible, immature, depleted and inventory-full case. Require `if delta != expected || !balanced { t.Fatal(item, delta) }`. Re-run a harvested and untouched pair through seed release and compare viable offspring.
+- [x] **Red.** `TestW4Products` enumerates the table below. For each item run an eligible, immature, depleted and inventory-full case. Require `if delta != expected || !balanced { t.Fatal(item, delta) }`. Re-run a harvested and untouched pair through seed release and compare viable offspring.
 
-- [ ] Run `go test ./cmd/worldlab -run TestW4Products -count=1`. Expect failure. The catalog lacks a playable source for one or more requested products.
+- [x] Run `go test ./cmd/worldlab -run TestW4Products -count=1`. Expect failure. The catalog lacks a playable source for one or more requested products.
 
-- [ ] **Implement.** Use ordinary species profiles in translated Field garden plots. Place a scripted actor in reach, advance to the declared window and gather or clear. Supply inventory through the opening fixture only. All subsequent edits require commands. Preserve finite tap and crop costs, stage visuals and supported product choices. Add each missing producer using an existing suitable model or an authored fine-voxel variant. Ensure all products are present in the loadable trial and usable by a real command.
+- [x] **Implement.** Use ordinary species profiles in translated Field garden plots. Place a scripted actor in reach, advance to the declared window and gather or clear. Supply inventory through the opening fixture only. All subsequent edits require commands. Preserve finite tap and crop costs, stage visuals and supported product choices. Add each missing producer using an existing suitable model or an authored fine-voxel variant. Ensure all products are present in the loadable trial and usable by a real command.
 
-- [ ] **Green.** Repeat the focused command and require PASS. Require no misspelled or declaration-only yield, no clipping and no free output on repeat or removal.
+- [x] **Green.** Repeat the focused command and require PASS. Require no misspelled or declaration-only yield, no clipping and no free output on repeat or removal.
 
-- [ ] Commit `Exercise the full vegetation material catalog through actions`.
+- [x] Commit `Exercise the full vegetation material catalog through actions`.
 
 ### Task 16 · Lab · Trace one lineage without steering the world ★
 
@@ -631,3 +631,9 @@ Controller review approved species validation and all three named records. The F
 `go test -count=1 ./internal/runtime -run W4Woodland` and `pnpm --filter @symbios/web exec vitest run -t "W4 woodland"` went red then green. `pnpm --filter @symbios/web assets:check`, `go test ./cmd/runtime -run "Script|Breach" -count=1` and `make test` passed. PostgreSQL skipped. The oak walk, two gathers, dig, clear and four builds completed.
 
 Controller compared uncompressed exports. Only plants and fingerprint changed. All 1,446 prop positions, IDs and rotations remain identical. 1,233 adopted plus three named plants have unique supports. Six giant mushrooms remain landmarks. The passable garden fence now permits building on its perimeter so its hollow interior no longer obstructs the carrot. T15 retains both paid reed interactions on the same shrub.
+
+### T15 · `bae173f..cbbc4cc`
+
+`go test ./cmd/worldlab -run TestW4Products -count=1` went red then green across 21 products and 84 eligibility and rejection arms, repeats, seed comparisons and reed clearing. `make test` and `pnpm --filter @symbios/web assets:check` passed. PostgreSQL, smoke and visual checks skipped.
+
+Controller verified matching paid stock, inventory deltas and refusal tests. `6ccd52c` adds a structural reserve on one product so the same shrub can yield three gathered reeds and two more on clear. Young pines retain two logs plus one sapling.
