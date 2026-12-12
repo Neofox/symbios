@@ -170,7 +170,7 @@ Protocol 4.1.0 and checkpoint format 9 deliver four-region weather. Two creature
 - [ ] Second species with a different niche
 - [ ] Regrowth from seed bank and nearby parents; decomposition to soil nutrients
 - [x] [ADR 0015](../../adr/0015-vegetation.md) keeps individual fine-voxel plants on the 0.5 m block grid.
-- [ ] Fingerprint ruling: if vegetation state lives in scenery, fix the ADR 0012 fingerprint blind spot (chunks plus water only), or store vegetation state in a fingerprinted store
+- [x] The public fingerprint covers mutable scenery and visible plant state alongside chunks and water.
 
 **Materials unlocked** — Seeds per species (`seed.oak`, `seed.apple`, `seed.berry`, `seed.flax`, `seed.wheat`), saplings, bark, sap and resin, fibre (`material.flax_fibre`), fruit (`food.plum`, `food.nut`), mushrooms, herbs (`material.herb`). `seed.carrot` finally has a use, and the carrot sprout entity (`ent_000031`, growth stage `sprout`, progress 0.25, `plantedTick` 30000) becomes a real lifecycle stage rather than inert data.
 
