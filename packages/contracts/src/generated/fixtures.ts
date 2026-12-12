@@ -4552,7 +4552,7 @@ export const WorldManifestFixtures: Readonly<Record<string, T.WorldManifest>> = 
             },
             {
               "stage": "fruiting",
-              "durationMs": 64800000,
+              "durationMs": 129600000,
               "minimumMass": 0,
               "assets": [
                 "flora.berry_bush"
@@ -4597,7 +4597,7 @@ export const WorldManifestFixtures: Readonly<Record<string, T.WorldManifest>> = 
           "dispersalRadius": 6,
           "windBiasPermille": 0,
           "seedsPerRelease": 5,
-          "viabilityMs": 3240000000,
+          "viabilityMs": 1620000000,
           "maxAgeMs": 3240000000,
           "stressToleranceMs": 172800000,
           "floodDepthMm": 125,
@@ -4995,7 +4995,7 @@ export const WorldManifestFixtures: Readonly<Record<string, T.WorldManifest>> = 
             },
             {
               "stage": "fruiting",
-              "durationMs": 64800000,
+              "durationMs": 129600000,
               "minimumMass": 0,
               "assets": [
                 "flora.shrub"
@@ -5040,7 +5040,7 @@ export const WorldManifestFixtures: Readonly<Record<string, T.WorldManifest>> = 
           "dispersalRadius": 6,
           "windBiasPermille": 0,
           "seedsPerRelease": 5,
-          "viabilityMs": 3240000000,
+          "viabilityMs": 1620000000,
           "maxAgeMs": 3240000000,
           "stressToleranceMs": 172800000,
           "floodDepthMm": 125,
