@@ -90,6 +90,7 @@ func (s *State) allocateRoots(dtMS int64) error {
 		r := &next[i]
 		*r = p.rootRecord
 		r.opening = FieldSample{}
+		r.zeroMS = 0
 		r.RootSample = RootSample{ConditionPermille: p.ConditionPermille}
 		if p.Stage == "withered" {
 			r.LimitingFactor = "none"
@@ -105,7 +106,7 @@ func (s *State) allocateRoots(dtMS int64) error {
 		r.opening = soil
 		r.LightPermille, r.EffectiveLightPermille = soil.LightPermille, soil.LightPermille
 		st := s.bundle.species[p.Species].stages[p.Stage]
-		activity := max(0, min(1000, (soil.TempDeciC-20)*10, (420-soil.TempDeciC)*10, r.EffectiveLightPermille*1000/300))
+		activity := rootActivity(soil.TempDeciC, r.EffectiveLightPermille)
 		r.WaterRequestedML = rootDemand(st.WaterMlPerDay, activity, dtMS, s.Clock.DayLengthMillis, &r.WaterRemainder)
 		r.NutrientsRequested = rootDemand(st.NutrientsPerDay, activity, dtMS, s.Clock.DayLengthMillis, &r.NutrientRemainder)
 		patch, _ := f.patchIndex(s.bundle.fields.patchKey(bed.X, bed.Z))
@@ -151,7 +152,8 @@ func (s *State) allocateRoots(dtMS int64) error {
 			r.WaterUptakeML, r.NutrientsTaken = water[j], nutrients[j]
 			r.CompetingWaterML = waterTotal - r.WaterRequestedML
 			r.CompetingNutrients = nutrientTotal - r.NutrientsRequested
-			r.updateCondition(r.opening, dtMS, s.StepMillis)
+			sp := s.bundle.species[p.Species]
+			r.updateCondition(r.opening, dtMS, s.StepMillis, sp, sp.stages[p.Stage])
 		}
 	}
 	s.plants.detach()

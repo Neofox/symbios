@@ -25,6 +25,7 @@ type rootRecord struct {
 	// Only for the vegetation pass of this same tick. Every new soil pass
 	// replaces this sample. Only the resulting readings survive a checkpoint.
 	opening FieldSample
+	zeroMS  int64 // terminal time at zero condition in this interval
 	RootSample
 	WaterRemainder     int64 `json:"waterRemainder"`
 	NutrientRemainder  int64 `json:"nutrientRemainder"`
@@ -62,18 +63,18 @@ func rootDemand(daily, activity, dtMS, dayMS int64, rest *int64) int64 {
 	return n / scale
 }
 
-// Charge only the part of this interval after the 30-minute grace
+// Charge only the part of this interval after the species grace
 // period. Recovery can start while shallow water still covers the bed.
-func (r *rootRecord) updateCondition(soil FieldSample, dtMS, stepMS int64) {
+func (r *rootRecord) updateCondition(soil FieldSample, dtMS, stepMS int64, sp *speciesProfile, st *contracts.StageProfile) {
 	grace := dtMS
-	if soil.ExposureDepthMM() >= 125 {
-		grace = min(dtMS, max(0, millisPerHour/2-r.SubmergedMS))
+	if soil.ExposureDepthMM() >= sp.FloodDepthMm {
+		grace = min(dtMS, max(0, sp.FloodGraceMs-r.SubmergedMS))
 		r.SubmergedMS = min(fieldLimit*stepMS, r.SubmergedMS+dtMS)
 	} else {
 		r.SubmergedMS = 0
 	}
 	if grace > 0 {
-		r.respond(r.limit(soil), grace)
+		r.respond(r.limit(soil, st), grace)
 	}
 	if dtMS > grace {
 		r.respond("flood", dtMS-grace)
@@ -82,20 +83,22 @@ func (r *rootRecord) updateCondition(soil FieldSample, dtMS, stepMS int64) {
 
 // Use the pre-grant field sample so the last full grant still counts.
 // Empty stores limit condition even between whole-unit requests.
-func (r *rootRecord) limit(soil FieldSample) contracts.Slug {
+func (r *rootRecord) limit(soil FieldSample, st *contracts.StageProfile) contracts.Slug {
 	fill := (soil.WaterML*1000 + soil.WaterRemainderUL) / soil.CapacityML
 	switch {
-	case fill >= 950:
+	case fill > st.MaxMoisturePermille:
 		return "waterlogged"
-	case fill < 200 || r.WaterUptakeML < r.WaterRequestedML:
+	case fill < st.MinMoisturePermille || r.WaterUptakeML < r.WaterRequestedML:
 		return "drought"
-	case soil.Nutrients == 0 || r.NutrientsTaken < r.NutrientsRequested:
+	case st.NutrientsPerDay > 0 && soil.Nutrients == 0 || r.NutrientsTaken < r.NutrientsRequested:
 		return "nutrients"
-	case soil.TempDeciC < 120:
+	case soil.TempDeciC < st.MinTemperatureDeciC:
 		return "cold"
-	case soil.TempDeciC > 320:
+	case soil.TempDeciC > st.MaxTemperatureDeciC:
 		return "heat"
-	case soil.LightPermille < 100:
+	case r.EffectiveLightPermille > st.MaxLightPermille:
+		return "excess_light"
+	case r.EffectiveLightPermille < st.MinLightPermille:
 		return "shade"
 	default:
 		return "none"
@@ -111,7 +114,15 @@ func (r *rootRecord) respond(factor contracts.Slug, dtMS int64) {
 	case "shade":
 		rate = -18 // ordinary nights cost less than the following daylight can restore
 	}
-	n := r.ConditionPermille*millisPerHour + r.ConditionRemainder + rate*dtMS
+	start := r.ConditionPermille*millisPerHour + r.ConditionRemainder
+	// A flood grace boundary can split this interval into two responses.
+	if rate > 0 {
+		r.zeroMS = 0
+	} else {
+		untilZero := (start - rate - 1) / (-rate)
+		r.zeroMS += max(0, dtMS-untilZero)
+	}
+	n := start + rate*dtMS
 	n = min(1000*millisPerHour, max(0, n))
 	r.ConditionPermille, r.ConditionRemainder = n/millisPerHour, n%millisPerHour
 }
@@ -133,7 +144,7 @@ func (s *State) validRoots(f *fieldRecord) bool {
 			nutrientRate = max(nutrientRate, st.NutrientsPerDay)
 		}
 		switch r.LimitingFactor {
-		case "none", "unsupported", "flood", "waterlogged", "drought", "nutrients", "cold", "heat", "shade":
+		case "none", "blocked", "unsupported", "flood", "waterlogged", "drought", "nutrients", "cold", "heat", "shade", "excess_light":
 		default:
 			return false
 		}

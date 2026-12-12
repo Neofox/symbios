@@ -1,7 +1,6 @@
 package world
 
 import (
-	"cmp"
 	"fmt"
 	"slices"
 	"strconv"
@@ -14,6 +13,7 @@ import (
 // Cohorts retain the ordinal of the first surviving seed through a partial
 // germination. Opening lots share release tick zero and sort by age.
 type seedCohort struct {
+	opening FieldSample // transient, before the soil pass debits grants
 	c.SeedLot
 	Released     c.Tick `json:"released"`
 	FirstOrdinal int64  `json:"firstOrdinal"`
@@ -184,7 +184,7 @@ func (s *State) validatePlants() error {
 		sp := s.bundle.species[r.Species]
 		pos := cellOf(r.Support)
 		if i > 0 && blocks.ComparePlantKeys(p.Records[i-1].ID, r.ID) >= 0 || occupied[r.Support] || !s.volume.Inside(pos.X, pos.Y, pos.Z) || !s.volume.Inside(pos.X, pos.Y+1, pos.Z) ||
-			sp == nil || !sp.validStock(r.Stage, r.AgeMS, r.Products) || !slices.Contains(sp.stages[r.Stage].Assets, r.AssetID) || r.Rotation < 0 || r.Rotation > 3 || !s.validPlantOwner(r) {
+			sp == nil || !sp.validContinuation(r) || !slices.Contains(sp.stages[r.Stage].Assets, r.AssetID) || r.Rotation < 0 || r.Rotation > 3 || !s.validPlantOwner(r) {
 			return fmt.Errorf("world: invalid plant owner or support %s", r.ID)
 		}
 		occupied[r.Support] = true
@@ -246,7 +246,7 @@ func (s *State) cohortBed(pos c.BlockPos, sp *speciesProfile) bool {
 func (s *State) validateCohorts(stock *plantStock) error {
 	patch := func(pos c.BlockPos) patchKey { return s.bundle.fields.patchKey(int(pos.X), int(pos.Z)) }
 	before := func(a, b c.BlockPos, sa, sb c.Slug, ageA, ageB int64) bool {
-		return cmp.Or(comparePatch(patch(a), patch(b)), compareBed(cellOf(a), cellOf(b)), cmp.Compare(sa, sb), cmp.Compare(ageB, ageA)) < 0
+		return s.compareCohorts(a, b, sa, sb, ageA, ageB) < 0
 	}
 	var face, total, cohorts int64
 	for i, l := range s.plants.Lots {
@@ -297,4 +297,13 @@ func (s *State) validateCohorts(stock *plantStock) error {
 		}
 	}
 	return nil
+}
+
+// MaxAgeMs is exclusive for living plants and inclusive for the dead.
+func (sp *speciesProfile) validContinuation(p *plantRecord) bool {
+	age := p.AgeMS
+	if p.Stage == "withered" && age == sp.MaxAgeMs {
+		age--
+	}
+	return sp.validStock(p.Stage, age, p.Products)
 }

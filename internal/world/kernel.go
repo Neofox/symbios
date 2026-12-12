@@ -42,7 +42,7 @@ type kernelEntry struct {
 }
 
 // knownFacets are the facets a SystemSpec may name.
-var knownFacets = []Facet{FacetEntities, FacetActions, FacetCommands, FacetBlocks, FacetLiquids, FacetLiquidInputs, FacetScenery, FacetRand, FacetWeather, FacetFields}
+var knownFacets = []Facet{FacetEntities, FacetActions, FacetCommands, FacetBlocks, FacetLiquids, FacetLiquidInputs, FacetScenery, FacetRand, FacetWeather, FacetFields, FacetVegetation}
 
 // NewKernel validates systems, in order, and computes each Cadence once on s.
 // It refuses:

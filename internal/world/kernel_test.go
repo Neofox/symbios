@@ -161,11 +161,11 @@ func TestKernelStepsOnlyDueSystems(t *testing.T) {
 // their declared facets and dependencies.
 func TestKernelSchedule(t *testing.T) {
 	s := islandState(t)
-	k, err := NewKernel(s, []System{WeatherSystem{}, RainSystem{}, SoilSystem{}, LiquidSystem{}, ActionSystem{}})
+	k, err := NewKernel(s, []System{WeatherSystem{}, RainSystem{}, SoilSystem{}, LiquidSystem{}, VegetationSystem{}, ActionSystem{}})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got, want := k.Schedule(), []ScheduleEntry{{"weather", 1, 3000, 0}, {"rain", 2, 5, 0}, {"soil", 1, 3000, 0}, {"liquids", 4, 5, 0}, {"actions", 2, 1, 0}}; !reflect.DeepEqual(got, want) {
+	if got, want := k.Schedule(), []ScheduleEntry{{"weather", 1, 3000, 0}, {"rain", 2, 5, 0}, {"soil", 2, 3000, 0}, {"liquids", 4, 5, 0}, {"vegetation", 1, 3000, 0}, {"actions", 3, 1, 0}}; !reflect.DeepEqual(got, want) {
 		t.Fatalf("schedule %v, want %v", got, want)
 	}
 	rain := SystemSpec{Version: 2, After: []string{"weather"},
@@ -174,9 +174,9 @@ func TestKernelSchedule(t *testing.T) {
 	if got := (RainSystem{}).Spec(); !reflect.DeepEqual(got, rain) {
 		t.Fatalf("rain spec %+v, want %+v", got, rain)
 	}
-	soil := SystemSpec{Version: 1, After: []string{"rain"},
-		Reads:  []Facet{FacetWeather, FacetBlocks, FacetLiquids, FacetEntities, FacetFields},
-		Writes: []Facet{FacetFields}}
+	soil := SystemSpec{Version: 2, After: []string{"rain"},
+		Reads:  []Facet{FacetWeather, FacetBlocks, FacetLiquids, FacetEntities, FacetFields, FacetVegetation},
+		Writes: []Facet{FacetFields, FacetVegetation}}
 	if got := (SoilSystem{}).Spec(); !reflect.DeepEqual(got, soil) {
 		t.Fatalf("soil spec %+v, want %+v", got, soil)
 	}
@@ -187,8 +187,15 @@ func TestKernelSchedule(t *testing.T) {
 	if got := (LiquidSystem{}).Spec(); !reflect.DeepEqual(got, liquids) {
 		t.Fatalf("liquids spec %+v, want %+v", got, liquids)
 	}
-	all := []Facet{FacetEntities, FacetActions, FacetCommands, FacetBlocks, FacetLiquids, FacetScenery, FacetFields}
-	actions := SystemSpec{Version: 2, After: []string{"liquids"}, Reads: all, Writes: all,
+	vegetation := SystemSpec{Version: 1, After: []string{"soil", "liquids"},
+		Reads:  []Facet{FacetBlocks, FacetLiquids, FacetFields, FacetEntities, FacetScenery, FacetVegetation},
+		Writes: []Facet{FacetFields, FacetEntities, FacetScenery, FacetVegetation, FacetBlocks},
+		Emits:  []string{"blocks_changed"}}
+	if got := (VegetationSystem{}).Spec(); !reflect.DeepEqual(got, vegetation) {
+		t.Fatalf("vegetation spec %+v, want %+v", got, vegetation)
+	}
+	all := []Facet{FacetEntities, FacetActions, FacetCommands, FacetBlocks, FacetLiquids, FacetScenery, FacetFields, FacetVegetation}
+	actions := SystemSpec{Version: 3, After: []string{"liquids", "vegetation"}, Reads: all, Writes: all,
 		Emits: []string{"action_status_changed", "blocks_changed", "inventory_changed"}}
 	if got := (ActionSystem{}).Spec(); !reflect.DeepEqual(got, actions) {
 		t.Fatalf("actions spec %+v, want %+v", got, actions)

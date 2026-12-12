@@ -32,6 +32,7 @@ type plantRecord struct {
 }
 
 type plantState struct {
+	changes []plantChange // transient receipts for the last vegetation interval
 	plantFlows
 	pools             plantPools
 	Records           []plantRecord `json:"records"`

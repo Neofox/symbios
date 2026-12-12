@@ -13,9 +13,9 @@ type SoilSystem struct{}
 
 func (SoilSystem) Name() string { return "soil" }
 func (SoilSystem) Spec() SystemSpec {
-	return SystemSpec{Version: 1, After: []string{"rain"},
-		Reads:  []Facet{FacetWeather, FacetBlocks, FacetLiquids, FacetEntities, FacetFields},
-		Writes: []Facet{FacetFields}}
+	return SystemSpec{Version: 2, After: []string{"rain"},
+		Reads:  []Facet{FacetWeather, FacetBlocks, FacetLiquids, FacetEntities, FacetFields, FacetVegetation},
+		Writes: []Facet{FacetFields, FacetVegetation}}
 }
 func (SoilSystem) Cadence(s *State) int {
 	return (WeatherSystem{}).Cadence(s)
@@ -144,6 +144,7 @@ func (s *State) exchangeSoil(dtMS int64) error {
 		}
 	}
 
+	s.sampleSeedBeds()
 	if err := s.allocateRoots(dtMS); err != nil {
 		return err
 	}

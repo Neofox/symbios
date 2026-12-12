@@ -1,0 +1,221 @@
+package world
+
+import (
+	"cmp"
+	"slices"
+
+	c "symbios/generated/go/contracts"
+)
+
+func rootActivity(temp, light int64) int64 {
+	return max(0, min(1000, (temp-20)*10, (420-temp)*10, light*1000/300))
+}
+
+func suitableBed(st *c.StageProfile, soil FieldSample, light int64) bool {
+	if !soil.HasSoil || soil.CapacityML == 0 {
+		return false
+	}
+	fill := (soil.WaterML*1000 + soil.WaterRemainderUL) / soil.CapacityML
+	return fill >= st.MinMoisturePermille && fill <= st.MaxMoisturePermille &&
+		light >= st.MinLightPermille && light <= st.MaxLightPermille &&
+		soil.TempDeciC >= st.MinTemperatureDeciC && soil.TempDeciC <= st.MaxTemperatureDeciC
+}
+
+func grantFraction(got, want int64) int64 {
+	if want == 0 {
+		return 1000
+	}
+	return got * 1000 / want
+}
+
+func (p *plantRecord) productivity(sp *speciesProfile, st *c.StageProfile) int64 {
+	if !suitableBed(st, p.opening, p.EffectiveLightPermille) || p.SubmergedMS > sp.FloodGraceMs {
+		return 0
+	}
+	return min(rootActivity(p.opening.TempDeciC, p.EffectiveLightPermille),
+		grantFraction(p.WaterUptakeML, p.WaterRequestedML), grantFraction(p.NutrientsTaken, p.NutrientsRequested))
+}
+
+// Productive stages accumulate effective milliseconds. The fruit window
+// and the standing dead period instead count all elapsed time.
+func (p *plantRecord) advanceProgress(st *c.StageProfile, rate, dt int64) {
+	n := p.ProgressRemainder + rate*dt
+	p.ProgressPermille += n / st.DurationMs
+	p.ProgressRemainder = n % st.DurationMs
+	if p.ProgressPermille >= 1000 {
+		p.ProgressPermille, p.ProgressRemainder = 1000, 0
+	}
+}
+
+func (s *State) growPlant(p *plantRecord, dtMS int64) error {
+	sp := s.bundle.species[p.Species]
+	st := sp.stages[p.Stage]
+	if p.Stage == "withered" {
+		// A founder can already be withered and still own opening stock.
+		if p.Biomass != 0 || p.NutrientReserve != 0 || len(p.Products) != 0 {
+			if err := s.shedStock(p, sp); err != nil {
+				return err
+			}
+		}
+		p.advanceProgress(st, 1000, dtMS)
+		return nil
+	}
+	p.AgeMS = min(sp.MaxAgeMs, p.AgeMS+dtMS)
+	if p.zeroMS < dtMS {
+		p.StressMS = 0
+	}
+	p.StressMS = min(sp.StressToleranceMs, p.StressMS+p.zeroMS)
+	if p.AgeMS == sp.MaxAgeMs {
+		return s.wither(p, "age")
+	}
+	if p.StressMS == sp.StressToleranceMs {
+		return s.wither(p, p.LimitingFactor)
+	}
+
+	activity := p.productivity(sp, st)
+	day := s.Clock.DayLengthMillis
+	produced := rootDemand(sp.ProductionPerDay, activity, dtMS, day, &p.ProductionRemainder)
+	if produced > 0 {
+		if err := s.transferPlant(production, stemPool, plantStock{mass: produced}); err != nil {
+			return err
+		}
+		p.Biomass += produced
+	}
+	cost := sp.MaintenancePerDay*dtMS + p.MaintenanceRemainder
+	p.MaintenanceRemainder = cost % day
+	if due := cost / day; due > 0 {
+		paid := min(due, p.Biomass)
+		if err := s.transferPlant(stemPool, respiration, plantStock{mass: paid}); err != nil {
+			return err
+		}
+		p.Biomass -= paid
+		if paid < due {
+			return s.wither(p, "starvation")
+		}
+	}
+	if p.Stage == "fruiting" {
+		p.advanceProgress(st, 1000, dtMS)
+		if p.ProgressPermille == 1000 {
+			return s.finishCrop(p, sp)
+		}
+		return nil
+	}
+	p.advanceProgress(st, activity, dtMS)
+	if p.ProgressPermille < 1000 || p.Biomass < st.MinimumMass {
+		return nil
+	}
+	next := sp.Stages[slices.Index(c.GrowthStageValues, p.Stage)+1].Stage
+	if !s.canEstablish(sp, p.Support, sp.stages[next]) {
+		p.LimitingFactor = "blocked"
+		return nil
+	}
+	if activity == 0 {
+		return nil
+	}
+	return s.reserveStage(p, sp, next, st.MinimumMass)
+}
+
+func (p *plantRecord) enter(sp *speciesProfile, next c.GrowthStage) {
+	// Preserve an authored variant across stages whenever possible.
+	assets := sp.stages[next].Assets
+	if !slices.Contains(assets, p.AssetID) {
+		index := slices.Index(sp.stages[p.Stage].Assets, p.AssetID)
+		p.AssetID = assets[index%len(assets)]
+	}
+	p.Stage, p.ProgressPermille, p.ProgressRemainder = next, 0, 0
+}
+
+// Only missing stock costs new reserves. An item that remains available
+// across the boundary keeps its original investment.
+func (s *State) reserveStage(p *plantRecord, sp *speciesProfile, next c.GrowthStage, retain int64) error {
+	var cost plantStock
+	var products []c.ItemStack
+	for _, y := range sp.Yields {
+		if !slices.Contains(y.Stages, next) {
+			continue
+		}
+		products = append(products, c.ItemStack{ItemType: y.ItemType, Quantity: y.Quantity})
+		if n := y.Quantity - p.quantity(y.ItemType); n > 0 {
+			if err := cost.add(y.MassCost, y.NutrientCost, n); err != nil {
+				return err
+			}
+		}
+	}
+	if cost.mass > p.Biomass-retain || cost.nutrients > p.NutrientReserve {
+		return nil
+	}
+	if err := s.transferPlant(stemPool, cropPool, cost); err != nil {
+		return err
+	}
+	p.Biomass -= cost.mass
+	p.NutrientReserve -= cost.nutrients
+	for _, item := range p.Products {
+		y := sp.yields[item.ItemType]
+		if !slices.Contains(y.Stages, next) {
+			if err := s.spoil(p, y, item.Quantity); err != nil {
+				return err
+			}
+		}
+	}
+	slices.SortFunc(products, func(a, b c.ItemStack) int { return cmp.Compare(a.ItemType, b.ItemType) })
+	p.Products = products
+	p.enter(sp, next)
+	return nil
+}
+
+func (s *State) spoil(p *plantRecord, y *c.PlantYield, n int64) error {
+	return s.depositLitter(cropPool, p.Support, p.Species, plantStock{y.MassCost * n, y.NutrientCost * n})
+}
+
+func (s *State) finishCrop(p *plantRecord, sp *speciesProfile) error {
+	kept := p.Products[:0]
+	for _, item := range p.Products {
+		y := sp.yields[item.ItemType]
+		switch {
+		case y.Seed:
+			if err := s.releaseSeeds(p, item.Quantity); err != nil {
+				return err
+			}
+		case slices.Contains(y.Stages, "mature") && sp.ReproductiveMode == "perennial":
+			kept = append(kept, item)
+		default:
+			if err := s.spoil(p, y, item.Quantity); err != nil {
+				return err
+			}
+		}
+	}
+	p.Products = kept
+	if sp.ReproductiveMode == "annual" {
+		return s.wither(p, "annual")
+	}
+	p.enter(sp, "mature")
+	return nil
+}
+
+func (s *State) wither(p *plantRecord, cause c.Slug) error {
+	sp := s.bundle.species[p.Species]
+	var stock plantStock
+	if err := stock.addRecord(sp, *p); err != nil {
+		return err
+	}
+	if err := s.shedStock(p, sp); err != nil {
+		return err
+	}
+	p.enter(sp, "withered")
+	p.ConditionPermille, p.ConditionRemainder = 0, 0
+	s.plants.changes = append(s.plants.changes, plantChange{p.ID, p.Support, p.Species, cause, stock})
+	return nil
+}
+
+func (s *State) shedStock(p *plantRecord, sp *speciesProfile) error {
+	for _, item := range p.Products {
+		if err := s.spoil(p, sp.yields[item.ItemType], item.Quantity); err != nil {
+			return err
+		}
+	}
+	if err := s.depositLitter(stemPool, p.Support, p.Species, plantStock{p.Biomass, p.NutrientReserve}); err != nil {
+		return err
+	}
+	p.Biomass, p.NutrientReserve, p.Products = 0, 0, nil
+	return nil
+}

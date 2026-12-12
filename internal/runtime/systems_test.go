@@ -160,9 +160,9 @@ func TestW3Production(t *testing.T) {
 	want := []world.ScheduleEntry{
 		{Name: "weather", Version: 1, Cadence: 3000},
 		{Name: "rain", Version: 2, Cadence: 5},
-		{Name: "soil", Version: 1, Cadence: 3000},
+		{Name: "soil", Version: 2, Cadence: 3000},
 		{Name: "liquids", Version: 4, Cadence: 5},
-		{Name: "actions", Version: 2, Cadence: 1},
+		{Name: "actions", Version: 3, Cadence: 1},
 	}
 	if !slices.Equal(got, want) || world.CheckpointVersion != 11 {
 		t.Fatalf("production schedule %v, checkpoint %d, want %v, checkpoint 11", got, world.CheckpointVersion, want)

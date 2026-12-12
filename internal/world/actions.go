@@ -184,12 +184,12 @@ func (ActionSystem) Cadence(*State) int { return 1 }
 // Dirty is nil: the actions declare no dirty region.
 func (ActionSystem) Dirty(*State) []int { return nil }
 
-// Spec declares the actions after the liquids. An action's step moves
+// Spec declares the actions after liquids and vegetation. An action's step moves
 // creatures, edits blocks and scenery (which dirties the liquids), changes
 // soil and inventories, and finishes commands.
 func (ActionSystem) Spec() SystemSpec {
-	all := []Facet{FacetEntities, FacetActions, FacetCommands, FacetBlocks, FacetLiquids, FacetScenery, FacetFields}
-	return SystemSpec{Version: 2, After: []string{"liquids"}, Reads: all, Writes: slices.Clone(all),
+	all := []Facet{FacetEntities, FacetActions, FacetCommands, FacetBlocks, FacetLiquids, FacetScenery, FacetFields, FacetVegetation}
+	return SystemSpec{Version: 3, After: []string{"liquids", "vegetation"}, Reads: all, Writes: slices.Clone(all),
 		Emits: []string{"action_status_changed", "blocks_changed", "inventory_changed"}}
 }
 

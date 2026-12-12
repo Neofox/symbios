@@ -66,6 +66,7 @@ const (
 	FacetRand         Facet = "rand"
 	FacetWeather      Facet = "weather"
 	FacetFields       Facet = "fields"
+	FacetVegetation   Facet = "vegetation"
 )
 
 // SystemSpec is what a Scheduled system declares to the Kernel.
