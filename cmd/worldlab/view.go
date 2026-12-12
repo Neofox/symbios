@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"net/netip"
 	"net/url"
+	"slices"
 	"strings"
 	"time"
 
@@ -31,15 +32,23 @@ func view(args []string, progress io.Writer) error {
 	f := flag.NewFlagSet("view", flag.ContinueOnError)
 	f.SetOutput(progress)
 	port := f.Int("port", 8091, "loopback port for the lab viewer")
-	name := f.String("case", "island", "hydrology case")
-	arm := f.String("arm", "", "control (default) or treatment for a paired case")
+	name := f.String("case", "island", "experiment name")
+	arm := f.String("arm", "", "experiment arm")
+	seed := f.Uint64("seed", ^uint64(0), "vegetation seed")
+	dir := f.String("results", "", "recorded vegetation arm directory")
 	if err := f.Parse(args); err != nil {
 		return err
 	}
 	if f.NArg() != 0 || *port < 1 || *port > 65535 {
-		return errors.New("usage: worldlab view [-case NAME] [-arm control|treatment] [-port 8091]")
+		return errors.New("usage: worldlab view [-case NAME] [-arm ARM] [-seed N] [-results DIR] [-port 8091]")
 	}
-	handler, err := loadViewHandler(*name, *arm)
+	var handler http.Handler
+	var err error
+	if names, _ := vegetationDesign(*name); len(names) > 0 || *dir != "" || *seed != ^uint64(0) {
+		handler, err = vegetationHandler(*name, *arm, *seed, *dir)
+	} else {
+		handler, err = loadViewHandler(*name, *arm)
+	}
 	if err != nil {
 		return err
 	}
@@ -50,10 +59,9 @@ func view(args []string, progress io.Writer) error {
 
 // The same advertised start owns both the upgrade check and every projection.
 type fieldView struct {
-	start    contracts.LabStart
-	inputs   runtime.LabInputs
-	plantsAt map[world.Cell][]contracts.EntityID
-	plants   []contracts.EntityID
+	start      contracts.LabStart
+	inputs     runtime.LabInputs
+	vegetation *vegetationView
 }
 
 func loadViewHandler(name, arm string) (http.Handler, error) {
@@ -77,14 +85,21 @@ func loadViewHandler(name, arm string) (http.Handler, error) {
 		return nil, err
 	}
 	start.Experiment = contracts.LabExperiment{CaseID: name, Arm: wireArm(arm)}
+	fields := newFieldView(start, inputs)
+	return fields.handler(data)
+}
+
+func (fields *fieldView) handler(data runtime.WorldData) (http.Handler, error) {
+	start := fields.start
 	raw, err := contracts.Encode(start)
 	if err != nil {
 		return nil, err
 	}
-	fields := newFieldView(start, inputs, data.Entities)
-
 	slots := make(chan struct{}, 4)
 	mux := http.NewServeMux()
+	if start.RunDigest != nil {
+		mux.HandleFunc("GET /v1/lab/vegetation", fields.vegetation.servePage)
+	}
 	mux.HandleFunc("GET /v1/lab/start", func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Cache-Control", "no-store")
 		w.Header().Set("Content-Type", "application/json")
@@ -92,8 +107,14 @@ func loadViewHandler(name, arm string) (http.Handler, error) {
 	})
 	mux.HandleFunc("GET /v1/lab/fields", func(w http.ResponseWriter, r *http.Request) {
 		q, err := url.ParseQuery(r.URL.RawQuery)
-		if err != nil || len(q) != 3 || len(q["bundleId"]) != 1 || len(q["caseId"]) != 1 || len(q["arm"]) != 1 ||
-			q.Get("bundleId") != string(start.BundleID) || q.Get("caseId") != name || q.Get("arm") != start.Experiment.Arm {
+		keys := 3
+		if start.RunDigest != nil {
+			keys++
+		}
+		if err != nil || len(q) != keys ||
+			start.RunDigest != nil && (len(q["runDigest"]) != 1 || q.Get("runDigest") != string(*start.RunDigest)) ||
+			len(q["bundleId"]) != 1 || len(q["caseId"]) != 1 || len(q["arm"]) != 1 ||
+			q.Get("bundleId") != string(start.BundleID) || q.Get("caseId") != start.Experiment.CaseID || q.Get("arm") != start.Experiment.Arm {
 			http.Error(w, "lab start changed", http.StatusConflict)
 			return
 		}
@@ -219,7 +240,60 @@ func (v *fieldView) watchFields(ctx context.Context, c *websocket.Conn, data run
 	var previousCursor contracts.EventCursor
 	bed := cellAt(v.start.DefaultSupport)
 	limit := labTickLimit(data.Manifest.Clock)
-	_, err := runtime.RunLabWithInputs(data, limit, func() time.Time { return time.Unix(1800000000, 0) }, v.inputs, func(s *world.State, events []contracts.WorldEvent) error {
+	inputs := v.inputs
+	var lineage []contracts.LabLineageEntry
+	if veg := v.vegetation; veg != nil {
+		limit = veg.run.report.DurationTicks
+		if v.start.RunDigest != nil {
+			// Only the opening request can select an authenticated checkpoint.
+			kind, raw, err := c.Read(ctx)
+			if err != nil {
+				return err
+			}
+			req, err := contracts.Decode[contracts.LabRequest](raw)
+			if kind != websocket.MessageText || err != nil || req.CheckpointTick == nil || *req.CheckpointTick != req.TargetTick {
+				return errTarget
+			}
+			target = req.TargetTick
+			if req.Support != nil {
+				bed = cellAt(*req.Support)
+			}
+			i := slices.IndexFunc(v.start.Checkpoints, func(r contracts.LabVegetationCheckpointRef) bool { return r.Tick == target })
+			if i < 0 {
+				return errTarget
+			}
+			ref := v.start.Checkpoints[i]
+			inputs.Resume, err = veg.run.loadCheckpoint(veg.run.dir, ref)
+			if err != nil {
+				return err
+			}
+			previousCursor = ref.EventCursor
+			for _, row := range veg.trace {
+				if row.Tick <= target {
+					lineage = append(lineage, row)
+				}
+			}
+		}
+		inputs.OnLineage = func(rows []contracts.LabLineageEntry) error { lineage = append(lineage, rows...); return nil }
+	}
+	frame := func(s *world.State) contracts.LabFrame {
+		f := v.sampleFrame(s, epoch, bed)
+		f.Lineage = lineage[max(0, len(lineage)-256):]
+		return f
+	}
+	_, err := runtime.RunLabWithInputs(data, limit, vegetationNow, inputs, func(s *world.State, events []contracts.WorldEvent) error {
+		if inputs.Resume != nil {
+			blocks, err := s.BlockWorld(nil)
+			if err != nil {
+				return err
+			}
+			blocks.Epoch = &epoch
+			blocks.EventCursor = s.DurableCursor()
+			if err = writeLab(ctx, c, blocks); err != nil {
+				return err
+			}
+			inputs.Resume = nil
+		}
 		if s.DurableCursor()-previousCursor > labBatchEvents {
 			return errors.New("lab batch event limit reached")
 		}
@@ -229,7 +303,7 @@ func (v *fieldView) watchFields(ctx context.Context, c *websocket.Conn, data run
 		if s.Tick != target {
 			return nil
 		}
-		if err := writeLab(ctx, c, v.sampleFrame(s, epoch, bed)); err != nil {
+		if err := writeLab(ctx, c, frame(s)); err != nil {
 			return err
 		}
 		if err := writeLab(ctx, c, labSnapshot(s, epoch)); err != nil {
@@ -242,7 +316,7 @@ func (v *fieldView) watchFields(ctx context.Context, c *websocket.Conn, data run
 				return err
 			}
 			req, err := contracts.Decode[contracts.LabRequest](raw)
-			if kind != websocket.MessageText || err != nil || req.TargetTick < s.Tick || req.TargetTick > limit || req.TargetTick-s.Tick > labBatchTicks {
+			if kind != websocket.MessageText || err != nil || req.CheckpointTick != nil || req.TargetTick < s.Tick || req.TargetTick > limit || req.TargetTick-s.Tick > labBatchTicks {
 				return errTarget
 			}
 			if req.Support != nil {
@@ -254,7 +328,7 @@ func (v *fieldView) watchFields(ctx context.Context, c *websocket.Conn, data run
 			}
 			// Paused reads stay inside this visit. A refresh neither steps the
 			// kernel nor publishes a duplicate observer revision.
-			if err := writeLab(ctx, c, v.sampleFrame(s, epoch, bed)); err != nil {
+			if err := writeLab(ctx, c, frame(s)); err != nil {
 				return err
 			}
 		}

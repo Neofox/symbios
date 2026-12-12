@@ -1,5 +1,5 @@
 import {
-  CURRENT_PROTOCOL_VERSION, parse, validate, type BlockPos, type LabExperiment, type LabFrame,
+  CURRENT_PROTOCOL_VERSION, parse, validate, type BlockPos, type BlockWorld, type LabExperiment, type LabFrame,
   type LabRequest, type LabStart, type StreamMessage,
 } from "@symbios/contracts";
 import { PlantBatch } from "../blocks/plant-batch.ts";
@@ -26,12 +26,20 @@ export async function loadLabStart(): Promise<LabStart> {
   validateBlockAssets(blocks, manifest, assetManifest);
   const verified = await BlockStore.load(blocks, manifest.blocks);
   if (!verified.contains(defaultSupport)) throw Error("Default lab support outside the export");
+  if (start.runDigest || start.inputDigest || start.checkpoints) {
+    const refs = start.checkpoints;
+    if (!start.runDigest || !start.inputDigest || !refs?.length || refs[0]!.tick !== 0 ||
+      refs.some((r,i) => r.runDigest !== start.runDigest || r.inputDigest !== start.inputDigest ||
+        (i > 0 && (r.tick <= refs[i-1]!.tick || r.eventCursor < refs[i-1]!.eventCursor))))
+      throw Error("Invalid lab checkpoint index");
+  }
   return start;
 }
 
 /** A fresh document can replay only the experiment whose controls the user left. */
 export interface LabResume extends LabExperiment {
   bundleId: string;
+  runDigest?: string;
   tick: number;
   support: BlockPos;
   speed: number;
@@ -40,7 +48,7 @@ export interface LabResume extends LabExperiment {
 
 export function resumeLab(start: LabStart, saved: unknown): LabResume | undefined {
   const state = saved as LabResume | null;
-  if (state?.bundleId !== start.bundleId || state.caseId !== start.experiment.caseId || state.arm !== start.experiment.arm ||
+  if (state?.bundleId !== start.bundleId || state.runDigest !== start.runDigest || state.tick > (start.checkpoints?.at(-1)?.tick ?? Infinity) || state.caseId !== start.experiment.caseId || state.arm !== start.experiment.arm ||
     !validate("LabRequest", { targetTick: state.tick, support: state.support }).ok || !state.support ||
     !Number.isFinite(state.speed) || state.speed <= 0 || typeof state.playing !== "boolean") return undefined;
   return state;
@@ -62,9 +70,17 @@ export class FieldSession {
   #complete = false;
   frame: LabFrame | undefined;
 
-  constructor(start: LabStart) {
+  baseline: BlockWorld | undefined;
+  readonly #checkpoint: number | undefined;
+  constructor(start: LabStart, tick = 0, support = start.defaultSupport) {
     this.#start = start;
-    this.#support = start.defaultSupport;
+    this.#support = support;
+    if (start.runDigest) {
+      const ref = start.checkpoints?.find(r => r.tick === tick);
+      if (!ref || ref.runDigest !== start.runDigest) throw Error("Unknown lab checkpoint");
+      this.#checkpoint = this.#target = ref.tick;
+      this.#cursor = ref.eventCursor;
+    }
   }
   get busy(): boolean { return this.#target !== undefined; }
   get tick(): number { return this.#tick; }
@@ -79,6 +95,14 @@ export class FieldSession {
 
   receive(data: unknown): void {
     if (!this.busy || this.#complete) throw Error("Unrequested lab message");
+    if (this.#epoch && this.#checkpoint !== undefined && !this.baseline) {
+      const blocks = parse("BlockWorld", data);
+      validateBlockAssets(blocks, this.#start.manifest, this.#start.assetManifest);
+      if (blocks.epoch !== this.#epoch || blocks.eventCursor !== this.#cursor)
+        throw Error("Lab baseline does not match checkpoint");
+      this.baseline = blocks;
+      return;
+    }
     if (typeof data === "object" && data !== null && "type" in data && data.type === "lab_fields") {
       if (this.#batch.pending) throw Error("Unfinished lab plant batch");
       const f = parse("LabFrame", data);
@@ -86,6 +110,11 @@ export class FieldSession {
       if (this.#sample || f.bundleId !== this.#start.bundleId || f.epoch !== this.#epoch ||
         f.tick !== this.#target || f.eventCursor !== this.#cursor || !sameSupport(bed, this.#support))
         throw Error("Field sample does not match the requested batch");
+      if (f.vegetation) {
+        const plant = f.plants.find(p => sameSupport(p.support, bed));
+        if (!sameSupport(f.vegetation.support, bed) || plant?.ownerId !== f.vegetation.ownerId ||
+          (plant && plant !== f.plants[0])) throw Error("Wrong pinned plant");
+      } else if (this.#checkpoint !== undefined) throw Error("Missing vegetation probe");
       this.#sample = f;
       this.#complete = this.#target === this.#tick;
       return;
@@ -111,6 +140,11 @@ export class FieldSession {
       }
       case "snapshot": {
         const s = m.snapshot;
+        if (this.#tick < 0 && this.baseline) {
+          if (s.blocks.fingerprint !== this.baseline.fingerprint || s.blocks.revision > this.#cursor)
+            throw Error("Lab checkpoint summary diverged");
+          this.#blockRevision = s.blocks.revision;
+        }
         if (!this.#sample || s.blocks.revision !== this.#blockRevision || s.protocolVersion !== world.protocolVersion || s.epoch !== this.#epoch ||
           s.worldId !== world.worldId || s.tick !== this.#target || s.revision !== s.tick + 1 ||
           s.simMillis !== s.tick * world.clock.stepMillis || s.eventCursor !== this.#cursor ||

@@ -6,9 +6,12 @@ import { FieldSession, MAX_BATCH_TICKS, sameSupport, type LabResume } from "./fi
 import type { WebSocketLike } from "./ws.ts";
 
 export class LabTransport implements StreamTransport {
-  readonly #socket: WebSocketLike;
+  #socket: WebSocketLike;
   readonly #start: LabStart;
-  readonly #session: FieldSession;
+  #session: FieldSession;
+  reopen?: () => WebSocketLike;
+  get baseline() { return this.#session.baseline; }
+  get end() { return this.#start.checkpoints?.at(-1)?.tick ?? Infinity; }
   #last: number | undefined;
   #remainderMillis = 0;
   #waitingSince: number | undefined;
@@ -24,10 +27,18 @@ export class LabTransport implements StreamTransport {
     this.#start = start;
     this.#selected = start.defaultSupport;
     this.#session = new FieldSession(start);
-    socket.onclose = () => this.stop("Lab disconnected. Reconnect to replay this experiment.");
-    socket.onerror = () => this.stop("Cannot connect to the lab. Check the loopback server.");
+    this.#listen(socket, 0);
+  }
+
+  #listen(socket: WebSocketLike, tick: number) {
+    if (this.#start.runDigest) {
+      const request = parse("LabRequest", { targetTick: tick, checkpointTick: tick, support: this.#selected });
+      socket.onopen = () => { if (socket === this.#socket && !this.error) socket.send(JSON.stringify(request)); };
+    }
+    socket.onclose = () => socket === this.#socket && this.stop("Lab disconnected. Reconnect to replay this experiment.");
+    socket.onerror = () => socket === this.#socket && this.stop("Cannot connect to the lab. Check the loopback server.");
     socket.onmessage = ({ data }) => {
-      if (this.error) return;
+      if (this.error || socket !== this.#socket) return;
       try {
         if (typeof data !== "string") throw Error("Expected text");
         this.#session.receive(JSON.parse(data));
@@ -47,7 +58,7 @@ export class LabTransport implements StreamTransport {
   get destination() { return this.#destination; }
   get requestedTick(): number { return this.#lastRequested; }
   resumeState(tick = this.#destination ?? this.#lastRequested): LabResume {
-    return { ...this.#start.experiment, bundleId: this.#start.bundleId, tick, support: this.#selected, speed: this.speed, playing: this.playing };
+    return { ...this.#start.experiment, ...(this.#start.runDigest ? { runDigest: this.#start.runDigest } : {}), bundleId: this.#start.bundleId, tick, support: this.#selected, speed: this.speed, playing: this.playing };
   }
 
   pump(now: number): StreamMessage[] {
@@ -77,6 +88,7 @@ export class LabTransport implements StreamTransport {
       }
       this.#destination = undefined;
     }
+    if (tick >= this.end) this.pause();
     if (!this.playing) {
       this.#last = undefined;
       return;
@@ -91,7 +103,7 @@ export class LabTransport implements StreamTransport {
     // Keep sub-tick time across frames, without queuing work past the batch cap.
     this.#remainderMillis = simulated % stepMillis;
     this.#last = now;
-    this.#request(tick + Math.min(ticks, MAX_BATCH_TICKS));
+    this.#request(Math.min(this.end,tick + Math.min(ticks, MAX_BATCH_TICKS)));
   }
 
   probe(bed: BlockPos): void {
@@ -100,8 +112,20 @@ export class LabTransport implements StreamTransport {
   }
 
   seek(tick: number): void {
+    parse("Tick", tick);
+    if (tick > this.end) throw Error("Outside recorded run");
     this.pause();
-    this.#destination = parse("Tick", tick);
+    this.#destination = tick;
+    if (this.reopen && this.#start.runDigest && (tick < this.#lastRequested || tick > this.#lastRequested + MAX_BATCH_TICKS)) {
+      const ref = this.#start.checkpoints!.findLast(r => r.tick <= tick)!;
+      const previous = this.#socket;
+      this.#session = new FieldSession(this.#start, ref.tick, this.#selected);
+      this.#lastRequested = ref.tick;
+      this.#waitingSince = undefined;
+      previous.close();
+      this.#socket = this.reopen();
+      this.#listen(this.#socket, ref.tick);
+    }
   }
 
   pause(): void {
@@ -113,7 +137,7 @@ export class LabTransport implements StreamTransport {
 
   step(): void {
     this.pause();
-    if (!this.busy && !this.error) this.#request(this.#session.tick + 1);
+    if (!this.busy && !this.error && this.#session.tick < this.end) this.#request(this.#session.tick + 1);
   }
 
   #request(targetTick: number): void {
@@ -144,15 +168,27 @@ export function labSession(start: LabStart) {
   const url = new URL("/v1/lab/fields", location.origin);
   url.protocol = location.protocol === "https:" ? "wss:" : "ws:";
   url.search = new URLSearchParams({ bundleId: start.bundleId, caseId: start.experiment.caseId, arm: start.experiment.arm }).toString();
-  const transport = new LabTransport(new WebSocket(url) as unknown as WebSocketLike, start);
+  if (start.runDigest) url.searchParams.set("runDigest",start.runDigest);
+  const connect = () => new WebSocket(url) as unknown as WebSocketLike;
+  const transport = new LabTransport(connect(), start);
   const driver = new StreamDriver(transport);
+  transport.reopen = () => {
+    driver.restartLabHistory();
+    return connect();
+  };
   const sync = new BlockSync({
     worldId: world.worldId, rules, changeOf: blocksChangedOf(rules),
     source: {
       async blocks(id, expect) {
-        if (id !== world.worldId || !expect || !("epoch" in expect) || driver.store.tick !== 0) {
+        if (id !== world.worldId || !expect || !("epoch" in expect)) {
           throw Error("Reconnect for a fresh lab baseline");
         }
+        if (start.runDigest) {
+          const blocks = transport.baseline;
+          if (!blocks || blocks.epoch !== expect.epoch) throw Error("Missing verified checkpoint baseline");
+          return blocks;
+        }
+        if (driver.store.tick !== 0) throw Error("Expected the opening export");
         return { ...world, epoch: expect.epoch, eventCursor: 1 };
       },
     },

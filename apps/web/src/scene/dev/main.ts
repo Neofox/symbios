@@ -13,6 +13,7 @@ import { labSession, LabTransport } from "../stream/lab.ts";
 import { loadLabStart, resumeLab } from "../stream/field-session.ts";
 import { sampleView } from "../render/field-overlay.ts";
 import { Hud } from "./hud.ts";
+import { loadCharts } from "./vegetation-charts.ts";
 import { calendarLabel } from "./readings.ts";
 import { bindCameraInput } from "./input.ts";
 
@@ -207,7 +208,7 @@ async function main(): Promise<void> {
     const target = document.createElement("input");
     target.type = "number";
     target.min = "0";
-    target.max = String(Math.floor(Number.MAX_SAFE_INTEGER / world.clock.stepMillis));
+    target.max = String(Math.min(run.end, Math.floor(Number.MAX_SAFE_INTEGER / world.clock.stepMillis)));
     target.step = "1";
     target.required = true;
     target.placeholder = "Go to tick";
@@ -225,7 +226,7 @@ async function main(): Promise<void> {
       if (!validate("Tick", tick).ok) return;
       run.pause();
       // A rewind requires a fresh Go state, including when an advance is already in flight.
-      if (tick < run.requestedTick) reconnect(tick);
+      if (tick < run.requestedTick && !start?.runDigest) reconnect(tick);
       else run.seek(tick);
       target.blur();
       refresh();
@@ -241,10 +242,30 @@ async function main(): Promise<void> {
     const reconnectButton = document.createElement("button");
     reconnectButton.textContent = "Reconnect";
     reconnectButton.onclick = () => reconnect();
+    const charts = document.createElement("section");
+    if (start?.runDigest) {
+      const panel = document.createElement("details");
+      panel.className = "card ecology";
+      panel.open = !matchMedia("(max-width: 760px)").matches;
+      const title = document.createElement("summary");
+      title.textContent = "Population history";
+      panel.append(title,charts);
+      hud.root.append(panel);
+      void loadCharts(charts,start,tick => { if (!run.error) run.seek(tick); })
+        .then(dispose => addEventListener("pagehide",dispose,{once:true}))
+        .catch((e: Error) => { charts.textContent = e.message; });
+    }
     const refresh = () => {
+      const tick = scene.fieldFrame?.tick;
+      if (tick !== undefined && charts.dataset.tick !== String(tick)) {
+        charts.dataset.tick = String(tick);
+        charts.dispatchEvent(new Event("sample"));
+      }
+      charts.inert = !!run.error;
+
       toggle.textContent = run.playing || run.destination !== undefined ? "Pause" : "Play";
       toggle.disabled = !scene.ready || !!run.error;
-      step.disabled = toggle.disabled || run.playing || run.destination !== undefined || run.busy;
+      step.disabled = tick === run.end || toggle.disabled || run.playing || run.destination !== undefined || run.busy;
       target.disabled = seek.disabled = toggle.disabled;
       layer.hidden = !nextLayer();
       speed.disabled = !!run.error;
@@ -369,6 +390,7 @@ async function main(): Promise<void> {
   };
 
   // ---- loop
+  const founders = new Set(start?.blocks.plants.map(p => p.ownerId));
   let framedSample = false;
   let hudFrame: LabFrame | undefined;
   let hudTimer = 0;
@@ -389,7 +411,7 @@ async function main(): Promise<void> {
       lab.advance(now, scene.ready && state === "live" && !document.hidden && scene.fieldFrame === lab.frame);
     }
     scene.frame(now, lab ? (!lab.error && (lab.playing || !!lab.destination) ? "playing" : "paused") : undefined);
-    if (now - statusTimer > 250) {
+    if (now - statusTimer > 250 || (lab && scene.fieldFrame !== hudFrame)) {
       statusTimer = now;
       banner(...describe());
     }
@@ -404,8 +426,9 @@ async function main(): Promise<void> {
         timeOfDay: store.environment?.timeOfDay ?? scene.timeOfDay,
         labState: lab ? (lab.error ? "stopped" : lab.playing || !!lab.destination ? "running" : "paused") : undefined,
         ...(start ? {
-          experiment: start.experiment,
+          experiment: start.experiment, founders,
           ...(scene.fieldFrame ? { sample: scene.fieldFrame } : {}),
+          plantStock: (id: string) => sync.store?.plant(id)?.products.map(p => p.itemType+" · "+p.fill).join(", "),
           plantLabel: (id: string) => {
             const plant = store.entities.get(id);
             return plant?.label ?? plant?.assetId.split(".").at(-1)?.replaceAll("_", " ");

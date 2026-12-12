@@ -75,10 +75,31 @@ const CSS = `
  .hud.lab .tl{width:calc(100% - 48px);max-height:28vh;top:8px;left:8px;padding:8px 14px}
  .hud.lab .tl h1{font-size:15px;margin-bottom:3px}
  .hud.lab .tl .site{display:inline-block;margin:4px 8px 1px 0;font-size:13px}
- .hud.lab .bed{display:inline}
- .hud.lab dl{grid-template-columns:auto 1fr auto 1fr;font-size:10px;column-gap:5px;row-gap:1px}
+ .hud.lab .bed{display:inline}.hud.lab .plant .bed{display:block}
+ .hud.lab dl{grid-template-columns:auto 1fr auto 1fr;font-size:11px;column-gap:6px;row-gap:1px}
  .hud.lab .plant{margin-top:4px;padding-top:3px}
  .hud.lab .bl{left:8px;bottom:8px;gap:4px;padding:6px}
+}
+.hud.lab .ecology{right:14px;top:14px;background:#fbf6e9f5;border:1px solid #bba98a;box-shadow:0 2px 12px #201c1830;width:278px;max-height:calc(100% - 74px);overflow:auto;font:12px/1.35 system-ui,sans-serif}
+.hud.lab .ecology::before,.hud.lab .ecology::after{display:none}
+.hud.lab .ecology summary{font:600 17px/1.4 Georgia,serif;cursor:pointer}
+.hud.lab .ecology details summary{font:12px/1.4 system-ui,sans-serif;color:#615a4e}
+.hud.lab .ecology select{margin:8px 6px 2px 0;text-transform:capitalize;max-width:46%;font:12px system-ui,sans-serif}
+.hud.lab .ecology .row{font:12px/1.5 system-ui,sans-serif;margin-top:6px}
+.hud.lab .ecology svg{display:block;width:100%;height:46px;background:#ede8d8;color:#236351;cursor:crosshair}
+.hud.lab .ecology input{width:100%;accent-color:#236351;margin:5px 0 -5px;padding:0}
+.hud.lab table{width:100%;text-align:right;border-collapse:collapse;font-variant-numeric:tabular-nums;margin:8px 0}
+.hud.lab th,.hud.lab td{border-bottom:1px solid #e3d9c6;padding:3px 0}
+.hud.lab tr>:first-child{text-align:left;text-transform:capitalize}
+.hud.lab .tl summary{cursor:pointer;font:600 12px/1.6 system-ui,sans-serif;margin-top:6px}
+.hud.lab .trace{font:11px/1.45 system-ui,sans-serif;margin:8px 0;color:#615a4e}
+.hud.lab .trace b{color:#386341}
+.hud.lab .trace div+div{margin-top:4px}
+@media(max-width:760px){
+ .hud.lab .ecology{right:8px;top:auto;bottom:134px;max-height:50vh;width:calc(100% - 46px);padding:7px 14px}
+ .hud.lab .ecology:not([open]){width:auto}
+ .hud.lab .ecology summary{font-size:15px}
+ .hud.lab .ecology svg{height:32px}
 }
 @media(pointer:coarse){.hud select,.hud button{min-height:36px}}
 @media(max-height:520px){.hud .tl{max-height:calc(100% - 120px)}.hud .br{display:none}}
@@ -99,6 +120,8 @@ export interface HudButtons {
 
 export class Hud {
   readonly root: HTMLDivElement;
+  #head = "";
+  #body = "";
   readonly #status: HTMLDivElement;
   readonly #creature: HTMLDivElement;
   readonly #metrics: HTMLDivElement;
@@ -183,6 +206,8 @@ export class Hud {
     labState: "running" | "paused" | "stopped" | undefined;
     experiment?: LabExperiment;
     sample?: LabFrame;
+    founders?: ReadonlySet<string>;
+    plantStock?(id:string): string | undefined;
     plantLabel?(id: string): string | undefined;
     calendar: string | undefined;
     environment: Environment | undefined;
@@ -202,12 +227,31 @@ export class Hud {
       head = `<h1><span>${esc(caseId.replaceAll("_", " "))}</span><span class="badge" style="background:${color}">${badge}</span></h1>
 <div class="row"><span>${arm === "single" ? "World Lab" : esc(arm)}</span><span>Tick ${args.tick.toLocaleString("en-US")}</span></div>`;
       if (args.sample) {
-        const r = fieldReadings(args.sample);
+        const r = fieldReadings(args.sample, args.founders);
         body = `<div class="site">${esc(r.material ?? r.status ?? "")}${r.region ? " · " + esc(r.region) : ""}</div>
-<div class="bed">Block ${esc(r.location)}</div>${fieldList(r.fields)}`;
+<div class="bed">Block ${esc(r.location)}</div>`;
+        if (args.sample.vegetation && !r.plants.length) body += '<div class="plant"><strong>Empty bed</strong></div>';
         for (const p of r.plants) {
-          body += `<div class="plant"><strong title="${esc(p.id)}">${esc(args.plantLabel?.(p.id) ?? p.id)}<span class="cond">${esc(p.condition)} condition</span></strong>
-${fieldList([["Condition limit", p.limit], ["Water uptake", p.water], ["Nutrient uptake", p.nutrients]])}</div>`;
+          const stock = args.plantStock?.(p.id);
+          body += `<div class="plant"><strong>${esc(args.plantLabel?.(p.id) ?? p.name)} · ${esc(p.stage)}<span class="cond" title="Condition">${esc(p.condition)}</span></strong>
+<div class="bed">${esc(p.id)} · ${esc(p.age)}</div>
+${stock ? `<div class="bed">${esc(stock)}</div>` : ""}
+${p.pending ? fieldList([["Biomass", p.mass]]) + '<div class="hint">Awaiting first root sample</div>' :
+fieldList([["Strongest limit", p.limit],["Biomass",p.mass],["Light · before → after",p.light], ["Water grant / need", p.water], ["N grant / need", p.nutrients],["Rival demand",p.rivals]])}</div>`;
+        }
+        if (args.sample.vegetation && !r.status) {
+          const wasOpen = this.#creature.querySelector("details")?.open ?? !matchMedia("(max-width:640px)").matches;
+          body += fieldList(r.fields.slice(0,2)) +
+            `<details ${wasOpen ? "open" : ""}><summary>Soil and weather</summary>${fieldList(r.fields.slice(2))}</details>`;
+        } else body += fieldList(r.fields);
+        if (args.sample.lineage?.length) {
+          const entry = args.sample.lineage.at(-1)!;
+          const source = entry.source;
+          const bed = source.support;
+          body += `<div class="trace"><b>Seed lineage · ${esc(entry.transition)}</b>
+<div>Lot ${source.cohortTick} · ordinal ${source.ordinal} · (${bed.x}, ${bed.y}, ${bed.z})</div>
+<div>${esc([entry.parentId,entry.ownerId].filter(Boolean).join(" → "))}</div>
+<div>${args.sample.lineage.map(e=>esc(e.transition)).join(" → ")}</div></div>`;
         }
         body += '<div class="hint">Select ground or a plant to inspect its bed.</div>';
       } else body = '<div class="hint">Waiting for matching field readings.</div>';
@@ -235,9 +279,15 @@ ${fieldList([["Condition limit", p.limit], ["Water uptake", p.water], ["Nutrient
     const ev = args.events.filter(({ payload }) => payload.type !== "blocks_changed" || payload.cause !== "flow").slice(-2).reverse();
     if (!args.experiment && ev.length) body += `<div class="ev">${ev.map((e) => `<div>#${e.seq} ${esc(describe(e))}</div>`).join("")}</div>`;
     if (args.warnings.length) body += `<div class="ev warn">${args.warnings.slice(-2).map((w) => `<div title="${esc(w)}">${esc(w)}</div>`).join("")}</div>`;
-    this.#status.innerHTML = head;
-    this.#creature.innerHTML = body;
-    this.#status.append(this.#creature);
+    if (head !== this.#head || body !== this.#body) {
+      const scroll = this.#status.scrollTop;
+      this.#head = head;
+      this.#body = body;
+      this.#status.innerHTML = head;
+      this.#creature.innerHTML = body;
+      this.#status.append(this.#creature);
+      this.#status.scrollTop = scroll;
+    }
     const m = args.metrics;
     this.#metrics.innerHTML = `rev ${info.revision ?? "–"} · seq ${info.eventCursor} · resyncs ${info.resyncCount}<br>
 ${esc(info.detail)}<br>

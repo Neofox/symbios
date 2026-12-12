@@ -279,6 +279,13 @@ export class StreamDriver {
     for (const l of this.#listeners) l.blockSummary?.(epoch, cursor, blocks, wall);
   }
 
+  /** A private Lab seek opens a new isolated log at a saved checkpoint.
+   * Its snapshot establishes a baseline, with no live history to backfill. */
+  restartLabHistory(): void {
+    this.#tracker = new StreamTracker(this.#protocolVersion);
+    this.#clearHistory();
+  }
+
   #clearHistory(): void {
     this.#request = undefined;
     this.#failedBackfills = 0;

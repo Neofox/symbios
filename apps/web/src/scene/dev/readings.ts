@@ -4,16 +4,30 @@ import { sameSupport } from "../stream/field-session.ts";
 const percent = (permille: number): string => `${permille / 10}%`;
 const quantity = new Intl.NumberFormat("en-US").format;
 
-export function fieldReadings(frame: LabFrame) {
+export function fieldReadings(frame: LabFrame, founders?: ReadonlySet<string>) {
   const p = frame.probe;
   const bed = p.status === "ok" ? p.sample.support : p.support;
   const location = `${bed.x}, ${bed.y}, ${bed.z}`;
   const fields: [string, string][] = [];
   const plants = frame.plants.filter(plant => sameSupport(bed, plant.support)).map(plant => ({
+    // Soil allocates before the germination step. Age-zero recruits
+    // have no opening sample, unlike the authored starting owners.
+    pending: plant.ageMs === 0 && frame.tick > 0 && !founders?.has(plant.ownerId),
+    name: plant.species.replace(/^flora\./,"").replaceAll("_"," "),
+    stage: plant.stage, mass: quantity(plant.biomass),
+    age: quantity(plant.ageMs/3600000) + " h",
+    light: percent(plant.lightPermille) + " → " + percent(plant.effectiveLightPermille),
+    rivals: quantity(plant.competingWaterMl) + " mL · " + quantity(plant.competingNutrients) + " N",
     id: plant.ownerId, condition: percent(plant.conditionPermille), limit: plant.limitingFactor.replaceAll("_", " "),
     water: `${quantity(plant.waterUptakeMl)} / ${quantity(plant.waterRequestedMl)} mL`,
     nutrients: `${quantity(plant.nutrientsTaken)} / ${quantity(plant.nutrientsRequested)}`,
   }));
+  const v = frame.vegetation;
+  if (v && sameSupport(v.support,bed)) {
+    const seeds = v.cohorts.reduce((n,c)=>n+c.count,0);
+    fields.push(["Seed bank", `${seeds} seed${seeds===1?"":"s"} · ${v.cohorts.length} cohort${v.cohorts.length===1?"":"s"}`],
+      ["Litter", `${quantity(v.litterMass)} mass · ${quantity(v.litterNutrients)} N`]);
+  }
   if (p.status !== "ok") return { location, status: p.status === "unknown" ? "No sampled surface" : "Outside map",
     region: undefined, material: undefined, fields, plants: [] };
   const s = p.sample, soil = s.soil;

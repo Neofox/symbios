@@ -57,7 +57,7 @@ func TestW3FieldSocketProjectionIsReadOnly(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	v := newFieldView(start, inputs, data.Entities)
+	v := newFieldView(start, inputs)
 	_, err = runtime.RunLabWithInputs(data, 18000, func() time.Time { return time.Unix(1800000000, 0) }, inputs, func(s *world.State, _ []contracts.WorldEvent) error {
 		if s.Tick != 18000 {
 			return nil
@@ -124,7 +124,7 @@ func TestW3FieldSocketSelectedPlantBeyondCap(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	v := newFieldView(start, runtime.LabInputs{}, data.Entities)
+	v := newFieldView(start, runtime.LabInputs{})
 	bed := world.Cell{X: 79, Y: 3, Z: 31}
 	const epoch = "ep_00000000000000000001"
 	f := v.sampleFrame(s, epoch, bed)
@@ -142,10 +142,15 @@ func TestW3FieldSocketSelectedPlantBeyondCap(t *testing.T) {
 			t.Errorf("missing selected or nearby plant %s", id)
 		}
 	}
-	for i := 1; i < len(f.Plants); i++ {
-		if f.Plants[i-1].OwnerID >= f.Plants[i].OwnerID {
-			t.Fatal("duplicate or unordered plant")
+	if f.Plants[0].OwnerID != "ent_remote1" {
+		t.Fatal("selected owner is not first")
+	}
+	seen := map[contracts.PlantKey]bool{}
+	for _, p := range f.Plants {
+		if seen[p.OwnerID] {
+			t.Fatal("duplicate plant")
 		}
+		seen[p.OwnerID] = true
 	}
 	f2 := v.sampleFrame(s, epoch, bed)
 	if !slices.Equal(f.Plants, f2.Plants) {
