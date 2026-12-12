@@ -104,8 +104,8 @@ func (b *receiptBook) removeSeed(k c.LabTraceSelection) {
 	b.regions(pos, k.Species, func(key populationKey) { b.population(key).Seeds-- })
 }
 
-// A nonzero draw can stop in the launch column only at the first crossing.
-// Require both a real obstruction at fruit height and the original support.
+// Receipts give the landing, not the random draw. Check that at least one
+// legal nonzero draw can reach it, including draws clipped by a wall.
 // Probe the most recent restored terrain. Solid edits have their own pins.
 func validLanding(p c.SpeciesProfile, from, to c.BlockPos, terrain func(world.Cell) world.LabTerrainCell) bool {
 	dx, dz, r := to.X-from.X, to.Z-from.Z, p.DispersalRadius
@@ -146,21 +146,57 @@ func validLanding(p c.SpeciesProfile, from, to c.BlockPos, terrain func(world.Ce
 			return false
 		}
 	}
-	if dx != 0 || dz != 0 {
+	// Most landings come from the direct draw. If it fails, a longer
+	// vector may enter the target cell along a different line and stop
+	// there. The species radius is bounded to sixteen blocks.
+	if (dx != 0 || dz != 0) && flightEndsAt(start, bed, int(dx), int(dz), terrain) {
 		return true
 	}
-	if to != from {
-		return false
-	}
-	for x := -1; x <= 1; x++ {
-		for z := -1; z <= 1; z++ {
-			if x == 0 && z == 0 || int64(x*x+z*z) > r*r {
+	for x := -r; x <= r; x++ {
+		for z := -r; z <= r; z++ {
+			if x*x+z*z <= dx*dx+dz*dz || x*x+z*z > r*r {
 				continue
 			}
-			if terrain(world.Cell{X: start.X + x, Y: start.Y, Z: start.Z + z}).Solid {
+			if flightEndsAt(start, bed, int(x), int(z), terrain) {
 				return true
 			}
 		}
 	}
 	return false
+}
+
+// Walk the horizontal ray from one cell centre to another. Each successive
+// face crossing is a half step, then full steps along that axis. Scale both
+// times by 2*|dx|*|dz| for exact corner ties. A zero component keeps the
+// other axis's crossing time at zero, so only that axis advances.
+func flightEndsAt(pos, target world.Cell, dx, dz int, terrain func(world.Cell) world.LabTerrainCell) bool {
+	sx, sz := cmp.Compare(dx, 0), cmp.Compare(dz, 0)
+	nx, nz := dx*sx, dz*sz
+	endX, endZ := pos.X+dx, pos.Z+dz
+	tx, tz := nz, nx
+	for pos.X != endX || pos.Z != endZ {
+		next := pos
+		stepX, stepZ := tx <= tz, tz <= tx
+		if stepX {
+			next.X += sx
+			tx += 2 * nz
+		}
+		if stepZ {
+			next.Z += sz
+			tz += 2 * nx
+		}
+		if stepX && stepZ && (terrain(world.Cell{X: next.X, Y: pos.Y, Z: pos.Z}).Solid ||
+			terrain(world.Cell{X: pos.X, Y: pos.Y, Z: next.Z}).Solid) {
+			break
+		}
+		cell := terrain(next)
+		if !cell.Inside {
+			return false
+		}
+		if cell.Solid {
+			break
+		}
+		pos = next
+	}
+	return pos == target
 }

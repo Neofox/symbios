@@ -6,6 +6,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -23,15 +24,15 @@ func TestW4Verification(t *testing.T) {
 		t.Fatal(err)
 	}
 	path := filepath.Join(dir, "dense")
-	save := func(file string, raw []byte) {
+	save := func(path, file string, raw []byte) {
 		if err := os.WriteFile(filepath.Join(path, file), raw, 0600); err != nil {
 			t.Fatal(err)
 		}
 	}
 	report := evidence(t, path, "report.json")
 	t.Run("missing-opening", func(t *testing.T) {
-		defer save("report.json", report)
-		defer save("checkpoints.json", evidence(t, path, "checkpoints.json"))
+		defer save(path, "report.json", report)
+		defer save(path, "checkpoints.json", evidence(t, path, "checkpoints.json"))
 		r, err := c.Decode[c.LabReport](report)
 		if err != nil {
 			t.Fatal(err)
@@ -43,7 +44,7 @@ func TestW4Verification(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		save("checkpoints.json", index)
+		save(path, "checkpoints.json", index)
 		for i, f := range r.Vegetation.Files {
 			if f.File == "checkpoints.json" {
 				r.Vegetation.Files[i].Digest = digest(index)
@@ -53,7 +54,7 @@ func TestW4Verification(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		save("report.json", changed)
+		save(path, "report.json", changed)
 		if err := verifyVegetation(dir); err == nil || !strings.Contains(err.Error(), "incomplete vegetation checkpoints") {
 			t.Fatalf("missing opening checkpoint: %v", err)
 		}
@@ -62,6 +63,19 @@ func TestW4Verification(t *testing.T) {
 		name, file string
 		corrupt    func([][]byte) [][]byte
 	}{
+		{"owner nutrients", "owners.csv", func(rows [][]byte) [][]byte {
+			// Redistribute stock between opening owners without changing the total.
+			for i, delta := range []int{-1, 1} {
+				f := bytes.Split(rows[i+1], []byte(","))
+				n, err := strconv.Atoi(string(f[9]))
+				if err != nil || n < 1 || string(f[0]) != "0" {
+					t.Fatal("expected opening nutrient stock")
+				}
+				f[9] = []byte(strconv.Itoa(n + delta))
+				rows[i+1] = bytes.Join(f, []byte(","))
+			}
+			return rows
+		}},
 		{"fraction", "budgets.csv", func(rows [][]byte) [][]byte {
 			rows[2] = bytes.Replace(rows[2], []byte(",0,0,"), []byte(",1,1,"), 1)
 			return rows
@@ -93,11 +107,17 @@ func TestW4Verification(t *testing.T) {
 		}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
+			path, report := path, report
+			if tc.file == "owners.csv" {
+				// Avoid the dense/expanded byte comparison masking a missed checkpoint mismatch.
+				path = filepath.Join(dir, "sparse")
+				report = evidence(t, path, "report.json")
+			}
 			raw := evidence(t, path, tc.file)
-			defer save(tc.file, raw)
-			defer save("report.json", report)
+			defer save(path, tc.file, raw)
+			defer save(path, "report.json", report)
 			bad := bytes.Join(tc.corrupt(bytes.Split(raw, []byte("\n"))), []byte("\n"))
-			save(tc.file, bad)
+			save(path, tc.file, bad)
 			r, err := c.Decode[c.LabReport](report)
 			if err != nil {
 				t.Fatal(err)
@@ -116,7 +136,7 @@ func TestW4Verification(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			save("report.json", changed)
+			save(path, "report.json", changed)
 			if err := verifyVegetation(dir); err == nil {
 				t.Fatal("accepted corrupt evidence")
 			}
@@ -381,6 +401,30 @@ func TestW4VerificationClippedLanding(t *testing.T) {
 	far.X += 1 << 32
 	if validLanding(profile, from, from, flat) || validLanding(profile, from, from, diagonal) || validLanding(profile, from, other, block) || validLanding(profile, from, far, block) {
 		t.Fatal("accepted impossible seed flight")
+	}
+}
+
+func TestW4VerificationSeedFlight(t *testing.T) {
+	from := bed(3, 1, 3)
+	profile := c.SpeciesProfile{AllowedSoils: []c.BlockMaterialSlug{"grass"}, DispersalRadius: 3, Stages: []c.StageProfile{{Stage: "fruiting", Height: 2}}}
+	wall := func(p world.Cell) world.LabTerrainCell {
+		return world.LabTerrainCell{Inside: true, Solid: p.Y == 1 || p.Y == 3 && p.X == 4, Soil: "grass"}
+	}
+	if validLanding(profile, from, bed(5, 1, 3), wall) {
+		t.Error("accepted flight through continuous wall at fruit height")
+	}
+
+	// The direct diagonal hits the north face at a corner. The legal
+	// (2,-1) draw moves east then north and clips just before its last step.
+	corner := func(p world.Cell) world.LabTerrainCell {
+		return world.LabTerrainCell{Inside: true, Solid: p.Y == 1 || p.Y == 3 && p.Z == 2 && (p.X == 3 || p.X == 5), Soil: "grass"}
+	}
+	if !validLanding(profile, from, bed(4, 1, 2), corner) {
+		t.Error("rejected clipped flight that reaches a blocked diagonal")
+	}
+	profile.DispersalRadius = 2
+	if validLanding(profile, from, bed(4, 1, 2), corner) {
+		t.Error("accepted blocked diagonal with no legal longer draw")
 	}
 }
 

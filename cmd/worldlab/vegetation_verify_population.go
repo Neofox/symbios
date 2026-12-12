@@ -116,7 +116,11 @@ func (a *inspection) populationRows(s c.LabVegetationSample, restored *world.Sta
 // checkpoint also compare them with independently restored private records.
 func (a *inspection) ownerRows(s c.LabVegetationSample, cns *census, restored *world.State) error {
 	b, t := &a.receipts, s.Tick
-	var actual []c.LabPlant
+	type ownerStock struct {
+		plant     c.LabPlant
+		nutrients int64
+	}
+	var actual []ownerStock
 	if restored != nil {
 		// A covered bed can hold dormant seed without receiving a crown.
 		// Terrain-changing actions are pinned comparisons.
@@ -124,12 +128,15 @@ func (a *inspection) ownerRows(s c.LabVegetationSample, cns *census, restored *w
 		for face := range b.members {
 			a.exposed[face] = restored.LabExposedSoil(cellAt(face))
 		}
-		restored.LabPlants(func(p c.LabPlant, _ int64) { actual = append(actual, p) })
+		restored.LabPlants(func(p c.LabPlant, nutrients int64) {
+			actual = append(actual, ownerStock{p, nutrients})
+		})
 	}
 	for q := a.owners; q.at(t); q.advance() {
 		p := c.LabPlant{OwnerID: c.PlantKey(q.fields[1]), Species: c.Slug(q.fields[2]), Stage: c.GrowthStage(q.fields[3]), Support: q.pos(4), AgeMs: q.number(7), Biomass: q.number(8), ConditionPermille: q.number(10), LightPermille: q.number(11), EffectiveLightPermille: q.number(12), WaterRequestedMl: q.number(13), WaterUptakeMl: q.number(14), CompetingWaterMl: q.number(15), NutrientsRequested: q.number(16), NutrientsTaken: q.number(17), CompetingNutrients: q.number(18), LimitingFactor: c.Slug(q.fields[19]), SubmergedTicks: c.Tick(q.number(20))}
+		nutrients := q.number(9)
 		if restored != nil {
-			if len(actual) == 0 || p != actual[0] {
+			if len(actual) == 0 || (ownerStock{p, nutrients}) != actual[0] {
 				return fmt.Errorf("restored owner mismatch %s", p.OwnerID)
 			}
 			actual = actual[1:]
@@ -144,7 +151,7 @@ func (a *inspection) ownerRows(s c.LabVegetationSample, cns *census, restored *w
 			return fmt.Errorf("two stems at %v", pos)
 		}
 		cns.plants[pos] = p
-		cns.stock = cns.stock.add(amount{p.Biomass, q.number(9)})
+		cns.stock = cns.stock.add(amount{p.Biomass, nutrients})
 		if t == 0 {
 			if b.owners[id] != nil {
 				return fmt.Errorf("duplicate opening owner")
