@@ -30,9 +30,32 @@ export class WorldStore {
     this.maxRecentEvents = maxRecentEvents;
   }
 
+  // A driver used without BlockSync retains immediate entity semantics.
+  #plants: Map<string, Entity> | undefined;
+
+  stagePlants(): void {
+    this.#plants = new Map();
+  }
+
+  /** Capture this exact projection: more deltas can arrive while HTTP catches up. */
+  plantProjection(): ReadonlyMap<string, Entity> {
+    return new Map(this.#plants);
+  }
+
+  publishPlants(plants: ReadonlyMap<string, Entity>): void {
+    for (const [id, e] of this.entities) if (e.growth) this.entities.delete(id);
+    for (const [id, e] of plants) this.entities.set(id, e);
+  }
+
+  #upsert(e: Entity): void {
+    const target = e.growth && this.#plants ? this.#plants : this.entities;
+    target.set(e.id, structuredClone(e));
+  }
+
   applySnapshot(s: WorldSnapshot): void {
-    this.entities.clear();
-    for (const e of s.entities) this.entities.set(e.id, structuredClone(e));
+    this.#plants?.clear();
+    for (const [id, e] of this.entities) if (!this.#plants || !e.growth) this.entities.delete(id);
+    for (const e of s.entities) this.#upsert(e);
     this.environment = structuredClone(s.environment);
     this.status = structuredClone(s.status);
     this.worldId = s.worldId;
@@ -44,15 +67,19 @@ export class WorldStore {
 
   /** Applies upserts, then poses, then removals (ADR 0005 rule 2). */
   applyDelta(d: EntityDelta): void {
-    for (const e of d.upserts ?? []) this.entities.set(e.id, structuredClone(e));
+    for (const e of d.upserts ?? []) this.#upsert(e);
     for (const p of d.poses ?? []) {
-      const e = this.entities.get(p.entityId);
+      const staged = this.#plants?.get(p.entityId);
+      const e = staged ? { ...staged } : this.entities.get(p.entityId);
+      if (staged && e) this.#plants!.set(p.entityId, e);
       if (!e) continue;
       e.transform = structuredClone(p.transform);
       if (p.activity) e.activity = structuredClone(p.activity);
       else delete e.activity;
     }
-    for (const id of d.removals ?? []) this.entities.delete(id);
+    for (const id of d.removals ?? []) {
+      if (!this.#plants?.delete(id)) this.entities.delete(id);
+    }
     if (d.environment) this.environment = structuredClone(d.environment);
     if (d.status) this.status = structuredClone(d.status);
     this.revision = d.revision;

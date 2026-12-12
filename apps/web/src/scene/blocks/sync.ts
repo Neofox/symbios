@@ -1,6 +1,9 @@
-import type { BlockPos, BlockRules, BlockSummary, BlockWorld, Epoch, WorldEvent, WorldId } from "@symbios/contracts";
+import type { BlockPos, BlockRules, BlockSummary, BlockWorld, Entity, Epoch, PlantKey, WorldEvent, WorldId } from "@symbios/contracts";
 import { ObserverBlocksError, type BlocksExpectation } from "../../observer.ts";
 import type { ConnectionInfo, EventBaselineReason, StreamListener } from "../stream/driver.ts";
+import { PlantBatch } from "./plant-batch.ts";
+import { joinedChange } from "./events.ts";
+import type { WorldStore } from "../stream/world-store.ts";
 import { measure } from "../timing.ts";
 import { BlockStore, type AppliedChange, type BlockChange, type CellBody } from "./store.ts";
 
@@ -13,6 +16,7 @@ export interface BlockSource {
 export interface BlockStream {
   addListener(listener: StreamListener): () => void;
   readonly info: Readonly<ConnectionInfo>;
+  readonly store?: WorldStore;
 }
 
 /**
@@ -44,9 +48,8 @@ export interface BlockSyncStatus {
 /**
  * A verified store handed to the scene. Rebuild only what is listed.
  * - baseline: the first store of an epoch. Every chunk and body is listed; replace everything.
- * - edit: one durable change, verified by its chunk stamps. `changedCells` lists its writes. It
- *   may touch no chunk (a clear or a gather); it is published all the same, so every publication
- *   follows the one before it.
+ * - edit: one durable change verified by its chunk stamps, or a complete plant batch plus
+ *   subsequent edits through its matching summary. Joined edits use whole-chunk diffs.
  * - reload: a full download that replaced the previous store of the same epoch, diffed by chunk
  *   fingerprint, by body and by cleared scenery.
  */
@@ -72,6 +75,8 @@ export interface BlockPublication {
    * reload the props whose `cleared` flipped. Read the state from `store.isCleared`.
    */
   readonly changedScenery: readonly string[];
+  /** Added, changed and retired owners. A baseline replaces the entire layer. */
+  readonly changedPlants?: readonly PlantKey[];
 }
 
 export interface BlockSyncListener {
@@ -120,6 +125,8 @@ interface Recovery {
   /** Changes of events delivered after `from`, kept until a candidate is published. */
   readonly from: number;
   readonly buffer: Map<number, BlockChange>;
+  /** Cursors inside a completed batch are never valid download boundaries. */
+  readonly prefixes: Set<number>;
   cancelTimer: (() => void) | undefined;
   /** A download request of the current generation is outstanding (not its verification). */
   downloading: boolean;
@@ -128,6 +135,7 @@ interface Recovery {
 interface Summary {
   readonly eventCursor: number;
   readonly blocks: BlockSummary;
+  readonly plants: ReadonlyMap<string, Entity> | undefined;
 }
 
 const message = (e: unknown): string => (e instanceof Error ? e.message : String(e));
@@ -175,6 +183,10 @@ export class BlockSync {
   #gen = 0;
   #stream: number | undefined;
 
+  readonly #batch = new PlantBatch();
+  #lastPartWall = 0;
+  /** The scene stays on these cursors while we stage a complete diff and later actions. */
+  #staged: { cursor: number; revision: number | undefined } | undefined;
   #mirror: BlockStore | undefined;
   #cursor = 0;
   #blockRevision: number | undefined;
@@ -184,6 +196,8 @@ export class BlockSync {
   #matched = false;
   #replaying = false;
   #summary: Summary | undefined;
+  #world: WorldStore | undefined;
+  #matchedPlants: Summary["plants"];
 
   #recovery: Recovery | undefined;
   #gaveUp = false;
@@ -215,8 +229,8 @@ export class BlockSync {
       state: this.#state,
       detail: this.#detail,
       epoch: this.#epoch,
-      eventCursor: live ? this.#cursor : undefined,
-      blockRevision: live ? this.#blockRevision : undefined,
+      eventCursor: live ? this.#staged?.cursor ?? this.#cursor : undefined,
+      blockRevision: live ? (this.#staged ? this.#staged.revision : this.#blockRevision) : undefined,
       attempts: this.#attempts,
       downloads: this.#downloads,
     };
@@ -238,15 +252,24 @@ export class BlockSync {
     if (stream.info.epoch !== undefined) {
       throw new Error("BlockSync.attach: attach before the stream selects an epoch, so no event or summary is missed");
     }
+    this.#world = stream.store;
+    this.#world?.stagePlants();
     return stream.addListener({
       epoch: (epoch) => this.#onEpoch(epoch),
       hello: () => this.#onHello(),
       eventBaseline: (cursor, reason) => this.#onBaseline(cursor, reason),
       snapshot: (s) => this.#onSnapshot(s.epoch),
-      event: (e) => this.#onEvent(e),
+      event: (e, wall) => {
+        if (e.payload.type === "blocks_changed" && e.payload.plants) this.#lastPartWall = wall;
+        this.#onEvent(e);
+      },
+      checkTimeout: (wall, threshold) => {
+        if ((this.#batch.pending || this.#staged) && wall - this.#lastPartWall > threshold) this.#breakBatch();
+      },
       blockSummary: (epoch, cursor, blocks) => this.observeSummary(epoch, cursor, blocks),
       connection: (info) => {
         if (info.phase === "fatal") this.#die(info.detail);
+        if (info.phase === "stale" || info.phase === "disconnected" || info.phase === "resyncing") this.#breakBatch();
       },
     });
   }
@@ -259,7 +282,7 @@ export class BlockSync {
     this.#ready = true;
     this.#stream ??= eventCursor;
     if (this.#summary === undefined || eventCursor >= this.#summary.eventCursor) {
-      this.#summary = { eventCursor, blocks: { revision: blocks.revision, fingerprint: blocks.fingerprint } };
+      this.#summary = { eventCursor, plants: this.#world?.plantProjection(), blocks: { revision: blocks.revision, fingerprint: blocks.fingerprint } };
     }
     this.#ensure();
     this.#check();
@@ -281,6 +304,7 @@ export class BlockSync {
 
   #onEpoch(epoch: Epoch): void {
     if (epoch === this.#epoch) return;
+    this.#batch.reset();
     this.#epoch = epoch;
     this.#ready = false;
     this.#gaveUp = false;
@@ -292,8 +316,19 @@ export class BlockSync {
     if (!this.#fatal) this.#setState("loading", `epoch ${epoch}: waiting for its snapshot`);
   }
 
+  #breakBatch(): boolean {
+    if (this.#fatal) return false;
+    if (!this.#batch.pending && !this.#staged) {
+      const r = this.#recovery;
+      if (!r || ![...r.buffer.values()].some(change => change.plants)) return false;
+    }
+    this.#summary = undefined;
+    this.#begin(this.#batch.lastSeq ?? this.#stream!, "interrupted plant batch", true);
+    return true;
+  }
+
   #onHello(): void {
-    if (this.#fatal) return;
+    if (this.#fatal || this.#breakBatch()) return;
     // A reconnection is a fresh chance for a recovery that gave up.
     if (this.#gaveUp) {
       this.#gaveUp = false;
@@ -331,17 +366,28 @@ export class BlockSync {
       this.#stream = e.seq - 1;
       if (this.#ready) this.#begin(this.#stream, missing, true);
     }
+    this.#stream = e.seq;
+    // A verified download may already include the backfill, even starting mid-diff.
+    if ((this.#mirror && e.seq <= this.#cursor) || (this.#recovery && e.seq <= this.#recovery.from)) return;
     let change: BlockChange | undefined;
     try {
-      change = this.#changeOf(e);
+      if (e.worldId !== this.#worldId) throw Error("wrong world");
+      const events = this.#batch.push(e);
+      if (!events) {
+        this.#recovery?.prefixes.add(e.seq);
+        return;
+      }
+      change = joinedChange(events, this.#changeOf);
+      if (this.#mirror && events[0]!.seq === this.#cursor + 1) this.#advance(e.seq, change);
     } catch (err) {
       // Unreadable: no candidate can apply it, so the next download must already hold it.
-      this.#stream = e.seq;
-      if (this.#ready) this.#begin(e.seq, `event ${e.seq}: unreadable block change: ${message(err)}`, true);
+      // One reload covers the entire orphaned suffix, including frames still in transit.
+      const edits = e.payload.type === "blocks_changed" && e.payload.plants;
+      const through = edits && edits.part > 0 && edits.part < edits.parts && edits.parts <= 1024
+        ? e.seq + edits.parts - edits.part - 1 : e.seq;
+      if (this.#ready) this.#begin(through, `event ${e.seq}: unreadable block change: ${message(err)}`, true);
       return;
     }
-    this.#stream = e.seq;
-    if (this.#mirror !== undefined && e.seq === this.#cursor + 1) this.#advance(e.seq, change);
     const r = this.#recovery;
     if (r !== undefined && change !== undefined && e.seq > r.from) r.buffer.set(e.seq, change);
     this.#check();
@@ -360,15 +406,20 @@ export class BlockSync {
       applied = this.#mirror!.applyChange(change, seq);
     } catch (err) {
       const detail = `event ${seq}: ${message(err)}`;
-      if (this.#verified) this.#begin(seq - 1, detail);
+      if (this.#verified) this.#begin(change.plants ? seq : seq - 1, detail);
       else this.#fail(detail);
       return;
     }
+    if (change.plants) {
+      this.#staged ??= { cursor: this.#cursor, revision: this.#blockRevision };
+    }
+    // A match earlier in the replay buffer cannot vouch for a later staged edit.
+    if (this.#staged) this.#matched = false;
     const previous = this.#mirror;
     this.#mirror = applied.store;
     this.#cursor = seq;
     this.#blockRevision = seq;
-    if (this.#verified) {
+    if (this.#verified && !this.#staged) {
       this.#published = applied.store;
       this.#publish({
         kind: "edit",
@@ -393,23 +444,46 @@ export class BlockSync {
       this.#summary = undefined; // it describes an older state than the mirror's
       return;
     }
+    if (this.#staged && s.eventCursor > this.#cursor) return;
     // The world hash runs here only, and once per store: BlockStore caches it.
-    if (m.fingerprint === s.blocks.fingerprint) {
+    const mismatch = this.#staged && this.#blockRevision !== s.blocks.revision ? "block revision mismatch"
+      : m.fingerprint !== s.blocks.fingerprint ? `world fingerprint ${m.fingerprint} differs from the summary's ${s.blocks.fingerprint}`
+      : this.#namedMismatch(m, s.plants);
+    if (!mismatch) {
       this.#summary = undefined;
       this.#blockRevision = s.blocks.revision;
-      if (!this.#verified) {
+      this.#matchedPlants = s.plants;
+      if (!this.#verified || this.#staged) {
         this.#matched = true;
         if (!this.#replaying) this.#publishCandidate();
+      } else {
+        if (this.#matchedPlants) this.#world!.publishPlants(this.#matchedPlants);
+        this.#matchedPlants = undefined;
       }
       return;
     }
     // Kept for the next candidate: it is the authority's statement to compare against.
-    const detail = `world fingerprint ${m.fingerprint} differs from the summary's ${s.blocks.fingerprint} (block revision ${s.blocks.revision}, event ${s.eventCursor})`;
+    const detail = `${mismatch} (block revision ${s.blocks.revision}, event ${s.eventCursor})`;
     if (this.#verified) this.#begin(this.#stream ?? this.#cursor, detail);
     else this.#fail(detail);
   }
 
+  #namedMismatch(store: BlockStore, projection: Summary["plants"]): string | undefined {
+    if (!projection) return;
+    // Entity keys form the leading run in canonical owner order.
+    for (const p of store.plants) {
+      if (!p.ownerId.startsWith("ent_")) break;
+      const e = projection.get(p.ownerId);
+      if (e?.growth?.stage !== p.stage || e.assetId !== p.assetId) return "named plant mismatch " + p.ownerId;
+    }
+    for (const id of projection.keys()) {
+      if (this.#published?.plant(id) && !store.plant(id)) return "retired plant still visible " + id;
+    }
+  }
+
   #dropMirror(): void {
+    this.#staged = undefined;
+    this.#matchedPlants = undefined;
     this.#mirror = undefined;
     this.#verified = false;
     this.#matched = false;
@@ -436,7 +510,8 @@ export class BlockSync {
     this.#gaveUp = false;
     this.#attempts = 0;
     this.#gen++;
-    this.#recovery = { done: Promise.withResolvers<void>(), from, buffer: new Map(), cancelTimer: undefined, downloading: false };
+    this.#batch.reset();
+    this.#recovery = { prefixes: new Set(), done: Promise.withResolvers<void>(), from, buffer: new Map(), cancelTimer: undefined, downloading: false };
     const resync = this.#published !== undefined && this.#published.epoch === this.#epoch;
     this.#setState(resync ? "resyncing" : "loading", detail);
     this.#request();
@@ -505,10 +580,16 @@ export class BlockSync {
 
   #onVerified(gen: number, r: Recovery, store: BlockStore): void {
     if (gen !== this.#gen || r !== this.#recovery) return; // expired while it was verified
+    if (r.prefixes.has(store.eventCursor) || (this.#batch.pending && store.eventCursor >= this.#batch.firstSeq! &&
+      store.eventCursor < this.#batch.lastSeq!)) {
+      this.#fail("block download ends inside a plant batch");
+      return;
+    }
     if (store.eventCursor < r.from) {
       this.#fail(`block download at event ${store.eventCursor} is older than delivered event ${r.from}`);
       return;
     }
+    if (this.#batch.pending && store.eventCursor >= this.#batch.lastSeq!) this.#batch.reset();
     this.#mirror = store;
     this.#cursor = store.eventCursor;
     this.#verified = false;
@@ -519,7 +600,7 @@ export class BlockSync {
     this.#replaying = true;
     try {
       this.#check();
-      const through = this.#stream ?? this.#cursor;
+      const through = this.#batch.pending ? this.#batch.firstSeq! - 1 : this.#stream ?? this.#cursor;
       for (let seq = this.#cursor + 1; seq <= through && this.#mirror !== undefined; seq++) {
         this.#advance(seq, r.buffer.get(seq));
         this.#check();
@@ -574,13 +655,17 @@ export class BlockSync {
         changedChunks = undefined; // another volume: replace everything
       }
     }
-    const kind = changedChunks === undefined ? "baseline" : "reload";
+    const kind = changedChunks === undefined ? "baseline" : this.#verified ? "edit" : "reload";
+    const changedPlants = kind === "baseline" ? store.plants.map(p => p.ownerId) : previous!.changedPlants(store);
     if (changedChunks === undefined) {
       changedChunks = Array.from({ length: store.chunkCount }, (_, i) => i);
       const ids = new Set([...(previous?.water ?? []), ...store.water].map((b) => b.id));
       changedBodies = [...ids].sort((a, b) => (a < b ? -1 : a > b ? 1 : 0));
       changedScenery = store.clearedScenery();
     }
+    this.#staged = undefined;
+    if (this.#matchedPlants) this.#world!.publishPlants(this.#matchedPlants);
+    this.#matchedPlants = undefined;
     this.#published = store;
     this.#verified = true;
     this.#matched = false;
@@ -588,13 +673,14 @@ export class BlockSync {
     this.#end();
     // State first: a listener that reads the status, or fails, sees the sync live.
     this.#setState("live", `${kind} verified at event ${this.#cursor}`);
-    this.#publish({ kind, store, previous, changedChunks, changedBodies, changedCells: undefined, cellBodies: undefined, changedScenery });
+    this.#publish({ kind, store, previous, changedChunks, changedBodies, changedCells: undefined, cellBodies: undefined, changedScenery, changedPlants });
   }
 
   #die(detail: string): void {
     if (this.#fatal) return;
     this.#fatal = true;
     this.#end();
+    this.#batch.reset();
     this.#dropMirror();
     this.#gen++;
     this.#setState("fatal", detail);

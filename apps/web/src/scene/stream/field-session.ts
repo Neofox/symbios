@@ -2,6 +2,7 @@ import {
   CURRENT_PROTOCOL_VERSION, parse, validate, type BlockPos, type LabExperiment, type LabFrame,
   type LabRequest, type LabStart, type StreamMessage,
 } from "@symbios/contracts";
+import { PlantBatch } from "../blocks/plant-batch.ts";
 import { BlockStore } from "../blocks/store.ts";
 import { validateBlockAssets } from "../render/block-assets.ts";
 import { islandPalette } from "../voxel/palette.ts";
@@ -54,6 +55,8 @@ export class FieldSession {
   #cursor = 1; // world_started is included in the initial snapshot
   #tick = -1;
   #target: number | undefined = 0;
+  readonly #batch = new PlantBatch();
+  #blockRevision = 0;
   #messages: StreamMessage[] = [];
   #sample: LabFrame | undefined;
   #complete = false;
@@ -77,6 +80,7 @@ export class FieldSession {
   receive(data: unknown): void {
     if (!this.busy || this.#complete) throw Error("Unrequested lab message");
     if (typeof data === "object" && data !== null && "type" in data && data.type === "lab_fields") {
+      if (this.#batch.pending) throw Error("Unfinished lab plant batch");
       const f = parse("LabFrame", data);
       const bed = f.probe.status === "ok" ? f.probe.sample.support : f.probe.support;
       if (this.#sample || f.bundleId !== this.#start.bundleId || f.epoch !== this.#epoch ||
@@ -101,12 +105,13 @@ export class FieldSession {
         if (this.#tick < 0 || this.#sample || this.#messages.length >= MAX_BATCH_EVENTS || e.worldId !== world.worldId ||
           e.tick < earliest || e.tick > this.#target! || e.seq !== this.#cursor + 1 ||
           e.simMillis !== e.tick * world.clock.stepMillis) throw Error("Lab event sequence diverged");
+        if (this.#batch.push(e) && e.payload.type === "blocks_changed") this.#blockRevision = e.seq;
         this.#cursor = e.seq;
         break;
       }
       case "snapshot": {
         const s = m.snapshot;
-        if (!this.#sample || s.protocolVersion !== world.protocolVersion || s.epoch !== this.#epoch ||
+        if (!this.#sample || s.blocks.revision !== this.#blockRevision || s.protocolVersion !== world.protocolVersion || s.epoch !== this.#epoch ||
           s.worldId !== world.worldId || s.tick !== this.#target || s.revision !== s.tick + 1 ||
           s.simMillis !== s.tick * world.clock.stepMillis || s.eventCursor !== this.#cursor ||
           (s.tick === 0 && (s.blocks.fingerprint !== this.#start.blocks.fingerprint || s.blocks.revision !== 0)))
@@ -136,6 +141,7 @@ export class FieldSession {
   }
 
   clear(): void {
+    this.#batch.reset();
     this.clearPending();
     this.frame = undefined;
   }

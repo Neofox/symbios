@@ -8,6 +8,8 @@ import {
   CHUNK_CELLS,
   CHUNK_SIZE,
   WET_BYTES,
+  comparePlantKeys,
+  type PlantEdits,
   cellIndex,
   chunkFingerprint,
   decodeRuns,
@@ -47,6 +49,8 @@ export function tinyRules(): BlockRules {
 /** A scripted edit. Materials are slugs; the authority fills in prior values and stamps. */
 export interface Edit {
   /** The event's cause; "admin" when omitted. */
+  readonly plants?: PlantEdits;
+  readonly tick?: number;
   readonly cause?: BlockChangeCause;
   /** Cell writes in order; one that makes a cell liquid names its body (plan 5, I19). */
   readonly cells?: readonly { readonly pos: BlockPos; readonly to: string; readonly body?: string }[];
@@ -74,7 +78,7 @@ export class Authority {
   readonly materials: readonly string[];
   /** The props with their scenery state, as a download serves them (I14). */
   props: StaticProp[];
-  readonly plants: BlockWorld["plants"];
+  plants: BlockWorld["plants"];
   readonly scatterSeed: number;
   epoch: Epoch | undefined;
   /** Last committed event, of any kind. */
@@ -145,7 +149,7 @@ export class Authority {
       this.#chunks[i]!.revision = seq;
       return { i, revision: seq, fingerprint: this.chunkFingerprint(i) };
     });
-    this.blockRevision = seq;
+    if (!e.plants || e.plants.part + 1 === e.plants.parts) this.blockRevision = seq;
     return { ...this.#lastWrites, chunks };
   }
 
@@ -169,13 +173,14 @@ export class Authority {
     return {
       seq,
       worldId: this.worldId,
-      tick: seq,
-      simMillis: seq * 100,
+      tick: e.tick ?? seq,
+      simMillis: (e.tick ?? seq) * 100,
       wallUnixMillis: 0,
       actorId: ACTOR,
       subjectIds: [ACTOR],
       payload: {
         type: "blocks_changed",
+        ...(e.plants ? { plants: structuredClone(e.plants) } : {}),
         cause: e.cause ?? "admin",
         changes,
         chunks: change.chunks.map((c) => ({ c: c.i, fingerprint: c.fingerprint })),
@@ -261,6 +266,12 @@ export class Authority {
       const { cleared: _, ...rest } = this.props[k]!;
       this.props[k] = { ...rest, ...(w.cleared ? { cleared: true } : {}), ...(w.gathersLeft !== undefined ? { gathersLeft: w.gathersLeft } : {}) };
       scenery.push({ ...w });
+    }
+    if (e.plants) {
+      const map = new Map(this.plants.map(p => [p.ownerId, p]));
+      for (const id of e.plants.removed) map.delete(id);
+      for (const p of e.plants.upserts) map.set(p.ownerId, structuredClone(p));
+      this.plants = [...map.values()].sort((a, b) => comparePlantKeys(a.ownerId, b.ownerId));
     }
     this.#lastWrites = {
       cells,

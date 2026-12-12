@@ -70,6 +70,8 @@ export interface StreamListener {
   snapshot?(s: WorldSnapshot, wallMillis: number): void;
   delta?(d: EntityDelta, wallMillis: number): void;
   event?(e: WorldEvent, wallMillis: number): void;
+  /** Test pending work against the same timeout even when unrelated frames arrive. */
+  checkTimeout?(wallMillis: number, thresholdMillis: number): void;
   heartbeat?(simMillis: number, wallMillis: number): void;
   /**
    * A block summary (ADR 0012) of the epoch the driver holds a snapshot for: from every accepted
@@ -194,7 +196,10 @@ export class StreamDriver {
     const p = this.#info.phase;
     if (p !== "live") return;
     const threshold = this.#heartbeatMillis * 2.5;
-    if (wallMillis - this.#info.lastMessageWallMillis <= threshold) return;
+    if (wallMillis - this.#info.lastMessageWallMillis <= threshold) {
+      for (const l of this.#listeners) l.checkTimeout?.(wallMillis, threshold);
+      return;
+    }
     this.#setPhase("stale", `no message for ${Math.round(threshold)} ms`);
     for (const l of [...this.#listeners]) l.connection?.(this.#info);
   }
@@ -204,6 +209,7 @@ export class StreamDriver {
     if (this.#info.phase === "fatal") return;
     this.#request = undefined;
     this.#setPhase("disconnected", reason);
+    this.#syncCursors();
   }
 
   #apply(msg: StreamMessage, wall: number): void {
@@ -265,7 +271,7 @@ export class StreamDriver {
       ({ epoch, eventCursor: cursor, blocks } = msg.snapshot);
     } else if (msg.type === "heartbeat") {
       if (action.kind === "resync" || action.kind === "fatal" || this.#tracker.awaitingSnapshot) return;
-      if (msg.epoch !== this.#tracker.epoch) return;
+      if (msg.epoch !== this.#tracker.epoch || msg.revision !== this.#tracker.revision) return;
       ({ epoch, eventCursor: cursor, blocks } = msg);
     } else {
       return;

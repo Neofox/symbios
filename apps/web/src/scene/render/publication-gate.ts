@@ -58,6 +58,7 @@ function asBaseline(pub: BlockPublication): BlockPublication {
     changedCells: undefined,
     cellBodies: undefined,
     changedScenery: s.clearedScenery(),
+    changedPlants: s.plants.map(p => p.ownerId),
   };
 }
 

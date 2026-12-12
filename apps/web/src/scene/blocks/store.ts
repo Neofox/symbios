@@ -5,6 +5,7 @@ import {
   WET_BYTES,
   cellIndex,
   chunkFingerprint,
+  comparePlantKeys,
   validateRules,
   verifyingWorld,
   worldFingerprint,
@@ -13,8 +14,11 @@ import {
   type BlockVolumeSpec,
   type BlockWorld,
   type Epoch,
+  type PlantEdits,
+  type PlantKey,
   type PublicPlant,
   type StaticProp,
+  type Vec3,
   type WaterBody,
   type WaterBodyId,
   type WorldId,
@@ -96,6 +100,8 @@ export interface ChunkStamp {
  *   no chunk at all (a clear or a gather), and still moves the store to its seq.
  */
 export interface BlockChange {
+  /** A whole batch, assembled before any owner is made visible. */
+  readonly plants?: Pick<PlantEdits, "upserts" | "removed">;
   readonly cells: readonly CellWrite[];
   readonly wet: readonly WetWrite[];
   readonly bodies: readonly WaterBody[];
@@ -129,6 +135,15 @@ export class BlockMismatchError extends Error {
     this.name = "BlockMismatchError";
     this.chunk = chunk;
   }
+}
+
+/** The authority snaps the rotated footprint around the authored pivot.
+ * Only recruits use the centre of the supporting face. */
+export function plantFootprint(v: BlockVolumeSpec, p: PublicPlant, pivot?: Pick<Vec3, "x" | "z">) {
+  const [width, depth] = p.rotation % 2 ? [p.depth, p.width] : [p.width, p.depth];
+  const x = pivot ? (pivot.x - v.origin.x) / v.blockMeters : p.support.x + 0.5;
+  const z = pivot ? (pivot.z - v.origin.z) / v.blockMeters : p.support.z + 0.5;
+  return { x: Math.floor(x - width / 2 + 0.5), z: Math.floor(z - depth / 2 + 0.5), width, depth };
 }
 
 const samePos = (p: BlockPos, q: BlockPos): boolean => p.x === q.x && p.y === q.y && p.z === q.z;
@@ -248,6 +263,8 @@ export class BlockStore {
   readonly #waterLabels: readonly (Uint16Array | undefined)[] | undefined;
   /** Index of each prop in `props`, by scenery ID; shared by every store derived from a download. */
   readonly #propIndex: ReadonlyMap<string, number>;
+  readonly #owners: ReadonlyMap<PlantKey, PublicPlant>;
+  readonly #supports: ReadonlyMap<number, PublicPlant>;
   #fingerprint: string | undefined;
 
   private constructor(
@@ -259,6 +276,7 @@ export class BlockStore {
     fingerprints?: readonly string[],
     fingerprint?: string,
     waterLabels?: readonly (Uint16Array | undefined)[],
+    previous?: BlockStore,
   ) {
     this.worldId = base.worldId;
     this.epoch = base.epoch;
@@ -280,6 +298,58 @@ export class BlockStore {
     this.water = water;
     this.#fingerprint = fingerprint;
     this.#waterLabels = waterLabels;
+    if (previous && this.plants === previous.plants) {
+      this.#owners = previous.#owners;
+      this.#supports = previous.#supports;
+    } else {
+      const owners = new Map<PlantKey, PublicPlant>();
+      const supports = new Map<number, PublicPlant>();
+      for (const p of this.plants) {
+        this.#need(p.support);
+        const key = this.#supportKey(p.support);
+        if (supports.has(key) || this.isCleared(p.ownerId)) throw new BlockMismatchError("Invalid occupied plant support");
+        supports.set(key, p);
+        owners.set(p.ownerId, p);
+      }
+      this.#owners = owners;
+      this.#supports = supports;
+    }
+  }
+
+  #supportKey({ x, y, z }: BlockPos): number {
+    const size = this.volume.size;
+    return x + size.x * (z + size.z * y);
+  }
+
+  plant(ownerId: PlantKey): PublicPlant | undefined {
+    return this.#owners.get(ownerId);
+  }
+
+  plantAt(support: BlockPos): PublicPlant | undefined {
+    return this.contains(support) ? this.#supports.get(this.#supportKey(support)) : undefined;
+  }
+
+  /** A cleared or adopted prop no longer contributes its original mesh or collider. */
+  visibleProp(id: string): boolean {
+    return this.#propIndex.has(id) && !this.isCleared(id) && !this.plant(id);
+  }
+
+  /** Physical trunk envelope. For named entities pass the transform of the same projection. */
+  plantContains(id: PlantKey, cell: BlockPos, entityPosition?: Vec3): boolean {
+    const p = this.plant(id);
+    if (!p || !this.contains(cell) || cell.y <= p.support.y || cell.y > p.support.y + p.height) return false;
+    const index = this.#propIndex.get(id);
+    if (id.startsWith("ent_") && !entityPosition) throw Error("Missing named plant pivot " + id);
+    const b = plantFootprint(this.volume, p, index === undefined ? entityPosition : this.props[index]);
+    return cell.x >= b.x && cell.x < b.x + b.width && cell.z >= b.z && cell.z < b.z + b.depth;
+  }
+
+  /** Dirty owners for both instance replacement and removal. Unchanged edits share records. */
+  changedPlants(next: BlockStore): PlantKey[] {
+    if (this.plants === next.plants) return [];
+    const changed = this.plants.filter(p => p !== next.plant(p.ownerId)).map(p => p.ownerId);
+    for (const p of next.plants) if (!this.plant(p.ownerId)) changed.push(p.ownerId);
+    return changed.sort(comparePlantKeys);
   }
 
   /**
@@ -599,6 +669,23 @@ export class BlockStore {
       if (flipped) scenery.push(w.id);
     });
     const props = ownProps ?? this.props;
+    let plants = this.plants;
+    if (change.plants) {
+      // Remove first, even when upserts sorted before every old key on the wire.
+      // Only the final population occupies supports and consumes active slots.
+      const owners = new Map(this.#owners);
+      for (const id of change.plants.removed) {
+        if (!owners.delete(id)) throw new BlockMismatchError("Missing removed plant " + id);
+        if (this.#propIndex.has(id) && !named.has(id)) throw new BlockMismatchError("Missing plant overlay " + id);
+      }
+      for (const p of change.plants.upserts) {
+        owners.set(p.ownerId, structuredClone(p));
+        if (owners.size > 32768) throw new BlockMismatchError("Too many active plants");
+      }
+      plants = [...owners.values()].sort((a, b) => comparePlantKeys(a.ownerId, b.ownerId));
+    } else if (scenery.some(id => this.plant(id))) {
+      throw new BlockMismatchError("Missing removal of adopted plant");
+    }
 
     changed.sort((a, b) => a - b);
     const store = new BlockStore(
@@ -609,7 +696,7 @@ export class BlockStore {
         volume: this.volume,
         materials: this.materials,
         props,
-        plants: this.plants,
+        plants,
         scatterSeed: this.scatterSeed,
       },
       this.#wettable,
@@ -617,6 +704,9 @@ export class BlockStore {
       next,
       water,
       fingerprints,
+      undefined,
+      undefined,
+      this,
     );
     return {
       store,

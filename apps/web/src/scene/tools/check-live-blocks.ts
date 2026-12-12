@@ -149,6 +149,22 @@ async function until<T>(what: string, ms: number, get: () => Promise<T | undefin
   }
 }
 
+/** All intervening edits must be covered, with no publication inside a plant batch.
+ * From a plant edit up to the next summary the mirror publishes one joined change. */
+function checkPublications(label: string, pubs: Publication[], edits: { seq: number; plant: boolean; prefix: boolean }[]): void {
+  let i = 0;
+  for (const pub of pubs) {
+    const first = edits[i];
+    if (first?.plant) while (edits[i] && edits[i]!.seq < pub.eventCursor) i++;
+    if (edits[i]?.seq !== pub.eventCursor || edits[i]!.prefix) {
+      fail(`${label}: unexpected or partial publication at ${pub.eventCursor}`);
+      return;
+    }
+    i++;
+  }
+  if (i !== edits.length) fail(`${label}: only ${i} of ${edits.length} edits covered`);
+}
+
 type ScriptEvent = Awaited<ReturnType<ObserverClient["backfill"]>>[number];
 
 /**
@@ -690,7 +706,7 @@ try {
     const watch = new ScriptWatch(runtimePort);
     const { script, completed } = watch;
     const exportedLakeFalls = (await fallsInBlocks(runtimePort)).filter((k) => k.endsWith(",wb_river_03") && k.split(",")[1] === "27");
-    const edits: { seq: number; tick: number; cause: string }[] = [];
+    const edits: { seq: number; tick: number; cause: string; plant: boolean; prefix: boolean }[] = [];
     let lastFlowAt = 0;
     let doneAt = 0;
     let flows = 0;
@@ -713,7 +729,8 @@ try {
       await watch.poll((e) => {
         const p = e.payload;
         if (p.type === "blocks_changed") {
-          edits.push({ seq: e.seq, tick: e.tick, cause: p.cause });
+          edits.push({ seq: e.seq, tick: e.tick, cause: p.cause,
+            plant: !!p.plants, prefix: !!p.plants && p.plants.part + 1 < p.plants.parts });
           if (p.cause === "flow") {
             flows++;
             lastFlowAt = Date.now();
@@ -805,8 +822,7 @@ try {
       const later = pubs.slice(at + 1);
       const reloads = later.filter((p) => p.kind !== "edit").length;
       if (reloads !== 0) fail(`${v.label}: ${reloads} reloads or baselines after its baseline: ${JSON.stringify(later.filter((p) => p.kind !== "edit"))}`);
-      const live = edits.filter((e) => e.seq > (baseline?.eventCursor ?? Infinity)).length;
-      if (later.length !== live) fail(`${v.label}: ${later.length} edit publications, the runtime made ${live} blocks_changed after its baseline`);
+      checkPublications(v.label, later, edits.filter(e => e.seq > (baseline?.eventCursor ?? Infinity)));
       if (state.downloads !== epochs) fail(`${v.label}: ${state.downloads} block downloads, want ${epochs}`);
       atRest[v.label] = { ...state, falls: { emitters: falls.emitters, cubes: falls.cubes }, baselines, baselineEpoch: baseline?.epoch, baselineCursor: baseline?.eventCursor, editsApplied: later.length, reloads };
       console.log(`${v.label}: ${baselines} baselines, the last at event ${baseline?.eventCursor}, ${later.length} edits applied live after it, ${reloads} reloads; falls ${falls.emitters} emitters, ${falls.cubes} cubes (/blocks ${restFalls.length}); ${JSON.stringify(state)}`);
@@ -824,12 +840,13 @@ try {
     // ---- the script's edits, applied live by both viewers
     const watch = new ScriptWatch(runtimePort);
     const { script, completed } = watch;
-    const edits: { seq: number; tick: number; wallUnixMillis: number; cause: string }[] = [];
+    const edits: { seq: number; tick: number; wallUnixMillis: number; cause: string; plant: boolean; prefix: boolean }[] = [];
     const scriptStarted = Date.now();
     await until("the script to complete", SCRIPT_MILLIS, async () => {
       await watch.poll((e) => {
         const p = e.payload;
-        if (p.type === "blocks_changed") edits.push({ seq: e.seq, tick: e.tick, wallUnixMillis: e.wallUnixMillis, cause: p.cause });
+        if (p.type === "blocks_changed") edits.push({ seq: e.seq, tick: e.tick, wallUnixMillis: e.wallUnixMillis, cause: p.cause,
+            plant: !!p.plants, prefix: !!p.plants && p.plants.part + 1 < p.plants.parts });
       });
       return watch.stopped !== undefined || watch.done ? true : undefined;
     }).catch((e: unknown) => fail(`script: ${String(e)} (${completed.size} of ${script.length} completed)`));
@@ -871,7 +888,7 @@ try {
       const later = pubs.slice(1);
       const reloads = later.filter((p) => p.kind !== "edit").length;
       if (reloads !== 0) fail(`${v.label}: ${reloads} reloads or baselines after its baseline: ${JSON.stringify(later.filter((p) => p.kind !== "edit"))}`);
-      if (later.length !== edits.length) fail(`${v.label}: ${later.length} edit publications, the runtime made ${edits.length} blocks_changed`);
+      checkPublications(v.label, later, edits);
       if (state.downloads !== 1) fail(`${v.label}: ${state.downloads} block downloads, want 1`);
       live[v.label] = { ...state, scenery, baselineCursor: baseline?.eventCursor, publications: pubs.map((p) => `${p.kind}@${p.eventCursor}`) };
       console.log(`${v.label}: baseline at event ${baseline?.eventCursor}, ${later.length} edits applied live, ${reloads} reloads; hides ${scenery.hidden}; ${JSON.stringify(state)}`);

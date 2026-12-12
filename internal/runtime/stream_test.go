@@ -466,7 +466,7 @@ func TestW4MaximumStream(t *testing.T) {
 	slow := r.Subscribe(parts) // just short of the final delta
 	defer slow.Close()
 	drain(t, slow)
-	server := &api.Server{Runtime: r, Events: log, StreamHeartbeat: time.Minute}
+	server := &api.Server{Runtime: r, Events: log, StreamHeartbeat: 250 * time.Millisecond}
 	srv := httptest.NewServer(server.Handler())
 	defer srv.Close()
 	ctx, cancel := context.WithTimeout(t.Context(), 30*time.Second)
@@ -502,14 +502,32 @@ func TestW4MaximumStream(t *testing.T) {
 	if len(slow.Frames()) != 0 {
 		t.Errorf("queued %d frames of an incomplete revision", len(slow.Frames()))
 	}
+	// While a commit is in flight, a heartbeat can still describe the
+	// previous fully written revision. It must never describe a prefix.
+	nextFrame := func() contracts.StreamMessage {
+		for {
+			m := read()
+			if m.HeartbeatMessage == nil {
+				return m
+			}
+			if h := m.HeartbeatMessage; h.Blocks.Revision != 0 || h.EventCursor != 1 {
+				t.Fatalf("premature summary: %+v", h)
+			}
+		}
+	}
 	for i := range parts {
-		m := read()
+		m := nextFrame()
 		if m.EventMessage == nil || m.EventMessage.Event.Seq != contracts.EventSeq(i+2) || m.EventMessage.Event.Payload.BlocksChangedEvent.Plants.Part != int64(i) {
 			t.Fatal("stream gap", i)
 		}
 	}
-	if m := read(); m.DeltaMessage == nil || r.Snapshot().Blocks.Revision != parts+1 {
-		t.Fatal("no matching revision")
+	snap := r.Snapshot()
+	if m := nextFrame(); m.DeltaMessage == nil || m.DeltaMessage.Delta.Revision != snap.Revision || m.DeltaMessage.Delta.Tick != snap.Tick {
+		t.Fatal("no matching delta")
+	}
+	if h := read().HeartbeatMessage; h == nil || h.Revision != snap.Revision || h.Tick != snap.Tick ||
+		h.EventCursor != parts+1 || h.Blocks.Revision != parts+1 || h.Blocks != snap.Blocks {
+		t.Fatalf("no matching block summary: %+v", h)
 	}
 	after := contracts.EventCursor(1)
 	for _, n := range []int{500, 500, 24} {

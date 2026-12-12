@@ -151,7 +151,9 @@ function script(): Step[] {
       action: "rest",
       perform: 76,
       face: 0.2,
-      start: (w) => w.growStage(CARROT, "young"),
+      // This recording keeps the exported block projection fixed. Only the
+      // demonstration entity created above can change stage independently.
+      start: (w) => w.growStage(NEW_CARROT, "sprout"),
     },
     {
       path: [[-3, 1, 14], [-6, 1, 7], PORCH, DOOR_IN, [-10.4, 1, 10.4], BED],
@@ -389,7 +391,7 @@ export class Script {
     this.#dirty.add(CARROT);
   }
 
-  growStage(id: string, to: "young"): void {
+  growStage(id: string, to: "sprout"): void {
     const e = this.#ents.get(id)!;
     const from = e.growth!.stage;
     e.growth = { ...e.growth!, stage: to, progress: 0.05 };

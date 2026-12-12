@@ -9,6 +9,7 @@ import {
   type BlockRules,
   type BlockSummary,
   type BlockWorld,
+  type PublicPlant,
   type ResyncReason,
   type StreamMessage,
   type WorldEvent,
@@ -16,7 +17,7 @@ import {
 } from "@symbios/contracts";
 import { WorldSnapshotFixtures } from "@symbios/contracts/fixtures";
 import { describe, expect, it, vi } from "vitest";
-import { ObserverBlocksError, ObserverHttpError, type BlocksExpectation } from "../../observer.ts";
+import { ObserverBlocksError, ObserverClient, ObserverHttpError, type BlocksExpectation } from "../../observer.ts";
 import { StreamDriver } from "../stream/driver.ts";
 import { blocksChangedOf } from "./events.ts";
 import { BlockStore } from "./store.ts";
@@ -968,5 +969,246 @@ describe("BlockSync: verification spread over several tasks", () => {
     expect(h.published).toEqual([]);
     expect(h.sync.status).toMatchObject({ state: "stale", attempts: 1 });
     expect(h.timers).toHaveLength(1);
+  });
+});
+
+describe("W4 resync", () => {
+  const grove = (h: ReturnType<typeof harness>) => {
+    const upserts = Array.from({ length: 65 }, (_, i): PublicPlant => ({
+      ownerId: "scn_" + String(i + 2).padStart(6, "0"), species: "oak", stage: "young", assetId: "tree.oak",
+      support: { x: i % 32, y: 5, z: Math.floor(i / 32) }, width: 1, height: 3, depth: 1, rotation: 0,
+      condition: "healthy", products: [],
+    }));
+    return [0, 1].map(part => parse("WorldEvent", h.commit(500 + part, {
+      cause: "vegetation", tick: 3000, plants: { part, parts: 2, upserts: upserts.slice(part * 64, part * 64 + 64), removed: [] },
+    })));
+  };
+
+  it("publishes one joined replacement only after the summary, including the same-tick gather", async () => {
+    const h = harness(499);
+    await h.live();
+    const previous = h.sync.store!;
+    h.published.length = 0;
+    const [first, last] = grove(h);
+    h.send(first!);
+    expect(h.published).toHaveLength(0);
+    expect(h.sync.status.eventCursor).toBe(499);
+    h.send(last!);
+    h.send(h.commit(502, { cause: "gather", tick: 3000, scenery: [{ id: "scn_000001", cleared: false, gathersLeft: 1 }] }));
+    expect(h.published).toHaveLength(0);
+    h.heartbeat();
+    expect(h.published).toHaveLength(1);
+    expect(h.published[0]!.kind).toBe("edit");
+    expect(h.published[0]!.previous).toBe(previous);
+    expect(h.sync.store!.props).toEqual(h.authority.props);
+    expect(h.sync.store!.plants).toEqual(h.authority.plants);
+    expect(h.sync.status.blockRevision).toBe(502);
+    expect(previous.plants).toEqual([]);
+  });
+
+  it("joins a 65-owner diff across the observer page ending at 500", async () => {
+    const h = harness(400);
+    await h.live();
+    const events = [...Array.from({ length: 99 }, (_, i) => h.quiet(401 + i)), ...grove(h)];
+    const cursors: number[] = [];
+    const client = new ObserverClient("", async url => {
+      const q = new URL(String(url), "http://localhost").searchParams;
+      const after = Number(q.get("after"));
+      const page = events.filter(e => e.seq > after).slice(0, Number(q.get("limit")));
+      const cursor = page.at(-1)!.seq;
+      cursors.push(cursor);
+      return Response.json({ worldId: WORLD, events: page, cursor, hasMore: cursor < 501 });
+    });
+    h.published.length = 0;
+    h.heartbeat();
+    h.backfills[0]!.resolve(await client.backfill(WORLD, 400));
+    await flush();
+    expect(cursors).toEqual([500, 501]);
+    expect(h.published).toHaveLength(1);
+    expect(h.sync.store!.plants).toEqual(h.authority.plants);
+  });
+
+  it("requires a new summary after replaying a batch and a gather over a pending download", async () => {
+    const h = harness(499);
+    h.hello();
+    h.snapshot();
+    const opening = h.authority.download();
+    grove(h).forEach(h.send);
+    const tree = h.authority.plants[1]!;
+    h.send(h.commit(502, { cause: "gather", tick: 3000, plants: { part: 0, parts: 1, removed: [],
+      upserts: [{ ...tree, products: [{ itemType: "apple", fill: "empty" }] }] } }));
+    h.serve(0, opening);
+    await flush();
+    expect(h.published).toHaveLength(0);
+    h.heartbeat();
+    expect(h.published).toHaveLength(1);
+    expect(h.sync.store?.fingerprint).toBe(truth(h.authority).fingerprint);
+  });
+
+  it.each(["flip", "mid-batch", "reorder", "lost tail", "disconnect", "epoch", "interrupted"])("holds the old grove on %s until verified recovery", async failure => {
+    const h = harness(499);
+    await h.live();
+    const old = h.sync.store;
+    h.published.length = 0;
+    const [first, last] = grove(h) as [WorldEvent, WorldEvent];
+    if (failure === "mid-batch") {
+      h.send(h.event(500));
+      h.send(last);
+    } else {
+      h.send(first);
+      switch (failure) {
+        case "flip":
+          (last.payload as BlocksChangedEvent).plants!.upserts[0]!.height++;
+          h.send(last);
+          break;
+        case "reorder":
+          (last.payload as BlocksChangedEvent).plants!.part = 0;
+          h.send(last);
+          break;
+        case "lost tail": h.driver.tick(5001); break;
+        case "disconnect": h.send(last); h.driver.disconnected("socket lost"); h.hello(); h.snapshot(); break;
+        case "epoch": h.authority.epoch = EPOCH_2; h.hello(EPOCH_2); h.snapshot(); break;
+        case "interrupted": h.send(h.event(501)); break;
+      }
+    }
+    h.heartbeat();
+    expect(h.sync.store).toBe(old);
+    expect(h.published).toHaveLength(0);
+    // On hello the existing recovery path replaces a still-outstanding HTTP request.
+    expect(h.downloads).toHaveLength(failure === "disconnect" ? 3 : 2);
+    h.serve();
+    await flush();
+    expect(h.published).toHaveLength(1);
+    expect(h.sync.store?.plants).toEqual(h.authority.plants);
+  });
+
+  it("times out an unfinished batch even if older heartbeats keep arriving", async () => {
+    const h = harness(499);
+    await h.live();
+    h.send(grove(h)[0]!);
+    h.driver.receive({ type: "heartbeat", epoch: EPOCH, revision: base.revision, serverUnixMillis: 0,
+      tick: base.tick, eventCursor: 499, blocks: { revision: 0, fingerprint: h.sync.store!.fingerprint } }, 4000);
+    h.driver.tick(5001);
+    expect(h.sync.status.state).toBe("resyncing");
+    expect(h.downloads).toHaveLength(2);
+  });
+
+  it("retains authored collision and visibility through an adopted clear and replacement", async () => {
+    const h = harness(499);
+    const id = "scn_000001";
+    const tree: PublicPlant = { ownerId: id, species: "oak", assetId: "tree.oak", stage: "young",
+      support: { x: 24, y: 13, z: 24 }, rotation: 1, width: 2, depth: 1, height: 2, condition: "healthy", products: [] };
+    h.authority.plants.push(tree);
+    await h.live();
+    const old = h.sync.store!;
+    const at = { x: 24, y: 15, z: 23 };
+    expect(old.plantContains(id, at)).toBe(true);
+    expect(old.visibleProp(id)).toBe(false);
+    const recruit = { ...tree, ownerId: "scn_999999" };
+    h.send(h.commit(500, { cause: "vegetation", tick: 3000, plants: { part: 0, parts: 1,
+      upserts: [recruit], removed: [id] }, scenery: [{ id, cleared: true }] }));
+    h.heartbeat();
+    const store = h.sync.store!, fresh = truth(h.authority);
+    expect(store).not.toBe(old);
+    expect(store.plantAt(tree.support)).toEqual(recruit);
+    expect(store.plantContains(recruit.ownerId, at)).toBe(false);
+    expect(store.plantContains(recruit.ownerId, { ...at, z: 25 })).toBe(true);
+    for (const owner of [id, recruit.ownerId]) {
+      expect(store.plantContains(owner, at)).toBe(fresh.plantContains(owner, at));
+      expect(store.visibleProp(owner)).toBe(fresh.visibleProp(owner));
+      expect(store.plant(owner)).toEqual(fresh.plant(owner));
+    }
+    expect(store.isCleared(id)).toBe(true);
+    expect(store.visibleProp(id)).toBe(false);
+    expect(h.published.at(-1)?.changedPlants).toEqual([id, recruit.ownerId]);
+  });
+
+  it("accepts an ahead download over a partial stream and continues after the skipped tail", async () => {
+    const h = harness(499);
+    h.hello();
+    h.snapshot();
+    const [first, last] = grove(h);
+    h.send(first!);
+    h.serve();
+    await flush();
+    h.heartbeat();
+    expect(h.sync.store?.plants).toHaveLength(65);
+    h.send(last!);
+    h.send(h.quiet(502));
+    expect(h.sync.status).toMatchObject({ state: "live", eventCursor: 502, downloads: 1 });
+  });
+
+  it("does not reveal a prefix in a download, even before the tail arrives", async () => {
+    const h = harness(499);
+    h.hello();
+    h.snapshot();
+    const [first, last] = grove(h);
+    h.send(first!);
+    h.serve(0, { ...h.authority.download(), eventCursor: 500 });
+    await flush();
+    expect(h.sync.status.state).toBe("stale");
+    expect(h.published).toHaveLength(0);
+    h.send(last!);
+    h.heartbeat();
+    h.timers[0]!.run();
+    h.serve();
+    await flush();
+    expect(h.sync.store?.plants).toHaveLength(65);
+  });
+
+  it("uses one reload for an orphaned suffix", async () => {
+    const h = harness(499);
+    await h.live();
+    const [first, last] = grove(h);
+    for (const [i, e] of [first!, last!].entries()) {
+      const p = (e.payload as BlocksChangedEvent).plants!;
+      p.part = i + 1;
+      p.parts = 3;
+      h.send(e);
+    }
+    h.heartbeat();
+    expect(h.downloads).toHaveLength(2);
+    h.serve();
+    await flush();
+    expect(h.sync.store?.plants).toHaveLength(65);
+  });
+
+  it.each([false, true])("joins a named tree's delta at its summary (divergent entity %s)", async divergent => {
+    const h = harness(499);
+    await h.live();
+    const tree = h.driver.store.entities.get("ent_000010")!;
+    const updated = structuredClone(tree);
+    updated.growth!.stage = "withered";
+    const plant: PublicPlant = { ownerId: tree.id, species: "oak", assetId: tree.assetId, stage: divergent ? "mature" : updated.growth!.stage,
+      support: { x: 5, y: 2, z: 6 }, width: 2, height: 3, depth: 1, rotation: 0, condition: "wilted", products: [] };
+    h.send(h.commit(500, { cause: "vegetation", tick: 3000, plants: { part: 0, parts: 1,
+      upserts: [plant], removed: [] } }));
+    const revision = base.revision + 1;
+    h.receive({ type: "delta", delta: { epoch: EPOCH, worldId: WORLD, revision, baseRevision: base.revision,
+      tick: 3000, simMillis: 300000, upserts: [updated] } });
+    expect(h.driver.store.entities.get(tree.id)).toEqual(tree);
+    h.receive({ type: "heartbeat", epoch: EPOCH, revision, serverUnixMillis: 0, tick: 3000,
+      eventCursor: 500, blocks: h.authority.summary() });
+    if (divergent) {
+      expect(h.sync.status.state).toBe("resyncing");
+      expect(h.driver.store.entities.get(tree.id)).toEqual(tree);
+      return;
+    }
+    expect(h.driver.store.entities.get(tree.id)).toEqual(updated);
+    expect(h.sync.store!.plant(tree.id)).toEqual(plant);
+  });
+
+  it("backfills only the missing final part when a later heartbeat proves the gap", async () => {
+    const h = harness(499);
+    await h.live();
+    const [a, b] = grove(h);
+    h.send(a!);
+    h.heartbeat();
+    expect(h.backfills[0]!.after).toBe(500);
+    expect(h.sync.store!.plants).toHaveLength(0);
+    h.backfills[0]!.resolve([b!]);
+    await flush();
+    expect(h.sync.store!.plants).toHaveLength(65);
+    expect(h.published.map(p => p.kind)).toEqual(["baseline", "edit"]);
   });
 });

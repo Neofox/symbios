@@ -212,6 +212,7 @@ export class Ground {
   movesOnlyLiquid(pub: Pick<BlockPublication, "kind" | "store" | "previous" | "changedCells" | "changedScenery">): boolean {
     if (pub.kind !== "edit" || pub.previous !== this.store || pub.changedCells === undefined || pub.changedScenery.length > 0) return false;
     const a = this.store, b = pub.store;
+    if (a.plants !== b.plants) return false;
     return pub.changedCells.every((p) => {
       const was = a.materialAt(p), is = b.materialAt(p);
       const solid = this.#category[was] === SOLID || this.#category[is] === SOLID;

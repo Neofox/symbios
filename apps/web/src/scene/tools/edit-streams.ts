@@ -30,6 +30,7 @@ import {
   type WorldEvent,
   type WorldSnapshot,
 } from "@symbios/contracts";
+import { plantFootprint } from "../blocks/store.ts";
 import { REGION_CHUNKS } from "../blocks/mesher.ts";
 import { islandRules, readIslandExport } from "../fixtures/island-export.ts";
 import { BOOKMARKS } from "../render/camera.ts";
@@ -151,8 +152,16 @@ function occupied(world: BlockWorld, snapshot: WorldSnapshot): Set<string> {
     const [w, d] = turns % 2 ? [f.depth, f.width] : [f.width, f.depth];
     cover(Math.floor((px - v.origin.x) / v.blockMeters - w / 2 + 0.5), Math.floor((pz - v.origin.z) / v.blockMeters - d / 2 + 0.5), w, d);
   };
-  for (const p of world.props) around(p.assetId, p.x, p.z, p.rotation);
+  const owners = new Set(world.plants.map(p => p.ownerId));
+  const pivots = new Map(world.props.map(p => [p.id, { x: p.x, z: p.z }]));
+  for (const e of snapshot.entities) pivots.set(e.id, e.transform.position);
+  for (const p of world.plants) {
+    const b = plantFootprint(v, p, pivots.get(p.ownerId));
+    cover(b.x, b.z, b.width, b.depth);
+  }
+  for (const p of world.props) if (!p.cleared && !owners.has(p.id)) around(p.assetId, p.x, p.z, p.rotation);
   for (const e of snapshot.entities) {
+    if (owners.has(e.id)) continue;
     const c = e.construction;
     if (c !== undefined) {
       const [w, d] = c.rotation % 2 ? [c.footprint.depth, c.footprint.width] : [c.footprint.width, c.footprint.depth];

@@ -38,6 +38,7 @@ export function blocksChangedOf(rules: BlockRules): (event: WorldEvent) => Block
       return { pos, from, to, body: c.body };
     });
     return {
+      ...(p.plants ? { plants: p.plants } : {}),
       cells,
       wet: p.changes.map((c) => ({ pos: { x: c.b.x, y: c.b.y, z: c.b.z }, wet: c.wet })),
       bodies: p.water.bodies,
@@ -45,5 +46,20 @@ export function blocksChangedOf(rules: BlockRules): (event: WorldEvent) => Block
       chunks: p.chunks.map((s) => ({ i: s.c, revision: event.seq, fingerprint: s.fingerprint })),
       scenery: p.scenery.map((s) => ({ id: s.id, cleared: s.cleared, ...(p.cause === "gather" ? { gathersLeft: s.gathersLeft } : {}) })),
     };
+  };
+}
+
+/** PlantBatch already excluded terrain writes and checked continuity.
+ * Preserve the final event's seq as the one revision for all parts. */
+export function joinedChange(events: readonly WorldEvent[], decode: (e: WorldEvent) => BlockChange | undefined): BlockChange | undefined {
+  if (events.length === 1) return decode(events[0]!);
+  const changes = events.map(e => decode(e)!);
+  return {
+    ...changes[0]!,
+    plants: {
+      upserts: changes.flatMap(c => c.plants!.upserts),
+      removed: changes.flatMap(c => c.plants!.removed),
+    },
+    scenery: changes.flatMap(c => c.scenery),
   };
 }
