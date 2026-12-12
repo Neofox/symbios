@@ -193,6 +193,9 @@ func TestWeatherSamplingAndDurableStormParity(t *testing.T) {
 				t.Fatalf("expected tick %d, received %d", visits, s.Tick)
 			}
 			visits++
+			if len(s.LiquidInputs()) != 0 || s.LiquidLedger("water").InputIn != 0 {
+				t.Fatalf("weather created an external source at tick %d", s.Tick)
+			}
 			for _, e := range events {
 				// The callback owns no event memory. Validate and detach for comparisons.
 				raw, err := contracts.Encode(e)
