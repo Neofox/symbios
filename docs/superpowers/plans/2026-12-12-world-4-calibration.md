@@ -825,3 +825,154 @@ The private PostgreSQL tests passed without skips. The 62 asset checks, 2,393 fi
 Once the long jobs finished, unchanged `make ci` passed, including the export check at 73.196 ms. Both restart observers and the log reported 365 mm after soil exchange at revision 1,704. The separate smoke-only carrot reached its age limit at tick 3,000. A fresh observer matched replay at cursor 7. The full race command passed in 358 s. The final wiki built in 5.32 s. The release checker also rejected missing data, a changed commitment, linked or duplicated repeats, an extra AppleDouble file and a changed event digest in disposable copies.
 
 **Release blocked.** The final `bash scripts/verify-vegetation.sh "$out"` exited 1 in 270.71 s. It matched both input lists, inspected every opening, compared both pairs and verified the five controlled matrices. It stopped at the first basin's failed succession check. The separate verification commands covered every arm, including the remaining basins and all three islands. Of **136 arm executions, 133 passed and three failed**. No simulation was skipped or truncated. Preserve both failed freezes. Any further calibration requires a new freeze and unused validation seeds.
+
+## Post-Freeze 2 diagnostics · 13 December 2026
+
+### Two failed comparisons on the original valley stand
+
+The second release failed three basin trials. For the first diagnostic, only the phase within maturity changed. Keep the opening from `4ee8b62`, including all stocks and the original measured gap at x 2–9, z 0–7 and reference at x 2–9, z 8–15. Number the trees in founder order, starting at zero within each stand. Apply `950 − 50 × ordinal` permille to the six upper and eight lower trees. Repeat the same five climates with a later first crop at `825 − 25 × ordinal` permille. All ten histories reached tick 77,760,000. The test used the pilot and **every** previously measured climate. These are regressions and earn no validation credit.
+
+Each interval below gives inclusive days of strict gap biomass majority. P denotes pioneers and T denotes trees. A blank part of a season had no majority. The birch and pine columns count established offspring on days 120 and 180. The independent verifier requires at least three of a species on both dates along with overlapping generations. At least two species must qualify.
+
+| Phase start | Climate | Majority intervals | Birch | Pine | Result |
+| --- | --- | --- | --- | --- | --- |
+| 950 | 20261211 | P 3–25, T 26–49, P 50–180 | 2/2 | 1/2 | Failed diversity |
+| 950 | 20261207 | T 10–136, P 137–180 | 2/2 | 1/5 | Failed succession |
+| 950 | 20261219 | P 3–31, T 32–49, P 50–180 | 1/2 | 4/5 | Passed |
+| 950 | 20261208 | T 7–49, P 50–180 | 0/3 | 1/1 | Failed succession |
+| 950 | 20261220 | T 10–143 and 152–180 | 3/5 | 2/1 | Failed succession |
+| 825 | 20261211 | P 3–39, T 40–48, P 49–180 | 1/2 | 3/5 | Passed |
+| 825 | 20261207 | T 12–138 and 152–180 | 2/2 | 2/4 | Failed succession |
+| 825 | 20261219 | P 3–48, T 49, P 50–180 | 0/0 | 1/2 | Failed succession |
+| 825 | 20261208 | T 11–48, P 49–180 | 0/2 | 2/7 | Failed succession |
+| 825 | 20261220 | T 15–19, P 20–180 | 2/3 | 1/4 | Failed succession |
+
+Every lower tree released seed before flooding killed all eight lower trees in all ten histories. Each treatment passed just once. The later schedule supplied no shrub seed to the gap through day 10 in 20261207 or 20261208. Birch supplied two and three seeds respectively. All six upper trees eventually died from nutrient stress in four later-schedule histories. In 20261219 one died from shade, five from nutrient stress. Flooding killed all six new birches and eight of twelve new pines globally in that history. One birch seed and 88 shrub seeds landed in the gap. Trees led there for only one day. In 20261220 one pine seed and 99 shrub seeds landed there. Staggering the initial crops alone did not establish reliable succession and replacement.
+
+Raw evidence under `.data/w4.qW55Xfnw` preserves both source patches, independent CSV summaries, complete exports and failed exit logs. The first comparison used `pilot-forest-basins` and `prior-<seed>`. The second used the same names under `phase825/`. Each comparison used `vegetation -case forest-basins -seed "$seed" -out "$trial"` and `verify-vegetation -out "$trial" -csv "$daily"`. The new reference stand below changes the initial population. **The sparse valley comparison remains unsuccessful.**
+
+### Upland strips failed all five climates
+
+Under `bbe6f02` and `dec2bbd` the next comparison kept the exact landforms and named carrots. It used all suitable level 2 × 2 footprints on a regular lattice in the upper half of the exposed grass elevations, including the midpoint. The forest arose solely from opening geometry and available space. A tree stem is two blocks wide. The mature crown radius is four blocks. Place strips every six radii along x, starting the first tree row one radius inside the strip. Put the second row one radius farther along x. Start at z = 1 and recur every four blocks. The two shrub margins lie one stem width outside the two tree rows. Ignore occupied, uneven and non-grass beds. The selector runs afterwards.
+
+The exposed heights ranged from 4 to 8. For each of `start = 4, 28` in order, use the following row order. Each pair below gives (z, y) of the supports.
+
+| (z, y) | x = start | x = start + 4 | Shrub supports |
+| --- | --- | --- | --- |
+| (1, 7) | Birch 825 | Pine 800 | start − 2, start + 6 |
+| (5, 6) | Pine 775 | Birch 750 | start − 2, start + 6 except x 34 at spring |
+| (25, 6) | Birch 725 | Pine 700 | start − 2, start + 6 |
+| (29, 7) | Pine 675 | Birch 650 | start − 2, start + 6 |
+
+Each line placed the two mature trees and then the two fruiting shrubs at 500‰ where eligible. Each had age 216,000,000 ms, condition 900‰, base biomass 64, reserve 24 and the usual opening products of its species and stage. There were 16 trees and 15 shrubs. The unchanged selector measured x 1–8, z 8–15 against x 1–8, z 0–7. Pilot input `9581cc72859be33b646307bbe8c5234b74e40550fc359ee7233dc5b678e1ba18`, run `08916b03a864e39528f23eed3f55eb281ed782bedd8249309520188b24a36f48`. Full histories and evidence remain in `.data/w4.qW55Xfnw/uplands`.
+
+| Climate | Gap majority | First day flooded on ≥32 faces through day 180 | Longest consecutive days with ≥16 tree faces including fresh cover | Pine established 120/180 |
+| --- | --- | ---: | ---: | --- |
+| 20261211 | T 12–27, P 28–29 and 31–35 | 27 | 0 | 2/6 |
+| 20261207 | T 12–30, P 32–42 | 27 | 6 | 7/7 |
+| 20261219 | T 11–32, P 33–43 | 29 | 9 | 5/7 |
+| 20261208 | P 3–42 | 22 | 0 | 5/6 |
+| 20261220 | T 12–33 | 28 | 9 | 3/6 |
+
+All five histories reached day 180, then failed independent succession verification. The gap was empty from day 44 onward in all five. The opening placed each birch under two taller pine crowns. Every birch measured zero effective light at opening and died of shade. There were zero birch births and zero established birch offspring in every run. Four pine founders flooded and four exhausted nutrients in every run. This distinguishes two failures. The dense grid excluded birch from the replacement population. The unassisted observation patch lay in a persistently flooded valley.
+
+### Forest edge comparison failed two of five climates
+
+Amendments `1098082`, `1aeccae` and `3a56bac` used one final spacing correction before running the trial. The southern eight rows in each catchment have elevations 5, 6, 6, 6, 7, 7, 7, 8. On rows 24, 27 and 30 the next row rises into the two-block sprout footprint. Row 31 has no space beyond the edge. That rules out an uninterrupted 8 × 8 southern gap even without any planting. On a descending slope, the normal clearance test can accept a footprint rooted on the higher edge. The last comparison used exactly that test.
+
+Orient the belts along the long axis. Reserve one crown diameter of legal sprout supports plus one block for the far edge of the last sprout. The pitch in both directions is the first block outside a mature tree crown, five blocks. Start the along-belt positions at half the pitch rounded down. Test the shrub position two blocks beyond each tree slot. Filter each slot separately for exposed grass strictly above the lowest grass and normal sprout clearance against the pre-existing occupants. Apply the rule before assigning the experiment seed. All age, nutrient, condition, product and biomass conventions match the preceding comparison. No seed lots, weather inputs or commands were added. The geometry, growth, allocation, selection, accounting and success criteria remained unchanged.
+
+| Support row (z, y) | Accepted tree x in order | Accepted shrub x in order |
+| --- | --- | --- |
+| (9, 5) | 2, 7, 12, 17, 27, 32, 37, 42 | 4, 9, 14, 19, 29, 34, 39, 44 |
+| (29, 7) | 2, 7, 12, 17, 22, 27, 32, 37, 42 | 4, 9, 14, 19, 29, 34, 39, 44 |
+
+Use the two rows in that order. Visit each tree slot, then the corresponding shrub slot. Alternate mature birch and pine by successful tree ordinal starting with birch on each belt. Repeat 825, 800, 775, 750, 725, 700, 675, 650‰ within each belt. All shrubs started fruiting at 500‰. The opening selector returned the original measured gap x 2–9, z 0–7, median height 6.5. Its reference x 2–9, z 8–15 had median height 4. The named plants and 33 founders had 2,686 mass units and 1,016 live nutrient units including products. The pilot input was `8371a68500fc972f40f67d6dd122951ae7696a089ad1174f7642f72da8d22e50`, run `065789a5de530acefa6eafa739450589d0eee9273b7c6baa5df15a5227e89393`.
+
+All 17 trees saw the full incident light at opening. Only three shrubs received positive light, 230, 223 and 241‰ in the pilot. Before running the five histories, the pilot opening established that the two shrubs in the reference square were fully shaded. The third shrub in dispersal range was also fully shaded. These plants had fruit already, so the test measured whether their first crops actually arrived and established.
+
+| Climate | Gap majority | Fresh canopy intervals¹ | Birch 120/180 | Pine 120/180 | Shrub 120/180 | Verdict |
+| --- | --- | --- | --- | --- | --- | --- |
+| 20261211 | P 3–31, T 32–41, P 42–49, T 51–54, P 56–57, T 58, P 59–180 | 24–63 | 6/12 | 2/4 | 6/9 | Passed |
+| 20261207 | T 10–180 | 22–174 | 5/4 | 7/5 | 2/5 | Failed succession |
+| 20261219 | P 3–14, T 15–146 | 22–109 and 127–146 | 2/4 | 6/6 | 0/0 | Failed diversity |
+| 20261208 | P 3–70, T 71–81, P 82–180 | 67–83 | 2/3 | 5/7 | 4/12 | Passed |
+| 20261220 | P 3–48, T 49–60, P 61–180 | 24–60 | 3/7 | 3/2 | 11/16 | Passed |
+
+¹ At least 16 unique tree-covered faces with positive new in-gap tree contribution each day. Across the first ten qualifying days, minimum total and fresh faces respectively were 48/40, 53/37, 61/42, 35/35 and 46/28. Initial overhang never earned credit. The pilot produced 21 shrub and two pine births in the gap. Five shrubs and both pines immigrated. At day 180 only five shrubs remained inside the gap. Birch, pine and shrub accounted for 48.94%, 33.18% and 17.89% of global live mass respectively. The total global closing mass was 6,161. The pilot recorded 285 expiries, 187 off-map seeds, zero capacity denials, zero denied expansions and zero mass, nutrient and water residuals.
+
+**The shade problem came from the opening arrangement.** An independent all-pairs calculation, without the kernel's spatial index, exactly reproduced all 550 opening light readings across the 20 histories. A taller birch or pine contributes 540‰ shade within four blocks, excluding itself. Two such crowns at distances two and three saturate the 1,000‰ cap. Thirteen belt shrubs were under two crowns. The other three each saw 46% of the available light before integer rounding. The observation area itself had 46 unshaded supports at shrub sprout height, 15 with one tree crown and three with two. The failure is consistent with the specified bounded additive law.
+
+The three nearby shrubs released nine seeds at tick 648,000 and all died in shade at tick 3,528,000 before a second release. In table order they supplied 2, 0, 1, 3 and 2 gap landings. In 20261207 four tree seeds arrived by day 10. The lone new shrub arrived at tick 18,171,000 after 42 days, too late for the 30-day deadline. In 20261219 the shrub population went extinct across the whole plot. Of 40 shrub recruits, 25 flooded, nine died from shade, four starved and two exhausted nutrients. Pine alone had three or more established offspring at both dates. This is a second, distinct reason for rejecting the comparison.
+
+The five belt histories took 139.14, 139.32, 136.14, 139.74 and 139.61 seconds respectively. Peak RSS ranged from 45,219,840 through 60,620,800 bytes. All produced at most one event part per tick. The pilot produced 30,612,696 event bytes and verified in 41.81 s. The pilot closing hash was `0ff99706e2c5b1dc24ca8d71875fafab78231c428ada682c05400d98b5f2a92f` and the ordered event digest was `6e09336eefb3a9bd4f78d6b7d49cac8459c2277934d3452bd92ddbbb19d453e1`. See `.data/w4.qW55Xfnw/belts` for all five archives.
+
+### Prospective light test failed on opposite outcomes
+
+Under `7fa6cf7` the same candidate slots were processed in two passes, first all eligible shrub positions and then all eligible tree positions in the original spatial order. Check the entire prospective stand against each founder's own stage minimum under an unobstructed 1,000‰ sky. Reject any addition that would prevent one of those plants from meeting its minimum. Use accepted tree ordinal within each belt to determine species and phase. There is no intervention after opening.
+
+Both belts retained all eight shrubs each, at the exact supports and phases in the previous table. At z 9, y 5 the admitted positions were x 2, 12, 27, 37 in order. At z 29, y 7 they were x 2, 12, 22, 27, 37. The sequences were birch 825, pine 800, birch 775, pine 750 with the longer belt adding birch 725. All nine trees had full potential light. Thirteen shrubs retained 460‰ and three retained 1,000‰. On the pilot's actual opening the shrub readings ranged from 210 to 526‰, above the 200‰ shrub minimum. Independent all-pairs checks matched all 135 opening readings across the five climates. The rotated irregular terrace test compared the predicted light to the simulation there too. There was no change to the selector or measured region. At sprout height 55 gap supports were unshaded and nine lay beneath one tree crown each.
+
+| Climate | Gap majority | Fresh canopy intervals | Birch 120/180 | Pine 120/180 | Shrub 120/180 | Verdict |
+| --- | --- | --- | --- | --- | --- | --- |
+| 20261211 | P 3–86, T 87, P 88–99, T 100–116, P 117–141, T 142–180 | 68–87 and 123–180 | 3/4 | 7/8 | 11/8 | Passed |
+| 20261207 | T 10–180 | 22–180 | 5/4 | 3/4 | 11/8 | Failed succession |
+| 20261219 | P 3–18, T 19–108 | 22–108 | 6/7 | 0/2 | 4/6 | Passed |
+| 20261208 | P 3–180 | None | 0/2 | 5/3 | 22/24 | Failed succession |
+| 20261220 | P 3–14, T 15–21, P 22–31, T 32–145 | 22–145 | 4/4 | 4/3 | 11/10 | Passed |
+
+Prospective admission relieved the shortage of lasting sources. The same three nearby shrubs released 36, 36, 33, 33 and 33 seeds, with 6, 3, 4, 8 and 4 arrivals inside the gap in table order. This still did not ensure the order of succession.
+
+- In 20261207 two birch seeds and no shrub seeds landed in the gap through day 10. Birch recruited at tick 4,266,000. The first shrub landing came at 4,830,000 and the first shrub recruited at 5,172,000. There were six shrub births in the gap, but trees led every day from day 10 through 180.
+- In 20261208 the gap received 116 shrub seeds across all generations and only two tree seeds. Both pines landed at tick 3,582,000. One at (6, 6, 5) expired at 55,422,000. The other at (8, 7, 3) germinated at 32,325,000. Owner `scn_000140` measured full incident light and water grants on its daily sprout samples. Nutrients were the recorded limit from tick 33,264,000 and the loss cause at tick 34,920,000. It never made a crown. Shrubs led every day from day 3 through 180.
+
+The pilot's first ten qualifying canopy days started on day 68 with a minimum 21 covered faces, all 21 supplied by new gap trees. The gap held one birch and one shrub on day 180. The input and run hashes were `b2d0d91e53431c032db9e89f23bbdf3eb4a5237a74de10d59247f81474d87d17` and `0a854b480b178a7a96162aea572242a4c26d8c5364202c7250814773a674cd00`. Final state `8cedff7ba2dd7011c15a32a2b8cf650dc93800849e61044f6defa87c00a5ece7`, ordered events `cd0693e9f52da856905f7b15a761b4ed04be7b02d48d1b6b84bdacdb94241fdc`. All five histories reached tick 77,760,000 and took 134.32, 134.22, 132.65, 135.64 and 134.91 s. Peak RSS was at most 54,771,712 bytes and every run used at most one event part per tick. The pilot produced 30,826,907 event bytes and verified in 44.09 s. See `.data/w4.qW55Xfnw/opening-light`.
+
+### Diagnostic provenance and unaffected controls
+
+All 25 comparisons above ran for three complete years. Across those histories the mass, nutrient and water residuals, capacity denials and denied expansions were all zero. Only eight histories passed their ecological tests. No treatment passed the five-climate requirement. These comparisons used the pilot and previously observed climates exclusively.
+
+The original Go sources are still available at `65ffc74`. For each diagnostic, apply the indicated patch from `.data/w4.qW55Xfnw` to a clean copy of that revision. Each patch contains only the basin setup and its tests. All ten source file versions across five archived pairs were reconstructed with `patch -p1` and verified against the recorded SHA-256 lists. The simulation binaries were hash checked separately. The shared sources are unchanged. Retain the archived trial logs, input and run hashes, closing state and ordered event digests in `check-archives.log` and `opening-light/check-archives.log`.
+
+| Trial patch | SHA-256 |
+| --- | --- |
+| `candidate-1.patch` | `3e12e760e96897b33262dcb58c9d5384ee30bd04895947fe5e20a45e2e9e0789` |
+| `phase825/candidate.patch` | `37a582c84c0dce0a8e9724bb479e52b075936d625b618b00053b5c5a89732ff0` |
+| `uplands/candidate.patch` | `d7917c0848558b631a83de2facd631abe83d914eb9904f2d1bc637c8564de031` |
+| `belts/candidate.patch` | `1cb26d7dd0daf429b58e480d667acc78104b46403d7166c246b27afc4d0b859f` |
+| `opening-light/candidate.patch` | `1ae302f36ad6ca9273ec3ae6e871e2de8ee10090f5ac413717a138eceafaa76d` |
+
+From the archive root, `shasum -a 256 -c basin-histories.sha256` checked 3,948 files and `shasum -a 256 -c admission-histories.sha256` checked 987 more. List digests were `2e8cef283a1ae36735bf45b52dcc41b1512e73533220927f76d9ff3d3903c65d` and `f9587ba79927f7683f528eccd45ddc566ea70c038e99b4a265255f3a6b15cef2`. The independent summaries contain 7,602 rows plus one header per basin trial, even for ecological failures. Reproduce with one clean directory per patch and the following commands. Keep the failed verifier exits.
+
+```sh
+go build -o "$scratch/worldlab" ./cmd/worldlab
+for seed in 20261211 20261207 20261219 20261208 20261220
+do
+  "$scratch/worldlab" vegetation -case forest-basins -seed "$seed" -out "$scratch/$seed" || exit 1
+  "$scratch/worldlab" verify-vegetation -out "$scratch/$seed" -csv "$scratch/$seed.csv" ||
+    printf 'Ecological or verification failure on %s\n' "$seed"
+done
+```
+
+The control repeats used the first archived binary, which differed from the baseline only in the basin experiment and its tests. The restored baseline binary then independently verified their exports and reproduced the exact daily summaries. The paired W3.1/W4 costs, W3-only two-year hydrology and balanced production frame timings in Freeze 2 remain applicable. `git diff --name-only c53fb2d..7fa6cf7 -- internal/world internal/runtime cmd/runtime cmd/worldlab worlds assets/runtime apps/web ':!*.md'` is empty. The observer, world, profiles, hydrology, reference cases, installed island and runtime inputs are identical. On the same M2 Pro these existing measurements include 26,569.62 W4 ticks/s against 26,682.48 on W3.1, zero two-year hydrology residuals and live p95 16.8 ms at 1440 × 900.
+
+| Repeated case | Arms | Generation time, s | Maximum RSS, bytes | Files checked apart from reports and daily summaries |
+| --- | ---: | ---: | ---: | ---: |
+| Lineage | 4 | 81.63 | 35,864,576 | 547 |
+| Competition | 9 | 21.39 | 35,586,048 | 207 |
+| Grove | 5 | 591.36 | 60,604,416 | 1,885 |
+| Geometry | 7 | 17.78 | 36,847,616 | 171 |
+| Products | 105 | 5.42 | 46,153,728 | 2,205 |
+| Scale | 3 | 0.59 | 40,239,104 | 42 |
+
+All 133 control arms passed. Compared with the second pilot, all 5,057 files matched byte for byte, including actual inputs. The 133 reports agreed after excluding only measured throughput. The six independent summaries agreed on all 52,794 daily rows. A second timed scale run measured 1,126,409.42, 817,465.42 and 840,153.45 ticks/s for sparse, dense and expanded. Local visits were 594, 9,504 and 9,504. All 42 files outside the three reports matched the first run again.
+
+Fresh Chrome checks at the same balanced settings passed seeded and dry lineage, elevated deck, shade competition and both-source grove. All five proof files matched the recorded run digests. The 49 images include five mobile inspections, a live runtime check, a close view of the shaded shrub at tick 6,912,000 with incident light 85.3% and effective light 39.2%, and the wide closing stand at tick 77,760,181 with 130 plants and 21,178 mass. See `.data/w4.qW55Xfnw/final-{lineage,dry,deck,shade,grove}` and `browser.log`. The test suites and production web build passed. This calibration used no database URL, so the PostgreSQL tests were skipped.
+
+### Independent island repeat and disposition
+
+The unchanged 20261211 island reached tick 77,760,000 in 6,683.95 s at 658,587,648 bytes peak RSS. Independent verification took 184.46 s at 623,689,728 bytes peak RSS. Both exited zero. Every one of 193 canonical files, the report apart from throughput and all 4,887 daily summary rows matched the earlier pilot at `c53fb2d`. See `.data/w4.qW55Xfnw/{forest-island.log,cert-pilot-forest-island.csv,comp-3.log}`. Input `5cfae1fed0aac5100a5458a23b106432d3f1f12a5dd393ef83757a1b66426e8b`, run `9ff013f634daea5f2dbf85eeac16caa71c54d295103f3feb8e4b423c0850aeed`, closing hash `ffbb40539b58f61748119e577c4c4d9f1626bc1e83369bcdb0f303e72d3b7416` and ordered events `c0904e17ca1b2d12af2f69bd655f451f50dc732497fabc5fdf896120e2576d70`.
+
+Pioneers led on days 7–41 and trees on days 42–180. Each of the first ten qualifying canopy days, 34–43, had 55 covered and 35 fresh faces. The gap had 64 fresh faces on day 180. The island closed with 7,106 live plants in seven species, 16,408 births, 109,645 expiries, 3,188 denied expansions and zero capacity denials. Mass, nutrients and water all closed with zero residuals. The run emitted 5,280,947,562 event bytes with a peak of 24 parts.
+
+**The W4 gate remains open.** The [25 measured basin trials](../evidence/2026-12-13-w4-basins.csv) did not establish one opening that passed in all five known climates. None of these diagnostic patches was adopted. There is no third freeze or new validation. The unchanged simulations and independent checks here used the implementation at `65ffc74` with the recorded basin experiments. These historical results make no claim about subsequent changes to validation code.
