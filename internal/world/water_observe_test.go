@@ -127,7 +127,7 @@ func TestObserveWaterOnTheIsland(t *testing.T) {
 		digCell(t, s, LiquidSystem{}, "ent_000001", Cell{419, 26, 202})
 		flowed := false
 		for i := 0; i < 40 && !flowed; i++ {
-			for _, d := range stepLiquids(s).Events {
+			for _, d := range stepLiquids(t, s).Events {
 				if e := d.Payload.BlocksChangedEvent; e != nil && e.Cause == contracts.BlockChangeCauseFlow {
 					flowed = true
 				}

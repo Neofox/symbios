@@ -172,11 +172,12 @@ func TestW3SoilExchangeCadence(t *testing.T) {
 	s := soilWorld(t, 0, 12, 0, false)
 	s.admitRain(contracts.WeatherRegionNorthwest, 4)
 	s.Tick = 2998
-	s.Step([]System{sys})
+	step := scheduledSteps(t, s, sys)
+	step()
 	if b := s.WaterBudget(); b.FilmML != 1000 || b.InfiltrationML != 0 {
 		t.Fatal("off-cadence", b)
 	}
-	if out := s.Step([]System{sys}); len(out.Events) != 0 || s.WaterBudget().InfiltrationML != 250 || !slices.Equal(sys.Dirty(s), []int{0}) {
+	if out := step(); len(out.Events) != 0 || s.WaterBudget().InfiltrationML != 250 || !slices.Equal(sys.Dirty(s), []int{0}) {
 		t.Fatalf("cadence: %+v, %v", s.WaterBudget(), sys.Dirty(s))
 	}
 
@@ -327,6 +328,7 @@ func TestW3SoilExchangeFlow(t *testing.T) {
 	if slices.Contains(s.fields.Active, key) {
 		t.Fatal("dry neighbour stayed active")
 	}
+	bindTestKernel(t, s, LiquidSystem{}, ActionSystem{})
 	awake := requireRestores(t, s, "before neighbouring flow")
 	for _, next := range []*State{s, awake} {
 		if next == awake {
@@ -383,7 +385,7 @@ func TestW3SoilExchangeElapsedTime(t *testing.T) {
 		if _, err := k.Step(s); err != nil {
 			t.Fatal(err)
 		}
-		reference.Step(systems)
+		referenceStep(reference, systems)
 	}
 	// 429 * 700 ms = 300300 ms. 120 mm/h supplies 2502.5 mL.
 	if b := s.WaterBudget(); b.InfiltrationML != 2502 || b.ResidualML != 0 || mustHash(t, s) != mustHash(t, reference) {

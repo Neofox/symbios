@@ -114,7 +114,7 @@ func (w *slurryWatch) sums(s *State) map[contracts.BlockMaterialSlug]int64 {
 // step steps s one tick and checks it.
 func (w *slurryWatch) step(s *State) StepOutput {
 	w.t.Helper()
-	out := stepLiquids(s)
+	out := stepLiquids(w.t, s)
 	w.check(s, out.Events)
 	return out
 }

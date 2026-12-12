@@ -418,7 +418,7 @@ func TestW3SoilExportPressure(t *testing.T) {
 	}
 	var out StepOutput
 	for len(s.actions) > 0 {
-		out = stepWork(s)
+		out = stepActions(t, s)
 	}
 	got := outcomeOf(t, s, last.CommandID)
 	if outcomeOf(t, s, first.CommandID).Status != contracts.ActionStatusCompleted || got.Status != contracts.ActionStatusFailed || got.ReasonCode == nil || *got.ReasonCode != contracts.ActionReasonCodePlacementBlocked {
@@ -464,7 +464,7 @@ func TestW3SoilExportSameTick(t *testing.T) {
 			}
 			var out StepOutput
 			for range 20 {
-				out = stepWork(s)
+				out = stepActions(t, s)
 			}
 			if d, b := outcomeOf(t, s, dig.CommandID), outcomeOf(t, s, build.CommandID); d.Status != contracts.ActionStatusCompleted || b.Status != contracts.ActionStatusCompleted {
 				t.Fatalf("same chunk, same tick: dig %s, build %s", d.Status, b.Status)

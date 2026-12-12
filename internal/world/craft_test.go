@@ -30,7 +30,7 @@ func inventoryDrafts(out StepOutput) []contracts.InventoryChangedEvent {
 func TestCraftTimedLifecycle(t *testing.T) {
 	s := workWorld(t)
 	for range 3 {
-		stepWork(s)
+		stepActions(t, s)
 	}
 	setItems(t, s, "ent_000001", stack("block.log", 1))
 	T := s.Tick
@@ -41,7 +41,7 @@ func TestCraftTimedLifecycle(t *testing.T) {
 		t.Fatalf("admission drafts %v", got)
 	}
 
-	out = stepWork(s)
+	out = stepActions(t, s)
 	o := outcomeOf(t, s, c.CommandID)
 	if o.Status != contracts.ActionStatusRunning || o.StartedTick == nil || *o.StartedTick != T+1 ||
 		o.Phase == nil || *o.Phase != contracts.ActionPhasePerform || len(out.Events) != 1 {
@@ -53,7 +53,7 @@ func TestCraftTimedLifecycle(t *testing.T) {
 		t.Fatalf("T+1 activity %+v", a)
 	}
 	for s.Tick < T+10 {
-		if out = stepWork(s); len(out.Events) != 0 {
+		if out = stepActions(t, s); len(out.Events) != 0 {
 			t.Fatalf("tick %d drafts %v", s.Tick, out.Events)
 		}
 	}
@@ -64,7 +64,7 @@ func TestCraftTimedLifecycle(t *testing.T) {
 		t.Fatalf("crafting creature failed wire validation: %v", err)
 	}
 	for s.Tick < T+19 {
-		if out = stepWork(s); len(out.Events) != 0 {
+		if out = stepActions(t, s); len(out.Events) != 0 {
 			t.Fatalf("tick %d drafts %v", s.Tick, out.Events)
 		}
 	}
@@ -72,7 +72,7 @@ func TestCraftTimedLifecycle(t *testing.T) {
 		t.Fatal("the log left before completion")
 	}
 
-	out = stepWork(s)
+	out = stepActions(t, s)
 	if len(out.Events) != 3 {
 		t.Fatalf("T+20 drafts %+v", out.Events)
 	}
@@ -122,7 +122,7 @@ func TestTimedCompletionTick(t *testing.T) {
 	T := s.Tick
 	c := workCommand(s, "cmd_quick0001", craftAction("recipe.quick"))
 	requireOutcome(t, s.SubmitAction(c, &StepOutput{}), contracts.ActionStatusAccepted, "")
-	out := stepWork(s)
+	out := stepActions(t, s)
 	if got := statuses(out); !slices.Equal(got, []contracts.ActionStatus{contracts.ActionStatusRunning, contracts.ActionStatusCompleted}) {
 		t.Fatalf("T+1 statuses %v", got)
 	}
@@ -177,7 +177,7 @@ func TestCraftOutputsUseTheSlotInputsFree(t *testing.T) {
 	c := workCommand(s, "cmd_craft0002", craftAction("recipe.plank"))
 	requireOutcome(t, s.SubmitAction(c, &StepOutput{}), contracts.ActionStatusAccepted, "")
 	for range 20 {
-		stepWork(s)
+		stepActions(t, s)
 	}
 	requireOutcome(t, outcomeOf(t, s, c.CommandID), contracts.ActionStatusCompleted, "")
 	if want := append([]contracts.ItemStack{stack("block.plank", 4)}, fullStacks(15)...); !slices.Equal(items(s, "ent_000001"), want) {
@@ -191,7 +191,7 @@ func TestTimedBusyAndSupersede(t *testing.T) {
 		setItems(t, s, "ent_000001", stack("block.log", 2))
 		first := workCommand(s, "cmd_first0001", craftAction("recipe.plank"))
 		requireOutcome(t, s.SubmitAction(first, &StepOutput{}), contracts.ActionStatusAccepted, "")
-		stepWork(s)
+		stepActions(t, s)
 		second := workCommand(s, "cmd_second001", craftAction("recipe.plank"))
 		requireOutcome(t, s.SubmitAction(second, &StepOutput{}), contracts.ActionStatusRejected, contracts.ActionReasonCodeBusy)
 		requireOutcome(t, outcomeOf(t, s, first.CommandID), contracts.ActionStatusRunning, "")
@@ -208,7 +208,7 @@ func TestTimedBusyAndSupersede(t *testing.T) {
 			t.Fatalf("cancelled craft changed the creature: %v %+v", items(s, "ent_000001"), s.Entity("ent_000001").Activity)
 		}
 		for range 20 {
-			stepWork(s)
+			stepActions(t, s)
 		}
 		requireOutcome(t, outcomeOf(t, s, third.CommandID), contracts.ActionStatusCompleted, "")
 		if !slices.Equal(items(s, "ent_000001"), []contracts.ItemStack{stack("block.log", 1), stack("block.plank", 4)}) {
@@ -220,8 +220,8 @@ func TestTimedBusyAndSupersede(t *testing.T) {
 		setItems(t, s, "ent_000001", stack("block.log", 1))
 		move := workCommand(s, "cmd_move00001", contracts.ActionParams{MoveToParams: &contracts.MoveToParams{Position: &contracts.Vec3{X: 4.25, Y: 1.5, Z: 7.25}}})
 		requireOutcome(t, s.SubmitAction(move, &StepOutput{}), contracts.ActionStatusAccepted, "")
-		stepWork(s)
-		stepWork(s)
+		stepActions(t, s)
+		stepActions(t, s)
 		requireOutcome(t, outcomeOf(t, s, move.CommandID), contracts.ActionStatusRunning, "")
 		craft := workCommand(s, "cmd_craft0003", craftAction("recipe.plank"))
 		craft.SupersedesCommandID = &move.CommandID
@@ -230,7 +230,7 @@ func TestTimedBusyAndSupersede(t *testing.T) {
 		if s.Entity("ent_000001").Activity != nil {
 			t.Fatal("the cancelled move left its activity")
 		}
-		stepWork(s)
+		stepActions(t, s)
 		if a := s.Entity("ent_000001").Activity; a == nil || a.Kind != contracts.ActionKindCraft {
 			t.Fatalf("activity %+v", a)
 		}
@@ -268,15 +268,15 @@ func TestTimedActionRevalidatesAtCompletion(t *testing.T) {
 	c := workCommand(s, "cmd_craft0004", craftAction("recipe.plank"))
 	requireOutcome(t, s.SubmitAction(c, &StepOutput{}), contracts.ActionStatusAccepted, "")
 	for s.Tick < T+10 {
-		stepWork(s)
+		stepActions(t, s)
 	}
 	setItems(t, s, "ent_000001")
 	for s.Tick < T+19 {
-		if out := stepWork(s); len(out.Events) != 0 {
+		if out := stepActions(t, s); len(out.Events) != 0 {
 			t.Fatalf("tick %d drafts %+v", s.Tick, out.Events)
 		}
 	}
-	out := stepWork(s)
+	out := stepActions(t, s)
 	if len(out.Events) != 1 || len(inventoryDrafts(out)) != 0 {
 		t.Fatalf("T+20 drafts %+v", out.Events)
 	}
@@ -295,14 +295,14 @@ func TestTimedActionFailsFullAtCompletion(t *testing.T) {
 	c := workCommand(s, "cmd_craft0008", craftAction("recipe.plank"))
 	requireOutcome(t, s.SubmitAction(c, &StepOutput{}), contracts.ActionStatusAccepted, "")
 	for s.Tick < T+10 {
-		stepWork(s)
+		stepActions(t, s)
 	}
 	full := append([]contracts.ItemStack{stack("block.log", 32)}, fullStacks(15)...)
 	setItems(t, s, "ent_000001", full...)
 	for s.Tick < T+19 {
-		stepWork(s)
+		stepActions(t, s)
 	}
-	out := stepWork(s)
+	out := stepActions(t, s)
 	requireOutcome(t, outcomeOf(t, s, c.CommandID), contracts.ActionStatusFailed, contracts.ActionReasonCodeInventoryFull)
 	if len(out.Events) != 1 || len(inventoryDrafts(out)) != 0 || !slices.Equal(items(s, "ent_000001"), full) || len(s.actions) != 0 {
 		t.Fatalf("T+20 drafts %+v, items %v", out.Events, items(s, "ent_000001"))
@@ -324,10 +324,10 @@ func TestTimedActionFailsWhenItsActorCannotAct(t *testing.T) {
 			c := workCommand(s, "cmd_craft0005", craftAction("recipe.plank"))
 			requireOutcome(t, s.SubmitAction(c, &StepOutput{}), contracts.ActionStatusAccepted, "")
 			for range 5 {
-				stepWork(s)
+				stepActions(t, s)
 			}
 			tc.edit(s)
-			out := stepWork(s)
+			out := stepActions(t, s)
 			requireOutcome(t, outcomeOf(t, s, c.CommandID), contracts.ActionStatusFailed, tc.want)
 			if len(out.Events) != 1 || len(s.actions) != 0 {
 				t.Fatalf("drafts %+v, cursors %+v", out.Events, s.actions)
@@ -346,8 +346,9 @@ func TestCheckpointRestoresInFlightCraft(t *testing.T) {
 		T := s.Tick
 		c := workCommand(s, "cmd_craft0006", craftAction("recipe.plank"))
 		requireOutcome(t, s.SubmitAction(c, &StepOutput{}), contracts.ActionStatusAccepted, "")
+		step := scheduledSteps(t, s, ActionSystem{})
 		for s.Tick < T+at {
-			stepWork(s)
+			step()
 		}
 		raw, err := s.MarshalCheckpoint()
 		if err != nil {
@@ -360,8 +361,9 @@ func TestCheckpointRestoresInFlightCraft(t *testing.T) {
 		if hash(t, r) != hash(t, s) {
 			t.Fatalf("restored hash differs at T+%d", at)
 		}
+		resume := scheduledSteps(t, r, ActionSystem{})
 		for s.Tick < T+30 {
-			a, b := stepWork(s), stepWork(r)
+			a, b := step(), resume()
 			if hash(t, s) != hash(t, r) || eventsJSON(t, a.Events) != eventsJSON(t, b.Events) {
 				t.Fatalf("restored at T+%d diverges at tick %d", at, s.Tick)
 			}

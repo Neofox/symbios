@@ -10,7 +10,7 @@ import (
 )
 
 // The island's water under the liquid system (plan 5, Task 5): G1 at rest,
-// the spill law down the spring chain, the flow event, rain (R1, R2) and the
+// the spill law down the spring chain, the flow event, external inputs (R1, R2) and the
 // conservation ledger (W4).
 
 // pondWest is the pond's west half, columns x 270–275: it holds pondWestK of
@@ -33,15 +33,7 @@ const springPerStep = 200
 // between must draft nothing.
 func stepToWater(t testing.TB, s *State) StepOutput {
 	t.Helper()
-	for {
-		out := stepLiquids(s)
-		if s.Tick%5 == 0 {
-			return out
-		}
-		if len(out.Events) > 0 {
-			t.Fatalf("tick %d, off the water cadence, drafted %s", s.Tick, eventsJSON(t, out.Events))
-		}
-	}
+	return stepWaterWith(t, s, LiquidSystem{})
 }
 
 // bodyOf is the body list's entry for id.
@@ -135,7 +127,7 @@ func TestIslandIsAtRestFor600Ticks(t *testing.T) {
 	s := islandState(t)
 	bodies, fp, start := s.volume.Water(), s.BlocksFingerprint(), finiteLiters(s)
 	for tick := 1; tick <= 600; tick++ {
-		if out := stepLiquids(s); len(out.Events) > 0 {
+		if out := stepLiquids(t, s); len(out.Events) > 0 {
 			t.Fatalf("tick %d drafted %s", tick, eventsJSON(t, out.Events))
 		}
 		if want := int64(springPerStep * (tick / 5)); s.LiquidLedger("water") != (liquidLedger{SpringOut: want, SeaIn: want}) {
@@ -297,10 +289,10 @@ func TestFlowEventShape(t *testing.T) {
 	wireDraft(t, s, d)
 }
 
-// TestRainRaisesThePond (R2): 8 mm a step over the pond's west half adds
+// TestLiquidInputRaisesThePond (R2): 8 mm a step over the pond's west half adds
 // round_half_up(8 · 36 / 4) = 2 · 36 L a step to wb_pond, which has no lip,
 // and to nothing else.
-func TestRainRaisesThePond(t *testing.T) {
+func TestLiquidInputRaisesThePond(t *testing.T) {
 	s := islandState(t)
 	start := finiteLiters(s)
 	x := s.liquids.index
@@ -311,7 +303,7 @@ func TestRainRaisesThePond(t *testing.T) {
 			t.Fatalf("%s has %d top columns in pondWest", b.ID, n)
 		}
 	}
-	if err := s.SetLiquidInputs([]LiquidInput{{ID: "rain_pond", Material: "water", Area: pondWest, MmPerStep: 8}}); err != nil {
+	if err := s.SetLiquidInputs([]LiquidInput{{ID: "input_pond", Material: "water", Area: pondWest, MmPerStep: 8}}); err != nil {
 		t.Fatal(err)
 	}
 	for step := int64(1); step <= 3; step++ {
@@ -329,7 +321,7 @@ func TestRainRaisesThePond(t *testing.T) {
 		}
 		requireBodiesExcept(t, s, "wb_pond")
 		requireLedger(t, s, start)
-		requireIndexMatchesABuild(t, s, "rain")
+		requireIndexMatchesABuild(t, s, "input")
 	}
 	// 6,966 L over 72 cells at y16 is 387 mm, inside the layer.
 	if p := bodyOf(t, s, "wb_pond"); *p.VolumeLiters != 6750+6*pondWestK || p.LevelMm != 387 {
@@ -337,11 +329,11 @@ func TestRainRaisesThePond(t *testing.T) {
 	}
 }
 
-// TestRainOverTheLakeReachesTheSea (R2): 4 mm a step over the lake's box
+// TestLiquidInputOverTheLakeReachesTheSea (R2): 4 mm a step over the lake's box
 // adds each finite body its top columns there in litres; the lake spills the
-// rain with the spring's 200 L, and the chain carries it all to the sea in
+// input with the spring's 200 L, and the chain carries it all to the sea in
 // the step, so no level of the chain changes and nothing is drafted.
-func TestRainOverTheLakeReachesTheSea(t *testing.T) {
+func TestLiquidInputOverTheLakeReachesTheSea(t *testing.T) {
 	s := islandState(t)
 	start := finiteLiters(s)
 	x := s.liquids.index
@@ -352,13 +344,13 @@ func TestRainOverTheLakeReachesTheSea(t *testing.T) {
 			t.Fatalf("%s has %d top columns in the lake's box, pinned %d", b.ID, n, columns[b.ID])
 		}
 	}
-	if err := s.SetLiquidInputs([]LiquidInput{{ID: "rain_lake", Material: "water", Area: lakeBox, MmPerStep: 4}}); err != nil {
+	if err := s.SetLiquidInputs([]LiquidInput{{ID: "input_lake", Material: "water", Area: lakeBox, MmPerStep: 4}}); err != nil {
 		t.Fatal(err)
 	}
-	const rain = 3332 + 4 + 8
+	const input = 3332 + 4 + 8
 	for step := int64(1); step <= 5; step++ {
 		noBlocksChanged(t, stepToWater(t, s))
-		if l := s.LiquidLedger("water"); l != (liquidLedger{SpringOut: springPerStep * step, SeaIn: (springPerStep + rain) * step, InputIn: rain * step}) {
+		if l := s.LiquidLedger("water"); l != (liquidLedger{SpringOut: springPerStep * step, SeaIn: (springPerStep + input) * step, InputIn: input * step}) {
 			t.Fatalf("step %d: ledger %+v", step, l)
 		}
 		requireBodiesExcept(t, s)
@@ -366,10 +358,10 @@ func TestRainOverTheLakeReachesTheSea(t *testing.T) {
 	}
 }
 
-// TestRainSkipsTheSeaAndTheSpring (R1): an input over 256 sea columns and the
+// TestLiquidInputSkipsTheSeaAndTheSpring (R1): an input over 256 sea columns and the
 // spring's box adds nothing to the sea or the spring, whose levels are
 // fixed; only wb_river_13's 28 columns in the spring's box count.
-func TestRainSkipsTheSeaAndTheSpring(t *testing.T) {
+func TestLiquidInputSkipsTheSeaAndTheSpring(t *testing.T) {
 	s := islandState(t)
 	start := finiteLiters(s)
 	x := s.liquids.index
@@ -380,8 +372,8 @@ func TestRainSkipsTheSeaAndTheSpring(t *testing.T) {
 	if x.topColumns(sea, corner) != 256 || x.topColumns(spring, springBox) != 84 || x.topColumns(river, springBox) != 28 {
 		t.Fatal("the pinned columns moved")
 	}
-	if err := s.SetLiquidInputs([]LiquidInput{{ID: "rain_sea", Material: "water", Area: corner, MmPerStep: 4},
-		{ID: "rain_spring", Material: "water", Area: springBox, MmPerStep: 4}}); err != nil {
+	if err := s.SetLiquidInputs([]LiquidInput{{ID: "input_sea", Material: "water", Area: corner, MmPerStep: 4},
+		{ID: "input_spring", Material: "water", Area: springBox, MmPerStep: 4}}); err != nil {
 		t.Fatal(err)
 	}
 	for step := int64(1); step <= 3; step++ {
@@ -395,7 +387,7 @@ func TestRainSkipsTheSeaAndTheSpring(t *testing.T) {
 }
 
 // TestWaterConservationLedger: W4's identity, with R1's inputIn, holds after
-// every water step of the rest, spill and rain runs above.
+// every water step of the rest, spill and input runs above.
 func TestWaterConservationLedger(t *testing.T) {
 	runs := []struct {
 		name  string
@@ -405,13 +397,13 @@ func TestWaterConservationLedger(t *testing.T) {
 		{"rest", func(*testing.T, *State) {}, 120},
 		{"spill 1000", func(t *testing.T, s *State) { addLiters(t, s, "wb_lake", 1000) }, 12},
 		{"spill 10000", func(t *testing.T, s *State) { addLiters(t, s, "wb_lake", 10000) }, 12},
-		{"rain pond", func(t *testing.T, s *State) {
-			if err := s.SetLiquidInputs([]LiquidInput{{ID: "rain_pond", Material: "water", Area: pondWest, MmPerStep: 8}}); err != nil {
+		{"input pond", func(t *testing.T, s *State) {
+			if err := s.SetLiquidInputs([]LiquidInput{{ID: "input_pond", Material: "water", Area: pondWest, MmPerStep: 8}}); err != nil {
 				t.Fatal(err)
 			}
 		}, 3},
-		{"rain lake", func(t *testing.T, s *State) {
-			if err := s.SetLiquidInputs([]LiquidInput{{ID: "rain_lake", Material: "water", Area: lakeBox, MmPerStep: 4}}); err != nil {
+		{"input lake", func(t *testing.T, s *State) {
+			if err := s.SetLiquidInputs([]LiquidInput{{ID: "input_lake", Material: "water", Area: lakeBox, MmPerStep: 4}}); err != nil {
 				t.Fatal(err)
 			}
 		}, 12},
@@ -436,7 +428,7 @@ func TestWaterConservationLedger(t *testing.T) {
 // 5): a creature standing in the lake's lip (420,27,202) makes the
 // classifier wait there, so lips derived on restore would drop it and cap
 // the next spill at 8 lips. Checkpoints taken before the spill, after its
-// first step and while it rains restore the saved lips and continue tick for
+// first step and during input restore the saved lips and continue tick for
 // tick as the straight run does.
 func TestSpillCheckpointWithACreatureOnALipContinues(t *testing.T) {
 	s := islandState(t)
@@ -449,10 +441,11 @@ func TestSpillCheckpointWithACreatureOnALipContinues(t *testing.T) {
 	}
 	addLiters(t, s, "wb_lake", 10000)
 	s.liquids.runs[0].ledger.InputIn += 10000 // include the opening injection in the saved balance
-	if err := s.SetLiquidInputs([]LiquidInput{{ID: "rain_lake", Material: "water", Area: lakeBox, MmPerStep: 4}}); err != nil {
+	if err := s.SetLiquidInputs([]LiquidInput{{ID: "input_lake", Material: "water", Area: lakeBox, MmPerStep: 4}}); err != nil {
 		t.Fatal(err)
 	}
 	lake, _ := s.liquids.index.slotOf("wb_lake")
+	step := scheduledSteps(t, s, LiquidSystem{}, ActionSystem{})
 	var restored []*State
 	for tick := 0; tick <= 30; tick++ {
 		if tick == 0 || tick == 5 || tick == 7 {
@@ -475,9 +468,9 @@ func TestSpillCheckpointWithACreatureOnALipContinues(t *testing.T) {
 		if tick == 30 {
 			break
 		}
-		want := eventsJSON(t, stepLiquids(s).Events)
+		want := eventsJSON(t, step().Events)
 		for i, r := range restored {
-			if got := eventsJSON(t, stepLiquids(r).Events); got != want || r.LiquidLedger("water") != s.LiquidLedger("water") {
+			if got := eventsJSON(t, stepLiquids(t, r).Events); got != want || r.LiquidLedger("water") != s.LiquidLedger("water") {
 				t.Fatalf("restore %d diverged at tick %d: %s, straight %s", i, s.Tick, got, want)
 			}
 		}

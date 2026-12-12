@@ -72,6 +72,7 @@ func TestW3LastLitre(t *testing.T) {
 	if discard.StampBlocks(0, e) == nil || before != mustHash(t, s) {
 		t.Fatal("refused commit changed source")
 	}
+	bindTestKernel(t, s, LiquidSystem{}, ActionSystem{})
 	r := requireRestores(t, s, "last litre reserved")
 	for _, next := range []*State{s, r} {
 		e := fieldWaterStep(t, next, LiquidSystem{})
@@ -740,6 +741,7 @@ func sharedClaimantBasin(t *testing.T, filmML int64) *State {
 
 func TestW3SharedClaimantDepth(t *testing.T) {
 	s := sharedClaimantBasin(t, 100000)
+	bindTestKernel(t, s, LiquidSystem{}, ActionSystem{})
 	for _, state := range []*State{s, requireRestores(t, s, "shared-claimant projection")} {
 		r := state.LabTickReading()
 		if r.CapacityLimited || state.WaterBudget().PendingML != 200000 {
@@ -770,6 +772,7 @@ func occupiedClaimantBasin(t *testing.T, filmML int64) *State {
 func TestW3OccupiedClaimantDepth(t *testing.T) {
 	s := occupiedClaimantBasin(t, 130000)
 	occupied, open := Cell{2, 2, 3}, Cell{4, 2, 3}
+	bindTestKernel(t, s, LiquidSystem{}, ActionSystem{})
 	restored := requireRestores(t, s, "creature in claimant column")
 	for _, state := range []*State{s, restored} {
 		if state.classify(occupied, waterSpec(t, state)).Kind != waitCreature || !blockNav(t, state).Standable(open) {

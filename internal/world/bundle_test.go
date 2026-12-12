@@ -41,7 +41,7 @@ func TestCheckpointCarriesBlockChangesMidWalk(t *testing.T) {
 	cmd := readWorldJSON[[]c.ActionCommand](t, "../../scripts/examples/walk-to-oak.json")[0]
 	s.SubmitAction(cmd, &StepOutput{})
 	for range 10 {
-		stepWalk(s)
+		stepActions(t, s)
 	}
 	if len(s.actions) != 1 {
 		t.Fatal("no walk in progress")
@@ -74,7 +74,7 @@ func TestCheckpointCarriesBlockChangesMidWalk(t *testing.T) {
 		t.Fatal("fingerprint lost")
 	}
 	for range 50 {
-		if !reflect.DeepEqual(stepWalk(s), stepWalk(restored)) ||
+		if !reflect.DeepEqual(stepActions(t, s), stepActions(t, restored)) ||
 			!reflect.DeepEqual(s.Entity(cmd.CreatureID), restored.Entity(cmd.CreatureID)) {
 			t.Fatalf("diverged at tick %d", s.Tick)
 		}
@@ -110,7 +110,7 @@ func TestCloneIsIndependentAndCheap(t *testing.T) {
 	s := islandState(t)
 	before := hash(t, s)
 	copy := s.Clone()
-	stepWalk(copy)
+	stepActions(t, copy)
 	writeCell(copy, Cell{1, 78, 1}, bt.Dirt)
 	if hash(t, s) != before {
 		t.Fatal("original changed")
@@ -124,7 +124,7 @@ func TestRestoreRejects(t *testing.T) {
 	writeCell(s, Cell{1, 78, 1}, bt.Dirt)
 	cmd := readWorldJSON[[]c.ActionCommand](t, "../../scripts/examples/walk-to-oak.json")[0]
 	s.SubmitAction(cmd, &StepOutput{})
-	stepWalk(s)
+	stepActions(t, s)
 	raw, _ := s.MarshalCheckpoint()
 	for _, edit := range []func(*checkpoint){func(c *checkpoint) { c.Version = 4 }, func(c *checkpoint) { c.Bundle = "other" }, func(c *checkpoint) { c.Actions = nil }, func(cp *checkpoint) { cp.Commands[0].Outcome.Status = c.ActionStatusRequested; cp.Actions = nil }, func(c *checkpoint) { c.Blocks.Chunks[0].Fingerprint = "0000000000000000" }} {
 		var cp checkpoint

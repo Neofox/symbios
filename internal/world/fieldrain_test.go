@@ -109,8 +109,9 @@ func TestW3RainExternalAndFieldLedger(t *testing.T) {
 	}
 	holdRain(s, [4]int{6})
 	s.weather.Regions[0].RainRemainder = 3_597_000
+	step := scheduledSteps(t, s, RainSystem{}, LiquidSystem{})
 	for range 5 {
-		s.Step([]System{RainSystem{}, LiquidSystem{}})
+		step()
 	}
 	if b := s.WaterBudget(); b.OtherInputsML != 1000 || b.OpeningFiniteML != 50_000 || b.FiniteML != 51_000 || b.AdmittedRainML != 16_000 || b.TransitML != 0 || b.FilmML != 16_000 || runoffFilm(t, s, Cell{2, 1, 2}) != 250 {
 		t.Fatalf("weather counted with external input: %+v", b)
@@ -234,8 +235,9 @@ func TestW3RainCheckpoint(t *testing.T) {
 		{"negative counter", func(s *State) { s.fields.ExcludedRainML = -1 }},
 		{"missing field debit", func(s *State) { s.liquids.runs[0].ledger.FieldIn++ }},
 		{"negative transfers", func(s *State) { s.liquids.runs[0].ledger.FieldIn = -1; s.liquids.runs[0].ledger.FieldOut = -1 }},
-		{"duplicate weather input", func(s *State) {
-			s.liquids.inputs = []LiquidInput{{ID: rainInputIDs[0], Area: s.weatherArea(0), Material: "water", MmPerStep: 1}}
+		{"duplicate external input", func(s *State) {
+			in := LiquidInput{ID: "weather.northwest", Area: s.weatherArea(0), Material: "water", MmPerStep: 1}
+			s.liquids.inputs = []LiquidInput{in, in}
 		}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {

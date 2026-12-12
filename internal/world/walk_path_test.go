@@ -249,7 +249,7 @@ func TestCheckpointMidStepAcrossLevel(t *testing.T) {
 	cmd := walkCommand("cmd_boundary", 1, 2.5)
 	cmd.Action.MoveToParams.Position.Y = 1.5
 	s.SubmitAction(cmd, &StepOutput{})
-	stepWalk(s)
+	stepActions(t, s)
 	if a.Transform.Position.X != .75 || a.Transform.Position.Y != 1.5 {
 		t.Fatal("not at boundary", a.Transform.Position)
 	}
@@ -262,8 +262,8 @@ func TestCheckpointMidStepAcrossLevel(t *testing.T) {
 		t.Fatal(err)
 	}
 	for range 10 {
-		stepWalk(s)
-		stepWalk(copy)
+		stepActions(t, s)
+		stepActions(t, copy)
 		if hash(t, s) != hash(t, copy) {
 			t.Fatal("diverged")
 		}

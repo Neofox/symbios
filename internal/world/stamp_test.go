@@ -134,7 +134,7 @@ func TestStampBlocks(t *testing.T) {
 			requireOutcome(t, s.SubmitAction(c, &admitted), contracts.ActionStatusAccepted, "")
 			seqs = append(seqs, q.commit(t, s, admitted)...)
 			for range 100 {
-				out := stepWork(s)
+				out := stepActions(t, s)
 				got := q.commit(t, s, out)
 				seqs = append(seqs, got...)
 				for i, d := range out.Events {

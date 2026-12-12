@@ -67,7 +67,7 @@ func finishWork(t testing.TB, s *State, c contracts.ActionCommand) (contracts.Ac
 		t.Fatalf("%s: %+v", c.CommandID, o)
 	}
 	for range 100 {
-		out := stepWork(s)
+		out := stepActions(t, s)
 		if o, _ := s.Commands.Outcome(c.CommandID); Terminal(o.Status) {
 			return o, out
 		}
@@ -89,7 +89,7 @@ func requireIndexRebuilt(t testing.TB, s *State) {
 func TestDigCompletes(t *testing.T) {
 	s := workWorld(t)
 	for range 3 {
-		stepWork(s)
+		stepActions(t, s)
 	}
 	T := s.Tick
 	c := workCommand(s, "cmd_dig000001", digAction(9, 2, 7))
@@ -99,7 +99,7 @@ func TestDigCompletes(t *testing.T) {
 	}
 	actor := s.Entity("ent_000001")
 	for s.Tick < T+59 {
-		out := stepWork(s)
+		out := stepActions(t, s)
 		if s.Tick == T+1 && !slices.Equal(statuses(out), []contracts.ActionStatus{contracts.ActionStatusRunning}) || s.Tick > T+1 && len(out.Events) != 0 {
 			t.Fatalf("tick %d drafts %+v", s.Tick, out.Events)
 		}
@@ -115,7 +115,7 @@ func TestDigCompletes(t *testing.T) {
 		t.Fatalf("digging creature failed wire validation: %v", err)
 	}
 
-	out := stepWork(s)
+	out := stepActions(t, s)
 	chunk := s.volume.ChunkOf(9, 2, 7)
 	requireEffects(t, s, out, c, editEvent(contracts.BlockChangeCauseDig,
 		contracts.BlockCellChange{B: blockPos(9, 2, 7), From: "stone", To: "air", Wet: false},
@@ -190,12 +190,12 @@ func TestBuildBlockCompletes(t *testing.T) {
 		t.Fatalf("building stone (digMillis 6,000) is done at %d, want %d", s.actions[0].DoneAt, T+60)
 	}
 	for s.Tick < T+52 {
-		stepWork(s)
+		stepActions(t, s)
 	}
 	walk := workCommand(s, "cmd_walk00001", moveAction(feetCentre(Cell{7, 3, 9}).X, 1.5, feetCentre(Cell{7, 3, 9}).Z))
 	walk.CreatureID = "ent_000002"
 	requireOutcome(t, s.SubmitAction(walk, &StepOutput{}), contracts.ActionStatusAccepted, "")
-	stepWork(s)
+	stepActions(t, s)
 	cursor := func() *activeMove {
 		for i := range s.actions {
 			if s.actions[i].CreatureID == walk.CreatureID {
@@ -208,13 +208,13 @@ func TestBuildBlockCompletes(t *testing.T) {
 		t.Fatalf("the walk is not planned through %v: %+v", target, m)
 	}
 	for s.Tick < T+59 {
-		stepWork(s)
+		stepActions(t, s)
 	}
 	if s.volume.At(9, 3, 9) != bt.Air {
 		t.Fatal("built early")
 	}
 
-	out := stepWork(s)
+	out := stepActions(t, s)
 	chunk := s.volume.ChunkOf(9, 3, 9)
 	requireEffects(t, s, out, c, editEvent(contracts.BlockChangeCauseBuild,
 		contracts.BlockCellChange{B: blockPos(9, 3, 9), From: "air", To: "stone", Wet: false},
@@ -244,7 +244,7 @@ func TestBuildBlockCompletes(t *testing.T) {
 		if o, _ := s.Commands.Outcome(walk.CommandID); Terminal(o.Status) {
 			break
 		}
-		stepWork(s)
+		stepActions(t, s)
 	}
 	requireOutcome(t, outcomeOf(t, s, walk.CommandID), contracts.ActionStatusCompleted, "")
 	if !replanned || visited[len(visited)-1] != (Cell{7, 3, 9}) {
@@ -398,9 +398,9 @@ func TestEditFailsWhenTargetChangedBeforeCompletion(t *testing.T) {
 				requireOutcome(t, s.SubmitAction(c, &StepOutput{}), contracts.ActionStatusAccepted, "")
 			}
 			for s.Tick < T+59 {
-				stepWork(s)
+				stepActions(t, s)
 			}
-			out := stepWork(s)
+			out := stepActions(t, s)
 			requireOutcome(t, outcomeOf(t, s, first.CommandID), contracts.ActionStatusCompleted, "")
 			o := outcomeOf(t, s, second.CommandID)
 			requireOutcome(t, o, contracts.ActionStatusFailed, tc.why)
@@ -462,7 +462,7 @@ func runEditScript(t *testing.T, s *State, sc editScript, ticks int) (hashes []s
 			current[id] = c.CommandID
 			s.SubmitAction(c, &submitted)
 		}
-		out := stepWork(s)
+		out := stepActions(t, s)
 		events = append(events, submitted.Events...)
 		events = append(events, out.Events...)
 		hashes = append(hashes, hash(t, s))
@@ -531,7 +531,7 @@ func TestCheckpointRestoreMidDigAndBuild(t *testing.T) {
 		requireOutcome(t, s.SubmitAction(c, &StepOutput{}), contracts.ActionStatusAccepted, "")
 	}
 	for s.Tick < T+30 {
-		stepWork(s)
+		stepActions(t, s)
 	}
 	restore := func(s *State) *State {
 		raw, err := s.MarshalCheckpoint()
@@ -549,7 +549,7 @@ func TestCheckpointRestoreMidDigAndBuild(t *testing.T) {
 	}
 	r := restore(s)
 	for s.Tick < T+70 {
-		a, b := stepWork(s), stepWork(r)
+		a, b := stepActions(t, s), stepActions(t, r)
 		if hash(t, s) != hash(t, r) || eventsJSON(t, a.Events) != eventsJSON(t, b.Events) {
 			t.Fatalf("restored state diverges at tick %d", s.Tick)
 		}

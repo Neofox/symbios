@@ -47,8 +47,9 @@ func TestRainHalfSecondBoundaryAndRestart(t *testing.T) {
 	start := finiteLiters(s)
 	holdRain(s, [4]int{6})
 	systems := []System{RainSystem{}, LiquidSystem{}}
+	step := scheduledSteps(t, s, systems...)
 	for range 5995 { // 1,199 half-second water steps
-		if out := s.Step(systems); len(out.Events) != 0 {
+		if out := step(); len(out.Events) != 0 {
 			t.Fatalf("early flow at tick %d", s.Tick)
 		}
 	}
@@ -58,9 +59,10 @@ func TestRainHalfSecondBoundaryAndRestart(t *testing.T) {
 	h := hash(t, s)
 	r := requireRestores(t, s, "half a second before the first mm")
 	b := s.Clone()
+	run, resume := scheduledSteps(t, b, systems...), scheduledSteps(t, r, systems...)
 	flows := 0
 	for range 10 {
-		a, c := b.Step(systems), r.Step(systems)
+		a, c := run(), resume()
 		if !reflect.DeepEqual(a, c) || hash(t, b) != hash(t, r) {
 			t.Fatalf("restored rain diverged at tick %d", b.Tick)
 		}
@@ -90,11 +92,30 @@ func TestRainRegionalInputsAndCapacity(t *testing.T) {
 		// Dry ground in NW, beside the sea. These inputs must never add a body.
 		other[i] = LiquidInput{ID: fmt.Sprintf("external_%02d", i), Material: "water", Area: ColumnArea{X0: 1, Z0: 1, X1: 3, Z1: 1}, MmPerStep: 4}
 	}
-	if err := s.SetLiquidInputs(other); err != nil {
+	// All four names that weather once reserved are ordinary IDs.
+	for i, id := range []string{"weather.northeast", "weather.northwest", "weather.southeast", "weather.southwest"} {
+		other[60+i].ID = id
+	}
+	caller := slices.Clone(other)
+	slices.Reverse(caller)
+	if err := s.SetLiquidInputs(caller); err != nil {
 		t.Fatal(err)
 	}
+	if caller[0] != other[63] {
+		t.Fatal("sorted caller's slice in place")
+	}
+	caller[0].ID = "extra"
+	if err := s.SetLiquidInputs(append(slices.Clone(other), caller[0])); err == nil {
+		t.Fatal("accepted 65 external inputs")
+	}
+	fork := s.Clone()
+	fork.liquids.inputs[0].ID = "changed"
+	if !slices.Equal(s.LiquidInputs(), other) {
+		t.Fatal("inputs changed through caller, refused replacement or clone")
+	}
+	step := scheduledSteps(t, s, RainSystem{}, LiquidSystem{})
 	for range 6000 {
-		s.Step([]System{RainSystem{}, LiquidSystem{}})
+		step()
 	}
 	if got := s.LiquidLedger("water").FieldIn; got != 16 || finiteLiters(s) != start+got {
 		t.Fatalf("1,2,3,4 mm over 4,8,4,8 finite columns credited %d L", got)
@@ -116,13 +137,58 @@ func TestRainRegionalInputsAndCapacity(t *testing.T) {
 		t.Fatal(err)
 	}
 	for range 5 {
-		s.Step([]System{RainSystem{}, LiquidSystem{}})
+		step()
 	}
 	if got := s.LiquidLedger("water").InputIn; got != 1 || !slices.Equal(s.LiquidInputs(), []LiquidInput{irrigation}) {
 		t.Fatal(got, s.LiquidInputs())
 	}
 	requireBodiesExcept(t, s, "wb_pool")
 	requireLedger(t, s, start)
+}
+
+// At tick 3000 a weather sample, a millimetre of rain, soil exchange and
+// two external sources are due. Rain falls on water and land, skipping slurry.
+func TestRainMixedLiquidInputsAtWeatherBoundary(t *testing.T) {
+	s := slurryWorld(t)
+	holdRain(s, [4]int{12})
+	systems := []System{WeatherSystem{}, RainSystem{}, SoilSystem{}, LiquidSystem{}, ActionSystem{}}
+	step := scheduledSteps(t, s, systems...)
+	for s.Tick < 2999 {
+		step()
+	}
+	inputs := []LiquidInput{
+		{ID: "weather.northwest", Material: "test_slurry", Area: ColumnArea{X0: 4, Z0: 8, X1: 4, Z1: 8}, MmPerStep: 8},
+		{ID: "well", Material: "water", Area: ColumnArea{X0: 8, Z0: 4, X1: 8, Z1: 4}, MmPerStep: 4},
+	}
+	if err := s.SetLiquidInputs(inputs); err != nil {
+		t.Fatal(err)
+	}
+	r := requireRestores(t, s, "one tick before coincident rain")
+	resume := scheduledSteps(t, r, systems...)
+	for s.Tick < 3005 {
+		out, replay := step(), resume()
+		if !reflect.DeepEqual(out, replay) || hash(t, s) != hash(t, r) || s.WaterBudget() != r.WaterBudget() {
+			t.Fatalf("restart diverged at tick %d", s.Tick)
+		}
+		if s.Tick == 3000 {
+			flowOf(t, s, out)
+			if s.weather.UpdatedTick != 3000 || s.weather.Regions[0].RainRemainder != 0 {
+				t.Fatal("the old rate should complete one millimetre at the weather update")
+			}
+		}
+	}
+	water, other := s.LiquidLedger("water"), s.LiquidLedger("test_slurry")
+	// The upper slurry pool and the open shaft to the lower pool
+	// exclude 17 columns. FieldIn also includes runoff after soil runs.
+	const rainML = (16*16 - 16 - 1) * 250
+	if s.fields.RainMM != [4]int64{1} || s.WaterBudget().AdmittedRainML != rainML || water.InputIn != 2 ||
+		other.FieldIn != 0 || other.FieldOut != 0 || other.InputIn != 2 || s.FiniteLiquidLiters("test_slurry") != 2202 ||
+		!slices.Equal(s.LiquidInputs(), inputs) {
+		t.Fatalf("rain %v, water %+v, slurry %+v, inputs %v, budget %+v", s.fields.RainMM, water, other, s.LiquidInputs(), s.WaterBudget())
+	}
+	if err := s.CheckFieldBalances(); err != nil {
+		t.Fatal(err)
+	}
 }
 
 func TestRainClearsWithinWaterStep(t *testing.T) {
@@ -137,17 +203,17 @@ func TestRainClearsWithinWaterStep(t *testing.T) {
 		t.Fatalf("rain every %d ticks, want 7", got)
 	}
 	holdRain(s, [4]int{6})
+	step := scheduledSteps(t, s, RainSystem{})
 	for s.Tick < 9100 {
-		s.Tick++
-		if s.Tick == 3000 || s.Tick == 6000 {
+		if tick := s.Tick + 1; tick == 3000 || tick == 6000 {
 			r := &s.weather.Regions[0]
-			s.weather.UpdatedTick, r.PreviousRainMmPerHour = s.Tick, r.rainMmPerHour()
+			s.weather.UpdatedTick, r.PreviousRainMmPerHour = tick, r.rainMmPerHour()
 			r.CloudPermille = 0
-			if s.Tick == 6000 {
+			if tick == 6000 {
 				r.CloudPermille = 1000
 			}
 		}
-		RainSystem{}.Step(s, &StepOutput{})
+		step()
 		// The first eligible water step on or after 9,000 is 9,002.
 		want := int64(0)
 		if s.Tick >= 9002 {
@@ -171,14 +237,14 @@ func TestRainClearsWithinWaterStep(t *testing.T) {
 func TestRainCoincidentWeatherAndWaterBoundary(t *testing.T) {
 	s := rainBasin(t)
 	holdRain(s, [4]int{6})
+	step := scheduledSteps(t, s, RainSystem{})
 	for s.Tick < 3005 {
-		s.Tick++
-		if s.Tick == 3000 {
+		if tick := s.Tick + 1; tick == 3000 {
 			r := &s.weather.Regions[0]
-			s.weather.UpdatedTick, r.PreviousRainMmPerHour = s.Tick, r.rainMmPerHour()
+			s.weather.UpdatedTick, r.PreviousRainMmPerHour = tick, r.rainMmPerHour()
 			r.CloudPermille = 0
 		}
-		RainSystem{}.Step(s, &StepOutput{})
+		step()
 	}
 	if got := s.weather.Regions[0].RainRemainder; got != 1_800_000 {
 		t.Fatalf("at the coincident update, the elapsed half-second still received 6 mm/hour: %d", got)
@@ -225,8 +291,9 @@ func TestW3RainBoundaryAndRestart(t *testing.T) {
 	build := func() *State {
 		s := liquidTestState(t, m, cat, fieldTestFill, nil)
 		holdRain(s, [4]int{6})
+		step := scheduledSteps(t, s, RainSystem{})
 		for range 5995 {
-			s.Step([]System{RainSystem{}})
+			step()
 		}
 		return s
 	}
@@ -237,28 +304,30 @@ func TestW3RainBoundaryAndRestart(t *testing.T) {
 	h := mustHash(t, s)
 	var want string
 	for _, next := range []*State{build(), s.Clone(), requireRestores(t, s, "W3 rain remainder")} {
-		next.Tick = 6000
+		step := scheduledSteps(t, next, RainSystem{})
+		for next.Tick < 5999 {
+			step()
+		}
 		sample := *next.weather
-		sample.UpdatedTick = next.Tick
+		sample.UpdatedTick = next.Tick + 1
 		sample.Regions[0].PreviousRainMmPerHour = 6
 		next.weather = &sample
 		holdRain(next, [4]int{})
-		RainSystem{}.Step(next, &StepOutput{})
+		step()
 		if got := next.WaterBudget(); got.AdmittedRainML != 16_000 || got.FilmML != 16_000 || got.ResidualML != 0 || len(next.LiquidInputs()) > 0 {
 			t.Fatalf("step 1200: %+v", got)
 		}
 		next = requireRestores(t, next, "first pulse before exchange")
-		for range 100_000 {
-			next.Tick += 5
-			RainSystem{}.Step(next, &StepOutput{})
+		step = scheduledSteps(t, next, RainSystem{})
+		for range 500_000 {
+			step()
 		}
 		if got := next.WaterBudget(); got.AdmittedRainML != 16_000 || got.FilmML != 16_000 {
 			t.Fatalf("dry spell: %+v", got)
 		}
 		holdRain(next, [4]int{6})
-		for range 1200 {
-			next.Tick += 5
-			RainSystem{}.Step(next, &StepOutput{})
+		for range 6000 {
+			step()
 		}
 		if got := next.WaterBudget(); got.AdmittedRainML != 32_000 || got.ResidualML != 0 {
 			t.Fatalf("resumed: %+v", got)

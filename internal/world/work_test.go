@@ -180,11 +180,17 @@ func craftAction(recipe contracts.Slug) contracts.ActionParams {
 	return contracts.ActionParams{CraftParams: &contracts.CraftParams{RecipeID: recipe}}
 }
 
-func stepWork(s *State) StepOutput { return s.Step([]System{ActionSystem{}}) }
+func stepActions(t testing.TB, s *State) StepOutput {
+	t.Helper()
+	return scheduledSteps(t, s, ActionSystem{})()
+}
 
-// stepLiquids is one tick of the production order, [LiquidSystem, ActionSystem]
+// stepLiquids schedules liquids before actions for one tick
 // (plan 5, W9): a dig is answered at the next water step.
-func stepLiquids(s *State) StepOutput { return s.Step([]System{LiquidSystem{}, ActionSystem{}}) }
+func stepLiquids(t testing.TB, s *State) StepOutput {
+	t.Helper()
+	return scheduledSteps(t, s, LiquidSystem{}, ActionSystem{})()
+}
 
 // placeCreature stands creature id with its feet in cell feet: the centre of
 // the column, at the bottom of the cell, in any world's volume.

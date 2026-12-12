@@ -9,8 +9,9 @@ import (
 	"symbios/internal/blocks"
 )
 
-// Liquid inputs (plan 5, R1, I34, I35) carry regional rain and other explicit
-// sources. On each step of its liquid, before the spill pass, an input adds
+// Liquid inputs (plan 5, R1, I34, I35) carry explicit external sources.
+// Rain enters separately through the field budget.
+// On each step of its liquid, before the spill pass, an input adds
 // round_half_up(MmPerStep · columns / 4) litres to every finite body of its
 // liquid, where columns counts the body's top-liquid columns inside the area.
 // The sea and the spring keep their fixed levels and take nothing. The
@@ -29,58 +30,34 @@ type LiquidInput struct {
 // maxLiquidInputs bounds the caller-supplied list (I34).
 const maxLiquidInputs = 64
 
-// SetLiquidInputs replaces the caller-supplied inputs (up to 64), keeping
-// any current regional rain pulses. Passing LiquidInputs() back is valid;
-// changing a weather-owned pulse or introducing its ID is refused.
+// SetLiquidInputs replaces the explicit sources with a sorted copy of in.
+// Passing an empty list clears all sources.
 func (s *State) SetLiquidInputs(in []LiquidInput) error {
-	if err := s.checkInputs(in); err != nil {
+	if err := s.checkInputValues(in); err != nil {
 		return err
 	}
-	out := make([]LiquidInput, 0, len(in))
-	for _, input := range in {
-		if !s.isRainInput(input) {
-			out = append(out, input)
-		} else if !slices.Contains(s.liquids.inputs, input) {
-			return fmt.Errorf("world: liquid input %s belongs to the rain system", input.ID)
-		}
-	}
-	for _, input := range s.liquids.inputs {
-		if s.isRainInput(input) {
-			out = append(out, input)
-		}
-	}
-	s.installLiquidInputs(out)
-	return nil
-}
-
-// installLiquidInputs takes ownership of the assembled inputs.
-func (s *State) installLiquidInputs(out []LiquidInput) {
-	if len(out) == 0 {
-		out = nil
-	}
+	out := slices.Clone(in)
 	slices.SortFunc(out, func(a, b LiquidInput) int { return strings.Compare(a.ID, b.ID) })
+	for i := 1; i < len(out); i++ {
+		if out[i-1].ID == out[i].ID {
+			return fmt.Errorf("world: liquid input %s is repeated", out[i].ID)
+		}
+	}
 	s.liquids.inputs = out
+	return nil
 }
 
 // LiquidInputs is a copy of the input list, ascending by ID.
 func (s *State) LiquidInputs() []LiquidInput { return slices.Clone(s.liquids.inputs) }
 
-// checkInputs applies SetLiquidInputs's refusals to a list in any order.
-func (s *State) checkInputs(in []LiquidInput) error {
-	if len(in) > maxLiquidInputs+len(rainInputIDs) {
+// Both fresh and restored inputs must satisfy the same bounds. Check
+// uniqueness in ID order after sorting, or as saved on restore.
+func (s *State) checkInputValues(in []LiquidInput) error {
+	if len(in) > maxLiquidInputs {
 		return fmt.Errorf("world: too many liquid inputs: %d", len(in))
 	}
 	sx, _, sz := s.volume.Size()
-	ids := make([]string, 0, len(in))
-	external := 0
 	for _, i := range in {
-		if region := s.rainInputRegion(i.ID); region >= 0 {
-			if err := s.checkRainInput(i, region); err != nil {
-				return err
-			}
-		} else {
-			external++
-		}
 		a := i.Area
 		liquid := slices.ContainsFunc(s.bundle.liquidSpecs, func(spec liquidSpec) bool { return spec.Slug == i.Material })
 		switch {
@@ -94,16 +71,6 @@ func (s *State) checkInputs(in []LiquidInput) error {
 			return fmt.Errorf("world: liquid input %s: area %+v leaves the volume", i.ID, a)
 		case i.MmPerStep < 0:
 			return fmt.Errorf("world: liquid input %s: %d mm per step is negative", i.ID, i.MmPerStep)
-		}
-		ids = append(ids, i.ID)
-	}
-	if external > maxLiquidInputs {
-		return fmt.Errorf("world: %d external liquid inputs, at most %d", external, maxLiquidInputs)
-	}
-	slices.Sort(ids)
-	for k := 1; k < len(ids); k++ {
-		if ids[k] == ids[k-1] {
-			return fmt.Errorf("world: liquid input %s is repeated", ids[k])
 		}
 	}
 	return nil

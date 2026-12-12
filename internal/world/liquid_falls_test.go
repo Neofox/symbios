@@ -68,14 +68,14 @@ func TestNoFallBodyLosesNothing(t *testing.T) {
 
 // TestFallTargetIsLowerAtCommit (I7, the Task 5 fix round's open mutation):
 // wb_d (2400 mm) is not lower than wb_b (2375 mm) as the step begins, so
-// wb_b has no fall. Rain lifts wb_b to 2475 mm in phase 0; at commit wb_d is
+// wb_b has no fall. Input lifts wb_b to 2475 mm in phase 0; at commit wb_d is
 // lower, and wb_b's fall into it is listed.
 func TestFallTargetIsLowerAtCommit(t *testing.T) {
 	s := lipWorld(t, 2375, 2400, air)
 	if f := bodyOf(t, s, "wb_b").Falls; len(f) != 0 {
 		t.Fatalf("falls %v", f)
 	}
-	if err := s.SetLiquidInputs([]LiquidInput{{ID: "rain_b", Material: "water", Area: ColumnArea{X0: 10, Z0: 10, X1: 11, Z1: 11}, MmPerStep: 100}}); err != nil {
+	if err := s.SetLiquidInputs([]LiquidInput{{ID: "input_b", Material: "water", Area: ColumnArea{X0: 10, Z0: 10, X1: 11, Z1: 11}, MmPerStep: 100}}); err != nil {
 		t.Fatal(err)
 	}
 	stepToWater(t, s)
@@ -124,7 +124,7 @@ func TestNotLowerTargetMergesWithOneWrite(t *testing.T) {
 //     its one lip is (15,4,10), over the air (15,3,10) and the sea;
 //   - wb_sea fills (15..17, 2, 10) at 1375 mm.
 //
-// Rain over wb_a's columns, 100 L a step, feeds it, as river_13's pours fed
+// Input over wb_a's columns, 100 L a step, feeds it, as river_13's pours fed
 // wb_f000003 over the lake.
 func shelfWorld(t *testing.T) *State {
 	t.Helper()
@@ -156,18 +156,18 @@ func shelfWorld(t *testing.T) *State {
 		lake,
 		{ID: "wb_sea", Kind: contracts.WaterBodyKindSea, Anchor: posOf(Cell{15, 2, 10}), LevelMm: 1375, Falls: []contracts.WaterFall{}},
 	})
-	if err := s.SetLiquidInputs([]LiquidInput{{ID: "rain_a", Material: "water", Area: ColumnArea{X0: 5, Z0: 10, X1: 8, Z1: 10}, MmPerStep: 100}}); err != nil {
+	if err := s.SetLiquidInputs([]LiquidInput{{ID: "input_a", Material: "water", Area: ColumnArea{X0: 5, Z0: 10, X1: 8, Z1: 10}, MmPerStep: 100}}); err != nil {
 		t.Fatal(err)
 	}
 	return s
 }
 
-// TestClosingFallMergesEqualLevels (W5, I7, the Task 8 ruling): rain lifts
+// TestClosingFallMergesEqualLevels (W5, I7, the Task 8 ruling): input lifts
 // wb_a to 2475 mm and its lip opens a fall into wb_lake. The next step wb_a
 // spills back to 2375 mm, wb_lake's level: the fall closes, its lip returns
 // to the dirty set, and the same step's pass makes the connecting write at
-// (9,4,10), which merges wb_a into wb_lake (the larger start volume). Rain
-// then raises the lake to its spill level, which passes the rain on to the
+// (9,4,10), which merges wb_a into wb_lake (the larger start volume). Input
+// then raises the lake to its spill level, which passes the input on to the
 // sea, and the world comes to rest. Without the closing lip, wb_a would
 // swing between 2375 mm with no fall and 2475 mm with one on every step,
 // publishing a flow event forever.

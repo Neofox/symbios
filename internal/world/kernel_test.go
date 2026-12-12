@@ -12,6 +12,29 @@ import (
 // The multi-rate kernel (W1, Task 1, D6): declared systems in a fixed order,
 // stepped on their cadence and phase, checked against their declared events.
 
+// Bind before the first checkpoint, even when saving at tick zero.
+func bindTestKernel(t testing.TB, s *State, systems ...System) *Kernel {
+	t.Helper()
+	k, err := NewKernel(s, systems)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return k
+}
+
+func scheduledSteps(t testing.TB, s *State, systems ...System) func() StepOutput {
+	t.Helper()
+	k := bindTestKernel(t, s, systems...)
+	return func() StepOutput {
+		t.Helper()
+		out, err := k.Step(s)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return out
+	}
+}
+
 // kernelProbe is a Scheduled test system with a free declaration. It records
 // the ticks it steps on and runs emit, when set, on each of them.
 type kernelProbe struct {
@@ -58,11 +81,20 @@ type plainSystem struct{}
 func (plainSystem) Name() string             { return "plain" }
 func (plainSystem) Step(*State, *StepOutput) {}
 
-// TestKernelMatchesStateStep: through the lake breach's drain, the kernel's
-// [liquids, actions] matches every draft and ledger, and full hashes at intervals. The
-// kernel skips the liquids off their cadence of 5, where State.Step runs them
-// to return at once.
-func TestKernelMatchesStateStep(t *testing.T) {
+// referenceStep deliberately ignores the schedule. For kernel parity only,
+// call each system every tick and let its own cadence guard decide.
+func referenceStep(s *State, systems []System) StepOutput {
+	s.Tick++
+	var out StepOutput
+	for _, sys := range systems {
+		sys.Step(s, &out)
+	}
+	s.Commands.Prune(s.Tick)
+	return out
+}
+
+// Compare every draft and ledger through the lake breach, plus periodic hashes.
+func TestKernelMatchesReferenceDrain(t *testing.T) {
 	s := islandState(t)
 	breach(t, s, LiquidSystem{})
 	b := s.Clone()
@@ -72,13 +104,13 @@ func TestKernelMatchesStateStep(t *testing.T) {
 	}
 	flows := 0
 	for range 1500 {
-		want := s.Step([]System{LiquidSystem{}, ActionSystem{}})
+		want := referenceStep(s, []System{LiquidSystem{}, ActionSystem{}})
 		got, err := k.Step(b)
 		if err != nil {
 			t.Fatalf("tick %d: %v", b.Tick, err)
 		}
 		if !reflect.DeepEqual(got, want) {
-			t.Fatalf("tick %d: kernel drafts %+v, State.Step drafts %+v", b.Tick, got, want)
+			t.Fatalf("tick %d: kernel drafts %+v, reference drafts %+v", b.Tick, got, want)
 		}
 		if s.Tick != b.Tick || s.LiquidLedger("water") != b.LiquidLedger("water") {
 			t.Fatalf("kernel diverged at tick %d", s.Tick)
@@ -139,8 +171,8 @@ func TestKernelSchedule(t *testing.T) {
 		t.Fatalf("schedule %v, want %v", got, want)
 	}
 	rain := SystemSpec{Version: 2, After: []string{"weather"},
-		Reads:  []Facet{FacetWeather, FacetLiquidInputs, FacetBlocks, FacetLiquids, FacetFields},
-		Writes: []Facet{FacetWeather, FacetLiquidInputs, FacetFields}}
+		Reads:  []Facet{FacetWeather, FacetBlocks, FacetLiquids, FacetFields},
+		Writes: []Facet{FacetWeather, FacetFields}}
 	if got := (RainSystem{}).Spec(); !reflect.DeepEqual(got, rain) {
 		t.Fatalf("rain spec %+v, want %+v", got, rain)
 	}
@@ -216,7 +248,7 @@ func TestNewKernelRefuses(t *testing.T) {
 		{"read-only probe before actions", []System{probe("probe", reader), ActionSystem{}}},
 		{"actions alone", []System{ActionSystem{}}},
 		{"cadence 0, phase 0", []System{&kernelProbe{name: "p", spec: SystemSpec{Version: 1}}}},
-		{"production order", []System{LiquidSystem{}, ActionSystem{}}},
+		{"liquids before actions", []System{LiquidSystem{}, ActionSystem{}}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			if _, err := NewKernel(s, tc.systems); err != nil {
@@ -249,7 +281,7 @@ func TestUndeclaredEmitFailsTheTick(t *testing.T) {
 	}
 }
 
-func TestW3KernelAndLegacyStepGuards(t *testing.T) {
+func TestW3KernelMatchesReferenceCadences(t *testing.T) {
 	m, cat := fieldTestInputs(t)
 	m.Clock.StepMillis, m.Clock.BioStepMillis = 700, 1400
 	s := liquidTestState(t, m, cat, fieldTestFill, nil)
@@ -264,7 +296,7 @@ func TestW3KernelAndLegacyStepGuards(t *testing.T) {
 	}
 	for s.Tick < 2150 {
 		got, err := k.Step(s)
-		want := manual.Step(systems)
+		want := referenceStep(manual, systems)
 		if err != nil || !reflect.DeepEqual(got, want) {
 			t.Fatalf("tick %d: %v, kernel %+v, manual %+v", s.Tick, err, got, want)
 		}

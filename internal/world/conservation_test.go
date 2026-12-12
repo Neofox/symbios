@@ -95,7 +95,7 @@ func runScripted(t *testing.T, s *State, sc editScript, ticks int) scriptedRun {
 		if !busy {
 			return run
 		}
-		run.drafts = append(run.drafts, stepWork(s).Events...)
+		run.drafts = append(run.drafts, stepActions(t, s).Events...)
 	}
 	t.Fatalf("the script did not finish in %d ticks", ticks)
 	return run

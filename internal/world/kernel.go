@@ -9,7 +9,7 @@ import (
 // The multi-rate kernel (W1, D6). It runs Scheduled systems in the list's
 // order, each on its own cadence and phase, and checks every event a system
 // drafts against the types it declares. NewKernel validates the declarations
-// once; State.Step stays for tests and consults none of them.
+// once when binding a schedule to the state.
 
 // ErrScheduleChanged: NewKernel was given another schedule than the one the
 // restored checkpoint was saved under (D8).
@@ -159,7 +159,7 @@ func sameSchedule(saved, now []ScheduleEntry) error {
 
 // Step advances exactly one fixed tick: it steps the due systems in order,
 // checks each one's new drafts against its Emits, then prunes the command
-// book, as State.Step does. A system steps on ticks where
+// book. A system steps on ticks where
 // (tick − Phase) % Cadence == 0. An undeclared event type fails the tick
 // with the drafts so far; the caller must drop the state.
 func (k *Kernel) Step(s *State) (StepOutput, error) {

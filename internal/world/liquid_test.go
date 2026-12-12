@@ -73,12 +73,12 @@ func TestLiquidsDeclareCadenceAndDirtyChunks(t *testing.T) {
 // changes nothing; a valid list is kept sorted by ID.
 func TestSetLiquidInputsRefuses(t *testing.T) {
 	s := islandState(t)
-	kept := []LiquidInput{{ID: "rain_kept", Material: "water", Area: pondWest, MmPerStep: 2}}
+	kept := []LiquidInput{{ID: "input_kept", Material: "water", Area: pondWest, MmPerStep: 2}}
 	if err := s.SetLiquidInputs(kept); err != nil {
 		t.Fatal(err)
 	}
 	before := hash(t, s)
-	ok := LiquidInput{ID: "rain_a", Material: "water", Area: pondWest, MmPerStep: 8}
+	ok := LiquidInput{ID: "input_a", Material: "water", Area: pondWest, MmPerStep: 8}
 	with := func(edit func(*LiquidInput)) []LiquidInput {
 		in := ok
 		edit(&in)
@@ -87,7 +87,7 @@ func TestSetLiquidInputsRefuses(t *testing.T) {
 	many := make([]LiquidInput, 65)
 	for i := range many {
 		many[i] = ok
-		many[i].ID = fmt.Sprintf("rain_%02d", i)
+		many[i].ID = fmt.Sprintf("input_%02d", i)
 	}
 	for name, in := range map[string][]LiquidInput{
 		"empty ID":       with(func(in *LiquidInput) { in.ID = "" }),
@@ -100,7 +100,7 @@ func TestSetLiquidInputsRefuses(t *testing.T) {
 		"Z0 > Z1":        with(func(in *LiquidInput) { in.Area.Z0, in.Area.Z1 = in.Area.Z1, in.Area.Z0 }),
 		"MmPerStep -1":   with(func(in *LiquidInput) { in.MmPerStep = -1 }),
 		"65 inputs":      many,
-		"one bad of two": {ok, {ID: "rain_b", Material: "dirt", Area: pondWest}},
+		"one bad of two": {ok, {ID: "input_b", Material: "dirt", Area: pondWest}},
 	} {
 		if err := s.SetLiquidInputs(in); err == nil {
 			t.Fatalf("%s: accepted", name)
@@ -110,12 +110,12 @@ func TestSetLiquidInputsRefuses(t *testing.T) {
 		}
 	}
 	b := ok
-	b.ID = "rain_b"
+	b.ID = "input_b"
 	in := []LiquidInput{b, ok}
 	if err := s.SetLiquidInputs(in); err != nil {
 		t.Fatal(err)
 	}
-	if got := s.LiquidInputs(); !slices.Equal(got, []LiquidInput{ok, b}) || in[0].ID != "rain_b" {
+	if got := s.LiquidInputs(); !slices.Equal(got, []LiquidInput{ok, b}) || in[0].ID != "input_b" {
 		t.Fatalf("inputs %v, want sorted by ID and the caller's list untouched", got)
 	}
 	got := s.LiquidInputs()
@@ -191,7 +191,7 @@ func liquidStateWorld(t *testing.T) *State {
 	run.ledger = liquidLedger{SpringOut: 1, SeaIn: 8, SeaOut: 3, InputIn: 4}
 	slot, _ := s.liquids.index.slotOf("wb_test")
 	s.liquids.index.setLips(slot, []int32{workDug[6]})
-	if err := s.SetLiquidInputs([]LiquidInput{{ID: "rain_a", Material: "water", Area: ColumnArea{X0: 0, Z0: 0, X1: 3, Z1: 3}, MmPerStep: 8}}); err != nil {
+	if err := s.SetLiquidInputs([]LiquidInput{{ID: "input_a", Material: "water", Area: ColumnArea{X0: 0, Z0: 0, X1: 3, Z1: 3}, MmPerStep: 8}}); err != nil {
 		t.Fatal(err)
 	}
 	s.liquids.nextBody = 7
@@ -281,8 +281,16 @@ func TestLiquidStateRestoreRefusesDamage(t *testing.T) {
 		"lips order":       func(c *checkpoint) { c.Liquids[0].Lips[0].Cells = []int64{9, 5} },
 		"lips empty":       func(c *checkpoint) { c.Liquids[0].Lips[0].Cells = []int64{} },
 		"input":            func(c *checkpoint) { c.Inputs[0].Material = "dirt" },
+		"65 inputs": func(c *checkpoint) {
+			in := c.Inputs[0]
+			c.Inputs = make([]LiquidInput, 65)
+			for i := range c.Inputs {
+				in.ID = fmt.Sprintf("source_%02d", i)
+				c.Inputs[i] = in
+			}
+		},
 		"input order": func(c *checkpoint) {
-			c.Inputs = append(c.Inputs, LiquidInput{ID: "rain_0", Material: "water", Area: c.Inputs[0].Area})
+			c.Inputs = append(c.Inputs, LiquidInput{ID: "input_0", Material: "water", Area: c.Inputs[0].Area})
 		},
 		"nextBody": func(c *checkpoint) { c.NextBody = 0 },
 	} {
@@ -312,7 +320,7 @@ func TestLiquidStateCloneIsIndependent(t *testing.T) {
 	c.liquids.runs[0].scans[0].Layer = 5
 	c.liquids.inputs[0].MmPerStep = 40
 	for range 10 {
-		stepLiquids(c)
+		stepLiquids(t, c)
 	}
 	if hash(t, s) != before || !reflect.DeepEqual(s.liquids.runs[0].dirty, runs[0].dirty) || !slices.Equal(s.LiquidInputs(), inputs) ||
 		s.liquids.runs[0].scans[0].Layer != 2 || len(s.liquids.runs[0].waiting) != 1 || s.liquids.runs[0].ledger != runs[0].ledger {
@@ -584,17 +592,17 @@ func stepBeforeThePass(t testing.TB, s *State) {
 	tk.commit(due)
 }
 
-// TestRainRiseSchedulesScansAndRequeuesDepthWaiters (I16, phase 2): rain
+// TestLiquidInputRiseSchedulesScansAndRequeuesDepthWaiters (I16, phase 2): input
 // that lifts wb_test from 1400 mm (layer 2) to 1800 mm (layer 3) schedules a
 // scan of both layers, and the rise sends the depth waiter beside the pool
 // back to the dirty set; other waiters stay. The next dirty pass consumes
 // the scans and the dirty cell, and leaves the far waiter waiting.
-func TestRainRiseSchedulesScansAndRequeuesDepthWaiters(t *testing.T) {
+func TestLiquidInputRiseSchedulesScansAndRequeuesDepthWaiters(t *testing.T) {
 	s := workWorld(t)
 	beside, far, creature := int64(workDug[6]-1), int64(20+32*(20+32*3)), int64(workDug[6]) // (8,3,10), (20,3,20), (9,3,10)
 	run := &s.liquids.runs[0]
 	run.waiting = []liquidWait{{Cell: beside, Reason: reasonDepth}, {Cell: creature, Reason: reasonCreature}, {Cell: far, Reason: reasonDepth}}
-	if err := s.SetLiquidInputs([]LiquidInput{{ID: "rain_pool", Material: "water", Area: ColumnArea{X0: 8, Z0: 10, X1: 8, Z1: 10}, MmPerStep: 400}}); err != nil {
+	if err := s.SetLiquidInputs([]LiquidInput{{ID: "input_pool", Material: "water", Area: ColumnArea{X0: 8, Z0: 10, X1: 8, Z1: 10}, MmPerStep: 400}}); err != nil {
 		t.Fatal(err)
 	}
 	stepBeforeThePass(t, s)
@@ -620,14 +628,14 @@ func TestRainRiseSchedulesScansAndRequeuesDepthWaiters(t *testing.T) {
 	}
 }
 
-// TestRainRoundsHalfUp (R1): each input adds round_half_up(MmPerStep ·
+// TestLiquidInputRoundsHalfUp (R1): each input adds round_half_up(MmPerStep ·
 // columns / 4) to each body, so over wb_test's one column 2 mm gives 1 L and
 // 1 mm gives none, and wb_test gains 1 L a step.
-func TestRainRoundsHalfUp(t *testing.T) {
+func TestLiquidInputRoundsHalfUp(t *testing.T) {
 	s := workWorld(t)
 	column := ColumnArea{X0: 8, Z0: 10, X1: 8, Z1: 10}
-	if err := s.SetLiquidInputs([]LiquidInput{{ID: "rain_half", Material: "water", Area: column, MmPerStep: 2},
-		{ID: "rain_quarter", Material: "water", Area: column, MmPerStep: 1}}); err != nil {
+	if err := s.SetLiquidInputs([]LiquidInput{{ID: "input_half", Material: "water", Area: column, MmPerStep: 2},
+		{ID: "input_quarter", Material: "water", Area: column, MmPerStep: 1}}); err != nil {
 		t.Fatal(err)
 	}
 	for step := int64(1); step <= 3; step++ {
@@ -683,7 +691,7 @@ func TestLiquidStepOnACloneLeavesTheOriginal(t *testing.T) {
 func TestEmptiedWaitersRestoreToTheSameHash(t *testing.T) {
 	s := workWorld(t)
 	s.liquids.runs[0].waiting = []liquidWait{{Cell: int64(workDug[6] - 1), Reason: reasonDepth}} // (8,3,10)
-	if err := s.SetLiquidInputs([]LiquidInput{{ID: "rain_pool", Material: "water", Area: ColumnArea{X0: 8, Z0: 10, X1: 8, Z1: 10}, MmPerStep: 400}}); err != nil {
+	if err := s.SetLiquidInputs([]LiquidInput{{ID: "input_pool", Material: "water", Area: ColumnArea{X0: 8, Z0: 10, X1: 8, Z1: 10}, MmPerStep: 400}}); err != nil {
 		t.Fatal(err)
 	}
 	// Phases 0–2 only: the pass would spread into the re-queued cell and
@@ -692,6 +700,7 @@ func TestEmptiedWaitersRestoreToTheSameHash(t *testing.T) {
 	if w := s.liquids.runs[0].waiting; len(w) != 0 {
 		t.Fatalf("waiting %v after the rise", w)
 	}
+	bindTestKernel(t, s, LiquidSystem{}, ActionSystem{})
 	r := roundTrip(t, s)
 	for step := range 4 {
 		if hash(t, r) != hash(t, s) {

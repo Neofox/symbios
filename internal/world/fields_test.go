@@ -185,6 +185,8 @@ func TestW3FieldStateCloneCheckpoint(t *testing.T) {
 	if mustHash(t, fork) != expected {
 		t.Fatal("parent mutated an already-owned page after clone")
 	}
+	systems := []System{WeatherSystem{}, RainSystem{}, LiquidSystem{}}
+	step := scheduledSteps(t, fork, systems...)
 	b, err := fork.MarshalCheckpoint()
 	if err != nil {
 		t.Fatal(err)
@@ -198,10 +200,10 @@ func TestW3FieldStateCloneCheckpoint(t *testing.T) {
 		mustHash(t, r) != expected || !slices.Equal(fork.fields.Active, r.fields.Active) {
 		t.Fatalf("restored fields differ: %+v", sample)
 	}
-	systems := []System{WeatherSystem{}, RainSystem{}, LiquidSystem{}}
+	resume := scheduledSteps(t, r, systems...)
 	for range 3005 {
-		fork.Step(systems)
-		r.Step(systems)
+		step()
+		resume()
 	}
 	if mustHash(t, fork) != mustHash(t, r) {
 		t.Fatal("field checkpoint diverged after the next weather sample")

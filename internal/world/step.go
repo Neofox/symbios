@@ -27,8 +27,8 @@ func (o *StepOutput) Emit(e EventDraft) { o.Events = append(o.Events, e) }
 
 // System is one ordered piece of simulation logic (navigation, metabolism,
 // ecology...). Systems run in registration order and must be deterministic
-// functions of State. State.Step runs each on every tick; the Kernel runs
-// only Scheduled systems, each on its due ticks.
+// functions of State. The kernel runs only Scheduled systems, each on
+// its due ticks.
 type System interface {
 	Name() string
 	Step(s *State, out *StepOutput)
@@ -38,10 +38,7 @@ type System interface {
 // multiple it steps on, where its next step works, and its SystemSpec.
 // Kernel.Step consults Cadence and Phase and steps the system only on its due
 // ticks. Dirty stays declared but is not consulted: an empty Dirty cannot skip
-// a liquid step, because the step moves the ledger at rest (D6; W3's
-// active-region fields are its first possible consumer). Under State.Step,
-// which tests keep, Step still runs every tick and returns at once off the
-// cadence.
+// a liquid step, because the step moves the ledger at rest (D6).
 type Scheduled interface {
 	System
 	// Cadence is the tick multiple the system steps on; 0 means never.
@@ -93,18 +90,6 @@ type SystemSpec struct {
 func (s *State) IsBioTick() bool {
 	every := s.Clock.BioStepMillis / s.StepMillis
 	return int64(s.Tick)%every == 0
-}
-
-// Step advances exactly one fixed tick and runs every system in order on every
-// tick, consulting no declaration. Tests keep it; the runtime steps a Kernel.
-func (s *State) Step(systems []System) StepOutput {
-	s.Tick++
-	var out StepOutput
-	for _, sys := range systems {
-		sys.Step(s, &out)
-	}
-	s.Commands.Prune(s.Tick)
-	return out
 }
 
 // checkpoint is the serialized form of State. Version it when the shape changes.

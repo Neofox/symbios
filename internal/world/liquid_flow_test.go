@@ -27,8 +27,9 @@ func digCell(t testing.TB, s *State, l System, id contracts.EntityID, c Cell) St
 	if o := s.SubmitAction(cmd, &StepOutput{}); o.Status != contracts.ActionStatusAccepted {
 		t.Fatalf("dig %v: %+v", c, o)
 	}
+	step := scheduledSteps(t, s, l, ActionSystem{})
 	for range 400 {
-		out := s.Step([]System{l, ActionSystem{}})
+		out := step()
 		if o, _ := s.Commands.Outcome(cmd.CommandID); Terminal(o.Status) {
 			if o.Status != contracts.ActionStatusCompleted {
 				t.Fatalf("dig %v: %+v", c, o)
@@ -53,8 +54,9 @@ func clearCell(t testing.TB, s *State, c Cell) {
 // tick (tick % 5 == 0) and returns that tick's drafts.
 func stepWaterWith(t testing.TB, s *State, l LiquidSystem) StepOutput {
 	t.Helper()
+	step := scheduledSteps(t, s, l, ActionSystem{})
 	for {
-		out := s.Step([]System{l, ActionSystem{}})
+		out := step()
 		if s.Tick%5 == 0 {
 			return out
 		}

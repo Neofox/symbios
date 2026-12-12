@@ -110,7 +110,10 @@ func TestW3WorkBoundsReference(t *testing.T) {
 	if mustHash(t, s) != mustHash(t, awake) {
 		t.Fatal("storm diverged from fully awake reference")
 	}
+	systems := []System{SoilSystem{}, LiquidSystem{}}
+	step := scheduledSteps(t, s, systems...)
 	r := requireRestores(t, s, "mid-queue")
+	steps := []func() StepOutput{scheduledSteps(t, awake, systems...), step, scheduledSteps(t, r, systems...)}
 	base := s.FieldWork()
 	staged := s.Clone()
 	staged.routeSurface(1)
@@ -131,7 +134,7 @@ func TestW3WorkBoundsReference(t *testing.T) {
 					branch.fields.setActive(p.Key, true)
 				}
 			}
-			out := branch.Step([]System{SoilSystem{}, LiquidSystem{}})
+			out := steps[j]()
 			for _, draft := range out.Events {
 				if e := draft.Payload.BlocksChangedEvent; e != nil {
 					if err := branch.StampBlocks(contracts.EventSeq(branch.BlocksRevision()+1), e); err != nil {

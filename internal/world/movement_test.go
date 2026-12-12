@@ -47,8 +47,6 @@ func walkCommand(id string, x, z float64) contracts.ActionCommand {
 	return c
 }
 
-func stepWalk(s *State) StepOutput { return s.Step([]System{ActionSystem{}}) }
-
 // statuses lists the action status drafts, skipping any other payload.
 func statuses(out StepOutput) []contracts.ActionStatus {
 	var statuses []contracts.ActionStatus
@@ -84,7 +82,7 @@ func TestMoveLifecycleAndOwnedInputs(t *testing.T) {
 		t.Fatal("paused replay repeated admission or lost event seq")
 	}
 	c.Action.MoveToParams.Position.X = 0.6
-	start := stepWalk(s)
+	start := stepActions(t, s)
 	if !slices.Equal(statuses(start), []contracts.ActionStatus{contracts.ActionStatusRunning}) {
 		t.Fatalf("start events: %v", statuses(start))
 	}
@@ -108,7 +106,7 @@ func TestMoveLifecycleAndOwnedInputs(t *testing.T) {
 	}
 	var terminal StepOutput
 	for range 40 {
-		step := stepWalk(s)
+		step := stepActions(t, s)
 		if len(step.Events) > 0 {
 			terminal = step
 			break
@@ -119,7 +117,7 @@ func TestMoveLifecycleAndOwnedInputs(t *testing.T) {
 		t.Fatalf("completion pose/events: %+v %v", actor, statuses(terminal))
 	}
 	requireOutcome(t, s.SubmitAction(c, &out), contracts.ActionStatusCompleted, "")
-	if len(out.Events) != 1 || len(stepWalk(s).Events) != 0 {
+	if len(out.Events) != 1 || len(stepActions(t, s).Events) != 0 {
 		t.Fatal("terminal replay or extra tick repeated a transition")
 	}
 	for _, e := range []EventDraft{out.Events[0], start.Events[0], terminal.Events[0]} {
@@ -159,7 +157,7 @@ func TestMoveAdmissionFailuresAndAtomicSupersession(t *testing.T) {
 	var out StepOutput
 	first := walkCommand("cmd_first000", 2, 2)
 	requireOutcome(t, s.SubmitAction(first, &out), contracts.ActionStatusAccepted, "")
-	stepWalk(s)
+	stepActions(t, s)
 	second := walkCommand("cmd_busy0000", 3, 3)
 	requireOutcome(t, s.SubmitAction(second, &out), contracts.ActionStatusRejected, contracts.ActionReasonCodeBusy)
 	second.SupersedesCommandID = &first.CommandID
@@ -202,7 +200,7 @@ func TestMovementExecutionPreconditionsAndDuration(t *testing.T) {
 			var out StepOutput
 			s.SubmitAction(c, &out)
 			tc.mutate(s, c.CreatureID)
-			if got := statuses(stepWalk(s)); !slices.Equal(got, []contracts.ActionStatus{contracts.ActionStatusFailed}) {
+			if got := statuses(stepActions(t, s)); !slices.Equal(got, []contracts.ActionStatus{contracts.ActionStatusFailed}) {
 				t.Fatalf("execution precondition: %v", got)
 			}
 			o, _ := s.Commands.Outcome(c.CommandID)
@@ -216,8 +214,8 @@ func TestMovementExecutionPreconditionsAndDuration(t *testing.T) {
 	actor.Creature.MaxSpeedMetersPerSecond = 0.5
 	s.SubmitAction(c, &out)
 	doneAt := s.actions[0].DoneAt // a move's DoneAt is its timeout tick
-	stepWalk(s)
-	stepWalk(s)
+	stepActions(t, s)
+	stepActions(t, s)
 	o, _ := s.Commands.Outcome(c.CommandID)
 	requireOutcome(t, o, contracts.ActionStatusFailed, contracts.ActionReasonCodeTimeout)
 	if math.Abs(actor.Transform.Position.X-0.575) > 1e-12 || *o.EndedTick != 2 || doneAt != 2 || actor.Activity != nil {
@@ -230,7 +228,7 @@ func TestMovementReplansAroundNewObstacle(t *testing.T) {
 	c := walkCommand("cmd_obstacle", 4.5, 2.5)
 	var out StepOutput
 	s.SubmitAction(c, &out)
-	stepWalk(s)
+	stepActions(t, s)
 	prop := contracts.Entity{ID: "ent_block", Kind: contracts.EntityKindProp, AssetID: "prop.blocker",
 		Transform: contracts.Transform{Position: contracts.Vec3{X: 1.5, Y: 1, Z: 2.5}}}
 	if err := s.Insert(prop); err != nil {
@@ -238,7 +236,7 @@ func TestMovementReplansAroundNewObstacle(t *testing.T) {
 	}
 	for range 100 {
 		before := s.Entity(c.CreatureID).Transform.Position
-		stepWalk(s)
+		stepActions(t, s)
 		after := s.Entity(c.CreatureID).Transform.Position
 		cell, _ := blockNav(t, s).CellAt(after)
 		box, _ := s.bundle.entityBox(prop)
@@ -264,6 +262,7 @@ func TestMovementCheckpointBetweenCellCentres(t *testing.T) {
 	if eventsJSON(t, out.Events) != eventsJSON(t, repeat.Events) {
 		t.Fatal("identical admission did not produce identical drafts")
 	}
+	step, uninterrupted := scheduledSteps(t, s, ActionSystem{}), scheduledSteps(t, fullRun, ActionSystem{})
 	for i := range 55 {
 		// Pick up the same accepted move and several running cursors mid-segment.
 		if i == 0 || i == 1 || i == 7 || i == 17 {
@@ -276,8 +275,9 @@ func TestMovementCheckpointBetweenCellCentres(t *testing.T) {
 			if err != nil || hash(t, s) != priorHash {
 				t.Fatalf("restore at tick %d: %v", i, err)
 			}
+			step = scheduledSteps(t, s, ActionSystem{})
 		}
-		a, b := stepWalk(s), stepWalk(fullRun)
+		a, b := step(), uninterrupted()
 		if eventsJSON(t, a.Events) != eventsJSON(t, b.Events) || hash(t, s) != hash(t, fullRun) ||
 			s.Entity(c.CreatureID).Transform != fullRun.Entity(c.CreatureID).Transform {
 			t.Fatalf("movement diverged at tick %d", s.Tick)
@@ -300,7 +300,7 @@ func TestMovementRejectsDamagedCursor(t *testing.T) {
 	c := walkCommand("cmd_corrupt0", 2.5, 2.5)
 	var out StepOutput
 	s.SubmitAction(c, &out)
-	stepWalk(s)
+	stepActions(t, s)
 	raw, _ := s.MarshalCheckpoint()
 	for _, mutate := range []func(*checkpoint){
 		func(cp *checkpoint) { cp.Actions[0].CommandID = "cmd_other000" },
@@ -342,7 +342,7 @@ func TestMovePursuesMovingCreatureWithoutRecentering(t *testing.T) {
 	s.SubmitAction(away, &out)
 	for tick := range 12 {
 		before := s.Entity(follower.ID).Transform.Position.X
-		step := stepWalk(s)
+		step := stepActions(t, s)
 		if tick == 0 && (len(step.Events) != 2 || *step.Events[0].ActorID != leader.ID || *step.Events[1].ActorID != follower.ID) {
 			t.Fatalf("moves stepped outside actor-ID order: %+v", step)
 		}
@@ -354,7 +354,7 @@ func TestMovePursuesMovingCreatureWithoutRecentering(t *testing.T) {
 		t.Fatal("follower failed to advance more than a cell while leader was still walking")
 	}
 	for range 50 {
-		stepWalk(s)
+		stepActions(t, s)
 		if len(s.actions) == 0 {
 			break
 		}
@@ -399,11 +399,11 @@ func TestMovementTargetChangesAtExecution(t *testing.T) {
 			c.Action.MoveToParams = &contracts.MoveToParams{TargetEntityID: &target.ID, ArriveWithinMeters: ptr(0.0)}
 			var out StepOutput
 			requireOutcome(t, s.SubmitAction(c, &out), contracts.ActionStatusAccepted, "")
-			stepWalk(s)
+			stepActions(t, s)
 			tc.edit(s)
 			var events []contracts.ActionStatus
 			for range 30 {
-				events = append(events, statuses(stepWalk(s))...)
+				events = append(events, statuses(stepActions(t, s))...)
 				if len(events) > 0 {
 					break
 				}
@@ -444,7 +444,7 @@ func TestMoveReplacementsContinueFromCurrentPose(t *testing.T) {
 				t.Fatal(err)
 			}
 		}
-		stepWalk(s)
+		stepActions(t, s)
 		p := s.Entity(c.CreatureID).Transform.Position
 		want := 0.5 + float64(i+1)*0.12
 		if math.Abs(p.X-want) > 1e-12 || p.Z != 2.5 {
@@ -461,7 +461,7 @@ func TestMoveReplacementRevalidatesDirectionAndOccupancy(t *testing.T) {
 			actor := s.Entity(first.CreatureID)
 			var out StepOutput
 			s.SubmitAction(first, &out)
-			stepWalk(s)
+			stepActions(t, s)
 			before := actor.Transform.Position // x=0.62, heading east toward cell (1,2)
 			target := contracts.Entity{ID: "ent_target", Kind: contracts.EntityKindProp, AssetID: "creature.test",
 				Transform: contracts.Transform{Position: contracts.Vec3{X: 4.5, Y: 1, Z: 2.5}}}
@@ -484,7 +484,7 @@ func TestMoveReplacementRevalidatesDirectionAndOccupancy(t *testing.T) {
 					t.Fatal(err)
 				}
 			}
-			stepWalk(s)
+			stepActions(t, s)
 			p := actor.Transform.Position
 			if change == "edge blocked after submission" {
 				if p.Z >= before.Z {
@@ -497,7 +497,7 @@ func TestMoveReplacementRevalidatesDirectionAndOccupancy(t *testing.T) {
 				if len(s.actions) == 0 {
 					break
 				}
-				stepWalk(s)
+				stepActions(t, s)
 			}
 			o, _ := s.Commands.Outcome(second.CommandID)
 			requireOutcome(t, o, contracts.ActionStatusCompleted, "")
@@ -520,7 +520,7 @@ func TestRestoreRequiresCursorForEveryActiveMove(t *testing.T) {
 	first, second := walkCommand("cmd_cursor01", 4, 1), walkCommand("cmd_cursor02", 3, 3)
 	second.CreatureID = secondActor.ID
 	s.SubmitAction(first, &out)
-	stepWalk(s)
+	stepActions(t, s)
 	s.SubmitAction(second, &out) // one running cursor, one accepted cursor
 	raw, err := s.MarshalCheckpoint()
 	if err != nil {

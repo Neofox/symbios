@@ -87,13 +87,13 @@ func TestBuildClosingAFallMerges(t *testing.T) {
 	requireMergesAfterBuild(t, s)
 }
 
-// TestBuildClosingARainFedFallMerges (final review I1, probe B2): the same
-// start state made by the engine. Rain on wb_b for six steps raises wb_d
+// TestBuildClosingAnInputFedFallMerges (final review I1, probe B2): the same
+// start state made by the engine. Input to wb_b for six steps raises wb_d
 // above its cap; the world then rests with wb_b at its spill level and its
 // fall listed, and a build lifts wb_d above wb_b.
-func TestBuildClosingARainFedFallMerges(t *testing.T) {
+func TestBuildClosingAnInputFedFallMerges(t *testing.T) {
 	s := pairWorld(t, 1700)
-	if err := s.SetLiquidInputs([]LiquidInput{{ID: "rain_b", Material: "water", Area: ColumnArea{X0: 10, Z0: 10, X1: 11, Z1: 11}, MmPerStep: 100}}); err != nil {
+	if err := s.SetLiquidInputs([]LiquidInput{{ID: "input_b", Material: "water", Area: ColumnArea{X0: 10, Z0: 10, X1: 11, Z1: 11}, MmPerStep: 100}}); err != nil {
 		t.Fatal(err)
 	}
 	for range 6 {

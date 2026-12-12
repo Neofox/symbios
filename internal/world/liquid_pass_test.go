@@ -97,6 +97,7 @@ func TestEveryCommitValidates(t *testing.T) {
 	// restored copy takes the next step exactly as the original does.
 	check := func(t *testing.T, s *State, steps int) {
 		t.Helper()
+		bindTestKernel(t, s, one, ActionSystem{})
 		r := requireRestores(t, s, "the start")
 		for step := range steps {
 			after := fmt.Sprintf("water step %d", step+1)
@@ -182,7 +183,7 @@ func pitScript(t *testing.T, s *State, ticks int) (hashes, events, prints []stri
 		case 70:
 			s.SubmitAction(dig(Cell{9, 2, 10}, 70), &StepOutput{})
 		}
-		out := stepLiquids(s)
+		out := stepLiquids(t, s)
 		hashes = append(hashes, hash(t, s))
 		events = append(events, eventsJSON(t, out.Events))
 		prints = append(prints, s.BlocksFingerprint())

@@ -128,7 +128,7 @@ func runAction(t testing.TB, s *State, c contracts.ActionCommand) contracts.Acti
 		t.Fatalf("%s: %+v", c.CommandID, o)
 	}
 	for range 100 {
-		stepWork(s)
+		stepActions(t, s)
 		if o, _ := s.Commands.Outcome(c.CommandID); Terminal(o.Status) {
 			return o
 		}
@@ -305,14 +305,14 @@ func TestClearMakesBlockingSceneryWalkable(t *testing.T) {
 	}
 
 	for range 3 {
-		stepWork(s)
+		stepActions(t, s)
 	}
 	T := s.Tick
 	c := workCommand(s, "cmd_clear0001", clearAction("scn_000001"))
 	requireOutcome(t, s.SubmitAction(c, &StepOutput{}), contracts.ActionStatusAccepted, "")
 	actor := s.Entity("ent_000001")
 	for s.Tick < T+9 {
-		out := stepWork(s)
+		out := stepActions(t, s)
 		if s.Tick == T+1 && !slices.Equal(statuses(out), []contracts.ActionStatus{contracts.ActionStatusRunning}) || s.Tick > T+1 && len(out.Events) != 0 {
 			t.Fatalf("tick %d drafts %+v", s.Tick, out.Events)
 		}
@@ -328,7 +328,7 @@ func TestClearMakesBlockingSceneryWalkable(t *testing.T) {
 		t.Fatalf("clearing creature failed wire validation: %v", err)
 	}
 
-	out := stepWork(s)
+	out := stepActions(t, s)
 	requireEffects(t, s, out, c, sceneryEvent(contracts.BlockChangeCauseClear,
 		contracts.SceneryChange{ID: "scn_000001", Cleared: true, GathersLeft: 0}), change("block.log", 2, 2))
 	o := outcomeOf(t, s, c.CommandID)
@@ -376,7 +376,7 @@ func TestGatherTakesOneUse(t *testing.T) {
 				a.TargetPosition == nil || *a.TargetPosition != (contracts.Vec3{X: 5.5, Y: 1.5, Z: 4.5})) {
 				t.Fatalf("tick %d activity %+v", s.Tick, a)
 			}
-			out = stepWork(s)
+			out = stepActions(t, s)
 		}
 		requireOutcome(t, outcomeOf(t, s, c.CommandID), contracts.ActionStatusCompleted, "")
 		requireEffects(t, s, out, c, sceneryEvent(contracts.BlockChangeCauseGather,
@@ -475,18 +475,18 @@ func TestYieldThatDoesNotFitChangesNothing(t *testing.T) {
 		c := workCommand(s, "cmd_clear0003", clearAction("scn_000001"))
 		requireOutcome(t, s.SubmitAction(c, &StepOutput{}), contracts.ActionStatusAccepted, "")
 		for s.Tick < T+5 {
-			stepWork(s)
-			stepWork(ref)
+			stepActions(t, s)
+			stepActions(t, ref)
 		}
 		for _, w := range []*State{s, ref} {
 			setItems(t, w, "ent_000001", fullStacks(16)...)
 		}
 		for s.Tick < T+9 {
-			stepWork(s)
-			stepWork(ref)
+			stepActions(t, s)
+			stepActions(t, ref)
 		}
-		out := stepWork(s)
-		stepWork(ref)
+		out := stepActions(t, s)
+		stepActions(t, ref)
 		o := outcomeOf(t, s, c.CommandID)
 		requireOutcome(t, o, contracts.ActionStatusFailed, contracts.ActionReasonCodeInventoryFull)
 		if *o.EndedTick != T+10 || len(out.Events) != 1 || out.Events[0].Payload.ActionStatusChangedEvent == nil {
@@ -687,7 +687,7 @@ func TestCheckpointRestoresInFlightClear(t *testing.T) {
 		requireOutcome(t, s.SubmitAction(c, &StepOutput{}), contracts.ActionStatusAccepted, "")
 	}
 	for s.Tick < T+4 {
-		stepWork(s)
+		stepActions(t, s)
 	}
 	raw, err := s.MarshalCheckpoint()
 	if err != nil {
@@ -701,7 +701,7 @@ func TestCheckpointRestoresInFlightClear(t *testing.T) {
 		t.Fatal("restored hash differs at T+4")
 	}
 	for s.Tick < T+20 {
-		a, b := stepWork(s), stepWork(r)
+		a, b := stepActions(t, s), stepActions(t, r)
 		if hash(t, s) != hash(t, r) || eventsJSON(t, a.Events) != eventsJSON(t, b.Events) {
 			t.Fatalf("restored state diverges at tick %d", s.Tick)
 		}

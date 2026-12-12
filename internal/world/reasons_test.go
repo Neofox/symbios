@@ -69,8 +69,8 @@ var reasonScenarios = map[contracts.ActionReasonCode]reasonScenario{
 		s.Entity("ent_000001").Creature.Asleep = true
 	}),
 	contracts.ActionReasonCodeNotPermitted: submitScenario("eat, which the work world does not define", contracts.ActionParams{EatParams: &contracts.EatParams{ItemType: ptr(contracts.Slug("food.apple"))}}, nil),
-	contracts.ActionReasonCodeExpired: submitScenario("window passed", digAction(9, 2, 7), func(_ *testing.T, s *State, c *contracts.ActionCommand) {
-		stepWork(s)
+	contracts.ActionReasonCodeExpired: submitScenario("window passed", digAction(9, 2, 7), func(t *testing.T, s *State, c *contracts.ActionCommand) {
+		stepActions(t, s)
 		c.ObservedTick, c.ExpiresAtTick = 0, 0
 	}),
 	contracts.ActionReasonCodeStaleObservation: submitScenario("observed in the future", digAction(9, 2, 7), func(_ *testing.T, s *State, c *contracts.ActionCommand) {
@@ -89,7 +89,7 @@ var reasonScenarios = map[contracts.ActionReasonCode]reasonScenario{
 		s := workWorld(t)
 		first := workCommand(s, "cmd_reason000", digAction(9, 2, 7))
 		requireOutcome(t, s.SubmitAction(first, &StepOutput{}), contracts.ActionStatusAccepted, "")
-		stepWork(s)
+		stepActions(t, s)
 		second := workCommand(s, "cmd_reason001", digAction(10, 2, 7))
 		second.SupersedesCommandID = &first.CommandID
 		requireOutcome(t, s.SubmitAction(second, &StepOutput{}), contracts.ActionStatusAccepted, "")
@@ -101,8 +101,8 @@ var reasonScenarios = map[contracts.ActionReasonCode]reasonScenario{
 		c := walkCommand("cmd_deadline", 4, 2.5)
 		s.Entity(c.CreatureID).Creature.MaxSpeedMetersPerSecond = 0.5
 		requireOutcome(t, s.SubmitAction(c, &StepOutput{}), contracts.ActionStatusAccepted, "")
-		stepWalk(s)
-		stepWalk(s)
+		stepActions(t, s)
+		stepActions(t, s)
 		return outcomeOf(t, s, c.CommandID)
 	}},
 	contracts.ActionReasonCodeWorldPaused: {"submitted while paused", func(t *testing.T) contracts.ActionOutcome {

@@ -599,6 +599,7 @@ func TestW3OpenContourPassability(t *testing.T) {
 	if b.PendingML != 250000 || b.FilmML != 250000 || b.CapacityLimited {
 		t.Fatalf("premature isolated-column access verdict: %+v", b)
 	}
+	bindTestKernel(t, s, LiquidSystem{}, ActionSystem{})
 	r := requireRestores(t, s, "open contour")
 	for _, state := range []*State{s, r} {
 		runoffFinish(t, state, 1)
@@ -655,6 +656,7 @@ func TestW3RunoffIntoExistingLiquid(t *testing.T) {
 				if n := runoffFinish(t, s, 1); n != 1 {
 					t.Fatalf("adjacent lower liquid required %d visits", n)
 				}
+				bindTestKernel(t, s, LiquidSystem{}, ActionSystem{})
 				r := requireRestores(t, s, "routed but unsettled")
 				for _, next := range []*State{s, r} {
 					for range 2 {

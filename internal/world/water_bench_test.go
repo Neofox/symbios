@@ -10,6 +10,7 @@ func BenchmarkIslandBreachWaterStep(b *testing.B) {
 	s := islandState(b)
 	breach(b, s, LiquidSystem{})
 	start := mustSlot(b, s, "wb_lake")
+	k := bindTestKernel(b, s, LiquidSystem{}, ActionSystem{})
 	var before *State
 	for s.liquids.index.layers(start)[27] == 3332 {
 		if s.Tick > 2000 {
@@ -18,7 +19,9 @@ func BenchmarkIslandBreachWaterStep(b *testing.B) {
 		if (s.Tick+1)%5 == 0 {
 			before = s.Clone()
 		}
-		stepLiquids(s)
+		if _, err := k.Step(s); err != nil {
+			b.Fatal(err)
+		}
 	}
 	if n := s.liquids.index.layers(start)[27]; n != 3332-256 {
 		b.Fatalf("the first drain step left %d y27 cells", n)
@@ -28,6 +31,8 @@ func BenchmarkIslandBreachWaterStep(b *testing.B) {
 		b.StopTimer()
 		c := before.Clone()
 		b.StartTimer()
-		stepLiquids(c)
+		if _, err := k.Step(c); err != nil {
+			b.Fatal(err)
+		}
 	}
 }

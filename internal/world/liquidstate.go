@@ -334,7 +334,7 @@ func (s *State) restoreLiquids(saved []savedLiquid, inputs []LiquidInput, nextBo
 			run.splits = append(run.splits, sp.clone())
 		}
 	}
-	if err := s.checkInputs(inputs); err != nil {
+	if err := s.checkInputValues(inputs); err != nil {
 		return fmt.Errorf("world: checkpoint inputs: %w", err)
 	}
 	for i := 1; i < len(inputs); i++ {

@@ -227,7 +227,7 @@ func TestZeroVolumeBodyAndLastColumnInput(t *testing.T) {
 		s := liquidWorld(t, basinCells(map[Cell]uint16{{30, 2, 10}: bt.Water, {31, 2, 10}: bt.Water}),
 			[]contracts.WaterBody{pool("wb_l", Cell{30, 2, 10}, nil, []int32{0, 0, 2}, 1200)})
 		start := finiteLiters(s)
-		if err := s.SetLiquidInputs([]LiquidInput{{ID: "rain_edge", Material: "water", Area: ColumnArea{X0: 31, Z0: 10, X1: 31, Z1: 10}, MmPerStep: 8}}); err != nil {
+		if err := s.SetLiquidInputs([]LiquidInput{{ID: "input_edge", Material: "water", Area: ColumnArea{X0: 31, Z0: 10, X1: 31, Z1: 10}, MmPerStep: 8}}); err != nil {
 			t.Fatalf("an area ending on the last column: %v", err)
 		}
 		stepToWater(t, s)

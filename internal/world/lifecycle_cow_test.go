@@ -37,7 +37,7 @@ func TestCommandBookCloneIsIndependent(t *testing.T) {
 	walk := s.actions[0].CommandID
 	records := func(s *State) []CommandRecordState { return s.Commands.Records() }
 	mutate := func(s *State) {
-		stepWalk(s)
+		stepActions(t, s)
 		s.Commands.RecordEvent(walk, 9_999)
 		s.Commands.RecordEvent("cmd_kept000007", 9_998)
 		keptCommands(s, 302) // two new commands, the rest replayed

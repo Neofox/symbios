@@ -33,12 +33,15 @@ func loadIsland(t testing.TB) (contracts.WorldManifest, []contracts.Entity) {
 	return m, doc.Entities
 }
 
-// jitter is a test-only system that exercises the RNG, entity creation and
-// removal, and event emission, so the determinism harness has something to
-// diverge on. Real systems arrive in Wave 1A.
+// jitter exercises seeded movement, entity creation and event emission.
 type jitter struct{}
 
-func (jitter) Name() string { return "test.jitter" }
+func (jitter) Name() string       { return "test.jitter" }
+func (jitter) Cadence(*State) int { return 1 }
+func (jitter) Dirty(*State) []int { return nil }
+func (jitter) Spec() SystemSpec {
+	return SystemSpec{Version: 1, Reads: []Facet{FacetEntities, FacetRand}, Writes: []Facet{FacetEntities, FacetRand}, Emits: []string{"entity_created"}}
+}
 
 func (jitter) Step(s *State, out *StepOutput) {
 	s.Each(func(e *contracts.Entity) {
@@ -76,8 +79,9 @@ func run(t testing.TB, seed int64, ticks int, sc script) (*State, []EventDraft) 
 
 func continueRun(t testing.TB, s *State, ticks int, sc script) (*State, []EventDraft) {
 	var events []EventDraft
+	step := scheduledSteps(t, s, jitter{})
 	for range ticks {
-		out := s.Step([]System{jitter{}})
+		out := step()
 		events = append(events, out.Events...)
 		if cmd, ok := sc[s.Tick]; ok {
 			s.Commands.Submit(cmd, s.WorldID, s.Tick, nil)

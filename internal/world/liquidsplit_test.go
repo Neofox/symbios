@@ -579,12 +579,12 @@ func TestWorldFileSeedsIncludeTheAnchor(t *testing.T) {
 	requireSplitBodiesValid(t, s, "the world file's split")
 }
 
-func TestDamSplitsUnderVolumeOnlyRain(t *testing.T) {
+func TestDamSplitsUnderVolumeOnlyInput(t *testing.T) {
 	s := damWorld(t, "pool")
 	water := LiquidSystem{limits: liquidLimits{Visits: 512}}
 	damBuild(t, s, water)
-	rain := LiquidInput{ID: "rain", Material: "water", MmPerStep: 1, Area: ColumnArea{X0: 2, Z0: 2, X1: 5, Z1: 5}}
-	if err := s.SetLiquidInputs([]LiquidInput{rain}); err != nil {
+	input := LiquidInput{ID: "input", Material: "water", MmPerStep: 1, Area: ColumnArea{X0: 2, Z0: 2, X1: 5, Z1: 5}}
+	if err := s.SetLiquidInputs([]LiquidInput{input}); err != nil {
 		t.Fatal(err)
 	}
 	for step := 1; step <= 64; step++ {
@@ -649,7 +649,7 @@ func requireWaterComponents(t *testing.T, s *State, want int) {
 	}
 }
 
-func TestRainSpreadsDuringSplit(t *testing.T) {
+func TestLiquidInputSpreadsDuringSplit(t *testing.T) {
 	// A narrow channel from x3 through x27 has one basin to its west.
 	// At 120 mm its air cells wait for the 125 mm spreading threshold.
 	set := map[Cell]uint16{}
@@ -672,12 +672,12 @@ func TestRainSpreadsDuringSplit(t *testing.T) {
 	for range 5 {
 		for _, e := range stepWaterWith(t, dry, water).Events {
 			if f := e.Payload.BlocksChangedEvent; f != nil && len(f.Changes) > 0 {
-				t.Fatalf("control moved cells without rain: %+v", f.Changes)
+				t.Fatalf("control moved cells without input: %+v", f.Changes)
 			}
 		}
 	}
-	rain := LiquidInput{ID: "rain", Material: "water", MmPerStep: 32, Area: ColumnArea{X0: 3, Z0: 8, X1: 6, Z1: 8}}
-	if err := s.SetLiquidInputs([]LiquidInput{rain}); err != nil {
+	input := LiquidInput{ID: "input", Material: "water", MmPerStep: 32, Area: ColumnArea{X0: 3, Z0: 8, X1: 6, Z1: 8}}
+	if err := s.SetLiquidInputs([]LiquidInput{input}); err != nil {
 		t.Fatal(err)
 	}
 	checkStep := func(s *State) StepOutput {
@@ -685,7 +685,7 @@ func TestRainSpreadsDuringSplit(t *testing.T) {
 		out := stepWaterWith(t, s, water)
 		requireLedger(t, s, start)
 		if s.LiquidLedger("water").InputIn != int64(s.Tick/5)*32 {
-			t.Fatalf("rain ledger %+v at %d", s.LiquidLedger("water"), s.Tick)
+			t.Fatalf("input ledger %+v at %d", s.LiquidLedger("water"), s.Tick)
 		}
 		return out
 	}
@@ -705,7 +705,7 @@ func TestRainSpreadsDuringSplit(t *testing.T) {
 	}{{"disconnected", false, 2}, {"reconnected", true, 1}} {
 		t.Run(tc.name, func(t *testing.T) {
 			a := s.Clone()
-			b := requireRestores(t, a, "mid-search under rain")
+			b := requireRestores(t, a, "mid-search under input")
 			if tc.reopen {
 				clearCell(t, a, gate)
 				clearCell(t, b, gate)
@@ -716,7 +716,7 @@ func TestRainSpreadsDuringSplit(t *testing.T) {
 					t.Fatalf("restored continuation differs at step %d", step)
 				}
 				if tc.reopen && step == 6 && a.volume.At(gate.X, gate.Y, gate.Z) != bt.Water {
-					t.Fatal("rain did not reconnect the two reached channel ends")
+					t.Fatal("input did not reconnect the two reached channel ends")
 				}
 				if len(a.liquids.runs[0].splits) == 0 {
 					requireWaterComponents(t, a, tc.parts)
@@ -727,7 +727,7 @@ func TestRainSpreadsDuringSplit(t *testing.T) {
 					return
 				}
 			}
-			t.Fatal("search did not resolve through continued rain-driven writes")
+			t.Fatal("search did not resolve through continued input-driven writes")
 		})
 	}
 }

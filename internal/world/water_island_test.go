@@ -121,8 +121,10 @@ func TestWaterIsConserved(t *testing.T) {
 			for _, d := range c.digs {
 				digCell(t, s, checked, "ent_000001", d)
 			}
+			step := scheduledSteps(t, s, checked, ActionSystem{})
 			for range c.ticks {
-				s.Step([]System{checked, ActionSystem{}})
+				step()
+				requireLedger(t, s, checked.start)
 			}
 			if s.LiquidLedger("water").SpringOut == 0 {
 				t.Fatal("the spring never ran")
@@ -133,13 +135,13 @@ func TestWaterIsConserved(t *testing.T) {
 
 // ledgerChecked is the liquid system followed by the ledger identity.
 type ledgerChecked struct {
+	LiquidSystem
 	t     testing.TB
 	start int64
 }
 
-func (ledgerChecked) Name() string { return "liquids" }
 func (c ledgerChecked) Step(s *State, out *StepOutput) {
-	LiquidSystem{}.Step(s, out)
+	c.LiquidSystem.Step(s, out)
 	requireLedger(c.t, s, c.start)
 }
 
@@ -151,10 +153,11 @@ func TestDigBesideTheSeaReadsFewCells(t *testing.T) {
 	s := islandState(t)
 	before := s.LiquidLedger("water")
 	clearCell(t, s, coastCell)
-	probe := &costProbe{l: LiquidSystem{countReads: true}}
+	probe := &costProbe{LiquidSystem: LiquidSystem{countReads: true}}
+	step := scheduledSteps(t, s, probe, ActionSystem{})
 	var out StepOutput
 	for {
-		out = s.Step([]System{probe, ActionSystem{}})
+		out = step()
 		if s.Tick%5 == 0 {
 			break
 		}
@@ -183,15 +186,12 @@ func TestDigBesideTheSeaReadsFewCells(t *testing.T) {
 
 // costProbe is a liquid system that keeps the cost of its last step.
 type costProbe struct {
-	l    LiquidSystem
+	LiquidSystem
 	cost liquidCost
 }
 
-func (p *costProbe) Name() string { return p.l.Name() }
 func (p *costProbe) Step(s *State, out *StepOutput) {
-	if c := p.l.step(s, out); s.Tick%5 == 0 {
-		p.cost = c
-	}
+	p.cost = p.LiquidSystem.step(s, out)
 }
 
 // The lake breach (G2, plan 5 Task 8, survey §11.3–11.7). ent_000001 wades
@@ -435,11 +435,17 @@ func TestBreachCheckpointMidDrain(t *testing.T) {
 			s := islandState(t)
 			breach(t, s, c.l)
 			systems := []System{c.l, ActionSystem{}}
-			var followers []*State
+			advance := scheduledSteps(t, s, systems...)
+			type follower struct {
+				*State
+				step func() StepOutput
+			}
+			var followers []follower
 			save := func(what string) {
 				t.Helper()
 				requireReachableOrPending(t, s, what)
-				followers = append(followers, requireRestores(t, s, what))
+				r := requireRestores(t, s, what)
+				followers = append(followers, follower{r, scheduledSteps(t, r, systems...)})
 			}
 			midDrain, cut := c.l.limits.Visits != 0, false
 			lastFlow := 0
@@ -448,10 +454,10 @@ func TestBreachCheckpointMidDrain(t *testing.T) {
 					t.Fatalf("no rest: the last flow event was at step %d", lastFlow)
 				}
 				for {
-					out := s.Step(systems)
+					out := advance()
 					want := eventsJSON(t, out.Events)
 					for k, f := range followers {
-						if got := eventsJSON(t, f.Step(systems).Events); got != want || f.LiquidLedger("water") != s.LiquidLedger("water") {
+						if got := eventsJSON(t, f.step().Events); got != want || f.LiquidLedger("water") != s.LiquidLedger("water") {
 							t.Fatalf("tick %d: the run restored at save %d differs:\n%s\n%s", s.Tick, k+1, want, got)
 						}
 					}
@@ -487,7 +493,7 @@ func TestBreachCheckpointMidDrain(t *testing.T) {
 			}
 			final := hash(t, s)
 			for i, f := range followers {
-				if hash(t, f) != final || f.WaterBudget() != s.WaterBudget() {
+				if hash(t, f.State) != final || f.WaterBudget() != s.WaterBudget() {
 					t.Fatalf("save %d diverged by tick %d", i+1, f.Tick)
 				}
 			}

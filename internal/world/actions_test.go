@@ -18,7 +18,7 @@ import (
 const oakWalkDigest = "36190e8cd1ad6166790599553d30ec51108673be2cffad985f4643f810850a00"
 
 // TestOakWalkEventsArePinned runs the walk under the action system alone
-// and under the production order, [LiquidSystem, ActionSystem] (plan 5,
+// and with liquids before actions (plan 5,
 // W9): the island's water is at rest, so the liquids change nothing.
 func TestOakWalkEventsArePinned(t *testing.T) {
 	for _, systems := range [][]System{{ActionSystem{}}, {LiquidSystem{}, ActionSystem{}}} {
@@ -44,11 +44,12 @@ func oakWalkDigestOf(t *testing.T, systems []System) {
 		t.Fatalf("admission: %+v", o)
 	}
 	write(out.Events)
+	step := scheduledSteps(t, s, systems...)
 	for tick := 1; ; tick++ {
 		if tick > 6000 {
 			t.Fatal("oak walk did not end in 6,000 ticks")
 		}
-		write(s.Step(systems).Events)
+		write(step().Events)
 		if o, _ := s.Commands.Outcome(cmd.CommandID); Terminal(o.Status) {
 			break
 		}
@@ -82,7 +83,7 @@ func midOakWalk(t testing.TB) (*State, contracts.ActionCommand) {
 		t.Fatalf("admission: %+v", o)
 	}
 	for range 10 {
-		stepWalk(s)
+		stepActions(t, s)
 	}
 	return s, walk
 }
@@ -149,7 +150,7 @@ func TestRestoreRequiresOneCursorPerPendingCommand(t *testing.T) {
 		t.Fatalf("pending walk without its cursor: %v", err)
 	}
 	for o, _ := s.Commands.Outcome(walk.CommandID); !Terminal(o.Status); o, _ = s.Commands.Outcome(walk.CommandID) {
-		stepWalk(s)
+		stepActions(t, s)
 	}
 	done := checkpointFields(t, s)
 	if _, ok := done["actions"]; ok {
@@ -200,12 +201,12 @@ func TestCloneOwnsActiveWalk(t *testing.T) {
 	before := hash(t, s)
 	copy := s.Clone()
 	for range 5 {
-		stepWalk(copy)
+		stepActions(t, copy)
 	}
 	if hash(t, s) != before {
 		t.Fatal("stepping a clone moved the original's walk")
 	}
-	stepWalk(s)
+	stepActions(t, s)
 	if hash(t, s) == before {
 		t.Fatal("the original's walk did not advance")
 	}

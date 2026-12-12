@@ -152,8 +152,9 @@ func buildCell(t testing.TB, s *State, l System, id contracts.EntityID, c Cell, 
 	if o := s.SubmitAction(cmd, &StepOutput{}); o.Status != contracts.ActionStatusAccepted {
 		t.Fatalf("build %v: %+v", c, o)
 	}
+	step := scheduledSteps(t, s, l, ActionSystem{})
 	for range 400 {
-		out := s.Step([]System{l, ActionSystem{}})
+		out := step()
 		if o, _ := s.Commands.Outcome(cmd.CommandID); Terminal(o.Status) {
 			if o.Status != contracts.ActionStatusCompleted {
 				t.Fatalf("build %v: %+v", c, o)
@@ -275,10 +276,11 @@ func TestDamSplitsThePoolAcrossAChunkBoundary(t *testing.T) {
 func TestDamSplitVisits(t *testing.T) {
 	s := damWorld(t, "pool")
 	damBuild(t, s, LiquidSystem{})
-	probe := &costProbe{l: LiquidSystem{}}
+	probe := &costProbe{}
+	step := scheduledSteps(t, s, probe, ActionSystem{})
 	var visits []int
 	for len(visits) < 2 {
-		if s.Step([]System{probe, ActionSystem{}}); s.Tick%5 == 0 {
+		if step(); s.Tick%5 == 0 {
 			visits = append(visits, probe.cost.Visits)
 		}
 	}
@@ -333,7 +335,9 @@ func damScript(t *testing.T, l LiquidSystem, horizon int) contracts.Tick {
 		t.Fatalf("the dam build: %+v", o)
 	}
 	systems := []System{l, ActionSystem{}}
+	step := scheduledSteps(t, s, systems...)
 	type follower struct {
+		step func() StepOutput
 		s    *State
 		left int
 	}
@@ -355,11 +359,11 @@ func damScript(t *testing.T, l LiquidSystem, horizon int) contracts.Tick {
 		if hash(t, r) != hash(t, s) {
 			t.Fatalf("tick %d: the restored hash differs", s.Tick)
 		}
-		followers = append(followers, follower{r, horizon})
-		out := eventsJSON(t, s.Step(systems).Events)
+		followers = append(followers, follower{scheduledSteps(t, r, systems...), r, horizon})
+		out := eventsJSON(t, step().Events)
 		kept := followers[:0]
 		for _, f := range followers {
-			if got := eventsJSON(t, f.s.Step(systems).Events); got != out || hash(t, f.s) != hash(t, s) {
+			if got := eventsJSON(t, f.step().Events); got != out || hash(t, f.s) != hash(t, s) {
 				t.Fatalf("tick %d: a run restored %d ticks earlier differs:\n%s\n%s", s.Tick, horizon-f.left+1, out, got)
 			}
 			if f.left--; horizon == 0 || f.left > 0 {

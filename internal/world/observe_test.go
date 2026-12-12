@@ -311,7 +311,7 @@ func observedState(t testing.TB) *State {
 		t.Fatalf("second dig: %+v", o)
 	}
 	for range 5 {
-		stepWork(s)
+		stepActions(t, s)
 	}
 	return s
 }
