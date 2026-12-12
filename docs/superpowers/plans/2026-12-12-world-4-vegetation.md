@@ -136,15 +136,15 @@ Run all commands in the worktree under `mise exec --` with `OPENAI_API_KEY`, ope
 
 **Interfaces.** Consume `plantRecord`. Produce `(*State).nextPlantID() (contracts.SceneryID, error)`, `(*State).validatePlants() error` and `(*plantState).clone() *plantState` using `MarshalCheckpoint`, `RestoreCheckpoint`, `Hash` and `Clone`.
 
-- [ ] **Red.** `TestW4PlantState` crosses the allocator boundary. Require `if got != "scn_1000000" { t.Fatal(got) }`. Mutate the clone’s lot, product and carry and prove the original hash is unchanged. Reject format 10, missing RNG, mixed owners, regressed allocator, invalid ages, duplicate supports and stocks out of balance.
+- [x] **Red.** `TestW4PlantState` crosses the allocator boundary. Require `if got != "scn_1000000" { t.Fatal(got) }`. Mutate the clone’s lot, product and carry and prove the original hash is unchanged. Reject format 10, missing RNG, mixed owners, regressed allocator, invalid ages, duplicate supports and stocks out of balance.
 
-- [ ] Run `go test -count=1 ./internal/world -run TestW4PlantState`. Expect failure. The old checkpoint loses the new state.
+- [x] Run `go test -count=1 ./internal/world -run TestW4PlantState`. Expect failure. The old checkpoint loses the new state.
 
-- [ ] **Implement.** Write format 11 including all continuation fields and a separate `NewRand(s.Seed ^ 0x57445f706c616e74)` stream. Store the next unused ordinal above all exports. Refuse exhaustion. Validate canonical order and references before rebuilding indexes. Preserve cleared original props and retire dynamic owners without growing tombstones. Include pending cohort and decay state. Save a single high-water ordinal so retired recruits need no permanent rows. Check every extant owner against its ceiling and prevent exhaustion at 999,999,999,999,999. Remove duplicate root checkpoint data. Extend serialization and corrupt-input tests whenever later tasks add state.
+- [x] **Implement.** Write format 11 including all continuation fields and a separate `NewRand(s.Seed ^ 0x57445f706c616e74)` stream. Store the next unused ordinal above all exports. Refuse exhaustion. Validate canonical order and references before rebuilding indexes. Preserve cleared original props and retire dynamic owners without growing tombstones. Include pending cohort and decay state. Save a single high-water ordinal so retired recruits need no permanent rows. Check every extant owner against its ceiling and prevent exhaustion at 999,999,999,999,999. Remove duplicate root checkpoint data. Extend serialization and corrupt-input tests whenever later tasks add state.
 
-- [ ] **Green.** Repeat the focused command and require PASS. Run `go test ./cmd/runtime -run Refus -count=1`. Require refusal before writes and equivalent hashes after restore.
+- [x] **Green.** Repeat the focused command and require PASS. Run `go test ./cmd/runtime -run Refus -count=1`. Require refusal before writes and equivalent hashes after restore.
 
-- [ ] Commit `Persist vegetation with checked ownership and allocation`.
+- [x] Commit `Persist vegetation with checked ownership and allocation`.
 
 ### Task 5 · World · Divide scarce supplies by actual demand ★
 
@@ -565,3 +565,9 @@ Controller review approved the generated boundary, ID order, edit bounds and [AD
 `go test -count=1 ./internal/world -run TestW4Species` failed on missing founders and profiles, then passed. `pnpm --filter @symbios/web assets -- --only world`, `node apps/web/src/scene/tools/edit-streams.ts --write`, `SYMBIOS_WRITE_FIXTURES=1 go test ./internal/runtime/ -run TestBreachTheLakeStream`, `make gen` and `make test` passed after correcting the plateau fixture and refreshed observations. PostgreSQL, smoke and browser skipped.
 
 Controller review approved species validation and all three named records. The Field garden supplies the four comparison clones, preserving channel support (19,3,7). Resolved the T2 minor with a real berry mass mutation in `internal/world/species_test.go`. The named island projection hashes to `13fe559b442987f2` before woodland adoption.
+
+### T4 · `c9f6d54..5ba9523`
+
+`go test -count=1 ./internal/world -run TestW4PlantState` and `go test ./cmd/runtime -run Refus -count=1` reproduced acceptance of corrupt or old records, then passed. `go test ./...` passed after a fixture and restore ordering fix. PostgreSQL skipped.
+
+★ Review found overflow across multiple owners and a panic at the limit. Fixed in `5ba9523` with pre-debit checks and kernel errors brought forward from T5. `go test ./internal/world -run 'TestW4PlantStateUptake|TestKernelStepError' -count=1` went red then green. `go test -count=1 ./internal/world ./internal/runtime ./cmd/runtime -run 'TestW4PlantState|Kernel|Root|SoilExchange|Refus|FailedCommit'` and `go vet ./internal/world ./internal/runtime ./cmd/runtime` passed. Re-review approved. The largest representable ordinal denotes exhaustion.
