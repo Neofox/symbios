@@ -577,3 +577,133 @@ These are elapsed costs on the pilot host with independent jobs running concurre
 Both 20261207 islands passed the independent verifier. Their separate 4,888-line daily CSVs matched byte for byte. The release checker rejected a missing repeat, linked directory, direct copy including timing, hardlinked event digest, extra AppleDouble file and changed digest in six separate checks on disposable copies.
 
 The final `bash scripts/verify-vegetation.sh "$out"` exited **1** after 697.19 s. It matched both commitments and both replay pairs and verified the first ten directories. The last directory, `forest-island-held`, failed. Of 136 arm executions, 135 passed, one failed and none was skipped or truncated. W4 stays open. Preserve this freeze, including the failed export. Any recalibration needs a new freeze and an unused validation seed.
+
+## Freeze 2 calibration · 13 December 2026
+
+Freeze 1 remains a failed release. The record through `dea46ee` is unchanged, with SHA-256 `0f633e6b30c70b759e0562cc4656c3efe5ce8c08a958034bf87d926e7014e192`. Its code, checker and original commitments remain reproducible at that commit. The [reopening amendment](2026-12-12-world-4-vegetation.md#t21-reopened--calibration-amendment-before-freeze-2) at `450693c` limits this round to the original pilot seed **20261211** and reserves **20261208** for the short cases and both repeats, then **20261220** for the two additional forest histories. The failed 20261219 island is available only as a historical regression. No new validation seed was advanced in calibration.
+
+### Fixed scope and second candidate
+
+The prior [gates](#gates-fixed-before-validation) apply in full, including strict pioneer-before-tree germination in `grove/both`, five consecutive days in each majority group in order, ten consecutive qualifying canopy days by day 150 and zero technical denials. Both natural landscapes keep the [same ordered beds](#fixed-support-lists-and-trial-inputs), parent stands, starting stock and weather rules. The grove keeps the controlled disturbance and all source arms. The manifest changes in `c53fb2d` are shared by both worlds.
+
+| Quantity | Freeze 1 | Freeze 2 | Basis |
+| --- | ---: | ---: | --- |
+| Viability of every shrub and berry seed | 1,620,000,000 ms, 37.5 days | 810,000,000 ms, 18.75 days | The refused arrival found 16 shrub cohorts from a 32-day span. A dormant lot now returns to litter sooner. This may reduce survival across long dry periods. The amendment permits one quarter of the original 75 days. |
+| Productive time for a mature tree to fruit | 345,600,000 ms, 96 hours | 518,400,000 ms, 144 hours | The reference island has one nearby mature pioneer and seven mature trees. A longer mature interval gives pioneers more opportunities to disperse first. It also delays repeat tree crops, so long-term offspring counts matter. |
+
+All other rates, yields, crop costs and thresholds were retained. The combined result cannot attribute each outcome to one change in isolation. `TestW4SpeciesSuccessionIntervals` checks both catalogs and advances two occupied seed beds through the new expiry boundary. Both retain their lots just before expiry. Six seeds then return exactly 12 mass and six nutrients to litter. No simulation law, capacity, experiment definition or independent verifier changed. The island manifest and its contract fixture have SHA-256 `69425f3dc28423a3aea1c0d48994ae5a39af6d24fdb1f7c822ecd2081fc40e1d`. The fieldlab manifest has SHA-256 `9d09a365a2017e5400f168f248649b0168879d7509ab45440c7f534310e88085`.
+
+### Second input commitments
+
+The sorted case/arm, input, run and region commitment format is unchanged. The gap and reference lists, region digests and cardinalities above still apply. The evidence directory is `.data/w4.2ZM0jy4w`. The full lists are `SEED.sha256` with initializations under `input-plan/SEED-CASE/ARM/inputs.json`. The pilot histories are `pilot-CASE/ARM` with independent daily summaries `cert-pilot-CASE.csv` and verifier logs `cert-pilot-CASE.log`. All 135 pilot commitments were matched against the actual initializations and reports.
+
+| Seed | Arms | SHA-256 commitment |
+| --- | ---: | --- |
+| 20261211 | 135 | `94db4db416b7cb45952379fa69cfe31686a3f67326e0f9a9b0d95a77cf06e68b` |
+| 20261208 | 132 | `aa3ba91a5067354d3666a6e5a9179cc69ac24e4397047894556e0d79c52a874f` |
+| 20261220 | 2 | `9f30b5ba709c7e2709bcda56ea5a1f3ecad56260afbb007dc8435b61d4f8fece` |
+
+| Seed | Forest | Input SHA-256 | Run SHA-256 |
+| --- | --- | --- | --- |
+| 20261211 | basins | `f8748e5be50fc87fa7774389fffe842ebe3c49d0cc1b5b30b131304a4a987d3e` | `075da056db1fdbb3d9219b08733a11d6b4be19ff915eca51547d424f1f316a39` |
+| 20261211 | island | `5cfae1fed0aac5100a5458a23b106432d3f1f12a5dd393ef83757a1b66426e8b` | `9ff013f634daea5f2dbf85eeac16caa71c54d295103f3feb8e4b423c0850aeed` |
+| 20261208 | basins | `2d80526f9bb887d7c0b4bd99a1cb71dd946b49dd1a899ee46ff46cd7aef3d6a6` | `883dd9ffba1288fb97d1a4d6db9e67c22d8791c7f2a7205dfd48c68e802906ac` |
+| 20261208 | island | `da3c46dc5d8304cb84d58026d74a3ef5018c6a504415a54c44e3b1ff462edc54` | `3a7781a910a7c05d4f9795ba45de98e8bdc3b341bef483a2dd932222c53f057b` |
+| 20261220 | basins | `1dc7a8176b8a4cf5639c432c09ebf197336aa2599a7eb657f1815b21ad195c4d` | `7f30e4ccaf42c4b5516ea26584c4a39f600fcf3c96b958d4b34b37d2ff61a108` |
+| 20261220 | island | `462bcf7a8df84028d8e073a6b4d032f0703bafa834daa84ddab6ff1b4184a904` | `5abb61c68f262bdb7141586396c43483788295440d337c67fbf31cccc0d2c4c1` |
+
+To reconstruct the three plans on `c53fb2d`, run the [commitment block](#precomputed-commitments) above with exactly two seed substitutions, 20261208 for 20261207 and 20261220 for 20261219. All dry runs must use `-inputs-only`. Compare the printed digests with this section before using any trial output. Repeat the [pilot commands](#reproduce-the-pilot-and-compare-its-inputs) unchanged with 20261211. The release checker from Freeze 1 must remain tied to its own archives. Opening commitments alone do not authorize validation.
+
+### Control and succession results
+
+Lineage, competition, geometry, products and scale together cover 128 pilot arms. Their cause, owner and population tables matched the corresponding Freeze 1 pilots byte for byte. Their semantic event digests and closing vegetation budgets also matched. In particular the seed-to-fertile-child timeline, 21 inventory credits and reserve debits, unpicked controls and absence of births in the seedless case held. The seeded lineage closed at `2bbb5d8aa0adf1484bb47b079a5d063cd071be1d65333b74b42e48b4d71c2858`. Its ordered semantic event digest was `619dfe7f0f8b6b47a27db0e077a26f1e083404ec1393cb199ced0fd8c4413ce6`.
+
+After the grove clearances at 81 and 181, the first external oak release was at 648,000. The bank-only gap recruited an oak at 900,000. Its canopy qualified on days 16–154. The parents-only gap recruited an oak at 1,671,000. Ten of 83 viable oak releases reached the gap and just one germinated there. Its fresh coverage lasted days 18–123. Both single-source arms thus met their tree gates. The separated plot had no births, and the flooded arm had no births in the gap versus 15 in `both`. The flooded gap crossed the flood threshold on all 180 post-clearance days against zero in `both`. All 20 outside recruits in the flooded control were gone by closing.
+
+In `both` the first gap shrubs appeared at 108,000 and the first oaks at 900,000. Pioneers led days 1–6, then trees days 7–142, then shrubs again days 143–180. The total and fresh canopy unions were exactly 50 faces each on days 16–25. Fresh coverage stayed ≥16 through day 180 and ended at 31. One of three oak and nine of 12 shrub recruits were immigrants. One local oak held 881 mass and six shrubs held 1,098. Globally seven oaks and 123 shrubs held 4,631 and 16,547 mass respectively. The closing state was `91298c68daa5bb1dd66583c1df06804197bdf552b009d2b4bc01bbca2eba437d` with ordered events `493506d32e55e84f3b176e0ed2e159fd839a0978b7cf4610ede96535fb92fcc3`.
+
+#### Basin pilot
+
+Initial parents in horizontal seed range were two fruiting shrubs, four mature pines and four mature birches. The shrubs released at 648,000, followed by pines at 4,794,000 and birches starting at 12,087,000. The first pine release missed the gap. Shrub `scn_000020` germinated at 915,000 and birch `scn_000064` at 13,005,000. Shrubs led on days 3–122 and trees on days 123–180. The site reached the flood threshold on day 44 and days 46–180, 136 days in all. Fresh canopy of 42–47 faces on days 60–63 disappeared with the first birches on day 64. The qualifying ten days were 123–132 with 40 total and 28 fresh faces per day. From day 165 both measures held at 28 through day 180. The first short-lived cover receives no credit for that streak.
+
+Of 21 gap recruits, all five birches and seven of 16 shrubs were immigrants. Shrubs fell to zero twice and birch once. One birch held all 707 mass at closing. Globally, 124 plants germinated and 373 seeds expired. Carrots fell to zero by day 7, and pine fell to zero by day 131 before returning. Three species remained with 23 live plants and 3,853 mass. Birch and shrub had both the qualifying established offspring and sustained mass share. Pine's presence at closing did not meet those requirements.
+
+| Species | Year 2 living / established | Year 3 living / established | Final mass / share | Days ≥5% in year 3 |
+| --- | ---: | ---: | ---: | ---: |
+| Birch | 11 / 8 | 7 / 4 | 1,986 / 51.54% | 60 |
+| Pine | 2 / 0 | 2 / 2 | 419 / 10.87% | 28 |
+| Shrub | 15 / 15 | 14 / 12 | 1,448 / 37.58% | 60 |
+
+Basin closing state `9d5f8c1140d82d57a7253518bbdad9336adb8df56363625ba04cb44a83fb3d85`. Ordered semantic events `916ad2e357bd020ca0856c22d9a6d7bbf05cfbd08fee8975a29b076e4ebf0047`.
+
+#### Installed island pilot
+
+Within horizontal dispersal range at opening there was one mature shrub, `scn_001264` on (126,22,353), against three mature maples, four mature birches and three young birches. Horizontal range sets an upper bound on sources. Terrain, random trajectories and seed loss still determine actual arrivals. In the first pilot the first shrub, maple and mature birch releases occurred at ticks 2,316,000, 5,634,000 and 7,038,000. In the second they occurred at 2,316,000, 7,464,000 and 9,666,000. The shrub had two release opportunities before the first maple. One seed reached the gap from the first of these crops and none from the second. Shrub `scn_001841` germinated at 2,664,000, followed by maple `scn_003043` at 8,277,000.
+
+The first gap birch, `scn_006540`, appeared at 19,962,000. Pioneers led days 7–41 and trees days 42–180. Opening overhang covered 31 faces. The first qualifying ten days were 34–43, with 55 total faces and 35 from new trees. Fresh coverage met the 16-face threshold on all 147 remaining days from day 34 and reached 64 at closing. All three birches, the one maple and two of nine shrubs were immigrants. Shrubs disappeared locally by day 100. At closing the three birches held 2,321 mass and the maple held 1,441.
+
+The island began with 1,236 plants across nine species, reached 7,120 plants across seven species by day 120 and closed with 7,106 across seven, holding 4,601,032 mass. Every surviving species had direct parent–child overlap and at least three established children at both year ends. Four held ≥5% mass for every day of year three. Berry disappeared by day 35 and carrot dropped to zero three times, last by day 32. Globally 16,408 plants germinated and 109,645 seeds expired. The earlier pilot had 16,876 births and 79,799 expiries.
+
+| Species | Year 2 living / established | Year 3 living / established | Final mass / share | Days ≥5% in year 3 |
+| --- | ---: | ---: | ---: | ---: |
+| Apple | 161 / 139 | 186 / 164 | 226,577 / 4.92% | 0 |
+| Berry | 0 / 0 | 0 / 0 | 0 / 0.00% | 0 |
+| Birch | 322 / 212 | 376 / 280 | 367,896 / 8.00% | 60 |
+| Carrot | 0 / 0 | 0 / 0 | 0 / 0.00% | 0 |
+| Maple | 170 / 135 | 208 / 179 | 186,121 / 4.05% | 0 |
+| Oak | 8 / 7 | 11 / 10 | 10,827 / 0.24% | 0 |
+| Pine | 2,271 / 1,416 | 2,734 / 1,970 | 2,525,733 / 54.89% | 60 |
+| Round | 701 / 534 | 942 / 792 | 780,126 / 16.96% | 60 |
+| Shrub | 3,487 / 3,200 | 2,649 / 2,476 | 503,752 / 10.95% | 60 |
+
+The maximum live cohorts on a support fell from 14 to nine of 16. The new peak occurred at tick 41,133,000 on (428,19,194), all shrub. The largest seed stock on any support was 13 of 64 and the largest patch total was 46 of 1,024. No technical denial occurred. These maxima come from adding each viable release and removing each germination, expiry and excavation in `causes.csv` order. The island closed at `ffbb40539b58f61748119e577c4c4d9f1626bc1e83369bcdb0f303e72d3b7416` with ordered events `c0904e17ca1b2d12af2f69bd655f451f50dc732497fabc5fdf896120e2576d70`. It took 7,441.36 s with peak RSS 673,153,024 bytes. The independent verifier checked the full 25,921 samples and 181 checkpoints in 189.47 s. All 135 pilot arms passed verification, yielding 65,283 daily data rows across eight summaries.
+
+
+### Second performance and presentation checks
+
+Apple M2 Pro, Darwin 27.0.0 arm64, Go 1.27.4, Node 26.14.0 and pnpm 12.27.0. Use the [archive and production measurement commands](#reproducing-the-performance-comparison-and-look-inspection) above with `c53fb2d` replacing `0f559c3`. The cold comparison used 100,000 ticks and samples every 3,000. The original W3.1 archive is `.data/w4/ref-36a9729.diYcAYnG` and the second W4 archive is `.data/w4/ref-c53fb2d.v4rgbpuA`. Measurements are in `.data/w4/{pair-f2-36a9729,pair-f2-c53fb2d,abba-f2,frames-f2}.log`. Both procedures passed the original ceilings. Host load varied during the alternating six-pair comparison with the observer, hydrology, pilot and historical replay running concurrently. The higher W4 median under this load is insufficient evidence for a speedup.
+
+| Measure | W3.1 | W4 | W4 / W3.1 |
+| --- | ---: | ---: | ---: |
+| Initial ticks/s | 26,682.48 | 26,569.62 | 0.996 |
+| Initial maximum RSS, bytes | 235,257,856 | 235,814,912 | 1.002 |
+| Median ticks/s | 17,145.06 | 22,731.68 | 1.326 |
+| Median maximum RSS, bytes | 231,997,440 | 233,054,208 | 1.005 |
+| Checkpoint, bytes | 10,612,683 | 11,536,135 | 1.087 |
+| Resume, ns | 447,804,500 | 521,607,417 | 1.165 |
+
+| Pair and order | W3.1 ticks/s | W4 ticks/s | W3.1 peak RSS in bytes | W4 peak RSS in bytes |
+| --- | ---: | ---: | ---: | ---: |
+| 1 AB | 13,757.90 | 14,832.63 | 229,949,440 | 231,981,056 |
+| 2 BA | 23,310.96 | 24,661.75 | 236,306,432 | 243,089,408 |
+| 3 AB | 16,062.62 | 20,801.60 | 226,836,480 | 228,294,656 |
+| 4 BA | 15,733.31 | 18,289.80 | 219,578,368 | 219,037,696 |
+| 5 AB | 18,227.49 | 26,416.27 | 237,158,400 | 242,597,888 |
+| 6 BA | 26,084.63 | 26,118.05 | 234,045,440 | 234,127,360 |
+
+The separate sparse, dense and expanded repeats saw 35,225,600, 35,749,888 and 39,600,128 bytes maximum RSS respectively. Every file except the timing-bearing report matched its original scale arm exactly. In the pilot matrix, the nine-plant plot recorded 18 visits on the first and last due interval and 594 overall. Both 144-plant plots recorded 288 on the first and last due intervals and 9,504 each overall. All three had 179 event bytes and zero vegetation parts. The 4× surrounding area left the dense core work unchanged. The cold seed-only, quiet interval and landmark tests also passed.
+
+| Arm | Ticks/s | Event bytes total / simulated day | Max parts | Final compressed checkpoint / samples bytes |
+| --- | ---: | --- | ---: | --- |
+| Lineage seeded | 711,458 | 23,951 / 399 | 1 | 5,607 / 92,516,154 |
+| Grove both | 726,592 | 2,081,261 / 11,563 | 1 | 28,931 / 432,892,496 |
+| Forest basins | 378,118 | 30,737,332 / 170,763 | 1 | 42,194 / 440,907,809 |
+| Forest island | 10,453 | 5,280,947,562 / 29,338,598 | 24 | 2,977,395 / 318,491,978 |
+
+The separate W3 island hydrology regression on `c53fb2d` completed 51,840,000 ticks, two full years, in 4,211.79 s at 460,472,320 bytes maximum RSS. The original W3 forcing admitted 145,466,807,000 mL of rain. Peak finite volume was 6,974,750,000 mL. Water and nutrient residuals were zero. See `.data/w4/hydro-f2.log` and `.data/w4/ref-c53fb2d.v4rgbpuA/hydrology-island`.
+
+Balanced Chrome at 1440 × 900, DPR 1, time scale 10 and five warm-up seconds recorded 1,658 live production frames over ticks 719–3,009. Intervals were 16.7 ms p50, 16.8 ms p95 and 16.8 ms p99, JS heap 77.38 MiB. There were no long frames or browser errors. Vite logged a proxy reset on teardown. The archive holds `frame-times.json` and `balanced.png`.
+
+All five installed-Chrome viewer checks passed. Use the [private viewer commands](#reproducing-the-performance-comparison-and-look-inspection) with the new pilot root. The `final-{lineage,dry,deck,shade,grove}` directories hold the five `proof.json` files and 49 PNG captures. The public late join at tick 689 showed a dim dawn island with paths and shoreline visible. The private route remained unavailable on that runtime. The 390 × 844 mobile views show a fruiting carrot at 5,583,000, a sprout in the dry trial at 489,000, a lower sprout at 810,000 after deck removal, birch light falling from 46.9% to 21.5% at 3,000 and a fruiting shrub at 4,752,000. The west angle exposes `scn_000009` at (11,4,11) at tick 6,912,000 with light 85.3% → 39.2%. The closing grove view at 77,760,181 shows that bed empty, 130 living plants and 21,178 mass. The editable jump target retains the previous manually typed tick after a chart seek. The chart, inspector and history agree on the active tick. Keep the authored density.
+
+### Historical failure replay · no validation credit
+
+The controller separately reran the previously failed 20261219 island on `c53fb2d`. This checks whether the known failure still occurs. It contributes no new validation evidence. In the W4 archive above, run `./worldlab vegetation -case forest-island -seed 20261219 -ticks 77760000 -out regression` then `./worldlab verify-vegetation -out regression -csv historical.csv` in a fresh archive. Both exited 0. The simulation required 7,421.40 s and peak RSS 658,800,640 bytes. It produced 5,123,751,604 event bytes and at most 18 parts per tick. Verification took 189.73 s. `.data/w4/regression-f2.log` records both commands and the archive retains `regression/single` and `historical.csv`.
+
+The busiest support held ten simultaneous cohorts. The largest seed stock at one support was 15 and the largest patch held 43. At the previous failure tick 68,745,000, (198,52,96) now held just two shrub seeds from two cohorts. No refusal occurred. The first gap shrub germinated at 7,980,000, the first maple at 8,319,000. Pioneers led days 19–27, trees days 28–180. The first ten qualifying canopy days were 34–43 with 37 total and 21 fresh faces. The final unions covered 64 total and 61 fresh faces. All four birches, all four maples and five of six shrubs immigrated into the gap. Shrubs disappeared there once. Two birches and a maple remained with 3,438 live mass.
+
+Across the landscape 16,651 plants germinated and 106,432 seeds expired. The closing population held 7,128 live plants from seven species and 4,597,877 mass. All seven had parent–child overlap and the required established counts. Birch, pine, round and shrub exceeded the share threshold throughout the final year. The closing state was `8db4460ad7874e15a5b1d042700238c546296db5fda3e3f742e61f0b1d1b5880` and the ordered semantic events were `648c8ebbe58d683261e75f3a234542a65197e8758b8b031b11ccd6d19311297a`.
+
+### Disposition before independent review
+
+The full second pilot and the separate historical check passed. The single successful parent-only oak, the basin's late sustained closure and the island's reliance on one nearby pioneer remain risks. The prior historical result stays failed. An independent freeze review and the matching execution-plan entry must precede validation. The new seeds remain unused for simulation.
