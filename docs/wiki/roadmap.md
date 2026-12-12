@@ -4,7 +4,9 @@
 
 ## Where things stand
 
-**W4 vegetation remains open.** [Follow the first carrot and its offspring](/lab#follow-a-carrot-lineage) from a recorded experiment. Three runs in the independent basins passed. The held-out island failed two requirements. One bed filled all 16 slots for groups of seeds released at different times. The simulation refused the next seed. In the test opening, trees led from day 15 through day 180. Shrubs never reached the required majority.
+**W4 vegetation remains open.** [Follow a carrot and its offspring](/lab#follow-a-carrot-lineage) from a recorded experiment. The second validation passed all 130 controlled trials and all three island runs. Each landscape must also sustain at least two species with established offspring through years two and three. Only shrub met that standard in the three new basin runs.
+
+The [first validation](/lab#can-trees-return-too-quickly) failed on the island. In the second validation both island histories finished with seven living species. The repeated runs matched across 193 files on each landscape. [The basin openings](/lab#when-seeds-cannot-take-root) show how flooding and nearby plants can block local recovery.
 
 | Phase | What you can verify |
 | --- | --- |
@@ -19,7 +21,7 @@ The W3.1 checks covered ten controlled cases, two full simulated years in the al
 
 ## What comes next
 
-As of **12 December 2026**, protocol 6.0.0 requires climate, soil and a vegetation definition in every world. A barren opening uses empty lists. Start with empty storage and keep older saves with their original runtime and bundle. Catalog pages are rebuilt from the checkout.
+As of **13 December 2026**, protocol 6.0.0 requires climate, soil and a vegetation definition in every world. A barren opening uses empty lists. Start with empty storage and keep older saves with their original runtime and bundle. Catalog pages are rebuilt from the checkout.
 
 | Area | Current evidence | Next proof |
 | --- | --- | --- |

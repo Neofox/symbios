@@ -64,7 +64,7 @@ Each tab opens a fresh Go run at tick zero. The viewer checks the selected exper
 
 The public mirror stages every contiguous vegetation part. Its summary revision advances at the final part, even when backfill needs several pages. The format 2 fingerprint covers props and public plant records as well as terrain and water. A mismatch triggers a verified reload. A cleared or adopted prop never draws behind its replacement.
 
-For desktop and mobile Chrome checks use the [five-arm procedure](../../../../docs/superpowers/plans/2026-12-12-world-4-calibration.md#reproducing-the-performance-comparison-and-look-inspection). The validation run substitutes `20261207` and `check-CASE` for the pilot seed and paths.
+For desktop and mobile Chrome checks use the [five-arm procedure](../../../../docs/superpowers/plans/2026-12-12-world-4-calibration.md#reproducing-the-performance-comparison-and-look-inspection). The validation run substitutes `20261208` and `check-CASE` for the pilot seed and paths.
 
 ## Layout
 

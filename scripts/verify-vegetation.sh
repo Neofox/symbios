@@ -20,10 +20,11 @@ work, out = Path(sys.argv[1]), Path(sys.argv[-1])
 lab = work / "worldlab"
 controls = ["lineage", "competition", "grove", "geometry", "products"]
 forests = ["forest-basins", "forest-island"]
-# Freeze 1 at 36b7a60. SHA-256 over sorted case/arm, input, run, region rows.
+# Freeze 2 at 3a4b095. SHA-256 over sorted case/arm, input, run, region rows.
+control_seed, held_seed = 20261208, 20261220
 roots = {
-    20261207: "25b85b60e11b6c88c8b93bf703cd824b89e6ff393c48ed6bb9ec001d52490d3b",
-    20261219: "3eac2196d6fba4b955c0ac5b78df2887f0b5309ad365026b29752515b7b0e6ba",
+    control_seed: "aa3ba91a5067354d3666a6e5a9179cc69ac24e4397047894556e0d79c52a874f",
+    held_seed: "9f30b5ba709c7e2709bcda56ea5a1f3ecad56260afbb007dc8435b61d4f8fece",
 }
 
 def require(ok, message):
@@ -39,7 +40,7 @@ def commitment(raw, run):
 
 def plan(seed):
     rows = []
-    for case in (controls if seed == 20261207 else []) + forests:
+    for case in (controls if seed == control_seed else []) + forests:
         dst = work / f"{seed}-{case}"
         result = subprocess.run([lab, "vegetation", "-case", case, "-seed", str(seed),
                                  "-inputs-only", "-out", dst], stderr=subprocess.PIPE, text=True)
@@ -71,7 +72,7 @@ for seed, digest in roots.items():
     else:
         regular(path)
         data = path.read_bytes()
-    require(sha(data) == digest, f"wrong Freeze 1 commitment for {seed}")
+    require(sha(data) == digest, f"wrong Freeze 2 commitment for {seed}")
     if write:
         with path.open("xb") as f:
             f.write(data)
@@ -100,7 +101,7 @@ def inspect(case, seed, folder):
         require(files == declared, f"unexpected or missing files in {path}: {sorted(files ^ declared)}")
         require(report["seed"] == seed and report["experiment"] == json.loads(raw)["experiment"]
                 and commitment(raw, v["runDigest"]) == expected[seed][case + "/" + arm],
-                f"opening diverges from Freeze 1 in {path}")
+                f"opening diverges from Freeze 2 in {path}")
 
 def repeat(case):
     a, b = (out / f"{case}-{label}" / "single" for label in ("first", "repeat"))
@@ -117,10 +118,10 @@ def repeat(case):
         result = subprocess.run(["cmp", a / name, b / name])
         require(result.returncode == 0, f"replay diverged in {case}/{name}")
 
-runs = [(case, 20261207, out / ("check-" + case)) for case in controls]
+runs = [(case, control_seed, out / ("check-" + case)) for case in controls]
 for case in forests:
     for label in ("first", "repeat", "held"):
-        runs.append((case, 20261219 if label == "held" else 20261207, out / f"{case}-{label}"))
+        runs.append((case, held_seed if label == "held" else control_seed, out / f"{case}-{label}"))
 for run in runs:
     inspect(*run)
 for case in forests:
@@ -129,5 +130,5 @@ for _, _, folder in runs:
     print(f"independently verifying {folder}", flush=True)
     result = subprocess.run([lab, "verify-vegetation", "-out", folder])
     require(result.returncode == 0, f"verification failed in {folder}")
-print("Freeze 1 verified, including both independent repetitions and held-out forests")
+print("Freeze 2 verified, including both independent repetitions and held-out forests")
 PY

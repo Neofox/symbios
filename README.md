@@ -12,7 +12,7 @@ After `mise install` and `pnpm install --frozen-lockfile`, run `mise exec -- sh 
 
 ## Status
 
-**12 December 2026 · W4 vegetation remains open.** The [held-out island](docs/superpowers/plans/2026-12-12-world-4-calibration.md#island-release-runs) reached a seed storage limit. A tracked carrot produced a fertile descendant on another bed. [Follow the lineage](docs/wiki/lab.md#follow-a-carrot-lineage) in a recorded run. A single dig in the irrigation experiment raised the downstream carrot’s condition from 46% to 68.7% after two simulated hours. [Compare the captures in the local wiki](http://127.0.0.1:4174/lab) or [run the experiment](#private-world-lab).
+**13 December 2026 · W4 vegetation remains open.** The [basin trials](docs/superpowers/plans/2026-12-12-world-4-calibration.md#freeze-2-basins) missed the required offspring counts. A tracked carrot produced a fertile descendant on another bed. [Follow the lineage](docs/wiki/lab.md#follow-a-carrot-lineage) in a recorded run. A single dig in the irrigation experiment raised the downstream carrot’s condition from 46% to 68.7% after two simulated hours. [Compare the captures in the local wiki](http://127.0.0.1:4174/lab) or [run the experiment](#private-world-lab).
 
 The historical [W3.1 checks](docs/superpowers/plans/2026-12-12-world-3-1-foundation.md#final-review-and-verification) matched W3 across 96 CSVs and 24 event digests. Water and nutrients balanced at every one of 28,517 samples. The repeat covered ten controlled cases, two years in the alternate basins and 60,000 ticks on Genesis Island.
 
@@ -94,18 +94,18 @@ mise exec -- pnpm --filter @symbios/web dev --config src/scene/dev/lab.vite.ts -
 
 Open the [3D lab](http://127.0.0.1:5174/?stream=lab&quality=balanced), go to tick 72,000 and select the carrot bed at block (19, 3, 7). To inspect natural weather instead, restart the lab with `-case island` and reconnect. The viewer reads `/v1/lab/start` and uses the private `/v1/lab/fields` socket. Recorded vegetation runs add `/v1/lab/vegetation` for charts. See the [headless weather and hydrology commands](docs/superpowers/plans/2026-12-12-world-3-1-foundation.md#release-commands).
 
-To inspect a recorded lineage, stop the previous lab server and leave the viewer open. Run these commands from the root, then choose **Tools → Reconnect**. Use tick 5,595,000 on (18, 4, 10) for the first fruit and tick 7,758,000 on (19, 4, 10) for its offspring.
+To inspect a recorded lineage, stop the previous lab server and leave the viewer open. Run these commands from the root, then choose **Tools → Reconnect**. Use tick 5,640,000 on (18, 4, 10) for the first fruit and tick 6,954,000 on (20, 4, 8) for its offspring.
 
 ```sh
 mkdir -p .data
 out="$(mktemp -d .data/w4.XXXXXXXX)"
 mise exec -- go build -o "$out/worldlab" ./cmd/worldlab
-"$out/worldlab" vegetation -case lineage -seed 20261207 -out "$out/check-lineage"
+"$out/worldlab" vegetation -case lineage -seed 20261208 -out "$out/check-lineage"
 "$out/worldlab" verify-vegetation -out "$out/check-lineage"
-"$out/worldlab" view -case lineage -arm seeded -seed 20261207 -results "$out/check-lineage/seeded"
+"$out/worldlab" view -case lineage -arm seeded -seed 20261208 -results "$out/check-lineage/seeded"
 ```
 
-For the complete validation matrix, use the [release commands](docs/superpowers/plans/2026-12-12-world-4-vegetation.md#validation-after-freeze) in a new directory. The final checker verifies the frozen inputs and each arm, including the independent repeats.
+For the complete validation matrix, use the [release commands](docs/superpowers/plans/2026-12-12-world-4-vegetation.md#validation-after-freeze) in a new directory. Run `bash scripts/verify-vegetation.sh --freeze "$out"` before the first trial. The checker binds Freeze 2 to seed 20261208 for the controls and both repeated forests, and 20261220 for the held-out forests. After the runs, use `bash scripts/verify-vegetation.sh "$out"` to check every arm and compare the repeat histories.
 
 ### Tests and checks
 
@@ -151,7 +151,7 @@ The [world-first roadmap](docs/superpowers/plans/2026-12-10-world-first.md) sepa
 | W2 · Weather | Complete | A celestial clock, seasons and regional rain |
 | W3 · Hydrology | Complete | Soil, groundwater, runoff and plant response |
 | W3.1 · Foundation | Complete | Required climate and soil, one rain budget and strict recovery |
-| W4 · Vegetation | Freeze 1 failed | Seed supply, growth, competition, harvests and forest succession |
+| W4 · Vegetation | Freeze 2 failed | Seed supply, growth, competition, harvests and forest succession |
 | W5 · Geology | Planned | Finite mineral veins and prospecting |
 | W6 · Crafting | Planned | Stations, tools and multi-step recipes |
 | W7 · World Lab | In progress alongside the other phases | Experiments, replay and 3D inspection work. Vegetation charts track recorded samples. General charts and arbitrary forks remain. |

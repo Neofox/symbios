@@ -707,3 +707,121 @@ Across the landscape 16,651 plants germinated and 106,432 seeds expired. The clo
 ### Disposition before independent review
 
 The full second pilot and the separate historical check passed. The single successful parent-only oak, the basin's late sustained closure and the island's reliance on one nearby pioneer remain risks. The prior historical result stays failed. An independent freeze review and the matching execution-plan entry must precede validation. The new seeds remain unused for simulation.
+
+## Freeze 2 validation · 13 December 2026
+
+The record above is the complete [second calibration](#fixed-scope-and-second-candidate) from `3a4b095`, SHA-256 `631aae621b3f6813506f40ece9a7f80ec33307e60421f30a87f83f1b278b7982`. The first release at `dea46ee` remains failed. The second review at `5fa1460`, recorded at `0604f13`, approved the new opening lists and kept the original gates. Results below use the shared profiles at `c53fb2d`.
+
+Use the [validation commands](2026-12-12-world-4-vegetation.md#validation-after-freeze) in a fresh directory. The evidence here is in `.data/w4.qoaHfaou`. Before the first trial, `bash scripts/verify-vegetation.sh --freeze "$out"` reproduced both approved lists byte for byte, 132 arms at 20261208 and two at 20261220. Each repeat ran from a fresh initialization. Independent verifiers also wrote daily CSVs with `-csv "$dir.csv"` beside each result directory. A verifier failure can leave full diagnostic rows. Only its exit status certifies an arm.
+
+### Freeze 2 controls
+
+- **Lineage.** At tick 495,000 a carrot sprouted at (18, 4, 10). It fruited at 5,640,000 and released seeds at 6,504,000. The tracked seed at (20, 4, 8) sprouted at 6,954,000, fruited at 12,090,000 and released seeds at 12,954,000. The next tracked seed at (21, 4, 7) expired at 22,674,000. The plot had nine germinations, four annual deaths, five cold deaths, eight seed expiries and 1,501 nutrient units returned. No live carrots or viable seeds remained. The dry comparison died at 4,284,000. Empty ground had zero births. With and without the trace, state `4c66c41faeb02e0bb96e8aecc2d9db52335a3d0f715df92beecabfbf19129657` and ordered events `875cdf7574d7690a4f19cf34dae6fba06f86dab0576cf03abb010cb4eea56165` matched.
+- **Competition.** At 9,000 a solitary carrot got 3 of 17 mL. Neither shared root received water and each saw 17 mL rival demand. At 27,000 the solitary carrot received its one nutrient unit and neither shared root did. Both comparisons matched under reversed IDs. At 9,000 the shaded birch received 193‰ effective light and the open birch 421‰ at 421‰ incident light. The obstacle denied expansion 691 times.
+- **Geometry.** The original, shifted and rotated trials each germinated at 480,000. The upper bed at (9, 8, 9) exported one seed at 72,021. The lower bed at (9, 4, 9) gained a new plant at 552,000. The buried, edge and bare controls passed.
+- **Products.** All 105 arms passed. The 21 product credits have matched unharvested controls and 63 total rejection checks.
+
+The five grove arms each ran 180 days after the final clearance at tick 181. Times are absolute ticks.
+
+| Arm | First gap oak | Gap births | Closing gap population | Outcome |
+| --- | ---: | ---: | ---: | --- |
+| Bank | 894,000 | 24 | 7 | Two fresh oaks from the local bank. |
+| Parents | 1,659,000 | 26 | 8 | One immigrant oak. |
+| Both | 894,000 | 18 | 8 | First shrub at 108,000. Two fresh oaks. |
+| Neither | — | 0 | 0 | No germination anywhere. |
+| Flood | — | 0 | 0 | All 180 days flooded in the gap. Seventeen recruits outside. |
+
+With both sources, pioneers led on days 1–5, the two groups tied on day 6 and trees led on days 7–129. Fresh trees covered at least 50 of 64 faces on days 16–25. Nine of the 16 shrub recruits were immigrants. The gap lost all its oaks before closing. By day 180 shrubs held all 1,665 local live mass, and crowns from outside covered 12 gap faces. Across the whole grove 10 oaks and 94 shrubs held 17,658 mass. All five controls and their matched comparisons passed, for 130 arm executions.
+
+### Freeze 2 basins
+
+**All three basin histories failed independent verification.** Each simulation finished 77,760,000 ticks with 25,921 regular samples, 181 checkpoints, no recorded residual and no technical denial. Both 20261208 histories matched on all 193 canonical files, the report except throughput and 7,603 lines of daily summaries. The simulation commands exited 0. Each verifier exited 1.
+
+#### Repeated seed 20261208
+
+The first gap shrub germinated at 3,885,000. Shrubs led on days 9–180. No tree germinated in the opening. The first five-day pioneer window ended on day 13. No sustained fresh canopy or tree majority followed. Both verifiers stopped at succession. The daily counts below also show insufficient established species. Only shrub reached three established offspring and overlap at both year ends.
+
+All four nearby birches at z=10 died from flooding at ticks 6,660,000–7,032,000 without dispersing. The nearby pines at z=15 released 16 seeds at 4,785,000. Four went off the map and 12 landed outside the gap. Those pines died from flooding at 13,155,000. At least half the gap flooded each day from 44 through 180. No tree seeds arrived there before that period. The gap received 91 shrub seeds and one birch seed across all three years.
+
+The birch seed came from `scn_000037` at (16, 7, 2) and reached (8, 7, 2) at 32,469,000. A separate diagnostic build logged the existing eligibility and space checks at that bed and reproduced all 193 canonical files and every report field except throughput. The bed had suitable soil and no stem directly on it for all 15,097 updates. Exposure ranged from 0 to 4 mm. Conditions qualified on 5,959 updates. The seed accumulated the required 43,200,000 suitable ms at 33,288,000. None of the 5,816 subsequent or simultaneous sprout attempts had space. On 5,815 attempts a neighboring shrub intersected the 2 × 2 footprint. The remaining attempt was at 63,078,000, when a new shrub on (7, 7, 2) reserved overlapping space before x=8. The seed remained in the bank at closing. Early flooding affected parent survival, while lack of space blocked this later arrival.
+
+All 16 gap births were shrubs, six from outside parents. Four survived with 535 mass and no tree cover. Globally 109 plants germinated and 275 seeds expired. Carrot disappeared. The closing population had 29 living stems from three species with 5,663 mass. State `4214813045d526b22f442b40d5c8f4c51b6ffc8aa5de976124401d03e0d4a0d9`, events `8f0d5f757ee00166335b7304b65d4ded15380775e7d318c9841b273f7c8a51d0`.
+
+#### Held-out seed 20261220
+
+The first shrub sprouted at 3,969,000 and the first birch at 12,531,000. Pioneers led days 10–75, trees days 76–82 and 85–90, pioneers again through the end. On days 59–68 new tree crowns covered at least 26 of the 64 faces. The majority and cover gates passed. At least half the opening flooded on every day from 45 through 180.
+
+One pine and two birch seeds arrived before that flood interval. Both birches germinated, at 12,531,000 and 61,755,000. The first disappeared at 39,267,000 after nutrient stress. The second had enough suitable time by day 30, with adjacent shrubs through day 142. The pine seed at (5, 5, 7) accumulated enough suitable time by day 34 beside a shrub on (4, 5, 7). Its bed was flooded on every daily reading from day 37 on. It expired at 56,649,000. A later birch seed at (4, 6, 6) accumulated zero suitable time before closing. Of 16 shrub births, nine came from outside parents. One birch and three shrubs held 461 gap mass on day 180. All 18 faces under tree crowns then had cover from outside the gap.
+
+The verifier failed on established species. Only shrub met the required count across both year ends. Globally all seven early pine recruits died in floods by 20,730,000. The eighth died for lack of nutrients at 45,642,000. The two remaining founder pines died of nutrient stress at 55,620,000 and 56,889,000. Carrot also disappeared. There were 114 births, 423 expiries and 25 living stems from two species with 3,498 closing mass. State `0a71ea455558f3aad4d892d4d811f30154282a817ced30809fef031ef9d234a4`, events `da6d45cb3036a7b35113a6e095988a2f735b9acb24afff2604bbad8faed3197a`.
+
+| Seed / species | Year 2 live / established | Year 3 live / established | Closing mass / share | Year 3 days ≥5% |
+| --- | ---: | ---: | ---: | ---: |
+| 20261208 birch | 5 / 2 | 5 / 5 | 2,126 / 37.54% | 60 |
+| 20261208 pine | 5 / 1 | 2 / 2 | 1,218 / 21.51% | 60 |
+| 20261208 shrub | 14 / 13 | 22 / 21 | 2,319 / 40.95% | 60 |
+| 20261220 birch | 4 / 1 | 5 / 4 | 1,233 / 35.25% | 60 |
+| 20261220 pine | 2 / 0 | 0 / 0 | 0 / 0% | 11 |
+| 20261220 shrub | 19 / 17 | 20 / 18 | 2,265 / 64.75% | 60 |
+
+### Freeze 2 hydrology and observer
+
+The same ten hydrology cases ran against a fresh `36a9729` archive and Freeze 2. All 23 arms passed under each version. The [W3.1 comparison](#hydrology-and-the-observer) above reproduced the same differences across the two versions, including the irrigation, wetland, flood and building values. Of 92 CSVs, 61 matched byte for byte. Eleven of 23 event digests matched. In the other 12 histories a diagnostic export confirmed the first difference at tick 33,000, a new vegetation event. All 11,235 W4 budget rows had zero water and nutrient residuals, including fractional water. No liquid capacity flag occurred.
+
+The [five-arm Chrome procedure](#reproducing-the-performance-comparison-and-look-inspection) passed on the fresh `check-CASE` exports at seed 20261208. The 1440 × 900 and 390 × 844 captures include lineage, drought, deck removal, shade and replacement in the cleared grove. The live runtime lacked the private chart route. The live island at tick 237 retained visible paths, woodland and water. Keep the authored density. Some crowns still obscure the selected bed at close range.
+
+The mobile view shows the replacement shrub at (11, 4, 11) bearing a full reed crop at 4,752,000. At 6,912,000 the west view and chart show `scn_000009`, 76.6% incident light and 35.2% effective light. The final chart shows 104 living plants with 17,658 mass, matching the export. The chart and scene display tick 77,760,181. The manual Go input retains the previous typed value.
+
+### Freeze 2 islands
+
+**All three island runs passed.** Each ran 77,760,000 ticks and the independent verifier checked 25,921 regular samples and 181 checkpoints. No residual or technical denial occurred. The two 20261208 runs matched on all 193 canonical files, all report fields except throughput and the 4,888-line daily CSV. Both seeds showed direct parent and established offspring overlap for all seven surviving species, with at least three established offspring each at both year ends. In both seeds carrot fell to zero twice and berry once. Neither returned by day 180.
+
+| Seed | First shrub / tree in gap | Pioneer / tree majority days | First qualifying ten days | Minimum total / fresh faces | Closing total / fresh faces |
+| --- | --- | --- | --- | --- | --- |
+| 20261208 | 2,634,000 / 10,821,000 (birch) | 7–79 / 81–180 | 65–74 | 57 / 37 | 64 / 59 |
+| 20261220 | 2,634,000 / 8,268,000 (maple) | 7–41 / 42–180 | 34–43 | 44 / 21 | 64 / 60 |
+
+In the repeated gap the groups tied on day 80. Four of five birches and three of five shrubs came from outside the gap. Four birches remained with 3,167 mass. In the held-out gap all four birches, one maple and two of six shrubs came from outside parents. Two birches and a maple remained with 3,133 mass. Both gaps lost shrubs once. Fresh cover reached at least 16 faces on 116 and 147 days respectively.
+
+Across the installed island 20261208 had 16,465 births, 109,959 seed expiries and 7,102 live stems with 4,570,032 mass at closing. The highest number of simultaneous cohorts was ten at tick 36,864,000 on (78, 29, 262). The busiest support held 16 seeds and the busiest patch held 44. The held-out run recorded 16,394 births, 105,616 expiries and 7,158 live stems with 4,607,322 mass at closing. It peaked at nine cohorts at 34,734,000 on (230, 28, 126), 11 seeds on a support and 41 in a patch.
+
+| Seed / species | Year 2 live / established | Year 3 live / established | Closing mass / share | Year 3 days ≥5% |
+| --- | ---: | ---: | ---: | ---: |
+| 20261208 apple | 168 / 145 | 194 / 170 | 231,261 / 5.06% | 17 |
+| 20261208 birch | 315 / 209 | 360 / 264 | 366,397 / 8.02% | 60 |
+| 20261208 maple | 177 / 141 | 219 / 185 | 189,796 / 4.15% | 0 |
+| 20261208 oak | 10 / 9 | 12 / 11 | 11,818 / 0.26% | 0 |
+| 20261208 pine | 2,272 / 1,362 | 2,709 / 1,953 | 2,498,379 / 54.67% | 60 |
+| 20261208 round | 705 / 547 | 958 / 729 | 771,694 / 16.89% | 60 |
+| 20261208 shrub | 3,435 / 3,195 | 2,650 / 2,488 | 500,687 / 10.96% | 60 |
+| 20261220 apple | 184 / 161 | 206 / 182 | 251,289 / 5.45% | 36 |
+| 20261220 birch | 322 / 184 | 353 / 241 | 359,537 / 7.80% | 60 |
+| 20261220 maple | 196 / 149 | 239 / 207 | 199,175 / 4.32% | 0 |
+| 20261220 oak | 5 / 4 | 7 / 6 | 6,646 / 0.14% | 0 |
+| 20261220 pine | 2,260 / 1,389 | 2,705 / 1,945 | 2,511,180 / 54.50% | 60 |
+| 20261220 round | 719 / 575 | 972 / 780 | 773,825 / 16.80% | 60 |
+| 20261220 shrub | 3,378 / 3,064 | 2,676 / 2,510 | 505,670 / 10.98% | 60 |
+
+- 20261208, both runs. State `76f7f3797558d6e3b52c2bc616605d2604799dcf83717f72957b6062bd1f0a10`, events `6f46913845c0fec4430852c2aa27d28e7e2196e13e79a2036a90edc0c6b88012`.
+- 20261220. State `b02fed03fd967bdd51ac816c4cee0dcb6f34042507294a2c848fcb112ad8936c`, events `67e6f9f9175906c42ba0e72dfe0153add301947ee040ef7f413eb78bf1e45924`.
+
+### Freeze 2 forest costs
+
+Measurements include competing jobs on the same host. The [matched performance comparisons](#second-performance-and-presentation-checks) remain the basis for the performance gate.
+
+| Layout / label | Seconds | Peak RSS, bytes | Event bytes | Most parts per tick |
+| --- | ---: | ---: | ---: | ---: |
+| Basins first | 223.19 | 59,310,080 | 30,365,940 | 1 |
+| Basins repeat | 206.24 | 46,694,400 | 30,365,940 | 1 |
+| Basins held | 176.41 | 48,857,088 | 30,950,190 | 1 |
+| Island first | 7,909.51 | 657,047,552 | 5,342,214,195 | 16 |
+| Island repeat | 7,899.05 | 668,614,656 | 5,342,214,195 | 16 |
+| Island held | 7,858.64 | 652,443,648 | 5,211,288,235 | 15 |
+
+### Freeze 2 disposition
+
+The private PostgreSQL tests passed without skips. The 62 asset checks, 2,393 fixture messages and production web build passed. During the overlapping runs, two Vitest cases exceeded five seconds. A second CI attempt exceeded the 150 ms Go export check at 256.896 ms. Under the race detector the stream test reached its context deadline and the lab package reached the ten-minute limit. The original failures remain recorded.
+
+Once the long jobs finished, unchanged `make ci` passed, including the export check at 73.196 ms. Both restart observers and the log reported 365 mm after soil exchange at revision 1,704. The separate smoke-only carrot reached its age limit at tick 3,000. A fresh observer matched replay at cursor 7. The full race command passed in 358 s. The final wiki built in 5.32 s. The release checker also rejected missing data, a changed commitment, linked or duplicated repeats, an extra AppleDouble file and a changed event digest in disposable copies.
+
+**Release blocked.** The final `bash scripts/verify-vegetation.sh "$out"` exited 1 in 270.71 s. It matched both input lists, inspected every opening, compared both pairs and verified the five controlled matrices. It stopped at the first basin's failed succession check. The separate verification commands covered every arm, including the remaining basins and all three islands. Of **136 arm executions, 133 passed and three failed**. No simulation was skipped or truncated. Preserve both failed freezes. Any further calibration requires a new freeze and unused validation seeds.

@@ -34,7 +34,7 @@ The lab runs on loopback, separate from the live island. Reconnecting to the sam
 
 ## Follow a carrot lineage
 
-A separate 60-day trial follows one seed, then the first viable seed its parent releases. The dry run and the empty bed are controls. The untracked run checks whether observing the family changes the simulation.
+A 60-day trial follows one carrot seed, the plant that sprouts from it and a seed that plant releases. The dry run and the empty bed are controls. The untracked run checks whether observing the family changes the simulation.
 
 Keep the local viewer running. Stop the irrigation server and run the following commands from the same checkout. Allow about 1 GB of free space for a fresh export.
 
@@ -42,31 +42,40 @@ Keep the local viewer running. Stop the irrigation server and run the following 
 mkdir -p .data
 out="$(mktemp -d .data/w4.XXXXXXXX)"
 mise exec -- go build -o "$out/worldlab" ./cmd/worldlab
-"$out/worldlab" vegetation -case lineage -seed 20261207 -out "$out/lineage"
+"$out/worldlab" vegetation -case lineage -seed 20261208 -out "$out/lineage"
 "$out/worldlab" verify-vegetation -out "$out/lineage"
-"$out/worldlab" view -case lineage -arm seeded -seed 20261207 -results "$out/lineage/seeded"
+"$out/worldlab" view -case lineage -arm seeded -seed 20261208 -results "$out/lineage/seeded"
 ```
 
 Choose **Tools → Reconnect**. Pick a bed, expand the ecology charts and seek to a recorded sample. The charts show live biomass, stem count, number of living species and the selected species’ share of live mass. Switching regions changes the sample area. A vacant bed can still have seeds or litter.
 
-| Tick | Supporting block | What changed with seed 20261207 |
+| Tick | Supporting block | What changed with seed 20261208 |
 | ---: | --- | --- |
-| 480,000 | (18, 4, 10) | The opening seed sprouted. |
-| 5,595,000 | (18, 4, 10) | The first plant bore a crop. |
-| 6,459,000 | (18, 4, 10) | The parent withered and released seeds. |
-| 7,758,000 | (19, 4, 10) | Its tracked child sprouted on a different bed. |
-| 12,603,000 | (19, 4, 10) | That child fruited. |
-| 16,128,000 | (19, 4, 13) | Cold killed the tracked grandchild. |
+| 495,000 | (18, 4, 10) | The opening seed sprouted. |
+| 5,640,000 | (18, 4, 10) | The first plant bore a crop. |
+| 6,504,000 | (18, 4, 10) | The parent withered and released seeds. |
+| 6,954,000 | (20, 4, 8) | Its tracked child sprouted on a different bed. |
+| 12,090,000 | (20, 4, 8) | That child fruited. |
+| 12,954,000 | (20, 4, 8) | The child released its own seeds. |
+| 22,674,000 | (21, 4, 7) | The next tracked seed expired without sprouting. |
 
-Ten seeds germinated across the plot. At day 60, no live carrot or viable seed remained. Decomposition returned 1,676 nutrient units to soil. Read `lineage.jsonl` for the tracked family and `causes.csv` for the wider plot. Family success did not guarantee continued occupation.
+Nine seeds germinated across the plot. At day 60, no live carrot or viable seed remained. Decomposition returned 1,501 nutrient units to soil. Read `lineage.jsonl` for the tracked family and `causes.csv` for the wider plot. Family success did not guarantee continued occupation.
 
 The same commands work for `grove` with arm `both`. The grove takes longer and needs several gigabytes. At tick 181 the last clearance leaves a vacant bed at (11, 4, 11). Watch for a new owner and compare incident light with the light that reaches it beneath the canopy. The [roadmap](/roadmap) links to the five grove comparisons and the independent basin and island runs.
 
 ## Can trees return too quickly?
 
-The forest trials also check which species get there first. The test opening must spend five consecutive days with more than half its live mass in pioneering shrubs or berries, followed by five days with a tree majority. The held-out island failed this check even though new trees eventually covered all 64 faces. A maple sprouted before the first shrub. On day 32, when pioneers had their largest share, they held 53 of 485 units of live mass. Trees led every day the gap was occupied.
+The forest trials also check which species get there first. The test opening must spend five consecutive days with more than half its live mass in pioneering shrubs or berries, followed by five days with a tree majority. The first held-out island in Freeze 1 failed this check even though new trees eventually covered all 64 faces. A maple sprouted before the first shrub. On day 32, when pioneers had their largest share, they held 53 of 485 units of live mass. Trees led every day the gap was occupied.
 
-A separate technical limit also stopped one seed from entering an already crowded bed elsewhere on the island. This run remains a failed experiment. Its raw tables describe what happened. The verifier refuses it.
+A separate technical limit stopped one shrub seed from entering an already crowded bed elsewhere on that island. The first run remains a failed experiment. In Freeze 2, pioneer seeds stay viable for 18.75 days and mature trees need 144 productive hours before a crop. The same historical seed now passes the check. [New forest trials](/roadmap) use fresh seeds.
+
+## When seeds cannot take root
+
+In the second validation, two independent basin runs with seed 20261208 told the same story. Flooding killed the nearby birches before they released a crop. The pines scattered 16 seeds, all outside the gap or off the map. One later birch seed from another stand reached the gap at tick 32,469,000.
+
+Its bed at (8, 7, 2) was vacant, with suitable soil and at most 4 mm of water. It accumulated enough suitable time to sprout. But a sprout needs a 2 × 2 footprint. Neighboring shrubs occupied part of that space on every attempt, including one tick when a new shrub took the adjoining spot first. The seed was still in the soil at the end of year three.
+
+On the same terrain with seed 20261220 two birches did sprout in the gap. New crowns covered at least 26 of 64 faces for ten days. Across the entire landscape, only shrub had at least three established offspring at both year ends. [The release remains open](/roadmap).
 
 ## Can a pond disappear?
 

@@ -17,7 +17,7 @@ import island from '../../assets/captures/model-gallery/island-wide.jpg'
 
 One dig lets water reach a carrot bed. After two simulated hours, the irrigated plant scores **68.7%** condition and the dry control scores **46%**. [Compare the two runs in World Lab](/lab).
 
-**Where did the next carrot come from?** In a W4 trial, a seed landed one block east of its parent. Its offspring grew, fruited and released seeds of its own. [Follow the family in 3D](/lab#follow-a-carrot-lineage) or [check the status of the forest trials](/roadmap).
+**Where did the next carrot come from?** In a W4 trial, a carrot at (18, 4, 10) sent a seed to (20, 4, 8). The new plant grew, fruited and released seeds of its own. [Follow the family in 3D](/lab#follow-a-carrot-lineage) or [check the status of the forest trials](/roadmap).
 
 ## Explore the island
 

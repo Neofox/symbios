@@ -1,6 +1,6 @@
 # World-first plan — a living world before the creature mind
 
-**Status · 12 December 2026.** W0 through [W3.1](2026-12-12-world-3-1-foundation.md#final-review-and-verification) are complete. W4 remains open after [Freeze 1 validation](2026-12-12-world-4-calibration.md#freeze-1-validation). World Lab is already available for [private experiments in 3D](../../wiki/lab.md). Each subsequent phase needs its own reviewed execution plan. Jérôme approved this direction on 10 December 2026.
+**Status · 13 December 2026.** W0 through [W3.1](2026-12-12-world-3-1-foundation.md#final-review-and-verification) are complete. W4 remains open after [Freeze 2 validation](2026-12-12-world-4-calibration.md#freeze-2-basins). World Lab is already available for [private experiments in 3D](../../wiki/lab.md). Each subsequent phase needs its own reviewed execution plan. Jérôme approved this direction on 10 December 2026.
 
 > **For agentic workers:** this plan is an approved direction document, not an execution plan. Do not implement a phase from it directly: each phase W1-W7 first becomes its own execution plan in the style of plans 1-5 (spec, tasks with checkboxes, gate, ledger), run in task order with a fresh implementer per task. A task reviewer goes only to the tasks where a bug would stay silent (simulation core, merges and splits, incremental viewer state), not to schema, wiring or gate tasks. Every phase ends with a whole-branch review. No Fable agents. Every phase ends with `make test` and `make smoke` green. Phases that touch the store also run `make db-test` against a local Postgres.
 
@@ -157,7 +157,7 @@ Protocol 4.1.0 and checkpoint format 9 deliver four-region weather. Two creature
 
 ### W4 — Vegetation lifecycle, one species first
 
-**Release open · 12 December 2026.** Jérôme selected [natural colonization with competition](../specs/2026-12-12-world-4-vegetation-design.md). The [22-task execution plan](2026-12-12-world-4-vegetation.md) reached release testing. The six implementation tasks below have direct evidence. The [held-out island](2026-12-12-world-4-calibration.md#island-release-runs) failed the separate release gate when a shrub seed reached a full cohort list. Trees also dominated the test opening from the first occupied day. The required pioneer majority never occurred.
+**Release open · 13 December 2026.** Jérôme selected [natural colonization with competition](../specs/2026-12-12-world-4-vegetation-design.md). The [22-task execution plan](2026-12-12-world-4-vegetation.md) reached release testing. The six implementation tasks below have direct evidence. The [first release trials](2026-12-12-world-4-calibration.md#island-release-runs) failed on the island. The [second set](2026-12-12-world-4-calibration.md#freeze-2-basins) missed the basin establishment and succession requirements.
 
 **Goal** — Plants that live, grow, reproduce, and die without any creature touching them.
 
@@ -166,15 +166,15 @@ Protocol 4.1.0 and checkpoint format 9 deliver four-region weather. Two creature
 **Tasks**
 
 - [x] Species definition format in the manifest and bundle
-- [x] [One complete lifecycle](2026-12-12-world-4-calibration.md#matched-controls) from seed through decomposition. A carrot produced a fertile child on another bed.
-- [x] Birch needs at least 80‰ light and shrub 200‰. Under the same incident light a shaded birch received 182‰ effective light against 397‰ in the open. Birch and shrub both established offspring in the [independent basins](2026-12-12-world-4-calibration.md#basin-release-runs).
+- [x] [One complete lifecycle](2026-12-12-world-4-calibration.md#freeze-2-controls) from seed through decomposition. A carrot produced a fertile child on another bed.
+- [x] Birch needs at least 80‰ light and shrub 200‰. Under the same incident light a shaded birch received 193‰ effective light against 421‰ in the open. Only shrub met the [basin requirement](2026-12-12-world-4-calibration.md#freeze-2-basins) for established offspring at both year ends.
 - [x] The isolated bank and nearby parents each repopulated a cleared grove. The control without either source had no recruits. Decomposing carrot litter returned nutrients to soil.
 - [x] [ADR 0015](../../adr/0015-vegetation.md) keeps individual fine-voxel plants on the 0.5 m block grid.
 - [x] The public fingerprint covers mutable scenery and visible plant state alongside chunks and water.
 
 **Materials unlocked** — Seeds per species (`seed.oak`, `seed.apple`, `seed.berry`, `seed.flax`, `seed.wheat`), saplings, bark, sap and resin, fibre (`material.flax_fibre`), fruit (`food.plum`, `food.nut`), mushrooms, herbs (`material.herb`). The carrot sprout (`ent_000031`) now starts with 0.25 progress and explicit opening age. Its former future planting tick is gone.
 
-**Creature interactions.** Scenery gather and clear actions respond to maturity and stock. All 21 [finite product trials](2026-12-12-world-4-calibration.md#matched-controls) credited the expected inventory. W5 covers generic entity gathering. W6 covers creature planting and watering. W4 plants disperse seeds independently of the creature.
+**Creature interactions.** Scenery gather and clear actions respond to maturity and stock. All 21 [finite product trials](2026-12-12-world-4-calibration.md#freeze-2-controls) credited the expected inventory. W5 covers generic entity gathering. W6 covers creature planting and watering. W4 plants disperse seeds independently of the creature.
 
 **Contracts and versions.** Protocol 6.0.0 requires checkpoint 11 and block format 2. The public fingerprint includes mutable scenery and visible plant state. The private lab can explain resource competition while creatures see only local cues and obtainable products. Start with a fresh store at the upgrade.
 
@@ -395,4 +395,5 @@ The following notes preserve the original questions and branch state. See the ph
 - [x] 2026-12-12 · W4 design approved at `5aa7859`. Plants colonize suitable ground and compete for light, space, water and nutrients.
 - [x] 2026-12-12 · W4 [execution plan](2026-12-12-world-4-vegetation.md) approved at `2fe06e3`.
 - [x] 2026-12-12 · [W4 Freeze 1](2026-12-12-world-4-calibration.md#island-release-runs) recorded 135 passing arm executions and one failed held-out island. Both same-seed forest histories repeated exactly. Seed capacity and the pioneer interval both failed on the held-out island. The W4 gate remains open.
+- [x] 2026-12-13 · [W4 Freeze 2](2026-12-12-world-4-calibration.md#freeze-2-basins) passed 130 controls and all three island runs. Both forest layouts repeated exactly. The three basin runs failed independent verification. In each basin only shrub sustained three established offspring at both year ends. The repeated basin gap also never recruited a tree.
 - [ ] W4 · Verify the release gate on both landscapes and complete whole-branch review.
