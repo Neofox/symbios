@@ -82,7 +82,7 @@ func TestCheckpointCarriesScheduleProtocolAndCursor(t *testing.T) {
 	if err := json.Unmarshal(b, &head); err != nil {
 		t.Fatal(err)
 	}
-	if head.Version != CheckpointVersion || CheckpointVersion != 10 || head.Protocol != string(contracts.CurrentProtocolVersion) || head.EventCursor != 42 {
+	if head.Version != CheckpointVersion || CheckpointVersion != 11 || head.Protocol != string(contracts.CurrentProtocolVersion) || head.EventCursor != 42 {
 		t.Fatalf("version %d (const %d), protocol %q, eventCursor %d", head.Version, CheckpointVersion, head.Protocol, head.EventCursor)
 	}
 	wantJSON := []map[string]any{
@@ -125,7 +125,7 @@ func TestRestoreRejectsVersion8And9Checkpoints(t *testing.T) {
 		if err == nil {
 			t.Fatalf("a version %d checkpoint restored", old)
 		}
-		for _, w := range []string{"version " + strconv.Itoa(old), "version 10"} {
+		for _, w := range []string{"version " + strconv.Itoa(old), "version 11"} {
 			if !strings.Contains(err.Error(), w) {
 				t.Errorf("error %q does not name %s", err, w)
 			}

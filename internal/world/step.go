@@ -119,6 +119,7 @@ type checkpoint struct {
 	Protocol    contracts.ProtocolVersion `json:"protocol"`
 }
 
+// Format 11 adds the owner population, cohorts, litter, allocator and PCG.
 // Format 10 requires sparse field balances and active keys, together with
 // the regional measurements, prior rates, rolling means, rain remainders
 // and independent PCG streams introduced in format 9.
@@ -131,9 +132,9 @@ type checkpoint struct {
 // material ID, its dirty cells, waiting cells, scans, each body's lips (M8),
 // its open split searches (W6) and its ledger; beside them the liquid inputs
 // (R1) and the next wb_f number, past every wb_f body held; one action cursor
-// per pending command and the optional scenery overlay. Format 9 and older are
+// per pending command and the optional scenery overlay. Format 10 and older are
 // refused: no migration. The stores record it as their format_version.
-const CheckpointVersion = 10
+const CheckpointVersion = 11
 
 type checkpointBlocks struct {
 	Revision *contracts.EventCursor `json:"revision"`
@@ -173,7 +174,7 @@ var blockRecordDecoders = json.WithUnmarshalers(json.JoinUnmarshalers(
 	json.UnmarshalFunc(decodeCheckpointContract[contracts.WaterBody]),
 ))
 
-// RestoreCheckpoint restores format 10 against the exact installed bundle and
+// RestoreCheckpoint restores format 11 against the exact installed bundle and
 // protocol. The restored state keeps the saved schedule for NewKernel to
 // compare, and the durable cursor.
 func RestoreCheckpoint(b []byte, bundle *Bundle) (*State, error) {
@@ -240,10 +241,6 @@ func RestoreCheckpoint(b []byte, bundle *Bundle) (*State, error) {
 	if err != nil {
 		return nil, err
 	}
-	s.index = bundle.startIndex
-	if len(c.Blocks.Chunks) > 0 || rebuilt {
-		s.index = bundle.buildIndex(volume, s.static)
-	}
 	// The liquid index is the bundle's while the volume is the start's, cells
 	// and bodies, and is rebuilt from the restored volume otherwise.
 	liquids := bundle.liquidStart
@@ -268,6 +265,14 @@ func RestoreCheckpoint(b []byte, bundle *Bundle) (*State, error) {
 	}
 	s.plants = c.Plants
 	if err := s.restoreFields(c.Fields); err != nil {
+		return nil, err
+	}
+	s.index = bundle.startIndex
+	if len(c.Blocks.Chunks) > 0 || rebuilt {
+		s.index = bundle.buildIndex(volume, s.static)
+	}
+	// Pool projections used by the balance check require the stand index.
+	if err := s.CheckFieldBalances(); err != nil {
 		return nil, err
 	}
 	s.Commands.restore(c.Commands)

@@ -123,9 +123,14 @@ func (s *State) Insert(e contracts.Entity) error {
 	if len(s.plants.Records) >= 32768 || slices.ContainsFunc(s.plants.Records, func(r plantRecord) bool { return p.Support == r.Support }) {
 		return fmt.Errorf("world: no stem space for %s", e.ID)
 	}
+	added := plantStock{s.plants.AddedMass, s.plants.AddedNutrients}
+	if err := added.addRecord(s.bundle.species[p.Species], p); err != nil {
+		return err
+	}
 	if err := s.insertEntity(e); err != nil {
 		return err
 	}
+	s.plants.AddedMass, s.plants.AddedNutrients = added.mass, added.nutrients
 	p.projectEntity(s.entities[e.ID], s.bundle.species[p.Species])
 	i, _ := s.plants.index(p.ID)
 	s.plants.detach()
@@ -168,6 +173,14 @@ func (s *State) NewEntityID() contracts.EntityID {
 func (s *State) Remove(id contracts.EntityID) bool {
 	if _, ok := s.entities[id]; !ok {
 		return false
+	}
+	// Explicit entity removal takes the remaining reserves out of the world.
+	if p, ok := s.plant(contracts.PlantKey(id)); ok {
+		exported := plantStock{s.plants.ExportedMass, s.plants.ExportedNutrients}
+		if err := exported.addRecord(s.bundle.species[p.Species], *p); err != nil {
+			return false
+		}
+		s.plants.ExportedMass, s.plants.ExportedNutrients = exported.mass, exported.nutrients
 	}
 	delete(s.entities, id)
 	s.removePlant(contracts.PlantKey(id))

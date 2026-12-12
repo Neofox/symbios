@@ -239,7 +239,7 @@ func (s *State) restoreScenery(overlay []sceneryState) (bool, error) {
 			return false, fmt.Errorf("world: scenery overlay has an unknown or unordered id %s", st.ID)
 		}
 		kind := s.bundle.sceneryKind(prop)
-		if !st.Cleared && st.GathersLeft == nil || st.Cleared && kind.Clear == nil ||
+		if !st.Cleared && st.GathersLeft == nil || st.Cleared && kind.Clear == nil && kind.Species == nil ||
 			st.GathersLeft != nil && (kind.Gather == nil || *st.GathersLeft < 0 || *st.GathersLeft >= kind.Gather.Uses) {
 			return false, fmt.Errorf("world: invalid scenery state for %s", st.ID)
 		}

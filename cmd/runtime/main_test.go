@@ -274,8 +274,8 @@ func TestStartupRefusesIncompatibleSavesBeforeWriting(t *testing.T) {
 		t.Fatal(err)
 	}
 	cp, ok, err := log.LatestCheckpoint(t.Context(), worldID)
-	if !ok || err != nil || cp.Format != 10 {
-		t.Fatal(cp, ok, err)
+	if !ok || err != nil || cp.Format != 11 {
+		t.Fatal(cp.Format, ok, err)
 	}
 	for range 3000 {
 		if err := r.Tick(t.Context()); err != nil {
@@ -338,6 +338,9 @@ func TestStartupRefusesIncompatibleSavesBeforeWriting(t *testing.T) {
 		{"W1 row", 8, cp.State, "row format 8"},
 		{"W2 state", cp.Format, []byte(`{"version":9}`), "version 9"},
 		{"W2 row", 9, cp.State, "row format 9"},
+		{"W3 state", cp.Format, []byte(`{"version":10}`), "version 10"},
+		{"W3 row", 10, cp.State, "row format 10"},
+		{"missing plants", cp.Format, alter("plants", ""), "plant"},
 		{"W3 protocol", cp.Format, alter("protocol", `"4.2.0"`), "protocol"},
 		{"missing weather", cp.Format, alter("weather", ""), "weather"},
 		{"null weather", cp.Format, alter("weather", "null"), "weather"},
@@ -366,8 +369,8 @@ func TestStartupRefusesIncompatibleSavesBeforeWriting(t *testing.T) {
 			if err == nil || !strings.Contains(err.Error(), tc.want) {
 				t.Fatalf("restore: %v, want %s", err, tc.want)
 			}
-			if (tc.format != cp.Format || strings.Contains(tc.want, "version")) && !strings.Contains(err.Error(), "10") {
-				t.Fatalf("restore: %v, want current format 10", err)
+			if (tc.format != cp.Format || strings.Contains(tc.want, "version")) && !strings.Contains(err.Error(), "11") {
+				t.Fatalf("restore: %v, want current format 11", err)
 			}
 			kept, ok, err := store.LatestCheckpoint(t.Context(), worldID)
 			if !ok || err != nil || !slices.Equal(kept.State, old.State) || kept.Format != old.Format || store.Cursor(worldID) != cp.EventCursor {

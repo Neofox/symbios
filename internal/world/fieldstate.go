@@ -295,9 +295,6 @@ func (s *State) restoreFields(r *fieldRecord) error {
 	if !r.fieldLedger.valid() {
 		return fmt.Errorf("world: invalid field counters")
 	}
-	if !s.validRoots(r) {
-		return fmt.Errorf("world: invalid field roots")
-	}
 	waterRoom, stockRoom := fieldRoom(fieldLimit*1000), fieldLimit-r.ExcavatedNutrients
 	for _, mm := range r.RainMM {
 		if mm < 0 || mm > fieldLimit/columnMLPerMM {
@@ -391,6 +388,9 @@ func (s *State) restoreFields(r *fieldRecord) error {
 		}
 	}
 	s.fields = f
+	if err := s.validatePlants(); err != nil {
+		return err
+	}
 	if err := s.restoreSurface(); err != nil {
 		return err
 	}
@@ -409,7 +409,7 @@ func (s *State) restoreFields(r *fieldRecord) error {
 		}
 	}
 	s.indexFields()
-	return s.CheckFieldBalances()
+	return nil
 }
 
 // A saved contour contains coordinates only. Check its bounds, local

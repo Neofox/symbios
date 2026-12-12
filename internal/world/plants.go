@@ -13,26 +13,37 @@ import (
 // Biomass and NutrientReserve are free stem stock. Products are already
 // paid for and contribute their per-item costs separately to live stock.
 type plantRecord struct {
-	ID               c.PlantKey     `json:"id"`
-	Species          c.Slug         `json:"species"`
-	Support          c.BlockPos     `json:"support"`
-	AssetID          c.Slug         `json:"assetId"`
-	Rotation         c.QuarterTurns `json:"rotation"`
-	Stage            c.GrowthStage  `json:"stage"`
-	AgeMS            int64          `json:"ageMs"`
-	ProgressPermille int64          `json:"progressPermille"`
-	Biomass          int64          `json:"biomass"`
-	NutrientReserve  int64          `json:"nutrientReserve"`
-	Products         []c.ItemStack  `json:"products"`
+	ID                   c.PlantKey     `json:"id"`
+	Species              c.Slug         `json:"species"`
+	Support              c.BlockPos     `json:"support"`
+	AssetID              c.Slug         `json:"assetId"`
+	Rotation             c.QuarterTurns `json:"rotation"`
+	Stage                c.GrowthStage  `json:"stage"`
+	AgeMS                int64          `json:"ageMs"`
+	ProgressPermille     int64          `json:"progressPermille"`
+	Biomass              int64          `json:"biomass"`
+	NutrientReserve      int64          `json:"nutrientReserve"`
+	Products             []c.ItemStack  `json:"products"`
+	ProductionRemainder  int64          `json:"productionRemainder"`
+	MaintenanceRemainder int64          `json:"maintenanceRemainder"`
+	ProgressRemainder    int64          `json:"progressRemainder"`
+	StressMS             int64          `json:"stressMs"`
 	rootRecord
 }
 
 type plantState struct {
-	Records          []plantRecord `json:"records"`
-	Lots             []c.SeedLot   `json:"lots"`
-	OpeningMass      int64         `json:"openingMass"`
-	OpeningNutrients int64         `json:"openingNutrients"`
-	shared           bool
+	Records           []plantRecord `json:"records"`
+	Lots              []seedCohort  `json:"lots"`
+	OpeningMass       int64         `json:"openingMass"`
+	OpeningNutrients  int64         `json:"openingNutrients"`
+	Litter            []plantLitter `json:"litter"`
+	RNG               *Rand         `json:"rng"`
+	NextOrdinal       uint64        `json:"nextOrdinal"`
+	AddedMass         int64         `json:"addedMass"`
+	AddedNutrients    int64         `json:"addedNutrients"`
+	ExportedMass      int64         `json:"exportedMass"`
+	ExportedNutrients int64         `json:"exportedNutrients"`
+	shared            bool
 }
 
 func (p *plantState) detach() {
@@ -44,6 +55,7 @@ func (p *plantState) detach() {
 		p.Records[i].Products = slices.Clone(p.Records[i].Products)
 	}
 	p.Lots = slices.Clone(p.Lots)
+	p.Litter = slices.Clone(p.Litter)
 	p.shared = false
 }
 
@@ -148,7 +160,10 @@ func plantRotation(e *c.Entity) c.QuarterTurns {
 }
 
 func (s *State) initPlants() error {
-	pop := &plantState{}
+	if s.bundle.firstPlantOrdinal() > maxPlantOrdinal {
+		return fmt.Errorf("world: plant allocator exhausted")
+	}
+	pop := &plantState{RNG: NewRand(s.Seed ^ 0x57445f706c616e74), NextOrdinal: s.bundle.firstPlantOrdinal()}
 	s.plants = pop
 	for _, id := range s.order {
 		e := s.entities[id]
@@ -179,35 +194,25 @@ func (s *State) initPlants() error {
 			return fmt.Errorf("world: unbound founder %s", f.OwnerID)
 		}
 	}
+	var opening plantStock
 	occupied := make(map[c.BlockPos]bool)
 	for _, p := range pop.Records {
 		if occupied[p.Support] {
 			return fmt.Errorf("world: duplicate stem at %v", p.Support)
 		}
 		occupied[p.Support] = true
-		if err := pop.addOpening(p.Biomass, p.NutrientReserve, 1); err != nil {
+		if err := opening.addRecord(s.bundle.species[p.Species], p); err != nil {
 			return err
 		}
-		for _, stock := range p.Products {
-			y := s.bundle.species[p.Species].yields[stock.ItemType]
-			if err := pop.addOpening(y.MassCost, y.NutrientCost, stock.Quantity); err != nil {
-				return err
-			}
-		}
 	}
-	return s.initSeedLots()
-}
-
-func (p *plantState) addOpening(mass, nutrients, count int64) error {
-	if count <= 0 || mass > (fieldLimit-p.OpeningMass)/count || nutrients > (fieldLimit-p.OpeningNutrients)/count {
-		return fmt.Errorf("world: vegetation stock overflow")
+	if err := s.initSeedLots(&opening); err != nil {
+		return err
 	}
-	p.OpeningMass += mass * count
-	p.OpeningNutrients += nutrients * count
+	pop.OpeningMass, pop.OpeningNutrients = opening.mass, opening.nutrients
 	return nil
 }
 
-func (s *State) initSeedLots() error {
+func (s *State) initSeedLots(opening *plantStock) error {
 	lots := slices.Clone(s.bundle.manifest.Vegetation.SeedLots)
 	patch := func(pos c.BlockPos) patchKey { return s.bundle.fields.patchKey(int(pos.X), int(pos.Z)) }
 	slices.SortFunc(lots, func(a, b c.SeedLot) int {
@@ -232,12 +237,12 @@ func (s *State) initSeedLots() error {
 			s.plants.Lots[len(s.plants.Lots)-1].Count += l.Count
 		} else {
 			cohorts++
-			s.plants.Lots = append(s.plants.Lots, l)
+			s.plants.Lots = append(s.plants.Lots, seedCohort{SeedLot: l})
 		}
 		if face > 64 || total > 1024 || cohorts > 16 {
 			return fmt.Errorf("world: seed capacity at %v", l.Support)
 		}
-		if err := s.plants.addOpening(sp.SeedMass, sp.SeedNutrients, l.Count); err != nil {
+		if err := opening.add(sp.SeedMass, sp.SeedNutrients, l.Count); err != nil {
 			return err
 		}
 	}

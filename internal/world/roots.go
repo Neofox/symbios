@@ -1,11 +1,6 @@
 package world
 
-import (
-	"strings"
-
-	"symbios/generated/go/contracts"
-	"symbios/internal/blocks"
-)
+import "symbios/generated/go/contracts"
 
 // RootSample describes the latest soil interval. Uptake is an actual
 // withdrawal, already included in the cumulative water and nutrient budget.
@@ -92,7 +87,12 @@ func (s *State) stepRoots(dtMS int64) {
 		r.WaterRequestedML = rootDemand(rootWaterPerDay, activity, dtMS, s.Clock.DayLengthMillis, &r.WaterRemainder)
 		r.NutrientsRequested = rootDemand(rootNutrientsPerDay, activity, dtMS, s.Clock.DayLengthMillis, &r.NutrientRemainder)
 		j, _ := f.patchIndex(s.bundle.fields.patchKey(bed.X, bed.Z))
-		f.supplyRoot(f.editPatch(j).zoneAt(bed), &r.RootSample)
+		zone := f.editPatch(j).zoneAt(bed)
+		if min(zone.Nutrients, r.NutrientsRequested) > fieldLimit-r.NutrientReserve {
+			panic("world: nutrient reserve overflow")
+		}
+		f.supplyRoot(zone, &r.RootSample)
+		r.NutrientReserve += r.NutrientsTaken
 		r.updateCondition(soil, dtMS, s.StepMillis)
 	}
 }
@@ -151,36 +151,12 @@ func (r *rootRecord) respond(factor contracts.Slug, dtMS int64) {
 	r.ConditionPermille, r.ConditionRemainder = n/millisPerHour, n%millisPerHour
 }
 
-// A restore inserts entities before loading the field record. Match that
-// exact flora sequence and bound even the last interval's diagnostics.
+// Bound even the last interval's diagnostics against cumulative withdrawals.
 func (s *State) validRoots(f *fieldRecord) bool {
 	day := s.Clock.DayLengthMillis
 	water, nutrients := f.UptakeML, f.UptakeNutrients
-	if s.plants == nil {
-		return false
-	}
-	named := 0
-	for _, id := range s.order {
-		if s.entities[id].Kind == contracts.EntityKindFlora {
-			named++
-		}
-	}
 	for i := range s.plants.Records {
 		r := &s.plants.Records[i]
-		if i > 0 && blocks.ComparePlantKeys(s.plants.Records[i-1].ID, r.ID) >= 0 {
-			return false
-		}
-		sp := s.bundle.species[r.Species]
-		if sp == nil || !sp.validStock(r.Stage, r.AgeMS, r.Products) {
-			return false
-		}
-		if strings.HasPrefix(string(r.ID), "ent_") {
-			e := s.entities[contracts.EntityID(r.ID)]
-			if e == nil || e.Kind != contracts.EntityKindFlora {
-				return false
-			}
-			named--
-		}
 		switch r.LimitingFactor {
 		case "none", "unsupported", "flood", "waterlogged", "drought", "nutrients", "cold", "heat", "shade":
 		default:
@@ -197,5 +173,5 @@ func (s *State) validRoots(f *fieldRecord) bool {
 		water -= r.WaterUptakeML
 		nutrients -= r.NutrientsTaken
 	}
-	return named == 0
+	return true
 }

@@ -145,7 +145,7 @@ func TestW4SpeciesPropAndLots(t *testing.T) {
 	if len(s.plants.Records) != 2 || s.plants.Records[0].AgeMS != 100 || s.plants.Records[1].AgeMS != f.AgeMs {
 		t.Fatal("incorrect prop defaults or override", s.plants.Records)
 	}
-	if len(s.plants.Lots) != 2 || s.plants.Lots[0] != older || s.plants.Lots[1].Count != 6 || s.plants.OpeningMass != 10+f.Biomass+18 || s.plants.OpeningNutrients != 2+f.NutrientReserve+9 {
+	if len(s.plants.Lots) != 2 || s.plants.Lots[0].SeedLot != older || s.plants.Lots[1].Count != 6 || s.plants.OpeningMass != 10+f.Biomass+18 || s.plants.OpeningNutrients != 2+f.NutrientReserve+9 {
 		t.Fatal("incorrect seed accounting", s.plants)
 	}
 	requireRestores(t, s, "opening scenery and seeds")

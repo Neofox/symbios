@@ -109,9 +109,7 @@ func (s *State) Clone() *State {
 	out.volume = s.volume.Clone()
 	out.liquids = s.liquids.clone()
 	out.fields = s.fields.clone()
-	s.plants.shared = true
-	plants := *s.plants
-	out.plants = &plants
+	out.plants = s.plants.clone()
 	out.Rand = s.Rand.clone()
 	out.order = slices.Clone(s.order)
 	out.entities = make(map[contracts.EntityID]*contracts.Entity, len(s.order))

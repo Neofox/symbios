@@ -164,7 +164,7 @@ func TestW3Production(t *testing.T) {
 		{Name: "liquids", Version: 4, Cadence: 5},
 		{Name: "actions", Version: 2, Cadence: 1},
 	}
-	if !slices.Equal(got, want) || world.CheckpointVersion != 10 {
-		t.Fatalf("production schedule %v, checkpoint %d, want %v, checkpoint 10", got, world.CheckpointVersion, want)
+	if !slices.Equal(got, want) || world.CheckpointVersion != 11 {
+		t.Fatalf("production schedule %v, checkpoint %d, want %v, checkpoint 11", got, world.CheckpointVersion, want)
 	}
 }
