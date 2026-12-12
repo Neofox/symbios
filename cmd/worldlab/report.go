@@ -516,6 +516,7 @@ func wireBudgets(b world.WaterBudget) (contracts.LabWaterBudget, contracts.LabNu
 		Available:      b.AvailableNutrients,
 		Compost:        b.CompostNutrients,
 		Uptake:         b.UptakeNutrients,
+		Returned:       b.ReturnedNutrients,
 		ExcavationLoss: b.ExcavatedNutrients,
 		Residual:       b.NutrientResidual,
 	}

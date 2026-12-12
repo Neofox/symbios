@@ -32,6 +32,7 @@ type plantRecord struct {
 }
 
 type plantState struct {
+	receipts              []labPlantDebit // non-nil only in an instrumented isolated trial
 	mask                  *plantMask
 	space                 *plantSpace
 	arrivals, transitions []seedTransition // transient, in release and settlement order

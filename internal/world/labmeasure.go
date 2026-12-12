@@ -408,9 +408,13 @@ func (s *State) LabPlantAt(id contracts.EntityID) (contracts.LabPlant, bool) {
 		return contracts.LabPlant{}, false
 	}
 	p, _ := s.plant(contracts.PlantKey(id))
-	light := s.LabGroundAt(r.Support).LightPermille
+	light, effective := r.LightPermille, r.EffectiveLightPermille
+	if s.Tick < contracts.Tick((SoilSystem{}).Cadence(s)) {
+		light = s.LabGroundAt(r.Support).LightPermille
+		effective = s.plantLight(r.Support, int(s.bundle.species[p.Species].stages[p.Stage].Height), p.ID)
+	}
 	return contracts.LabPlant{OwnerID: p.ID, Species: p.Species, Stage: p.Stage, Support: p.Support, AgeMs: p.AgeMS, Biomass: p.Biomass,
-		LightPermille: light, EffectiveLightPermille: light, ConditionPermille: r.ConditionPermille,
+		LightPermille: light, EffectiveLightPermille: effective, CompetingWaterMl: r.CompetingWaterML, CompetingNutrients: r.CompetingNutrients, ConditionPermille: r.ConditionPermille,
 		WaterRequestedMl: r.WaterRequestedML, WaterUptakeMl: r.WaterUptakeML, NutrientsRequested: r.NutrientsRequested,
 		NutrientsTaken: r.NutrientsTaken, SubmergedTicks: r.SubmergedTicks, LimitingFactor: r.LimitingFactor}, true
 }

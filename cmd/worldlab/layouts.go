@@ -213,6 +213,9 @@ func (l *terrain) build() (runtime.WorldData, error) {
 }
 
 func fieldLayout(name string) (*terrain, error) {
+	return fieldLayoutHeight(name, 0)
+}
+func fieldLayoutHeight(name string, height int) (*terrain, error) {
 	width, depth := 32, 16
 	origin := contracts.Vec3{X: -8, Y: -2, Z: -4}
 	switch name {
@@ -226,7 +229,7 @@ func fieldLayout(name string) (*terrain, error) {
 	default:
 		return nil, fmt.Errorf("unknown lab layout %q", name)
 	}
-	l, err := newTerrain(name, width, depth, origin)
+	l, err := newPlot(name, width, height, depth, origin)
 	if err != nil {
 		return nil, err
 	}

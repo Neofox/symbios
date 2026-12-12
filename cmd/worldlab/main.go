@@ -33,6 +33,9 @@ func labTickLimit(clock contracts.ClockRules) contracts.Tick {
 }
 
 func run(args []string, progress io.Writer) error {
+	if len(args) > 0 && args[0] == "vegetation" {
+		return runVegetation(args[1:], progress)
+	}
 	if len(args) > 0 && args[0] == "hydrology" {
 		return runHydrology(args[1:], progress)
 	}
@@ -40,7 +43,7 @@ func run(args []string, progress io.Writer) error {
 		return view(args[1:], progress)
 	}
 	if len(args) < 1 || args[0] != "weather" {
-		return errors.New("usage: worldlab hydrology -case NAME -out DIR | worldlab view | worldlab weather -ticks N -sample-every N -csv FILE -summary FILE")
+		return errors.New("usage: worldlab vegetation -case NAME -seed N -out DIR | worldlab hydrology -case NAME -out DIR | worldlab view | worldlab weather -ticks N -sample-every N -csv FILE -summary FILE")
 	}
 	f := flag.NewFlagSet("weather", flag.ContinueOnError)
 	f.SetOutput(progress)

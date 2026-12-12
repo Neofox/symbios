@@ -42,6 +42,7 @@ func (p *plantState) clone() *plantState {
 	p.transitions = slices.Clip(p.transitions)
 	out := *p
 	out.RNG = p.RNG.clone()
+	out.receipts = slices.Clone(p.receipts)
 	return &out
 }
 

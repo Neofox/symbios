@@ -12,6 +12,9 @@ import (
 const harvestID c.SceneryID = "scn_000001"
 
 func harvestTrial(product c.Slug, arm string) (runtime.WorldData, runtime.LabInputs, error) {
+	return harvestWithSeed(product, arm, 20261211)
+}
+func harvestWithSeed(product c.Slug, arm string, seed int64) (runtime.WorldData, runtime.LabInputs, error) {
 	var zero runtime.WorldData
 	var in runtime.LabInputs
 	l, err := newPlot("harvest", 32, 32, 32, c.Vec3{X: 3, Y: -2, Z: -12})
@@ -19,6 +22,7 @@ func harvestTrial(product c.Slug, arm string) (runtime.WorldData, runtime.LabInp
 		return zero, in, err
 	}
 	m := &l.manifest
+	m.Seed = seed
 	var sp *c.SpeciesProfile
 	var stage c.GrowthStage
 	for _, source := range harvestSources {

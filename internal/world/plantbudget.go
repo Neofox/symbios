@@ -124,6 +124,9 @@ func (s *State) transferPlant(from, to plantAccount, amount plantStock) error {
 	}
 	p.pools, p.plantFlows = stocks, flows
 	p.ExportedMass, p.ExportedNutrients = exports.mass, exports.nutrients
+	if p.receipts != nil && (m|n) != 0 {
+		p.receipts = append(p.receipts, labPlantDebit{from, to, amount})
+	}
 	return nil
 }
 

@@ -13,6 +13,10 @@ import (
 // LabInputs is local to a trial. Commands are ordered by submission tick,
 // then command ID. A resumed trial takes the same complete input lists.
 type LabInputs struct {
+	// RunDigest optionally binds checkpoints to the complete recorded
+	// experiment, including its measurement sites and comparison schedule.
+	RunDigest        contracts.LabDigest
+	MeasureTransfers bool
 	// Trace selects a starting seed. OnLineage receives detached rows before
 	// checkpoint capture and visit, so it can request a checkpoint this tick.
 	Trace     *contracts.LabTraceSelection
@@ -36,8 +40,8 @@ type LabCheckpoint struct {
 
 // Pin the original input lists once, before any callback. Seed entities
 // are part of the experiment, but not part of the block bundle ID.
-func labIdentity(data WorldData, commands []contracts.LabCommand, rain []contracts.LabRainInterval, trace *contracts.LabTraceSelection) ([sha256.Size]byte, error) {
-	raw, err := json.Marshal([]any{data.Bundle.ID(), data.Entities, commands, rain, trace}, json.Deterministic(true))
+func labIdentity(data WorldData, commands []contracts.LabCommand, rain []contracts.LabRainInterval, trace *contracts.LabTraceSelection, run contracts.LabDigest) ([sha256.Size]byte, error) {
+	raw, err := json.Marshal([]any{data.Bundle.ID(), data.Entities, commands, rain, trace, run}, json.Deterministic(true))
 	if err != nil {
 		return [sha256.Size]byte{}, err
 	}
@@ -118,7 +122,7 @@ func RunLabWithInputs(data WorldData, ticks contracts.Tick, now func() time.Time
 
 	var identity [sha256.Size]byte
 	if inputs.Resume != nil || inputs.Checkpoints != nil {
-		identity, err = labIdentity(data, commands, inputs.Rain, inputs.Trace)
+		identity, err = labIdentity(data, commands, inputs.Rain, inputs.Trace, inputs.RunDigest)
 		if err != nil {
 			return nil, err
 		}
@@ -160,6 +164,9 @@ func RunLabWithInputs(data WorldData, ticks contracts.Tick, now func() time.Time
 		}
 		// No clients subscribe to this fixed, reproducible cold epoch.
 		drafts = startDrafts("ep_00000000000000000000", nil)
+	}
+	if inputs.MeasureTransfers {
+		s.EnableLabTransfers()
 	}
 	systems := ProductionSystems()
 	if len(inputs.Rain) > 0 {
