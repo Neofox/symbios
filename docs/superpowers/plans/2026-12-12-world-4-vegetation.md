@@ -88,15 +88,15 @@ Run all commands in the worktree under `mise exec --` with `OPENAI_API_KEY`, ope
 
 **Interfaces.** Consume protocol 5 definitions. Produce the shared types above, `VegetationConfig`, `StageProfile`, `PlantProduct`, `LabVegetationProbe`, `LabTraceSelection` and `LabVegetationPage` through the generator.
 
-- [ ] **Red.** `TestW4Boundary` and `W4 boundary` parse matching valid and invalid instances in both languages. Accept empty vegetation, mixed owner keys, the last 15-digit ID and an empty bed. Reject 5.0.0, missing arrays, ID aliases, 65 upserts and unknown fields in closed products. Parse ID boundaries in canonical order. Require `if validAlias || !validMillion { t.Fatal("scenery ID boundary") }` and `expect(accepted).toEqual(["scn_999999","scn_1000000"])` for the valid subset.
+- [x] **Red.** `TestW4Boundary` and `W4 boundary` parse matching valid and invalid instances in both languages. Accept empty vegetation, mixed owner keys, the last 15-digit ID and an empty bed. Reject 5.0.0, missing arrays, ID aliases, 65 upserts and unknown fields in closed products. Parse ID boundaries in canonical order. Require `if validAlias || !validMillion { t.Fatal("scenery ID boundary") }` and `expect(accepted).toEqual(["scn_999999","scn_1000000"])` for the valid subset.
 
-- [ ] Run `go test ./tests/contracts -run W4 -count=1 && pnpm --filter @symbios/contracts exec vitest run -t W4`. Expect failure. 5.0.0 readers reject the new fixtures.
+- [x] Run `go test ./tests/contracts -run W4 -count=1 && pnpm --filter @symbios/contracts exec vitest run -t W4`. Expect failure. 5.0.0 readers reject the new fixtures.
 
-- [ ] **Implement.** Record units, density, owner order, schedule, format and upgrade in ADR 0015. Define PlantKey by a pattern with the existing entity branch and canonical scenery branch. Use `itemType` slugs consistently. Specify private trace selection by support, species, cohort tick and ordinal. Generate with `make gen`. Migrate required shapes in manifests, literals, command examples, fixtures, schema registry and sample producers, including Go and TS block format checks in lockstep. Use empty arrays only for genuinely empty inputs or transient pre-activation builders. Define a bounded optional checkpoint tick in `LabRequest` and a results page with run digest, cursor and at most 256 generated samples. Do not enable the new law here.
+- [x] **Implement.** Record units, density, owner order, schedule, format and upgrade in ADR 0015. Define PlantKey by a pattern with the existing entity branch and canonical scenery branch. Use `itemType` slugs consistently. Specify private trace selection by support, species, cohort tick and ordinal. Generate with `make gen`. Migrate required shapes in manifests, literals, command examples, fixtures, schema registry and sample producers, including Go and TS block format checks in lockstep. Use empty arrays only for genuinely empty inputs or transient pre-activation builders. Define a bounded optional checkpoint tick in `LabRequest` and a results page with run digest, cursor and at most 256 generated samples. Do not enable the new law here.
 
-- [ ] **Green.** Repeat the focused command and require PASS. Run `make check-gen` and `pnpm -r run typecheck` too. Record old fingerprint fixtures for T2.
+- [x] **Green.** Repeat the focused command and require PASS. Run `make check-gen` and `pnpm -r run typecheck` too. Record old fingerprint fixtures for T2.
 
-- [ ] Commit `Define protocol 6 vegetation and experiment contracts`.
+- [x] Commit `Define protocol 6 vegetation and experiment contracts`.
 
 ### Task 2 · Foundation and blocks · Verify every public mutation ★
 
@@ -547,3 +547,9 @@ Match both repeated histories byte-for-byte on canonical series, event digests, 
 - Record per task the commit, red/green commands, actual outcomes, skips, ★ reviewer disposition and any fixes. A passing pilot alone cannot close a release task.
 - **Freeze record (T21).** Before validation, append the calibration commit, input and region hashes, clock, threshold table, seed assignments, machine, baseline and pilot results here. T22 must refuse to run without this record.
 - **Release record (T22).** Append the independent review, final commit under test, both store results, repeat digests, counts, measured performance and local evidence directory. Keep the release open on any missing proof.
+
+### T1 · `cc26bc9..15e829a`
+
+`go test ./tests/contracts -run W4 -count=1` and `pnpm --filter @symbios/contracts exec vitest run -t W4` failed on the old boundary and passed after generation. `node tests/contracts/testdata/make-block-vectors.mjs`, `make gen`, `pnpm --filter @symbios/web assets -- --only world`, `make check-gen`, `pnpm -r run typecheck` and `pnpm --filter @symbios/web assets:check -- --only world` passed. `make test` caught a shared gather selector. After copying it, `go test ./internal/world -run TestCopyCommandOwnsEveryParamsVariant -count=1`, `make test` (485 contracts, 46 mind, 493 web) and `go test -count=1 ./cmd/runtime -run TestDigAndBuildScriptCompletes` passed. PostgreSQL and smoke skipped.
+
+Controller review approved the generated boundary, ID order, edit bounds and [ADR 0015](../../adr/0015-vegetation.md). The old island digest `70252d4ed62a11b0` and tiny digest `2de5fa3c326c95aa` are inputs to T2. The manifests and lab readings still need T3 and T20. No production law is active yet.
