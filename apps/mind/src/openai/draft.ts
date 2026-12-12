@@ -48,6 +48,7 @@ export function toAction(d: DraftAction): ActionParams {
       return {
         kind: k,
         ...(d.targetEntityId !== null ? { targetEntityId: d.targetEntityId } : { sceneryId: d.sceneryId! }),
+        ...(d.itemType !== null ? { itemType: d.itemType } : {}),
         ...(d.maxQuantity !== null ? { maxQuantity: d.maxQuantity } : {}),
       };
     case "eat":

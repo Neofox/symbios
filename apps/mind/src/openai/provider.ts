@@ -144,6 +144,14 @@ export class OpenAIMindProvider implements MindProvider {
       if (e instanceof DraftError) return e.message;
       throw e;
     }
+    for (const action of parts.actions) {
+      if (action.kind !== "gather") continue;
+      const target = req.observation.scenery.find((s) => s.id === action.sceneryId);
+      if (target?.stage === undefined && target?.products === undefined && action.itemType === undefined) continue;
+      if (!target?.gatherable || !target.products?.some((p) => p.itemType === action.itemType && p.fill !== "empty")) {
+        return "gather: choose an available product from the targeted plant";
+      }
+    }
     const proposal: DecisionProposal = {
       outcome: "proposal",
       requestId: req.requestId,

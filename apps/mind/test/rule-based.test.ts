@@ -104,6 +104,19 @@ describe("RuleBasedMindProvider works blocks and scenery", () => {
     expect(actions).toEqual([{ kind: "gather", sceneryId: "scn_000902" }]);
   });
 
+  it("chooses a visible nonempty product even when only one is offered", async () => {
+    const actions = await decide(
+      satisfied((o) => {
+        const plant = { kind: "flora.apple", clearable: true, gatherable: true, stage: "fruiting" } as const;
+        o.scenery = [
+          { ...plant, id: "scn_000901", position: at(0, 1), products: [{ itemType: "food.apple", fill: "empty" }] },
+          { ...plant, id: "scn_000902", position: at(0, 2), products: [{ itemType: "material.sap", fill: "partial" }] },
+        ];
+      }),
+    );
+    expect(actions).toEqual([{ kind: "gather", sceneryId: "scn_000902", itemType: "material.sap" }]);
+  });
+
   it("digs the nearest reachable diggable block that is not its own support", async () => {
     const stone = { x: 276, y: 18, z: 235 };
     const actions = await decide(

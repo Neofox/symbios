@@ -47,10 +47,9 @@ describe("instructions", () => {
     expect(DraftActionKindValues.filter((k) => !new RegExp(`\\b${k}\\b`).test(INSTRUCTIONS))).toEqual([]);
   });
 
-  it("names scenery as gather's only target: Go refuses entity gathers and ignores maxQuantity", () => {
-    expect(INSTRUCTIONS).toContain("  gather: sceneryId (gathering from entities is refused for now). clear: sceneryId.\n");
+  it("asks for a product from the targeted scenery", () => {
+    expect(INSTRUCTIONS).toMatch(/gather: sceneryId .*itemType.*products/);
     expect(INSTRUCTIONS).not.toMatch(/gather: [^\n]*targetEntityId/);
-    expect(INSTRUCTIONS).not.toContain("maxQuantity");
   });
 
   // Final fix F4: each clause names only what Go accepts (internal/world/edit.go).
@@ -220,4 +219,40 @@ it("maps dig, build_block, clear and scenery gather drafts", async () => {
   const res = await make(client).decide(budgeted(), signal);
   expectValid(res);
   expect(res.outcome === "failure" && res.code).toBe("invalid_output");
+});
+
+describe("plant gather proposals", () => {
+  async function gather(itemType: string | null) {
+    const sceneryId = "scn_000042";
+    const req = budgeted((r) => {
+      r.budget!.maxAttempts = 1;
+      r.observation.availableActions = [{ kind: "gather", targetEntityIds: [] }];
+      r.observation.scenery = [{
+        id: sceneryId, kind: "flora.apple", position: r.observation.self.transform.position,
+        gatherable: true, clearable: true, stage: "fruiting",
+        products: [
+          { itemType: "food.apple", fill: "full" },
+          { itemType: "material.sap", fill: "partial" },
+          { itemType: "seed.apple", fill: "empty" },
+        ],
+      }];
+    });
+    const d = draft();
+    d.actions = [{ ...d.actions[0]!, kind: "gather", targetEntityId: null, position: null, sceneryId, itemType, maxQuantity: 2 }];
+    const result = await make(new MockClient(ok(JSON.stringify(d)))).decide(req, signal);
+    expectValid(result);
+    return result;
+  }
+
+  it("keeps the selected product and quantity instead of substituting the first product", async () => {
+    const result = await gather("material.sap");
+    expect(result.outcome === "proposal" && result.actions).toEqual([
+      { kind: "gather", sceneryId: "scn_000042", itemType: "material.sap", maxQuantity: 2 },
+    ]);
+  });
+
+  it.each([null, "seed.apple", "food.berry"])("rejects a missing or unavailable selection %s", async (itemType) => {
+    const result = await gather(itemType);
+    expect(result.outcome === "failure" && result.code).toBe("invalid_output");
+  });
 });

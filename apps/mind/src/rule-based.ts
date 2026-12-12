@@ -119,8 +119,17 @@ function work(obs: Observation): [ActionParams[], string] | undefined {
     }
   }
   if (available(obs, "gather")) {
-    const s = reachable(obs, (s) => s.gatherable);
-    if (s) return [[{ kind: "gather", sceneryId: s.id }], `Gathering from the ${s.kind} beside me.`];
+    const product = (s: ObservedScenery) => s.products?.find((p) => p.fill !== "empty");
+    const s = reachable(obs, (s) => {
+      if (!s.gatherable) return false;
+      if (s.stage === undefined && s.products === undefined) return true;
+      return product(s) !== undefined;
+    });
+    if (s) {
+      // Go lists only obtainable products, not every choice the species supports.
+      const itemType = product(s)?.itemType;
+      return [[{ kind: "gather", sceneryId: s.id, ...(itemType ? { itemType } : {}) }], `Gathering from the ${s.kind} beside me.`];
+    }
   }
   if (available(obs, "dig")) {
     const diggable = new Set(blocks.nearest.map((m) => m.material));

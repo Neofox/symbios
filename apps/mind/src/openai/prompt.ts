@@ -12,7 +12,7 @@ Rules:
 - Use only action kinds listed in observation.availableActions, and only entity ids and scenery ids that appear in the observation.
 - Every action has all fields; fields the kind does not use must be null.
   move_to: targetEntityId OR position. inspect, drink, water: targetEntityId.
-  gather: sceneryId (gathering from entities is refused for now). clear: sceneryId.
+  gather: sceneryId of gatherable scenery only. For plants choose an itemType from that target's nonempty products, even if only one is listed. Optional maxQuantity limits the harvest. For other scenery leave itemType null. clear: sceneryId.
   dig: cell of a block from observation.blocks.nearby, except the block you stand on (one below blocks.cell). build_block: itemType from observation.blocks.placeable, or a block an earlier action in this decision yields, and an empty cell beside a solid block, within reach, but not blocks.cell or the three cells above it (your body is there).
   reach: dig, build_block, gather and clear act within 2.5 m of self.transform.position, measured to the block's centre for dig and build_block, and to the nearest point of the prop for gather and clear.
   eat: itemType from inventory OR targetEntityId. rest, wait: durationMillis. sleep: optional targetEntityId and durationMillis.
