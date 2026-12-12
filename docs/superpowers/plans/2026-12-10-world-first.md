@@ -1,6 +1,6 @@
 # World-first plan — a living world before the creature mind
 
-**Status · 12 December 2026.** W0 through [W3.1](2026-12-12-world-3-1-foundation.md#final-review-and-verification) are complete. W4 is next. World Lab is already available for [private experiments in 3D](../../wiki/lab.md). Each subsequent phase needs its own reviewed execution plan. Jérôme approved this direction on 10 December 2026.
+**Status · 12 December 2026.** W0 through [W3.1](2026-12-12-world-3-1-foundation.md#final-review-and-verification) are complete. W4 is in progress. World Lab is already available for [private experiments in 3D](../../wiki/lab.md). Each subsequent phase needs its own reviewed execution plan. Jérôme approved this direction on 10 December 2026.
 
 > **For agentic workers:** this plan is an approved direction document, not an execution plan. Do not implement a phase from it directly: each phase W1-W7 first becomes its own execution plan in the style of plans 1-5 (spec, tasks with checkboxes, gate, ledger), run in task order with a fresh implementer per task. A task reviewer goes only to the tasks where a bug would stay silent (simulation core, merges and splits, incremental viewer state), not to schema, wiring or gate tasks. Every phase ends with a whole-branch review. No Fable agents. Every phase ends with `make test` and `make smoke` green. Phases that touch the store also run `make db-test` against a local Postgres.
 
@@ -157,7 +157,7 @@ Protocol 4.1.0 and checkpoint format 9 deliver four-region weather. Two creature
 
 ### W4 — Vegetation lifecycle, one species first
 
-**Design approved · 12 December 2026.** Jérôme selected [natural colonization with competition](../specs/2026-12-12-world-4-vegetation-design.md). The [22-task execution plan](2026-12-12-world-4-vegetation.md) awaits review. Implementation has not started. The carrot is the first proof. The release gate includes woodland succession, harvests, recovery and multi-year runs on two layouts.
+**In progress · 12 December 2026.** Jérôme selected [natural colonization with competition](../specs/2026-12-12-world-4-vegetation-design.md). The [22-task execution plan](2026-12-12-world-4-vegetation.md) is approved and underway. The carrot is the first proof. The release gate includes woodland succession, harvests, recovery and multi-year runs on two layouts.
 
 **Goal** — Plants that live, grow, reproduce, and die without any creature touching them.
 
@@ -389,4 +389,5 @@ The following notes preserve the original questions and branch state. See the ph
 - [x] 2026-12-12 · [W3](2026-12-11-world-3-soil-and-hydrology.md#final-release-review-and-repeat-experiments) closed the water and nutrient budgets in ten trials and two-year runs on both layouts. A channel raised downstream carrot condition from 46.0% to 68.7%.
 - [x] 2026-12-12 · [W3.1](2026-12-12-world-3-1-foundation.md#final-review-and-verification) made climate and soil mandatory and retired the second rain path and old lab transport. All 96 CSVs and 24 event digests matched the W3 baseline within the stated comparison runs.
 - [x] 2026-12-12 · W4 design approved at `5aa7859`. Plants colonize suitable ground and compete for light, space, water and nutrients.
-- [ ] W4 · Review the [execution plan](2026-12-12-world-4-vegetation.md), implement the six roadmap tasks and verify the release gate.
+- [x] 2026-12-12 · W4 [execution plan](2026-12-12-world-4-vegetation.md) approved at `2fe06e3`.
+- [ ] W4 · Implement the six roadmap tasks and verify the release gate.

@@ -12,7 +12,7 @@
 
 ## Global Constraints
 
-- **Proposed plan awaiting Jérôme's review.** Work on `codex/w4-vegetation` from `36a9729` plus the approved spec and this plan. Review this plan before implementation. One integrated phase with sequential handoffs. The plant identity, batch, checkpoint and experiment formats change together.
+- **Approved for execution on 12 December 2026.** Work on `codex/w4-vegetation` from `36a9729` plus the approved spec and this plan. One integrated phase with sequential handoffs. The plant identity, batch, checkpoint and experiment formats change together.
 - One fresh implementer per task, a fresh independent reviewer at each ★ and a whole-branch review after integration. Use Superpowers subagent-driven development. No Fable. No concurrent writers on the same paths. Respect AGENTS.md and the [block-world change policy](../../adr/0012-block-world.md#change-policy). Foundation owns schema, ADR, codegen and smoke changes. Hand off in the order listed.
 - One in-place upgrade to protocol **6.0.0**, checkpoint **11** and block format **2**. Fresh disposable storage only. Keep existing saves untouched. No compatibility branches, old transport aliases, alternate simulation, timer regrowth or hidden test-only laws. No live AI, operator data or new services.
 - The exact installed schedule is weather 1 / 3,000, rain 2 / 5, soil 2 / 3,000, liquids 4 / 5, vegetation 1 / 3,000, actions 3 / 1, all phase 0. Pairs are law version / ticks. Derive cadence from each manifest using existing weather and liquid rules. The soil interval is five simulated minutes on the installed 100 ms clock. Effective light and demand use the opening canopy and soil sample for this interval. Newly settled water affects exposure on the next one. Recheck physical occupancy after liquids and before actions.
@@ -542,7 +542,8 @@ Match both repeated histories byte-for-byte on canonical series, event digests, 
 
 ## Ledger
 
-- Design approved at `5aa7859`. W4 implementation awaits review of this plan. No execution results yet.
+- Design approved at `5aa7859`. Execution approved at `2fe06e3` on 12 December 2026. W4 is in progress.
+- Baseline at `2fe06e3` on the dedicated branch passed `mise install`, `mise exec -- pnpm install --frozen-lockfile`, `mise exec -- go mod download` and `mise exec -- env -u SYMBIOS_DATABASE_URL -u SYMBIOS_TEST_DATABASE_URL -u SYMBIOS_STORE_DIR -u OPENAI_API_KEY make test`. Go passed, as did 469 contracts, 46 mind and 493 web tests. PostgreSQL skipped. Baseline log at `.data/w4/baseline.log`.
 - Record per task the commit, red/green commands, actual outcomes, skips, ★ reviewer disposition and any fixes. A passing pilot alone cannot close a release task.
 - **Freeze record (T21).** Before validation, append the calibration commit, input and region hashes, clock, threshold table, seed assignments, machine, baseline and pilot results here. T22 must refuse to run without this record.
 - **Release record (T22).** Append the independent review, final commit under test, both store results, repeat digests, counts, measured performance and local evidence directory. Keep the release open on any missing proof.
