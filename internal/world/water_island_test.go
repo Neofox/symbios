@@ -549,7 +549,7 @@ func TestW3InstalledMaterials(t *testing.T) {
 			// The hour-long comparison hits the storage cap. A shorter
 			// window independently exercises both uncapped sand rates.
 			short := s.Clone()
-			requireSoilStep(t, short.exchangeSoil(millisPerHour / 4))
+			requireSoilStep(t, short.exchangeSoil(millisPerHour/4))
 			if got := short.WaterBudget(); got.InfiltrationML != 3750 || got.DrainageML != 1500 || got.ResidualML != 0 {
 				t.Fatalf("%s after 15 minutes: %+v", mat.Slug, got)
 			}

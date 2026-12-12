@@ -442,7 +442,7 @@ func TestW3GroundChoicePlantStress(t *testing.T) {
 		hours int64
 		want  contracts.PlantCondition
 	}{{0, contracts.PlantConditionHealthy}, {1, contracts.PlantConditionDrooping}, {3, contracts.PlantConditionWilted}} {
-		requireSoilStep(t, s.allocateRoots(tc.hours * millisPerHour))
+		requireSoilStep(t, s.allocateRoots(tc.hours*millisPerHour))
 		obs := mustObserve(t, s, "ent_000001")
 		if !slices.ContainsFunc(obs.VisibleEntities, func(e contracts.ObservedEntity) bool {
 			return e.EntityID == rootID && e.PlantCondition != nil && *e.PlantCondition == tc.want

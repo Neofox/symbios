@@ -381,7 +381,7 @@ func TestW3PoolFloorCarry(t *testing.T) {
 	s := floorWater(t, 1)
 	// Each nine seconds adds half a millilitre of demand. The same
 	// surface must carry that rate through the last cell and restart.
-	requireSoilStep(t, s.exchangeSoil(millisPerHour + 9000))
+	requireSoilStep(t, s.exchangeSoil(millisPerHour+9000))
 	fieldWaterStep(t, s, LiquidSystem{})
 	original := mustHash(t, s)
 	clone, restored := s.Clone(), requireRestores(t, s, "floor rate")
