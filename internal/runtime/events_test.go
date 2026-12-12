@@ -204,7 +204,7 @@ func TestMemoryLogRejectsCrossWorldCommandUpdates(t *testing.T) {
 	log := runtime.NewMemoryEventLog()
 	row := runtime.CommandRow{Command: contracts.ActionCommand{CommandID: "cmd_same0001"},
 		Outcome: contracts.ActionOutcome{Status: contracts.ActionStatusAccepted}}
-	c := runtime.Commit{WorldID: "wld_first", Commands: []runtime.CommandRow{row}}
+	c := runtime.Commit{WorldID: "wld_first", Events: []contracts.WorldEvent{{WorldID: "wld_first", Seq: 1}}, Commands: []runtime.CommandRow{row}}
 	if err := log.Commit(t.Context(), c); err != nil {
 		t.Fatal(err)
 	}

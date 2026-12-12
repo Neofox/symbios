@@ -35,9 +35,15 @@ type Commit struct {
 // store writes a commit. A checkpoint includes every event of its own tick
 // commit, even when there are none.
 func (c Commit) ValidatePosition(cursor contracts.EventCursor) error {
+	if len(c.Events) == 0 && c.Checkpoint == nil {
+		return fmt.Errorf("runtime: commit at tick %d contains neither events nor a checkpoint", c.Tick)
+	}
 	for i, e := range c.Events {
 		if want := contracts.EventSeq(cursor) + 1 + contracts.EventSeq(i); e.Seq != want {
 			return fmt.Errorf("%w: event %d of the tick-%d commit has seq %d, want %d", ErrNotNextSeq, i, c.Tick, e.Seq, want)
+		}
+		if e.Tick != c.Tick {
+			return fmt.Errorf("runtime: event %d names tick %d in a commit for tick %d", e.Seq, e.Tick, c.Tick)
 		}
 		if e.WorldID != c.WorldID {
 			return fmt.Errorf("runtime: event %d names world %s in a commit for %s", e.Seq, e.WorldID, c.WorldID)

@@ -30,6 +30,11 @@ func Run(t *testing.T, open func(t *testing.T) (reopen func() runtime.EventLog))
 	t.Run("AtomicCommit", func(t *testing.T) { atomicCommit(t, open(t)()) })
 	t.Run("CommitPosition", func(t *testing.T) {
 		log := open(t)()
+		for _, ev := range [][]contracts.WorldEvent{nil, events(t, 1, 1, 11)} {
+			if err := log.Commit(t.Context(), runtime.Commit{WorldID: WorldID, Tick: 10, Events: ev}); err == nil || log.Cursor(WorldID) != 0 {
+				t.Fatalf("accepted empty commit or event for a different tick: %+v", ev)
+			}
+		}
 		for _, cp := range []*runtime.Checkpoint{checkpoint(10, 0), checkpoint(10, 2), checkpoint(11, 1)} {
 			c := runtime.Commit{WorldID: WorldID, Tick: 10, Events: events(t, 1, 1, 10), Checkpoint: cp}
 			if err := log.Commit(t.Context(), c); err == nil {
