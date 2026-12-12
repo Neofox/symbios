@@ -199,3 +199,23 @@ func TestCommitCarriesCommandRows(t *testing.T) {
 		t.Fatalf("admissions %+v, %v", admitted, err)
 	}
 }
+
+func TestMemoryLogRejectsCrossWorldCommandUpdates(t *testing.T) {
+	log := runtime.NewMemoryEventLog()
+	row := runtime.CommandRow{Command: contracts.ActionCommand{CommandID: "cmd_same0001"},
+		Outcome: contracts.ActionOutcome{Status: contracts.ActionStatusAccepted}}
+	c := runtime.Commit{WorldID: "wld_first", Commands: []runtime.CommandRow{row}}
+	if err := log.Commit(t.Context(), c); err != nil {
+		t.Fatal(err)
+	}
+	c.WorldID = "wld_second"
+	c.Commands[0].Outcome.Status = contracts.ActionStatusCompleted
+	c.Events = []contracts.WorldEvent{{WorldID: c.WorldID, Seq: 1}}
+	if err := log.Commit(t.Context(), c); err == nil {
+		t.Fatal("command ID was overwritten by another world")
+	}
+	stored, ok, err := log.Command(t.Context(), row.Command.CommandID)
+	if err != nil || !ok || stored.Outcome.Status != contracts.ActionStatusAccepted || log.Cursor(c.WorldID) != 0 {
+		t.Fatal("a refused commit modified commands or events")
+	}
+}

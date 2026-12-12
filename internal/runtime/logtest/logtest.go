@@ -28,6 +28,18 @@ const WorldID contracts.WorldID = "wld_logtest"
 func Run(t *testing.T, open func(t *testing.T) (reopen func() runtime.EventLog)) {
 	t.Run("GaplessCommit", func(t *testing.T) { gaplessCommit(t, open(t)()) })
 	t.Run("AtomicCommit", func(t *testing.T) { atomicCommit(t, open(t)()) })
+	t.Run("CommitPosition", func(t *testing.T) {
+		log := open(t)()
+		for _, cp := range []*runtime.Checkpoint{checkpoint(10, 0), checkpoint(10, 2), checkpoint(11, 1)} {
+			c := runtime.Commit{WorldID: WorldID, Tick: 10, Events: events(t, 1, 1, 10), Checkpoint: cp}
+			if err := log.Commit(t.Context(), c); err == nil {
+				t.Fatalf("accepted inconsistent checkpoint %+v", cp)
+			}
+			if _, ok := latest(t, log); ok || log.Cursor(WorldID) != 0 {
+				t.Fatal("a refused commit modified the log")
+			}
+		}
+	})
 	t.Run("AfterPages", func(t *testing.T) { afterPages(t, open(t)()) })
 	t.Run("CheckpointRetention", func(t *testing.T) { checkpointRetention(t, open(t)()) })
 	t.Run("CheckpointOnlyCommit", func(t *testing.T) { checkpointOnlyCommit(t, open(t)()) })

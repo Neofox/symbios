@@ -31,6 +31,24 @@ type Commit struct {
 	Checkpoint *Checkpoint
 }
 
+// ValidatePosition checks the event and checkpoint positions before any
+// store writes a commit. A checkpoint includes every event of its own tick
+// commit, even when there are none.
+func (c Commit) ValidatePosition(cursor contracts.EventCursor) error {
+	for i, e := range c.Events {
+		if want := contracts.EventSeq(cursor) + 1 + contracts.EventSeq(i); e.Seq != want {
+			return fmt.Errorf("%w: event %d of the tick-%d commit has seq %d, want %d", ErrNotNextSeq, i, c.Tick, e.Seq, want)
+		}
+		if e.WorldID != c.WorldID {
+			return fmt.Errorf("runtime: event %d names world %s in a commit for %s", e.Seq, e.WorldID, c.WorldID)
+		}
+	}
+	if cp := c.Checkpoint; cp != nil && (cp.Tick != c.Tick || cp.EventCursor != cursor+contracts.EventCursor(len(c.Events))) {
+		return fmt.Errorf("runtime: checkpoint tick or cursor disagrees with commit at tick %d", c.Tick)
+	}
+	return nil
+}
+
 // CommandRow is a command's durable record. An admission row (an accepted or
 // rejected submission, never a duplicate) carries the submitted command and
 // FirstSeq, the seq of the first event its admission produced (D1). An update
@@ -96,12 +114,12 @@ func (l *MemoryEventLog) Commit(_ context.Context, c Commit) error {
 	l.mu.Lock()
 	defer l.mu.Unlock()
 	log := l.events[c.WorldID]
-	for i, e := range c.Events {
-		if want := contracts.EventSeq(len(log) + 1 + i); e.Seq != want {
-			return fmt.Errorf("%w: event %d of the tick-%d commit has seq %d, want %d", ErrNotNextSeq, i, c.Tick, e.Seq, want)
-		}
-		if e.WorldID != c.WorldID {
-			return fmt.Errorf("runtime: event %d names world %s in a commit for %s", e.Seq, e.WorldID, c.WorldID)
+	if err := c.ValidatePosition(contracts.EventCursor(len(log))); err != nil {
+		return err
+	}
+	for _, row := range c.Commands {
+		if stored, ok := l.commands[row.Command.CommandID]; ok && stored.world != c.WorldID {
+			return fmt.Errorf("runtime: command %s is stored under another world", row.Command.CommandID)
 		}
 	}
 	if cp, kept := c.Checkpoint, l.checkpoints[c.WorldID]; cp != nil && len(kept) > 0 && cp.Tick <= kept[len(kept)-1].Tick {
@@ -128,8 +146,8 @@ func (l *MemoryEventLog) After(_ context.Context, worldID contracts.WorldID, aft
 	l.mu.Lock()
 	defer l.mu.Unlock()
 	log := l.events[worldID]
-	start := min(int(after), len(log))
-	end := min(start+limit, len(log))
+	start := min(max(int(after), 0), len(log))
+	end := start + min(max(limit, 0), len(log)-start)
 	return append([]contracts.WorldEvent(nil), log[start:end]...), end < len(log), nil
 }
 

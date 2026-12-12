@@ -97,13 +97,8 @@ func (l *WorldLog) Commit(ctx context.Context, c runtime.Commit) error {
 	if c.WorldID != l.world {
 		return fmt.Errorf("store: a commit for world %s in %s's log", c.WorldID, l.world)
 	}
-	for i, e := range c.Events {
-		if want := contracts.EventSeq(l.cursor) + 1 + contracts.EventSeq(i); e.Seq != want {
-			return fmt.Errorf("%w: event %d of the tick-%d commit has seq %d, want %d", runtime.ErrNotNextSeq, i, c.Tick, e.Seq, want)
-		}
-		if e.WorldID != l.world {
-			return fmt.Errorf("store: event %d names world %s in %s's log", e.Seq, e.WorldID, l.world)
-		}
+	if err := c.ValidatePosition(l.cursor); err != nil {
+		return err
 	}
 	// Encode everything first: an encoding failure writes nothing.
 	events := make([][]byte, len(c.Events))

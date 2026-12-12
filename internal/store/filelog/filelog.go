@@ -283,18 +283,9 @@ func (l *Log) check(ln line) error {
 	if ln.WorldID != l.world {
 		return fmt.Errorf("filelog: a commit for world %s in %s's log", ln.WorldID, l.world)
 	}
-	for i, e := range ln.Events {
-		if want := contracts.EventSeq(len(l.events) + 1 + i); e.Seq != want {
-			return fmt.Errorf("%w: event %d of the tick-%d commit has seq %d, want %d", runtime.ErrNotNextSeq, i, *ln.Tick, e.Seq, want)
-		}
-		if e.WorldID != l.world {
-			return fmt.Errorf("filelog: event %d names world %s in %s's log", e.Seq, e.WorldID, l.world)
-		}
-	}
+	c := runtime.Commit{WorldID: ln.WorldID, Tick: *ln.Tick, Events: ln.Events}
 	if cp := ln.Checkpoint; cp != nil {
-		if cp.Tick != *ln.Tick || cp.EventCursor != contracts.EventCursor(len(l.events)+len(ln.Events)) {
-			return fmt.Errorf("filelog: checkpoint tick or cursor disagrees with commit at tick %d", *ln.Tick)
-		}
+		c.Checkpoint = &runtime.Checkpoint{Tick: cp.Tick, EventCursor: cp.EventCursor}
 		if n := len(l.checkpoints); n > 0 && cp.Tick <= l.checkpoints[n-1].Tick {
 			return fmt.Errorf("filelog: checkpoint at tick %d is not above the latest, at tick %d", cp.Tick, l.checkpoints[n-1].Tick)
 		}
@@ -302,7 +293,7 @@ func (l *Log) check(ln line) error {
 			return fmt.Errorf("filelog: checkpoint at tick %d names file %q, want %q", cp.Tick, cp.File, fileName(cp.Tick))
 		}
 	}
-	return nil
+	return c.ValidatePosition(contracts.EventCursor(len(l.events)))
 }
 
 // apply takes a checked line into memory.
@@ -455,7 +446,7 @@ func (l *Log) After(_ context.Context, worldID contracts.WorldID, after contract
 		return nil, false, nil
 	}
 	start := min(max(int(after), 0), len(l.events))
-	end := min(start+max(limit, 0), len(l.events))
+	end := start + min(max(limit, 0), len(l.events)-start)
 	return append([]contracts.WorldEvent(nil), l.events[start:end]...), end < len(l.events), nil
 }
 
