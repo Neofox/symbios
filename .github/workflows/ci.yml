@@ -31,3 +31,6 @@ jobs:
       - run: make test
       - run: make db-test
       - run: make smoke
+      - run: pnpm --filter @symbios/web assets:check
+      - run: pnpm --filter @symbios/web fixtures:check
+      - run: pnpm --filter @symbios/web build

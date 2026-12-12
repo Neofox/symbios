@@ -129,6 +129,18 @@ for (const file of walk(sourceRoot, ".terrain.ts")) {
 }
 
 let drift = 0;
+// Vite copies the whole runtime directory, including exports whose sources
+// were removed. Partial builds have no inventory of the other assets.
+if (check && !only && existsSync(runtimeRoot)) {
+  for (const file of walk(runtimeRoot, "")) {
+    if (!file.endsWith(".glb") && !file.endsWith(".blocks.json.gz")) continue;
+    const rel = relative(repo, file).split("\\").join("/");
+    if (!outputs.has(rel)) {
+      drift++;
+      console.error(`orphaned export: ${rel}`);
+    }
+  }
+}
 for (const [rel, bytes] of outputs) {
   const abs = join(repo, rel);
   if (check) {
@@ -148,7 +160,7 @@ for (const [rel, bytes] of outputs) {
 console.log(rows.join("\n"));
 if (check) {
   if (drift) {
-    console.error(`${drift} runtime file(s) drift from assets/source; run: pnpm --filter @symbios/web assets`);
+    console.error(`${drift} runtime file(s) drift from assets/source; remove orphaned exports and run: pnpm --filter @symbios/web assets`);
     process.exit(1);
   }
   console.log(`assets: ${outputs.size} runtime files match their sources`);
