@@ -12,6 +12,25 @@ function event(seq: number): WorldEvent {
   return { ...structuredClone(base), worldId: "wld_island", seq };
 }
 
+/** A fetch that answers nothing (or headers only, with a body that never ends) until its signal aborts. */
+const hanging = (after: "request" | "headers"): typeof fetch =>
+  (_input, init) => {
+    const signal = init?.signal ?? undefined;
+    return new Promise<Response>((resolve, reject) => {
+      if (after === "request") {
+        signal?.addEventListener("abort", () => reject(signal.reason));
+        return;
+      }
+      const body = new ReadableStream<Uint8Array>({
+        start(controller) {
+          controller.enqueue(new TextEncoder().encode('{"worldId":'));
+          signal?.addEventListener("abort", () => controller.error(signal.reason));
+        },
+      });
+      resolve(new Response(body, { status: 200, headers: { "content-type": "application/json" } }));
+    });
+  };
+
 describe("ObserverClient", () => {
   it("calls the global fetch unbound, as browsers require (an unbound call, or Illegal invocation)", async () => {
     const snap = Object.values(WorldSnapshotFixtures)[0]!;
@@ -42,6 +61,57 @@ describe("ObserverClient", () => {
       code: "incompatible_version",
       receivedVersion: protocolVersion,
     });
+  });
+
+  it("rejects an otherwise valid snapshot of a different world", async () => {
+    const snap = Object.values(WorldSnapshotFixtures)[0]!;
+    const client = new ObserverClient("http://rt", async () => json(200, snap));
+    await expect(client.snapshot("wld_other")).rejects.toThrow(/world/);
+  });
+
+  it.each([
+    { problem: "page world", patch: { worldId: "wld_other" } },
+    { problem: "event world", patch: { events: [{ ...event(1), worldId: "wld_other" }] } },
+    { problem: "cursor", patch: { cursor: 0 } },
+    { problem: "progress", patch: { events: [], cursor: 0, hasMore: true } },
+    { problem: "limit", patch: { events: [event(1), event(2)], cursor: 2 } },
+    { problem: "gap", patch: { events: [event(2)], cursor: 2 } },
+  ])("rejects an event page with inconsistent $problem", async ({ patch }) => {
+    const client = new ObserverClient("http://rt", async () =>
+      json(200, { worldId: "wld_island", events: [event(1)], cursor: 1, hasMore: false, ...patch }),
+    );
+    await expect(client.eventPage("wld_island", 0, 1)).rejects.toThrow();
+  });
+
+  it("accepts an empty final page at the requested cursor", async () => {
+    const client = new ObserverClient("http://rt", async () =>
+      json(200, { worldId: "wld_island", events: [], cursor: 9, hasMore: false }),
+    );
+    expect(await client.backfill("wld_island", 9)).toEqual([]);
+  });
+
+  it.each(["request", "headers"] as const)("times out a backfill stalled after the %s", async (after) => {
+    const client = new ObserverClient("http://rt", hanging(after), { readTimeoutMillis: 20 });
+    await expect(client.backfill("wld_island", 0)).rejects.toMatchObject({ name: "TimeoutError" });
+  }, 1000);
+
+  it("also bounds standalone snapshot and event page reads", async () => {
+    const client = new ObserverClient("http://rt", hanging("headers"), { readTimeoutMillis: 20 });
+    await expect(client.snapshot("wld_island")).rejects.toMatchObject({ name: "TimeoutError" });
+    await expect(client.eventPage("wld_island", 0)).rejects.toMatchObject({ name: "TimeoutError" });
+  }, 1000);
+
+  it("uses one deadline across all pages of a backfill", async () => {
+    const signals: (AbortSignal | undefined)[] = [];
+    const client = new ObserverClient("http://rt", async (_input, init) => {
+      signals.push(init?.signal ?? undefined);
+      const seq = signals.length;
+      return json(200, { worldId: "wld_island", events: [event(seq)], cursor: seq, hasMore: seq < 2 });
+    });
+    await client.backfill("wld_island", 0);
+    expect(signals).toHaveLength(2);
+    expect(signals[0]).toBeInstanceOf(AbortSignal);
+    expect(signals[1]).toBe(signals[0]);
   });
 
   it("backfills across pages and enforces gapless seqs", async () => {
@@ -128,26 +198,6 @@ describe("ObserverClient", () => {
       const recording = new ObserverClient("http://rt", async () => json(200, exportShape));
       expect((await recording.blocks("wld_island", { recording: true })).epoch).toBeUndefined();
     });
-
-    /** A fetch that answers nothing (or headers only, with a body that never ends) until its signal aborts. */
-    const hanging = (after: "request" | "headers", signals: (AbortSignal | undefined)[] = []): typeof fetch =>
-      (_input, init) => {
-        const signal = init?.signal ?? undefined;
-        signals.push(signal);
-        return new Promise<Response>((resolve, reject) => {
-          if (after === "request") {
-            signal?.addEventListener("abort", () => reject(signal.reason));
-            return;
-          }
-          const body = new ReadableStream<Uint8Array>({
-            start(controller) {
-              controller.enqueue(new TextEncoder().encode('{"worldId":'));
-              signal?.addEventListener("abort", () => controller.error(signal.reason));
-            },
-          });
-          resolve(new Response(body, { status: 200, headers: { "content-type": "application/json" } }));
-        });
-      };
 
     it.each(["request", "headers"] as const)("times out a download that hangs after the %s, so the sync's bounded retry runs", async (after) => {
       const client = new ObserverClient("http://rt", hanging(after), { blocksTimeoutMillis: 20 });

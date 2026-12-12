@@ -58,6 +58,8 @@ export type BlocksExpectation = { readonly epoch: Epoch } | { readonly recording
  * covers the snapshot and backfill paths StreamTracker asks for.
  */
 export interface ObserverClientOptions {
+  /** Deadline for a snapshot, an event page or an entire paged backfill, including body reads. */
+  readonly readTimeoutMillis?: number;
   /**
    * How long a `/blocks` download may take, response body included, before it fails (and the
    * block sync's bounded retry takes over). The island is about 1 MB compressed; the default,
@@ -67,11 +69,14 @@ export interface ObserverClientOptions {
 }
 
 export const DEFAULT_BLOCKS_TIMEOUT_MILLIS = 30_000;
+const DEFAULT_READ_TIMEOUT_MILLIS = 30_000;
+const EVENT_PAGE_SIZE = 100;
 
 export class ObserverClient {
   readonly #base: string;
   readonly #fetch: typeof fetch;
   readonly #blocksTimeoutMillis: number;
+  readonly #readTimeoutMillis: number;
 
   // The default calls the global fetch unbound: a browser's fetch throws "Illegal invocation" when
   // called as a method of another object.
@@ -79,13 +84,14 @@ export class ObserverClient {
     this.#base = baseUrl.replace(/\/+$/, "");
     this.#fetch = fetchImpl;
     this.#blocksTimeoutMillis = options.blocksTimeoutMillis ?? DEFAULT_BLOCKS_TIMEOUT_MILLIS;
+    this.#readTimeoutMillis = options.readTimeoutMillis ?? DEFAULT_READ_TIMEOUT_MILLIS;
   }
 
-  async #get(path: string, signal?: AbortSignal): Promise<unknown> {
-    const res = await this.#fetch(`${this.#base}${path}`, { headers: { accept: "application/json" }, ...(signal ? { signal } : {}) });
+  async #get(path: string, signal = AbortSignal.timeout(this.#readTimeoutMillis)): Promise<unknown> {
+    const res = await this.#fetch(`${this.#base}${path}`, { headers: { accept: "application/json" }, signal });
     // A body that is not JSON reads as undefined; an aborted body read is the abort, not that.
-    const body: unknown = await res.json().catch((e: unknown) => {
-      if (signal?.aborted) throw e;
+    const body: unknown = await res.json().catch(() => {
+      signal.throwIfAborted();
       return undefined;
     });
     if (!res.ok) {
@@ -111,11 +117,25 @@ export class ObserverClient {
     ) {
       throw new ObserverProtocolError(body.protocolVersion);
     }
-    return parse("WorldSnapshot", body);
+    const snapshot = parse("WorldSnapshot", body);
+    if (snapshot.worldId !== worldId) throw new Error(`snapshot for wrong world: expected ${worldId}, got ${snapshot.worldId}`);
+    return snapshot;
   }
 
-  async eventPage(worldId: string, after: number, limit = 100): Promise<EventPage> {
-    return parse("EventPage", await this.#get(`/v1/worlds/${encodeURIComponent(worldId)}/events?after=${after}&limit=${limit}`));
+  async eventPage(worldId: string, after: number, limit = EVENT_PAGE_SIZE, signal?: AbortSignal): Promise<EventPage> {
+    const path = `/v1/worlds/${encodeURIComponent(worldId)}/events?after=${after}&limit=${limit}`;
+    const page = parse("EventPage", await this.#get(path, signal));
+    if (page.worldId !== worldId) throw new Error(`event page for wrong world: expected ${worldId}, got ${page.worldId}`);
+    if (page.events.length > limit) throw new Error(`event page exceeds requested limit of ${limit}`);
+    if (page.hasMore && !page.events.length) throw new Error("empty event page with hasMore");
+    let cursor = after;
+    for (const event of page.events) {
+      if (event.worldId !== worldId) throw new Error(`event for wrong world: expected ${worldId}, got ${event.worldId}`);
+      if (event.seq !== cursor + 1) throw new Error(`event gap: expected seq ${cursor + 1}, got ${event.seq}`);
+      cursor = event.seq;
+    }
+    if (page.cursor !== cursor) throw new Error(`event page cursor: expected ${cursor}, got ${page.cursor}`);
+    return page;
   }
 
   /**
@@ -124,15 +144,14 @@ export class ObserverClient {
    * the caller must discard state and take a fresh snapshot.
    */
   async backfill(worldId: string, after: number, maxPages = 50): Promise<WorldEvent[]> {
+    // Live events queue behind this request until it succeeds or the driver retries.
+    const signal = AbortSignal.timeout(this.#readTimeoutMillis);
     const out: WorldEvent[] = [];
     let cursor = after;
     for (let page = 0; page < maxPages; page++) {
-      const p = await this.eventPage(worldId, cursor);
-      for (const e of p.events) {
-        if (e.seq !== cursor + 1) throw new Error(`event gap: expected seq ${cursor + 1}, got ${e.seq}`);
-        out.push(e);
-        cursor = e.seq;
-      }
+      const p = await this.eventPage(worldId, cursor, EVENT_PAGE_SIZE, signal);
+      out.push(...p.events);
+      cursor = p.cursor;
       if (!p.hasMore) return out;
     }
     throw new Error(`backfill exceeded ${maxPages} pages`);
