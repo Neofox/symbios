@@ -90,7 +90,7 @@ func vegetationCase(name, arm string, seed uint64) (runtime.WorldData, runtime.L
 			l.founder("flora.pine", "mature", x, 4, 15, 700)
 		}
 		for _, x := range []int{9, 11} {
-			l.founder("flora.shrub", "mature", x, 5, 9, 950)
+			l.founder("flora.shrub", "fruiting", x, 5, 9, 500)
 		}
 		d, err = l.build()
 		return d, in, err
