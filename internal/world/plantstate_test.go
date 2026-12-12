@@ -166,3 +166,58 @@ func TestW4PlantStateAllocator(t *testing.T) {
 		t.Fatal("allocator wrapped")
 	}
 }
+
+// A real soil step must never accept stock that the checkpoint cannot represent.
+func TestW4PlantStateUptake(t *testing.T) {
+	for _, tc := range []struct {
+		name     string
+		reserves []int64
+		fail     bool
+	}{
+		{"exact fit", []int64{fieldLimit - 2, 1}, false},
+		{"combined overflow", []int64{fieldLimit - 1, 1}, true},
+		{"single overflow", []int64{fieldLimit}, true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			m, cat := fieldTestInputs(t)
+			m.Clock.StartTimeOfDay = 0.5
+			m.Climate.LatitudeDegrees, m.Climate.AxialTiltDegrees = 0, 0
+			cat.Assets = append(cat.Assets, c.AssetDefinition{AssetID: "flora.test", Footprint: c.GridFootprint{Width: 1, Depth: 1}})
+			var entities []c.Entity
+			for i := range tc.reserves {
+				entities = append(entities, c.Entity{ID: []c.EntityID{"ent_first", "ent_second"}[i], Kind: c.EntityKindFlora, AssetID: "flora.test", Transform: c.Transform{Position: c.Vec3{X: -7.75, Y: 1, Z: 0.75 + float64(i)*0.5}}})
+			}
+			seedTestPlants(t, &m, entities)
+			for i, n := range tc.reserves {
+				m.Vegetation.Founders[i].NutrientReserve = n
+			}
+			s := liquidTestState(t, m, cat, fieldTestFill, nil, entities...)
+			r := &s.weather.Regions[0]
+			r.HumidityPermille, r.TemperatureDeciC, r.CloudPermille = 1000, 220, 0
+			terrainPatch(t, s, Cell{1, 1, 1}).Zones[0].TempDeciC = 300
+			s.plants.Records[0].NutrientRemainder = s.Clock.DayLengthMillis*1000 - 1
+			s.Tick = c.Tick((SoilSystem{}).Cadence(s)) - 1
+			k, err := NewKernel(s, []System{SoilSystem{}})
+			if err != nil {
+				t.Fatal(err)
+			}
+			before := mustHash(t, s)
+			staged := s.Clone()
+			_, err = k.Step(staged)
+			if tc.fail {
+				if err == nil {
+					t.Fatal("committed overflow", staged.fields.UptakeNutrients)
+				}
+				if mustHash(t, s) != before || staged.fields.UptakeNutrients != 0 || staged.fields.UptakeML != 0 {
+					t.Fatal("overflow changed stocks")
+				}
+				requireRestores(t, s, "before failed uptake")
+				return
+			}
+			if err != nil || staged.fields.UptakeNutrients != 1 {
+				t.Fatal(err, staged.fields.UptakeNutrients, staged.plants.Records, staged.Tick)
+			}
+			requireRestores(t, staged, "exact nutrient fit")
+		})
+	}
+}

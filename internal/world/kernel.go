@@ -160,7 +160,7 @@ func sameSchedule(saved, now []ScheduleEntry) error {
 // Step advances exactly one fixed tick: it steps the due systems in order,
 // checks each one's new drafts against its Emits, then prunes the command
 // book. A system steps on ticks where
-// (tick − Phase) % Cadence == 0. An undeclared event type fails the tick
+// (tick − Phase) % Cadence == 0. A system error or undeclared event fails the tick
 // with the drafts so far; the caller must drop the state.
 func (k *Kernel) Step(s *State) (StepOutput, error) {
 	s.Tick++
@@ -171,6 +171,9 @@ func (k *Kernel) Step(s *State) (StepOutput, error) {
 		}
 		n := len(out.Events)
 		e.system.Step(s, &out)
+		if out.Err != nil {
+			return out, fmt.Errorf("world: kernel: tick %d: system %q: %w", s.Tick, e.system.Name(), out.Err)
+		}
 		for _, d := range out.Events[n:] {
 			if t := d.Payload.Type(); !slices.Contains(e.spec.Emits, t) {
 				return out, fmt.Errorf("world: kernel: tick %d: system %q drafted %q, which it does not declare", s.Tick, e.system.Name(), t)

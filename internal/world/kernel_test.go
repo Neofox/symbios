@@ -1,6 +1,7 @@
 package world
 
 import (
+	"errors"
 	"reflect"
 	"slices"
 	"strings"
@@ -305,5 +306,20 @@ func TestW3KernelMatchesReferenceCadences(t *testing.T) {
 	}
 	if s.WaterBudget().SoilEvaporationML == 0 {
 		t.Fatal("soil exchange never ran")
+	}
+}
+
+func TestKernelStepError(t *testing.T) {
+	s := navFloor(t, 16)
+	failure := errors.New("overflow")
+	bad, later := probe("bad", SystemSpec{}), probe("later", SystemSpec{})
+	bad.emit = func(_ *State, out *StepOutput) { out.Err = failure }
+	k, err := NewKernel(s, []System{bad, later})
+	if err != nil {
+		t.Fatal(err)
+	}
+	out, err := k.Step(s.Clone())
+	if !errors.Is(err, failure) || out.Err != failure || !strings.Contains(err.Error(), `tick 1: system "bad"`) || len(later.steps) > 0 {
+		t.Fatal(out, err, later.steps)
 	}
 }

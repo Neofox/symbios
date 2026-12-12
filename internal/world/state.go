@@ -127,6 +127,10 @@ func (s *State) Insert(e contracts.Entity) error {
 	if err := added.addRecord(s.bundle.species[p.Species], p); err != nil {
 		return err
 	}
+	room := s.plantRoom()
+	if added.mass-s.plants.AddedMass > room.mass || added.nutrients-s.plants.AddedNutrients > room.nutrients {
+		return fmt.Errorf("world: plant stock overflow inserting %s", e.ID)
+	}
 	if err := s.insertEntity(e); err != nil {
 		return err
 	}

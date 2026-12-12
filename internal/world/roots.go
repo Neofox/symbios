@@ -60,13 +60,15 @@ func rootDemand(daily, activity, dtMS, dayMS int64, rest *int64) int64 {
 	return n / scale
 }
 
-func (s *State) stepRoots(dtMS int64) {
+func (s *State) stepRoots(dtMS int64) error {
 	f := s.fields
 	if len(s.plants.Records) == 0 || dtMS <= 0 {
-		return
+		return nil
 	}
 	for dtMS > millisPerHour {
-		s.stepRoots(millisPerHour)
+		if err := s.stepRoots(millisPerHour); err != nil {
+			return err
+		}
 		dtMS -= millisPerHour
 	}
 	f.detach()
@@ -88,13 +90,12 @@ func (s *State) stepRoots(dtMS int64) {
 		r.NutrientsRequested = rootDemand(rootNutrientsPerDay, activity, dtMS, s.Clock.DayLengthMillis, &r.NutrientRemainder)
 		j, _ := f.patchIndex(s.bundle.fields.patchKey(bed.X, bed.Z))
 		zone := f.editPatch(j).zoneAt(bed)
-		if min(zone.Nutrients, r.NutrientsRequested) > fieldLimit-r.NutrientReserve {
-			panic("world: nutrient reserve overflow")
+		if err := s.supplyRoot(zone, r); err != nil {
+			return err
 		}
-		f.supplyRoot(zone, &r.RootSample)
-		r.NutrientReserve += r.NutrientsTaken
 		r.updateCondition(soil, dtMS, s.StepMillis)
 	}
+	return nil
 }
 
 // Charge only the part of this interval after the 30-minute grace

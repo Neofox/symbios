@@ -19,6 +19,7 @@ type EventDraft struct {
 
 // StepOutput collects what one tick produced.
 type StepOutput struct {
+	Err    error // a system failure aborts this staged tick
 	Events []EventDraft
 }
 

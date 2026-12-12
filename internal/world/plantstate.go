@@ -69,6 +69,16 @@ func (s *State) nextPlantID() (c.SceneryID, error) {
 
 type plantStock struct{ mass, nutrients int64 }
 
+// The same conservation identity checked on restore gives the remaining
+// aggregate capacity in constant time, including prepaid crops, lots and litter.
+func (s *State) plantRoom() plantStock {
+	p := s.plants
+	return plantStock{
+		mass:      fieldLimit - p.OpeningMass - p.AddedMass + p.ExportedMass,
+		nutrients: fieldLimit - p.OpeningNutrients - p.AddedNutrients + p.ExportedNutrients - s.fields.UptakeNutrients,
+	}
+}
+
 func (p *plantStock) add(mass, nutrients, count int64) error {
 	if count <= 0 || mass < 0 || nutrients < 0 || mass > (fieldLimit-p.mass)/count || nutrients > (fieldLimit-p.nutrients)/count {
 		return fmt.Errorf("world: vegetation stock overflow")

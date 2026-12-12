@@ -61,12 +61,12 @@ func (SoilSystem) Dirty(s *State) []int {
 	return slices.Compact(chunks)
 }
 
-func (sys SoilSystem) Step(s *State, _ *StepOutput) {
+func (sys SoilSystem) Step(s *State, out *StepOutput) {
 	step := contracts.Tick(sys.Cadence(s))
 	if s.Tick < step || s.Tick%step != 0 {
 		return
 	}
-	s.exchangeSoil(int64(step) * s.StepMillis)
+	out.Err = s.exchangeSoil(int64(step) * s.StepMillis)
 }
 
 type soilForcing struct {
@@ -112,15 +112,17 @@ func mergePatchKeys(a, b []patchKey) []patchKey {
 	return append(append(out, a...), b...)
 }
 
-func (s *State) exchangeSoil(dtMS int64) {
+func (s *State) exchangeSoil(dtMS int64) error {
 	f := s.fields
 	if dtMS <= 0 {
-		return
+		return nil
 	}
 	// The kernel interval is <=300999 ms. Bound intermediates for
 	// callers integrating longer fixed-forcing windows as well.
 	for dtMS > millisPerHour {
-		s.exchangeSoil(millisPerHour)
+		if err := s.exchangeSoil(millisPerHour); err != nil {
+			return err
+		}
 		dtMS -= millisPerHour
 	}
 	s.flushRain()
@@ -142,7 +144,9 @@ func (s *State) exchangeSoil(dtMS int64) {
 		}
 	}
 
-	s.stepRoots(dtMS)
+	if err := s.stepRoots(dtMS); err != nil {
+		return err
+	}
 	f.Active = f.Active[:0]
 	for _, p := range pages {
 		if s.evaporateLand(p, now, dtMS) {
@@ -152,6 +156,7 @@ func (s *State) exchangeSoil(dtMS int64) {
 	pass.evaporateWater(now, dtMS)
 	pass.exchangeGroundwater(dtMS)
 	s.seedSurface()
+	return nil
 }
 
 func (pass *soilPass) absorb(p *fieldPatch, z *fieldZone, dtMS int64) {
