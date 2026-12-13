@@ -1,0 +1,21 @@
+# Nutrient transport and landscape drainage
+
+**Goal** — Trace W4.1 nutrient losses and water outlets. Fix reproducible implementation errors without targeting a preferred forest.
+
+**Design** — Use the [W4.1 results](../../reviews/2026-12-13-nutrients.md) as the baseline. Retain the W3 hydrology and W4 dispersal specifications. Every loss must be physically possible and accounted once. Treat a drained valley, a wider landscape and the combination as separate diagnostic changes. Keep the original 8 × 8 comparison sites fixed in world coordinates. Do not replace the original cases.
+
+**Review focus** — Independent checks of seed trajectories, water and nutrient budgets, source age and relative exposure. Guard against conflating successful verification with passing the release comparison.
+
+## Task 1 · Matched measurements
+
+- [ ] Use temporary Go overlays for cmd/worldlab/layouts.go and vegetation_cases.go. Compare the two previously studied seeds 20261208 and 20261220 through 180 days. Add a small fixed outlet through the central stone ridge, enlarge the land by a full dispersal radius or more around the original catchments, then test both changes together. Hold founders, species, weather, random inputs and sampling fixed. Stop and report technical failures, never select successful seeds.
+- [ ] Check opening equivalence relative to the original terrain. Compare down-slope seed delivery, boundary exports, local stocks, exposure and mortality separately. Use all five archived W4.1 histories for the longer trend.
+
+## Task 2 · Independent seed receipts
+
+- [ ] In cmd/worldlab/vegetation_verify_test.go, reproduce valid-looking nutrient debits that cannot be off-map losses or failed placements on the given terrain. Keep legal boundary, clipped, obstructed and unsuitable destinations.
+- [ ] Reuse the independent flight geometry in vegetation_verify_seeds.go and validate both loss causes in vegetation_verify_receipts.go. Leave the kernel and evidence formats alone. Test the verifier on real runs and existing fixtures. Check any further finding with an isolated failing test before changing behavior.
+
+## Task 3 · Decision and review
+
+- [ ] Run focused tests, CI, Postgres and relevant benchmarks. Document commands and evidence in docs/reviews and the wiki. Review the complete branch. W5 stays conditional on the unchanged W4 requirements and credible long-term behavior.
