@@ -133,9 +133,15 @@ func BenchmarkW3CatchmentStaged(b *testing.B) {
 }
 
 // The unoverridden runtime config exercises the operator default, including
-// the installed creature. Both cases write and reopen disposable file stores.
+// the installed creature. All cases write and reopen disposable file stores.
 func BenchmarkW3CatchmentStagedDefault(b *testing.B) {
 	benchmarkCatchmentStaged(b, 0, true)
+}
+
+// Keep the installed creature for a like-for-like comparison with the
+// default. Use -benchtime=1199x to leave the longest possible replay tail.
+func BenchmarkW4CatchmentStaged600(b *testing.B) {
+	benchmarkCatchmentStaged(b, 600, true)
 }
 
 func benchmarkCatchmentStaged(b *testing.B, every int, inhabitants bool) {
@@ -185,11 +191,29 @@ func benchmarkCatchmentStaged(b *testing.B, every int, inhabitants bool) {
 			checkTime += d
 		}
 	}
+	// Force a durable event outside the timed loop. An idle final tick
+	// otherwise need not be logged, so restart could resume earlier.
+	if err := r.SetPaused(b.Context(), true, "benchmark"); err != nil {
+		b.Fatal(err)
+	}
 	if err = store.Close(); err != nil {
 		b.Fatal(err)
 	}
+	start := time.Now()
 	store = open()
 	defer store.Close()
+	restored, err := runtime.Restore(b.Context(), cfg, data, runtime.ProductionSystems(), store)
+	if err != nil {
+		b.Fatal(err)
+	}
+	b.ReportMetric(float64(time.Since(start)), "open-restore-ns")
+	want, err := r.StateHash()
+	if err != nil {
+		b.Fatal(err)
+	}
+	if got, err := restored.StateHash(); err != nil || got != want {
+		b.Fatalf("restored hash %s, want %s: %v", got, want, err)
+	}
 	cp, ok, err := store.LatestCheckpoint(b.Context(), r.WorldID())
 	if err != nil || !ok || int(cp.Tick) != b.N/every*every || log.writes != 1+b.N/every || len(cp.State) != log.lastBytes {
 		b.Fatalf("checkpoint %d, bytes %d, writes %d, error %v", cp.Tick, len(cp.State), log.writes, err)
@@ -224,6 +248,7 @@ func benchmarkCatchmentStaged(b *testing.B, every int, inhabitants bool) {
 	n := len(durations)
 	b.ReportMetric(float64(durations[(n-1)/2]), "p50-ns")
 	b.ReportMetric(float64(durations[(n*95+99)/100-1]), "p95-ns")
+	b.ReportMetric(float64(durations[(n*99+99)/100-1]), "p99-ns")
 	b.ReportMetric(float64(durations[n-1]), "max-ns")
 	b.ReportMetric(float64(log.lastBytes), "checkpoint-B")
 	b.ReportMetric(float64(log.writes), "checkpoints")
