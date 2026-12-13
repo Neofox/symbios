@@ -309,9 +309,13 @@ func (p poolProjection) blockedSupport(x *liquidIndex, spec liquidSpec, canBlock
 		counts = members
 	}
 	liters := x.litersOf(p.slot) + p.liters
+	// Match the writer's two tests in order. The rounded surface must
+	// clear the upper cell's bottom before it can become a frontier.
+	// Then the added cell must retain the minimum depth.
+	level := blocks.LevelOf(x.baseMm, counts, liters)
 	var cells []int32
 	for y, count := range counts {
-		if count == 0 || y+1 >= x.sy {
+		if count == 0 || y+1 >= x.sy || level <= x.bottom(y+1) {
 			continue
 		}
 		depth := levelWith(x.baseMm, counts, y+1, liters) - x.bottom(y)

@@ -1013,3 +1013,39 @@ func TestLiquidDepthWaitChangesClaimant(t *testing.T) {
 		t.Fatalf("two pools should join, got %v", s.volume.Water())
 	}
 }
+
+// A second cell must be a frontier before the writer tests the depth
+// after spreading. On this broad pool, 32 L could fill it to 128 mm,
+// but the existing surface still rounds to the upper layer's bottom.
+func TestLiquidProjectionAtLayerBoundary(t *testing.T) {
+	for _, liters := range []int64{32, 35, 36} {
+		t.Run(fmt.Sprintf("%dL", liters), func(t *testing.T) {
+			m, cat := liquidTestInputs(t, 32, 16, 16, bt.Rules(32, 16, 16).Materials)
+			template, _ := fieldTestInputs(t)
+			m.Climate, m.Soil = template.Climate, template.Soil
+			s := liquidTestState(t, m, cat, func(x, y, z int) uint16 {
+				if x >= 1 && x <= 18 && y >= 2 {
+					if y == 2 {
+						return bt.Water
+					}
+					return air
+				}
+				if y <= 4 {
+					return bt.Stone
+				}
+				return air
+			}, []contracts.WaterBody{pool("wb_full", Cell{1, 2, 0}, nil, []int32{0, 0, 288}, 1500)})
+			bed := Cell{1, 1, 0}
+			ml := liters * 1000
+			terrainPatch(t, s, bed).Beds = []bedBalance{{Bed: bed, FilmML: ml}}
+			s.fields.AdmittedRainML += ml
+			s.queuePool(bed, ml)
+			before := s.LabTickReading()
+			fieldWaterStep(t, s, LiquidSystem{})
+			n := s.liquids.index.layers(mustSlot(t, s, "wb_full"))[3]
+			if (n > 0) != (liters >= 36) || before.CapacityLimited != (n > 0) {
+				t.Fatalf("predicted %+v, writer filled %d upper cells", before.Delay, n)
+			}
+		})
+	}
+}
