@@ -241,10 +241,20 @@ func TestW4StemFootprints(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	requireRestores(t, s, "stacked and adjacent")
+	staged := requireRestores(t, s, "stacked and adjacent")
 	entities[0].Transform.Yaw = math.Pi / 2
 	if _, err := NewState(b, entities); err == nil {
 		t.Error("accepted overlapping opening stems")
+	}
+	if !staged.Remove(entities[0].ID) {
+		t.Fatal("failed to remove the first stem")
+	}
+	before := mustHash(t, staged)
+	if err := staged.Insert(entities[0]); err == nil {
+		t.Fatal("inserted an overlapping stem")
+	}
+	if mustHash(t, staged) != before {
+		t.Fatal("rejected insertion changed the state")
 	}
 	s.entities["ent_one"].Transform.Yaw = math.Pi / 2
 	p, _ := s.plant("ent_one")
@@ -262,4 +272,8 @@ func TestW4StemFootprints(t *testing.T) {
 	if _, err := NewState(b, entities); err != nil {
 		t.Fatal(err)
 	}
+	if err := staged.Insert(entities[0]); err != nil {
+		t.Fatal(err)
+	}
+	requireRestores(t, staged, "reinserted with a non-overlapping pivot")
 }

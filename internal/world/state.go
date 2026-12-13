@@ -121,11 +121,15 @@ func (s *State) Insert(e contracts.Entity) error {
 	if err != nil {
 		return err
 	}
-	if len(s.plants.Records) >= 32768 || slices.ContainsFunc(s.plants.Records, func(r plantRecord) bool { return p.Support == r.Support }) {
+	// As at opening and restore, the full rotated stem must fit. Use the
+	// incoming pivot because the entity is not yet in the state.
+	sp := s.bundle.species[p.Species]
+	box := s.stageBox(e.Transform.Position, p.Support, p.Rotation, p.AssetID, sp.stages[p.Stage])
+	if len(s.plants.Records) >= 32768 || slices.ContainsFunc(s.plantSpace().boxes, box.intersects) {
 		return fmt.Errorf("world: no stem space for %s", e.ID)
 	}
 	added := plantStock{s.plants.AddedMass, s.plants.AddedNutrients}
-	if err := added.addRecord(s.bundle.species[p.Species], p); err != nil {
+	if err := added.addRecord(sp, p); err != nil {
 		return err
 	}
 	room := s.plantRoom()
@@ -133,7 +137,7 @@ func (s *State) Insert(e contracts.Entity) error {
 		return fmt.Errorf("world: plant stock overflow inserting %s", e.ID)
 	}
 	pools := s.plants.pools
-	if err := pools.record(s.bundle.species[p.Species], p, 1); err != nil {
+	if err := pools.record(sp, p, 1); err != nil {
 		return err
 	}
 	if err := s.insertEntity(e); err != nil {
@@ -141,7 +145,7 @@ func (s *State) Insert(e contracts.Entity) error {
 	}
 	s.plants.pools = pools
 	s.plants.AddedMass, s.plants.AddedNutrients = added.mass, added.nutrients
-	p.projectEntity(s.entities[e.ID], s.bundle.species[p.Species])
+	p.projectEntity(s.entities[e.ID], sp)
 	i, _ := s.plants.index(p.ID)
 	s.plants.detach()
 	s.plants.Records = slices.Insert(s.plants.Records, i, p)
