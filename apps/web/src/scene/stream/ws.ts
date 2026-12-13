@@ -76,7 +76,7 @@ function frameWorld(msg: StreamMessage): WorldId | undefined {
  *   reconnects; it is never delivered, and frames of a closed socket are ignored.
  * - Every close, handshake failure included, reconnects with bounded exponential backoff
  *   (500 ms doubling to 8 s). A hello resets the backoff. Each connect carries the tracker's
- *   resume parameters; the server answers every connection with hello and snapshot.
+ *   resume parameters. Each socket requires exactly one hello before any data frames.
  * - `error { fatal: true }` is delivered, closes the socket and stops for good.
  * - The only client message is `resync`, validated against the generated ClientMessage schema
  *   before it is sent. It is sent on an open socket only: a socket that is not open is replaced by
@@ -100,7 +100,7 @@ export class WsTransport implements StreamTransport {
   #cancelTimer: (() => void) | undefined;
   #attempts = 0;
   #awaitingHello = true;
-  #waitingSince: number | undefined;
+  #waiting: { since: number; triedLateSnapshot: boolean } | undefined;
   #stopped = false;
   #started = false;
   /** The queue overflowed: no socket until the next pump. */
@@ -165,13 +165,18 @@ export class WsTransport implements StreamTransport {
     // The driver's heartbeat timeout applies only once live. Count the wait for
     // hello and for a usable snapshot separately, even if deltas keep arriving.
     if (this.#ws && (this.#awaitingHello || this.#o.awaitingSnapshot?.())) {
-      this.#waitingSince ??= wallMillis;
-      if (wallMillis - this.#waitingSince > STREAM_SETUP_TIMEOUT_MILLIS &&
-          !this.#outbox.some((m) => m.type === "snapshot")) {
-        this.#outbox.length = 0;
-        this.reconnect(`timed out waiting for ${this.#awaitingHello ? "hello" : "snapshot"}`);
+      this.#waiting ??= { since: wallMillis, triedLateSnapshot: false };
+      if (wallMillis - this.#waiting.since > STREAM_SETUP_TIMEOUT_MILLIS) {
+        // A hidden tab may have queued the snapshot. Give the driver one pump
+        // to accept it, so a stream of stale snapshots cannot extend the wait.
+        if (!this.#waiting.triedLateSnapshot && this.#outbox.some((m) => m.type === "snapshot")) {
+          this.#waiting.triedLateSnapshot = true;
+        } else {
+          this.#outbox.length = 0;
+          this.reconnect(`timed out waiting for ${this.#awaitingHello ? "hello" : "snapshot"}`);
+        }
       }
-    } else this.#waitingSince = undefined;
+    } else this.#waiting = undefined;
     return this.#outbox.splice(0, this.#outbox.length);
   }
 
@@ -194,7 +199,7 @@ export class WsTransport implements StreamTransport {
     const ws = this.#create(query === "" ? this.#o.url : `${this.#o.url}?${query}`);
     this.#ws = ws;
     this.#awaitingHello = true;
-    this.#waitingSince = undefined;
+    this.#waiting = undefined;
     this.#setStatus("connecting", "connecting");
     ws.onopen = () => {
       if (this.#ws === ws) this.#setStatus("open", "connected");
@@ -215,6 +220,8 @@ export class WsTransport implements StreamTransport {
       msg = parse("StreamMessage", JSON.parse(data));
       const world = frameWorld(msg);
       if (world !== undefined && world !== this.#o.worldId) throw new Error(`expected world ${this.#o.worldId}, got ${world}`);
+      if (this.#awaitingHello && msg.type !== "hello" && msg.type !== "error") throw new Error("expected hello before stream data");
+      if (!this.#awaitingHello && msg.type === "hello") throw new Error("duplicate hello");
     } catch (e) {
       this.#lost(`malformed frame: ${e instanceof Error ? e.message : String(e)}`, true);
       return;
@@ -228,7 +235,7 @@ export class WsTransport implements StreamTransport {
     if (msg.type === "hello") {
       this.#attempts = 0;
       this.#awaitingHello = false;
-      this.#waitingSince = undefined;
+      this.#waiting = undefined;
     } else if (msg.type === "error" && msg.fatal) {
       this.#stopped = true;
       this.#ws = undefined;

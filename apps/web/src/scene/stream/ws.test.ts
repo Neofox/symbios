@@ -105,6 +105,28 @@ describe("WsTransport", () => {
     expect(t.transport.pump(0)).toEqual([]);
   });
 
+  it.each(["snapshot", "delta", "event"] as const)("rejects %s frames before the socket's hello", (type) => {
+    const t = setup();
+    t.transport.start();
+    t.sock().open();
+    t.sock().receive(fixture.find((m) => m.type === type)!);
+    expect(t.transport.pump(0)).toEqual([]);
+    expect(t.sock().closeCalls).toBe(1);
+    expect(t.live()).toHaveLength(1);
+  });
+
+  it("rejects a second hello on the same socket instead of renewing the snapshot deadline", () => {
+    const t = setup();
+    t.transport.start();
+    t.sock().open();
+    t.sock().receive(hello);
+    t.transport.pump(0);
+    t.sock().receive(hello);
+    expect(t.transport.pump(5000)).toEqual([]);
+    expect(t.sock().closeCalls).toBe(1);
+    expect(t.live()).toHaveLength(1);
+  });
+
   it.each(["hello", "snapshot", "delta", "event"] as const)("refuses a valid %s for another world", (type) => {
     const frame = structuredClone(fixture.find((m) => m.type === type)!);
     const wrong = "wld_other";
@@ -273,6 +295,8 @@ describe("WsTransport", () => {
       const t = setup({ maxQueued: 2 });
       t.transport.start();
       t.sock().open();
+      t.sock().receive(hello);
+      t.sock().receive(snapshot);
       for (let k = 0; k < 5; k++) t.sock().receive(delta);
       expect(t.transport.status.state).toBe("paused");
       t.transport.stop();
@@ -309,7 +333,9 @@ describe("WsTransport", () => {
     t.sock().open();
     t.sock().receive({ type: "error", fatal: false, error: { code: "invalid_contract", message: "x" } });
     expect(t.sock().closeCalls).toBe(0);
-    expect(t.transport.pump(0)).toHaveLength(1);
+    t.sock().receive(hello);
+    t.sock().receive(snapshot);
+    expect(t.transport.pump(0).map((m) => m.type)).toEqual(["error", "hello", "snapshot"]);
   });
 });
 
@@ -392,6 +418,26 @@ describe("liveSession", () => {
     expect(b.closeCalls).toBe(0);
   });
 
+  it("reconnects even when every overdue pump receives a stale snapshot", () => {
+    const s = session();
+    s.transport.start();
+    const a = FakeSocket.all.at(-1)!;
+    a.open();
+    const gap = streamFixtures["revision-gap"]!;
+    for (const m of gap) a.receive(m);
+    s.deliver(0);
+    s.deliver(100);
+    expect(s.driver.info).toMatchObject({ phase: "resyncing", revision: 101 });
+    a.receive(gap[1]); // revision 100, ignored by the tracker
+    s.deliver(15_101);
+    expect(s.driver.info.phase).toBe("resyncing");
+    a.receive(gap[1]);
+    s.deliver(15_117);
+    expect(s.driver.info.phase).toBe("disconnected");
+    expect(a.closeCalls).toBe(1);
+    expect(s.timers).toHaveLength(1);
+  });
+
   it("accepts the waiting snapshot on the first pump after a hidden interval", () => {
     const s = session();
     s.transport.start();
@@ -402,8 +448,28 @@ describe("liveSession", () => {
     s.deliver(50);
     a.receive(snapshot);
     s.deliver(120_000);
+    s.deliver(120_016);
     expect(a.closeCalls).toBe(0);
     expect(s.driver.info.phase).toBe("live");
+  });
+
+  it("allows a new socket to resume with deltas after its own hello", () => {
+    const s = session();
+    s.transport.start();
+    const a = FakeSocket.all.at(-1)!;
+    a.open();
+    a.receive(hello);
+    a.receive(snapshot);
+    s.deliver(0);
+    a.drop();
+    s.timers[0]!();
+    const b = FakeSocket.all.at(-1)!;
+    b.open();
+    b.receive({ ...hello, resume: "deltas" });
+    b.receive(delta);
+    s.deliver(600);
+    expect(s.driver.info).toMatchObject({ phase: "live", revision: 101 });
+    expect(b.closeCalls).toBe(0);
   });
 
   it("a silent socket: the driver goes stale, and the socket is closed and replaced through the backoff", async () => {

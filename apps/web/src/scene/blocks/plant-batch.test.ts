@@ -118,6 +118,7 @@ describe("W4 batch", () => {
     expect(() => oversized.push(part(512, [old[0]!], [], 1024))).toThrow(/oversized/i);
     published.length = 0;
     transport.start();
+    socket.onmessage!({ data: JSON.stringify(hello) });
     for (const event of events) {
       const m = { type: "event", event };
       session.receive(m);
