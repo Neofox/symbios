@@ -122,6 +122,8 @@ func TestW4PlantStateAllocator(t *testing.T) {
 		name   string
 		change func(*plantState)
 	}{
+		{"recruit on disallowed soil", func(p *plantState) { p.Records[0].Support = blockPos(12, 1, 4) }},
+		{"recruit above soil", func(p *plantState) { p.Records[0].Support = blockPos(4, 2, 4) }},
 		{"future release", func(p *plantState) { p.Lots[0].Released = s.Tick + 1 }},
 		{"seed order", func(p *plantState) { p.Lots[0], p.Lots[1] = p.Lots[1], p.Lots[0] }},
 		{"overlapping ordinal", func(p *plantState) { p.Lots[1].FirstOrdinal = 3 }},

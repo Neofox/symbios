@@ -161,7 +161,9 @@ func (s *State) validPlantOwner(r *plantRecord) bool {
 	}
 	n := sceneryOrdinal(id)
 	if n >= s.bundle.firstPlantOrdinal() {
-		return n < s.plants.NextOrdinal
+		// Recruits have no bundle position to compare with. Their original
+		// rooting material must still be present while the stem occupies it.
+		return n < s.plants.NextOrdinal && s.plantSoil(s.bundle.species[r.Species], r.Support)
 	}
 	i, ok := s.bundle.propIndex(id)
 	if !ok || s.isCleared(i) {
