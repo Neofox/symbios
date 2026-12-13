@@ -6,6 +6,11 @@ const worldFile = 'worlds/island/manifest.json'
 const assetFile = 'assets/runtime/manifest.json'
 const replayFile = 'contracts/v1/fixtures/streams/breach-the-lake.jsonl'
 const resilience = [
+  ['docs/reviews/2026-12-13-water.md', 'Why the flats stay wet and how runoff chooses an outlet'],
+  ['docs/superpowers/evidence/2026-12-13-water/island.csv', 'Matched 15-day island histories under liquid laws 5 and 6'],
+  ['docs/superpowers/evidence/2026-12-13-water/coast.csv', 'Nine small coastal experiments under both runoff laws'],
+  ['docs/superpowers/evidence/2026-12-13-water/testdata/coast_test.go', 'Reproduce the coastal experiments'],
+  ['docs/superpowers/evidence/2026-12-13-water/testdata/controls_test.go', 'Reproduce the shelf, lake, groundwater and root controls'],
   ['docs/reviews/2026-12-13-glade.md', 'Ten years of drainage on the original island and the raised terrace'],
   ['docs/superpowers/evidence/2026-12-13-glade/daily.csv', 'Daily island flooding, flood deaths and living populations'],
   ['docs/superpowers/evidence/2026-12-13-glade/checkpoints.csv', 'Island state hashes, event digests and water totals every 15 days'],

@@ -12,7 +12,9 @@ The [25 follow-up comparisons](/lab#can-either-group-stay-ahead) varied the star
 
 The [drainage investigation](/lab#where-do-the-nutrients-go) corrected water spread and settlement. Under liquid law 5, trees still missed the clearing test in four of five original basins. One also fell short of the established offspring requirement. Lowering the outlet helped trees grow below the ridge. The comparison plots remain separate from the release cases.
 
-On [Genesis Island](/lab#where-did-the-glade-water-go), the raised mushroom glade opens onto the eastern shelf. Mean daily flooding fell 9.1% in a ten-year comparison. The terrain changes the island bundle. Use a fresh store and keep earlier saves with their matching export.
+On [Genesis Island](/lab#where-did-the-glade-water-go), the raised mushroom glade opens onto the eastern shelf. Mean daily flooding fell 9.1% in a ten-year comparison under liquid law 5. The terrain changes the island bundle. Use a fresh store and keep earlier saves with their matching export.
+
+The [water balance study](/lab#why-do-the-flats-stay-wet) found that a full pit could divert runoff from a lower outlet. Liquid law 6 corrects that choice. The first 15 days on the island had less flooding. Small coastal plots still flooded during the wet season.
 
 In the [first validation](/lab#can-trees-return-too-quickly), trees had dominated too early on the island. Both Freeze 2 island histories finished with seven living species. The first run on each landscape matched its repeat across 193 files, excluding report throughput. [Follow a carrot and its offspring](/lab#follow-a-carrot-lineage) to inspect a recorded trial.
 
@@ -25,7 +27,7 @@ In the [first validation](/lab#can-trees-return-too-quickly), trees had dominate
 | W3.1 · Complete worlds | All 96 CSVs and 24 event digests matched W3. Water and nutrients balanced in 28,517 samples. |
 | W4 · Vegetation | Competing roots share limited water and nutrients. A seed can establish on a vacant support and later shade a neighbor. |
 | W4.1 · Nutrient reserves | Free reserves buffer a shortage. Litter returns nutrients through local decay. |
-| Drainage correction | Liquid law 5 rechecks shallow cells as pools change. Start with an empty store. |
+| Drainage correction | Liquid law 6 compares outlet surfaces and keeps the shallow pool checks from law 5. Start with an empty store. |
 
 The W3.1 checks covered ten controlled cases, two full simulated years in the alternate basins and a 60,000-tick sample of Genesis Island. The original W3 release also ran two years on the island.
 

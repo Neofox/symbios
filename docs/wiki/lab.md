@@ -142,7 +142,7 @@ The wider valley also exposed a water simulation error. A pool could hold enough
 
 The mushroom glade on Genesis Island used to sit two metres below its lowest escape route. Raising the moss by five blocks put it half a metre above the eastern shelf. Water could flow out. All six giant mushrooms rose with the moss.
 
-We ran both maps through ten years of the same weather, using seed 20261208. Each day we counted soil that started below 125 mm of water exposure and now met or exceeded it.
+We ran both maps through ten years of the same weather, using seed 20261208 and liquid law 5. Each day we counted soil that started below 125 mm of water exposure and now met or exceeded it.
 
 | Mean flooded area | Hollow | Terrace |
 | --- | ---: | ---: |
@@ -155,6 +155,16 @@ Early runoff moved some flooding east. By day 30 the island with the terrace had
 
 **Why are the flats still wet?** Water pours over an edge once its surface rises 375 mm above the lip. That leaves enough water behind to flood roots on a flat shelf. At year ten, 98% of newly flooded soil on the revised map had 375–378 mm of exposure. See the [paired runs and daily counts](/roadmap#plans-and-evidence). The island and the experimental basins have different terrain.
 
+## Why do the flats stay wet?
+
+**The ground can fill up.** Soil absorbs water and drains into shallow groundwater when there is room and the water table is low enough. Once the ground fills, it can feed water back to the surface. In the archived terrace run, 97% of the newly flooded soil at year ten had no room below or too little drop for this drainage.
+
+**Trees drink too.** On a warm, bright day a pine can take up to 1.8 L. Sprouts and mature pines share that ceiling. Cold and shade reduce demand. Across those ten years, plants took up 0.3% of admitted rain and evaporation removed 9.6%. Most water left through the boundaries.
+
+**A deep pit can already be full.** Runoff used to favor the deepest bed even when its water stood above a nearby outlet. Liquid law 6 compares the receiving surfaces. With the same opening island and the same rain, the newly flooded area averaged 61 m² over the first 15 days, down from 168 m². This check ends before the wet half of the year.
+
+We also gave a small grass bank a clear path to the sea. With a level top it stayed below 125 mm of exposure for 90 days. Lowering one corner by one block let a pool form and spread. Even after 30 rainless days, the whole bank was still flooded. Lowering the global spill threshold would also drain existing lakes. [See the measurements and reproduction steps](/roadmap#plans-and-evidence).
+
 ## Can a pond disappear?
 
 Yes. The wetland trial starts with an 8 L pond above saturated gravel. With an empty groundwater reserve, the last pool cell disappears at tick 15,000. The soil still holds water. Rain returns after tick 216,000 and a new pool reaches 632 mm at tick 219,000. In the paired run, a full reserve keeps the soil saturated throughout the dry interval.
@@ -163,8 +173,8 @@ Yes. The wetland trial starts with an 8 L pond above saturated gravel. With an e
 
 | Start the viewer with | Go to tick | What to inspect |
 | --- | ---: | --- |
-| `-case pulse` | 33,001 | At (13, 3, 4), 32,578 mL is waiting on stone for one tick. |
-| `-case cover -arm treatment` | 18,000 | At (16, 6, 7), use **Other layer** to compare a dry deck with 143 mm of water below. |
+| `-case pulse` | 33,001 | At (13, 3, 4), 32,578 mL is waiting on stone. At tick 33,005 it forms 130 mm of water. |
+| `-case cover -arm treatment` | 18,000 | At (16, 6, 7), use **Other layer** to compare a dry deck with 134 mm of water below. |
 | `-case island` | 3,000 | Inspect a grass block on the installed island after the first regional update. |
 
 ## Reproduce the measurements
