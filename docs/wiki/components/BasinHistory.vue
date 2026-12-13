@@ -27,11 +27,11 @@ const rows = computed(() => Array.from(histories, ([seed, history]) =>
 
 <template>
   <figure id="basin-history" class="stage">
+    <figcaption>Each pair shows <strong>living plants / viable seeds</strong>. Trees include birch and pine.</figcaption>
     <label>
       <span>Year {{ year }} of 20</span>
       <input v-model.number="year" type="range" min="0" max="20" aria-label="Simulated year" />
     </label>
-    <figcaption>Each pair shows <strong>living plants / viable seeds</strong>. Trees include birch and pine.</figcaption>
     <table>
       <thead>
         <tr><th scope="col">Run seed</th><th scope="col" class="trend">Trees · years 0–20</th>
@@ -61,7 +61,7 @@ const rows = computed(() => Array.from(histories, ([seed, history]) =>
 #basin-history { font-variant-numeric: tabular-nums; container-type: inline-size }
 #basin-history label { display: flex; gap: 1rem; align-items: center }
 input { flex: 1; min-width: 0; height: 32px; accent-color: var(--vp-c-brand-1) }
-figcaption { font-size: .9rem; margin-top: .5rem }
+figcaption { font-size: .9rem; margin-bottom: .5rem }
 #basin-history table { display: table; width: 100%; margin: .75rem 0 }
 #basin-history :is(th, td) { border: 0; padding: .5rem .25rem; white-space: nowrap; background: transparent }
 #basin-history tr { border-color: #c8cfbb }
