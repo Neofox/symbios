@@ -273,16 +273,28 @@ func (a *inspection) checkActions() error {
 	}
 	var last c.Tick
 	var seq int64
+	refs := a.checkpoints
 	for scan.Scan() {
 		e, err := c.Decode[c.WorldEvent](scan.Bytes())
 		if err != nil || e.Tick < last || e.Tick > a.report.DurationTicks || int64(e.Seq) <= seq || e.CorrelationID == nil {
 			return fmt.Errorf("invalid action event after %d", last)
 		}
+		// actions.jsonl omits unrelated events. Its sequence can have gaps
+		// but must fit between the enclosing durable checkpoint cursors.
+		for len(refs) > 0 && refs[0].Tick < e.Tick {
+			if c.EventCursor(e.Seq) <= refs[0].EventCursor {
+				return fmt.Errorf("stale action sequence at %d", e.Tick)
+			}
+			refs = refs[1:]
+		}
+		if len(refs) == 0 || c.EventCursor(e.Seq) > refs[0].EventCursor || int64(e.SimMillis) != int64(e.Tick)*a.report.Clock.StepMillis {
+			return fmt.Errorf("action outside checkpoint or simulation clock at %d", e.Tick)
+		}
 		last, seq = e.Tick, int64(e.Seq)
 		a.extras[last] = true
 		id := c.CommandID(*e.CorrelationID)
 		cmd, ok := commands[id]
-		if !ok || cmd.SubmitTick > last || cmd.Command.WorldID != e.WorldID {
+		if !ok || cmd.SubmitTick > last || cmd.Command.WorldID != e.WorldID || e.ActorID == nil || *e.ActorID != cmd.Command.CreatureID {
 			return fmt.Errorf("unknown action %s", id)
 		}
 		if inv := e.Payload.InventoryChangedEvent; inv != nil {

@@ -256,6 +256,10 @@ func TestW4VerificationActionTransitions(t *testing.T) {
 	verify()
 	for _, tc := range []struct{ name, file, from, to string }{
 		{"transition", "actions.jsonl", "accepted", "running"},
+		{"actor", "actions.jsonl", `"actorId":"ent_gardener"`, `"actorId":"ent_other"`},
+		{"sim-time", "actions.jsonl", `"simMillis":100,`, `"simMillis":0,`},
+		{"before-cursor", "actions.jsonl", `"seq":2,`, `"seq":1,`},
+		{"after-cursor", "actions.jsonl", `"seq":6,`, `"seq":7,`},
 		{"issuer", "actions.jsonl", "test_script", "admin"},
 		{"quantity", "actions.jsonl", `"quantityAfter":4`, `"quantityAfter":0`},
 		{"transfer", "transfers.csv", "", "3000,stem,crop,transfer,1,1,0,1\n"},
