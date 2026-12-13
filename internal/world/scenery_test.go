@@ -641,6 +641,63 @@ func TestRestoreRejectsInvalidSceneryOverlay(t *testing.T) {
 	requireNavigationMatchesOverlay(t, r)
 }
 
+func TestW4ClearAdoptedPlantKeepsStaticNavigation(t *testing.T) {
+	s := harvestWorld(t)
+	before := blockNav(t, s)
+	cell := s.plantSpace().boxes[0].min
+	if before.Standable(cell) {
+		t.Fatal("adopted tree does not block walking")
+	}
+	original := hash(t, s)
+	cp := s.Clone()
+	if err := cp.clearPlant("scn_000001"); err != nil {
+		t.Fatal(err)
+	}
+	restored := requireRestores(t, cp, "adopted tree cleared")
+	for _, state := range []*State{cp, restored} {
+		if !state.isCleared(0) || !blockNav(t, state).Standable(cell) {
+			t.Fatal("cleared tree still occupies its stem")
+		}
+		if &state.static[0] != &s.static[0] || &state.index[0] != &s.index[0] {
+			t.Error("clearing only an adopted plant rebuilt static navigation")
+		}
+		requireNavigationMatchesOverlay(t, state)
+	}
+	if before.Standable(cell) || blockNav(t, s).Standable(cell) || hash(t, s) != original {
+		t.Fatal("clear on clone changed the original or its navigation snapshot")
+	}
+}
+
+func TestClearOverlappingStaticBlockers(t *testing.T) {
+	b, err := workBundleProps(t, nil, func(props []contracts.StaticProp) []contracts.StaticProp {
+		other := props[0]
+		other.ID = "scn_000005"
+		other.X += 0.5 // The two trees share one of their two columns.
+		return append(props, other)
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	s, err := NewState(b, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	first, shared := Cell{5, 3, 8}, Cell{6, 3, 8}
+	cp := s.Clone()
+	cp.setScenery(0, sceneryState{Cleared: true})
+	for _, state := range []*State{cp, requireRestores(t, cp, "one static blocker cleared")} {
+		nav := blockNav(t, state)
+		if !nav.Standable(first) || nav.Standable(shared) {
+			t.Fatal("clearing one tree should free only its exclusive column")
+		}
+		requireNavigationMatchesOverlay(t, state)
+	}
+	cp.setScenery(4, sceneryState{Cleared: true})
+	if !blockNav(t, cp).Standable(shared) || blockNav(t, s).Standable(first) || blockNav(t, s).Standable(shared) {
+		t.Fatal("clearing both trees should free the shared column only on the clone")
+	}
+}
+
 // Clearing one of several blockers in a chunk keeps the others, and a box
 // that straddles chunks refreshes every page it touches.
 func TestClearRebuildsSharedAndStraddlingChunks(t *testing.T) {
@@ -648,7 +705,7 @@ func TestClearRebuildsSharedAndStraddlingChunks(t *testing.T) {
 	b := s.bundle
 	shared, straddling := -1, -1
 	for i, box := range b.propBoxes {
-		if !box.blocking {
+		if !box.blocking || b.sceneryKind(i).Species != nil {
 			continue
 		}
 		if straddling < 0 && chunksTouching(s, box) > 1 {
@@ -658,7 +715,7 @@ func TestClearRebuildsSharedAndStraddlingChunks(t *testing.T) {
 			c := s.volume.ChunkOf(box.min.X, box.min.Y, box.min.Z)
 			others := 0
 			for _, j := range b.propsByChunk[c] {
-				if int(j) != i && b.propBoxes[j].blocking {
+				if int(j) != i && b.propBoxes[j].blocking && b.sceneryKind(int(j)).Species == nil {
 					others++
 				}
 			}
@@ -680,6 +737,47 @@ func TestClearRebuildsSharedAndStraddlingChunks(t *testing.T) {
 		}
 		requireNavigationMatchesOverlay(t, cp)
 		requireNavigationMatchesOverlay(t, s)
+	}
+}
+
+// Force n adopted island props to finish withering together. Measure a clone
+// and one vegetation pass, excluding setup and the rest of the tick.
+func BenchmarkW4AdoptedRetirement(b *testing.B) {
+	for _, n := range []int{0, 64, 256, 1024} {
+		b.Run(fmt.Sprintf("retired=%d", n), func(b *testing.B) {
+			s := islandState(b)
+			retired := 0
+			for i := range s.plants.Records {
+				if retired == n {
+					break
+				}
+				p := &s.plants.Records[i]
+				if _, ok := s.bundle.propIndex(contracts.SceneryID(p.ID)); !ok {
+					continue
+				}
+				if err := s.wither(p, "age"); err != nil {
+					b.Fatal(err)
+				}
+				p.ProgressPermille = 1000
+				retired++
+			}
+			if retired != n {
+				b.Fatalf("found %d adopted plants, need %d", retired, n)
+			}
+			s.orderLitter()
+			s.invalidateProjection()
+			want := len(s.plants.Records) - n
+			b.ReportAllocs()
+			for b.Loop() {
+				cp := s.Clone()
+				if err := cp.vegetationStep(&StepOutput{}); err != nil {
+					b.Fatal(err)
+				}
+				if len(cp.plants.Records) != want {
+					b.Fatalf("got %d plants, want %d", len(cp.plants.Records), want)
+				}
+			}
+		})
 	}
 }
 

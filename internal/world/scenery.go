@@ -141,13 +141,19 @@ func chunksIn(v *blocks.Volume, box blockBox) []int {
 	return out
 }
 
-// staticChunk marks chunk i's cells of every walking-blocking prop that
-// cleared does not report. A chunk with none is nil.
+// Adopted plants block walking through their current stem in plantMask.
+// Only static blockers contribute to the terrain's standability index.
+func staticBlocker(kind *contracts.SceneryKind) bool {
+	return kind.Species == nil && kind.BlocksWalking
+}
+
+// staticChunk marks chunk i's cells of each uncleared static blocker.
+// A chunk with none is nil.
 func (b *Bundle) staticChunk(i int, cleared func(prop int) bool) *cellBits {
 	o := chunkOrigin(b.start, i)
 	var bits *cellBits
 	for _, j := range b.propsByChunk[i] {
-		if b.sceneryKind(int(j)).Species != nil || !b.sceneryKind(int(j)).BlocksWalking || cleared(int(j)) {
+		if !staticBlocker(b.sceneryKind(int(j))) || cleared(int(j)) {
 			continue
 		}
 		box := b.propBoxes[j]
@@ -204,7 +210,7 @@ func (s *State) sceneryChange(prop int) contracts.SceneryChange {
 // for a prop in its bundle state, and gathersLeft only while it differs from
 // the kind's uses. Clones share the overlay, static occupancy and the index,
 // so each is replaced, never written in place. Clearing or restoring a
-// walking-blocking prop rebuilds static occupancy in each chunk its box
+// static blocker rebuilds static occupancy in each chunk its box
 // touches, then refreshes the index pages that can see it.
 func (s *State) setScenery(prop int, st sceneryState) {
 	kind := s.bundle.sceneryKind(prop)
@@ -228,7 +234,7 @@ func (s *State) setScenery(prop int, st sceneryState) {
 	}
 	s.scenery = overlay
 	s.invalidateProjection()
-	if was != st.Cleared && kind.BlocksWalking {
+	if was != st.Cleared && staticBlocker(kind) {
 		box := s.bundle.propBoxes[prop]
 		s.static = slices.Clone(s.static)
 		for _, c := range chunksIn(s.volume, box) {
@@ -253,7 +259,7 @@ func (s *State) restoreScenery(overlay []sceneryState) (bool, error) {
 			st.GathersLeft != nil && (kind.Gather == nil || *st.GathersLeft < 0 || *st.GathersLeft >= kind.Gather.Uses) {
 			return false, fmt.Errorf("world: invalid scenery state for %s", st.ID)
 		}
-		if st.Cleared && kind.BlocksWalking {
+		if st.Cleared && staticBlocker(kind) {
 			touched = append(touched, chunksIn(s.volume, s.bundle.propBoxes[prop])...)
 		}
 	}
