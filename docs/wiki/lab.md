@@ -1,4 +1,5 @@
 <script setup>
+import BasinHistory from './components/BasinHistory.vue'
 import IrrigationComparison from './components/IrrigationComparison.vue'
 </script>
 
@@ -99,6 +100,16 @@ Yes. A separate comparison used the same five weather histories for each of five
 The last stand gave every founder enough potential light at the start. In one climate, birches arrived first and trees held the majority from day 10 through day 180. In another, shrubs held it from day 3 onward. Only two pine seeds reached that opening. One expired. The other sprouted and died from nutrient stress before forming a crown.
 
 Fifteen runs missed succession. Nine missed establishment, including seven that also missed succession. The verifier now reports both failures together. See the [diagnostic index and review](/roadmap#plans-and-evidence) for the five stands.
+
+## What survives twenty years?
+
+Start with the same seven birches, seven pines and five shrubs in each basin. The two carrots in each run died in the first year. Move the slider to see how the woody plants fared under five previously studied seeds. Each seed controls weather and plant randomness.
+
+<BasinHistory />
+
+In year five, run 20261219 had no living trees, but seeds were still present. By year ten, only two basins had living trees. By year twenty, **no tree or viable tree seed remained in any basin**. Only 20261207 still had plants, with two shrubs and two shrub seeds.
+
+Floods explain many early losses. In two groves with an outlet, oaks also disappeared without a single recorded flood death. The last oak in one grove grew from 772 to 815 units of stem biomass while its condition stayed at zero. Its soil was empty, yet it held 84 unspent nutrients. The [investigation and annual counts](/roadmap#plans-and-evidence) explain why growth and stress judged the same soil differently.
 
 ## Can a pond disappear?
 

@@ -14,6 +14,8 @@ After `mise install` and `pnpm install --frozen-lockfile`, run `mise exec -- sh 
 
 **13 December 2026 · W4 vegetation is on `main`. Its ecological release gate remains open.** Freeze 2 passed all 130 controls and three island runs. All three basin runs missed the established offspring requirement. The first basin run and its repeat also failed to restore tree dominance in the gap. See the [release decision](docs/superpowers/plans/2026-12-12-world-4-vegetation.md#release-decision) and [basin evidence](docs/superpowers/plans/2026-12-12-world-4-calibration.md#freeze-2-basins).
 
+In the [twenty-year ecosystem study](docs/reviews/2026-12-13-ecosystem.md), every basin lost all trees and viable tree seeds. Four of five lost all vegetation. Two groves also lost their oaks. [Explore the annual counts](docs/wiki/lab.md#what-survives-twenty-years). W5 remains on hold while W4 nutrient stress and growth are reconciled.
+
 The [repository review and prioritized plan](docs/reviews/2026-12-13-repository-review.md) covers recovery, stream handling, vegetation evidence and Mind accounting. The stricter verifier reproduced all 90,177 daily rows. Eight of the [25 follow-up basin comparisons](docs/superpowers/evidence/2026-12-13-w4-basins.csv) passed. The [benchmark data](docs/reviews/2026-12-13-benchmarks.csv) includes checkpoint and restart measurements.
 
 In World Lab, [follow a carrot and its fertile offspring](docs/wiki/lab.md#follow-a-carrot-lineage) or [compare the same bed with and without irrigation](docs/wiki/lab.md#one-dig-two-outcomes). One dig raised the carrot’s condition from 46% to 68.7% after two simulated hours.

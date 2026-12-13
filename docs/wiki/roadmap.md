@@ -8,6 +8,8 @@
 
 The [25 follow-up comparisons](/lab#can-either-group-stay-ahead) varied the starting stand across five known climates. Eight passed. No stand passed all five climates. The [repository review and benchmarks](#plans-and-evidence) identify which failures overlap and where to investigate next.
 
+**W5 is on hold.** In [twenty-year runs](/lab#what-survives-twenty-years), every basin lost all trees and viable tree seeds. Four of five lost all vegetation. Two separate groves lost every oak. The next W4 check is whether growth and stress respond consistently to scarce nutrients. The [study and data](#plans-and-evidence) cover the last oaks and the limits of the short experiments.
+
 In the [first validation](/lab#can-trees-return-too-quickly), trees had dominated too early on the island. Both Freeze 2 island histories finished with seven living species. The first run on each landscape matched its repeat across 193 files, excluding report throughput. [Follow a carrot and its offspring](/lab#follow-a-carrot-lineage) to inspect a recorded trial.
 
 | Phase | What you can verify |

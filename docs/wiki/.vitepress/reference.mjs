@@ -5,7 +5,15 @@ import { dirname, join, relative } from 'node:path'
 const worldFile = 'worlds/island/manifest.json'
 const assetFile = 'assets/runtime/manifest.json'
 const replayFile = 'contracts/v1/fixtures/streams/breach-the-lake.jsonl'
+const resilience = [
+  ['docs/reviews/2026-12-13-ecosystem.md', 'Twenty years in the basins, two grove comparisons and the W5 decision'],
+  ['docs/superpowers/evidence/2026-12-13-resilience/annual.csv', 'Annual plant, seed and nutrient counts'],
+  ['docs/superpowers/evidence/2026-12-13-resilience/fates.csv', 'Species losses, germinations and returns from seed'],
+  ['docs/superpowers/evidence/2026-12-13-resilience/roots.csv', 'Root zones and reserves before 205 tree deaths'],
+  ['docs/superpowers/evidence/2026-12-13-resilience/runs.csv', 'Seven long runs, hashes and conservation checks'],
+]
 const sources = [
+  ...resilience.map(([file]) => file),
   'docs/reviews/2026-12-13-repository-review.md', 'docs/reviews/2026-12-13-benchmarks.csv',
   'docs/superpowers/evidence/2026-12-13-w4-basins.csv', 'cmd/worldlab/vegetation_verify_gates.go',
   'scripts/verify-vegetation.sh', 'internal/store/worldlog.go', 'internal/store/filelog/filelog.go',
@@ -204,6 +212,7 @@ function buildReference(root) {
     indexModels: table(['Model','Category','Triangles','Clips'],assets.map(a => [
       '<a href="./models.html?asset=' + encodeURIComponent(a.assetId) + '#model-viewer" target="_self">' + a.assetId + '</a>',a.category,a.runtime?.triangles ?? '—',a.animationClips.map(c=>c.name).join(', ') || '—'])),
     references: [
+      ...resilience.map(([file, label]) => source(file, label)),
       source('docs/reviews/2026-12-13-repository-review.md', 'Post-W4 repository review, priorities and verification commands'),
       source('docs/reviews/2026-12-13-benchmarks.csv', '97 benchmark samples including checkpoint and replay measurements'),
       source('docs/superpowers/evidence/2026-12-13-w4-basins.csv', '25 basin comparisons across five starting stands'),
