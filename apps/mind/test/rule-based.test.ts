@@ -117,6 +117,17 @@ describe("RuleBasedMindProvider works blocks and scenery", () => {
     expect(actions).toEqual([{ kind: "gather", sceneryId: "scn_000902", itemType: "material.sap" }]);
   });
 
+  it("breaks equal-distance ties by numeric scenery ID after six digits", async () => {
+    const actions = await decide(satisfied((o) => {
+      const plant = { kind: "flora.apple", clearable: true, gatherable: true, stage: "fruiting" } as const;
+      o.scenery = [
+        { ...plant, id: "scn_1000000", position: at(1, 0), products: [{ itemType: "food.apple", fill: "full" }] },
+        { ...plant, id: "scn_999999", position: at(-1, 0), products: [{ itemType: "material.sap", fill: "partial" }] },
+      ];
+    }));
+    expect(actions).toEqual([{ kind: "gather", sceneryId: "scn_999999", itemType: "material.sap" }]);
+  });
+
   it("digs the nearest reachable diggable block that is not its own support", async () => {
     const stone = { x: 276, y: 18, z: 235 };
     const actions = await decide(

@@ -237,14 +237,13 @@ it("maps dig, build_block, clear and scenery gather drafts", async () => {
   expect(res.outcome === "failure" && res.code).toBe("invalid_output");
 });
 
-describe("plant gather proposals", () => {
-  async function gather(itemType: string | null) {
-    const sceneryId = "scn_000042";
+describe("gather proposals", () => {
+  async function gather(itemType: string | null, id = "scn_000042") {
     const req = budgeted((r) => {
       r.budget!.maxAttempts = 1;
       r.observation.availableActions = [{ kind: "gather", targetEntityIds: [] }];
       r.observation.scenery = [{
-        id: sceneryId, kind: "flora.apple", position: r.observation.self.transform.position,
+        id: "scn_000042", kind: "flora.apple", position: r.observation.self.transform.position,
         gatherable: true, clearable: true, stage: "fruiting",
         products: [
           { itemType: "food.apple", fill: "full" },
@@ -252,10 +251,16 @@ describe("plant gather proposals", () => {
           { itemType: "seed.apple", fill: "empty" },
         ],
       }];
+      const prop = { kind: "scenery.quarry", position: r.observation.self.transform.position, clearable: false };
+      r.observation.scenery.push(
+        { ...prop, id: "scn_000043", gatherable: true },
+        { ...prop, id: "scn_000044", gatherable: false },
+      );
     });
     const d = draft();
-    d.actions = [{ ...d.actions[0]!, kind: "gather", targetEntityId: null, position: null, sceneryId, itemType, maxQuantity: 2 }];
-    const result = await make(new MockClient(ok(JSON.stringify(d)))).decide(req, signal);
+    const target = id.startsWith("ent_") ? { targetEntityId: id, sceneryId: null } : { targetEntityId: null, sceneryId: id };
+    d.actions = [{ ...d.actions[0]!, kind: "gather", ...target, position: null, itemType, maxQuantity: 2 }];
+    const result = await make(new MockClient(ok(JSON.stringify(d)))).decide(parse("DecisionRequest", req), signal);
     expectValid(result);
     return result;
   }
@@ -270,5 +275,17 @@ describe("plant gather proposals", () => {
   it.each([null, "seed.apple", "food.berry"])("rejects a missing or unavailable selection %s", async (itemType) => {
     const result = await gather(itemType);
     expect(result.outcome === "failure" && result.code).toBe("invalid_output");
+  });
+
+  it("allows a gatherable prop without a product selector", async () => {
+    const result = await gather(null, "scn_000043");
+    expect(result.outcome === "proposal" && result.actions).toEqual([
+      { kind: "gather", sceneryId: "scn_000043", maxQuantity: 2 },
+    ]);
+  });
+
+  it.each(["scn_000044", "scn_000045", "ent_000010"])("rejects an unavailable gather target %s", async (id) => {
+    const result = await gather(null, id);
+    expect(result).toMatchObject({ outcome: "failure", code: "invalid_output", usage: { attempts: [{ status: "invalid_output" }] } });
   });
 });

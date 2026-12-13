@@ -1,3 +1,4 @@
+import { comparePlantKeys } from "@symbios/contracts";
 import type {
   ActionKind,
   ActionParams,
@@ -169,7 +170,7 @@ function reachable(obs: Observation, match: (s: ObservedScenery) => boolean): Ob
   const from = obs.self.transform.position;
   return obs.scenery
     .filter((s) => match(s) && dist2(from, s.position) <= REACH_METERS * REACH_METERS)
-    .sort((a, b) => dist2(from, a.position) - dist2(from, b.position) || (a.id < b.id ? -1 : 1))[0];
+    .sort((a, b) => dist2(from, a.position) - dist2(from, b.position) || comparePlantKeys(a.id, b.id))[0];
 }
 
 function dist2(a: Vec3, b: Vec3): number {
