@@ -224,6 +224,9 @@ func (a *inspection) attribute(s c.LabVegetationSample) error {
 			if h == nil || from.CohortTick != s.Tick || emitted[id] != from.Ordinal || from.Ordinal+n > p.SeedsPerRelease {
 				return fmt.Errorf("invalid release from %s", id)
 			}
+			if kind != "release" && !validSeedLoss(p, pos, kind == "off_map", a.terrain) {
+				return fmt.Errorf("impossible %s loss from %s at %v", kind, id, pos)
+			}
 			emitted[id] += n
 			bill("crop/seed")
 			if kind == "off_map" {

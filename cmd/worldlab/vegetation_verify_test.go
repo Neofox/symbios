@@ -6,6 +6,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -436,6 +437,71 @@ func TestW4VerificationSeedFlight(t *testing.T) {
 	profile.DispersalRadius = 2
 	if validLanding(profile, from, bed(4, 1, 2), corner) {
 		t.Error("accepted blocked diagonal with no legal longer draw")
+	}
+}
+
+func TestW4VerificationSeedLoss(t *testing.T) {
+	// Fruit at (14,6,8) over a flat grass bed. With a width of 16
+	// and radius two, only the due-east draw can cross the boundary.
+	wall := []world.Cell{{X: 15, Y: 6, Z: 8}}
+	cover := []world.Cell{{X: 14, Y: 5, Z: 8}}
+	// A diagonal cannot reach this stone. The longer (2,-1) draw
+	// clips against the second wall and drops onto it.
+	corner := []world.Cell{{X: 14, Y: 6, Z: 7}, {X: 16, Y: 6, Z: 7}, {X: 15, Y: 5, Z: 7}}
+	for _, tc := range []struct {
+		name, cause string
+		width       int
+		radius      int64
+		stone       []world.Cell
+		valid       bool
+	}{
+		{"inland", "off_map", 32, 2, nil, false},
+		{"edge", "off_map", 16, 2, nil, true},
+		{"short", "off_map", 16, 1, nil, false},
+		{"wall", "off_map", 16, 2, wall, false},
+		{"covered source", "off_map", 16, 2, cover, false},
+		{"no launch", "placement", 16, 2, cover, true},
+		{"all grass", "placement", 32, 2, nil, false},
+		{"exit is not litter", "placement", 16, 2, nil, false},
+		{"wall returns to grass", "placement", 16, 2, wall, false},
+		{"stone above grass", "placement", 32, 2, []world.Cell{{X: 15, Y: 5, Z: 8}}, true},
+		{"blocked stone", "placement", 32, 2, corner, false},
+		{"clipped onto stone", "placement", 32, 3, corner, true},
+		{"zero radius", "placement", 32, 0, nil, true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			sp := c.SpeciesProfile{AllowedSoils: []c.BlockMaterialSlug{"grass"}, DispersalRadius: tc.radius,
+				Stages: []c.StageProfile{{Stage: "fruiting", Height: 2}}, SeedsPerRelease: 1, SeedMass: 2, SeedNutrients: 1}
+			r := &vegetationRun{species: map[c.Slug]c.SpeciesProfile{"flora.oak": sp}}
+			a := inspection{run: r, proof: newArmProof(r.report)}
+			a.terrain = func(p world.Cell) world.LabTerrainCell {
+				if p.X < 0 || p.X >= tc.width || p.Z < 0 || p.Z >= 16 || p.Y < 0 || p.Y >= 16 {
+					return world.LabTerrainCell{}
+				}
+				if slices.Contains(tc.stone, p) {
+					return world.LabTerrainCell{Inside: true, Solid: true}
+				}
+				return world.LabTerrainCell{Inside: true, Solid: p.Y == 4, Soil: "grass"}
+			}
+			b := &a.receipts
+			b.owners = map[c.PlantKey]*history{"scn_000001": {species: "flora.oak", pos: bed(14, 4, 8), stage: "fruiting"}}
+			b.counts = map[populationKey]*c.LabSpeciesPopulation{}
+			b.gross = map[string]amount{"crop/seed": {2, 1}}
+			sample := c.LabVegetationSample{Tick: 3000}
+			if tc.cause == "off_map" {
+				b.gross["seed/off_map"] = amount{2, 1}
+				sample.Budget.OffMapSeeds = 1
+			} else {
+				b.gross["seed/litter"] = amount{2, 1}
+				sample.Budget.SurplusSeeds = 1
+			}
+			row := "3000," + tc.cause + ",scn_000001,flora.oak,14,4,8,1,2,1,,3000,0,,,,,\n"
+			a.causes = &evidenceRows{reader: csv.NewReader(strings.NewReader(row))}
+			a.causes.advance()
+			if err := a.attribute(sample); (err == nil) != tc.valid {
+				t.Fatalf("%s receipt: want valid=%v, got %v", tc.cause, tc.valid, err)
+			}
+		})
 	}
 }
 

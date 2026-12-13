@@ -104,20 +104,11 @@ func (b *receiptBook) removeSeed(k c.LabTraceSelection) {
 	b.regions(pos, k.Species, func(key populationKey) { b.population(key).Seeds-- })
 }
 
-// Receipts give the landing, not the random draw. Check that at least one
-// legal nonzero draw can reach it, including draws clipped by a wall.
 // Probe the most recent restored terrain. Solid edits have their own pins.
-func validLanding(p c.SpeciesProfile, from, to c.BlockPos, terrain func(world.Cell) world.LabTerrainCell) bool {
-	dx, dz, r := to.X-from.X, to.Z-from.Z, p.DispersalRadius
-	if dx < -r || dx > r || dz < -r || dz > r || dx*dx+dz*dz > r*r {
-		return false
-	}
-	if terrain == nil {
-		return false
-	}
+func seedLaunch(p c.SpeciesProfile, from c.BlockPos, terrain func(world.Cell) world.LabTerrainCell) (world.Cell, bool) {
 	start := cellAt(from)
-	if !terrain(start).Solid {
-		return false
+	if terrain == nil || !terrain(start).Solid {
+		return start, false
 	}
 	for _, stage := range p.Stages {
 		if stage.Stage != "fruiting" {
@@ -131,7 +122,21 @@ func validLanding(p c.SpeciesProfile, from, to c.BlockPos, terrain func(world.Ce
 			}
 			start = next
 		}
-		break
+		return start, true
+	}
+	return start, false
+}
+
+// Receipts give the landing, not the random draw. Check that at least one
+// legal nonzero draw can reach it, including draws clipped by a wall.
+func validLanding(p c.SpeciesProfile, from, to c.BlockPos, terrain func(world.Cell) world.LabTerrainCell) bool {
+	dx, dz, r := to.X-from.X, to.Z-from.Z, p.DispersalRadius
+	if dx < -r || dx > r || dz < -r || dz > r || dx*dx+dz*dz > r*r {
+		return false
+	}
+	start, ok := seedLaunch(p, from, terrain)
+	if !ok {
+		return false
 	}
 	// Drop from the launch height onto the first solid face. A buried
 	// soil block or a different material cannot receive a viable lot.
@@ -149,7 +154,7 @@ func validLanding(p c.SpeciesProfile, from, to c.BlockPos, terrain func(world.Ce
 	// Most landings come from the direct draw. If it fails, a longer
 	// vector may enter the target cell along a different line and stop
 	// there. The species radius is bounded to sixteen blocks.
-	if (dx != 0 || dz != 0) && flightEndsAt(start, bed, int(dx), int(dz), terrain) {
+	if (dx != 0 || dz != 0) && flightEnd(start, int(dx), int(dz), terrain) == bed {
 		return true
 	}
 	for x := -r; x <= r; x++ {
@@ -157,8 +162,51 @@ func validLanding(p c.SpeciesProfile, from, to c.BlockPos, terrain func(world.Ce
 			if x*x+z*z <= dx*dx+dz*dz || x*x+z*z > r*r {
 				continue
 			}
-			if flightEndsAt(start, bed, int(x), int(z), terrain) {
+			if flightEnd(start, int(x), int(z), terrain) == bed {
 				return true
+			}
+		}
+	}
+	return false
+}
+
+// Loss receipts have no target. At least one legal draw must allow the
+// reported exit or an in-bounds drop without a usable first solid face.
+func validSeedLoss(p c.SpeciesProfile, from c.BlockPos, offMap bool, terrain func(world.Cell) world.LabTerrainCell) bool {
+	start, ok := seedLaunch(p, from, terrain)
+	if !ok {
+		return false
+	}
+	r := int(p.DispersalRadius)
+	if r == 0 || start.Y == int(from.Y) {
+		return !offMap
+	}
+	for dx := -r; dx <= r; dx++ {
+		for dz := -r; dz <= r; dz++ {
+			if d := dx*dx + dz*dz; d == 0 || d > r*r {
+				continue
+			}
+			// In a rectangular volume, only rays aimed outside can exit.
+			// A wall can still clip one onto an unsuitable face inside.
+			if offMap && terrain(world.Cell{X: start.X + dx, Y: start.Y, Z: start.Z + dz}).Inside {
+				continue
+			}
+			end := flightEnd(start, dx, dz, terrain)
+			cell := terrain(end)
+			if !cell.Inside {
+				if offMap {
+					return true
+				}
+				continue
+			}
+			if !offMap {
+				for end.Y > 0 && !cell.Solid {
+					end.Y--
+					cell = terrain(end)
+				}
+				if !cell.Solid || !slices.Contains(p.AllowedSoils, cell.Soil) {
+					return true
+				}
 			}
 		}
 	}
@@ -168,8 +216,9 @@ func validLanding(p c.SpeciesProfile, from, to c.BlockPos, terrain func(world.Ce
 // Walk the horizontal ray from one cell centre to another. Each successive
 // face crossing is a half step, then full steps along that axis. Scale both
 // times by 2*|dx|*|dz| for exact corner ties. A zero component keeps the
-// other axis's crossing time at zero, so only that axis advances.
-func flightEndsAt(pos, target world.Cell, dx, dz int, terrain func(world.Cell) world.LabTerrainCell) bool {
+// other axis's crossing time at zero, so only that axis advances. An exit
+// returns the first cell outside the volume.
+func flightEnd(pos world.Cell, dx, dz int, terrain func(world.Cell) world.LabTerrainCell) world.Cell {
 	sx, sz := cmp.Compare(dx, 0), cmp.Compare(dz, 0)
 	nx, nz := dx*sx, dz*sz
 	endX, endZ := pos.X+dx, pos.Z+dz
@@ -191,12 +240,12 @@ func flightEndsAt(pos, target world.Cell, dx, dz int, terrain func(world.Cell) w
 		}
 		cell := terrain(next)
 		if !cell.Inside {
-			return false
+			return next
 		}
 		if cell.Solid {
 			break
 		}
 		pos = next
 	}
-	return pos == target
+	return pos
 }
