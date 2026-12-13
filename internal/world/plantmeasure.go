@@ -314,16 +314,16 @@ func (s *State) LabSeedReach(owner c.PlantKey, faces []c.BlockPos) bool {
 	if start.Y == int(p.Support.Y) {
 		return false
 	}
-	for _, face := range faces {
-		dx, dz := int(face.X)-start.X, int(face.Z)-start.Z
-		r := int(sp.DispersalRadius)
-		if dx*dx+dz*dz > r*r || dx == 0 && dz == 0 {
+	// A longer draw may clip onto a face even when the direct
+	// diagonal hits a corner. Enumerate the same bounded disk as
+	// seedFlight, without advancing the population RNG.
+	for _, offset := range seedDisks[sp.DispersalRadius] {
+		landing, off := s.seedLanding(start, offset.x, offset.z)
+		if off || !slices.Contains(faces, landing) {
 			continue
 		}
-		if landing, off := s.seedLanding(start, dx, dz); !off && landing == face {
-			if pos, ok := s.LabHabitat(int(face.X), int(face.Z), p.Species); ok && pos == face {
-				return true
-			}
+		if pos, ok := s.LabHabitat(int(landing.X), int(landing.Z), p.Species); ok && pos == landing {
+			return true
 		}
 	}
 	return false

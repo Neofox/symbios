@@ -395,3 +395,33 @@ func TestW4SeedsPopulationStall(t *testing.T) {
 		t.Fatal("stalled recruitment spent stock or identity", pop.transitions)
 	}
 }
+
+func TestW4LabSeedReachClippedFlight(t *testing.T) {
+	m, cat := fieldTestInputs(t)
+	cat.Assets = append(cat.Assets, c.AssetDefinition{AssetID: "flora.test", Footprint: c.GridFootprint{Width: 1, Depth: 1}})
+	e := c.Entity{ID: "ent_test", Kind: c.EntityKindFlora, AssetID: "flora.test", Transform: c.Transform{Position: c.Vec3{X: -6.75, Y: 1, Z: 1.25}}, Growth: &c.Growth{Stage: "mature", Progress: .25}}
+	seedTestPlants(t, &m, []c.Entity{e})
+	sp := &m.Vegetation.Species[0]
+	for i := range sp.Stages {
+		sp.Stages[i].Width = 1
+		sp.Stages[i].Depth = 1
+	}
+	// The direct diagonal hits a corner. Only a longer flight can
+	// reach the neighbour and clip against the second wall.
+	for _, radius := range []int64{2, 3} {
+		sp.DispersalRadius = radius
+		s := liquidTestState(t, m, cat, func(x, y, z int) uint16 {
+			if y == 3 && z == 2 && (x == 3 || x == 5) {
+				return bt.Stone
+			}
+			return fieldTestFill(x, y, z)
+		}, nil, e)
+		face := blockPos(4, 1, 2)
+		if actual, ok := s.LabHabitat(4, 2, sp.Slug); !ok || actual != face {
+			t.Fatal("bad habitat", actual, ok)
+		}
+		if got := s.LabSeedReach("ent_test", []c.BlockPos{face}); got != (radius == 3) {
+			t.Errorf("radius %d: reach %v = %t", radius, face, got)
+		}
+	}
+}
