@@ -27,7 +27,7 @@ In the [first validation](/lab#can-trees-return-too-quickly), trees had dominate
 | W3.1 · Complete worlds | All 96 CSVs and 24 event digests matched W3. Water and nutrients balanced in 28,517 samples. |
 | W4 · Vegetation | Competing roots share limited water and nutrients. A seed can establish on a vacant support and later shade a neighbor. |
 | W4.1 · Nutrient reserves | Free reserves buffer a shortage. Litter returns nutrients through local decay. |
-| Drainage correction | Liquid law 6 compares outlet surfaces and keeps the shallow pool checks from law 5. Start with an empty store. |
+| Drainage correction | Liquid law 7 shares capacity across falls and dry outlets, including after pools merge. Start with an empty store. |
 
 The W3.1 checks covered ten controlled cases, two full simulated years in the alternate basins and a 60,000-tick sample of Genesis Island. The original W3 release also ran two years on the island.
 

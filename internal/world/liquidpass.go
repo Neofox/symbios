@@ -340,6 +340,7 @@ func (p *liquidPass) lip(c Cell, f frontier) passOutcome {
 	if !p.admit(f.Landing) {
 		return budgetSpent
 	}
+	p.t.recordSpill(x.idOf(b), share)
 	if fixedLevel(x.kindOf(b)) {
 		p.run.ledger.out(x.kindOf(b), share)
 	} else {
@@ -353,13 +354,9 @@ func (p *liquidPass) lip(c Cell, f frontier) passOutcome {
 	return settledCell
 }
 
-// pourShare is lip c's own share of claimant b's spill (I8): the spill law
-// over b's lips counted at its start-of-step level (I15), this lip included,
-// with the spill level they give, divided evenly over the counted lips. A
-// fixed-level body pours what it can emit less what phase 1 already sent
-// through its falls this step. A lip's portion with no fall pours at its
-// landing; the remainder of the division stays in the body. counted is false
-// when c itself does not count.
+// Each dry lip gets its integer share of the whole step's supply
+// (I8, I15). Falls and earlier pours have already spent part of it.
+// Newly discovered lips may change the share, but cannot renew the cap.
 func (p *liquidPass) pourShare(b bodySlot, c Cell) (share int64, counted bool) {
 	x := p.t.s.liquids.index
 	start := p.t.startLevel(b)
@@ -374,17 +371,26 @@ func (p *liquidPass) pourShare(b bodySlot, c Cell) (share int64, counted bool) {
 			lowest = min(lowest, l.Y)
 		}
 	}
-	var m int64
-	if fixedLevel(x.kindOf(b)) {
-		m = emitted(p.t.mustPrior(x.idOf(b)), p.spec, lipCells) - p.t.released[x.idOf(b)]
-	} else {
-		spill := x.bottom(lowest) + p.spec.SpillHeadMm
-		m = min(x.litersOf(b)-blocks.LitersAt(x.baseMm, x.layers(b), spill), p.spec.Cap*lipCells)
-	}
-	if m <= 0 {
+	id := x.idOf(b)
+	used := p.t.released[id]
+	capacity := p.spec.Cap * lipCells
+	left := capacity - used.total
+	if left <= 0 {
 		return 0, true
 	}
-	return m / lipCells, true
+	if fixedLevel(x.kindOf(b)) {
+		supply := emitted(p.t.mustPrior(id), p.spec, lipCells)
+		return max(0, min(supply/lipCells, supply-used.own, left)), true
+	}
+	spill := x.bottom(lowest) + p.spec.SpillHeadMm
+	excess := x.litersOf(b) - blocks.LitersAt(x.baseMm, x.layers(b), spill)
+	if excess <= 0 {
+		return 0, true
+	}
+	// The source has already been debited. Add those litres back
+	// only for the division so successive lips get equal shares.
+	portion := min(excess+used.total, capacity) / lipCells
+	return min(portion, excess, left), true
 }
 
 // fill writes cell c as body b's liquid: a spread, a connecting write (I7)

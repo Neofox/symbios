@@ -248,3 +248,151 @@ func TestSpringPourIsCappedByItsRelease(t *testing.T) {
 	requireLedger(t, s, start)
 	requireRestores(t, s, "the spring step")
 }
+
+// Four water cells occupy one square metre, with separate dry landings
+// to the west and east. Each millimetre above the lip funds one litre.
+func TestSpillSharesAcrossDryLips(t *testing.T) {
+	for _, tc := range []struct {
+		name           string
+		excess         int64
+		spring, spread bool
+	}{
+		{"at head", 0, false, false},
+		{"two litres", 2, false, false},
+		{"even", 100, false, false},
+		{"remainder", 101, false, false},
+		{"spring", 0, true, false},
+		{"spring reaches new outlets", 0, true, true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			cells := map[Cell]uint16{}
+			stone := blockBox{min: Cell{4, 2, 7}, max: Cell{11, 4, 9}}
+			stone.each(func(c Cell) { cells[c] = bt.Stone })
+			for x := 6; x <= 9; x++ {
+				cells[Cell{x, 4, 8}] = bt.Water
+			}
+			for _, x := range []int{5, 10} {
+				for y := 2; y <= 4; y++ {
+					cells[Cell{x, y, 8}] = air
+				}
+			}
+			source := pool("wb_source", Cell{7, 4, 8}, nil, []int32{0, 0, 0, 0, 4}, 2375+tc.excess)
+			if tc.spring {
+				source.Kind = contracts.WaterBodyKindSpring
+				source.VolumeLiters = nil
+				source.InflowLitersPerTick = new(int64(40))
+			}
+			if tc.spread {
+				// The spring spreads onto two stone shoulders before discovering
+				// the drops. The second discovery must not renew its allowance.
+				cells[Cell{6, 4, 8}] = air
+				cells[Cell{9, 4, 8}] = air
+			}
+			s := liquidWorld(t, cells, []contracts.WaterBody{source})
+			opening := finiteLiters(s)
+			stepToWater(t, s)
+			requireLedger(t, s, opening)
+			share := tc.excess / 2
+			if tc.spring {
+				share = 100
+				if out := s.LiquidLedger("water").SpringOut; out != 200 || finiteLiters(s) != 200 {
+					t.Fatalf("spring released %d L, finite %d L, want 200 L", out, finiteLiters(s))
+				}
+			} else if got := *bodyOf(t, s, source.ID).VolumeLiters; got != opening-2*share {
+				t.Fatalf("source kept %d L, want %d L", got, opening-2*share)
+			}
+			if !tc.spread && share > 0 {
+				for _, x := range []int{5, 10} {
+					b := s.liquids.index.slotAt(Cell{x, 2, 8})
+					if b == 0 || s.liquids.index.litersOf(b) != share {
+						t.Fatalf("landing x=%d, want %d L: %s", x, share, jsonOf(t, s.volume.Water()))
+					}
+				}
+			}
+			r := requireRestores(t, s, "after first pours")
+			for _, w := range []*State{s, r} {
+				stepToWater(t, w)
+				requireLedger(t, w, opening)
+			}
+			if hash(t, s) != hash(t, r) {
+				t.Fatal("spill diverged after restore")
+			}
+		})
+	}
+}
+
+// The existing fall receives the entire two-lip allowance in phase 1.
+// A layer scan or a merge can bring the dry lip back to the dirty pass.
+// Neither may spend the same allowance a second time.
+func TestDryLipSharesStepCapWithFall(t *testing.T) {
+	for _, tc := range []struct {
+		name                 string
+		merge, spring, extra bool
+	}{
+		{"layer scan", false, false, false},
+		{"merge into pool", true, false, false},
+		{"merge into spring", true, true, false},
+		{"spring with spare outlet", true, true, true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			cells := map[Cell]uint16{}
+			stone := blockBox{min: Cell{4, 2, 5}, max: Cell{23, 4, 14}}
+			west := blockBox{min: Cell{5, 4, 6}, max: Cell{12, 4, 13}}
+			east := blockBox{min: Cell{14, 4, 6}, max: Cell{21, 4, 11}}
+			stone.each(func(c Cell) { cells[c] = bt.Stone })
+			west.each(func(c Cell) { cells[c] = bt.Water })
+			east.each(func(c Cell) { cells[c] = bt.Water })
+			if tc.extra {
+				for y := 2; y <= 4; y++ {
+					cells[Cell{4, y, 12}] = air
+				}
+			}
+			for _, z := range []int{8, 10} {
+				for y := 2; y <= 4; y++ {
+					cells[Cell{22, y, z}] = air
+				}
+			}
+			cells[Cell{22, 2, 8}] = bt.Water
+			sea := contracts.WaterBody{ID: "wb_sea", Kind: contracts.WaterBodyKindSea, Anchor: posOf(Cell{22, 2, 8}), LevelMm: 1375, Falls: []contracts.WaterFall{}}
+			a := pool("wb_a", Cell{5, 4, 8}, nil, []int32{0, 0, 0, 0, 64}, 2401)
+			if tc.spring {
+				a.Kind, a.VolumeLiters = contracts.WaterBodyKindSpring, nil
+				a.InflowLitersPerTick = new(int64(40))
+			}
+			level := int64(2520)
+			if tc.merge {
+				// A fills the gap and inherits B's outlets after B has spilled.
+				cells[Cell{13, 4, 8}] = air
+				level = 2480
+			}
+			b := pool("wb_b", Cell{14, 4, 8}, nil, []int32{0, 0, 0, 0, 48}, level)
+			b.Falls = []contracts.WaterFall{{At: posOf(Cell{21, 4, 8}), To: sea.ID}}
+			s := liquidWorld(t, cells, []contracts.WaterBody{a, b, sea})
+			opening := finiteLiters(s)
+			stepToWater(t, s)
+			requireLedger(t, s, opening)
+			want := 2 * waterSpec(t, s).Cap
+			if _, present := s.liquids.index.slotOf(b.ID); present == tc.merge {
+				t.Fatalf("expected merge %t, wb_b present %t", tc.merge, present)
+			}
+			if received := s.LiquidLedger("water").SeaIn; received != want {
+				t.Fatalf("sea received %d L, want %d L", received, want)
+			}
+			// A third lip leaves room for the spring's own 200 L supply.
+			// Its two dry landings get one third each. B's release used
+			// lip capacity but did not use up the spring's inflow.
+			share := int64(0)
+			if tc.extra {
+				share = 200 / 3
+			}
+			for _, c := range []Cell{{22, 2, 10}, {4, 2, 12}} {
+				x := s.liquids.index
+				slot := x.slotAt(c)
+				if (slot == 0 && share != 0) || (slot != 0 && x.litersOf(slot) != share) {
+					t.Fatalf("landing %v, want %d L: %s", c, share, jsonOf(t, s.volume.Water()))
+				}
+			}
+			requireRestores(t, s, "after the spill")
+		})
+	}
+}

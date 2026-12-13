@@ -9,6 +9,17 @@ import (
 	"symbios/internal/blocks"
 )
 
+// A merge inherits the absorbed body's used lip capacity. Only water
+// released by the spring itself counts against its own inflow.
+type spillUse struct{ total, own int64 }
+
+func (t *liquidTick) recordSpill(id contracts.WaterBodyID, litres int64) {
+	used := t.released[id]
+	used.own += litres
+	used.total += litres
+	t.released[id] = used
+}
+
 // spillPlan is a body's counted lips shared across its falls (W3, I6, I15).
 type spillPlan struct {
 	falls    []contracts.WaterFall // fallsOf, in canonical order
@@ -130,7 +141,6 @@ func (t *liquidTick) spill(spec liquidSpec, run *liquidRun) {
 		var m int64
 		if fixedLevel(x.kindOf(b)) {
 			m = run.ledger.release(t.mustPrior(x.idOf(b)), spec, p.lipCells)
-			t.released[x.idOf(b)] += m
 		} else {
 			m = min(t.liters[b-1]-blocks.LitersAt(x.baseMm, x.layers(b), p.spill), spec.Cap*p.lipCells)
 			if m <= 0 {
@@ -138,6 +148,7 @@ func (t *liquidTick) spill(spec liquidSpec, run *liquidRun) {
 			}
 			t.liters[b-1] -= m
 		}
+		t.recordSpill(x.idOf(b), m)
 		for j, share := range p.shares(m) {
 			if share == 0 {
 				continue

@@ -83,7 +83,7 @@ func (LiquidSystem) Name() string { return "liquids" }
 // so any other phase would leave the kernel stepping it only on ticks where
 // no liquid is due, and the water would stop.
 func (LiquidSystem) Spec() SystemSpec {
-	return SystemSpec{Version: 6, After: []string{"rain", "soil"},
+	return SystemSpec{Version: 7, After: []string{"rain", "soil"},
 		Reads:  []Facet{FacetBlocks, FacetLiquids, FacetLiquidInputs, FacetEntities, FacetFields},
 		Writes: []Facet{FacetBlocks, FacetLiquids, FacetFields},
 		Emits:  []string{"blocks_changed"}}
@@ -211,9 +211,9 @@ type liquidTick struct {
 	writes int                   // the writes admitted (W9)
 	pools  []poolOffer           // offers needing a new cell in this liquid's dirty pass
 	visits int                   // the split visits spent (W9)
-	// released is what each fixed-level body sent through its falls in
-	// phase 1, which its pours in phase 3 may not send again (a lookup only).
-	released map[contracts.WaterBodyID]int64
+	// Litres already sent through falls or poured at dry landings this
+	// step. Use IDs because a merge may free and reuse a slot.
+	released map[contracts.WaterBodyID]spillUse
 	touched  []int                                           // ascending: the chunks the admitted writes can touch (W9)
 	merged   map[contracts.WaterBodyID]contracts.WaterBodyID // absorbed → survivor, this tick (W5)
 	changes  []contracts.BlockCellChange
@@ -229,7 +229,7 @@ type liquidReads struct{ cells []int32 }
 func (s *State) newLiquidTick(limits liquidLimits) *liquidTick {
 	x := s.liquids.index
 	t := &liquidTick{s: s, limits: limits, before: s.volume.Water(), batch: s.newCellBatch(), merged: map[contracts.WaterBodyID]contracts.WaterBodyID{},
-		released: map[contracts.WaterBodyID]int64{}}
+		released: map[contracts.WaterBodyID]spillUse{}}
 	for _, w := range t.before {
 		b, ok := x.slotOf(w.ID)
 		if !ok {
