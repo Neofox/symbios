@@ -37,8 +37,6 @@ function send(res: ServerResponse, status: number, body: unknown): void {
   const text = JSON.stringify(body);
   res.writeHead(status, {
     "content-type": "application/json",
-    "cache-control": "no-store",
-    "x-content-type-options": "nosniff",
     "content-length": Buffer.byteLength(text),
   });
   res.end(text);
@@ -52,7 +50,7 @@ async function readBody(req: IncomingMessage): Promise<string> {
     if (size > MAX_BODY_BYTES) throw new HttpError(413, "bad_request", "request body too large");
     chunks.push(chunk);
   }
-  return Buffer.concat(chunks).toString("utf8");
+  return new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(Buffer.concat(chunks));
 }
 
 /**
@@ -66,6 +64,9 @@ export function createMindServer(opts: MindServerOptions): Server {
   const log = opts.log ?? (() => {});
 
   const server = createServer(async (req, res) => {
+    res.setHeader("cache-control", "no-store");
+    res.setHeader("x-content-type-options", "nosniff");
+    res.setHeader("referrer-policy", "no-referrer");
     try {
       const url = new URL(req.url ?? "/", "http://mind.invalid");
       if (url.pathname === "/healthz" && req.method === "GET") {
@@ -80,7 +81,8 @@ export function createMindServer(opts: MindServerOptions): Server {
       if (!auth.startsWith("Bearer ") || !timingSafeEqual(want, have)) {
         throw new HttpError(401, "unauthorized", "missing or invalid token");
       }
-      if (!(req.headers["content-type"] ?? "").startsWith("application/json")) {
+      const mediaType = req.headers["content-type"]?.split(";", 1)[0]?.trim().toLowerCase();
+      if (mediaType !== "application/json") {
         throw new HttpError(415, "bad_request", "content-type must be application/json");
       }
 

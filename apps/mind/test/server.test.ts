@@ -18,13 +18,13 @@ beforeAll(async () => {
 });
 afterAll(() => new Promise<void>((resolve) => server.close(() => resolve())));
 
-async function post(body: string, token = TOKEN) {
+async function post(body: string | Buffer, token = TOKEN, contentType = "application/json") {
   const res = await fetch(`${base}/v1/decisions`, {
     method: "POST",
-    headers: { "content-type": "application/json", authorization: `Bearer ${token}` },
+    headers: { "content-type": contentType, authorization: `Bearer ${token}` },
     body,
   });
-  return { status: res.status, json: (await res.json()) as unknown };
+  return { status: res.status, headers: res.headers, json: (await res.json()) as unknown };
 }
 
 describe("mind HTTP server", () => {
@@ -32,6 +32,34 @@ describe("mind HTTP server", () => {
     const { status, json } = await post(JSON.stringify(request("rule-based-no-budget")));
     expect(status).toBe(200);
     expect(validate("DecisionResult", json).ok).toBe(true);
+  });
+
+  it("applies the response policy to health, decision and error replies", async () => {
+    const health = await fetch(`${base}/healthz`);
+    expect(await health.text()).toBe("ok\n");
+    const ok = await post(JSON.stringify(request("rule-based-no-budget")));
+    const bad = await post("{}");
+    for (const { headers } of [health, ok, bad]) {
+      expect(headers.get("cache-control")).toBe("no-store");
+      expect(headers.get("x-content-type-options")).toBe("nosniff");
+      expect(headers.get("referrer-policy")).toBe("no-referrer");
+    }
+  });
+
+  it("matches the JSON media type exactly, ignoring case and parameters", async () => {
+    const body = JSON.stringify(request("rule-based-no-budget"));
+    expect((await post(body, TOKEN, "application/json-patch+json")).status).toBe(415);
+    expect((await post(body, TOKEN, "Application/JSON; charset=utf-8")).status).toBe(200);
+  });
+
+  it("rejects invalid UTF-8 inside an otherwise valid request", async () => {
+    const req = request("rule-based-no-budget");
+    req.identity.name = "utf8-sentinel";
+    const body = Buffer.from(JSON.stringify(req));
+    body[body.indexOf(req.identity.name)] = 0xff;
+    const res = await post(body);
+    expect(res.status).toBe(400);
+    expect(res.json).toMatchObject({ code: "bad_request" });
   });
 
   it("rejects bad tokens, bad bodies, wrong versions and oversize bodies with ApiErrors", async () => {
