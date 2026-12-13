@@ -273,7 +273,8 @@ func TestW4GrowthFounderAlreadyWithered(t *testing.T) {
 }
 
 // Progress and production retain the same exact half grant, even when
-// neither account yields a whole unit. A zero request is fully satisfied.
+// neither account yields a whole unit. The remaining free reserve then
+// supplies the interval between whole nutrient requests.
 func TestW4GrowthFractionalGrants(t *testing.T) {
 	s := rootWorldWithReserve(t, 500, 1, 0, rootID)
 	p := &s.plants.Records[0]

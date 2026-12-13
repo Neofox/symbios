@@ -16,9 +16,9 @@ Live play, recovery and [World Lab](/lab) use the same scheduled kernel. The ins
 | --- | ---: | ---: | --- |
 | Weather | 1 | 3,000 ticks | Each quadrant samples temperature, humidity, light, clouds, wind and rain. |
 | Rain | 2 | 5 ticks | Elapsed rainfall enters the field budget once. Fractional amounts carry forward. |
-| Soil | 2 | 3,000 ticks | Allocate water and nutrients separately among competing roots using the opening canopy and soil sample. |
+| Soil | 3 | 3,000 ticks | Share water and nutrients separately using the opening canopy and soil sample. Limit nutrient requests to available reserve space. |
 | Liquids | 4 | 5 ticks | Go admits bounded external sources, settles field exchanges and moves water. |
-| Vegetation | 1 | 3,000 ticks | Apply grants, check available space, grow or lose plants, disperse seeds and return litter. |
+| Vegetation | 2 | 3,000 ticks | Use the same supply for stress and growth. Decay old litter, return nutrients from maintenance, check space, disperse seeds and retire plants. |
 | Actions | 3 | 1 tick | Go moves the creature and resolves its actions. |
 
 Water that settles this interval changes plant exposure in the next one. A dig can open a path after liquids have run. The next water step can fill it and produce a separate event. [Step through a recorded breach](/simulation).

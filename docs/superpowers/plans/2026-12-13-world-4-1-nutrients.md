@@ -25,8 +25,12 @@ Empty beds between requests, buffered partial grants, saturated competitors, old
 
 - [x] Rebuild World Lab. Run unchanged controls, known three-year basin gates and longer matched trials on the new schedule. Compare viable seeds, abundance, biomass, nutrient balance, terminal stress and restarts. Use previous logs only as baseline.
 - [x] Run CI, database, race and relevant benchmark checks. Record the scope and any skips.
-- [ ] Publish evidence in docs, update schedule and recovery guidance and verify wiki links. Obtain an independent branch review and fix issues. Decide W5 on the evidence.
+- [x] Publish evidence in docs, update schedule and recovery guidance and verify wiki links. Obtain an independent branch review and fix issues. Decide W5 on the evidence.
 
 ## Decision
 
 [Results, reproducible commands and verification](../../reviews/2026-12-13-nutrients.md) · The model correction stands. All 130 original control arms passed. Four of five known basins missed the local succession gate. High-ground nutrient stocks declined at every year end. W5 remains on hold.
+
+## Review and closeout
+
+Independent review through `4af6718` found no critical or important issues. The two minor findings were stale descriptions of the soil and vegetation laws in the wiki table and a test comment about buffered requests. Corrected both. The rebuilt wiki schedule matches the six recorded laws and cadences. The comparison covers 210 keyboard-selected basin snapshots at 21 year boundaries. The one-season island pilot leaves long-term island behavior open.
