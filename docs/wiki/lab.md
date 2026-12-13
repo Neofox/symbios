@@ -109,7 +109,7 @@ The chart compares two archived studies, both on liquid law 4. [The drainage stu
 
 **W4.1 kept trees alive in every basin.** In year ten the five basins held 110 trees. By year twenty, 77 trees and 266 viable tree seeds remained. Run 20261211 had 17 birches and only two seeds left for pine. All five basins lost shrub by year eleven. High-ground nutrient stocks fell at every annual check. A surviving tree population can still be shrinking.
 
-**The three-year test asks a different question.** Can trees take over a particular clearing after pioneers have established there? Every basin met the stand-wide diversity and recruitment checks. Only 20261219 passed the clearing test. In 20261208, no tree seed landed inside the gap in those three years. In 20261220, trees shaded the area while shrubs still held most of its biomass. Trees reached the required five-day majority on day 188, eight days after the trial closed. Two other gaps recovered in year six and later lost their trees.
+**The three-year test asks a different question.** Can trees take over a particular clearing after pioneers have established there? Under liquid law 4 every basin met the stand-wide diversity and recruitment checks. Only 20261219 passed the clearing test. In 20261208, no tree seed landed inside the gap in those three years. In 20261220, trees shaded the area while shrubs still held most of its biomass. Trees reached the required five-day majority on day 188, eight days after the trial closed. Two other gaps recovered in year six and later lost their trees.
 
 **Under W4**, run 20261219 had no living trees by year five, but seeds were still present. By year twenty, no tree or viable tree seed remained in any basin. Only 20261207 still had plants, with two shrubs and two shrub seeds.
 
@@ -131,6 +131,10 @@ We tried two changes in separate World Lab plots. One gave the valleys a lower o
 Flooded faces count only the original 1,458 soil faces, per run. Nutrient transfers sum both seeds and exclude the extra land. Lower ground supported trees once it drained, and those trees sent seeds back uphill. A wider landscape let plants root on the old boundary. Neither change guaranteed a tree in the clearing by day 90.
 
 At year ten the original uplands held 1,645 and 1,583 of their starting 2,826 units. With both changes the same area held 2,695 and 2,876. All 94 remaining shrubs in the two larger landscapes grew beyond the original rectangle. An observer looking only at total population would miss that change.
+
+**Why was the clearing hard to reach?** All five eligible clearings overlap along the north terrace. Half of each floods. In the five original histories under liquid law 5, all 35 parents in the selected reference stands died from flooding by day 44. Their trees launched 108 seeds. Nine reached the clearing and only two landed on its higher half.
+
+Only 20261219 passed the full comparison. All five met the biomass share test, and four sustained enough established offspring. In 20261208 the third birch reached the young stage on day 121, one day after the first census. It still counts as a failure.
 
 The wider valley also exposed a water simulation error. A pool could hold enough volume to make a route impassable even when its surface had risen by less than a millimetre. Liquid law 5 rechecks these cells and keeps pending water on its original site until settlement. See the [study, data and reproduction steps](/roadmap#plans-and-evidence).
 

@@ -10,7 +10,7 @@ The [25 follow-up comparisons](/lab#can-either-group-stay-ahead) varied the star
 
 **W4.1 fixes nutrient stress and growth. W5 is on hold.** The [twenty-year comparison](/lab#what-survives-twenty-years) found trees in all five basins and living oaks in both ten-year groves. All 130 controls passed. All five basins sustained enough established offspring, but only one passed the three-year clearing test. Nutrients continued to move away from high ground. The island matched the first 15 days of the earlier study under liquid law 4. The [study and data](#plans-and-evidence) document the remaining questions.
 
-The [drainage investigation](/lab#where-do-the-nutrients-go) corrected water spread and settlement. Under liquid law 5, trees still missed the clearing test in four of five original basins. Lowering the outlet helped trees grow below the ridge. The comparison plots remain separate from the release cases.
+The [drainage investigation](/lab#where-do-the-nutrients-go) corrected water spread and settlement. Under liquid law 5, trees still missed the clearing test in four of five original basins. One also fell short of the established offspring requirement. Lowering the outlet helped trees grow below the ridge. The comparison plots remain separate from the release cases.
 
 In the [first validation](/lab#can-trees-return-too-quickly), trees had dominated too early on the island. Both Freeze 2 island histories finished with seven living species. The first run on each landscape matched its repeat across 193 files, excluding report throughput. [Follow a carrot and its offspring](/lab#follow-a-carrot-lineage) to inspect a recorded trial.
 
