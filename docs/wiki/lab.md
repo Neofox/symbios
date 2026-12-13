@@ -138,6 +138,23 @@ Only 20261219 passed the full comparison. All five met the biomass share test, a
 
 The wider valley also exposed a water simulation error. A pool could hold enough volume to make a route impassable even when its surface had risen by less than a millimetre. Liquid law 5 rechecks these cells and keeps pending water on its original site until settlement. See the [study, data and reproduction steps](/roadmap#plans-and-evidence).
 
+## Where did the glade water go?
+
+The mushroom glade on Genesis Island used to sit two metres below its lowest escape route. Raising the moss by five blocks put it half a metre above the eastern shelf. Water could flow out. All six giant mushrooms rose with the moss.
+
+We ran both maps through ten years of the same weather, using seed 20261208. Each day we counted soil that started below 125 mm of water exposure and now met or exceeded it.
+
+| Mean flooded area | Hollow | Terrace |
+| --- | ---: | ---: |
+| Glade and nearby slopes | 555 m² | 0 m² |
+| Eastern shelf | 996 m² | 701 m² |
+| Rest of the island | 11,768 m² | 11,401 m² |
+| **Whole island** | **13,319 m²** | **12,102 m²** |
+
+Early runoff moved some flooding east. By day 30 the island with the terrace had lost 166 plants to flooding while the original had lost 47. By day 50 the comparison had reversed. Floods killed 1,056 plants on the original map and 846 on the revised one. Both still had seven living species after ten years.
+
+**Why are the flats still wet?** Water pours over an edge once its surface rises 375 mm above the lip. That leaves enough water behind to flood roots on a flat shelf. At year ten, 98% of newly flooded soil on the revised map had 375–378 mm of exposure. See the [paired runs and daily counts](/roadmap#plans-and-evidence). The island and the experimental basins have different terrain.
+
 ## Can a pond disappear?
 
 Yes. The wetland trial starts with an 8 L pond above saturated gravel. With an empty groundwater reserve, the last pool cell disappears at tick 15,000. The soil still holds water. Rain returns after tick 216,000 and a new pool reaches 632 mm at tick 219,000. In the paired run, a full reserve keeps the soil saturated throughout the dry interval.

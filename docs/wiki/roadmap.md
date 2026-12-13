@@ -12,6 +12,8 @@ The [25 follow-up comparisons](/lab#can-either-group-stay-ahead) varied the star
 
 The [drainage investigation](/lab#where-do-the-nutrients-go) corrected water spread and settlement. Under liquid law 5, trees still missed the clearing test in four of five original basins. One also fell short of the established offspring requirement. Lowering the outlet helped trees grow below the ridge. The comparison plots remain separate from the release cases.
 
+On [Genesis Island](/lab#where-did-the-glade-water-go), the raised mushroom glade opens onto the eastern shelf. Mean daily flooding fell 9.1% in a ten-year comparison. The terrain changes the island bundle. Use a fresh store and keep earlier saves with their matching export.
+
 In the [first validation](/lab#can-trees-return-too-quickly), trees had dominated too early on the island. Both Freeze 2 island histories finished with seven living species. The first run on each landscape matched its repeat across 193 files, excluding report throughput. [Follow a carrot and its offspring](/lab#follow-a-carrot-lineage) to inspect a recorded trial.
 
 | Phase | What you can verify |

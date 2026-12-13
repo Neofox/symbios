@@ -6,6 +6,10 @@ const worldFile = 'worlds/island/manifest.json'
 const assetFile = 'assets/runtime/manifest.json'
 const replayFile = 'contracts/v1/fixtures/streams/breach-the-lake.jsonl'
 const resilience = [
+  ['docs/reviews/2026-12-13-glade.md', 'Ten years of drainage on the original island and the raised terrace'],
+  ['docs/superpowers/evidence/2026-12-13-glade/daily.csv', 'Daily island flooding, flood deaths and living populations'],
+  ['docs/superpowers/evidence/2026-12-13-glade/checkpoints.csv', 'Island state hashes, event digests and water totals every 15 days'],
+  ['docs/superpowers/evidence/2026-12-13-glade/testdata/horizon_test.go', 'Reproduce the paired island measurements with a Go test overlay'],
   ['docs/reviews/2026-12-13-transport.md', 'Transport, drainage, implementation fixes and release decision'],
   ['docs/superpowers/evidence/2026-12-13-transport/annual.csv', 'Annual stocks, tree counts and transfers in each landscape'],
   ['docs/superpowers/evidence/2026-12-13-transport/runs.csv', 'Transport experiments, water budgets and reproduction hashes'],
