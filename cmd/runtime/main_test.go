@@ -269,8 +269,8 @@ func TestW4ScheduleRefusesIncompatibleSavesBeforeWriting(t *testing.T) {
 		t.Fatal(err)
 	}
 	cp, ok, err := log.LatestCheckpoint(t.Context(), worldID)
-	if !ok || err != nil || cp.Format != 11 {
-		t.Fatal(cp.Format, ok, err)
+	if !ok || err != nil || cp.Format != 12 {
+		t.Fatalf("opening checkpoint format %d, found %t, error %v, want format 12", cp.Format, ok, err)
 	}
 	for range 3000 {
 		if err := r.Tick(t.Context()); err != nil {
@@ -335,6 +335,8 @@ func TestW4ScheduleRefusesIncompatibleSavesBeforeWriting(t *testing.T) {
 		{"W2 row", 9, cp.State, "row format 9"},
 		{"W3 state", cp.Format, []byte(`{"version":10}`), "version 10"},
 		{"W3 row", 10, cp.State, "row format 10"},
+		{"W4 state", cp.Format, alter("version", "11"), "version 11"},
+		{"W4 row", 11, cp.State, "row format 11"},
 		{"missing plants", cp.Format, alter("plants", ""), "plant"},
 		{"W3 protocol", cp.Format, alter("protocol", `"4.2.0"`), "protocol"},
 		{"missing weather", cp.Format, alter("weather", ""), "weather"},
@@ -345,7 +347,8 @@ func TestW4ScheduleRefusesIncompatibleSavesBeforeWriting(t *testing.T) {
 		{"null schedule", cp.Format, alter("schedule", "null"), "schedule"},
 		{"empty schedule", cp.Format, alter("schedule", "[]"), "schedule"},
 		{"wrong name", cp.Format, alterSchedule("vegetation", "name", `"vegetation"`, `"regrowth"`), "vegetation"},
-		{"wrong law", cp.Format, alterSchedule("vegetation", "version", "1", "2"), "vegetation"},
+		{"prior soil law", cp.Format, alterSchedule("soil", "version", "3", "2"), "soil"},
+		{"prior vegetation law", cp.Format, alterSchedule("vegetation", "version", "2", "1"), "vegetation"},
 		{"wrong cadence", cp.Format, alterSchedule("vegetation", "cadence", "3000", "3001"), "vegetation"},
 		{"wrong phase", cp.Format, alterSchedule("vegetation", "phase", "0", "1"), "vegetation"},
 		{"wrong bundle", cp.Format, alter("bundle", `"changed"`), "original bundle"},
@@ -369,11 +372,12 @@ func TestW4ScheduleRefusesIncompatibleSavesBeforeWriting(t *testing.T) {
 			if err == nil || !strings.Contains(err.Error(), tc.want) {
 				t.Fatalf("restore: %v, want %s", err, tc.want)
 			}
-			if (tc.format != cp.Format || strings.Contains(tc.want, "version")) && !strings.Contains(err.Error(), "11") {
-				t.Fatalf("restore: %v, want current format 11", err)
+			if (tc.format != cp.Format || strings.Contains(tc.want, "version")) && !strings.Contains(err.Error(), "12") {
+				t.Fatalf("restore: %v, want current format 12", err)
 			}
 			kept, ok, err := store.LatestCheckpoint(t.Context(), worldID)
-			if !ok || err != nil || !slices.Equal(kept.State, old.State) || kept.Format != old.Format || store.Cursor(worldID) != cp.EventCursor {
+			if !ok || err != nil || !slices.Equal(kept.State, old.State) || kept.Format != old.Format ||
+				kept.Tick != old.Tick || kept.EventCursor != old.EventCursor || store.Cursor(worldID) != cp.EventCursor {
 				t.Fatalf("refused restore modified the checkpoint or cursor, err %v", err)
 			}
 		})

@@ -12,8 +12,9 @@ import (
 // is part of the contract, including the perennial fruiting -> mature loop.
 type speciesProfile struct {
 	*contracts.SpeciesProfile
-	stages map[contracts.GrowthStage]*contracts.StageProfile
-	yields map[contracts.Slug]*contracts.PlantYield
+	stages           map[contracts.GrowthStage]*contracts.StageProfile
+	yields           map[contracts.Slug]*contracts.PlantYield
+	nutrientCapacity int64
 }
 
 func (b *Bundle) compileSpecies() error {
@@ -30,7 +31,7 @@ func (b *Bundle) compileSpecies() error {
 		if b.species[p.Slug] != nil {
 			return fmt.Errorf("world: duplicate species %s", p.Slug)
 		}
-		sp := &speciesProfile{p, make(map[contracts.GrowthStage]*contracts.StageProfile), make(map[contracts.Slug]*contracts.PlantYield)}
+		sp := &speciesProfile{SpeciesProfile: p, stages: make(map[contracts.GrowthStage]*contracts.StageProfile), yields: make(map[contracts.Slug]*contracts.PlantYield)}
 		if err := b.compileProfile(sp); err != nil {
 			return fmt.Errorf("world: species %s: %w", p.Slug, err)
 		}
@@ -150,11 +151,27 @@ func (b *Bundle) compileProfile(sp *speciesProfile) error {
 	if sp.SeedsPerRelease > 0 && !seed {
 		return fmt.Errorf("missing seed reserve")
 	}
+	// One active day of working stock plus space for the most costly
+	// single stage. Products held by a plant have already been paid for.
+	var daily, crop int64
 	for _, st := range sp.Stages {
+		if st.Stage != "seed" && st.Stage != "withered" {
+			daily = max(daily, st.NutrientsPerDay)
+			var cost plantStock
+			for _, y := range sp.Yields {
+				if slices.Contains(y.Stages, st.Stage) {
+					if err := cost.add(0, y.NutrientCost, y.Quantity); err != nil {
+						return err
+					}
+				}
+			}
+			crop = max(crop, cost.nutrients)
+		}
 		if o := st.Opening; o != nil && !sp.validStock(st.Stage, o.AgeMs, o.Products) {
 			return fmt.Errorf("invalid %s opening", st.Stage)
 		}
 	}
+	sp.nutrientCapacity = min(fieldLimit, daily+crop)
 	return nil
 }
 

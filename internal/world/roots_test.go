@@ -61,6 +61,11 @@ func seedAdjacentTestPlants(t *testing.T, m *contracts.WorldManifest, es []contr
 // the regional air stays at 22 °C and the bed is at its 30 °C target.
 func rootWorld(t *testing.T, fill, nutrients int64, ids ...contracts.EntityID) *State {
 	t.Helper()
+	return rootWorldWithReserve(t, fill, nutrients, 2, ids...)
+}
+
+func rootWorldWithReserve(t *testing.T, fill, nutrients, reserve int64, ids ...contracts.EntityID) *State {
+	t.Helper()
 	m, cat := fieldTestInputs(t)
 	m.Soil.GroundwaterCapacityMm, m.Soil.GroundwaterInitialFillPermille = 0, 0
 	m.Soil.Profiles[0].InitialFillPermille = fill
@@ -82,6 +87,9 @@ func rootWorld(t *testing.T, fill, nutrients int64, ids ...contracts.EntityID) *
 		})
 	}
 	seedAdjacentTestPlants(t, &m, entities)
+	for i := range m.Vegetation.Founders {
+		m.Vegetation.Founders[i].NutrientReserve = reserve
+	}
 	s := liquidTestState(t, m, cat, func(x, y, z int) uint16 {
 		if x == 1 && y == 1 && z >= 1 && z <= len(ids) {
 			return bt.Dirt
@@ -172,7 +180,7 @@ func TestW3RootLimitsAndRecovery(t *testing.T) {
 		{"shade", 500, 50, 300, 0},
 	} {
 		t.Run(string(tc.factor), func(t *testing.T) {
-			s := rootWorld(t, tc.fill, tc.nutrients, rootID)
+			s := rootWorldWithReserve(t, tc.fill, tc.nutrients, 0, rootID)
 			terrainPatch(t, s, bed).Zones[0].TempDeciC = tc.temp
 			if tc.factor == "shade" {
 				writeCell(s, Cell{1, 4, 1}, bt.Plank)

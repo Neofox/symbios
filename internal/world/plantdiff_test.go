@@ -60,6 +60,10 @@ func TestW4PlantDiffRoot(t *testing.T) {
 	s.Tick = c.Tick((SoilSystem{}).Cadence(s))
 	p := &s.plants.Records[0]
 	p.ConditionPermille = 600
+	// Drain the free reserve as well as the bed. Prepaid products
+	// cannot sustain growth or prevent a condition band crossing.
+	requireSoilStep(t, s.depositLitter(stemPool, p.Support, p.Species, plantStock{nutrients: p.NutrientReserve}))
+	p.NutrientReserve = 0
 	z, _ := s.fieldColumn(int(p.Support.X), int(p.Support.Z))
 	z.zoneAt(cellOf(p.Support)).Nutrients = 0
 	var out StepOutput

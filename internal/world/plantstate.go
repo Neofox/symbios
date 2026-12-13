@@ -196,7 +196,8 @@ func (s *State) validatePlants() error {
 		}
 		day := s.Clock.DayLengthMillis
 		if r.ProgressPermille < 0 || r.ProgressPermille > 1000 || r.ProgressRemainder < 0 || r.ProgressRemainder >= sp.stages[r.Stage].DurationMs ||
-			r.ProductionRemainder < 0 || r.ProductionRemainder >= day*1000 || r.MaintenanceRemainder < 0 || r.MaintenanceRemainder >= day || r.StressMS < 0 || r.StressMS > sp.StressToleranceMs {
+			r.ProductionRemainder < 0 || r.ProductionRemainder >= day*1000 || r.MaintenanceRemainder < 0 || r.MaintenanceRemainder >= day ||
+			r.TurnoverRemainder < 0 || r.TurnoverRemainder >= max(1, sp.ProductionPerDay) || r.StressMS < 0 || r.StressMS > sp.StressToleranceMs {
 			return fmt.Errorf("world: invalid plant continuation %s", r.ID)
 		}
 		if err := stock.addRecord(sp, *r); err != nil {

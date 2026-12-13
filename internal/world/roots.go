@@ -24,8 +24,9 @@ type RootSample struct {
 type rootRecord struct {
 	// Only for the vegetation pass of this same tick. Every new soil pass
 	// replaces this sample. Only the resulting readings survive a checkpoint.
-	opening FieldSample
-	zeroMS  int64 // terminal time at zero condition in this interval
+	opening   FieldSample
+	nutrition int64 // permille available for stress and growth in this interval
+	zeroMS    int64 // terminal time at zero condition in this interval
 	RootSample
 	WaterRemainder     int64 `json:"waterRemainder"`
 	NutrientRemainder  int64 `json:"nutrientRemainder"`
@@ -81,8 +82,20 @@ func (r *rootRecord) updateCondition(soil FieldSample, dtMS, stepMS int64, sp *s
 	}
 }
 
-// Use the pre-grant field sample so the last full grant still counts.
-// Empty stores limit condition even between whole-unit requests.
+// A missed withdrawal can be buffered by free reserves. A zero request
+// between integer draws cannot feed a plant whose bed and reserves are
+// both empty. Freeze the result before maintenance and stage costs.
+func (r *rootRecord) nutrientSupply(st *contracts.StageProfile, reserve int64) int64 {
+	if st.NutrientsPerDay == 0 {
+		return 1000
+	}
+	available := reserve + r.NutrientsTaken
+	if r.NutrientsRequested == 0 && available == 0 && r.opening.Nutrients == 0 {
+		return 0
+	}
+	return grantFraction(min(available, r.NutrientsRequested), r.NutrientsRequested)
+}
+
 func (r *rootRecord) limit(soil FieldSample, st *contracts.StageProfile) contracts.Slug {
 	fill := (soil.WaterML*1000 + soil.WaterRemainderUL) / soil.CapacityML
 	switch {
@@ -90,7 +103,7 @@ func (r *rootRecord) limit(soil FieldSample, st *contracts.StageProfile) contrac
 		return "waterlogged"
 	case fill < st.MinMoisturePermille || r.WaterUptakeML < r.WaterRequestedML:
 		return "drought"
-	case st.NutrientsPerDay > 0 && soil.Nutrients == 0 || r.NutrientsTaken < r.NutrientsRequested:
+	case r.nutrition < 1000:
 		return "nutrients"
 	case soil.TempDeciC < st.MinTemperatureDeciC:
 		return "cold"

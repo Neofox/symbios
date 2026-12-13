@@ -105,12 +105,16 @@ func (s *State) allocateRoots(dtMS int64) error {
 			continue
 		}
 		r.opening = soil
-		st := s.bundle.species[p.Species].stages[p.Stage]
+		sp := s.bundle.species[p.Species]
+		st := sp.stages[p.Stage]
 		r.LightPermille = soil.LightPermille
 		r.EffectiveLightPermille = s.shadedLight(bed, int(st.Height), p.ID, soil.LightPermille)
 		activity := rootActivity(soil.TempDeciC, r.EffectiveLightPermille)
 		r.WaterRequestedML = rootDemand(st.WaterMlPerDay, activity, dtMS, s.Clock.DayLengthMillis, &r.WaterRemainder)
-		r.NutrientsRequested = rootDemand(st.NutrientsPerDay, activity, dtMS, s.Clock.DayLengthMillis, &r.NutrientRemainder)
+		// Saturation forfeits whole uptake opportunities. Only the fractional
+		// part carries over, and founders keep any opening surplus.
+		demand := rootDemand(st.NutrientsPerDay, activity, dtMS, s.Clock.DayLengthMillis, &r.NutrientRemainder)
+		r.NutrientsRequested = min(demand, max(0, sp.nutrientCapacity-p.NutrientReserve))
 		patch, _ := f.patchIndex(s.bundle.fields.patchKey(bed.X, bed.Z))
 		z := f.Patches[patch].zoneAt(bed)
 		j, found := indices[z]
@@ -155,7 +159,9 @@ func (s *State) allocateRoots(dtMS int64) error {
 			r.CompetingWaterML = waterTotal - r.WaterRequestedML
 			r.CompetingNutrients = nutrientTotal - r.NutrientsRequested
 			sp := s.bundle.species[p.Species]
-			r.updateCondition(r.opening, dtMS, s.StepMillis, sp, sp.stages[p.Stage])
+			st := sp.stages[p.Stage]
+			r.nutrition = r.nutrientSupply(st, p.NutrientReserve)
+			r.updateCondition(r.opening, dtMS, s.StepMillis, sp, st)
 		}
 	}
 	s.plants.detach()

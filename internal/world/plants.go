@@ -25,6 +25,7 @@ type plantRecord struct {
 	NutrientReserve      int64          `json:"nutrientReserve"`
 	Products             []c.ItemStack  `json:"products"`
 	ProductionRemainder  int64          `json:"productionRemainder"`
+	TurnoverRemainder    int64          `json:"turnoverRemainder"`
 	MaintenanceRemainder int64          `json:"maintenanceRemainder"`
 	ProgressRemainder    int64          `json:"progressRemainder"`
 	StressMS             int64          `json:"stressMs"`

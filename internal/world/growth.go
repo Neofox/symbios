@@ -2,6 +2,8 @@ package world
 
 import (
 	"cmp"
+	"fmt"
+	"math"
 	"slices"
 
 	c "symbios/generated/go/contracts"
@@ -33,7 +35,7 @@ func (p *plantRecord) productivity(sp *speciesProfile, st *c.StageProfile) int64
 		return 0
 	}
 	return min(rootActivity(p.opening.TempDeciC, p.EffectiveLightPermille),
-		grantFraction(p.WaterUptakeML, p.WaterRequestedML), grantFraction(p.NutrientsTaken, p.NutrientsRequested))
+		grantFraction(p.WaterUptakeML, p.WaterRequestedML), p.nutrition)
 }
 
 // Productive stages accumulate effective milliseconds. The fruit window
@@ -92,6 +94,9 @@ func (s *State) growPlant(p *plantRecord, dtMS int64) error {
 		if paid < due {
 			return s.wither(p, "starvation")
 		}
+		if err := s.turnover(p, sp, st, paid); err != nil {
+			return err
+		}
 	}
 	if p.Stage == "fruiting" {
 		p.advanceProgress(st, 1000, dtMS)
@@ -101,6 +106,26 @@ func (s *State) growPlant(p *plantRecord, dtMS int64) error {
 		return nil
 	}
 	p.advanceProgress(st, activity, dtMS)
+	return nil
+}
+
+// Maintained tissue sheds nutrients at the stage's active nutrient to
+// biomass ratio. Only whole units of uncommitted stock enter local litter.
+// The remainder is in units of 1/ProductionPerDay across all live stages.
+func (s *State) turnover(p *plantRecord, sp *speciesProfile, st *c.StageProfile, paid int64) error {
+	if sp.ProductionPerDay == 0 || st.NutrientsPerDay == 0 || !s.cohortBed(p.Support, sp) {
+		return nil
+	}
+	if paid > (math.MaxInt64-p.TurnoverRemainder)/st.NutrientsPerDay {
+		return fmt.Errorf("world: nutrient turnover overflow for %s", p.ID)
+	}
+	n := paid*st.NutrientsPerDay + p.TurnoverRemainder
+	units := min(p.NutrientReserve, n/sp.ProductionPerDay)
+	if err := s.depositLitter(stemPool, p.Support, p.Species, plantStock{nutrients: units}); err != nil {
+		return err
+	}
+	p.NutrientReserve -= units
+	p.TurnoverRemainder = n % sp.ProductionPerDay
 	return nil
 }
 

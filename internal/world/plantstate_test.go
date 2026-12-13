@@ -177,7 +177,7 @@ func TestW4PlantStateUptake(t *testing.T) {
 	}{
 		{"exact fit", []int64{fieldLimit - 2, 1}, false},
 		{"combined overflow", []int64{fieldLimit - 1, 1}, true},
-		{"single overflow", []int64{fieldLimit}, true},
+		{"saturated owner", []int64{fieldLimit}, false},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			m, cat := fieldTestInputs(t)
@@ -196,7 +196,9 @@ func TestW4PlantStateUptake(t *testing.T) {
 			r := &s.weather.Regions[0]
 			r.HumidityPermille, r.TemperatureDeciC, r.CloudPermille = 1000, 220, 0
 			terrainPatch(t, s, Cell{1, 1, 1}).Zones[0].TempDeciC = 300
-			s.plants.Records[0].NutrientRemainder = s.Clock.DayLengthMillis*1000 - 1
+			// Make the last owner due for uptake. A full owner must not
+			// withdraw, even if a whole unit falls due.
+			s.plants.Records[len(tc.reserves)-1].NutrientRemainder = s.Clock.DayLengthMillis*1000 - 1
 			s.Tick = c.Tick((SoilSystem{}).Cadence(s)) - 1
 			k, err := NewKernel(s, []System{SoilSystem{}})
 			if err != nil {
@@ -215,7 +217,11 @@ func TestW4PlantStateUptake(t *testing.T) {
 				requireRestores(t, s, "before failed uptake")
 				return
 			}
-			if err != nil || staged.fields.UptakeNutrients != 1 {
+			want := int64(1)
+			if len(tc.reserves) == 1 {
+				want = 0
+			}
+			if err != nil || staged.fields.UptakeNutrients != want {
 				t.Fatal(err, staged.fields.UptakeNutrients, staged.plants.Records, staged.Tick)
 			}
 			requireRestores(t, staged, "exact nutrient fit")

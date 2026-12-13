@@ -84,7 +84,7 @@ func TestCheckpointCarriesScheduleProtocolAndCursor(t *testing.T) {
 	if err := json.Unmarshal(b, &head); err != nil {
 		t.Fatal(err)
 	}
-	if head.Version != CheckpointVersion || CheckpointVersion != 11 || head.Protocol != string(contracts.CurrentProtocolVersion) || head.EventCursor != 42 {
+	if head.Version != CheckpointVersion || CheckpointVersion != 12 || head.Protocol != string(contracts.CurrentProtocolVersion) || head.EventCursor != 42 {
 		t.Fatalf("version %d (const %d), protocol %q, eventCursor %d", head.Version, CheckpointVersion, head.Protocol, head.EventCursor)
 	}
 	wantJSON := []map[string]any{
@@ -187,18 +187,18 @@ func TestCheckpointTickFitsSimMillis(t *testing.T) {
 	}
 }
 
-func TestRestoreRejectsVersion8And9Checkpoints(t *testing.T) {
+func TestRestoreRejectsPreviousCheckpoints(t *testing.T) {
 	s := boundWorld(t)
 	b, err := s.MarshalCheckpoint()
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, old := range []int{8, 9} {
+	for _, old := range []int{8, 9, 10, 11} {
 		_, err = RestoreCheckpoint(patchCheckpoint(t, b, "version", old), s.bundle)
 		if err == nil {
 			t.Fatalf("a version %d checkpoint restored", old)
 		}
-		for _, w := range []string{"version " + strconv.Itoa(old), "version 11"} {
+		for _, w := range []string{"version " + strconv.Itoa(old), "version 12"} {
 			if !strings.Contains(err.Error(), w) {
 				t.Errorf("error %q does not name %s", err, w)
 			}
