@@ -350,7 +350,7 @@ func competingBasins(t *testing.T, activeHigh, oneHighCell bool) *State {
 			return bt.Stone
 		case (y == 2 || y == 18) && x < 16:
 			return bt.Water
-		case y == 18 && oneHighCell && (x != 16 || z != 0):
+		case y == 18 && (!activeHigh || oneHighCell && (x != 16 || z != 0)):
 			return bt.Stone
 		default:
 			return air
@@ -363,14 +363,7 @@ func competingBasins(t *testing.T, activeHigh, oneHighCell bool) *State {
 	}
 	// The higher cells get the lexically first body ID, deliberately
 	// opposing the old global cell priority.
-	s := liquidTestState(t, m, cat, fill, []contracts.WaterBody{basin("wb_a", 18), basin("wb_z", 2)})
-	for _, y := range []int{2, 18} {
-		if y == 18 && !activeHigh {
-			continue
-		}
-		s.liquids.markDirty([]int32{s.liquids.index.index(Cell{16, y, 0})})
-	}
-	return s
+	return liquidTestState(t, m, cat, fill, []contracts.WaterBody{basin("wb_a", 18), basin("wb_z", 2)})
 }
 
 func TestCompetingBodiesShareFlowBudget(t *testing.T) {

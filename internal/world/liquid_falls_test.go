@@ -38,10 +38,20 @@ func lipWorld(t *testing.T, bLevel, dLevel int64, under uint16) *State {
 	if under != air {
 		d = append(d, 1)
 	}
-	return liquidWorld(t, cells, []contracts.WaterBody{
+	s := liquidWorld(t, cells, []contracts.WaterBody{
 		pool("wb_b", Cell{10, 4, 10}, nil, []int32{0, 0, 0, 0, 4}, bLevel),
 		pool("wb_d", Cell{12, 2, 10}, nil, d, dLevel),
 	})
+	if under == air {
+		// Isolate the lip rule from the overfilled receiver's upward
+		// spread. Leave the artificial air gap in place for this test.
+		run := &s.liquids.runs[0]
+		if !slices.Equal(run.dirty, []int32{s.liquids.index.index(Cell{12, 3, 10})}) {
+			t.Fatalf("unexpected opening spreads %v", run.dirty)
+		}
+		run.dirty = nil
+	}
+	return s
 }
 
 // TestNoFallBodyLosesNothing (the Task 5 review's Minor 1): wb_b holds 100 L
