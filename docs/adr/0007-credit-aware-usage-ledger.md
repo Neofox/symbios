@@ -26,7 +26,7 @@ The operator receives $100 per month of OpenAI API credit. Paid overage is not a
 - The committed `config/pricing.example.json` is synthetic and unverified. A test asserts it refuses grants.
 - **Formulas:**
   - Cost = uncached·in + cached·cachedIn + cacheWrite·cacheWriteIn + out·out, rounded up per 1M tokens. Output tokens include reasoning tokens, as reported by the Responses API.
-  - Upper bound per attempt = maxIn·max(in, cacheWrite) + maxOut·out.
+  - Upper bound per attempt = maxIn·max(in, cachedIn, cacheWriteIn) + maxOut·out.
 
 ### Flow
 

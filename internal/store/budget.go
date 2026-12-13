@@ -125,7 +125,7 @@ func (s *BudgetStore) Settle(ctx context.Context, id string, amount int64, u bud
 
 func (s *BudgetStore) Release(ctx context.Context, id string, at time.Time) (budget.Reservation, bool, error) {
 	tag, err := s.pool.Exec(ctx, `UPDATE usage_reservations SET state = 'released', charged_microdollars = 0, settled_at = $2
-		WHERE reservation_id = $1 AND state = 'reserved'`, id, at)
+		WHERE reservation_id = $1 AND state IN ('reserved', 'expired')`, id, at)
 	if err != nil {
 		return budget.Reservation{}, false, err
 	}

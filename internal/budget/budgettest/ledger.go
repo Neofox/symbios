@@ -15,9 +15,10 @@ func checkLedger(t *testing.T, store budget.Store) {
 	prices := budget.PriceTable{Verified: true, Models: []budget.ModelPrice{{
 		Model: "example-model", Price: budget.Price{InputPerMTok: 1_000_000, OutputPerMTok: 2_000_000},
 	}}}
+	now := dayA
 	open := func(prices budget.PriceTable) *budget.Ledger {
 		t.Helper()
-		l, err := budget.NewLedger(store, prices, budget.DefaultPolicy(), func() time.Time { return dayA })
+		l, err := budget.NewLedger(store, prices, budget.DefaultPolicy(), func() time.Time { return now })
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -73,6 +74,7 @@ func checkLedger(t *testing.T, store budget.Store) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	openID := id
 	id = grant.ReservationID
 	prices.Models[0].InputPerMTok /= 2
 	for _, table := range []budget.PriceTable{{}, {Verified: true}, prices} {
@@ -90,5 +92,25 @@ func checkLedger(t *testing.T, store budget.Store) {
 	status, err := l.Status(ctx)
 	if err != nil || status.TodaySettledMicrodollars != 1200 || status.ReservedMicrodollars != 2400 {
 		t.Fatalf("status conflates open and settled charges: %+v, %v", status, err)
+	}
+
+	// Expiry can win the race with a valid zero-attempt fallback.
+	// A late report must undo that charge, without disturbing settled calls.
+	now = now.Add(5 * time.Minute)
+	if n, err := l.ExpireOpen(ctx); err != nil || n != 1 {
+		t.Fatalf("expire open grant: %d, %v", n, err)
+	}
+	empty := contracts.UsageReport{Attempts: []contracts.UsageAttempt{}}
+	for range 2 {
+		released, err := l.Settle(ctx, openID, empty)
+		if err != nil || released.State != budget.StateReleased || released.Charged != 0 {
+			t.Fatalf("late fallback: state %s, charge %d, %v", released.State, released.Charged, err)
+		}
+	}
+	if r, err := l.Settle(ctx, id, empty); err != nil || r.State != budget.StateSettled || r.Charged != 1200 {
+		t.Fatalf("late fallback changed a settled call: %+v, %v", r, err)
+	}
+	if status, err := l.Status(ctx); err != nil || status.SettledMicrodollars != 1200 || status.ReservedMicrodollars != 0 {
+		t.Fatalf("incorrect charge after late fallback: %+v, %v", status, err)
 	}
 }

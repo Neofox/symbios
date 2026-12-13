@@ -57,7 +57,7 @@ type Store interface {
 	// (changed=false); settling an expired one replaces the conservative
 	// charge with the reported cost; settling a released one is an error.
 	Settle(ctx context.Context, id string, amount int64, usage Usage, at time.Time) (r Reservation, changed bool, err error)
-	// Release zeroes an open reservation that never reached the provider.
+	// Release zeroes an open or expired reservation that never reached the provider.
 	Release(ctx context.Context, id string, at time.Time) (r Reservation, changed bool, err error)
 	// ExpireOpen marks open reservations with ExpiresAt <= now as expired.
 	ExpireOpen(ctx context.Context, now time.Time) (int, error)

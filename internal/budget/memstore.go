@@ -80,7 +80,7 @@ func (m *MemoryStore) Release(_ context.Context, id string, at time.Time) (Reser
 	if !ok {
 		return Reservation{}, false, ErrUnknownID
 	}
-	if r.State != StateReserved {
+	if r.State != StateReserved && r.State != StateExpired {
 		return *r, false, nil
 	}
 	r.State, r.Charged, r.SettledAt = StateReleased, 0, at
