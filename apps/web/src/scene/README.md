@@ -1,12 +1,13 @@
 # Voxel island renderer and World Lab viewer
 
-This folder holds the observer's 3D world: a handcrafted voxel island, the creature and its home. It is drawn from the shared stream contracts and simulates nothing. Time of day, poses, growth, resources and inventories all come from `StreamMessage`s that pass through `StreamTracker` (ADR 0005). The renderer interpolates and decorates but never decides.
+The observer renders a handcrafted voxel island, the creature and its home. Go owns the simulation. `StreamTracker` checks snapshots, deltas and events ([ADR 0005](../../../../docs/adr/0005-durable-events-vs-transient-deltas.md)). `BlockSync` verifies terrain, water, scenery and public plants against the stream ([ADR 0015](../../../../docs/adr/0015-vegetation.md)). The renderer interpolates poses and adds cosmetic motion.
 
 ```
 StreamTransport ──► StreamDriver ──► WorldStore ──────────► EntityRegistry ──► three.js scene
-(1D WebSocket,       (StreamTracker:    (entities, env,         (variants, cutaway,
- ReplayTransport)     apply / resync /    recent events)          lights, held items)
+(live, replay,       (StreamTracker:    (entities, env,         (variants, cutaway,
+ World Lab)           apply / resync /    recent events)          lights, held items)
                       backfill / stale)
+                         ├──────────► BlockSync ──► BlockStore ──► ground, water, props, vegetation
                          └──────────► PoseInterpolator ──► CreatureController (clips, gaze, blink, droop)
 ```
 
@@ -18,7 +19,16 @@ pnpm --filter @symbios/web assets      # compile assets/source → assets/runtim
 pnpm --filter @symbios/web dev         # http://127.0.0.1:5173/ (live; start the runtime: go run ./cmd/runtime)
 ```
 
-Without `stream`, the page observes the live runtime for `wld_island` through its own origin: the WebSocket `/v1/worlds/wld_island/stream` (hello, snapshot, deltas, events, heartbeats), plus HTTP event pages for missed events and one verified `/blocks` download per epoch. The dev and preview servers proxy `/v1` (WebSocket included, `changeOrigin` off so the runtime's same-origin check passes) to `http://127.0.0.1:8080` (`SYMBIOS_RUNTIME_URL` overrides it). A closed socket reconnects with backoff (500 ms to 8 s) and resumes into whatever epoch the runtime has. While it is down or silent the page shows a stale or unreachable banner and never a stand-in island. With a replay stream, it plays a recording with the runtime stopped, using the committed block export (`world/island.blocks.json.gz`) as the recording's block download.
+Without `stream`, the page observes `wld_island` over the same-origin WebSocket `/v1/worlds/wld_island/stream`. The dev and preview servers proxy `/v1` to `http://127.0.0.1:8080`. Set `SYMBIOS_RUNTIME_URL` to override it. Keep `changeOrigin` off for the runtime's origin check. A replay works offline using the committed `world/island.blocks.json.gz` as its block download.
+
+### Live recovery
+
+- Each socket requires one `hello` before data. An error can arrive first. Go currently sends a snapshot on every connection, then deltas, events and heartbeats. A revision gap requests a fresh snapshot. The observer ignores older snapshots within the same epoch and accepts a fresh baseline when the epoch changes.
+- Missed durable events come from `/events`. The observer checks the world, sequence numbers and page cursor. One 30-second deadline covers the entire backfill, up to 50 pages of 100 events each. A `/blocks` download has its own 30-second deadline.
+- Each new epoch needs a verified block baseline. A reconnect in the same epoch can reuse the mirror if the stream summary agrees. A mismatch or an incomplete plant batch can trigger another download. The last verified terrain stays visible during recovery.
+- The viewer allows 15 seconds each for the handshake and a usable snapshot. After a hidden tab wakes, a queued snapshot gets one frame to restore the stream. Once live, silence beyond 2.5 heartbeat intervals marks the stream stale. Recoverable failures reconnect with backoff from 500 ms to 8 seconds. A fatal error stops retries.
+
+### Viewer controls
 
 | URL parameter | Values | Effect |
 | - | - | - |
@@ -35,7 +45,7 @@ Keys: `1`–`9` bookmarks, `Q`/`E` rotate 45°, `F` follow, `P` perspective/orth
 
 On a touchscreen, drag with one finger to rotate the camera. Slide two fingers together to pan across the island. Spread them to zoom in or pinch them closer to zoom out. Tap an entity to inspect it.
 
-The cottage lantern warms the path as the sun goes down. In follow mode the roof opens when it shelters the sprout or blocks the sightline. Individual tree crowns fade when they cross the sightline, including the resource oak. Use `?view=creature&seek=36` to follow the sprout out of the cottage, or `?view=bank&seek=103` to watch its muzzle reach the pond and a single ripple spread from the contact.
+The cottage lantern warms the path as the sun goes down. In follow mode the roof opens when it shelters the sprout or blocks the sightline. Individual tree crowns fade when they cross the sightline, including the resource oak. Use `?stream=day&view=creature&seek=36` to follow the sprout out of the cottage, or `?stream=day&view=bank&seek=103` to watch its muzzle reach the pond and a single ripple spread from the contact.
 
 Use **View** to jump to a bookmark and **Tools** to change the data source or camera settings. During replays the "drop connection" button simulates a socket drop. Pressing it again reconnects, skipping the messages the server sent during the outage.
 
@@ -50,19 +60,22 @@ mise exec -- go run ./cmd/worldlab view -case irrigation -arm treatment
 mise exec -- pnpm --filter @symbios/web dev --config src/scene/dev/lab.vite.ts --port 5174
 ```
 
-Each tab opens a fresh Go run at tick zero. The viewer checks the selected experiment's initial block export and asset catalogue, then frames its default sampling site. Up to four sessions can coexist. [Open World Lab](http://127.0.0.1:5174/?stream=lab&quality=balanced).
+Each new tab opens a paused Go run at tick zero. The viewer checks the selected experiment's initial block export and asset catalogue, then frames its default sampling site. Up to four sessions can coexist. [Open World Lab](http://127.0.0.1:5174/?stream=lab&quality=balanced).
 
 - Click or tap a block face or plant to inspect its supporting bed. **Other layer** cycles the supports beneath a bridge or roof. The highlighted square marks the probe. The inspector shows regional weather, soil moisture, heat, nutrients, light, committed water depth, surface film, shallow groundwater and any plant rooted there. Zone water and capacity refer to the whole connected soil zone. Uptake shows the amount granted and requested at the last soil step.
 - Moist soil darkens with its measured moisture. Contact follows the block wet bit. Crops lean and straighten with Go's condition. Rain appears only in the sampled weather region. A missing support displays its status and coordinates. The inspector withholds private readings while the scene catches up to a verified batch.
 - **Step** advances one simulation tick. **Play** advances at the selected speed. **Pause** allows the current request to finish. Type an absolute tick and press **Go** for a comparison. Go advances at most 3,000 ticks per request. Going backward replays the run, using an authenticated checkpoint when available.
-- To compare irrigation arms, inspect the channel plant at (19, 3, 7) at tick 72,000. Launch the Go command with `-arm control` for the other arm. **Tools → Reconnect** fetches the current start again. The same case, arm and bundle replay to the requested tick and probe in a new epoch. A changed run opens at its own default site and tick zero.
+- To compare irrigation arms, inspect the channel plant at (19, 3, 7) at tick 72,000. Restart the Go command with `-arm control` for the other arm. **Tools → Reconnect** fetches the current start again. The viewer restores the requested tick and probe when the case, arm, bundle and any recorded run digest match. A changed run opens at its own default site and tick zero.
+- The initial `/v1/lab/start` read and each chart page have a 30-second deadline, including the response body. If startup fails, use **Reconnect** on the error screen. A field request that stalls for more than 15 seconds stops playback until you reconnect.
 - The isolated dev server proxies `/v1/lab/start`, recorded `/v1/lab/vegetation` pages and the matching `/v1/lab/fields` socket. For alternate ports, pair `worldlab view -port <port>` with `SYMBIOS_LAB_URL=http://127.0.0.1:<port>` on the Vite command. **Tools → Live island** opens the ordinary read-only observer. On the standard dev server or production build, even a lab URL selects that observer.
 
 ### Recorded growth and succession
 
-[Export the lineage trial](../../../../docs/wiki/lab.md#follow-a-carrot-lineage) and pass its `seeded` directory to `worldlab view -results` with the matching case, arm and seed. Select a sample in the ecology charts to seek in 3D. Inspect a support through vacancy and replacement, compare incident and effective light and read requested versus granted stock. A new owner on the same bed is a different plant. The live observer has no chart or private samples.
+[Export the lineage trial](../../../../docs/wiki/lab.md#follow-a-carrot-lineage) and pass its `seeded` directory to `worldlab view -results` with the matching case, arm and seed. Expand **Population history**, choose a region and species, then click a chart or move the slider to seek to a recorded sample. The charts show total biomass, plant count, species count and the selected species' share of biomass. They exclude seed and withered stages.
 
-The public mirror stages every contiguous vegetation part. Its summary revision advances at the final part, even when backfill needs several pages. The format 2 fingerprint covers props and public plant records as well as terrain and water. A mismatch triggers a verified reload. A cleared or adopted prop never draws behind its replacement.
+Inspect the same support before and after a plant dies. Compare incident and effective light and the water and nutrients requested and granted. A new owner on the same bed is a different plant. These charts and exact probe readings are private to World Lab.
+
+The public mirror assembles contiguous vegetation events in owner order, even across backfill pages. The block revision advances at the final part. The viewer publishes the batch only after the stream summary agrees. The format 2 fingerprint covers props and public plant records as well as terrain and water. An adopted plant keeps the original prop's ID and pivot, and the renderer draws it once.
 
 For desktop and mobile Chrome checks use the [five-arm procedure](../../../../docs/superpowers/plans/2026-12-12-world-4-calibration.md#reproducing-the-performance-comparison-and-look-inspection). The validation run substitutes `20261208` and `check-CASE` for the pilot seed and paths.
 
@@ -70,13 +83,17 @@ For desktop and mobile Chrome checks use the [five-arm procedure](../../../../do
 
 | Path | Role |
 | - | - |
+| `stream/ws.ts` | Live WebSocket handshake, world checks, bounded frame queue and reconnects |
+| `blocks/sync.ts`, `blocks/plant-batch.ts` | Verify block downloads and summaries, replay missed edits and assemble complete plant batches |
 | `stream/driver.ts` | Wraps `StreamTracker`. Applies actions, requests resync and backfill, tracks connection phase (live, resyncing, stale, disconnected) |
 | `stream/world-store.ts` | Projection of snapshots and deltas (upserts, then poses, then removals), plus a ring of recent events |
 | `stream/interpolation.ts` | Sim-time playback 150 ms behind the newest sample. No extrapolation. Speed-capped catch-up (max(2.2 m/s, 2× server speed), snap beyond 10 m). Holds while frozen |
 | `stream/lab.ts` | Browser pacing and verified block sync for a private lab run |
 | `stream/field-session.ts` | Validated lab startup and atomic pairing of the private sample, ordered events and snapshot |
+| `dev/vegetation-charts.ts` | Check recorded pages against the run digest and sample cursor, draw population history and seek to a sample |
+| `render/vegetation.ts` | Instance plants by appearance using committed stage, condition and product stock |
 | `render/field-overlay.ts` | Sample framing, one instanced soil tint and the selected support marker |
-| `stream/replay.ts` | Stand-in for the 1D socket: schedules recorded messages on sim time, answers resync and backfill, simulates drops and reconnects |
+| `stream/replay.ts` | Schedules recorded messages on simulation time, answers resync and backfill, simulates drops and reconnects |
 | `fixtures/day-stream.ts` | Synthetic compressed day (600 s) on the shared terrain: sleep, wake, water, gather, eat, drink, inspect, rest, plant, sleep. Every message validates |
 | `voxel/` | Grid DSL, AO greedy mesher, deterministic quantized GLB writer, asset source types |
 | `pipeline/` | `build-assets.ts`: `assets/source/**/*.asset.ts` → GLB + `AssetManifest` (validated), and the island block world converted from the offline heightfield authoring (`island-authoring.ts`, `island-blocks.ts`). `--only world` or `--only id,id` rebuilds a part |
@@ -96,6 +113,7 @@ For desktop and mobile Chrome checks use the [five-arm procedure](../../../../do
 | `tools/cold-load.ts` | Cold and warm load profile of the live and day pages, alone or two servers interleaved |
 | `tools/check-live-blocks.ts` | Live block mirror check against its own runtime running the dig-and-build script: two viewers, epoch and fingerprint, live edits with no reload, cleared scenery, restart. `--script <file> --until-rest` runs another script to rest instead (plan 5's breach) and checks each viewer's falls rig against `/blocks` |
 | `tools/preview-asset.ts` | Asset authoring loop: screenshots and stats of sources, no build |
+| `tools/check-vegetation.ts` | Compare desktop and mobile Chrome views against a recorded World Lab arm |
 | `index.ts` | Public surface for Wave 1E |
 
 ## Rules this code keeps
@@ -103,7 +121,7 @@ For desktop and mobile Chrome checks use the [five-arm procedure](../../../../do
 - **No simulation in the renderer.** A held pose plays idle, never a walk. Gaze, blink, droop and sway are cosmetic. A visual never completes an action. The renderer's only randomness is blink timing.
 - **Construction anchors win.** Grid-placed entities are positioned from `construction.anchor`, `footprint` and `rotation`. When `transform` disagrees, the registry warns once. The island cabin's block anchor (232, 18, 272) places its centre at (−10, 1, 10.5) metres.
 - **Determinism where it matters.** Assets, terrain and scatter are pure functions of their sources and seeds, and `assets:check` fails on drift.
-- **Missing art never hides an entity.** An unknown or failed asset becomes a translucent magenta box sized from the manifest bounds.
+- **Missing art is visible.** The asset library supplies a translucent magenta box for missing models. The vegetation layer rejects a missing plant template because it needs the authored stage geometry.
 
 ## Look
 
@@ -119,7 +137,7 @@ The look pass (December 2026, `assets/captures/look-pass/`) calmed the ground an
 | Command | What it checks |
 | - | - |
 | `pnpm --filter @symbios/web exec vitest run src/scene` | Fixture cursors and decisions, no teleport (per-frame step ≤ catch-up cap), revision-gap and epoch-change hold then blend, drop and resume, day stream validity, poses on terrain, reconnect with skipped messages in ≤ 1 resync, mesher and GLB round trip, terrain pins |
-| `pnpm --filter @symbios/web assets:check` | Runtime GLBs, manifest and the block world match the sources byte for byte |
+| `pnpm --filter @symbios/web assets:check` | Compare GLBs, manifest and uncompressed block JSON byte for byte. Detect orphaned `.glb` and `.blocks.json.gz` exports |
 | `pnpm --filter @symbios/web capture` (dev server running) | Screenshots to `assets/captures/0b-review/`, frame metrics, the same stream checks in a real browser loop (every pose step within the interpolator's cap at the scene's frame dt), and every requested URL checked (no `terrain/`, no `/v1` in a replay, no recorded export when live). The checks also replay `build-a-wall` at `view=home` and count, for each recorded edit, the animation frames from the one that received its `edit` publication to the one whose render first draws it (no chunk left to mesh and the drawn ground is the publication's store; 1 is the publication frame's own render). Any edit over `EDIT_FRAMES` (2), drawn before the scene was ready, or with fewer than its four regions replaced fails the capture. `--edit` runs only that, and writes its report to the untracked `apps/web/.captures/edit` unless `--out` is given. `--live` also checks the live page (runtime running) and that a stalled socket turns it stale within 2.5 heartbeats. `--window-position x,y` pins the window to one display, and so its refresh rate, when runs are compared |
 | `pnpm --filter @symbios/web run cold-load --base <dev server> [--max-task 50]` | Cold-load phases, ready time, longest main-thread task, peak and retained heap, transfer, and a warm reload, of the live and day pages, each run in a fresh context with the HTTP cache off; fails over `--max-task`. `--compare before=<url>,after=<url>` interleaves two servers' runs and compares their median ready times |
 | `pnpm --dir apps/web exec node src/scene/tools/check-live-blocks.ts` | Builds and starts its own runtime on a free loopback port (running `scripts/examples/dig-and-build.json` at time scale 4) and a dev server proxied to it, opens the live page in two browser contexts, and compares each viewer's epoch and block fingerprint (recomputed in the page from every cell it holds) with the runtime's snapshot. Each viewer's baseline must precede the script's first `blocks_changed`; after the script and one heartbeat each must match the snapshot again, hide exactly the scenery `/blocks` lists as cleared, and have published no reload after its baseline. Restarts the runtime and requires both viewers to leave `live`, download the new epoch and match its snapshot. Fails on any console error except refused reconnects while the runtime is down. Stops everything it started |
@@ -142,7 +160,11 @@ Desktop Safari 27.0.1 rendered the production build with WebGL2 on the same Mac.
 
 ## Island block export
 
-`assets/runtime/world/island.blocks.json.gz` is the island's starting world as a `BlockWorld` download: 512 × 80 × 512 blocks of 0.5 m in 16³ chunks, run-encoded, with water bodies, props and a world fingerprint. It is built from the island terrain and the block rules in `worlds/island/manifest.json` with `pnpm --filter @symbios/web assets -- --only world`, and `assets:check` fails when it drifts from its sources. Go does not load it yet; plan 2 does that. Go's `TestIslandExportAgrees` and the TypeScript test `island-blocks.bench.test.ts` already decode it, check every fingerprint and time it.
+`assets/runtime/world/island.blocks.json.gz` is the format 2 opening `BlockWorld`. It contains 512 × 80 × 512 blocks of 0.5 m in 16³ chunks, water bodies, props and 1,236 public plants. [Go loads this export](../../../../internal/runtime/worlddata.go) with the island manifest, entities and asset catalogue. Live viewers request the runtime's current `/blocks` state.
+
+Run `pnpm --filter @symbios/web assets -- --only world` to rebuild the opening from the terrain, rules and named entities. Go's `TestIslandExportAgrees` and the TypeScript test `island-blocks.bench.test.ts` decode the export, check fingerprints and time the work.
+
+### Historical export measurement before W4
 
 Measured on 8 December 2026 on the dev Mac, M2, best of three runs, after the water body anchors changed the fingerprint: 110,909 B gzipped (1,036,291 B of JSON), 2,258 chunks present and 2,862 omitted as air. TypeScript decodes every chunk in 11.3 ms, Ajv validation takes 1.7 ms, `verifyFingerprints` 132.6 ms and `validateWorld` 43.2 ms (ungated). Go's strict decode plus validation takes 44.1 ms and its `VerifyFingerprints` 22.1 ms. Both languages recompute the world fingerprint `70252d4ed62a11b0`. The gates are gzip ≤ 2 MB, TypeScript decode ≤ 150 ms, Go decode and validation ≤ 150 ms and Ajv ≤ 500 ms. `assets:check` compares the world file by its uncompressed JSON, because gzip bytes depend on the deflate implementation, and `island-blocks.test.ts` makes the same comparison so `make test` catches a stale export.
 

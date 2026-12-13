@@ -6,13 +6,15 @@ Every Symbios asset is original. Assets are authored as small TypeScript program
 pnpm --filter @symbios/web assets          # build (prints voxels, triangles and bytes per asset)
 pnpm --filter @symbios/web assets:check    # fail if assets/runtime differs from what the sources produce
 pnpm --dir apps/web run assets -- --only world              # rebuild only the island block world
-pnpm --dir apps/web run assets -- --only prop.a,prop.b      # rebuild only these assets, merged into the manifest
-pnpm --dir apps/web run preview-asset prop.a [prop.b] [--lod all] [--time 0.95]   # screenshot sources, no build
+pnpm --dir apps/web run assets -- --only flora.carrot,flora.growth  # merge two rebuilt entries into the manifest
+pnpm --dir apps/web run preview-asset flora.carrot --lod all --time 0.95  # with the web dev server running
 ```
 
 `preview-asset` compiles the sources in a headless page (`apps/web/src/scene/dev/preview.html`), next to the creature for scale, with the footprint outlined, from the front and the back, and writes PNGs and stats to `apps/web/.captures/preview/` (not committed). It is the loop for authoring an asset; the build is for shipping it.
 
-The [generated manifest](runtime/manifest.json) records the current catalog version. Builds and drift checks validate the island world manifest and compare its `assetManifestVersion` with the version compiled from the asset sources. A catalog version change requires a full build before partial asset updates can resume.
+The [generated manifest](runtime/manifest.json) records the current catalog version. Builds and drift checks verify the island's catalog version, voxel size and asset references, including every growth stage. A catalog version change requires a full build before partial asset updates can resume. A partial model build leaves the opening block export untouched.
+
+The full `assets:check` compares the manifest, GLBs and decompressed block JSON byte for byte. It also reports orphaned `.glb` and `.blocks.json.gz` files under `assets/runtime`. Review those paths when moving or retiring a source. A rebuild leaves old files on disk and Vite copies the whole directory.
 
 ## Grid and conventions ([ADR 0012](../docs/adr/0012-block-world.md#grid))
 
@@ -67,7 +69,9 @@ Determinism: colour variation comes from hashed coordinates (`ctx.hash3`, `ctx.n
 - Clips become LINEAR TRS animations. Node extras carry `symbios` hints. Scene extras carry `{assetId, version, paletteId, voxelSizeMeters}`.
 - The writer is dependency-free and byte-stable: the same source always gives the same file.
 
-## Asset list (0B slice)
+## Asset catalog
+
+Version 2.0.0 contains 60 assets, 155,136 full-detail triangles across all authored parts and 12,155,576 bytes of GLB including LODs. The shipwreck has the most triangles (19,244). These are catalog totals. The viewer selects the parts and detail level for each instance.
 
 | Asset | Notes |
 | - | - |
@@ -75,19 +79,27 @@ Determinism: colour variation comes from hashed coordinates (`ctx.hash3`, `ctx.n
 | `structure.cabin.small` | 4 × 5 timber-frame cottage with recessed plaster panels, wooden shutters, a bracketed porch, a square stone flue and stepped terracotta roof courses. The door opening is 35 voxels high. Cutaway groups `walls_upper` and `roof`. Hearth and porch light hints. Bed, table, shelf, crate, barrel inside. Attachments: `door`, `bed`, `hearth` |
 | `flora.oak_tree.large` | Old oak. Twig piles as `fill` variants (material.twig) |
 | `flora.berry_bush` | Berry clusters as `fill` variants (food.berry) |
-| `flora.carrot` | Growth variants: seed, sprout, young, mature (also fruiting), withered |
+| `flora.carrot` | Seed, sprout, young, mature, fruiting and withered variants. The fruiting plant has seed heads until harvest |
+| `flora.growth` | Shared growth parts for plants whose main model shows their mature shape. The viewer selects parts by plant family and stage |
+| `flora.flax`, `flora.wheat`, `flora.plum` | Crops and orchard tree used in the [World Lab profiles](../worlds/fieldlab/manifest.json) |
 | `water.pond.small` | Bank dressing (reeds, lily pads, stones). The water body itself is terrain |
 | `prop.*` | Garden fence, split timbers, potting bench, stepped flower bank, lantern post (light), stump seat, signpost, crate stack, boulders |
-| `flora.pine.*`, `flora.tree.round*`, `flora.shrub` | Cosmetic forest dressing (terrain props, instanced) |
+| `flora.pine.*`, `flora.tree.round*`, `flora.shrub` | Instanced woodland plants. The species profile determines which model represents each life stage |
 | `deco.*` | Scatter: grass tufts, four flowers, pebbles, shells, mushrooms, ferns, glowcaps, reeds |
 | `prop.standing_stone`, `.fallen`, `prop.stone_altar` | The stone circle: monoliths with the spiral glyph (glows at night), two toppled, a table dolmen at the centre |
 | `prop.watchtower_ruin`, `prop.ruin_wall`, `prop.ruined_arch`, `prop.shipwreck` | Ruins: a 5 × 5 mountain tower with a collapsed side, wall stretches, the headland arch (walkable), the wreck on the cove beach |
 | `prop.ore_vein`, `prop.quarry_blocks`, `prop.crystal_cluster`, `prop.cave_mouth`, `prop.clay_mound` | Building resources: copper and iron seams, cut blocks with tools, glowing crystals, the cave facade, a clay heap with drying bricks |
-| `prop.sea_stack`, `prop.driftwood`, `prop.bridge_span` | Coast: basalt stacks with nests, beach logs, the footbridge deck (one cell, repeated along a bridge) |
+| `prop.sea_stack`, `prop.driftwood`, `prop.bridge_span` | Basalt stacks with nests, beach logs and authored bridge spans. The exporter converts spans to plank blocks |
 | `flora.birch`, `.birch.small`, `flora.maple`, `flora.apple_tree`, `flora.giant_mushroom`, `prop.beehive_tree` | Biomes: the autumn birch wood, the orchard, the mushroom glade, the wildflower meadow's hive tree |
 | `item.*` | Held items: `item.food.berry`, `item.material.twig` (shown in `hand_r` from `creature.heldItem`) |
 
-Totals: 56 assets, 140,136 triangles at full detail and 10.8 MB of GLB including LODs. The shipwreck has the most triangles (19,244).
+### Living plants and scenery
+
+The [island manifest](../worlds/island/manifest.json) maps scenery kinds to species. In the format 2 opening export, 1,233 pines, round trees, shrubs, birches, maples and apple trees keep the ID and pivot of an authored prop. The [named berry bush, oak and carrot](../worlds/island/entities.json) bring the total to 1,236 public plants. The six giant mushrooms remain landmarks.
+
+The [opening projection](../apps/web/src/scene/pipeline/plant-founders.ts) binds each plant to a supporting block face. Keep scenery IDs stable when editing placement. Rebuild the block world after changing founders, species profiles, entity placement or terrain. The world fingerprint covers public plants and props alongside chunks and water.
+
+At runtime Go determines growth, retirement and recruitment. A new plant gets a new owner ID and stands at the centre of its support face. The [vegetation layer](../apps/web/src/scene/render/vegetation.ts) draws each owner once using its stage, condition and product fill. The renderer suppresses the original prop or entity model at that pivot. Grass tufts and other decorative scatter remain cosmetic.
 
 ## Terrain
 
@@ -99,7 +111,9 @@ Rules the build enforces (it throws, so a bad edit cannot ship):
 
 - **Water is held or falls** (`validateTerrain`): a pond's bed is under its level; every neighbour is water, a bank at least as high, or the sea below it. Pools at different levels meet at waterfalls, which the renderer derives.
 - **Landmarks stand on level ground:** every cell of a multi-cell footprint is dry, at one height, not a stair and not a path. Pads (`PADS`) level the ground first where a landmark needs it (the watchtower, the cave mouth); the quarry is a terraced cut.
-- **Everything is reachable:** a flood fill from home (equal height, or one step over a ramp, or along a bridge deck) reaches every site except the lake islet, on purpose (a reachability test that retired with the heightfield mesher). Trails carve stairs so each cell differs from the last by at most one step.
+- **Plant supports are unique.** The exporter rejects duplicate stems on the same face, missing founder bindings and ambiguous opening stages.
+
+The earlier heightfield flood-fill test reached every named site from home except the deliberately isolated lake islet. That check retired with the heightfield mesher. The block export tests still check the stair route to the pond.
 
 ## Captures
 
