@@ -159,6 +159,26 @@ describe("convertIsland", { timeout: 60_000 }, () => {
     expect(bad).toBe(0);
   });
 
+  it("keeps the mushroom glade below the forest with an open eastern spillway", () => {
+    const d = decoded();
+    // Check a two-metre-wide strip across the shelf to its next drop.
+    // A raised lip at the edge of the moss would trap runoff again.
+    const column = (metres: number, origin: number) => Math.floor((metres - origin) / rules.volume.blockMeters);
+    const x = (metres: number) => column(metres, rules.volume.origin.x);
+    for (let z = column(-23, rules.volume.origin.z); z < column(-21, rules.volume.origin.z); z++) {
+      const floor = d.topSolid(x(-74), z);
+      expect(floor).toBeLessThan(d.topSolid(x(-88), z));
+      let previous = floor;
+      for (let i = x(-74); i <= x(-42); i++) {
+        const top = d.topSolid(i, z);
+        expect(top, `uphill at block ${i},${z}`).toBeLessThanOrEqual(previous);
+        previous = top;
+      }
+      expect(d.topSolid(x(-60), z)).toBeLessThan(floor);
+      expect(previous).toBeLessThan(d.topSolid(x(-60), z));
+    }
+  });
+
   it("keeps the coastline", () => {
     const d = decoded();
     const { air, water } = d.materials;
@@ -181,7 +201,7 @@ describe("convertIsland", { timeout: 60_000 }, () => {
 
   it("turns ramps into one-block steps", () => {
     const d = decoded();
-    expect(t.ramps.length).toBe(78);
+    expect(t.ramps.length).toBe(73); // The raised glade shortens the descent by five steps.
     for (const r of t.ramps) {
       const [dx, dz] = RAMP_DELTA[r.dir];
       expect(ground(r.x + dx, r.z + dz) - ground(r.x, r.z)).toBe(0.5);

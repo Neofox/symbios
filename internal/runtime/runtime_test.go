@@ -136,7 +136,7 @@ func TestMindClientValidatesBothDirections(t *testing.T) {
 
 func TestSnapshotCarriesBlockSummary(t *testing.T) {
 	r := newRuntime(t)
-	want := contracts.BlockSummary{Revision: 0, Fingerprint: "4eb30c497f8173c9"}
+	want := contracts.BlockSummary{Revision: 0, Fingerprint: "6362e5df88afd674"}
 	for tick := 0; tick <= 5; tick++ {
 		s := r.Snapshot()
 		if s.Blocks != want {

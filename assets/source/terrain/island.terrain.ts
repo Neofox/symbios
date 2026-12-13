@@ -20,7 +20,7 @@
 //   south-east a cliff headland with a ruined arch
 //   south      open fields (buildable), dunes, a beach cove with a shipwreck
 //   south-west an autumn birch wood, a clay pit, a lagoon marsh
-//   west       pine highlands with a sunken mushroom glade
+//   west       pine highlands with a sheltered mushroom terrace
 import world from "../../../worlds/island/manifest.json" with { type: "json" };
 import SITES from "./island-sites.json" with { type: "json" };
 import { SURFACES, type PropPlacement, type RampDir, type Surface, type TerrainData, type TerrainSource } from "../../../apps/web/src/scene/pipeline/island-authoring.ts";
@@ -227,9 +227,10 @@ function outerCell(wx: number, wz: number): [number, Surface] {
   else if (sc < 14 && h < 7) [h, s] = [7, "grass"];
   // South-east headland: sea cliffs with a flat top.
   if (ellipseD(wx, wz, 92, 70, 24, 17) + 0.2 * (n(0.06, 71) - 0.5) < 1) [h, s] = [Math.max(h, 9), n(0.07, 72) > 0.6 ? "stone" : "grass"];
-  // Mushroom glade: a hollow sunk into the highlands.
+  // Mushroom glade. Keep the moss below the highland forest, one half-metre
+  // step above the shelf to the east so runoff can leave the glade.
   const mg = ellipseD(wx, wz, -74, -22, 12, 10) + 0.25 * (n(0.08, 73) - 0.5);
-  if (mg < 1) [h, s] = [6, mg < 0.8 ? "glade" : "forest"];
+  if (mg < 1) [h, s] = [11, mg < 0.8 ? "glade" : "forest"];
   // Open fields south of the valley: flat and buildable.
   if (ellipseD(wx, wz, 4, 58, 46, 26) + 0.15 * (n(0.04, 74) - 0.5) < 1) [h, s] = [2, n(0.05, 75) > 0.55 ? "meadow" : "grass"];
   // Orchard and the beehive meadow, on gentle shelves.
@@ -800,7 +801,7 @@ function landmarks(
     [-36.5, -40.5, 0],
   ] as [number, number, number][])
     put("prop.ruin_wall", ...near(wx, wz, 3, 1, rot, 4), rot, 3, 1);
-  // Mushroom glade: giant mushrooms around the hollow, glowcaps between (scatter).
+  // Mushroom glade: giant mushrooms around the terrace, glowcaps between (scatter).
   {
     const g = at("mushroom_glade");
     for (const [dx, dz] of [

@@ -24,7 +24,7 @@ describe("contract fixtures on the island export", () => {
         if (blocks) summaries.push([`${name} ${m.type}`, blocks]);
       }
     expect(summaries.length).toBeGreaterThan(STREAMS.length);
-    expect(world.fingerprint).toBe("4eb30c497f8173c9");
+    expect(world.fingerprint).toBe("6362e5df88afd674");
     for (const [what, blocks] of summaries) expect(blocks, what).toEqual({ revision: 0, fingerprint: world.fingerprint });
   });
 
@@ -84,6 +84,11 @@ describe("contract fixtures on the island export", () => {
     // The final heartbeat: the post-edit world, at the last blocks_changed seq.
     if (last.type === "heartbeat") expect(last.blocks).toEqual({ revision: lastEdit, fingerprint: mirror.fingerprint });
     expect(mirror.fingerprint).not.toBe(store.fingerprint);
+  });
+
+  it("the glade bookmark targets the moss surface", () => {
+    const [x, y, z] = BOOKMARKS.glade!.target;
+    expect(ground.exterior(x, z)?.topY).toBe(y);
   });
 
   it("the breach bookmark looks at breach-the-lake's dug cell", () => {
