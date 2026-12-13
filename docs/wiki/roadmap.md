@@ -14,7 +14,7 @@ The [drainage investigation](/lab#where-do-the-nutrients-go) corrected water spr
 
 On [Genesis Island](/lab#where-did-the-glade-water-go), the raised mushroom glade opens onto the eastern shelf. Mean daily flooding fell 9.1% in a ten-year comparison under liquid law 5. The terrain changes the island bundle. Use a fresh store and keep earlier saves with their matching export.
 
-The [water balance study](/lab#why-do-the-flats-stay-wet) found that a full pit could divert runoff from a lower outlet. Liquid law 6 corrects that choice. The first 15 days on the island had less flooding. Small coastal plots still flooded during the wet season.
+The [water balance study](/lab#why-do-the-flats-stay-wet) found that a full pit could divert runoff from a lower outlet. Liquid law 6 corrects that choice. The first 15 days on the island had less flooding. Small coastal plots still flooded during the wet season. The [shallow pool experiments](/lab#will-another-outlet-drain-a-shallow-pool) show when a channel moves flooding downhill.
 
 In the [first validation](/lab#can-trees-return-too-quickly), trees had dominated too early on the island. Both Freeze 2 island histories finished with seven living species. The first run on each landscape matched its repeat across 193 files, excluding report throughput. [Follow a carrot and its offspring](/lab#follow-a-carrot-lineage) to inspect a recorded trial.
 

@@ -14,7 +14,9 @@ After `mise install` and `pnpm install --frozen-lockfile`, run `mise exec -- sh 
 
 **13 December 2026 · W4 vegetation is on `main`. Its ecological release gate remains open.** Freeze 2 passed all 130 controls and three island runs. All three basin runs missed the established offspring requirement. The first basin run and its repeat also failed to restore tree dominance in the gap. See the [release decision](docs/superpowers/plans/2026-12-12-world-4-vegetation.md#release-decision) and [basin evidence](docs/superpowers/plans/2026-12-12-world-4-calibration.md#freeze-2-basins).
 
-**[What keeps the flats wet?](docs/reviews/2026-12-13-water.md)** Liquid law 6 compares the heights of competing runoff outlets. In a matched 15-day island check, mean newly flooded area fell from 168 to 61 m². Wet-season flooding remains an open question. The [water study](docs/wiki/lab.md#why-do-the-flats-stay-wet) separates rainfall, uptake, evaporation and drainage.
+**[Shallow pools through the wet season](docs/reviews/2026-12-13-shallow.md).** Liquid law 7 corrects uneven pours and prevents pools from exceeding their outlet capacity after a merge. Both laws ended the first year with 41.5% of initially dry soil flooded on the tested island. The pooled water had lower outlets, but the shelves retained enough water to flood roots.
+
+**[What keeps the flats wet?](docs/reviews/2026-12-13-water.md)** Liquid law 6 compares the heights of competing runoff outlets. In a matched 15-day island check, mean newly flooded area fell from 168 to 61 m². The [water study](docs/wiki/lab.md#why-do-the-flats-stay-wet) separates rainfall, uptake, evaporation and drainage.
 
 **[Genesis Island drainage](docs/reviews/2026-12-13-glade.md).** The mushroom glade now steps down to the eastern shelf. Across ten years of matched weather under liquid law 5, mean daily flooding fell 9.1% and flood deaths fell from 1,056 to 846. Broad flats still hold standing water. The new terrain needs a fresh store. Keep older worlds with their original bundle.
 

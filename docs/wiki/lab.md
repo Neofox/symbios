@@ -165,6 +165,18 @@ Early runoff moved some flooding east. By day 30 the island with the terrace had
 
 We also gave a small grass bank a clear path to the sea. With a level top it stayed below 125 mm of exposure for 90 days. Lowering one corner by one block let a pool form and spread. Even after 30 rainless days, the whole bank was still flooded. Lowering the global spill threshold would also drain existing lakes. [See the measurements and reproduction steps](/roadmap#plans-and-evidence).
 
+## Will another outlet drain a shallow pool?
+
+A drop at the edge lets water leave once the pool rises 375 mm above that edge. Plants already register flooding at 125 mm. In a dry test, a 125 mm pool beside a drop evaporated at the same rate as one behind a wall.
+
+**Digging changes where the water goes.** A 375 L pool flooded four stone cells. Removing the wall left all four flooded. Cutting one block under the edge dried the other three cells. The channel held 94 L and the plain below received 281 L. Counting the channel and nine newly flooded cells below, the total rose to ten.
+
+**How much can leave in one step?** Liquid law 7 corrects how much each drop can take in a step. Two dry drops sharing 100 L now get 50 L each. Pools that join carry forward the amount already released. [Read the controls and island measurements](/roadmap#plans-and-evidence).
+
+**On Genesis Island** both laws ended day 60 with 41.5% of the initially dry soil flooded. Mean flooded area over the wet half rose 0.30% under law 7. All 19 pools covering the newly flooded ground had a lower water body downstream. None had water above its spill volume. At 94% of the flooded faces, groundwater had risen to the bed or higher.
+
+**A millimetre can matter.** On day 39, the two runs differed by 1,161.5 m² of flooded area. Every extra cell was at 124 mm of standing water under law 6 and 125 mm under law 7.
+
 ## Can a pond disappear?
 
 Yes. The wetland trial starts with an 8 L pond above saturated gravel. With an empty groundwater reserve, the last pool cell disappears at tick 15,000. The soil still holds water. Rain returns after tick 216,000 and a new pool reaches 632 mm at tick 219,000. In the paired run, a full reserve keeps the soil saturated throughout the dry interval.

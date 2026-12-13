@@ -6,6 +6,13 @@ const worldFile = 'worlds/island/manifest.json'
 const assetFile = 'assets/runtime/manifest.json'
 const replayFile = 'contracts/v1/fixtures/streams/breach-the-lake.jsonl'
 const resilience = [
+  ['docs/reviews/2026-12-13-shallow.md', 'Shallow pools and the first wet season'],
+  ['docs/superpowers/evidence/2026-12-13-shallow/daily.csv', 'Daily island measurements under liquid laws 6 and 7'],
+  ['docs/superpowers/evidence/2026-12-13-shallow/outlets.csv', 'Flooded soil by outlet and groundwater level'],
+  ['docs/superpowers/evidence/2026-12-13-shallow/crossings.csv', 'Day 30 to 39 replay and changes at the flood threshold'],
+  ['docs/superpowers/evidence/2026-12-13-shallow/testdata/shallow_test.go', 'Reproduce the shallow pool and excavation experiments'],
+  ['docs/superpowers/evidence/2026-12-13-shallow/testdata/wet_test.go', 'Reproduce the wet season with World Lab'],
+  ['docs/superpowers/evidence/2026-12-13-shallow/testdata/outlets_test.go', 'Inspect the pools in each saved snapshot'],
   ['docs/reviews/2026-12-13-water.md', 'Why the flats stay wet and how runoff chooses an outlet'],
   ['docs/superpowers/evidence/2026-12-13-water/island.csv', 'Matched 15-day island histories under liquid laws 5 and 6'],
   ['docs/superpowers/evidence/2026-12-13-water/coast.csv', 'Nine small coastal experiments under both runoff laws'],
