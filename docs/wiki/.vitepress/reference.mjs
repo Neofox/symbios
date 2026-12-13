@@ -6,6 +6,13 @@ const worldFile = 'worlds/island/manifest.json'
 const assetFile = 'assets/runtime/manifest.json'
 const replayFile = 'contracts/v1/fixtures/streams/breach-the-lake.jsonl'
 const resilience = [
+  ['docs/reviews/2026-12-13-transport.md', 'Transport, drainage, implementation fixes and release decision'],
+  ['docs/superpowers/evidence/2026-12-13-transport/annual.csv', 'Annual stocks, tree counts and transfers in each landscape'],
+  ['docs/superpowers/evidence/2026-12-13-transport/runs.csv', 'Transport experiments, water budgets and reproduction hashes'],
+  ['docs/superpowers/evidence/2026-12-13-transport/beds.csv', 'Flood exposure by support elevation in the original rectangle'],
+  ['docs/superpowers/evidence/2026-12-13-transport/long.csv', 'Twenty-year seed, edge and spring observations'],
+  ['docs/superpowers/evidence/2026-12-13-transport/flights.csv', 'Observed and expected destinations of upland seeds'],
+  ['docs/superpowers/evidence/2026-12-13-transport/layouts.py', 'Reproduce the four diagnostic landscapes with Go build overlays'],
   ['docs/reviews/2026-12-13-nutrients.md', 'W4.1 nutrient model, ecological findings and next decision'],
   ['docs/superpowers/evidence/2026-12-13-w41/checks.csv', 'W4.1 controls, scale, three-year basins and short island pilot'],
   ['docs/superpowers/evidence/2026-12-13-w41/bench.csv', 'W4 and W4.1 island checkpoint and restore measurements'],

@@ -103,7 +103,7 @@ Fifteen runs missed succession. Nine missed establishment, including seven that 
 
 ## What survives twenty years?
 
-Each basin starts with seven birches, seven pines, five shrubs and two carrots. Switch nutrient models and move the year slider. The five seeds are the same in both studies. Each selects weather and plant randomness. All carrot stock disappeared in the first year.
+The chart compares two archived studies, both on liquid law 4. [The drainage study](#where-do-the-nutrients-go) uses liquid law 5. Each basin starts with seven birches, seven pines, five shrubs and two carrots. Switch nutrient models and move the year slider. The five seeds are the same in both studies. Each selects weather and plant randomness. All carrot stock disappeared in the first year.
 
 <BasinHistory />
 
@@ -114,6 +114,25 @@ Each basin starts with seven birches, seven pines, five shrubs and two carrots. 
 **Under W4**, run 20261219 had no living trees by year five, but seeds were still present. By year twenty, no tree or viable tree seed remained in any basin. Only 20261207 still had plants, with two shrubs and two shrub seeds.
 
 Floods explain many early losses. In two groves with an outlet, oaks also disappeared without a single recorded flood death. The last oak in one grove grew from 772 to 815 units of stem biomass while its condition stayed at zero. Its soil was empty, yet it held 84 unspent nutrients. W4.1 uses the same nutrient supply for growth and stress. Free reserves can buffer a shortage. Maintaining live tissue returns nutrients to local litter, where they decay before the roots can use them again. Both groves retained oaks at year ten. See the [investigations, annual counts and limitations](/roadmap#plans-and-evidence).
+
+## Where do the nutrients go?
+
+A birch seed carries one unit away from its parent. If it falls on a flooded bed, that unit may return to soil where no tree can use it. If the seed leaves the map, its cost leaves with it. In the twenty-year study, 4,707 units left high ground over the map edge and 4,381 went to lower soil. Only 81 came back uphill.
+
+We tried two changes in separate World Lab plots. One gave the valleys a lower outlet through the ridge. The other added 16 blocks of empty land around the original terrain. The same 21 founders started each trial. The gap and the reference stayed at the same world positions.
+
+| Landscape | Flooded soil faces at year 3 | Nutrients uphill from the valley over three years | Local succession |
+| --- | ---: | ---: | --- |
+| Original | 1,092 | 38 | Neither seed |
+| Lower outlet | 552 | 437 | 20261220 |
+| More land | 1,092 | 46 | Neither seed |
+| Both | 552 | 514 | 20261208 |
+
+Flooded faces count only the original 1,458 soil faces, per run. Nutrient transfers sum both seeds and exclude the extra land. Lower ground supported trees once it drained, and those trees sent seeds back uphill. A wider landscape let plants root on the old boundary. Neither change guaranteed a tree in the clearing by day 90.
+
+At year ten the original uplands held 1,645 and 1,583 of their starting 2,826 units. With both changes the same area held 2,695 and 2,876. All 94 remaining shrubs in the two larger landscapes grew beyond the original rectangle. An observer looking only at total population would miss that change.
+
+The wider valley also exposed a water simulation error. A pool could hold enough volume to make a route impassable even when its surface had risen by less than a millimetre. Liquid law 5 rechecks these cells and keeps pending water on its original site until settlement. See the [study, data and reproduction steps](/roadmap#plans-and-evidence).
 
 ## Can a pond disappear?
 

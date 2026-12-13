@@ -2,6 +2,8 @@
 
 13 December 2026
 
+This study used liquid law 4 at `ddc7690`. See the [transport and drainage follow-up](2026-12-13-transport.md) for liquid law 5 and the new recovery boundary.
+
 **The nutrient inconsistency is fixed. The W4 release gate remains open.** Both groves kept living oaks. All five basins retained trees for twenty years and met the three-year stand-wide establishment and diversity requirements. Four missed local succession, and accessible nutrients continued to decline. [Compare the trajectories](../wiki/lab.md#what-survives-twenty-years).
 
 ## What changed

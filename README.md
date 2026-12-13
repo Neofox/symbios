@@ -14,7 +14,9 @@ After `mise install` and `pnpm install --frozen-lockfile`, run `mise exec -- sh 
 
 **13 December 2026 · W4 vegetation is on `main`. Its ecological release gate remains open.** Freeze 2 passed all 130 controls and three island runs. All three basin runs missed the established offspring requirement. The first basin run and its repeat also failed to restore tree dominance in the gap. See the [release decision](docs/superpowers/plans/2026-12-12-world-4-vegetation.md#release-decision) and [basin evidence](docs/superpowers/plans/2026-12-12-world-4-calibration.md#freeze-2-basins).
 
-**[W4.1 nutrient model](docs/reviews/2026-12-13-nutrients.md).** The [original study](docs/reviews/2026-12-13-ecosystem.md) found no trees or viable tree seeds after twenty years in five basins. With bounded reserves and local nutrient recycling, the same basins retained 77 trees and 266 viable tree seeds. All 130 controls passed. Only one basin met the three-year gap recovery requirement. High-ground nutrient stocks declined in all five. W5 remains on hold. [Compare both models](docs/wiki/lab.md#what-survives-twenty-years).
+**[Transport and drainage](docs/reviews/2026-12-13-transport.md).** Liquid law 5 fixes missed water spread in shallow pools and delayed settlement. The lab now checks the feasibility of seed losses. Lower outlets restored uphill nutrient movement in test landscapes. Four of five original basins still missed the three-year succession requirement. W5 remains on hold.
+
+**[W4.1 nutrient model](docs/reviews/2026-12-13-nutrients.md).** The [original study](docs/reviews/2026-12-13-ecosystem.md) found no trees or viable tree seeds after twenty years in five basins. With bounded reserves and local nutrient recycling, the same basins retained 77 trees and 266 viable tree seeds. All 130 controls passed. Only one basin met the three-year gap recovery requirement. High-ground nutrient stocks declined in all five. These results used liquid law 4. [Compare both models](docs/wiki/lab.md#what-survives-twenty-years).
 
 The [repository review and prioritized plan](docs/reviews/2026-12-13-repository-review.md) covers recovery, stream handling, vegetation evidence and Mind accounting. The stricter verifier reproduced all 90,177 daily rows. Eight of the [25 follow-up basin comparisons](docs/superpowers/evidence/2026-12-13-w4-basins.csv) passed. The [benchmark data](docs/reviews/2026-12-13-benchmarks.csv) includes checkpoint and restart measurements.
 
@@ -111,7 +113,7 @@ mise exec -- go build -o "$out/worldlab" ./cmd/worldlab
 "$out/worldlab" view -case lineage -arm seeded -seed 20261208 -results "$out/check-lineage/seeded"
 ```
 
-For W4.1, run each case and use `verify-vegetation` as above. See the [matched trials](docs/reviews/2026-12-13-nutrients.md) for commands and results.
+For W4.1, run each case and use `verify-vegetation` as above. The [matched trials](docs/reviews/2026-12-13-nutrients.md) used liquid law 4. See the [current drainage checks](docs/reviews/2026-12-13-transport.md#reproduction) for commands and results.
 
 **Historical W4 only.** To reproduce Freeze 2, use checkout `1aa7485` and the [release commands](docs/superpowers/plans/2026-12-12-world-4-vegetation.md#validation-after-freeze) in a new directory. Run `bash scripts/verify-vegetation.sh --freeze "$out"` before the first trial. The checker binds Freeze 2 to seed 20261208 for the controls and both repeated forests, and 20261220 for the held-out forests. After the runs, use `bash scripts/verify-vegetation.sh "$out"` to check every arm and compare the repeat histories. To keep independent daily tables, use `bash scripts/verify-vegetation.sh --csv-dir "$out-daily" "$out"` with a new output directory. The checker reports all failed comparisons and exits nonzero if any failed. Invalid opening or replay evidence stops verification before comparisons begin.
 
