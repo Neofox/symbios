@@ -25,18 +25,26 @@ Water that settles this interval changes plant exposure in the next one. A dig c
 
 ## What an observer sees
 
-The live browser receives a snapshot, subsequent changes and durable events. It verifies a block download against the snapshot. The format 2 fingerprint includes mutable props and visible plants. A growth step can change many owners at once. The viewer stages all parts in order and publishes only when the complete batch agrees with the summary. Each creature receives a smaller [local observation](/actions). The private viewer pairs its own sample with the matching snapshot, tick and event cursor. That keeps exact soil and plant readings inside the experiment.
+Each connection starts with one `hello` before world data. The 3D viewer gives the handshake and the wait for a usable snapshot separate 15-second limits. If either stalls it reconnects. A delayed snapshot from the same epoch cannot roll the view back. The viewer checks the block download against the snapshot. The format 2 fingerprint covers mutable props and visible plants. When a growth step changes many owners, the viewer stages the parts in order and publishes the batch only when it matches the summary.
+
+Each creature receives a smaller [local observation](/actions). The private viewer pairs its own sample with the matching snapshot, tick and event cursor. Exact soil and plant readings stay inside the experiment. In a recorded run the viewer fetches ordered pages of population samples and checks that each belongs to the selected run. HTTP reads, including each history page, have a default 30-second limit.
 
 ## Where the mind fits
 
-The standalone TypeScript worker can propose a plan using local rules or a budgeted model request. Model IDs and verified prices come from operator configuration. Live actions currently come from command files. The production decision loop, persistent personal goals and memory retrieval belong to the later creature phase.
+Live actions come from command files. The standalone TypeScript Mind can propose a plan. Its rules prioritize immediate needs, then available work, then waiting if offered. The worker uses inference only with a configured provider and a budget grant. A failed inference returns a failure with usage so the caller can account for the attempt.
+
+The runtime exposes budget status at `/v1/admin/budget`. The ledger can reserve funds, settle usage and release unused grants. A late report with zero attempts can release even an expired reservation. Scheduling live decisions, managing grants for those calls and retrieving long-term memories are still planned.
 
 ## What survives a restart
 
 With no database URL or explicit store, history lives in memory and ends with the process. For persistence, choose a file store with `SYMBIOS_STORE=file` and `SYMBIOS_STORE_DIR`, or supply `SYMBIOS_DATABASE_URL` for PostgreSQL.
 
-A durable tick commits its events, command records and any due checkpoint together. The default period is ten ticks. On restart Go restores the latest checkpoint, replays the logged tail and compares regenerated events before starting a new epoch. A crash can lose quiet ticks after the last durable record.
+Go commits a tick’s events, command records and any due checkpoint together. The default checkpoint period is ten ticks. A quiet tick between saves may leave no durable record. On restart Go restores the latest checkpoint, replays the logged tail and compares regenerated events before starting a new epoch. Quiet ticks after the last durable record can be lost in a crash.
 
-**Start protocol 6.0.0 with empty storage.** Keep earlier saves with their original runtime and bundle. Recovery requires format 11, the same protocol, bundle and exact schedule, including liquid law 4. Missing weather, field, vegetation or external input records stop startup before any write. An explicit empty input list is valid.
+PostgreSQL writes use the same dedicated connection that holds the world’s writer lock. Losing that session stops its writes. Reads use the pool. The file store keeps three checkpoints and a journal. It can recover a torn final write after a valid history. If startup rejects a damaged journal, preserve the entire directory for investigation.
 
-<!-- sources:internal/runtime/runtime.go internal/world/kernel.go internal/world/rain.go internal/world/soil.go internal/world/allocation.go internal/world/vegetation.go internal/world/waterbudget.go cmd/runtime/main.go internal/runtime/restore.go internal/world/step.go apps/mind/src/main.ts -->
+**Start protocol 6.0.0 with empty storage.** Keep earlier saves with their original runtime and bundle. Recovery requires format 11, the same protocol, bundle and exact schedule, including liquid law 4. Missing weather, field, vegetation or external input records stop startup before Go commits new world history. An explicit empty input list is valid.
+
+At 10 ticks per second the default schedule serializes a checkpoint each second. In the [review measurements](/roadmap#plans-and-evidence) one island checkpoint was about 8.76 MB. Keeping three copies bounds snapshot storage, while journal growth and total writes depend on the run. A 600-tick period cuts checkpoint frequency to once a minute and can leave up to 599 ticks to replay.
+
+<!-- sources:internal/runtime/runtime.go internal/world/kernel.go internal/world/rain.go internal/world/soil.go internal/world/allocation.go internal/world/vegetation.go internal/world/waterbudget.go cmd/runtime/main.go internal/runtime/restore.go internal/world/step.go internal/store/worldlog.go internal/store/filelog/filelog.go internal/budget/ledger.go apps/mind/src/main.ts apps/mind/src/provider.ts apps/mind/src/rule-based.ts apps/web/src/observer.ts apps/web/src/scene/stream/ws.ts packages/contracts/src/stream.ts -->

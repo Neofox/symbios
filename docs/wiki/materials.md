@@ -2,7 +2,7 @@
 
 Each entry follows the installed island palette. Several terrain surfaces yield the same inventory item when dug. For resources gathered from plants and props, see [scenery yields](/world#scenery-yields).
 
-For the materials that hold water, compare [capacity and infiltration rates](/world#root-zones). A block can touch water even when it has no soil reserve.
+When water shares a face with a wettable block, that block registers wet contact. A block can also support standing water or store moisture in a [root zone](/world#root-zones). These properties are independent. For example, the island’s stone can support a pool even though it has no wet contact flag or soil reserve.
 
 ## What can grow back?
 

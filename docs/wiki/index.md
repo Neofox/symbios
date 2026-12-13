@@ -17,7 +17,7 @@ import island from '../../assets/captures/model-gallery/island-wide.jpg'
 
 One dig lets water reach a carrot bed. After two simulated hours, the irrigated plant scores **68.7%** condition and the dry control scores **46%**. [Compare the two runs in World Lab](/lab).
 
-**Where did the next carrot come from?** In a W4 trial, a carrot at (18, 4, 10) sent a seed to (20, 4, 8). The new plant grew, fruited and released seeds of its own. [Follow the family in 3D](/lab#follow-a-carrot-lineage) or [check the status of the forest trials](/roadmap).
+**Where did the next carrot come from?** In a W4 trial, a carrot at (18, 4, 10) sent a seed to (20, 4, 8). The new plant grew, fruited and released seeds of its own. [Follow the family in 3D](/lab#follow-a-carrot-lineage) or [see why the basin trials failed](/lab#when-seeds-cannot-take-root).
 
 ## Explore the island
 
@@ -30,7 +30,7 @@ One dig lets water reach a carrot bed. After two simulated hours, the irrigated 
 | Section | What you can look up |
 | --- | --- |
 | [World Lab](/lab) | Trace a seed, compare irrigation, watch a pond dry out and inspect growth charts. |
-| [Roadmap](/roadmap) | What has landed, what is underway, and the next proof for each part of Genesis. |
+| [Roadmap](/roadmap) | Current milestones, open questions and the [post-W4 review and benchmarks](/roadmap#plans-and-evidence). |
 | [Actions](/actions) | What Go offers the creature and which actions still need handlers. |
 | [Materials](/materials) | What you can dig, what it yields, and where the yield is used. |
 | [Recipes](/recipes) | Inputs, outputs, quantities and crafting times. |

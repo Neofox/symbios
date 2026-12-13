@@ -6,6 +6,12 @@ const worldFile = 'worlds/island/manifest.json'
 const assetFile = 'assets/runtime/manifest.json'
 const replayFile = 'contracts/v1/fixtures/streams/breach-the-lake.jsonl'
 const sources = [
+  'docs/reviews/2026-12-13-repository-review.md', 'docs/reviews/2026-12-13-benchmarks.csv',
+  'docs/superpowers/evidence/2026-12-13-w4-basins.csv', 'cmd/worldlab/vegetation_verify_gates.go',
+  'scripts/verify-vegetation.sh', 'internal/store/worldlog.go', 'internal/store/filelog/filelog.go',
+  'internal/budget/ledger.go', 'apps/web/src/scene/stream/ws.ts', 'apps/web/src/observer.ts',
+  'packages/contracts/src/stream.ts', 'apps/mind/src/provider.ts', 'apps/mind/src/rule-based.ts',
+  'apps/mind/src/openai/provider.ts',
   'docs/adr/0015-vegetation.md', 'docs/superpowers/plans/2026-12-12-world-4-vegetation.md',
   'docs/superpowers/plans/2026-12-12-world-4-calibration.md', 'cmd/worldlab/vegetation.go',
   'cmd/worldlab/vegetation_verify.go', 'internal/world/vegetation.go', 'internal/world/allocation.go',
@@ -160,7 +166,9 @@ function buildReference(root) {
       ])),
     materials: world.blocks.materials.map(m => {
       const details = [m.category, m.diggable ? 'dig in ' + seconds(m.digMillis) + ' → ' + m.yields : 'cannot be dug',
-        m.placeable ? 'placeable' : 'cannot be placed', m.wettable ? 'can become wet' : 'stays dry']
+        m.placeable ? 'placeable' : 'cannot be placed']
+      if (m.liquid) details.push(m.liquid.wets ? 'wets adjacent wettable blocks' : 'does not wet adjacent blocks')
+      else if (m.category !== 'air') details.push(m.wettable ? 'can become wet' : 'no wet contact flag')
       const recipes = recipesFor(m.yields)
       if (recipes) details.push('recipes using its yield: ' + recipes)
       if (m.liquid) details.push('flow every ' + m.liquid.stepTicks + ' ticks, spill head ' + m.liquid.spillHeadMm + ' mm, minimum depth ' + m.liquid.minDepthMm + ' mm, ' + m.liquid.lipLitersPerTick + ' L per lip per tick')
@@ -196,6 +204,9 @@ function buildReference(root) {
     indexModels: table(['Model','Category','Triangles','Clips'],assets.map(a => [
       '<a href="./models.html?asset=' + encodeURIComponent(a.assetId) + '#model-viewer" target="_self">' + a.assetId + '</a>',a.category,a.runtime?.triangles ?? '—',a.animationClips.map(c=>c.name).join(', ') || '—'])),
     references: [
+      source('docs/reviews/2026-12-13-repository-review.md', 'Post-W4 repository review, priorities and verification commands'),
+      source('docs/reviews/2026-12-13-benchmarks.csv', '97 benchmark samples including checkpoint and replay measurements'),
+      source('docs/superpowers/evidence/2026-12-13-w4-basins.csv', '25 basin comparisons across five starting stands'),
       source('docs/superpowers/plans/2026-12-12-world-4-calibration.md','W4 pilots, frozen criteria and validation evidence'),
       source('docs/superpowers/plans/2026-12-12-world-4-vegetation.md','W4 implementation and release checks'),
       source('docs/adr/0015-vegetation.md','Plant ownership, schedule and public batches'),

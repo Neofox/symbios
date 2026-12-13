@@ -47,7 +47,7 @@ mise exec -- go build -o "$out/worldlab" ./cmd/worldlab
 "$out/worldlab" view -case lineage -arm seeded -seed 20261208 -results "$out/lineage/seeded"
 ```
 
-Choose **Tools → Reconnect**. Pick a bed, expand the ecology charts and seek to a recorded sample. The charts show live biomass, stem count, number of living species and the selected species’ share of live mass. Switching regions changes the sample area. A vacant bed can still have seeds or litter.
+Choose **Tools → Reconnect**. Pick a bed, open **Population history** and seek to a recorded sample. The charts show live biomass, stem count, number of living species and the selected species’ share of live mass. Switching regions changes the sample area. A vacant bed can still have seeds or litter.
 
 | Tick | Supporting block | What changed with seed 20261208 |
 | ---: | --- | --- |
@@ -61,7 +61,7 @@ Choose **Tools → Reconnect**. Pick a bed, expand the ecology charts and seek t
 
 Nine seeds germinated across the plot. At day 60, no live carrot or viable seed remained. Decomposition returned 1,501 nutrient units to soil. Read `lineage.jsonl` for the tracked family and `causes.csv` for the wider plot. Family success did not guarantee continued occupation.
 
-The same commands work for `grove` with arm `both`. The grove takes longer and needs several gigabytes. At tick 181 the last clearance leaves a vacant bed at (11, 4, 11). Watch for a new owner and compare incident light with the light that reaches it beneath the canopy. The [roadmap](/roadmap) links to the five grove comparisons and the independent basin and island runs.
+For the grove trial, replace `lineage` with `grove` in the case name and paths. Export and verify all arms together. Only in the `view` command, use `-arm both` and `-results "$out/grove/both"`. The grove takes longer and needs several gigabytes. At tick 181 the last clearance leaves a vacant bed at (11, 4, 11). Watch for a new owner and compare incident light with the light that reaches it beneath the canopy. The [roadmap](/roadmap) links to the five grove comparisons and the independent basin and island runs.
 
 ## Can trees return too quickly?
 
@@ -71,11 +71,26 @@ A separate technical limit stopped one shrub seed from entering an already crowd
 
 ## When seeds cannot take root
 
-In the second validation, two independent basin runs with seed 20261208 told the same story. Flooding killed the nearby birches before they released a crop. The pines scattered 16 seeds, all outside the gap or off the map. One later birch seed from another stand reached the gap at tick 32,469,000.
+The first Freeze 2 basin run and its repeat used the same weather seed, 20261208. Flooding killed the nearby birches before they released a crop. The pines scattered 16 seeds, all outside the gap or off the map. One later birch seed from another stand reached the gap at tick 32,469,000.
 
 Its bed at (8, 7, 2) was vacant, with suitable soil and at most 4 mm of water. It accumulated enough suitable time to sprout. But a sprout needs a 2 × 2 footprint. Neighboring shrubs occupied part of that space on every attempt, including one tick when a new shrub took the adjoining spot first. The seed was still in the soil at the end of year three.
 
-On the same terrain with seed 20261220 two birches did sprout in the gap. New crowns covered at least 26 of 64 faces for ten days. Across the entire landscape, only shrub had at least three established offspring at both year ends. [The release remains open](/roadmap).
+With seed 20261220, two birches sprouted in the same gap. New tree crowns covered **26 of 64 faces at their peak**. The gap recovered, yet across the landscape only shrub had at least three established offspring at both year ends.
+
+## How the forest trials are scored
+
+In the gap, a pioneer must sprout by day 30 and a tree by day 90. Pioneers must hold more than half the live mass for five consecutive days, then trees must do the same. By day 150, trees must have covered at least 16 faces for ten consecutive days, with at least one face under a new tree each day.
+
+The table gives the day each streak first ended. The final column counts species with overlapping generations and at least three established offspring on both day 120 and day 180 across the entire landscape.
+
+| Landscape and seed | Pioneer majority | Tree cover | Tree majority | Established species |
+| --- | ---: | ---: | ---: | ---: |
+| Island 20261208 and repeat | 11 | 74 | 85 | 7 |
+| Island 20261220 | 11 | 43 | 46 | 7 |
+| Basins 20261208 and repeat | 13 | — | — | 1 |
+| Basins 20261220 | 14 | 68 | 80 | 1 |
+
+At least two species must meet that establishment test. A separate test requires at least two species to hold at least 5% of live biomass for 30 or more days each in year three. Both basin climates met the biomass threshold. Neither met the establishment threshold. [The release remains open](/roadmap).
 
 ## Can either group stay ahead?
 
@@ -83,13 +98,13 @@ Yes. A separate comparison used the same five weather histories for each of five
 
 The last stand gave every founder enough potential light at the start. In one climate, birches arrived first and trees held the majority from day 10 through day 180. In another, shrubs held it from day 3 onward. Only two pine seeds reached that opening. One expired. The other sprouted and died from nutrient stress before forming a crown.
 
-The gate still requires five consecutive days of pioneer dominance followed by five consecutive days of tree dominance. Finishing a three-year run with balanced water, nutrients and biomass is one part of that test. [W4 remains open](/roadmap).
+Fifteen runs missed succession. Nine missed establishment, including seven that also missed succession. The verifier now reports both failures together. See the [diagnostic index and review](/roadmap#plans-and-evidence) for the five stands.
 
 ## Can a pond disappear?
 
 Yes. The wetland trial starts with an 8 L pond above saturated gravel. With an empty groundwater reserve, the last pool cell disappears at tick 15,000. The soil still holds water. Rain returns after tick 216,000 and a new pool reaches 632 mm at tick 219,000. In the paired run, a full reserve keeps the soil saturated throughout the dry interval.
 
-**Depth** measures standing water. **Contact** tells you whether liquid touches a block. **Moisture** measures the water held in a root zone. Stone can be wet without having a root zone. Surface film can also be waiting to become a pool. These readings can change independently.
+**Depth** measures standing water. **Contact** reports whether a wettable block shares a face with liquid. Stone in the field garden can register wet contact without a root zone. Island stone has no wet contact flag. **Moisture** is the percentage of root-zone capacity filled. **Zone water** gives stored volume and capacity in mL. Surface film may still be waiting to form a pool.
 
 | Start the viewer with | Go to tick | What to inspect |
 | --- | ---: | --- |
@@ -110,4 +125,15 @@ echo "$out"
 
 Compare the `plant` rows at tick 72,000 in `irrigation/control/sites.csv` and `irrigation/treatment/sites.csv`. Each run also exports regional readings, water bodies, resource budgets and a report with the seed, inputs and checkpoints. The [roadmap](/roadmap) links to the calibration tables and release checks.
 
-<!-- sources:worlds/fieldlab/manifest.json cmd/worldlab/view.go cmd/worldlab/hydrology.go cmd/worldlab/vegetation.go cmd/worldlab/vegetation_verify.go docs/superpowers/plans/2026-12-11-world-3-calibration.md -->
+### Recheck the frozen trials
+
+With `archive` set to the directory containing the **complete** saved Freeze 2 results, run the following from the repository root. The single lineage export above covers only one case.
+
+```sh
+daily="$(mktemp -d)/daily"
+mise exec -- bash scripts/verify-vegetation.sh --csv-dir "$daily" "$archive"
+```
+
+The script checks frozen inputs and repeat histories, then independently scores all 11 groups. For these results it exits with status 1 because the basins failed. The review reproduced all 90,177 daily rows byte for byte without sampling another climate.
+
+<!-- sources:worlds/fieldlab/manifest.json cmd/worldlab/view.go cmd/worldlab/hydrology.go cmd/worldlab/vegetation.go cmd/worldlab/vegetation_verify.go cmd/worldlab/vegetation_verify_gates.go scripts/verify-vegetation.sh docs/superpowers/plans/2026-12-11-world-3-calibration.md -->

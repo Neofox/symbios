@@ -5,14 +5,14 @@ const routes = {
   'Scripted world': [
     ['Command file','The runtime reads the next scripted action for this creature.'],
     ['Go world','Go checks the target, reach and inventory, then advances the action on fixed ticks.'],
-    ['Event stream','The runtime publishes committed changes and transient pose updates for observers.'],
-    ['3D observer','The browser applies the changes and interpolates poses between updates.']
+    ['Event stream','After the tick commits, observers receive durable events and transient updates such as poses.'],
+    ['3D observer','The browser checks the handshake and snapshot, then applies complete batches and interpolates poses.']
   ],
   'Rain to roots': [
-    ['Weather','Each region tracks its own rain rate. The previous rate applies to time that elapsed before this tick.'],
-    ['Rain','Every water step converts accumulated rain to whole millimetres. Fractions carry into the next step.'],
-    ['Soil','Ground stores moisture and heat. At a soil update the roots request water and nutrients.'],
-    ['Liquids','The liquid system settles exchanges, updates pool levels and records any resulting flow.']
+    ['Weather and rain','Every five ticks the elapsed rain enters the field budget at the rate for that interval. Fractions carry forward.'],
+    ['Soil','Every 3,000 ticks roots compete for water and nutrients using the soil and canopy at the start of the step.'],
+    ['Liquids','Water settles and flows. Changes to standing water affect plants at their next sample.'],
+    ['Vegetation','Each plant uses its share of water and nutrients. Light, available space and local conditions shape growth and germination.']
   ],
   'Planned cognition': [
     ['Perception','Go limits the observation to what the creature can perceive. The observation projection already exists.'],

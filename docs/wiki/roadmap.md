@@ -4,11 +4,11 @@
 
 ## Where things stand
 
-**W4 vegetation remains open.** [Follow a carrot and its offspring](/lab#follow-a-carrot-lineage) from a recorded experiment. The second validation passed all 130 controlled trials and all three island runs. Each landscape must also sustain at least two species with established offspring through years two and three. Only shrub met that standard in the three new basin runs.
+**W4 vegetation is on `main`. The ecological release gate remains open.** In Freeze 2, **133 of 136 runs passed**. All 130 controls and three island runs met the criteria. Only shrub sustained enough established offspring in the three basin runs. The [first basin run and its repeat](/lab#when-seeds-cannot-take-root) also missed the transition from pioneers to trees. The held climate passed that local test.
 
-The [follow-up basin comparisons](/lab#can-either-group-stay-ahead) kept the same strict criteria. Eight of 25 runs passed. No starting stand passed all five climates.
+The [25 follow-up comparisons](/lab#can-either-group-stay-ahead) varied the starting stand across five known climates. Eight passed. No stand passed all five climates. The [repository review and benchmarks](#plans-and-evidence) identify which failures overlap and where to investigate next.
 
-The [first validation](/lab#can-trees-return-too-quickly) failed on the island. In the second validation both island histories finished with seven living species. The repeated runs matched across 193 files on each landscape. [The basin openings](/lab#when-seeds-cannot-take-root) show how flooding and nearby plants can block local recovery.
+In the [first validation](/lab#can-trees-return-too-quickly), trees had dominated too early on the island. Both Freeze 2 island histories finished with seven living species. The first run on each landscape matched its repeat across 193 files, excluding report throughput. [Follow a carrot and its offspring](/lab#follow-a-carrot-lineage) to inspect a recorded trial.
 
 | Phase | What you can verify |
 | --- | --- |
@@ -28,9 +28,9 @@ As of **13 December 2026**, protocol 6.0.0 requires climate, soil and a vegetati
 | Area | Current evidence | Next proof |
 | --- | --- | --- |
 | Island | Movement, digging, gathering, crafting, building and flowing water landed. Clouds change daylight. Rain soaks into soils, runs downhill and can form pools. Digging a channel can improve a crop’s condition. [Replay the lake breach](/simulation). | Complete the W4 release gate before W5 geology and W6 crafting depth. |
-| Persistence | W1 landed: one durable commit per tick to PostgreSQL or a dev file store, checkpoints every 10 ticks, and restart that restores the latest checkpoint and replays the tail to the same state hash, mid-breach included. | A recoverable seven-day run on the M2, with the host's PostgreSQL set to `wal_sync_method=fsync_writethrough`. |
+| Persistence | PostgreSQL and the development file store save events, command records and due checkpoints together. The default interval is 10 ticks. [Recovery](/architecture#what-survives-a-restart) reproduces the state hash even mid-breach. | A recoverable seven-day run on the M2, with the host's PostgreSQL set to `wal_sync_method=fsync_writethrough`. |
 | World Lab | The [private 3D viewer](/lab) supports probes, pause, step, acceleration and replay. Recorded vegetation runs add lineage and charts of mass, abundance, richness and biomass share. | Extend W7 to other field charts and arbitrary experiment forks. |
-| Creature and cognition | A creature can see resource type and fill bands, growth stage and local ground and plant condition bands. Standalone provider and rule fallback exist. Live actions are scripted. Mind implementation waits for world gates. | A self-chosen goal survives restart and guides another action. |
+| Creature and cognition | A creature can see resource type and fill bands, growth stage and local ground and plant condition bands. The standalone Mind can propose actions. Live actions are scripted. Scheduling decisions in the runtime is still planned. | A self-chosen goal survives restart and guides another action. |
 | Learning and discovery | Cognitive design describes beliefs, learned skills and experiments. | A learned skill improves outcomes on unfamiliar cases. |
 | Observer and visitors | The island and creature render from the stream. The observer samples the southeast spawn quadrant. Each creature sees weather in its own quadrant. [Inspect the assets](/models). | Reconstruct what happened since a visit and inspect the creature’s intentions and journal. |
 | Sensors and operations | Telemetry contracts and interfaces exist. | Demonstrate sensor input and stale fallback, then a recoverable seven-day Genesis run. |

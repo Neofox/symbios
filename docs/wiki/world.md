@@ -12,7 +12,7 @@ import homestead from '../../assets/captures/model-gallery/island-home.jpg'
 
 ## Root zones
 
-A material’s capacity describes the depth of water it can hold. The inspector reports the total water in a connected zone, which can span several blocks. The rates below are configured per simulated hour. [Compare two loam beds](/lab) under the same weather.
+A material’s capacity describes the depth of water it can hold. The inspector reports the total water in a connected zone, which can span several blocks. The rates below are configured per simulated hour. [Compare the same loam bed](/lab) with and without an irrigation channel.
 
 <!--@include: ./.generated/soils.md-->
 
@@ -22,7 +22,7 @@ Surfaces without a positive capacity, including stone, can carry surface water w
 
 ### Living plants
 
-A stem owns a single face, including its height. An adopted tree keeps the identity of its original prop. A new seedling gets a new ID even if it grows on a previously occupied face. The opening island has 1,233 adopted plants and three named plants. Its six giant mushrooms are landmarks.
+Each stem owns one supporting face at a specific height. A tree can also need room on adjoining faces. An adopted tree keeps its original prop ID. Its living footprint replaces the static obstacle so clearing the tree frees the space. A new seedling gets a new ID even if it grows on a previously occupied face. The opening island has 1,233 adopted plants and three named plants. Its six giant mushrooms are landmarks.
 
 The table lists the installed species profiles and the stages at which a product can be taken. A target must still be reachable scenery with available stock. The named garden carrot demonstrates a profile, while generic entity gathering remains future work. Planting and watering are also planned.
 
