@@ -21,7 +21,7 @@ import (
 // A move to another layer scans every layer between (I16) and a rise sends
 // its depth waiters back (I11): into the running pass for its liquid, or into
 // its run's saved work.
-func (s *State) relevel(b bodySlot, mayRise bool) {
+func (s *State) relevel(b bodySlot, mayFund bool) {
 	x := s.liquids.index
 	if fixedLevel(x.kindOf(b)) {
 		return
@@ -52,10 +52,12 @@ func (s *State) relevel(b bodySlot, mayRise bool) {
 	}
 	// Admission uses the depth *after* adding a cell. In broad pools
 	// that can cross the minimum while the current level still rounds
-	// to the same millimetre. A fall can also hand a shared
-	// edge to a different body with enough volume to spread.
-	if level > old || level == old && mayRise || level < old && len(x.byID) > 1 {
-		back := run.takeDepth(s, b, level < old)
+	// to the same millimetre. A merger may even lower the level while
+	// funding a new cell. After a pure loss or spread, only a different
+	// claimant can acquire a previously shallow edge.
+	recheck := mayFund || level > old
+	if recheck || level < old && len(x.byID) > 1 {
+		back := run.takeDepth(s, b, !recheck)
 		if p != nil {
 			for _, i := range back {
 				p.requeue(i)

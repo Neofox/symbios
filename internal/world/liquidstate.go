@@ -177,16 +177,16 @@ func (r *liquidRun) scan(body contracts.WaterBodyID, lo, hi int) {
 	}
 }
 
-// takeDepth returns adjacent depth waiters in order. When b recedes
+// takeDepth returns adjacent depth waiters in order. After a pure loss of head
 // only another claimant can now spread into a previously shallow cell.
-func (r *liquidRun) takeDepth(s *State, b bodySlot, falling bool) []int32 {
+func (r *liquidRun) takeDepth(s *State, b bodySlot, otherClaimantOnly bool) []int32 {
 	x := s.liquids.index
 	var back []int32
 	r.waiting = slices.DeleteFunc(r.waiting, func(w liquidWait) bool {
 		if w.Reason != reasonDepth || !x.beside(x.cellAt(int32(w.Cell)), b) {
 			return false
 		}
-		if falling {
+		if otherClaimantOnly {
 			claim := s.claimant(x.cellAt(int32(w.Cell)), x.liquidOf(b))
 			if claim == 0 || claim == b {
 				return false

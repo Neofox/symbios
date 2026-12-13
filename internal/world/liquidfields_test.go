@@ -1049,3 +1049,58 @@ func TestLiquidProjectionAtLayerBoundary(t *testing.T) {
 		})
 	}
 }
+
+// A merger lowers the named pool's surface from 180 to 166 mm but
+// increases its volume enough to fund its far edge (120 to 146 mm).
+func TestLiquidDepthWaitAfterMerger(t *testing.T) {
+	m, cat := fieldTestInputs(t)
+	s := liquidTestState(t, m, cat, func(x, y, z int) uint16 {
+		if z == 3 && x >= 2 && x <= 9 && y >= 2 {
+			if y == 2 && x != 2 && x != 5 {
+				return bt.Water
+			}
+			return air
+		}
+		if y <= 4 {
+			return bt.Stone
+		}
+		return air
+	}, []contracts.WaterBody{
+		pool("wb_f000001", Cell{6, 2, 3}, nil, []int32{0, 0, 4}, 1200),
+		pool("wb_named", Cell{3, 2, 3}, nil, []int32{0, 0, 2}, 1180),
+	})
+	far := Cell{2, 2, 3}
+	if waitingOf(s, far) != reasonDepth {
+		t.Fatal("missing shallow edge")
+	}
+	bed := Cell{5, 1, 3}
+	terrainPatch(t, s, bed).Beds = []bedBalance{{Bed: bed, FilmML: 1000}}
+	s.fields.AdmittedRainML += 1000
+	s.queuePool(bed, 1000)
+	fieldWaterStep(t, s, LiquidSystem{})
+	requirePool(t, s, "wb_named", 291, 1146, map[int]int32{2: 8})
+}
+
+func TestLiquidOpeningApproachVacated(t *testing.T) {
+	m, cat := liquidTestInputs(t, 16, 16, 16, bt.Rules(1, 1, 1).Materials)
+	approach := Cell{3, 2, 3}
+	s := liquidTestState(t, m, cat, func(x, y, z int) uint16 {
+		if z == 3 && (x == 2 || x == 3) && y >= 2 {
+			if y == 2 && x == 2 {
+				return bt.Water
+			}
+			return air
+		}
+		if y <= 4 {
+			return bt.Stone
+		}
+		return air
+	}, []contracts.WaterBody{pool("wb_head", Cell{2, 2, 3}, nil, []int32{0, 0, 1}, 1400)}, creatureAt("ent_000001", approach))
+	fieldWaterStep(t, s, LiquidSystem{})
+	if s.at(approach) != air {
+		t.Fatal("spread into occupied cell")
+	}
+	placeCreature(t, s, "ent_000001", Cell{4, 5, 3})
+	fieldWaterStep(t, s, LiquidSystem{})
+	requirePool(t, s, "wb_head", 100, 1200, map[int]int32{2: 2})
+}
