@@ -298,7 +298,8 @@ func (s *State) spillLevel(b bodySlot) (int64, bool) {
 
 // deriveLips sets every body's lips from cells, ascending volume indices
 // holding every candidate frontier cell: each cell the classifier finds a lip
-// joins its claimant's lips. Keep shallow and occupied cells waiting so an
+// joins its claimant's lips. Queue affordable spreads for the first budgeted
+// step. Keep shallow and occupied cells waiting so an
 // inflow or a departing creature can free them without a block edit. A
 // restore takes them from the checkpoint instead (M8), because a creature
 // standing in a frontier cell changes the answer.
@@ -310,12 +311,15 @@ func (s *State) deriveLips(cells []int32) {
 	}
 	lips := make([][]int32, len(x.bodies))
 	for k, spec := range s.bundle.liquidSpecs {
+		run := &s.liquids.runs[k]
 		for _, i := range cells {
 			switch f := s.classify(x.cellAt(i), spec); f.Kind {
+			case spreads:
+				run.dirty = append(run.dirty, i)
 			case waitDepth:
-				s.liquids.runs[k].wait(i, reasonDepth)
+				run.wait(i, reasonDepth)
 			case waitCreature:
-				s.liquids.runs[k].wait(i, reasonCreature)
+				run.wait(i, reasonCreature)
 			case lip:
 				lips[f.Body-1] = append(lips[f.Body-1], i)
 			}

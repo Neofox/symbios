@@ -570,7 +570,9 @@ func TestW3PoolFixedReceiver(t *testing.T) {
 	for _, kind := range []contracts.WaterBodyKind{contracts.WaterBodyKindSpring, contracts.WaterBodyKindSea} {
 		s := rainColumns(t, kind)
 		bed := Cell{6, 1, 2}
-		// Enclose the fixed source so its normal falls cannot release water.
+		// Isolate the fixed receiver from both the finite pool's opening
+		// spread and the fixed source's normal falls.
+		stampTerrain(t, s, cellWrite{C: Cell{1, 2, 2}, M: bt.Stone})
 		for _, d := range cardinal {
 			stampTerrain(t, s, cellWrite{C: Cell{6 + d.X, 2, 2 + d.Z}, M: bt.Stone})
 		}
@@ -915,13 +917,12 @@ func TestW3BetweenSampleStocks(t *testing.T) {
 	}
 }
 
-// A single litre changes the depth with one more cell from 124 to 125 mm.
-// The rounded depth over the existing 129 upper cells stays at 125 mm.
-func TestLiquidSpreadWithinRoundedLevel(t *testing.T) {
+func roundedBasin(t *testing.T, liters int64) (*State, Cell) {
+	t.Helper()
 	m, cat := liquidTestInputs(t, 16, 16, 16, bt.Rules(1, 1, 1).Materials)
 	last := Cell{13, 3, 10}
 	body := pool("wb_basin", Cell{1, 2, 1}, nil, []int32{0, 0, 130, 129}, 1625)
-	*body.VolumeLiters = 20296
+	*body.VolumeLiters = liters
 	s := liquidTestState(t, m, cat, func(x, y, z int) uint16 {
 		if y >= 2 && x >= 1 && x <= 13 && z >= 1 && z <= 10 {
 			if y <= 3 && (Cell{x, y, z}) != last {
@@ -934,6 +935,34 @@ func TestLiquidSpreadWithinRoundedLevel(t *testing.T) {
 		}
 		return air
 	}, []contracts.WaterBody{body})
+	return s, last
+}
+
+// Authored bundles need not begin at rest. An already funded, empty
+// cell gets the same budgeted step as one funded by a later inflow.
+func TestLiquidOpeningSpread(t *testing.T) {
+	s, last := roundedBasin(t, 20297)
+	scheduledSteps(t, s, LiquidSystem{}, ActionSystem{})() // Install the schedule before the first liquid step.
+	r := requireRestores(t, s, "opening spread")
+	for _, state := range []*State{s, r} {
+		if state.at(last) != air {
+			t.Fatal("spread before the first step")
+		}
+		fieldWaterStep(t, state, LiquidSystem{})
+		requirePool(t, state, "wb_basin", 20297, 1625, map[int]int32{2: 130, 3: 130})
+		if state.at(last) != bt.Water {
+			t.Fatal("funded opening cell stayed dry")
+		}
+	}
+	if mustHash(t, s) != mustHash(t, r) {
+		t.Fatal("opening spread diverged after restore")
+	}
+}
+
+// A single litre changes the depth with one more cell from 124 to 125 mm.
+// The rounded depth over the existing 129 upper cells stays at 125 mm.
+func TestLiquidSpreadWithinRoundedLevel(t *testing.T) {
+	s, last := roundedBasin(t, 20296)
 	feet := Cell{13, 2, 10}
 	fieldWaterStep(t, s, LiquidSystem{})
 	if waitingOf(s, last) != reasonDepth || !blockNav(t, s).Standable(feet) {
