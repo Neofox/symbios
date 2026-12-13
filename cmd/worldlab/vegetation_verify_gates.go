@@ -1,6 +1,7 @@
 package main
 
 import (
+	"errors"
 	"fmt"
 	"slices"
 	"strings"
@@ -133,9 +134,9 @@ func (p *armProof) succession() error {
 }
 
 func (p *armProof) forest() error {
-	if err := p.succession(); err != nil {
-		return err
-	}
+	// A failed gap transition can coincide with a separate failure
+	// to establish multiple generations across the whole stand.
+	err := p.succession()
 	sustained, coexist := 0, 0
 	for sp, ok := range p.overlap {
 		if ok && p.year2[sp] >= 3 && p.year3[sp] >= 3 {
@@ -148,9 +149,9 @@ func (p *armProof) forest() error {
 		}
 	}
 	if sustained < 2 || coexist < 2 {
-		return fmt.Errorf("insufficient established species %d, sustained shares %d", sustained, coexist)
+		return errors.Join(err, fmt.Errorf("insufficient established species %d, sustained shares %d", sustained, coexist))
 	}
-	return nil
+	return err
 }
 
 func matchFiles(x, y *armProof, tables ...string) bool {

@@ -625,3 +625,11 @@ func TestW4VerificationRoofedCrown(t *testing.T) {
 		}
 	}
 }
+
+func TestW4VerificationIndependentForestFailures(t *testing.T) {
+	p := newArmProof(c.LabReport{})
+	err := p.forest()
+	if err == nil || !strings.Contains(err.Error(), "failed succession") || !strings.Contains(err.Error(), "insufficient established species") {
+		t.Fatalf("missing forest diagnostic: %v", err)
+	}
+}
