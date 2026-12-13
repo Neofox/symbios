@@ -57,6 +57,7 @@ func (s *State) LabTickReading() LabTickReading {
 	a.UptakeML, a.UptakeNutrients = f.UptakeML, f.UptakeNutrients
 	cadence := contracts.Tick((SoilSystem{}).Cadence(s))
 	if s.Tick > 0 && s.Tick%cadence == 0 {
+		a.RootWaterML, a.RootNutrients = s.plants.removedWaterML, s.plants.removedNutrients
 		for _, r := range s.plants.Records {
 			a.RootWaterML += r.WaterUptakeML
 			a.RootNutrients += r.NutrientsTaken

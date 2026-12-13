@@ -33,12 +33,15 @@ type plantRecord struct {
 }
 
 type plantState struct {
-	visits                int64           // current tick only, excluded from hashes and checkpoints
-	receipts              []labPlantDebit // non-nil only in an instrumented isolated trial
-	mask                  *plantMask
-	space                 *plantSpace
-	arrivals, transitions []seedTransition // transient, in release and settlement order
-	changes               []plantChange    // transient receipts for the last vegetation interval
+	// An action can remove a stem after soil allocation but before the
+	// lab measures that tick's withdrawals. Like visits, these are transient.
+	removedWaterML, removedNutrients int64
+	visits                           int64           // current tick only, excluded from hashes and checkpoints
+	receipts                         []labPlantDebit // non-nil only in an instrumented isolated trial
+	mask                             *plantMask
+	space                            *plantSpace
+	arrivals, transitions            []seedTransition // transient, in release and settlement order
+	changes                          []plantChange    // transient receipts for the last vegetation interval
 	plantFlows
 	pools             plantPools
 	Records           []plantRecord `json:"records"`
@@ -84,6 +87,8 @@ func (s *State) plant(id c.PlantKey) (*plantRecord, bool) {
 
 func (s *State) removePlant(id c.PlantKey) {
 	if i, ok := s.plants.index(id); ok {
+		s.plants.removedWaterML += s.plants.Records[i].WaterUptakeML
+		s.plants.removedNutrients += s.plants.Records[i].NutrientsTaken
 		s.plants.detach()
 		s.plants.Records = slices.Delete(s.plants.Records, i, i+1)
 		s.invalidateProjection()

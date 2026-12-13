@@ -11,10 +11,15 @@ import (
 
 func harvestWorld(t *testing.T) *State {
 	t.Helper()
+	return harvestWorldWithSoil(t, 0)
+}
+
+func harvestWorldWithSoil(t *testing.T, nutrients int64) *State {
+	t.Helper()
 	return workWorldWith(t, func(m *c.WorldManifest, _ *c.AssetManifest) {
 		m.Clock.StartTimeOfDay = 0.5
 		m.Climate.LatitudeDegrees, m.Climate.AxialTiltDegrees = 0, 0
-		m.Soil.Profiles = []c.SoilProfile{{Material: "stone", CapacityMm: 100, InitialFillPermille: 500}}
+		m.Soil.Profiles = []c.SoilProfile{{Material: "stone", CapacityMm: 100, InitialFillPermille: 500, Nutrients: nutrients}}
 		sp := readWorldJSON[c.WorldManifest](t, "../../worlds/fieldlab/manifest.json").Vegetation.Species[0]
 		sp.AllowedSoils = []c.BlockMaterialSlug{"stone"}
 		sp.ReproductiveMode = "perennial"
@@ -197,4 +202,28 @@ func TestW4Harvest(t *testing.T) {
 		requireSoilStep(t, s.checkPlantBalance())
 		requireRestores(t, s, "harvested successor")
 	})
+}
+
+func TestW41ClearAfterRootUptake(t *testing.T) {
+	s := harvestWorldWithSoil(t, 10)
+	k := bindTestKernel(t, s)
+	cadence := c.Tick((SoilSystem{}).Cadence(s))
+	s.Tick = cadence
+	requireSoilStep(t, s.allocateRoots(millisPerHour))
+	before := s.LabTickReading()
+	if before.RootWaterML == 0 || before.RootNutrients == 0 {
+		t.Fatal("expected root withdrawals", before.RootWaterML, before.RootNutrients)
+	}
+	requireSoilStep(t, s.clearPlant("scn_000001"))
+	after := s.LabTickReading()
+	if after.RootWaterML != before.RootWaterML || after.RootNutrients != before.RootNutrients {
+		t.Errorf("lost withdrawals on clear: %d/%d, want %d/%d", after.RootWaterML, after.RootNutrients, before.RootWaterML, before.RootNutrients)
+	}
+	s.Tick = 2*cadence - 1
+	if _, err := k.Step(s); err != nil {
+		t.Fatal(err)
+	}
+	if next := s.LabTickReading(); next.RootWaterML != 0 || next.RootNutrients != 0 {
+		t.Fatal("carried a removed plant's withdrawals into the next interval")
+	}
 }
