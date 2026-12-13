@@ -12,9 +12,11 @@ After `mise install` and `pnpm install --frozen-lockfile`, run `mise exec -- sh 
 
 ## Status
 
-**13 December 2026 · W4 vegetation remains open.** The [basin trials](docs/superpowers/plans/2026-12-12-world-4-calibration.md#freeze-2-basins) missed the required offspring counts. A tracked carrot produced a fertile descendant on another bed. [Follow the lineage](docs/wiki/lab.md#follow-a-carrot-lineage) in a recorded run. A single dig in the irrigation experiment raised the downstream carrot’s condition from 46% to 68.7% after two simulated hours. [Compare the captures in the local wiki](http://127.0.0.1:4174/lab) or [run the experiment](#private-world-lab).
+**13 December 2026 · W4 vegetation is on `main`. Its ecological release gate remains open.** Freeze 2 passed all 130 controls and three island runs. All three basin runs missed the established offspring requirement. The first basin run and its repeat also failed to restore tree dominance in the gap. See the [release decision](docs/superpowers/plans/2026-12-12-world-4-vegetation.md#release-decision) and [basin evidence](docs/superpowers/plans/2026-12-12-world-4-calibration.md#freeze-2-basins).
 
-The [W4 release decision](docs/superpowers/plans/2026-12-12-world-4-vegetation.md#release-decision) keeps the strict gate open. The [25 basin comparisons](docs/superpowers/evidence/2026-12-13-w4-basins.csv) record both successful and failed outcomes.
+The [repository review and prioritized plan](docs/reviews/2026-12-13-repository-review.md) covers recovery, stream handling, vegetation evidence and Mind accounting. The stricter verifier reproduced all 90,177 daily rows. Eight of the [25 follow-up basin comparisons](docs/superpowers/evidence/2026-12-13-w4-basins.csv) passed. The [benchmark data](docs/reviews/2026-12-13-benchmarks.csv) includes checkpoint and restart measurements.
+
+In World Lab, [follow a carrot and its fertile offspring](docs/wiki/lab.md#follow-a-carrot-lineage) or [compare the same bed with and without irrigation](docs/wiki/lab.md#one-dig-two-outcomes). One dig raised the carrot’s condition from 46% to 68.7% after two simulated hours.
 
 The historical [W3.1 checks](docs/superpowers/plans/2026-12-12-world-3-1-foundation.md#final-review-and-verification) matched W3 across 96 CSVs and 24 event digests. Water and nutrients balanced at every one of 28,517 samples. The repeat covered ten controlled cases, two years in the alternate basins and 60,000 ticks on Genesis Island.
 
@@ -25,7 +27,7 @@ The historical [W3.1 checks](docs/superpowers/plans/2026-12-12-world-3-1-foundat
 
 ## How it works
 
-The Go runtime owns the deterministic simulation and the voxel world. At the installed 100 ms step, actions run every tick, rain and water every five ticks, and weather, soil and vegetation every 3,000 ticks. The soil step allocates water and nutrients among competing roots. Plants then grow, disperse seeds, wither or return litter to the soil. A gap can remain empty. The TypeScript mind service turns bounded observations into decisions, using OpenAI when a key is configured and a deterministic rule-based fallback otherwise. The web app streams world state and renders it in Three.js. A file store or PostgreSQL keeps durable history. With no store or database configured, the runtime keeps history in memory until shutdown. All processes use Go or TypeScript bindings generated from `contracts/v1` and require an exact protocol match.
+The Go runtime owns the deterministic simulation and the voxel world. At the installed 100 ms step, actions run every tick, rain and water every five ticks, and weather, soil and vegetation every 3,000 ticks. The soil step allocates water and nutrients among competing roots. Plants then grow, disperse seeds, wither or return litter to the soil. A gap can remain empty. The standalone TypeScript Mind uses deterministic rules unless an inference provider is enabled and the request carries a budget grant. A failed inference returns a failure with usage. The web app streams world state and renders it in Three.js. A file store or PostgreSQL keeps durable history. With no store or database configured, the runtime keeps history in memory until shutdown. All processes use Go or TypeScript bindings generated from `contracts/v1` and require an exact protocol match.
 
 ```
 Live observer  <--- HTTP and WebSocket ---> Go runtime ---> memory, files or PostgreSQL
@@ -60,7 +62,7 @@ mise exec -- go run ./cmd/runtime
 mise exec -- pnpm --filter @symbios/web dev
 ```
 
-To use local PostgreSQL, copy `.env.example` to a new `.env` if needed, configure the local password and start the database with `docker compose -f infra/compose.yaml --env-file .env up -d`. Set `SYMBIOS_DATABASE_URL` in the runtime shell to a fresh database before launching Go. Keep credentials out of Git.
+To use local PostgreSQL, copy `.env.example` to a new `.env` if needed, configure the local password and start the database with `docker compose -f infra/compose.yaml --env-file .env up -d`. Set `SYMBIOS_DATABASE_URL` in the runtime shell to a fresh database before launching Go. Each running world uses one dedicated PostgreSQL writer connection in addition to the read pool. Keep credentials out of Git.
 
 For a durable W4 file store, start with a fresh directory and leave `SYMBIOS_DATABASE_URL` unset. The checkpoint interval accepts 1–600 ticks. At 10 Hz the default of 10 saves once a second. A 600-tick interval saves once a minute and reduces serialized checkpoint traffic by a factor of 60 at equal snapshot size. A restart can then replay up to 599 ticks of journaled history. Quiet ticks after the last durable record can be lost on a crash. The file store retains three checkpoints and keeps its event journal.
 
@@ -72,7 +74,7 @@ SYMBIOS_STORE=file SYMBIOS_STORE_DIR="$store" \
   SYMBIOS_CHECKPOINT_EVERY_TICKS=600 mise exec -- go run ./cmd/runtime
 ```
 
-Keep the chosen directory path for subsequent restarts. See the [historical W3 checkpoint costs](docs/superpowers/plans/2026-12-11-world-3-calibration.md#default-file-checkpoint-cadence).
+Keep the chosen directory path for subsequent restarts. If startup rejects a damaged journal, preserve the whole directory before investigating. See the [W4 checkpoint and recovery measurements](docs/reviews/2026-12-13-repository-review.md#file-checkpoint-work-and-restore).
 
 Watch the scripted creature walk to the oak, or dig and build:
 
@@ -114,7 +116,7 @@ For the complete validation matrix, use the [release commands](docs/superpowers/
 ```sh
 make test      # check-gen, fmt-check, vet, Go tests, TS typecheck, TS tests
 make smoke     # runtime + mind end to end, no OpenAI calls
-make db-test   # Postgres store tests; needs SYMBIOS_TEST_DATABASE_URL
+make db-test   # store, runtime parity and restart tests with SYMBIOS_TEST_DATABASE_URL
 make ci        # make test plus make smoke
 ```
 
@@ -129,9 +131,9 @@ Smoke runs dig-and-build and breach on the installed opening, kills and restarts
 | `cmd/runtime` | Go runtime entry point |
 | `internal/world` | Pure simulation: state, steps, actions, navigation, observation, checkpoints |
 | `internal/blocks` | Voxel codec, volume, liquid and block rules |
-| `internal/runtime` | Simulation loop, scripts, mind client, budget |
+| `internal/runtime` | Simulation loop, replay, scripts and Mind client |
 | `internal/api` | HTTP and WebSocket transport, validation, streaming |
-| `internal/store` | PostgreSQL persistence, migrations |
+| `internal/store` | PostgreSQL persistence, migrations and the development file store |
 | `internal/budget` | LLM spend ledger, grants, settlement |
 | `apps/mind` | TypeScript cognition worker: OpenAI provider and rule-based fallback |
 | `apps/web` | Observer client: protocol client and Three.js voxel renderer |
@@ -139,7 +141,7 @@ Smoke runs dig-and-build and breach on the installed opening, kills and restarts
 | `generated`, `packages/contracts` | Generated Go and TypeScript bindings, never hand-written |
 | `worlds/island`, `worlds/fieldlab` | Island and field experiment inputs |
 | `cmd/worldlab` | Private viewer, weather diagnostics, hydrology and vegetation trials |
-| `docs` | Architecture (the specification), ADRs, brainstorming, and plans |
+| `docs` | Architecture, ADRs, plans, repository reviews and the illustrated wiki |
 | `tools/contractgen` | Contract code generator (`make gen`, `make check-gen`) |
 
 ## Roadmap: world first, then the mind
@@ -153,7 +155,7 @@ The [world-first roadmap](docs/superpowers/plans/2026-12-10-world-first.md) sepa
 | W2 · Weather | Complete | A celestial clock, seasons and regional rain |
 | W3 · Hydrology | Complete | Soil, groundwater, runoff and plant response |
 | W3.1 · Foundation | Complete | Required climate and soil, one rain budget and strict recovery |
-| W4 · Vegetation | Freeze 2 failed | Seed supply, growth, competition, harvests and forest succession |
+| W4 · Vegetation | Implemented, basin gate open | Seed supply, growth, competition, harvests and forest succession |
 | W5 · Geology | Planned | Finite mineral veins and prospecting |
 | W6 · Crafting | Planned | Stations, tools and multi-step recipes |
 | W7 · World Lab | In progress alongside the other phases | Experiments, replay and 3D inspection work. Vegetation charts track recorded samples. General charts and arbitrary forks remain. |
@@ -174,4 +176,4 @@ These come from [AGENTS.md](AGENTS.md) and [docs/architecture.md](docs/architect
 
 ## Working in this repo
 
-Read [AGENTS.md](AGENTS.md), [docs/architecture.md](docs/architecture.md), the ADRs in [docs/adr](docs/adr), and [contracts/README.md](contracts/README.md) before changing anything. The architecture document is the specification. This is a private project; the docs are the spec, and the plans in [docs/superpowers/plans](docs/superpowers/plans) are the record of what is decided, in progress, and done. CI runs on push to `main` and on pull requests (`.github/workflows/ci.yml`): `make test`, `make db-test`, and `make smoke`.
+Read [AGENTS.md](AGENTS.md), [docs/architecture.md](docs/architecture.md), the ADRs in [docs/adr](docs/adr), and [contracts/README.md](contracts/README.md) before changing anything. The architecture document is the specification. This is a private project; the docs are the spec, and the plans in [docs/superpowers/plans](docs/superpowers/plans) are the record of what is decided, in progress, and done. CI runs on push to `main` and on pull requests via [the CI workflow](.github/workflows/ci.yml). It runs `make test`, `make db-test`, `make smoke` and the web package’s `assets:check`, `fixtures:check` and `build` scripts.

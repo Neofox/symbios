@@ -1,6 +1,6 @@
 # World-first plan — a living world before the creature mind
 
-**Status · 13 December 2026.** W0 through [W3.1](2026-12-12-world-3-1-foundation.md#final-review-and-verification) are complete. W4 remains open after [Freeze 2 validation](2026-12-12-world-4-calibration.md#freeze-2-basins). World Lab is already available for [private experiments in 3D](../../wiki/lab.md). Each subsequent phase needs its own reviewed execution plan. Jérôme approved this direction on 10 December 2026.
+**Status · 13 December 2026.** W0 through [W3.1](2026-12-12-world-3-1-foundation.md#final-review-and-verification) are complete. The W4 implementation and [repository review](../../reviews/2026-12-13-repository-review.md) are on `main`. The ecological gate remains open after [Freeze 2 validation](2026-12-12-world-4-calibration.md#freeze-2-basins). World Lab is already available for [private experiments in 3D](../../wiki/lab.md). Each subsequent phase needs its own reviewed execution plan. Jérôme approved this direction on 10 December 2026.
 
 > **For agentic workers:** this plan is an approved direction document, not an execution plan. Do not implement a phase from it directly: each phase W1-W7 first becomes its own execution plan in the style of plans 1-5 (spec, tasks with checkboxes, gate, ledger), run in task order with a fresh implementer per task. A task reviewer goes only to the tasks where a bug would stay silent (simulation core, merges and splits, incremental viewer state), not to schema, wiring or gate tasks. Every phase ends with a whole-branch review. No Fable agents. Every phase ends with `make test` and `make smoke` green. Phases that touch the store also run `make db-test` against a local Postgres.
 
@@ -157,7 +157,7 @@ Protocol 4.1.0 and checkpoint format 9 deliver four-region weather. Two creature
 
 ### W4 — Vegetation lifecycle, one species first
 
-**Release open · 13 December 2026.** Jérôme selected [natural colonization with competition](../specs/2026-12-12-world-4-vegetation-design.md). The [22-task execution plan](2026-12-12-world-4-vegetation.md) reached release testing. The six implementation tasks below have direct evidence. The [first release trials](2026-12-12-world-4-calibration.md#island-release-runs) failed on the island. The [second set](2026-12-12-world-4-calibration.md#freeze-2-basins) missed the basin establishment and succession requirements.
+**Release open · 13 December 2026.** Jérôme selected [natural colonization with competition](../specs/2026-12-12-world-4-vegetation-design.md). The [implementation and release review](2026-12-12-world-4-vegetation.md#release-decision) concluded with the original criteria intact. The six implementation tasks below have direct evidence. The [first release trials](2026-12-12-world-4-calibration.md#island-release-runs) failed on the island. The [second set](2026-12-12-world-4-calibration.md#freeze-2-basins) missed the basin establishment and succession requirements. The [integrated verifier](../../../cmd/worldlab/vegetation_verify_gates.go) now reports both failures together. In the 25 diagnostic runs, seven of the nine establishment failures coincided with failed succession.
 
 **Goal** — Plants that live, grow, reproduce, and die without any creature touching them.
 
