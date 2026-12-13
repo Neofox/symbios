@@ -21,7 +21,7 @@ import (
 // A move to another layer scans every layer between (I16) and a rise sends
 // its depth waiters back (I11): into the running pass for its liquid, or into
 // its run's saved work.
-func (s *State) relevel(b bodySlot) {
+func (s *State) relevel(b bodySlot, mayRise bool) {
 	x := s.liquids.index
 	if fixedLevel(x.kindOf(b)) {
 		return
@@ -50,7 +50,11 @@ func (s *State) relevel(b bodySlot) {
 			}
 		}
 	}
-	if level > old {
+	// Admission uses the depth *after* adding a cell. In broad pools
+	// that can cross the minimum while the current level still rounds
+	// to the same millimetre. A pure spread or debit cannot increase
+	// that depth, so avoid rescanning waiters after each such write.
+	if level > old || level == old && mayRise {
 		back := run.takeDepth(x, b)
 		if p != nil {
 			for _, i := range back {
@@ -118,7 +122,7 @@ func (s *State) mergeBodies(a, b bodySlot) bodySlot {
 	} else {
 		s.liquids.markDirty(append(cells, lips...))
 	}
-	s.relevel(keep)
+	s.relevel(keep, true)
 	return keep
 }
 
@@ -196,7 +200,7 @@ func (s *State) cutLiquid(c Cell, b bodySlot) {
 		x.setAnchor(b, n)
 	}
 	s.setSeeds(b, settled(seeds))
-	s.relevel(b)
+	s.relevel(b, true)
 }
 
 // runOf is the saved work of the liquid whose material is m.

@@ -354,7 +354,7 @@ func TestW4ScheduleRefusesIncompatibleSavesBeforeWriting(t *testing.T) {
 		{"wrong bundle", cp.Format, alter("bundle", `"changed"`), "original bundle"},
 		{"missing phase", cp.Format, alterSchedule("weather", "phase", "0", ""), "schedule"},
 		{"null phase", cp.Format, alterSchedule("weather", "phase", "0", "null"), "schedule"},
-		{"prior liquid law", cp.Format, alterSchedule("liquids", "version", "4", "3"), "liquids"},
+		{"prior liquid law", cp.Format, alterSchedule("liquids", "version", "5", "4"), "liquids"},
 		{"missing inputs", cp.Format, alter("inputs", ""), "inputs"},
 		{"null inputs", cp.Format, alter("inputs", "null"), "inputs"},
 		{"missing rate", cp.Format, alter("inputs", `[{"id":"a","material":"water","area":{"x0":0,"z0":0,"x1":0,"z1":0}}]`), "input"},

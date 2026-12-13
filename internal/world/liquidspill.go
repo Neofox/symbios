@@ -168,8 +168,9 @@ func (t *liquidTick) relevel(spec liquidSpec, run *liquidRun) {
 		if x.liquidOf(b) != spec.Material || fixedLevel(x.kindOf(b)) || t.liters[b-1] == x.litersOf(b) {
 			continue
 		}
+		gained := t.liters[b-1] > x.litersOf(b)
 		x.setBody(b, x.kindOf(b), x.levelOf(b), t.liters[b-1])
-		s.relevel(b)
+		s.relevel(b, gained)
 	}
 }
 

@@ -344,7 +344,7 @@ func (p *liquidPass) lip(c Cell, f frontier) passOutcome {
 		p.run.ledger.out(x.kindOf(b), share)
 	} else {
 		x.setBody(b, x.kindOf(b), x.levelOf(b), x.litersOf(b)-share)
-		s.relevel(b)
+		s.relevel(b, false)
 	}
 	id := s.liquids.newFormedID()
 	level := levelWith(x.baseMm, nil, f.Landing.Y, share)
@@ -396,8 +396,9 @@ func (p *liquidPass) pourShare(b bodySlot, c Cell) (share int64, counted bool) {
 func (p *liquidPass) fill(c Cell, b bodySlot) {
 	s, x := p.t.s, p.t.s.liquids.index
 	p.t.batch.write(cellWrite{C: c, M: p.spec.Material, Body: b})
+	before := x.litersOf(b)
 	p.takeFloodedFilm(c, b)
-	s.relevel(b)
+	s.relevel(b, x.litersOf(b) > before)
 	for _, f := range faces {
 		n := Cell{c.X + f.X, c.Y + f.Y, c.Z + f.Z}
 		if d := x.slotAt(n); d != 0 && d != b && x.liquidOf(d) == p.spec.Material {

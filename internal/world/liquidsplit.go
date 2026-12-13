@@ -522,8 +522,8 @@ func (t *liquidTick) formPart(run *liquidRun, b bodySlot, visited [][2]int64) {
 		moved = append(moved, i)
 	}
 	run.dirty = mergeSorted(run.dirty, moved)
-	s.relevel(part)
-	s.relevel(b)
+	s.relevel(part, true)
+	s.relevel(b, true)
 }
 
 // geometricLiters is what cells, counted per layer, hold up to level (I4 as

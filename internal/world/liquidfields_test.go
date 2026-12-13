@@ -914,3 +914,45 @@ func TestW3BetweenSampleStocks(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+// A single litre changes the depth with one more cell from 124 to 125 mm.
+// The rounded depth over the existing 129 upper cells stays at 125 mm.
+func TestLiquidSpreadWithinRoundedLevel(t *testing.T) {
+	m, cat := liquidTestInputs(t, 16, 16, 16, bt.Rules(1, 1, 1).Materials)
+	last := Cell{13, 3, 10}
+	body := pool("wb_basin", Cell{1, 2, 1}, nil, []int32{0, 0, 130, 129}, 1625)
+	*body.VolumeLiters = 20296
+	s := liquidTestState(t, m, cat, func(x, y, z int) uint16 {
+		if y >= 2 && x >= 1 && x <= 13 && z >= 1 && z <= 10 {
+			if y <= 3 && (Cell{x, y, z}) != last {
+				return bt.Water
+			}
+			return air
+		}
+		if y <= 4 {
+			return bt.Stone
+		}
+		return air
+	}, []contracts.WaterBody{body})
+	feet := Cell{13, 2, 10}
+	s.liquids.markDirty([]int32{s.liquids.index.index(last)})
+	fieldWaterStep(t, s, LiquidSystem{})
+	if waitingOf(s, last) != reasonDepth || !blockNav(t, s).Standable(feet) {
+		t.Fatal("expected a shallow, walkable final column")
+	}
+	err := s.SetLiquidInputs([]LiquidInput{{ID: "in", Area: ColumnArea{X0: 1, X1: 1, Z0: 1, Z1: 1}, Material: "water", MmPerStep: 4}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	r := requireRestores(t, s, "rounded depth waiter")
+	for _, state := range []*State{s, r} {
+		fieldWaterStep(t, state, LiquidSystem{})
+		requirePool(t, state, "wb_basin", 20297, 1625, map[int]int32{2: 130, 3: 130})
+		if state.at(last) != bt.Water || blockNav(t, state).Standable(feet) {
+			t.Fatal("fully funded second cell left a walkable route")
+		}
+	}
+	if mustHash(t, s) != mustHash(t, r) {
+		t.Fatal("depth waiter diverged after restore")
+	}
+}

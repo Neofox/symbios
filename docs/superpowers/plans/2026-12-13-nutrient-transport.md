@@ -19,3 +19,10 @@
 ## Task 3 · Decision and review
 
 - [ ] Run focused tests, CI, Postgres and relevant benchmarks. Document commands and evidence in docs/reviews and the wiki. Review the complete branch. W5 stays conditional on the unchanged W4 requirements and credible long-term behavior.
+
+## Task 1 follow-up · Reproduce the wider basins' failures
+
+The two undrained wide arms exposed an implementation defect. With 345 or 320 cells in the upper layer, the committed volume could already fill two more. Both reported walkable approaches. A litre of pending film exposed the discrepancy without causing it.
+
+- [ ] Reproduce the exact threshold with one extra litre, test recovery and navigation, then fix wakeup in the liquid writer. Version the schedule for replay safety. Retain depth, budgets and lab gates.
+- [ ] Repeat the identical diagnostic inputs on the new schedule and check all previously known three-year basins. Keep earlier results labeled by law. Confirm the longer trend on a larger landscape with different drainage.
