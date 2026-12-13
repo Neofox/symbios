@@ -505,6 +505,63 @@ func TestW4VerificationSeedLoss(t *testing.T) {
 	}
 }
 
+// Growth cannot carry spare time across a stage change. At 1000 ms
+// per interval these four stages require 2 + 1 + 1 + 2 intervals.
+// The last daily census may still show a sprout when seeds arrive.
+func TestW4VerificationReleaseAge(t *testing.T) {
+	sp := c.SpeciesProfile{AllowedSoils: []c.BlockMaterialSlug{"grass"}, DispersalRadius: 2,
+		Stages: []c.StageProfile{
+			{Stage: "seed", DurationMs: 5000}, {Stage: "sprout", DurationMs: 1001},
+			{Stage: "young", DurationMs: 1000}, {Stage: "mature", DurationMs: 1000},
+			{Stage: "fruiting", Height: 2, DurationMs: 1001}, {Stage: "withered", DurationMs: 5000},
+		}, SeedsPerRelease: 1, SeedMass: 2, SeedNutrients: 1}
+	r := &vegetationRun{cadence: 10, species: map[c.Slug]c.SpeciesProfile{"flora.oak": sp}}
+	r.report.Clock.StepMillis = 100
+	for _, cause := range []string{"release", "placement", "off_map"} {
+		for _, born := range []c.Tick{0, 2940, 2950, 3000} {
+			t.Run(cause+"/born-"+strconv.Itoa(int(born)), func(t *testing.T) {
+				a := inspection{run: r, report: r.report, proof: newArmProof(r.report)}
+				a.terrain = func(p world.Cell) world.LabTerrainCell {
+					if p.X >= 16 {
+						return world.LabTerrainCell{}
+					}
+					if p.X == 15 {
+						return world.LabTerrainCell{Inside: true, Solid: p.Y == 4}
+					}
+					return world.LabTerrainCell{Inside: true, Solid: p.Y == 4, Soil: "grass"}
+				}
+				b := &a.receipts
+				b.owners = map[c.PlantKey]*history{"scn_000001": {species: "flora.oak", pos: bed(14, 4, 8), born: born, stage: "sprout"}}
+				b.counts = map[populationKey]*c.LabSpeciesPopulation{}
+				b.gross = map[string]amount{"crop/seed": {2, 1}}
+				sample := c.LabVegetationSample{Tick: 3000}
+				target := ",,,,"
+				switch cause {
+				case "off_map":
+					b.gross["seed/off_map"] = amount{2, 1}
+					sample.Budget.OffMapSeeds = 1
+				case "placement":
+					b.gross["seed/litter"] = amount{2, 1}
+					sample.Budget.SurplusSeeds = 1
+				case "release":
+					var manifest c.WorldManifest
+					manifest.Blocks.Volume.BlockMeters = 0.5
+					if err := b.openingSeeds(manifest); err != nil {
+						t.Fatal(err)
+					}
+					target = "13,4,8,3000,0"
+				}
+				row := "3000," + cause + ",scn_000001,flora.oak,14,4,8,1,2,1,,3000,0," + target + "\n"
+				a.causes = &evidenceRows{reader: csv.NewReader(strings.NewReader(row))}
+				a.causes.advance()
+				if err := a.attribute(sample); (err == nil) != (born <= 2940) {
+					t.Fatalf("unexpected release verdict: %v", err)
+				}
+			})
+		}
+	}
+}
+
 func TestW4VerificationGroveOrder(t *testing.T) {
 	for _, tc := range []struct {
 		name string

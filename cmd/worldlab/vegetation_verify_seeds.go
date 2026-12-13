@@ -104,6 +104,25 @@ func (b *receiptBook) removeSeed(k c.LabTraceSelection) {
 	b.regions(pos, k.Species, func(key populationKey) { b.population(key).Seeds-- })
 }
 
+// A founder can start partway through fruiting. For recruits, use
+// germination time rather than the potentially stale daily stage. At
+// full productivity each stage takes whole vegetation intervals and
+// progress resets at each transition.
+func (r *vegetationRun) canRelease(p c.SpeciesProfile, born, tick c.Tick) bool {
+	if born == 0 {
+		return true
+	}
+	interval := int64(r.cadence) * r.report.Clock.StepMillis
+	var steps int64
+	for _, st := range p.Stages {
+		switch st.Stage {
+		case "sprout", "young", "mature", "fruiting":
+			steps += (st.DurationMs + interval - 1) / interval
+		}
+	}
+	return tick-born >= c.Tick(steps)*r.cadence
+}
+
 // Probe the most recent restored terrain. Solid edits have their own pins.
 func seedLaunch(p c.SpeciesProfile, from c.BlockPos, terrain func(world.Cell) world.LabTerrainCell) (world.Cell, bool) {
 	start := cellAt(from)
