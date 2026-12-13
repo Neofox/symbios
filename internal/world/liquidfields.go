@@ -189,7 +189,7 @@ func (s *State) returnChange(source Cell, ml int64) int64 {
 	// A queued bed under this same body has a known receiver, as in
 	// readyPool. Return whole litres formed from change immediately,
 	// even if routing ran out of visits. Never borrow from an active walk.
-	if f.Surface.Walk != nil && f.Surface.Walk.contains(surfaceColumn(bed)) {
+	if f.Surface.Walk != nil && f.Surface.Walk.contains(bed) {
 		return 0
 	}
 	if site.Routing {

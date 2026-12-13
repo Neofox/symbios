@@ -110,8 +110,25 @@ func comparePatch(a, b patchKey) int {
 	return cmp.Or(cmp.Compare(a.ChunkZ, b.ChunkZ), cmp.Compare(a.ChunkX, b.ChunkX), cmp.Compare(a.Offset, b.Offset))
 }
 
+// Both the sorted bed lists and the runoff frontier use (z, x, y).
+func bedLess(a, b Cell) bool {
+	if a.Z != b.Z {
+		return a.Z < b.Z
+	}
+	if a.X != b.X {
+		return a.X < b.X
+	}
+	return a.Y < b.Y
+}
+
 func compareBed(a, b Cell) int {
-	return cmp.Or(cmp.Compare(a.Z, b.Z), cmp.Compare(a.X, b.X), cmp.Compare(a.Y, b.Y))
+	if a == b {
+		return 0
+	}
+	if bedLess(a, b) {
+		return -1
+	}
+	return 1
 }
 
 func (s *State) fieldSupport(c Cell) bool {

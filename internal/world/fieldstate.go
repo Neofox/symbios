@@ -462,11 +462,10 @@ func (s *State) restoreSurface() error {
 		len(w.Frontier) > 0 && (w.Donor != 0 || w.Receiver != 0) || (w.Outlet != nil || s.localFilm(w)) && w.Donor != w.Receiver {
 		return fmt.Errorf("world: invalid field surface walk")
 	}
-	w.seen = make(map[Cell]bool)
+	w.seen = make(map[uint32]uint64)
 	check := func(b Cell, start bool) bool {
 		c, ok := s.surfaceLanding(b.X, w.Level, b.Z)
-		col := surfaceColumn(b)
-		if !ok || c != b || w.contains(col) {
+		if !ok || c != b || w.contains(b) {
 			return false
 		}
 		// New positions must touch an already explored face. A rising
@@ -475,7 +474,7 @@ func (s *State) restoreSurface() error {
 			return b == seed
 		}
 		for _, d := range cardinal {
-			if w.seen[Cell{X: b.X + d.X, Z: b.Z + d.Z}] {
+			if w.counted(Cell{X: b.X + d.X, Z: b.Z + d.Z}) {
 				return true
 			}
 		}
@@ -487,7 +486,7 @@ func (s *State) restoreSurface() error {
 		if !check(c, i == 0 && w.Level == seed.Y) || s.surfaceSink(w, c) {
 			return fmt.Errorf("world: invalid field surface bed")
 		}
-		w.seen[surfaceColumn(c)] = true
+		w.mark(c, true)
 		ml := s.filmML(c)
 		base := w.base(c)
 		if ml < base || ml-base > total || !s.localFilm(w) && (i < w.Donor && ml > w.target(i) || i < w.Receiver && ml < w.target(i)) {
@@ -502,10 +501,10 @@ func (s *State) restoreSurface() error {
 		}
 	}
 	for i, c := range w.Frontier {
-		if !check(c, false) || s.surfaceSink(w, c) || i > 0 && w.Frontier.Less(i, (i-1)/2) {
+		if !check(c, false) || s.surfaceSink(w, c) || i > 0 && bedLess(c, w.Frontier[(i-1)/2]) {
 			return fmt.Errorf("world: invalid field surface frontier")
 		}
-		w.seen[surfaceColumn(c)] = false
+		w.mark(c, false)
 	}
 	if total != 0 || (open == nil) != (w.Open == nil) || open != nil && *open != *w.Open || w.Outlet != nil && !check(*w.Outlet, false) {
 		return fmt.Errorf("world: invalid field surface contour")

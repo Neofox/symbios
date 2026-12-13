@@ -1,7 +1,6 @@
 package world
 
 import (
-	"container/heap"
 	"maps"
 	"slices"
 
@@ -36,7 +35,7 @@ type poolOffer struct {
 func compareOffer(a poolOffer, b Cell) int { return compareBed(a.Bed, b) }
 
 func (s *State) filmML(bed Cell) int64 {
-	if p, _ := s.fieldColumn(bed.X, bed.Z); p != nil {
+	if p := s.fieldPatchAt(bed.X, bed.Z); p != nil {
 		if i, ok := slices.BinarySearchFunc(p.Beds, bed, compareBalance); ok {
 			return p.Beds[i].FilmML
 		}
@@ -86,7 +85,9 @@ func (s *State) poolAmount(bed Cell, ml int64) int64 {
 func (s *State) queuePool(bed Cell, ml int64) {
 	f := s.fields
 	f.poolCapped = false
-	ml = s.poolAmount(bed, min(ml, s.filmML(bed)))
+	if ml != 0 {
+		ml = s.poolAmount(bed, min(ml, s.filmML(bed)))
+	}
 	i, ok := slices.BinarySearchFunc(f.Pools, bed, compareOffer)
 	if ok {
 		f.detach()
@@ -113,10 +114,10 @@ func (s *State) readyPool(o poolOffer) int64 {
 	// already liquid the funded offer has a real receiver, independent of
 	// the remaining upstream traversal.
 	direct := s.at(Cell{o.Bed.X, o.Bed.Y + 1, o.Bed.Z}) == s.bundle.fields.water
-	if w := f.Surface.Walk; w != nil && (w.contains(surfaceColumn(o.Bed)) || !direct && w.Outlet != nil && *w.Outlet == o.Bed) {
+	if w := f.Surface.Walk; w != nil && (w.contains(o.Bed) || !direct && w.Outlet != nil && *w.Outlet == o.Bed) {
 		return 0
 	}
-	p, _ := s.fieldColumn(o.Bed.X, o.Bed.Z)
+	p := s.fieldPatchAt(o.Bed.X, o.Bed.Z)
 	if p == nil {
 		return 0
 	}
@@ -155,9 +156,8 @@ type surfaceWalk struct {
 	Donor    int             `json:"donor"`
 	Receiver int             `json:"receiver"`
 
-	// Derived from the explored and frontier cells, one entry per
-	// position on this contour. True after counting the bed's water.
-	seen map[Cell]bool
+	// Derived from Beds and Frontier, never saved.
+	seen map[uint32]uint64
 	// Built one donor visit at a time, only on overflow. Restoring
 	// replays the prefix Beds[:Donor] to reconstruct this heap.
 	above *surfaceWalk
@@ -165,15 +165,44 @@ type surfaceWalk struct {
 
 type surfaceFrontier []Cell
 
-func (q surfaceFrontier) Len() int           { return len(q) }
-func (q surfaceFrontier) Less(i, j int) bool { return compareBed(q[i], q[j]) < 0 }
-func (q surfaceFrontier) Swap(i, j int)      { q[i], q[j] = q[j], q[i] }
-func (q *surfaceFrontier) Push(c any)        { *q = append(*q, c.(Cell)) }
-func (q *surfaceFrontier) Pop() any {
-	last := len(*q) - 1
-	c := (*q)[last]
-	*q = (*q)[:last]
-	return c
+// The heap array itself is checkpointed. Keep container/heap's ordering
+// (including left child on ties) without boxing each Cell on push and pop.
+func (q *surfaceFrontier) push(c Cell) {
+	h := append(*q, c)
+	i := len(h) - 1
+	for i > 0 {
+		parent := (i - 1) / 2
+		if !bedLess(c, h[parent]) {
+			break
+		}
+		h[i] = h[parent]
+		i = parent
+	}
+	h[i] = c
+	*q = h
+}
+
+func (q *surfaceFrontier) pop() Cell {
+	h := *q
+	first, last := h[0], h[len(h)-1]
+	h = h[:len(h)-1]
+	if len(h) > 0 {
+		i := 0
+		for i < len(h)/2 {
+			child := 2*i + 1
+			if right := child + 1; right < len(h) && bedLess(h[right], h[child]) {
+				child = right
+			}
+			if !bedLess(h[child], last) {
+				break
+			}
+			h[i] = h[child]
+			i = child
+		}
+		h[i] = last
+	}
+	*q = h
+	return first
 }
 
 func (q *surfaceQueue) detach() {
@@ -183,7 +212,9 @@ func (q *surfaceQueue) detach() {
 	if q.Walk != nil {
 		w := *q.Walk
 		w.Frontier = slices.Clone(w.Frontier)
-		w.Beds = slices.Clone(w.Beds)
+		// Explored beds are append-only. A capacity fence lets balancing
+		// read the prefix without copying it on every staged tick.
+		w.Beds = slices.Clip(w.Beds)
 		w.seen = maps.Clone(w.seen)
 		if w.above != nil {
 			up := *w.above
@@ -197,17 +228,37 @@ func (q *surfaceQueue) detach() {
 
 func surfaceColumn(b Cell) Cell { return Cell{X: b.X, Z: b.Z} }
 
-func (w *surfaceWalk) contains(col Cell) bool {
-	_, ok := w.seen[col]
-	return ok
+// Store 32 adjacent columns per word. The low half records discovery
+// (including the frontier), the high half records whose film was counted.
+// Only visited rows occupy space. Local axes are limited to 4096 cells,
+// leaving the one-cell fringe distinct even at -1.
+func surfaceBit(c Cell) (uint32, uint64) {
+	key := uint32(uint16(c.Z))<<16 | uint32(uint16(c.X))>>5
+	return key, uint64(1) << (c.X & 31)
 }
 
-func (w *surfaceWalk) enqueue(bed Cell) {
-	col := surfaceColumn(bed)
-	if !w.contains(col) {
-		w.seen[col] = false
-		heap.Push(&w.Frontier, bed)
+func (w *surfaceWalk) contains(c Cell) bool {
+	key, bit := surfaceBit(c)
+	return w.seen[key]&bit != 0
+}
+
+func (w *surfaceWalk) counted(c Cell) bool {
+	key, bit := surfaceBit(c)
+	return w.seen[key]&(bit<<32) != 0
+}
+
+func (w *surfaceWalk) mark(c Cell, counted bool) {
+	key, bit := surfaceBit(c)
+	if counted {
+		bit |= bit << 32
 	}
+	w.seen[key] |= bit
+}
+
+// The caller has already checked that the column is new.
+func (w *surfaceWalk) enqueue(bed Cell) {
+	w.mark(bed, false)
+	w.Frontier.push(bed)
 }
 
 // Seed the residual films once, after absorption, evaporation and
@@ -419,16 +470,16 @@ func (s *State) considerOutlet(w *surfaceWalk, b Cell) {
 			return
 		}
 	}
-	w.Outlet = &b
+	w.Outlet = new(b)
 }
 
 func (s *State) exploreSurface(w *surfaceWalk) {
-	bed := heap.Pop(&w.Frontier).(Cell)
+	bed := w.Frontier.pop()
 	w.Beds = append(w.Beds, bed)
-	w.seen[surfaceColumn(bed)] = true
+	w.mark(bed, true)
 	w.ML += s.filmML(bed) - w.base(bed)
 	if w.Open == nil && s.openAbove(w, bed) {
-		w.Open = &bed
+		w.Open = new(bed)
 	}
 	for _, d := range cardinal {
 		x, z := bed.X+d.X, bed.Z+d.Z
@@ -460,9 +511,11 @@ func (s *State) liftSurface(w *surfaceWalk, bed Cell) {
 		return
 	}
 	if w.above == nil {
-		w.above = &surfaceWalk{Level: w.Level + 1, seen: make(map[Cell]bool)}
+		w.above = &surfaceWalk{Level: w.Level + 1, seen: make(map[uint32]uint64)}
 	}
-	w.above.enqueue(bed)
+	if !w.above.contains(bed) {
+		w.above.enqueue(bed)
+	}
 }
 
 func (w *surfaceWalk) target(i int) int64 {
@@ -539,7 +592,7 @@ func (s *State) balanceSurface(w *surfaceWalk) bool {
 }
 
 func (s *State) startSurface(bed Cell) *surfaceWalk {
-	p, _ := s.fieldColumn(bed.X, bed.Z)
+	p := s.fieldPatchAt(bed.X, bed.Z)
 	if p == nil {
 		return nil
 	}
@@ -572,7 +625,7 @@ func (s *State) startSurface(bed Cell) *surfaceWalk {
 		s.finishFilm(bed, nil)
 		return nil
 	}
-	w.seen = make(map[Cell]bool)
+	w.seen = make(map[uint32]uint64)
 	w.enqueue(bed)
 	s.exploreSurface(w)
 	return w

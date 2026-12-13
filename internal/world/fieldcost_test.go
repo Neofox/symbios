@@ -419,3 +419,55 @@ func BenchmarkW3CatchmentLocalEdit(b *testing.B) {
 		})
 	}
 }
+
+// A single pulse in the middle of a flat wider than a liquid step. The
+// first cut must save a nonempty heap, not just a list of donors.
+func wideRunoff(t testing.TB) *State {
+	t.Helper()
+	m, cat := fieldTestInputs(t)
+	m.Blocks.Volume.Size.X, m.Blocks.Volume.Size.Z = 128, 96
+	s := liquidTestState(t, m, cat, func(x, y, z int) uint16 {
+		if y == 1 {
+			return bt.Stone
+		}
+		return air
+	}, nil)
+	for i := range s.weather.Regions {
+		s.weather.Regions[i].HumidityPermille = 1000
+	}
+	s.Tick = 3000
+	bed := Cell{64, 1, 48}
+	i, _ := s.fields.patchIndex(s.bundle.fields.patchKey(bed.X, bed.Z))
+	p := s.fields.editPatch(i)
+	p.Beds = creditFilm(p.Beds, bedBalance{Bed: bed, FilmML: 1000})
+	s.fields.setActive(p.Key, true)
+	s.fields.AdmittedRainML += 1000
+	requireSoilStep(t, s.exchangeSoil(300000))
+	return s
+}
+
+func BenchmarkRunoffWideFrontier(b *testing.B) {
+	benchmarkRunoffFork(b, wideRunoff(b))
+}
+
+func BenchmarkRunoffWideBalance(b *testing.B) {
+	s := wideRunoff(b)
+	s.routeSurface(surfaceVisitLimit)
+	s.routeSurface(surfaceVisitLimit)
+	if w := s.fields.Surface.Walk; w == nil || len(w.Frontier) != 0 || w.Donor == 0 {
+		b.Fatal("expected a partially balanced contour")
+	}
+	benchmarkRunoffFork(b, s)
+}
+
+func benchmarkRunoffFork(b *testing.B, s *State) {
+	initial := s.FieldWork()
+	var w FieldWork
+	for b.Loop() {
+		branch := s.Clone()
+		branch.routeSurface(surfaceVisitLimit)
+		w = branch.FieldWork()
+	}
+	b.ReportMetric(float64(w.ColumnInspections-initial.ColumnInspections), "columns/op")
+	b.ReportMetric(float64(w.RouteVisits-initial.RouteVisits), "visits/op")
+}

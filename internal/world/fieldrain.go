@@ -201,7 +201,7 @@ func (s *State) patchRain(p *fieldPatch, apply bool) int64 {
 			p.Beds = creditFilm(p.Beds, bedBalance{Bed: c, FilmML: ml})
 			// An edit flushes its whole patch. A deferred walk may
 			// already have counted the same bed in a different column.
-			if w := f.Surface.Walk; w != nil && c.Y <= w.Level && w.seen[surfaceColumn(c)] {
+			if w := f.Surface.Walk; w != nil && c.Y <= w.Level && w.counted(c) {
 				w.ML += ml
 				w.Donor, w.Receiver, w.above = 0, 0, nil
 			}

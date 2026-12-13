@@ -61,16 +61,25 @@ func (s *State) indexSurface(bed Cell) fieldSurface {
 	return f
 }
 
-// The terrain of a patch is sorted by column, then from lowest to highest.
-func (s *State) fieldColumn(x, z int) (*fieldPatch, []fieldSurface) {
+// Film balances live on the patch. Looking them up does not require
+// finding all the solid surfaces in the column.
+func (s *State) fieldPatchAt(x, z int) *fieldPatch {
 	if !s.volume.Inside(x, 0, z) {
-		return nil, nil
+		return nil
 	}
 	i, ok := s.fields.patchIndex(s.bundle.fields.patchKey(x, z))
 	if !ok {
+		return nil
+	}
+	return s.fields.Patches[i]
+}
+
+// The terrain of a patch is sorted by column, then from lowest to highest.
+func (s *State) fieldColumn(x, z int) (*fieldPatch, []fieldSurface) {
+	p := s.fieldPatchAt(x, z)
+	if p == nil {
 		return nil, nil
 	}
-	p := s.fields.Patches[i]
 	start, _ := slices.BinarySearchFunc(p.terrain, Cell{x, 0, z}, compareSurface)
 	end := start
 	for end < len(p.terrain) && p.terrain[end].bed.X == x && p.terrain[end].bed.Z == z {
@@ -580,7 +589,7 @@ func (s *State) wakeSurfaceColumn(c Cell) {
 			i++
 		}
 	}
-	p, _ := s.fieldColumn(c.X, c.Z)
+	p := s.fieldPatchAt(c.X, c.Z)
 	if p == nil || len(p.Beds) == 0 && len(p.DryFlats) == 0 {
 		return
 	}
