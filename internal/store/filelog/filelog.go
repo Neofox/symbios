@@ -241,6 +241,24 @@ func (l *Log) load() error {
 		if _, err := os.Stat(filepath.Join(l.dir, checkpointsName, newest.File)); err != nil {
 			return fmt.Errorf("filelog: the journal's latest checkpoint (tick %d) is unreadable: %w", newest.Tick, err)
 		}
+	} else {
+		// A crash before the first checkpoint's journal append can leave
+		// one orphan. More than one means committed history was lost.
+		// Refuse before truncating the journal or sweeping the backups.
+		files, err := os.ReadDir(filepath.Join(l.dir, checkpointsName))
+		if err != nil {
+			return fmt.Errorf("filelog: %w", err)
+		}
+		found := false
+		for _, file := range files {
+			if !strings.HasSuffix(file.Name(), ".json") {
+				continue
+			}
+			if found {
+				return errors.New("filelog: multiple checkpoints exist but the journal names none")
+			}
+			found = true
+		}
 	}
 	if torn {
 		if err := f.Truncate(good); err != nil {

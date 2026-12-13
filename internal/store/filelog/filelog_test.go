@@ -634,3 +634,59 @@ func TestMissingJournalPreservesCheckpoints(t *testing.T) {
 		}
 	}
 }
+
+func TestEmptyOrTornJournalPreservesCheckpoints(t *testing.T) {
+	for _, tc := range []struct{ name, tail string }{{"empty", ""}, {"unterminated", "{"}, {"malformed", "{\n"}} {
+		t.Run(tc.name, func(t *testing.T) {
+			dir := t.TempDir()
+			log := open(t, dir, Options{})
+			mustCommit(t, log, runtime.Commit{Tick: 0, Events: events(1, 1, 0), Checkpoint: checkpoint(0, 1)})
+			mustCommit(t, log, runtime.Commit{Tick: 10, Checkpoint: checkpoint(10, 1)})
+			log.Close()
+
+			w := filepath.Join(dir, string(testWorld))
+			journal := filepath.Join(w, journalName)
+			writeFile(t, journal, tc.tail)
+			for range 2 {
+				log, err := Open(dir, testWorld, Options{})
+				if err == nil {
+					log.Close()
+					t.Fatal("opened empty log despite multiple retained checkpoints")
+				}
+				if !strings.Contains(err.Error(), "multiple checkpoints") {
+					t.Fatal(err)
+				}
+				if string(readFile(t, journal)) != tc.tail {
+					t.Fatal("open changed journal")
+				}
+				for _, tick := range []contracts.Tick{0, 10} {
+					state := readFile(t, filepath.Join(w, checkpointsName, fileName(tick)))
+					if !bytes.Equal(state, checkpoint(tick, 1).State) {
+						t.Fatalf("open changed checkpoint at tick %d", tick)
+					}
+				}
+			}
+		})
+	}
+}
+
+func TestFirstCommitOrphanIsIgnored(t *testing.T) {
+	for _, tail := range []string{"", "{"} {
+		dir := t.TempDir()
+		hookErr := errors.New("injected: killed after the first checkpoint file")
+		log := open(t, dir, Options{AfterCheckpointFile: func() error { return hookErr }})
+		first := runtime.Commit{WorldID: testWorld, Tick: 0, Events: events(1, 1, 0), Checkpoint: checkpoint(0, 1)}
+		if err := log.Commit(t.Context(), first); !errors.Is(err, hookErr) {
+			t.Fatalf("first commit: %v", err)
+		}
+		log.Close()
+		journal := filepath.Join(dir, string(testWorld), journalName)
+		appendFile(t, journal, tail)
+		log = open(t, dir, Options{})
+		if len(checkpointFiles(t, dir)) != 0 || len(readFile(t, journal)) != 0 {
+			t.Fatalf("orphan or torn first line survived recovery with tail %q", tail)
+		}
+		mustCommit(t, log, first)
+		log.Close()
+	}
+}
