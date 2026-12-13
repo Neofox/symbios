@@ -935,7 +935,6 @@ func TestLiquidSpreadWithinRoundedLevel(t *testing.T) {
 		return air
 	}, []contracts.WaterBody{body})
 	feet := Cell{13, 2, 10}
-	s.liquids.markDirty([]int32{s.liquids.index.index(last)})
 	fieldWaterStep(t, s, LiquidSystem{})
 	if waitingOf(s, last) != reasonDepth || !blockNav(t, s).Standable(feet) {
 		t.Fatal("expected a shallow, walkable final column")
@@ -954,5 +953,63 @@ func TestLiquidSpreadWithinRoundedLevel(t *testing.T) {
 	}
 	if mustHash(t, s) != mustHash(t, r) {
 		t.Fatal("depth waiter diverged after restore")
+	}
+}
+
+// Evaporation or infiltration can return fractional change after the
+// route budget is spent. A queued wet bed already has a receiver. Its
+// outstanding whole-litre offer belongs to the later settlement pass.
+func TestLiquidChangeDuringRouting(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		bed  Cell
+		want int64
+	}{
+		{"direct", Cell{3, 1, 3}, 1},
+		{"unresolved", Cell{2, 1, 3}, 0},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			s := sharedClaimantBasin(t, 0)
+			p := terrainPatch(t, s, tc.bed)
+			p.Beds = []bedBalance{{Bed: tc.bed, Routing: true, FilmML: 1234}}
+			s.fields.Surface.Seeds = []Cell{tc.bed}
+			s.queuePool(tc.bed, 1234)
+			got := s.returnChange(Cell{tc.bed.X, 2, tc.bed.Z}, 934)
+			if got != tc.want || s.filmML(tc.bed) != 2168-1000*tc.want {
+				t.Fatalf("change returned %d L, film %d mL", got, s.filmML(tc.bed))
+			}
+		})
+	}
+}
+
+// At 240 mm the smaller pool wins the shared edge but could spread
+// only 120 mm. Once it falls below 200 mm the other pool can claim it.
+func TestLiquidDepthWaitChangesClaimant(t *testing.T) {
+	m, cat := fieldTestInputs(t)
+	gap := Cell{3, 2, 3}
+	left := Cell{2, 2, 3}
+	s := liquidTestState(t, m, cat, func(x, y, z int) uint16 {
+		if z == 3 && x >= 2 && x <= 7 && y >= 2 {
+			if y == 2 && x != 3 {
+				return bt.Water
+			}
+			return air
+		}
+		if y <= 4 {
+			return bt.Stone
+		}
+		return air
+	}, []contracts.WaterBody{
+		pool("wb_left", left, nil, []int32{0, 0, 1}, 1240),
+		pool("wb_right", Cell{4, 2, 3}, nil, []int32{0, 0, 4}, 1200),
+	})
+	fieldWaterStep(t, s, LiquidSystem{})
+	if waitingOf(s, gap) != reasonDepth {
+		t.Fatal("missing shared depth waiter")
+	}
+	s.fields.Withdrawals = []fieldWithdrawal{{Source: left, EvaporateML: 11000}}
+	fieldWaterStep(t, s, LiquidSystem{})
+	if s.at(gap) != bt.Water || len(s.volume.Water()) != 1 || s.FiniteLiquidLiters("water") != 249 {
+		t.Fatalf("two pools should join, got %v", s.volume.Water())
 	}
 }

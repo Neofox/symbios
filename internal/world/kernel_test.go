@@ -165,7 +165,7 @@ func TestKernelSchedule(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got, want := k.Schedule(), []ScheduleEntry{{"weather", 1, 3000, 0}, {"rain", 2, 5, 0}, {"soil", 3, 3000, 0}, {"liquids", 4, 5, 0}, {"vegetation", 2, 3000, 0}, {"actions", 3, 1, 0}}; !reflect.DeepEqual(got, want) {
+	if got, want := k.Schedule(), []ScheduleEntry{{"weather", 1, 3000, 0}, {"rain", 2, 5, 0}, {"soil", 3, 3000, 0}, {"liquids", 5, 5, 0}, {"vegetation", 2, 3000, 0}, {"actions", 3, 1, 0}}; !reflect.DeepEqual(got, want) {
 		t.Fatalf("schedule %v, want %v", got, want)
 	}
 	rain := SystemSpec{Version: 2, After: []string{"weather"},

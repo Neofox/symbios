@@ -78,7 +78,7 @@ type waitReason string
 // The three reasons a frontier cell waits (I11).
 const (
 	reasonCreature waitReason = "creature" // a creature's body cell; rechecked every step
-	reasonDepth    waitReason = "depth"    // below the minimum depth; rechecked when the body rises
+	reasonDepth    waitReason = "depth"    // below the minimum depth; rechecked on gain or a change of claimant
 	reasonCap      waitReason = "cap"      // 256 bodies or 64 seeds; rechecked every step
 )
 
@@ -177,14 +177,20 @@ func (r *liquidRun) scan(body contracts.WaterBodyID, lo, hi int) {
 	}
 }
 
-// takeDepth removes every depth waiter beside body b from the waiting list
-// and returns their cells, ascending: a rise of b sends them back to the
-// dirty set (I11, State.relevel).
-func (r *liquidRun) takeDepth(x *liquidIndex, b bodySlot) []int32 {
+// takeDepth returns adjacent depth waiters in order. When b recedes
+// only another claimant can now spread into a previously shallow cell.
+func (r *liquidRun) takeDepth(s *State, b bodySlot, falling bool) []int32 {
+	x := s.liquids.index
 	var back []int32
 	r.waiting = slices.DeleteFunc(r.waiting, func(w liquidWait) bool {
 		if w.Reason != reasonDepth || !x.beside(x.cellAt(int32(w.Cell)), b) {
 			return false
+		}
+		if falling {
+			claim := s.claimant(x.cellAt(int32(w.Cell)), x.liquidOf(b))
+			if claim == 0 || claim == b {
+				return false
+			}
 		}
 		back = append(back, int32(w.Cell))
 		return true

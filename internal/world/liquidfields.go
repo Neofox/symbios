@@ -186,8 +186,18 @@ func (s *State) returnChange(source Cell, ml int64) int64 {
 	f.setActive(p.Key, true)
 	j, _ := slices.BinarySearchFunc(p.Beds, bed, compareBalance)
 	site := p.Beds[j]
-	if site.Routing || f.Surface.Walk != nil && f.Surface.Walk.contains(surfaceColumn(bed)) {
+	// A queued bed under this same body has a known receiver, as in
+	// readyPool. Return whole litres formed from change immediately,
+	// even if routing ran out of visits. Never borrow from an active walk.
+	if f.Surface.Walk != nil && f.Surface.Walk.contains(surfaceColumn(bed)) {
 		return 0
+	}
+	if site.Routing {
+		x := s.liquids.index
+		foot := Cell{bed.X, bed.Y + 1, bed.Z}
+		if b := x.slotAt(source); b == 0 || b != x.slotAt(foot) {
+			return 0
+		}
 	}
 	// Only this exchange and prior fractional change can offset
 	// the debit. Whole litres awaiting admission stay in their offer.

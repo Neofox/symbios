@@ -52,10 +52,10 @@ func (s *State) relevel(b bodySlot, mayRise bool) {
 	}
 	// Admission uses the depth *after* adding a cell. In broad pools
 	// that can cross the minimum while the current level still rounds
-	// to the same millimetre. A pure spread or debit cannot increase
-	// that depth, so avoid rescanning waiters after each such write.
-	if level > old || level == old && mayRise {
-		back := run.takeDepth(x, b)
+	// to the same millimetre. A fall can also hand a shared
+	// edge to a different body with enough volume to spread.
+	if level > old || level == old && mayRise || level < old && len(x.byID) > 1 {
+		back := run.takeDepth(s, b, level < old)
 		if p != nil {
 			for _, i := range back {
 				p.requeue(i)
