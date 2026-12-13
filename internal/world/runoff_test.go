@@ -677,3 +677,79 @@ func TestW3RunoffIntoExistingLiquid(t *testing.T) {
 		}
 	}
 }
+
+// A 4 mm pulse on a shelf at 1500 mm can reach the sea at 1376 mm.
+// The pit to the west has a bed at 500 mm. Its water level determines
+// whether it is a better outlet than the sea.
+func TestRunoffChoosesLowerSurface(t *testing.T) {
+	for _, tc := range []struct {
+		name          string
+		poolLevel     int64
+		source, shore int
+		wantSea       int64
+	}{
+		{"beside both", 1600, 3, 4, 1000},
+		{"across a flat", 1600, 5, 8, 1000},
+		{"beside the full pit", 1600, 3, 8, 1000},
+		{"two adjacent drops", 1400, 3, 4, 1000},
+		{"lower pool", 1300, 5, 8, 0},
+		{"equal levels prefer west by bed order", 1376, 6, 8, 0},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			m, cat := fieldTestInputs(t)
+			counts := []int32{0, 1, 1}
+			if tc.poolLevel > 1500 {
+				counts = append(counts, 1)
+			}
+			sea := contracts.WaterBody{ID: "wb_sea", Kind: contracts.WaterBodyKindSea, Anchor: blockPos(int64(tc.shore), 2, 4), LevelMm: 1376, Falls: []contracts.WaterFall{}}
+			pond := pool("wb_pit", Cell{2, 1, 4}, nil, counts, tc.poolLevel)
+			s := liquidTestState(t, m, cat, func(x, y, z int) uint16 {
+				if z != 4 || x < 2 || x > tc.shore {
+					if y <= 3 {
+						return bt.Stone
+					}
+					return air
+				}
+				switch x {
+				case 2:
+					if y == 0 {
+						return bt.Stone
+					}
+					if y < len(counts) {
+						return bt.Water
+					}
+				case tc.shore:
+					if y <= 1 {
+						return bt.Stone
+					}
+					if y == 2 {
+						return bt.Water
+					}
+				default:
+					if y <= 2 {
+						return bt.Stone
+					}
+				}
+				return air
+			}, []contracts.WaterBody{pond, sea})
+			for i := range s.weather.Regions {
+				s.weather.Regions[i].HumidityPermille = 1000
+			}
+			noBlocksChanged(t, stepToWater(t, s))
+			runoffPulse(t, s, Cell{tc.source, 2, 4}, 1000)
+			s.routeSurface(1)
+			restored := requireRestores(t, s, "partway through runoff")
+			for _, w := range []*State{s, restored} {
+				runoffFinish(t, w, 1)
+				fieldWaterStep(t, w, LiquidSystem{})
+				b := w.WaterBudget()
+				if b.SurfaceToSeaML != tc.wantSea || b.FieldInML != 1000-tc.wantSea || b.ResidualML != 0 || b.ResidualUL != 0 {
+					t.Fatalf("pool received %d mL, sea received %d mL, want %d to sea; residual %d mL + %d µL", b.FieldInML, b.SurfaceToSeaML, tc.wantSea, b.ResidualML, b.ResidualUL)
+				}
+			}
+			if hash(t, s) != hash(t, restored) {
+				t.Fatal("runoff diverged after resume")
+			}
+		})
+	}
+}

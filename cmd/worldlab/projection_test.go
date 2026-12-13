@@ -72,7 +72,7 @@ func TestW3FieldSocketProjectionIsReadOnly(t *testing.T) {
 		for _, bed := range []world.Cell{floor, deck} {
 			f := v.sampleFrame(s, epoch, bed)
 			r := f.Probe.LabProbeReading
-			if r == nil || r.Sample.Support != blockPos(bed) || r.Sample.DepthMm != map[world.Cell]int64{floor: 143, deck: 0}[bed] {
+			if r == nil || r.Sample.Support != blockPos(bed) || r.Sample.DepthMm != map[world.Cell]int64{floor: 134, deck: 0}[bed] {
 				t.Fatalf("cover at %+v: %+v", bed, r)
 			}
 			if !slices.ContainsFunc(f.Tiles, func(tile contracts.LabSurface) bool {

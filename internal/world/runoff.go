@@ -398,10 +398,28 @@ func (s *State) surfaceSink(w *surfaceWalk, b Cell) bool {
 	return s.at(b) == s.bundle.fields.water || s.at(Cell{b.X, b.Y + 1, b.Z}) == s.bundle.fields.water || b.Y < w.Level && s.filmML(b) < w.base(b)
 }
 
-func (w *surfaceWalk) outlet(b Cell) {
-	if w.Outlet == nil || b.Y < w.Outlet.Y || b.Y == w.Outlet.Y && compareBed(b, *w.Outlet) < 0 {
-		w.Outlet = &b
+// surfaceLanding returns the bed beneath supported water, or the water
+// cell itself for an unsupported run. Compare the receiving surfaces in
+// world millimetres so a deep pool cannot hide a lower escape route.
+func (s *State) outletLevel(b Cell) int64 {
+	x := s.liquids.index
+	if slot := x.slotAt(b); slot != 0 {
+		return x.levelOf(slot)
 	}
+	if slot := x.slotAt(Cell{b.X, b.Y + 1, b.Z}); slot != 0 {
+		return x.levelOf(slot)
+	}
+	return x.bottom(b.Y+1) + s.filmML(b)/columnMLPerMM
+}
+
+func (s *State) considerOutlet(w *surfaceWalk, b Cell) {
+	if w.Outlet != nil {
+		candidate, current := s.outletLevel(b), s.outletLevel(*w.Outlet)
+		if candidate > current || candidate == current && compareBed(b, *w.Outlet) >= 0 {
+			return
+		}
+	}
+	w.Outlet = &b
 }
 
 func (s *State) exploreSurface(w *surfaceWalk) {
@@ -422,7 +440,7 @@ func (s *State) exploreSurface(w *surfaceWalk) {
 			continue
 		}
 		if s.surfaceSink(w, n) {
-			w.outlet(n)
+			s.considerOutlet(w, n)
 		} else {
 			w.enqueue(n)
 		}
@@ -544,10 +562,12 @@ func (s *State) startSurface(bed Cell) *surfaceWalk {
 	w := &surfaceWalk{Level: bed.Y}
 	for _, n := range s.downhill(bed) {
 		if c, ok := s.surfaceLanding(n.X, bed.Y, n.Z); ok && s.surfaceSink(w, c) {
-			w.outlet(c)
+			s.considerOutlet(w, c)
 		}
 	}
-	if w.Outlet != nil && !probe {
+	// A submerged drop may already be full. Search the rest of the
+	// contour before committing runoff to a receiver at or above it.
+	if w.Outlet != nil && !probe && s.outletLevel(*w.Outlet) < s.liquids.index.bottom(bed.Y+1) {
 		s.moveFilm(bed, *w.Outlet, p.Beds[i].FilmML, true)
 		s.finishFilm(bed, nil)
 		return nil

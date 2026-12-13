@@ -284,10 +284,12 @@ func TestW3RainReservations(t *testing.T) {
 // A pre-existing pulse is still waiting when the separating wall is cut.
 // Merging re-labels cells outside the write batch, including covered water.
 func TestW3RainMerge(t *testing.T) {
-	for _, sea := range []bool{false, true} {
+	// Zero keeps the finite target. At 1200 mm the sea ties wb_b.
+	for _, seaLevel := range []int64{0, 1200, 1201, 1400} {
 		m, cat := fieldTestInputs(t)
 		target := pool("wb_a", Cell{2, 2, 2}, nil, []int32{0, 0, 1}, 1400)
-		if sea {
+		if seaLevel != 0 {
+			target.LevelMm = seaLevel
 			target.Kind, target.VolumeLiters = contracts.WaterBodyKindSea, nil
 		}
 		s := liquidTestState(t, m, cat, func(x, y, z int) uint16 {
@@ -315,16 +317,23 @@ func TestW3RainMerge(t *testing.T) {
 		r := requireRestores(t, s, "rain through merge")
 		for _, next := range []*State{s, r} {
 			next.admitRain(contracts.WeatherRegionNorthwest, 1)
-			// Clearing the plug exposes the pond to three 250 mL
-			// land films. They leave via the sea, or combine with
-			// 250 mL of open rain for a whole litre at the pool.
+			// Three 250 mL films run directly to a low sea. With a
+			// higher sea they first join 250 mL of open rain at wb_b.
+			// The merge then carries the extra litre into the sea.
 			b := next.WaterBudget()
-			if sea {
-				if b.LiquidToSeaML != 100_750 || b.SurfaceToSeaML != 750 || b.TransitML != 0 || b.FilmML != 30_250 || b.ExcludedRainML != 1000 {
-					t.Fatalf("rain at sea merge: %+v", b)
+			switch {
+			case seaLevel == 0:
+				if b.TransitML != 750 || b.FilmML != 30_250 || b.ExcludedRainML != 0 || b.FieldInML != 1000 || b.FiniteML != 201000 {
+					t.Fatalf("rain at pool merge: %+v", b)
 				}
-			} else if b.TransitML != 750 || b.FilmML != 30_250 || b.ExcludedRainML != 0 || b.FieldInML != 1000 || b.FiniteML != 201000 {
-				t.Fatalf("rain at pool merge: %+v", b)
+			case seaLevel <= 1200:
+				if b.LiquidToSeaML != 100_750 || b.SurfaceToSeaML != 750 || b.TransitML != 0 || b.FilmML != 30_250 || b.ExcludedRainML != 1000 || b.FieldInML != 0 {
+					t.Fatalf("direct rain at sea level %d: %+v", seaLevel, b)
+				}
+			default:
+				if b.LiquidToSeaML != 101_000 || b.SurfaceToSeaML != 0 || b.TransitML != 0 || b.FilmML != 30_000 || b.ExcludedRainML != 1000 || b.FieldInML != 1000 {
+					t.Fatalf("merged rain at sea level %d: %+v", seaLevel, b)
+				}
 			}
 			if err := next.CheckFieldBalances(); err != nil {
 				t.Fatal(err)

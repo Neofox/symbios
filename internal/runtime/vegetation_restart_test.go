@@ -157,7 +157,7 @@ func TestW4Restart(t *testing.T) {
 			{Name: "weather", Version: 1, Cadence: 300},
 			{Name: "rain", Version: 2, Cadence: 5},
 			{Name: "soil", Version: 3, Cadence: 300},
-			{Name: "liquids", Version: 5, Cadence: 5},
+			{Name: "liquids", Version: 6, Cadence: 5},
 			{Name: "vegetation", Version: 2, Cadence: 300},
 			{Name: "actions", Version: 3, Cadence: 1},
 		}
