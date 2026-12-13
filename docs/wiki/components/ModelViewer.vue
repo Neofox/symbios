@@ -61,8 +61,8 @@ onBeforeUnmount(() => { disposed = true; stage?.dispose() })
       <option v-for="asset in assets.filter(a => a.category === group)" :key="asset.assetId" :value="asset.assetId">{{ asset.assetId }}</option>
     </optgroup></select>
   </label>
-  <div class="viewport" role="img" :aria-label="'3D preview of ' + selected">
-    <div ref="host" class="canvas-host"></div>
+  <div class="viewport" role="img" :aria-label="status || '3D preview of ' + selected">
+    <div ref="host" class="canvas-host" :style="{ visibility: status ? 'hidden' : 'visible' }"></div>
     <img v-if="failed && model.category === 'creature'" :src="creaturePhoto" alt="Sprout in its leaf hood, linen coat and field boots" />
   </div>
   <p v-if="status" role="status">{{ status }}</p>
