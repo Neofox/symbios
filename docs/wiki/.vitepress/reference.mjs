@@ -6,7 +6,16 @@ const worldFile = 'worlds/island/manifest.json'
 const assetFile = 'assets/runtime/manifest.json'
 const replayFile = 'contracts/v1/fixtures/streams/breach-the-lake.jsonl'
 const resilience = [
-  ['docs/reviews/2026-12-13-ecosystem.md', 'Twenty years in the basins, two grove comparisons and the W5 decision'],
+  ['docs/reviews/2026-12-13-nutrients.md', 'W4.1 nutrient model, ecological findings and next decision'],
+  ['docs/superpowers/evidence/2026-12-13-w41/checks.csv', 'W4.1 controls, scale, three-year basins and short island pilot'],
+  ['docs/superpowers/evidence/2026-12-13-w41/bench.csv', 'W4 and W4.1 island checkpoint and restore measurements'],
+  ['docs/superpowers/evidence/2026-12-13-w41/beds.csv', 'W4.1 soil supports and flood exposure by elevation'],
+  ['docs/superpowers/evidence/2026-12-13-w41/gaps.csv', 'W4.1 gap recovery at three and twenty years'],
+  ['docs/superpowers/evidence/2026-12-13-w41/annual.csv', 'W4.1 annual plant, seed and nutrient counts'],
+  ['docs/superpowers/evidence/2026-12-13-w41/fates.csv', 'W4.1 species losses and returns from seed'],
+  ['docs/superpowers/evidence/2026-12-13-w41/roots.csv', 'W4.1 tree reserves before nutrient deaths'],
+  ['docs/superpowers/evidence/2026-12-13-w41/runs.csv', 'W4.1 long runs, hashes and conservation checks'],
+  ['docs/reviews/2026-12-13-ecosystem.md', 'Original W4 study of basin and grove failures'],
   ['docs/superpowers/evidence/2026-12-13-resilience/annual.csv', 'Annual plant, seed and nutrient counts'],
   ['docs/superpowers/evidence/2026-12-13-resilience/fates.csv', 'Species losses, germinations and returns from seed'],
   ['docs/superpowers/evidence/2026-12-13-resilience/roots.csv', 'Root zones and reserves before 205 tree deaths'],

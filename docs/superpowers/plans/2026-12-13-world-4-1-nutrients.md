@@ -16,13 +16,17 @@ Empty beds between requests, buffered partial grants, saturated competitors, old
 
 ### Task 1 · Root supply and live turnover
 
-- [ ] In internal/world, reproduce depletion, surplus, competition and partial grants with isolated beds. Pin litter returns and exhaustion under maintenance. Observe failure on W4.
-- [ ] Implement the bound in species.go, root demand in allocation.go, shared supply in roots.go and growth.go and maintenance turnover in growth.go. Keep products separate. Exercise conservation, zero rates and elapsed-time splits.
-- [ ] Add the private carry in plants.go and validate it in plantstate.go. Pin soil 3, vegetation 2 and format 12 in step.go and the world, runtime and cmd/runtime tests. Reject old or malformed state without writes. Verify a restart partway through turnover.
-- [ ] Run focused regressions and the world, runtime and lab suites. Commit the versioned law.
+- [x] In internal/world, reproduce depletion, surplus, competition and partial grants with isolated beds. Pin litter returns and exhaustion under maintenance. Observe failure on W4.
+- [x] Implement the bound in species.go, root demand in allocation.go, shared supply in roots.go and growth.go and maintenance turnover in growth.go. Keep products separate. Exercise conservation, zero rates and elapsed-time splits.
+- [x] Add the private carry in plants.go and validate it in plantstate.go. Pin soil 3, vegetation 2 and format 12 in step.go and the world, runtime and cmd/runtime tests. Reject old or malformed state without writes. Verify a restart partway through turnover.
+- [x] Run focused regressions and the world, runtime and lab suites. Commit the versioned law.
 
 ### Task 2 · Evaluate and document
 
-- [ ] Rebuild World Lab. Run unchanged controls, known three-year basin gates and longer matched trials on the new schedule. Compare viable seeds, abundance, biomass, nutrient balance, terminal stress and restarts. Use previous logs only as baseline.
-- [ ] Run CI, database, race and relevant benchmark checks. Record the scope and any skips.
+- [x] Rebuild World Lab. Run unchanged controls, known three-year basin gates and longer matched trials on the new schedule. Compare viable seeds, abundance, biomass, nutrient balance, terminal stress and restarts. Use previous logs only as baseline.
+- [x] Run CI, database, race and relevant benchmark checks. Record the scope and any skips.
 - [ ] Publish evidence in docs, update schedule and recovery guidance and verify wiki links. Obtain an independent branch review and fix issues. Decide W5 on the evidence.
+
+## Decision
+
+[Results, reproducible commands and verification](../../reviews/2026-12-13-nutrients.md) · The model correction stands. All 130 original control arms passed. Four of five known basins missed the local succession gate. High-ground nutrient stocks declined at every year end. W5 remains on hold.

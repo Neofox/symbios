@@ -1,33 +1,48 @@
 <script setup>
 import { computed, ref } from 'vue'
-import annual from '../../superpowers/evidence/2026-12-13-resilience/annual.csv?raw'
+import current from '../../superpowers/evidence/2026-12-13-w41/annual.csv?raw'
+import original from '../../superpowers/evidence/2026-12-13-resilience/annual.csv?raw'
 
-// The archived series has a case name followed by integer columns.
-const [header, ...lines] = annual.trim().split(/\r?\n/)
-const fields = header.split(',')
-const histories = new Map()
-for (const line of lines) {
-  const cells = line.split(',')
-  if (cells[0] !== 'forest-basins') continue
-  const count = name => Number(cells[fields.indexOf(name)])
-  const seed = count('seed')
-  if (!histories.has(seed)) histories.set(seed, [])
-  histories.get(seed)[count('year')] = {
-    trees: count('birchAlive') + count('pineAlive'),
-    seeds: count('birchSeeds') + count('pineSeeds'),
-    shrubs: count('shrubAlive'),
-    shrubSeeds: count('shrubSeeds')
+function basinSeries(annual) {
+  // The archived series has a case name followed by integer columns.
+  const [header, ...lines] = annual.trim().split(/\r?\n/)
+  const fields = header.split(',')
+  const histories = new Map()
+  for (const line of lines) {
+    const cells = line.split(',')
+    if (cells[0] !== 'forest-basins') continue
+    const count = name => Number(cells[fields.indexOf(name)])
+    const seed = count('seed')
+    if (!histories.has(seed)) histories.set(seed, [])
+    histories.get(seed)[count('year')] = {
+      trees: count('birchAlive') + count('pineAlive'),
+      seeds: count('birchSeeds') + count('pineSeeds'),
+      shrubs: count('shrubAlive'),
+      shrubSeeds: count('shrubSeeds')
+    }
   }
+  return Array.from(histories, ([seed, history]) => ({ seed, history }))
 }
-const peak = Math.max(...Array.from(histories.values()).flat().map(point => point.trees))
+
+// A shared scale keeps the two trajectories comparable at every year.
+const series = { 'W4.1': basinSeries(current), W4: basinSeries(original) }
+const peak = Math.max(...Object.values(series).flatMap(runs =>
+  runs.flatMap(({ history }) => history.map(point => point.trees))))
+const version = ref('W4.1')
 const year = ref(5)
-const rows = computed(() => Array.from(histories, ([seed, history]) =>
+const rows = computed(() => series[version.value].map(({ seed, history }) =>
   ({ seed, history, now: history[year.value] })))
 </script>
 
 <template>
   <figure id="basin-history" class="stage">
     <figcaption>Each pair shows <strong>living plants / viable seeds</strong>. Trees include birch and pine.</figcaption>
+    <div class="models" role="group" aria-label="Nutrient model">
+      <label v-for="name in Object.keys(series)" :key="name">
+        <input v-model="version" type="radio" name="nutrient-model" :value="name" />
+        {{ name }}
+      </label>
+    </div>
     <label>
       <span>Year {{ year }} of 20</span>
       <input v-model.number="year" type="range" min="0" max="20" aria-label="Simulated year" />
@@ -60,7 +75,10 @@ const rows = computed(() => Array.from(histories, ([seed, history]) =>
 <style scoped>
 #basin-history { font-variant-numeric: tabular-nums; container-type: inline-size }
 #basin-history label { display: flex; gap: 1rem; align-items: center }
-input { flex: 1; min-width: 0; height: 32px; accent-color: var(--vp-c-brand-1) }
+.models { display: flex; gap: 1.5rem }
+#basin-history .models label { gap: .4rem; cursor: pointer; min-height: 36px; font-weight: 600 }
+input[type="radio"] { accent-color: var(--vp-c-brand-1) }
+input[type="range"] { flex: 1; min-width: 0; height: 32px; accent-color: var(--vp-c-brand-1) }
 figcaption { font-size: .9rem; margin-bottom: .5rem }
 #basin-history table { display: table; width: 100%; margin: .75rem 0 }
 #basin-history :is(th, td) { border: 0; padding: .5rem .25rem; white-space: nowrap; background: transparent }

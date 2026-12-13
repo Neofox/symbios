@@ -60,7 +60,7 @@ Choose **Tools → Reconnect**. Pick a bed, open **Population history** and seek
 | 12,954,000 | (20, 4, 8) | The child released its own seeds. |
 | 22,674,000 | (21, 4, 7) | The next tracked seed expired without sprouting. |
 
-Nine seeds germinated across the plot. At day 60, no live carrot or viable seed remained. Decomposition returned 1,501 nutrient units to soil. Read `lineage.jsonl` for the tracked family and `causes.csv` for the wider plot. Family success did not guarantee continued occupation.
+Nine seeds germinated across the plot. At day 60, no live carrot or viable seed remained. Decomposition returned 574 nutrient units to soil in W4.1. The W4 plot returned 1,501. These are cumulative transfers, so the same unit can cycle many times. Read `lineage.jsonl` for the tracked family and `causes.csv` for the wider plot. Family success did not guarantee continued occupation.
 
 For the grove trial, replace `lineage` with `grove` in the case name and paths. Export and verify all arms together. Only in the `view` command, use `-arm both` and `-results "$out/grove/both"`. The grove takes longer and needs several gigabytes. At tick 181 the last clearance leaves a vacant bed at (11, 4, 11). Watch for a new owner and compare incident light with the light that reaches it beneath the canopy. The [roadmap](/roadmap) links to the five grove comparisons and the independent basin and island runs.
 
@@ -103,13 +103,17 @@ Fifteen runs missed succession. Nine missed establishment, including seven that 
 
 ## What survives twenty years?
 
-Start with the same seven birches, seven pines and five shrubs in each basin. The two carrots in each run died in the first year. Move the slider to see how the woody plants fared under five previously studied seeds. Each seed controls weather and plant randomness.
+Each basin starts with seven birches, seven pines, five shrubs and two carrots. Switch nutrient models and move the year slider. The five seeds are the same in both studies. Each selects weather and plant randomness. All carrot stock disappeared in the first year.
 
 <BasinHistory />
 
-In year five, run 20261219 had no living trees, but seeds were still present. By year ten, only two basins had living trees. By year twenty, **no tree or viable tree seed remained in any basin**. Only 20261207 still had plants, with two shrubs and two shrub seeds.
+**W4.1 kept trees alive in every basin.** In year ten the five basins held 110 trees. By year twenty, 77 trees and 266 viable tree seeds remained. Run 20261211 had 17 birches and only two seeds left for pine. All five basins lost shrub by year eleven. High-ground nutrient stocks fell at every annual check. A surviving tree population can still be shrinking.
 
-Floods explain many early losses. In two groves with an outlet, oaks also disappeared without a single recorded flood death. The last oak in one grove grew from 772 to 815 units of stem biomass while its condition stayed at zero. Its soil was empty, yet it held 84 unspent nutrients. The [investigation and annual counts](/roadmap#plans-and-evidence) explain why growth and stress judged the same soil differently.
+**The three-year test asks a different question.** Can trees take over a particular clearing after pioneers have established there? Every basin met the stand-wide diversity and recruitment checks. Only 20261219 passed the clearing test. In 20261208, no tree seed landed inside the gap in those three years. In 20261220, trees shaded the area while shrubs still held most of its biomass. Trees reached the required five-day majority on day 188, eight days after the trial closed. Two other gaps recovered in year six and later lost their trees.
+
+**Under W4**, run 20261219 had no living trees by year five, but seeds were still present. By year twenty, no tree or viable tree seed remained in any basin. Only 20261207 still had plants, with two shrubs and two shrub seeds.
+
+Floods explain many early losses. In two groves with an outlet, oaks also disappeared without a single recorded flood death. The last oak in one grove grew from 772 to 815 units of stem biomass while its condition stayed at zero. Its soil was empty, yet it held 84 unspent nutrients. W4.1 uses the same nutrient supply for growth and stress. Free reserves can buffer a shortage. Maintaining live tissue returns nutrients to local litter, where they decay before the roots can use them again. Both groves retained oaks at year ten. See the [investigations, annual counts and limitations](/roadmap#plans-and-evidence).
 
 ## Can a pond disappear?
 
@@ -138,7 +142,7 @@ Compare the `plant` rows at tick 72,000 in `irrigation/control/sites.csv` and `i
 
 ### Recheck the frozen trials
 
-With `archive` set to the directory containing the **complete** saved Freeze 2 results, run the following from the repository root. The single lineage export above covers only one case.
+For the original W4 archive use checkout `1aa7485`. The W4.1 schedule has different input digests. Set `archive` to the directory containing the **complete** saved Freeze 2 results and run the following from that checkout. The single lineage export above covers only one case.
 
 ```sh
 daily="$(mktemp -d)/daily"

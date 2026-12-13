@@ -43,7 +43,7 @@ Go commits a tick’s events, command records and any due checkpoint together. T
 
 PostgreSQL writes use the same dedicated connection that holds the world’s writer lock. Losing that session stops its writes. Reads use the pool. The file store keeps three checkpoints and a journal. It can recover a torn final write after a valid history. If startup rejects a damaged journal, preserve the entire directory for investigation.
 
-**Start protocol 6.0.0 with empty storage.** Keep earlier saves with their original runtime and bundle. Recovery requires format 11, the same protocol, bundle and exact schedule, including liquid law 4. Missing weather, field, vegetation or external input records stop startup before Go commits new world history. An explicit empty input list is valid.
+**Start W4.1 with empty storage.** W4 and W4.1 share protocol 6.0.0 but their checkpoints differ. Keep earlier saves with their original runtime and bundle. Recovery requires format 12, the same protocol, bundle and exact schedule, including soil law 3, liquid law 4 and vegetation law 2. Format 12 keeps the fractional nutrients due for return to litter. Missing weather, field, vegetation or external input records stop startup before Go commits new world history. An explicit empty input list is valid.
 
 At 10 ticks per second the default schedule serializes a checkpoint each second. In the [review measurements](/roadmap#plans-and-evidence) one island checkpoint was about 8.76 MB. Keeping three copies bounds snapshot storage, while journal growth and total writes depend on the run. A 600-tick period cuts checkpoint frequency to once a minute and can leave up to 599 ticks to replay.
 

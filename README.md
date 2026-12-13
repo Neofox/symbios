@@ -14,7 +14,7 @@ After `mise install` and `pnpm install --frozen-lockfile`, run `mise exec -- sh 
 
 **13 December 2026 · W4 vegetation is on `main`. Its ecological release gate remains open.** Freeze 2 passed all 130 controls and three island runs. All three basin runs missed the established offspring requirement. The first basin run and its repeat also failed to restore tree dominance in the gap. See the [release decision](docs/superpowers/plans/2026-12-12-world-4-vegetation.md#release-decision) and [basin evidence](docs/superpowers/plans/2026-12-12-world-4-calibration.md#freeze-2-basins).
 
-In the [twenty-year ecosystem study](docs/reviews/2026-12-13-ecosystem.md), every basin lost all trees and viable tree seeds. Four of five lost all vegetation. Two groves also lost their oaks. [Explore the annual counts](docs/wiki/lab.md#what-survives-twenty-years). W5 remains on hold while W4 nutrient stress and growth are reconciled.
+**[W4.1 nutrient model](docs/reviews/2026-12-13-nutrients.md).** The [original study](docs/reviews/2026-12-13-ecosystem.md) found no trees or viable tree seeds after twenty years in five basins. With bounded reserves and local nutrient recycling, the same basins retained 77 trees and 266 viable tree seeds. All 130 controls passed. Only one basin met the three-year gap recovery requirement. High-ground nutrient stocks declined in all five. W5 remains on hold. [Compare both models](docs/wiki/lab.md#what-survives-twenty-years).
 
 The [repository review and prioritized plan](docs/reviews/2026-12-13-repository-review.md) covers recovery, stream handling, vegetation evidence and Mind accounting. The stricter verifier reproduced all 90,177 daily rows. Eight of the [25 follow-up basin comparisons](docs/superpowers/evidence/2026-12-13-w4-basins.csv) passed. The [benchmark data](docs/reviews/2026-12-13-benchmarks.csv) includes checkpoint and restart measurements.
 
@@ -23,7 +23,7 @@ In World Lab, [follow a carrot and its fertile offspring](docs/wiki/lab.md#follo
 The historical [W3.1 checks](docs/superpowers/plans/2026-12-12-world-3-1-foundation.md#final-review-and-verification) matched W3 across 96 CSVs and 24 event digests. Water and nutrients balanced at every one of 28,517 samples. The repeat covered ten controlled cases, two years in the alternate basins and 60,000 ticks on Genesis Island.
 
 - [W3.1](docs/superpowers/plans/2026-12-12-world-3-1-foundation.md) requires regional weather and ground fields in every world. The Go kernel runs the same laws for live ticks, recovery and private experiments.
-- **Protocol 6.0.0 requires checkpoint 11 and block format 2.** Upgrade the runtime, mind and viewer together. Reload open viewers. Start with a new file store or a new PostgreSQL database. Keep older saves with their matching runtime and bundle. There is no migration. [Recovery rules](contracts/README.md#compatibility-policy)
+- **W4.1 requires checkpoint 12. Protocol 6.0.0 and block format 2 are unchanged.** W4 format 11 saves need their original runtime. Upgrade the runtime, mind and viewer together. Reload open viewers. Start with a new file store or a new PostgreSQL database. Keep older saves with their matching runtime and bundle. There is no migration. [Recovery rules](contracts/README.md#compatibility-policy)
 - The [world-first roadmap](docs/superpowers/plans/2026-12-10-world-first.md) covers the block world, durable history, weather and hydrology. The [W4 record](docs/superpowers/plans/2026-12-12-world-4-calibration.md) separates calibration from release evidence.
 - The creature mind is **not wired up yet**. The mind service exists and works standalone, but the runtime does not call it in production, so the creature currently acts from scripted command files only.
 
@@ -66,11 +66,11 @@ mise exec -- pnpm --filter @symbios/web dev
 
 To use local PostgreSQL, copy `.env.example` to a new `.env` if needed, configure the local password and start the database with `docker compose -f infra/compose.yaml --env-file .env up -d`. Set `SYMBIOS_DATABASE_URL` in the runtime shell to a fresh database before launching Go. Each running world uses one dedicated PostgreSQL writer connection in addition to the read pool. Keep credentials out of Git.
 
-For a durable W4 file store, start with a fresh directory and leave `SYMBIOS_DATABASE_URL` unset. The checkpoint interval accepts 1–600 ticks. At 10 Hz the default of 10 saves once a second. A 600-tick interval saves once a minute and reduces serialized checkpoint traffic by a factor of 60 at equal snapshot size. A restart can then replay up to 599 ticks of journaled history. Quiet ticks after the last durable record can be lost on a crash. The file store retains three checkpoints and keeps its event journal.
+For a durable W4.1 file store, start with a fresh directory and leave `SYMBIOS_DATABASE_URL` unset. The checkpoint interval accepts 1–600 ticks. At 10 Hz the default of 10 saves once a second. A 600-tick interval saves once a minute and reduces serialized checkpoint traffic by a factor of 60 at equal snapshot size. A restart can then replay up to 599 ticks of journaled history. Quiet ticks after the last durable record can be lost on a crash. The file store retains three checkpoints and keeps its event journal.
 
 ```sh
 mkdir -p .data
-store="$(mktemp -d .data/w4-store.XXXXXX)"
+store="$(mktemp -d .data/w41-store.XXXXXX)"
 echo "$store"
 SYMBIOS_STORE=file SYMBIOS_STORE_DIR="$store" \
   SYMBIOS_CHECKPOINT_EVERY_TICKS=600 mise exec -- go run ./cmd/runtime
@@ -111,7 +111,9 @@ mise exec -- go build -o "$out/worldlab" ./cmd/worldlab
 "$out/worldlab" view -case lineage -arm seeded -seed 20261208 -results "$out/check-lineage/seeded"
 ```
 
-For the complete validation matrix, use the [release commands](docs/superpowers/plans/2026-12-12-world-4-vegetation.md#validation-after-freeze) in a new directory. Run `bash scripts/verify-vegetation.sh --freeze "$out"` before the first trial. The checker binds Freeze 2 to seed 20261208 for the controls and both repeated forests, and 20261220 for the held-out forests. After the runs, use `bash scripts/verify-vegetation.sh "$out"` to check every arm and compare the repeat histories. To keep independent daily tables, use `bash scripts/verify-vegetation.sh --csv-dir "$out-daily" "$out"` with a new output directory. The checker reports all failed comparisons and exits nonzero if any failed. Invalid opening or replay evidence stops verification before comparisons begin.
+For W4.1, run each case and use `verify-vegetation` as above. See the [matched trials](docs/reviews/2026-12-13-nutrients.md) for commands and results.
+
+**Historical W4 only.** To reproduce Freeze 2, use checkout `1aa7485` and the [release commands](docs/superpowers/plans/2026-12-12-world-4-vegetation.md#validation-after-freeze) in a new directory. Run `bash scripts/verify-vegetation.sh --freeze "$out"` before the first trial. The checker binds Freeze 2 to seed 20261208 for the controls and both repeated forests, and 20261220 for the held-out forests. After the runs, use `bash scripts/verify-vegetation.sh "$out"` to check every arm and compare the repeat histories. To keep independent daily tables, use `bash scripts/verify-vegetation.sh --csv-dir "$out-daily" "$out"` with a new output directory. The checker reports all failed comparisons and exits nonzero if any failed. Invalid opening or replay evidence stops verification before comparisons begin.
 
 ### Tests and checks
 
@@ -157,7 +159,7 @@ The [world-first roadmap](docs/superpowers/plans/2026-12-10-world-first.md) sepa
 | W2 · Weather | Complete | A celestial clock, seasons and regional rain |
 | W3 · Hydrology | Complete | Soil, groundwater, runoff and plant response |
 | W3.1 · Foundation | Complete | Required climate and soil, one rain budget and strict recovery |
-| W4 · Vegetation | Implemented, basin gate open | Seed supply, growth, competition, harvests and forest succession |
+| W4.1 · Vegetation | Nutrient model revised, basin gate open | Seed supply, growth, competition, harvests and forest succession |
 | W5 · Geology | Planned | Finite mineral veins and prospecting |
 | W6 · Crafting | Planned | Stations, tools and multi-step recipes |
 | W7 · World Lab | In progress alongside the other phases | Experiments, replay and 3D inspection work. Vegetation charts track recorded samples. General charts and arbitrary forks remain. |
