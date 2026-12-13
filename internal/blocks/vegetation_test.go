@@ -1,6 +1,7 @@
 package blocks
 
 import (
+	"fmt"
 	"strings"
 	"testing"
 
@@ -90,4 +91,40 @@ func TestW4PublicDigestPartial(t *testing.T) {
 		return
 	}
 	t.Fatal("missing public projection vector")
+}
+
+func TestW4PlantEditPartBoundsAndOrdering(t *testing.T) {
+	low := c.PublicPlant{OwnerID: "scn_999999"}
+	high := c.PublicPlant{OwnerID: "scn_1000000"}
+	full := make([]c.PlantKey, 64)
+	for i := range full {
+		full[i] = c.PlantKey(fmt.Sprintf("scn_%06d", i+1))
+	}
+	for _, tc := range []struct {
+		name        string
+		part, parts int64
+		upserts     []c.PublicPlant
+		removed     []c.PlantKey
+		valid       bool
+	}{
+		{"first", 0, 1024, []c.PublicPlant{low, high}, nil, true},
+		{"last", 1023, 1024, nil, full, true},
+		{"past-last", 1024, 1024, nil, full, false},
+		{"too-many-parts", 0, 1025, nil, full, false},
+		{"negative", -1, 1, nil, full, false},
+		{"empty", 0, 1, nil, nil, false},
+		{"full-mixed", 0, 1, []c.PublicPlant{high}, full[:63], true},
+		{"overfull", 0, 1, []c.PublicPlant{high}, full, false},
+		{"overlap", 0, 1, []c.PublicPlant{low, high}, []c.PlantKey{full[0], high.OwnerID}, false},
+		{"reversed-upserts", 0, 1, []c.PublicPlant{high, low}, nil, false},
+		{"reversed-removals", 0, 1, nil, []c.PlantKey{high.OwnerID, low.OwnerID}, false},
+		{"duplicate", 0, 1, nil, []c.PlantKey{low.OwnerID, low.OwnerID}, false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			err := ValidatePlantEdits(c.PlantEdits{Part: tc.part, Parts: tc.parts, Upserts: tc.upserts, Removed: tc.removed})
+			if (err == nil) != tc.valid {
+				t.Fatalf("valid = %t, error = %v", tc.valid, err)
+			}
+		})
+	}
 }
