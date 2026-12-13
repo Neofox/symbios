@@ -6,6 +6,11 @@ const worldFile = 'worlds/island/manifest.json'
 const assetFile = 'assets/runtime/manifest.json'
 const replayFile = 'contracts/v1/fixtures/streams/breach-the-lake.jsonl'
 const resilience = [
+  ['docs/reviews/2026-12-14-routing.md', 'Faster surface routing under liquid law 7'],
+  ['docs/superpowers/evidence/2026-12-14-routing/island.csv', 'Five island days with matching events, state and work counts'],
+  ['docs/superpowers/evidence/2026-12-14-routing/bench.csv', 'Surface search, balancing and catchment timings'],
+  ['docs/superpowers/evidence/2026-12-14-routing/testdata/route_test.go', 'Compare World Lab replays across routing builds'],
+  ['docs/superpowers/evidence/2026-12-14-routing/testdata/cross_test.go', 'Exchange checkpoints midway through a flat search'],
   ['docs/reviews/2026-12-13-shallow.md', 'Shallow pools and the first wet season'],
   ['docs/superpowers/evidence/2026-12-13-shallow/daily.csv', 'Daily island measurements under liquid laws 6 and 7'],
   ['docs/superpowers/evidence/2026-12-13-shallow/outlets.csv', 'Flooded soil by outlet and groundwater level'],

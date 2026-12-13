@@ -23,6 +23,8 @@ Live play, recovery and [World Lab](/lab) use the same scheduled kernel. The ins
 
 Water that settles this interval changes plant exposure in the next one. A dig can open a path after liquids have run. The next water step can fill it and produce a separate event. [Step through a recorded breach](/simulation).
 
+A water step can visit up to 8,192 positions while routing runoff. A search across a large flat can take several steps. Go records the beds it has explored and the queue of beds still to visit. In [two comparisons covering five island days each](/roadmap#plans-and-evidence), the optimized search kept the visit counts and event streams identical. The sampled days took 35% less time to simulate.
+
 ## What an observer sees
 
 Each connection starts with one `hello` before world data. The 3D viewer gives the handshake and the wait for a usable snapshot separate 15-second limits. If either stalls it reconnects. A delayed snapshot from the same epoch cannot roll the view back. The viewer checks the block download against the snapshot. The format 2 fingerprint covers mutable props and visible plants. When a growth step changes many owners, the viewer stages the parts in order and publishes the batch only when it matches the summary.
@@ -43,7 +45,7 @@ Go commits a tick’s events, command records and any due checkpoint together. T
 
 PostgreSQL writes use the same dedicated connection that holds the world’s writer lock. Losing that session stops its writes. Reads use the pool. The file store keeps three checkpoints and a journal. It can recover a torn final write after a valid history. If startup rejects a damaged journal, preserve the entire directory for investigation.
 
-**Start with an empty store for liquid law 7.** Earlier W4.1 stores use the same format 12 with incompatible liquid laws 4, 5 or 6. Keep earlier saves with their original runtime and bundle. Recovery requires format 12, the same protocol, bundle and exact schedule, including soil law 3, liquid law 6 and vegetation law 2. Format 12 keeps the fractional nutrients due for return to litter. Missing weather, field, vegetation or external input records stop startup before Go commits new world history. An explicit empty input list is valid.
+**Keep existing liquid law 7 saves.** The faster surface search preserves the order of beds in a checkpoint, even partway through a search. Recovery requires format 12, the same protocol, bundle and exact schedule, including soil law 3, liquid law 7 and vegetation law 2. When upgrading from laws 4, 5 or 6, keep the old store with its matching runtime and start a fresh store. Format 12 keeps the fractional nutrients due for return to litter. Missing weather, field, vegetation or external input records stop startup before Go commits new world history. An explicit empty input list is valid.
 
 At 10 ticks per second the default schedule serializes a checkpoint each second. In the [review measurements](/roadmap#plans-and-evidence) one island checkpoint was about 8.76 MB. Keeping three copies bounds snapshot storage, while journal growth and total writes depend on the run. A 600-tick period cuts checkpoint frequency to once a minute and can leave up to 599 ticks to replay.
 
