@@ -17,7 +17,7 @@ Live play, recovery and [World Lab](/lab) use the same scheduled kernel. The ins
 | Weather | 1 | 3,000 ticks | Each quadrant samples temperature, humidity, light, clouds, wind and rain. |
 | Rain | 2 | 5 ticks | Elapsed rainfall enters the field budget once. Fractional amounts carry forward. |
 | Soil | 3 | 3,000 ticks | Share water and nutrients separately using the opening canopy and soil sample. Limit nutrient requests to available reserve space. |
-| Liquids | 4 | 5 ticks | Go admits bounded external sources, settles field exchanges and moves water. |
+| Liquids | 5 | 5 ticks | Go admits bounded external sources, settles field exchanges and moves water. |
 | Vegetation | 2 | 3,000 ticks | Use the same supply for stress and growth. Decay old litter, return nutrients from maintenance, check space, disperse seeds and retire plants. |
 | Actions | 3 | 1 tick | Go moves the creature and resolves its actions. |
 
@@ -43,7 +43,7 @@ Go commits a tick’s events, command records and any due checkpoint together. T
 
 PostgreSQL writes use the same dedicated connection that holds the world’s writer lock. Losing that session stops its writes. Reads use the pool. The file store keeps three checkpoints and a journal. It can recover a torn final write after a valid history. If startup rejects a damaged journal, preserve the entire directory for investigation.
 
-**Start W4.1 with empty storage.** W4 and W4.1 share protocol 6.0.0 but their checkpoints differ. Keep earlier saves with their original runtime and bundle. Recovery requires format 12, the same protocol, bundle and exact schedule, including soil law 3, liquid law 4 and vegetation law 2. Format 12 keeps the fractional nutrients due for return to litter. Missing weather, field, vegetation or external input records stop startup before Go commits new world history. An explicit empty input list is valid.
+**Start with an empty store for liquid law 5.** The original W4.1 stores also use format 12, but their liquid schedule is incompatible. Keep earlier saves with their original runtime and bundle. Recovery requires format 12, the same protocol, bundle and exact schedule, including soil law 3, liquid law 5 and vegetation law 2. Format 12 keeps the fractional nutrients due for return to litter. Missing weather, field, vegetation or external input records stop startup before Go commits new world history. An explicit empty input list is valid.
 
 At 10 ticks per second the default schedule serializes a checkpoint each second. In the [review measurements](/roadmap#plans-and-evidence) one island checkpoint was about 8.76 MB. Keeping three copies bounds snapshot storage, while journal growth and total writes depend on the run. A 600-tick period cuts checkpoint frequency to once a minute and can leave up to 599 ticks to replay.
 

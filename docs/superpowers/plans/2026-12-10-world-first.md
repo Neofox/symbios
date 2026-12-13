@@ -176,7 +176,7 @@ Protocol 4.1.0 and checkpoint format 9 deliver four-region weather. Two creature
 
 **Creature interactions.** Scenery gather and clear actions respond to maturity and stock. All 21 [finite product trials](2026-12-12-world-4-calibration.md#freeze-2-controls) credited the expected inventory. W5 covers generic entity gathering. W6 covers creature planting and watering. W4 plants disperse seeds independently of the creature.
 
-**Contracts and versions.** W4 used checkpoint 11. [W4.1](2026-12-13-world-4-1-nutrients.md) requires checkpoint 12 for fractional nutrient turnover. Both use protocol 6.0.0 and block format 2. The public fingerprint includes mutable scenery and visible plant state. The private lab can explain resource competition while creatures see only local cues and obtainable products. Start with a fresh store at the upgrade.
+**Contracts and versions.** W4 used checkpoint 11. [W4.1](2026-12-13-world-4-1-nutrients.md) requires checkpoint 12 for fractional nutrient turnover. The [drainage correction](2026-12-13-nutrient-transport.md) advances the liquid law from 4 to 5. Earlier format 12 stores require their old runtime. Both use protocol 6.0.0 and block format 2. The public fingerprint includes mutable scenery and visible plant state. The private lab can explain resource competition while creatures see only local cues and obtainable products. Start with a fresh store at the upgrade.
 
 **Determinism and performance.** Plants advance at the soil cadence using local conditions and deterministic dispersal. Reversing IDs reproduced the same scarce-resource splits in the controlled trials. The [calibration record](2026-12-12-world-4-calibration.md) compares work as the population and map grow.
 
