@@ -1,9 +1,11 @@
 #!/usr/bin/env bash
 # Run from the checkout root. --freeze writes only precommitted opening
-# manifests. Verification never runs a binary supplied by the results folder.
+# manifests. --csv-dir exports all independent daily tables to a new directory.
+# Verification never runs a binary supplied by the results folder.
 set -euo pipefail
-if ! { [[ $# == 1 && $1 != --* ]] || [[ $# == 2 && $1 == --freeze ]]; }; then
-  echo "usage: bash scripts/verify-vegetation.sh [--freeze] DIR" >&2
+if ! { [[ $# == 1 && $1 != --* ]] || [[ $# == 2 && $1 == --freeze ]] ||
+       [[ $# == 3 && $1 == --csv-dir ]]; }; then
+  echo "usage: bash scripts/verify-vegetation.sh [--freeze | --csv-dir NEW_DIR] DIR" >&2
   exit 2
 fi
 work=$(mktemp -d)
@@ -126,9 +128,21 @@ for run in runs:
     inspect(*run)
 for case in forests:
     repeat(case)
+csv = None
+if sys.argv[2] == "--csv-dir":
+    csv = Path(sys.argv[3])
+    require(not csv.exists() and not csv.is_symlink(), f"refusing to replace {csv}")
+    csv.mkdir()
+# Input and repetition checks above must pass before inspecting the trials.
+# A failed ecological comparison must not hide the other forest or held seed.
+failed = []
 for _, _, folder in runs:
     print(f"independently verifying {folder}", flush=True)
-    result = subprocess.run([lab, "verify-vegetation", "-out", folder])
-    require(result.returncode == 0, f"verification failed in {folder}")
+    args = [lab, "verify-vegetation", "-out", folder]
+    if csv is not None:
+        args += ["-csv", csv / (folder.name + ".csv")]
+    if subprocess.run(args).returncode:
+        failed.append(folder.name)
+require(not failed, f"verification failed in {', '.join(failed)}")
 print("Freeze 2 verified, including both independent repetitions and held-out forests")
 PY
