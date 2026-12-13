@@ -605,3 +605,23 @@ func TestW4VerificationOpeningSeedAges(t *testing.T) {
 		t.Fatal("accepted a gap in the release ordinal range")
 	}
 }
+
+func TestW4VerificationRoofedCrown(t *testing.T) {
+	// A tree outside the measured faces can shade its neighbour, but
+	// only while the source itself has a clear path to the sky.
+	source, face := bed(1, 1, 1), bed(2, 1, 1)
+	p := c.LabPlant{Support: source, Species: "flora.oak"}
+	stage := c.StageProfile{Height: 2, CanopyRadius: 1, ShadePermille: 500}
+	for _, roof := range []bool{true, false} {
+		a := inspection{exposed: map[c.BlockPos]bool{face: true}}
+		a.receipts.members = map[c.BlockPos][]c.Slug{face: {"gap"}}
+		a.terrain = func(b world.Cell) world.LabTerrainCell {
+			return world.LabTerrainCell{Inside: b.Y < 6, Solid: b.Y == 1 || roof && b.X == 1 && b.Y == 4}
+		}
+		cns := census{crowns: map[c.BlockPos][]c.Slug{}, fresh: map[c.BlockPos]bool{}}
+		a.addCrown(&cns, p, stage, true)
+		if (len(cns.crowns[face]) > 0) == roof || cns.fresh[face] == roof {
+			t.Errorf("roof %t, unexpected crown %v, fresh %v", roof, cns.crowns, cns.fresh)
+		}
+	}
+}

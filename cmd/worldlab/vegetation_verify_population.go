@@ -193,18 +193,7 @@ func (a *inspection) ownerRows(s c.LabVegetationSample, cns *census, restored *w
 			continue
 		}
 		fresh := treeSpecies(p.Species) && h.born > a.run.offset && slices.Contains(b.members[pos], c.Slug("gap"))
-		for face := range b.members {
-			dx, dz := pos.X-face.X, pos.Z-face.Z
-			if !a.exposed[face] || dx*dx+dz*dz > st.CanopyRadius*st.CanopyRadius || face.Y >= pos.Y+st.Height {
-				continue
-			}
-			if !slices.Contains(cns.crowns[face], p.Species) {
-				cns.crowns[face] = append(cns.crowns[face], p.Species)
-			}
-			if fresh {
-				cns.fresh[face] = true
-			}
-		}
+		a.addCrown(cns, p, st, fresh)
 	}
 	if t == 0 {
 		// All exported scenery IDs, including landmarks without roots, are
@@ -288,4 +277,41 @@ func (a *inspection) occupancyRows(s c.LabVegetationSample, cns *census, i int, 
 		return nil, fmt.Errorf("canopy union")
 	}
 	return counts, nil
+}
+
+func (a *inspection) addCrown(cns *census, p c.LabPlant, st c.StageProfile, fresh bool) {
+	if len(a.receipts.members) == 0 {
+		return
+	}
+	// A source outside the fixed regions can shade into them. Cache
+	// its sky exposure only until the next restored terrain snapshot.
+	open, known := a.exposed[p.Support]
+	if !known {
+		bed := cellAt(p.Support)
+		open = a.terrain(bed).Solid
+		for open {
+			bed.Y++
+			above := a.terrain(bed)
+			if !above.Inside {
+				break
+			}
+			open = !above.Solid
+		}
+		a.exposed[p.Support] = open
+	}
+	if !open {
+		return
+	}
+	for face := range a.receipts.members {
+		dx, dz := p.Support.X-face.X, p.Support.Z-face.Z
+		if !a.exposed[face] || dx*dx+dz*dz > st.CanopyRadius*st.CanopyRadius || face.Y >= p.Support.Y+st.Height {
+			continue
+		}
+		if !slices.Contains(cns.crowns[face], p.Species) {
+			cns.crowns[face] = append(cns.crowns[face], p.Species)
+		}
+		if fresh {
+			cns.fresh[face] = true
+		}
+	}
 }
