@@ -483,3 +483,72 @@ func TestW3ReportUnknownDeck(t *testing.T) {
 		t.Fatalf("unknown support certified as dry plank: %+v", v)
 	}
 }
+
+// Block the only spill route. Even with the same storm the bank must
+// stay dry. A shared flat rim would let rain bypass the saddle.
+func TestFloodCatchmentIsolation(t *testing.T) {
+	d, err := hydrologyCase("flood")
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, in, err := experimentFor("flood", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	l, err := basinTrial("flood", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	saddle, bank := cellAt(d.sites[1].at), cellAt(d.sites[2].at)
+	l.column(saddle.X, 7, saddle.Z, "stone")
+	data, err := l.build()
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, err = runtime.RunLabWithInputs(data, 18000, vegetationNow, in, func(s *world.State, _ []contracts.WorldEvent) error {
+		if s.Tick%3000 == 0 {
+			g := s.LabGroundAt(bank)
+			if !g.HasSoil || g.Wet || g.FilmML != 0 || g.WaterML != 0 {
+				t.Fatalf("tick %d: rain reached isolated bank: %+v", s.Tick, g)
+			}
+			if s.Tick == 18000 && s.WaterBudget().AdmittedRainML != 592000 {
+				t.Fatal("missing storm")
+			}
+		}
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+}
+
+// At the first allocation, before the storm can waterlog the plot, the
+// ordinary fill must leave the plant nutrient-limited at equal water supply.
+func TestMaterialsStartsNutrientLimited(t *testing.T) {
+	d, err := hydrologyCase("materials")
+	if err != nil {
+		t.Fatal(err)
+	}
+	runArm := func(arm string) *trial {
+		data, in, err := experimentFor(d.name, arm)
+		if err != nil {
+			t.Fatal(err)
+		}
+		a := newTrial(d, arm, data, in, d.duration, 3000, t.TempDir())
+		if err := a.run(data, in); err != nil {
+			t.Fatal(err)
+		}
+		a.evaluate()
+		return a
+	}
+	control, compost := runArm("control"), runArm("treatment")
+	a, b := control.samples[3000].Sites["garden"], compost.samples[3000].Sites["garden"]
+	if a.Ground.WaterML != b.Ground.WaterML || a.Root.WaterUptakeML == 0 || a.Root.WaterUptakeML != b.Root.WaterUptakeML ||
+		a.Root.LimitingFactor != "nutrients" || b.Root.LimitingFactor != "none" {
+		t.Fatalf("first allocation: ordinary %+v, compost %+v", a, b)
+	}
+	compareArms(control, compost)
+	if !control.report.Passed || !compost.report.Passed {
+		t.Fatalf("materials: ordinary %+v, compost %+v", control.report.FirstViolation, compost.report.FirstViolation)
+	}
+}

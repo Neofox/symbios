@@ -393,7 +393,7 @@ func TestW3FieldSocketDampBank(t *testing.T) {
 	server, start := fieldServer(t, "flood", "")
 	a := openFields(t, server, start)
 	initial, _, _ := a.batch(0)
-	bank := contracts.BlockPos{X: 8, Y: 3, Z: 7}
+	bank := contracts.BlockPos{X: 9, Y: 3, Z: 7}
 	bankReading := a.refresh(bank)
 	for _, loc := range []struct {
 		frame     contracts.LabFrame
@@ -426,7 +426,7 @@ func TestW3FieldSocketDampBank(t *testing.T) {
 		}
 		g := r.Sample
 		if tick == 15000 {
-			if !g.Wet || g.BodyID == nil || *g.BodyID != "wb_f000001" || g.DepthMm != 44 {
+			if !g.Wet || g.BodyID == nil || *g.BodyID != "wb_f000001" || g.DepthMm != 48 {
 				t.Fatalf("flooded bank: %+v", g)
 			}
 			continue

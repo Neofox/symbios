@@ -110,7 +110,7 @@ func hydrologyCase(name string) (design, error) {
 	case "flood":
 		d.duration = 8640000
 		d.compare = []contracts.Tick{3000, 6000, 15000, 18000, 36000, 72000, 81000, 87000, 216000}
-		d.sites = []probe{site("upper", 6, 3, 7, ""), site("saddle", 7, 4, 7, ""), site("bank", 8, 3, 7, "ent_bank"), site("stone", 7, 4, 7, ""), site("seep", 11, 1, 4, "")}
+		d.sites = []probe{site("upper", 6, 3, 7, ""), site("saddle", 8, 4, 7, ""), site("bank", 9, 3, 7, "ent_bank"), site("stone", 8, 4, 7, ""), site("seep", 11, 1, 4, "")}
 	case "wetland":
 		d.paired = true
 		d.duration = 252000
@@ -212,6 +212,14 @@ func experimentFor(name, arm string) (data runtime.WorldData, in runtime.LabInpu
 			dig(1, 15, 4, 7)
 		}
 	case "materials":
+		// Both arms start with a depleted bed and a nutrient-limited
+		// carrot. The usual garden reserve masks the shortage until
+		// waterlogging becomes the limiting factor in both plots.
+		for i, f := range l.manifest.Vegetation.Founders {
+			if f.OwnerID == l.gardenFounder.OwnerID {
+				l.manifest.Vegetation.Founders[i].NutrientReserve = 0
+			}
+		}
 		tick := contracts.Tick(1)
 		for i, item := range []contracts.Slug{"block.loam", "block.peat", "block.gravel", "block.dirt"} {
 			x, z := int64(13+i), int64(10)
@@ -369,18 +377,25 @@ func basinTrial(name, arm string) (*terrain, error) {
 		}
 		l.water("wb_trial", "pool", 5, 4, 6, 2, 2, 8)
 	} else {
+		// Only the northwest quadrant gets rain. Recess its stone rim one
+		// block so it drains into the clay pool. The only route to the
+		// downstream gravel crosses the saddle in the dry quadrant.
+		for z := range 8 {
+			for x := range 8 {
+				l.set(x, 7, z, "air")
+			}
+		}
 		for z := 6; z < 8; z++ {
-			for x := 5; x < 7; x++ {
+			for x := 6; x < 8; x++ {
 				cut(x, 3, z, "clay")
 			}
 		}
-		cut(7, 4, 7, "stone")
+		cut(8, 4, 7, "stone")
 		for z := 6; z < 8; z++ {
-			for x := 8; x <= 10; x++ {
+			for x := 9; x <= 11; x++ {
 				cut(x, 3, z, "gravel")
 			}
 		}
-		cut(8, 3, 7, "gravel")
 		for i, p := range l.manifest.Soil.Profiles {
 			if p.Material == "gravel" {
 				l.manifest.Soil.Profiles[i].InitialFillPermille = 0
@@ -397,8 +412,8 @@ func basinTrial(name, arm string) (*terrain, error) {
 		l.set(11, 8, 4, "air")
 		l.set(11, 9, 4, "air")
 		l.manifest.Soil.GroundwaterCapacityMm = 150
-		l.water("wb_upper", "pool", 5, 4, 6, 2, 2, 490)
-		l.plant("ent_bank", 8, 3, 7)
+		l.water("wb_upper", "pool", 6, 4, 6, 2, 2, 490)
+		l.plant("ent_bank", 9, 3, 7)
 	}
 	return l, nil
 }
