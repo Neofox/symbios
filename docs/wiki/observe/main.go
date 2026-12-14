@@ -53,11 +53,10 @@ func facts() ([]byte, error) {
 		return nil, err
 	}
 	return json.Marshal(struct {
-		Schedule         []world.ScheduleEntry           `json:"schedule"`
-		CheckpointFormat int                             `json:"checkpointFormat"`
-		Plants           map[contracts.Slug]int          `json:"plants"`
-		WaterBodies      map[contracts.WaterBodyKind]int `json:"waterBodies"`
-	}{schedule, world.CheckpointVersion, plants, water})
+		Schedule    []world.ScheduleEntry           `json:"schedule"`
+		Plants      map[contracts.Slug]int          `json:"plants"`
+		WaterBodies map[contracts.WaterBodyKind]int `json:"waterBodies"`
+	}{schedule, plants, water})
 }
 
 func main() {

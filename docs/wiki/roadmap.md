@@ -1,32 +1,76 @@
-# Project roadmap
+<script setup>
+import GateStatus from './components/GateStatus.vue'
+import BasinTrends from './components/BasinTrends.vue'
+import DrainageTrial from './components/DrainageTrial.vue'
+import Clip from './components/Clip.vue'
+import { withBase } from 'vitepress'
+</script>
 
-**Genesis milestone.** One creature can pursue a goal across several days, resume after an interruption, and leave a history a visitor can understand.
+# Roadmap
+
+<p class="lede">The plan is to finish the world first, so it lives on its own: seasons, weather, water, soil and plants. Then deepen its materials and crafting. Only then give the creature a mind. Phases are called W0 to W7.</p>
 
 ## Where things stand
 
-**W4 vegetation is on `main`. The ecological release gate remains open. W5 is on hold.** Plants germinate, grow, seed, die and decay without help. The island keeps a mix of species. In the test basins, trees survive, but they rarely take over a cleared gap in time, and the basins flood. The [nutrient, transport and water studies](#plans-and-evidence) record what was tried.
+<div class="phases">
+  <div class="done"><strong>W0</strong><span>Water</span></div>
+  <div class="done"><strong>W1</strong><span>Durable world</span></div>
+  <div class="done"><strong>W2</strong><span>Weather</span></div>
+  <div class="done"><strong>W3</strong><span>Soil and hydrology</span></div>
+  <div class="open"><strong>W4</strong><span>Vegetation · gate open</span></div>
+  <div class="hold"><strong>W5</strong><span>Geology · on hold</span></div>
+  <div class="hold"><strong>W6</strong><span>Crafting depth</span></div>
+  <div class="ongoing"><strong>W7</strong><span>World Lab · ongoing</span></div>
+</div>
 
-| Phase | What you can verify |
-| --- | --- |
-| W0 · Water | [Replay the lake breach](/simulation) one event at a time. |
-| W1 · Persistence | [Follow a tick](/architecture) through the kernel, checkpoint and recovery. |
-| W2 · Weather | The island has a 60-day year and four regional weather histories. |
-| W3 · Hydrology | [Compare the same plant](/lab) with a dry bank and a working channel. |
-| W3.1 · Complete worlds | Every world has climate, soil and vegetation. |
-| W4 · Vegetation | Competing roots share limited water and nutrients. A seed can establish on a vacant support and later shade a neighbor. |
-| W4.1 · Nutrient reserves | Free reserves buffer a shortage. Litter returns nutrients through local decay. |
+**W4 vegetation is on `main`. Its ecological gate is still open, and W5 waits for it.** Plants live, seed and die without help, and the installed island keeps its mix of species. The gate also asks something harder: can trees take back a cleared gap in the test basins, in time? Mostly, they cannot.
+
+## Why the gate is still open
+
+<GateStatus />
+
+Three things work against the trees in the basins.
+
+**The basins flood.** They are closed valleys with no outlet to the sea. Every wet season the valley floors fill and stay wet, and parent trees near the gap drown before they seed.
+
+<Clip src="/media/basins-flood.mp4" poster="/media/basins-flood.jpg" alt="Two test basins seen from above every three days through their first year. In the wet half, water fills both valley floors.">
+
+The test basins (`-case forest-basins -seed 20261208`) at noon every three days through the first year.
+
+</Clip>
+
+The same thing happens on low, flat ground across the island:
+
+<div class="pair">
+  <figure><img :src="withBase('/media/map-dry.jpg')" alt="Genesis Island from above on a dry day." loading="lazy" /><figcaption>Day 10 on the installed island.</figcaption></figure>
+  <figure><img :src="withBase('/media/map-wet.jpg')" alt="The same view late in the wet season, with standing water on low ground." loading="lazy" /><figcaption>Day 58, same camera. More on the <a href="./water#one-wet-season">water page</a>.</figcaption></figure>
+</div>
+
+**Seeds drain nutrients off the high ground.** A seed carries nutrients with it. On a slope, more seeds land downhill than uphill, and some leave the map. Trees survive for twenty years, but the uplands slowly empty.
+
+<BasinTrends />
+
+**Few clearings can work.** Every eligible clearing sits on the same flood-prone terrace, and few seeds reach it in time.
+
+Draining the valleys and widening the map, in separate experiment plots, kept the uplands stocked. It did not guarantee a tree in the gap. The release rules stay as written, so a changed test terrain cannot count as a pass.
+
+<DrainageTrial />
 
 ## What comes next
 
-| Area | Current evidence | Next proof |
+| Area | Today | Next proof |
 | --- | --- | --- |
-| Island | Movement, digging, gathering, crafting, building and flowing water landed. Clouds change daylight. Rain soaks into soils, runs downhill and can form pools. | Complete the W4 release gate before W5 geology and W6 crafting depth. |
-| Persistence | PostgreSQL and the development file store save events, command records and due checkpoints together. | A recoverable seven-day run on the M2. |
-| World Lab | The [private 3D viewer](/lab) supports probes, pause, step, acceleration and replay, with population charts for recorded runs. | Extend W7 to other field charts and arbitrary experiment forks. |
-| Creature and cognition | A creature can see local cues. The standalone Mind can propose actions. Live actions are scripted. | A self-chosen goal survives restart and guides another action. |
-| Observer and visitors | The island and creature render from the stream. [Inspect the assets](/models). | Reconstruct what happened since a visit and inspect the creature’s intentions and journal. |
-| Sensors and operations | Telemetry contracts and interfaces exist. | Demonstrate sensor input and stale fallback. |
+| Ecology | Plants live on their own. The basin gate is open. | Pass the W4 gate, then W5 geology and W6 crafting depth. |
+| Persistence | PostgreSQL and the file store save events, commands and checkpoints together. A restart replays to the same state. | A recoverable seven-day run on the host machine. |
+| World Lab | Probes, pause, step, speed-up, replay and population charts. | Charts for every field and forks of any run. |
+| Creature | Sees local cues and runs scripted actions. A standalone Mind can propose plans. | A self-chosen goal that survives a restart and guides another action. |
+| Observer | The island and creature render live from the stream. | Show what happened since a visit, and the creature’s intentions and journal. |
+| Sensors | Telemetry contracts exist. | Real sensor input with a smooth fallback when it goes stale. |
+
+Beyond Genesis, the cognitive design explores discovery, invention, teaching between creatures and shared culture. That order is provisional.
 
 ## Plans and evidence
+
+Full measurements, reproduction steps and decisions live in these documents.
 
 <!--@include: ./.generated/references.md-->

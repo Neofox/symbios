@@ -24,20 +24,22 @@ const current = computed(() => {
   for (const s of sp.value.stages) { if (at < s.durationMs) return s; at -= s.durationMs }
   return sp.value.stages.at(-1)
 })
-const tallest = computed(() => Math.max(...sp.value.stages.map(s => s.height)))
+// A voxel sketch, not the model: size follows the stage, crown width the species' widest canopy.
+const growth = { seed: 0, sprout: .18, young: .5, mature: 1, fruiting: 1, withered: .85 }
 const blocks = computed(() => {
-  // A small voxel sketch: trunk height and crown width follow the stage's height and canopy.
-  const s = current.value, h = Math.max(1, s.height), scale = 150 / Math.max(6, tallest.value)
-  const out = []
-  if (s.stage === 'seed') return [{ x: -4, y: 0, w: 8, h: 6, c: '#9a7b4f' }]
-  const trunk = Math.max(1, Math.round(h * .45))
-  for (let i = 0; i < trunk; i++) out.push({ x: -scale * .3, y: i * scale, w: scale * .6, h: scale, c: s.stage === 'withered' ? '#8a7a5e' : '#6d4c33' })
-  const crown = Math.max(1, h - trunk), r = Math.max(1, s.canopyRadius + 1)
+  const s = current.value, f = growth[s.stage] ?? 1
+  const tall = sp.value.stages[0].height >= 6, unit = tall ? 7 : 12
+  const h = Math.max(1, Math.round((tall ? 20 : 6) * f)), r = Math.max(...sp.value.stages.map(x => x.canopyRadius)) + 1
+  if (s.stage === 'seed') return [{ x: -5, y: 0, w: 10, h: 7, c: '#9a7b4f' }]
+  const dry = s.stage === 'withered', out = []
+  const trunk = tall ? Math.max(1, Math.round(h * .4)) : 0
+  for (let i = 0; i < trunk; i++) out.push({ x: -unit * .6, y: i * unit, w: unit * 1.2, h: unit, c: dry ? '#8a7a5e' : '#6d4c33' })
+  const crown = h - trunk, width = Math.max(1, Math.round(r * f * (tall ? 1.6 : 1.2)))
   for (let j = 0; j < crown; j++) {
-    const w = Math.max(1, r - Math.floor(j / 2)) * scale
-    out.push({ x: -w / 2 - scale * .2, y: (trunk + j) * scale, w: w + scale * .4, h: scale, c: s.stage === 'withered' ? '#b0a07a' : s.stage === 'sprout' ? '#8fbf6a' : '#3f7148' })
+    const w = Math.max(1, width - Math.floor(Math.max(0, j - crown / 2) / 1.5)) * unit * 2
+    out.push({ x: -w / 2, y: (trunk + j) * unit, w, h: unit, c: dry ? '#b0a07a' : s.stage === 'sprout' ? '#8fbf6a' : j % 2 ? '#4b7d52' : '#3f7148' })
   }
-  if (s.stage === 'fruiting') out.push({ x: scale * .4, y: (trunk + crown * .5) * scale, w: scale * .5, h: scale * .5, c: '#c0392b' }, { x: -scale * .9, y: (trunk + crown * .3) * scale, w: scale * .5, h: scale * .5, c: '#c0392b' })
+  if (s.stage === 'fruiting') for (const [dx, dy] of [[.3, .4], [-.35, .6], [.1, .8]]) out.push({ x: dx * width * unit * 2, y: (trunk + crown * dy) * unit, w: unit * .9, h: unit * .9, c: '#c0392b' })
   return out
 })
 const count = s => facts.plants[s.slug] ?? 0
@@ -52,11 +54,9 @@ const count = s => facts.plants[s.slug] ?? 0
       <button type="button" @click="playing ? pause() : play()">{{ playing ? 'Pause' : 'Play' }}</button>
     </div>
     <div class="scene">
-      <svg viewBox="-110 -8 220 176" class="plant" role="img" :aria-label="`A ${name(sp)} at the ${current.stage} stage`">
-        <rect x="-110" y="-8" width="220" height="10" fill="#8d7256" />
-        <g transform="scale(1 -1) translate(0 -2)">
-          <rect v-for="(b, i) in blocks" :key="i" :x="b.x" :y="b.y" :width="b.w" :height="b.h" :fill="b.c" class="block" />
-        </g>
+      <svg viewBox="-110 0 220 172" class="plant" role="img" :aria-label="`A ${name(sp)} at the ${current.stage} stage`">
+        <rect x="-110" y="160" width="220" height="12" fill="#8d7256" />
+        <rect v-for="(b, i) in blocks" :key="i" :x="b.x" :y="160 - b.y - b.h" :width="b.w" :height="b.h" :fill="b.c" class="block" />
       </svg>
       <div class="facts">
         <p class="stage-name" aria-live="polite">{{ current.stage }}</p>

@@ -28,7 +28,7 @@ const toggle = () => { const v = video.value; if (v.paused) { v.play(); paused.v
 .clip { margin: 1.4rem 0 }
 .frame { position: relative; background: #243d37; border-radius: 4px; overflow: hidden; line-height: 0 }
 video { width: 100%; height: auto; display: block; aspect-ratio: 16 / 9; object-fit: cover }
-.toggle { position: absolute; right: 10px; bottom: 10px; line-height: 1.2; background: #fbfaf4e6; border: 1px solid #9da993; border-radius: 4px; padding: 4px 10px; font: inherit; font-size: .8rem; color: #243f30; cursor: pointer }
+.toggle { position: absolute; right: 10px; bottom: 10px; line-height: 1.2; min-height: 28px; min-width: 56px; background: #fbfaf4e6; border: 1px solid #9da993; border-radius: 4px; padding: 4px 10px; font: inherit; font-size: .8rem; color: #243f30; cursor: pointer }
 .toggle:focus-visible { outline: 3px solid #b56024; outline-offset: 2px }
 figcaption { font-size: .88rem; color: #3e4f3c; margin-top: .45rem }
 @media (min-width: 1200px) { .wide { margin-inline: -48px } }

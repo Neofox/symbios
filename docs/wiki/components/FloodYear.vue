@@ -26,6 +26,6 @@ const ticks = Array.from({ length: year / 10 + 1 }, (_, i) => i * 10)
       caption="Total over the whole island." />
     <LineChart v-if="props.show !== 'rain'" :series="[{ name: 'Flooded soil', color: '#b8662a', points: flooded, area: true }]" :bands="wet" :x-ticks="ticks"
       x-label="Day of the year" y-label="Flooded soil (m²)." xName="Day"
-      :caption="`Soil that started dry and now stands in enough water to stress roots. Liquid law ${law}, seed 20261208.`" />
+      :caption="`Soil that started dry and now stands in enough water to stress roots. From the shallow-pool study, seed 20261208.`" />
   </div>
 </template>

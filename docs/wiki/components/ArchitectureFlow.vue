@@ -14,10 +14,10 @@ const edges = {
   command: ['script', 'runtime', 'Commands'],
   propose: ['mind', 'runtime', 'Proposal'],
   observe: ['runtime', 'mind', 'Observation'],
-  commit: ['runtime', 'store', 'Events and checkpoints'],
-  restore: ['store', 'runtime', 'Restore and replay'],
-  stream: ['runtime', 'observer', 'Stream and blocks'],
-  lab: ['runtime', 'lab', 'Same kernel, own world']
+  commit: ['runtime', 'store', 'Events and checkpoints', -8, 4, 'end'],
+  restore: ['store', 'runtime', 'Restore and replay', 8, 4, 'start'],
+  stream: ['runtime', 'observer', 'Stream and blocks', 0, -4],
+  lab: ['runtime', 'lab', 'Same kernel, own world', 14, 22, 'start']
 }
 const routes = {
   'A scripted day': [['command', 'The runtime reads the next scripted action for the creature.'],
@@ -35,7 +35,7 @@ const lit = computed(() => new Set(routes[route.value].map(([e]) => e)))
 const choose = r => { route.value = r; step.value = 0 }
 const h = n => n.h ?? 56
 const mid = n => [n.x + n.w / 2, n.y + h(n) / 2]
-function edgePath([a, b]) {
+function edgePath([a, b, , dx = 0, dy = 0, anchor = 'middle']) {
   // Straight connectors between box edges, offset so paired edges do not overlap.
   const A = nodes[a], B = nodes[b]
   let [x1, y1] = mid(A), [x2, y2] = mid(B)
@@ -48,7 +48,7 @@ function edgePath([a, b]) {
     y1 += Math.sign(y2 - y1) * h(A) / 2; y2 -= Math.sign(y2 - y1) * h(B) / 2
     x1 += back ? pair : -pair; x2 += back ? pair : -pair
   }
-  return { d: `M${x1} ${y1} L${x2} ${y2}`, lx: (x1 + x2) / 2, ly: (y1 + y2) / 2 }
+  return { d: `M${x1} ${y1} L${x2} ${y2}`, lx: (x1 + x2) / 2 + dx, ly: (y1 + y2) / 2 + dy, anchor }
 }
 const motion = ref(false)
 onMounted(() => { motion.value = !matchMedia('(prefers-reduced-motion: reduce)').matches })
@@ -65,7 +65,7 @@ onMounted(() => { motion.value = !matchMedia('(prefers-reduced-motion: reduce)')
       </defs>
       <g v-for="(e, k) in edges" :key="k" class="edge" :class="{ lit: lit.has(k), active: active === k, moving: motion && active === k, planned: k === 'propose' || k === 'observe' }">
         <path :d="edgePath(e).d" marker-end="url(#af-arrow)" />
-        <text :x="edgePath(e).lx" :y="edgePath(e).ly - 7" text-anchor="middle">{{ e[2] }}</text>
+        <text :x="edgePath(e).lx" :y="edgePath(e).ly - 7" :text-anchor="edgePath(e).anchor">{{ e[2] }}</text>
       </g>
       <g v-for="(n, k) in nodes" :key="k" class="node" :class="{ core: k === 'runtime' }">
         <rect :x="n.x" :y="n.y" :width="n.w" :height="h(n)" rx="8" />

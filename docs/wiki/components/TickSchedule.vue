@@ -18,9 +18,11 @@ const every = s => {
 }
 const due = (s, t) => s.cadence > 0 && (t - s.phase) % s.cadence === 0
 const tick = ref(0)
-const slowTick = computed(() => Math.floor(tick.value / FAST_SPAN) * (slowCadence / 4) % SLOW_SPAN)
+// The slow lane is a different scale: its needle sweeps 150 ticks for each fast tick shown.
+const SLOW_STEP = 150
+const slowTick = computed(() => tick.value * SLOW_STEP % SLOW_SPAN)
 const shownTick = computed(() => tick.value % FAST_SPAN)
-const now = computed(() => systems.filter(s => s.cadence <= 20 ? due(s, shownTick.value) : due(s, slowTick.value) && shownTick.value === 0))
+const now = computed(() => systems.filter(s => s.cadence <= 20 ? due(s, shownTick.value) : slowTick.value % s.cadence < SLOW_STEP))
 const playing = ref(false)
 let timer
 const play = () => { clearInterval(timer); playing.value = true; timer = setInterval(() => { tick.value++ }, 420) }
@@ -34,26 +36,26 @@ const sx = t => L + t / SLOW_SPAN * (W - L - R)
 
 <template>
   <figure class="stage schedule">
-    <svg :viewBox="`0 0 ${W} ${70 + fast.length * 26 + 60 + slow.length * 26}`" role="img"
+    <svg :viewBox="`0 0 ${W} ${70 + fast.length * 32 + 60 + slow.length * 32}`" role="img"
       :aria-label="'Kernel schedule: ' + systems.map(s => s.name + ' every ' + s.cadence + ' ticks').join(', ')">
       <text x="0" y="16" class="lane">Fast lane · ticks 0–{{ FAST_SPAN - 1 }} · one tick is {{ step }} ms</text>
       <g v-for="t in FAST_SPAN" :key="'f' + t">
         <text :x="fx(t - 1) + 8" y="38" class="tick" text-anchor="middle">{{ t - 1 }}</text>
       </g>
-      <rect :x="fx(shownTick)" y="26" :width="fx(1) - fx(0)" :height="18 + fast.length * 26" class="head" />
-      <g v-for="(s, i) in fast" :key="s.name" :transform="`translate(0 ${48 + i * 26})`">
+      <rect :x="fx(shownTick)" y="26" :width="fx(1) - fx(0)" :height="18 + fast.length * 32" class="head" />
+      <g v-for="(s, i) in fast" :key="s.name" :transform="`translate(0 ${48 + i * 32})`">
         <text x="0" y="14" class="name">{{ s.name }}</text>
-        <text x="0" y="25" class="law">law {{ s.version }} · every {{ every(s) }}</text>
+        <text x="0" y="27" class="law">every {{ every(s) }}</text>
         <rect v-for="t in FAST_SPAN" v-show="due(s, t - 1)" :key="t" :x="fx(t - 1) + 2" y="3" :width="fx(1) - fx(0) - 4" height="16" rx="3"
           :fill="color(s)" :class="{ on: shownTick === t - 1 }" />
       </g>
-      <g :transform="`translate(0 ${60 + fast.length * 26 + 14})`">
+      <g :transform="`translate(0 ${60 + fast.length * 32 + 14})`">
         <text x="0" y="0" class="lane">Slow lane · ticks 0–{{ (SLOW_SPAN).toLocaleString('en-US') }}</text>
         <text v-for="k in 4" :key="'s' + k" :x="sx((k - 1) * slowCadence)" y="22" class="tick" text-anchor="middle">{{ ((k - 1) * slowCadence).toLocaleString('en-US') }}</text>
-        <line :x1="sx(slowTick)" :x2="sx(slowTick)" y1="28" :y2="34 + slow.length * 26" class="needle" />
-        <g v-for="(s, i) in slow" :key="s.name" :transform="`translate(0 ${32 + i * 26})`">
+        <line :x1="sx(slowTick)" :x2="sx(slowTick)" y1="28" :y2="34 + slow.length * 32" class="needle" />
+        <g v-for="(s, i) in slow" :key="s.name" :transform="`translate(0 ${32 + i * 32})`">
           <text x="0" y="14" class="name">{{ s.name }}</text>
-          <text x="0" y="25" class="law">law {{ s.version }} · every {{ every(s) }}</text>
+          <text x="0" y="27" class="law">every {{ every(s) }}</text>
           <line :x1="sx(0)" :x2="sx(SLOW_SPAN)" y1="11" y2="11" class="rail" />
           <circle v-for="k in 4" :key="k" :cx="sx((k - 1) * slowCadence)" cy="11" r="6" :fill="color(s)" />
         </g>
@@ -66,7 +68,7 @@ const sx = t => L + t / SLOW_SPAN * (W - L - R)
     <div class="controls">
       <button type="button" @click="playing ? pause() : play()">{{ playing ? 'Pause' : 'Play' }}</button>
       <button type="button" :disabled="playing" @click="tick++">Next tick</button>
-      <small>Checkpoint format {{ facts.checkpointFormat }}. Read from the installed island at build time.</small>
+      <small>Cadences read from the installed island at build time.</small>
     </div>
   </figure>
 </template>

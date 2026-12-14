@@ -1,6 +1,6 @@
 <script setup>
 // The W4 ecological gate in the five original test basins, as last measured.
-// Counts from the 13 December 2026 transport and drainage review (liquid law 5).
+// Counts from the 13 December 2026 transport and drainage review.
 const checks = [
   { name: 'Diversity', test: 'At least two species each hold 5% of live biomass for 30 days in year three.', pass: 5 },
   { name: 'Establishment', test: 'At least two species have three established offspring on days 120 and 180, with overlapping generations.', pass: 4 },
@@ -22,7 +22,7 @@ const runs = 5
         <small>{{ c.test }}</small>
       </li>
     </ul>
-    <small class="source">As measured on 13 December 2026 with liquid law 5. See the transport and drainage review below.</small>
+    <small class="source">Last full trial: 13 December 2026. See the transport and drainage review below.</small>
   </figure>
 </template>
 

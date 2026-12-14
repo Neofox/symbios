@@ -9,7 +9,6 @@ const plants = Object.entries(facts.plants).map(([slug, n]) => ({ name: names[sl
 const peak = Math.max(...plants.map(p => p.n))
 const total = plants.reduce((s, p) => s + p.n, 0)
 const water = facts.waterBodies
-const laws = facts.schedule.map(s => s.name + ' ' + s.version).join(' · ')
 const n = v => v.toLocaleString('en-US')
 </script>
 
@@ -35,7 +34,6 @@ const n = v => v.toLocaleString('en-US')
         <div><dt>Year</dt><dd>{{ island.climate.yearLengthDays }} days</dd></div>
         <div><dt>Weather regions</dt><dd>{{ island.climate.regionLayout }}</dd></div>
       </dl>
-      <p class="laws">Laws in force: {{ laws }}. Saves use checkpoint format {{ facts.checkpointFormat }} and protocol {{ island.protocolVersion }}.</p>
     </section>
   </div>
 </template>
@@ -50,6 +48,5 @@ h3 { font-size: 1.05rem; margin: 0 0 .6rem }
 .n { text-align: right; font-variant-numeric: tabular-nums; font-weight: 600 }
 dl { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 16px; margin: 0 }
 dt { font-size: .78rem; color: #50604e } dd { margin: 0; font-size: 1.3rem; font-weight: 650; font-variant-numeric: tabular-nums }
-.laws { font-size: .8rem; color: #50604e; margin-top: .9rem }
 @media (max-width: 640px) { .census { grid-template-columns: 1fr } }
 </style>

@@ -17,7 +17,7 @@ const props = defineProps({
   caption: { type: String, default: '' },
   bars: { type: Boolean, default: false }
 })
-const W = 640, M = { l: 58, r: 96, t: 14, b: 34 }
+const W = 640, M = { l: 58, r: props.series.some(s => s.label) ? 150 : 20, t: 14, b: 34 }
 const H = computed(() => props.height)
 const xs = computed(() => [...new Set(props.series.flatMap(s => s.points.map(p => p[0])))].sort((a, b) => a - b))
 const x0 = computed(() => Math.min(xs.value[0], ...props.bands.map(b => b.from)))

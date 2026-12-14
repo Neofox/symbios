@@ -3,11 +3,10 @@ import { refreshReference, sourceLinks, watchReference } from './reference.mjs'
 
 const root = fileURLToPath(new URL('../../../', import.meta.url))
 const three = root + 'apps/web/node_modules/three/'
-const pages = [
-  ['Overview', '/'], ['Project roadmap', '/roadmap'], ['Architecture', '/architecture'],
-  ['World Lab', '/lab'], ['Simulation replay', '/simulation'], ['3D models', '/models'], ['Actions', '/actions'],
-  ['Materials', '/materials'], ['Recipes', '/recipes'], ['World settings', '/world']
-]
+const guide = [['Overview', '/'], ['Roadmap', '/roadmap'], ['World Lab', '/lab'], ['Architecture', '/architecture']]
+const workings = [['How a tick runs', '/how-it-works'], ['Time and weather', '/weather'], ['Water', '/water'], ['Soil and plants', '/plants']]
+const reference = [['3D models', '/models'], ['Actions', '/actions'], ['Materials', '/materials'], ['Recipes', '/recipes'], ['World settings', '/world']]
+const items = list => list.map(([text, link]) => ({ text, link }))
 refreshReference(root)
 
 export default {
@@ -28,9 +27,11 @@ export default {
   themeConfig: {
     siteTitle: 'Symbios / Field guide',
     search: { provider: 'local' },
-    nav: [{ text: 'World Lab', link: '/lab' }, { text: 'Roadmap', link: '/roadmap' }, { text: 'Model gallery', link: '/models' }],
-    sidebar: [{ text: 'Field guide', items: pages.slice(0, 6).map(([text,link]) => ({ text, link })) },
-      { text: 'Island reference', items: pages.slice(6).map(([text,link]) => ({ text, link })) }],
+    nav: [{ text: 'How it works', link: '/how-it-works' }, { text: 'World Lab', link: '/lab' }, { text: 'Roadmap', link: '/roadmap' }, { text: 'Models', link: '/models' }],
+    sidebar: [{ text: 'Field guide', items: items(guide.slice(0, 1)) },
+      { text: 'How the world works', items: items(workings) },
+      { text: 'The project', items: items(guide.slice(1)) },
+      { text: 'Island reference', items: items(reference) }],
     outline: { level: 2, label: 'On this page' },
     docFooter: { prev: 'Previous', next: 'Next' }
   },

@@ -1,0 +1,84 @@
+<script setup>
+import WaterCycle from './components/WaterCycle.vue'
+import Clip from './components/Clip.vue'
+import FloodYear from './components/FloodYear.vue'
+import BreachReplay from './components/BreachReplay.vue'
+import { withBase } from 'vitepress'
+</script>
+
+# Water
+
+<p class="lede">Every drop on the island is counted. Rain enters the ground, soaks in or runs off, gathers in hollows and leaves over a lip or into the sea. Go balances the books at every step, so water is never created or lost by accident.</p>
+
+## Where a raindrop goes
+
+<WaterCycle />
+
+## Rain fills a hollow
+
+<Clip src="/media/rain-pulse.mp4" poster="/media/rain-pulse.jpg" alt="A stone hollow in steady rain darkens as it gets wet, then fills with a pool.">
+
+A steady storm over a stone hollow in World Lab (`-case pulse`). The stone gets wet first and water collects as a surface film. When enough has gathered, a pool appears and keeps rising.
+
+</Clip>
+
+Stone holds no water for roots, so all the rain runs off. Soil absorbs part of it first. Each material has its own capacity and soaking rate, listed under [root zones](/world#root-zones).
+
+## A channel moves water
+
+<Clip src="/media/irrigation-channel.mp4" poster="/media/irrigation-channel.jpg" alt="The gardener digs one block from a bank; water runs down the channel to a carrot bed.">
+
+The gardener removes one block from the bank (`-case irrigation -arm treatment`). On the next liquid step, water from the header pool runs down the channel and reaches the carrot. [Compare the plant with and without the channel](/lab#one-dig-two-outcomes).
+
+</Clip>
+
+## Water over a lip
+
+A pool only spills once its surface stands above its lowest edge by the material’s spill height. Below that, the water stays and can soak into the ground or evaporate. Where water keeps pouring over an edge, Go records a fall and the viewer draws it.
+
+<Clip src="/media/falls.mp4" poster="/media/falls.jpg" alt="Water pours from the lake over a stone lip into the river below.">
+
+The lake’s outlet falls into the river, drawn from a recorded stream (`breach-the-lake`).
+
+</Clip>
+
+### Step through a breach
+
+A scripted dig opens one cell under the lake’s edge. Step through the events Go recorded: the creature gets dirt, water enters the opening, and the lake level changes. Several events can share a tick.
+
+<BreachReplay />
+
+The cross-section is a sketch of the edited column. Tick, sequence, cell material and lake levels come from the recorded stream. To run the full script yourself, start the runtime with `SYMBIOS_COMMAND_FILE=scripts/examples/breach.json` and an empty store.
+
+## One wet season
+
+The island’s year has a dry half and a wet half. In the wet half, the ground fills, the water table rises and low, flat ground starts to flood. The charts come from a full simulated year on the installed island.
+
+<FloodYear />
+
+<Clip wide src="/media/island-year.mp4" poster="/media/island-year.jpg" alt="The island seen from above, one frame per day at noon from day 2 to day 59. In the wet half, water spreads over the low ground.">
+
+The installed island at noon on each day of its first year, recorded in World Lab (`-case island`) with the laws on `main` when this guide was built. Watch the low ground in the wet half.
+
+</Clip>
+
+<div class="pair">
+  <figure><img :src="withBase('/media/flats-dry.jpg')" alt="The central flats with the homestead, paths and a small pond on a dry day." loading="lazy" /><figcaption>The central flats on day 10, in the dry half.</figcaption></figure>
+  <figure><img :src="withBase('/media/flats-wet.jpg')" alt="The same view on day 58. Standing water covers the flats around the homestead." loading="lazy" /><figcaption>Day 58, late in the wet half. Same camera.</figcaption></figure>
+</div>
+
+## Why low ground stays wet
+
+Under the current laws, three things keep the flats flooded:
+
+1. **A pool keeps water below its spill height.** That is enough to flood roots on a flat shelf.
+2. **Full ground cannot drain.** When the water table reaches the bed, soil has nowhere to send water.
+3. **Plants drink little.** Most wet-season water leaves the island through its edges, not through roots.
+
+Digging a channel moves flooding downhill rather than removing it. The [water balance, shallow pool and routing studies](/roadmap#plans-and-evidence) give the measurements.
+
+## How runoff finds its way
+
+Runoff searches downhill, bed by bed, for the lowest surface it can reach. On a wide flat the search can be long, so Go caps the work per liquid step and resumes where it stopped. The search state is part of the save, so a restart continues the same search. [Architecture](/architecture#keeping-water-fast) explains how the work is capped.
+
+<!-- sources:internal/world/rain.go internal/world/soil.go internal/world/waterbudget.go contracts/v1/fixtures/streams/breach-the-lake.jsonl docs/reviews/2026-12-13-shallow.md docs/reviews/2026-12-13-water.md -->

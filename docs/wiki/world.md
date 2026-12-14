@@ -1,10 +1,10 @@
 <script setup>
-import homestead from '../../assets/captures/model-gallery/island-home.jpg'
+import { withBase } from 'vitepress'
 </script>
 
 # World settings
 
-<img :src="homestead" alt="The clay-roofed cabin, pine grove and pond on Genesis Island." />
+<img :src="withBase('/media/places/home.jpg')" alt="The homestead on Genesis Island, recorded in World Lab." />
 
 ## Installed parameters
 
