@@ -90,7 +90,7 @@ Each task starts with its named tests, runs them to establish the missing behavi
 
 The isolated island ran its complete production schedule twice on an Apple M1 Max (macOS 27.0.1, arm64, Go 1.27.4). Each run kept the five installed non-creature entities, used seed `20261207` and loaded bundle `1b226f084a77c2e76d0c5e8cc3b9ee2e6fa724f14dc61860a06a815a09d3ba79`. In execution order, the phase-zero schedule was weather v1 every 3,000 ticks, rain v1 every 5, liquids v2 every 5 and actions v1 every tick.
 
-Run from the repository root. The measured output directory was `.data/worldlab/w2-weather-20261211/verified`. Use a new directory to repeat the experiment because the CLI creates its output files exclusively.
+Run from the repository root. The measured output directory was `.data/worldlab/w2-weather-20261211/verified`. **Historical.** W3.1 deleted `scripts/verify-weather.py` in `826640c`. To run the last line, check out `ac8a7dd`, the last commit that has it. Use a new directory to repeat the experiment because the CLI creates its output files exclusively.
 
 ```sh
 run_dir=.data/worldlab/w2-weather-20261211/verified

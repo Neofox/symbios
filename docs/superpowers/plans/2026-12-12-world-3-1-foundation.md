@@ -27,7 +27,7 @@
 
 ### Task 1 · Retire the old lab transport
 
-**Owner and files** — Lab, `cmd/worldlab/view{,_test}.go`. Integration, `scripts/verify-weather.py`. Foundation, `contracts/README.md`.
+**Owner and files** — Lab, `cmd/worldlab/view{,_test}.go`. Integration, `scripts/verify-weather.py` (historical: deleted in `826640c`; check out `ac8a7dd` to run it). Foundation, `contracts/README.md`.
 
 - [x] Exercise the removed URL, four isolated field runs, excess connections and initial identity. Run `go test ./cmd/worldlab -run 'TestLabViewer|TestW3FieldSocket'` and verify the old endpoint still responds before removal.
 - [x] Migrate useful stream checks to the field protocol. Delete the scalar weather WebSocket, its separate island loader, parsing and loop. Remove the W2-only verifier and active instructions for it. Retain the headless weather diagnostics.
