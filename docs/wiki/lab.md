@@ -47,6 +47,17 @@ mise exec -- go run ./cmd/worldlab geology -case scarcity -seed 20261207
 - **Gather** takes one berry and six twigs and makes a stool. A separate lab world compares a finite supply with driftwood that gains one log every two simulated hours, up to two.
 - **Scarcity** visits one oak daily for two years. Four visits yielded 20 twigs each and 116 found none. The final harvest grew in year two. Earlier plots flooded and lost the tree. The [evidence](/roadmap#plans-and-evidence) includes every attempt on the selected ridge.
 
+## What changed after one dig?
+
+Across five climates, changing 5,746 buried blocks left water and plant measurements unchanged while the grass stayed intact. Removing one grass block added 19–29 days of standing water at that spot over three years. In one peat trial a birch survived long enough to seed the clearing. The clearing met the succession criteria, but too few offspring established across the forest. The W4 gate stays open.
+
+To repeat that climate, allow about 5 GB. Each of the six runs must report `repeat=exact`. Check `forest` separately for the ecological result. The [comparison report](/source/docs/reviews/2026-12-14-ground-comparison.md.txt) traces the birch and lists all five seeds.
+
+```sh
+out=$(mktemp -d)
+mise exec -- go run ./cmd/worldlab geology -case ecology -seed 20261219 -out "$out/20261219"
+```
+
 ## Experiments on this site
 
 | Recording | Case | What it shows |

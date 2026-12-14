@@ -188,7 +188,7 @@ Protocol 4.1.0 and checkpoint format 9 deliver four-region weather. Two creature
 
 ### W5 — Resource depth and geology (materials as a system, not a list)
 
-**14 December 2026 · [Approved design](../specs/2026-12-14-world-5-geology-design.md) · [Execution plan](2026-12-14-world-5-geology.md).** Jérôme lifted the hold on W5. Build the ground, deposits and gathering first, then measure their ecological effects before considering changes to the simulation. W4 acceptance remains open. The [integration record](../../reviews/2026-12-14-geology.md) freezes settings for the comparison.
+**14 December 2026 · [Approved design](../specs/2026-12-14-world-5-geology-design.md) · [Execution plan](2026-12-14-world-5-geology.md).** The [integration record](../../reviews/2026-12-14-geology.md) pins the settings used in the [five-climate comparison](../../reviews/2026-12-14-ground-comparison.md). All 30 runs matched their repeats. None passed the full forest check. W4 acceptance remains open.
 
 **Goal** — The island has places worth going to, and digging in the right place matters.
 
@@ -200,7 +200,8 @@ Protocol 4.1.0 and checkpoint format 9 deliver four-region weather. Two creature
 - [x] Subsoil layers in the block volume
 - [x] Entity gathering, including a private renewable driftwood source
 - [x] Defer erosion and deposition. Moving beds must preserve support, water, nutrients, occupancy and durable history.
-- [ ] Compare ecological effects and complete whole-branch review.
+- [x] Compare intact layers and matched cuts into peat and gravel over three years.
+- [ ] Complete whole-branch review.
 
 **Lava (deferred).** Plan 5's liquid core is generic: a liquid is a `BlockMaterial` with `liquid` rules (`minDepthMm`, `spillHeadMm`, `lipLitersPerTick`, `stepTicks`, `wets`), and plan 5 task 7 proves it with a second test liquid. Lava, if wanted, is a new material with its own rules (slower `stepTicks`, `wets` false) and its own look in `LIQUID_LOOKS`; contact with water (cooling to stone) would be a new rule, decided then.
 

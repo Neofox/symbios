@@ -59,7 +59,7 @@ Recorded on day 10 in World Lab with the observer’s renderer.
 
 ## Where things stand
 
-Plants now live, seed and die without help, and the island keeps its mix of species. The **W4 vegetation gate is still open**: in the test basins, trees survive but rarely retake a cleared gap in time, and low ground floods every wet season. The creature can now mine a finite iron seam and turn ore into a mosaic. Next we’ll measure how the new ground affects flooding and tree recovery. [Read the roadmap](/roadmap).
+Plants now live, seed and die without help, and the island keeps its mix of species. The **W4 vegetation gate is still open**: in the test basins, trees survive but rarely retake a cleared gap in time, and low ground floods every wet season. The creature can now mine a finite iron seam and turn ore into a mosaic. In [paired basin trials](/lab#what-changed-after-one-dig), a single dig extended local ponding by 19–29 days over three years. [Read the roadmap](/roadmap).
 
 ## Look things up
 

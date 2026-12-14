@@ -12,7 +12,9 @@ After `mise install` and `pnpm install --frozen-lockfile`, run `mise exec -- sh 
 
 ## Status
 
-**14 December 2026 · [W5 geology settings are frozen for comparison](docs/reviews/2026-12-14-geology.md).** The scripted creature mined an iron seam, made a mosaic and found the cut empty a season later. A separate [two-year experiment](docs/superpowers/evidence/2026-12-14-w5/scarcity.md) recorded four twig harvests and 116 shortages. W5 still needs its ecological comparison and whole-branch review. In the [latest basin comparison](docs/reviews/2026-12-14-basins.md), all five original layouts missed succession. All five passed with experimental outlets. Keep the W4 criteria fixed.
+**14 December 2026 · [W5 geology and gathering](docs/reviews/2026-12-14-geology.md).** The scripted creature mined an iron seam, made a mosaic and found the cut empty a season later. A separate [two-year experiment](docs/superpowers/evidence/2026-12-14-w5/scarcity.md) recorded four twig harvests and 116 shortages.
+
+In the [five-climate basin comparison](docs/reviews/2026-12-14-ground-comparison.md), buried layers had no measurable effect while the surface stayed intact. Removing one grass block added 19–29 days of standing water at that spot over three years. Only one of ten cuts met the clearing’s succession criteria. None of the 30 runs passed the full forest check. The W4 gate remains open.
 
 **13 December 2026 · W4 vegetation is on `main`. Its ecological release gate remains open.** Freeze 2 passed all 130 controls and three island runs. All three basin runs missed the established offspring requirement. The first basin run and its repeat also failed to restore tree dominance in the gap. See the [release decision](docs/superpowers/plans/2026-12-12-world-4-vegetation.md#release-decision) and [basin evidence](docs/superpowers/plans/2026-12-12-world-4-calibration.md#freeze-2-basins).
 
@@ -111,6 +113,13 @@ mise exec -- pnpm --filter @symbios/web dev --config src/scene/dev/lab.vite.ts -
 
 Open the [3D lab](http://127.0.0.1:5174/?stream=lab&quality=balanced), go to tick 72,000 and select the carrot bed at block (19, 3, 7). To inspect natural weather instead, restart the lab with `-case island` and reconnect. The viewer reads `/v1/lab/start` and uses the private `/v1/lab/fields` socket. Recorded vegetation runs add `/v1/lab/vegetation` for charts. See the [headless weather and hydrology commands](docs/superpowers/plans/2026-12-12-world-3-1-foundation.md#release-commands).
 
+To reproduce one climate from the [ground comparison](docs/reviews/2026-12-14-ground-comparison.md#reproduce), allow about 5 GB in a fresh directory. Check for a zero exit and six `repeat=exact` lines. Each `forest` value reports the separate ecological result.
+
+```sh
+out=$(mktemp -d)
+mise exec -- go run ./cmd/worldlab geology -case ecology -seed 20261219 -out "$out/20261219"
+```
+
 To inspect a recorded lineage, stop the previous lab server and leave the viewer open. Run these commands from the root, then choose **Tools → Reconnect**. Use tick 5,640,000 on (18, 4, 10) for the first fruit and tick 6,954,000 on (20, 4, 8) for its offspring.
 
 ```sh
@@ -171,7 +180,7 @@ The [world-first roadmap](docs/superpowers/plans/2026-12-10-world-first.md) sepa
 | W3 · Hydrology | Complete | Soil, groundwater, runoff and plant response |
 | W3.1 · Foundation | Complete | Required climate and soil, one rain budget and strict recovery |
 | W4.1 · Vegetation | Nutrient model revised, basin gate open | Seed supply, growth, competition, harvests and forest succession |
-| W5 · Geology | Settings frozen, comparison and review pending | Ground layers, finite veins, prospecting and entity gathering |
+| W5 · Geology | Ecological comparison complete | Ground layers, finite veins, prospecting and entity gathering |
 | W6 · Crafting | Planned | Stations, tools and multi-step recipes |
 | W7 · World Lab | In progress alongside the other phases | Experiments, replay and 3D inspection work. Vegetation charts track recorded samples. General charts and arbitrary forks remain. |
 
