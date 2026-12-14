@@ -41,15 +41,15 @@ Technical saturation fails acceptance.
 ## Time
 
 At the installed 100 ms step all phases are zero. Run due systems in order.
-Laws as of 2026-12-14. W4 accepted soil 2, liquids 4 and vegetation 1;
+Laws as of 2026-12-14 (after [ADR 0016](0016-w4-review-corrections.md)). W4 accepted soil 2, liquids 4 and vegetation 1;
 see [Amended 2026-12-14](#amended-2026-12-14-w41-and-liquid-laws).
 
 | System | Law | Period in ticks |
 | --- | --- | --- |
 | weather | 1 | 3,000 |
 | rain | 2 | 5 |
-| soil | 3 | 3,000 |
-| liquids | 7 | 5 |
+| soil | 4 | 3,000 |
+| liquids | 8 | 5 |
 | vegetation | 2 | 3,000 |
 | actions | 3 | 1 |
 
@@ -111,5 +111,10 @@ earlier schedule. Start a new store.
 
 Separately, the liquid law went from 4 to **7** under
 [ADR 0012](0012-block-world.md#amended-2026-12-14-liquid-laws-5-6-and-7).
-The W4.1 matched trials ran on liquid law 4. Format 12 saves made under
-liquid law 4, 5 or 6 need their original runtime and bundle.
+The W4.1 matched trials ran on liquid law 4.
+
+[ADR 0016](0016-w4-review-corrections.md) then moved soil to law **4**
+(idle root supply is judged from the zone stock left after every grant,
+not the opening sample), liquids to law **8** and the checkpoint to
+format **13** (a covered soil bed keeps its nutrients at the bed).
+Start a new store.

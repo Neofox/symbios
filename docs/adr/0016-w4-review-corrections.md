@@ -1,6 +1,6 @@
 # ADR 0016 — W4 review corrections: checkpoint 13, soil law 4 and liquid law 8
 
-Proposed for W4.1 on 2026-12-14, for review. Amends the schedules of
+Accepted for W4.1 on 2026-12-14 after two independent reviews. Amends the schedules of
 [ADR 0015](0015-vegetation.md) and [ADR 0012](0012-block-world.md). It
 does not rewrite them.
 
