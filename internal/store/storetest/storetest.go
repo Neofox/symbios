@@ -18,8 +18,9 @@ import (
 )
 
 // Pool returns a pool bound to a fresh schema, migrated, and dropped at
-// cleanup. Tests skip (visibly) unless SYMBIOS_TEST_DATABASE_URL is set; run
-// them with `make db-test`.
+// cleanup. Tests skip (visibly) unless SYMBIOS_TEST_DATABASE_URL is set, and
+// fail instead when SYMBIOS_TEST_DATABASE_REQUIRED is set; run them with
+// `make db-test`.
 func Pool(t testing.TB) *pgxpool.Pool {
 	t.Helper()
 	url, schema := freshSchema(t)
@@ -66,6 +67,11 @@ func freshSchema(t testing.TB) (string, string) {
 	t.Helper()
 	url := os.Getenv("SYMBIOS_TEST_DATABASE_URL")
 	if url == "" {
+		// CI and `make db-test` set SYMBIOS_TEST_DATABASE_REQUIRED so a lost
+		// URL fails instead of skipping every Postgres test.
+		if os.Getenv("SYMBIOS_TEST_DATABASE_REQUIRED") != "" {
+			t.Fatal("SYMBIOS_TEST_DATABASE_REQUIRED is set but SYMBIOS_TEST_DATABASE_URL is not")
+		}
 		t.Skip("SYMBIOS_TEST_DATABASE_URL not set; Postgres tests skipped (run `make db-test`)")
 	}
 	ctx := context.Background()
