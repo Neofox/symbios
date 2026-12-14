@@ -124,17 +124,24 @@ hashes change with format 13. So does the World Lab input identity,
 because it includes the checkpoint format. No existing fixture has an idle
 owner without reserve beside a neighbour that takes the zone's last unit.
 
-The liquid law 8 merge path is live on Genesis Island. On the island, the
-breach tests (`TestBreachScriptCompletes`, `TestBreachRestartMidDrain`,
-`TestBreachCheckpointMidDrain`, `TestBreachOpensAWaterfall`) merge a
-union whose two sides sent each other water in the same step: 200 L when
-the lake absorbs the pool its breach formed. `TestW4Cases*`,
-`TestW3LayoutsBasinSources` and `TestWaterIsConserved` also merge with
-nonzero internal transfers, for example 625 L into a river. Law 8 lowers
-the survivor's used capacity in each of those steps. Only a dry pour in
-the same step changes the outcome, and no island or hydrology fixture
-reaches that case, so their digests did not move. The long island and
-basin runs must be repeated before anyone relies on them.
+The liquid law 8 merge path is live on Genesis Island. A probe of
+`mergeSpill` found merges whose two sides sent each other water in the same
+step:
+
+- On the island, the lake absorbs the pool its breach formed after sending
+  it 200 L. This happens in `TestBreachScriptCompletes`,
+  `TestBreachRestartMidDrain`, `TestBreachCheckpointMidDrain`,
+  `TestBreachOpensAWaterfall` and `TestWaterIsConserved`. One of the
+  `internal/world` runs also merges a river with a pool it sent 625 L.
+- In World Lab, `TestW4Cases*` and `TestW3LayoutsBasinSources` merge two
+  basins with pools they each sent 5 L.
+
+Law 8 lowers the survivor's used capacity in each of those steps. Used
+capacity is read only when a body pours at a dry lip. In none of those
+steps does the survivor pour at a dry lip after the merge, so no island,
+hydrology or World Lab digest moved. Only the new fixtures reach that
+case. The long island and basin runs must be repeated before anyone relies
+on them.
 
 ## Consequences
 
