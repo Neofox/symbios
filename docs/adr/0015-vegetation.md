@@ -10,6 +10,8 @@ Keep each older save with its original runtime and bundle. Reject any
 other protocol, format, schedule or bundle before writing. No migration.
 The contract commit prepares this boundary. Production activation waits
 for the new fingerprint, population, checkpoint and laws together.
+W4.1 later moved the checkpoint to format 12; see
+[Amended 2026-12-14](#amended-2026-12-14-w41-and-liquid-laws).
 
 ## Density, ownership and units
 
@@ -39,14 +41,16 @@ Technical saturation fails acceptance.
 ## Time
 
 At the installed 100 ms step all phases are zero. Run due systems in order.
+Laws as of 2026-12-14. W4 accepted soil 2, liquids 4 and vegetation 1;
+see [Amended 2026-12-14](#amended-2026-12-14-w41-and-liquid-laws).
 
 | System | Law | Period in ticks |
 | --- | --- | --- |
 | weather | 1 | 3,000 |
 | rain | 2 | 5 |
-| soil | 2 | 3,000 |
-| liquids | 4 | 5 |
-| vegetation | 1 | 3,000 |
+| soil | 3 | 3,000 |
+| liquids | 7 | 5 |
+| vegetation | 2 | 3,000 |
 | actions | 3 | 1 |
 
 Derive periods from the manifest weather and liquid rules. Vegetation
@@ -93,3 +97,19 @@ ordinal. Trace state stays outside the world hash. Bind exported checkpoints
 to the input and run digests, schedule, tick, cursor, file digest and state
 hash. Validate every result page against its run, cursor and tick order.
 Keep samples, transfers and occupancy rows outside snapshots.
+
+## Amended 2026-12-14 (W4.1 and liquid laws)
+
+[W4.1](../superpowers/plans/2026-12-13-world-4-1-nutrients.md) bounds
+plant uptake and shares nutrient supply across stress, growth and
+turnover ([design](../superpowers/specs/2026-12-13-world-4-1-nutrients.md)).
+It moved checkpoint 11 to **12** for a private fractional turnover carry
+per owner, soil law 2 to **3** and vegetation law 1 to **2**
+(`c173c31`). Protocol 6.0.0, block format 2, the cadences and the
+fingerprint above are unchanged. Recovery refuses format 11 and the
+earlier schedule. Start a new store.
+
+Separately, the liquid law went from 4 to **7** under
+[ADR 0012](0012-block-world.md#amended-2026-12-14-liquid-laws-5-6-and-7).
+The W4.1 matched trials ran on liquid law 4. Format 12 saves made under
+liquid law 4, 5 or 6 need their original runtime and bundle.
