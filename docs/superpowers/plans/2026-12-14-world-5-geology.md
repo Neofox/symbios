@@ -2,6 +2,8 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [x]`) syntax for tracking.
 
+**Integrated into local main on 14 December 2026.** W5 uses current-format stores and a single live island observation fixture. See [the final development policy](#current-development-build).
+
 **Goal:** Make the choice of where to dig matter, keep depleted ore gone and support legitimate renewable harvests.
 
 **Architecture:** One Go generator transforms revision-zero block worlds at build time. Go edits, bounded sight, plant stocks and individual resource nodes remain authoritative. Test production behaviour through World Lab with real actions before assessing ecology.
@@ -207,13 +209,15 @@ These decisions are in execution order. Each records the risk to check if the as
 | 12. Allow a layer to taper to zero within its range. Use block elevations and material slugs. | A zero thickness can put rock immediately below protected ground. |
 | 13. Return `unknown_target` for concealed digs, including air and bedrock. | More specific refusals could disclose buried material. |
 | 14. Reject enclosed digs in liquid fixtures, then seed the cavity and dig the accessible lip. | The flow tests assume the pit already exists. |
-| 15. Keep the older provider observation and add a separate live W5 observation fixture. | Using the old fixture to describe current sight would hide a regression. The Mind provider still targets scenery for gathering. |
+| 15. Initially separated the provider observation from the live W5 fixture. Decision 22 supersedes this. | Using the old fixture to describe current sight would hide a regression. The Mind provider still targets scenery for gathering. |
 | 16. Define one season as a quarter of the installed year, 6,480,000 ticks. | A shorter sample could mistake temporary conditions for depletion. |
-| 17. Keep legacy ore and all five new minerals finite. Require explicit supplies on gatherable resource nodes. | An implicit refill would defeat scarcity. |
+| 17. Keep unsorted surface ore and all five new minerals finite. Require explicit supplies on gatherable resource nodes. | An implicit refill would defeat scarcity. |
 | 18. Use the exact installed island for seed 20261207 and keep its exported cells fixed under other climate seeds. | Other climates can change harvests. This does not sample new terrain. |
 | 19. Select a drained ridge for the scarcity demonstration after flooded pilots. | Survival and regrowth on this one plot cannot establish landscape-wide resilience. |
 | 20. Preserve the original basin, pond profiles and W4 verifier. Give the two comparison beds distinct local names and the W5 soil values. | No new supporting outcrop appeared there. The result covers intact caps and single cuts at this site. |
 | 21. Use the same separately rounded squared distance for block reach and vision, including positions between cell centres. | At a one-metre boundary, a fused sum on arm64 could reveal a block the dig check rejected. |
+| 22. Replace the two observation inputs with one current fixture under the development policy. The live surface ore sorting recipe stays. | Testing an obsolete view could hide integration failures. Removing a finite surface product would change the island economy. |
+| 23. Version the integrated W5 change once against the preceding main. Require fresh development worlds after a breaking change. | An intermediate build with the same versions cannot be identified by its Git commit when loading a save. |
 
 ## Deferred minors
 
@@ -224,3 +228,11 @@ All three items deferred during task review were closed before the final review.
 - Task 7. Reject a mismatched debit and report an evidence write failure. Covered in `5a3cebf`.
 
 The separate Task 7a dense mosaic check reached 87,048 vertices and verified 32-bit indices. GPU performance for very large walls remains unmeasured.
+
+## Current development build
+
+Local main advanced from `033e07e` to `48e96b7` and passed `rtk proxy make ci` including smoke and required PostgreSQL. The current-only direction supersedes any earlier suggestion to keep a parallel input for the provider. `6233b03` replaces the old observation in place and removes the duplicate. Go and the mocked Mind now share [one island observation](../../../contracts/v1/fixtures/valid/Observation/dig-and-build.json). The two affected rule tests check the newly visible gravel target. No model or provider code changed. `2420259` records the development rule in AGENTS.md and simplifies the recovery guide.
+
+The old fixture first failed `rtk proxy go test ./internal/runtime/ -run '^TestDigAndBuildObservationFixture$' -count=1`. After updating the input and running `rtk proxy make gen`, two movement expectations failed. All 18 rule tests then passed with `rtk proxy pnpm --filter @symbios/mind test test/rule-based.test.ts`. The current suites have 502 contract tests and 63 Mind tests. `rtk proxy make check-gen` and `rtk proxy go test ./tests/contracts/... -count=1` passed.
+
+W5 replaces main's protocol 6, checkpoint 13 and actions law 3 with protocol 7, checkpoint 14 and actions law 4. There is no save conversion, alternate reader or silent reset. The loader checks declared versions, bundle and schedule. Intermediate W5 commits shared these labels during development. Start fresh after breaking changes within a development cycle. Recovery between those commits is unsupported.
