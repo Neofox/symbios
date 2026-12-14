@@ -42,6 +42,22 @@ type Bundle struct {
 }
 
 func NewBundle(m contracts.WorldManifest, catalog contracts.AssetManifest, start contracts.BlockWorld, id string) (*Bundle, error) {
+	if len(id) != 64 {
+		return nil, fmt.Errorf("world: invalid bundle ID")
+	}
+	if _, err := hex.DecodeString(id); err != nil {
+		return nil, fmt.Errorf("world: invalid bundle ID: %w", err)
+	}
+	b, err := openingBundle(m, catalog, start)
+	if err != nil {
+		return nil, err
+	}
+	b.bundleID = id
+	return b, nil
+}
+
+// The offline builder validates its template before an export ID exists.
+func openingBundle(m contracts.WorldManifest, catalog contracts.AssetManifest, start contracts.BlockWorld) (*Bundle, error) {
 	if m.ProtocolVersion != contracts.CurrentProtocolVersion {
 		return nil, fmt.Errorf("world: manifest protocol %q unsupported, expected %q", m.ProtocolVersion, contracts.CurrentProtocolVersion)
 	}
@@ -56,11 +72,8 @@ func NewBundle(m contracts.WorldManifest, catalog contracts.AssetManifest, start
 			return nil, fmt.Errorf("world: starting chunk %d has revision %d", ch.I, ch.Revision)
 		}
 	}
-	if len(id) != 64 {
-		return nil, fmt.Errorf("world: invalid bundle ID")
-	}
-	if _, err := hex.DecodeString(id); err != nil {
-		return nil, fmt.Errorf("world: invalid bundle ID: %w", err)
+	if err := validateGeology(m); err != nil {
+		return nil, err
 	}
 	if catalog.ManifestVersion != m.AssetManifestVersion || catalog.VoxelSizeMeters != m.Blocks.VoxelMeters {
 		return nil, fmt.Errorf("world: catalog version or voxel size mismatch")
@@ -70,7 +83,7 @@ func NewBundle(m contracts.WorldManifest, catalog contracts.AssetManifest, start
 		lo.X > hi.X || lo.Y > hi.Y || lo.Z > hi.Z {
 		return nil, fmt.Errorf("world: placement box must be ordered and inside the block volume")
 	}
-	b := &Bundle{bundleID: id, assets: make(map[contracts.Slug]assetFootprint, len(catalog.Assets))}
+	b := &Bundle{assets: make(map[contracts.Slug]assetFootprint, len(catalog.Assets))}
 	raw, err := json.Marshal(m, json.FormatNilSliceAsNull(true))
 	if err != nil {
 		return nil, err
