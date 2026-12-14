@@ -690,3 +690,93 @@ func TestFirstCommitOrphanIsIgnored(t *testing.T) {
 		log.Close()
 	}
 }
+
+// fiveCheckpoints commits checkpoints at ticks 0, 10, 20, 30 and 40, one
+// event each, and closes the log: the files left are 20, 30 and 40.
+func fiveCheckpoints(t *testing.T, dir string) {
+	t.Helper()
+	log := open(t, dir, Options{})
+	for i := range 5 {
+		tick := contracts.Tick(10 * i)
+		seq := contracts.EventSeq(i + 1)
+		mustCommit(t, log, runtime.Commit{Tick: tick, Events: events(seq, seq, tick), Checkpoint: checkpoint(tick, contracts.EventCursor(seq))})
+	}
+	log.Close()
+}
+
+// A crash leaves at most one checkpoint file above the journal's newest: the
+// commit in flight, which failed the log, and Open sweeps it before the next
+// commit. Two or more mean durable journal lines were lost (an older journal
+// restored over newer checkpoints): Open refuses and deletes nothing.
+func TestJournalRollbackRefusesToOpen(t *testing.T) {
+	for _, tail := range []struct{ name, bytes string }{
+		{"at a line boundary", ""},
+		{"inside a line", `{"worldId":"wld_logtest","tick":30,"ev`},
+	} {
+		t.Run(tail.name, func(t *testing.T) {
+			dir := t.TempDir()
+			fiveCheckpoints(t, dir)
+			w := filepath.Join(dir, string(testWorld))
+			journal := filepath.Join(w, journalName)
+			lines := bytes.SplitAfter(readFile(t, journal), []byte("\n"))
+			// Keep the lines for ticks 0, 10 and 20: two acknowledged commits,
+			// whose checkpoints 30 and 40 are still on disk, are gone.
+			writeFile(t, journal, string(bytes.Join(lines[:3], nil))+tail.bytes)
+			damaged := readFile(t, journal)
+			files := checkpointFiles(t, dir)
+
+			for range 2 { // the second attempt shows the refusal released the lock
+				log, err := Open(dir, testWorld, Options{})
+				if err == nil {
+					log.Close()
+					t.Fatalf("a rolled-back journal opened at cursor %d", log.Cursor(testWorld))
+				}
+				if errors.Is(err, ErrLocked) || !strings.Contains(err.Error(), "multiple checkpoints") {
+					t.Fatalf("open error %q, want a refusal naming multiple checkpoints", err)
+				}
+			}
+			if got := readFile(t, journal); !bytes.Equal(got, damaged) {
+				t.Fatal("a refused open changed the journal")
+			}
+			if got := checkpointFiles(t, dir); !slices.Equal(got, files) {
+				t.Fatalf("a refused open changed the checkpoint files: %v, was %v", got, files)
+			}
+		})
+	}
+}
+
+// The refusal above must not catch a plain crash: one orphan above a full
+// retention window, beside a file past retention that a failed best-effort
+// sweep left and a temp file, opens and is swept.
+func TestCrashOrphanAboveRetentionIsSwept(t *testing.T) {
+	for _, tail := range []struct{ name, bytes string }{
+		{"before the journal write", ""},
+		{"during the journal write", `{"worldId":"wld_logtest","tick":50,"ev`},
+	} {
+		t.Run(tail.name, func(t *testing.T) {
+			dir := t.TempDir()
+			fiveCheckpoints(t, dir)
+			hookErr := errors.New("injected: killed after the checkpoint file")
+			log := open(t, dir, Options{AfterCheckpointFile: func() error { return hookErr }})
+			next := runtime.Commit{WorldID: testWorld, Tick: 50, Events: events(6, 6, 50), Checkpoint: checkpoint(50, 6)}
+			if err := log.Commit(t.Context(), next); !errors.Is(err, hookErr) {
+				t.Fatalf("commit with a failing AfterCheckpointFile: %v", err)
+			}
+			log.Close()
+			w := filepath.Join(dir, string(testWorld))
+			appendFile(t, filepath.Join(w, journalName), tail.bytes)
+			writeFile(t, filepath.Join(w, checkpointsName, "10.json"), `{"filelog":10}`)
+			writeFile(t, filepath.Join(w, checkpointsName, "60.json.tmp"), "{")
+
+			log = open(t, dir, Options{})
+			if got, want := checkpointFiles(t, dir), []string{"20.json", "30.json", "40.json"}; !slices.Equal(got, want) {
+				t.Fatalf("checkpoint files after reopen %v, want %v", got, want)
+			}
+			if cp := latest(t, log); cp.Tick != 40 || log.Cursor(testWorld) != 5 {
+				t.Fatalf("latest checkpoint %+v at cursor %d, want tick 40 at 5", cp, log.Cursor(testWorld))
+			}
+			mustCommit(t, log, next)
+			log.Close()
+		})
+	}
+}

@@ -16,8 +16,9 @@
 // names it. Open replays the journal into memory, truncates a torn last line
 // (one with no newline, or one that is not valid JSON), and deletes
 // checkpoint files no kept line names. Any other damage, including a whole
-// last line of valid JSON that does not decode, refuses to open and changes
-// nothing (D8: refuse, never repair).
+// last line of valid JSON that does not decode, or more than one checkpoint
+// file above the journal's latest (a crash leaves at most one, so lines were
+// lost), refuses to open and changes nothing (D8: refuse, never repair).
 //
 // The whole journal is held in memory (every event and command row) and
 // replayed on each Open, so memory use and open time grow with the world's
@@ -235,30 +236,38 @@ func (l *Log) load() error {
 		good += int64(len(b))
 	}
 
-	// Check the newest named checkpoint before changing anything.
+	// Check the checkpoint files before changing anything. Commit writes a
+	// checkpoint file before the journal line that names it, and a failure
+	// past that write fails the log until Open sweeps the file: a crash
+	// leaves at most one file above the newest named checkpoint. Files below
+	// it are past retention. Two or more above it mean durable journal lines
+	// were lost (an older journal restored over newer checkpoints): refuse
+	// before truncating the journal or sweeping them.
+	newest := contracts.Tick(-1)
 	if len(l.checkpoints) > 0 {
-		newest := l.checkpoints[len(l.checkpoints)-1]
-		if _, err := os.Stat(filepath.Join(l.dir, checkpointsName, newest.File)); err != nil {
-			return fmt.Errorf("filelog: the journal's latest checkpoint (tick %d) is unreadable: %w", newest.Tick, err)
+		cp := l.checkpoints[len(l.checkpoints)-1]
+		if _, err := os.Stat(filepath.Join(l.dir, checkpointsName, cp.File)); err != nil {
+			return fmt.Errorf("filelog: the journal's latest checkpoint (tick %d) is unreadable: %w", cp.Tick, err)
 		}
-	} else {
-		// A crash before the first checkpoint's journal append can leave
-		// one orphan. More than one means committed history was lost.
-		// Refuse before truncating the journal or sweeping the backups.
-		files, err := os.ReadDir(filepath.Join(l.dir, checkpointsName))
-		if err != nil {
-			return fmt.Errorf("filelog: %w", err)
+		newest = cp.Tick
+	}
+	files, err := os.ReadDir(filepath.Join(l.dir, checkpointsName))
+	if err != nil {
+		return fmt.Errorf("filelog: %w", err)
+	}
+	var above []string
+	for _, file := range files {
+		name, ok := strings.CutSuffix(file.Name(), ".json")
+		if !ok {
+			continue // a temp file: its rename never happened
 		}
-		found := false
-		for _, file := range files {
-			if !strings.HasSuffix(file.Name(), ".json") {
-				continue
-			}
-			if found {
-				return errors.New("filelog: multiple checkpoints exist but the journal names none")
-			}
-			found = true
+		// A name that is not a tick counts as above: nothing explains it.
+		if tick, err := strconv.ParseInt(name, 10, 64); err != nil || contracts.Tick(tick) > newest {
+			above = append(above, file.Name())
 		}
+	}
+	if len(above) > 1 {
+		return fmt.Errorf("filelog: multiple checkpoints %v exist above the journal's latest (tick %d), and a crash leaves at most one: committed journal lines were lost", above, newest)
 	}
 	if torn {
 		if err := f.Truncate(good); err != nil {
