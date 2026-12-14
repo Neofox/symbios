@@ -50,6 +50,11 @@ func newPlot(name string, width, height, depth int, origin contracts.Vec3) (*ter
 	if err != nil {
 		return nil, err
 	}
+	return plotFromSeed(m, seed, name, width, height, depth, origin)
+}
+
+func plotFromSeed(m contracts.WorldManifest, seed []contracts.Entity, name string, width, height, depth int, origin contracts.Vec3) (*terrain, error) {
+	var err error
 	if id := contracts.WorldID("wld_" + name); id != m.WorldID {
 		m.WorldID = id
 		m.Name = name
@@ -209,6 +214,20 @@ func (l *terrain) build() (runtime.WorldData, error) {
 	start := l.start
 	start.Plants = append(named, start.Plants...)
 	start.Chunks, start.Fingerprint = chunks, v.PublicFingerprint(start.Props, start.Plants)
+	if l.manifest.Geology != nil {
+		raw, err := os.ReadFile(labPath(layoutAssets + "/manifest.json"))
+		if err != nil {
+			return runtime.WorldData{}, err
+		}
+		catalog, err := contracts.Decode[contracts.AssetManifest](raw)
+		if err != nil {
+			return runtime.WorldData{}, err
+		}
+		start, err = world.GenerateGeology(l.manifest, catalog, start, l.entities)
+		if err != nil {
+			return runtime.WorldData{}, err
+		}
+	}
 	return runtime.NewLabWorld(l.manifest, l.entities, start, labPath(layoutAssets))
 }
 

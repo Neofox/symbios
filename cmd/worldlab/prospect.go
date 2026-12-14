@@ -17,16 +17,44 @@ import (
 
 const islandWalker c.EntityID = "ent_000001"
 
+// Keep the first failed write, including a short write on the final digest.
+type geologyLog struct {
+	out io.Writer
+	err error
+}
+
+func (l *geologyLog) Write(p []byte) (int, error) {
+	if l.err != nil {
+		return 0, l.err
+	}
+	n, err := l.out.Write(p)
+	if err == nil && n != len(p) {
+		err = io.ErrShortWrite
+	}
+	l.err = err
+	return n, err
+}
+
 func runGeology(args []string, log io.Writer) error {
 	f := flag.NewFlagSet("geology", flag.ContinueOnError)
 	f.SetOutput(log)
-	name := f.String("case", "", "prospect or gather")
+	name := f.String("case", "", "prospect, gather or scarcity")
 	seed := f.Int64("seed", -1, "world seed (20261207 for the installed island)")
 	if err := f.Parse(args); err != nil {
 		return err
 	}
-	if f.NArg() != 0 || *seed < 0 || *seed > 1<<53-1 || (*name != "prospect" && *name != "gather") {
-		return fmt.Errorf("geology requires -case prospect|gather -seed N")
+	if f.NArg() != 0 || *seed < 0 || *seed > 1<<53-1 || (*name != "prospect" && *name != "gather" && *name != "scarcity") {
+		return fmt.Errorf("geology requires -case prospect|gather|scarcity -seed N")
+	}
+	if *name == "scarcity" {
+		t, err := scarcityTrip(*seed)
+		if err != nil {
+			return err
+		}
+		if _, err := fmt.Fprintf(log, "case=scarcity seed=%d bundle=%s end=%d\n", *seed, t.data.Bundle.ID(), t.end); err != nil {
+			return err
+		}
+		return t.prove(log)
 	}
 	d, err := loadLayout("island")
 	if err != nil {
@@ -44,7 +72,9 @@ func runGeology(args []string, log io.Writer) error {
 			return err
 		}
 	}
-	fmt.Fprintf(log, "case=%s seed=%d installed=%t bundle=%s opening=%s\n", *name, *seed, installed, d.Bundle.ID(), start.Blocks.Fingerprint)
+	if _, err := fmt.Fprintf(log, "case=%s seed=%d installed=%t bundle=%s opening=%s\n", *name, *seed, installed, d.Bundle.ID(), start.Blocks.Fingerprint); err != nil {
+		return err
+	}
 	if *name == "gather" {
 		return gatherTrip(d, log)
 	}
@@ -76,7 +106,9 @@ func prospect(d runtime.WorldData, season c.Tick, log io.Writer) error {
 		}
 		for _, b := range obs.Blocks.Nearby {
 			if b.Material == mat {
-				fmt.Fprintf(log, "survey tick=%d feet=%v %s %v\n", s.Tick, obs.Blocks.Cell, b.Material, b.B)
+				if _, err := fmt.Fprintf(log, "survey tick=%d feet=%v %s %v\n", s.Tick, obs.Blocks.Cell, b.Material, b.B); err != nil {
+					return err
+				}
 				pick = append(pick, b)
 				n--
 				if n == 0 {
@@ -196,10 +228,11 @@ func (t *trip) material(pos c.BlockPos) c.BlockMaterialSlug {
 	return ""
 }
 
-// The checkpoint is taken with the second iron dig running, or partway
+// The checkpoint is taken with an iron dig running, or partway
 // through a harvest or fractional credit. Replay uses the same complete
 // schedule. Hash events as they arrive, including their original seqs.
-func (t *trip) prove(log io.Writer) error {
+func (t *trip) prove(out io.Writer) error {
+	log := &geologyLog{out: out}
 	var cp runtime.LabCheckpoint
 	in := t.inputs
 	in.Checkpoints = map[c.Tick]*runtime.LabCheckpoint{t.checkpoint: &cp}
@@ -212,7 +245,11 @@ func (t *trip) prove(log io.Writer) error {
 	}
 	run := func(resume bool) (out result, err error) {
 		h := sha256.New()
+		all := sha256.New()
 		_, err = runtime.RunLabWithInputs(t.data, t.end, vegetationNow, in, func(s *world.State, events []c.WorldEvent) error {
+			if log.err != nil {
+				return log.err
+			}
 			if s.Tick > 0 && s.Tick%1000000 == 0 {
 				fmt.Fprintf(log, "resume=%t tick=%d cursor=%d\n", resume, s.Tick, s.DurableCursor())
 			}
@@ -227,6 +264,16 @@ func (t *trip) prove(log io.Writer) error {
 				}
 			}
 			if !resume {
+				if t.data.Manifest.WorldID == "wld_scarcity" {
+					for _, e := range events {
+						if err := digestEvent(all, e); err != nil {
+							return err
+						}
+					}
+					if s.Tick == t.end {
+						fmt.Fprintf(log, "events=%x\n", all.Sum(nil))
+					}
+				}
 				if err := a.visit(s, events); err != nil {
 					return fmt.Errorf("tick %d: %w", s.Tick, err)
 				}
@@ -271,7 +318,7 @@ func (t *trip) prove(log io.Writer) error {
 		return fmt.Errorf("replay diverged after tick %d", t.checkpoint)
 	}
 	fmt.Fprintf(log, "verified end=%d cursor=%d hash=%s suffix=%s inventory=%v\n", t.end, full.cursor, full.hash, full.suffix, full.held)
-	return nil
+	return log.err
 }
 
 func carried(e *c.Entity) stock {
@@ -289,6 +336,7 @@ type audit struct {
 	expected deposits
 	balance  stock
 	before   int64
+	scarcity *scarcityLedger
 }
 
 // Commands in a trip never overlap. Check the actual correlated transfers
@@ -296,19 +344,32 @@ type audit struct {
 func (a *audit) visit(s *world.State, events []c.WorldEvent) error {
 	if s.Tick == 0 {
 		a.balance = carried(s.Entity(a.actor))
-		if a.digs != nil {
+		if a.digs != nil || a.data.Manifest.WorldID == "wld_scarcity" {
 			ground, err := depositCensus(s, a.data.Manifest, nil)
 			if err != nil {
 				return err
 			}
-			if err := ground.subtractCut(a.digs, a.log); err != nil {
+			if a.data.Manifest.WorldID == "wld_scarcity" {
+				if err := a.openScarcity(s, ground); err != nil {
+					return err
+				}
+			} else if err := ground.subtractCut(a.digs, a.log); err != nil {
 				return err
 			}
 			a.expected = ground
 		}
 	}
+	if a.scarcity != nil {
+		if err := a.measureScarcity(s, events); err != nil {
+			return err
+		}
+	}
 	if a.data.Manifest.WorldID == "wld_hollow" {
-		if err := checkNodes(s, events, a.log); err != nil {
+		var active c.CommandID
+		if a.next < len(a.inputs.Commands) {
+			active = a.inputs.Commands[a.next].Command.CommandID
+		}
+		if err := checkNodes(s, events, a.log, active); err != nil {
 			return err
 		}
 	}
@@ -332,7 +393,11 @@ func (a *audit) visit(s *world.State, events []c.WorldEvent) error {
 			fmt.Fprintf(a.log, "sighting tick=%d feet=%v %s %v\n", obs.Tick, obs.Blocks.Cell, mat, d.Cell)
 		}
 		if g != nil && g.TargetEntityID != nil {
-			a.before = s.Entity(*g.TargetEntityID).Resource.Quantity
+			if a.scarcity != nil {
+				a.before = a.scarcity.twigs
+			} else {
+				a.before = s.Entity(*g.TargetEntityID).Resource.Quantity
+			}
 		}
 	}
 	if s.Tick == entry.SubmitTick {
@@ -346,6 +411,9 @@ func (a *audit) visit(s *world.State, events []c.WorldEvent) error {
 		return nil
 	}
 	delta := a.changes[a.next]
+	if a.scarcity != nil && g != nil && a.before > 0 {
+		delta = stock{twig: a.before}
+	}
 	got := stock{}
 	var edit *c.BlocksChangedEvent
 	var terminal *c.ActionStatusChangedEvent
@@ -388,6 +456,14 @@ func (a *audit) visit(s *world.State, events []c.WorldEvent) error {
 	if depleted {
 		ok = terminal.Status == "rejected" && terminal.ReasonCode != nil && *terminal.ReasonCode == "depleted"
 	}
+	if a.scarcity != nil && g != nil {
+		if a.scarcity.lost && terminal.Status == "rejected" && terminal.ReasonCode != nil {
+			ok = true // Record every subsequent attempt, then fail the survival check.
+		}
+		if err := a.attempt(s, entry, terminal.ReasonCode); err != nil {
+			return err
+		}
+	}
 	if terminal.CommandID != cmd.CommandID || terminal.Kind != c.ActionKind(action.Kind()) || !ok {
 		return fmt.Errorf("unexpected result for %s: %+v", cmd.CommandID, terminal)
 	}
@@ -398,7 +474,7 @@ func (a *audit) visit(s *world.State, events []c.WorldEvent) error {
 	if m := action.MoveToParams; m != nil && actor.Transform.Position != *m.Position {
 		return fmt.Errorf("did not reach %v", *m.Position)
 	}
-	if g != nil && g.TargetEntityID != nil {
+	if g != nil && g.TargetEntityID != nil && (a.scarcity == nil || !a.scarcity.lost) {
 		id := *g.TargetEntityID
 		after := s.Entity(id).Resource.Quantity
 		if a.before-after != delta[*g.ItemType] {
@@ -445,7 +521,7 @@ func (a *audit) checkEdit(p c.ActionParams, b *c.BlocksChangedEvent, depleted bo
 	return nil
 }
 
-func checkNodes(s *world.State, events []c.WorldEvent, log io.Writer) error {
+func checkNodes(s *world.State, events []c.WorldEvent, log io.Writer, active c.CommandID) error {
 	// After reaching capacity at four hours, leave the supply full for
 	// another two hours. Time spent full cannot fund the next credit.
 	var q, finite int64
@@ -475,7 +551,7 @@ func checkNodes(s *world.State, events []c.WorldEvent, log io.Writer) error {
 			if r.Delta < 0 {
 				control := s.Tick == 11 && r.EntityID == "ent_finite" && r.Delta == -1
 				renewable := s.Tick == 216010 && r.EntityID == "ent_driftwood" && r.Delta == -2
-				if (!control && !renewable) || r.QuantityAfter != 0 || e.CorrelationID == nil {
+				if (!control && !renewable) || r.QuantityAfter != 0 || active == "" || e.CorrelationID == nil || *e.CorrelationID != c.CorrelationID(active) {
 					return fmt.Errorf("invalid node debit")
 				}
 				debits++
