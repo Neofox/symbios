@@ -37,6 +37,11 @@ func fieldServer(t *testing.T, name, arm string) (*httptest.Server, contracts.La
 	if err != nil {
 		t.Fatal(err)
 	}
+	return serveFields(t, h)
+}
+
+func serveFields(t *testing.T, h http.Handler) (*httptest.Server, contracts.LabStart) {
+	t.Helper()
 	server := httptest.NewServer(h)
 	t.Cleanup(server.Close)
 	resp, err := http.Get(server.URL + "/v1/lab/start")
@@ -542,4 +547,61 @@ func TestW3FieldSocketInstalledNatural(t *testing.T) {
 	if flows == 0 {
 		t.Fatal("natural weather trace observed no flow")
 	}
+}
+
+// Viewers left open and idle give their slots back after the idle bound,
+// while a viewer that keeps asking for frames outlives it.
+func TestW3FieldSocketIdleViewersFreeSlots(t *testing.T) {
+	const idleRead = 2 * time.Second
+	fields, data, err := loadFieldView("pulse", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	fields.idleRead = idleRead
+	h, err := fields.handler(data)
+	if err != nil {
+		t.Fatal(err)
+	}
+	server, start := serveFields(t, h)
+
+	var idle [3]*fieldClient
+	for i := range idle {
+		idle[i] = openFields(t, server, start)
+		idle[i].batch(0)
+	}
+	// Opened last, so its first wait starts with the refresh loop.
+	active := openFields(t, server, start)
+	active.batch(0)
+	for begin := time.Now(); time.Since(begin) < 3*idleRead; {
+		time.Sleep(100 * time.Millisecond)
+		active.refresh(start.DefaultSupport)
+	}
+	for i, a := range idle {
+		if _, _, err := a.c.Read(a.ctx); err == nil {
+			t.Fatalf("idle viewer %d is still open", i+1)
+		}
+	}
+	// The idle viewers' slots come free once their handlers return; the
+	// active viewer still holds its own.
+	options := &websocket.DialOptions{HTTPHeader: http.Header{"Origin": {server.URL}}}
+	for accepted, deadline := 0, time.Now().Add(10*time.Second); accepted < 3; {
+		c, response, err := websocket.Dial(t.Context(), fieldsURL(server, start), options)
+		if err == nil {
+			t.Cleanup(func() { c.CloseNow() })
+			accepted++
+			continue
+		}
+		if response == nil || response.StatusCode != http.StatusServiceUnavailable || time.Now().After(deadline) {
+			t.Fatalf("after %d new viewers: %v, %v", accepted, response, err)
+		}
+		time.Sleep(20 * time.Millisecond)
+	}
+	if c, response, err := websocket.Dial(t.Context(), fieldsURL(server, start), options); err == nil || response == nil || response.StatusCode != http.StatusServiceUnavailable {
+		if c != nil {
+			c.CloseNow()
+		}
+		t.Fatalf("a fifth viewer beside the active one: %v, %v", response, err)
+	}
+	active.send(1, nil)
+	active.batch(1)
 }

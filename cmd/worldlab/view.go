@@ -1,6 +1,7 @@
 package main
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"flag"
@@ -25,6 +26,14 @@ const (
 	// client-side batch even if a future experiment becomes event-heavy.
 	labBatchEvents = 8192
 )
+
+// labIdleRead bounds each wait for a viewer's next request. Four sockets
+// share the server, each holding a restored world, so a tab left open would
+// otherwise keep its slot until it closes. The viewer sends nothing while it
+// is paused and has no heartbeat, so the bound is a long inspection of one
+// frame, not a network timeout. An expired wait closes the socket (no close
+// frame), and the viewer shows that the lab disconnected.
+const labIdleRead = 5 * time.Minute
 
 // The CLI selects the entire experiment. HTTP clients can only select a
 // target tick and inspect a supporting cell in their own cold run.
@@ -62,19 +71,35 @@ type fieldView struct {
 	start      contracts.LabStart
 	inputs     runtime.LabInputs
 	vegetation *vegetationView
+	idleRead   time.Duration // 0 means labIdleRead; tests shorten it
+}
+
+// read reads a viewer's next request within the idle bound.
+func (v *fieldView) read(ctx context.Context, c *websocket.Conn) (websocket.MessageType, []byte, error) {
+	ctx, cancel := context.WithTimeout(ctx, cmp.Or(v.idleRead, labIdleRead))
+	defer cancel()
+	return c.Read(ctx)
 }
 
 func loadViewHandler(name, arm string) (http.Handler, error) {
-	d, err := hydrologyCase(name)
+	fields, data, err := loadFieldView(name, arm)
 	if err != nil {
 		return nil, err
+	}
+	return fields.handler(data)
+}
+
+func loadFieldView(name, arm string) (fieldView, runtime.WorldData, error) {
+	d, err := hydrologyCase(name)
+	if err != nil {
+		return fieldView{}, runtime.WorldData{}, err
 	}
 	if d.paired && arm == "" {
 		arm = "control"
 	}
 	data, inputs, err := experimentFor(name, arm)
 	if err != nil {
-		return nil, err
+		return fieldView{}, runtime.WorldData{}, err
 	}
 	var preferred []contracts.BlockPos
 	for _, p := range d.sitesForArm(arm) {
@@ -82,11 +107,10 @@ func loadViewHandler(name, arm string) (http.Handler, error) {
 	}
 	start, err := runtime.LoadLabStart(data, labPath(layoutAssets), preferred...)
 	if err != nil {
-		return nil, err
+		return fieldView{}, runtime.WorldData{}, err
 	}
 	start.Experiment = contracts.LabExperiment{CaseID: name, Arm: wireArm(arm)}
-	fields := newFieldView(start, inputs)
-	return fields.handler(data)
+	return newFieldView(start, inputs), data, nil
 }
 
 func (fields *fieldView) handler(data runtime.WorldData) (http.Handler, error) {
@@ -259,7 +283,7 @@ func (v *fieldView) watchFields(ctx context.Context, c *websocket.Conn, data run
 		if v.start.RunDigest != nil {
 			limit = veg.run.report.DurationTicks
 			// Only the opening request can select an authenticated checkpoint.
-			kind, raw, err := c.Read(ctx)
+			kind, raw, err := v.read(ctx, c)
 			if err != nil {
 				return err
 			}
@@ -327,7 +351,7 @@ func (v *fieldView) watchFields(ctx context.Context, c *websocket.Conn, data run
 		}
 		previousCursor = s.DurableCursor()
 		for {
-			kind, raw, err := c.Read(ctx)
+			kind, raw, err := v.read(ctx, c)
 			if err != nil {
 				return err
 			}
