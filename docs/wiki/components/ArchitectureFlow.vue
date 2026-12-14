@@ -1,65 +1,102 @@
 <script setup>
-import { computed, onBeforeUnmount, ref } from 'vue'
+// The processes around the Go world and the paths data takes between them.
+import { computed, onMounted, ref } from 'vue'
 
+const nodes = {
+  script: { x: 20, y: 30, w: 130, label: 'Command file', sub: 'scripted actions' },
+  mind: { x: 20, y: 200, w: 130, label: 'Mind worker', sub: 'TypeScript · planned loop' },
+  runtime: { x: 245, y: 100, w: 150, h: 110, label: 'Go runtime', sub: 'kernel · systems · API' },
+  store: { x: 245, y: 290, w: 150, label: 'Store', sub: 'PostgreSQL or file' },
+  observer: { x: 490, y: 40, w: 130, label: '3D observer', sub: 'browser' },
+  lab: { x: 490, y: 220, w: 130, label: 'World Lab', sub: 'private viewer and CLI' }
+}
+const edges = {
+  command: ['script', 'runtime', 'Commands'],
+  propose: ['mind', 'runtime', 'Proposal'],
+  observe: ['runtime', 'mind', 'Observation'],
+  commit: ['runtime', 'store', 'Events and checkpoints'],
+  restore: ['store', 'runtime', 'Restore and replay'],
+  stream: ['runtime', 'observer', 'Stream and blocks'],
+  lab: ['runtime', 'lab', 'Same kernel, own world']
+}
 const routes = {
-  'Scripted world': [
-    ['Command file','The runtime reads the next scripted action for this creature.'],
-    ['Go world','Go checks the target, reach and inventory, then advances the action on fixed ticks.'],
-    ['Event stream','After the tick commits, observers receive durable events and transient updates such as poses.'],
-    ['3D observer','The browser checks the handshake and snapshot, then applies complete batches and interpolates poses.']
-  ],
-  'Rain to roots': [
-    ['Weather and rain','Every five ticks the elapsed rain enters the field budget at the rate for that interval. Fractions carry forward.'],
-    ['Soil','Every 3,000 ticks roots compete for water and nutrients using the soil and canopy at the start of the step.'],
-    ['Liquids','Water settles and flows. Changes to standing water affect plants at their next sample.'],
-    ['Vegetation','Each plant uses its share of water and nutrients. Light, available space and local conditions shape growth and germination.']
-  ],
-  'Planned cognition': [
-    ['Perception','Go limits the observation to what the creature can perceive. The observation projection already exists.'],
-    ['Mind worker','The standalone worker can propose a plan using rules or a budgeted model request.'],
-    ['Go world','The planned scheduler would submit the proposal for validation. Go retains authority over every outcome.'],
-    ['Memory & journal','The design calls for accepted changes to become durable memories, goals and journal entries.']
-  ]
+  'A scripted day': [['command', 'The runtime reads the next scripted action for the creature.'],
+    ['commit', 'Go validates it, advances the world on fixed ticks and commits events, command records and due checkpoints together.'],
+    ['stream', 'Observers receive a hello, a snapshot, then events. The viewer checks its block download against the snapshot and interpolates poses.']],
+  'A restart': [['restore', 'Go loads the latest checkpoint, replays the logged tail and compares the regenerated events before it starts a new epoch.'],
+    ['stream', 'A reconnecting observer resumes from its cursor or downloads a fresh snapshot. It never rolls back to an older view.']],
+  'An experiment': [['lab', 'World Lab runs the same scheduled systems in an isolated world on loopback. It never touches the live store.']],
+  'Planned cognition': [['observe', 'Go limits each observation to what the creature can perceive.'],
+    ['propose', 'The worker proposes a plan with rules or a budgeted model call. Go keeps authority over every outcome. The runtime does not schedule decisions yet.']]
 }
-const route = ref('Scripted world'), index = ref(0), playing = ref(false)
-const steps = computed(() => routes[route.value])
-let timer
-function stop() { clearInterval(timer); playing.value = false }
-function go(n) { stop(); index.value = n }
-function choose(value) { route.value = value; go(0) }
-function play() {
-  if (playing.value) return stop()
-  if (index.value === steps.value.length - 1) index.value = 0
-  playing.value = true
-  timer = setInterval(() => {
-    index.value++
-    if (index.value === steps.value.length - 1) stop()
-  }, 1900)
+const route = ref('A scripted day'), step = ref(0)
+const active = computed(() => routes[route.value][step.value][0])
+const lit = computed(() => new Set(routes[route.value].map(([e]) => e)))
+const choose = r => { route.value = r; step.value = 0 }
+const h = n => n.h ?? 56
+const mid = n => [n.x + n.w / 2, n.y + h(n) / 2]
+function edgePath([a, b]) {
+  // Straight connectors between box edges, offset so paired edges do not overlap.
+  const A = nodes[a], B = nodes[b]
+  let [x1, y1] = mid(A), [x2, y2] = mid(B)
+  const pair = (a === 'store' || b === 'store') ? 22 : (a === 'mind' || b === 'mind') ? 14 : 0
+  const back = a === 'store' || a === 'runtime' && b === 'mind'
+  if (Math.abs(x1 - x2) > Math.abs(y1 - y2)) {
+    x1 += Math.sign(x2 - x1) * A.w / 2; x2 -= Math.sign(x2 - x1) * B.w / 2
+    y1 += back ? pair : -pair; y2 += back ? pair : -pair
+  } else {
+    y1 += Math.sign(y2 - y1) * h(A) / 2; y2 -= Math.sign(y2 - y1) * h(B) / 2
+    x1 += back ? pair : -pair; x2 += back ? pair : -pair
+  }
+  return { d: `M${x1} ${y1} L${x2} ${y2}`, lx: (x1 + x2) / 2, ly: (y1 + y2) / 2 }
 }
-onBeforeUnmount(stop)
+const motion = ref(false)
+onMounted(() => { motion.value = !matchMedia('(prefers-reduced-motion: reduce)').matches })
 </script>
+
 <template>
-<div class="stage">
-  <div class="controls"><button v-for="key in Object.keys(routes)" :key="key" :aria-pressed="route === key" @click="choose(key)">{{ key }}</button></div>
-  <ol class="flow">
-    <li v-for="([title],i) in steps" :key="route+i" :class="{ active:index === i, passed:index > i }">
-      <button :aria-current="index === i ? 'step' : undefined" @click="go(i)"><span class="dot"></span>{{ title }}</button>
-    </li>
-  </ol>
-  <p class="caption" aria-live="polite"><strong>{{ steps[index][0] }}.</strong> {{ steps[index][1] }}</p>
-  <div class="controls"><button @click="play()">{{ playing ? 'Pause flow' : 'Play flow' }}</button><button :disabled="index===0" @click="go(index-1)">Previous step</button><button :disabled="index===steps.length-1" @click="go(index+1)">Next step</button></div>
-</div>
+  <figure class="stage system">
+    <div class="controls" role="group" aria-label="Choose a path">
+      <button v-for="r in Object.keys(routes)" :key="r" type="button" :aria-pressed="route === r" @click="choose(r)">{{ r }}</button>
+    </div>
+    <svg viewBox="0 0 640 360" role="img" aria-label="The Go runtime at the centre, with the command file, mind worker, store, 3D observer and World Lab around it.">
+      <defs>
+        <marker id="af-arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="context-stroke" /></marker>
+      </defs>
+      <g v-for="(e, k) in edges" :key="k" class="edge" :class="{ lit: lit.has(k), active: active === k, moving: motion && active === k, planned: k === 'propose' || k === 'observe' }">
+        <path :d="edgePath(e).d" marker-end="url(#af-arrow)" />
+        <text :x="edgePath(e).lx" :y="edgePath(e).ly - 7" text-anchor="middle">{{ e[2] }}</text>
+      </g>
+      <g v-for="(n, k) in nodes" :key="k" class="node" :class="{ core: k === 'runtime' }">
+        <rect :x="n.x" :y="n.y" :width="n.w" :height="h(n)" rx="8" />
+        <text :x="n.x + n.w / 2" :y="n.y + h(n) / 2 - 3" text-anchor="middle" class="label">{{ n.label }}</text>
+        <text :x="n.x + n.w / 2" :y="n.y + h(n) / 2 + 14" text-anchor="middle" class="sub">{{ n.sub }}</text>
+      </g>
+    </svg>
+    <ol class="steps">
+      <li v-for="([e, text], i) in routes[route]" :key="route + i" :class="{ on: step === i }">
+        <button type="button" @click="step = i"><strong>{{ edges[e][2] }}.</strong> {{ text }}</button>
+      </li>
+    </ol>
+  </figure>
 </template>
+
 <style scoped>
-.stage [aria-pressed=true] {background:#31563d;color:#fffbed}
-.flow {display:grid;grid-template-columns:repeat(4,1fr);list-style:none;padding:0;margin:32px 0}
-.flow li {position:relative;margin:0;padding:0}
-.flow li:not(:last-child)::before {content:'';position:absolute;top:14px;left:50%;width:100%;border-top:2px solid #9aa994}
-.flow li.passed::before {border-color:#367450}
-.flow button {position:relative;width:100%;background:transparent;border:none;display:grid;justify-items:center;gap:10px;padding:5px;font-weight:600;font-size:.9rem;line-height:1.25}
-.dot {width:19px;height:19px;border-radius:50%;background:#f7f7ed;border:2px solid #8a9984}
-.active .dot {background:#a6542b;border-color:#a6542b;animation:arrive .4s ease-out}.passed .dot {background:#4d7551}
-.caption {min-height:4.3em}
-@keyframes arrive {from {transform:scale(.6)} to {transform:scale(1)}}
-@media(max-width:550px){.flow{grid-template-columns:1fr;gap:6px;margin:18px 0}.flow button{display:flex;justify-content:start;gap:12px}.flow li:not(:last-child)::before{top:17px;left:14px;width:0;height:100%;border-top:0;border-left:2px solid #9aa994}.caption{min-height:6.5em}}
+.system [aria-pressed=true] { background: #31563d; color: #fffbed }
+svg { width: 100%; height: auto; display: block; margin: 12px 0 }
+.node rect { fill: #fbfaf4; stroke: #8a9784; stroke-width: 1.5 }
+.node.core rect { fill: #31563d; stroke: #31563d }
+.label { font-size: 13px; font-weight: 700; fill: #27382a } .sub { font-size: 10.5px; fill: #50604e }
+.core .label, .core .sub { fill: #fffbed }
+.edge path { fill: none; stroke: #c5cbb8; stroke-width: 2 }
+.edge text { font-size: 10.5px; fill: #8a9784 }
+.edge.planned path { stroke-dasharray: 3 4 }
+.edge.lit path { stroke: #6f8a6c } .edge.lit text { fill: #50604e }
+.edge.active path { stroke: #a6542b; stroke-width: 3 } .edge.active text { fill: #a6542b; font-weight: 700 }
+.edge.moving path { stroke-dasharray: 8 6; animation: flow .8s linear infinite }
+@keyframes flow { to { stroke-dashoffset: -14 } }
+.steps { list-style: none; padding: 0; margin: 0; display: grid; gap: 4px }
+.steps li { margin: 0 }
+.steps button { background: none; border: 0; text-align: left; padding: 4px 6px; font: inherit; color: #50604e; cursor: pointer; border-left: 3px solid transparent }
+.steps .on button { color: #27382a; border-left-color: #a6542b; background: #f4f3ea }
 </style>

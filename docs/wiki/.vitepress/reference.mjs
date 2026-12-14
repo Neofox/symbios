@@ -68,7 +68,7 @@ const sources = [
   'docs/superpowers/plans/2026-12-12-world-4-calibration.md', 'cmd/worldlab/vegetation.go',
   'cmd/worldlab/vegetation_verify.go', 'internal/world/vegetation.go', 'internal/world/allocation.go',
   'worlds/fieldlab/manifest.json', 'cmd/worldlab/view.go', 'cmd/worldlab/hydrology.go',
-  'internal/runtime/runtime.go', 'internal/world/rain.go', 'internal/world/soil.go', 'internal/world/waterbudget.go',
+  'internal/runtime/runtime.go', 'internal/world/rain.go', 'internal/world/weather.go', 'internal/world/soil.go', 'internal/world/waterbudget.go',
   'docs/adr/0014-complete-worlds.md', 'contracts/README.md',
   'docs/superpowers/plans/2026-12-11-world-3-soil-and-hydrology.md',
   'docs/superpowers/plans/2026-12-11-world-3-calibration.md',
@@ -131,6 +131,9 @@ function buildReference(root) {
   const assets = JSON.parse(read(assetFile)).assets
   const observation = execFileSync('mise', ['exec', '--', 'go', 'run', './docs/wiki/observe'], { cwd: root, encoding: 'utf8' })
   const obs = JSON.parse(observation)
+  // The installed schedule, save format and opening census, for diagrams and the home page.
+  const facts = execFileSync('mise', ['exec', '--', 'go', 'run', './docs/wiki/observe', '-facts'], { cwd: root, encoding: 'utf8' })
+  writeChanged(join(root, 'docs/wiki/.generated/facts.json'), facts)
   const offered = new Set(obs.availableActions.map(a => a.kind))
   const publicDir = join(root, 'docs/wiki/public/source')
   const gallery = join(root, 'docs/wiki/public/gallery')
