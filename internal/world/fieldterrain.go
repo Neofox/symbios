@@ -172,6 +172,7 @@ func (s *State) rebuildBeds(changed []Cell) {
 	for _, origin := range origins {
 		s.rebuildPatch(origin)
 	}
+	s.releaseBuried(changed)
 	// A floor film follows a contiguous fill at Y=0, never a roof.
 	// Look up only changed floor cells against the final terrain.
 	for _, c := range changed {
@@ -314,6 +315,7 @@ func (s *State) repartition(old, next *fieldPatch) {
 	for j := range old.Zones {
 		s.moveZone(&old.Zones[j], next, zones)
 	}
+	s.unbury(next)
 	for j := range next.Zones {
 		z := &next.Zones[j]
 		// Average the signed residual separately. Adding a roof over
@@ -371,18 +373,24 @@ func (s *State) moveZone(old *fieldZone, next *fieldPatch, zones map[Cell]*field
 		ul = available
 	}
 	if len(kept) == 0 {
-		// If a lower soil was uncovered, it still owns the site's stock.
+		// A bed whose soil a cover leaves in place keeps its equal share
+		// there. If a lower soil was uncovered, it owns the rest.
 		var receivers []*fieldZone
-		for _, bed := range removed {
+		left := old.Nutrients
+		for i, bed := range removed {
 			if c, ok := s.surfaceAfterEdit(bed); ok && zones[c] != nil {
 				receivers = append(receivers, zones[c])
+			} else if s.buriedSoil(bed) {
+				share := bedShare(old.Nutrients, i, len(removed))
+				s.bury(bed, share)
+				left -= share
 			}
 		}
 		if len(receivers) == 0 {
-			s.fields.ExcavatedNutrients += old.Nutrients
+			s.fields.ExcavatedNutrients += left
 		}
 		for i, z := range receivers {
-			z.Nutrients += bedShare(old.Nutrients, i, len(receivers))
+			z.Nutrients += bedShare(left, i, len(receivers))
 		}
 		return
 	}
@@ -651,4 +659,80 @@ func (p *fieldPatch) rainRegions() uint8 {
 		mask |= 1 << bed.region
 	}
 	return mask
+}
+
+func compareBuried(b buriedStock, c Cell) int { return compareBed(b.Bed, c) }
+
+// buriedSoil reports whether c is root-zone soil under another solid.
+func (s *State) buriedSoil(c Cell) bool {
+	v := s.volume
+	if !v.Inside(c.X, c.Y, c.Z) || !v.Inside(c.X, c.Y+1, c.Z) {
+		return false
+	}
+	m := v.At(c.X, c.Y, c.Z)
+	return s.solid(m) && s.bundle.fields.profiles[m].CapacityMm > 0 && s.solid(v.At(c.X, c.Y+1, c.Z))
+}
+
+// bury holds units of a covered bed's stock at that bed.
+func (s *State) bury(bed Cell, units int64) {
+	if units == 0 {
+		return
+	}
+	f := s.fields
+	f.detach()
+	f.labStocks.markSparse()
+	i, ok := slices.BinarySearchFunc(f.Buried, bed, compareBuried)
+	if ok {
+		f.Buried[i].Nutrients += units
+		return
+	}
+	f.Buried = slices.Insert(f.Buried, i, buriedStock{Bed: bed, Nutrients: units})
+}
+
+// unbury returns held stock to the zones of uncovered beds, in zone and
+// bed order.
+func (s *State) unbury(p *fieldPatch) {
+	f := s.fields
+	if len(f.Buried) == 0 {
+		return
+	}
+	for j := range p.Zones {
+		z := &p.Zones[j]
+		for _, bed := range z.beds {
+			if i, ok := slices.BinarySearchFunc(f.Buried, bed, compareBuried); ok {
+				z.Nutrients += f.Buried[i].Nutrients
+				f.Buried = slices.Delete(f.Buried, i, i+1)
+				f.labStocks.markSparse()
+			}
+		}
+	}
+}
+
+// A covered bed whose own soil an edit removed or replaced gives its stock
+// to the soil now supporting the column, or exports it with the last soil.
+func (s *State) releaseBuried(changed []Cell) {
+	f := s.fields
+	if len(f.Buried) == 0 {
+		return
+	}
+	cells := slices.Clone(changed)
+	slices.SortFunc(cells, compareBed)
+	for _, c := range slices.Compact(cells) {
+		i, ok := slices.BinarySearchFunc(f.Buried, c, compareBuried)
+		if !ok || s.buriedSoil(c) {
+			continue
+		}
+		units := f.Buried[i].Nutrients
+		f.Buried = slices.Delete(f.Buried, i, i+1)
+		f.labStocks.markSparse()
+		if top, ok := s.surfaceAfterEdit(c); ok {
+			if j, ok := f.patchIndex(s.bundle.fields.patchKey(top.X, top.Z)); ok {
+				if z := f.editPatch(j).zoneAt(top); z != nil {
+					z.Nutrients += units
+					continue
+				}
+			}
+		}
+		f.ExcavatedNutrients += units
+	}
 }

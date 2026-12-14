@@ -89,6 +89,13 @@ type fieldRecord struct {
 	Patches     []*fieldPatch     `json:"patches"`
 	Active      []patchKey        `json:"active"`
 	Pending     []bedBalance      `json:"pending"` // sites with no receiving surface yet
+	Buried      []buriedStock     `json:"buried"`  // soil stock under a cover, in bed order
+}
+
+// buriedStock is a soil bed's nutrients while a block covers it.
+type buriedStock struct {
+	Bed       Cell  `json:"bed"`
+	Nutrients int64 `json:"nutrients"`
 }
 
 type fieldPatch struct {
@@ -169,6 +176,7 @@ func (f *fieldState) detach() {
 		f.Withdrawals = slices.Clone(f.Withdrawals)
 		f.OpenRates = slices.Clone(f.OpenRates)
 		f.Pending = slices.Clone(f.Pending)
+		f.Buried = slices.Clone(f.Buried)
 		f.Floor = slices.Clone(f.Floor)
 		f.PoolRain = slices.Clone(f.PoolRain)
 		f.Surface.detach()
@@ -337,6 +345,12 @@ func (s *State) restoreFields(r *fieldRecord) error {
 		if _, ok := s.surfaceAfterEdit(c); ok {
 			return fmt.Errorf("world: pending field site %d already has a receiver", i)
 		}
+	}
+	for i, b := range r.Buried {
+		if b.Nutrients <= 0 || b.Nutrients > stockRoom || !s.buriedSoil(b.Bed) || i > 0 && compareBed(r.Buried[i-1].Bed, b.Bed) >= 0 {
+			return fmt.Errorf("world: invalid buried soil stock %d", i)
+		}
+		stockRoom -= b.Nutrients
 	}
 	for i, g := range geometry {
 		p := r.Patches[i]

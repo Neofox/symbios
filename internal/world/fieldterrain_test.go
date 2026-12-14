@@ -523,12 +523,7 @@ func TestW3PendingRefillUnderDeck(t *testing.T) {
 
 // W3 spec: keep nutrients at the site while the support remains. A
 // non-soil cover leaves the soil block in place, so uncovering it must
-// give back the same stock and record no excavation loss.
-//
-// Open (ADR 0016): the plank and stone rows fail. A covered bed has no
-// zone and no persisted record can hold its stock: litter holds need a
-// species that accepts the bed and would book the release as litter
-// return. The fix needs a new checkpoint field, which is format 13.
+// give back the same stock and record no excavation loss (ADR 0016).
 func TestW4CoveredSoilKeepsNutrients(t *testing.T) {
 	bed, cover := Cell{1, 1, 1}, Cell{1, 2, 1}
 	for _, m := range []struct {
@@ -536,9 +531,6 @@ func TestW4CoveredSoilKeepsNutrients(t *testing.T) {
 		mat  uint16
 	}{{"dirt", bt.Dirt}, {"plank", bt.Plank}, {"stone", bt.Stone}} {
 		t.Run(m.name, func(t *testing.T) {
-			if m.mat != bt.Dirt {
-				t.Skip("open: a non-soil cover books the bed's nutrients as excavated (ADR 0016)")
-			}
 			s := rootWorld(t, 500, 7, rootID)
 			if !s.Remove(rootID) {
 				t.Fatal("remove owner")
@@ -561,6 +553,200 @@ func TestW4CoveredSoilKeepsNutrients(t *testing.T) {
 			}
 			if got := s.WaterBudget(); got.ExcavatedNutrients != 0 || got.NutrientResidual != 0 {
 				t.Fatal(got)
+			}
+		})
+	}
+}
+
+// requireSoilClosed checks both field identities and the excavation loss.
+func requireSoilClosed(t *testing.T, s *State, excavated int64) {
+	t.Helper()
+	if err := s.CheckFieldBalances(); err != nil {
+		t.Fatal(err)
+	}
+	if b := s.WaterBudget(); b.ExcavatedNutrients != excavated || b.NutrientResidual != 0 || b.ReturnedNutrients != 0 {
+		t.Fatalf("excavated %d (want %d), returned %d, residual %d", b.ExcavatedNutrients, excavated, b.ReturnedNutrients, b.NutrientResidual)
+	}
+}
+
+func zoneNutrients(t *testing.T, s *State, bed Cell) int64 {
+	t.Helper()
+	z := terrainPatch(t, s, bed).zoneAt(bed)
+	if z == nil {
+		t.Fatalf("no zone at %v", bed)
+	}
+	return z.Nutrients
+}
+
+func bareBeds(t *testing.T, ids ...contracts.EntityID) *State {
+	t.Helper()
+	s := rootWorld(t, 500, 7, ids...)
+	for _, id := range ids {
+		if !s.Remove(id) {
+			t.Fatal("remove owner", id)
+		}
+	}
+	return s
+}
+
+func TestW4BuriedSoilStock(t *testing.T) {
+	bed, cover, deck := Cell{1, 1, 1}, Cell{1, 2, 1}, Cell{1, 3, 1}
+	t.Run("cover twice", func(t *testing.T) {
+		s := bareBeds(t, rootID)
+		want := zoneNutrients(t, s, bed)
+		stampTerrain(t, s, cellWrite{C: cover, M: bt.Plank})
+		stampTerrain(t, s, cellWrite{C: deck, M: bt.Plank})
+		requireSoilClosed(t, s, 0)
+		s = requireRestores(t, s, "two covers")
+		stampTerrain(t, s, cellWrite{C: deck, M: air})
+		requireSoilClosed(t, s, 0)
+		stampTerrain(t, s, cellWrite{C: cover, M: air})
+		if got := zoneNutrients(t, s, bed); got != want || len(s.fields.Buried) != 0 {
+			t.Fatalf("uncovered bed has %d, want %d", got, want)
+		}
+		requireSoilClosed(t, s, 0)
+	})
+	t.Run("dirt over the cover", func(t *testing.T) {
+		s := bareBeds(t, rootID)
+		want := zoneNutrients(t, s, bed)
+		stampTerrain(t, s, cellWrite{C: cover, M: bt.Plank})
+		stampTerrain(t, s, cellWrite{C: deck, M: bt.Dirt})
+		// A newly placed block cannot inherit the stock below the plank.
+		if got := zoneNutrients(t, s, deck); got != 0 {
+			t.Fatalf("new top soil took %d units", got)
+		}
+		requireSoilClosed(t, s, 0)
+		s = requireRestores(t, s, "dirt on the deck")
+		stampTerrain(t, s, cellWrite{C: deck, M: air}, cellWrite{C: cover, M: air})
+		if got := zoneNutrients(t, s, bed); got != want {
+			t.Fatalf("uncovered bed has %d, want %d", got, want)
+		}
+		requireSoilClosed(t, s, 0)
+	})
+	t.Run("dug out under the cover", func(t *testing.T) {
+		s := bareBeds(t, rootID)
+		want := zoneNutrients(t, s, bed)
+		stampTerrain(t, s, cellWrite{C: cover, M: bt.Plank})
+		s = requireRestores(t, s, "covered")
+		stampTerrain(t, s, cellWrite{C: bed, M: air})
+		if len(s.fields.Buried) != 0 {
+			t.Fatal("record outlived its soil", s.fields.Buried)
+		}
+		requireSoilClosed(t, s, want)
+		requireRestores(t, s, "dug out")
+	})
+	t.Run("dug out onto lower soil", func(t *testing.T) {
+		top, lower := Cell{15, 2, 6}, Cell{15, 1, 6}
+		s := soilEditState(t, 0, map[Cell]contracts.BlockMaterialSlug{lower: "loam", top: "loam"}, false)
+		want := zoneNutrients(t, s, top)
+		if want == 0 {
+			t.Fatal("fixture bed has no nutrients")
+		}
+		stampTerrain(t, s, cellWrite{C: Cell{15, 3, 6}, M: bt.Stone})
+		if len(s.fields.Buried) != 1 || s.fields.Buried[0] != (buriedStock{Bed: top, Nutrients: want}) {
+			t.Fatal(s.fields.Buried)
+		}
+		stampTerrain(t, s, cellWrite{C: top, M: air})
+		if got := zoneNutrients(t, s, lower); got != want || len(s.fields.Buried) != 0 {
+			t.Fatalf("lower soil has %d, want %d, records %v", got, want, s.fields.Buried)
+		}
+		requireSoilClosed(t, s, 0)
+		requireRestores(t, s, "lower soil")
+	})
+	t.Run("soil replaced under the cover", func(t *testing.T) {
+		s := bareBeds(t, rootID)
+		want := zoneNutrients(t, s, bed)
+		stampTerrain(t, s, cellWrite{C: cover, M: bt.Plank})
+		stampTerrain(t, s, cellWrite{C: bed, M: bt.Stone})
+		if len(s.fields.Buried) != 0 {
+			t.Fatal("record outlived its soil", s.fields.Buried)
+		}
+		requireSoilClosed(t, s, want)
+	})
+	t.Run("partial cover", func(t *testing.T) {
+		other := Cell{1, 1, 2}
+		s := bareBeds(t, "ent_aaa", "ent_bbb")
+		want := zoneNutrients(t, s, bed)
+		if want != 14 {
+			t.Fatalf("expected one two-bed zone with 14 units, got %d", want)
+		}
+		// The rest of the zone keeps the whole stock.
+		stampTerrain(t, s, cellWrite{C: cover, M: bt.Plank})
+		if got := zoneNutrients(t, s, other); got != want || len(s.fields.Buried) != 0 {
+			t.Fatalf("remaining bed has %d, records %v", got, s.fields.Buried)
+		}
+		requireSoilClosed(t, s, 0)
+		// Covering the last bed holds the stock there.
+		stampTerrain(t, s, cellWrite{C: Cell{1, 2, 2}, M: bt.Plank})
+		if len(s.fields.Buried) != 1 || s.fields.Buried[0] != (buriedStock{Bed: other, Nutrients: want}) {
+			t.Fatal(s.fields.Buried)
+		}
+		requireSoilClosed(t, s, 0)
+		s = requireRestores(t, s, "both covered")
+		stampTerrain(t, s, cellWrite{C: cover, M: air})
+		if got := zoneNutrients(t, s, bed); got != 0 {
+			t.Fatalf("first bed took %d units held under the other", got)
+		}
+		stampTerrain(t, s, cellWrite{C: Cell{1, 2, 2}, M: air})
+		if got := zoneNutrients(t, s, bed); got != want || len(s.fields.Buried) != 0 {
+			t.Fatalf("rejoined zone has %d, want %d", got, want)
+		}
+		requireSoilClosed(t, s, 0)
+	})
+	t.Run("held litter", func(t *testing.T) {
+		s, d := budgetLitter(t)
+		if !s.Remove(rootID) {
+			t.Fatal("remove owner")
+		}
+		support := cellOf(s.plants.Litter[0].Support)
+		stock := zoneNutrients(t, s, support)
+		stampTerrain(t, s, cellWrite{C: Cell{support.X, support.Y + 1, support.Z}, M: bt.Plank})
+		requireSoilStep(t, s.decayLitter(d))
+		if l := s.plants.Litter[0]; l.Held != 2 || s.fields.ReturnedNutrients != 0 || s.WaterBudget().ExcavatedNutrients != 0 {
+			t.Fatal(l, s.WaterBudget())
+		}
+		requireSoilStep(t, s.checkPlantBalance())
+		s = requireRestores(t, s, "stock and litter held")
+		stampTerrain(t, s, cellWrite{C: Cell{support.X, support.Y + 1, support.Z}, M: air})
+		if got := zoneNutrients(t, s, support); got != stock {
+			t.Fatalf("uncovered bed has %d, want %d before the litter returns", got, stock)
+		}
+		requireSoilStep(t, s.decayLitter(1))
+		if got := zoneNutrients(t, s, support); got != stock+2 || s.fields.ReturnedNutrients != 2 || len(s.plants.Litter) != 0 {
+			t.Fatalf("bed has %d after the litter return, want %d", got, stock+2)
+		}
+		requireSoilStep(t, s.checkPlantBalance())
+	})
+}
+
+func TestW4BuriedSoilStockCorruption(t *testing.T) {
+	s := bareBeds(t, "ent_aaa", "ent_bbb")
+	stampTerrain(t, s, cellWrite{C: Cell{1, 2, 1}, M: bt.Plank}, cellWrite{C: Cell{1, 2, 2}, M: bt.Plank})
+	if len(s.fields.Buried) != 2 {
+		t.Fatal(s.fields.Buried)
+	}
+	requireRestores(t, s, "two records")
+	for _, tc := range []struct {
+		name    string
+		corrupt func(b []buriedStock) []buriedStock
+	}{
+		{"duplicate", func(b []buriedStock) []buriedStock { return []buriedStock{b[0], b[0]} }},
+		{"unordered", func(b []buriedStock) []buriedStock { return []buriedStock{b[1], b[0]} }},
+		{"zero", func(b []buriedStock) []buriedStock { b[0].Nutrients = 0; return b }},
+		{"exposed bed", func(b []buriedStock) []buriedStock { b[0].Bed.Y++; return b }},
+		{"air", func(b []buriedStock) []buriedStock { b[0].Bed.Y--; return b }},
+		{"unbalanced", func(b []buriedStock) []buriedStock { b[0].Nutrients++; return b }},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			w := s.Clone()
+			w.fields.detach()
+			w.fields.Buried = tc.corrupt(slices.Clone(w.fields.Buried))
+			raw, err := w.MarshalCheckpoint()
+			if err != nil {
+				t.Fatal(err)
+			}
+			if _, err = RestoreCheckpoint(raw, w.bundle); err == nil {
+				t.Fatal("accepted a corrupt buried record")
 			}
 		})
 	}

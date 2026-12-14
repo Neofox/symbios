@@ -156,6 +156,9 @@ func (f *fieldState) measuredStock() labStock {
 		for _, floor := range f.Floor {
 			a.sparse.ml += floor.ML
 		}
+		for _, site := range f.Buried {
+			a.sparse.nutrients += site.Nutrients
+		}
 		a.sparseChanged = false
 	}
 	stock := a.total

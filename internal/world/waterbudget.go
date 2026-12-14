@@ -89,6 +89,10 @@ func (s *State) WaterBudget() WaterBudget {
 	for _, site := range f.Floor {
 		b.FilmML += site.ML
 	}
+	// Stock held under a cover is still soil at its site.
+	for _, site := range f.Buried {
+		b.AvailableNutrients += site.Nutrients
+	}
 	// Offers are holds on supported films. Count their waiting
 	// volume only in the diagnostic, never a second time in storage.
 	for _, offer := range f.Pools {
