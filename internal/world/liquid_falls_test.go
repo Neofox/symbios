@@ -333,6 +333,7 @@ func TestDryLipSharesStepCapWithFall(t *testing.T) {
 		{"merge into pool", true, false, false},
 		{"merge into spring", true, true, false},
 		{"spring with spare outlet", true, true, true},
+		{"pool with spare outlet", true, false, true},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			cells := map[Cell]uint16{}
@@ -381,15 +382,25 @@ func TestDryLipSharesStepCapWithFall(t *testing.T) {
 			// A third lip leaves room for the spring's own 200 L supply.
 			// Its two dry landings get one third each. B's release used
 			// lip capacity but did not use up the spring's inflow.
-			share := int64(0)
-			if tc.extra {
-				share = 200 / 3
+			var shares [2]int64
+			if tc.extra && tc.spring {
+				shares = [2]int64{200 / 3, 200 / 3}
+			} else if tc.extra {
+				// A finite union's third lip leaves 625 L of the step's
+				// capacity. Its 332 L excess is less than an equal share
+				// of the supply before B's release, so the first dry lip
+				// the pass pops takes all of it and the union rests at its
+				// spill level.
+				shares = [2]int64{332, 0}
+				if b := bodyOf(t, s, a.ID); b.LevelMm != 2375 {
+					t.Fatalf("union at %d mm, want its spill level", b.LevelMm)
+				}
 			}
-			for _, c := range []Cell{{22, 2, 10}, {4, 2, 12}} {
+			for i, c := range []Cell{{22, 2, 10}, {4, 2, 12}} {
 				x := s.liquids.index
 				slot := x.slotAt(c)
-				if (slot == 0 && share != 0) || (slot != 0 && x.litersOf(slot) != share) {
-					t.Fatalf("landing %v, want %d L: %s", c, share, jsonOf(t, s.volume.Water()))
+				if (slot == 0 && shares[i] != 0) || (slot != 0 && x.litersOf(slot) != shares[i]) {
+					t.Fatalf("landing %v, want %d L: %s", c, shares[i], jsonOf(t, s.volume.Water()))
 				}
 			}
 			requireRestores(t, s, "after the spill")
