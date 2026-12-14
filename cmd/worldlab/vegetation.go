@@ -121,6 +121,8 @@ func vegetationNow() time.Time      { return time.Unix(1800000000, 0) }
 func digest(raw []byte) c.LabDigest { return c.LabDigest(fmt.Sprintf("%x", sha256.Sum256(raw))) }
 
 type vegetationRun struct {
+	// Supplemental observations in paired ground experiments.
+	observe                    func(*world.State, []c.WorldEvent) error
 	data                       runtime.WorldData
 	in                         runtime.LabInputs
 	report                     c.LabReport
@@ -147,6 +149,10 @@ func prepareVegetation(name, arm string, seed uint64, end, period c.Tick) (*vege
 	if err != nil {
 		return nil, err
 	}
+	return prepareVegetationRun(name, arm, d, in, end, period, nil)
+}
+
+func prepareVegetationRun(name, arm string, d runtime.WorldData, in runtime.LabInputs, end, period c.Tick, fixed []c.LabComparisonRegion) (*vegetationRun, error) {
 	_, duration := vegetationDesign(name)
 	r := newTrial(design{name: name}, arm, d, in, end, period, "").report
 	r.Experiment.Trace = in.Trace
@@ -168,6 +174,10 @@ func prepareVegetation(name, arm string, seed uint64, end, period c.Tick) (*vege
 	}
 	sched, err := runtime.RunLabWithInputs(d, 0, vegetationNow, in, func(s *world.State, _ []c.WorldEvent) error {
 		a.cadence = c.Tick((world.SoilSystem{}).Cadence(s))
+		if fixed != nil {
+			inputs.Regions = fixed
+			return nil
+		}
 		regions, e := vegetationRegions(name, arm, d, s)
 		inputs.Regions = regions
 		return e
@@ -199,6 +209,10 @@ func prepareVegetation(name, arm string, seed uint64, end, period c.Tick) (*vege
 	// Action comparisons include the prescribed completion ticks, even
 	// for matched rejection controls with no inventory transaction.
 	switch name {
+	case "forest-basins":
+		if len(in.Commands) > 0 {
+			pin(21)
+		} // inspect the newly exposed terrain
 	case "grove":
 		pin(81)
 		pin(181)
@@ -319,6 +333,11 @@ func (a *vegetationRun) fail(t c.Tick, pos *c.BlockPos, rule, detail string) {
 func (a *vegetationRun) visit(s *world.State, events []c.WorldEvent) error {
 	t := s.Tick
 	a.last = t
+	if a.observe != nil && (len(events) > 0 || t%a.cadence == 0) {
+		if err := a.observe(s, events); err != nil {
+			return err
+		}
+	}
 	visits := s.LabPlantVisits()
 	if t == a.cadence {
 		a.firstVisits = visits

@@ -38,13 +38,18 @@ func (l *geologyLog) Write(p []byte) (int, error) {
 func runGeology(args []string, log io.Writer) error {
 	f := flag.NewFlagSet("geology", flag.ContinueOnError)
 	f.SetOutput(log)
-	name := f.String("case", "", "prospect, gather or scarcity")
+	name := f.String("case", "", "prospect, gather, scarcity or ecology")
+	out := f.String("out", "", "ecology evidence directory (default a new temporary directory)")
+	ticks := f.Int64("ticks", int64(groundEnd), "ecology pilot length (default three years)")
 	seed := f.Int64("seed", -1, "world seed (20261207 for the installed island)")
 	if err := f.Parse(args); err != nil {
 		return err
 	}
-	if f.NArg() != 0 || *seed < 0 || *seed > 1<<53-1 || (*name != "prospect" && *name != "gather" && *name != "scarcity") {
-		return fmt.Errorf("geology requires -case prospect|gather|scarcity -seed N")
+	if f.NArg() == 0 && *seed >= 0 && *seed <= 1<<53-1 && *name == "ecology" {
+		return runGround(uint64(*seed), c.Tick(*ticks), *out, log)
+	}
+	if f.NArg() != 0 || *seed < 0 || *seed > 1<<53-1 || *out != "" || *ticks != int64(groundEnd) || (*name != "prospect" && *name != "gather" && *name != "scarcity") {
+		return fmt.Errorf("geology requires -case prospect|gather|scarcity|ecology -seed N")
 	}
 	if *name == "scarcity" {
 		t, err := scarcityTrip(*seed)
