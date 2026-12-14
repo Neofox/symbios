@@ -99,7 +99,13 @@ to, by ID. When two bodies merge, the survivor inherits the capacity both
 used, minus what either sent the other in that step (`mergeSpill`). Body
 IDs are resolved through the step's earlier merges. That water never left
 the union and was never debited from it. A spring's own release still
-counts against its inflow. Everything else in law 7 is unchanged:
+counts against its inflow. So when a spring falls into a pool and absorbs
+it in the same step, the union's used capacity can drop below the spring's
+own release, while its dry pours stay bounded by supply minus that
+release. This errs on the conservative side.
+`TestMergeSpillKeepsSpringOwnRelease` and the spring row of
+`TestClosedFallMergeSharesDryLips` pin it. Everything else in law 7 is
+unchanged:
 
 - the per-lip cap;
 - the shared step allowance;
@@ -117,10 +123,18 @@ block fingerprint or restart check in the suite. Unpinned private state
 hashes change with format 13. So does the World Lab input identity,
 because it includes the checkpoint format. No existing fixture has an idle
 owner without reserve beside a neighbour that takes the zone's last unit.
-No fixture closes a fall and pours dry in the same step. The island and
-hydrology digests did not move. So the suite does not show whether the
-liquid path is live on Genesis Island. The long island and basin runs must
-be repeated before anyone relies on them.
+
+The liquid law 8 merge path is live on Genesis Island. On the island, the
+breach tests (`TestBreachScriptCompletes`, `TestBreachRestartMidDrain`,
+`TestBreachCheckpointMidDrain`, `TestBreachOpensAWaterfall`) merge a
+union whose two sides sent each other water in the same step: 200 L when
+the lake absorbs the pool its breach formed. `TestW4Cases*`,
+`TestW3LayoutsBasinSources` and `TestWaterIsConserved` also merge with
+nonzero internal transfers, for example 625 L into a river. Law 8 lowers
+the survivor's used capacity in each of those steps. Only a dry pour in
+the same step changes the outcome, and no island or hydrology fixture
+reaches that case, so their digests did not move. The long island and
+basin runs must be repeated before anyone relies on them.
 
 ## Consequences
 
@@ -155,13 +169,6 @@ be repeated before anyone relies on them.
 
 ## Open
 
-- **A spring as the merging source is untested.** The new test covers a
-  finite source and a finite target, with each one surviving. Consider a
-  spring that falls into a pool and absorbs it in the same step. Its
-  shared `total` drops by the internal transfer. Its `own` counter still
-  includes that release, so its later dry pours stay limited by its
-  inflow. This direction errs on the conservative side, and no test pins
-  it.
 - **Basin and island evidence.** Rerun the three-year `forest-basins`
   comparison on the five known seeds (20261207, 20261208, 20261211,
   20261219, 20261220) under these laws. Do not use unseen validation seeds.
