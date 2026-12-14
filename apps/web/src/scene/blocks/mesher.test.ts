@@ -522,6 +522,74 @@ describe("block mesh look", () => {
   const fineCov = coverage(all.fine, d.origin);
   const coarseCov = coverage(all.coarse, d.origin);
 
+  it("tiles each near mosaic top and side in two tones, without gaps, overlaps or raised edges", () => {
+    const pos = [15, 4, 5] as const;
+    const tile = new Dense({ x: 32, y: 16, z: 16 }).set(...pos, "iron_mosaic");
+    const { fine, coarse } = meshChunk(tile.store(), 0, LOOKS);
+    expect(fine.bounds).toEqual(coarse.bounds);
+    expect(coarse.quadCount).toBe(6);
+    const [iron, slate] = BLOCK_LOOKS.iron_mosaic!.ramp!;
+    for (const f of [TOP, 0, 1, 4, 5]) {
+      const pixels = new Array<string>(64).fill("");
+      for (const quad of quads([fine], tile.origin)) {
+        if (quad.face !== f) continue;
+        const { axis, plane, a, b, lo, hi } = extent(quad);
+        expect(plane).toBe(pos[axis]! + (FACE_SIGN[f]! > 0 ? 1 : 0));
+        const x = (lo[0] - pos[a]!) * 8, y = (lo[1] - pos[b]!) * 8;
+        const endX = (hi[0] - pos[a]!) * 8, endY = (hi[1] - pos[b]!) * 8;
+        expect([x, y, endX, endY].every(Number.isInteger)).toBe(true);
+        for (let v = y; v < endY; v++)
+          for (let u = x; u < endX; u++) {
+            expect(pixels[u + v * 8]).toBe("");
+            pixels[u + v * 8] = LOOKS.tones[quad.tone]!;
+          }
+      }
+      expect(new Set(pixels), `face ${f}`).toEqual(new Set([iron, slate]));
+      expect(pixels.filter((tone) => tone === iron).length).toBeGreaterThanOrEqual(12);
+      expect(pixels.filter((tone) => tone === slate).length).toBeGreaterThanOrEqual(12);
+      for (let i = 0; i < 64; i++) expect(pixels[i]).toBe(pixels[(i % 8) * 8 + 7 - Math.floor(i / 8)]);
+    }
+  });
+
+  it("repeats the inlay on adjacent blocks across a seam and leaves neighbouring stone alone", () => {
+    const row = new Dense({ x: 32, y: 16, z: 16 }).box(14, 4, 5, 16, 4, 5, "iron_mosaic").set(17, 4, 5, "cut_stone");
+    const store = row.store();
+    const { fine, coarse } = meshAll(store);
+    for (const level of [fine, coarse]) {
+      const { area, tones } = coverage(level, row.origin);
+      expect(new Set(area.keys())).toEqual(exposedFaces(row));
+      for (const a of area.values()) expect(a).toBe(1);
+      for (const x of [14, 15, 16, 17])
+        expect(tones.get(keyOf(TOP, { x, y: 4, z: 5 }))!.size).toBe(level === fine && x !== 17 ? 2 : 1);
+    }
+    // Substitute a plain look without changing the world. Only the near mosaic should change.
+    const { top, side } = BLOCK_LOOKS.iron_mosaic!;
+    const plain = compileLooks(islandRules().materials, { ...BLOCK_LOOKS, iron_mosaic: { top, side } });
+    const control = meshAll(store, plain);
+    expect(coarse).toEqual(control.coarse);
+    const stone = (meshes: BlockMesh[]) => [...quads(meshes, row.origin)]
+      .filter((q) => q.corners.every(([x]) => x >= 17))
+      .map((q) => [q.face, q.corners, q.mesh.colors.slice(q.q * 12, q.q * 12 + 12)]);
+    expect(stone(fine)).toEqual(stone(control.fine));
+  });
+
+  it("shades the inlay with wet contact and corner AO from the next chunk", () => {
+    const tile = new Dense({ x: 32, y: 16, z: 16 }).set(15, 4, 5, "iron_mosaic")
+      .set(16, 4, 5, "water").set(16, 5, 6, "stone");
+    const { fine } = meshChunk(tile.store(300), 0, LOOKS);
+    const tones = new Set<number>();
+    for (const quad of quads([fine], tile.origin)) {
+      if (quad.face !== TOP) continue;
+      tones.add(quad.tone);
+      quad.corners.forEach(([x, , z], k) => {
+        // Only (16, 6) is occluded. The other half beyond the bright diagonal stays clear.
+        const occlusion = Math.max(0, x + z - 21) * (1 - AO_CURVE[2]);
+        expect(shade(LOOKS, quad, k)).toBeCloseTo(WET_SHADE * (1 - occlusion), 6);
+      });
+    }
+    expect(tones.size).toBe(2);
+  });
+
   it("paints each block face one base tone per level, from its material's tones", () => {
     for (const [label, cov] of [["fine", fineCov], ["coarse", coarseCov]] as const)
       for (const [key, tones] of cov.tones) {

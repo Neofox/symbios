@@ -9,6 +9,7 @@
  *   layers anchored to block y, so strata line up across columns, chunks and regions;
  * - grass-type top blocks carry a lip of LIP_VOXELS art voxels on their exposed sides, drawn as
  *   face colour only (it never adds geometry, so it cannot move feet or collision);
+ * - inlaid masonry repeats a flush diamond on near tops and sides, keeping the plain far tones;
  * - no per-block noise; lighting detail is baked corner AO only.
  *
  * Tones are names of the Symbios palette (assets/source/palette.json) or "#rrggbb" literals.
@@ -32,6 +33,8 @@ export interface BlockLookSource {
   readonly farTop?: string;
   /** A building material's ramp ends, light then dark; the hue test reads these. */
   readonly ramp?: readonly [string, string];
+  /** Near-level diamond, inlay then backing. */
+  readonly diamond?: readonly [string, string];
 }
 
 /** Block layers per side band. */
@@ -91,7 +94,7 @@ export const BLOCK_LOOKS: Readonly<Record<string, BlockLookSource>> = {
   coal: { top: ["#363945"], side: ["#252836", "#161a26"] },
   iron_ore: { top: ["#ed9055"], side: ["#da7038", "#ba492d"] },
   gemstone: { top: ["#57f4d6"], side: ["#24c6b6", "#12849b"] },
-  iron_mosaic: built(RAMPS.iron_mosaic),
+  iron_mosaic: { ...built(RAMPS.iron_mosaic), diamond: RAMPS.iron_mosaic },
   ore: { top: ["ore.iron"], side: ["ore.iron", "ore.iron_dark"] },
   path: { top: ["path.mid"], side: SOIL },
   tilled_soil: { top: ["soil.tilled", "soil.wet"], side: SOIL, pattern: "rows", farTop: "soil.tilled_dark" },
