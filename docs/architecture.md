@@ -402,7 +402,7 @@ Wave 0B added `assets/` and `apps/web/src/scene/`. Firmware belongs to Wave 1F a
   - observer protocol client.
 - **Not implemented, by design:**
   - simulation systems (1A);
-  - ~~durable event log and checkpoints (1B)~~: **done** in W1 (2026-12-11): per-tick commits to the Postgres `WorldLog` or the file store (`SYMBIOS_STORE`), checkpoint v8, the multi-rate kernel, and restart by restore and replay into a new epoch ([ADR 0008](adr/0008-persistence-and-migrations.md#amended-2026-12-11-w1-the-durable-world-log));
+  - ~~durable event log and checkpoints (1B)~~: **done** in W1 (2026-12-11): per-tick commits to the Postgres `WorldLog` or the file store (`SYMBIOS_STORE`), checkpoint v8 at the time (format 12 today; see the current recovery boundary above), the multi-rate kernel, and restart by restore and replay into a new epoch ([ADR 0008](adr/0008-persistence-and-migrations.md#amended-2026-12-11-w1-the-durable-world-log));
   - the scheduler and WebSocket stream (1D);
   - the renderer (0B);
   - panels (1E);
