@@ -42,15 +42,20 @@ entry per bed. Edits move stock as follows:
 
 - **A cover removes a whole zone.** Each removed bed's equal share
   (`bedShare`) is handled in this order:
-  - if a soil zone now supports the column (a dirt cover), the share goes
-    to that zone, as before;
+  - if the bed's own soil is still in place and only soil lies between it
+    and the new top of its column (dirt placed directly on it), the share
+    goes to the zone at that top, as before;
   - otherwise, if the bed's own soil is still in place under a solid, the
-    share stays at the bed as a `buried` entry;
-  - any other share goes to the receiving zones, or is exported as
-    `ExcavatedNutrients` when there are none, also as before.
+    share stays at the bed as a `buried` entry, even when soil tops a
+    plank or stone cover, and whether that soil came first, last or in
+    the same edit;
+  - a bed whose own soil the edit removed gives its share to the zone now
+    supporting its column, or exports it as `ExcavatedNutrients` when there
+    is none, also as before.
 - **A cover removes only part of a zone.** The rest of the zone keeps the
   whole stock, as before. If the last bed is covered later, its entry holds
-  the stock of the whole former zone.
+  the stock of the whole former zone. Where the stock ends up therefore
+  depends on the order of the covers.
 - **Uncovering.** When a bed with an entry becomes a zone bed again, its
   zone takes the stock back, in zone and bed order, and the entry is
   removed.
