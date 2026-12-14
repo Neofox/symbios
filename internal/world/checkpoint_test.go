@@ -88,7 +88,7 @@ func TestCheckpointCarriesScheduleProtocolAndCursor(t *testing.T) {
 		t.Fatalf("version %d (const %d), protocol %q, eventCursor %d", head.Version, CheckpointVersion, head.Protocol, head.EventCursor)
 	}
 	wantJSON := []map[string]any{
-		{"name": "liquids", "version": 7.0, "cadence": 5.0, "phase": 0.0},
+		{"name": "liquids", "version": 8.0, "cadence": 5.0, "phase": 0.0},
 		{"name": "actions", "version": 3.0, "cadence": 1.0, "phase": 0.0},
 	}
 	if !reflect.DeepEqual(head.Schedule, wantJSON) {
@@ -98,7 +98,7 @@ func TestCheckpointCarriesScheduleProtocolAndCursor(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got, want := r.schedule, []ScheduleEntry{{"liquids", 7, 5, 0}, {"actions", 3, 1, 0}}; !reflect.DeepEqual(got, want) {
+	if got, want := r.schedule, []ScheduleEntry{{"liquids", 8, 5, 0}, {"actions", 3, 1, 0}}; !reflect.DeepEqual(got, want) {
 		t.Fatalf("restored schedule %v, want %v", got, want)
 	}
 	if r.DurableCursor() != 42 {
@@ -247,7 +247,8 @@ func TestKernelRefusesAChangedSchedule(t *testing.T) {
 		{"rounded depth", liquidsAs{version: 4}, "version 4"},
 		{"buried bed routing", liquidsAs{version: 5}, "version 5"},
 		{"separate spill allowances", liquidsAs{version: 6}, "version 6"},
-		{"phase", liquidsAs{version: 7, phase: 1}, "phase 1"},
+		{"merged spill counts internal transfers", liquidsAs{version: 7}, "version 7"},
+		{"phase", liquidsAs{version: 8, phase: 1}, "phase 1"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			r := restore(b)
@@ -260,7 +261,7 @@ func TestKernelRefusesAChangedSchedule(t *testing.T) {
 					t.Errorf("error %q does not name %s", err, w)
 				}
 			}
-			if want := []ScheduleEntry{{"liquids", 7, 5, 0}, {"actions", 3, 1, 0}}; !reflect.DeepEqual(r.schedule, want) {
+			if want := []ScheduleEntry{{"liquids", 8, 5, 0}, {"actions", 3, 1, 0}}; !reflect.DeepEqual(r.schedule, want) {
 				t.Errorf("a refused kernel rewrote the schedule: %v", r.schedule)
 			}
 		})

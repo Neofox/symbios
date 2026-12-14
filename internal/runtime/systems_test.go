@@ -160,8 +160,8 @@ func TestW4Schedule(t *testing.T) {
 	want := []world.ScheduleEntry{
 		{Name: "weather", Version: 1, Cadence: 3000},
 		{Name: "rain", Version: 2, Cadence: 5},
-		{Name: "soil", Version: 3, Cadence: 3000},
-		{Name: "liquids", Version: 7, Cadence: 5},
+		{Name: "soil", Version: 4, Cadence: 3000},
+		{Name: "liquids", Version: 8, Cadence: 5},
 		{Name: "vegetation", Version: 2, Cadence: 3000},
 		{Name: "actions", Version: 3, Cadence: 1},
 	}

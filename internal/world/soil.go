@@ -13,7 +13,7 @@ type SoilSystem struct{}
 
 func (SoilSystem) Name() string { return "soil" }
 func (SoilSystem) Spec() SystemSpec {
-	return SystemSpec{Version: 3, After: []string{"rain"},
+	return SystemSpec{Version: 4, After: []string{"rain"},
 		Reads:  []Facet{FacetWeather, FacetBlocks, FacetLiquids, FacetEntities, FacetFields, FacetVegetation},
 		Writes: []Facet{FacetFields, FacetVegetation}}
 }
