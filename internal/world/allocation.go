@@ -147,6 +147,12 @@ func (s *State) allocateRoots(dtMS int64) error {
 		if water == nil || nutrients == nil {
 			return fmt.Errorf("world: invalid root allocation at %v", g.zone.Bed)
 		}
+		// Supply sees the stock left after every grant in the zone, so an
+		// owner's place in ID order cannot hide a neighbour's withdrawal.
+		left := g.zone.Nutrients
+		for _, n := range nutrients {
+			left -= n
+		}
 		for j, i := range g.owners {
 			p := &s.plants.Records[i]
 			if water[j] > waterRoom || nutrients[j] > nutrientRoom || nutrients[j] > fieldLimit-p.NutrientReserve {
@@ -160,7 +166,7 @@ func (s *State) allocateRoots(dtMS int64) error {
 			r.CompetingNutrients = nutrientTotal - r.NutrientsRequested
 			sp := s.bundle.species[p.Species]
 			st := sp.stages[p.Stage]
-			r.nutrition = r.nutrientSupply(st, p.NutrientReserve)
+			r.nutrition = r.nutrientSupply(st, p.NutrientReserve, left)
 			r.updateCondition(r.opening, dtMS, s.StepMillis, sp, st)
 		}
 	}

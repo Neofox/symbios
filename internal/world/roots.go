@@ -84,13 +84,14 @@ func (r *rootRecord) updateCondition(soil FieldSample, dtMS, stepMS int64, sp *s
 
 // A missed withdrawal can be buffered by free reserves. A zero request
 // between integer draws cannot feed a plant whose bed and reserves are
-// both empty. Freeze the result before maintenance and stage costs.
-func (r *rootRecord) nutrientSupply(st *contracts.StageProfile, reserve int64) int64 {
+// both empty. left is the zone's stock after every grant of this
+// interval. Freeze the result before maintenance and stage costs.
+func (r *rootRecord) nutrientSupply(st *contracts.StageProfile, reserve, left int64) int64 {
 	if st.NutrientsPerDay == 0 {
 		return 1000
 	}
 	available := reserve + r.NutrientsTaken
-	if r.NutrientsRequested == 0 && available == 0 && r.opening.Nutrients == 0 {
+	if r.NutrientsRequested == 0 && available == 0 && left == 0 {
 		return 0
 	}
 	return grantFraction(min(available, r.NutrientsRequested), r.NutrientsRequested)

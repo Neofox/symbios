@@ -4,6 +4,8 @@ import (
 	"bytes"
 	"slices"
 	"testing"
+
+	"symbios/generated/go/contracts"
 )
 
 func TestW41Nutrition(t *testing.T) {
@@ -166,8 +168,63 @@ func TestW41NoTurnoverFromPrepaidProducts(t *testing.T) {
 	}
 	zero := *st
 	zero.NutrientsPerDay = 0
-	if p.nutrientSupply(&zero, 0) != 1000 || p.nutrientSupply(st, 0) != 0 {
+	if p.nutrientSupply(&zero, 0, 0) != 1000 || p.nutrientSupply(st, 0, 0) != 0 {
 		t.Fatal("zero-rate stage or prepaid products influenced nutrition")
 	}
 	requireSoilStep(t, s.checkPlantBalance())
+}
+
+// A neighbour's grant in the same interval can empty a shared zone. A
+// stage between integer draws with no free reserve must then see the
+// stock left after every grant in the zone, not the opening sample,
+// whichever owner sorts first.
+func TestW41SharedZoneScarcity(t *testing.T) {
+	const a, b = "ent_aaa", "ent_bbb"
+	for _, taker := range []contracts.EntityID{a, b} {
+		t.Run(string(taker), func(t *testing.T) {
+			var hashes []string
+			for _, ids := range [][]contracts.EntityID{{a, b}, {b, a}} {
+				s := rootWorldWithReserve(t, 500, 1, 0, ids...)
+				scale := s.Clock.DayLengthMillis * 1000
+				draw := func() {
+					for i := range s.plants.Records {
+						p := &s.plants.Records[i]
+						p.NutrientRemainder = 0
+						if p.ID == contracts.PlantKey(taker) {
+							p.NutrientRemainder = scale - 1
+						}
+					}
+					requireSoilStep(t, s.allocateRoots(1000))
+				}
+				draw() // the taker draws one of the two units
+				if s.fields.UptakeNutrients != 1 {
+					t.Fatal("first draw", s.fields.UptakeNutrients)
+				}
+				draw() // and the last one
+				if got := s.WaterBudget(); got.UptakeNutrients != 2 || got.AvailableNutrients != 0 {
+					t.Fatal(got)
+				}
+				for i := range s.plants.Records {
+					p := &s.plants.Records[i]
+					if p.ID == contracts.PlantKey(taker) {
+						if p.NutrientsTaken != 1 || p.nutrition != 1000 {
+							t.Fatalf("taker %+v nutrition %d", p.RootSample, p.nutrition)
+						}
+						continue
+					}
+					if p.NutrientsRequested != 0 || p.NutrientReserve != 0 || p.CompetingNutrients != 1 {
+						t.Fatalf("idle neighbour %+v reserve %d", p.RootSample, p.NutrientReserve)
+					}
+					if p.nutrition != 0 || p.LimitingFactor != "nutrients" {
+						t.Fatalf("emptied zone still feeds the idle neighbour: nutrition %d, limit %s", p.nutrition, p.LimitingFactor)
+					}
+				}
+				requireSoilStep(t, s.checkPlantBalance())
+				hashes = append(hashes, mustHash(t, s))
+			}
+			if hashes[0] != hashes[1] {
+				t.Fatal("insertion order changed the result")
+			}
+		})
+	}
 }
