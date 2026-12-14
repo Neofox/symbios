@@ -171,6 +171,13 @@ func TestRunoffForkWhileAbovePending(t *testing.T) {
 			t.Fatalf("parent diverged with budget %d", budget)
 		}
 	}
+	for _, w := range []*State{s, fork} {
+		for w.routeSurface(surfaceVisitLimit) > 0 {
+		}
+		if w.fields.Surface.Walk != nil || len(w.fields.Surface.Seeds) != 0 {
+			t.Fatal("a branch did not settle")
+		}
+	}
 	if mustHash(t, s) != mustHash(t, fork) {
 		t.Fatal("branches settled differently from the same fork")
 	}
