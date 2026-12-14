@@ -188,6 +188,8 @@ Protocol 4.1.0 and checkpoint format 9 deliver four-region weather. Two creature
 
 ### W5 — Resource depth and geology (materials as a system, not a list)
 
+**14 December 2026 · [Design for review](../specs/2026-12-14-world-5-geology-design.md).** Jérôme lifted the hold on W5. Build the ground, deposits and gathering first, then measure their ecological effects before considering changes to the simulation. W4 acceptance remains open. The design starts from protocol 6.0.0 and checkpoint 13.
+
 **Goal** — The island has places worth going to, and digging in the right place matters.
 
 **Systems** — Subsoil layering made real (not just converter visual bands). Mineral veins as sparse, seeded, finite deposits. Erosion and deposition as slow, bounded processes if cheap; otherwise defer erosion to a later phase and say so. Resource-entity `gather` (carried from plan 4 to Wave 1A) lands here: entities with `resource` quantity and `regenPerHour` actually regenerate, and `gather` from an entity is permitted with the same validation as scenery gather. This unblocks `material.twig` and `food.berry`, which are currently unreachable.
@@ -205,7 +207,7 @@ Protocol 4.1.0 and checkpoint format 9 deliver four-region weather. Two creature
 
 **Creature options unlocked** — Prospecting, quarrying, choosing a settlement near a resource, trade-offs between depleting a vein and travelling further, seasonal access (a clay bank under water in the wet season).
 
-**Contracts and version impact** — `world-manifest` gains vein, species, and resource definitions. `Observation` gains nearest-material and resource quantity (already intended). Additive, 3.1.0, unless a material is removed.
+**Contracts and version impact** — W4 already supplies species, nearest materials and visible resource fill. W5 needs geology and renewable supply rules, a gather target covering entities and scenery, and visible product choices for named plants. See the design for the proposed version changes.
 
 **Determinism and perf risks** — Finite veins must be accounted (no duplication through dig, build, and craft). Vein generation must be seeded and deterministic. Do not make the whole island uniform, or prospecting is meaningless.
 
@@ -409,4 +411,5 @@ The following notes preserve the original questions and branch state. See the ph
 - [x] 2026-12-13 · Liquid law 7 (`bfcd6b7`) shares one spill allowance per step across falls, pours onto dry ground and merging pools. Laws 6 and 7 both ended the [first year](../../reviews/2026-12-13-shallow.md) with 41.5% of initially dry soil flooded on the tested island. Fresh store.
 - [x] 2026-12-14 · [Faster surface routing](../../reviews/2026-12-14-routing.md) (`dde90ef`) cut wall time on five sampled island days by 35.1%, from 124.27 s to 80.59 s. Event digests, state hashes and checkpoint bytes matched the previous build. Existing law 7 saves stay compatible.
 - [x] 2026-12-14 · [ADR 0016 basin rerun](../../reviews/2026-12-14-basins.md) under soil law 4 and liquid law 8. All five original basins missed succession. With an experimental outlet, lower birches dispersed seeds before they died and all five altered basins passed. The original W4 criteria remain unmet.
+- [x] 2026-12-14 · Jérôme chose to proceed with W5 before further ecology work. The 13 December hold is lifted. Keep the original basin criteria and evidence.
 - [ ] W4 · Verify the release gate on both landscapes and complete whole-branch review.

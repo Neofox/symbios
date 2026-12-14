@@ -6,6 +6,9 @@ const worldFile = 'worlds/island/manifest.json'
 const assetFile = 'assets/runtime/manifest.json'
 const replayFile = 'contracts/v1/fixtures/streams/breach-the-lake.jsonl'
 const resilience = [
+  ['docs/superpowers/specs/2026-12-14-world-5-geology-design.md', 'W5 ground layers, finite deposits and gathering design'],
+  ['docs/reviews/2026-12-14-basins.md', 'Basin succession with and without an outlet under liquid law 8'],
+  ['docs/superpowers/evidence/2026-12-14-basins.csv', 'Ten matched basin runs and verification results'],
   ['docs/reviews/2026-12-14-routing.md', 'Faster surface routing'],
   ['docs/superpowers/evidence/2026-12-14-routing/island.csv', 'Five island days with matching events, state and work counts'],
   ['docs/superpowers/evidence/2026-12-14-routing/bench.csv', 'Surface search, balancing and catchment timings'],

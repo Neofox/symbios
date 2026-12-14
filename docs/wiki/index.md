@@ -59,7 +59,7 @@ Recorded on day 10 in World Lab with the observer’s renderer.
 
 ## Where things stand
 
-Plants now live, seed and die without help, and the island keeps its mix of species. The **W4 vegetation gate is still open**: in the test basins, trees survive but rarely retake a cleared gap in time, and low ground floods every wet season. Geology (W5) waits until that is solved. [Read the roadmap](/roadmap).
+Plants now live, seed and die without help, and the island keeps its mix of species. The **W4 vegetation gate is still open**: in the test basins, trees survive but rarely retake a cleared gap in time, and low ground floods every wet season. W5 geology is in design. Once the new ground is in place, we’ll measure its effect on flooding and tree recovery. [Read the roadmap](/roadmap).
 
 ## Look things up
 

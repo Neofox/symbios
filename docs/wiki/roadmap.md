@@ -18,12 +18,14 @@ import { withBase } from 'vitepress'
   <div class="done"><strong>W2</strong><span>Weather</span></div>
   <div class="done"><strong>W3</strong><span>Soil and hydrology</span></div>
   <div class="open"><strong>W4</strong><span>Vegetation · gate open</span></div>
-  <div class="hold"><strong>W5</strong><span>Geology · on hold</span></div>
+  <div class="ongoing"><strong>W5</strong><span>Geology · in design</span></div>
   <div class="hold"><strong>W6</strong><span>Crafting depth</span></div>
   <div class="ongoing"><strong>W7</strong><span>World Lab · ongoing</span></div>
 </div>
 
-**W4 vegetation is on `main`. Its ecological gate is still open, and W5 waits for it.** Plants live, seed and die without help, and the installed island keeps its mix of species. The gate also asks something harder: can trees take back a cleared gap in the test basins, in time? Mostly, they cannot.
+**W5 geology is in design.** The aim is to make location matter. A creature should be able to spot a seam in a bank, dig it out and come back next season to find it still empty. It should also be able to gather berries and twigs from living plants.
+
+**The W4 vegetation gate stays open.** The island keeps its mix of species, but trees rarely reclaim a cleared gap in the test basins in time. Once W5 is in place, we’ll compare how long the ground stays flooded and whether trees return before considering any changes to the ecology.
 
 ## Why the gate is still open
 
@@ -60,7 +62,7 @@ Draining the valleys and widening the map, in separate experiment plots, kept th
 
 | Area | Today | Next proof |
 | --- | --- | --- |
-| Ecology | Plants live on their own. The basin gate is open. | Pass the W4 gate, then W5 geology and W6 crafting depth. |
+| Ecology | Plants live on their own. The basin gate is open. | Build W5, then measure flooding and succession against the original ground. Keep the W4 criteria fixed. |
 | Persistence | PostgreSQL and the file store save events, commands and checkpoints together. A restart replays to the same state. | A recoverable seven-day run on the host machine. |
 | World Lab | Probes, pause, step, speed-up, replay and population charts. | Charts for every field and forks of any run. |
 | Creature | Sees local cues and runs scripted actions. A standalone Mind can propose plans. | A self-chosen goal that survives a restart and guides another action. |

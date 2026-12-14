@@ -12,6 +12,8 @@ After `mise install` and `pnpm install --frozen-lockfile`, run `mise exec -- sh 
 
 ## Status
 
+**14 December 2026 · [W5 geology is in design](docs/superpowers/specs/2026-12-14-world-5-geology-design.md).** Work on ground layers, finite deposits and gathering can proceed while the W4 gate stays open. In the [latest basin comparison](docs/reviews/2026-12-14-basins.md), all five original layouts missed succession. All five passed with experimental outlets. After W5, compare how the new ground affects flooding and tree recovery before tuning the ecology.
+
 **13 December 2026 · W4 vegetation is on `main`. Its ecological release gate remains open.** Freeze 2 passed all 130 controls and three island runs. All three basin runs missed the established offspring requirement. The first basin run and its repeat also failed to restore tree dominance in the gap. See the [release decision](docs/superpowers/plans/2026-12-12-world-4-vegetation.md#release-decision) and [basin evidence](docs/superpowers/plans/2026-12-12-world-4-calibration.md#freeze-2-basins).
 
 **[Shallow pools through the wet season](docs/reviews/2026-12-13-shallow.md).** Liquid law 7 corrects uneven pours and prevents pools from exceeding their outlet capacity after a merge. Both laws ended the first year with 41.5% of initially dry soil flooded on the tested island. The pooled water had lower outlets, but the shelves retained enough water to flood roots.
@@ -20,7 +22,7 @@ After `mise install` and `pnpm install --frozen-lockfile`, run `mise exec -- sh 
 
 **[Genesis Island drainage](docs/reviews/2026-12-13-glade.md).** The mushroom glade now steps down to the eastern shelf. Across ten years of matched weather under liquid law 5, mean daily flooding fell 9.1% and flood deaths fell from 1,056 to 846. Broad flats still hold standing water. The new terrain needs a fresh store. Keep older worlds with their original bundle.
 
-**[Transport and drainage](docs/reviews/2026-12-13-transport.md).** Liquid law 5 fixes missed water spread in shallow pools and delayed settlement. The lab now checks the feasibility of seed losses. Lower outlets restored uphill nutrient movement in test landscapes. Four of five original basins still missed the three-year succession requirement. W5 remains on hold.
+**[Transport and drainage](docs/reviews/2026-12-13-transport.md).** Liquid law 5 fixes missed water spread in shallow pools and delayed settlement. The lab now checks the feasibility of seed losses. Lower outlets restored uphill nutrient movement in test landscapes. Four of five original basins still missed the three-year succession requirement.
 
 **[W4.1 nutrient model](docs/reviews/2026-12-13-nutrients.md).** The [original study](docs/reviews/2026-12-13-ecosystem.md) found no trees or viable tree seeds after twenty years in five basins. With bounded reserves and local nutrient recycling, the same basins retained 77 trees and 266 viable tree seeds. All 130 controls passed. Only one basin met the three-year gap recovery requirement. High-ground nutrient stocks declined in all five. These results used liquid law 4. [Compare both models](docs/wiki/lab.md#what-survives-twenty-years).
 
@@ -168,7 +170,7 @@ The [world-first roadmap](docs/superpowers/plans/2026-12-10-world-first.md) sepa
 | W3 · Hydrology | Complete | Soil, groundwater, runoff and plant response |
 | W3.1 · Foundation | Complete | Required climate and soil, one rain budget and strict recovery |
 | W4.1 · Vegetation | Nutrient model revised, basin gate open | Seed supply, growth, competition, harvests and forest succession |
-| W5 · Geology | Planned | Finite mineral veins and prospecting |
+| W5 · Geology | In design | Ground layers, finite veins, prospecting and entity gathering |
 | W6 · Crafting | Planned | Stations, tools and multi-step recipes |
 | W7 · World Lab | In progress alongside the other phases | Experiments, replay and 3D inspection work. Vegetation charts track recorded samples. General charts and arbitrary forks remain. |
 
