@@ -67,6 +67,26 @@ func geologyFixture(t testing.TB) (c.WorldManifest, c.AssetManifest, c.BlockWorl
 	return m, cat, w
 }
 
+func TestW5GeologyThicknessAcrossChunks(t *testing.T) {
+	// Nodes at x,z = 0,16,32. The northwest patch rises one block
+	// per column east and half a block south. Both slopes reverse
+	// at the peak. Interpolate first, then round to the nearest block.
+	grid := thicknessGrid{stride: 3, points: []uint16{
+		0, 16, 0,
+		8, 24, 0,
+		5, 0, 0,
+	}}
+	for _, tc := range []struct{ x, z, want int }{
+		{0, 0, 0}, {16, 0, 16}, {0, 16, 8}, {16, 16, 24},
+		{15, 8, 19}, {16, 8, 20}, {17, 8, 19},
+		{16, 15, 24}, {16, 17, 23}, {21, 4, 12},
+	} {
+		if got := grid.at(tc.x, tc.z); got != tc.want {
+			t.Errorf("thickness at (%d,%d) = %d, want %d", tc.x, tc.z, got, tc.want)
+		}
+	}
+}
+
 func TestW5Geology(t *testing.T) {
 	m, cat, w := geologyFixture(t)
 	_, _, original := geologyFixture(t)

@@ -88,6 +88,11 @@ func TestW5Exposure(t *testing.T) {
 		}
 		open := fork.Clone()
 		soilAction(t, fork, buildAction("block.loam", 15, 5, 6))
+		peat := Cell{16, 5, 6}
+		page, bit := fork.volume.ChunkOf(peat.X, peat.Y, peat.Z), localCell(peat)
+		if fork.exposure[page].has(bit) || !open.exposure[page].has(bit) {
+			t.Fatal("only the open fork should index the exposed peat")
+		}
 		if !slices.Equal(check(t, fork), before) || !slices.Contains(check(t, open), seam) {
 			t.Fatal("resealing changed the open fork")
 		}
