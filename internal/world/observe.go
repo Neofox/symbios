@@ -12,8 +12,8 @@ import (
 
 // Observe projects what one creature perceives at the current tick (O1). It
 // is bounded and deterministic, and never scans the whole volume:
-//   - blocks.nearby reads only the cells around the creature that its reach
-//     can touch, at most 11³ with 2.5 m reach and 0.5 m blocks;
+//   - blocks.nearby checks cells within both reach and vision, at most
+//     11³ with 2.5 m reach and 0.5 m blocks;
 //   - blocks.nearest walks only the index pages of the chunks within vision;
 //   - water reads the top-liquid index of at most 73 × 73 block columns;
 //   - scenery is one pass over the props and recruits, visibleEntities one pass
@@ -41,8 +41,8 @@ const (
 
 // observeCost counts what one observation reads, for the bound tests.
 // CellReads is the number of distinct cells whose material the nearby scan
-// reads: the in-reach cells of its box and their face neighbours. Pages is the
-// number of index pages the nearest walk visits; it checks the exposed
+// reads: cells within reach and vision and their face neighbours. Pages is
+// the number of index pages the nearest walk visits; it checks the exposed
 // diggable blocks on them. Props is the number of props the
 // scenery pass examines.
 type observeCost struct{ CellReads, Pages, Props, WaterColumns int }
@@ -132,16 +132,16 @@ func (s *State) solid(m uint16) bool {
 	return false
 }
 
-// nearbyBlocks lists the exposed solid blocks whose centre lies within reach
-// of from: solid, with an air or fluid face neighbour inside the volume. It
+// nearbyBlocks lists visible solids whose centres lie within both reach and
+// vision. Each has an air or fluid face neighbour inside the volume. It
 // takes the first 64, nearest first, then by volume index, and reports how
 // many distinct cells it read. Reads are memoized over the box grown by one
 // cell, which holds every face neighbour.
 func (s *State) nearbyBlocks(from contracts.Vec3) ([]contracts.ObservedBlock, int) {
 	eye := s.eyePosition(from)
-	reach := s.reachMeters()
+	radius := min(s.reachMeters(), s.bundle.manifest.Perception.VisionRangeMeters)
 	spec := s.volume.Spec()
-	lo, hi := s.cellsWithin(from, reach)
+	lo, hi := s.cellsWithin(from, radius)
 	nx, ny, nz := hi.X-lo.X+3, hi.Y-lo.Y+3, hi.Z-lo.Z+3
 	if nx < 3 || ny < 3 || nz < 3 {
 		return []contracts.ObservedBlock{}, 0
@@ -180,7 +180,7 @@ func (s *State) nearbyBlocks(from contracts.Vec3) ([]contracts.ObservedBlock, in
 			for x := lo.X; x <= hi.X; x++ {
 				c := Cell{x, y, z}
 				p := contracts.BlockPos{X: int64(x), Y: int64(y), Z: int64(z)}
-				if !blockInReach(from, spec, p, reach) {
+				if !blockInReach(from, spec, p, radius) {
 					continue
 				}
 				m := at(c)

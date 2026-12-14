@@ -76,7 +76,7 @@ rtk proxy go build -o "$root/worldlab" ./cmd/worldlab
 for seed in 20261207 20261208 20261211 20261219 20261220
 do
   GOMAXPROCS=1 rtk proxy "$root/worldlab" geology -case ecology -seed "$seed" \
-    -out "$root/$seed" > "$root/$seed.log"
+    -out "$root/$seed" > "$root/$seed.log" 2>&1
 done
 ```
 

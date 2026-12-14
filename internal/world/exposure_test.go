@@ -163,6 +163,13 @@ func TestW5Dig(t *testing.T) {
 	})
 	t.Run("out of vision but within reach", func(t *testing.T) {
 		s := workWorldWith(t, func(m *contracts.WorldManifest, _ *contracts.AssetManifest) { m.Perception.VisionRangeMeters = 1 })
+		nearby := mustObserve(t, s, "ent_000001").Blocks.Nearby
+		if slices.ContainsFunc(nearby, func(b contracts.ObservedBlock) bool { return b.B == blockPos(11, 2, 7) }) {
+			t.Error("nearby revealed a block beyond the one-metre vision range")
+		}
+		if !slices.ContainsFunc(nearby, func(b contracts.ObservedBlock) bool { return b.B == blockPos(9, 2, 8) && b.Material == "stone" }) {
+			t.Error("nearby omitted the visible stone beside the creature")
+		}
 		c := workCommand(s, "cmd_shortsight", digAction(11, 2, 7))
 		requireOutcome(t, s.SubmitAction(c, &StepOutput{}), contracts.ActionStatusRejected, contracts.ActionReasonCodeUnknownTarget)
 	})

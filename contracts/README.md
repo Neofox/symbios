@@ -68,7 +68,7 @@ See ADR 0003 for the rationale.
 
 The [W5 design](../docs/superpowers/specs/2026-12-14-world-5-geology-design.md) adds two optional manifest fields. Hand-built worlds can omit both.
 
-- [`geology`](v1/geology.schema.json) describes the opening volume at build time. Its seed is independent of weather. The first matching region selects layers by surface material and inclusive block Y range. Supply 1–64 regions with 1–16 surfaces and 1–16 layers each. Thickness is measured in whole blocks. A zero minimum allows an outcrop. Up to 256 inclusive block boxes protect authored cells.
+- [`geology`](v1/geology.schema.json) describes the opening volume at build time. Its seed is independent of weather. The first matching region selects layers by surface material and inclusive block Y range. Supply 1–64 regions with 1–16 surfaces and 1–16 layers each. Thickness is measured in whole blocks. A zero minimum lets a buried layer disappear locally. Only an eligible deposit at depth zero can replace the surface cap. Up to 256 inclusive block boxes protect authored cells.
   - Include up to 32 ordered deposit rules, each with 1–16 host materials. Depth counts blocks below the local surface. Vein count, exposed vein count, depth, layer thickness and vein size are capped at 1,024. The attempt budget is 1–4,096 per vein. The remaining mineral stock lives in the blocks.
 - [`resourceSupplies`](v1/world-manifest.schema.json) lists up to 64 non-plant resource types. Each record gives the `itemType`, `durationMillis` (1–60,000 per gather) and `renewable` flag. Only the entity holds quantity, capacity and `regenPerHour`.
 
