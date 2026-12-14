@@ -22,6 +22,7 @@ type Bundle struct {
 	propKinds     []int                  // index of each prop's kind in manifest.Scenery
 	propBoxes     []blockBox             // each prop's block box, inside the volume
 
+	supplies map[contracts.Slug]contracts.ResourceSupply
 	species  map[contracts.Slug]*speciesProfile
 	founders map[contracts.PlantKey]*contracts.PlantFounder
 
@@ -112,6 +113,9 @@ func openingBundle(m contracts.WorldManifest, catalog contracts.AssetManifest, s
 		if crafts && recipe.DurationMillis > craft.MaxDurationMillis {
 			return nil, fmt.Errorf("world: %s takes %d ms, longer than craft's %d", recipe.RecipeID, recipe.DurationMillis, craft.MaxDurationMillis)
 		}
+	}
+	if err := b.compileSupplies(); err != nil {
+		return nil, err
 	}
 	if err := b.compileFields(); err != nil {
 		return nil, err

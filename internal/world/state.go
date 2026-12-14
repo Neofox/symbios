@@ -23,6 +23,7 @@ type State struct {
 	Clock      contracts.ClockRules
 	Rand       *Rand
 
+	resources      []resourceCarry
 	actions        []activeAction // sorted by creature ID, including actors removed before their next tick
 	bundle         *Bundle
 	index          []*standPage
@@ -93,6 +94,9 @@ func NewState(bundle *Bundle, initial []contracts.Entity) (*State, error) {
 			return nil, err
 		}
 	}
+	if err := s.initResources(); err != nil {
+		return nil, err
+	}
 	if err := s.initPlants(); err != nil {
 		return nil, err
 	}
@@ -116,7 +120,18 @@ func (s *State) TimeOfDay() float64 {
 // Insert requires an explicit founder for new named flora.
 func (s *State) Insert(e contracts.Entity) error {
 	if e.Kind != contracts.EntityKindFlora {
-		return s.insertEntity(e)
+		rate, err := s.bundle.resourceRate(&e)
+		if err != nil {
+			return err
+		}
+		if err := s.insertEntity(e); err != nil {
+			return err
+		}
+		if rate > 0 {
+			i, _ := s.resourceIndex(e.ID)
+			s.resources = slices.Insert(s.resources, i, resourceCarry{ID: e.ID, rateMilli: rate})
+		}
+		return nil
 	}
 	p, err := s.namedPlant(&e)
 	if err != nil {
@@ -224,6 +239,9 @@ func (s *State) Remove(id contracts.EntityID) bool {
 		s.plants.RemovedNutrients += exported.nutrients - s.plants.ExportedNutrients
 		s.plants.ExportedMass, s.plants.ExportedNutrients = exported.mass, exported.nutrients
 	}
+	if i, ok := s.resourceIndex(id); ok {
+		s.resources = slices.Delete(s.resources, i, i+1)
+	}
 	delete(s.entities, id)
 	s.removePlant(contracts.PlantKey(id))
 	i, _ := slices.BinarySearch(s.order, id)
@@ -262,6 +280,7 @@ func (s *State) Entities() []contracts.Entity {
 
 // hashDoc is the canonical form hashed for determinism checks.
 type hashDoc struct {
+	Resources  []resourceCarry      `json:"resourceCarries"`
 	Actions    []activeAction       `json:"actions,omitempty"`
 	Scenery    []sceneryState       `json:"scenery,omitempty"`
 	WorldID    contracts.WorldID    `json:"worldId"`
@@ -287,7 +306,7 @@ func (s *State) Hash() (string, error) {
 	if err != nil {
 		return "", err
 	}
-	doc := hashDoc{Actions: s.actions, Scenery: s.scenery, WorldID: s.WorldID, Tick: s.Tick, RNG: rng, NextEntity: s.nextEntity, Entities: s.Entities(), Commands: s.Commands.Records(),
+	doc := hashDoc{Resources: s.resources, Actions: s.actions, Scenery: s.scenery, WorldID: s.WorldID, Tick: s.Tick, RNG: rng, NextEntity: s.nextEntity, Entities: s.Entities(), Commands: s.Commands.Records(),
 		Weather: s.weather, Fields: s.savedFields(), Plants: s.plants, Liquids: s.savedLiquids(), Inputs: s.liquids.inputs, NextBody: s.liquids.nextBody}
 	doc.Bundle = s.bundle.ID()
 	doc.Blocks = blockHash{Fingerprint: s.BlocksFingerprint(), Revision: s.BlocksRevision()}

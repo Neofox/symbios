@@ -163,9 +163,75 @@ func TestW4Schedule(t *testing.T) {
 		{Name: "soil", Version: 4, Cadence: 3000},
 		{Name: "liquids", Version: 8, Cadence: 5},
 		{Name: "vegetation", Version: 2, Cadence: 3000},
+		{Name: "resources", Version: 1, Cadence: 1},
 		{Name: "actions", Version: 4, Cadence: 1},
 	}
 	if !slices.Equal(got, want) || world.CheckpointVersion != 14 {
 		t.Fatalf("production schedule %v, checkpoint %d, want %v, checkpoint 14", got, world.CheckpointVersion, want)
+	}
+}
+
+// Tick six crosses 3,600 simulated ms on this 700 ms clock. Its stock
+// change must precede the creature's first step and replay from tick five.
+func TestW5ResourceOrder(t *testing.T) {
+	data := runtime.StormWorld(t)
+	s, err := world.NewState(data.Bundle, data.Entities)
+	if err != nil {
+		t.Fatal(err)
+	}
+	w, err := s.BlockWorld(nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	data.Manifest.ResourceSupplies = []contracts.ResourceSupply{{ItemType: "block.log", Renewable: true, DurationMillis: 1250}}
+	const id = "ent_000099"
+	nodes := append(s.Entities(), contracts.Entity{
+		ID: id, Kind: contracts.EntityKindResourceNode, AssetID: "flora.carrot",
+		Transform:   contracts.Transform{Position: contracts.Vec3{X: 5.25, Y: 1.5, Z: 2.25}},
+		Affordances: []contracts.ActionKind{contracts.ActionKindGather},
+		Resource:    &contracts.ResourceNode{ResourceType: "block.log", RegenPerHour: 1000, MaxQuantity: 2},
+	})
+	data, err = runtime.NewLabWorld(data.Manifest, nodes, w, "../../assets/runtime")
+	if err != nil {
+		t.Fatal(err)
+	}
+	cfg, log := runtime.StagedConfig(), runtime.NewMemoryEventLog()
+	cfg.CheckpointEveryTicks = 5
+	r := startStorm(t, data, cfg, log)
+	advanceGrove(t, r, 5)
+	cmd := moveCommand("cmd_order0001")
+	cmd.ObservedTick = 5
+	cmd.Action.MoveToParams.Position = &contracts.Vec3{X: 1.25, Y: 1.5, Z: 2.25}
+	if got := submit(t, r, cmd); got.Status != contracts.ActionStatusAccepted {
+		t.Fatal(got)
+	}
+	advanceGrove(t, r, 1)
+	events := allEvents(t, log)
+	at := slices.IndexFunc(events, func(e contracts.WorldEvent) bool { return e.Tick == 6 })
+	if at < 0 || at+1 >= len(events) || events[at].Payload.ResourceChangedEvent == nil || events[at+1].Payload.ActionStatusChangedEvent == nil {
+		t.Fatalf("missing renewal before action: %v", events)
+	}
+	stock := events[at].Payload.ResourceChangedEvent
+	if stock.EntityID != id || stock.Delta != 1 || stock.QuantityAfter != 1 || runtime.StormState(r).Entity(id).Resource.Quantity != 1 {
+		t.Fatal("incorrect stock change", stock)
+	}
+	restarted, err := runtime.Restore(t.Context(), cfg, data, runtime.ProductionSystems(), log)
+	if err != nil || runtime.StateHash(t, restarted) != runtime.StateHash(t, r) {
+		t.Fatal("replay changed stock", err)
+	}
+	var lab []contracts.ResourceChangedEvent
+	_, err = runtime.RunLab(data, 6, cfg.Now, func(s *world.State, events []contracts.WorldEvent) error {
+		for _, e := range events {
+			if change := e.Payload.ResourceChangedEvent; change != nil {
+				if s.Tick != 6 || s.Entity(id).Resource.Quantity != 1 {
+					t.Fatal("Lab stock out of step", s.Tick)
+				}
+				lab = append(lab, *change)
+			}
+		}
+		return nil
+	})
+	if err != nil || !slices.Equal(lab, []contracts.ResourceChangedEvent{*stock}) {
+		t.Fatal("Lab differs", lab, err)
 	}
 }

@@ -98,6 +98,7 @@ func (s *State) IsBioTick() bool {
 // checkpoint is the serialized form of State. Version it when the shape changes.
 // Pointers distinguish counters legitimately at zero from absent or null ones.
 type checkpoint struct {
+	Resources  []resourceCarry      `json:"resourceCarries"`
 	Version    int                  `json:"version"`
 	Actions    []activeAction       `json:"actions,omitempty"`
 	Scenery    []sceneryState       `json:"scenery,omitempty"`
@@ -123,7 +124,7 @@ type checkpoint struct {
 	Protocol    contracts.ProtocolVersion `json:"protocol"`
 }
 
-// Format 14 pins the admitted material of each active dig.
+// Format 14 saves the admitted material of active digs and node renewal carries.
 // Format 13 adds the soil stock held at covered beds (ADR 0016).
 // Format 12 adds the fractional nutrient turnover carry per living owner.
 // Format 11 adds the owner population, cohorts, litter, allocator and PCG.
@@ -160,7 +161,7 @@ func (s *State) MarshalCheckpoint() ([]byte, error) {
 		return nil, err
 	}
 	c := checkpoint{
-		Version: CheckpointVersion, Bundle: s.bundle.ID(), Actions: s.actions, Scenery: s.scenery,
+		Resources: s.resources, Version: CheckpointVersion, Bundle: s.bundle.ID(), Actions: s.actions, Scenery: s.scenery,
 		Blocks:  checkpointBlocks{Revision: &s.blocksRevision, Chunks: s.volume.Diff(s.bundle.start), Water: s.volume.Water()},
 		WorldID: s.WorldID, Seed: &s.Seed, Tick: &s.Tick, Clock: s.Clock,
 		RNG: rng, NextEntity: &s.nextEntity, Entities: s.Entities(), Commands: s.Commands.Records(),
@@ -181,6 +182,7 @@ func decodeCheckpointContract[T contracts.Contract](data []byte, out *T) error {
 
 var checkpointDecoders = json.WithUnmarshalers(json.JoinUnmarshalers(
 	json.UnmarshalFunc(decodeCheckpointContract[contracts.ClockRules]),
+	json.UnmarshalFunc(decodeCheckpointContract[contracts.ResourceNode]),
 	json.UnmarshalFunc(decodeCheckpointContract[contracts.BlockChunk]),
 	json.UnmarshalFunc(decodeCheckpointContract[contracts.WaterBody]),
 ))
@@ -277,6 +279,9 @@ func RestoreCheckpoint(b []byte, bundle *Bundle) (*State, error) {
 		if err := s.insertEntity(e); err != nil {
 			return nil, err
 		}
+	}
+	if err := s.restoreResources(c.Resources); err != nil {
+		return nil, err
 	}
 	// The lips are the checkpoint's, not derived: the classifier depends on
 	// where creatures stand (M8).
