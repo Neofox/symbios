@@ -638,6 +638,38 @@
         }
       },
       {
+        "material": "gravel",
+        "b": {
+          "x": 296,
+          "y": 20,
+          "z": 233
+        }
+      },
+      {
+        "material": "grey_clay",
+        "b": {
+          "x": 273,
+          "y": 18,
+          "z": 221
+        }
+      },
+      {
+        "material": "limestone",
+        "b": {
+          "x": 267,
+          "y": 21,
+          "z": 211
+        }
+      },
+      {
+        "material": "loam",
+        "b": {
+          "x": 296,
+          "y": 21,
+          "z": 233
+        }
+      },
+      {
         "material": "meadow_grass",
         "b": {
           "x": 271,
@@ -651,6 +683,14 @@
           "x": 263,
           "y": 17,
           "z": 238
+        }
+      },
+      {
+        "material": "peat",
+        "b": {
+          "x": 273,
+          "y": 19,
+          "z": 221
         }
       },
       {
@@ -791,6 +831,7 @@
         "resourceType": "food.berry",
         "fill": "partial"
       },
+      "gatherable": false,
       "growth": {
         "stage": "fruiting"
       },
@@ -814,6 +855,7 @@
         "resourceType": "material.twig",
         "fill": "full"
       },
+      "gatherable": false,
       "growth": {
         "stage": "mature"
       },

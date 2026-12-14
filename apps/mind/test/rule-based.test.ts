@@ -158,16 +158,16 @@ describe("RuleBasedMindProvider works blocks and scenery", () => {
     expect(actions).toEqual([{ kind: "clear", sceneryId: "scn_000904" }]);
   });
 
-  it("moves toward the nearest material", async () => {
+  it("moves to the top of the first block in the nearest-material list", async () => {
     const actions = await decide(
       satisfied((o) => {
         o.blocks.nearby = [];
         o.blocks.nearest = o.blocks.nearest.filter((m) => m.material !== "grass");
-        expect(o.blocks.nearest[0]).toEqual({ material: "meadow_grass", b: { x: 271, y: 16, z: 268 } });
+        expect(o.blocks.nearest[0]).toEqual({ material: "gravel", b: { x: 296, y: 20, z: 233 } });
       }),
     );
-    // The visible meadow's top face is at origin + 0.5 × (271.5, 17, 268.5).
-    expect(actions).toEqual([{ kind: "move_to", position: { x: 7.75, y: 0.5, z: 6.25 }, arriveWithinMeters: 2 }]);
+    // The gravel block's top face is at origin + 0.5 × (296.5, 21, 233.5).
+    expect(actions).toEqual([{ kind: "move_to", position: { x: 20.25, y: 2.5, z: -11.25 }, arriveWithinMeters: 2 }]);
   });
 
   it("never moves toward its own support", async () => {
@@ -177,7 +177,7 @@ describe("RuleBasedMindProvider works blocks and scenery", () => {
         expect(o.blocks.nearest[0]).toEqual({ material: "grass", b: SUPPORT });
       }),
     );
-    expect(actions).toEqual([{ kind: "move_to", position: { x: 7.75, y: 0.5, z: 6.25 }, arriveWithinMeters: 2 }]);
+    expect(actions).toEqual([{ kind: "move_to", position: { x: 20.25, y: 2.5, z: -11.25 }, arriveWithinMeters: 2 }]);
   });
 
   it("needs come first", async () => {

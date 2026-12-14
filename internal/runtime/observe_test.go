@@ -7,11 +7,9 @@ import (
 	"symbios/generated/go/contracts"
 )
 
-const digAndBuildObservation = "../../contracts/v1/fixtures/valid/Observation/dig-and-build-w5.json"
+const digAndBuildObservation = "../../contracts/v1/fixtures/valid/Observation/dig-and-build.json"
 
-// TestDigAndBuildObservationFixture pins the live W5 island observation.
-// The historical dig-and-build.json remains a valid, narrower input for
-// the mocked mind's proposal tests.
+// TestDigAndBuildObservationFixture pins the island observation shared with the mind tests.
 func TestDigAndBuildObservationFixture(t *testing.T) {
 	r, _ := stagedRuntime(t, stagedIsland(t))
 	obs, err := r.Observe("ent_000001")
