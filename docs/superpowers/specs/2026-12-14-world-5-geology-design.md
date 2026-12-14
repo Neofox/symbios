@@ -1,10 +1,10 @@
 # W5 · Ground, finite deposits and gathering
 
-**Design for review · 14 December 2026**
+**Design approved for implementation · 14 December 2026**
 
 Starting point `033e07e` · [World-first roadmap](../plans/2026-12-10-world-first.md) · [Architecture](../../architecture.md) · [Block world](../../adr/0012-block-world.md) · [Plants](../../adr/0015-vegetation.md) · [Covered soil](../../adr/0016-w4-review-corrections.md)
 
-Jérôme chose to build W5 first and assess its ecological effects afterwards. The [five original basins](../../reviews/2026-12-14-basins.md) still miss succession. Their criteria and evidence stand. The mechanics, materials and measurements below are proposals.
+Jérôme chose to build W5 first and assess its ecological effects afterwards. The [five original basins](../../reviews/2026-12-14-basins.md) still miss succession. Their criteria and evidence stand. The mechanics, materials and measurements below define W5.
 
 ## A trip worth making
 

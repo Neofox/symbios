@@ -188,7 +188,7 @@ Protocol 4.1.0 and checkpoint format 9 deliver four-region weather. Two creature
 
 ### W5 — Resource depth and geology (materials as a system, not a list)
 
-**14 December 2026 · [Design for review](../specs/2026-12-14-world-5-geology-design.md).** Jérôme lifted the hold on W5. Build the ground, deposits and gathering first, then measure their ecological effects before considering changes to the simulation. W4 acceptance remains open. The design starts from protocol 6.0.0 and checkpoint 13.
+**14 December 2026 · [Approved design](../specs/2026-12-14-world-5-geology-design.md) · [Execution plan](2026-12-14-world-5-geology.md).** Jérôme lifted the hold on W5. Build the ground, deposits and gathering first, then measure their ecological effects before considering changes to the simulation. W4 acceptance remains open. The design starts from protocol 6.0.0 and checkpoint 13.
 
 **Goal** — The island has places worth going to, and digging in the right place matters.
 
@@ -394,7 +394,7 @@ The following notes preserve the original questions and branch state. See the ph
 - [x] 2026-12-10: Jérôme ruled the mind waits until the world is finished (§5.1). Status lines, W0 tasks, W1 kernel basis, W2 rain scope and split-search risk, the W5 lava option, the review policy and contradiction 14 updated after a controller read.
 - [x] 2026-12-10: approved by Jérôme, with the edits above.
 - [x] On approval, relabel the roadmap (plan 6 becomes 3.1.0, not 2.3.0). The [block-world roadmap](2026-12-08-block-world-roadmap.md) carries 3.1.0.
-- [ ] Split W0-W7 into execution plans in the style of plans 1-5. W0 is plan 5. W1, W2, W3, W3.1, W4 and W4.1 have their own plans. W5 and W6 have none yet. W7 work has so far run inside the W2–W4.1 plans.
+- [ ] Split W0-W7 into execution plans in the style of plans 1-5. W0 is plan 5. W1, W2, W3, W3.1, W4, W4.1 and W5 have their own plans. W6 has none yet. W7 work has so far run inside the W2–W4.1 plans.
 - [x] 2026-12-11: W1 built on `world/w1-durable-kernel` ([W1 plan](2026-12-11-world-1-durable-kernel.md), Tasks 1–9). Its gate evidence (the restart test on the file store and Postgres, two headed viewers, measurements on the M1 Max) is in the W1 plan's Ledger. The final CI run passed before [PR #3](https://github.com/Neofox/symbios/pull/3) merged as `4023cf8`.
 - [x] 2026-12-11: W2 completed two 51,840,000-tick weather runs on the installed island. Four regions reproduced longer, warmer summers, cloud attenuation and positive rain credits in both years. Finite water balanced to the litre. The streaming CSVs and state hashes matched byte for byte. A production file-store restart replayed the storm from tick 45,000 to 45,115. The regression passed on the file store and PostgreSQL 18.7 through tick 48,000. Local `make ci` and `make db-test` passed. [Commands, per-region results and crash recovery](2026-12-11-world-2-weather.md#two-year-weather-gate)
 - [x] 2026-12-12 · [W3](2026-12-11-world-3-soil-and-hydrology.md#final-release-review-and-repeat-experiments) closed the water and nutrient budgets in ten trials and two-year runs on both layouts. A channel raised downstream carrot condition from 46.0% to 68.7%.
@@ -413,3 +413,4 @@ The following notes preserve the original questions and branch state. See the ph
 - [x] 2026-12-14 · [ADR 0016 basin rerun](../../reviews/2026-12-14-basins.md) under soil law 4 and liquid law 8. All five original basins missed succession. With an experimental outlet, lower birches dispersed seeds before they died and all five altered basins passed. The original W4 criteria remain unmet.
 - [x] 2026-12-14 · Jérôme chose to proceed with W5 before further ecology work. The 13 December hold is lifted. Keep the original basin criteria and evidence.
 - [ ] W4 · Verify the release gate on both landscapes and complete whole-branch review.
+- [x] 2026-12-14 · Jérôme approved the [W5 design](../specs/2026-12-14-world-5-geology-design.md) at `d4304df` for planning and implementation. Follow the [execution plan](2026-12-14-world-5-geology.md).
