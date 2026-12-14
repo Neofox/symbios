@@ -425,9 +425,14 @@ func TestClosedFallMergeSharesDryLips(t *testing.T) {
 		level    int64
 		survivor contracts.WaterBodyID
 		share    int64
+		spring   bool
 	}{
-		{"lake survives", 10, 11, 2475, "wb_lake", 53},
-		{"source survives", 9, 12, 2440, "wb_a", 83},
+		{"lake survives", 10, 11, 2475, "wb_lake", 53, false},
+		{"source survives", 9, 12, 2440, "wb_a", 83, false},
+		// The spring sends its whole 200 L supply into the lake, which
+		// rises past it and merges. The union's two dry lips count, but
+		// get supply − own = 0 L (TestMergeSpillKeepsSpringOwnRelease).
+		{"spring source survives", 10, 10, 2400, "wb_a", 0, true},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			cells := map[Cell]uint16{}
@@ -447,20 +452,44 @@ func TestClosedFallMergeSharesDryLips(t *testing.T) {
 			}
 			a := pool("wb_a", Cell{5, 4, tc.z0}, nil, []int32{0, 0, 0, 0, int32(4 * (tc.z1 - tc.z0 + 1))}, tc.level)
 			a.Falls = []contracts.WaterFall{{At: posOf(Cell{8, 4, 10}), To: "wb_lake"}}
+			if tc.spring {
+				a.Kind, a.VolumeLiters = contracts.WaterBodyKindSpring, nil
+				a.InflowLitersPerTick = new(int64(40))
+			}
 			s := liquidWorld(t, cells, []contracts.WaterBody{a, pool("wb_lake", Cell{9, 3, 10}, nil, []int32{0, 0, 0, 5, 9}, 2375)})
 			opening := finiteLiters(s)
 			stepToWater(t, s)
 			requireLedger(t, s, opening)
 			x := s.liquids.index
-			if bodies := s.volume.Water(); len(bodies) != 3 || x.idOf(x.slotAt(Cell{9, 4, 10})) != tc.survivor {
-				t.Fatalf("expected %s to absorb the other and two pours: %s", tc.survivor, jsonOf(t, bodies))
+			pours := 2
+			if tc.share == 0 {
+				pours = 0
+			}
+			if bodies := s.volume.Water(); len(bodies) != 1+pours || x.idOf(x.slotAt(Cell{9, 4, 10})) != tc.survivor {
+				t.Fatalf("expected %s to absorb the other and %d pours: %s", tc.survivor, pours, jsonOf(t, bodies))
 			}
 			for _, c := range []Cell{{15, 2, 10}, {13, 2, 12}} {
-				if slot := x.slotAt(c); slot == 0 || x.litersOf(slot) != tc.share {
+				if slot := x.slotAt(c); (slot == 0) != (tc.share == 0) || slot != 0 && x.litersOf(slot) != tc.share {
 					t.Fatalf("landing %v, want %d L: %s", c, tc.share, jsonOf(t, s.volume.Water()))
 				}
 			}
 			requireRestores(t, s, "after the merge and pours")
 		})
+	}
+}
+
+// Merging the lake a spring just fell into leaves the union's used lip
+// capacity below the spring's own release: the 200 L stayed inside. The
+// "spring source survives" row of TestClosedFallMergeSharesDryLips shows
+// its dry pours stay bounded by supply − own, which is conservative.
+func TestMergeSpillKeepsSpringOwnRelease(t *testing.T) {
+	tick := &liquidTick{
+		merged:    map[contracts.WaterBodyID]contracts.WaterBodyID{},
+		released:  map[contracts.WaterBodyID]spillUse{"wb_a": {total: 200, own: 200}},
+		transfers: []spillTransfer{{from: "wb_a", to: "wb_lake", litres: 200}},
+	}
+	tick.mergeSpill("wb_a", "wb_lake")
+	if got := tick.released["wb_a"]; got != (spillUse{total: 0, own: 200}) || tick.merged["wb_lake"] != "wb_a" {
+		t.Fatalf("union uses %+v", got)
 	}
 }
