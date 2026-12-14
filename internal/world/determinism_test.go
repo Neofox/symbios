@@ -44,12 +44,33 @@ func TestSoilDeterminism(t *testing.T) {
 }
 
 func TestVegetationDeterminism(t *testing.T) {
-	build := func() *State { return rootWorld(t, 500, 50, rootID) }
-	a := runTwice(t, build, []System{SoilSystem{}, VegetationSystem{}}, 24)
-	if len(a.plants.Records) == 0 || a.plants.ProducedMass == 0 {
-		t.Fatal("the founder never grew")
-	}
-	if err := a.checkPlantBalance(); err != nil {
-		t.Fatal(err)
-	}
+	t.Run("shared zone", func(t *testing.T) {
+		// Two owners share one zone, so grants exercise ID order and the
+		// rotation of fractional ties.
+		build := func() *State { return rootWorld(t, 500, 50, "ent_aaa", "ent_bbb") }
+		a := runTwice(t, build, []System{SoilSystem{}, VegetationSystem{}}, 24)
+		if len(a.plants.Records) != 2 || a.plants.ProducedMass == 0 {
+			t.Fatal("the founders never grew")
+		}
+		if err := a.checkPlantBalance(); err != nil {
+			t.Fatal(err)
+		}
+	})
+	t.Run("release", func(t *testing.T) {
+		// A ripe parent releases its seeds through the vegetation stream.
+		bed := blockPos(8, 1, 8)
+		build := func() *State {
+			s := seedWorld(t, c.SeedLot{Support: bed, Count: 4})
+			seedParent(t, s, bed)
+			return s
+		}
+		opening := build().plants.RNG.Uint64()
+		a := runTwice(t, build, []System{SoilSystem{}, VegetationSystem{}}, 4)
+		if a.plants.RNG.Uint64() == opening || len(a.plants.Lots) == 0 {
+			t.Fatal("no seed left the parent through the random stream")
+		}
+		if err := a.checkPlantBalance(); err != nil {
+			t.Fatal(err)
+		}
+	})
 }
