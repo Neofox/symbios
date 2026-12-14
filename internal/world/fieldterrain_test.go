@@ -628,6 +628,48 @@ func TestW4BuriedSoilStock(t *testing.T) {
 		}
 		requireSoilClosed(t, s, 0)
 	})
+	// The stock stays at the bed whatever order or batch the deck and
+	// its cover arrive in.
+	for _, order := range []struct {
+		name   string
+		writes [][]cellWrite
+	}{
+		{"deck before the cover", [][]cellWrite{{{C: deck, M: bt.Dirt}}, {{C: cover, M: bt.Plank}}}},
+		{"deck and cover together", [][]cellWrite{{{C: cover, M: bt.Plank}, {C: deck, M: bt.Dirt}}}},
+		{"stone deck before the cover", [][]cellWrite{{{C: deck, M: bt.Stone}}, {{C: cover, M: bt.Plank}}}},
+	} {
+		t.Run(order.name, func(t *testing.T) {
+			s := bareBeds(t, rootID)
+			want := zoneNutrients(t, s, bed)
+			for _, w := range order.writes {
+				stampTerrain(t, s, w...)
+			}
+			if s.volume.At(deck.X, deck.Y, deck.Z) == bt.Dirt {
+				if got := zoneNutrients(t, s, deck); got != 0 {
+					t.Fatalf("deck took %d units from under the cover", got)
+				}
+			}
+			if len(s.fields.Buried) != 1 || s.fields.Buried[0] != (buriedStock{Bed: bed, Nutrients: want}) {
+				t.Fatal(s.fields.Buried)
+			}
+			requireSoilClosed(t, s, 0)
+			s = requireRestores(t, s, order.name)
+			stampTerrain(t, s, cellWrite{C: deck, M: air}, cellWrite{C: cover, M: air})
+			if got := zoneNutrients(t, s, bed); got != want {
+				t.Fatalf("uncovered bed has %d, want %d", got, want)
+			}
+			requireSoilClosed(t, s, 0)
+		})
+	}
+	t.Run("dirt directly on the bed", func(t *testing.T) {
+		s := bareBeds(t, rootID)
+		want := zoneNutrients(t, s, bed)
+		stampTerrain(t, s, cellWrite{C: deck, M: bt.Dirt}, cellWrite{C: cover, M: bt.Dirt})
+		if got := zoneNutrients(t, s, deck); got != want || len(s.fields.Buried) != 0 {
+			t.Fatalf("soil column top has %d, want %d, records %v", got, want, s.fields.Buried)
+		}
+		requireSoilClosed(t, s, 0)
+	})
 	t.Run("dug out under the cover", func(t *testing.T) {
 		s := bareBeds(t, rootID)
 		want := zoneNutrients(t, s, bed)

@@ -1,6 +1,7 @@
 package world
 
 import (
+	"fmt"
 	"slices"
 
 	"symbios/internal/blocks"
@@ -374,11 +375,13 @@ func (s *State) moveZone(old *fieldZone, next *fieldPatch, zones map[Cell]*field
 	}
 	if len(kept) == 0 {
 		// A bed whose soil a cover leaves in place keeps its equal share
-		// there. If a lower soil was uncovered, it owns the rest.
+		// there, unless soil alone now tops it. If a lower soil was
+		// uncovered, it owns the rest.
 		var receivers []*fieldZone
 		left := old.Nutrients
 		for i, bed := range removed {
-			if c, ok := s.surfaceAfterEdit(bed); ok && zones[c] != nil {
+			c, ok := s.surfaceAfterEdit(bed)
+			if ok && zones[c] != nil && (!s.buriedSoil(bed) || s.soilColumn(bed, c)) {
 				receivers = append(receivers, zones[c])
 			} else if s.buriedSoil(bed) {
 				share := bedShare(old.Nutrients, i, len(removed))
@@ -673,7 +676,19 @@ func (s *State) buriedSoil(c Cell) bool {
 	return s.solid(m) && s.bundle.fields.profiles[m].CapacityMm > 0 && s.solid(v.At(c.X, c.Y+1, c.Z))
 }
 
-// bury holds units of a covered bed's stock at that bed.
+// soilColumn reports whether every block from just above bed up to top is
+// root-zone soil.
+func (s *State) soilColumn(bed, top Cell) bool {
+	for y := bed.Y + 1; y <= top.Y; y++ {
+		if s.bundle.fields.profiles[s.volume.At(bed.X, y, bed.Z)].CapacityMm <= 0 {
+			return false
+		}
+	}
+	return true
+}
+
+// bury holds units of a covered bed's stock at that bed. The bed was a
+// zone bed before this edit, so it has no record yet.
 func (s *State) bury(bed Cell, units int64) {
 	if units == 0 {
 		return
@@ -683,8 +698,7 @@ func (s *State) bury(bed Cell, units int64) {
 	f.labStocks.markSparse()
 	i, ok := slices.BinarySearchFunc(f.Buried, bed, compareBuried)
 	if ok {
-		f.Buried[i].Nutrients += units
-		return
+		panic(fmt.Sprintf("world: covered bed %v already holds buried stock", bed))
 	}
 	f.Buried = slices.Insert(f.Buried, i, buriedStock{Bed: bed, Nutrients: units})
 }
