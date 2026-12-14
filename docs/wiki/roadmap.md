@@ -18,7 +18,7 @@ import { withBase } from 'vitepress'
   <div class="done"><strong>W2</strong><span>Weather</span></div>
   <div class="done"><strong>W3</strong><span>Soil and hydrology</span></div>
   <div class="open"><strong>W4</strong><span>Vegetation · gate open</span></div>
-  <div class="ongoing"><strong>W5</strong><span>Geology · effects measured</span></div>
+  <div class="done"><strong>W5</strong><span>Geology · effects measured</span></div>
   <div class="hold"><strong>W6</strong><span>Crafting depth</span></div>
   <div class="ongoing"><strong>W7</strong><span>World Lab · ongoing</span></div>
 </div>

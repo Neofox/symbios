@@ -134,7 +134,7 @@
 - [x] Compare original and layered openings without a creature, then matching no-dig and single legal dig arms for two exposed beds with a fixed receiving valley. Distinguish untouched faces, outcrops and cuts. Record paired forcing, infiltration, drainage, pool area and duration, downstream moisture, mass, nutrient losses, establishment and succession. Report null effects and failures.
 - [x] Repeat the test. Run three years per case across 20261207, 20261208, 20261211, 20261219 and 20261220. Check budgets, input identities and repeats independently. Recheck affected suites and retain W4 evidence without automatically changing any law or criterion.
 - [x] Commit `Compare ecological effects of exposed W5 ground`.
-- [ ] Obtain final whole-branch review.
+- [x] Obtain final whole-branch review.
 
 ## Ledger
 
@@ -150,3 +150,77 @@
 - **8 · Scarcity** · `5a3cebf`. `rtk proxy go test ./cmd/worldlab -run TestW5Scarcity` first showed a missing command, accepted mismatch and lost write error. Negative cases also caught unsupported refills and income. `rtk proxy go test ./cmd/worldlab -run 'TestW5(Scarcity|Prospect|GatherTrip)'` and `rtk proxy make test` passed. Four pilot plots flooded. Fixed the missing-owner panic, then froze one draining ridge before [two identical full runs](../evidence/2026-12-14-w5/scarcity.md). One oak survived 120 daily attempts. Four harvests yielded 80 twigs, including 20 grown in year two. This result applies only to that demonstration.
 - **9 · Integration** · `f0528f7` closed the two earlier review suggestions. A Go overlay truncating interpolation and leaving stale exposure bits failed both new assertions. `rtk proxy go test ./internal/world -run 'TestW5(Geology|Exposure)' -count=1` passed without mutations. [Frozen inputs, measurements, viewer, review and exact checks](../../reviews/2026-12-14-geology.md) cover the implementation through `5a3cebf`. Required PostgreSQL CI and smoke, the separate database suite, targeted race checks, web build and wiki build passed. VitePress warned about minified chunks over 500 kB. Task 10 used these settings.
 - **10 · Ground comparison** · `4a24ccf` and `684c173`. `rtk proxy go test ./cmd/worldlab -run TestW5GroundComparison` first failed on the missing command, then accepted seven changed inputs and missed a downstream reading. All cases passed after implementation. The [comparison report](../../reviews/2026-12-14-ground-comparison.md) records the full commands and results. Five climates × six scenarios × two runs of 77,760,000 ticks produced 30 exact repeats. Independent checks covered 777,630 field readings, every balance, all evidence digests and 38,010 historical daily rows. The original and layered basins matched. No supporting outcrop changed. One peat cut met succession and zero scenarios passed the full W4 test. No ecological rule changed. Frozen source and binary hashes matched before and after `rtk proxy make ci` with PostgreSQL required and `rtk proxy go test -race -count=1 -timeout 15m -run '^(TestW5.*|TestW3FieldSocket.*)$' ./cmd/worldlab/`. Both passed.
+
+## Whole-branch review
+
+The independent review of `033e07e..b8dc4cc` checked the 169 changed files in passes, compared generated outputs and recalculated all 20 ecological contrasts. It identified one visibility problem and two documentation errors.
+
+- At one metre of vision a creature could inspect a stone within reach but beyond its sight. `7f79a36` bounded the nearby search by both ranges. The test failed before the change and passed afterwards. The same commit documented the difference between a thinning buried layer and a depth-zero deposit, and captured both output streams in the experiment instructions. A 3,000-tick pilot recorded all six repeat results.
+- A scoped review confirmed both documentation corrections and found a remaining discrepancy at the sight boundary. On arm64 the same distance squared rounded to 1 with fused arithmetic and 1.0000000000000002 with separate rounding. At feet (2.2485, 1.5, 1.2817553253438467), the observation revealed stone at (4, 2, 4) and the dig returned `unknown_target`. An independent test using a fresh state reproduced this. `271d583` made block reach use the same distance calculation as sight. The permanent regression failed before that change. The regression and the independent check passed afterwards. The controller verified this final correction directly.
+- The Mind provider, rendering variants specific to the private comparison and any W4 calibration remain outside this review. The original research question about tree succession stays open.
+
+### Verification after review
+
+The two public sight regressions ran before and after each correction. The controller also tested the arm64 case independently with a Go overlay. `rtk proxy go test ./internal/world ./internal/runtime ./cmd/runtime -run 'TestW5Exposure|Test.*(Dig|Build|Observ)|TestEveryReasonCodeIsReachable' -count=1` passed.
+
+```sh
+rtk proxy go test ./internal/world -run '^TestW5Dig$/^out_of_vision_but_within_reach$' -count=1 -v
+rtk proxy go test ./internal/world -run '^TestW5Dig$/^just_beyond_the_vision_boundary$' -count=1 -v
+rtk proxy go test -race -count=1 -timeout 15m -run '^(TestW5.*|Test.*Observ.*)$' ./internal/world/ ./internal/runtime/
+```
+
+For the basin comparison, the only commanded action in each treatment is a single dig on the first day. Nothing issues actions on subsequent days. The [three-year record](../../reviews/2026-12-14-ground-comparison.md) comes from the original frozen build. After the distance fix, we ran all 30 cases for one day with both the frozen and corrected executables. Each case included its own repeat. For each executable and seed, we ran the command below with separate output directories.
+
+```sh
+GOMAXPROCS=1 rtk proxy "$worldlab" geology -case ecology -seed "$seed" -ticks 432000 -out "$root/$seed" >"$root/$seed.log" 2>&1
+```
+
+All 30 comparisons matched file by file, excluding throughput in the reports. Daily rows, fields, budgets, commands and checkpoint states also matched the first day of the original three-year records. A checkpoint's outer digest includes the experiment duration, so the equal-duration builds were compared on that digest and the cross-duration check used the underlying state and trace. The remaining 179 days were not rerun after review. The two-year scarcity and gathering logs matched the original runs byte for byte.
+
+The final code at `271d583` passed `rtk proxy make ci` with PostgreSQL 18.7 required, `rtk proxy make db-test` and the W5 and observation race command above. CI covered 503 contract, 63 mock Mind and 569 web tests. Smoke restored tick 1,455 from checkpoint 1,200 and replayed 51 events. The [earlier race and build checks](../../reviews/2026-12-14-geology.md#verification) include the repository's targeted race suite and its timing exclusion. No operator store or live model was used.
+
+```sh
+GOMAXPROCS=1 rtk proxy go run ./cmd/worldlab geology -case prospect -seed 20261207
+GOMAXPROCS=1 rtk proxy go run ./cmd/worldlab geology -case gather -seed 20261207
+GOMAXPROCS=1 rtk proxy go run ./cmd/worldlab geology -case scarcity -seed 20261207
+```
+
+The prospecting log also matched byte for byte. The restored and uninterrupted walks ended at tick 6,491,000, event cursor 10,944, with 1,449 mineral cells and the same recovered mosaic. All three review findings are resolved. The W5 worktree retains the raw data. W4 acceptance remains open.
+
+## Rulings I made
+
+These decisions are in execution order. Each records the risk to check if the assumption changes.
+
+| Decision | Risk or limit |
+| --- | --- |
+| 1. Use independent reviews for starred tasks and the complete branch, following the project roadmap. | A wiring issue could escape until integration. |
+| 2. Keep the worktree with the W4 and W5 raw data. | Removing it would lose the original evidence. Only the compact results are in Git. |
+| 3. Give the generator the validated asset manifest. | Positions alone could miss part of a rotated support. |
+| 4. Discover the route first, then freeze commands and replay. | Acting on observations after command admission could change replay inputs. |
+| 5. Give new materials matching drops and no mud conversion or compost dose. Reset inherited rules only in complete fixture replacements. | Wet digging could otherwise pay a different item or change nutrients. |
+| 6. Check elapsed dig time against the pinned material on restore. | A shortened cursor could undercharge a dig. |
+| 7. Declare stock changes from both renewal and actions. Run vegetation, renewal and actions in that order. | A conflicting writer would invalidate the schedule or credit a harvest at the wrong time. |
+| 8. Begin under the implementation approval and apply the subsequent plan confirmation. | A change in direction during planning could have required rework. |
+| 9. Derive invalid test indices from material count and select materials by name. | Expanding the table could turn a negative test into a valid case. |
+| 10. Fix the gap, masks, sampling windows and probes from the original basin. Separate local wetness from global flows. | Moving the comparison could produce an apparent effect at a different site. |
+| 11. Empty a known product and match subsequent debits to its owner, command and inventory. Count shortages only when harvest could otherwise proceed. | Opening inventory or another plant could mimic new production. |
+| 12. Allow a layer to taper to zero within its range. Use block elevations and material slugs. | A zero thickness can put rock immediately below protected ground. |
+| 13. Return `unknown_target` for concealed digs, including air and bedrock. | More specific refusals could disclose buried material. |
+| 14. Reject enclosed digs in liquid fixtures, then seed the cavity and dig the accessible lip. | The flow tests assume the pit already exists. |
+| 15. Keep the older provider observation and add a separate live W5 observation fixture. | Using the old fixture to describe current sight would hide a regression. The Mind provider still targets scenery for gathering. |
+| 16. Define one season as a quarter of the installed year, 6,480,000 ticks. | A shorter sample could mistake temporary conditions for depletion. |
+| 17. Keep legacy ore and all five new minerals finite. Require explicit supplies on gatherable resource nodes. | An implicit refill would defeat scarcity. |
+| 18. Use the exact installed island for seed 20261207 and keep its exported cells fixed under other climate seeds. | Other climates can change harvests. This does not sample new terrain. |
+| 19. Select a drained ridge for the scarcity demonstration after flooded pilots. | Survival and regrowth on this one plot cannot establish landscape-wide resilience. |
+| 20. Preserve the original basin, pond profiles and W4 verifier. Give the two comparison beds distinct local names and the W5 soil values. | No new supporting outcrop appeared there. The result covers intact caps and single cuts at this site. |
+| 21. Use the same separately rounded squared distance for block reach and vision, including positions between cell centres. | At a one-metre boundary, a fused sum on arm64 could reveal a block the dig check rejected. |
+
+## Deferred minors
+
+All three items deferred during task review were closed before the final review.
+
+- Task 2. Check layer interpolation across nodes and chunk seams. Covered in `f0528f7`.
+- Task 4. Check the exposure bit on both sides of a fork after resealing a cut. Covered in `f0528f7`.
+- Task 7. Reject a mismatched debit and report an evidence write failure. Covered in `5a3cebf`.
+
+The separate Task 7a dense mosaic check reached 87,048 vertices and verified 32-bit indices. GPU performance for very large walls remains unmeasured.
