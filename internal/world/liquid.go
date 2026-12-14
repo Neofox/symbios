@@ -214,9 +214,12 @@ type liquidTick struct {
 	// Litres already sent through falls or poured at dry landings this
 	// step. Use IDs because a merge may free and reuse a slot.
 	released map[contracts.WaterBodyID]spillUse
-	touched  []int                                           // ascending: the chunks the admitted writes can touch (W9)
-	merged   map[contracts.WaterBodyID]contracts.WaterBodyID // absorbed → survivor, this tick (W5)
-	changes  []contracts.BlockCellChange
+	// Where each of those releases went, in the order sent. A merge
+	// subtracts what one side sent the other: it never left the union.
+	transfers []spillTransfer
+	touched   []int                                           // ascending: the chunks the admitted writes can touch (W9)
+	merged    map[contracts.WaterBodyID]contracts.WaterBodyID // absorbed → survivor, this tick (W5)
+	changes   []contracts.BlockCellChange
 	// reads, when the step is counted, collects the cells its dirty passes
 	// read, and slotReads the liquid index slots their scans and merges read.
 	reads     *liquidReads

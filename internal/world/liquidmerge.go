@@ -114,12 +114,7 @@ func (s *State) mergeBodies(a, b bodySlot) bodySlot {
 	s.setSeeds(keep, settled(seeds))
 	if p := s.liquids.pass; p != nil && p.spec.Material == x.liquidOf(keep) {
 		p.t.slotReads += reads
-		p.t.merged[goneID] = keepID
-		if inherited := p.t.released[goneID].total; inherited > 0 {
-			used := p.t.released[keepID]
-			used.total += inherited
-			p.t.released[keepID] = used
-		}
+		p.t.mergeSpill(keepID, goneID)
 		for _, i := range cells {
 			p.requeue(i)
 		}

@@ -348,6 +348,7 @@ func (p *liquidPass) lip(c Cell, f frontier) passOutcome {
 		s.relevel(b, false)
 	}
 	id := s.liquids.newFormedID()
+	p.t.transfers = append(p.t.transfers, spillTransfer{x.idOf(b), id, share})
 	level := levelWith(x.baseMm, nil, f.Landing.Y, share)
 	formed := x.addBody(id, contracts.WaterBodyKindPool, p.spec.Material, level, share, f.Landing)
 	p.fill(f.Landing, formed)

@@ -396,3 +396,60 @@ func TestDryLipSharesStepCapWithFall(t *testing.T) {
 		})
 	}
 }
+
+// A fall that closes and merges in the step it pours moves water within
+// the merged body: it never left through an outlet. The survivor's two
+// dry lips must split its excess evenly, whichever body survives.
+//
+// wb_a fills x 5..8 on y4 over z 10..11, or z 9..12 when it is the
+// larger, and falls at (8,4,10) through the lip (9,4,10) into wb_lake.
+// The lake fills (9..13, 3, 10) and (12..14, 4, 9..11) at its spill
+// level, 2375 mm. Its dry lips (15,4,10) and (13,4,12) drop to stone at
+// y1. The release lifts the lake above wb_a, so the fall closes and the
+// connecting write merges them; the gap cell takes 94 L of the release.
+func TestClosedFallMergeSharesDryLips(t *testing.T) {
+	for _, tc := range []struct {
+		name     string
+		z0, z1   int
+		level    int64
+		survivor contracts.WaterBodyID
+		share    int64
+	}{
+		{"lake survives", 10, 11, 2475, "wb_lake", 53},
+		{"source survives", 9, 12, 2440, "wb_a", 83},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			cells := map[Cell]uint16{}
+			stone := blockBox{min: Cell{3, 2, 7}, max: Cell{21, 4, 13}}
+			stone.each(func(c Cell) { cells[c] = bt.Stone })
+			source := blockBox{min: Cell{5, 4, tc.z0}, max: Cell{8, 4, tc.z1}}
+			source.each(func(c Cell) { cells[c] = bt.Water })
+			lake := blockBox{min: Cell{12, 4, 9}, max: Cell{14, 4, 11}}
+			lake.each(func(c Cell) { cells[c] = bt.Water })
+			for x := 9; x <= 13; x++ {
+				cells[Cell{x, 3, 10}] = bt.Water
+			}
+			cells[Cell{9, 4, 10}] = air
+			for y := 2; y <= 4; y++ {
+				cells[Cell{15, y, 10}] = air
+				cells[Cell{13, y, 12}] = air
+			}
+			a := pool("wb_a", Cell{5, 4, tc.z0}, nil, []int32{0, 0, 0, 0, int32(4 * (tc.z1 - tc.z0 + 1))}, tc.level)
+			a.Falls = []contracts.WaterFall{{At: posOf(Cell{8, 4, 10}), To: "wb_lake"}}
+			s := liquidWorld(t, cells, []contracts.WaterBody{a, pool("wb_lake", Cell{9, 3, 10}, nil, []int32{0, 0, 0, 5, 9}, 2375)})
+			opening := finiteLiters(s)
+			stepToWater(t, s)
+			requireLedger(t, s, opening)
+			x := s.liquids.index
+			if bodies := s.volume.Water(); len(bodies) != 3 || x.idOf(x.slotAt(Cell{9, 4, 10})) != tc.survivor {
+				t.Fatalf("expected %s to absorb the other and two pours: %s", tc.survivor, jsonOf(t, bodies))
+			}
+			for _, c := range []Cell{{15, 2, 10}, {13, 2, 12}} {
+				if slot := x.slotAt(c); slot == 0 || x.litersOf(slot) != tc.share {
+					t.Fatalf("landing %v, want %d L: %s", c, tc.share, jsonOf(t, s.volume.Water()))
+				}
+			}
+			requireRestores(t, s, "after the merge and pours")
+		})
+	}
+}

@@ -13,11 +13,39 @@ import (
 // released by the spring itself counts against its own inflow.
 type spillUse struct{ total, own int64 }
 
+// spillTransfer is one fall share or dry pour of the step, by body ID.
+type spillTransfer struct {
+	from, to contracts.WaterBodyID
+	litres   int64
+}
+
 func (t *liquidTick) recordSpill(id contracts.WaterBodyID, litres int64) {
 	used := t.released[id]
 	used.own += litres
 	used.total += litres
 	t.released[id] = used
+}
+
+// mergeSpill records body gone's merge into keep. The survivor inherits
+// the lip capacity both used this step, less the litres either sent the
+// other: those stayed in the union, were never debited from it and must
+// not be added back to its supply. A spring's own release still counts
+// against its inflow.
+func (t *liquidTick) mergeSpill(keep, gone contracts.WaterBodyID) {
+	var internal int64
+	for _, tr := range t.transfers {
+		from, to := t.survivor(tr.from), t.survivor(tr.to)
+		if from == keep && to == gone || from == gone && to == keep {
+			internal += tr.litres
+		}
+	}
+	t.merged[gone] = keep
+	used := t.released[keep]
+	used.total += t.released[gone].total - internal
+	if used.total < 0 {
+		panic(fmt.Sprintf("world: merging %s into %s releases %d L", gone, keep, used.total))
+	}
+	t.released[keep] = used
 }
 
 // spillPlan is a body's counted lips shared across its falls (W3, I6, I15).
@@ -153,6 +181,7 @@ func (t *liquidTick) spill(spec liquidSpec, run *liquidRun) {
 			if share == 0 {
 				continue
 			}
+			t.transfers = append(t.transfers, spillTransfer{x.idOf(b), p.falls[j].To, share})
 			d, ok := x.slotOf(p.falls[j].To)
 			if !ok {
 				panic(fmt.Sprintf("world: %s falls into %s, which the liquid index does not hold", x.idOf(b), p.falls[j].To))
