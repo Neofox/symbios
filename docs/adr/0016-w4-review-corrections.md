@@ -1,4 +1,4 @@
-# ADR 0016 — W4 review corrections: soil law 4 and liquid law 8
+# ADR 0016 — W4 review corrections: checkpoint 13, soil law 4 and liquid law 8
 
 Proposed for W4.1 on 2026-12-14, for review. Amends the schedules of
 [ADR 0015](0015-vegetation.md) and [ADR 0012](0012-block-world.md). It
@@ -10,7 +10,7 @@ A code review of W4.1 at `0bcb76d5` found three defects in the world
 kernel. Each one was reproduced by a regression test that fails at that
 commit:
 
-1. **Covered soil loses its nutrients.** If a plank or stone block covers
+1. **Covered soil lost its nutrients.** If a plank or stone block covers
    a soil bed, the bed is no longer a supporting surface and has no zone.
    `moveZone` then finds no receiving zone and books the bed's whole stock
    to `ExcavatedNutrients`. Uncovering the bed leaves it with none. A dirt
@@ -33,6 +33,48 @@ commit:
    Test: `TestClosedFallMergeSharesDryLips`.
 
 ## Decision
+
+### Checkpoint format 13: covered soil keeps its stock
+
+The field record has a new list, `buried`. Each entry holds a soil bed's
+nutrients while another solid covers it. The list is in bed order, one
+entry per bed. Edits move stock as follows:
+
+- **A cover removes a whole zone.** Each removed bed's equal share
+  (`bedShare`) is handled in this order:
+  - if a soil zone now supports the column (a dirt cover), the share goes
+    to that zone, as before;
+  - otherwise, if the bed's own soil is still in place under a solid, the
+    share stays at the bed as a `buried` entry;
+  - any other share goes to the receiving zones, or is exported as
+    `ExcavatedNutrients` when there are none, also as before.
+- **A cover removes only part of a zone.** The rest of the zone keeps the
+  whole stock, as before. If the last bed is covered later, its entry holds
+  the stock of the whole former zone.
+- **Uncovering.** When a bed with an entry becomes a zone bed again, its
+  zone takes the stock back, in zone and bed order, and the entry is
+  removed.
+- **The covered soil itself is removed or replaced.** The soil now
+  supporting that column receives the stock. If there is none, the stock
+  is exported as `ExcavatedNutrients`, as for an exposed bed that is dug
+  out.
+- **A deeper cover.** Another block on the cover, including dirt, leaves
+  the entry where it is. A newly placed soil block never inherits it.
+
+Held stock counts in `AvailableNutrients`. The soil identity and the
+vegetation budget therefore close with no new counter, and no
+`Excavated` or `Returned` booking is made for it. Litter that a cover holds
+keeps its own path: its mineralized units go to the zone at the first decay
+after the bed is uncovered.
+
+Restore refuses an entry that:
+
+- is out of order or duplicated;
+- holds zero units or more than the remaining stock room;
+- does not sit on root-zone soil under another solid.
+
+The public format 2 fingerprint does not cover fields. The private state
+hash does, so every state hash changes with format 13.
 
 ### Soil law 4: supply after every grant
 
@@ -67,9 +109,13 @@ counts against its inflow. Everything else in law 7 is unchanged:
 ### Pins
 
 The schedule is weather 1, rain 2, **soil 4**, **liquids 8**,
-vegetation 2, actions 3. Checkpoint format 12, protocol 6.0.0 and block
-format 2 are unchanged. Neither change moved any pinned digest, golden
-event stream or restart hash in the suite. No existing fixture has an idle
+vegetation 2, actions 3. The checkpoint format is **13**. Protocol 6.0.0
+and block format 2 are unchanged.
+
+None of the three changes moved a pinned digest, golden event stream,
+block fingerprint or restart check in the suite. Unpinned private state
+hashes change with format 13. So does the World Lab input identity,
+because it includes the checkpoint format. No existing fixture has an idle
 owner without reserve beside a neighbour that takes the zone's last unit.
 No fixture closes a fall and pours dry in the same step. The island and
 hydrology digests did not move. So the suite does not show whether the
@@ -78,9 +124,9 @@ be repeated before anyone relies on them.
 
 ## Consequences
 
-- Start with empty storage. A format 12 save with soil law 3 or liquid law
-  4 to 7 needs its original runtime and bundle. Startup refuses such a save
-  before writing. There is no migration.
+- A fresh store is required. There is no migration.
+- Covering soil with plank, stone or any other non-soil block no longer
+  exports its stock.
 - On a crowded bed, an idle plant stops counting a neighbour's withdrawal
   as its own supply. Under scarcity it can report `nutrients` and lose
   condition sooner than under law 3.
@@ -92,7 +138,7 @@ be repeated before anyone relies on them.
 
 ## Alternatives
 
-- **Reuse the litter hold for covered soil.** `plantLitter.Held` keeps
+- **Reuse the litter hold for covered soil** instead of a new record. `plantLitter.Held` keeps
   mineralized nutrients under a cover until the face is accessible again.
   It cannot hold zone stock:
   - each record needs a species that accepts the bed, and a bed no
@@ -109,13 +155,6 @@ be repeated before anyone relies on them.
 
 ## Open
 
-- **Covered soil (defect 1) is not fixed.** Keeping the stock needs a new
-  persisted record, for example the covered bed and its nutrients. A new
-  persisted record means checkpoint format 13. The plank and stone rows of
-  `TestW4CoveredSoilKeepsNutrients` are skipped until that decision. The
-  dirt row passes. Until then, covering soil with a non-soil block keeps
-  exporting its stock as excavation. The soil ledger still closes, because
-  the loss is recorded.
 - **A spring as the merging source is untested.** The new test covers a
   finite source and a finite target, with each one surviving. Consider a
   spring that falls into a pool and absorbs it in the same step. Its
