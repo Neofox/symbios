@@ -3,7 +3,7 @@
   "expectPath": "/manifest/soil/profiles/0/initialFillPermille",
   "data": {
     "type": "lab_start",
-    "protocolVersion": "6.0.0",
+    "protocolVersion": "7.0.0",
     "bundleId": "865abba934ab99f466df816463de726b590e85e78732d342e366cdfd655fd71d",
     "experiment": {
       "caseId": "rain-pulse",
@@ -15,7 +15,7 @@
       "z": 7
     },
     "manifest": {
-      "protocolVersion": "6.0.0",
+      "protocolVersion": "7.0.0",
       "worldId": "wld_test",
       "name": "Lab plot",
       "seed": 20261207,

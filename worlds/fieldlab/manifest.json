@@ -1,5 +1,5 @@
 {
-  "protocolVersion": "6.0.0",
+  "protocolVersion": "7.0.0",
   "worldId": "wld_fieldlab",
   "name": "Field garden",
   "seed": 20261211,
@@ -937,7 +937,7 @@
   ],
   "actions": [
     {"kind": "move_to", "description": "Walk to an entity or position.", "target": "entity_or_position", "paramsContract": "MoveToParams", "maxDurationMillis": 600000, "interruptible": true, "exclusive": false, "rangeMeters": 0},
-    {"kind": "gather", "description": "Gather litter or a selected plant product.", "target": "scenery", "paramsContract": "GatherParams", "maxDurationMillis": 60000, "interruptible": true, "exclusive": true, "rangeMeters": 2.5},
+    {"kind": "gather", "description": "Gather a resource or selected plant product from an entity or scenery within reach.", "target": "entity_or_scenery", "paramsContract": "GatherParams", "maxDurationMillis": 60000, "interruptible": true, "exclusive": true, "rangeMeters": 2.5},
     {"kind": "clear", "description": "Clear a scenery prop within reach for its clear yields.", "target": "scenery", "paramsContract": "ClearParams", "maxDurationMillis": 30000, "interruptible": true, "exclusive": true, "rangeMeters": 2.5},
     {"kind": "craft", "description": "Pack mud into a dirt block.", "target": "none", "paramsContract": "CraftParams", "maxDurationMillis": 120000, "interruptible": true, "exclusive": true, "rangeMeters": 0},
     {"kind": "dig", "description": "Dig out a block within reach.", "target": "cell", "paramsContract": "DigParams", "maxDurationMillis": 30000, "interruptible": true, "exclusive": true, "rangeMeters": 2.5},

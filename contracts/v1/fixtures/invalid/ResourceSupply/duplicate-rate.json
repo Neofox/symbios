@@ -1,0 +1,4 @@
+{
+  "description": "The resource component alone specifies regeneration rate.",
+  "data": { "itemType": "block.log", "durationMillis": 2000, "renewable": true, "regenPerHour": 0.5 }
+}

@@ -1,0 +1,27 @@
+{
+  "seed": 42,
+  "regions": [{
+    "id": "ridge",
+    "surfaces": ["stone", "dirt"],
+    "minY": 0,
+    "maxY": 15,
+    "layers": [{ "material": "gravel", "minThickness": 0, "maxThickness": 3 }],
+    "base": "limestone"
+  }],
+  "deposits": [{
+    "id": "ridge.coal",
+    "material": "coal",
+    "hosts": ["limestone"],
+    "minDepth": 0,
+    "maxDepth": 8,
+    "count": 3,
+    "minSize": 1,
+    "maxSize": 6,
+    "exposedCount": 0,
+    "attempts": 64
+  }],
+  "protected": [{
+    "min": { "x": 2, "y": 1, "z": 1 },
+    "max": { "x": 4, "y": 6, "z": 2 }
+  }]
+}

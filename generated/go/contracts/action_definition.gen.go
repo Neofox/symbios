@@ -60,8 +60,8 @@ func (v ActionKind) Valid() bool {
 }
 
 // ActionTargetKind: A cell target is a block position (the item's base layer
-// for place and plant; the block itself for dig and build_block). A scenery
-// target is a SceneryId of a static prop.
+// for place and plant; the block itself for dig and build_block). Gather
+// accepts an entity or scenery ID. Clear accepts only a scenery ID.
 type ActionTargetKind string
 
 const (
@@ -71,15 +71,16 @@ const (
 	ActionTargetKindEntityOrItem     ActionTargetKind = "entity_or_item"
 	ActionTargetKindCell             ActionTargetKind = "cell"
 	ActionTargetKindScenery          ActionTargetKind = "scenery"
+	ActionTargetKindEntityOrScenery  ActionTargetKind = "entity_or_scenery"
 )
 
 // ActionTargetKindValues lists every ActionTargetKind in schema order.
-var ActionTargetKindValues = []ActionTargetKind{ActionTargetKindNone, ActionTargetKindEntity, ActionTargetKindEntityOrPosition, ActionTargetKindEntityOrItem, ActionTargetKindCell, ActionTargetKindScenery}
+var ActionTargetKindValues = []ActionTargetKind{ActionTargetKindNone, ActionTargetKindEntity, ActionTargetKindEntityOrPosition, ActionTargetKindEntityOrItem, ActionTargetKindCell, ActionTargetKindScenery, ActionTargetKindEntityOrScenery}
 
 // Valid reports whether v is a declared ActionTargetKind.
 func (v ActionTargetKind) Valid() bool {
 	switch v {
-	case ActionTargetKindNone, ActionTargetKindEntity, ActionTargetKindEntityOrPosition, ActionTargetKindEntityOrItem, ActionTargetKindCell, ActionTargetKindScenery:
+	case ActionTargetKindNone, ActionTargetKindEntity, ActionTargetKindEntityOrPosition, ActionTargetKindEntityOrItem, ActionTargetKindCell, ActionTargetKindScenery, ActionTargetKindEntityOrScenery:
 		return true
 	}
 	return false

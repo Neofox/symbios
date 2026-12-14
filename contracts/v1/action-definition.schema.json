@@ -40,9 +40,9 @@
     },
     "ActionTargetKind": {
       "title": "ActionTargetKind",
-      "description": "A cell target is a block position (the item's base layer for place and plant; the block itself for dig and build_block). A scenery target is a SceneryId of a static prop.",
+      "description": "A cell target is a block position (the item's base layer for place and plant; the block itself for dig and build_block). Gather accepts an entity or scenery ID. Clear accepts only a scenery ID.",
       "type": "string",
-      "enum": ["none", "entity", "entity_or_position", "entity_or_item", "cell", "scenery"]
+      "enum": ["none", "entity", "entity_or_position", "entity_or_item", "cell", "scenery", "entity_or_scenery"]
     }
   }
 }

@@ -3,7 +3,7 @@
 
 import type * as T from "./types.ts";
 
-export const CURRENT_PROTOCOL_VERSION = "6.0.0";
+export const CURRENT_PROTOCOL_VERSION = "7.0.0";
 export const SCHEMA_BASE_URI = "https://symbios.invalid/contracts/v1/";
 
 /** Absolute schema location of every contract. */
@@ -170,6 +170,11 @@ export const schemaLocations = {
   Freshness: "https://symbios.invalid/contracts/v1/environment.schema.json#/$defs/Freshness",
   EnvironmentValue: "https://symbios.invalid/contracts/v1/environment.schema.json#/$defs/EnvironmentValue",
   EventPage: "https://symbios.invalid/contracts/v1/event-page.schema.json",
+  GeologyConfig: "https://symbios.invalid/contracts/v1/geology.schema.json#/$defs/GeologyConfig",
+  GeologyRegion: "https://symbios.invalid/contracts/v1/geology.schema.json#/$defs/GeologyRegion",
+  GeologyLayer: "https://symbios.invalid/contracts/v1/geology.schema.json#/$defs/GeologyLayer",
+  GeologyDeposit: "https://symbios.invalid/contracts/v1/geology.schema.json#/$defs/GeologyDeposit",
+  GeologyBox: "https://symbios.invalid/contracts/v1/geology.schema.json#/$defs/GeologyBox",
   Goal: "https://symbios.invalid/contracts/v1/goal.schema.json",
   GoalStatus: "https://symbios.invalid/contracts/v1/goal.schema.json#/$defs/GoalStatus",
   ProvenanceSource: "https://symbios.invalid/contracts/v1/goal.schema.json#/$defs/ProvenanceSource",
@@ -287,6 +292,7 @@ export const schemaLocations = {
   SceneryChange: "https://symbios.invalid/contracts/v1/world-event.schema.json#/$defs/SceneryChange",
   WaterChange: "https://symbios.invalid/contracts/v1/world-event.schema.json#/$defs/WaterChange",
   WorldManifest: "https://symbios.invalid/contracts/v1/world-manifest.schema.json",
+  ResourceSupply: "https://symbios.invalid/contracts/v1/world-manifest.schema.json#/$defs/ResourceSupply",
   BlockRules: "https://symbios.invalid/contracts/v1/world-manifest.schema.json#/$defs/BlockRules",
   BlockVolumeSpec: "https://symbios.invalid/contracts/v1/world-manifest.schema.json#/$defs/BlockVolumeSpec",
   BlockExtent: "https://symbios.invalid/contracts/v1/world-manifest.schema.json#/$defs/BlockExtent",
@@ -478,6 +484,11 @@ export interface ContractTypes {
   Freshness: T.Freshness;
   EnvironmentValue: T.EnvironmentValue;
   EventPage: T.EventPage;
+  GeologyConfig: T.GeologyConfig;
+  GeologyRegion: T.GeologyRegion;
+  GeologyLayer: T.GeologyLayer;
+  GeologyDeposit: T.GeologyDeposit;
+  GeologyBox: T.GeologyBox;
   Goal: T.Goal;
   GoalStatus: T.GoalStatus;
   ProvenanceSource: T.ProvenanceSource;
@@ -595,6 +606,7 @@ export interface ContractTypes {
   SceneryChange: T.SceneryChange;
   WaterChange: T.WaterChange;
   WorldManifest: T.WorldManifest;
+  ResourceSupply: T.ResourceSupply;
   BlockRules: T.BlockRules;
   BlockVolumeSpec: T.BlockVolumeSpec;
   BlockExtent: T.BlockExtent;

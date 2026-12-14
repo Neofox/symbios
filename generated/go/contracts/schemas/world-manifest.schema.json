@@ -7,7 +7,7 @@
   "additionalProperties": false,
   "required": ["protocolVersion", "worldId", "name", "seed", "clock", "climate", "vegetation", "soil", "placement", "perception", "blocks", "inventory", "scenery", "actions", "recipes", "environmentVariables", "assetManifestVersion"],
   "properties": {
-    "protocolVersion": { "$ref": "common.schema.json#/$defs/ProtocolVersion", "pattern": "^6\\.0\\.0$" },
+    "protocolVersion": { "$ref": "common.schema.json#/$defs/ProtocolVersion", "pattern": "^7\\.0\\.0$" },
     "worldId": { "$ref": "common.schema.json#/$defs/WorldId" },
     "name": { "type": "string", "maxLength": 80 },
     "seed": {
@@ -19,6 +19,8 @@
     "clock": { "$ref": "#/$defs/ClockRules" },
     "climate": { "$ref": "#/$defs/ClimateRules", "description": "Regional weather and celestial calendar." },
     "vegetation": { "$ref": "vegetation.schema.json#/$defs/VegetationConfig" },
+    "geology": { "$ref": "geology.schema.json#/$defs/GeologyConfig" },
+    "resourceSupplies": { "type": "array", "maxItems": 64, "items": { "$ref": "#/$defs/ResourceSupply" } },
     "soil": { "$ref": "#/$defs/SoilRules", "description": "Soil and shallow groundwater stores. A material without a profile has no root zone." },
     "placement": { "$ref": "#/$defs/PlacementBounds" },
     "perception": { "$ref": "#/$defs/PerceptionRules" },
@@ -49,6 +51,18 @@
     "assetManifestVersion": { "type": "string", "maxLength": 40 }
   },
   "$defs": {
+    "ResourceSupply": {
+      "title": "ResourceSupply",
+      "description": "Gather duration per operation and eligibility for external renewal of a non-plant resource. The node holds quantity, capacity and regenPerHour.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["itemType", "durationMillis", "renewable"],
+      "properties": {
+        "itemType": { "$ref": "common.schema.json#/$defs/Slug" },
+        "durationMillis": { "type": "integer", "minimum": 1, "maximum": 60000 },
+        "renewable": { "type": "boolean" }
+      }
+    },
     "BlockRules": {
       "title": "BlockRules",
       "description": "The block volume and its material table. A block's id is its index in materials; index 0 is air.",

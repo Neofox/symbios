@@ -13,8 +13,10 @@ type WorldManifest struct {
 	Seed  int64      `json:"seed"`
 	Clock ClockRules `json:"clock"`
 	// Climate: Regional weather and celestial calendar.
-	Climate    ClimateRules     `json:"climate"`
-	Vegetation VegetationConfig `json:"vegetation"`
+	Climate          ClimateRules     `json:"climate"`
+	Vegetation       VegetationConfig `json:"vegetation"`
+	Geology          *GeologyConfig   `json:"geology,omitzero"`
+	ResourceSupplies []ResourceSupply `json:"resourceSupplies,omitzero"`
 	// Soil and shallow groundwater stores. A material without a profile has no
 	// root zone.
 	Soil       SoilRules       `json:"soil"`
@@ -33,6 +35,18 @@ type WorldManifest struct {
 
 // SchemaName returns the contract name used for validation.
 func (WorldManifest) SchemaName() string { return "WorldManifest" }
+
+// ResourceSupply: Gather duration per operation and eligibility for external
+// renewal of a non-plant resource. The node holds quantity, capacity and
+// regenPerHour.
+type ResourceSupply struct {
+	ItemType       Slug  `json:"itemType"`
+	DurationMillis int64 `json:"durationMillis"`
+	Renewable      bool  `json:"renewable"`
+}
+
+// SchemaName returns the contract name used for validation.
+func (ResourceSupply) SchemaName() string { return "ResourceSupply" }
 
 // BlockRules: The block volume and its material table. A block's id is its
 // index in materials; index 0 is air.

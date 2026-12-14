@@ -2,7 +2,7 @@
   "description": "unknown top-level rules are rejected (closed schema)",
   "expectPath": "",
   "data": {
-    "protocolVersion": "6.0.0",
+    "protocolVersion": "7.0.0",
     "worldId": "wld_island",
     "name": "Genesis Island",
     "seed": 20261207,
@@ -577,8 +577,8 @@
       },
       {
         "kind": "gather",
-        "description": "Gather from a scenery prop within reach; the prop stays.",
-        "target": "scenery",
+        "description": "Gather a resource or selected plant product from an entity or scenery within reach.",
+        "target": "entity_or_scenery",
         "paramsContract": "GatherParams",
         "maxDurationMillis": 60000,
         "interruptible": true,

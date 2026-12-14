@@ -1,0 +1,14 @@
+{
+  "description": "A plant product reveals only its type and apparent fill.",
+  "expectPath": "/products/0",
+  "data": {
+    "entityId": "ent_000010",
+    "kind": "flora",
+    "label": "Berry bush",
+    "position": { "x": 1, "y": 1, "z": 1 },
+    "distanceMeters": 2,
+    "affordances": ["gather"],
+    "products": [{ "itemType": "food.berry", "fill": "partial", "quantity": 2 }],
+    "gatherable": true
+  }
+}

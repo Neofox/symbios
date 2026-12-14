@@ -182,10 +182,11 @@ export const ActionKindValues = ["move_to", "inspect", "gather", "eat", "drink",
 
 /**
  * A cell target is a block position (the item's base layer for place and plant; the block
- * itself for dig and build_block). A scenery target is a SceneryId of a static prop.
+ * itself for dig and build_block). Gather accepts an entity or scenery ID. Clear accepts
+ * only a scenery ID.
  */
-export type ActionTargetKind = "none" | "entity" | "entity_or_position" | "entity_or_item" | "cell" | "scenery";
-export const ActionTargetKindValues = ["none", "entity", "entity_or_position", "entity_or_item", "cell", "scenery"] as const satisfies readonly ActionTargetKind[];
+export type ActionTargetKind = "none" | "entity" | "entity_or_position" | "entity_or_item" | "cell" | "scenery" | "entity_or_scenery";
+export const ActionTargetKindValues = ["none", "entity", "entity_or_position", "entity_or_item", "cell", "scenery", "entity_or_scenery"] as const satisfies readonly ActionTargetKind[];
 
 // ---- action-outcome.schema.json ----
 
@@ -1325,6 +1326,62 @@ export interface EventPage {
   hasMore: boolean;
 }
 
+// ---- geology.schema.json ----
+
+/**
+ * Build-time rules for the opening volume. Regions and deposits run in declaration order
+ * with a seed independent of weather.
+ */
+export interface GeologyConfig {
+  seed: number;
+  regions: GeologyRegion[];
+  deposits: GeologyDeposit[];
+  protected: GeologyBox[];
+}
+
+/**
+ * Match a surface material and inclusive block Y range. Layers descend from the top with
+ * base material beneath.
+ */
+export interface GeologyRegion {
+  id: Slug;
+  surfaces: BlockMaterialSlug[];
+  minY: number;
+  maxY: number;
+  layers: GeologyLayer[];
+  base: BlockMaterialSlug;
+}
+
+/** Thickness in whole blocks. A zero minimum allows the layer to disappear locally. */
+export interface GeologyLayer {
+  material: BlockMaterialSlug;
+  minThickness: number;
+  maxThickness: number;
+}
+
+/**
+ * Depth below local ground and vein size in blocks. Count and exposedCount refer to veins.
+ * Attempts is the placement budget per vein.
+ */
+export interface GeologyDeposit {
+  id: Slug;
+  material: BlockMaterialSlug;
+  hosts: BlockMaterialSlug[];
+  minDepth: number;
+  maxDepth: number;
+  count: number;
+  minSize: number;
+  maxSize: number;
+  exposedCount: number;
+  attempts: number;
+}
+
+/** The protected box includes both corners in block coordinates. */
+export interface GeologyBox {
+  min: BlockPos;
+  max: BlockPos;
+}
+
 // ---- goal.schema.json ----
 
 /**
@@ -1937,6 +1994,9 @@ export interface ObservedEntity {
   distanceMeters: number;
   affordances: ActionKind[];
   resource?: ObservedResource;
+  products?: PlantProduct[];
+  /** Whether gather currently applies to this entity. */
+  gatherable?: boolean;
   growth?: ObservedGrowth;
   plantCondition?: PlantCondition;
 }
@@ -2522,6 +2582,8 @@ export interface WorldManifest {
   /** Regional weather and celestial calendar. */
   climate: ClimateRules;
   vegetation: VegetationConfig;
+  geology?: GeologyConfig;
+  resourceSupplies?: ResourceSupply[];
   /** Soil and shallow groundwater stores. A material without a profile has no root zone. */
   soil: SoilRules;
   placement: PlacementBounds;
@@ -2537,6 +2599,16 @@ export interface WorldManifest {
   recipes: Recipe[];
   environmentVariables: EnvironmentVariable[];
   assetManifestVersion: string;
+}
+
+/**
+ * Gather duration per operation and eligibility for external renewal of a non-plant
+ * resource. The node holds quantity, capacity and regenPerHour.
+ */
+export interface ResourceSupply {
+  itemType: Slug;
+  durationMillis: number;
+  renewable: boolean;
 }
 
 /**

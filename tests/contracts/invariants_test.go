@@ -344,7 +344,7 @@ func TestIslandPlan4Data(t *testing.T) {
 		"dig":         {"cell", "DigParams", 2.5, 30000},
 		"build_block": {"cell", "BuildBlockParams", 2.5, 30000},
 		"clear":       {"scenery", "ClearParams", 2.5, 30000},
-		"gather":      {"scenery", "GatherParams", 2.5, 60000},
+		"gather":      {"entity_or_scenery", "GatherParams", 2.5, 60000},
 		"craft":       {"none", "CraftParams", 0, 120000},
 	} {
 		i := slices.IndexFunc(m.Actions, func(a contracts.ActionDefinition) bool { return a.Kind == kind })

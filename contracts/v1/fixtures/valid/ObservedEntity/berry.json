@@ -1,0 +1,11 @@
+{
+  "entityId": "ent_000010",
+  "kind": "flora",
+  "label": "Berry bush",
+  "position": { "x": 1, "y": 1, "z": 1 },
+  "distanceMeters": 2,
+  "affordances": ["gather"],
+  "resource": { "resourceType": "food.berry", "fill": "partial" },
+  "products": [{ "itemType": "food.berry", "fill": "partial" }],
+  "gatherable": true
+}

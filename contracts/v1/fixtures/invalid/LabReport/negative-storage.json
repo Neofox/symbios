@@ -2,7 +2,7 @@
   "description": "Stored surface film must be nonnegative.",
   "expectPath": "/water/filmMl",
   "data": {
-    "protocolVersion": "6.0.0",
+    "protocolVersion": "7.0.0",
     "bundleId": "865abba934ab99f466df816463de726b590e85e78732d342e366cdfd655fd71d",
     "experiment": {
       "caseId": "rain-pulse",

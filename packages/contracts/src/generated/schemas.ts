@@ -549,7 +549,7 @@ export const schemaDocuments: Readonly<Record<string, object>> = {
       },
       "ActionTargetKind": {
         "title": "ActionTargetKind",
-        "description": "A cell target is a block position (the item's base layer for place and plant; the block itself for dig and build_block). A scenery target is a SceneryId of a static prop.",
+        "description": "A cell target is a block position (the item's base layer for place and plant; the block itself for dig and build_block). Gather accepts an entity or scenery ID. Clear accepts only a scenery ID.",
         "type": "string",
         "enum": [
           "none",
@@ -557,7 +557,8 @@ export const schemaDocuments: Readonly<Record<string, object>> = {
           "entity_or_position",
           "entity_or_item",
           "cell",
-          "scenery"
+          "scenery",
+          "entity_or_scenery"
         ]
       }
     }
@@ -3989,6 +3990,215 @@ export const schemaDocuments: Readonly<Record<string, object>> = {
       }
     }
   },
+  "https://symbios.invalid/contracts/v1/geology.schema.json": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$id": "https://symbios.invalid/contracts/v1/geology.schema.json",
+    "title": "Geology",
+    "$defs": {
+      "GeologyConfig": {
+        "title": "GeologyConfig",
+        "description": "Build-time rules for the opening volume. Regions and deposits run in declaration order with a seed independent of weather.",
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "seed",
+          "regions",
+          "deposits",
+          "protected"
+        ],
+        "properties": {
+          "seed": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "regions": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 64,
+            "items": {
+              "$ref": "#/$defs/GeologyRegion"
+            }
+          },
+          "deposits": {
+            "type": "array",
+            "maxItems": 32,
+            "items": {
+              "$ref": "#/$defs/GeologyDeposit"
+            }
+          },
+          "protected": {
+            "type": "array",
+            "maxItems": 256,
+            "items": {
+              "$ref": "#/$defs/GeologyBox"
+            }
+          }
+        }
+      },
+      "GeologyRegion": {
+        "title": "GeologyRegion",
+        "description": "Match a surface material and inclusive block Y range. Layers descend from the top with base material beneath.",
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "surfaces",
+          "minY",
+          "maxY",
+          "layers",
+          "base"
+        ],
+        "properties": {
+          "id": {
+            "$ref": "common.schema.json#/$defs/Slug"
+          },
+          "surfaces": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 16,
+            "items": {
+              "$ref": "world-manifest.schema.json#/$defs/BlockMaterialSlug"
+            }
+          },
+          "minY": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 4095
+          },
+          "maxY": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 4095
+          },
+          "layers": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 16,
+            "items": {
+              "$ref": "#/$defs/GeologyLayer"
+            }
+          },
+          "base": {
+            "$ref": "world-manifest.schema.json#/$defs/BlockMaterialSlug"
+          }
+        }
+      },
+      "GeologyLayer": {
+        "title": "GeologyLayer",
+        "description": "Thickness in whole blocks. A zero minimum allows the layer to disappear locally.",
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "material",
+          "minThickness",
+          "maxThickness"
+        ],
+        "properties": {
+          "material": {
+            "$ref": "world-manifest.schema.json#/$defs/BlockMaterialSlug"
+          },
+          "minThickness": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 1024
+          },
+          "maxThickness": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 1024
+          }
+        }
+      },
+      "GeologyDeposit": {
+        "title": "GeologyDeposit",
+        "description": "Depth below local ground and vein size in blocks. Count and exposedCount refer to veins. Attempts is the placement budget per vein.",
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "material",
+          "hosts",
+          "minDepth",
+          "maxDepth",
+          "count",
+          "minSize",
+          "maxSize",
+          "exposedCount",
+          "attempts"
+        ],
+        "properties": {
+          "id": {
+            "$ref": "common.schema.json#/$defs/Slug"
+          },
+          "material": {
+            "$ref": "world-manifest.schema.json#/$defs/BlockMaterialSlug"
+          },
+          "hosts": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 16,
+            "items": {
+              "$ref": "world-manifest.schema.json#/$defs/BlockMaterialSlug"
+            }
+          },
+          "minDepth": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 1024
+          },
+          "maxDepth": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 1024
+          },
+          "count": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 1024
+          },
+          "minSize": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 1024
+          },
+          "maxSize": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 1024
+          },
+          "exposedCount": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 1024
+          },
+          "attempts": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 4096
+          }
+        }
+      },
+      "GeologyBox": {
+        "title": "GeologyBox",
+        "description": "The protected box includes both corners in block coordinates.",
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "min",
+          "max"
+        ],
+        "properties": {
+          "min": {
+            "$ref": "common.schema.json#/$defs/BlockPos"
+          },
+          "max": {
+            "$ref": "common.schema.json#/$defs/BlockPos"
+          }
+        }
+      }
+    }
+  },
   "https://symbios.invalid/contracts/v1/goal.schema.json": {
     "$schema": "https://json-schema.org/draft/2020-12/schema",
     "$id": "https://symbios.invalid/contracts/v1/goal.schema.json",
@@ -4596,7 +4806,7 @@ export const schemaDocuments: Readonly<Record<string, object>> = {
     "properties": {
       "protocolVersion": {
         "$ref": "common.schema.json#/$defs/ProtocolVersion",
-        "pattern": "^6\\.0\\.0$"
+        "pattern": "^7\\.0\\.0$"
       },
       "bundleId": {
         "$ref": "lab-start.schema.json#/$defs/LabDigest"
@@ -5918,7 +6128,7 @@ export const schemaDocuments: Readonly<Record<string, object>> = {
       },
       "protocolVersion": {
         "$ref": "common.schema.json#/$defs/ProtocolVersion",
-        "pattern": "^6\\.0\\.0$"
+        "pattern": "^7\\.0\\.0$"
       },
       "bundleId": {
         "$ref": "#/$defs/LabDigest"
@@ -6260,6 +6470,17 @@ export const schemaDocuments: Readonly<Record<string, object>> = {
           },
           "resource": {
             "$ref": "#/$defs/ObservedResource"
+          },
+          "products": {
+            "type": "array",
+            "maxItems": 8,
+            "items": {
+              "$ref": "vegetation.schema.json#/$defs/PlantProduct"
+            }
+          },
+          "gatherable": {
+            "type": "boolean",
+            "description": "Whether gather currently applies to this entity."
           },
           "growth": {
             "$ref": "#/$defs/ObservedGrowth"
@@ -8174,7 +8395,7 @@ export const schemaDocuments: Readonly<Record<string, object>> = {
     "properties": {
       "protocolVersion": {
         "$ref": "common.schema.json#/$defs/ProtocolVersion",
-        "pattern": "^6\\.0\\.0$"
+        "pattern": "^7\\.0\\.0$"
       },
       "worldId": {
         "$ref": "common.schema.json#/$defs/WorldId"
@@ -8198,6 +8419,16 @@ export const schemaDocuments: Readonly<Record<string, object>> = {
       },
       "vegetation": {
         "$ref": "vegetation.schema.json#/$defs/VegetationConfig"
+      },
+      "geology": {
+        "$ref": "geology.schema.json#/$defs/GeologyConfig"
+      },
+      "resourceSupplies": {
+        "type": "array",
+        "maxItems": 64,
+        "items": {
+          "$ref": "#/$defs/ResourceSupply"
+        }
       },
       "soil": {
         "$ref": "#/$defs/SoilRules",
@@ -8251,6 +8482,30 @@ export const schemaDocuments: Readonly<Record<string, object>> = {
       }
     },
     "$defs": {
+      "ResourceSupply": {
+        "title": "ResourceSupply",
+        "description": "Gather duration per operation and eligibility for external renewal of a non-plant resource. The node holds quantity, capacity and regenPerHour.",
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "itemType",
+          "durationMillis",
+          "renewable"
+        ],
+        "properties": {
+          "itemType": {
+            "$ref": "common.schema.json#/$defs/Slug"
+          },
+          "durationMillis": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 60000
+          },
+          "renewable": {
+            "type": "boolean"
+          }
+        }
+      },
       "BlockRules": {
         "title": "BlockRules",
         "description": "The block volume and its material table. A block's id is its index in materials; index 0 is air.",

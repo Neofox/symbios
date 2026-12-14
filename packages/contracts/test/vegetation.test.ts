@@ -3,9 +3,9 @@ import { validFixtures } from "../src/generated/fixtures.ts";
 import { validatePlantEdits } from "../src/blocks.ts";
 import { validate } from "../src/validate.ts";
 
-it("W4 boundary accepts a barren manifest only at protocol 6", () => {
+it("W4 boundary accepts a barren manifest only at protocol 7", () => {
   const vegetation = { species: [], founders: [], seedLots: [] };
-  const manifest = { ...validFixtures.WorldManifest.island, protocolVersion: "6.0.0", vegetation };
+  const manifest = { ...validFixtures.WorldManifest.island, protocolVersion: "7.0.0", vegetation };
   expect(validate("WorldManifest", manifest).ok).toBe(true);
   expect(validate("WorldManifest", { ...manifest, protocolVersion: "5.0.0" }).ok).toBe(false);
   for (const field of Object.keys(vegetation)) {

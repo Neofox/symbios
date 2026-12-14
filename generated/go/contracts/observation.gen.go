@@ -46,8 +46,11 @@ type ObservedEntity struct {
 	DistanceMeters float64           `json:"distanceMeters"`
 	Affordances    []ActionKind      `json:"affordances"`
 	Resource       *ObservedResource `json:"resource,omitzero"`
-	Growth         *ObservedGrowth   `json:"growth,omitzero"`
-	PlantCondition *PlantCondition   `json:"plantCondition,omitzero"`
+	Products       []PlantProduct    `json:"products,omitzero"`
+	// Gatherable: Whether gather currently applies to this entity.
+	Gatherable     *bool           `json:"gatherable,omitzero"`
+	Growth         *ObservedGrowth `json:"growth,omitzero"`
+	PlantCondition *PlantCondition `json:"plantCondition,omitzero"`
 }
 
 // SchemaName returns the contract name used for validation.

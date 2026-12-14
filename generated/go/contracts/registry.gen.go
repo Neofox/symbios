@@ -4,7 +4,7 @@
 package contracts
 
 // CurrentProtocolVersion is the contract set version (contracts/v1/VERSION).
-const CurrentProtocolVersion ProtocolVersion = "6.0.0"
+const CurrentProtocolVersion ProtocolVersion = "7.0.0"
 
 // SchemaBaseURI is the $id prefix of the v1 wire protocol.
 const SchemaBaseURI = "https://symbios.invalid/contracts/v1/"
@@ -31,6 +31,7 @@ var schemaFiles = []struct{ name, uri string }{
 	{"environment-mapping.schema.json", "https://symbios.invalid/contracts/v1/environment-mapping.schema.json"},
 	{"environment.schema.json", "https://symbios.invalid/contracts/v1/environment.schema.json"},
 	{"event-page.schema.json", "https://symbios.invalid/contracts/v1/event-page.schema.json"},
+	{"geology.schema.json", "https://symbios.invalid/contracts/v1/geology.schema.json"},
 	{"goal.schema.json", "https://symbios.invalid/contracts/v1/goal.schema.json"},
 	{"journal-entry.schema.json", "https://symbios.invalid/contracts/v1/journal-entry.schema.json"},
 	{"lab-frame.schema.json", "https://symbios.invalid/contracts/v1/lab-frame.schema.json"},
@@ -211,6 +212,11 @@ var schemaLocations = map[string]string{
 	"Freshness":                     "https://symbios.invalid/contracts/v1/environment.schema.json#/$defs/Freshness",
 	"EnvironmentValue":              "https://symbios.invalid/contracts/v1/environment.schema.json#/$defs/EnvironmentValue",
 	"EventPage":                     "https://symbios.invalid/contracts/v1/event-page.schema.json",
+	"GeologyConfig":                 "https://symbios.invalid/contracts/v1/geology.schema.json#/$defs/GeologyConfig",
+	"GeologyRegion":                 "https://symbios.invalid/contracts/v1/geology.schema.json#/$defs/GeologyRegion",
+	"GeologyLayer":                  "https://symbios.invalid/contracts/v1/geology.schema.json#/$defs/GeologyLayer",
+	"GeologyDeposit":                "https://symbios.invalid/contracts/v1/geology.schema.json#/$defs/GeologyDeposit",
+	"GeologyBox":                    "https://symbios.invalid/contracts/v1/geology.schema.json#/$defs/GeologyBox",
 	"Goal":                          "https://symbios.invalid/contracts/v1/goal.schema.json",
 	"GoalStatus":                    "https://symbios.invalid/contracts/v1/goal.schema.json#/$defs/GoalStatus",
 	"ProvenanceSource":              "https://symbios.invalid/contracts/v1/goal.schema.json#/$defs/ProvenanceSource",
@@ -328,6 +334,7 @@ var schemaLocations = map[string]string{
 	"SceneryChange":                 "https://symbios.invalid/contracts/v1/world-event.schema.json#/$defs/SceneryChange",
 	"WaterChange":                   "https://symbios.invalid/contracts/v1/world-event.schema.json#/$defs/WaterChange",
 	"WorldManifest":                 "https://symbios.invalid/contracts/v1/world-manifest.schema.json",
+	"ResourceSupply":                "https://symbios.invalid/contracts/v1/world-manifest.schema.json#/$defs/ResourceSupply",
 	"BlockRules":                    "https://symbios.invalid/contracts/v1/world-manifest.schema.json#/$defs/BlockRules",
 	"BlockVolumeSpec":               "https://symbios.invalid/contracts/v1/world-manifest.schema.json#/$defs/BlockVolumeSpec",
 	"BlockExtent":                   "https://symbios.invalid/contracts/v1/world-manifest.schema.json#/$defs/BlockExtent",
@@ -448,6 +455,11 @@ var factories = map[string]func() Contract{
 	"Environment":                   func() Contract { return new(Environment) },
 	"EnvironmentValue":              func() Contract { return new(EnvironmentValue) },
 	"EventPage":                     func() Contract { return new(EventPage) },
+	"GeologyConfig":                 func() Contract { return new(GeologyConfig) },
+	"GeologyRegion":                 func() Contract { return new(GeologyRegion) },
+	"GeologyLayer":                  func() Contract { return new(GeologyLayer) },
+	"GeologyDeposit":                func() Contract { return new(GeologyDeposit) },
+	"GeologyBox":                    func() Contract { return new(GeologyBox) },
 	"Goal":                          func() Contract { return new(Goal) },
 	"Provenance":                    func() Contract { return new(Provenance) },
 	"JournalEntry":                  func() Contract { return new(JournalEntry) },
@@ -544,6 +556,7 @@ var factories = map[string]func() Contract{
 	"SceneryChange":                 func() Contract { return new(SceneryChange) },
 	"WaterChange":                   func() Contract { return new(WaterChange) },
 	"WorldManifest":                 func() Contract { return new(WorldManifest) },
+	"ResourceSupply":                func() Contract { return new(ResourceSupply) },
 	"BlockRules":                    func() Contract { return new(BlockRules) },
 	"BlockVolumeSpec":               func() Contract { return new(BlockVolumeSpec) },
 	"BlockExtent":                   func() Contract { return new(BlockExtent) },

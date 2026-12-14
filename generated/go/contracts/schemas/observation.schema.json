@@ -80,6 +80,8 @@
           "items": { "$ref": "action-definition.schema.json#/$defs/ActionKind" }
         },
         "resource": { "$ref": "#/$defs/ObservedResource" },
+        "products": { "type": "array", "maxItems": 8, "items": { "$ref": "vegetation.schema.json#/$defs/PlantProduct" } },
+        "gatherable": { "type": "boolean", "description": "Whether gather currently applies to this entity." },
         "growth": { "$ref": "#/$defs/ObservedGrowth" },
         "plantCondition": { "$ref": "#/$defs/PlantCondition" }
       }
