@@ -22,7 +22,7 @@ Surfaces without a positive capacity, including stone, can carry surface water w
 
 ### Living plants
 
-Each stem owns one supporting face at a specific height. A tree can also need room on adjoining faces. An adopted tree keeps its original prop ID. Its living footprint replaces the static obstacle so clearing the tree frees the space. A new seedling gets a new ID even if it grows on a previously occupied face. The opening island has 1,233 adopted plants and three named plants. Its six giant mushrooms are landmarks.
+Each stem owns one supporting face at a specific height. A tree can also need room on adjoining faces. An adopted tree keeps its original prop ID. Its living footprint replaces the static obstacle so clearing the tree frees the space. A new seedling gets a new ID even if it grows on a previously occupied face.
 
 The table lists the installed species profiles and the stages at which a product can be taken. A target must still be reachable scenery with available stock. The named garden carrot demonstrates a profile, while generic entity gathering remains future work. Planting and watering are also planned.
 

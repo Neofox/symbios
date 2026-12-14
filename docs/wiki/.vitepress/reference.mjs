@@ -61,6 +61,10 @@ const sources = [
   'packages/contracts/src/stream.ts', 'apps/mind/src/provider.ts', 'apps/mind/src/rule-based.ts',
   'apps/mind/src/openai/provider.ts',
   'docs/adr/0015-vegetation.md', 'docs/superpowers/plans/2026-12-12-world-4-vegetation.md',
+  'docs/superpowers/plans/2026-12-13-world-4-1-nutrients.md', 'docs/superpowers/plans/2026-12-13-nutrient-transport.md',
+  'docs/superpowers/plans/2026-12-13-glade-drainage.md', 'docs/superpowers/specs/2026-12-08-block-world-design.md',
+  'docs/superpowers/specs/2026-12-11-world-3-hydrology-design.md', 'docs/superpowers/specs/2026-12-12-world-4-vegetation-design.md',
+  'docs/superpowers/specs/2026-12-13-world-4-1-nutrients.md',
   'docs/superpowers/plans/2026-12-12-world-4-calibration.md', 'cmd/worldlab/vegetation.go',
   'cmd/worldlab/vegetation_verify.go', 'internal/world/vegetation.go', 'internal/world/allocation.go',
   'worlds/fieldlab/manifest.json', 'cmd/worldlab/view.go', 'cmd/worldlab/hydrology.go',
@@ -102,36 +106,6 @@ export function refreshReference(root) {
   for (const [name, content] of Object.entries(buildReference(root))) {
     writeChanged(join(root, 'docs/wiki/.generated', name + '.md'), content + '\n')
   }
-  refreshBranches(root)
-}
-
-let previousWorktrees
-function inlineCode(value) {
-  const ticks = '`'.repeat(1 + Math.max(0, ...(value.match(/`+/g) ?? []).map(s => s.length)))
-  return ticks + ' ' + value + ' ' + ticks
-}
-
-function refreshBranches(root) {
-  const git = (...args) => execFileSync('git', args, { cwd: root, encoding: 'utf8', stdio: ['ignore','pipe','pipe'] }).trim()
-  const out = join(root, 'docs/wiki/.generated/branches.md')
-  try {
-    const worktrees = git('worktree', 'list', '--porcelain')
-    if (worktrees === previousWorktrees && existsSync(out)) return
-    const checkouts = worktrees.split(/\n\n+/)
-    const rows = checkouts.flatMap(entry => {
-      const head = entry.match(/^HEAD ([0-9a-f]+)$/m)?.[1]
-      if (!head) return []
-      const branch = entry.match(/^branch refs\/heads\/(.+)$/m)?.[1] ?? 'Detached checkout'
-      return [[inlineCode(branch), inlineCode(head.slice(0,7)), inlineCode(git('show','-s','--format=%s',head))]]
-    })
-    const current = git('rev-parse','--abbrev-ref','HEAD')
-    writeChanged(out, 'This catalog reads ' + inlineCode(current) + '. Latest commits in local worktrees:\n\n' +
-      table(['Checkout', 'Commit', 'Latest change'], rows) + '\n')
-    previousWorktrees = worktrees
-  } catch {
-    previousWorktrees = undefined
-    writeChanged(out, 'Git worktree information is unavailable in this copy.\n')
-  }
 }
 
 export function watchReference(root, server) {
@@ -148,13 +122,7 @@ export function watchReference(root, server) {
       catch (err) { server.config.logger.error('Wiki refresh failed: ' + err.message) }
     }, 350)
   })
-  // Git may update refs outside this checkout. Refresh the small activity table
-  // independently so another agent's commits are visible without rebuilding Go.
-  const branchTimer = setInterval(() => refreshBranches(root), 15000)
-  server.httpServer?.once('close', () => {
-    clearTimeout(timer)
-    clearInterval(branchTimer)
-  })
+  server.httpServer?.once('close', () => clearTimeout(timer))
 }
 
 function buildReference(root) {
@@ -256,6 +224,13 @@ function buildReference(root) {
       source('docs/reviews/2026-12-13-repository-review.md', 'Post-W4 repository review, priorities and verification commands'),
       source('docs/reviews/2026-12-13-benchmarks.csv', '97 benchmark samples including checkpoint and replay measurements'),
       source('docs/superpowers/evidence/2026-12-13-w4-basins.csv', '25 basin comparisons across five starting stands'),
+      source('docs/superpowers/plans/2026-12-13-nutrient-transport.md','Nutrient transport and drainage plan'),
+      source('docs/superpowers/plans/2026-12-13-glade-drainage.md','Glade drainage plan'),
+      source('docs/superpowers/plans/2026-12-13-world-4-1-nutrients.md','W4.1 nutrient reserves plan'),
+      source('docs/superpowers/specs/2026-12-13-world-4-1-nutrients.md','W4.1 nutrient design and acceptance decision'),
+      source('docs/superpowers/specs/2026-12-12-world-4-vegetation-design.md','W4 vegetation design'),
+      source('docs/superpowers/specs/2026-12-11-world-3-hydrology-design.md','W3 soil and hydrology design'),
+      source('docs/superpowers/specs/2026-12-08-block-world-design.md','Block world design'),
       source('docs/superpowers/plans/2026-12-12-world-4-calibration.md','W4 pilots, frozen criteria and validation evidence'),
       source('docs/superpowers/plans/2026-12-12-world-4-vegetation.md','W4 implementation and release checks'),
       source('docs/adr/0015-vegetation.md','Plant ownership, schedule and public batches'),
