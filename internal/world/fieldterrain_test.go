@@ -520,3 +520,48 @@ func TestW3PendingRefillUnderDeck(t *testing.T) {
 		}
 	}
 }
+
+// W3 spec: keep nutrients at the site while the support remains. A
+// non-soil cover leaves the soil block in place, so uncovering it must
+// give back the same stock and record no excavation loss.
+//
+// Open (ADR 0016): the plank and stone rows fail. A covered bed has no
+// zone and no persisted record can hold its stock: litter holds need a
+// species that accepts the bed and would book the release as litter
+// return. The fix needs a new checkpoint field, which is format 13.
+func TestW4CoveredSoilKeepsNutrients(t *testing.T) {
+	bed, cover := Cell{1, 1, 1}, Cell{1, 2, 1}
+	for _, m := range []struct {
+		name string
+		mat  uint16
+	}{{"dirt", bt.Dirt}, {"plank", bt.Plank}, {"stone", bt.Stone}} {
+		t.Run(m.name, func(t *testing.T) {
+			if m.mat != bt.Dirt {
+				t.Skip("open: a non-soil cover books the bed's nutrients as excavated (ADR 0016)")
+			}
+			s := rootWorld(t, 500, 7, rootID)
+			if !s.Remove(rootID) {
+				t.Fatal("remove owner")
+			}
+			want := terrainPatch(t, s, bed).Zones[0].Nutrients
+			if want == 0 {
+				t.Fatal("fixture bed has no nutrients")
+			}
+			stampTerrain(t, s, cellWrite{C: cover, M: m.mat})
+			if err := s.CheckFieldBalances(); err != nil {
+				t.Fatal(err)
+			}
+			if got := s.WaterBudget(); got.ExcavatedNutrients != 0 || got.NutrientResidual != 0 {
+				t.Fatalf("covering with %s booked %d units as excavated (residual %d)", m.name, got.ExcavatedNutrients, got.NutrientResidual)
+			}
+			s = requireRestores(t, s, "covered soil")
+			stampTerrain(t, s, cellWrite{C: cover, M: air})
+			if got := terrainPatch(t, s, bed).Zones[0].Nutrients; got != want {
+				t.Fatalf("uncovered %s bed has %d nutrients, want %d", m.name, got, want)
+			}
+			if got := s.WaterBudget(); got.ExcavatedNutrients != 0 || got.NutrientResidual != 0 {
+				t.Fatal(got)
+			}
+		})
+	}
+}
