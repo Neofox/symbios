@@ -16,7 +16,7 @@ its paid product stock and has a zero external rate.
 A non-plant `resource_node` owns its quantity, capacity and hourly rate.
 Its item type selects one manifest supply rule with a gather duration
 and permission for external renewal. Only a positive rate on a renewable
-supply adds stock. Legacy ore, iron ore, coal, sulfur, salt and gemstone
+supply adds stock. Unsorted ore, iron ore, coal, sulfur, salt and gemstone
 are always finite. The same item may have distinct owners, for example a
 log from a plant and driftwood from an external supply in World Lab.
 
@@ -60,5 +60,5 @@ ID and explicit carry per positive-rate owner. Each carry lies in
 [0, 3,600,000,000) and must be zero for a full owner. Replay only
 committed ticks. There is no offline catch-up.
 
-Start with a fresh store. Keep earlier saves with their original
-runtime and bundle. There is no migration.
+Refuse incompatible saves before writing world history. Start with a
+fresh store. There is no migration.

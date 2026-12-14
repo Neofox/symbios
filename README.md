@@ -22,7 +22,7 @@ In the [five-climate basin comparison](docs/reviews/2026-12-14-ground-comparison
 
 **[What keeps the flats wet?](docs/reviews/2026-12-13-water.md)** Liquid law 6 compares the heights of competing runoff outlets. In a matched 15-day island check, mean newly flooded area fell from 168 to 61 m². The [water study](docs/wiki/lab.md#why-do-the-flats-stay-wet) separates rainfall, uptake, evaporation and drainage.
 
-**[Genesis Island drainage](docs/reviews/2026-12-13-glade.md).** The mushroom glade now steps down to the eastern shelf. Across ten years of matched weather under liquid law 5, mean daily flooding fell 9.1% and flood deaths fell from 1,056 to 846. Broad flats still hold standing water. The new terrain needs a fresh store. Keep older worlds with their original bundle.
+**[Genesis Island drainage](docs/reviews/2026-12-13-glade.md).** The mushroom glade now steps down to the eastern shelf. Across ten years of matched weather under liquid law 5, mean daily flooding fell 9.1% and flood deaths fell from 1,056 to 846. Broad flats still hold standing water.
 
 **[Transport and drainage](docs/reviews/2026-12-13-transport.md).** Liquid law 5 fixes missed water spread in shallow pools and delayed settlement. The lab now checks the feasibility of seed losses. Lower outlets restored uphill nutrient movement in test landscapes. Four of five original basins still missed the three-year succession requirement.
 
@@ -35,7 +35,7 @@ In World Lab, [follow a carrot and its fertile offspring](docs/wiki/lab.md#follo
 The historical [W3.1 checks](docs/superpowers/plans/2026-12-12-world-3-1-foundation.md#final-review-and-verification) matched W3 across 96 CSVs and 24 event digests. Water and nutrients balanced at every one of 28,517 samples. The repeat covered ten controlled cases, two years in the alternate basins and 60,000 ticks on Genesis Island.
 
 - [W3.1](docs/superpowers/plans/2026-12-12-world-3-1-foundation.md) requires regional weather and ground fields in every world. The Go kernel runs the same laws for live ticks, recovery and private experiments.
-- **W5 requires protocol 7.0.0 and checkpoint 14.** Block format 2 stays the same. Upgrade the runtime, mind and viewer together. Reload open viewers. Start with a new file store or a new PostgreSQL database. There is no migration. [Recovery rules](contracts/README.md#compatibility-policy)
+- **W5 requires protocol 7.0.0 and checkpoint 14.** Deploy the runtime, mind and viewer together with block format 2. Reload open viewers. The runtime refuses incompatible saves. Start fresh with an empty file store or a new PostgreSQL database. [Recovery rules](contracts/README.md#compatibility-policy)
 - The [world-first roadmap](docs/superpowers/plans/2026-12-10-world-first.md) covers the block world, durable history, weather and hydrology. The [W4 record](docs/superpowers/plans/2026-12-12-world-4-calibration.md) separates calibration from release evidence.
 - The creature mind is **not wired up yet**. The mind service exists and works standalone, but the runtime does not call it in production, so the creature currently acts from scripted command files only.
 

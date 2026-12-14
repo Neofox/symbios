@@ -13,6 +13,7 @@ Read this file, `docs/architecture.md`, `docs/adr/` and `contracts/README.md` be
 7. **Report honestly.** Give the exact commands you ran and their real results. Never claim a test passed if you did not run it. Say what you skipped.
 8. **JS tooling:** use pnpm (pinned in `mise.toml` and `packageManager`), not npm, yarn or bun. TS sources must stay erasable (no enums, no parameter properties) and use `.ts` relative imports.
 9. **Work in a dedicated git worktree per task.** Make focused commits. Do not run two agents on the same paths.
+10. **Pre-release support is current-only.** Replace obsolete formats and fixtures in place. Reject incompatible saves and start fresh. Do not add backward compatibility, fallback readers or save migrations.
 
 ## Block world base (2026-12-08) and world-first phases
 
@@ -47,7 +48,7 @@ Run once: `mise install && pnpm install --frozen-lockfile`
 | Historical W4 Freeze 2 checker | `bash scripts/verify-vegetation.sh [--freeze \| --csv-dir <new dir>] <dir>`. It pins the Freeze 2 inputs; run it from checkout `1aa7485` as the [README](README.md) describes, not on current `main`. |
 | Build or preview the wiki | `sh docs/wiki/run.sh build` (or `sh docs/wiki/run.sh dev`) |
 
-**A law bump needs a fresh store.** A durable world refuses another bundle, schedule or protocol. Every change to a system's law version or cadence, for example each liquid, soil or vegetation law bump, and every new island bundle therefore needs a fresh store (see "Start a world over"). Keep each older save with its original runtime and bundle. `contracts/README.md` lists the current schedule.
+**A law bump needs a fresh store.** A durable world refuses another bundle, schedule or protocol. Every change to a system's law version or cadence, for example each liquid, soil or vegetation law bump, and every new island bundle therefore needs a fresh store (see "Start a world over"). `contracts/README.md` lists the current schedule.
 
 Without `SYMBIOS_TEST_DATABASE_URL`, `go test ./...` **skips** the Postgres tests in every package `make db-test` runs (`internal/store`, `internal/runtime`'s world log parity test and `cmd/runtime`'s `TestBreachRestartMidDrain/postgres`). Report that as "skipped", not "passed". Set `SYMBIOS_TEST_DATABASE_REQUIRED=1` (as CI does) to make a missing URL fail instead of skip.
 

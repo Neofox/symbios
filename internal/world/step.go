@@ -118,30 +118,16 @@ type checkpoint struct {
 	Fields     *fieldRecord         `json:"fields"`
 	Inputs     []LiquidInput        `json:"inputs"`
 	NextBody   uint64               `json:"nextBody"`
-	// Format 8 (W1, D5).
+	// Recovery metadata is excluded from the state hash.
 	Schedule    []ScheduleEntry           `json:"schedule"`
 	EventCursor *contracts.EventCursor    `json:"eventCursor"`
 	Protocol    contracts.ProtocolVersion `json:"protocol"`
 }
 
-// Format 14 saves the admitted material of active digs and node renewal carries.
-// Format 13 adds the soil stock held at covered beds (ADR 0016).
-// Format 12 adds the fractional nutrient turnover carry per living owner.
-// Format 11 adds the owner population, cohorts, litter, allocator and PCG.
-// Format 10 requires sparse field balances and active keys, together with
-// the regional measurements, prior rates, rolling means, rain remainders
-// and independent PCG streams introduced in format 9.
-// Format 8 (W1, D5) added the kernel's schedule ({name, version, cadence,
-// phase} per system, in kernel order; empty for a state no kernel bound),
-// which NewKernel compares, the protocol, which must equal
-// contracts.CurrentProtocolVersion, and eventCursor, the durable cursor: the
-// last seq whose effects the checkpoint includes. None is hashed. It keeps
-// format 7's members: the liquids (plan 5, W15, I30), per liquid, ascending by
-// material ID, its dirty cells, waiting cells, scans, each body's lips (M8),
-// its open split searches (W6) and its ledger; beside them the liquid inputs
-// (R1) and the next wb_f number, past every wb_f body held; one action cursor
-// per pending command and the optional scenery overlay. Format 13 and older are
-// refused: no migration. The stores record it as their format_version.
+// CheckpointVersion is the only format the runtime reads and writes.
+// Format 14 records each active dig's admitted material and each positive-rate
+// node's fractional carry. Recovery requires the exact protocol, bundle and
+// kernel schedule. The event cursor marks the last included event.
 const CheckpointVersion = 14
 
 type checkpointBlocks struct {

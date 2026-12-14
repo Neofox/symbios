@@ -26,7 +26,7 @@ Live actions come from command files today. The standalone TypeScript Mind can p
 
 ## What survives a restart
 
-W5 needs protocol 7.0.0, checkpoint 14 and a fresh store. Keep earlier saves with their matching runtime and bundle. Go saves the material of a dig in progress and any credit toward a node’s next item. Loading a save never generates fresh deposits.
+Recovery requires protocol 7.0.0, checkpoint 14, the installed bundle and the exact system schedule. If Go refuses an incompatible save, start with an empty store. Go saves the material of a dig in progress and any credit toward a node’s next item. Loading a save never generates fresh deposits.
 
 Choose a store:
 
