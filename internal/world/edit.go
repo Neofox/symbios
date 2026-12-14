@@ -54,9 +54,7 @@ func blockCentreOf(spec contracts.BlockVolumeSpec, p contracts.BlockPos) contrac
 
 // blockInReach reports whether the centre of block p lies within r of from.
 func blockInReach(from contracts.Vec3, spec contracts.BlockVolumeSpec, p contracts.BlockPos, r float64) bool {
-	c := blockCentreOf(spec, p)
-	dx, dy, dz := c.X-from.X, c.Y-from.Y, c.Z-from.Z
-	return dx*dx+dy*dy+dz*dz <= r*r
+	return dist2(from, blockCentreOf(spec, p)) <= float64(r*r)
 }
 
 // materialForItem is the material a block item places: item must be

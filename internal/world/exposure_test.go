@@ -173,6 +173,26 @@ func TestW5Dig(t *testing.T) {
 		c := workCommand(s, "cmd_shortsight", digAction(11, 2, 7))
 		requireOutcome(t, s.SubmitAction(c, &StepOutput{}), contracts.ActionStatusRejected, contracts.ActionReasonCodeUnknownTarget)
 	})
+	t.Run("just beyond the vision boundary", func(t *testing.T) {
+		b, err := workBundle(t, func(m *contracts.WorldManifest, _ *contracts.AssetManifest) { m.Perception.VisionRangeMeters = 1 })
+		if err != nil {
+			t.Fatal(err)
+		}
+		// The squared distance to the stone centre (2.25, 1.25, 2.25) is
+		// 1.0000000000000002 with separate rounding. A fused sum can give 1.
+		actor := workCreature("ent_000001", 4, 2)
+		actor.Transform.Position = contracts.Vec3{X: 2.2485, Y: 1.5, Z: 1.2817553253438467}
+		s, err := NewState(b, []contracts.Entity{actor})
+		if err != nil {
+			t.Fatal(err)
+		}
+		nearby := mustObserve(t, s, actor.ID).Blocks.Nearby
+		if slices.ContainsFunc(nearby, func(b contracts.ObservedBlock) bool { return b.B == blockPos(4, 2, 4) }) {
+			t.Error("nearby revealed the stone just beyond the vision boundary")
+		}
+		c := workCommand(s, "cmd_edgevision", digAction(4, 2, 4))
+		requireOutcome(t, s.SubmitAction(c, &StepOutput{}), contracts.ActionStatusRejected, contracts.ActionReasonCodeUnknownTarget)
+	})
 	t.Run("underwater", func(t *testing.T) {
 		s := workWorld(t)
 		placeCreature(t, s, "ent_000001", Cell{8, 3, 9})
