@@ -29,7 +29,8 @@ Run once: `mise install && pnpm install --frozen-lockfile`
 | Everything CI runs, except Postgres and smoke | `make test` (check-gen, fmt-check, vet, `go test ./...`, `pnpm -r run typecheck`, `pnpm -r run test`) |
 | Postgres tests (store, world log, runtime parity and restart) | `SYMBIOS_TEST_DATABASE_URL=postgres://… make db-test` runs `./internal/store/...`, `./internal/runtime/` and `./cmd/runtime/` against it, each test in a fresh schema (start Postgres with `docker compose -f infra/compose.yaml --env-file .env up -d`, or use any local Postgres ≥ 16) |
 | End-to-end smoke (runtime + mind, no OpenAI) | `make smoke` |
-| Full CI equivalent | `make ci`, plus `make db-test` |
+| Targeted race-detector tests (CI runs them in a parallel job) | `make race` |
+| Full CI equivalent | `make ci` with `SYMBIOS_TEST_DATABASE_URL` set, plus `make race` |
 | Download the block world | `curl --compressed http://127.0.0.1:8080/v1/worlds/wld_island/blocks` |
 | Run the runtime | `go run ./cmd/runtime` (env: see `.env.example`) |
 | Choose the world store | `SYMBIOS_STORE=postgres` (the default whenever `SYMBIOS_DATABASE_URL` is set), `SYMBIOS_STORE=file` with `SYMBIOS_STORE_DIR=<dir>` (development, World Lab, smoke), or `SYMBIOS_STORE=memory` (the default without a URL; lost on restart). A restart restores the durable store and replays its log tail into a new epoch. `SYMBIOS_CHECKPOINT_EVERY_TICKS` (1–600, default 10) sets the checkpoint period. |
@@ -47,7 +48,7 @@ Run once: `mise install && pnpm install --frozen-lockfile`
 
 **A law bump needs a fresh store.** A durable world refuses another bundle, schedule or protocol. Every change to a system's law version or cadence, for example each liquid, soil or vegetation law bump, and every new island bundle therefore needs a fresh store (see "Start a world over"). Keep each older save with its original runtime and bundle. `contracts/README.md` lists the current schedule.
 
-Without `SYMBIOS_TEST_DATABASE_URL`, `go test ./...` **skips** the Postgres tests in every package `make db-test` runs (`internal/store`, `internal/runtime`'s world log parity test and `cmd/runtime`'s `TestBreachRestartMidDrain/postgres`). Report that as "skipped", not "passed".
+Without `SYMBIOS_TEST_DATABASE_URL`, `go test ./...` **skips** the Postgres tests in every package `make db-test` runs (`internal/store`, `internal/runtime`'s world log parity test and `cmd/runtime`'s `TestBreachRestartMidDrain/postgres`). Report that as "skipped", not "passed". Set `SYMBIOS_TEST_DATABASE_REQUIRED=1` (as CI does) to make a missing URL fail instead of skip.
 
 On macOS, Postgres needs `wal_sync_method = fsync_writethrough` for its commits to survive power loss (the default skips `F_FULLFSYNC`); the Wave 2 host setup sets it on the M2.
 
