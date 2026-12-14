@@ -22,7 +22,7 @@ const runs = 5
         <small>{{ c.test }}</small>
       </li>
     </ul>
-    <small class="source">Last full trial: 13 December 2026. See the transport and drainage review below.</small>
+    <small class="source">Last full trial: 13 December 2026, before the current water laws. The counts are copied from the transport and drainage review below and will change at the next trial.</small>
   </figure>
 </template>
 

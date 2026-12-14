@@ -16,7 +16,7 @@ const shots = [['dawn', 'Dawn'], ['noon', 'Noon'], ['dusk', 'Dusk'], ['night', '
 
 <Clip wide src="/media/island-day.mp4" poster="/media/island-day.jpg" alt="Genesis Island from dawn to the next dawn, one frame every half hour of island time.">
 
-One island day, recorded in World Lab (`-case island`) with a frame every half hour of island time.
+One island day, recorded in World Lab (`-case island`) with a frame every 15 minutes of island time.
 
 </Clip>
 

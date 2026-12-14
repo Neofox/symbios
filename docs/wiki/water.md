@@ -58,7 +58,7 @@ The island’s year has a dry half and a wet half. In the wet half, the ground f
 
 <Clip wide src="/media/island-year.mp4" poster="/media/island-year.jpg" alt="The island seen from above, one frame per day at noon from day 2 to day 59. In the wet half, water spreads over the low ground.">
 
-The installed island at noon on each day of its first year, recorded in World Lab (`-case island`) with the laws on `main` when this guide was built. Watch the low ground in the wet half.
+The installed island at noon on each day of its first year, recorded in World Lab (`-case island`) on 14 December 2026. Watch the low ground in the wet half.
 
 </Clip>
 
