@@ -1,0 +1,140 @@
+# W5 Ground, Finite Deposits and Gathering Implementation Plan
+
+> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
+
+**Goal:** Make the choice of where to dig matter, keep depleted ore gone and support legitimate renewable harvests.
+
+**Architecture:** One Go generator transforms revision-zero block worlds at build time. Go edits, bounded sight, plant stocks and individual resource nodes remain authoritative. Test production behaviour through World Lab with real actions before assessing ecology.
+
+**Tech Stack:** Go 1.27.4, generated JSON Schema contracts, Node 26.14.0, pnpm 12.27.0, Vitest, Three.js, file log and PostgreSQL.
+
+**Spec:** [W5 design](../specs/2026-12-14-world-5-geology-design.md) at `d4304df`, approved for planning and implementation on 14 December. Read both this plan and that design. [World-first roadmap](2026-12-10-world-first.md) governs execution.
+
+## Global Constraints
+
+- Dedicated `codex/w5-geology` worktree, base `033e07e`. Preserve ignored evidence. One writer at a time, one fresh implementer per task, independent review on ★ and the whole branch. No Fable agents. Controller keeps the ledger and verifies results. Read AGENTS.md, architecture, ADRs and contracts/README.md.
+- Pure Go world. Checked integer arithmetic, ordered traversal and `world.Rand` only. No hidden fixtures in laws. Determinism and restore tests for every new system. Protocol 7.0.0, generated types both ways, block format 2, checkpoint 14, resources law 1, actions law 4. Fresh disposable stores. Preserve earlier stores.
+- Existing weather 1, rain 2, soil 4, liquids 8, vegetation 2. No ecology tuning, threshold changes, erosion, lava, stations, new creature actions, mind edits or live OpenAI calls. No migration. No live world writes.
+- Use pinned tools and prefix shell commands with `rtk proxy`. Paths below are relative to the repo. In world tasks, Go files without a directory live under `internal/world/`. Every test command below must fail on the new assertion before implementation and exit zero afterwards. Keep each task commit focused. Record the red failure, green command, commit, limitations and review corrections below.
+
+## Review Focus
+
+1. A seam hits a wet chunk boundary. Adjacent contact, visibility, runs and both fingerprints must agree after editing and reloading. T2–T4.
+2. A second actor replaces a dig target with harder rock. No cheaper mining or hidden material leak. T4.
+3. A half-filled node becomes full just before gathering. Carry cannot bank while full or leak between forks. T5.
+4. A named plant loses its last fruit while another product remains. Reject ambiguity and preserve paid reserves. T6.
+5. A reconnected observer misses an intermediate transfer in the same fill band. Exact entity stock must converge without an unrelated terrain revision. T6–T7.
+
+---
+
+## Task 1 · Extend the generated contracts
+
+**Files** — `contracts/v1/{VERSION,world-manifest.schema.json,action-definition.schema.json,observation.schema.json,geology.schema.json}`, OpenAPI, fixtures, generated bindings, `worlds/{island,fieldlab}/manifest.json`, `packages/contracts/test/geology.test.ts`, `contracts/README.md`.
+**Interfaces** — Consume existing BlockPos, Slug, PlantProduct and GatherParams. Produce optional `WorldManifest.geology: GeologyConfig`, optional `resourceSupplies: ResourceSupply[]`, entity `products` and `gatherable` and target kind `entity_or_scenery`. Keep resource observations as type and apparent fill.
+
+- [ ] Pin valid and invalid fixture pairs in both bindings. In `geology.test.ts` assert `expect(parse("WorldManifest", island).protocolVersion).toBe("7.0.0")`. Reject missing hosts, empty regions, fractional layer sizes, oversized arrays and a ninth product. Keep a valid hand-built world without geology.
+- [ ] Run `rtk proxy pnpm --filter @symbios/contracts test` and confirm red.
+- [ ] Define geology seed, ordered regions (id, surfaces, minY, maxY, layers of material/minThickness/maxThickness, base), deposits (id, material, hosts, minDepth, maxDepth, count, minSize, maxSize, exposedCount, attempts), protected inclusive boxes (min, max). Bound arrays at 64 regions, 16 layers per region, 32 rules, 16 hosts, 256 boxes. Cap counts, depths and sizes at 1,024, attempts per vein at 4,096. Define each supply by itemType, durationMillis and renewable. Keep `regenPerHour` on the entity. No second quantity. Update gathering metadata and all exact-version fixtures, preserving negative cases. Regenerate with `rtk proxy make gen`.
+- [ ] Repeat the red command. Run `rtk proxy make check-gen`, `rtk proxy go test ./tests/contracts/... ./tools/contractgen/...` and `rtk proxy pnpm -r run typecheck`. Confirm both installed manifests validate.
+- [ ] Commit `Define W5 geology, supply and gather contracts`.
+
+## Task 2 · Generate deterministic layers and finite veins ★
+
+**Files** — `geology.go`, `veins.go`, `geology_test.go`, `bundle.go`. Reuse `internal/blocks/volume.go`.
+**Interfaces** — `GenerateGeology(m contracts.WorldManifest, template contracts.BlockWorld, entities []contracts.Entity) (contracts.BlockWorld, error)` consumes T1 and returns a complete validated opening world. `validateGeology(m contracts.WorldManifest) error` also runs at bundle load.
+
+- [ ] In `TestW5Geology` assert `reflect.DeepEqual(a,b)` on repeated generation, different cells on a changed seed, identical protected cells and masks, one connected component per vein and exactly exposedCount components with exposed faces. Verify the original input is unchanged, including on exhaustion. Test wet chunk seams, zero revisions, bad references, inverted boxes, overlapping exclusions, no candidates, depth/host mismatch and adversarial work bounds.
+- [ ] Run `rtk proxy go test ./internal/world -run TestW5Geology -count=1`. Confirm missing generator.
+- [ ] Decode through `blocks.NewVolume`. Validate complete opening and rule ranges, available material categories, unique ids, references and checked workload before generation. Cap the sum of count × attempts × maxSize at 16 million. Use a deterministic seed per rule with stable byte hashing, integer interpolation on a 16-column grid, ascending columns and first matching region. Top changes only on eligible bare ground. Skip protected areas, authored footprints, supports, paths, shore and submerged beds. Layer to bedrock. Grow a six-connected frontier in stable order and commit whole veins only. Fail with rule ID and shortfall. Recompute contact wet bits and `v.Chunks(nil)`, use `v.PublicFingerprint(w.Props,w.Plants)`, validate again. No runtime generation in NewBundle.
+- [ ] Repeat T2 red command plus `rtk proxy go test ./internal/blocks`. Inspect a cross-chunk reference volume against a slow independent flood fill.
+- [ ] Commit `Generate bounded regional geology in opening block worlds`.
+
+## Task 3 · Install the new island and material chain
+
+**Files** — `cmd/geology/main.go`, `apps/web/src/scene/pipeline/{geology.ts,build-assets.ts,island-blocks.test.ts}`, `assets/source/blocks/looks.ts`, `worlds/island/manifest.json`, `assets/runtime/world/island.blocks.json.gz`, `internal/blocks/island_test.go`, affected fingerprint fixtures and their producers, `internal/world/geology_island_test.go`.
+**Interfaces** — Node-only `applyGeology(template: BlockWorld, manifest: WorldManifest, entities: Entity[]): BlockWorld` passes validated generated inputs to T2 via a Go CLI. Use separate JSON values on stdin, one generated BlockWorld on stdout. No handwritten request object.
+
+- [ ] Test committed export equality after T2, two identical clean builds and `TestW5IslandMaterials`. Assert original indices including ore 15, intact geometry, no new resources on existing props, at least two separated exposed finds for iron and coal, all five minerals and `gems < min(iron,coal,salt,sulfur)`. Test the sorting and mosaic costs and place/re-dig the mosaic.
+- [ ] Run `rtk proxy go test ./internal/world -run TestW5IslandMaterials` and `rtk proxy pnpm --filter @symbios/web test -- island-blocks`. Confirm absent materials or generator.
+- [ ] Append the 14 design slugs in order. Supply full profiles, matching block yields and palette. Copy soil eligibility as specified, leaving old profiles untouched. Configure the five regions, protected scripts, surface exclusions and independently seeded deposits. Inspect real candidate counts before fixing thickness, size and attempts. Add 1 ore → 1 iron ore and 1 iron ore + 1 cut stone → 1 mosaic to stationless recipes. Preserve the unmodified TS template for converter tests. Bound CLI output and validate both directions. Regenerate only world assets with `rtk proxy pnpm --filter @symbios/web assets -- --only world`. Rebuild genuine post-edit digests, never skip a fingerprint check.
+- [ ] Repeat red commands. Run `rtk proxy pnpm --filter @symbios/web assets:check`, `rtk proxy go test -count=1 -v -run '^TestIslandExportAgrees$' ./internal/blocks/` and web tests. Gate gzip ≤2 MiB and Go decode ≤150 ms. Compare the browser parse/decode budgets and wet/dry looks on an actual cut.
+- [ ] Commit `Install layered island terrain and the iron mosaic chain`.
+
+## Task 4 · Expose only visible faces and bind dig cost ★
+
+**Files** — `exposure.go`, `cells.go`, `bundle.go`, `observe.go`, `actions.go`, `edit.go`, `state.go`, `step.go`, `copies.go`, `exposure_test.go`, `checkpoint_test.go`, runtime schedule and restart tests.
+**Interfaces** — `(*State).nearestMaterials(from contracts.Vec3) ([]contracts.NearestMaterial, int)` retains its signature. Add `(*State).refreshExposure(c Cell)` and an accepted material index on private dig cursors. Bump actions to 4 and checkpoint to 14 once, retaining 14 through T5 before release.
+
+- [ ] Test `TestW5Exposure` against brute force on cliffs, wet cuts and a chunk boundary at opening, edit, clone and restore. With 33 visible slugs require `len(nearest)==32` and the closest late alphabetic slug present. In `TestW5Dig` compare the same refusal for two buried materials, visible underwater digging, a same-tick replacement and a corrupt or missing pin. Include repeated cover, exposure and water/nutrient budget closure.
+- [ ] Run `rtk proxy go test ./internal/world -run 'TestW5(Exposure|Dig)'` and verify hidden digs currently succeed or cliff faces are missing.
+- [ ] Build per-chunk derived exposure pages shared immutably until changed. Refresh the edited cell and six neighbours on solid changes. Use feet distance, volume index, line of sight and the 32 closest winners before slug order. Keep 64 nearby. Reuse sight checks before material checks at admission, start and completion. Persist, hash, copy and validate dig pins without treating a legitimate stale target as corrupt. Preserve supports, transfer, field and wet edits.
+- [ ] Repeat red tests. Run `rtk proxy go test ./internal/world ./internal/runtime ./cmd/runtime`. Exercise original examples through legal actions and account for any fixture changes.
+- [ ] Commit `Reveal exposed faces and lock digging to the admitted material`.
+
+## Task 5 · Simulate bounded resource renewal ★
+
+**Files** — `resources.go`, `resources_test.go`, `bundle.go`, `state.go`, `step.go`, `copies.go`, `actions.go`, `internal/runtime/{runtime.go,systems_test.go}`, `cmd/runtime/main_test.go`, `docs/adr/0017-geology.md`.
+**Interfaces** — `ResourceSystem{}` implements System and Scheduled. `(*State).initResources() error` validates nodes. `(*State).resourceOffer(id contracts.EntityID, item contracts.Slug, limit int64) (contracts.ItemStack, int64, contracts.ActionReasonCode)` returns one bounded offer and duration for T6.
+
+- [ ] In `TestW5Resources` use rates 0, 0.001, 0.5 and 1000. For a half-rate empty node assert zero after 7,199,900 simulated ms, one after the next 100 ms. Assert no carry on saturation, no full-time banking, off-grid rates rejected, no plant or mineral refills, predictable events for simultaneous renewals. Compare clone, restart and catch-up through changed step length in separate runs. Corrupt owner, ordered carries, range and full states must fail restore.
+- [ ] Run `rtk proxy go test ./internal/world -run TestW5Resources` and see missing law.
+- [ ] Compile T1 supplies and validate entity kinds, affordances, caps and rates. Keep ordered positive-rate nodes through insert/remove/restore. Advance after vegetation before actions every tick in `runtime.ProductionSystems` and Lab. Add milli-rate × stepMillis to checked integer carry. Divide by 3,600,000,000 and cap whole stock. Emit one `resource_changed` per actual increase. Hash, clone and checkpoint carries. Require zero for full nodes. Keep empty work constant. Record schedule, format and authority in ADR 0017.
+- [ ] Repeat red and `rtk proxy go test ./internal/world ./internal/runtime ./cmd/runtime ./cmd/worldlab`. Verify cadence and version on both paths.
+- [ ] Commit `Replenish declared resource nodes on the simulation clock`.
+
+## Task 6 · Gather once from the correct owner ★
+
+**Files** — `gather.go`, `scenery.go`, `harvest.go`, `plants.go`, `plantdiff.go`, `actions.go`, `observe.go`, `gather_test.go`, `scenery_test.go`, `internal/runtime/vegetation_restart_test.go`.
+**Interfaces** — Resolve existing GatherParams to one owner. Generalize `(*State).gatherPlant(id contracts.PlantKey, item contracts.Slug, limit int64) (contracts.ItemStack,error)`. Use T5 for nodes and the existing inventory transfer and W4 plant diff for commits.
+
+- [ ] Test `TestW5Gather` against named flora, scenery plants, finite props and renewable nodes. Assert exactly one debit and one matching credit, no change on full inventory, occlusion, invalid selector, interruption, death or depletion. Assert one winner on last-unit contention. Verify ambiguous sap/fruit requests stay invalid after fruit loss. Check stock, projected primary product, reserves, event correlations and public changes across clone, duplicate command and restart.
+- [ ] Run `rtk proxy go test ./internal/world -run 'TestW5Gather|TestGather|TestClearAndGather'`. Reproduce entity refusal.
+- [ ] Share reach, visibility, gather eligibility, stage, selector, duration and capacity checks at admission, first step and commit. Keep static uses as authored one-unit operations. Reject double authorship. Default one unit or min(request, available). Keep clear scenery-only. Expose bounded obtainable products with visible fill and gatherability. Named plants debit the W4 pool once. Refresh primary resource and emit a plant batch only for actual public changes. Non-plant changes use existing resource and inventory events without terrain revision.
+- [ ] Repeat tests plus `rtk proxy go test ./internal/runtime -run 'Test.*(Gather|Vegetation|Restart)'`. Compare same-band and cross-band changes after restore.
+- [ ] Commit `Gather visible products from plants and resource entities`.
+
+## Task 7 · Prove the trip and observer continuity ★
+
+**Files** — `cmd/worldlab/{main.go,prospect.go,prospect_test.go,experiments.go}`, `internal/runtime/lab.go` only for missing observation access, `apps/web/src/scene/blocks/{events.test.ts,store.test.ts}`, `scripts/examples/prospect.json`.
+**Interfaces** — `worldlab geology -case prospect|gather -seed N` uses `runtime.RunLabWithInputs`, its existing visitor, checkpoint and resume. Generalize commandAt for the selected actor. Lab measurements stay private. Record ordinary action commands and observations, with no new transport.
+
+- [ ] Add `TestW5Prospect` and `TestW5GatherTrip`. Require a sighting before each mineral target, valid reachable moves, exact terrain debit, travel between distinct deposits, finite props and no duplication after craft, build or re-dig. Check named berry, six twigs to a stool, and a separate lab node providing 0.5 logs/hour up to two plus a zero-rate control. Browser tests compare missed entity changes and plant parts after reconnect to a newly verified download.
+- [ ] Run `rtk proxy go test ./cmd/worldlab -run 'TestW5(Prospect|GatherTrip)'` before wiring. Verify the missing trip.
+- [ ] Load the installed island with its creature. Choose a legal recorded route, share target selection with the bounded observations and record the first sighting, command, result and inventory. Independently enumerate the seam and verify it emptied. Resume a checkpoint in the cut and compare event suffix, remaining cells, hash and stock to an uninterrupted walk. Revisit after a seasonal transition. Add the gathering case with isolated driftwood. Keep the external supply out of the island. Test incremental and cold viewer state.
+- [ ] Repeat red plus `rtk proxy pnpm --filter @symbios/web test` and run both long cases explicitly. Record hashes, replay cursor and visual checks in the ledger.
+- [ ] Commit `Demonstrate prospecting, permanent depletion and harvesting in World Lab`.
+
+## Task 8 · Verify two years of scarcity
+
+**Files** — `cmd/worldlab/{scarcity.go,scarcity_test.go,layouts.go,prospect.go}`, `docs/superpowers/evidence/2026-12-14-w5/`.
+**Interfaces** — T7 runner with `-case scarcity`, island rules on a small template, T2 generation once before `runtime.NewLabWorld`. Keep the fieldlab defaults unchanged.
+
+- [ ] Add `TestW5Scarcity` and negative checks for a synthetic refill, an injected subsidy, all plants lost, no second source, no shortage and a false positive from stored inventory. Require `year2Harvest > 0` backed by paid new production.
+- [ ] Run `rtk proxy go test ./cmd/worldlab -run TestW5Scarcity` to expose missing verification.
+- [ ] Derive ticks from the clock and climate. Deplete seam one in year one. Attempt periodic harvests through two full years. Record refusals and prove a gap and later recovery. Reach seam two with seam one still empty. Track live population, product inputs, closing stocks and plant balance. No test-only replenishment. Keep raw runs under ignored `.data/w5`.
+- [ ] Repeat red. Run `rtk proxy go run ./cmd/worldlab geology -case scarcity -seed 20261207` twice and compare digests and balances. Keep actual outcome even on ecological failure.
+- [ ] Commit `Measure multi-year scarcity and renewed harvests`.
+
+## Task 9 · Integrate, review and freeze W5
+
+**Files** — `docs/reviews/2026-12-14-geology.md`, `README.md`, `docs/wiki/{roadmap.md,lab.md}`, `contracts/README.md`, this ledger and [world-first](2026-12-10-world-first.md).
+**Interfaces** — Reuse existing suites and T7–T8 artifacts. Observe a running local viewer. Never copy production data.
+
+- [ ] Compare clean rebuild, asset sizes, sight cost, idle ticks, edited chunks and checkpoint/restore against `033e07e` on the same host. Include the input hash and settings. Reproduce digging, wall, breach, witnessed depletion, observer restart and resource transfers through real actions.
+- [ ] Run `rtk proxy make ci` (test and smoke), `rtk proxy make db-test` and `rtk proxy make race` with isolated PostgreSQL and `rtk proxy sh docs/wiki/run.sh build`. Assert clean generation, no live calls, no dropped verification failures. Record the reviewer findings from base through integration and fix defects test first.
+- [ ] Freeze the geology and publish exact checks, measured limits, release decision, any failures and deferred erosion and lava. Commit `Record W5 integration evidence and frozen settings`.
+
+## Task 10 · Measure ecological effects afterwards
+
+**Files** — `cmd/worldlab/{ground_comparison.go,ground_comparison_test.go,vegetation_cases.go}`, `docs/reviews/2026-12-14-ground-comparison.md`, small tables in the W5 evidence directory.
+**Interfaces** — `worldlab geology -case ecology -seed N`, existing vegetation and hydrology readings. New arms use the same production engine. Preserve the original W4 verifier.
+
+- [ ] Test `TestW5GroundComparison` rejects shifted founders, weather, cut geometry, drainage or thresholds. Assert exact repeat within an arm and identical opening vegetation RNG across arms. Allow later population-driven draws to differ.
+- [ ] Run `rtk proxy go test ./cmd/worldlab -run TestW5GroundComparison` before implementing pairs.
+- [ ] Compare original and layered openings without a creature, then matching no-dig and single legal dig arms for two exposed beds with a fixed receiving valley. Distinguish untouched faces, outcrops and cuts. Record paired forcing, infiltration, drainage, pool area and duration, downstream moisture, mass, nutrient losses, establishment and succession. Report null effects and failures.
+- [ ] Repeat the test. Run three years per case across 20261207, 20261208, 20261211, 20261219 and 20261220. Check budgets, input identities and repeats independently. Recheck affected suites, obtain final whole-branch review and retain W4 evidence without automatically changing any law or criterion.
+- [ ] Commit `Compare ecological effects of exposed W5 ground`.
+
+## Ledger
+
+- **Baseline** · `033e07e` fast-forwarded into local main. `rtk proxy make test` on the branch and `rtk proxy make ci` on merged main passed with isolated PostgreSQL required. W4 acceptance stays open. Design and milestone records at `d4304df` and `7118266`. No push.
