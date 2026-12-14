@@ -14,9 +14,9 @@ Read this file, `docs/architecture.md`, `docs/adr/` and `contracts/README.md` be
 8. **JS tooling:** use pnpm (pinned in `mise.toml` and `packageManager`), not npm, yarn or bun. TS sources must stay erasable (no enums, no parameter properties) and use `.ts` relative imports.
 9. **Work in a dedicated git worktree per task.** Make focused commits. Do not run two agents on the same paths.
 
-## Block world base (2026-12-08)
+## Block world base (2026-12-08) and world-first phases
 
-The plans of the [block world roadmap](docs/superpowers/plans/2026-12-08-block-world-roadmap.md) are built by one executor, so the ownership table below and ground rule 1 ("Stay inside your paths", contract changes through the foundation owner) do not apply to them. Their contract changes are made in place under [ADR 0012](docs/adr/0012-block-world.md). Every other rule here still holds. The design is in the [block world spec](docs/superpowers/specs/2026-12-08-block-world-design.md).
+The plans of the [block world roadmap](docs/superpowers/plans/2026-12-08-block-world-roadmap.md) and the phases of the [world-first plan](docs/superpowers/plans/2026-12-10-world-first.md) (W0–W7 and their execution plans; W1 through W4.1 so far) are built by one executor, so the ownership table below and ground rule 1 ("Stay inside your paths", contract changes through the foundation owner) do not apply to them. Their contract changes are made in place under [ADR 0012](docs/adr/0012-block-world.md). Every other rule here still holds. The design is in the [block world spec](docs/superpowers/specs/2026-12-08-block-world-design.md).
 
 ## Commands
 
@@ -39,6 +39,13 @@ Run once: `mise install && pnpm install --frozen-lockfile`
 | Breach the pond and the lake | `SYMBIOS_COMMAND_FILE=scripts/examples/breach.json go run ./cmd/runtime`. The creature digs the pond's bank, then walks to the lake and digs under its edge. Watch `wb_lake` in `/v1/worlds/wld_island/blocks` and the `flow` events in `/v1/worlds/wld_island/events?after=0`. |
 | Run the mind | `SYMBIOS_MIND_TOKEN=… node apps/mind/src/main.ts` |
 | One Go package / one TS package | `go test ./internal/world/` / `pnpm --filter @symbios/mind test` |
+| Private World Lab viewer | `go run ./cmd/worldlab view -case irrigation -arm treatment` (flags `-case`, default `island`; `-arm`; `-seed`; `-results DIR` for a recorded vegetation arm; `-port`, default 8091), then in another terminal `pnpm --filter @symbios/web dev --config src/scene/dev/lab.vite.ts --port 5174` and open `http://127.0.0.1:5174/?stream=lab&quality=balanced` |
+| Headless vegetation run and its independent check | `go run ./cmd/worldlab vegetation -case lineage -seed 20261208 -out <new dir>` (cases `lineage`, `competition`, `grove`, `geometry`, `products`, `scale`, `forest-island`, `forest-basins`; optional `-arm`, `-ticks`, `-sample-every`, `-inputs-only`), then `go run ./cmd/worldlab verify-vegetation -out <dir>` (add `-csv <new file>` for daily metrics). Only a zero exit counts. |
+| Other headless World Lab runs | `go run ./cmd/worldlab hydrology -case <name> -out <new dir>` and `go run ./cmd/worldlab weather -ticks N -sample-every N -csv <new file> -summary <new file>`. Run `go run ./cmd/worldlab` for the usage line and `<subcommand> -h` for flags. |
+| Historical W4 Freeze 2 checker | `bash scripts/verify-vegetation.sh [--freeze \| --csv-dir <new dir>] <dir>`. It pins the Freeze 2 inputs; run it from checkout `1aa7485` as the [README](README.md) describes, not on current `main`. |
+| Build or preview the wiki | `sh docs/wiki/run.sh build` (or `sh docs/wiki/run.sh dev`) |
+
+**A law bump needs a fresh store.** A durable world refuses another bundle, schedule or protocol. Every change to a system's law version or cadence, for example each liquid, soil or vegetation law bump, and every new island bundle therefore needs a fresh store (see "Start a world over"). Keep each older save with its original runtime and bundle. `contracts/README.md` lists the current schedule.
 
 Without `SYMBIOS_TEST_DATABASE_URL`, `go test ./...` **skips** the Postgres tests in every package `make db-test` runs (`internal/store`, `internal/runtime`'s world log parity test and `cmd/runtime`'s `TestBreachRestartMidDrain/postgres`). Report that as "skipped", not "passed".
 
@@ -51,7 +58,10 @@ On macOS, Postgres needs `wal_sync_method = fsync_writethrough` for its commits 
 | `contracts/**`, `generated/**`, `packages/contracts/**`, `tools/contractgen/**`, `tests/contracts/**` | Foundation / architecture owner | All contract edits. Others file a request. |
 | `go.mod`, `go.sum`, `package.json`, `pnpm-workspace.yaml`, `pnpm-lock.yaml`, `tsconfig.base.json`, `mise.toml`, `Makefile`, `.github/**`, `.gitignore`, `.env.example`, `config/pricing.example.json` | Foundation | Request dependency additions here. Package-level `package.json` deps belong to the package owner, but lockfile changes are merged by the foundation owner. |
 | `AGENTS.md` (and `CLAUDE.md`, a symlink to it), `docs/architecture.md`, `docs/adr/**` | Foundation | New ADRs come in through review. Edit `AGENTS.md` only; never replace the symlink with a copy. |
-| `internal/world/**`, `worlds/**` | Wave 1A (world engine) | `worlds/island/manifest.json` spatial values need 3D-lead sign-off (ADR 0003). |
+| `docs/wiki/**` | Foundation | VitePress field guide. Refresh its roadmap and architecture pages when a plan lands. |
+| `docs/reviews/**` | Foundation | Dated review and study records with their evidence links. |
+| `internal/world/**`, `internal/blocks/**`, `worlds/**` | Wave 1A (world engine) | `worlds/**` covers the installed `worlds/island` and the World Lab layouts in `worlds/fieldlab`. `worlds/island/manifest.json` spatial values need 3D-lead sign-off (ADR 0003). `internal/blocks` implements the ADR 0012 codec and fingerprints; keep it in step with the TypeScript codec in `packages/contracts` (foundation). |
+| `cmd/worldlab/**` | Lab (World Lab, W7) | Headless experiments and the private lab viewer server. Reuses the world kernel; never opens an operator store. |
 | `internal/store/**` | Wave 1B (persistence) | Add migrations as new files; never edit an applied migration. |
 | `apps/mind/**` | Wave 1C (cognition) | `src/openai/client.ts` is the only SDK touchpoint. |
 | `internal/runtime/**`, `internal/api/**`, `cmd/runtime/**`, `tools/smokecheck/**` | Wave 1D (runtime, transport, scheduler) | |
@@ -64,37 +74,11 @@ On macOS, Postgres needs `wal_sync_method = fsync_writethrough` for its commits 
 | `internal/capabilities/**` | Foundation until Wave 3 | `CheckPolicy` invariants are security-critical (ADR 0009). |
 | `tests/integration/**`, `infra/compose.yaml`, `infra/postgres/**`, `scripts/**` | Wave 2 (integration) | Foundation until then. 1F may add a `mosquitto` service to `infra/compose.yaml` through a request to the foundation owner. |
 
-## Task breakdown after Wave 0A review
+## Current work
 
-Each task lists its paths, its acceptance gate and its dependencies. Tasks in the same row group may run in parallel because their paths do not overlap.
+The [world-first plan](docs/superpowers/plans/2026-12-10-world-first.md) sets the order: finish a living world (W0–W7) before the creature mind. Each phase gets its own execution plan and ledger under `docs/superpowers/plans/`. Its §1.2 tracks open architecture follow-ups and its §5.1 lists what waits for the mind phase (scheduler, memory, journal, goals, reflection).
 
-### Wave 0B (3D lead): `apps/web/src/scene/**`, `assets/**`, and the `apps/web` build config
+The Wave 0A task breakdown (Waves 0B, 1A–1F and 2) is historical: `git show 0bcb76d:AGENTS.md`. The ownership table keeps its wave names as owner labels: 0B 3D lead, 1A world engine, 1B persistence, 1C cognition, 1D runtime and transport, 1E observer UI, 1F telemetry, 2 integration. Still binding from it:
 
-- Renderer vertical slice driven by `@symbios/contracts/fixtures` (`streamFixtures['island-walk']`, `WorldSnapshotFixtures`) through `StreamTracker`.
-- Settle the ADR 0003 open items (voxel size, height step, pivot and forward, footprint rotation) and the `AssetManifest` shape. File the resulting contract change with the foundation owner.
-- **Gate:** visual approval, measured frame times, pose interpolation under the `revision-gap` and `epoch-change` fixtures.
-
-### Wave 0 review (foundation + 3D lead)
-
-Foundation and the 3D lead froze `contracts/v1` at `1.0.0` on 2026-12-07. Wave 1A and the 3D lead agreed on the shared terrain input and obstacle rules in [ADR 0011](docs/adr/0011-shared-island-terrain.md). The Wave 1 tasks below may proceed under their listed dependencies.
-
-### Wave 1 (parallel)
-
-| Task | Paths | Scope | Gate |
-| - | - | - | - |
-| **1A** world engine | `internal/world/**`, `worlds/**` | Navigation grid with height sampling; metabolism (needs bands → `need_band_changed`); resources and growth; action systems implementing `Validator` and the lifecycle; placement bounds; perception → `Observation` projection. | Determinism tests (same seed and inputs give the same hash and events; checkpoint/restore continuity); all 12 actions covered; every reason code reachable. |
-| **1B** persistence | `internal/store/**` | `EventLog` on `world_events`, command dedupe, checkpoints. One transaction per tick commit (ADR 0008). Startup restore. | Crash-around-commit tests, restart mid-action with no duplicate consumption, writer lock, migration idempotency. |
-| **1C** cognition | `apps/mind/**` | Prompts per mode; reflection; memory and journal proposals; goal persistence; rule-fallback breadth. Keep `ResponsesClient` mocked. | Mocked success, refusal, timeout, invalid output and usage tests; no live calls; results validate. |
-| **1D** runtime and transport | `internal/runtime/**`, `internal/api/**`, `cmd/runtime/**`, `internal/budget/**`, `tools/smokecheck/**` | Scheduler (one outstanding deliberation per creature, triggers, deadline, retry with backoff); grant sizing from the serialized request (ADR 0006); settle, expire and release wiring; WebSocket stream (ADR 0005, `coder/websocket` proposed); pause and resume admin; remaining read endpoints (§6 API). | Stream fixtures reproduced live; mind stopped or slowed → world still progresses; budget exhaustion → rules only. |
-| **1E** observer UI | `apps/web/**` except `src/scene` | Panels (World, Mind, Journal, Observatory, Timeline, Admin), reconnect, version-mismatch, paused and stale states, "since last visit" from real events. | Screenshot tests against fixture streams. |
-| **1F** telemetry | `internal/telemetry/**`, `firmware/**`, `infra/mosquitto/**` | MQTT ingest, synthetic device, `EnvironmentMapping` application, freshness decay. | Stale sensor falls back smoothly; mapping is a pure function (replayable). |
-
-Dependencies:
-
-- 1B's `EventLog` replaces `runtime.MemoryEventLog` behind the same interface.
-- 1D consumes 1A's systems through `world.System` and 1B's stores through interfaces.
-- Agree interface changes between 1A, 1B and 1D in a short design note **before** coding. Do not edit each other's paths.
-
-### Wave 2 (integration): `tests/integration/**`, `infra/compose.yaml`, `infra/postgres/**`, `scripts/**`
-
-Compose for the full stack, security review, recovery tests, and the §11 acceptance criteria. Host setup on the dedicated MacBook Pro M2 (ADR 0001; sleep is already disabled): launchd services, a stalled-tick alert, native Postgres, LAN bind with an admin token, and scheduled `pg_dump`.
+- When different agents own world, store and runtime work, agree interface changes in a short design note **before** coding.
+- Wave 2 host setup on the dedicated MacBook Pro M2 has no artifacts in the repository yet: launchd services, a stalled-tick alert, native Postgres, LAN bind with an admin token and scheduled `pg_dump` ([ADR 0001](docs/adr/0001-topology-and-language-split.md)).
