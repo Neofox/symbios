@@ -720,27 +720,42 @@ func TestW4BuriedSoilStock(t *testing.T) {
 }
 
 func TestW4BuriedSoilStockCorruption(t *testing.T) {
-	s := bareBeds(t, "ent_aaa", "ent_bbb")
-	stampTerrain(t, s, cellWrite{C: Cell{1, 2, 1}, M: bt.Plank}, cellWrite{C: Cell{1, 2, 2}, M: bt.Plank})
-	if len(s.fields.Buried) != 2 {
-		t.Fatal(s.fields.Buried)
+	covered := bareBeds(t, "ent_aaa", "ent_bbb")
+	stampTerrain(t, covered, cellWrite{C: Cell{1, 2, 1}, M: bt.Plank}, cellWrite{C: Cell{1, 2, 2}, M: bt.Plank})
+	if len(covered.fields.Buried) != 2 {
+		t.Fatal(covered.fields.Buried)
 	}
-	requireRestores(t, s, "two records")
+	requireRestores(t, covered, "two records")
+	exposed := bareBeds(t, "ent_aaa", "ent_bbb")
 	for _, tc := range []struct {
 		name    string
-		corrupt func(b []buriedStock) []buriedStock
+		base    *State
+		corrupt func(w *State)
 	}{
-		{"duplicate", func(b []buriedStock) []buriedStock { return []buriedStock{b[0], b[0]} }},
-		{"unordered", func(b []buriedStock) []buriedStock { return []buriedStock{b[1], b[0]} }},
-		{"zero", func(b []buriedStock) []buriedStock { b[0].Nutrients = 0; return b }},
-		{"exposed bed", func(b []buriedStock) []buriedStock { b[0].Bed.Y++; return b }},
-		{"air", func(b []buriedStock) []buriedStock { b[0].Bed.Y--; return b }},
-		{"unbalanced", func(b []buriedStock) []buriedStock { b[0].Nutrients++; return b }},
+		{"duplicate", covered, func(w *State) { w.fields.Buried[1] = w.fields.Buried[0] }},
+		{"unordered", covered, func(w *State) { b := w.fields.Buried; b[0], b[1] = b[1], b[0] }},
+		{"zero", covered, func(w *State) { w.fields.Buried[0].Nutrients = 0 }},
+		{"unbalanced", covered, func(w *State) { w.fields.Buried[0].Nutrients++ }},
+		{"outside", covered, func(w *State) { w.fields.Buried[0].Bed.X = -1 }},
+		{"on the cover", covered, func(w *State) { w.fields.Buried[0].Bed.Y++ }},
+		{"in the air", covered, func(w *State) { w.fields.Buried[0].Bed.Y += 2 }},
+		// Soil with nothing on it: the zone still holds its stock, so
+		// moving one unit into a record keeps the books balanced.
+		{"exposed soil", exposed, func(w *State) {
+			bed := Cell{1, 1, 1}
+			i, ok := w.fields.patchIndex(w.bundle.fields.patchKey(bed.X, bed.Z))
+			if !ok {
+				t.Fatal("no patch")
+			}
+			w.fields.editPatch(i).zoneAt(bed).Nutrients--
+			w.fields.Buried = []buriedStock{{Bed: bed, Nutrients: 1}}
+		}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			w := s.Clone()
+			w := tc.base.Clone()
 			w.fields.detach()
-			w.fields.Buried = tc.corrupt(slices.Clone(w.fields.Buried))
+			w.fields.Buried = slices.Clone(w.fields.Buried)
+			tc.corrupt(w)
 			raw, err := w.MarshalCheckpoint()
 			if err != nil {
 				t.Fatal(err)
