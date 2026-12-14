@@ -134,8 +134,12 @@ func hydrologyCase(name string) (design, error) {
 }
 
 func commandAt(inputs *runtime.LabInputs, id contracts.WorldID, tick contracts.Tick, p contracts.ActionParams) {
+	actorCommandAt(inputs, id, "ent_gardener", tick, p)
+}
+
+func actorCommandAt(inputs *runtime.LabInputs, id contracts.WorldID, actor contracts.EntityID, tick contracts.Tick, p contracts.ActionParams) {
 	cmd := contracts.ActionCommand{
-		WorldID: id, CreatureID: "ent_gardener",
+		WorldID: id, CreatureID: actor,
 		CommandID: contracts.CommandID(fmt.Sprintf("cmd_trial%04d", len(inputs.Commands))),
 		Issuer:    contracts.CommandIssuerTestScript, ObservedTick: tick, ExpiresAtTick: tick + 100,
 		IssuedAtUnixMillis: 1796637600000, Action: p,

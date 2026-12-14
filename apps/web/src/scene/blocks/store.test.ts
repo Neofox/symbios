@@ -10,7 +10,12 @@ import {
   type BlocksChangedEvent,
   type BlockRules,
   type BlockWorld,
+  type PublicPlant,
+  type WorldEvent,
 } from "@symbios/contracts";
+import { WorldSnapshotFixtures } from "@symbios/contracts/fixtures";
+import { StreamDriver } from "../stream/driver.ts";
+import { BlockSync } from "./sync.ts";
 import { readFileSync } from "node:fs";
 import { gunzipSync } from "node:zlib";
 import { describe, expect, it } from "vitest";
@@ -516,5 +521,87 @@ describe("BlockStore water labels", () => {
     });
     const nothing = { cells: [], wet: [], bodies: [], removedBodies: [], chunks: [], scenery: [] };
     expect(s.applyChange(nothing, 1).store.verifiedWaterLabels).toBeUndefined();
+  });
+});
+
+describe("named harvest continuity", () => {
+  it.each([false, true])("matches a cold load across same-band transfers and a plant batch (reconnect %s)", async reconnect => {
+    const base = WorldSnapshotFixtures["island-midmorning"]!;
+    const { epoch, protocolVersion } = base;
+    const a = new Authority(tiny(), epoch);
+    const worldId = a.worldId;
+    const rules = tinyRules();
+    const berry = base.entities.find(e => e.id === "ent_000010")!;
+    const bush: PublicPlant = {
+      ownerId: berry.id, assetId: berry.assetId, species: "flora.berry", stage: "fruiting", condition: "healthy",
+      support: { x: 24, y: 13, z: 24 }, width: 2, depth: 2, height: 2, rotation: 0,
+      products: [{ itemType: "food.berry", fill: "partial" }],
+    };
+    a.plants.push(bush);
+    a.advance(1);
+    const history: WorldEvent[] = [];
+    const driver = new StreamDriver({
+      backfill: async after => history.filter(e => e.seq > after),
+      requestResync: reason => { throw Error(reason); },
+    });
+    const sync = new BlockSync({ worldId, rules, changeOf: blocksChangedOf(rules),
+      source: { blocks: async () => a.download() }, verify: async w => BlockStore.fromFull(w, rules) });
+    sync.attach(driver);
+    const snap = (revision: number, quantity: number) => parse("WorldSnapshot", {
+      ...base, epoch, worldId, revision, tick: revision, simMillis: revision * 100,
+      eventCursor: a.eventCursor, blocks: a.summary(),
+      entities: [{ ...berry, resource: { ...berry.resource!, quantity } }],
+    });
+    function connect(revision: number, quantity: number) {
+      driver.receive({ type: "hello", epoch, protocolVersion, worldId, heartbeatIntervalMillis: 2000,
+        serverUnixMillis: 0, stepMillis: 100, resume: "snapshot" }, 0);
+      driver.receive({ type: "snapshot", snapshot: snap(revision, quantity) }, 0);
+    }
+    function delta(revision: number, quantity: number) {
+      const s = snap(revision, quantity);
+      driver.receive({ type: "delta", delta: { worldId, epoch, revision, baseRevision: revision - 1,
+        tick: revision, simMillis: s.simMillis, upserts: s.entities } }, 1);
+      driver.receive({ type: "heartbeat", epoch, revision, tick: revision, serverUnixMillis: 0,
+        eventCursor: a.eventCursor, blocks: a.summary() }, 1);
+    }
+    connect(1, 7);
+    await sync.reload();
+    const original = sync.store!;
+    expect(driver.store.entities.get(berry.id)?.resource?.quantity).toBe(7);
+    for (const seq of [2, 3]) {
+      a.advance(seq);
+      const event = parse("WorldEvent", { worldId, seq, tick: seq, simMillis: seq * 100, wallUnixMillis: 0,
+        subjectIds: ["ent_000001"], payload: { type: "inventory_changed", entityId: "ent_000001",
+          itemType: "food.berry", delta: 1, quantityAfter: 2 + seq } });
+      history.push(event);
+      if (!reconnect) {
+        driver.receive({ type: "event", event }, 1);
+        delta(seq, 8 - seq);
+        expect(driver.store.entities.get(berry.id)?.resource?.quantity).toBe(8 - seq);
+      }
+    }
+    if (reconnect) connect(3, 5);
+    await new Promise(resolve => setTimeout(resolve, 0));
+    expect(driver.store.entities.get(berry.id)).toEqual(snap(3, 5).entities[0]);
+    expect(sync.store).toBe(original);
+    expect(sync.status.blockRevision).toBe(0);
+    const changed: PublicPlant = { ...bush, products: [{ itemType: "food.berry", fill: "full" }] };
+    const recruit: PublicPlant = { ...bush, ownerId: "scn_999999", support: { x: 27, y: 13, z: 24 } };
+    for (const [part, plant] of [changed, recruit].entries()) {
+      const event = parse("WorldEvent", a.event(4 + part, { cause: "vegetation", tick: 4,
+        plants: { part, parts: 2, upserts: [plant], removed: [] } }));
+      history.push(event);
+      if (!reconnect) driver.receive({ type: "event", event }, 2);
+      expect(sync.store).toBe(original);
+    }
+    if (reconnect) connect(4, 12);
+    else delta(4, 12);
+    await new Promise(resolve => setTimeout(resolve, 0));
+    const cold = BlockStore.fromFull(a.download(), rules);
+    expect(driver.store.entities.get(berry.id)).toEqual(snap(4, 12).entities[0]);
+    expect(sync.store!.plants).toEqual(cold.plants);
+    expect(sync.store!.fingerprint).toBe(cold.fingerprint);
+    expect(sync.status.blockRevision).toBe(5);
+    expect(sync.status.downloads).toBe(1);
   });
 });

@@ -3,8 +3,8 @@ import { WorldEventFixtures } from "@symbios/contracts/fixtures";
 import { describe, expect, it } from "vitest";
 import { islandBlocks } from "../fixtures/island-export.ts";
 import { blocksChangedOf } from "./events.ts";
-import { BlockMismatchError } from "./store.ts";
-import { tinyRules } from "./test-authority.ts";
+import { BlockMismatchError, BlockStore } from "./store.ts";
+import { Authority, tinyRules } from "./test-authority.ts";
 
 /** A contract-valid event of the tiny world carrying `payload`. */
 const event = (seq: number, payload: WorldEventPayload): WorldEvent =>
@@ -154,4 +154,22 @@ describe("blocksChangedOf", () => {
     expect(() => s.applyChange(decode(again)!, 10)).toThrow(/is "air", the change expects "stone"/);
     expect([s.eventCursor, s.chunkRevision(chunk), s.chunkFingerprint(chunk), s.materialAt(dug), s.materialAt(built)]).toEqual([9, 9, fingerprint, 0, stone]);
   });
+});
+
+it("keeps the last gather as an explicit zero in both the edit and the fresh download", () => {
+  const a = new Authority();
+  const rules = tinyRules();
+  const id = a.props[0]!.id;
+  a.props[0]!.gathersLeft = 1;
+  const before = BlockStore.fromFull(a.download(), rules);
+  const last = parse("WorldEvent", a.event(1, {
+    cause: "gather", scenery: [{ id, cleared: false, gathersLeft: 0 }],
+  }));
+  const change = blocksChangedOf(rules)(last)!;
+  const next = before.applyChange(change, last.seq).store;
+  const fresh = BlockStore.fromFull(a.download(), rules);
+  expect(next.props[0]!.gathersLeft).toBe(0);
+  expect(next.props).toEqual(fresh.props);
+  expect(next.fingerprint).toBe(fresh.fingerprint);
+  expect(next.fingerprint).not.toBe(before.fingerprint);
 });
