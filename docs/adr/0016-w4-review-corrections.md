@@ -1,6 +1,6 @@
 # ADR 0016 — W4 review corrections: soil law 4 and liquid law 8
 
-Accepted for W4.1 on 2026-12-14. Amends the schedules of
+Proposed for W4.1 on 2026-12-14, for review. Amends the schedules of
 [ADR 0015](0015-vegetation.md) and [ADR 0012](0012-block-world.md). It
 does not rewrite them.
 
@@ -116,6 +116,13 @@ be repeated before anyone relies on them.
   dirt row passes. Until then, covering soil with a non-soil block keeps
   exporting its stock as excavation. The soil ledger still closes, because
   the loss is recorded.
+- **A spring as the merging source is untested.** The new test covers a
+  finite source and a finite target, with each one surviving. Consider a
+  spring that falls into a pool and absorbs it in the same step. Its
+  shared `total` drops by the internal transfer. Its `own` counter still
+  includes that release, so its later dry pours stay limited by its
+  inflow. This direction errs on the conservative side, and no test pins
+  it.
 - **Basin and island evidence.** Rerun the three-year `forest-basins`
   comparison on the five known seeds (20261207, 20261208, 20261211,
   20261219, 20261220) under these laws. Do not use unseen validation seeds.
