@@ -567,6 +567,10 @@ func requireSoilClosed(t *testing.T, s *State, excavated int64) {
 	if b := s.WaterBudget(); b.ExcavatedNutrients != excavated || b.NutrientResidual != 0 || b.ReturnedNutrients != 0 {
 		t.Fatalf("excavated %d (want %d), returned %d, residual %d", b.ExcavatedNutrients, excavated, b.ReturnedNutrients, b.NutrientResidual)
 	}
+	// The lab reader keeps its own incremental stock index.
+	if r := s.LabTickReading(); r.NutrientResidual != 0 {
+		t.Fatalf("lab nutrient residual %d", r.NutrientResidual)
+	}
 }
 
 func zoneNutrients(t *testing.T, s *State, bed Cell) int64 {
@@ -594,6 +598,7 @@ func TestW4BuriedSoilStock(t *testing.T) {
 	t.Run("cover twice", func(t *testing.T) {
 		s := bareBeds(t, rootID)
 		want := zoneNutrients(t, s, bed)
+		requireSoilClosed(t, s, 0) // warms the lab stock index
 		stampTerrain(t, s, cellWrite{C: cover, M: bt.Plank})
 		stampTerrain(t, s, cellWrite{C: deck, M: bt.Plank})
 		requireSoilClosed(t, s, 0)
@@ -626,8 +631,9 @@ func TestW4BuriedSoilStock(t *testing.T) {
 	t.Run("dug out under the cover", func(t *testing.T) {
 		s := bareBeds(t, rootID)
 		want := zoneNutrients(t, s, bed)
+		requireSoilClosed(t, s, 0)
 		stampTerrain(t, s, cellWrite{C: cover, M: bt.Plank})
-		s = requireRestores(t, s, "covered")
+		requireSoilClosed(t, s, 0)
 		stampTerrain(t, s, cellWrite{C: bed, M: air})
 		if len(s.fields.Buried) != 0 {
 			t.Fatal("record outlived its soil", s.fields.Buried)
@@ -764,5 +770,33 @@ func TestW4BuriedSoilStockCorruption(t *testing.T) {
 				t.Fatal("accepted a corrupt buried record")
 			}
 		})
+	}
+}
+
+// A fork owns its buried records: uncovering one bed and digging out the
+// other on either branch leaves the other branch's records untouched.
+func TestW4BuriedSoilStockFork(t *testing.T) {
+	for _, forkEdits := range []bool{true, false} {
+		s := bareBeds(t, "ent_aaa", "ent_bbb")
+		stampTerrain(t, s, cellWrite{C: Cell{1, 2, 1}, M: bt.Plank}, cellWrite{C: Cell{1, 2, 2}, M: bt.Plank})
+		if len(s.fields.Buried) != 2 {
+			t.Fatal(s.fields.Buried)
+		}
+		fork := s.Clone()
+		edited, kept := fork, s
+		if !forkEdits {
+			edited, kept = s, fork
+		}
+		records, budget, hash := slices.Clone(kept.fields.Buried), kept.WaterBudget(), mustHash(t, kept)
+		stampTerrain(t, edited, cellWrite{C: Cell{1, 2, 1}, M: air})
+		stampTerrain(t, edited, cellWrite{C: Cell{1, 1, 2}, M: air})
+		if len(edited.fields.Buried) != 0 {
+			t.Fatal("edited branch kept", edited.fields.Buried)
+		}
+		requireSoilClosed(t, edited, 7)
+		if !slices.Equal(kept.fields.Buried, records) || kept.WaterBudget() != budget || mustHash(t, kept) != hash {
+			t.Fatalf("fork edits %t: the other branch changed: %v", forkEdits, kept.fields.Buried)
+		}
+		requireSoilClosed(t, kept, 0)
 	}
 }

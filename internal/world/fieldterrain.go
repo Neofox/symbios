@@ -700,6 +700,7 @@ func (s *State) unbury(p *fieldPatch) {
 		z := &p.Zones[j]
 		for _, bed := range z.beds {
 			if i, ok := slices.BinarySearchFunc(f.Buried, bed, compareBuried); ok {
+				f.detach()
 				z.Nutrients += f.Buried[i].Nutrients
 				f.Buried = slices.Delete(f.Buried, i, i+1)
 				f.labStocks.markSparse()
@@ -722,6 +723,7 @@ func (s *State) releaseBuried(changed []Cell) {
 		if !ok || s.buriedSoil(c) {
 			continue
 		}
+		f.detach()
 		units := f.Buried[i].Nutrients
 		f.Buried = slices.Delete(f.Buried, i, i+1)
 		f.labStocks.markSparse()

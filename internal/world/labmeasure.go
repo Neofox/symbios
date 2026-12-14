@@ -164,6 +164,7 @@ func (f *fieldState) measuredStock() labStock {
 	stock := a.total
 	stock.ml += a.sparse.ml + f.unflushedML
 	stock.ul += a.sparse.ul
+	stock.nutrients += a.sparse.nutrients
 	for _, rain := range f.PoolRain {
 		stock.ml += rain.ML
 	}
