@@ -28,8 +28,8 @@ func bestOf(t *testing.T, fn func() error) time.Duration {
 	return best
 }
 
-// TestIslandExportAgrees is the plan 1 gate: Go loads the TypeScript-made
-// island export, validates it strictly and recomputes every fingerprint.
+// TestIslandExportAgrees loads the committed island after offline geology,
+// validates it strictly and recomputes every fingerprint.
 func TestIslandExportAgrees(t *testing.T) {
 	gz, err := os.ReadFile("../../assets/runtime/world/island.blocks.json.gz")
 	if err != nil {

@@ -15,6 +15,7 @@ func soilEditManifest(t *testing.T, fill int64) contracts.WorldManifest {
 	m, _ := loadIsland(t)
 	m.WorldID = "wld_soil"
 	m.Vegetation = contracts.VegetationConfig{Species: []contracts.SpeciesProfile{}, Founders: []contracts.PlantFounder{}, SeedLots: []contracts.SeedLot{}}
+	m.Geology = nil
 	m.Blocks = bt.Rules(48, 16, 16)
 	m.Placement = contracts.PlacementBounds{Min: blockPos(1, 1, 1), Max: blockPos(46, 14, 14)}
 	m.Clock.StartTimeOfDay = 0.5
@@ -33,7 +34,11 @@ func soilEditManifest(t *testing.T, fill int64) contracts.WorldManifest {
 		if name != "compost" {
 			mat.Yields = ptr(contracts.Slug("block." + name))
 		}
-		m.Blocks.Materials = append(m.Blocks.Materials, mat)
+		if i := slices.IndexFunc(m.Blocks.Materials, func(a contracts.BlockMaterial) bool { return a.Slug == name }); i >= 0 {
+			m.Blocks.Materials[i] = mat
+		} else {
+			m.Blocks.Materials = append(m.Blocks.Materials, mat)
+		}
 	}
 	m.Recipes = []contracts.Recipe{{RecipeID: "recipe.pack_mud", DurationMillis: 2000,
 		Inputs: []contracts.ItemStack{stack("material.mud", 1)}, Outputs: []contracts.ItemStack{stack("block.dirt", 1)}}}

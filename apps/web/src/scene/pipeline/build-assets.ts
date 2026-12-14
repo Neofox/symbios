@@ -13,11 +13,12 @@ import { mkdirSync, readFileSync, readdirSync, writeFileSync, existsSync } from 
 import { dirname, join, relative } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { gunzipSync, gzipSync } from "node:zlib";
-import { type AssetManifest, decodeWet, parse, parseJSON, validateRules, validateWorld, verifyFingerprints } from "@symbios/contracts";
+import { type AssetManifest, decodeWet, parse, parseJSON } from "@symbios/contracts";
 import type { AssetSource } from "../voxel/asset.ts";
 import { islandPalette } from "../voxel/palette.ts";
 import { compileAsset } from "./compile.ts";
 import { type TerrainSource, validateTerrain, validateTerrainAssets } from "./island-authoring.ts";
+import { applyGeology } from "./geology.ts";
 import { convertIsland } from "./island-blocks.ts";
 
 export const MANIFEST_VERSION = "2.0.0";
@@ -110,12 +111,10 @@ for (const file of walk(sourceRoot, ".terrain.ts")) {
   const out = relative(repo, file).split("\\").join("/").replace(/^assets\/source\/terrain\//, "assets/runtime/world/").replace(/\.terrain\.ts$/, ".blocks.json.gz");
   // The starting block world (ADR 0012). It must validate and verify before it is written.
   const t0 = performance.now();
-  validateRules(world.blocks);
   const { entities } = JSON.parse(readFileSync(join(repo, "worlds/island/entities.json"), "utf8"));
-  const blocks = convertIsland(terrain, world, entities.map((e: unknown) => parse("Entity", e)));
+  const seed = entities.map((e: unknown) => parse("Entity", e));
+  const blocks = applyGeology(convertIsland(terrain, world, seed), world, manifest, seed);
   const ms = performance.now() - t0;
-  validateWorld(parse("BlockWorld", blocks), world.blocks);
-  verifyFingerprints(blocks);
   const json = text(JSON.stringify(blocks));
   const gz = gzip(json);
   emit(out, gz, json);

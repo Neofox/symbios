@@ -426,7 +426,21 @@ export const BlockWorldFixtures: Readonly<Record<string, T.BlockWorld>> = {
       "cut_stone",
       "brick",
       "clay_tile",
-      "thatch"
+      "thatch",
+      "loam",
+      "gravel",
+      "peat",
+      "grey_clay",
+      "red_clay",
+      "limestone",
+      "granite",
+      "sandstone",
+      "salt",
+      "sulfur",
+      "coal",
+      "iron_ore",
+      "gemstone",
+      "iron_mosaic"
     ],
     "chunks": [
       {
@@ -3860,7 +3874,7 @@ export const StreamMessageFixtures: Readonly<Record<string, T.StreamMessage>> = 
   "heartbeat": {
     "blocks": {
       "revision": 0,
-      "fingerprint": "6362e5df88afd674"
+      "fingerprint": "1d3f4f1efe5e436b"
     },
     "type": "heartbeat",
     "serverUnixMillis": 1796637602000,
@@ -3939,7 +3953,7 @@ export const WorldEventFixtures: Readonly<Record<string, T.WorldEvent>> = {
       "chunks": [
         {
           "c": 1489,
-          "fingerprint": "942514f82e93a256"
+          "fingerprint": "9d5b0e1aa5178dc8"
         }
       ],
       "scenery": [],
@@ -3978,7 +3992,7 @@ export const WorldEventFixtures: Readonly<Record<string, T.WorldEvent>> = {
       "chunks": [
         {
           "c": 1489,
-          "fingerprint": "882ae2a9edf2cba1"
+          "fingerprint": "19fbc40a60356c8c"
         }
       ],
       "scenery": [],
@@ -4122,6 +4136,266 @@ export const WorldManifestFixtures: Readonly<Record<string, T.WorldManifest>> = 
       "axialTiltDegrees": 25,
       "latitudeDegrees": 40,
       "regionLayout": "quadrants"
+    },
+    "geology": {
+      "seed": 20261214,
+      "regions": [
+        {
+          "id": "damp_margins",
+          "surfaces": [
+            "marsh",
+            "dirt",
+            "clay",
+            "grass"
+          ],
+          "minY": 0,
+          "maxY": 20,
+          "layers": [
+            {
+              "material": "peat",
+              "minThickness": 0,
+              "maxThickness": 4
+            },
+            {
+              "material": "grey_clay",
+              "minThickness": 4,
+              "maxThickness": 8
+            }
+          ],
+          "base": "limestone"
+        },
+        {
+          "id": "meadow_woodland",
+          "surfaces": [
+            "grass",
+            "meadow_grass",
+            "forest_floor",
+            "autumn_floor",
+            "glade_moss",
+            "dirt",
+            "marsh"
+          ],
+          "minY": 0,
+          "maxY": 79,
+          "layers": [
+            {
+              "material": "loam",
+              "minThickness": 1,
+              "maxThickness": 4
+            },
+            {
+              "material": "gravel",
+              "minThickness": 1,
+              "maxThickness": 5
+            }
+          ],
+          "base": "limestone"
+        },
+        {
+          "id": "dry_banks",
+          "surfaces": [
+            "sand",
+            "dune_sand",
+            "clay"
+          ],
+          "minY": 0,
+          "maxY": 79,
+          "layers": [
+            {
+              "material": "red_clay",
+              "minThickness": 1,
+              "maxThickness": 4
+            }
+          ],
+          "base": "sandstone"
+        },
+        {
+          "id": "uplands",
+          "surfaces": [
+            "rock"
+          ],
+          "minY": 33,
+          "maxY": 79,
+          "layers": [
+            {
+              "material": "granite",
+              "minThickness": 6,
+              "maxThickness": 12
+            }
+          ],
+          "base": "rock"
+        },
+        {
+          "id": "shelves",
+          "surfaces": [
+            "stone",
+            "rock"
+          ],
+          "minY": 24,
+          "maxY": 36,
+          "layers": [
+            {
+              "material": "limestone",
+              "minThickness": 4,
+              "maxThickness": 9
+            }
+          ],
+          "base": "sandstone"
+        }
+      ],
+      "deposits": [
+        {
+          "id": "iron_seams",
+          "material": "iron_ore",
+          "hosts": [
+            "granite"
+          ],
+          "minDepth": 1,
+          "maxDepth": 3,
+          "count": 162,
+          "minSize": 2,
+          "maxSize": 3,
+          "exposedCount": 144,
+          "attempts": 64
+        },
+        {
+          "id": "deep_iron",
+          "material": "iron_ore",
+          "hosts": [
+            "granite"
+          ],
+          "minDepth": 4,
+          "maxDepth": 10,
+          "count": 30,
+          "minSize": 4,
+          "maxSize": 9,
+          "exposedCount": 0,
+          "attempts": 64
+        },
+        {
+          "id": "coal_seams",
+          "material": "coal",
+          "hosts": [
+            "limestone"
+          ],
+          "minDepth": 1,
+          "maxDepth": 2,
+          "count": 80,
+          "minSize": 2,
+          "maxSize": 4,
+          "exposedCount": 60,
+          "attempts": 64
+        },
+        {
+          "id": "deep_coal",
+          "material": "coal",
+          "hosts": [
+            "limestone",
+            "sandstone"
+          ],
+          "minDepth": 5,
+          "maxDepth": 14,
+          "count": 60,
+          "minSize": 4,
+          "maxSize": 10,
+          "exposedCount": 0,
+          "attempts": 64
+        },
+        {
+          "id": "salt_pockets",
+          "material": "salt",
+          "hosts": [
+            "sandstone"
+          ],
+          "minDepth": 2,
+          "maxDepth": 6,
+          "count": 30,
+          "minSize": 3,
+          "maxSize": 6,
+          "exposedCount": 4,
+          "attempts": 64
+        },
+        {
+          "id": "sulfur_pockets",
+          "material": "sulfur",
+          "hosts": [
+            "granite"
+          ],
+          "minDepth": 2,
+          "maxDepth": 9,
+          "count": 16,
+          "minSize": 2,
+          "maxSize": 4,
+          "exposedCount": 2,
+          "attempts": 64
+        },
+        {
+          "id": "gem_pockets",
+          "material": "gemstone",
+          "hosts": [
+            "granite"
+          ],
+          "minDepth": 5,
+          "maxDepth": 11,
+          "count": 5,
+          "minSize": 1,
+          "maxSize": 2,
+          "exposedCount": 0,
+          "attempts": 64
+        },
+        {
+          "id": "bank_gravel",
+          "material": "gravel",
+          "hosts": [
+            "sand"
+          ],
+          "minDepth": 0,
+          "maxDepth": 0,
+          "count": 20,
+          "minSize": 2,
+          "maxSize": 6,
+          "exposedCount": 20,
+          "attempts": 64
+        }
+      ],
+      "protected": [
+        {
+          "min": {
+            "x": 240,
+            "y": 1,
+            "z": 235
+          },
+          "max": {
+            "x": 282,
+            "y": 79,
+            "z": 279
+          }
+        },
+        {
+          "min": {
+            "x": 415,
+            "y": 1,
+            "z": 198
+          },
+          "max": {
+            "x": 423,
+            "y": 79,
+            "z": 206
+          }
+        },
+        {
+          "min": {
+            "x": 357,
+            "y": 1,
+            "z": 97
+          },
+          "max": {
+            "x": 368,
+            "y": 79,
+            "z": 121
+          }
+        }
+      ]
     },
     "soil": {
       "profiles": [
@@ -4364,6 +4638,146 @@ export const WorldManifestFixtures: Readonly<Record<string, T.WorldManifest>> = 
           "nutrients": 0,
           "mudEligible": false,
           "compostDose": 0
+        },
+        {
+          "material": "loam",
+          "capacityMm": 130,
+          "infiltrationMmPerHour": 30,
+          "drainageMmPerHour": 6,
+          "initialFillPermille": 500,
+          "nutrients": 65,
+          "mudEligible": false,
+          "compostDose": 0
+        },
+        {
+          "material": "gravel",
+          "capacityMm": 20,
+          "infiltrationMmPerHour": 90,
+          "drainageMmPerHour": 48,
+          "initialFillPermille": 350,
+          "nutrients": 4,
+          "mudEligible": false,
+          "compostDose": 0
+        },
+        {
+          "material": "peat",
+          "capacityMm": 180,
+          "infiltrationMmPerHour": 18,
+          "drainageMmPerHour": 2,
+          "initialFillPermille": 750,
+          "nutrients": 75,
+          "mudEligible": false,
+          "compostDose": 0
+        },
+        {
+          "material": "grey_clay",
+          "capacityMm": 140,
+          "infiltrationMmPerHour": 3,
+          "drainageMmPerHour": 1,
+          "initialFillPermille": 600,
+          "nutrients": 30,
+          "mudEligible": false,
+          "compostDose": 0
+        },
+        {
+          "material": "red_clay",
+          "capacityMm": 110,
+          "infiltrationMmPerHour": 6,
+          "drainageMmPerHour": 3,
+          "initialFillPermille": 400,
+          "nutrients": 25,
+          "mudEligible": false,
+          "compostDose": 0
+        },
+        {
+          "material": "limestone",
+          "capacityMm": 0,
+          "infiltrationMmPerHour": 0,
+          "drainageMmPerHour": 0,
+          "initialFillPermille": 0,
+          "nutrients": 0,
+          "mudEligible": false,
+          "compostDose": 0
+        },
+        {
+          "material": "granite",
+          "capacityMm": 0,
+          "infiltrationMmPerHour": 0,
+          "drainageMmPerHour": 0,
+          "initialFillPermille": 0,
+          "nutrients": 0,
+          "mudEligible": false,
+          "compostDose": 0
+        },
+        {
+          "material": "sandstone",
+          "capacityMm": 0,
+          "infiltrationMmPerHour": 0,
+          "drainageMmPerHour": 0,
+          "initialFillPermille": 0,
+          "nutrients": 0,
+          "mudEligible": false,
+          "compostDose": 0
+        },
+        {
+          "material": "salt",
+          "capacityMm": 0,
+          "infiltrationMmPerHour": 0,
+          "drainageMmPerHour": 0,
+          "initialFillPermille": 0,
+          "nutrients": 0,
+          "mudEligible": false,
+          "compostDose": 0
+        },
+        {
+          "material": "sulfur",
+          "capacityMm": 0,
+          "infiltrationMmPerHour": 0,
+          "drainageMmPerHour": 0,
+          "initialFillPermille": 0,
+          "nutrients": 0,
+          "mudEligible": false,
+          "compostDose": 0
+        },
+        {
+          "material": "coal",
+          "capacityMm": 0,
+          "infiltrationMmPerHour": 0,
+          "drainageMmPerHour": 0,
+          "initialFillPermille": 0,
+          "nutrients": 0,
+          "mudEligible": false,
+          "compostDose": 0
+        },
+        {
+          "material": "iron_ore",
+          "capacityMm": 0,
+          "infiltrationMmPerHour": 0,
+          "drainageMmPerHour": 0,
+          "initialFillPermille": 0,
+          "nutrients": 0,
+          "mudEligible": false,
+          "compostDose": 0
+        },
+        {
+          "material": "gemstone",
+          "capacityMm": 0,
+          "infiltrationMmPerHour": 0,
+          "drainageMmPerHour": 0,
+          "initialFillPermille": 0,
+          "nutrients": 0,
+          "mudEligible": false,
+          "compostDose": 0
+        },
+        {
+          "material": "iron_mosaic",
+          "capacityMm": 0,
+          "infiltrationMmPerHour": 0,
+          "drainageMmPerHour": 0,
+          "initialFillPermille": 0,
+          "nutrients": 0,
+          "mudEligible": false,
+          "compostDose": 0
         }
       ],
       "groundwaterCapacityMm": 200,
@@ -4383,7 +4797,11 @@ export const WorldManifestFixtures: Readonly<Record<string, T.WorldManifest>> = 
             "dirt",
             "clay",
             "path",
-            "tilled_soil"
+            "tilled_soil",
+            "loam",
+            "peat",
+            "grey_clay",
+            "red_clay"
           ],
           "stages": [
             {
@@ -4554,7 +4972,11 @@ export const WorldManifestFixtures: Readonly<Record<string, T.WorldManifest>> = 
             "dirt",
             "clay",
             "path",
-            "tilled_soil"
+            "tilled_soil",
+            "loam",
+            "peat",
+            "grey_clay",
+            "red_clay"
           ],
           "stages": [
             {
@@ -4737,7 +5159,11 @@ export const WorldManifestFixtures: Readonly<Record<string, T.WorldManifest>> = 
             "dirt",
             "clay",
             "path",
-            "tilled_soil"
+            "tilled_soil",
+            "loam",
+            "peat",
+            "grey_clay",
+            "red_clay"
           ],
           "stages": [
             {
@@ -4984,7 +5410,11 @@ export const WorldManifestFixtures: Readonly<Record<string, T.WorldManifest>> = 
             "dirt",
             "clay",
             "path",
-            "tilled_soil"
+            "tilled_soil",
+            "loam",
+            "peat",
+            "grey_clay",
+            "red_clay"
           ],
           "stages": [
             {
@@ -5185,7 +5615,11 @@ export const WorldManifestFixtures: Readonly<Record<string, T.WorldManifest>> = 
             "dirt",
             "clay",
             "path",
-            "tilled_soil"
+            "tilled_soil",
+            "loam",
+            "peat",
+            "grey_clay",
+            "red_clay"
           ],
           "stages": [
             {
@@ -5446,7 +5880,11 @@ export const WorldManifestFixtures: Readonly<Record<string, T.WorldManifest>> = 
             "dirt",
             "clay",
             "path",
-            "tilled_soil"
+            "tilled_soil",
+            "loam",
+            "peat",
+            "grey_clay",
+            "red_clay"
           ],
           "stages": [
             {
@@ -5690,7 +6128,11 @@ export const WorldManifestFixtures: Readonly<Record<string, T.WorldManifest>> = 
             "dirt",
             "clay",
             "path",
-            "tilled_soil"
+            "tilled_soil",
+            "loam",
+            "peat",
+            "grey_clay",
+            "red_clay"
           ],
           "stages": [
             {
@@ -5934,7 +6376,11 @@ export const WorldManifestFixtures: Readonly<Record<string, T.WorldManifest>> = 
             "dirt",
             "clay",
             "path",
-            "tilled_soil"
+            "tilled_soil",
+            "loam",
+            "peat",
+            "grey_clay",
+            "red_clay"
           ],
           "stages": [
             {
@@ -6160,7 +6606,11 @@ export const WorldManifestFixtures: Readonly<Record<string, T.WorldManifest>> = 
             "dirt",
             "clay",
             "path",
-            "tilled_soil"
+            "tilled_soil",
+            "loam",
+            "peat",
+            "grey_clay",
+            "red_clay"
           ],
           "stages": [
             {
@@ -6725,6 +7175,132 @@ export const WorldManifestFixtures: Readonly<Record<string, T.WorldManifest>> = 
           "yields": "block.thatch",
           "placeable": true,
           "wettable": false
+        },
+        {
+          "slug": "loam",
+          "category": "ground",
+          "diggable": true,
+          "digMillis": 2000,
+          "yields": "block.loam",
+          "placeable": true,
+          "wettable": true
+        },
+        {
+          "slug": "gravel",
+          "category": "ground",
+          "diggable": true,
+          "digMillis": 3000,
+          "yields": "block.gravel",
+          "placeable": true,
+          "wettable": true
+        },
+        {
+          "slug": "peat",
+          "category": "ground",
+          "diggable": true,
+          "digMillis": 1800,
+          "yields": "block.peat",
+          "placeable": true,
+          "wettable": true
+        },
+        {
+          "slug": "grey_clay",
+          "category": "ground",
+          "diggable": true,
+          "digMillis": 3000,
+          "yields": "block.grey_clay",
+          "placeable": true,
+          "wettable": true
+        },
+        {
+          "slug": "red_clay",
+          "category": "ground",
+          "diggable": true,
+          "digMillis": 2800,
+          "yields": "block.red_clay",
+          "placeable": true,
+          "wettable": true
+        },
+        {
+          "slug": "limestone",
+          "category": "ground",
+          "diggable": true,
+          "digMillis": 4800,
+          "yields": "block.limestone",
+          "placeable": true,
+          "wettable": true
+        },
+        {
+          "slug": "granite",
+          "category": "ground",
+          "diggable": true,
+          "digMillis": 8000,
+          "yields": "block.granite",
+          "placeable": true,
+          "wettable": true
+        },
+        {
+          "slug": "sandstone",
+          "category": "ground",
+          "diggable": true,
+          "digMillis": 4000,
+          "yields": "block.sandstone",
+          "placeable": true,
+          "wettable": true
+        },
+        {
+          "slug": "salt",
+          "category": "ground",
+          "diggable": true,
+          "digMillis": 3200,
+          "yields": "block.salt",
+          "placeable": false,
+          "wettable": true
+        },
+        {
+          "slug": "sulfur",
+          "category": "ground",
+          "diggable": true,
+          "digMillis": 5000,
+          "yields": "block.sulfur",
+          "placeable": false,
+          "wettable": true
+        },
+        {
+          "slug": "coal",
+          "category": "ground",
+          "diggable": true,
+          "digMillis": 5500,
+          "yields": "block.coal",
+          "placeable": false,
+          "wettable": true
+        },
+        {
+          "slug": "iron_ore",
+          "category": "ground",
+          "diggable": true,
+          "digMillis": 8400,
+          "yields": "block.iron_ore",
+          "placeable": false,
+          "wettable": true
+        },
+        {
+          "slug": "gemstone",
+          "category": "ground",
+          "diggable": true,
+          "digMillis": 9600,
+          "yields": "block.gemstone",
+          "placeable": true,
+          "wettable": true
+        },
+        {
+          "slug": "iron_mosaic",
+          "category": "building",
+          "diggable": true,
+          "digMillis": 4800,
+          "yields": "block.iron_mosaic",
+          "placeable": true,
+          "wettable": true
         }
       ],
       "voxelMeters": 0.0625
@@ -7244,6 +7820,42 @@ export const WorldManifestFixtures: Readonly<Record<string, T.WorldManifest>> = 
           }
         ],
         "durationMillis": 2000
+      },
+      {
+        "recipeId": "recipe.sort_ore",
+        "inputs": [
+          {
+            "itemType": "block.ore",
+            "quantity": 1
+          }
+        ],
+        "outputs": [
+          {
+            "itemType": "block.iron_ore",
+            "quantity": 1
+          }
+        ],
+        "durationMillis": 2000
+      },
+      {
+        "recipeId": "recipe.iron_mosaic",
+        "inputs": [
+          {
+            "itemType": "block.iron_ore",
+            "quantity": 1
+          },
+          {
+            "itemType": "block.cut_stone",
+            "quantity": 1
+          }
+        ],
+        "outputs": [
+          {
+            "itemType": "block.iron_mosaic",
+            "quantity": 1
+          }
+        ],
+        "durationMillis": 2000
       }
     ],
     "environmentVariables": [
@@ -7272,7 +7884,7 @@ export const WorldSnapshotFixtures: Readonly<Record<string, T.WorldSnapshot>> = 
     "eventCursor": 41,
     "blocks": {
       "revision": 0,
-      "fingerprint": "6362e5df88afd674"
+      "fingerprint": "1d3f4f1efe5e436b"
     },
     "entities": [
       {
@@ -7748,7 +8360,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
         },
         "blocks": {
           "revision": 0,
-          "fingerprint": "6362e5df88afd674"
+          "fingerprint": "1d3f4f1efe5e436b"
         }
       }
     },
@@ -7761,7 +8373,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
       "eventCursor": 41,
       "blocks": {
         "revision": 0,
-        "fingerprint": "6362e5df88afd674"
+        "fingerprint": "1d3f4f1efe5e436b"
       }
     },
     {
@@ -7773,7 +8385,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
       "eventCursor": 41,
       "blocks": {
         "revision": 0,
-        "fingerprint": "6362e5df88afd674"
+        "fingerprint": "1d3f4f1efe5e436b"
       }
     },
     {
@@ -7785,7 +8397,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
       "eventCursor": 41,
       "blocks": {
         "revision": 0,
-        "fingerprint": "6362e5df88afd674"
+        "fingerprint": "1d3f4f1efe5e436b"
       }
     },
     {
@@ -7797,7 +8409,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
       "eventCursor": 41,
       "blocks": {
         "revision": 0,
-        "fingerprint": "6362e5df88afd674"
+        "fingerprint": "1d3f4f1efe5e436b"
       }
     },
     {
@@ -7809,7 +8421,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
       "eventCursor": 41,
       "blocks": {
         "revision": 0,
-        "fingerprint": "6362e5df88afd674"
+        "fingerprint": "1d3f4f1efe5e436b"
       }
     },
     {
@@ -7821,7 +8433,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
       "eventCursor": 41,
       "blocks": {
         "revision": 0,
-        "fingerprint": "6362e5df88afd674"
+        "fingerprint": "1d3f4f1efe5e436b"
       }
     },
     {
@@ -7833,7 +8445,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
       "eventCursor": 41,
       "blocks": {
         "revision": 0,
-        "fingerprint": "6362e5df88afd674"
+        "fingerprint": "1d3f4f1efe5e436b"
       }
     },
     {
@@ -7845,7 +8457,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
       "eventCursor": 41,
       "blocks": {
         "revision": 0,
-        "fingerprint": "6362e5df88afd674"
+        "fingerprint": "1d3f4f1efe5e436b"
       }
     },
     {
@@ -7857,7 +8469,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
       "eventCursor": 41,
       "blocks": {
         "revision": 0,
-        "fingerprint": "6362e5df88afd674"
+        "fingerprint": "1d3f4f1efe5e436b"
       }
     },
     {
@@ -7869,7 +8481,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
       "eventCursor": 41,
       "blocks": {
         "revision": 0,
-        "fingerprint": "6362e5df88afd674"
+        "fingerprint": "1d3f4f1efe5e436b"
       }
     },
     {
@@ -7881,7 +8493,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
       "eventCursor": 41,
       "blocks": {
         "revision": 0,
-        "fingerprint": "6362e5df88afd674"
+        "fingerprint": "1d3f4f1efe5e436b"
       }
     },
     {
@@ -7893,7 +8505,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
       "eventCursor": 41,
       "blocks": {
         "revision": 0,
-        "fingerprint": "6362e5df88afd674"
+        "fingerprint": "1d3f4f1efe5e436b"
       }
     },
     {
@@ -7905,7 +8517,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
       "eventCursor": 41,
       "blocks": {
         "revision": 0,
-        "fingerprint": "6362e5df88afd674"
+        "fingerprint": "1d3f4f1efe5e436b"
       }
     },
     {
@@ -7917,7 +8529,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
       "eventCursor": 41,
       "blocks": {
         "revision": 0,
-        "fingerprint": "6362e5df88afd674"
+        "fingerprint": "1d3f4f1efe5e436b"
       }
     },
     {
@@ -7929,7 +8541,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
       "eventCursor": 41,
       "blocks": {
         "revision": 0,
-        "fingerprint": "6362e5df88afd674"
+        "fingerprint": "1d3f4f1efe5e436b"
       }
     },
     {
@@ -7941,7 +8553,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
       "eventCursor": 41,
       "blocks": {
         "revision": 0,
-        "fingerprint": "6362e5df88afd674"
+        "fingerprint": "1d3f4f1efe5e436b"
       }
     },
     {
@@ -7953,7 +8565,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
       "eventCursor": 41,
       "blocks": {
         "revision": 0,
-        "fingerprint": "6362e5df88afd674"
+        "fingerprint": "1d3f4f1efe5e436b"
       }
     },
     {
@@ -7965,7 +8577,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
       "eventCursor": 41,
       "blocks": {
         "revision": 0,
-        "fingerprint": "6362e5df88afd674"
+        "fingerprint": "1d3f4f1efe5e436b"
       }
     },
     {
@@ -7977,7 +8589,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
       "eventCursor": 41,
       "blocks": {
         "revision": 0,
-        "fingerprint": "6362e5df88afd674"
+        "fingerprint": "1d3f4f1efe5e436b"
       }
     },
     {
@@ -7989,7 +8601,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
       "eventCursor": 41,
       "blocks": {
         "revision": 0,
-        "fingerprint": "6362e5df88afd674"
+        "fingerprint": "1d3f4f1efe5e436b"
       }
     },
     {
@@ -8001,7 +8613,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
       "eventCursor": 41,
       "blocks": {
         "revision": 0,
-        "fingerprint": "6362e5df88afd674"
+        "fingerprint": "1d3f4f1efe5e436b"
       }
     },
     {
@@ -8013,7 +8625,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
       "eventCursor": 41,
       "blocks": {
         "revision": 0,
-        "fingerprint": "6362e5df88afd674"
+        "fingerprint": "1d3f4f1efe5e436b"
       }
     },
     {
@@ -8025,7 +8637,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
       "eventCursor": 41,
       "blocks": {
         "revision": 0,
-        "fingerprint": "6362e5df88afd674"
+        "fingerprint": "1d3f4f1efe5e436b"
       }
     },
     {
@@ -8037,7 +8649,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
       "eventCursor": 41,
       "blocks": {
         "revision": 0,
-        "fingerprint": "6362e5df88afd674"
+        "fingerprint": "1d3f4f1efe5e436b"
       }
     },
     {
@@ -8049,7 +8661,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
       "eventCursor": 41,
       "blocks": {
         "revision": 0,
-        "fingerprint": "6362e5df88afd674"
+        "fingerprint": "1d3f4f1efe5e436b"
       }
     },
     {
@@ -8061,7 +8673,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
       "eventCursor": 41,
       "blocks": {
         "revision": 0,
-        "fingerprint": "6362e5df88afd674"
+        "fingerprint": "1d3f4f1efe5e436b"
       }
     },
     {
@@ -8073,7 +8685,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
       "eventCursor": 41,
       "blocks": {
         "revision": 0,
-        "fingerprint": "6362e5df88afd674"
+        "fingerprint": "1d3f4f1efe5e436b"
       }
     },
     {
@@ -8085,7 +8697,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
       "eventCursor": 41,
       "blocks": {
         "revision": 0,
-        "fingerprint": "6362e5df88afd674"
+        "fingerprint": "1d3f4f1efe5e436b"
       }
     },
     {
@@ -8097,7 +8709,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
       "eventCursor": 41,
       "blocks": {
         "revision": 0,
-        "fingerprint": "6362e5df88afd674"
+        "fingerprint": "1d3f4f1efe5e436b"
       }
     },
     {
@@ -8131,7 +8743,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
       "eventCursor": 42,
       "blocks": {
         "revision": 0,
-        "fingerprint": "6362e5df88afd674"
+        "fingerprint": "1d3f4f1efe5e436b"
       }
     },
     {
@@ -8187,7 +8799,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
           "chunks": [
             {
               "c": 1434,
-              "fingerprint": "51ac7a4c879f1ab0"
+              "fingerprint": "0f0b86d46a8824cb"
             }
           ],
           "scenery": [],
@@ -8251,7 +8863,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
       "eventCursor": 46,
       "blocks": {
         "revision": 44,
-        "fingerprint": "1d8399cbbdf42207"
+        "fingerprint": "3217f2112fd9b9fe"
       }
     },
     {
@@ -8292,7 +8904,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
           "chunks": [
             {
               "c": 1434,
-              "fingerprint": "e6527847f8f1d9dd"
+              "fingerprint": "bc43562c63895457"
             }
           ],
           "scenery": [],
@@ -8614,7 +9226,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
       "eventCursor": 49,
       "blocks": {
         "revision": 49,
-        "fingerprint": "eb51cf9532e282e3"
+        "fingerprint": "2e84b67ba628fa98"
       }
     },
   ],
@@ -8842,7 +9454,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
         },
         "blocks": {
           "revision": 0,
-          "fingerprint": "6362e5df88afd674"
+          "fingerprint": "1d3f4f1efe5e436b"
         }
       }
     },
@@ -8855,7 +9467,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
       "eventCursor": 41,
       "blocks": {
         "revision": 0,
-        "fingerprint": "6362e5df88afd674"
+        "fingerprint": "1d3f4f1efe5e436b"
       }
     },
     {
@@ -8867,7 +9479,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
       "eventCursor": 41,
       "blocks": {
         "revision": 0,
-        "fingerprint": "6362e5df88afd674"
+        "fingerprint": "1d3f4f1efe5e436b"
       }
     },
     {
@@ -9007,7 +9619,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
       "eventCursor": 45,
       "blocks": {
         "revision": 44,
-        "fingerprint": "499864d18c0307c3"
+        "fingerprint": "463f75c0d2bf1a91"
       }
     },
     {
@@ -9147,7 +9759,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
       "eventCursor": 49,
       "blocks": {
         "revision": 48,
-        "fingerprint": "30bc85e183a758e7"
+        "fingerprint": "016c92dea14088a5"
       }
     },
     {
@@ -9159,7 +9771,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
       "eventCursor": 49,
       "blocks": {
         "revision": 48,
-        "fingerprint": "30bc85e183a758e7"
+        "fingerprint": "016c92dea14088a5"
       }
     },
   ],
@@ -9387,7 +9999,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
         },
         "blocks": {
           "revision": 0,
-          "fingerprint": "6362e5df88afd674"
+          "fingerprint": "1d3f4f1efe5e436b"
         }
       }
     },
@@ -9400,7 +10012,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
       "eventCursor": 41,
       "blocks": {
         "revision": 0,
-        "fingerprint": "6362e5df88afd674"
+        "fingerprint": "1d3f4f1efe5e436b"
       }
     },
     {
@@ -9412,7 +10024,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
       "eventCursor": 41,
       "blocks": {
         "revision": 0,
-        "fingerprint": "6362e5df88afd674"
+        "fingerprint": "1d3f4f1efe5e436b"
       }
     },
     {
@@ -9552,7 +10164,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
       "eventCursor": 45,
       "blocks": {
         "revision": 44,
-        "fingerprint": "d3755da8f740706b"
+        "fingerprint": "b9fa3e53aff16059"
       }
     },
     {
@@ -9692,7 +10304,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
       "eventCursor": 49,
       "blocks": {
         "revision": 48,
-        "fingerprint": "2c9f53534670a3d0"
+        "fingerprint": "f48d891529722570"
       }
     },
     {
@@ -9704,7 +10316,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
       "eventCursor": 49,
       "blocks": {
         "revision": 48,
-        "fingerprint": "2c9f53534670a3d0"
+        "fingerprint": "f48d891529722570"
       }
     },
   ],
@@ -9932,7 +10544,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
         },
         "blocks": {
           "revision": 0,
-          "fingerprint": "6362e5df88afd674"
+          "fingerprint": "1d3f4f1efe5e436b"
         }
       }
     },
@@ -10237,7 +10849,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
         },
         "blocks": {
           "revision": 0,
-          "fingerprint": "6362e5df88afd674"
+          "fingerprint": "1d3f4f1efe5e436b"
         }
       }
     },
@@ -10405,7 +11017,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
       "eventCursor": 42,
       "blocks": {
         "revision": 0,
-        "fingerprint": "6362e5df88afd674"
+        "fingerprint": "1d3f4f1efe5e436b"
       }
     },
     {
@@ -10505,7 +11117,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
       "eventCursor": 43,
       "blocks": {
         "revision": 0,
-        "fingerprint": "6362e5df88afd674"
+        "fingerprint": "1d3f4f1efe5e436b"
       }
     },
   ],
@@ -10733,7 +11345,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
         },
         "blocks": {
           "revision": 0,
-          "fingerprint": "6362e5df88afd674"
+          "fingerprint": "1d3f4f1efe5e436b"
         }
       }
     },

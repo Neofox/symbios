@@ -149,6 +149,7 @@ func plateauWorld(t *testing.T, step, bio int64) WorldData {
 	if err != nil {
 		t.Fatal(err)
 	}
+	m.Geology = nil
 	m.Blocks = bt.Rules(16, 16, 16)
 	m.Clock.StepMillis, m.Clock.BioStepMillis = step, bio
 	m.Placement = contracts.PlacementBounds{Min: contracts.BlockPos{X: 1, Y: 1, Z: 1}, Max: contracts.BlockPos{X: 14, Y: 14, Z: 14}}

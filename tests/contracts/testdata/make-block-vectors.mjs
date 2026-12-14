@@ -742,7 +742,7 @@ rejectWorld("volume blockMeters differs from the rules", "volume blockMeters 0.3
 rejectWorld("volume size differs from the rules", "volume size 32x32x32 does not match the rules' size 32x16x32", (w) => { w.volume.size.y = 32; });
 rejectWorld("volume chunkSize differs from the rules (schema-invalid)", "volume chunkSize 32 does not match the rules' chunkSize 16", (w) => { w.volume.chunkSize = 32; }, w0, true);
 rejectWorld("materials differ in a slug", "materials[13] is \"granite\", the rules say \"stone\"", (w) => { w.materials[13] = "granite"; });
-rejectWorld("materials differ in length", "materials has 25 entries, the rules have 26", (w) => { w.materials.pop(); });
+rejectWorld("materials differ in length", `materials has ${SLUGS.length - 1} entries, the rules have ${SLUGS.length}`, (w) => { w.materials.pop(); });
 rejectWorld("materials differ in order", "materials[1] is \"water\", the rules say \"bedrock\"", (w) => { [w.materials[1], w.materials[2]] = [w.materials[2], w.materials[1]]; });
 // Chunk list.
 rejectWorld("chunks out of order", "chunk 2: index is not ascending (follows chunk 3)", (w) => { w.chunks.reverse(); });
@@ -751,7 +751,7 @@ rejectWorld("chunk index outside the volume", "chunk 4: index is outside the chu
 rejectWorld("chunk index far outside the volume", "chunk 5119: index is outside the chunk range [0, 4)", (w) => { w.chunks[2].i = 5119; });
 rejectWorld("chunk with non-canonical data", "chunk 2: data: run 1 repeats material 1 of the previous run", (w) => { w.chunks[1].data = pairsToBase64([[1, 100], [1, 3996]]); });
 rejectWorld("chunk with bad base64", "chunk 0: data: base64 character at offset 4 is outside the standard alphabet", (w) => { w.chunks[0].data = "AQAA-A=="; });
-rejectWorld("chunk with a material outside the table", "chunk 3: data: run 0: material 26 is outside the table of 26", (w) => { w.chunks[2].data = pairsToBase64([[26, 4096]]); });
+rejectWorld("chunk with a material outside the table", `chunk 3: data: run 0: material ${SLUGS.length} is outside the table of ${SLUGS.length}`, (w) => { w.chunks[2].data = pairsToBase64([[SLUGS.length, 4096]]); });
 rejectWorld("chunk with wet value 2", "chunk 0: wet: run 1: wet value 2 is not 0 or 1", (w) => { w.chunks[0].wet = pairsToBase64([[0, 100], [2, 3996]]); });
 rejectWorld("chunk with wet as an empty string", "chunk 0: wet: wet is empty; a dry chunk omits wet", (w) => { w.chunks[0].wet = ""; });
 rejectWorld("chunk with wet that encodes all dry", "chunk 0: wet: wet is all dry; a dry chunk omits wet", (w) => { w.chunks[0].wet = pairsToBase64([[0, 4096]]); });

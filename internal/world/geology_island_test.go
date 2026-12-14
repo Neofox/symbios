@@ -1,0 +1,169 @@
+package world
+
+import (
+	"slices"
+	"testing"
+
+	c "symbios/generated/go/contracts"
+	bt "symbios/internal/blocks/blockstest"
+)
+
+func TestW5IslandMaterials(t *testing.T) {
+	m, w := bt.Island(t)
+	want := []c.BlockMaterialSlug{
+		"air", "bedrock", "water", "grass", "meadow_grass", "forest_floor", "autumn_floor",
+		"glade_moss", "marsh", "dirt", "sand", "dune_sand", "clay", "stone", "rock", "ore",
+		"path", "tilled_soil", "pond_bed", "plank", "log",
+		"cobble", "cut_stone", "brick", "clay_tile", "thatch",
+		"loam", "gravel", "peat", "grey_clay", "red_clay", "limestone", "granite", "sandstone",
+		"salt", "sulfur", "coal", "iron_ore", "gemstone", "iron_mosaic",
+	}
+	if !slices.Equal(w.Materials, want) {
+		t.Fatalf("wrong opening material indices: %v", w.Materials)
+	}
+	for _, sp := range m.Vegetation.Species {
+		for extra, parent := range map[c.BlockMaterialSlug]c.BlockMaterialSlug{"loam": "dirt", "peat": "dirt", "gravel": "sand", "grey_clay": "clay", "red_clay": "clay"} {
+			if slices.Contains(sp.AllowedSoils, parent) != slices.Contains(sp.AllowedSoils, extra) {
+				t.Fatalf("%s: %s should follow %s", sp.Slug, extra, parent)
+			}
+		}
+	}
+	// Exercise actual island yields and recipes on an exposed, reachable bed.
+	cat := readWorldJSON[c.AssetManifest](t, "../../assets/runtime/manifest.json")
+	m.Geology = nil
+	m.Blocks = bt.Rules(16, 16, 16)
+	m.Placement = c.PlacementBounds{Min: blockPos(1, 1, 1), Max: blockPos(14, 14, 14)}
+	m.Vegetation.Founders = []c.PlantFounder{}
+	makeState := func(t *testing.T, material int, held ...c.ItemStack) *State {
+		actor := creatureAt("ent_000001", Cell{8, 3, 8}, held...)
+		actor.AssetID, actor.Creature.Species = "creature.prototype", "creature.prototype"
+		return liquidTestState(t, m, cat, func(x, y, z int) uint16 {
+			if y == 0 {
+				return bt.Bedrock
+			}
+			if x == 8 && z == 6 && y == 2 {
+				return uint16(material)
+			}
+			if y <= 2 {
+				return bt.Stone
+			}
+			return bt.Air
+		}, nil, actor)
+	}
+	for i, slug := range want[26:] {
+		t.Run(string(slug), func(t *testing.T) {
+			idx := 26 + i
+			place := slug != "iron_ore" && slug != "salt" && slug != "sulfur" && slug != "coal"
+			if m.Blocks.Materials[idx].Placeable != place {
+				t.Fatal("wrong placement policy")
+			}
+			j := slices.IndexFunc(m.Soil.Profiles, func(p c.SoilProfile) bool { return p.Material == slug })
+			if j < 0 {
+				t.Fatal("missing profile")
+			}
+			p := &m.Soil.Profiles[j]
+			if p.MudEligible || p.CompostDose != 0 || (p.CapacityMm > 0) != (i < 5) {
+				t.Fatalf("invalid field profile: %+v", p)
+			}
+			item := c.Slug("block." + slug)
+			fills := []int64{0}
+			if p.CapacityMm > 0 {
+				fills = append(fills, 1000)
+			}
+			for _, fill := range fills {
+				p.InitialFillPermille = fill
+				s := makeState(t, idx)
+				if p.CapacityMm > 0 {
+					bed, ok := s.FieldAt(Cell{8, 2, 6})
+					if !ok || !bed.HasSoil || bed.WaterML != p.CapacityMm*250*fill/1000 {
+						t.Fatalf("expected %d permille saturation, got %+v", fill, bed)
+					}
+				}
+				soilAction(t, s, digAction(8, 2, 6), stack(item, 1))
+				if place {
+					for range 2 {
+						soilAction(t, s, buildAction(item, 8, 2, 6))
+						if s.volume.At(8, 2, 6) != uint16(idx) {
+							t.Fatal("placed wrong material")
+						}
+						soilAction(t, s, digAction(8, 2, 6), stack(item, 1))
+					}
+				}
+			}
+		})
+	}
+	s := makeState(t, int(bt.Stone), stack("block.cut_stone", 1), stack("block.ore", 1))
+	soilAction(t, s, craftAction("recipe.sort_ore"), stack("block.cut_stone", 1), stack("block.iron_ore", 1))
+	soilAction(t, s, craftAction("recipe.iron_mosaic"), stack("block.iron_mosaic", 1))
+	soilAction(t, s, buildAction("block.iron_mosaic", 8, 3, 6))
+	soilAction(t, s, digAction(8, 3, 6), stack("block.iron_mosaic", 1))
+}
+
+func TestW5IslandSeams(t *testing.T) {
+	s := islandState(t)
+	v := s.volume
+	w, h, d := v.Size()
+	counts := map[c.BlockMaterialSlug]int{}
+	open := map[c.BlockMaterialSlug]int{}
+	seen := map[Cell]bool{}
+	thickness := map[int]bool{}
+	for z := range d {
+		for x := range w {
+			for y := h - 1; y > 0; y-- {
+				p := Cell{x, y, z}
+				slug := s.material(p).Slug
+				if slug == "loam" && s.material(Cell{x, y + 1, z}).Slug != "loam" {
+					n := 1
+					for s.material(Cell{x, y - n, z}).Slug == "loam" {
+						n++
+					}
+					if s.material(Cell{x, y - n, z}).Slug == "gravel" {
+						thickness[n] = true
+					}
+				}
+				switch slug {
+				case "salt", "sulfur", "iron_ore", "gemstone", "coal":
+				default:
+					continue
+				}
+				if seen[p] {
+					continue
+				}
+				queue := []Cell{p}
+				seen[p] = true
+				exposed := false
+				for i := 0; i < len(queue); i++ {
+					a := queue[i]
+					for _, f := range faces {
+						b := Cell{a.X + f.X, a.Y + f.Y, a.Z + f.Z}
+						if !v.Inside(b.X, b.Y, b.Z) {
+							continue
+						}
+						neighbor := s.material(b).Slug
+						if neighbor == "air" || neighbor == "water" {
+							exposed = true
+						}
+						if neighbor == slug && !seen[b] {
+							queue = append(queue, b)
+							seen[b] = true
+						}
+					}
+				}
+				counts[slug] += len(queue)
+				if exposed {
+					open[slug]++
+				}
+			}
+		}
+	}
+	t.Logf("mineral cells %v, exposed veins %v, loam thicknesses %v", counts, open, thickness)
+	if len(thickness) < 2 {
+		t.Error("loam thickness does not vary")
+	}
+	if open["iron_ore"] < 2 || open["coal"] < 2 {
+		t.Error("need two separate exposed seams each of iron and coal")
+	}
+	if n := counts["gemstone"]; n == 0 || n >= min(counts["iron_ore"], counts["coal"], counts["salt"], counts["sulfur"]) {
+		t.Error("gemstone must be present and rarer than every other mineral")
+	}
+}

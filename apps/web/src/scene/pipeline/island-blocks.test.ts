@@ -8,6 +8,7 @@ import manifestFile from "../../../../../worlds/island/manifest.json" with { typ
 import island from "../../../../../assets/source/terrain/island.terrain.ts";
 import { WorldSnapshotFixtures } from "@symbios/contracts/fixtures";
 import { cellHeight, cellSurface, RAMP_DELTA, SURFACES, validateTerrain, validateTerrainAssets, worldToCell, type RampDir, type Surface, type TerrainData } from "./island-authoring.ts";
+import { applyGeology } from "./geology.ts";
 import { convertIsland, SEA_LEVEL_MM, SURFACE_MATERIAL } from "./island-blocks.ts";
 
 // Every check below reads the converted world back through the contract codec, and derives what
@@ -559,9 +560,51 @@ describe("convertIsland", { timeout: 60_000 }, () => {
   });
 
   // gz bytes depend on the deflate implementation, so the committed export is compared as text.
-  it("matches the committed export, so a stale assets/runtime/world file fails make test", () => {
+  it("layers two fresh builds identically and matches the committed export", () => {
+    expect(manifest.geology).toBeDefined();
+    const build = () => applyGeology(convertIsland(t, manifest, entities), manifest, assetManifest, entities);
+    const layered = build();
+    const plain = JSON.stringify(layered);
+    expect(JSON.stringify(build()) === plain).toBe(true);
+    expect(layered.fingerprint).not.toBe(world().fingerprint);
+    expect(layered.props).toEqual(world().props);
+    // No second source of minerals on the existing finite surface finds.
+    expect(manifest.scenery.flatMap((kind) => {
+      if (!kind.gather) return [];
+      const props = layered.props.filter((p) => kind.assetIds.includes(p.assetId));
+      return [[kind.kind, props.length, kind.gather.uses, kind.gather.yields]];
+    })).toEqual([
+      ["scenery.quarry", 2, 12, [{ itemType: "block.stone", quantity: 1 }]],
+      ["scenery.clay_mound", 2, 8, [{ itemType: "block.clay", quantity: 1 }]],
+      ["scenery.ore_vein", 3, 6, [{ itemType: "block.ore", quantity: 1 }]],
+    ]);
+    expect(layered.plants).toEqual(world().plants);
+    expect(layered.water).toEqual(world().water);
+    expect(layered.chunks.map((c) => c.i)).toEqual(world().chunks.map((c) => c.i));
+    // The protected boxes cover home, oak and pond, the lake breach, and the quarry and wall.
+    for (const [x, y, z] of [[244, 18, 240], [277, 16, 265], [419, 26, 202], [361, 28, 101], [363, 27, 114], [364, 27, 114]] as const) {
+      expect(manifest.geology!.protected.some(({ min, max }) =>
+        x >= min.x && x <= max.x && y >= min.y && y <= max.y && z >= min.z && z <= max.z), `script cell ${x},${y},${z}`).toBe(true);
+    }
+    const original = decoded();
+    for (const chunk of layered.chunks) {
+      const after = decodeRuns(chunk.data, layered.materials.length);
+      const cx = chunk.i % 32, cz = Math.floor(chunk.i / 32) % 32, cy = Math.floor(chunk.i / 1024);
+      for (let y = 0; y < 16; y++) for (let z = 0; z < 16; z++) for (let x = 0; x < 16; x++) {
+        const bx = cx * 16 + x, by = cy * 16 + y, bz = cz * 16 + z;
+        const before = original.block(bx, by, bz);
+        const next = after[cellIndex(x, y, z)]!;
+        if (next === before) continue;
+        if (rules.materials[before]!.category !== "ground" || rules.materials[next]!.category !== "ground")
+          throw new Error(`geometry changed at ${bx},${by},${bz}`);
+        for (const { min, max } of manifest.geology!.protected) {
+          if (bx >= min.x && bx <= max.x && by >= min.y && by <= max.y && bz >= min.z && bz <= max.z)
+            throw new Error(`changed protected cell at ${bx},${by},${bz}`);
+        }
+      }
+    }
     const committed = gunzipSync(readFileSync(new URL("../../../../../assets/runtime/world/island.blocks.json.gz", import.meta.url))).toString("utf8");
-    expect(committed).toBe(JSON.stringify(world()));
+    expect(committed === plain).toBe(true);
   });
 });
 

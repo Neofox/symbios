@@ -642,10 +642,10 @@ func TestBundleChecksDigAndBuildDurations(t *testing.T) {
 			}
 		})
 	}
-	// The maxima themselves are accepted.
+	// Gemstone is the slowest material to dig or place. Equality is legal.
 	if err := bundleError(t, func(m *contracts.WorldManifest, _ *contracts.AssetManifest) {
-		maximum(m, contracts.ActionKindDig, 8000)
-		maximum(m, contracts.ActionKindBuildBlock, 6000)
+		maximum(m, contracts.ActionKindDig, 9600)
+		maximum(m, contracts.ActionKindBuildBlock, 9600)
 	}); err != nil {
 		t.Fatalf("durations at the maximum refused: %v", err)
 	}

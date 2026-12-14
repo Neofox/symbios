@@ -23,6 +23,7 @@ func grove(t *testing.T) runtime.WorldData {
 	if err != nil {
 		t.Fatal(err)
 	}
+	m.Geology = nil
 	m.Blocks = bt.Rules(32, 16, 32)
 	m.Placement = c.PlacementBounds{Min: c.BlockPos{X: 1, Y: 1, Z: 1}, Max: c.BlockPos{X: 30, Y: 14, Z: 30}}
 	m.Clock.StepMillis, m.Clock.StartTimeOfDay = 1000, 0.5

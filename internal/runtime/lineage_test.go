@@ -20,6 +20,7 @@ func lineageTrial(t *testing.T) (WorldData, c.LabTraceSelection) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	m.Geology = nil
 	m.Blocks = bt.Rules(32, 16, 32)
 	m.Placement = c.PlacementBounds{Min: c.BlockPos{X: 1, Y: 1, Z: 1}, Max: c.BlockPos{X: 30, Y: 14, Z: 30}}
 	m.Seed, m.Clock.StepMillis, m.Clock.StartTimeOfDay = 9, 1000, 0.5

@@ -343,7 +343,7 @@ describe("block looks", () => {
 
   it("refuses a drawable material without a look and a look for a fluid", () => {
     const r = islandRules();
-    expect(() => compileLooks([...r.materials, { slug: "granite", category: "ground", diggable: false, placeable: false, wettable: false }])).toThrow(/granite/);
+    expect(() => compileLooks([...r.materials, { slug: "unpainted", category: "ground", diggable: false, placeable: false, wettable: false }])).toThrow(/unpainted/);
     expect(() => compileLooks(r.materials, { ...BLOCK_LOOKS, water: { top: ["#1cbfff"], side: ["#1cbfff"] } })).toThrow(/water/);
   });
 

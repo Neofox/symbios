@@ -57,6 +57,7 @@ const RAMPS = {
   cut_stone: ["#b9b6ab", "#6f747c"], // warm ashlar to cool slate
   brick: ["#c07a52", "#7d3f33"], // fired orange to oxblood
   clay_tile: ["#c98d5c", "#874135"], // terracotta to rust
+  iron_mosaic: ["#e19e63", "#474960"], // copper inlay on blue slate
   thatch: ["#d2bc72", "#7f6a4a"], // straw to weathered brown
 } as const satisfies Record<string, readonly [string, string]>;
 
@@ -80,6 +81,17 @@ export const BLOCK_LOOKS: Readonly<Record<string, BlockLookSource>> = {
   clay: { top: ["clay.mid", "clay.light"], side: ["clay.mid", "clay.dark"], patchSeed: 50 },
   stone: { top: ["stone.mid", "stone.light"], side: STRATA, patchSeed: 45 },
   rock: { top: ["rock.mid", "rock.dark"], side: ["rock.mid", "rock.dark"], patchSeed: 52 },
+  grey_clay: { top: ["#98aca9", "#a8bbb7"], side: ["#849693", "#667978"], patchSeed: 59 },
+  red_clay: { top: ["#cd714d", "#d8835c"], side: ["#b45c3f", "#943f34"], patchSeed: 60 },
+  limestone: { top: ["#ece3bd", "#ded5b2"], side: ["#d7caa7", "#c6b893"], patchSeed: 61 },
+  granite: { top: ["#898598", "#9e99a8"], side: ["#79768b", "#605e75"], patchSeed: 62 },
+  sandstone: { top: ["#e8bb82", "#dfaa6d"], side: ["#d4a064", "#c08750"], patchSeed: 63 },
+  salt: { top: ["#fff6f2"], side: ["#f6e3e2", "#ecc5ca"] },
+  sulfur: { top: ["#f9e15c"], side: ["#eed141", "#d6a936"] },
+  coal: { top: ["#363945"], side: ["#252836", "#161a26"] },
+  iron_ore: { top: ["#ed9055"], side: ["#da7038", "#ba492d"] },
+  gemstone: { top: ["#57f4d6"], side: ["#24c6b6", "#12849b"] },
+  iron_mosaic: built(RAMPS.iron_mosaic),
   ore: { top: ["ore.iron"], side: ["ore.iron", "ore.iron_dark"] },
   path: { top: ["path.mid"], side: SOIL },
   tilled_soil: { top: ["soil.tilled", "soil.wet"], side: SOIL, pattern: "rows", farTop: "soil.tilled_dark" },

@@ -45,7 +45,21 @@
       "cut_stone",
       "brick",
       "clay_tile",
-      "thatch"
+      "thatch",
+      "loam",
+      "gravel",
+      "peat",
+      "grey_clay",
+      "red_clay",
+      "limestone",
+      "granite",
+      "sandstone",
+      "salt",
+      "sulfur",
+      "coal",
+      "iron_ore",
+      "gemstone",
+      "iron_mosaic"
     ],
     "chunks": [
       {

@@ -509,8 +509,8 @@ func TestW3InstalledMaterials(t *testing.T) {
 	if b.fields == nil {
 		t.Fatal("no installed profiles")
 	}
-	// One isolated column per material. All start with the same fill
-	// fraction and receive the same one-hour 60 mm pulse.
+	// One isolated column per material, with the authored opening fill
+	// and the same one-hour 60 mm pulse.
 	m, cat := fieldTestInputs(t)
 	m.Soil = b.manifest.Soil
 	for i, mat := range b.manifest.Blocks.Materials {
@@ -530,8 +530,19 @@ func TestW3InstalledMaterials(t *testing.T) {
 			t.Fatalf("%s has no support or profile", mat.Slug)
 		}
 		var capacity, infiltration, drainage, nutrients int64
+		fill := int64(500)
 		var mud bool
 		switch mat.Slug {
+		case "loam":
+			capacity, infiltration, drainage, nutrients = 130, 7500, 1500, 65
+		case "gravel":
+			capacity, infiltration, drainage, nutrients, fill = 20, 3250, 2500, 4, 350
+		case "peat":
+			capacity, infiltration, drainage, nutrients, fill = 180, 4500, 500, 75, 750
+		case "grey_clay":
+			capacity, infiltration, drainage, nutrients, fill = 140, 750, 250, 30, 600
+		case "red_clay":
+			capacity, infiltration, drainage, nutrients, fill = 110, 1500, 0, 25, 400
 		case "sand", "dune_sand":
 			capacity, infiltration, drainage, nutrients = 40, 5000, 5000, 10
 		case "clay":
@@ -539,7 +550,7 @@ func TestW3InstalledMaterials(t *testing.T) {
 		case "grass", "meadow_grass", "forest_floor", "autumn_floor", "glade_moss", "marsh", "dirt", "path", "tilled_soil", "pond_bed":
 			capacity, infiltration, drainage, nutrients, mud = 100, 5000, 2000, 50, true
 		}
-		if f.HasSoil != (capacity > 0) || f.WaterML != 125*capacity || f.CapacityML != 250*capacity ||
+		if f.HasSoil != (capacity > 0) || f.WaterML != 250*capacity*fill/1000 || f.CapacityML != 250*capacity ||
 			f.Nutrients != nutrients || p.MudEligible != mud || p.CompostDose != 0 || f.GroundML != 12500 {
 			t.Fatalf("opening %s: %+v, %+v", mat.Slug, f, p)
 		}

@@ -21780,7 +21780,21 @@
      "cut_stone",
      "brick",
      "clay_tile",
-     "thatch"
+     "thatch",
+     "loam",
+     "gravel",
+     "peat",
+     "grey_clay",
+     "red_clay",
+     "limestone",
+     "granite",
+     "sandstone",
+     "salt",
+     "sulfur",
+     "coal",
+     "iron_ore",
+     "gemstone",
+     "iron_mosaic"
     ],
     "chunks": [
      {
@@ -21914,7 +21928,21 @@
      "cut_stone",
      "brick",
      "clay_tile",
-     "thatch"
+     "thatch",
+     "loam",
+     "gravel",
+     "peat",
+     "grey_clay",
+     "red_clay",
+     "limestone",
+     "granite",
+     "sandstone",
+     "salt",
+     "sulfur",
+     "coal",
+     "iron_ore",
+     "gemstone",
+     "iron_mosaic"
     ],
     "chunks": [
      {
@@ -22065,7 +22093,21 @@
      "cut_stone",
      "brick",
      "clay_tile",
-     "thatch"
+     "thatch",
+     "loam",
+     "gravel",
+     "peat",
+     "grey_clay",
+     "red_clay",
+     "limestone",
+     "granite",
+     "sandstone",
+     "salt",
+     "sulfur",
+     "coal",
+     "iron_ore",
+     "gemstone",
+     "iron_mosaic"
     ],
     "chunks": [
      {
@@ -22223,7 +22265,21 @@
      "cut_stone",
      "brick",
      "clay_tile",
-     "thatch"
+     "thatch",
+     "loam",
+     "gravel",
+     "peat",
+     "grey_clay",
+     "red_clay",
+     "limestone",
+     "granite",
+     "sandstone",
+     "salt",
+     "sulfur",
+     "coal",
+     "iron_ore",
+     "gemstone",
+     "iron_mosaic"
     ],
     "chunks": [
      {
@@ -22408,7 +22464,21 @@
      "cut_stone",
      "brick",
      "clay_tile",
-     "thatch"
+     "thatch",
+     "loam",
+     "gravel",
+     "peat",
+     "grey_clay",
+     "red_clay",
+     "limestone",
+     "granite",
+     "sandstone",
+     "salt",
+     "sulfur",
+     "coal",
+     "iron_ore",
+     "gemstone",
+     "iron_mosaic"
     ],
     "chunks": [
      {
@@ -22538,7 +22608,21 @@
      "cut_stone",
      "brick",
      "clay_tile",
-     "thatch"
+     "thatch",
+     "loam",
+     "gravel",
+     "peat",
+     "grey_clay",
+     "red_clay",
+     "limestone",
+     "granite",
+     "sandstone",
+     "salt",
+     "sulfur",
+     "coal",
+     "iron_ore",
+     "gemstone",
+     "iron_mosaic"
     ],
     "chunks": [
      {
@@ -22672,7 +22756,21 @@
      "cut_stone",
      "brick",
      "clay_tile",
-     "thatch"
+     "thatch",
+     "loam",
+     "gravel",
+     "peat",
+     "grey_clay",
+     "red_clay",
+     "limestone",
+     "granite",
+     "sandstone",
+     "salt",
+     "sulfur",
+     "coal",
+     "iron_ore",
+     "gemstone",
+     "iron_mosaic"
     ],
     "chunks": [
      {
@@ -22857,7 +22955,21 @@
      "cut_stone",
      "brick",
      "clay_tile",
-     "thatch"
+     "thatch",
+     "loam",
+     "gravel",
+     "peat",
+     "grey_clay",
+     "red_clay",
+     "limestone",
+     "granite",
+     "sandstone",
+     "salt",
+     "sulfur",
+     "coal",
+     "iron_ore",
+     "gemstone",
+     "iron_mosaic"
     ],
     "chunks": [
      {
@@ -22983,14 +23095,28 @@
      "brick",
      "clay_tile",
      "thatch",
+     "loam",
+     "gravel",
+     "peat",
+     "grey_clay",
+     "red_clay",
+     "limestone",
+     "granite",
+     "sandstone",
+     "salt",
+     "sulfur",
+     "coal",
+     "iron_ore",
+     "gemstone",
+     "iron_mosaic",
      "test_slurry"
     ],
     "chunks": [
      {
       "i": 0,
       "revision": 0,
-      "fingerprint": "9524a9a14c892418",
-      "data": "AQAAAQ0ARAUJAAgADQAIAAkACAANAAgACQAIAA0ACAAJAAgADQCEAAkARAASAAgACQAIABIACAAJAAgAEgAIAAkACAASAAgACQCEAAMARAACAAQAGgAEAAMACAACAAQAGgAEAAMACAACAAQAGgAEAAMACAACAAQAGgAEAAMAhAAAAAAH",
+      "fingerprint": "811f391956b9ddcd",
+      "data": "AQAAAQ0ARAUJAAgADQAIAAkACAANAAgACQAIAA0ACAAJAAgADQCEAAkARAASAAgACQAIABIACAAJAAgAEgAIAAkACAASAAgACQCEAAMARAACAAQAKAAEAAMACAACAAQAKAAEAAMACAACAAQAKAAEAAMACAACAAQAKAAEAAMAhAAAAAAH",
       "wet": "AABEBwEABAAAAAwAAQAEAAAADAABAAQAAAAMAAEABAAAALwAAQAEAAAACwABAAEAAAAPAAEAAQAAAA8AAQABAAAADwABAAEAAAAQAAEABAAAAHgH"
      },
      {
@@ -23041,7 +23167,7 @@
     "props": [],
     "plants": [],
     "scatterSeed": 12345,
-    "fingerprint": "1a1b13d93cb0dc92"
+    "fingerprint": "0b075092ca6c7ae0"
    },
    "rulesVolume": {
     "origin": {
@@ -23058,12 +23184,12 @@
     "chunkSize": 16
    },
    "chunkFingerprints": [
-    "9524a9a14c892418",
+    "811f391956b9ddcd",
     "09386faeaabe7507",
     "09386faeaabe7507",
     "09386faeaabe7507"
    ],
-   "worldFingerprint": "1a1b13d93cb0dc92",
+   "worldFingerprint": "0b075092ca6c7ae0",
    "omitted": [],
    "extraMaterials": [
     {
@@ -23128,7 +23254,21 @@
      "cut_stone",
      "brick",
      "clay_tile",
-     "thatch"
+     "thatch",
+     "loam",
+     "gravel",
+     "peat",
+     "grey_clay",
+     "red_clay",
+     "limestone",
+     "granite",
+     "sandstone",
+     "salt",
+     "sulfur",
+     "coal",
+     "iron_ore",
+     "gemstone",
+     "iron_mosaic"
     ],
     "chunks": [
      {
@@ -23247,7 +23387,21 @@
      "cut_stone",
      "brick",
      "clay_tile",
-     "thatch"
+     "thatch",
+     "loam",
+     "gravel",
+     "peat",
+     "grey_clay",
+     "red_clay",
+     "limestone",
+     "granite",
+     "sandstone",
+     "salt",
+     "sulfur",
+     "coal",
+     "iron_ore",
+     "gemstone",
+     "iron_mosaic"
     ],
     "chunks": [
      {
@@ -24241,7 +24395,21 @@
      "cut_stone",
      "brick",
      "clay_tile",
-     "thatch"
+     "thatch",
+     "loam",
+     "gravel",
+     "peat",
+     "grey_clay",
+     "red_clay",
+     "limestone",
+     "granite",
+     "sandstone",
+     "salt",
+     "sulfur",
+     "coal",
+     "iron_ore",
+     "gemstone",
+     "iron_mosaic"
     ],
     "chunks": [
      {
@@ -24366,7 +24534,21 @@
      "cut_stone",
      "brick",
      "clay_tile",
-     "thatch"
+     "thatch",
+     "loam",
+     "gravel",
+     "peat",
+     "grey_clay",
+     "red_clay",
+     "limestone",
+     "granite",
+     "sandstone",
+     "salt",
+     "sulfur",
+     "coal",
+     "iron_ore",
+     "gemstone",
+     "iron_mosaic"
     ],
     "chunks": [
      {
@@ -24491,7 +24673,21 @@
      "cut_stone",
      "brick",
      "clay_tile",
-     "thatch"
+     "thatch",
+     "loam",
+     "gravel",
+     "peat",
+     "grey_clay",
+     "red_clay",
+     "limestone",
+     "granite",
+     "sandstone",
+     "salt",
+     "sulfur",
+     "coal",
+     "iron_ore",
+     "gemstone",
+     "iron_mosaic"
     ],
     "chunks": [
      {
@@ -24616,7 +24812,21 @@
      "cut_stone",
      "brick",
      "clay_tile",
-     "thatch"
+     "thatch",
+     "loam",
+     "gravel",
+     "peat",
+     "grey_clay",
+     "red_clay",
+     "limestone",
+     "granite",
+     "sandstone",
+     "salt",
+     "sulfur",
+     "coal",
+     "iron_ore",
+     "gemstone",
+     "iron_mosaic"
     ],
     "chunks": [
      {
@@ -24741,7 +24951,21 @@
      "cut_stone",
      "brick",
      "clay_tile",
-     "thatch"
+     "thatch",
+     "loam",
+     "gravel",
+     "peat",
+     "grey_clay",
+     "red_clay",
+     "limestone",
+     "granite",
+     "sandstone",
+     "salt",
+     "sulfur",
+     "coal",
+     "iron_ore",
+     "gemstone",
+     "iron_mosaic"
     ],
     "chunks": [
      {
@@ -24867,7 +25091,21 @@
      "cut_stone",
      "brick",
      "clay_tile",
-     "thatch"
+     "thatch",
+     "loam",
+     "gravel",
+     "peat",
+     "grey_clay",
+     "red_clay",
+     "limestone",
+     "granite",
+     "sandstone",
+     "salt",
+     "sulfur",
+     "coal",
+     "iron_ore",
+     "gemstone",
+     "iron_mosaic"
     ],
     "chunks": [
      {
@@ -24947,7 +25185,7 @@
   },
   {
    "name": "materials differ in length",
-   "want": "materials has 25 entries, the rules have 26",
+   "want": "materials has 39 entries, the rules have 40",
    "world": {
     "format": 2,
     "worldId": "wld_vectors",
@@ -24991,7 +25229,21 @@
      "cobble",
      "cut_stone",
      "brick",
-     "clay_tile"
+     "clay_tile",
+     "thatch",
+     "loam",
+     "gravel",
+     "peat",
+     "grey_clay",
+     "red_clay",
+     "limestone",
+     "granite",
+     "sandstone",
+     "salt",
+     "sulfur",
+     "coal",
+     "iron_ore",
+     "gemstone"
     ],
     "chunks": [
      {
@@ -25116,7 +25368,21 @@
      "cut_stone",
      "brick",
      "clay_tile",
-     "thatch"
+     "thatch",
+     "loam",
+     "gravel",
+     "peat",
+     "grey_clay",
+     "red_clay",
+     "limestone",
+     "granite",
+     "sandstone",
+     "salt",
+     "sulfur",
+     "coal",
+     "iron_ore",
+     "gemstone",
+     "iron_mosaic"
     ],
     "chunks": [
      {
@@ -25241,7 +25507,21 @@
      "cut_stone",
      "brick",
      "clay_tile",
-     "thatch"
+     "thatch",
+     "loam",
+     "gravel",
+     "peat",
+     "grey_clay",
+     "red_clay",
+     "limestone",
+     "granite",
+     "sandstone",
+     "salt",
+     "sulfur",
+     "coal",
+     "iron_ore",
+     "gemstone",
+     "iron_mosaic"
     ],
     "chunks": [
      {
@@ -25366,7 +25646,21 @@
      "cut_stone",
      "brick",
      "clay_tile",
-     "thatch"
+     "thatch",
+     "loam",
+     "gravel",
+     "peat",
+     "grey_clay",
+     "red_clay",
+     "limestone",
+     "granite",
+     "sandstone",
+     "salt",
+     "sulfur",
+     "coal",
+     "iron_ore",
+     "gemstone",
+     "iron_mosaic"
     ],
     "chunks": [
      {
@@ -25491,7 +25785,21 @@
      "cut_stone",
      "brick",
      "clay_tile",
-     "thatch"
+     "thatch",
+     "loam",
+     "gravel",
+     "peat",
+     "grey_clay",
+     "red_clay",
+     "limestone",
+     "granite",
+     "sandstone",
+     "salt",
+     "sulfur",
+     "coal",
+     "iron_ore",
+     "gemstone",
+     "iron_mosaic"
     ],
     "chunks": [
      {
@@ -25616,7 +25924,21 @@
      "cut_stone",
      "brick",
      "clay_tile",
-     "thatch"
+     "thatch",
+     "loam",
+     "gravel",
+     "peat",
+     "grey_clay",
+     "red_clay",
+     "limestone",
+     "granite",
+     "sandstone",
+     "salt",
+     "sulfur",
+     "coal",
+     "iron_ore",
+     "gemstone",
+     "iron_mosaic"
     ],
     "chunks": [
      {
@@ -25741,7 +26063,21 @@
      "cut_stone",
      "brick",
      "clay_tile",
-     "thatch"
+     "thatch",
+     "loam",
+     "gravel",
+     "peat",
+     "grey_clay",
+     "red_clay",
+     "limestone",
+     "granite",
+     "sandstone",
+     "salt",
+     "sulfur",
+     "coal",
+     "iron_ore",
+     "gemstone",
+     "iron_mosaic"
     ],
     "chunks": [
      {
@@ -25866,7 +26202,21 @@
      "cut_stone",
      "brick",
      "clay_tile",
-     "thatch"
+     "thatch",
+     "loam",
+     "gravel",
+     "peat",
+     "grey_clay",
+     "red_clay",
+     "limestone",
+     "granite",
+     "sandstone",
+     "salt",
+     "sulfur",
+     "coal",
+     "iron_ore",
+     "gemstone",
+     "iron_mosaic"
     ],
     "chunks": [
      {
@@ -25946,7 +26296,7 @@
   },
   {
    "name": "chunk with a material outside the table",
-   "want": "chunk 3: data: run 0: material 26 is outside the table of 26",
+   "want": "chunk 3: data: run 0: material 40 is outside the table of 40",
    "world": {
     "format": 2,
     "worldId": "wld_vectors",
@@ -25991,7 +26341,21 @@
      "cut_stone",
      "brick",
      "clay_tile",
-     "thatch"
+     "thatch",
+     "loam",
+     "gravel",
+     "peat",
+     "grey_clay",
+     "red_clay",
+     "limestone",
+     "granite",
+     "sandstone",
+     "salt",
+     "sulfur",
+     "coal",
+     "iron_ore",
+     "gemstone",
+     "iron_mosaic"
     ],
     "chunks": [
      {
@@ -26012,7 +26376,7 @@
       "i": 3,
       "revision": 1,
       "fingerprint": "09386faeaabe7507",
-      "data": "GgAAEA=="
+      "data": "KAAAEA=="
      }
     ],
     "water": [
@@ -26116,7 +26480,21 @@
      "cut_stone",
      "brick",
      "clay_tile",
-     "thatch"
+     "thatch",
+     "loam",
+     "gravel",
+     "peat",
+     "grey_clay",
+     "red_clay",
+     "limestone",
+     "granite",
+     "sandstone",
+     "salt",
+     "sulfur",
+     "coal",
+     "iron_ore",
+     "gemstone",
+     "iron_mosaic"
     ],
     "chunks": [
      {
@@ -26241,7 +26619,21 @@
      "cut_stone",
      "brick",
      "clay_tile",
-     "thatch"
+     "thatch",
+     "loam",
+     "gravel",
+     "peat",
+     "grey_clay",
+     "red_clay",
+     "limestone",
+     "granite",
+     "sandstone",
+     "salt",
+     "sulfur",
+     "coal",
+     "iron_ore",
+     "gemstone",
+     "iron_mosaic"
     ],
     "chunks": [
      {
@@ -26366,7 +26758,21 @@
      "cut_stone",
      "brick",
      "clay_tile",
-     "thatch"
+     "thatch",
+     "loam",
+     "gravel",
+     "peat",
+     "grey_clay",
+     "red_clay",
+     "limestone",
+     "granite",
+     "sandstone",
+     "salt",
+     "sulfur",
+     "coal",
+     "iron_ore",
+     "gemstone",
+     "iron_mosaic"
     ],
     "chunks": [
      {
@@ -26491,7 +26897,21 @@
      "cut_stone",
      "brick",
      "clay_tile",
-     "thatch"
+     "thatch",
+     "loam",
+     "gravel",
+     "peat",
+     "grey_clay",
+     "red_clay",
+     "limestone",
+     "granite",
+     "sandstone",
+     "salt",
+     "sulfur",
+     "coal",
+     "iron_ore",
+     "gemstone",
+     "iron_mosaic"
     ],
     "chunks": [
      {
@@ -26616,7 +27036,21 @@
      "cut_stone",
      "brick",
      "clay_tile",
-     "thatch"
+     "thatch",
+     "loam",
+     "gravel",
+     "peat",
+     "grey_clay",
+     "red_clay",
+     "limestone",
+     "granite",
+     "sandstone",
+     "salt",
+     "sulfur",
+     "coal",
+     "iron_ore",
+     "gemstone",
+     "iron_mosaic"
     ],
     "chunks": [
      {
@@ -26741,7 +27175,21 @@
      "cut_stone",
      "brick",
      "clay_tile",
-     "thatch"
+     "thatch",
+     "loam",
+     "gravel",
+     "peat",
+     "grey_clay",
+     "red_clay",
+     "limestone",
+     "granite",
+     "sandstone",
+     "salt",
+     "sulfur",
+     "coal",
+     "iron_ore",
+     "gemstone",
+     "iron_mosaic"
     ],
     "chunks": [
      {
@@ -26867,7 +27315,21 @@
      "cut_stone",
      "brick",
      "clay_tile",
-     "thatch"
+     "thatch",
+     "loam",
+     "gravel",
+     "peat",
+     "grey_clay",
+     "red_clay",
+     "limestone",
+     "granite",
+     "sandstone",
+     "salt",
+     "sulfur",
+     "coal",
+     "iron_ore",
+     "gemstone",
+     "iron_mosaic"
     ],
     "chunks": [
      {
@@ -26992,7 +27454,21 @@
      "cut_stone",
      "brick",
      "clay_tile",
-     "thatch"
+     "thatch",
+     "loam",
+     "gravel",
+     "peat",
+     "grey_clay",
+     "red_clay",
+     "limestone",
+     "granite",
+     "sandstone",
+     "salt",
+     "sulfur",
+     "coal",
+     "iron_ore",
+     "gemstone",
+     "iron_mosaic"
     ],
     "chunks": [
      {
@@ -27117,7 +27593,21 @@
      "cut_stone",
      "brick",
      "clay_tile",
-     "thatch"
+     "thatch",
+     "loam",
+     "gravel",
+     "peat",
+     "grey_clay",
+     "red_clay",
+     "limestone",
+     "granite",
+     "sandstone",
+     "salt",
+     "sulfur",
+     "coal",
+     "iron_ore",
+     "gemstone",
+     "iron_mosaic"
     ],
     "chunks": [
      {
@@ -27242,7 +27732,21 @@
      "cut_stone",
      "brick",
      "clay_tile",
-     "thatch"
+     "thatch",
+     "loam",
+     "gravel",
+     "peat",
+     "grey_clay",
+     "red_clay",
+     "limestone",
+     "granite",
+     "sandstone",
+     "salt",
+     "sulfur",
+     "coal",
+     "iron_ore",
+     "gemstone",
+     "iron_mosaic"
     ],
     "chunks": [
      {
@@ -27382,7 +27886,21 @@
      "cut_stone",
      "brick",
      "clay_tile",
-     "thatch"
+     "thatch",
+     "loam",
+     "gravel",
+     "peat",
+     "grey_clay",
+     "red_clay",
+     "limestone",
+     "granite",
+     "sandstone",
+     "salt",
+     "sulfur",
+     "coal",
+     "iron_ore",
+     "gemstone",
+     "iron_mosaic"
     ],
     "chunks": [
      {
@@ -27508,7 +28026,21 @@
      "cut_stone",
      "brick",
      "clay_tile",
-     "thatch"
+     "thatch",
+     "loam",
+     "gravel",
+     "peat",
+     "grey_clay",
+     "red_clay",
+     "limestone",
+     "granite",
+     "sandstone",
+     "salt",
+     "sulfur",
+     "coal",
+     "iron_ore",
+     "gemstone",
+     "iron_mosaic"
     ],
     "chunks": [
      {
@@ -27634,7 +28166,21 @@
      "cut_stone",
      "brick",
      "clay_tile",
-     "thatch"
+     "thatch",
+     "loam",
+     "gravel",
+     "peat",
+     "grey_clay",
+     "red_clay",
+     "limestone",
+     "granite",
+     "sandstone",
+     "salt",
+     "sulfur",
+     "coal",
+     "iron_ore",
+     "gemstone",
+     "iron_mosaic"
     ],
     "chunks": [
      {
@@ -27775,7 +28321,21 @@
      "cut_stone",
      "brick",
      "clay_tile",
-     "thatch"
+     "thatch",
+     "loam",
+     "gravel",
+     "peat",
+     "grey_clay",
+     "red_clay",
+     "limestone",
+     "granite",
+     "sandstone",
+     "salt",
+     "sulfur",
+     "coal",
+     "iron_ore",
+     "gemstone",
+     "iron_mosaic"
     ],
     "chunks": [
      {
@@ -27914,7 +28474,21 @@
      "cut_stone",
      "brick",
      "clay_tile",
-     "thatch"
+     "thatch",
+     "loam",
+     "gravel",
+     "peat",
+     "grey_clay",
+     "red_clay",
+     "limestone",
+     "granite",
+     "sandstone",
+     "salt",
+     "sulfur",
+     "coal",
+     "iron_ore",
+     "gemstone",
+     "iron_mosaic"
     ],
     "chunks": [
      {
@@ -28038,7 +28612,21 @@
      "cut_stone",
      "brick",
      "clay_tile",
-     "thatch"
+     "thatch",
+     "loam",
+     "gravel",
+     "peat",
+     "grey_clay",
+     "red_clay",
+     "limestone",
+     "granite",
+     "sandstone",
+     "salt",
+     "sulfur",
+     "coal",
+     "iron_ore",
+     "gemstone",
+     "iron_mosaic"
     ],
     "chunks": [
      {
@@ -28164,7 +28752,21 @@
      "cut_stone",
      "brick",
      "clay_tile",
-     "thatch"
+     "thatch",
+     "loam",
+     "gravel",
+     "peat",
+     "grey_clay",
+     "red_clay",
+     "limestone",
+     "granite",
+     "sandstone",
+     "salt",
+     "sulfur",
+     "coal",
+     "iron_ore",
+     "gemstone",
+     "iron_mosaic"
     ],
     "chunks": [
      {
@@ -28289,7 +28891,21 @@
      "cut_stone",
      "brick",
      "clay_tile",
-     "thatch"
+     "thatch",
+     "loam",
+     "gravel",
+     "peat",
+     "grey_clay",
+     "red_clay",
+     "limestone",
+     "granite",
+     "sandstone",
+     "salt",
+     "sulfur",
+     "coal",
+     "iron_ore",
+     "gemstone",
+     "iron_mosaic"
     ],
     "chunks": [
      {
@@ -28414,7 +29030,21 @@
      "cut_stone",
      "brick",
      "clay_tile",
-     "thatch"
+     "thatch",
+     "loam",
+     "gravel",
+     "peat",
+     "grey_clay",
+     "red_clay",
+     "limestone",
+     "granite",
+     "sandstone",
+     "salt",
+     "sulfur",
+     "coal",
+     "iron_ore",
+     "gemstone",
+     "iron_mosaic"
     ],
     "chunks": [
      {
@@ -28539,7 +29169,21 @@
      "cut_stone",
      "brick",
      "clay_tile",
-     "thatch"
+     "thatch",
+     "loam",
+     "gravel",
+     "peat",
+     "grey_clay",
+     "red_clay",
+     "limestone",
+     "granite",
+     "sandstone",
+     "salt",
+     "sulfur",
+     "coal",
+     "iron_ore",
+     "gemstone",
+     "iron_mosaic"
     ],
     "chunks": [
      {
@@ -28671,7 +29315,21 @@
      "cut_stone",
      "brick",
      "clay_tile",
-     "thatch"
+     "thatch",
+     "loam",
+     "gravel",
+     "peat",
+     "grey_clay",
+     "red_clay",
+     "limestone",
+     "granite",
+     "sandstone",
+     "salt",
+     "sulfur",
+     "coal",
+     "iron_ore",
+     "gemstone",
+     "iron_mosaic"
     ],
     "chunks": [
      {
@@ -28804,14 +29462,28 @@
      "brick",
      "clay_tile",
      "thatch",
+     "loam",
+     "gravel",
+     "peat",
+     "grey_clay",
+     "red_clay",
+     "limestone",
+     "granite",
+     "sandstone",
+     "salt",
+     "sulfur",
+     "coal",
+     "iron_ore",
+     "gemstone",
+     "iron_mosaic",
      "test_slurry"
     ],
     "chunks": [
      {
       "i": 0,
       "revision": 0,
-      "fingerprint": "9524a9a14c892418",
-      "data": "AQAAAQ0ARAUJAAgADQAIAAkACAANAAgACQAIAA0ACAAJAAgADQCEAAkARAASAAgACQAIABIACAAJAAgAEgAIAAkACAASAAgACQCEAAMARAACAAQAGgAEAAMACAACAAQAGgAEAAMACAACAAQAGgAEAAMACAACAAQAGgAEAAMAhAAAAAAH",
+      "fingerprint": "811f391956b9ddcd",
+      "data": "AQAAAQ0ARAUJAAgADQAIAAkACAANAAgACQAIAA0ACAAJAAgADQCEAAkARAASAAgACQAIABIACAAJAAgAEgAIAAkACAASAAgACQCEAAMARAACAAQAKAAEAAMACAACAAQAKAAEAAMACAACAAQAKAAEAAMACAACAAQAKAAEAAMAhAAAAAAH",
       "wet": "AABEBwEABAAAAAwAAQAEAAAADAABAAQAAAAMAAEABAAAALwAAQAEAAAACwABAAEAAAAPAAEAAQAAAA8AAQABAAAADwABAAEAAAAQAAEABAAAAHgH"
      },
      {
@@ -28869,7 +29541,7 @@
     "props": [],
     "plants": [],
     "scatterSeed": 12345,
-    "fingerprint": "1a1b13d93cb0dc92"
+    "fingerprint": "0b075092ca6c7ae0"
    },
    "rulesVolume": {
     "origin": {
@@ -28949,7 +29621,21 @@
      "cut_stone",
      "brick",
      "clay_tile",
-     "thatch"
+     "thatch",
+     "loam",
+     "gravel",
+     "peat",
+     "grey_clay",
+     "red_clay",
+     "limestone",
+     "granite",
+     "sandstone",
+     "salt",
+     "sulfur",
+     "coal",
+     "iron_ore",
+     "gemstone",
+     "iron_mosaic"
     ],
     "chunks": [
      {
@@ -29072,7 +29758,21 @@
      "cut_stone",
      "brick",
      "clay_tile",
-     "thatch"
+     "thatch",
+     "loam",
+     "gravel",
+     "peat",
+     "grey_clay",
+     "red_clay",
+     "limestone",
+     "granite",
+     "sandstone",
+     "salt",
+     "sulfur",
+     "coal",
+     "iron_ore",
+     "gemstone",
+     "iron_mosaic"
     ],
     "chunks": [
      {
@@ -29195,7 +29895,21 @@
      "cut_stone",
      "brick",
      "clay_tile",
-     "thatch"
+     "thatch",
+     "loam",
+     "gravel",
+     "peat",
+     "grey_clay",
+     "red_clay",
+     "limestone",
+     "granite",
+     "sandstone",
+     "salt",
+     "sulfur",
+     "coal",
+     "iron_ore",
+     "gemstone",
+     "iron_mosaic"
     ],
     "chunks": [
      {
@@ -29320,7 +30034,21 @@
      "cut_stone",
      "brick",
      "clay_tile",
-     "thatch"
+     "thatch",
+     "loam",
+     "gravel",
+     "peat",
+     "grey_clay",
+     "red_clay",
+     "limestone",
+     "granite",
+     "sandstone",
+     "salt",
+     "sulfur",
+     "coal",
+     "iron_ore",
+     "gemstone",
+     "iron_mosaic"
     ],
     "chunks": [
      {
@@ -29460,7 +30188,21 @@
      "cut_stone",
      "brick",
      "clay_tile",
-     "thatch"
+     "thatch",
+     "loam",
+     "gravel",
+     "peat",
+     "grey_clay",
+     "red_clay",
+     "limestone",
+     "granite",
+     "sandstone",
+     "salt",
+     "sulfur",
+     "coal",
+     "iron_ore",
+     "gemstone",
+     "iron_mosaic"
     ],
     "chunks": [
      {
@@ -29592,7 +30334,21 @@
      "cut_stone",
      "brick",
      "clay_tile",
-     "thatch"
+     "thatch",
+     "loam",
+     "gravel",
+     "peat",
+     "grey_clay",
+     "red_clay",
+     "limestone",
+     "granite",
+     "sandstone",
+     "salt",
+     "sulfur",
+     "coal",
+     "iron_ore",
+     "gemstone",
+     "iron_mosaic"
     ],
     "chunks": [
      {
@@ -29703,7 +30459,21 @@
      "cut_stone",
      "brick",
      "clay_tile",
-     "thatch"
+     "thatch",
+     "loam",
+     "gravel",
+     "peat",
+     "grey_clay",
+     "red_clay",
+     "limestone",
+     "granite",
+     "sandstone",
+     "salt",
+     "sulfur",
+     "coal",
+     "iron_ore",
+     "gemstone",
+     "iron_mosaic"
     ],
     "chunks": [
      {
@@ -29828,7 +30598,21 @@
      "cut_stone",
      "brick",
      "clay_tile",
-     "thatch"
+     "thatch",
+     "loam",
+     "gravel",
+     "peat",
+     "grey_clay",
+     "red_clay",
+     "limestone",
+     "granite",
+     "sandstone",
+     "salt",
+     "sulfur",
+     "coal",
+     "iron_ore",
+     "gemstone",
+     "iron_mosaic"
     ],
     "chunks": [
      {
@@ -29933,14 +30717,28 @@
      "brick",
      "clay_tile",
      "thatch",
+     "loam",
+     "gravel",
+     "peat",
+     "grey_clay",
+     "red_clay",
+     "limestone",
+     "granite",
+     "sandstone",
+     "salt",
+     "sulfur",
+     "coal",
+     "iron_ore",
+     "gemstone",
+     "iron_mosaic",
      "test_slurry"
     ],
     "chunks": [
      {
       "i": 0,
       "revision": 0,
-      "fingerprint": "9524a9a14c892418",
-      "data": "AQAAAQ0ARAUJAAgADQAIAAkACAANAAgACQAIAA0ACAAJAAgADQCEAAkARAASAAgACQAIABIACAAJAAgAEgAIAAkACAASAAgACQCEAAMARAACAAQAGgAEAAMACAACAAQAGgAEAAMACAACAAQAGgAEAAMACAACAAQAGgAEAAMAhAAAAAAH",
+      "fingerprint": "811f391956b9ddcd",
+      "data": "AQAAAQ0ARAUJAAgADQAIAAkACAANAAgACQAIAA0ACAAJAAgADQCEAAkARAASAAgACQAIABIACAAJAAgAEgAIAAkACAASAAgACQCEAAMARAACAAQAKAAEAAMACAACAAQAKAAEAAMACAACAAQAKAAEAAMACAACAAQAKAAEAAMAhAAAAAAH",
       "wet": "AABEBwEABAAAAAwAAQAEAAAADAABAAQAAAAMAAEABAAAALwAAQAEAAAACwABAAEAAAAPAAEAAQAAAA8AAQABAAAADwABAAEAAAAQAAEABAAAAHgH"
      },
      {
@@ -29959,7 +30757,7 @@
       "i": 3,
       "revision": 0,
       "fingerprint": "09386faeaabe7507",
-      "data": "AQAAAQ0AAAYJAAABAwAAAQAAiAAaAAEAAAB3Bg=="
+      "data": "AQAAAQ0AAAYJAAABAwAAAQAAiAAoAAEAAAB3Bg=="
      }
     ],
     "water": [
@@ -29991,7 +30789,7 @@
     "props": [],
     "plants": [],
     "scatterSeed": 12345,
-    "fingerprint": "1a1b13d93cb0dc92"
+    "fingerprint": "0b075092ca6c7ae0"
    },
    "rulesVolume": {
     "origin": {
@@ -30071,7 +30869,21 @@
      "cut_stone",
      "brick",
      "clay_tile",
-     "thatch"
+     "thatch",
+     "loam",
+     "gravel",
+     "peat",
+     "grey_clay",
+     "red_clay",
+     "limestone",
+     "granite",
+     "sandstone",
+     "salt",
+     "sulfur",
+     "coal",
+     "iron_ore",
+     "gemstone",
+     "iron_mosaic"
     ],
     "chunks": [
      {
@@ -30196,7 +31008,21 @@
      "cut_stone",
      "brick",
      "clay_tile",
-     "thatch"
+     "thatch",
+     "loam",
+     "gravel",
+     "peat",
+     "grey_clay",
+     "red_clay",
+     "limestone",
+     "granite",
+     "sandstone",
+     "salt",
+     "sulfur",
+     "coal",
+     "iron_ore",
+     "gemstone",
+     "iron_mosaic"
     ],
     "chunks": [
      {
@@ -30321,7 +31147,21 @@
      "cut_stone",
      "brick",
      "clay_tile",
-     "thatch"
+     "thatch",
+     "loam",
+     "gravel",
+     "peat",
+     "grey_clay",
+     "red_clay",
+     "limestone",
+     "granite",
+     "sandstone",
+     "salt",
+     "sulfur",
+     "coal",
+     "iron_ore",
+     "gemstone",
+     "iron_mosaic"
     ],
     "chunks": [
      {
@@ -30446,7 +31286,21 @@
      "cut_stone",
      "brick",
      "clay_tile",
-     "thatch"
+     "thatch",
+     "loam",
+     "gravel",
+     "peat",
+     "grey_clay",
+     "red_clay",
+     "limestone",
+     "granite",
+     "sandstone",
+     "salt",
+     "sulfur",
+     "coal",
+     "iron_ore",
+     "gemstone",
+     "iron_mosaic"
     ],
     "chunks": [
      {
@@ -30572,14 +31426,28 @@
      "brick",
      "clay_tile",
      "thatch",
+     "loam",
+     "gravel",
+     "peat",
+     "grey_clay",
+     "red_clay",
+     "limestone",
+     "granite",
+     "sandstone",
+     "salt",
+     "sulfur",
+     "coal",
+     "iron_ore",
+     "gemstone",
+     "iron_mosaic",
      "test_slurry"
     ],
     "chunks": [
      {
       "i": 0,
       "revision": 0,
-      "fingerprint": "9524a9a14c892418",
-      "data": "AQAAAQ0ARAUJAAgADQAIAAkACAANAAgACQAIAA0ACAAJAAgADQCEAAkARAASAAgACQAIABIACAAJAAgAEgAIAAkACAASAAgACQCEAAMARAACAAQAGgAEAAMACAACAAQAGgAEAAMACAACAAQAGgAEAAMACAACAAQAGgAEAAMAhAAAAAAH",
+      "fingerprint": "811f391956b9ddcd",
+      "data": "AQAAAQ0ARAUJAAgADQAIAAkACAANAAgACQAIAA0ACAAJAAgADQCEAAkARAASAAgACQAIABIACAAJAAgAEgAIAAkACAASAAgACQCEAAMARAACAAQAKAAEAAMACAACAAQAKAAEAAMACAACAAQAKAAEAAMACAACAAQAKAAEAAMAhAAAAAAH",
       "wet": "AABEBwEABAAAAAwAAQAEAAAADAABAAQAAAAMAAEABAAAALwAAQAEAAAACwABAAEAAAAPAAEAAQAAAA8AAQABAAAADwABAAEAAAAQAAEABAAAAHgH"
      },
      {
@@ -30639,7 +31507,7 @@
     "props": [],
     "plants": [],
     "scatterSeed": 12345,
-    "fingerprint": "1a1b13d93cb0dc92"
+    "fingerprint": "0b075092ca6c7ae0"
    },
    "rulesVolume": {
     "origin": {
@@ -30719,7 +31587,21 @@
      "cut_stone",
      "brick",
      "clay_tile",
-     "thatch"
+     "thatch",
+     "loam",
+     "gravel",
+     "peat",
+     "grey_clay",
+     "red_clay",
+     "limestone",
+     "granite",
+     "sandstone",
+     "salt",
+     "sulfur",
+     "coal",
+     "iron_ore",
+     "gemstone",
+     "iron_mosaic"
     ],
     "chunks": [
      {
@@ -30844,7 +31726,21 @@
      "cut_stone",
      "brick",
      "clay_tile",
-     "thatch"
+     "thatch",
+     "loam",
+     "gravel",
+     "peat",
+     "grey_clay",
+     "red_clay",
+     "limestone",
+     "granite",
+     "sandstone",
+     "salt",
+     "sulfur",
+     "coal",
+     "iron_ore",
+     "gemstone",
+     "iron_mosaic"
     ],
     "chunks": [
      {
@@ -30969,7 +31865,21 @@
      "cut_stone",
      "brick",
      "clay_tile",
-     "thatch"
+     "thatch",
+     "loam",
+     "gravel",
+     "peat",
+     "grey_clay",
+     "red_clay",
+     "limestone",
+     "granite",
+     "sandstone",
+     "salt",
+     "sulfur",
+     "coal",
+     "iron_ore",
+     "gemstone",
+     "iron_mosaic"
     ],
     "chunks": [
      {
@@ -31094,7 +32004,21 @@
      "cut_stone",
      "brick",
      "clay_tile",
-     "thatch"
+     "thatch",
+     "loam",
+     "gravel",
+     "peat",
+     "grey_clay",
+     "red_clay",
+     "limestone",
+     "granite",
+     "sandstone",
+     "salt",
+     "sulfur",
+     "coal",
+     "iron_ore",
+     "gemstone",
+     "iron_mosaic"
     ],
     "chunks": [
      {
@@ -31219,7 +32143,21 @@
      "cut_stone",
      "brick",
      "clay_tile",
-     "thatch"
+     "thatch",
+     "loam",
+     "gravel",
+     "peat",
+     "grey_clay",
+     "red_clay",
+     "limestone",
+     "granite",
+     "sandstone",
+     "salt",
+     "sulfur",
+     "coal",
+     "iron_ore",
+     "gemstone",
+     "iron_mosaic"
     ],
     "chunks": [
      {
@@ -31344,7 +32282,21 @@
      "cut_stone",
      "brick",
      "clay_tile",
-     "thatch"
+     "thatch",
+     "loam",
+     "gravel",
+     "peat",
+     "grey_clay",
+     "red_clay",
+     "limestone",
+     "granite",
+     "sandstone",
+     "salt",
+     "sulfur",
+     "coal",
+     "iron_ore",
+     "gemstone",
+     "iron_mosaic"
     ],
     "chunks": [
      {
@@ -31469,7 +32421,21 @@
      "cut_stone",
      "brick",
      "clay_tile",
-     "thatch"
+     "thatch",
+     "loam",
+     "gravel",
+     "peat",
+     "grey_clay",
+     "red_clay",
+     "limestone",
+     "granite",
+     "sandstone",
+     "salt",
+     "sulfur",
+     "coal",
+     "iron_ore",
+     "gemstone",
+     "iron_mosaic"
     ],
     "chunks": [
      {
@@ -31594,7 +32560,21 @@
      "cut_stone",
      "brick",
      "clay_tile",
-     "thatch"
+     "thatch",
+     "loam",
+     "gravel",
+     "peat",
+     "grey_clay",
+     "red_clay",
+     "limestone",
+     "granite",
+     "sandstone",
+     "salt",
+     "sulfur",
+     "coal",
+     "iron_ore",
+     "gemstone",
+     "iron_mosaic"
     ],
     "chunks": [
      {
@@ -31734,7 +32714,21 @@
      "cut_stone",
      "brick",
      "clay_tile",
-     "thatch"
+     "thatch",
+     "loam",
+     "gravel",
+     "peat",
+     "grey_clay",
+     "red_clay",
+     "limestone",
+     "granite",
+     "sandstone",
+     "salt",
+     "sulfur",
+     "coal",
+     "iron_ore",
+     "gemstone",
+     "iron_mosaic"
     ],
     "chunks": [
      {
@@ -31874,7 +32868,21 @@
      "cut_stone",
      "brick",
      "clay_tile",
-     "thatch"
+     "thatch",
+     "loam",
+     "gravel",
+     "peat",
+     "grey_clay",
+     "red_clay",
+     "limestone",
+     "granite",
+     "sandstone",
+     "salt",
+     "sulfur",
+     "coal",
+     "iron_ore",
+     "gemstone",
+     "iron_mosaic"
     ],
     "chunks": [
      {
@@ -32014,7 +33022,21 @@
      "cut_stone",
      "brick",
      "clay_tile",
-     "thatch"
+     "thatch",
+     "loam",
+     "gravel",
+     "peat",
+     "grey_clay",
+     "red_clay",
+     "limestone",
+     "granite",
+     "sandstone",
+     "salt",
+     "sulfur",
+     "coal",
+     "iron_ore",
+     "gemstone",
+     "iron_mosaic"
     ],
     "chunks": [
      {
@@ -32154,7 +33176,21 @@
      "cut_stone",
      "brick",
      "clay_tile",
-     "thatch"
+     "thatch",
+     "loam",
+     "gravel",
+     "peat",
+     "grey_clay",
+     "red_clay",
+     "limestone",
+     "granite",
+     "sandstone",
+     "salt",
+     "sulfur",
+     "coal",
+     "iron_ore",
+     "gemstone",
+     "iron_mosaic"
     ],
     "chunks": [
      {
@@ -32279,7 +33315,21 @@
      "cut_stone",
      "brick",
      "clay_tile",
-     "thatch"
+     "thatch",
+     "loam",
+     "gravel",
+     "peat",
+     "grey_clay",
+     "red_clay",
+     "limestone",
+     "granite",
+     "sandstone",
+     "salt",
+     "sulfur",
+     "coal",
+     "iron_ore",
+     "gemstone",
+     "iron_mosaic"
     ],
     "chunks": [
      {
@@ -32404,7 +33454,21 @@
      "cut_stone",
      "brick",
      "clay_tile",
-     "thatch"
+     "thatch",
+     "loam",
+     "gravel",
+     "peat",
+     "grey_clay",
+     "red_clay",
+     "limestone",
+     "granite",
+     "sandstone",
+     "salt",
+     "sulfur",
+     "coal",
+     "iron_ore",
+     "gemstone",
+     "iron_mosaic"
     ],
     "chunks": [
      {
@@ -32529,7 +33593,21 @@
      "cut_stone",
      "brick",
      "clay_tile",
-     "thatch"
+     "thatch",
+     "loam",
+     "gravel",
+     "peat",
+     "grey_clay",
+     "red_clay",
+     "limestone",
+     "granite",
+     "sandstone",
+     "salt",
+     "sulfur",
+     "coal",
+     "iron_ore",
+     "gemstone",
+     "iron_mosaic"
     ],
     "chunks": [
      {
@@ -32655,7 +33733,21 @@
      "cut_stone",
      "brick",
      "clay_tile",
-     "thatch"
+     "thatch",
+     "loam",
+     "gravel",
+     "peat",
+     "grey_clay",
+     "red_clay",
+     "limestone",
+     "granite",
+     "sandstone",
+     "salt",
+     "sulfur",
+     "coal",
+     "iron_ore",
+     "gemstone",
+     "iron_mosaic"
     ],
     "chunks": [
      {
@@ -32802,7 +33894,21 @@
      "cut_stone",
      "brick",
      "clay_tile",
-     "thatch"
+     "thatch",
+     "loam",
+     "gravel",
+     "peat",
+     "grey_clay",
+     "red_clay",
+     "limestone",
+     "granite",
+     "sandstone",
+     "salt",
+     "sulfur",
+     "coal",
+     "iron_ore",
+     "gemstone",
+     "iron_mosaic"
     ],
     "chunks": [
      {
@@ -32914,7 +34020,21 @@
      "cut_stone",
      "brick",
      "clay_tile",
-     "thatch"
+     "thatch",
+     "loam",
+     "gravel",
+     "peat",
+     "grey_clay",
+     "red_clay",
+     "limestone",
+     "granite",
+     "sandstone",
+     "salt",
+     "sulfur",
+     "coal",
+     "iron_ore",
+     "gemstone",
+     "iron_mosaic"
     ],
     "chunks": [
      {
@@ -33027,14 +34147,28 @@
      "brick",
      "clay_tile",
      "thatch",
+     "loam",
+     "gravel",
+     "peat",
+     "grey_clay",
+     "red_clay",
+     "limestone",
+     "granite",
+     "sandstone",
+     "salt",
+     "sulfur",
+     "coal",
+     "iron_ore",
+     "gemstone",
+     "iron_mosaic",
      "test_slurry"
     ],
     "chunks": [
      {
       "i": 0,
       "revision": 0,
-      "fingerprint": "9524a9a14c892418",
-      "data": "AQAAAQ0ARAUJAAgADQAIAAkACAANAAgACQAIAA0ACAAJAAgADQCEAAkARAASAAgACQAIABIACAAJAAgAEgAIAAkACAASAAgACQCEAAMARAACAAQAGgAEAAMACAACAAQAGgAEAAMACAACAAQAGgAEAAMACAACAAQAGgAEAAMAhAAAAAAH",
+      "fingerprint": "811f391956b9ddcd",
+      "data": "AQAAAQ0ARAUJAAgADQAIAAkACAANAAgACQAIAA0ACAAJAAgADQCEAAkARAASAAgACQAIABIACAAJAAgAEgAIAAkACAASAAgACQCEAAMARAACAAQAKAAEAAMACAACAAQAKAAEAAMACAACAAQAKAAEAAMACAACAAQAKAAEAAMAhAAAAAAH",
       "wet": "AABEBwEABQAAAAsAAQAEAAAADAABAAQAAAAMAAEABAAAALwAAQAEAAAACwABAAEAAAAPAAEAAQAAAA8AAQABAAAADwABAAEAAAAQAAEABAAAAHgH"
      },
      {
@@ -33085,7 +34219,7 @@
     "props": [],
     "plants": [],
     "scatterSeed": 12345,
-    "fingerprint": "1a1b13d93cb0dc92"
+    "fingerprint": "0b075092ca6c7ae0"
    },
    "rulesVolume": {
     "origin": {
@@ -33167,7 +34301,21 @@
      "cut_stone",
      "brick",
      "clay_tile",
-     "thatch"
+     "thatch",
+     "loam",
+     "gravel",
+     "peat",
+     "grey_clay",
+     "red_clay",
+     "limestone",
+     "granite",
+     "sandstone",
+     "salt",
+     "sulfur",
+     "coal",
+     "iron_ore",
+     "gemstone",
+     "iron_mosaic"
     ],
     "chunks": [
      {
@@ -33278,7 +34426,21 @@
      "cut_stone",
      "brick",
      "clay_tile",
-     "thatch"
+     "thatch",
+     "loam",
+     "gravel",
+     "peat",
+     "grey_clay",
+     "red_clay",
+     "limestone",
+     "granite",
+     "sandstone",
+     "salt",
+     "sulfur",
+     "coal",
+     "iron_ore",
+     "gemstone",
+     "iron_mosaic"
     ],
     "chunks": [
      {
@@ -33389,7 +34551,21 @@
      "cut_stone",
      "brick",
      "clay_tile",
-     "thatch"
+     "thatch",
+     "loam",
+     "gravel",
+     "peat",
+     "grey_clay",
+     "red_clay",
+     "limestone",
+     "granite",
+     "sandstone",
+     "salt",
+     "sulfur",
+     "coal",
+     "iron_ore",
+     "gemstone",
+     "iron_mosaic"
     ],
     "chunks": [
      {
@@ -33500,7 +34676,21 @@
      "cut_stone",
      "brick",
      "clay_tile",
-     "thatch"
+     "thatch",
+     "loam",
+     "gravel",
+     "peat",
+     "grey_clay",
+     "red_clay",
+     "limestone",
+     "granite",
+     "sandstone",
+     "salt",
+     "sulfur",
+     "coal",
+     "iron_ore",
+     "gemstone",
+     "iron_mosaic"
     ],
     "chunks": [
      {
@@ -33611,7 +34801,21 @@
      "cut_stone",
      "brick",
      "clay_tile",
-     "thatch"
+     "thatch",
+     "loam",
+     "gravel",
+     "peat",
+     "grey_clay",
+     "red_clay",
+     "limestone",
+     "granite",
+     "sandstone",
+     "salt",
+     "sulfur",
+     "coal",
+     "iron_ore",
+     "gemstone",
+     "iron_mosaic"
     ],
     "chunks": [
      {
@@ -33722,7 +34926,21 @@
      "cut_stone",
      "brick",
      "clay_tile",
-     "thatch"
+     "thatch",
+     "loam",
+     "gravel",
+     "peat",
+     "grey_clay",
+     "red_clay",
+     "limestone",
+     "granite",
+     "sandstone",
+     "salt",
+     "sulfur",
+     "coal",
+     "iron_ore",
+     "gemstone",
+     "iron_mosaic"
     ],
     "chunks": [
      {
