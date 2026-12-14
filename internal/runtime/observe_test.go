@@ -7,10 +7,11 @@ import (
 	"symbios/generated/go/contracts"
 )
 
-const digAndBuildObservation = "../../contracts/v1/fixtures/valid/Observation/dig-and-build.json"
+const digAndBuildObservation = "../../contracts/v1/fixtures/valid/Observation/dig-and-build-w5.json"
 
-// TestDigAndBuildObservationFixture pins the staged island observation
-// used in the mocked mind's dig-and-build proposal.
+// TestDigAndBuildObservationFixture pins the live W5 island observation.
+// The historical dig-and-build.json remains a valid, narrower input for
+// the mocked mind's proposal tests.
 func TestDigAndBuildObservationFixture(t *testing.T) {
 	r, _ := stagedRuntime(t, stagedIsland(t))
 	obs, err := r.Observe("ent_000001")
@@ -24,8 +25,17 @@ func TestDigAndBuildObservationFixture(t *testing.T) {
 	if !slices.Contains(obs.Blocks.Nearby, dig) {
 		t.Fatalf("missing staged dig %+v", stagedDig)
 	}
-	if !slices.Contains(obs.Blocks.Nearest, contracts.NearestMaterial{Material: "meadow_grass", B: contracts.BlockPos{X: 271, Y: 16, Z: 268}}) {
-		t.Fatalf("missing nearest visible meadow grass, got %v", obs.Blocks.Nearest)
+	for _, want := range []contracts.NearestMaterial{
+		{Material: "gravel", B: contracts.BlockPos{X: 296, Y: 20, Z: 233}},
+		{Material: "grey_clay", B: contracts.BlockPos{X: 273, Y: 18, Z: 221}},
+		{Material: "limestone", B: contracts.BlockPos{X: 267, Y: 21, Z: 211}},
+		{Material: "loam", B: contracts.BlockPos{X: 296, Y: 21, Z: 233}},
+		{Material: "meadow_grass", B: contracts.BlockPos{X: 271, Y: 16, Z: 268}},
+		{Material: "peat", B: contracts.BlockPos{X: 273, Y: 19, Z: 221}},
+	} {
+		if !slices.Contains(obs.Blocks.Nearest, want) {
+			t.Fatalf("missing nearest visible %+v, got %v", want, obs.Blocks.Nearest)
+		}
 	}
 	if !slices.ContainsFunc(obs.Blocks.Nearest, func(n contracts.NearestMaterial) bool { return n.Material == "stone" }) {
 		t.Fatalf("blocks.nearest %v has no stone", obs.Blocks.Nearest)

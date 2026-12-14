@@ -13,13 +13,14 @@ import (
 
 // Bundle is immutable and shareable between states using the same static bundle.
 type Bundle struct {
-	bundleID   string
-	static     []*cellBits // walking-blocking props, per chunk, none cleared
-	startIndex []*standPage
-	start      *blocks.Volume
-	props      []contracts.StaticProp // ascending by scenery ID
-	propKinds  []int                  // index of each prop's kind in manifest.Scenery
-	propBoxes  []blockBox             // each prop's block box, inside the volume
+	bundleID      string
+	static        []*cellBits // walking-blocking props, per chunk, none cleared
+	startIndex    []*standPage
+	startExposure []*cellBits
+	start         *blocks.Volume
+	props         []contracts.StaticProp // ascending by scenery ID
+	propKinds     []int                  // index of each prop's kind in manifest.Scenery
+	propBoxes     []blockBox             // each prop's block box, inside the volume
 
 	species  map[contracts.Slug]*speciesProfile
 	founders map[contracts.PlantKey]*contracts.PlantFounder
@@ -149,6 +150,10 @@ func openingBundle(m contracts.WorldManifest, catalog contracts.AssetManifest, s
 	}
 	if err := b.initIndex(); err != nil {
 		return nil, err
+	}
+	b.startExposure = make([]*cellBits, b.start.ChunkCount())
+	for i := range b.startExposure {
+		b.startExposure[i] = b.exposurePage(b.start, i)
 	}
 	// Fingerprint caches its first result. Populate it before concurrent
 	// checkpoint restores can read or clone the shared starting volume.

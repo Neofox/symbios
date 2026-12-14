@@ -13,12 +13,13 @@ import (
 // is the tick a timed action completes; for move_to it is the timeout tick,
 // which stepMove enforces itself. Move is set exactly for move_to.
 type activeAction struct {
-	CreatureID contracts.EntityID   `json:"creatureId"`
-	CommandID  contracts.CommandID  `json:"commandId"`
-	Kind       contracts.ActionKind `json:"kind"`
-	AcceptedAt contracts.Tick       `json:"acceptedAt"`
-	DoneAt     contracts.Tick       `json:"doneAt"`
-	Move       *activeMove          `json:"move,omitempty"`
+	CreatureID  contracts.EntityID   `json:"creatureId"`
+	CommandID   contracts.CommandID  `json:"commandId"`
+	Kind        contracts.ActionKind `json:"kind"`
+	AcceptedAt  contracts.Tick       `json:"acceptedAt"`
+	DoneAt      contracts.Tick       `json:"doneAt"`
+	DigMaterial *uint16              `json:"digMaterial,omitzero"` // accepted material index, only for dig
+	Move        *activeMove          `json:"move,omitempty"`
 }
 
 // actionHandler is one kind's rules. admit runs after the generic checks and
@@ -32,10 +33,10 @@ type actionHandler struct {
 	target   func(s *State, cmd contracts.ActionCommand) *contracts.Vec3
 }
 
-// handlerFor returns the handler of every implemented kind. Any other kind is
+// handler returns the handler of every implemented kind. Any other kind is
 // refused not_permitted, even when the manifest defines it.
-func handlerFor(kind contracts.ActionKind) (actionHandler, bool) {
-	switch kind {
+func (a activeAction) handler() (actionHandler, bool) {
+	switch a.Kind {
 	case contracts.ActionKindMoveTo:
 		return actionHandler{admit: admitMove}, true
 	case contracts.ActionKindCraft:
@@ -43,7 +44,7 @@ func handlerFor(kind contracts.ActionKind) (actionHandler, bool) {
 	case contracts.ActionKindClear, contracts.ActionKindGather:
 		return actionHandler{admit: admitScenery, complete: completeScenery, target: sceneryTarget}, true
 	case contracts.ActionKindDig:
-		return actionHandler{admit: admitDig, complete: completeDig, target: digTarget}, true
+		return actionHandler{admit: a.admitDig, complete: a.completeDig, target: digTarget}, true
 	case contracts.ActionKindBuildBlock:
 		return actionHandler{admit: admitBuild, complete: completeBuild, target: buildTarget}, true
 	}
@@ -125,7 +126,7 @@ func (s *State) submitAction(cmd contracts.ActionCommand, out *StepOutput, pause
 			return reason, false
 		}
 		def, defined := s.actionDefinition(kind)
-		h, implemented := handlerFor(kind)
+		h, implemented := a.handler()
 		if !defined || !implemented {
 			return contracts.ActionReasonCodeNotPermitted, false
 		}
@@ -150,6 +151,10 @@ func (s *State) submitAction(cmd contracts.ActionCommand, out *StepOutput, pause
 			return contracts.ActionReasonCodeInternalError, false
 		}
 		a.DoneAt = s.Tick + s.ticksFor(millis)
+		if kind == contracts.ActionKindDig {
+			c := cellOf(cmd.Action.DigParams.Cell)
+			a.DigMaterial = new(s.volume.At(c.X, c.Y, c.Z))
+		}
 		if kind == contracts.ActionKindMoveTo {
 			// stepMove plans the route from the creature's pose on its first step.
 			a.Move = &activeMove{}
@@ -187,7 +192,7 @@ func (ActionSystem) Dirty(*State) []int { return nil }
 // soil and inventories, and finishes commands.
 func (ActionSystem) Spec() SystemSpec {
 	all := []Facet{FacetEntities, FacetActions, FacetCommands, FacetBlocks, FacetLiquids, FacetScenery, FacetFields, FacetVegetation}
-	return SystemSpec{Version: 3, After: []string{"liquids", "vegetation"}, Reads: all, Writes: slices.Clone(all),
+	return SystemSpec{Version: 4, After: []string{"liquids", "vegetation"}, Reads: all, Writes: slices.Clone(all),
 		Emits: []string{"action_status_changed", "blocks_changed", "inventory_changed"}}
 }
 
@@ -216,7 +221,7 @@ func (ActionSystem) Step(s *State, out *StepOutput) {
 // and, by returning true, the cursor.
 func (s *State) stepTimed(a *activeAction, out *StepOutput) bool {
 	rec := s.Commands.mut(a.CommandID)
-	h, _ := handlerFor(a.Kind)
+	h, _ := a.handler()
 	rec.Outcome.Progress = min(1, float64(s.Tick-a.AcceptedAt)/float64(a.DoneAt-a.AcceptedAt))
 	actor, reason := s.actionActor(a.CreatureID)
 	if reason != "" {
@@ -224,7 +229,7 @@ func (s *State) stepTimed(a *activeAction, out *StepOutput) bool {
 		return true
 	}
 	if rec.Outcome.Status == contracts.ActionStatusAccepted {
-		if a.Kind == contracts.ActionKindClear || a.Kind == contracts.ActionKindGather {
+		if a.Kind == contracts.ActionKindClear || a.Kind == contracts.ActionKindGather || a.Kind == contracts.ActionKindDig {
 			if _, why := h.admit(s, actor, rec.Command); why != "" {
 				s.finishAction(a.CommandID, contracts.ActionStatusFailed, why, out)
 				return true
@@ -284,15 +289,24 @@ func (s *State) restoreActions(actions []activeAction) error {
 		rec := s.Commands.record(a.CommandID)
 		ok := rec != nil
 		def, defined := s.actionDefinition(a.Kind)
-		_, implemented := handlerFor(a.Kind)
+		_, implemented := a.handler()
 		if i > 0 && actions[i-1].CreatureID >= a.CreatureID || !ok || !defined || !implemented ||
 			rec.Command.CreatureID != a.CreatureID || contracts.ActionKind(rec.Command.Action.Kind()) != a.Kind ||
 			rec.Outcome.CommandID != a.CommandID || rec.Outcome.CreatureID != a.CreatureID ||
 			rec.Outcome.Kind != a.Kind || rec.Outcome.WorldID != s.WorldID ||
 			(a.Move != nil) != (a.Kind == contracts.ActionKindMoveTo) ||
+			(a.DigMaterial != nil) != (a.Kind == contracts.ActionKindDig) ||
 			a.AcceptedAt < 0 || a.AcceptedAt > s.Tick || a.DoneAt <= a.AcceptedAt ||
 			a.DoneAt > a.AcceptedAt+s.ticksFor(int64(def.MaxDurationMillis)) {
 			return fmt.Errorf("world: invalid action cursor for %s", a.CommandID)
+		}
+		// A different actor may already have changed the cell. Validate
+		// the promised duration against the admission pin, never the terrain.
+		if m := a.DigMaterial; m != nil {
+			materials := s.bundle.manifest.Blocks.Materials
+			if int(*m) >= len(materials) || !materials[*m].Diggable || a.DoneAt-a.AcceptedAt != s.ticksFor(int64(*materials[*m].DigMillis)) {
+				return fmt.Errorf("world: invalid dig material or duration for %s", a.CommandID)
+			}
 		}
 		phase := contracts.ActionPhasePerform
 		if a.Move != nil {

@@ -133,7 +133,8 @@ func TestDigCompletes(t *testing.T) {
 
 func TestDigClearsWetExplicitly(t *testing.T) {
 	s := workWorld(t)
-	// The wet dirt under the pool, 1.25 m from ent_000001 (plan 5, I23).
+	// From the bank the eye sees the wet dirt through the pool.
+	placeCreature(t, s, "ent_000001", Cell{8, 3, 9})
 	cell := Cell{8, 1, 10}
 	if s.volume.At(8, 1, 10) != bt.Dirt || !s.volume.Wet(8, 1, 10) {
 		t.Fatal("the work world has no wet dirt at (8, 1, 10)")
@@ -272,7 +273,10 @@ var digRefusals = []editRefusal{
 	{"just_out_of_reach", nil, digAction(13, 2, 8), contracts.ActionReasonCodeTargetOutOfRange}, // 2.51 m
 	{"air", nil, digAction(9, 3, 7), contracts.ActionReasonCodeNotDiggable},
 	{"water", nil, digAction(8, 2, 10), contracts.ActionReasonCodeNotDiggable},
-	{"bedrock", nil, digAction(8, 0, 8), contracts.ActionReasonCodeNotDiggable},
+	{"bedrock", func(t testing.TB, s *State) {
+		clearCell(t, s, Cell{8, 2, 9})
+		clearCell(t, s, Cell{8, 1, 9})
+	}, digAction(8, 0, 9), contracts.ActionReasonCodeNotDiggable},
 	{"under_creature", nil, digAction(8, 2, 8), contracts.ActionReasonCodeWouldUnsupport},
 	{"under_entity", nil, digAction(6, 2, 5), contracts.ActionReasonCodeWouldUnsupport},
 	{"under_scenery", nil, digAction(10, 2, 8), contracts.ActionReasonCodeWouldUnsupport},

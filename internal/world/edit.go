@@ -181,20 +181,28 @@ func (s *State) reachesBlock(actor *contracts.Entity, kind contracts.ActionKind,
 	return blockInReach(actor.Transform.Position, s.volume.Spec(), p, def.RangeMeters)
 }
 
-// checkDig runs dig's checks in their refusal order, at admission and again
-// at completion.
-func (s *State) checkDig(actor *contracts.Entity, cmd contracts.ActionCommand) (Cell, contracts.BlockMaterial, contracts.ActionReasonCode) {
+// Check sight before material, support or yield at admission, start and
+// completion. A hidden block must not give away its identity by refusal.
+func (a activeAction) checkDig(s *State, actor *contracts.Entity, cmd contracts.ActionCommand) (Cell, contracts.BlockMaterial, contracts.ActionReasonCode) {
 	p := cmd.Action.DigParams.Cell
 	c := cellOf(p)
 	if !s.volume.Inside(c.X, c.Y, c.Z) {
 		return c, contracts.BlockMaterial{}, contracts.ActionReasonCodeOutOfBounds
 	}
-	m := s.material(c)
+	if !s.reachesBlock(actor, contracts.ActionKindDig, p) {
+		return c, contracts.BlockMaterial{}, contracts.ActionReasonCodeTargetOutOfRange
+	}
+	from, vision := actor.Transform.Position, s.bundle.manifest.Perception.VisionRangeMeters
+	if dist2(from, blockCentreOf(s.volume.Spec(), p)) > float64(vision*vision) || !s.lineOfSight(s.eyePosition(from), c) {
+		return c, contracts.BlockMaterial{}, contracts.ActionReasonCodeUnknownTarget
+	}
+	index := s.volume.At(c.X, c.Y, c.Z)
+	m := s.bundle.manifest.Blocks.Materials[index]
 	switch {
-	case !s.reachesBlock(actor, contracts.ActionKindDig, p):
-		return c, m, contracts.ActionReasonCodeTargetOutOfRange
 	case !m.Diggable:
 		return c, m, contracts.ActionReasonCodeNotDiggable
+	case a.DigMaterial != nil && index != *a.DigMaterial:
+		return c, m, contracts.ActionReasonCodePreconditionFailed
 	case s.wouldUnsupport(p):
 		return c, m, contracts.ActionReasonCodeWouldUnsupport
 	}
@@ -202,16 +210,16 @@ func (s *State) checkDig(actor *contracts.Entity, cmd contracts.ActionCommand) (
 	return c, m, reason
 }
 
-func admitDig(s *State, actor *contracts.Entity, cmd contracts.ActionCommand) (int64, contracts.ActionReasonCode) {
-	_, m, reason := s.checkDig(actor, cmd)
+func (a activeAction) admitDig(s *State, actor *contracts.Entity, cmd contracts.ActionCommand) (int64, contracts.ActionReasonCode) {
+	_, m, reason := a.checkDig(s, actor, cmd)
 	if reason != "" {
 		return 0, reason
 	}
 	return int64(*m.DigMillis), ""
 }
 
-func completeDig(s *State, actor *contracts.Entity, cmd contracts.ActionCommand, out *StepOutput) contracts.ActionReasonCode {
-	c, m, reason := s.checkDig(actor, cmd)
+func (a activeAction) completeDig(s *State, actor *contracts.Entity, cmd contracts.ActionCommand, out *StepOutput) contracts.ActionReasonCode {
+	c, m, reason := a.checkDig(s, actor, cmd)
 	if reason != "" {
 		return reason
 	}

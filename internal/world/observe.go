@@ -42,8 +42,8 @@ const (
 // observeCost counts what one observation reads, for the bound tests.
 // CellReads is the number of distinct cells whose material the nearby scan
 // reads: the in-reach cells of its box and their face neighbours. Pages is the
-// number of index pages the nearest walk visits; it reads the floor of each
-// standable cell within vision on them. Props is the number of props the
+// number of index pages the nearest walk visits; it checks the exposed
+// diggable blocks on them. Props is the number of props the
 // scenery pass examines.
 type observeCost struct{ CellReads, Pages, Props, WaterColumns int }
 
@@ -229,21 +229,18 @@ func (s *State) groundCondition(eye contracts.Vec3, bed Cell) *contracts.GroundC
 	}
 }
 
-// nearestMaterials gives, for each diggable material, the nearest exposed
-// surface block within vision of from, sorted by slug. A surface block is the
-// floor of a standable feet cell, so it walks the standability pages of the
-// chunks within vision and reads the floor of each feet cell in sight. Ties
-// go to the lower volume index. It reports how many pages it visited.
+// nearestMaterials checks only the exposure pages within vision. A visible
+// winner rules out any cell of its material that ranks behind it. Select
+// the closest winners before publishing in slug order.
 func (s *State) nearestMaterials(from contracts.Vec3) ([]contracts.NearestMaterial, int) {
 	eye := s.eyePosition(from)
 	vision := s.bundle.manifest.Perception.VisionRangeMeters
 	spec := s.volume.Spec()
 	materials := s.bundle.manifest.Blocks.Materials
 	type best struct {
-		cell  Cell
+		block contracts.NearestMaterial
 		dist  float64
 		index int
-		found bool
 	}
 	nearest := make([]best, len(materials))
 	pages := 0
@@ -251,51 +248,47 @@ func (s *State) nearestMaterials(from contracts.Vec3) ([]contracts.NearestMateri
 	if lo.X > hi.X || lo.Y > hi.Y || lo.Z > hi.Z {
 		return []contracts.NearestMaterial{}, 0
 	}
-	// The indexed feet are one layer above the candidate floors.
-	top := min(hi.Y+1, int(spec.Size.Y)-1)
-	for cy := (lo.Y + 1) >> 4; cy <= top>>4; cy++ {
+	for cy := lo.Y >> 4; cy <= hi.Y>>4; cy++ {
 		for cz := lo.Z >> 4; cz <= hi.Z>>4; cz++ {
 			for cx := lo.X >> 4; cx <= hi.X>>4; cx++ {
 				i := s.volume.ChunkOf(cx<<4, cy<<4, cz<<4)
 				pages++
-				page := s.index[i]
+				page := s.exposure[i]
 				if page == nil {
 					continue
 				}
 				o := chunkOrigin(s.volume, i)
-				for word, set := range page.feet {
+				for word, set := range page {
 					for ; set != 0; set &= set - 1 {
 						local := (word << 6) | bits.TrailingZeros64(set) // blocks.CellIndex order: x, then z, then y
-						floor := Cell{o.X + (local & 15), o.Y + (local >> 8) - 1, o.Z + ((local >> 4) & 15)}
-						p := contracts.BlockPos{X: int64(floor.X), Y: int64(floor.Y), Z: int64(floor.Z)}
+						c := Cell{o.X + (local & 15), o.Y + (local >> 8), o.Z + ((local >> 4) & 15)}
+						p := posOf(c)
 						d := dist2(from, blockCentreOf(spec, p))
 						if d > float64(vision*vision) {
 							continue
 						}
-						m := s.volume.At(floor.X, floor.Y, floor.Z)
-						if !materials[m].Diggable {
-							continue
-						}
-						index := s.volumeIndex(floor)
-						// An already visible winner rules out a worse candidate.
-						// Only a visible floor can establish or replace that winner.
-						if b := &nearest[m]; (!b.found || d < b.dist || d == b.dist && index < b.index) && s.lineOfSight(eye, floor) {
-							*b = best{floor, d, index, true}
+						m := s.volume.At(c.X, c.Y, c.Z)
+						index := s.volumeIndex(c)
+						b := &nearest[m]
+						if (b.block.Material == "" || d < b.dist || d == b.dist && index < b.index) && s.lineOfSight(eye, c) {
+							*b = best{contracts.NearestMaterial{Material: materials[m].Slug, B: p}, d, index}
 						}
 					}
 				}
 			}
 		}
 	}
-	out := []contracts.NearestMaterial{}
-	for m, b := range nearest {
-		if b.found {
-			out = append(out, contracts.NearestMaterial{Material: materials[m].Slug,
-				B: contracts.BlockPos{X: int64(b.cell.X), Y: int64(b.cell.Y), Z: int64(b.cell.Z)}})
-		}
+	winners := slices.DeleteFunc(nearest, func(b best) bool { return b.block.Material == "" })
+	if len(winners) > maxNearestBlocks {
+		slices.SortFunc(winners, func(a, b best) int { return cmp.Or(cmp.Compare(a.dist, b.dist), cmp.Compare(a.index, b.index)) })
+		winners = winners[:maxNearestBlocks]
+	}
+	out := make([]contracts.NearestMaterial, len(winners))
+	for i, b := range winners {
+		out[i] = b.block
 	}
 	slices.SortFunc(out, func(a, b contracts.NearestMaterial) int { return cmp.Compare(a.Material, b.Material) })
-	return out[:min(len(out), maxNearestBlocks)], pages
+	return out, pages
 }
 
 // Rank visible pivots before deriving obtainable products. Never enumerate
@@ -456,7 +449,7 @@ func (s *State) availableActions(visible []contracts.ObservedEntity) []contracts
 	out := []contracts.AvailableAction{}
 	for _, kind := range contracts.ActionKindValues {
 		_, defined := s.actionDefinition(kind)
-		if _, implemented := handlerFor(kind); !defined || !implemented {
+		if _, implemented := (activeAction{Kind: kind}).handler(); !defined || !implemented {
 			continue
 		}
 		targets := []contracts.EntityID{}

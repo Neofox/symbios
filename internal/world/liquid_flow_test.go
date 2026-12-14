@@ -187,10 +187,20 @@ func TestMinimumDepthStopsAFilm(t *testing.T) {
 	requireRestores(t, s, "the depth waiter")
 }
 
-// pitSteps digs the pit (9,1,10) then (9,2,10) beside wb_test with l.
+// A sealed cavity is fixture geometry. Verify that the creature cannot
+// excavate it through the roof, then open the roof with a real dig.
+func seedPit(t testing.TB, s *State, cmd contracts.ActionCommand) {
+	t.Helper()
+	if o := s.SubmitAction(cmd, &StepOutput{}); o.Status != contracts.ActionStatusRejected || o.ReasonCode == nil || *o.ReasonCode != contracts.ActionReasonCodeUnknownTarget {
+		t.Fatalf("expected hidden pit refusal: %+v", o)
+	}
+	clearCell(t, s, cellOf(cmd.Action.DigParams.Cell))
+}
+
+// pitSteps opens the pit beside wb_test with l.
 func pitSteps(t testing.TB, s *State, l LiquidSystem) {
 	t.Helper()
-	digCell(t, s, l, "ent_000001", Cell{9, 1, 10})
+	seedPit(t, s, workCommand(s, "cmd_dig009001010000000", digAction(9, 1, 10)))
 	digCell(t, s, l, "ent_000001", Cell{9, 2, 10})
 }
 

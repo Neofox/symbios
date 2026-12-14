@@ -187,6 +187,7 @@ func (b *cellBatch) finish() []contracts.BlockCellChange {
 	var solids []Cell
 	for _, a := range b.done {
 		if s.solid(a.from) || s.solid(a.to) {
+			s.refreshExposure(a.c)
 			solids = append(solids, a.c)
 		}
 		// For air ↔ liquid, slotAt and top already reflect the

@@ -158,9 +158,7 @@ func TestEveryCommitValidates(t *testing.T) {
 			t.Skip("island restores")
 		}
 		s := islandState(t)
-		placeCreature(t, s, "ent_000001", Cell{269, 28, 114})
-		digCell(t, s, one, "ent_000001", Cell{268, 26, 114})
-		digCell(t, s, one, "ent_000001", Cell{268, 27, 114})
+		enclosedPit(t, s, one)
 		check(t, s, 3)
 		if b := bodyOf(t, s, "wb_river_13"); len(s.volume.Water()) != 7 || b.Anchor != blockPos(268, 28, 114) {
 			t.Fatalf("body list %s", jsonOf(t, s.volume.Water()))
@@ -179,7 +177,7 @@ func pitScript(t *testing.T, s *State, ticks int) (hashes, events, prints []stri
 	for range ticks {
 		switch s.Tick {
 		case 1:
-			s.SubmitAction(dig(Cell{9, 1, 10}, 1), &StepOutput{})
+			seedPit(t, s, dig(Cell{9, 1, 10}, 1))
 		case 70:
 			s.SubmitAction(dig(Cell{9, 2, 10}, 70), &StepOutput{})
 		}

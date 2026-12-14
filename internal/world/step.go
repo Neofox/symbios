@@ -123,6 +123,7 @@ type checkpoint struct {
 	Protocol    contracts.ProtocolVersion `json:"protocol"`
 }
 
+// Format 14 pins the admitted material of each active dig.
 // Format 13 adds the soil stock held at covered beds (ADR 0016).
 // Format 12 adds the fractional nutrient turnover carry per living owner.
 // Format 11 adds the owner population, cohorts, litter, allocator and PCG.
@@ -138,9 +139,9 @@ type checkpoint struct {
 // material ID, its dirty cells, waiting cells, scans, each body's lips (M8),
 // its open split searches (W6) and its ledger; beside them the liquid inputs
 // (R1) and the next wb_f number, past every wb_f body held; one action cursor
-// per pending command and the optional scenery overlay. Format 12 and older are
+// per pending command and the optional scenery overlay. Format 13 and older are
 // refused: no migration. The stores record it as their format_version.
-const CheckpointVersion = 13
+const CheckpointVersion = 14
 
 type checkpointBlocks struct {
 	Revision *contracts.EventCursor `json:"revision"`
@@ -184,7 +185,7 @@ var checkpointDecoders = json.WithUnmarshalers(json.JoinUnmarshalers(
 	json.UnmarshalFunc(decodeCheckpointContract[contracts.WaterBody]),
 ))
 
-// RestoreCheckpoint restores format 13 against the exact installed bundle and
+// RestoreCheckpoint restores format 14 against the exact installed bundle and
 // protocol. The restored state keeps the saved schedule for NewKernel to
 // compare, and the durable cursor.
 func RestoreCheckpoint(b []byte, bundle *Bundle) (*State, error) {
@@ -286,6 +287,7 @@ func RestoreCheckpoint(b []byte, bundle *Bundle) (*State, error) {
 	if err := s.restoreFields(c.Fields); err != nil {
 		return nil, err
 	}
+	s.restoreExposure(c.Blocks.Chunks)
 	s.index = bundle.startIndex
 	if len(c.Blocks.Chunks) > 0 || rebuilt {
 		s.index = bundle.buildIndex(volume, s.static)

@@ -26,6 +26,7 @@ type State struct {
 	actions        []activeAction // sorted by creature ID, including actors removed before their next tick
 	bundle         *Bundle
 	index          []*standPage
+	exposure       []*cellBits    // derived diggable faces, shared until a solid edit
 	static         []*cellBits    // walking-blocking scenery per chunk: the bundle's, less cleared props; copy-on-write
 	scenery        []sceneryState // the scenery overlay, sorted by ID; copy-on-write
 	indexUpdates   int
@@ -80,7 +81,7 @@ func NewState(bundle *Bundle, initial []contracts.Entity) (*State, error) {
 		StepMillis: m.Clock.StepMillis,
 		Clock:      m.Clock,
 		Rand:       NewRand(uint64(m.Seed)),
-		bundle:     bundle, volume: bundle.start.Clone(), index: bundle.startIndex, static: bundle.static,
+		bundle:     bundle, volume: bundle.start.Clone(), index: bundle.startIndex, exposure: bundle.startExposure, static: bundle.static,
 		liquids:  newLiquidState(bundle, bundle.liquidStart.clone()),
 		entities: map[contracts.EntityID]*contracts.Entity{},
 		Commands: NewCommandBook(DefaultCommandRetentionTicks),

@@ -41,6 +41,8 @@ func TestW4PlantBed(t *testing.T) {
 		var events StepOutput
 		var after string
 		for _, w := range []*State{staged, restored} {
+			// Open a sight line to the side while the deck still covers the seeds.
+			stampTerrain(t, w, cellWrite{C: Cell{15, 2, 7}, M: air})
 			prior := w.plants.ExcavatedNutrients
 			out := soilAction(t, w, digAction(15, 2, 6), stack("block.dirt", 1))
 			report, err := w.plantBudget()
@@ -139,7 +141,8 @@ func TestW4PlantBedOverflow(t *testing.T) {
 	before, pools := mustHash(t, s), s.plants.pools
 	cmd := workCommand(s, "cmd_overflow", digAction(15, 2, 6))
 	var out StepOutput
-	completeDig(s, s.Entity(cmd.CreatureID), cmd, &out)
+	a := activeAction{Kind: c.ActionKindDig, DigMaterial: new(s.volume.At(15, 2, 6))}
+	a.completeDig(s, s.Entity(cmd.CreatureID), cmd, &out)
 	if out.Err == nil || len(out.Events) != 0 || before != mustHash(t, s) || pools != s.plants.pools || len(s.seedTransitions()) != 1 {
 		t.Fatal("partial excavation", out)
 	}

@@ -84,12 +84,12 @@ func TestCheckpointCarriesScheduleProtocolAndCursor(t *testing.T) {
 	if err := json.Unmarshal(b, &head); err != nil {
 		t.Fatal(err)
 	}
-	if head.Version != CheckpointVersion || CheckpointVersion != 13 || head.Protocol != string(contracts.CurrentProtocolVersion) || head.EventCursor != 42 {
+	if head.Version != CheckpointVersion || CheckpointVersion != 14 || head.Protocol != string(contracts.CurrentProtocolVersion) || head.EventCursor != 42 {
 		t.Fatalf("version %d (const %d), protocol %q, eventCursor %d", head.Version, CheckpointVersion, head.Protocol, head.EventCursor)
 	}
 	wantJSON := []map[string]any{
 		{"name": "liquids", "version": 8.0, "cadence": 5.0, "phase": 0.0},
-		{"name": "actions", "version": 3.0, "cadence": 1.0, "phase": 0.0},
+		{"name": "actions", "version": 4.0, "cadence": 1.0, "phase": 0.0},
 	}
 	if !reflect.DeepEqual(head.Schedule, wantJSON) {
 		t.Fatalf("saved schedule %v, want %v", head.Schedule, wantJSON)
@@ -98,7 +98,7 @@ func TestCheckpointCarriesScheduleProtocolAndCursor(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got, want := r.schedule, []ScheduleEntry{{"liquids", 8, 5, 0}, {"actions", 3, 1, 0}}; !reflect.DeepEqual(got, want) {
+	if got, want := r.schedule, []ScheduleEntry{{"liquids", 8, 5, 0}, {"actions", 4, 1, 0}}; !reflect.DeepEqual(got, want) {
 		t.Fatalf("restored schedule %v, want %v", got, want)
 	}
 	if r.DurableCursor() != 42 {
@@ -193,12 +193,12 @@ func TestRestoreRejectsPreviousCheckpoints(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, old := range []int{8, 9, 10, 11} {
+	for _, old := range []int{8, 9, 10, 11, 12, 13} {
 		_, err = RestoreCheckpoint(patchCheckpoint(t, b, "version", old), s.bundle)
 		if err == nil {
 			t.Fatalf("a version %d checkpoint restored", old)
 		}
-		for _, w := range []string{"version " + strconv.Itoa(old), "version 13"} {
+		for _, w := range []string{"version " + strconv.Itoa(old), "version 14"} {
 			if !strings.Contains(err.Error(), w) {
 				t.Errorf("error %q does not name %s", err, w)
 			}
@@ -261,12 +261,12 @@ func TestKernelRefusesAChangedSchedule(t *testing.T) {
 					t.Errorf("error %q does not name %s", err, w)
 				}
 			}
-			if want := []ScheduleEntry{{"liquids", 8, 5, 0}, {"actions", 3, 1, 0}}; !reflect.DeepEqual(r.schedule, want) {
+			if want := []ScheduleEntry{{"liquids", 8, 5, 0}, {"actions", 4, 1, 0}}; !reflect.DeepEqual(r.schedule, want) {
 				t.Errorf("a refused kernel rewrote the schedule: %v", r.schedule)
 			}
 		})
 	}
-	for i, version := range []uint32{3, 1} {
+	for i, version := range []uint32{3, 3} {
 		prior := slices.Clone(saved.schedule)
 		prior[i].Version = version
 		name := prior[i].Name
@@ -305,4 +305,66 @@ func TestKernelRefusesAChangedSchedule(t *testing.T) {
 			t.Fatal(err)
 		}
 	})
+}
+
+func TestW5DigCheckpoint(t *testing.T) {
+	s := workWorld(t)
+	bindTestKernel(t, s, ActionSystem{})
+	dig := workCommand(s, "cmd_dig000005", digAction(9, 2, 7))
+	build := workCommand(s, "cmd_build0005", buildAction("block.stone", 13, 3, 7))
+	build.CreatureID = "ent_000002"
+	setItems(t, s, build.CreatureID, stack("block.stone", 1))
+	for _, cmd := range []contracts.ActionCommand{dig, build} {
+		requireOutcome(t, s.SubmitAction(cmd, &StepOutput{}), contracts.ActionStatusAccepted, "")
+	}
+	fields := checkpointFields(t, s)
+	original := fields["actions"]
+	for _, tc := range []struct {
+		name       string
+		cursor     int
+		key, value string
+	}{
+		{"missing", 0, "digMaterial", ""},
+		{"null", 0, "digMaterial", "null"},
+		{"non-diggable", 0, "digMaterial", "1"},
+		{"out of range", 0, "digMaterial", "65535"},
+		{"wrong cost", 0, "digMaterial", "9"},
+		{"shortened", 0, "doneAt", "59"},
+		{"non-dig", 1, "digMaterial", "13"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			var cursors []map[string]jsontext.Value
+			if err := json.Unmarshal(original, &cursors); err != nil {
+				t.Fatal(err)
+			}
+			cur := cursors[tc.cursor]
+			if tc.value == "" {
+				delete(cur, tc.key)
+			} else {
+				cur[tc.key] = jsontext.Value(tc.value)
+			}
+			raw, err := json.Marshal(cursors)
+			if err != nil {
+				t.Fatal(err)
+			}
+			fields["actions"] = raw
+			if err := restoreFields(t, fields, s.bundle); err == nil {
+				t.Fatal("restored corrupt dig cursor")
+			}
+		})
+	}
+	// Changing just the pin on a fork changes its hash. The old target
+	// need not still match, but even an equal-cost replacement fails.
+	before := hash(t, s)
+	fork := s.Clone()
+	if pin := fork.actions[0].DigMaterial; pin == nil || *pin != 13 {
+		t.Fatalf("stone dig has no correct pin: %s", original)
+	}
+	*fork.actions[0].DigMaterial = 14 // rock and stone both take 60 ticks
+	if hash(t, s) != before || hash(t, fork) == before {
+		t.Fatal("dig pin shared or missing from state hash")
+	}
+	stale := requireRestores(t, fork, "stale target before start")
+	stepActions(t, stale)
+	requireOutcome(t, outcomeOf(t, stale, dig.CommandID), contracts.ActionStatusFailed, contracts.ActionReasonCodePreconditionFailed)
 }

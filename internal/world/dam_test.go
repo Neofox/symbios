@@ -30,6 +30,7 @@ func liquidTestInputs(t testing.TB, sx, sy, sz int, materials []contracts.BlockM
 	t.Helper()
 	island, _ := loadIsland(t)
 	m, cat := flatInputs(16)
+	m.Perception = island.Perception
 	m.Blocks = bt.Rules(sx, sy, sz)
 	m.Blocks.Materials = materials
 	m.Placement = contracts.PlacementBounds{Min: contracts.BlockPos{X: 1, Y: 1, Z: 1}, Max: contracts.BlockPos{X: int64(sx - 2), Y: int64(sy - 2), Z: int64(sz - 2)}}

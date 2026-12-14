@@ -29,6 +29,8 @@ The block codec's shared Go/TypeScript test vectors are [`tests/contracts/testda
 | `v1/fixtures/invalid/<Type>/*.json` | `{ "description", "expectPath"?, "data" }`. `data` must be rejected, and the error must point at `expectPath`. |
 | `v1/fixtures/streams/*.jsonl` | Recorded StreamMessage sequences with `expectations.json`, replayed by the TS `StreamTracker` tests and the Go producer-continuity tests. |
 
+The runtime compares the staged island observation against [dig-and-build-w5.json](v1/fixtures/valid/Observation/dig-and-build-w5.json), including exposed cliff faces. The mocked mind tests use [dig-and-build.json](v1/fixtures/valid/Observation/dig-and-build.json), a historical input with a narrower view of the same site.
+
 Generated output goes to:
 
 - `generated/go/contracts/`: Go types, enums, unions, registry, `Validate`, `Decode[T]`, `Encode`, and embedded schemas.

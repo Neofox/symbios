@@ -20,11 +20,11 @@ import (
 var coastCell = Cell{474, 16, 256}
 
 // enclosedPit places ent_000001 at (269,28,114), wading in wb_river_13, and
-// digs the dirt (268,26,114), then the pond_bed (268,27,114) under the pool.
-func enclosedPit(t testing.TB, s *State, l LiquidSystem) {
+// digs the pond_bed (268,27,114) above a sealed cavity under the pool.
+func enclosedPit(t testing.TB, s *State, l System) {
 	t.Helper()
 	placeCreature(t, s, "ent_000001", Cell{269, 28, 114})
-	digCell(t, s, l, "ent_000001", Cell{268, 26, 114})
+	seedPit(t, s, workCommand(s, "cmd_dig268026114000000", digAction(268, 26, 114)))
 	digCell(t, s, l, "ent_000001", Cell{268, 27, 114})
 }
 
@@ -104,23 +104,22 @@ func TestPondBreach(t *testing.T) {
 func TestWaterIsConserved(t *testing.T) {
 	for _, c := range []struct {
 		name  string
-		feet  Cell
-		digs  []Cell
+		open  func(testing.TB, *State, System)
 		ticks int
 	}{
-		{"pond bank", Cell{277, 16, 266}, []Cell{{277, 16, 265}}, 50},
-		{"enclosed pit", Cell{269, 28, 114}, []Cell{{268, 26, 114}, {268, 27, 114}}, 50},
+		{"pond bank", func(t testing.TB, s *State, l System) {
+			placeCreature(t, s, "ent_000001", Cell{277, 16, 266})
+			digCell(t, s, l, "ent_000001", Cell{277, 16, 265})
+		}, 50},
+		{"enclosed pit", enclosedPit, 50},
 		// G2 to rest: the probe-measured rest is 1,661 water steps after the
 		// dig; 9,000 ticks cover it with 120 quiet steps to spare.
-		{"lake breach", breachFeet, []Cell{breachDig}, 9000},
+		{"lake breach", breach, 9000},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			s := islandState(t)
 			checked := ledgerChecked{t: t, start: finiteLiters(s)}
-			placeCreature(t, s, "ent_000001", c.feet)
-			for _, d := range c.digs {
-				digCell(t, s, checked, "ent_000001", d)
-			}
+			c.open(t, s, checked)
 			step := scheduledSteps(t, s, checked, ActionSystem{})
 			for range c.ticks {
 				step()

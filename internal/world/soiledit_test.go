@@ -213,12 +213,15 @@ func TestW3DigDries(t *testing.T) {
 		}
 		return out
 	}
-	advance(2999)
+	// Start on saturated loam at 2999, before soil dries it at 3000.
+	advance(2998)
 	cmd := workCommand(s, "cmd_soildries", digAction(15, 2, 6))
 	if o := s.SubmitAction(cmd, &StepOutput{}); o.Status != contracts.ActionStatusAccepted {
 		t.Fatalf("saturated dig refused: %+v", o)
 	}
 	done := s.actions[0].DoneAt
+	advance(2999)
+	requireOutcome(t, outcomeOf(t, s, cmd.CommandID), contracts.ActionStatusRunning, "")
 	advance(done - 1)
 	bed, _ := s.FieldAt(Cell{15, 2, 6})
 	if bed.WaterML >= bed.CapacityML {
@@ -318,7 +321,8 @@ func TestW3CompostSupports(t *testing.T) {
 		{"upper face", "stone", "dirt", Cell{15, 3, 6}, 25, 0},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			s := soilEditState(t, 0, map[Cell]contracts.BlockMaterialSlug{{15, 2, 6}: "air", {15, 1, 6}: tc.below, {15, 3, 6}: tc.above}, false)
+			// Leave the south face open for excavation under the upper bed.
+			s := soilEditState(t, 0, map[Cell]contracts.BlockMaterialSlug{{15, 2, 6}: "air", {15, 1, 6}: tc.below, {15, 3, 6}: tc.above, {15, 2, 7}: "air"}, false)
 			soilAction(t, s, gatherAction("scn_000001"), stack("block.compost", 1))
 			soilAction(t, s, buildAction("block.compost", 15, 2, 6))
 			if got, ok := s.FieldAt(tc.receiver); !ok || got.Nutrients != 25+s.WaterBudget().OpeningNutrients {
