@@ -58,8 +58,8 @@ On macOS, Postgres needs `wal_sync_method = fsync_writethrough` for its commits 
 | `contracts/**`, `generated/**`, `packages/contracts/**`, `tools/contractgen/**`, `tests/contracts/**` | Foundation / architecture owner | All contract edits. Others file a request. |
 | `go.mod`, `go.sum`, `package.json`, `pnpm-workspace.yaml`, `pnpm-lock.yaml`, `tsconfig.base.json`, `mise.toml`, `Makefile`, `.github/**`, `.gitignore`, `.env.example`, `config/pricing.example.json` | Foundation | Request dependency additions here. Package-level `package.json` deps belong to the package owner, but lockfile changes are merged by the foundation owner. |
 | `AGENTS.md` (and `CLAUDE.md`, a symlink to it), `docs/architecture.md`, `docs/adr/**` | Foundation | New ADRs come in through review. Edit `AGENTS.md` only; never replace the symlink with a copy. |
-| `docs/wiki/**` | Foundation | VitePress field guide. Refresh its roadmap and architecture pages when a plan lands. |
-| `docs/reviews/**` | Foundation | Dated review and study records with their evidence links. |
+| `docs/wiki/**` | Integration (Wave 2) | VitePress field guide. Carries release evidence with the plan ledgers; refresh its roadmap and architecture pages when a plan lands. |
+| `docs/reviews/**` | Integration (Wave 2) | Dated review and study records with their evidence links. |
 | `internal/world/**`, `internal/blocks/**`, `worlds/**` | Wave 1A (world engine) | `worlds/**` covers the installed `worlds/island` and the World Lab layouts in `worlds/fieldlab`. `worlds/island/manifest.json` spatial values need 3D-lead sign-off (ADR 0003). `internal/blocks` implements the ADR 0012 codec and fingerprints; keep it in step with the TypeScript codec in `packages/contracts` (foundation). |
 | `cmd/worldlab/**` | Lab (World Lab, W7) | Headless experiments and the private lab viewer server. Reuses the world kernel; never opens an operator store. |
 | `internal/store/**` | Wave 1B (persistence) | Add migrations as new files; never edit an applied migration. |
