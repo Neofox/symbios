@@ -16,7 +16,7 @@ Read this file, `docs/architecture.md`, `docs/adr/` and `contracts/README.md` be
 
 ## Block world base (2026-12-08) and world-first phases
 
-The plans of the [block world roadmap](docs/superpowers/plans/2026-12-08-block-world-roadmap.md) and the phases of the [world-first plan](docs/superpowers/plans/2026-12-10-world-first.md) (W0–W7 and their execution plans; W1 through W4.1 so far) are built by one executor, so the ownership table below and ground rule 1 ("Stay inside your paths", contract changes through the foundation owner) do not apply to them. Their contract changes are made in place under [ADR 0012](docs/adr/0012-block-world.md). Every other rule here still holds. The design is in the [block world spec](docs/superpowers/specs/2026-12-08-block-world-design.md).
+The plans of the [block world roadmap](docs/superpowers/plans/2026-12-08-block-world-roadmap.md) and the phases of the [world-first plan](docs/superpowers/plans/2026-12-10-world-first.md) (W0–W7 and their execution plans; W1 through W5 so far) are built by one executor, so the ownership table below and ground rule 1 ("Stay inside your paths", contract changes through the foundation owner) do not apply to them. Their contract changes are made in place under [ADR 0012](docs/adr/0012-block-world.md). Every other rule here still holds. The design is in the [block world spec](docs/superpowers/specs/2026-12-08-block-world-design.md).
 
 ## Commands
 
@@ -42,6 +42,7 @@ Run once: `mise install && pnpm install --frozen-lockfile`
 | One Go package / one TS package | `go test ./internal/world/` / `pnpm --filter @symbios/mind test` |
 | Private World Lab viewer | `go run ./cmd/worldlab view -case irrigation -arm treatment` (flags `-case`, default `island`; `-arm`; `-seed`; `-results DIR` for a recorded vegetation arm; `-port`, default 8091), then in another terminal `pnpm --filter @symbios/web dev --config src/scene/dev/lab.vite.ts --port 5174` and open `http://127.0.0.1:5174/?stream=lab&quality=balanced` |
 | Headless vegetation run and its independent check | `go run ./cmd/worldlab vegetation -case lineage -seed 20261208 -out <new dir>` (cases `lineage`, `competition`, `grove`, `geometry`, `products`, `scale`, `forest-island`, `forest-basins`; optional `-arm`, `-ticks`, `-sample-every`, `-inputs-only`), then `go run ./cmd/worldlab verify-vegetation -out <dir>` (add `-csv <new file>` for daily metrics). Only a zero exit counts. |
+| Headless geology and gathering | `go run ./cmd/worldlab geology -case prospect -seed 20261207` (also `gather` and `scarcity`). [Checks and viewer](docs/reviews/2026-12-14-geology.md) |
 | Other headless World Lab runs | `go run ./cmd/worldlab hydrology -case <name> -out <new dir>` and `go run ./cmd/worldlab weather -ticks N -sample-every N -csv <new file> -summary <new file>`. Run `go run ./cmd/worldlab` for the usage line and `<subcommand> -h` for flags. |
 | Historical W4 Freeze 2 checker | `bash scripts/verify-vegetation.sh [--freeze \| --csv-dir <new dir>] <dir>`. It pins the Freeze 2 inputs; run it from checkout `1aa7485` as the [README](README.md) describes, not on current `main`. |
 | Build or preview the wiki | `sh docs/wiki/run.sh build` (or `sh docs/wiki/run.sh dev`) |

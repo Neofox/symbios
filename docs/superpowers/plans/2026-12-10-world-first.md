@@ -1,12 +1,12 @@
 # World-first plan — a living world before the creature mind
 
-**Status · 14 December 2026.** W0 through [W3.1](2026-12-12-world-3-1-foundation.md#final-review-and-verification) are complete. The W4 implementation, W4.1 and the [repository review](../../reviews/2026-12-13-repository-review.md) are on `main`. The ecological gate remains open after [Freeze 2 validation](2026-12-12-world-4-calibration.md#freeze-2-basins) and the [matched W4.1 study](../../reviews/2026-12-13-nutrients.md), including the drainage follow-ups: [transport](../../reviews/2026-12-13-transport.md), [glade](../../reviews/2026-12-13-glade.md), [outlets](../../reviews/2026-12-13-water.md), [shallow pools](../../reviews/2026-12-13-shallow.md) and [routing speed](../../reviews/2026-12-14-routing.md). Production runs soil law 4 and liquid law 8 with checkpoint format 13 after the [post-W4 review corrections](../../adr/0016-w4-review-corrections.md). World Lab is already available for [private experiments in 3D](../../wiki/lab.md). Each subsequent phase needs its own reviewed execution plan. Jérôme approved this direction on 10 December 2026.
+**Status · 14 December 2026.** W0 through [W3.1](2026-12-12-world-3-1-foundation.md#final-review-and-verification) are complete. The W4 implementation, W4.1 and the [repository review](../../reviews/2026-12-13-repository-review.md) are on `main`. The ecological gate remains open after [Freeze 2 validation](2026-12-12-world-4-calibration.md#freeze-2-basins) and the [matched W4.1 study](../../reviews/2026-12-13-nutrients.md), including the drainage follow-ups: [transport](../../reviews/2026-12-13-transport.md), [glade](../../reviews/2026-12-13-glade.md), [outlets](../../reviews/2026-12-13-water.md), [shallow pools](../../reviews/2026-12-13-shallow.md) and [routing speed](../../reviews/2026-12-14-routing.md). W5 retains soil law 4 and liquid law 8 from the [post-W4 review](../../adr/0016-w4-review-corrections.md) and requires [checkpoint 14](../../adr/0017-geology.md). World Lab is already available for [private experiments in 3D](../../wiki/lab.md). Each subsequent phase needs its own reviewed execution plan. Jérôme approved this direction on 10 December 2026.
 
 > **For agentic workers:** this plan is an approved direction document, not an execution plan. Do not implement a phase from it directly: each phase W1-W7 first becomes its own execution plan in the style of plans 1-5 (spec, tasks with checkboxes, gate, ledger), run in task order with a fresh implementer per task. A task reviewer goes only to the tasks where a bug would stay silent (simulation core, merges and splits, incremental viewer state), not to schema, wiring or gate tasks. Every phase ends with a whole-branch review. No Fable agents. Every phase ends with `make test` and `make smoke` green. Phases that touch the store also run `make db-test` against a local Postgres.
 
 **Sources** — `docs/architecture.md` §2, §4, §12; `docs/brainstorming/Symbios Cognitive Architecture and Emergent Intelligence.md`; `docs/brainstorming/Symbios Core Architecture and Agent Implementation Plan.md`; `docs/brainstorming/Symbios Universe Engine Ecology and World Lab.md`; `docs/superpowers/plans/2026-12-08-block-world-roadmap.md`; `docs/superpowers/plans/2026-12-10-block-world-5-water.md`; `docs/adr/0012-block-world.md`; `docs/adr/0011-shared-island-terrain.md`; `docs/adr/0004-action-lifecycle-and-determinism.md`; `worlds/island/manifest.json`; `worlds/island/entities.json`.
 
-**Running today.** Production, replay and World Lab advance the same Go systems. Weather, soil and vegetation run every 3,000 ticks, rain and liquid flow every five, and actions every tick. File and PostgreSQL stores recover checkpoints and replay the event log. Memory is ephemeral. The scripted creature can `move_to`, `craft`, `clear`, `gather`, `dig` and `build_block`. Production does not yet call `MindClient.Decide`.
+**Running today.** Production, replay and World Lab advance the same Go systems. Weather, soil and vegetation run every 3,000 ticks, rain and liquid flow every five, and resources followed by actions every tick. File and PostgreSQL stores recover checkpoints and replay the event log. Memory is ephemeral. The scripted creature can `move_to`, `craft`, `clear`, `gather`, `dig` and `build_block`. Production does not yet call `MindClient.Decide`.
 
 ## 1. Goal and ordering principle
 
@@ -188,30 +188,31 @@ Protocol 4.1.0 and checkpoint format 9 deliver four-region weather. Two creature
 
 ### W5 — Resource depth and geology (materials as a system, not a list)
 
-**14 December 2026 · [Approved design](../specs/2026-12-14-world-5-geology-design.md) · [Execution plan](2026-12-14-world-5-geology.md).** Jérôme lifted the hold on W5. Build the ground, deposits and gathering first, then measure their ecological effects before considering changes to the simulation. W4 acceptance remains open. The design starts from protocol 6.0.0 and checkpoint 13.
+**14 December 2026 · [Approved design](../specs/2026-12-14-world-5-geology-design.md) · [Execution plan](2026-12-14-world-5-geology.md).** Jérôme lifted the hold on W5. Build the ground, deposits and gathering first, then measure their ecological effects before considering changes to the simulation. W4 acceptance remains open. The [integration record](../../reviews/2026-12-14-geology.md) freezes settings for the comparison.
 
 **Goal** — The island has places worth going to, and digging in the right place matters.
 
-**Systems** — Subsoil layering made real (not just converter visual bands). Mineral veins as sparse, seeded, finite deposits. Erosion and deposition as slow, bounded processes if cheap; otherwise defer erosion to a later phase and say so. Resource-entity `gather` (carried from plan 4 to Wave 1A) lands here: entities with `resource` quantity and `regenPerHour` actually regenerate, and `gather` from an entity is permitted with the same validation as scenery gather. This unblocks `material.twig` and `food.berry`, which are currently unreachable.
+**Systems** — The Go build generates finite veins in the opening blocks. Digging requires a visible face and the admitted material. Named plants own their crops, finite props consume a use and only explicitly renewable non-plant nodes regenerate on the simulation clock.
 
 **Tasks**
 
-- [ ] Vein generation: seeded, deterministic, finite deposits
-- [ ] Subsoil layering as world state, not converter visuals
-- [ ] Entity `gather` with regeneration (`regenPerHour`)
-- [ ] Erosion and deposition: implement if cheap, otherwise record the deferral
+- [x] Seeded, finite mineral veins
+- [x] Subsoil layers in the block volume
+- [x] Entity gathering, including a private renewable driftwood source
+- [x] Defer erosion and deposition. Moving beds must preserve support, water, nutrients, occupancy and durable history.
+- [ ] Compare ecological effects and complete whole-branch review.
 
-**Lava (option).** Plan 5's liquid core is generic: a liquid is a `BlockMaterial` with `liquid` rules (`minDepthMm`, `spillHeadMm`, `lipLitersPerTick`, `stepTicks`, `wets`), and plan 5 task 7 proves it with a second test liquid. Lava, if wanted, is a new material with its own rules (slower `stepTicks`, `wets` false) and its own look in `LIQUID_LOOKS`; contact with water (cooling to stone) would be a new rule, decided then.
+**Lava (deferred).** Plan 5's liquid core is generic: a liquid is a `BlockMaterial` with `liquid` rules (`minDepthMm`, `spillHeadMm`, `lipLitersPerTick`, `stepTicks`, `wets`), and plan 5 task 7 proves it with a second test liquid. Lava, if wanted, is a new material with its own rules (slower `stepTicks`, `wets` false) and its own look in `LIQUID_LOOKS`; contact with water (cooling to stone) would be a new rule, decided then.
 
 **Materials unlocked** — Gravel, limestone, granite, sandstone, salt, sulfur, coal, metal ore (iron ore as a distinct ore, not generic `block.ore`), gemstone (rare, decorative only, no functional use, to test whether the mind invents a use). Clay variants and peat.
 
 **Creature options unlocked** — Prospecting, quarrying, choosing a settlement near a resource, trade-offs between depleting a vein and travelling further, seasonal access (a clay bank under water in the wet season).
 
-**Contracts and version impact** — W4 already supplies species, nearest materials and visible resource fill. W5 needs geology and renewable supply rules, a gather target covering entities and scenery, and visible product choices for named plants. See the design for the proposed version changes.
+**Contracts and version impact** — W4 already supplies species, nearest materials and visible resource fill. W5 adds geology and supply rules, gathers from entities and scenery, and visible product choices for named plants. Protocol 7.0.0, checkpoint 14, block format 2, resources law 1 and actions law 4 require a fresh store.
 
 **Determinism and perf risks** — Finite veins must be accounted (no duplication through dig, build, and craft). Vein generation must be seeded and deterministic. Do not make the whole island uniform, or prospecting is meaningless.
 
-**Gate** — A prospecting walk finds distinct deposits in distinct places. Depleting a vein is permanent in that world. `block.ore` has a downstream use (see §4, chain 6).
+**Gate** — A prospecting walk finds distinct deposits in distinct places. Depleting a vein is permanent in that world. `block.ore` has a downstream use through sorting to `block.iron_ore` and crafting `block.iron_mosaic`. Smelting waits for W6.
 
 ### W6 — Crafting and combination depth (stations, tools, multi-step chains)
 
@@ -336,7 +337,7 @@ All chains use only world systems from §2. Station is named where required; sta
 - `Observation.water` reports nearby water surfaces within vision range. `KnownPlaces` and `RecentEvents` remain empty pending creature memory and event selection. Use only what the creature has learned. Preserve deterministic ordering and the bounds of 8 visible water bodies, 32 visible entities, 32 known places and 16 recent events.
 - Events: one durable `blocks_changed` with cause `flow` per step (plan 5 W11), plus typed `WorldEvent` records with durable monotonic sequence, tick, wall time, world ID, actor and subject IDs, typed payload, and correlation ID, as specified in Architecture §3. Do not invent a second event shape in the world phase.
 - Action kinds: implement the world-side handlers for `inspect`, `place`, `plant`, `water`, `eat`, `drink`, `rest`, `sleep`, and `wait` in W6 (world validation, duration, outcomes, and event emission), but leave the need effects and the mind's choice of when to use them to the creature phase. `availableActions` must list only kinds the manifest defines and Go implements (the current `observe.go` rule). Do not list a kind the mind cannot actually perform.
-- Affordances: keep entity and scenery affordances (inspect, gather, eat, drink, sleep, rest, water) as data in the bundle, and keep `gather` from entities refused until W5, then permit it with the same validation as scenery gather. Do not make an affordance decorative after W6.
+- Affordances: keep entity and scenery affordances (inspect, gather, eat, drink, sleep, rest, water) as data in the bundle, and validate `gather` against the visible entity or scenery owner. Do not make an affordance decorative after W6.
 - Recipes: show only recipes whose station and ingredients are perceptibly available, per the no-leak rule in §1.1. The material-property table (nutrition, fuel, heat, hardness, buoyancy, edibility) is world data; the mind's knowledge of a recipe is a learned belief, not a world dump.
 - Capability registry: keep the authoritative registry shape from Cognitive §12 (typed inputs and outputs, effect class, version, allowed targets, quotas, approval rules) as a world-side registry, even if only one creature exists. Discovery is a mind event; existence is a world fact.
 - Budget and grant shape: keep `DecisionRequest` and `DecisionProposal` contracts unchanged in the world phase. Do not change the mind interface to fit a world system.
@@ -414,3 +415,4 @@ The following notes preserve the original questions and branch state. See the ph
 - [x] 2026-12-14 · Jérôme chose to proceed with W5 before further ecology work. The 13 December hold is lifted. Keep the original basin criteria and evidence.
 - [ ] W4 · Verify the release gate on both landscapes and complete whole-branch review.
 - [x] 2026-12-14 · Jérôme approved the [W5 design](../specs/2026-12-14-world-5-geology-design.md) at `d4304df` for planning and implementation. Follow the [execution plan](2026-12-14-world-5-geology.md).
+- [x] 2026-12-14 · [W5 integration](../../reviews/2026-12-14-geology.md) froze the installed geology. A mined seam stayed empty after a season. A selected ridge supported a year-two twig harvest. The W4 gate remains open.

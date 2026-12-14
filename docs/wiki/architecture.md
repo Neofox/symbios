@@ -12,7 +12,7 @@ Pick a path to follow it through the system.
 
 ## The Go runtime
 
-The runtime loads the installed world and bundle, then advances the [scheduled kernel](/how-it-works) one tick at a time. It accepts commands, validates them against the world and serves the observer API. Live play, recovery and World Lab all use the same kernel, so a result in the lab is a result for the island.
+The runtime loads the installed world and bundle, then advances the [scheduled kernel](/how-it-works) one tick at a time. It accepts commands, validates them against the world and serves the observer API. Live play, recovery and World Lab share this kernel. A small experimental layout can have very different drainage from the island. Compare the inputs when interpreting a result.
 
 ## What an observer sees
 
@@ -25,6 +25,8 @@ A creature gets a much smaller [observation](/actions): what it can see from whe
 Live actions come from command files today. The standalone TypeScript Mind can propose a plan. Its rules put immediate needs first, then available work, then waiting. It calls a model only with a configured provider and a budget grant. Scheduling live decisions in the runtime, and long-term memory, are still to come.
 
 ## What survives a restart
+
+W5 needs protocol 7.0.0, checkpoint 14 and a fresh store. Keep earlier saves with their matching runtime and bundle. Go saves the material of a dig in progress and any credit toward a node’s next item. Loading a save never generates fresh deposits.
 
 Choose a store:
 

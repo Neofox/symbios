@@ -12,7 +12,7 @@ After `mise install` and `pnpm install --frozen-lockfile`, run `mise exec -- sh 
 
 ## Status
 
-**14 December 2026 · [W5 geology is in design](docs/superpowers/specs/2026-12-14-world-5-geology-design.md).** Work on ground layers, finite deposits and gathering can proceed while the W4 gate stays open. In the [latest basin comparison](docs/reviews/2026-12-14-basins.md), all five original layouts missed succession. All five passed with experimental outlets. After W5, compare how the new ground affects flooding and tree recovery before tuning the ecology.
+**14 December 2026 · [W5 geology settings are frozen for comparison](docs/reviews/2026-12-14-geology.md).** The scripted creature mined an iron seam, made a mosaic and found the cut empty a season later. A separate [two-year experiment](docs/superpowers/evidence/2026-12-14-w5/scarcity.md) recorded four twig harvests and 116 shortages. W5 still needs its ecological comparison and whole-branch review. In the [latest basin comparison](docs/reviews/2026-12-14-basins.md), all five original layouts missed succession. All five passed with experimental outlets. Keep the W4 criteria fixed.
 
 **13 December 2026 · W4 vegetation is on `main`. Its ecological release gate remains open.** Freeze 2 passed all 130 controls and three island runs. All three basin runs missed the established offspring requirement. The first basin run and its repeat also failed to restore tree dominance in the gap. See the [release decision](docs/superpowers/plans/2026-12-12-world-4-vegetation.md#release-decision) and [basin evidence](docs/superpowers/plans/2026-12-12-world-4-calibration.md#freeze-2-basins).
 
@@ -33,13 +33,13 @@ In World Lab, [follow a carrot and its fertile offspring](docs/wiki/lab.md#follo
 The historical [W3.1 checks](docs/superpowers/plans/2026-12-12-world-3-1-foundation.md#final-review-and-verification) matched W3 across 96 CSVs and 24 event digests. Water and nutrients balanced at every one of 28,517 samples. The repeat covered ten controlled cases, two years in the alternate basins and 60,000 ticks on Genesis Island.
 
 - [W3.1](docs/superpowers/plans/2026-12-12-world-3-1-foundation.md) requires regional weather and ground fields in every world. The Go kernel runs the same laws for live ticks, recovery and private experiments.
-- **W4.1 requires checkpoint 13, soil law 4 and liquid law 8.** Protocol 6.0.0 and block format 2 are unchanged. Upgrade the runtime, mind and viewer together. Reload open viewers. Start with a new file store or a new PostgreSQL database. There is no migration. [Recovery rules](contracts/README.md#compatibility-policy)
+- **W5 requires protocol 7.0.0 and checkpoint 14.** Block format 2 stays the same. Upgrade the runtime, mind and viewer together. Reload open viewers. Start with a new file store or a new PostgreSQL database. There is no migration. [Recovery rules](contracts/README.md#compatibility-policy)
 - The [world-first roadmap](docs/superpowers/plans/2026-12-10-world-first.md) covers the block world, durable history, weather and hydrology. The [W4 record](docs/superpowers/plans/2026-12-12-world-4-calibration.md) separates calibration from release evidence.
 - The creature mind is **not wired up yet**. The mind service exists and works standalone, but the runtime does not call it in production, so the creature currently acts from scripted command files only.
 
 ## How it works
 
-The Go runtime owns the deterministic simulation and the voxel world. At the installed 100 ms step, actions run every tick, rain and water every five ticks, and weather, soil and vegetation every 3,000 ticks. The soil step allocates water and nutrients among competing roots. Plants then grow, disperse seeds, wither or return litter to the soil. A gap can remain empty. The standalone TypeScript Mind uses deterministic rules unless an inference provider is enabled and the request carries a budget grant. A failed inference returns a failure with usage. The web app streams world state and renders it in Three.js. A file store or PostgreSQL keeps durable history. With no store or database configured, the runtime keeps history in memory until shutdown. All processes use Go or TypeScript bindings generated from `contracts/v1` and require an exact protocol match.
+The Go runtime owns the deterministic simulation and the voxel world. At the installed 100 ms step, resources run before actions every tick, rain and water every five ticks, and weather, soil and vegetation every 3,000 ticks. The soil step allocates water and nutrients among competing roots. Plants then grow, disperse seeds, wither or return litter to the soil. A gap can remain empty. The standalone TypeScript Mind uses deterministic rules unless an inference provider is enabled and the request carries a budget grant. A failed inference returns a failure with usage. The web app streams world state and renders it in Three.js. A file store or PostgreSQL keeps durable history. With no store or database configured, the runtime keeps history in memory until shutdown. All processes use Go or TypeScript bindings generated from `contracts/v1` and require an exact protocol match.
 
 ```
 Live observer  <--- HTTP and WebSocket ---> Go runtime ---> memory, files or PostgreSQL
@@ -55,7 +55,7 @@ Standalone Mind <--- decision requests ---- test clients
 | Web observer (Vite dev) | `127.0.0.1:5173` |
 | PostgreSQL (Docker Compose) | `127.0.0.1:5432` |
 
-Genesis Island (`worlds/island`) has 512 × 80 × 512 half-metre blocks and 26 materials. The smaller Field garden (`worlds/fieldlab`) supplies the seed data for controlled World Lab layouts.
+Genesis Island (`worlds/island`) has 512 × 80 × 512 half-metre blocks and 40 materials. The smaller Field garden (`worlds/fieldlab`) supplies the seed data for controlled World Lab layouts.
 
 ## Quickstart
 
@@ -76,23 +76,24 @@ mise exec -- pnpm --filter @symbios/web dev
 
 To use local PostgreSQL, copy `.env.example` to a new `.env` if needed, configure the local password and start the database with `docker compose -f infra/compose.yaml --env-file .env up -d`. Set `SYMBIOS_DATABASE_URL` in the runtime shell to a fresh database before launching Go. Each running world uses one dedicated PostgreSQL writer connection in addition to the read pool. Keep credentials out of Git.
 
-For a durable W4.1 file store, start with a fresh directory and leave `SYMBIOS_DATABASE_URL` unset. The checkpoint interval accepts 1–600 ticks. At 10 Hz the default of 10 saves once a second. A 600-tick interval saves once a minute and reduces serialized checkpoint traffic by a factor of 60 at equal snapshot size. A restart can then replay up to 599 ticks of journaled history. Quiet ticks after the last durable record can be lost on a crash. The file store retains three checkpoints and keeps its event journal.
+For a durable W5 file store, start with a fresh directory and leave `SYMBIOS_DATABASE_URL` unset. The checkpoint interval accepts 1–600 ticks. At 10 Hz the default of 10 saves once a second. A 600-tick interval saves once a minute and reduces serialized checkpoint traffic by a factor of 60 at equal snapshot size. A restart can then replay up to 599 ticks of journaled history. Quiet ticks after the last durable record can be lost on a crash. The file store retains three checkpoints and keeps its event journal.
 
 ```sh
 mkdir -p .data
-store="$(mktemp -d .data/w41-store.XXXXXX)"
+store="$(mktemp -d .data/w5-store.XXXXXX)"
 echo "$store"
 SYMBIOS_STORE=file SYMBIOS_STORE_DIR="$store" \
   SYMBIOS_CHECKPOINT_EVERY_TICKS=600 mise exec -- go run ./cmd/runtime
 ```
 
-Keep the chosen directory path for subsequent restarts. If startup rejects a damaged journal, preserve the whole directory before investigating. See the [W4 checkpoint and recovery measurements](docs/reviews/2026-12-13-repository-review.md#file-checkpoint-work-and-restore).
+Keep the chosen directory path for subsequent restarts. If startup rejects a damaged journal, preserve the whole directory before investigating. See the [W5 checkpoint and recovery measurements](docs/reviews/2026-12-14-geology.md#cost-on-the-same-host).
 
-Watch the scripted creature walk to the oak, or dig and build:
+Run one script per fresh world. The [prospecting walk](docs/reviews/2026-12-14-geology.md#watch-the-cut) ends by recovering the mosaic.
 
 ```sh
-SYMBIOS_COMMAND_FILE=scripts/examples/walk-to-oak.json mise exec -- go run ./cmd/runtime
-SYMBIOS_COMMAND_FILE=scripts/examples/dig-and-build.json mise exec -- go run ./cmd/runtime
+SYMBIOS_STORE=memory SYMBIOS_COMMAND_FILE=scripts/examples/prospect.json mise exec -- go run ./cmd/runtime
+SYMBIOS_STORE=memory SYMBIOS_COMMAND_FILE=scripts/examples/walk-to-oak.json mise exec -- go run ./cmd/runtime
+SYMBIOS_STORE=memory SYMBIOS_COMMAND_FILE=scripts/examples/dig-and-build.json mise exec -- go run ./cmd/runtime
 ```
 
 Then look at the snapshot and event stream at `http://127.0.0.1:8080/v1/worlds/wld_island/snapshot` and `http://127.0.0.1:8080/v1/worlds/wld_island/events?after=0`.
@@ -121,7 +122,7 @@ mise exec -- go build -o "$out/worldlab" ./cmd/worldlab
 "$out/worldlab" view -case lineage -arm seeded -seed 20261208 -results "$out/check-lineage/seeded"
 ```
 
-For W4.1, run each case and use `verify-vegetation` as above. The [matched trials](docs/reviews/2026-12-13-nutrients.md) used liquid law 4. See the [current drainage checks](docs/reviews/2026-12-13-transport.md#reproduction) for commands and results.
+For the current vegetation checks, run each case and use `verify-vegetation` as above. The [matched trials](docs/reviews/2026-12-13-nutrients.md) used liquid law 4. See the [current drainage checks](docs/reviews/2026-12-13-transport.md#reproduction) for commands and results.
 
 **Historical W4 only.** To reproduce Freeze 2, use checkout `1aa7485` and the [release commands](docs/superpowers/plans/2026-12-12-world-4-vegetation.md#validation-after-freeze) in a new directory. Run `bash scripts/verify-vegetation.sh --freeze "$out"` before the first trial. The checker binds Freeze 2 to seed 20261208 for the controls and both repeated forests, and 20261220 for the held-out forests. After the runs, use `bash scripts/verify-vegetation.sh "$out"` to check every arm and compare the repeat histories. To keep independent daily tables, use `bash scripts/verify-vegetation.sh --csv-dir "$out-daily" "$out"` with a new output directory. The checker reports all failed comparisons and exits nonzero if any failed. Invalid opening or replay evidence stops verification before comparisons begin.
 
@@ -151,7 +152,7 @@ Smoke runs dig-and-build and breach on the installed opening, kills and restarts
 | `internal/budget` | LLM spend ledger, grants, settlement |
 | `apps/mind` | TypeScript cognition worker: OpenAI provider and rule-based fallback |
 | `apps/web` | Observer client: protocol client and Three.js voxel renderer |
-| `contracts/v1` | Versioned JSON Schemas, the single source of truth (protocol 6.0.0) |
+| `contracts/v1` | Versioned JSON Schemas, the single source of truth (protocol 7.0.0) |
 | `generated`, `packages/contracts` | Generated Go and TypeScript bindings, never hand-written |
 | `worlds/island`, `worlds/fieldlab` | Island and field experiment inputs |
 | `cmd/worldlab` | Private viewer, weather diagnostics, hydrology and vegetation trials |
@@ -170,7 +171,7 @@ The [world-first roadmap](docs/superpowers/plans/2026-12-10-world-first.md) sepa
 | W3 · Hydrology | Complete | Soil, groundwater, runoff and plant response |
 | W3.1 · Foundation | Complete | Required climate and soil, one rain budget and strict recovery |
 | W4.1 · Vegetation | Nutrient model revised, basin gate open | Seed supply, growth, competition, harvests and forest succession |
-| W5 · Geology | In design | Ground layers, finite veins, prospecting and entity gathering |
+| W5 · Geology | Settings frozen, comparison and review pending | Ground layers, finite veins, prospecting and entity gathering |
 | W6 · Crafting | Planned | Stations, tools and multi-step recipes |
 | W7 · World Lab | In progress alongside the other phases | Experiments, replay and 3D inspection work. Vegetation charts track recorded samples. General charts and arbitrary forks remain. |
 

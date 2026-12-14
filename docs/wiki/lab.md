@@ -7,7 +7,7 @@ import IrrigationComparison from './components/IrrigationComparison.vue'
 
 <p class="lede">World Lab runs the island’s own Go systems in private, isolated worlds. It can pause, step, run thousands of times faster than real time, and jump back to an earlier tick. Nothing it does reaches the live island. Most recordings on this site come from it.</p>
 
-The lab has two halves. A **headless runner** (`worldlab`) plays an experiment to the end and writes CSV and JSON. A **3D viewer** lets you watch the same experiment and probe any bed for its exact water, soil, light and plant readings, which a creature never sees.
+The lab has two halves. A **headless runner** (`worldlab`) plays an experiment to the end and writes evidence to files or the terminal. A **3D viewer** lets you watch the same experiment and probe any bed for its exact water, soil, light and plant readings, which a creature never sees.
 
 ## One dig, two outcomes
 
@@ -25,6 +25,27 @@ mise exec -- pnpm --filter @symbios/web dev --config src/scene/dev/lab.vite.ts -
 ```
 
 Open the [local lab viewer](http://127.0.0.1:5174/?stream=lab&quality=balanced), enter a tick, select **Go**, then click a bed to probe it. Restart Go with `-arm control` and choose **Tools → Reconnect** to compare. Other cases include `pulse`, `wetland`, `island` and the vegetation trials `lineage`, `grove` and `forest-basins`.
+
+## What grows back?
+
+The orange seam sits just below the grass. The second view shows the same bank after the walker takes all three iron blocks. These are separate first-day runs from the same opening, seen through the live observer.
+
+<div class="pair">
+  <figure><img src="../superpowers/evidence/2026-12-14-w5/iron-intact.png" alt="Three orange iron blocks in the bank." loading="lazy" /><figcaption>The wall script leaves the seam intact.</figcaption></figure>
+  <figure><img src="../superpowers/evidence/2026-12-14-w5/iron-depleted.png" alt="A hole in the bank where the orange seam was." loading="lazy" /><figcaption>The prospecting script leaves a hole.</figcaption></figure>
+</div>
+
+Run these headless experiments from the repository root. Each compares an uninterrupted walk with one resumed from a checkpoint. Check for a zero exit and the final `verified` lines.
+
+```sh
+mise exec -- go run ./cmd/worldlab geology -case prospect -seed 20261207
+mise exec -- go run ./cmd/worldlab geology -case gather -seed 20261207
+mise exec -- go run ./cmd/worldlab geology -case scarcity -seed 20261207
+```
+
+- **Prospect** follows the island walker to coal and iron. It empties a three-block iron seam and returns a season later. All three cells are still air.
+- **Gather** takes one berry and six twigs and makes a stool. A separate lab world compares a finite supply with driftwood that gains one log every two simulated hours, up to two.
+- **Scarcity** visits one oak daily for two years. Four visits yielded 20 twigs each and 116 found none. The final harvest grew in year two. Earlier plots flooded and lost the tree. The [evidence](/roadmap#plans-and-evidence) includes every attempt on the selected ridge.
 
 ## Experiments on this site
 

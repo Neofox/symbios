@@ -18,14 +18,14 @@ import { withBase } from 'vitepress'
   <div class="done"><strong>W2</strong><span>Weather</span></div>
   <div class="done"><strong>W3</strong><span>Soil and hydrology</span></div>
   <div class="open"><strong>W4</strong><span>Vegetation · gate open</span></div>
-  <div class="ongoing"><strong>W5</strong><span>Geology · in design</span></div>
+  <div class="ongoing"><strong>W5</strong><span>Geology · settings frozen</span></div>
   <div class="hold"><strong>W6</strong><span>Crafting depth</span></div>
   <div class="ongoing"><strong>W7</strong><span>World Lab · ongoing</span></div>
 </div>
 
-**W5 geology is in design.** The aim is to make location matter. A creature should be able to spot a seam in a bank, dig it out and come back next season to find it still empty. It should also be able to gather berries and twigs from living plants.
+**The island has finite veins.** The scripted creature spotted coal in limestone and iron in granite. It emptied one iron seam and found the same cut a season later. In [World Lab](/lab#what-grows-back), an oak produced more twigs after harvest. The geology settings are frozen for comparison. The phase still needs its ecological measurements and final review.
 
-**The W4 vegetation gate stays open.** The island keeps its mix of species, but trees rarely reclaim a cleared gap in the test basins in time. Once W5 is in place, we’ll compare how long the ground stays flooded and whether trees return before considering any changes to the ecology.
+**The W4 vegetation gate stays open.** The island keeps its mix of species, but trees rarely reclaim a cleared gap in the test basins in time. We’ll compare how long the ground stays flooded and whether trees return before considering any changes to the ecology.
 
 ## Why the gate is still open
 
@@ -62,7 +62,7 @@ Draining the valleys and widening the map, in separate experiment plots, kept th
 
 | Area | Today | Next proof |
 | --- | --- | --- |
-| Ecology | Plants live on their own. The basin gate is open. | Build W5, then measure flooding and succession against the original ground. Keep the W4 criteria fixed. |
+| Ecology | Plants live on their own. The basin gate is open. | Measure flooding and succession against the original ground. Keep the W4 criteria fixed. |
 | Persistence | PostgreSQL and the file store save events, commands and checkpoints together. A restart replays to the same state. | A recoverable seven-day run on the host machine. |
 | World Lab | Probes, pause, step, speed-up, replay and population charts. | Charts for every field and forks of any run. |
 | Creature | Sees local cues and runs scripted actions. A standalone Mind can propose plans. | A self-chosen goal that survives a restart and guides another action. |

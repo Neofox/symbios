@@ -6,6 +6,10 @@ const worldFile = 'worlds/island/manifest.json'
 const assetFile = 'assets/runtime/manifest.json'
 const replayFile = 'contracts/v1/fixtures/streams/breach-the-lake.jsonl'
 const resilience = [
+  ['docs/reviews/2026-12-14-geology.md', 'W5 geology settings, witnessed digs and recovery checks'],
+  ['docs/superpowers/evidence/2026-12-14-w5/benchmarks.csv', '84 benchmark samples before and after W5'],
+  ['docs/superpowers/evidence/2026-12-14-w5/scarcity.md', 'Two years of twig harvests and depleted seams'],
+  ['docs/superpowers/evidence/2026-12-14-w5/scarcity.csv', 'All 120 daily harvest attempts'],
   ['docs/superpowers/specs/2026-12-14-world-5-geology-design.md', 'W5 ground layers, finite deposits and gathering design'],
   ['docs/reviews/2026-12-14-basins.md', 'Basin succession with and without an outlet under liquid law 8'],
   ['docs/superpowers/evidence/2026-12-14-basins.csv', 'Ten matched basin runs and verification results'],

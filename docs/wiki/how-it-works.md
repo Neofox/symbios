@@ -12,6 +12,7 @@ Fast systems run often and do little work each time. Slow systems run rarely and
 
 <TickSchedule />
 
+- **Resources** run just before actions every tick. A renewable node can fill in time for a gather on that tick. It earns nothing while full. Plants grow their own products during the vegetation step.
 - **Actions** run every tick. Go moves the creature and resolves its actions, checking reach, inventory and targets each time.
 - **Rain** and **liquids** run on the short cadence. Rain that fell since the last step enters the ground. Water then soaks in, runs off, pools and spills. See [Water](/water).
 - **Weather**, **soil** and **vegetation** run on the long cadence. Each weather region draws new conditions. Roots share water and nutrients. Plants grow, seed, age and decay. See [Time and weather](/weather) and [Soil and plants](/plants).
