@@ -414,7 +414,7 @@ func TestClearAndGatherRefusals(t *testing.T) {
 		{"clear_rock", nil, clearAction("scn_000003"), contracts.ActionReasonCodeNotClearable},
 		{"clear_far", nil, clearAction("scn_000004"), contracts.ActionReasonCodeTargetOutOfRange},
 		{"clear_full", full, clearAction("scn_000001"), contracts.ActionReasonCodeInventoryFull},
-		{"gather_entity", nil, contracts.ActionParams{GatherParams: &contracts.GatherParams{TargetEntityID: &other}}, contracts.ActionReasonCodeNotPermitted},
+		{"gather_creature", nil, contracts.ActionParams{GatherParams: &contracts.GatherParams{TargetEntityID: &other}}, contracts.ActionReasonCodeNotGatherable},
 		{"gather_unknown", nil, gatherAction("scn_000099"), contracts.ActionReasonCodeUnknownTarget},
 		{"gather_cleared", clearFirst("scn_000002"), gatherAction("scn_000002"), contracts.ActionReasonCodeAlreadyCleared},
 		{"gather_tree", nil, gatherAction("scn_000001"), contracts.ActionReasonCodeNotGatherable},

@@ -76,7 +76,7 @@ func observe(s *State, id contracts.EntityID) (contracts.Observation, observeCos
 	}
 	obs.Blocks.Nearby, cost.CellReads = s.nearbyBlocks(from)
 	obs.Blocks.Nearest, cost.Pages = s.nearestMaterials(from)
-	obs.Scenery, cost.Props = s.observedScenery(from)
+	obs.Scenery, cost.Props = s.observedScenery(&self)
 	obs.Water, cost.WaterColumns = s.observedWater(from, feet)
 	return obs, cost, nil
 }
@@ -293,7 +293,8 @@ func (s *State) nearestMaterials(from contracts.Vec3) ([]contracts.NearestMateri
 
 // Rank visible pivots before deriving obtainable products. Never enumerate
 // an adopted prop twice or expose a named entity as scenery.
-func (s *State) observedScenery(from contracts.Vec3) ([]contracts.ObservedScenery, int) {
+func (s *State) observedScenery(actor *contracts.Entity) ([]contracts.ObservedScenery, int) {
+	from := actor.Transform.Position
 	eye := s.eyePosition(from)
 	vision := s.bundle.manifest.Perception.VisionRangeMeters
 	type ranked struct {
@@ -333,8 +334,7 @@ func (s *State) observedScenery(from contracts.Vec3) ([]contracts.ObservedScener
 		} else {
 			sc.Kind = o.plant.Species
 		}
-		clear := s.inSceneryReach(from, contracts.ActionKindClear, o.box)
-		gather := s.inSceneryReach(from, contracts.ActionKindGather, o.box)
+		clear := s.inHarvestReach(from, contracts.ActionKindClear, o.box)
 		if p := o.plant; p != nil {
 			sp := s.bundle.species[p.Species]
 			sc.Stage, sc.Condition = new(p.Stage), new(plantCondition(p.ConditionPermille))
@@ -342,25 +342,49 @@ func (s *State) observedScenery(from contracts.Vec3) ([]contracts.ObservedScener
 				bundle, _ := p.clearOffer(sp)
 				sc.Clearable = len(bundle) > 0
 			}
-			if gather {
-				for _, stock := range p.Products {
-					y := sp.yields[stock.ItemType]
-					reserved, _ := structuralStock(y, y.Quantity)
-					if y.Mode == contracts.PlantYieldModeGather && stock.Quantity > reserved && slices.Contains(y.Stages, p.Stage) {
-						fill := observedResource(&contracts.ResourceNode{Quantity: stock.Quantity - reserved, MaxQuantity: y.Quantity - reserved}).Fill
-						sc.Products = append(sc.Products, contracts.PlantProduct{ItemType: stock.ItemType, Fill: fill})
-					}
-				}
-				sc.Gatherable = len(sc.Products) > 0
-			}
 		} else {
 			kind := s.bundle.sceneryKind(o.prop)
 			sc.Clearable = clear && kind.Clear != nil
-			sc.Gatherable = gather && s.gathersLeft(o.prop) > 0
+		}
+		if o.plant != nil || s.bundle.sceneryKind(o.prop).Gather != nil {
+			sc.Products, sc.Gatherable = s.observeGather(actor, o)
 		}
 		out = append(out, sc)
 	}
 	return out, len(s.bundle.props) + len(recruits)
+}
+
+// The caller already checked sight and the observation cap. List only
+// obtainable products in reach, ordered like the prepaid stock. A target
+// is usable if at least one of its one-unit offers fits the inventory.
+func (s *State) observeGather(actor *contracts.Entity, o harvestOwner) ([]contracts.PlantProduct, bool) {
+	if !s.inHarvestReach(actor.Transform.Position, contracts.ActionKindGather, o.box) {
+		return nil, false
+	}
+	fits := func(stock contracts.ItemStack) bool {
+		_, _, why := s.planTransfer(actor, nil, []contracts.ItemStack{stock})
+		return why == ""
+	}
+	if o.plant == nil {
+		stock, _, why := o.gatherOffer(s, "", 1)
+		return nil, why == "" && fits(stock)
+	}
+	var products []contracts.PlantProduct
+	gatherable := false
+	p := o.plant
+	sp := s.bundle.species[p.Species]
+	for _, stock := range p.Products {
+		y := sp.yields[stock.ItemType]
+		offer, _, why := p.gatherOffer(sp, stock.ItemType, 1)
+		if why != "" {
+			continue
+		}
+		reserved, _ := structuralStock(y, y.Quantity)
+		fill := observedResource(&contracts.ResourceNode{Quantity: stock.Quantity - reserved, MaxQuantity: y.Quantity - reserved}).Fill
+		products = append(products, contracts.PlantProduct{ItemType: stock.ItemType, Fill: fill})
+		gatherable = gatherable || fits(offer)
+	}
+	return products, gatherable
 }
 
 // observedResource uses the same fill bands as the rendered resource.
@@ -420,6 +444,13 @@ func (s *State) visibleEntities(self contracts.Entity) []contracts.ObservedEntit
 		if root, ok := s.RootAt(r.entity.EntityID); ok {
 			r.entity.PlantCondition = new(plantCondition(root.ConditionPermille))
 		}
+		if r.entity.Kind == contracts.EntityKindFlora || r.entity.Kind == contracts.EntityKindResourceNode {
+			usable := false
+			if o, why := s.gatherOwner(&contracts.GatherParams{TargetEntityID: &r.entity.EntityID}); why == "" {
+				r.entity.Products, usable = s.observeGather(&self, o)
+			}
+			r.entity.Gatherable = &usable
+		}
 		out = append(out, r.entity)
 	}
 	return out
@@ -444,7 +475,7 @@ func (s *State) placeable(inv *contracts.Inventory) []contracts.Slug {
 // the world implements. Feasibility is rechecked at admission, so a kind
 // stays listed when nothing in sight satisfies it now: a decision may build
 // with the block its own dig yields. move_to targets the visible entities;
-// the other kinds target cells, scenery or recipes, so they list none.
+// gather lists only visible, currently gatherable entities.
 func (s *State) availableActions(visible []contracts.ObservedEntity) []contracts.AvailableAction {
 	out := []contracts.AvailableAction{}
 	for _, kind := range contracts.ActionKindValues {
@@ -453,9 +484,15 @@ func (s *State) availableActions(visible []contracts.ObservedEntity) []contracts
 			continue
 		}
 		targets := []contracts.EntityID{}
-		if kind == contracts.ActionKindMoveTo {
-			for _, e := range visible[:min(len(visible), maxActionTargets)] {
+		if kind == contracts.ActionKindMoveTo || kind == contracts.ActionKindGather {
+			for _, e := range visible {
+				if kind == contracts.ActionKindGather && (e.Gatherable == nil || !*e.Gatherable) {
+					continue
+				}
 				targets = append(targets, e.EntityID)
+				if len(targets) == maxActionTargets {
+					break
+				}
 			}
 		}
 		out = append(out, contracts.AvailableAction{Kind: kind, TargetEntityIDs: targets})

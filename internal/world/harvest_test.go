@@ -35,7 +35,7 @@ func harvestWorldWithSoil(t *testing.T, nutrients int64) *State {
 			{ItemType: "block.log", Mode: "clear", Stages: []c.GrowthStage{"fruiting", "mature"}, Quantity: 1, DurationMs: 600, MassCost: 4, NutrientCost: 2},
 			{ItemType: "material.bark", Mode: "clear", Stages: []c.GrowthStage{"fruiting", "mature"}, Quantity: 2, DurationMs: 600, MassCost: 1, NutrientCost: 1},
 		}
-		m.Scenery[0].Species = &sp.Slug
+		m.Scenery[0].Species, m.Scenery[0].Clear = &sp.Slug, nil
 		m.Vegetation.Species = []c.SpeciesProfile{sp}
 		m.Vegetation.SeedLots = []c.SeedLot{{Support: blockPos(6, 2, 9), Species: sp.Slug, Count: 2}}
 	})

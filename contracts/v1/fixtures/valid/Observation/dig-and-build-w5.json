@@ -831,6 +831,7 @@
         "resourceType": "food.berry",
         "fill": "partial"
       },
+      "gatherable": false,
       "growth": {
         "stage": "fruiting"
       },
@@ -854,6 +855,7 @@
         "resourceType": "material.twig",
         "fill": "full"
       },
+      "gatherable": false,
       "growth": {
         "stage": "mature"
       },

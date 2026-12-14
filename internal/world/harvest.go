@@ -46,7 +46,7 @@ func (p *plantRecord) gatherOffer(sp *speciesProfile, item c.Slug, limit int64) 
 	available := p.quantity(item)
 	reserved, _ := structuralStock(y, available)
 	n := min(limit, available-reserved)
-	if n == 0 || !slices.Contains(y.Stages, p.Stage) {
+	if n == 0 || p.Stage == c.GrowthStageWithered || !slices.Contains(y.Stages, p.Stage) {
 		return empty, 0, c.ActionReasonCodeDepleted
 	}
 	return c.ItemStack{ItemType: item, Quantity: n}, y.DurationMs, ""
@@ -68,11 +68,11 @@ func (p *plantRecord) clearOffer(sp *speciesProfile) ([]c.ItemStack, int64) {
 	return bundle, duration
 }
 
-func (s *State) gatherPlant(id c.SceneryID, item c.Slug, limit int64) (c.ItemStack, error) {
+func (s *State) gatherPlant(id c.PlantKey, item c.Slug, limit int64) (c.ItemStack, error) {
 	var empty c.ItemStack
-	p, ok := s.plant(c.PlantKey(id))
-	if !ok || !sceneryIDPattern.MatchString(string(id)) {
-		return empty, fmt.Errorf("world: missing scenery plant")
+	p, ok := s.plant(id)
+	if !ok {
+		return empty, fmt.Errorf("world: missing plant %s", id)
 	}
 	sp := s.bundle.species[p.Species]
 	stock, _, reason := p.gatherOffer(sp, item, limit)
@@ -84,7 +84,7 @@ func (s *State) gatherPlant(id c.SceneryID, item c.Slug, limit int64) (c.ItemSta
 		return empty, err
 	}
 	s.plants.detach()
-	p, _ = s.plant(c.PlantKey(id))
+	p, _ = s.plant(id)
 	for i := range p.Products {
 		if p.Products[i].ItemType == stock.ItemType {
 			p.Products[i].Quantity -= stock.Quantity
@@ -93,6 +93,9 @@ func (s *State) gatherPlant(id c.SceneryID, item c.Slug, limit int64) (c.ItemSta
 			}
 			break
 		}
+	}
+	if e := s.Entity(c.EntityID(id)); e != nil {
+		p.projectEntity(e, sp)
 	}
 	s.invalidateProjection()
 	return stock, nil

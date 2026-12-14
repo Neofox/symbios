@@ -3358,6 +3358,7 @@ export const ObservationFixtures: Readonly<Record<string, T.Observation>> = {
           "resourceType": "food.berry",
           "fill": "partial"
         },
+        "gatherable": false,
         "growth": {
           "stage": "fruiting"
         },
@@ -3381,6 +3382,7 @@ export const ObservationFixtures: Readonly<Record<string, T.Observation>> = {
           "resourceType": "material.twig",
           "fill": "full"
         },
+        "gatherable": false,
         "growth": {
           "stage": "mature"
         },

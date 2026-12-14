@@ -41,7 +41,9 @@ func (a activeAction) handler() (actionHandler, bool) {
 		return actionHandler{admit: admitMove}, true
 	case contracts.ActionKindCraft:
 		return actionHandler{admit: admitCraft, complete: completeCraft}, true
-	case contracts.ActionKindClear, contracts.ActionKindGather:
+	case contracts.ActionKindGather:
+		return actionHandler{admit: a.admitGather, complete: a.completeGather, target: gatherTarget}, true
+	case contracts.ActionKindClear:
 		return actionHandler{admit: admitScenery, complete: completeScenery, target: sceneryTarget}, true
 	case contracts.ActionKindDig:
 		return actionHandler{admit: a.admitDig, complete: a.completeDig, target: digTarget}, true

@@ -242,3 +242,135 @@ func TestW4RestartFailure(t *testing.T) {
 		t.Fatal("accepted a checkpoint at a partial batch")
 	}
 }
+
+// The compact production world starts with seven berries and three carried.
+// At 700 ms per step, the gather takes three ticks. Replay the final tick
+// over the in-flight checkpoint, first within a band and then across one.
+func TestW5GatherRestart(t *testing.T) {
+	data := runtime.StormWorld(t)
+	cfg, log := runtime.StagedConfig(), runtime.NewMemoryEventLog()
+	cfg.CheckpointEveryTicks = 2
+	r := startStorm(t, data, cfg, log)
+	for _, tc := range []struct {
+		id                       c.CommandID
+		take, remaining, carried int64
+		public                   bool
+	}{
+		{"cmd_pickonce1", 1, 6, 4, false},
+		{"cmd_pickrest1", 6, 0, 10, true},
+	} {
+		prev := r.Snapshot()
+		cmd := moveCommand(tc.id)
+		cmd.ObservedTick = prev.Tick
+		cmd.Action = c.ActionParams{GatherParams: &c.GatherParams{TargetEntityID: new(c.EntityID("ent_000010")), ItemType: new(c.Slug("food.berry")), MaxQuantity: &tc.take}}
+		if o := submit(t, r, cmd); o.Status != "accepted" {
+			t.Fatal(o)
+		}
+		advanceGrove(t, r, 3)
+		after := r.Snapshot()
+		if after.Entities[1].Resource.Quantity != tc.remaining || after.Entities[0].Inventory.Items[0].Quantity != tc.carried {
+			t.Fatal(after.Entities)
+		}
+		if !tc.public && prev.Blocks != after.Blocks || tc.public && (prev.Blocks.Revision >= after.Blocks.Revision || prev.Blocks.Fingerprint == after.Blocks.Fingerprint) {
+			t.Fatal("wrong public change", prev.Blocks, after.Blocks)
+		}
+		replay, err := runtime.Restore(t.Context(), cfg, data, runtime.ProductionSystems(), log)
+		if err != nil || runtime.StateHash(t, replay) != runtime.StateHash(t, r) {
+			t.Fatal("replay diverged", err)
+		}
+		fresh := replay.Snapshot()
+		if fresh.Blocks != after.Blocks || !reflect.DeepEqual(fresh.Entities, after.Entities) {
+			t.Fatal("wrong restored projection")
+		}
+		if err := replay.Start(t.Context()); err != nil {
+			t.Fatal(err)
+		}
+		cursor := log.Cursor(parityWorld)
+		if o := submit(t, replay, cmd); !o.Replayed || o.Status != "completed" || log.Cursor(parityWorld) != cursor {
+			t.Fatal("duplicate transfer", o)
+		}
+		r = replay
+		advanceGrove(t, r, 1) // Start the next gather on another even tick.
+	}
+}
+
+// The sixth 700 ms step earns a unit and overshoots by 600 ms.
+// Filling the node discards that remainder before the gather opens space.
+func TestW5GatherAfterRefill(t *testing.T) {
+	data := runtime.StormWorld(t)
+	s, err := world.NewState(data.Bundle, data.Entities)
+	if err != nil {
+		t.Fatal(err)
+	}
+	w, err := s.BlockWorld(nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	data.Manifest.ResourceSupplies = []c.ResourceSupply{{ItemType: "block.log", Renewable: true, DurationMillis: 1250}}
+	const id = "ent_000099"
+	nodes := append(s.Entities(), c.Entity{
+		ID: id, Kind: "resource_node", AssetID: "flora.carrot",
+		Transform:   c.Transform{Position: c.Vec3{X: 3.75, Y: 1.5, Z: 2.25}},
+		Affordances: []c.ActionKind{"gather"},
+		Resource:    &c.ResourceNode{ResourceType: "block.log", RegenPerHour: 1000, Quantity: 1, MaxQuantity: 2},
+	})
+	data, err = runtime.NewLabWorld(data.Manifest, nodes, w, "../../assets/runtime")
+	if err != nil {
+		t.Fatal(err)
+	}
+	cfg, log := runtime.StagedConfig(), runtime.NewMemoryEventLog()
+	cfg.CheckpointEveryTicks = 5
+	r := startStorm(t, data, cfg, log)
+	advanceGrove(t, r, 4)
+	cmd := moveCommand("cmd_fillpick1")
+	cmd.ObservedTick = 4
+	cmd.Action = c.ActionParams{GatherParams: &c.GatherParams{TargetEntityID: new(c.EntityID(id))}}
+	if o := submit(t, r, cmd); o.Status != "accepted" {
+		t.Fatal(o)
+	}
+	advanceGrove(t, r, 2)
+	events := slices.DeleteFunc(allEvents(t, log), func(e c.WorldEvent) bool { return e.Tick != 6 })
+	if len(events) != 4 {
+		t.Fatal(events)
+	}
+	for i, want := range []c.ResourceChangedEvent{{EntityID: id, ResourceType: "block.log", Delta: 1, QuantityAfter: 2}, {EntityID: id, ResourceType: "block.log", Delta: -1, QuantityAfter: 1}} {
+		if got := events[i].Payload.ResourceChangedEvent; got == nil || *got != want || !slices.Equal(events[i].SubjectIDs, []c.EntityID{id}) {
+			t.Fatal(got)
+		}
+	}
+	if events[0].CorrelationID != nil || events[0].ActorID != nil {
+		t.Fatal("refill attributed to command")
+	}
+	for _, e := range events[1:] {
+		if e.ActorID == nil || *e.ActorID != cmd.CreatureID || e.CorrelationID == nil || *e.CorrelationID != c.CorrelationID(cmd.CommandID) {
+			t.Fatal(e)
+		}
+	}
+	if got := events[2].Payload.InventoryChangedEvent; got == nil || *got != (c.InventoryChangedEvent{EntityID: cmd.CreatureID, ItemType: "block.log", Delta: 1, QuantityAfter: 1}) || events[3].Payload.ActionStatusChangedEvent == nil || events[3].Payload.ActionStatusChangedEvent.Status != "completed" {
+		t.Fatal(events)
+	}
+	replay, err := runtime.Restore(t.Context(), cfg, data, runtime.ProductionSystems(), log)
+	if err != nil || runtime.StateHash(t, replay) != runtime.StateHash(t, r) {
+		t.Fatal("replay diverged", err)
+	}
+	raw, err := runtime.StormState(replay).MarshalCheckpoint()
+	if err != nil {
+		t.Fatal(err)
+	}
+	var saved struct {
+		Resources []struct {
+			Carry *int64 `json:"carry"`
+		} `json:"resourceCarries"`
+	}
+	if err := json.Unmarshal(raw, &saved); err != nil || len(saved.Resources) != 1 || saved.Resources[0].Carry == nil || *saved.Resources[0].Carry != 0 {
+		t.Fatal("banked carry", err)
+	}
+	advanceGrove(t, r, 5)
+	if runtime.StormState(r).Entity(id).Resource.Quantity != 1 {
+		t.Fatal("early credit")
+	}
+	advanceGrove(t, r, 1)
+	if runtime.StormState(r).Entity(id).Resource.Quantity != 2 {
+		t.Fatal("missing next credit")
+	}
+}
