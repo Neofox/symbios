@@ -56,6 +56,9 @@ func (s *State) checkPlant(actor *c.Entity, p c.PlantParams) c.ActionReasonCode 
 	if !s.sightRay(s.eyePosition(actor.Transform.Position), cellOf(support), Cell{Y: 1}) {
 		return c.ActionReasonCodeUnknownTarget
 	}
+	if itemCount(actor.Inventory, p.ItemType) == 0 {
+		return c.ActionReasonCodeInsufficientResources
+	}
 	if _, ok := s.sowingLot(p.ItemType, support); !ok {
 		return c.ActionReasonCodePreconditionFailed
 	}
@@ -117,8 +120,10 @@ func (s *State) planGarden(actor *c.Entity, a c.ActionParams) (c.BlockPos, []c.I
 }
 
 func admitGarden(s *State, actor *c.Entity, cmd c.ActionCommand) (int64, c.ActionReasonCode) {
-	_, _, _, why := s.planGarden(actor, cmd.Action)
-	return gardenMillis, why
+	if _, _, _, why := s.planGarden(actor, cmd.Action); why != "" {
+		return 0, why
+	}
+	return gardenMillis, ""
 }
 
 func completeGarden(s *State, actor *c.Entity, cmd c.ActionCommand, out *StepOutput) c.ActionReasonCode {

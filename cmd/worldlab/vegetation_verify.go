@@ -344,7 +344,7 @@ func (a *inspection) checkActions() error {
 		case "completed", "rejected":
 			wantReject := a.report.Experiment.CaseID == "products" && !strings.HasSuffix(a.report.Experiment.Arm, "-eligible")
 			if wantReject {
-				reason := c.ActionReasonCode("depleted")
+				reason := c.ActionReasonCodeNotGatherable
 				if cmd.Command.Action.ClearParams != nil {
 					reason = "not_clearable"
 				}

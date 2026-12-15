@@ -251,16 +251,12 @@ type buildPlan struct {
 // occupancy so a hidden cavity and a hidden solid give the same refusal.
 func (s *State) checkBuild(actor *contracts.Entity, cmd contracts.ActionCommand) (buildPlan, contracts.ActionReasonCode) {
 	p := cmd.Action.BuildBlockParams
-	lo, hi := s.bundle.manifest.Placement.Min, s.bundle.manifest.Placement.Max
-	if p.Cell.X < lo.X || p.Cell.Y < lo.Y || p.Cell.Z < lo.Z || p.Cell.X > hi.X || p.Cell.Y > hi.Y || p.Cell.Z > hi.Z {
-		return buildPlan{}, contracts.ActionReasonCodeOutOfBounds
+	if why := s.checkPlacementCell(actor, contracts.ActionKindBuildBlock, p.Cell); why != "" {
+		return buildPlan{}, why
 	}
-	c := cellOf(p.Cell) // inside the volume: NewBundle keeps placement inside it
-	if !s.reachesBlock(actor, contracts.ActionKindBuildBlock, p.Cell) {
-		return buildPlan{}, contracts.ActionReasonCodeTargetOutOfRange
-	}
-	if !s.seesCell(actor, c) {
-		return buildPlan{}, contracts.ActionReasonCodeUnknownTarget
+	c := cellOf(p.Cell)
+	if itemCount(actor.Inventory, p.ItemType) == 0 {
+		return buildPlan{}, contracts.ActionReasonCodeInsufficientResources
 	}
 	m, ok := materialForItem(s.bundle.manifest.Blocks, p.ItemType)
 	if !ok {

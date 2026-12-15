@@ -24,8 +24,7 @@ func (b *Bundle) placementShape(p c.PlaceParams) (c.Entity, blockBox, c.ActionRe
 		State: c.ConstructionStateComplete, Progress: 1}
 	transform := b.constructionTransform(con)
 	box, err := b.assetBox(obj.AssetID, transform.Position, con.Rotation, con)
-	bounds := b.manifest.Placement
-	allowed := blockBox{min: cellOf(bounds.Min), max: cellOf(bounds.Max)}
+	allowed := b.placementBounds()
 	if err != nil || !allowed.contains(box.min) || !allowed.contains(box.max) {
 		return c.Entity{}, blockBox{}, c.ActionReasonCodeOutOfBounds
 	}
@@ -33,7 +32,35 @@ func (b *Bundle) placementShape(p c.PlaceParams) (c.Entity, blockBox, c.ActionRe
 		Transform: transform, Construction: con, Affordances: slices.Clone(obj.Affordances)}, box, ""
 }
 
+func (b *Bundle) placementBounds() blockBox {
+	bounds := b.manifest.Placement
+	return blockBox{min: cellOf(bounds.Min), max: cellOf(bounds.Max)}
+}
+
+// The command reveals one cell even when the requested item is unknown.
+func (s *State) checkPlacementCell(actor *c.Entity, kind c.ActionKind, pos c.BlockPos) c.ActionReasonCode {
+	at := cellOf(pos)
+	if !s.bundle.placementBounds().contains(at) {
+		return c.ActionReasonCodeOutOfBounds
+	}
+	if !s.reachesBlock(actor, kind, pos) {
+		return c.ActionReasonCodeTargetOutOfRange
+	}
+	if !s.seesCell(actor, at) {
+		return c.ActionReasonCodeUnknownTarget
+	}
+	return ""
+}
+
 func (s *State) planPlacement(actor *c.Entity, p c.PlaceParams) (c.Entity, c.ActionReasonCode) {
+	// For an unheld item, checking more than the explicit anchor would
+	// disclose the item's existence and dimensions.
+	if itemCount(actor.Inventory, p.ItemType) == 0 {
+		if why := s.checkPlacementCell(actor, c.ActionKindPlace, p.Cell); why != "" {
+			return c.Entity{}, why
+		}
+		return c.Entity{}, c.ActionReasonCodeInsufficientResources
+	}
 	e, box, why := s.bundle.placementShape(p)
 	if why != "" {
 		return c.Entity{}, why

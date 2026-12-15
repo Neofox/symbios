@@ -51,6 +51,9 @@ func admitMove(s *State, actor *contracts.Entity, cmd contracts.ActionCommand) (
 	if actor.Creature.MaxSpeedMetersPerSecond <= 0 {
 		return 0, contracts.ActionReasonCodePreconditionFailed
 	}
+	if s.hiddenPlacement(actor, cmd.Action.MoveToParams.TargetEntityID) {
+		return 0, contracts.ActionReasonCodeUnknownTarget
+	}
 	target, radius, reason := s.walkTarget(cmd.Action.MoveToParams)
 	if reason != "" {
 		return 0, reason

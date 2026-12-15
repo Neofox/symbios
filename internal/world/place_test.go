@@ -191,7 +191,10 @@ func testPlacementRefusals(t *testing.T) {
 			p.Cell, p.ItemType = blockPos(8, 2, 10), "test.tile"
 			setItems(t, s, "ent_000001", stack("test.tile", 1))
 		}},
-		{"not object", "not_placeable", func(_ *State, p *c.PlaceParams) { p.ItemType = "block.plank" }},
+		{"not object", "not_placeable", func(s *State, p *c.PlaceParams) {
+			p.ItemType = "block.plank"
+			setItems(t, s, "ent_000001", stack(p.ItemType, 1))
+		}},
 		{"missing item", "insufficient_resources", func(_ *State, p *c.PlaceParams) { p.ItemType = "test.tile" }},
 	} {
 		t.Run(tc.name, func(t *testing.T) {

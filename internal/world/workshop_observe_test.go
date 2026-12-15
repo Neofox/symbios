@@ -121,6 +121,17 @@ func TestW6Observation(t *testing.T) {
 				out.CommandID = ""
 				return out
 			}
+			if test == "hidden" || test == "33rd" {
+				walk := func(id c.EntityID) c.ActionParams {
+					return c.ActionParams{MoveToParams: &c.MoveToParams{TargetEntityID: &id}}
+				}
+				t.Run("gather", func(t *testing.T) {
+					requireSameRefusal(t, s, gatherEntity("ent_bench", "", 0), gatherEntity("ent_unknown", "", 0), "unknown_target")
+				})
+				t.Run("walk", func(t *testing.T) {
+					requireSameRefusal(t, s, walk("ent_bench"), walk("ent_unknown"), "unknown_target")
+				})
+			}
 			refusalHidden := refuse("cmd_hidden01", "recipe.station_test")
 			refusalUnknown := refuse("cmd_unknown1", "recipe.unknown")
 			if !reflect.DeepEqual(refusalHidden, refusalUnknown) {

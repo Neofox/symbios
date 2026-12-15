@@ -82,6 +82,28 @@ func (o harvestOwner) gatherOffer(s *State, item c.Slug, limit int64) (c.ItemSta
 	return g.Yields[0], int64(g.DurationMillis), ""
 }
 
+// Only a fresh explicit selection must appear among the plant's capped
+// offers. A product lost after admission can still report depletion.
+// Products stay recognizable even when the pack has no room for them.
+func (s *State) visibleGatherProduct(actor *c.Entity, owner harvestOwner, g *c.GatherParams) bool {
+	item := *g.ItemType
+	if !s.hasHarvestTool(actor, c.ActionKindGather, item) {
+		return false
+	}
+	offers := func(products []c.PlantProduct) bool {
+		return slices.ContainsFunc(products, func(p c.PlantProduct) bool { return p.ItemType == item })
+	}
+	if g.TargetEntityID != nil {
+		return slices.ContainsFunc(s.visibleEntities(*actor), func(v c.ObservedEntity) bool {
+			return v.EntityID == *g.TargetEntityID && (owner.node != nil || offers(v.Products))
+		})
+	}
+	scenery, _ := s.observedScenery(actor)
+	return slices.ContainsFunc(scenery, func(sc c.ObservedScenery) bool {
+		return sc.ID == *g.SceneryID && (owner.plant == nil || offers(sc.Products))
+	})
+}
+
 type gatherPlan struct {
 	source   bodySlot
 	owner    harvestOwner
@@ -108,6 +130,9 @@ func (a activeAction) checkGather(s *State, actor *c.Entity, cmd c.ActionCommand
 		plan.items, plan.changes, why = s.planWaterCredit(actor)
 		return plan, why
 	}
+	if a.DoneAt == 0 && s.hiddenPlacement(actor, g.TargetEntityID) {
+		return plan, c.ActionReasonCodeUnknownTarget
+	}
 	o, why := s.gatherOwner(g)
 	if why != "" {
 		return plan, why
@@ -118,6 +143,9 @@ func (a activeAction) checkGather(s *State, actor *c.Entity, cmd c.ActionCommand
 	var item c.Slug
 	if g.ItemType != nil {
 		item = *g.ItemType
+		if a.DoneAt == 0 && !s.visibleGatherProduct(actor, o, g) {
+			return plan, c.ActionReasonCodeNotGatherable
+		}
 	}
 	var limit int64
 	if g.MaxQuantity != nil {

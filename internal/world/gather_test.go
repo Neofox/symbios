@@ -113,7 +113,7 @@ func TestW5GatherNamed(t *testing.T) {
 		t.Fatal("wrong secondary debit or replay")
 	}
 	requireOutcome(t, s.SubmitAction(pick("cmd_noselect2", "", 0), &StepOutput{}), "rejected", "invalid_params")
-	requireOutcome(t, s.SubmitAction(pick("cmd_nofruit01", "food.nut", 0), &StepOutput{}), "rejected", "depleted")
+	requireSameRefusal(t, s, gatherEntity(id, "food.nut", 0), gatherEntity(id, "food.unknown", 0), "not_gatherable")
 	sap := pick("cmd_tapsap001", "material.sap", 100)
 	requireOutcome(t, runAction(t, s, sap), "completed", "")
 	if s.Tick != 12 || s.Entity(id).Resource.Quantity != 2 || s.plants.Records[0].quantity("material.sap") != 2 ||
@@ -130,7 +130,7 @@ func TestW5GatherNamed(t *testing.T) {
 	if !s.SubmitAction(sap, &duplicate).Replayed || len(duplicate.Events) != 0 || len(gatherTargets(mustObserve(t, s, actor))) != 0 {
 		t.Fatal("duplicate event or advertised reserve")
 	}
-	requireOutcome(t, s.SubmitAction(pick("cmd_reserve01", "material.sap", 1), &StepOutput{}), "rejected", "depleted")
+	requireSameRefusal(t, s, gatherEntity(id, "material.sap", 1), gatherEntity(id, "material.unknown", 1), "not_gatherable")
 }
 
 func TestRestoreGatherTiming(t *testing.T) {
@@ -201,7 +201,11 @@ func TestW5GatherRecheck(t *testing.T) {
 				tc.change(s)
 				held, pools, flows := slices.Clone(items(s, actor)), s.plants.pools, s.plants.plantFlows
 				if at == "admit" {
-					requireOutcome(t, s.SubmitAction(cmd, &StepOutput{}), "rejected", tc.reason)
+					if tc.name == "death" {
+						requireSameRefusal(t, s, cmd.Action, gatherEntity(id, "material.unknown", 2), "not_gatherable")
+					} else {
+						requireOutcome(t, s.SubmitAction(cmd, &StepOutput{}), "rejected", tc.reason)
+					}
 				} else {
 					n := 1
 					if at == "commit" {

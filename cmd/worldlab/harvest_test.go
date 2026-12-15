@@ -72,7 +72,8 @@ func TestW4Products(t *testing.T) {
 					t.Fatal("missing trial command")
 				}
 				commandAt(&in, d.Manifest.WorldID, 101, in.Commands[0].Command.Action)
-				first, repeat := c.ActionReasonCode(""), c.ActionReasonCodeDepleted
+				// A fresh guess cannot distinguish a hidden harvest from an unknown one.
+				first, repeat := c.ActionReasonCode(""), c.ActionReasonCodeNotGatherable
 				if in.Commands[0].Command.Action.ClearParams != nil {
 					repeat = c.ActionReasonCodeAlreadyCleared
 				}
