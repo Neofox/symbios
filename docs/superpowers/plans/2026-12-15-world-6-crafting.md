@@ -8,7 +8,7 @@
 
 **Tech Stack:** Go 1.27.4, Node 26.14.0, pnpm 12.27.0, JSON Schema and contractgen, Vitest, Three.js, file log and PostgreSQL 16+.
 
-**Spec:** [Approved W6 design](../specs/2026-12-15-world-6-crafting-design.md) at `9f83083`, approved for planning on 15 December 2026. Read it alongside the [survey](../evidence/2026-12-15-w6/island.md) and [world-first roadmap](2026-12-10-world-first.md). **Reviewed with a closing task added on 15 December.** All tasks and release gates below are open.
+**Spec:** [Approved W6 design](../specs/2026-12-15-world-6-crafting-design.md) at `9f83083`, approved for planning on 15 December 2026. Read it alongside the [survey](../evidence/2026-12-15-w6/island.md) and [world-first roadmap](2026-12-10-world-first.md). **Reviewed with a closing task added on 15 December.** All 20 tasks passed their W6 checks on 16 December. See the [release decision](../../reviews/2026-12-15-workshop.md) and [verified trip](../evidence/2026-12-15-w6/trip.md). The W4 ecology gate stays open.
 
 ## Global Constraints
 
@@ -345,11 +345,11 @@ rtk git worktree remove "$base_dir"
 
 **Interfaces** — Consume the frozen T17 digests and independent verdicts, T18 visual and cost measurements, T19 cleanup and illustrated guide, T15 store results and earlier task reviews. Produce a linked, reproducible release decision.
 
-- [ ] Request a fresh review of the entire change from `83c534a` through the T19 candidate HEAD. Include hidden-information refusals, controlled material sources, ordered jobs, save corruption, cross-language parity, cleanup and the guide's claims against recorded ticks. Fix confirmed findings in focused commits with failing regression cases first. Recheck affected proofs from the earliest changed inputs and refresh dependent documentation and media. Record any unresolved issue and stop release if it invalidates a gate.
-- [ ] With a fresh disposable database, run the checks below on the reviewed revision. Require exit zero for all, an actual PostgreSQL run, no changes to `apps/mind` or the three decision schemas, no generated drift and no unexplained files. `make ci` covers `make test` and `make smoke`. Run all W6 concurrency regressions explicitly because `make race` only selects certain packages and names.
-- [ ] Reconcile each [design gate](../specs/2026-12-15-world-6-crafting-design.md#what-counts-as-passing) against artifacts and exact revisions. Document skipped or incomplete evidence honestly. A changed bundle, schedule or protocol voids earlier candidate recordings. Do not rerun multi-year ecology for routine CI. Use matched full runs for claims about ecological change or affected landscape comparisons.
-- [ ] Refresh the W6 and chain checkboxes and wiki roadmap only from the final evidence. Keep W4 and unrelated W7 work open. Rerun `rtk proxy sh docs/wiki/run.sh build` and require exit zero with no broken links.
-- [ ] Commit `Document W6 evidence and record the release decision`. Verify `rtk git diff --check 83c534a...HEAD`, `rtk git status -sb` and the final commit ID. Report local and remote status separately. Integration and publication require authorization for this phase.
+- [x] Request a fresh review of the entire change from `83c534a` through the T19 candidate HEAD. Include hidden-information refusals, controlled material sources, ordered jobs, save corruption, cross-language parity, cleanup and the guide's claims against recorded ticks. Fix confirmed findings in focused commits with failing regression cases first. Recheck affected proofs from the earliest changed inputs and refresh dependent documentation and media. Record any unresolved issue and stop release if it invalidates a gate.
+- [x] With a fresh disposable database, run the checks below on the reviewed revision. Require exit zero for all, an actual PostgreSQL run, no changes to `apps/mind` or the three decision schemas, no generated drift and no unexplained files. `make ci` covers `make test` and `make smoke`. Run all W6 concurrency regressions explicitly because `make race` only selects certain packages and names.
+- [x] Reconcile each [design gate](../specs/2026-12-15-world-6-crafting-design.md#what-counts-as-passing) against artifacts and exact revisions. Document skipped or incomplete evidence honestly. A changed bundle, schedule or protocol voids earlier candidate recordings. Do not rerun multi-year ecology for routine CI. Use matched full runs for claims about ecological change or affected landscape comparisons.
+- [x] Refresh the W6 and chain checkboxes and wiki roadmap only from the final evidence. Keep W4 and unrelated W7 work open. Rerun `rtk proxy sh docs/wiki/run.sh build` and require exit zero with no broken links.
+- [x] Commit `Document W6 evidence and record the release decision`. Verify `rtk git diff --check 83c534a...HEAD`, `rtk git status -sb` and the final commit ID. Report local and remote status separately. Integration and publication require authorization for this phase.
 
 ~~~sh
 set -eu
@@ -390,15 +390,36 @@ rtk git diff --exit-code 83c534a HEAD -- apps/mind contracts/v1/decision-request
 - **2026-12-16 · Task 17** · `6c1f8d9` · `go test -count=1 -run '^TestW6RouteCoverage$' ./cmd/worldlab` and `go test -count=1 -v -run '^TestW6BlockedPickup$' ./cmd/worldlab` failed on missing evidence, then passed. Ran the T17 survey, recording and `verify-workshop` block plus `-window 65`. [All 14 chains](../evidence/2026-12-15-w6/trip.md) verified over 297 commands, 65 windows, 5,919,305 ticks and cursor 11,843. Zero residuals, 16 → 17 occupied slots. The lower bed lost wheat. Sowing on higher garden soil worked on unchanged terrain. Edited inputs failed. The blocked pickup, second glue choice and bag controls are separate. Controller checked route, links to receipts, all 13 stream digests and replayed the final window in 1.19 s wall time.
 - **2026-12-16 · Task 18** · `5811c18` · `go test -count=1 -run '^TestW6(Idle|WorkshopView)$' ./internal/world ./cmd/worldlab` failed then passed. Added T16/18 changed-byte controls. Both runs of [the two-client viewer check](../evidence/2026-12-15-w6/viewer.md#reproduce-the-views) passed. `make test` passed with PostgreSQL skipped. The T18 [paired commands and five benchmarks](../evidence/2026-12-15-w6/performance.md) gave 9.465 s before and 9.658 s with W6 including setup across four pairs. CPU profiling found no workshop samples. Matching W6 day-one replay alone measured 7.402 s. No long-term ecological inference. Controller reviewed the live and recorded results, ten real stills and samples of all five shots, including brief overlap of hat and chimney.
 - **2026-12-16 · Task 19** · `a7ddf15` · `go test -count=1 -run '^TestWorkshop(Script|Smoke)$' ./cmd/runtime ./cmd/worldlab` passed before and after `5791d9c`. Tests exposed duplicate fixture items and invalid placement overlaps before cleanup. All owned suites passed. Repeating T17 from disk produced identical files and full verification, T18 viewer and bench repeats passed. `test -s docs/wiki/public/media/workshop.mp4` failed then passed. `sh docs/wiki/run.sh build` and `sh docs/wiki/run.sh dev --host 127.0.0.1` passed with [recorded video and screenshots](../evidence/2026-12-15-w6/viewer.md), 1,119 local targets, desktop, mobile, reduced motion and playback checks. The existing separate 993 kB model viewer chunk still warns. Controller checked all four built assets, 416 video frames, guide captures, symlink and byte-identical replay.
-- For each completed task append a dated entry with its number, SHA, exact red and green commands, observed results, review disposition, artifact paths and limitations. Mark steps only as verified. At close record the common evidence revision, all fourteen individual verdicts, the separate ecological status and the publication decision.
+### W6 verdicts
 
-| Gate | Owning tasks | Initial state |
+The [release checks](../../reviews/2026-12-15-workshop.md) cover the reviewed code at `7bd613d`. The last production change was `276d42c`. Its fresh survey, recording and full replay matched the [original evidence](../evidence/2026-12-15-w6/trip.md) including state `02c52f3bde4142a48589575af85faca3d17af96701ba0f36d94741d6a37f280b` at tick 5,919,305 and cursor 11,843.
+
+| Chain | Result on that history |
+| --- | --- |
+| 1 | Passed · made and placed a bench stool, then rested |
+| 2 | Passed · fired four bricks and built the wall |
+| 3 | Passed · paid for two separate portions of mortar |
+| 4 | Passed · recovered the stone wall and rebuilt it |
+| 5 | Passed · used charcoal glass in the window and measured daylight inside |
+| 6 | Passed · used sorted and mined ore, charcoal and coal, then worked with both iron tools |
+| 7 | Passed · thatch intercepted rain over soil |
+| 8 | Passed · planted flax supplied the cloth for a bag and slot 17 was used |
+| 9 | Passed · spent flax and reed ropes on the mill, bag and roof |
+| 10 | Passed · milled planted wheat, baked the bread and ate it |
+| 11 | Passed · worked during fermentation, collected the result and drank it |
+| 12 | Passed · two sap paid for a torch and one glue-bound wall |
+| 13 | Passed · hung the dyed cloth and built with a coloured plank |
+| 14 | Passed · irrigated to full capacity, dug mud and built wattle |
+
+The [action index](../evidence/2026-12-15-w6/chains.csv) lists the IDs, ticks and debits. These are W6 results on one seed. W4 long-term ecology and the remaining W7 work are separate. At sign-off the branch was local, with no integration or publication included.
+
+| Gate | Owning tasks | 16 December 2026 |
 | --- | --- | --- |
-| Generated contracts, catalog and capacity | 1–3 | Open |
-| Actions, jobs, water, crops and perception | 4–11 | Open |
-| Installed content and observer | 12–13 | Open |
-| Quick path and durable recovery | 14–15 | Open |
-| Continuous trip and independent replay | 16–17 | Open |
-| Viewer captures and performance | 18 | Open |
-| Code cleanup, documentation and illustrated wiki | 19 | Open |
-| CI and whole-branch review | 20 | Open |
+| Generated contracts, catalog and capacity | 1–3 | Passed |
+| Actions, jobs, water, crops and perception | 4–11 | Passed |
+| Installed content and observer | 12–13 | Passed |
+| Quick path and durable recovery | 14–15 | Passed |
+| Continuous trip and independent replay | 16–17 | Passed |
+| Viewer captures and performance | 18 | Passed |
+| Code cleanup, documentation and illustrated wiki | 19 | Passed |
+| CI and whole-branch review | 20 | Passed |
