@@ -143,6 +143,8 @@ mise exec -- go build -o "$out/worldlab" ./cmd/worldlab
 
 For the current vegetation checks, run each case and use `verify-vegetation` as above. The [matched trials](docs/reviews/2026-12-13-nutrients.md) used liquid law 4. See the [current drainage checks](docs/reviews/2026-12-13-transport.md#reproduction) for commands and results.
 
+For a quick regression check against a recorded `forest-island` run, use `mise exec -- bash scripts/replay-forest-day.sh RESULTS_DIR 2`. Pass the directory originally given to `-out` and a one-based day. The script restores the previous morning, replays 432,000 ticks and compares all 144 samples and the closing checkpoint. It requires matching inputs and save format. [Timings and a two-day example](docs/reviews/2026-12-15-lab-speed.md) cover the development check. A full study still needs the independent verifier.
+
 **Historical W4 only.** To reproduce Freeze 2, use checkout `1aa7485` and the [release commands](docs/superpowers/plans/2026-12-12-world-4-vegetation.md#validation-after-freeze) in a new directory. Run `bash scripts/verify-vegetation.sh --freeze "$out"` before the first trial. The checker binds Freeze 2 to seed 20261208 for the controls and both repeated forests, and 20261220 for the held-out forests. After the runs, use `bash scripts/verify-vegetation.sh "$out"` to check every arm and compare the repeat histories. To keep independent daily tables, use `bash scripts/verify-vegetation.sh --csv-dir "$out-daily" "$out"` with a new output directory. The checker reports all failed comparisons and exits nonzero if any failed. Invalid opening or replay evidence stops verification before comparisons begin.
 
 ### Tests and checks
