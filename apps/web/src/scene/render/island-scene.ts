@@ -218,7 +218,7 @@ export class IslandScene {
    * Loads the asset catalog and checks it against the world manifest, then sets up the drawing
    * resources that wait for the block world. Call before `attach`.
    */
-  async init(world = this.world, labCatalog?: AssetManifest): Promise<void> {
+  async init(world = this.world, labCatalog?: AssetManifest, inspectFields = true): Promise<void> {
     this.world = world;
     this.entities.volume = world.blocks.volume;
     this.entities.workshop = world.workshop;
@@ -236,7 +236,7 @@ export class IslandScene {
         minZ: v.origin.z, maxZ: v.origin.z + v.size.z * v.blockMeters };
       this.#fields = new FieldOverlay(v);
       // Neutral inspection fill keeps soil and crop silhouettes readable at dusk.
-      this.scene.add(this.#fields.group, new AmbientLight(0xfff0d4, 1.1));
+      if (inspectFields) this.scene.add(this.#fields.group, new AmbientLight(0xfff0d4, 1.1));
     }
     // Catalog version, voxel size and stations now; each store's volume, materials and props on publication.
     validateBlockAssets({ worldId: world.worldId, volume: world.blocks.volume, materials: world.blocks.materials.map((m) => m.slug), props: [] }, world, catalog);

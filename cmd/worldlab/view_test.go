@@ -8,6 +8,8 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"os"
+	"path/filepath"
 	"reflect"
 	"strings"
 	"testing"
@@ -82,7 +84,11 @@ func openFields(t *testing.T, server *httptest.Server, start contracts.LabStart)
 	t.Helper()
 	ctx, cancel := context.WithTimeout(t.Context(), 2*time.Minute)
 	t.Cleanup(cancel)
-	c, _, err := websocket.Dial(ctx, fieldsURL(server, start), &websocket.DialOptions{HTTPHeader: http.Header{"Origin": {server.URL}}})
+	url := fieldsURL(server, start)
+	if start.RunDigest != nil {
+		url += "&runDigest=" + string(*start.RunDigest)
+	}
+	c, _, err := websocket.Dial(ctx, url, &websocket.DialOptions{HTTPHeader: http.Header{"Origin": {server.URL}}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -604,4 +610,93 @@ func TestW3FieldSocketIdleViewersFreeSlots(t *testing.T) {
 	}
 	active.send(1, nil)
 	active.batch(1)
+}
+
+// Compare a checkpoint exactly at readiness with the same entity in a
+// cold production replay, including the original load ID and deadline.
+func TestW6WorkshopView(t *testing.T) {
+	const due = 73248
+	dir := t.TempDir()
+	path := filepath.Join(dir, "prefix.jsonl")
+	out := filepath.Join(dir, "trip")
+	var prefix bytes.Buffer
+	for _, cmd := range frozenRoute(t) {
+		raw, err := contracts.Encode(cmd)
+		if err != nil {
+			t.Fatal(err)
+		}
+		prefix.Write(raw)
+		prefix.WriteByte('\n')
+		if cmd.Command.CommandID == "cmd_trial0114" {
+			break
+		}
+	}
+	if err := os.WriteFile(path, prefix.Bytes(), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if err := run([]string{"workshop", "-commands", path, "-seed", "20261207", "-out", out}, io.Discard); err != nil {
+		t.Fatal(err)
+	}
+	fields, data, err := workshopView(out)
+	if err != nil {
+		t.Fatal(err)
+	}
+	h, err := fields.handler(data)
+	if err != nil {
+		t.Fatal(err)
+	}
+	server, start := serveFields(t, h)
+	w := httptest.NewRecorder()
+	h.ServeHTTP(w, httptest.NewRequest("GET", "http://127.0.0.1/v1/lab/vegetation", nil))
+	if w.Code != http.StatusNotFound {
+		t.Fatal(w.Code)
+	}
+	open := func(tick contracts.Tick) *fieldClient {
+		client := openFields(t, server, start)
+		req, err := contracts.Encode(contracts.LabRequest{TargetTick: tick, CheckpointTick: &tick})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := client.c.Write(client.ctx, websocket.MessageText, req); err != nil {
+			t.Fatal(err)
+		}
+		return client
+	}
+	client := open(due)
+	baseline, err := contracts.Decode[contracts.BlockWorld](client.read())
+	if err != nil {
+		t.Fatal(err)
+	}
+	client.cursor = baseline.EventCursor
+	_, snap, events := client.batch(due)
+	if len(events) > 0 || snap.Blocks.Fingerprint != baseline.Fingerprint {
+		t.Fatal("wrong restored baseline")
+	}
+	_, err = runtime.RunLabWithInputs(data, due, vegetationNow, fields.inputs, func(s *world.State, _ []contracts.WorldEvent) error {
+		if s.Tick == due {
+			job := s.Entity("ent_000005").Job
+			if job == nil || job.State != "ready" || job.LoadCommandID != "cmd_trial0100" || s.DurableCursor() != snap.EventCursor || !reflect.DeepEqual(s.Entities(), snap.Entities) {
+				t.Fatal("restored snapshot diverged from cold readiness", job)
+			}
+		}
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	// Changing gzip's MTIME leaves the decompressed payload valid. A
+	// viewer must still refuse a file that differs from the advertised hash.
+	file := filepath.Join(out, checkpointName(due))
+	dataGZ, err := os.ReadFile(file)
+	if err != nil {
+		t.Fatal(err)
+	}
+	dataGZ[4] ^= 1
+	if err := os.WriteFile(file, dataGZ, 0600); err != nil {
+		t.Fatal(err)
+	}
+	corrupt := open(due)
+	if _, _, err := corrupt.c.Read(corrupt.ctx); websocket.CloseStatus(err) != websocket.StatusInternalError {
+		t.Fatal("served corrupt checkpoint", err)
+	}
 }

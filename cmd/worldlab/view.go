@@ -44,7 +44,7 @@ func view(args []string, progress io.Writer) error {
 	name := f.String("case", "island", "experiment name")
 	arm := f.String("arm", "", "experiment arm")
 	seed := f.Uint64("seed", ^uint64(0), "vegetation seed")
-	dir := f.String("results", "", "recorded vegetation arm directory")
+	dir := f.String("results", "", "recorded vegetation arm or workshop trial directory")
 	if err := f.Parse(args); err != nil {
 		return err
 	}
@@ -53,7 +53,16 @@ func view(args []string, progress io.Writer) error {
 	}
 	var handler http.Handler
 	var err error
-	if names, _ := vegetationDesign(*name); len(names) > 0 || *dir != "" || *seed != ^uint64(0) {
+	if *name == "workshop" {
+		if *arm != "" || *seed != ^uint64(0) {
+			return errors.New("workshop view takes its arm and seed from -results")
+		}
+		fields, data, loadErr := workshopView(*dir)
+		if loadErr != nil {
+			return loadErr
+		}
+		handler, err = fields.handler(data)
+	} else if names, _ := vegetationDesign(*name); len(names) > 0 || *dir != "" || *seed != ^uint64(0) {
 		handler, err = vegetationHandler(*name, *arm, *seed, *dir)
 	} else {
 		handler, err = loadViewHandler(*name, *arm)
@@ -71,6 +80,7 @@ type fieldView struct {
 	start      contracts.LabStart
 	inputs     runtime.LabInputs
 	vegetation *vegetationView
+	workshop   *workshopRun
 	idleRead   time.Duration // 0 means labIdleRead; tests shorten it
 }
 
@@ -121,7 +131,7 @@ func (fields *fieldView) handler(data runtime.WorldData) (http.Handler, error) {
 	}
 	slots := make(chan struct{}, 4)
 	mux := http.NewServeMux()
-	if start.RunDigest != nil {
+	if start.RunDigest != nil && fields.vegetation != nil {
 		mux.HandleFunc("GET /v1/lab/vegetation", fields.vegetation.servePage)
 	}
 	mux.HandleFunc("GET /v1/lab/start", func(w http.ResponseWriter, r *http.Request) {
@@ -277,40 +287,45 @@ func (v *fieldView) watchFields(ctx context.Context, c *websocket.Conn, data run
 	limit := labTickLimit(data.Manifest.Clock)
 	inputs := v.inputs
 	var lineage []contracts.LabLineageEntry
-	if veg := v.vegetation; veg != nil {
-		// Only a recorded timeline has a final sample. A cold experiment
-		// can run past its trial duration like any other live Lab session.
-		if v.start.RunDigest != nil {
-			limit = veg.run.report.DurationTicks
-			// Only the opening request can select an authenticated checkpoint.
-			kind, raw, err := v.read(ctx, c)
-			if err != nil {
-				return err
-			}
-			req, err := contracts.Decode[contracts.LabRequest](raw)
-			if kind != websocket.MessageText || err != nil || req.CheckpointTick == nil || *req.CheckpointTick != req.TargetTick {
-				return errTarget
-			}
-			target = req.TargetTick
-			if req.Support != nil {
-				bed = cellAt(*req.Support)
-			}
-			i := slices.IndexFunc(v.start.Checkpoints, func(r contracts.LabVegetationCheckpointRef) bool { return r.Tick == target })
-			if i < 0 {
-				return errTarget
-			}
-			ref := v.start.Checkpoints[i]
-			inputs.Resume, err = veg.run.loadCheckpoint(veg.run.dir, ref)
-			if err != nil {
-				return err
-			}
-			previousCursor = ref.EventCursor
+	var restored contracts.LabVegetationCheckpointRef
+	if v.start.RunDigest != nil {
+		limit = v.start.Checkpoints[len(v.start.Checkpoints)-1].Tick
+		// Only the opening request can select an authenticated checkpoint.
+		kind, raw, err := v.read(ctx, c)
+		if err != nil {
+			return err
+		}
+		req, err := contracts.Decode[contracts.LabRequest](raw)
+		if kind != websocket.MessageText || err != nil || req.CheckpointTick == nil || *req.CheckpointTick != req.TargetTick {
+			return errTarget
+		}
+		target = req.TargetTick
+		if req.Support != nil {
+			bed = cellAt(*req.Support)
+		}
+		i := slices.IndexFunc(v.start.Checkpoints, func(r contracts.LabVegetationCheckpointRef) bool { return r.Tick == target })
+		if i < 0 {
+			return errTarget
+		}
+		restored = v.start.Checkpoints[i]
+		if r := v.workshop; r != nil {
+			inputs.Resume, err = r.viewCheckpoint(i, restored)
+		} else {
+			inputs.Resume, err = v.vegetation.run.loadCheckpoint(v.vegetation.run.dir, restored)
+		}
+		if err != nil {
+			return err
+		}
+		previousCursor = restored.EventCursor
+		if veg := v.vegetation; veg != nil {
 			end := 0
 			for end < len(veg.trace) && veg.trace[end].Tick <= target {
 				end++
 			}
 			lineage = appendLineage(lineage, veg.trace[:end])
 		}
+	}
+	if v.vegetation != nil {
 		inputs.OnLineage = func(rows []contracts.LabLineageEntry) error {
 			lineage = appendLineage(lineage, rows)
 			return nil
@@ -323,6 +338,12 @@ func (v *fieldView) watchFields(ctx context.Context, c *websocket.Conn, data run
 	}
 	_, err := runtime.RunLabWithInputs(data, limit, vegetationNow, inputs, func(s *world.State, events []contracts.WorldEvent) error {
 		if inputs.Resume != nil {
+			if v.workshop != nil {
+				h, err := s.Hash()
+				if err != nil || len(events) != 0 || s.Tick != restored.Tick || s.DurableCursor() != restored.EventCursor || contracts.LabDigest(h) != restored.Hash {
+					return errors.New("wrong workshop resume state")
+				}
+			}
 			blocks, err := s.BlockWorld(nil)
 			if err != nil {
 				return err

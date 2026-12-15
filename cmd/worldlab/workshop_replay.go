@@ -162,14 +162,18 @@ func writeWorkshopCheckpoint(dir string, t c.Tick, cp *runtime.LabCheckpoint, au
 // Only use a validated index and a derived filename. RunLabWithInputs
 // verifies the runtime digest before restoring or invoking the visitor.
 func (r *workshopRun) checkpoint(i int) (*runtime.LabCheckpoint, workshopLedger, error) {
-	var ledger workshopLedger
-	w := r.windows[i]
-	file, err := os.Open(filepath.Join(r.dir, checkpointName(w.tick)))
+	file, err := os.Open(filepath.Join(r.dir, checkpointName(r.windows[i].tick)))
 	if err != nil {
-		return nil, ledger, err
+		return nil, workshopLedger{}, err
 	}
 	defer file.Close()
-	gz, err := gzip.NewReader(io.LimitReader(file, checkpointLimit))
+	return r.decodeCheckpoint(i, file)
+}
+
+func (r *workshopRun) decodeCheckpoint(i int, reader io.Reader) (*runtime.LabCheckpoint, workshopLedger, error) {
+	var ledger workshopLedger
+	w := r.windows[i]
+	gz, err := gzip.NewReader(io.LimitReader(reader, checkpointLimit))
 	if err != nil {
 		return nil, ledger, err
 	}

@@ -27,6 +27,7 @@ import { bindCameraInput } from "./input.ts";
  *   stream=lab|day|island-walk|revision-gap|epoch-change|dig-a-hole|build-a-wall|breach-the-lake   view=island|home|creature|cabin|pond|garden|breach
  *   seek=<sim seconds into the day stream>  rate=<replay speed>  quality=high|balanced|low
  *   dpr=<fixed pixel ratio>  hud=0  follow=1  cinematic=1  bench=<seconds>
+ *   inspection=0 (Lab only, hide field markers and use normal lighting)
  */
 
 const params = new URLSearchParams(location.search);
@@ -102,7 +103,7 @@ async function main(): Promise<void> {
     quality: (params.get("quality") as Quality | null) ?? "high",
     ...(dpr ? { pixelRatio: Number(dpr) } : {}),
   });
-  await scene.init(world, start?.assetManifest);
+  await scene.init(world, start?.assetManifest, params.get("inspection") !== "0");
 
   // ---- stream and block source
   let driver: StreamDriver;
@@ -243,7 +244,7 @@ async function main(): Promise<void> {
     reconnectButton.textContent = "Reconnect";
     reconnectButton.onclick = () => reconnect();
     const charts = document.createElement("section");
-    if (start?.runDigest) {
+    if (start?.runDigest && start.experiment.caseId !== "workshop") {
       const panel = document.createElement("details");
       panel.className = "card ecology";
       panel.open = !matchMedia("(max-width: 760px)").matches;
