@@ -150,6 +150,18 @@ func (s *State) checkPersonal(actor *c.Entity, cmd c.ActionCommand) (int64, c.Ac
 func (a activeAction) admitPersonal(s *State, actor *c.Entity, cmd c.ActionCommand) (int64, c.ActionReasonCode) {
 	p := cmd.Action
 	kind := c.ActionKind(p.Kind())
+	// A guessed slug must not disclose an undiscovered food or drink.
+	// Check possession before the catalog, leaving mixed targets to the
+	// shape checks and immutable selections to personalMillis on restore.
+	var carried *c.Slug
+	if e := p.EatParams; e != nil && e.TargetEntityID == nil {
+		carried = e.ItemType
+	} else if d := p.DrinkParams; d != nil && d.TargetEntityID == nil && d.Source == nil {
+		carried = d.ItemType
+	}
+	if carried != nil && itemCount(actor.Inventory, *carried) == 0 {
+		return 0, c.ActionReasonCodeInsufficientResources
+	}
 	ms := s.bundle.personalMillis(p)
 	if ms == 0 {
 		return 0, c.ActionReasonCodeInvalidParams
@@ -170,14 +182,10 @@ func (a activeAction) admitPersonal(s *State, actor *c.Entity, cmd c.ActionComma
 			}
 			break
 		}
-	case p.EatParams != nil:
-		_, _, why = s.planServing(actor, kind, *p.EatParams.ItemType)
+	case carried != nil:
+		_, _, why = s.planServing(actor, kind, *carried)
 	case p.DrinkParams != nil:
-		if d := p.DrinkParams; d.Source != nil {
-			_, why = s.checkDraw(actor, *d.Source, kind)
-		} else {
-			_, _, why = s.planServing(actor, kind, *d.ItemType)
-		}
+		_, why = s.checkDraw(actor, *p.DrinkParams.Source, kind)
 	}
 	if why != "" {
 		return 0, why

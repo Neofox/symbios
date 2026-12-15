@@ -120,6 +120,39 @@ func TestW6Personal(t *testing.T) {
 			t.Fatal(d)
 		}
 	})
+	t.Run("absent servings", func(t *testing.T) {
+		for _, tc := range []struct {
+			known  c.Slug
+			action func(c.Slug) c.ActionParams
+		}{{"food.apple", eat}, {"food.juice", drink}} {
+			t.Run(tc.action(tc.known).Kind(), func(t *testing.T) {
+				s := personalWorld(t)
+				for i, item := range []c.Slug{tc.known, "food.invented"} {
+					cmd := workCommand(s, fmt.Sprintf("cmd_absent%02d", i), tc.action(item))
+					if _, err := c.Encode(cmd); err != nil {
+						t.Fatal(err)
+					}
+					if ms, why := s.checkPersonal(s.Entity(id), cmd); ms != 0 || why != "insufficient_resources" {
+						t.Errorf("%s got %d ms and %s", item, ms, why)
+					}
+					requireOutcome(t, s.SubmitAction(cmd, &StepOutput{}), "rejected", "insufficient_resources")
+				}
+				// Restore validates the immutable requested item. Losing a
+				// real serving after admission is an ordinary action failure.
+				setItems(t, s, id, stack(tc.known, 1))
+				cmd := workCommand(s, "cmd_lostportion", tc.action(tc.known))
+				requireOutcome(t, s.SubmitAction(cmd, &StepOutput{}), "accepted", "")
+				bindTestKernel(t, s, productionTestSystems()...)
+				setItems(t, s, id)
+				bad := s.Clone()
+				bad.Commands.mut(cmd.CommandID).Command.Action = tc.action("food.invented")
+				rejectTimedSave(t, bad)
+				r := requireRestores(t, s, "lost serving")
+				jobClockStep(t, r)()
+				requireOutcome(t, outcomeOf(t, r, cmd.CommandID), "failed", "insufficient_resources")
+			})
+		}
+	})
 	t.Run("carried servings on dry ground", func(t *testing.T) {
 		s := personalWorld(t)
 		placeCreature(t, s, id, Cell{17, 3, 17})
