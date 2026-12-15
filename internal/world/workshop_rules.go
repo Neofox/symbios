@@ -7,7 +7,11 @@ import (
 	c "symbios/generated/go/contracts"
 )
 
-const waterItem c.Slug = "material.water"
+const (
+	waterItem               c.Slug = "material.water"
+	processingLoadMillis           = 2000
+	processingCollectMillis        = 1000
+)
 
 // The private manifest owns all slices and defines publication order. These
 // indexes are for lookup only, never for selecting a recipe, station or tool.
@@ -80,6 +84,11 @@ func (b *Bundle) compileWorkshop() error {
 		}
 		if !ok || r.DurationMillis > craft.MaxDurationMillis {
 			return fmt.Errorf("world: recipe %s outside craft duration", r.RecipeID)
+		}
+		// A paid batch must be collectible under the same craft deadline.
+		// Only the time between loading and collection is station work.
+		if r.ProcessMillis != nil && (r.DurationMillis != processingLoadMillis || processingCollectMillis > craft.MaxDurationMillis) {
+			return fmt.Errorf("world: recipe %s requires a %d ms load and %d ms collection", r.RecipeID, processingLoadMillis, processingCollectMillis)
 		}
 		if err := b.checkRecipe(r); err != nil {
 			return fmt.Errorf("world: recipe %s: %w", r.RecipeID, err)
@@ -254,6 +263,9 @@ func (b *Bundle) compileTools(tools []c.ToolRule, targets map[toolTarget]bool) e
 			}
 			if use.Action == c.ActionKindCraft {
 				r, _ := b.recipeByID(use.Target)
+				if r.ProcessMillis != nil && use.SpeedDivisor != 1 {
+					return fmt.Errorf("world: tool %s cannot shorten the fixed load for %s", tool.ItemType, r.RecipeID)
+				}
 				if use.Required != (r.ToolItemType != nil) || r.ToolItemType != nil && *r.ToolItemType != tool.ItemType {
 					return fmt.Errorf("world: tool %s conflicts with recipe %s", tool.ItemType, r.RecipeID)
 				}

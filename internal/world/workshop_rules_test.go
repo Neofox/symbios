@@ -157,7 +157,7 @@ func TestW6Catalog(t *testing.T) {
 			m.Workshop.Items = append(m.Workshop.Items, c.ItemRule{ItemType: "tool.knife"})
 			m.Workshop.Tools = append(m.Workshop.Tools, c.ToolRule{ItemType: "tool.knife", Uses: []c.ToolUse{
 				{Action: "gather", Target: "material.reed", SpeedDivisor: 2, Required: true},
-				{Action: "craft", Target: "r.fire", SpeedDivisor: 3},
+				{Action: "craft", Target: "r.chisel", SpeedDivisor: 3},
 			}})
 		})
 		if err != nil {
@@ -167,9 +167,46 @@ func TestW6Catalog(t *testing.T) {
 		if !g.required || g.divisors["tool.chisel"] != 1 || g.divisors["tool.knife"] != 2 {
 			t.Fatal("lost a tool choice")
 		}
-		g = b.workshop.toolGroups[toolTarget{c.ActionKindCraft, "r.fire"}]
+		g = b.workshop.toolGroups[toolTarget{c.ActionKindCraft, "r.chisel"}]
 		if g.required || g.divisors["tool.knife"] != 3 {
 			t.Fatal("lost optional speed factor")
+		}
+	})
+	t.Run("processing deadlines", func(t *testing.T) {
+		for _, tc := range []struct {
+			name            string
+			processing      bool
+			actor, deadline c.DurationMillis
+			wantOK          bool
+		}{
+			{"short hand and bench work", false, 500, 500, true},
+			{"pickup exceeds deadline", true, 500, 500, false},
+			{"shortened load", true, 1999, 2000, false},
+			{"extended load", true, 2001, 3000, false},
+			{"load exceeds deadline", true, 2000, 1999, false},
+			{"load at deadline", true, 2000, 2000, true},
+		} {
+			t.Run(tc.name, func(t *testing.T) {
+				err := bundleError(t, func(m *c.WorldManifest, cat *c.AssetManifest) {
+					if tc.processing {
+						catalogExample(m, cat)
+					}
+					for i := range m.Recipes {
+						m.Recipes[i].DurationMillis = 500
+						if m.Recipes[i].ProcessMillis != nil {
+							m.Recipes[i].DurationMillis = tc.actor
+						}
+					}
+					for i := range m.Actions {
+						if m.Actions[i].Kind == c.ActionKindCraft {
+							m.Actions[i].MaxDurationMillis = tc.deadline
+						}
+					}
+				})
+				if (err == nil) != tc.wantOK {
+					t.Fatalf("actor %d ms, deadline %d ms: %v", tc.actor, tc.deadline, err)
+				}
+			})
 		}
 	})
 	t.Run("cold processing and a decorative copy", func(t *testing.T) {
@@ -242,7 +279,7 @@ func TestW6Catalog(t *testing.T) {
 			m.Workshop.Tools = append(m.Workshop.Tools, c.ToolRule{ItemType: "block.log", Uses: []c.ToolUse{{Action: "gather", Target: "material.reed", SpeedDivisor: 2}}})
 		}},
 		{"optional tool consumed", func(m *c.WorldManifest) {
-			m.Workshop.Tools[0].Uses = append(m.Workshop.Tools[0].Uses, c.ToolUse{Action: "craft", Target: "r.fire", SpeedDivisor: 2})
+			m.Workshop.Tools[0].Uses = append(m.Workshop.Tools[0].Uses, c.ToolUse{Action: "craft", Target: "r.fire", SpeedDivisor: 1})
 			m.Recipes[2].Inputs[0] = stack("tool.chisel", 1)
 		}},
 		{"unbound requirement", func(m *c.WorldManifest) {
@@ -277,6 +314,9 @@ func TestW6Catalog(t *testing.T) {
 		{"consumed tool", func(m *c.WorldManifest) { m.Recipes[1].Inputs[0].ItemType = "tool.chisel" }},
 		{"unknown station", func(m *c.WorldManifest) { m.Recipes[2].StationAssetID = ptr(c.Slug("test.tree")) }},
 		{"actor duration", func(m *c.WorldManifest) { m.Recipes[2].DurationMillis = 120001 }},
+		{"accelerated load", func(m *c.WorldManifest) {
+			m.Workshop.Tools[0].Uses = append(m.Workshop.Tools[0].Uses, c.ToolUse{Action: "craft", Target: "r.fire", SpeedDivisor: 2})
+		}},
 		{"processing duration", func(m *c.WorldManifest) { m.Recipes[2].ProcessMillis = ptr(int64(43200001)) }},
 		{"no processing duration", func(m *c.WorldManifest) { m.Recipes[2].ProcessMillis = nil }},
 		{"cold processing on bench", func(m *c.WorldManifest) {
