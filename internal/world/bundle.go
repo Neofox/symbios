@@ -100,9 +100,10 @@ func openingBundle(m contracts.WorldManifest, catalog contracts.AssetManifest, s
 		}
 		b.assets[a.AssetID] = assetFootprint{a.Footprint, a.BlocksNavigation, a.BoundsMeters.Max.Y}
 	}
-	// A type's total, slots × maxStack at most, must fit an event's quantityAfter.
-	if inv := m.Inventory; inv.Slots < 1 || inv.Slots > 64 || inv.MaxStack < 1 || inv.MaxStack > 10000 || inv.Slots*inv.MaxStack > 10000 {
-		return nil, fmt.Errorf("world: inventory rules %+v: want 1–64 slots and slots × maxStack in 1–10000", inv)
+	// Carried units are bounded by the actual contents, independent of the
+	// slot count and its bonuses.
+	if inv := m.Inventory; inv.Slots < 1 || inv.Slots > maxInventorySlots || inv.MaxStack < 1 || inv.MaxStack > maxInventoryUnits {
+		return nil, fmt.Errorf("world: inventory rules %+v: want 1–64 slots and maxStack in 1–10000", inv)
 	}
 	if err := b.compileSupplies(); err != nil {
 		return nil, err

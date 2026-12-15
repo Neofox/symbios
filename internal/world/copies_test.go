@@ -126,3 +126,27 @@ func TestCopyEntityOwnsEveryComponent(t *testing.T) {
 		t.Error("mutating the original and one copy changed a second entity")
 	}
 }
+
+// Check the two mutation boundaries together. Staging shares the command
+// book until the first write, whereas entity components are copied eagerly.
+func TestW6CloneIsolation(t *testing.T) {
+	s := workWorld(t)
+	source := contracts.WaterSource{BodyID: "wb_test", Cell: contracts.BlockPos{X: 8, Y: 2, Z: 10}}
+	cmd := workCommand(s, "cmd_drawtest", contracts.ActionParams{GatherParams: &contracts.GatherParams{Source: &source}})
+	s.Commands.Submit(cmd, s.WorldID, s.Tick, nil)
+	station := s.Entity("ent_000030")
+	station.PlacedItemType = new(contracts.Slug("test.bench"))
+	station.Job = &contracts.StationJob{RecipeID: "recipe.test", LoadCommandID: "cmd_loadtest", DueTick: 15, State: contracts.StationJobStateRunning}
+	first, second := s.Clone(), s.Clone()
+	cmd.Action.GatherParams.Source.Cell.X++
+	first.Commands.mut(cmd.CommandID).Command.Action.GatherParams.Source.BodyID = "wb_changed"
+	*first.Entity(station.ID).PlacedItemType = "test.changed"
+	first.Entity(station.ID).Job.DueTick++
+	for _, w := range []*State{s, second} {
+		got := w.Commands.Records()[0].Command.Action.GatherParams.Source
+		e := w.Entity(station.ID)
+		if got.Cell.X != 8 || got.BodyID != "wb_test" || *e.PlacedItemType != "test.bench" || e.Job.DueTick != 15 {
+			t.Fatalf("staged changes escaped: %+v, %+v", got, e)
+		}
+	}
+}

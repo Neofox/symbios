@@ -200,7 +200,7 @@ func (a activeAction) completeGather(s *State, actor *c.Entity, cmd c.ActionComm
 		s.setScenery(o.prop, st)
 		emitBlocksChanged(out, cmd, s.blocksChanged(c.BlockChangeCauseGather, nil, []c.SceneryChange{s.sceneryChange(o.prop)}))
 	}
-	actor.Inventory.Items = plan.items
+	s.commitInventory(actor, plan.items)
 	s.emitInventory(out, cmd, plan.changes)
 	return ""
 }

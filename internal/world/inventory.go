@@ -8,10 +8,37 @@ import (
 	"symbios/generated/go/contracts"
 )
 
-// An inventory is canonical: its stacks are sorted by item type bytes, and
-// each type holds ⌊q/maxStack⌋ full stacks followed by one partial stack for
-// any remainder. A slot is a stack, so a creature's slot count is len(Items),
-// which never exceeds Inventory.capacity, the manifest's inventory.slots.
+const (
+	maxInventorySlots = 64
+	maxInventoryUnits = 10_000
+)
+
+// Each carried type contributes its bonus once, even across several stacks.
+// Callers supply canonical stacks in ascending type order.
+func (b *Bundle) capacityFor(items []contracts.ItemStack) int64 {
+	slots := b.manifest.Inventory.Slots
+	for i, item := range items {
+		if i > 0 && item.ItemType == items[i-1].ItemType {
+			continue
+		}
+		if rule, ok := b.itemRule(item.ItemType); ok && rule.SlotBonus != nil {
+			slots = min(maxInventorySlots, slots+*rule.SlotBonus)
+		}
+	}
+	return slots
+}
+
+// Bound raw quantities before adding them, including for Go-built worlds.
+func withinUnitLimit(items []contracts.ItemStack) bool {
+	left := int64(maxInventoryUnits)
+	for _, item := range items {
+		if item.Quantity < 1 || item.Quantity > left {
+			return false
+		}
+		left -= item.Quantity
+	}
+	return true
+}
 
 // sumByType adds sign × each quantity into totals, which stays sorted by item
 // type; a type whose total reaches zero keeps its entry.
@@ -29,21 +56,33 @@ func sumByType(totals []contracts.ItemStack, sign int64, items []contracts.ItemS
 	return totals
 }
 
-// stacksOf lays sorted per-type totals out as canonical stacks, dropping any
-// type whose total is not positive.
-func stacksOf(totals []contracts.ItemStack, maxStack int64) []contracts.ItemStack {
-	out := []contracts.ItemStack{}
+// pack lays sorted totals out as full stacks with at most one remainder
+// per type. Check space against the final contents so that a new bag can
+// make room for itself and removing the last one can fail.
+func (b *Bundle) pack(totals []contracts.ItemStack) ([]contracts.ItemStack, bool) {
+	items := []contracts.ItemStack{}
+	left := int64(maxInventoryUnits)
 	for _, t := range totals {
-		for q := t.Quantity; q > 0; q -= maxStack {
-			out = append(out, contracts.ItemStack{ItemType: t.ItemType, Quantity: min(q, maxStack)})
+		if t.Quantity == 0 {
+			continue
+		}
+		rule, ok := b.itemRule(t.ItemType)
+		if !ok || t.Quantity < 0 || t.Quantity > left {
+			return nil, false
+		}
+		left -= t.Quantity
+		limit := b.manifest.Inventory.MaxStack
+		if rule.StackLimit != nil {
+			limit = min(limit, *rule.StackLimit)
+		}
+		for q := t.Quantity; q > 0; q -= limit {
+			if len(items) == maxInventorySlots {
+				return nil, false
+			}
+			items = append(items, contracts.ItemStack{ItemType: t.ItemType, Quantity: min(q, limit)})
 		}
 	}
-	return out
-}
-
-// normalizeInventory returns the canonical stacks holding the same items.
-func normalizeInventory(items []contracts.ItemStack, maxStack int64) []contracts.ItemStack {
-	return stacksOf(sumByType(nil, 1, items), maxStack)
+	return items, int64(len(items)) <= b.capacityFor(items)
 }
 
 // itemCount is the total quantity of item held; nil holds nothing.
@@ -63,14 +102,19 @@ func itemCount(inv *contracts.Inventory, item contracts.Slug) int64 {
 // canonical items afterwards and one change per item type whose net delta is
 // not zero, in ascending type order. It refuses insufficient_resources when
 // the full amount taken of a type exceeds what is held, whatever the same
-// transfer adds of it, and inventory_full when the result needs more slots
-// than the inventory has. An entity without an inventory holds nothing and
-// has no slots.
+// transfer adds of it, and inventory_full when the result exceeds the slot
+// or unit limit. An entity without an inventory holds nothing and has no slots.
 func (s *State) planTransfer(e *contracts.Entity, take, add []contracts.ItemStack) ([]contracts.ItemStack, []contracts.InventoryChangedEvent, contracts.ActionReasonCode) {
+	if !withinUnitLimit(take) {
+		return nil, nil, contracts.ActionReasonCodeInsufficientResources
+	}
 	for _, t := range sumByType(nil, 1, take) {
 		if itemCount(e.Inventory, t.ItemType) < t.Quantity {
 			return nil, nil, contracts.ActionReasonCodeInsufficientResources
 		}
+	}
+	if !withinUnitLimit(add) {
+		return nil, nil, contracts.ActionReasonCodeInventoryFull
 	}
 	deltas := sumByType(sumByType(nil, -1, take), 1, add)
 	var changes []contracts.InventoryChangedEvent
@@ -88,8 +132,8 @@ func (s *State) planTransfer(e *contracts.Entity, take, add []contracts.ItemStac
 		return nil, nil, ""
 	}
 	totals := sumByType(sumByType(nil, 1, e.Inventory.Items), 1, deltas)
-	items := stacksOf(totals, s.bundle.manifest.Inventory.MaxStack)
-	if int64(len(items)) > e.Inventory.Capacity {
+	items, ok := s.bundle.pack(totals)
+	if !ok {
 		return nil, nil, contracts.ActionReasonCodeInventoryFull
 	}
 	return items, changes, ""
@@ -103,10 +147,20 @@ func (s *State) transferItems(e *contracts.Entity, take, add []contracts.ItemSta
 	if reason != "" {
 		return nil, false
 	}
-	if e.Inventory != nil {
-		e.Inventory.Items = items
-	}
+	s.commitInventory(e, items)
 	return changes, true
+}
+
+// commitInventory installs a successful plan, including both slot counts.
+func (s *State) commitInventory(e *contracts.Entity, items []contracts.ItemStack) {
+	if e.Inventory == nil {
+		return
+	}
+	e.Inventory.Items = items
+	e.Inventory.Capacity = s.bundle.capacityFor(items)
+	if e.Creature != nil {
+		e.Creature.CarryCapacity = e.Inventory.Capacity
+	}
 }
 
 // emitInventory emits one inventory_changed draft per change, caused by cmd.
@@ -118,27 +172,28 @@ func (s *State) emitInventory(out *StepOutput, cmd contracts.ActionCommand, chan
 	}
 }
 
-// checkInventory enforces the manifest's inventory rules on an entity being
-// loaded or restored (I1): an inventory has exactly the manifest's slots, is
-// canonical and fits them, and a creature's carryCapacity equals its
-// inventory's capacity.
-func (t *Bundle) checkInventory(e contracts.Entity) error {
+// Opening and restore must agree with the exact output of a transfer.
+// Never silently repair a noncanonical pack or a stale saved capacity.
+func (b *Bundle) checkInventory(e contracts.Entity) error {
 	inv := e.Inventory
 	if inv == nil {
+		if e.Creature != nil && e.Creature.CarryCapacity != 0 {
+			return fmt.Errorf("carryCapacity %d without an inventory", e.Creature.CarryCapacity)
+		}
 		return nil
 	}
-	rules := t.manifest.Inventory
-	if inv.Capacity != rules.Slots {
-		return fmt.Errorf("inventory capacity %d is not the manifest's %d slots", inv.Capacity, rules.Slots)
+	if len(inv.Items) > maxInventorySlots || !withinUnitLimit(inv.Items) {
+		return fmt.Errorf("inventory outside slot or quantity limits")
+	}
+	items, ok := b.pack(sumByType(nil, 1, inv.Items))
+	if !ok || !slices.Equal(items, inv.Items) {
+		return fmt.Errorf("inventory requires known, canonical stacks within capacity")
+	}
+	if want := b.capacityFor(items); inv.Capacity != want {
+		return fmt.Errorf("inventory capacity %d, want %d for its contents", inv.Capacity, want)
 	}
 	if e.Creature != nil && e.Creature.CarryCapacity != inv.Capacity {
 		return fmt.Errorf("carryCapacity %d differs from inventory capacity %d", e.Creature.CarryCapacity, inv.Capacity)
-	}
-	if !slices.Equal(inv.Items, normalizeInventory(inv.Items, rules.MaxStack)) {
-		return fmt.Errorf("inventory items are not canonical stacks of at most %d, sorted by type", rules.MaxStack)
-	}
-	if int64(len(inv.Items)) > inv.Capacity {
-		return fmt.Errorf("inventory holds %d stacks in %d slots", len(inv.Items), inv.Capacity)
 	}
 	return nil
 }

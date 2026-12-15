@@ -34,7 +34,7 @@ func newCheckpointJSONBudget(b *Bundle) *checkpointJSONBudget {
 		tagEntities: {
 			"entities":    checkpointList[contracts.Entity](4096),
 			"affordances": checkpointList[contracts.ActionKind](12),
-			"items":       checkpointList[contracts.ItemStack](64),
+			"items":       checkpointList[contracts.ItemStack](maxInventorySlots),
 		},
 		tagCommands: {
 			"commands":  checkpointList[CommandRecordState](maxEnvelopeBytes),

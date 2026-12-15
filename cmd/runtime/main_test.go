@@ -270,8 +270,8 @@ func TestW4ScheduleRefusesIncompatibleSavesBeforeWriting(t *testing.T) {
 		t.Fatal(err)
 	}
 	cp, ok, err := log.LatestCheckpoint(t.Context(), worldID)
-	if !ok || err != nil || cp.Format != 15 {
-		t.Fatalf("opening checkpoint format %d, found %t, error %v, want format 15", cp.Format, ok, err)
+	if !ok || err != nil || cp.Format != 16 {
+		t.Fatalf("opening checkpoint format %d, found %t, error %v, want format 16", cp.Format, ok, err)
 	}
 	for range 3000 {
 		if err := r.Tick(t.Context()); err != nil {
@@ -333,6 +333,9 @@ func TestW4ScheduleRefusesIncompatibleSavesBeforeWriting(t *testing.T) {
 		{"W4.1 row", 13, cp.State, "row format 13"},
 		{"W5 row", 14, cp.State, "row format 14"},
 		{"W5 state", cp.Format, alter("version", "14"), "version 14"},
+		{"pre-W6 row", 15, []byte("SYMB\x0f"), "row format 15"},
+		{"pre-W6 state", cp.Format, alter("version", "15"), "version 15"},
+		{"pre-W6 prefix", cp.Format, []byte("SYMB\x0f"), "version 15"},
 		{"legacy JSON", cp.Format, []byte(`{"version":14}`), "magic"},
 		{"resource law", cp.Format, alterSchedule("resources", "version", "1", "2"), "resources"},
 		{"resource cadence", cp.Format, alterSchedule("resources", "cadence", "1", "2"), "resources"},
@@ -373,8 +376,8 @@ func TestW4ScheduleRefusesIncompatibleSavesBeforeWriting(t *testing.T) {
 			if err == nil || !strings.Contains(err.Error(), tc.want) {
 				t.Fatalf("restore: %v, want %s", err, tc.want)
 			}
-			if (tc.format != cp.Format || strings.Contains(tc.want, "version")) && !strings.Contains(err.Error(), "15") {
-				t.Fatalf("restore: %v, want current format 15", err)
+			if (tc.format != cp.Format || strings.Contains(tc.want, "version")) && !strings.Contains(err.Error(), "16") {
+				t.Fatalf("restore: %v, want current format 16", err)
 			}
 			kept, ok, err := store.LatestCheckpoint(t.Context(), worldID)
 			if !ok || err != nil || !slices.Equal(kept.State, old.State) || kept.Format != old.Format ||

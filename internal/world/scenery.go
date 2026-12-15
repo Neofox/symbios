@@ -444,9 +444,7 @@ func completeScenery(s *State, actor *contracts.Entity, cmd contracts.ActionComm
 		st.Cleared = true
 		s.setScenery(o.prop, st)
 	}
-	if actor.Inventory != nil {
-		actor.Inventory.Items = plan.items
-	}
+	s.commitInventory(actor, plan.items)
 	var overlay []contracts.SceneryChange
 	if o.prop >= 0 {
 		overlay = []contracts.SceneryChange{s.sceneryChange(o.prop)}

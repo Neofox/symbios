@@ -129,7 +129,7 @@ func TestCheckpointCarriesScheduleProtocolAndCursor(t *testing.T) {
 	if err := json.Unmarshal(ckpttest.Read(t, b)["schedule"], &schedule); err != nil {
 		t.Fatal(err)
 	}
-	if head.Version != CheckpointVersion || CheckpointVersion != 15 || head.Protocol != contracts.CurrentProtocolVersion || head.EventCursor != 42 {
+	if head.Version != CheckpointVersion || CheckpointVersion != 16 || head.Protocol != contracts.CurrentProtocolVersion || head.EventCursor != 42 {
 		t.Fatalf("version %d (const %d), protocol %q, eventCursor %d", head.Version, CheckpointVersion, head.Protocol, head.EventCursor)
 	}
 	wantJSON := []map[string]any{
@@ -238,12 +238,12 @@ func TestRestoreRejectsPreviousCheckpoints(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, old := range []int{8, 9, 10, 11, 12, 13, 14} {
+	for _, old := range []int{8, 9, 10, 11, 12, 13, 14, 15} {
 		_, err = RestoreCheckpoint(patchCheckpoint(t, b, "version", old), s.bundle)
 		if err == nil {
 			t.Fatalf("a version %d checkpoint restored", old)
 		}
-		for _, w := range []string{"version " + strconv.Itoa(old), "version 15"} {
+		for _, w := range []string{"version " + strconv.Itoa(old), "version 16"} {
 			if !strings.Contains(err.Error(), w) {
 				t.Errorf("error %q does not name %s", err, w)
 			}
@@ -504,7 +504,7 @@ func TestRestoreGatherDuration(t *testing.T) {
 // The reference hashes were captured with format 14 on the same planted
 // island, schedule and committed event sequences. Check the persisted values
 // separately, ignoring ownership tokens, derived geometry and transient work.
-func TestCheckpoint15Island(t *testing.T) {
+func TestCheckpoint16Island(t *testing.T) {
 	s := islandState(t)
 	k, err := NewKernel(s, []System{WeatherSystem{}, RainSystem{}, SoilSystem{}, LiquidSystem{}, VegetationSystem{}, ResourceSystem{}, ActionSystem{}})
 	if err != nil {
@@ -553,14 +553,14 @@ func TestCheckpoint15Island(t *testing.T) {
 			}
 		}
 		h, sections, err := decodeEnvelopeForBundle(b, s.bundle)
-		if err != nil || h.Version != 15 {
-			t.Fatalf("expected format 15: %v", err)
+		if err != nil || h.Version != 16 {
+			t.Fatalf("expected format 16: %v", err)
 		}
 		header, err := json.Marshal(h)
 		if err != nil {
 			t.Fatal(err)
 		}
-		raw := len(envelopeMagic) + len(binary.AppendUvarint(nil, 15)) + len(binary.AppendUvarint(nil, uint64(len(header)))) + len(header) + crc32.Size
+		raw := len(envelopeMagic) + len(binary.AppendUvarint(nil, uint64(h.Version))) + len(binary.AppendUvarint(nil, uint64(len(header)))) + len(header) + crc32.Size
 		for _, body := range sections {
 			raw += 1 + len(binary.AppendUvarint(nil, uint64(len(body)))) + len(body)
 		}
@@ -594,7 +594,7 @@ func persisted[T any](t *testing.T, value *T) *T {
 	return &record
 }
 
-func TestCheckpoint15PartialActive(t *testing.T) {
+func TestCheckpoint16PartialActive(t *testing.T) {
 	s := boundWorld(t)
 	if len(s.fields.Patches) < 10 {
 		t.Fatal("need patches on both sides of a byte boundary")
@@ -654,7 +654,7 @@ func replacePlantColumn(t *testing.T, raw []byte, column int, replacement []byte
 
 // Fifteen one-bed patches after a real removal. The surviving inactive
 // patches force a two-byte mask with a padding bit.
-func TestCheckpoint15Corruption(t *testing.T) {
+func TestCheckpoint16Corruption(t *testing.T) {
 	m, cat := fieldTestInputs(t)
 	m.Soil.GroundwaterInitialFillPermille = 0
 	s := liquidTestState(t, m, cat, func(x, y, z int) uint16 {
@@ -728,7 +728,7 @@ func TestCheckpoint15Corruption(t *testing.T) {
 	}
 }
 
-func TestCheckpoint15CompleteColumns(t *testing.T) {
+func TestCheckpoint16CompleteColumns(t *testing.T) {
 	m, cat := fieldTestInputs(t)
 	s := liquidTestState(t, m, cat, func(x, y, z int) uint16 {
 		if x == 1 && y == 1 && z == 1 {
@@ -764,7 +764,7 @@ func TestCheckpoint15CompleteColumns(t *testing.T) {
 
 // A count that would fit the island still needs the bytes for each entry.
 // These small fixtures must not reserve storage for the claimed population.
-func TestCheckpoint15ShortRecords(t *testing.T) {
+func TestCheckpoint16ShortRecords(t *testing.T) {
 	s := rootWorld(t, 500, 0, rootID)
 	for _, tc := range []struct {
 		data []byte
@@ -796,7 +796,7 @@ func TestCheckpoint15ShortRecords(t *testing.T) {
 
 // Lists are bounded while reading, before semantic validation. A contract
 // object must also validate in its original shape, even in a nested list.
-func TestCheckpoint15JSONSections(t *testing.T) {
+func TestCheckpoint16JSONSections(t *testing.T) {
 	s := boundWorld(t)
 	parts := checkpointFields(t, s)
 	for _, tc := range []struct{ section, value, want string }{
@@ -821,7 +821,7 @@ func TestCheckpoint15JSONSections(t *testing.T) {
 
 // Reframe malformed nested lists with a valid checksum. The count check
 // must fire before the contract validator materializes the JSON tree.
-func TestCheckpoint15NestedContractLimits(t *testing.T) {
+func TestCheckpoint16NestedContractLimits(t *testing.T) {
 	s := boundWorld(t)
 	parts := checkpointFields(t, s)
 	for _, tc := range []struct {
@@ -845,7 +845,7 @@ func TestCheckpoint15NestedContractLimits(t *testing.T) {
 	}
 }
 
-func TestCheckpoint15RequiresMoveFields(t *testing.T) {
+func TestCheckpoint16RequiresMoveFields(t *testing.T) {
 	s := walkingWorld(t, 10000, true)
 	cmd := walkCommand("cmd_movefields", 2.5, 2.5)
 	requireOutcome(t, s.SubmitAction(cmd, &StepOutput{}), contracts.ActionStatusAccepted, "")
@@ -891,7 +891,7 @@ func TestCheckpoint15RequiresMoveFields(t *testing.T) {
 	}
 }
 
-func TestCheckpoint15WaypointContracts(t *testing.T) {
+func TestCheckpoint16WaypointContracts(t *testing.T) {
 	s := walkingWorld(t, 10000, true)
 	s.SubmitAction(walkCommand("cmd_damaged0", 2.5, 2.5), &StepOutput{})
 	stepActions(t, s)
@@ -921,7 +921,7 @@ func TestCheckpoint15WaypointContracts(t *testing.T) {
 	}
 }
 
-func TestCheckpoint15JSONBudget(t *testing.T) {
+func TestCheckpoint16JSONBudget(t *testing.T) {
 	s := boundWorld(t)
 	// Small limits exercise the exact boundary without a 256 MiB fixture.
 	// Both paths fit separately. The second section must share their cost.
