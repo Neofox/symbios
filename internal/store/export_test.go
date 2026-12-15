@@ -7,6 +7,9 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
+// LatestCheckpointWithLimit exercises the reader with a small fixture.
+var LatestCheckpointWithLimit = (*WorldLog).latestCheckpoint
+
 // SetCommitHooks injects faults into l's Commit (test only): beforeCommit runs
 // inside the transaction just before COMMIT, afterCommit once COMMIT has
 // returned success and before the cursor advances (D3's lost

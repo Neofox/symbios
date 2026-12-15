@@ -46,6 +46,7 @@ import (
 
 	"symbios/generated/go/contracts"
 	"symbios/internal/runtime"
+	"symbios/internal/world"
 )
 
 var (
@@ -256,9 +257,11 @@ func (l *Log) load() error {
 	newest := contracts.Tick(-1)
 	if len(l.checkpoints) > 0 {
 		cp := l.checkpoints[len(l.checkpoints)-1]
-		if _, err := os.Stat(filepath.Join(l.dir, checkpointsName, cp.File)); err != nil {
+		file, _, err := l.openCheckpoint(cp)
+		if err != nil {
 			return fmt.Errorf("filelog: the journal's latest checkpoint (tick %d) is unreadable: %w", cp.Tick, err)
 		}
+		file.Close()
 		newest = cp.Tick
 	}
 	var above []string
@@ -304,6 +307,17 @@ func (l *Log) sweep() error {
 	}
 	removed := false
 	for _, e := range entries {
+		// Only the writer's canonical <tick>.ckpt and <tick>.ckpt.tmp
+		// names belong to the log. Leave backups and other files alone.
+		name := strings.TrimSuffix(e.Name(), tmpSuffix)
+		number, ok := strings.CutSuffix(name, checkpointSuffix)
+		if !ok || !e.Type().IsRegular() {
+			continue
+		}
+		tick, err := strconv.ParseInt(number, 10, 64)
+		if err != nil || tick < 0 || fileName(contracts.Tick(tick)) != name {
+			continue
+		}
 		if slices.ContainsFunc(l.checkpoints, func(c lineCheckpoint) bool { return c.File == e.Name() }) {
 			continue
 		}
@@ -504,6 +518,29 @@ func (l *Log) Cursor(worldID contracts.WorldID) contracts.EventCursor {
 	return contracts.EventCursor(len(l.events))
 }
 
+// Check the opened file before journal repair and again on the handle we
+// read from. The path can be replaced between Open and LatestCheckpoint.
+func (l *Log) openCheckpoint(cp lineCheckpoint) (*os.File, int64, error) {
+	f, err := os.Open(filepath.Join(l.dir, checkpointsName, cp.File))
+	if err != nil {
+		return nil, 0, err
+	}
+	info, err := f.Stat()
+	if err != nil {
+		f.Close()
+		return nil, 0, err
+	}
+	if !info.Mode().IsRegular() {
+		f.Close()
+		return nil, 0, fmt.Errorf("%s is not a regular file", cp.File)
+	}
+	if info.Size() > world.MaxCheckpointBytes {
+		f.Close()
+		return nil, 0, fmt.Errorf("format %d checkpoint too large (%d bytes, limit %d)", cp.Format, info.Size(), world.MaxCheckpointBytes)
+	}
+	return f, info.Size(), nil
+}
+
 // LatestCheckpoint reads the newest checkpoint's file.
 func (l *Log) LatestCheckpoint(_ context.Context, worldID contracts.WorldID) (runtime.Checkpoint, bool, error) {
 	l.mu.Lock()
@@ -512,8 +549,22 @@ func (l *Log) LatestCheckpoint(_ context.Context, worldID contracts.WorldID) (ru
 		return runtime.Checkpoint{}, false, nil
 	}
 	cp := l.checkpoints[len(l.checkpoints)-1]
-	state, err := os.ReadFile(filepath.Join(l.dir, checkpointsName, cp.File))
+	f, size, err := l.openCheckpoint(cp)
 	if err != nil {
+		return runtime.Checkpoint{}, false, fmt.Errorf("filelog: checkpoint at tick %d: %w", cp.Tick, err)
+	}
+	defer f.Close()
+	// Read exactly the checked size. Probe one extra byte so growth cannot
+	// turn a damaged file into a valid prefix.
+	state := make([]byte, size)
+	if _, err := io.ReadFull(f, state); err != nil {
+		return runtime.Checkpoint{}, false, fmt.Errorf("filelog: checkpoint at tick %d: %w", cp.Tick, err)
+	}
+	var extra [1]byte
+	if _, err := f.Read(extra[:]); err != io.EOF {
+		if err == nil {
+			err = errors.New("checkpoint grew during read")
+		}
 		return runtime.Checkpoint{}, false, fmt.Errorf("filelog: checkpoint at tick %d: %w", cp.Tick, err)
 	}
 	return runtime.Checkpoint{Tick: cp.Tick, EventCursor: cp.EventCursor, Format: cp.Format, State: state}, true, nil

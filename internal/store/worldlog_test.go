@@ -51,6 +51,24 @@ func TestWorldLogKeepsThreeCheckpoints(t *testing.T) {
 	}
 }
 
+func TestWorldLogRejectsOversizedCheckpoint(t *testing.T) {
+	log := openLog(t, testPool(t))
+	for _, tick := range []contracts.Tick{0, 10} {
+		cp := checkpoint(tick, 0)
+		cp.State = bytes.Repeat([]byte("x"), int(tick)+1)
+		mustCommit(t, log, runtime.Commit{Tick: tick, Checkpoint: cp})
+	}
+	// A size filter on the query would silently select the older row.
+	ctx := t.Context()
+	if cp, ok, err := store.LatestCheckpointWithLimit(log, ctx, 10); ok || cp.State != nil || err == nil ||
+		!strings.Contains(err.Error(), "tick 10") || !strings.Contains(err.Error(), "checkpoint too large") {
+		t.Fatalf("wanted a size error for the newest row, got tick %d, found %t, error %v", cp.Tick, ok, err)
+	}
+	if cp, ok, err := store.LatestCheckpointWithLimit(log, ctx, 11); err != nil || !ok || cp.Tick != 10 || string(cp.State) != "xxxxxxxxxxx" {
+		t.Fatalf("checkpoint exactly at the limit: %+v, found %t, error %v", cp, ok, err)
+	}
+}
+
 // PostgreSQL keeps opaque bytes. Restore must reject the row version
 // before trying to decode its state or appending to the world history.
 func TestWorldLogRefusesCheckpoint14(t *testing.T) {

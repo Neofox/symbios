@@ -73,6 +73,71 @@ func TestFileLogKeepsThreeCheckpoints(t *testing.T) {
 	log.Close()
 }
 
+func TestFileLogRejectsOversizedCheckpoint(t *testing.T) {
+	dir := t.TempDir()
+	log := open(t, dir, Options{})
+	mustCommit(t, log, runtime.Commit{Tick: 0, Checkpoint: checkpoint(0, 0)})
+	mustCommit(t, log, runtime.Commit{Tick: 10, Checkpoint: checkpoint(10, 0)})
+	log.Close()
+
+	w := filepath.Join(dir, string(testWorld))
+	path := filepath.Join(w, checkpointsName, "10.ckpt")
+	enlarge := func() {
+		t.Helper()
+		// Sparse file, one byte past the format 15 stored limit.
+		if err := os.Truncate(path, (256<<20)+1); err != nil {
+			t.Fatal(err)
+		}
+	}
+	enlarge()
+	journal := filepath.Join(w, journalName)
+	appendFile(t, journal, "{")
+	before := readFile(t, journal)
+	tmp := filepath.Join(w, checkpointsName, "20.ckpt.tmp")
+	writeFile(t, tmp, "unfinished")
+	if l, err := Open(dir, testWorld, Options{}); err == nil {
+		l.Close()
+		t.Fatal("opened a log with an oversized latest checkpoint")
+	} else if !strings.Contains(err.Error(), "tick 10") || !strings.Contains(err.Error(), "checkpoint too large") {
+		t.Fatalf("expected a named size error at open, got %v", err)
+	}
+	if !bytes.Equal(before, readFile(t, journal)) || string(readFile(t, tmp)) != "unfinished" {
+		t.Fatal("repaired the journal or swept files despite refusing recovery")
+	}
+
+	// The file may change between open and the runtime's restore.
+	writeFile(t, path, "short")
+	log = open(t, dir, Options{})
+	enlarge()
+	if cp, ok, err := log.LatestCheckpoint(t.Context(), testWorld); ok || cp.State != nil || err == nil ||
+		!strings.Contains(err.Error(), "tick 10") || !strings.Contains(err.Error(), "checkpoint too large") {
+		t.Fatalf("read oversized checkpoint, tick %d, found %t, error %v", cp.Tick, ok, err)
+	}
+}
+
+func TestFileLogSweepsOnlyCheckpointFiles(t *testing.T) {
+	dir := t.TempDir()
+	log := open(t, dir, Options{})
+	cpDir := filepath.Join(dir, string(testWorld), checkpointsName)
+	keep := []string{"10.json.bak", "note.txt", "saved.ckpt", "x.ckpt.tmp", "01.ckpt.tmp", "-1.ckpt.tmp"}
+	for _, name := range keep {
+		writeFile(t, filepath.Join(cpDir, name), "preserved")
+	}
+	mustCommit(t, log, runtime.Commit{Tick: 10, Checkpoint: checkpoint(10, 0)})
+	log.Close()
+	writeFile(t, filepath.Join(cpDir, "20.ckpt.tmp"), "unfinished")
+	log = open(t, dir, Options{})
+	for _, name := range keep {
+		if data, err := os.ReadFile(filepath.Join(cpDir, name)); err != nil || string(data) != "preserved" {
+			t.Errorf("lost unrelated file %q: %v", name, err)
+		}
+	}
+	if _, err := os.Stat(filepath.Join(cpDir, "20.ckpt.tmp")); !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("expected recovery to remove the temporary checkpoint, got %v", err)
+	}
+	log.Close()
+}
+
 // Old saves must be identified before recovery can truncate the journal,
 // prune retained checkpoints or sweep even one unreferenced file.
 func TestFileStoreRefusesOldCheckpoints(t *testing.T) {

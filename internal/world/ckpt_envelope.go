@@ -15,6 +15,10 @@ import (
 	"symbios/internal/blocks"
 )
 
+// MaxCheckpointBytes bounds the stored checkpoint, including framing and CRC.
+// Durable stores enforce it before loading the payload.
+const MaxCheckpointBytes = 256 << 20
+
 // The private checkpoint is SYMB, version, header length, JSON header,
 // one raw DEFLATE stream, then CRC-32/IEEE (little endian) of all preceding
 // bytes. All lengths and the version prefix are minimal unsigned varints.
@@ -22,7 +26,7 @@ const (
 	envelopeMagic    = "SYMB"
 	envelopeVersion  = 15
 	maxHeaderBytes   = 64 << 10
-	maxEnvelopeBytes = 256 << 20 // World Lab's checkpoint ceiling, also bound expansion
+	maxEnvelopeBytes = MaxCheckpointBytes // also bound expansion
 )
 
 type checkpointHeader struct {
@@ -215,7 +219,7 @@ func writeEnvelope(h checkpointHeader, sections []section, bundle *Bundle) ([]by
 	if err := w.Close(); err != nil {
 		return nil, fmt.Errorf("world: compress checkpoint: %w", err)
 	}
-	if out.Len() > maxEnvelopeBytes-crc32.Size {
+	if out.Len() > MaxCheckpointBytes-crc32.Size {
 		return nil, fmt.Errorf("world: compressed checkpoint too large")
 	}
 	return binary.LittleEndian.AppendUint32(out.Bytes(), crc32.ChecksumIEEE(out.Bytes())), nil

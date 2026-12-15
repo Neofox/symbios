@@ -14,6 +14,7 @@ import (
 
 	"symbios/generated/go/contracts"
 	"symbios/internal/runtime"
+	"symbios/internal/world"
 )
 
 // checkpointsKept is how many checkpoint rows a world keeps (D4).
@@ -243,15 +244,27 @@ func (l *WorldLog) LatestCheckpoint(ctx context.Context, worldID contracts.World
 	if worldID != l.world {
 		return runtime.Checkpoint{}, false, nil
 	}
+	return l.latestCheckpoint(ctx, world.MaxCheckpointBytes)
+}
+
+func (l *WorldLog) latestCheckpoint(ctx context.Context, limit int) (runtime.Checkpoint, bool, error) {
 	var tick, cursor int64
+	var size int
 	var cp runtime.Checkpoint
-	err := l.pool.QueryRow(ctx, `SELECT tick, event_cursor, format_version, state FROM checkpoints WHERE world_id = $1 ORDER BY tick DESC LIMIT 1`, l.world).
-		Scan(&tick, &cursor, &cp.Format, &cp.State)
+	// Keep the latest row even if it is too large. Only return its bytes
+	// across the connection when they fit in the codec's limit.
+	err := l.pool.QueryRow(ctx, `SELECT tick, event_cursor, format_version, octet_length(state),
+			CASE WHEN octet_length(state) <= $2 THEN state END
+		FROM checkpoints WHERE world_id = $1 ORDER BY tick DESC LIMIT 1`, l.world, limit).
+		Scan(&tick, &cursor, &cp.Format, &size, &cp.State)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return runtime.Checkpoint{}, false, nil
 	}
 	if err != nil {
 		return runtime.Checkpoint{}, false, fmt.Errorf("store: read the latest checkpoint: %w", err)
+	}
+	if size > limit {
+		return runtime.Checkpoint{}, false, fmt.Errorf("store: tick %d format %d checkpoint too large (%d bytes, limit %d)", tick, cp.Format, size, limit)
 	}
 	cp.Tick, cp.EventCursor = contracts.Tick(tick), contracts.EventCursor(cursor)
 	return cp, true, nil
