@@ -125,15 +125,23 @@ func TestFileLogSweepsOnlyCheckpointFiles(t *testing.T) {
 	}
 	mustCommit(t, log, runtime.Commit{Tick: 10, Checkpoint: checkpoint(10, 0)})
 	log.Close()
-	writeFile(t, filepath.Join(cpDir, "20.ckpt.tmp"), "unfinished")
+	// A manual backup cannot consume the single orphan allowed after a
+	// crash between the checkpoint rename and the journal append.
+	writeFile(t, filepath.Join(cpDir, "20.ckpt"), string(checkpoint(20, 0).State))
+	writeFile(t, filepath.Join(cpDir, "30.ckpt.tmp"), "unfinished")
 	log = open(t, dir, Options{})
 	for _, name := range keep {
 		if data, err := os.ReadFile(filepath.Join(cpDir, name)); err != nil || string(data) != "preserved" {
 			t.Errorf("lost unrelated file %q: %v", name, err)
 		}
 	}
-	if _, err := os.Stat(filepath.Join(cpDir, "20.ckpt.tmp")); !errors.Is(err, os.ErrNotExist) {
-		t.Fatalf("expected recovery to remove the temporary checkpoint, got %v", err)
+	for _, name := range []string{"20.ckpt", "30.ckpt.tmp"} {
+		if _, err := os.Stat(filepath.Join(cpDir, name)); !errors.Is(err, os.ErrNotExist) {
+			t.Fatalf("expected recovery to remove %q, got %v", name, err)
+		}
+	}
+	if cp := latest(t, log); cp.Tick != 10 {
+		t.Fatalf("latest checkpoint at tick %d, want tick 10", cp.Tick)
 	}
 	log.Close()
 }

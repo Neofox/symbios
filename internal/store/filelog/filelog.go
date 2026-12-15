@@ -266,12 +266,7 @@ func (l *Log) load() error {
 	}
 	var above []string
 	for _, file := range files {
-		name, ok := strings.CutSuffix(file.Name(), checkpointSuffix)
-		if !ok {
-			continue // a temp file: its rename never happened
-		}
-		// A name that is not a tick counts as above: nothing explains it.
-		if tick, err := strconv.ParseInt(name, 10, 64); err != nil || contracts.Tick(tick) > newest {
+		if tick, temp, ok := checkpointFile(file); ok && !temp && tick > newest {
 			above = append(above, file.Name())
 		}
 	}
@@ -297,6 +292,19 @@ func (l *Log) load() error {
 	return l.syncDir(l.dir)
 }
 
+// Orphan detection and cleanup recognize only the writer's canonical
+// <tick>.ckpt and <tick>.ckpt.tmp files. A temp file has yet to be renamed.
+func checkpointFile(e os.DirEntry) (tick contracts.Tick, temp, ok bool) {
+	name, temp := strings.CutSuffix(e.Name(), tmpSuffix)
+	number, ok := strings.CutSuffix(name, checkpointSuffix)
+	if !ok || !e.Type().IsRegular() {
+		return 0, false, false
+	}
+	n, err := strconv.ParseInt(number, 10, 64)
+	tick = contracts.Tick(n)
+	return tick, temp, err == nil && tick >= 0 && fileName(tick) == name
+}
+
 // sweep deletes every checkpoint file no kept line names: orphans written
 // before a crash, temp files, and files past retention.
 func (l *Log) sweep() error {
@@ -307,15 +315,7 @@ func (l *Log) sweep() error {
 	}
 	removed := false
 	for _, e := range entries {
-		// Only the writer's canonical <tick>.ckpt and <tick>.ckpt.tmp
-		// names belong to the log. Leave backups and other files alone.
-		name := strings.TrimSuffix(e.Name(), tmpSuffix)
-		number, ok := strings.CutSuffix(name, checkpointSuffix)
-		if !ok || !e.Type().IsRegular() {
-			continue
-		}
-		tick, err := strconv.ParseInt(number, 10, 64)
-		if err != nil || tick < 0 || fileName(contracts.Tick(tick)) != name {
+		if _, _, ok := checkpointFile(e); !ok {
 			continue
 		}
 		if slices.ContainsFunc(l.checkpoints, func(c lineCheckpoint) bool { return c.File == e.Name() }) {
