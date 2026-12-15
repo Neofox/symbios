@@ -419,8 +419,10 @@ func ptr[T any](v T) *T { return &v }
 func TestLostWriterSessionCannotCommit(t *testing.T) {
 	ctx := t.Context()
 	pool := testPool(t)
-	const world = "wld_writerloss"
-	lock, err := store.AcquireWriter(ctx, pool, world)
+	// Advisory locks span schemas, so give both writers the test schema's random suffix.
+	schema := pool.Config().ConnConfig.RuntimeParams["search_path"]
+	worldID := contracts.WorldID("wld_writerloss" + strings.TrimPrefix(schema, "t_"))
+	lock, err := store.AcquireWriter(ctx, pool, string(worldID))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -436,18 +438,18 @@ func TestLostWriterSessionCannotCommit(t *testing.T) {
 	if err := store.WaitSessionGone(ctx, pool, pid); err != nil {
 		t.Fatalf("waiting for writer session %d to exit: %v", pid, err)
 	}
-	replacement, err := store.AcquireWriter(ctx, pool, world)
+	replacement, err := store.AcquireWriter(ctx, pool, string(worldID))
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer replacement.Release(context.Background())
 
 	// Same cursor, checkpoint-only tick. A max(seq) check cannot fence this write.
-	c := runtime.Commit{WorldID: world, Tick: 10, Checkpoint: checkpoint(10, 0)}
+	c := runtime.Commit{WorldID: worldID, Tick: 10, Checkpoint: checkpoint(10, 0)}
 	if err := log.Commit(ctx, c); err == nil {
 		t.Fatal("the old runtime committed after losing the writer session")
 	}
-	if _, ok, err := log.LatestCheckpoint(ctx, world); err != nil || ok {
+	if _, ok, err := log.LatestCheckpoint(ctx, worldID); err != nil || ok {
 		t.Fatalf("checkpoint after failed commit: present=%v, err=%v", ok, err)
 	}
 	next, err := replacement.OpenWorldLog(ctx)
