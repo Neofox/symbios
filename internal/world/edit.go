@@ -192,8 +192,7 @@ func (a activeAction) checkDig(s *State, actor *contracts.Entity, cmd contracts.
 	if !s.reachesBlock(actor, contracts.ActionKindDig, p) {
 		return c, contracts.BlockMaterial{}, contracts.ActionReasonCodeTargetOutOfRange
 	}
-	from, vision := actor.Transform.Position, s.bundle.manifest.Perception.VisionRangeMeters
-	if dist2(from, blockCentreOf(s.volume.Spec(), p)) > float64(vision*vision) || !s.lineOfSight(s.eyePosition(from), c) {
+	if !s.seesCell(actor, c) {
 		return c, contracts.BlockMaterial{}, contracts.ActionReasonCodeUnknownTarget
 	}
 	index := s.volume.At(c.X, c.Y, c.Z)
@@ -241,8 +240,8 @@ func digTarget(s *State, cmd contracts.ActionCommand) *contracts.Vec3 {
 	return &c
 }
 
-// checkBuild runs build_block's checks in their refusal order, at admission
-// and again at completion. It returns the cell and the material placed.
+// checkBuild runs at admission, start and completion. Check sight before
+// occupancy so a hidden cavity and a hidden solid give the same refusal.
 func (s *State) checkBuild(actor *contracts.Entity, cmd contracts.ActionCommand) (Cell, uint16, contracts.ActionReasonCode) {
 	p := cmd.Action.BuildBlockParams
 	lo, hi := s.bundle.manifest.Placement.Min, s.bundle.manifest.Placement.Max
@@ -252,6 +251,9 @@ func (s *State) checkBuild(actor *contracts.Entity, cmd contracts.ActionCommand)
 	c := cellOf(p.Cell) // inside the volume: NewBundle keeps placement inside it
 	if !s.reachesBlock(actor, contracts.ActionKindBuildBlock, p.Cell) {
 		return c, 0, contracts.ActionReasonCodeTargetOutOfRange
+	}
+	if !s.seesCell(actor, c) {
+		return c, 0, contracts.ActionReasonCodeUnknownTarget
 	}
 	m, ok := materialForItem(s.bundle.manifest.Blocks, p.ItemType)
 	switch {

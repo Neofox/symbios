@@ -310,6 +310,17 @@ func TestW3CompostZoneOrder(t *testing.T) {
 }
 
 func TestW3CompostSupports(t *testing.T) {
+	// Leave the south face open and stand far enough back to see the
+	// centre of the cavity under the upper bed.
+	gather := func(t *testing.T, below, above contracts.BlockMaterialSlug) *State {
+		t.Helper()
+		s := soilEditState(t, 0, map[Cell]contracts.BlockMaterialSlug{
+			{15, 2, 6}: "air", {15, 1, 6}: below, {15, 3, 6}: above, {15, 2, 7}: "air",
+		}, false)
+		placeCreature(t, s, "ent_000001", Cell{15, 3, 10})
+		soilAction(t, s, gatherAction("scn_000001"), stack("block.compost", 1))
+		return s
+	}
 	for _, tc := range []struct {
 		name         string
 		below, above contracts.BlockMaterialSlug
@@ -321,9 +332,7 @@ func TestW3CompostSupports(t *testing.T) {
 		{"upper face", "stone", "dirt", Cell{15, 3, 6}, 25, 0},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			// Leave the south face open for excavation under the upper bed.
-			s := soilEditState(t, 0, map[Cell]contracts.BlockMaterialSlug{{15, 2, 6}: "air", {15, 1, 6}: tc.below, {15, 3, 6}: tc.above, {15, 2, 7}: "air"}, false)
-			soilAction(t, s, gatherAction("scn_000001"), stack("block.compost", 1))
+			s := gather(t, tc.below, tc.above)
 			soilAction(t, s, buildAction("block.compost", 15, 2, 6))
 			if got, ok := s.FieldAt(tc.receiver); !ok || got.Nutrients != 25+s.WaterBudget().OpeningNutrients {
 				t.Fatalf("dose failed at %v: %+v", tc.receiver, got)
@@ -340,8 +349,7 @@ func TestW3CompostSupports(t *testing.T) {
 		})
 	}
 	t.Run("no receiving soil under a solid", func(t *testing.T) {
-		s := soilEditState(t, 0, map[Cell]contracts.BlockMaterialSlug{{15, 2, 6}: "air", {15, 3, 6}: "stone"}, false)
-		soilAction(t, s, gatherAction("scn_000001"), stack("block.compost", 1))
+		s := gather(t, "stone", "stone")
 		before := worldHash(t, s)
 		o := s.SubmitAction(workCommand(s, "cmd_buriedsoil", buildAction("block.compost", 15, 2, 6)), &StepOutput{})
 		if o.Status != contracts.ActionStatusRejected || o.ReasonCode == nil || *o.ReasonCode != contracts.ActionReasonCodePlacementBlocked || before != worldHash(t, s) {

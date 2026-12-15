@@ -148,8 +148,12 @@ func testPlayable(t *testing.T, data runtime.WorldData) {
 	build := func(p contracts.BlockPos, item contracts.Slug) {
 		submit(contracts.ActionParams{BuildBlockParams: &contracts.BuildBlockParams{Cell: p, ItemType: item}})
 	}
-	// Build before digging. Displaced soil water can fill the low recess.
+	// Walk to the rim (14,5,12) to see into the low recess and back to
+	// spawn for the raised one. Displaced soil water can fill the low
+	// recess, so build before digging.
+	submit(walkTo(-0.75, 0.5, -1.75))
 	build(contracts.BlockPos{X: 13, Y: 3, Z: 12}, "block.plank")
+	submit(walkTo(-0.25, 0.5, -3.25))
 	build(contracts.BlockPos{X: 17, Y: 4, Z: 12}, "block.plank")
 	for i, item := range []contracts.Slug{"block.loam", "block.peat", "block.gravel", "block.dirt"} {
 		p := contracts.BlockPos{X: 13 + int64(i), Y: 4, Z: 10}
@@ -195,6 +199,40 @@ func testPlayable(t *testing.T, data runtime.WorldData) {
 	})
 	if err != nil || finished != len(inputs.Commands) || !reached {
 		t.Fatal(err, finished, "actions, water reached bed:", reached)
+	}
+}
+
+func TestW3BuildingApproaches(t *testing.T) {
+	data, inputs, err := experimentFor("building", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, seed, err := runtime.LoadLabSeed(labPath("worlds/fieldlab"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, err = runtime.RunLabWithInputs(data, 100, func() time.Time { return time.Unix(0, 0) }, inputs, func(s *world.State, events []contracts.WorldEvent) error {
+		for _, e := range events {
+			if a := e.Payload.ActionStatusChangedEvent; a != nil && (a.Status == contracts.ActionStatusFailed || a.Status == contracts.ActionStatusRejected) {
+				t.Fatalf("tick %d %s: %s %s", s.Tick, a.CommandID, a.Status, *a.ReasonCode)
+			}
+		}
+		switch s.Tick {
+		case 41:
+			for _, at := range []world.Cell{{X: 13, Y: 3, Z: 12}, {X: 17, Y: 4, Z: 12}} {
+				if g := s.LabGroundAt(at); g.Material != "plank" {
+					t.Fatalf("expected plank at %v, got %+v", at, g)
+				}
+			}
+		case 100:
+			if got := s.Entity("ent_gardener").Transform.Position; got != seed[0].Transform.Position {
+				t.Fatalf("gardener at %v, want the original flood observation point %v", got, seed[0].Transform.Position)
+			}
+		}
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
 	}
 }
 

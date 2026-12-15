@@ -17,6 +17,14 @@ func eyePositionAt(spec contracts.BlockVolumeSpec, feet contracts.Vec3) contract
 	return feet
 }
 
+// seesCell measures vision range from the feet to the cell centre, then
+// traces sight from the eyes through air and fluid.
+func (s *State) seesCell(actor *contracts.Entity, c Cell) bool {
+	feet := actor.Transform.Position
+	return blockInReach(feet, s.volume.Spec(), posOf(c), s.bundle.manifest.Perception.VisionRangeMeters) &&
+		s.lineOfSight(s.eyePosition(feet), c)
+}
+
 // Solid targets are visible at any exposed, eye-facing face centre.
 // For an entity or prop the target is the open cell at its base pivot.
 func (s *State) lineOfSight(eye contracts.Vec3, target Cell) bool {
