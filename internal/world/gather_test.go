@@ -133,6 +133,40 @@ func TestW5GatherNamed(t *testing.T) {
 	requireOutcome(t, s.SubmitAction(pick("cmd_reserve01", "material.sap", 1), &StepOutput{}), "rejected", "depleted")
 }
 
+func TestRestoreGatherTiming(t *testing.T) {
+	s := gatherTree(t)
+	cmd := workCommand(s, "cmd_picktime1", gatherEntity("ent_000030", "food.nut", 1))
+	stepActions(t, s) // The observation predates admission by one tick.
+	requireOutcome(t, s.SubmitAction(cmd, &StepOutput{}), "accepted", "")
+	stepActions(t, s)
+	requireRestores(t, s, "running gather")
+
+	for _, tc := range []struct {
+		name   string
+		change func(*State)
+	}{
+		{"shifted admission and completion", func(r *State) {
+			// Keep the promised duration and the original command start.
+			r.actions[0].AcceptedAt--
+			r.actions[0].DoneAt--
+		}},
+		{"due at checkpoint", func(r *State) { r.Tick = r.actions[0].DoneAt }},
+		{"overdue at checkpoint", func(r *State) { r.Tick = r.actions[0].DoneAt + 1 }},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			r := s.Clone()
+			tc.change(r)
+			raw, err := r.MarshalCheckpoint()
+			if err != nil {
+				t.Fatal(err)
+			}
+			if _, err := RestoreCheckpoint(raw, r.bundle); err == nil || err.Error() != "world: invalid gather timing for "+string(cmd.CommandID) {
+				t.Fatalf("expected gather timing refusal, got %v", err)
+			}
+		})
+	}
+}
+
 func TestW5GatherRecheck(t *testing.T) {
 	const id, actor = "ent_000030", "ent_000001"
 	for _, tc := range []struct {

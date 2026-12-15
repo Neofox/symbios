@@ -3,6 +3,7 @@ package blocks
 import (
 	"bytes"
 	"crypto/sha256"
+	"encoding/base64"
 	"encoding/binary"
 	"encoding/hex"
 	"fmt"
@@ -92,11 +93,17 @@ var alphabetValue = func() (t [256]int8) {
 	return t
 }()
 
-// decodeBase64Strict decodes standard padded base64. It rejects whitespace,
-// characters outside RFC 4648 section 4, missing or misplaced padding and
-// non-zero trailing bits. (Go's own decoder silently skips line breaks, so the
-// check is spelled out here and mirrored in TypeScript.)
+var strictBase64 = base64.StdEncoding.Strict()
+
+// decodeBase64Strict accepts padded RFC 4648 base64 with zero trailing bits.
 func decodeBase64Strict(s string) ([]byte, error) {
+	// Even the strict decoder silently skips CR and LF.
+	if !strings.ContainsRune(s, '\n') && !strings.ContainsRune(s, '\r') {
+		if out, err := strictBase64.DecodeString(s); err == nil {
+			return out, nil
+		}
+	}
+	// Diagnose rejected data in the same order as the TypeScript decoder.
 	val := &alphabetValue
 	pad := 0
 	for i := 0; i < len(s); i++ {
@@ -118,34 +125,7 @@ func decodeBase64Strict(s string) ([]byte, error) {
 	if pad > 2 {
 		return nil, fmt.Errorf("base64 padding is malformed: %d '=' characters", pad)
 	}
-	data := s[:len(s)-pad]
-	out := make([]byte, 0, len(s)/4*3)
-	for i := 0; i < len(data); i += 4 {
-		var group uint32
-		n := 0
-		for k := i; k < i+4 && k < len(data); k++ {
-			group = group<<6 | uint32(val[data[k]])
-			n++
-		}
-		group <<= 6 * uint(4-n)
-		switch n {
-		case 4:
-			out = append(out, byte(group>>16), byte(group>>8), byte(group))
-		case 3:
-			if group&0xff != 0 {
-				return nil, fmt.Errorf("base64 trailing bits are not zero")
-			}
-			out = append(out, byte(group>>16), byte(group>>8))
-		case 2:
-			if group&0xffff != 0 {
-				return nil, fmt.Errorf("base64 trailing bits are not zero")
-			}
-			out = append(out, byte(group>>16))
-		default:
-			return nil, fmt.Errorf("base64 padding is malformed: data length %d", len(data))
-		}
-	}
-	return out, nil
+	return nil, fmt.Errorf("base64 trailing bits are not zero")
 }
 
 type runPair struct{ value, count int }
@@ -199,11 +179,16 @@ func DecodeRuns(s string, materials int) ([]uint16, error) {
 	if err != nil {
 		return nil, err
 	}
-	out := make([]uint16, 0, ChunkCells)
+	out := make([]uint16, ChunkCells)
+	off := 0
 	for _, p := range pairs {
-		for k := 0; k < p.count; k++ {
-			out = append(out, uint16(p.value))
+		if p.value != 0 {
+			run := out[off : off+p.count]
+			for k := range run {
+				run[k] = uint16(p.value)
+			}
 		}
+		off += p.count
 	}
 	return out, nil
 }

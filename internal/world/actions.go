@@ -312,6 +312,11 @@ func (s *State) restoreActions(actions []activeAction) error {
 			}
 		}
 		if g := rec.Command.Action.GatherParams; g != nil {
+			// Actions step every tick. The first step starts the gather,
+			// and the completing step removes its cursor before a save.
+			if started := rec.Outcome.StartedTick; a.DoneAt <= s.Tick || started != nil && *started != a.AcceptedAt+1 {
+				return fmt.Errorf("world: invalid gather timing for %s", a.CommandID)
+			}
 			durations, resolved := s.gatherDurations(*g)
 			if resolved && !slices.Contains(durations, a.DoneAt-a.AcceptedAt) {
 				return fmt.Errorf("world: invalid gather duration for %s", a.CommandID)
