@@ -7,6 +7,7 @@ import (
 	"slices"
 
 	c "symbios/generated/go/contracts"
+	"symbios/internal/blocks"
 )
 
 // LabPlantEvidence returns the canonical private population and RNG JSON
@@ -104,25 +105,98 @@ func (s *State) LabPlantLosses(visit func(c.LabVegetationTransfer)) {
 	}
 }
 
+// LabBlockedExpansions visits only the owners denied room to grow, in
+// owner order. Intermediate forest samples need these receipts even when
+// they do not write the full daily owner and occupancy tables.
+func (s *State) LabBlockedExpansions(visit func(c.LabVegetationTransfer) error) error {
+	if s.Tick == 0 || s.Tick%c.Tick((SoilSystem{}).Cadence(s)) != 0 {
+		return nil
+	}
+	for i := range s.plants.Records {
+		p := &s.plants.Records[i]
+		if p.LimitingFactor != "blocked" {
+			continue
+		}
+		if err := visit(c.LabVegetationTransfer{
+			Tick: s.Tick, Source: "stem", Destination: "stem", Cause: "blocked", Count: 1,
+			OwnerID: new(p.ID), Support: new(p.Support), Species: new(p.Species),
+		}); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
 // LabCrowns is a scratch index for one run. Only planting, clearing,
 // stage and terrain changes invalidate this geometric union. Rain and
 // fluctuating light cannot change the area of a crown.
 type LabCrowns struct {
-	eligible int64
-	faces    map[c.BlockPos][]c.Slug
-	counts   map[c.Slug]int64
+	eligible, covered int64
+	width, depth      int
+	pages             []*labCrownPage
+	sets              [][]c.Slug
+	counts            map[c.Slug]int64
 }
 
-func (x *LabCrowns) At(pos c.BlockPos) []c.Slug { return slices.Clone(x.faces[pos]) }
+// Only the highest support in a column can receive shade. Keep the height
+// as well as the column so a probe under a roof never sees its crown.
+type labCrownColumn struct {
+	top int16  // Y+1 for exposed soil, -1 for no soil, 0 until first lookup
+	set uint32 // ordered species list, zero for no shade
+}
+type labCrownPage [blocks.ChunkSize * blocks.ChunkSize]labCrownColumn
+
+func (x *LabCrowns) indices(cx, cz int) (int, int) {
+	const n = blocks.ChunkSize
+	return cx/n + cz/n*(x.width/n), cx%n + cz%n*n
+}
+
+func (x *LabCrowns) speciesAt(pos c.BlockPos) []c.Slug {
+	if pos.X < 0 || pos.X >= int64(x.width) || pos.Z < 0 || pos.Z >= int64(x.depth) {
+		return nil
+	}
+	i, j := x.indices(int(pos.X), int(pos.Z))
+	if page := x.pages[i]; page != nil && page[j].set != 0 && int64(page[j].top)-1 == pos.Y {
+		return x.sets[page[j].set]
+	}
+	return nil
+}
+
+func (x *LabCrowns) At(pos c.BlockPos) []c.Slug { return slices.Clone(x.speciesAt(pos)) }
+
+func (x *LabCrowns) column(s *State, cx, cz int) *labCrownColumn {
+	i, j := x.indices(cx, cz)
+	if x.pages[i] == nil {
+		x.pages[i] = new(labCrownPage)
+	}
+	face := &x.pages[i][j]
+	if face.top == 0 {
+		_, col := s.fieldColumn(cx, cz)
+		face.top = -1
+		if len(col) > 0 && col[len(col)-1].zone > 0 {
+			face.top = int16(col[len(col)-1].bed.Y + 1)
+		}
+	}
+	return face
+}
 
 func (s *State) LabCrowns() *LabCrowns {
-	out := &LabCrowns{faces: map[c.BlockPos][]c.Slug{}, counts: map[c.Slug]int64{}}
+	w, _, d := s.volume.Size()
+	out := &LabCrowns{
+		width: w, depth: d, pages: make([]*labCrownPage, w*d/len(labCrownPage{})),
+		sets: [][]c.Slug{nil}, counts: map[c.Slug]int64{},
+	}
 	for _, p := range s.fields.Patches {
 		for _, z := range p.Zones {
 			out.eligible += int64(len(z.beds))
 		}
 	}
-	for _, p := range s.plants.Records {
+	// Adjacent columns often have identical coverage. For each species
+	// memoize old list ID -> new list ID, retaining first-owner order.
+	// ID zero is empty, so every computed result is nonzero.
+	extended := make(map[c.Slug]map[uint32]uint32)
+	for i := range s.plants.Records {
+		p := &s.plants.Records[i]
 		st := s.bundle.species[p.Species].stages[p.Stage]
 		if p.Stage == "withered" || st.ShadePermille == 0 {
 			continue
@@ -132,26 +206,44 @@ func (s *State) LabCrowns() *LabCrowns {
 		if len(col) == 0 || col[len(col)-1].bed != b {
 			continue
 		}
+		extend := extended[p.Species]
+		if extend == nil {
+			extend = make(map[uint32]uint32)
+			extended[p.Species] = extend
+		}
+		var added int64
 		r := int(st.CanopyRadius)
-		for dz := -r; dz <= r; dz++ {
-			for dx := -r; dx <= r; dx++ {
+		for z := max(0, b.Z-r); z <= min(d-1, b.Z+r); z++ {
+			for x := max(0, b.X-r); x <= min(w-1, b.X+r); x++ {
+				dx, dz := x-b.X, z-b.Z
 				if dx*dx+dz*dz > r*r {
 					continue
 				}
-				patch, col := s.fieldColumn(b.X+dx, b.Z+dz)
-				if len(col) == 0 {
+				face := out.column(s, x, z)
+				if face.top < 0 || int(face.top) > b.Y+int(st.Height) {
 					continue
 				}
-				bed := col[len(col)-1].bed
-				if bed.Y >= b.Y+int(st.Height) || patch.zoneAt(bed) == nil {
-					continue
+				next := extend[face.set]
+				if next == 0 {
+					prev := out.sets[face.set]
+					next = face.set
+					if !slices.Contains(prev, p.Species) {
+						next = uint32(len(out.sets))
+						out.sets = append(out.sets, append(slices.Clip(prev), p.Species))
+					}
+					extend[face.set] = next
 				}
-				pos := c.BlockPos{X: int64(bed.X), Y: int64(bed.Y), Z: int64(bed.Z)}
-				if !slices.Contains(out.faces[pos], p.Species) {
-					out.faces[pos] = append(out.faces[pos], p.Species)
-					out.counts[p.Species]++
+				if face.set != next {
+					if face.set == 0 {
+						out.covered++
+					}
+					face.set = next
+					added++
 				}
 			}
+		}
+		if added > 0 {
+			out.counts[p.Species] += added
 		}
 	}
 	return out
@@ -206,7 +298,7 @@ func (s *State) LabPopulation(w WaterBudget, crowns *LabCrowns, regions []c.LabC
 		region := &out.Regions[i]
 		region.Region = "global"
 		region.EligibleFaces = crowns.eligible
-		region.CanopyFaces = int64(len(crowns.faces))
+		region.CanopyFaces = crowns.covered
 		region.Species = []c.LabSpeciesPopulation{}
 		for _, sp := range s.bundle.manifest.Vegetation.Species {
 			a := c.LabSpeciesPopulation{Species: sp.Slug, Losses: []c.LabPlantLoss{}, Harvest: []c.LabHarvest{}}
@@ -231,10 +323,11 @@ func (s *State) LabPopulation(w WaterBudget, crowns *LabCrowns, regions []c.LabC
 		region.CanopyFaces = 0
 		for _, pos := range r.Supports {
 			members[pos] = append(members[pos], i)
-			if len(crowns.faces[pos]) > 0 {
+			species := crowns.speciesAt(pos)
+			if len(species) > 0 {
 				region.CanopyFaces++
 			}
-			for _, sp := range crowns.faces[pos] {
+			for _, sp := range species {
 				region.Species[index[sp]].CanopyFaces++
 			}
 		}

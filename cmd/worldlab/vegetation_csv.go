@@ -169,30 +169,32 @@ func (a *vegetationRun) writeSupports(s *world.State, sample bool) error {
 	daily := t%a.day == 0 || t >= a.offset && (t-a.offset)%a.day == 0 || t == a.report.DurationTicks
 	detailed := !strings.HasPrefix(a.report.Experiment.CaseID, "forest-") && a.report.Experiment.CaseID != "grove"
 	daily = daily || t <= a.offset && sample
-	owners := map[c.BlockPos]c.LabPlant{}
+	if err := s.LabBlockedExpansions(func(r c.LabVegetationTransfer) error {
+		a.totals.DeniedExpansions++
+		return a.cause(r, nil)
+	}); err != nil {
+		return err
+	}
+	if !daily && !detailed {
+		return nil
+	}
+	var owners map[c.BlockPos]c.LabPlant
+	if daily || sample {
+		owners = make(map[c.BlockPos]c.LabPlant)
+	}
 	var err error
 	s.LabPlants(func(p c.LabPlant, n int64) {
 		if err != nil {
 			return
 		}
 		b := p.Support
-		owners[b] = p
-		if t > 0 && t%a.cadence == 0 && p.LimitingFactor == "blocked" {
-			a.totals.DeniedExpansions++
-			err = a.cause(c.LabVegetationTransfer{Tick: t, Source: "stem", Destination: "stem", Cause: "blocked", OwnerID: &p.OwnerID, Support: &b, Species: &p.Species, Count: 1}, nil)
-			if err != nil {
-				return
-			}
+		if owners != nil {
+			owners[b] = p
 		}
-		if daily || detailed {
-			err = a.tables["owners.csv"].csv.Write(row(t, p.OwnerID, p.Species, p.Stage, b.X, b.Y, b.Z, p.AgeMs, p.Biomass, n, p.ConditionPermille, p.LightPermille, p.EffectiveLightPermille, p.WaterRequestedMl, p.WaterUptakeMl, p.CompetingWaterMl, p.NutrientsRequested, p.NutrientsTaken, p.CompetingNutrients, p.LimitingFactor, p.SubmergedTicks))
-		}
+		err = a.tables["owners.csv"].csv.Write(row(t, p.OwnerID, p.Species, p.Stage, b.X, b.Y, b.Z, p.AgeMs, p.Biomass, n, p.ConditionPermille, p.LightPermille, p.EffectiveLightPermille, p.WaterRequestedMl, p.WaterUptakeMl, p.CompetingWaterMl, p.NutrientsRequested, p.NutrientsTaken, p.CompetingNutrients, p.LimitingFactor, p.SubmergedTicks))
 	})
-	if err != nil {
+	if err != nil || owners == nil {
 		return err
-	}
-	if !daily && (!sample || !detailed) {
-		return nil
 	}
 	for _, r := range a.report.Vegetation.Inputs.Regions {
 		for _, b := range r.Supports {
