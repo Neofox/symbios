@@ -51,7 +51,7 @@ func TestFileLogKeepsThreeCheckpoints(t *testing.T) {
 		seq := contracts.EventSeq(i + 1)
 		mustCommit(t, log, runtime.Commit{Tick: tick, Events: events(seq, seq, tick), Checkpoint: checkpoint(tick, contracts.EventCursor(seq))})
 	}
-	want := []string{"20.json", "30.json", "40.json"}
+	want := []string{"20.ckpt", "30.ckpt", "40.ckpt"}
 	if got := checkpointFiles(t, dir); !slices.Equal(got, want) {
 		t.Fatalf("checkpoint files %v, want %v", got, want)
 	}
@@ -67,10 +67,69 @@ func TestFileLogKeepsThreeCheckpoints(t *testing.T) {
 
 	// A smaller retention at open prunes the files past it.
 	log = open(t, dir, Options{CheckpointsKept: 1})
-	if got := checkpointFiles(t, dir); !slices.Equal(got, []string{"40.json"}) {
+	if got := checkpointFiles(t, dir); !slices.Equal(got, []string{"40.ckpt"}) {
 		t.Fatalf("checkpoint files with CheckpointsKept 1: %v", got)
 	}
 	log.Close()
+}
+
+// Old saves must be identified before recovery can truncate the journal,
+// prune retained checkpoints or sweep even one unreferenced file.
+func TestFileStoreRefusesOldCheckpoints(t *testing.T) {
+	for _, tc := range []struct{ name, oldFile string }{
+		{"missing journal", "0.json"},
+		{"empty journal", "0.json"},
+		{"torn journal", "0.json"},
+		{"mixed files", "0.json"},
+		{"old temporary file", "0.json.tmp"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			dir := t.TempDir()
+			log := open(t, dir, Options{})
+			if tc.name == "mixed files" {
+				mustCommit(t, log, runtime.Commit{Tick: 10, Events: events(1, 1, 10), Checkpoint: checkpoint(10, 1)})
+			}
+			log.Close()
+			w := filepath.Join(dir, string(testWorld))
+			journal := filepath.Join(w, journalName)
+			old := filepath.Join(w, checkpointsName, tc.oldFile)
+			writeFile(t, old, `{"version":14}`)
+			switch tc.name {
+			case "missing journal":
+				if err := os.Remove(journal); err != nil {
+					t.Fatal(err)
+				}
+			case "torn journal", "mixed files":
+				appendFile(t, journal, "{")
+				writeFile(t, filepath.Join(w, checkpointsName, "20.ckpt.tmp"), "unfinished")
+			}
+
+			files := checkpointFiles(t, dir)
+			before, err := os.ReadFile(journal)
+			if err != nil && !errors.Is(err, os.ErrNotExist) {
+				t.Fatal(err)
+			}
+			if log, err := Open(dir, testWorld, Options{}); err == nil {
+				log.Close()
+				t.Fatal("opened a store with an obsolete checkpoint")
+			} else if !strings.Contains(err.Error(), tc.oldFile) || !strings.Contains(err.Error(), "fresh store") {
+				t.Fatalf("want the incompatible file and fresh store instructions, got %v", err)
+			}
+			if tc.name == "missing journal" {
+				if _, err := os.Stat(journal); !errors.Is(err, os.ErrNotExist) {
+					t.Fatal("recreated the journal")
+				}
+			} else if !bytes.Equal(readFile(t, journal), before) {
+				t.Fatal("changed the journal")
+			}
+			if got := checkpointFiles(t, dir); !slices.Equal(got, files) {
+				t.Fatalf("changed checkpoints from %v to %v", files, got)
+			}
+			if string(readFile(t, old)) != `{"version":14}` {
+				t.Fatal("rewrote the old checkpoint")
+			}
+		})
+	}
 }
 
 // Review focus 2: a torn last journal line is truncated at open, never
@@ -140,8 +199,8 @@ func TestOrphanCheckpointIsIgnored(t *testing.T) {
 	if !errors.Is(err, hookErr) {
 		t.Fatalf("commit with a failing AfterCheckpointFile: %v", err)
 	}
-	if got := checkpointFiles(t, dir); !slices.Equal(got, []string{"0.json", "10.json"}) {
-		t.Fatalf("checkpoint files after the hook %v, want the orphan 10.json beside 0.json", got)
+	if got := checkpointFiles(t, dir); !slices.Equal(got, []string{"0.ckpt", "10.ckpt"}) {
+		t.Fatalf("checkpoint files after the hook %v, want the orphan 10.ckpt beside 0.ckpt", got)
 	}
 	// The failed log refuses further commits; a restart recovers.
 	if err := log.Commit(t.Context(), runtime.Commit{WorldID: testWorld, Tick: 11, Events: events(2, 2, 11)}); err == nil {
@@ -149,11 +208,11 @@ func TestOrphanCheckpointIsIgnored(t *testing.T) {
 	}
 	log.Close()
 	// A temp file left by a write that died before its rename goes too.
-	writeFile(t, filepath.Join(dir, string(testWorld), "checkpoints", "20.json.tmp"), "{")
+	writeFile(t, filepath.Join(dir, string(testWorld), "checkpoints", "20.ckpt.tmp"), "{")
 
 	log = open(t, dir, Options{})
-	if got := checkpointFiles(t, dir); !slices.Equal(got, []string{"0.json"}) {
-		t.Fatalf("checkpoint files after reopen %v, want 0.json alone", got)
+	if got := checkpointFiles(t, dir); !slices.Equal(got, []string{"0.ckpt"}) {
+		t.Fatalf("checkpoint files after reopen %v, want 0.ckpt alone", got)
 	}
 	if cp := latest(t, log); cp.Tick != 0 || cp.EventCursor != 1 {
 		t.Fatalf("latest checkpoint %+v, want the tick-0 one", cp)
@@ -231,7 +290,7 @@ func TestCommitFsyncsBeforeItsHooks(t *testing.T) {
 	}
 	synced = nil
 	mustCommit(t, log, runtime.Commit{Tick: 10, Events: events(1, 1, 10), Checkpoint: checkpoint(10, 1)})
-	tmp, cpDir, journal := filepath.Join(w, "checkpoints", "10.json.tmp"), filepath.Join(w, "checkpoints"), filepath.Join(w, "journal.jsonl")
+	tmp, cpDir, journal := filepath.Join(w, "checkpoints", "10.ckpt.tmp"), filepath.Join(w, "checkpoints"), filepath.Join(w, "journal.jsonl")
 	if !slices.Equal(atCheckpoint, []string{tmp, cpDir}) {
 		t.Fatalf("synced by AfterCheckpointFile: %v, want the temp file then its directory", atCheckpoint)
 	}
@@ -350,11 +409,15 @@ func TestCorruptJournalRefusesToOpen(t *testing.T) {
 			lines[2] = bytes.Replace(lines[2], []byte(`"worldId":"wld_logtest"`), []byte(`"worldId":"wld_another"`), 1)
 			writeLines(t, w, lines)
 		}, "line 3"},
+		{"a journal entry names an old checkpoint", func(t *testing.T, w string, lines [][]byte) {
+			lines[0] = bytes.Replace(lines[0], []byte("0.ckpt"), []byte("0.json"), 1)
+			writeLines(t, w, lines)
+		}, "fresh store"},
 		{"the latest checkpoint file is missing", func(t *testing.T, w string, _ [][]byte) {
-			if err := os.Remove(filepath.Join(w, "checkpoints", "10.json")); err != nil {
+			if err := os.Remove(filepath.Join(w, "checkpoints", "10.ckpt")); err != nil {
 				t.Fatal(err)
 			}
-		}, "10.json"},
+		}, "10.ckpt"},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			dir := t.TempDir()
@@ -397,7 +460,7 @@ func TestRefusedCommitWritesNothing(t *testing.T) {
 	mustCommit(t, log, runtime.Commit{Tick: 10, Events: events(1, 1, 10), Checkpoint: checkpoint(10, 1)})
 	journal := filepath.Join(dir, string(testWorld), "journal.jsonl")
 	before := readFile(t, journal)
-	cp10 := readFile(t, filepath.Join(dir, string(testWorld), "checkpoints", "10.json"))
+	cp10 := readFile(t, filepath.Join(dir, string(testWorld), "checkpoints", "10.ckpt"))
 
 	again := checkpoint(10, 2)
 	again.State = []byte(`{"overwritten":true}`)
@@ -421,12 +484,12 @@ func TestRefusedCommitWritesNothing(t *testing.T) {
 		if got := readFile(t, journal); !bytes.Equal(got, before) {
 			t.Fatalf("%s: the refused commit changed the journal", c.name)
 		}
-		if got := checkpointFiles(t, dir); !slices.Equal(got, []string{"10.json"}) {
+		if got := checkpointFiles(t, dir); !slices.Equal(got, []string{"10.ckpt"}) {
 			t.Fatalf("%s: checkpoint files %v", c.name, got)
 		}
 	}
-	if got := readFile(t, filepath.Join(dir, string(testWorld), "checkpoints", "10.json")); !bytes.Equal(got, cp10) {
-		t.Fatal("a refused commit rewrote 10.json")
+	if got := readFile(t, filepath.Join(dir, string(testWorld), "checkpoints", "10.ckpt")); !bytes.Equal(got, cp10) {
+		t.Fatal("a refused commit rewrote 10.ckpt")
 	}
 	mustCommit(t, log, runtime.Commit{Tick: 11, Events: events(2, 2, 11)})
 	log.Close()
@@ -534,7 +597,7 @@ func row(t *testing.T, id contracts.CommandID, firstSeq contracts.EventSeq) runt
 }
 
 func checkpoint(tick contracts.Tick, cursor contracts.EventCursor) *runtime.Checkpoint {
-	return &runtime.Checkpoint{Tick: tick, EventCursor: cursor, Format: world.CheckpointVersion, State: fmt.Appendf(nil, `{"filelog":%d}`, tick)}
+	return &runtime.Checkpoint{Tick: tick, EventCursor: cursor, Format: world.CheckpointVersion, State: fmt.Appendf(nil, "binary\x00\xff%d", tick)}
 }
 
 func latest(t *testing.T, log *Log) runtime.Checkpoint {
@@ -570,7 +633,7 @@ func checkpointFiles(t *testing.T, dir string) []string {
 	for _, e := range entries {
 		names = append(names, e.Name())
 	}
-	// Tick names sort by length first: 0.json, 10.json, 20.json.
+	// Tick names sort by length first: 0.ckpt, 10.ckpt, 20.ckpt.
 	slices.SortFunc(names, func(a, b string) int { return cmp.Or(cmp.Compare(len(a), len(b)), strings.Compare(a, b)) })
 	return names
 }
@@ -615,7 +678,7 @@ func TestMissingJournalPreservesCheckpoints(t *testing.T) {
 	log.Close()
 	w := filepath.Join(dir, string(testWorld))
 	journal := filepath.Join(w, "journal.jsonl")
-	state := filepath.Join(w, "checkpoints", "0.json")
+	state := filepath.Join(w, "checkpoints", "0.ckpt")
 	before := readFile(t, state)
 	if err := os.Remove(journal); err != nil {
 		t.Fatal(err)
@@ -765,11 +828,11 @@ func TestCrashOrphanAboveRetentionIsSwept(t *testing.T) {
 			log.Close()
 			w := filepath.Join(dir, string(testWorld))
 			appendFile(t, filepath.Join(w, journalName), tail.bytes)
-			writeFile(t, filepath.Join(w, checkpointsName, "10.json"), `{"filelog":10}`)
-			writeFile(t, filepath.Join(w, checkpointsName, "60.json.tmp"), "{")
+			writeFile(t, filepath.Join(w, checkpointsName, "10.ckpt"), `{"filelog":10}`)
+			writeFile(t, filepath.Join(w, checkpointsName, "60.ckpt.tmp"), "{")
 
 			log = open(t, dir, Options{})
-			if got, want := checkpointFiles(t, dir), []string{"20.json", "30.json", "40.json"}; !slices.Equal(got, want) {
+			if got, want := checkpointFiles(t, dir), []string{"20.ckpt", "30.ckpt", "40.ckpt"}; !slices.Equal(got, want) {
 				t.Fatalf("checkpoint files after reopen %v, want %v", got, want)
 			}
 			if cp := latest(t, log); cp.Tick != 40 || log.Cursor(testWorld) != 5 {

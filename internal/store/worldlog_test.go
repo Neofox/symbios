@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -47,6 +48,35 @@ func TestWorldLogKeepsThreeCheckpoints(t *testing.T) {
 	mustCommit(t, log, runtime.Commit{Tick: 50, Checkpoint: checkpoint(50, 5)})
 	if got := checkpointTicks(t, pool); !slices.Equal(got, []int64{30, 40, 50}) {
 		t.Fatalf("checkpoint rows at ticks %v, want [30 40 50]", got)
+	}
+}
+
+// PostgreSQL keeps opaque bytes. Restore must reject the row version
+// before trying to decode its state or appending to the world history.
+func TestWorldLogRefusesCheckpoint14(t *testing.T) {
+	pool := testPool(t)
+	ctx := t.Context()
+	data, err := runtime.LoadWorld("../../worlds/island", "../../assets/runtime")
+	if err != nil {
+		t.Fatal(err)
+	}
+	id := data.Manifest.WorldID
+	old := []byte(`{"version":14}`)
+	if _, err := pool.Exec(ctx, `INSERT INTO checkpoints (world_id,tick,event_cursor,format_version,state)
+		VALUES ($1,0,0,14,$2)`, id, old); err != nil {
+		t.Fatal(err)
+	}
+	log, err := store.OpenWorldLog(ctx, pool, id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := runtime.Restore(ctx, runtime.Config{}, data, runtime.ProductionSystems(), log); err == nil ||
+		!strings.Contains(err.Error(), "row format 14") || !strings.Contains(err.Error(), "format 15") {
+		t.Fatalf("want refusal naming the stored and required formats, got %v", err)
+	}
+	cp, ok, err := log.LatestCheckpoint(ctx, id)
+	if err != nil || !ok || cp.Tick != 0 || cp.EventCursor != 0 || cp.Format != 14 || !bytes.Equal(cp.State, old) || log.Cursor(id) != 0 {
+		t.Fatalf("refused restore changed the store, checkpoint %+v, found %t, error %v", cp, ok, err)
 	}
 }
 

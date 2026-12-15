@@ -6,14 +6,15 @@
 // Layout of <dir>/<worldId>/:
 //
 //   - lock: held with flock(LOCK_EX|LOCK_NB) while the Log is open.
-//   - checkpoints/<tick>.json: a checkpoint's state, written to a temp file,
+//   - checkpoints/<tick>.ckpt: a binary checkpoint, written to a temp file,
 //     fsynced, renamed, then the directory is fsynced.
 //   - journal.jsonl: one line per Commit (events, command rows and the
 //     checkpoint's tick, cursor, format and file), appended and fsynced
 //     before Commit returns.
 //
 // A checkpoint file becomes part of the log only when a durable journal line
-// names it. Open replays the journal into memory, truncates a torn last line
+// names it. Open refuses old JSON checkpoints before recovery. It
+// replays the journal into memory, truncates a torn last line
 // (one with no newline, or one that is not valid JSON), and deletes
 // checkpoint files no kept line names. Any other damage, including a whole
 // last line of valid JSON that does not decode, or more than one checkpoint
@@ -63,10 +64,11 @@ var (
 const DefaultCheckpointsKept = 3
 
 const (
-	journalName     = "journal.jsonl"
-	lockName        = "lock"
-	checkpointsName = "checkpoints"
-	tmpSuffix       = ".tmp"
+	journalName      = "journal.jsonl"
+	lockName         = "lock"
+	checkpointsName  = "checkpoints"
+	checkpointSuffix = ".ckpt"
+	tmpSuffix        = ".tmp"
 )
 
 // syncFile makes a file's or a directory's writes durable. os.File.Sync is
@@ -182,15 +184,23 @@ func Open(dir string, worldID contracts.WorldID, opts Options) (*Log, error) {
 // load replays the journal, truncates a torn tail, checks the newest
 // checkpoint file and sweeps the files no kept line names.
 func (l *Log) load() error {
+	// An old save can look just like a crashed first commit. Check every
+	// file under the writer lock before creating or repairing the journal.
+	files, err := os.ReadDir(filepath.Join(l.dir, checkpointsName))
+	if err != nil {
+		return fmt.Errorf("filelog: %w", err)
+	}
+	for _, file := range files {
+		if strings.HasSuffix(strings.TrimSuffix(file.Name(), tmpSuffix), ".json") {
+			return fmt.Errorf("filelog: unsupported JSON checkpoint %q. Start a fresh store", file.Name())
+		}
+	}
+
 	path := filepath.Join(l.dir, journalName)
 	f, err := os.OpenFile(path, os.O_RDWR, 0)
 	if errors.Is(err, os.ErrNotExist) {
 		// The journal is durable before the first commit can write a
 		// checkpoint. Recreating a lost journal would sweep every backup.
-		files, readErr := os.ReadDir(filepath.Join(l.dir, checkpointsName))
-		if readErr != nil {
-			return fmt.Errorf("filelog: %w", readErr)
-		}
 		if len(files) != 0 {
 			return fmt.Errorf("filelog: checkpoints exist without their journal: %w", err)
 		}
@@ -251,13 +261,9 @@ func (l *Log) load() error {
 		}
 		newest = cp.Tick
 	}
-	files, err := os.ReadDir(filepath.Join(l.dir, checkpointsName))
-	if err != nil {
-		return fmt.Errorf("filelog: %w", err)
-	}
 	var above []string
 	for _, file := range files {
-		name, ok := strings.CutSuffix(file.Name(), ".json")
+		name, ok := strings.CutSuffix(file.Name(), checkpointSuffix)
 		if !ok {
 			continue // a temp file: its rename never happened
 		}
@@ -329,7 +335,7 @@ func (l *Log) check(ln line) error {
 			return fmt.Errorf("filelog: checkpoint at tick %d is not above the latest, at tick %d", cp.Tick, l.checkpoints[n-1].Tick)
 		}
 		if cp.File != fileName(cp.Tick) {
-			return fmt.Errorf("filelog: checkpoint at tick %d names file %q, want %q", cp.Tick, cp.File, fileName(cp.Tick))
+			return fmt.Errorf("filelog: checkpoint at tick %d names file %q, want %q. Start a fresh store", cp.Tick, cp.File, fileName(cp.Tick))
 		}
 	}
 	return c.ValidatePosition(contracts.EventCursor(len(l.events)))
@@ -545,7 +551,7 @@ func (l *Log) Command(_ context.Context, id contracts.CommandID) (runtime.Comman
 
 // fileName is the checkpoint file for tick.
 func fileName(tick contracts.Tick) string {
-	return strconv.FormatInt(int64(tick), 10) + ".json"
+	return strconv.FormatInt(int64(tick), 10) + checkpointSuffix
 }
 
 // copyRow detaches a row's outcome seqs from the caller's.
