@@ -6,6 +6,9 @@ const worldFile = 'worlds/island/manifest.json'
 const assetFile = 'assets/runtime/manifest.json'
 const replayFile = 'contracts/v1/fixtures/streams/breach-the-lake.jsonl'
 const resilience = [
+  ['docs/superpowers/evidence/2026-12-15-pre-w6/walk.md', 'Six ingredients in one walk, inventory gains and restart evidence'],
+  ['docs/superpowers/evidence/2026-12-15-pre-w6/walk.jsonl', 'Ten commands from spawn to the last harvest'],
+  ['docs/adr/0018-pre-w6.md', 'Building in sight, harvest timing and the pre-W6 island'],
   ['docs/reviews/2026-12-14-ground-comparison.md', 'W5 basin comparison across five climates and the birch that seeded a clearing'],
   ['docs/reviews/2026-12-14-geology.md', 'W5 geology settings, witnessed digs and recovery checks'],
   ['docs/superpowers/evidence/2026-12-14-w5/benchmarks.csv', '84 benchmark samples before and after W5'],

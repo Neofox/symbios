@@ -19,5 +19,6 @@
 | [0015](0015-vegetation.md) | Vegetation density, ownership, publication, schedule and block format 2 | Accepted for W4, schedule amended 2026-12-14 |
 | [0016](0016-w4-review-corrections.md) | Post-W4 review corrections: soil law 4, liquid law 8, checkpoint format 13 | Accepted 2026-12-14 |
 | [0017](0017-geology.md) | W5 geology, resource renewal, action order and checkpoint 14 | W5 decision 2026-12-14 |
+| [0018](0018-pre-w6.md) | Build sight, gather recovery and the pre-W6 island under protocol 8.0.0 and actions law 5 | Accepted 2026-12-15 |
 
 New ADRs: copy the structure of an existing one (Context, Decision, Consequences, Alternatives, Open). Number sequentially. Never rewrite an accepted decision; supersede it with a new ADR. Resolving one of an ADR's open items is the exception: append a dated `Decided` section to that ADR.

@@ -2,6 +2,8 @@
 
 **Design · 15 December 2026** · Starting point `c2e5c7d` · [World-first roadmap](../plans/2026-12-10-world-first.md) · [W5 design](2026-12-14-world-5-geology-design.md) · [ADR 0017](../../adr/0017-geology.md)
 
+**Execution update · 15 December 2026.** Jérôme authorized island layout edits as needed and requested [checkpoint 15](../plans/2026-12-15-checkpoint-15.md) in the same delivery. Measure the [pre-W6 revision](../plans/2026-12-15-pre-w6.md) on format 14 first, then verify the compact format on the same island. Merge the verified work into `main` and push to GitHub. This supersedes the original timing and local-only merge instructions below.
+
 ## Why
 
 W5 is complete on local `main`. A review after the merge found no defect in the W5 change, but it found a few rough edges and some leftover hard-coding. It also found that the W6 gate cannot be met as written: chains 8–10, 12 and 13 in [§4 of the roadmap](../plans/2026-12-10-world-first.md#4-combination-and-crafting-chains) need flax, wheat, herb and mushroom, and none of them exists on the island. Jérôme wants one pass that clears this before W6 starts, so the W6 design begins from a clean engine and an island that already holds every raw ingredient.

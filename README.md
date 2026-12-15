@@ -12,6 +12,8 @@ After `mise install` and `pnpm install --frozen-lockfile`, run `mise exec -- sh 
 
 ## Status
 
+**15 December 2026 · [Six ingredients in one walk](docs/superpowers/evidence/2026-12-15-pre-w6/walk.md).** From spawn the creature followed the [south trail](docs/superpowers/evidence/2026-12-15-pre-w6/viewer.md) to mushrooms, herbs, flax and wheat. It gathered both kinds of seed and cleared those same plants for fibre and grain. All six items were in inventory by tick 2,031. This proves one opening harvest. W6 still has to demonstrate all fourteen crafting chains.
+
 **14 December 2026 · [W5 geology and gathering](docs/reviews/2026-12-14-geology.md).** The scripted creature mined an iron seam, made a mosaic and found the cut empty a season later. A separate [two-year experiment](docs/superpowers/evidence/2026-12-14-w5/scarcity.md) recorded four twig harvests and 116 shortages.
 
 In the [five-climate basin comparison](docs/reviews/2026-12-14-ground-comparison.md), buried layers had no measurable effect while the surface stayed intact. Removing one grass block added 19–29 days of standing water at that spot over three years. Only one of ten cuts met the clearing’s succession criteria. None of the 30 runs passed the full forest check. The W4 gate remains open.
@@ -35,7 +37,7 @@ In World Lab, [follow a carrot and its fertile offspring](docs/wiki/lab.md#follo
 The historical [W3.1 checks](docs/superpowers/plans/2026-12-12-world-3-1-foundation.md#final-review-and-verification) matched W3 across 96 CSVs and 24 event digests. Water and nutrients balanced at every one of 28,517 samples. The repeat covered ten controlled cases, two years in the alternate basins and 60,000 ticks on Genesis Island.
 
 - [W3.1](docs/superpowers/plans/2026-12-12-world-3-1-foundation.md) requires regional weather and ground fields in every world. The Go kernel runs the same laws for live ticks, recovery and private experiments.
-- **W5 requires protocol 7.0.0 and checkpoint 14.** Deploy the runtime, mind and viewer together with block format 2. Reload open viewers. The runtime refuses incompatible saves. Start fresh with an empty file store or a new PostgreSQL database. [Recovery rules](contracts/README.md#compatibility-policy)
+- **[Pre-W6](docs/adr/0018-pre-w6.md) uses protocol 8.0.0 and actions law 5.** The measured revision uses checkpoint 14. [Checkpoint 15](docs/superpowers/plans/2026-12-15-checkpoint-15.md) follows in the same delivery. Deploy the runtime, mind and viewer together with block format 2. Reload open viewers. The runtime refuses incompatible saves. Start fresh with an empty file store or a new PostgreSQL database. [Recovery rules](contracts/README.md#compatibility-policy)
 - The [world-first roadmap](docs/superpowers/plans/2026-12-10-world-first.md) covers the block world, durable history, weather and hydrology. The [W4 record](docs/superpowers/plans/2026-12-12-world-4-calibration.md) separates calibration from release evidence.
 - The creature mind is **not wired up yet**. The mind service exists and works standalone, but the runtime does not call it in production, so the creature currently acts from scripted command files only.
 
@@ -78,11 +80,11 @@ mise exec -- pnpm --filter @symbios/web dev
 
 To use local PostgreSQL, copy `.env.example` to a new `.env` if needed, configure the local password and start the database with `docker compose -f infra/compose.yaml --env-file .env up -d`. Set `SYMBIOS_DATABASE_URL` in the runtime shell to a fresh database before launching Go. Each running world uses one dedicated PostgreSQL writer connection in addition to the read pool. Keep credentials out of Git.
 
-For a durable W5 file store, start with a fresh directory and leave `SYMBIOS_DATABASE_URL` unset. The checkpoint interval accepts 1–600 ticks. At 10 Hz the default of 10 saves once a second. A 600-tick interval saves once a minute and reduces serialized checkpoint traffic by a factor of 60 at equal snapshot size. A restart can then replay up to 599 ticks of journaled history. Quiet ticks after the last durable record can be lost on a crash. The file store retains three checkpoints and keeps its event journal.
+For a durable file store, start with a fresh directory and leave `SYMBIOS_DATABASE_URL` unset. The checkpoint interval accepts 1–600 ticks. At 10 Hz the default of 10 saves once a second. A 600-tick interval saves once a minute and reduces serialized checkpoint traffic by a factor of 60 at equal snapshot size. A restart can then replay up to 599 ticks of journaled history. Quiet ticks after the last durable record can be lost on a crash. The file store retains three checkpoints and keeps its event journal.
 
 ```sh
 mkdir -p .data
-store="$(mktemp -d .data/w5-store.XXXXXX)"
+store="$(mktemp -d .data/island-store.XXXXXX)"
 echo "$store"
 SYMBIOS_STORE=file SYMBIOS_STORE_DIR="$store" \
   SYMBIOS_CHECKPOINT_EVERY_TICKS=600 mise exec -- go run ./cmd/runtime
@@ -103,6 +105,12 @@ Then look at the snapshot and event stream at `http://127.0.0.1:8080/v1/worlds/w
 ### Private World Lab
 
 The [walkthrough](docs/wiki/lab.md) covers the control run, an 8 L pond that dries out and refills, and a probe under a bridge. In the built wiki, switch between both irrigation captures at the same tick.
+
+To repeat the [crop walk](docs/superpowers/evidence/2026-12-15-pre-w6/walk.md) from the repository root, run the headless trial. It checks each harvest against the plant’s stock and repeats the end of the walk from a save made during the first gather. Look for `resume=true checkpoint=610` and `verified end=2100 cursor=43`.
+
+```sh
+mise exec -- go run ./cmd/worldlab geology -case crops -seed 20261207
+```
 
 In separate terminals, start the lab and its local viewer from the repository root.
 
@@ -161,7 +169,7 @@ Smoke runs dig-and-build and breach on the installed opening, kills and restarts
 | `internal/budget` | LLM spend ledger, grants, settlement |
 | `apps/mind` | TypeScript cognition worker: OpenAI provider and rule-based fallback |
 | `apps/web` | Observer client: protocol client and Three.js voxel renderer |
-| `contracts/v1` | Versioned JSON Schemas, the single source of truth (protocol 7.0.0) |
+| `contracts/v1` | Versioned JSON Schemas, the single source of truth (protocol 8.0.0) |
 | `generated`, `packages/contracts` | Generated Go and TypeScript bindings, never hand-written |
 | `worlds/island`, `worlds/fieldlab` | Island and field experiment inputs |
 | `cmd/worldlab` | Private viewer, weather diagnostics, hydrology and vegetation trials |
@@ -181,7 +189,7 @@ The [world-first roadmap](docs/superpowers/plans/2026-12-10-world-first.md) sepa
 | W3.1 · Foundation | Complete | Required climate and soil, one rain budget and strict recovery |
 | W4.1 · Vegetation | Nutrient model revised, basin gate open | Seed supply, growth, competition, harvests and forest succession |
 | W5 · Geology | Ecological comparison complete | Ground layers, finite veins, prospecting and entity gathering |
-| W6 · Crafting | Planned | Stations, tools and multi-step recipes |
+| W6 · Crafting | Planned | The opening crops are harvestable. Stations, tools and fourteen end-to-end chains remain. |
 | W7 · World Lab | In progress alongside the other phases | Experiments, replay and 3D inspection work. Vegetation charts track recorded samples. General charts and arbitrary forks remain. |
 
 Only when the world gates are green does the creature and mind phase start: multi-level decisions (deterministic routine, cheap deliberation, occasional reflection, and later acquired reasoning and semantic decisions), learning that turns expensive episodes into validated skills, specialization that emerges from history rather than assigned roles, communication by explicit testimony and teaching, and adaptation through belief revision and a persistent goal graph. The full design is in [docs/brainstorming/Symbios Cognitive Architecture and Emergent Intelligence.md](docs/brainstorming/Symbios%20Cognitive%20Architecture%20and%20Emergent%20Intelligence.md).
