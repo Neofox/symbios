@@ -240,71 +240,78 @@ func digTarget(s *State, cmd contracts.ActionCommand) *contracts.Vec3 {
 	return &c
 }
 
+type buildPlan struct {
+	cell     Cell
+	material uint16
+	items    []contracts.ItemStack
+	changes  []contracts.InventoryChangedEvent
+}
+
 // checkBuild runs at admission, start and completion. Check sight before
 // occupancy so a hidden cavity and a hidden solid give the same refusal.
-func (s *State) checkBuild(actor *contracts.Entity, cmd contracts.ActionCommand) (Cell, uint16, contracts.ActionReasonCode) {
+func (s *State) checkBuild(actor *contracts.Entity, cmd contracts.ActionCommand) (buildPlan, contracts.ActionReasonCode) {
 	p := cmd.Action.BuildBlockParams
 	lo, hi := s.bundle.manifest.Placement.Min, s.bundle.manifest.Placement.Max
 	if p.Cell.X < lo.X || p.Cell.Y < lo.Y || p.Cell.Z < lo.Z || p.Cell.X > hi.X || p.Cell.Y > hi.Y || p.Cell.Z > hi.Z {
-		return Cell{}, 0, contracts.ActionReasonCodeOutOfBounds
+		return buildPlan{}, contracts.ActionReasonCodeOutOfBounds
 	}
 	c := cellOf(p.Cell) // inside the volume: NewBundle keeps placement inside it
 	if !s.reachesBlock(actor, contracts.ActionKindBuildBlock, p.Cell) {
-		return c, 0, contracts.ActionReasonCodeTargetOutOfRange
+		return buildPlan{}, contracts.ActionReasonCodeTargetOutOfRange
 	}
 	if !s.seesCell(actor, c) {
-		return c, 0, contracts.ActionReasonCodeUnknownTarget
+		return buildPlan{}, contracts.ActionReasonCodeUnknownTarget
 	}
 	m, ok := materialForItem(s.bundle.manifest.Blocks, p.ItemType)
+	if !ok {
+		return buildPlan{}, contracts.ActionReasonCodeNotPlaceable
+	}
+	items, changes, why := s.planPlacementDebit(actor, p.ItemType)
+	if why != "" {
+		return buildPlan{}, why
+	}
 	switch {
-	case !ok:
-		return c, m, contracts.ActionReasonCodeNotPlaceable
-	case itemCount(actor.Inventory, p.ItemType) < 1:
-		return c, m, contracts.ActionReasonCodeInsufficientResources
 	case s.volume.At(c.X, c.Y, c.Z) != air && !s.buildableLiquid(c):
-		return c, m, contracts.ActionReasonCodeCellNotEmpty
+		return buildPlan{}, contracts.ActionReasonCodeCellNotEmpty
 	case !s.neighbourIs(c, contracts.BlockCategoryGround, contracts.BlockCategoryBuilding, contracts.BlockCategoryBedrock):
-		return c, m, contracts.ActionReasonCodeNoSupport
+		return buildPlan{}, contracts.ActionReasonCodeNoSupport
 	case s.placementBlocked(p.Cell) || !s.canAmend(c, m):
-		return c, m, contracts.ActionReasonCodePlacementBlocked
+		return buildPlan{}, contracts.ActionReasonCodePlacementBlocked
 	// Only a build can introduce an exported chunk. A dig starts with
 	// a non-air cell, and even an emptied chunk retains its revision.
 	case s.liquids.exportedChunks >= maxExportedChunks && s.needsExport(s.volume.ChunkOf(c.X, c.Y, c.Z)):
-		return c, m, contracts.ActionReasonCodePlacementBlocked
+		return buildPlan{}, contracts.ActionReasonCodePlacementBlocked
 	}
-	return c, m, ""
+	return buildPlan{cell: c, material: m, items: items, changes: changes}, ""
 }
 
 func admitBuild(s *State, actor *contracts.Entity, cmd contracts.ActionCommand) (int64, contracts.ActionReasonCode) {
-	_, m, reason := s.checkBuild(actor, cmd)
+	plan, reason := s.checkBuild(actor, cmd)
 	if reason != "" {
 		return 0, reason
 	}
 	// NewBundle requires digMillis of every placeable material when
 	// build_block is defined (I7).
-	return int64(*s.bundle.manifest.Blocks.Materials[m].DigMillis), ""
+	return int64(*s.bundle.manifest.Blocks.Materials[plan.material].DigMillis), ""
 }
 
 func completeBuild(s *State, actor *contracts.Entity, cmd contracts.ActionCommand, out *StepOutput) contracts.ActionReasonCode {
-	c, m, reason := s.checkBuild(actor, cmd)
+	plan, reason := s.checkBuild(actor, cmd)
 	if reason != "" {
 		return reason
 	}
+	c, m := plan.cell, plan.material
 	if err := s.editPlantBed(Cell{c.X, c.Y - 1, c.Z}, false); err != nil {
 		out.Err = err
 		return contracts.ActionReasonCodePreconditionFailed
 	}
-	item := cmd.Action.BuildBlockParams.ItemType
-	changes, ok := s.transferItems(actor, []contracts.ItemStack{{ItemType: item, Quantity: 1}}, nil)
-	if !ok {
-		return contracts.ActionReasonCodeInsufficientResources // unreachable: checkBuild counted the item
-	}
+	s.commitInventory(actor, plan.items)
 	cells, water := s.editCell(c, m)
 	s.applyAmendment(c, s.bundle.fields.profiles[m].CompostDose)
 	e := s.blocksChanged(contracts.BlockChangeCauseBuild, cells, nil)
 	e.Water = water
 	emitBlocksChanged(out, cmd, e)
-	s.emitInventory(out, cmd, changes)
+	s.emitInventory(out, cmd, plan.changes)
 	return ""
 }
 

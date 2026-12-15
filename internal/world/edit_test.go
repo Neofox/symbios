@@ -812,3 +812,38 @@ func TestBuildIntoWaterSavesBeforeTheNextStep(t *testing.T) {
 		t.Fatalf("changes %s", jsonOf(t, e.Changes))
 	}
 }
+
+func TestW6BuildCapacity(t *testing.T) {
+	s := workWorldWith(t, func(m *contracts.WorldManifest, _ *contracts.AssetManifest) {
+		for i := range m.Workshop.Items {
+			if r := &m.Workshop.Items[i]; r.ItemType == "block.stone" {
+				r.SlotBonus = new(int64(8))
+			}
+		}
+	})
+	e := s.Entity("ent_000001")
+	carry := func(n int64) {
+		s.commitInventory(e, append([]contracts.ItemStack{stack("block.stone", n)}, fullStacks(17)...))
+	}
+	listed := func() bool { return slices.Contains(mustObserve(t, s, e.ID).Blocks.Placeable, "block.stone") }
+	carry(1)
+	if listed() {
+		t.Error("spending the last bonus block would overfill the pack")
+	}
+	before := slices.Clone(e.Inventory.Items)
+	action := buildAction("block.stone", 9, 3, 9)
+	requireOutcome(t, s.SubmitAction(workCommand(s, "cmd_laststone", action), &StepOutput{}), "rejected", "inventory_full")
+	if !slices.Equal(e.Inventory.Items, before) || s.at(Cell{9, 3, 9}) != air {
+		t.Fatal("rejected build changed inventory or terrain")
+	}
+
+	carry(2)
+	if !listed() {
+		t.Fatal("the remaining block preserves capacity")
+	}
+	o, _ := finishWork(t, s, workCommand(s, "cmd_extrastone", action))
+	requireOutcome(t, o, "completed", "")
+	if !slices.Equal(e.Inventory.Items, before) || e.Inventory.Capacity != 24 || s.at(Cell{9, 3, 9}) != bt.Stone || listed() {
+		t.Fatal("wrong capacity after spending the spare", e.Inventory)
+	}
+}

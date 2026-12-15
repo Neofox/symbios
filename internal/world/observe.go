@@ -66,7 +66,7 @@ func observe(s *State, id contracts.EntityID) (contracts.Observation, observeCos
 		WorldID: s.WorldID, CreatureID: id, Tick: s.Tick, SimMillis: s.SimMillis(),
 		Self: contracts.SelfState{Transform: self.Transform, Body: *self.Creature, Inventory: self.Inventory, Activity: self.Activity},
 		Blocks: contracts.ObservedBlocks{Origin: spec.Origin, BlockMeters: spec.BlockMeters,
-			Cell: contracts.BlockPos{X: int64(feet.X), Y: int64(feet.Y), Z: int64(feet.Z)}, Placeable: s.placeable(self.Inventory)},
+			Cell: contracts.BlockPos{X: int64(feet.X), Y: int64(feet.Y), Z: int64(feet.Z)}, Placeable: s.placeable(e)},
 		Water:           []contracts.ObservedWater{},
 		VisibleEntities: visible,
 		KnownPlaces:     []contracts.KnownPlace{},
@@ -474,13 +474,17 @@ func (s *State) visibleEntities(self contracts.Entity) []contracts.ObservedEntit
 }
 
 // placeable lists, by slug, the carried item types that build_block accepts.
-func (s *State) placeable(inv *contracts.Inventory) []contracts.Slug {
+func (s *State) placeable(actor *contracts.Entity) []contracts.Slug {
+	inv := actor.Inventory
 	out := []contracts.Slug{}
 	if inv == nil {
 		return out
 	}
 	for _, it := range inv.Items {
-		if _, ok := materialForItem(s.bundle.manifest.Blocks, it.ItemType); ok && it.Quantity > 0 && !slices.Contains(out, it.ItemType) {
+		if _, ok := materialForItem(s.bundle.manifest.Blocks, it.ItemType); !ok || slices.Contains(out, it.ItemType) {
+			continue
+		}
+		if _, _, why := s.planPlacementDebit(actor, it.ItemType); why == "" {
 			out = append(out, it.ItemType)
 		}
 	}

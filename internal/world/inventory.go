@@ -139,6 +139,12 @@ func (s *State) planTransfer(e *contracts.Entity, take, add []contracts.ItemStac
 	return items, changes, ""
 }
 
+// Both building and placing spend one unit. Losing the last item of
+// a type can take away its slot bonus, so counting it is insufficient.
+func (s *State) planPlacementDebit(actor *contracts.Entity, item contracts.Slug) ([]contracts.ItemStack, []contracts.InventoryChangedEvent, contracts.ActionReasonCode) {
+	return s.planTransfer(actor, []contracts.ItemStack{{ItemType: item, Quantity: 1}}, nil)
+}
+
 // transferItems takes and adds items as one change, or changes nothing and
 // reports false. It returns one change per item type whose net delta is not
 // zero, ascending by type, with the type's total afterwards.

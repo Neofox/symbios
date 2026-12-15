@@ -211,7 +211,7 @@ func TestW6Observation(t *testing.T) {
 
 // A larger lab visibility cap must not overflow the per-offer station
 // list. Rank stations once even when every recipe can use every bench.
-func TestW6ObservationCatalogLimit(t *testing.T) {
+func catalogLimitWorld(t testing.TB) *State {
 	const actor = "ent_000001"
 	s := workWorldWith(t, func(m *c.WorldManifest, cat *c.AssetManifest) {
 		m.Perception.MaxVisibleEntities = 64
@@ -236,6 +236,12 @@ func TestW6ObservationCatalogLimit(t *testing.T) {
 			}
 		}
 	}
+	return s
+}
+
+func TestW6ObservationCatalogLimit(t *testing.T) {
+	const actor = "ent_000001"
+	s := catalogLimitWorld(t)
 	obs := mustObserve(t, s, actor)
 	ids, ok := actionTargets(obs, "craft")
 	if !ok || len(ids) != 32 || len(obs.Workshop.Recipes) != 128 {
@@ -250,5 +256,50 @@ func TestW6ObservationCatalogLimit(t *testing.T) {
 		if r.RecipeID != c.Slug(fmt.Sprintf("r.bench%03d", i)) || !slices.Equal(r.StationEntityIDs, ids) {
 			t.Fatal(i, r)
 		}
+	}
+
+	// Planning the same inventory transfer for every station/recipe
+	// pair allocates at least once per pair. Reuse the sorted station
+	// list, then plan one transfer per recipe.
+	e := s.Entity(actor)
+	visible := s.visibleEntities(*e)
+	if allocs := testing.AllocsPerRun(3, func() { s.workshopView(e, visible) }); allocs >= 128*32 {
+		t.Errorf("workshop view allocated %.0f times for 128 recipes at 32 stations", allocs)
+	}
+
+	// Every offer excludes the reserved station. The actual command
+	// must still pass its own rechecks at start and completion.
+	cmd := workCommand(s, "cmd_busybench", craftAction("r.bench000"))
+	cmd.Action.CraftParams.StationEntityID = &ids[0]
+	requireOutcome(t, s.SubmitAction(cmd, &StepOutput{}), "accepted", "")
+	checkReserved := func() {
+		t.Helper()
+		reserved := mustObserve(t, s, actor)
+		next, ok := actionTargets(reserved, "craft")
+		if !ok || len(next) != 32 || next[31] != obs.VisibleEntities[32].EntityID || !slices.Equal(next[:31], ids[1:]) || len(reserved.Workshop.Recipes) != 128 {
+			t.Fatal(next)
+		}
+		for _, offer := range reserved.Workshop.Recipes {
+			if !slices.Equal(offer.StationEntityIDs, next) {
+				t.Fatal(offer)
+			}
+		}
+	}
+	checkReserved()
+	stepActions(t, s)
+	checkReserved()
+	for range 19 {
+		stepActions(t, s)
+	}
+	requireOutcome(t, outcomeOf(t, s, cmd.CommandID), "completed", "")
+}
+
+func BenchmarkW6WorkshopCatalog(b *testing.B) {
+	s := catalogLimitWorld(b)
+	actor := s.Entity("ent_000001")
+	visible := s.visibleEntities(*actor)
+	b.ReportAllocs()
+	for b.Loop() {
+		s.workshopView(actor, visible)
 	}
 }

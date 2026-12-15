@@ -55,7 +55,7 @@ func (s *State) planPlacement(actor *c.Entity, p c.PlaceParams) (c.Entity, c.Act
 	if !s.roomForObject(p.ItemType) {
 		return c.Entity{}, c.ActionReasonCodePlacementBlocked
 	}
-	_, _, why = s.planTransfer(actor, []c.ItemStack{{ItemType: p.ItemType, Quantity: 1}}, nil)
+	_, _, why = s.planPlacementDebit(actor, p.ItemType)
 	if why != "" {
 		return c.Entity{}, why
 	}
@@ -197,7 +197,7 @@ func completePlace(s *State, actor *c.Entity, cmd c.ActionCommand, out *StepOutp
 	if why != "" {
 		return why
 	}
-	items, changes, why := s.planTransfer(actor, []c.ItemStack{{ItemType: p.ItemType, Quantity: 1}}, nil)
+	items, changes, why := s.planPlacementDebit(actor, p.ItemType)
 	if why != "" {
 		return why
 	}

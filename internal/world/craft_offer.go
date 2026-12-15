@@ -1,10 +1,6 @@
 package world
 
-import (
-	"slices"
-
-	c "symbios/generated/go/contracts"
-)
+import c "symbios/generated/go/contracts"
 
 // craftBinding checks what cannot change while the station is reserved.
 // A pickup identifies the paid batch, even after its command was pruned.
@@ -18,14 +14,7 @@ func (s *State) craftBinding(p c.CraftParams, at c.Tick) (c.Recipe, bool) {
 		return r, p.CollectLoadID == nil
 	}
 	station := s.Entity(*p.StationEntityID)
-	if station == nil || station.Construction == nil || station.Construction.State != c.ConstructionStateComplete ||
-		station.PlacedItemType == nil || station.AssetID != *r.StationAssetID {
-		return c.Recipe{}, false
-	}
-	// A decorative item may use this very model. Only one item is the
-	// station declared for the recipe's asset in the compiled catalog.
-	rule := s.bundle.workshop.stationByAsset[station.AssetID]
-	if rule.ItemType != *station.PlacedItemType {
+	if !s.isCraftStation(station) || station.AssetID != *r.StationAssetID {
 		return c.Recipe{}, false
 	}
 	job := station.Job
@@ -37,41 +26,62 @@ func (s *State) craftBinding(p c.CraftParams, at c.Tick) (c.Recipe, bool) {
 		job.RecipeID == r.RecipeID && job.LoadCommandID == *p.CollectLoadID
 }
 
-func (s *State) stationReserved(id c.EntityID, own c.CommandID) bool {
+// A decorative item can share the same model. Only the declared
+// station item and a complete construction grant its capability.
+func (s *State) isCraftStation(e *c.Entity) bool {
+	return e != nil && e.Construction != nil && e.Construction.State == c.ConstructionStateComplete &&
+		e.PlacedItemType != nil && s.bundle.workshop.stationByAsset[e.AssetID].ItemType == *e.PlacedItemType
+}
+
+// Filter the ranked observation once. Visit active cursors at most once,
+// regardless of the number of recipes that use a given station. A command
+// rechecking its own reservation retains the station.
+func (s *State) craftStations(actor *c.Entity, visible []c.ObservedEntity, own c.CommandID) map[c.EntityID]*c.Entity {
+	stations := make(map[c.EntityID]*c.Entity)
+	def, _ := s.actionDefinition(c.ActionKindCraft)
+	for _, v := range visible {
+		e := s.Entity(v.EntityID)
+		if !s.isCraftStation(e) {
+			continue
+		}
+		box, err := s.bundle.entityBox(*e)
+		if err == nil && boxInReach(actor.Transform.Position, s.volume.Spec(), box, def.RangeMeters) {
+			stations[e.ID] = e
+		}
+	}
+	if len(stations) == 0 {
+		return stations
+	}
 	for _, a := range s.actions {
 		if a.Kind == c.ActionKindCraft && a.CommandID != own {
-			p := s.Commands.record(a.CommandID).Command.Action.CraftParams
-			if p.StationEntityID != nil && *p.StationEntityID == id {
-				return true
+			if id := s.Commands.record(a.CommandID).Command.Action.CraftParams.StationEntityID; id != nil {
+				delete(stations, *id)
 			}
 		}
 	}
-	return false
+	return stations
 }
 
 // craftOffer is shared by observation and action checks. The visible list
 // has already been ranked and capped. Only a known, otherwise possible
 // transfer can reveal that the pack is full.
 func (s *State) craftOffer(actor *c.Entity, p c.CraftParams, visible []c.ObservedEntity, own c.CommandID) (c.Recipe, c.ActionReasonCode) {
-	return s.craftOfferAtLight(actor, p, visible, own, nil)
+	var stations map[c.EntityID]*c.Entity
+	if p.StationEntityID != nil {
+		stations = s.craftStations(actor, visible, own)
+	}
+	return s.craftOfferAtLight(actor, p, stations, nil)
 }
 
 // Observation samples light once for the entire catalog. Admission and
 // timed rechecks sample it on demand for the selected recipe.
-func (s *State) craftOfferAtLight(actor *c.Entity, p c.CraftParams, visible []c.ObservedEntity, own c.CommandID, light *int64) (c.Recipe, c.ActionReasonCode) {
-	if id := p.StationEntityID; id != nil && !slices.ContainsFunc(visible, func(e c.ObservedEntity) bool { return e.EntityID == *id }) {
+func (s *State) craftOfferAtLight(actor *c.Entity, p c.CraftParams, stations map[c.EntityID]*c.Entity, light *int64) (c.Recipe, c.ActionReasonCode) {
+	if id := p.StationEntityID; id != nil && stations[*id] == nil {
 		return c.Recipe{}, c.ActionReasonCodeUnknownTarget
 	}
 	r, ok := s.craftBinding(p, s.Tick)
 	if !ok {
 		return c.Recipe{}, c.ActionReasonCodeUnknownTarget
-	}
-	if id := p.StationEntityID; id != nil {
-		def, _ := s.actionDefinition(c.ActionKindCraft)
-		box, err := s.bundle.entityBox(*s.Entity(*id))
-		if err != nil || !boxInReach(actor.Transform.Position, s.volume.Spec(), box, def.RangeMeters) || s.stationReserved(*id, own) {
-			return c.Recipe{}, c.ActionReasonCodeUnknownTarget
-		}
 	}
 	if p.CollectLoadID == nil {
 		if _, why := s.toolDuration(actor, c.ActionKindCraft, r.RecipeID, p.ToolItemType, int64(r.DurationMillis)); why != "" {
