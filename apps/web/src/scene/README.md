@@ -160,7 +160,7 @@ Desktop Safari 27.0.1 rendered the production build with WebGL2 on the same Mac.
 
 ## Island block export
 
-`assets/runtime/world/island.blocks.json.gz` is the format 2 opening `BlockWorld`. It contains 512 × 80 × 512 blocks of 0.5 m in 16³ chunks, water bodies, props and 1,236 public plants. [Go loads this export](../../../../internal/runtime/worlddata.go) with the island manifest, entities and asset catalogue. Live viewers request the runtime's current `/blocks` state.
+`assets/runtime/world/island.blocks.json.gz` is the format 2 opening `BlockWorld`. It contains 512 × 80 × 512 blocks of 0.5 m in 16³ chunks, water bodies, props and 1,268 public plants. [Go loads this export](../../../../internal/runtime/worlddata.go) with the island manifest, entities and asset catalogue. Live viewers request the runtime's current `/blocks` state.
 
 Run `pnpm --filter @symbios/web assets -- --only world` to rebuild the opening from the terrain, rules and named entities. Go's `TestIslandExportAgrees` and the TypeScript test `island-blocks.bench.test.ts` decode the export, check fingerprints and time the work.
 
