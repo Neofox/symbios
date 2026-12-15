@@ -100,7 +100,10 @@ func TestW4Harvest(t *testing.T) {
 		}
 		obs := mustObserve(t, s, actor)
 		sc := observedScenery(t, obs, id)
-		if !sc.Clearable || !sc.Gatherable || sc.Stage == nil || *sc.Stage != "fruiting" || sc.Condition == nil || !slices.Equal(sc.Products, []c.PlantProduct{{ItemType: "food.nut", Fill: "full"}, {ItemType: "material.sap", Fill: "partial"}}) || len(obs.AvailableActions) != 6 {
+		if _, offered := actionTargets(obs, "craft"); offered {
+			t.Fatal("no recipe uses the two sap units alone")
+		}
+		if !sc.Clearable || !sc.Gatherable || sc.Stage == nil || *sc.Stage != "fruiting" || sc.Condition == nil || !slices.Equal(sc.Products, []c.PlantProduct{{ItemType: "food.nut", Fill: "full"}, {ItemType: "material.sap", Fill: "partial"}}) || len(obs.AvailableActions) != 5 {
 			t.Fatal(sc, obs.AvailableActions)
 		}
 		patch, _ := s.fieldColumn(6, 9)

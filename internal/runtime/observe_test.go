@@ -47,7 +47,39 @@ func TestDigAndBuildObservationFixture(t *testing.T) {
 	if region := obs.Environment.Region; region == nil || *region != contracts.WeatherRegionNortheast {
 		t.Fatalf("expected northeast weather, got %+v", obs.Environment)
 	}
+	// The named pond is a destination. Its visible marker cannot
+	// grant a free drink at this dry spot.
+	var pond bool
+	for _, action := range obs.AvailableActions {
+		switch action.Kind {
+		case contracts.ActionKindDrink:
+			t.Fatal("drink available at dry quarry")
+		case contracts.ActionKindMoveTo:
+			pond = slices.Contains(action.TargetEntityIDs, "ent_000014")
+		}
+	}
+	if !pond {
+		t.Fatal("missing pond destination")
+	}
 	matchFixture(t, digAndBuildObservation, obs)
+
+	// The second fixture is the same creature just after the actual dig.
+	// Keep the shared provider input at tick zero, before acquiring stone.
+	script := NewCommandScript(stagedCommands()[:1])
+	if err := script.Pump(t.Context(), r); err != nil {
+		t.Fatal(err)
+	}
+	pumpTicks(t, r, script, 100)
+	after, err := r.Observe(obs.CreatureID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if after.Workshop == nil || !slices.ContainsFunc(after.Workshop.Recipes, func(o contracts.RecipeOffer) bool {
+		return o.RecipeID == "recipe.cobble" && len(o.StationEntityIDs) == 0 && slices.Equal(o.Inputs, []contracts.ItemStack{{ItemType: "block.stone", Quantity: 1}})
+	}) {
+		t.Fatal("missing hand recipe after digging", after.Workshop)
+	}
+	matchFixture(t, "../../contracts/v1/fixtures/valid/Observation/workshop.json", after)
 }
 
 func TestObserveUnknownCreature(t *testing.T) {

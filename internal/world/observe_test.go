@@ -3,11 +3,13 @@ package world
 import (
 	"bytes"
 	"cmp"
+	"fmt"
 	"reflect"
 	"slices"
 	"testing"
 
 	"symbios/generated/go/contracts"
+	bt "symbios/internal/blocks/blockstest"
 )
 
 // observeWorld is workWorld with the island's perception rules: an 18 m
@@ -449,5 +451,32 @@ func TestW3GroundChoicePlantStress(t *testing.T) {
 		}) {
 			t.Errorf("after another %d h of drought: want %s, got %v", tc.hours, tc.want, obs.VisibleEntities)
 		}
+	}
+}
+
+func TestW6ObservationBounds(t *testing.T) {
+	island, _ := loadIsland(t)
+	p := island.Perception
+	if p.VisionRangeMeters != 18 || p.MaxVisibleEntities != 32 || p.MaxKnownPlaces != 32 || p.MaxRecentEvents != 16 ||
+		maxObservedWater != 8 || maxObservedScenery != 16 || maxNearbyBlocks != 64 || maxNearestBlocks != 32 {
+		t.Fatal(p)
+	}
+	var all []contracts.ItemStack
+	s := workWorldWith(t, func(m *contracts.WorldManifest, _ *contracts.AssetManifest) {
+		for i := range 64 {
+			mat := m.Blocks.Materials[bt.Stone]
+			mat.Slug = contracts.BlockMaterialSlug(fmt.Sprintf("tile_%02d", i))
+			item := contracts.Slug("block." + mat.Slug)
+			mat.Yields = &item
+			m.Blocks.Materials = append(m.Blocks.Materials, mat)
+			m.Workshop.Items = append(m.Workshop.Items, contracts.ItemRule{ItemType: item, SlotBonus: new(int64(1))})
+			all = append(all, stack(item, 1))
+		}
+	})
+	e := s.Entity("ent_000001")
+	s.commitInventory(e, all)
+	obs := mustObserve(t, s, e.ID)
+	if len(obs.Blocks.Placeable) != 64 || !slices.IsSorted(obs.Blocks.Placeable) || obs.Blocks.Placeable[63] != "block.tile_63" {
+		t.Fatal(obs.Blocks.Placeable)
 	}
 }

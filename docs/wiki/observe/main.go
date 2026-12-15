@@ -52,11 +52,18 @@ func facts() ([]byte, error) {
 	if err != nil {
 		return nil, err
 	}
+	var handlers []contracts.ActionKind
+	for _, kind := range contracts.ActionKindValues {
+		if world.ImplementsAction(kind) {
+			handlers = append(handlers, kind)
+		}
+	}
 	return json.Marshal(struct {
+		Handlers    []contracts.ActionKind          `json:"handlers"`
 		Schedule    []world.ScheduleEntry           `json:"schedule"`
 		Plants      map[contracts.Slug]int          `json:"plants"`
 		WaterBodies map[contracts.WaterBodyKind]int `json:"waterBodies"`
-	}{schedule, plants, water})
+	}{handlers, schedule, plants, water})
 }
 
 func main() {

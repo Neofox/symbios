@@ -146,3 +146,36 @@ func TestObserveWaterOnTheIsland(t *testing.T) {
 		}
 	})
 }
+
+func TestW6ObservationWater(t *testing.T) {
+	const id = "ent_000001"
+	s := personalWorld(t)
+	def, ok := s.actionDefinition(contracts.ActionKindDrink)
+	if !ok || def.RangeMeters != 1.5 {
+		t.Fatal(def)
+	}
+	// At a full pack the visible cell is still a source for immediate drinking.
+	setItems(t, s, id, fullStacks(16)...)
+	obs := mustObserve(t, s, id)
+	w := observedWaterOf(t, obs, "wb_test")
+	if _, ok := actionTargets(obs, "drink"); !ok || w.Source == nil || w.Source.BodyID != w.BodyID || w.Source.Cell != w.Nearest {
+		t.Fatal(w, obs.AvailableActions)
+	}
+	// Move just outside reach. The displayed 1.50 m is not sufficient
+	// for a drink, even though there would be a draw at 2.5 m.
+	s.Entity(id).Transform.Position.Z = 5.25 - math.Sqrt(1.501*1.501-0.25*0.25)
+	obs = mustObserve(t, s, id)
+	w = observedWaterOf(t, obs, "wb_test")
+	if _, ok := actionTargets(obs, "drink"); ok || w.DistanceMeters != 1.5 || w.Source != nil {
+		t.Fatal(w, obs.AvailableActions)
+	}
+	setItems(t, s, id)
+	obs = mustObserve(t, s, id)
+	if _, ok := actionTargets(obs, "drink"); ok || observedWaterOf(t, obs, "wb_test").Source == nil {
+		t.Fatal(obs.Water, obs.AvailableActions)
+	}
+	setItems(t, s, id, stack("food.juice", 1))
+	if _, ok := actionTargets(mustObserve(t, s, id), "drink"); !ok {
+		t.Fatal("no drink with held serving")
+	}
+}

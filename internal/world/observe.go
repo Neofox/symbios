@@ -32,7 +32,7 @@ func Observe(s *State, creature contracts.EntityID) (contracts.Observation, erro
 const (
 	maxNearbyBlocks    = 64
 	maxNearestBlocks   = 32
-	maxPlaceable       = 16
+	maxPlaceable       = 64
 	maxObservedScenery = 16
 	maxVisibleEntities = 64
 	maxActionTargets   = 32
@@ -78,7 +78,8 @@ func observe(s *State, id contracts.EntityID) (contracts.Observation, observeCos
 	obs.Scenery, cost.Props = s.observedScenery(&self)
 	obs.Water, cost.WaterColumns = s.observedWater(from, feet)
 	banks := s.projectWaterSources(e, obs.Water)
-	obs.AvailableActions = s.availableActions(e, visible, obs.Blocks.Nearby, banks)
+	obs.Workshop = new(s.workshopView(e, visible))
+	obs.AvailableActions = s.availableActions(e, &obs, banks)
 	return obs, cost, nil
 }
 
@@ -335,17 +336,22 @@ func (s *State) observedScenery(actor *contracts.Entity) ([]contracts.ObservedSc
 		} else {
 			sc.Kind = o.plant.Species
 		}
-		clear := s.inHarvestReach(from, contracts.ActionKindClear, o.box)
 		if p := o.plant; p != nil {
-			sp := s.bundle.species[p.Species]
 			sc.Stage, sc.Condition = new(p.Stage), new(plantCondition(p.ConditionPermille))
-			if clear {
-				bundle, _ := p.clearOffer(sp)
-				sc.Clearable = len(bundle) > 0
+		}
+		if s.inHarvestReach(from, contracts.ActionKindClear, o.box) {
+			target := sc.Kind
+			var yields []contracts.ItemStack
+			if p := o.plant; p != nil {
+				target = p.Species
+				yields, _ = p.clearOffer(s.bundle.species[p.Species])
+			} else if clear := s.bundle.sceneryKind(o.prop).Clear; clear != nil {
+				yields = clear.Yields
 			}
-		} else {
-			kind := s.bundle.sceneryKind(o.prop)
-			sc.Clearable = clear && kind.Clear != nil
+			if len(yields) > 0 && s.hasHarvestTool(actor, contracts.ActionKindClear, target) {
+				_, _, why := s.planTransfer(actor, nil, yields)
+				sc.Clearable = why == ""
+			}
 		}
 		if o.plant != nil || s.bundle.sceneryKind(o.prop).Gather != nil {
 			sc.Products, sc.Gatherable = s.observeGather(actor, o)
@@ -368,7 +374,7 @@ func (s *State) observeGather(actor *contracts.Entity, o harvestOwner) ([]contra
 	}
 	if o.plant == nil {
 		stock, _, why := o.gatherOffer(s, "", 1)
-		return nil, why == "" && fits(stock)
+		return nil, why == "" && s.hasHarvestTool(actor, contracts.ActionKindGather, stock.ItemType) && fits(stock)
 	}
 	var products []contracts.PlantProduct
 	gatherable := false
@@ -377,7 +383,7 @@ func (s *State) observeGather(actor *contracts.Entity, o harvestOwner) ([]contra
 	for _, stock := range p.Products {
 		y := sp.yields[stock.ItemType]
 		offer, _, why := p.gatherOffer(sp, stock.ItemType, 1)
-		if why != "" {
+		if why != "" || !s.hasHarvestTool(actor, contracts.ActionKindGather, stock.ItemType) {
 			continue
 		}
 		reserved, _ := structuralStock(y, y.Quantity)
@@ -482,46 +488,36 @@ func (s *State) placeable(inv *contracts.Inventory) []contracts.Slug {
 	return out[:min(len(out), maxPlaceable)]
 }
 
-// availableActions lists, in enum order, every kind the manifest defines and
-// the world implements. Feasibility is rechecked at admission, so a kind
-// stays listed when nothing in sight satisfies it now: a decision may build
-// with the block its own dig yields. move_to targets the visible entities;
-// gather lists only visible, currently gatherable entities. Place requires
-// at least one carried object from the workshop catalog. Plant and water
-// require a usable bed in this observation.
-func (s *State) availableActions(actor *contracts.Entity, visible []contracts.ObservedEntity, nearby []contracts.ObservedBlock, banks []contracts.WaterBodyID) []contracts.AvailableAction {
-	inv := actor.Inventory
+// ImplementsAction reports handler coverage independently of the
+// manifest and the creature's current observation.
+func ImplementsAction(kind contracts.ActionKind) bool {
+	_, ok := (activeAction{Kind: kind}).handler()
+	return ok
+}
+
+// Keep dig/build and scenery capabilities for multi-step decisions, even
+// with no immediate target. A dig may yield the block to build. The
+// individual choices always come from this capped observation.
+func (s *State) availableActions(actor *contracts.Entity, obs *contracts.Observation, banks []contracts.WaterBodyID) []contracts.AvailableAction {
+	visible, nearby := obs.VisibleEntities, obs.Blocks.Nearby
 	out := []contracts.AvailableAction{}
 	for _, kind := range contracts.ActionKindValues {
-		_, defined := s.actionDefinition(kind)
-		if _, implemented := (activeAction{Kind: kind}).handler(); !defined || !implemented {
-			continue
-		}
-		if kind == contracts.ActionKindPlace && (inv == nil || !slices.ContainsFunc(inv.Items, func(item contracts.ItemStack) bool {
-			_, ok := s.bundle.workshop.objects[item.ItemType]
-			return ok
-		})) {
+		if _, defined := s.actionDefinition(kind); !defined || !ImplementsAction(kind) {
 			continue
 		}
 		targets := []contracts.EntityID{}
-		if isPersonal(kind) {
-			var usable bool
-			targets, usable = s.personalTargets(actor, kind, visible, banks)
-			if !usable {
-				continue
-			}
-		}
-		if kind == contracts.ActionKindPlant && !s.canPlantNearby(actor, nearby) {
-			continue
-		}
-		if kind == contracts.ActionKindWater {
-			var usable bool
+		usable := true
+		switch kind {
+		case contracts.ActionKindPlace:
+			usable = len(obs.Workshop.Objects) > 0
+		case contracts.ActionKindCraft:
+			targets = s.craftTargets(actor, obs.Workshop, visible)
+			usable = len(obs.Workshop.Recipes) > 0 || len(targets) > 0
+		case contracts.ActionKindPlant:
+			usable = s.canPlantNearby(actor, nearby)
+		case contracts.ActionKindWater:
 			targets, usable = s.wateringTargets(actor, visible, nearby)
-			if !usable {
-				continue
-			}
-		}
-		if kind == contracts.ActionKindMoveTo || kind == contracts.ActionKindGather {
+		case contracts.ActionKindMoveTo, contracts.ActionKindGather:
 			for _, e := range visible {
 				if kind == contracts.ActionKindGather && (e.Gatherable == nil || !*e.Gatherable) {
 					continue
@@ -531,8 +527,14 @@ func (s *State) availableActions(actor *contracts.Entity, visible []contracts.Ob
 					break
 				}
 			}
+		default:
+			if isPersonal(kind) {
+				targets, usable = s.personalTargets(actor, kind, visible, banks)
+			}
 		}
-		out = append(out, contracts.AvailableAction{Kind: kind, TargetEntityIDs: targets})
+		if usable {
+			out = append(out, contracts.AvailableAction{Kind: kind, TargetEntityIDs: targets})
+		}
 	}
 	return out
 }

@@ -152,7 +152,11 @@ function buildReference(root) {
   // The installed schedule and opening census for diagrams and the home page.
   const facts = execFileSync('mise', ['exec', '--', 'go', 'run', './docs/wiki/observe', '-facts'], { cwd: root, encoding: 'utf8' })
   writeChanged(join(root, 'docs/wiki/.generated/facts.json'), facts)
-  const offered = new Set(obs.availableActions.map(a => a.kind))
+  const handlers = new Set(JSON.parse(facts).handlers)
+  const implemented = world.actions.filter(a => handlers.has(a.kind))
+  const pending = world.actions.filter(a => !handlers.has(a.kind))
+  const available = obs.availableActions.map(a => a.kind)
+  if (available.some(kind => !handlers.has(kind))) throw new Error('Observation offers an unhandled action')
   const publicDir = join(root, 'docs/wiki/public/source')
   const gallery = join(root, 'docs/wiki/public/gallery')
   writeChanged(join(gallery, 'manifest.json'), read(assetFile))
@@ -186,11 +190,12 @@ function buildReference(root) {
 
   return {
     summary: '**' + assets.length + ' models** · **' + world.blocks.materials.length + ' block materials** · **' +
-      world.recipes.length + ' recipes** · **' + offered.size + ' actions offered**',
+      world.recipes.length + ' recipes** · **' + implemented.length + ' actions implemented**',
     actions: [
-      '## Offered by Go (' + offered.size + ')', actionsTable(world.actions.filter(a => offered.has(a.kind))),
-      '## Declared in the manifest (' + world.actions.filter(a => !offered.has(a.kind)).length + ' awaiting handlers)',
-      actionsTable(world.actions.filter(a => !offered.has(a.kind))),
+      '## Implemented by Go (' + implemented.length + ')', actionsTable(implemented),
+      ...(pending.length ? ['## Awaiting handlers (' + pending.length + ')', actionsTable(pending)] : []),
+      '## Available at spawn (' + available.length + ')',
+      available.map(kind => '`' + kind + '`').join(', '),
       '## Initial perception', 'At tick ' + obs.tick + ', ' + obs.creatureId + ' can see ' + obs.visibleEntities.length +
       ' entities and ' + obs.scenery.length + ' scenery props in the ' + obs.environment.region + ' region. ' +
       (conditions.length ? 'Visible ground conditions include ' + conditions.map(name).join(', ') + '. ' : '') +

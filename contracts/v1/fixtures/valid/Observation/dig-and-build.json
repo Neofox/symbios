@@ -38,6 +38,13 @@
       ]
     }
   },
+  "workshop": {
+    "recipes": [],
+    "pickups": [],
+    "tools": [],
+    "objects": [],
+    "lightPermille": 4
+  },
   "blocks": {
     "origin": {
       "x": -128,
@@ -958,10 +965,6 @@
     },
     {
       "kind": "sleep",
-      "targetEntityIds": []
-    },
-    {
-      "kind": "craft",
       "targetEntityIds": []
     },
     {
