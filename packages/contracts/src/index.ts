@@ -15,6 +15,7 @@ export {
   validate,
   type ValidationResult,
 } from "./validate.ts";
+export { validateGeologySurfaces } from "./geology.ts";
 export { type StreamAction, StreamTracker } from "./stream.ts";
 export {
   BLOCK_LITERS,

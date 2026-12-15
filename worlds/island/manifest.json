@@ -1,5 +1,5 @@
 {
-  "protocolVersion": "7.0.0",
+  "protocolVersion": "8.0.0",
   "worldId": "wld_island",
   "name": "Genesis Island",
   "seed": 20261207,
@@ -17,6 +17,27 @@
   },
   "geology": {
     "seed": 20261214,
+    "fixedSurfaces": [
+      "path",
+      "tilled_soil",
+      "pond_bed"
+    ],
+    "outcropSurfaces": [
+      "dirt",
+      "sand",
+      "dune_sand",
+      "clay",
+      "stone",
+      "rock",
+      "loam",
+      "gravel",
+      "peat",
+      "grey_clay",
+      "red_clay",
+      "limestone",
+      "granite",
+      "sandstone"
+    ],
     "regions": [
       {
         "id": "damp_margins",

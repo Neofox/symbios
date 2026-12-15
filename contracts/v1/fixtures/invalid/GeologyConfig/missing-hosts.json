@@ -3,6 +3,8 @@
   "expectPath": "/deposits/0",
   "data": {
     "seed": 42,
+    "fixedSurfaces": [],
+    "outcropSurfaces": [],
     "regions": [{
       "id": "ridge", "surfaces": ["stone"], "minY": 0, "maxY": 15,
       "layers": [{ "material": "gravel", "minThickness": 1, "maxThickness": 3 }],

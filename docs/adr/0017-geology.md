@@ -62,3 +62,29 @@ committed ticks. There is no offline catch-up.
 
 Refuse incompatible saves before writing world history. Start with a
 fresh store. There is no migration.
+
+## Decided 15 December 2026 · Water beds, surface rules and renewal
+
+Jérôme chose to keep the W5 shoreline. The generator leaves every liquid
+cell and the whole bed beneath it intact. A column beside water is also
+protected when its top has liquid as a cardinal neighbour at that level
+or one block above. Under a higher bank the buried layers can meet water
+sideways, as real strata do. On the W5 island 1,282 such cells changed,
+mostly from stone to limestone or sandstone. Water keeps its bed and
+level. The island tests compare materials and contact wetness down to
+bedrock against the template before geology.
+
+Each geology config now declares two lists of ground materials.
+A top in `fixedSurfaces` protects its whole column. A depth-zero deposit
+may replace a top only when it belongs to `outcropSurfaces` and matches
+the region and deposit host rules. Both lists may be empty. The bundle
+rejects unknown or non-ground names and any fixed material listed as
+an outcrop surface, region surface or deposit host.
+
+Any item obtainable by digging a ground material is finite, including
+mud from saturated soil. The material table and soil profiles determine
+this even in worlds without geology. A supply cannot renew such an item.
+World Lab can still renew driftwood because its log comes from a building
+material.
+
+[ADR 0018](0018-pre-w6.md) records the protocol and action law changes.

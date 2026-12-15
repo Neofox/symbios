@@ -24,18 +24,30 @@ func validateGeology(m c.WorldManifest) error {
 	for _, mat := range m.Blocks.Materials {
 		ground[mat.Slug] = mat.Category == c.BlockCategoryGround
 	}
+	checkGround := func(rule string, refs, excluded []c.BlockMaterialSlug) error {
+		for i, r := range refs {
+			if !ground[r] || slices.Contains(refs[:i], r) {
+				return fmt.Errorf("world: geology %s: invalid or repeated ground %q", rule, r)
+			}
+			if slices.Contains(excluded, r) {
+				return fmt.Errorf("world: geology %s: cannot use fixed surface %q", rule, r)
+			}
+		}
+		return nil
+	}
+	if err := checkGround("fixedSurfaces", g.FixedSurfaces, nil); err != nil {
+		return err
+	}
+	if err := checkGround("outcropSurfaces", g.OutcropSurfaces, g.FixedSurfaces); err != nil {
+		return err
+	}
 	used := make(map[c.Slug]bool)
 	check := func(id c.Slug, refs []c.BlockMaterialSlug) error {
 		if used[id] {
 			return fmt.Errorf("world: duplicate geology rule %s", id)
 		}
 		used[id] = true
-		for i, r := range refs {
-			if !ground[r] || slices.Contains(refs[:i], r) {
-				return fmt.Errorf("world: geology %s: invalid or repeated ground %q", id, r)
-			}
-		}
-		return nil
+		return checkGround(string(id), refs, g.FixedSurfaces)
 	}
 	for _, r := range g.Regions {
 		if err := check(r.ID, r.Surfaces); err != nil {
@@ -109,6 +121,9 @@ func GenerateGeology(m c.WorldManifest, catalog c.AssetManifest, template c.Bloc
 	for i, mat := range m.Blocks.Materials {
 		g.ids[mat.Slug] = uint16(i)
 	}
+	for _, slug := range m.Geology.OutcropSurfaces {
+		g.outcrops[g.ids[slug]] = true
+	}
 	if err := g.protect(); err != nil {
 		return c.BlockWorld{}, err
 	}
@@ -138,6 +153,7 @@ type geologyBuild struct {
 	columns  []geologyColumn
 	reserved []*cellBits // explicit exclusions and previously committed veins
 	ids      map[c.BlockMaterialSlug]uint16
+	outcrops [256]bool // eligible depth-zero hosts by material index
 }
 
 // Only the uninterrupted ground below a matching surface participates.
@@ -247,7 +263,7 @@ func (g *geologyBuild) layer() {
 			top--
 		}
 		mat := m.Blocks.Materials[v.At(x, top, z)]
-		if top == 0 || mat.Category != c.BlockCategoryGround || mat.Slug == "path" || mat.Slug == "tilled_soil" || mat.Slug == "pond_bed" || g.shore(Cell{x, top, z}) {
+		if top == 0 || mat.Category != c.BlockCategoryGround || slices.Contains(m.Geology.FixedSurfaces, mat.Slug) || g.shore(Cell{x, top, z}) {
 			continue
 		}
 		for j, r := range m.Geology.Regions {

@@ -54,9 +54,11 @@ func geologyFixture(t testing.TB) (c.WorldManifest, c.AssetManifest, c.BlockWorl
 	w := bt.World(m.Blocks, fill, bt.ContactWet(m.Blocks, fill), []c.WaterBody{{ID: "wb_pool", Kind: "pool", Anchor: c.BlockPos{X: 15, Y: 4, Z: 3}, VolumeLiters: &liters, LevelMm: 2500}})
 	w.WorldID = m.WorldID
 	m.Geology = &c.GeologyConfig{Seed: 22,
+		FixedSurfaces:   []c.BlockMaterialSlug{"path", "tilled_soil"},
+		OutcropSurfaces: []c.BlockMaterialSlug{"dirt"},
 		Regions: []c.GeologyRegion{
 			{ID: "bank", Surfaces: []c.BlockMaterialSlug{"dirt"}, MinY: 10, MaxY: 10, Layers: []c.GeologyLayer{{Material: "rock", MinThickness: 1, MaxThickness: 1}}, Base: "clay"},
-			{ID: "field", Surfaces: []c.BlockMaterialSlug{"grass", "dirt", "path", "tilled_soil"}, MaxY: 10, Layers: []c.GeologyLayer{{Material: "sand", MinThickness: 0, MaxThickness: 2}}, Base: "clay"},
+			{ID: "field", Surfaces: []c.BlockMaterialSlug{"grass", "dirt"}, MaxY: 10, Layers: []c.GeologyLayer{{Material: "sand", MinThickness: 0, MaxThickness: 2}}, Base: "clay"},
 		},
 		Deposits: []c.GeologyDeposit{
 			{ID: "cross", Material: "ore", Hosts: []c.BlockMaterialSlug{"rock"}, MinDepth: 1, MaxDepth: 1, Count: 1, MinSize: 2, MaxSize: 2, Attempts: 4},
@@ -351,5 +353,62 @@ func TestW5GeologyOutcrop(t *testing.T) {
 	m.Geology.Protected = append(m.Geology.Protected, c.GeologyBox{Min: c.BlockPos{X: 16, Y: 10, Z: 8}, Max: c.BlockPos{X: 16, Y: 10, Z: 8}})
 	if _, err = GenerateGeology(m, cat, w, nil); err == nil {
 		t.Fatal("vein crossed exclusion or invaded living cover")
+	}
+}
+
+func TestW5GeologySurfaceRules(t *testing.T) {
+	m, cat, w := geologyFixture(t)
+	// A world may allow geology under paths, or prohibit every outcrop.
+	m.Geology.FixedSurfaces = []c.BlockMaterialSlug{}
+	m.Geology.OutcropSurfaces = []c.BlockMaterialSlug{}
+	m.Geology.Regions[1].Surfaces = []c.BlockMaterialSlug{"path"}
+	m.Geology.Deposits = nil
+	layered, err := GenerateGeology(m, cat, w, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	v, err := blocks.NewVolume(layered, m.Blocks)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if layered.Materials[v.At(1, 2, 7)] != "clay" {
+		t.Error("a path absent from fixedSurfaces should allow the field's clay base")
+	}
+	m.Geology.Deposits = []c.GeologyDeposit{
+		{ID: "outcrop", Material: "ore", Hosts: []c.BlockMaterialSlug{"dirt"}, Count: 1, ExposedCount: 1, MinSize: 1, MaxSize: 1, Attempts: 1},
+	}
+	if _, err := GenerateGeology(m, cat, w, nil); err == nil || !strings.Contains(err.Error(), "outcrop") {
+		t.Errorf("expected shortfall when outcropSurfaces is empty, got %v", err)
+	}
+
+	// Conversely, a non-island config can explicitly allow a path outcrop.
+	m.Geology.OutcropSurfaces = []c.BlockMaterialSlug{"path"}
+	m.Geology.Deposits[0].Hosts = []c.BlockMaterialSlug{"path"}
+	if _, err := GenerateGeology(m, cat, w, nil); err != nil {
+		t.Fatalf("path is the sole eligible surface and host: %v", err)
+	}
+}
+
+func TestW5GeologySurfaceConflicts(t *testing.T) {
+	for _, tc := range []struct {
+		name, rule, material string
+		edit                 func(*c.GeologyConfig)
+	}{
+		{"region", "field", "path", func(g *c.GeologyConfig) { g.Regions[1].Surfaces = append(g.Regions[1].Surfaces, "path") }},
+		{"host", "veins", "tilled_soil", func(g *c.GeologyConfig) { g.Deposits[1].Hosts = append(g.Deposits[1].Hosts, "tilled_soil") }},
+		{"outcrop", "outcropSurfaces", "path", func(g *c.GeologyConfig) { g.OutcropSurfaces = append(g.OutcropSurfaces, "path") }},
+		{"fixed missing", "fixedSurfaces", "unknown", func(g *c.GeologyConfig) { g.FixedSurfaces[1] = "unknown" }},
+		{"outcrop missing", "outcropSurfaces", "unknown", func(g *c.GeologyConfig) { g.OutcropSurfaces[0] = "unknown" }},
+		{"fixed liquid", "fixedSurfaces", "water", func(g *c.GeologyConfig) { g.FixedSurfaces[0] = "water" }},
+		{"outcrop building", "outcropSurfaces", "plank", func(g *c.GeologyConfig) { g.OutcropSurfaces[0] = "plank" }},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			m, cat, w := geologyFixture(t)
+			tc.edit(m.Geology)
+			_, err := NewBundle(m, cat, w, testBundleID)
+			if err == nil || !strings.Contains(err.Error(), tc.rule) || !strings.Contains(err.Error(), tc.material) {
+				t.Fatalf("expected load error naming %s and %s, got %v", tc.rule, tc.material, err)
+			}
+		})
 	}
 }

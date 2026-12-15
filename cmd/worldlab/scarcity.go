@@ -25,6 +25,7 @@ func scarcityPlot(seed int64) (*terrain, error) {
 	m.Placement.Min = bed(1, 1, 1)
 	m.Vegetation.Founders = slices.DeleteFunc(m.Vegetation.Founders, func(f c.PlantFounder) bool { return f.OwnerID != c.PlantKey(oak) })
 	m.Geology = &c.GeologyConfig{Seed: m.Geology.Seed, Protected: []c.GeologyBox{},
+		FixedSurfaces: []c.BlockMaterialSlug{}, OutcropSurfaces: []c.BlockMaterialSlug{"granite"},
 		Regions:  []c.GeologyRegion{{ID: "caps", Surfaces: []c.BlockMaterialSlug{"granite"}, MinY: 12, MaxY: 12, Layers: []c.GeologyLayer{{Material: "granite", MinThickness: 1, MaxThickness: 1}}, Base: "stone"}},
 		Deposits: []c.GeologyDeposit{{ID: "iron_seams", Material: "iron_ore", Hosts: []c.BlockMaterialSlug{"granite"}, Count: 2, MinSize: 2, MaxSize: 2, ExposedCount: 2, Attempts: 64}}}
 	l, err := plotFromSeed(m, entities, "scarcity", 32, 32, 32, c.Vec3{X: -8, Y: -2, Z: -8})

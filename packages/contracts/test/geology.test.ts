@@ -4,16 +4,17 @@ import fieldlab from "../../../worlds/fieldlab/manifest.json" with { type: "json
 import ridge from "../../../contracts/v1/fixtures/valid/GeologyConfig/ridge.json" with { type: "json" };
 import berry from "../../../contracts/v1/fixtures/valid/ObservedEntity/berry.json" with { type: "json" };
 import supply from "../../../contracts/v1/fixtures/valid/ResourceSupply/driftwood.json" with { type: "json" };
-import { parse, validate } from "../src/validate.ts";
+import conflict from "../../../tests/contracts/testdata/GeologyConfig/fixed-surface-in-region.json" with { type: "json" };
+import { parse, validate, validateGeologySurfaces } from "../src/index.ts";
 
 it("accepts both installed manifests and keeps hand-built worlds valid", () => {
-  expect(parse("WorldManifest", island).protocolVersion).toBe("7.0.0");
+  expect(parse("WorldManifest", island).protocolVersion).toBe("8.0.0");
   for (const source of [island, fieldlab]) {
     const { actions, geology, resourceSupplies, ...rest } = parse("WorldManifest", source);
     expect(actions.find(a => a.kind === "gather")?.target).toBe("entity_or_scenery");
     expect(actions.find(a => a.kind === "clear")?.target).toBe("scenery");
     expect(validate("WorldManifest", { actions, ...rest }).ok).toBe(true);
-    expect(validate("WorldManifest", { ...source, protocolVersion: "6.0.0" }).ok).toBe(false);
+    expect(validate("WorldManifest", { ...source, protocolVersion: "7.0.0" }).ok).toBe(false);
   }
 });
 
@@ -63,4 +64,28 @@ it("exposes at most eight named plant products and hides exact resource stock", 
   expect(validate("ObservedEntity", { ...berry, products }).ok).toBe(true);
   expect(validate("ObservedEntity", { ...berry, products: [...products, berry.products[0]] }).ok).toBe(false);
   expect(validate("ObservedEntity", { ...berry, resource: { ...berry.resource, quantity: 1 } }).ok).toBe(false);
+});
+
+it.each(["fixedSurfaces", "outcropSurfaces"] as const)("requires 0–64 unique material slugs in %s", field => {
+  const { [field]: omitted, ...rest } = ridge;
+  expect(omitted).toBeDefined();
+  expect(validate("GeologyConfig", rest).ok).toBe(false);
+  const names = Array.from({ length: 65 }, (_, i) => `rock_${i}`);
+  const accepts = (values: string[]) => validate("GeologyConfig", { ...rest, [field]: values }).ok;
+  expect(accepts([])).toBe(true);
+  expect(accepts(names.slice(0, 64))).toBe(true);
+  for (const bad of [names, ["rock", "rock"], ["block.rock"]]) expect(accepts(bad)).toBe(false);
+});
+
+it("checks the material table and disjoint fixed surfaces after schema validation", () => {
+  const check = (geology: unknown) => validateGeologySurfaces(parse("WorldManifest", { ...island, geology }));
+  expect(() => check(ridge)).not.toThrow();
+  expect(() => check(conflict)).toThrow(/ridge.*path/);
+  expect(() => check({ ...ridge, fixedSurfaces: ["limestone"] })).toThrow(/ridge\.coal.*limestone/);
+  expect(() => check({ ...ridge, fixedSurfaces: ["path"], outcropSurfaces: ["path"] })).toThrow(/outcropSurfaces.*path/);
+  for (const field of ["fixedSurfaces", "outcropSurfaces"]) {
+    for (const name of ["unknown", "water", "plank"]) {
+      expect(() => check({ ...ridge, [field]: [name] })).toThrow(new RegExp(`${field}.*${name}`));
+    }
+  }
 });
