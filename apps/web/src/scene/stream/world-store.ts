@@ -1,8 +1,10 @@
 import type {
+  Activity,
   Entity,
   EntityDelta,
   Environment,
   RuntimeStatus,
+  Vec3,
   WorldEvent,
   WorldSnapshot,
 } from "@symbios/contracts";
@@ -85,6 +87,13 @@ export class WorldStore {
     this.revision = d.revision;
     this.tick = d.tick;
     this.simMillis = d.simMillis;
+  }
+
+  /** A resolved position (e.g. the chosen water cell) takes precedence
+   * over a marker pivot, which can be on a different part of the bank. */
+  targetPosition(activity: Activity, poses?: ReadonlyMap<string, Vec3>): Vec3 | undefined {
+    const id = activity.targetEntityId;
+    return activity.targetPosition ?? (id ? poses?.get(id) ?? this.entities.get(id)?.transform.position : undefined);
   }
 
   applyEvent(e: WorldEvent): void {

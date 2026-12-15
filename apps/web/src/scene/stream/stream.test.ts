@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { parse, type StreamMessage, type WorldSnapshot } from "@symbios/contracts";
-import { streamFixtures, WorldSnapshotFixtures } from "@symbios/contracts/fixtures";
+import { EntityFixtures, streamFixtures, WorldSnapshotFixtures } from "@symbios/contracts/fixtures";
 import { describe, expect, it } from "vitest";
 import { StreamDriver } from "./driver.ts";
 import { PoseInterpolator, defaultInterpolatorOptions } from "./interpolation.ts";
@@ -190,4 +190,35 @@ describe("fixture streams through StreamDriver", () => {
     expect(driver.info.phase).toBe("stale");
     expect(seen).toEqual([{ phase: "stale", detail: "no message for 5000 ms" }]);
   });
+});
+
+it("resyncs workshop jobs after a revision gap, collects by full upsert, and drops the prior epoch", () => {
+  const base = WorldSnapshotFixtures["island-midmorning"]!;
+  const driver = new StreamDriver(new ReplayTransport([]));
+  const send = (m: StreamMessage) => driver.receive(parse("StreamMessage", m), 0);
+  const kiln = EntityFixtures["ready-kiln"]!;
+  const running = structuredClone(kiln);
+  running.job!.state = "running";
+  const opening = { ...base, tick: 629, simMillis: 62900, entities: [running] };
+  send({ type: "snapshot", snapshot: opening });
+  const ready = { ...opening, tick: 630, simMillis: 63000, revision: base.revision + 2, entities: [kiln] };
+  const delta = { worldId: base.worldId, epoch: base.epoch, baseRevision: ready.revision - 1, revision: ready.revision,
+    tick: ready.tick, simMillis: ready.simMillis, upserts: [kiln] };
+  expect(send({ type: "delta", delta }).kind).toBe("resync");
+  expect(driver.store.entities.get(kiln.id)).toEqual(running);
+  send({ type: "snapshot", snapshot: ready });
+  const reconnected = driver.store;
+  const fresh = new StreamDriver(new ReplayTransport([])).store;
+  fresh.applySnapshot(ready);
+  expect(reconnected).toEqual(fresh);
+  const idle = structuredClone(kiln);
+  delete idle.job;
+  send({ type: "delta", delta: { ...delta, baseRevision: ready.revision, revision: ready.revision + 1,
+    tick: 640, simMillis: 64000, upserts: [idle] } });
+  expect(driver.store.entities.get(kiln.id)).toEqual(idle);
+  const epoch = "ep_restarted";
+  const hello = streamFixtures["island-walk"]!.find(m => m.type === "hello")!;
+  send({ ...hello, epoch, resume: "snapshot" });
+  send({ type: "snapshot", snapshot: { ...base, epoch, revision: 0, eventCursor: 1 } });
+  expect(driver.store.entities.has(kiln.id)).toBe(false);
 });

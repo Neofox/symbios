@@ -11,8 +11,8 @@ import (
 
 // Stream publication (ADR 0005). Every change that bumps the revision calls
 // publish while it still holds mu, so frames reach each subscriber's queue in
-// commit order: a change's durable events, then the one delta that moves
-// observers to the new revision. A snapshot for a new or resyncing subscriber
+// commit order: a change's durable events, then a delta (or snapshot when
+// too large). A snapshot for a new or resyncing subscriber
 // is taken and queued under the same lock, so it falls between two revisions
 // like any other frame. Under mu the runtime only diffs the projection and
 // makes non-blocking sends; encoding and socket writes belong to the reader of
@@ -147,12 +147,20 @@ func (r *Runtime) publish(events []contracts.WorldEvent, bump bool) {
 		snap := r.snapshot()
 		next := project(snap, r.published, r.paused, r.manifest.Clock.StepMillis)
 		delta := diff(r.published, next)
-		delta.WorldID, delta.Epoch, delta.SimMillis = snap.WorldID, snap.Epoch, snap.SimMillis
+		// EntityDelta bounds each list separately. Never expose a partial
+		// revision. WorldSnapshot fits the kernel's 4,096-entity limit.
+		const maxDeltaItems = 1024
+		if max(len(delta.Upserts), len(delta.Poses), len(delta.Removals)) > maxDeltaItems {
+			frames = append(frames, snapshotFrame(snap))
+			clear(next.speeds) // a snapshot starts the observer at rest
+		} else {
+			delta.WorldID, delta.Epoch, delta.SimMillis = snap.WorldID, snap.Epoch, snap.SimMillis
+			frames = append(frames, &Frame{Message: contracts.StreamMessage{DeltaMessage: &contracts.DeltaMessage{Delta: delta}}, State: stateOf(snap)})
+		}
 		r.published = next
-		frames = append(frames, &Frame{Message: contracts.StreamMessage{DeltaMessage: &contracts.DeltaMessage{Delta: delta}}, State: stateOf(snap)})
 	}
 	for _, s := range slices.Clone(r.subs) {
-		// Reserve the entire commit, including its delta, before sending
+		// Reserve the entire commit, including its projection, before sending
 		// any part. All writers hold mu. Readers can only free more slots.
 		if cap(s.frames)-len(s.frames) < len(frames) {
 			r.remove(s)

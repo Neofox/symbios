@@ -22,7 +22,7 @@ export function createRain() {
   lines.name = "regional rain";
 
   function update(seconds: number, view: CameraView, env: Environment | undefined, ground: Ground | undefined): void {
-    const rate = env?.region && env.variables.find((v) => v.variable === "precipitation_rate")?.value;
+    const rate = env?.region && env.variables.find((v) => v.variable === "precipitation_rate" && v.freshness === "fresh")?.value;
     geometry.setDrawRange(0, 0);
     lines.visible = false;
     if (!ground || !rate || rate <= 0 || view.height >= 45) return;

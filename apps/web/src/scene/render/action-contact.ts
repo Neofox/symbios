@@ -20,7 +20,7 @@ export function levelLayer(ground: Ground, levelMm: number): number {
  * `levelMm / 1000`; a cell a solid block directly covers at its top is not exposed. A water entity
  * may be anchored to dry land, so the target only turns the creature toward the water.
  */
-export function shoreContact(ground: Ground, pose: Vec3 & { yaw: number }, target?: Vec3): WaterContact | undefined {
+export function shoreContact(ground: Ground, pose: Vec3 & { yaw: number }, target?: Vec3, body?: string): WaterContact | undefined {
   const dx = target ? target.x - pose.x : 0;
   const dz = target ? target.z - pose.z : 0;
   const angle = Math.hypot(dx, dz) > 0.05 ? Math.atan2(dx, dz) : pose.yaw;
@@ -45,7 +45,7 @@ export function shoreContact(ground: Ground, pose: Vec3 & { yaw: number }, targe
     for (let z = cz - radius; z <= cz + radius; z++) {
       for (let x = cx - radius; x <= cx + radius; x++) {
         const water = ground.waterAtCell({ x, y: by, z });
-        if (!water || levelLayer(ground, water.levelMm) !== by) continue;
+        if (!water || (body !== undefined && water.id !== body) || levelLayer(ground, water.levelMm) !== by) continue;
         const y = water.levelMm / 1000;
         if (pose.y - y > 0.3 || pose.y - y < -0.08) continue;
         if (covered(ground, x, by, z, water.levelMm)) continue;

@@ -1181,3 +1181,14 @@ describe("island blocks", () => {
     }
   });
 });
+
+it("keeps dyed plank and yellow tile distinct from plain building blocks at both levels", () => {
+  const d = new Dense({ x: 16, y: 16, z: 16 });
+  const slugs = ["dyed_plank", "plank", "yellow_tile", "clay_tile"];
+  slugs.forEach((slug, i) => d.set(1 + i * 3, 4, 3, slug));
+  const { fine, coarse } = meshChunk(d.store(), 0, LOOKS);
+  for (const mesh of [fine, coarse]) {
+    const tops = [...quads([mesh], d.origin)].filter(q => q.face === TOP);
+    expect(new Set(tops.map(q => hexOf(LOOKS.tones[q.tone]!))).size).toBeGreaterThanOrEqual(slugs.length);
+  }
+});

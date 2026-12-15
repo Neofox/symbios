@@ -1,3 +1,4 @@
+import { EntityFixtures, WorldEventFixtures } from "@symbios/contracts/fixtures";
 import type { ResyncReason, StreamMessage, WorldEvent } from "@symbios/contracts";
 import { describe, expect, it } from "vitest";
 import { ObserverHttpError } from "../../observer.ts";
@@ -347,4 +348,16 @@ describe("block summaries and event continuity", () => {
     sendSnapshot(12);
     expect(baselines).toEqual([[8, "start"], [12, "gap_skipped"]]);
   });
+});
+
+it("never revives a collected job from a late readiness backfill", async () => {
+  const { requests, receive, driver, delivered } = delayedTransport();
+  const kiln = structuredClone(EntityFixtures["ready-kiln"]!);
+  delete kiln.job;
+  receive({ type: "snapshot", snapshot: { ...snapshot, revision: snapshot.revision + 1, eventCursor: 10, entities: [kiln] } });
+  const ready = WorldEventFixtures["station-ready"]!;
+  requests[0]!.resolve([{ ...ready, seq: 9 }, event(10)]);
+  await Promise.resolve();
+  expect(delivered).toEqual([9, 10]);
+  expect(driver.store.entities.get(kiln.id)).toEqual(kiln);
 });

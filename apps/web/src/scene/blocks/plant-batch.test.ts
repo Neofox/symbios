@@ -146,3 +146,32 @@ describe("W4 batch", () => {
     transport.stop();
   }, 30000);
 });
+
+it("accepts a single paid named eat upsert only after the vegetation batch", () => {
+  const batch = new PlantBatch();
+  const berry = { ...stem(0), ownerId: "ent_000010" };
+  const eat = part(0, [berry], [], 1);
+  if (eat.payload.type !== "blocks_changed") throw Error("expected plant edit");
+  eat.payload.cause = "eat";
+  eat.seq = 4;
+  const first = part(0, [berry], []);
+  expect(batch.push(first)).toBeUndefined();
+  expect(() => batch.push(eat)).toThrow();
+  batch.reset();
+  batch.push(first);
+  const last = part(1, [stem(1)], []);
+  expect(batch.push(last)).toEqual([first, last]);
+  expect(batch.push(parse("WorldEvent", eat))).toEqual([eat]);
+  const p = eat.payload;
+  for (const changes of [
+    { plants: undefined },
+    { plants: { ...p.plants, upserts: [stem(1)] } },
+    { plants: { ...p.plants, upserts: [berry, stem(1)] } },
+    { plants: { ...p.plants, upserts: [], removed: [berry.ownerId] } },
+    { chunks: [{ c: 0, fingerprint: "0123456789abcdef" }] },
+    { water: { bodies: [], removed: ["wb_pool"] } },
+  ]) {
+    const bad = parse("WorldEvent", JSON.parse(JSON.stringify({ ...eat, payload: { ...p, ...changes } })));
+    expect(() => new PlantBatch().push(bad)).toThrow();
+  }
+});

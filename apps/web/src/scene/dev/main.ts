@@ -442,6 +442,7 @@ async function main(): Promise<void> {
         metrics: scene.metrics.snapshot(scene.renderer),
         clip: scene.entities.creature("ent_000001")?.current,
         warnings: [...scene.lib.warnings, ...scene.entities.warnings],
+        workshop: world.workshop,
         selected: scene.selected ? store.entities.get(scene.selected) : undefined,
         streamName,
       });

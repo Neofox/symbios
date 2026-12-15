@@ -221,6 +221,7 @@ export class IslandScene {
   async init(world = this.world, labCatalog?: AssetManifest): Promise<void> {
     this.world = world;
     this.entities.volume = world.blocks.volume;
+    this.entities.workshop = world.workshop;
     let t0 = performance.now();
     const lap = (name: string) => {
       const now = performance.now();
@@ -497,13 +498,13 @@ export class IslandScene {
     const t0 = performance.now();
 
     const d = this.driver;
+    const probe = this.#fieldFrame?.probe;
+    const env = lab ? (probe?.status === "ok" ? probe.weather : undefined) : d?.store.environment;
     if (d) {
       // Only the regular observer expects unsolicited heartbeats. A lab socket
       // waits at the last requested tick and times out outstanding requests itself.
       if (!lab) d.tick(now);
       this.interp.setFrozen(d.info.phase !== "live");
-      const probe = this.#fieldFrame?.probe;
-      const env = lab ? (probe?.status === "ok" ? probe.weather : undefined) : d.store.environment;
       const clock = d.store.environment;
       if (clock) this.timeOfDay = approachCyclic(this.timeOfDay, clock.timeOfDay, 2.5, dt);
       if (env) this.daylight += (env.daylight - this.daylight) * (1 - Math.exp(-dt * 2));
@@ -528,23 +529,36 @@ export class IslandScene {
         if (root) creatures.push(root);
         const action = pose.activity;
         if (action?.kind !== "drink" || action.phase !== "perform") continue;
-        const target = action.targetPosition ?? (action.targetEntityId ? d.store.entities.get(action.targetEntityId)?.transform.position : undefined);
+        const marker = action.targetEntityId ? d.store.entities.get(action.targetEntityId) : undefined;
+        const target = d.store.targetPosition(action);
+        if (!target || !this.ground) continue;
+        let body = marker?.waterBodyId;
+        if (action.targetPosition) {
+          // Go pins the exact source cell, even when a marker names the pond.
+          const { origin, blockMeters } = this.ground.store.volume;
+          const source = this.ground.waterAtCell({
+            x: Math.floor((target.x - origin.x) / blockMeters),
+            y: Math.floor((target.y - origin.y) / blockMeters),
+            z: Math.floor((target.z - origin.z) / blockMeters),
+          });
+          if (!source || (body && body !== source.id)) continue;
+          body = source.id;
+        }
+        if (!body) continue;
         const live = d.info.phase === "live" && d.store.status?.simulation === "running";
-        creature.reachWater(pose, this.ground, target, d.store.epoch, live);
+        creature.reachWater(pose, this.ground, target, d.store.epoch, live, body);
       }
     }
     this.#contacts?.trackFeet(creatures);
     this.fireflies?.update(effectsDt, l.night);
     this.rig.update(dt);
-    if (lab) {
-      this.#labTime += effectsDt * 1000;
-      if (!this.#rain) {
-        this.#rain = createRain();
-        this.scene.add(this.#rain.lines);
-      }
-      const probe = this.#fieldFrame?.probe;
-      this.#rain.update(this.#labTime / 1000, this.rig.cur, probe?.status === "ok" ? probe.weather : undefined, this.ground);
+    if (lab) this.#labTime += effectsDt * 1000;
+    if (!this.#rain) {
+      this.#rain = createRain();
+      this.scene.add(this.#rain.lines);
     }
+    const weather = this.ready && d?.info.phase === "live" && d.store.epoch === this.ground?.store.epoch ? env : undefined;
+    this.#rain.update((lab ? this.#labTime : now) / 1000, this.rig.cur, weather, this.ground);
     this.falls?.update(lab ? this.#labTime : now, l);
     this.#applyLighting(l);
     // Aerial perspective: distant land and sea fade into the horizon colour.
@@ -654,7 +668,10 @@ export class IslandScene {
 
   pick(x: number, y: number): string | undefined {
     this.#setPickRay(x, y);
-    return this.entities.pick(this.#ray) ?? this.vegetation?.pick(this.#ray);
+    const terrain = this.#terrain?.group.children.filter(mesh => mesh.visible) ?? [];
+    const ground = this.#ray.intersectObjects(terrain, false)[0]?.distance;
+    const hit = this.entities.pickHit(this.#ray, ground);
+    return this.vegetation?.pick(this.#ray, hit?.distance ?? ground) ?? hit?.id;
   }
 
   /** Pick the drawn block face, or the selected plant's root if its model is in front. */

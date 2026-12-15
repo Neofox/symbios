@@ -545,3 +545,134 @@ func TestW4MaximumStream(t *testing.T) {
 		}
 	}
 }
+
+// Each actor in the small flat lab has a kiln and one load. Production
+// commands make all 64 batches due together on the lab's one-second clock.
+func TestW6StationStream(t *testing.T) {
+	data := grove(t)
+	actor := data.Entities[0]
+	actor.Inventory.Items = []contracts.ItemStack{{ItemType: "material.twig", Quantity: 2}, {ItemType: "material.wet_clay", Quantity: 1}}
+	data.Entities = nil
+	var loads []contracts.ActionCommand
+	for i := range 64 {
+		x, z := int64(1+4*(i%8)), int64(1+4*(i/8))
+		actor.ID = contracts.EntityID(fmt.Sprintf("ent_actor%02d", i))
+		actor.Transform.Position = contracts.Vec3{X: float64(x)/2 + .25, Y: 1.5, Z: float64(z)/2 + 1.25}
+		kiln := contracts.Entity{
+			ID: contracts.EntityID(fmt.Sprintf("ent_kiln%02d", i)), Kind: "furniture",
+			PlacedItemType: new(contracts.Slug("station.kiln")), AssetID: "station.kiln",
+			Affordances:  []contracts.ActionKind{"inspect", "craft"},
+			Transform:    contracts.Transform{Position: contracts.Vec3{X: float64(x+1) / 2, Y: 1.5, Z: float64(z+1) / 2}},
+			Construction: &contracts.Construction{Anchor: contracts.BlockPos{X: x, Y: 3, Z: z}, Footprint: contracts.GridFootprint{Width: 2, Depth: 2}, State: "complete", Progress: 1},
+		}
+		data.Entities = append(data.Entities, actor, kiln)
+		load := moveCommand(contracts.CommandID(fmt.Sprintf("cmd_fire%04d", i)))
+		load.CreatureID = actor.ID
+		load.Action = contracts.ActionParams{CraftParams: &contracts.CraftParams{RecipeID: "recipe.fire_brick", StationEntityID: &kiln.ID}}
+		loads = append(loads, load)
+	}
+	r, err := runtime.New(runtime.StagedConfig(), data, runtime.ProductionSystems(), runtime.NewMemoryEventLog())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err = r.Start(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	for _, load := range loads {
+		if out := submit(t, r, load); out.Status != "accepted" {
+			t.Fatalf("load %s: %+v", load.CreatureID, out)
+		}
+	}
+	advanceGrove(t, r, 61)
+	sub := r.Subscribe(65)
+	defer sub.Close()
+	o := &observer{t: t}
+	o.apply(drain(t, sub))
+	advanceGrove(t, r, 1)
+	frames := drain(t, sub)
+	if len(frames) != 65 || frames[64].Message.DeltaMessage == nil {
+		t.Fatalf("got %d frames, want 64 events then one delta", len(frames))
+	}
+	d := frames[64].Message.DeltaMessage.Delta
+	if len(d.Upserts) != 64 || len(d.Poses) != 0 {
+		t.Fatalf("got %d upserts and %d poses", len(d.Upserts), len(d.Poses))
+	}
+	for i, e := range d.Upserts {
+		job := frames[i].Message.EventMessage.Event.Payload.StationJobChangedEvent
+		if job == nil || job.Transition != "ready" || job.StationEntityID != e.ID || job.LoadCommandID != loads[i].CommandID || e.Job == nil || e.Job.State != "ready" || e.Job.DueTick != d.Tick {
+			t.Fatalf("station %d: event %+v, entity %+v", i, job, e)
+		}
+	}
+	o.apply(frames)
+	sameProjection(t, o.snap, r.Snapshot())
+	pickup := loads[0]
+	pickup.CommandID = "cmd_pickup01"
+	pickup.ObservedTick = d.Tick
+	pickup.Action.CraftParams = new(*pickup.Action.CraftParams)
+	pickup.Action.CraftParams.CollectLoadID = &loads[0].CommandID
+	if out := submit(t, r, pickup); out.Status != "accepted" {
+		t.Fatalf("pickup: %+v", out)
+	}
+	advanceGrove(t, r, 1)
+	o.apply(drain(t, sub))
+	sameProjection(t, o.snap, r.Snapshot())
+	if got := o.snap.Entities[64]; got.ID != *pickup.Action.CraftParams.StationEntityID || got.Job != nil {
+		t.Fatalf("collected station %+v", got)
+	}
+}
+
+// A synthetic burst exercises each of the three independent maxItems
+// limits while a durable event accompanies every change.
+type streamBurst struct{ size int }
+
+func (streamBurst) Name() string             { return "burst" }
+func (streamBurst) Dirty(*world.State) []int { return nil }
+func (streamBurst) Cadence(*world.State) int { return 1 }
+func (streamBurst) Spec() world.SystemSpec {
+	return world.SystemSpec{Version: 1, After: []string{"actions"}, Writes: []world.Facet{world.FacetEntities}, Emits: []string{"simulation_state_changed"}}
+}
+func (b streamBurst) Step(s *world.State, out *world.StepOutput) {
+	for i := range b.size {
+		id := contracts.EntityID(fmt.Sprintf("ent_burst%04d", i))
+		switch s.Tick {
+		case 1:
+			e := contracts.Entity{ID: id, Kind: "item", AssetID: "item.tool.knife", Transform: contracts.Transform{Position: contracts.Vec3{X: 4, Y: 1.5, Z: 4}}}
+			if err := s.Insert(e); err != nil {
+				out.Err = err
+				return
+			}
+		case 2:
+			s.Entity(id).Transform.Yaw = 1
+		case 3:
+			s.Remove(id)
+		}
+	}
+	out.Emit(world.EventDraft{Payload: contracts.WorldEventPayload{SimulationStateChangedEvent: &contracts.SimulationStateChangedEvent{State: "running", Reason: "stream fixture"}}})
+}
+
+func TestStreamDeltaLimits(t *testing.T) {
+	for _, n := range []int{1024, 1025} {
+		t.Run(fmt.Sprint(n), func(t *testing.T) {
+			r, err := runtime.New(runtime.StagedConfig(), grove(t), []world.System{world.ActionSystem{}, streamBurst{size: n}}, runtime.NewMemoryEventLog())
+			if err != nil {
+				t.Fatal(err)
+			}
+			if err = r.Start(t.Context()); err != nil {
+				t.Fatal(err)
+			}
+			sub := r.Subscribe(2)
+			defer sub.Close()
+			o := &observer{t: t}
+			o.apply(drain(t, sub))
+			for tick := 1; tick <= 4; tick++ {
+				advanceGrove(t, r, 1)
+				frames := drain(t, sub)
+				if len(frames) != 2 || frames[0].Message.EventMessage == nil || (frames[1].Message.SnapshotMessage != nil) != (n > 1024 && tick <= 3) || frames[1].State.EventCursor != o.cursor+1 {
+					t.Fatalf("unexpected publication at tick %d", tick)
+				}
+				o.apply(frames)
+				sameProjection(t, o.snap, r.Snapshot())
+			}
+		})
+	}
+}

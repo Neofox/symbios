@@ -173,3 +173,27 @@ it("keeps the last gather as an explicit zero in both the edit and the fresh dow
   expect(next.fingerprint).toBe(fresh.fingerprint);
   expect(next.fingerprint).not.toBe(before.fingerprint);
 });
+
+it("rejects a mixed eat and terrain event even when decoded outside a batch", () => {
+  const plants = { part: 0, parts: 1, upserts: [], removed: ["ent_000010"] };
+  const mixed = blocksChanged({ cause: "eat", plants, water: { bodies: [], removed: ["wb_pool"] } });
+  expect(() => blocksChangedOf(tinyRules())(event(1, mixed))).toThrow(/mixed/i);
+});
+
+it("preserves dyed blocks across build, dig, rebuild, replay and fresh download", () => {
+  const a = new Authority();
+  const rules = tinyRules();
+  const opening = BlockStore.fromFull(a.download(), rules);
+  const pos = { x: 20, y: 15, z: 22 };
+  const events = ["dyed_plank", "air", "dyed_plank", "yellow_tile"].map((to, i) =>
+    parse("WorldEvent", a.event(i + 1, { cause: to === "air" ? "dig" : "build",
+      cells: [{ pos: { ...pos, x: i === 3 ? 21 : 20 }, to }] })));
+  const decode = blocksChangedOf(rules);
+  const replay = () => events.reduce((s, e) => s.applyChange(decode(e)!, e.seq).store, opening);
+  const fresh = BlockStore.fromFull(a.download(), rules);
+  const built = replay();
+  expect(built.materialAt(pos)).toBe(a.material("dyed_plank"));
+  expect(built.materialAt({ ...pos, x: 21 })).toBe(a.material("yellow_tile"));
+  expect(built.fingerprint).toBe(fresh.fingerprint);
+  expect(replay().fingerprint).toBe(fresh.fingerprint);
+});

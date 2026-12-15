@@ -1,4 +1,5 @@
 import type { BlockRules, WorldEvent } from "@symbios/contracts";
+import { checkPlantChange } from "./plant-batch.ts";
 import type { BlockChange, CellWrite } from "./store.ts";
 
 /**
@@ -22,6 +23,7 @@ export function blocksChangedOf(rules: BlockRules): (event: WorldEvent) => Block
   return (event) => {
     const p = event.payload;
     if (p.type !== "blocks_changed") return undefined;
+    checkPlantChange(p);
     const material = (slug: string, k: number): number => {
       const m = index.get(slug);
       if (m === undefined) throw new Error(`event ${event.seq}: change ${k}: unknown material "${slug}"`);

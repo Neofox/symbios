@@ -20,7 +20,7 @@ import { describe, expect, it, vi } from "vitest";
 import { ObserverBlocksError, ObserverClient, ObserverHttpError, type BlocksExpectation } from "../../observer.ts";
 import { StreamDriver } from "../stream/driver.ts";
 import { blocksChangedOf } from "./events.ts";
-import { BlockStore } from "./store.ts";
+import { BlockStore, sameBody, sameSurface } from "./store.ts";
 import { BlockSync, type BlockPublication, type BlockSyncState } from "./sync.ts";
 import { Authority, breachThePond, buildAWall, digAHole, tinyRules, tinyWorld, type Edit } from "./test-authority.ts";
 
@@ -1231,4 +1231,60 @@ describe("W4 resync", () => {
     expect(h.sync.store!.plants).toHaveLength(65);
     expect(h.published.map(p => p.kind)).toEqual(["baseline", "edit"]);
   });
+});
+
+it("publishes a same-tick meal after all vegetation parts and the matching entity upsert", async () => {
+  const h = harness();
+  await h.live();
+  const actor = structuredClone(base.entities.find(e => e.id === "ent_000010")!);
+  const berry: PublicPlant = { ownerId: actor.id, species: "berry", stage: actor.growth!.stage, assetId: actor.assetId,
+    support: { x: 8, y: 5, z: 8 }, width: 1, height: 2, depth: 1, rotation: 0,
+    condition: "healthy", products: [{ itemType: "food.berry", fill: "full" }] };
+  const tick = 39000;
+  for (const [part, plant] of [berry, { ...berry, ownerId: "scn_000010", support: { ...berry.support, x: 16 } }].entries()) {
+    h.send(parse("WorldEvent", h.commit(9 + part, { cause: "vegetation", tick,
+      plants: { part, parts: 2, upserts: [plant], removed: [] } })));
+  }
+  const eaten = { ...berry, products: [{ itemType: "food.berry", fill: "partial" as const }] };
+  h.send(parse("WorldEvent", h.commit(11, { cause: "eat", tick,
+    plants: { part: 0, parts: 1, upserts: [eaten], removed: [] } })));
+  actor.resource!.quantity--;
+  h.receive({ type: "delta", delta: { worldId: WORLD, epoch: EPOCH, baseRevision: base.revision, revision: base.revision + 1,
+    tick, simMillis: tick * 100, upserts: [actor] } });
+  expect(h.published).toHaveLength(1);
+  expect(h.driver.store.entities.get(actor.id)).not.toEqual(actor);
+  h.receive({ type: "heartbeat", epoch: EPOCH, revision: base.revision + 1, tick, eventCursor: 11,
+    serverUnixMillis: 0, blocks: h.authority.summary() });
+  expect(h.downloads).toHaveLength(1);
+  expect(h.published).toHaveLength(2);
+  expect(h.driver.store.entities.get(actor.id)).toEqual(actor);
+  expect(h.sync.store!.plant(actor.id)).toEqual(eaten);
+  expect(h.sync.status.blockRevision).toBe(11);
+  expect(h.sync.store!.fingerprint).toBe(truth(h.authority).fingerprint);
+});
+
+it("publishes volume-only gather at the same rounded level, then a change to falls", async () => {
+  const h = harness();
+  await h.live();
+  const pool = h.authority.water.find(w => w.id === "wb_pool")!;
+  const less = { ...pool, volumeLiters: pool.volumeLiters! - 1 };
+  const previous = h.sync.store!.fingerprint;
+  expect(sameBody(pool, less)).toBe(false);
+  expect(sameSurface(pool, less)).toBe(true);
+  const draw = parse("WorldEvent", h.commit(9, { cause: "gather", bodies: [less] }));
+  h.send(draw);
+  h.send(draw);
+  h.heartbeat();
+  expect(h.published).toHaveLength(2);
+  expect(h.published[1]!.changedBodies).toEqual([pool.id]);
+  expect(h.published[1]!.changedChunks).toEqual([]);
+  expect(h.sync.store!.fingerprint).not.toBe(previous);
+  expect(h.sync.store!.fingerprint).toBe(truth(h.authority).fingerprint);
+  const closed = { ...less, falls: [] };
+  expect(sameSurface(less, closed)).toBe(false);
+  h.send(parse("WorldEvent", h.commit(10, { cause: "flow", bodies: [closed] })));
+  h.heartbeat();
+  expect(h.published[2]!.changedBodies).toEqual([pool.id]);
+  expect(h.sync.store!.water).toEqual(h.authority.water);
+  expect(h.sync.store!.fingerprint).toBe(truth(h.authority).fingerprint);
 });

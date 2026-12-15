@@ -84,7 +84,7 @@ describe("streamed action contact", () => {
     const boots = ["sole_l", "sole_r"].map((name) => gltf.scene.getObjectByName(name)!);
     const position = new Vector3();
     const step = (activity: Activity, fresh: boolean, epoch = "island") => {
-      const pose = { ...bank, activity };
+      const pose = { ...bank, activity: { ...activity, targetPosition: target } };
       rig.update(1 / 60, creature, pose, 0);
       return rig.reachWater(pose, ground, target, epoch, fresh);
     };
@@ -120,3 +120,10 @@ describe("streamed action contact", () => {
 function wx(bx: number): number {
   return -4 + bx / 2;
 }
+
+it("uses the hand-to-mouth clip for carried drinks even beside water", () => {
+  expect(clipForActivity(drink, 0, false)).toBe("eat");
+  expect(clipForActivity({ ...drink, targetPosition: target }, 0, false)).toBe("drink");
+  expect(clipForActivity({ ...drink, targetEntityId: "ent_000014" }, 0, false)).toBe("drink");
+  expect(shoreContact(pond().ground, bank, target, "wb_other")).toBeUndefined();
+});

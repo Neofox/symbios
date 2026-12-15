@@ -1,6 +1,6 @@
-import type { BlockVolumeSpec, Entity, GrowthStage, LabPlant } from "@symbios/contracts";
+import type { BlockVolumeSpec, Entity, GrowthStage, LabPlant, WorkshopRules } from "@symbios/contracts";
 import { Box3, Group, type Material, Matrix4, Mesh, type Object3D, type PointLight, type Raycaster, Vector3 } from "three";
-import type { PoseInterpolator } from "../stream/interpolation.ts";
+import type { PoseInterpolator, VisualPose } from "../stream/interpolation.ts";
 import type { WorldStore } from "../stream/world-store.ts";
 import type { Ground } from "../blocks/ground.ts";
 import { AssetLibrary, type AssetTemplate } from "./assets.ts";
@@ -19,15 +19,22 @@ import { wrapAngle } from "../stream/interpolation.ts";
 
 const STAGES: GrowthStage[] = ["seed", "sprout", "young", "mature", "fruiting", "withered"];
 
+/** A due tick alone is never evidence that a batch is ready. */
+export function stationVariant(entity: Entity): "idle" | "working" | "ready" {
+  return entity.job?.state === "running" ? "working" : entity.job?.state ?? "idle";
+}
+
 interface Hints {
   cutaway?: string;
-  variant?: { growthStage?: GrowthStage; fill?: "full" | "partial" | "empty" };
+  variant?: { station?: ReturnType<typeof stationVariant>; growthStage?: GrowthStage; fill?: "full" | "partial" | "empty" };
   light?: { color: string; intensity: number; distance: number };
 }
 
 interface Visual {
   id: string;
-  assetId: string;
+  /** Latest projection, including changes received while the model was loading. */
+  entity: Entity;
+  lampStrength: number;
   root: Group;
   model: Object3D | undefined;
   creature: CreatureController | undefined;
@@ -68,6 +75,7 @@ export class EntityRegistry {
   /** The verified block world's queries, for cosmetic foot placement; set by the scene. */
   ground: Ground | undefined;
   volume: BlockVolumeSpec;
+  workshop: WorkshopRules | undefined;
   readonly #conditions = new Map<string, number>();
   #cutaway = false;
   shadowRevision = 0;
@@ -107,10 +115,14 @@ export class EntityRegistry {
   }
 
   pick(ray: Raycaster, maxDistance = Infinity): string | undefined {
+    return this.pickHit(ray, maxDistance)?.id;
+  }
+
+  pickHit(ray: Raycaster, maxDistance = Infinity): { id: string; distance: number } | undefined {
     for (const hit of ray.intersectObject(this.group, true)) {
       if (hit.distance > maxDistance) break;
       const id = visibleEntityId(hit.object);
-      if (id !== undefined) return id;
+      if (id !== undefined) return { id, distance: hit.distance };
     }
     return undefined;
   }
@@ -174,20 +186,21 @@ export class EntityRegistry {
       if (this.ground?.store.plant(id)) continue;
       seen.add(id);
       let v = this.#visuals.get(id);
-      if (v && v.assetId !== e.assetId) {
+      if (v && v.entity.assetId !== e.assetId) {
         this.#remove(v);
         v = undefined;
       }
       if (!v) v = this.#create(e);
+      v.entity = e;
+      v.lampStrength = lamplight;
       const { x, y, z } = v.root.position;
       const yaw = v.root.rotation.y;
       this.#place(v, e, interp);
       if (e.kind !== "creature" && (x !== v.root.position.x || y !== v.root.position.y || z !== v.root.position.z || yaw !== v.root.rotation.y)) this.shadowRevision++;
-      this.#applyVariants(v, e);
-      for (const lamp of v.lights) setLampStrength(lamp, lamplight);
+      this.#applyAppearance(v);
       if (v.creature) {
         const pose = interp.visuals.get(id);
-        if (pose) v.creature.update(dt, e, pose, this.#targetYaw(store, interp, e, pose.yaw));
+        if (pose) v.creature.update(dt, e, pose, this.#targetYaw(store, interp, pose));
         this.#applyHeld(v, e.creature?.heldItem);
       }
     }
@@ -198,14 +211,14 @@ export class EntityRegistry {
     const root = new Group();
     root.name = `entity_${e.id}`;
     root.userData.entityId = e.id;
-    const v: Visual = { id: e.id, assetId: e.assetId, root, model: undefined, creature: undefined, variantKey: "", variants: [], cutaways: [], cutawayMeshes: [], lights: [], placementWarned: false, held: undefined };
+    const v: Visual = { id: e.id, entity: e, lampStrength: 0, root, model: undefined, creature: undefined, variantKey: "", variants: [], cutaways: [], cutawayMeshes: [], lights: [], placementWarned: false, held: undefined };
     this.#visuals.set(e.id, v);
     this.group.add(root);
-    void this.#lib.get(e.assetId).then((t) => this.#attach(v, t, e.kind === "flora"));
+    void this.#lib.get(e.assetId).then((t) => this.#attach(v, t));
     return v;
   }
 
-  #attach(v: Visual, t: AssetTemplate, flora: boolean): void {
+  #attach(v: Visual, t: AssetTemplate): void {
     if (this.#visuals.get(v.id) !== v) return; // removed meanwhile
     const model = AssetLibrary.instantiate(t);
     v.model = model;
@@ -229,7 +242,7 @@ export class EntityRegistry {
       }
       if (h.light) v.lights.push(addAuthoredLight(o, h.light));
     });
-    if (flora) {
+    if (v.entity.kind === "flora") {
       const stages = v.variants.filter(part => part.hints.variant?.growthStage).map(part => part.node);
       v.plantParts = (stages.length ? stages : [model]).map(node => ({ node, roll: node.rotation.z, height: node.scale.y }));
       this.#posePlant(v);
@@ -244,7 +257,8 @@ export class EntityRegistry {
       v.interior = new Box3(new Vector3(-x, t.def.boundsMeters.min.y, -z), new Vector3(x, t.def.boundsMeters.max.y, z));
     }
     if (t.def?.category === "creature" || t.clips.length) v.creature = new CreatureController(model, t.clips);
-    v.variantKey = "";
+    this.#applyAppearance(v);
+    if (v.creature) this.#applyHeld(v, v.entity.creature?.heldItem);
   }
 
   #place(v: Visual, e: Entity, interp: PoseInterpolator): void {
@@ -279,12 +293,24 @@ export class EntityRegistry {
     }
   }
 
-  #applyVariants(v: Visual, e: Entity): void {
+  #applyAppearance(v: Visual): void {
+    const e = v.entity;
+    if (v.lights.length) {
+      // Placed work lights burn steadily, even under a roof in daylight.
+      // The item grants that effect, never the mesh alone.
+      let strength = v.lampStrength;
+      if (e.placedItemType) {
+        const rule = this.workshop?.objects.find(obj => obj.itemType === e.placedItemType && obj.assetId === e.assetId);
+        strength = e.construction?.state === "complete" && rule?.lightPermille ? 1 : 0;
+      }
+      for (const lamp of v.lights) setLampStrength(lamp, strength);
+    }
     if (!v.variants.length) return;
     const stage = e.growth?.stage;
     const r = e.resource;
     const fill = r ? (r.quantity <= 0 ? "empty" : r.quantity / Math.max(1, r.maxQuantity) > 0.6 ? "full" : "partial") : undefined;
-    const key = `${stage}|${fill}`;
+    const station = stationVariant(e);
+    const key = `${stage}|${fill}|${station}`;
     if (key === v.variantKey) return;
     v.variantKey = key;
     // Growth: the highest available stage not beyond the current one.
@@ -297,7 +323,7 @@ export class EntityRegistry {
     }
     for (const { node, hints } of v.variants) {
       const vg = hints.variant!;
-      let vis = true;
+      let vis = !vg.station || vg.station === station;
       if (vg.growthStage) vis &&= vg.growthStage === pick;
       if (vg.fill) vis &&= fill === undefined ? vg.fill === "full" : vg.fill === fill || (vg.fill === "partial" && fill === "full");
       if (node.visible !== vis) this.shadowRevision++;
@@ -305,26 +331,13 @@ export class EntityRegistry {
     }
   }
 
-  #targetYaw(store: WorldStore, interp: PoseInterpolator, e: Entity, yaw: number): number | undefined {
-    const a = e.activity;
-    if (!a) return undefined;
-    const me = interp.visuals.get(e.id);
-    if (!me) return undefined;
-    let tx: number | undefined;
-    let tz: number | undefined;
-    if (a.targetEntityId) {
-      const t = interp.visuals.get(a.targetEntityId) ?? store.entities.get(a.targetEntityId)?.transform.position;
-      if (t) {
-        tx = t.x;
-        tz = t.z;
-      }
-    } else if (a.targetPosition) {
-      tx = a.targetPosition.x;
-      tz = a.targetPosition.z;
-    }
-    if (tx === undefined || tz === undefined) return undefined;
+  #targetYaw(store: WorldStore, interp: PoseInterpolator, me: VisualPose): number | undefined {
+    if (!me.activity) return undefined;
+    const target = store.targetPosition(me.activity, interp.visuals);
+    if (!target) return undefined;
+    const { x: tx, z: tz } = target;
     if (Math.hypot(tx - me.x, tz - me.z) < 0.05) return undefined;
-    return wrapAngle(Math.atan2(tx - me.x, tz - me.z) - yaw);
+    return wrapAngle(Math.atan2(tx - me.x, tz - me.z) - me.yaw);
   }
 
   /** Shows the held item (asset `item.<slug>`) in the right paw; nothing when the item has no asset. */
@@ -345,7 +358,19 @@ export class EntityRegistry {
       const hand = grip ?? v.model?.getObjectByName("arm_r");
       if (!hand) return;
       const o = AssetLibrary.instantiate(t);
-      if (!grip) o.position.set(...HAND_OFFSET);
+      const socket = t.def?.attachmentPoints.find(point => point.name === "grip");
+      if (socket) {
+        // Tool +Y points up the shaft. Cant it forward across the paw
+        // so a raised arm lifts the head and a downstroke clears the sleeve.
+        o.rotation.set(110 * Math.PI / 180, -socket.yaw, 0);
+        const p = socket.position;
+        o.position.set(-p.x, -p.y, -p.z).applyQuaternion(o.quaternion);
+      }
+      if (!grip) {
+        o.position.x += HAND_OFFSET[0];
+        o.position.y += HAND_OFFSET[1];
+        o.position.z += HAND_OFFSET[2];
+      }
       hand.add(o);
       held.obj = o;
       this.shadowRevision++;

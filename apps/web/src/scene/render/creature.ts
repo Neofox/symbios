@@ -26,7 +26,9 @@ export function clipForActivity(activity: Activity | undefined, visualSpeed: num
     case "eat":
       return "eat";
     case "drink":
-      return "drink";
+      // Only a surface or bound marker calls for the deep shore dip.
+      // A carried serving uses the authored hand-to-mouth movement.
+      return activity.targetPosition || activity.targetEntityId ? "drink" : "eat";
     case "sleep":
       return "sleep";
     case "rest":
@@ -85,7 +87,7 @@ export class CreatureController {
   #yawOffset = 0;
   readonly #mouthPosition = new Vector3();
   readonly #contactPosition = new Vector3();
-  #bankSample: { ground: Ground | undefined; x: number; y: number; z: number; yaw: number; tx: number | undefined; tz: number | undefined; contact: WaterContact | undefined } | undefined;
+  #bankSample: { ground: Ground | undefined; x: number; y: number; z: number; yaw: number; tx: number; ty: number; tz: number; body: string | undefined; contact: WaterContact | undefined } | undefined;
   #sipEpoch: string | undefined;
   #lastSipTick = -1;
   readonly #sipsAtTick = new Set<string>();
@@ -141,14 +143,17 @@ export class CreatureController {
    * @param targetLocalYaw yaw of the action target relative to the body, if any
    */
   update(dt: number, entity: Entity, pose: VisualPose, targetLocalYaw: number | undefined): void {
-    // Release the previous bank alignment as the next clip fades in.
-    const release = Math.exp(-dt * 14);
-    this.#offset.multiplyScalar(release);
-    this.#yawOffset *= release;
-    this.root.position.copy(this.#restPosition).add(this.#offset);
-    this.root.rotation.y = this.#restYaw + this.#yawOffset;
     const asleep = entity.creature?.asleep ?? false;
     const want = clipForActivity(pose.activity, pose.visualSpeed, asleep || pose.activity?.kind === "sleep" && pose.activity.phase === "perform");
+    // Aim the animated clone at the sampled work target. The entity root
+    // keeps the server's yaw. Ease back as the work or water clip fades.
+    const working = want === "work" || want === "craft" || want === "gather" || want === "plant" || want === "water";
+    const aim = working && targetLocalYaw !== undefined ? targetLocalYaw : 0;
+    const release = Math.exp(-dt * 14);
+    this.#offset.multiplyScalar(release);
+    this.#yawOffset = wrapAngle(this.#yawOffset + wrapAngle(aim - this.#yawOffset) * (1 - release));
+    this.root.position.copy(this.#restPosition).add(this.#offset);
+    this.root.rotation.y = this.#restYaw + this.#yawOffset;
     this.play(want);
     const cur = this.#current ? this.#actions.get(this.#current) : undefined;
     if (cur && (this.#current === "walk" || this.#current === "run")) {
@@ -163,7 +168,7 @@ export class CreatureController {
 
     // Gaze: turn the head toward the target, limited, and only when awake and not walking fast.
     const sleeping = this.#current === "sleep";
-    const g = targetLocalYaw !== undefined && !sleeping && want !== "drink" ? MathUtils.clamp(targetLocalYaw, -0.7, 0.7) : 0;
+    const g = targetLocalYaw !== undefined && !sleeping && want !== "drink" ? MathUtils.clamp(wrapAngle(targetLocalYaw - this.#yawOffset), -0.7, 0.7) : 0;
     this.#gaze += (g - this.#gaze) * Math.min(1, dt * 4);
     if (this.#head) this.#head.rotation.y += this.#gaze;
     // Blink (eyes squash), never while asleep (eyes stay closed by the clip).
@@ -193,17 +198,17 @@ export class CreatureController {
   }
 
   /** Align the authored dip to the actual water surface. Return one impact at mouth contact. */
-  reachWater(pose: VisualPose, ground: Ground | undefined, target: Vec3 | undefined, epoch: string | undefined, fresh: boolean): WaterContact | undefined {
+  reachWater(pose: VisualPose, ground: Ground | undefined, target: Vec3 | undefined, epoch: string | undefined, fresh: boolean, body?: string): WaterContact | undefined {
     const activity = pose.activity;
     const parent = this.root.parent;
-    if (this.#current !== "drink" || activity?.kind !== "drink" || activity.phase !== "perform" || !parent || !this.#muzzle) return;
+    if (this.#current !== "drink" || activity?.kind !== "drink" || activity.phase !== "perform" || !target || !parent || !this.#muzzle) return;
     if (epoch !== this.#sipEpoch) {
       this.resetWaterContact();
       this.#sipEpoch = epoch;
     }
     const cached = this.#bankSample;
-    if (!cached || cached.ground !== ground || cached.x !== pose.x || cached.y !== pose.y || cached.z !== pose.z || cached.yaw !== pose.yaw || cached.tx !== target?.x || cached.tz !== target?.z) {
-      this.#bankSample = { ground, x: pose.x, y: pose.y, z: pose.z, yaw: pose.yaw, tx: target?.x, tz: target?.z, contact: ground ? shoreContact(ground, pose, target) : undefined };
+    if (!cached || cached.ground !== ground || cached.x !== pose.x || cached.y !== pose.y || cached.z !== pose.z || cached.yaw !== pose.yaw || cached.tx !== target.x || cached.ty !== target.y || cached.tz !== target.z || cached.body !== body) {
+      this.#bankSample = { ground, x: pose.x, y: pose.y, z: pose.z, yaw: pose.yaw, tx: target.x, ty: target.y, tz: target.z, body, contact: ground ? shoreContact(ground, pose, target, body) : undefined };
     }
     const contact = this.#bankSample?.contact;
     if (!contact) return;

@@ -42,3 +42,12 @@ describe("regional rain", () => {
     rain.dispose();
   });
 });
+
+it("does not show a stale precipitation sample", () => {
+  const env = structuredClone(EnvironmentFixtures["regional-weather"]!);
+  env.variables.find(v => v.variable === "precipitation_rate")!.freshness = "stale";
+  const rain = createRain();
+  rain.update(0, BOOKMARKS.pond!, env, islandBlocks().ground);
+  expect(rain.lines.visible).toBe(false);
+  rain.dispose();
+});

@@ -1,4 +1,5 @@
-import type { Entity, Environment, LabExperiment, LabFrame, WaterBody, WorldEvent } from "@symbios/contracts";
+import type { Entity, Environment, LabExperiment, LabFrame, ObjectRule, StationRule, WaterBody, WorkshopRules, WorldEvent } from "@symbios/contracts";
+import { stationVariant } from "../render/entities.ts";
 import { fieldReadings, readings } from "./readings.ts";
 import type { ConnectionInfo } from "../stream/driver.ts";
 import type { MetricsSnapshot } from "../render/metrics.ts";
@@ -202,6 +203,7 @@ export class Hud {
     clip: string | undefined;
     warnings: string[];
     selected: Entity | undefined;
+    workshop: WorkshopRules;
     streamName: string;
     labState: "running" | "paused" | "stopped" | undefined;
     experiment?: LabExperiment;
@@ -260,6 +262,7 @@ fieldList([["Strongest limit", p.limit],["Biomass",p.mass],["Light · before →
       const label = c.creature?.asleep ? "sleeping" : a ? `${a.kind.replace("_", " ")} · ${a.phase}` : "idle";
       body += `<div class="act">${esc(c.label ?? "the creature")} — ${label}</div>`;
       if (a) body += `<div class="bar"><i style="width:${Math.round(a.progress * 100)}%"></i></div>`;
+      if (c.creature?.heldItem) body += `<div class="row"><span>Holding</span><span>${esc(itemLabel(c.creature.heldItem))}</span></div>`;
       const n = c.creature?.needs;
       if (n) {
         body += `<div class="needs">${(["satiety", "hydration", "energy", "health"] as const)
@@ -299,7 +302,19 @@ ${m.width}×${m.height}${m.heapMB !== undefined ? ` · heap ${m.heapMB.toFixed(0
     const s = args.selected;
     if (s) {
       this.#selected.style.display = "";
-      const parts = [`<h1><span>${esc(s.label ?? s.assetId)}</span></h1>`, `<div class="row"><span>${s.id}</span><span>${s.kind}</span></div>`, `<div class="row"><span>asset</span><span>${esc(s.assetId)}</span></div>`];
+      const title = s.label ?? (s.placedItemType ? itemLabel(s.placedItemType) : s.assetId);
+      const parts = [`<h1><span>${esc(title)}</span></h1>`, `<div class="row"><span>${s.id}</span><span>${s.kind}</span></div>`, `<div class="row"><span>asset</span><span>${esc(s.assetId)}</span></div>`];
+      if (s.placedItemType && s.construction?.state === "complete") {
+        const isPlaced = (rule: ObjectRule | StationRule) => rule.itemType === s.placedItemType && rule.assetId === s.assetId;
+        const station = args.workshop.stations.find(isPlaced);
+        if (station?.mode === "processing") {
+          const status = { idle: "Idle", working: "Working", ready: "Ready to collect" }[stationVariant(s)];
+          parts.push(`<div class="act">Batch · ${status}</div>`);
+        }
+        const object = args.workshop.objects.find(isPlaced);
+        if (object?.lightPermille && object.lightRadiusMm) parts.push(`<div class="row"><span>Work light</span><span>${object.lightPermille}‰ · ${object.lightRadiusMm / 1000} m</span></div>`);
+        if (object?.transmissionPermille) parts.push(`<div class="row"><span>Daylight transmission</span><span>${object.transmissionPermille / 10}%</span></div>`);
+      }
       if (s.growth) parts.push(`<div class="row"><span>growth</span><span>${s.growth.stage} ${Math.round(s.growth.progress * 100)}%</span></div>`);
       if (s.resource) parts.push(`<div class="row"><span>${esc(s.resource.resourceType)}</span><span>${s.resource.quantity}/${s.resource.maxQuantity}</span></div>`);
       if (s.inventory) parts.push(`<div class="row"><span>carrying</span><span>${s.inventory.items.map((i) => `${i.quantity} ${i.itemType.split(".").pop()}`).join(", ") || "nothing"}</span></div>`);
@@ -328,6 +343,11 @@ function esc(s: string): string {
   return s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!);
 }
 
+function itemLabel(slug: string): string {
+  const name = slug.split(".").at(-1)!.replaceAll("_", " ");
+  return name.charAt(0).toUpperCase() + name.slice(1);
+}
+
 function describe(e: WorldEvent): string {
   const p = e.payload;
   switch (p.type) {
@@ -335,6 +355,8 @@ function describe(e: WorldEvent): string {
       return p.cause === "flow" ? "Water changed" : p.cause.replaceAll("_", " ");
     case "action_status_changed":
       return `${p.kind.replace("_", " ")} ${p.status}`;
+    case "station_job_changed":
+      return `Batch ${p.transition} · ${p.stationEntityId}`;
     case "inventory_changed":
       return `${p.delta > 0 ? "+" : ""}${p.delta} ${p.itemType.split(".").pop()} (now ${p.quantityAfter})`;
     case "resource_changed":
