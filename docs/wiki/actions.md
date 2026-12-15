@@ -18,7 +18,7 @@ The standalone model provider still checks gathers against visible scenery only.
 
 The [workshop](/recipes) shows recipes the creature can make here and now, and ready pickups separately. To start a hand recipe, use `craft` without a station. To load a kiln, include its visible entity ID. The creature must be within 2 m of its rotated box. Go checks again at the start and finish of the action.
 
-At tick 72,628 the creature started a load with command `cmd_trial0100`. After the kiln became ready, it issued **a new command**, `cmd_trial0114`. These are the two `action` values on the [recorded trip](/lab#replay-the-workshop).
+At tick 72,628 the creature submitted a load with command `cmd_trial0100`. After the kiln became ready, it issued **a new command**, `cmd_trial0114`. These are the two `action` values on the [recorded trip](/lab#replay-the-workshop).
 
 ```json
 {
