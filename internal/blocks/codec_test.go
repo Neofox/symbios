@@ -314,6 +314,14 @@ func mustSay(t *testing.T, err error, want string) {
 	}
 }
 
+// The standard library ignores CR and LF independently, even in strict mode.
+func TestRejectsBase64LineBreaks(t *testing.T) {
+	for _, sep := range []string{"\r", "\n"} {
+		_, err := DecodeWet("AQAA" + sep + "EA==")
+		mustSay(t, err, "base64 contains whitespace at offset 4")
+	}
+}
+
 func TestRejectsNonCanonical(t *testing.T) {
 	v := loadVectors(t)
 	for _, c := range v.RejectedRuns {
