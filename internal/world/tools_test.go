@@ -258,3 +258,52 @@ func TestW6LostPlantTiming(t *testing.T) {
 	s.actions[0].Harvest.Species = ""
 	rejectTimedSave(t, s)
 }
+
+func TestW6ToolAdmission(t *testing.T) {
+	b, err := workBundle(t, toolCatalog)
+	if err != nil {
+		t.Fatal(err)
+	}
+	actor := workCreature("ent_000001", 8, 8)
+	actor.Creature.HeldItem = new(c.Slug("tool.axe"))
+	actor.Inventory.Items = []c.ItemStack{stack("tool.axe", 1), stack("tool.knife", 1)}
+	opening, err := NewState(b, []c.Entity{actor})
+	if err != nil {
+		t.Fatal(err)
+	}
+	bindTestKernel(t, opening, ActionSystem{})
+	t.Run("accepted gather", func(t *testing.T) {
+		s := opening.Clone()
+		bare := workCommand(s, "cmd_barehands", gatherAction("scn_000001"))
+		requireOutcome(t, s.SubmitAction(bare, &StepOutput{}), "rejected", "precondition_failed")
+		if held := s.Entity(actor.ID).Creature.HeldItem; held == nil || *held != "tool.axe" {
+			t.Fatal("refusal changed the prior attachment")
+		}
+		cmd := workCommand(s, "cmd_handtool1", gatherAction("scn_000001"))
+		cmd.Action.GatherParams.ToolItemType = new(c.Slug("tool.knife"))
+		requireOutcome(t, s.SubmitAction(cmd, &StepOutput{}), "accepted", "")
+		s = requireRestores(t, s, "accepted gather after idle attachment")
+		if s.Entity(actor.ID).Creature.HeldItem != nil {
+			t.Fatal("accepted action retained an earlier attachment")
+		}
+		stepActions(t, s)
+		var out StepOutput
+		if !s.SubmitAction(cmd, &out).Replayed || len(out.Events) != 0 {
+			t.Fatal("expected a side-effect-free replay")
+		}
+		if held := s.Entity(actor.ID).Creature.HeldItem; held == nil || *held != "tool.knife" {
+			t.Fatal("replay changed the active tool")
+		}
+	})
+	t.Run("running walk", func(t *testing.T) {
+		s := opening.Clone()
+		cmd := workCommand(s, "cmd_walktool1", moveAction(4.25, 1.5, 7.25))
+		requireOutcome(t, s.SubmitAction(cmd, &StepOutput{}), "accepted", "")
+		stepActions(t, s)
+		requireOutcome(t, outcomeOf(t, s, cmd.CommandID), "running", "")
+		s = requireRestores(t, s, "running walk after idle attachment")
+		if s.Entity(actor.ID).Creature.HeldItem != nil || !slices.Equal(items(s, actor.ID), actor.Inventory.Items) {
+			t.Fatal("walk kept an attachment or spent an item")
+		}
+	})
+}

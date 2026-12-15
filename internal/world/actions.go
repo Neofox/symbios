@@ -171,6 +171,9 @@ func (s *State) submitAction(cmd contracts.ActionCommand, out *StepOutput, pause
 		return o
 	}
 	if o.Status == contracts.ActionStatusAccepted {
+		// Retire any idle attachment. Timed work shows its selected tool
+		// from the first running tick, and walking leaves the hand empty.
+		s.Entity(cmd.CreatureID).Creature.HeldItem = nil
 		if busy {
 			s.finishAction(s.actions[i].CommandID, contracts.ActionStatusCancelled, contracts.ActionReasonCodeSuperseded, out)
 			s.actions[i] = a
