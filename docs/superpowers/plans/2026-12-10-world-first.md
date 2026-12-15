@@ -1,6 +1,6 @@
 # World-first plan — a living world before the creature mind
 
-**Status · 15 December 2026.** W0 through [W3.1](2026-12-12-world-3-1-foundation.md#final-review-and-verification) and [W5](2026-12-14-world-5-geology.md#whole-branch-review) are complete. The [pre-W6 island](2026-12-15-pre-w6.md) now has four wild crops. One [walk from spawn](../evidence/2026-12-15-pre-w6/walk.md) secured six ingredients by tick 2,031. The [installed schedule](../../adr/0018-pre-w6.md) uses protocol 8.0.0 and actions law 5. [Checkpoint 15](../../adr/0019-checkpoint-15.md) requires a fresh store. The [W6 design](../specs/2026-12-15-world-6-crafting-design.md) is approved for planning. The [reviewed plan](2026-12-15-world-6-crafting.md) includes code cleanup, documentation and an illustrated wiki guide before final review. The fourteen-chain demonstration remains open.
+**Status · 16 December 2026.** W0 through [W3.1](2026-12-12-world-3-1-foundation.md#final-review-and-verification), [W5](2026-12-14-world-5-geology.md#whole-branch-review) and [W6](../../reviews/2026-12-15-workshop.md) passed their phase checks. One [workshop trip](../evidence/2026-12-15-w6/trip.md) demonstrated all fourteen chains on the installed island. Use a fresh store for [protocol 9.0.0 and checkpoint 16](../../adr/0020-workshop.md). W4 succession and the wider W7 experiments remain open.
 
 The W4 implementation, W4.1 and the [repository review](../../reviews/2026-12-13-repository-review.md) are on `main`. The ecological gate remains open after [Freeze 2](2026-12-12-world-4-calibration.md#freeze-2-basins), the [nutrient study](../../reviews/2026-12-13-nutrients.md) and the [five-climate comparison](../../reviews/2026-12-14-ground-comparison.md). The [ledger](#8-ledger) records the drainage studies. World Lab supports [private experiments in 3D](../../wiki/lab.md). Jérôme approved the world-first direction on 10 December 2026.
 
@@ -8,7 +8,7 @@ The W4 implementation, W4.1 and the [repository review](../../reviews/2026-12-13
 
 **Sources** — `docs/architecture.md` §2, §4, §12; `docs/brainstorming/Symbios Cognitive Architecture and Emergent Intelligence.md`; `docs/brainstorming/Symbios Core Architecture and Agent Implementation Plan.md`; `docs/brainstorming/Symbios Universe Engine Ecology and World Lab.md`; `docs/superpowers/plans/2026-12-08-block-world-roadmap.md`; `docs/superpowers/plans/2026-12-10-block-world-5-water.md`; `docs/adr/0012-block-world.md`; `docs/adr/0011-shared-island-terrain.md`; `docs/adr/0004-action-lifecycle-and-determinism.md`; `worlds/island/manifest.json`; `worlds/island/entities.json`.
 
-**Running today.** Production, replay and World Lab advance the same Go systems. Weather, soil and vegetation run every 3,000 ticks, rain and liquid flow every five, and resources followed by actions every tick. File and PostgreSQL stores recover checkpoints and replay the event log. Memory is ephemeral. The scripted creature can `move_to`, `craft`, `clear`, `gather`, `dig` and `build_block`. Production does not yet call `MindClient.Decide`.
+**Running today.** Production, replay and World Lab advance the same Go systems. Weather, soil and vegetation run every 3,000 ticks. Rain and liquids run every five. Resources, workshop and actions run in that order every tick. File and PostgreSQL stores recover checkpoints and replay the event log. Memory is ephemeral. The scripted creature has [fifteen world actions](../../wiki/actions.md). Production does not call `MindClient.Decide`.
 
 ## 1. Goal and ordering principle
 
@@ -67,7 +67,7 @@ The mind background, from the cognitive architecture docs, so the world plan doe
 
 **Materials unlocked** — None new. Water becomes a usable, visible, finite resource instead of frozen geometry. Wet ground becomes real state.
 
-**Creature options unlocked** — Drink source dynamics (once `drink` lands, see W6); wet and dry ground as a navigation and building constraint; breach and fall as observable events.
+**Creature options unlocked** — Finite pools can supply a drink through W6’s water actions. Wet and dry ground constrain movement and construction. Breaches and falls produce observable changes.
 
 **Contracts and version impact** — None new if tasks 1-2 are already in 3.0.0. Checkpoint moves to v7 as specified in plan 5. That is a breaking save change (old checkpoints refused), not a protocol break if no schema changes.
 
@@ -148,7 +148,7 @@ Protocol 4.1.0 and checkpoint format 9 deliver four-region weather. Two creature
 
 **Soil profiles.** The [Field garden](../../../worlds/fieldlab/manifest.json) includes loam, peat, gravel and compost. The [installed island](../../../worlds/island/manifest.json) assigns water and nutrient properties to its own surfaces.
 
-**Creature options.** A dig can irrigate downstream soil through ordinary flow and absorption. Visible ground conditions can inform building choices. Choosing where to plant awaits the planting action.
+**Creature options.** A dig can irrigate downstream soil through ordinary flow and absorption. Visible ground conditions can inform building choices. W6 lets a script choose where to sow and irrigate.
 
 **Contracts and versions** — W3 moved from protocol 4.1.0, checkpoint format 9 and liquid law 2 to protocol 4.2.0, format 10 and liquid law 3. Go persists field state. Exact readings use private World Lab frames. The creature receives bounded visible ground and plant condition bands. Start W3 with fresh durable storage. Recovery validates the saved bundle, protocol and law schedule. A W2 save needs its matching runtime and bundle.
 
@@ -216,39 +216,41 @@ Protocol 4.1.0 and checkpoint format 9 deliver four-region weather. Two creature
 
 **Determinism and perf risks** — Finite veins must be accounted (no duplication through dig, build, and craft). Vein generation must be seeded and deterministic. Do not make the whole island uniform, or prospecting is meaningless.
 
-**Gate** — A prospecting walk finds distinct deposits in distinct places. Depleting a vein is permanent in that world. `block.ore` has a downstream use through sorting to `block.iron_ore` and crafting `block.iron_mosaic`. Smelting waits for W6.
+**Gate** — A prospecting walk finds distinct deposits in distinct places. Depleting a vein is permanent in that world. `block.ore` has a downstream use through sorting to `block.iron_ore` and crafting `block.iron_mosaic`. W6 adds smelting with charcoal or coal.
 
 ### W6 — Crafting and combination depth (stations, tools, multi-step chains)
 
 [Design](../specs/2026-12-15-world-6-crafting-design.md) · [Tasks and ledger](2026-12-15-world-6-crafting.md#ledger) · [Starting supplies and timing](../evidence/2026-12-15-w6/island.md)
 
-**Starting point · 15 December 2026.** The [south trail](../evidence/2026-12-15-pre-w6/viewer.md) has 32 fruiting plants across four new species. On seed 20261207 the [ten-command walk](../evidence/2026-12-15-pre-w6/walk.md) gathered `material.mushroom` from `flora.mushroom` and `material.herb` from `flora.herb`. At each of two more stops it gathered seed before clearing the same plant. `flora.flax` yielded `seed.flax` and `material.flax_fibre`. `flora.wheat` yielded `seed.wheat` and grain (`material.wheat`). This proves one opening harvest for chains 8–10, 12 and 13. The unattended run on this seed lost all four wild crops and their seed banks by day 74 (last plant lost to shade at tick 31,899,000), so W6 should test gathering these ingredients in time. The W4 ecological gate remains open.
+**Starting point · 15 December 2026.** The [south trail](../evidence/2026-12-15-pre-w6/viewer.md) has 32 fruiting plants across four new species. On seed 20261207 the [ten-command walk](../evidence/2026-12-15-pre-w6/walk.md) gathered `material.mushroom` from `flora.mushroom` and `material.herb` from `flora.herb`. At each of two more stops it gathered seed before clearing the same plant. `flora.flax` yielded `seed.flax` and `material.flax_fibre`. `flora.wheat` yielded `seed.wheat` and grain (`material.wheat`). This proves one opening harvest for chains 8–10, 12 and 13. The unattended run on this seed lost all four wild crops and their seed banks by day 74 (last plant lost to shade at tick 31,899,000), which made the timing of the W6 harvest important. The W4 ecological gate remains open.
 
-**Rules to reuse.** For `place`, call [`State.seesCell`](../../../internal/world/sight.go) after reach and before checking occupancy, as [build does](../../adr/0018-pre-w6.md#decision). The [supply rule](../../../internal/world/resources.go) derives finite items from ground dig yields and soil profiles, including mud. A renewable node cannot supply any of them. The seasonal access example of a clay bank underwater in the wet season remains unproved. Defer that trial, erosion, deposition and lava.
+**Rules to reuse.** The `place` action checks reach and [sight](../../../internal/world/sight.go) for the entire rotated box before checking occupancy or support, extending the [build rule](../../adr/0018-pre-w6.md#decision). The [supply rule](../../../internal/world/resources.go) derives finite items from ground dig yields and soil profiles, including mud. A renewable node cannot supply any of them. The seasonal access example of a clay bank underwater in the wet season remains unproved. Defer that trial, erosion, deposition and lava.
+
+**Completed 16 December 2026.** The [release review](../../reviews/2026-12-15-workshop.md) covers all six design gates through `7bd613d`. The [trip](../evidence/2026-12-15-w6/trip.md) used 297 commands from spawn on seed 20261207. A fresh replay matched all 65 checkpoint intervals and reached tick 5,919,305 at event cursor 11,843.
 
 **Goal** — Combine materials in multiple steps. Tools and stations determine what the creature can make.
 
-**Systems** — Implement the missing action handlers that are world-side, not mind-side: `inspect`, `place`, `plant`, `water`, `eat`, `drink`, `rest`, `sleep`, `wait` (world validation, duration, outcomes, and event emission only; see §5 for what stays deferred). Stations as bounded, placeable, persistent objects (workbench, kiln, loom, mill, still) with station-gated recipes. Tools as durable items with effects (axe, pick, spade, knife) that change dig and gather speed and unlock materials; wear if cheap, otherwise no durability yet. A material-property table (nutrition, fuel value, heat, hardness, buoyancy, edibility) as data, not as hidden mind knowledge. Recipes become multi-step chains (see §4). A recipe is only shown to the mind when its station and ingredients are perceptibly available, per the no-leak rule in §1.1.
+**Systems** — The bench, loom and mill require the creature throughout. Each kiln or still holds one paid batch. It becomes ready on its due tick, even if the creature is away or asleep. Collection must name the original load. A full pack leaves a ready batch at the station. A visible pickup stays in the observation even when the pack cannot hold it.
 
 **Tasks**
 
-- [ ] World-side handlers: `inspect`, `place`, `plant`, `water`, `eat`, `drink`, `rest`, `sleep`, `wait`
-- [ ] Stations: workbench, kiln, loom, mill, still (placeable, persistent, station-gated recipes)
-- [ ] Tools: axe, pick, spade, knife (durable items, speed and unlock effects)
-- [ ] Material-property table as manifest and bundle data
-- [ ] Multi-step chains from §4, all data-driven, none hardcoded in Go
-- [ ] Scripted smoke path: build a tool, use it to build a station, use the station to make a second-order product
-- [ ] [Clean up W6 code and update the documentation](2026-12-15-world-6-crafting.md#task-19--clean-up-the-code-and-illustrate-the-workshop-guide). Show a kiln cycle in motion and include daytime and nighttime screenshots in the wiki. Verify the guide before whole-branch review.
+- [x] Implement [timed world actions](../../wiki/actions.md) for `inspect`, `place`, `plant`, `water`, `eat`, `drink`, `rest`, `sleep` and `wait`.
+- [x] Make the workbench, kiln, loom, mill and still placeable and [persistent](../../adr/0020-workshop.md).
+- [x] Keep the axe, pick, spade and knife after use. [Tool rules](../../../internal/world/tools.go) shorten actions or unlock work. There is no wear.
+- [x] Define nutrition, fuel, heat, hardness, buoyancy and edibility in the [manifest](../../../worlds/island/manifest.json).
+- [x] Demonstrate all [fourteen chains](#4-combination-and-crafting-chains). Exercise every [recipe and missing input](../../../internal/world/workshop_recipes_test.go) separately.
+- [x] Run the [knife, bench and stool script](../../../scripts/examples/workshop.json) through both the runtime and World Lab, including [negative controls](../../../cmd/worldlab/workshop_smoke_test.go).
+- [x] [Clean up the code and check the illustrated guide](2026-12-15-world-6-crafting.md#task-19--clean-up-the-code-and-illustrate-the-workshop-guide). Follow the [kiln cycle](../../wiki/recipes.md) and compare [day and night](../../wiki/lab.md#the-workshop-by-day-and-night).
 
-**Materials unlocked** — Charcoal, glass, mortar, thread, cloth, rope, flour, metal ingot, dye, glue, paper, candle.
+**Materials unlocked** — Charcoal, glass, mortar, thread, cloth, rope, flour, iron ingot, dye, glue, paper and candle. The [catalog audit](../../../internal/world/workshop_island_test.go) checks sources and uses across 86 items, including decorative endpoints.
 
-**Creature options unlocked** — Specialisation by tool and station access (a builder with a kiln is not the same as a forager), multi-day projects, choosing between a quick crude tool and a slow good one, building a workshop as a place.
+**Creature options unlocked** — Work on another project while the kiln fires or juice ferments. Carry more with a bag. Build a shelter, let in daylight through a window and work at night by torchlight. [Local offers](../../../contracts/README.md#workshop) depend on the pack, tools, light and available stations in sight and reach.
 
-**Contracts and version impact** — Add station and tool parameters to `action-command`, stations, tools and material properties to `world-manifest`, and perceptible recipes and station state to `Observation`. Follow the [current-only policy](../../../contracts/README.md#compatibility-policy). Edit contracts and fixtures in place, regenerate bindings and deploy exact-match peers together. Reject incompatible saves and start fresh. Keep stationless crafting available for recipes that require no station.
+**Contracts and recovery** — The [current schedule](../../adr/0020-workshop.md) adds workshop law 1 before actions law 6. Protocol 9.0.0, block format 2 and checkpoint 16 (17 sections) require exact-match peers. Keep old saves with their original builds. The [current-only policy](../../../contracts/README.md#compatibility-policy) requires a new store after any bundle, schedule, protocol or save format change.
 
-**Determinism and perf risks** — Recipe explosion (cap the chain depth, data-drive it). Tool wear and station state add checkpoint surface. Do not let crafting become a menu the mind can browse omnisciently.
+**Determinism and cost** — Recipe paths are acyclic and at most twelve crafts deep. The workshop processes due jobs by station ID and emits no progress events. The [idle check](../evidence/2026-12-15-w6/performance.md) allocated zero bytes.
 
-**Gate** — Demonstrate all fourteen [chains](#4-combination-and-crafting-chains) end to end from a fresh island, with every ingredient reachable and no dead-end material left in the manifest. A scripted smoke path builds a tool, uses it to build a station and uses the station to make a second-order product.
+**Gate** — All fourteen chains passed from the same fresh island. The independent verifier traced inputs, tools, batches, seed lineages and final inventory. [Separate controls](../evidence/2026-12-15-w6/trip.md#separate-scouts-and-controls) cover alternate uses and full packs.
 
 ### W7 — World Lab (in parallel from W2 onward, not after everything)
 
@@ -262,6 +264,7 @@ Protocol 4.1.0 and checkpoint format 9 deliver four-region weather. Two creature
 - [x] Inspect layered supports, weather, water, soil and plants in the [private 3D viewer](../../wiki/lab.md). Pause, step, accelerate or replay to an earlier tick.
 - [x] Export JSON and CSV for paired hydrology trials including rain pulse, irrigation, drought and recovery. Check conservation, determinism and restore.
 - [x] Inspect lineage and charts of biomass, abundance, richness and species share in a [recorded vegetation experiment](../../wiki/lab.md#follow-a-carrot-lineage). Seek backwards to compare stages.
+- [x] Record and verify the [workshop command log](../evidence/2026-12-15-w6/trip.md#reproduce-and-verify) and [replay its saved intervals in 3D](../../wiki/lab.md#replay-the-workshop).
 - [ ] Extend the probe views with full field overlays and time-series charts for the other fields
 - [ ] Fork arbitrary runs and replay from seed plus command log
 - [x] Run controlled lineage, competition, habitat, grove and product experiments and three-year forest trials on two layouts.
@@ -282,9 +285,9 @@ Protocol 4.1.0 and checkpoint format 9 deliver four-region weather. Two creature
 
 ### 3.1 Original base materials (26 block materials)
 
-This is the 10 December planning inventory. In W4 the [manifest](../../../worlds/island/manifest.json) supplies species and opening stocks. [Plant products](../../wiki/materials.md) depend on growth and available reserves. Older fields and counts below describe the original inputs.
+Sections 3.1 and 3.2 preserve the 10 December inventory and proposals. For installed data see the [manifest](../../../worlds/island/manifest.json), [plant products](../../wiki/materials.md) and [workshop recipes](../../wiki/recipes.md). W5 added sorting for ore. W6 replaced direct hand firing of brick with wetting clay and loading a kiln.
 
-From `worlds/island/manifest.json`, 26 slugs. 23 diggable, 11 placeable. All dig yields are exactly 1 item. There is no separate item and material table beyond these block items plus the free-form item slugs below, and no nutrition, fuel, tool, or durability data anywhere in the manifest.
+The 10 December manifest held 26 slugs, 23 diggable and 11 placeable. All digs yielded one item. It had no separate item, nutrition, fuel or tool table.
 
 - Air: `air` (not diggable, not placeable).
 - Bedrock: `bedrock` (not diggable, not placeable).
@@ -292,9 +295,17 @@ From `worlds/island/manifest.json`, 26 slugs. 23 diggable, 11 placeable. All dig
 - Ground: `grass`, `meadow_grass`, `forest_floor`, `autumn_floor`, `glade_moss`, `marsh`, `path`, `tilled_soil`, `pond_bed` (all dig in 2000 ms, yield `block.dirt`, not placeable, wettable); `dirt` (2000 ms, yields `block.dirt`, placeable, wettable); `sand`, `dune_sand` (1500 ms, yield `block.sand`, sand placeable, dune sand not, wettable); `clay` (3000 ms, yields `block.clay`, placeable, wettable); `stone`, `rock` (6000 ms, yield `block.stone`, stone placeable, rock not, not wettable); `ore` (8000 ms, yields `block.ore`, not placeable, not wettable).
 - Building: `plank` (2000 ms), `log` (3000 ms), `cobble` (4000 ms), `cut_stone` (5000 ms), `brick` (4000 ms), `clay_tile` (3000 ms), `thatch` (1500 ms). All yield their own `block.<slug>` and are placeable.
 
-Existing recipes (7, all stationless, all via `craft`): `recipe.twig_stool` (6x `material.twig` to 1x `furniture.stool`, 90,000 ms); `recipe.plank` (1x `block.log` to 4x `block.plank`, 2,000 ms); `recipe.cobble` (1x `block.stone` to 1x `block.cobble`, 2,000 ms); `recipe.cut_stone` (2x `block.stone` to 1x `block.cut_stone`, 2,000 ms); `recipe.brick` (1x `block.clay` to 1x `block.brick`, 2,000 ms); `recipe.clay_tile` (1x `block.clay` to 1x `block.clay_tile`, 2,000 ms); `recipe.thatch` (2x `material.reed` to 1x `block.thatch`, 2,000 ms).
+The seven original recipes all ran by hand through `craft`.
 
-These crafting chains have one step from raw materials to a usable item. The sequence is dig or gather, craft, place (`build_block`). `block.ore` has no recipe and no downstream use. `brick`, `clay_tile`, and `cut_stone` have no downstream use beyond placement.
+- `recipe.twig_stool` (6x `material.twig` to 1x `furniture.stool`, 90,000 ms)
+- `recipe.plank` (1x `block.log` to 4x `block.plank`, 2,000 ms)
+- `recipe.cobble` (1x `block.stone` to 1x `block.cobble`, 2,000 ms)
+- `recipe.cut_stone` (2x `block.stone` to 1x `block.cut_stone`, 2,000 ms)
+- `recipe.brick` (1x `block.clay` to 1x `block.brick`, 2,000 ms)
+- `recipe.clay_tile` (1x `block.clay` to 1x `block.clay_tile`, 2,000 ms)
+- `recipe.thatch` (2x `material.reed` to 1x `block.thatch`, 2,000 ms).
+
+These original chains took one craft step from raw materials to a usable item. At that point `block.ore` had no recipe and `brick`, `clay_tile` and `cut_stone` had no use beyond placement.
 
 Scenery (13 kinds, all `support: ground`): `tree_small` (clear to 2x log), `tree` (3x log), `tree_large` (4x log), `apple_tree` (clear to 3x log; gather to 1x `food.apple`, 5 uses), `shrub` (clear to 2x `material.reed`; gather to 1x reed, 3 uses; does not block walking), `boulder` (clear to 4x stone), `boulder_small` (clear to 1x stone; does not block walking), `driftwood` (clear to 1x log), `quarry` (gather to 1x stone, 12 uses, no clear), `clay_mound` (gather to 1x clay, 8 uses, no clear), `ore_vein` (gather to 1x ore, 6 uses, no clear), `landmark` (16 assets, blocks walking and building, no clear or gather), `decor` (blocks building only, no clear or gather). Gather uses never regenerate (only decremented); clearing is permanent.
 
@@ -312,22 +323,22 @@ Free-form item slugs already referenced (no table): `material.twig`, `material.r
 
 ## 4. Combination and crafting chains
 
-All chains use only world systems from §2. Station is named where required; stationless chains are marked as such. Each chain must be data-driven in the manifest and bundle, not hardcoded in Go, and each intermediate must have at least one downstream use or be marked decorative with a reason. No chain may require a mind decision; all steps are world actions (`dig`, `gather`, `craft`, `place`, `build_block`, `plant`, `water`) with the station or tool as a world precondition.
+The [installed recipes](../../wiki/recipes.md) and [tool and station rules](../../../contracts/README.md#workshop) are data in the bundle. The [trip results](../evidence/2026-12-15-w6/trip.md#fourteen-results) and [action index](../evidence/2026-12-15-w6/chains.csv) show the payments and results for each chain. Every checked chain ran on the same opening with ordinary commands.
 
-- [ ] Chain 1, log to plank to stool. Turn `block.log` into four `block.plank` by hand. Combine four planks and two `material.twig` at a workbench for `furniture.stool`. The existing [six-twig recipe](../../reviews/2026-12-14-geology.md#witnessed-trips) already works by hand.
-- [ ] Chain 2, clay plus water to brick wall: `block.clay` plus water (wetting, W0) to `material.wet_clay`, kiln (W6, heat) to `block.brick` (existing), then `block.brick` x4 plus `material.mortar` to `block.brick_wall` (placeable). Mortar is chain 3.
-- [ ] Chain 3, mortar: `block.sand` plus `block.clay` plus water to `material.mortar` (stationless, mixing). Unlocks brick and stone construction as second-order products.
-- [ ] Chain 4, stone to wall: `block.stone` to `block.cobble` (existing), then `block.cobble` x2 plus `material.mortar` to `block.stone_wall`. Uses W6.
-- [ ] Chain 5, sand plus heat to glass: `block.sand` plus charcoal (chain 6) in a kiln to `material.glass`, then `material.glass` plus `block.plank` to `furniture.window` (placeable, lets light in, a reason to build a cabin with windows). Uses W6 heat.
-- [ ] Chain 6, wood to charcoal to metal. Heat `block.log` in a kiln with restricted air to make `material.charcoal`. Use it to smelt `block.iron_ore` into `material.iron_ingot`, then add `block.plank` to make `tool.axe` or `tool.pick`. W5 also supplies `block.coal` as a fuel option and a sorting recipe that yields `block.iron_ore` from `block.ore`.
-- [ ] Chain 7, reed to thatch to roof: `material.reed` x2 to `block.thatch` (existing), then `block.thatch` x4 plus `material.rope` (chain 9) to `block.thatch_roof` (placeable, rain shelter, a reason to care about W2 weather).
-- [ ] Chain 8, flax to cloth to bag: `seed.flax` plus tilled soil plus water (W4 growth, W6 planting, W3 soil moisture) to flax plant, to `material.flax_fibre`, loom (W6) to `material.thread`, to `material.cloth`, then `material.cloth` x2 plus `material.rope` to `item.bag` (increases carry capacity, a concrete efficiency gain).
-- [ ] Chain 9, fibre to rope: `material.flax_fibre` x3 or `material.reed` x3 to `material.rope` (stationless, twisting). Rope is an intermediate for chains 7, 8, and 10.
-- [ ] Chain 10, wheat to bread. Grow `seed.wheat` on tilled, watered soil. Clear mature or fruiting wheat for grain (`material.wheat`), mill it into `material.flour`, then bake the flour with water in a kiln or oven for `food.bread`. Store its nutrition value in the material table. Restoring needs waits for the creature phase.
-- [ ] Chain 11, berry plus water to drink: `food.berry` x3 plus water to `food.juice` (stationless), then `food.juice` plus time (fermentation, W6, a timed world process) to `food.fermented_drink` (storability, a reason to plan ahead).
-- [ ] Chain 12, sap plus fibre to torch and glue: `material.sap` (W4, from a tapped tree, a `gather` variant) plus `material.flax_fibre` to `material.torch` (light, extends the work window in W2 darkness), and separately `material.sap` plus heat to `material.glue` (binds wood and stone in chains 1 and 4 as an alternative to mortar).
-- [ ] Chain 13, mushroom plus herb to dye: `material.mushroom` plus `material.herb` to `material.dye` (colours cloth and blocks, a creative material with no survival use, which is the point for a creative-first world). Do not give it a survival effect in the world phase.
-- [ ] Chain 14, mud plus straw to daub: `material.mud` (W3, wet soil) plus `material.reed` to `material.daub`, then `material.daub` plus `block.plank` to `block.wattle_wall` (a cheap wall that is weaker than brick and stone, a real trade-off).
+- [x] Chain 1, log to stool. Split `block.log` into four `block.plank` by hand. Use four planks and two `material.twig` at the workbench for `furniture.stool`. Place it and rest. The [six-twig hand recipe](../../reviews/2026-12-14-geology.md#witnessed-trips) remains available.
+- [x] Chain 2, clay to brick wall. Mix `block.clay` and water into `material.wet_clay`. Fire four separate `block.brick` in the kiln. Combine with mortar and build `block.brick_wall`.
+- [x] Chain 3, mortar. Mix `block.sand`, clay and water by hand. Pay separate `material.mortar` portions into the brick and stone walls.
+- [x] Chain 4, stone to wall. Make two `block.cobble` from two `block.stone` by hand and add mortar. Build, recover and rebuild `block.stone_wall`.
+- [x] Chain 5, sand to window. Fire sand with charcoal in the kiln for `material.glass`. Add a plank at the bench. Place `furniture.window` and measure daylight under the roof.
+- [x] Chain 6, wood to charcoal to metal. Char a log in the kiln with separate kindling and restricted air. Smelt sorted `block.iron_ore` with `material.charcoal`. Add a plank to the `material.iron_ingot` at the bench for `tool.pick`. Dig coal and ore for the next ingot and use `tool.axe` to clear a pine.
+- [x] Chain 7, reed to roof. Each pair of `material.reed` makes one `block.thatch`. Bind four thatch with rope and build `block.thatch_roof` above a bed. The roof receives the rain.
+- [x] Chain 8, flax to bag. Sow `seed.flax` on tilled soil and water it. Clear the mature plants. Weave `material.flax_fibre` into `material.thread` and then `material.cloth` at the loom. Two cloth and rope make `item.bag`. Fill slot 17.
+- [x] Chain 9, fibre to rope. Turn three flax fibres into `material.rope` for the mill. Make two more ropes from three reeds apiece for the bag and roof.
+- [x] Chain 10, wheat to bread. Sow `seed.wheat` on tilled soil, irrigate it and clear mature wheat. Mill `material.wheat` into `material.flour`, bake with water and fuel in a kiln, then eat `food.bread`.
+- [x] Chain 11, berry to drink. Mix three `food.berry` with water by hand for `food.juice`. Load the still, do other work, then collect and drink `food.fermented_drink` after one island day.
+- [x] Chain 12, sap to torch and glue. Tap two `material.sap` with the knife. Add flax fibre to one for `material.torch`. Fire the other with a plank in the kiln for `material.glue`. Bind the second stone wall by torchlight. A glued stool was a separate trial.
+- [x] Chain 13, mushroom and herb to dye. Mix `material.mushroom` and `material.herb` for two `material.dye`. Colour a plank and cloth at the bench. Build one and hang the other.
+- [x] Chain 14, mud and reed to daub. Water a raised bed to capacity and dig `material.mud`. Mix with a reed for `material.daub`, add a plank and build `block.wattle_wall`. Its two-second hand dig is faster than either masonry wall.
 
 ## 5. Deferred to the creature and mind phase, and hooks to leave now
 
@@ -337,7 +348,7 @@ All chains use only world systems from §2. Station is named where required; sta
 - The scheduler and deliberation loop (`MindClient.Decide` has no caller in production; do not wire it in the world phase). The mind is exercised standalone and in smoke tests; that is enough until the world gates are green.
 - L1 acquired reasoning, L2 semantic decisions, L3 and L4 LLM deliberation and reflection, the reasoning router, and metacognition. No learned mechanisms, no DSL execution, no skill promotion.
 - Memory, journal, goals, and reflection as runtime systems. Schemas exist (`goal`, `memory`, `journal-entry`); no runtime consumer exists. Do not build a memory store in the world phase.
-- Needs and metabolism as a creature system (satiety, hydration, energy, and health changing; eating, drinking, resting, and sleeping as restorative actions). The world phase may implement `eat`, `drink`, `rest`, and `sleep` as world actions with validation and outcomes (see W6), but must not implement the need dynamics that make them restorative. That is the creature phase. The current state is the opposite: needs are schema plus static seed values, nothing depletes or restores them, and `eat`, `drink`, `rest`, and `sleep` are unimplemented.
+- Metabolism waits for the creature phase. Go now executes `eat`, `drink`, `rest` and `sleep`. Eating and drinking spend real servings. Sleep sets the asleep flag while running. Satiety, hydration, energy and health remain fixed.
 - Social cognition, communication, teaching, trust and reputation, shared projects, and multi-creature support. Design for many from day one (namespace by creature ID, no private-memory reads), but Genesis stays one creature.
 - Specialization as a mind system. The world must not assign roles or careers; it must provide the tools, stations, and materials that make specialization possible.
 - Visitor and invention, IoT and device actuation, and physical devices. `docs/architecture.md` §7 sensor input is a future influence, not a world-phase system.
@@ -347,7 +358,7 @@ All chains use only world systems from §2. Station is named where required; sta
 
 - `Observation.water` reports nearby water surfaces within vision range. `KnownPlaces` and `RecentEvents` remain empty pending creature memory and event selection. Use only what the creature has learned. Preserve deterministic ordering and the bounds of 8 visible water bodies, 32 visible entities, 32 known places and 16 recent events.
 - Events: one durable `blocks_changed` with cause `flow` per step (plan 5 W11), plus typed `WorldEvent` records with durable monotonic sequence, tick, wall time, world ID, actor and subject IDs, typed payload, and correlation ID, as specified in Architecture §3. Do not invent a second event shape in the world phase.
-- Action kinds: implement the world-side handlers for `inspect`, `place`, `plant`, `water`, `eat`, `drink`, `rest`, `sleep`, and `wait` in W6 (world validation, duration, outcomes, and event emission), but leave the need effects and the mind's choice of when to use them to the creature phase. `availableActions` must list only kinds the manifest defines and Go implements (the current `observe.go` rule). Do not list a kind the mind cannot actually perform.
+- The fifteen [action handlers](../../wiki/actions.md) validate targets, track time and report outcomes. `availableActions` reflects implemented world actions and usable local choices. Choosing when to act and extending the provider mapping wait for the creature phase.
 - Affordances: keep entity and scenery affordances (inspect, gather, eat, drink, sleep, rest, water) as data in the bundle, and validate `gather` against the visible entity or scenery owner. Do not make an affordance decorative after W6.
 - Recipes: show only recipes whose station and ingredients are perceptibly available, per the no-leak rule in §1.1. The material-property table (nutrition, fuel, heat, hardness, buoyancy, edibility) is world data; the mind's knowledge of a recipe is a learned belief, not a world dump.
 - Capability registry: keep the authoritative registry shape from Cognitive §12 (typed inputs and outputs, effect class, version, allowed targets, quotas, approval rules) as a world-side registry, even if only one creature exists. Discovery is a mind event; existence is a world fact.
@@ -406,7 +417,7 @@ The following notes preserve the original questions and branch state. See the ph
 - [x] 2026-12-10: Jérôme ruled the mind waits until the world is finished (§5.1). Status lines, W0 tasks, W1 kernel basis, W2 rain scope and split-search risk, the W5 lava option, the review policy and contradiction 14 updated after a controller read.
 - [x] 2026-12-10: approved by Jérôme, with the edits above.
 - [x] On approval, relabel the roadmap (plan 6 becomes 3.1.0, not 2.3.0). The [block-world roadmap](2026-12-08-block-world-roadmap.md) carries 3.1.0.
-- [ ] Split W0-W7 into execution plans in the style of plans 1-5. W0 is plan 5. W1, W2, W3, W3.1, W4, W4.1 and W5 have their own plans. The [W6 plan](2026-12-15-world-6-crafting.md) has been reviewed. W7 work has so far run inside the W2–W4.1 plans.
+- [ ] Split W0–W7 into execution plans. W0 is plan 5. W1, W2, W3, W3.1, W4, W4.1, W5 and [W6](2026-12-15-world-6-crafting.md) have their own plans. World Lab work has run inside these phases. The wider W7 plan remains open.
 - [x] 2026-12-11: W1 built on `world/w1-durable-kernel` ([W1 plan](2026-12-11-world-1-durable-kernel.md), Tasks 1–9). Its gate evidence (the restart test on the file store and Postgres, two headed viewers, measurements on the M1 Max) is in the W1 plan's Ledger. The final CI run passed before [PR #3](https://github.com/Neofox/symbios/pull/3) merged as `4023cf8`.
 - [x] 2026-12-11: W2 completed two 51,840,000-tick weather runs on the installed island. Four regions reproduced longer, warmer summers, cloud attenuation and positive rain credits in both years. Finite water balanced to the litre. The streaming CSVs and state hashes matched byte for byte. A production file-store restart replayed the storm from tick 45,000 to 45,115. The regression passed on the file store and PostgreSQL 18.7 through tick 48,000. Local `make ci` and `make db-test` passed. [Commands, per-region results and crash recovery](2026-12-11-world-2-weather.md#two-year-weather-gate)
 - [x] 2026-12-12 · [W3](2026-12-11-world-3-soil-and-hydrology.md#final-release-review-and-repeat-experiments) closed the water and nutrient budgets in ten trials and two-year runs on both layouts. A channel raised downstream carrot condition from 46.0% to 68.7%.
@@ -429,3 +440,4 @@ The following notes preserve the original questions and branch state. See the ph
 - [x] 2026-12-14 · [W5 integration](../../reviews/2026-12-14-geology.md) froze the installed geology. A mined seam stayed empty after a season. A selected ridge supported a year-two twig harvest. The W4 gate remains open.
 - [x] 2026-12-14 · W5 completed through `271d583`. [Review and final checks](2026-12-14-world-5-geology.md#whole-branch-review) covered the sight boundary, exact trip replays and the [ground comparison](../../reviews/2026-12-14-ground-comparison.md). The single successful clearing in ten cuts did not pass the whole forest test. No change to W4 criteria.
 - [x] 2026-12-15 · Jérôme approved the [W6 design](../specs/2026-12-15-world-6-crafting-design.md) at `9f83083` for planning. He reviewed the [execution plan](2026-12-15-world-6-crafting.md) at `2cfe628` and requested the cleanup and illustrated guide in Task 19.
+- [x] 2026-12-16 · [W6 release review](../../reviews/2026-12-15-workshop.md) through `7bd613d`. All fourteen chains passed in one trip. File and PostgreSQL recovery, two-client viewing, CI and targeted race checks passed. The W4 ecological gate remains open.

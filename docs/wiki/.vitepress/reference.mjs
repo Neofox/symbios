@@ -6,6 +6,7 @@ const worldFile = 'worlds/island/manifest.json'
 const assetFile = 'assets/runtime/manifest.json'
 const replayFile = 'contracts/v1/fixtures/streams/breach-the-lake.jsonl'
 const resilience = [
+  ['docs/reviews/2026-12-15-workshop.md', 'Workshop release decision and checks for all fourteen chains'],
   ['docs/superpowers/evidence/2026-12-15-w6/trip.md', 'All fourteen workshop chains from spawn and how to replay them'],
   ['docs/superpowers/evidence/2026-12-15-w6/chains.csv', 'Workshop payments and results for each command'],
   ['docs/superpowers/evidence/2026-12-15-w6/viewer.md', 'Watch a batch from load to pickup and compare two viewers'],

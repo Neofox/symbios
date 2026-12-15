@@ -8,7 +8,7 @@ import { withBase } from 'vitepress'
 
 # Roadmap
 
-<p class="lede">The plan is to finish the world first, so it lives on its own: seasons, weather, water, soil and plants. Then deepen its materials and crafting. Only then give the creature a mind. Phases are called W0 to W7.</p>
+<p class="lede">The creature can now build a workshop and grow its own supplies. The basin trials still need to show that forests can replace lost trees. The creature’s own plans and memories come later.</p>
 
 ## Where things stand
 
@@ -19,17 +19,19 @@ import { withBase } from 'vitepress'
   <div class="done"><strong>W3</strong><span>Soil and hydrology</span></div>
   <div class="open"><strong>W4</strong><span>Vegetation · gate open</span></div>
   <div class="done"><strong>W5</strong><span>Geology · effects measured</span></div>
-  <div class="ongoing"><strong>W6</strong><span>Workshop · trip verified</span></div>
+  <div class="done"><strong>W6</strong><span>Workshop · 14 chains verified</span></div>
   <div class="ongoing"><strong>W7</strong><span>World Lab · ongoing</span></div>
 </div>
 
-**The creature built a workshop.** From three berries and two carrot seeds it gathered materials for five stations, grew flax and wheat and built its last wall by torchlight. [Watch it leave a firing kiln](/recipes) or [replay all fourteen chains](/lab#replay-the-workshop) on one island. This scripted trip tests what the world permits. The creature’s own choices come later.
+**While the kiln fired, the creature built a loom and a mill.** It came back for the charcoal, used it to smelt iron and made a pick. Later it dug coal and ore for an axe. [Watch the kiln cycle](/recipes) or [replay the trip](/lab#replay-the-workshop).
+
+The [verified trip](/source/docs/superpowers/evidence/2026-12-15-w6/trip.md.txt) began with three berries and two carrot seeds. The script gathered wild seeds early, grew flax and wheat, and built the last wall by torchlight. The verifier replayed all 297 commands from spawn and checked 65 saved intervals.
 
 **The island has finite veins.** The scripted creature spotted coal in limestone and iron in granite. It emptied one iron seam and found the same cut a season later. In [World Lab](/lab#what-grows-back), an oak produced more twigs after harvest.
 
 ## Six ingredients on the south trail
 
-The creature walks south from home. Under a single tree it gathers three mushrooms. In the meadow to the west it picks three herbs. Farther down the trail, it takes four seeds from a flax plant and clears that plant for three units of fibre. It does the same with wheat, taking four seeds and three units of grain.
+On a separate ten-command walk, the creature heads south from home. Under a single tree it gathers three mushrooms. In the meadow to the west it picks three herbs. Farther down the trail, it takes four seeds from a flax plant and clears that plant for three units of fibre. It does the same with wheat, taking four seeds and three units of grain.
 
 <div class="pair">
   <figure><img src="../superpowers/evidence/2026-12-15-pre-w6/mushroom.png" alt="Red caps growing in the shade below a tree." loading="lazy" /><figcaption>Four mushroom plants share one tree’s shade.</figcaption></figure>
@@ -80,7 +82,7 @@ Draining the valleys and widening the map, in separate experiment plots, kept th
 | Area | Today | Next proof |
 | --- | --- | --- |
 | Ecology | Plants live on their own. The basin gate is open. | Show clearing recovery and established offspring under the original W4 criteria. |
-| Crafting | One [verified trip](/source/docs/superpowers/evidence/2026-12-15-w6/trip.md.txt) covers all fourteen chains, including cloth, bread and dye. | Complete the W6 release checks and whole-branch review. |
+| Crafting | All fourteen chains passed on one fresh island. [W6 review and checks](/source/docs/reviews/2026-12-15-workshop.md.txt) | In the creature phase, see whether it returns to a project of its own choosing. |
 | Persistence | PostgreSQL and the file store use [checkpoint 16](/architecture#what-survives-a-restart) to preserve pending actions and station jobs. | A recoverable seven-day run on the host machine. |
 | World Lab | Probes, population charts and [workshop replay](/lab#replay-the-workshop) from saved intervals. | Charts for every field and forks of any run. |
 | Creature | Sees local cues and runs scripted actions. A standalone Mind can propose plans. | A self-chosen goal that survives a restart and guides another action. |
