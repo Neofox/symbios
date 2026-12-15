@@ -38,7 +38,7 @@ func (l *geologyLog) Write(p []byte) (int, error) {
 func runGeology(args []string, log io.Writer) error {
 	f := flag.NewFlagSet("geology", flag.ContinueOnError)
 	f.SetOutput(log)
-	name := f.String("case", "", "prospect, gather, scarcity or ecology")
+	name := f.String("case", "", "prospect, gather, crops, scarcity or ecology")
 	out := f.String("out", "", "ecology evidence directory (default a new temporary directory)")
 	ticks := f.Int64("ticks", int64(groundEnd), "ecology pilot length (default three years)")
 	seed := f.Int64("seed", -1, "world seed (20261207 for the installed island)")
@@ -48,8 +48,8 @@ func runGeology(args []string, log io.Writer) error {
 	if f.NArg() == 0 && *seed >= 0 && *seed <= 1<<53-1 && *name == "ecology" {
 		return runGround(uint64(*seed), c.Tick(*ticks), *out, log)
 	}
-	if f.NArg() != 0 || *seed < 0 || *seed > 1<<53-1 || *out != "" || *ticks != int64(groundEnd) || (*name != "prospect" && *name != "gather" && *name != "scarcity") {
-		return fmt.Errorf("geology requires -case prospect|gather|scarcity|ecology -seed N")
+	if f.NArg() != 0 || *seed < 0 || *seed > 1<<53-1 || *out != "" || *ticks != int64(groundEnd) || (*name != "prospect" && *name != "gather" && *name != "crops" && *name != "scarcity") {
+		return fmt.Errorf("geology requires -case prospect|gather|crops|scarcity|ecology -seed N")
 	}
 	if *name == "scarcity" {
 		t, err := scarcityTrip(*seed)
@@ -84,6 +84,9 @@ func runGeology(args []string, log io.Writer) error {
 		return gatherTrip(d, log)
 	}
 	season := c.Tick(d.Manifest.Clock.DayLengthMillis * d.Manifest.Climate.YearLengthDays / (4 * d.Manifest.Clock.StepMillis))
+	if *name == "crops" {
+		return cropTrip(d, season, log)
+	}
 	return prospect(d, season, log)
 }
 
@@ -211,6 +214,7 @@ type trip struct {
 	inputs          runtime.LabInputs
 	changes         []stock // nil for walks and deliberate depleted gathers
 	digs            []c.ObservedBlock
+	crops           map[c.CommandID]c.Slug // expected product for each plant gather or clear
 }
 
 func (t *trip) add(tick c.Tick, p c.ActionParams, delta stock) {
@@ -269,7 +273,7 @@ func (t *trip) prove(out io.Writer) error {
 				}
 			}
 			if !resume {
-				if t.data.Manifest.WorldID == "wld_scarcity" {
+				if t.crops != nil || t.data.Manifest.WorldID == "wld_scarcity" {
 					for _, e := range events {
 						if err := digestEvent(all, e); err != nil {
 							return err
@@ -344,6 +348,7 @@ type audit struct {
 	balance  stock
 	before   int64
 	scarcity *scarcityLedger
+	crop     cropReading
 }
 
 // Commands in a trip never overlap. Check the actual correlated transfers
@@ -381,6 +386,11 @@ func (a *audit) visit(s *world.State, events []c.WorldEvent) error {
 			return err
 		}
 	}
+	if a.crops != nil {
+		if err := checkCropTransfers(s, events); err != nil {
+			return err
+		}
+	}
 	if a.next == len(a.inputs.Commands) {
 		return nil
 	}
@@ -402,6 +412,12 @@ func (a *audit) visit(s *world.State, events []c.WorldEvent) error {
 			fmt.Fprintf(a.log, "sighting tick=%d feet=%v %s %v\n", obs.Tick, obs.Blocks.Cell, mat, d.Cell)
 			a.checked = cmd.CommandID
 		}
+		if item := a.crops[cmd.CommandID]; item != "" {
+			if err := a.observeCrop(s, cmd, item); err != nil {
+				return err
+			}
+			a.checked = cmd.CommandID
+		}
 		if entityGather {
 			if a.scarcity != nil {
 				a.before = a.scarcity.twigs
@@ -416,7 +432,8 @@ func (a *audit) visit(s *world.State, events []c.WorldEvent) error {
 	for len(a.pending) > 0 && a.pending[0].SubmitTick == s.Tick {
 		due := a.pending[0]
 		gather := due.Command.Action.GatherParams
-		needsSighting := due.Command.Action.DigParams != nil || gather != nil && gather.TargetEntityID != nil
+		needsSighting := due.Command.Action.DigParams != nil || gather != nil && gather.TargetEntityID != nil ||
+			a.crops[due.Command.CommandID] != ""
 		if needsSighting && a.checked != due.Command.CommandID {
 			return fmt.Errorf("no pre-command sighting for %s", due.Command.CommandID)
 		}
@@ -504,7 +521,11 @@ func (a *audit) visit(s *world.State, events []c.WorldEvent) error {
 			fmt.Fprintf(a.log, "%s depleted\n", id)
 		}
 	}
-	if err := a.checkEdit(action, edit, depleted); err != nil {
+	if item := a.crops[cmd.CommandID]; item != "" {
+		if err := a.checkCrop(s, action, edit, item, got[item]); err != nil {
+			return err
+		}
+	} else if err := a.checkEdit(action, edit, depleted); err != nil {
 		return err
 	}
 	fmt.Fprintf(a.log, "tick=%d %s %s at=%v inventory=%v\n", s.Tick, cmd.CommandID, terminal.Status, actor.Transform.Position, a.balance)
