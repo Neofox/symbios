@@ -1,0 +1,5 @@
+{
+  "Replace": {
+    "cmd/worldlab/forest_day_test.go": "scripts/testdata/forest_day_test.go"
+  }
+}
