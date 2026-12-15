@@ -20,13 +20,17 @@ Each connection starts with one `hello` before any world data, then a snapshot, 
 
 A creature gets a much smaller [observation](/actions): what it can see from where it stands, its own region’s weather and visible condition bands. Exact soil and plant readings stay inside World Lab.
 
+A creature cannot probe the far side of a wall by trying to build there. Go checks reach, then [sight](/source/docs/adr/0018-pre-w6.md.txt) before it checks occupancy. Hidden air and hidden stone give the same answer, `unknown_target`. The creature can see through water. Go checks again when work starts and when it finishes.
+
 ## Where the mind fits
 
 Live actions come from command files today. The standalone TypeScript Mind can propose a plan. Its rules put immediate needs first, then available work, then waiting. It calls a model only with a configured provider and a budget grant. Scheduling live decisions in the runtime, and long-term memory, are still to come.
 
 ## What survives a restart
 
-Recovery requires protocol 7.0.0, checkpoint 14, the installed bundle and the exact system schedule. If Go refuses an incompatible save, start with an empty store. Go saves the material of a dig in progress and any credit toward a node’s next item. Loading a save never generates fresh deposits.
+The pre-W6 comparison uses protocol 8.0.0, checkpoint 14 and actions law 5. Checkpoint 15 follows in the same delivery. Recovery requires the exact protocol, format, bundle and system schedule. Start a fresh store after any of them changes.
+
+Go saves the material of a dig in progress and any credit toward a node’s next item. Loading a save never generates fresh deposits. Go also checks a pending gather’s duration against the plant and product when the owner is known. A crop can wither while work is under way. The world can still restart, and the gather fails without adding anything to inventory.
 
 Choose a store:
 
