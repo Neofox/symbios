@@ -189,8 +189,49 @@ func TestEnvelopeRejects(t *testing.T) {
 	}
 }
 
+func TestEnvelopeBundleBounds(t *testing.T) {
+	// Both fixtures deliberately use testBundleID. Only the volume changes.
+	small, large := navFloor(t, 16).bundle, navFloor(t, 32).bundle
+	h, sections := envelopeFixture()
+	// Supply the entire output behind a valid checksum. A forged length
+	// without a payload would only test the early-EOF check.
+	body := bytes.Repeat([]byte{0}, 5<<20)
+	sections[tagFields-1].body = body
+	b, err := encodeEnvelope(h, sections)
+	if err != nil || len(b) > 64<<10 {
+		t.Fatalf("expected a compact test stream, got %d bytes: %v", len(b), err)
+	}
+	if _, _, err := decodeEnvelopeForBundle(b, small); err == nil || !strings.Contains(err.Error(), "section 16 length") {
+		t.Fatalf("field expansion beyond the installed geometry: %v", err)
+	}
+	if n := bytesPerOp(3, func() { _, _, _ = decodeEnvelopeForBundle(b, small) }); n >= 1<<20 {
+		t.Fatalf("read an oversized section before rejection: %d bytes allocated", n)
+	}
+	if _, err := encodeEnvelopeForBundle(h, sections, small); err == nil || !strings.Contains(err.Error(), "section 16 length") {
+		t.Fatalf("writer accepted out-of-bounds field expansion: %v", err)
+	}
+	if saved, err := encodeEnvelopeForBundle(h, sections, large); err != nil || !bytes.Equal(saved, b) {
+		t.Fatalf("larger volume changed the encoding: %v", err)
+	}
+	if _, got, err := decodeEnvelopeForBundle(b, large); err != nil || !bytes.Equal(got[tagFields], body) {
+		t.Fatalf("larger volume lost the same section: %v", err)
+	}
+
+	// History depends on admissions, even for the smallest terrain.
+	sections[tagFields-1].body, sections[tagCommands-1].body = []byte{1}, body
+	b, err = encodeEnvelopeForBundle(h, sections, small)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, got, err := decodeEnvelopeForBundle(b, small); err != nil || !bytes.Equal(got[tagCommands], body) {
+		t.Fatalf("command history limited by terrain: %v", err)
+	}
+}
+
 func FuzzDecodeEnvelope(f *testing.F) {
 	h, sections := envelopeFixture()
+	bundle := navFloor(f, 16).bundle
+	limits := h.sectionLimits(bundle)
 	valid, err := encodeEnvelope(h, sections)
 	if err != nil {
 		f.Fatal(err)
@@ -207,13 +248,13 @@ func FuzzDecodeEnvelope(f *testing.F) {
 	f.Fuzz(func(t *testing.T, data []byte) {
 		_, _, _ = decodeEnvelope(data)
 		// Exercise section framing independently of DEFLATE.
-		_, _ = decodeSections(bufio.NewReader(bytes.NewReader(data)), maxEnvelopeBytes)
+		_, _ = decodeSections(bufio.NewReader(bytes.NewReader(data)), maxEnvelopeBytes, limits)
 		// Exercise the header and inflater behind the checksum too.
 		if len(data) >= 4 {
 			b := bytes.Clone(data)
 			n := len(b) - 4
 			binary.LittleEndian.PutUint32(b[n:], crc32.ChecksumIEEE(b[:n]))
-			_, _, _ = decodeEnvelope(b)
+			_, _, _ = decodeEnvelopeForBundle(b, bundle)
 		}
 	})
 }

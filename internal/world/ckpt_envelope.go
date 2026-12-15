@@ -12,6 +12,7 @@ import (
 	"io"
 
 	"symbios/generated/go/contracts"
+	"symbios/internal/blocks"
 )
 
 // The private checkpoint is SYMB, version, header length, JSON header,
@@ -66,6 +67,60 @@ var envelopeTags = [...]byte{
 	tagInputs, tagNextBody, tagWeather, tagFields, tagPlants,
 }
 
+type sectionLimits [tagPlants + 1]uint64
+
+// Bound the opaque bytes before inflating each section. These are generous
+// ceilings for storage, separate from the exact counts checked by each codec.
+// Use the whole volume, including empty chunks that edits can populate.
+func (h checkpointHeader) sectionLimits(bundle *Bundle) sectionLimits {
+	var limits sectionLimits
+	for _, tag := range envelopeTags {
+		limits[tag] = maxEnvelopeBytes
+	}
+	if bundle == nil {
+		return limits // unbound framing tests
+	}
+
+	// IDs, integer counters, the PCG state, clock and four weather regions.
+	for _, tag := range [...]byte{tagWorldID, tagSeed, tagRNG, tagNextEntity, tagNextBody} {
+		limits[tag] = 64
+	}
+	limits[tagClock], limits[tagWeather] = 1024, 4096
+	// The snapshot contract allows 4096 entities, each with up to 64
+	// inventory stacks. Carries and scenery have at most one entry per owner.
+	limits[tagEntities] = 4096 * (32 << 10)
+	limits[tagResources] = 2 + 4096*128
+	limits[tagScenery] = 1024 + uint64(len(bundle.props))*128
+	// The command book can grow independently of the terrain. Active paths
+	// can cover the volume once per actor and input IDs have no length limit.
+	// Commands, actions and inputs therefore retain the aggregate ceiling.
+
+	// Each chunk has two run strings of at most 21848 bytes. Each body
+	// carries at most 256 falls and 64 pending positions.
+	chunks := bundle.start.ChunkCount()
+	limits[tagBlocks] = uint64(min(chunks, maxExportedChunks))*(44<<10) + maxLiquidBodies*(64<<10)
+
+	// Saturate before multiplying. Past this point even one byte per cell
+	// exhausts the aggregate budget. A liquid can save dirty and waiting
+	// cells per material, split queues, lips and scans per body and layer.
+	cells := uint64(min(chunks, maxEnvelopeBytes/blocks.ChunkCells)) * blocks.ChunkCells
+	_, height, _ := bundle.start.Size()
+	limits[tagLiquids] = 1<<20 + cells*256*uint64(1+len(bundle.liquidSpecs)) + uint64(height)*maxLiquidBodies*128
+	// Fixed ledgers and pool credits, then space for the patch, zone,
+	// balances, routing and pending work even at every elevation.
+	limits[tagFields] = 64<<10 + cells*1024
+
+	// One stem and 16 seed cohorts per supporting face. Litter coalesces
+	// on (face, species, age), with at most one new age per elapsed tick.
+	// A validated tick is at most 2^53-1 and the catalog has <=256 species.
+	limits[tagPlants] = 64 << 10
+	if len(bundle.species) != 0 {
+		litter := min(uint64(h.Tick+1)*uint64(len(bundle.species)), maxEnvelopeBytes/512)
+		limits[tagPlants] += min(cells, 32768)*4096 + cells*(16+litter)*512
+	}
+	return limits
+}
+
 func unsupportedCheckpointVersion(version any) error {
 	return fmt.Errorf("world: checkpoint version %v unsupported; this runtime restores version %d", version, envelopeVersion)
 }
@@ -94,6 +149,18 @@ func (h checkpointHeader) validate() error {
 }
 
 func encodeEnvelope(h checkpointHeader, sections []section) ([]byte, error) {
+	return writeEnvelope(h, sections, nil)
+}
+
+// MarshalCheckpoint must apply the same limits as decodeEnvelopeForBundle.
+func encodeEnvelopeForBundle(h checkpointHeader, sections []section, bundle *Bundle) ([]byte, error) {
+	if bundle == nil || bundle.start == nil || bundle.ID() != h.Bundle {
+		return nil, fmt.Errorf("world: checkpoint requires its original bundle")
+	}
+	return writeEnvelope(h, sections, bundle)
+}
+
+func writeEnvelope(h checkpointHeader, sections []section, bundle *Bundle) ([]byte, error) {
 	if err := h.validate(); err != nil {
 		return nil, err
 	}
@@ -119,6 +186,7 @@ func encodeEnvelope(h checkpointHeader, sections []section) ([]byte, error) {
 		return nil, err
 	}
 	var prefix [1 + binary.MaxVarintLen64]byte
+	limits := h.sectionLimits(bundle)
 	left := maxEnvelopeBytes
 	for i, s := range sections {
 		if s.tag != envelopeTags[i] {
@@ -126,7 +194,7 @@ func encodeEnvelope(h checkpointHeader, sections []section) ([]byte, error) {
 		}
 		prefix[0] = s.tag
 		n := 1 + binary.PutUvarint(prefix[1:], uint64(len(s.body)))
-		if len(s.body) > left-n {
+		if len(s.body) > left-n || uint64(len(s.body)) > limits[s.tag] {
 			return nil, fmt.Errorf("world: checkpoint section %d length exceeds expansion limit", s.tag)
 		}
 		left -= n + len(s.body)
@@ -205,7 +273,7 @@ func readEnvelope(b []byte, bundle *Bundle, limit int) (checkpointHeader, map[by
 	if err := h.validate(); err != nil {
 		return h, nil, err
 	}
-	if bundle != nil && bundle.ID() != h.Bundle {
+	if bundle != nil && (bundle.ID() != h.Bundle || bundle.start == nil) {
 		return h, nil, fmt.Errorf("world: checkpoint requires its original bundle")
 	}
 	// bytes.Reader implements io.ByteReader, so flate cannot buffer past
@@ -213,7 +281,7 @@ func readEnvelope(b []byte, bundle *Bundle, limit int) (checkpointHeader, map[by
 	stored := bytes.NewReader(b[body:end])
 	z := flate.NewReader(stored)
 	defer z.Close()
-	sections, err := decodeSections(bufio.NewReader(z), limit)
+	sections, err := decodeSections(bufio.NewReader(z), limit, h.sectionLimits(bundle))
 	if err != nil {
 		return h, nil, err
 	}
@@ -223,7 +291,7 @@ func readEnvelope(b []byte, bundle *Bundle, limit int) (checkpointHeader, map[by
 	return h, sections, nil
 }
 
-func decodeSections(r *bufio.Reader, left int) (map[byte][]byte, error) {
+func decodeSections(r *bufio.Reader, left int, limits sectionLimits) (map[byte][]byte, error) {
 	sections := make(map[byte][]byte, len(envelopeTags))
 	for _, want := range envelopeTags {
 		tag, err := r.ReadByte()
@@ -237,7 +305,7 @@ func decodeSections(r *bufio.Reader, left int) (map[byte][]byte, error) {
 		prefix, _ := r.Peek(binary.MaxVarintLen64)
 		size, n := envelopeUint(prefix)
 		left -= 1 + n
-		if n == 0 || left < 0 || size > uint64(left) {
+		if n == 0 || left < 0 || size > uint64(left) || size > limits[tag] {
 			return nil, fmt.Errorf("world: invalid checkpoint section %d length", tag)
 		}
 		r.Discard(n)
