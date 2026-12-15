@@ -120,6 +120,7 @@
         "yaw": 0.0
       },
       "label": "pond",
+      "waterBodyId": "wb_pond",
       "affordances": [
         "inspect",
         "drink"

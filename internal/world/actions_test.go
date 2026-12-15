@@ -155,35 +155,19 @@ func TestRestoreRequiresOneCursorPerPendingCommand(t *testing.T) {
 	}
 }
 
-func TestUnimplementedKindsAreNotPermitted(t *testing.T) {
-	s := islandState(t)
-	for _, tc := range []struct {
-		id     contracts.CommandID
-		action contracts.ActionParams
-	}{
-		{"cmd_eat00001", contracts.ActionParams{EatParams: &contracts.EatParams{ItemType: ptr(contracts.Slug("food.apple"))}}},
-		{"cmd_wait0001", contracts.ActionParams{WaitParams: &contracts.WaitParams{DurationMillis: 1000}}},
-	} {
-		kind := contracts.ActionKind(tc.action.Kind())
-		t.Run(string(kind), func(t *testing.T) {
-			defined := false
-			for _, def := range s.bundle.manifest.Actions {
-				defined = defined || def.Kind == kind
-			}
-			if !defined {
-				t.Fatalf("the island defines no %s action", kind)
-			}
-			c := cmd(string(tc.id), 0, 10)
-			c.Action = tc.action
-			if _, err := contracts.Encode(c); err != nil {
-				t.Fatal(err)
-			}
-			var out StepOutput
-			requireOutcome(t, s.SubmitAction(c, &out), contracts.ActionStatusRejected, contracts.ActionReasonCodeNotPermitted)
-			if got := statuses(out); len(got) != 1 || got[0] != contracts.ActionStatusRejected || s.Entity(c.CreatureID).Activity != nil {
-				t.Fatalf("rejection drafts %v", got)
-			}
-		})
+func TestUndefinedKindIsNotPermitted(t *testing.T) {
+	s := workWorld(t)
+	cmd := workCommand(s, "cmd_wait0001", contracts.ActionParams{WaitParams: &contracts.WaitParams{DurationMillis: 1000}})
+	if _, defined := s.actionDefinition(contracts.ActionKindWait); defined {
+		t.Fatal("work world defines wait")
+	}
+	if _, err := contracts.Encode(cmd); err != nil {
+		t.Fatal(err)
+	}
+	var out StepOutput
+	requireOutcome(t, s.SubmitAction(cmd, &out), contracts.ActionStatusRejected, contracts.ActionReasonCodeNotPermitted)
+	if got := statuses(out); len(got) != 1 || got[0] != contracts.ActionStatusRejected || s.Entity(cmd.CreatureID).Activity != nil {
+		t.Fatalf("rejection drafts %v", got)
 	}
 }
 

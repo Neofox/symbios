@@ -79,6 +79,15 @@ func (a activeAction) harvestDuration(s *State, actor *c.Entity, cmd c.ActionCom
 // before a checkpoint. The next action check deals with those changes.
 func (s *State) validateTiming(a activeAction, cmd c.ActionCommand) error {
 	p, b := cmd.Action, s.bundle
+	marker := p.DrinkParams != nil && p.DrinkParams.TargetEntityID != nil
+	if (a.Drink != nil) != marker || marker && !b.inVolume(a.Drink.Cell) {
+		return fmt.Errorf("world: invalid drink source for %s", a.CommandID)
+	}
+	if marker {
+		if e := s.Entity(*p.DrinkParams.TargetEntityID); e != nil && (e.Kind != c.EntityKindWater || !sameSelection(e.WaterBodyID, &a.Drink.BodyID)) {
+			return fmt.Errorf("world: inconsistent water marker for %s", a.CommandID)
+		}
+	}
 	harvest := needsHarvestTiming(p)
 	if (a.Harvest != nil) != harvest || (a.DigMaterial != nil) != (p.DigParams != nil) || (a.Move != nil) != (p.MoveToParams != nil) {
 		return fmt.Errorf("world: invalid action cursor for %s", a.CommandID)
@@ -86,6 +95,12 @@ func (s *State) validateTiming(a activeAction, cmd c.ActionCommand) error {
 	var target c.Slug
 	var base int64
 	switch a.Kind {
+	case c.ActionKindInspect, c.ActionKindEat, c.ActionKindDrink, c.ActionKindRest, c.ActionKindSleep, c.ActionKindWait:
+		// A founder survives the disappearance of a named plant. Only
+		// recovery can consult it without a prior visibility check.
+		if e := p.EatParams; e == nil || e.TargetEntityID == nil || b.edibleProduct(*e.TargetEntityID) != "" {
+			base = b.personalMillis(p)
+		}
 	case c.ActionKindMoveTo:
 		return nil // restoreMove verifies the timeout and route.
 	case c.ActionKindDig:

@@ -3672,7 +3672,23 @@ export const ObservationFixtures: Readonly<Record<string, T.Observation>> = {
         "targetEntityIds": []
       },
       {
+        "kind": "eat",
+        "targetEntityIds": []
+      },
+      {
+        "kind": "rest",
+        "targetEntityIds": []
+      },
+      {
+        "kind": "sleep",
+        "targetEntityIds": []
+      },
+      {
         "kind": "craft",
+        "targetEntityIds": []
+      },
+      {
+        "kind": "wait",
         "targetEntityIds": []
       },
       {
@@ -9776,6 +9792,7 @@ export const WorldSnapshotFixtures: Readonly<Record<string, T.WorldSnapshot>> = 
           "yaw": 0.0
         },
         "label": "pond",
+        "waterBodyId": "wb_pond",
         "affordances": [
           "inspect",
           "drink"
@@ -10056,7 +10073,8 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
             "affordances": [
               "inspect",
               "drink"
-            ]
+            ],
+            "waterBodyId": "wb_pond"
           },
           {
             "id": "ent_000020",
@@ -11150,7 +11168,8 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
             "affordances": [
               "inspect",
               "drink"
-            ]
+            ],
+            "waterBodyId": "wb_pond"
           },
           {
             "id": "ent_000020",
@@ -11695,7 +11714,8 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
             "affordances": [
               "inspect",
               "drink"
-            ]
+            ],
+            "waterBodyId": "wb_pond"
           },
           {
             "id": "ent_000020",
@@ -12240,7 +12260,8 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
             "affordances": [
               "inspect",
               "drink"
-            ]
+            ],
+            "waterBodyId": "wb_pond"
           },
           {
             "id": "ent_000020",
@@ -12545,7 +12566,8 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
             "affordances": [
               "inspect",
               "drink"
-            ]
+            ],
+            "waterBodyId": "wb_pond"
           },
           {
             "id": "ent_000020",
@@ -13041,7 +13063,8 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
             "affordances": [
               "inspect",
               "drink"
-            ]
+            ],
+            "waterBodyId": "wb_pond"
           },
           {
             "id": "ent_000020",

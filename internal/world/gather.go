@@ -156,17 +156,8 @@ func (a activeAction) completeGather(s *State, actor *c.Entity, cmd c.ActionComm
 	case plan.source != 0:
 		s.drawLitre(plan.source, cmd, out)
 	case o.plant != nil:
-		before := s.projectPlant(o.plant)
-		if _, err := s.gatherPlant(before.OwnerID, stock.ItemType, stock.Quantity); err != nil {
-			out.Err = err
-			return c.ActionReasonCodeInternalError
-		}
-		p, _ := s.plant(before.OwnerID)
-		if after := s.projectPlant(p); !samePublicPlant(before, after) {
-			e := s.blocksChanged(c.BlockChangeCauseGather, nil, nil)
-			e.Plants = newPlantPart()
-			e.Plants.Upserts = append(e.Plants.Upserts, after)
-			emitBlocksChanged(out, cmd, e)
+		if why := s.takeProduct(o.plant.ID, stock, c.BlockChangeCauseGather, cmd, out); why != "" {
+			return why
 		}
 	case o.node != nil:
 		node := o.node

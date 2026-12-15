@@ -68,7 +68,7 @@ var reasonScenarios = map[contracts.ActionReasonCode]reasonScenario{
 	contracts.ActionReasonCodePreconditionFailed: submitScenario("asleep actor", digAction(9, 2, 7), func(_ *testing.T, s *State, _ *contracts.ActionCommand) {
 		s.Entity("ent_000001").Creature.Asleep = true
 	}),
-	contracts.ActionReasonCodeNotPermitted: submitScenario("eat, which the work world does not define", contracts.ActionParams{EatParams: &contracts.EatParams{ItemType: ptr(contracts.Slug("food.apple"))}}, nil),
+	contracts.ActionReasonCodeNotPermitted: submitScenario("wait is undefined in the work world", contracts.ActionParams{WaitParams: &contracts.WaitParams{DurationMillis: 100}}, nil),
 	contracts.ActionReasonCodeExpired: submitScenario("window passed", digAction(9, 2, 7), func(t *testing.T, s *State, c *contracts.ActionCommand) {
 		stepActions(t, s)
 		c.ObservedTick, c.ExpiresAtTick = 0, 0

@@ -246,3 +246,51 @@ func TestW4PlantDiffRecruit(t *testing.T) {
 	}
 	reconstructPlants(t, s, w, out.Events)
 }
+
+func TestW6EatAfterVegetation(t *testing.T) {
+	s := islandState(t)
+	const berry = "ent_000010"
+	placeCreature(t, s, "ent_000001", Cell{265, 18, 252})
+	if _, err := s.gatherPlant(berry, "food.berry", 6); err != nil {
+		t.Fatal(err)
+	}
+	p := c.ActionParams{EatParams: &c.EatParams{TargetEntityID: new(c.EntityID(berry))}}
+	cmd := workCommand(s, "cmd_eatbatch", p)
+	requireOutcome(t, s.SubmitAction(cmd, &StepOutput{}), "accepted", "")
+	step := scheduledSteps(t, s, ActionSystem{})
+	for range 19 {
+		step()
+	}
+	// Simulate a vegetation batch just before the last berry is eaten.
+	out := StepOutput{openingPlants: s.publicPlants()}
+	plant, _ := s.plant(berry)
+	plant.ConditionPermille = 200
+	s.invalidateProjection()
+	requireSoilStep(t, s.emitPlantChanges(&out))
+	out.Events = append(out.Events, step().Events...)
+	growth, eat := blocksChangedIn(t, out, "vegetation"), blocksChangedIn(t, out, "eat")
+	if out.Events[0].Payload.BlocksChangedEvent != growth || out.Events[1].Payload.BlocksChangedEvent != eat || len(eat.Plants.Upserts) != 1 || eat.Plants.Upserts[0].Condition != "wilted" {
+		t.Fatal(eventsJSON(t, out.Events))
+	}
+	requireSoilStep(t, s.StampBlocks(1, growth))
+	for _, edit := range []func(*c.BlocksChangedEvent){
+		func(e *c.BlocksChangedEvent) { e.Plants = nil },
+		func(e *c.BlocksChangedEvent) { e.Plants.Parts = 2 },
+		func(e *c.BlocksChangedEvent) { e.Plants.Upserts = nil; e.Plants.Removed = []c.PlantKey{berry} },
+		func(e *c.BlocksChangedEvent) { e.Plants.Upserts[0].OwnerID = "scn_000001" },
+		func(e *c.BlocksChangedEvent) { e.Plants.Upserts = append(e.Plants.Upserts, s.publicPlants()[1]) },
+		func(e *c.BlocksChangedEvent) { e.Water.Removed = []c.WaterBodyID{"wb_pond"} },
+	} {
+		bad := *eat
+		bad.Plants = new(*eat.Plants)
+		bad.Plants.Upserts = slices.Clone(bad.Plants.Upserts)
+		edit(&bad)
+		if s.StampBlocks(2, &bad) == nil || s.BlocksRevision() != 1 || s.PlantBatchPending() {
+			t.Fatal("invalid eat crossed batch boundary", bad.Plants)
+		}
+	}
+	requireSoilStep(t, s.StampBlocks(2, eat))
+	if s.BlocksRevision() != 2 || s.Entity(berry).Resource.Quantity != 0 || s.StampBlocks(3, growth) == nil {
+		t.Fatal("unexpected publication order")
+	}
+}

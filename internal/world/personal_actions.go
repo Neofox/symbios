@@ -1,0 +1,350 @@
+package world
+
+import (
+	"fmt"
+	"slices"
+
+	c "symbios/generated/go/contracts"
+)
+
+func isPersonal(kind c.ActionKind) bool {
+	switch kind {
+	case c.ActionKindInspect, c.ActionKindEat, c.ActionKindDrink, c.ActionKindRest, c.ActionKindSleep, c.ActionKindWait:
+		return true
+	}
+	return false
+}
+
+func personalTargetID(p c.ActionParams) *c.EntityID {
+	switch {
+	case p.InspectParams != nil:
+		return &p.InspectParams.TargetEntityID
+	case p.EatParams != nil:
+		return p.EatParams.TargetEntityID
+	case p.DrinkParams != nil:
+		return p.DrinkParams.TargetEntityID
+	case p.RestParams != nil:
+		return p.RestParams.TargetEntityID
+	case p.SleepParams != nil:
+		return p.SleepParams.TargetEntityID
+	}
+	return nil
+}
+
+// The clock and immutable selections also price an action during restore.
+// The bank, pack and visible set may have changed since admission.
+func (b *Bundle) personalMillis(p c.ActionParams) int64 {
+	switch {
+	case p.InspectParams != nil:
+		return 1000
+	case p.EatParams != nil:
+		e := p.EatParams
+		if (e.ItemType == nil) == (e.TargetEntityID == nil) {
+			return 0
+		}
+		if e.ItemType != nil && !b.serving(c.ActionKindEat, *e.ItemType) {
+			return 0
+		}
+		return 2000
+	case p.DrinkParams != nil:
+		d := p.DrinkParams
+		if d.TargetEntityID != nil {
+			if d.ItemType != nil || d.Source != nil {
+				return 0
+			}
+		} else {
+			def, _ := b.manifestDefinition(c.ActionKindDrink)
+			if def.Target != c.ActionTargetKindEntityItemOrSource || (d.ItemType == nil) == (d.Source == nil) {
+				return 0
+			}
+			if d.ItemType != nil && !b.serving(c.ActionKindDrink, *d.ItemType) {
+				return 0
+			}
+			if d.Source != nil && !b.inVolume(d.Source.Cell) {
+				return 0
+			}
+		}
+		return drawMillis
+	case p.RestParams != nil:
+		r := p.RestParams
+		def, _ := b.manifestDefinition(c.ActionKindRest)
+		if r.DurationMillis >= 1000 && r.DurationMillis <= 3600000 && (r.TargetEntityID == nil || def.Target == c.ActionTargetKindOptionalEntity) {
+			return r.DurationMillis
+		}
+	case p.SleepParams != nil:
+		ms := p.SleepParams.MaxDurationMillis
+		if ms == nil {
+			return 3600000
+		}
+		if *ms >= 60000 && *ms <= 43200000 {
+			return *ms
+		}
+	case p.WaitParams != nil:
+		ms := p.WaitParams.DurationMillis
+		if ms >= 100 && ms <= 600000 {
+			return ms
+		}
+	}
+	return 0
+}
+
+func (b *Bundle) inVolume(pos c.BlockPos) bool {
+	at := cellOf(pos)
+	return b.start.Inside(at.X, at.Y, at.Z)
+}
+
+func (b *Bundle) serving(kind c.ActionKind, item c.Slug) bool {
+	rule, ok := b.itemRule(item)
+	if !ok {
+		return false
+	}
+	if kind == c.ActionKindEat {
+		return rule.Edible
+	}
+	return kind == c.ActionKindDrink && (item == waterItem || rule.Drinkable != nil && *rule.Drinkable)
+}
+
+// The caller supplies a visible entity from the capped list. As for work
+// at a station, measure reach to the nearest point of its rotated box.
+func (s *State) personalEntity(actor *c.Entity, visible c.ObservedEntity, kind c.ActionKind) c.ActionReasonCode {
+	if !slices.Contains(visible.Affordances, kind) {
+		return c.ActionReasonCodeUnknownTarget
+	}
+	e := s.Entity(visible.EntityID)
+	if kind == c.ActionKindRest || kind == c.ActionKindSleep {
+		if (e.Kind != c.EntityKindFurniture && e.Kind != c.EntityKindStructure && e.Kind != c.EntityKindProp) ||
+			e.Construction != nil && e.Construction.State != c.ConstructionStateComplete {
+			return c.ActionReasonCodeUnknownTarget
+		}
+	}
+	box, err := s.bundle.entityBox(*e)
+	if p, ok := s.plant(c.PlantKey(e.ID)); ok {
+		box, err = s.plantBox(p, s.bundle.species[p.Species].stages[p.Stage]), nil
+	}
+	if err != nil || !s.inHarvestReach(actor.Transform.Position, kind, box) {
+		return c.ActionReasonCodeTargetOutOfRange
+	}
+	if kind == c.ActionKindEat {
+		item := s.bundle.edibleProduct(e.ID)
+		p, ok := s.plant(c.PlantKey(e.ID))
+		if !ok || item == "" || e.Kind != c.EntityKindFlora {
+			return c.ActionReasonCodeUnknownTarget
+		}
+		_, _, why := p.gatherOffer(s.bundle.species[p.Species], item, 1)
+		return why
+	}
+	return ""
+}
+
+func (s *State) planServing(actor *c.Entity, kind c.ActionKind, item c.Slug) ([]c.ItemStack, []c.InventoryChangedEvent, c.ActionReasonCode) {
+	if !s.bundle.serving(kind, item) || item == waterItem && !s.fields.fitsConsumption(1000) {
+		return nil, nil, c.ActionReasonCodePreconditionFailed
+	}
+	return s.planTransfer(actor, []c.ItemStack{{ItemType: item, Quantity: 1}}, nil)
+}
+
+func (s *State) checkPersonal(actor *c.Entity, cmd c.ActionCommand) (int64, c.ActionReasonCode) {
+	return (activeAction{}).admitPersonal(s, actor, cmd)
+}
+
+func (a activeAction) admitPersonal(s *State, actor *c.Entity, cmd c.ActionCommand) (int64, c.ActionReasonCode) {
+	p := cmd.Action
+	kind := c.ActionKind(p.Kind())
+	ms := s.bundle.personalMillis(p)
+	if ms == 0 {
+		return 0, c.ActionReasonCodeInvalidParams
+	}
+	var why c.ActionReasonCode
+	id := personalTargetID(p)
+	switch {
+	case id != nil:
+		why = c.ActionReasonCodeUnknownTarget
+		for _, v := range s.visibleEntities(*actor) {
+			if v.EntityID != *id {
+				continue
+			}
+			if p.DrinkParams != nil {
+				why = a.checkMarker(s, actor, v)
+			} else {
+				why = s.personalEntity(actor, v, kind)
+			}
+			break
+		}
+	case p.EatParams != nil:
+		_, _, why = s.planServing(actor, kind, *p.EatParams.ItemType)
+	case p.DrinkParams != nil:
+		if d := p.DrinkParams; d.Source != nil {
+			_, why = s.checkDraw(actor, *d.Source, kind)
+		} else {
+			_, _, why = s.planServing(actor, kind, *d.ItemType)
+		}
+	}
+	if why != "" {
+		return 0, why
+	}
+	return ms, ""
+}
+
+func (s *State) markerBody(v c.ObservedEntity) *c.WaterBodyID {
+	if v.Kind != c.EntityKindWater || !slices.Contains(v.Affordances, c.ActionKindDrink) {
+		return nil
+	}
+	return s.Entity(v.EntityID).WaterBodyID
+}
+
+// Distance to the decorative pivot never grants a drink. Resolve a visible
+// bank once. A later closer cell cannot replace the accepted surface.
+func (a activeAction) checkMarker(s *State, actor *c.Entity, v c.ObservedEntity) c.ActionReasonCode {
+	body := s.markerBody(v)
+	if body == nil {
+		return c.ActionReasonCodeUnknownTarget
+	}
+	if a.DoneAt != 0 {
+		if a.Drink == nil || a.Drink.BodyID != *body {
+			return c.ActionReasonCodeUnknownTarget
+		}
+		_, why := s.checkDraw(actor, *a.Drink, c.ActionKindDrink)
+		return why
+	}
+	feet, ok := s.feetOf(actor)
+	if !ok {
+		return c.ActionReasonCodeUnknownTarget
+	}
+	water, _ := s.observedWater(actor.Transform.Position, feet)
+	for _, w := range water {
+		if w.BodyID == *body {
+			src := c.WaterSource{BodyID: *body, Cell: w.Nearest}
+			_, why := s.checkVisibleDraw(actor, src, c.ActionKindDrink)
+			if why == "" && a.Drink != nil {
+				*a.Drink = src
+			}
+			return why
+		}
+	}
+	return c.ActionReasonCodeUnknownTarget
+}
+
+func (a activeAction) personalTarget(s *State, cmd c.ActionCommand) *c.Vec3 {
+	if d := cmd.Action.DrinkParams; d != nil {
+		src := d.Source
+		if a.Drink != nil {
+			src = a.Drink
+		}
+		if src != nil {
+			return new(blockCentreOf(s.volume.Spec(), src.Cell))
+		}
+	}
+	return nil
+}
+
+// stepTimed has just revalidated visibility, reach and the entire debit
+// against this tick's state, including earlier actors on this same step.
+func (a activeAction) completePersonal(s *State, actor *c.Entity, cmd c.ActionCommand, out *StepOutput) c.ActionReasonCode {
+	p := cmd.Action
+	var item c.Slug
+	switch {
+	case p.InspectParams != nil:
+		for _, v := range s.visibleEntities(*actor) {
+			if v.EntityID == p.InspectParams.TargetEntityID {
+				out.Emit(EventDraft{
+					ActorID: &cmd.CreatureID, SubjectIDs: []c.EntityID{v.EntityID},
+					CorrelationID: new(c.CorrelationID(cmd.CommandID)),
+					Payload:       c.WorldEventPayload{InspectedEvent: &c.InspectedEvent{Entity: v}},
+				})
+				return ""
+			}
+		}
+		return c.ActionReasonCodeUnknownTarget
+	case p.EatParams != nil:
+		if id := p.EatParams.TargetEntityID; id != nil {
+			return s.takeProduct(c.PlantKey(*id), c.ItemStack{ItemType: s.bundle.edibleProduct(*id), Quantity: 1}, c.BlockChangeCauseEat, cmd, out)
+		}
+		item = *p.EatParams.ItemType
+	case p.DrinkParams != nil:
+		d := p.DrinkParams
+		if d.ItemType == nil {
+			src := d.Source
+			if a.Drink != nil {
+				src = a.Drink
+			}
+			slot, why := s.checkDraw(actor, *src, c.ActionKindDrink)
+			if why != "" {
+				return why
+			}
+			s.drawLitre(slot, cmd, out)
+			return ""
+		}
+		item = *d.ItemType
+	default:
+		return ""
+	}
+	items, changes, why := s.planServing(actor, a.Kind, item)
+	if why != "" {
+		return why
+	}
+	if item == waterItem {
+		s.fields.ConsumedML += 1000
+	}
+	s.commitInventory(actor, items)
+	s.emitInventory(out, cmd, changes)
+	return ""
+}
+
+func (s *State) checkSleepCursor(a activeAction) error {
+	actor := s.Entity(a.CreatureID)
+	asleep := a.Kind == c.ActionKindSleep && s.Commands.record(a.CommandID).Outcome.Status == c.ActionStatusRunning
+	if actor != nil && actor.Creature != nil && actor.Creature.Asleep != asleep {
+		return fmt.Errorf("world: inconsistent sleep for %s", a.CommandID)
+	}
+	return nil
+}
+
+// Use the same capped visible set, unrounded geometry and actual transfer
+// feasibility at observation and admission. Waiting, sleep and rest also
+// work in place.
+func (s *State) personalTargets(actor *c.Entity, kind c.ActionKind, visible []c.ObservedEntity, banks []c.WaterBodyID) ([]c.EntityID, bool) {
+	targets := []c.EntityID{}
+	if kind == c.ActionKindWait {
+		return targets, true
+	}
+	def, _ := s.actionDefinition(kind)
+	if kind == c.ActionKindRest && def.Target != c.ActionTargetKindOptionalEntity {
+		return targets, true
+	}
+	for _, v := range visible {
+		if kind == c.ActionKindDrink {
+			body := s.markerBody(v)
+			if body == nil || !slices.Contains(banks, *body) {
+				continue
+			}
+		} else if s.personalEntity(actor, v, kind) != "" {
+			continue
+		}
+		targets = append(targets, v.EntityID)
+		if len(targets) == maxActionTargets {
+			break
+		}
+	}
+	if len(targets) != 0 || kind == c.ActionKindSleep || kind == c.ActionKindRest {
+		return targets, true
+	}
+	if kind == c.ActionKindInspect {
+		return targets, false
+	}
+	if kind == c.ActionKindDrink {
+		if def.Target != c.ActionTargetKindEntityItemOrSource {
+			return targets, false
+		}
+		if len(banks) > 0 {
+			return targets, true
+		}
+	}
+	if actor.Inventory != nil {
+		for _, it := range actor.Inventory.Items {
+			if _, _, why := s.planServing(actor, kind, it.ItemType); why == "" {
+				return targets, true
+			}
+		}
+	}
+	return targets, false
+}

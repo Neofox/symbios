@@ -211,6 +211,7 @@ var checkpointDecoders = json.WithUnmarshalers(json.JoinUnmarshalers(
 	json.UnmarshalFunc(decodeCheckpointContract[contracts.ActionOutcome]),
 	json.UnmarshalFunc(decodeCheckpointContract[contracts.BlockChunk]),
 	json.UnmarshalFunc(decodeCheckpointContract[contracts.WaterBody]),
+	json.UnmarshalFunc(decodeCheckpointContract[contracts.WaterSource]),
 ))
 
 // RestoreCheckpoint restores format 16 against the exact installed bundle and

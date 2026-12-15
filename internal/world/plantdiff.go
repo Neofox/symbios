@@ -99,9 +99,15 @@ func (s *State) stampPlantPart(seq c.EventSeq, e *c.BlocksChangedEvent) error {
 	}
 	switch e.Cause {
 	case c.BlockChangeCauseVegetation:
-	case c.BlockChangeCauseClear, c.BlockChangeCauseGather:
+	case c.BlockChangeCauseClear, c.BlockChangeCauseGather, c.BlockChangeCauseEat:
 		if p.Parts != 1 || len(p.Removed)+len(p.Upserts) != 1 || (e.Cause == c.BlockChangeCauseClear) != (len(p.Removed) == 1) {
 			return fmt.Errorf("world: invalid plant action")
+		}
+		if e.Cause == c.BlockChangeCauseEat {
+			owner := p.Upserts[0].OwnerID
+			if sceneryIDPattern.MatchString(string(owner)) || s.bundle.edibleProduct(c.EntityID(owner)) == "" {
+				return fmt.Errorf("world: invalid meal owner %s", owner)
+			}
 		}
 	default:
 		return fmt.Errorf("world: unexpected plant edits for %s", e.Cause)

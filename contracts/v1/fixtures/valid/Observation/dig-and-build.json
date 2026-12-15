@@ -949,7 +949,23 @@
       "targetEntityIds": []
     },
     {
+      "kind": "eat",
+      "targetEntityIds": []
+    },
+    {
+      "kind": "rest",
+      "targetEntityIds": []
+    },
+    {
+      "kind": "sleep",
+      "targetEntityIds": []
+    },
+    {
       "kind": "craft",
+      "targetEntityIds": []
+    },
+    {
+      "kind": "wait",
       "targetEntityIds": []
     },
     {

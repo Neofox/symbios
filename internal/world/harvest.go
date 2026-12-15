@@ -149,3 +149,45 @@ func (s *State) LabHarvestBalance() (mass, nutrients, seeds int64, err error) {
 	}
 	return s.plants.HarvestedMass, s.plants.HarvestedNutrients, seeds, s.checkPlantBalance()
 }
+
+// A named founder pins its species. A direct meal is unambiguous only if
+// that whole profile has one edible gather product. A stage change or
+// depleted stock cannot silently switch the creature to another crop.
+func (b *Bundle) edibleProduct(id c.EntityID) c.Slug {
+	founder := b.founders[c.PlantKey(id)]
+	if founder == nil {
+		return ""
+	}
+	var item c.Slug
+	for _, y := range b.species[founder.Species].Yields {
+		if y.Mode == c.PlantYieldModeGather && b.serving(c.ActionKindEat, y.ItemType) {
+			if item != "" || b.toolMillis(c.ActionKindGather, y.ItemType, nil, y.DurationMs) == 0 {
+				return ""
+			}
+			item = y.ItemType
+		}
+	}
+	return item
+}
+
+// Gathering and eating pay the same live plant. The exact named entity
+// changes even within one public band, when no block edit is necessary.
+func (s *State) takeProduct(id c.PlantKey, stock c.ItemStack, cause c.BlockChangeCause, cmd c.ActionCommand, out *StepOutput) c.ActionReasonCode {
+	p, ok := s.plant(id)
+	if !ok {
+		return c.ActionReasonCodeUnknownTarget
+	}
+	before := s.projectPlant(p)
+	if _, err := s.gatherPlant(id, stock.ItemType, stock.Quantity); err != nil {
+		out.Err = err
+		return c.ActionReasonCodeInternalError
+	}
+	p, _ = s.plant(id)
+	if after := s.projectPlant(p); !samePublicPlant(before, after) {
+		e := s.blocksChanged(cause, nil, nil)
+		e.Plants = newPlantPart()
+		e.Plants.Upserts = append(e.Plants.Upserts, after)
+		emitBlocksChanged(out, cmd, e)
+	}
+	return ""
+}

@@ -13,14 +13,15 @@ import (
 // is the tick a timed action completes; for move_to it is the timeout tick,
 // which stepMove enforces itself. Move is set exactly for move_to.
 type activeAction struct {
-	CreatureID  contracts.EntityID   `json:"creatureId"`
-	CommandID   contracts.CommandID  `json:"commandId"`
-	Kind        contracts.ActionKind `json:"kind"`
-	AcceptedAt  contracts.Tick       `json:"acceptedAt"`
-	DoneAt      contracts.Tick       `json:"doneAt"`
-	DigMaterial *uint16              `json:"digMaterial,omitzero"` // accepted material index, only for dig
-	Harvest     *harvestTiming       `json:"harvest,omitzero"`
-	Move        *activeMove          `json:"move,omitempty"`
+	CreatureID  contracts.EntityID     `json:"creatureId"`
+	CommandID   contracts.CommandID    `json:"commandId"`
+	Kind        contracts.ActionKind   `json:"kind"`
+	AcceptedAt  contracts.Tick         `json:"acceptedAt"`
+	DoneAt      contracts.Tick         `json:"doneAt"`
+	DigMaterial *uint16                `json:"digMaterial,omitzero"` // accepted material index, only for dig
+	Drink       *contracts.WaterSource `json:"drink,omitzero"`       // surface resolved from a named water marker
+	Harvest     *harvestTiming         `json:"harvest,omitzero"`
+	Move        *activeMove            `json:"move,omitempty"`
 }
 
 // actionHandler is one kind's rules. admit runs after the generic checks and
@@ -38,6 +39,12 @@ type actionHandler struct {
 // refused not_permitted, even when the manifest defines it.
 func (a activeAction) handler() (actionHandler, bool) {
 	switch a.Kind {
+	case contracts.ActionKindInspect, contracts.ActionKindEat, contracts.ActionKindDrink, contracts.ActionKindRest, contracts.ActionKindSleep, contracts.ActionKindWait:
+		admit := (*State).checkPersonal
+		if a.Drink != nil {
+			admit = a.admitPersonal
+		}
+		return actionHandler{admit: admit, complete: a.completePersonal, target: a.personalTarget}, true
 	case contracts.ActionKindMoveTo:
 		return actionHandler{admit: admitMove}, true
 	case contracts.ActionKindCraft:
@@ -75,13 +82,14 @@ func (t *Bundle) manifestDefinition(kind contracts.ActionKind) (contracts.Action
 	return contracts.ActionDefinition{}, false
 }
 
-// actionActor is the generic actor check: a known creature that is awake.
-func (s *State) actionActor(id contracts.EntityID) (*contracts.Entity, contracts.ActionReasonCode) {
+// Only running sleep can own the asleep flag. While it runs, the busy
+// check governs competing commands and the action advances normally.
+func (s *State) actionActor(id contracts.EntityID, runningSleep bool) (*contracts.Entity, contracts.ActionReasonCode) {
 	actor := s.Entity(id)
 	if actor == nil || actor.Kind != contracts.EntityKindCreature || actor.Creature == nil {
 		return nil, contracts.ActionReasonCodeUnknownCreature
 	}
-	if actor.Creature.Asleep {
+	if actor.Creature.Asleep && !runningSleep {
 		return nil, contracts.ActionReasonCodePreconditionFailed
 	}
 	return actor, ""
@@ -151,11 +159,17 @@ func (s *State) submitAction(cmd contracts.ActionCommand, out *StepOutput, pause
 		if paused {
 			return contracts.ActionReasonCodeWorldPaused, false
 		}
-		actor, reason := s.actionActor(cmd.CreatureID)
+		// A running sleep owns the flag. The normal busy and replacement
+		// checks below still apply, and only acceptance can wake the actor.
+		sleeping := busy && s.actions[i].Kind == contracts.ActionKindSleep && s.Commands.record(s.actions[i].CommandID).Outcome.Status == contracts.ActionStatusRunning
+		actor, reason := s.actionActor(cmd.CreatureID, sleeping)
 		if reason != "" {
 			return reason, false
 		}
 		def, defined := s.actionDefinition(kind)
+		if d := cmd.Action.DrinkParams; d != nil && d.TargetEntityID != nil {
+			a.Drink = &contracts.WaterSource{}
+		}
 		if needsHarvestTiming(cmd.Action) {
 			a.Harvest = &harvestTiming{}
 		}
@@ -233,7 +247,7 @@ func (ActionSystem) Dirty(*State) []int { return nil }
 func (ActionSystem) Spec() SystemSpec {
 	all := []Facet{FacetEntities, FacetActions, FacetCommands, FacetBlocks, FacetLiquids, FacetScenery, FacetFields, FacetVegetation}
 	return SystemSpec{Version: 6, After: []string{"weather", "rain", "liquids", "vegetation", "resources", "workshop"}, Reads: append(all, FacetWeather), Writes: all,
-		Emits: []string{"action_status_changed", "blocks_changed", "inventory_changed", "resource_changed", "entity_created", "station_job_changed", "water_transferred"}}
+		Emits: []string{"action_status_changed", "blocks_changed", "inventory_changed", "resource_changed", "entity_created", "station_job_changed", "water_transferred", "inspected"}}
 }
 
 func (ActionSystem) Step(s *State, out *StepOutput) {
@@ -263,7 +277,7 @@ func (s *State) stepTimed(a *activeAction, out *StepOutput) bool {
 	rec := s.Commands.mut(a.CommandID)
 	h, _ := a.handler()
 	rec.Outcome.Progress = min(1, float64(s.Tick-a.AcceptedAt)/float64(a.DoneAt-a.AcceptedAt))
-	actor, reason := s.actionActor(a.CreatureID)
+	actor, reason := s.actionActor(a.CreatureID, a.Kind == contracts.ActionKindSleep && rec.Outcome.Status == contracts.ActionStatusRunning)
 	if reason != "" {
 		s.finishAction(a.CommandID, contracts.ActionStatusFailed, reason, out)
 		return true
@@ -280,6 +294,7 @@ func (s *State) stepTimed(a *activeAction, out *StepOutput) bool {
 		}
 	}
 	if starting {
+		actor.Creature.Asleep = a.Kind == contracts.ActionKindSleep
 		actor.Creature.HeldItem = copyPtr(selectedTool(rec.Command.Action))
 		phase := contracts.ActionPhasePerform
 		rec.Outcome.Phase = &phase
@@ -303,6 +318,8 @@ func (s *State) stepTimed(a *activeAction, out *StepOutput) bool {
 		actor.Activity.TargetEntityID = copyPtr(p.StationEntityID)
 	} else if p := rec.Command.Action.WaterParams; p != nil {
 		actor.Activity.TargetEntityID = copyPtr(p.TargetEntityID)
+	} else {
+		actor.Activity.TargetEntityID = copyPtr(personalTargetID(rec.Command.Action))
 	}
 	return false
 }
@@ -325,9 +342,13 @@ func (s *State) transitionAction(id contracts.CommandID, status contracts.Action
 // finishAction ends a command and clears its creature's Activity.
 func (s *State) finishAction(id contracts.CommandID, status contracts.ActionStatus, reason contracts.ActionReasonCode, out *StepOutput) {
 	s.transitionAction(id, status, reason, out)
-	actor := s.Entity(s.Commands.record(id).Command.CreatureID)
+	rec := s.Commands.record(id)
+	actor := s.Entity(rec.Command.CreatureID)
 	if actor != nil {
 		if actor.Creature != nil {
+			if rec.Command.Action.SleepParams != nil {
+				actor.Creature.Asleep = false
+			}
 			actor.Creature.HeldItem = nil
 		}
 		if actor.Activity != nil && actor.Activity.CommandID == id {
@@ -369,6 +390,9 @@ func (s *State) restoreActions(actions []activeAction) error {
 			}
 			reserved[*p.StationEntityID] = true
 		}
+		if err := s.checkSleepCursor(a); err != nil {
+			return err
+		}
 		if err := s.validateActionStatus(a, rec); err != nil {
 			return err
 		}
@@ -387,6 +411,15 @@ func (s *State) restoreActions(actions []activeAction) error {
 	for _, id := range s.Commands.order {
 		if pending := s.Commands.record(id).pending(); pending && !seen[id] {
 			return fmt.Errorf("world: pending command %s has no action cursor", id)
+		}
+	}
+	for _, id := range s.order {
+		e := s.Entity(id)
+		if e.Creature == nil || !e.Creature.Asleep {
+			continue
+		}
+		if e.Activity == nil || !seen[e.Activity.CommandID] || s.Commands.record(e.Activity.CommandID).Command.CreatureID != id {
+			return fmt.Errorf("world: asleep creature %s has no running sleep", id)
 		}
 	}
 	s.actions = actions
@@ -434,6 +467,9 @@ func (s *State) validateActionStatus(a activeAction, rec *CommandRecordState) er
 		}
 		if p := rec.Command.Action.CraftParams; act != nil && p != nil && !sameSelection(act.TargetEntityID, p.StationEntityID) {
 			return fmt.Errorf("world: invalid station target for %s", a.CommandID)
+		}
+		if act != nil && isPersonal(a.Kind) && (!sameSelection(act.TargetEntityID, personalTargetID(rec.Command.Action)) || !sameSelection(act.TargetPosition, a.personalTarget(s, rec.Command))) {
+			return fmt.Errorf("world: invalid personal target for %s", a.CommandID)
 		}
 		if act != nil && (a.Kind == contracts.ActionKindPlant || a.Kind == contracts.ActionKindWater) {
 			var id *contracts.EntityID

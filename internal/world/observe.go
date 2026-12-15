@@ -77,8 +77,8 @@ func observe(s *State, id contracts.EntityID) (contracts.Observation, observeCos
 	obs.Blocks.Nearest, cost.Pages = s.nearestMaterials(from)
 	obs.Scenery, cost.Props = s.observedScenery(&self)
 	obs.Water, cost.WaterColumns = s.observedWater(from, feet)
-	s.projectWaterSources(e, obs.Water)
-	obs.AvailableActions = s.availableActions(e, visible, obs.Blocks.Nearby)
+	banks := s.projectWaterSources(e, obs.Water)
+	obs.AvailableActions = s.availableActions(e, visible, obs.Blocks.Nearby, banks)
 	return obs, cost, nil
 }
 
@@ -442,6 +442,16 @@ func (s *State) visibleEntities(self contracts.Entity) []contracts.ObservedEntit
 	limit := max(0, min(len(found), int(rules.MaxVisibleEntities), maxVisibleEntities))
 	out := make([]contracts.ObservedEntity, 0, limit)
 	for _, r := range found[:limit] {
+		e := s.Entity(r.entity.EntityID)
+		if e.PlacedItemType != nil {
+			if _, station := s.bundle.workshop.stations[*e.PlacedItemType]; station {
+				state := contracts.ObservedStationStateIdle
+				if e.Job != nil {
+					state = contracts.ObservedStationState(e.Job.State)
+				}
+				r.entity.StationState = &state
+			}
+		}
 		if root, ok := s.RootAt(r.entity.EntityID); ok {
 			r.entity.PlantCondition = new(plantCondition(root.ConditionPermille))
 		}
@@ -479,7 +489,7 @@ func (s *State) placeable(inv *contracts.Inventory) []contracts.Slug {
 // gather lists only visible, currently gatherable entities. Place requires
 // at least one carried object from the workshop catalog. Plant and water
 // require a usable bed in this observation.
-func (s *State) availableActions(actor *contracts.Entity, visible []contracts.ObservedEntity, nearby []contracts.ObservedBlock) []contracts.AvailableAction {
+func (s *State) availableActions(actor *contracts.Entity, visible []contracts.ObservedEntity, nearby []contracts.ObservedBlock, banks []contracts.WaterBodyID) []contracts.AvailableAction {
 	inv := actor.Inventory
 	out := []contracts.AvailableAction{}
 	for _, kind := range contracts.ActionKindValues {
@@ -494,6 +504,13 @@ func (s *State) availableActions(actor *contracts.Entity, visible []contracts.Ob
 			continue
 		}
 		targets := []contracts.EntityID{}
+		if isPersonal(kind) {
+			var usable bool
+			targets, usable = s.personalTargets(actor, kind, visible, banks)
+			if !usable {
+				continue
+			}
+		}
 		if kind == contracts.ActionKindPlant && !s.canPlantNearby(actor, nearby) {
 			continue
 		}

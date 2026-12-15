@@ -90,6 +90,9 @@ func NewState(bundle *Bundle, initial []contracts.Entity) (*State, error) {
 	}
 	s.initWeather()
 	for _, e := range initial {
+		if e.Creature != nil && e.Creature.Asleep {
+			return nil, fmt.Errorf("world: initial creature %s is asleep", e.ID)
+		}
 		if e.Job != nil {
 			return nil, fmt.Errorf("world: initial entity %s carries a station job", e.ID)
 		}
@@ -127,6 +130,9 @@ func (s *State) TimeOfDay() float64 {
 
 // Insert requires an explicit founder for new named flora.
 func (s *State) Insert(e contracts.Entity) error {
+	if e.Creature != nil && e.Creature.Asleep {
+		return fmt.Errorf("world: cannot insert asleep creature %s", e.ID)
+	}
 	if itemCount(e.Inventory, waterItem) != 0 {
 		return fmt.Errorf("world: cannot insert raw water on %s", e.ID)
 	}
@@ -415,7 +421,7 @@ func (s *State) StampBlocks(seq contracts.EventSeq, e *contracts.BlocksChangedEv
 	if rev <= s.blocksRevision {
 		return fmt.Errorf("world: blocks_changed seq %d is not above the block revision %d", seq, s.blocksRevision)
 	}
-	if e.Plants != nil || e.Cause == contracts.BlockChangeCauseVegetation || s.PlantBatchPending() {
+	if e.Plants != nil || e.Cause == contracts.BlockChangeCauseVegetation || e.Cause == contracts.BlockChangeCauseEat || s.PlantBatchPending() {
 		if err := s.stampPlantPart(seq, e); err != nil {
 			return err
 		}

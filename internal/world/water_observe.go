@@ -98,23 +98,35 @@ func (s *State) waterMaterial() (uint16, bool) {
 	return 0, false
 }
 
-// The unrounded nearest visible position is the advertised choice. A
-// non-gatherable body remains visible, with no inventory source.
-func (s *State) projectWaterSources(actor *contracts.Entity, visible []contracts.ObservedWater) {
+// A direct drink takes no space in the pack. Check both actions against
+// the unrounded nearest visible cell and report the usable drinking banks.
+func (s *State) projectWaterSources(actor *contracts.Entity, visible []contracts.ObservedWater) []contracts.WaterBodyID {
 	if len(visible) == 0 {
-		return
+		return nil
 	}
-	def, _ := s.actionDefinition(contracts.ActionKindGather)
-	if def.Target != contracts.ActionTargetKindEntitySceneryOrSource {
-		return
+	gather, _ := s.actionDefinition(contracts.ActionKindGather)
+	drink, canDrink := s.actionDefinition(contracts.ActionKindDrink)
+	canGather := gather.Target == contracts.ActionTargetKindEntitySceneryOrSource
+	if canGather {
+		_, _, why := s.planWaterCredit(actor)
+		canGather = why == ""
 	}
-	if _, _, why := s.planWaterCredit(actor); why != "" {
-		return
-	}
+	var banks []contracts.WaterBodyID
 	for i, w := range visible {
 		source := contracts.WaterSource{BodyID: w.BodyID, Cell: w.Nearest}
-		if _, why := s.checkVisibleDraw(actor, source, contracts.ActionKindGather); why == "" {
-			visible[i].Source = &source
+		if canDrink {
+			if _, why := s.checkVisibleDraw(actor, source, contracts.ActionKindDrink); why == "" {
+				banks = append(banks, w.BodyID)
+				if drink.Target == contracts.ActionTargetKindEntityItemOrSource {
+					visible[i].Source = &source
+				}
+			}
+		}
+		if canGather && visible[i].Source == nil {
+			if _, why := s.checkVisibleDraw(actor, source, contracts.ActionKindGather); why == "" {
+				visible[i].Source = &source
+			}
 		}
 	}
+	return banks
 }

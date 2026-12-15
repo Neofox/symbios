@@ -35,7 +35,7 @@ func (m *activeMove) plan(n *Navigation, from contracts.Vec3, target walkTarget,
 // walkActor is the actor check while walking: a known creature, awake and
 // able to move.
 func (s *State) walkActor(id contracts.EntityID) (*contracts.Entity, contracts.ActionReasonCode) {
-	actor, reason := s.actionActor(id)
+	actor, reason := s.actionActor(id, false)
 	if reason != "" {
 		return nil, reason
 	}

@@ -511,9 +511,9 @@ func TestCheckpoint16Island(t *testing.T) {
 		tick contracts.Tick
 		hash string
 	}{
-		{0, "01fdc422991cf9a4abf869af9049f0c15edd770062a5598118374201687bcc5b"},
-		{3001, "9f096df9a94698e9b3ef4719c94e46e54986104e21095f15b988a52451e4645a"},
-		{12000, "7b9622cbe535a07de5d5e02df45c297e75a705a549952947acaa22e8f25a95cb"},
+		{0, "42c8be3b43d333821a7c6e7a1f5c1501b5ad1951ee0d40af8c7a25b4396457f1"},
+		{3001, "e17ee471466c38c420e1dd46dd25ca3760d75e2dfdddbeed725d40b0de767e61"},
+		{12000, "daec7e30226149007ef9f4e74e898fbb2227cf7bdcc6b74cdeedcf6b4ae093cc"},
 	} {
 		for s.Tick < tc.tick {
 			out, err := k.Step(s)
