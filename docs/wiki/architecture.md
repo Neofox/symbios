@@ -28,15 +28,15 @@ Live actions come from command files today. The standalone TypeScript Mind can p
 
 ## What survives a restart
 
-The pre-W6 comparison uses protocol 8.0.0, checkpoint 14 and actions law 5. Checkpoint 15 follows in the same delivery. Recovery requires the exact protocol, format, bundle and system schedule. Start a fresh store after any of them changes.
+The island uses [checkpoint 15](/source/docs/adr/0019-checkpoint-15.md.txt), protocol 8.0.0 and actions law 5. Start a fresh store after a change to the format, protocol, bundle or system schedule. Format 14 saves cannot be reopened here.
 
 Go saves the material of a dig in progress and any credit toward a node’s next item. Loading a save never generates fresh deposits. Go also checks a pending gather’s duration against the plant and product when the owner is known. A crop can wither while work is under way. The world can still restart, and the gather fails without adding anything to inventory.
 
 Choose a store:
 
 - **Memory**, the default without a database URL. History ends with the process.
-- **File**, with `SYMBIOS_STORE=file` and `SYMBIOS_STORE_DIR`. It keeps three checkpoints and a journal, and can recover a torn final write.
-- **PostgreSQL**, with `SYMBIOS_DATABASE_URL`. Writes use the connection that holds the world’s writer lock.
+- **File**, with `SYMBIOS_STORE=file` and `SYMBIOS_STORE_DIR`. It keeps three `.ckpt` files and a journal. If it finds an old `.json` checkpoint it stops before repairing a torn write or deleting any files.
+- **PostgreSQL**, with `SYMBIOS_DATABASE_URL`. Each row holds the same binary format as a file checkpoint. Writes use the connection that holds the world’s writer lock.
 
 Go commits a tick’s events, command records and any due checkpoint together. On restart it loads the latest checkpoint, replays the logged tail, checks that the regenerated events match, then starts a new epoch. `SYMBIOS_CHECKPOINT_EVERY_TICKS` trades replay time against data written.
 

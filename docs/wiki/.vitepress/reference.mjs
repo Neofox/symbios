@@ -6,6 +6,9 @@ const worldFile = 'worlds/island/manifest.json'
 const assetFile = 'assets/runtime/manifest.json'
 const replayFile = 'contracts/v1/fixtures/streams/breach-the-lake.jsonl'
 const resilience = [
+  ['docs/adr/0019-checkpoint-15.md', 'Checkpoint 15 encoding and recovery rules'],
+  ['docs/superpowers/evidence/2026-12-15-checkpoint-15/stores.md', 'File store measurements and the two walks resumed from checkpoint 15'],
+  ['docs/superpowers/evidence/2026-12-15-checkpoint-15/testdata/resume_test.go', 'Check World Lab resume digests against both save formats'],
   ['docs/superpowers/evidence/2026-12-15-pre-w6/walk.md', 'Six ingredients in one walk, inventory gains and restart evidence'],
   ['docs/superpowers/evidence/2026-12-15-pre-w6/walk.jsonl', 'Ten commands from spawn to the last harvest'],
   ['docs/adr/0018-pre-w6.md', 'Building in sight, harvest timing and the pre-W6 island'],
@@ -142,7 +145,7 @@ function buildReference(root) {
   const assets = JSON.parse(read(assetFile)).assets
   const observation = execFileSync('mise', ['exec', '--', 'go', 'run', './docs/wiki/observe'], { cwd: root, encoding: 'utf8' })
   const obs = JSON.parse(observation)
-  // The installed schedule, save format and opening census, for diagrams and the home page.
+  // The installed schedule and opening census for diagrams and the home page.
   const facts = execFileSync('mise', ['exec', '--', 'go', 'run', './docs/wiki/observe', '-facts'], { cwd: root, encoding: 'utf8' })
   writeChanged(join(root, 'docs/wiki/.generated/facts.json'), facts)
   const offered = new Set(obs.availableActions.map(a => a.kind))

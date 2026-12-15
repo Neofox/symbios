@@ -79,7 +79,7 @@ Draining the valleys and widening the map, in separate experiment plots, kept th
 | --- | --- | --- |
 | Ecology | Plants live on their own. The basin gate is open. | Show clearing recovery and established offspring under the original W4 criteria. |
 | Crafting | The creature can harvest six ingredients and use [hand crafting](/recipes). | Complete all fourteen chains from a fresh island, including cloth, bread and dye. |
-| Persistence | PostgreSQL and the file store save events, commands and checkpoints together. A restart replays to the same state. | A recoverable seven-day run on the host machine. |
+| Persistence | PostgreSQL and the file store use [checkpoint 15](/architecture#what-survives-a-restart). The [harvest and mining walks](/source/docs/superpowers/evidence/2026-12-15-checkpoint-15/stores.md.txt) both resumed mid-action and reached the same state. | A recoverable seven-day run on the host machine. |
 | World Lab | Probes, pause, step, speed-up, replay and population charts. | Charts for every field and forks of any run. |
 | Creature | Sees local cues and runs scripted actions. A standalone Mind can propose plans. | A self-chosen goal that survives a restart and guides another action. |
 | Observer | The island and creature render live from the stream. | Show what happened since a visit, and the creature’s intentions and journal. |

@@ -14,6 +14,8 @@ After `mise install` and `pnpm install --frozen-lockfile`, run `mise exec -- sh 
 
 **15 December 2026 · [Six ingredients in one walk](docs/superpowers/evidence/2026-12-15-pre-w6/walk.md).** From spawn the creature followed the [south trail](docs/superpowers/evidence/2026-12-15-pre-w6/viewer.md) to mushrooms, herbs, flax and wheat. It gathered both kinds of seed and cleared those same plants for fibre and grain. All six items were in inventory by tick 2,031. This proves one opening harvest. W6 still has to demonstrate all fourteen crafting chains.
 
+**15 December 2026 · [Smaller checkpoints](docs/superpowers/evidence/2026-12-15-checkpoint-15/stores.md).** In six simulated minutes on the same island, the file store wrote 16.2 MB of periodic checkpoints at the default interval, down from 3.33 GB. A tick that saved the world took 15.59 ms on average, down from 47.33 ms. Both runs reopened to the expected state.
+
 **14 December 2026 · [W5 geology and gathering](docs/reviews/2026-12-14-geology.md).** The scripted creature mined an iron seam, made a mosaic and found the cut empty a season later. A separate [two-year experiment](docs/superpowers/evidence/2026-12-14-w5/scarcity.md) recorded four twig harvests and 116 shortages.
 
 In the [five-climate basin comparison](docs/reviews/2026-12-14-ground-comparison.md), buried layers had no measurable effect while the surface stayed intact. Removing one grass block added 19–29 days of standing water at that spot over three years. Only one of ten cuts met the clearing’s succession criteria. None of the 30 runs passed the full forest check. The W4 gate remains open.
@@ -37,7 +39,7 @@ In World Lab, [follow a carrot and its fertile offspring](docs/wiki/lab.md#follo
 The historical [W3.1 checks](docs/superpowers/plans/2026-12-12-world-3-1-foundation.md#final-review-and-verification) matched W3 across 96 CSVs and 24 event digests. Water and nutrients balanced at every one of 28,517 samples. The repeat covered ten controlled cases, two years in the alternate basins and 60,000 ticks on Genesis Island.
 
 - [W3.1](docs/superpowers/plans/2026-12-12-world-3-1-foundation.md) requires regional weather and ground fields in every world. The Go kernel runs the same laws for live ticks, recovery and private experiments.
-- **[Pre-W6](docs/adr/0018-pre-w6.md) uses protocol 8.0.0 and actions law 5.** The measured revision uses checkpoint 14. [Checkpoint 15](docs/superpowers/plans/2026-12-15-checkpoint-15.md) follows in the same delivery. Deploy the runtime, mind and viewer together with block format 2. Reload open viewers. The runtime refuses incompatible saves. Start fresh with an empty file store or a new PostgreSQL database. [Recovery rules](contracts/README.md#compatibility-policy)
+- **Start a fresh store for [checkpoint 15](docs/adr/0019-checkpoint-15.md).** The [pre-W6 island](docs/adr/0018-pre-w6.md) uses protocol 8.0.0 and actions law 5. Deploy the runtime, mind and viewer together with block format 2. Reload open viewers. Format 14 files and PostgreSQL rows cannot be migrated. Keep old saves with their original runtime and bundle. [Recovery rules](contracts/README.md#compatibility-policy)
 - The [world-first roadmap](docs/superpowers/plans/2026-12-10-world-first.md) covers the block world, durable history, weather and hydrology. The [W4 record](docs/superpowers/plans/2026-12-12-world-4-calibration.md) separates calibration from release evidence.
 - The creature mind is **not wired up yet**. The mind service exists and works standalone, but the runtime does not call it in production, so the creature currently acts from scripted command files only.
 
@@ -80,7 +82,7 @@ mise exec -- pnpm --filter @symbios/web dev
 
 To use local PostgreSQL, copy `.env.example` to a new `.env` if needed, configure the local password and start the database with `docker compose -f infra/compose.yaml --env-file .env up -d`. Set `SYMBIOS_DATABASE_URL` in the runtime shell to a fresh database before launching Go. Each running world uses one dedicated PostgreSQL writer connection in addition to the read pool. Keep credentials out of Git.
 
-For a durable file store, start with a fresh directory and leave `SYMBIOS_DATABASE_URL` unset. The checkpoint interval accepts 1–600 ticks. At 10 Hz the default of 10 saves once a second. A 600-tick interval saves once a minute and reduces serialized checkpoint traffic by a factor of 60 at equal snapshot size. A restart can then replay up to 599 ticks of journaled history. Quiet ticks after the last durable record can be lost on a crash. The file store retains three checkpoints and keeps its event journal.
+For a durable file store, start with a fresh directory and leave `SYMBIOS_DATABASE_URL` unset. The checkpoint interval accepts 1–600 ticks. At 10 Hz the default of 10 saves once a second. A 600-tick interval saves once a minute and reduces serialized checkpoint traffic by a factor of 60 at equal snapshot size. A restart can then replay up to 599 ticks of journaled history. Quiet ticks after the last durable record can be lost on a crash. The file store retains the newest three `checkpoints/<tick>.ckpt` files under the world ID and keeps its `journal.jsonl`.
 
 ```sh
 mkdir -p .data
@@ -90,7 +92,7 @@ SYMBIOS_STORE=file SYMBIOS_STORE_DIR="$store" \
   SYMBIOS_CHECKPOINT_EVERY_TICKS=600 mise exec -- go run ./cmd/runtime
 ```
 
-Keep the chosen directory path for subsequent restarts. If startup rejects a damaged journal, preserve the whole directory before investigating. See the [W5 checkpoint and recovery measurements](docs/reviews/2026-12-14-geology.md#cost-on-the-same-host).
+Reuse that directory on subsequent restarts. If startup finds a legacy `.json` checkpoint, even alongside `.ckpt` files, it stops before journal repair or cleanup. Preserve the directory and start with a new empty one. For a damaged journal, keep the entire store intact for investigation. [Checkpoint and restart measurements](docs/superpowers/evidence/2026-12-15-checkpoint-15/stores.md)
 
 Run one script per fresh world. The [prospecting walk](docs/reviews/2026-12-14-geology.md#watch-the-cut) ends by recovering the mosaic.
 

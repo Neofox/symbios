@@ -111,7 +111,9 @@ A completed vegetation run with `LabReport.passed` can still fail the ecological
 
 ### Recovery
 
-**The pre-W6 comparison uses protocol 8.0.0, checkpoint 14 and block format 2.** [Checkpoint 15](../docs/superpowers/plans/2026-12-15-checkpoint-15.md) follows in the same delivery. Startup refuses incompatible saves before writing world history. Start with an empty store after a breaking change. There is no save migration.
+**Recovery requires [checkpoint 15](../docs/adr/0019-checkpoint-15.md), protocol 8.0.0 and block format 2.** The private checkpoint change leaves the protocol, laws and `State.Hash()` unchanged. Start with an empty store. There is no migration from format 14.
+
+The file store writes `<worldId>/checkpoints/<tick>.ckpt` and refuses old JSON checkpoints before journal recovery. PostgreSQL stores the same bytes in `checkpoints.state` (`bytea`). Restore checks the latest row's `format_version` before decoding. World Lab resume digests bind the exact saved bytes. Compare the state hash and ordered event digest when checking one run across formats.
 
 - Recovery requires the original bundle, intact weather and field records and the exact kernel schedule. Bind the kernel before saving. Record the name, law version, cadence and phase of every system in kernel order, including zero values. An empty schedule matches only an empty kernel.
 - Validate a pending gather’s total duration against its owner and item, independent of current stock or growth stage. A vanished owner leaves only the positive duration and maximum to check. Restore a valid stale gather and let the action fail normally without a transfer.
