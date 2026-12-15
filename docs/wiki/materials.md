@@ -8,7 +8,7 @@ When water shares a face with a wettable block, that block registers wet contact
 
 An oak can provide logs and bark on clearing. A new oak needs viable seed, suitable soil, enough light and room for its trunk. A species can disappear locally even with a nearby stand. Clearing leaves the seed bank on the surviving bed, while digging away the supporting soil exports that bed’s seeds and litter.
 
-Some circulating items belong to controlled experiments. The [installed catalog](/world#scenery-yields) distinguishes island profiles from other World Lab producers such as flax and wheat.
+Flax, wheat, herb and mushroom are [ready to harvest](/roadmap#six-ingredients-on-the-south-trail) when the island opens. In the [three-year trial without a creature](/source/docs/superpowers/evidence/2026-12-15-pre-w6/persistence.md.txt), all four produced a second generation. By day 74, none had living plants or seeds left.
 
 <!--@include: ./.generated/materials.md-->
 
