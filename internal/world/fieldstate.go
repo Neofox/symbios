@@ -16,9 +16,9 @@ type fieldState struct {
 	fieldRecord
 	workTick       contracts.Tick
 	work           FieldWork
-	catchments     [16][]patchKey   // sorted patch keys grouped by their regional coverage
-	pendingRegions uint8            // regions with unflushed rain since the last soil exchange
-	patchDirectory map[patchKey]int // immutable hints from startup, verified after structural edits
+	catchments     [16][]patchKey // sorted patch keys grouped by their regional coverage
+	pendingRegions uint8          // regions with unflushed rain since the last soil exchange
+	patchDirectory patchDirectory // immutable hints from startup, verified after structural edits
 	owner          *fieldGeneration
 	labStocks      *labStockIndex // optional derived measurement, never checkpointed
 
@@ -151,7 +151,10 @@ type floorFilm struct {
 func compareFloor(a floorFilm, b Cell) int { return compareBed(a.Base, b) }
 
 func (f *fieldState) patchIndex(key patchKey) (int, bool) {
-	if i, ok := f.patchDirectory[key]; ok && i < len(f.Patches) && f.Patches[i].Key == key {
+	i := f.patchDirectory.hint(key)
+	// A key outside the directory can alias another row. Always check the
+	// complete key, including after an insertion or removal shifts indices.
+	if uint(i) < uint(len(f.Patches)) && f.Patches[i].Key == key {
 		return i, true
 	}
 	// A shifted or new key takes the sorted lookup. A local insertion never

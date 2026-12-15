@@ -626,17 +626,71 @@ func (s *State) wakeSurfaceColumn(c Cell) {
 	}
 }
 
+// A full rectangle of chunks stores patches in exactly this order.
+// Holes need a translation from that position to the actual sorted index.
+type patchDirectory struct {
+	minX, minZ, width int
+	indices           []uint32
+	sparse            map[patchKey]int
+}
+
+const patchesPerChunk = (blocks.ChunkSize / patchSide) * (blocks.ChunkSize / patchSide)
+
+func (d *patchDirectory) slot(k patchKey) int {
+	return ((k.ChunkZ-d.minZ)*d.width+k.ChunkX-d.minX)*patchesPerChunk + k.Offset
+}
+
+func (d *patchDirectory) hint(k patchKey) int {
+	if d.sparse != nil {
+		return d.sparse[k]
+	}
+	i := d.slot(k)
+	if uint(i) < uint(len(d.indices)) {
+		return int(d.indices[i])
+	}
+	return i
+}
+
+func newPatchDirectory(patches []*fieldPatch) patchDirectory {
+	if len(patches) == 0 {
+		return patchDirectory{}
+	}
+	// The sorted keys give both Z bounds. The first and last rows may
+	// be incomplete, so scan every row for the horizontal extent.
+	first := patches[0].Key
+	minX, maxX := first.ChunkX, first.ChunkX
+	for _, p := range patches {
+		minX = min(minX, p.Key.ChunkX)
+		maxX = max(maxX, p.Key.ChunkX)
+	}
+	d := patchDirectory{minX: minX, minZ: first.ChunkZ, width: maxX - minX + 1}
+	height := patches[len(patches)-1].Key.ChunkZ - d.minZ + 1
+	n := d.width * height * patchesPerChunk
+	// Bound a partial grid to 32 bytes per patch (the key and index
+	// alone in the sparse map). The volume spans at most 257² chunks.
+	if n > 8*len(patches) {
+		d.sparse = make(map[patchKey]int, len(patches))
+		for i, p := range patches {
+			d.sparse[p.Key] = i
+		}
+	} else if n != len(patches) {
+		d.indices = make([]uint32, n)
+		for i, p := range patches {
+			d.indices[d.slot(p.Key)] = uint32(i)
+		}
+	}
+	return d
+}
+
 // Snapshot a fast path for the initial ordered keys. Rain membership uses
 // stable keys, so a local terrain edit never renumbers a whole catchment.
 func (f *fieldState) indexPatchDirectory() {
-	d := make(map[patchKey]int, len(f.Patches))
 	var catchments [16][]patchKey
-	for i, p := range f.Patches {
-		d[p.Key] = i
+	for _, p := range f.Patches {
 		mask := p.rainRegions()
 		catchments[mask] = append(catchments[mask], p.Key)
 	}
-	f.patchDirectory, f.catchments = d, catchments
+	f.patchDirectory, f.catchments = newPatchDirectory(f.Patches), catchments
 }
 
 func (f *fieldState) updateCatchment(key patchKey, oldMask, newMask uint8) {
