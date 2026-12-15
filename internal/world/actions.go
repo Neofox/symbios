@@ -311,6 +311,12 @@ func (s *State) restoreActions(actions []activeAction) error {
 				return fmt.Errorf("world: invalid dig material or duration for %s", a.CommandID)
 			}
 		}
+		if g := rec.Command.Action.GatherParams; g != nil {
+			durations, resolved := s.gatherDurations(*g)
+			if resolved && !slices.Contains(durations, a.DoneAt-a.AcceptedAt) {
+				return fmt.Errorf("world: invalid gather duration for %s", a.CommandID)
+			}
+		}
 		phase := contracts.ActionPhasePerform
 		if a.Move != nil {
 			phase = contracts.ActionPhaseApproach
