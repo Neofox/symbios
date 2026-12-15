@@ -145,9 +145,9 @@ func TestCraftRefusals(t *testing.T) {
 	}{
 		{"collect_hand_recipe", []contracts.ItemStack{stack("block.log", 1)}, contracts.CraftParams{RecipeID: "recipe.plank", CollectLoadID: new(contracts.CommandID("cmd_wrongload"))}, contracts.ActionReasonCodeUnknownTarget},
 		{"unknown", []contracts.ItemStack{stack("block.log", 1)}, contracts.CraftParams{RecipeID: "recipe.nothing"}, contracts.ActionReasonCodeUnknownTarget},
-		{"station_param", []contracts.ItemStack{stack("block.log", 1)}, contracts.CraftParams{RecipeID: "recipe.plank", StationEntityID: &station}, contracts.ActionReasonCodeNotPermitted},
-		{"station_recipe", []contracts.ItemStack{stack("block.log", 1)}, contracts.CraftParams{RecipeID: "recipe.station_test"}, contracts.ActionReasonCodeNotPermitted},
-		{"missing", []contracts.ItemStack{stack("block.stone", 1)}, contracts.CraftParams{RecipeID: "recipe.plank"}, contracts.ActionReasonCodeInsufficientResources},
+		{"station_param", []contracts.ItemStack{stack("block.log", 1)}, contracts.CraftParams{RecipeID: "recipe.plank", StationEntityID: &station}, contracts.ActionReasonCodeUnknownTarget},
+		{"station_recipe", []contracts.ItemStack{stack("block.log", 1)}, contracts.CraftParams{RecipeID: "recipe.station_test"}, contracts.ActionReasonCodeUnknownTarget},
+		{"missing", []contracts.ItemStack{stack("block.stone", 1)}, contracts.CraftParams{RecipeID: "recipe.plank"}, contracts.ActionReasonCodeUnknownTarget},
 		// The log stack stays (31 left), so the planks need a 17th slot.
 		{"full", append([]contracts.ItemStack{stack("block.log", 32)}, fullStacks(15)...), contracts.CraftParams{RecipeID: "recipe.plank"}, contracts.ActionReasonCodeInventoryFull},
 	} {
@@ -282,7 +282,7 @@ func TestTimedActionRevalidatesAtCompletion(t *testing.T) {
 		t.Fatalf("T+20 drafts %+v", out.Events)
 	}
 	o := outcomeOf(t, s, c.CommandID)
-	requireOutcome(t, o, contracts.ActionStatusFailed, contracts.ActionReasonCodeInsufficientResources)
+	requireOutcome(t, o, contracts.ActionStatusFailed, contracts.ActionReasonCodeUnknownTarget)
 	if *o.EndedTick != T+20 || s.Entity("ent_000001").Activity != nil || len(s.actions) != 0 || len(items(s, "ent_000001")) != 0 {
 		t.Fatalf("after failure: %+v, activity %+v, items %v", o, s.Entity("ent_000001").Activity, items(s, "ent_000001"))
 	}

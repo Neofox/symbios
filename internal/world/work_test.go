@@ -76,6 +76,9 @@ func workBundleProps(t testing.TB, edit func(*contracts.WorldManifest, *contract
 		switch def.Kind {
 		case contracts.ActionKindMoveTo, contracts.ActionKindDig, contracts.ActionKindBuildBlock,
 			contracts.ActionKindClear, contracts.ActionKindGather, contracts.ActionKindCraft:
+			if def.Kind == contracts.ActionKindCraft {
+				def.RangeMeters = 2
+			}
 			m.Actions = append(m.Actions, def)
 		}
 	}

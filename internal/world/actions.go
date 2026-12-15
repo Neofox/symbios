@@ -230,7 +230,7 @@ func (ActionSystem) Dirty(*State) []int { return nil }
 // soil and inventories, and finishes commands.
 func (ActionSystem) Spec() SystemSpec {
 	all := []Facet{FacetEntities, FacetActions, FacetCommands, FacetBlocks, FacetLiquids, FacetScenery, FacetFields, FacetVegetation}
-	return SystemSpec{Version: 6, After: []string{"liquids", "vegetation", "resources", "workshop"}, Reads: all, Writes: slices.Clone(all),
+	return SystemSpec{Version: 6, After: []string{"weather", "rain", "liquids", "vegetation", "resources", "workshop"}, Reads: append(all, FacetWeather), Writes: all,
 		Emits: []string{"action_status_changed", "blocks_changed", "inventory_changed", "resource_changed", "entity_created", "station_job_changed"}}
 }
 
@@ -297,6 +297,9 @@ func (s *State) stepTimed(a *activeAction, out *StepOutput) bool {
 	}
 	actor.Activity = &contracts.Activity{CommandID: a.CommandID, Kind: a.Kind, Phase: contracts.ActionPhasePerform,
 		Progress: rec.Outcome.Progress, StartedTick: *rec.Outcome.StartedTick, TargetPosition: target}
+	if p := rec.Command.Action.CraftParams; p != nil {
+		actor.Activity.TargetEntityID = copyPtr(p.StationEntityID)
+	}
 	return false
 }
 
@@ -334,6 +337,7 @@ func (s *State) finishAction(id contracts.CommandID, status contracts.ActionStat
 // tick; the next step records that failure.
 func (s *State) restoreActions(actions []activeAction) error {
 	seen := make(map[contracts.CommandID]bool, len(actions))
+	reserved := make(map[contracts.EntityID]bool)
 	for i, a := range actions {
 		rec := s.Commands.record(a.CommandID)
 		ok := rec != nil
@@ -354,6 +358,12 @@ func (s *State) restoreActions(actions []activeAction) error {
 		}
 		if err := s.validateTiming(a, rec.Command); err != nil {
 			return err
+		}
+		if p := rec.Command.Action.CraftParams; p != nil && p.StationEntityID != nil {
+			if reserved[*p.StationEntityID] {
+				return fmt.Errorf("world: duplicate reservation on %s", *p.StationEntityID)
+			}
+			reserved[*p.StationEntityID] = true
 		}
 		if err := s.validateActionStatus(a, rec); err != nil {
 			return err
@@ -410,7 +420,7 @@ func (s *State) validateActionStatus(a activeAction, rec *CommandRecordState) er
 		return fmt.Errorf("world: inactive command %s has an action cursor", a.CommandID)
 	}
 	if actor := s.Entity(a.CreatureID); actor != nil && actor.Creature != nil {
-		if held := actor.Creature.HeldItem; (held == nil) != (tool == nil) || held != nil && *held != *tool {
+		if !sameSelection(actor.Creature.HeldItem, tool) {
 			return fmt.Errorf("world: invalid held tool for %s", a.CommandID)
 		}
 		act := actor.Activity
@@ -418,6 +428,13 @@ func (s *State) validateActionStatus(a activeAction, rec *CommandRecordState) er
 			act != nil && (act.CommandID != a.CommandID || act.Kind != a.Kind || act.StartedTick != *o.StartedTick || act.Phase != *o.Phase || act.Progress != o.Progress) {
 			return fmt.Errorf("world: invalid activity for %s", a.CommandID)
 		}
+		if p := rec.Command.Action.CraftParams; act != nil && p != nil && !sameSelection(act.TargetEntityID, p.StationEntityID) {
+			return fmt.Errorf("world: invalid station target for %s", a.CommandID)
+		}
 	}
 	return nil
+}
+
+func sameSelection[T comparable](a, b *T) bool {
+	return a == b || a != nil && b != nil && *a == *b
 }

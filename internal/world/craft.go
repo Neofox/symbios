@@ -1,56 +1,60 @@
 package world
 
-import "symbios/generated/go/contracts"
+import c "symbios/generated/go/contracts"
 
-// craft turns a recipe's carried inputs into its outputs when the action
-// completes. Plan 4 crafts without a station (I12), so craft has no target.
-
-func (s *State) recipe(id contracts.Slug) (contracts.Recipe, bool) {
+func (s *State) recipe(id c.Slug) (c.Recipe, bool) {
 	return s.bundle.recipeByID(id)
 }
 
-// checkCraft runs craft's checks in their refusal order, at admission and
-// again at completion.
-func (s *State) checkCraft(actor *contracts.Entity, cmd contracts.ActionCommand) (contracts.Recipe, contracts.ActionReasonCode) {
-	p := cmd.Action.CraftParams
-	r, ok := s.recipe(p.RecipeID)
-	if !ok || p.CollectLoadID != nil {
-		return r, contracts.ActionReasonCodeUnknownTarget
+// Fuel is an ordinary input stack. The batch keeps the right to the
+// whole output until a separate pickup succeeds.
+func craftStacks(r c.Recipe, p c.CraftParams) (take, add []c.ItemStack) {
+	switch {
+	case p.CollectLoadID != nil:
+		return nil, r.Outputs
+	case r.ProcessMillis != nil:
+		return r.Inputs, nil
+	default:
+		return r.Inputs, r.Outputs
 	}
-	if p.StationEntityID != nil || r.StationAssetID != nil {
-		return r, contracts.ActionReasonCodeNotPermitted
+}
+
+func admitCraft(s *State, actor *c.Entity, cmd c.ActionCommand) (int64, c.ActionReasonCode) {
+	p := *cmd.Action.CraftParams
+	var visible []c.ObservedEntity
+	if p.StationEntityID != nil {
+		visible = s.visibleEntities(*actor)
 	}
-	// Missing inputs are named before a full inventory, whatever the outputs.
-	for _, in := range sumByType(nil, 1, r.Inputs) {
-		if itemCount(actor.Inventory, in.ItemType) < in.Quantity {
-			return r, contracts.ActionReasonCodeInsufficientResources
+	r, why := s.craftOffer(actor, p, visible, cmd.CommandID)
+	if why != "" {
+		return 0, why
+	}
+	if p.CollectLoadID != nil {
+		return processingCollectMillis, ""
+	}
+	return s.bundle.toolMillis(c.ActionKindCraft, r.RecipeID, p.ToolItemType, int64(r.DurationMillis)), ""
+}
+
+func completeCraft(s *State, actor *c.Entity, cmd c.ActionCommand, out *StepOutput) c.ActionReasonCode {
+	// stepTimed just rechecked the complete offer, including the exact
+	// batch, before any mutation in this action.
+	p := *cmd.Action.CraftParams
+	r, _ := s.recipe(p.RecipeID)
+	take, add := craftStacks(r, p)
+	items, changes, why := s.planTransfer(actor, take, add)
+	if why != "" {
+		return why
+	}
+	s.commitInventory(actor, items)
+	s.emitInventory(out, cmd, changes)
+	if r.ProcessMillis != nil {
+		station := s.Entity(*p.StationEntityID)
+		if p.CollectLoadID == nil {
+			s.startJob(station, r, cmd, out)
+		} else {
+			emitStationJob(out, station, c.StationJobTransitionCollected, &cmd)
+			station.Job = nil
 		}
 	}
-	_, _, reason := s.planTransfer(actor, r.Inputs, r.Outputs)
-	return r, reason
-}
-
-func admitCraft(s *State, actor *contracts.Entity, cmd contracts.ActionCommand) (int64, contracts.ActionReasonCode) {
-	r, reason := s.checkCraft(actor, cmd)
-	if reason != "" {
-		return 0, reason
-	}
-	ms, reason := s.toolDuration(actor, contracts.ActionKindCraft, r.RecipeID, cmd.Action.CraftParams.ToolItemType, int64(r.DurationMillis))
-	if reason != "" {
-		return 0, contracts.ActionReasonCodeUnknownTarget
-	}
-	return ms, ""
-}
-
-func completeCraft(s *State, actor *contracts.Entity, cmd contracts.ActionCommand, out *StepOutput) contracts.ActionReasonCode {
-	r, reason := s.checkCraft(actor, cmd)
-	if reason != "" {
-		return reason
-	}
-	changes, ok := s.transferItems(actor, r.Inputs, r.Outputs)
-	if !ok {
-		return contracts.ActionReasonCodeInventoryFull // unreachable: checkCraft planned this transfer
-	}
-	s.emitInventory(out, cmd, changes)
 	return ""
 }

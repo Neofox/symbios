@@ -135,7 +135,8 @@ func (s *State) matchesLoad(station *c.Entity, rec *CommandRecordState) bool {
 	p := cmd.Action.CraftParams
 	accepted := job.LoadedTick - s.ticksFor(processingLoadMillis)
 	return p != nil && p.StationEntityID != nil && *p.StationEntityID == station.ID && p.RecipeID == job.RecipeID &&
-		p.CollectLoadID == nil && cmd.WorldID == s.WorldID && cmd.ObservedTick <= accepted && cmd.ExpiresAtTick >= accepted &&
+		p.CollectLoadID == nil && s.bundle.toolMillis(c.ActionKindCraft, job.RecipeID, p.ToolItemType, processingLoadMillis) == processingLoadMillis &&
+		cmd.WorldID == s.WorldID && cmd.ObservedTick <= accepted && cmd.ExpiresAtTick >= accepted &&
 		o.WorldID == s.WorldID && o.CreatureID == cmd.CreatureID && o.Kind == c.ActionKindCraft &&
 		o.Status == c.ActionStatusCompleted && o.Progress == 1 && o.ReasonCode == nil && !o.Replayed &&
 		o.StartedTick != nil && *o.StartedTick == accepted+1 && o.EndedTick != nil && *o.EndedTick == job.LoadedTick && o.AppliedTick == job.LoadedTick

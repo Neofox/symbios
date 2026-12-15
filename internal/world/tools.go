@@ -107,8 +107,12 @@ func (s *State) validateTiming(a activeAction, cmd c.ActionCommand) error {
 		}
 	case c.ActionKindCraft:
 		params := p.CraftParams
-		if r, ok := b.recipeByID(params.RecipeID); ok && r.StationAssetID == nil && params.StationEntityID == nil && params.CollectLoadID == nil {
-			target, base = r.RecipeID, int64(r.DurationMillis)
+		if r, ok := s.craftBinding(*params, a.AcceptedAt); ok {
+			if params.CollectLoadID != nil {
+				base = processingCollectMillis // independent of the original work and tool
+			} else {
+				target, base = r.RecipeID, int64(r.DurationMillis)
+			}
 		}
 	}
 	ms := b.toolMillis(a.Kind, target, selectedTool(p), base)

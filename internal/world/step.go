@@ -324,6 +324,8 @@ func RestoreCheckpoint(b []byte, bundle *Bundle) (*State, error) {
 		}
 	}
 	s.Commands.restore(c.Commands)
+	// Validate jobs before reservations. An in-flight collection must
+	// match a verified ready batch, including its original due tick.
 	if err := s.restoreJobs(); err != nil {
 		return nil, err
 	}
