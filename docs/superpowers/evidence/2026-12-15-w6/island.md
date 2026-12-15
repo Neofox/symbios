@@ -43,3 +43,11 @@ GOPROXY=off rtk proxy go test -count=1 -run '^Test(Crop(IngredientWalk|Audit)|Cr
 ```
 
 For iteration use short command trips and replay a compatible checkpoint near the failure. The [one-day forest replay](../../../reviews/2026-12-15-lab-speed.md#replay-one-day) only checks a matching forest recording. After a bundle, schedule or checkpoint change, record new inputs and verify the full W6 route from spawn.
+
+The existing two-day format 15 recording also passed the following day-two replay on the planning checkout. `$RECORDING` denotes the absolute path of the main checkout's `.data/forest-speed/two-days` directory.
+
+```sh
+GOPROXY=off GOMAXPROCS=1 rtk proxy bash scripts/replay-forest-day.sh "$RECORDING" 2
+```
+
+The measured window took 8.53 seconds for 432,000 steps, with 380,566 plant visits and 502,856 event bytes. The whole Go test took 11.07 seconds. The closing cursor was 1,767 and the state hash was `f61acec7c66a9195da5c6cfd647ae9758f18fc47275152ac96c1412f37563ccd`. This is a single baseline for an early forest day. A workshop trip will have a different workload.
