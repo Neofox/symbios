@@ -1,6 +1,6 @@
 # W6 · Building and using a workshop
 
-**Design for review · 15 December 2026**
+**Approved for planning · 15 December 2026** · [Execution plan and ledger](../plans/2026-12-15-world-6-crafting.md)
 Base `83c534a` · [World-first scope and fourteen chains](../plans/2026-12-10-world-first.md#4-combination-and-crafting-chains) · [Island survey](../evidence/2026-12-15-w6/island.md) · [Architecture](../../architecture.md)
 
 ## What the creature can do
