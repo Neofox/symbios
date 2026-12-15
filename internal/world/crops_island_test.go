@@ -51,16 +51,10 @@ func TestIslandCrops(t *testing.T) {
 				if nav.Route(spawn, Cell{b.X, b.Y + 1, b.Z}) == nil {
 					t.Fatalf("%s at %v unreachable from spawn", p.ID, b)
 				}
-				// The fields circle in assets/source/terrain/island-sites.json.
-				inFields := math.Hypot(prop.X-4, prop.Z-58) <= 24
 				switch crop.name {
-				case "flax", "wheat":
-					if !inFields {
-						t.Errorf("%s outside fields", prop.ID)
-					}
 				case "herb":
-					if inFields || s.material(b).Slug != "meadow_grass" {
-						t.Errorf("%s needs a meadow away from fields", prop.ID)
+					if s.material(b).Slug != "meadow_grass" {
+						t.Errorf("%s needs a meadow", prop.ID)
 					}
 				case "mushroom":
 					mushrooms = append(mushrooms, p.ID)

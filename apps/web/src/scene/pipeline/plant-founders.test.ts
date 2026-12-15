@@ -2,7 +2,7 @@ import { parse } from "@symbios/contracts";
 import { createHash } from "node:crypto";
 import { describe, expect, it, vi } from "vitest";
 import catalog from "../../../../../assets/runtime/manifest.json" with { type: "json" };
-import terrain from "../../../../../assets/source/terrain/island.terrain.ts";
+import terrain, { SITES } from "../../../../../assets/source/terrain/island.terrain.ts";
 import { validateTerrainAssets } from "./island-authoring.ts";
 import island from "../../../../../worlds/island/manifest.json" with { type: "json" };
 import { islandBlocks } from "../fixtures/island-export.ts";
@@ -17,6 +17,17 @@ describe("W4 woodland", () => {
     // JSON.stringify of the complete props array in the c2e5c7d export.
     expect(createHash("sha256").update(JSON.stringify(world.props.slice(0, 1446))).digest("hex"))
       .toBe("e093f35e7a227a2eb964770629971f227ac84889c0a8db3b63ad11753baceddb");
+  });
+
+  it.each(["flora.flax", "flora.wheat", "flora.herb"])("places %s relative to the authored fields", species => {
+    const fields = SITES.find(site => site.id === "fields")!;
+    const patch = world.plants.filter(p => p.species === species);
+    expect(patch.length).toBeGreaterThanOrEqual(4);
+    for (const { ownerId } of patch) {
+      const { x, z } = world.props.find(p => p.id === ownerId)!;
+      const inFields = Math.hypot(x - fields.x, z - fields.z) <= fields.r;
+      expect(inFields, ownerId).toBe(species !== "flora.herb");
+    }
   });
 
   it("never includes herb or mushroom crop assets in cosmetic scatter", async () => {
