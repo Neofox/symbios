@@ -122,6 +122,19 @@ func TestW3ReportSamplePeriod(t *testing.T) {
 			t.Fatal("independent budget residual")
 		}
 		cp := a.checkpoints[25]
+		i := slices.IndexFunc(a.report.Checkpoints, func(ref contracts.LabCheckpointRef) bool { return ref.Tick == 25 })
+		if i < 0 || a.report.Checkpoints[i].File != "checkpoint-25.ckpt" {
+			t.Fatal("missing binary checkpoint reference")
+		}
+		path := filepath.Join(a.dir, a.report.Checkpoints[i].File)
+		raw, err := os.ReadFile(path)
+		if err != nil || !bytes.Equal(raw, cp.State) || !bytes.HasPrefix(raw, []byte("SYMB")) {
+			t.Fatalf("binary checkpoint: %v", err)
+		}
+		sum, err := os.ReadFile(path + ".sha256")
+		if err != nil || string(sum) != hex.EncodeToString(cp.Digest[:])+"\n" {
+			t.Fatalf("checkpoint checksum: %v", err)
+		}
 		resumed := in
 		resumed.Resume = cp
 		tail := func(inputs runtime.LabInputs) (string, contracts.LabDigest) {

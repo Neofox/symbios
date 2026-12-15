@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	c "symbios/generated/go/contracts"
+	"symbios/internal/world/ckpttest"
 )
 
 func logNode(id c.EntityID, rate float64) c.Entity {
@@ -311,10 +312,9 @@ func TestW5Resources(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		var saved struct {
-			Carries []map[string]any `json:"resourceCarries"`
-		}
-		if err := json.Unmarshal(raw, &saved); err != nil || len(saved.Carries) != 2 {
+		var carries []map[string]any
+		section := ckpttest.Read(t, raw)["resourceCarries"]
+		if err := json.Unmarshal(section, &carries); err != nil || len(carries) != 2 {
 			t.Fatal("expected both renewable owners", err)
 		}
 		for _, tc := range []struct {
@@ -332,11 +332,11 @@ func TestW5Resources(t *testing.T) {
 			{"missing zero", func(r []map[string]any) any { delete(r[1], "carry"); return r }},
 			{"null zero", func(r []map[string]any) any { r[1]["carry"] = nil; return r }},
 		} {
-			saved.Carries = nil
-			if err := json.Unmarshal(raw, &saved); err != nil {
+			carries = nil
+			if err := json.Unmarshal(section, &carries); err != nil {
 				t.Fatal(err)
 			}
-			bad := patchCheckpoint(t, raw, "resourceCarries", tc.change(saved.Carries))
+			bad := patchCheckpoint(t, raw, "resourceCarries", tc.change(carries))
 			if _, err := RestoreCheckpoint(bad, s.bundle); err == nil {
 				t.Error("accepted", tc.name)
 			}

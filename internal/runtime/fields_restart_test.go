@@ -3,8 +3,6 @@ package runtime_test
 import (
 	"bytes"
 	"context"
-	"encoding/json/jsontext"
-	"encoding/json/v2"
 	"errors"
 	"log/slog"
 	"reflect"
@@ -95,26 +93,18 @@ func TestW3StormRestart(t *testing.T) {
 		advance(t, log, resume+2)
 	}, func(t *testing.T, log runtime.EventLog) {
 		cp := latestOf(t, log)
-		var saved struct {
-			Weather struct {
-				Regions []struct {
-					RainRemainder int64 `json:"rainRemainder"`
-				} `json:"regions"`
-			} `json:"weather"`
-			Fields struct {
-				Withdrawals []jsontext.Value `json:"withdrawals"`
-			} `json:"fields"`
-		}
-		if err := json.Unmarshal(cp.State, &saved); err != nil {
+		saved, err := world.RestoreCheckpoint(cp.State, data.Bundle)
+		if err != nil {
 			t.Fatal(err)
 		}
+		withdrawals := saved.FieldWork().QueuedWithdrawals
 		var fraction int64
-		for _, region := range saved.Weather.Regions {
+		for _, region := range saved.LabRegions() {
 			fraction = max(fraction, region.RainRemainder)
 		}
 		before := allEvents(t, log)
-		if cp.Tick != checkpoint || fraction <= 0 || fraction >= 3600000 || len(saved.Fields.Withdrawals) == 0 {
-			t.Fatalf("checkpoint %d: fraction %d, queued withdrawals %d", cp.Tick, fraction, len(saved.Fields.Withdrawals))
+		if cp.Tick != checkpoint || fraction <= 0 || fraction >= 3600000 || withdrawals == 0 {
+			t.Fatalf("checkpoint %d: fraction %d, queued withdrawals %d", cp.Tick, fraction, withdrawals)
 		}
 		at := len(before)
 		if at <= int(cp.EventCursor) || before[at-1].Tick != resume || before[at-1].Payload.BlocksChangedEvent == nil {
@@ -176,7 +166,7 @@ func TestW3StormRestart(t *testing.T) {
 		}
 		later := checkStormHistory(t, log, controlLog, at, recovered, resume)
 		probe.checkRollback(t, recovered, budget)
-		t.Logf("checkpoint %d, fractional rain %d/3600000 mm, %d queued withdrawals, replay to %d hash %s, subsequent rain %d mL, %d events, rollback at %d", cp.Tick, fraction, len(saved.Fields.Withdrawals), resume, h, budget.AdmittedRainML-opening.AdmittedRainML, later, failAt)
+		t.Logf("checkpoint %d, fractional rain %d/3600000 mm, %d queued withdrawals, replay to %d hash %s, subsequent rain %d mL, %d events, rollback at %d", cp.Tick, fraction, withdrawals, resume, h, budget.AdmittedRainML-opening.AdmittedRainML, later, failAt)
 	})
 }
 

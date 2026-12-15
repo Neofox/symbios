@@ -324,15 +324,9 @@ func TestLiquidStateRestoreRefusesDamage(t *testing.T) {
 		},
 		"nextBody": func(c *checkpoint) { c.NextBody = 0 },
 	} {
-		var cp checkpoint
-		if err := json.Unmarshal(raw, &cp); err != nil {
-			t.Fatal(err)
-		}
+		cp := fixtureCheckpoint(t, raw)
 		edit(&cp)
-		bad, err := json.Marshal(cp)
-		if err != nil {
-			t.Fatal(err)
-		}
+		bad := frameCheckpoint(t, raw, &cp)
 		if _, err := RestoreCheckpoint(bad, s.bundle); err == nil {
 			t.Fatalf("%s: accepted", name)
 		}

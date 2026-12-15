@@ -10,6 +10,7 @@ import (
 	"testing"
 
 	"symbios/generated/go/contracts"
+	"symbios/internal/world/ckpttest"
 )
 
 // oakWalkDigest pins the island oak walk as it ran before the action machine:
@@ -90,7 +91,7 @@ func midOakWalk(t testing.TB) (*State, contracts.ActionCommand) {
 
 // checkpointFields splits a checkpoint into raw members, so a test can remove
 // or graft one without decoding numbers.
-func checkpointFields(t testing.TB, s *State) map[string]jsontext.Value {
+func checkpointFields(t testing.TB, s *State) ckpttest.Parts {
 	t.Helper()
 	raw, err := s.MarshalCheckpoint()
 	if err != nil {
@@ -99,20 +100,12 @@ func checkpointFields(t testing.TB, s *State) map[string]jsontext.Value {
 	if _, err := RestoreCheckpoint(raw, s.bundle); err != nil {
 		t.Fatalf("unedited checkpoint: %v", err)
 	}
-	var fields map[string]jsontext.Value
-	if err := json.Unmarshal(raw, &fields); err != nil {
-		t.Fatal(err)
-	}
-	return fields
+	return ckpttest.Read(t, raw)
 }
 
-func restoreFields(t testing.TB, fields map[string]jsontext.Value, bundle *Bundle) error {
+func restoreFields(t testing.TB, fields ckpttest.Parts, bundle *Bundle) error {
 	t.Helper()
-	raw, err := json.Marshal(fields, json.Deterministic(true))
-	if err != nil {
-		t.Fatal(err)
-	}
-	_, err = RestoreCheckpoint(raw, bundle)
+	_, err := RestoreCheckpoint(fields.Frame(t), bundle)
 	return err
 }
 
@@ -123,8 +116,8 @@ func TestRestoreRejectsVersion5Checkpoint(t *testing.T) {
 		edit func(map[string]jsontext.Value)
 	}{
 		{"version patched", func(cp map[string]jsontext.Value) { cp["version"] = jsontext.Value("5") }},
-		{"format 5 members", func(cp map[string]jsontext.Value) {
-			cp["version"], cp["moves"] = jsontext.Value("5"), cp["actions"]
+		{"version before missing actions", func(cp map[string]jsontext.Value) {
+			cp["version"] = jsontext.Value("5")
 			delete(cp, "actions")
 		}},
 	} {
@@ -145,7 +138,7 @@ func TestRestoreRequiresOneCursorPerPendingCommand(t *testing.T) {
 	if !ok {
 		t.Fatal("mid-walk checkpoint carries no action cursors")
 	}
-	delete(mid, "actions")
+	mid["actions"] = jsontext.Value("[]")
 	if err := restoreFields(t, mid, s.bundle); err == nil || !strings.Contains(err.Error(), "has no action cursor") {
 		t.Fatalf("pending walk without its cursor: %v", err)
 	}
@@ -153,7 +146,7 @@ func TestRestoreRequiresOneCursorPerPendingCommand(t *testing.T) {
 		stepActions(t, s)
 	}
 	done := checkpointFields(t, s)
-	if _, ok := done["actions"]; ok {
+	if string(done["actions"]) != "[]" {
 		t.Fatal("finished walk left a cursor")
 	}
 	done["actions"] = cursors

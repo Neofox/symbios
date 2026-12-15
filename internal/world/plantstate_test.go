@@ -2,10 +2,12 @@ package world
 
 import (
 	"bytes"
+	"strings"
 	"testing"
 
 	c "symbios/generated/go/contracts"
 	bt "symbios/internal/blocks/blockstest"
+	"symbios/internal/world/ckpttest"
 )
 
 func TestW4PlantState(t *testing.T) {
@@ -128,7 +130,6 @@ func TestW4PlantStateAllocator(t *testing.T) {
 		{"seed order", func(p *plantState) { p.Lots[0], p.Lots[1] = p.Lots[1], p.Lots[0] }},
 		{"overlapping ordinal", func(p *plantState) { p.Lots[1].FirstOrdinal = 3 }},
 		{"ordinal", func(p *plantState) { p.Lots[1].FirstOrdinal = 63 }},
-		{"missing RNG", func(p *plantState) { p.RNG = nil }},
 		{"regressed", func(p *plantState) { p.NextOrdinal = 1000000 }},
 		{"out of range", func(p *plantState) { p.NextOrdinal = 1000000000000000 }},
 		{"cleared", func(p *plantState) { p.Records[0].ID = "scn_999999" }},
@@ -154,7 +155,17 @@ func TestW4PlantStateAllocator(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	missing := bytes.Replace(raw, []byte(`"stressMs":0,`), nil, 1)
+	parts := ckpttest.Read(t, raw)
+	// Remove the mandatory stream, then the zero stress column.
+	rng, err := s.plants.RNG.MarshalBinary()
+	if err != nil || !bytes.HasSuffix(parts["plants"], rng) {
+		t.Fatalf("expected final PCG stream: %v", err)
+	}
+	parts["plants"] = parts["plants"][:len(parts["plants"])-len(rng)]
+	if err := restoreFields(t, parts, b); err == nil || !strings.Contains(err.Error(), "rng") {
+		t.Fatalf("missing RNG: %v", err)
+	}
+	missing := replacePlantColumn(t, raw, 12, nil)
 	if _, err := RestoreCheckpoint(missing, b); err == nil {
 		t.Fatal("omitted zero stress counter")
 	}

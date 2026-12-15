@@ -1,7 +1,6 @@
 package runtime_test
 
 import (
-	"encoding/json/v2"
 	"errors"
 	"flag"
 	"os"
@@ -16,6 +15,7 @@ import (
 	"symbios/internal/runtime"
 	"symbios/internal/store"
 	"symbios/internal/store/storetest"
+	"symbios/internal/world"
 )
 
 const pondPulseTick contracts.Tick = 45115
@@ -107,18 +107,11 @@ func TestStormRestartParity(t *testing.T) {
 		// The two event-free ticks after the pulse have no durable commit.
 	}, func(t *testing.T, log runtime.EventLog) {
 		cp := latestOf(t, log)
-		var saved struct {
-			Weather struct {
-				Regions []struct {
-					ID            contracts.WeatherRegion `json:"id"`
-					RainRemainder int64                   `json:"rainRemainder"`
-				} `json:"regions"`
-			} `json:"weather"`
-		}
-		if err := json.Unmarshal(cp.State, &saved); err != nil {
+		saved, err := world.RestoreCheckpoint(cp.State, data.Bundle)
+		if err != nil {
 			t.Fatal(err)
 		}
-		regions := saved.Weather.Regions
+		regions := saved.LabRegions()
 		if cp.Tick != 45000 || len(regions) != 4 || regions[3].ID != contracts.WeatherRegionSoutheast ||
 			regions[3].RainRemainder <= 0 || regions[3].RainRemainder >= 3600000 {
 			t.Fatalf("expected a fractional southeast mm at tick 45000: tick %d, regions %v", cp.Tick, regions)

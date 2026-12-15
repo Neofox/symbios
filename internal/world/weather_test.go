@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"symbios/generated/go/contracts"
+	"symbios/internal/world/ckpttest"
 )
 
 func weatherWorld(t *testing.T) *State {
@@ -123,13 +124,10 @@ func TestWeatherRejectsMalformedCheckpoint(t *testing.T) {
 		name string
 		edit func(map[string]any)
 	}{
-		{"missing", func(w map[string]any) { delete(w, "weather") }},
-		{"null", func(w map[string]any) { w["weather"] = nil }},
-		{"missing fields", func(w map[string]any) { delete(w, "fields") }},
-		{"null fields", func(w map[string]any) { w["fields"] = nil }},
-		{"off cadence", func(w map[string]any) { w["weather"].(map[string]any)["updatedTick"] = 1 }},
-		{"missing tick", func(w map[string]any) { delete(w["weather"].(map[string]any), "updatedTick") }},
-		{"missing region", func(w map[string]any) { w["weather"].(map[string]any)["regions"] = []any{} }},
+		// Missing and null sections are exercised in TestCheckpointRequiresEnvelope.
+		{"off cadence", func(w map[string]any) { w["updatedTick"] = 1 }},
+		{"missing tick", func(w map[string]any) { delete(w, "updatedTick") }},
+		{"missing region", func(w map[string]any) { w["regions"] = []any{} }},
 		{"bad RNG", func(w map[string]any) { checkpointRegion(w)["rng"] = "QQ==" }},
 		{"null humidity", func(w map[string]any) { checkpointRegion(w)["humidityPermille"] = nil }},
 		{"missing humidity", func(w map[string]any) { delete(checkpointRegion(w), "humidityPermille") }},
@@ -138,14 +136,11 @@ func TestWeatherRejectsMalformedCheckpoint(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			var doc map[string]any
-			if err := json.Unmarshal(b, &doc); err != nil {
+			if err := json.Unmarshal(ckpttest.Read(t, b)["weather"], &doc); err != nil {
 				t.Fatal(err)
 			}
 			tc.edit(doc)
-			corrupt, err := json.Marshal(doc)
-			if err != nil {
-				t.Fatal(err)
-			}
+			corrupt := patchCheckpoint(t, b, "weather", doc)
 			if _, err = RestoreCheckpoint(corrupt, s.bundle); err == nil {
 				t.Fatal("accepted corrupt weather")
 			}
@@ -153,7 +148,7 @@ func TestWeatherRejectsMalformedCheckpoint(t *testing.T) {
 	}
 }
 func checkpointRegion(w map[string]any) map[string]any {
-	return w["weather"].(map[string]any)["regions"].([]any)[0].(map[string]any)
+	return w["regions"].([]any)[0].(map[string]any)
 }
 
 func TestWeatherSeedVectors(t *testing.T) {

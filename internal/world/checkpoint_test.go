@@ -1,17 +1,25 @@
 package world
 
 import (
+	"bytes"
+	"encoding/binary"
 	"encoding/json/jsontext"
 	"encoding/json/v2"
 	"errors"
+	"hash/crc32"
+	"math"
+	"os"
 	"reflect"
 	"slices"
 	"strconv"
 	"strings"
 	"sync"
 	"testing"
+	"time"
 
 	"symbios/generated/go/contracts"
+	bt "symbios/internal/blocks/blockstest"
+	"symbios/internal/world/ckpttest"
 )
 
 // The checkpoint pins the kernel's schedule
@@ -43,16 +51,53 @@ func boundWorld(t *testing.T) *State {
 // patchCheckpoint rewrites one top-level member of a checkpoint.
 func patchCheckpoint(t *testing.T, b []byte, member string, value any) []byte {
 	t.Helper()
-	var doc map[string]any
-	if err := json.Unmarshal(b, &doc); err != nil {
-		t.Fatal(err)
-	}
-	doc[member] = value
-	out, err := json.Marshal(doc, json.Deterministic(true))
+	parts := ckpttest.Read(t, b)
+	raw, err := json.Marshal(value, json.Deterministic(true))
 	if err != nil {
 		t.Fatal(err)
 	}
-	return out
+	parts[member] = raw
+	return parts.Frame(t)
+}
+
+// Typed mutations keep the two binary sections intact.
+func fixtureCheckpoint(t *testing.T, raw []byte) checkpoint {
+	t.Helper()
+	h, sections, err := decodeEnvelope(raw)
+	if err != nil {
+		t.Fatal(err)
+	}
+	cp := checkpoint{checkpointHeader: h}
+	for _, part := range cp.jsonSections() {
+		if err := json.Unmarshal(sections[part.tag], part.value); err != nil {
+			t.Fatal(err)
+		}
+	}
+	return cp
+}
+
+func frameCheckpoint(t *testing.T, raw []byte, cp *checkpoint) []byte {
+	t.Helper()
+	parts := ckpttest.Read(t, raw)
+	h, err := json.Marshal(cp.checkpointHeader)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var header ckpttest.Parts
+	if err := json.Unmarshal(h, &header); err != nil {
+		t.Fatal(err)
+	}
+	for key, value := range header {
+		parts[key] = value
+	}
+	for _, part := range cp.jsonSections() {
+		body, err := json.Marshal(part.value)
+		if err != nil {
+			t.Fatal(err)
+		}
+		parts[sectionNames[part.tag]] = body
+	}
+	return parts.Frame(t)
 }
 
 func mustHash(t *testing.T, s *State) string {
@@ -75,24 +120,23 @@ func TestCheckpointCarriesScheduleProtocolAndCursor(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	var head struct {
-		Version     int                   `json:"version"`
-		Protocol    string                `json:"protocol"`
-		EventCursor contracts.EventCursor `json:"eventCursor"`
-		Schedule    []map[string]any      `json:"schedule"`
-	}
-	if err := json.Unmarshal(b, &head); err != nil {
+	head, _, err := decodeEnvelope(b)
+	if err != nil {
 		t.Fatal(err)
 	}
-	if head.Version != CheckpointVersion || CheckpointVersion != 14 || head.Protocol != string(contracts.CurrentProtocolVersion) || head.EventCursor != 42 {
+	var schedule []map[string]any
+	if err := json.Unmarshal(ckpttest.Read(t, b)["schedule"], &schedule); err != nil {
+		t.Fatal(err)
+	}
+	if head.Version != CheckpointVersion || CheckpointVersion != 15 || head.Protocol != contracts.CurrentProtocolVersion || head.EventCursor != 42 {
 		t.Fatalf("version %d (const %d), protocol %q, eventCursor %d", head.Version, CheckpointVersion, head.Protocol, head.EventCursor)
 	}
 	wantJSON := []map[string]any{
 		{"name": "liquids", "version": 8.0, "cadence": 5.0, "phase": 0.0},
 		{"name": "actions", "version": 5.0, "cadence": 1.0, "phase": 0.0},
 	}
-	if !reflect.DeepEqual(head.Schedule, wantJSON) {
-		t.Fatalf("saved schedule %v, want %v", head.Schedule, wantJSON)
+	if !reflect.DeepEqual(schedule, wantJSON) {
+		t.Fatalf("saved schedule %v, want %v", schedule, wantJSON)
 	}
 	r, err := RestoreCheckpoint(b, s.bundle)
 	if err != nil {
@@ -142,7 +186,7 @@ func TestCheckpointRequiresEnvelope(t *testing.T) {
 	cp := checkpointFields(t, s)
 	for _, key := range []string{
 		"version", "protocol", "bundle", "blocks", "worldId", "seed", "tick", "clock", "rng",
-		"nextEntity", "entities", "commands", "liquids", "weather", "plants", "fields",
+		"nextEntity", "entities", "commands", "actions", "scenery", "resourceCarries", "liquids", "weather", "plants", "fields",
 		"inputs", "nextBody", "schedule", "eventCursor",
 	} {
 		saved := cp[key]
@@ -193,12 +237,12 @@ func TestRestoreRejectsPreviousCheckpoints(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, old := range []int{8, 9, 10, 11, 12, 13} {
+	for _, old := range []int{8, 9, 10, 11, 12, 13, 14} {
 		_, err = RestoreCheckpoint(patchCheckpoint(t, b, "version", old), s.bundle)
 		if err == nil {
 			t.Fatalf("a version %d checkpoint restored", old)
 		}
-		for _, w := range []string{"version " + strconv.Itoa(old), "version 14"} {
+		for _, w := range []string{"version " + strconv.Itoa(old), "version 15"} {
 			if !strings.Contains(err.Error(), w) {
 				t.Errorf("error %q does not name %s", err, w)
 			}
@@ -378,7 +422,7 @@ func TestRestoreGatherDuration(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if _, err := RestoreCheckpoint(raw, s.bundle); err == nil || !strings.Contains(err.Error(), "gather") {
+		if _, err := RestoreCheckpoint(raw, s.bundle); err == nil || !strings.Contains(err.Error(), "invalid gather duration for ") {
 			t.Errorf("%s: expected gather refusal, got %v", what, err)
 		}
 	}
@@ -453,5 +497,309 @@ func TestRestoreGatherDuration(t *testing.T) {
 				reject(t, s, "wrong duration after stock loss")
 			}
 		})
+	}
+}
+
+// The reference hashes were captured with format 14 on the same planted
+// island, schedule and committed event sequences. Check the persisted values
+// separately, ignoring ownership tokens, derived geometry and transient work.
+func TestCheckpoint15Island(t *testing.T) {
+	s := islandState(t)
+	k, err := NewKernel(s, []System{WeatherSystem{}, RainSystem{}, SoilSystem{}, LiquidSystem{}, VegetationSystem{}, ResourceSystem{}, ActionSystem{}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var q testSeq
+	for _, tc := range []struct {
+		tick contracts.Tick
+		hash string
+	}{
+		{0, "7c11238be183cad89d7a1fa9887f8064879f108702da2f630a85dc1e1d9c5241"},
+		{3001, "34a1f333503cc440f5ffe6e27331a6abb7483aedabcbced101b6cd8dddc9379b"},
+		{12000, "b8a8581ee216e2ffcc7ee3554fc22e979bb6c0434477940af569bf02604a6e2f"},
+	} {
+		for s.Tick < tc.tick {
+			out, err := k.Step(s)
+			if err != nil {
+				t.Fatal(err)
+			}
+			q.commit(t, s, out)
+			s.SetDurableCursor(contracts.EventCursor(q.last))
+		}
+		if got := mustHash(t, s); got != tc.hash {
+			t.Fatalf("tick %d: hash %s differs from format 14", tc.tick, got)
+		}
+		b, err := s.MarshalCheckpoint()
+		if err != nil {
+			t.Fatal(err)
+		}
+		// The timing gate runs on the target Mac, without race instrumentation
+		// or competition from parallel CI suites.
+		if os.Getenv("SYMBIOS_CHECKPOINT_TIMING") == "1" {
+			var times [5]time.Duration
+			for i := range times {
+				start := time.Now()
+				raw, err := s.MarshalCheckpoint()
+				times[i] = time.Since(start)
+				if err != nil || !bytes.Equal(raw, b) {
+					t.Fatalf("unstable checkpoint: %v", err)
+				}
+			}
+			slices.Sort(times[:])
+			t.Logf("tick %d: marshal median %v", s.Tick, times[2])
+			if times[2] > 10*time.Millisecond {
+				t.Errorf("tick %d: marshal median exceeds 10ms", s.Tick)
+			}
+		}
+		h, sections, err := decodeEnvelopeForBundle(b, s.bundle)
+		if err != nil || h.Version != 15 {
+			t.Fatalf("expected format 15: %v", err)
+		}
+		header, err := json.Marshal(h)
+		if err != nil {
+			t.Fatal(err)
+		}
+		raw := len(envelopeMagic) + len(binary.AppendUvarint(nil, 15)) + len(binary.AppendUvarint(nil, uint64(len(header)))) + len(header) + crc32.Size
+		for _, body := range sections {
+			raw += 1 + len(binary.AppendUvarint(nil, uint64(len(body)))) + len(body)
+		}
+		t.Logf("tick %d: hash %s, raw %d, stored %d", s.Tick, tc.hash, raw, len(b))
+		if raw > 1_000_000 || len(b) > 150_000 {
+			t.Errorf("tick %d: checkpoint exceeds size ceiling", s.Tick)
+		}
+		r, err := RestoreCheckpoint(b, s.bundle)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if mustHash(t, r) != tc.hash || !reflect.DeepEqual(persisted(t, s.savedFields()), persisted(t, r.savedFields())) ||
+			!reflect.DeepEqual(persisted(t, s.plants), persisted(t, r.plants)) {
+			t.Fatalf("tick %d: restored state differs", s.Tick)
+		}
+	}
+}
+
+// Project through the independent JSON shape that defines the hash. Preserve
+// integer precision even for the 64-bit counters and PCG streams.
+func persisted[T any](t *testing.T, value *T) *T {
+	t.Helper()
+	b, err := json.Marshal(value)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var record T
+	if err := json.Unmarshal(b, &record); err != nil {
+		t.Fatal(err)
+	}
+	return &record
+}
+
+func TestCheckpoint15PartialActive(t *testing.T) {
+	s := boundWorld(t)
+	if len(s.fields.Patches) < 10 {
+		t.Fatal("need patches on both sides of a byte boundary")
+	}
+	s.fields.Active = nil
+	for _, i := range []int{0, 7, 9} {
+		s.fields.setActive(s.fields.Patches[i].Key, true)
+	}
+	r := requireRestores(t, s, "partial active set")
+	if !slices.Equal(r.fields.Active, s.fields.Active) {
+		t.Fatalf("restored active keys %v, want %v", r.fields.Active, s.fields.Active)
+	}
+}
+
+// Replace the first numeric value in a one-owner fixture without going
+// through the writer, including values that cannot be emitted canonically.
+func replacePlantColumn(t *testing.T, raw []byte, column int, replacement []byte) []byte {
+	t.Helper()
+	parts := ckpttest.Read(t, raw)
+	body := parts["plants"]
+	cursor := new(bytes.Reader)
+	cursor.Reset(body)
+	next := func() uint64 {
+		n, err := binary.ReadUvarint(cursor)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return n
+	}
+	text := func() {
+		n := next()
+		if n > uint64(cursor.Len()) {
+			t.Fatal("truncated string")
+		}
+		cursor.Seek(int64(n), 1)
+	}
+	if next() != 1 {
+		t.Fatal("expected one stem")
+	}
+	for range 5 {
+		text()
+	}
+	for range next() {
+		text()
+		next()
+	}
+	for range column {
+		next()
+	}
+	start := len(body) - cursor.Len()
+	if next() != 0 {
+		t.Fatal("expected a zero column")
+	}
+	parts["plants"] = slices.Replace(body, start, len(body)-cursor.Len(), replacement...)
+	return parts.Frame(t)
+}
+
+// Fifteen one-bed patches after a real removal. The surviving inactive
+// patches force a two-byte mask with a padding bit.
+func TestCheckpoint15Corruption(t *testing.T) {
+	m, cat := fieldTestInputs(t)
+	m.Soil.GroundwaterInitialFillPermille = 0
+	s := liquidTestState(t, m, cat, func(x, y, z int) uint16 {
+		if x%4 == 0 && y == 1 && z%4 == 0 {
+			return bt.Stone
+		}
+		return air
+	}, nil)
+	stampTerrain(t, s, cellWrite{C: Cell{0, 1, 0}, M: air})
+	if len(s.fields.Patches) != 15 {
+		t.Fatalf("expected 15 survivors, got %d", len(s.fields.Patches))
+	}
+	s.fields.setActive(s.fields.Patches[8].Key, true)
+	parts := checkpointFields(t, s)
+	body := parts["fields"]
+	// Count, one zone count per patch, partial marker, mask size and mask.
+	const mask = 1 + 15 + 2
+	const beds = mask + 2
+	const firstColumn = beds + 3*15 // no balances, dry flats or evaporation
+	if body[0] != 15 || body[mask-2] != 0 || body[mask-1] != 2 || !bytes.Equal(body[beds:firstColumn+2], make([]byte, 3*15+2)) {
+		t.Fatalf("unexpected fixture prefix: %x", body[:firstColumn+2])
+	}
+	for _, tc := range []struct {
+		name     string
+		at, drop int
+		insert   []byte
+		want     string
+	}{
+		{"patch count", 0, 1, []byte{17}, "patch count"},
+		{"zone count", 1, 1, []byte{1}, "zone count"},
+		{"active size", mask - 1, 1, []byte{1}, "active bitset"},
+		{"active padding", mask + 1, 1, []byte{0x80}, "padding"},
+		{"all requires marker", mask, 2, []byte{255, 127}, "all-active"},
+		{"bed count", beds, 1, []byte{2}, "bed count"},
+		{"bed out of range", beds, 1, []byte{1, 1, 0, 2, 0}, "bed index 1 out of range"},
+		{"evaporation too long", beds + 2, 1, []byte{1, 2, 0}, "evaporation run"},
+		{"zero evaporation run", beds + 2, 1, []byte{1, 0, 0}, "evaporation run"},
+		{"delta overflow", firstColumn, 2, binary.AppendVarint(binary.AppendVarint(nil, math.MaxInt64), 1), "value overflow"},
+		{"delta underflow", firstColumn, 2, binary.AppendVarint(binary.AppendVarint(nil, math.MinInt64), -1), "value overflow"},
+		{"overlong", firstColumn, 1, []byte{128, 0}, "varint"},
+		{"trailing", len(body), 0, []byte{0}, "trailing bytes"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			parts["fields"] = slices.Replace(slices.Clone(body), tc.at, tc.at+tc.drop, tc.insert...)
+			if err := restoreFields(t, parts, s.bundle); err == nil || !strings.Contains(err.Error(), tc.want) {
+				t.Fatalf("got %v, want %q", err, tc.want)
+			}
+		})
+	}
+	parts["fields"] = body
+	plant := parts["plants"]
+	for _, tc := range []struct {
+		index int
+		want  string
+	}{{0, "plant count"}, {1, "seed cohort count"}, {2, "litter count"}} {
+		parts["plants"] = slices.Replace(slices.Clone(plant), tc.index, tc.index+1, binary.AppendUvarint(nil, math.MaxUint64)...)
+		if err := restoreFields(t, parts, s.bundle); err == nil || !strings.Contains(err.Error(), tc.want) {
+			t.Fatalf("got %v, want %q", err, tc.want)
+		}
+	}
+}
+
+func TestCheckpoint15CompleteColumns(t *testing.T) {
+	m, cat := fieldTestInputs(t)
+	s := liquidTestState(t, m, cat, func(x, y, z int) uint16 {
+		if x == 1 && y == 1 && z == 1 {
+			return bt.Dirt
+		}
+		return air
+	}, nil)
+	parts := checkpointFields(t, s)
+	body := parts["fields"]
+	// One patch, one zone, all active, no per-bed work. Advance past
+	// thirteen patch and five zone columns to the infiltration remainder.
+	if !bytes.HasPrefix(body, []byte{1, 1, 1, 0, 0, 0}) {
+		t.Fatalf("unexpected fixture: %x", body)
+	}
+	at := 6
+	for range 13 + 5 {
+		_, n := binary.Uvarint(body[at:])
+		if n <= 0 {
+			t.Fatal("invalid fixture column")
+		}
+		at += n
+	}
+	if body[at] != 0 {
+		t.Fatal("expected zero infiltration remainder")
+	}
+	for _, replacement := range [][]byte{nil, {128, 0}} {
+		parts["fields"] = slices.Replace(slices.Clone(body), at, at+1, replacement...)
+		if err := restoreFields(t, parts, s.bundle); err == nil || !strings.Contains(err.Error(), "fields") {
+			t.Fatalf("omitted or overlong zero remainder: %v", err)
+		}
+	}
+}
+
+// A count that would fit the island still needs the bytes for each entry.
+// These small fixtures must not reserve storage for the claimed population.
+func TestCheckpoint15ShortRecords(t *testing.T) {
+	s := rootWorld(t, 500, 0, rootID)
+	for _, tc := range []struct {
+		data []byte
+		want string
+	}{
+		{binary.AppendUvarint(nil, 1024), "plant count"},
+		{binary.AppendUvarint([]byte{0}, 1024), "seed cohort count"},
+		{binary.AppendUvarint([]byte{0, 0}, 1024), "litter count"},
+		{append([]byte{1, 165, 1}, make([]byte, 165)...), "string byte count"},
+		{append([]byte{1, 0, 0, 0, 0, 0, 9}, make([]byte, 32)...), "product count"},
+	} {
+		if _, err := decodePlants(tc.data, s); err == nil || !strings.Contains(err.Error(), tc.want) {
+			t.Fatalf("got %v, want %s", err, tc.want)
+		}
+	}
+	data, err := encodePlants(s.plants, s)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for i := 0; i < len(data); i++ {
+		if _, err := decodePlants(data[:i], s); err == nil {
+			t.Fatalf("accepted plants truncated at byte %d", i)
+		}
+	}
+	if _, err := decodePlants(append(data, 0), s); err == nil {
+		t.Fatal("accepted trailing plants byte")
+	}
+}
+
+// Lists are bounded while reading, before semantic validation. A contract
+// object must also validate in its original shape, even in a nested list.
+func TestCheckpoint15JSONSections(t *testing.T) {
+	s := boundWorld(t)
+	parts := checkpointFields(t, s)
+	for _, tc := range []struct{ section, value, want string }{
+		{"entities", `[{}]`, "validation"},
+		{"commands", `[{"command":{}}]`, "validation"},
+		{"commands", `[{}]`, "inconsistent"},
+		{"liquids", `[{},{}]`, "list count"},
+		{"scenery", `[{}]`, "list count"},
+		{"liquids", `[{"dirty":[` + strings.Repeat("0,", 4096) + `0]}]`, "list count"},
+	} {
+		saved := parts[tc.section]
+		parts[tc.section] = []byte(tc.value)
+		if err := restoreFields(t, parts, s.bundle); err == nil || !strings.Contains(err.Error(), tc.want) {
+			t.Errorf("corrupt %s: got %v, want %q", tc.section, err, tc.want)
+		}
+		parts[tc.section] = saved
 	}
 }

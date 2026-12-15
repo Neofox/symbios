@@ -19,6 +19,7 @@ import (
 	"symbios/internal/api"
 	"symbios/internal/runtime"
 	"symbios/internal/store/filelog"
+	"symbios/internal/world/ckpttest"
 )
 
 func TestStartupRequiresConfiguredBlockExport(t *testing.T) {
@@ -269,8 +270,8 @@ func TestW4ScheduleRefusesIncompatibleSavesBeforeWriting(t *testing.T) {
 		t.Fatal(err)
 	}
 	cp, ok, err := log.LatestCheckpoint(t.Context(), worldID)
-	if !ok || err != nil || cp.Format != 14 {
-		t.Fatalf("opening checkpoint format %d, found %t, error %v, want format 14", cp.Format, ok, err)
+	if !ok || err != nil || cp.Format != 15 {
+		t.Fatalf("opening checkpoint format %d, found %t, error %v, want format 15", cp.Format, ok, err)
 	}
 	for range 3000 {
 		if err := r.Tick(t.Context()); err != nil {
@@ -283,41 +284,32 @@ func TestW4ScheduleRefusesIncompatibleSavesBeforeWriting(t *testing.T) {
 	}
 	alter := func(key, replacement string) []byte {
 		t.Helper()
-		var record map[string]jsontext.Value
-		if err := json.Unmarshal(cp.State, &record); err != nil {
-			t.Fatal(err)
-		}
+		record := ckpttest.Read(t, cp.State)
 		if replacement == "" {
 			delete(record, key)
 		} else {
 			record[key] = jsontext.Value(replacement)
 		}
-		raw, err := json.Marshal(record)
-		if err != nil {
-			t.Fatal(err)
-		}
-		return raw
+		return record.Frame(t)
 	}
 	alterSchedule := func(name, key, original, replacement string) []byte {
 		t.Helper()
-		var saved struct {
-			Schedule []map[string]jsontext.Value `json:"schedule"`
-		}
-		if err := json.Unmarshal(cp.State, &saved); err != nil {
+		var schedule []map[string]jsontext.Value
+		if err := json.Unmarshal(ckpttest.Read(t, cp.State)["schedule"], &schedule); err != nil {
 			t.Fatal(err)
 		}
-		i := slices.IndexFunc(saved.Schedule, func(entry map[string]jsontext.Value) bool {
+		i := slices.IndexFunc(schedule, func(entry map[string]jsontext.Value) bool {
 			return string(entry["name"]) == `"`+name+`"`
 		})
-		if i < 0 || string(saved.Schedule[i][key]) != original {
+		if i < 0 || string(schedule[i][key]) != original {
 			t.Fatalf("expected %s.%s = %s in saved schedule", name, key, original)
 		}
 		if replacement == "" {
-			delete(saved.Schedule[i], key)
+			delete(schedule[i], key)
 		} else {
-			saved.Schedule[i][key] = jsontext.Value(replacement)
+			schedule[i][key] = jsontext.Value(replacement)
 		}
-		raw, err := json.Marshal(saved.Schedule)
+		raw, err := json.Marshal(schedule)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -329,16 +321,19 @@ func TestW4ScheduleRefusesIncompatibleSavesBeforeWriting(t *testing.T) {
 		state  []byte
 		want   string
 	}{
-		{"W1 state", cp.Format, []byte(`{"version":8}`), "version 8"},
+		{"W1 state", cp.Format, alter("version", "8"), "version 8"},
 		{"W1 row", 8, cp.State, "row format 8"},
-		{"W2 state", cp.Format, []byte(`{"version":9}`), "version 9"},
+		{"W2 state", cp.Format, alter("version", "9"), "version 9"},
 		{"W2 row", 9, cp.State, "row format 9"},
-		{"W3 state", cp.Format, []byte(`{"version":10}`), "version 10"},
+		{"W3 state", cp.Format, alter("version", "10"), "version 10"},
 		{"W3 row", 10, cp.State, "row format 10"},
 		{"W4 state", cp.Format, alter("version", "11"), "version 11"},
 		{"W4 row", 11, cp.State, "row format 11"},
 		{"W4.1 state", cp.Format, alter("version", "13"), "version 13"},
 		{"W4.1 row", 13, cp.State, "row format 13"},
+		{"W5 row", 14, cp.State, "row format 14"},
+		{"W5 state", cp.Format, alter("version", "14"), "version 14"},
+		{"legacy JSON", cp.Format, []byte(`{"version":14}`), "magic"},
 		{"resource law", cp.Format, alterSchedule("resources", "version", "1", "2"), "resources"},
 		{"resource cadence", cp.Format, alterSchedule("resources", "cadence", "1", "2"), "resources"},
 		{"missing carries", cp.Format, alter("resourceCarries", ""), "resource"},
@@ -357,7 +352,7 @@ func TestW4ScheduleRefusesIncompatibleSavesBeforeWriting(t *testing.T) {
 		{"prior vegetation law", cp.Format, alterSchedule("vegetation", "version", "2", "1"), "vegetation"},
 		{"wrong cadence", cp.Format, alterSchedule("vegetation", "cadence", "3000", "3001"), "vegetation"},
 		{"wrong phase", cp.Format, alterSchedule("vegetation", "phase", "0", "1"), "vegetation"},
-		{"wrong bundle", cp.Format, alter("bundle", `"changed"`), "original bundle"},
+		{"wrong bundle", cp.Format, alter("bundle", `"`+strings.Repeat("a", 64)+`"`), "original bundle"},
 		{"missing phase", cp.Format, alterSchedule("weather", "phase", "0", ""), "schedule"},
 		{"null phase", cp.Format, alterSchedule("weather", "phase", "0", "null"), "schedule"},
 		{"prior liquid law", cp.Format, alterSchedule("liquids", "version", "8", "7"), "liquids"},
@@ -378,8 +373,8 @@ func TestW4ScheduleRefusesIncompatibleSavesBeforeWriting(t *testing.T) {
 			if err == nil || !strings.Contains(err.Error(), tc.want) {
 				t.Fatalf("restore: %v, want %s", err, tc.want)
 			}
-			if (tc.format != cp.Format || strings.Contains(tc.want, "version")) && !strings.Contains(err.Error(), "14") {
-				t.Fatalf("restore: %v, want current format 14", err)
+			if (tc.format != cp.Format || strings.Contains(tc.want, "version")) && !strings.Contains(err.Error(), "15") {
+				t.Fatalf("restore: %v, want current format 15", err)
 			}
 			kept, ok, err := store.LatestCheckpoint(t.Context(), worldID)
 			if !ok || err != nil || !slices.Equal(kept.State, old.State) || kept.Format != old.Format ||

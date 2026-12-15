@@ -4,7 +4,6 @@ import (
 	"bytes"
 	"crypto/sha256"
 	"encoding/csv"
-	"encoding/json/jsontext"
 	"encoding/json/v2"
 	"fmt"
 	"hash"
@@ -220,15 +219,11 @@ type groundSurvey struct {
 
 func (a *groundSurvey) observe(s *world.State, events []c.WorldEvent) error {
 	if s.Tick == 0 {
-		raw, err := s.MarshalCheckpoint()
+		plants, rng, err := s.LabPlantEvidence()
 		if err != nil {
 			return err
 		}
-		var cp, plants map[string]jsontext.Value
-		if json.Unmarshal(raw, &cp) != nil || json.Unmarshal(cp["plants"], &plants) != nil || len(plants["rng"]) == 0 {
-			return fmt.Errorf("missing vegetation stream")
-		}
-		a.plants, a.rng = digest(cp["plants"]), digest(plants["rng"])
+		a.plants, a.rng = digest(plants), digest(rng)
 		s.LabWetColumns(func(x, z int) { i := x + 48*z; a.wet[i], a.initial[i] = true, true; a.area++; a.openingArea++ })
 		if a.area != 50 {
 			return fmt.Errorf("expected two springs and 48 pond columns")

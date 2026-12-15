@@ -11,6 +11,7 @@ import (
 	"symbios/generated/go/contracts"
 	"symbios/internal/blocks"
 	bt "symbios/internal/blocks/blockstest"
+	"symbios/internal/world/ckpttest"
 )
 
 // liquidWorld is a 32³ volume at the origin with 0.5 m blocks: bedrock at y0,
@@ -704,10 +705,10 @@ func TestFloodRefusesSeedsOutsideTheAnchorPart(t *testing.T) {
 		t.Fatal(err)
 	}
 	var doc map[string]any
-	if err := json.Unmarshal(raw, &doc); err != nil {
+	if err := json.Unmarshal(ckpttest.Read(t, raw)["blocks"], &doc); err != nil {
 		t.Fatal(err)
 	}
-	water := doc["blocks"].(map[string]any)["water"].([]any)[0].(map[string]any)
+	water := doc["water"].([]any)[0].(map[string]any)
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			check := func(what string, err error) {
@@ -727,10 +728,7 @@ func TestFloodRefusesSeedsOutsideTheAnchorPart(t *testing.T) {
 				pend = append(pend, map[string]any{"x": p.X, "y": p.Y, "z": p.Z})
 			}
 			water["pending"] = pend
-			edited, err := json.Marshal(doc)
-			if err != nil {
-				t.Fatal(err)
-			}
+			edited := patchCheckpoint(t, raw, "blocks", doc)
 			_, err = RestoreCheckpoint(edited, base)
 			check("RestoreCheckpoint", err)
 		})

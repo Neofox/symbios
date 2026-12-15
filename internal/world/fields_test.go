@@ -1,7 +1,6 @@
 package world
 
 import (
-	"encoding/json/v2"
 	"math"
 	"slices"
 	"strings"
@@ -9,6 +8,7 @@ import (
 
 	"symbios/generated/go/contracts"
 	bt "symbios/internal/blocks/blockstest"
+	"symbios/internal/world/ckpttest"
 )
 
 func fieldTestInputs(t testing.TB) (contracts.WorldManifest, contracts.AssetManifest) {
@@ -217,17 +217,10 @@ func TestW3FieldStateInvalidCheckpoint(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	var saved struct {
-		Fields *fieldRecord `json:"fields"`
-	}
-	if err := json.Unmarshal(b, &saved); err != nil || saved.Fields == nil || len(saved.Fields.Patches) < 2 || len(saved.Fields.Active) < 2 {
+	parts := ckpttest.Read(t, b)
+	saved, err := decodeFields(parts["fields"], s)
+	if err != nil || len(saved.Patches) < 2 || len(saved.Active) < 2 {
 		t.Fatalf("missing field balances or active keys in checkpoint: %v", err)
-	}
-	for _, replacement := range []string{"", `"infiltrationRemainder":null,`} {
-		bad := strings.Replace(string(b), `"infiltrationRemainder":0,`, replacement, 1)
-		if _, err := RestoreCheckpoint([]byte(bad), s.bundle); err == nil {
-			t.Fatal("missing or null field remainder accepted")
-		}
 	}
 	if _, err = RestoreCheckpoint(patchCheckpoint(t, b, "fields", nil), s.bundle); err == nil {
 		t.Fatal("missing fields restored")
@@ -270,15 +263,24 @@ func TestW3FieldStateInvalidCheckpoint(t *testing.T) {
 		}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			var doc struct {
-				Fields fieldRecord `json:"fields"`
-			}
-			if err := json.Unmarshal(b, &doc); err != nil {
+			f, err := decodeFields(parts["fields"], s)
+			if err != nil {
 				t.Fatal(err)
 			}
-			f := &doc.Fields
 			tc.edit(f, f.Patches[0])
-			if _, err := RestoreCheckpoint(patchCheckpoint(t, b, "fields", f), s.bundle); err == nil || !strings.Contains(err.Error(), "field") {
+			body, err := encodeFields(f, s)
+			if err != nil {
+				// Keys and zone beds are derived, active membership is
+				// a set, and unsupported beds have no index on the wire.
+				switch tc.name {
+				case "duplicate patch", "buried zone", "unknown active patch", "unordered work", "duplicate work", "wrong patch", "unsupported film", "duplicate film":
+					return
+				}
+				t.Fatal(err)
+			}
+			mutated := ckpttest.Read(t, b)
+			mutated["fields"] = body
+			if _, err := RestoreCheckpoint(mutated.Frame(t), s.bundle); err == nil || !strings.Contains(err.Error(), "field") {
 				t.Fatalf("malformed checkpoint: %v", err)
 			}
 		})

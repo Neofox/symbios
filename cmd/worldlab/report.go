@@ -337,7 +337,7 @@ func (a *trial) recordSample(s *world.State) error {
 		return err
 	}
 	if cp != nil {
-		file := fmt.Sprintf("checkpoint-%d.json", s.Tick)
+		file := fmt.Sprintf("checkpoint-%d.ckpt", s.Tick)
 		if e := os.WriteFile(filepath.Join(a.dir, file), cp.State, 0600); e != nil {
 			return e
 		}

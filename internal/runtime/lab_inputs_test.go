@@ -1,7 +1,6 @@
 package runtime
 
 import (
-	"encoding/json/v2"
 	"reflect"
 	"slices"
 	"testing"
@@ -192,17 +191,11 @@ func TestW3LabInputsBoundaries(t *testing.T) {
 			if err != nil {
 				return err
 			}
-			var saved struct {
-				Weather struct {
-					Regions []struct {
-						RainRemainder int64 `json:"rainRemainder"`
-					} `json:"regions"`
-				} `json:"weather"`
-			}
-			if err := json.Unmarshal(raw, &saved); err != nil {
+			saved, err := world.RestoreCheckpoint(raw, data.Bundle)
+			if err != nil {
 				return err
 			}
-			if got := saved.Weather.Regions[0].RainRemainder; got != total%3600000 {
+			if got := saved.LabRegions()[0].RainRemainder; got != total%3600000 {
 				t.Fatalf("northwest carry %d want %d", got, total%3600000)
 			}
 			return nil

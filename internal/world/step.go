@@ -1,8 +1,11 @@
 package world
 
 import (
+	"bytes"
+	"encoding/json/jsontext"
 	"encoding/json/v2"
 	"fmt"
+	"reflect"
 
 	"symbios/generated/go/contracts"
 	"symbios/internal/blocks"
@@ -95,40 +98,55 @@ func (s *State) IsBioTick() bool {
 	return int64(s.Tick)%every == 0
 }
 
-// checkpoint is the serialized form of State. Version it when the shape changes.
-// Pointers distinguish counters legitimately at zero from absent or null ones.
+// CheckpointVersion is the only private save format the runtime reads and
+// writes. Protocol and kernel laws are pinned separately in the header.
+const CheckpointVersion = envelopeVersion
+
+// JSON sections are decoded independently, directly from the saved bytes.
+// Fields and plants follow in their own binary sections.
 type checkpoint struct {
-	Resources  []resourceCarry      `json:"resourceCarries"`
-	Version    int                  `json:"version"`
-	Actions    []activeAction       `json:"actions,omitempty"`
-	Scenery    []sceneryState       `json:"scenery,omitempty"`
-	Bundle     string               `json:"bundle"`
-	Blocks     checkpointBlocks     `json:"blocks"`
-	WorldID    contracts.WorldID    `json:"worldId"`
-	Seed       *uint64              `json:"seed"`
-	Tick       *contracts.Tick      `json:"tick"`
-	Clock      contracts.ClockRules `json:"clock"`
-	RNG        []byte               `json:"rng"`
-	NextEntity *uint64              `json:"nextEntity"`
-	Entities   []contracts.Entity   `json:"entities"`
-	Commands   []CommandRecordState `json:"commands"`
-	Liquids    []savedLiquid        `json:"liquids"`
-	Weather    *weatherState        `json:"weather"`
-	Plants     *plantState          `json:"plants"`
-	Fields     *fieldRecord         `json:"fields"`
-	Inputs     []LiquidInput        `json:"inputs"`
-	NextBody   uint64               `json:"nextBody"`
-	// Recovery metadata is excluded from the state hash.
-	Schedule    []ScheduleEntry           `json:"schedule"`
-	EventCursor *contracts.EventCursor    `json:"eventCursor"`
-	Protocol    contracts.ProtocolVersion `json:"protocol"`
+	checkpointHeader
+	WorldID    contracts.WorldID
+	Seed       uint64
+	Clock      contracts.ClockRules
+	RNG        []byte
+	NextEntity uint64
+	Entities   []contracts.Entity
+	Commands   []CommandRecordState
+	Actions    []activeAction
+	Scenery    []sceneryState
+	Resources  []resourceCarry
+	Blocks     checkpointBlocks
+	Liquids    []savedLiquid
+	Inputs     []LiquidInput
+	NextBody   uint64
+	Weather    *weatherState
 }
 
-// CheckpointVersion is the only format the runtime reads and writes.
-// Format 14 records each active dig's admitted material and each positive-rate
-// node's fractional carry. Recovery requires the exact protocol, bundle and
-// kernel schedule. The event cursor marks the last included event.
-const CheckpointVersion = 14
+type jsonSection struct {
+	tag   byte
+	value any
+}
+
+func (c *checkpoint) jsonSections() []jsonSection {
+	return []jsonSection{
+		{tagWorldID, &c.WorldID},
+		{tagSeed, &c.Seed},
+		{tagClock, &c.Clock},
+		{tagRNG, &c.RNG},
+		{tagNextEntity, &c.NextEntity},
+		{tagEntities, &c.Entities},
+		{tagCommands, &c.Commands},
+		{tagActions, &c.Actions},
+		{tagScenery, &c.Scenery},
+		{tagResources, &c.Resources},
+		{tagBlocks, &c.Blocks},
+		{tagLiquids, &c.Liquids},
+		{tagInputs, &c.Inputs},
+		{tagNextBody, &c.NextBody},
+		{tagWeather, &c.Weather},
+	}
+}
 
 type checkpointBlocks struct {
 	Revision *contracts.EventCursor `json:"revision"`
@@ -147,14 +165,31 @@ func (s *State) MarshalCheckpoint() ([]byte, error) {
 		return nil, err
 	}
 	c := checkpoint{
-		Resources: s.resources, Version: CheckpointVersion, Bundle: s.bundle.ID(), Actions: s.actions, Scenery: s.scenery,
+		checkpointHeader: checkpointHeader{Version: CheckpointVersion, Bundle: s.bundle.ID(), Tick: s.Tick,
+			Schedule: s.schedule, EventCursor: s.durableCursor, Protocol: contracts.CurrentProtocolVersion},
+		Resources: s.resources, Actions: s.actions, Scenery: s.scenery,
 		Blocks:  checkpointBlocks{Revision: &s.blocksRevision, Chunks: s.volume.Diff(s.bundle.start), Water: s.volume.Water()},
-		WorldID: s.WorldID, Seed: &s.Seed, Tick: &s.Tick, Clock: s.Clock,
-		RNG: rng, NextEntity: &s.nextEntity, Entities: s.Entities(), Commands: s.Commands.Records(),
-		Weather: s.weather, Fields: s.savedFields(), Plants: s.plants, Liquids: s.savedLiquids(), Inputs: s.liquids.inputs, NextBody: s.liquids.nextBody,
-		Schedule: s.schedule, EventCursor: &s.durableCursor, Protocol: contracts.CurrentProtocolVersion,
+		WorldID: s.WorldID, Seed: s.Seed, Clock: s.Clock, RNG: rng, NextEntity: s.nextEntity, Entities: s.Entities(), Commands: s.Commands.Records(),
+		Weather: s.weather, Liquids: s.savedLiquids(), Inputs: s.liquids.inputs, NextBody: s.liquids.nextBody,
 	}
-	return json.Marshal(c, json.Deterministic(true))
+	sections := make([]section, 0, len(envelopeTags))
+	for _, part := range c.jsonSections() {
+		b, err := json.Marshal(part.value, json.Deterministic(true))
+		if err != nil {
+			return nil, fmt.Errorf("world: encode checkpoint %s: %w", sectionNames[part.tag], err)
+		}
+		sections = append(sections, section{part.tag, b})
+	}
+	fields, err := encodeFields(s.savedFields(), s)
+	if err != nil {
+		return nil, fmt.Errorf("world: encode checkpoint fields: %w", err)
+	}
+	plants, err := encodePlants(s.plants, s)
+	if err != nil {
+		return nil, fmt.Errorf("world: encode checkpoint plants: %w", err)
+	}
+	sections = append(sections, section{tagFields, fields}, section{tagPlants, plants})
+	return encodeEnvelopeForBundle(c.checkpointHeader, sections, s.bundle)
 }
 
 // Validate the original bytes before absent contract fields can acquire Go zero values.
@@ -166,60 +201,94 @@ func decodeCheckpointContract[T contracts.Contract](data []byte, out *T) error {
 	return err
 }
 
-var checkpointDecoders = json.WithUnmarshalers(json.JoinUnmarshalers(
-	json.UnmarshalFunc(decodeCheckpointContract[contracts.ClockRules]),
-	json.UnmarshalFunc(decodeCheckpointContract[contracts.ResourceNode]),
-	json.UnmarshalFunc(decodeCheckpointContract[contracts.BlockChunk]),
-	json.UnmarshalFunc(decodeCheckpointContract[contracts.WaterBody]),
-))
+// Decoding a whole JSON slice before checking its count can amplify a
+// small stream of empty objects into a large allocation. Consume each
+// member through the normal strict decoder after checking the next slot.
+func checkpointList[T any](maxCount int) *json.Unmarshalers {
+	limit := min(maxCount, maxEnvelopeBytes/int(reflect.TypeFor[T]().Size()))
+	return json.UnmarshalFromFunc(func(d *jsontext.Decoder, out *[]T) error {
+		if d.PeekKind() != '[' {
+			return fmt.Errorf("expected checkpoint list")
+		}
+		if _, err := d.ReadToken(); err != nil {
+			return err
+		}
+		items := []T{}
+		for d.PeekKind() != ']' {
+			if len(items) == limit {
+				return fmt.Errorf("checkpoint list count exceeds %d", limit)
+			}
+			if d.PeekKind() == 'n' {
+				return fmt.Errorf("null checkpoint list entry")
+			}
+			var value T
+			if err := json.UnmarshalDecode(d, &value); err != nil {
+				return err
+			}
+			items = append(items, value)
+		}
+		_, err := d.ReadToken()
+		*out = items
+		return err
+	})
+}
 
-// RestoreCheckpoint restores format 14 against the exact installed bundle and
+func checkpointDecoders(b *Bundle) json.Options {
+	_, height, _ := b.start.Size()
+	cells := checkpointCells(b.start)
+	return json.WithUnmarshalers(json.JoinUnmarshalers(
+		checkpointList[contracts.Entity](4096),
+		checkpointList[CommandRecordState](maxEnvelopeBytes),
+		checkpointList[activeAction](4096),
+		checkpointList[contracts.Vec3](cells+2),
+		checkpointList[sceneryState](len(b.props)),
+		checkpointList[resourceCarry](4096),
+		checkpointList[contracts.BlockChunk](b.start.ChunkCount()),
+		checkpointList[contracts.WaterBody](maxLiquidBodies),
+		checkpointList[LiquidInput](maxLiquidInputs),
+		checkpointList[savedLiquid](len(b.liquidSpecs)),
+		checkpointList[contracts.WaterBodyID](maxLiquidBodies),
+		checkpointList[liquidWait](cells),
+		checkpointList[liquidScan](height*maxLiquidBodies),
+		checkpointList[savedLips](maxLiquidBodies),
+		checkpointList[splitState](maxLiquidBodies),
+		checkpointList[splitGroup](maxPendingSeeds),
+		checkpointList[int64](cells),
+		checkpointList[[2]int64](cells),
+		json.UnmarshalFunc(decodeCheckpointContract[contracts.ClockRules]),
+		json.UnmarshalFunc(decodeCheckpointContract[contracts.Entity]),
+		json.UnmarshalFunc(decodeCheckpointContract[contracts.ActionCommand]),
+		json.UnmarshalFunc(decodeCheckpointContract[contracts.ActionOutcome]),
+		json.UnmarshalFunc(decodeCheckpointContract[contracts.BlockChunk]),
+		json.UnmarshalFunc(decodeCheckpointContract[contracts.WaterBody]),
+	))
+}
+
+// RestoreCheckpoint restores format 15 against the exact installed bundle and
 // protocol. The restored state keeps the saved schedule for NewKernel to
 // compare, and the durable cursor.
 func RestoreCheckpoint(b []byte, bundle *Bundle) (*State, error) {
-	// Read the version and protocol alone first, so an older format is named
-	// rather than failing on a member this format no longer has.
-	var head struct {
-		Version  int                       `json:"version"`
-		Protocol contracts.ProtocolVersion `json:"protocol"`
+	h, parts, err := decodeEnvelopeForBundle(b, bundle)
+	if err != nil {
+		return nil, err
 	}
-	if err := json.Unmarshal(b, &head); err != nil {
-		return nil, fmt.Errorf("world: decode checkpoint: %w", err)
-	}
-	if head.Version != CheckpointVersion {
-		return nil, fmt.Errorf("world: checkpoint version %d unsupported; this runtime restores version %d", head.Version, CheckpointVersion)
-	}
-	if head.Protocol != contracts.CurrentProtocolVersion {
-		return nil, fmt.Errorf("world: checkpoint protocol %q unsupported; this runtime speaks %q", head.Protocol, contracts.CurrentProtocolVersion)
-	}
-	var c checkpoint
-	if err := json.Unmarshal(b, &c, json.RejectUnknownMembers(true), checkpointDecoders); err != nil {
-		return nil, fmt.Errorf("world: decode checkpoint: %w", err)
-	}
-	if bundle == nil || bundle.ID() != c.Bundle {
-		return nil, fmt.Errorf("world: checkpoint requires its original bundle")
-	}
-	if c.Seed == nil || c.Tick == nil || c.NextEntity == nil || c.EventCursor == nil {
-		return nil, fmt.Errorf("world: checkpoint requires seed, tick, nextEntity and eventCursor")
-	}
-	if c.Entities == nil || c.Commands == nil || c.Liquids == nil {
-		return nil, fmt.Errorf("world: checkpoint requires entities, commands and liquids lists")
+	c := checkpoint{checkpointHeader: h}
+	decoders := checkpointDecoders(bundle)
+	for _, part := range c.jsonSections() {
+		data := parts[part.tag]
+		if bytes.Equal(bytes.TrimSpace(data), []byte("null")) {
+			return nil, fmt.Errorf("world: checkpoint %s is required", sectionNames[part.tag])
+		}
+		if err := json.Unmarshal(data, part.value, json.RejectUnknownMembers(true), decoders); err != nil {
+			return nil, fmt.Errorf("world: decode checkpoint %s: %w", sectionNames[part.tag], err)
+		}
 	}
 	m := bundle.manifest
-	if m.WorldID != c.WorldID || m.Clock != c.Clock || uint64(m.Seed) != *c.Seed {
+	if m.WorldID != c.WorldID || m.Clock != c.Clock || uint64(m.Seed) != c.Seed {
 		return nil, fmt.Errorf("world: checkpoint world, clock or seed differs from bundle")
 	}
-	if *c.Tick < 0 || int64(*c.Tick) > (1<<53-1)/c.Clock.StepMillis {
-		return nil, fmt.Errorf("world: checkpoint tick %d is outside the simulated time range", *c.Tick)
-	}
-	if c.Schedule == nil {
-		return nil, fmt.Errorf("world: checkpoint schedule is required")
-	}
-	if c.Inputs == nil {
-		return nil, fmt.Errorf("world: checkpoint inputs are required")
-	}
-	if *c.EventCursor < 0 || *c.EventCursor > 1<<53-1 {
-		return nil, fmt.Errorf("world: invalid checkpoint event cursor %d", *c.EventCursor)
+	if c.Tick < 0 || int64(c.Tick) > (1<<53-1)/c.Clock.StepMillis {
+		return nil, fmt.Errorf("world: checkpoint tick %d is outside the simulated time range", c.Tick)
 	}
 	if c.Blocks.Chunks == nil || c.Blocks.Water == nil || c.Blocks.Revision == nil || *c.Blocks.Revision < 0 || *c.Blocks.Revision > 1<<53-1 {
 		return nil, fmt.Errorf("world: invalid checkpoint block summary")
@@ -234,10 +303,10 @@ func RestoreCheckpoint(b []byte, bundle *Bundle) (*State, error) {
 		return nil, err
 	}
 	s := &State{
-		WorldID: c.WorldID, Seed: *c.Seed, Tick: *c.Tick, StepMillis: c.Clock.StepMillis, Clock: c.Clock,
-		Rand: &Rand{}, bundle: bundle, volume: volume, blocksRevision: *c.Blocks.Revision, entities: map[contracts.EntityID]*contracts.Entity{}, nextEntity: *c.NextEntity,
+		WorldID: c.WorldID, Seed: c.Seed, Tick: c.Tick, StepMillis: c.Clock.StepMillis, Clock: c.Clock,
+		Rand: &Rand{}, bundle: bundle, volume: volume, blocksRevision: *c.Blocks.Revision, entities: map[contracts.EntityID]*contracts.Entity{}, nextEntity: c.NextEntity,
 		Commands: NewCommandBook(DefaultCommandRetentionTicks),
-		schedule: c.Schedule, scheduleSaved: true, durableCursor: *c.EventCursor,
+		schedule: c.Schedule, scheduleSaved: true, durableCursor: c.EventCursor,
 	}
 	if err := s.restoreWeather(c.Weather); err != nil {
 		return nil, err
@@ -274,8 +343,15 @@ func RestoreCheckpoint(b []byte, bundle *Bundle) (*State, error) {
 	if err := s.restoreLiquids(c.Liquids, c.Inputs, c.NextBody); err != nil {
 		return nil, err
 	}
-	s.plants = c.Plants
-	if err := s.restoreFields(c.Fields); err != nil {
+	fields, err := decodeFields(parts[tagFields], s)
+	if err != nil {
+		return nil, fmt.Errorf("world: decode checkpoint fields: %w", err)
+	}
+	s.plants, err = decodePlants(parts[tagPlants], s)
+	if err != nil {
+		return nil, fmt.Errorf("world: decode checkpoint plants: %w", err)
+	}
+	if err := s.restoreFields(fields); err != nil {
 		return nil, err
 	}
 	s.restoreExposure(c.Blocks.Chunks)
@@ -286,6 +362,11 @@ func RestoreCheckpoint(b []byte, bundle *Bundle) (*State, error) {
 	// Pool projections used by the balance check require the stand index.
 	if err := s.CheckFieldBalances(); err != nil {
 		return nil, err
+	}
+	for _, record := range c.Commands {
+		if record.Command.CommandID == "" || record.Command.CommandID != record.Outcome.CommandID {
+			return nil, fmt.Errorf("world: missing or inconsistent checkpoint command or outcome")
+		}
 	}
 	s.Commands.restore(c.Commands)
 	if err := s.restoreActions(c.Actions); err != nil {

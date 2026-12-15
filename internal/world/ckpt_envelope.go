@@ -67,6 +67,13 @@ var envelopeTags = [...]byte{
 	tagInputs, tagNextBody, tagWeather, tagFields, tagPlants,
 }
 
+var sectionNames = [...]string{
+	tagWorldID: "worldId", tagSeed: "seed", tagClock: "clock", tagRNG: "rng", tagNextEntity: "nextEntity",
+	tagEntities: "entities", tagCommands: "commands", tagActions: "actions", tagScenery: "scenery",
+	tagResources: "resourceCarries", tagBlocks: "blocks", tagLiquids: "liquids", tagInputs: "inputs",
+	tagNextBody: "nextBody", tagWeather: "weather", tagFields: "fields", tagPlants: "plants",
+}
+
 type sectionLimits [tagPlants + 1]uint64
 
 // Bound the opaque bytes before inflating each section. These are generous
@@ -268,7 +275,7 @@ func readEnvelope(b []byte, bundle *Bundle, limit int) (checkpointHeader, map[by
 	body := start + int(length)
 	// Require even zero-valued counters and every schedule member.
 	if err := decodeCompleteRecord(b[start:body], &h, "header"); err != nil {
-		return h, nil, fmt.Errorf("world: decode checkpoint header: %w", err)
+		return h, nil, fmt.Errorf("world: decode checkpoint header and schedule: %w", err)
 	}
 	if err := h.validate(); err != nil {
 		return h, nil, err
@@ -296,10 +303,10 @@ func decodeSections(r *bufio.Reader, left int, limits sectionLimits) (map[byte][
 	for _, want := range envelopeTags {
 		tag, err := r.ReadByte()
 		if err != nil {
-			return nil, fmt.Errorf("world: missing checkpoint section %d: %w", want, err)
+			return nil, fmt.Errorf("world: missing checkpoint section %d (%s): %w", want, sectionNames[want], err)
 		}
 		if tag != want {
-			return nil, fmt.Errorf("world: checkpoint section %d, want %d", tag, want)
+			return nil, fmt.Errorf("world: checkpoint section %d, want %d (%s)", tag, want, sectionNames[want])
 		}
 		// Peek may return fewer bytes at the end of the last section.
 		prefix, _ := r.Peek(binary.MaxVarintLen64)

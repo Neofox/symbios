@@ -7,6 +7,7 @@ import (
 
 	"symbios/generated/go/contracts"
 	bt "symbios/internal/blocks/blockstest"
+	"symbios/internal/world/ckpttest"
 )
 
 func rainColumns(t *testing.T, kind contracts.WaterBodyKind) *State {
@@ -258,8 +259,10 @@ func TestW3RainCheckpoint(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, replacement := range []string{"", `,"fieldOut":null`} {
-		bad := strings.Replace(string(b), `,"fieldOut":0`, replacement, 1)
-		if _, err := RestoreCheckpoint([]byte(bad), s.bundle); err == nil {
+		parts := ckpttest.Read(t, b)
+		bad := strings.Replace(string(parts["liquids"]), `,"fieldOut":0`, replacement, 1)
+		parts["liquids"] = []byte(bad)
+		if _, err := RestoreCheckpoint(parts.Frame(t), s.bundle); err == nil {
 			t.Error("accepted missing or null liquid field counter")
 		}
 	}

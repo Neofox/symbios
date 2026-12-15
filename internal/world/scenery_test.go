@@ -10,6 +10,7 @@ import (
 	"testing"
 
 	"symbios/generated/go/contracts"
+	"symbios/internal/world/ckpttest"
 )
 
 func clearAction(id contracts.SceneryID) contracts.ActionParams {
@@ -607,16 +608,9 @@ func TestRestoreRejectsInvalidSceneryOverlay(t *testing.T) {
 		t.Fatal(err)
 	}
 	with := func(overlay string) []byte {
-		var doc map[string]jsontext.Value
-		if err := json.Unmarshal(raw, &doc); err != nil {
-			t.Fatal(err)
-		}
+		doc := ckpttest.Read(t, raw)
 		doc["scenery"] = jsontext.Value(overlay)
-		b, err := json.Marshal(doc)
-		if err != nil {
-			t.Fatal(err)
-		}
-		return b
+		return doc.Frame(t)
 	}
 	for _, tc := range []struct{ name, overlay string }{
 		{"unknown id", `[{"id":"scn_000099","cleared":true}]`},

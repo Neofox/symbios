@@ -1,7 +1,6 @@
 package world
 
 import (
-	"encoding/json/v2"
 	"fmt"
 	"math"
 	"slices"
@@ -21,7 +20,7 @@ func walkingWorld(t *testing.T, maxDuration int64, interruptible bool) *State {
 		contracts.AssetDefinition{AssetID: "prop.blocker", Footprint: contracts.GridFootprint{Width: 2, Depth: 2}, BlocksNavigation: true},
 	)
 	actor := contracts.Entity{ID: "ent_000001", Kind: contracts.EntityKindCreature, AssetID: "creature.test",
-		Creature: &contracts.CreatureBody{MaxSpeedMetersPerSecond: 1.4}, Transform: contracts.Transform{Position: contracts.Vec3{X: 0.5, Y: 1, Z: 2.5}}}
+		Creature: &contracts.CreatureBody{Species: "walker", MaxSpeedMetersPerSecond: 1.4}, Transform: contracts.Transform{Position: contracts.Vec3{X: 0.5, Y: 1, Z: 2.5}}}
 	w := bt.World(m.Blocks, func(x, y, z int) uint16 {
 		if y == 1 {
 			return bt.Dirt
@@ -289,8 +288,8 @@ func TestMovementCheckpointBetweenCellCentres(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	var cp checkpoint
-	if err := json.Unmarshal(raw, &cp); err != nil || cp.Version != CheckpointVersion {
+	cp := fixtureCheckpoint(t, raw)
+	if cp.Version != CheckpointVersion || len(cp.Actions) != 0 {
 		t.Fatalf("terrain checkpoint without an active move: version %d, %v", cp.Version, err)
 	}
 }
@@ -309,15 +308,9 @@ func TestMovementRejectsDamagedCursor(t *testing.T) {
 		func(cp *checkpoint) { cp.Commands[0].Outcome.StartedTick = nil },
 		func(cp *checkpoint) { cp.Version = 4 },
 	} {
-		var cp checkpoint
-		if err := json.Unmarshal(raw, &cp); err != nil {
-			t.Fatal(err)
-		}
+		cp := fixtureCheckpoint(t, raw)
 		mutate(&cp)
-		corrupt, err := json.Marshal(cp)
-		if err != nil {
-			t.Fatal(err)
-		}
+		corrupt := frameCheckpoint(t, raw, &cp)
 		if _, err := RestoreCheckpoint(corrupt, s.bundle); err == nil {
 			t.Fatal("restored malformed move")
 		}
@@ -531,15 +524,9 @@ func TestRestoreRequiresCursorForEveryActiveMove(t *testing.T) {
 		t.Fatalf("valid two-actor checkpoint: %v", err)
 	}
 	for _, keep := range []int{0, 1} {
-		var cp checkpoint
-		if err := json.Unmarshal(raw, &cp); err != nil {
-			t.Fatal(err)
-		}
+		cp := fixtureCheckpoint(t, raw)
 		cp.Actions = cp.Actions[keep : keep+1]
-		corrupt, err := json.Marshal(cp)
-		if err != nil {
-			t.Fatal(err)
-		}
+		corrupt := frameCheckpoint(t, raw, &cp)
 		if _, err := RestoreCheckpoint(corrupt, s.bundle); err == nil {
 			t.Fatalf("missing %s move cursor accepted", cp.Commands[1-keep].Outcome.Status)
 		}

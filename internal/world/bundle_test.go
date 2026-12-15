@@ -6,6 +6,7 @@ import (
 	"reflect"
 	c "symbios/generated/go/contracts"
 	bt "symbios/internal/blocks/blockstest"
+	"symbios/internal/world/ckpttest"
 	"sync"
 	"testing"
 )
@@ -131,12 +132,9 @@ func TestRestoreRejects(t *testing.T) {
 	stepActions(t, s)
 	raw, _ := s.MarshalCheckpoint()
 	for _, edit := range []func(*checkpoint){func(c *checkpoint) { c.Version = 4 }, func(c *checkpoint) { c.Bundle = "other" }, func(c *checkpoint) { c.Actions = nil }, func(cp *checkpoint) { cp.Commands[0].Outcome.Status = c.ActionStatusRequested; cp.Actions = nil }, func(c *checkpoint) { c.Blocks.Chunks[0].Fingerprint = "0000000000000000" }} {
-		var cp checkpoint
-		if err := json.Unmarshal(raw, &cp); err != nil {
-			t.Fatal(err)
-		}
+		cp := fixtureCheckpoint(t, raw)
 		edit(&cp)
-		bad, _ := json.Marshal(cp)
+		bad := frameCheckpoint(t, raw, &cp)
 		if _, err := RestoreCheckpoint(bad, s.bundle); err == nil {
 			t.Fatal("corrupt checkpoint accepted")
 		}
@@ -178,13 +176,15 @@ func TestRestoreRequiresConsistentBlockRevision(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	key := []byte(`"blocks":{"revision":3,`)
-	if !bytes.Contains(raw, key) {
+	parts := ckpttest.Read(t, raw)
+	key := []byte(`"revision":3,`)
+	if !bytes.Contains(parts["blocks"], key) {
 		t.Fatal("checkpoint missing block revision")
 	}
-	for _, replacement := range []string{`"blocks":{`, `"blocks":{"revision":null,`, `"blocks":{"revision":2,`} {
-		bad := bytes.Replace(raw, key, []byte(replacement), 1)
-		if _, err := RestoreCheckpoint(bad, s.bundle); err == nil {
+	for _, replacement := range []string{"", `"revision":null,`, `"revision":2,`} {
+		bad := ckpttest.Read(t, raw)
+		bad["blocks"] = bytes.Replace(parts["blocks"], key, []byte(replacement), 1)
+		if _, err := RestoreCheckpoint(bad.Frame(t), s.bundle); err == nil {
 			t.Errorf("accepted corrupt summary %s", replacement)
 		}
 	}
@@ -201,15 +201,12 @@ func TestRestoreValidatesWireShapeOfChangedChunks(t *testing.T) {
 	}
 	for _, field := range []string{"i", "revision"} {
 		var doc map[string]any
-		if err := json.Unmarshal(raw, &doc); err != nil {
+		if err := json.Unmarshal(ckpttest.Read(t, raw)["blocks"], &doc); err != nil {
 			t.Fatal(err)
 		}
-		chunk := doc["blocks"].(map[string]any)["chunks"].([]any)[0].(map[string]any)
+		chunk := doc["chunks"].([]any)[0].(map[string]any)
 		delete(chunk, field)
-		corrupt, err := json.Marshal(doc)
-		if err != nil {
-			t.Fatal(err)
-		}
+		corrupt := patchCheckpoint(t, raw, "blocks", doc)
 		if _, err := RestoreCheckpoint(corrupt, s.bundle); err == nil {
 			t.Errorf("accepted diff missing %s", field)
 		}

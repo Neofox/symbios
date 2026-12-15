@@ -15,6 +15,7 @@ import (
 
 	"symbios/generated/go/contracts"
 	"symbios/internal/world"
+	"symbios/internal/world/ckpttest"
 )
 
 // stagedEnd is a tick past the end of the staged dig and build.
@@ -771,6 +772,7 @@ func TestAdmissionOnADefaultPeriodCheckpointTickRestores(t *testing.T) {
 // protocolLog serves its latest checkpoint with the state's protocol set to
 // protocol.
 type protocolLog struct {
+	t *testing.T
 	*MemoryEventLog
 	protocol contracts.ProtocolVersion
 }
@@ -780,14 +782,11 @@ func (l protocolLog) LatestCheckpoint(ctx context.Context, worldID contracts.Wor
 	if err != nil || !ok {
 		return cp, ok, err
 	}
-	var doc map[string]json.RawMessage
-	if err := json.Unmarshal(cp.State, &doc); err != nil {
-		return cp, ok, err
-	}
+	doc := ckpttest.Read(l.t, cp.State)
 	if doc["protocol"], err = json.Marshal(l.protocol); err != nil {
 		return cp, ok, err
 	}
-	cp.State, err = json.Marshal(doc)
+	cp.State = doc.Frame(l.t)
 	return cp, ok, err
 }
 
@@ -800,7 +799,7 @@ func TestRestoreRefusesAnotherProtocol(t *testing.T) {
 	_, log := tailRun(t, data)
 	before := readLog(t, log)
 	other := contracts.ProtocolVersion(string(contracts.CurrentProtocolVersion) + "-other")
-	_, err := Restore(t.Context(), stagedConfig(), data, nil, protocolLog{MemoryEventLog: log, protocol: other})
+	_, err := Restore(t.Context(), stagedConfig(), data, nil, protocolLog{t: t, MemoryEventLog: log, protocol: other})
 	if err == nil || !strings.Contains(err.Error(), "protocol") || !strings.Contains(err.Error(), string(other)) ||
 		!strings.Contains(err.Error(), string(contracts.CurrentProtocolVersion)) {
 		t.Fatalf("restore of a checkpoint under protocol %s: %v", other, err)

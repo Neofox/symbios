@@ -2,11 +2,23 @@ package world
 
 import (
 	"cmp"
+	"encoding/json/v2"
 	"fmt"
 	"slices"
 
 	c "symbios/generated/go/contracts"
 )
+
+// LabPlantEvidence returns the canonical private population and RNG JSON
+// used for independent experiment digests, regardless of storage format.
+func (s *State) LabPlantEvidence() (population, rng []byte, err error) {
+	population, err = json.Marshal(s.plants, json.Deterministic(true))
+	if err != nil {
+		return nil, nil, err
+	}
+	rng, err = json.Marshal(s.plants.RNG)
+	return population, rng, err
+}
 
 // LabPlants visits detached private readings in owner order. Live mass
 // includes the prepaid crop, even when none of it can be harvested.

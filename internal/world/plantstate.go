@@ -31,11 +31,6 @@ type plantLitter struct {
 	NutrientRemainder int64      `json:"nutrientRemainder"`
 }
 
-func (p *plantState) UnmarshalJSON(data []byte) error {
-	type wire plantState
-	return decodeCompleteRecord(data, (*wire)(p), "plant")
-}
-
 func (p *plantState) clone() *plantState {
 	p.shared = true
 	// Later actions may append receipts on either side of a staged clone.

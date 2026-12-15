@@ -2,7 +2,6 @@ package world
 
 import (
 	"cmp"
-	"encoding/json/v2"
 	"fmt"
 	"slices"
 	"testing"
@@ -337,30 +336,18 @@ func TestSplitStateRoundTripsAndIsHashed(t *testing.T) {
 			c.NextBody = 9
 		},
 	} {
-		var cp checkpoint
-		if err := json.Unmarshal(raw, &cp); err != nil {
-			t.Fatal(err)
-		}
+		cp := fixtureCheckpoint(t, raw)
 		edit(&cp)
-		bad, err := json.Marshal(cp)
-		if err != nil {
-			t.Fatal(err)
-		}
+		bad := frameCheckpoint(t, raw, &cp)
 		if _, err := RestoreCheckpoint(bad, s.bundle); err == nil {
 			t.Fatalf("%s: accepted", name)
 		}
 	}
 	// The floor itself: wb_f000009 restores with next body 10 (the Task 5
 	// review's Minor 4).
-	var cp checkpoint
-	if err := json.Unmarshal(raw, &cp); err != nil {
-		t.Fatal(err)
-	}
+	cp := fixtureCheckpoint(t, raw)
 	cp.Blocks.Water[0].ID, cp.Liquids[0].Splits[0].Body, cp.NextBody = "wb_f000009", "wb_f000009", 10
-	good, err := json.Marshal(cp)
-	if err != nil {
-		t.Fatal(err)
-	}
+	good := frameCheckpoint(t, raw, &cp)
 	if _, err := RestoreCheckpoint(good, s.bundle); err != nil {
 		t.Fatalf("next body 10 over wb_f000009: %v", err)
 	}

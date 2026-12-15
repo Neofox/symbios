@@ -34,13 +34,13 @@ type fieldState struct {
 // FieldWork reports work completed during the current simulation tick. Gauges
 // describe pending work at the instant of observation. None enters a save.
 type FieldWork struct {
-	WaterPageProbes, EditRegionInspections                     int
-	ExportedChunks, ExportLimit                                int
-	ActivePatches, SoilPatches, ColumnInspections, RouteVisits int
-	QueuedSeeds, WaitingPools, BodyCapacityDenials             int
-	MaxWaitTicks                                               contracts.Tick
-	Bodies, BodyLimit, RouteLimit                              int
-	LiquidWrites, TouchedChunks, SplitVisits                   int
+	WaterPageProbes, EditRegionInspections                            int
+	ExportedChunks, ExportLimit                                       int
+	ActivePatches, SoilPatches, ColumnInspections, RouteVisits        int
+	QueuedSeeds, QueuedWithdrawals, WaitingPools, BodyCapacityDenials int
+	MaxWaitTicks                                                      contracts.Tick
+	Bodies, BodyLimit, RouteLimit                                     int
+	LiquidWrites, TouchedChunks, SplitVisits                          int
 }
 
 func (s *State) tickFieldWork() *FieldWork {
@@ -69,6 +69,7 @@ func (s *State) fieldWork(age contracts.Tick) FieldWork {
 	}
 	w.ActivePatches = len(f.Active)
 	w.QueuedSeeds = len(f.Surface.Seeds) - f.Surface.Cursor
+	w.QueuedWithdrawals = len(f.Withdrawals)
 	w.WaitingPools = len(f.Pools)
 	w.MaxWaitTicks = age
 	w.ExportedChunks, w.ExportLimit = s.liquids.exportedChunks, maxExportedChunks
@@ -224,14 +225,7 @@ func (s *State) savedFields() *fieldRecord {
 	return &s.fields.fieldRecord
 }
 
-// Require the complete private record, including zero balances. A missing
-// or null counter must not silently restore as zero. The normal encoder's
-// output compares directly; allow reordered object members on input too.
-func (r *fieldRecord) UnmarshalJSON(data []byte) error {
-	type wire fieldRecord
-	return decodeCompleteRecord(data, (*wire)(r), "field")
-}
-
+// JSON records retained in the checkpoint require explicit zero values too.
 func decodeCompleteRecord(data []byte, v any, kind string) error {
 	if err := json.Unmarshal(data, v, json.RejectUnknownMembers(true)); err != nil {
 		return err
@@ -291,13 +285,7 @@ func (c *rateCarry) add(z *fieldZone) bool {
 }
 
 func (s *State) restoreFields(r *fieldRecord) error {
-	if r == nil {
-		return fmt.Errorf("world: checkpoint fields are required")
-	}
-	geometry := s.fieldGeometry()
-	if len(r.Patches) != len(geometry) {
-		return fmt.Errorf("world: invalid field patch count")
-	}
+	// decodeFields populated the current volume's geometry directly.
 	// The private lab reports whole-world balances in exact integers.
 	// Check remaining headroom before summing untrusted checkpoint values.
 	if !r.fieldLedger.valid() || r.soilStock() < r.ExcavatedNutrients || r.soilStock() > fieldLimit {
@@ -352,17 +340,10 @@ func (s *State) restoreFields(r *fieldRecord) error {
 		}
 		stockRoom -= b.Nutrients
 	}
-	for i, g := range geometry {
-		p := r.Patches[i]
-		if p == nil || p.Key != g.Key || !p.GroundRates.valid() || !validFieldBalance(p.GroundML, p.GroundRemainderUL, g.groundCapacityML) ||
-			!waterRoom.take(p.GroundML, p.GroundRemainderUL) || len(p.Zones) != len(g.Zones) {
+	for i, p := range r.Patches {
+		if !p.GroundRates.valid() || !validFieldBalance(p.GroundML, p.GroundRemainderUL, p.groundCapacityML) ||
+			!waterRoom.take(p.GroundML, p.GroundRemainderUL) {
 			return fmt.Errorf("world: invalid field patch %d", i)
-		}
-		p.groundCapacityML = g.groundCapacityML
-		p.ground = g.ground
-		p.terrain = g.terrain
-		if len(p.Evaporation) != 0 && len(p.Evaporation) != len(p.terrain) {
-			return fmt.Errorf("world: invalid field evaporation area in patch %d", i)
 		}
 		for _, rest := range p.Evaporation {
 			if rest < 0 || rest >= evaporationScale {
@@ -375,10 +356,10 @@ func (s *State) restoreFields(r *fieldRecord) error {
 			}
 		}
 		rates := make(map[int]rateCarry)
-		for j, zone := range g.Zones {
+		for j := range p.Zones {
 			z := &p.Zones[j]
 			carry := rates[z.Bed.Y]
-			if z.Bed != zone.Bed || !validFieldBalance(z.WaterML, z.WaterRemainderUL, zone.capacityML) ||
+			if !validFieldBalance(z.WaterML, z.WaterRemainderUL, z.capacityML) ||
 				z.HeatRemainder <= -heatScale || z.HeatRemainder >= heatScale ||
 				z.TempDeciC < -1000 || z.TempDeciC > 1500 || z.Nutrients < 0 || z.Nutrients > stockRoom ||
 				!waterRoom.take(z.WaterML, z.WaterRemainderUL) || !carry.add(z) {
@@ -386,7 +367,6 @@ func (s *State) restoreFields(r *fieldRecord) error {
 			}
 			rates[z.Bed.Y] = carry
 			stockRoom -= z.Nutrients
-			z.beds, z.material, z.region, z.capacityML, z.exposed = zone.beds, zone.material, zone.region, zone.capacityML, zone.exposed
 		}
 		for j, b := range p.Beds {
 			if !waterRoom.takeFilm(p.Beds, j) || !s.fieldSupport(b.Bed) ||

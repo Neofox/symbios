@@ -1,7 +1,6 @@
 package world
 
 import (
-	"bytes"
 	"slices"
 	"testing"
 
@@ -119,13 +118,11 @@ func TestW41TurnoverCheckpointValidation(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, replacement := range []string{"", `"turnoverRemainder":-1,`, `"turnoverRemainder":24,`, `"turnoverRemainder":null,`} {
-		damaged := bytes.Replace(raw, []byte(`"turnoverRemainder":0,`), []byte(replacement), 1)
-		if bytes.Equal(damaged, raw) {
-			t.Fatal("missing carry")
-		}
+	for _, replacement := range [][]byte{nil, {1}, {48}, {0x80, 0}} {
+		// Missing, -1, 24 and an overlong zero in the turnover column.
+		damaged := replacePlantColumn(t, raw, 9, replacement)
 		if _, err := RestoreCheckpoint(damaged, s.bundle); err == nil {
-			t.Errorf("accepted %q", replacement)
+			t.Errorf("accepted %x", replacement)
 		}
 	}
 }

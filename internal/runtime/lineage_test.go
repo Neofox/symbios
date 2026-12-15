@@ -101,15 +101,19 @@ func TestW4Lineage(t *testing.T) {
 				if err != nil {
 					return err
 				}
-				var saved struct {
-					Plants struct {
-						RNG world.Rand `json:"rng"`
-					} `json:"plants"`
-				}
-				if err := json.Unmarshal(raw, &saved); err != nil {
+				saved, err := world.RestoreCheckpoint(raw, data.Bundle)
+				if err != nil {
 					return err
 				}
-				out.next = saved.Plants.RNG.Uint64()
+				_, rng, err := saved.LabPlantEvidence()
+				if err != nil {
+					return err
+				}
+				var stream world.Rand
+				if err := json.Unmarshal(rng, &stream); err != nil {
+					return err
+				}
+				out.next = stream.Uint64()
 			}
 			return nil
 		})

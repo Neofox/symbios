@@ -9,6 +9,7 @@ import (
 
 	"symbios/generated/go/contracts"
 	bt "symbios/internal/blocks/blockstest"
+	"symbios/internal/world/ckpttest"
 )
 
 // The pool crosses both midlines. It has 4, 8, 4 and 8 surface columns
@@ -259,7 +260,7 @@ func TestRainRejectsInvalidRemainder(t *testing.T) {
 	}
 	for _, bad := range []any{"missing", nil, -1, 3600000} {
 		var doc map[string]any
-		if err := json.Unmarshal(cp, &doc); err != nil {
+		if err := json.Unmarshal(ckpttest.Read(t, cp)["weather"], &doc); err != nil {
 			t.Fatal(err)
 		}
 		region := checkpointRegion(doc)
@@ -268,10 +269,7 @@ func TestRainRejectsInvalidRemainder(t *testing.T) {
 		} else {
 			region["rainRemainder"] = bad
 		}
-		b, err := json.Marshal(doc)
-		if err != nil {
-			t.Fatal(err)
-		}
+		b := patchCheckpoint(t, cp, "weather", doc)
 		if _, err := RestoreCheckpoint(b, s.bundle); err == nil {
 			t.Fatal("accepted remainder", bad)
 		}

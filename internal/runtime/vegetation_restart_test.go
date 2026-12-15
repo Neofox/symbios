@@ -13,6 +13,7 @@ import (
 	bt "symbios/internal/blocks/blockstest"
 	"symbios/internal/runtime"
 	"symbios/internal/world"
+	"symbios/internal/world/ckpttest"
 )
 
 // A short, manifest-driven trial. One ripe prop, 65 distinct free beds.
@@ -112,28 +113,34 @@ func TestW4Restart(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			var saved struct {
-				Plants struct {
-					Lots []struct {
-						Count    int64  `json:"count"`
-						Released c.Tick `json:"released"`
-					} `json:"lots"`
-					Harvested int64 `json:"harvestedMass"`
-					Decayed   int64 `json:"decomposedMass"`
-				} `json:"plants"`
+			state, err := world.RestoreCheckpoint(raw, data.Bundle)
+			if err != nil {
+				t.Fatal(err)
 			}
-			if err := json.Unmarshal(raw, &saved); err != nil {
+			population, _, err := state.LabPlantEvidence()
+			if err != nil {
+				t.Fatal(err)
+			}
+			var saved struct {
+				Lots []struct {
+					Count    int64  `json:"count"`
+					Released c.Tick `json:"released"`
+				} `json:"lots"`
+				Harvested int64 `json:"harvestedMass"`
+				Decayed   int64 `json:"decomposedMass"`
+			}
+			if err := json.Unmarshal(population, &saved); err != nil {
 				t.Fatal(err)
 			}
 			if r.Snapshot().Tick == 600 {
 				merged := false
-				for _, l := range saved.Plants.Lots {
+				for _, l := range saved.Lots {
 					merged = merged || l.Released == 600 && l.Count > 1
 				}
-				if !merged || saved.Plants.Harvested != 6 {
-					t.Fatal(saved.Plants)
+				if !merged || saved.Harvested != 6 {
+					t.Fatal(saved)
 				}
-			} else if saved.Plants.Decayed == 0 {
+			} else if saved.Decayed == 0 {
 				t.Fatal("no decay")
 			}
 		}
@@ -357,12 +364,10 @@ func TestW5GatherAfterRefill(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	var saved struct {
-		Resources []struct {
-			Carry *int64 `json:"carry"`
-		} `json:"resourceCarries"`
+	var resources []struct {
+		Carry *int64 `json:"carry"`
 	}
-	if err := json.Unmarshal(raw, &saved); err != nil || len(saved.Resources) != 1 || saved.Resources[0].Carry == nil || *saved.Resources[0].Carry != 0 {
+	if err := json.Unmarshal(ckpttest.Read(t, raw)["resourceCarries"], &resources); err != nil || len(resources) != 1 || resources[0].Carry == nil || *resources[0].Carry != 0 {
 		t.Fatal("banked carry", err)
 	}
 	advanceGrove(t, r, 5)
