@@ -33,6 +33,14 @@ func (s *State) isCraftStation(e *c.Entity) bool {
 		e.PlacedItemType != nil && s.bundle.workshop.stationByAsset[e.AssetID].ItemType == *e.PlacedItemType
 }
 
+// Both accepted and running craft actions reserve their named station.
+func (s *State) reservedStation(a activeAction) *c.EntityID {
+	if a.Kind != c.ActionKindCraft {
+		return nil
+	}
+	return s.Commands.record(a.CommandID).Command.Action.CraftParams.StationEntityID
+}
+
 // Filter the ranked observation once. Visit active cursors at most once,
 // regardless of the number of recipes that use a given station. A command
 // rechecking its own reservation retains the station.
@@ -53,10 +61,8 @@ func (s *State) craftStations(actor *c.Entity, visible []c.ObservedEntity, own c
 		return stations
 	}
 	for _, a := range s.actions {
-		if a.Kind == c.ActionKindCraft && a.CommandID != own {
-			if id := s.Commands.record(a.CommandID).Command.Action.CraftParams.StationEntityID; id != nil {
-				delete(stations, *id)
-			}
+		if id := s.reservedStation(a); id != nil && a.CommandID != own {
+			delete(stations, *id)
 		}
 	}
 	return stations

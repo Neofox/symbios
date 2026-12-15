@@ -145,7 +145,7 @@ func (s *State) Insert(e contracts.Entity) error {
 	if e.Job != nil {
 		return fmt.Errorf("world: cannot insert station job on %s", e.ID)
 	}
-	if e.PlacedItemType != nil && !s.roomForObject(*e.PlacedItemType) {
+	if e.PlacedItemType != nil && !s.roomForObject(*e.PlacedItemType, s.stationCount()) {
 		return fmt.Errorf("world: no room for %s", e.ID)
 	}
 	if err := s.checkPlaced(e); err != nil {
@@ -271,10 +271,18 @@ func (s *State) freeEntityID() (contracts.EntityID, uint64) {
 	return "", s.nextEntity
 }
 
-// Remove keeps an entity that still owns a paid batch or carried water.
+// Remove preserves carried water, paid batches and active reservations.
 func (s *State) Remove(id contracts.EntityID) bool {
-	if e := s.entities[id]; e == nil || e.Job != nil || itemCount(e.Inventory, waterItem) != 0 {
+	e := s.entities[id]
+	if e == nil || e.Job != nil || itemCount(e.Inventory, waterItem) != 0 {
 		return false
+	}
+	if e.PlacedItemType != nil {
+		for _, a := range s.actions {
+			if station := s.reservedStation(a); station != nil && *station == id {
+				return false
+			}
+		}
 	}
 	// Explicit entity removal takes the remaining reserves out of the world.
 	if p, ok := s.plant(contracts.PlantKey(id)); ok {

@@ -25,8 +25,9 @@ func (s *State) workshopView(actor *c.Entity, visible []c.ObservedEntity) (c.Wor
 	}
 	slices.Sort(view.Tools)
 	if _, ok := s.actionDefinition(c.ActionKindPlace); ok {
+		count := s.stationCount()
 		for _, obj := range rules.Objects {
-			if itemCount(actor.Inventory, obj.ItemType) == 0 {
+			if itemCount(actor.Inventory, obj.ItemType) == 0 || !s.roomForObject(obj.ItemType, count) {
 				continue
 			}
 			// Placing the last capacity-granting object may overfill the pack.

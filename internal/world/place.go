@@ -79,7 +79,7 @@ func (s *State) planPlacement(actor *c.Entity, p c.PlaceParams) (c.Entity, c.Act
 	if why = s.placementSpace(box, ""); why != "" {
 		return c.Entity{}, why
 	}
-	if !s.roomForObject(p.ItemType) {
+	if !s.roomForObject(p.ItemType, s.stationCount()) {
 		return c.Entity{}, c.ActionReasonCodePlacementBlocked
 	}
 	_, _, why = s.planDebitOne(actor, p.ItemType)
@@ -162,9 +162,9 @@ func (s *State) stationCount() int {
 	return count
 }
 
-func (s *State) roomForObject(item c.Slug) bool {
+func (s *State) roomForObject(item c.Slug, stations int) bool {
 	_, station := s.bundle.workshop.stations[item]
-	return len(s.order) < maxEntities && (!station || s.stationCount() < maxPlacedStations)
+	return len(s.order) < maxEntities && (!station || stations < maxPlacedStations)
 }
 
 // checkPlaced verifies the persisted item identity and all its derived

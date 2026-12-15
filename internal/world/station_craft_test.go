@@ -358,3 +358,35 @@ func checkCraftEvents(t *testing.T, s *State, out StepOutput, cmd c.ActionComman
 		}
 	}
 }
+
+func TestW6ReservedStationRemoval(t *testing.T) {
+	for _, tc := range []struct {
+		station c.EntityID
+		recipe  c.Slug
+	}{
+		{"ent_bench", "recipe.station_test"}, {"ent_kiln", "r.fire"},
+	} {
+		t.Run(string(tc.station), func(t *testing.T) {
+			s := stationCraftWorld(t)
+			cmd := stationCommand(s, "cmd_reserved", "ent_000001", tc.station, tc.recipe, "")
+			requireOutcome(t, s.SubmitAction(cmd, &StepOutput{}), "accepted", "")
+			for _, phase := range []c.ActionStatus{"accepted", "running"} {
+				requireOutcome(t, outcomeOf(t, s, cmd.CommandID), phase, "")
+				before := hash(t, s)
+				if s.Remove(tc.station) || hash(t, s) != before {
+					t.Fatal("removed reserved station", phase)
+				}
+				s = requireRestores(t, s, "reserved station")
+				jobClockStep(t, s)()
+			}
+			// Superseding either action releases the unpaid reservation.
+			move := workCommand(s, "cmd_abandon1", moveAction(7.25, 1.5, 9.25))
+			move.SupersedesCommandID = &cmd.CommandID
+			requireOutcome(t, s.SubmitAction(move, &StepOutput{}), "accepted", "")
+			if !s.Remove(tc.station) {
+				t.Fatal("reservation survived cancellation")
+			}
+			requireRestores(t, s, "released station")
+		})
+	}
+}

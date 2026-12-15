@@ -239,6 +239,17 @@ func testPlacementLimits(t *testing.T) {
 		t.Fatal(s.stationCount())
 	}
 	requireOutcome(t, s.SubmitAction(cmd, &StepOutput{}), "rejected", "placement_blocked")
+	checkChoices := func(s *State, want ...c.Slug) {
+		t.Helper()
+		obs := mustObserve(t, s, cmd.CreatureID)
+		_, place := actionTargets(obs, "place")
+		if place != (len(want) > 0) || !slices.Equal(obs.Workshop.Objects, want) {
+			t.Errorf("objects %v, place %t, want %v", obs.Workshop.Objects, place, want)
+		}
+	}
+	checkChoices(s)
+	setItems(t, s, cmd.CreatureID, stack("test.bench", 1), stack("test.decor", 1))
+	checkChoices(s, "test.decor")
 	// A decorative object using the very same mesh consumes no station slot.
 	setItems(t, s, cmd.CreatureID, stack("test.decor", 1))
 	cmd.Action.PlaceParams.ItemType = "test.decor"
@@ -257,6 +268,8 @@ func testPlacementLimits(t *testing.T) {
 		}
 	}
 	requireOutcome(t, s.SubmitAction(cmd, &StepOutput{}), "rejected", "placement_blocked")
+	setItems(t, s, cmd.CreatureID, stack("test.bench", 1), stack("test.decor", 1))
+	checkChoices(s)
 }
 
 func testPlacementRace(t *testing.T) {
