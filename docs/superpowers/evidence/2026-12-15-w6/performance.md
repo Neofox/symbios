@@ -103,3 +103,30 @@ progress events. The raw checkpoint at 72,648 held 138,696 bytes, at
 73,247 it held 139,462 and at 73,248 it held 139,436. The final state took
 323,540 bytes. These lengths exclude the private audit ledger and gzip
 wrapper. See the [viewer measurements](viewer.md) for rendering costs.
+
+## After the cleanup · 16 December 2026
+
+The executable built from `5791d9c` verified the [original trial](trip.md)
+through tick 5,919,305. The verification log matched byte for byte,
+including 14 verdicts, 65 intervals, cursor 11,843 and closing hash
+`02c52f3bde4142a48589575af85faca3d17af96701ba0f36d94741d6a37f280b`.
+Running the guide’s recording command with the checked-in commands and
+a new directory also produced byte-identical files, including observations,
+events, balances and checkpoints. Window 36 checked the readiness step
+from 73,247 to 73,248 on its own.
+
+Repeating the five-sample station benchmark above on the same machine,
+with other comparisons stopped, gave the following timings. Allocations,
+event counts and checkpoint sizes were unchanged.
+
+| Case | Median ns | Range ns |
+| --- | ---: | ---: |
+| Idle | 2.660 | 2.648–2.661 |
+| Processing | 2.661 | 2.656–2.668 |
+| Due | 95.98 | 94.50–97.35 |
+| Pickup | 2,412 | 2,390–2,464 |
+
+An earlier repeat overlapped the full verification and Go tests. Its
+medians were 2.749, 2.754, 107.0 and 2,568 ns respectively. Neither
+repeat changes the original paired forest measurements. The cleanup
+changed command checks and observation, leaving the idle step intact.

@@ -1,4 +1,5 @@
 <script setup>
+import { withBase } from 'vitepress'
 import BasinHistory from './components/BasinHistory.vue'
 import IrrigationComparison from './components/IrrigationComparison.vue'
 </script>
@@ -8,6 +9,49 @@ import IrrigationComparison from './components/IrrigationComparison.vue'
 <p class="lede">World Lab runs the island’s own Go systems in private, isolated worlds. It can pause, step, run thousands of times faster than real time, and jump back to an earlier tick. Nothing it does reaches the live island. Most recordings on this site come from it.</p>
 
 The lab has two halves. A **headless runner** (`worldlab`) plays an experiment to the end and writes evidence to files or the terminal. A **3D viewer** lets you watch the same experiment and probe any bed for its exact water, soil, light and plant readings, which a creature never sees.
+
+## The workshop by day and night
+
+<div class="pair">
+  <figure><img :src="withBase('/media/workshop-day.jpg')" alt="The creature bends over a workbench with the still and red kiln to its left and a pond beyond." width="1280" height="720" loading="lazy" /><figcaption>Tick 72,695. The creature works on a loom while the kiln fires and the still ferments juice.</figcaption></figure>
+  <figure><img :src="withBase('/media/workshop-night.jpg')" alt="A torch lights the creature’s face beside the loom, with the workbench in the foreground and dark water behind." width="1280" height="720" loading="lazy" /><figcaption>Tick 5,919,285. The torch supplies 300‰ work light with no daylight, just after the last wall goes up.</figcaption></figure>
+</div>
+
+[Watch the kiln cycle](/recipes) from the same trip. Both stills show individual ticks, over 13 island days apart. The [camera and event record](/source/docs/superpowers/evidence/2026-12-15-w6/viewer.md.txt) identifies each shot.
+
+## Replay the workshop
+
+For a quick demonstration, start the runtime from the repository root with the [17-command script](/source/scripts/examples/workshop.json.txt). It gathers materials, makes a knife and workbench, then makes a stool on that bench and rests on it. Stop the runtime when finished.
+
+```sh
+SYMBIOS_STORE=memory SYMBIOS_COMMAND_FILE=scripts/examples/workshop.json \
+  mise exec -- go run ./cmd/runtime
+```
+
+For the **whole trip**, run the recorded 297 commands on a fresh island. This writes a new private recording. The full check replays from spawn and tests all 65 saved intervals. Look for a zero exit, all 14 chains and cursor 11,843.
+
+```sh
+out=$(mktemp -d)
+mise exec -- go build -o "$out/worldlab" ./cmd/worldlab
+"$out/worldlab" workshop -seed 20261207 \
+  -commands docs/superpowers/evidence/2026-12-15-w6/commands.jsonl \
+  -out "$out/trip"
+"$out/worldlab" verify-workshop -out "$out/trip"
+```
+
+To check **one saved interval**, replay the single step from 73,247 to 73,248. It emits the readiness event for load `cmd_trial0100`. This is a partial check.
+
+```sh
+"$out/worldlab" verify-workshop -out "$out/trip" -window 36
+```
+
+To **watch** the recording, start this server in the same shell. Run the pnpm command under [Try it in 3D](#try-it-in-3d) in another terminal.
+
+```sh
+"$out/worldlab" view -case workshop -results "$out/trip"
+```
+
+Open the [local workshop](http://127.0.0.1:5174/?stream=lab&quality=high&dpr=1&inspection=0), enter `72627` under **Go to tick**, choose **Go** and play at 1×. Try `73248` for readiness or `5919285` for torchlight. The [trip record](/source/docs/superpowers/evidence/2026-12-15-w6/trip.md.txt) also explains how to recreate the route from fresh observations.
 
 ## One dig, two outcomes
 
@@ -62,6 +106,7 @@ mise exec -- go run ./cmd/worldlab geology -case ecology -seed 20261219 -out "$o
 
 | Recording | Case | What it shows |
 | --- | --- | --- |
+| [One load of charcoal](/recipes) | `workshop` | A loom goes up while the kiln fires. |
 | [Rain fills a hollow](/water#rain-fills-a-hollow) | `pulse` | Wet stone, surface film, then a pool. |
 | [A channel moves water](/water#a-channel-moves-water) | `irrigation` | One dig sends water to a carrot bed. |
 | [One wet season](/water#one-wet-season) | `island` | The installed island through its first year. |
@@ -85,4 +130,4 @@ Trees hold on in every basin. Shrubs do not last. The [roadmap](/roadmap#why-the
 
 Because a pool keeps water below its spill height, full ground cannot drain, and plants drink little. The [water page](/water#why-low-ground-stays-wet) shows it over a full wet season.
 
-<!-- sources:worlds/fieldlab/manifest.json cmd/worldlab/view.go cmd/worldlab/hydrology.go cmd/worldlab/vegetation.go -->
+<!-- sources:worlds/fieldlab/manifest.json cmd/worldlab/view.go cmd/worldlab/hydrology.go cmd/worldlab/vegetation.go cmd/worldlab/workshop.go -->

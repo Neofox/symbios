@@ -12,7 +12,9 @@ After `mise install` and `pnpm install --frozen-lockfile`, run `mise exec -- sh 
 
 ## Status
 
-**15 December 2026 · [Six ingredients in one walk](docs/superpowers/evidence/2026-12-15-pre-w6/walk.md).** From spawn the creature followed the [south trail](docs/superpowers/evidence/2026-12-15-pre-w6/viewer.md) to mushrooms, herbs, flax and wheat. It gathered both kinds of seed and cleared those same plants for fibre and grain. All six items were in inventory by tick 2,031. This proves one opening harvest. W6 still has to demonstrate all fourteen crafting chains.
+**16 December 2026 · [One workshop from spawn](docs/superpowers/evidence/2026-12-15-w6/trip.md).** A scripted creature gathered its own materials, grew flax and wheat and built five stations. All fourteen crafting chains passed on one island. The [illustrated guide](docs/wiki/recipes.md) follows one charcoal batch from loading through pickup. [Replay the trip](#building-a-workshop) or inspect the [day and night views](docs/wiki/lab.md#the-workshop-by-day-and-night). The W4 succession gate remains open.
+
+**15 December 2026 · [Six ingredients in one walk](docs/superpowers/evidence/2026-12-15-pre-w6/walk.md).** From spawn the creature followed the [south trail](docs/superpowers/evidence/2026-12-15-pre-w6/viewer.md) to mushrooms, herbs, flax and wheat. It gathered both kinds of seed and cleared those same plants for fibre and grain. All six items were in inventory by tick 2,031. This proves one opening harvest.
 
 **15 December 2026 · [Smaller checkpoints](docs/superpowers/evidence/2026-12-15-checkpoint-15/stores.md).** In six simulated minutes on the same island, the file store wrote 16.2 MB of periodic checkpoints at the default interval, down from 3.33 GB. A tick that saved the world took 15.59 ms on average, down from 47.33 ms. Both runs reopened to the expected state.
 
@@ -39,13 +41,13 @@ In World Lab, [follow a carrot and its fertile offspring](docs/wiki/lab.md#follo
 The historical [W3.1 checks](docs/superpowers/plans/2026-12-12-world-3-1-foundation.md#final-review-and-verification) matched W3 across 96 CSVs and 24 event digests. Water and nutrients balanced at every one of 28,517 samples. The repeat covered ten controlled cases, two years in the alternate basins and 60,000 ticks on Genesis Island.
 
 - [W3.1](docs/superpowers/plans/2026-12-12-world-3-1-foundation.md) requires regional weather and ground fields in every world. The Go kernel runs the same laws for live ticks, recovery and private experiments.
-- **Start a fresh store for [checkpoint 15](docs/adr/0019-checkpoint-15.md).** The [pre-W6 island](docs/adr/0018-pre-w6.md) uses protocol 8.0.0 and actions law 5. Deploy the runtime, mind and viewer together with block format 2. Reload open viewers. Format 14 files and PostgreSQL rows cannot be migrated. Keep old saves with their original runtime and bundle. [Recovery rules](contracts/README.md#compatibility-policy)
+- **Start a fresh store for [checkpoint 16](docs/adr/0020-workshop.md).** The workshop uses protocol 9.0.0, workshop law 1 and actions law 6. Deploy the runtime, mind and viewer together with block format 2. Reload open viewers. Earlier checkpoints and intermediate builds are incompatible. Keep old saves with their original runtime and bundle. [Recovery rules](contracts/README.md#compatibility-policy)
 - The [world-first roadmap](docs/superpowers/plans/2026-12-10-world-first.md) covers the block world, durable history, weather and hydrology. The [W4 record](docs/superpowers/plans/2026-12-12-world-4-calibration.md) separates calibration from release evidence.
 - The creature mind is **not wired up yet**. The mind service exists and works standalone, but the runtime does not call it in production, so the creature currently acts from scripted command files only.
 
 ## How it works
 
-The Go runtime owns the deterministic simulation and the voxel world. At the installed 100 ms step, resources run before actions every tick, rain and water every five ticks, and weather, soil and vegetation every 3,000 ticks. The soil step allocates water and nutrients among competing roots. Plants then grow, disperse seeds, wither or return litter to the soil. A gap can remain empty. The standalone TypeScript Mind uses deterministic rules unless an inference provider is enabled and the request carries a budget grant. A failed inference returns a failure with usage. The web app streams world state and renders it in Three.js. A file store or PostgreSQL keeps durable history. With no store or database configured, the runtime keeps history in memory until shutdown. All processes use Go or TypeScript bindings generated from `contracts/v1` and require an exact protocol match.
+The Go runtime owns the deterministic simulation and the voxel world. At the installed 100 ms step, resources, workshop and actions run in that order every tick, rain and water every five ticks, and weather, soil and vegetation every 3,000 ticks. The soil step allocates water and nutrients among competing roots. Plants then grow, disperse seeds, wither or return litter to the soil. A gap can remain empty. The standalone TypeScript Mind uses deterministic rules unless an inference provider is enabled and the request carries a budget grant. A failed inference returns a failure with usage. The web app streams world state and renders it in Three.js. A file store or PostgreSQL keeps durable history. With no store or database configured, the runtime keeps history in memory until shutdown. All processes use Go or TypeScript bindings generated from `contracts/v1` and require an exact protocol match.
 
 ```
 Live observer  <--- HTTP and WebSocket ---> Go runtime ---> memory, files or PostgreSQL
@@ -103,6 +105,35 @@ SYMBIOS_STORE=memory SYMBIOS_COMMAND_FILE=scripts/examples/dig-and-build.json mi
 ```
 
 Then look at the snapshot and event stream at `http://127.0.0.1:8080/v1/worlds/wld_island/snapshot` and `http://127.0.0.1:8080/v1/worlds/wld_island/events?after=0`.
+
+### Building a workshop
+
+The [short script](scripts/examples/workshop.json) gathers materials, crafts a retained knife, makes and places a workbench, then makes a stool on it, places the stool and rests. Its 17 commands exercise the first chain. The Lab test also checks the missing knife and bench cases.
+
+```sh
+mise exec -- go test -count=1 -run '^TestWorkshop(Script|Smoke)$' ./cmd/runtime ./cmd/worldlab
+SYMBIOS_STORE=memory SYMBIOS_COMMAND_FILE=scripts/examples/workshop.json mise exec -- go run ./cmd/runtime
+```
+
+For all fourteen chains, run the [297 recorded commands](docs/superpowers/evidence/2026-12-15-w6/commands.jsonl) with the private Lab. The full verifier replays from spawn and checks each saved interval. Require exit zero and `verified 14 chains from spawn, 65 windows, cursor=11843`. The [trial record](docs/superpowers/evidence/2026-12-15-w6/trip.md#reproduce-and-verify) includes a fresh survey and the final hash.
+
+```sh
+out=$(mktemp -d)
+mise exec -- go build -o "$out/worldlab" ./cmd/worldlab
+"$out/worldlab" workshop -seed 20261207 -commands docs/superpowers/evidence/2026-12-15-w6/commands.jsonl -out "$out/trip"
+"$out/worldlab" verify-workshop -out "$out/trip"
+```
+
+For a quick partial replay, window 36 checks the one tick when the kiln becomes ready. To watch the recording, start the server in the same shell. Run the web command in a second terminal and open the [private viewer](http://127.0.0.1:5174/?stream=lab&quality=high&dpr=1&inspection=0). Seek to `72627` and play at 1×. The [shot list](docs/superpowers/evidence/2026-12-15-w6/viewer.md) identifies the loom placement and return for the same load.
+
+```sh
+"$out/worldlab" verify-workshop -out "$out/trip" -window 36
+"$out/worldlab" view -case workshop -results "$out/trip"
+```
+
+```sh
+mise exec -- pnpm --filter @symbios/web dev --config src/scene/dev/lab.vite.ts --port 5174
+```
 
 ### Private World Lab
 
@@ -173,10 +204,10 @@ Smoke runs dig-and-build and breach on the installed opening, kills and restarts
 | `internal/budget` | LLM spend ledger, grants, settlement |
 | `apps/mind` | TypeScript cognition worker: OpenAI provider and rule-based fallback |
 | `apps/web` | Observer client: protocol client and Three.js voxel renderer |
-| `contracts/v1` | Versioned JSON Schemas, the single source of truth (protocol 8.0.0) |
+| `contracts/v1` | Versioned JSON Schemas, the single source of truth (protocol 9.0.0) |
 | `generated`, `packages/contracts` | Generated Go and TypeScript bindings, never hand-written |
 | `worlds/island`, `worlds/fieldlab` | Island and field experiment inputs |
-| `cmd/worldlab` | Private viewer, weather diagnostics, hydrology and vegetation trials |
+| `cmd/worldlab` | Private viewer, weather diagnostics, hydrology, vegetation and workshop trials |
 | `docs` | Architecture, ADRs, plans, repository reviews and the illustrated wiki |
 | `tools/contractgen` | Contract code generator (`make gen`, `make check-gen`) |
 
@@ -193,7 +224,7 @@ The [world-first roadmap](docs/superpowers/plans/2026-12-10-world-first.md) sepa
 | W3.1 · Foundation | Complete | Required climate and soil, one rain budget and strict recovery |
 | W4.1 · Vegetation | Nutrient model revised, basin gate open | Seed supply, growth, competition, harvests and forest succession |
 | W5 · Geology | Ecological comparison complete | Ground layers, finite veins, prospecting and entity gathering |
-| W6 · Crafting | Planned | The opening crops are harvestable. Stations, tools and fourteen end-to-end chains remain. |
+| W6 · Crafting | Trip verified | [All fourteen chains](docs/superpowers/evidence/2026-12-15-w6/trip.md) on one island. Release review remains separate. |
 | W7 · World Lab | In progress alongside the other phases | Experiments, replay and 3D inspection work. Vegetation charts track recorded samples. General charts and arbitrary forks remain. |
 
 Only when the world gates are green does the creature and mind phase start: multi-level decisions (deterministic routine, cheap deliberation, occasional reflection, and later acquired reasoning and semantic decisions), learning that turns expensive episodes into validated skills, specialization that emerges from history rather than assigned roles, communication by explicit testimony and teaching, and adaptation through belief revision and a persistent goal graph. The full design is in [docs/brainstorming/Symbios Cognitive Architecture and Emergent Intelligence.md](docs/brainstorming/Symbios%20Cognitive%20Architecture%20and%20Emergent%20Intelligence.md).

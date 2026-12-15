@@ -19,9 +19,11 @@ import { withBase } from 'vitepress'
   <div class="done"><strong>W3</strong><span>Soil and hydrology</span></div>
   <div class="open"><strong>W4</strong><span>Vegetation · gate open</span></div>
   <div class="done"><strong>W5</strong><span>Geology · effects measured</span></div>
-  <div class="hold"><strong>W6</strong><span>Crafting depth</span></div>
+  <div class="ongoing"><strong>W6</strong><span>Workshop · trip verified</span></div>
   <div class="ongoing"><strong>W7</strong><span>World Lab · ongoing</span></div>
 </div>
+
+**The creature built a workshop.** From three berries and two carrot seeds it gathered materials for five stations, grew flax and wheat and built its last wall by torchlight. [Watch it leave a firing kiln](/recipes) or [replay all fourteen chains](/lab#replay-the-workshop) on one island. This scripted trip tests what the world permits. The creature’s own choices come later.
 
 **The island has finite veins.** The scripted creature spotted coal in limestone and iron in granite. It emptied one iron seam and found the same cut a season later. In [World Lab](/lab#what-grows-back), an oak produced more twigs after harvest.
 
@@ -78,9 +80,9 @@ Draining the valleys and widening the map, in separate experiment plots, kept th
 | Area | Today | Next proof |
 | --- | --- | --- |
 | Ecology | Plants live on their own. The basin gate is open. | Show clearing recovery and established offspring under the original W4 criteria. |
-| Crafting | The creature can harvest six ingredients and use [hand crafting](/recipes). | Complete all fourteen chains from a fresh island, including cloth, bread and dye. |
-| Persistence | PostgreSQL and the file store use [checkpoint 15](/architecture#what-survives-a-restart). The [harvest and mining walks](/source/docs/superpowers/evidence/2026-12-15-checkpoint-15/stores.md.txt) both resumed mid-action and reached the same state. | A recoverable seven-day run on the host machine. |
-| World Lab | Probes, pause, step, speed-up, replay and population charts. | Charts for every field and forks of any run. |
+| Crafting | One [verified trip](/source/docs/superpowers/evidence/2026-12-15-w6/trip.md.txt) covers all fourteen chains, including cloth, bread and dye. | Complete the W6 release checks and whole-branch review. |
+| Persistence | PostgreSQL and the file store use [checkpoint 16](/architecture#what-survives-a-restart) to preserve pending actions and station jobs. | A recoverable seven-day run on the host machine. |
+| World Lab | Probes, population charts and [workshop replay](/lab#replay-the-workshop) from saved intervals. | Charts for every field and forks of any run. |
 | Creature | Sees local cues and runs scripted actions. A standalone Mind can propose plans. | A self-chosen goal that survives a restart and guides another action. |
 | Observer | The island and creature render live from the stream. | Show what happened since a visit, and the creature’s intentions and journal. |
 | Sensors | Telemetry contracts exist. | Real sensor input with a smooth fallback when it goes stale. |

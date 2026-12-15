@@ -18,6 +18,8 @@ The runtime loads the installed world and bundle, then advances the [scheduled k
 
 Each connection starts with one `hello` before any world data, then a snapshot, then events in order. The 3D viewer downloads the block world and checks it against the snapshot’s fingerprint, which covers chunks, water, mutable props and visible plants. If the handshake or the snapshot stalls, it reconnects. A late snapshot from the same epoch cannot roll the view back. When a growth step changes many plants, the viewer publishes them together once the batch is complete.
 
+A [kiln](/recipes) changing from firing to ready produces a durable station event and a full entity update. Placed stations sit outside the block fingerprint. After a reconnect the viewer reads the current job from the new snapshot.
+
 A creature gets a much smaller [observation](/actions): what it can see from where it stands, its own region’s weather and visible condition bands. Exact soil and plant readings stay inside World Lab.
 
 A creature cannot probe the far side of a wall by trying to build there. Go checks reach, then [sight](/source/docs/adr/0018-pre-w6.md.txt) before it checks occupancy. Hidden air and hidden stone give the same answer, `unknown_target`. The creature can see through water. Go checks again when work starts and when it finishes.
@@ -28,7 +30,9 @@ Live actions come from command files today. The standalone TypeScript Mind can p
 
 ## What survives a restart
 
-The island uses [checkpoint 15](/source/docs/adr/0019-checkpoint-15.md.txt), protocol 8.0.0 and actions law 5. Start a fresh store after a change to the format, protocol, bundle or system schedule. Format 14 saves cannot be reopened here.
+The island uses [checkpoint 16](/source/docs/adr/0020-workshop.md.txt), protocol 9.0.0 and block format 2. Each tick ends with resources law 1, workshop law 1 and actions law 6. Start a fresh store after a change to the format, protocol, bundle or system schedule. Earlier saves and intermediate builds need their original runtime and data.
+
+The 17 checkpoint sections include the station’s batch, its load ID and its due tick. Go rebuilds the list of deadlines after a restart. A ready batch stays put. No processing time passes while the runtime is stopped.
 
 Go saves the material of a dig in progress and any credit toward a node’s next item. Loading a save never generates fresh deposits. Go also checks a pending gather’s duration against the plant and product when the owner is known. A crop can wither while work is under way. The world can still restart, and the gather fails without adding anything to inventory.
 

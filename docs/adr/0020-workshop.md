@@ -86,3 +86,15 @@ Keeping a creature action active for the whole firing would prevent
 other work. A queue would require extra storage and ownership rules.
 Saving a second copy of the deadlines would create two records that
 could disagree after recovery.
+
+## Verified example · 16 December 2026
+
+The [island trip](../superpowers/evidence/2026-12-15-w6/trip.md) exercised
+twelve loads, twelve readiness transitions and twelve pickups. Kiln
+`ent_000005` took one log and two twigs from `cmd_trial0100` at tick
+72,648. The creature made and placed a loom and a mill before the kiln
+became ready at 73,248. Window 36 of the trial restores tick 73,247
+and reproduces event 781. Separate pickup `cmd_trial0114` named
+`collectLoadId` `cmd_trial0100` and credited one charcoal at 73,427.
+Two [recorded views](../superpowers/evidence/2026-12-15-w6/viewer.md)
+agreed on the ready job while the still was also processing a batch.

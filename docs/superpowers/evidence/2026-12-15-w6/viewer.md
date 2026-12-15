@@ -133,3 +133,80 @@ shown as p50 / p95 / p99 for interval and CPU, p50 / p95 for GPU.
 No interval exceeded 50 ms in those samples. These short scene checks
 exclude loading, seeking, reconnects and video encoding. See
 [simulation cost](performance.md) for the paired forest days and replay.
+
+## The illustrated guide · 16 December 2026
+
+[Crafting recipes](../../../wiki/recipes.md) uses the five original
+shots captured at `5811c181c7dd890df4b418f444b6a07e5e0d5b9c` on seed
+20261207. These follow the same `cmd_trial0100` load through
+`cmd_trial0114`. The [World Lab guide](../../../wiki/lab.md#the-workshop-by-day-and-night)
+pairs two separate moments from that recording.
+
+The WebM streams have one decoded frame per output frame, in the order
+shown above. At a uniform 30 fps the 416 frames run for 13.867 s.
+This preserves the normal pace within each shot to the nearest frame.
+The cuts skip parts of the 80 s interval. The final hold remains in
+the last shot. The original WebMs and per-frame traces stay under
+`.data`. Frame numbers below start at zero and include both ends.
+
+| Shot | WebM frames | MP4 frames |
+| --- | ---: | ---: |
+| Load | 0–120 | 0–120 |
+| Bench | 0–93 | 121–214 |
+| Loom | 0–63 | 215–278 |
+| Ready | 0–48 | 279–327 |
+| Collect | 0–87 | 328–415 |
+
+Run from the repository root with the original `run_dir` and absent
+destination files. FFmpeg 9.1 normalized the time base because the
+first source advertised 60 fps for about four seconds of 30 fps footage.
+
+```sh
+v="$run_dir/views"
+m=docs/wiki/public/media
+rtk proxy ffmpeg -v error -n -i "$v/01-load.webm" -i "$v/02-bench.webm" -i "$v/03-loom.webm" -i "$v/04-ready.webm" -i "$v/05-collect.webm" \
+  -filter_complex '[0:v]settb=1/30,setpts=N[a];[1:v]settb=1/30,setpts=N[b];[2:v]settb=1/30,setpts=N[c];[3:v]settb=1/30,setpts=N[d];[4:v]settb=1/30,setpts=N[e];[a][b][c][d][e]concat=n=5:v=1:a=0[out]' \
+  -map '[out]' -an -r 30 -c:v libx264 -preset slow -crf 19 -pix_fmt yuv420p -movflags +faststart "$m/workshop.mp4"
+rtk proxy ffmpeg -v error -n -i "$v/ready-73248.png" -frames:v 1 -q:v 2 "$m/workshop.jpg"
+rtk proxy ffmpeg -v error -n -i "$v/day-72695.png" -frames:v 1 -q:v 2 "$m/workshop-day.jpg"
+rtk proxy ffmpeg -v error -n -i "$v/night-5919285.png" -frames:v 1 -q:v 2 "$m/workshop-night.jpg"
+```
+
+| File | Bytes | Source |
+| --- | ---: | --- |
+| `workshop.mp4` | 1,826,021 | H.264 at 1280 × 720, no audio, index before video data |
+| `workshop.jpg` | 105,574 | Ready kiln, tick 73,248 |
+| `workshop-day.jpg` | 154,173 | Loom assembly, tick 72,695 |
+| `workshop-night.jpg` | 145,479 | Torchlight, tick 5,919,285 |
+
+FFprobe decoded all 416 frames. Visual review of a two-frame-per-second
+sample and all three JPEGs confirmed the sequence and crops. Chrome
+159 played the muted loop on the local wiki at 1440 × 1000 and in a
+390 × 844 mobile viewport. Pause, resume and looping worked. With
+reduced motion enabled the clip stayed on its poster at time zero until
+manual play. Both layouts followed the charcoal recipe link and the
+round trip from Recipes to World Lab. The schedule diagram and its
+text both end with resources → workshop → actions.
+
+### Recheck after cleanup
+
+Repeating the viewer check at `5791d9c` with a new output directory
+reproduced the five shots and ten stills. Both live clients recovered
+the bench and stool after a restart on checkpoint tick 5,520. Their
+fingerprint was `d6eb689c3cc37a4d`. The two private clients matched
+at cursor 781 with `08b4cb55e07537cb`. Day, night and rain each had
+a 16.7 ms median interval and 16.8 ms p99 across 181 frames. No frame
+exceeded 50 ms. The original captures remain the source of the guide.
+
+The draw counts in the earlier table describe the final sampled frame.
+The repeated daylight shot ended on 97 calls and 399,572 triangles,
+and night on 91 and 213,392. A separate read-only probe sampled 181
+frames per scene and grouped the renderer’s counts by
+[shadow refresh](../../../../apps/web/src/scene/render/shadow-refresh.ts).
+Both sets of counts occurred in each close-up.
+
+| View | Cached shadow, calls / triangles | Refreshed shadow, calls / triangles | Frames refreshed |
+| --- | ---: | ---: | ---: |
+| Day | 97 / 399,572 | 171 / 734,582 | 66 |
+| Night | 91 / 213,392 | 160 / 389,874 | 69 |
+| Rain | 77 / 191,114 | 149 / 342,516 | 1 |

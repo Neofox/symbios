@@ -24,6 +24,14 @@ A steady storm over a stone hollow in World Lab (`-case pulse`). The stone gets 
 
 Stone holds no water for roots, so all the rain runs off. Soil absorbs part of it first. Each material has its own capacity and soaking rate, listed under [root zones](/world#root-zones).
 
+## One litre at a time
+
+To draw a litre, the creature picks a visible surface cell and its pool within 2.5 m. To drink directly it must come within 1.5 m. A pond marker only points to a pool. The sea, springs and water promised to the soil or evaporation cannot supply a serving. Even a 1 mL claim prevents a draw from the last litre.
+
+A carried litre stays in the water balance. On a [garden bed](/plants#sowing-a-garden), water enters the root zone and any excess stays on the surface. Drinking or cooking with raw water removes it from the balance once. Drinking the resulting juice has no second water cost.
+
+On the [workshop trip](/lab#replay-the-workshop), the creature took **36 litres** from the pond. Three watered the crops, 25 saturated a raised bed for mud and eight went into the [recipes](/recipes) for juice, mortar, wet clay and bread.
+
 ## A channel moves water
 
 <Clip src="/media/irrigation-channel.mp4" poster="/media/irrigation-channel.jpg" alt="The gardener digs one block from a bank; water runs down the channel to a carrot bed.">

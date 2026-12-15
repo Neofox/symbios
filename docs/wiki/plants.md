@@ -6,7 +6,21 @@ import Clip from './components/Clip.vue'
 
 # Soil and plants
 
-<p class="lede">Every plant on the island is an individual with an age, a stage, a bed and a store of nutrients. It needs light, water, warmth and the right soil. It competes with its neighbours for all of them. Nobody plants or waters anything yet. Seeds fall, sprout or fail on their own.</p>
+<p class="lede">Every plant on the island is an individual with an age, a stage, a bed and a store of nutrients. It needs light, water, warmth and the right soil. It competes with its neighbours for all of them. The creature can sow and water a bed. The same conditions decide whether a sown or windblown seed takes root.</p>
+
+## Sowing a garden
+
+Flax and wheat go into tilled soil. From within 1.5 m, the creature targets the air cell just above the bed to plant one seed. To [water it](/water#one-litre-at-a-time) it targets the solid support below. Each seed joins the soil’s seed bank. There is no visible stem until it germinates.
+
+On the [workshop trip](/lab#replay-the-workshop), the creature sowed two flax seeds and one wheat seed and gave each bed a litre of water. All three sprouted at tick **507,000** and matured at **3,585,000**. The harvest came later.
+
+| Plant | Harvest tick | What it supplied |
+| --- | ---: | --- |
+| Flax `scn_001479` | 3,967,511 | Three fibre for the [loom](/recipes#thread) |
+| Flax `scn_001480` | 3,967,542 | Three more fibre |
+| Wheat `scn_001481` | 3,967,604 | Three grain, one milled into [flour](/recipes#flour) |
+
+The creature had already used the wild flax for rope and left the wild wheat standing. The fibre and grain above came from its own garden. See the [harvest record](/source/docs/superpowers/evidence/2026-12-15-w6/trip.md.txt) for each bed and its payments.
 
 ## A plant’s life
 

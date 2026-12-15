@@ -6,6 +6,11 @@ const worldFile = 'worlds/island/manifest.json'
 const assetFile = 'assets/runtime/manifest.json'
 const replayFile = 'contracts/v1/fixtures/streams/breach-the-lake.jsonl'
 const resilience = [
+  ['docs/superpowers/evidence/2026-12-15-w6/trip.md', 'All fourteen workshop chains from spawn and how to replay them'],
+  ['docs/superpowers/evidence/2026-12-15-w6/chains.csv', 'Workshop payments and results for each command'],
+  ['docs/superpowers/evidence/2026-12-15-w6/viewer.md', 'Watch a batch from load to pickup and compare two viewers'],
+  ['docs/superpowers/evidence/2026-12-15-w6/performance.md', 'Workshop costs and matched forest days'],
+  ['docs/adr/0020-workshop.md', 'Station jobs and checkpoint 16'],
   ['docs/superpowers/evidence/2026-12-15-checkpoint-15/replay.md', 'Three years of daily restarts in World Lab'],
   ['docs/superpowers/evidence/2026-12-15-checkpoint-15/days.csv', 'Daily state hashes, cursors and checkpoint sizes'],
   ['docs/superpowers/evidence/2026-12-15-pre-w6/crop-days.csv', 'Crop populations and seed banks by day'],
@@ -72,6 +77,9 @@ const resilience = [
 ]
 const sources = [
   ...resilience.map(([file]) => file),
+  'internal/world/workshop.go', 'internal/world/workshop_observe.go', 'internal/world/craft_offer.go',
+  'internal/world/work_light.go', 'internal/world/garden.go', 'internal/world/water_action.go',
+  'cmd/worldlab/workshop.go', 'scripts/examples/workshop.json',
   'docs/reviews/2026-12-13-repository-review.md', 'docs/reviews/2026-12-13-benchmarks.csv',
   'docs/superpowers/evidence/2026-12-13-w4-basins.csv', 'cmd/worldlab/vegetation_verify_gates.go',
   'scripts/verify-vegetation.sh', 'internal/store/worldlog.go', 'internal/store/filelog/filelog.go',
@@ -173,7 +181,38 @@ function buildReference(root) {
   writeChanged(join(publicDir, 'observation.json'), observation)
   const materialLink = item => world.blocks.materials.some(m => 'block.' + m.slug === item)
     ? '[' + name(item) + '](/materials#' + item.slice(6).replaceAll('_', '-') + ')' : name(item)
-  const quantityLinks = items => items.map(i => i.quantity + ' × ' + materialLink(i.itemType)).join(' + ')
+  const itemRules = new Map(world.workshop.items.map(item => [item.itemType, item]))
+  const stackLimit = item => Math.min(world.inventory.maxStack, item.stackLimit ?? world.inventory.maxStack)
+  const quantities = (items, fuel) => items.map(i => i.quantity + ' × ' + materialLink(i.itemType) +
+    (i.itemType === fuel ? ' (fuel)' : '')).join(' + ')
+  const recipeEntry = (recipe, station) => {
+    const { recipeId, inputs, outputs, fuelItemType, durationMillis, processMillis, minLightPermille, toolItemType } = recipe
+    const cost = quantities(inputs, fuelItemType) + ' → ' + quantities(outputs)
+    const details = ['Actor ' + seconds(durationMillis) + (processMillis ? ' to load' : '')]
+    if (processMillis) {
+      const period = processMillis % 3600000 === 0 ? processMillis / 3600000 + ' h' : seconds(processMillis)
+      details.push('Unattended ' + period, 'Pickup 1 s')
+    }
+    if (fuelItemType) {
+      const fuel = itemRules.get(fuelItemType)
+      const count = inputs.find(i => i.itemType === fuelItemType).quantity
+      details.push((count * fuel.fuel) + ' fuel points', 'Heat ' + recipe.heatRequired + ' of ' + station.heatLimit)
+    }
+    if (recipe.restrictedAir) details.push('Restricted air')
+    if (toolItemType) details.push('Requires ' + name(toolItemType) + ' (retained)')
+    if (minLightPermille) details.push('Work light ≥ ' + minLightPermille + '‰')
+    for (const { itemType } of outputs) {
+      const item = itemRules.get(itemType)
+      if (item.stackLimit) details.push(name(itemType) + ' stacks to ' + stackLimit(item))
+      if (item.slotBonus) details.push('+' + item.slotBonus + ' slots once')
+    }
+    return '### ' + name(recipeId) + '\n\n**' + cost + '**\n\n' + details.join(' · ') + ' · `' + recipeId + '`'
+  }
+  const recipeGroups = [undefined, ...world.workshop.stations].map(station => {
+    const group = world.recipes.filter(r => r.stationAssetId === station?.assetId)
+    const title = station ? 'At the ' + name(station.itemType) : 'By hand'
+    return ['## ' + title + ' (' + group.length + ')', ...group.map(r => recipeEntry(r, station))].join('\n\n')
+  })
   const recipesFor = item => world.recipes.filter(r => r.inputs.some(i => i.itemType === item))
     .map(r => '[' + name(r.recipeId) + '](/recipes#' + r.recipeId.slice(7).replaceAll('_','-') + ')').join(', ')
   const v = world.blocks.volume
@@ -181,8 +220,9 @@ function buildReference(root) {
   const percent = permille => (permille / 10) + '%'
   const conditions = [...new Set(obs.blocks.nearby.map(b => b.groundCondition).filter(Boolean))]
   const xyz = p => [p.x, p.y, p.z].join(' × ')
+  const targetNames = { entity_scenery_or_source: 'entity, scenery or source', entity_item_or_source: 'entity, item or source' }
   const actionsTable = list => table(['Action','Purpose','Target','Configured range','Time limit'],
-    list.map(a => [a.kind, a.description, a.target.replaceAll('_',' '), a.rangeMeters ? a.rangeMeters + ' m' : '—', seconds(a.maxDurationMillis)]))
+    list.map(a => [a.kind, a.description, targetNames[a.target] ?? a.target.replaceAll('_',' '), a.rangeMeters ? a.rangeMeters + ' m' : '—', seconds(a.maxDurationMillis)]))
 
   const yields = (species, mode) => species.yields
     .filter(y => y.mode === mode || (mode === 'clear' && y.clearReserve))
@@ -212,12 +252,21 @@ function buildReference(root) {
       if (m.liquid) details.push(m.liquid.wets ? 'wets adjacent wettable blocks' : 'does not wet adjacent blocks')
       else if (m.category !== 'air') details.push(m.wettable ? 'can become wet' : 'no wet contact flag')
       const recipes = recipesFor(m.yields)
-      if (recipes) details.push('recipes using its yield: ' + recipes)
+      if (recipes) details.push('Used in ' + recipes)
+      const item = itemRules.get('block.' + m.slug)
+      if (item) details.push('Hardness ' + item.hardness)
+      if (item?.fuel) details.push(item.fuel + ' fuel points per block at heat ' + item.heat)
       if (m.liquid) details.push('flow every ' + m.liquid.stepTicks + ' ticks, spill head ' + m.liquid.spillHeadMm + ' mm, minimum depth ' + m.liquid.minDepthMm + ' mm, ' + m.liquid.lipLitersPerTick + ' L per lip per tick')
       return '## ' + name(m.slug) + '\n\n' + details.join(' · ') + '.'
     }).join('\n\n'),
-    recipes: world.recipes.map(r => '## ' + name(r.recipeId) + '\n\n**' + quantityLinks(r.inputs) + ' → ' + quantityLinks(r.outputs) +
-      '**\n\n' + seconds(r.durationMillis) + ' · ' + (r.stationAssetId || 'Hand crafting') + ' · `' + r.recipeId + '`').join('\n\n'),
+    recipes: [
+      '## Full recipe reference',
+      'The installed island has **' + world.recipes.length + ' recipes**. The opening pack and surroundings allow **' +
+        obs.workshop.recipes.length + '** of them at spawn. Each entry gives the cost of one batch. Fuel is already counted in the inputs.',
+      'The pack starts with ' + world.inventory.slots + ' slots. A stack holds up to ' + world.inventory.maxStack +
+        ' units unless the item sets a lower limit. A bag takes a slot of its own.',
+      ...recipeGroups
+    ].join('\n\n'),
     scenery: [
       table(['Plant profile', 'Gather at these stages', 'Clear at these stages'], world.vegetation.species.map(s =>
         [name(s.slug), yields(s, 'gather'), yields(s, 'clear')])),
@@ -240,7 +289,7 @@ function buildReference(root) {
       ['Asset voxel edge',world.blocks.voxelMeters + ' m'], ['Build bounds (inclusive)',xyz(world.placement.min) + ' to ' + xyz(world.placement.max)],
       ['Vision range',world.perception.visionRangeMeters + ' m'], ['Visible entity limit',world.perception.maxVisibleEntities],
       ['Known place limit',world.perception.maxKnownPlaces], ['Recent event limit',world.perception.maxRecentEvents],
-      ['Inventory',world.inventory.slots + ' slots, ' + world.inventory.maxStack + ' per stack'],
+      ['Inventory',world.inventory.slots + ' base slots, up to ' + world.inventory.maxStack + ' per stack'],
       ['Declared environment variables',world.environmentVariables.join(', ')]
     ]),
     indexModels: table(['Model','Category','Triangles','Clips'],assets.map(a => [

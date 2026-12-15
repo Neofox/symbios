@@ -10,9 +10,43 @@ A creature sees exposed floors, cliffs and fresh cuts. It can dig a visible face
 
 ## Harvesting a plant
 
-Go accepts either a named entity or a scenery ID for a gather. Check the [species and stage](/world#scenery-yields) and the target’s visible products. Select the exact `itemType` for any species with several gather products, even when only one is available. Taking `seed.oak` from a fruiting oak spends the same crop that could otherwise disperse. The creature can carry those seeds. It cannot yet plant them.
+Go accepts either a named entity or a scenery ID for a gather. Check the [species and stage](/world#scenery-yields) and the target’s visible products. Select the exact `itemType` for any species with several gather products, even when only one is available. Taking `seed.oak` from a fruiting oak spends the same crop that could otherwise disperse. It can [sow the seed](/plants#sowing-a-garden) on a suitable bed.
 
 The standalone model provider still checks gathers against visible scenery only. Scripted commands can also harvest the named berry bush and oak. Go checks stock, reach and inventory again before crediting the yield. If fruit disappears during a gather, the action cannot silently substitute another product. Clearing a trunk removes the owner, so another stem on the same bed requires a new target.
+
+## Collecting the right batch
+
+The [workshop](/recipes) shows recipes the creature can make here and now, and ready pickups separately. To start a hand recipe, use `craft` without a station. To load a kiln, include its visible entity ID. The creature must be within 2 m of its rotated box. Go checks again at the start and finish of the action.
+
+At tick 72,628 the creature started a load with command `cmd_trial0100`. After the kiln became ready, it issued **a new command**, `cmd_trial0114`. These are the two `action` values on the [recorded trip](/lab#replay-the-workshop).
+
+```json
+{
+  "kind": "craft",
+  "recipeId": "recipe.charcoal_twig",
+  "stationEntityId": "ent_000005"
+}
+```
+
+```json
+{
+  "kind": "craft",
+  "recipeId": "recipe.charcoal_twig",
+  "stationEntityId": "ent_000005",
+  "collectLoadId": "cmd_trial0100"
+}
+```
+
+The pickup takes one second. It names the original load so a late request cannot take a later batch of the same recipe. A full pack leaves the charcoal in the kiln. Free space and try again with a fresh command ID.
+
+## Choosing a tool or a site
+
+- Select one carried `toolItemType` explicitly. The knife is required for sap and the workbench. It halves reed gathering time. The spade halves soft-ground digging, the pick halves rock and ore digging time, and the axe halves tree clearing. Tools stay in the pack.
+- Use `place` for objects and stations. Each cell of the rotated box must be visible and within 2 m. The base needs solid support, and the entire space must be clear. Placement takes three seconds. Use `build_block` for [walls and roofing](/materials).
+- Each `plant`, `water`, `eat` or `drink` takes two seconds. A [draw from a pool](/water#one-litre-at-a-time) also takes two seconds. Inspecting an entity takes one second and returns only its public appearance.
+- Rest for 1 second to 1 hour, sleep for 1 minute to 12 hours (default 1 hour), or wait for 0.1 to 600 seconds. World time keeps running. The four needs stay fixed.
+
+The table gives configured time limits. The actual duration depends on the action, selected tool and recipe. The list at spawn comes from the opening observation.
 
 <!--@include: ./.generated/actions.md-->
 

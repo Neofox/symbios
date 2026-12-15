@@ -8,7 +8,7 @@ The wire protocol is **9.0.0**. Every world manifest requires `climate`, `soil`,
 
 A bundle requires a fluid material named `water` and may include additional fluids. A solid with no profile or zero capacity has no root zone. See the [installed profiles](../docs/superpowers/plans/2026-12-11-world-3-calibration.md#installed-materials).
 
-The [installed schedule](../docs/adr/0018-pre-w6.md#versions-and-recovery) at 100 ms runs weather law 1 every 3,000 ticks, rain law 2 every 5, soil law 4 every 3,000, liquid law 8 every 5, vegetation law 2 every 3,000, then resources law 1 and actions law 5 every tick, all with phase zero in that order. The manifest sets the simulation step and liquid cadence. Runtime, replay and World Lab all advance through `Kernel.Step`. Rain enters the fields once. Field-only changes leave block revisions untouched.
+The [installed schedule](../docs/adr/0020-workshop.md#decision) at 100 ms runs weather law 1 every 3,000 ticks, rain law 2 every 5, soil law 4 every 3,000, liquid law 8 every 5, vegetation law 2 every 3,000, then resources law 1, workshop law 1 and actions law 6 every tick, all with phase zero in that order. The manifest sets the simulation step and liquid cadence. Runtime, replay and World Lab all advance through `Kernel.Step`. Rain enters the fields once. Field-only changes leave block revisions untouched.
 
 `SetLiquidInputs` accepts up to 64 external sources with distinct IDs. Each rate must be nonnegative and its offer over the entire rectangle must fit the per-material `inputIn` limit of 9,007,199,254,740 L. Multiply the rate in mm by the column count, divide by four and round half up to whole litres. Invalid replacements leave the previous list intact. Before spill, the liquid system processes sources by ID and finite bodies by ID. Each body receives an offer over its surface columns inside the rectangle. Only litres that fit the remaining ledger capacity and the body's 32,000 mm and 2⁴⁰ L limits enter the world.
 
@@ -72,9 +72,26 @@ Inventory capacity and creature carry capacity count slots after bonuses from th
 
 Each of up to 128 [recipes](v1/world-manifest.schema.json) lists 1–8 input stacks and 1–8 output stacks. Actor time is 1–120,000 ms. Processing time, when present, is a separate 1–43,200,000 ms. Fuel names an input stack. A [load](v1/fixtures/valid/ActionCommand/load.json) commits a job to one station. [Collection](v1/fixtures/valid/ActionCommand/collect.json) must name that station, recipe and original load command through `collectLoadId`. The three `station_job_changed` transitions are `loaded`, `ready` and `collected`.
 
+Omit `stationEntityId` for a hand recipe. Otherwise select an unreserved, visible station within 2 m of its rotated box. Use `toolItemType` for a required tool. The workbench, mill and loom occupy the actor throughout. A kiln or still takes 2 s to load, then processes one paid batch independently. On the [recorded trip](../docs/superpowers/evidence/2026-12-15-w6/trip.md), `cmd_trial0100` loaded the kiln at tick 72,648. The workshop made it ready at 73,248. At 73,417 the creature issued `cmd_trial0114` with the following `action`.
+
+```json
+{
+  "kind": "craft",
+  "recipeId": "recipe.charcoal_twig",
+  "stationEntityId": "ent_000005",
+  "collectLoadId": "cmd_trial0100"
+}
+```
+
+The 1 s pickup checks the original load even if another batch uses the same recipe. It credits the entire output and clears the job together. A full pack blocks collection but leaves the pickup visible. A retry of the same command ID returns its existing outcome. A new attempt needs a new ID.
+
 A creature's optional [workshop view](v1/fixtures/valid/WorkshopView/local.json) shows work light, local recipe offers, ready pickups, tools and objects. Each offer lists up to 32 eligible station IDs in distance order with ID tie-breaking. Inspection returns the observed entity, including apparent station state. Exact job times stay out of observations.
 
-A water `source` pairs a body ID with a visible finite surface cell. Drinking chooses a water entity, source or carried item. Watering chooses an entity or the solid supporting the bed. Planting names the air cell above it. A `water_transferred` event records a draw, direct drink or irrigation in mL. Water budgets count opening and current carried water, draws, consumption and irrigation. Vegetation budgets include mass and nutrients added at sowing.
+The installed island limits sight to 18 m, 32 visible entities, 16 scenery props, 64 nearby blocks, 32 nearest materials and eight visible water bodies. Recipe offers require the carried inputs, any selected tool, enough work light, room for the transfer and an available station where required. The full [recipe reference](../docs/wiki/recipes.md) is for readers. A three-second `place` checks reach (2 m) and sight over the whole rotated box before checking support and occupancy. Use `build_block` for a wall or roof. A world allows 64 placed stations and 4,096 entities.
+
+A water `source` pairs `bodyId` with the exact visible top `cell` of a finite pool in the bounded view. A two-second `gather` draws one litre at up to 2.5 m. Omit `toolItemType` and use only `material.water` and quantity 1 if specifying `itemType` and `maxQuantity`. A direct drink takes two seconds at up to 1.5 m. A marker pins the chosen surface at admission. Sea, spring, unsettled credits and litres reserved for absorption or evaporation cannot supply a draw.
+
+Drinking chooses a water entity, source or carried item. Each `plant` or `water` takes two seconds at up to 1.5 m. Watering chooses an entity or the solid supporting the bed. Planting names the air cell above it. A `water_transferred` event records a draw, direct drink or irrigation in mL. Water budgets count opening and current carried water, draws, consumption and irrigation. Vegetation budgets include mass and nutrients added at sowing.
 
 ## Geology and gathering
 
@@ -123,7 +140,7 @@ A completed vegetation run with `LabReport.passed` can still fail the ecological
 
 ### Recovery
 
-**Start with an empty store after any protocol, bundle, schedule or checkpoint change.** The [W6 contract](../docs/superpowers/specs/2026-12-15-world-6-crafting-design.md#contracts-recovery-and-cost) prepares protocol 9.0.0 with block format 2. W6 activation requires checkpoint 16 and the workshop schedule together. Keep [format 15 saves](../docs/adr/0019-checkpoint-15.md) with their original runtime and bundle. Intermediate builds also require fresh stores. There is no migration.
+**Start with an empty store after any protocol, bundle, schedule or checkpoint change.** [W6](../docs/adr/0020-workshop.md) uses protocol 9.0.0, block format 2 and checkpoint 16 with 17 sections. The entity section saves placed item identity and optional station jobs. Rebuild deadlines in tick and station ID order. Validate the accepted targets, tool and timing on each pending action, the sleeping flag, the pack’s capacity and the water accounts. Keep [format 15 saves](../docs/adr/0019-checkpoint-15.md) with their original runtime and bundle. Intermediate builds also require fresh stores. There is no migration.
 
 The file store writes `<worldId>/checkpoints/<tick>.ckpt` and refuses old JSON checkpoints before journal recovery. PostgreSQL stores the same bytes in `checkpoints.state` (`bytea`). Restore checks the latest row's `format_version` before decoding. World Lab resume digests bind the exact saved bytes. Compare the state hash and ordered event digest when checking one run across formats.
 
