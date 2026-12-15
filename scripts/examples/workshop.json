@@ -1,0 +1,262 @@
+[
+  {
+    "commandId": "cmd_worktooak",
+    "worldId": "wld_island",
+    "creatureId": "ent_000001",
+    "issuer": "test_script",
+    "observedTick": 0,
+    "expiresAtTick": 1,
+    "issuedAtUnixMillis": 0,
+    "action": {
+      "kind": "move_to",
+      "targetEntityId": "ent_000011",
+      "arriveWithinMeters": 1.5
+    }
+  },
+  {
+    "commandId": "cmd_worktwigs",
+    "worldId": "wld_island",
+    "creatureId": "ent_000001",
+    "issuer": "test_script",
+    "observedTick": 110,
+    "expiresAtTick": 111,
+    "issuedAtUnixMillis": 0,
+    "action": {
+      "kind": "gather",
+      "targetEntityId": "ent_000011",
+      "itemType": "material.twig",
+      "maxQuantity": 3
+    }
+  },
+  {
+    "commandId": "cmd_workquarry",
+    "worldId": "wld_island",
+    "creatureId": "ent_000001",
+    "issuer": "test_script",
+    "observedTick": 131,
+    "expiresAtTick": 132,
+    "issuedAtUnixMillis": 0,
+    "action": {
+      "kind": "move_to",
+      "position": {
+        "x": 54.25,
+        "y": 6.5,
+        "z": -76.25
+      },
+      "arriveWithinMeters": 0
+    }
+  },
+  {
+    "commandId": "cmd_workstone",
+    "worldId": "wld_island",
+    "creatureId": "ent_000001",
+    "issuer": "test_script",
+    "observedTick": 1205,
+    "expiresAtTick": 1206,
+    "issuedAtUnixMillis": 0,
+    "action": {
+      "kind": "gather",
+      "sceneryId": "scn_000041",
+      "itemType": "block.stone"
+    }
+  },
+  {
+    "commandId": "cmd_workeasta",
+    "worldId": "wld_island",
+    "creatureId": "ent_000001",
+    "issuer": "test_script",
+    "observedTick": 1246,
+    "expiresAtTick": 1247,
+    "issuedAtUnixMillis": 0,
+    "action": {
+      "kind": "move_to",
+      "position": {
+        "x": 111.5,
+        "y": 0.5,
+        "z": -28.5
+      },
+      "arriveWithinMeters": 1.5
+    }
+  },
+  {
+    "commandId": "cmd_workloga",
+    "worldId": "wld_island",
+    "creatureId": "ent_000001",
+    "issuer": "test_script",
+    "observedTick": 3657,
+    "expiresAtTick": 3658,
+    "issuedAtUnixMillis": 0,
+    "action": {
+      "kind": "clear",
+      "sceneryId": "scn_000052"
+    }
+  },
+  {
+    "commandId": "cmd_workeastb",
+    "worldId": "wld_island",
+    "creatureId": "ent_000001",
+    "issuer": "test_script",
+    "observedTick": 3688,
+    "expiresAtTick": 3689,
+    "issuedAtUnixMillis": 0,
+    "action": {
+      "kind": "move_to",
+      "position": {
+        "x": 112.5,
+        "y": 0.5,
+        "z": 5.5
+      },
+      "arriveWithinMeters": 1.5
+    }
+  },
+  {
+    "commandId": "cmd_worklogb",
+    "worldId": "wld_island",
+    "creatureId": "ent_000001",
+    "issuer": "test_script",
+    "observedTick": 4156,
+    "expiresAtTick": 4157,
+    "issuedAtUnixMillis": 0,
+    "action": {
+      "kind": "clear",
+      "sceneryId": "scn_000053"
+    }
+  },
+  {
+    "commandId": "cmd_workhome",
+    "worldId": "wld_island",
+    "creatureId": "ent_000001",
+    "issuer": "test_script",
+    "observedTick": 4187,
+    "expiresAtTick": 4188,
+    "issuedAtUnixMillis": 0,
+    "action": {
+      "kind": "move_to",
+      "position": {
+        "x": 0.5,
+        "y": 1,
+        "z": 2.5
+      },
+      "arriveWithinMeters": 0
+    }
+  },
+  {
+    "commandId": "cmd_workknife",
+    "worldId": "wld_island",
+    "creatureId": "ent_000001",
+    "issuer": "test_script",
+    "observedTick": 5273,
+    "expiresAtTick": 5274,
+    "issuedAtUnixMillis": 0,
+    "action": {
+      "kind": "craft",
+      "recipeId": "recipe.knife"
+    }
+  },
+  {
+    "commandId": "cmd_workplanka",
+    "worldId": "wld_island",
+    "creatureId": "ent_000001",
+    "issuer": "test_script",
+    "observedTick": 5294,
+    "expiresAtTick": 5295,
+    "issuedAtUnixMillis": 0,
+    "action": {
+      "kind": "craft",
+      "recipeId": "recipe.plank"
+    }
+  },
+  {
+    "commandId": "cmd_workplankb",
+    "worldId": "wld_island",
+    "creatureId": "ent_000001",
+    "issuer": "test_script",
+    "observedTick": 5315,
+    "expiresAtTick": 5316,
+    "issuedAtUnixMillis": 0,
+    "action": {
+      "kind": "craft",
+      "recipeId": "recipe.plank"
+    }
+  },
+  {
+    "commandId": "cmd_workbench",
+    "worldId": "wld_island",
+    "creatureId": "ent_000001",
+    "issuer": "test_script",
+    "observedTick": 5336,
+    "expiresAtTick": 5337,
+    "issuedAtUnixMillis": 0,
+    "action": {
+      "kind": "craft",
+      "toolItemType": "tool.knife",
+      "recipeId": "recipe.workbench"
+    }
+  },
+  {
+    "commandId": "cmd_worksetbench",
+    "worldId": "wld_island",
+    "creatureId": "ent_000001",
+    "issuer": "test_script",
+    "observedTick": 5387,
+    "expiresAtTick": 5388,
+    "issuedAtUnixMillis": 0,
+    "action": {
+      "kind": "place",
+      "itemType": "station.workbench",
+      "cell": {
+        "x": 254,
+        "y": 18,
+        "z": 259
+      },
+      "rotation": 1
+    }
+  },
+  {
+    "commandId": "cmd_workstool",
+    "worldId": "wld_island",
+    "creatureId": "ent_000001",
+    "issuer": "test_script",
+    "observedTick": 5418,
+    "expiresAtTick": 5419,
+    "issuedAtUnixMillis": 0,
+    "action": {
+      "kind": "craft",
+      "recipeId": "recipe.stool",
+      "stationEntityId": "ent_000002"
+    }
+  },
+  {
+    "commandId": "cmd_worksetstool",
+    "worldId": "wld_island",
+    "creatureId": "ent_000001",
+    "issuer": "test_script",
+    "observedTick": 5439,
+    "expiresAtTick": 5440,
+    "issuedAtUnixMillis": 0,
+    "action": {
+      "kind": "place",
+      "itemType": "furniture.stool",
+      "cell": {
+        "x": 255,
+        "y": 18,
+        "z": 258
+      },
+      "rotation": 0
+    }
+  },
+  {
+    "commandId": "cmd_workrest",
+    "worldId": "wld_island",
+    "creatureId": "ent_000001",
+    "issuer": "test_script",
+    "observedTick": 5470,
+    "expiresAtTick": 5471,
+    "issuedAtUnixMillis": 0,
+    "action": {
+      "kind": "rest",
+      "targetEntityId": "ent_000003",
+      "durationMillis": 1000
+    }
+  }
+]

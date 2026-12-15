@@ -8,6 +8,7 @@ import (
 	"context"
 	"fmt"
 	"io"
+	"maps"
 	"net/http"
 	"os"
 	"strings"
@@ -27,6 +28,9 @@ func main() {
 }
 
 func run() error {
+	if len(os.Args) == 2 && os.Args[1] == "--workshop" {
+		return checkWorkshop(os.Getenv("SMOKE_RUNTIME_URL") + "/v1/worlds/wld_island")
+	}
 	raw, err := os.ReadFile("contracts/v1/fixtures/valid/DecisionRequest/rule-based-no-budget.json")
 	if err != nil {
 		return err
@@ -125,25 +129,141 @@ func checkStream(base string) error {
 }
 
 func blockFingerprint(ctx context.Context, base string) (string, error) {
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, base+"/v1/worlds/wld_island/blocks?chunks=0", nil)
+	var w contracts.BlockWorld
+	err := getContract(ctx, base+"/v1/worlds/wld_island/blocks?chunks=0", &w)
+	return w.Fingerprint, err
+}
+
+func getContract(ctx context.Context, url string, dest contracts.Contract) error {
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
 	if err != nil {
-		return "", err
+		return err
 	}
 	resp, err := http.DefaultClient.Do(req)
 	if err != nil {
-		return "", err
+		return err
 	}
 	defer resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		return fmt.Errorf("%s: status %d", url, resp.StatusCode)
+	}
 	body, err := io.ReadAll(resp.Body)
 	if err != nil {
-		return "", err
+		return err
 	}
-	if resp.StatusCode != http.StatusOK {
-		return "", fmt.Errorf("/blocks: status %d", resp.StatusCode)
+	return contracts.DecodeInto(body, dest)
+}
+
+// The command IDs are the keys in workshop.json. Check the exact transfers
+// on their own commands so the hand-made twig stool cannot satisfy this run.
+func checkWorkshop(base string) error {
+	const actor = "ent_000001"
+	type stock map[contracts.Slug]int64
+	steps := []struct {
+		id      contracts.CommandID
+		kind    contracts.ActionKind
+		delta   stock
+		created contracts.EntityID
+	}{
+		{"cmd_worktooak", "move_to", nil, ""},
+		{"cmd_worktwigs", "gather", stock{"material.twig": 3}, ""},
+		{"cmd_workquarry", "move_to", nil, ""},
+		{"cmd_workstone", "gather", stock{"block.stone": 1}, ""},
+		{"cmd_workeasta", "move_to", nil, ""},
+		{"cmd_workloga", "clear", stock{"block.log": 1}, ""},
+		{"cmd_workeastb", "move_to", nil, ""},
+		{"cmd_worklogb", "clear", stock{"block.log": 1}, ""},
+		{"cmd_workhome", "move_to", nil, ""},
+		{"cmd_workknife", "craft", stock{"block.stone": -1, "material.twig": -1, "tool.knife": 1}, ""},
+		{"cmd_workplanka", "craft", stock{"block.log": -1, "block.plank": 4}, ""},
+		{"cmd_workplankb", "craft", stock{"block.log": -1, "block.plank": 4}, ""},
+		{"cmd_workbench", "craft", stock{"block.plank": -4, "station.workbench": 1}, ""},
+		{"cmd_worksetbench", "place", stock{"station.workbench": -1}, "ent_000002"},
+		{"cmd_workstool", "craft", stock{"block.plank": -4, "material.twig": -2, "furniture.stool": 1}, ""},
+		{"cmd_worksetstool", "place", stock{"furniture.stool": -1}, "ent_000003"},
+		{"cmd_workrest", "rest", nil, ""},
 	}
-	w, err := contracts.Decode[contracts.BlockWorld](body)
-	if err != nil {
-		return "", fmt.Errorf("/blocks: %w", err)
+	status := []contracts.ActionStatus{"accepted", "running", "completed"}
+	balance := stock{"food.berry": 3, "seed.carrot": 2}
+	ctx, cancel := context.WithTimeout(context.Background(), 120*time.Second)
+	defer cancel()
+	var cursor contracts.EventCursor
+	var created contracts.EntityID
+	var phase int
+	got := stock{}
+	for len(steps) > 0 {
+		var page contracts.EventPage
+		if err := getContract(ctx, fmt.Sprintf("%s/events?after=%d", base, cursor), &page); err != nil {
+			return fmt.Errorf("workshop waiting for %s: %w", steps[0].id, err)
+		}
+		for _, e := range page.Events {
+			cursor++
+			if contracts.EventCursor(e.Seq) != cursor {
+				return fmt.Errorf("workshop event gap at %d", cursor)
+			}
+			p := e.Payload
+			if p.ActionStatusChangedEvent == nil && p.InventoryChangedEvent == nil && p.EntityCreatedEvent == nil {
+				continue
+			}
+			if len(steps) == 0 || e.ActorID == nil || *e.ActorID != actor || e.CorrelationID == nil || *e.CorrelationID != contracts.CorrelationID(steps[0].id) {
+				return fmt.Errorf("unexpected workshop event at seq %d", cursor)
+			}
+			step := steps[0]
+			switch {
+			case p.ActionStatusChangedEvent != nil:
+				v := p.ActionStatusChangedEvent
+				if v.CommandID != step.id || v.Kind != step.kind || v.Status != status[phase] {
+					return fmt.Errorf("workshop expected %s %s, got %+v", step.id, status[phase], v)
+				}
+				phase++
+				if phase == len(status) {
+					if !maps.Equal(got, step.delta) || created != step.created {
+						return fmt.Errorf("workshop %s: inventory delta %v, created %q", step.id, got, created)
+					}
+					if len(steps) == 1 {
+						fmt.Printf("  ok  workshop: made a knife, placed the bench, crafted and placed a stool and rested at tick %d\n", e.Tick)
+					}
+					steps, phase, got, created = steps[1:], 0, stock{}, ""
+				}
+			case p.InventoryChangedEvent != nil:
+				v := p.InventoryChangedEvent
+				if phase != 2 || v.EntityID != actor || got[v.ItemType] != 0 || v.QuantityAfter != balance[v.ItemType]+v.Delta {
+					return fmt.Errorf("workshop %s: invalid inventory event %+v", step.id, v)
+				}
+				got[v.ItemType] = v.Delta
+				balance[v.ItemType] = v.QuantityAfter
+				if v.QuantityAfter == 0 {
+					delete(balance, v.ItemType)
+				}
+			case p.EntityCreatedEvent != nil:
+				v := p.EntityCreatedEvent
+				if phase != 2 || created != "" || step.delta[v.AssetID] != -1 {
+					return fmt.Errorf("workshop %s: unexpected creation %+v", step.id, v)
+				}
+				created = v.EntityID
+			}
+		}
+		if !page.HasMore && len(steps) > 0 {
+			time.Sleep(100 * time.Millisecond)
+		}
 	}
-	return w.Fingerprint, nil
+	var snap contracts.WorldSnapshot
+	if err := getContract(ctx, base+"/snapshot", &snap); err != nil {
+		return err
+	}
+	for _, e := range snap.Entities {
+		if e.ID != actor || e.Inventory == nil || e.Activity != nil {
+			continue
+		}
+		actual := stock{}
+		for _, stack := range e.Inventory.Items {
+			actual[stack.ItemType] += stack.Quantity
+		}
+		if !maps.Equal(actual, balance) || actual["tool.knife"] != 1 || actual["furniture.stool"] != 0 {
+			return fmt.Errorf("workshop: closing inventory %v, events give %v", actual, balance)
+		}
+		fmt.Println("  ok  workshop: final inventory matches the event log and retains the knife")
+		return nil
+	}
+	return fmt.Errorf("workshop: missing idle creature or inventory")
 }

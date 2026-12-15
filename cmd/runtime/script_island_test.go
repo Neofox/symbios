@@ -9,6 +9,7 @@ import (
 
 	"symbios/generated/go/contracts"
 	"symbios/internal/runtime"
+	"symbios/internal/world"
 )
 
 const digAndBuildScript = "../../scripts/examples/dig-and-build.json"
@@ -140,4 +141,113 @@ func entity(t *testing.T, snap contracts.WorldSnapshot, id contracts.EntityID) *
 	}
 	t.Fatalf("no %s in the snapshot", id)
 	return nil
+}
+
+// Use the same command pump as the file-store runtime. The file records
+// sightings one tick before each Lab submission. The pump can submit at the
+// previous completion, so it must shift the observation window every time.
+func TestWorkshopScript(t *testing.T) {
+	cmds, err := loadCommands("../../scripts/examples/workshop.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	data, err := runtime.LoadWorld("../../worlds/island", "../../assets/runtime")
+	if err != nil {
+		t.Fatal(err)
+	}
+	log := runtime.NewMemoryEventLog()
+	r, err := runtime.New(runtime.Config{Logger: slog.New(slog.DiscardHandler), CheckpointEveryTicks: 600}, data, nil, log)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx := t.Context()
+	if err := r.Start(ctx); err != nil {
+		t.Fatal(err)
+	}
+	script := runtime.NewCommandScript(cmds)
+	var tick contracts.Tick
+	var placedID, seatID contracts.EntityID
+	for i, cmd := range cmds {
+		if p := cmd.Action.PlaceParams; p != nil && p.ItemType == "furniture.stool" {
+			if i == 0 {
+				t.Fatal("no previous action")
+			}
+			craft := cmds[i-1].Action.CraftParams
+			if craft == nil || craft.RecipeID != "recipe.stool" || craft.StationEntityID == nil || *craft.StationEntityID != placedID {
+				t.Fatal("stool did not use the new bench")
+			}
+			var knives, stools int64
+			for _, stack := range entity(t, r.Snapshot(), cmd.CreatureID).Inventory.Items {
+				switch stack.ItemType {
+				case "tool.knife":
+					knives += stack.Quantity
+				case "furniture.stool":
+					stools += stack.Quantity
+				}
+			}
+			if placedID != "ent_000002" || knives != 1 || stools != 1 {
+				t.Fatal(placedID, knives, stools)
+			}
+		}
+		if err := script.Pump(ctx, r); err != nil {
+			t.Fatal(err)
+		}
+		for {
+			o, ok := r.Outcome(cmd.CommandID)
+			if !ok || tick > 10_000 || world.Terminal(o.Status) && o.Status != contracts.ActionStatusCompleted {
+				t.Fatalf("tick %d: %s did not complete: %+v", tick, cmd.CommandID, o)
+			}
+			if o.Status == contracts.ActionStatusCompleted {
+				break
+			}
+			if err := r.Tick(ctx); err != nil {
+				t.Fatal(err)
+			}
+			tick++
+		}
+		if p := cmd.Action.PlaceParams; p != nil {
+			events, more, err := log.After(ctx, cmd.WorldID, 0, 500)
+			if err != nil || more {
+				t.Fatal(more, err)
+			}
+			var id contracts.EntityID
+			for _, e := range events {
+				if v := e.Payload.EntityCreatedEvent; v != nil && e.CorrelationID != nil && *e.CorrelationID == contracts.CorrelationID(cmd.CommandID) {
+					if v.AssetID != p.ItemType || id != "" || e.Tick != tick {
+						t.Fatalf("unexpected creation at tick %d: %+v", tick, v)
+					}
+					id = v.EntityID
+				}
+			}
+			built := entity(t, r.Snapshot(), id)
+			if built.PlacedItemType == nil || *built.PlacedItemType != p.ItemType || built.Construction == nil || built.Construction.Anchor != p.Cell || built.Construction.State != "complete" {
+				t.Fatalf("bad placement: %+v", built)
+			}
+			switch p.ItemType {
+			case "station.workbench":
+				placedID = id
+			case "furniture.stool":
+				seatID = id
+			}
+		}
+		t.Logf("%s completed tick %d", cmd.CommandID, tick)
+	}
+	if err := script.Pump(ctx, r); err != nil || !script.Done() || len(script.Stopped()) != 0 {
+		t.Fatal(err, script.Stopped())
+	}
+	rows, err := log.Admissions(ctx, "wld_island", 0)
+	if err != nil || len(rows) != len(cmds) || len(rows) == 0 {
+		t.Fatal(len(rows), err)
+	}
+	var start contracts.Tick
+	for i, row := range rows {
+		if row.Command.CommandID != cmds[i].CommandID || row.Command.ObservedTick != start || row.Command.ExpiresAtTick != start+1 {
+			t.Fatalf("wrong admission at tick %d: %+v", start, row.Command)
+		}
+		start = row.Outcome.AppliedTick
+	}
+	rest := cmds[len(cmds)-1].Action.RestParams
+	if seatID == "" || rest == nil || rest.TargetEntityID == nil || *rest.TargetEntityID != seatID {
+		t.Fatal("did not rest on the new stool")
+	}
 }
