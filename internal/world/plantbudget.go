@@ -17,6 +17,7 @@ const (
 	harvest
 	excavation
 	offMapSeed
+	inventorySeed
 )
 
 // Derived from owners, prepaid products, viable lots and litter. Copied
@@ -329,4 +330,25 @@ func (s *State) decayLitter(dtMS int64) error {
 		f.editPatch(c.patch).zoneAt(c.bed).Nutrients += c.units
 	}
 	return nil
+}
+
+// Imported seeds have no parent crop. Check cumulative additions and
+// current stocks separately, just as for a named plant entering the world.
+func (s *State) fitsSeedStock(sp *speciesProfile) bool {
+	p := s.plants
+	room := s.plantRoom()
+	pool := p.pools[seedPool]
+	return sp.SeedMass <= room.mass && sp.SeedNutrients <= room.nutrients &&
+		sp.SeedMass <= fieldLimit-p.AddedMass && sp.SeedNutrients <= fieldLimit-p.AddedNutrients &&
+		sp.SeedMass <= fieldLimit-pool.mass && sp.SeedNutrients <= fieldLimit-pool.nutrients
+}
+
+func (p *plantState) importSeed(cost plantStock) {
+	p.AddedMass += cost.mass
+	p.AddedNutrients += cost.nutrients
+	p.pools[seedPool].mass += cost.mass
+	p.pools[seedPool].nutrients += cost.nutrients
+	if p.receipts != nil {
+		p.receipts = append(p.receipts, labPlantDebit{inventorySeed, seedPool, cost})
+	}
 }

@@ -436,7 +436,7 @@ func (g *seedDebits) observe(x c.LabVegetationTransfer) {
 	case "merge", "remap", "population_capacity":
 		return
 	}
-	if x.Source == "crop" {
+	if x.Source == "crop" || x.Source == "inventory" {
 		g.add("seed", x.Mass, x.Nutrients)
 	}
 	if x.Destination != "seed" {

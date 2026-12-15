@@ -67,18 +67,18 @@ func observe(s *State, id contracts.EntityID) (contracts.Observation, observeCos
 		Self: contracts.SelfState{Transform: self.Transform, Body: *self.Creature, Inventory: self.Inventory, Activity: self.Activity},
 		Blocks: contracts.ObservedBlocks{Origin: spec.Origin, BlockMeters: spec.BlockMeters,
 			Cell: contracts.BlockPos{X: int64(feet.X), Y: int64(feet.Y), Z: int64(feet.Z)}, Placeable: s.placeable(self.Inventory)},
-		Water:            []contracts.ObservedWater{},
-		VisibleEntities:  visible,
-		KnownPlaces:      []contracts.KnownPlace{},
-		RecentEvents:     []contracts.EventRef{},
-		Environment:      env,
-		AvailableActions: s.availableActions(visible, self.Inventory),
+		Water:           []contracts.ObservedWater{},
+		VisibleEntities: visible,
+		KnownPlaces:     []contracts.KnownPlace{},
+		RecentEvents:    []contracts.EventRef{},
+		Environment:     env,
 	}
 	obs.Blocks.Nearby, cost.CellReads = s.nearbyBlocks(from)
 	obs.Blocks.Nearest, cost.Pages = s.nearestMaterials(from)
 	obs.Scenery, cost.Props = s.observedScenery(&self)
 	obs.Water, cost.WaterColumns = s.observedWater(from, feet)
 	s.projectWaterSources(e, obs.Water)
+	obs.AvailableActions = s.availableActions(e, visible, obs.Blocks.Nearby)
 	return obs, cost, nil
 }
 
@@ -112,10 +112,10 @@ func (s *State) cellsWithin(p contracts.Vec3, r float64) (lo, hi Cell) {
 	return lo, hi
 }
 
-// reachMeters is the reach of dig and build_block, the longer of the two.
+// reachMeters is the longest reach of an action on a block or bed.
 func (s *State) reachMeters() float64 {
 	reach := 0.0
-	for _, kind := range []contracts.ActionKind{contracts.ActionKindDig, contracts.ActionKindBuildBlock} {
+	for _, kind := range []contracts.ActionKind{contracts.ActionKindDig, contracts.ActionKindBuildBlock, contracts.ActionKindPlant, contracts.ActionKindWater} {
 		if def, ok := s.actionDefinition(kind); ok {
 			reach = max(reach, def.RangeMeters)
 		}
@@ -477,8 +477,10 @@ func (s *State) placeable(inv *contracts.Inventory) []contracts.Slug {
 // stays listed when nothing in sight satisfies it now: a decision may build
 // with the block its own dig yields. move_to targets the visible entities;
 // gather lists only visible, currently gatherable entities. Place requires
-// at least one carried object from the workshop catalog.
-func (s *State) availableActions(visible []contracts.ObservedEntity, inv *contracts.Inventory) []contracts.AvailableAction {
+// at least one carried object from the workshop catalog. Plant and water
+// require a usable bed in this observation.
+func (s *State) availableActions(actor *contracts.Entity, visible []contracts.ObservedEntity, nearby []contracts.ObservedBlock) []contracts.AvailableAction {
+	inv := actor.Inventory
 	out := []contracts.AvailableAction{}
 	for _, kind := range contracts.ActionKindValues {
 		_, defined := s.actionDefinition(kind)
@@ -492,6 +494,16 @@ func (s *State) availableActions(visible []contracts.ObservedEntity, inv *contra
 			continue
 		}
 		targets := []contracts.EntityID{}
+		if kind == contracts.ActionKindPlant && !s.canPlantNearby(actor, nearby) {
+			continue
+		}
+		if kind == contracts.ActionKindWater {
+			var usable bool
+			targets, usable = s.wateringTargets(actor, visible, nearby)
+			if !usable {
+				continue
+			}
+		}
 		if kind == contracts.ActionKindMoveTo || kind == contracts.ActionKindGather {
 			for _, e := range visible {
 				if kind == contracts.ActionKindGather && (e.Gatherable == nil || !*e.Gatherable) {

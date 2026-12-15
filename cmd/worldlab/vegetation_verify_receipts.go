@@ -207,7 +207,7 @@ func (a *inspection) attribute(s c.LabVegetationSample) error {
 		} else if strings.Join(q.fields[14:], "") != "" {
 			return fmt.Errorf("invalid target")
 		}
-		if (kind == "harvest") != (item != "") || seed != slices.Contains([]c.Slug{"germination", "expiry", "release", "merge", "remap", "off_map", "placement", "excavation"}, kind) || (to.Species != "") != (kind == "release" || kind == "merge" || kind == "remap") {
+		if (kind == "harvest") != (item != "") || seed != slices.Contains([]c.Slug{"sow", "germination", "expiry", "release", "merge", "remap", "off_map", "placement", "excavation"}, kind) || (to.Species != "") != (kind == "sow" || kind == "release" || kind == "merge" || kind == "remap") {
 			return fmt.Errorf("wrong fields for %s", kind)
 		}
 		if (merge.n > 0) != (kind == "merge") || (remap.n > 0) != (kind == "remap") {
@@ -220,6 +220,15 @@ func (a *inspection) attribute(s c.LabVegetationSample) error {
 		bill := func(key string) { byAccount[key] = byAccount[key].add(x) }
 		loss := false
 		switch kind {
+		case "sow":
+			if id != "" || n != 1 || from != to || to.CohortTick != s.Tick || to.Ordinal != 0 || !a.sown[to] {
+				return fmt.Errorf("unpaid or ambiguous sowing at %v", pos)
+			}
+			if err := b.addSeed(to, seedOwner{}); err != nil {
+				return err
+			}
+			delete(a.sown, to)
+			bill("inventory/seed")
 		case "release", "off_map", "placement":
 			if h == nil || from.CohortTick != s.Tick || emitted[id] != from.Ordinal || from.Ordinal+n > p.SeedsPerRelease {
 				return fmt.Errorf("invalid release from %s", id)
@@ -389,7 +398,7 @@ func (a *inspection) attribute(s c.LabVegetationSample) error {
 	if merge.n != 0 || remap.n != 0 {
 		return fmt.Errorf("missing final seed transition")
 	}
-	for _, k := range []string{"crop/seed", "seed/stem", "seed/litter", "seed/excavation", "seed/off_map", "crop/harvest"} {
+	for _, k := range []string{"inventory/seed", "crop/seed", "seed/stem", "seed/litter", "seed/excavation", "seed/off_map", "crop/harvest"} {
 		if byAccount[k] != b.gross[k] {
 			return fmt.Errorf("unattributed %s", k)
 		}

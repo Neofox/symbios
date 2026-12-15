@@ -778,3 +778,49 @@ func TestW6WaterReport(t *testing.T) {
 		t.Fatal(w)
 	}
 }
+
+// Match the recorded budget and sample in every case. An error in one
+// addition must still fail the independent physical stock identities.
+func TestW6GardenBudget(t *testing.T) {
+	for _, tc := range []struct {
+		mass, nutrients int64
+		why             string
+	}{
+		{2, 1, ""}, {1, 1, "mass stock"}, {2, 2, "nutrient stock"},
+	} {
+		sample := c.LabVegetationSample{Tick: 20, Budget: c.LabVegetationBudget{AddedMass: tc.mass, AddedNutrients: tc.nutrients, SeedMass: 2, SeedNutrients: 1}}
+		values := row(20, 0, 0, 0, 0, 0, 0)
+		values = append(values, flatRecord(c.LabWaterBudget{}, false, "")...)
+		values = append(values, flatRecord(sample.Nutrients, false, "")...)
+		values = append(values, flatRecord(sample.Budget, false, "")...)
+		a := inspection{budgets: &evidenceRows{reader: csv.NewReader(strings.NewReader("")), tick: 20, fields: values}, transfers: &evidenceRows{reader: csv.NewReader(strings.NewReader("20,inventory,seed,transfer,2,1,0,1\n"))}}
+		a.transfers.advance()
+		if err := a.balances(sample); err == nil && tc.why != "" || err != nil && err.Error() != tc.why {
+			t.Fatal(tc, err)
+		}
+	}
+}
+
+func TestW6GardenReceipt(t *testing.T) {
+	r, err := prepareVegetation("lineage", "dry", 20261211, 6000, 3000)
+	if err != nil {
+		t.Fatal(err)
+	}
+	key := c.LabTraceSelection{Species: "flora.carrot", Support: c.BlockPos{X: 18, Y: 4, Z: 10}, CohortTick: 3000}
+	for _, paid := range []bool{true, false} {
+		a := inspection{run: r, report: r.report, proof: newArmProof(r.report), sown: map[c.LabTraceSelection]bool{key: paid}}
+		if err := a.receipts.init(r); err != nil {
+			t.Fatal(err)
+		}
+		a.receipts.gross = map[string]amount{"inventory/seed": {2, 1}}
+		a.causes = &evidenceRows{reader: csv.NewReader(strings.NewReader("3000,sow,,flora.carrot,18,4,10,1,2,1,,3000,0,18,4,10,3000,0\n"))}
+		a.causes.advance()
+		err := a.attribute(c.LabVegetationSample{Tick: 3000})
+		if (err == nil) != paid {
+			t.Fatal(paid, err)
+		}
+		if _, ok := a.receipts.seeds[key]; ok != paid || a.sown[key] {
+			t.Fatal("receipt did not consume exactly one debit")
+		}
+	}
+}

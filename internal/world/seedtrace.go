@@ -45,6 +45,8 @@ func inSeedRange(seed, first c.LabTraceSelection, count int64) bool {
 }
 
 // VisitSeedTransfers visits only this tick, including post-vegetation digs.
+// With EnableLabTransfers, a successful sowing has cause "sow", no parent
+// and the same new bank selection in Source and Target.
 func (s *State) VisitSeedTransfers(visit func(SeedTransfer)) {
 	for _, t := range s.plants.transitions {
 		visit(SeedTransfer{Source: t.source, Target: t.target, Parent: t.parent, Owner: t.owner, Cause: t.cause, Count: t.count})

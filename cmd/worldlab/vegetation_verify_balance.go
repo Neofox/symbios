@@ -49,7 +49,7 @@ func (a *inspection) balances(s c.LabVegetationSample) error {
 	if s.Tick == 0 {
 		a.openingFinite = w.FiniteMl
 		a.openingFraction = q.number(1)
-		if b.OpeningMass != b.LiveMass+b.LitterMass+b.SeedMass || b.OpeningLiveNutrients != b.LiveNutrients || b.OpeningSeedNutrients != b.SeedNutrients || b.OpeningLitterNutrients != b.LitterNutrients || n.Opening != n.Available {
+		if b.AddedMass != 0 || b.AddedNutrients != 0 || b.OpeningMass != b.LiveMass+b.LitterMass+b.SeedMass || b.OpeningLiveNutrients != b.LiveNutrients || b.OpeningSeedNutrients != b.SeedNutrients || b.OpeningLitterNutrients != b.LitterNutrients || n.Opening != n.Available {
 			return fmt.Errorf("opening stock")
 		}
 		p, soil = b, n
@@ -76,10 +76,10 @@ func (a *inspection) balances(s c.LabVegetationSample) error {
 		return fmt.Errorf("water stock")
 	}
 	if n.Available+n.ExcavationLoss+n.Uptake != n.Opening+n.Compost+n.Returned || n.Residual != 0 || n.Returned != b.ReturnedNutrients ||
-		n.Available+b.LiveNutrients+b.LitterNutrients+b.SeedNutrients+b.HarvestedNutrients+b.ExcavatedNutrients+b.ExportedSeedNutrients+n.ExcavationLoss != n.Opening+n.Compost+b.OpeningLiveNutrients+b.OpeningSeedNutrients+b.OpeningLitterNutrients || b.NutrientResidual != 0 {
+		n.Available+b.LiveNutrients+b.LitterNutrients+b.SeedNutrients+b.HarvestedNutrients+b.ExcavatedNutrients+b.ExportedSeedNutrients+n.ExcavationLoss != n.Opening+n.Compost+b.OpeningLiveNutrients+b.OpeningSeedNutrients+b.OpeningLitterNutrients+b.AddedNutrients || b.NutrientResidual != 0 {
 		return fmt.Errorf("nutrient stock")
 	}
-	if b.LiveMass+b.SeedMass+b.LitterMass+b.ExportedSeedMass+b.ExcavatedMass+b.HarvestedMass+b.RespiredMass+b.DecomposedMass != b.OpeningMass+b.ProducedMass || b.MassResidual != 0 {
+	if b.LiveMass+b.SeedMass+b.LitterMass+b.ExportedSeedMass+b.ExcavatedMass+b.HarvestedMass+b.RespiredMass+b.DecomposedMass != b.OpeningMass+b.ProducedMass+b.AddedMass || b.MassResidual != 0 {
 		return fmt.Errorf("mass stock")
 	}
 	if b.CapacityDenials != 0 {
@@ -114,7 +114,7 @@ func (a *inspection) balances(s c.LabVegetationSample) error {
 		water, count := q.number(6), q.number(7)
 		reason := "transfer"
 		switch key {
-		case "stem/crop", "crop/litter", "stem/litter", "crop/harvest", "crop/seed", "seed/stem", "seed/litter", "seed/off_map", "seed/excavation", "production/stem", "stem/respiration":
+		case "inventory/seed", "stem/crop", "crop/litter", "stem/litter", "crop/harvest", "crop/seed", "seed/stem", "seed/litter", "seed/off_map", "seed/excavation", "production/stem", "stem/respiration":
 		case "litter/decay":
 			reason = "decay"
 		case "litter/soil":
@@ -139,6 +139,7 @@ func (a *inspection) balances(s c.LabVegetationSample) error {
 		}
 	}
 	for key, want := range map[string]amount{
+		"inventory/seed":   {b.AddedMass - p.AddedMass, b.AddedNutrients - p.AddedNutrients},
 		"production/stem":  {b.ProducedMass - p.ProducedMass, 0},
 		"stem/respiration": {b.RespiredMass - p.RespiredMass, 0},
 		"litter/decay":     {b.DecomposedMass - p.DecomposedMass, 0},
@@ -155,7 +156,7 @@ func (a *inspection) balances(s c.LabVegetationSample) error {
 		}
 	}
 	litter := events["stem/litter"].add(events["crop/litter"]).add(events["seed/litter"]).sub(events["litter/soil"]).sub(events["litter/decay"])
-	seed := events["crop/seed"].sub(events["seed/stem"]).sub(events["seed/litter"]).sub(events["seed/off_map"]).sub(events["seed/excavation"])
+	seed := events["crop/seed"].add(events["inventory/seed"]).sub(events["seed/stem"]).sub(events["seed/litter"]).sub(events["seed/off_map"]).sub(events["seed/excavation"])
 	if litter != (amount{b.LitterMass - p.LitterMass, b.LitterNutrients - p.LitterNutrients}) || seed != (amount{b.SeedMass - p.SeedMass, b.SeedNutrients - p.SeedNutrients}) {
 		return fmt.Errorf("unmatched seed or litter transfer")
 	}

@@ -74,6 +74,7 @@ func verifyExperiment(dir string, daily *csv.Writer) error {
 }
 
 type inspection struct {
+	sown                                                      map[c.LabTraceSelection]bool
 	terrain                                                   func(world.Cell) world.LabTerrainCell
 	openingFraction                                           int64
 	daily                                                     *csv.Writer
@@ -146,7 +147,7 @@ func verifyArm(run *vegetationRun, r c.LabReport, daily *csv.Writer) (*armProof,
 			return nil, fmt.Errorf("unexpected %s at %d", src.name, q.tick)
 		}
 	}
-	if len(a.extras) != 0 || len(a.checkpoints) != 0 || len(a.inventory) != 0 || a.previous.Budget != r.Vegetation.Budget || a.previous.Nutrients != r.Nutrients || a.water != r.Water {
+	if len(a.extras) != 0 || len(a.checkpoints) != 0 || len(a.inventory) != 0 || len(a.sown) != 0 || a.previous.Budget != r.Vegetation.Budget || a.previous.Nutrients != r.Nutrients || a.water != r.Water {
 		return nil, fmt.Errorf("incomplete comparisons or terminal stocks")
 	}
 	if err := a.checkTrace(view.trace); err != nil {
@@ -268,6 +269,8 @@ func (a *inspection) checkActions() error {
 	}
 	commands := map[c.CommandID]c.LabCommand{}
 	phases := map[c.CommandID]c.ActionStatus{}
+	debits := map[c.CommandID]c.Tick{}
+	a.sown = map[c.LabTraceSelection]bool{}
 	for _, cmd := range a.run.in.Commands {
 		commands[cmd.Command.CommandID] = cmd
 	}
@@ -305,6 +308,12 @@ func (a *inspection) checkActions() error {
 			stock[key] += inv.Delta
 			if inv.Delta == 0 || stock[key] != inv.QuantityAfter {
 				return fmt.Errorf("invalid inventory total for %s", id)
+			}
+			if p := cmd.Command.Action.PlantParams; p != nil {
+				if inv.ItemType != p.ItemType || inv.Delta != -1 || debits[id] != 0 {
+					return fmt.Errorf("wrong sowing debit for %s", id)
+				}
+				debits[id] = last
 			}
 			if cmd.Command.Action.GatherParams != nil || cmd.Command.Action.ClearParams != nil {
 				if inv.Delta < 0 {
@@ -353,6 +362,23 @@ func (a *inspection) checkActions() error {
 			}
 			if a.report.Experiment.CaseID == "grove" && last != cmd.SubmitTick+80 {
 				return fmt.Errorf("incorrect clearance timing")
+			}
+			if p := cmd.Command.Action.PlantParams; p != nil && status.Status == "completed" {
+				if debits[id] != last {
+					return fmt.Errorf("missing sowing debit for %s", id)
+				}
+				items := a.run.data.Manifest.Workshop.Items
+				i := slices.IndexFunc(items, func(x c.ItemRule) bool { return x.ItemType == p.ItemType })
+				if i < 0 || items[i].SeedSpecies == nil {
+					return fmt.Errorf("invalid sowing item for %s", id)
+				}
+				bed := p.Cell
+				bed.Y--
+				key := c.LabTraceSelection{Support: bed, Species: *items[i].SeedSpecies, CohortTick: last}
+				if a.sown[key] {
+					return fmt.Errorf("duplicate sowing at %v", bed)
+				}
+				a.sown[key] = true
 			}
 			delete(commands, id)
 		default:

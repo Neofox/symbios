@@ -362,3 +362,34 @@ func (s *State) sprout(l *seedCohort, offset int64) error {
 	}
 	return nil
 }
+
+// Search only this patch, including its other elevations. A natural lot
+// released before actions, even on an earlier tick of this soil interval,
+// still has age zero. Do not merge a bought seed into its ordinal range.
+func (s *State) fitsSowing(lot *seedCohort) bool {
+	patch := func(pos c.BlockPos) patchKey { return s.bundle.fields.patchKey(int(pos.X), int(pos.Z)) }
+	key := patch(lot.Support)
+	lots := s.plants.Lots
+	i, _ := slices.BinarySearchFunc(lots, key, func(l seedCohort, k patchKey) int { return comparePatch(patch(l.Support), k) })
+	var face, cohorts, total int64
+	for _, l := range lots[i:] {
+		if patch(l.Support) != key {
+			break
+		}
+		total += l.Count
+		if l.Support != lot.Support {
+			continue
+		}
+		if l.Species == lot.Species {
+			if l.AgeMs == 0 || l.Released >= lot.Released && lot.Released != 0 {
+				return false
+			}
+			if lot.Released == 0 {
+				lot.FirstOrdinal = l.FirstOrdinal + l.Count
+			}
+		}
+		face += l.Count
+		cohorts++
+	}
+	return face < 64 && cohorts < 16 && total < 1024
+}

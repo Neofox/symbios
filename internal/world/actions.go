@@ -48,6 +48,8 @@ func (a activeAction) handler() (actionHandler, bool) {
 		return actionHandler{admit: a.admitScenery, complete: completeScenery, target: sceneryTarget}, true
 	case contracts.ActionKindDig:
 		return actionHandler{admit: a.admitDig, complete: a.completeDig, target: digTarget}, true
+	case contracts.ActionKindPlant, contracts.ActionKindWater:
+		return actionHandler{admit: admitGarden, complete: completeGarden, target: gardenTarget}, true
 	case contracts.ActionKindPlace:
 		return actionHandler{admit: admitPlace, complete: completePlace, target: placeTarget}, true
 	case contracts.ActionKindBuildBlock:
@@ -299,6 +301,8 @@ func (s *State) stepTimed(a *activeAction, out *StepOutput) bool {
 		Progress: rec.Outcome.Progress, StartedTick: *rec.Outcome.StartedTick, TargetPosition: target}
 	if p := rec.Command.Action.CraftParams; p != nil {
 		actor.Activity.TargetEntityID = copyPtr(p.StationEntityID)
+	} else if p := rec.Command.Action.WaterParams; p != nil {
+		actor.Activity.TargetEntityID = copyPtr(p.TargetEntityID)
 	}
 	return false
 }
@@ -430,6 +434,15 @@ func (s *State) validateActionStatus(a activeAction, rec *CommandRecordState) er
 		}
 		if p := rec.Command.Action.CraftParams; act != nil && p != nil && !sameSelection(act.TargetEntityID, p.StationEntityID) {
 			return fmt.Errorf("world: invalid station target for %s", a.CommandID)
+		}
+		if act != nil && (a.Kind == contracts.ActionKindPlant || a.Kind == contracts.ActionKindWater) {
+			var id *contracts.EntityID
+			if w := rec.Command.Action.WaterParams; w != nil {
+				id = w.TargetEntityID
+			}
+			if !sameSelection(act.TargetEntityID, id) || !sameSelection(act.TargetPosition, gardenTarget(s, rec.Command)) {
+				return fmt.Errorf("world: invalid garden target for %s", a.CommandID)
+			}
 		}
 	}
 	return nil

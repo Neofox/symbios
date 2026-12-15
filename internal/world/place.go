@@ -75,6 +75,10 @@ func (s *State) placementSpace(box blockBox, existing c.EntityID) c.ActionReason
 	}) {
 		return c.ActionReasonCodeNoSupport
 	}
+	return s.checkObstacles(box, existing)
+}
+
+func (s *State) checkObstacles(box blockBox, existing c.EntityID) c.ActionReasonCode {
 	// A new stem and a construction exclude the same solids, standing
 	// plants and blocking scenery. Compare dynamic boxes once per entity.
 	if !s.growthClear(growthIntent{box: box}, nil) {

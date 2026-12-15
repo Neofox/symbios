@@ -282,7 +282,7 @@ func (s *State) VegetationSample() c.LabVegetationSample {
 // observations and can reuse the same coverage index for many samples.
 func (s *State) LabPopulation(w WaterBudget, crowns *LabCrowns, regions []c.LabComparisonRegion) c.LabVegetationSample {
 	p := s.plants
-	b := c.LabVegetationBudget{OpeningMass: p.OpeningMass, OpeningLiveNutrients: p.OpeningNutrients, ReturnedNutrients: w.ReturnedNutrients,
+	b := c.LabVegetationBudget{AddedMass: p.AddedMass, AddedNutrients: p.AddedNutrients, OpeningMass: p.OpeningMass, OpeningLiveNutrients: p.OpeningNutrients, ReturnedNutrients: w.ReturnedNutrients,
 		HarvestedNutrients: p.HarvestedNutrients, ExcavatedNutrients: p.ExcavatedNutrients, ExportedSeedNutrients: p.ExportedSeedNutrients,
 		ProducedMass: p.ProducedMass, RespiredMass: p.RespiredMass, HarvestedMass: p.HarvestedMass, DecomposedMass: p.DecomposedMass,
 		ExcavatedMass: p.ExcavatedMass, ExportedSeedMass: p.ExportedSeedMass, WaterResidualMl: w.ResidualML, WaterResidualUl: w.ResidualUL}
@@ -381,8 +381,8 @@ func (s *State) EnableLabTransfers() { s.plants.receipts = []labPlantDebit{} }
 // occurrence order. The detailed, independently linked seed and mortality
 // receipts describe subsets of these totals, never additional debits.
 func (s *State) LabDebits() []c.LabVegetationTransfer {
-	names := [...]c.Slug{"stem", "crop", "seed", "litter", "production", "respiration", "harvest", "excavation", "off_map"}
-	var index [production + 1][offMapSeed + 1]int
+	names := [...]c.Slug{"stem", "crop", "seed", "litter", "production", "respiration", "harvest", "excavation", "off_map", "inventory"}
+	var index [inventorySeed + 1][offMapSeed + 1]int
 	var rows []c.LabVegetationTransfer
 	for _, r := range s.plants.receipts {
 		k := &index[r.from][r.to]
@@ -478,6 +478,8 @@ func (s *State) LabSeedReceipts(budget *c.LabVegetationBudget, visit func(c.LabV
 		case "germination":
 			r.OwnerID = &x.Owner
 			r.Destination = "stem"
+		case "sow":
+			r.Source = "inventory"
 		case "release":
 		case "capacity", "population_capacity":
 			budget.CapacityDenials += x.Count

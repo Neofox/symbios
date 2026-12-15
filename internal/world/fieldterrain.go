@@ -813,3 +813,26 @@ func (s *State) releaseBuried(changed []Cell) {
 		f.ExcavatedNutrients += units
 	}
 }
+
+// An outstanding absorption owns its receiving space, even if it comes
+// from another bed of this zone. Evaporation reserves no soil space. Do
+// not replay or trim the withdrawal queue while quoting an action.
+func (s *State) irrigationRoom(bed Cell) (zoneIndex, int64) {
+	i, ok := s.zoneIndexAt(bed)
+	if !ok || s.fields.IrrigatedML > fieldLimit-1000 {
+		return zoneIndex{}, 0
+	}
+	zone := &s.fields.Patches[i.patch].Zones[i.zone]
+	room := zone.spareML()
+	for _, w := range s.fields.Withdrawals {
+		if w.AbsorbML == 0 {
+			continue
+		}
+		dest := w.Source
+		dest.Y--
+		if j, ok := s.zoneIndexAt(dest); ok && j == i {
+			room -= w.AbsorbML
+		}
+	}
+	return i, room
+}

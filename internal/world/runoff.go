@@ -1,6 +1,7 @@
 package world
 
 import (
+	"fmt"
 	"maps"
 	"slices"
 
@@ -664,4 +665,26 @@ func (s *State) routeSurface(limit int) int {
 	}
 	s.tickFieldWork().RouteVisits += visits
 	return visits
+}
+
+// Carried water already belongs to the combined stock. Admit whole
+// millilitres to soil first. Any surplus lands on this exact bed and
+// wakes routing, including a search already crossing its column.
+func (s *State) irrigate(bed Cell, ml int64) error {
+	i, room := s.irrigationRoom(bed)
+	if ml != 1000 || room <= 0 {
+		return fmt.Errorf("world: irrigation unavailable")
+	}
+	absorbed := min(ml, room)
+	runoff := ml - absorbed
+	f := s.fields
+	p := f.editPatch(i.patch)
+	p.Zones[i.zone].WaterML += absorbed
+	f.IrrigatedML += ml
+	s.wakeFieldNeighbours(bed)
+	if runoff > 0 {
+		p.Beds = creditFilm(p.Beds, bedBalance{Bed: bed, FilmML: runoff})
+		s.refreshSurface(surfaceColumn(bed))
+	}
+	return nil
 }
