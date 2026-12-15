@@ -126,7 +126,9 @@ func (a *workshopAudit) irrigate(s *world.State, p c.WaterParams, x workshopTran
 		return errors.New("missing bed transfer")
 	}
 	a.Irrigated += 1000
-	a.Watered = append(a.Watered, bed)
+	ground := s.LabGroundAt(workshopCell(bed))
+	a.out.csv("beds", s.Tick, a.Seen, bed, ground.WaterML, ground.CapacityML, "")
+	a.measureBed(bed, ground, a.Seen)
 	for i := range a.Crops {
 		p := &a.Crops[i]
 		if p.Cleared == 0 && !p.Lost && p.Seed.Support == bed && s.Tick > p.Origin.CohortTick {
@@ -245,10 +247,22 @@ func (a *workshopAudit) harvest(s *world.State, entry c.LabCommand, x workshopTr
 			}
 			var qty int64
 			switch {
-			case clear && y.Mode == "clear":
-				qty = y.Quantity
-			case clear && y.ClearReserve != nil:
-				qty = min(y.ClearReserve.Quantity, y.Quantity)
+			case clear && (y.Mode == "clear" || y.ClearReserve != nil):
+				// Opening and grown stocks can be below the profile cap.
+				// Reprice the actual structural portion and require the
+				// physical debits and the owner's net loss to agree below.
+				i := slices.IndexFunc(x.changes, func(change c.InventoryChangedEvent) bool { return change.ItemType == y.ItemType })
+				if i < 0 {
+					continue
+				}
+				qty = x.changes[i].Delta
+				cap := y.Quantity
+				if y.ClearReserve != nil {
+					cap = min(cap, y.ClearReserve.Quantity)
+				}
+				if qty <= 0 || qty > cap {
+					return owner, fmt.Errorf("clear quantity %d outside 1..%d for %s", qty, cap, y.ItemType)
+				}
 			case !clear && y.Mode == "gather" && (item == "" || y.ItemType == item):
 				if p.EatParams != nil {
 					if !slices.ContainsFunc(m.Workshop.Items, func(i c.ItemRule) bool { return i.ItemType == y.ItemType && i.Edible }) {
@@ -381,4 +395,38 @@ func (a *workshopAudit) ownerLoss(s *world.State, entry c.LabCommand, owner c.Pl
 		}
 	}
 	return nil
+}
+
+type workshopBed struct {
+	Cell       c.BlockPos
+	Material   c.BlockMaterialSlug
+	Irrigation c.CommandID
+}
+
+func (b workshopBed) stillFull(g world.LabGround) bool {
+	return g.HasSoil && g.CapacityML > 0 && g.WaterML == g.CapacityML && g.Material == b.Material
+}
+
+// A later natural refill cannot resurrect this evidence. Only the
+// measurement on an actual irrigation completion may create a claim.
+func (a *workshopAudit) measureBed(cell c.BlockPos, g world.LabGround, id c.CommandID) {
+	a.claimBed(cell, g.Material)
+	b := workshopBed{cell, g.Material, id}
+	if id != "" && b.stillFull(g) {
+		a.FullBeds = append(a.FullBeds, b)
+	}
+}
+
+func (a *workshopAudit) claimBed(cell c.BlockPos, material c.BlockMaterialSlug) c.CommandID {
+	for i, b := range a.FullBeds {
+		if b.Cell != cell {
+			continue
+		}
+		a.FullBeds = slices.Delete(a.FullBeds, i, i+1)
+		if b.Material == material {
+			return b.Irrigation
+		}
+		break
+	}
+	return ""
 }

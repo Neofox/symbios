@@ -226,7 +226,7 @@ func workshopBoundaries(commands []c.LabCommand, m c.WorldManifest, end c.Tick) 
 	return slices.DeleteFunc(slices.Compact(cuts), func(t c.Tick) bool { return t > end })
 }
 
-var workshopFiles = []string{"commands.jsonl", "events.jsonl", "observations.jsonl", "actions.csv", "sources.csv", "jobs.csv", "transfers.csv", "lineage.csv", "budgets.csv", "windows.csv", "chains.csv", "trial.csv"}
+var workshopFiles = []string{"commands.jsonl", "events.jsonl", "observations.jsonl", "actions.csv", "sources.csv", "jobs.csv", "beds.csv", "transfers.csv", "lineage.csv", "budgets.csv", "windows.csv", "chains.csv", "trial.csv"}
 
 // A cold verification produces the same bytes into hashers, never writing
 // to the recording. The manifest is published last, after all streams close.

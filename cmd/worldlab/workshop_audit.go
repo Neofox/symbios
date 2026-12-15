@@ -35,7 +35,10 @@ type workshopLedger struct {
 	Drawn, Irrigated, Consumed                                       int64
 	HarvestMass, HarvestNutrients                                    int64
 	WildFibre                                                        int64
-	StoneWalls, Watered                                              []c.BlockPos
+	StoneWalls                                                       []c.BlockPos
+	Funding                                                          map[c.CommandID]map[c.Slug]int
+	Mud                                                              map[c.CommandID]c.CommandID
+	FullBeds                                                         []workshopBed
 }
 
 type workshopAudit struct {
@@ -45,6 +48,7 @@ type workshopAudit struct {
 }
 
 func (a *workshopAudit) headers() {
+	a.out.csv("beds", "tick", "irrigation", "bed", "waterAfterMl", "capacityMl", "mudDig")
 	a.out.csv("sources", "tick", "command", "item", "quantity", "sourceCommand", "sourceRecipe")
 	a.out.csv("jobs", "tick", "transition", "station", "recipe", "load", "loaded", "due", "command", "kind")
 	a.out.csv("actions", "command", "kind", "submitted", "completed", "seqFirst", "seqLast", "feet", "delta", "expected", "actual", "slots", "capacity", "lightPermille", "daylight", "created", "recipe", "station", "load", "block", "owner")
@@ -237,6 +241,13 @@ func (a *workshopAudit) visit(s *world.State, events []c.WorldEvent) error {
 	}
 	if !x.empty() || s.DurableCursor() != a.Cursor {
 		return errors.New("effect without completion or missing event")
+	}
+	// Only freshly saturated soils need watching. Drop the proof as
+	// soon as a bed dries, is buried or changes material.
+	if len(a.FullBeds) > 0 && (s.Tick%5 == 0 || len(events) > 0) {
+		a.FullBeds = slices.DeleteFunc(a.FullBeds, func(b workshopBed) bool {
+			return !b.stillFull(s.LabGroundAt(workshopCell(b.Cell)))
+		})
 	}
 	if s.Tick%3000 == 0 {
 		if err := a.water(s.LabTickReading()); err != nil {

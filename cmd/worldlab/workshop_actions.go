@@ -192,14 +192,15 @@ func (a *workshopAudit) block(s *world.State, entry c.LabCommand, x workshopTran
 			item = "material.mud"
 		}
 		delta[item] = 1
-		if item == "material.mud" && slices.Contains(a.Watered, d.Cell) {
-			a.Facts["mud"]++
+		if water := a.claimBed(d.Cell, cell.From); water != "" && item == "material.mud" {
+			if a.Mud == nil {
+				a.Mud = map[c.CommandID]c.CommandID{}
+			}
+			a.Mud[entry.Command.CommandID] = water
+			a.out.csv("beds", s.Tick, water, d.Cell, "", "", entry.Command.CommandID)
 		}
 		if item == "block.stone_wall" {
 			a.recoverWall(d.Cell)
-		}
-		if item == "block.iron_ore" {
-			a.Facts["direct_ore"]++
 		}
 		if d.ToolItemType != nil && *d.ToolItemType == "tool.pick" && b.DigMillis != nil && s.Tick-entry.SubmitTick == c.Tick((int64(*b.DigMillis)+199)/200) {
 			a.Facts["pick_speed"]++
@@ -346,8 +347,8 @@ func (a *workshopAudit) verdicts() []workshopVerdict {
 		{"four fired bricks in a wall", f["recipe.wet_clay"] >= 4 && f["recipe.fire_brick"]+f["recipe.brick_plank"] >= 4 && f["recipe.brick_wall"] > 0 && f["build.block.brick_wall"] > 0},
 		{"separate mortar payments", f["recipe.mortar"] >= 2 && f["recipe.stone_wall"] > 0 && f["recipe.brick_wall"] > 0},
 		{"stone wall recovered", f["recipe.cobble"] >= 2 && f["recipe.stone_wall"] > 0 && f["redig"] > 0},
-		{"charcoal glass window", f["recipe.glass_charcoal"] > 0 && f["place.furniture.window"] > 0},
-		{"ore, fuel and both iron tools", f["recipe.sort_ore"] > 0 && f["direct_ore"] > 0 && f["recipe.iron_ingot_charcoal"] > 0 && f["recipe.iron_ingot_coal"] > 0 && f["recipe.pick"] > 0 && f["recipe.axe"] > 0 && f["pick_speed"] > 0 && f["axe_speed"] > 0},
+		{"charcoal glass window", f["charcoal_window"] > 0},
+		{"ore, fuel and both iron tools", a.ironTools() && f["pick_speed"] > 0 && f["axe_speed"] > 0},
 		{"thatch roof over a bed", f["recipe.thatch_roof"] > 0 && f["sheltered"] > 0},
 		{"planted flax and bag capacity", f["flora.flax"] >= 2 && f["recipe.bag"] > 0 && a.PeakBefore <= 16 && a.Peak > 16},
 		{"both ropes for mill, bag and roof", f["used.recipe.flax_rope"] > 0 && f["used.recipe.reed_rope"] > 0 && f["recipe.mill"] > 0 && f["recipe.bag"] > 0 && f["recipe.thatch_roof"] > 0},
@@ -355,7 +356,7 @@ func (a *workshopAudit) verdicts() []workshopVerdict {
 		{"fermentation, other work and drink", f["recipe.fermented_drink"] > 0 && f["still_work"] > 0 && f["drink.food.fermented_drink"] > 0},
 		{"paid sap, torch and glue", f["sap"] >= 2 && f["night_torch"] > 0 && f["glued"] > 0},
 		{"dyed hanging and plank", f["place.material.dyed_cloth"] > 0 && f["build.block.dyed_plank"] > 0},
-		{"irrigated mud to wattle", f["mud"] > 0 && f["build.block.wattle_wall"] > 0},
+		{"irrigated mud to wattle", f["irrigated_wall"] > 0},
 	}
 }
 
