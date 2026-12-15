@@ -33,6 +33,9 @@ func copyEntity(e contracts.Entity) contracts.Entity {
 		g.PlantedTick = copyPtr(g.PlantedTick)
 	}
 	e.Construction = copyPtr(e.Construction)
+	e.PlacedItemType = copyPtr(e.PlacedItemType)
+	e.WaterBodyID = copyPtr(e.WaterBodyID)
+	e.Job = copyPtr(e.Job)
 	e.Activity = copyPtr(e.Activity)
 	if a := e.Activity; a != nil {
 		a.TargetEntityID = copyPtr(a.TargetEntityID)
@@ -64,6 +67,8 @@ func copyCommand(c contracts.ActionCommand) contracts.ActionCommand {
 	a.InspectParams = copyPtr(a.InspectParams)
 	a.GatherParams = copyPtr(a.GatherParams)
 	if p := a.GatherParams; p != nil {
+		p.Source = copyPtr(p.Source)
+		p.ToolItemType = copyPtr(p.ToolItemType)
 		p.TargetEntityID = copyPtr(p.TargetEntityID)
 		p.SceneryID = copyPtr(p.SceneryID)
 		p.ItemType = copyPtr(p.ItemType)
@@ -75,7 +80,15 @@ func copyCommand(c contracts.ActionCommand) contracts.ActionCommand {
 		p.TargetEntityID = copyPtr(p.TargetEntityID)
 	}
 	a.DrinkParams = copyPtr(a.DrinkParams)
+	if p := a.DrinkParams; p != nil {
+		p.Source = copyPtr(p.Source)
+		p.ItemType = copyPtr(p.ItemType)
+		p.TargetEntityID = copyPtr(p.TargetEntityID)
+	}
 	a.RestParams = copyPtr(a.RestParams)
+	if p := a.RestParams; p != nil {
+		p.TargetEntityID = copyPtr(p.TargetEntityID)
+	}
 	a.SleepParams = copyPtr(a.SleepParams)
 	if p := a.SleepParams; p != nil {
 		p.TargetEntityID = copyPtr(p.TargetEntityID)
@@ -83,16 +96,27 @@ func copyCommand(c contracts.ActionCommand) contracts.ActionCommand {
 	}
 	a.PlantParams = copyPtr(a.PlantParams)
 	a.WaterParams = copyPtr(a.WaterParams)
+	if p := a.WaterParams; p != nil {
+		p.Cell = copyPtr(p.Cell)
+		p.TargetEntityID = copyPtr(p.TargetEntityID)
+	}
 	a.CraftParams = copyPtr(a.CraftParams)
 	if p := a.CraftParams; p != nil {
+		p.CollectLoadID = copyPtr(p.CollectLoadID)
+		p.ToolItemType = copyPtr(p.ToolItemType)
 		p.StationEntityID = copyPtr(p.StationEntityID)
 	}
 	a.PlaceParams = copyPtr(a.PlaceParams)
 	a.WaitParams = copyPtr(a.WaitParams)
-	// Dig, build and clear params hold values only; copying the variant owns them.
 	a.DigParams = copyPtr(a.DigParams)
+	if p := a.DigParams; p != nil {
+		p.ToolItemType = copyPtr(p.ToolItemType)
+	}
 	a.BuildBlockParams = copyPtr(a.BuildBlockParams)
 	a.ClearParams = copyPtr(a.ClearParams)
+	if p := a.ClearParams; p != nil {
+		p.ToolItemType = copyPtr(p.ToolItemType)
+	}
 	return c
 }
 

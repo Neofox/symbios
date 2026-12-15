@@ -90,7 +90,10 @@ func TestCopyCommandOwnsEveryParamsVariant(t *testing.T) {
 			if !reflect.DeepEqual(original, pristine) {
 				t.Fatal("filledCommand is not deterministic")
 			}
-			c := copyCommand(original)
+			c, sibling := copyCommand(original), copyCommand(original)
+			if !reflect.DeepEqual(c, pristine) || !reflect.DeepEqual(sibling, pristine) {
+				t.Fatal("copy changed the command")
+			}
 			mutateAll(reflect.ValueOf(&c).Elem())
 			if reflect.DeepEqual(c, pristine) {
 				t.Fatal("mutateAll changed nothing")
@@ -98,6 +101,28 @@ func TestCopyCommandOwnsEveryParamsVariant(t *testing.T) {
 			if !reflect.DeepEqual(original, pristine) {
 				t.Errorf("mutating the copy of a %s command changed the original", kind)
 			}
+			mutateAll(reflect.ValueOf(&original).Elem())
+			if !reflect.DeepEqual(sibling, pristine) {
+				t.Errorf("mutating the caller and one copy changed a second %s command", kind)
+			}
 		})
+	}
+}
+
+func TestCopyEntityOwnsEveryComponent(t *testing.T) {
+	var original, pristine contracts.Entity
+	fillAll(reflect.ValueOf(&original).Elem())
+	fillAll(reflect.ValueOf(&pristine).Elem())
+	first, second := copyEntity(original), copyEntity(original)
+	if !reflect.DeepEqual(first, pristine) || !reflect.DeepEqual(second, pristine) {
+		t.Fatal("copy changed the entity")
+	}
+	mutateAll(reflect.ValueOf(&first).Elem())
+	if !reflect.DeepEqual(original, pristine) {
+		t.Error("mutating a copied component changed the original entity")
+	}
+	mutateAll(reflect.ValueOf(&original).Elem())
+	if !reflect.DeepEqual(second, pristine) {
+		t.Error("mutating the original and one copy changed a second entity")
 	}
 }

@@ -52,7 +52,8 @@ func groundPlans(seed uint64, end c.Tick) ([]*vegetationRun, error) {
 	for _, slug := range []c.BlockMaterialSlug{"peat", "gravel", "grey_clay", "limestone"} {
 		mi := slices.IndexFunc(island.Blocks.Materials, func(p c.BlockMaterial) bool { return p.Slug == slug })
 		si := slices.IndexFunc(island.Soil.Profiles, func(p c.SoilProfile) bool { return p.Material == slug })
-		if mi < 0 || si < 0 {
+		ii := slices.IndexFunc(island.Workshop.Items, func(p c.ItemRule) bool { return p.ItemType == "block."+c.Slug(slug) })
+		if mi < 0 || si < 0 || ii < 0 {
 			return nil, fmt.Errorf("missing island profile %s", slug)
 		}
 		mat, soil := island.Blocks.Materials[mi], island.Soil.Profiles[si]
@@ -60,6 +61,11 @@ func groundPlans(seed uint64, end c.Tick) ([]*vegetationRun, error) {
 			mat.Slug = "w5_" + slug
 			soil.Material = mat.Slug
 		}
+		// Aliased materials keep the original dig yield. Their placeable items
+		// follow the local palette name, with the same properties as on the island.
+		item := island.Workshop.Items[ii]
+		item.ItemType = "block." + c.Slug(mat.Slug)
+		l.manifest.Workshop.Items = append(l.manifest.Workshop.Items, item)
 		l.indices[mat.Slug] = uint16(len(l.start.Materials))
 		l.start.Materials = append(l.start.Materials, mat.Slug)
 		l.manifest.Blocks.Materials = append(l.manifest.Blocks.Materials, mat)
@@ -145,7 +151,7 @@ func checkGround(plans []*vegetationRun, seed uint64) error {
 	if err != nil {
 		return err
 	}
-	if sum := digest(raw); sum != "fa4ca5336473515689625ef85fb166a958b7a0d8206a3d7790c8daf3ca17ea5c" {
+	if sum := digest(raw); sum != "893839910567e324f81c9f70977a88c429cfbe93baf63cc32ded9cbea5d9e132" {
 		return fmt.Errorf("changed ground design: %s", sum)
 	}
 	return nil
