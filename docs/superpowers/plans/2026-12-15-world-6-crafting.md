@@ -8,7 +8,7 @@
 
 **Tech Stack:** Go 1.27.4, Node 26.14.0, pnpm 12.27.0, JSON Schema and contractgen, Vitest, Three.js, file log and PostgreSQL 16+.
 
-**Spec:** [Approved W6 design](../specs/2026-12-15-world-6-crafting-design.md) at `9f83083`, approved for planning on 15 December 2026. Read it alongside the [survey](../evidence/2026-12-15-w6/island.md) and [world-first roadmap](2026-12-10-world-first.md). **Pending execution review.** All tasks and release gates below are open.
+**Spec:** [Approved W6 design](../specs/2026-12-15-world-6-crafting-design.md) at `9f83083`, approved for planning on 15 December 2026. Read it alongside the [survey](../evidence/2026-12-15-w6/island.md) and [world-first roadmap](2026-12-10-world-first.md). **Reviewed with a closing task added on 15 December.** All tasks and release gates below are open.
 
 ## Global Constraints
 
@@ -38,7 +38,8 @@
 | Wire data and bundle rules | `contracts/v1`, `tests/contracts`, `packages/contracts`, generated peers, `internal/world/bundle.go` and new `workshop_rules.go` · T1–T2 |
 | Transfers and time | `internal/world` inventory, cursors, checkpoint, placement, due jobs, craft, water, seed and other handlers · T3–T10 |
 | Perception and content | `internal/world/observe.go`, `worlds/island`, `assets/source`, `assets/runtime` and `apps/web/src/scene` · T11–T13 |
-| Delivery and proof | `scripts`, `cmd/runtime`, `internal/runtime`, `cmd/worldlab`, `docs/superpowers/evidence/2026-12-15-w6` and `docs/wiki` · T14–T19 |
+| Delivery and proof | `scripts`, `cmd/runtime`, `internal/runtime`, `cmd/worldlab`, `docs/superpowers/evidence/2026-12-15-w6` · T14–T18 |
+| Cleanup, documentation and release | W6 changes above, `README.md`, `AGENTS.md`, `contracts/README.md`, `docs/{architecture.md,adr,wiki,reviews}` and both plans · T19–T20 |
 
 Paths start at the repository root. In T2–T11 unqualified Go filenames are under `internal/world/`. In Go snippets `c` denotes `symbios/generated/go/contracts`. Assertions are excerpts inside the named test after arranging the case. Use existing `workWorldWith`, `workCommand`, `stepActions` and `scheduledSteps` in `work_test.go`. Use the production schedule for integration and recovery.
 
@@ -280,7 +281,7 @@ For each task, run the indicated red check, confirm the stated failure, then rep
 - [ ] Repeat the check. Require the T16 verifier to exit zero, 14 distinct passing chains on one opening, identical replay and suffix results and no budget residual. Confirm an edited copy fails verification.
 - [ ] Commit `Record all fourteen chains in one fresh island history`.
 
-Run from the execution worktree. `mktemp` supplies a new parent for each study. The survey and frozen trial must produce separate child directories. Run the command blocks in the same shell and preserve `run_dir` through T18.
+Run from the execution worktree. `mktemp` supplies a new parent for each study. The survey and frozen trial must produce separate child directories. Run the command blocks in the same shell and preserve `run_dir` through T20.
 
 ~~~sh
 set -eu
@@ -301,7 +302,7 @@ rtk proxy env GOMAXPROCS=1 "$run_dir/worldlab" verify-workshop -out "$run_dir/tr
 
 - [ ] In `TestW6Idle` assert `if len(out.Events) != 0 || before != after { t.Fatal(out.Events) }` comparing station state across an idle step. In `TestW6WorkshopView` reject a wrong bundle or corrupt checkpoint and compare a ready entity from a recorded tick with a fresh snapshot. In the two-client check fail on `viewerFingerprint !== runtimeFingerprint` or a divergent job.
 - [ ] Run `rtk proxy go test -count=1 -run '^TestW6(Idle|WorkshopView)$' ./internal/world ./cmd/worldlab`. Expect the missing recorded case.
-- [ ] Route `-case workshop` before the generic `-results` vegetation branch in `view`. Reuse the private view transport and T16 windows for real day, night, rain, growing crops and working/ready stations. Use a short, separately labeled matched weather experiment if the main trip lacks rain. The tool also starts two browser contexts on an isolated live file runtime with T14 commands, restarts that runtime and verifies both clients converge. Check rotation, picks, tool contact, coloured outputs and shelter. Never serve private readings on the live observer. Save labelled frames, ticks and frame-time percentiles.
+- [ ] Route `-case workshop` before the generic `-results` vegetation branch in `view`. Reuse the private view transport and T16 windows for real day, night, rain, growing crops and working/ready stations. Use a short, separately labeled matched weather experiment if the main trip lacks rain. The tool also starts two browser contexts on an isolated live file runtime with T14 commands, restarts that runtime and verifies both clients converge. Check rotation, picks, tool contact, coloured outputs and shelter. Never serve private readings on the live observer. Save labelled frames, ticks and frame-time percentiles. For T19 retain a sequence from one kiln load through collection, a daylight view of bench work and a night view of the lit workshop in `$run_dir/views`. Record the load ID, ticks, camera and playback speed in `viewer.md`.
 - [ ] Run `rtk proxy pnpm --dir apps/web exec node src/scene/tools/check-workshop.ts --results "$run_dir/trip" --out "$run_dir/views"`. The tool owns loopback services, temporary store and cleanup. Create `apps/web/src/scene/tools/check-workshop.ts` as a Node CLI taking absolute `--results` and `--out` paths. Review actual screenshots alongside the numerical checks. Preserve captures and visual limitations for Jérôme.
 - [ ] Run `rtk proxy go test -run '^$' -bench '^BenchmarkW6Workshop$' -benchmem -count=5 ./internal/world`. Report allocations and time for each case, checkpoint bytes and event counts. In separate clean worktrees build World Lab at 83c534a and the candidate. Use the paired commands below. Compare two measurements per build in opposite order, including setup on both sides. Investigate repeatable idle slowdown before sign-off. Check a fresh matching one-day replay. Old recordings cannot verify W6.
 - [ ] Repeat the check. Require both clients to match after reconnect, all captures reviewed, no per-tick job progress events and a recorded measurement table. Report the [earlier 8.53 s window](../evidence/2026-12-15-w6/island.md#rechecking-the-baseline) only with its distinct timing boundary.
@@ -324,16 +325,30 @@ rtk proxy bash scripts/replay-forest-day.sh "$run_dir/candidate-1" 1
 rtk git worktree remove "$base_dir"
 ~~~
 
-### Task 19 · Whole-branch review and release evidence
+### Task 19 · Clean up the code and illustrate the workshop guide
 
-**Files** — Update `docs/architecture.md`, `docs/adr/0020-workshop.md`, `contracts/README.md`, `README.md`, `AGENTS.md`, `docs/wiki/{architecture,roadmap,lab,actions,materials,recipes,water}.md`, [world-first roadmap](2026-12-10-world-first.md) and this ledger. Create `docs/reviews/2026-12-15-workshop.md`. Keep `CLAUDE.md` a symlink.
+**Files** — Limit cleanup to W6 source and tests changed in T1–T18. Update `README.md`, `AGENTS.md`, `contracts/README.md`, `docs/architecture.md`, `docs/adr/0020-workshop.md` and `docs/superpowers/evidence/2026-12-15-w6/viewer.md`. Keep `CLAUDE.md` a symlink. Under `docs/wiki/` update `{architecture,how-it-works,roadmap,lab,actions,materials,recipes,plants,water}.md` and `.vitepress/reference.mjs`. Create `public/media/workshop.mp4`, `public/media/workshop.jpg` and `public/media/workshop-{day,night}.jpg`.
 
-**Interfaces** — Consume the frozen T17 digests and independent verdicts, T18 visual and cost measurements, T15 store results and earlier task reviews. Produce a linked, reproducible release decision.
+**Interfaces** — Use T14 smoke tests, T17's verified trip and T18's viewer captures. Deliver a tested cleanup and a guide that shows what the creature does while a batch runs. Reuse [Clip.vue](../../wiki/components/Clip.vue) and the [water guide](../../wiki/water.md) layout.
 
-- [ ] Request a fresh review of the entire change from `83c534a` through candidate HEAD. Include hidden-information refusals, controlled material sources, ordered jobs, save corruption, cross-language parity and the recorded claims. Fix confirmed findings in focused commits with failing regression cases first. Recheck affected proofs from the earliest changed inputs. Record any unresolved issue and stop release if it invalidates a gate.
-- [ ] Document the final schedule, command semantics, fresh stores, pickup example, action reach, source limits, recipe costs, generated references and how to reproduce each trial. Run `rtk proxy sh docs/wiki/run.sh build` with no broken links. Refresh the roadmap's W6 and chain checkboxes only from the final evidence. Keep W4 and unrelated W7 work open.
+- [ ] Inspect `rtk git diff --stat 83c534a...HEAD` and the changed source. List temporary probes, obsolete branches and duplicated rules in admission, completion and perception. Run `rtk proxy go test -count=1 -run '^TestWorkshop(Script|Smoke)$' ./cmd/runtime ./cmd/worldlab` before editing. Require both cases to pass. Check `rtk proxy test -s docs/wiki/public/media/workshop.mp4` and confirm the guide still lacks its clip.
+- [ ] Remove unused scaffolding and consolidate duplicate checks where semantics match. Preserve the independent verifier, visibility boundaries, deterministic order, regression cases and raw evidence. Repeat both smoke cases and the owning tasks' tests. For simulation changes rerun the T17 build and full verification commands against the frozen trip. Require identical hashes, cursor and 14 verdicts. Refresh affected T18 measurements and captures. Investigate any difference before proceeding. Commit code changes separately as `Clean up W6 workshop code without changing replay`, or record why none were needed.
+- [ ] Document the final schedule, protocol and checkpoint, fresh store, command semantics, reach, source limits and an example using the actual load ID for pickup. Include the quick script, full trial, window replay and viewer commands with their distinct purposes. Check examples against T14 and T17.
+- [ ] Explain the five stations, tool and light requirements, planted harvests and water costs. In the wiki generator derive recipe quantities, fuel, limits and separate actor and process times from the manifest. Keep the full reference distinct from local offers. Verify the tick diagram and prose show resources → workshop → actions. Leave `.generated/` to the build.
+- [ ] In `recipes.md` embed a short muted loop with a poster using `Clip`. Show the creature loading the kiln, working elsewhere, returning to the ready kiln and collecting that batch. In `lab.md` pair the day and night screenshots with a link to the walkthrough. Use real T18 frames, descriptive alt text and captions identifying ticks and any time compression. Record source revision, seed, load ID, frame ranges and encoding command in `viewer.md`. Keep raw footage in `.data`.
+- [ ] Repeat the file check and run `rtk proxy sh docs/wiki/run.sh build`. Require exit zero, all four nonempty assets in `docs/wiki/.vitepress/dist/media/` and no broken links. Run `rtk proxy sh docs/wiki/run.sh dev --host 127.0.0.1`. Check the guide on desktop and mobile. Test pause and resume, confirm reduced motion starts paused, and follow the recipe and Lab links. Record results and stop the server.
+- [ ] Commit `Update W6 documentation and illustrate the workshop with verified island footage`.
+
+### Task 20 · Whole-branch review and release evidence
+
+**Files** — Create `docs/reviews/2026-12-15-workshop.md`. Update the [world-first roadmap](2026-12-10-world-first.md), `docs/wiki/roadmap.md` and this ledger.
+
+**Interfaces** — Consume the frozen T17 digests and independent verdicts, T18 visual and cost measurements, T19 cleanup and illustrated guide, T15 store results and earlier task reviews. Produce a linked, reproducible release decision.
+
+- [ ] Request a fresh review of the entire change from `83c534a` through the T19 candidate HEAD. Include hidden-information refusals, controlled material sources, ordered jobs, save corruption, cross-language parity, cleanup and the guide's claims against recorded ticks. Fix confirmed findings in focused commits with failing regression cases first. Recheck affected proofs from the earliest changed inputs and refresh dependent documentation and media. Record any unresolved issue and stop release if it invalidates a gate.
 - [ ] With a fresh disposable database, run the checks below on the reviewed revision. Require exit zero for all, an actual PostgreSQL run, no changes to `apps/mind` or the three decision schemas, no generated drift and no unexplained files. `make ci` covers `make test` and `make smoke`. Run all W6 concurrency regressions explicitly because `make race` only selects certain packages and names.
 - [ ] Reconcile each [design gate](../specs/2026-12-15-world-6-crafting-design.md#what-counts-as-passing) against artifacts and exact revisions. Document skipped or incomplete evidence honestly. A changed bundle, schedule or protocol voids earlier candidate recordings. Do not rerun multi-year ecology for routine CI. Use matched full runs for claims about ecological change or affected landscape comparisons.
+- [ ] Refresh the W6 and chain checkboxes and wiki roadmap only from the final evidence. Keep W4 and unrelated W7 work open. Rerun `rtk proxy sh docs/wiki/run.sh build` and require exit zero with no broken links.
 - [ ] Commit `Document W6 evidence and record the release decision`. Verify `rtk git diff --check 83c534a...HEAD`, `rtk git status -sb` and the final commit ID. Report local and remote status separately. Integration and publication require authorization for this phase.
 
 ~~~sh
@@ -355,6 +370,7 @@ rtk git diff --exit-code 83c534a HEAD -- apps/mind contracts/v1/decision-request
 ## Ledger
 
 - **15 December 2026 · Planning.** Baseline `83c534a`. [Ingredient and replay survey](../evidence/2026-12-15-w6/island.md) at `db9c8cd` and `f9366b0`. Jérôme chose hands-on bench, loom and mill work, with one unattended batch at each kiln or still. Approved [design](../specs/2026-12-15-world-6-crafting-design.md) at `9f83083` for planning only. No implementation verdict.
+- **15 December 2026 · Plan review.** Jérôme reviewed `2cfe628` and requested code cleanup, documentation and an illustrated wiki update at the end of W6. T19 covers all three before final review in T20.
 - For each completed task append a dated entry with its number, SHA, exact red and green commands, observed results, review disposition, artifact paths and limitations. Mark steps only as verified. At close record the common evidence revision, all fourteen individual verdicts, the separate ecological status and the publication decision.
 
 | Gate | Owning tasks | Initial state |
@@ -364,4 +380,6 @@ rtk git diff --exit-code 83c534a HEAD -- apps/mind contracts/v1/decision-request
 | Installed content and observer | 12–13 | Open |
 | Quick path and durable recovery | 14–15 | Open |
 | Continuous trip and independent replay | 16–17 | Open |
-| Views, costs, CI and whole-branch review | 18–19 | Open |
+| Viewer captures and performance | 18 | Open |
+| Code cleanup, documentation and illustrated wiki | 19 | Open |
+| CI and whole-branch review | 20 | Open |
