@@ -415,11 +415,16 @@ func (s *State) restoreActions(actions []activeAction) error {
 	}
 	for _, id := range s.order {
 		e := s.Entity(id)
-		if e.Creature == nil || !e.Creature.Asleep {
+		if e.Creature == nil {
 			continue
 		}
-		if e.Activity == nil || !seen[e.Activity.CommandID] || s.Commands.record(e.Activity.CommandID).Command.CreatureID != id {
+		if e.Creature.Asleep && e.Activity == nil {
 			return fmt.Errorf("world: asleep creature %s has no running sleep", id)
+		}
+		// An activity without its own running cursor would leave the actor
+		// permanently busy. validateActionStatus checks the other direction.
+		if a := e.Activity; a != nil && (!seen[a.CommandID] || s.Commands.record(a.CommandID).Command.CreatureID != id) {
+			return fmt.Errorf("world: creature %s has an unowned activity %s", id, a.CommandID)
 		}
 	}
 	s.actions = actions

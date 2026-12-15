@@ -214,3 +214,24 @@ func sameJSON[T contracts.Contract](t *testing.T, what string, pg, file []T) {
 		}
 	}
 }
+
+// workshopOpener reopens one isolated schema or directory. Release the
+// file lock before each restart. A Postgres WorldLog owns no connection.
+func workshopOpener(t *testing.T, backend string) func() runtime.EventLog {
+	t.Helper()
+	if backend == "postgres" {
+		pool := storetest.Pool(t)
+		return func() runtime.EventLog { return openWorldLog(t, pool) }
+	}
+	dir := t.TempDir()
+	var file *filelog.Log
+	return func() runtime.EventLog {
+		if file != nil {
+			if err := file.Close(); err != nil {
+				t.Fatal(err)
+			}
+		}
+		file = openFileLog(t, dir)
+		return file
+	}
+}

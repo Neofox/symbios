@@ -953,3 +953,59 @@ func TestCheckpoint16JSONBudget(t *testing.T) {
 		t.Fatalf("expected writer waypoint limit, got %v", err)
 	}
 }
+
+// Activity is owned by a running command. An orphaned animation would
+// block all later admissions as busy with no action left to clear it.
+func TestW6WorkshopActivityOwner(t *testing.T) {
+	s := stationCraftWorld(t)
+	cmd := stationCommand(s, "cmd_fireload1", "ent_000001", "ent_kiln", "r.fire", "")
+	requireOutcome(t, s.SubmitAction(cmd, &StepOutput{}), "accepted", "")
+	jobClockStep(t, s)()
+	original := s.Entity(cmd.CreatureID)
+	if original.Activity == nil {
+		t.Fatal("no running load")
+	}
+	if _, err := NewState(s.bundle, s.Entities()); err == nil || !strings.Contains(err.Error(), "activity") {
+		t.Errorf("cold start with an active load: %v", err)
+	}
+	another := copyEntity(*original)
+	another.ID = "ent_third"
+	fresh := stationCraftWorld(t)
+	if err := fresh.Insert(another); err == nil || !strings.Contains(err.Error(), "activity") || fresh.Entity(another.ID) != nil {
+		t.Errorf("inserted an active load: %v", err)
+	}
+	s = roundTrip(t, s)
+	// Borrow another creature's valid running command and attachment.
+	s.Entity("ent_000002").Activity = copyEntity(*s.Entity(cmd.CreatureID)).Activity
+	rejectTimedSave(t, s)
+}
+
+func TestW6WorkshopReservations(t *testing.T) {
+	s := stationCraftWorld(t)
+	putWorkshopObject(t, s, "ent_another", "test.bench", Cell{11, 3, 15}, 0)
+	a := stationCommand(s, "cmd_savedone", "ent_000001", "ent_bench", "recipe.station_test", "")
+	b := stationCommand(s, "cmd_savedtwo", "ent_000002", "ent_another", "recipe.station_test", "")
+	requireOutcome(t, s.SubmitAction(a, &StepOutput{}), "accepted", "")
+	requireOutcome(t, s.SubmitAction(b, &StepOutput{}), "accepted", "")
+	jobClockStep(t, s)()
+	raw, err := s.MarshalCheckpoint()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := RestoreCheckpoint(raw, s.bundle); err != nil {
+		t.Fatal(err)
+	}
+	cp := fixtureCheckpoint(t, raw)
+	cp.Actions[0].DoneAt++
+	if _, err := RestoreCheckpoint(frameCheckpoint(t, raw, &cp), s.bundle); err == nil || !strings.Contains(err.Error(), "invalid craft duration") {
+		t.Fatal("cursor", err)
+	}
+	// Both running activities still agree with their commands. Only the
+	// cross-actor reservation check should catch this mutation.
+	cp = fixtureCheckpoint(t, raw)
+	cp.Commands[1].Command.Action.CraftParams.StationEntityID = a.Action.CraftParams.StationEntityID
+	cp.Entities[1].Activity.TargetEntityID = a.Action.CraftParams.StationEntityID
+	if _, err := RestoreCheckpoint(frameCheckpoint(t, raw, &cp), s.bundle); err == nil || !strings.Contains(err.Error(), "duplicate reservation") {
+		t.Fatal("station", err)
+	}
+}

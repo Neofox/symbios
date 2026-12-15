@@ -819,3 +819,63 @@ func TestReplayStopsBeforeAdvancingCancelledTick(t *testing.T) {
 		t.Fatalf("cancelled replay advanced from tick %d to %d, err=%v", before, r.currentTick(), err)
 	}
 }
+
+// WorkshopRuntime builds a cold runtime with the production order and a
+// short-lived command book for the durable retry case. Prune by stepping
+// the kernel through a checkpoint, before abandoning the first runtime.
+func WorkshopRuntime(t *testing.T, cfg Config, data WorldData, log EventLog, prune bool) *Runtime {
+	t.Helper()
+	r, err := New(cfg, data, ProductionSystems(), log)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if prune {
+		r.state.Commands = world.NewCommandBook(20)
+	}
+	if err := r.Start(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	return r
+}
+
+// WorkshopTestWorld adds finite supplies to the small plateau. The opening
+// creature keeps the island pack and must gather both loads and the filler.
+func WorkshopTestWorld(t *testing.T) WorldData {
+	t.Helper()
+	data := withCreatureAt(t, editWorld(t), contracts.BlockPos{X: 7, Y: 3, Z: 10})
+	state, err := world.NewState(data.Bundle, data.Entities)
+	if err != nil {
+		t.Fatal(err)
+	}
+	start, err := state.BlockWorld(nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	m := data.Manifest
+	for i, node := range []struct {
+		id   contracts.EntityID
+		item contracts.Slug
+		n    int64
+	}{
+		{"ent_clay", "material.wet_clay", 2},
+		{"ent_fuel", "material.twig", 4},
+		{"ent_apples", "food.apple", 321}, // ten full stacks plus one apple
+	} {
+		m.ResourceSupplies = append(m.ResourceSupplies, contracts.ResourceSupply{ItemType: node.item, DurationMillis: 1000})
+		data.Entities = append(data.Entities, contracts.Entity{
+			ID: node.id, Kind: "resource_node", AssetID: "flora.growth", Affordances: []contracts.ActionKind{"gather"},
+			Transform: contracts.Transform{Position: contracts.Vec3{X: 3.25 + float64(i)*.5, Y: 1.5, Z: 6.25}},
+			Resource:  &contracts.ResourceNode{ResourceType: node.item, Quantity: node.n, MaxQuantity: node.n},
+		})
+	}
+	data.Entities = append(data.Entities, contracts.Entity{ID: "ent_kiln", Kind: "furniture", AssetID: "station.kiln",
+		Transform:      contracts.Transform{Position: contracts.Vec3{X: 2.5, Y: 1.5, Z: 5.5}},
+		PlacedItemType: new(contracts.Slug("station.kiln")), Affordances: []contracts.ActionKind{"inspect", "craft"},
+		Construction: &contracts.Construction{Anchor: contracts.BlockPos{X: 4, Y: 3, Z: 10}, Footprint: contracts.GridFootprint{Width: 2, Depth: 2}, State: "complete", Progress: 1},
+	})
+	data, err = NewLabWorld(m, data.Entities, start, "../../assets/runtime")
+	if err != nil {
+		t.Fatal(err)
+	}
+	return data
+}

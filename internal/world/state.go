@@ -93,6 +93,9 @@ func NewState(bundle *Bundle, initial []contracts.Entity) (*State, error) {
 		if e.Creature != nil && e.Creature.Asleep {
 			return nil, fmt.Errorf("world: initial creature %s is asleep", e.ID)
 		}
+		if e.Creature != nil && e.Activity != nil {
+			return nil, fmt.Errorf("world: initial creature %s has an activity", e.ID)
+		}
 		if e.Job != nil {
 			return nil, fmt.Errorf("world: initial entity %s carries a station job", e.ID)
 		}
@@ -132,6 +135,9 @@ func (s *State) TimeOfDay() float64 {
 func (s *State) Insert(e contracts.Entity) error {
 	if e.Creature != nil && e.Creature.Asleep {
 		return fmt.Errorf("world: cannot insert asleep creature %s", e.ID)
+	}
+	if e.Creature != nil && e.Activity != nil {
+		return fmt.Errorf("world: cannot insert creature %s with an activity", e.ID)
 	}
 	if itemCount(e.Inventory, waterItem) != 0 {
 		return fmt.Errorf("world: cannot insert raw water on %s", e.ID)

@@ -306,3 +306,32 @@ func TestW6Envelope(t *testing.T) {
 		}
 	}
 }
+
+// Recompute the job's own deadline as well. Only the retained admission
+// and outcome expose a firing shifted by one tick inside a valid envelope.
+func TestW6WorkshopEnvelope(t *testing.T) {
+	s := stationCraftWorld(t)
+	cmd := stationCommand(s, "cmd_keepfire", "ent_000001", "ent_kiln", "r.fire", "")
+	requireOutcome(t, s.SubmitAction(cmd, &StepOutput{}), "accepted", "")
+	step := jobClockStep(t, s)
+	for range 21 {
+		step()
+	}
+	raw, err := s.MarshalCheckpoint()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := RestoreCheckpoint(raw, s.bundle); err != nil {
+		t.Fatal(err)
+	}
+	job := s.Entity("ent_kiln").Job
+	job.LoadedTick++
+	job.DueTick++
+	bad := patchCheckpoint(t, raw, "entities", s.Entities())
+	if _, _, err := decodeEnvelope(bad); err != nil {
+		t.Fatal("invalid envelope", err)
+	}
+	if _, err := RestoreCheckpoint(bad, s.bundle); err == nil || !strings.Contains(err.Error(), "differs from load") {
+		t.Fatal("shifted firing", err)
+	}
+}
