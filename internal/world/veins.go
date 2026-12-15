@@ -61,14 +61,6 @@ func (g *geologyBuild) deposit(d c.GeologyDeposit) error {
 	return nil
 }
 
-func bareGround(slug c.BlockMaterialSlug) bool {
-	switch slug {
-	case "dirt", "sand", "dune_sand", "clay", "stone", "rock", "loam", "gravel", "peat", "grey_clay", "red_clay", "limestone", "granite", "sandstone":
-		return true
-	}
-	return false
-}
-
 func (b *veinBuilder) host(p Cell) bool {
 	v := b.s.volume
 	if !v.Inside(p.X, p.Y, p.Z) {
@@ -81,7 +73,7 @@ func (b *veinBuilder) host(p Cell) bool {
 		return false
 	}
 	mat := v.At(p.X, p.Y, p.Z)
-	return b.hosts[mat] && !b.blocked(p) && (depth > 0 || bareGround(b.s.bundle.manifest.Blocks.Materials[mat].Slug))
+	return b.hosts[mat] && !b.blocked(p) && (depth > 0 || b.outcrops[mat])
 }
 
 // Exposed means at least one face adjoins air or fluid inside the world.

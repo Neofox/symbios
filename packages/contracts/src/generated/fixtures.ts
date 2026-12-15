@@ -839,7 +839,7 @@ export const DecisionProposalFixtures: Readonly<Record<string, T.DecisionProposa
 export const DecisionRequestFixtures: Readonly<Record<string, T.DecisionRequest>> = {
   "deliberation-with-budget": {
     "requestId": "req_01jf8z6tzz0a1b2c3d4e5f6g7h",
-    "protocolVersion": "7.0.0",
+    "protocolVersion": "8.0.0",
     "worldId": "wld_island",
     "creatureId": "ent_000001",
     "mode": "deliberation",
@@ -1116,7 +1116,7 @@ export const DecisionRequestFixtures: Readonly<Record<string, T.DecisionRequest>
   },
   "rule-based-no-budget": {
     "requestId": "req_01jf8z6tzz0a1b2c3d4e5f6g7j",
-    "protocolVersion": "7.0.0",
+    "protocolVersion": "8.0.0",
     "worldId": "wld_island",
     "creatureId": "ent_000001",
     "mode": "deliberation",
@@ -1890,6 +1890,12 @@ export const EventPageFixtures: Readonly<Record<string, T.EventPage>> = {
 export const GeologyConfigFixtures: Readonly<Record<string, T.GeologyConfig>> = {
   "ridge": {
     "seed": 42,
+    "fixedSurfaces": [
+      "path"
+    ],
+    "outcropSurfaces": [
+      "stone"
+    ],
     "regions": [
       {
         "id": "ridge",
@@ -2127,7 +2133,7 @@ export const LabFrameFixtures: Readonly<Record<string, T.LabFrame>> = {
 
 export const LabReportFixtures: Readonly<Record<string, T.LabReport>> = {
   "rain-pulse": {
-    "protocolVersion": "7.0.0",
+    "protocolVersion": "8.0.0",
     "bundleId": "865abba934ab99f466df816463de726b590e85e78732d342e366cdfd655fd71d",
     "experiment": {
       "caseId": "rain-pulse",
@@ -2272,7 +2278,7 @@ export const LabRequestFixtures: Readonly<Record<string, T.LabRequest>> = {
 export const LabStartFixtures: Readonly<Record<string, T.LabStart>> = {
   "plot": {
     "type": "lab_start",
-    "protocolVersion": "7.0.0",
+    "protocolVersion": "8.0.0",
     "bundleId": "865abba934ab99f466df816463de726b590e85e78732d342e366cdfd655fd71d",
     "experiment": {
       "caseId": "rain-pulse",
@@ -2284,7 +2290,7 @@ export const LabStartFixtures: Readonly<Record<string, T.LabStart>> = {
       "z": 7
     },
     "manifest": {
-      "protocolVersion": "7.0.0",
+      "protocolVersion": "8.0.0",
       "worldId": "wld_test",
       "name": "Lab plot",
       "seed": 20261207,
@@ -3916,7 +3922,7 @@ export const StreamMessageFixtures: Readonly<Record<string, T.StreamMessage>> = 
   "heartbeat": {
     "blocks": {
       "revision": 0,
-      "fingerprint": "1d3f4f1efe5e436b"
+      "fingerprint": "c69d8b939535e816"
     },
     "type": "heartbeat",
     "serverUnixMillis": 1796637602000,
@@ -3927,7 +3933,7 @@ export const StreamMessageFixtures: Readonly<Record<string, T.StreamMessage>> = 
   },
   "hello": {
     "type": "hello",
-    "protocolVersion": "7.0.0",
+    "protocolVersion": "8.0.0",
     "worldId": "wld_island",
     "epoch": "ep_01jf8yzz7q3m2w4k6t8v0b2n4p",
     "serverUnixMillis": 1796637600000,
@@ -4163,7 +4169,7 @@ export const WorldEventFixtures: Readonly<Record<string, T.WorldEvent>> = {
 
 export const WorldManifestFixtures: Readonly<Record<string, T.WorldManifest>> = {
   "island": {
-    "protocolVersion": "7.0.0",
+    "protocolVersion": "8.0.0",
     "worldId": "wld_island",
     "name": "Genesis Island",
     "seed": 20261207,
@@ -4181,6 +4187,27 @@ export const WorldManifestFixtures: Readonly<Record<string, T.WorldManifest>> = 
     },
     "geology": {
       "seed": 20261214,
+      "fixedSurfaces": [
+        "path",
+        "tilled_soil",
+        "pond_bed"
+      ],
+      "outcropSurfaces": [
+        "dirt",
+        "sand",
+        "dune_sand",
+        "clay",
+        "stone",
+        "rock",
+        "loam",
+        "gravel",
+        "peat",
+        "grey_clay",
+        "red_clay",
+        "limestone",
+        "granite",
+        "sandstone"
+      ],
       "regions": [
         {
           "id": "damp_margins",
@@ -6885,6 +6912,824 @@ export const WorldManifestFixtures: Readonly<Record<string, T.WorldManifest>> = 
               "seed": true
             }
           ]
+        },
+        {
+          "slug": "flora.flax",
+          "allowedSoils": [
+            "grass",
+            "meadow_grass",
+            "forest_floor",
+            "autumn_floor",
+            "glade_moss",
+            "marsh",
+            "dirt",
+            "clay",
+            "path",
+            "tilled_soil",
+            "loam",
+            "peat",
+            "grey_clay",
+            "red_clay"
+          ],
+          "stages": [
+            {
+              "stage": "seed",
+              "durationMs": 21600000,
+              "minimumMass": 0,
+              "assets": [
+                "flora.flax"
+              ],
+              "width": 2,
+              "depth": 2,
+              "height": 2,
+              "canopyRadius": 0,
+              "shadePermille": 0,
+              "minLightPermille": 180,
+              "maxLightPermille": 1000,
+              "minMoisturePermille": 200,
+              "maxMoisturePermille": 900,
+              "minTemperatureDeciC": 120,
+              "maxTemperatureDeciC": 320,
+              "waterMlPerDay": 0,
+              "nutrientsPerDay": 0
+            },
+            {
+              "stage": "sprout",
+              "durationMs": 43200000,
+              "minimumMass": 4,
+              "assets": [
+                "flora.flax"
+              ],
+              "width": 2,
+              "depth": 2,
+              "height": 2,
+              "canopyRadius": 0,
+              "shadePermille": 0,
+              "minLightPermille": 180,
+              "maxLightPermille": 1000,
+              "minMoisturePermille": 200,
+              "maxMoisturePermille": 900,
+              "minTemperatureDeciC": 120,
+              "maxTemperatureDeciC": 320,
+              "waterMlPerDay": 2400,
+              "nutrientsPerDay": 48
+            },
+            {
+              "stage": "young",
+              "durationMs": 86400000,
+              "minimumMass": 12,
+              "assets": [
+                "flora.flax"
+              ],
+              "width": 2,
+              "depth": 2,
+              "height": 2,
+              "canopyRadius": 0,
+              "shadePermille": 0,
+              "minLightPermille": 180,
+              "maxLightPermille": 1000,
+              "minMoisturePermille": 200,
+              "maxMoisturePermille": 900,
+              "minTemperatureDeciC": 120,
+              "maxTemperatureDeciC": 320,
+              "waterMlPerDay": 2400,
+              "nutrientsPerDay": 48
+            },
+            {
+              "stage": "mature",
+              "durationMs": 86400000,
+              "minimumMass": 24,
+              "assets": [
+                "flora.flax"
+              ],
+              "width": 2,
+              "depth": 2,
+              "height": 2,
+              "canopyRadius": 1,
+              "shadePermille": 50,
+              "minLightPermille": 180,
+              "maxLightPermille": 1000,
+              "minMoisturePermille": 200,
+              "maxMoisturePermille": 900,
+              "minTemperatureDeciC": 120,
+              "maxTemperatureDeciC": 320,
+              "waterMlPerDay": 2400,
+              "nutrientsPerDay": 48
+            },
+            {
+              "stage": "fruiting",
+              "durationMs": 86400000,
+              "minimumMass": 0,
+              "assets": [
+                "flora.flax"
+              ],
+              "width": 2,
+              "depth": 2,
+              "height": 2,
+              "canopyRadius": 1,
+              "shadePermille": 50,
+              "minLightPermille": 180,
+              "maxLightPermille": 1000,
+              "minMoisturePermille": 200,
+              "maxMoisturePermille": 900,
+              "minTemperatureDeciC": 120,
+              "maxTemperatureDeciC": 320,
+              "waterMlPerDay": 2400,
+              "nutrientsPerDay": 48,
+              "opening": {
+                "ageMs": 216000000,
+                "progressPermille": 0,
+                "conditionPermille": 900,
+                "biomass": 36,
+                "nutrientReserve": 12,
+                "products": [
+                  {
+                    "itemType": "seed.flax",
+                    "quantity": 4
+                  },
+                  {
+                    "itemType": "material.flax_fibre",
+                    "quantity": 3
+                  }
+                ]
+              }
+            },
+            {
+              "stage": "withered",
+              "durationMs": 129600000,
+              "minimumMass": 0,
+              "assets": [
+                "flora.flax"
+              ],
+              "width": 2,
+              "depth": 2,
+              "height": 2,
+              "canopyRadius": 0,
+              "shadePermille": 0,
+              "minLightPermille": 180,
+              "maxLightPermille": 1000,
+              "minMoisturePermille": 200,
+              "maxMoisturePermille": 900,
+              "minTemperatureDeciC": 120,
+              "maxTemperatureDeciC": 320,
+              "waterMlPerDay": 0,
+              "nutrientsPerDay": 0
+            }
+          ],
+          "reproductiveMode": "annual",
+          "dispersalRadius": 3,
+          "windBiasPermille": 0,
+          "seedsPerRelease": 4,
+          "viabilityMs": 1944000000,
+          "maxAgeMs": 1036800000,
+          "stressToleranceMs": 86400000,
+          "floodDepthMm": 125,
+          "floodGraceMs": 1800000,
+          "decayMs": 129600000,
+          "productionPerDay": 24,
+          "maintenancePerDay": 1,
+          "seedMass": 2,
+          "seedNutrients": 1,
+          "yields": [
+            {
+              "itemType": "seed.flax",
+              "mode": "gather",
+              "stages": [
+                "fruiting"
+              ],
+              "quantity": 4,
+              "durationMs": 2000,
+              "massCost": 2,
+              "nutrientCost": 1,
+              "seed": true
+            },
+            {
+              "itemType": "material.flax_fibre",
+              "mode": "clear",
+              "stages": [
+                "mature",
+                "fruiting"
+              ],
+              "quantity": 3,
+              "durationMs": 3000,
+              "massCost": 2,
+              "nutrientCost": 1,
+              "seed": false
+            }
+          ]
+        },
+        {
+          "slug": "flora.wheat",
+          "allowedSoils": [
+            "grass",
+            "meadow_grass",
+            "forest_floor",
+            "autumn_floor",
+            "glade_moss",
+            "marsh",
+            "dirt",
+            "clay",
+            "path",
+            "tilled_soil",
+            "loam",
+            "peat",
+            "grey_clay",
+            "red_clay"
+          ],
+          "stages": [
+            {
+              "stage": "seed",
+              "durationMs": 21600000,
+              "minimumMass": 0,
+              "assets": [
+                "flora.wheat"
+              ],
+              "width": 2,
+              "depth": 2,
+              "height": 2,
+              "canopyRadius": 0,
+              "shadePermille": 0,
+              "minLightPermille": 180,
+              "maxLightPermille": 1000,
+              "minMoisturePermille": 200,
+              "maxMoisturePermille": 900,
+              "minTemperatureDeciC": 120,
+              "maxTemperatureDeciC": 320,
+              "waterMlPerDay": 0,
+              "nutrientsPerDay": 0
+            },
+            {
+              "stage": "sprout",
+              "durationMs": 43200000,
+              "minimumMass": 4,
+              "assets": [
+                "flora.wheat"
+              ],
+              "width": 2,
+              "depth": 2,
+              "height": 2,
+              "canopyRadius": 0,
+              "shadePermille": 0,
+              "minLightPermille": 180,
+              "maxLightPermille": 1000,
+              "minMoisturePermille": 200,
+              "maxMoisturePermille": 900,
+              "minTemperatureDeciC": 120,
+              "maxTemperatureDeciC": 320,
+              "waterMlPerDay": 2400,
+              "nutrientsPerDay": 48
+            },
+            {
+              "stage": "young",
+              "durationMs": 86400000,
+              "minimumMass": 12,
+              "assets": [
+                "flora.wheat"
+              ],
+              "width": 2,
+              "depth": 2,
+              "height": 2,
+              "canopyRadius": 0,
+              "shadePermille": 0,
+              "minLightPermille": 180,
+              "maxLightPermille": 1000,
+              "minMoisturePermille": 200,
+              "maxMoisturePermille": 900,
+              "minTemperatureDeciC": 120,
+              "maxTemperatureDeciC": 320,
+              "waterMlPerDay": 2400,
+              "nutrientsPerDay": 48
+            },
+            {
+              "stage": "mature",
+              "durationMs": 86400000,
+              "minimumMass": 24,
+              "assets": [
+                "flora.wheat"
+              ],
+              "width": 2,
+              "depth": 2,
+              "height": 2,
+              "canopyRadius": 1,
+              "shadePermille": 50,
+              "minLightPermille": 180,
+              "maxLightPermille": 1000,
+              "minMoisturePermille": 200,
+              "maxMoisturePermille": 900,
+              "minTemperatureDeciC": 120,
+              "maxTemperatureDeciC": 320,
+              "waterMlPerDay": 2400,
+              "nutrientsPerDay": 48
+            },
+            {
+              "stage": "fruiting",
+              "durationMs": 86400000,
+              "minimumMass": 0,
+              "assets": [
+                "flora.wheat"
+              ],
+              "width": 2,
+              "depth": 2,
+              "height": 2,
+              "canopyRadius": 1,
+              "shadePermille": 50,
+              "minLightPermille": 180,
+              "maxLightPermille": 1000,
+              "minMoisturePermille": 200,
+              "maxMoisturePermille": 900,
+              "minTemperatureDeciC": 120,
+              "maxTemperatureDeciC": 320,
+              "waterMlPerDay": 2400,
+              "nutrientsPerDay": 48,
+              "opening": {
+                "ageMs": 216000000,
+                "progressPermille": 0,
+                "conditionPermille": 900,
+                "biomass": 36,
+                "nutrientReserve": 12,
+                "products": [
+                  {
+                    "itemType": "seed.wheat",
+                    "quantity": 4
+                  },
+                  {
+                    "itemType": "material.wheat",
+                    "quantity": 3
+                  }
+                ]
+              }
+            },
+            {
+              "stage": "withered",
+              "durationMs": 129600000,
+              "minimumMass": 0,
+              "assets": [
+                "flora.wheat"
+              ],
+              "width": 2,
+              "depth": 2,
+              "height": 2,
+              "canopyRadius": 0,
+              "shadePermille": 0,
+              "minLightPermille": 180,
+              "maxLightPermille": 1000,
+              "minMoisturePermille": 200,
+              "maxMoisturePermille": 900,
+              "minTemperatureDeciC": 120,
+              "maxTemperatureDeciC": 320,
+              "waterMlPerDay": 0,
+              "nutrientsPerDay": 0
+            }
+          ],
+          "reproductiveMode": "annual",
+          "dispersalRadius": 3,
+          "windBiasPermille": 0,
+          "seedsPerRelease": 4,
+          "viabilityMs": 1944000000,
+          "maxAgeMs": 1036800000,
+          "stressToleranceMs": 86400000,
+          "floodDepthMm": 125,
+          "floodGraceMs": 1800000,
+          "decayMs": 129600000,
+          "productionPerDay": 24,
+          "maintenancePerDay": 1,
+          "seedMass": 2,
+          "seedNutrients": 1,
+          "yields": [
+            {
+              "itemType": "seed.wheat",
+              "mode": "gather",
+              "stages": [
+                "fruiting"
+              ],
+              "quantity": 4,
+              "durationMs": 2000,
+              "massCost": 2,
+              "nutrientCost": 1,
+              "seed": true
+            },
+            {
+              "itemType": "material.wheat",
+              "mode": "clear",
+              "stages": [
+                "mature",
+                "fruiting"
+              ],
+              "quantity": 3,
+              "durationMs": 3000,
+              "massCost": 2,
+              "nutrientCost": 1,
+              "seed": false
+            }
+          ]
+        },
+        {
+          "slug": "flora.herb",
+          "allowedSoils": [
+            "grass",
+            "meadow_grass",
+            "forest_floor",
+            "autumn_floor",
+            "glade_moss",
+            "marsh",
+            "dirt",
+            "clay",
+            "path",
+            "tilled_soil",
+            "loam",
+            "peat",
+            "grey_clay",
+            "red_clay"
+          ],
+          "stages": [
+            {
+              "stage": "seed",
+              "durationMs": 21600000,
+              "minimumMass": 0,
+              "assets": [
+                "deco.flower_white"
+              ],
+              "width": 2,
+              "depth": 2,
+              "height": 2,
+              "canopyRadius": 0,
+              "shadePermille": 0,
+              "minLightPermille": 180,
+              "maxLightPermille": 1000,
+              "minMoisturePermille": 200,
+              "maxMoisturePermille": 900,
+              "minTemperatureDeciC": 120,
+              "maxTemperatureDeciC": 320,
+              "waterMlPerDay": 0,
+              "nutrientsPerDay": 0
+            },
+            {
+              "stage": "sprout",
+              "durationMs": 43200000,
+              "minimumMass": 4,
+              "assets": [
+                "deco.flower_white"
+              ],
+              "width": 2,
+              "depth": 2,
+              "height": 2,
+              "canopyRadius": 0,
+              "shadePermille": 0,
+              "minLightPermille": 180,
+              "maxLightPermille": 1000,
+              "minMoisturePermille": 200,
+              "maxMoisturePermille": 900,
+              "minTemperatureDeciC": 120,
+              "maxTemperatureDeciC": 320,
+              "waterMlPerDay": 2400,
+              "nutrientsPerDay": 48
+            },
+            {
+              "stage": "young",
+              "durationMs": 86400000,
+              "minimumMass": 12,
+              "assets": [
+                "deco.flower_white"
+              ],
+              "width": 2,
+              "depth": 2,
+              "height": 2,
+              "canopyRadius": 0,
+              "shadePermille": 0,
+              "minLightPermille": 180,
+              "maxLightPermille": 1000,
+              "minMoisturePermille": 200,
+              "maxMoisturePermille": 900,
+              "minTemperatureDeciC": 120,
+              "maxTemperatureDeciC": 320,
+              "waterMlPerDay": 2400,
+              "nutrientsPerDay": 48
+            },
+            {
+              "stage": "mature",
+              "durationMs": 86400000,
+              "minimumMass": 24,
+              "assets": [
+                "deco.flower_white"
+              ],
+              "width": 2,
+              "depth": 2,
+              "height": 2,
+              "canopyRadius": 1,
+              "shadePermille": 50,
+              "minLightPermille": 180,
+              "maxLightPermille": 1000,
+              "minMoisturePermille": 200,
+              "maxMoisturePermille": 900,
+              "minTemperatureDeciC": 120,
+              "maxTemperatureDeciC": 320,
+              "waterMlPerDay": 2400,
+              "nutrientsPerDay": 48
+            },
+            {
+              "stage": "fruiting",
+              "durationMs": 86400000,
+              "minimumMass": 0,
+              "assets": [
+                "deco.flower_white"
+              ],
+              "width": 2,
+              "depth": 2,
+              "height": 2,
+              "canopyRadius": 1,
+              "shadePermille": 50,
+              "minLightPermille": 180,
+              "maxLightPermille": 1000,
+              "minMoisturePermille": 200,
+              "maxMoisturePermille": 900,
+              "minTemperatureDeciC": 120,
+              "maxTemperatureDeciC": 320,
+              "waterMlPerDay": 2400,
+              "nutrientsPerDay": 48,
+              "opening": {
+                "ageMs": 216000000,
+                "progressPermille": 0,
+                "conditionPermille": 900,
+                "biomass": 36,
+                "nutrientReserve": 12,
+                "products": [
+                  {
+                    "itemType": "material.herb",
+                    "quantity": 3
+                  },
+                  {
+                    "itemType": "seed.herb",
+                    "quantity": 4
+                  }
+                ]
+              }
+            },
+            {
+              "stage": "withered",
+              "durationMs": 129600000,
+              "minimumMass": 0,
+              "assets": [
+                "deco.flower_white"
+              ],
+              "width": 2,
+              "depth": 2,
+              "height": 2,
+              "canopyRadius": 0,
+              "shadePermille": 0,
+              "minLightPermille": 180,
+              "maxLightPermille": 1000,
+              "minMoisturePermille": 200,
+              "maxMoisturePermille": 900,
+              "minTemperatureDeciC": 120,
+              "maxTemperatureDeciC": 320,
+              "waterMlPerDay": 0,
+              "nutrientsPerDay": 0
+            }
+          ],
+          "reproductiveMode": "annual",
+          "dispersalRadius": 3,
+          "windBiasPermille": 0,
+          "seedsPerRelease": 4,
+          "viabilityMs": 1944000000,
+          "maxAgeMs": 1036800000,
+          "stressToleranceMs": 86400000,
+          "floodDepthMm": 125,
+          "floodGraceMs": 1800000,
+          "decayMs": 129600000,
+          "productionPerDay": 24,
+          "maintenancePerDay": 1,
+          "seedMass": 2,
+          "seedNutrients": 1,
+          "yields": [
+            {
+              "itemType": "material.herb",
+              "mode": "gather",
+              "stages": [
+                "fruiting"
+              ],
+              "quantity": 3,
+              "durationMs": 2000,
+              "massCost": 2,
+              "nutrientCost": 1,
+              "seed": false
+            },
+            {
+              "itemType": "seed.herb",
+              "mode": "disperse",
+              "stages": [
+                "fruiting"
+              ],
+              "quantity": 4,
+              "durationMs": 0,
+              "massCost": 2,
+              "nutrientCost": 1,
+              "seed": true
+            }
+          ]
+        },
+        {
+          "slug": "flora.mushroom",
+          "allowedSoils": [
+            "grass",
+            "meadow_grass",
+            "forest_floor",
+            "autumn_floor",
+            "glade_moss",
+            "marsh",
+            "dirt",
+            "clay",
+            "path",
+            "tilled_soil",
+            "loam",
+            "peat",
+            "grey_clay",
+            "red_clay"
+          ],
+          "stages": [
+            {
+              "stage": "seed",
+              "durationMs": 21600000,
+              "minimumMass": 0,
+              "assets": [
+                "deco.mushroom"
+              ],
+              "width": 2,
+              "depth": 2,
+              "height": 2,
+              "canopyRadius": 0,
+              "shadePermille": 0,
+              "minLightPermille": 30,
+              "maxLightPermille": 500,
+              "minMoisturePermille": 450,
+              "maxMoisturePermille": 980,
+              "minTemperatureDeciC": 120,
+              "maxTemperatureDeciC": 320,
+              "waterMlPerDay": 0,
+              "nutrientsPerDay": 0
+            },
+            {
+              "stage": "sprout",
+              "durationMs": 43200000,
+              "minimumMass": 4,
+              "assets": [
+                "deco.mushroom"
+              ],
+              "width": 2,
+              "depth": 2,
+              "height": 2,
+              "canopyRadius": 0,
+              "shadePermille": 0,
+              "minLightPermille": 30,
+              "maxLightPermille": 500,
+              "minMoisturePermille": 450,
+              "maxMoisturePermille": 980,
+              "minTemperatureDeciC": 120,
+              "maxTemperatureDeciC": 320,
+              "waterMlPerDay": 2400,
+              "nutrientsPerDay": 48
+            },
+            {
+              "stage": "young",
+              "durationMs": 86400000,
+              "minimumMass": 12,
+              "assets": [
+                "deco.mushroom"
+              ],
+              "width": 2,
+              "depth": 2,
+              "height": 2,
+              "canopyRadius": 0,
+              "shadePermille": 0,
+              "minLightPermille": 30,
+              "maxLightPermille": 500,
+              "minMoisturePermille": 450,
+              "maxMoisturePermille": 980,
+              "minTemperatureDeciC": 120,
+              "maxTemperatureDeciC": 320,
+              "waterMlPerDay": 2400,
+              "nutrientsPerDay": 48
+            },
+            {
+              "stage": "mature",
+              "durationMs": 86400000,
+              "minimumMass": 24,
+              "assets": [
+                "deco.mushroom"
+              ],
+              "width": 2,
+              "depth": 2,
+              "height": 2,
+              "canopyRadius": 1,
+              "shadePermille": 50,
+              "minLightPermille": 30,
+              "maxLightPermille": 500,
+              "minMoisturePermille": 450,
+              "maxMoisturePermille": 980,
+              "minTemperatureDeciC": 120,
+              "maxTemperatureDeciC": 320,
+              "waterMlPerDay": 2400,
+              "nutrientsPerDay": 48
+            },
+            {
+              "stage": "fruiting",
+              "durationMs": 86400000,
+              "minimumMass": 0,
+              "assets": [
+                "deco.mushroom"
+              ],
+              "width": 2,
+              "depth": 2,
+              "height": 2,
+              "canopyRadius": 1,
+              "shadePermille": 50,
+              "minLightPermille": 30,
+              "maxLightPermille": 500,
+              "minMoisturePermille": 450,
+              "maxMoisturePermille": 980,
+              "minTemperatureDeciC": 120,
+              "maxTemperatureDeciC": 320,
+              "waterMlPerDay": 2400,
+              "nutrientsPerDay": 48,
+              "opening": {
+                "ageMs": 216000000,
+                "progressPermille": 0,
+                "conditionPermille": 900,
+                "biomass": 36,
+                "nutrientReserve": 12,
+                "products": [
+                  {
+                    "itemType": "material.mushroom",
+                    "quantity": 3
+                  },
+                  {
+                    "itemType": "spore.mushroom",
+                    "quantity": 4
+                  }
+                ]
+              }
+            },
+            {
+              "stage": "withered",
+              "durationMs": 129600000,
+              "minimumMass": 0,
+              "assets": [
+                "deco.mushroom"
+              ],
+              "width": 2,
+              "depth": 2,
+              "height": 2,
+              "canopyRadius": 0,
+              "shadePermille": 0,
+              "minLightPermille": 30,
+              "maxLightPermille": 500,
+              "minMoisturePermille": 450,
+              "maxMoisturePermille": 980,
+              "minTemperatureDeciC": 120,
+              "maxTemperatureDeciC": 320,
+              "waterMlPerDay": 0,
+              "nutrientsPerDay": 0
+            }
+          ],
+          "reproductiveMode": "annual",
+          "dispersalRadius": 3,
+          "windBiasPermille": 0,
+          "seedsPerRelease": 4,
+          "viabilityMs": 1944000000,
+          "maxAgeMs": 1036800000,
+          "stressToleranceMs": 86400000,
+          "floodDepthMm": 125,
+          "floodGraceMs": 1800000,
+          "decayMs": 129600000,
+          "productionPerDay": 24,
+          "maintenancePerDay": 1,
+          "seedMass": 2,
+          "seedNutrients": 1,
+          "yields": [
+            {
+              "itemType": "material.mushroom",
+              "mode": "gather",
+              "stages": [
+                "fruiting"
+              ],
+              "quantity": 3,
+              "durationMs": 2000,
+              "massCost": 2,
+              "nutrientCost": 1,
+              "seed": false
+            },
+            {
+              "itemType": "spore.mushroom",
+              "mode": "disperse",
+              "stages": [
+                "fruiting"
+              ],
+              "quantity": 4,
+              "durationMs": 0,
+              "massCost": 2,
+              "nutrientCost": 1,
+              "seed": true
+            }
+          ]
         }
       ],
       "founders": [
@@ -7596,6 +8441,46 @@ export const WorldManifestFixtures: Readonly<Record<string, T.WorldManifest>> = 
         "blocksWalking": false,
         "blocksBuilding": false,
         "support": "ground"
+      },
+      {
+        "kind": "scenery.flax",
+        "assetIds": [
+          "flora.flax"
+        ],
+        "species": "flora.flax",
+        "support": "ground",
+        "blocksWalking": false,
+        "blocksBuilding": true
+      },
+      {
+        "kind": "scenery.wheat",
+        "assetIds": [
+          "flora.wheat"
+        ],
+        "species": "flora.wheat",
+        "support": "ground",
+        "blocksWalking": false,
+        "blocksBuilding": true
+      },
+      {
+        "kind": "scenery.herb",
+        "assetIds": [
+          "deco.flower_white"
+        ],
+        "species": "flora.herb",
+        "support": "ground",
+        "blocksWalking": false,
+        "blocksBuilding": true
+      },
+      {
+        "kind": "scenery.mushroom",
+        "assetIds": [
+          "deco.mushroom"
+        ],
+        "species": "flora.mushroom",
+        "support": "ground",
+        "blocksWalking": false,
+        "blocksBuilding": true
       }
     ],
     "actions": [
@@ -7916,7 +8801,7 @@ export const WorldManifestFixtures: Readonly<Record<string, T.WorldManifest>> = 
 
 export const WorldSnapshotFixtures: Readonly<Record<string, T.WorldSnapshot>> = {
   "island-midmorning": {
-    "protocolVersion": "7.0.0",
+    "protocolVersion": "8.0.0",
     "worldId": "wld_island",
     "epoch": "ep_01jf8yzz7q3m2w4k6t8v0b2n4p",
     "revision": 100,
@@ -7926,7 +8811,7 @@ export const WorldSnapshotFixtures: Readonly<Record<string, T.WorldSnapshot>> = 
     "eventCursor": 41,
     "blocks": {
       "revision": 0,
-      "fingerprint": "1d3f4f1efe5e436b"
+      "fingerprint": "c69d8b939535e816"
     },
     "entities": [
       {
@@ -8181,7 +9066,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
   "breach-the-lake": [
     {
       "type": "hello",
-      "protocolVersion": "7.0.0",
+      "protocolVersion": "8.0.0",
       "worldId": "wld_island",
       "epoch": "ep_01jf8yzz7q3m2w4k6t8v0b2n4p",
       "serverUnixMillis": 1796637600000,
@@ -8192,7 +9077,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
     {
       "type": "snapshot",
       "snapshot": {
-        "protocolVersion": "7.0.0",
+        "protocolVersion": "8.0.0",
         "worldId": "wld_island",
         "epoch": "ep_01jf8yzz7q3m2w4k6t8v0b2n4p",
         "revision": 100,
@@ -8402,7 +9287,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
         },
         "blocks": {
           "revision": 0,
-          "fingerprint": "1d3f4f1efe5e436b"
+          "fingerprint": "c69d8b939535e816"
         }
       }
     },
@@ -8415,7 +9300,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
       "eventCursor": 41,
       "blocks": {
         "revision": 0,
-        "fingerprint": "1d3f4f1efe5e436b"
+        "fingerprint": "c69d8b939535e816"
       }
     },
     {
@@ -8427,7 +9312,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
       "eventCursor": 41,
       "blocks": {
         "revision": 0,
-        "fingerprint": "1d3f4f1efe5e436b"
+        "fingerprint": "c69d8b939535e816"
       }
     },
     {
@@ -8439,7 +9324,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
       "eventCursor": 41,
       "blocks": {
         "revision": 0,
-        "fingerprint": "1d3f4f1efe5e436b"
+        "fingerprint": "c69d8b939535e816"
       }
     },
     {
@@ -8451,7 +9336,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
       "eventCursor": 41,
       "blocks": {
         "revision": 0,
-        "fingerprint": "1d3f4f1efe5e436b"
+        "fingerprint": "c69d8b939535e816"
       }
     },
     {
@@ -8463,7 +9348,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
       "eventCursor": 41,
       "blocks": {
         "revision": 0,
-        "fingerprint": "1d3f4f1efe5e436b"
+        "fingerprint": "c69d8b939535e816"
       }
     },
     {
@@ -8475,7 +9360,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
       "eventCursor": 41,
       "blocks": {
         "revision": 0,
-        "fingerprint": "1d3f4f1efe5e436b"
+        "fingerprint": "c69d8b939535e816"
       }
     },
     {
@@ -8487,7 +9372,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
       "eventCursor": 41,
       "blocks": {
         "revision": 0,
-        "fingerprint": "1d3f4f1efe5e436b"
+        "fingerprint": "c69d8b939535e816"
       }
     },
     {
@@ -8499,7 +9384,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
       "eventCursor": 41,
       "blocks": {
         "revision": 0,
-        "fingerprint": "1d3f4f1efe5e436b"
+        "fingerprint": "c69d8b939535e816"
       }
     },
     {
@@ -8511,7 +9396,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
       "eventCursor": 41,
       "blocks": {
         "revision": 0,
-        "fingerprint": "1d3f4f1efe5e436b"
+        "fingerprint": "c69d8b939535e816"
       }
     },
     {
@@ -8523,7 +9408,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
       "eventCursor": 41,
       "blocks": {
         "revision": 0,
-        "fingerprint": "1d3f4f1efe5e436b"
+        "fingerprint": "c69d8b939535e816"
       }
     },
     {
@@ -8535,7 +9420,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
       "eventCursor": 41,
       "blocks": {
         "revision": 0,
-        "fingerprint": "1d3f4f1efe5e436b"
+        "fingerprint": "c69d8b939535e816"
       }
     },
     {
@@ -8547,7 +9432,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
       "eventCursor": 41,
       "blocks": {
         "revision": 0,
-        "fingerprint": "1d3f4f1efe5e436b"
+        "fingerprint": "c69d8b939535e816"
       }
     },
     {
@@ -8559,7 +9444,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
       "eventCursor": 41,
       "blocks": {
         "revision": 0,
-        "fingerprint": "1d3f4f1efe5e436b"
+        "fingerprint": "c69d8b939535e816"
       }
     },
     {
@@ -8571,7 +9456,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
       "eventCursor": 41,
       "blocks": {
         "revision": 0,
-        "fingerprint": "1d3f4f1efe5e436b"
+        "fingerprint": "c69d8b939535e816"
       }
     },
     {
@@ -8583,7 +9468,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
       "eventCursor": 41,
       "blocks": {
         "revision": 0,
-        "fingerprint": "1d3f4f1efe5e436b"
+        "fingerprint": "c69d8b939535e816"
       }
     },
     {
@@ -8595,7 +9480,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
       "eventCursor": 41,
       "blocks": {
         "revision": 0,
-        "fingerprint": "1d3f4f1efe5e436b"
+        "fingerprint": "c69d8b939535e816"
       }
     },
     {
@@ -8607,7 +9492,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
       "eventCursor": 41,
       "blocks": {
         "revision": 0,
-        "fingerprint": "1d3f4f1efe5e436b"
+        "fingerprint": "c69d8b939535e816"
       }
     },
     {
@@ -8619,7 +9504,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
       "eventCursor": 41,
       "blocks": {
         "revision": 0,
-        "fingerprint": "1d3f4f1efe5e436b"
+        "fingerprint": "c69d8b939535e816"
       }
     },
     {
@@ -8631,7 +9516,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
       "eventCursor": 41,
       "blocks": {
         "revision": 0,
-        "fingerprint": "1d3f4f1efe5e436b"
+        "fingerprint": "c69d8b939535e816"
       }
     },
     {
@@ -8643,7 +9528,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
       "eventCursor": 41,
       "blocks": {
         "revision": 0,
-        "fingerprint": "1d3f4f1efe5e436b"
+        "fingerprint": "c69d8b939535e816"
       }
     },
     {
@@ -8655,7 +9540,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
       "eventCursor": 41,
       "blocks": {
         "revision": 0,
-        "fingerprint": "1d3f4f1efe5e436b"
+        "fingerprint": "c69d8b939535e816"
       }
     },
     {
@@ -8667,7 +9552,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
       "eventCursor": 41,
       "blocks": {
         "revision": 0,
-        "fingerprint": "1d3f4f1efe5e436b"
+        "fingerprint": "c69d8b939535e816"
       }
     },
     {
@@ -8679,7 +9564,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
       "eventCursor": 41,
       "blocks": {
         "revision": 0,
-        "fingerprint": "1d3f4f1efe5e436b"
+        "fingerprint": "c69d8b939535e816"
       }
     },
     {
@@ -8691,7 +9576,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
       "eventCursor": 41,
       "blocks": {
         "revision": 0,
-        "fingerprint": "1d3f4f1efe5e436b"
+        "fingerprint": "c69d8b939535e816"
       }
     },
     {
@@ -8703,7 +9588,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
       "eventCursor": 41,
       "blocks": {
         "revision": 0,
-        "fingerprint": "1d3f4f1efe5e436b"
+        "fingerprint": "c69d8b939535e816"
       }
     },
     {
@@ -8715,7 +9600,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
       "eventCursor": 41,
       "blocks": {
         "revision": 0,
-        "fingerprint": "1d3f4f1efe5e436b"
+        "fingerprint": "c69d8b939535e816"
       }
     },
     {
@@ -8727,7 +9612,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
       "eventCursor": 41,
       "blocks": {
         "revision": 0,
-        "fingerprint": "1d3f4f1efe5e436b"
+        "fingerprint": "c69d8b939535e816"
       }
     },
     {
@@ -8739,7 +9624,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
       "eventCursor": 41,
       "blocks": {
         "revision": 0,
-        "fingerprint": "1d3f4f1efe5e436b"
+        "fingerprint": "c69d8b939535e816"
       }
     },
     {
@@ -8751,7 +9636,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
       "eventCursor": 41,
       "blocks": {
         "revision": 0,
-        "fingerprint": "1d3f4f1efe5e436b"
+        "fingerprint": "c69d8b939535e816"
       }
     },
     {
@@ -8785,7 +9670,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
       "eventCursor": 42,
       "blocks": {
         "revision": 0,
-        "fingerprint": "1d3f4f1efe5e436b"
+        "fingerprint": "c69d8b939535e816"
       }
     },
     {
@@ -8905,7 +9790,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
       "eventCursor": 46,
       "blocks": {
         "revision": 44,
-        "fingerprint": "3217f2112fd9b9fe"
+        "fingerprint": "b54209f1afbc4d78"
       }
     },
     {
@@ -9268,14 +10153,14 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
       "eventCursor": 49,
       "blocks": {
         "revision": 49,
-        "fingerprint": "2e84b67ba628fa98"
+        "fingerprint": "83396a881ccea620"
       }
     },
   ],
   "build-a-wall": [
     {
       "type": "hello",
-      "protocolVersion": "7.0.0",
+      "protocolVersion": "8.0.0",
       "worldId": "wld_island",
       "epoch": "ep_01jf8yzz7q3m2w4k6t8v0b2n4p",
       "serverUnixMillis": 1796637600000,
@@ -9286,7 +10171,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
     {
       "type": "snapshot",
       "snapshot": {
-        "protocolVersion": "7.0.0",
+        "protocolVersion": "8.0.0",
         "worldId": "wld_island",
         "epoch": "ep_01jf8yzz7q3m2w4k6t8v0b2n4p",
         "revision": 100,
@@ -9496,7 +10381,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
         },
         "blocks": {
           "revision": 0,
-          "fingerprint": "1d3f4f1efe5e436b"
+          "fingerprint": "c69d8b939535e816"
         }
       }
     },
@@ -9509,7 +10394,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
       "eventCursor": 41,
       "blocks": {
         "revision": 0,
-        "fingerprint": "1d3f4f1efe5e436b"
+        "fingerprint": "c69d8b939535e816"
       }
     },
     {
@@ -9521,7 +10406,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
       "eventCursor": 41,
       "blocks": {
         "revision": 0,
-        "fingerprint": "1d3f4f1efe5e436b"
+        "fingerprint": "c69d8b939535e816"
       }
     },
     {
@@ -9661,7 +10546,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
       "eventCursor": 45,
       "blocks": {
         "revision": 44,
-        "fingerprint": "463f75c0d2bf1a91"
+        "fingerprint": "7e94c8656074ba50"
       }
     },
     {
@@ -9801,7 +10686,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
       "eventCursor": 49,
       "blocks": {
         "revision": 48,
-        "fingerprint": "016c92dea14088a5"
+        "fingerprint": "491da8ab9b2da79b"
       }
     },
     {
@@ -9813,14 +10698,14 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
       "eventCursor": 49,
       "blocks": {
         "revision": 48,
-        "fingerprint": "016c92dea14088a5"
+        "fingerprint": "491da8ab9b2da79b"
       }
     },
   ],
   "dig-a-hole": [
     {
       "type": "hello",
-      "protocolVersion": "7.0.0",
+      "protocolVersion": "8.0.0",
       "worldId": "wld_island",
       "epoch": "ep_01jf8yzz7q3m2w4k6t8v0b2n4p",
       "serverUnixMillis": 1796637600000,
@@ -9831,7 +10716,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
     {
       "type": "snapshot",
       "snapshot": {
-        "protocolVersion": "7.0.0",
+        "protocolVersion": "8.0.0",
         "worldId": "wld_island",
         "epoch": "ep_01jf8yzz7q3m2w4k6t8v0b2n4p",
         "revision": 100,
@@ -10041,7 +10926,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
         },
         "blocks": {
           "revision": 0,
-          "fingerprint": "1d3f4f1efe5e436b"
+          "fingerprint": "c69d8b939535e816"
         }
       }
     },
@@ -10054,7 +10939,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
       "eventCursor": 41,
       "blocks": {
         "revision": 0,
-        "fingerprint": "1d3f4f1efe5e436b"
+        "fingerprint": "c69d8b939535e816"
       }
     },
     {
@@ -10066,7 +10951,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
       "eventCursor": 41,
       "blocks": {
         "revision": 0,
-        "fingerprint": "1d3f4f1efe5e436b"
+        "fingerprint": "c69d8b939535e816"
       }
     },
     {
@@ -10206,7 +11091,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
       "eventCursor": 45,
       "blocks": {
         "revision": 44,
-        "fingerprint": "b9fa3e53aff16059"
+        "fingerprint": "6ac640ca45b26fd5"
       }
     },
     {
@@ -10346,7 +11231,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
       "eventCursor": 49,
       "blocks": {
         "revision": 48,
-        "fingerprint": "f48d891529722570"
+        "fingerprint": "ba04d6f2a326d282"
       }
     },
     {
@@ -10358,14 +11243,14 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
       "eventCursor": 49,
       "blocks": {
         "revision": 48,
-        "fingerprint": "f48d891529722570"
+        "fingerprint": "ba04d6f2a326d282"
       }
     },
   ],
   "epoch-change": [
     {
       "type": "hello",
-      "protocolVersion": "7.0.0",
+      "protocolVersion": "8.0.0",
       "worldId": "wld_island",
       "epoch": "ep_01jf8yzz7q3m2w4k6t8v0b2n4p",
       "serverUnixMillis": 1796637600000,
@@ -10376,7 +11261,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
     {
       "type": "snapshot",
       "snapshot": {
-        "protocolVersion": "7.0.0",
+        "protocolVersion": "8.0.0",
         "worldId": "wld_island",
         "epoch": "ep_01jf8yzz7q3m2w4k6t8v0b2n4p",
         "revision": 100,
@@ -10586,7 +11471,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
         },
         "blocks": {
           "revision": 0,
-          "fingerprint": "1d3f4f1efe5e436b"
+          "fingerprint": "c69d8b939535e816"
         }
       }
     },
@@ -10625,7 +11510,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
     },
     {
       "type": "hello",
-      "protocolVersion": "7.0.0",
+      "protocolVersion": "8.0.0",
       "worldId": "wld_island",
       "epoch": "ep_01jf9a0b1c2d3e4f5g6h7j8k9m",
       "serverUnixMillis": 1796637600000,
@@ -10670,7 +11555,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
   "island-walk": [
     {
       "type": "hello",
-      "protocolVersion": "7.0.0",
+      "protocolVersion": "8.0.0",
       "worldId": "wld_island",
       "epoch": "ep_01jf8yzz7q3m2w4k6t8v0b2n4p",
       "serverUnixMillis": 1796637600000,
@@ -10681,7 +11566,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
     {
       "type": "snapshot",
       "snapshot": {
-        "protocolVersion": "7.0.0",
+        "protocolVersion": "8.0.0",
         "worldId": "wld_island",
         "epoch": "ep_01jf8yzz7q3m2w4k6t8v0b2n4p",
         "revision": 100,
@@ -10891,7 +11776,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
         },
         "blocks": {
           "revision": 0,
-          "fingerprint": "1d3f4f1efe5e436b"
+          "fingerprint": "c69d8b939535e816"
         }
       }
     },
@@ -11059,7 +11944,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
       "eventCursor": 42,
       "blocks": {
         "revision": 0,
-        "fingerprint": "1d3f4f1efe5e436b"
+        "fingerprint": "c69d8b939535e816"
       }
     },
     {
@@ -11159,14 +12044,14 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
       "eventCursor": 43,
       "blocks": {
         "revision": 0,
-        "fingerprint": "1d3f4f1efe5e436b"
+        "fingerprint": "c69d8b939535e816"
       }
     },
   ],
   "revision-gap": [
     {
       "type": "hello",
-      "protocolVersion": "7.0.0",
+      "protocolVersion": "8.0.0",
       "worldId": "wld_island",
       "epoch": "ep_01jf8yzz7q3m2w4k6t8v0b2n4p",
       "serverUnixMillis": 1796637600000,
@@ -11177,7 +12062,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
     {
       "type": "snapshot",
       "snapshot": {
-        "protocolVersion": "7.0.0",
+        "protocolVersion": "8.0.0",
         "worldId": "wld_island",
         "epoch": "ep_01jf8yzz7q3m2w4k6t8v0b2n4p",
         "revision": 100,
@@ -11387,7 +12272,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
         },
         "blocks": {
           "revision": 0,
-          "fingerprint": "1d3f4f1efe5e436b"
+          "fingerprint": "c69d8b939535e816"
         }
       }
     },

@@ -459,7 +459,7 @@ describe("convertIsland", { timeout: 60_000 }, () => {
     const w = world();
     const d = decoded();
     const kept = t.props.filter((p) => p.assetId !== "prop.bridge_span");
-    expect(kept.length).toBe(1446);
+    expect(kept.length).toBe(1478);
     expect(w.props.length).toBe(kept.length);
     kept.forEach((p, i) => {
       const x = Math.floor((p.x + 128) / 0.5), z = Math.floor((p.z + 128) / 0.5);
@@ -470,9 +470,9 @@ describe("convertIsland", { timeout: 60_000 }, () => {
 
   it("gives every prop a scenery id in export order", () => {
     const ids = world().props.map((p) => p.id);
-    expect(ids).toHaveLength(1446);
+    expect(ids).toHaveLength(1478);
     expect(ids[0]).toBe("scn_000001");
-    expect(ids.at(-1)).toBe("scn_001446");
+    expect(ids.at(-1)).toBe("scn_001478");
     ids.forEach((id, i) => expect(id).toBe(`scn_${String(i + 1).padStart(6, "0")}`));
     for (let i = 1; i < ids.length; i++) expect(ids[i]! > ids[i - 1]!).toBe(true);
     // The starting world carries no scenery state.
@@ -587,13 +587,21 @@ describe("convertIsland", { timeout: 60_000 }, () => {
         x >= min.x && x <= max.x && y >= min.y && y <= max.y && z >= min.z && z <= max.z), `script cell ${x},${y},${z}`).toBe(true);
     }
     const original = decoded();
+    const waterTop = Int16Array.from({ length: X * Z }, (_, i) => original.topWater(i % X, Math.floor(i / X)));
     for (const chunk of layered.chunks) {
+      const wet = chunk.wet === undefined ? null : decodeWet(chunk.wet);
       const after = decodeRuns(chunk.data, layered.materials.length);
       const cx = chunk.i % 32, cz = Math.floor(chunk.i / 32) % 32, cy = Math.floor(chunk.i / 1024);
       for (let y = 0; y < 16; y++) for (let z = 0; z < 16; z++) for (let x = 0; x < 16; x++) {
         const bx = cx * 16 + x, by = cy * 16 + y, bz = cz * 16 + z;
         const before = original.block(bx, by, bz);
-        const next = after[cellIndex(x, y, z)]!;
+        const i = cellIndex(x, y, z);
+        const next = after[i]!;
+        if (by <= waterTop[bx + X * bz]!) {
+          const isWet = wet !== null && ((wet[i >> 3]! >> (i & 7)) & 1) !== 0;
+          if (next !== before || isWet !== original.wet(bx, by, bz))
+            throw new Error(`changed water or bed at ${bx},${by},${bz}`);
+        }
         if (next === before) continue;
         if (rules.materials[before]!.category !== "ground" || rules.materials[next]!.category !== "ground")
           throw new Error(`geometry changed at ${bx},${by},${bz}`);

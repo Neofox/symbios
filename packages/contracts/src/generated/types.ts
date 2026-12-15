@@ -1334,6 +1334,13 @@ export interface EventPage {
  */
 export interface GeologyConfig {
   seed: number;
+  /**
+   * Ground materials that protect a whole column when on top. Disjoint from outcropSurfaces,
+   * all region surfaces and all deposit hosts.
+   */
+  fixedSurfaces: BlockMaterialSlug[];
+  /** Ground materials a matching deposit may replace at depth zero. */
+  outcropSurfaces: BlockMaterialSlug[];
   regions: GeologyRegion[];
   deposits: GeologyDeposit[];
   protected: GeologyBox[];

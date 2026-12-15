@@ -302,13 +302,24 @@ func cellAt(v *blocks.Volume, p c.Vec3) (Cell, bool) {
 	cell := Cell{int(math.Floor(x)), int(y), int(math.Floor(z))}
 	return cell, v.Inside(cell.X, cell.Y, cell.Z)
 }
+
+// blockCoordinate converts a block offset to metres. Round the offset
+// before adding the origin so a fused multiply-add cannot move an edge.
+func blockCoordinate(origin, offset, edge float64) float64 {
+	return origin + float64(offset*edge)
+}
+
 func (n *Navigation) ContactHeight(p Cell) float64 {
 	s := n.volume.Spec()
-	return s.Origin.Y + float64(p.Y)*s.BlockMeters
+	return blockCoordinate(s.Origin.Y, float64(p.Y), s.BlockMeters)
 }
 func (n *Navigation) Centre(p Cell) c.Vec3 {
 	s := n.volume.Spec()
-	return c.Vec3{X: s.Origin.X + (float64(p.X)+0.5)*s.BlockMeters, Y: n.ContactHeight(p), Z: s.Origin.Z + (float64(p.Z)+0.5)*s.BlockMeters}
+	return c.Vec3{
+		X: blockCoordinate(s.Origin.X, float64(p.X)+0.5, s.BlockMeters),
+		Y: n.ContactHeight(p),
+		Z: blockCoordinate(s.Origin.Z, float64(p.Z)+0.5, s.BlockMeters),
+	}
 }
 func (n *Navigation) Standable(p Cell) bool {
 	if !n.volume.Inside(p.X, p.Y, p.Z) {

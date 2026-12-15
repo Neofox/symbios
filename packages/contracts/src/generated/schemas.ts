@@ -4002,6 +4002,8 @@ export const schemaDocuments: Readonly<Record<string, object>> = {
         "additionalProperties": false,
         "required": [
           "seed",
+          "fixedSurfaces",
+          "outcropSurfaces",
           "regions",
           "deposits",
           "protected"
@@ -4011,6 +4013,24 @@ export const schemaDocuments: Readonly<Record<string, object>> = {
             "type": "integer",
             "minimum": 0,
             "maximum": 9007199254740991
+          },
+          "fixedSurfaces": {
+            "description": "Ground materials that protect a whole column when on top. Disjoint from outcropSurfaces, all region surfaces and all deposit hosts.",
+            "type": "array",
+            "maxItems": 64,
+            "uniqueItems": true,
+            "items": {
+              "$ref": "world-manifest.schema.json#/$defs/BlockMaterialSlug"
+            }
+          },
+          "outcropSurfaces": {
+            "description": "Ground materials a matching deposit may replace at depth zero.",
+            "type": "array",
+            "maxItems": 64,
+            "uniqueItems": true,
+            "items": {
+              "$ref": "world-manifest.schema.json#/$defs/BlockMaterialSlug"
+            }
           },
           "regions": {
             "type": "array",
@@ -4806,7 +4826,7 @@ export const schemaDocuments: Readonly<Record<string, object>> = {
     "properties": {
       "protocolVersion": {
         "$ref": "common.schema.json#/$defs/ProtocolVersion",
-        "pattern": "^7\\.0\\.0$"
+        "pattern": "^8\\.0\\.0$"
       },
       "bundleId": {
         "$ref": "lab-start.schema.json#/$defs/LabDigest"
@@ -6128,7 +6148,7 @@ export const schemaDocuments: Readonly<Record<string, object>> = {
       },
       "protocolVersion": {
         "$ref": "common.schema.json#/$defs/ProtocolVersion",
-        "pattern": "^7\\.0\\.0$"
+        "pattern": "^8\\.0\\.0$"
       },
       "bundleId": {
         "$ref": "#/$defs/LabDigest"
@@ -8395,7 +8415,7 @@ export const schemaDocuments: Readonly<Record<string, object>> = {
     "properties": {
       "protocolVersion": {
         "$ref": "common.schema.json#/$defs/ProtocolVersion",
-        "pattern": "^7\\.0\\.0$"
+        "pattern": "^8\\.0\\.0$"
       },
       "worldId": {
         "$ref": "common.schema.json#/$defs/WorldId"

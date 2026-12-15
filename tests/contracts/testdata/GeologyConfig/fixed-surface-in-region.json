@@ -1,0 +1,16 @@
+{
+  "seed": 42,
+  "fixedSurfaces": ["path"],
+  "outcropSurfaces": ["stone"],
+  "regions": [{
+    "id": "ridge", "surfaces": ["stone", "path"], "minY": 0, "maxY": 15,
+    "layers": [{ "material": "gravel", "minThickness": 1, "maxThickness": 3 }],
+    "base": "limestone"
+  }],
+  "deposits": [{
+    "id": "ridge.coal", "material": "coal", "hosts": ["limestone"],
+    "minDepth": 0, "maxDepth": 8, "count": 3, "minSize": 1, "maxSize": 6,
+    "exposedCount": 0, "attempts": 64
+  }],
+  "protected": []
+}

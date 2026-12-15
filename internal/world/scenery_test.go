@@ -261,7 +261,7 @@ func TestBundleValidatesScenery(t *testing.T) {
 
 	// The island: every prop has a kind and the kind agrees with the catalog.
 	b := islandBundle(t)
-	if len(b.props) != 1446 || len(b.manifest.Scenery) != 18 {
+	if len(b.props) != 1478 || len(b.manifest.Scenery) != 22 {
 		t.Fatalf("island: %d props, %d kinds", len(b.props), len(b.manifest.Scenery))
 	}
 	blocking := 0
@@ -275,12 +275,12 @@ func TestBundleValidatesScenery(t *testing.T) {
 		}
 	}
 	if blocking != 1104 {
-		t.Fatalf("island: %d blocking props, want 1104 (and 342 open)", blocking)
+		t.Fatalf("island: %d blocking props, want 1104 (and 374 open)", blocking)
 	}
-	if i, ok := b.propIndex("scn_001446"); !ok || i != 1445 {
-		t.Fatalf("propIndex(scn_001446) = %d, %v", i, ok)
+	if i, ok := b.propIndex("scn_001478"); !ok || i != 1477 {
+		t.Fatalf("propIndex(scn_001478) = %d, %v", i, ok)
 	}
-	if _, ok := b.propIndex("scn_001447"); ok {
+	if _, ok := b.propIndex("scn_001479"); ok {
 		t.Fatal("propIndex found an unknown id")
 	}
 }

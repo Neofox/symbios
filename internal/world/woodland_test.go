@@ -8,7 +8,7 @@ import (
 
 func TestW4WoodlandIndex(t *testing.T) {
 	s := islandState(t)
-	if len(s.plants.Records) != 1236 {
+	if len(s.plants.Records) != 1268 {
 		t.Fatal("missing woodland", len(s.plants.Records))
 	}
 	pine, ok := s.plant("scn_000232")
@@ -20,10 +20,27 @@ func TestW4WoodlandIndex(t *testing.T) {
 		t.Fatal("scripted clear", products, ms)
 	}
 	ix := s.plantSpace()
+	nav := blockNav(t, s)
 	var intents []growthIntent
 	for i, p := range s.plants.Records {
-		if j, ok := s.bundle.propIndex(c.SceneryID(p.ID)); ok && ix.boxes[i] != s.bundle.propBoxes[j] {
-			t.Error("changed opening collision", p.ID)
+		if j, ok := s.bundle.propIndex(c.SceneryID(p.ID)); ok {
+			want := s.bundle.propBoxes[j]
+			// Both short models fit in one layer. Their Field Lab stages
+			// reserve a second layer for growth over the same 2×2 base.
+			if p.Species == "flora.herb" || p.Species == "flora.mushroom" {
+				if want.blocking || want.max != (Cell{want.min.X + 1, want.min.Y, want.min.Z + 1}) {
+					t.Fatal("changed crop footprint", p.ID, want)
+				}
+				want.max.Y++
+				want.each(func(at Cell) {
+					if !s.placementBlocked(blockPos(int64(at.X), int64(at.Y), int64(at.Z))) || at.Y == want.min.Y && !nav.Standable(at) {
+						t.Errorf("%s: wrong crop occupancy at %v", p.ID, at)
+					}
+				})
+			}
+			if ix.boxes[i] != want {
+				t.Errorf("%s opening collision %+v, want %+v", p.ID, ix.boxes[i], want)
+			}
 		}
 		intents = append(intents, growthIntent{owner: p.ID, bed: cellOf(p.Support), box: ix.boxes[i]})
 		base := p.Support

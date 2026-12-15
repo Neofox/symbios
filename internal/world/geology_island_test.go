@@ -1,10 +1,13 @@
 package world
 
 import (
+	"crypto/sha256"
+	"fmt"
 	"slices"
 	"testing"
 
 	c "symbios/generated/go/contracts"
+	"symbios/internal/blocks"
 	bt "symbios/internal/blocks/blockstest"
 )
 
@@ -165,5 +168,45 @@ func TestW5IslandSeams(t *testing.T) {
 	}
 	if n := counts["gemstone"]; n == 0 || n >= min(counts["iron_ore"], counts["coal"], counts["salt"], counts["sulfur"]) {
 		t.Error("gemstone must be present and rarer than every other mineral")
+	}
+}
+
+// The digest comes from convertIsland before applyGeology. In z,x order,
+// each column starts with the number of cells up through its highest liquid
+// (zero if dry), then material and wet bytes from that liquid to bedrock.
+// island-blocks.test.ts also compares every such cell to the live template.
+func TestGeologyKeepsWaterBeds(t *testing.T) {
+	m, opening := bt.Island(t)
+	v, err := blocks.NewVolume(opening, m.Blocks)
+	if err != nil {
+		t.Fatal(err)
+	}
+	w, h, d := v.Size()
+	if h > 255 || len(opening.Materials) > 256 {
+		t.Fatal("island exceeds one-byte column height or material index")
+	}
+	sum := sha256.New()
+	column := make([]byte, 1+2*h)
+	for z := range d {
+		for x := range w {
+			y := h - 1
+			for y >= 0 && v.Category(v.At(x, y, z)) != c.BlockCategoryFluid {
+				y--
+			}
+			column[0] = byte(y + 1)
+			data := column[:1]
+			for ; y >= 0; y-- {
+				wet := byte(0)
+				if v.Wet(x, y, z) {
+					wet = 1
+				}
+				data = append(data, byte(v.At(x, y, z)), wet)
+			}
+			sum.Write(data)
+		}
+	}
+	const template = "69d89c43c8a4625b7cba216f19bda1ce5ef337d2e3104bcc154b164ed2d456a5"
+	if got := fmt.Sprintf("%x", sum.Sum(nil)); got != template {
+		t.Fatalf("liquid or bed changed: got %s, want template %s", got, template)
 	}
 }

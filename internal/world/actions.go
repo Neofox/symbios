@@ -194,7 +194,7 @@ func (ActionSystem) Dirty(*State) []int { return nil }
 // soil and inventories, and finishes commands.
 func (ActionSystem) Spec() SystemSpec {
 	all := []Facet{FacetEntities, FacetActions, FacetCommands, FacetBlocks, FacetLiquids, FacetScenery, FacetFields, FacetVegetation}
-	return SystemSpec{Version: 4, After: []string{"liquids", "vegetation", "resources"}, Reads: all, Writes: slices.Clone(all),
+	return SystemSpec{Version: 5, After: []string{"liquids", "vegetation", "resources"}, Reads: all, Writes: slices.Clone(all),
 		Emits: []string{"action_status_changed", "blocks_changed", "inventory_changed", "resource_changed"}}
 }
 
@@ -231,7 +231,8 @@ func (s *State) stepTimed(a *activeAction, out *StepOutput) bool {
 		return true
 	}
 	if rec.Outcome.Status == contracts.ActionStatusAccepted {
-		if a.Kind == contracts.ActionKindClear || a.Kind == contracts.ActionKindGather || a.Kind == contracts.ActionKindDig {
+		switch a.Kind {
+		case contracts.ActionKindClear, contracts.ActionKindGather, contracts.ActionKindDig, contracts.ActionKindBuildBlock:
 			if _, why := h.admit(s, actor, rec.Command); why != "" {
 				s.finishAction(a.CommandID, contracts.ActionStatusFailed, why, out)
 				return true
@@ -308,6 +309,12 @@ func (s *State) restoreActions(actions []activeAction) error {
 			materials := s.bundle.manifest.Blocks.Materials
 			if int(*m) >= len(materials) || !materials[*m].Diggable || a.DoneAt-a.AcceptedAt != s.ticksFor(int64(*materials[*m].DigMillis)) {
 				return fmt.Errorf("world: invalid dig material or duration for %s", a.CommandID)
+			}
+		}
+		if g := rec.Command.Action.GatherParams; g != nil {
+			durations, resolved := s.gatherDurations(*g)
+			if resolved && !slices.Contains(durations, a.DoneAt-a.AcceptedAt) {
+				return fmt.Errorf("world: invalid gather duration for %s", a.CommandID)
 			}
 		}
 		phase := contracts.ActionPhasePerform

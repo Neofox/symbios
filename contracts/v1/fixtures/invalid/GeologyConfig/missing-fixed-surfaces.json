@@ -1,0 +1,15 @@
+{
+  "description": "A geology config must declare its fixed surfaces, even when the list is empty.",
+  "expectPath": "",
+  "data": {
+    "seed": 42,
+    "outcropSurfaces": [],
+    "regions": [{
+      "id": "ridge", "surfaces": ["stone"], "minY": 0, "maxY": 15,
+      "layers": [{ "material": "gravel", "minThickness": 1, "maxThickness": 3 }],
+      "base": "limestone"
+    }],
+    "deposits": [],
+    "protected": []
+  }
+}

@@ -1,5 +1,7 @@
 {
   "seed": 42,
+  "fixedSurfaces": ["path"],
+  "outcropSurfaces": ["stone"],
   "regions": [{
     "id": "ridge",
     "surfaces": ["stone", "dirt"],

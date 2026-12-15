@@ -26,16 +26,31 @@ func (b *Bundle) compileSupplies() error {
 		if _, dup := b.supplies[rule.ItemType]; dup || rule.DurationMillis > int64(gather.MaxDurationMillis) {
 			return fmt.Errorf("world: duplicate resource supply or excessive gather duration for %s", rule.ItemType)
 		}
-		// Even in a world with no geology section, these items are finite.
-		switch rule.ItemType {
-		case "block.ore", "block.salt", "block.sulfur", "block.coal", "block.iron_ore", "block.gemstone":
-			if rule.Renewable {
-				return fmt.Errorf("world: mineral %s cannot renew", rule.ItemType)
-			}
+		if rule.Renewable && finiteItem(b.manifest, rule.ItemType) {
+			return fmt.Errorf("world: ground yield %s cannot renew", rule.ItemType)
 		}
 		b.supplies[rule.ItemType] = rule
 	}
 	return nil
+}
+
+// Any possible ground dig yield is finite, even without generated geology.
+// Supplies compile before material and soil validation.
+func finiteItem(m c.WorldManifest, item c.Slug) bool {
+	for _, mat := range m.Blocks.Materials {
+		if mat.Category != c.BlockCategoryGround || !mat.Diggable || mat.Yields == nil {
+			continue
+		}
+		if *mat.Yields == item {
+			return true
+		}
+		for _, profile := range m.Soil.Profiles {
+			if wet, ok := saturatedDigYield(profile); ok && wet == item && profile.Material == mat.Slug {
+				return true
+			}
+		}
+	}
+	return false
 }
 
 // One ordered entry per positive-rate node, including full ones. The

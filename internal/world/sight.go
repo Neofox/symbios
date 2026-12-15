@@ -9,8 +9,20 @@ import (
 // The eyes are 22 fine voxels above the feet in the four-block body.
 // Reach, vision range and distance ordering still use the feet.
 func (s *State) eyePosition(feet contracts.Vec3) contracts.Vec3 {
-	feet.Y += 2.75 * s.volume.Spec().BlockMeters
+	return eyePositionAt(s.volume.Spec(), feet)
+}
+
+func eyePositionAt(spec contracts.BlockVolumeSpec, feet contracts.Vec3) contracts.Vec3 {
+	feet.Y = blockCoordinate(feet.Y, 2.75, spec.BlockMeters)
 	return feet
+}
+
+// seesCell measures vision range from the feet to the cell centre, then
+// traces sight from the eyes through air and fluid.
+func (s *State) seesCell(actor *contracts.Entity, c Cell) bool {
+	feet := actor.Transform.Position
+	return blockInReach(feet, s.volume.Spec(), posOf(c), s.bundle.manifest.Perception.VisionRangeMeters) &&
+		s.lineOfSight(s.eyePosition(feet), c)
 }
 
 // Solid targets are visible at any exposed, eye-facing face centre.

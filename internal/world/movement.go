@@ -93,10 +93,10 @@ func (s *State) walkTarget(p *contracts.MoveToParams) (walkTarget, float64, cont
 		if err != nil {
 			return goal, 0, contracts.ActionReasonCodePreconditionFailed
 		}
-		goal.MinX = spec.Origin.X + float64(box.min.X)*spec.BlockMeters
-		goal.MaxX = spec.Origin.X + float64(box.max.X+1)*spec.BlockMeters
-		goal.MinZ = spec.Origin.Z + float64(box.min.Z)*spec.BlockMeters
-		goal.MaxZ = spec.Origin.Z + float64(box.max.Z+1)*spec.BlockMeters
+		goal.MinX = blockCoordinate(spec.Origin.X, float64(box.min.X), spec.BlockMeters)
+		goal.MaxX = blockCoordinate(spec.Origin.X, float64(box.max.X+1), spec.BlockMeters)
+		goal.MinZ = blockCoordinate(spec.Origin.Z, float64(box.min.Z), spec.BlockMeters)
+		goal.MaxZ = blockCoordinate(spec.Origin.Z, float64(box.max.Z+1), spec.BlockMeters)
 		if e.Construction != nil {
 			goal.Position.X = (goal.MinX + goal.MaxX) / 2
 			goal.Position.Z = (goal.MinZ + goal.MaxZ) / 2

@@ -5,10 +5,16 @@ package contracts
 // GeologyConfig: Build-time rules for the opening volume. Regions and deposits
 // run in declaration order with a seed independent of weather.
 type GeologyConfig struct {
-	Seed      int64            `json:"seed"`
-	Regions   []GeologyRegion  `json:"regions"`
-	Deposits  []GeologyDeposit `json:"deposits"`
-	Protected []GeologyBox     `json:"protected"`
+	Seed int64 `json:"seed"`
+	// FixedSurfaces: Ground materials that protect a whole column when on top.
+	// Disjoint from outcropSurfaces, all region surfaces and all deposit hosts.
+	FixedSurfaces []BlockMaterialSlug `json:"fixedSurfaces"`
+	// OutcropSurfaces: Ground materials a matching deposit may replace at depth
+	// zero.
+	OutcropSurfaces []BlockMaterialSlug `json:"outcropSurfaces"`
+	Regions         []GeologyRegion     `json:"regions"`
+	Deposits        []GeologyDeposit    `json:"deposits"`
+	Protected       []GeologyBox        `json:"protected"`
 }
 
 // SchemaName returns the contract name used for validation.

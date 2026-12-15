@@ -80,7 +80,10 @@ func groundPlans(seed uint64, end c.Tick) ([]*vegetationRun, error) {
 	region := island.Geology.Regions[0]
 	region.Surfaces = []c.BlockMaterialSlug{"grass"}
 	region.Layers[0].Material = "w5_peat"
-	l.manifest.Geology = &c.GeologyConfig{Seed: island.Geology.Seed, Regions: []c.GeologyRegion{region}, Deposits: []c.GeologyDeposit{}, Protected: []c.GeologyBox{}}
+	l.manifest.Geology = &c.GeologyConfig{
+		Seed: island.Geology.Seed, FixedSurfaces: []c.BlockMaterialSlug{}, OutcropSurfaces: []c.BlockMaterialSlug{},
+		Regions: []c.GeologyRegion{region}, Deposits: []c.GeologyDeposit{}, Protected: []c.GeologyBox{},
+	}
 	layered, err := world.GenerateGeology(l.manifest, start.AssetManifest, l.start, base.Entities)
 	if err != nil {
 		return nil, err
@@ -143,7 +146,7 @@ func checkGround(plans []*vegetationRun, seed uint64) error {
 	if err != nil {
 		return err
 	}
-	if sum := digest(raw); sum != "9d3ff7b60749157e333063d1f15fae90055050cede9810788705bd565c6c90d1" {
+	if sum := digest(raw); sum != "fa4ca5336473515689625ef85fb166a958b7a0d8206a3d7790c8daf3ca17ea5c" {
 		return fmt.Errorf("changed ground design: %s", sum)
 	}
 	return nil

@@ -174,6 +174,83 @@ func TestDigClearsWetExplicitly(t *testing.T) {
 	requireIndexRebuilt(t, s)
 }
 
+func TestBuildNeedsSight(t *testing.T) {
+	const actor = "ent_000001"
+	stone := stack("block.stone", 1)
+	target := buildAction(stone.ItemType, 8, 3, 6)
+	// From (8,3,8), the column in z=7 screens the target centre and
+	// both eye-facing faces of a solid in the same cell.
+	screen := func(t testing.TB, s *State) {
+		stampTerrain(t, s, cellWrite{C: Cell{8, 3, 7}, M: bt.Stone}, cellWrite{C: Cell{8, 4, 7}, M: bt.Stone})
+	}
+	for _, tc := range []struct {
+		name     string
+		hidden   bool
+		occupied bool
+		want     contracts.ActionReasonCode
+	}{
+		{"hidden air", true, false, contracts.ActionReasonCodeUnknownTarget},
+		{"hidden solid", true, true, contracts.ActionReasonCodeUnknownTarget},
+		{"visible air", false, false, ""},
+		{"visible solid", false, true, contracts.ActionReasonCodeCellNotEmpty},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			s := workWorld(t)
+			setItems(t, s, actor, stone)
+			if tc.hidden {
+				screen(t, s)
+			}
+			if tc.occupied {
+				stampTerrain(t, s, cellWrite{C: Cell{8, 3, 6}, M: bt.Stone})
+			}
+			o := s.SubmitAction(workCommand(s, "cmd_buildsight", target), &StepOutput{})
+			if tc.want == "" {
+				requireOutcome(t, o, contracts.ActionStatusAccepted, "")
+			} else {
+				requireOutcome(t, o, contracts.ActionStatusRejected, tc.want)
+			}
+		})
+	}
+	t.Run("out of vision but within reach", func(t *testing.T) {
+		s := workWorldWith(t, func(m *contracts.WorldManifest, _ *contracts.AssetManifest) { m.Perception.VisionRangeMeters = 1 })
+		setItems(t, s, actor, stone)
+		o := s.SubmitAction(workCommand(s, "cmd_buildsight", target), &StepOutput{})
+		requireOutcome(t, o, contracts.ActionStatusRejected, contracts.ActionReasonCodeUnknownTarget)
+	})
+	t.Run("through water", func(t *testing.T) {
+		s := damWorld(t, "pool")
+		// The ray from the bank crosses water in layers 4 and 3
+		// before reaching the bottom layer of the pool.
+		placeCreature(t, s, actor, Cell{30, 5, 31})
+		buildCell(t, s, LiquidSystem{}, actor, Cell{29, 2, 31}, stone.ItemType)
+	})
+	t.Run("beside the body", func(t *testing.T) {
+		s := workWorld(t)
+		setItems(t, s, actor, stone)
+		buildCell(t, s, LiquidSystem{}, actor, Cell{8, 3, 7}, stone.ItemType)
+	})
+	for _, phase := range []string{"start", "completion"} {
+		t.Run("lost sight at "+phase, func(t *testing.T) {
+			s := workWorld(t)
+			setItems(t, s, actor, stone)
+			cmd := workCommand(s, "cmd_buildsight", target)
+			requireOutcome(t, s.SubmitAction(cmd, &StepOutput{}), contracts.ActionStatusAccepted, "")
+			if phase == "completion" {
+				for done := s.actions[0].DoneAt; s.Tick < done-1; {
+					stepActions(t, s)
+				}
+				requireOutcome(t, outcomeOf(t, s, cmd.CommandID), contracts.ActionStatusRunning, "")
+			}
+			screen(t, s)
+			out := stepActions(t, s)
+			requireOutcome(t, outcomeOf(t, s, cmd.CommandID), contracts.ActionStatusFailed, contracts.ActionReasonCodeUnknownTarget)
+			if len(out.Events) != 1 || !slices.Equal(items(s, actor), []contracts.ItemStack{stone}) || s.volume.At(8, 3, 6) != bt.Air {
+				t.Fatal("obscured build changed inventory or terrain")
+			}
+		})
+	}
+}
+
 func TestBuildBlockCompletes(t *testing.T) {
 	s := workWorld(t)
 	setItems(t, s, "ent_000001", stack("block.stone", 1))
@@ -370,6 +447,7 @@ func TestBuildRefusals(t *testing.T) {
 	for _, c := range []Cell{{8, 1, 6}, {7, 1, 6}, {9, 1, 6}, {8, 1, 5}, {8, 1, 7}, {8, 2, 6}} {
 		writeCell(s, c, bt.Air)
 	}
+	placeCreature(t, s, "ent_000001", Cell{8, 3, 7}) // Look down from the rim of the opening.
 	requireOutcome(t, s.SubmitAction(workCommand(s, "cmd_build0010", buildAction("block.stone", 8, 1, 6)), &StepOutput{}), contracts.ActionStatusAccepted, "")
 }
 

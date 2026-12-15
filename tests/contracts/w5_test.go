@@ -2,11 +2,15 @@ package contracts_test
 
 import (
 	"encoding/json/v2"
+	"fmt"
 	"os"
 	"slices"
+	"strings"
 	"testing"
 
 	"symbios/generated/go/contracts"
+	bt "symbios/internal/blocks/blockstest"
+	"symbios/internal/world"
 )
 
 func TestW5InstalledManifests(t *testing.T) {
@@ -19,8 +23,8 @@ func TestW5InstalledManifests(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if manifest.ProtocolVersion != "7.0.0" {
-			t.Errorf("%s protocol = %s, want 7.0.0", world, manifest.ProtocolVersion)
+		if manifest.ProtocolVersion != "8.0.0" {
+			t.Errorf("%s protocol = %s, want 8.0.0", world, manifest.ProtocolVersion)
 		}
 		var gather, clear contracts.ActionTargetKind
 		for _, action := range manifest.Actions {
@@ -69,6 +73,27 @@ func TestW5Boundary(t *testing.T) {
 	manifest["geology"] = geo
 	check("WorldManifest", manifest, true)
 
+	for _, field := range []string{"fixedSurfaces", "outcropSurfaces"} {
+		t.Run(field, func(t *testing.T) {
+			original := geo[field]
+			defer func() { geo[field] = original }()
+			delete(geo, field)
+			check("WorldManifest", manifest, false)
+			for _, invalid := range [][]string{{"rock", "rock"}, {"block.rock"}} {
+				geo[field] = invalid
+				check("WorldManifest", manifest, false)
+			}
+			names := make([]string, 65)
+			for i := range names {
+				names[i] = fmt.Sprintf("rock_%d", i)
+			}
+			for _, n := range []int{0, 64, 65} {
+				geo[field] = names[:n]
+				check("WorldManifest", manifest, n <= 64)
+			}
+		})
+	}
+
 	regions := geo["regions"].([]any)
 	geo["regions"] = []any{}
 	check("WorldManifest", manifest, false)
@@ -89,4 +114,30 @@ func TestW5Boundary(t *testing.T) {
 	check("ObservedEntity", berry, true)
 	berry["products"] = slices.Repeat(product, 9)
 	check("ObservedEntity", berry, false)
+}
+
+// This fixture is valid JSON Schema. Its error depends on other fields.
+func TestW5GeologyFixedSurfaceInRegion(t *testing.T) {
+	raw, err := os.ReadFile("testdata/GeologyConfig/fixed-surface-in-region.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	g, err := contracts.Decode[contracts.GeologyConfig](raw)
+	if err != nil {
+		t.Fatal(err)
+	}
+	m, opening := bt.Island(t)
+	m.Geology = &g
+	raw, err = os.ReadFile("../../assets/runtime/manifest.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	catalog, err := contracts.Decode[contracts.AssetManifest](raw)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, err = world.NewBundle(m, catalog, opening, strings.Repeat("0", 64))
+	if err == nil || !strings.Contains(err.Error(), "ridge") || !strings.Contains(err.Error(), "path") {
+		t.Fatalf("expected an error naming the region and fixed surface, got %v", err)
+	}
 }

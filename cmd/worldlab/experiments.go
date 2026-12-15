@@ -320,8 +320,13 @@ func experimentFor(name, arm string) (data runtime.WorldData, in runtime.LabInpu
 		}
 		l.set(12, 5, 12, "air")
 		l.set(12, 4, 12, "gravel")
+		// The gardener sees both recesses from the east rim. Walk back
+		// before flooding so the gardener displaces no water on the rim.
+		spawn := l.entities[0].Transform.Position
+		l.entities[0].Transform.Position = l.feet(14, 6, 12)
 		build(1, 13, 3, 12, "block.plank")
 		build(21, 17, 4, 12, "block.plank")
+		command(41, walkTo(spawn.X, spawn.Y, spawn.Z))
 		storm(0, 3000, 300)
 		storm(3000, 7800, 1000)
 	case "wetland":

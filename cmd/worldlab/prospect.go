@@ -338,6 +338,8 @@ type audit struct {
 	*trip
 	log      io.Writer
 	next     int
+	pending  []c.LabCommand
+	checked  c.CommandID // lab command IDs are unique within a trip
 	expected deposits
 	balance  stock
 	before   int64
@@ -348,6 +350,7 @@ type audit struct {
 // against a separate ledger, then against inventory and the source itself.
 func (a *audit) visit(s *world.State, events []c.WorldEvent) error {
 	if s.Tick == 0 {
+		a.pending = a.inputs.Commands
 		a.balance = carried(s.Entity(a.actor))
 		if a.digs != nil || a.data.Manifest.WorldID == "wld_scarcity" {
 			ground, err := depositCensus(s, a.data.Manifest, nil)
@@ -385,6 +388,7 @@ func (a *audit) visit(s *world.State, events []c.WorldEvent) error {
 	cmd := entry.Command
 	action := cmd.Action
 	g := action.GatherParams
+	entityGather := g != nil && g.TargetEntityID != nil
 	if s.Tick+1 == entry.SubmitTick {
 		if d := action.DigParams; d != nil {
 			obs, err := world.Observe(s, a.actor)
@@ -392,25 +396,36 @@ func (a *audit) visit(s *world.State, events []c.WorldEvent) error {
 				return err
 			}
 			mat := a.material(d.Cell)
-			if obs.Tick != cmd.ObservedTick || !slices.ContainsFunc(obs.Blocks.Nearby, func(b c.ObservedBlock) bool { return b.B == d.Cell && b.Material == mat }) {
+			if !slices.ContainsFunc(obs.Blocks.Nearby, func(b c.ObservedBlock) bool { return b.B == d.Cell && b.Material == mat }) {
 				return fmt.Errorf("no pre-command sighting for %s %v", mat, d.Cell)
 			}
 			fmt.Fprintf(a.log, "sighting tick=%d feet=%v %s %v\n", obs.Tick, obs.Blocks.Cell, mat, d.Cell)
+			a.checked = cmd.CommandID
 		}
-		if g != nil && g.TargetEntityID != nil {
+		if entityGather {
 			if a.scarcity != nil {
 				a.before = a.scarcity.twigs
 			} else {
 				a.before = s.Entity(*g.TargetEntityID).Resource.Quantity
 			}
+			a.checked = cmd.CommandID
 		}
 	}
-	if s.Tick == entry.SubmitTick {
-		raw, err := c.Encode(entry)
+	// Admission can coincide with the preceding walk's terminal event.
+	// Check every submission even when next still points to that walk.
+	for len(a.pending) > 0 && a.pending[0].SubmitTick == s.Tick {
+		due := a.pending[0]
+		gather := due.Command.Action.GatherParams
+		needsSighting := due.Command.Action.DigParams != nil || gather != nil && gather.TargetEntityID != nil
+		if needsSighting && a.checked != due.Command.CommandID {
+			return fmt.Errorf("no pre-command sighting for %s", due.Command.CommandID)
+		}
+		raw, err := c.Encode(due)
 		if err != nil {
 			return err
 		}
 		fmt.Fprintln(a.log, string(raw))
+		a.pending = a.pending[1:]
 	}
 	if len(events) == 0 {
 		return nil
@@ -479,7 +494,7 @@ func (a *audit) visit(s *world.State, events []c.WorldEvent) error {
 	if m := action.MoveToParams; m != nil && actor.Transform.Position != *m.Position {
 		return fmt.Errorf("did not reach %v", *m.Position)
 	}
-	if g != nil && g.TargetEntityID != nil && (a.scarcity == nil || !a.scarcity.lost) {
+	if entityGather && (a.scarcity == nil || !a.scarcity.lost) {
 		id := *g.TargetEntityID
 		after := s.Entity(id).Resource.Quantity
 		if a.before-after != delta[*g.ItemType] {

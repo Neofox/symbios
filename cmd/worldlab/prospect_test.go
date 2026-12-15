@@ -124,6 +124,58 @@ func TestW5Prospect(t *testing.T) {
 	}
 }
 
+func TestProspectChecksEverySighting(t *testing.T) {
+	// Use the small oak plot with a complete prospect cut near the walker.
+	l, err := scarcityPlot(20261207)
+	if err != nil {
+		t.Fatal(err)
+	}
+	l.manifest.WorldID, l.start.WorldID = "wld_prospect", "wld_prospect"
+	l.manifest.Geology = nil
+	l.set(9, 12, 14, "coal")
+	for x := 10; x <= 12; x++ {
+		l.set(x, 12, 16, "iron_ore")
+	}
+	d, err := l.build()
+	if err != nil {
+		t.Fatal(err)
+	}
+	// The one-cell walks finish on ticks 65 and 405. The preceding coal
+	// sighting must not count for either subsequent command.
+	for _, tc := range []struct {
+		name                 string
+		dig, gather, skipped c.Tick
+	}{
+		{"dig on arrival", 65, 407, 65},
+		{"dig", 66, 407, 66},
+		{"entity gather on arrival", 67, 405, 405},
+		{"entity gather", 67, 406, 406},
+		{"replay", 67, 407, 0},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			tr := trip{data: d, actor: islandWalker, checkpoint: 66, end: 450}
+			tr.dig(1, c.ObservedBlock{B: bed(9, 12, 14), Material: "coal"})
+			tr.add(60, walkTo(-2.25, 4, -0.75), nil)
+			for i := range 3 {
+				tr.dig(tc.dig+100*c.Tick(i), c.ObservedBlock{B: bed(10+i, 12, 16), Material: "iron_ore"})
+			}
+			tr.add(400, walkTo(-2.75, 4, -0.75), nil)
+			tr.add(tc.gather, harvestEntity(oak, twig, 1), stock{twig: 1})
+			err := tr.prove(io.Discard)
+			if tc.skipped == 0 {
+				if err != nil {
+					t.Fatal(err)
+				}
+				return
+			}
+			want := fmt.Sprintf("tick %d: no pre-command sighting", tc.skipped)
+			if err == nil || !strings.Contains(err.Error(), want) {
+				t.Fatalf("got %v, want %q", err, want)
+			}
+		})
+	}
+}
+
 func TestW5GatherTrip(t *testing.T) {
 	var log bytes.Buffer
 	if err := run([]string{"geology", "-case", "gather", "-seed", "20261207"}, &log); err != nil {

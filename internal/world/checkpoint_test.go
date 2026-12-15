@@ -89,7 +89,7 @@ func TestCheckpointCarriesScheduleProtocolAndCursor(t *testing.T) {
 	}
 	wantJSON := []map[string]any{
 		{"name": "liquids", "version": 8.0, "cadence": 5.0, "phase": 0.0},
-		{"name": "actions", "version": 4.0, "cadence": 1.0, "phase": 0.0},
+		{"name": "actions", "version": 5.0, "cadence": 1.0, "phase": 0.0},
 	}
 	if !reflect.DeepEqual(head.Schedule, wantJSON) {
 		t.Fatalf("saved schedule %v, want %v", head.Schedule, wantJSON)
@@ -98,7 +98,7 @@ func TestCheckpointCarriesScheduleProtocolAndCursor(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got, want := r.schedule, []ScheduleEntry{{"liquids", 8, 5, 0}, {"actions", 4, 1, 0}}; !reflect.DeepEqual(got, want) {
+	if got, want := r.schedule, []ScheduleEntry{{"liquids", 8, 5, 0}, {"actions", 5, 1, 0}}; !reflect.DeepEqual(got, want) {
 		t.Fatalf("restored schedule %v, want %v", got, want)
 	}
 	if r.DurableCursor() != 42 {
@@ -261,12 +261,12 @@ func TestKernelRefusesAChangedSchedule(t *testing.T) {
 					t.Errorf("error %q does not name %s", err, w)
 				}
 			}
-			if want := []ScheduleEntry{{"liquids", 8, 5, 0}, {"actions", 4, 1, 0}}; !reflect.DeepEqual(r.schedule, want) {
+			if want := []ScheduleEntry{{"liquids", 8, 5, 0}, {"actions", 5, 1, 0}}; !reflect.DeepEqual(r.schedule, want) {
 				t.Errorf("a refused kernel rewrote the schedule: %v", r.schedule)
 			}
 		})
 	}
-	for i, version := range []uint32{3, 3} {
+	for i, version := range []uint32{3, 4} {
 		prior := slices.Clone(saved.schedule)
 		prior[i].Version = version
 		name := prior[i].Name
@@ -367,4 +367,91 @@ func TestW5DigCheckpoint(t *testing.T) {
 	stale := requireRestores(t, fork, "stale target before start")
 	stepActions(t, stale)
 	requireOutcome(t, outcomeOf(t, stale, dig.CommandID), contracts.ActionStatusFailed, contracts.ActionReasonCodePreconditionFailed)
+}
+
+func TestRestoreGatherDuration(t *testing.T) {
+	const plant = "scn_000001"
+	const entity = "ent_000030"
+	reject := func(t *testing.T, s *State, what string) {
+		t.Helper()
+		raw, err := s.MarshalCheckpoint()
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := RestoreCheckpoint(raw, s.bundle); err == nil || !strings.Contains(err.Error(), "gather") {
+			t.Errorf("%s: expected gather refusal, got %v", what, err)
+		}
+	}
+
+	node := logNode(entity, 0)
+	node.Resource.Quantity = 1
+	nodes := nodeWorld(t, 100, node, workCreature("ent_000001", 8, 8))
+	for _, tc := range []struct {
+		name       string
+		s          *State
+		action     contracts.ActionParams
+		wrongTicks contracts.Tick
+		wrongItem  *contracts.Slug
+	}{
+		{"named plant", gatherTree(t), gatherEntity(entity, "food.nut", 1), 7, nil},                                 // sap time, then ambiguous selection
+		{"adopted plant", harvestWorld(t), pickProduct(plant, "material.sap"), 6, new(contracts.Slug("block.log"))}, // clear only
+		{"static prop", workWorld(t), gatherAction("scn_000002"), 4, new(contracts.Slug("food.nut"))},
+		{"resource node", nodes, gatherEntity(entity, "", 0), 7, new(contracts.Slug("block.ore"))}, // other supply
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			s := tc.s
+			stepActions(t, s) // nonzero admission tick
+			cmd := workCommand(s, "cmd_gathercost", tc.action)
+			requireOutcome(t, s.SubmitAction(cmd, &StepOutput{}), "accepted", "")
+			stepActions(t, s)
+			r := requireRestores(t, s, "running gather")
+			r.actions[0].DoneAt = r.actions[0].AcceptedAt + tc.wrongTicks
+			reject(t, r, "wrong duration")
+			s.Commands.mut(cmd.CommandID).Command.Action.GatherParams.ItemType = tc.wrongItem
+			reject(t, s, "impossible selection")
+		})
+	}
+
+	for _, tc := range []struct {
+		name   string
+		stage  contracts.GrowthStage
+		reason contracts.ActionReasonCode
+	}{
+		{"expired fruit", "mature", "depleted"},
+		{"withered", "withered", "depleted"},
+		{"cleared", "", "already_cleared"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			s := harvestWorld(t)
+			bindTestKernel(t, s, ActionSystem{})
+			cmd := workCommand(s, "cmd_stalefruit", pickProduct(plant, "food.nut"))
+			requireOutcome(t, s.SubmitAction(cmd, &StepOutput{}), "accepted", "")
+			if tc.stage == "" {
+				requireSoilStep(t, s.clearPlant(plant))
+			} else {
+				p := &s.plants.Records[0]
+				if tc.stage == "withered" {
+					p.AgeMS = s.bundle.species[p.Species].MaxAgeMs - 1
+				} else {
+					p.ProgressPermille = 1000
+				}
+				requireSoilStep(t, s.vegetationStep(&StepOutput{}))
+				if got := s.plants.Records[0].Stage; got != tc.stage {
+					t.Fatalf("crop stage %s, want %s", got, tc.stage)
+				}
+			}
+			r := requireRestores(t, s, tc.name)
+			stepActions(t, r)
+			requireOutcome(t, outcomeOf(t, r, cmd.CommandID), "failed", tc.reason)
+			if len(items(r, cmd.CreatureID)) != 0 || r.plants.pools != s.plants.pools || r.plants.plantFlows != s.plants.plantFlows {
+				t.Fatal("stale gather moved stock")
+			}
+			s.actions[0].DoneAt++
+			if tc.stage == "" {
+				requireRestores(t, s, "unresolved owner within the action maximum")
+			} else {
+				reject(t, s, "wrong duration after stock loss")
+			}
+		})
+	}
 }
