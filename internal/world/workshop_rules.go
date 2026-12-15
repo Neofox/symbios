@@ -347,6 +347,9 @@ func (b *Bundle) checkRecipe(r c.Recipe) error {
 	if (station.Mode == c.StationModeProcessing) != (r.ProcessMillis != nil) {
 		return fmt.Errorf("processing time must match station mode")
 	}
+	if r.ProcessMillis != nil && !b.canCollectBatch(r.Outputs) {
+		return fmt.Errorf("cannot collect processing outputs in any legal pack")
+	}
 	var heat, fuelPoints int64
 	if r.HeatRequired != nil {
 		heat = *r.HeatRequired

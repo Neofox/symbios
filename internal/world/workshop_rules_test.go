@@ -371,3 +371,44 @@ func TestW6Catalog(t *testing.T) {
 		})
 	}
 }
+
+func TestW6CollectibleBatches(t *testing.T) {
+	for _, tc := range []struct {
+		name                                 string
+		quantity, limit, maxStack, selfBonus int64
+		extraBonuses                         []int64
+		fits                                 bool
+	}{
+		{"hard stack cap", 65, 1, 32, 63, nil, false},
+		{"own bonus at hard cap", 64, 1, 32, 63, nil, true},
+		{"base slots", 17, 1, 32, 0, nil, false},
+		{"manifest stack limit", 33, 100, 2, 0, nil, false},
+		{"bag needs its own slot", 18, 1, 32, 0, []int64{2}, false},
+		{"bag gives one net slot", 17, 1, 32, 0, []int64{2}, true},
+		{"two different bags", 20, 1, 32, 0, []int64{3, 3}, true},
+		{"same bag never counted twice", 19, 1, 32, 2, nil, false},
+		{"choose largest bonus first", 63, 1, 32, 0, []int64{2, 48}, true},
+		{"bag exceeds slot ceiling", 64, 1, 32, 0, []int64{63}, false},
+		{"bag exceeds unit ceiling", 10000, 500, 500, 0, []int64{8}, false},
+		{"bag fills last unit", 9999, 500, 500, 0, []int64{8}, true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			err := bundleError(t, func(m *c.WorldManifest, cat *c.AssetManifest) {
+				catalogExample(m, cat)
+				m.Inventory.MaxStack = tc.maxStack
+				result := c.ItemRule{ItemType: "test.result", StackLimit: &tc.limit}
+				if tc.selfBonus != 0 {
+					result.SlotBonus = &tc.selfBonus
+				}
+				m.Workshop.Items = append(m.Workshop.Items, result)
+				for i, n := range tc.extraBonuses {
+					m.Workshop.Items = append(m.Workshop.Items, c.ItemRule{ItemType: c.Slug(fmt.Sprintf("test.bag%d", i)), SlotBonus: &n})
+				}
+				m.Recipes[2].Outputs = []c.ItemStack{stack(result.ItemType, tc.quantity)}
+			})
+			if (err == nil) != tc.fits || err != nil && !strings.Contains(err.Error(), "cannot collect") {
+				t.Fatalf("collectible=%t, got %v", tc.fits, err)
+			}
+		})
+	}
+}

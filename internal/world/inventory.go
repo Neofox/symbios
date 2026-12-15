@@ -85,6 +85,36 @@ func (b *Bundle) pack(totals []contracts.ItemStack) ([]contracts.ItemStack, bool
 	return items, int64(len(items)) <= b.capacityFor(items)
 }
 
+// A processing station cannot discard a paid batch. Check the best
+// possible pickup at bundle load with the same packing rules as play.
+func (b *Bundle) canCollectBatch(outputs []contracts.ItemStack) bool {
+	totals := sumByType(nil, 1, outputs)
+	if _, ok := b.pack(totals); ok {
+		return true
+	}
+
+	// Each extra bonus costs one slot and one unit. For any number of
+	// extras, the largest distinct bonuses give the most room. A bonus on
+	// an output already applies, even if it fills several stacks.
+	var extras []contracts.ItemRule
+	for _, rule := range b.manifest.Workshop.Items {
+		if rule.SlotBonus != nil && *rule.SlotBonus > 1 && !slices.ContainsFunc(outputs, func(st contracts.ItemStack) bool { return st.ItemType == rule.ItemType }) {
+			extras = append(extras, rule)
+		}
+	}
+	slices.SortFunc(extras, func(a, b contracts.ItemRule) int { return cmp.Compare(*b.SlotBonus, *a.SlotBonus) })
+	for _, rule := range extras {
+		if len(totals) == maxInventorySlots {
+			break
+		}
+		totals = sumByType(totals, 1, []contracts.ItemStack{{ItemType: rule.ItemType, Quantity: 1}})
+		if _, ok := b.pack(totals); ok {
+			return true
+		}
+	}
+	return false
+}
+
 // itemCount is the total quantity of item held; nil holds nothing.
 func itemCount(inv *contracts.Inventory, item contracts.Slug) int64 {
 	var n int64
