@@ -1,0 +1,219 @@
+package world
+
+import (
+	"bufio"
+	"bytes"
+	"compress/flate"
+	"encoding/binary"
+	"encoding/json/v2"
+	"hash/crc32"
+	"reflect"
+	"strings"
+	"testing"
+
+	"symbios/generated/go/contracts"
+)
+
+func envelopeFixture() (checkpointHeader, []section) {
+	h := checkpointHeader{
+		Version: 15, Protocol: contracts.CurrentProtocolVersion, Bundle: testBundleID,
+		Tick: 3001, EventCursor: 42, Schedule: []ScheduleEntry{{"liquids", 8, 5, 0}},
+	}
+	var sections []section
+	for _, tag := range envelopeTags {
+		sections = append(sections, section{tag, []byte{tag, 0, 255}})
+	}
+	return h, sections
+}
+
+func TestEnvelopeRoundTrip(t *testing.T) {
+	h, sections := envelopeFixture()
+	sections[len(sections)-1].body = bytes.Repeat([]byte{0, 255, 0, 1}, 1<<16)
+	b, err := encodeEnvelope(h, sections)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !bytes.HasPrefix(b, []byte("SYMB\x0f")) || !bytes.Contains(b, []byte(`"tick":3001`)) || len(b) >= 16<<10 {
+		t.Fatalf("expected format 15, a readable header and a compressed body (%d bytes)", len(b))
+	}
+	// Lower the byte ceiling to test both sides without a 256 MiB fixture.
+	if _, _, err := readEnvelope(b, nil, len(b)-1); err == nil || !strings.Contains(err.Error(), "too large") {
+		t.Fatalf("accepted stored size over limit: %v", err)
+	}
+	if _, _, err := readEnvelope(b, nil, len(b)); err == nil || !strings.Contains(err.Error(), "length") {
+		t.Fatalf("accepted expansion over limit: %v", err)
+	}
+	again, err := encodeEnvelope(h, sections)
+	if err != nil || !bytes.Equal(b, again) {
+		t.Fatalf("unstable encoding: %v", err)
+	}
+	got, decoded, err := decodeEnvelope(b)
+	if err != nil || !reflect.DeepEqual(got, h) || len(decoded) != len(sections) {
+		t.Fatalf("got %+v, %d sections: %v", got, len(decoded), err)
+	}
+	for _, s := range sections {
+		if !bytes.Equal(s.body, decoded[s.tag]) {
+			t.Fatalf("changed section %d", s.tag)
+		}
+	}
+
+	// A state saved before binding a kernel has a nil schedule. It must
+	// still carry an explicit empty array and explicit zero counters.
+	h.Schedule, h.Tick, h.EventCursor = nil, 0, 0
+	b, err = encodeEnvelope(h, sections)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, _, err = decodeEnvelope(b)
+	if err != nil || got.Schedule == nil || len(got.Schedule) != 0 || got.Tick != 0 || got.EventCursor != 0 {
+		t.Fatalf("empty schedule: %+v, %v", got, err)
+	}
+}
+
+// Build intentional corruptions with a correct checksum. Otherwise none
+// of the tests below the checksum boundary exercise their target checks.
+func frameEnvelope(t testing.TB, header, compressed []byte) []byte {
+	t.Helper()
+	b := binary.AppendUvarint([]byte("SYMB"), 15)
+	b = binary.AppendUvarint(b, uint64(len(header)))
+	b = append(b, header...)
+	b = append(b, compressed...)
+	return binary.LittleEndian.AppendUint32(b, crc32.ChecksumIEEE(b))
+}
+
+func deflateTestBody(t testing.TB, body []byte) []byte {
+	t.Helper()
+	var buf bytes.Buffer
+	w, err := flate.NewWriter(&buf, flate.NoCompression)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := w.Write(body); err != nil {
+		t.Fatal(err)
+	}
+	if err := w.Close(); err != nil {
+		t.Fatal(err)
+	}
+	return buf.Bytes()
+}
+
+func TestEnvelopeRejects(t *testing.T) {
+	h, sections := envelopeFixture()
+	header, err := json.Marshal(h)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var raw []byte
+	for _, s := range sections {
+		raw = binary.AppendUvarint(append(raw, s.tag), uint64(len(s.body)))
+		raw = append(raw, s.body...)
+	}
+	compressed := deflateTestBody(t, raw)
+	valid := frameEnvelope(t, header, compressed)
+	if _, _, err := decodeEnvelope(valid); err != nil {
+		t.Fatal(err)
+	}
+	reject := func(name string, b []byte, want string) {
+		t.Helper()
+		if _, _, err := decodeEnvelope(b); err == nil || !strings.Contains(err.Error(), want) {
+			t.Errorf("%s: got %v, want error containing %q", name, err, want)
+		}
+	}
+	for i := range valid {
+		if _, _, err := decodeEnvelope(valid[:i]); err == nil {
+			t.Fatalf("accepted truncation at byte %d", i)
+		}
+	}
+	for i := range valid {
+		valid[i] ^= 1
+		if _, _, err := decodeEnvelope(valid); err == nil {
+			t.Fatalf("accepted flipped bit at byte %d", i)
+		}
+		valid[i] ^= 1
+	}
+	reject("magic", []byte("bad!"), "magic")
+	reject("previous version", []byte("SYMB\x0e"), "version 14")
+	reject("overlong version", []byte("SYMB\x8f\x00"), "version")
+	reject("padded file", append(bytes.Clone(valid), 0), "checksum")
+	reject("padded stream", frameEnvelope(t, header, append(bytes.Clone(compressed), 0)), "trailing")
+	reject("second stream", frameEnvelope(t, header, append(bytes.Clone(compressed), compressed...)), "trailing")
+	reject("truncated stream", frameEnvelope(t, header, compressed[:len(compressed)-1]), "checkpoint")
+	reject("oversize header", frameEnvelope(t, bytes.Repeat([]byte{' '}, 65537), compressed), "header")
+
+	for _, tc := range []struct{ field, replacement, want string }{
+		{`"version":15`, `"version":14`, "version 14"},
+		{string(contracts.CurrentProtocolVersion), "2.9.0", "protocol"},
+		{testBundleID, "short", "bundle"},
+		{`"tick":3001,`, "", "header"},
+		{`"tick":3001`, `"tick":null`, "header"},
+		{`"tick":3001`, `"tick":-1`, "tick"},
+		{`"eventCursor":42,`, "", "header"},
+		{`"eventCursor":42`, `"eventCursor":null`, "header"},
+		{`"eventCursor":42`, `"eventCursor":9007199254740992`, "cursor"},
+		{`"schedule":[{"name":"liquids","version":8,"cadence":5,"phase":0}]`, `"schedule":null`, "header"},
+		{`"phase":0`, `"phase":null`, "header"},
+		{`"tick":3001`, `"tick":3001,"tick":0`, "header"},
+		{`"tick":3001`, `"tick":3001,"extra":0`, "header"},
+	} {
+		bad := bytes.Replace(header, []byte(tc.field), []byte(tc.replacement), 1)
+		reject(tc.field, frameEnvelope(t, bad, nil), tc.want)
+	}
+	// No DEFLATE stream: a bundle mismatch must still be named first.
+	other := &Bundle{bundleID: strings.Repeat("a", 64)}
+	if _, _, err := decodeEnvelopeForBundle(frameEnvelope(t, header, nil), other); err == nil || !strings.Contains(err.Error(), "original bundle") {
+		t.Fatalf("wrong bundle: %v", err)
+	}
+
+	rejectRaw := func(name string, body []byte, want string) {
+		t.Helper()
+		reject(name, frameEnvelope(t, header, deflateTestBody(t, body)), want)
+	}
+	last := len(raw) - 5
+	rejectRaw("unknown", []byte{255, 0}, "section")
+	rejectRaw("duplicate", append(bytes.Clone(raw[:5]), raw...), "section")
+	rejectRaw("missing", raw[:last], "section")
+	rejectRaw("reordered", raw[5:], "section")
+	rejectRaw("extra", append(bytes.Clone(raw), 0), "trailing")
+	rejectRaw("past end", raw[:len(raw)-1], "length")
+	rejectRaw("large declaration, no data", binary.AppendUvarint([]byte{raw[0]}, maxEnvelopeBytes-10), "length")
+	rejectRaw("oversize", binary.AppendUvarint(raw[:last+1:last+1], ^uint64(0)), "length")
+	rejectRaw("overlong length", []byte{raw[0], 0x83, 0}, "length")
+	rejectRaw("overflow", append([]byte{raw[0]}, bytes.Repeat([]byte{0xff}, 10)...), "length")
+
+	if _, err := encodeEnvelope(h, sections[1:]); err == nil {
+		t.Error("wrote incomplete envelope")
+	}
+	sections[1].tag = sections[0].tag
+	if _, err := encodeEnvelope(h, sections); err == nil {
+		t.Error("wrote duplicate section")
+	}
+}
+
+func FuzzDecodeEnvelope(f *testing.F) {
+	h, sections := envelopeFixture()
+	valid, err := encodeEnvelope(h, sections)
+	if err != nil {
+		f.Fatal(err)
+	}
+	var raw []byte
+	for _, s := range sections {
+		raw = binary.AppendUvarint(append(raw, s.tag), uint64(len(s.body)))
+		raw = append(raw, s.body...)
+	}
+	f.Add(raw)
+	f.Add(valid)
+	f.Add([]byte("SYMB\x0e"))
+	f.Add([]byte("SYMB\x0f\xff"))
+	f.Fuzz(func(t *testing.T, data []byte) {
+		_, _, _ = decodeEnvelope(data)
+		// Exercise section framing independently of DEFLATE.
+		_, _ = decodeSections(bufio.NewReader(bytes.NewReader(data)), maxEnvelopeBytes)
+		// Exercise the header and inflater behind the checksum too.
+		if len(data) >= 4 {
+			b := bytes.Clone(data)
+			n := len(b) - 4
+			binary.LittleEndian.PutUint32(b[n:], crc32.ChecksumIEEE(b[:n]))
+			_, _, _ = decodeEnvelope(b)
+		}
+	})
+}
