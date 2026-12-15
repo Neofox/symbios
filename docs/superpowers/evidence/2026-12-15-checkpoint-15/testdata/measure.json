@@ -1,0 +1,5 @@
+{
+  "Replace": {
+    "internal/world/candidate_checkpoints_test.go": "docs/superpowers/evidence/2026-12-15-checkpoint-15/testdata/world/measure_test.go"
+  }
+}

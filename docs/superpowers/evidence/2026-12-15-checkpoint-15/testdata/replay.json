@@ -1,0 +1,6 @@
+{
+  "Replace": {
+    "internal/world/light_trial.go": "docs/superpowers/evidence/2026-12-15-checkpoint-15/testdata/world/light.go",
+    "cmd/worldlab/year_resume_test.go": "docs/superpowers/evidence/2026-12-15-checkpoint-15/testdata/worldlab/year_resume_test.go"
+  }
+}
