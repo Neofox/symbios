@@ -132,7 +132,7 @@ func TestW6Personal(t *testing.T) {
 					if _, err := c.Encode(cmd); err != nil {
 						t.Fatal(err)
 					}
-					if ms, why := s.checkPersonal(s.Entity(id), cmd); ms != 0 || why != "insufficient_resources" {
+					if ms, why := (activeAction{}).admitPersonal(s, s.Entity(id), cmd); ms != 0 || why != "insufficient_resources" {
 						t.Errorf("%s got %d ms and %s", item, ms, why)
 					}
 					requireOutcome(t, s.SubmitAction(cmd, &StepOutput{}), "rejected", "insufficient_resources")
@@ -429,7 +429,7 @@ func TestW6Personal(t *testing.T) {
 		for i, target := range []c.EntityID{"ent_000010", "ent_999999"} {
 			p := c.ActionParams{EatParams: &c.EatParams{TargetEntityID: &target}}
 			cmd := workCommand(s, fmt.Sprintf("cmd_fooddark%d", i), p)
-			if ms, why := s.checkPersonal(s.Entity(id), cmd); ms != 0 || why != "unknown_target" {
+			if ms, why := (activeAction{}).admitPersonal(s, s.Entity(id), cmd); ms != 0 || why != "unknown_target" {
 				t.Fatal(ms, why)
 			}
 			requireOutcome(t, s.SubmitAction(cmd, &StepOutput{}), "rejected", "unknown_target")
@@ -483,7 +483,7 @@ func TestW6Personal(t *testing.T) {
 		s := personalWorld(t)
 		s.Entity(id).Transform.Position = c.Vec3{X: 6, Y: 1.5, Z: 3}
 		cmd := workCommand(s, "cmd_exactlook", c.ActionParams{InspectParams: &c.InspectParams{TargetEntityID: seat}})
-		if ms, why := s.checkPersonal(s.Entity(id), cmd); why != "" || ms != 1000 {
+		if ms, why := (activeAction{}).admitPersonal(s, s.Entity(id), cmd); why != "" || ms != 1000 {
 			t.Fatal(ms, why)
 		}
 		s.Entity(id).Transform.Position.X += 0.0001

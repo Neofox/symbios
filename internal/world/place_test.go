@@ -157,6 +157,7 @@ func TestW6Placement(t *testing.T) {
 	t.Run("limits", testPlacementLimits)
 	t.Run("simultaneous", testPlacementRace)
 	t.Run("named stem", testPlacementNamedStem)
+	t.Run("insert", testPlacementInsert)
 	t.Run("restore", testPlacementRestore)
 	t.Run("edits", testPlacementEdits)
 	t.Run("flood", testPlacementFlood)
@@ -303,6 +304,46 @@ func testPlacementNamedStem(t *testing.T) {
 	requireRestores(t, s, "placement after retirement")
 	if s.Insert(owner) == nil {
 		t.Fatal("reinserted named stem through a placed object")
+	}
+}
+
+func testPlacementInsert(t *testing.T) {
+	s, cmd := placementWorld(t)
+	cmd.Action.PlaceParams.Rotation = 1 // x=15..17, z=13..14
+	requireOutcome(t, runAction(t, s, cmd), "completed", "")
+	crate := workCrate()
+	crate.ID = "ent_testcrate"
+	crate.Transform.Position = c.Vec3{X: 9, Y: 1.5, Z: 7.5} // corner overlaps (17,3,14)
+	for _, e := range []c.Entity{workCreature("ent_testbody", 17, 14), crate} {
+		before := hash(t, s)
+		if err := s.Insert(e); err == nil || hash(t, s) != before {
+			t.Errorf("insertion of %s must fail without mutation", e.ID)
+		}
+	}
+
+	// A walkable object reserves its footprint for building only.
+	s = workWorldWith(t, func(m *c.WorldManifest, cat *c.AssetManifest) {
+		placementCatalog(m, cat)
+		for i := range cat.Assets {
+			if cat.Assets[i].AssetID == "test.tile" {
+				cat.Assets[i].BlocksNavigation = false
+			}
+		}
+	})
+	tile, _, why := s.bundle.placementShape(c.PlaceParams{ItemType: "test.tile", Cell: blockPos(17, 3, 14)})
+	if why != "" {
+		t.Fatal(why)
+	}
+	tile.ID = "ent_testtile"
+	if err := s.Insert(tile); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.Insert(workCreature("ent_testbody", 17, 14)); err != nil {
+		t.Fatal(err)
+	}
+	requireRestores(t, s, "walking through decoration")
+	if err := s.Insert(crate); err == nil {
+		t.Error("prop overlaps walkable decoration")
 	}
 }
 

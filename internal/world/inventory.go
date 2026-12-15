@@ -139,9 +139,9 @@ func (s *State) planTransfer(e *contracts.Entity, take, add []contracts.ItemStac
 	return items, changes, ""
 }
 
-// Both building and placing spend one unit. Losing the last item of
-// a type can take away its slot bonus, so counting it is insufficient.
-func (s *State) planPlacementDebit(actor *contracts.Entity, item contracts.Slug) ([]contracts.ItemStack, []contracts.InventoryChangedEvent, contracts.ActionReasonCode) {
+// Losing the last item of a type can take away its slot bonus. Check
+// the resulting pack even for an action that only spends one unit.
+func (s *State) planDebitOne(actor *contracts.Entity, item contracts.Slug) ([]contracts.ItemStack, []contracts.InventoryChangedEvent, contracts.ActionReasonCode) {
 	return s.planTransfer(actor, []contracts.ItemStack{{ItemType: item, Quantity: 1}}, nil)
 }
 

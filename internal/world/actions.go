@@ -40,11 +40,7 @@ type actionHandler struct {
 func (a activeAction) handler() (actionHandler, bool) {
 	switch a.Kind {
 	case contracts.ActionKindInspect, contracts.ActionKindEat, contracts.ActionKindDrink, contracts.ActionKindRest, contracts.ActionKindSleep, contracts.ActionKindWait:
-		admit := (*State).checkPersonal
-		if a.Drink != nil {
-			admit = a.admitPersonal
-		}
-		return actionHandler{admit: admit, complete: a.completePersonal, target: a.personalTarget}, true
+		return actionHandler{admit: a.admitPersonal, complete: a.completePersonal, target: a.personalTarget}, true
 	case contracts.ActionKindMoveTo:
 		return actionHandler{admit: admitMove}, true
 	case contracts.ActionKindCraft:

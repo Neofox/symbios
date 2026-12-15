@@ -21,18 +21,11 @@ func craftStacks(r c.Recipe, p c.CraftParams) (take, add []c.ItemStack) {
 
 func admitCraft(s *State, actor *c.Entity, cmd c.ActionCommand) (int64, c.ActionReasonCode) {
 	p := *cmd.Action.CraftParams
-	var visible []c.ObservedEntity
+	var stations map[c.EntityID]*c.Entity
 	if p.StationEntityID != nil {
-		visible = s.visibleEntities(*actor)
+		stations = s.craftStations(actor, s.visibleEntities(*actor), cmd.CommandID)
 	}
-	r, why := s.craftOffer(actor, p, visible, cmd.CommandID)
-	if why != "" {
-		return 0, why
-	}
-	if p.CollectLoadID != nil {
-		return processingCollectMillis, ""
-	}
-	return s.bundle.toolMillis(c.ActionKindCraft, r.RecipeID, p.ToolItemType, int64(r.DurationMillis)), ""
+	return s.craftOffer(actor, p, stations, nil)
 }
 
 func completeCraft(s *State, actor *c.Entity, cmd c.ActionCommand, out *StepOutput) c.ActionReasonCode {

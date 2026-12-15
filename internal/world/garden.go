@@ -112,7 +112,7 @@ func (s *State) planGarden(actor *c.Entity, a c.ActionParams) (c.BlockPos, []c.I
 			return bed, nil, nil, why
 		}
 	}
-	items, changes, why := s.planTransfer(actor, []c.ItemStack{{ItemType: item, Quantity: 1}}, nil)
+	items, changes, why := s.planDebitOne(actor, item)
 	return bed, items, changes, why
 }
 
@@ -205,7 +205,7 @@ func (s *State) canPlantNearby(actor *c.Entity, nearby []c.ObservedBlock) bool {
 		if !ok || rule.SeedSpecies == nil {
 			continue
 		}
-		if _, _, why := s.planTransfer(actor, []c.ItemStack{{ItemType: item.ItemType, Quantity: 1}}, nil); why != "" {
+		if _, _, why := s.planDebitOne(actor, item.ItemType); why != "" {
 			continue
 		}
 		for _, b := range nearby {
@@ -223,7 +223,7 @@ func (s *State) canPlantNearby(actor *c.Entity, nearby []c.ObservedBlock) bool {
 }
 
 func (s *State) wateringTargets(actor *c.Entity, visible []c.ObservedEntity, nearby []c.ObservedBlock) ([]c.EntityID, bool) {
-	if _, _, why := s.planTransfer(actor, []c.ItemStack{{ItemType: waterItem, Quantity: 1}}, nil); why != "" {
+	if _, _, why := s.planDebitOne(actor, waterItem); why != "" {
 		return nil, false
 	}
 	targets := []c.EntityID{}

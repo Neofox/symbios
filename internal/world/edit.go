@@ -266,7 +266,7 @@ func (s *State) checkBuild(actor *contracts.Entity, cmd contracts.ActionCommand)
 	if !ok {
 		return buildPlan{}, contracts.ActionReasonCodeNotPlaceable
 	}
-	items, changes, why := s.planPlacementDebit(actor, p.ItemType)
+	items, changes, why := s.planDebitOne(actor, p.ItemType)
 	if why != "" {
 		return buildPlan{}, why
 	}

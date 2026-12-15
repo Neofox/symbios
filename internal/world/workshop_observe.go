@@ -9,7 +9,7 @@ import (
 
 // visible already ranks pivots by squared distance and ID. Keep that
 // order throughout, including when two distances display identically.
-func (s *State) workshopView(actor *c.Entity, visible []c.ObservedEntity) c.WorkshopView {
+func (s *State) workshopView(actor *c.Entity, visible []c.ObservedEntity) (c.WorkshopView, []c.EntityID) {
 	view := c.WorkshopView{
 		LightPermille: s.workLight(actor),
 		Recipes:       []c.RecipeOffer{}, Pickups: []c.ReadyPickup{},
@@ -30,18 +30,19 @@ func (s *State) workshopView(actor *c.Entity, visible []c.ObservedEntity) c.Work
 				continue
 			}
 			// Placing the last capacity-granting object may overfill the pack.
-			if _, _, why := s.planPlacementDebit(actor, obj.ItemType); why == "" {
+			if _, _, why := s.planDebitOne(actor, obj.ItemType); why == "" {
 				view.Objects = append(view.Objects, obj.ItemType)
 			}
 		}
 		slices.Sort(view.Objects)
 	}
 	if _, ok := s.actionDefinition(c.ActionKindCraft); !ok {
-		return view
+		return view, nil
 	}
 
 	// Admission uses the same reach, identity and reservation checks.
 	stations := s.craftStations(actor, visible, "")
+	usable := make(map[c.EntityID]bool)
 	idle := make(map[c.Slug][]c.EntityID)
 	for _, v := range visible {
 		e := stations[v.EntityID]
@@ -60,7 +61,8 @@ func (s *State) workshopView(actor *c.Entity, visible []c.ObservedEntity) c.Work
 			p := c.CraftParams{RecipeID: e.Job.RecipeID, StationEntityID: &e.ID, CollectLoadID: &e.Job.LoadCommandID}
 			// A full pack can prevent collection, but the paid pickup
 			// remains recognizable at this station.
-			if _, why := s.craftOfferAtLight(actor, p, stations, &view.LightPermille); why == "" || why == c.ActionReasonCodeInventoryFull {
+			if _, why := s.craftOffer(actor, p, stations, &view.LightPermille); why == "" || why == c.ActionReasonCodeInventoryFull {
+				usable[e.ID] = why == ""
 				view.Pickups = append(view.Pickups, c.ReadyPickup{StationEntityID: e.ID, RecipeID: p.RecipeID, LoadCommandID: *p.CollectLoadID})
 			}
 		}
@@ -80,8 +82,11 @@ func (s *State) workshopView(actor *c.Entity, visible []c.ObservedEntity) c.Work
 			// Check tool, light and transfer once for this recipe.
 			p.StationEntityID = &ids[0]
 		}
-		if _, why := s.craftOfferAtLight(actor, p, stations, &view.LightPermille); why != "" {
+		if _, why := s.craftOffer(actor, p, stations, &view.LightPermille); why != "" {
 			continue
+		}
+		for _, id := range ids {
+			usable[id] = true
 		}
 		view.Recipes = append(view.Recipes, c.RecipeOffer{
 			RecipeID: r.RecipeID, Inputs: slices.Clone(r.Inputs), Outputs: slices.Clone(r.Outputs),
@@ -89,36 +94,19 @@ func (s *State) workshopView(actor *c.Entity, visible []c.ObservedEntity) c.Work
 		})
 	}
 	slices.SortFunc(view.Recipes, func(a, b c.RecipeOffer) int { return cmp.Compare(a.RecipeID, b.RecipeID) })
-	return view
-}
 
-// A target is a station for at least one visible offer or pickup.
-// Several recipes may share a station. Preserve the observation order.
-func (s *State) craftTargets(actor *c.Entity, view *c.WorkshopView, visible []c.ObservedEntity) []c.EntityID {
-	ids := make(map[c.EntityID]bool)
-	for _, offer := range view.Recipes {
-		for _, id := range offer.StationEntityIDs {
-			ids[id] = true
-		}
-	}
-	for _, pickup := range view.Pickups {
-		// Only capacity can still block an observed pickup. Recheck
-		// the whole credit without requiring the original inputs.
-		recipe, _ := s.recipe(pickup.RecipeID)
-		if _, _, why := s.planTransfer(actor, nil, recipe.Outputs); why == "" {
-			ids[pickup.StationEntityID] = true
-		}
-	}
+	// Several recipes may share a station. Publish each usable target
+	// once in the original distance order, excluding blocked pickups.
 	out := []c.EntityID{}
 	for _, v := range visible {
-		if ids[v.EntityID] {
+		if usable[v.EntityID] {
 			out = append(out, v.EntityID)
 			if len(out) == maxActionTargets {
 				break
 			}
 		}
 	}
-	return out
+	return view, out
 }
 
 // Bare hands suffice unless the compiled group requires a retained tool.

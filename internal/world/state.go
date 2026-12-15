@@ -152,6 +152,15 @@ func (s *State) Insert(e contracts.Entity) error {
 		return err
 	}
 	if e.Kind != contracts.EntityKindFlora {
+		if e.PlacedItemType == nil {
+			box, creature, err := s.obstacleBox(&e)
+			if err != nil {
+				return err
+			}
+			if s.intersectsPlaced(box, creature) {
+				return fmt.Errorf("world: %s overlaps a placed object", e.ID)
+			}
+		}
 		rate, err := s.bundle.resourceRate(&e)
 		if err != nil {
 			return err
@@ -173,7 +182,7 @@ func (s *State) Insert(e contracts.Entity) error {
 	// incoming pivot because the entity is not yet in the state.
 	sp := s.bundle.species[p.Species]
 	box := s.stageBox(e.Transform.Position, p.Support, p.Rotation, p.AssetID, sp.stages[p.Stage])
-	if len(s.plants.Records) >= 32768 || slices.ContainsFunc(s.plantSpace().boxes, box.intersects) || s.intersectsPlaced(box) {
+	if len(s.plants.Records) >= 32768 || slices.ContainsFunc(s.plantSpace().boxes, box.intersects) || s.intersectsPlaced(box, false) {
 		return fmt.Errorf("world: no stem space for %s", e.ID)
 	}
 	added := plantStock{s.plants.AddedMass, s.plants.AddedNutrients}

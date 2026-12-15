@@ -33,6 +33,23 @@ func catalogExample(m *c.WorldManifest, _ *c.AssetManifest) {
 }
 
 func TestW6Catalog(t *testing.T) {
+	t.Run("field items also yielded by blocks", func(t *testing.T) {
+		m, _ := flatInputs(32)
+		m.Blocks.Materials[0].Yields = ptr(c.Slug("material.mud"))
+		m.Blocks.Materials[1].Yields = ptr(c.Slug("seed.carrot"))
+		items := flatWorkshop(m.Blocks).Items
+		for _, slug := range []c.Slug{"material.mud", "seed.carrot"} {
+			count := 0
+			for _, item := range items {
+				if item.ItemType == slug {
+					count++
+				}
+			}
+			if count != 1 {
+				t.Errorf("got %d entries for %s", count, slug)
+			}
+		}
+	})
 	t.Run("tool and station count once on a path", func(t *testing.T) {
 		b, err := workBundle(t, catalogExample)
 		if err != nil {

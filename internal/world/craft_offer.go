@@ -65,42 +65,40 @@ func (s *State) craftStations(actor *c.Entity, visible []c.ObservedEntity, own c
 // craftOffer is shared by observation and action checks. The visible list
 // has already been ranked and capped. Only a known, otherwise possible
 // transfer can reveal that the pack is full.
-func (s *State) craftOffer(actor *c.Entity, p c.CraftParams, visible []c.ObservedEntity, own c.CommandID) (c.Recipe, c.ActionReasonCode) {
-	var stations map[c.EntityID]*c.Entity
-	if p.StationEntityID != nil {
-		stations = s.craftStations(actor, visible, own)
-	}
-	return s.craftOfferAtLight(actor, p, stations, nil)
-}
-
 // Observation samples light once for the entire catalog. Admission and
 // timed rechecks sample it on demand for the selected recipe.
-func (s *State) craftOfferAtLight(actor *c.Entity, p c.CraftParams, stations map[c.EntityID]*c.Entity, light *int64) (c.Recipe, c.ActionReasonCode) {
+func (s *State) craftOffer(actor *c.Entity, p c.CraftParams, stations map[c.EntityID]*c.Entity, light *int64) (int64, c.ActionReasonCode) {
 	if id := p.StationEntityID; id != nil && stations[*id] == nil {
-		return c.Recipe{}, c.ActionReasonCodeUnknownTarget
+		return 0, c.ActionReasonCodeUnknownTarget
 	}
 	r, ok := s.craftBinding(p, s.Tick)
 	if !ok {
-		return c.Recipe{}, c.ActionReasonCodeUnknownTarget
+		return 0, c.ActionReasonCodeUnknownTarget
 	}
+	ms := int64(processingCollectMillis)
 	if p.CollectLoadID == nil {
-		if _, why := s.toolDuration(actor, c.ActionKindCraft, r.RecipeID, p.ToolItemType, int64(r.DurationMillis)); why != "" {
-			return c.Recipe{}, c.ActionReasonCodeUnknownTarget
+		var why c.ActionReasonCode
+		ms, why = s.toolDuration(actor, c.ActionKindCraft, r.RecipeID, p.ToolItemType, int64(r.DurationMillis))
+		if why != "" {
+			return 0, c.ActionReasonCodeUnknownTarget
 		}
 		if r.MinLightPermille != nil && light == nil {
 			light = new(s.workLight(actor))
 		}
 		if r.MinLightPermille != nil && *light < *r.MinLightPermille {
-			return c.Recipe{}, c.ActionReasonCodeUnknownTarget
+			return 0, c.ActionReasonCodeUnknownTarget
 		}
 	}
 	take, add := craftStacks(r, p)
 	if !s.fields.fitsConsumption(waterAmountML(take)) {
-		return c.Recipe{}, c.ActionReasonCodeUnknownTarget
+		return 0, c.ActionReasonCodeUnknownTarget
 	}
 	_, _, why := s.planTransfer(actor, take, add)
 	if why == c.ActionReasonCodeInsufficientResources {
-		return c.Recipe{}, c.ActionReasonCodeUnknownTarget
+		return 0, c.ActionReasonCodeUnknownTarget
 	}
-	return r, why
+	if why != "" {
+		return 0, why
+	}
+	return ms, ""
 }

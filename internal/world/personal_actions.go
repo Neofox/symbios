@@ -140,11 +140,7 @@ func (s *State) planServing(actor *c.Entity, kind c.ActionKind, item c.Slug) ([]
 	if !s.bundle.serving(kind, item) || item == waterItem && !s.fields.fitsConsumption(1000) {
 		return nil, nil, c.ActionReasonCodePreconditionFailed
 	}
-	return s.planTransfer(actor, []c.ItemStack{{ItemType: item, Quantity: 1}}, nil)
-}
-
-func (s *State) checkPersonal(actor *c.Entity, cmd c.ActionCommand) (int64, c.ActionReasonCode) {
-	return (activeAction{}).admitPersonal(s, actor, cmd)
+	return s.planDebitOne(actor, item)
 }
 
 func (a activeAction) admitPersonal(s *State, actor *c.Entity, cmd c.ActionCommand) (int64, c.ActionReasonCode) {
@@ -232,15 +228,19 @@ func (a activeAction) checkMarker(s *State, actor *c.Entity, v c.ObservedEntity)
 	return c.ActionReasonCodeUnknownTarget
 }
 
+func (a activeAction) drinkSource(d *c.DrinkParams) *c.WaterSource {
+	if a.Drink != nil {
+		return a.Drink // pinned when the marker was accepted
+	}
+	if d != nil {
+		return d.Source
+	}
+	return nil
+}
+
 func (a activeAction) personalTarget(s *State, cmd c.ActionCommand) *c.Vec3 {
-	if d := cmd.Action.DrinkParams; d != nil {
-		src := d.Source
-		if a.Drink != nil {
-			src = a.Drink
-		}
-		if src != nil {
-			return new(blockCentreOf(s.volume.Spec(), src.Cell))
-		}
+	if src := a.drinkSource(cmd.Action.DrinkParams); src != nil {
+		return new(blockCentreOf(s.volume.Spec(), src.Cell))
 	}
 	return nil
 }
@@ -271,10 +271,7 @@ func (a activeAction) completePersonal(s *State, actor *c.Entity, cmd c.ActionCo
 	case p.DrinkParams != nil:
 		d := p.DrinkParams
 		if d.ItemType == nil {
-			src := d.Source
-			if a.Drink != nil {
-				src = a.Drink
-			}
+			src := a.drinkSource(d)
 			slot, why := s.checkDraw(actor, *src, c.ActionKindDrink)
 			if why != "" {
 				return why

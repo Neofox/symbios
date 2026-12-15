@@ -45,7 +45,7 @@ func flatInputs(size int) (contracts.WorldManifest, contracts.AssetManifest) {
 // The field fixtures also use mud and the carrot profile.
 func flatWorkshop(blocks contracts.BlockRules) contracts.WorkshopRules {
 	rules := contracts.WorkshopRules{
-		Items: []contracts.ItemRule{{ItemType: "material.mud"}, {ItemType: "seed.carrot"}},
+		Items: []contracts.ItemRule{},
 		Tools: []contracts.ToolRule{}, Stations: []contracts.StationRule{}, Objects: []contracts.ObjectRule{},
 	}
 	seen := make(map[contracts.Slug]bool)
@@ -55,6 +55,8 @@ func flatWorkshop(blocks contracts.BlockRules) contracts.WorkshopRules {
 			seen[item] = true
 		}
 	}
+	add("material.mud")
+	add("seed.carrot")
 	for _, mat := range blocks.Materials {
 		if mat.Placeable {
 			add(contracts.Slug("block." + mat.Slug))

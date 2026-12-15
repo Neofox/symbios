@@ -55,7 +55,7 @@ func (s *State) planPlacement(actor *c.Entity, p c.PlaceParams) (c.Entity, c.Act
 	if !s.roomForObject(p.ItemType) {
 		return c.Entity{}, c.ActionReasonCodePlacementBlocked
 	}
-	_, _, why = s.planPlacementDebit(actor, p.ItemType)
+	_, _, why = s.planDebitOne(actor, p.ItemType)
 	if why != "" {
 		return c.Entity{}, why
 	}
@@ -89,27 +89,33 @@ func (s *State) checkObstacles(box blockBox, existing c.EntityID) c.ActionReason
 		if id == existing || e.Kind == c.EntityKindFlora {
 			continue
 		}
-		if feet, ok := s.feetOf(e); ok {
-			// A creature may later walk through non-blocking decor.
-			if existing != "" && !box.blocking {
-				continue
-			}
-			if box.intersects(blockBox{min: feet, max: Cell{feet.X, feet.Y + 3, feet.Z}}) {
-				return c.ActionReasonCodePlacementBlocked
-			}
-		} else if other, err := s.bundle.entityBox(*e); err != nil || box.intersects(other) {
+		other, creature, err := s.obstacleBox(e)
+		if err != nil || box.excludes(other, creature && existing != "") {
 			return c.ActionReasonCodePlacementBlocked
 		}
 	}
 	return ""
 }
 
-// Explicitly inserted stems must respect construction boxes just as
-// natural growth does in reserveGrowth.
-func (s *State) intersectsPlaced(box blockBox) bool {
+func (s *State) obstacleBox(e *c.Entity) (blockBox, bool, error) {
+	if feet, ok := s.feetOf(e); ok {
+		return blockBox{min: feet, max: Cell{feet.X, feet.Y + 3, feet.Z}}, true, nil
+	}
+	box, err := s.bundle.entityBox(*e)
+	return box, false, err
+}
+
+// Only a walking creature may share space with existing nonblocking decor.
+// New placement must clear even that creature.
+func (box blockBox) excludes(other blockBox, walking bool) bool {
+	return (box.blocking || !walking) && box.intersects(other)
+}
+
+// Insertion must respect existing constructions just as restore does.
+func (s *State) intersectsPlaced(box blockBox, walking bool) bool {
 	for _, id := range s.order {
 		if e := s.entities[id]; e.PlacedItemType != nil {
-			if placed, err := s.bundle.entityBox(*e); err != nil || placed.intersects(box) {
+			if placed, err := s.bundle.entityBox(*e); err != nil || placed.excludes(box, walking) {
 				return true
 			}
 		}
@@ -197,7 +203,7 @@ func completePlace(s *State, actor *c.Entity, cmd c.ActionCommand, out *StepOutp
 	if why != "" {
 		return why
 	}
-	items, changes, why := s.planPlacementDebit(actor, p.ItemType)
+	items, changes, why := s.planDebitOne(actor, p.ItemType)
 	if why != "" {
 		return why
 	}

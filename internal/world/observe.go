@@ -78,8 +78,9 @@ func observe(s *State, id contracts.EntityID) (contracts.Observation, observeCos
 	obs.Scenery, cost.Props = s.observedScenery(&self)
 	obs.Water, cost.WaterColumns = s.observedWater(from, feet)
 	banks := s.projectWaterSources(e, obs.Water)
-	obs.Workshop = new(s.workshopView(e, visible))
-	obs.AvailableActions = s.availableActions(e, &obs, banks)
+	workshop, stations := s.workshopView(e, visible)
+	obs.Workshop = &workshop
+	obs.AvailableActions = s.availableActions(e, &obs, banks, stations)
 	return obs, cost, nil
 }
 
@@ -484,7 +485,7 @@ func (s *State) placeable(actor *contracts.Entity) []contracts.Slug {
 		if _, ok := materialForItem(s.bundle.manifest.Blocks, it.ItemType); !ok || slices.Contains(out, it.ItemType) {
 			continue
 		}
-		if _, _, why := s.planPlacementDebit(actor, it.ItemType); why == "" {
+		if _, _, why := s.planDebitOne(actor, it.ItemType); why == "" {
 			out = append(out, it.ItemType)
 		}
 	}
@@ -502,7 +503,7 @@ func ImplementsAction(kind contracts.ActionKind) bool {
 // Keep dig/build and scenery capabilities for multi-step decisions, even
 // with no immediate target. A dig may yield the block to build. The
 // individual choices always come from this capped observation.
-func (s *State) availableActions(actor *contracts.Entity, obs *contracts.Observation, banks []contracts.WaterBodyID) []contracts.AvailableAction {
+func (s *State) availableActions(actor *contracts.Entity, obs *contracts.Observation, banks []contracts.WaterBodyID, stations []contracts.EntityID) []contracts.AvailableAction {
 	visible, nearby := obs.VisibleEntities, obs.Blocks.Nearby
 	out := []contracts.AvailableAction{}
 	for _, kind := range contracts.ActionKindValues {
@@ -515,7 +516,7 @@ func (s *State) availableActions(actor *contracts.Entity, obs *contracts.Observa
 		case contracts.ActionKindPlace:
 			usable = len(obs.Workshop.Objects) > 0
 		case contracts.ActionKindCraft:
-			targets = s.craftTargets(actor, obs.Workshop, visible)
+			targets = stations
 			usable = len(obs.Workshop.Recipes) > 0 || len(targets) > 0
 		case contracts.ActionKindPlant:
 			usable = s.canPlantNearby(actor, nearby)
