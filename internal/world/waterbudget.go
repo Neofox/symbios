@@ -218,8 +218,8 @@ type fieldWithdrawal struct {
 type soilPass struct {
 	s         *State
 	held      fieldReservations
-	receiving map[Cell]int64 // reserved capacity by zone key
-	requests  map[Cell]int   // index in Withdrawals by source
+	receiving map[Cell]int64  // reserved capacity by zone key
+	requests  map[int32]int32 // index in Withdrawals by volume cell index
 }
 
 func (z *fieldZone) spareML() int64 {
@@ -239,7 +239,7 @@ func spareWholeML(capacity, stored, remainderUL int64) int64 {
 }
 
 func (s *State) beginSoilPass() *soilPass {
-	p := &soilPass{s: s, receiving: make(map[Cell]int64), requests: make(map[Cell]int)}
+	p := &soilPass{s: s, receiving: make(map[Cell]int64)}
 	f := s.fields
 	if len(f.Withdrawals) == 0 {
 		return p
@@ -290,10 +290,17 @@ func (p *soilPass) reserve(source Cell, z *fieldZone, ml int64) int64 {
 	}
 	f := s.fields
 	f.detach()
-	i, ok := p.requests[source]
+	// Only a liquid cell can get a grant. The volume fits signed cell
+	// indices and there is at most one entry per cell. Size the lookup
+	// on the first grant so an idle pass never allocates it.
+	if p.requests == nil {
+		p.requests = make(map[int32]int32, cap(f.Withdrawals))
+	}
+	key := s.liquids.index.index(source)
+	i, ok := p.requests[key]
 	if !ok {
-		i = len(f.Withdrawals)
-		p.requests[source] = i
+		i = int32(len(f.Withdrawals))
+		p.requests[key] = i
 		f.Withdrawals = append(f.Withdrawals, fieldWithdrawal{Source: source})
 	}
 	if z == nil {

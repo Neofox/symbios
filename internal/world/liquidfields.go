@@ -124,7 +124,14 @@ func (t *liquidTick) settleBodies(run *liquidRun) {
 		}
 		f.OpenEvaporationML += w.EvaporateML
 	}
-	f.Withdrawals = nil
+	// Reuse the detached queue between intervals. Clones detach before
+	// appending. Keep at most 2.5 MiB of these pointer-free rows on arm64.
+	const maxRetainedWithdrawals = 1 << 16
+	if cap(f.Withdrawals) <= maxRetainedWithdrawals {
+		f.Withdrawals = f.Withdrawals[:0]
+	} else {
+		f.Withdrawals = nil
+	}
 	var rain fieldReservations
 	for _, in := range f.PoolRain {
 		b, _ := x.slotOf(in.Body)
