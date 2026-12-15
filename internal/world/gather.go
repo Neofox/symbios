@@ -49,49 +49,6 @@ func (s *State) gatherOwner(g *c.GatherParams) (harvestOwner, c.ActionReasonCode
 	return o, ""
 }
 
-// gatherDurations checks what could have been admitted, independent of
-// current stock, growth stage and reach. Only a vanished owner leaves the
-// cursor unverifiable. A known owner with no matching offer has no valid cost.
-func (s *State) gatherDurations(p c.GatherParams) ([]c.Tick, bool) {
-	o, why := s.gatherOwner(&p)
-	if why == c.ActionReasonCodeUnknownTarget || why == c.ActionReasonCodeAlreadyCleared {
-		return nil, false
-	}
-	if why != "" {
-		return nil, true
-	}
-	matches := func(item c.Slug) bool { return p.ItemType == nil || *p.ItemType == item }
-	var millis int64
-	switch {
-	case o.plant != nil:
-		// Like gatherOffer, require a unique selection across the whole
-		// species. Withered stems can never be gathered, even if stocked.
-		for _, y := range s.bundle.species[o.plant.Species].Yields {
-			if y.Mode != c.PlantYieldModeGather || !matches(y.ItemType) {
-				continue
-			}
-			if millis != 0 || slices.Equal(y.Stages, []c.GrowthStage{c.GrowthStageWithered}) {
-				return nil, true
-			}
-			millis = y.DurationMs
-		}
-	case o.node != nil:
-		item := o.node.Resource.ResourceType
-		if matches(item) {
-			millis = s.bundle.supplies[item].DurationMillis
-		}
-	default:
-		g := s.bundle.sceneryKind(o.prop).Gather
-		if matches(g.Yields[0].ItemType) {
-			millis = int64(g.DurationMillis)
-		}
-	}
-	if millis == 0 {
-		return nil, true
-	}
-	return []c.Tick{s.ticksFor(millis)}, true
-}
-
 func gatherTarget(s *State, cmd c.ActionCommand) *c.Vec3 {
 	o, why := s.gatherOwner(cmd.Action.GatherParams)
 	if why != "" {
@@ -153,16 +110,16 @@ func (a activeAction) checkGather(s *State, actor *c.Entity, cmd c.ActionCommand
 	if why != "" {
 		return plan, why
 	}
-	if a.DoneAt != 0 && a.DoneAt-a.AcceptedAt != s.ticksFor(plan.duration) {
-		return plan, c.ActionReasonCodePreconditionFailed
-	}
 	plan.items, plan.changes, why = s.planTransfer(actor, nil, []c.ItemStack{plan.stock})
 	return plan, why
 }
 
 func (a activeAction) admitGather(s *State, actor *c.Entity, cmd c.ActionCommand) (int64, c.ActionReasonCode) {
 	plan, why := a.checkGather(s, actor, cmd)
-	return plan.duration, why
+	if why != "" {
+		return 0, why
+	}
+	return a.harvestDuration(s, actor, cmd, plan.owner, plan.stock.ItemType, plan.duration)
 }
 
 func (a activeAction) completeGather(s *State, actor *c.Entity, cmd c.ActionCommand, out *StepOutput) c.ActionReasonCode {

@@ -143,6 +143,7 @@ func TestCraftRefusals(t *testing.T) {
 		params contracts.CraftParams
 		want   contracts.ActionReasonCode
 	}{
+		{"collect_hand_recipe", []contracts.ItemStack{stack("block.log", 1)}, contracts.CraftParams{RecipeID: "recipe.plank", CollectLoadID: new(contracts.CommandID("cmd_wrongload"))}, contracts.ActionReasonCodeUnknownTarget},
 		{"unknown", []contracts.ItemStack{stack("block.log", 1)}, contracts.CraftParams{RecipeID: "recipe.nothing"}, contracts.ActionReasonCodeUnknownTarget},
 		{"station_param", []contracts.ItemStack{stack("block.log", 1)}, contracts.CraftParams{RecipeID: "recipe.plank", StationEntityID: &station}, contracts.ActionReasonCodeNotPermitted},
 		{"station_recipe", []contracts.ItemStack{stack("block.log", 1)}, contracts.CraftParams{RecipeID: "recipe.station_test"}, contracts.ActionReasonCodeNotPermitted},

@@ -134,7 +134,7 @@ func TestCheckpointCarriesScheduleProtocolAndCursor(t *testing.T) {
 	}
 	wantJSON := []map[string]any{
 		{"name": "liquids", "version": 8.0, "cadence": 5.0, "phase": 0.0},
-		{"name": "actions", "version": 5.0, "cadence": 1.0, "phase": 0.0},
+		{"name": "actions", "version": 6.0, "cadence": 1.0, "phase": 0.0},
 	}
 	if !reflect.DeepEqual(schedule, wantJSON) {
 		t.Fatalf("saved schedule %v, want %v", schedule, wantJSON)
@@ -143,7 +143,7 @@ func TestCheckpointCarriesScheduleProtocolAndCursor(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got, want := r.schedule, []ScheduleEntry{{"liquids", 8, 5, 0}, {"actions", 5, 1, 0}}; !reflect.DeepEqual(got, want) {
+	if got, want := r.schedule, []ScheduleEntry{{"liquids", 8, 5, 0}, {"actions", 6, 1, 0}}; !reflect.DeepEqual(got, want) {
 		t.Fatalf("restored schedule %v, want %v", got, want)
 	}
 	if r.DurableCursor() != 42 {
@@ -306,12 +306,12 @@ func TestKernelRefusesAChangedSchedule(t *testing.T) {
 					t.Errorf("error %q does not name %s", err, w)
 				}
 			}
-			if want := []ScheduleEntry{{"liquids", 8, 5, 0}, {"actions", 5, 1, 0}}; !reflect.DeepEqual(r.schedule, want) {
+			if want := []ScheduleEntry{{"liquids", 8, 5, 0}, {"actions", 6, 1, 0}}; !reflect.DeepEqual(r.schedule, want) {
 				t.Errorf("a refused kernel rewrote the schedule: %v", r.schedule)
 			}
 		})
 	}
-	for i, version := range []uint32{3, 4} {
+	for i, version := range []uint32{3, 5} {
 		prior := slices.Clone(saved.schedule)
 		prior[i].Version = version
 		name := prior[i].Name
@@ -492,11 +492,7 @@ func TestRestoreGatherDuration(t *testing.T) {
 				t.Fatal("stale gather moved stock")
 			}
 			s.actions[0].DoneAt++
-			if tc.stage == "" {
-				requireRestores(t, s, "unresolved owner within the action maximum")
-			} else {
-				reject(t, s, "wrong duration after stock loss")
-			}
+			reject(t, s, "wrong duration after stock or owner loss")
 		})
 	}
 }

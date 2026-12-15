@@ -214,7 +214,7 @@ func (a activeAction) admitDig(s *State, actor *contracts.Entity, cmd contracts.
 	if reason != "" {
 		return 0, reason
 	}
-	return int64(*m.DigMillis), ""
+	return s.toolDuration(actor, a.Kind, contracts.Slug(m.Slug), cmd.Action.DigParams.ToolItemType, int64(*m.DigMillis))
 }
 
 func (a activeAction) completeDig(s *State, actor *contracts.Entity, cmd contracts.ActionCommand, out *StepOutput) contracts.ActionReasonCode {

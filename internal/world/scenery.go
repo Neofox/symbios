@@ -419,9 +419,18 @@ func (s *State) checkScenery(actor *contracts.Entity, cmd contracts.ActionComman
 	return plan, why
 }
 
-func admitScenery(s *State, actor *contracts.Entity, cmd contracts.ActionCommand) (int64, contracts.ActionReasonCode) {
+func (a activeAction) admitScenery(s *State, actor *contracts.Entity, cmd contracts.ActionCommand) (int64, contracts.ActionReasonCode) {
 	plan, why := s.checkScenery(actor, cmd)
-	return plan.duration, why
+	if why != "" {
+		return 0, why
+	}
+	var target contracts.Slug
+	if p := plan.owner.plant; p != nil {
+		target = p.Species
+	} else {
+		target = s.bundle.sceneryKind(plan.owner.prop).Kind
+	}
+	return a.harvestDuration(s, actor, cmd, plan.owner, target, plan.duration)
 }
 
 func completeScenery(s *State, actor *contracts.Entity, cmd contracts.ActionCommand, out *StepOutput) contracts.ActionReasonCode {

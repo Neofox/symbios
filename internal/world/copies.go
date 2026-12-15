@@ -147,6 +147,7 @@ func (s *State) Clone() *State {
 	out.actions = slices.Clone(s.actions)
 	for i, a := range s.actions {
 		out.actions[i].DigMaterial = copyPtr(a.DigMaterial)
+		out.actions[i].Harvest = copyPtr(a.Harvest)
 		if a.Move != nil {
 			m := *a.Move
 			m.Waypoints = slices.Clone(m.Waypoints)

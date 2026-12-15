@@ -6,12 +6,7 @@ import "symbios/generated/go/contracts"
 // completes. Plan 4 crafts without a station (I12), so craft has no target.
 
 func (s *State) recipe(id contracts.Slug) (contracts.Recipe, bool) {
-	for _, r := range s.bundle.manifest.Recipes {
-		if r.RecipeID == id {
-			return r, true
-		}
-	}
-	return contracts.Recipe{}, false
+	return s.bundle.recipeByID(id)
 }
 
 // checkCraft runs craft's checks in their refusal order, at admission and
@@ -19,7 +14,7 @@ func (s *State) recipe(id contracts.Slug) (contracts.Recipe, bool) {
 func (s *State) checkCraft(actor *contracts.Entity, cmd contracts.ActionCommand) (contracts.Recipe, contracts.ActionReasonCode) {
 	p := cmd.Action.CraftParams
 	r, ok := s.recipe(p.RecipeID)
-	if !ok {
+	if !ok || p.CollectLoadID != nil {
 		return r, contracts.ActionReasonCodeUnknownTarget
 	}
 	if p.StationEntityID != nil || r.StationAssetID != nil {
@@ -37,7 +32,14 @@ func (s *State) checkCraft(actor *contracts.Entity, cmd contracts.ActionCommand)
 
 func admitCraft(s *State, actor *contracts.Entity, cmd contracts.ActionCommand) (int64, contracts.ActionReasonCode) {
 	r, reason := s.checkCraft(actor, cmd)
-	return int64(r.DurationMillis), reason
+	if reason != "" {
+		return 0, reason
+	}
+	ms, reason := s.toolDuration(actor, contracts.ActionKindCraft, r.RecipeID, cmd.Action.CraftParams.ToolItemType, int64(r.DurationMillis))
+	if reason != "" {
+		return 0, contracts.ActionReasonCodeUnknownTarget
+	}
+	return ms, ""
 }
 
 func completeCraft(s *State, actor *contracts.Entity, cmd contracts.ActionCommand, out *StepOutput) contracts.ActionReasonCode {

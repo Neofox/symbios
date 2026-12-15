@@ -101,6 +101,9 @@ func (b *checkpointJSONBudget) value(d *jsontext.Decoder, lists map[string]listL
 		case "target":
 			required = reflect.TypeFor[walkTarget]().NumField()
 		}
+		// A missing acceptedAt would otherwise decode like an admission at
+		// tick zero. The other required cursor fields cannot be zero.
+		haveAdmission := false
 		count := 0
 		for d.PeekKind() != '}' {
 			if count >= 32 {
@@ -112,7 +115,10 @@ func (b *checkpointJSONBudget) value(d *jsontext.Decoder, lists map[string]listL
 				return err
 			}
 			field := key.String()
-			if required > 0 && d.PeekKind() == 'n' {
+			if field == "acceptedAt" {
+				haveAdmission = true
+			}
+			if (required > 0 || name == "actions" || name == "harvest") && d.PeekKind() == 'n' {
 				return fmt.Errorf("null checkpoint %s.%s", name, field)
 			}
 			if _, isList := lists[field]; isList && d.PeekKind() != '[' {
@@ -121,6 +127,9 @@ func (b *checkpointJSONBudget) value(d *jsontext.Decoder, lists map[string]listL
 			if err := b.value(d, lists, field, depth+1); err != nil {
 				return err
 			}
+		}
+		if name == "actions" && !haveAdmission {
+			return fmt.Errorf("missing checkpoint action acceptedAt")
 		}
 		if required > 0 && count != required {
 			return fmt.Errorf("incomplete checkpoint %s record (%d fields, want %d)", name, count, required)

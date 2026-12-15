@@ -19,6 +19,7 @@ type activeAction struct {
 	AcceptedAt  contracts.Tick       `json:"acceptedAt"`
 	DoneAt      contracts.Tick       `json:"doneAt"`
 	DigMaterial *uint16              `json:"digMaterial,omitzero"` // accepted material index, only for dig
+	Harvest     *harvestTiming       `json:"harvest,omitzero"`
 	Move        *activeMove          `json:"move,omitempty"`
 }
 
@@ -44,7 +45,7 @@ func (a activeAction) handler() (actionHandler, bool) {
 	case contracts.ActionKindGather:
 		return actionHandler{admit: a.admitGather, complete: a.completeGather, target: gatherTarget}, true
 	case contracts.ActionKindClear:
-		return actionHandler{admit: admitScenery, complete: completeScenery, target: sceneryTarget}, true
+		return actionHandler{admit: a.admitScenery, complete: completeScenery, target: sceneryTarget}, true
 	case contracts.ActionKindDig:
 		return actionHandler{admit: a.admitDig, complete: a.completeDig, target: digTarget}, true
 	case contracts.ActionKindBuildBlock:
@@ -128,6 +129,9 @@ func (s *State) submitAction(cmd contracts.ActionCommand, out *StepOutput, pause
 			return reason, false
 		}
 		def, defined := s.actionDefinition(kind)
+		if needsHarvestTiming(cmd.Action) {
+			a.Harvest = &harvestTiming{}
+		}
 		h, implemented := a.handler()
 		if !defined || !implemented {
 			return contracts.ActionReasonCodeNotPermitted, false
@@ -194,7 +198,7 @@ func (ActionSystem) Dirty(*State) []int { return nil }
 // soil and inventories, and finishes commands.
 func (ActionSystem) Spec() SystemSpec {
 	all := []Facet{FacetEntities, FacetActions, FacetCommands, FacetBlocks, FacetLiquids, FacetScenery, FacetFields, FacetVegetation}
-	return SystemSpec{Version: 5, After: []string{"liquids", "vegetation", "resources"}, Reads: all, Writes: slices.Clone(all),
+	return SystemSpec{Version: 6, After: []string{"liquids", "vegetation", "resources"}, Reads: all, Writes: slices.Clone(all),
 		Emits: []string{"action_status_changed", "blocks_changed", "inventory_changed", "resource_changed"}}
 }
 
@@ -230,14 +234,19 @@ func (s *State) stepTimed(a *activeAction, out *StepOutput) bool {
 		s.finishAction(a.CommandID, contracts.ActionStatusFailed, reason, out)
 		return true
 	}
-	if rec.Outcome.Status == contracts.ActionStatusAccepted {
-		switch a.Kind {
-		case contracts.ActionKindClear, contracts.ActionKindGather, contracts.ActionKindDig, contracts.ActionKindBuildBlock:
-			if _, why := h.admit(s, actor, rec.Command); why != "" {
-				s.finishAction(a.CommandID, contracts.ActionStatusFailed, why, out)
-				return true
-			}
+	starting := rec.Outcome.Status == contracts.ActionStatusAccepted
+	if starting || s.Tick >= a.DoneAt {
+		millis, why := h.admit(s, actor, rec.Command)
+		if why == "" && s.ticksFor(millis) != a.DoneAt-a.AcceptedAt {
+			why = contracts.ActionReasonCodePreconditionFailed
 		}
+		if why != "" {
+			s.finishAction(a.CommandID, contracts.ActionStatusFailed, why, out)
+			return true
+		}
+	}
+	if starting {
+		actor.Creature.HeldItem = copyPtr(selectedTool(rec.Command.Action))
 		phase := contracts.ActionPhasePerform
 		rec.Outcome.Phase = &phase
 		s.transitionAction(a.CommandID, contracts.ActionStatusRunning, "", out)
@@ -278,8 +287,13 @@ func (s *State) transitionAction(id contracts.CommandID, status contracts.Action
 func (s *State) finishAction(id contracts.CommandID, status contracts.ActionStatus, reason contracts.ActionReasonCode, out *StepOutput) {
 	s.transitionAction(id, status, reason, out)
 	actor := s.Entity(s.Commands.record(id).Command.CreatureID)
-	if actor != nil && actor.Activity != nil && actor.Activity.CommandID == id {
-		actor.Activity = nil
+	if actor != nil {
+		if actor.Creature != nil {
+			actor.Creature.HeldItem = nil
+		}
+		if actor.Activity != nil && actor.Activity.CommandID == id {
+			actor.Activity = nil
+		}
 	}
 }
 
@@ -297,47 +311,19 @@ func (s *State) restoreActions(actions []activeAction) error {
 			rec.Command.CreatureID != a.CreatureID || contracts.ActionKind(rec.Command.Action.Kind()) != a.Kind ||
 			rec.Outcome.CommandID != a.CommandID || rec.Outcome.CreatureID != a.CreatureID ||
 			rec.Outcome.Kind != a.Kind || rec.Outcome.WorldID != s.WorldID ||
-			(a.Move != nil) != (a.Kind == contracts.ActionKindMoveTo) ||
-			(a.DigMaterial != nil) != (a.Kind == contracts.ActionKindDig) ||
+			rec.Command.WorldID != s.WorldID || rec.Command.ObservedTick > a.AcceptedAt || rec.Command.ExpiresAtTick < a.AcceptedAt ||
 			a.AcceptedAt < 0 || a.AcceptedAt > s.Tick || a.DoneAt <= a.AcceptedAt ||
 			a.DoneAt > a.AcceptedAt+s.ticksFor(int64(def.MaxDurationMillis)) {
 			return fmt.Errorf("world: invalid action cursor for %s", a.CommandID)
 		}
-		// A different actor may already have changed the cell. Validate
-		// the promised duration against the admission pin, never the terrain.
-		if m := a.DigMaterial; m != nil {
-			materials := s.bundle.manifest.Blocks.Materials
-			if int(*m) >= len(materials) || !materials[*m].Diggable || a.DoneAt-a.AcceptedAt != s.ticksFor(int64(*materials[*m].DigMillis)) {
-				return fmt.Errorf("world: invalid dig material or duration for %s", a.CommandID)
-			}
-		}
-		if g := rec.Command.Action.GatherParams; g != nil {
-			// Actions step every tick. The first step starts the gather,
-			// and the completing step removes its cursor before a save.
-			if started := rec.Outcome.StartedTick; a.DoneAt <= s.Tick || started != nil && *started != a.AcceptedAt+1 {
-				return fmt.Errorf("world: invalid gather timing for %s", a.CommandID)
-			}
-			durations, resolved := s.gatherDurations(*g)
-			if resolved && !slices.Contains(durations, a.DoneAt-a.AcceptedAt) {
-				return fmt.Errorf("world: invalid gather duration for %s", a.CommandID)
-			}
-		}
-		phase := contracts.ActionPhasePerform
-		if a.Move != nil {
-			phase = contracts.ActionPhaseApproach
-		}
-		switch rec.Outcome.Status {
-		case contracts.ActionStatusAccepted:
-			if rec.Outcome.AppliedTick != a.AcceptedAt || rec.Outcome.StartedTick != nil {
-				return fmt.Errorf("world: invalid accepted action %s", a.CommandID)
-			}
-		case contracts.ActionStatusRunning:
-			if rec.Outcome.StartedTick == nil || *rec.Outcome.StartedTick <= a.AcceptedAt || *rec.Outcome.StartedTick > s.Tick ||
-				rec.Outcome.Phase == nil || *rec.Outcome.Phase != phase {
-				return fmt.Errorf("world: invalid running action %s", a.CommandID)
-			}
-		default:
+		if !rec.pending() {
 			return fmt.Errorf("world: inactive command %s has an action cursor", a.CommandID)
+		}
+		if err := s.validateTiming(a, rec.Command); err != nil {
+			return err
+		}
+		if err := s.validateActionStatus(a, rec); err != nil {
+			return err
 		}
 		if a.Move != nil {
 			if err := s.restoreMove(a, rec); err != nil {
@@ -357,5 +343,48 @@ func (s *State) restoreActions(actions []activeAction) error {
 		}
 	}
 	s.actions = actions
+	return nil
+}
+
+// Status and the displayed activity describe the same cursor. Never require
+// a target's position or even existence to be unchanged between checks.
+func (s *State) validateActionStatus(a activeAction, rec *CommandRecordState) error {
+	o := rec.Outcome
+	if a.DoneAt <= s.Tick || o.StartedTick != nil && *o.StartedTick != a.AcceptedAt+1 {
+		return fmt.Errorf("world: invalid %s timing for %s", a.Kind, a.CommandID)
+	}
+	if o.EndedTick != nil || o.ReasonCode != nil || o.Replayed {
+		return fmt.Errorf("world: invalid pending action %s", a.CommandID)
+	}
+	var tool *contracts.Slug
+	switch o.Status {
+	case contracts.ActionStatusAccepted:
+		if o.AppliedTick != a.AcceptedAt || s.Tick != a.AcceptedAt || o.StartedTick != nil || o.Phase != nil || o.Progress != 0 {
+			return fmt.Errorf("world: invalid accepted action %s", a.CommandID)
+		}
+	case contracts.ActionStatusRunning:
+		phase := contracts.ActionPhasePerform
+		if a.Move != nil {
+			phase = contracts.ActionPhaseApproach
+		} else if o.Progress != float64(s.Tick-a.AcceptedAt)/float64(a.DoneAt-a.AcceptedAt) {
+			return fmt.Errorf("world: invalid progress for %s", a.CommandID)
+		}
+		if o.StartedTick == nil || *o.StartedTick > s.Tick || o.AppliedTick != *o.StartedTick || o.Phase == nil || *o.Phase != phase {
+			return fmt.Errorf("world: invalid running action %s", a.CommandID)
+		}
+		tool = selectedTool(rec.Command.Action)
+	default:
+		return fmt.Errorf("world: inactive command %s has an action cursor", a.CommandID)
+	}
+	if actor := s.Entity(a.CreatureID); actor != nil && actor.Creature != nil {
+		if held := actor.Creature.HeldItem; (held == nil) != (tool == nil) || held != nil && *held != *tool {
+			return fmt.Errorf("world: invalid held tool for %s", a.CommandID)
+		}
+		act := actor.Activity
+		if (act != nil) != (o.Status == contracts.ActionStatusRunning) ||
+			act != nil && (act.CommandID != a.CommandID || act.Kind != a.Kind || act.StartedTick != *o.StartedTick || act.Phase != *o.Phase || act.Progress != o.Progress) {
+			return fmt.Errorf("world: invalid activity for %s", a.CommandID)
+		}
+	}
 	return nil
 }

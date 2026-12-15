@@ -204,3 +204,57 @@ func TestCloneOwnsActiveWalk(t *testing.T) {
 		t.Fatal("the original's walk did not advance")
 	}
 }
+
+func TestW6TimingRestore(t *testing.T) {
+	s := workWorldWith(t, toolCatalog)
+	bindTestKernel(t, s, ActionSystem{})
+	cmd := workCommand(s, "cmd_savetools", gatherAction("scn_000002"))
+	cmd.Action.GatherParams.ToolItemType = new(contracts.Slug("tool.knife"))
+	setItems(t, s, cmd.CreatureID, stack("tool.knife", 1))
+	requireOutcome(t, s.SubmitAction(cmd, &StepOutput{}), "accepted", "")
+	fields := checkpointFields(t, s)
+	original := string(fields["actions"])
+	for _, tc := range []struct{ name, from, to string }{
+		{"missing admission tick", `"acceptedAt":0,`, ""},
+		{"null admission tick", `"acceptedAt":0`, `"acceptedAt":null`},
+		{"null non-dig pin", `"acceptedAt":0`, `"acceptedAt":0,"digMaterial":null`},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			changed := strings.Replace(original, tc.from, tc.to, 1)
+			if changed == original {
+				t.Fatal("fixture lacks", tc.from)
+			}
+			fields["actions"] = jsontext.Value(changed)
+			if err := restoreFields(t, fields, s.bundle); err == nil {
+				t.Fatal("accepted invalid action shape")
+			}
+		})
+	}
+	stepActions(t, s)
+	before := hash(t, s)
+	for _, tc := range []struct {
+		name   string
+		change func(*State)
+	}{
+		{"missing harvest", func(r *State) { r.actions[0].Harvest = nil }},
+		{"impossible product", func(r *State) { r.actions[0].Harvest.Target = "material.sap" }},
+		{"forged same-tick cost", func(r *State) { r.actions[0].Harvest.BaseMillis++ }},
+		{"substituted tool", func(r *State) { *r.Commands.mut(cmd.CommandID).Command.Action.GatherParams.ToolItemType = "tool.axe" }},
+		{"wrong attachment", func(r *State) { *r.Entity(cmd.CreatureID).Creature.HeldItem = "tool.axe" }},
+		{"shifted activity", func(r *State) { r.Entity(cmd.CreatureID).Activity.StartedTick++ }},
+		{"forged progress", func(r *State) {
+			r.Entity(cmd.CreatureID).Activity.Progress = 0.5
+			r.Commands.mut(cmd.CommandID).Outcome.Progress = 0.5
+		}},
+		{"premature end", func(r *State) { r.Commands.mut(cmd.CommandID).Outcome.EndedTick = new(r.Tick) }},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			r := s.Clone()
+			tc.change(r)
+			if hash(t, s) != before || hash(t, r) == before {
+				t.Fatal("state alias or unhashed pin")
+			}
+			rejectTimedSave(t, r)
+		})
+	}
+}
