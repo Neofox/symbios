@@ -81,12 +81,18 @@ func workBundleProps(t testing.TB, edit func(*contracts.WorldManifest, *contract
 	}
 	bench := contracts.Slug("test.bench")
 	// This world uses the island's block palette but has its own scenery and bench.
+	m.Workshop.Items = nil
 	for _, item := range island.Workshop.Items {
 		if strings.HasPrefix(string(item.ItemType), "block.") || item.ItemType == "material.reed" {
 			m.Workshop.Items = append(m.Workshop.Items, item)
 		}
 	}
-	m.Workshop.Items = append(m.Workshop.Items, contracts.ItemRule{ItemType: bench})
+	for _, item := range []contracts.Slug{bench, "block.grass", "food.apple", "food.nut", "material.sap", "material.bark", "material.mud", "seed.carrot"} {
+		m.Workshop.Items = append(m.Workshop.Items, contracts.ItemRule{ItemType: item})
+	}
+	for _, filler := range fullStacks(64) {
+		m.Workshop.Items = append(m.Workshop.Items, contracts.ItemRule{ItemType: filler.ItemType})
+	}
 	m.Workshop.Stations = []contracts.StationRule{{ItemType: bench, AssetID: bench, Mode: contracts.StationModeHandsOn}}
 	m.Workshop.Objects = []contracts.ObjectRule{{
 		ItemType: bench, AssetID: bench, Kind: contracts.EntityKindFurniture,

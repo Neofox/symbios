@@ -124,6 +124,7 @@ func TestW5Exposure(t *testing.T) {
 			mat.Slug = contracts.BlockMaterialSlug(fmt.Sprintf("rock_%02d", i))
 			mat.Yields = ptr(contracts.Slug("block." + mat.Slug))
 			m.Blocks.Materials = append(m.Blocks.Materials, mat)
+			m.Workshop.Items = append(m.Workshop.Items, contracts.ItemRule{ItemType: *mat.Yields})
 		}
 		s := liquidTestState(t, m, cat, func(x, y, z int) uint16 {
 			if y == 0 {

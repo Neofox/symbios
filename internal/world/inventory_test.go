@@ -129,9 +129,9 @@ func TestTransferChecksTheFullAmountTaken(t *testing.T) {
 
 func TestNewStateRejectsInventoryOutsideRules(t *testing.T) {
 	b := workWorld(t).bundle
-	seventeen := make([]contracts.ItemStack, 17)
+	seventeen := fullStacks(17)
 	for i := range seventeen {
-		seventeen[i] = stack(contracts.Slug(fmt.Sprintf("test.item_%02d", i+1)), 1)
+		seventeen[i].Quantity = 1
 	}
 	for _, tc := range []struct {
 		name string

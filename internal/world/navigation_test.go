@@ -35,14 +35,37 @@ func flatInputs(size int) (contracts.WorldManifest, contracts.AssetManifest) {
 		Soil:       contracts.SoilRules{Profiles: []contracts.SoilProfile{}},
 		Blocks:     bt.Rules(size, size, size), AssetManifestVersion: "test",
 		Inventory: contracts.InventoryRules{Slots: 16, MaxStack: 32},
-		Workshop: contracts.WorkshopRules{
-			Items: []contracts.ItemRule{}, Tools: []contracts.ToolRule{},
-			Stations: []contracts.StationRule{}, Objects: []contracts.ObjectRule{},
-		},
 		Placement: contracts.PlacementBounds{Max: contracts.BlockPos{X: int64(size - 1), Y: int64(size - 1), Z: int64(size - 1)}},
 	}
+	m.Workshop = flatWorkshop(m.Blocks)
 	return m, contracts.AssetManifest{ManifestVersion: "test", VoxelSizeMeters: 0.0625}
 }
+
+// The flat test palette carries one item per dig yield or placeable block.
+// The field fixtures also use mud and the carrot profile.
+func flatWorkshop(blocks contracts.BlockRules) contracts.WorkshopRules {
+	rules := contracts.WorkshopRules{
+		Items: []contracts.ItemRule{{ItemType: "material.mud"}, {ItemType: "seed.carrot"}},
+		Tools: []contracts.ToolRule{}, Stations: []contracts.StationRule{}, Objects: []contracts.ObjectRule{},
+	}
+	seen := make(map[contracts.Slug]bool)
+	add := func(item contracts.Slug) {
+		if !seen[item] {
+			rules.Items = append(rules.Items, contracts.ItemRule{ItemType: item})
+			seen[item] = true
+		}
+	}
+	for _, mat := range blocks.Materials {
+		if mat.Placeable {
+			add(contracts.Slug("block." + mat.Slug))
+		}
+		if mat.Yields != nil {
+			add(*mat.Yields)
+		}
+	}
+	return rules
+}
+
 func TestDynamicFootprintsFollowEntityChanges(t *testing.T) {
 	s := islandState(t)
 	before := blockNav(t, s)

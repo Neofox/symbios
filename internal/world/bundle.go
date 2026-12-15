@@ -22,6 +22,7 @@ type Bundle struct {
 	propKinds     []int                  // index of each prop's kind in manifest.Scenery
 	propBoxes     []blockBox             // each prop's block box, inside the volume
 
+	workshop workshopCatalog
 	supplies map[contracts.Slug]contracts.ResourceSupply
 	species  map[contracts.Slug]*speciesProfile
 	founders map[contracts.PlantKey]*contracts.PlantFounder
@@ -103,17 +104,6 @@ func openingBundle(m contracts.WorldManifest, catalog contracts.AssetManifest, s
 	if inv := m.Inventory; inv.Slots < 1 || inv.Slots > 64 || inv.MaxStack < 1 || inv.MaxStack > 10000 || inv.Slots*inv.MaxStack > 10000 {
 		return nil, fmt.Errorf("world: inventory rules %+v: want 1–64 slots and slots × maxStack in 1–10000", inv)
 	}
-	craft, crafts := b.manifestDefinition(contracts.ActionKindCraft)
-	for _, recipe := range m.Recipes {
-		if id := recipe.StationAssetID; id != nil {
-			if _, ok := b.assets[*id]; !ok {
-				return nil, fmt.Errorf("world: unknown station asset %s", *id)
-			}
-		}
-		if crafts && recipe.DurationMillis > craft.MaxDurationMillis {
-			return nil, fmt.Errorf("world: %s takes %d ms, longer than craft's %d", recipe.RecipeID, recipe.DurationMillis, craft.MaxDurationMillis)
-		}
-	}
 	if err := b.compileSupplies(); err != nil {
 		return nil, err
 	}
@@ -150,6 +140,9 @@ func openingBundle(m contracts.WorldManifest, catalog contracts.AssetManifest, s
 	}
 	b.scatterSeed = start.ScatterSeed
 	if err := b.initScenery(); err != nil {
+		return nil, err
+	}
+	if err := b.compileWorkshop(); err != nil {
 		return nil, err
 	}
 	if err := b.initIndex(); err != nil {

@@ -83,6 +83,7 @@ func TestW5Resources(t *testing.T) {
 	t.Run("renewal follows the actual yields", func(t *testing.T) {
 		for _, item := range []c.Slug{"material.concentrate", "block.ore", "material.mud"} {
 			err := bundleError(t, func(m *c.WorldManifest, _ *c.AssetManifest) {
+				m.Workshop.Items = append(m.Workshop.Items, c.ItemRule{ItemType: "material.concentrate"})
 				for i, mat := range m.Blocks.Materials {
 					if mat.Slug == "ore" {
 						m.Blocks.Materials[i].Yields = ptr(c.Slug("material.concentrate"))
