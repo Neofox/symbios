@@ -845,6 +845,52 @@ func TestCheckpoint15NestedContractLimits(t *testing.T) {
 	}
 }
 
+func TestCheckpoint15RequiresMoveFields(t *testing.T) {
+	s := walkingWorld(t, 10000, true)
+	cmd := walkCommand("cmd_movefields", 2.5, 2.5)
+	requireOutcome(t, s.SubmitAction(cmd, &StepOutput{}), contracts.ActionStatusAccepted, "")
+	step := scheduledSteps(t, s, ActionSystem{})
+	requireRestores(t, s, "accepted move with zero distances and empty route")
+	step()
+	outcome, _ := s.Commands.Outcome(cmd.CommandID)
+	requireOutcome(t, outcome, contracts.ActionStatusRunning, "")
+	parts := checkpointFields(t, s)
+	original := parts["actions"]
+	for _, path := range []string{
+		"target", "waypoints", "travelled", "total",
+		"target.position", "target.minX", "target.maxX", "target.minZ", "target.maxZ",
+		"target.position.x", "target.position.y", "target.position.z",
+	} {
+		for _, damage := range []string{"missing", "null"} {
+			t.Run(path+"/"+damage, func(t *testing.T) {
+				var actions []map[string]any
+				if err := json.Unmarshal(original, &actions); err != nil {
+					t.Fatal(err)
+				}
+				record := actions[0]["move"].(map[string]any)
+				keys := strings.Split(path, ".")
+				for _, key := range keys[:len(keys)-1] {
+					record = record[key].(map[string]any)
+				}
+				field := keys[len(keys)-1]
+				if damage == "missing" {
+					delete(record, field)
+				} else {
+					record[field] = nil
+				}
+				raw, err := json.Marshal(actions)
+				if err != nil {
+					t.Fatal(err)
+				}
+				parts["actions"] = raw
+				if err := restoreFields(t, parts, s.bundle); err == nil || !strings.Contains(err.Error(), "actions") {
+					t.Fatalf("expected rejection in the actions section, got %v", err)
+				}
+			})
+		}
+	}
+}
+
 func TestCheckpoint15WaypointContracts(t *testing.T) {
 	s := walkingWorld(t, 10000, true)
 	s.SubmitAction(walkCommand("cmd_damaged0", 2.5, 2.5), &StepOutput{})
@@ -879,7 +925,13 @@ func TestCheckpoint15JSONBudget(t *testing.T) {
 	s := boundWorld(t)
 	// Small limits exercise the exact boundary without a 256 MiB fixture.
 	// Both paths fit separately. The second section must share their cost.
-	actions := []byte(`[{"move":{"waypoints":[{},{}]}},{"move":{"waypoints":[{}]}}]`)
+	actions, err := json.Marshal([]activeAction{
+		{Move: &activeMove{Waypoints: make([]contracts.Vec3, 2)}},
+		{Move: &activeMove{Waypoints: make([]contracts.Vec3, 1)}},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
 	liquids := []byte(`[{"dirty":[1,2]}]`)
 	total := 2*reflect.TypeFor[activeAction]().Size() + 3*reflect.TypeFor[contracts.Vec3]().Size() +
 		reflect.TypeFor[savedLiquid]().Size() + 2*reflect.TypeFor[int64]().Size()

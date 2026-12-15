@@ -91,21 +91,39 @@ func (b *checkpointJSONBudget) value(d *jsontext.Decoder, lists map[string]listL
 		if _, err := d.ReadToken(); err != nil {
 			return err
 		}
-		for i := 0; d.PeekKind() != '}'; i++ {
-			if i >= 32 {
+		// Every field in both movement records is required, even when
+		// the route is still empty. The decoder rejects duplicate and
+		// unknown keys and validates each Vec3 from its original bytes.
+		var required int
+		switch name {
+		case "move":
+			required = reflect.TypeFor[activeMove]().NumField()
+		case "target":
+			required = reflect.TypeFor[walkTarget]().NumField()
+		}
+		count := 0
+		for d.PeekKind() != '}' {
+			if count >= 32 {
 				return fmt.Errorf("too many checkpoint object members")
 			}
+			count++
 			key, err := d.ReadToken()
 			if err != nil {
 				return err
 			}
 			field := key.String()
+			if required > 0 && d.PeekKind() == 'n' {
+				return fmt.Errorf("null checkpoint %s.%s", name, field)
+			}
 			if _, isList := lists[field]; isList && d.PeekKind() != '[' {
 				return fmt.Errorf("expected checkpoint list for %s", field)
 			}
 			if err := b.value(d, lists, field, depth+1); err != nil {
 				return err
 			}
+		}
+		if required > 0 && count != required {
+			return fmt.Errorf("incomplete checkpoint %s record (%d fields, want %d)", name, count, required)
 		}
 	case '[':
 		rule, ok := lists[name]
