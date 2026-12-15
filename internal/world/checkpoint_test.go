@@ -6,6 +6,7 @@ import (
 	"encoding/json/jsontext"
 	"encoding/json/v2"
 	"errors"
+	"fmt"
 	"hash/crc32"
 	"math"
 	"os"
@@ -662,11 +663,22 @@ func TestCheckpoint15Corruption(t *testing.T) {
 		}
 		return air
 	}, nil)
+	s.fields.setActive(s.fields.Patches[0].Key, true)
+	s.fields.setActive(s.fields.Patches[9].Key, true)
+	removed, survivor := s.fields.Patches[0].Key, s.fields.Patches[9].Key
 	stampTerrain(t, s, cellWrite{C: Cell{0, 1, 0}, M: air})
 	if len(s.fields.Patches) != 15 {
 		t.Fatalf("expected 15 survivors, got %d", len(s.fields.Patches))
 	}
-	s.fields.setActive(s.fields.Patches[8].Key, true)
+	// The edit wakes adjacent patches as well as deleting one key.
+	want := slices.Clone(s.fields.Active)
+	if slices.Contains(want, removed) || !slices.Contains(want, survivor) || len(want) >= len(s.fields.Patches) {
+		t.Fatalf("expected a sparse surviving active set, got %v", want)
+	}
+	r := requireRestores(t, s, "active set after patch deletion")
+	if !slices.Equal(s.fields.Active, want) || !slices.Equal(r.fields.Active, want) {
+		t.Fatalf("post-edit active keys %v, restored %v, want %v", s.fields.Active, r.fields.Active, want)
+	}
 	parts := checkpointFields(t, s)
 	body := parts["fields"]
 	// Count, one zone count per patch, partial marker, mask size and mask.
@@ -789,6 +801,9 @@ func TestCheckpoint15JSONSections(t *testing.T) {
 	parts := checkpointFields(t, s)
 	for _, tc := range []struct{ section, value, want string }{
 		{"entities", `[{}]`, "validation"},
+		{"entities", `[{"label":"` + strings.Repeat("a", 64<<10) + `"}]`, "contract exceeds"},
+		{"liquids", `[{"dirty":null}]`, "expected checkpoint list"},
+		{"liquids", `[{"splits":[{"groups":[{"visited":[[0]]}]}]}]`, "invalid checkpoint visited range"},
 		{"commands", `[{"command":{}}]`, "validation"},
 		{"commands", `[{}]`, "inconsistent"},
 		{"liquids", `[{},{}]`, "list count"},
@@ -801,5 +816,92 @@ func TestCheckpoint15JSONSections(t *testing.T) {
 			t.Errorf("corrupt %s: got %v, want %q", tc.section, err, tc.want)
 		}
 		parts[tc.section] = saved
+	}
+}
+
+// Reframe malformed nested lists with a valid checksum. The count check
+// must fire before the contract validator materializes the JSON tree.
+func TestCheckpoint15NestedContractLimits(t *testing.T) {
+	s := boundWorld(t)
+	parts := checkpointFields(t, s)
+	for _, tc := range []struct {
+		name, section, format string
+		limit                 int
+	}{
+		{"items", "entities", `[{"inventory":{"items":[%s]}}]`, 64},
+		{"affordances", "entities", `[{"affordances":[%s]}]`, 12},
+		{"eventSeqs", "commands", `[{"outcome":{"eventSeqs":[%s]}}]`, 16},
+		{"falls", "blocks", `{"water":[{"falls":[%s]}]}`, 256},
+		{"pending", "blocks", `{"water":[{"pending":[%s]}]}`, 64},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			saved := parts[tc.section]
+			defer func() { parts[tc.section] = saved }()
+			parts[tc.section] = []byte(fmt.Sprintf(tc.format, strings.Repeat("{},", tc.limit)+"{}"))
+			if err := restoreFields(t, parts, s.bundle); err == nil || !strings.Contains(err.Error(), "list count") || !strings.Contains(err.Error(), tc.name) {
+				t.Fatalf("want early %s count rejection, got %.240v", tc.name, err)
+			}
+		})
+	}
+}
+
+func TestCheckpoint15WaypointContracts(t *testing.T) {
+	s := walkingWorld(t, 10000, true)
+	s.SubmitAction(walkCommand("cmd_damaged0", 2.5, 2.5), &StepOutput{})
+	stepActions(t, s)
+	parts := checkpointFields(t, s)
+	var actions []map[string]jsontext.Value
+	if err := json.Unmarshal(parts["actions"], &actions); err != nil {
+		t.Fatal(err)
+	}
+	var move map[string]jsontext.Value
+	if err := json.Unmarshal(actions[0]["move"], &move); err != nil {
+		t.Fatal(err)
+	}
+	for _, point := range []string{`{}`, `{"x":0,"z":0}`, `{"x":null,"y":1,"z":0}`} {
+		move["waypoints"] = []byte("[" + point + "]")
+		var err error
+		actions[0]["move"], err = json.Marshal(move)
+		if err != nil {
+			t.Fatal(err)
+		}
+		parts["actions"], err = json.Marshal(actions)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := restoreFields(t, parts, s.bundle); err == nil || !strings.Contains(err.Error(), "waypoints") || !strings.Contains(err.Error(), "validation") {
+			t.Errorf("waypoint %s bypassed contract validation: %v", point, err)
+		}
+	}
+}
+
+func TestCheckpoint15JSONBudget(t *testing.T) {
+	s := boundWorld(t)
+	// Small limits exercise the exact boundary without a 256 MiB fixture.
+	// Both paths fit separately. The second section must share their cost.
+	actions := []byte(`[{"move":{"waypoints":[{},{}]}},{"move":{"waypoints":[{}]}}]`)
+	liquids := []byte(`[{"dirty":[1,2]}]`)
+	total := 2*reflect.TypeFor[activeAction]().Size() + 3*reflect.TypeFor[contracts.Vec3]().Size() +
+		reflect.TypeFor[savedLiquid]().Size() + 2*reflect.TypeFor[int64]().Size()
+	for _, short := range []int{0, 1} {
+		budget := newCheckpointJSONBudget(s.bundle)
+		budget.left = int(total) - short
+		if err := budget.check(tagActions, actions); err != nil {
+			t.Fatal(err)
+		}
+		err := budget.check(tagLiquids, liquids)
+		if short == 0 {
+			if err != nil || budget.left != 0 {
+				t.Fatalf("exact budget has %d left, err %v", budget.left, err)
+			}
+		} else if err == nil || !strings.Contains(err.Error(), "dirty exceeds shared list budget") {
+			t.Fatalf("wanted shared budget rejection, got %v", err)
+		}
+	}
+
+	// The writer must not emit an oversized nested list the reader refuses.
+	s.actions = []activeAction{{Move: &activeMove{Waypoints: make([]contracts.Vec3, checkpointCells(s.bundle.start)+3)}}}
+	if _, err := s.MarshalCheckpoint(); err == nil || !strings.Contains(err.Error(), "waypoints list count") {
+		t.Fatalf("expected writer waypoint limit, got %v", err)
 	}
 }

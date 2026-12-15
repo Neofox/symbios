@@ -1,0 +1,170 @@
+package world
+
+import (
+	"bytes"
+	"encoding/json/jsontext"
+	"fmt"
+	"reflect"
+
+	"symbios/generated/go/contracts"
+)
+
+// Check the original JSON before the generated validators materialize an
+// untyped tree. The same preflight runs on the writer. Each list has its
+// own geometry or schema bound, and all lists in all sections draw from one
+// budget for decoded elements, including nested paths and liquid work.
+type checkpointJSONBudget struct {
+	left  int
+	lists [tagWeather + 1]map[string]listLimit
+}
+
+type listLimit struct {
+	count int
+	width int
+}
+
+func checkpointList[T any](limit int) listLimit {
+	return listLimit{limit, int(reflect.TypeFor[T]().Size())}
+}
+
+func newCheckpointJSONBudget(b *Bundle) *checkpointJSONBudget {
+	_, height, _ := b.start.Size()
+	cells := checkpointCells(b.start)
+	return &checkpointJSONBudget{left: maxEnvelopeBytes, lists: [tagWeather + 1]map[string]listLimit{
+		tagEntities: {
+			"entities":    checkpointList[contracts.Entity](4096),
+			"affordances": checkpointList[contracts.ActionKind](12),
+			"items":       checkpointList[contracts.ItemStack](64),
+		},
+		tagCommands: {
+			"commands":  checkpointList[CommandRecordState](maxEnvelopeBytes),
+			"eventSeqs": checkpointList[contracts.EventSeq](16),
+		},
+		tagActions: {
+			"actions":   checkpointList[activeAction](4096),
+			"waypoints": checkpointList[contracts.Vec3](cells + 2),
+		},
+		tagScenery:   {"scenery": checkpointList[sceneryState](len(b.props))},
+		tagResources: {"resourceCarries": checkpointList[resourceCarry](4096)},
+		tagBlocks: {
+			"chunks":  checkpointList[contracts.BlockChunk](b.start.ChunkCount()),
+			"water":   checkpointList[contracts.WaterBody](maxLiquidBodies),
+			"falls":   checkpointList[contracts.WaterFall](256),
+			"pending": checkpointList[contracts.BlockPos](maxPendingSeeds),
+		},
+		tagLiquids: {
+			"liquids": checkpointList[savedLiquid](len(b.liquidSpecs)),
+			"denied":  checkpointList[contracts.WaterBodyID](maxLiquidBodies),
+			"waiting": checkpointList[liquidWait](cells),
+			"scans":   checkpointList[liquidScan](height * maxLiquidBodies),
+			"lips":    checkpointList[savedLips](maxLiquidBodies),
+			"splits":  checkpointList[splitState](maxLiquidBodies),
+			"groups":  checkpointList[splitGroup](maxPendingSeeds),
+			"dirty":   checkpointList[int64](cells),
+			"cells":   checkpointList[int64](cells),
+			"queue":   checkpointList[int64](cells),
+			"visited": checkpointList[[2]int64](cells),
+		},
+		tagInputs: {"inputs": checkpointList[LiquidInput](maxLiquidInputs)},
+	}}
+}
+
+func (b *checkpointJSONBudget) check(tag byte, data []byte) error {
+	if b.lists[tag] == nil {
+		return nil // Fixed-size scalar, clock and weather sections have their own byte ceilings.
+	}
+	d := jsontext.NewDecoder(bytes.NewReader(data))
+	return b.value(d, b.lists[tag], sectionNames[tag], 0)
+}
+
+// Every object in these closed records has fewer than 32 members and all
+// legal paths fit within 12 levels. Also bound invalid input as we scan it,
+// including unknown objects that would otherwise reach schema validation.
+func (b *checkpointJSONBudget) value(d *jsontext.Decoder, lists map[string]listLimit, name string, depth int) error {
+	if depth > 12 {
+		return fmt.Errorf("checkpoint JSON too deeply nested")
+	}
+	start := d.InputOffset()
+	kind := d.PeekKind()
+	switch kind {
+	case '{':
+		if _, err := d.ReadToken(); err != nil {
+			return err
+		}
+		for i := 0; d.PeekKind() != '}'; i++ {
+			if i >= 32 {
+				return fmt.Errorf("too many checkpoint object members")
+			}
+			key, err := d.ReadToken()
+			if err != nil {
+				return err
+			}
+			field := key.String()
+			if _, isList := lists[field]; isList && d.PeekKind() != '[' {
+				return fmt.Errorf("expected checkpoint list for %s", field)
+			}
+			if err := b.value(d, lists, field, depth+1); err != nil {
+				return err
+			}
+		}
+	case '[':
+		rule, ok := lists[name]
+		if !ok {
+			return fmt.Errorf("unexpected checkpoint list %q", name)
+		}
+		if _, err := d.ReadToken(); err != nil {
+			return err
+		}
+		for i := 0; d.PeekKind() != ']'; i++ {
+			if i >= rule.count {
+				return fmt.Errorf("checkpoint %s list count exceeds %d", name, rule.count)
+			}
+			if rule.width > b.left {
+				return fmt.Errorf("checkpoint %s exceeds shared list budget", name)
+			}
+			b.left -= rule.width
+			if d.PeekKind() == 'n' {
+				return fmt.Errorf("null checkpoint list entry in %s", name)
+			}
+			// The only array-valued elements are the pairs of indices
+			// in a split's visited ranges. Their cost was charged above.
+			if name == "visited" {
+				if err := checkpointRange(d); err != nil {
+					return err
+				}
+			} else if d.PeekKind() == '[' {
+				return fmt.Errorf("unexpected nested list in %s", name)
+			} else if err := b.value(d, lists, name, depth+1); err != nil {
+				return err
+			}
+		}
+	}
+	if _, err := d.ReadToken(); err != nil {
+		return err
+	}
+	// Bound even wrong-typed and misplaced data before it reaches
+	// contracts.Decode. The largest records are water bodies with 256
+	// falls and 64 seeds and chunks with two run strings. Both fit in
+	// 64 KiB. The clock already has a 1 KiB section limit.
+	if kind != '[' {
+		switch name {
+		case "entities", "command", "outcome", "chunks", "water", "waypoints", "position":
+			if d.InputOffset()-start > 64<<10 {
+				return fmt.Errorf("checkpoint %s contract exceeds 64 KiB", name)
+			}
+		}
+	}
+	return nil
+}
+
+func checkpointRange(d *jsontext.Decoder) error {
+	for _, kind := range [...]jsontext.Kind{'[', '0', '0', ']'} {
+		if d.PeekKind() != kind {
+			return fmt.Errorf("invalid checkpoint visited range")
+		}
+		if _, err := d.ReadToken(); err != nil {
+			return err
+		}
+	}
+	return nil
+}

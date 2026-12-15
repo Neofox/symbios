@@ -320,7 +320,10 @@ func decodeSections(r *bufio.Reader, left int, limits sectionLimits) (map[byte][
 		// Grow only with bytes actually produced. A forged length followed
 		// by EOF must never reserve the declared size.
 		data, err := io.ReadAll(io.LimitReader(r, int64(size)))
-		if err != nil || len(data) != int(size) {
+		if err != nil {
+			return nil, fmt.Errorf("world: checkpoint section %d length %d, read %d bytes: %w", tag, size, len(data), err)
+		}
+		if len(data) != int(size) {
 			return nil, fmt.Errorf("world: checkpoint section %d length %d, read %d bytes", tag, size, len(data))
 		}
 		sections[tag] = data

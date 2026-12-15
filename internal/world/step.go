@@ -2,10 +2,8 @@ package world
 
 import (
 	"bytes"
-	"encoding/json/jsontext"
 	"encoding/json/v2"
 	"fmt"
-	"reflect"
 
 	"symbios/generated/go/contracts"
 	"symbios/internal/blocks"
@@ -173,9 +171,13 @@ func (s *State) MarshalCheckpoint() ([]byte, error) {
 		Weather: s.weather, Liquids: s.savedLiquids(), Inputs: s.liquids.inputs, NextBody: s.liquids.nextBody,
 	}
 	sections := make([]section, 0, len(envelopeTags))
+	budget := newCheckpointJSONBudget(s.bundle)
 	for _, part := range c.jsonSections() {
 		b, err := json.Marshal(part.value, json.Deterministic(true))
 		if err != nil {
+			return nil, fmt.Errorf("world: encode checkpoint %s: %w", sectionNames[part.tag], err)
+		}
+		if err := budget.check(part.tag, b); err != nil {
 			return nil, fmt.Errorf("world: encode checkpoint %s: %w", sectionNames[part.tag], err)
 		}
 		sections = append(sections, section{part.tag, b})
@@ -201,68 +203,15 @@ func decodeCheckpointContract[T contracts.Contract](data []byte, out *T) error {
 	return err
 }
 
-// Decoding a whole JSON slice before checking its count can amplify a
-// small stream of empty objects into a large allocation. Consume each
-// member through the normal strict decoder after checking the next slot.
-func checkpointList[T any](maxCount int) *json.Unmarshalers {
-	limit := min(maxCount, maxEnvelopeBytes/int(reflect.TypeFor[T]().Size()))
-	return json.UnmarshalFromFunc(func(d *jsontext.Decoder, out *[]T) error {
-		if d.PeekKind() != '[' {
-			return fmt.Errorf("expected checkpoint list")
-		}
-		if _, err := d.ReadToken(); err != nil {
-			return err
-		}
-		items := []T{}
-		for d.PeekKind() != ']' {
-			if len(items) == limit {
-				return fmt.Errorf("checkpoint list count exceeds %d", limit)
-			}
-			if d.PeekKind() == 'n' {
-				return fmt.Errorf("null checkpoint list entry")
-			}
-			var value T
-			if err := json.UnmarshalDecode(d, &value); err != nil {
-				return err
-			}
-			items = append(items, value)
-		}
-		_, err := d.ReadToken()
-		*out = items
-		return err
-	})
-}
-
-func checkpointDecoders(b *Bundle) json.Options {
-	_, height, _ := b.start.Size()
-	cells := checkpointCells(b.start)
-	return json.WithUnmarshalers(json.JoinUnmarshalers(
-		checkpointList[contracts.Entity](4096),
-		checkpointList[CommandRecordState](maxEnvelopeBytes),
-		checkpointList[activeAction](4096),
-		checkpointList[contracts.Vec3](cells+2),
-		checkpointList[sceneryState](len(b.props)),
-		checkpointList[resourceCarry](4096),
-		checkpointList[contracts.BlockChunk](b.start.ChunkCount()),
-		checkpointList[contracts.WaterBody](maxLiquidBodies),
-		checkpointList[LiquidInput](maxLiquidInputs),
-		checkpointList[savedLiquid](len(b.liquidSpecs)),
-		checkpointList[contracts.WaterBodyID](maxLiquidBodies),
-		checkpointList[liquidWait](cells),
-		checkpointList[liquidScan](height*maxLiquidBodies),
-		checkpointList[savedLips](maxLiquidBodies),
-		checkpointList[splitState](maxLiquidBodies),
-		checkpointList[splitGroup](maxPendingSeeds),
-		checkpointList[int64](cells),
-		checkpointList[[2]int64](cells),
-		json.UnmarshalFunc(decodeCheckpointContract[contracts.ClockRules]),
-		json.UnmarshalFunc(decodeCheckpointContract[contracts.Entity]),
-		json.UnmarshalFunc(decodeCheckpointContract[contracts.ActionCommand]),
-		json.UnmarshalFunc(decodeCheckpointContract[contracts.ActionOutcome]),
-		json.UnmarshalFunc(decodeCheckpointContract[contracts.BlockChunk]),
-		json.UnmarshalFunc(decodeCheckpointContract[contracts.WaterBody]),
-	))
-}
+var checkpointDecoders = json.WithUnmarshalers(json.JoinUnmarshalers(
+	json.UnmarshalFunc(decodeCheckpointContract[contracts.Vec3]),
+	json.UnmarshalFunc(decodeCheckpointContract[contracts.ClockRules]),
+	json.UnmarshalFunc(decodeCheckpointContract[contracts.Entity]),
+	json.UnmarshalFunc(decodeCheckpointContract[contracts.ActionCommand]),
+	json.UnmarshalFunc(decodeCheckpointContract[contracts.ActionOutcome]),
+	json.UnmarshalFunc(decodeCheckpointContract[contracts.BlockChunk]),
+	json.UnmarshalFunc(decodeCheckpointContract[contracts.WaterBody]),
+))
 
 // RestoreCheckpoint restores format 15 against the exact installed bundle and
 // protocol. The restored state keeps the saved schedule for NewKernel to
@@ -273,13 +222,16 @@ func RestoreCheckpoint(b []byte, bundle *Bundle) (*State, error) {
 		return nil, err
 	}
 	c := checkpoint{checkpointHeader: h}
-	decoders := checkpointDecoders(bundle)
+	budget := newCheckpointJSONBudget(bundle)
 	for _, part := range c.jsonSections() {
 		data := parts[part.tag]
 		if bytes.Equal(bytes.TrimSpace(data), []byte("null")) {
 			return nil, fmt.Errorf("world: checkpoint %s is required", sectionNames[part.tag])
 		}
-		if err := json.Unmarshal(data, part.value, json.RejectUnknownMembers(true), decoders); err != nil {
+		if err := budget.check(part.tag, data); err != nil {
+			return nil, fmt.Errorf("world: decode checkpoint %s: %w", sectionNames[part.tag], err)
+		}
+		if err := json.Unmarshal(data, part.value, json.RejectUnknownMembers(true), checkpointDecoders); err != nil {
 			return nil, fmt.Errorf("world: decode checkpoint %s: %w", sectionNames[part.tag], err)
 		}
 	}

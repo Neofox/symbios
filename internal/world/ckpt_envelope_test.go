@@ -6,7 +6,9 @@ import (
 	"compress/flate"
 	"encoding/binary"
 	"encoding/json/v2"
+	"errors"
 	"hash/crc32"
+	"io"
 	"reflect"
 	"strings"
 	"testing"
@@ -257,4 +259,19 @@ func FuzzDecodeEnvelope(f *testing.F) {
 			_, _, _ = decodeEnvelopeForBundle(b, bundle)
 		}
 	})
+}
+
+func TestEnvelopeShortSectionRetainsCause(t *testing.T) {
+	h, _ := envelopeFixture()
+	header, err := json.Marshal(h)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// Cut a stored DEFLATE block during the first section's payload. Leave
+	// enough bytes to read the complete tag and length without hitting EOF.
+	stream := deflateTestBody(t, append([]byte{tagWorldID, 40}, make([]byte, 40)...))
+	_, _, err = decodeEnvelope(frameEnvelope(t, header, stream[:24]))
+	if !errors.Is(err, io.ErrUnexpectedEOF) || !strings.Contains(err.Error(), "section 1 length 40") {
+		t.Fatalf("want short section and decompression cause, got %v", err)
+	}
 }
