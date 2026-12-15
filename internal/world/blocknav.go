@@ -37,6 +37,21 @@ func (p *standPage) rank(i int) int {
 	return int(p.prefix[word]) + bits.OnesCount64(p.feet[word]&((uint64(1)<<bit)-1))
 }
 
+func (b *Bundle) constructionTransform(con *c.Construction) c.Transform {
+	spec := b.start.Spec()
+	f := rotated(con.Footprint, con.Rotation)
+	at := con.Anchor
+	turns := con.Rotation
+	if turns == 3 {
+		turns = -1 // Normalize yaw to [-pi, pi].
+	}
+	return c.Transform{Yaw: float64(turns) * (math.Pi / 2), Position: c.Vec3{
+		X: blockCoordinate(spec.Origin.X, float64(at.X)+float64(f.Width)/2, spec.BlockMeters),
+		Y: blockCoordinate(spec.Origin.Y, float64(at.Y), spec.BlockMeters),
+		Z: blockCoordinate(spec.Origin.Z, float64(at.Z)+float64(f.Depth)/2, spec.BlockMeters),
+	}}
+}
+
 func (b *Bundle) assetBox(id c.Slug, pos c.Vec3, turns c.QuarterTurns, con *c.Construction) (blockBox, error) {
 	asset, ok := b.assets[id]
 	if !ok {
@@ -94,13 +109,20 @@ func (b *Bundle) entityBox(e c.Entity) (blockBox, error) {
 	return b.assetBox(e.AssetID, e.Transform.Position, turns, e.Construction)
 }
 func (box blockBox) each(fn func(Cell)) {
+	box.every(func(p Cell) bool { fn(p); return true })
+}
+
+func (box blockBox) every(fn func(Cell) bool) bool {
 	for y := box.min.Y; y <= box.max.Y; y++ {
 		for z := box.min.Z; z <= box.max.Z; z++ {
 			for x := box.min.X; x <= box.max.X; x++ {
-				fn(Cell{x, y, z})
+				if !fn(Cell{x, y, z}) {
+					return false
+				}
 			}
 		}
 	}
+	return true
 }
 func (b *Bundle) initIndex() error {
 	b.propBoxes = make([]blockBox, len(b.props))

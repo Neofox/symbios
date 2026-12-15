@@ -93,6 +93,10 @@ func (s *State) validateTiming(a activeAction, cmd c.ActionCommand) error {
 		if mats := b.manifest.Blocks.Materials; i < len(mats) && mats[i].Diggable {
 			target, base = c.Slug(mats[i].Slug), int64(*mats[i].DigMillis)
 		}
+	case c.ActionKindPlace:
+		if _, _, why := b.placementShape(*p.PlaceParams); why == "" {
+			base = placeMillis
+		}
 	case c.ActionKindBuildBlock:
 		if i, ok := materialForItem(b.manifest.Blocks, p.BuildBlockParams.ItemType); ok {
 			base = int64(*b.manifest.Blocks.Materials[i].DigMillis)

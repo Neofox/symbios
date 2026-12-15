@@ -306,6 +306,9 @@ func RestoreCheckpoint(b []byte, bundle *Bundle) (*State, error) {
 	if err := s.restoreFields(fields); err != nil {
 		return nil, err
 	}
+	if err := s.validatePlacements(); err != nil {
+		return nil, err
+	}
 	s.restoreExposure(c.Blocks.Chunks)
 	s.index = bundle.startIndex
 	if len(c.Blocks.Chunks) > 0 || rebuilt {

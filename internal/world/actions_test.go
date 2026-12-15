@@ -163,7 +163,6 @@ func TestUnimplementedKindsAreNotPermitted(t *testing.T) {
 	}{
 		{"cmd_eat00001", contracts.ActionParams{EatParams: &contracts.EatParams{ItemType: ptr(contracts.Slug("food.apple"))}}},
 		{"cmd_wait0001", contracts.ActionParams{WaitParams: &contracts.WaitParams{DurationMillis: 1000}}},
-		{"cmd_place001", contracts.ActionParams{PlaceParams: &contracts.PlaceParams{ItemType: "block.plank", Cell: contracts.BlockPos{X: 257, Y: 20, Z: 261}}}},
 	} {
 		kind := contracts.ActionKind(tc.action.Kind())
 		t.Run(string(kind), func(t *testing.T) {

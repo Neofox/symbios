@@ -252,3 +252,40 @@ func TestFreeStandingPivotsMustBeInsideTheWorld(t *testing.T) {
 		}
 	}
 }
+
+func testPlacementNavigation(t *testing.T) {
+	s, cmd := placementWorld(t)
+	from, to := Cell{12, 3, 14}, Cell{19, 3, 14}
+	placeCreature(t, s, "ent_000002", from)
+	prior := blockNav(t, s)
+	requireOutcome(t, s.SubmitAction(cmd, &StepOutput{}), "accepted", "")
+	for range 28 {
+		stepActions(t, s)
+	}
+	pos := feetCentre(to)
+	walk := workCommand(s, "cmd_walkpast", moveAction(pos.X, pos.Y, pos.Z))
+	walk.CreatureID = "ent_000002"
+	requireOutcome(t, s.SubmitAction(walk, &StepOutput{}), "accepted", "")
+	stepActions(t, s)
+	planned := slices.Clone(s.actions[1].Move.Waypoints)
+	stepActions(t, s)
+	n := blockNav(t, s)
+	if len(prior.Route(from, to)) != 8 || len(n.Route(from, to)) != 12 || len(s.actions) != 1 || reflect.DeepEqual(planned, s.actions[0].Move.Waypoints) {
+		t.Fatal("route unchanged after placement", n.Route(from, to))
+	}
+	for x := 15; x <= 16; x++ {
+		for z := 13; z <= 15; z++ {
+			if n.Standable(Cell{x, 3, z}) {
+				t.Fatal(x, z)
+			}
+		}
+	}
+	for range 75 {
+		stepActions(t, s)
+		p, _ := s.feetOf(s.Entity(walk.CreatureID))
+		if !n.Standable(p) {
+			t.Fatal("walk entered construction", p)
+		}
+	}
+	requireOutcome(t, outcomeOf(t, s, walk.CommandID), "completed", "")
+}

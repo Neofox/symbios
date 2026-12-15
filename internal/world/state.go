@@ -100,6 +100,9 @@ func NewState(bundle *Bundle, initial []contracts.Entity) (*State, error) {
 	if err := s.initPlants(); err != nil {
 		return nil, err
 	}
+	if err := s.validatePlacements(); err != nil {
+		return nil, err
+	}
 	// A creature in a frontier cell makes it wait, not a lip, so the lips
 	// follow the entities.
 	s.deriveLips(bundle.liquidFrontier)
@@ -119,6 +122,12 @@ func (s *State) TimeOfDay() float64 {
 
 // Insert requires an explicit founder for new named flora.
 func (s *State) Insert(e contracts.Entity) error {
+	if e.PlacedItemType != nil && !s.roomForObject(*e.PlacedItemType) {
+		return fmt.Errorf("world: no room for %s", e.ID)
+	}
+	if err := s.checkPlaced(e); err != nil {
+		return err
+	}
 	if e.Kind != contracts.EntityKindFlora {
 		rate, err := s.bundle.resourceRate(&e)
 		if err != nil {
@@ -141,7 +150,7 @@ func (s *State) Insert(e contracts.Entity) error {
 	// incoming pivot because the entity is not yet in the state.
 	sp := s.bundle.species[p.Species]
 	box := s.stageBox(e.Transform.Position, p.Support, p.Rotation, p.AssetID, sp.stages[p.Stage])
-	if len(s.plants.Records) >= 32768 || slices.ContainsFunc(s.plantSpace().boxes, box.intersects) {
+	if len(s.plants.Records) >= 32768 || slices.ContainsFunc(s.plantSpace().boxes, box.intersects) || s.intersectsPlaced(box) {
 		return fmt.Errorf("world: no stem space for %s", e.ID)
 	}
 	added := plantStock{s.plants.AddedMass, s.plants.AddedNutrients}
@@ -171,6 +180,9 @@ func (s *State) Insert(e contracts.Entity) error {
 
 // A restore loads the matching saved roots after it verifies the entities.
 func (s *State) insertEntity(e contracts.Entity) error {
+	if len(s.order) >= maxEntities {
+		return fmt.Errorf("world: entity limit reached")
+	}
 	if _, dup := s.entities[e.ID]; dup {
 		return fmt.Errorf("world: duplicate entity %s", e.ID)
 	}
@@ -208,20 +220,28 @@ func (s *State) insertEntity(e contracts.Entity) error {
 }
 
 // NewEntityID returns the next deterministic ID (ent_ + zero-padded counter),
-// skipping IDs already present.
+// skipping live entities and retired plant founders. Exhaustion returns the
+// empty ID without wrapping.
 func (s *State) NewEntityID() contracts.EntityID {
-	for {
-		s.nextEntity++
-		id := contracts.EntityID(fmt.Sprintf("ent_%06d", s.nextEntity))
-		if _, taken := s.entities[id]; !taken {
-			return id
-		}
-	}
+	id, next := s.freeEntityID()
+	s.nextEntity = next
+	return id
 }
 
-// Remove deletes an entity; it reports whether it existed.
+func (s *State) freeEntityID() (contracts.EntityID, uint64) {
+	for n := s.nextEntity; n < ^uint64(0); {
+		n++
+		id := contracts.EntityID(fmt.Sprintf("ent_%06d", n))
+		if _, taken := s.entities[id]; !taken && s.bundle.founders[contracts.PlantKey(id)] == nil {
+			return id, n
+		}
+	}
+	return "", s.nextEntity
+}
+
+// Remove deletes an entity unless it still owns a paid batch.
 func (s *State) Remove(id contracts.EntityID) bool {
-	if _, ok := s.entities[id]; !ok {
+	if e := s.entities[id]; e == nil || e.Job != nil {
 		return false
 	}
 	// Explicit entity removal takes the remaining reserves out of the world.

@@ -1,0 +1,217 @@
+package world
+
+import (
+	"fmt"
+	"slices"
+
+	c "symbios/generated/go/contracts"
+)
+
+const (
+	placeMillis       = 3000
+	maxPlacedStations = 64
+	maxEntities       = 4096
+)
+
+// placementShape uses only the immutable catalog and command. No occupancy,
+// inventory or sight is consulted here, including when recovering a cursor.
+func (b *Bundle) placementShape(p c.PlaceParams) (c.Entity, blockBox, c.ActionReasonCode) {
+	obj, ok := b.workshop.objects[p.ItemType]
+	if !ok {
+		return c.Entity{}, blockBox{}, c.ActionReasonCodeNotPlaceable
+	}
+	con := &c.Construction{Anchor: p.Cell, Footprint: b.assets[obj.AssetID].size, Rotation: p.Rotation,
+		State: c.ConstructionStateComplete, Progress: 1}
+	transform := b.constructionTransform(con)
+	box, err := b.assetBox(obj.AssetID, transform.Position, con.Rotation, con)
+	bounds := b.manifest.Placement
+	allowed := blockBox{min: cellOf(bounds.Min), max: cellOf(bounds.Max)}
+	if err != nil || !allowed.contains(box.min) || !allowed.contains(box.max) {
+		return c.Entity{}, blockBox{}, c.ActionReasonCodeOutOfBounds
+	}
+	return c.Entity{Kind: obj.Kind, AssetID: obj.AssetID, PlacedItemType: &p.ItemType,
+		Transform: transform, Construction: con, Affordances: slices.Clone(obj.Affordances)}, box, ""
+}
+
+func (s *State) planPlacement(actor *c.Entity, p c.PlaceParams) (c.Entity, c.ActionReasonCode) {
+	e, box, why := s.bundle.placementShape(p)
+	if why != "" {
+		return c.Entity{}, why
+	}
+	// Complete each pass over the entire box before starting the next.
+	// Even a visible missing support must not reveal a later hidden cell.
+	def, _ := s.actionDefinition(c.ActionKindPlace)
+	if !box.every(func(at Cell) bool {
+		return blockInReach(actor.Transform.Position, s.volume.Spec(), posOf(at), def.RangeMeters)
+	}) {
+		return c.Entity{}, c.ActionReasonCodeTargetOutOfRange
+	}
+	if !box.every(func(at Cell) bool { return s.seesCell(actor, at) }) {
+		return c.Entity{}, c.ActionReasonCodeUnknownTarget
+	}
+	if why = s.placementSpace(box, ""); why != "" {
+		return c.Entity{}, why
+	}
+	if !s.roomForObject(p.ItemType) {
+		return c.Entity{}, c.ActionReasonCodePlacementBlocked
+	}
+	_, _, why = s.planTransfer(actor, []c.ItemStack{{ItemType: p.ItemType, Quantity: 1}}, nil)
+	if why != "" {
+		return c.Entity{}, why
+	}
+	return e, ""
+}
+
+// New objects require air. A restored object can have flooded since it was
+// placed, but neither a solid nor another construction can enter its box.
+func (s *State) placementSpace(box blockBox, existing c.EntityID) c.ActionReasonCode {
+	if existing == "" && !box.every(func(at Cell) bool { return s.at(at) == air }) {
+		return c.ActionReasonCodeCellNotEmpty
+	}
+	base := box
+	base.max.Y = box.min.Y
+	if base.min.Y == 0 || !base.every(func(at Cell) bool {
+		return s.solid(s.volume.At(at.X, at.Y-1, at.Z))
+	}) {
+		return c.ActionReasonCodeNoSupport
+	}
+	// A new stem and a construction exclude the same solids, standing
+	// plants and blocking scenery. Compare dynamic boxes once per entity.
+	if !s.growthClear(growthIntent{box: box}, nil) {
+		return c.ActionReasonCodePlacementBlocked
+	}
+	for _, id := range s.order {
+		e := s.entities[id]
+		if id == existing || e.Kind == c.EntityKindFlora {
+			continue
+		}
+		if feet, ok := s.feetOf(e); ok {
+			// A creature may later walk through non-blocking decor.
+			if existing != "" && !box.blocking {
+				continue
+			}
+			if box.intersects(blockBox{min: feet, max: Cell{feet.X, feet.Y + 3, feet.Z}}) {
+				return c.ActionReasonCodePlacementBlocked
+			}
+		} else if other, err := s.bundle.entityBox(*e); err != nil || box.intersects(other) {
+			return c.ActionReasonCodePlacementBlocked
+		}
+	}
+	return ""
+}
+
+// Explicitly inserted stems must respect construction boxes just as
+// natural growth does in reserveGrowth.
+func (s *State) intersectsPlaced(box blockBox) bool {
+	for _, id := range s.order {
+		if e := s.entities[id]; e.PlacedItemType != nil {
+			if placed, err := s.bundle.entityBox(*e); err != nil || placed.intersects(box) {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+func (s *State) stationCount() int {
+	count := 0
+	for _, id := range s.order {
+		if item := s.entities[id].PlacedItemType; item != nil {
+			if _, ok := s.bundle.workshop.stations[*item]; ok {
+				count++
+			}
+		}
+	}
+	return count
+}
+
+func (s *State) roomForObject(item c.Slug) bool {
+	_, station := s.bundle.workshop.stations[item]
+	return len(s.order) < maxEntities && (!station || s.stationCount() < maxPlacedStations)
+}
+
+// checkPlaced verifies the persisted item identity and all its derived
+// geometry. Opening structures such as the cabin have no workshop item.
+func (s *State) checkPlaced(e c.Entity) error {
+	if e.PlacedItemType == nil {
+		if e.Job != nil || e.Construction != nil && slices.ContainsFunc(s.bundle.manifest.Workshop.Objects, func(obj c.ObjectRule) bool { return obj.AssetID == e.AssetID }) {
+			return fmt.Errorf("world: missing placed item on %s", e.ID)
+		}
+		return nil
+	}
+	if e.Construction == nil || s.bundle.founders[c.PlantKey(e.ID)] != nil {
+		return fmt.Errorf("world: missing construction or reserved plant ID on %s", e.ID)
+	}
+	p := c.PlaceParams{ItemType: *e.PlacedItemType, Cell: e.Construction.Anchor, Rotation: e.Construction.Rotation}
+	want, box, why := s.bundle.placementShape(p)
+	if why != "" || want.AssetID != e.AssetID || want.Kind != e.Kind || !slices.Equal(want.Affordances, e.Affordances) ||
+		want.Transform != e.Transform || *want.Construction != *e.Construction || e.Creature != nil || e.Inventory != nil ||
+		e.Growth != nil || e.Resource != nil || e.WaterBodyID != nil || e.Activity != nil ||
+		e.Job != nil && s.bundle.workshop.stations[p.ItemType].Mode != c.StationModeProcessing {
+		return fmt.Errorf("world: invalid placed object %s", e.ID)
+	}
+	var existing c.EntityID
+	if s.entities[e.ID] != nil {
+		existing = e.ID
+	}
+	if why = s.placementSpace(box, existing); why != "" {
+		return fmt.Errorf("world: invalid placement for %s: %s", e.ID, why)
+	}
+	return nil
+}
+
+// Check after all entities and plant owners are known, irrespective of ID order.
+func (s *State) validatePlacements() error {
+	if s.stationCount() > maxPlacedStations {
+		return fmt.Errorf("world: too many placed stations")
+	}
+	for _, id := range s.order {
+		if err := s.checkPlaced(*s.entities[id]); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func admitPlace(s *State, actor *c.Entity, cmd c.ActionCommand) (int64, c.ActionReasonCode) {
+	if _, why := s.planPlacement(actor, *cmd.Action.PlaceParams); why != "" {
+		return 0, why
+	}
+	return placeMillis, ""
+}
+
+func placeTarget(s *State, cmd c.ActionCommand) *c.Vec3 {
+	e, _, _ := s.bundle.placementShape(*cmd.Action.PlaceParams)
+	return &e.Transform.Position
+}
+
+func completePlace(s *State, actor *c.Entity, cmd c.ActionCommand, out *StepOutput) c.ActionReasonCode {
+	// stepTimed has just revalidated the whole site. Stage the price and
+	// next ID so that even a rejected insertion spends neither.
+	p := cmd.Action.PlaceParams
+	e, _, why := s.bundle.placementShape(*p)
+	if why != "" {
+		return why
+	}
+	items, changes, why := s.planTransfer(actor, []c.ItemStack{{ItemType: p.ItemType, Quantity: 1}}, nil)
+	if why != "" {
+		return why
+	}
+	id, next := s.freeEntityID()
+	if id == "" {
+		return c.ActionReasonCodePlacementBlocked
+	}
+	e.ID = id
+	if err := s.Insert(e); err != nil {
+		return c.ActionReasonCodePlacementBlocked
+	}
+	s.nextEntity = next
+	s.commitInventory(actor, items)
+	correlation := c.CorrelationID(cmd.CommandID)
+	out.Emit(EventDraft{ActorID: &cmd.CreatureID, SubjectIDs: []c.EntityID{actor.ID, e.ID}, CorrelationID: &correlation,
+		Payload: c.WorldEventPayload{EntityCreatedEvent: &c.EntityCreatedEvent{
+			EntityID: e.ID, Kind: e.Kind, AssetID: e.AssetID, Transform: e.Transform,
+		}}})
+	s.emitInventory(out, cmd, changes)
+	return ""
+}

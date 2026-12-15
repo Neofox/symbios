@@ -72,7 +72,7 @@ func observe(s *State, id contracts.EntityID) (contracts.Observation, observeCos
 		KnownPlaces:      []contracts.KnownPlace{},
 		RecentEvents:     []contracts.EventRef{},
 		Environment:      env,
-		AvailableActions: s.availableActions(visible),
+		AvailableActions: s.availableActions(visible, self.Inventory),
 	}
 	obs.Blocks.Nearby, cost.CellReads = s.nearbyBlocks(from)
 	obs.Blocks.Nearest, cost.Pages = s.nearestMaterials(from)
@@ -475,12 +475,19 @@ func (s *State) placeable(inv *contracts.Inventory) []contracts.Slug {
 // the world implements. Feasibility is rechecked at admission, so a kind
 // stays listed when nothing in sight satisfies it now: a decision may build
 // with the block its own dig yields. move_to targets the visible entities;
-// gather lists only visible, currently gatherable entities.
-func (s *State) availableActions(visible []contracts.ObservedEntity) []contracts.AvailableAction {
+// gather lists only visible, currently gatherable entities. Place requires
+// at least one carried object from the workshop catalog.
+func (s *State) availableActions(visible []contracts.ObservedEntity, inv *contracts.Inventory) []contracts.AvailableAction {
 	out := []contracts.AvailableAction{}
 	for _, kind := range contracts.ActionKindValues {
 		_, defined := s.actionDefinition(kind)
 		if _, implemented := (activeAction{Kind: kind}).handler(); !defined || !implemented {
+			continue
+		}
+		if kind == contracts.ActionKindPlace && (inv == nil || !slices.ContainsFunc(inv.Items, func(item contracts.ItemStack) bool {
+			_, ok := s.bundle.workshop.objects[item.ItemType]
+			return ok
+		})) {
 			continue
 		}
 		targets := []contracts.EntityID{}

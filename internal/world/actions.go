@@ -48,6 +48,8 @@ func (a activeAction) handler() (actionHandler, bool) {
 		return actionHandler{admit: a.admitScenery, complete: completeScenery, target: sceneryTarget}, true
 	case contracts.ActionKindDig:
 		return actionHandler{admit: a.admitDig, complete: a.completeDig, target: digTarget}, true
+	case contracts.ActionKindPlace:
+		return actionHandler{admit: admitPlace, complete: completePlace, target: placeTarget}, true
 	case contracts.ActionKindBuildBlock:
 		return actionHandler{admit: admitBuild, complete: completeBuild, target: buildTarget}, true
 	}
@@ -202,7 +204,7 @@ func (ActionSystem) Dirty(*State) []int { return nil }
 func (ActionSystem) Spec() SystemSpec {
 	all := []Facet{FacetEntities, FacetActions, FacetCommands, FacetBlocks, FacetLiquids, FacetScenery, FacetFields, FacetVegetation}
 	return SystemSpec{Version: 6, After: []string{"liquids", "vegetation", "resources"}, Reads: all, Writes: slices.Clone(all),
-		Emits: []string{"action_status_changed", "blocks_changed", "inventory_changed", "resource_changed"}}
+		Emits: []string{"action_status_changed", "blocks_changed", "inventory_changed", "resource_changed", "entity_created"}}
 }
 
 func (ActionSystem) Step(s *State, out *StepOutput) {
