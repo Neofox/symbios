@@ -29,16 +29,15 @@ interface Rule {
   seed: number;
 }
 
+// White flowers and mushrooms are reserved for harvestable plants.
 const RULES: Rule[] = [
   { assetId: "deco.tuft", surfaces: ["grass", "meadow_grass", "forest_floor", "autumn_floor", "marsh"], density: 0.018, patch: 0.5, seed: 1 },
   { assetId: "deco.tuft_tall", surfaces: ["meadow_grass", "grass", "dune_sand", "marsh"], density: 0.012, patch: 0.62, seed: 2 },
   { assetId: "deco.flower_yellow", surfaces: ["meadow_grass", "grass"], density: 0.022, patch: 0.74, seed: 3 },
-  { assetId: "deco.flower_white", surfaces: ["grass", "meadow_grass", "autumn_floor"], density: 0.015, patch: 0.75, seed: 4 },
   { assetId: "deco.flower_pink", surfaces: ["meadow_grass"], density: 0.035, patch: 0.68, seed: 5 },
   { assetId: "deco.flower_blue", surfaces: ["grass", "forest_floor"], density: 0.014, patch: 0.78, seed: 6 },
   { assetId: "deco.pebble", surfaces: ["stone", "path", "sand", "rock", "clay"], density: 0.035, patch: 0.5, seed: 7 },
   { assetId: "deco.shell", surfaces: ["sand"], density: 0.01, patch: 0.4, seed: 8 },
-  { assetId: "deco.mushroom", surfaces: ["grass", "forest_floor", "autumn_floor"], density: 0.02, patch: 0.8, seed: 9 },
   { assetId: "deco.fern", surfaces: ["forest_floor", "glade_moss"], density: 0.025, patch: 0.58, seed: 10 },
   { assetId: "deco.glowcap", surfaces: ["glade_moss"], density: 0.06, patch: 0.45, seed: 11 },
   { assetId: "deco.reeds", surfaces: ["marsh"], density: 0.09, patch: 0.45, seed: 12 },

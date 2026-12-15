@@ -254,6 +254,11 @@ func islandScenery() []contracts.SceneryKind {
 		k.Species = &slug
 		return k
 	}
+	crop := func(name, asset string) contracts.SceneryKind {
+		k := kind("scenery."+name, false, nil, nil, asset)
+		k.Species = new(contracts.Slug("flora." + name))
+		return k
+	}
 	fence := kind("scenery.garden_fence", false, nil, nil, "prop.fence.garden")
 	fence.BlocksBuilding = false
 	return []contracts.SceneryKind{
@@ -278,6 +283,10 @@ func islandScenery() []contracts.SceneryKind {
 			"prop.cave_mouth", "prop.beehive_tree", "prop.crate_stack", "prop.woodpile", "prop.stump_seat"),
 		kind("scenery.decor", false, nil, nil, "prop.potting_bench", "prop.flower_bank", "prop.ruined_arch"),
 		fence,
+		crop("flax", "flora.flax"),
+		crop("wheat", "flora.wheat"),
+		crop("herb", "deco.flower_white"),
+		crop("mushroom", "deco.mushroom"),
 	}
 }
 
@@ -429,8 +438,8 @@ func TestIslandPlan4SceneryCoversExport(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(world.Props) != 1446 {
-		t.Errorf("export has %d props, want 1446", len(world.Props))
+	if len(world.Props) != 1478 {
+		t.Errorf("export has %d props, want 1478", len(world.Props))
 	}
 	blocking := 0
 	for i, p := range world.Props {

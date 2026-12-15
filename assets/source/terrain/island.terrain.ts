@@ -691,6 +691,30 @@ function build(): TerrainData {
   const marks = landmarks(get, surf, onPath, rampAt);
   props.push(...bridgeProps, ...marks, ...forest(get, surf, onPath, rampAt, marks));
 
+  // Append after the forest so no existing scenery owner changes ID.
+  // One-metre footprints on half-metre blocks, rotated independently.
+  const patch = (assetId: string, pivots: [number, number][]) => {
+    for (const [x, z] of pivots) props.push({ assetId, x, z, rotation: Math.floor(hash(2 * x, 2 * z, 81) * 4) });
+  };
+  // Loose drifts on opposite sides of the south trail. Keep the path and
+  // the centre of the fields clear for walkers and future construction.
+  patch("flora.flax", [
+    [-1, 42], [0, 42], [-1.5, 43], [-0.5, 43], [0.5, 43],
+    [-0.5, 44], [0.5, 44], [1.5, 44], [1, 45],
+  ]);
+  patch("flora.wheat", [
+    [7, 43], [6.5, 44], [7.5, 44], [8.5, 44],
+    [6, 45], [7, 45], [8, 45], [9, 45], [7.5, 46], [8.5, 46], [9, 47],
+  ]);
+  // Two clusters along the meadow's northern edge, west of the copse.
+  patch("deco.flower_white", [
+    [-10, 34.5], [-9, 34.5], [-9.5, 35.5], [-8.5, 35.5],
+    [-7.5, 34.5], [-6.5, 34.5], [-6, 35.5], [-7, 35.5],
+  ]);
+  // Both flanks of the round tree on the ledge (scn_001151). Its lone
+  // crown puts these supports in the mushroom light band at first noon.
+  patch("deco.mushroom", [[-3.5, 29.5], [-3.5, 30.5], [-0.5, 29.5], [-0.5, 30.5]]);
+
   return {
     terrainId: "terrain.island",
     version: 3,

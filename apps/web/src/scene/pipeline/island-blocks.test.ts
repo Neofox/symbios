@@ -459,7 +459,7 @@ describe("convertIsland", { timeout: 60_000 }, () => {
     const w = world();
     const d = decoded();
     const kept = t.props.filter((p) => p.assetId !== "prop.bridge_span");
-    expect(kept.length).toBe(1446);
+    expect(kept.length).toBe(1478);
     expect(w.props.length).toBe(kept.length);
     kept.forEach((p, i) => {
       const x = Math.floor((p.x + 128) / 0.5), z = Math.floor((p.z + 128) / 0.5);
@@ -470,9 +470,9 @@ describe("convertIsland", { timeout: 60_000 }, () => {
 
   it("gives every prop a scenery id in export order", () => {
     const ids = world().props.map((p) => p.id);
-    expect(ids).toHaveLength(1446);
+    expect(ids).toHaveLength(1478);
     expect(ids[0]).toBe("scn_000001");
-    expect(ids.at(-1)).toBe("scn_001446");
+    expect(ids.at(-1)).toBe("scn_001478");
     ids.forEach((id, i) => expect(id).toBe(`scn_${String(i + 1).padStart(6, "0")}`));
     for (let i = 1; i < ids.length; i++) expect(ids[i]! > ids[i - 1]!).toBe(true);
     // The starting world carries no scenery state.
