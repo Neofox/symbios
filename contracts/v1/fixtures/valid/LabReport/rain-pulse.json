@@ -1,5 +1,5 @@
 {
-  "protocolVersion": "8.0.0",
+  "protocolVersion": "9.0.0",
   "bundleId": "865abba934ab99f466df816463de726b590e85e78732d342e366cdfd655fd71d",
   "experiment": {
     "caseId": "rain-pulse",
@@ -77,6 +77,11 @@
     }
   ],
   "water": {
+    "openingCarriedMl": 0,
+    "carriedMl": 0,
+    "drawnMl": 0,
+    "consumedMl": 0,
+    "irrigatedMl": 0,
     "openingMl": 5600000,
     "finiteMl": 0,
     "filmMl": 0,

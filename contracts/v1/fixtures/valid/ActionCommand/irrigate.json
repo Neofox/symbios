@@ -1,0 +1,17 @@
+{
+  "commandId": "cmd_irrigate0001",
+  "worldId": "wld_island",
+  "creatureId": "ent_000001",
+  "issuer": "test_script",
+  "observedTick": 140,
+  "expiresAtTick": 440,
+  "issuedAtUnixMillis": 1796637614000,
+  "action": {
+    "kind": "water",
+    "cell": {
+      "x": 6,
+      "y": 2,
+      "z": 10
+    }
+  }
+}

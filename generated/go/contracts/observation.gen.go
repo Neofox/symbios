@@ -13,6 +13,7 @@ type Observation struct {
 	Tick      Tick           `json:"tick"`
 	SimMillis SimMillis      `json:"simMillis"`
 	Self      SelfState      `json:"self"`
+	Workshop  *WorkshopView  `json:"workshop,omitzero"`
 	Blocks    ObservedBlocks `json:"blocks"`
 	// Scenery props in sight, nearest first.
 	Scenery []ObservedScenery `json:"scenery"`
@@ -38,15 +39,37 @@ type SelfState struct {
 // SchemaName returns the contract name used for validation.
 func (SelfState) SchemaName() string { return "SelfState" }
 
+type ObservedStationState string
+
+const (
+	ObservedStationStateIdle    ObservedStationState = "idle"
+	ObservedStationStateRunning ObservedStationState = "running"
+	ObservedStationStateReady   ObservedStationState = "ready"
+)
+
+// ObservedStationStateValues lists every ObservedStationState in schema order.
+var ObservedStationStateValues = []ObservedStationState{ObservedStationStateIdle, ObservedStationStateRunning, ObservedStationStateReady}
+
+// Valid reports whether v is a declared ObservedStationState.
+func (v ObservedStationState) Valid() bool {
+	switch v {
+	case ObservedStationStateIdle, ObservedStationStateRunning, ObservedStationStateReady:
+		return true
+	}
+	return false
+}
+
 type ObservedEntity struct {
-	EntityID       EntityID          `json:"entityId"`
-	Kind           EntityKind        `json:"kind"`
-	Label          string            `json:"label"`
-	Position       Vec3              `json:"position"`
-	DistanceMeters float64           `json:"distanceMeters"`
-	Affordances    []ActionKind      `json:"affordances"`
-	Resource       *ObservedResource `json:"resource,omitzero"`
-	Products       []PlantProduct    `json:"products,omitzero"`
+	EntityID       EntityID     `json:"entityId"`
+	Kind           EntityKind   `json:"kind"`
+	Label          string       `json:"label"`
+	Position       Vec3         `json:"position"`
+	DistanceMeters float64      `json:"distanceMeters"`
+	Affordances    []ActionKind `json:"affordances"`
+	// StationState: Apparent station state without recipe, load ID or timing.
+	StationState *ObservedStationState `json:"stationState,omitzero"`
+	Resource     *ObservedResource     `json:"resource,omitzero"`
+	Products     []PlantProduct        `json:"products,omitzero"`
 	// Gatherable: Whether gather currently applies to this entity.
 	Gatherable     *bool           `json:"gatherable,omitzero"`
 	Growth         *ObservedGrowth `json:"growth,omitzero"`
@@ -216,13 +239,16 @@ func (NearestMaterial) SchemaName() string { return "NearestMaterial" }
 // distanceMeters its distance, cellsInRange the body's surface cells within
 // sight.
 type ObservedWater struct {
-	BodyID         WaterBodyID   `json:"bodyId"`
-	Kind           WaterBodyKind `json:"kind"`
-	LevelMm        int64         `json:"levelMm"`
-	Flowing        bool          `json:"flowing"`
-	Nearest        BlockPos      `json:"nearest"`
-	DistanceMeters float64       `json:"distanceMeters"`
-	CellsInRange   int64         `json:"cellsInRange"`
+	BodyID  WaterBodyID   `json:"bodyId"`
+	Kind    WaterBodyKind `json:"kind"`
+	LevelMm int64         `json:"levelMm"`
+	Flowing bool          `json:"flowing"`
+	Nearest BlockPos      `json:"nearest"`
+	// Source: A visible finite source from which a litre can currently be drawn.
+	// Omitted for unusable water.
+	Source         *WaterSource `json:"source,omitzero"`
+	DistanceMeters float64      `json:"distanceMeters"`
+	CellsInRange   int64        `json:"cellsInRange"`
 }
 
 // SchemaName returns the contract name used for validation.

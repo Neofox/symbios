@@ -1,6 +1,7 @@
 package world
 
 import (
+	"strings"
 	"testing"
 
 	"symbios/generated/go/contracts"
@@ -79,6 +80,18 @@ func workBundleProps(t testing.TB, edit func(*contracts.WorldManifest, *contract
 		}
 	}
 	bench := contracts.Slug("test.bench")
+	// This world uses the island's block palette but has its own scenery and bench.
+	for _, item := range island.Workshop.Items {
+		if strings.HasPrefix(string(item.ItemType), "block.") || item.ItemType == "material.reed" {
+			m.Workshop.Items = append(m.Workshop.Items, item)
+		}
+	}
+	m.Workshop.Items = append(m.Workshop.Items, contracts.ItemRule{ItemType: bench})
+	m.Workshop.Stations = []contracts.StationRule{{ItemType: bench, AssetID: bench, Mode: contracts.StationModeHandsOn}}
+	m.Workshop.Objects = []contracts.ObjectRule{{
+		ItemType: bench, AssetID: bench, Kind: contracts.EntityKindFurniture,
+		Affordances: []contracts.ActionKind{contracts.ActionKindCraft},
+	}}
 	m.Recipes = []contracts.Recipe{
 		{RecipeID: "recipe.plank", Inputs: []contracts.ItemStack{{ItemType: "block.log", Quantity: 1}}, Outputs: []contracts.ItemStack{{ItemType: "block.plank", Quantity: 4}}, DurationMillis: 2000},
 		{RecipeID: "recipe.cobble", Inputs: []contracts.ItemStack{{ItemType: "block.stone", Quantity: 1}}, Outputs: []contracts.ItemStack{{ItemType: "block.cobble", Quantity: 1}}, DurationMillis: 2000},

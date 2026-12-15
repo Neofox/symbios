@@ -1,0 +1,35 @@
+{
+  "recipes": [
+    {
+      "recipeId": "recipe.workbench",
+      "inputs": [
+        {
+          "itemType": "block.plank",
+          "quantity": 4
+        }
+      ],
+      "outputs": [
+        {
+          "itemType": "station.workbench",
+          "quantity": 1
+        }
+      ],
+      "toolItemType": "tool.knife",
+      "stationEntityIds": []
+    }
+  ],
+  "pickups": [
+    {
+      "stationEntityId": "ent_000100",
+      "recipeId": "recipe.fire_brick",
+      "loadCommandId": "cmd_load0001"
+    }
+  ],
+  "tools": [
+    "tool.knife"
+  ],
+  "objects": [
+    "furniture.stool"
+  ],
+  "lightPermille": 300
+}

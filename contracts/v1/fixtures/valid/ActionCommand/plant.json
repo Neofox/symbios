@@ -1,0 +1,18 @@
+{
+  "commandId": "cmd_plant0001",
+  "worldId": "wld_island",
+  "creatureId": "ent_000001",
+  "issuer": "test_script",
+  "observedTick": 100,
+  "expiresAtTick": 400,
+  "issuedAtUnixMillis": 1796637610000,
+  "action": {
+    "kind": "plant",
+    "itemType": "seed.flax",
+    "cell": {
+      "x": 6,
+      "y": 3,
+      "z": 10
+    }
+  }
+}

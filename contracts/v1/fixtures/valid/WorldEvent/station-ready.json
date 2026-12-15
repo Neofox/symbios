@@ -1,0 +1,18 @@
+{
+  "seq": 120,
+  "worldId": "wld_island",
+  "tick": 630,
+  "simMillis": 63000,
+  "wallUnixMillis": 1796637663000,
+  "subjectIds": [
+    "ent_000100"
+  ],
+  "correlationId": "cmd_load0001",
+  "payload": {
+    "type": "station_job_changed",
+    "stationEntityId": "ent_000100",
+    "recipeId": "recipe.fire_brick",
+    "loadCommandId": "cmd_load0001",
+    "transition": "ready"
+  }
+}

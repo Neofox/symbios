@@ -38,6 +38,9 @@ type WorldEventPayload struct {
 	EntityCreatedEvent            *EntityCreatedEvent
 	EntityRemovedEvent            *EntityRemovedEvent
 	InventoryChangedEvent         *InventoryChangedEvent
+	StationJobChangedEvent        *StationJobChangedEvent
+	InspectedEvent                *InspectedEvent
+	WaterTransferredEvent         *WaterTransferredEvent
 	ResourceChangedEvent          *ResourceChangedEvent
 	NeedBandChangedEvent          *NeedBandChangedEvent
 	GrowthStageChangedEvent       *GrowthStageChangedEvent
@@ -64,6 +67,12 @@ func (u WorldEventPayload) Type() string {
 		return "entity_removed"
 	case u.InventoryChangedEvent != nil:
 		return "inventory_changed"
+	case u.StationJobChangedEvent != nil:
+		return "station_job_changed"
+	case u.InspectedEvent != nil:
+		return "inspected"
+	case u.WaterTransferredEvent != nil:
+		return "water_transferred"
 	case u.ResourceChangedEvent != nil:
 		return "resource_changed"
 	case u.NeedBandChangedEvent != nil:
@@ -101,6 +110,15 @@ func (u WorldEventPayload) MarshalJSONTo(enc *jsontext.Encoder) error {
 	}
 	if u.InventoryChangedEvent != nil {
 		v, n = u.InventoryChangedEvent, n+1
+	}
+	if u.StationJobChangedEvent != nil {
+		v, n = u.StationJobChangedEvent, n+1
+	}
+	if u.InspectedEvent != nil {
+		v, n = u.InspectedEvent, n+1
+	}
+	if u.WaterTransferredEvent != nil {
+		v, n = u.WaterTransferredEvent, n+1
 	}
 	if u.ResourceChangedEvent != nil {
 		v, n = u.ResourceChangedEvent, n+1
@@ -158,6 +176,15 @@ func (u *WorldEventPayload) UnmarshalJSONFrom(dec *jsontext.Decoder) error {
 	case "inventory_changed":
 		u.InventoryChangedEvent = new(InventoryChangedEvent)
 		return json.Unmarshal(raw, u.InventoryChangedEvent, json.RejectUnknownMembers(true))
+	case "station_job_changed":
+		u.StationJobChangedEvent = new(StationJobChangedEvent)
+		return json.Unmarshal(raw, u.StationJobChangedEvent, json.RejectUnknownMembers(true))
+	case "inspected":
+		u.InspectedEvent = new(InspectedEvent)
+		return json.Unmarshal(raw, u.InspectedEvent, json.RejectUnknownMembers(true))
+	case "water_transferred":
+		u.WaterTransferredEvent = new(WaterTransferredEvent)
+		return json.Unmarshal(raw, u.WaterTransferredEvent, json.RejectUnknownMembers(true))
 	case "resource_changed":
 		u.ResourceChangedEvent = new(ResourceChangedEvent)
 		return json.Unmarshal(raw, u.ResourceChangedEvent, json.RejectUnknownMembers(true))
@@ -312,6 +339,109 @@ func (v EntityRemovedEvent) MarshalJSONTo(enc *jsontext.Encoder) error {
 	return json.MarshalEncode(enc, p)
 }
 
+type StationJobTransition string
+
+const (
+	StationJobTransitionLoaded    StationJobTransition = "loaded"
+	StationJobTransitionReady     StationJobTransition = "ready"
+	StationJobTransitionCollected StationJobTransition = "collected"
+)
+
+// StationJobTransitionValues lists every StationJobTransition in schema order.
+var StationJobTransitionValues = []StationJobTransition{StationJobTransitionLoaded, StationJobTransitionReady, StationJobTransitionCollected}
+
+// Valid reports whether v is a declared StationJobTransition.
+func (v StationJobTransition) Valid() bool {
+	switch v {
+	case StationJobTransitionLoaded, StationJobTransitionReady, StationJobTransitionCollected:
+		return true
+	}
+	return false
+}
+
+// StationJobChangedEvent: Original load identity across all three transitions,
+// including an autonomous readiness event.
+type StationJobChangedEvent struct {
+	Type            string               `json:"type"`
+	StationEntityID EntityID             `json:"stationEntityId"`
+	RecipeID        Slug                 `json:"recipeId"`
+	LoadCommandID   CommandID            `json:"loadCommandId"`
+	Transition      StationJobTransition `json:"transition"`
+}
+
+// SchemaName returns the contract name used for validation.
+func (StationJobChangedEvent) SchemaName() string { return "StationJobChangedEvent" }
+
+// MarshalJSONTo always encodes const fields with their schema value.
+func (v StationJobChangedEvent) MarshalJSONTo(enc *jsontext.Encoder) error {
+	type plain StationJobChangedEvent
+	p := plain(v)
+	p.Type = "station_job_changed"
+	return json.MarshalEncode(enc, p)
+}
+
+// InspectedEvent: Public entity projection at completion of an inspection.
+type InspectedEvent struct {
+	Type   string         `json:"type"`
+	Entity ObservedEntity `json:"entity"`
+}
+
+// SchemaName returns the contract name used for validation.
+func (InspectedEvent) SchemaName() string { return "InspectedEvent" }
+
+// MarshalJSONTo always encodes const fields with their schema value.
+func (v InspectedEvent) MarshalJSONTo(enc *jsontext.Encoder) error {
+	type plain InspectedEvent
+	p := plain(v)
+	p.Type = "inspected"
+	return json.MarshalEncode(enc, p)
+}
+
+type WaterTransferOperation string
+
+const (
+	WaterTransferOperationDraw     WaterTransferOperation = "draw"
+	WaterTransferOperationDrink    WaterTransferOperation = "drink"
+	WaterTransferOperationIrrigate WaterTransferOperation = "irrigate"
+)
+
+// WaterTransferOperationValues lists every WaterTransferOperation in schema order.
+var WaterTransferOperationValues = []WaterTransferOperation{WaterTransferOperationDraw, WaterTransferOperationDrink, WaterTransferOperationIrrigate}
+
+// Valid reports whether v is a declared WaterTransferOperation.
+func (v WaterTransferOperation) Valid() bool {
+	switch v {
+	case WaterTransferOperationDraw, WaterTransferOperationDrink, WaterTransferOperationIrrigate:
+		return true
+	}
+	return false
+}
+
+// WaterTransferredEvent: Finite body withdrawal for a draw or direct drink, or
+// delivery to a bed for irrigation.
+//
+// Exactly one of bodyId must be set.
+//
+// Exactly one of bed must be set.
+type WaterTransferredEvent struct {
+	Type      string                 `json:"type"`
+	Operation WaterTransferOperation `json:"operation"`
+	BodyID    *WaterBodyID           `json:"bodyId,omitzero"`
+	Bed       *BlockPos              `json:"bed,omitzero"`
+	AmountMl  int64                  `json:"amountMl"`
+}
+
+// SchemaName returns the contract name used for validation.
+func (WaterTransferredEvent) SchemaName() string { return "WaterTransferredEvent" }
+
+// MarshalJSONTo always encodes const fields with their schema value.
+func (v WaterTransferredEvent) MarshalJSONTo(enc *jsontext.Encoder) error {
+	type plain WaterTransferredEvent
+	p := plain(v)
+	p.Type = "water_transferred"
+	return json.MarshalEncode(enc, p)
+}
+
 type InventoryChangedEvent struct {
 	Type          string   `json:"type"`
 	EntityID      EntityID `json:"entityId"`
@@ -456,18 +586,20 @@ const (
 	BlockChangeCauseBuild      BlockChangeCause = "build"
 	BlockChangeCauseClear      BlockChangeCause = "clear"
 	BlockChangeCauseGather     BlockChangeCause = "gather"
+	BlockChangeCauseEat        BlockChangeCause = "eat"
+	BlockChangeCauseDrink      BlockChangeCause = "drink"
 	BlockChangeCauseFlow       BlockChangeCause = "flow"
 	BlockChangeCauseAdmin      BlockChangeCause = "admin"
 	BlockChangeCauseVegetation BlockChangeCause = "vegetation"
 )
 
 // BlockChangeCauseValues lists every BlockChangeCause in schema order.
-var BlockChangeCauseValues = []BlockChangeCause{BlockChangeCauseDig, BlockChangeCauseBuild, BlockChangeCauseClear, BlockChangeCauseGather, BlockChangeCauseFlow, BlockChangeCauseAdmin, BlockChangeCauseVegetation}
+var BlockChangeCauseValues = []BlockChangeCause{BlockChangeCauseDig, BlockChangeCauseBuild, BlockChangeCauseClear, BlockChangeCauseGather, BlockChangeCauseEat, BlockChangeCauseDrink, BlockChangeCauseFlow, BlockChangeCauseAdmin, BlockChangeCauseVegetation}
 
 // Valid reports whether v is a declared BlockChangeCause.
 func (v BlockChangeCause) Valid() bool {
 	switch v {
-	case BlockChangeCauseDig, BlockChangeCauseBuild, BlockChangeCauseClear, BlockChangeCauseGather, BlockChangeCauseFlow, BlockChangeCauseAdmin, BlockChangeCauseVegetation:
+	case BlockChangeCauseDig, BlockChangeCauseBuild, BlockChangeCauseClear, BlockChangeCauseGather, BlockChangeCauseEat, BlockChangeCauseDrink, BlockChangeCauseFlow, BlockChangeCauseAdmin, BlockChangeCauseVegetation:
 		return true
 	}
 	return false

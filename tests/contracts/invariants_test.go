@@ -83,6 +83,20 @@ func TestIslandWorldData(t *testing.T) {
 		}
 	}
 	sameSet(t, "manifest actions vs ActionKind", declared, strs(contracts.ActionKindValues))
+	items := make(map[contracts.Slug]bool)
+	for _, row := range m.Workshop.Items {
+		if items[row.ItemType] {
+			t.Errorf("duplicate workshop item %s", row.ItemType)
+		}
+		items[row.ItemType] = true
+	}
+	for _, recipe := range m.Recipes {
+		for _, stack := range slices.Concat(recipe.Inputs, recipe.Outputs) {
+			if !items[stack.ItemType] {
+				t.Errorf("%s references missing workshop item %s", recipe.RecipeID, stack.ItemType)
+			}
+		}
+	}
 	cell, voxel := m.Blocks.Volume.BlockMeters, m.Blocks.VoxelMeters
 	if r := cell / voxel; r < 1 || r != float64(int(r)) {
 		t.Errorf("blockMeters (%v) must be an integer multiple of voxelMeters (%v)", cell, voxel)
@@ -116,6 +130,13 @@ func TestIslandWorldData(t *testing.T) {
 			t.Errorf("duplicate entity id %s", ent.ID)
 		}
 		seen[string(ent.ID)] = true
+		if ent.Inventory != nil {
+			for _, stack := range ent.Inventory.Items {
+				if !items[stack.ItemType] {
+					t.Errorf("%s carries missing workshop item %s", ent.ID, stack.ItemType)
+				}
+			}
+		}
 	}
 }
 

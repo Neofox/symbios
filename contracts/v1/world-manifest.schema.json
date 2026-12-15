@@ -5,9 +5,9 @@
   "description": "Static world configuration: rules, spatial grid, perception limits and available actions. Loaded from worlds/<name>/manifest.json.",
   "type": "object",
   "additionalProperties": false,
-  "required": ["protocolVersion", "worldId", "name", "seed", "clock", "climate", "vegetation", "soil", "placement", "perception", "blocks", "inventory", "scenery", "actions", "recipes", "environmentVariables", "assetManifestVersion"],
+  "required": ["protocolVersion", "worldId", "name", "seed", "clock", "climate", "vegetation", "soil", "placement", "perception", "blocks", "inventory", "scenery", "actions", "workshop", "recipes", "environmentVariables", "assetManifestVersion"],
   "properties": {
-    "protocolVersion": { "$ref": "common.schema.json#/$defs/ProtocolVersion", "pattern": "^8\\.0\\.0$" },
+    "protocolVersion": { "$ref": "common.schema.json#/$defs/ProtocolVersion", "pattern": "^9\\.0\\.0$" },
     "worldId": { "$ref": "common.schema.json#/$defs/WorldId" },
     "name": { "type": "string", "maxLength": 80 },
     "seed": {
@@ -37,6 +37,7 @@
       "maxItems": 64,
       "items": { "$ref": "action-definition.schema.json" }
     },
+    "workshop": { "$ref": "workshop.schema.json#/$defs/WorkshopRules" },
     "recipes": {
       "type": "array",
       "maxItems": 128,
@@ -252,15 +253,21 @@
       "required": ["recipeId", "inputs", "outputs", "durationMillis"],
       "properties": {
         "recipeId": { "$ref": "common.schema.json#/$defs/Slug" },
-        "inputs": { "type": "array", "maxItems": 8, "items": { "$ref": "common.schema.json#/$defs/ItemStack" } },
-        "outputs": { "type": "array", "maxItems": 8, "items": { "$ref": "common.schema.json#/$defs/ItemStack" } },
-        "durationMillis": { "$ref": "common.schema.json#/$defs/DurationMillis" },
-        "stationAssetId": { "$ref": "common.schema.json#/$defs/Slug" }
+        "inputs": { "type": "array", "minItems": 1, "maxItems": 8, "items": { "$ref": "common.schema.json#/$defs/ItemStack" } },
+        "outputs": { "type": "array", "minItems": 1, "maxItems": 8, "items": { "$ref": "common.schema.json#/$defs/ItemStack" } },
+        "durationMillis": { "$ref": "common.schema.json#/$defs/DurationMillis", "minimum": 1, "maximum": 120000, "description": "Actor time, including loading for unattended processing." },
+        "stationAssetId": { "$ref": "common.schema.json#/$defs/Slug" },
+        "toolItemType": { "$ref": "common.schema.json#/$defs/Slug" },
+        "fuelItemType": { "$ref": "common.schema.json#/$defs/Slug", "description": "Names the fuel stack already included in inputs." },
+        "heatRequired": { "type": "integer", "minimum": 0, "maximum": 1000 },
+        "restrictedAir": { "type": "boolean" },
+        "minLightPermille": { "type": "integer", "minimum": 0, "maximum": 1000 },
+        "processMillis": { "type": "integer", "minimum": 1, "maximum": 43200000 }
       }
     },
     "InventoryRules": {
       "title": "InventoryRules",
-      "description": "Creature inventories: slots is the slot count (Inventory.capacity); a slot holds one item type, at most maxStack of it.",
+      "description": "Base slots before carried bonuses. A slot holds one item type up to the lesser of maxStack and its item stack limit.",
       "type": "object",
       "additionalProperties": false,
       "required": ["slots", "maxStack"],

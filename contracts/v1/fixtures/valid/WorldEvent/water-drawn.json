@@ -1,0 +1,18 @@
+{
+  "seq": 45,
+  "worldId": "wld_island",
+  "tick": 60,
+  "simMillis": 6000,
+  "wallUnixMillis": 1796637606000,
+  "subjectIds": [
+    "ent_000001"
+  ],
+  "correlationId": "cmd_draw0001",
+  "actorId": "ent_000001",
+  "payload": {
+    "type": "water_transferred",
+    "bodyId": "wb_pond",
+    "operation": "draw",
+    "amountMl": 1000
+  }
+}

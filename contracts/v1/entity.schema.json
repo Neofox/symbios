@@ -27,6 +27,9 @@
     "resource": { "$ref": "#/$defs/ResourceNode" },
     "growth": { "$ref": "#/$defs/Growth" },
     "construction": { "$ref": "#/$defs/Construction" },
+    "waterBodyId": { "$ref": "block-world.schema.json#/$defs/WaterBodyId", "description": "Water marker binding. Only a reachable, visible finite surface can supply water." },
+    "placedItemType": { "$ref": "common.schema.json#/$defs/Slug", "description": "The item spent on placement, used to resolve capabilities independently of appearance." },
+    "job": { "$ref": "workshop.schema.json#/$defs/StationJob" },
     "activity": { "$ref": "#/$defs/Activity" }
   },
   "$defs": {
@@ -41,7 +44,7 @@
       "additionalProperties": false,
       "required": ["capacity", "items"],
       "properties": {
-        "capacity": { "description": "Number of item slots: the world manifest's inventory.slots. Each slot holds one item type, at most inventory.maxStack of it. CreatureBody.carryCapacity equals it.", "type": "integer", "minimum": 0, "maximum": 1000 },
+        "capacity": { "description": "Base inventory slots plus bonuses from the final carried items. Equals CreatureBody.carryCapacity for a creature.", "type": "integer", "minimum": 0, "maximum": 64 },
         "items": { "type": "array", "maxItems": 64, "items": { "$ref": "common.schema.json#/$defs/ItemStack" } }
       }
     },

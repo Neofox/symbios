@@ -28,6 +28,7 @@ type WorldManifest struct {
 	// simulation, by its assetId.
 	Scenery              []SceneryKind         `json:"scenery"`
 	Actions              []ActionDefinition    `json:"actions"`
+	Workshop             WorkshopRules         `json:"workshop"`
 	Recipes              []Recipe              `json:"recipes"`
 	EnvironmentVariables []EnvironmentVariable `json:"environmentVariables"`
 	AssetManifestVersion string                `json:"assetManifestVersion"`
@@ -252,18 +253,26 @@ type PerceptionRules struct {
 func (PerceptionRules) SchemaName() string { return "PerceptionRules" }
 
 type Recipe struct {
-	RecipeID       Slug           `json:"recipeId"`
-	Inputs         []ItemStack    `json:"inputs"`
-	Outputs        []ItemStack    `json:"outputs"`
+	RecipeID Slug        `json:"recipeId"`
+	Inputs   []ItemStack `json:"inputs"`
+	Outputs  []ItemStack `json:"outputs"`
+	// DurationMillis: Actor time, including loading for unattended processing.
 	DurationMillis DurationMillis `json:"durationMillis"`
 	StationAssetID *Slug          `json:"stationAssetId,omitzero"`
+	ToolItemType   *Slug          `json:"toolItemType,omitzero"`
+	// FuelItemType: Names the fuel stack already included in inputs.
+	FuelItemType     *Slug  `json:"fuelItemType,omitzero"`
+	HeatRequired     *int64 `json:"heatRequired,omitzero"`
+	RestrictedAir    *bool  `json:"restrictedAir,omitzero"`
+	MinLightPermille *int64 `json:"minLightPermille,omitzero"`
+	ProcessMillis    *int64 `json:"processMillis,omitzero"`
 }
 
 // SchemaName returns the contract name used for validation.
 func (Recipe) SchemaName() string { return "Recipe" }
 
-// InventoryRules: Creature inventories: slots is the slot count
-// (Inventory.capacity); a slot holds one item type, at most maxStack of it.
+// InventoryRules: Base slots before carried bonuses. A slot holds one item
+// type up to the lesser of maxStack and its item stack limit.
 type InventoryRules struct {
 	Slots    int64 `json:"slots"`
 	MaxStack int64 `json:"maxStack"`

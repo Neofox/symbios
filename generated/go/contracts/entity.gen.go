@@ -20,7 +20,14 @@ type Entity struct {
 	Resource     *ResourceNode `json:"resource,omitzero"`
 	Growth       *Growth       `json:"growth,omitzero"`
 	Construction *Construction `json:"construction,omitzero"`
-	Activity     *Activity     `json:"activity,omitzero"`
+	// WaterBodyID: Water marker binding. Only a reachable, visible finite surface
+	// can supply water.
+	WaterBodyID *WaterBodyID `json:"waterBodyId,omitzero"`
+	// PlacedItemType: The item spent on placement, used to resolve capabilities
+	// independently of appearance.
+	PlacedItemType *Slug       `json:"placedItemType,omitzero"`
+	Job            *StationJob `json:"job,omitzero"`
+	Activity       *Activity   `json:"activity,omitzero"`
 }
 
 // SchemaName returns the contract name used for validation.
@@ -53,9 +60,8 @@ func (v EntityKind) Valid() bool {
 }
 
 type Inventory struct {
-	// Capacity: Number of item slots: the world manifest's inventory.slots. Each
-	// slot holds one item type, at most inventory.maxStack of it.
-	// CreatureBody.carryCapacity equals it.
+	// Capacity: Base inventory slots plus bonuses from the final carried items.
+	// Equals CreatureBody.carryCapacity for a creature.
 	Capacity int64       `json:"capacity"`
 	Items    []ItemStack `json:"items"`
 }

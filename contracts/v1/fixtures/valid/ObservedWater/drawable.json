@@ -1,0 +1,21 @@
+{
+  "bodyId": "wb_pond",
+  "kind": "pool",
+  "levelMm": 1375,
+  "flowing": false,
+  "nearest": {
+    "x": 8,
+    "y": 2,
+    "z": 10
+  },
+  "source": {
+    "bodyId": "wb_pond",
+    "cell": {
+      "x": 8,
+      "y": 2,
+      "z": 10
+    }
+  },
+  "distanceMeters": 1,
+  "cellsInRange": 1
+}

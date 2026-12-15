@@ -1,0 +1,31 @@
+{
+  "seq": 125,
+  "worldId": "wld_island",
+  "tick": 640,
+  "simMillis": 64000,
+  "wallUnixMillis": 1796637664000,
+  "subjectIds": [
+    "ent_000100"
+  ],
+  "correlationId": "cmd_inspect001",
+  "actorId": "ent_000001",
+  "payload": {
+    "type": "inspected",
+    "entity": {
+      "entityId": "ent_000100",
+      "kind": "structure",
+      "label": "Kiln",
+      "position": {
+        "x": 0.5,
+        "y": 1,
+        "z": 2.5
+      },
+      "distanceMeters": 1.5,
+      "affordances": [
+        "inspect",
+        "craft"
+      ],
+      "stationState": "ready"
+    }
+  }
+}

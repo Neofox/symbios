@@ -1,0 +1,163 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://symbios.invalid/contracts/v1/workshop.schema.json",
+  "title": "Workshop",
+  "$defs": {
+    "WorkshopRules": {
+      "title": "WorkshopRules",
+      "description": "Static workshop catalog. Each table is keyed by itemType. Empty tables are explicit.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["items", "tools", "stations", "objects"],
+      "properties": {
+        "items": { "type": "array", "maxItems": 256, "items": { "$ref": "#/$defs/ItemRule" } },
+        "tools": { "type": "array", "maxItems": 16, "items": { "$ref": "#/$defs/ToolRule" } },
+        "stations": { "type": "array", "maxItems": 32, "items": { "$ref": "#/$defs/StationRule" } },
+        "objects": { "type": "array", "maxItems": 64, "items": { "$ref": "#/$defs/ObjectRule" } }
+      }
+    },
+    "ItemRule": {
+      "title": "ItemRule",
+      "description": "Integer properties of a carried item. Buoyancy is signed permille. A slot bonus applies once per carried type.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["itemType", "nutrition", "fuel", "heat", "hardness", "buoyancy", "edible"],
+      "properties": {
+        "itemType": { "$ref": "common.schema.json#/$defs/Slug" },
+        "nutrition": { "type": "integer", "minimum": 0, "maximum": 1000 },
+        "fuel": { "type": "integer", "minimum": 0, "maximum": 1000 },
+        "heat": { "type": "integer", "minimum": 0, "maximum": 1000 },
+        "hardness": { "type": "integer", "minimum": 0, "maximum": 1000 },
+        "buoyancy": { "type": "integer", "minimum": -1000, "maximum": 1000 },
+        "edible": { "type": "boolean" },
+        "stackLimit": { "type": "integer", "minimum": 1, "maximum": 10000 },
+        "slotBonus": { "type": "integer", "minimum": 1, "maximum": 63 },
+        "drinkable": { "type": "boolean" },
+        "seedSpecies": { "$ref": "common.schema.json#/$defs/Slug" },
+        "sowingSoils": {
+          "description": "Allowed supporting materials for deliberate sowing of this seed.",
+          "type": "array", "minItems": 1, "maxItems": 256, "uniqueItems": true,
+          "items": { "$ref": "world-manifest.schema.json#/$defs/BlockMaterialSlug" }
+        }
+      }
+    },
+    "ToolRule": {
+      "title": "ToolRule",
+      "description": "One retained tool can have different effects on different action targets.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["itemType", "uses"],
+      "properties": {
+        "itemType": { "$ref": "common.schema.json#/$defs/Slug" },
+        "uses": { "type": "array", "minItems": 1, "maxItems": 256, "items": { "$ref": "#/$defs/ToolUse" } }
+      }
+    },
+    "ToolUse": {
+      "title": "ToolUse",
+      "description": "Match an action and target slug. Divide actor milliseconds by speedDivisor, rounding up. A required use bars bare hands.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["action", "target", "speedDivisor", "required"],
+      "properties": {
+        "action": { "$ref": "action-definition.schema.json#/$defs/ActionKind" },
+        "target": { "$ref": "common.schema.json#/$defs/Slug" },
+        "speedDivisor": { "type": "integer", "minimum": 1, "maximum": 1000 },
+        "required": { "type": "boolean" }
+      }
+    },
+    "StationMode": {
+      "title": "StationMode",
+      "type": "string",
+      "enum": ["hands_on", "processing"]
+    },
+    "StationRule": {
+      "title": "StationRule",
+      "description": "A processing station can hold one batch. A hands-on station requires the actor throughout.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["itemType", "assetId", "mode", "heatLimit", "restrictedAir"],
+      "properties": {
+        "itemType": { "$ref": "common.schema.json#/$defs/Slug" },
+        "assetId": { "$ref": "common.schema.json#/$defs/Slug" },
+        "mode": { "$ref": "#/$defs/StationMode" },
+        "heatLimit": { "type": "integer", "minimum": 0, "maximum": 1000 },
+        "restrictedAir": { "type": "boolean" }
+      }
+    },
+    "ObjectRule": {
+      "title": "ObjectRule",
+      "description": "Placement binds an item type to a visible object. Light and transmission affect work at the actor's position.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["itemType", "assetId", "kind", "affordances"],
+      "properties": {
+        "itemType": { "$ref": "common.schema.json#/$defs/Slug" },
+        "assetId": { "$ref": "common.schema.json#/$defs/Slug" },
+        "kind": { "$ref": "entity.schema.json#/$defs/EntityKind" },
+        "affordances": { "type": "array", "maxItems": 12, "uniqueItems": true, "items": { "$ref": "action-definition.schema.json#/$defs/ActionKind" } },
+        "lightPermille": { "type": "integer", "minimum": 1, "maximum": 1000 },
+        "lightRadiusMm": { "type": "integer", "minimum": 1, "maximum": 3000 },
+        "transmissionPermille": { "type": "integer", "minimum": 1, "maximum": 1000 }
+      }
+    },
+    "StationJobState": {
+      "title": "StationJobState",
+      "type": "string",
+      "enum": ["running", "ready"]
+    },
+    "StationJob": {
+      "title": "StationJob",
+      "description": "One paid batch on a processing station. The pinned recipe determines the promised outputs.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["recipeId", "loadCommandId", "loadedTick", "dueTick", "state"],
+      "properties": {
+        "recipeId": { "$ref": "common.schema.json#/$defs/Slug" },
+        "loadCommandId": { "$ref": "common.schema.json#/$defs/CommandId" },
+        "loadedTick": { "$ref": "common.schema.json#/$defs/Tick" },
+        "dueTick": { "$ref": "common.schema.json#/$defs/Tick" },
+        "state": { "$ref": "#/$defs/StationJobState" }
+      }
+    },
+    "WorkshopView": {
+      "title": "WorkshopView",
+      "description": "Locally available work and pickups. Tools and objects name carried item types.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["recipes", "pickups", "tools", "objects", "lightPermille"],
+      "properties": {
+        "recipes": { "type": "array", "maxItems": 128, "items": { "$ref": "#/$defs/RecipeOffer" } },
+        "pickups": { "type": "array", "maxItems": 32, "items": { "$ref": "#/$defs/ReadyPickup" } },
+        "tools": { "type": "array", "maxItems": 16, "items": { "$ref": "common.schema.json#/$defs/Slug" } },
+        "objects": { "type": "array", "maxItems": 64, "items": { "$ref": "common.schema.json#/$defs/Slug" } },
+        "lightPermille": { "type": "integer", "minimum": 0, "maximum": 1000 }
+      }
+    },
+    "RecipeOffer": {
+      "title": "RecipeOffer",
+      "description": "A feasible recipe with stations ordered by distance then ID. A hand recipe has an empty station list.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["recipeId", "inputs", "outputs", "stationEntityIds"],
+      "properties": {
+        "recipeId": { "$ref": "common.schema.json#/$defs/Slug" },
+        "inputs": { "type": "array", "minItems": 1, "maxItems": 8, "items": { "$ref": "common.schema.json#/$defs/ItemStack" } },
+        "outputs": { "type": "array", "minItems": 1, "maxItems": 8, "items": { "$ref": "common.schema.json#/$defs/ItemStack" } },
+        "toolItemType": { "$ref": "common.schema.json#/$defs/Slug" },
+        "stationEntityIds": { "type": "array", "maxItems": 32, "uniqueItems": true, "items": { "$ref": "common.schema.json#/$defs/EntityId" } }
+      }
+    },
+    "ReadyPickup": {
+      "title": "ReadyPickup",
+      "description": "Collect with stationEntityId, recipeId and collectLoadId set to this loadCommandId.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["stationEntityId", "recipeId", "loadCommandId"],
+      "properties": {
+        "stationEntityId": { "$ref": "common.schema.json#/$defs/EntityId" },
+        "recipeId": { "$ref": "common.schema.json#/$defs/Slug" },
+        "loadCommandId": { "$ref": "common.schema.json#/$defs/CommandId" }
+      }
+    }
+  }
+}

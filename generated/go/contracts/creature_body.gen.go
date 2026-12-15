@@ -8,9 +8,7 @@ type CreatureBody struct {
 	Species                 Slug    `json:"species"`
 	Needs                   Needs   `json:"needs"`
 	MaxSpeedMetersPerSecond float64 `json:"maxSpeedMetersPerSecond"`
-	// CarryCapacity: Equals the creature's Inventory.capacity, the slot count; the
-	// runtime rejects a mismatch. Kept for compatibility until the next major
-	// version.
+	// CarryCapacity: Equals Inventory.capacity after bonuses from carried items.
 	CarryCapacity int64 `json:"carryCapacity"`
 	Asleep        bool  `json:"asleep"`
 	// HeldItem: Item shown in the creature's hand attachment point.

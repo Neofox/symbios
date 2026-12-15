@@ -1,0 +1,11 @@
+{
+  "description": "An idle station has no job.",
+  "expectPath": "/state",
+  "data": {
+    "recipeId": "recipe.fire_brick",
+    "loadCommandId": "cmd_load0001",
+    "loadedTick": 30,
+    "dueTick": 630,
+    "state": "idle"
+  }
+}

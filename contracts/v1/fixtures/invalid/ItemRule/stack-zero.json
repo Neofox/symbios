@@ -1,0 +1,14 @@
+{
+  "description": "An item stack limit must be positive.",
+  "expectPath": "/stackLimit",
+  "data": {
+    "itemType": "material.reed",
+    "nutrition": 0,
+    "fuel": 0,
+    "heat": 0,
+    "hardness": 0,
+    "buoyancy": 500,
+    "edible": false,
+    "stackLimit": 0
+  }
+}

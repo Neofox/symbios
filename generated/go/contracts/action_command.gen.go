@@ -281,16 +281,29 @@ func (v InspectParams) MarshalJSONTo(enc *jsontext.Encoder) error {
 	return json.MarshalEncode(enc, p)
 }
 
-// GatherParams: Gather from a resource entity or a scenery prop. Exactly one
-// of targetEntityId or sceneryId.
+// WaterSource: A visible surface cell of the specified finite water body.
+type WaterSource struct {
+	BodyID WaterBodyID `json:"bodyId"`
+	Cell   BlockPos    `json:"cell"`
+}
+
+// SchemaName returns the contract name used for validation.
+func (WaterSource) SchemaName() string { return "WaterSource" }
+
+// GatherParams: Gather from one resource entity, scenery prop or finite water
+// source.
 //
 // Exactly one of targetEntityId must be set.
 //
 // Exactly one of sceneryId must be set.
+//
+// Exactly one of source must be set.
 type GatherParams struct {
-	Kind           string     `json:"kind"`
-	TargetEntityID *EntityID  `json:"targetEntityId,omitzero"`
-	SceneryID      *SceneryID `json:"sceneryId,omitzero"`
+	Kind           string       `json:"kind"`
+	Source         *WaterSource `json:"source,omitzero"`
+	ToolItemType   *Slug        `json:"toolItemType,omitzero"`
+	TargetEntityID *EntityID    `json:"targetEntityId,omitzero"`
+	SceneryID      *SceneryID   `json:"sceneryId,omitzero"`
 	// ItemType: Required for a species with multiple gather products, even when
 	// only one is available.
 	ItemType    *Slug  `json:"itemType,omitzero"`
@@ -331,9 +344,16 @@ func (v EatParams) MarshalJSONTo(enc *jsontext.Encoder) error {
 	return json.MarshalEncode(enc, p)
 }
 
+// Exactly one of targetEntityId must be set.
+//
+// Exactly one of itemType must be set.
+//
+// Exactly one of source must be set.
 type DrinkParams struct {
-	Kind           string   `json:"kind"`
-	TargetEntityID EntityID `json:"targetEntityId"`
+	Kind           string       `json:"kind"`
+	Source         *WaterSource `json:"source,omitzero"`
+	ItemType       *Slug        `json:"itemType,omitzero"`
+	TargetEntityID *EntityID    `json:"targetEntityId,omitzero"`
 }
 
 // SchemaName returns the contract name used for validation.
@@ -348,8 +368,9 @@ func (v DrinkParams) MarshalJSONTo(enc *jsontext.Encoder) error {
 }
 
 type RestParams struct {
-	Kind           string `json:"kind"`
-	DurationMillis int64  `json:"durationMillis"`
+	Kind           string    `json:"kind"`
+	TargetEntityID *EntityID `json:"targetEntityId,omitzero"`
+	DurationMillis int64     `json:"durationMillis"`
 }
 
 // SchemaName returns the contract name used for validation.
@@ -399,9 +420,14 @@ func (v PlantParams) MarshalJSONTo(enc *jsontext.Encoder) error {
 	return json.MarshalEncode(enc, p)
 }
 
+// Exactly one of targetEntityId must be set.
+//
+// Exactly one of cell must be set.
 type WaterParams struct {
-	Kind           string   `json:"kind"`
-	TargetEntityID EntityID `json:"targetEntityId"`
+	Kind string `json:"kind"`
+	// Cell: The solid supporting the irrigated bed.
+	Cell           *BlockPos `json:"cell,omitzero"`
+	TargetEntityID *EntityID `json:"targetEntityId,omitzero"`
 }
 
 // SchemaName returns the contract name used for validation.
@@ -417,9 +443,13 @@ func (v WaterParams) MarshalJSONTo(enc *jsontext.Encoder) error {
 
 // CraftParams: Craft using a fixed recipe from the world manifest.
 type CraftParams struct {
-	Kind            string    `json:"kind"`
-	RecipeID        Slug      `json:"recipeId"`
-	StationEntityID *EntityID `json:"stationEntityId,omitzero"`
+	Kind string `json:"kind"`
+	// CollectLoadID: Identify the exact ready batch for collection. Omit to start
+	// work.
+	CollectLoadID   *CommandID `json:"collectLoadId,omitzero"`
+	ToolItemType    *Slug      `json:"toolItemType,omitzero"`
+	RecipeID        Slug       `json:"recipeId"`
+	StationEntityID *EntityID  `json:"stationEntityId,omitzero"`
 }
 
 // SchemaName returns the contract name used for validation.
@@ -473,7 +503,8 @@ func (v WaitParams) MarshalJSONTo(enc *jsontext.Encoder) error {
 // DigParams: Dig out one block. Its material's yields go to the inventory and
 // the cell becomes air.
 type DigParams struct {
-	Kind string `json:"kind"`
+	Kind         string `json:"kind"`
+	ToolItemType *Slug  `json:"toolItemType,omitzero"`
 	// Cell: The block to dig out.
 	Cell BlockPos `json:"cell"`
 }
@@ -512,8 +543,9 @@ func (v BuildBlockParams) MarshalJSONTo(enc *jsontext.Encoder) error {
 // ClearParams: Clear one scenery prop for its clear yields. A cleared prop
 // stays cleared.
 type ClearParams struct {
-	Kind      string    `json:"kind"`
-	SceneryID SceneryID `json:"sceneryId"`
+	Kind         string    `json:"kind"`
+	ToolItemType *Slug     `json:"toolItemType,omitzero"`
+	SceneryID    SceneryID `json:"sceneryId"`
 }
 
 // SchemaName returns the contract name used for validation.

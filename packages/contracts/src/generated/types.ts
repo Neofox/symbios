@@ -48,14 +48,20 @@ export interface InspectParams {
   targetEntityId: EntityId;
 }
 
-/**
- * Gather from a resource entity or a scenery prop. Exactly one of targetEntityId or
- * sceneryId.
- */
+/** A visible surface cell of the specified finite water body. */
+export interface WaterSource {
+  bodyId: WaterBodyId;
+  cell: BlockPos;
+}
+
+/** Gather from one resource entity, scenery prop or finite water source. */
 // Exactly one of targetEntityId must be set (enforced by schema validation).
 // Exactly one of sceneryId must be set (enforced by schema validation).
+// Exactly one of source must be set (enforced by schema validation).
 export interface GatherParams {
   kind: "gather";
+  source?: WaterSource;
+  toolItemType?: Slug;
   targetEntityId?: EntityId;
   sceneryId?: SceneryId;
   /** Required for a species with multiple gather products, even when only one is available. */
@@ -72,13 +78,19 @@ export interface EatParams {
   targetEntityId?: EntityId;
 }
 
+// Exactly one of targetEntityId must be set (enforced by schema validation).
+// Exactly one of itemType must be set (enforced by schema validation).
+// Exactly one of source must be set (enforced by schema validation).
 export interface DrinkParams {
   kind: "drink";
-  targetEntityId: EntityId;
+  source?: WaterSource;
+  itemType?: Slug;
+  targetEntityId?: EntityId;
 }
 
 export interface RestParams {
   kind: "rest";
+  targetEntityId?: EntityId;
   durationMillis: number;
 }
 
@@ -96,14 +108,21 @@ export interface PlantParams {
   cell: BlockPos;
 }
 
+// Exactly one of targetEntityId must be set (enforced by schema validation).
+// Exactly one of cell must be set (enforced by schema validation).
 export interface WaterParams {
   kind: "water";
-  targetEntityId: EntityId;
+  /** The solid supporting the irrigated bed. */
+  cell?: BlockPos;
+  targetEntityId?: EntityId;
 }
 
 /** Craft using a fixed recipe from the world manifest. */
 export interface CraftParams {
   kind: "craft";
+  /** Identify the exact ready batch for collection. Omit to start work. */
+  collectLoadId?: CommandId;
+  toolItemType?: Slug;
   recipeId: Slug;
   stationEntityId?: EntityId;
 }
@@ -125,6 +144,7 @@ export interface WaitParams {
 /** Dig out one block. Its material's yields go to the inventory and the cell becomes air. */
 export interface DigParams {
   kind: "dig";
+  toolItemType?: Slug;
   /** The block to dig out. */
   cell: BlockPos;
 }
@@ -143,6 +163,7 @@ export interface BuildBlockParams {
 /** Clear one scenery prop for its clear yields. A cleared prop stays cleared. */
 export interface ClearParams {
   kind: "clear";
+  toolItemType?: Slug;
   sceneryId: SceneryId;
 }
 
@@ -182,11 +203,11 @@ export const ActionKindValues = ["move_to", "inspect", "gather", "eat", "drink",
 
 /**
  * A cell target is a block position (the item's base layer for place and plant; the block
- * itself for dig and build_block). Gather accepts an entity or scenery ID. Clear accepts
- * only a scenery ID.
+ * itself for dig and build_block). A source names a water body and surface cell together.
+ * Watering a cell targets the supporting solid. Clear accepts only a scenery ID.
  */
-export type ActionTargetKind = "none" | "entity" | "entity_or_position" | "entity_or_item" | "cell" | "scenery" | "entity_or_scenery";
-export const ActionTargetKindValues = ["none", "entity", "entity_or_position", "entity_or_item", "cell", "scenery", "entity_or_scenery"] as const satisfies readonly ActionTargetKind[];
+export type ActionTargetKind = "none" | "entity" | "entity_or_position" | "entity_or_item" | "cell" | "scenery" | "entity_or_scenery" | "entity_scenery_or_source" | "entity_item_or_source" | "entity_or_cell" | "optional_entity";
+export const ActionTargetKindValues = ["none", "entity", "entity_or_position", "entity_or_item", "cell", "scenery", "entity_or_scenery", "entity_scenery_or_source", "entity_item_or_source", "entity_or_cell", "optional_entity"] as const satisfies readonly ActionTargetKind[];
 
 // ---- action-outcome.schema.json ----
 
@@ -716,10 +737,7 @@ export interface CreatureBody {
   species: Slug;
   needs: Needs;
   maxSpeedMetersPerSecond: number;
-  /**
-   * Equals the creature's Inventory.capacity, the slot count; the runtime rejects a mismatch.
-   * Kept for compatibility until the next major version.
-   */
+  /** Equals Inventory.capacity after bonuses from carried items. */
   carryCapacity: number;
   asleep: boolean;
   /** Item shown in the creature's hand attachment point. */
@@ -1136,6 +1154,11 @@ export interface Entity {
   resource?: ResourceNode;
   growth?: Growth;
   construction?: Construction;
+  /** Water marker binding. Only a reachable, visible finite surface can supply water. */
+  waterBodyId?: WaterBodyId;
+  /** The item spent on placement, used to resolve capabilities independently of appearance. */
+  placedItemType?: Slug;
+  job?: StationJob;
   activity?: Activity;
 }
 
@@ -1144,8 +1167,8 @@ export const EntityKindValues = ["creature", "flora", "water", "resource_node", 
 
 export interface Inventory {
   /**
-   * Number of item slots: the world manifest's inventory.slots. Each slot holds one item type,
-   * at most inventory.maxStack of it. CreatureBody.carryCapacity equals it.
+   * Base inventory slots plus bonuses from the final carried items. Equals
+   * CreatureBody.carryCapacity for a creature.
    */
   capacity: number;
   items: ItemStack[];
@@ -1694,6 +1717,8 @@ export interface LabVegetationBudget {
   harvestedNutrients: number;
   excavatedNutrients: number;
   exportedSeedNutrients: number;
+  addedMass: number;
+  addedNutrients: number;
   openingMass: number;
   liveMass: number;
   seedMass: number;
@@ -1825,6 +1850,11 @@ export interface LabCheckpointRef {
  * film. Residual is measured change minus net external inputs.
  */
 export interface LabWaterBudget {
+  openingCarriedMl: number;
+  carriedMl: number;
+  drawnMl: number;
+  consumedMl: number;
+  irrigatedMl: number;
   openingMl: number;
   finiteMl: number;
   filmMl: number;
@@ -1974,6 +2004,7 @@ export interface Observation {
   tick: Tick;
   simMillis: SimMillis;
   self: SelfState;
+  workshop?: WorkshopView;
   blocks: ObservedBlocks;
   /** Scenery props in sight, nearest first. */
   scenery: ObservedScenery[];
@@ -1993,6 +2024,9 @@ export interface SelfState {
   activity?: Activity;
 }
 
+export type ObservedStationState = "idle" | "running" | "ready";
+export const ObservedStationStateValues = ["idle", "running", "ready"] as const satisfies readonly ObservedStationState[];
+
 export interface ObservedEntity {
   entityId: EntityId;
   kind: EntityKind;
@@ -2000,6 +2034,8 @@ export interface ObservedEntity {
   position: Vec3;
   distanceMeters: number;
   affordances: ActionKind[];
+  /** Apparent station state without recipe, load ID or timing. */
+  stationState?: ObservedStationState;
   resource?: ObservedResource;
   products?: PlantProduct[];
   /** Whether gather currently applies to this entity. */
@@ -2099,6 +2135,11 @@ export interface ObservedWater {
   levelMm: number;
   flowing: boolean;
   nearest: BlockPos;
+  /**
+   * A visible finite source from which a litre can currently be drawn. Omitted for unusable
+   * water.
+   */
+  source?: WaterSource;
   distanceMeters: number;
   cellsInRange: number;
 }
@@ -2390,6 +2431,119 @@ export interface SeedLot {
   count: number;
 }
 
+// ---- workshop.schema.json ----
+
+/** Static workshop catalog. Each table is keyed by itemType. Empty tables are explicit. */
+export interface WorkshopRules {
+  items: ItemRule[];
+  tools: ToolRule[];
+  stations: StationRule[];
+  objects: ObjectRule[];
+}
+
+/**
+ * Integer properties of a carried item. Buoyancy is signed permille. A slot bonus applies
+ * once per carried type.
+ */
+export interface ItemRule {
+  itemType: Slug;
+  nutrition: number;
+  fuel: number;
+  heat: number;
+  hardness: number;
+  buoyancy: number;
+  edible: boolean;
+  stackLimit?: number;
+  slotBonus?: number;
+  drinkable?: boolean;
+  seedSpecies?: Slug;
+  /** Allowed supporting materials for deliberate sowing of this seed. */
+  sowingSoils?: BlockMaterialSlug[];
+}
+
+/** One retained tool can have different effects on different action targets. */
+export interface ToolRule {
+  itemType: Slug;
+  uses: ToolUse[];
+}
+
+/**
+ * Match an action and target slug. Divide actor milliseconds by speedDivisor, rounding up. A
+ * required use bars bare hands.
+ */
+export interface ToolUse {
+  action: ActionKind;
+  target: Slug;
+  speedDivisor: number;
+  required: boolean;
+}
+
+export type StationMode = "hands_on" | "processing";
+export const StationModeValues = ["hands_on", "processing"] as const satisfies readonly StationMode[];
+
+/** A processing station can hold one batch. A hands-on station requires the actor throughout. */
+export interface StationRule {
+  itemType: Slug;
+  assetId: Slug;
+  mode: StationMode;
+  heatLimit: number;
+  restrictedAir: boolean;
+}
+
+/**
+ * Placement binds an item type to a visible object. Light and transmission affect work at
+ * the actor's position.
+ */
+export interface ObjectRule {
+  itemType: Slug;
+  assetId: Slug;
+  kind: EntityKind;
+  affordances: ActionKind[];
+  lightPermille?: number;
+  lightRadiusMm?: number;
+  transmissionPermille?: number;
+}
+
+export type StationJobState = "running" | "ready";
+export const StationJobStateValues = ["running", "ready"] as const satisfies readonly StationJobState[];
+
+/** One paid batch on a processing station. The pinned recipe determines the promised outputs. */
+export interface StationJob {
+  recipeId: Slug;
+  loadCommandId: CommandId;
+  loadedTick: Tick;
+  dueTick: Tick;
+  state: StationJobState;
+}
+
+/** Locally available work and pickups. Tools and objects name carried item types. */
+export interface WorkshopView {
+  recipes: RecipeOffer[];
+  pickups: ReadyPickup[];
+  tools: Slug[];
+  objects: Slug[];
+  lightPermille: number;
+}
+
+/**
+ * A feasible recipe with stations ordered by distance then ID. A hand recipe has an empty
+ * station list.
+ */
+export interface RecipeOffer {
+  recipeId: Slug;
+  inputs: ItemStack[];
+  outputs: ItemStack[];
+  toolItemType?: Slug;
+  stationEntityIds: EntityId[];
+}
+
+/** Collect with stationEntityId, recipeId and collectLoadId set to this loadCommandId. */
+export interface ReadyPickup {
+  stationEntityId: EntityId;
+  recipeId: Slug;
+  loadCommandId: CommandId;
+}
+
 // ---- world-event.schema.json ----
 
 /**
@@ -2412,7 +2566,7 @@ export interface WorldEvent {
  * Typed event body discriminated by type. Adding a variant is a contract change
  * (docs/adr/0002).
  */
-export type WorldEventPayload = WorldStartedEvent | SimulationStateChangedEvent | ActionStatusChangedEvent | EntityCreatedEvent | EntityRemovedEvent | InventoryChangedEvent | ResourceChangedEvent | NeedBandChangedEvent | GrowthStageChangedEvent | MindRecordCommittedEvent | EnvironmentSourceChangedEvent | BlocksChangedEvent;
+export type WorldEventPayload = WorldStartedEvent | SimulationStateChangedEvent | ActionStatusChangedEvent | EntityCreatedEvent | EntityRemovedEvent | InventoryChangedEvent | StationJobChangedEvent | InspectedEvent | WaterTransferredEvent | ResourceChangedEvent | NeedBandChangedEvent | GrowthStageChangedEvent | MindRecordCommittedEvent | EnvironmentSourceChangedEvent | BlocksChangedEvent;
 export const WorldEventPayloadDiscriminator = "type";
 
 export type WorldStartMode = "cold_start" | "restored";
@@ -2455,6 +2609,41 @@ export interface EntityRemovedEvent {
   type: "entity_removed";
   entityId: EntityId;
   reason: EntityRemovalReason;
+}
+
+export type StationJobTransition = "loaded" | "ready" | "collected";
+export const StationJobTransitionValues = ["loaded", "ready", "collected"] as const satisfies readonly StationJobTransition[];
+
+/**
+ * Original load identity across all three transitions, including an autonomous readiness
+ * event.
+ */
+export interface StationJobChangedEvent {
+  type: "station_job_changed";
+  stationEntityId: EntityId;
+  recipeId: Slug;
+  loadCommandId: CommandId;
+  transition: StationJobTransition;
+}
+
+/** Public entity projection at completion of an inspection. */
+export interface InspectedEvent {
+  type: "inspected";
+  entity: ObservedEntity;
+}
+
+export type WaterTransferOperation = "draw" | "drink" | "irrigate";
+export const WaterTransferOperationValues = ["draw", "drink", "irrigate"] as const satisfies readonly WaterTransferOperation[];
+
+/** Finite body withdrawal for a draw or direct drink, or delivery to a bed for irrigation. */
+// Exactly one of bodyId must be set (enforced by schema validation).
+// Exactly one of bed must be set (enforced by schema validation).
+export interface WaterTransferredEvent {
+  type: "water_transferred";
+  operation: WaterTransferOperation;
+  bodyId?: WaterBodyId;
+  bed?: BlockPos;
+  amountMl: number;
 }
 
 export interface InventoryChangedEvent {
@@ -2511,8 +2700,8 @@ export interface EnvironmentSourceChangedEvent {
   freshness: Freshness;
 }
 
-export type BlockChangeCause = "dig" | "build" | "clear" | "gather" | "flow" | "admin" | "vegetation";
-export const BlockChangeCauseValues = ["dig", "build", "clear", "gather", "flow", "admin", "vegetation"] as const satisfies readonly BlockChangeCause[];
+export type BlockChangeCause = "dig" | "build" | "clear" | "gather" | "eat" | "drink" | "flow" | "admin" | "vegetation";
+export const BlockChangeCauseValues = ["dig", "build", "clear", "gather", "eat", "drink", "flow", "admin", "vegetation"] as const satisfies readonly BlockChangeCause[];
 
 /**
  * One committed edit of blocks, water or scenery (ADR 0012). The event's seq becomes the
@@ -2603,6 +2792,7 @@ export interface WorldManifest {
    */
   scenery: SceneryKind[];
   actions: ActionDefinition[];
+  workshop: WorkshopRules;
   recipes: Recipe[];
   environmentVariables: EnvironmentVariable[];
   assetManifestVersion: string;
@@ -2770,13 +2960,21 @@ export interface Recipe {
   recipeId: Slug;
   inputs: ItemStack[];
   outputs: ItemStack[];
+  /** Actor time, including loading for unattended processing. */
   durationMillis: DurationMillis;
   stationAssetId?: Slug;
+  toolItemType?: Slug;
+  /** Names the fuel stack already included in inputs. */
+  fuelItemType?: Slug;
+  heatRequired?: number;
+  restrictedAir?: boolean;
+  minLightPermille?: number;
+  processMillis?: number;
 }
 
 /**
- * Creature inventories: slots is the slot count (Inventory.capacity); a slot holds one item
- * type, at most maxStack of it.
+ * Base slots before carried bonuses. A slot holds one item type up to the lesser of maxStack
+ * and its item stack limit.
  */
 export interface InventoryRules {
   slots: number;

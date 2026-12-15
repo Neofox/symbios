@@ -8,13 +8,13 @@ import conflict from "../../../tests/contracts/testdata/GeologyConfig/fixed-surf
 import { parse, validate, validateGeologySurfaces } from "../src/index.ts";
 
 it("accepts both installed manifests and keeps hand-built worlds valid", () => {
-  expect(parse("WorldManifest", island).protocolVersion).toBe("8.0.0");
+  expect(parse("WorldManifest", island).protocolVersion).toBe("9.0.0");
   for (const source of [island, fieldlab]) {
     const { actions, geology, resourceSupplies, ...rest } = parse("WorldManifest", source);
     expect(actions.find(a => a.kind === "gather")?.target).toBe("entity_or_scenery");
     expect(actions.find(a => a.kind === "clear")?.target).toBe("scenery");
     expect(validate("WorldManifest", { actions, ...rest }).ok).toBe(true);
-    expect(validate("WorldManifest", { ...source, protocolVersion: "7.0.0" }).ok).toBe(false);
+    expect(validate("WorldManifest", { ...source, protocolVersion: "8.0.0" }).ok).toBe(false);
   }
 });
 

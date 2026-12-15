@@ -1,0 +1,64 @@
+{
+  "items": [
+    {
+      "itemType": "station.kiln",
+      "nutrition": 0,
+      "fuel": 0,
+      "heat": 0,
+      "hardness": 0,
+      "buoyancy": 0,
+      "edible": false
+    },
+    {
+      "itemType": "tool.knife",
+      "nutrition": 0,
+      "fuel": 0,
+      "heat": 0,
+      "hardness": 0,
+      "buoyancy": 0,
+      "edible": false
+    },
+    {
+      "itemType": "material.reed",
+      "nutrition": 0,
+      "fuel": 0,
+      "heat": 0,
+      "hardness": 0,
+      "buoyancy": 500,
+      "edible": false
+    }
+  ],
+  "tools": [
+    {
+      "itemType": "tool.knife",
+      "uses": [
+        {
+          "action": "gather",
+          "target": "material.reed",
+          "speedDivisor": 2,
+          "required": false
+        }
+      ]
+    }
+  ],
+  "stations": [
+    {
+      "itemType": "station.kiln",
+      "assetId": "station.kiln",
+      "mode": "processing",
+      "heatLimit": 2,
+      "restrictedAir": true
+    }
+  ],
+  "objects": [
+    {
+      "itemType": "station.kiln",
+      "assetId": "station.kiln",
+      "kind": "structure",
+      "affordances": [
+        "inspect",
+        "craft"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,25 @@
+{
+  "description": "A drink cannot target both a carried item and a water source.",
+  "expectPath": "/action",
+  "data": {
+    "commandId": "cmd_draw0001",
+    "worldId": "wld_island",
+    "creatureId": "ent_000001",
+    "issuer": "test_script",
+    "observedTick": 40,
+    "expiresAtTick": 340,
+    "issuedAtUnixMillis": 1796637604000,
+    "action": {
+      "kind": "drink",
+      "source": {
+        "bodyId": "wb_pond",
+        "cell": {
+          "x": 8,
+          "y": 2,
+          "z": 10
+        }
+      },
+      "itemType": "material.water"
+    }
+  }
+}

@@ -1,5 +1,5 @@
 {
-  "description": "gather names exactly one of targetEntityId or sceneryId",
+  "description": "gather names exactly one of targetEntityId, sceneryId or source",
   "expectPath": "/action",
   "data": {
     "commandId": "cmd_01jf8z7a0000000000000000e2",

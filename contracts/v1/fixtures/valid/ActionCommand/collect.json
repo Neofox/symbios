@@ -1,0 +1,15 @@
+{
+  "commandId": "cmd_collect0001",
+  "worldId": "wld_island",
+  "creatureId": "ent_000001",
+  "issuer": "test_script",
+  "observedTick": 640,
+  "expiresAtTick": 940,
+  "issuedAtUnixMillis": 1796637664000,
+  "action": {
+    "kind": "craft",
+    "recipeId": "recipe.fire_brick",
+    "stationEntityId": "ent_000100",
+    "collectLoadId": "cmd_load0001"
+  }
+}

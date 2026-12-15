@@ -1,0 +1,15 @@
+{
+  "description": "A withdrawal and an irrigation are distinct transfers.",
+  "expectPath": "",
+  "data": {
+    "type": "water_transferred",
+    "bodyId": "wb_pond",
+    "bed": {
+      "x": 8,
+      "y": 2,
+      "z": 10
+    },
+    "operation": "draw",
+    "amountMl": 1000
+  }
+}

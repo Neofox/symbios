@@ -1,0 +1,25 @@
+{
+  "recipeId": "recipe.fire_brick",
+  "inputs": [
+    {
+      "itemType": "material.wet_clay",
+      "quantity": 1
+    },
+    {
+      "itemType": "material.twig",
+      "quantity": 2
+    }
+  ],
+  "outputs": [
+    {
+      "itemType": "block.brick",
+      "quantity": 1
+    }
+  ],
+  "durationMillis": 2000,
+  "stationAssetId": "station.kiln",
+  "fuelItemType": "material.twig",
+  "heatRequired": 1,
+  "restrictedAir": false,
+  "processMillis": 60000
+}

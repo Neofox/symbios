@@ -35,6 +35,10 @@ func flatInputs(size int) (contracts.WorldManifest, contracts.AssetManifest) {
 		Soil:       contracts.SoilRules{Profiles: []contracts.SoilProfile{}},
 		Blocks:     bt.Rules(size, size, size), AssetManifestVersion: "test",
 		Inventory: contracts.InventoryRules{Slots: 16, MaxStack: 32},
+		Workshop: contracts.WorkshopRules{
+			Items: []contracts.ItemRule{}, Tools: []contracts.ToolRule{},
+			Stations: []contracts.StationRule{}, Objects: []contracts.ObjectRule{},
+		},
 		Placement: contracts.PlacementBounds{Max: contracts.BlockPos{X: int64(size - 1), Y: int64(size - 1), Z: int64(size - 1)}},
 	}
 	return m, contracts.AssetManifest{ManifestVersion: "test", VoxelSizeMeters: 0.0625}

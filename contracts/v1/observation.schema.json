@@ -15,6 +15,7 @@
     },
     "simMillis": { "$ref": "common.schema.json#/$defs/SimMillis" },
     "self": { "$ref": "#/$defs/SelfState" },
+    "workshop": { "$ref": "workshop.schema.json#/$defs/WorkshopView" },
     "blocks": { "$ref": "#/$defs/ObservedBlocks" },
     "scenery": {
       "description": "Scenery props in sight, nearest first.",
@@ -63,6 +64,11 @@
         "activity": { "$ref": "entity.schema.json#/$defs/Activity" }
       }
     },
+    "ObservedStationState": {
+      "title": "ObservedStationState",
+      "type": "string",
+      "enum": ["idle", "running", "ready"]
+    },
     "ObservedEntity": {
       "title": "ObservedEntity",
       "type": "object",
@@ -79,6 +85,7 @@
           "maxItems": 12,
           "items": { "$ref": "action-definition.schema.json#/$defs/ActionKind" }
         },
+        "stationState": { "$ref": "#/$defs/ObservedStationState", "description": "Apparent station state without recipe, load ID or timing." },
         "resource": { "$ref": "#/$defs/ObservedResource" },
         "products": { "type": "array", "maxItems": 8, "items": { "$ref": "vegetation.schema.json#/$defs/PlantProduct" } },
         "gatherable": { "type": "boolean", "description": "Whether gather currently applies to this entity." },
@@ -173,7 +180,7 @@
         "placeable": {
           "description": "Carried item types that build_block accepts.",
           "type": "array",
-          "maxItems": 16,
+          "maxItems": 64,
           "items": { "$ref": "common.schema.json#/$defs/Slug" }
         },
         "nearby": {
@@ -229,6 +236,7 @@
         "levelMm": { "type": "integer", "minimum": -8000, "maximum": 32000 },
         "flowing": { "type": "boolean" },
         "nearest": { "$ref": "common.schema.json#/$defs/BlockPos" },
+        "source": { "$ref": "action-command.schema.json#/$defs/WaterSource", "description": "A visible finite source from which a litre can currently be drawn. Omitted for unusable water." },
         "distanceMeters": { "type": "number", "minimum": 0, "maximum": 4096 },
         "cellsInRange": { "type": "integer", "minimum": 1, "maximum": 5329 }
       }

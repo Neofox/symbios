@@ -1,0 +1,40 @@
+{
+  "id": "ent_000100",
+  "kind": "structure",
+  "assetId": "station.kiln",
+  "placedItemType": "station.kiln",
+  "label": "Kiln",
+  "affordances": [
+    "inspect",
+    "craft"
+  ],
+  "transform": {
+    "position": {
+      "x": 0.5,
+      "y": 1,
+      "z": 2.5
+    },
+    "yaw": 0
+  },
+  "construction": {
+    "anchor": {
+      "x": 256,
+      "y": 18,
+      "z": 260
+    },
+    "footprint": {
+      "width": 2,
+      "depth": 2
+    },
+    "rotation": 0,
+    "state": "complete",
+    "progress": 1
+  },
+  "job": {
+    "recipeId": "recipe.fire_brick",
+    "loadCommandId": "cmd_load0001",
+    "loadedTick": 30,
+    "dueTick": 630,
+    "state": "ready"
+  }
+}

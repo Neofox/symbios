@@ -10,7 +10,7 @@
     "species": { "$ref": "common.schema.json#/$defs/Slug" },
     "needs": { "$ref": "#/$defs/Needs" },
     "maxSpeedMetersPerSecond": { "type": "number", "minimum": 0, "maximum": 10 },
-    "carryCapacity": { "description": "Equals the creature's Inventory.capacity, the slot count; the runtime rejects a mismatch. Kept for compatibility until the next major version.", "type": "integer", "minimum": 0, "maximum": 1000 },
+    "carryCapacity": { "description": "Equals Inventory.capacity after bonuses from carried items.", "type": "integer", "minimum": 0, "maximum": 64 },
     "asleep": { "type": "boolean" },
     "heldItem": {
       "description": "Item shown in the creature's hand attachment point.",

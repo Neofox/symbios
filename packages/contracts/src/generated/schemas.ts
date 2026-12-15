@@ -174,9 +174,27 @@ export const schemaDocuments: Readonly<Record<string, object>> = {
           }
         }
       },
+      "WaterSource": {
+        "title": "WaterSource",
+        "description": "A visible surface cell of the specified finite water body.",
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "bodyId",
+          "cell"
+        ],
+        "properties": {
+          "bodyId": {
+            "$ref": "block-world.schema.json#/$defs/WaterBodyId"
+          },
+          "cell": {
+            "$ref": "common.schema.json#/$defs/BlockPos"
+          }
+        }
+      },
       "GatherParams": {
         "title": "GatherParams",
-        "description": "Gather from a resource entity or a scenery prop. Exactly one of targetEntityId or sceneryId.",
+        "description": "Gather from one resource entity, scenery prop or finite water source.",
         "type": "object",
         "additionalProperties": false,
         "required": [
@@ -192,11 +210,22 @@ export const schemaDocuments: Readonly<Record<string, object>> = {
             "required": [
               "sceneryId"
             ]
+          },
+          {
+            "required": [
+              "source"
+            ]
           }
         ],
         "properties": {
           "kind": {
             "const": "gather"
+          },
+          "source": {
+            "$ref": "#/$defs/WaterSource"
+          },
+          "toolItemType": {
+            "$ref": "common.schema.json#/$defs/Slug"
           },
           "targetEntityId": {
             "$ref": "common.schema.json#/$defs/EntityId"
@@ -252,12 +281,34 @@ export const schemaDocuments: Readonly<Record<string, object>> = {
         "type": "object",
         "additionalProperties": false,
         "required": [
-          "kind",
-          "targetEntityId"
+          "kind"
+        ],
+        "oneOf": [
+          {
+            "required": [
+              "targetEntityId"
+            ]
+          },
+          {
+            "required": [
+              "itemType"
+            ]
+          },
+          {
+            "required": [
+              "source"
+            ]
+          }
         ],
         "properties": {
           "kind": {
             "const": "drink"
+          },
+          "source": {
+            "$ref": "#/$defs/WaterSource"
+          },
+          "itemType": {
+            "$ref": "common.schema.json#/$defs/Slug"
           },
           "targetEntityId": {
             "$ref": "common.schema.json#/$defs/EntityId"
@@ -275,6 +326,9 @@ export const schemaDocuments: Readonly<Record<string, object>> = {
         "properties": {
           "kind": {
             "const": "rest"
+          },
+          "targetEntityId": {
+            "$ref": "common.schema.json#/$defs/EntityId"
           },
           "durationMillis": {
             "type": "integer",
@@ -332,12 +386,27 @@ export const schemaDocuments: Readonly<Record<string, object>> = {
         "type": "object",
         "additionalProperties": false,
         "required": [
-          "kind",
-          "targetEntityId"
+          "kind"
+        ],
+        "oneOf": [
+          {
+            "required": [
+              "targetEntityId"
+            ]
+          },
+          {
+            "required": [
+              "cell"
+            ]
+          }
         ],
         "properties": {
           "kind": {
             "const": "water"
+          },
+          "cell": {
+            "$ref": "common.schema.json#/$defs/BlockPos",
+            "description": "The solid supporting the irrigated bed."
           },
           "targetEntityId": {
             "$ref": "common.schema.json#/$defs/EntityId"
@@ -356,6 +425,13 @@ export const schemaDocuments: Readonly<Record<string, object>> = {
         "properties": {
           "kind": {
             "const": "craft"
+          },
+          "collectLoadId": {
+            "$ref": "common.schema.json#/$defs/CommandId",
+            "description": "Identify the exact ready batch for collection. Omit to start work."
+          },
+          "toolItemType": {
+            "$ref": "common.schema.json#/$defs/Slug"
           },
           "recipeId": {
             "$ref": "common.schema.json#/$defs/Slug"
@@ -424,6 +500,9 @@ export const schemaDocuments: Readonly<Record<string, object>> = {
           "kind": {
             "const": "dig"
           },
+          "toolItemType": {
+            "$ref": "common.schema.json#/$defs/Slug"
+          },
           "cell": {
             "$ref": "common.schema.json#/$defs/BlockPos",
             "description": "The block to dig out."
@@ -465,6 +544,9 @@ export const schemaDocuments: Readonly<Record<string, object>> = {
         "properties": {
           "kind": {
             "const": "clear"
+          },
+          "toolItemType": {
+            "$ref": "common.schema.json#/$defs/Slug"
           },
           "sceneryId": {
             "$ref": "common.schema.json#/$defs/SceneryId"
@@ -549,7 +631,7 @@ export const schemaDocuments: Readonly<Record<string, object>> = {
       },
       "ActionTargetKind": {
         "title": "ActionTargetKind",
-        "description": "A cell target is a block position (the item's base layer for place and plant; the block itself for dig and build_block). Gather accepts an entity or scenery ID. Clear accepts only a scenery ID.",
+        "description": "A cell target is a block position (the item's base layer for place and plant; the block itself for dig and build_block). A source names a water body and surface cell together. Watering a cell targets the supporting solid. Clear accepts only a scenery ID.",
         "type": "string",
         "enum": [
           "none",
@@ -558,7 +640,11 @@ export const schemaDocuments: Readonly<Record<string, object>> = {
           "entity_or_item",
           "cell",
           "scenery",
-          "entity_or_scenery"
+          "entity_or_scenery",
+          "entity_scenery_or_source",
+          "entity_item_or_source",
+          "entity_or_cell",
+          "optional_entity"
         ]
       }
     }
@@ -1943,10 +2029,10 @@ export const schemaDocuments: Readonly<Record<string, object>> = {
         "maximum": 10
       },
       "carryCapacity": {
-        "description": "Equals the creature's Inventory.capacity, the slot count; the runtime rejects a mismatch. Kept for compatibility until the next major version.",
+        "description": "Equals Inventory.capacity after bonuses from carried items.",
         "type": "integer",
         "minimum": 0,
-        "maximum": 1000
+        "maximum": 64
       },
       "asleep": {
         "type": "boolean"
@@ -3370,6 +3456,17 @@ export const schemaDocuments: Readonly<Record<string, object>> = {
       "construction": {
         "$ref": "#/$defs/Construction"
       },
+      "waterBodyId": {
+        "$ref": "block-world.schema.json#/$defs/WaterBodyId",
+        "description": "Water marker binding. Only a reachable, visible finite surface can supply water."
+      },
+      "placedItemType": {
+        "$ref": "common.schema.json#/$defs/Slug",
+        "description": "The item spent on placement, used to resolve capabilities independently of appearance."
+      },
+      "job": {
+        "$ref": "workshop.schema.json#/$defs/StationJob"
+      },
       "activity": {
         "$ref": "#/$defs/Activity"
       }
@@ -3400,10 +3497,10 @@ export const schemaDocuments: Readonly<Record<string, object>> = {
         ],
         "properties": {
           "capacity": {
-            "description": "Number of item slots: the world manifest's inventory.slots. Each slot holds one item type, at most inventory.maxStack of it. CreatureBody.carryCapacity equals it.",
+            "description": "Base inventory slots plus bonuses from the final carried items. Equals CreatureBody.carryCapacity for a creature.",
             "type": "integer",
             "minimum": 0,
-            "maximum": 1000
+            "maximum": 64
           },
           "items": {
             "type": "array",
@@ -4826,7 +4923,7 @@ export const schemaDocuments: Readonly<Record<string, object>> = {
     "properties": {
       "protocolVersion": {
         "$ref": "common.schema.json#/$defs/ProtocolVersion",
-        "pattern": "^8\\.0\\.0$"
+        "pattern": "^9\\.0\\.0$"
       },
       "bundleId": {
         "$ref": "lab-start.schema.json#/$defs/LabDigest"
@@ -5276,6 +5373,8 @@ export const schemaDocuments: Readonly<Record<string, object>> = {
           "harvestedNutrients",
           "excavatedNutrients",
           "exportedSeedNutrients",
+          "addedMass",
+          "addedNutrients",
           "openingMass",
           "liveMass",
           "seedMass",
@@ -5343,6 +5442,16 @@ export const schemaDocuments: Readonly<Record<string, object>> = {
             "maximum": 9007199254740991
           },
           "exportedSeedNutrients": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "addedMass": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "addedNutrients": {
             "type": "integer",
             "minimum": 0,
             "maximum": 9007199254740991
@@ -5841,6 +5950,11 @@ export const schemaDocuments: Readonly<Record<string, object>> = {
         "type": "object",
         "additionalProperties": false,
         "required": [
+          "openingCarriedMl",
+          "carriedMl",
+          "drawnMl",
+          "consumedMl",
+          "irrigatedMl",
           "openingMl",
           "finiteMl",
           "filmMl",
@@ -5873,6 +5987,31 @@ export const schemaDocuments: Readonly<Record<string, object>> = {
           "residualMl"
         ],
         "properties": {
+          "openingCarriedMl": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "carriedMl": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "drawnMl": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "consumedMl": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "irrigatedMl": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
           "openingMl": {
             "type": "integer",
             "minimum": 0,
@@ -6148,7 +6287,7 @@ export const schemaDocuments: Readonly<Record<string, object>> = {
       },
       "protocolVersion": {
         "$ref": "common.schema.json#/$defs/ProtocolVersion",
-        "pattern": "^8\\.0\\.0$"
+        "pattern": "^9\\.0\\.0$"
       },
       "bundleId": {
         "$ref": "#/$defs/LabDigest"
@@ -6375,6 +6514,9 @@ export const schemaDocuments: Readonly<Record<string, object>> = {
       "self": {
         "$ref": "#/$defs/SelfState"
       },
+      "workshop": {
+        "$ref": "workshop.schema.json#/$defs/WorkshopView"
+      },
       "blocks": {
         "$ref": "#/$defs/ObservedBlocks"
       },
@@ -6450,6 +6592,15 @@ export const schemaDocuments: Readonly<Record<string, object>> = {
           }
         }
       },
+      "ObservedStationState": {
+        "title": "ObservedStationState",
+        "type": "string",
+        "enum": [
+          "idle",
+          "running",
+          "ready"
+        ]
+      },
       "ObservedEntity": {
         "title": "ObservedEntity",
         "type": "object",
@@ -6487,6 +6638,10 @@ export const schemaDocuments: Readonly<Record<string, object>> = {
             "items": {
               "$ref": "action-definition.schema.json#/$defs/ActionKind"
             }
+          },
+          "stationState": {
+            "$ref": "#/$defs/ObservedStationState",
+            "description": "Apparent station state without recipe, load ID or timing."
           },
           "resource": {
             "$ref": "#/$defs/ObservedResource"
@@ -6667,7 +6822,7 @@ export const schemaDocuments: Readonly<Record<string, object>> = {
           "placeable": {
             "description": "Carried item types that build_block accepts.",
             "type": "array",
-            "maxItems": 16,
+            "maxItems": 64,
             "items": {
               "$ref": "common.schema.json#/$defs/Slug"
             }
@@ -6769,6 +6924,10 @@ export const schemaDocuments: Readonly<Record<string, object>> = {
           },
           "nearest": {
             "$ref": "common.schema.json#/$defs/BlockPos"
+          },
+          "source": {
+            "$ref": "action-command.schema.json#/$defs/WaterSource",
+            "description": "A visible finite source from which a litre can currently be drawn. Omitted for unusable water."
           },
           "distanceMeters": {
             "type": "number",
@@ -7796,6 +7955,418 @@ export const schemaDocuments: Readonly<Record<string, object>> = {
       }
     }
   },
+  "https://symbios.invalid/contracts/v1/workshop.schema.json": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$id": "https://symbios.invalid/contracts/v1/workshop.schema.json",
+    "title": "Workshop",
+    "$defs": {
+      "WorkshopRules": {
+        "title": "WorkshopRules",
+        "description": "Static workshop catalog. Each table is keyed by itemType. Empty tables are explicit.",
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "items",
+          "tools",
+          "stations",
+          "objects"
+        ],
+        "properties": {
+          "items": {
+            "type": "array",
+            "maxItems": 256,
+            "items": {
+              "$ref": "#/$defs/ItemRule"
+            }
+          },
+          "tools": {
+            "type": "array",
+            "maxItems": 16,
+            "items": {
+              "$ref": "#/$defs/ToolRule"
+            }
+          },
+          "stations": {
+            "type": "array",
+            "maxItems": 32,
+            "items": {
+              "$ref": "#/$defs/StationRule"
+            }
+          },
+          "objects": {
+            "type": "array",
+            "maxItems": 64,
+            "items": {
+              "$ref": "#/$defs/ObjectRule"
+            }
+          }
+        }
+      },
+      "ItemRule": {
+        "title": "ItemRule",
+        "description": "Integer properties of a carried item. Buoyancy is signed permille. A slot bonus applies once per carried type.",
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "itemType",
+          "nutrition",
+          "fuel",
+          "heat",
+          "hardness",
+          "buoyancy",
+          "edible"
+        ],
+        "properties": {
+          "itemType": {
+            "$ref": "common.schema.json#/$defs/Slug"
+          },
+          "nutrition": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 1000
+          },
+          "fuel": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 1000
+          },
+          "heat": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 1000
+          },
+          "hardness": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 1000
+          },
+          "buoyancy": {
+            "type": "integer",
+            "minimum": -1000,
+            "maximum": 1000
+          },
+          "edible": {
+            "type": "boolean"
+          },
+          "stackLimit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 10000
+          },
+          "slotBonus": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 63
+          },
+          "drinkable": {
+            "type": "boolean"
+          },
+          "seedSpecies": {
+            "$ref": "common.schema.json#/$defs/Slug"
+          },
+          "sowingSoils": {
+            "description": "Allowed supporting materials for deliberate sowing of this seed.",
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 256,
+            "uniqueItems": true,
+            "items": {
+              "$ref": "world-manifest.schema.json#/$defs/BlockMaterialSlug"
+            }
+          }
+        }
+      },
+      "ToolRule": {
+        "title": "ToolRule",
+        "description": "One retained tool can have different effects on different action targets.",
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "itemType",
+          "uses"
+        ],
+        "properties": {
+          "itemType": {
+            "$ref": "common.schema.json#/$defs/Slug"
+          },
+          "uses": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 256,
+            "items": {
+              "$ref": "#/$defs/ToolUse"
+            }
+          }
+        }
+      },
+      "ToolUse": {
+        "title": "ToolUse",
+        "description": "Match an action and target slug. Divide actor milliseconds by speedDivisor, rounding up. A required use bars bare hands.",
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "action",
+          "target",
+          "speedDivisor",
+          "required"
+        ],
+        "properties": {
+          "action": {
+            "$ref": "action-definition.schema.json#/$defs/ActionKind"
+          },
+          "target": {
+            "$ref": "common.schema.json#/$defs/Slug"
+          },
+          "speedDivisor": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 1000
+          },
+          "required": {
+            "type": "boolean"
+          }
+        }
+      },
+      "StationMode": {
+        "title": "StationMode",
+        "type": "string",
+        "enum": [
+          "hands_on",
+          "processing"
+        ]
+      },
+      "StationRule": {
+        "title": "StationRule",
+        "description": "A processing station can hold one batch. A hands-on station requires the actor throughout.",
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "itemType",
+          "assetId",
+          "mode",
+          "heatLimit",
+          "restrictedAir"
+        ],
+        "properties": {
+          "itemType": {
+            "$ref": "common.schema.json#/$defs/Slug"
+          },
+          "assetId": {
+            "$ref": "common.schema.json#/$defs/Slug"
+          },
+          "mode": {
+            "$ref": "#/$defs/StationMode"
+          },
+          "heatLimit": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 1000
+          },
+          "restrictedAir": {
+            "type": "boolean"
+          }
+        }
+      },
+      "ObjectRule": {
+        "title": "ObjectRule",
+        "description": "Placement binds an item type to a visible object. Light and transmission affect work at the actor's position.",
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "itemType",
+          "assetId",
+          "kind",
+          "affordances"
+        ],
+        "properties": {
+          "itemType": {
+            "$ref": "common.schema.json#/$defs/Slug"
+          },
+          "assetId": {
+            "$ref": "common.schema.json#/$defs/Slug"
+          },
+          "kind": {
+            "$ref": "entity.schema.json#/$defs/EntityKind"
+          },
+          "affordances": {
+            "type": "array",
+            "maxItems": 12,
+            "uniqueItems": true,
+            "items": {
+              "$ref": "action-definition.schema.json#/$defs/ActionKind"
+            }
+          },
+          "lightPermille": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 1000
+          },
+          "lightRadiusMm": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 3000
+          },
+          "transmissionPermille": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 1000
+          }
+        }
+      },
+      "StationJobState": {
+        "title": "StationJobState",
+        "type": "string",
+        "enum": [
+          "running",
+          "ready"
+        ]
+      },
+      "StationJob": {
+        "title": "StationJob",
+        "description": "One paid batch on a processing station. The pinned recipe determines the promised outputs.",
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "recipeId",
+          "loadCommandId",
+          "loadedTick",
+          "dueTick",
+          "state"
+        ],
+        "properties": {
+          "recipeId": {
+            "$ref": "common.schema.json#/$defs/Slug"
+          },
+          "loadCommandId": {
+            "$ref": "common.schema.json#/$defs/CommandId"
+          },
+          "loadedTick": {
+            "$ref": "common.schema.json#/$defs/Tick"
+          },
+          "dueTick": {
+            "$ref": "common.schema.json#/$defs/Tick"
+          },
+          "state": {
+            "$ref": "#/$defs/StationJobState"
+          }
+        }
+      },
+      "WorkshopView": {
+        "title": "WorkshopView",
+        "description": "Locally available work and pickups. Tools and objects name carried item types.",
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "recipes",
+          "pickups",
+          "tools",
+          "objects",
+          "lightPermille"
+        ],
+        "properties": {
+          "recipes": {
+            "type": "array",
+            "maxItems": 128,
+            "items": {
+              "$ref": "#/$defs/RecipeOffer"
+            }
+          },
+          "pickups": {
+            "type": "array",
+            "maxItems": 32,
+            "items": {
+              "$ref": "#/$defs/ReadyPickup"
+            }
+          },
+          "tools": {
+            "type": "array",
+            "maxItems": 16,
+            "items": {
+              "$ref": "common.schema.json#/$defs/Slug"
+            }
+          },
+          "objects": {
+            "type": "array",
+            "maxItems": 64,
+            "items": {
+              "$ref": "common.schema.json#/$defs/Slug"
+            }
+          },
+          "lightPermille": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 1000
+          }
+        }
+      },
+      "RecipeOffer": {
+        "title": "RecipeOffer",
+        "description": "A feasible recipe with stations ordered by distance then ID. A hand recipe has an empty station list.",
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "recipeId",
+          "inputs",
+          "outputs",
+          "stationEntityIds"
+        ],
+        "properties": {
+          "recipeId": {
+            "$ref": "common.schema.json#/$defs/Slug"
+          },
+          "inputs": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 8,
+            "items": {
+              "$ref": "common.schema.json#/$defs/ItemStack"
+            }
+          },
+          "outputs": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 8,
+            "items": {
+              "$ref": "common.schema.json#/$defs/ItemStack"
+            }
+          },
+          "toolItemType": {
+            "$ref": "common.schema.json#/$defs/Slug"
+          },
+          "stationEntityIds": {
+            "type": "array",
+            "maxItems": 32,
+            "uniqueItems": true,
+            "items": {
+              "$ref": "common.schema.json#/$defs/EntityId"
+            }
+          }
+        }
+      },
+      "ReadyPickup": {
+        "title": "ReadyPickup",
+        "description": "Collect with stationEntityId, recipeId and collectLoadId set to this loadCommandId.",
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "stationEntityId",
+          "recipeId",
+          "loadCommandId"
+        ],
+        "properties": {
+          "stationEntityId": {
+            "$ref": "common.schema.json#/$defs/EntityId"
+          },
+          "recipeId": {
+            "$ref": "common.schema.json#/$defs/Slug"
+          },
+          "loadCommandId": {
+            "$ref": "common.schema.json#/$defs/CommandId"
+          }
+        }
+      }
+    }
+  },
   "https://symbios.invalid/contracts/v1/world-event.schema.json": {
     "$schema": "https://json-schema.org/draft/2020-12/schema",
     "$id": "https://symbios.invalid/contracts/v1/world-event.schema.json",
@@ -7867,6 +8438,15 @@ export const schemaDocuments: Readonly<Record<string, object>> = {
           },
           {
             "$ref": "#/$defs/InventoryChangedEvent"
+          },
+          {
+            "$ref": "#/$defs/StationJobChangedEvent"
+          },
+          {
+            "$ref": "#/$defs/InspectedEvent"
+          },
+          {
+            "$ref": "#/$defs/WaterTransferredEvent"
           },
           {
             "$ref": "#/$defs/ResourceChangedEvent"
@@ -8032,6 +8612,114 @@ export const schemaDocuments: Readonly<Record<string, object>> = {
           },
           "reason": {
             "$ref": "#/$defs/EntityRemovalReason"
+          }
+        }
+      },
+      "StationJobTransition": {
+        "title": "StationJobTransition",
+        "type": "string",
+        "enum": [
+          "loaded",
+          "ready",
+          "collected"
+        ]
+      },
+      "StationJobChangedEvent": {
+        "title": "StationJobChangedEvent",
+        "description": "Original load identity across all three transitions, including an autonomous readiness event.",
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "type",
+          "stationEntityId",
+          "recipeId",
+          "loadCommandId",
+          "transition"
+        ],
+        "properties": {
+          "type": {
+            "const": "station_job_changed"
+          },
+          "stationEntityId": {
+            "$ref": "common.schema.json#/$defs/EntityId"
+          },
+          "recipeId": {
+            "$ref": "common.schema.json#/$defs/Slug"
+          },
+          "loadCommandId": {
+            "$ref": "common.schema.json#/$defs/CommandId"
+          },
+          "transition": {
+            "$ref": "#/$defs/StationJobTransition"
+          }
+        }
+      },
+      "InspectedEvent": {
+        "title": "InspectedEvent",
+        "description": "Public entity projection at completion of an inspection.",
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "type",
+          "entity"
+        ],
+        "properties": {
+          "type": {
+            "const": "inspected"
+          },
+          "entity": {
+            "$ref": "observation.schema.json#/$defs/ObservedEntity"
+          }
+        }
+      },
+      "WaterTransferOperation": {
+        "title": "WaterTransferOperation",
+        "type": "string",
+        "enum": [
+          "draw",
+          "drink",
+          "irrigate"
+        ]
+      },
+      "WaterTransferredEvent": {
+        "title": "WaterTransferredEvent",
+        "description": "Finite body withdrawal for a draw or direct drink, or delivery to a bed for irrigation.",
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "type",
+          "operation",
+          "amountMl"
+        ],
+        "oneOf": [
+          {
+            "required": [
+              "bodyId"
+            ]
+          },
+          {
+            "required": [
+              "bed"
+            ]
+          }
+        ],
+        "properties": {
+          "type": {
+            "const": "water_transferred"
+          },
+          "operation": {
+            "$ref": "#/$defs/WaterTransferOperation"
+          },
+          "bodyId": {
+            "$ref": "block-world.schema.json#/$defs/WaterBodyId"
+          },
+          "bed": {
+            "$ref": "common.schema.json#/$defs/BlockPos"
+          },
+          "amountMl": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 1000
           }
         }
       },
@@ -8229,6 +8917,8 @@ export const schemaDocuments: Readonly<Record<string, object>> = {
           "build",
           "clear",
           "gather",
+          "eat",
+          "drink",
           "flow",
           "admin",
           "vegetation"
@@ -8408,6 +9098,7 @@ export const schemaDocuments: Readonly<Record<string, object>> = {
       "inventory",
       "scenery",
       "actions",
+      "workshop",
       "recipes",
       "environmentVariables",
       "assetManifestVersion"
@@ -8415,7 +9106,7 @@ export const schemaDocuments: Readonly<Record<string, object>> = {
     "properties": {
       "protocolVersion": {
         "$ref": "common.schema.json#/$defs/ProtocolVersion",
-        "pattern": "^8\\.0\\.0$"
+        "pattern": "^9\\.0\\.0$"
       },
       "worldId": {
         "$ref": "common.schema.json#/$defs/WorldId"
@@ -8480,6 +9171,9 @@ export const schemaDocuments: Readonly<Record<string, object>> = {
         "items": {
           "$ref": "action-definition.schema.json"
         }
+      },
+      "workshop": {
+        "$ref": "workshop.schema.json#/$defs/WorkshopRules"
       },
       "recipes": {
         "type": "array",
@@ -8940,6 +9634,7 @@ export const schemaDocuments: Readonly<Record<string, object>> = {
           },
           "inputs": {
             "type": "array",
+            "minItems": 1,
             "maxItems": 8,
             "items": {
               "$ref": "common.schema.json#/$defs/ItemStack"
@@ -8947,22 +9642,51 @@ export const schemaDocuments: Readonly<Record<string, object>> = {
           },
           "outputs": {
             "type": "array",
+            "minItems": 1,
             "maxItems": 8,
             "items": {
               "$ref": "common.schema.json#/$defs/ItemStack"
             }
           },
           "durationMillis": {
-            "$ref": "common.schema.json#/$defs/DurationMillis"
+            "$ref": "common.schema.json#/$defs/DurationMillis",
+            "minimum": 1,
+            "maximum": 120000,
+            "description": "Actor time, including loading for unattended processing."
           },
           "stationAssetId": {
             "$ref": "common.schema.json#/$defs/Slug"
+          },
+          "toolItemType": {
+            "$ref": "common.schema.json#/$defs/Slug"
+          },
+          "fuelItemType": {
+            "$ref": "common.schema.json#/$defs/Slug",
+            "description": "Names the fuel stack already included in inputs."
+          },
+          "heatRequired": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 1000
+          },
+          "restrictedAir": {
+            "type": "boolean"
+          },
+          "minLightPermille": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 1000
+          },
+          "processMillis": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 43200000
           }
         }
       },
       "InventoryRules": {
         "title": "InventoryRules",
-        "description": "Creature inventories: slots is the slot count (Inventory.capacity); a slot holds one item type, at most maxStack of it.",
+        "description": "Base slots before carried bonuses. A slot holds one item type up to the lesser of maxStack and its item stack limit.",
         "type": "object",
         "additionalProperties": false,
         "required": [

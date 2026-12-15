@@ -35,6 +35,21 @@ export const ActionCommandFixtures: Readonly<Record<string, T.ActionCommand>> = 
       "sceneryId": "scn_000973"
     }
   },
+  "collect": {
+    "commandId": "cmd_collect0001",
+    "worldId": "wld_island",
+    "creatureId": "ent_000001",
+    "issuer": "test_script",
+    "observedTick": 640,
+    "expiresAtTick": 940,
+    "issuedAtUnixMillis": 1796637664000,
+    "action": {
+      "kind": "craft",
+      "recipeId": "recipe.fire_brick",
+      "stationEntityId": "ent_000100",
+      "collectLoadId": "cmd_load0001"
+    }
+  },
   "dig": {
     "commandId": "cmd_01jf8z7a0000000000000000d1",
     "worldId": "wld_island",
@@ -52,6 +67,26 @@ export const ActionCommandFixtures: Readonly<Record<string, T.ActionCommand>> = 
       }
     }
   },
+  "draw": {
+    "commandId": "cmd_draw0001",
+    "worldId": "wld_island",
+    "creatureId": "ent_000001",
+    "issuer": "test_script",
+    "observedTick": 40,
+    "expiresAtTick": 340,
+    "issuedAtUnixMillis": 1796637604000,
+    "action": {
+      "kind": "gather",
+      "source": {
+        "bodyId": "wb_pond",
+        "cell": {
+          "x": 8,
+          "y": 2,
+          "z": 10
+        }
+      }
+    }
+  },
   "gather-scenery": {
     "commandId": "cmd_01jf8z7a0000000000000000e1",
     "worldId": "wld_island",
@@ -64,6 +99,37 @@ export const ActionCommandFixtures: Readonly<Record<string, T.ActionCommand>> = 
       "kind": "gather",
       "sceneryId": "scn_000042",
       "maxQuantity": 1
+    }
+  },
+  "irrigate": {
+    "commandId": "cmd_irrigate0001",
+    "worldId": "wld_island",
+    "creatureId": "ent_000001",
+    "issuer": "test_script",
+    "observedTick": 140,
+    "expiresAtTick": 440,
+    "issuedAtUnixMillis": 1796637614000,
+    "action": {
+      "kind": "water",
+      "cell": {
+        "x": 6,
+        "y": 2,
+        "z": 10
+      }
+    }
+  },
+  "load": {
+    "commandId": "cmd_load0001",
+    "worldId": "wld_island",
+    "creatureId": "ent_000001",
+    "issuer": "test_script",
+    "observedTick": 10,
+    "expiresAtTick": 310,
+    "issuedAtUnixMillis": 1796637601000,
+    "action": {
+      "kind": "craft",
+      "recipeId": "recipe.fire_brick",
+      "stationEntityId": "ent_000100"
     }
   },
   "move-to-entity": {
@@ -98,6 +164,24 @@ export const ActionCommandFixtures: Readonly<Record<string, T.ActionCommand>> = 
         "z": 272
       },
       "rotation": 1
+    }
+  },
+  "plant": {
+    "commandId": "cmd_plant0001",
+    "worldId": "wld_island",
+    "creatureId": "ent_000001",
+    "issuer": "test_script",
+    "observedTick": 100,
+    "expiresAtTick": 400,
+    "issuedAtUnixMillis": 1796637610000,
+    "action": {
+      "kind": "plant",
+      "itemType": "seed.flax",
+      "cell": {
+        "x": 6,
+        "y": 3,
+        "z": 10
+      }
     }
   },
   "reflex-sleep-supersedes": {
@@ -839,7 +923,7 @@ export const DecisionProposalFixtures: Readonly<Record<string, T.DecisionProposa
 export const DecisionRequestFixtures: Readonly<Record<string, T.DecisionRequest>> = {
   "deliberation-with-budget": {
     "requestId": "req_01jf8z6tzz0a1b2c3d4e5f6g7h",
-    "protocolVersion": "8.0.0",
+    "protocolVersion": "9.0.0",
     "worldId": "wld_island",
     "creatureId": "ent_000001",
     "mode": "deliberation",
@@ -1116,7 +1200,7 @@ export const DecisionRequestFixtures: Readonly<Record<string, T.DecisionRequest>
   },
   "rule-based-no-budget": {
     "requestId": "req_01jf8z6tzz0a1b2c3d4e5f6g7j",
-    "protocolVersion": "8.0.0",
+    "protocolVersion": "9.0.0",
     "worldId": "wld_island",
     "creatureId": "ent_000001",
     "mode": "deliberation",
@@ -1666,6 +1750,46 @@ export const EntityFixtures: Readonly<Record<string, T.Entity>> = {
       ]
     }
   },
+  "ready-kiln": {
+    "id": "ent_000100",
+    "kind": "structure",
+    "assetId": "station.kiln",
+    "placedItemType": "station.kiln",
+    "label": "Kiln",
+    "affordances": [
+      "inspect",
+      "craft"
+    ],
+    "transform": {
+      "position": {
+        "x": 0.5,
+        "y": 1,
+        "z": 2.5
+      },
+      "yaw": 0
+    },
+    "construction": {
+      "anchor": {
+        "x": 256,
+        "y": 18,
+        "z": 260
+      },
+      "footprint": {
+        "width": 2,
+        "depth": 2
+      },
+      "rotation": 0,
+      "state": "complete",
+      "progress": 1
+    },
+    "job": {
+      "recipeId": "recipe.fire_brick",
+      "loadCommandId": "cmd_load0001",
+      "loadedTick": 30,
+      "dueTick": 630,
+      "state": "ready"
+    }
+  },
 };
 
 export const EntityDeltaFixtures: Readonly<Record<string, T.EntityDelta>> = {
@@ -2133,7 +2257,7 @@ export const LabFrameFixtures: Readonly<Record<string, T.LabFrame>> = {
 
 export const LabReportFixtures: Readonly<Record<string, T.LabReport>> = {
   "rain-pulse": {
-    "protocolVersion": "8.0.0",
+    "protocolVersion": "9.0.0",
     "bundleId": "865abba934ab99f466df816463de726b590e85e78732d342e366cdfd655fd71d",
     "experiment": {
       "caseId": "rain-pulse",
@@ -2211,6 +2335,11 @@ export const LabReportFixtures: Readonly<Record<string, T.LabReport>> = {
       }
     ],
     "water": {
+      "openingCarriedMl": 0,
+      "carriedMl": 0,
+      "drawnMl": 0,
+      "consumedMl": 0,
+      "irrigatedMl": 0,
       "openingMl": 5600000,
       "finiteMl": 0,
       "filmMl": 0,
@@ -2278,7 +2407,7 @@ export const LabRequestFixtures: Readonly<Record<string, T.LabRequest>> = {
 export const LabStartFixtures: Readonly<Record<string, T.LabStart>> = {
   "plot": {
     "type": "lab_start",
-    "protocolVersion": "8.0.0",
+    "protocolVersion": "9.0.0",
     "bundleId": "865abba934ab99f466df816463de726b590e85e78732d342e366cdfd655fd71d",
     "experiment": {
       "caseId": "rain-pulse",
@@ -2290,7 +2419,7 @@ export const LabStartFixtures: Readonly<Record<string, T.LabStart>> = {
       "z": 7
     },
     "manifest": {
-      "protocolVersion": "8.0.0",
+      "protocolVersion": "9.0.0",
       "worldId": "wld_test",
       "name": "Lab plot",
       "seed": 20261207,
@@ -2385,6 +2514,31 @@ export const LabStartFixtures: Readonly<Record<string, T.LabStart>> = {
       },
       "scenery": [],
       "actions": [],
+      "workshop": {
+        "items": [
+          {
+            "itemType": "block.loam",
+            "nutrition": 0,
+            "fuel": 0,
+            "heat": 0,
+            "hardness": 2,
+            "buoyancy": -1000,
+            "edible": false
+          },
+          {
+            "itemType": "material.mud",
+            "nutrition": 0,
+            "fuel": 0,
+            "heat": 0,
+            "hardness": 1,
+            "buoyancy": 0,
+            "edible": false
+          }
+        ],
+        "tools": [],
+        "stations": [],
+        "objects": []
+      },
       "recipes": [],
       "environmentVariables": [],
       "assetManifestVersion": "2.0.0",
@@ -2468,6 +2622,42 @@ export const LabTraceSelectionFixtures: Readonly<Record<string, T.LabTraceSelect
     "species": "carrot",
     "cohortTick": 0,
     "ordinal": 63
+  },
+};
+
+export const LabVegetationBudgetFixtures: Readonly<Record<string, T.LabVegetationBudget>> = {
+  "sown": {
+    "openingLiveNutrients": 0,
+    "openingSeedNutrients": 0,
+    "openingLitterNutrients": 0,
+    "liveNutrients": 0,
+    "seedNutrients": 1,
+    "litterNutrients": 0,
+    "returnedNutrients": 0,
+    "harvestedNutrients": 0,
+    "excavatedNutrients": 0,
+    "exportedSeedNutrients": 0,
+    "addedMass": 2,
+    "addedNutrients": 1,
+    "openingMass": 0,
+    "liveMass": 0,
+    "seedMass": 2,
+    "litterMass": 0,
+    "producedMass": 0,
+    "respiredMass": 0,
+    "harvestedMass": 0,
+    "decomposedMass": 0,
+    "excavatedMass": 0,
+    "exportedSeedMass": 0,
+    "nutrientResidual": 0,
+    "massResidual": 0,
+    "waterResidualMl": 0,
+    "waterResidualUl": 0,
+    "capacityDenials": 0,
+    "deniedExpansions": 0,
+    "lostViability": 0,
+    "offMapSeeds": 0,
+    "surplusSeeds": 0
   },
 };
 
@@ -3826,6 +4016,30 @@ export const ObservedEntityFixtures: Readonly<Record<string, T.ObservedEntity>> 
   },
 };
 
+export const ObservedWaterFixtures: Readonly<Record<string, T.ObservedWater>> = {
+  "drawable": {
+    "bodyId": "wb_pond",
+    "kind": "pool",
+    "levelMm": 1375,
+    "flowing": false,
+    "nearest": {
+      "x": 8,
+      "y": 2,
+      "z": 10
+    },
+    "source": {
+      "bodyId": "wb_pond",
+      "cell": {
+        "x": 8,
+        "y": 2,
+        "z": 10
+      }
+    },
+    "distanceMeters": 1,
+    "cellsInRange": 1
+  },
+};
+
 export const PlantEditsFixtures: Readonly<Record<string, T.PlantEdits>> = {
   "mixed": {
     "part": 0,
@@ -3873,6 +4087,34 @@ export const PoseUpdateFixtures: Readonly<Record<string, T.PoseUpdate>> = {
       "yaw": 0.0
     },
     "speedMetersPerSecond": 0
+  },
+};
+
+export const RecipeFixtures: Readonly<Record<string, T.Recipe>> = {
+  "brick-firing": {
+    "recipeId": "recipe.fire_brick",
+    "inputs": [
+      {
+        "itemType": "material.wet_clay",
+        "quantity": 1
+      },
+      {
+        "itemType": "material.twig",
+        "quantity": 2
+      }
+    ],
+    "outputs": [
+      {
+        "itemType": "block.brick",
+        "quantity": 1
+      }
+    ],
+    "durationMillis": 2000,
+    "stationAssetId": "station.kiln",
+    "fuelItemType": "material.twig",
+    "heatRequired": 1,
+    "restrictedAir": false,
+    "processMillis": 60000
   },
 };
 
@@ -3933,7 +4175,7 @@ export const StreamMessageFixtures: Readonly<Record<string, T.StreamMessage>> = 
   },
   "hello": {
     "type": "hello",
-    "protocolVersion": "8.0.0",
+    "protocolVersion": "9.0.0",
     "worldId": "wld_island",
     "epoch": "ep_01jf8yzz7q3m2w4k6t8v0b2n4p",
     "serverUnixMillis": 1796637600000,
@@ -3948,6 +4190,111 @@ export const VegetationConfigFixtures: Readonly<Record<string, T.VegetationConfi
     "species": [],
     "founders": [],
     "seedLots": []
+  },
+};
+
+export const WorkshopRulesFixtures: Readonly<Record<string, T.WorkshopRules>> = {
+  "kiln": {
+    "items": [
+      {
+        "itemType": "station.kiln",
+        "nutrition": 0,
+        "fuel": 0,
+        "heat": 0,
+        "hardness": 0,
+        "buoyancy": 0,
+        "edible": false
+      },
+      {
+        "itemType": "tool.knife",
+        "nutrition": 0,
+        "fuel": 0,
+        "heat": 0,
+        "hardness": 0,
+        "buoyancy": 0,
+        "edible": false
+      },
+      {
+        "itemType": "material.reed",
+        "nutrition": 0,
+        "fuel": 0,
+        "heat": 0,
+        "hardness": 0,
+        "buoyancy": 500,
+        "edible": false
+      }
+    ],
+    "tools": [
+      {
+        "itemType": "tool.knife",
+        "uses": [
+          {
+            "action": "gather",
+            "target": "material.reed",
+            "speedDivisor": 2,
+            "required": false
+          }
+        ]
+      }
+    ],
+    "stations": [
+      {
+        "itemType": "station.kiln",
+        "assetId": "station.kiln",
+        "mode": "processing",
+        "heatLimit": 2,
+        "restrictedAir": true
+      }
+    ],
+    "objects": [
+      {
+        "itemType": "station.kiln",
+        "assetId": "station.kiln",
+        "kind": "structure",
+        "affordances": [
+          "inspect",
+          "craft"
+        ]
+      }
+    ]
+  },
+};
+
+export const WorkshopViewFixtures: Readonly<Record<string, T.WorkshopView>> = {
+  "local": {
+    "recipes": [
+      {
+        "recipeId": "recipe.workbench",
+        "inputs": [
+          {
+            "itemType": "block.plank",
+            "quantity": 4
+          }
+        ],
+        "outputs": [
+          {
+            "itemType": "station.workbench",
+            "quantity": 1
+          }
+        ],
+        "toolItemType": "tool.knife",
+        "stationEntityIds": []
+      }
+    ],
+    "pickups": [
+      {
+        "stationEntityId": "ent_000100",
+        "recipeId": "recipe.fire_brick",
+        "loadCommandId": "cmd_load0001"
+      }
+    ],
+    "tools": [
+      "tool.knife"
+    ],
+    "objects": [
+      "furniture.stool"
+    ],
+    "lightPermille": 300
   },
 };
 
@@ -4116,6 +4463,37 @@ export const WorldEventFixtures: Readonly<Record<string, T.WorldEvent>> = {
       }
     }
   },
+  "inspection": {
+    "seq": 125,
+    "worldId": "wld_island",
+    "tick": 640,
+    "simMillis": 64000,
+    "wallUnixMillis": 1796637664000,
+    "subjectIds": [
+      "ent_000100"
+    ],
+    "correlationId": "cmd_inspect001",
+    "actorId": "ent_000001",
+    "payload": {
+      "type": "inspected",
+      "entity": {
+        "entityId": "ent_000100",
+        "kind": "structure",
+        "label": "Kiln",
+        "position": {
+          "x": 0.5,
+          "y": 1,
+          "z": 2.5
+        },
+        "distanceMeters": 1.5,
+        "affordances": [
+          "inspect",
+          "craft"
+        ],
+        "stationState": "ready"
+      }
+    }
+  },
   "journal-committed": {
     "seq": 60,
     "worldId": "wld_island",
@@ -4152,6 +4530,42 @@ export const WorldEventFixtures: Readonly<Record<string, T.WorldEvent>> = {
       "level": 0.09
     }
   },
+  "station-ready": {
+    "seq": 120,
+    "worldId": "wld_island",
+    "tick": 630,
+    "simMillis": 63000,
+    "wallUnixMillis": 1796637663000,
+    "subjectIds": [
+      "ent_000100"
+    ],
+    "correlationId": "cmd_load0001",
+    "payload": {
+      "type": "station_job_changed",
+      "stationEntityId": "ent_000100",
+      "recipeId": "recipe.fire_brick",
+      "loadCommandId": "cmd_load0001",
+      "transition": "ready"
+    }
+  },
+  "water-drawn": {
+    "seq": 45,
+    "worldId": "wld_island",
+    "tick": 60,
+    "simMillis": 6000,
+    "wallUnixMillis": 1796637606000,
+    "subjectIds": [
+      "ent_000001"
+    ],
+    "correlationId": "cmd_draw0001",
+    "actorId": "ent_000001",
+    "payload": {
+      "type": "water_transferred",
+      "bodyId": "wb_pond",
+      "operation": "draw",
+      "amountMl": 1000
+    }
+  },
   "world-restored": {
     "seq": 1,
     "worldId": "wld_island",
@@ -4169,7 +4583,7 @@ export const WorldEventFixtures: Readonly<Record<string, T.WorldEvent>> = {
 
 export const WorldManifestFixtures: Readonly<Record<string, T.WorldManifest>> = {
   "island": {
-    "protocolVersion": "8.0.0",
+    "protocolVersion": "9.0.0",
     "worldId": "wld_island",
     "name": "Genesis Island",
     "seed": 20261207,
@@ -8635,6 +9049,446 @@ export const WorldManifestFixtures: Readonly<Record<string, T.WorldManifest>> = 
         "rangeMeters": 2.5
       }
     ],
+    "workshop": {
+      "items": [
+        {
+          "itemType": "block.brick",
+          "nutrition": 0,
+          "fuel": 0,
+          "heat": 0,
+          "hardness": 4,
+          "buoyancy": -1000,
+          "edible": false
+        },
+        {
+          "itemType": "block.clay",
+          "nutrition": 0,
+          "fuel": 0,
+          "heat": 0,
+          "hardness": 3,
+          "buoyancy": -1000,
+          "edible": false
+        },
+        {
+          "itemType": "block.clay_tile",
+          "nutrition": 0,
+          "fuel": 0,
+          "heat": 0,
+          "hardness": 3,
+          "buoyancy": -1000,
+          "edible": false
+        },
+        {
+          "itemType": "block.coal",
+          "nutrition": 0,
+          "fuel": 4,
+          "heat": 2,
+          "hardness": 6,
+          "buoyancy": -1000,
+          "edible": false
+        },
+        {
+          "itemType": "block.cobble",
+          "nutrition": 0,
+          "fuel": 0,
+          "heat": 0,
+          "hardness": 4,
+          "buoyancy": -1000,
+          "edible": false
+        },
+        {
+          "itemType": "block.cut_stone",
+          "nutrition": 0,
+          "fuel": 0,
+          "heat": 0,
+          "hardness": 5,
+          "buoyancy": -1000,
+          "edible": false
+        },
+        {
+          "itemType": "block.dirt",
+          "nutrition": 0,
+          "fuel": 0,
+          "heat": 0,
+          "hardness": 2,
+          "buoyancy": -1000,
+          "edible": false
+        },
+        {
+          "itemType": "block.gemstone",
+          "nutrition": 0,
+          "fuel": 0,
+          "heat": 0,
+          "hardness": 10,
+          "buoyancy": -1000,
+          "edible": false
+        },
+        {
+          "itemType": "block.granite",
+          "nutrition": 0,
+          "fuel": 0,
+          "heat": 0,
+          "hardness": 8,
+          "buoyancy": -1000,
+          "edible": false
+        },
+        {
+          "itemType": "block.gravel",
+          "nutrition": 0,
+          "fuel": 0,
+          "heat": 0,
+          "hardness": 3,
+          "buoyancy": -1000,
+          "edible": false
+        },
+        {
+          "itemType": "block.grey_clay",
+          "nutrition": 0,
+          "fuel": 0,
+          "heat": 0,
+          "hardness": 3,
+          "buoyancy": -1000,
+          "edible": false
+        },
+        {
+          "itemType": "block.iron_mosaic",
+          "nutrition": 0,
+          "fuel": 0,
+          "heat": 0,
+          "hardness": 5,
+          "buoyancy": -1000,
+          "edible": false
+        },
+        {
+          "itemType": "block.iron_ore",
+          "nutrition": 0,
+          "fuel": 0,
+          "heat": 0,
+          "hardness": 8,
+          "buoyancy": -1000,
+          "edible": false
+        },
+        {
+          "itemType": "block.limestone",
+          "nutrition": 0,
+          "fuel": 0,
+          "heat": 0,
+          "hardness": 5,
+          "buoyancy": -1000,
+          "edible": false
+        },
+        {
+          "itemType": "block.loam",
+          "nutrition": 0,
+          "fuel": 0,
+          "heat": 0,
+          "hardness": 2,
+          "buoyancy": -1000,
+          "edible": false
+        },
+        {
+          "itemType": "block.log",
+          "nutrition": 0,
+          "fuel": 0,
+          "heat": 0,
+          "hardness": 3,
+          "buoyancy": 500,
+          "edible": false
+        },
+        {
+          "itemType": "block.ore",
+          "nutrition": 0,
+          "fuel": 0,
+          "heat": 0,
+          "hardness": 8,
+          "buoyancy": -1000,
+          "edible": false
+        },
+        {
+          "itemType": "block.peat",
+          "nutrition": 0,
+          "fuel": 0,
+          "heat": 0,
+          "hardness": 2,
+          "buoyancy": -1000,
+          "edible": false
+        },
+        {
+          "itemType": "block.plank",
+          "nutrition": 0,
+          "fuel": 2,
+          "heat": 1,
+          "hardness": 2,
+          "buoyancy": 500,
+          "edible": false
+        },
+        {
+          "itemType": "block.red_clay",
+          "nutrition": 0,
+          "fuel": 0,
+          "heat": 0,
+          "hardness": 3,
+          "buoyancy": -1000,
+          "edible": false
+        },
+        {
+          "itemType": "block.salt",
+          "nutrition": 0,
+          "fuel": 0,
+          "heat": 0,
+          "hardness": 3,
+          "buoyancy": -1000,
+          "edible": false
+        },
+        {
+          "itemType": "block.sand",
+          "nutrition": 0,
+          "fuel": 0,
+          "heat": 0,
+          "hardness": 2,
+          "buoyancy": -1000,
+          "edible": false
+        },
+        {
+          "itemType": "block.sandstone",
+          "nutrition": 0,
+          "fuel": 0,
+          "heat": 0,
+          "hardness": 4,
+          "buoyancy": -1000,
+          "edible": false
+        },
+        {
+          "itemType": "block.stone",
+          "nutrition": 0,
+          "fuel": 0,
+          "heat": 0,
+          "hardness": 6,
+          "buoyancy": -1000,
+          "edible": false
+        },
+        {
+          "itemType": "block.sulfur",
+          "nutrition": 0,
+          "fuel": 0,
+          "heat": 0,
+          "hardness": 5,
+          "buoyancy": -1000,
+          "edible": false
+        },
+        {
+          "itemType": "block.thatch",
+          "nutrition": 0,
+          "fuel": 0,
+          "heat": 0,
+          "hardness": 2,
+          "buoyancy": 500,
+          "edible": false
+        },
+        {
+          "itemType": "food.apple",
+          "nutrition": 160,
+          "fuel": 0,
+          "heat": 0,
+          "hardness": 0,
+          "buoyancy": 0,
+          "edible": true
+        },
+        {
+          "itemType": "food.berry",
+          "nutrition": 100,
+          "fuel": 0,
+          "heat": 0,
+          "hardness": 0,
+          "buoyancy": 0,
+          "edible": true
+        },
+        {
+          "itemType": "food.nut",
+          "nutrition": 200,
+          "fuel": 0,
+          "heat": 0,
+          "hardness": 0,
+          "buoyancy": 0,
+          "edible": true
+        },
+        {
+          "itemType": "furniture.stool",
+          "nutrition": 0,
+          "fuel": 0,
+          "heat": 0,
+          "hardness": 2,
+          "buoyancy": 500,
+          "edible": false
+        },
+        {
+          "itemType": "material.bark",
+          "nutrition": 0,
+          "fuel": 0,
+          "heat": 0,
+          "hardness": 0,
+          "buoyancy": 0,
+          "edible": false
+        },
+        {
+          "itemType": "material.flax_fibre",
+          "nutrition": 0,
+          "fuel": 0,
+          "heat": 0,
+          "hardness": 0,
+          "buoyancy": 0,
+          "edible": false
+        },
+        {
+          "itemType": "material.herb",
+          "nutrition": 0,
+          "fuel": 0,
+          "heat": 0,
+          "hardness": 0,
+          "buoyancy": 0,
+          "edible": false
+        },
+        {
+          "itemType": "material.mud",
+          "nutrition": 0,
+          "fuel": 0,
+          "heat": 0,
+          "hardness": 1,
+          "buoyancy": 0,
+          "edible": false
+        },
+        {
+          "itemType": "material.mushroom",
+          "nutrition": 0,
+          "fuel": 0,
+          "heat": 0,
+          "hardness": 0,
+          "buoyancy": 0,
+          "edible": false
+        },
+        {
+          "itemType": "material.reed",
+          "nutrition": 0,
+          "fuel": 0,
+          "heat": 0,
+          "hardness": 0,
+          "buoyancy": 500,
+          "edible": false
+        },
+        {
+          "itemType": "material.resin",
+          "nutrition": 0,
+          "fuel": 0,
+          "heat": 0,
+          "hardness": 0,
+          "buoyancy": 0,
+          "edible": false
+        },
+        {
+          "itemType": "material.sap",
+          "nutrition": 0,
+          "fuel": 0,
+          "heat": 0,
+          "hardness": 0,
+          "buoyancy": 0,
+          "edible": false
+        },
+        {
+          "itemType": "material.sapling",
+          "nutrition": 0,
+          "fuel": 0,
+          "heat": 0,
+          "hardness": 0,
+          "buoyancy": 0,
+          "edible": false
+        },
+        {
+          "itemType": "material.twig",
+          "nutrition": 0,
+          "fuel": 1,
+          "heat": 1,
+          "hardness": 1,
+          "buoyancy": 500,
+          "edible": false
+        },
+        {
+          "itemType": "material.water",
+          "nutrition": 0,
+          "fuel": 0,
+          "heat": 0,
+          "hardness": 0,
+          "buoyancy": 0,
+          "edible": false,
+          "drinkable": true
+        },
+        {
+          "itemType": "material.wheat",
+          "nutrition": 0,
+          "fuel": 0,
+          "heat": 0,
+          "hardness": 0,
+          "buoyancy": 0,
+          "edible": false
+        },
+        {
+          "itemType": "seed.apple",
+          "nutrition": 0,
+          "fuel": 0,
+          "heat": 0,
+          "hardness": 0,
+          "buoyancy": 0,
+          "edible": false
+        },
+        {
+          "itemType": "seed.berry",
+          "nutrition": 0,
+          "fuel": 0,
+          "heat": 0,
+          "hardness": 0,
+          "buoyancy": 0,
+          "edible": false
+        },
+        {
+          "itemType": "seed.carrot",
+          "nutrition": 0,
+          "fuel": 0,
+          "heat": 0,
+          "hardness": 0,
+          "buoyancy": 0,
+          "edible": false
+        },
+        {
+          "itemType": "seed.flax",
+          "nutrition": 0,
+          "fuel": 0,
+          "heat": 0,
+          "hardness": 0,
+          "buoyancy": 0,
+          "edible": false
+        },
+        {
+          "itemType": "seed.oak",
+          "nutrition": 0,
+          "fuel": 0,
+          "heat": 0,
+          "hardness": 0,
+          "buoyancy": 0,
+          "edible": false
+        },
+        {
+          "itemType": "seed.wheat",
+          "nutrition": 0,
+          "fuel": 0,
+          "heat": 0,
+          "hardness": 0,
+          "buoyancy": 0,
+          "edible": false
+        }
+      ],
+      "tools": [],
+      "stations": [],
+      "objects": []
+    },
     "recipes": [
       {
         "recipeId": "recipe.twig_stool",
@@ -8801,7 +9655,7 @@ export const WorldManifestFixtures: Readonly<Record<string, T.WorldManifest>> = 
 
 export const WorldSnapshotFixtures: Readonly<Record<string, T.WorldSnapshot>> = {
   "island-midmorning": {
-    "protocolVersion": "8.0.0",
+    "protocolVersion": "9.0.0",
     "worldId": "wld_island",
     "epoch": "ep_01jf8yzz7q3m2w4k6t8v0b2n4p",
     "revision": 100,
@@ -9046,16 +9900,21 @@ export const validFixtures = {
   LabRequest: LabRequestFixtures,
   LabStart: LabStartFixtures,
   LabTraceSelection: LabTraceSelectionFixtures,
+  LabVegetationBudget: LabVegetationBudgetFixtures,
   LabVegetationPage: LabVegetationPageFixtures,
   Memory: MemoryFixtures,
   Observation: ObservationFixtures,
   ObservedEntity: ObservedEntityFixtures,
+  ObservedWater: ObservedWaterFixtures,
   PlantEdits: PlantEditsFixtures,
   PoseUpdate: PoseUpdateFixtures,
+  Recipe: RecipeFixtures,
   ResourceSupply: ResourceSupplyFixtures,
   SensorReading: SensorReadingFixtures,
   StreamMessage: StreamMessageFixtures,
   VegetationConfig: VegetationConfigFixtures,
+  WorkshopRules: WorkshopRulesFixtures,
+  WorkshopView: WorkshopViewFixtures,
   WorldEvent: WorldEventFixtures,
   WorldManifest: WorldManifestFixtures,
   WorldSnapshot: WorldSnapshotFixtures,
@@ -9066,7 +9925,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
   "breach-the-lake": [
     {
       "type": "hello",
-      "protocolVersion": "8.0.0",
+      "protocolVersion": "9.0.0",
       "worldId": "wld_island",
       "epoch": "ep_01jf8yzz7q3m2w4k6t8v0b2n4p",
       "serverUnixMillis": 1796637600000,
@@ -9077,7 +9936,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
     {
       "type": "snapshot",
       "snapshot": {
-        "protocolVersion": "8.0.0",
+        "protocolVersion": "9.0.0",
         "worldId": "wld_island",
         "epoch": "ep_01jf8yzz7q3m2w4k6t8v0b2n4p",
         "revision": 100,
@@ -10160,7 +11019,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
   "build-a-wall": [
     {
       "type": "hello",
-      "protocolVersion": "8.0.0",
+      "protocolVersion": "9.0.0",
       "worldId": "wld_island",
       "epoch": "ep_01jf8yzz7q3m2w4k6t8v0b2n4p",
       "serverUnixMillis": 1796637600000,
@@ -10171,7 +11030,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
     {
       "type": "snapshot",
       "snapshot": {
-        "protocolVersion": "8.0.0",
+        "protocolVersion": "9.0.0",
         "worldId": "wld_island",
         "epoch": "ep_01jf8yzz7q3m2w4k6t8v0b2n4p",
         "revision": 100,
@@ -10705,7 +11564,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
   "dig-a-hole": [
     {
       "type": "hello",
-      "protocolVersion": "8.0.0",
+      "protocolVersion": "9.0.0",
       "worldId": "wld_island",
       "epoch": "ep_01jf8yzz7q3m2w4k6t8v0b2n4p",
       "serverUnixMillis": 1796637600000,
@@ -10716,7 +11575,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
     {
       "type": "snapshot",
       "snapshot": {
-        "protocolVersion": "8.0.0",
+        "protocolVersion": "9.0.0",
         "worldId": "wld_island",
         "epoch": "ep_01jf8yzz7q3m2w4k6t8v0b2n4p",
         "revision": 100,
@@ -11250,7 +12109,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
   "epoch-change": [
     {
       "type": "hello",
-      "protocolVersion": "8.0.0",
+      "protocolVersion": "9.0.0",
       "worldId": "wld_island",
       "epoch": "ep_01jf8yzz7q3m2w4k6t8v0b2n4p",
       "serverUnixMillis": 1796637600000,
@@ -11261,7 +12120,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
     {
       "type": "snapshot",
       "snapshot": {
-        "protocolVersion": "8.0.0",
+        "protocolVersion": "9.0.0",
         "worldId": "wld_island",
         "epoch": "ep_01jf8yzz7q3m2w4k6t8v0b2n4p",
         "revision": 100,
@@ -11510,7 +12369,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
     },
     {
       "type": "hello",
-      "protocolVersion": "8.0.0",
+      "protocolVersion": "9.0.0",
       "worldId": "wld_island",
       "epoch": "ep_01jf9a0b1c2d3e4f5g6h7j8k9m",
       "serverUnixMillis": 1796637600000,
@@ -11555,7 +12414,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
   "island-walk": [
     {
       "type": "hello",
-      "protocolVersion": "8.0.0",
+      "protocolVersion": "9.0.0",
       "worldId": "wld_island",
       "epoch": "ep_01jf8yzz7q3m2w4k6t8v0b2n4p",
       "serverUnixMillis": 1796637600000,
@@ -11566,7 +12425,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
     {
       "type": "snapshot",
       "snapshot": {
-        "protocolVersion": "8.0.0",
+        "protocolVersion": "9.0.0",
         "worldId": "wld_island",
         "epoch": "ep_01jf8yzz7q3m2w4k6t8v0b2n4p",
         "revision": 100,
@@ -12051,7 +12910,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
   "revision-gap": [
     {
       "type": "hello",
-      "protocolVersion": "8.0.0",
+      "protocolVersion": "9.0.0",
       "worldId": "wld_island",
       "epoch": "ep_01jf8yzz7q3m2w4k6t8v0b2n4p",
       "serverUnixMillis": 1796637600000,
@@ -12062,7 +12921,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
     {
       "type": "snapshot",
       "snapshot": {
-        "protocolVersion": "8.0.0",
+        "protocolVersion": "9.0.0",
         "worldId": "wld_island",
         "epoch": "ep_01jf8yzz7q3m2w4k6t8v0b2n4p",
         "revision": 100,

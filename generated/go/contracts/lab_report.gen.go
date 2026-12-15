@@ -165,6 +165,8 @@ type LabVegetationBudget struct {
 	HarvestedNutrients     int64 `json:"harvestedNutrients"`
 	ExcavatedNutrients     int64 `json:"excavatedNutrients"`
 	ExportedSeedNutrients  int64 `json:"exportedSeedNutrients"`
+	AddedMass              int64 `json:"addedMass"`
+	AddedNutrients         int64 `json:"addedNutrients"`
 	OpeningMass            int64 `json:"openingMass"`
 	LiveMass               int64 `json:"liveMass"`
 	SeedMass               int64 `json:"seedMass"`
@@ -332,6 +334,11 @@ func (LabCheckpointRef) SchemaName() string { return "LabCheckpointRef" }
 // outflow is signed. Pending water is included in film. Residual is measured
 // change minus net external inputs.
 type LabWaterBudget struct {
+	OpeningCarriedMl      int64 `json:"openingCarriedMl"`
+	CarriedMl             int64 `json:"carriedMl"`
+	DrawnMl               int64 `json:"drawnMl"`
+	ConsumedMl            int64 `json:"consumedMl"`
+	IrrigatedMl           int64 `json:"irrigatedMl"`
 	OpeningMl             int64 `json:"openingMl"`
 	FiniteMl              int64 `json:"finiteMl"`
 	FilmMl                int64 `json:"filmMl"`

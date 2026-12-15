@@ -2,7 +2,7 @@
   "description": "stepMillis must be at least 10 ms",
   "expectPath": "/clock/stepMillis",
   "data": {
-    "protocolVersion": "8.0.0",
+    "protocolVersion": "9.0.0",
     "worldId": "wld_island",
     "name": "Genesis Island",
     "seed": 20261207,
@@ -706,6 +706,7 @@
         "rangeMeters": 2.5
       }
     ],
+    "workshop": { "items": [], "tools": [], "stations": [], "objects": [] },
     "recipes": [
       {
         "recipeId": "recipe.twig_stool",

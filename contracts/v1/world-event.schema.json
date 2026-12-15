@@ -32,6 +32,9 @@
         { "$ref": "#/$defs/EntityCreatedEvent" },
         { "$ref": "#/$defs/EntityRemovedEvent" },
         { "$ref": "#/$defs/InventoryChangedEvent" },
+        { "$ref": "#/$defs/StationJobChangedEvent" },
+        { "$ref": "#/$defs/InspectedEvent" },
+        { "$ref": "#/$defs/WaterTransferredEvent" },
         { "$ref": "#/$defs/ResourceChangedEvent" },
         { "$ref": "#/$defs/NeedBandChangedEvent" },
         { "$ref": "#/$defs/GrowthStageChangedEvent" },
@@ -109,6 +112,56 @@
         "type": { "const": "entity_removed" },
         "entityId": { "$ref": "common.schema.json#/$defs/EntityId" },
         "reason": { "$ref": "#/$defs/EntityRemovalReason" }
+      }
+    },
+    "StationJobTransition": {
+      "title": "StationJobTransition",
+      "type": "string",
+      "enum": ["loaded", "ready", "collected"]
+    },
+    "StationJobChangedEvent": {
+      "title": "StationJobChangedEvent",
+      "description": "Original load identity across all three transitions, including an autonomous readiness event.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type", "stationEntityId", "recipeId", "loadCommandId", "transition"],
+      "properties": {
+        "type": { "const": "station_job_changed" },
+        "stationEntityId": { "$ref": "common.schema.json#/$defs/EntityId" },
+        "recipeId": { "$ref": "common.schema.json#/$defs/Slug" },
+        "loadCommandId": { "$ref": "common.schema.json#/$defs/CommandId" },
+        "transition": { "$ref": "#/$defs/StationJobTransition" }
+      }
+    },
+    "InspectedEvent": {
+      "title": "InspectedEvent",
+      "description": "Public entity projection at completion of an inspection.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type", "entity"],
+      "properties": {
+        "type": { "const": "inspected" },
+        "entity": { "$ref": "observation.schema.json#/$defs/ObservedEntity" }
+      }
+    },
+    "WaterTransferOperation": {
+      "title": "WaterTransferOperation",
+      "type": "string",
+      "enum": ["draw", "drink", "irrigate"]
+    },
+    "WaterTransferredEvent": {
+      "title": "WaterTransferredEvent",
+      "description": "Finite body withdrawal for a draw or direct drink, or delivery to a bed for irrigation.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type", "operation", "amountMl"],
+      "oneOf": [{ "required": ["bodyId"] }, { "required": ["bed"] }],
+      "properties": {
+        "type": { "const": "water_transferred" },
+        "operation": { "$ref": "#/$defs/WaterTransferOperation" },
+        "bodyId": { "$ref": "block-world.schema.json#/$defs/WaterBodyId" },
+        "bed": { "$ref": "common.schema.json#/$defs/BlockPos" },
+        "amountMl": { "type": "integer", "minimum": 1, "maximum": 1000 }
       }
     },
     "InventoryChangedEvent": {
@@ -200,7 +253,7 @@
     "BlockChangeCause": {
       "title": "BlockChangeCause",
       "type": "string",
-      "enum": ["dig", "build", "clear", "gather", "flow", "admin", "vegetation"]
+      "enum": ["dig", "build", "clear", "gather", "eat", "drink", "flow", "admin", "vegetation"]
     },
     "BlocksChangedEvent": {
       "title": "BlocksChangedEvent",

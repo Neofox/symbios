@@ -9,10 +9,10 @@ import (
 )
 
 func TestW3Boundary(t *testing.T) {
-	if got := contracts.CurrentProtocolVersion; got != "8.0.0" {
-		t.Errorf("protocol = %s, want 8.0.0", got)
+	if got := contracts.CurrentProtocolVersion; got != "9.0.0" {
+		t.Errorf("protocol = %s, want 9.0.0", got)
 	}
-	for _, field := range []string{"climate", "soil"} {
+	for _, field := range []string{"climate", "soil", "workshop"} {
 		t.Run("missing "+field, func(t *testing.T) {
 			raw := readFixture(t, "valid", "LabStart/plot.json")
 			var start map[string]any

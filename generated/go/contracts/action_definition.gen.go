@@ -60,27 +60,32 @@ func (v ActionKind) Valid() bool {
 }
 
 // ActionTargetKind: A cell target is a block position (the item's base layer
-// for place and plant; the block itself for dig and build_block). Gather
-// accepts an entity or scenery ID. Clear accepts only a scenery ID.
+// for place and plant; the block itself for dig and build_block). A source
+// names a water body and surface cell together. Watering a cell targets the
+// supporting solid. Clear accepts only a scenery ID.
 type ActionTargetKind string
 
 const (
-	ActionTargetKindNone             ActionTargetKind = "none"
-	ActionTargetKindEntity           ActionTargetKind = "entity"
-	ActionTargetKindEntityOrPosition ActionTargetKind = "entity_or_position"
-	ActionTargetKindEntityOrItem     ActionTargetKind = "entity_or_item"
-	ActionTargetKindCell             ActionTargetKind = "cell"
-	ActionTargetKindScenery          ActionTargetKind = "scenery"
-	ActionTargetKindEntityOrScenery  ActionTargetKind = "entity_or_scenery"
+	ActionTargetKindNone                  ActionTargetKind = "none"
+	ActionTargetKindEntity                ActionTargetKind = "entity"
+	ActionTargetKindEntityOrPosition      ActionTargetKind = "entity_or_position"
+	ActionTargetKindEntityOrItem          ActionTargetKind = "entity_or_item"
+	ActionTargetKindCell                  ActionTargetKind = "cell"
+	ActionTargetKindScenery               ActionTargetKind = "scenery"
+	ActionTargetKindEntityOrScenery       ActionTargetKind = "entity_or_scenery"
+	ActionTargetKindEntitySceneryOrSource ActionTargetKind = "entity_scenery_or_source"
+	ActionTargetKindEntityItemOrSource    ActionTargetKind = "entity_item_or_source"
+	ActionTargetKindEntityOrCell          ActionTargetKind = "entity_or_cell"
+	ActionTargetKindOptionalEntity        ActionTargetKind = "optional_entity"
 )
 
 // ActionTargetKindValues lists every ActionTargetKind in schema order.
-var ActionTargetKindValues = []ActionTargetKind{ActionTargetKindNone, ActionTargetKindEntity, ActionTargetKindEntityOrPosition, ActionTargetKindEntityOrItem, ActionTargetKindCell, ActionTargetKindScenery, ActionTargetKindEntityOrScenery}
+var ActionTargetKindValues = []ActionTargetKind{ActionTargetKindNone, ActionTargetKindEntity, ActionTargetKindEntityOrPosition, ActionTargetKindEntityOrItem, ActionTargetKindCell, ActionTargetKindScenery, ActionTargetKindEntityOrScenery, ActionTargetKindEntitySceneryOrSource, ActionTargetKindEntityItemOrSource, ActionTargetKindEntityOrCell, ActionTargetKindOptionalEntity}
 
 // Valid reports whether v is a declared ActionTargetKind.
 func (v ActionTargetKind) Valid() bool {
 	switch v {
-	case ActionTargetKindNone, ActionTargetKindEntity, ActionTargetKindEntityOrPosition, ActionTargetKindEntityOrItem, ActionTargetKindCell, ActionTargetKindScenery, ActionTargetKindEntityOrScenery:
+	case ActionTargetKindNone, ActionTargetKindEntity, ActionTargetKindEntityOrPosition, ActionTargetKindEntityOrItem, ActionTargetKindCell, ActionTargetKindScenery, ActionTargetKindEntityOrScenery, ActionTargetKindEntitySceneryOrSource, ActionTargetKindEntityItemOrSource, ActionTargetKindEntityOrCell, ActionTargetKindOptionalEntity:
 		return true
 	}
 	return false

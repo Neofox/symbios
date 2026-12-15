@@ -3,7 +3,7 @@
 
 import type * as T from "./types.ts";
 
-export const CURRENT_PROTOCOL_VERSION = "8.0.0";
+export const CURRENT_PROTOCOL_VERSION = "9.0.0";
 export const SCHEMA_BASE_URI = "https://symbios.invalid/contracts/v1/";
 
 /** Absolute schema location of every contract. */
@@ -13,6 +13,7 @@ export const schemaLocations = {
   ActionParams: "https://symbios.invalid/contracts/v1/action-command.schema.json#/$defs/ActionParams",
   MoveToParams: "https://symbios.invalid/contracts/v1/action-command.schema.json#/$defs/MoveToParams",
   InspectParams: "https://symbios.invalid/contracts/v1/action-command.schema.json#/$defs/InspectParams",
+  WaterSource: "https://symbios.invalid/contracts/v1/action-command.schema.json#/$defs/WaterSource",
   GatherParams: "https://symbios.invalid/contracts/v1/action-command.schema.json#/$defs/GatherParams",
   EatParams: "https://symbios.invalid/contracts/v1/action-command.schema.json#/$defs/EatParams",
   DrinkParams: "https://symbios.invalid/contracts/v1/action-command.schema.json#/$defs/DrinkParams",
@@ -226,6 +227,7 @@ export const schemaLocations = {
   EpistemicStatus: "https://symbios.invalid/contracts/v1/memory.schema.json#/$defs/EpistemicStatus",
   Observation: "https://symbios.invalid/contracts/v1/observation.schema.json",
   SelfState: "https://symbios.invalid/contracts/v1/observation.schema.json#/$defs/SelfState",
+  ObservedStationState: "https://symbios.invalid/contracts/v1/observation.schema.json#/$defs/ObservedStationState",
   ObservedEntity: "https://symbios.invalid/contracts/v1/observation.schema.json#/$defs/ObservedEntity",
   PlantCondition: "https://symbios.invalid/contracts/v1/observation.schema.json#/$defs/PlantCondition",
   ObservedResource: "https://symbios.invalid/contracts/v1/observation.schema.json#/$defs/ObservedResource",
@@ -269,6 +271,18 @@ export const schemaLocations = {
   SpeciesProfile: "https://symbios.invalid/contracts/v1/vegetation.schema.json#/$defs/SpeciesProfile",
   PlantFounder: "https://symbios.invalid/contracts/v1/vegetation.schema.json#/$defs/PlantFounder",
   SeedLot: "https://symbios.invalid/contracts/v1/vegetation.schema.json#/$defs/SeedLot",
+  WorkshopRules: "https://symbios.invalid/contracts/v1/workshop.schema.json#/$defs/WorkshopRules",
+  ItemRule: "https://symbios.invalid/contracts/v1/workshop.schema.json#/$defs/ItemRule",
+  ToolRule: "https://symbios.invalid/contracts/v1/workshop.schema.json#/$defs/ToolRule",
+  ToolUse: "https://symbios.invalid/contracts/v1/workshop.schema.json#/$defs/ToolUse",
+  StationMode: "https://symbios.invalid/contracts/v1/workshop.schema.json#/$defs/StationMode",
+  StationRule: "https://symbios.invalid/contracts/v1/workshop.schema.json#/$defs/StationRule",
+  ObjectRule: "https://symbios.invalid/contracts/v1/workshop.schema.json#/$defs/ObjectRule",
+  StationJobState: "https://symbios.invalid/contracts/v1/workshop.schema.json#/$defs/StationJobState",
+  StationJob: "https://symbios.invalid/contracts/v1/workshop.schema.json#/$defs/StationJob",
+  WorkshopView: "https://symbios.invalid/contracts/v1/workshop.schema.json#/$defs/WorkshopView",
+  RecipeOffer: "https://symbios.invalid/contracts/v1/workshop.schema.json#/$defs/RecipeOffer",
+  ReadyPickup: "https://symbios.invalid/contracts/v1/workshop.schema.json#/$defs/ReadyPickup",
   WorldEvent: "https://symbios.invalid/contracts/v1/world-event.schema.json",
   WorldEventPayload: "https://symbios.invalid/contracts/v1/world-event.schema.json#/$defs/WorldEventPayload",
   WorldStartMode: "https://symbios.invalid/contracts/v1/world-event.schema.json#/$defs/WorldStartMode",
@@ -278,6 +292,11 @@ export const schemaLocations = {
   EntityCreatedEvent: "https://symbios.invalid/contracts/v1/world-event.schema.json#/$defs/EntityCreatedEvent",
   EntityRemovalReason: "https://symbios.invalid/contracts/v1/world-event.schema.json#/$defs/EntityRemovalReason",
   EntityRemovedEvent: "https://symbios.invalid/contracts/v1/world-event.schema.json#/$defs/EntityRemovedEvent",
+  StationJobTransition: "https://symbios.invalid/contracts/v1/world-event.schema.json#/$defs/StationJobTransition",
+  StationJobChangedEvent: "https://symbios.invalid/contracts/v1/world-event.schema.json#/$defs/StationJobChangedEvent",
+  InspectedEvent: "https://symbios.invalid/contracts/v1/world-event.schema.json#/$defs/InspectedEvent",
+  WaterTransferOperation: "https://symbios.invalid/contracts/v1/world-event.schema.json#/$defs/WaterTransferOperation",
+  WaterTransferredEvent: "https://symbios.invalid/contracts/v1/world-event.schema.json#/$defs/WaterTransferredEvent",
   InventoryChangedEvent: "https://symbios.invalid/contracts/v1/world-event.schema.json#/$defs/InventoryChangedEvent",
   ResourceChangedEvent: "https://symbios.invalid/contracts/v1/world-event.schema.json#/$defs/ResourceChangedEvent",
   NeedBandChangedEvent: "https://symbios.invalid/contracts/v1/world-event.schema.json#/$defs/NeedBandChangedEvent",
@@ -327,6 +346,7 @@ export interface ContractTypes {
   ActionParams: T.ActionParams;
   MoveToParams: T.MoveToParams;
   InspectParams: T.InspectParams;
+  WaterSource: T.WaterSource;
   GatherParams: T.GatherParams;
   EatParams: T.EatParams;
   DrinkParams: T.DrinkParams;
@@ -540,6 +560,7 @@ export interface ContractTypes {
   EpistemicStatus: T.EpistemicStatus;
   Observation: T.Observation;
   SelfState: T.SelfState;
+  ObservedStationState: T.ObservedStationState;
   ObservedEntity: T.ObservedEntity;
   PlantCondition: T.PlantCondition;
   ObservedResource: T.ObservedResource;
@@ -583,6 +604,18 @@ export interface ContractTypes {
   SpeciesProfile: T.SpeciesProfile;
   PlantFounder: T.PlantFounder;
   SeedLot: T.SeedLot;
+  WorkshopRules: T.WorkshopRules;
+  ItemRule: T.ItemRule;
+  ToolRule: T.ToolRule;
+  ToolUse: T.ToolUse;
+  StationMode: T.StationMode;
+  StationRule: T.StationRule;
+  ObjectRule: T.ObjectRule;
+  StationJobState: T.StationJobState;
+  StationJob: T.StationJob;
+  WorkshopView: T.WorkshopView;
+  RecipeOffer: T.RecipeOffer;
+  ReadyPickup: T.ReadyPickup;
   WorldEvent: T.WorldEvent;
   WorldEventPayload: T.WorldEventPayload;
   WorldStartMode: T.WorldStartMode;
@@ -592,6 +625,11 @@ export interface ContractTypes {
   EntityCreatedEvent: T.EntityCreatedEvent;
   EntityRemovalReason: T.EntityRemovalReason;
   EntityRemovedEvent: T.EntityRemovedEvent;
+  StationJobTransition: T.StationJobTransition;
+  StationJobChangedEvent: T.StationJobChangedEvent;
+  InspectedEvent: T.InspectedEvent;
+  WaterTransferOperation: T.WaterTransferOperation;
+  WaterTransferredEvent: T.WaterTransferredEvent;
   InventoryChangedEvent: T.InventoryChangedEvent;
   ResourceChangedEvent: T.ResourceChangedEvent;
   NeedBandChangedEvent: T.NeedBandChangedEvent;

@@ -82,15 +82,28 @@
         "targetEntityId": { "$ref": "common.schema.json#/$defs/EntityId" }
       }
     },
+    "WaterSource": {
+      "title": "WaterSource",
+      "description": "A visible surface cell of the specified finite water body.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["bodyId", "cell"],
+      "properties": {
+        "bodyId": { "$ref": "block-world.schema.json#/$defs/WaterBodyId" },
+        "cell": { "$ref": "common.schema.json#/$defs/BlockPos" }
+      }
+    },
     "GatherParams": {
       "title": "GatherParams",
-      "description": "Gather from a resource entity or a scenery prop. Exactly one of targetEntityId or sceneryId.",
+      "description": "Gather from one resource entity, scenery prop or finite water source.",
       "type": "object",
       "additionalProperties": false,
       "required": ["kind"],
-      "oneOf": [{ "required": ["targetEntityId"] }, { "required": ["sceneryId"] }],
+      "oneOf": [{ "required": ["targetEntityId"] }, { "required": ["sceneryId"] }, { "required": ["source"] }],
       "properties": {
         "kind": { "const": "gather" },
+        "source": { "$ref": "#/$defs/WaterSource" },
+        "toolItemType": { "$ref": "common.schema.json#/$defs/Slug" },
         "targetEntityId": { "$ref": "common.schema.json#/$defs/EntityId" },
         "sceneryId": { "$ref": "common.schema.json#/$defs/SceneryId" },
         "itemType": { "$ref": "common.schema.json#/$defs/Slug", "description": "Required for a species with multiple gather products, even when only one is available." },
@@ -114,9 +127,12 @@
       "title": "DrinkParams",
       "type": "object",
       "additionalProperties": false,
-      "required": ["kind", "targetEntityId"],
+      "required": ["kind"],
+      "oneOf": [{ "required": ["targetEntityId"] }, { "required": ["itemType"] }, { "required": ["source"] }],
       "properties": {
         "kind": { "const": "drink" },
+        "source": { "$ref": "#/$defs/WaterSource" },
+        "itemType": { "$ref": "common.schema.json#/$defs/Slug" },
         "targetEntityId": { "$ref": "common.schema.json#/$defs/EntityId" }
       }
     },
@@ -127,6 +143,7 @@
       "required": ["kind", "durationMillis"],
       "properties": {
         "kind": { "const": "rest" },
+        "targetEntityId": { "$ref": "common.schema.json#/$defs/EntityId" },
         "durationMillis": { "type": "integer", "minimum": 1000, "maximum": 3600000 }
       }
     },
@@ -159,9 +176,11 @@
       "title": "WaterParams",
       "type": "object",
       "additionalProperties": false,
-      "required": ["kind", "targetEntityId"],
+      "required": ["kind"],
+      "oneOf": [{ "required": ["targetEntityId"] }, { "required": ["cell"] }],
       "properties": {
         "kind": { "const": "water" },
+        "cell": { "$ref": "common.schema.json#/$defs/BlockPos", "description": "The solid supporting the irrigated bed." },
         "targetEntityId": { "$ref": "common.schema.json#/$defs/EntityId" }
       }
     },
@@ -173,6 +192,8 @@
       "required": ["kind", "recipeId"],
       "properties": {
         "kind": { "const": "craft" },
+        "collectLoadId": { "$ref": "common.schema.json#/$defs/CommandId", "description": "Identify the exact ready batch for collection. Omit to start work." },
+        "toolItemType": { "$ref": "common.schema.json#/$defs/Slug" },
         "recipeId": { "$ref": "common.schema.json#/$defs/Slug" },
         "stationEntityId": { "$ref": "common.schema.json#/$defs/EntityId" }
       }
@@ -208,6 +229,7 @@
       "required": ["kind", "cell"],
       "properties": {
         "kind": { "const": "dig" },
+        "toolItemType": { "$ref": "common.schema.json#/$defs/Slug" },
         "cell": { "$ref": "common.schema.json#/$defs/BlockPos", "description": "The block to dig out." }
       }
     },
@@ -231,6 +253,7 @@
       "required": ["kind", "sceneryId"],
       "properties": {
         "kind": { "const": "clear" },
+        "toolItemType": { "$ref": "common.schema.json#/$defs/Slug" },
         "sceneryId": { "$ref": "common.schema.json#/$defs/SceneryId" }
       }
     }
