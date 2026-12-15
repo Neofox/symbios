@@ -1,4 +1,4 @@
-import type { Activity, Entity, EntityDelta, WorldSnapshot } from "@symbios/contracts";
+import type { Activity, Entity, EntityDelta, Slug, WorldSnapshot } from "@symbios/contracts";
 
 /**
  * Pose interpolation for the observer (architecture §5 "Real-time rendering").
@@ -13,9 +13,8 @@ import type { Activity, Entity, EntityDelta, WorldSnapshot } from "@symbios/cont
  * - Corrections are speed-capped. When the target jumps (a coalesced delta, a
  *   resync snapshot), the visual pose catches up at a bounded speed instead of
  *   teleporting. Only jumps beyond `snapDistanceMeters` snap.
- * - Activities come from the samples verbatim. Animation picks a clip from the
- *   activity and from how far the visual pose actually moved, so a held pose
- *   never plays a walk cycle.
+ * - Activity and held item switch together. Animation picks a clip from
+ *   the sampled activity and actual movement, so a held pose never walks.
  *
  * Pure TypeScript: no DOM, no WebGL, unit-tested under node.
  */
@@ -29,6 +28,7 @@ export interface PoseSample {
   yaw: number;
   speed: number;
   activity: Activity | undefined;
+  heldItem: Slug | undefined;
 }
 
 export interface VisualPose {
@@ -41,6 +41,7 @@ export interface VisualPose {
   /** Authoritative speed of the sample being played. */
   speed: number;
   activity: Activity | undefined;
+  heldItem: Slug | undefined;
   /** True while the visual pose lags its target by more than a few cm. */
   catchingUp: boolean;
 }
@@ -124,8 +125,9 @@ export class PoseTrack {
     out.z = a.z + (b.z - a.z) * f;
     out.yaw = lerpAngle(a.yaw, b.yaw, f);
     out.speed = a.speed;
-    // The activity in force during [a, b) is a's; it switches at b.
+    // Both discrete fields stay at a's values throughout [a, b).
     out.activity = a.activity;
+    out.heldItem = a.heldItem;
     return true;
   }
 
@@ -145,6 +147,7 @@ function copySample(s: PoseSample, out: PoseSample): true {
   out.yaw = s.yaw;
   out.speed = s.speed;
   out.activity = s.activity;
+  out.heldItem = s.heldItem;
   return true;
 }
 
@@ -186,7 +189,7 @@ export class SimClock {
 
 function sampleFromEntity(e: Entity, t: number, speed: number): PoseSample {
   const p = e.transform.position;
-  return { t, x: p.x, y: p.y, z: p.z, yaw: e.transform.yaw, speed, activity: e.activity };
+  return { t, x: p.x, y: p.y, z: p.z, yaw: e.transform.yaw, speed, activity: e.activity, heldItem: e.creature?.heldItem };
 }
 
 export class PoseInterpolator {
@@ -194,7 +197,7 @@ export class PoseInterpolator {
   readonly clock = new SimClock();
   readonly tracks = new Map<string, PoseTrack>();
   readonly visuals = new Map<string, VisualPose>();
-  #scratch: PoseSample = { t: 0, x: 0, y: 0, z: 0, yaw: 0, speed: 0, activity: undefined };
+  #scratch: PoseSample = { t: 0, x: 0, y: 0, z: 0, yaw: 0, speed: 0, activity: undefined, heldItem: undefined };
   #renderTime = 0;
   #frozen = false;
 
@@ -226,11 +229,17 @@ export class PoseInterpolator {
 
   onDelta(d: EntityDelta, wallMillis: number): void {
     this.clock.observe(d.simMillis, wallMillis);
-    const posed = new Set<string>();
+    // As in WorldStore, apply upserts before poses. PoseTrack replaces
+    // samples at the same time, keeping the upsert's tool (including a
+    // cleared hand) while a pose alone inherits the previous tool.
+    for (const e of d.upserts ?? []) {
+      const track = this.#track(e.id);
+      track.push(sampleFromEntity(e, d.simMillis, track.latest()?.speed ?? 0));
+    }
     for (const p of d.poses ?? []) {
-      posed.add(p.entityId);
+      const track = this.#track(p.entityId);
       const pos = p.transform.position;
-      this.#track(p.entityId).push({
+      track.push({
         t: d.simMillis,
         x: pos.x,
         y: pos.y,
@@ -238,12 +247,8 @@ export class PoseInterpolator {
         yaw: p.transform.yaw,
         speed: p.speedMetersPerSecond,
         activity: p.activity,
+        heldItem: track.latest()?.heldItem,
       });
-    }
-    for (const e of d.upserts ?? []) {
-      if (posed.has(e.id)) continue;
-      const prev = this.tracks.get(e.id)?.latest();
-      this.#track(e.id).push(sampleFromEntity(e, d.simMillis, prev?.speed ?? 0));
     }
     for (const id of d.removals ?? []) {
       this.tracks.delete(id);
@@ -286,7 +291,7 @@ export class PoseInterpolator {
       track.trimBefore(this.#renderTime);
       let v = this.visuals.get(id);
       if (!v) {
-        v = { x: target.x, y: target.y, z: target.z, yaw: target.yaw, visualSpeed: 0, speed: target.speed, activity: target.activity, catchingUp: false };
+        v = { x: target.x, y: target.y, z: target.z, yaw: target.yaw, visualSpeed: 0, speed: target.speed, activity: target.activity, heldItem: target.heldItem, catchingUp: false };
         this.visuals.set(id, v);
         continue;
       }
@@ -326,6 +331,7 @@ export class PoseInterpolator {
       v.yaw = dt === 0 ? desiredYaw : wrapAngle(v.yaw + Math.max(-maxTurn, Math.min(maxTurn, dyaw)));
       v.speed = target.speed;
       v.activity = target.activity;
+      v.heldItem = target.heldItem;
     }
   }
 

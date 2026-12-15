@@ -34,6 +34,8 @@ interface Visual {
   id: string;
   /** Latest projection, including changes received while the model was loading. */
   entity: Entity;
+  /** The displayed sample can lag behind the projection by several ticks. */
+  pose: VisualPose | undefined;
   lampStrength: number;
   root: Group;
   model: Object3D | undefined;
@@ -192,16 +194,16 @@ export class EntityRegistry {
       }
       if (!v) v = this.#create(e);
       v.entity = e;
+      v.pose = interp.visuals.get(id);
       v.lampStrength = lamplight;
       const { x, y, z } = v.root.position;
       const yaw = v.root.rotation.y;
-      this.#place(v, e, interp);
+      this.#place(v, e);
       if (e.kind !== "creature" && (x !== v.root.position.x || y !== v.root.position.y || z !== v.root.position.z || yaw !== v.root.rotation.y)) this.shadowRevision++;
       this.#applyAppearance(v);
       if (v.creature) {
-        const pose = interp.visuals.get(id);
-        if (pose) v.creature.update(dt, e, pose, this.#targetYaw(store, interp, pose));
-        this.#applyHeld(v, e.creature?.heldItem);
+        if (v.pose) v.creature.update(dt, e, v.pose, this.#targetYaw(store, interp, v.pose));
+        this.#applyHeld(v);
       }
     }
     for (const v of [...this.#visuals.values()]) if (!seen.has(v.id)) this.#remove(v);
@@ -211,7 +213,7 @@ export class EntityRegistry {
     const root = new Group();
     root.name = `entity_${e.id}`;
     root.userData.entityId = e.id;
-    const v: Visual = { id: e.id, entity: e, lampStrength: 0, root, model: undefined, creature: undefined, variantKey: "", variants: [], cutaways: [], cutawayMeshes: [], lights: [], placementWarned: false, held: undefined };
+    const v: Visual = { id: e.id, entity: e, pose: undefined, lampStrength: 0, root, model: undefined, creature: undefined, variantKey: "", variants: [], cutaways: [], cutawayMeshes: [], lights: [], placementWarned: false, held: undefined };
     this.#visuals.set(e.id, v);
     this.group.add(root);
     void this.#lib.get(e.assetId).then((t) => this.#attach(v, t));
@@ -258,10 +260,10 @@ export class EntityRegistry {
     }
     if (t.def?.category === "creature" || t.clips.length) v.creature = new CreatureController(model, t.clips);
     this.#applyAppearance(v);
-    if (v.creature) this.#applyHeld(v, v.entity.creature?.heldItem);
+    if (v.creature) this.#applyHeld(v);
   }
 
-  #place(v: Visual, e: Entity, interp: PoseInterpolator): void {
+  #place(v: Visual, e: Entity): void {
     const c = e.construction;
     if (c) {
       // Grid-placed: the integer anchor is authoritative (ADR 0012); the pivot is the footprint centre.
@@ -281,7 +283,7 @@ export class EntityRegistry {
       v.root.rotation.y = (c.rotation * Math.PI) / 2;
       return;
     }
-    const pose = interp.visuals.get(e.id);
+    const pose = v.pose;
     if (pose) {
       const y = e.kind === "creature" ? footY(this.ground, pose.x, pose.y, pose.z) : pose.y;
       v.root.position.set(pose.x, y, pose.z);
@@ -341,7 +343,8 @@ export class EntityRegistry {
   }
 
   /** Shows the held item (asset `item.<slug>`) in the right paw; nothing when the item has no asset. */
-  #applyHeld(v: Visual, slug: string | undefined): void {
+  #applyHeld(v: Visual): void {
+    const slug = v.pose ? v.pose.heldItem : v.entity.creature?.heldItem;
     if ((v.held?.slug ?? undefined) === slug) return;
     if (v.held?.obj) {
       v.held.obj.removeFromParent();

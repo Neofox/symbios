@@ -1,6 +1,6 @@
 import { readFile } from "node:fs/promises";
 import { parse, type Entity } from "@symbios/contracts";
-import { EntityFixtures } from "@symbios/contracts/fixtures";
+import { EntityFixtures, WorldSnapshotFixtures } from "@symbios/contracts/fixtures";
 import { PointLight, Raycaster, Vector3 } from "three";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import islandManifest from "../../../../../worlds/island/manifest.json" with { type: "json" };
@@ -39,7 +39,7 @@ async function viewer() {
     registry.sync(store, interp, 1 / 60, lamps);
     return registry.object(e.id)!;
   };
-  return { lib, delay, registry, draw, interp };
+  return { lib, delay, registry, draw, interp, store };
 }
 
 describe("authoritative workshop models", () => {
@@ -116,7 +116,7 @@ describe("authoritative workshop models", () => {
     await lib.get(actor.assetId);
     const activity = { commandId: "cmd_dig00001", startedTick: 1, kind: "dig", phase: "perform", progress: 0.5,
       targetPosition: { x: 1.5, y: 0.75, z: 2.5 } } as const;
-    const pose = { ...actor.transform.position, yaw: 0, speed: 0, visualSpeed: 0, catchingUp: false, activity };
+    const pose = { ...actor.transform.position, yaw: 0, speed: 0, visualSpeed: 0, catchingUp: false, activity, heldItem: undefined };
     interp.visuals.set(actor.id, pose);
     for (let i = 0; i < 30; i++) draw(actor);
     expect(root.rotation.y).toBe(0);
@@ -124,6 +124,60 @@ describe("authoritative workshop models", () => {
     interp.visuals.set(actor.id, { ...pose, activity: undefined });
     for (let i = 0; i < 30; i++) draw(actor);
     expect(registry.creature(actor.id)!.root.rotation.y).toBeCloseTo(0, 2);
+  });
+
+  it("keeps the displayed dig and its tool together even if the creature loads during the next dig", async () => {
+    const { lib, delay, registry, store, interp } = await viewer();
+    const dig = (name: string, startedTick: number) => {
+      const e = structuredClone(EntityFixtures["creature-with-inventory"]!);
+      e.creature!.heldItem = `tool.${name}`;
+      e.activity = { commandId: `cmd_dig0${name}`, kind: "dig", phase: "perform", progress: 0.5, startedTick };
+      return e;
+    };
+    const spade = dig("spade", 10), pick = dig("pick", 12);
+    const release = delay(spade.assetId);
+    await Promise.all([lib.get("item.tool.spade"), lib.get("item.tool.pick")]);
+    const snap = parse("WorldSnapshot", { ...WorldSnapshotFixtures["island-midmorning"], entities: [spade], tick: 10, simMillis: 1000 });
+    store.applySnapshot(snap);
+    interp.onSnapshot(snap, 1000);
+    const drawAt = (wall: number) => {
+      interp.update(wall, 16);
+      registry.sync(store, interp, 1 / 60, 0);
+    };
+    drawAt(1000);
+    const delta = parse("EntityDelta", { worldId: snap.worldId, epoch: snap.epoch, tick: 12, simMillis: 1200,
+      baseRevision: snap.revision, revision: snap.revision + 1, upserts: [pick],
+      poses: [{ entityId: pick.id, transform: pick.transform, speedMetersPerSecond: 0, activity: pick.activity }] });
+    store.applyDelta(delta);
+    interp.onDelta(delta, 1200);
+    drawAt(1200);
+    expect(interp.renderTime).toBe(1050);
+    expect(interp.visuals.get(pick.id)!.activity?.commandId).toBe("cmd_dig0spade");
+    expect(store.entities.get(pick.id)!.creature!.heldItem).toBe("tool.pick");
+    release();
+    await lib.get(spade.assetId);
+    await Promise.resolve();
+    const hand = registry.object(pick.id)!.getObjectByName("grip_r")!;
+    expect(hand.children).toHaveLength(1);
+    expect(hand.getObjectByName("spade")).toBeDefined();
+    drawAt(1349);
+    await Promise.resolve();
+    expect(hand.getObjectByName("spade")).toBeDefined();
+    drawAt(1350);
+    await Promise.resolve();
+    expect(interp.visuals.get(pick.id)!.activity?.commandId).toBe("cmd_dig0pick");
+    expect(hand.children).toHaveLength(1);
+    expect(hand.getObjectByName("pick")).toBeDefined();
+
+    // A sampled empty hand must also win over a newer tool in the store.
+    const idle = { ...snap, entities: [EntityFixtures["creature-with-inventory"]!] };
+    store.applySnapshot(idle);
+    interp.onSnapshot(idle, 1000);
+    store.applyDelta(delta);
+    interp.onDelta(delta, 1200);
+    drawAt(1200);
+    await Promise.resolve();
+    expect(hand.children).toHaveLength(0);
   });
 
   it("attaches the selected grip to the animated paw, discarding late loads and cleared tools", async () => {

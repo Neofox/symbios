@@ -222,3 +222,43 @@ it("resyncs workshop jobs after a revision gap, collects by full upsert, and dro
   send({ type: "snapshot", snapshot: { ...base, epoch, revision: 0, eventCursor: 1 } });
   expect(driver.store.entities.has(kiln.id)).toBe(false);
 });
+
+it("samples tools with activities through pose-only updates, tool changes, stops and snapshots", () => {
+  const interp = new PoseInterpolator();
+  const base = WorldSnapshotFixtures["island-midmorning"]!;
+  const idle = EntityFixtures["creature-with-inventory"]!;
+  const spade = structuredClone(idle);
+  spade.creature!.heldItem = "tool.spade";
+  spade.activity = { commandId: "cmd_dig0spade", startedTick: 11, kind: "dig", phase: "perform", progress: 0.2 };
+  const pick = structuredClone(spade);
+  pick.creature!.heldItem = "tool.pick";
+  pick.activity = { ...spade.activity, commandId: "cmd_dig0pick", startedTick: 13 };
+  interp.onSnapshot({ ...base, tick: 10, simMillis: 1000, entities: [idle] }, 1000);
+  const pose = { entityId: idle.id, transform: idle.transform, speedMetersPerSecond: 0 };
+  const updates = [
+    { upserts: [spade] },
+    { poses: [{ ...pose, activity: { ...spade.activity, progress: 0.8 } }] },
+    { upserts: [pick], poses: [{ ...pose, activity: pick.activity }] },
+    { poses: [{ ...pose, activity: { ...pick.activity, progress: 0.8 } }] },
+    { upserts: [idle], poses: [pose] },
+  ];
+  for (const [i, update] of updates.entries()) {
+    const tick = 11 + i;
+    const delta = parse("EntityDelta", { worldId: base.worldId, epoch: base.epoch, baseRevision: base.revision + i,
+      revision: base.revision + i + 1, tick, simMillis: tick * 100, ...update });
+    interp.onDelta(delta, delta.simMillis);
+  }
+  const sampled = (t: number) => {
+    interp.update(t + interp.opts.delayMillis, 16);
+    const v = interp.visuals.get(idle.id)!;
+    return [v.activity?.commandId, v.activity?.progress, v.heldItem];
+  };
+  expect(sampled(1099)).toEqual([undefined, undefined, undefined]);
+  expect(sampled(1100)).toEqual(["cmd_dig0spade", 0.2, "tool.spade"]);
+  expect(sampled(1299)).toEqual(["cmd_dig0spade", 0.8, "tool.spade"]);
+  expect(sampled(1300)).toEqual(["cmd_dig0pick", 0.2, "tool.pick"]);
+  expect(sampled(1499)).toEqual(["cmd_dig0pick", 0.8, "tool.pick"]);
+  expect(sampled(1500)).toEqual([undefined, undefined, undefined]);
+  interp.onSnapshot({ ...base, tick: 16, simMillis: 1600, entities: [spade] }, 1600);
+  expect(sampled(1600)).toEqual(["cmd_dig0spade", 0.2, "tool.spade"]);
+});

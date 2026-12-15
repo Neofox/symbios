@@ -22,7 +22,7 @@ const pond = (originY = -2, bump = 0): Fixture =>
     floor(set);
     for (let x = 8; x < 12; x++) for (let z = 4; z < 9; z++) set(x, 3, z, "water");
   }, [body("pool_1", { x: 8, y: 3, z: 4 }, -100 + bump)], undefined, { x: -4, y: originY, z: -4 });
-const bank: VisualPose = { x: -0.25, y: 0, z: -0.75, yaw: Math.PI / 2, visualSpeed: 0, speed: 0, catchingUp: false, activity: drink };
+const bank: VisualPose = { x: -0.25, y: 0, z: -0.75, yaw: Math.PI / 2, visualSpeed: 0, speed: 0, catchingUp: false, activity: drink, heldItem: undefined };
 const target: Vec3 = { x: 0.75, y: -0.1, z: -0.75 };
 
 /** A sea cell column beside a one-block step: the bank is layer 4 (top 0.5 m), the sea level 0.375 m. */
