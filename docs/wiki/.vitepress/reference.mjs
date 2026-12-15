@@ -6,6 +6,9 @@ const worldFile = 'worlds/island/manifest.json'
 const assetFile = 'assets/runtime/manifest.json'
 const replayFile = 'contracts/v1/fixtures/streams/breach-the-lake.jsonl'
 const resilience = [
+  ['docs/superpowers/evidence/2026-12-15-checkpoint-15/replay.md', 'Three years of daily restarts in World Lab'],
+  ['docs/superpowers/evidence/2026-12-15-checkpoint-15/days.csv', 'Daily state hashes, cursors and checkpoint sizes'],
+  ['docs/superpowers/evidence/2026-12-15-pre-w6/crop-days.csv', 'Crop populations and seed banks by day'],
   ['docs/adr/0019-checkpoint-15.md', 'Checkpoint 15 encoding and recovery rules'],
   ['docs/superpowers/evidence/2026-12-15-checkpoint-15/stores.md', 'File store measurements and the two walks resumed from checkpoint 15'],
   ['docs/superpowers/evidence/2026-12-15-checkpoint-15/testdata/resume_test.go', 'Check World Lab resume digests against both save formats'],

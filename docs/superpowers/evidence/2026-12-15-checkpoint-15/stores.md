@@ -115,3 +115,7 @@ rtk proxy shasum -a 256 "$WALK_LOGS"/*.log
 printf '{"Replace":{"%s/cmd/worldlab/resume_digests_test.go":"%s"}}\n' "$PWD" "$probe" > "$WALK_LOGS/overlay.json"
 rtk proxy go test -count=1 -v -overlay="$WALK_LOGS/overlay.json" -run '^TestWalkResumeDigests$' ./cmd/worldlab
 ```
+
+## Later in the simulation
+
+The short timing and byte checks cover the opening world. See [three years of daily restarts](replay.md) for the growing forest, including the largest observed save and a comparison of every daily state.
