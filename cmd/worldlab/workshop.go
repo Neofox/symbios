@@ -32,11 +32,13 @@ func runWorkshop(args []string, log io.Writer) error {
 	var dir, path string
 	var seed uint64
 	var window int
+	var survey bool
 	f.StringVar(&dir, "out", "", "private trial directory")
 	if verify {
 		f.IntVar(&window, "window", -1, "only replay this 1-based interval (partial)")
 	} else {
 		f.Uint64Var(&seed, "seed", 0, "installed island seed")
+		f.BoolVar(&survey, "survey", false, "survey a fresh island and freeze commands")
 		f.StringVar(&path, "commands", "", "ordered LabCommand JSONL")
 	}
 	if err := f.Parse(args[1:]); err != nil {
@@ -80,6 +82,39 @@ func runWorkshop(args []string, log io.Writer) error {
 			return err
 		}
 		_, err = fmt.Fprintf(log, "verified 14 chains from spawn, %d windows, cursor=%d hash=%s\n", len(r.windows)-1, a.Cursor, r.windows[len(r.windows)-1].hash)
+		return err
+	}
+	if survey {
+		if seed != workshopSeed || path != "" {
+			return errors.New("survey requires -seed 20261207 and no command file")
+		}
+		d, err := loadLayout("island")
+		if err != nil {
+			return err
+		}
+		if err := os.Mkdir(dir, 0700); err != nil {
+			return err
+		}
+		path = filepath.Join(dir, "commands.jsonl")
+		file, err := os.OpenFile(path, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0600)
+		if err != nil {
+			return err
+		}
+		if err = errors.Join(surveyWorkshop(d, seed, file), file.Close()); err != nil {
+			return err
+		}
+		r, err := prepareWorkshop(path, dir)
+		if err != nil {
+			return err
+		}
+		var table bytes.Buffer
+		for _, tick := range r.ticks {
+			fmt.Fprintln(&table, tick)
+		}
+		if err = os.WriteFile(filepath.Join(dir, "boundaries.txt"), table.Bytes(), 0600); err != nil {
+			return err
+		}
+		_, err = fmt.Fprintf(log, "surveyed %d commands, %d windows (unverified)\n", len(r.in.Commands), len(r.ticks)-1)
 		return err
 	}
 	if seed != workshopSeed || path == "" {
@@ -184,7 +219,7 @@ func workshopBoundaries(commands []c.LabCommand, m c.WorldManifest, end c.Tick) 
 		cuts = append(cuts, t)
 	}
 	seen := map[c.Slug]bool{}
-	for _, entry := range commands {
+	for i, entry := range commands {
 		a, t := entry.Command.Action, entry.SubmitTick
 		var key c.Slug
 		var at []c.Tick
@@ -193,6 +228,9 @@ func workshopBoundaries(commands []c.LabCommand, m c.WorldManifest, end c.Tick) 
 			p := a.CraftParams
 			if p.CollectLoadID != nil {
 				continue
+			}
+			if seen["material.torch"] {
+				cuts = append(cuts, t-1)
 			}
 			if p.RecipeID == "recipe.stool" {
 				key, at = "bench", []c.Tick{t + 10}
@@ -205,15 +243,24 @@ func workshopBoundaries(commands []c.LabCommand, m c.WorldManifest, end c.Tick) 
 				}
 			}
 		case a.PlantParams != nil:
-			key, at = a.PlantParams.ItemType, []c.Tick{t + 10, t + 20}
+			seen[a.PlantParams.ItemType] = true
+			cuts = append(cuts, t+10, t+20)
 		case a.WaterParams != nil:
 			key, at = "irrigation", []c.Tick{t + 10, t + 20}
+			if i > 0 && commands[i-1].Command.Action.PlantParams != nil {
+				cuts = append(cuts, t+10, t+20)
+			}
 		case a.SleepParams != nil:
 			key, at = "sleep", []c.Tick{t + 1}
 		case a.ClearParams != nil && (seen["seed.flax"] || seen["seed.wheat"]):
 			// A clear may harvest a recruit. Only the transfer journal
 			// knows which ones did. Include each candidate mid-action.
 			cuts = append(cuts, t+1)
+			if i+1 < len(commands) {
+				cuts = append(cuts, commands[i+1].Command.ObservedTick)
+			}
+		case a.BuildBlockParams != nil && a.BuildBlockParams.ItemType == "block.thatch_roof":
+			cuts = append(cuts, t)
 		case a.PlaceParams != nil && (a.PlaceParams.ItemType == "material.torch" || a.PlaceParams.ItemType == "furniture.window"):
 			key, at = a.PlaceParams.ItemType, []c.Tick{t + 30}
 		}
