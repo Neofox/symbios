@@ -127,17 +127,97 @@ func (s *State) restoreJobs() error {
 			s.indexJob(station)
 		}
 	}
+	return s.checkBatchHistory(seen)
+}
+
+// Different stations can complete out of submission order. At one station
+// reservations serialize every successful load and pickup, so the command
+// book retains a suffix of that station's history. Pruning by terminal tick
+// can drop a load before its pickup, never the pickup before its load.
+func (s *State) checkBatchHistory(held map[c.CommandID]bool) error {
+	var stations []c.EntityID
+	last := make(map[c.EntityID]*CommandRecordState)
+	collected := make(map[c.CommandID]bool)
+	for _, id := range s.Commands.order {
+		rec := s.Commands.record(id)
+		p := rec.Command.Action.CraftParams
+		if p == nil || rec.Outcome.Status != c.ActionStatusCompleted {
+			continue
+		}
+		recipe, ok := s.recipe(p.RecipeID)
+		if ok && recipe.ProcessMillis == nil && p.CollectLoadID == nil {
+			continue
+		}
+		if recipe.ProcessMillis == nil || p.StationEntityID == nil {
+			return fmt.Errorf("world: invalid batch command %s", id)
+		}
+		station := *p.StationEntityID
+		prev := last[station]
+		if prev == nil {
+			stations = append(stations, station)
+		}
+		accepted, ok := s.batchTiming(rec)
+		if !ok || prev != nil && prev.Outcome.AppliedTick > accepted {
+			return fmt.Errorf("world: invalid batch timing for %s", id)
+		}
+		if p.CollectLoadID == nil {
+			if prev != nil && prev.Command.Action.CraftParams.CollectLoadID == nil {
+				return fmt.Errorf("world: batch on %s replaced without collection", station)
+			}
+		} else {
+			load := *p.CollectLoadID
+			if held[load] || collected[load] || s.Commands.record(load) != prev {
+				return fmt.Errorf("world: invalid batch collection %s for %s", id, load)
+			}
+			if prev != nil {
+				source := prev.Command.Action.CraftParams
+				due, ok := s.finishTick(prev.Outcome.AppliedTick, *recipe.ProcessMillis)
+				if source.CollectLoadID != nil || source.RecipeID != p.RecipeID || !ok || due > accepted {
+					return fmt.Errorf("world: batch %s was not ready for %s", load, id)
+				}
+			}
+			collected[load] = true
+		}
+		last[station] = rec
+	}
+	// A cleared station can disappear. Check the last retained transaction
+	// even for station IDs no longer present in the entity list.
+	for _, station := range stations {
+		cmd := last[station].Command
+		if cmd.Action.CraftParams.CollectLoadID == nil {
+			if !held[cmd.CommandID] {
+				return fmt.Errorf("world: missing batch from %s", cmd.CommandID)
+			}
+		} else if e := s.Entity(station); e != nil && e.Job != nil {
+			return fmt.Errorf("world: unexpected batch on %s after %s", station, cmd.CommandID)
+		}
+	}
 	return nil
 }
 
 func (s *State) matchesLoad(station *c.Entity, rec *CommandRecordState) bool {
-	cmd, o, job := rec.Command, rec.Outcome, station.Job
-	p := cmd.Action.CraftParams
-	accepted := job.LoadedTick - s.ticksFor(processingLoadMillis)
+	p, job := rec.Command.Action.CraftParams, station.Job
 	return p != nil && p.StationEntityID != nil && *p.StationEntityID == station.ID && p.RecipeID == job.RecipeID &&
-		p.CollectLoadID == nil && s.bundle.toolMillis(c.ActionKindCraft, job.RecipeID, p.ToolItemType, processingLoadMillis) == processingLoadMillis &&
-		cmd.WorldID == s.WorldID && cmd.ObservedTick <= accepted && cmd.ExpiresAtTick >= accepted &&
-		o.WorldID == s.WorldID && o.CreatureID == cmd.CreatureID && o.Kind == c.ActionKindCraft &&
-		o.Status == c.ActionStatusCompleted && o.Progress == 1 && o.ReasonCode == nil && !o.Replayed &&
-		o.StartedTick != nil && *o.StartedTick == accepted+1 && o.EndedTick != nil && *o.EndedTick == job.LoadedTick && o.AppliedTick == job.LoadedTick
+		p.CollectLoadID == nil && rec.Outcome.Status == c.ActionStatusCompleted && rec.Outcome.AppliedTick == job.LoadedTick
+}
+
+// Recover the admission tick from a completed load or pickup. Neither the
+// actor's current inventory nor the station's continued existence is required.
+func (s *State) batchTiming(rec *CommandRecordState) (c.Tick, bool) {
+	cmd, o := rec.Command, rec.Outcome
+	p := cmd.Action.CraftParams
+	duration := int64(processingLoadMillis)
+	if p.CollectLoadID != nil {
+		if p.ToolItemType != nil {
+			return 0, false
+		}
+		duration = processingCollectMillis
+	} else if s.bundle.toolMillis(c.ActionKindCraft, p.RecipeID, p.ToolItemType, duration) != duration {
+		return 0, false
+	}
+	accepted := o.AppliedTick - s.ticksFor(duration)
+	return accepted, accepted >= 0 && o.AppliedTick <= s.Tick && cmd.WorldID == s.WorldID && cmd.ObservedTick <= accepted && cmd.ExpiresAtTick >= accepted &&
+		o.WorldID == s.WorldID && o.CreatureID == cmd.CreatureID && o.Kind == c.ActionKindCraft && o.CommandID == cmd.CommandID &&
+		o.Progress == 1 && o.ReasonCode == nil && o.Phase == nil && !o.Replayed &&
+		o.StartedTick != nil && *o.StartedTick == accepted+1 && o.EndedTick != nil && *o.EndedTick == o.AppliedTick
 }

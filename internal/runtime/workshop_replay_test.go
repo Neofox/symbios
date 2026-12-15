@@ -43,7 +43,7 @@ func fireBricks(t *testing.T, data runtime.WorldData, open func() runtime.EventL
 	cfg.Logger = slog.New(slog.DiscardHandler)
 	cfg.CheckpointEveryTicks = 30
 	if prune {
-		cfg.CheckpointEveryTicks = 600
+		cfg.CheckpointEveryTicks = 335 // retain the first pickup, with its load already pruned
 	}
 	log := open()
 	r := runtime.WorkshopRuntime(t, cfg, data, log, prune)
@@ -82,6 +82,7 @@ func fireBricks(t *testing.T, data runtime.WorldData, open func() runtime.EventL
 		return c.ActionParams{CraftParams: &c.CraftParams{RecipeID: "recipe.fire_brick", StationEntityID: new(c.EntityID("ent_kiln")), CollectLoadID: load}}
 	}
 	var markers []c.EventSeq
+	var ready *c.StationJob
 	restart := func(name string, cpTick c.Tick, nextPeriod int) {
 		t.Helper()
 		if control == nil || prune != (name == "pruned") {
@@ -95,8 +96,11 @@ func fireBricks(t *testing.T, data runtime.WorldData, open func() runtime.EventL
 			cpTick < tick && cp.EventCursor == before.EventCursor {
 			t.Fatalf("%s: tick %d, cursor %d, checkpoint %d/%d", name, before.Tick, before.EventCursor, cp.Tick, cp.EventCursor)
 		}
-		if name == "firing" || name == "ready" || name == "collecting" {
+		if name == "firing" || name == "ready" || name == "collecting" || name == "collected" {
 			badWorkshopRestore(t, data, log, cp, name)
+		}
+		if name == "firing" || name == "collected" {
+			corruptPaidStock(t, data, log, cp, ready)
 		}
 		var probe *stormLogProbe
 		if name == "due-1" {
@@ -173,12 +177,29 @@ func fireBricks(t *testing.T, data runtime.WorldData, open func() runtime.EventL
 	advance(665)
 	restart("collecting", 665, 335)
 	job(load.CommandID, "ready", 640)
+	ready = runtime.StormState(r).Entity("ent_kiln").Job
 	advance(670)
+	if prune {
+		// A newer collection can outlive its load. Read the real tick-670
+		// checkpoint without switching the live run to default retention.
+		cp := latestOf(t, log)
+		resumed, err := runtime.Restore(ctx, cfg, data, runtime.ProductionSystems(), log)
+		if err != nil || cp.Tick != 670 || runtime.StateHash(t, resumed) != runtime.StateHash(t, r) {
+			t.Fatal("pruned load", cp.Tick, err)
+		}
+		_, loaded := resumed.Outcome(load.CommandID)
+		got, retained := resumed.Outcome(pickup.CommandID)
+		if loaded || !retained || got.Status != "completed" {
+			t.Fatal("expected only the pickup", loaded, got)
+		}
+		corruptPaidStock(t, data, log, cp, ready)
+	}
 	restart("collected", 670, 600)
 	job("", "", 0)
 	next := submit("cmd_firesecond", craft(nil), "")
 	advance(1290)
-	restart("pruned", 1200, 600)
+	restart("second ready", 1200, 600)
+	restart("pruned", 1005, 600)
 	job(next.CommandID, "ready", 1290)
 	if prune {
 		retryFiring(t, r, log, load, pickup)
@@ -308,6 +329,33 @@ func (l workshopFault) After(ctx context.Context, id c.WorldID, cursor c.EventCu
 	return page, more, err
 }
 
+// Drop an outstanding paid batch at 600 or put the exact ready batch from
+// tick 665 back after its output was credited at 670. Both keep a valid CRC.
+func corruptPaidStock(t *testing.T, data runtime.WorldData, log runtime.EventLog, cp runtime.Checkpoint, replacement *c.StationJob) {
+	t.Helper()
+	parts := ckpttest.Read(t, cp.State)
+	var entities []c.Entity
+	if err := json.Unmarshal(parts["entities"], &entities); err != nil {
+		t.Fatal(err)
+	}
+	kiln := &entities[len(entities)-1]
+	if kiln.ID != "ent_kiln" || (kiln.Job == nil) == (replacement == nil) {
+		t.Fatal("unexpected stock", kiln)
+	}
+	kiln.Job = replacement
+	var err error
+	parts["entities"], err = json.Marshal(entities)
+	if err != nil {
+		t.Fatal(err)
+	}
+	bad := cp
+	bad.State = parts.Frame(t)
+	logWithFault := workshopFault{EventLog: log, cp: bad}
+	if _, err := runtime.Restore(t.Context(), runtime.StagedConfig(), data, runtime.ProductionSystems(), logWithFault); err == nil || !strings.Contains(err.Error(), "batch") {
+		t.Errorf("tick %d accepted inconsistent paid stock or wrong rejection: %v", cp.Tick, err)
+	}
+}
+
 func badWorkshopRestore(t *testing.T, data runtime.WorldData, log runtime.EventLog, cp runtime.Checkpoint, stage string) {
 	t.Helper()
 	ctx := t.Context()
@@ -328,26 +376,39 @@ func badWorkshopRestore(t *testing.T, data runtime.WorldData, log runtime.EventL
 		if err := restore(cp, runtime.ProductionSystems(), true); !errors.Is(err, runtime.ErrReplayDiverged) || !strings.Contains(err.Error(), fmt.Sprintf("seq %d:", before[i].Seq)) {
 			t.Fatal("false ready transition", err)
 		}
-	case "collecting":
+	case "collecting", "collected":
 		parts := ckpttest.Read(t, cp.State)
 		var commands []world.CommandRecordState
 		if err := json.Unmarshal(parts["commands"], &commands); err != nil {
 			t.Fatal(err)
 		}
-		cmd := commands[len(commands)-1].Command
-		if cmd.CommandID != "cmd_firepickup" {
-			t.Fatal(cmd.CommandID)
+		pickup := &commands[len(commands)-1]
+		if pickup.Command.CommandID != "cmd_firepickup" {
+			t.Fatal(pickup.Command.CommandID)
 		}
-		*cmd.Action.CraftParams.CollectLoadID = "cmd_firestale"
-		var err error
-		parts["commands"], err = json.Marshal(commands)
-		if err != nil {
-			t.Fatal(err)
+		reject := func(reason string) {
+			t.Helper()
+			var err error
+			parts["commands"], err = json.Marshal(commands)
+			if err != nil {
+				t.Fatal(err)
+			}
+			cpBad := cp
+			cpBad.State = parts.Frame(t)
+			if err := restore(cpBad, runtime.ProductionSystems(), false); err == nil || !strings.Contains(err.Error(), reason) {
+				t.Errorf("expected %s refusal, got %v", reason, err)
+			}
 		}
-		cpBad := cp
-		cpBad.State = parts.Frame(t)
-		if err := restore(cpBad, runtime.ProductionSystems(), false); err == nil || !strings.Contains(err.Error(), "invalid craft duration") {
-			t.Fatal("stale collection", err)
+		load := pickup.Command.Action.CraftParams.CollectLoadID
+		original := *load
+		*load = "cmd_firestale"
+		if stage == "collecting" {
+			reject("invalid craft duration")
+		} else {
+			reject("invalid batch collection")
+			*load = original
+			*pickup.Outcome.StartedTick++
+			reject("invalid batch timing")
 		}
 	case "firing":
 		systems := slices.DeleteFunc(runtime.ProductionSystems(), func(s world.System) bool { return s.Name() == "workshop" })
