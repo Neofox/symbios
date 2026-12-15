@@ -253,6 +253,7 @@ func (s *State) initFields() {
 	s.indexFields()
 	open := s.WaterBudget()
 	f.OpeningML, f.OpeningRemainderUL = open.StoredML, open.StoredRemainderUL
+	f.OpeningCarriedML = open.CarriedML
 	f.OpeningNutrients = open.AvailableNutrients
 }
 

@@ -18,6 +18,8 @@ type LabTickReading struct {
 	CapacityLimited                                       bool
 	Delay                                                 *LabCapacityDelay
 	ActivePatches, QueuedSeeds                            int
+	OpeningCarriedML, CarriedML, DrawnML                  int64
+	ConsumedML, IrrigatedML                               int64
 	FiniteML, FiniteNetML                                 int64
 }
 
@@ -67,15 +69,17 @@ func (s *State) LabTickReading() LabTickReading {
 	a.Work = s.fieldWork(a.MaxWaitTicks)
 	a.CapacityLimited = a.Delay != nil
 	l := s.LiquidLedger("water")
-	a.FiniteNetML = (l.InputIn + l.SpringOut + l.SeaOut - l.SeaIn + l.FieldIn - l.FieldOut) * 1000
+	a.FiniteNetML = (l.InputIn + l.SpringOut + l.SeaOut - l.SeaIn + l.FieldIn - l.FieldOut - l.DrawOut) * 1000
 	for _, id := range s.liquids.index.byID {
 		b := id.slot
 		if s.liquids.index.liquidOf(b) == s.bundle.fields.water && !fixedLevel(s.liquids.index.kindOf(b)) {
 			a.FiniteML += s.liquids.index.litersOf(b) * 1000
 		}
 	}
+	a.CarriedML, a.DrawnML = s.carriedWaterML(), l.DrawOut*1000
+	a.ConsumedML, a.IrrigatedML, a.OpeningCarriedML = f.ConsumedML, f.IrrigatedML, f.OpeningCarriedML
 	stock := f.measuredStock()
-	b := WaterBudget{fieldLedger: f.fieldLedger, StoredML: a.FiniteML + stock.ml + stock.ul/1000,
+	b := WaterBudget{fieldLedger: f.fieldLedger, StoredML: a.CarriedML + a.FiniteML + stock.ml + stock.ul/1000,
 		StoredRemainderUL: stock.ul % 1000, AvailableNutrients: stock.nutrients}
 	b.setLiquidTransfers(l)
 	b.LiquidToSeaML += f.SurfaceToSeaML

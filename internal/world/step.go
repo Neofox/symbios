@@ -314,7 +314,8 @@ func RestoreCheckpoint(b []byte, bundle *Bundle) (*State, error) {
 	if len(c.Blocks.Chunks) > 0 || rebuilt {
 		s.index = bundle.buildIndex(volume, s.static)
 	}
-	// Pool projections used by the balance check require the stand index.
+	// Recount carried water after inventory validation and the liquid and
+	// field restores. Pool projections also require the stand index.
 	if err := s.CheckFieldBalances(); err != nil {
 		return nil, err
 	}

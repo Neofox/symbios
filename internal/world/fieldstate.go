@@ -296,6 +296,9 @@ func (s *State) restoreFields(r *fieldRecord) error {
 		return fmt.Errorf("world: invalid field counters")
 	}
 	waterRoom, stockRoom := fieldRoom(fieldLimit*1000), fieldLimit-r.ExcavatedNutrients
+	if !waterRoom.take(s.carriedWaterML(), 0) {
+		return fmt.Errorf("world: invalid carried water stock")
+	}
 	for _, mm := range r.RainMM {
 		if mm < 0 || mm > fieldLimit/columnMLPerMM {
 			return fmt.Errorf("world: invalid field rain depth")

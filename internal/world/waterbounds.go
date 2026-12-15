@@ -1,6 +1,38 @@
 package world
 
-import "symbios/generated/go/contracts"
+import (
+	"slices"
+
+	"symbios/generated/go/contracts"
+)
+
+// Outside a liquid step only this finite body loses head. Its own falls
+// may close, but lowering a receiver cannot close another body's fall.
+// Keep drainage, new falls and flow for the next ordinary liquid step.
+func (s *State) withdrawLitre(slot bodySlot) contracts.WaterChange {
+	x := s.liquids.index
+	before := s.volume.Water()
+	x.setBody(slot, x.kindOf(slot), x.levelOf(slot), x.litersOf(slot)-1)
+	s.relevel(slot, false)
+	s.runOf(x.liquidOf(slot)).ledger.DrawOut++
+	after := slices.Clone(before)
+	for i, w := range after {
+		if w.ID != x.idOf(slot) {
+			continue
+		}
+		w = x.indexed(w, slot)
+		if len(w.Falls) > 0 {
+			was := w.Falls
+			now := s.fallsOf(slot)
+			w.Falls = slices.DeleteFunc(slices.Clone(was), func(f contracts.WaterFall) bool { return !slices.Contains(now, f) })
+			s.redirtyClosed(slot, was, w.Falls)
+		}
+		after[i] = w
+		break
+	}
+	s.setWater(after)
+	return s.bodyChange(before)
+}
 
 // The water bodies whose level is fixed: the sea and the spring (plan 5, W4,
 // I12, I32). They are the liquid system's boundary conditions, reached

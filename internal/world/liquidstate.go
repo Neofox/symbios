@@ -47,7 +47,7 @@ type liquidRun struct {
 // liquidLedger is one liquid's cumulative transfers across its boundary
 // (W4, R1). Per liquid, after every step, the finite bodies hold their
 // litres at tick zero + SpringOut − SeaIn + SeaOut + InputIn
-// + FieldIn − FieldOut. Only committed whole litres cross this boundary.
+// + FieldIn − FieldOut − DrawOut. Only committed whole litres cross this boundary.
 type liquidLedger struct {
 	SpringOut int64 `json:"springOut"`
 	SeaIn     int64 `json:"seaIn"`
@@ -55,6 +55,7 @@ type liquidLedger struct {
 	InputIn   int64 `json:"inputIn"`
 	FieldIn   int64 `json:"fieldIn"`
 	FieldOut  int64 `json:"fieldOut"`
+	DrawOut   int64 `json:"drawOut"`
 }
 
 func (l *liquidLedger) UnmarshalJSON(data []byte) error {
@@ -69,7 +70,7 @@ func (l liquidLedger) valid() bool {
 	if l.SpringOut < -maxLedgerLiters || l.SpringOut > maxLedgerLiters {
 		return false
 	}
-	for _, n := range [...]int64{l.SeaIn, l.SeaOut, l.InputIn, l.FieldIn, l.FieldOut} {
+	for _, n := range [...]int64{l.SeaIn, l.SeaOut, l.InputIn, l.FieldIn, l.FieldOut, l.DrawOut} {
 		if n < 0 || n > maxLedgerLiters {
 			return false
 		}
@@ -353,7 +354,7 @@ func (s *State) restoreLiquids(saved []savedLiquid, inputs []LiquidInput, nextBo
 			run.scans = slices.Clone(in.Scans)
 		}
 		if in.Ledger == nil || !in.Ledger.valid() ||
-			((spec.Material != s.bundle.fields.water) && (in.Ledger.FieldIn != 0 || in.Ledger.FieldOut != 0)) {
+			((spec.Material != s.bundle.fields.water) && (in.Ledger.FieldIn != 0 || in.Ledger.FieldOut != 0 || in.Ledger.DrawOut != 0)) {
 			return fmt.Errorf("world: invalid checkpoint liquid ledger for %s", spec.Slug)
 		}
 		run.ledger = *in.Ledger

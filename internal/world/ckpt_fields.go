@@ -426,6 +426,7 @@ func (c *recordCodec) index(v *int, limit int) {
 
 func (c *recordCodec) fieldWork(r *fieldRecord, cells, columns int) {
 	c.values(&r.ReturnedNutrients, &r.OpeningML, &r.OpeningRemainderUL, &r.OpeningNutrients,
+		&r.OpeningCarriedML, &r.ConsumedML, &r.IrrigatedML,
 		&r.AdmittedRainML, &r.ExcludedRainML, &r.SurfaceToSeaML, &r.SurfaceToSpringML,
 		&r.GroundwaterToSeaML, &r.OpenEvaporationML, &r.FilmEvaporationML, &r.SoilEvaporationML,
 		&r.UptakeML, &r.InfiltrationML, &r.DrainageML, &r.GroundwaterExchangeML, &r.CapillaryRiseML,

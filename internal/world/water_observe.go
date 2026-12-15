@@ -16,7 +16,7 @@ const maxObservedWater = 8
 // top-liquid columns of the (2r+1)² block columns around the feet cell, never
 // the cells under them. A body's nearest cell is the top water cell of its
 // closest column, ties to the lower volume index; cellsInRange counts its top
-// cells whose centre lies within vision. It reports how many columns it read.
+// cells in sight with positive depth. It reports how many columns it read.
 func (s *State) observedWater(from contracts.Vec3, feet Cell) ([]contracts.ObservedWater, int) {
 	x := s.liquids.index
 	vision := s.bundle.manifest.Perception.VisionRangeMeters
@@ -25,6 +25,7 @@ func (s *State) observedWater(from contracts.Vec3, feet Cell) ([]contracts.Obser
 	if !ok {
 		return []contracts.ObservedWater{}, 0
 	}
+	eye := s.eyePosition(from)
 	r := int(math.Ceil(vision / spec.BlockMeters))
 	type best struct {
 		cell  Cell
@@ -38,12 +39,12 @@ func (s *State) observedWater(from contracts.Vec3, feet Cell) ([]contracts.Obser
 		for cx := max(feet.X-r, 0); cx <= min(feet.X+r, x.sx-1); cx++ {
 			columns++
 			y, b := x.top(cx, cz)
-			if b == 0 || x.liquidOf(b) != water {
+			if b == 0 || x.liquidOf(b) != water || x.levelOf(b) <= x.bottom(y) {
 				continue
 			}
 			c := Cell{cx, y, cz}
 			d := dist2(from, blockCentreOf(spec, contracts.BlockPos{X: int64(cx), Y: int64(y), Z: int64(cz)}))
-			if d > float64(vision*vision) {
+			if d > float64(vision*vision) || !s.lineOfSight(eye, c) {
 				continue
 			}
 			index := s.volumeIndex(c)
@@ -95,4 +96,25 @@ func (s *State) waterMaterial() (uint16, bool) {
 		}
 	}
 	return 0, false
+}
+
+// The unrounded nearest visible position is the advertised choice. A
+// non-gatherable body remains visible, with no inventory source.
+func (s *State) projectWaterSources(actor *contracts.Entity, visible []contracts.ObservedWater) {
+	if len(visible) == 0 {
+		return
+	}
+	def, _ := s.actionDefinition(contracts.ActionKindGather)
+	if def.Target != contracts.ActionTargetKindEntitySceneryOrSource {
+		return
+	}
+	if _, _, why := s.planWaterCredit(actor); why != "" {
+		return
+	}
+	for i, w := range visible {
+		source := contracts.WaterSource{BodyID: w.BodyID, Cell: w.Nearest}
+		if _, why := s.checkVisibleDraw(actor, source, contracts.ActionKindGather); why == "" {
+			visible[i].Source = &source
+		}
+	}
 }

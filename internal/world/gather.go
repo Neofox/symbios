@@ -6,6 +6,10 @@ import (
 	c "symbios/generated/go/contracts"
 )
 
+func supportsGatherTargets(kind c.ActionTargetKind) bool {
+	return kind == c.ActionTargetKindEntityOrScenery || kind == c.ActionTargetKindEntitySceneryOrSource
+}
+
 func (s *State) gatherOwner(g *c.GatherParams) (harvestOwner, c.ActionReasonCode) {
 	var o harvestOwner
 	if (g.SceneryID == nil) == (g.TargetEntityID == nil) {
@@ -50,6 +54,10 @@ func (s *State) gatherOwner(g *c.GatherParams) (harvestOwner, c.ActionReasonCode
 }
 
 func gatherTarget(s *State, cmd c.ActionCommand) *c.Vec3 {
+	if src := cmd.Action.GatherParams.Source; src != nil {
+		pos := blockCentreOf(s.volume.Spec(), src.Cell)
+		return &pos
+	}
 	o, why := s.gatherOwner(cmd.Action.GatherParams)
 	if why != "" {
 		return nil
@@ -75,6 +83,7 @@ func (o harvestOwner) gatherOffer(s *State, item c.Slug, limit int64) (c.ItemSta
 }
 
 type gatherPlan struct {
+	source   bodySlot
 	owner    harvestOwner
 	stock    c.ItemStack
 	duration int64
@@ -87,6 +96,18 @@ type gatherPlan struct {
 func (a activeAction) checkGather(s *State, actor *c.Entity, cmd c.ActionCommand) (gatherPlan, c.ActionReasonCode) {
 	var plan gatherPlan
 	g := cmd.Action.GatherParams
+	if g.Source != nil {
+		if !s.bundle.drawParams(g) {
+			return plan, c.ActionReasonCodeInvalidParams
+		}
+		slot, why := s.checkDraw(actor, *g.Source, c.ActionKindGather)
+		if why != "" {
+			return plan, why
+		}
+		plan.source, plan.duration = slot, drawMillis
+		plan.items, plan.changes, why = s.planWaterCredit(actor)
+		return plan, why
+	}
 	o, why := s.gatherOwner(g)
 	if why != "" {
 		return plan, why
@@ -119,6 +140,9 @@ func (a activeAction) admitGather(s *State, actor *c.Entity, cmd c.ActionCommand
 	if why != "" {
 		return 0, why
 	}
+	if plan.source != 0 {
+		return plan.duration, ""
+	}
 	return a.harvestDuration(s, actor, cmd, plan.owner, plan.stock.ItemType, plan.duration)
 }
 
@@ -129,6 +153,8 @@ func (a activeAction) completeGather(s *State, actor *c.Entity, cmd c.ActionComm
 	}
 	o, stock := plan.owner, plan.stock
 	switch {
+	case plan.source != 0:
+		s.drawLitre(plan.source, cmd, out)
 	case o.plant != nil:
 		before := s.projectPlant(o.plant)
 		if _, err := s.gatherPlant(before.OwnerID, stock.ItemType, stock.Quantity); err != nil {

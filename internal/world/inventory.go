@@ -143,6 +143,12 @@ func (s *State) planTransfer(e *contracts.Entity, take, add []contracts.ItemStac
 // reports false. It returns one change per item type whose net delta is not
 // zero, ascending by type, with the type's total afterwards.
 func (s *State) transferItems(e *contracts.Entity, take, add []contracts.ItemStack) ([]contracts.InventoryChangedEvent, bool) {
+	// Raw litres must cross a metered boundary. An ordinary transfer has
+	// neither a finite source nor a paid water sink.
+	rawWater := func(st contracts.ItemStack) bool { return st.ItemType == waterItem }
+	if slices.ContainsFunc(take, rawWater) || slices.ContainsFunc(add, rawWater) {
+		return nil, false
+	}
 	items, changes, reason := s.planTransfer(e, take, add)
 	if reason != "" {
 		return nil, false

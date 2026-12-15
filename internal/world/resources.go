@@ -15,7 +15,7 @@ func (b *Bundle) compileSupplies() error {
 		return nil
 	}
 	gather, ok := b.manifestDefinition(c.ActionKindGather)
-	if !ok || gather.Target != c.ActionTargetKindEntityOrScenery || len(rules) > 64 {
+	if !ok || !supportsGatherTargets(gather.Target) || len(rules) > 64 {
 		return fmt.Errorf("world: expected entity gather and at most 64 resource supplies")
 	}
 	b.supplies = make(map[c.Slug]c.ResourceSupply, len(rules))

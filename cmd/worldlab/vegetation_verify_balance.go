@@ -55,14 +55,23 @@ func (a *inspection) balances(s c.LabVegetationSample) error {
 		p, soil = b, n
 		a.water = w
 	}
-	if w.OpeningMl != a.water.OpeningMl || n.Opening != soil.Opening || b.OpeningMass != p.OpeningMass || b.OpeningLiveNutrients != p.OpeningLiveNutrients || b.OpeningSeedNutrients != p.OpeningSeedNutrients || b.OpeningLitterNutrients != p.OpeningLitterNutrients {
+	if w.OpeningCarriedMl != a.water.OpeningCarriedMl || w.OpeningMl != a.water.OpeningMl || n.Opening != soil.Opening || b.OpeningMass != p.OpeningMass || b.OpeningLiveNutrients != p.OpeningLiveNutrients || b.OpeningSeedNutrients != p.OpeningSeedNutrients || b.OpeningLitterNutrients != p.OpeningLitterNutrients {
 		return fmt.Errorf("opening stock drift")
 	}
-	stored := w.FiniteMl + w.FilmMl + w.GroundwaterMl + w.SoilMl + w.TransitMl + w.CreditedFractionsMl
+	// Raw water is drawn in whole litres. A direct drink counts as both
+	// a draw and consumption. A transfer to a bed stays in combined stock.
+	if w.OpeningCarriedMl > w.OpeningMl || w.OpeningCarriedMl%1000 != 0 || w.CarriedMl%1000 != 0 ||
+		w.DrawnMl%1000 != 0 || w.ConsumedMl%1000 != 0 || w.IrrigatedMl%1000 != 0 ||
+		w.DrawnMl < a.water.DrawnMl || w.ConsumedMl < a.water.ConsumedMl || w.IrrigatedMl < a.water.IrrigatedMl ||
+		s.Tick == 0 && (w.DrawnMl != 0 || w.ConsumedMl != 0 || w.IrrigatedMl != 0) ||
+		w.CarriedMl != w.OpeningCarriedMl+w.DrawnMl-w.ConsumedMl-w.IrrigatedMl {
+		return fmt.Errorf("carried water stock")
+	}
+	stored := w.CarriedMl + w.FiniteMl + w.FilmMl + w.GroundwaterMl + w.SoilMl + w.TransitMl + w.CreditedFractionsMl
 	net := w.OtherInputsMl + w.SpringOutMl + w.SeaOutMl - w.LiquidToSeaMl
-	finiteNet := net + q.number(4) + q.number(5) + w.FieldInMl - w.FieldOutMl
+	finiteNet := net + q.number(4) + q.number(5) + w.FieldInMl - w.FieldOutMl - w.DrawnMl
 	if q.number(1) != a.openingFraction || q.number(1) != q.number(2) || q.number(1) >= 1000 || stored != q.number(3) || w.FiniteMl != a.openingFinite+finiteNet ||
-		stored+w.GroundwaterToSeaMl+w.OpenEvaporationMl+w.SoilEvaporationMl+w.FilmEvaporationMl+w.UptakeMl != w.OpeningMl+w.AdmittedRainMl+net ||
+		stored+w.ConsumedMl+w.GroundwaterToSeaMl+w.OpenEvaporationMl+w.SoilEvaporationMl+w.FilmEvaporationMl+w.UptakeMl != w.OpeningMl+w.AdmittedRainMl+net ||
 		w.ResidualMl != 0 || b.WaterResidualMl != 0 || b.WaterResidualUl != 0 {
 		return fmt.Errorf("water stock")
 	}

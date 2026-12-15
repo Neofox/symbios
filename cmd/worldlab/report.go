@@ -80,6 +80,9 @@ func (a *trial) checkTick(t contracts.Tick, r world.LabTickReading) {
 	if r.FiniteML != a.startFinite+r.FiniteNetML {
 		a.fail(t, "finite_water", "%d mL stored, opening %d plus net transfers %d", r.FiniteML, a.startFinite, r.FiniteNetML)
 	}
+	if r.CarriedML != r.OpeningCarriedML+r.DrawnML-r.ConsumedML-r.IrrigatedML {
+		a.fail(t, "carried_water", "%d mL held, opening %d plus %d drawn less %d consumed and %d irrigated", r.CarriedML, r.OpeningCarriedML, r.DrawnML, r.ConsumedML, r.IrrigatedML)
+	}
 	if r.WaterResidualML != 0 || r.WaterResidualUL != 0 || r.NutrientResidual != 0 {
 		a.fail(t, "stores", "water %d mL + %d µL, nutrients %d", r.WaterResidualML, r.WaterResidualUL, r.NutrientResidual)
 	}
@@ -480,6 +483,11 @@ func flatRecord(x any, header bool, prefix string) []string {
 }
 func wireBudgets(b world.WaterBudget) (contracts.LabWaterBudget, contracts.LabNutrientBudget) {
 	water := contracts.LabWaterBudget{
+		OpeningCarriedMl:      b.OpeningCarriedML,
+		CarriedMl:             b.CarriedML,
+		DrawnMl:               b.DrawnML,
+		ConsumedMl:            b.ConsumedML,
+		IrrigatedMl:           b.IrrigatedML,
 		OpeningMl:             b.OpeningML,
 		FiniteMl:              b.FiniteML,
 		FilmMl:                b.FilmML,

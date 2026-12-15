@@ -45,6 +45,9 @@ func completeCraft(s *State, actor *c.Entity, cmd c.ActionCommand, out *StepOutp
 	if why != "" {
 		return why
 	}
+	// Only the successful hand swap or batch load takes water. Ready
+	// batches hold no recoverable water and collection takes nothing.
+	s.fields.ConsumedML += waterAmountML(take)
 	s.commitInventory(actor, items)
 	s.emitInventory(out, cmd, changes)
 	if r.ProcessMillis != nil {

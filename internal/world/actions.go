@@ -231,7 +231,7 @@ func (ActionSystem) Dirty(*State) []int { return nil }
 func (ActionSystem) Spec() SystemSpec {
 	all := []Facet{FacetEntities, FacetActions, FacetCommands, FacetBlocks, FacetLiquids, FacetScenery, FacetFields, FacetVegetation}
 	return SystemSpec{Version: 6, After: []string{"weather", "rain", "liquids", "vegetation", "resources", "workshop"}, Reads: append(all, FacetWeather), Writes: all,
-		Emits: []string{"action_status_changed", "blocks_changed", "inventory_changed", "resource_changed", "entity_created", "station_job_changed"}}
+		Emits: []string{"action_status_changed", "blocks_changed", "inventory_changed", "resource_changed", "entity_created", "station_job_changed", "water_transferred"}}
 }
 
 func (ActionSystem) Step(s *State, out *StepOutput) {

@@ -102,7 +102,9 @@ func (s *State) validateTiming(a activeAction, cmd c.ActionCommand) error {
 			base = int64(*b.manifest.Blocks.Materials[i].DigMillis)
 		}
 	case c.ActionKindGather, c.ActionKindClear:
-		if harvest && s.validHarvestTiming(*a.Harvest, p) {
+		if p.GatherParams != nil && b.drawParams(p.GatherParams) {
+			base = drawMillis
+		} else if harvest && s.validHarvestTiming(*a.Harvest, p) {
 			target, base = a.Harvest.Target, a.Harvest.BaseMillis
 		}
 	case c.ActionKindCraft:

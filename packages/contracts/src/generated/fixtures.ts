@@ -3526,12 +3526,12 @@ export const ObservationFixtures: Readonly<Record<string, T.Observation>> = {
         "levelMm": 375,
         "flowing": false,
         "nearest": {
-          "x": 274,
+          "x": 273,
           "y": 16,
-          "z": 266
+          "z": 272
         },
-        "distanceMeters": 14.03,
-        "cellsInRange": 64
+        "distanceMeters": 17.02,
+        "cellsInRange": 16
       }
     ],
     "visibleEntities": [

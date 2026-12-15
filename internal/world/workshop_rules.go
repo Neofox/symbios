@@ -64,6 +64,9 @@ func (b *Bundle) compileWorkshop() error {
 		if _, dup := b.itemRule(item.ItemType); dup {
 			return fmt.Errorf("world: duplicate workshop item %s", item.ItemType)
 		}
+		if item.ItemType == waterItem && item.Edible {
+			return fmt.Errorf("world: raw water is not food")
+		}
 		if err := b.checkSowing(item); err != nil {
 			return err
 		}
@@ -205,7 +208,7 @@ func (b *Bundle) compileObjects(rules c.WorkshopRules) error {
 		_, item := b.itemRule(obj.ItemType)
 		_, dup := w.objects[obj.ItemType]
 		asset, model := b.assets[obj.AssetID]
-		if !item || dup || !model || asset.size.Width < 1 || asset.size.Depth < 1 || asset.top <= 0 {
+		if obj.ItemType == waterItem || !item || dup || !model || asset.size.Width < 1 || asset.size.Depth < 1 || asset.top <= 0 {
 			return fmt.Errorf("world: invalid or duplicate object %s with asset %s", obj.ItemType, obj.AssetID)
 		}
 		switch obj.Kind {

@@ -28,8 +28,13 @@ var sceneryIDPattern = regexp.MustCompile(`^scn_([0-9]{6}|[1-9][0-9]{6,14})$`)
 // initScenery checks the scenery table against the catalog and the action
 // definitions, and gives every prop its kind. It runs before initIndex.
 func (b *Bundle) initScenery() error {
-	if def, ok := b.manifestDefinition(contracts.ActionKindGather); ok && def.Target != contracts.ActionTargetKindEntityOrScenery {
-		return fmt.Errorf("world: gather must target entity or scenery")
+	if def, ok := b.manifestDefinition(contracts.ActionKindGather); ok {
+		if !supportsGatherTargets(def.Target) {
+			return fmt.Errorf("world: gather must target entity or scenery, optionally water")
+		}
+		if def.Target == contracts.ActionTargetKindEntitySceneryOrSource && def.MaxDurationMillis < drawMillis {
+			return fmt.Errorf("world: water draw exceeds gather duration")
+		}
 	}
 	if def, ok := b.manifestDefinition(contracts.ActionKindClear); ok && def.Target != contracts.ActionTargetKindScenery {
 		return fmt.Errorf("world: clear must target scenery")

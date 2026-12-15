@@ -54,7 +54,7 @@ func TestObserveListsOnlyWater(t *testing.T) {
 }
 
 // topCellsWithin counts, by a scan of every cell of body id, its top water
-// cells whose centre lies within 18 m of from.
+// cells with positive depth visible within 18 m of from.
 func topCellsWithin(t testing.TB, s *State, id contracts.WaterBodyID, from contracts.Vec3) int64 {
 	t.Helper()
 	x := s.liquids.index
@@ -75,7 +75,7 @@ func topCellsWithin(t testing.TB, s *State, id contracts.WaterBodyID, from contr
 				break
 			}
 		}
-		if top && dist2(from, blockCentreOf(spec, contracts.BlockPos{X: int64(c.X), Y: int64(c.Y), Z: int64(c.Z)})) <= float64(vision*vision) {
+		if top && x.bottom(c.Y) < x.levelOf(b) && s.lineOfSight(s.eyePosition(from), c) && dist2(from, blockCentreOf(spec, contracts.BlockPos{X: int64(c.X), Y: int64(c.Y), Z: int64(c.Z)})) <= float64(vision*vision) {
 			n++
 		}
 	}

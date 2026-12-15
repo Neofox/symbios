@@ -77,6 +77,17 @@ func TestW4Verification(t *testing.T) {
 			}
 			return rows
 		}},
+		{"irrigation", "budgets.csv", func(rows [][]byte) [][]byte {
+			names := strings.Split(string(rows[0]), ",")
+			fields := bytes.Split(rows[2], []byte(","))
+			i := slices.Index(names, "water_irrigatedMl")
+			if i < 0 {
+				t.Fatal("missing irrigation counter")
+			}
+			fields[i] = []byte("1000")
+			rows[2] = bytes.Join(fields, []byte(","))
+			return rows
+		}},
 		{"fraction", "budgets.csv", func(rows [][]byte) [][]byte {
 			rows[2] = bytes.Replace(rows[2], []byte(",0,0,"), []byte(",1,1,"), 1)
 			return rows
@@ -109,7 +120,7 @@ func TestW4Verification(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			path, report := path, report
-			if tc.file == "owners.csv" {
+			if tc.file == "owners.csv" || tc.name == "irrigation" {
 				// Avoid the dense/expanded byte comparison masking a missed checkpoint mismatch.
 				path = filepath.Join(dir, "sparse")
 				report = evidence(t, path, "report.json")
@@ -140,6 +151,8 @@ func TestW4Verification(t *testing.T) {
 			save(path, "report.json", changed)
 			if err := verifyVegetation(dir); err == nil {
 				t.Fatal("accepted corrupt evidence")
+			} else if tc.name == "irrigation" && !strings.Contains(err.Error(), "water stock") {
+				t.Fatal(err)
 			}
 		})
 	}
@@ -754,5 +767,14 @@ func TestW4VerificationIndependentForestFailures(t *testing.T) {
 	err := p.forest()
 	if err == nil || !strings.Contains(err.Error(), "failed succession") || !strings.Contains(err.Error(), "insufficient established species") {
 		t.Fatalf("missing forest diagnostic: %v", err)
+	}
+}
+
+func TestW6WaterReport(t *testing.T) {
+	var b world.WaterBudget
+	b.OpeningCarriedML, b.CarriedML, b.DrawnML, b.ConsumedML, b.IrrigatedML = 1000, 2000, 8000, 3000, 4000
+	w, _ := wireBudgets(b)
+	if w.OpeningCarriedMl != 1000 || w.CarriedMl != 2000 || w.DrawnMl != 8000 || w.ConsumedMl != 3000 || w.IrrigatedMl != 4000 {
+		t.Fatal(w)
 	}
 }

@@ -78,6 +78,7 @@ func observe(s *State, id contracts.EntityID) (contracts.Observation, observeCos
 	obs.Blocks.Nearest, cost.Pages = s.nearestMaterials(from)
 	obs.Scenery, cost.Props = s.observedScenery(&self)
 	obs.Water, cost.WaterColumns = s.observedWater(from, feet)
+	s.projectWaterSources(e, obs.Water)
 	return obs, cost, nil
 }
 

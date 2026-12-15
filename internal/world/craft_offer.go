@@ -76,6 +76,9 @@ func (s *State) craftOffer(actor *c.Entity, p c.CraftParams, visible []c.Observe
 		}
 	}
 	take, add := craftStacks(r, p)
+	if !s.fields.fitsConsumption(waterAmountML(take)) {
+		return c.Recipe{}, c.ActionReasonCodeUnknownTarget
+	}
 	_, _, why := s.planTransfer(actor, take, add)
 	if why == c.ActionReasonCodeInsufficientResources {
 		return c.Recipe{}, c.ActionReasonCodeUnknownTarget

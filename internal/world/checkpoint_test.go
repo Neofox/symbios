@@ -497,8 +497,8 @@ func TestRestoreGatherDuration(t *testing.T) {
 	}
 }
 
-// The reference hashes were captured with format 14 on the same planted
-// island, schedule and committed event sequences. Check the persisted values
+// The reference hashes include the format 16 water ledgers, even when
+// all carried counters are zero. Check the persisted values
 // separately, ignoring ownership tokens, derived geometry and transient work.
 func TestCheckpoint16Island(t *testing.T) {
 	s := islandState(t)
@@ -511,9 +511,9 @@ func TestCheckpoint16Island(t *testing.T) {
 		tick contracts.Tick
 		hash string
 	}{
-		{0, "7c11238be183cad89d7a1fa9887f8064879f108702da2f630a85dc1e1d9c5241"},
-		{3001, "34a1f333503cc440f5ffe6e27331a6abb7483aedabcbced101b6cd8dddc9379b"},
-		{12000, "b8a8581ee216e2ffcc7ee3554fc22e979bb6c0434477940af569bf02604a6e2f"},
+		{0, "01fdc422991cf9a4abf869af9049f0c15edd770062a5598118374201687bcc5b"},
+		{3001, "9f096df9a94698e9b3ef4719c94e46e54986104e21095f15b988a52451e4645a"},
+		{12000, "7b9622cbe535a07de5d5e02df45c297e75a705a549952947acaa22e8f25a95cb"},
 	} {
 		for s.Tick < tc.tick {
 			out, err := k.Step(s)
@@ -524,7 +524,7 @@ func TestCheckpoint16Island(t *testing.T) {
 			s.SetDurableCursor(contracts.EventCursor(q.last))
 		}
 		if got := mustHash(t, s); got != tc.hash {
-			t.Fatalf("tick %d: hash %s differs from format 14", tc.tick, got)
+			t.Fatalf("tick %d: hash %s, want %s", tc.tick, got, tc.hash)
 		}
 		b, err := s.MarshalCheckpoint()
 		if err != nil {

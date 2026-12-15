@@ -14,6 +14,9 @@ const fieldLimit int64 = 1<<53 - 1
 // fieldLedger holds cumulative field transfers. Only external sources and
 // sinks enter the combined water identity. Internal transfers are diagnostics.
 type fieldLedger struct {
+	OpeningCarriedML      int64 `json:"openingCarriedMl"`
+	ConsumedML            int64 `json:"consumedMl"`
+	IrrigatedML           int64 `json:"irrigatedMl"`
 	ReturnedNutrients     int64 `json:"returnedNutrients"`
 	OpeningML             int64 `json:"openingMl"`
 	OpeningRemainderUL    int64 `json:"openingRemainderUl"`
@@ -46,6 +49,7 @@ type WaterBudget struct {
 	MaxWaitTicks    contracts.Tick
 	CapacityLimited bool
 	fieldLedger
+	CarriedML, DrawnML                                                                       int64
 	OpeningFiniteML, FiniteML, FilmML, SoilML, GroundwaterML, TransitML, CreditedFractionsML int64
 	StoredML, StoredRemainderUL, PendingML, ResidualML, ResidualUL                           int64
 	OtherInputsML, SpringOutML, SeaOutML, LiquidToSeaML, FieldInML, FieldOutML               int64
@@ -63,13 +67,24 @@ func (s *State) openingFiniteLiters(slug contracts.BlockMaterialSlug) int64 {
 	return liters
 }
 
+// Inventory is a separate physical store. Recount every owner's actual
+// stacks at audit and recovery, independent of the transfer counters.
+// At most maxEntities × maxInventoryUnits litres are held.
+func (s *State) carriedWaterML() int64 {
+	var liters int64
+	for _, id := range s.order {
+		liters += itemCount(s.entities[id].Inventory, waterItem)
+	}
+	return liters * 1000
+}
+
 // WaterBudget sums the current stores independently of the ledger. Whole
 // owner mL stay in their own store. Sum all credited µL before dividing
 // once, retaining a possible final sub-mL residue even in the opening.
 func (s *State) WaterBudget() WaterBudget {
 	var b WaterBudget
 	b.OpeningFiniteML = s.openingFiniteLiters("water") * 1000
-	b.OpeningML = b.OpeningFiniteML
+	b.CarriedML = s.carriedWaterML()
 	b.FiniteML = s.FiniteLiquidLiters("water") * 1000
 	l := s.LiquidLedger("water")
 	b.setLiquidTransfers(l)
@@ -115,7 +130,7 @@ func (s *State) WaterBudget() WaterBudget {
 		}
 	}
 	b.CreditedFractionsML, b.StoredRemainderUL = ul/1000, ul%1000
-	b.StoredML = b.FiniteML + b.FilmML + b.SoilML + b.GroundwaterML + b.TransitML + b.CreditedFractionsML
+	b.StoredML = b.CarriedML + b.FiniteML + b.FilmML + b.SoilML + b.GroundwaterML + b.TransitML + b.CreditedFractionsML
 	b.closeIdentities()
 	return b
 }
@@ -123,12 +138,13 @@ func (s *State) WaterBudget() WaterBudget {
 func (b *WaterBudget) setLiquidTransfers(l liquidLedger) {
 	b.OtherInputsML, b.SpringOutML = l.InputIn*1000, l.SpringOut*1000
 	b.SeaOutML, b.LiquidToSeaML = l.SeaOut*1000, l.SeaIn*1000
+	b.DrawnML = l.DrawOut * 1000
 	b.FieldInML, b.FieldOutML = l.FieldIn*1000, l.FieldOut*1000
 }
 
 func (b *WaterBudget) closeIdentities() {
 	b.ResidualML = b.StoredML - b.OpeningML - b.AdmittedRainML - b.OtherInputsML - b.SpringOutML - b.SeaOutML +
-		b.LiquidToSeaML + b.GroundwaterToSeaML + b.OpenEvaporationML + b.FilmEvaporationML + b.SoilEvaporationML + b.UptakeML
+		b.LiquidToSeaML + b.GroundwaterToSeaML + b.OpenEvaporationML + b.FilmEvaporationML + b.SoilEvaporationML + b.UptakeML + b.ConsumedML
 	b.ResidualUL = b.StoredRemainderUL - b.OpeningRemainderUL
 	b.NutrientResidual = b.AvailableNutrients - b.OpeningNutrients - b.CompostNutrients - b.ReturnedNutrients + b.UptakeNutrients + b.ExcavatedNutrients
 }
@@ -139,11 +155,34 @@ func (l fieldLedger) soilStock() int64 {
 	return l.OpeningNutrients + l.CompostNutrients + l.ReturnedNutrients - l.UptakeNutrients
 }
 
+// Catalog recipes have at most one stack of each item and at most
+// 10,000 units in total.
+func waterAmountML(items []contracts.ItemStack) int64 {
+	for _, item := range items {
+		if item.ItemType == waterItem {
+			return item.Quantity * 1000
+		}
+	}
+	return 0
+}
+
+func (l fieldLedger) fitsConsumption(ml int64) bool {
+	return ml >= 0 && ml <= fieldLimit-l.ConsumedML
+}
+
 func (l fieldLedger) fitsCompost(units int64) bool {
 	return units >= 0 && units <= fieldLimit-l.CompostNutrients && units <= fieldLimit-l.soilStock()
 }
 
 func (l fieldLedger) valid() bool {
+	if l.OpeningCarriedML > maxEntities*maxInventoryUnits*1000 || l.OpeningCarriedML > l.OpeningML {
+		return false
+	}
+	for _, n := range [...]int64{l.OpeningCarriedML, l.ConsumedML, l.IrrigatedML} {
+		if n < 0 || n > fieldLimit || n%1000 != 0 {
+			return false
+		}
+	}
 	for _, n := range [...]int64{l.OpeningML, l.OpeningNutrients, l.AdmittedRainML, l.ExcludedRainML,
 		l.SurfaceToSeaML, l.SurfaceToSpringML, l.GroundwaterToSeaML, l.OpenEvaporationML, l.FilmEvaporationML, l.SoilEvaporationML, l.UptakeML,
 		l.InfiltrationML, l.DrainageML, l.GroundwaterExchangeML, l.CapillaryRiseML, l.SeepageML, l.RunoffML,
@@ -155,15 +194,16 @@ func (l fieldLedger) valid() bool {
 	return l.OpeningRemainderUL >= 0 && l.OpeningRemainderUL < 1000
 }
 
-// CheckFieldBalances checks both identities. Moving water into a field
-// can balance the combined budget even when a liquid entry is missing.
+// CheckFieldBalances checks the finite, carried and combined identities.
+// Moving water into a field can balance the combined budget even when a
+// liquid entry is missing.
 func (s *State) CheckFieldBalances() error {
 	if !s.fields.fieldLedger.valid() {
 		return fmt.Errorf("world: invalid field ledger")
 	}
 	for i, spec := range s.bundle.liquidSpecs {
 		l := s.liquids.runs[i].ledger
-		if !l.valid() {
+		if !l.valid() || spec.Material != s.bundle.fields.water && (l.DrawOut != 0 || l.FieldIn != 0 || l.FieldOut != 0) {
 			return fmt.Errorf("world: invalid field liquid ledger for %s", spec.Slug)
 		}
 		// Other fluids have no field transfers and are absent from WaterBudget.
@@ -174,8 +214,11 @@ func (s *State) CheckFieldBalances() error {
 	}
 	l := s.LiquidLedger("water")
 	b := s.WaterBudget()
-	if b.FiniteML != b.OpeningFiniteML+1000*(l.InputIn+l.SpringOut+l.SeaOut-l.SeaIn+l.FieldIn-l.FieldOut) {
+	if b.FiniteML != b.OpeningFiniteML+1000*(l.InputIn+l.SpringOut+l.SeaOut-l.SeaIn+l.FieldIn-l.FieldOut-l.DrawOut) {
 		return fmt.Errorf("world: field liquid ledger differs from finite water")
+	}
+	if b.StoredML > fieldLimit || b.CarriedML != b.OpeningCarriedML+b.DrawnML-b.ConsumedML-b.IrrigatedML {
+		return fmt.Errorf("world: invalid stored or carried water")
 	}
 	if b.ResidualML != 0 || b.ResidualUL != 0 {
 		return fmt.Errorf("world: field water residual %d mL, %d µL", b.ResidualML, b.ResidualUL)

@@ -89,7 +89,6 @@ func NewState(bundle *Bundle, initial []contracts.Entity) (*State, error) {
 		Commands: NewCommandBook(DefaultCommandRetentionTicks),
 	}
 	s.initWeather()
-	s.initFields()
 	for _, e := range initial {
 		if e.Job != nil {
 			return nil, fmt.Errorf("world: initial entity %s carries a station job", e.ID)
@@ -98,6 +97,8 @@ func NewState(bundle *Bundle, initial []contracts.Entity) (*State, error) {
 			return nil, err
 		}
 	}
+	// Count the opening inventory as part of initial water storage.
+	s.initFields()
 	if err := s.initResources(); err != nil {
 		return nil, err
 	}
@@ -126,6 +127,9 @@ func (s *State) TimeOfDay() float64 {
 
 // Insert requires an explicit founder for new named flora.
 func (s *State) Insert(e contracts.Entity) error {
+	if itemCount(e.Inventory, waterItem) != 0 {
+		return fmt.Errorf("world: cannot insert raw water on %s", e.ID)
+	}
 	if e.Job != nil {
 		return fmt.Errorf("world: cannot insert station job on %s", e.ID)
 	}
@@ -246,9 +250,9 @@ func (s *State) freeEntityID() (contracts.EntityID, uint64) {
 	return "", s.nextEntity
 }
 
-// Remove deletes an entity unless it still owns a paid batch.
+// Remove keeps an entity that still owns a paid batch or carried water.
 func (s *State) Remove(id contracts.EntityID) bool {
-	if e := s.entities[id]; e == nil || e.Job != nil {
+	if e := s.entities[id]; e == nil || e.Job != nil || itemCount(e.Inventory, waterItem) != 0 {
 		return false
 	}
 	// Explicit entity removal takes the remaining reserves out of the world.
