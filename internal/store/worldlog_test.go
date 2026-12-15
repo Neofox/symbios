@@ -399,8 +399,12 @@ func TestLostWriterSessionCannotCommit(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := store.DropWriterConnection(lock); err != nil {
+	pid, err := store.DropWriterConnection(lock)
+	if err != nil {
 		t.Fatal(err)
+	}
+	if err := store.WaitSessionGone(ctx, pool, pid); err != nil {
+		t.Fatalf("waiting for writer session %d to exit: %v", pid, err)
 	}
 	replacement, err := store.AcquireWriter(ctx, pool, world)
 	if err != nil {
