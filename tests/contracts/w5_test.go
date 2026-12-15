@@ -35,7 +35,11 @@ func TestW5InstalledManifests(t *testing.T) {
 				clear = action.Target
 			}
 		}
-		if gather != "entity_or_scenery" || clear != "scenery" {
+		wantGather := contracts.ActionTargetKindEntityOrScenery
+		if world == "island" {
+			wantGather = contracts.ActionTargetKindEntitySceneryOrSource
+		}
+		if gather != wantGather || clear != "scenery" {
 			t.Errorf("%s targets: gather %q, clear %q", world, gather, clear)
 		}
 	}

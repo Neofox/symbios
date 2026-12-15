@@ -243,6 +243,9 @@ func (b *Bundle) compileObjects(rules c.WorkshopRules) error {
 		if dup || shared || !ok || obj.AssetID != station.AssetID || !slices.Contains(obj.Affordances, c.ActionKindCraft) {
 			return fmt.Errorf("world: invalid or duplicate station %s with asset %s", station.ItemType, station.AssetID)
 		}
+		if !b.assets[station.AssetID].blocks {
+			return fmt.Errorf("world: station %s must block navigation", station.ItemType)
+		}
 		if station.Mode == c.StationModeHandsOn && station.HeatLimit > 0 || station.RestrictedAir && station.HeatLimit == 0 {
 			return fmt.Errorf("world: invalid heat capability for %s", station.ItemType)
 		}

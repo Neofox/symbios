@@ -42,3 +42,42 @@ it("scales geometry and bounds with the catalog voxel edge", () => {
   expect(coarse.dimensionsVoxels).toEqual(fine.dimensionsVoxels);
   expect(coarse.boundsMeters.max.y).toBe(fine.boundsMeters.max.y * 2);
 });
+
+it("keeps every workshop mesh inside its rotated footprint and exports the station variants", () => {
+  const repo = fileURLToPath(new URL("../../../../../", import.meta.url));
+  const { workshop, blocks } = parseJSON("WorldManifest", readFileSync(join(repo, "worlds/island/manifest.json"), "utf8"));
+  const { assets } = parseJSON("AssetManifest", readFileSync(join(repo, "assets/runtime/manifest.json"), "utf8"));
+  const stations = new Set(workshop.stations.map(s => s.assetId));
+  const held = workshop.tools.map(t => `item.${t.itemType}`);
+  const placed = workshop.objects.map(o => o.assetId);
+  expect(stations.size).toBe(5);
+  expect(placed).toHaveLength(11);
+  expect(held).toHaveLength(4);
+  for (const assetId of [...placed, ...held]) {
+    const def = assets.find(a => a.assetId === assetId);
+    if (!def?.runtime) throw new Error(`Missing runtime for ${assetId}`);
+    const { footprint, blocksNavigation, boundsMeters: { min, max } } = def;
+    expect(blocksNavigation, assetId).toBe(placed.includes(assetId));
+    expect(min.y, assetId).toBe(0);
+    expect(max.y, assetId).toBeGreaterThan(0);
+    for (let turn = 0; turn < 4; turn++) {
+      const w = turn % 2 ? footprint.depth : footprint.width;
+      const d = turn % 2 ? footprint.width : footprint.depth;
+      for (const x of [min.x, max.x]) for (const z of [min.z, max.z]) {
+        const [rx, rz] = [[x, z], [z, -x], [-x, -z], [-z, x]][turn]!;
+        expect(Math.abs(rx!), assetId).toBeLessThanOrEqual(w * blocks.volume.blockMeters / 2);
+        expect(Math.abs(rz!), assetId).toBeLessThanOrEqual(d * blocks.volume.blockMeters / 2);
+      }
+    }
+    if (!stations.has(assetId)) continue;
+    // Inspect the emitted GLB. Names and extras must survive export for the observer.
+    const glb = readFileSync(join(repo, def.runtime.path));
+    const { nodes } = JSON.parse(glb.toString("utf8", 20, 20 + glb.readUInt32LE(12)));
+    for (const station of ["idle", "working", "ready"]) {
+      expect(nodes).toContainEqual(expect.objectContaining({
+        name: station, extras: { symbios: { variant: { station } } },
+      }));
+      expect(nodes).toContainEqual(expect.objectContaining({ name: `${station}__geo`, mesh: expect.any(Number) }));
+    }
+  }
+});

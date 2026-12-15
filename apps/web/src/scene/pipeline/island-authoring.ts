@@ -167,6 +167,24 @@ export function validateTerrainAssets(t: TerrainData, world: WorldManifest, cata
       }
     }
   }
+  for (const { assetId, kind } of world.workshop.objects) {
+    const a = assets.get(assetId);
+    if (!a?.runtime || a.category !== kind || !a.blocksNavigation) throw new Error(`terrain: expected solid ${kind} asset ${assetId}`);
+    const { min, max } = a.boundsMeters;
+    const half = world.blocks.volume.blockMeters / 2;
+    if (min.y !== 0 || max.y <= 0 ||
+      Math.max(-min.x, max.x) > a.footprint.width * half ||
+      Math.max(-min.z, max.z) > a.footprint.depth * half) throw new Error(`terrain: invalid pivot or footprint for ${assetId}`);
+  }
+  for (const { itemType, assetId } of world.workshop.stations) {
+    if (!world.workshop.objects.some(o => o.itemType === itemType && o.assetId === assetId)) {
+      throw new Error(`terrain: station ${itemType} requires a matching placed object for ${assetId}`);
+    }
+  }
+  for (const { itemType } of world.workshop.tools) {
+    const a = assets.get(`item.${itemType}`);
+    if (!a?.runtime || a.category !== "item" || a.blocksNavigation) throw new Error(`terrain: invalid held asset item.${itemType}`);
+  }
   for (const { stationAssetId } of world.recipes) {
     if (stationAssetId !== undefined && !assets.has(stationAssetId)) throw new Error(`terrain: unknown station asset ${stationAssetId}`);
   }

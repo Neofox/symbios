@@ -668,6 +668,22 @@ describe("island authoring", () => {
     }
   });
 
+  it("requires solid workshop objects and nonblocking held models", () => {
+    const check = (id: string, remove = false) => {
+      const assets = assetManifest.assets.flatMap(a =>
+        a.assetId !== id ? [a] : remove ? [] : [{ ...a, blocksNavigation: !a.blocksNavigation }]);
+      return () => validateTerrainAssets(t, manifest, { ...assetManifest, assets });
+    };
+    for (const id of ["station.still", "furniture.hanging", "item.tool.knife"]) {
+      expect(check(id, true)).toThrow(id);
+      expect(check(id)).toThrow(id);
+    }
+    const objects = manifest.workshop.objects.map(o =>
+      o.assetId === "furniture.window" ? { ...o, assetId: "flora.oak_tree.large" } : o);
+    expect(() => validateTerrainAssets(t, { ...manifest, workshop: { ...manifest.workshop, objects } }, assetManifest))
+      .toThrow(/flora.oak_tree.large/);
+  });
+
   it("requires a catalog entry for each recipe station", () => {
     const recipe = manifest.recipes[0]!;
     const check = (stationAssetId: string) =>

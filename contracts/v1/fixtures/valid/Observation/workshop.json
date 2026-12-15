@@ -991,6 +991,10 @@
       "targetEntityIds": []
     },
     {
+      "kind": "plant",
+      "targetEntityIds": []
+    },
+    {
       "kind": "craft",
       "targetEntityIds": []
     },

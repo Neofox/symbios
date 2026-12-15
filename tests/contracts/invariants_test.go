@@ -349,7 +349,6 @@ func TestIslandPlan4Data(t *testing.T) {
 		"recipe.plank":     {stack("block.log", 1), stack("block.plank", 4)},
 		"recipe.cobble":    {stack("block.stone", 1), stack("block.cobble", 1)},
 		"recipe.cut_stone": {stack("block.stone", 2), stack("block.cut_stone", 1)},
-		"recipe.brick":     {stack("block.clay", 1), stack("block.brick", 1)},
 		"recipe.clay_tile": {stack("block.clay", 1), stack("block.clay_tile", 1)},
 		"recipe.thatch":    {stack("material.reed", 2), stack("block.thatch", 1)},
 	} {
@@ -358,6 +357,11 @@ func TestIslandPlan4Data(t *testing.T) {
 		}
 		if got, ok := recipes[want.RecipeID]; !ok || !reflect.DeepEqual(got, want) {
 			t.Errorf("recipe %s = %+v, want %+v", id, got, want)
+		}
+	}
+	for _, r := range recipes {
+		if slices.Contains(r.Outputs, stack("block.brick", 1)) && (r.StationAssetID == nil || *r.StationAssetID != "station.kiln" || r.FuelItemType == nil) {
+			t.Errorf("unfired brick in %s", r.RecipeID)
 		}
 	}
 	if _, ok := recipes["recipe.twig_stool"]; !ok {
@@ -374,8 +378,14 @@ func TestIslandPlan4Data(t *testing.T) {
 		"dig":         {"cell", "DigParams", 2.5, 30000},
 		"build_block": {"cell", "BuildBlockParams", 2.5, 30000},
 		"clear":       {"scenery", "ClearParams", 2.5, 30000},
-		"gather":      {"entity_or_scenery", "GatherParams", 2.5, 60000},
-		"craft":       {"none", "CraftParams", 0, 120000},
+		"gather":      {"entity_scenery_or_source", "GatherParams", 2.5, 60000},
+		"craft":       {"optional_entity", "CraftParams", 2, 120000},
+		"drink":       {"entity_item_or_source", "DrinkParams", 1.5, 30000},
+		"water":       {"entity_or_cell", "WaterParams", 1.5, 20000},
+		"plant":       {"cell", "PlantParams", 1.5, 30000},
+		"rest":        {"optional_entity", "RestParams", 2, 3600000},
+		"sleep":       {"optional_entity", "SleepParams", 2, 43200000},
+		"place":       {"cell", "PlaceParams", 2, 30000},
 	} {
 		i := slices.IndexFunc(m.Actions, func(a contracts.ActionDefinition) bool { return a.Kind == kind })
 		if i < 0 {

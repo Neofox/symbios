@@ -61,6 +61,12 @@ const RAMPS = {
   brick: ["#c07a52", "#7d3f33"], // fired orange to oxblood
   clay_tile: ["#c98d5c", "#874135"], // terracotta to rust
   iron_mosaic: ["#e19e63", "#474960"], // copper inlay on blue slate
+  brick_wall: ["#dc8758", "#873b3c"], // coral firebrick to plum clay
+  stone_wall: ["#b3bccc", "#57596e"], // pearl granite to blue slate
+  thatch_roof: ["#efce74", "#926344"], // new straw to russet reeds
+  wattle_wall: ["#e3bf92", "#956449"], // pale daub to willow
+  dyed_plank: ["#58a4a1", "#395077"], // lagoon green to indigo
+  yellow_tile: ["#ffdc64", "#b25b32"], // saffron glaze to copper
   thatch: ["#d2bc72", "#7f6a4a"], // straw to weathered brown
 } as const satisfies Record<string, readonly [string, string]>;
 
@@ -106,4 +112,10 @@ export const BLOCK_LOOKS: Readonly<Record<string, BlockLookSource>> = {
   brick: built(RAMPS.brick),
   clay_tile: built(RAMPS.clay_tile),
   thatch: built(RAMPS.thatch),
+  brick_wall: built(RAMPS.brick_wall),
+  stone_wall: built(RAMPS.stone_wall),
+  thatch_roof: built(RAMPS.thatch_roof),
+  wattle_wall: built(RAMPS.wattle_wall),
+  dyed_plank: built(RAMPS.dyed_plank),
+  yellow_tile: { ...built(RAMPS.yellow_tile), diamond: RAMPS.yellow_tile },
 };

@@ -11,7 +11,7 @@ it("accepts both installed manifests and keeps hand-built worlds valid", () => {
   expect(parse("WorldManifest", island).protocolVersion).toBe("9.0.0");
   for (const source of [island, fieldlab]) {
     const { actions, geology, resourceSupplies, ...rest } = parse("WorldManifest", source);
-    expect(actions.find(a => a.kind === "gather")?.target).toBe("entity_or_scenery");
+    expect(actions.find(a => a.kind === "gather")?.target).toBe(source === island ? "entity_scenery_or_source" : "entity_or_scenery");
     expect(actions.find(a => a.kind === "clear")?.target).toBe("scenery");
     expect(validate("WorldManifest", { actions, ...rest }).ok).toBe(true);
     expect(validate("WorldManifest", { ...source, protocolVersion: "8.0.0" }).ok).toBe(false);

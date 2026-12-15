@@ -524,7 +524,13 @@ export const BlockWorldFixtures: Readonly<Record<string, T.BlockWorld>> = {
       "coal",
       "iron_ore",
       "gemstone",
-      "iron_mosaic"
+      "iron_mosaic",
+      "brick_wall",
+      "stone_wall",
+      "thatch_roof",
+      "wattle_wall",
+      "dyed_plank",
+      "yellow_tile"
     ],
     "chunks": [
       {
@@ -3691,6 +3697,10 @@ export const ObservationFixtures: Readonly<Record<string, T.Observation>> = {
         "targetEntityIds": []
       },
       {
+        "kind": "plant",
+        "targetEntityIds": []
+      },
+      {
         "kind": "wait",
         "targetEntityIds": []
       },
@@ -4998,6 +5008,10 @@ export const ObservationFixtures: Readonly<Record<string, T.Observation>> = {
         "targetEntityIds": []
       },
       {
+        "kind": "plant",
+        "targetEntityIds": []
+      },
+      {
         "kind": "craft",
         "targetEntityIds": []
       },
@@ -6287,6 +6301,66 @@ export const WorldManifestFixtures: Readonly<Record<string, T.WorldManifest>> = 
         },
         {
           "material": "iron_mosaic",
+          "capacityMm": 0,
+          "infiltrationMmPerHour": 0,
+          "drainageMmPerHour": 0,
+          "initialFillPermille": 0,
+          "nutrients": 0,
+          "mudEligible": false,
+          "compostDose": 0
+        },
+        {
+          "material": "brick_wall",
+          "capacityMm": 0,
+          "infiltrationMmPerHour": 0,
+          "drainageMmPerHour": 0,
+          "initialFillPermille": 0,
+          "nutrients": 0,
+          "mudEligible": false,
+          "compostDose": 0
+        },
+        {
+          "material": "stone_wall",
+          "capacityMm": 0,
+          "infiltrationMmPerHour": 0,
+          "drainageMmPerHour": 0,
+          "initialFillPermille": 0,
+          "nutrients": 0,
+          "mudEligible": false,
+          "compostDose": 0
+        },
+        {
+          "material": "thatch_roof",
+          "capacityMm": 0,
+          "infiltrationMmPerHour": 0,
+          "drainageMmPerHour": 0,
+          "initialFillPermille": 0,
+          "nutrients": 0,
+          "mudEligible": false,
+          "compostDose": 0
+        },
+        {
+          "material": "wattle_wall",
+          "capacityMm": 0,
+          "infiltrationMmPerHour": 0,
+          "drainageMmPerHour": 0,
+          "initialFillPermille": 0,
+          "nutrients": 0,
+          "mudEligible": false,
+          "compostDose": 0
+        },
+        {
+          "material": "dyed_plank",
+          "capacityMm": 0,
+          "infiltrationMmPerHour": 0,
+          "drainageMmPerHour": 0,
+          "initialFillPermille": 0,
+          "nutrients": 0,
+          "mudEligible": false,
+          "compostDose": 0
+        },
+        {
+          "material": "yellow_tile",
           "capacityMm": 0,
           "infiltrationMmPerHour": 0,
           "drainageMmPerHour": 0,
@@ -9635,6 +9709,60 @@ export const WorldManifestFixtures: Readonly<Record<string, T.WorldManifest>> = 
           "yields": "block.iron_mosaic",
           "placeable": true,
           "wettable": true
+        },
+        {
+          "slug": "brick_wall",
+          "category": "building",
+          "diggable": true,
+          "digMillis": 5000,
+          "yields": "block.brick_wall",
+          "placeable": true,
+          "wettable": false
+        },
+        {
+          "slug": "stone_wall",
+          "category": "building",
+          "diggable": true,
+          "digMillis": 6000,
+          "yields": "block.stone_wall",
+          "placeable": true,
+          "wettable": false
+        },
+        {
+          "slug": "thatch_roof",
+          "category": "building",
+          "diggable": true,
+          "digMillis": 1500,
+          "yields": "block.thatch_roof",
+          "placeable": true,
+          "wettable": false
+        },
+        {
+          "slug": "wattle_wall",
+          "category": "building",
+          "diggable": true,
+          "digMillis": 2000,
+          "yields": "block.wattle_wall",
+          "placeable": true,
+          "wettable": false
+        },
+        {
+          "slug": "dyed_plank",
+          "category": "building",
+          "diggable": true,
+          "digMillis": 2000,
+          "yields": "block.dyed_plank",
+          "placeable": true,
+          "wettable": false
+        },
+        {
+          "slug": "yellow_tile",
+          "category": "building",
+          "diggable": true,
+          "digMillis": 3000,
+          "yields": "block.yellow_tile",
+          "placeable": true,
+          "wettable": false
         }
       ],
       "voxelMeters": 0.0625
@@ -9953,8 +10081,8 @@ export const WorldManifestFixtures: Readonly<Record<string, T.WorldManifest>> = 
       },
       {
         "kind": "gather",
-        "description": "Gather a resource or selected plant product from an entity or scenery within reach.",
-        "target": "entity_or_scenery",
+        "description": "Gather from a plant, resource or prop, or draw a litre of surface water.",
+        "target": "entity_scenery_or_source",
         "paramsContract": "GatherParams",
         "maxDurationMillis": 60000,
         "interruptible": true,
@@ -9973,8 +10101,8 @@ export const WorldManifestFixtures: Readonly<Record<string, T.WorldManifest>> = 
       },
       {
         "kind": "drink",
-        "description": "Drink from a water source.",
-        "target": "entity",
+        "description": "Drink a carried serving or a litre from a visible finite pool.",
+        "target": "entity_item_or_source",
         "paramsContract": "DrinkParams",
         "maxDurationMillis": 30000,
         "interruptible": true,
@@ -9983,18 +10111,18 @@ export const WorldManifestFixtures: Readonly<Record<string, T.WorldManifest>> = 
       },
       {
         "kind": "rest",
-        "description": "Rest in place.",
-        "target": "none",
+        "description": "Rest in place or at a seat.",
+        "target": "optional_entity",
         "paramsContract": "RestParams",
         "maxDurationMillis": 3600000,
         "interruptible": true,
         "exclusive": true,
-        "rangeMeters": 0
+        "rangeMeters": 2
       },
       {
         "kind": "sleep",
         "description": "Sleep in place or in a shelter.",
-        "target": "entity",
+        "target": "optional_entity",
         "paramsContract": "SleepParams",
         "maxDurationMillis": 43200000,
         "interruptible": true,
@@ -10013,8 +10141,8 @@ export const WorldManifestFixtures: Readonly<Record<string, T.WorldManifest>> = 
       },
       {
         "kind": "water",
-        "description": "Water a plant.",
-        "target": "entity",
+        "description": "Water a plant or a soil bed with a carried litre.",
+        "target": "entity_or_cell",
         "paramsContract": "WaterParams",
         "maxDurationMillis": 20000,
         "interruptible": true,
@@ -10023,13 +10151,13 @@ export const WorldManifestFixtures: Readonly<Record<string, T.WorldManifest>> = 
       },
       {
         "kind": "craft",
-        "description": "Craft a fixed recipe from carried items, without a station.",
-        "target": "none",
+        "description": "Make a recipe by hand or at a station, load a batch or collect a ready one.",
+        "target": "optional_entity",
         "paramsContract": "CraftParams",
         "maxDurationMillis": 120000,
         "interruptible": true,
         "exclusive": true,
-        "rangeMeters": 0
+        "rangeMeters": 2
       },
       {
         "kind": "place",
@@ -10094,6 +10222,15 @@ export const WorldManifestFixtures: Readonly<Record<string, T.WorldManifest>> = 
           "edible": false
         },
         {
+          "itemType": "block.brick_wall",
+          "nutrition": 0,
+          "fuel": 0,
+          "heat": 0,
+          "hardness": 5,
+          "buoyancy": -1000,
+          "edible": false
+        },
+        {
           "itemType": "block.clay",
           "nutrition": 0,
           "fuel": 0,
@@ -10145,6 +10282,15 @@ export const WorldManifestFixtures: Readonly<Record<string, T.WorldManifest>> = 
           "heat": 0,
           "hardness": 2,
           "buoyancy": -1000,
+          "edible": false
+        },
+        {
+          "itemType": "block.dyed_plank",
+          "nutrition": 0,
+          "fuel": 2,
+          "heat": 1,
+          "hardness": 2,
+          "buoyancy": 500,
           "edible": false
         },
         {
@@ -10301,6 +10447,15 @@ export const WorldManifestFixtures: Readonly<Record<string, T.WorldManifest>> = 
           "edible": false
         },
         {
+          "itemType": "block.stone_wall",
+          "nutrition": 0,
+          "fuel": 0,
+          "heat": 0,
+          "hardness": 6,
+          "buoyancy": -1000,
+          "edible": false
+        },
+        {
           "itemType": "block.sulfur",
           "nutrition": 0,
           "fuel": 0,
@@ -10316,6 +10471,33 @@ export const WorldManifestFixtures: Readonly<Record<string, T.WorldManifest>> = 
           "heat": 0,
           "hardness": 2,
           "buoyancy": 500,
+          "edible": false
+        },
+        {
+          "itemType": "block.thatch_roof",
+          "nutrition": 0,
+          "fuel": 0,
+          "heat": 0,
+          "hardness": 2,
+          "buoyancy": 500,
+          "edible": false
+        },
+        {
+          "itemType": "block.wattle_wall",
+          "nutrition": 0,
+          "fuel": 0,
+          "heat": 0,
+          "hardness": 2,
+          "buoyancy": 0,
+          "edible": false
+        },
+        {
+          "itemType": "block.yellow_tile",
+          "nutrition": 0,
+          "fuel": 0,
+          "heat": 0,
+          "hardness": 3,
+          "buoyancy": -1000,
           "edible": false
         },
         {
@@ -10337,6 +10519,37 @@ export const WorldManifestFixtures: Readonly<Record<string, T.WorldManifest>> = 
           "edible": true
         },
         {
+          "itemType": "food.bread",
+          "nutrition": 350,
+          "fuel": 0,
+          "heat": 0,
+          "hardness": 0,
+          "buoyancy": 0,
+          "edible": true
+        },
+        {
+          "itemType": "food.fermented_drink",
+          "nutrition": 200,
+          "fuel": 0,
+          "heat": 0,
+          "hardness": 0,
+          "buoyancy": 0,
+          "edible": false,
+          "drinkable": true,
+          "stackLimit": 32
+        },
+        {
+          "itemType": "food.juice",
+          "nutrition": 200,
+          "fuel": 0,
+          "heat": 0,
+          "hardness": 0,
+          "buoyancy": 0,
+          "edible": false,
+          "drinkable": true,
+          "stackLimit": 4
+        },
+        {
           "itemType": "food.nut",
           "nutrition": 200,
           "fuel": 0,
@@ -10344,6 +10557,24 @@ export const WorldManifestFixtures: Readonly<Record<string, T.WorldManifest>> = 
           "hardness": 0,
           "buoyancy": 0,
           "edible": true
+        },
+        {
+          "itemType": "food.salted_nut",
+          "nutrition": 200,
+          "fuel": 0,
+          "heat": 0,
+          "hardness": 0,
+          "buoyancy": 0,
+          "edible": true
+        },
+        {
+          "itemType": "furniture.print",
+          "nutrition": 0,
+          "fuel": 0,
+          "heat": 0,
+          "hardness": 1,
+          "buoyancy": 500,
+          "edible": false
         },
         {
           "itemType": "furniture.stool",
@@ -10355,7 +10586,81 @@ export const WorldManifestFixtures: Readonly<Record<string, T.WorldManifest>> = 
           "edible": false
         },
         {
+          "itemType": "furniture.window",
+          "nutrition": 0,
+          "fuel": 0,
+          "heat": 0,
+          "hardness": 2,
+          "buoyancy": 0,
+          "edible": false
+        },
+        {
+          "itemType": "item.bag",
+          "nutrition": 0,
+          "fuel": 0,
+          "heat": 0,
+          "hardness": 0,
+          "buoyancy": 0,
+          "edible": false,
+          "slotBonus": 8,
+          "stackLimit": 1
+        },
+        {
           "itemType": "material.bark",
+          "nutrition": 0,
+          "fuel": 0,
+          "heat": 0,
+          "hardness": 0,
+          "buoyancy": 0,
+          "edible": false
+        },
+        {
+          "itemType": "material.candle",
+          "nutrition": 0,
+          "fuel": 0,
+          "heat": 0,
+          "hardness": 1,
+          "buoyancy": 0,
+          "edible": false
+        },
+        {
+          "itemType": "material.charcoal",
+          "nutrition": 0,
+          "fuel": 4,
+          "heat": 2,
+          "hardness": 2,
+          "buoyancy": 500,
+          "edible": false
+        },
+        {
+          "itemType": "material.cloth",
+          "nutrition": 0,
+          "fuel": 0,
+          "heat": 0,
+          "hardness": 0,
+          "buoyancy": 0,
+          "edible": false
+        },
+        {
+          "itemType": "material.daub",
+          "nutrition": 0,
+          "fuel": 0,
+          "heat": 0,
+          "hardness": 0,
+          "buoyancy": -500,
+          "edible": false
+        },
+        {
+          "itemType": "material.dye",
+          "nutrition": 0,
+          "fuel": 0,
+          "heat": 0,
+          "hardness": 0,
+          "buoyancy": 0,
+          "edible": false
+        },
+        {
+          "itemType": "material.dyed_cloth",
           "nutrition": 0,
           "fuel": 0,
           "heat": 0,
@@ -10373,12 +10678,57 @@ export const WorldManifestFixtures: Readonly<Record<string, T.WorldManifest>> = 
           "edible": false
         },
         {
+          "itemType": "material.flour",
+          "nutrition": 0,
+          "fuel": 0,
+          "heat": 0,
+          "hardness": 0,
+          "buoyancy": 0,
+          "edible": false
+        },
+        {
+          "itemType": "material.glass",
+          "nutrition": 0,
+          "fuel": 0,
+          "heat": 0,
+          "hardness": 3,
+          "buoyancy": -1000,
+          "edible": false
+        },
+        {
+          "itemType": "material.glue",
+          "nutrition": 0,
+          "fuel": 0,
+          "heat": 0,
+          "hardness": 0,
+          "buoyancy": 0,
+          "edible": false
+        },
+        {
           "itemType": "material.herb",
           "nutrition": 0,
           "fuel": 0,
           "heat": 0,
           "hardness": 0,
           "buoyancy": 0,
+          "edible": false
+        },
+        {
+          "itemType": "material.iron_ingot",
+          "nutrition": 0,
+          "fuel": 0,
+          "heat": 0,
+          "hardness": 8,
+          "buoyancy": -1000,
+          "edible": false
+        },
+        {
+          "itemType": "material.mortar",
+          "nutrition": 0,
+          "fuel": 0,
+          "heat": 0,
+          "hardness": 0,
+          "buoyancy": -500,
           "edible": false
         },
         {
@@ -10400,6 +10750,15 @@ export const WorldManifestFixtures: Readonly<Record<string, T.WorldManifest>> = 
           "edible": false
         },
         {
+          "itemType": "material.paper",
+          "nutrition": 0,
+          "fuel": 0,
+          "heat": 0,
+          "hardness": 0,
+          "buoyancy": 500,
+          "edible": false
+        },
+        {
           "itemType": "material.reed",
           "nutrition": 0,
           "fuel": 0,
@@ -10418,6 +10777,15 @@ export const WorldManifestFixtures: Readonly<Record<string, T.WorldManifest>> = 
           "edible": false
         },
         {
+          "itemType": "material.rope",
+          "nutrition": 0,
+          "fuel": 0,
+          "heat": 0,
+          "hardness": 1,
+          "buoyancy": 500,
+          "edible": false
+        },
+        {
           "itemType": "material.sap",
           "nutrition": 0,
           "fuel": 0,
@@ -10433,6 +10801,24 @@ export const WorldManifestFixtures: Readonly<Record<string, T.WorldManifest>> = 
           "heat": 0,
           "hardness": 0,
           "buoyancy": 0,
+          "edible": false
+        },
+        {
+          "itemType": "material.thread",
+          "nutrition": 0,
+          "fuel": 0,
+          "heat": 0,
+          "hardness": 0,
+          "buoyancy": 0,
+          "edible": false
+        },
+        {
+          "itemType": "material.torch",
+          "nutrition": 0,
+          "fuel": 0,
+          "heat": 0,
+          "hardness": 1,
+          "buoyancy": 500,
           "edible": false
         },
         {
@@ -10455,6 +10841,15 @@ export const WorldManifestFixtures: Readonly<Record<string, T.WorldManifest>> = 
           "drinkable": true
         },
         {
+          "itemType": "material.wet_clay",
+          "nutrition": 0,
+          "fuel": 0,
+          "heat": 0,
+          "hardness": 0,
+          "buoyancy": -500,
+          "edible": false
+        },
+        {
           "itemType": "material.wheat",
           "nutrition": 0,
           "fuel": 0,
@@ -10470,7 +10865,8 @@ export const WorldManifestFixtures: Readonly<Record<string, T.WorldManifest>> = 
           "heat": 0,
           "hardness": 0,
           "buoyancy": 0,
-          "edible": false
+          "edible": false,
+          "seedSpecies": "flora.apple"
         },
         {
           "itemType": "seed.berry",
@@ -10479,7 +10875,8 @@ export const WorldManifestFixtures: Readonly<Record<string, T.WorldManifest>> = 
           "heat": 0,
           "hardness": 0,
           "buoyancy": 0,
-          "edible": false
+          "edible": false,
+          "seedSpecies": "flora.berry"
         },
         {
           "itemType": "seed.carrot",
@@ -10488,7 +10885,8 @@ export const WorldManifestFixtures: Readonly<Record<string, T.WorldManifest>> = 
           "heat": 0,
           "hardness": 0,
           "buoyancy": 0,
-          "edible": false
+          "edible": false,
+          "seedSpecies": "flora.carrot"
         },
         {
           "itemType": "seed.flax",
@@ -10497,7 +10895,11 @@ export const WorldManifestFixtures: Readonly<Record<string, T.WorldManifest>> = 
           "heat": 0,
           "hardness": 0,
           "buoyancy": 0,
-          "edible": false
+          "edible": false,
+          "seedSpecies": "flora.flax",
+          "sowingSoils": [
+            "tilled_soil"
+          ]
         },
         {
           "itemType": "seed.oak",
@@ -10506,7 +10908,8 @@ export const WorldManifestFixtures: Readonly<Record<string, T.WorldManifest>> = 
           "heat": 0,
           "hardness": 0,
           "buoyancy": 0,
-          "edible": false
+          "edible": false,
+          "seedSpecies": "flora.oak"
         },
         {
           "itemType": "seed.wheat",
@@ -10515,12 +10918,482 @@ export const WorldManifestFixtures: Readonly<Record<string, T.WorldManifest>> = 
           "heat": 0,
           "hardness": 0,
           "buoyancy": 0,
+          "edible": false,
+          "seedSpecies": "flora.wheat",
+          "sowingSoils": [
+            "tilled_soil"
+          ]
+        },
+        {
+          "itemType": "station.kiln",
+          "nutrition": 0,
+          "fuel": 0,
+          "heat": 0,
+          "hardness": 5,
+          "buoyancy": -1000,
+          "edible": false
+        },
+        {
+          "itemType": "station.loom",
+          "nutrition": 0,
+          "fuel": 0,
+          "heat": 0,
+          "hardness": 3,
+          "buoyancy": 500,
+          "edible": false
+        },
+        {
+          "itemType": "station.mill",
+          "nutrition": 0,
+          "fuel": 0,
+          "heat": 0,
+          "hardness": 5,
+          "buoyancy": -1000,
+          "edible": false
+        },
+        {
+          "itemType": "station.still",
+          "nutrition": 0,
+          "fuel": 0,
+          "heat": 0,
+          "hardness": 3,
+          "buoyancy": -500,
+          "edible": false
+        },
+        {
+          "itemType": "station.workbench",
+          "nutrition": 0,
+          "fuel": 0,
+          "heat": 0,
+          "hardness": 3,
+          "buoyancy": 500,
+          "edible": false
+        },
+        {
+          "itemType": "tool.axe",
+          "nutrition": 0,
+          "fuel": 0,
+          "heat": 0,
+          "hardness": 8,
+          "buoyancy": -500,
+          "edible": false
+        },
+        {
+          "itemType": "tool.knife",
+          "nutrition": 0,
+          "fuel": 0,
+          "heat": 0,
+          "hardness": 6,
+          "buoyancy": -500,
+          "edible": false
+        },
+        {
+          "itemType": "tool.pick",
+          "nutrition": 0,
+          "fuel": 0,
+          "heat": 0,
+          "hardness": 8,
+          "buoyancy": -500,
+          "edible": false
+        },
+        {
+          "itemType": "tool.spade",
+          "nutrition": 0,
+          "fuel": 0,
+          "heat": 0,
+          "hardness": 6,
+          "buoyancy": -500,
           "edible": false
         }
       ],
-      "tools": [],
-      "stations": [],
-      "objects": []
+      "tools": [
+        {
+          "itemType": "tool.knife",
+          "uses": [
+            {
+              "action": "craft",
+              "target": "recipe.workbench",
+              "speedDivisor": 1,
+              "required": true
+            },
+            {
+              "action": "gather",
+              "target": "material.sap",
+              "speedDivisor": 1,
+              "required": true
+            },
+            {
+              "action": "gather",
+              "target": "material.reed",
+              "speedDivisor": 2,
+              "required": false
+            }
+          ]
+        },
+        {
+          "itemType": "tool.axe",
+          "uses": [
+            {
+              "action": "clear",
+              "target": "flora.oak",
+              "speedDivisor": 2,
+              "required": false
+            },
+            {
+              "action": "clear",
+              "target": "flora.pine",
+              "speedDivisor": 2,
+              "required": false
+            },
+            {
+              "action": "clear",
+              "target": "flora.birch",
+              "speedDivisor": 2,
+              "required": false
+            },
+            {
+              "action": "clear",
+              "target": "flora.round",
+              "speedDivisor": 2,
+              "required": false
+            },
+            {
+              "action": "clear",
+              "target": "flora.maple",
+              "speedDivisor": 2,
+              "required": false
+            },
+            {
+              "action": "clear",
+              "target": "flora.apple",
+              "speedDivisor": 2,
+              "required": false
+            }
+          ]
+        },
+        {
+          "itemType": "tool.spade",
+          "uses": [
+            {
+              "action": "dig",
+              "target": "grass",
+              "speedDivisor": 2,
+              "required": false
+            },
+            {
+              "action": "dig",
+              "target": "meadow_grass",
+              "speedDivisor": 2,
+              "required": false
+            },
+            {
+              "action": "dig",
+              "target": "forest_floor",
+              "speedDivisor": 2,
+              "required": false
+            },
+            {
+              "action": "dig",
+              "target": "autumn_floor",
+              "speedDivisor": 2,
+              "required": false
+            },
+            {
+              "action": "dig",
+              "target": "glade_moss",
+              "speedDivisor": 2,
+              "required": false
+            },
+            {
+              "action": "dig",
+              "target": "marsh",
+              "speedDivisor": 2,
+              "required": false
+            },
+            {
+              "action": "dig",
+              "target": "dirt",
+              "speedDivisor": 2,
+              "required": false
+            },
+            {
+              "action": "dig",
+              "target": "sand",
+              "speedDivisor": 2,
+              "required": false
+            },
+            {
+              "action": "dig",
+              "target": "dune_sand",
+              "speedDivisor": 2,
+              "required": false
+            },
+            {
+              "action": "dig",
+              "target": "clay",
+              "speedDivisor": 2,
+              "required": false
+            },
+            {
+              "action": "dig",
+              "target": "path",
+              "speedDivisor": 2,
+              "required": false
+            },
+            {
+              "action": "dig",
+              "target": "tilled_soil",
+              "speedDivisor": 2,
+              "required": false
+            },
+            {
+              "action": "dig",
+              "target": "pond_bed",
+              "speedDivisor": 2,
+              "required": false
+            },
+            {
+              "action": "dig",
+              "target": "loam",
+              "speedDivisor": 2,
+              "required": false
+            },
+            {
+              "action": "dig",
+              "target": "gravel",
+              "speedDivisor": 2,
+              "required": false
+            },
+            {
+              "action": "dig",
+              "target": "peat",
+              "speedDivisor": 2,
+              "required": false
+            },
+            {
+              "action": "dig",
+              "target": "grey_clay",
+              "speedDivisor": 2,
+              "required": false
+            },
+            {
+              "action": "dig",
+              "target": "red_clay",
+              "speedDivisor": 2,
+              "required": false
+            }
+          ]
+        },
+        {
+          "itemType": "tool.pick",
+          "uses": [
+            {
+              "action": "dig",
+              "target": "stone",
+              "speedDivisor": 2,
+              "required": false
+            },
+            {
+              "action": "dig",
+              "target": "rock",
+              "speedDivisor": 2,
+              "required": false
+            },
+            {
+              "action": "dig",
+              "target": "ore",
+              "speedDivisor": 2,
+              "required": false
+            },
+            {
+              "action": "dig",
+              "target": "limestone",
+              "speedDivisor": 2,
+              "required": false
+            },
+            {
+              "action": "dig",
+              "target": "granite",
+              "speedDivisor": 2,
+              "required": false
+            },
+            {
+              "action": "dig",
+              "target": "sandstone",
+              "speedDivisor": 2,
+              "required": false
+            },
+            {
+              "action": "dig",
+              "target": "salt",
+              "speedDivisor": 2,
+              "required": false
+            },
+            {
+              "action": "dig",
+              "target": "sulfur",
+              "speedDivisor": 2,
+              "required": false
+            },
+            {
+              "action": "dig",
+              "target": "coal",
+              "speedDivisor": 2,
+              "required": false
+            },
+            {
+              "action": "dig",
+              "target": "iron_ore",
+              "speedDivisor": 2,
+              "required": false
+            },
+            {
+              "action": "dig",
+              "target": "gemstone",
+              "speedDivisor": 2,
+              "required": false
+            }
+          ]
+        }
+      ],
+      "stations": [
+        {
+          "itemType": "station.workbench",
+          "assetId": "station.workbench",
+          "mode": "hands_on",
+          "heatLimit": 0,
+          "restrictedAir": false
+        },
+        {
+          "itemType": "station.kiln",
+          "assetId": "station.kiln",
+          "mode": "processing",
+          "heatLimit": 2,
+          "restrictedAir": true
+        },
+        {
+          "itemType": "station.loom",
+          "assetId": "station.loom",
+          "mode": "hands_on",
+          "heatLimit": 0,
+          "restrictedAir": false
+        },
+        {
+          "itemType": "station.mill",
+          "assetId": "station.mill",
+          "mode": "hands_on",
+          "heatLimit": 0,
+          "restrictedAir": false
+        },
+        {
+          "itemType": "station.still",
+          "assetId": "station.still",
+          "mode": "processing",
+          "heatLimit": 0,
+          "restrictedAir": false
+        }
+      ],
+      "objects": [
+        {
+          "itemType": "station.workbench",
+          "assetId": "station.workbench",
+          "kind": "furniture",
+          "affordances": [
+            "inspect",
+            "craft"
+          ]
+        },
+        {
+          "itemType": "station.kiln",
+          "assetId": "station.kiln",
+          "kind": "furniture",
+          "affordances": [
+            "inspect",
+            "craft"
+          ]
+        },
+        {
+          "itemType": "station.loom",
+          "assetId": "station.loom",
+          "kind": "furniture",
+          "affordances": [
+            "inspect",
+            "craft"
+          ]
+        },
+        {
+          "itemType": "station.mill",
+          "assetId": "station.mill",
+          "kind": "furniture",
+          "affordances": [
+            "inspect",
+            "craft"
+          ]
+        },
+        {
+          "itemType": "station.still",
+          "assetId": "station.still",
+          "kind": "furniture",
+          "affordances": [
+            "inspect",
+            "craft"
+          ]
+        },
+        {
+          "itemType": "furniture.stool",
+          "assetId": "furniture.stool",
+          "kind": "furniture",
+          "affordances": [
+            "inspect",
+            "rest"
+          ]
+        },
+        {
+          "itemType": "furniture.window",
+          "assetId": "furniture.window",
+          "kind": "furniture",
+          "affordances": [
+            "inspect"
+          ],
+          "transmissionPermille": 500
+        },
+        {
+          "itemType": "material.torch",
+          "assetId": "material.torch",
+          "kind": "prop",
+          "affordances": [
+            "inspect"
+          ],
+          "lightPermille": 300,
+          "lightRadiusMm": 3000
+        },
+        {
+          "itemType": "material.candle",
+          "assetId": "material.candle",
+          "kind": "prop",
+          "affordances": [
+            "inspect"
+          ],
+          "lightPermille": 150,
+          "lightRadiusMm": 1500
+        },
+        {
+          "itemType": "material.dyed_cloth",
+          "assetId": "furniture.hanging",
+          "kind": "furniture",
+          "affordances": [
+            "inspect"
+          ]
+        },
+        {
+          "itemType": "furniture.print",
+          "assetId": "furniture.print",
+          "kind": "furniture",
+          "affordances": [
+            "inspect"
+          ]
+        }
+      ]
     },
     "recipes": [
       {
@@ -10582,22 +11455,6 @@ export const WorldManifestFixtures: Readonly<Record<string, T.WorldManifest>> = 
         "outputs": [
           {
             "itemType": "block.cut_stone",
-            "quantity": 1
-          }
-        ],
-        "durationMillis": 2000
-      },
-      {
-        "recipeId": "recipe.brick",
-        "inputs": [
-          {
-            "itemType": "block.clay",
-            "quantity": 1
-          }
-        ],
-        "outputs": [
-          {
-            "itemType": "block.brick",
             "quantity": 1
           }
         ],
@@ -10666,6 +11523,1065 @@ export const WorldManifestFixtures: Readonly<Record<string, T.WorldManifest>> = 
         "outputs": [
           {
             "itemType": "block.iron_mosaic",
+            "quantity": 1
+          }
+        ],
+        "durationMillis": 2000
+      },
+      {
+        "recipeId": "recipe.knife",
+        "inputs": [
+          {
+            "itemType": "block.stone",
+            "quantity": 1
+          },
+          {
+            "itemType": "material.twig",
+            "quantity": 1
+          }
+        ],
+        "outputs": [
+          {
+            "itemType": "tool.knife",
+            "quantity": 1
+          }
+        ],
+        "durationMillis": 2000
+      },
+      {
+        "recipeId": "recipe.workbench",
+        "inputs": [
+          {
+            "itemType": "block.plank",
+            "quantity": 4
+          }
+        ],
+        "outputs": [
+          {
+            "itemType": "station.workbench",
+            "quantity": 1
+          }
+        ],
+        "durationMillis": 5000,
+        "toolItemType": "tool.knife"
+      },
+      {
+        "recipeId": "recipe.kiln",
+        "inputs": [
+          {
+            "itemType": "block.stone",
+            "quantity": 2
+          },
+          {
+            "itemType": "block.clay",
+            "quantity": 2
+          }
+        ],
+        "outputs": [
+          {
+            "itemType": "station.kiln",
+            "quantity": 1
+          }
+        ],
+        "durationMillis": 5000,
+        "stationAssetId": "station.workbench"
+      },
+      {
+        "recipeId": "recipe.loom",
+        "inputs": [
+          {
+            "itemType": "block.plank",
+            "quantity": 4
+          },
+          {
+            "itemType": "material.twig",
+            "quantity": 2
+          }
+        ],
+        "outputs": [
+          {
+            "itemType": "station.loom",
+            "quantity": 1
+          }
+        ],
+        "durationMillis": 5000,
+        "stationAssetId": "station.workbench"
+      },
+      {
+        "recipeId": "recipe.mill",
+        "inputs": [
+          {
+            "itemType": "block.stone",
+            "quantity": 2
+          },
+          {
+            "itemType": "block.plank",
+            "quantity": 2
+          },
+          {
+            "itemType": "material.rope",
+            "quantity": 1
+          }
+        ],
+        "outputs": [
+          {
+            "itemType": "station.mill",
+            "quantity": 1
+          }
+        ],
+        "durationMillis": 5000,
+        "stationAssetId": "station.workbench"
+      },
+      {
+        "recipeId": "recipe.still",
+        "inputs": [
+          {
+            "itemType": "block.clay",
+            "quantity": 2
+          },
+          {
+            "itemType": "block.plank",
+            "quantity": 2
+          }
+        ],
+        "outputs": [
+          {
+            "itemType": "station.still",
+            "quantity": 1
+          }
+        ],
+        "durationMillis": 5000,
+        "stationAssetId": "station.workbench"
+      },
+      {
+        "recipeId": "recipe.spade",
+        "inputs": [
+          {
+            "itemType": "block.stone",
+            "quantity": 1
+          },
+          {
+            "itemType": "block.plank",
+            "quantity": 1
+          }
+        ],
+        "outputs": [
+          {
+            "itemType": "tool.spade",
+            "quantity": 1
+          }
+        ],
+        "durationMillis": 4000,
+        "stationAssetId": "station.workbench"
+      },
+      {
+        "recipeId": "recipe.axe",
+        "inputs": [
+          {
+            "itemType": "material.iron_ingot",
+            "quantity": 1
+          },
+          {
+            "itemType": "block.plank",
+            "quantity": 1
+          }
+        ],
+        "outputs": [
+          {
+            "itemType": "tool.axe",
+            "quantity": 1
+          }
+        ],
+        "durationMillis": 4000,
+        "stationAssetId": "station.workbench"
+      },
+      {
+        "recipeId": "recipe.pick",
+        "inputs": [
+          {
+            "itemType": "material.iron_ingot",
+            "quantity": 1
+          },
+          {
+            "itemType": "block.plank",
+            "quantity": 1
+          }
+        ],
+        "outputs": [
+          {
+            "itemType": "tool.pick",
+            "quantity": 1
+          }
+        ],
+        "durationMillis": 4000,
+        "stationAssetId": "station.workbench"
+      },
+      {
+        "recipeId": "recipe.stool",
+        "inputs": [
+          {
+            "itemType": "block.plank",
+            "quantity": 4
+          },
+          {
+            "itemType": "material.twig",
+            "quantity": 2
+          }
+        ],
+        "outputs": [
+          {
+            "itemType": "furniture.stool",
+            "quantity": 1
+          }
+        ],
+        "durationMillis": 2000,
+        "stationAssetId": "station.workbench"
+      },
+      {
+        "recipeId": "recipe.glued_stool",
+        "inputs": [
+          {
+            "itemType": "block.plank",
+            "quantity": 4
+          },
+          {
+            "itemType": "material.glue",
+            "quantity": 1
+          }
+        ],
+        "outputs": [
+          {
+            "itemType": "furniture.stool",
+            "quantity": 1
+          }
+        ],
+        "durationMillis": 2000,
+        "stationAssetId": "station.workbench"
+      },
+      {
+        "recipeId": "recipe.wet_clay",
+        "inputs": [
+          {
+            "itemType": "block.clay",
+            "quantity": 1
+          },
+          {
+            "itemType": "material.water",
+            "quantity": 1
+          }
+        ],
+        "outputs": [
+          {
+            "itemType": "material.wet_clay",
+            "quantity": 1
+          }
+        ],
+        "durationMillis": 2000
+      },
+      {
+        "recipeId": "recipe.fire_brick",
+        "inputs": [
+          {
+            "itemType": "material.wet_clay",
+            "quantity": 1
+          },
+          {
+            "itemType": "material.twig",
+            "quantity": 2
+          }
+        ],
+        "outputs": [
+          {
+            "itemType": "block.brick",
+            "quantity": 1
+          }
+        ],
+        "durationMillis": 2000,
+        "stationAssetId": "station.kiln",
+        "fuelItemType": "material.twig",
+        "heatRequired": 1,
+        "restrictedAir": false,
+        "processMillis": 60000
+      },
+      {
+        "recipeId": "recipe.brick_plank",
+        "inputs": [
+          {
+            "itemType": "material.wet_clay",
+            "quantity": 1
+          },
+          {
+            "itemType": "block.plank",
+            "quantity": 1
+          }
+        ],
+        "outputs": [
+          {
+            "itemType": "block.brick",
+            "quantity": 1
+          }
+        ],
+        "durationMillis": 2000,
+        "stationAssetId": "station.kiln",
+        "fuelItemType": "block.plank",
+        "heatRequired": 1,
+        "processMillis": 60000
+      },
+      {
+        "recipeId": "recipe.bread_twig",
+        "inputs": [
+          {
+            "itemType": "material.flour",
+            "quantity": 1
+          },
+          {
+            "itemType": "material.water",
+            "quantity": 1
+          },
+          {
+            "itemType": "material.twig",
+            "quantity": 2
+          }
+        ],
+        "outputs": [
+          {
+            "itemType": "food.bread",
+            "quantity": 1
+          }
+        ],
+        "durationMillis": 2000,
+        "stationAssetId": "station.kiln",
+        "fuelItemType": "material.twig",
+        "heatRequired": 1,
+        "processMillis": 60000
+      },
+      {
+        "recipeId": "recipe.bread_plank",
+        "inputs": [
+          {
+            "itemType": "material.flour",
+            "quantity": 1
+          },
+          {
+            "itemType": "material.water",
+            "quantity": 1
+          },
+          {
+            "itemType": "block.plank",
+            "quantity": 1
+          }
+        ],
+        "outputs": [
+          {
+            "itemType": "food.bread",
+            "quantity": 1
+          }
+        ],
+        "durationMillis": 2000,
+        "stationAssetId": "station.kiln",
+        "fuelItemType": "block.plank",
+        "heatRequired": 1,
+        "processMillis": 60000
+      },
+      {
+        "recipeId": "recipe.charcoal_twig",
+        "inputs": [
+          {
+            "itemType": "block.log",
+            "quantity": 1
+          },
+          {
+            "itemType": "material.twig",
+            "quantity": 2
+          }
+        ],
+        "outputs": [
+          {
+            "itemType": "material.charcoal",
+            "quantity": 1
+          }
+        ],
+        "durationMillis": 2000,
+        "stationAssetId": "station.kiln",
+        "fuelItemType": "material.twig",
+        "heatRequired": 1,
+        "restrictedAir": true,
+        "processMillis": 60000
+      },
+      {
+        "recipeId": "recipe.charcoal_plank",
+        "inputs": [
+          {
+            "itemType": "block.log",
+            "quantity": 1
+          },
+          {
+            "itemType": "block.plank",
+            "quantity": 1
+          }
+        ],
+        "outputs": [
+          {
+            "itemType": "material.charcoal",
+            "quantity": 1
+          }
+        ],
+        "durationMillis": 2000,
+        "stationAssetId": "station.kiln",
+        "fuelItemType": "block.plank",
+        "heatRequired": 1,
+        "restrictedAir": true,
+        "processMillis": 60000
+      },
+      {
+        "recipeId": "recipe.glue_twig",
+        "inputs": [
+          {
+            "itemType": "material.sap",
+            "quantity": 1
+          },
+          {
+            "itemType": "material.twig",
+            "quantity": 2
+          }
+        ],
+        "outputs": [
+          {
+            "itemType": "material.glue",
+            "quantity": 1
+          }
+        ],
+        "durationMillis": 2000,
+        "stationAssetId": "station.kiln",
+        "fuelItemType": "material.twig",
+        "heatRequired": 1,
+        "processMillis": 60000
+      },
+      {
+        "recipeId": "recipe.glue_plank",
+        "inputs": [
+          {
+            "itemType": "material.sap",
+            "quantity": 1
+          },
+          {
+            "itemType": "block.plank",
+            "quantity": 1
+          }
+        ],
+        "outputs": [
+          {
+            "itemType": "material.glue",
+            "quantity": 1
+          }
+        ],
+        "durationMillis": 2000,
+        "stationAssetId": "station.kiln",
+        "fuelItemType": "block.plank",
+        "heatRequired": 1,
+        "processMillis": 60000
+      },
+      {
+        "recipeId": "recipe.glass_charcoal",
+        "inputs": [
+          {
+            "itemType": "block.sand",
+            "quantity": 1
+          },
+          {
+            "itemType": "material.charcoal",
+            "quantity": 1
+          }
+        ],
+        "outputs": [
+          {
+            "itemType": "material.glass",
+            "quantity": 1
+          }
+        ],
+        "durationMillis": 2000,
+        "stationAssetId": "station.kiln",
+        "fuelItemType": "material.charcoal",
+        "heatRequired": 2,
+        "processMillis": 120000
+      },
+      {
+        "recipeId": "recipe.glass_coal",
+        "inputs": [
+          {
+            "itemType": "block.sand",
+            "quantity": 1
+          },
+          {
+            "itemType": "block.coal",
+            "quantity": 1
+          }
+        ],
+        "outputs": [
+          {
+            "itemType": "material.glass",
+            "quantity": 1
+          }
+        ],
+        "durationMillis": 2000,
+        "stationAssetId": "station.kiln",
+        "fuelItemType": "block.coal",
+        "heatRequired": 2,
+        "processMillis": 120000
+      },
+      {
+        "recipeId": "recipe.iron_ingot_charcoal",
+        "inputs": [
+          {
+            "itemType": "block.iron_ore",
+            "quantity": 1
+          },
+          {
+            "itemType": "material.charcoal",
+            "quantity": 1
+          }
+        ],
+        "outputs": [
+          {
+            "itemType": "material.iron_ingot",
+            "quantity": 1
+          }
+        ],
+        "durationMillis": 2000,
+        "stationAssetId": "station.kiln",
+        "fuelItemType": "material.charcoal",
+        "heatRequired": 2,
+        "processMillis": 120000
+      },
+      {
+        "recipeId": "recipe.iron_ingot_coal",
+        "inputs": [
+          {
+            "itemType": "block.iron_ore",
+            "quantity": 1
+          },
+          {
+            "itemType": "block.coal",
+            "quantity": 1
+          }
+        ],
+        "outputs": [
+          {
+            "itemType": "material.iron_ingot",
+            "quantity": 1
+          }
+        ],
+        "durationMillis": 2000,
+        "stationAssetId": "station.kiln",
+        "fuelItemType": "block.coal",
+        "heatRequired": 2,
+        "processMillis": 120000
+      },
+      {
+        "recipeId": "recipe.mortar",
+        "inputs": [
+          {
+            "itemType": "block.sand",
+            "quantity": 1
+          },
+          {
+            "itemType": "block.clay",
+            "quantity": 1
+          },
+          {
+            "itemType": "material.water",
+            "quantity": 1
+          }
+        ],
+        "outputs": [
+          {
+            "itemType": "material.mortar",
+            "quantity": 1
+          }
+        ],
+        "durationMillis": 2000
+      },
+      {
+        "recipeId": "recipe.brick_wall",
+        "inputs": [
+          {
+            "itemType": "block.brick",
+            "quantity": 4
+          },
+          {
+            "itemType": "material.mortar",
+            "quantity": 1
+          }
+        ],
+        "outputs": [
+          {
+            "itemType": "block.brick_wall",
+            "quantity": 1
+          }
+        ],
+        "durationMillis": 2000
+      },
+      {
+        "recipeId": "recipe.stone_wall",
+        "inputs": [
+          {
+            "itemType": "block.cobble",
+            "quantity": 2
+          },
+          {
+            "itemType": "material.mortar",
+            "quantity": 1
+          }
+        ],
+        "outputs": [
+          {
+            "itemType": "block.stone_wall",
+            "quantity": 1
+          }
+        ],
+        "durationMillis": 2000
+      },
+      {
+        "recipeId": "recipe.glued_stone_wall",
+        "inputs": [
+          {
+            "itemType": "block.cobble",
+            "quantity": 2
+          },
+          {
+            "itemType": "material.glue",
+            "quantity": 1
+          }
+        ],
+        "outputs": [
+          {
+            "itemType": "block.stone_wall",
+            "quantity": 1
+          }
+        ],
+        "durationMillis": 2000
+      },
+      {
+        "recipeId": "recipe.window",
+        "inputs": [
+          {
+            "itemType": "material.glass",
+            "quantity": 1
+          },
+          {
+            "itemType": "block.plank",
+            "quantity": 1
+          }
+        ],
+        "outputs": [
+          {
+            "itemType": "furniture.window",
+            "quantity": 1
+          }
+        ],
+        "durationMillis": 2000,
+        "stationAssetId": "station.workbench",
+        "minLightPermille": 100
+      },
+      {
+        "recipeId": "recipe.thatch_roof",
+        "inputs": [
+          {
+            "itemType": "block.thatch",
+            "quantity": 4
+          },
+          {
+            "itemType": "material.rope",
+            "quantity": 1
+          }
+        ],
+        "outputs": [
+          {
+            "itemType": "block.thatch_roof",
+            "quantity": 1
+          }
+        ],
+        "durationMillis": 2000
+      },
+      {
+        "recipeId": "recipe.thread",
+        "inputs": [
+          {
+            "itemType": "material.flax_fibre",
+            "quantity": 1
+          }
+        ],
+        "outputs": [
+          {
+            "itemType": "material.thread",
+            "quantity": 1
+          }
+        ],
+        "durationMillis": 2000,
+        "stationAssetId": "station.loom"
+      },
+      {
+        "recipeId": "recipe.cloth",
+        "inputs": [
+          {
+            "itemType": "material.thread",
+            "quantity": 1
+          }
+        ],
+        "outputs": [
+          {
+            "itemType": "material.cloth",
+            "quantity": 1
+          }
+        ],
+        "durationMillis": 2000,
+        "stationAssetId": "station.loom",
+        "minLightPermille": 100
+      },
+      {
+        "recipeId": "recipe.bag",
+        "inputs": [
+          {
+            "itemType": "material.cloth",
+            "quantity": 2
+          },
+          {
+            "itemType": "material.rope",
+            "quantity": 1
+          }
+        ],
+        "outputs": [
+          {
+            "itemType": "item.bag",
+            "quantity": 1
+          }
+        ],
+        "durationMillis": 2000,
+        "stationAssetId": "station.loom"
+      },
+      {
+        "recipeId": "recipe.flax_rope",
+        "inputs": [
+          {
+            "itemType": "material.flax_fibre",
+            "quantity": 3
+          }
+        ],
+        "outputs": [
+          {
+            "itemType": "material.rope",
+            "quantity": 1
+          }
+        ],
+        "durationMillis": 2000
+      },
+      {
+        "recipeId": "recipe.reed_rope",
+        "inputs": [
+          {
+            "itemType": "material.reed",
+            "quantity": 3
+          }
+        ],
+        "outputs": [
+          {
+            "itemType": "material.rope",
+            "quantity": 1
+          }
+        ],
+        "durationMillis": 2000
+      },
+      {
+        "recipeId": "recipe.flour",
+        "inputs": [
+          {
+            "itemType": "material.wheat",
+            "quantity": 1
+          }
+        ],
+        "outputs": [
+          {
+            "itemType": "material.flour",
+            "quantity": 1
+          }
+        ],
+        "durationMillis": 2000,
+        "stationAssetId": "station.mill"
+      },
+      {
+        "recipeId": "recipe.juice",
+        "inputs": [
+          {
+            "itemType": "food.berry",
+            "quantity": 3
+          },
+          {
+            "itemType": "material.water",
+            "quantity": 1
+          }
+        ],
+        "outputs": [
+          {
+            "itemType": "food.juice",
+            "quantity": 1
+          }
+        ],
+        "durationMillis": 2000
+      },
+      {
+        "recipeId": "recipe.fermented_drink",
+        "inputs": [
+          {
+            "itemType": "food.juice",
+            "quantity": 1
+          }
+        ],
+        "outputs": [
+          {
+            "itemType": "food.fermented_drink",
+            "quantity": 1
+          }
+        ],
+        "durationMillis": 2000,
+        "stationAssetId": "station.still",
+        "processMillis": 43200000
+      },
+      {
+        "recipeId": "recipe.torch",
+        "inputs": [
+          {
+            "itemType": "material.sap",
+            "quantity": 1
+          },
+          {
+            "itemType": "material.flax_fibre",
+            "quantity": 1
+          }
+        ],
+        "outputs": [
+          {
+            "itemType": "material.torch",
+            "quantity": 1
+          }
+        ],
+        "durationMillis": 2000
+      },
+      {
+        "recipeId": "recipe.dye",
+        "inputs": [
+          {
+            "itemType": "material.mushroom",
+            "quantity": 1
+          },
+          {
+            "itemType": "material.herb",
+            "quantity": 1
+          }
+        ],
+        "outputs": [
+          {
+            "itemType": "material.dye",
+            "quantity": 2
+          }
+        ],
+        "durationMillis": 2000
+      },
+      {
+        "recipeId": "recipe.dyed_cloth",
+        "inputs": [
+          {
+            "itemType": "material.cloth",
+            "quantity": 1
+          },
+          {
+            "itemType": "material.dye",
+            "quantity": 1
+          }
+        ],
+        "outputs": [
+          {
+            "itemType": "material.dyed_cloth",
+            "quantity": 1
+          }
+        ],
+        "durationMillis": 2000,
+        "stationAssetId": "station.workbench"
+      },
+      {
+        "recipeId": "recipe.dyed_plank",
+        "inputs": [
+          {
+            "itemType": "block.plank",
+            "quantity": 1
+          },
+          {
+            "itemType": "material.dye",
+            "quantity": 1
+          }
+        ],
+        "outputs": [
+          {
+            "itemType": "block.dyed_plank",
+            "quantity": 1
+          }
+        ],
+        "durationMillis": 2000,
+        "stationAssetId": "station.workbench"
+      },
+      {
+        "recipeId": "recipe.daub",
+        "inputs": [
+          {
+            "itemType": "material.mud",
+            "quantity": 1
+          },
+          {
+            "itemType": "material.reed",
+            "quantity": 1
+          }
+        ],
+        "outputs": [
+          {
+            "itemType": "material.daub",
+            "quantity": 1
+          }
+        ],
+        "durationMillis": 2000
+      },
+      {
+        "recipeId": "recipe.wattle_wall",
+        "inputs": [
+          {
+            "itemType": "material.daub",
+            "quantity": 1
+          },
+          {
+            "itemType": "block.plank",
+            "quantity": 1
+          }
+        ],
+        "outputs": [
+          {
+            "itemType": "block.wattle_wall",
+            "quantity": 1
+          }
+        ],
+        "durationMillis": 2000
+      },
+      {
+        "recipeId": "recipe.paper",
+        "inputs": [
+          {
+            "itemType": "material.bark",
+            "quantity": 1
+          },
+          {
+            "itemType": "material.water",
+            "quantity": 1
+          }
+        ],
+        "outputs": [
+          {
+            "itemType": "material.paper",
+            "quantity": 1
+          }
+        ],
+        "durationMillis": 2000,
+        "stationAssetId": "station.workbench"
+      },
+      {
+        "recipeId": "recipe.print",
+        "inputs": [
+          {
+            "itemType": "material.paper",
+            "quantity": 1
+          },
+          {
+            "itemType": "material.dye",
+            "quantity": 1
+          }
+        ],
+        "outputs": [
+          {
+            "itemType": "furniture.print",
+            "quantity": 1
+          }
+        ],
+        "durationMillis": 2000,
+        "stationAssetId": "station.workbench"
+      },
+      {
+        "recipeId": "recipe.candle",
+        "inputs": [
+          {
+            "itemType": "material.resin",
+            "quantity": 1
+          },
+          {
+            "itemType": "material.thread",
+            "quantity": 1
+          }
+        ],
+        "outputs": [
+          {
+            "itemType": "material.candle",
+            "quantity": 1
+          }
+        ],
+        "durationMillis": 2000,
+        "stationAssetId": "station.workbench"
+      },
+      {
+        "recipeId": "recipe.twigs",
+        "inputs": [
+          {
+            "itemType": "material.sapling",
+            "quantity": 1
+          }
+        ],
+        "outputs": [
+          {
+            "itemType": "material.twig",
+            "quantity": 2
+          }
+        ],
+        "durationMillis": 2000
+      },
+      {
+        "recipeId": "recipe.salted_nut",
+        "inputs": [
+          {
+            "itemType": "block.salt",
+            "quantity": 1
+          },
+          {
+            "itemType": "food.nut",
+            "quantity": 1
+          }
+        ],
+        "outputs": [
+          {
+            "itemType": "food.salted_nut",
+            "quantity": 1
+          }
+        ],
+        "durationMillis": 2000
+      },
+      {
+        "recipeId": "recipe.yellow_tile",
+        "inputs": [
+          {
+            "itemType": "block.sulfur",
+            "quantity": 1
+          },
+          {
+            "itemType": "block.clay_tile",
+            "quantity": 1
+          }
+        ],
+        "outputs": [
+          {
+            "itemType": "block.yellow_tile",
             "quantity": 1
           }
         ],

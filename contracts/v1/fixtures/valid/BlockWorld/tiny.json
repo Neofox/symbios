@@ -56,7 +56,13 @@
     "coal",
     "iron_ore",
     "gemstone",
-    "iron_mosaic"
+    "iron_mosaic",
+    "brick_wall",
+    "stone_wall",
+    "thatch_roof",
+    "wattle_wall",
+    "dyed_plank",
+    "yellow_tile"
   ],
   "chunks": [
     {

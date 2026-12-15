@@ -968,6 +968,10 @@
       "targetEntityIds": []
     },
     {
+      "kind": "plant",
+      "targetEntityIds": []
+    },
+    {
       "kind": "wait",
       "targetEntityIds": []
     },

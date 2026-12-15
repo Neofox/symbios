@@ -21794,7 +21794,13 @@
      "coal",
      "iron_ore",
      "gemstone",
-     "iron_mosaic"
+     "iron_mosaic",
+     "brick_wall",
+     "stone_wall",
+     "thatch_roof",
+     "wattle_wall",
+     "dyed_plank",
+     "yellow_tile"
     ],
     "chunks": [
      {
@@ -21942,7 +21948,13 @@
      "coal",
      "iron_ore",
      "gemstone",
-     "iron_mosaic"
+     "iron_mosaic",
+     "brick_wall",
+     "stone_wall",
+     "thatch_roof",
+     "wattle_wall",
+     "dyed_plank",
+     "yellow_tile"
     ],
     "chunks": [
      {
@@ -22107,7 +22119,13 @@
      "coal",
      "iron_ore",
      "gemstone",
-     "iron_mosaic"
+     "iron_mosaic",
+     "brick_wall",
+     "stone_wall",
+     "thatch_roof",
+     "wattle_wall",
+     "dyed_plank",
+     "yellow_tile"
     ],
     "chunks": [
      {
@@ -22279,7 +22297,13 @@
      "coal",
      "iron_ore",
      "gemstone",
-     "iron_mosaic"
+     "iron_mosaic",
+     "brick_wall",
+     "stone_wall",
+     "thatch_roof",
+     "wattle_wall",
+     "dyed_plank",
+     "yellow_tile"
     ],
     "chunks": [
      {
@@ -22478,7 +22502,13 @@
      "coal",
      "iron_ore",
      "gemstone",
-     "iron_mosaic"
+     "iron_mosaic",
+     "brick_wall",
+     "stone_wall",
+     "thatch_roof",
+     "wattle_wall",
+     "dyed_plank",
+     "yellow_tile"
     ],
     "chunks": [
      {
@@ -22622,7 +22652,13 @@
      "coal",
      "iron_ore",
      "gemstone",
-     "iron_mosaic"
+     "iron_mosaic",
+     "brick_wall",
+     "stone_wall",
+     "thatch_roof",
+     "wattle_wall",
+     "dyed_plank",
+     "yellow_tile"
     ],
     "chunks": [
      {
@@ -22770,7 +22806,13 @@
      "coal",
      "iron_ore",
      "gemstone",
-     "iron_mosaic"
+     "iron_mosaic",
+     "brick_wall",
+     "stone_wall",
+     "thatch_roof",
+     "wattle_wall",
+     "dyed_plank",
+     "yellow_tile"
     ],
     "chunks": [
      {
@@ -22969,7 +23011,13 @@
      "coal",
      "iron_ore",
      "gemstone",
-     "iron_mosaic"
+     "iron_mosaic",
+     "brick_wall",
+     "stone_wall",
+     "thatch_roof",
+     "wattle_wall",
+     "dyed_plank",
+     "yellow_tile"
     ],
     "chunks": [
      {
@@ -23109,14 +23157,20 @@
      "iron_ore",
      "gemstone",
      "iron_mosaic",
+     "brick_wall",
+     "stone_wall",
+     "thatch_roof",
+     "wattle_wall",
+     "dyed_plank",
+     "yellow_tile",
      "test_slurry"
     ],
     "chunks": [
      {
       "i": 0,
       "revision": 0,
-      "fingerprint": "811f391956b9ddcd",
-      "data": "AQAAAQ0ARAUJAAgADQAIAAkACAANAAgACQAIAA0ACAAJAAgADQCEAAkARAASAAgACQAIABIACAAJAAgAEgAIAAkACAASAAgACQCEAAMARAACAAQAKAAEAAMACAACAAQAKAAEAAMACAACAAQAKAAEAAMACAACAAQAKAAEAAMAhAAAAAAH",
+      "fingerprint": "f23014d2b10dfa2b",
+      "data": "AQAAAQ0ARAUJAAgADQAIAAkACAANAAgACQAIAA0ACAAJAAgADQCEAAkARAASAAgACQAIABIACAAJAAgAEgAIAAkACAASAAgACQCEAAMARAACAAQALgAEAAMACAACAAQALgAEAAMACAACAAQALgAEAAMACAACAAQALgAEAAMAhAAAAAAH",
       "wet": "AABEBwEABAAAAAwAAQAEAAAADAABAAQAAAAMAAEABAAAALwAAQAEAAAACwABAAEAAAAPAAEAAQAAAA8AAQABAAAADwABAAEAAAAQAAEABAAAAHgH"
      },
      {
@@ -23167,7 +23221,7 @@
     "props": [],
     "plants": [],
     "scatterSeed": 12345,
-    "fingerprint": "0b075092ca6c7ae0"
+    "fingerprint": "2f3f1fa56e1d213d"
    },
    "rulesVolume": {
     "origin": {
@@ -23184,12 +23238,12 @@
     "chunkSize": 16
    },
    "chunkFingerprints": [
-    "811f391956b9ddcd",
+    "f23014d2b10dfa2b",
     "09386faeaabe7507",
     "09386faeaabe7507",
     "09386faeaabe7507"
    ],
-   "worldFingerprint": "0b075092ca6c7ae0",
+   "worldFingerprint": "2f3f1fa56e1d213d",
    "omitted": [],
    "extraMaterials": [
     {
@@ -23268,7 +23322,13 @@
      "coal",
      "iron_ore",
      "gemstone",
-     "iron_mosaic"
+     "iron_mosaic",
+     "brick_wall",
+     "stone_wall",
+     "thatch_roof",
+     "wattle_wall",
+     "dyed_plank",
+     "yellow_tile"
     ],
     "chunks": [
      {
@@ -23401,7 +23461,13 @@
      "coal",
      "iron_ore",
      "gemstone",
-     "iron_mosaic"
+     "iron_mosaic",
+     "brick_wall",
+     "stone_wall",
+     "thatch_roof",
+     "wattle_wall",
+     "dyed_plank",
+     "yellow_tile"
     ],
     "chunks": [
      {
@@ -24409,7 +24475,13 @@
      "coal",
      "iron_ore",
      "gemstone",
-     "iron_mosaic"
+     "iron_mosaic",
+     "brick_wall",
+     "stone_wall",
+     "thatch_roof",
+     "wattle_wall",
+     "dyed_plank",
+     "yellow_tile"
     ],
     "chunks": [
      {
@@ -24548,7 +24620,13 @@
      "coal",
      "iron_ore",
      "gemstone",
-     "iron_mosaic"
+     "iron_mosaic",
+     "brick_wall",
+     "stone_wall",
+     "thatch_roof",
+     "wattle_wall",
+     "dyed_plank",
+     "yellow_tile"
     ],
     "chunks": [
      {
@@ -24687,7 +24765,13 @@
      "coal",
      "iron_ore",
      "gemstone",
-     "iron_mosaic"
+     "iron_mosaic",
+     "brick_wall",
+     "stone_wall",
+     "thatch_roof",
+     "wattle_wall",
+     "dyed_plank",
+     "yellow_tile"
     ],
     "chunks": [
      {
@@ -24826,7 +24910,13 @@
      "coal",
      "iron_ore",
      "gemstone",
-     "iron_mosaic"
+     "iron_mosaic",
+     "brick_wall",
+     "stone_wall",
+     "thatch_roof",
+     "wattle_wall",
+     "dyed_plank",
+     "yellow_tile"
     ],
     "chunks": [
      {
@@ -24965,7 +25055,13 @@
      "coal",
      "iron_ore",
      "gemstone",
-     "iron_mosaic"
+     "iron_mosaic",
+     "brick_wall",
+     "stone_wall",
+     "thatch_roof",
+     "wattle_wall",
+     "dyed_plank",
+     "yellow_tile"
     ],
     "chunks": [
      {
@@ -25105,7 +25201,13 @@
      "coal",
      "iron_ore",
      "gemstone",
-     "iron_mosaic"
+     "iron_mosaic",
+     "brick_wall",
+     "stone_wall",
+     "thatch_roof",
+     "wattle_wall",
+     "dyed_plank",
+     "yellow_tile"
     ],
     "chunks": [
      {
@@ -25185,7 +25287,7 @@
   },
   {
    "name": "materials differ in length",
-   "want": "materials has 39 entries, the rules have 40",
+   "want": "materials has 45 entries, the rules have 46",
    "world": {
     "format": 2,
     "worldId": "wld_vectors",
@@ -25243,7 +25345,13 @@
      "sulfur",
      "coal",
      "iron_ore",
-     "gemstone"
+     "gemstone",
+     "iron_mosaic",
+     "brick_wall",
+     "stone_wall",
+     "thatch_roof",
+     "wattle_wall",
+     "dyed_plank"
     ],
     "chunks": [
      {
@@ -25382,7 +25490,13 @@
      "coal",
      "iron_ore",
      "gemstone",
-     "iron_mosaic"
+     "iron_mosaic",
+     "brick_wall",
+     "stone_wall",
+     "thatch_roof",
+     "wattle_wall",
+     "dyed_plank",
+     "yellow_tile"
     ],
     "chunks": [
      {
@@ -25521,7 +25635,13 @@
      "coal",
      "iron_ore",
      "gemstone",
-     "iron_mosaic"
+     "iron_mosaic",
+     "brick_wall",
+     "stone_wall",
+     "thatch_roof",
+     "wattle_wall",
+     "dyed_plank",
+     "yellow_tile"
     ],
     "chunks": [
      {
@@ -25660,7 +25780,13 @@
      "coal",
      "iron_ore",
      "gemstone",
-     "iron_mosaic"
+     "iron_mosaic",
+     "brick_wall",
+     "stone_wall",
+     "thatch_roof",
+     "wattle_wall",
+     "dyed_plank",
+     "yellow_tile"
     ],
     "chunks": [
      {
@@ -25799,7 +25925,13 @@
      "coal",
      "iron_ore",
      "gemstone",
-     "iron_mosaic"
+     "iron_mosaic",
+     "brick_wall",
+     "stone_wall",
+     "thatch_roof",
+     "wattle_wall",
+     "dyed_plank",
+     "yellow_tile"
     ],
     "chunks": [
      {
@@ -25938,7 +26070,13 @@
      "coal",
      "iron_ore",
      "gemstone",
-     "iron_mosaic"
+     "iron_mosaic",
+     "brick_wall",
+     "stone_wall",
+     "thatch_roof",
+     "wattle_wall",
+     "dyed_plank",
+     "yellow_tile"
     ],
     "chunks": [
      {
@@ -26077,7 +26215,13 @@
      "coal",
      "iron_ore",
      "gemstone",
-     "iron_mosaic"
+     "iron_mosaic",
+     "brick_wall",
+     "stone_wall",
+     "thatch_roof",
+     "wattle_wall",
+     "dyed_plank",
+     "yellow_tile"
     ],
     "chunks": [
      {
@@ -26216,7 +26360,13 @@
      "coal",
      "iron_ore",
      "gemstone",
-     "iron_mosaic"
+     "iron_mosaic",
+     "brick_wall",
+     "stone_wall",
+     "thatch_roof",
+     "wattle_wall",
+     "dyed_plank",
+     "yellow_tile"
     ],
     "chunks": [
      {
@@ -26296,7 +26446,7 @@
   },
   {
    "name": "chunk with a material outside the table",
-   "want": "chunk 3: data: run 0: material 40 is outside the table of 40",
+   "want": "chunk 3: data: run 0: material 46 is outside the table of 46",
    "world": {
     "format": 2,
     "worldId": "wld_vectors",
@@ -26355,7 +26505,13 @@
      "coal",
      "iron_ore",
      "gemstone",
-     "iron_mosaic"
+     "iron_mosaic",
+     "brick_wall",
+     "stone_wall",
+     "thatch_roof",
+     "wattle_wall",
+     "dyed_plank",
+     "yellow_tile"
     ],
     "chunks": [
      {
@@ -26376,7 +26532,7 @@
       "i": 3,
       "revision": 1,
       "fingerprint": "09386faeaabe7507",
-      "data": "KAAAEA=="
+      "data": "LgAAEA=="
      }
     ],
     "water": [
@@ -26494,7 +26650,13 @@
      "coal",
      "iron_ore",
      "gemstone",
-     "iron_mosaic"
+     "iron_mosaic",
+     "brick_wall",
+     "stone_wall",
+     "thatch_roof",
+     "wattle_wall",
+     "dyed_plank",
+     "yellow_tile"
     ],
     "chunks": [
      {
@@ -26633,7 +26795,13 @@
      "coal",
      "iron_ore",
      "gemstone",
-     "iron_mosaic"
+     "iron_mosaic",
+     "brick_wall",
+     "stone_wall",
+     "thatch_roof",
+     "wattle_wall",
+     "dyed_plank",
+     "yellow_tile"
     ],
     "chunks": [
      {
@@ -26772,7 +26940,13 @@
      "coal",
      "iron_ore",
      "gemstone",
-     "iron_mosaic"
+     "iron_mosaic",
+     "brick_wall",
+     "stone_wall",
+     "thatch_roof",
+     "wattle_wall",
+     "dyed_plank",
+     "yellow_tile"
     ],
     "chunks": [
      {
@@ -26911,7 +27085,13 @@
      "coal",
      "iron_ore",
      "gemstone",
-     "iron_mosaic"
+     "iron_mosaic",
+     "brick_wall",
+     "stone_wall",
+     "thatch_roof",
+     "wattle_wall",
+     "dyed_plank",
+     "yellow_tile"
     ],
     "chunks": [
      {
@@ -27050,7 +27230,13 @@
      "coal",
      "iron_ore",
      "gemstone",
-     "iron_mosaic"
+     "iron_mosaic",
+     "brick_wall",
+     "stone_wall",
+     "thatch_roof",
+     "wattle_wall",
+     "dyed_plank",
+     "yellow_tile"
     ],
     "chunks": [
      {
@@ -27189,7 +27375,13 @@
      "coal",
      "iron_ore",
      "gemstone",
-     "iron_mosaic"
+     "iron_mosaic",
+     "brick_wall",
+     "stone_wall",
+     "thatch_roof",
+     "wattle_wall",
+     "dyed_plank",
+     "yellow_tile"
     ],
     "chunks": [
      {
@@ -27329,7 +27521,13 @@
      "coal",
      "iron_ore",
      "gemstone",
-     "iron_mosaic"
+     "iron_mosaic",
+     "brick_wall",
+     "stone_wall",
+     "thatch_roof",
+     "wattle_wall",
+     "dyed_plank",
+     "yellow_tile"
     ],
     "chunks": [
      {
@@ -27468,7 +27666,13 @@
      "coal",
      "iron_ore",
      "gemstone",
-     "iron_mosaic"
+     "iron_mosaic",
+     "brick_wall",
+     "stone_wall",
+     "thatch_roof",
+     "wattle_wall",
+     "dyed_plank",
+     "yellow_tile"
     ],
     "chunks": [
      {
@@ -27607,7 +27811,13 @@
      "coal",
      "iron_ore",
      "gemstone",
-     "iron_mosaic"
+     "iron_mosaic",
+     "brick_wall",
+     "stone_wall",
+     "thatch_roof",
+     "wattle_wall",
+     "dyed_plank",
+     "yellow_tile"
     ],
     "chunks": [
      {
@@ -27746,7 +27956,13 @@
      "coal",
      "iron_ore",
      "gemstone",
-     "iron_mosaic"
+     "iron_mosaic",
+     "brick_wall",
+     "stone_wall",
+     "thatch_roof",
+     "wattle_wall",
+     "dyed_plank",
+     "yellow_tile"
     ],
     "chunks": [
      {
@@ -27900,7 +28116,13 @@
      "coal",
      "iron_ore",
      "gemstone",
-     "iron_mosaic"
+     "iron_mosaic",
+     "brick_wall",
+     "stone_wall",
+     "thatch_roof",
+     "wattle_wall",
+     "dyed_plank",
+     "yellow_tile"
     ],
     "chunks": [
      {
@@ -28040,7 +28262,13 @@
      "coal",
      "iron_ore",
      "gemstone",
-     "iron_mosaic"
+     "iron_mosaic",
+     "brick_wall",
+     "stone_wall",
+     "thatch_roof",
+     "wattle_wall",
+     "dyed_plank",
+     "yellow_tile"
     ],
     "chunks": [
      {
@@ -28180,7 +28408,13 @@
      "coal",
      "iron_ore",
      "gemstone",
-     "iron_mosaic"
+     "iron_mosaic",
+     "brick_wall",
+     "stone_wall",
+     "thatch_roof",
+     "wattle_wall",
+     "dyed_plank",
+     "yellow_tile"
     ],
     "chunks": [
      {
@@ -28335,7 +28569,13 @@
      "coal",
      "iron_ore",
      "gemstone",
-     "iron_mosaic"
+     "iron_mosaic",
+     "brick_wall",
+     "stone_wall",
+     "thatch_roof",
+     "wattle_wall",
+     "dyed_plank",
+     "yellow_tile"
     ],
     "chunks": [
      {
@@ -28488,7 +28728,13 @@
      "coal",
      "iron_ore",
      "gemstone",
-     "iron_mosaic"
+     "iron_mosaic",
+     "brick_wall",
+     "stone_wall",
+     "thatch_roof",
+     "wattle_wall",
+     "dyed_plank",
+     "yellow_tile"
     ],
     "chunks": [
      {
@@ -28626,7 +28872,13 @@
      "coal",
      "iron_ore",
      "gemstone",
-     "iron_mosaic"
+     "iron_mosaic",
+     "brick_wall",
+     "stone_wall",
+     "thatch_roof",
+     "wattle_wall",
+     "dyed_plank",
+     "yellow_tile"
     ],
     "chunks": [
      {
@@ -28766,7 +29018,13 @@
      "coal",
      "iron_ore",
      "gemstone",
-     "iron_mosaic"
+     "iron_mosaic",
+     "brick_wall",
+     "stone_wall",
+     "thatch_roof",
+     "wattle_wall",
+     "dyed_plank",
+     "yellow_tile"
     ],
     "chunks": [
      {
@@ -28905,7 +29163,13 @@
      "coal",
      "iron_ore",
      "gemstone",
-     "iron_mosaic"
+     "iron_mosaic",
+     "brick_wall",
+     "stone_wall",
+     "thatch_roof",
+     "wattle_wall",
+     "dyed_plank",
+     "yellow_tile"
     ],
     "chunks": [
      {
@@ -29044,7 +29308,13 @@
      "coal",
      "iron_ore",
      "gemstone",
-     "iron_mosaic"
+     "iron_mosaic",
+     "brick_wall",
+     "stone_wall",
+     "thatch_roof",
+     "wattle_wall",
+     "dyed_plank",
+     "yellow_tile"
     ],
     "chunks": [
      {
@@ -29183,7 +29453,13 @@
      "coal",
      "iron_ore",
      "gemstone",
-     "iron_mosaic"
+     "iron_mosaic",
+     "brick_wall",
+     "stone_wall",
+     "thatch_roof",
+     "wattle_wall",
+     "dyed_plank",
+     "yellow_tile"
     ],
     "chunks": [
      {
@@ -29329,7 +29605,13 @@
      "coal",
      "iron_ore",
      "gemstone",
-     "iron_mosaic"
+     "iron_mosaic",
+     "brick_wall",
+     "stone_wall",
+     "thatch_roof",
+     "wattle_wall",
+     "dyed_plank",
+     "yellow_tile"
     ],
     "chunks": [
      {
@@ -29476,14 +29758,20 @@
      "iron_ore",
      "gemstone",
      "iron_mosaic",
+     "brick_wall",
+     "stone_wall",
+     "thatch_roof",
+     "wattle_wall",
+     "dyed_plank",
+     "yellow_tile",
      "test_slurry"
     ],
     "chunks": [
      {
       "i": 0,
       "revision": 0,
-      "fingerprint": "811f391956b9ddcd",
-      "data": "AQAAAQ0ARAUJAAgADQAIAAkACAANAAgACQAIAA0ACAAJAAgADQCEAAkARAASAAgACQAIABIACAAJAAgAEgAIAAkACAASAAgACQCEAAMARAACAAQAKAAEAAMACAACAAQAKAAEAAMACAACAAQAKAAEAAMACAACAAQAKAAEAAMAhAAAAAAH",
+      "fingerprint": "f23014d2b10dfa2b",
+      "data": "AQAAAQ0ARAUJAAgADQAIAAkACAANAAgACQAIAA0ACAAJAAgADQCEAAkARAASAAgACQAIABIACAAJAAgAEgAIAAkACAASAAgACQCEAAMARAACAAQALgAEAAMACAACAAQALgAEAAMACAACAAQALgAEAAMACAACAAQALgAEAAMAhAAAAAAH",
       "wet": "AABEBwEABAAAAAwAAQAEAAAADAABAAQAAAAMAAEABAAAALwAAQAEAAAACwABAAEAAAAPAAEAAQAAAA8AAQABAAAADwABAAEAAAAQAAEABAAAAHgH"
      },
      {
@@ -29541,7 +29829,7 @@
     "props": [],
     "plants": [],
     "scatterSeed": 12345,
-    "fingerprint": "0b075092ca6c7ae0"
+    "fingerprint": "2f3f1fa56e1d213d"
    },
    "rulesVolume": {
     "origin": {
@@ -29635,7 +29923,13 @@
      "coal",
      "iron_ore",
      "gemstone",
-     "iron_mosaic"
+     "iron_mosaic",
+     "brick_wall",
+     "stone_wall",
+     "thatch_roof",
+     "wattle_wall",
+     "dyed_plank",
+     "yellow_tile"
     ],
     "chunks": [
      {
@@ -29772,7 +30066,13 @@
      "coal",
      "iron_ore",
      "gemstone",
-     "iron_mosaic"
+     "iron_mosaic",
+     "brick_wall",
+     "stone_wall",
+     "thatch_roof",
+     "wattle_wall",
+     "dyed_plank",
+     "yellow_tile"
     ],
     "chunks": [
      {
@@ -29909,7 +30209,13 @@
      "coal",
      "iron_ore",
      "gemstone",
-     "iron_mosaic"
+     "iron_mosaic",
+     "brick_wall",
+     "stone_wall",
+     "thatch_roof",
+     "wattle_wall",
+     "dyed_plank",
+     "yellow_tile"
     ],
     "chunks": [
      {
@@ -30048,7 +30354,13 @@
      "coal",
      "iron_ore",
      "gemstone",
-     "iron_mosaic"
+     "iron_mosaic",
+     "brick_wall",
+     "stone_wall",
+     "thatch_roof",
+     "wattle_wall",
+     "dyed_plank",
+     "yellow_tile"
     ],
     "chunks": [
      {
@@ -30202,7 +30514,13 @@
      "coal",
      "iron_ore",
      "gemstone",
-     "iron_mosaic"
+     "iron_mosaic",
+     "brick_wall",
+     "stone_wall",
+     "thatch_roof",
+     "wattle_wall",
+     "dyed_plank",
+     "yellow_tile"
     ],
     "chunks": [
      {
@@ -30348,7 +30666,13 @@
      "coal",
      "iron_ore",
      "gemstone",
-     "iron_mosaic"
+     "iron_mosaic",
+     "brick_wall",
+     "stone_wall",
+     "thatch_roof",
+     "wattle_wall",
+     "dyed_plank",
+     "yellow_tile"
     ],
     "chunks": [
      {
@@ -30473,7 +30797,13 @@
      "coal",
      "iron_ore",
      "gemstone",
-     "iron_mosaic"
+     "iron_mosaic",
+     "brick_wall",
+     "stone_wall",
+     "thatch_roof",
+     "wattle_wall",
+     "dyed_plank",
+     "yellow_tile"
     ],
     "chunks": [
      {
@@ -30612,7 +30942,13 @@
      "coal",
      "iron_ore",
      "gemstone",
-     "iron_mosaic"
+     "iron_mosaic",
+     "brick_wall",
+     "stone_wall",
+     "thatch_roof",
+     "wattle_wall",
+     "dyed_plank",
+     "yellow_tile"
     ],
     "chunks": [
      {
@@ -30731,14 +31067,20 @@
      "iron_ore",
      "gemstone",
      "iron_mosaic",
+     "brick_wall",
+     "stone_wall",
+     "thatch_roof",
+     "wattle_wall",
+     "dyed_plank",
+     "yellow_tile",
      "test_slurry"
     ],
     "chunks": [
      {
       "i": 0,
       "revision": 0,
-      "fingerprint": "811f391956b9ddcd",
-      "data": "AQAAAQ0ARAUJAAgADQAIAAkACAANAAgACQAIAA0ACAAJAAgADQCEAAkARAASAAgACQAIABIACAAJAAgAEgAIAAkACAASAAgACQCEAAMARAACAAQAKAAEAAMACAACAAQAKAAEAAMACAACAAQAKAAEAAMACAACAAQAKAAEAAMAhAAAAAAH",
+      "fingerprint": "f23014d2b10dfa2b",
+      "data": "AQAAAQ0ARAUJAAgADQAIAAkACAANAAgACQAIAA0ACAAJAAgADQCEAAkARAASAAgACQAIABIACAAJAAgAEgAIAAkACAASAAgACQCEAAMARAACAAQALgAEAAMACAACAAQALgAEAAMACAACAAQALgAEAAMACAACAAQALgAEAAMAhAAAAAAH",
       "wet": "AABEBwEABAAAAAwAAQAEAAAADAABAAQAAAAMAAEABAAAALwAAQAEAAAACwABAAEAAAAPAAEAAQAAAA8AAQABAAAADwABAAEAAAAQAAEABAAAAHgH"
      },
      {
@@ -30757,7 +31099,7 @@
       "i": 3,
       "revision": 0,
       "fingerprint": "09386faeaabe7507",
-      "data": "AQAAAQ0AAAYJAAABAwAAAQAAiAAoAAEAAAB3Bg=="
+      "data": "AQAAAQ0AAAYJAAABAwAAAQAAiAAuAAEAAAB3Bg=="
      }
     ],
     "water": [
@@ -30789,7 +31131,7 @@
     "props": [],
     "plants": [],
     "scatterSeed": 12345,
-    "fingerprint": "0b075092ca6c7ae0"
+    "fingerprint": "2f3f1fa56e1d213d"
    },
    "rulesVolume": {
     "origin": {
@@ -30883,7 +31225,13 @@
      "coal",
      "iron_ore",
      "gemstone",
-     "iron_mosaic"
+     "iron_mosaic",
+     "brick_wall",
+     "stone_wall",
+     "thatch_roof",
+     "wattle_wall",
+     "dyed_plank",
+     "yellow_tile"
     ],
     "chunks": [
      {
@@ -31022,7 +31370,13 @@
      "coal",
      "iron_ore",
      "gemstone",
-     "iron_mosaic"
+     "iron_mosaic",
+     "brick_wall",
+     "stone_wall",
+     "thatch_roof",
+     "wattle_wall",
+     "dyed_plank",
+     "yellow_tile"
     ],
     "chunks": [
      {
@@ -31161,7 +31515,13 @@
      "coal",
      "iron_ore",
      "gemstone",
-     "iron_mosaic"
+     "iron_mosaic",
+     "brick_wall",
+     "stone_wall",
+     "thatch_roof",
+     "wattle_wall",
+     "dyed_plank",
+     "yellow_tile"
     ],
     "chunks": [
      {
@@ -31300,7 +31660,13 @@
      "coal",
      "iron_ore",
      "gemstone",
-     "iron_mosaic"
+     "iron_mosaic",
+     "brick_wall",
+     "stone_wall",
+     "thatch_roof",
+     "wattle_wall",
+     "dyed_plank",
+     "yellow_tile"
     ],
     "chunks": [
      {
@@ -31440,14 +31806,20 @@
      "iron_ore",
      "gemstone",
      "iron_mosaic",
+     "brick_wall",
+     "stone_wall",
+     "thatch_roof",
+     "wattle_wall",
+     "dyed_plank",
+     "yellow_tile",
      "test_slurry"
     ],
     "chunks": [
      {
       "i": 0,
       "revision": 0,
-      "fingerprint": "811f391956b9ddcd",
-      "data": "AQAAAQ0ARAUJAAgADQAIAAkACAANAAgACQAIAA0ACAAJAAgADQCEAAkARAASAAgACQAIABIACAAJAAgAEgAIAAkACAASAAgACQCEAAMARAACAAQAKAAEAAMACAACAAQAKAAEAAMACAACAAQAKAAEAAMACAACAAQAKAAEAAMAhAAAAAAH",
+      "fingerprint": "f23014d2b10dfa2b",
+      "data": "AQAAAQ0ARAUJAAgADQAIAAkACAANAAgACQAIAA0ACAAJAAgADQCEAAkARAASAAgACQAIABIACAAJAAgAEgAIAAkACAASAAgACQCEAAMARAACAAQALgAEAAMACAACAAQALgAEAAMACAACAAQALgAEAAMACAACAAQALgAEAAMAhAAAAAAH",
       "wet": "AABEBwEABAAAAAwAAQAEAAAADAABAAQAAAAMAAEABAAAALwAAQAEAAAACwABAAEAAAAPAAEAAQAAAA8AAQABAAAADwABAAEAAAAQAAEABAAAAHgH"
      },
      {
@@ -31507,7 +31879,7 @@
     "props": [],
     "plants": [],
     "scatterSeed": 12345,
-    "fingerprint": "0b075092ca6c7ae0"
+    "fingerprint": "2f3f1fa56e1d213d"
    },
    "rulesVolume": {
     "origin": {
@@ -31601,7 +31973,13 @@
      "coal",
      "iron_ore",
      "gemstone",
-     "iron_mosaic"
+     "iron_mosaic",
+     "brick_wall",
+     "stone_wall",
+     "thatch_roof",
+     "wattle_wall",
+     "dyed_plank",
+     "yellow_tile"
     ],
     "chunks": [
      {
@@ -31740,7 +32118,13 @@
      "coal",
      "iron_ore",
      "gemstone",
-     "iron_mosaic"
+     "iron_mosaic",
+     "brick_wall",
+     "stone_wall",
+     "thatch_roof",
+     "wattle_wall",
+     "dyed_plank",
+     "yellow_tile"
     ],
     "chunks": [
      {
@@ -31879,7 +32263,13 @@
      "coal",
      "iron_ore",
      "gemstone",
-     "iron_mosaic"
+     "iron_mosaic",
+     "brick_wall",
+     "stone_wall",
+     "thatch_roof",
+     "wattle_wall",
+     "dyed_plank",
+     "yellow_tile"
     ],
     "chunks": [
      {
@@ -32018,7 +32408,13 @@
      "coal",
      "iron_ore",
      "gemstone",
-     "iron_mosaic"
+     "iron_mosaic",
+     "brick_wall",
+     "stone_wall",
+     "thatch_roof",
+     "wattle_wall",
+     "dyed_plank",
+     "yellow_tile"
     ],
     "chunks": [
      {
@@ -32157,7 +32553,13 @@
      "coal",
      "iron_ore",
      "gemstone",
-     "iron_mosaic"
+     "iron_mosaic",
+     "brick_wall",
+     "stone_wall",
+     "thatch_roof",
+     "wattle_wall",
+     "dyed_plank",
+     "yellow_tile"
     ],
     "chunks": [
      {
@@ -32296,7 +32698,13 @@
      "coal",
      "iron_ore",
      "gemstone",
-     "iron_mosaic"
+     "iron_mosaic",
+     "brick_wall",
+     "stone_wall",
+     "thatch_roof",
+     "wattle_wall",
+     "dyed_plank",
+     "yellow_tile"
     ],
     "chunks": [
      {
@@ -32435,7 +32843,13 @@
      "coal",
      "iron_ore",
      "gemstone",
-     "iron_mosaic"
+     "iron_mosaic",
+     "brick_wall",
+     "stone_wall",
+     "thatch_roof",
+     "wattle_wall",
+     "dyed_plank",
+     "yellow_tile"
     ],
     "chunks": [
      {
@@ -32574,7 +32988,13 @@
      "coal",
      "iron_ore",
      "gemstone",
-     "iron_mosaic"
+     "iron_mosaic",
+     "brick_wall",
+     "stone_wall",
+     "thatch_roof",
+     "wattle_wall",
+     "dyed_plank",
+     "yellow_tile"
     ],
     "chunks": [
      {
@@ -32728,7 +33148,13 @@
      "coal",
      "iron_ore",
      "gemstone",
-     "iron_mosaic"
+     "iron_mosaic",
+     "brick_wall",
+     "stone_wall",
+     "thatch_roof",
+     "wattle_wall",
+     "dyed_plank",
+     "yellow_tile"
     ],
     "chunks": [
      {
@@ -32882,7 +33308,13 @@
      "coal",
      "iron_ore",
      "gemstone",
-     "iron_mosaic"
+     "iron_mosaic",
+     "brick_wall",
+     "stone_wall",
+     "thatch_roof",
+     "wattle_wall",
+     "dyed_plank",
+     "yellow_tile"
     ],
     "chunks": [
      {
@@ -33036,7 +33468,13 @@
      "coal",
      "iron_ore",
      "gemstone",
-     "iron_mosaic"
+     "iron_mosaic",
+     "brick_wall",
+     "stone_wall",
+     "thatch_roof",
+     "wattle_wall",
+     "dyed_plank",
+     "yellow_tile"
     ],
     "chunks": [
      {
@@ -33190,7 +33628,13 @@
      "coal",
      "iron_ore",
      "gemstone",
-     "iron_mosaic"
+     "iron_mosaic",
+     "brick_wall",
+     "stone_wall",
+     "thatch_roof",
+     "wattle_wall",
+     "dyed_plank",
+     "yellow_tile"
     ],
     "chunks": [
      {
@@ -33329,7 +33773,13 @@
      "coal",
      "iron_ore",
      "gemstone",
-     "iron_mosaic"
+     "iron_mosaic",
+     "brick_wall",
+     "stone_wall",
+     "thatch_roof",
+     "wattle_wall",
+     "dyed_plank",
+     "yellow_tile"
     ],
     "chunks": [
      {
@@ -33468,7 +33918,13 @@
      "coal",
      "iron_ore",
      "gemstone",
-     "iron_mosaic"
+     "iron_mosaic",
+     "brick_wall",
+     "stone_wall",
+     "thatch_roof",
+     "wattle_wall",
+     "dyed_plank",
+     "yellow_tile"
     ],
     "chunks": [
      {
@@ -33607,7 +34063,13 @@
      "coal",
      "iron_ore",
      "gemstone",
-     "iron_mosaic"
+     "iron_mosaic",
+     "brick_wall",
+     "stone_wall",
+     "thatch_roof",
+     "wattle_wall",
+     "dyed_plank",
+     "yellow_tile"
     ],
     "chunks": [
      {
@@ -33747,7 +34209,13 @@
      "coal",
      "iron_ore",
      "gemstone",
-     "iron_mosaic"
+     "iron_mosaic",
+     "brick_wall",
+     "stone_wall",
+     "thatch_roof",
+     "wattle_wall",
+     "dyed_plank",
+     "yellow_tile"
     ],
     "chunks": [
      {
@@ -33908,7 +34376,13 @@
      "coal",
      "iron_ore",
      "gemstone",
-     "iron_mosaic"
+     "iron_mosaic",
+     "brick_wall",
+     "stone_wall",
+     "thatch_roof",
+     "wattle_wall",
+     "dyed_plank",
+     "yellow_tile"
     ],
     "chunks": [
      {
@@ -34034,7 +34508,13 @@
      "coal",
      "iron_ore",
      "gemstone",
-     "iron_mosaic"
+     "iron_mosaic",
+     "brick_wall",
+     "stone_wall",
+     "thatch_roof",
+     "wattle_wall",
+     "dyed_plank",
+     "yellow_tile"
     ],
     "chunks": [
      {
@@ -34161,14 +34641,20 @@
      "iron_ore",
      "gemstone",
      "iron_mosaic",
+     "brick_wall",
+     "stone_wall",
+     "thatch_roof",
+     "wattle_wall",
+     "dyed_plank",
+     "yellow_tile",
      "test_slurry"
     ],
     "chunks": [
      {
       "i": 0,
       "revision": 0,
-      "fingerprint": "811f391956b9ddcd",
-      "data": "AQAAAQ0ARAUJAAgADQAIAAkACAANAAgACQAIAA0ACAAJAAgADQCEAAkARAASAAgACQAIABIACAAJAAgAEgAIAAkACAASAAgACQCEAAMARAACAAQAKAAEAAMACAACAAQAKAAEAAMACAACAAQAKAAEAAMACAACAAQAKAAEAAMAhAAAAAAH",
+      "fingerprint": "f23014d2b10dfa2b",
+      "data": "AQAAAQ0ARAUJAAgADQAIAAkACAANAAgACQAIAA0ACAAJAAgADQCEAAkARAASAAgACQAIABIACAAJAAgAEgAIAAkACAASAAgACQCEAAMARAACAAQALgAEAAMACAACAAQALgAEAAMACAACAAQALgAEAAMACAACAAQALgAEAAMAhAAAAAAH",
       "wet": "AABEBwEABQAAAAsAAQAEAAAADAABAAQAAAAMAAEABAAAALwAAQAEAAAACwABAAEAAAAPAAEAAQAAAA8AAQABAAAADwABAAEAAAAQAAEABAAAAHgH"
      },
      {
@@ -34219,7 +34705,7 @@
     "props": [],
     "plants": [],
     "scatterSeed": 12345,
-    "fingerprint": "0b075092ca6c7ae0"
+    "fingerprint": "2f3f1fa56e1d213d"
    },
    "rulesVolume": {
     "origin": {
@@ -34315,7 +34801,13 @@
      "coal",
      "iron_ore",
      "gemstone",
-     "iron_mosaic"
+     "iron_mosaic",
+     "brick_wall",
+     "stone_wall",
+     "thatch_roof",
+     "wattle_wall",
+     "dyed_plank",
+     "yellow_tile"
     ],
     "chunks": [
      {
@@ -34440,7 +34932,13 @@
      "coal",
      "iron_ore",
      "gemstone",
-     "iron_mosaic"
+     "iron_mosaic",
+     "brick_wall",
+     "stone_wall",
+     "thatch_roof",
+     "wattle_wall",
+     "dyed_plank",
+     "yellow_tile"
     ],
     "chunks": [
      {
@@ -34565,7 +35063,13 @@
      "coal",
      "iron_ore",
      "gemstone",
-     "iron_mosaic"
+     "iron_mosaic",
+     "brick_wall",
+     "stone_wall",
+     "thatch_roof",
+     "wattle_wall",
+     "dyed_plank",
+     "yellow_tile"
     ],
     "chunks": [
      {
@@ -34690,7 +35194,13 @@
      "coal",
      "iron_ore",
      "gemstone",
-     "iron_mosaic"
+     "iron_mosaic",
+     "brick_wall",
+     "stone_wall",
+     "thatch_roof",
+     "wattle_wall",
+     "dyed_plank",
+     "yellow_tile"
     ],
     "chunks": [
      {
@@ -34815,7 +35325,13 @@
      "coal",
      "iron_ore",
      "gemstone",
-     "iron_mosaic"
+     "iron_mosaic",
+     "brick_wall",
+     "stone_wall",
+     "thatch_roof",
+     "wattle_wall",
+     "dyed_plank",
+     "yellow_tile"
     ],
     "chunks": [
      {
@@ -34940,7 +35456,13 @@
      "coal",
      "iron_ore",
      "gemstone",
-     "iron_mosaic"
+     "iron_mosaic",
+     "brick_wall",
+     "stone_wall",
+     "thatch_roof",
+     "wattle_wall",
+     "dyed_plank",
+     "yellow_tile"
     ],
     "chunks": [
      {
