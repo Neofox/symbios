@@ -324,6 +324,9 @@ func RestoreCheckpoint(b []byte, bundle *Bundle) (*State, error) {
 		}
 	}
 	s.Commands.restore(c.Commands)
+	if err := s.restoreJobs(); err != nil {
+		return nil, err
+	}
 	if err := s.restoreActions(c.Actions); err != nil {
 		return nil, err
 	}

@@ -144,6 +144,7 @@ func (s *State) Clone() *State {
 	out.Commands = s.Commands.clone()
 	out.schedule = slices.Clone(s.schedule)
 	out.resources = slices.Clone(s.resources)
+	out.dueJobs = slices.Clone(s.dueJobs)
 	out.actions = slices.Clone(s.actions)
 	for i, a := range s.actions {
 		out.actions[i].DigMaterial = copyPtr(a.DigMaterial)

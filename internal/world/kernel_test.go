@@ -157,15 +157,22 @@ func TestKernelStepsOnlyDueSystems(t *testing.T) {
 	}
 }
 
+// Mirror runtime.ProductionSystems plus the action system registered by
+// the runtime. The world cannot import its caller.
+func productionTestSystems() []System {
+	return []System{WeatherSystem{}, RainSystem{}, SoilSystem{}, LiquidSystem{},
+		VegetationSystem{}, ResourceSystem{}, WorkshopSystem{}, ActionSystem{}}
+}
+
 // TestKernelSchedule: the island's production schedule, in kernel order, and
 // their declared facets and dependencies.
 func TestKernelSchedule(t *testing.T) {
 	s := islandState(t)
-	k, err := NewKernel(s, []System{WeatherSystem{}, RainSystem{}, SoilSystem{}, LiquidSystem{}, VegetationSystem{}, ResourceSystem{}, ActionSystem{}})
+	k, err := NewKernel(s, productionTestSystems())
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got, want := k.Schedule(), []ScheduleEntry{{"weather", 1, 3000, 0}, {"rain", 2, 5, 0}, {"soil", 4, 3000, 0}, {"liquids", 8, 5, 0}, {"vegetation", 2, 3000, 0}, {"resources", 1, 1, 0}, {"actions", 6, 1, 0}}; !reflect.DeepEqual(got, want) {
+	if got, want := k.Schedule(), []ScheduleEntry{{"weather", 1, 3000, 0}, {"rain", 2, 5, 0}, {"soil", 4, 3000, 0}, {"liquids", 8, 5, 0}, {"vegetation", 2, 3000, 0}, {"resources", 1, 1, 0}, {"workshop", 1, 1, 0}, {"actions", 6, 1, 0}}; !reflect.DeepEqual(got, want) {
 		t.Fatalf("schedule %v, want %v", got, want)
 	}
 	rain := SystemSpec{Version: 2, After: []string{"weather"},
@@ -199,9 +206,14 @@ func TestKernelSchedule(t *testing.T) {
 	if got := (ResourceSystem{}).Spec(); !reflect.DeepEqual(got, resources) {
 		t.Fatalf("resources spec %+v, want %+v", got, resources)
 	}
+	workshop := SystemSpec{Version: 1, After: []string{"vegetation", "resources"},
+		Reads: []Facet{FacetEntities}, Writes: []Facet{FacetEntities}, Emits: []string{"station_job_changed"}}
+	if got := (WorkshopSystem{}).Spec(); !reflect.DeepEqual(got, workshop) {
+		t.Fatalf("workshop spec %+v, want %+v", got, workshop)
+	}
 	all := []Facet{FacetEntities, FacetActions, FacetCommands, FacetBlocks, FacetLiquids, FacetScenery, FacetFields, FacetVegetation}
-	actions := SystemSpec{Version: 6, After: []string{"liquids", "vegetation", "resources"}, Reads: all, Writes: all,
-		Emits: []string{"action_status_changed", "blocks_changed", "inventory_changed", "resource_changed", "entity_created"}}
+	actions := SystemSpec{Version: 6, After: []string{"liquids", "vegetation", "resources", "workshop"}, Reads: all, Writes: all,
+		Emits: []string{"action_status_changed", "blocks_changed", "inventory_changed", "resource_changed", "entity_created", "station_job_changed"}}
 	if got := (ActionSystem{}).Spec(); !reflect.DeepEqual(got, actions) {
 		t.Fatalf("actions spec %+v, want %+v", got, actions)
 	}
@@ -226,6 +238,8 @@ func TestNewKernelRefuses(t *testing.T) {
 		{"duplicate name", []System{probe("a", reader), probe("a", reader)}, []string{`"a"`, "duplicate"}},
 		{"After a later system", []System{probe("a", SystemSpec{After: []string{"b"}}), probe("b", SystemSpec{})}, []string{`"a"`, `"b"`, "later"}},
 		{"After itself", []System{probe("a", SystemSpec{After: []string{"a"}})}, []string{`"a"`, "itself"}},
+		{"workshop before resources", []System{WorkshopSystem{}, ResourceSystem{}}, []string{`"workshop"`, `"resources"`}},
+		{"actions before workshop", []System{ActionSystem{}, WorkshopSystem{}}, []string{`"actions"`, `"workshop"`}},
 		{"actions before liquids", []System{ActionSystem{}, LiquidSystem{}}, []string{`"actions"`, `"liquids"`}},
 		{"unordered field reader", []System{probe("soil", SystemSpec{Writes: []Facet{FacetFields}}), probe("roots", SystemSpec{Reads: []Facet{FacetFields}})}, []string{`"soil"`, `"roots"`, `"fields"`}},
 		{"unordered writers", []System{probe("a", blocks), probe("b", blocks)}, []string{`"a"`, `"b"`, `"blocks"`}},

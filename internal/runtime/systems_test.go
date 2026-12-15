@@ -164,6 +164,7 @@ func TestW4Schedule(t *testing.T) {
 		{Name: "liquids", Version: 8, Cadence: 5},
 		{Name: "vegetation", Version: 2, Cadence: 3000},
 		{Name: "resources", Version: 1, Cadence: 1},
+		{Name: "workshop", Version: 1, Cadence: 1},
 		{Name: "actions", Version: 6, Cadence: 1},
 	}
 	if !slices.Equal(got, want) || world.CheckpointVersion != 16 {

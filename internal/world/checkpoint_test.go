@@ -502,7 +502,7 @@ func TestRestoreGatherDuration(t *testing.T) {
 // separately, ignoring ownership tokens, derived geometry and transient work.
 func TestCheckpoint16Island(t *testing.T) {
 	s := islandState(t)
-	k, err := NewKernel(s, []System{WeatherSystem{}, RainSystem{}, SoilSystem{}, LiquidSystem{}, VegetationSystem{}, ResourceSystem{}, ActionSystem{}})
+	k, err := NewKernel(s, productionTestSystems())
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -96,7 +96,7 @@ func TestIslandCrops(t *testing.T) {
 }
 
 func checkMushroomNoon(t *testing.T, s *State, mushrooms []c.PlantKey) {
-	step := scheduledSteps(t, s, WeatherSystem{}, RainSystem{}, SoilSystem{}, LiquidSystem{}, VegetationSystem{}, ResourceSystem{}, ActionSystem{})
+	step := scheduledSteps(t, s, productionTestSystems()...)
 	for s.Tick < 108000 {
 		step()
 	}

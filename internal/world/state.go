@@ -24,6 +24,7 @@ type State struct {
 	Rand       *Rand
 
 	resources      []resourceCarry
+	dueJobs        []jobDeadline  // derived from running entity jobs, by due tick then station ID
 	actions        []activeAction // sorted by creature ID, including actors removed before their next tick
 	bundle         *Bundle
 	index          []*standPage
@@ -90,6 +91,9 @@ func NewState(bundle *Bundle, initial []contracts.Entity) (*State, error) {
 	s.initWeather()
 	s.initFields()
 	for _, e := range initial {
+		if e.Job != nil {
+			return nil, fmt.Errorf("world: initial entity %s carries a station job", e.ID)
+		}
 		if err := s.insertEntity(e); err != nil {
 			return nil, err
 		}
@@ -122,6 +126,9 @@ func (s *State) TimeOfDay() float64 {
 
 // Insert requires an explicit founder for new named flora.
 func (s *State) Insert(e contracts.Entity) error {
+	if e.Job != nil {
+		return fmt.Errorf("world: cannot insert station job on %s", e.ID)
+	}
 	if e.PlacedItemType != nil && !s.roomForObject(*e.PlacedItemType) {
 		return fmt.Errorf("world: no room for %s", e.ID)
 	}

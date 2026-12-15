@@ -83,7 +83,7 @@ func TestW6ToolTiming(t *testing.T) {
 				t.Fatalf("admission: %+v", s.actions[0])
 			}
 			steps := func(w *State) func() StepOutput {
-				return scheduledSteps(t, w, WeatherSystem{}, RainSystem{}, SoilSystem{}, LiquidSystem{}, VegetationSystem{}, ResourceSystem{}, ActionSystem{})
+				return scheduledSteps(t, w, productionTestSystems()...)
 			}
 			step := steps(s)
 			bad := s.Clone()

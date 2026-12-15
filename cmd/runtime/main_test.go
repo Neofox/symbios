@@ -339,6 +339,8 @@ func TestW4ScheduleRefusesIncompatibleSavesBeforeWriting(t *testing.T) {
 		{"legacy JSON", cp.Format, []byte(`{"version":14}`), "magic"},
 		{"resource law", cp.Format, alterSchedule("resources", "version", "1", "2"), "resources"},
 		{"resource cadence", cp.Format, alterSchedule("resources", "cadence", "1", "2"), "resources"},
+		{"workshop law", cp.Format, alterSchedule("workshop", "version", "1", "2"), "workshop"},
+		{"workshop cadence", cp.Format, alterSchedule("workshop", "cadence", "1", "2"), "workshop"},
 		{"missing carries", cp.Format, alter("resourceCarries", ""), "resource"},
 		{"prior action law", cp.Format, alterSchedule("actions", "version", "6", "5"), "actions"},
 		{"missing plants", cp.Format, alter("plants", ""), "plant"},

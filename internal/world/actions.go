@@ -90,6 +90,29 @@ func (s *State) ticksFor(millis int64) contracts.Tick {
 	return contracts.Tick(max(1, (millis+s.StepMillis-1)/s.StepMillis))
 }
 
+// finishTick bounds an action or process by the last representable
+// simulated millisecond. Durations and step sizes are catalog bounded.
+func (s *State) finishTick(start contracts.Tick, millis int64) (contracts.Tick, bool) {
+	ticks := s.ticksFor(millis)
+	if start < 0 || start > contracts.Tick((1<<53-1)/s.StepMillis)-ticks {
+		return 0, false
+	}
+	return start + ticks, true
+}
+
+// A load must leave enough clock range for the unattended work too.
+func (s *State) processFits(p *contracts.CraftParams, done contracts.Tick) bool {
+	if p == nil || p.CollectLoadID != nil {
+		return true
+	}
+	r, _ := s.bundle.recipeByID(p.RecipeID)
+	if r.ProcessMillis == nil {
+		return true
+	}
+	_, ok := s.finishTick(done, *r.ProcessMillis)
+	return ok
+}
+
 func emitAction(out *StepOutput, cmd contracts.ActionCommand, o contracts.ActionOutcome) {
 	subjects := []contracts.EntityID{cmd.CreatureID}
 	if p := cmd.Action.MoveToParams; p != nil && p.TargetEntityID != nil && *p.TargetEntityID != cmd.CreatureID {
@@ -158,7 +181,11 @@ func (s *State) submitAction(cmd contracts.ActionCommand, out *StepOutput, pause
 		if s.ticksFor(millis) > s.ticksFor(int64(def.MaxDurationMillis)) {
 			return contracts.ActionReasonCodeInternalError, false
 		}
-		a.DoneAt = s.Tick + s.ticksFor(millis)
+		done, fits := s.finishTick(s.Tick, millis)
+		if !fits || !s.processFits(cmd.Action.CraftParams, done) {
+			return contracts.ActionReasonCodeInternalError, false
+		}
+		a.DoneAt = done
 		if kind == contracts.ActionKindDig {
 			c := cellOf(cmd.Action.DigParams.Cell)
 			a.DigMaterial = new(s.volume.At(c.X, c.Y, c.Z))
@@ -198,13 +225,13 @@ func (ActionSystem) Cadence(*State) int { return 1 }
 // Dirty is nil: the actions declare no dirty region.
 func (ActionSystem) Dirty(*State) []int { return nil }
 
-// Spec declares the actions after liquids, vegetation and resources. An action's step moves
+// Spec declares actions after the workshop step. An action's step moves
 // creatures, edits blocks and scenery (which dirties the liquids), changes
 // soil and inventories, and finishes commands.
 func (ActionSystem) Spec() SystemSpec {
 	all := []Facet{FacetEntities, FacetActions, FacetCommands, FacetBlocks, FacetLiquids, FacetScenery, FacetFields, FacetVegetation}
-	return SystemSpec{Version: 6, After: []string{"liquids", "vegetation", "resources"}, Reads: all, Writes: slices.Clone(all),
-		Emits: []string{"action_status_changed", "blocks_changed", "inventory_changed", "resource_changed", "entity_created"}}
+	return SystemSpec{Version: 6, After: []string{"liquids", "vegetation", "resources", "workshop"}, Reads: all, Writes: slices.Clone(all),
+		Emits: []string{"action_status_changed", "blocks_changed", "inventory_changed", "resource_changed", "entity_created", "station_job_changed"}}
 }
 
 func (ActionSystem) Step(s *State, out *StepOutput) {
@@ -318,7 +345,8 @@ func (s *State) restoreActions(actions []activeAction) error {
 			rec.Outcome.Kind != a.Kind || rec.Outcome.WorldID != s.WorldID ||
 			rec.Command.WorldID != s.WorldID || rec.Command.ObservedTick > a.AcceptedAt || rec.Command.ExpiresAtTick < a.AcceptedAt ||
 			a.AcceptedAt < 0 || a.AcceptedAt > s.Tick || a.DoneAt <= a.AcceptedAt ||
-			a.DoneAt > a.AcceptedAt+s.ticksFor(int64(def.MaxDurationMillis)) {
+			a.DoneAt-a.AcceptedAt > s.ticksFor(int64(def.MaxDurationMillis)) ||
+			a.DoneAt > contracts.Tick((1<<53-1)/s.StepMillis) || !s.processFits(rec.Command.Action.CraftParams, a.DoneAt) {
 			return fmt.Errorf("world: invalid action cursor for %s", a.CommandID)
 		}
 		if !rec.pending() {

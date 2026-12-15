@@ -95,7 +95,7 @@ func TestW6Placement(t *testing.T) {
 			p := cmd.Action.PlaceParams
 			p.Rotation = c.QuarterTurns(turns)
 			production := func(w *State) func() StepOutput {
-				return scheduledSteps(t, w, WeatherSystem{}, RainSystem{}, SoilSystem{}, LiquidSystem{}, VegetationSystem{}, ResourceSystem{}, ActionSystem{})
+				return scheduledSteps(t, w, productionTestSystems()...)
 			}
 			step := production(s)
 			summary := s.BlockSummary()
