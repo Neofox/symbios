@@ -14,6 +14,11 @@ func (s *State) sampleSeedBeds() {
 	s.plants.detach()
 	for i := range s.plants.Lots {
 		l := &s.plants.Lots[i]
+		if i > 0 && l.Support == s.plants.Lots[i-1].Support {
+			// The opening sample depends only on this bed, even across species.
+			l.opening = s.plants.Lots[i-1].opening
+			continue
+		}
 		bed := cellOf(l.Support)
 		l.opening, _ = s.FieldAt(bed)
 		l.opening.LightPermille = s.shadedLight(bed, 0, "", l.opening.LightPermille)
@@ -158,6 +163,7 @@ func (s *State) bankArrivals() error {
 	if len(pop.arrivals) == 0 {
 		return nil
 	}
+	first := len(pop.Lots)
 	type occupancy struct{ seeds, cohorts int64 }
 	faces := make(map[c.BlockPos]occupancy)
 	patches := make(map[patchKey]int64)
@@ -211,8 +217,31 @@ func (s *State) bankArrivals() error {
 	}
 	pop.recordArrivals()
 	pop.arrivals = nil
-	slices.SortFunc(pop.Lots, s.compareSeeds)
+	s.orderArrivals(pop.Lots, first)
 	return nil
+}
+
+// Settlement ages every survivor equally and removes expired lots in
+// order. Only the newly banked, age-zero cohorts need sorting. Copy that
+// suffix and merge backwards to leave unread survivors in place.
+func (s *State) orderArrivals(lots []seedCohort, first int) {
+	if first == len(lots) {
+		return
+	}
+	slices.SortFunc(lots[first:], s.compareSeeds)
+	if first == 0 || s.compareSeeds(lots[first-1], lots[first]) <= 0 {
+		return
+	}
+	added := slices.Clone(lots[first:])
+	for i, j := first, len(added); j > 0; {
+		if i > 0 && s.compareSeeds(lots[i-1], added[j-1]) > 0 {
+			i--
+			lots[i+j] = lots[i]
+		} else {
+			j--
+			lots[i+j] = added[j]
+		}
+	}
 }
 
 // Adjacent siblings with the same fate form a single contiguous range.

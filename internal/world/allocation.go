@@ -171,7 +171,9 @@ func (s *State) allocateRoots(dtMS int64) error {
 		}
 	}
 	s.plants.detach()
-	s.invalidateProjection()
+	// Uptake can change a public condition band. Stems and crowns
+	// keep their opening geometry until vegetation settles this tick.
+	s.publicFingerprint = ""
 	for _, g := range groups {
 		z := f.editPatch(g.patch).zoneAt(g.zone.Bed)
 		for _, i := range g.owners {
