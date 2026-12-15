@@ -9,7 +9,11 @@ import (
 // The eyes are 22 fine voxels above the feet in the four-block body.
 // Reach, vision range and distance ordering still use the feet.
 func (s *State) eyePosition(feet contracts.Vec3) contracts.Vec3 {
-	feet.Y += 2.75 * s.volume.Spec().BlockMeters
+	return eyePositionAt(s.volume.Spec(), feet)
+}
+
+func eyePositionAt(spec contracts.BlockVolumeSpec, feet contracts.Vec3) contracts.Vec3 {
+	feet.Y = blockCoordinate(feet.Y, 2.75, spec.BlockMeters)
 	return feet
 }
 

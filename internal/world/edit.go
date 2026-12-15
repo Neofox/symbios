@@ -48,7 +48,9 @@ func (box blockBox) contains(c Cell) bool {
 
 // blockCentreOf is the centre of block p in meters.
 func blockCentreOf(spec contracts.BlockVolumeSpec, p contracts.BlockPos) contracts.Vec3 {
-	at := func(origin float64, i int64) float64 { return origin + (float64(i)+0.5)*spec.BlockMeters }
+	at := func(origin float64, i int64) float64 {
+		return blockCoordinate(origin, float64(i)+0.5, spec.BlockMeters)
+	}
 	return contracts.Vec3{X: at(spec.Origin.X, p.X), Y: at(spec.Origin.Y, p.Y), Z: at(spec.Origin.Z, p.Z)}
 }
 

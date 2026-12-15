@@ -7,13 +7,18 @@ import (
 	"symbios/generated/go/contracts"
 )
 
+// Only a positive-capacity profile can form a soil bed and saturate.
+func saturatedDigYield(profile contracts.SoilProfile) (contracts.Slug, bool) {
+	return "material.mud", profile.MudEligible && profile.CapacityMm > 0
+}
+
 // Digging takes a material, never the site's water. Only an exposed
 // support has a zone. Contact wetness is independent of saturation.
 func (s *State) digYieldAt(c Cell, m contracts.BlockMaterial) []contracts.ItemStack {
 	item := *m.Yields
-	if s.bundle.fields.profiles[s.at(c)].MudEligible {
+	if wet, ok := saturatedDigYield(s.bundle.fields.profiles[s.at(c)]); ok {
 		if bed, ok := s.FieldAt(c); ok && bed.HasSoil && bed.WaterML == bed.CapacityML {
-			item = "material.mud"
+			item = wet
 		}
 	}
 	return []contracts.ItemStack{{ItemType: item, Quantity: 1}}

@@ -37,7 +37,8 @@ func (n *Navigation) goalPoint(cell Cell, g walkTarget, r float64) (contracts.Ve
 		return contracts.Vec3{}, false
 	}
 	axis := func(origin float64, i int, lo, hi float64) float64 {
-		left, right := origin+float64(i)*edge, origin+float64(i+1)*edge
+		left := blockCoordinate(origin, float64(i), edge)
+		right := blockCoordinate(origin, float64(i+1), edge)
 		centre := left + edge/2
 		p := min(right, max(left, min(hi, max(lo, centre))))
 		return insideEdge(p, origin, edge, i)
@@ -100,7 +101,7 @@ func insideEdge(edge, origin, size float64, cell int) float64 {
 	if belongs(edge) {
 		return edge
 	}
-	centre := origin + (float64(cell)+0.5)*size
+	centre := blockCoordinate(origin, float64(cell)+0.5, size)
 	if near := math.Nextafter(edge, centre); belongs(near) {
 		return near
 	}
@@ -122,7 +123,7 @@ func walkLerp(a, b, fraction float64) float64 {
 	if fraction == 1 {
 		return b
 	}
-	return min(max(a+fraction*(b-a), min(a, b)), max(a, b))
+	return min(max(a+float64(fraction*(b-a)), min(a, b)), max(a, b))
 }
 
 // A trunk can occupy a later waypoint or a swept head cell while

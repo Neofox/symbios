@@ -5,6 +5,7 @@ import (
 	"math"
 	"reflect"
 	"slices"
+	"strings"
 	"testing"
 
 	c "symbios/generated/go/contracts"
@@ -48,13 +49,6 @@ func TestW5Resources(t *testing.T) {
 				t.Errorf("accepted invalid supplies %+v", rules)
 			}
 		}
-		for _, item := range []c.Slug{"block.ore", "block.salt", "block.sulfur", "block.coal", "block.iron_ore", "block.gemstone"} {
-			if bundleError(t, func(m *c.WorldManifest, _ *c.AssetManifest) {
-				m.ResourceSupplies = []c.ResourceSupply{{ItemType: item, DurationMillis: 500, Renewable: true}}
-			}) == nil {
-				t.Errorf("accepted renewable mineral %s", item)
-			}
-		}
 		if bundleError(t, func(m *c.WorldManifest, _ *c.AssetManifest) {
 			m.ResourceSupplies = []c.ResourceSupply{log}
 			for i := range m.Actions {
@@ -64,6 +58,45 @@ func TestW5Resources(t *testing.T) {
 			}
 		}) == nil {
 			t.Fatal("accepted supply longer than gather maximum")
+		}
+	})
+	t.Run("only ground dig yields are finite without geology", func(t *testing.T) {
+		for _, item := range []c.Slug{
+			"block.ore", "block.salt", "block.sulfur", "block.coal", "block.iron_ore", "block.gemstone",
+			"block.gravel", "block.stone", "block.dirt", "material.mud", "block.log",
+		} {
+			err := bundleError(t, func(m *c.WorldManifest, _ *c.AssetManifest) {
+				m.Geology = nil
+				m.Soil.Profiles = []c.SoilProfile{{Material: "dirt", CapacityMm: 100, MudEligible: true}}
+				m.ResourceSupplies = []c.ResourceSupply{{ItemType: item, DurationMillis: 500, Renewable: true}}
+			})
+			if item == "block.log" {
+				if err != nil {
+					t.Errorf("renewable building yield: %v", err)
+				}
+			} else if err == nil || !strings.Contains(err.Error(), string(item)+" cannot renew") {
+				t.Errorf("expected renewal refusal for %s, got %v", item, err)
+			}
+		}
+	})
+	t.Run("renewal follows the actual yields", func(t *testing.T) {
+		for _, item := range []c.Slug{"material.concentrate", "block.ore", "material.mud"} {
+			err := bundleError(t, func(m *c.WorldManifest, _ *c.AssetManifest) {
+				for i, mat := range m.Blocks.Materials {
+					if mat.Slug == "ore" {
+						m.Blocks.Materials[i].Yields = ptr(c.Slug("material.concentrate"))
+					}
+				}
+				m.Soil.Profiles = []c.SoilProfile{
+					{Material: "dirt", MudEligible: true}, // Zero capacity means no soil bed.
+					{Material: "stone", CapacityMm: 100},
+					{Material: "log", CapacityMm: 100, MudEligible: true}, // Building material.
+				}
+				m.ResourceSupplies = []c.ResourceSupply{{ItemType: item, DurationMillis: 500, Renewable: true}}
+			})
+			if (err != nil) != (item == "material.concentrate") {
+				t.Errorf("renewable %s with remapped ore and no muddy ground: %v", item, err)
+			}
 		}
 	})
 	t.Run("invalid nodes", func(t *testing.T) {

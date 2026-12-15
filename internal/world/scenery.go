@@ -317,13 +317,17 @@ func (s *State) props() []contracts.StaticProp {
 // boxInReach reports whether the nearest point of box, in meters, lies within
 // r of from.
 func boxInReach(from contracts.Vec3, spec contracts.BlockVolumeSpec, box blockBox, r float64) bool {
-	gap := func(p, origin float64, lo, hi int) float64 {
-		return max(origin+float64(lo)*spec.BlockMeters-p, 0, p-(origin+float64(hi+1)*spec.BlockMeters))
+	nearest := func(p, origin float64, lo, hi int) float64 {
+		left := blockCoordinate(origin, float64(lo), spec.BlockMeters)
+		right := blockCoordinate(origin, float64(hi+1), spec.BlockMeters)
+		return min(max(p, left), right)
 	}
-	dx := gap(from.X, spec.Origin.X, box.min.X, box.max.X)
-	dy := gap(from.Y, spec.Origin.Y, box.min.Y, box.max.Y)
-	dz := gap(from.Z, spec.Origin.Z, box.min.Z, box.max.Z)
-	return dx*dx+dy*dy+dz*dz <= r*r
+	point := contracts.Vec3{
+		X: nearest(from.X, spec.Origin.X, box.min.X, box.max.X),
+		Y: nearest(from.Y, spec.Origin.Y, box.min.Y, box.max.Y),
+		Z: nearest(from.Z, spec.Origin.Z, box.min.Z, box.max.Z),
+	}
+	return dist2(from, point) <= float64(r*r)
 }
 
 // A plant always owns its prepaid crop, even on an adopted prop or named
