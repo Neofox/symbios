@@ -198,6 +198,7 @@ func (s *State) patchGeometry(x0, z0 int) *fieldPatch {
 			}
 		}
 	}
+	p.fullColumns = columns == patchSide*patchSide && len(p.terrain) == patchSide*patchSide
 	p.groundCapacityML = columns * columnMLPerMM * s.bundle.manifest.Soil.GroundwaterCapacityMm
 	s.indexGroundwater(p)
 	return p
@@ -281,7 +282,8 @@ func (s *State) FieldAt(bed Cell) (FieldSample, bool) {
 		r := &s.weather.Regions[column[j].region]
 		out.LightPermille = int64(r.transmittedLight(sky)) / 4000
 	}
-	if z := p.zoneAt(bed); z != nil {
+	if zone := column[j].zone; zone != 0 {
+		z := &p.Zones[zone-1]
 		out.HasSoil = true
 		out.WaterRemainderUL = z.WaterRemainderUL
 		out.WaterML, out.CapacityML, out.Nutrients, out.TempDeciC = z.WaterML, z.capacityML, z.Nutrients, z.TempDeciC

@@ -81,6 +81,13 @@ func (s *State) fieldColumn(x, z int) (*fieldPatch, []fieldSurface) {
 	if p == nil {
 		return nil, nil
 	}
+	// A full patch with no stacked surfaces is already a row-major grid.
+	// Offset from its first local bed so a shifted world origin works too.
+	if p.fullColumns {
+		first := p.terrain[0].bed
+		i := (z-first.Z)*patchSide + x - first.X
+		return p, p.terrain[i : i+1]
+	}
 	start, _ := slices.BinarySearchFunc(p.terrain, Cell{x, 0, z}, compareSurface)
 	end := start
 	for end < len(p.terrain) && p.terrain[end].bed.X == x && p.terrain[end].bed.Z == z {

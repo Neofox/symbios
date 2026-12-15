@@ -113,6 +113,7 @@ type fieldPatch struct {
 	groundCapacityML int64
 	ground           groundGeometry
 	terrain          []fieldSurface // immutable, compareBed order
+	fullColumns      bool           // exactly one surface in each of the 16 columns
 	owner            *fieldGeneration
 }
 
