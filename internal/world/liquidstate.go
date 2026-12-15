@@ -23,6 +23,10 @@ type liquidState struct {
 	inputs           []LiquidInput // ascending by ID (R1)
 	nextBody         uint64        // the number of the next wb_f body
 
+	// Immutable copy of the committed bodies, including their falls.
+	// Shared across steps and forks until setWater replaces the list.
+	opening []contracts.WaterBody
+
 	// Set only while a liquid step runs, never cloned or saved:
 	feet  []Cell       // the creatures' feet cells (creatureFeet)
 	reads *liquidReads // the cells a counted step reads
@@ -110,7 +114,7 @@ func newLiquidState(b *Bundle, index *liquidIndex) *liquidState {
 }
 
 func (l *liquidState) clone() *liquidState {
-	out := &liquidState{exportedChunks: l.exportedChunks, index: l.index.clone(), runs: slices.Clone(l.runs), inputs: slices.Clone(l.inputs), nextBody: l.nextBody}
+	out := &liquidState{opening: l.opening, exportedChunks: l.exportedChunks, index: l.index.clone(), runs: slices.Clone(l.runs), inputs: slices.Clone(l.inputs), nextBody: l.nextBody}
 	if len(l.unstampedExports) > 0 {
 		out.unstampedExports = maps.Clone(l.unstampedExports)
 	}

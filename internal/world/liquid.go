@@ -193,19 +193,26 @@ func (l LiquidSystem) step(s *State, out *StepOutput) liquidCost {
 // bodies' levels and the falls that closed. Tests stop a step here
 // (stepBeforeThePass).
 func (t *liquidTick) levelPhases(spec liquidSpec, run *liquidRun) {
+	// A published fall always leads to a strictly lower body of this
+	// material (I7). Without a change in level or geometry through phase
+	// 2 none can close. The dirty and split passes still run, and commit
+	// checks any closures caused by those later writes.
+	revision := t.s.liquids.index.spillRevision
 	t.load()
 	t.addInputs(spec, run)
 	t.settleFields(spec, run)
 	t.spill(spec, run)
 	t.relevel(spec, run)
-	t.closeFalls(spec, run)
+	if t.s.liquids.index.spillRevision != revision {
+		t.closeFalls(spec, run)
+	}
 }
 
 // liquidTick is one tick's work across the liquids due on it.
 type liquidTick struct {
 	s      *State
 	limits liquidLimits
-	before []contracts.WaterBody // the body list as the tick began, ascending by ID
+	before []contracts.WaterBody // read-only opening snapshot in ID order
 	liters []int64               // by slot − 1: a finite body's litres in phases 0–2 of the liquid stepping
 	batch  *cellBatch            // the tick's cell writes, finished once (W11)
 	writes int                   // the writes admitted (W9)
@@ -231,7 +238,10 @@ type liquidReads struct{ cells []int32 }
 
 func (s *State) newLiquidTick(limits liquidLimits) *liquidTick {
 	x := s.liquids.index
-	t := &liquidTick{s: s, limits: limits, before: s.volume.Water(), batch: s.newCellBatch(), merged: map[contracts.WaterBodyID]contracts.WaterBodyID{},
+	if s.liquids.opening == nil {
+		s.liquids.opening = s.volume.Water()
+	}
+	t := &liquidTick{s: s, limits: limits, before: s.liquids.opening, batch: s.newCellBatch(), merged: map[contracts.WaterBodyID]contracts.WaterBodyID{},
 		released: map[contracts.WaterBodyID]spillUse{}}
 	for _, w := range t.before {
 		b, ok := x.slotOf(w.ID)

@@ -317,5 +317,6 @@ func (s *State) setWater(bodies []contracts.WaterBody) {
 	}
 	s.reconcileFieldReceivers()
 	s.volume.SetWater(bodies)
+	s.liquids.opening = nil
 	s.waterWrites++
 }

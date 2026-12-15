@@ -186,7 +186,7 @@ func TestAuthoredWbFallsIsNamed(t *testing.T) {
 // wb_low filling y2 at 1250 mm. Each cell of y5 rows z odd over x 0..30 is a
 // lip of wb_up over a shaft, air at y4 and y3, whose trace reaches wb_low:
 // 496 lips beside 512 distinct cells of wb_up.
-func combWorld(t *testing.T) *State {
+func combWorld(t testing.TB) *State {
 	t.Helper()
 	cells := map[Cell]uint16{}
 	up := int32(0)
@@ -326,6 +326,7 @@ func closedThroughAMerge(t *testing.T, survivor contracts.WaterBodyID) (*liquidT
 	}
 	x := s.liquids.index
 	tk := s.newLiquidTick(liquidLimits{}.orDefaults())
+	tk.before = slices.Clone(tk.before) // this fixture rewrites the opening list
 	for i := range tk.before {
 		if tk.before[i].ID == "wb_b" {
 			tk.before[i].Falls = []contracts.WaterFall{{At: b.Falls[0].At, To: "wb_c"}}
