@@ -784,16 +784,18 @@ func TestW6WaterReport(t *testing.T) {
 func TestW6GardenBudget(t *testing.T) {
 	for _, tc := range []struct {
 		mass, nutrients int64
+		count           string
 		why             string
 	}{
-		{2, 1, ""}, {1, 1, "mass stock"}, {2, 2, "nutrient stock"},
+		{2, 1, "1", ""}, {1, 1, "1", "mass stock"}, {2, 2, "1", "nutrient stock"}, {2, 1, "2", "sow receipt count"},
 	} {
 		sample := c.LabVegetationSample{Tick: 20, Budget: c.LabVegetationBudget{AddedMass: tc.mass, AddedNutrients: tc.nutrients, SeedMass: 2, SeedNutrients: 1}}
 		values := row(20, 0, 0, 0, 0, 0, 0)
 		values = append(values, flatRecord(c.LabWaterBudget{}, false, "")...)
 		values = append(values, flatRecord(sample.Nutrients, false, "")...)
 		values = append(values, flatRecord(sample.Budget, false, "")...)
-		a := inspection{budgets: &evidenceRows{reader: csv.NewReader(strings.NewReader("")), tick: 20, fields: values}, transfers: &evidenceRows{reader: csv.NewReader(strings.NewReader("20,inventory,seed,transfer,2,1,0,1\n"))}}
+		a := inspection{budgets: &evidenceRows{reader: csv.NewReader(strings.NewReader("")), tick: 20, fields: values}, transfers: &evidenceRows{reader: csv.NewReader(strings.NewReader("20,inventory,seed,transfer,2,1,0," + tc.count + "\n"))}}
+		a.sown = map[c.LabTraceSelection]bool{{CohortTick: 20}: true, {CohortTick: 40}: true}
 		a.transfers.advance()
 		if err := a.balances(sample); err == nil && tc.why != "" || err != nil && err.Error() != tc.why {
 			t.Fatal(tc, err)

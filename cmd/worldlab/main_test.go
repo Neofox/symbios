@@ -391,3 +391,40 @@ func TestHydrologyUsage(t *testing.T) {
 		t.Fatal(err, out.String())
 	}
 }
+
+func TestWorkshopCLI(t *testing.T) {
+	for _, args := range [][]string{{"workshop"}, {"verify-workshop"}, {"verify-workshop", "-out", "x", "-window", "0"}, {"workshop", "-commands", "x", "-out", "y", "-seed", "42"}} {
+		if run(args, io.Discard) == nil {
+			t.Fatal(args)
+		}
+	}
+	cmds := workshopSmokeInputs(t).Commands
+	for _, test := range []struct {
+		name   string
+		change func(*contracts.LabCommand)
+	}{
+		{"zero", func(x *contracts.LabCommand) { x.SubmitTick = 0 }},
+		{"duplicate", func(x *contracts.LabCommand) { x.Command.CommandID = cmds[1].Command.CommandID }},
+		{"unordered", func(x *contracts.LabCommand) {
+			x.SubmitTick = cmds[1].SubmitTick + 1
+			x.Command.ObservedTick = x.SubmitTick - 1
+		}},
+		{"wrong sighting", func(x *contracts.LabCommand) { x.Command.ObservedTick++ }},
+		{"invalid", func(x *contracts.LabCommand) { x.Command.CommandID = "bad" }},
+	} {
+		entries := slices.Clone(cmds)
+		test.change(&entries[0])
+		var raw bytes.Buffer
+		for _, entry := range entries {
+			b, err := contracts.Marshal(entry)
+			if err != nil {
+				t.Fatal(err)
+			}
+			raw.Write(b)
+			raw.WriteByte('\n')
+		}
+		if _, err := workshopCommands(&raw); err == nil {
+			t.Fatal(test.name)
+		}
+	}
+}

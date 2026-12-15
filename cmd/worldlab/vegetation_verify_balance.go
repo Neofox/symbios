@@ -105,6 +105,7 @@ func (a *inspection) balances(s c.LabVegetationSample) error {
 	// paths (a seed lost in the same interval, a debit to a reserved crop)
 	// separately so offsetting errors cannot pass a net-only comparison.
 	events := map[string]amount{}
+	var seedCount int64
 	for q := a.transfers; q.at(s.Tick); q.advance() {
 		key := q.fields[1] + "/" + q.fields[2]
 		if _, dup := events[key]; dup {
@@ -132,6 +133,19 @@ func (a *inspection) balances(s c.LabVegetationSample) error {
 			return fmt.Errorf("invalid transfer %s", key)
 		}
 		events[key] = x
+		if key == "inventory/seed" {
+			seedCount = count
+		}
+	}
+	// Every completed seed debit is consumed by exactly one sow receipt
+	// in attribute. Future debits are already indexed but not yet due.
+	for k := range a.sown {
+		if k.CohortTick == s.Tick {
+			seedCount--
+		}
+	}
+	if seedCount != 0 {
+		return fmt.Errorf("sow receipt count")
 	}
 	if w.UptakeMl != a.water.UptakeMl {
 		if _, ok := events["soil/stem"]; !ok {
