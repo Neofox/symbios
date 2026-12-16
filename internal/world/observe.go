@@ -78,9 +78,9 @@ func observe(s *State, id contracts.EntityID) (contracts.Observation, observeCos
 	obs.Scenery, cost.Props = s.observedScenery(&self)
 	obs.Water, cost.WaterColumns = s.observedWater(from, feet)
 	banks := s.projectWaterSources(e, obs.Water)
-	workshop, stations := s.workshopView(e, visible)
+	workshop, stations, hand := s.workshopView(e, visible)
 	obs.Workshop = &workshop
-	obs.AvailableActions = s.availableActions(e, &obs, banks, stations)
+	obs.AvailableActions = s.availableActions(e, &obs, banks, stations, hand)
 	return obs, cost, nil
 }
 
@@ -514,7 +514,7 @@ func ImplementsAction(kind contracts.ActionKind) bool {
 // Keep dig/build and scenery capabilities for multi-step decisions, even
 // with no immediate target. A dig may yield the block to build. The
 // individual choices always come from this capped observation.
-func (s *State) availableActions(actor *contracts.Entity, obs *contracts.Observation, banks []contracts.WaterBodyID, stations []contracts.EntityID) []contracts.AvailableAction {
+func (s *State) availableActions(actor *contracts.Entity, obs *contracts.Observation, banks []contracts.WaterBodyID, stations []contracts.EntityID, hand bool) []contracts.AvailableAction {
 	visible, nearby := obs.VisibleEntities, obs.Blocks.Nearby
 	out := []contracts.AvailableAction{}
 	for _, kind := range contracts.ActionKindValues {
@@ -528,7 +528,7 @@ func (s *State) availableActions(actor *contracts.Entity, obs *contracts.Observa
 			usable = len(obs.Workshop.Objects) > 0
 		case contracts.ActionKindCraft:
 			targets = stations
-			usable = len(obs.Workshop.Recipes) > 0 || len(targets) > 0
+			usable = hand || len(targets) > 0
 		case contracts.ActionKindPlant:
 			usable = s.canPlantNearby(actor, nearby)
 		case contracts.ActionKindWater:

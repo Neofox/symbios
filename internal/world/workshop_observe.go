@@ -9,7 +9,8 @@ import (
 
 // visible already ranks pivots by squared distance and ID. Keep that
 // order throughout, including when two distances display identically.
-func (s *State) workshopView(actor *c.Entity, visible []c.ObservedEntity) (c.WorkshopView, []c.EntityID) {
+// The bool reports a hand recipe the actor can start now.
+func (s *State) workshopView(actor *c.Entity, visible []c.ObservedEntity) (c.WorkshopView, []c.EntityID, bool) {
 	view := c.WorkshopView{
 		LightPermille: s.workLight(actor),
 		Recipes:       []c.RecipeOffer{}, Pickups: []c.ReadyPickup{},
@@ -38,7 +39,7 @@ func (s *State) workshopView(actor *c.Entity, visible []c.ObservedEntity) (c.Wor
 		slices.Sort(view.Objects)
 	}
 	if _, ok := s.actionDefinition(c.ActionKindCraft); !ok {
-		return view, nil
+		return view, nil, false
 	}
 
 	// Admission uses the same reach, identity and reservation checks.
@@ -71,6 +72,7 @@ func (s *State) workshopView(actor *c.Entity, visible []c.ObservedEntity) (c.Wor
 
 	// The bundle limits the catalog to 128 distinct recipe IDs. A hand
 	// recipe has an explicitly empty station list.
+	hand := false
 	for _, r := range s.bundle.manifest.Recipes {
 		p := c.CraftParams{RecipeID: r.RecipeID, ToolItemType: r.ToolItemType}
 		ids := []c.EntityID{}
@@ -83,11 +85,17 @@ func (s *State) workshopView(actor *c.Entity, visible []c.ObservedEntity) (c.Wor
 			// Check tool, light and transfer once for this recipe.
 			p.StationEntityID = &ids[0]
 		}
-		if _, why := s.craftOffer(actor, p, stations, &view.LightPermille); why != "" {
+		// A full pack blocks the transfer without hiding the recipe, as
+		// for a paid pickup. Its stations are not usable targets.
+		_, why := s.craftOffer(actor, p, stations, &view.LightPermille)
+		if why != "" && why != c.ActionReasonCodeInventoryFull {
 			continue
 		}
-		for _, id := range ids {
-			usable[id] = true
+		if why == "" {
+			for _, id := range ids {
+				usable[id] = true
+			}
+			hand = hand || r.StationAssetID == nil
 		}
 		view.Recipes = append(view.Recipes, c.RecipeOffer{
 			RecipeID: r.RecipeID, Inputs: slices.Clone(r.Inputs), Outputs: slices.Clone(r.Outputs),
@@ -107,7 +115,7 @@ func (s *State) workshopView(actor *c.Entity, visible []c.ObservedEntity) (c.Wor
 			}
 		}
 	}
-	return view, out
+	return view, out, hand
 }
 
 // Bare hands suffice unless the compiled group requires a retained tool.

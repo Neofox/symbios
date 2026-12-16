@@ -201,10 +201,18 @@ func TestW6Observation(t *testing.T) {
 		if ids, ok := actionTargets(lit, "craft"); !ok || len(ids) > 0 || view.LightPermille != 300 || len(view.Recipes) != 1 || view.Recipes[0].RecipeID != "recipe.plank" || len(view.Recipes[0].StationEntityIDs) != 0 {
 			t.Fatal(view, lit.AvailableActions)
 		}
+		// A full pack blocks the transfer but leaves the recipe known, as
+		// admission's inventory_full refusal reveals.
 		setItems(t, s, actor, append([]c.ItemStack{stack("block.log", 2)}, fullStacks(15)...)...)
-		if view := viewOf(t, mustObserve(t, s, actor)); len(view.Recipes) > 0 {
+		full := mustObserve(t, s, actor)
+		if view := viewOf(t, full); len(view.Recipes) != 1 || view.Recipes[0].RecipeID != "recipe.plank" {
 			t.Fatal(view)
 		}
+		if _, ok := actionTargets(full, "craft"); ok {
+			t.Fatal("blocked recipe made craft available", full.AvailableActions)
+		}
+		cmd := workCommand(s, "cmd_fullplank", craftAction("recipe.plank"))
+		requireOutcome(t, s.SubmitAction(cmd, &StepOutput{}), "rejected", "inventory_full")
 	})
 	t.Run("required harvest tool", func(t *testing.T) {
 		s := workWorldWith(t, toolCatalog)
