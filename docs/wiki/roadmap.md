@@ -83,7 +83,7 @@ Draining the valleys and widening the map, in separate experiment plots, kept th
 | --- | --- | --- |
 | Ecology | Plants live on their own. The basin gate is open. | Show clearing recovery and established offspring under the original W4 criteria. |
 | Crafting | All fourteen chains passed on one fresh island. [W6 review and checks](/source/docs/reviews/2026-12-15-workshop.md.txt) | In the creature phase, see whether it returns to a project of its own choosing. |
-| Persistence | PostgreSQL and the file store use [checkpoint 16](/architecture#what-survives-a-restart) to preserve pending actions and station jobs. | A recoverable seven-day run on the host machine. |
+| Persistence | PostgreSQL and the file store use [checkpoint 17](/architecture#what-survives-a-restart) to preserve pending actions and station jobs. The island's checkpoint stays near 130 KB through its first day and peaks near 230 KB by day three. | A recoverable seven-day run on the host machine. |
 | World Lab | Probes, population charts and [workshop replay](/lab#replay-the-workshop) from saved intervals. | Charts for every field and forks of any run. |
 | Creature | Sees local cues and runs scripted actions. A standalone Mind can propose plans. | A self-chosen goal that survives a restart and guides another action. |
 | Observer | The island and creature render live from the stream. | Show what happened since a visit, and the creature’s intentions and journal. |

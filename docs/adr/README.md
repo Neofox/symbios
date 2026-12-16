@@ -22,5 +22,6 @@
 | [0018](0018-pre-w6.md) | Build sight, gather recovery and the pre-W6 island under protocol 8.0.0 and actions law 5 | Accepted 2026-12-15 |
 | [0019](0019-checkpoint-15.md) | Compact binary checkpoints, file naming and recovery under format 15 | Accepted 2026-12-15 |
 | [0020](0020-workshop.md) | W6 workshop schedule, station batches and checkpoint 16 | W6 decision 2026-12-16 |
+| [0021](0021-post-w6-corrections.md) | Post-W6 corrections: actions law 7, vegetation law 3 and checkpoint 17 | Accepted 2026-12-16 |
 
 New ADRs: copy the structure of an existing one (Context, Decision, Consequences, Alternatives, Open). Number sequentially. Never rewrite an accepted decision; supersede it with a new ADR. Resolving one of an ADR's open items is the exception: append a dated `Decided` section to that ADR.

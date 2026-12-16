@@ -52,7 +52,7 @@ Run once: `mise install && pnpm install --frozen-lockfile`
 | Historical W4 Freeze 2 checker | `bash scripts/verify-vegetation.sh [--freeze \| --csv-dir <new dir>] <dir>`. It pins the Freeze 2 inputs; run it from checkout `1aa7485` as the [README](README.md) describes, not on current `main`. |
 | Build or preview the wiki | `sh docs/wiki/run.sh build` (or `sh docs/wiki/run.sh dev`) |
 
-**Use a fresh store for [W6](docs/adr/0020-workshop.md).** Protocol 9.0.0, block format 2, checkpoint 16 (17 sections). Each 100 ms tick ends with resources 1 → workshop 1 → actions 6. Keep intermediate saves with their original binaries and data.
+**Use a fresh store for [W6](docs/adr/0020-workshop.md) with the [post-W6 corrections](docs/adr/0021-post-w6-corrections.md).** Protocol 9.0.0, block format 2, checkpoint 17 (17 sections). Vegetation law 3. Each 100 ms tick ends with resources 1 → workshop 1 → actions 7. Keep intermediate saves with their original binaries and data.
 
 **A law bump needs a fresh store.** A durable world refuses another bundle, schedule or protocol. Every change to a system's law version or cadence, for example each liquid, soil or vegetation law bump, and every new island bundle therefore needs a fresh store (see "Start a world over"). `contracts/README.md` lists the current schedule.
 
