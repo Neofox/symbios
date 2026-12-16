@@ -287,12 +287,15 @@ func (s *State) settleGrowth(dtMS int64, intents []growthIntent) error {
 		l := &pop.Lots[i]
 		sp := s.bundle.species[l.Species]
 		st := sp.stages["seed"]
+		// A natural lot is banked after this loop, so it has always waited
+		// a whole interval. A sown seed is credited only from its release.
+		elapsed := min(dtMS, int64(s.Tick-l.Released)*s.StepMillis)
 		remaining := sp.ViabilityMs - l.AgeMs
-		l.AgeMs += dtMS
+		l.AgeMs += elapsed
 		if l.opening.ExposureDepthMM() >= sp.FloodDepthMm || !suitableBed(st, l.opening, l.opening.LightPermille) {
 			continue
 		}
-		l.SuitableMS = min(st.DurationMs, l.SuitableMS+min(dtMS, remaining))
+		l.SuitableMS = min(st.DurationMs, l.SuitableMS+min(elapsed, remaining))
 		if l.SuitableMS == st.DurationMs && !occupied[l.Support] && s.plantSoil(sp, l.Support) {
 			stage := sp.stages["sprout"]
 			p := plantRecord{Support: l.Support, AssetID: stage.Assets[0]}

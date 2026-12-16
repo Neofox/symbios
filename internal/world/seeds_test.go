@@ -388,6 +388,7 @@ func TestW4SeedsPopulationStall(t *testing.T) {
 	}
 	s.invalidateProjection()
 	before, stock := pop.NextOrdinal, pop.pools
+	s.Tick = l.Released + c.Tick(300000/s.StepMillis) // one whole interval after release
 	if err := s.settleGrowth(300000, nil); err != nil {
 		t.Fatal(err)
 	}

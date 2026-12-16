@@ -204,8 +204,24 @@ func TestW6Garden(t *testing.T) {
 			corrupt(w.plants)
 			rejectTimedSave(t, w)
 		}
-		jobClockStep(t, s)()
+		step := jobClockStep(t, s)
+		step()
 		s.VisitSeedTransfers(func(x SeedTransfer) { t.Fatal("old receipt", x) })
+		// The next pass credits the sown seed only from its release, not
+		// the whole interval a naturally banked lot has waited.
+		sown := func() *seedCohort {
+			i := slices.IndexFunc(s.plants.Lots, func(l seedCohort) bool { return l.selection() == selection })
+			if i < 0 {
+				t.Fatal("sown lot lost")
+			}
+			return &s.plants.Lots[i]
+		}
+		for sown().AgeMs == 0 {
+			step()
+		}
+		if got, want := sown().AgeMs, int64(s.Tick-20)*s.StepMillis; got != want || want >= 300000 {
+			t.Fatal("sown seed credit", got, want)
+		}
 	})
 	t.Run("bank limits", func(t *testing.T) {
 		full := []c.SeedLot{{Species: "flora.carrot", Support: blockPos(11, 6, 11), Count: 64}}
