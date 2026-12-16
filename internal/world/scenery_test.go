@@ -10,6 +10,7 @@ import (
 	"testing"
 
 	"symbios/generated/go/contracts"
+	bt "symbios/internal/blocks/blockstest"
 	"symbios/internal/world/ckpttest"
 )
 
@@ -403,12 +404,28 @@ func TestClearAndGatherRefusals(t *testing.T) {
 			requireOutcome(t, runAction(t, s, workCommand(s, "cmd_firstclr1", clearAction(id))), contracts.ActionStatusCompleted, "")
 		}
 	}
+	// A wall between the creature and the far bush hides it.
+	wall := func(t *testing.T, s *State) {
+		for z := 4; z <= 13; z++ {
+			for y := 3; y <= 7; y++ {
+				writeCell(s, Cell{16, y, z}, bt.Stone)
+			}
+		}
+	}
+	hiddenCleared := func(t *testing.T, s *State) {
+		s.setScenery(3, sceneryState{Cleared: true})
+		wall(t, s)
+	}
 	for _, tc := range []struct {
 		name   string
 		setup  func(*testing.T, *State)
 		action contracts.ActionParams
 		want   contracts.ActionReasonCode
 	}{
+		{"clear_hidden_far", wall, clearAction("scn_000004"), contracts.ActionReasonCodeUnknownTarget},
+		{"gather_hidden_far", wall, gatherAction("scn_000004"), contracts.ActionReasonCodeUnknownTarget},
+		{"clear_hidden_cleared", hiddenCleared, clearAction("scn_000004"), contracts.ActionReasonCodeUnknownTarget},
+		{"gather_hidden_cleared", hiddenCleared, gatherAction("scn_000004"), contracts.ActionReasonCodeUnknownTarget},
 		{"clear_unknown", nil, clearAction("scn_000099"), contracts.ActionReasonCodeUnknownTarget},
 		{"clear_twice", clearFirst("scn_000001"), clearAction("scn_000001"), contracts.ActionReasonCodeAlreadyCleared},
 		// The rock is also out of reach: not_clearable comes first.

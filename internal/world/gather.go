@@ -18,7 +18,7 @@ func (s *State) gatherOwner(g *c.GatherParams) (harvestOwner, c.ActionReasonCode
 	if g.SceneryID != nil {
 		sc, why := s.sceneryOwner(*g.SceneryID)
 		if why != "" {
-			return o, why
+			return sc, why
 		}
 		if sc.plant == nil && s.bundle.sceneryKind(sc.prop).Gather == nil {
 			return o, c.ActionReasonCodeNotGatherable
@@ -166,7 +166,7 @@ func (a activeAction) checkGather(s *State, actor *c.Entity, cmd c.ActionCommand
 	}
 	o, why := s.gatherOwner(g)
 	if why != "" {
-		return plan, why
+		return plan, s.sceneryRefusal(actor.Transform.Position, o, why)
 	}
 	if why = s.checkHarvestReach(actor.Transform.Position, c.ActionKindGather, o); why != "" {
 		return plan, why

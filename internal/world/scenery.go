@@ -350,7 +350,9 @@ func (s *State) sceneryOwner(id contracts.SceneryID) (harvestOwner, contracts.Ac
 	i, exported := s.bundle.propIndex(id)
 	if exported {
 		if s.isCleared(i) {
-			return harvestOwner{}, contracts.ActionReasonCodeAlreadyCleared
+			// The owner locates the refusal. See sceneryRefusal.
+			p := s.bundle.props[i]
+			return harvestOwner{prop: i, pivot: contracts.Vec3{X: p.X, Y: p.Y, Z: p.Z}, box: s.bundle.propBoxes[i]}, contracts.ActionReasonCodeAlreadyCleared
 		}
 		if s.bundle.sceneryKind(i).Species == nil {
 			p := s.bundle.props[i]
@@ -371,15 +373,29 @@ func (s *State) inHarvestReach(from contracts.Vec3, kind contracts.ActionKind, b
 	return ok && boxInReach(from, s.volume.Spec(), box, def.RangeMeters)
 }
 
+// Sight comes before reach, so a hidden target never reports its range.
 func (s *State) checkHarvestReach(from contracts.Vec3, kind contracts.ActionKind, o harvestOwner) contracts.ActionReasonCode {
+	if !s.seesPivot(from, o.pivot) {
+		return contracts.ActionReasonCodeUnknownTarget
+	}
 	if !s.inHarvestReach(from, kind, o.box) {
 		return contracts.ActionReasonCodeTargetOutOfRange
 	}
+	return ""
+}
+
+func (s *State) seesPivot(from, pivot contracts.Vec3) bool {
 	vision := s.bundle.manifest.Perception.VisionRangeMeters
-	if dist2(from, o.pivot) > float64(vision*vision) || !s.visiblePivot(s.eyePosition(from), o.pivot) {
+	return dist2(from, pivot) <= float64(vision*vision) && s.visiblePivot(s.eyePosition(from), pivot)
+}
+
+// A cleared prop is recognizable only where its former pivot is in view.
+// Elsewhere it refuses like an unknown ID.
+func (s *State) sceneryRefusal(from contracts.Vec3, o harvestOwner, why contracts.ActionReasonCode) contracts.ActionReasonCode {
+	if why == contracts.ActionReasonCodeAlreadyCleared && !s.seesPivot(from, o.pivot) {
 		return contracts.ActionReasonCodeUnknownTarget
 	}
-	return ""
+	return why
 }
 
 func sceneryTarget(s *State, cmd contracts.ActionCommand) *contracts.Vec3 {
@@ -401,7 +417,7 @@ func (s *State) checkScenery(actor *contracts.Entity, cmd contracts.ActionComman
 	var plan sceneryPlan
 	o, why := s.sceneryOwner(cmd.Action.ClearParams.SceneryID)
 	if why != "" {
-		return plan, why
+		return plan, s.sceneryRefusal(actor.Transform.Position, o, why)
 	}
 	if o.plant == nil && s.bundle.sceneryKind(o.prop).Clear == nil {
 		return plan, contracts.ActionReasonCodeNotClearable
