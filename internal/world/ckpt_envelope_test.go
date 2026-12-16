@@ -361,3 +361,29 @@ func TestRecordColumnsWrap(t *testing.T) {
 		t.Fatalf("got %v, want %v (%v)", got, values, r.err)
 	}
 }
+
+// A cell column decodes only indices inside the volume, and the writer
+// refuses a cell it could not represent.
+func TestCellColumnBounds(t *testing.T) {
+	for _, tc := range []struct {
+		delta int64
+		ok    bool
+	}{{-1, false}, {8, false}, {7, true}, {0, true}} {
+		var got Cell
+		r := &recordCodec{data: binary.AppendVarint(nil, tc.delta), reading: true, room: maxEnvelopeBytes, width: 2, height: 2, depth: 2}
+		r.cellColumn(1, func(int) *Cell { return &got })
+		if (r.finish() == nil) != tc.ok {
+			t.Fatalf("delta %d: %v", tc.delta, r.err)
+		}
+		if tc.delta == 7 && got != (Cell{1, 1, 1}) {
+			t.Fatalf("index 7 decoded as %v", got)
+		}
+	}
+	for _, c := range []Cell{{-1, 0, 0}, {2, 0, 0}, {0, 2, 0}, {0, 0, -1}} {
+		w := &recordCodec{room: maxEnvelopeBytes, width: 2, height: 2, depth: 2}
+		w.cellColumn(1, func(int) *Cell { return &c })
+		if w.err == nil || !strings.Contains(w.err.Error(), "cell outside volume") {
+			t.Fatalf("wrote %v: %v", c, w.err)
+		}
+	}
+}
