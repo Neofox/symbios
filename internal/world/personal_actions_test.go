@@ -289,6 +289,38 @@ func TestW6Personal(t *testing.T) {
 			}
 		}
 	})
+	t.Run("definition target kinds", func(t *testing.T) {
+		// A definition that does not admit a selection refuses it, and
+		// observation never offers it.
+		for _, tc := range []struct {
+			kind   c.ActionKind
+			target c.ActionTargetKind
+			params c.ActionParams
+		}{
+			{"sleep", "none", c.ActionParams{SleepParams: &c.SleepParams{TargetEntityID: new(c.EntityID("ent_000030"))}}},
+			{"eat", "entity", eat("food.apple")},
+			{"drink", "entity", drink("food.juice")},
+		} {
+			s := workWorldWith(t, func(m *c.WorldManifest, cat *c.AssetManifest) {
+				drawCatalog(m, cat)
+				personalCatalog(m, cat)
+				for i := range m.Actions {
+					if m.Actions[i].Kind == tc.kind {
+						m.Actions[i].Target = tc.target
+					}
+				}
+			})
+			e := s.Entity("ent_000030")
+			e.Kind, e.Affordances = c.EntityKindFurniture, []c.ActionKind{"inspect", "rest", "sleep"}
+			setItems(t, s, id, stack("food.apple", 1), stack("food.juice", 1))
+			requireOutcome(t, s.SubmitAction(workCommand(s, "cmd_deftarget", tc.params), &StepOutput{}), "rejected", "invalid_params")
+			for _, a := range mustObserve(t, s, id).AvailableActions {
+				if a.Kind == tc.kind && len(a.TargetEntityIDs) > 0 {
+					t.Fatal(tc.kind, "offered entity targets", a)
+				}
+			}
+		}
+	})
 	t.Run("paid berry and empty bush", func(t *testing.T) {
 		s := islandState(t)
 		placeCreature(t, s, id, Cell{265, 18, 252})

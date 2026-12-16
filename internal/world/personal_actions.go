@@ -39,7 +39,7 @@ func (b *Bundle) personalMillis(p c.ActionParams) int64 {
 		return 1000
 	case p.EatParams != nil:
 		e := p.EatParams
-		if (e.ItemType == nil) == (e.TargetEntityID == nil) {
+		if (e.ItemType == nil) == (e.TargetEntityID == nil) || !b.personalAdmits(c.ActionKindEat, e.TargetEntityID != nil) {
 			return 0
 		}
 		if e.ItemType != nil && !b.serving(c.ActionKindEat, *e.ItemType) {
@@ -48,13 +48,15 @@ func (b *Bundle) personalMillis(p c.ActionParams) int64 {
 		return 2000
 	case p.DrinkParams != nil:
 		d := p.DrinkParams
+		if !b.personalAdmits(c.ActionKindDrink, d.TargetEntityID != nil) {
+			return 0
+		}
 		if d.TargetEntityID != nil {
 			if d.ItemType != nil || d.Source != nil {
 				return 0
 			}
 		} else {
-			def, _ := b.manifestDefinition(c.ActionKindDrink)
-			if def.Target != c.ActionTargetKindEntityItemOrSource || (d.ItemType == nil) == (d.Source == nil) {
+			if (d.ItemType == nil) == (d.Source == nil) {
 				return 0
 			}
 			if d.ItemType != nil && !b.serving(c.ActionKindDrink, *d.ItemType) {
@@ -67,11 +69,13 @@ func (b *Bundle) personalMillis(p c.ActionParams) int64 {
 		return drawMillis
 	case p.RestParams != nil:
 		r := p.RestParams
-		def, _ := b.manifestDefinition(c.ActionKindRest)
-		if r.DurationMillis >= 1000 && r.DurationMillis <= 3600000 && (r.TargetEntityID == nil || def.Target == c.ActionTargetKindOptionalEntity) {
+		if r.DurationMillis >= 1000 && r.DurationMillis <= 3600000 && b.personalAdmits(c.ActionKindRest, r.TargetEntityID != nil) {
 			return r.DurationMillis
 		}
 	case p.SleepParams != nil:
+		if !b.personalAdmits(c.ActionKindSleep, p.SleepParams.TargetEntityID != nil) {
+			return 0
+		}
 		ms := p.SleepParams.MaxDurationMillis
 		if ms == nil {
 			return 3600000
@@ -86,6 +90,21 @@ func (b *Bundle) personalMillis(p c.ActionParams) int64 {
 		}
 	}
 	return 0
+}
+
+// personalAdmits reports whether kind's definition admits a named entity,
+// or else a carried item or a source.
+func (b *Bundle) personalAdmits(kind c.ActionKind, entity bool) bool {
+	def, _ := b.manifestDefinition(kind)
+	switch kind {
+	case c.ActionKindEat:
+		return def.Target == c.ActionTargetKindEntityOrItem || entity && def.Target == c.ActionTargetKindEntity
+	case c.ActionKindDrink:
+		return def.Target == c.ActionTargetKindEntityItemOrSource || entity && def.Target == c.ActionTargetKindEntity
+	case c.ActionKindRest, c.ActionKindSleep:
+		return !entity || def.Target == c.ActionTargetKindOptionalEntity
+	}
+	return true
 }
 
 func (b *Bundle) inVolume(pos c.BlockPos) bool {
@@ -312,11 +331,10 @@ func (s *State) personalTargets(actor *c.Entity, kind c.ActionKind, visible []c.
 	if kind == c.ActionKindWait {
 		return targets, true
 	}
-	def, _ := s.actionDefinition(kind)
-	if kind == c.ActionKindRest && def.Target != c.ActionTargetKindOptionalEntity {
-		return targets, true
-	}
 	for _, v := range visible {
+		if !s.bundle.personalAdmits(kind, true) {
+			break
+		}
 		if kind == c.ActionKindDrink {
 			body := s.markerBody(v)
 			if body == nil || !slices.Contains(banks, *body) {
@@ -336,13 +354,11 @@ func (s *State) personalTargets(actor *c.Entity, kind c.ActionKind, visible []c.
 	if kind == c.ActionKindInspect {
 		return targets, false
 	}
-	if kind == c.ActionKindDrink {
-		if def.Target != c.ActionTargetKindEntityItemOrSource {
-			return targets, false
-		}
-		if len(banks) > 0 {
-			return targets, true
-		}
+	if !s.bundle.personalAdmits(kind, false) {
+		return targets, false
+	}
+	if kind == c.ActionKindDrink && len(banks) > 0 {
+		return targets, true
 	}
 	if actor.Inventory != nil {
 		for _, it := range actor.Inventory.Items {
