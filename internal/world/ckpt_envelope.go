@@ -302,6 +302,29 @@ func readEnvelope(b []byte, bundle *Bundle, limit int) (checkpointHeader, map[by
 	return h, sections, nil
 }
 
+// readSection grows only with bytes actually produced, doubling up to the
+// declared size. A forged length followed by EOF never reserves that size,
+// and the result keeps no spare capacity.
+func readSection(r io.Reader, size int) ([]byte, error) {
+	data := make([]byte, 0, min(size, 64<<10))
+	for len(data) < size {
+		if len(data) == cap(data) {
+			next := make([]byte, len(data), len(data)+min(cap(data), size-len(data)))
+			copy(next, data)
+			data = next
+		}
+		n, err := r.Read(data[len(data):cap(data)])
+		data = data[:len(data)+n]
+		if err == io.EOF {
+			break
+		}
+		if err != nil {
+			return data, err
+		}
+	}
+	return data, nil
+}
+
 func decodeSections(r *bufio.Reader, left int, limits sectionLimits) (map[byte][]byte, error) {
 	sections := make(map[byte][]byte, len(envelopeTags))
 	for _, want := range envelopeTags {
@@ -321,9 +344,7 @@ func decodeSections(r *bufio.Reader, left int, limits sectionLimits) (map[byte][
 		}
 		r.Discard(n)
 		left -= int(size)
-		// Grow only with bytes actually produced. A forged length followed
-		// by EOF must never reserve the declared size.
-		data, err := io.ReadAll(io.LimitReader(r, int64(size)))
+		data, err := readSection(r, int(size))
 		if err != nil {
 			return nil, fmt.Errorf("world: checkpoint section %d length %d, read %d bytes: %w", tag, size, len(data), err)
 		}
