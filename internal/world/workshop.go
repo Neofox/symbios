@@ -47,16 +47,24 @@ func (s *State) startJob(station *c.Entity, recipe c.Recipe, cmd c.ActionCommand
 		out.Err = fmt.Errorf("world: invalid station load %s", cmd.CommandID)
 		return
 	}
-	for _, id := range s.order {
-		if job := s.entities[id].Job; job != nil && job.LoadCommandID == cmd.CommandID {
-			out.Err = fmt.Errorf("world: duplicate station load %s", cmd.CommandID)
-			return
-		}
+	if s.heldLoad(cmd.CommandID) {
+		out.Err = fmt.Errorf("world: duplicate station load %s", cmd.CommandID)
+		return
 	}
 	station.Job = &c.StationJob{RecipeID: recipe.RecipeID, LoadCommandID: cmd.CommandID,
 		LoadedTick: s.Tick, DueTick: due, State: c.StationJobStateRunning}
 	s.indexJob(station)
 	emitStationJob(out, station, c.StationJobTransitionLoaded, &cmd)
+}
+
+// heldLoad reports whether any station's batch carries load id.
+func (s *State) heldLoad(id c.CommandID) bool {
+	for _, e := range s.order {
+		if job := s.entities[e].Job; job != nil && job.LoadCommandID == id {
+			return true
+		}
+	}
+	return false
 }
 
 // Collection keeps the original load in the payload but uses its own actor

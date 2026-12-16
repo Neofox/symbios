@@ -23,6 +23,10 @@ func admitCraft(s *State, actor *c.Entity, cmd c.ActionCommand) (int64, c.Action
 	p := *cmd.Action.CraftParams
 	var stations map[c.EntityID]*c.Entity
 	if p.StationEntityID != nil {
+		// A pruned load's ID can return while its batch still waits.
+		if p.CollectLoadID == nil && s.heldLoad(cmd.CommandID) {
+			return 0, c.ActionReasonCodeInvalidParams
+		}
 		stations = s.craftStations(actor, s.visibleEntities(*actor), cmd.CommandID)
 	}
 	return s.craftOffer(actor, p, stations, nil)

@@ -116,6 +116,17 @@ func TestW6StationCraft(t *testing.T) {
 		s.Commands.mut(b.CommandID).Command.Action.CraftParams.StationEntityID = a.Action.CraftParams.StationEntityID
 		rejectTimedSave(t, s)
 	})
+	t.Run("reused load ID", func(t *testing.T) {
+		// A batch outlives its load record after retention. A new load
+		// cannot reuse that ID while the batch still waits at a station.
+		s := stationCraftWorld(t)
+		putWorkshopObject(t, s, "ent_kiln2", "test.kiln", Cell{11, 3, 19}, 0)
+		s.Entity("ent_kiln2").Job = &c.StationJob{RecipeID: "r.fire", LoadCommandID: "cmd_reused01", State: c.StationJobStateReady}
+		load := stationCommand(s, "cmd_reused01", first, "ent_kiln", "r.fire", "")
+		requireOutcome(t, s.SubmitAction(load, &StepOutput{}), "rejected", "invalid_params")
+		load.CommandID = "cmd_fresh001"
+		requireOutcome(t, s.SubmitAction(load, &StepOutput{}), "accepted", "")
+	})
 	t.Run("eligibility", func(t *testing.T) {
 		s := stationCraftWorld(t)
 		actor := s.Entity(first)
