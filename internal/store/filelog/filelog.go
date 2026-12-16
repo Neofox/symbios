@@ -348,6 +348,11 @@ func (l *Log) check(ln line) error {
 		if n := len(l.checkpoints); n > 0 && cp.Tick <= l.checkpoints[n-1].Tick {
 			return fmt.Errorf("filelog: checkpoint at tick %d is not above the latest, at tick %d", cp.Tick, l.checkpoints[n-1].Tick)
 		}
+		// A durable world never changes format. Refuse an older one while
+		// loading, before the torn tail is truncated or a file swept.
+		if cp.Format != world.CheckpointVersion {
+			return fmt.Errorf("filelog: checkpoint at tick %d has format %d, want %d. Start a fresh store", cp.Tick, cp.Format, world.CheckpointVersion)
+		}
 		if cp.File != fileName(cp.Tick) {
 			return fmt.Errorf("filelog: checkpoint at tick %d names file %q, want %q. Start a fresh store", cp.Tick, cp.File, fileName(cp.Tick))
 		}

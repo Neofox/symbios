@@ -205,6 +205,39 @@ func TestFileStoreRefusesOldCheckpoints(t *testing.T) {
 	}
 }
 
+// A journal written by an older checkpoint format is refused before the
+// torn tail is truncated or any temporary file is swept.
+func TestFileStoreRefusesOldFormatJournal(t *testing.T) {
+	dir := t.TempDir()
+	log := open(t, dir, Options{})
+	mustCommit(t, log, runtime.Commit{Tick: 10, Events: events(1, 1, 10), Checkpoint: checkpoint(10, 1)})
+	log.Close()
+	w := filepath.Join(dir, string(testWorld))
+	journal := filepath.Join(w, journalName)
+	current := fmt.Sprintf(`"format":%d`, world.CheckpointVersion)
+	old := bytes.Replace(readFile(t, journal), []byte(current), []byte(`"format":15`), 1)
+	if bytes.Equal(old, readFile(t, journal)) {
+		t.Fatal("no format in the journal line")
+	}
+	writeFile(t, journal, string(old))
+	appendFile(t, journal, "{")
+	writeFile(t, filepath.Join(w, checkpointsName, "20.ckpt.tmp"), "unfinished")
+	files := checkpointFiles(t, dir)
+	before := readFile(t, journal)
+	if log, err := Open(dir, testWorld, Options{}); err == nil {
+		log.Close()
+		t.Fatal("opened a store written by checkpoint format 15")
+	} else if !strings.Contains(err.Error(), "format 15") || !strings.Contains(err.Error(), "fresh store") {
+		t.Fatalf("want the old format and fresh store instructions, got %v", err)
+	}
+	if !bytes.Equal(readFile(t, journal), before) {
+		t.Fatal("changed the journal")
+	}
+	if got := checkpointFiles(t, dir); !slices.Equal(got, files) {
+		t.Fatalf("changed checkpoints from %v to %v", files, got)
+	}
+}
+
 // Review focus 2: a torn last journal line is truncated at open, never
 // half-applied, and the next commit lands at the old cursor + 1.
 func TestTornJournalTailIsTruncated(t *testing.T) {
