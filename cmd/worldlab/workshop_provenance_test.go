@@ -76,6 +76,7 @@ func TestWorkshopProvenance(t *testing.T) {
 			action(craftItem("recipe.window"), "material.glass", "furniture.window")
 			action(c.ActionParams{PlaceParams: &c.PlaceParams{ItemType: "furniture.window"}}, "furniture.window", "")
 			a.Facts["place.furniture.window"] = 1
+			a.Facts["indoor_daylight"] = 1
 			if a.verdicts()[4].ok != used {
 				t.Error("window funded by wrong glass")
 			}

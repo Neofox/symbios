@@ -9,7 +9,9 @@ import (
 	"errors"
 	"hash/crc32"
 	"io"
+	"math"
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 
@@ -18,7 +20,7 @@ import (
 
 func envelopeFixture() (checkpointHeader, []section) {
 	h := checkpointHeader{
-		Version: 16, Protocol: contracts.CurrentProtocolVersion, Bundle: testBundleID,
+		Version: 17, Protocol: contracts.CurrentProtocolVersion, Bundle: testBundleID,
 		Tick: 3001, EventCursor: 42, Schedule: []ScheduleEntry{{"liquids", 8, 5, 0}},
 	}
 	var sections []section
@@ -35,8 +37,8 @@ func TestEnvelopeRoundTrip(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !bytes.HasPrefix(b, []byte("SYMB\x10")) || !bytes.Contains(b, []byte(`"tick":3001`)) || len(b) >= 16<<10 {
-		t.Fatalf("expected format 16, a readable header and a compressed body (%d bytes)", len(b))
+	if !bytes.HasPrefix(b, []byte("SYMB\x11")) || !bytes.Contains(b, []byte(`"tick":3001`)) || len(b) >= 16<<10 {
+		t.Fatalf("expected format 17, a readable header and a compressed body (%d bytes)", len(b))
 	}
 	// Lower the byte ceiling to test both sides without a 256 MiB fixture.
 	if _, _, err := readEnvelope(b, nil, len(b)-1); err == nil || !strings.Contains(err.Error(), "too large") {
@@ -76,7 +78,7 @@ func TestEnvelopeRoundTrip(t *testing.T) {
 // of the tests below the checksum boundary exercise their target checks.
 func frameEnvelope(t testing.TB, header, compressed []byte) []byte {
 	t.Helper()
-	b := binary.AppendUvarint([]byte("SYMB"), 16)
+	b := binary.AppendUvarint([]byte("SYMB"), 17)
 	b = binary.AppendUvarint(b, uint64(len(header)))
 	b = append(b, header...)
 	b = append(b, compressed...)
@@ -143,7 +145,7 @@ func TestEnvelopeRejects(t *testing.T) {
 	reject("oversize header", frameEnvelope(t, bytes.Repeat([]byte{' '}, 65537), compressed), "header")
 
 	for _, tc := range []struct{ field, replacement, want string }{
-		{`"version":16`, `"version":15`, "version 15"},
+		{`"version":17`, `"version":16`, "version 16"},
 		{string(contracts.CurrentProtocolVersion), "2.9.0", "protocol"},
 		{testBundleID, "short", "bundle"},
 		{`"tick":3001,`, "", "header"},
@@ -246,7 +248,7 @@ func FuzzDecodeEnvelope(f *testing.F) {
 	f.Add(raw)
 	f.Add(valid)
 	f.Add([]byte("SYMB\x0f"))
-	f.Add([]byte("SYMB\x10\xff"))
+	f.Add([]byte("SYMB\x11\xff"))
 	f.Fuzz(func(t *testing.T, data []byte) {
 		_, _, _ = decodeEnvelope(data)
 		// Exercise section framing independently of DEFLATE.
@@ -277,7 +279,7 @@ func TestEnvelopeShortSectionRetainsCause(t *testing.T) {
 }
 
 func TestW6Envelope(t *testing.T) {
-	if CheckpointVersion != 16 {
+	if CheckpointVersion != 17 {
 		t.Fatal(CheckpointVersion)
 	}
 	s := workWorld(t)
@@ -285,11 +287,11 @@ func TestW6Envelope(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !bytes.HasPrefix(raw, []byte("SYMB\x10")) || len(envelopeTags) != 17 {
+	if !bytes.HasPrefix(raw, []byte("SYMB\x11")) || len(envelopeTags) != 17 {
 		t.Fatalf("checkpoint prefix %x, tags %d", raw[:5], len(envelopeTags))
 	}
 	// The version must win even with no header or compressed body to read.
-	if _, err := RestoreCheckpoint([]byte("SYMB\x0f"), s.bundle); err == nil || !strings.Contains(err.Error(), "version 15") || !strings.Contains(err.Error(), "version 16") {
+	if _, err := RestoreCheckpoint([]byte("SYMB\x0f"), s.bundle); err == nil || !strings.Contains(err.Error(), "version 15") || !strings.Contains(err.Error(), "version 17") {
 		t.Fatalf("expected rejection before inflation: %v", err)
 	}
 	// A job and a water source each have a fixed shape. Neither may
@@ -333,5 +335,29 @@ func TestW6WorkshopEnvelope(t *testing.T) {
 	}
 	if _, err := RestoreCheckpoint(bad, s.bundle); err == nil || !strings.Contains(err.Error(), "differs from load") {
 		t.Fatal("shifted firing", err)
+	}
+}
+
+// Column deltas wrap, so extreme neighbours still round-trip exactly.
+func TestRecordColumnsWrap(t *testing.T) {
+	values := []int64{math.MaxInt64, math.MinInt64, 0, -1, math.MaxInt64, 1, math.MinInt64}
+	rows := make([]*int64, len(values))
+	for i := range values {
+		rows[i] = &values[i]
+	}
+	w := &recordCodec{room: maxEnvelopeBytes}
+	recordColumns(w, rows, func(v *int64) *int64 { return v })
+	if w.err != nil {
+		t.Fatal(w.err)
+	}
+	got := make([]int64, len(values))
+	out := make([]*int64, len(got))
+	for i := range got {
+		out[i] = &got[i]
+	}
+	r := &recordCodec{data: w.data, reading: true, room: maxEnvelopeBytes}
+	recordColumns(r, out, func(v *int64) *int64 { return v })
+	if r.finish() != nil || !slices.Equal(got, values) {
+		t.Fatalf("got %v, want %v (%v)", got, values, r.err)
 	}
 }

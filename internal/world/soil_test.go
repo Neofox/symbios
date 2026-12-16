@@ -280,6 +280,10 @@ func TestW3SoilExchangeInvalidCheckpoint(t *testing.T) {
 				// No run can represent an extra bed. Malformed runs are tested separately.
 				return
 			}
+			if tc.name == "outside column" && err != nil && strings.Contains(err.Error(), "cell outside volume") {
+				// A cell column has no code for a cell outside the volume.
+				return
+			}
 			if err != nil {
 				t.Fatal(err)
 			}

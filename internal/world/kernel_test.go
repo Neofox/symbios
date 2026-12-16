@@ -172,7 +172,7 @@ func TestKernelSchedule(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got, want := k.Schedule(), []ScheduleEntry{{"weather", 1, 3000, 0}, {"rain", 2, 5, 0}, {"soil", 4, 3000, 0}, {"liquids", 8, 5, 0}, {"vegetation", 2, 3000, 0}, {"resources", 1, 1, 0}, {"workshop", 1, 1, 0}, {"actions", 6, 1, 0}}; !reflect.DeepEqual(got, want) {
+	if got, want := k.Schedule(), []ScheduleEntry{{"weather", 1, 3000, 0}, {"rain", 2, 5, 0}, {"soil", 4, 3000, 0}, {"liquids", 8, 5, 0}, {"vegetation", 3, 3000, 0}, {"resources", 1, 1, 0}, {"workshop", 1, 1, 0}, {"actions", 7, 1, 0}}; !reflect.DeepEqual(got, want) {
 		t.Fatalf("schedule %v, want %v", got, want)
 	}
 	rain := SystemSpec{Version: 2, After: []string{"weather"},
@@ -194,7 +194,7 @@ func TestKernelSchedule(t *testing.T) {
 	if got := (LiquidSystem{}).Spec(); !reflect.DeepEqual(got, liquids) {
 		t.Fatalf("liquids spec %+v, want %+v", got, liquids)
 	}
-	vegetation := SystemSpec{Version: 2, After: []string{"soil", "liquids"},
+	vegetation := SystemSpec{Version: 3, After: []string{"soil", "liquids"},
 		Reads:  []Facet{FacetBlocks, FacetLiquids, FacetFields, FacetEntities, FacetScenery, FacetVegetation},
 		Writes: []Facet{FacetFields, FacetEntities, FacetScenery, FacetVegetation, FacetBlocks},
 		Emits:  []string{"blocks_changed"}}
@@ -212,7 +212,7 @@ func TestKernelSchedule(t *testing.T) {
 		t.Fatalf("workshop spec %+v, want %+v", got, workshop)
 	}
 	all := []Facet{FacetEntities, FacetActions, FacetCommands, FacetBlocks, FacetLiquids, FacetScenery, FacetFields, FacetVegetation}
-	actions := SystemSpec{Version: 6, After: []string{"weather", "rain", "liquids", "vegetation", "resources", "workshop"}, Reads: append(all, FacetWeather), Writes: all,
+	actions := SystemSpec{Version: 7, After: []string{"weather", "rain", "liquids", "vegetation", "resources", "workshop"}, Reads: append(all, FacetWeather), Writes: all,
 		Emits: []string{"action_status_changed", "blocks_changed", "inventory_changed", "resource_changed", "entity_created", "station_job_changed", "water_transferred", "inspected"}}
 	if got := (ActionSystem{}).Spec(); !reflect.DeepEqual(got, actions) {
 		t.Fatalf("actions spec %+v, want %+v", got, actions)

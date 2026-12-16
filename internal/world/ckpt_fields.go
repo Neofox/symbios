@@ -3,7 +3,7 @@ package world
 import (
 	"encoding/binary"
 	"fmt"
-	"math"
+	"hash/crc64"
 	"reflect"
 	"slices"
 
@@ -148,6 +148,155 @@ func (c *recordCodec) cell(v *Cell) {
 	*v = Cell{int(x), int(y), int(z)}
 }
 
+// Deltas wrap, so every pair of int64 values has one and decoding is exact.
+func wrapDelta(v, prev int64) int64 { return int64(uint64(v) - uint64(prev)) }
+func wrapAdd(prev, d int64) int64   { return int64(uint64(prev) + uint64(d)) }
+
+// cellColumn codes a list of cells as deltas of their volume index, in list
+// order. Sorted and clustered lists then take about a byte a cell.
+func (c *recordCodec) cellColumn(n int, at func(int) *Cell) {
+	w, d := int64(c.width), int64(c.depth)
+	size := w * d * int64(c.height)
+	var prev int64
+	for i := range n {
+		if c.err != nil {
+			return
+		}
+		v := at(i)
+		if !c.reading {
+			if v.X < 0 || v.X >= c.width || v.Y < 0 || v.Y >= c.height || v.Z < 0 || v.Z >= c.depth {
+				c.fail("cell outside volume")
+				return
+			}
+			idx := int64(v.X) + w*(int64(v.Z)+d*int64(v.Y))
+			c.signed(wrapDelta(idx, prev))
+			prev = idx
+			continue
+		}
+		prev = wrapAdd(prev, c.signed(0))
+		if prev < 0 || prev >= size {
+			c.fail("cell outside volume")
+			return
+		}
+		*v = Cell{int(prev % w), int(prev / (w * d)), int(prev / w % d)}
+	}
+}
+
+// runs codes values as (length, value) pairs. Adjacent runs differ, so
+// the encoding is canonical.
+func (c *recordCodec) runs(values []int64) {
+	n := len(values)
+	for i := 0; i < n && c.err == nil; {
+		if c.reading {
+			run, v := c.unsigned(0), c.signed(0)
+			if run == 0 || run > uint64(n-i) || i > 0 && values[i-1] == v {
+				c.fail("invalid run")
+				return
+			}
+			for range run {
+				values[i] = v
+				i++
+			}
+			continue
+		}
+		j := i + 1
+		for j < n && values[j] == values[i] {
+			j++
+		}
+		c.unsigned(uint64(j - i))
+		c.signed(values[i])
+		i = j
+	}
+}
+
+// bedColumns codes the beds of every patch together. The terrain index
+// restarts in each patch. Index deltas, routing and remainders are mostly
+// constant and go as runs, films as deltas.
+func (c *recordCodec) bedColumns(patches []*fieldPatch) {
+	var beds []*bedBalance
+	var terrain [][]fieldSurface
+	for _, p := range patches {
+		for i := range p.Beds {
+			beds = append(beds, &p.Beds[i])
+			terrain = append(terrain, p.terrain)
+		}
+	}
+	n := len(beds)
+	index, routing, remainder := make([]int64, n), make([]int64, n), make([]int64, n)
+	if !c.reading {
+		prev := -1
+		for k, b := range beds {
+			if k == 0 || &terrain[k][0] != &terrain[k-1][0] {
+				prev = -1
+			}
+			j, ok := slices.BinarySearchFunc(terrain[k], b.Bed, compareSurface)
+			if !ok {
+				c.fail("bed outside patch")
+				return
+			}
+			index[k], prev = int64(j-prev), j
+			if b.Routing {
+				routing[k] = 1
+			}
+			remainder[k] = b.FilmRemainderUL
+		}
+	}
+	c.runs(index)
+	c.runs(routing)
+	c.runs(remainder)
+	var film int64
+	for _, b := range beds {
+		if c.reading {
+			film = wrapAdd(film, c.signed(0))
+			b.FilmML = film
+			continue
+		}
+		c.signed(wrapDelta(b.FilmML, film))
+		film = b.FilmML
+	}
+	if !c.reading || c.err != nil {
+		return
+	}
+	prev := -1
+	for k, b := range beds {
+		if k == 0 || &terrain[k][0] != &terrain[k-1][0] {
+			prev = -1
+		}
+		j := int64(prev) + index[k]
+		if index[k] < 1 || j >= int64(len(terrain[k])) {
+			c.fail("bed index %d out of range", j)
+			return
+		}
+		if routing[k] > 1 || routing[k] < 0 {
+			c.fail("invalid bed %d", k)
+			return
+		}
+		prev = int(j)
+		b.Bed, b.Routing, b.FilmRemainderUL = terrain[k][j].bed, routing[k] == 1, remainder[k]
+	}
+}
+
+// geometryDigest covers each patch's key and terrain size and each zone's
+// bed and size, in directory order.
+func geometryDigest(patches []*fieldPatch) uint64 {
+	h := crc64.New(crc64.MakeTable(crc64.ECMA))
+	var b []byte
+	for _, p := range patches {
+		b = binary.AppendVarint(b[:0], int64(p.Key.ChunkX))
+		b = binary.AppendVarint(b, int64(p.Key.ChunkZ))
+		b = binary.AppendVarint(b, int64(p.Key.Offset))
+		b = binary.AppendUvarint(b, uint64(len(p.terrain)))
+		for _, z := range p.Zones {
+			b = binary.AppendUvarint(b, uint64(z.Bed.X))
+			b = binary.AppendUvarint(b, uint64(z.Bed.Y))
+			b = binary.AppendUvarint(b, uint64(z.Bed.Z))
+			b = binary.AppendUvarint(b, uint64(len(z.beds)))
+		}
+		h.Write(b)
+	}
+	return h.Sum64()
+}
+
 // Delta-code each numeric column in ascending record order. Small pages
 // keep the working set local even for a directory of scattered patches.
 func recordColumns[T any](c *recordCodec, rows []*T, columns ...func(*T) *int64) {
@@ -160,22 +309,13 @@ func recordColumns[T any](c *recordCodec, rows []*T, columns ...func(*T) *int64)
 			if !c.reading {
 				for _, r := range page {
 					v := *column(r)
-					if prev < 0 && v > math.MaxInt64+prev || prev > 0 && v < math.MinInt64+prev {
-						c.fail("column delta overflow")
-						return
-					}
-					c.data = binary.AppendVarint(c.data, v-prev)
+					c.data = binary.AppendVarint(c.data, wrapDelta(v, prev))
 					prev = v
 				}
 				continue
 			}
 			for _, r := range page {
-				d := c.signed(0)
-				if d > 0 && prev > math.MaxInt64-d || d < 0 && prev < math.MinInt64-d {
-					c.fail("column value overflow")
-					return
-				}
-				prev += d
+				prev = wrapAdd(prev, c.signed(0))
 				*column(r) = prev
 			}
 		}
@@ -186,7 +326,8 @@ func recordColumns[T any](c *recordCodec, rows []*T, columns ...func(*T) *int64)
 // Rebuilding the whole volume on every save would be prohibitively costly.
 // The reader reconstructs the same directory once from the restored volume.
 func encodeFields(r *fieldRecord, s *State) ([]byte, error) {
-	c := &recordCodec{room: maxEnvelopeBytes, data: make([]byte, 0, min(len(r.Patches), 1<<20)*48)}
+	w, h, d := s.volume.Size()
+	c := &recordCodec{room: maxEnvelopeBytes, data: make([]byte, 0, min(len(r.Patches), 1<<20)*48), width: w, height: h, depth: d}
 	c.fields(r, s)
 	return c.data, c.finish()
 }
@@ -245,6 +386,12 @@ func (c *recordCodec) fields(r *fieldRecord, s *State) {
 			zones = append(zones, z)
 		}
 	}
+	// The reader rebuilds the directory from the restored volume. The
+	// writer's digest of its live directory must match it.
+	if digest := geometryDigest(r.Patches); c.unsigned(digest) != digest {
+		c.fail("field geometry differs from the restored volume")
+		return
+	}
 	c.active(r)
 	for _, p := range r.Patches {
 		if c.err != nil {
@@ -252,6 +399,7 @@ func (c *recordCodec) fields(r *fieldRecord, s *State) {
 		}
 		c.surfaces(p)
 	}
+	c.bedColumns(r.Patches)
 	recordColumns(c, r.Patches,
 		func(p *fieldPatch) *int64 { return &p.AppliedMM[0] },
 		func(p *fieldPatch) *int64 { return &p.AppliedMM[1] },
@@ -335,26 +483,9 @@ func (c *recordCodec) film(v *bedBalance) {
 
 func (c *recordCodec) surfaces(p *fieldPatch) {
 	n := len(p.terrain)
-	recordSlice(c, &p.Beds, "bed", n, 4)
-	for i := range p.Beds {
-		b := &p.Beds[i]
-		if c.reading {
-			j := c.unsigned(0)
-			if j >= uint64(n) {
-				c.fail("bed index %d out of range", j)
-				return
-			}
-			b.Bed = p.terrain[j].bed
-		} else {
-			j, ok := slices.BinarySearchFunc(p.terrain, b.Bed, compareSurface)
-			if !ok {
-				c.fail("bed outside patch")
-				return
-			}
-			c.unsigned(uint64(j))
-		}
-		c.film(b)
-	}
+	// bedColumns writes the beds of every patch after the last one. Its
+	// film column has at least one byte for each bed.
+	recordSlice(c, &p.Beds, "bed", n, 1)
 	recordSlice(c, &p.DryFlats, "dry flat", n, 1)
 	if len(p.DryFlats) != 0 && len(p.DryFlats) != n {
 		c.fail("invalid dry flat area")
@@ -434,15 +565,14 @@ func (c *recordCodec) fieldWork(r *fieldRecord, cells, columns int) {
 	for i := range r.RainMM {
 		c.values(&r.RainMM[i], &r.LastSoil[i].Air, &r.LastSoil[i].Light)
 	}
-	recordSlice(c, &r.Withdrawals, "withdrawal", cells, 5)
+	recordSlice(c, &r.Withdrawals, "withdrawal", cells, 3)
+	c.cellColumn(len(r.Withdrawals), func(i int) *Cell { return &r.Withdrawals[i].Source })
 	for i := range r.Withdrawals {
-		v := &r.Withdrawals[i]
-		c.cell(&v.Source)
-		c.values(&v.AbsorbML, &v.EvaporateML)
+		c.values(&r.Withdrawals[i].AbsorbML, &r.Withdrawals[i].EvaporateML)
 	}
-	recordSlice(c, &r.OpenRates, "open rate", cells, 4)
+	recordSlice(c, &r.OpenRates, "open rate", cells, 2)
+	c.cellColumn(len(r.OpenRates), func(i int) *Cell { return &r.OpenRates[i].Base })
 	for i := range r.OpenRates {
-		c.cell(&r.OpenRates[i].Base)
 		c.values(&r.OpenRates[i].Remainder)
 	}
 	recordSlice(c, &r.PoolRain, "pool credit", maxLiquidBodies, 2)
@@ -450,34 +580,31 @@ func (c *recordCodec) fieldWork(r *fieldRecord, cells, columns int) {
 		recordString(c, &r.PoolRain[i].Body)
 		c.values(&r.PoolRain[i].ML)
 	}
-	recordSlice(c, &r.Floor, "floor film", columns, 4)
+	recordSlice(c, &r.Floor, "floor film", columns, 2)
+	c.cellColumn(len(r.Floor), func(i int) *Cell { return &r.Floor[i].Base })
 	for i := range r.Floor {
-		c.cell(&r.Floor[i].Base)
 		c.values(&r.Floor[i].ML)
 	}
-	recordSlice(c, &r.Pending, "pending site", cells, 6)
+	recordSlice(c, &r.Pending, "pending site", cells, 4)
+	c.cellColumn(len(r.Pending), func(i int) *Cell { return &r.Pending[i].Bed })
 	for i := range r.Pending {
-		c.cell(&r.Pending[i].Bed)
 		c.film(&r.Pending[i])
 	}
-	recordSlice(c, &r.Buried, "buried stock", cells, 4)
+	recordSlice(c, &r.Buried, "buried stock", cells, 2)
+	c.cellColumn(len(r.Buried), func(i int) *Cell { return &r.Buried[i].Bed })
 	for i := range r.Buried {
-		c.cell(&r.Buried[i].Bed)
 		c.values(&r.Buried[i].Nutrients)
 	}
-	recordSlice(c, &r.Pools, "pool offer", cells, 5)
+	recordSlice(c, &r.Pools, "pool offer", cells, 3)
+	c.cellColumn(len(r.Pools), func(i int) *Cell { return &r.Pools[i].Bed })
 	for i := range r.Pools {
-		v := &r.Pools[i]
-		c.cell(&v.Bed)
-		c.values(&v.ML, (*int64)(&v.Since))
+		c.values(&r.Pools[i].ML, (*int64)(&r.Pools[i].Since))
 	}
 	q := &r.Surface
 	// Both routed films and dry flats can be queued. A retry may leave a
 	// consumed prefix until the next pass compacts it.
-	recordSlice(c, &q.Seeds, "surface seed", cells*2+surfaceVisitLimit, 3)
-	for i := range q.Seeds {
-		c.cell(&q.Seeds[i])
-	}
+	recordSlice(c, &q.Seeds, "surface seed", cells*2+surfaceVisitLimit, 1)
+	c.cellColumn(len(q.Seeds), func(i int) *Cell { return &q.Seeds[i] })
 	c.index(&q.Cursor, len(q.Seeds))
 	if !c.flag(q.Walk != nil) {
 		return
@@ -487,14 +614,10 @@ func (c *recordCodec) fieldWork(r *fieldRecord, cells, columns int) {
 	}
 	w := q.Walk
 	c.index(&w.Level, c.height-1)
-	recordSlice(c, (*[]Cell)(&w.Frontier), "surface frontier", columns, 3)
-	for i := range w.Frontier {
-		c.cell(&w.Frontier[i])
-	}
-	recordSlice(c, &w.Beds, "surface bed", columns-len(w.Frontier), 3)
-	for i := range w.Beds {
-		c.cell(&w.Beds[i])
-	}
+	recordSlice(c, (*[]Cell)(&w.Frontier), "surface frontier", columns, 1)
+	c.cellColumn(len(w.Frontier), func(i int) *Cell { return &w.Frontier[i] })
+	recordSlice(c, &w.Beds, "surface bed", columns-len(w.Frontier), 1)
+	c.cellColumn(len(w.Beds), func(i int) *Cell { return &w.Beds[i] })
 	for _, site := range []**Cell{&w.Outlet, &w.Open} {
 		if c.flag(*site != nil) {
 			if c.reading {
