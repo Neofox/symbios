@@ -214,3 +214,37 @@ func TestWorkshopPaidUses(t *testing.T) {
 		t.Fatal("rest was not linked to the bench stool")
 	}
 }
+
+// Each strengthened chain needs its measured fact, not just its recipes.
+func TestWorkshopMeasuredChains(t *testing.T) {
+	for _, tc := range []struct {
+		chain    int
+		facts    map[string]int64
+		measured string
+	}{
+		{2, map[string]int64{"recipe.wet_clay": 4, "recipe.fire_brick": 4, "recipe.brick_wall": 1, "build.block.brick_wall": 1}, "fired_wall"},
+		{5, map[string]int64{"charcoal_window": 1}, "indoor_daylight"},
+		{7, map[string]int64{"recipe.thatch_roof": 1, "sheltered": 1}, "roof_rain"},
+	} {
+		a := workshopAudit{}
+		a.Facts = tc.facts
+		if a.verdicts()[tc.chain-1].ok {
+			t.Errorf("chain %d passed without %s", tc.chain, tc.measured)
+		}
+		a.Facts[tc.measured] = 1
+		if !a.verdicts()[tc.chain-1].ok {
+			t.Errorf("chain %d failed with %s", tc.chain, tc.measured)
+		}
+	}
+	for _, kind := range []c.ActionParams{
+		{MoveToParams: &c.MoveToParams{}}, {RestParams: &c.RestParams{}}, {SleepParams: &c.SleepParams{}},
+		{WaitParams: &c.WaitParams{}}, {InspectParams: &c.InspectParams{}},
+	} {
+		if isWork(kind) {
+			t.Errorf("%s counted as work", kind.Kind())
+		}
+	}
+	if !isWork(c.ActionParams{CraftParams: &c.CraftParams{}}) {
+		t.Error("craft is work")
+	}
+}

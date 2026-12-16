@@ -37,6 +37,8 @@ type workshopLedger struct {
 	WildFibre                                                        int64
 	StoneWalls                                                       []c.BlockPos
 	Funding                                                          map[c.CommandID]map[c.Slug]int
+	Units                                                            map[c.CommandID]map[c.Slug][]int
+	Roofs                                                            []c.BlockPos
 	Mud                                                              map[c.CommandID]c.CommandID
 	FullBeds                                                         []workshopBed
 }
@@ -164,6 +166,7 @@ func (a *workshopAudit) visit(s *world.State, events []c.WorldEvent) error {
 			return err
 		}
 	}
+	a.shelter(s)
 	var x workshopTransaction
 	if err := a.transfers(s, &x); err != nil {
 		return err
@@ -279,8 +282,15 @@ func (a *workshopAudit) observe(s *world.State, cmd c.ActionCommand) error {
 		ground := s.LabGroundAt(workshopCell(p.Cell))
 		a.Saturated = ground.HasSoil && ground.WaterML == ground.CapacityML
 	}
-	if a.Facts["place.material.torch"] > 0 && o.Environment.Daylight == 0 && o.Workshop.LightPermille == 300 {
+	// Night work by torchlight, not travel or rest.
+	if a.Facts["place.material.torch"] > 0 && o.Environment.Daylight == 0 && o.Workshop.LightPermille == 300 && isWork(cmd.Action) {
 		a.Facts["night_torch"]++
+	}
+	// Daylight measured indoors comes through the placed window.
+	if a.Facts["charcoal_window"] > 0 && o.Environment.Daylight > 0 {
+		if pane := s.LabWindowLight(islandWalker); pane > 0 && o.Workshop.LightPermille >= pane {
+			a.Facts["indoor_daylight"]++
+		}
 	}
 	return nil
 }
@@ -362,4 +372,39 @@ func offeredWorkshop(o c.Observation, p c.ActionParams) bool {
 		})
 	}
 	return false
+}
+
+// The roof must intercept rain that actually falls on its region.
+func (a *workshopAudit) shelter(s *world.State) {
+	for i := 0; i < len(a.Roofs); i++ {
+		roof := workshopCell(a.Roofs[i])
+		env, ok := s.EnvironmentForRegion(s.LabGroundAt(roof).Region)
+		if !ok || !raining(env) {
+			continue
+		}
+		probe := s.LabTerrainProbe()
+		at := roof
+		for at.Y--; at.Y >= 0 && !probe(at).Solid; at.Y-- {
+		}
+		if at.Y >= 0 && !s.LabGroundAt(at).RainReceiver && s.LabGroundAt(roof).RainReceiver {
+			a.Facts["roof_rain"]++
+			a.Roofs = slices.Delete(a.Roofs, i, i+1)
+			i--
+		}
+	}
+}
+
+func raining(env c.Environment) bool {
+	return slices.ContainsFunc(env.Variables, func(v c.EnvironmentValue) bool {
+		return v.Variable == c.EnvironmentVariablePrecipitationRate && v.Value > 0
+	})
+}
+
+// Work changes the world or the pack. Travel, rest and inspection do not.
+func isWork(p c.ActionParams) bool {
+	switch c.ActionKind(p.Kind()) {
+	case "move_to", "rest", "sleep", "wait", "inspect":
+		return false
+	}
+	return true
 }

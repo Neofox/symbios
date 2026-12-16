@@ -41,10 +41,10 @@ func (a *workshopAudit) ready(s *world.State, e c.WorldEvent, j c.StationJobChan
 	return nil
 }
 
-// Idle intervals, rest and sleep do not establish concurrent work.
+// Idle intervals, travel, rest and sleep do not establish concurrent work.
 func (a *workshopAudit) overlap(t c.Tick, kind c.ActionKind) {
 	switch kind {
-	case "rest", "sleep", "wait":
+	case "move_to", "rest", "sleep", "wait", "inspect":
 		return
 	}
 	for _, station := range slices.Sorted(maps.Keys(a.Jobs)) {
@@ -172,6 +172,7 @@ func (a *workshopAudit) block(s *world.State, entry c.LabCommand, x workshopTran
 				bed := s.LabGroundAt(at)
 				if at.Y+1 < int(b.Cell.Y) && bed.HasSoil && !bed.RainReceiver && s.LabGroundAt(workshopCell(b.Cell)).RainReceiver {
 					a.Facts["sheltered"]++
+					a.Roofs = append(a.Roofs, b.Cell)
 				}
 				break
 			}
@@ -344,12 +345,12 @@ func (a *workshopAudit) verdicts() []workshopVerdict {
 	f := a.Facts
 	return []workshopVerdict{
 		{"bench stool and rest", f["recipe.knife"] > 0 && f["recipe.workbench"] > 0 && f["recipe.stool"] > 0 && f["bench_rest"] > 0},
-		{"four fired bricks in a wall", f["recipe.wet_clay"] >= 4 && f["recipe.fire_brick"]+f["recipe.brick_plank"] >= 4 && f["recipe.brick_wall"] > 0 && f["build.block.brick_wall"] > 0},
+		{"four fired bricks in a wall", f["recipe.wet_clay"] >= 4 && f["recipe.fire_brick"]+f["recipe.brick_plank"] >= 4 && f["recipe.brick_wall"] > 0 && f["fired_wall"] > 0},
 		{"separate mortar payments", f["recipe.mortar"] >= 2 && f["recipe.stone_wall"] > 0 && f["recipe.brick_wall"] > 0},
 		{"stone wall recovered", f["recipe.cobble"] >= 2 && f["recipe.stone_wall"] > 0 && f["redig"] > 0},
-		{"charcoal glass window", f["charcoal_window"] > 0},
+		{"charcoal glass window", f["charcoal_window"] > 0 && f["indoor_daylight"] > 0},
 		{"ore, fuel and both iron tools", a.ironTools() && f["pick_speed"] > 0 && f["axe_speed"] > 0},
-		{"thatch roof over a bed", f["recipe.thatch_roof"] > 0 && f["sheltered"] > 0},
+		{"thatch roof over a bed", f["recipe.thatch_roof"] > 0 && f["sheltered"] > 0 && f["roof_rain"] > 0},
 		{"planted flax and bag capacity", f["flora.flax"] >= 2 && f["recipe.bag"] > 0 && a.PeakBefore <= 16 && a.Peak > 16},
 		{"both ropes for mill, bag and roof", f["used.recipe.flax_rope"] > 0 && f["used.recipe.reed_rope"] > 0 && f["recipe.mill"] > 0 && f["recipe.bag"] > 0 && f["recipe.thatch_roof"] > 0},
 		{"planted wheat to bread eaten", f["flora.wheat"] > 0 && f["recipe.flour"] > 0 && f["eat.food.bread"] > 0},

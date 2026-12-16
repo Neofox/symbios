@@ -10,12 +10,30 @@ import (
 // Work uses the same feet-to-pivot distance and eye-to-base ray as
 // perception. Light sources do not extend vision or affect plant light.
 func (s *State) workLight(actor *c.Entity) int64 {
+	light, _ := s.workLightParts(actor)
+	return light
+}
+
+// LabWindowLight is the daylight reaching the creature indoors through a
+// placed pane. It is zero under open sky or without a pane in view.
+func (s *State) LabWindowLight(id c.EntityID) int64 {
+	e := s.Entity(id)
+	if e == nil {
+		return 0
+	}
+	_, pane := s.workLightParts(e)
+	return pane
+}
+
+// workLightParts returns the work light and the part that panes pass.
+func (s *State) workLightParts(actor *c.Entity) (int64, int64) {
 	feet, ok := s.feetOf(actor)
 	if !ok {
-		return 0
+		return 0, 0
 	}
 	sky := s.CelestialAt(s.Tick)
 	best, open := s.workDaylight(feet, sky)
+	var pane int64
 	from := actor.Transform.Position
 	eye := s.eyePosition(from)
 	for _, id := range s.order {
@@ -41,11 +59,11 @@ func (s *State) workLight(actor *c.Entity) int64 {
 			if outside, ok := s.outsidePane(from, e); ok {
 				daylight, _ := s.workDaylight(outside, sky)
 				transmission := *rule.TransmissionPermille
-				best = max(best, daylight*transmission/1000)
+				pane = max(pane, daylight*transmission/1000)
 			}
 		}
 	}
-	return min(1000, max(0, best))
+	return min(1000, max(0, best, pane)), min(1000, max(0, pane))
 }
 
 // Use the highest solid already indexed for rain. An opaque stem also

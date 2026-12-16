@@ -44,6 +44,15 @@ func (a *workshopAudit) allocate(t c.Tick, cmd c.ActionCommand, changes []c.Inve
 					}
 				}
 				a.out.csv("sources", t, cmd.CommandID, v.ItemType, n, id, recipe)
+				if a.Units == nil {
+					a.Units = map[c.CommandID]map[c.Slug][]int{}
+				}
+				if a.Units[cmd.CommandID] == nil {
+					a.Units[cmd.CommandID] = map[c.Slug][]int{}
+				}
+				for range n {
+					a.Units[cmd.CommandID][v.ItemType] = append(a.Units[cmd.CommandID][v.ItemType], i)
+				}
 				// Multi-unit payments remain in sources.csv. For the single
 				// units with alternative sources, retain the exact upstream
 				// command in the replay cursor too.
@@ -96,6 +105,22 @@ func (a *workshopAudit) use(cmd c.ActionCommand, created c.EntityID, recipe c.Sl
 			mud := a.source(daub, "material.mud")
 			if a.Mud[mud.CommandID] != "" {
 				a.Facts["irrigated_wall"]++
+			}
+		case "recipe.brick_wall":
+			// Each of the wall's bricks came out of a kiln.
+			wall := a.source(cmd, "block.brick_wall")
+			fired := 0
+			for _, i := range a.Units[wall.CommandID]["block.brick"] {
+				if i < 0 || i >= len(a.run.in.Commands) {
+					continue
+				}
+				q := a.run.in.Commands[i].Command.Action.CraftParams
+				if q != nil && q.CollectLoadID != nil && (q.RecipeID == "recipe.fire_brick" || q.RecipeID == "recipe.brick_plank") {
+					fired++
+				}
+			}
+			if fired >= 4 {
+				a.Facts["fired_wall"]++
 			}
 		case "recipe.stone_wall":
 			a.StoneWalls = append(a.StoneWalls, p.BuildBlockParams.Cell)
