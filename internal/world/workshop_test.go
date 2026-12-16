@@ -25,8 +25,10 @@ func jobClockWorld(t *testing.T) *State {
 			id c.Slug
 			ms int64
 		}{{"r.low", 60000}, {"r.day", 43200000}, {"r.odd", 101}} {
+			// Clock fixtures, not fuel: heat would fix the time.
 			r := m.Recipes[2]
 			r.RecipeID, r.ProcessMillis = extra.id, &extra.ms
+			r.HeatRequired, r.FuelItemType, r.RestrictedAir = nil, nil, nil
 			m.Recipes = append(m.Recipes, r)
 		}
 	})

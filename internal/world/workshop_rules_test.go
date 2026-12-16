@@ -359,6 +359,8 @@ func TestW6Catalog(t *testing.T) {
 			m.Recipes[2].Inputs[1] = stack("block.plank", 2)
 			m.Recipes[2].FuelItemType = ptr(c.Slug("block.plank"))
 		}},
+		{"fuel outlasts process", func(m *c.WorldManifest) { *m.Recipes[2].ProcessMillis -= 1 }},
+		{"process outlasts fuel", func(m *c.WorldManifest) { *m.Recipes[2].ProcessMillis += heatUnitMillis }},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			err := bundleError(t, func(m *c.WorldManifest, cat *c.AssetManifest) {
