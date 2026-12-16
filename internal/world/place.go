@@ -76,6 +76,18 @@ func (s *State) planPlacement(actor *c.Entity, p c.PlaceParams) (c.Entity, c.Act
 	if !box.every(func(at Cell) bool { return s.seesCell(actor, at) }) {
 		return c.Entity{}, c.ActionReasonCodeUnknownTarget
 	}
+	// The visible box decides emptiness first. The support test then reads
+	// the cell below each base cell, so its top face must be visible too,
+	// as for sowing.
+	if !box.every(func(at Cell) bool { return s.at(at) == air }) {
+		return c.Entity{}, c.ActionReasonCodeCellNotEmpty
+	}
+	eye := s.eyePosition(actor.Transform.Position)
+	base := box
+	base.max.Y = box.min.Y
+	if box.min.Y > 0 && !base.every(func(at Cell) bool { return s.sightRay(eye, Cell{at.X, at.Y - 1, at.Z}, Cell{Y: 1}) }) {
+		return c.Entity{}, c.ActionReasonCodeUnknownTarget
+	}
 	if why = s.placementSpace(box, ""); why != "" {
 		return c.Entity{}, why
 	}

@@ -89,6 +89,32 @@ func TestW6Placement(t *testing.T) {
 			}
 		})
 	}
+	t.Run("hidden support", func(t *testing.T) {
+		// The tile cell is visible over a low wall, but the face it would
+		// stand on is not. Its support must not decide the refusal.
+		s := workWorldWith(t, placementCatalog)
+		cmd := workCommand(s, "cmd_place002", c.ActionParams{PlaceParams: &c.PlaceParams{ItemType: "test.tile", Cell: blockPos(12, 3, 13)}})
+		placeCreature(t, s, cmd.CreatureID, Cell{10, 3, 13})
+		setItems(t, s, cmd.CreatureID, stack("test.tile", 1))
+		writeCell(s, Cell{11, 3, 13}, bt.Stone)
+		var first c.ActionOutcome
+		for _, material := range []uint16{bt.Stone, air} {
+			w := s.Clone()
+			writeCell(w, Cell{12, 2, 13}, material)
+			actor := w.Entity(cmd.CreatureID)
+			eye := w.eyePosition(actor.Transform.Position)
+			if !w.seesCell(actor, Cell{12, 3, 13}) || w.sightRay(eye, Cell{12, 2, 13}, Cell{Y: 1}) {
+				t.Fatal("invalid visibility setup", material)
+			}
+			o := w.SubmitAction(cmd, &StepOutput{})
+			requireOutcome(t, o, "rejected", "unknown_target")
+			if material == bt.Stone {
+				first = o
+			} else if !reflect.DeepEqual(first, o) {
+				t.Fatal("hidden support changed refusal")
+			}
+		}
+	})
 	for turns, yaw := range []float64{0, math.Pi / 2, math.Pi, -math.Pi / 2} {
 		t.Run(fmt.Sprintf("rotation/%d", turns), func(t *testing.T) {
 			s, cmd := placementWorld(t)
