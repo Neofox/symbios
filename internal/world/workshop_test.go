@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"reflect"
 	"slices"
+	"strings"
 	"testing"
 
 	c "symbios/generated/go/contracts"
@@ -70,6 +71,23 @@ func loadClockJob(t *testing.T, s *State, cmd c.ActionCommand) {
 		d.CorrelationID == nil || *d.CorrelationID != c.CorrelationID(cmd.CommandID) {
 		t.Fatal(d)
 	}
+}
+
+// recordLoad files cmd as a load that completes now, admitted one load
+// duration earlier, as the action lifecycle would.
+func recordLoad(t *testing.T, s *State, cmd c.ActionCommand) c.ActionCommand {
+	t.Helper()
+	accepted := s.Tick - s.ticksFor(processingLoadMillis)
+	cmd.ObservedTick = accepted
+	requireOutcome(t, s.Commands.Submit(cmd, s.WorldID, accepted, nil), "accepted", "")
+	if _, err := s.Commands.Transition(cmd.CommandID, "running", accepted+1, nil, 0.05); err != nil {
+		t.Fatal(err)
+	}
+	loadClockJob(t, s, cmd)
+	if _, err := s.Commands.Transition(cmd.CommandID, "completed", s.Tick, nil, 1); err != nil {
+		t.Fatal(err)
+	}
+	return cmd
 }
 
 func TestW6JobClock(t *testing.T) {
@@ -170,7 +188,8 @@ func TestW6JobClock(t *testing.T) {
 				t.Fatal("accepted mismatched load", rec)
 			}
 		}
-		// Expire the record before readiness and resume the running batch.
+		// A batch runs at most half the retention window, so a running
+		// batch never outlives its load record.
 		w := s.Clone()
 		w.Commands = NewCommandBook(500)
 		w.Commands.restore(s.Commands.Records())
@@ -178,15 +197,17 @@ func TestW6JobClock(t *testing.T) {
 		if _, ok := w.Commands.Outcome(cmd.CommandID); ok {
 			t.Fatal("load not pruned")
 		}
-		w = roundTrip(t, w)
-		run := jobClockStep(t, w)
-		run()
-		if out := run(); !reflect.DeepEqual(out, reference) {
-			t.Fatal("pruned load changed readiness", out)
+		lost, err := w.MarshalCheckpoint()
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := RestoreCheckpoint(lost, s.bundle); err == nil {
+			t.Fatal("restored a running batch without its load")
 		}
 	})
+	t.Run("ready past retention", testJobPastRetention)
 	t.Run("within tick", testJobTickOrder)
-	t.Run("ordered deadlines and pruned loads", testJobOrder)
+	t.Run("ordered deadlines", testJobOrder)
 	t.Run("invalid jobs", testJobRestore)
 	t.Run("clock limit", testJobLimit)
 }
@@ -203,7 +224,7 @@ func testJobTickOrder(t *testing.T) {
 	if err := s.Insert(node); err != nil {
 		t.Fatal(err)
 	}
-	loadClockJob(t, s, jobLoad(s, "ent_kiln0", "r.low"))
+	recordLoad(t, s, jobLoad(s, "ent_kiln0", "r.low"))
 	for s.Tick < 639 {
 		step()
 	}
@@ -235,15 +256,14 @@ func testJobOrder(t *testing.T) {
 		{"ent_kiln2", "r.day"}, {"ent_kiln4", "r.low"}, {"ent_kiln3", "r.fire"},
 		{"ent_kiln0", "r.low"}, {"ent_kiln1", "r.odd"},
 	} {
-		loadClockJob(t, s, jobLoad(s, load.station, load.recipe))
+		recordLoad(t, s, jobLoad(s, load.station, load.recipe))
 	}
 	type ready struct {
 		tick c.Tick
 		id   c.EntityID
 	}
 	want := []ready{{42, "ent_kiln1"}, {640, "ent_kiln0"}, {640, "ent_kiln4"}, {1240, "ent_kiln3"}, {432040, "ent_kiln2"}}
-	// No command records survive here. Both the running and ready jobs
-	// must stand on their own.
+	// Each load's record stays within retention for the whole run.
 	for _, w := range []*State{s.Clone(), roundTrip(t, s)} {
 		var got []ready
 		k := bindTestKernel(t, w, productionTestSystems()...)
@@ -278,8 +298,7 @@ func testJobRestore(t *testing.T) {
 	for range 40 {
 		step()
 	}
-	cmd := jobLoad(s, "ent_kiln0", "r.low")
-	loadClockJob(t, s, cmd)
+	cmd := recordLoad(t, s, jobLoad(s, "ent_kiln0", "r.low"))
 	raw, err := s.MarshalCheckpoint()
 	if err != nil {
 		t.Fatal(err)
@@ -305,6 +324,20 @@ func testJobRestore(t *testing.T) {
 			}
 		})
 	}
+	t.Run("lost load record", func(t *testing.T) {
+		if _, err := RestoreCheckpoint(raw, s.bundle); err != nil {
+			t.Fatal(err)
+		}
+		w := s.Clone()
+		w.Commands.restore(slices.DeleteFunc(w.Commands.Records(), func(r CommandRecordState) bool { return r.Command.CommandID == cmd.CommandID }))
+		lost, err := w.MarshalCheckpoint()
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := RestoreCheckpoint(lost, s.bundle); err == nil || !strings.Contains(err.Error(), "within retention") {
+			t.Fatal("accepted a job whose load record vanished early", err)
+		}
+	})
 	t.Run("occupied or duplicate load", func(t *testing.T) {
 		r, _ := s.recipe("r.low")
 		for _, id := range []c.EntityID{"ent_kiln0", "ent_kiln1"} {
@@ -354,6 +387,38 @@ func testJobRestore(t *testing.T) {
 	}
 }
 
+// A ready batch can outlast its load record. Its restore must not need it.
+func testJobPastRetention(t *testing.T) {
+	s := jobClockWorld(t)
+	bindTestKernel(t, s, WorkshopSystem{})
+	s.Tick = 40
+	cmd := recordLoad(t, s, jobLoad(s, "ent_kiln0", "r.low"))
+	job := s.Entity("ent_kiln0").Job
+	for s.Tick < job.DueTick {
+		s.Tick++
+		var out StepOutput
+		WorkshopSystem{}.Step(s, &out)
+		if out.Err != nil {
+			t.Fatal(out.Err)
+		}
+	}
+	if job := s.Entity("ent_kiln0").Job; job.State != "ready" {
+		t.Fatal(job)
+	}
+	s.Tick = job.LoadedTick + DefaultCommandRetentionTicks
+	s.Commands.Prune(s.Tick)
+	if _, ok := s.Commands.Outcome(cmd.CommandID); !ok {
+		t.Fatal("pruned within retention")
+	}
+	checkpointFields(t, s)
+	s.Tick++
+	s.Commands.Prune(s.Tick)
+	if _, ok := s.Commands.Outcome(cmd.CommandID); ok {
+		t.Fatal("kept past retention")
+	}
+	checkpointFields(t, s)
+}
+
 func testJobLimit(t *testing.T) {
 	s := jobClockWorld(t)
 	last := c.Tick((1<<53 - 1) / s.StepMillis)
@@ -362,7 +427,7 @@ func testJobLimit(t *testing.T) {
 	if !s.processFits(cmd.Action.CraftParams, s.Tick) || s.processFits(cmd.Action.CraftParams, s.Tick+1) {
 		t.Fatal("load admission mispriced the remaining process time")
 	}
-	loadClockJob(t, s, cmd)
+	recordLoad(t, s, cmd)
 	if s.Entity("ent_kiln0").Job.DueTick != last {
 		t.Fatal("last representable due tick refused")
 	}

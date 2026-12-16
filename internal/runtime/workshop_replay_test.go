@@ -197,9 +197,12 @@ func fireBricks(t *testing.T, data runtime.WorldData, open func() runtime.EventL
 	restart("collected", 670, 600)
 	job("", "", 0)
 	next := submit("cmd_firesecond", craft(nil), "")
+	// Restart on the checkpoint tick itself. A replayed tail would keep
+	// records that the live run's short book has already dropped.
+	advance(1005)
+	restart("pruned", 1005, 600)
 	advance(1290)
 	restart("second ready", 1200, 600)
-	restart("pruned", 1005, 600)
 	job(next.CommandID, "ready", 1290)
 	if prune {
 		retryFiring(t, r, log, load, pickup)

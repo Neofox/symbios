@@ -117,7 +117,13 @@ func (s *State) restoreJobs() error {
 			return fmt.Errorf("world: invalid or duplicate job on %s", id)
 		}
 		seen[job.LoadCommandID] = true
-		if rec := s.Commands.record(job.LoadCommandID); rec != nil && !s.matchesLoad(station, rec) {
+		// A load completes at LoadedTick, and the book drops its record only
+		// once the retention window has passed.
+		rec := s.Commands.record(job.LoadCommandID)
+		if rec == nil && s.Tick-job.LoadedTick <= s.Commands.retain {
+			return fmt.Errorf("world: batch on %s lost its load %s within retention", id, job.LoadCommandID)
+		}
+		if rec != nil && !s.matchesLoad(station, rec) {
 			return fmt.Errorf("world: job on %s differs from load %s", id, job.LoadCommandID)
 		}
 		if !job.State.Valid() || (due <= s.Tick) != (job.State == c.StationJobStateReady) {

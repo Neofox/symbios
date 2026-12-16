@@ -830,7 +830,10 @@ func WorkshopRuntime(t *testing.T, cfg Config, data WorldData, log EventLog, pru
 		t.Fatal(err)
 	}
 	if prune {
-		r.state.Commands = world.NewCommandBook(20)
+		// By the tick-1005 checkpoint this drops the first load (tick 40)
+		// and its pickup (tick 670) but keeps the running second load (tick
+		// 690). A running batch never outlives its load record.
+		r.state.Commands = world.NewCommandBook(320)
 	}
 	if err := r.Start(t.Context()); err != nil {
 		t.Fatal(err)

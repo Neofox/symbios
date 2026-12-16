@@ -233,10 +233,10 @@ func TestW6StationCraft(t *testing.T) {
 		}
 		// The pickup uses a new actor without the fuel, ingredients or chisel.
 		setItems(t, s, second, []c.ItemStack{}...)
-		records := s.Commands.Records()
-		s.Commands = NewCommandBook(500)
-		s.Commands.restore(records)
-		s.Commands.Prune(s.Tick)
+		// Outlast the load record's retention. Only a ready batch can.
+		for s.Tick <= station.Job.LoadedTick+DefaultCommandRetentionTicks {
+			step()
+		}
 		if _, ok := s.Commands.Outcome(load.CommandID); ok {
 			t.Fatal("load not pruned")
 		}
