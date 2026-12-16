@@ -173,6 +173,7 @@ func (a *workshopAudit) block(s *world.State, entry c.LabCommand, x workshopTran
 				if at.Y+1 < int(b.Cell.Y) && bed.HasSoil && !bed.RainReceiver && s.LabGroundAt(workshopCell(b.Cell)).RainReceiver {
 					a.Facts["sheltered"]++
 					a.Roofs = append(a.Roofs, b.Cell)
+					a.RoofWater = append(a.RoofWater, 0)
 				}
 				break
 			}

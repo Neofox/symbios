@@ -419,11 +419,12 @@ func (s *State) checkScenery(actor *contracts.Entity, cmd contracts.ActionComman
 	if why != "" {
 		return plan, s.sceneryRefusal(actor.Transform.Position, o, why)
 	}
-	if o.plant == nil && s.bundle.sceneryKind(o.prop).Clear == nil {
-		return plan, contracts.ActionReasonCodeNotClearable
-	}
+	// Sight comes before the kind, so a hidden rock refuses like an unknown ID.
 	if why = s.checkHarvestReach(actor.Transform.Position, contracts.ActionKindClear, o); why != "" {
 		return plan, why
+	}
+	if o.plant == nil && s.bundle.sceneryKind(o.prop).Clear == nil {
+		return plan, contracts.ActionReasonCodeNotClearable
 	}
 	plan.owner = o
 	var yields []contracts.ItemStack

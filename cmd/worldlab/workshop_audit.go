@@ -39,6 +39,8 @@ type workshopLedger struct {
 	Funding                                                          map[c.CommandID]map[c.Slug]int
 	Units                                                            map[c.CommandID]map[c.Slug][]int
 	Roofs                                                            []c.BlockPos
+	CharcoalWindows                                                  []c.EntityID
+	RoofWater                                                        []int64
 	Mud                                                              map[c.CommandID]c.CommandID
 	FullBeds                                                         []workshopBed
 }
@@ -286,10 +288,14 @@ func (a *workshopAudit) observe(s *world.State, cmd c.ActionCommand) error {
 	if a.Facts["place.material.torch"] > 0 && o.Environment.Daylight == 0 && o.Workshop.LightPermille == 300 && isWork(cmd.Action) {
 		a.Facts["night_torch"]++
 	}
-	// Daylight measured indoors comes through the placed window.
-	if a.Facts["charcoal_window"] > 0 && o.Environment.Daylight > 0 {
-		if pane := s.LabWindowLight(islandWalker); pane > 0 && o.Workshop.LightPermille >= pane {
-			a.Facts["indoor_daylight"]++
+	// Indoors by day, the charcoal-glass window alone sets the work light:
+	// no torch or other pane is brighter.
+	if o.Environment.Daylight > 0 {
+		for _, w := range a.CharcoalWindows {
+			if light := s.LabWindowLight(islandWalker, w); light > 0 && o.Workshop.LightPermille == light {
+				a.Facts["indoor_daylight"]++
+				break
+			}
 		}
 	}
 	return nil
@@ -374,21 +380,28 @@ func offeredWorkshop(o c.Observation, p c.ActionParams) bool {
 	return false
 }
 
-// The roof must intercept rain that actually falls on its region.
+// The roof must take rain that would have reached the bed: while it rains
+// on the roof's region, water arrives on the roof and the bed below is no
+// rain receiver.
 func (a *workshopAudit) shelter(s *world.State) {
+	probe := s.LabTerrainProbe()
 	for i := 0; i < len(a.Roofs); i++ {
 		roof := workshopCell(a.Roofs[i])
-		env, ok := s.EnvironmentForRegion(s.LabGroundAt(roof).Region)
-		if !ok || !raining(env) {
+		top := s.LabGroundAt(roof)
+		water := (top.FilmML+top.PendingML)*1000 + top.FilmRemainderUL
+		before := a.RoofWater[i]
+		a.RoofWater[i] = water
+		env, ok := s.EnvironmentForRegion(top.Region)
+		if !ok || !raining(env) || water <= before || !top.RainReceiver {
 			continue
 		}
-		probe := s.LabTerrainProbe()
 		at := roof
 		for at.Y--; at.Y >= 0 && !probe(at).Solid; at.Y-- {
 		}
-		if at.Y >= 0 && !s.LabGroundAt(at).RainReceiver && s.LabGroundAt(roof).RainReceiver {
+		if at.Y >= 0 && !s.LabGroundAt(at).RainReceiver {
 			a.Facts["roof_rain"]++
 			a.Roofs = slices.Delete(a.Roofs, i, i+1)
+			a.RoofWater = slices.Delete(a.RoofWater, i, i+1)
 			i--
 		}
 	}

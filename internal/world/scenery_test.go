@@ -416,6 +416,16 @@ func TestClearAndGatherRefusals(t *testing.T) {
 		s.setScenery(3, sceneryState{Cleared: true})
 		wall(t, s)
 	}
+	// Beside the rock, then behind a wall that hides it.
+	nearRock := func(t *testing.T, s *State) { placeCreature(t, s, "ent_000001", Cell{22, 3, 24}) }
+	hiddenRock := func(t *testing.T, s *State) {
+		placeCreature(t, s, "ent_000001", Cell{20, 3, 24})
+		for z := 20; z <= 28; z++ {
+			for y := 3; y <= 7; y++ {
+				writeCell(s, Cell{22, y, z}, bt.Stone)
+			}
+		}
+	}
 	for _, tc := range []struct {
 		name   string
 		setup  func(*testing.T, *State)
@@ -428,11 +438,22 @@ func TestClearAndGatherRefusals(t *testing.T) {
 		{"gather_hidden_cleared", hiddenCleared, gatherAction("scn_000004"), contracts.ActionReasonCodeUnknownTarget},
 		{"clear_unknown", nil, clearAction("scn_000099"), contracts.ActionReasonCodeUnknownTarget},
 		{"clear_twice", clearFirst("scn_000001"), clearAction("scn_000001"), contracts.ActionReasonCodeAlreadyCleared},
-		// The rock is also out of reach: not_clearable comes first.
-		{"clear_rock", nil, clearAction("scn_000003"), contracts.ActionReasonCodeNotClearable},
+		// Sight and reach come before the kind of prop.
+		{"clear_rock", nearRock, clearAction("scn_000003"), contracts.ActionReasonCodeNotClearable},
+		{"clear_rock_far", nil, clearAction("scn_000003"), contracts.ActionReasonCodeTargetOutOfRange},
+		{"clear_hidden_rock", hiddenRock, clearAction("scn_000003"), contracts.ActionReasonCodeUnknownTarget},
+		{"gather_hidden_rock", hiddenRock, gatherAction("scn_000003"), contracts.ActionReasonCodeUnknownTarget},
+		{"gather_rock", nearRock, gatherAction("scn_000003"), contracts.ActionReasonCodeNotGatherable},
 		{"clear_far", nil, clearAction("scn_000004"), contracts.ActionReasonCodeTargetOutOfRange},
 		{"clear_full", full, clearAction("scn_000001"), contracts.ActionReasonCodeInventoryFull},
 		{"gather_creature", nil, contracts.ActionParams{GatherParams: &contracts.GatherParams{TargetEntityID: &other}}, contracts.ActionReasonCodeNotGatherable},
+		{"gather_hidden_creature", func(t *testing.T, s *State) {
+			for z := 4; z <= 13; z++ {
+				for y := 3; y <= 7; y++ {
+					writeCell(s, Cell{10, y, z}, bt.Stone)
+				}
+			}
+		}, contracts.ActionParams{GatherParams: &contracts.GatherParams{TargetEntityID: &other}}, contracts.ActionReasonCodeUnknownTarget},
 		{"gather_unknown", nil, gatherAction("scn_000099"), contracts.ActionReasonCodeUnknownTarget},
 		{"gather_cleared", clearFirst("scn_000002"), gatherAction("scn_000002"), contracts.ActionReasonCodeAlreadyCleared},
 		{"gather_tree", nil, gatherAction("scn_000001"), contracts.ActionReasonCodeNotGatherable},

@@ -114,7 +114,10 @@ var reasonScenarios = map[contracts.ActionReasonCode]reasonScenario{
 	contracts.ActionReasonCodeNotPlaceable:   editScenario("build_block", buildRefusals, "ore"),
 	contracts.ActionReasonCodeCellNotEmpty:   editScenario("build_block", buildRefusals, "stone"),
 	contracts.ActionReasonCodeNoSupport:      editScenario("build_block", buildRefusals, "floating"),
-	contracts.ActionReasonCodeNotClearable:   submitScenario("clear/clear_rock", clearAction("scn_000003"), nil),
+	contracts.ActionReasonCodeNotClearable: submitScenario("clear/clear_rock", clearAction("scn_000003"), func(t *testing.T, s *State, c *contracts.ActionCommand) {
+		// Beside the rock: sight and reach come before its kind.
+		placeCreature(t, s, "ent_000001", Cell{22, 3, 24})
+	}),
 	contracts.ActionReasonCodeAlreadyCleared: submitScenario("clear/clear_twice", clearAction("scn_000001"), func(t *testing.T, s *State, c *contracts.ActionCommand) {
 		requireOutcome(t, runAction(t, s, workCommand(s, "cmd_reason000", clearAction("scn_000001"))), contracts.ActionStatusCompleted, "")
 		c.ObservedTick, c.ExpiresAtTick = s.Tick, s.Tick+10

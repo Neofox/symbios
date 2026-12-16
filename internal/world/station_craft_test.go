@@ -124,6 +124,13 @@ func TestW6StationCraft(t *testing.T) {
 		s.Entity("ent_kiln2").Job = &c.StationJob{RecipeID: "r.fire", LoadCommandID: "cmd_reused01", State: c.StationJobStateReady}
 		load := stationCommand(s, "cmd_reused01", first, "ent_kiln", "r.fire", "")
 		requireOutcome(t, s.SubmitAction(load, &StepOutput{}), "rejected", "invalid_params")
+		// No other command may take the ID either: restore would find it
+		// in place of the load.
+		collect := stationCommand(s, "cmd_reused01", first, "ent_kiln2", "r.fire", "cmd_reused01")
+		requireOutcome(t, s.SubmitAction(collect, &StepOutput{}), "rejected", "invalid_params")
+		wait := workCommand(s, "cmd_reused01", c.ActionParams{WaitParams: &c.WaitParams{DurationMillis: 1000}})
+		wait.CreatureID = first
+		requireOutcome(t, s.SubmitAction(wait, &StepOutput{}), "rejected", "invalid_params")
 		load.CommandID = "cmd_fresh001"
 		requireOutcome(t, s.SubmitAction(load, &StepOutput{}), "accepted", "")
 	})

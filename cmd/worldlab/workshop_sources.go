@@ -91,6 +91,7 @@ func (a *workshopAudit) use(cmd c.ActionCommand, created c.EntityID, recipe c.Sl
 			glass := a.source(window, "material.glass").Action.CraftParams
 			if glass != nil && glass.RecipeID == "recipe.glass_charcoal" && glass.CollectLoadID != nil {
 				a.Facts["charcoal_window"]++
+				a.CharcoalWindows = append(a.CharcoalWindows, created)
 			}
 		case "recipe.stool":
 			a.BenchStools = append(a.BenchStools, created)

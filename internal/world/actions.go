@@ -183,6 +183,11 @@ func (s *State) submitAction(cmd contracts.ActionCommand, out *StepOutput, pause
 		} else if cmd.SupersedesCommandID != nil {
 			return contracts.ActionReasonCodePreconditionFailed, false
 		}
+		// A pruned load's ID can return while its batch still waits. No
+		// command may take it, or restore could not find the load.
+		if s.heldLoad(cmd.CommandID) {
+			return contracts.ActionReasonCodeInvalidParams, false
+		}
 		millis, reason := h.admit(s, actor, cmd)
 		if reason != "" {
 			return reason, false

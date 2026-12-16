@@ -300,6 +300,8 @@ func TestW6Personal(t *testing.T) {
 			{"sleep", "none", c.ActionParams{SleepParams: &c.SleepParams{TargetEntityID: new(c.EntityID("ent_000030"))}}},
 			{"eat", "entity", eat("food.apple")},
 			{"drink", "entity", drink("food.juice")},
+			// An entity-only rest refuses to rest in place.
+			{"rest", "entity", c.ActionParams{RestParams: &c.RestParams{}}},
 		} {
 			s := workWorldWith(t, func(m *c.WorldManifest, cat *c.AssetManifest) {
 				drawCatalog(m, cat)
@@ -314,6 +316,9 @@ func TestW6Personal(t *testing.T) {
 			e.Kind, e.Affordances = c.EntityKindFurniture, []c.ActionKind{"inspect", "rest", "sleep"}
 			setItems(t, s, id, stack("food.apple", 1), stack("food.juice", 1))
 			requireOutcome(t, s.SubmitAction(workCommand(s, "cmd_deftarget", tc.params), &StepOutput{}), "rejected", "invalid_params")
+			if tc.target == "entity" && tc.kind == "rest" {
+				continue
+			}
 			for _, a := range mustObserve(t, s, id).AvailableActions {
 				if a.Kind == tc.kind && len(a.TargetEntityIDs) > 0 {
 					t.Fatal(tc.kind, "offered entity targets", a)

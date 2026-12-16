@@ -102,7 +102,15 @@ func (b *Bundle) personalAdmits(kind c.ActionKind, entity bool) bool {
 	case c.ActionKindDrink:
 		return def.Target == c.ActionTargetKindEntityItemOrSource || entity && def.Target == c.ActionTargetKindEntity
 	case c.ActionKindRest, c.ActionKindSleep:
-		return !entity || def.Target == c.ActionTargetKindOptionalEntity
+		switch def.Target {
+		case c.ActionTargetKindOptionalEntity:
+			return true
+		case c.ActionTargetKindEntity:
+			return entity
+		case c.ActionTargetKindNone:
+			return !entity
+		}
+		return false
 	}
 	return true
 }

@@ -21,7 +21,7 @@ func (s *State) gatherOwner(g *c.GatherParams) (harvestOwner, c.ActionReasonCode
 			return sc, why
 		}
 		if sc.plant == nil && s.bundle.sceneryKind(sc.prop).Gather == nil {
-			return o, c.ActionReasonCodeNotGatherable
+			return sc, c.ActionReasonCodeNotGatherable
 		}
 		return sc, ""
 	}
@@ -29,10 +29,12 @@ func (s *State) gatherOwner(g *c.GatherParams) (harvestOwner, c.ActionReasonCode
 	if e == nil {
 		return o, c.ActionReasonCodeUnknownTarget
 	}
-	if !slices.Contains(e.Affordances, c.ActionKindGather) {
-		return o, c.ActionReasonCodeNotGatherable
-	}
+	// Even an owner that is not gatherable keeps its pivot and box, so the
+	// caller can check sight and reach before reporting its kind.
 	o.prop, o.pivot = -1, e.Transform.Position
+	at := cellFrom(s.volume.Spec(), o.pivot)
+	o.box = blockBox{min: at, max: at}
+	gatherable := slices.Contains(e.Affordances, c.ActionKindGather)
 	switch e.Kind {
 	case c.EntityKindFlora:
 		p, ok := s.plant(c.PlantKey(e.ID))
@@ -48,6 +50,13 @@ func (s *State) gatherOwner(g *c.GatherParams) (harvestOwner, c.ActionReasonCode
 		}
 		o.node, o.box = e, box
 	default:
+		if box, err := s.bundle.entityBox(*e); err == nil {
+			o.box = box
+		}
+		gatherable = false
+	}
+	if !gatherable {
+		o.node, o.plant = nil, nil
 		return o, c.ActionReasonCodeNotGatherable
 	}
 	return o, ""
@@ -165,11 +174,20 @@ func (a activeAction) checkGather(s *State, actor *c.Entity, cmd c.ActionCommand
 		return plan, c.ActionReasonCodeUnknownTarget
 	}
 	o, why := s.gatherOwner(g)
+	// Sight and reach come before the kind, so a hidden owner that cannot
+	// be gathered refuses like an unknown ID.
+	var kind c.ActionReasonCode
+	if why == c.ActionReasonCodeNotGatherable {
+		kind, why = why, ""
+	}
 	if why != "" {
 		return plan, s.sceneryRefusal(actor.Transform.Position, o, why)
 	}
 	if why = s.checkHarvestReach(actor.Transform.Position, c.ActionKindGather, o); why != "" {
 		return plan, why
+	}
+	if kind != "" {
+		return plan, kind
 	}
 	// Admission resolves an omitted product and checks the tool and sight
 	// before any stock. Later steps keep the product pinned at admission.

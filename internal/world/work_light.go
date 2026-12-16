@@ -10,23 +10,24 @@ import (
 // Work uses the same feet-to-pivot distance and eye-to-base ray as
 // perception. Light sources do not extend vision or affect plant light.
 func (s *State) workLight(actor *c.Entity) int64 {
-	light, _ := s.workLightParts(actor)
+	light, _ := s.workLightParts(actor, "")
 	return light
 }
 
-// LabWindowLight is the daylight reaching the creature indoors through a
-// placed pane. It is zero under open sky or without a pane in view.
-func (s *State) LabWindowLight(id c.EntityID) int64 {
+// LabWindowLight returns the daylight that one placed pane passes to the
+// creature. It is zero under open sky or with the pane out of view.
+func (s *State) LabWindowLight(id, pane c.EntityID) int64 {
 	e := s.Entity(id)
 	if e == nil {
 		return 0
 	}
-	_, pane := s.workLightParts(e)
-	return pane
+	_, light := s.workLightParts(e, pane)
+	return light
 }
 
-// workLightParts returns the work light and the part that panes pass.
-func (s *State) workLightParts(actor *c.Entity) (int64, int64) {
+// workLightParts returns the work light and the part that panes pass,
+// counting only the given pane when one is named.
+func (s *State) workLightParts(actor *c.Entity, only c.EntityID) (int64, int64) {
 	feet, ok := s.feetOf(actor)
 	if !ok {
 		return 0, 0
@@ -55,7 +56,7 @@ func (s *State) workLightParts(actor *c.Entity) (int64, int64) {
 				best = max(best, *rule.LightPermille)
 			}
 		}
-		if !open && rule.TransmissionPermille != nil {
+		if !open && rule.TransmissionPermille != nil && (only == "" || only == e.ID) {
 			if outside, ok := s.outsidePane(from, e); ok {
 				daylight, _ := s.workDaylight(outside, sky)
 				transmission := *rule.TransmissionPermille
