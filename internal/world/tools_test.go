@@ -150,8 +150,9 @@ func TestW6ToolTiming(t *testing.T) {
 	})
 	t.Run("requires applicable selected and carried tool", func(t *testing.T) {
 		s := workWorldWith(t, toolCatalog)
+		// Without the knife the sap is not offered, so it is not gatherable.
 		cmd := workCommand(s, "cmd_noknife01", sap)
-		requireOutcome(t, s.SubmitAction(cmd, &StepOutput{}), "rejected", "precondition_failed")
+		requireOutcome(t, s.SubmitAction(cmd, &StepOutput{}), "rejected", "not_gatherable")
 		setItems(t, s, actor, stack("tool.axe", 1), stack("tool.knife", 1))
 		cmd = workCommand(s, "cmd_noknife02", gatherAction(tree))
 		requireOutcome(t, s.SubmitAction(cmd, &StepOutput{}), "rejected", "precondition_failed")

@@ -144,7 +144,7 @@ func (s *State) validateTiming(a activeAction, cmd c.ActionCommand) error {
 }
 
 func (s *State) validHarvestTiming(cost harvestTiming, p c.ActionParams) bool {
-	g := p.GatherParams
+	g, b := p.GatherParams, s.bundle
 	var scenery c.SceneryID
 	switch {
 	case g == nil:
@@ -201,8 +201,10 @@ func (s *State) validHarvestTiming(cost harvestTiming, p c.ActionParams) bool {
 		})
 	}
 	// An omitted selection must have been unambiguous across all stages.
+	// Only a product behind a required tool can have been left out of it.
 	for _, y := range sp.Yields {
-		if g.ItemType == nil && y.Mode == c.PlantYieldModeGather && y.ItemType != cost.Target {
+		if g.ItemType == nil && y.Mode == c.PlantYieldModeGather && y.ItemType != cost.Target &&
+			!b.workshop.toolGroups[toolTarget{c.ActionKindGather, y.ItemType}].required {
 			return false
 		}
 	}

@@ -103,6 +103,61 @@ func TestW6Discovery(t *testing.T) {
 		setItems(t, s, actor, stack("tool.knife", 1))
 		requireOutcome(t, runAction(t, s, workCommand(s, "cmd_takepaid", sap)), "completed", "")
 	})
+	t.Run("omitted product behind a tool", func(t *testing.T) {
+		// A sap prop needs a knife. Without one, a request that names no
+		// product must refuse exactly like an unknown product, whatever
+		// stock remains.
+		s := workWorldWith(t, toolCatalog)
+		const sapProp = "scn_000001"
+		omitted, unknown := gatherAction(sapProp), pickProduct(sapProp, "material.unknown")
+		requireSameRefusal(t, s, omitted, unknown, "not_gatherable")
+		s.scenery = append(s.scenery, sceneryState{ID: sapProp, GathersLeft: new(int64(0))})
+		requireSameRefusal(t, s, omitted, unknown, "not_gatherable")
+
+		// On a plant, products behind a missing tool do not make an
+		// omitted request ambiguous. Only the nut remains.
+		plants := harvestWorld(t)
+		w := workWorldWith(t, func(m *c.WorldManifest, _ *c.AssetManifest) {
+			*m = plants.bundle.manifest
+			m.Workshop.Items = append(m.Workshop.Items, c.ItemRule{ItemType: "tool.knife"})
+			m.Workshop.Tools = []c.ToolRule{{ItemType: "tool.knife", Uses: []c.ToolUse{{Action: "gather", Target: "material.sap", SpeedDivisor: 1, Required: true}}}}
+		})
+		const tree = "scn_000001"
+		requireOutcome(t, w.SubmitAction(workCommand(w, "cmd_nutonly1", gatherAction(tree)), &StepOutput{}), "accepted", "")
+		stepActions(t, w)
+		restored := requireRestores(t, w, "mid nut")
+		for len(w.actions) > 0 {
+			if !reflect.DeepEqual(stepActions(t, w), stepActions(t, restored)) {
+				t.Fatal("diverged")
+			}
+		}
+		requireOutcome(t, outcomeOf(t, w, "cmd_nutonly1"), "completed", "")
+		if !slices.Equal(items(w, actor), []c.ItemStack{stack("food.nut", 1)}) {
+			t.Fatal("omitted request took", items(w, actor))
+		}
+		setItems(t, w, actor, stack("tool.knife", 1))
+		requireOutcome(t, w.SubmitAction(workCommand(w, "cmd_bothseen", gatherAction(tree)), &StepOutput{}), "rejected", "invalid_params")
+
+		// A node whose supply needs a knife refuses an omitted product and
+		// an unknown one alike.
+		b, err := workBundle(t, func(m *c.WorldManifest, _ *c.AssetManifest) {
+			m.ResourceSupplies = []c.ResourceSupply{{ItemType: "block.log", DurationMillis: 1250, Renewable: true}}
+			m.Workshop.Items = append(m.Workshop.Items, c.ItemRule{ItemType: "tool.knife"})
+			m.Workshop.Tools = []c.ToolRule{{ItemType: "tool.knife", Uses: []c.ToolUse{{Action: "gather", Target: "block.log", SpeedDivisor: 1, Required: true}}}}
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		node := logNode("ent_000004", 0)
+		node.Resource.Quantity = 2
+		n, err := NewState(b, []c.Entity{workCreature(actor, 8, 8), node})
+		if err != nil {
+			t.Fatal(err)
+		}
+		requireSameRefusal(t, n, gatherEntity("ent_000004", "", 0), gatherEntity("ent_000004", "food.unknown", 0), "not_gatherable")
+		n.Entity("ent_000004").Resource.Quantity = 0
+		requireSameRefusal(t, n, gatherEntity("ent_000004", "", 0), gatherEntity("ent_000004", "food.unknown", 0), "not_gatherable")
+	})
 	t.Run("ordinary landmark and admitted walk", func(t *testing.T) {
 		s := stationCraftWorld(t)
 		walk := func(id c.EntityID) c.ActionParams {

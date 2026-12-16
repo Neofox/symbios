@@ -82,11 +82,42 @@ func (o harvestOwner) gatherOffer(s *State, item c.Slug, limit int64) (c.ItemSta
 	return g.Yields[0], int64(g.DurationMillis), ""
 }
 
+// gatherItem names the product a request selects. An omitted product is
+// the owner's single product the actor could ever take with the tools it
+// carries. Counting the whole species profile, never current stock or
+// stage, keeps a lost fruit from turning the request into a sap tap.
+// Products behind a missing tool never count, so a refusal cannot reveal
+// them.
+func (s *State) gatherItem(actor *c.Entity, o harvestOwner, g *c.GatherParams) (c.Slug, c.ActionReasonCode) {
+	if g.ItemType != nil {
+		return *g.ItemType, ""
+	}
+	switch {
+	case o.node != nil:
+		return o.node.Resource.ResourceType, ""
+	case o.plant == nil:
+		return s.bundle.sceneryKind(o.prop).Gather.Yields[0].ItemType, ""
+	}
+	var item c.Slug
+	for _, y := range s.bundle.species[o.plant.Species].Yields {
+		if y.Mode != c.PlantYieldModeGather || !s.hasHarvestTool(actor, c.ActionKindGather, y.ItemType) {
+			continue
+		}
+		if item != "" {
+			return "", c.ActionReasonCodeInvalidParams
+		}
+		item = y.ItemType
+	}
+	if item == "" {
+		return "", c.ActionReasonCodeNotGatherable
+	}
+	return item, ""
+}
+
 // Only a fresh explicit selection must appear among the plant's capped
 // offers. A product lost after admission can still report depletion.
 // Products stay recognizable even when the pack has no room for them.
-func (s *State) visibleGatherProduct(actor *c.Entity, owner harvestOwner, g *c.GatherParams) bool {
-	item := *g.ItemType
+func (s *State) visibleGatherProduct(actor *c.Entity, owner harvestOwner, g *c.GatherParams, item c.Slug) bool {
 	if !s.hasHarvestTool(actor, c.ActionKindGather, item) {
 		return false
 	}
@@ -140,12 +171,21 @@ func (a activeAction) checkGather(s *State, actor *c.Entity, cmd c.ActionCommand
 	if why = s.checkHarvestReach(actor.Transform.Position, c.ActionKindGather, o); why != "" {
 		return plan, why
 	}
+	// Admission resolves an omitted product and checks the tool and sight
+	// before any stock. Later steps keep the product pinned at admission.
 	var item c.Slug
-	if g.ItemType != nil {
-		item = *g.ItemType
-		if a.DoneAt == 0 && !s.visibleGatherProduct(actor, o, g) {
+	switch {
+	case a.DoneAt == 0:
+		if item, why = s.gatherItem(actor, o, g); why != "" {
+			return plan, why
+		}
+		if !s.visibleGatherProduct(actor, o, g, item) {
 			return plan, c.ActionReasonCodeNotGatherable
 		}
+	case g.ItemType != nil:
+		item = *g.ItemType
+	default:
+		item = a.Harvest.Target
 	}
 	var limit int64
 	if g.MaxQuantity != nil {
