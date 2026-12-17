@@ -45,8 +45,14 @@ export function fieldReadings(frame: LabFrame, founders?: ReadonlySet<string>) {
     ["Waiting", `${quantity(s.waitTicks)} ${s.waitTicks === 1 ? "tick" : "ticks"}`],
   );
   const rain = p.weather.variables.find(v => v.variable === "precipitation_rate");
-  if (rain) fields.push(["Rain", `${rain.value} mm/h`]);
+  if (rain) fields.push([precipitationLabel(p.weather), `${rain.value} mm/h`]);
   return { location, status: undefined, region: p.weather.region, material: s.material, fields, plants };
+}
+
+/** "Snow" when the fresh air reading rain.ts uses is at or below 0 C, else "Rain". */
+export function precipitationLabel(env: Environment | undefined): "Rain" | "Snow" {
+  const air = env?.variables.find((v) => v.variable === "air_temperature" && v.freshness === "fresh")?.value;
+  return air !== undefined && air <= 0 ? "Snow" : "Rain";
 }
 
 export function calendarLabel(millis: number, clock: Pick<ClockRules, "dayLengthMillis" | "startTimeOfDay">, yearDays: number): string {
@@ -85,6 +91,7 @@ export function readings(env: Environment | undefined, water: readonly Pool[] | 
     condition: env?.seasonalCondition?.replace("_", " & "),
     temp: temp !== undefined ? `${temp.toFixed(1)} °C` : undefined,
     rain: rain !== undefined ? `${rain} mm/h` : undefined,
+    precipitation: precipitationLabel(env),
     cloud: cloud !== undefined ? `${Math.round(cloud * 100)}%` : undefined,
     wind: wind !== undefined ? `${wind} m/s` : undefined,
     humidity: humidity !== undefined ? `${humidity}%` : undefined,

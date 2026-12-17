@@ -276,7 +276,7 @@ fieldList([["Strongest limit", p.limit],["Biomass",p.mass],["Light · before →
       const field = (label: string, value?: string, style = "") => value === undefined ? "" :
         `<div class="${style}"><span>${label}</span><b>${esc(value)}</b></div>`;
       body += `<div class="weather-head"><span>${esc(r.region)}</span><span>${esc(r.condition ?? "")}</span></div>
-<div class="weather">${field("Air", r.temp)}${field("Rain", r.rain)}${field("Cloud", r.cloud, "secondary")}${field("Light", r.light, "secondary")}${field("Wind", r.wind, "secondary")}${field("Humidity", r.humidity, "secondary")}</div>
+<div class="weather">${field("Air", r.temp)}${field(r.precipitation, r.rain)}${field("Cloud", r.cloud, "secondary")}${field("Light", r.light, "secondary")}${field("Wind", r.wind, "secondary")}${field("Humidity", r.humidity, "secondary")}</div>
 <div class="weather">${field("Pond", r.pond, "water")}${field("Lake", r.lake, "water")}${field("Breach pool", r.breach, "water")}</div>`;
     }
     const ev = args.events.filter(({ payload }) => payload.type !== "blocks_changed" || payload.cause !== "flow").slice(-2).reverse();

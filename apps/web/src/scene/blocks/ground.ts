@@ -62,7 +62,8 @@ const now = (): number => (typeof performance === "undefined" ? Date.now() : per
  * returns the Ground for a new publication and leaves this one valid for its own store.
  *
  * - `supportBelow` finds the nearest exposed solid top at or below a probe (a creature under a
- *   bridge gets the bank, not the deck).
+ *   bridge gets the bank, not the deck). The top water cell of a frozen body counts as a solid
+ *   top (ice, W2.1: the kernel lets creatures stand on it); `exterior` and `solidAt` do not.
  * - `exterior` finds the highest exposed solid top of a column (sun bounds, scatter).
  * - `solidAt` says whether one block is solid.
  * - `waterAtCell` finds the body whose region (six-connected cells of its liquid from its anchor
@@ -85,6 +86,8 @@ export class Ground {
   readonly #ordinals: ReadonlyMap<string, number>;
   readonly #ids: readonly string[]; // index = ordinal
   readonly #bodies: ReadonlyMap<string, WaterBody>;
+  /** Whether any body is frozen: only then does `supportBelow` look for ice. */
+  readonly #frozen: boolean;
   /**
    * The chunks, ascending, whose labels an incremental pass (`#follow`, or `#relabel` over the
    * changed chunks' bodies) wrote: a consumer that draws per body rebuilds them, since a cut-off
@@ -116,6 +119,7 @@ export class Ground {
     this.#ordinals = ordinals;
     this.#ids = ids;
     this.#bodies = new Map(store.water.map((b) => [b.id, b]));
+    this.#frozen = store.water.some((b) => b.frozen === true);
     this.stats = stats;
     this.relabelledChunks = relabelledChunks;
   }
@@ -249,6 +253,16 @@ export class Ground {
     const start = Math.min(rel, s.y - 1);
     const above = start + 1 < s.y && this.#cat(bx, start + 1, bz) === SOLID;
     const by = this.#scan(bx, bz, start, above);
+    if (this.#frozen) {
+      // Ice: the first water cell down the column that has no water above it. Open water ends the
+      // search (the creature wades to the bed); a frozen body's top cell is the floor.
+      for (let y = start; y > by; y--) {
+        if (this.#cat(bx, y, bz) !== FLUID) continue;
+        if (y + 1 < s.y && this.#cat(bx, y + 1, bz) === FLUID) continue;
+        if (this.waterAtCell({ x: bx, y, z: bz })?.frozen === true) return this.#hit(bx, y, bz);
+        break;
+      }
+    }
     return by < 0 ? undefined : this.#hit(bx, by, bz);
   }
 

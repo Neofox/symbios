@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { EnvironmentFixtures, LabFrameFixtures } from "@symbios/contracts/fixtures";
-import { calendarLabel, fieldReadings, readings } from "./readings.ts";
+import { calendarLabel, fieldReadings, precipitationLabel, readings } from "./readings.ts";
 
 describe("private readings", () => {
   it("describes the selected local region, soil reserves and plant without landmark assumptions", () => {
@@ -68,5 +68,35 @@ describe("observer readings", () => {
     expect(readings(undefined, [lake, pond, pocket]).breach).toBe("94 L · isolated");
     const refilled = { ...lake, falls: [{ at: { x: 418, y: 27, z: 202 }, to: pocket.id }] };
     expect(readings(undefined, [refilled, pocket]).breach).toBe("94 L · linked to lake");
+  });
+});
+
+describe("precipitation label", () => {
+  const withAir = (value: number | undefined, freshness: "fresh" | "stale" = "fresh") => {
+    const e = structuredClone(EnvironmentFixtures["regional-weather"]!);
+    const t = e.variables.find(v => v.variable === "air_temperature")!;
+    if (value === undefined) e.variables = e.variables.filter(v => v !== t);
+    else Object.assign(t, { value, freshness });
+    return e;
+  };
+
+  it("says Snow at 0 °C or below and Rain above it or without a fresh air reading", () => {
+    expect(precipitationLabel(withAir(0))).toBe("Snow");
+    expect(precipitationLabel(withAir(-4))).toBe("Snow");
+    expect(precipitationLabel(withAir(0.1))).toBe("Rain");
+    expect(precipitationLabel(withAir(undefined))).toBe("Rain");
+    expect(precipitationLabel(withAir(-4, "stale"))).toBe("Rain");
+    expect(precipitationLabel(undefined)).toBe("Rain");
+    expect(readings(withAir(-1), undefined).precipitation).toBe("Snow");
+    expect(readings(withAir(12), undefined).precipitation).toBe("Rain");
+  });
+
+  it("labels the lab probe's precipitation row the same way", () => {
+    const f = LabFrameFixtures["dry-bank"]!;
+    if (f.probe.status !== "ok") throw Error("expected sample");
+    const probe = f.probe;
+    const row = (air: number) => fieldReadings({ ...f, probe: { ...probe, weather: withAir(air) } }).fields.find(([, v]) => v.endsWith(" mm/h") && !v.includes("·"));
+    expect(row(-2)?.[0]).toBe("Snow");
+    expect(row(9)?.[0]).toBe("Rain");
   });
 });

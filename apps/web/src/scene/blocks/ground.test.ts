@@ -678,3 +678,33 @@ describe("editFixture keeps wet bits only where contact wetness holds (T2 Minor 
     expect(() => editFixture(dry(), [{ pos: { x: 6, y: 4, z: 5 }, to: "stone" }])).not.toThrow();
   });
 });
+
+describe("ice footing (W2.1)", () => {
+  const pond = () => fixture((set) => {
+    floor(set);
+    for (let x = 8; x < 12; x++) for (let z = 8; z < 12; z++) set(x, 4, z, "water");
+  }, [body("p1", { x: 8, y: 4, z: 8 }, 200)]);
+  const edit = (f: Fixture, frozen: boolean, seq: number): BlockPublication => {
+    const { frozen: _, ...rest } = structuredClone(f.store.waterBody("p1")!);
+    const applied = f.store.applyChange({ cells: [], wet: [], bodies: [frozen ? { ...rest, frozen: true } : rest], removedBodies: [], chunks: [], scenery: [] }, seq);
+    return { kind: "edit", previous: f.store, ...applied };
+  };
+  const x = -4 + 9 * 0.5 + 0.25, z = -4 + 9 * 0.5 + 0.25;
+
+  it("stands on the top water cell of a frozen body and on the bed again after the thaw", () => {
+    const f = pond();
+    expect(f.ground.supportBelow(x, 5, z)?.block.y).toBe(3); // open water: the bed
+    const freeze = edit(f, true, 1);
+    const iced = f.ground.update(freeze);
+    const hit = iced.supportBelow(x, 5, z)!;
+    expect(hit.block).toEqual({ x: 9, y: 4, z: 9 });
+    expect(hit.topY).toBe(topOf(4));
+    expect(iced.supportBelow(x, topOf(4) - 0.1, z)?.block.y).toBe(3); // a probe under the ice finds the bed
+    expect(iced.supportBelow(-4 + 2 * 0.5, 5, z)?.block.y).toBe(3); // dry floor beside the pond is unchanged
+    expect(iced.exterior(x, z)?.block.y).toBe(3); // exterior and solidAt still ignore ice
+    expect(iced.solidAt({ x: 9, y: 4, z: 9 })).toBe(false);
+    const thaw = edit({ ...f, store: freeze.store } as Fixture, false, 2);
+    const open = iced.update({ ...thaw, previous: freeze.store });
+    expect(open.supportBelow(x, 5, z)?.block.y).toBe(3);
+  });
+});
