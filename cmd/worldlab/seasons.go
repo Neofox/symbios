@@ -289,18 +289,10 @@ func sampleSeasons(s *world.State, open []world.Cell, dusting int64) (seasonSamp
 			out.FrozenPools = append(out.FrozenPools, b.ID)
 		}
 	}
-	raw, _, err := s.LabPlantEvidence()
-	if err != nil {
+	var err error
+	if out.Plants, out.Lots, err = labPlantRecords(s); err != nil {
 		return out, err
 	}
-	var doc struct {
-		Records []seasonPlant `json:"records"`
-		Lots    []seasonLot   `json:"lots"`
-	}
-	if err := json.Unmarshal(raw, &doc); err != nil {
-		return out, err
-	}
-	out.Plants, out.Lots = doc.Records, doc.Lots
 	for i, region := range c.WeatherRegionValues {
 		env, ok := s.EnvironmentForRegion(region)
 		if !ok {
@@ -313,6 +305,23 @@ func sampleSeasons(s *world.State, open []world.Cell, dusting int64) (seasonSamp
 		}
 	}
 	return out, nil
+}
+
+// labPlantRecords reads the plant records and seed lots of s from its
+// private plant evidence.
+func labPlantRecords(s *world.State) ([]seasonPlant, []seasonLot, error) {
+	raw, _, err := s.LabPlantEvidence()
+	if err != nil {
+		return nil, nil, err
+	}
+	var doc struct {
+		Records []seasonPlant `json:"records"`
+		Lots    []seasonLot   `json:"lots"`
+	}
+	if err := json.Unmarshal(raw, &doc); err != nil {
+		return nil, nil, err
+	}
+	return doc.Records, doc.Lots, nil
 }
 
 // seasonLoss is one plant that withered, at a soil step.

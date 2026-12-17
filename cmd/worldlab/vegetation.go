@@ -481,6 +481,45 @@ func (a *vegetationRun) loadCheckpoint(dir string, ref c.LabVegetationCheckpoint
 }
 
 func (a *vegetationRun) inspectCheckpoint(dir string, ref c.LabVegetationCheckpointRef, inspect func(*world.State) error) (*runtime.LabCheckpoint, error) {
+	cp, err := a.readCheckpoint(dir, ref)
+	if err != nil {
+		return nil, err
+	}
+	in := a.in
+	in.Resume = cp
+	in.Checkpoints = nil
+	in.OnLineage = nil
+	_, err = runtime.RunLabWithInputs(a.data, ref.Tick, vegetationNow, in, func(s *world.State, _ []c.WorldEvent) error {
+		if err := sameCheckpoint(s, ref); err != nil {
+			return err
+		}
+		if inspect != nil {
+			return inspect(s)
+		}
+		return nil
+	})
+	if err != nil {
+		return nil, err
+	}
+	return cp, nil
+}
+
+// sameCheckpoint requires s to be the state ref names: its tick, cursor and
+// hash.
+func sameCheckpoint(s *world.State, ref c.LabVegetationCheckpointRef) error {
+	if s.Tick != ref.Tick || s.DurableCursor() != ref.EventCursor {
+		return fmt.Errorf("checkpoint tick or cursor mismatch")
+	}
+	h, e := s.Hash()
+	if e != nil || c.LabDigest(h) != ref.Hash {
+		return fmt.Errorf("checkpoint state mismatch")
+	}
+	return nil
+}
+
+// readCheckpoint reads and decodes the file of ref, an entry of this run's
+// index, checking its identity and file digest.
+func (a *vegetationRun) readCheckpoint(dir string, ref c.LabVegetationCheckpointRef) (*runtime.LabCheckpoint, error) {
 	v := a.report.Vegetation
 	if ref.InputDigest != v.InputDigest || ref.RunDigest != v.RunDigest || ref.File != checkpointName(ref.Tick) || ref.Tick > a.report.DurationTicks {
 		return nil, fmt.Errorf("checkpoint identity mismatch")
@@ -505,26 +544,6 @@ func (a *vegetationRun) inspectCheckpoint(dir string, ref c.LabVegetationCheckpo
 	}
 	var cp runtime.LabCheckpoint
 	if err = json.Unmarshal(decoded, &cp, json.RejectUnknownMembers(true)); err != nil {
-		return nil, err
-	}
-	in := a.in
-	in.Resume = &cp
-	in.Checkpoints = nil
-	in.OnLineage = nil
-	_, err = runtime.RunLabWithInputs(a.data, ref.Tick, vegetationNow, in, func(s *world.State, _ []c.WorldEvent) error {
-		if s.Tick != ref.Tick || s.DurableCursor() != ref.EventCursor {
-			return fmt.Errorf("checkpoint tick or cursor mismatch")
-		}
-		h, e := s.Hash()
-		if e != nil || c.LabDigest(h) != ref.Hash {
-			return fmt.Errorf("checkpoint state mismatch")
-		}
-		if inspect != nil {
-			return inspect(s)
-		}
-		return nil
-	})
-	if err != nil {
 		return nil, err
 	}
 	return &cp, nil
