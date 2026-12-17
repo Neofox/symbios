@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 	"reflect"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -75,9 +76,10 @@ func goodSeasons() []seasonDay {
 		if doy == 7 || doy == 38 {
 			d.Flips = map[c.PlantKey]int{"pk_oak": 1}
 		}
-		d.Stocks = waterStocks{SoilML: 1_000_000, GroundwaterML: 2_000_000, FiniteML: 3_000_000, SnowML: 400_000}
+		d.Stocks = waterStocks{SoilML: 1_000_000, GroundwaterML: 2_000_000, FiniteML: 3_000_000}
 		if winter {
 			d.OpenSnow, d.FrozenPools, d.Dormant = 400, 1, 10
+			d.Stocks.SnowML = 400_000
 		}
 		d.Matched = true
 	}
@@ -302,13 +304,29 @@ func TestSeasonCriteriaWater(t *testing.T) {
 	days = goodSeasons()
 	days[10].Steps = 0
 	fails(t, testCheck(days).water, "balance", "day 10")
-	days = goodSeasons()
-	days[179].Stocks.SnowML = 444_001
-	fails(t, testCheck(days).water, "snowMl")
-	// Ten percent exactly is within ±10%.
+	// Ten percent exactly is within ±10%; more is drift.
 	days = goodSeasons()
 	days[179].Stocks.GroundwaterML = 1_800_000
 	passes(t, testCheck(days).water)
+	days[179].Stocks.GroundwaterML = 1_799_999
+	fails(t, testCheck(days).water, "groundwaterMl", "day 179", "day 119")
+	// Snow left at the end of summer is drift, in either judged year.
+	for _, day := range []int{89, 149} {
+		days = goodSeasons()
+		days[day].Stocks.SnowML = 1
+		fails(t, testCheck(days).water, "snowMl", "end of summer", "day "+strconv.Itoa(day))
+	}
+	// The end-of-winter snowpack follows the winter's snowfall: it is
+	// reported, not judged.
+	days = goodSeasons()
+	days[179].Stocks.SnowML = 520_000
+	table := passes(t, testCheck(days).water)
+	if r := tableRow(table, "snowMlEndOfWinter"); r == nil || r[1] != "520000" || r[2] != "400000" || r[4] != "false" || r[5] != "" {
+		t.Fatalf("end-of-winter snow row %q", r)
+	}
+	if r := tableRow(table, "snowMlEndOfSummer"); r == nil || r[1] != "0" || r[2] != "0" || r[4] != "true" || r[5] != "true" {
+		t.Fatalf("end-of-summer snow row %q", r)
+	}
 	fails(t, testCheck(goodSeasons()[:179]).water, "run ends")
 }
 
