@@ -231,15 +231,16 @@ func (s *State) relocateAll(n *Navigation, ids []contracts.EntityID) bool {
 
 // firmCell is the nearest standable cell to p whose floor is not ice, by
 // Manhattan distance, then y, z and x, all ascending, preferring a cell at or
-// above layer surface, the ice the creature stood on. Every cell below that
-// layer, the pond's own footprint under the ice and any cave under it
-// included, is taken only when no cell at or above it exists, so a cave under
-// a pond never wins over its shore. With iceLast, a standable cell on ice is
-// the last resort, for a creature that must stand somewhere; otherwise a cell
-// on ice is never taken.
+// above layer surface, the ice the creature stood on. With iceLast, the
+// nearest standable cell on ice, the lowered ice a dropped creature can still
+// stand on, comes next, for a creature that must stand somewhere; otherwise a
+// cell on ice is never taken. Every cell below that layer, the pond's own
+// footprint under the ice and any cave under it included, is the last resort,
+// so a cave under a pond never wins over its shore or its lowered ice.
 func (s *State) firmCell(n *Navigation, p Cell, surface int, iceLast bool) (Cell, bool) {
 	sx, sy, sz := s.volume.Size()
-	var below, onIce *Cell
+	var below, onIce Cell
+	var haveBelow, haveOnIce bool
 	for d := 0; d <= sx+sy+sz; d++ {
 		for y := max(0, p.Y-d); y <= min(sy-1, p.Y+d); y++ {
 			ry := d - absInt(y-p.Y)
@@ -250,13 +251,13 @@ func (s *State) firmCell(n *Navigation, p Cell, surface int, iceLast bool) (Cell
 					switch {
 					case !n.Standable(c):
 					case s.onIce(c):
-						if iceLast && onIce == nil {
-							onIce = &c
+						if iceLast && !haveOnIce {
+							onIce, haveOnIce = c, true
 						}
 					case y >= surface:
 						return c, true
-					case below == nil:
-						below = &c
+					case !haveBelow:
+						below, haveBelow = c, true
 					}
 					if rx == 0 {
 						break
@@ -266,10 +267,10 @@ func (s *State) firmCell(n *Navigation, p Cell, surface int, iceLast bool) (Cell
 		}
 	}
 	switch {
-	case below != nil:
-		return *below, true
-	case onIce != nil:
-		return *onIce, true
+	case haveOnIce:
+		return onIce, true
+	case haveBelow:
+		return below, true
 	}
 	return Cell{}, false
 }

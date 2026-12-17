@@ -1329,3 +1329,106 @@ func BenchmarkRefreshIce(b *testing.B) {
 		}
 	}
 }
+
+// shaftFill is a one-layer pond (x 4–7, y2) in an open shaft through solid
+// stone to the top of the volume, so the shaft is the only open air, with an
+// optional cave of air at x 0–2, y2–6 and an optional stone block at roof.
+func shaftFill(cave bool, roof Cell) func(x, y, z int) uint16 {
+	return func(x, y, z int) uint16 {
+		switch {
+		case y == 0:
+			return bt.Bedrock
+		case y == 1:
+			return bt.Dirt
+		case (Cell{x, y, z}) == roof:
+			return bt.Stone
+		case y == 2 && x >= 4 && x <= 7:
+			return bt.Water
+		case cave && x <= 2 && y <= 6:
+			return bt.Air
+		case x < 4 || x > 7:
+			return bt.Stone
+		}
+		return bt.Air
+	}
+}
+
+func shaftState(t testing.TB, fill func(x, y, z int) uint16, entities ...contracts.Entity) *State {
+	t.Helper()
+	m, cat := iceInputs(t, true)
+	return liquidTestState(t, m, cat, fill, []contracts.WaterBody{pool("wb_pond", Cell{4, 2, 0}, nil, []int32{0, 0, 64, 64}, 1250)}, entities...)
+}
+
+// TestFirmCellDoesNotAllocatePerCell: the scan holds its candidates by value,
+// so a full scan of a small frozen world allocates a handful of times, not
+// once per cell it visits.
+func TestFirmCellDoesNotAllocatePerCell(t *testing.T) {
+	s := shaftState(t, shaftFill(true, Cell{-1, -1, -1}))
+	freezeAll(t, s)
+	n, err := s.Navigation()
+	if err != nil {
+		t.Fatal(err)
+	}
+	// With surface above the volume every standable cell off the ice lies
+	// below it, so the scan visits every cell.
+	if allocs := testing.AllocsPerRun(5, func() { s.firmCell(n, Cell{5, 3, 8}, 1000, true) }); allocs > 2 {
+		t.Fatalf("firmCell allocated %.0f times per scan", allocs)
+	}
+}
+
+// TestDroppedCreatureLandsOnLoweredIce: a pond's ice drops one layer under a
+// creature, and the only other standable cells are a cave far below the shore.
+// The creature lands on the lowered ice one cell down, not in the cave.
+func TestDroppedCreatureLandsOnLoweredIce(t *testing.T) {
+	s := shaftState(t, shaftFill(true, Cell{-1, -1, -1}), creatureAt("ent_000001", Cell{5, 4, 8}))
+	freezeAll(t, s)
+	n, err := s.Navigation()
+	if err != nil {
+		t.Fatal(err)
+	}
+	cave := Cell{1, 2, 8}
+	if !n.Standable(cave) || n.Standable(Cell{5, 4, 8}) || !s.onIce(Cell{5, 3, 8}) {
+		t.Fatalf("setup: cave %t, air %t, ice %t", n.Standable(cave), n.Standable(Cell{5, 4, 8}), s.onIce(Cell{5, 3, 8}))
+	}
+	old := make([]*cellBits, s.volume.ChunkCount())
+	floor := Cell{5, 3, 8}
+	k := s.volume.ChunkOf(floor.X, floor.Y, floor.Z)
+	old[k] = new(cellBits)
+	old[k].mark(localCell(floor))
+	s.relocateDropped(old)
+	if got := feetAt(t, s, "ent_000001"); got != (Cell{5, 3, 8}) {
+		t.Fatalf("the creature stands at %v, want the lowered ice (5,3,8), not the cave", got)
+	}
+}
+
+// TestLiftEmbeddedFallback: a creature whose feet are in the ice and whose
+// cell above is solid is moved as a dropped creature is, here to the stone
+// that roofs it.
+func TestLiftEmbeddedFallback(t *testing.T) {
+	roof := Cell{5, 3, 8}
+	s := shaftState(t, shaftFill(false, roof), creatureAt("ent_000001", Cell{5, 2, 8}))
+	freezeAll(t, s)
+	moveTo(s, "ent_000001", Cell{5, 2, 8})
+	if !s.iceCell(Cell{5, 2, 8}) || standable(t, s, Cell{5, 3, 8}) {
+		t.Fatal("setup: the creature is not embedded under a solid cell")
+	}
+	s.liftEmbedded()
+	if got := feetAt(t, s, "ent_000001"); got != (Cell{5, 4, 8}) || !standable(t, s, got) {
+		t.Fatalf("the creature stands at %v, want (5,4,8) on the roof", got)
+	}
+}
+
+// TestCheckpointRefusesUncovered: a state with a patch still waiting to be
+// published at level 0 cannot be saved, so the event is never lost across a
+// restore. Once the list is drained the state saves.
+func TestCheckpointRefusesUncovered(t *testing.T) {
+	s := pondState(t, true)
+	s.uncovered = append(s.uncovered, patchKey{ChunkX: 1})
+	if _, err := s.MarshalCheckpoint(); err == nil || !strings.Contains(err.Error(), "uncovered") {
+		t.Fatalf("checkpoint with a pending uncovered patch: %v", err)
+	}
+	s.uncovered = nil
+	if _, err := s.MarshalCheckpoint(); err != nil {
+		t.Fatal(err)
+	}
+}

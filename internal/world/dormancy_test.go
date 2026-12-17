@@ -597,3 +597,32 @@ func withSpecies(s *State, slug c.Slug, edit func(*c.SpeciesProfile)) *Bundle {
 	b.species[slug] = &sp
 	return &b
 }
+
+// TestDormantFloodClockKeepsItsValue: a flood clock part-run when the plant
+// falls dormant is held as it is for the whole sleep, under water or dry:
+// neither run on nor reset.
+func TestDormantFloodClockKeepsItsValue(t *testing.T) {
+	for _, flooded := range []bool{true, false} {
+		s := dormancyWorld(t, 500, nil)
+		dormancyDay(s, 36)
+		dormancyAir(s, 40)
+		dormancyInterval(t, s)
+		p := &s.plants.Records[0]
+		if !p.Dormant {
+			t.Fatal("not dormant")
+		}
+		const seeded = 100_000
+		p.SubmergedMS = seeded
+		if flooded {
+			patch := terrainPatch(t, s, dormancyBed)
+			patch.Beds = creditFilm(patch.Beds, bedBalance{Bed: dormancyBed, FilmML: 150 * columnMLPerMM})
+			s.fields.AdmittedRainML += 150 * columnMLPerMM
+		}
+		for range dormancyDayIntervals(s) {
+			dormancyInterval(t, s)
+			if !p.Dormant || p.SubmergedMS != seeded {
+				t.Fatalf("flooded %t: dormant %t, flood clock %d ms, want %d", flooded, p.Dormant, p.SubmergedMS, seeded)
+			}
+		}
+	}
+}

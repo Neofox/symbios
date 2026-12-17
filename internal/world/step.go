@@ -158,6 +158,9 @@ func (s *State) MarshalCheckpoint() ([]byte, error) {
 	if s.PlantBatchPending() {
 		return nil, fmt.Errorf("world: cannot checkpoint an incomplete plant batch")
 	}
+	if len(s.uncovered) > 0 {
+		return nil, fmt.Errorf("world: cannot checkpoint with %d uncovered snow patches unpublished", len(s.uncovered))
+	}
 	rng, err := s.Rand.MarshalBinary()
 	if err != nil {
 		return nil, err

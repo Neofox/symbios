@@ -482,6 +482,12 @@ the gate. Each gives its cost if it is wrong.
 - **`verify-vegetation` stops at its matrix stage** for `seasons`, which
   has one arm. `verify-seasons` is the W2.1 gate. *Cost if wrong:* none for
   the gate.
+- **Snow on ice is all transit.** Rain, and runoff that meets the pool with
+  no bed under it, read as snow cover until the thaw. *Cost if wrong:* a
+  winter-rain pond shows snow.
+- **Cover lags freeze and thaw.** A patch's published level follows the soil
+  step, so it can trail a freeze or a thaw by up to one soil interval.
+  *Cost if wrong:* a patch shows its old level for up to one interval.
 
 Two test-only rulings change no behaviour. Go test manifests get the
 island's winter values and law-1 curves. `TestClimateTableIsland` checks for

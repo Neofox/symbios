@@ -233,9 +233,10 @@ func (s *State) patchCorner(key patchKey) (x, z int64) {
 }
 
 // iceCover is, for each frozen pool, the snow lying on each exposed top cell
-// of its ice: all it holds in transit (rain, snow and runoff alike wait on
-// the ice until the thaw), shared evenly, rounded down, over its top cells no
-// solid covers. A pool that is not frozen holds none (-1).
+// of its ice: all it holds in transit, shared evenly, rounded down, over its
+// top cells no solid covers. That is the rain and snow credited to the pool
+// and, since the revert of runoff onto the ice, only the runoff that meets the
+// pool with no bed under it; all of it reads as snow until the thaw. A pool that is not frozen holds none (-1).
 type iceCover [maxLiquidBodies + 1]int64
 
 func (s *State) iceCover() *iceCover {
