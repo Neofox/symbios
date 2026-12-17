@@ -232,6 +232,7 @@ func seasonsOpenLand(d runtime.WorldData) ([]world.Cell, error) {
 // Open beds are column tops, so none is sheltered by a bed above it.
 type seasonSample struct {
 	Open, Snow, Soil, Frozen   [5]int // [4] is the whole world
+	Bare, BareSnow             int    // open stone and rock beds, and those with snow
 	RootLow, RootMid, RootHigh [5]int // below 200‰, 200–900‰, above 900‰
 	FrozenPools                []c.WaterBodyID
 	Plants                     []seasonPlant
@@ -262,6 +263,12 @@ func sampleSeasons(s *world.State, open []world.Cell, dusting int64) (seasonSamp
 			continue
 		}
 		r := slices.Index(c.WeatherRegionValues, g.Region)
+		if g.Material == "stone" || g.Material == "rock" {
+			out.Bare++
+			if s.LabSnowAt(b.X, b.Z) >= dusting {
+				out.BareSnow++
+			}
+		}
 		for _, i := range []int{r, 4} {
 			out.Open[i]++
 			if s.LabSnowAt(b.X, b.Z) >= dusting {
@@ -324,6 +331,35 @@ func labPlantRecords(s *world.State) ([]seasonPlant, []seasonLot, error) {
 	return doc.Records, doc.Lots, nil
 }
 
+// floodedBeds returns the indices of the open beds under at least minMM of a
+// body's water: the body's level above the bed's top.
+func floodedBeds(s *world.State, open []world.Cell, originY float64, minMM int64) []int {
+	levels := map[c.WaterBodyID]int64{}
+	for _, b := range s.LabWaterBodies() {
+		levels[b.ID] = b.LevelMm
+	}
+	var out []int
+	for i, b := range open {
+		g := s.LabGroundAt(b)
+		if g.Status != "ok" || g.Body == "" {
+			continue
+		}
+		top := int64(math.Round((originY + float64(b.Y+1)*0.5) * 1000))
+		if levels[g.Body]-top >= minMM {
+			out = append(out, i)
+		}
+	}
+	return out
+}
+
+// seasonGerm is one plant that appeared after the first soil step.
+type seasonGerm struct {
+	Day     float64
+	Species c.Slug
+	Region  c.WeatherRegion
+	Support c.BlockPos
+}
+
 // seasonLoss is one plant that withered, at a soil step.
 type seasonLoss struct {
 	Tick    c.Tick
@@ -349,6 +385,8 @@ func runSeasonProbe(args []string, progress io.Writer) error {
 	days := f.Int64("days", 60, "days to run")
 	outPath := f.String("out", "", "new CSV file")
 	gatesPath := f.String("gates", "", "optional new CSV file: per day, the germination gate holding each annual seed lot")
+	dumpPath := f.String("flood-dump", "", "optional new CSV file: the flooded beds at the last sample with their bodies")
+	bodiesPath := f.String("bodies", "", "optional new CSV file: every formed body (wb_f) at each sample")
 	if err := f.Parse(args); err != nil {
 		return err
 	}
@@ -399,7 +437,14 @@ func runSeasonProbe(args []string, progress io.Writer) error {
 	for _, a := range annuals {
 		header = append(header, strings.TrimPrefix(string(a), "flora.")+"Plants", strings.TrimPrefix(string(a), "flora.")+"Seeds")
 	}
-	header = append(header, "mushroomFruiting", "annualLots", "lotsWet", "lotsCold", "lotsReady", "perennialsOnStep")
+	header = append(header, "mushroomFruiting", "annualLots", "lotsWet", "lotsCold", "lotsReady", "perennialsOnStep", "flooded125", "snowBare")
+	var others []c.Slug
+	for _, sp := range d.Manifest.Vegetation.Species {
+		if !slices.Contains(annuals, sp.Slug) {
+			others = append(others, sp.Slug)
+			header = append(header, strings.TrimPrefix(string(sp.Slug), "flora.")+"Plants", strings.TrimPrefix(string(sp.Slug), "flora.")+"Seeds")
+		}
+	}
 	if err := w.Write(header); err != nil {
 		return err
 	}
@@ -439,6 +484,15 @@ func runSeasonProbe(args []string, progress io.Writer) error {
 	minSoil := map[c.Slug][2]int64{} // deci-°C and tick
 	last := map[c.PlantKey]seasonPlant{}
 	var losses []seasonLoss
+	var germs []seasonGerm
+	var lastDump, bodyRows []string
+	seen := map[c.PlantKey]bool{}
+	started := false
+	originY := d.Manifest.Blocks.Volume.Origin.Y
+	run := make([]int, len(open))     // consecutive flooded samples per bed
+	longest := make([]int, len(open)) // the longest run
+	ever := map[int]bool{}
+	maxShare, maxShareDay := 0.0, int64(0)
 	var cadence c.Tick
 	dayOf := func(t c.Tick) float64 {
 		return float64(int64(t)*clock.StepMillis) / float64(clock.DayLengthMillis)
@@ -473,6 +527,13 @@ func runSeasonProbe(args []string, progress io.Writer) error {
 				return err
 			}
 		}
+		for _, p := range sample.Plants {
+			if !seen[p.ID] && started {
+				germs = append(germs, seasonGerm{Day: dayOf(s.Tick), Species: p.Species, Region: s.LabGroundAt(cellAt(p.Support)).Region, Support: p.Support})
+			}
+			seen[p.ID] = true
+		}
+		started = true
 		year := int64(s.Tick) * clock.StepMillis / clock.DayLengthMillis / yearDays
 		for _, p := range sample.Plants {
 			last[p.ID] = p
@@ -512,8 +573,11 @@ func runSeasonProbe(args []string, progress io.Writer) error {
 		alive, seeds := map[c.Slug]int{}, map[c.Slug]int64{}
 		for _, p := range sample.Plants {
 			// Perennials that reached the annual step (seasons lab only).
-			if species[p.Species].ReproductiveMode == "perennial" && inSeasonsAnnuals(p.Support) {
-				intruders++
+			if species[p.Species].ReproductiveMode == "perennial" && p.Stage != "withered" {
+				// On the island, the plots are the only peat and loam tops.
+				if *name == "seasons" && inSeasonsAnnuals(p.Support) || *name == "island-seasons" && slices.Contains([]c.BlockMaterialSlug{"peat", "loam"}, s.LabGroundAt(cellAt(p.Support)).Material) {
+					intruders++
+				}
 			}
 			if p.Stage == "withered" {
 				continue
@@ -579,7 +643,52 @@ func runSeasonProbe(args []string, progress io.Writer) error {
 		for _, a := range annuals {
 			row = append(row, strconv.Itoa(alive[a]), strconv.FormatInt(seeds[a], 10))
 		}
-		row = append(row, strconv.Itoa(fruiting), strconv.Itoa(lots), strconv.Itoa(wet), strconv.Itoa(cold), strconv.Itoa(ready), strconv.Itoa(intruders))
+		flooded := floodedBeds(s, open, originY, 125)
+		if *bodiesPath != "" {
+			for _, b := range s.LabWaterBodies() {
+				if !strings.HasPrefix(string(b.ID), "wb_f") {
+					continue
+				}
+				vol := int64(0)
+				if b.VolumeLiters != nil {
+					vol = *b.VolumeLiters
+				}
+				bottom := int64(math.Round((originY + float64(b.Anchor.Y)*0.5) * 1000))
+				bodyRows = append(bodyRows, fmt.Sprintf("%d,%d,%s,%d,%d,%d,%d,%d,%d", dh[0], dh[1], b.ID, b.LevelMm, b.LevelMm-bottom, vol, b.Anchor.X, b.Anchor.Y, b.Anchor.Z))
+			}
+		}
+		if *dumpPath != "" {
+			lastDump = lastDump[:0]
+			levels := map[c.WaterBodyID]c.WaterBody{}
+			for _, b := range s.LabWaterBodies() {
+				levels[b.ID] = b
+			}
+			for _, i := range flooded {
+				g := s.LabGroundAt(open[i])
+				b := levels[g.Body]
+				lastDump = append(lastDump, fmt.Sprintf("%d,%d,%d,%d,%s,%s,%d,%d,%d,%d,%s", dh[0], open[i].X, open[i].Y, open[i].Z, g.Body, b.Kind, b.LevelMm, b.Anchor.X, b.Anchor.Y, b.Anchor.Z, g.Material))
+			}
+		}
+		now := map[int]bool{}
+		for _, i := range flooded {
+			now[i] = true
+			ever[i] = true
+		}
+		for i := range run {
+			if now[i] {
+				run[i]++
+				longest[i] = max(longest[i], run[i])
+			} else {
+				run[i] = 0
+			}
+		}
+		if share := float64(len(flooded)) / float64(max(1, len(open))); share > maxShare {
+			maxShare, maxShareDay = share, dh[0]
+		}
+		row = append(row, strconv.Itoa(fruiting), strconv.Itoa(lots), strconv.Itoa(wet), strconv.Itoa(cold), strconv.Itoa(ready), strconv.Itoa(intruders), strconv.Itoa(len(flooded)), frac(sample.BareSnow, sample.Bare))
+		for _, a := range others {
+			row = append(row, strconv.Itoa(alive[a]), strconv.FormatInt(seeds[a], 10))
+		}
 		return w.Write(row)
 	})
 	w.Flush()
@@ -612,5 +721,59 @@ func runSeasonProbe(args []string, progress io.Writer) error {
 	for _, sp := range slices.Sorted(maps.Keys(minSoil)) {
 		fmt.Fprintf(progress, "coldest dormant soil %s %.1f C day=%.2f\n", sp, float64(minSoil[sp][0])/10, dayOf(c.Tick(minSoil[sp][1])))
 	}
+	if *bodiesPath != "" {
+		text := "day,hour,id,levelMm,depthMm,liters,ax,ay,az\n" + strings.Join(bodyRows, "\n") + "\n"
+		if err := os.WriteFile(*bodiesPath, []byte(text), 0666); err != nil {
+			return err
+		}
+	}
+	if *dumpPath != "" {
+		text := "day,x,y,z,body,kind,levelMm,ax,ay,az,material\n" + strings.Join(lastDump, "\n") + "\n"
+		if err := os.WriteFile(*dumpPath, []byte(text), 0666); err != nil {
+			return err
+		}
+	}
+	// Germinations per species: each season of each year, and the regions of
+	// the second spring's (days 60 to 74 of a 60-day year).
+	bySpecies := map[c.Slug][]seasonGerm{}
+	for _, g := range germs {
+		bySpecies[g.Species] = append(bySpecies[g.Species], g)
+	}
+	for _, sp := range slices.Sorted(maps.Keys(bySpecies)) {
+		seasons := map[string]int{}
+		regions := map[c.WeatherRegion]int{}
+		spring2 := 0
+		for _, g := range bySpecies[sp] {
+			day := int64(g.Day)
+			seasons[fmt.Sprintf("y%d.%s", day/yearDays+1, []string{"spring", "summer", "autumn", "winter"}[min(3, int(day%yearDays)/15)])]++
+			if day >= yearDays && day < yearDays+15 {
+				spring2++
+				regions[g.Region]++
+			}
+		}
+		var parts []string
+		for _, k := range slices.Sorted(maps.Keys(seasons)) {
+			parts = append(parts, fmt.Sprintf("%s=%d", k, seasons[k]))
+		}
+		var rs []string
+		for _, r := range slices.Sorted(maps.Keys(regions)) {
+			rs = append(rs, fmt.Sprintf("%s:%d", r, regions[r]))
+		}
+		fmt.Fprintf(progress, "germination %s total=%d spring2=%d regions2=%s %s\n", sp, len(bySpecies[sp]), spring2, strings.Join(rs, ","), strings.Join(parts, " "))
+	}
+	over15, best, bestBed := 0, 0, -1
+	for i, l := range longest {
+		if l > 30 { // samples: two a day
+			over15++
+		}
+		if l > best {
+			best, bestBed = l, i
+		}
+	}
+	where := ""
+	if bestBed >= 0 {
+		where = fmt.Sprintf(" at %d,%d,%d", open[bestBed].X, open[bestBed].Y, open[bestBed].Z)
+	}
+	fmt.Fprintf(progress, "flood125 open=%d ever=%d (%.2f%%) maxShare=%.3f%% day=%d longestDays=%.1f%s bedsOver15Days=%d\n", len(open), len(ever), 100*float64(len(ever))/float64(max(1, len(open))), 100*maxShare, maxShareDay, float64(best)/2, where, over15)
 	return nil
 }

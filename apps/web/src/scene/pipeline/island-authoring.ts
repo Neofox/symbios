@@ -65,7 +65,7 @@ export interface TerrainData {
 }
 
 // Append only: TerrainData stores indices into this list.
-export const SURFACES = ["grass", "meadow", "sand", "dirt", "path", "stone", "tilled", "pond_bed", "forest", "autumn", "clay", "marsh", "rock", "dune", "glade"] as const;
+export const SURFACES = ["grass", "meadow", "sand", "dirt", "path", "stone", "tilled", "pond_bed", "forest", "autumn", "clay", "marsh", "rock", "dune", "glade", "peat", "loam", "gravel"] as const;
 export type Surface = (typeof SURFACES)[number];
 
 export interface TerrainSource {

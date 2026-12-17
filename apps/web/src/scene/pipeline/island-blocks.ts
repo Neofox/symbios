@@ -41,6 +41,9 @@ export const SURFACE_MATERIAL: Record<Surface, string> = {
   clay: "clay",
   stone: "stone",
   rock: "rock",
+  peat: "peat",
+  loam: "loam",
+  gravel: "gravel",
 };
 
 /** The sea: an infinite body whose surface sits inside block 16, 0.0 to 0.5 m. */
@@ -68,6 +71,9 @@ const SUBSOIL: Record<Surface, { under: string; base: string }> = {
   clay: { under: "clay", base: "stone" },
   stone: { under: "stone", base: "stone" },
   rock: { under: "rock", base: "rock" },
+  peat: { under: "dirt", base: "stone" },
+  loam: { under: "dirt", base: "stone" },
+  gravel: { under: "gravel", base: "stone" },
 };
 
 const NEIGHBOURS = [[-1, 0], [1, 0], [0, -1], [0, 1]] as const;

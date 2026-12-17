@@ -5740,28 +5740,45 @@ export const WorldManifestFixtures: Readonly<Record<string, T.WorldManifest>> = 
       "latitudeDegrees": 40,
       "regionLayout": "quadrants",
       "temperature": {
-        "mean": 130,
-        "seasonal": 360,
+        "mean": 90,
+        "seasonal": 0,
         "daylight": 75,
-        "harmonics": []
+        "harmonics": [
+          {
+            "cycles": 1,
+            "sin": 106,
+            "cos": -106
+          }
+        ]
       },
       "humidity": {
-        "mean": 690,
-        "seasonal": -180,
+        "mean": 657,
+        "seasonal": 0,
         "daylight": -100,
-        "harmonics": []
+        "harmonics": [
+          {
+            "cycles": 1,
+            "sin": -30,
+            "cos": 5
+          },
+          {
+            "cycles": 2,
+            "sin": 35,
+            "cos": 15
+          }
+        ]
       },
       "winter": {
-        "enabled": false,
+        "enabled": true,
         "snowAtOrBelowDeciC": 0,
-        "meltMmPerDegreeDay": 4,
-        "meltMmPerSunDay": 6,
+        "meltMmPerDegreeDay": 8,
+        "meltMmPerSunDay": 10,
         "insulationMm": 20,
         "coverDustingMm": 2,
         "coverDeepMm": 20,
-        "iceFreezeAtOrBelowDeciC": -20,
+        "iceFreezeAtOrBelowDeciC": -10,
         "iceThawAboveDeciC": 10,
-        "iceFreezeAfterMs": 43200000,
+        "iceFreezeAfterMs": 21600000,
         "iceThawAfterMs": 21600000
       }
     },
@@ -6010,38 +6027,26 @@ export const WorldManifestFixtures: Readonly<Record<string, T.WorldManifest>> = 
       "protected": [
         {
           "min": {
-            "x": 240,
+            "x": 212,
             "y": 1,
-            "z": 235
+            "z": 228
           },
           "max": {
-            "x": 282,
+            "x": 283,
             "y": 79,
-            "z": 279
+            "z": 299
           }
         },
         {
           "min": {
-            "x": 415,
+            "x": 212,
             "y": 1,
-            "z": 198
+            "z": 84
           },
           "max": {
-            "x": 423,
+            "x": 251,
             "y": 79,
-            "z": 206
-          }
-        },
-        {
-          "min": {
-            "x": 357,
-            "y": 1,
-            "z": 97
-          },
-          "max": {
-            "x": 368,
-            "y": 79,
-            "z": 121
+            "z": 135
           }
         }
       ]
@@ -6644,7 +6649,7 @@ export const WorldManifestFixtures: Readonly<Record<string, T.WorldManifest>> = 
           "dispersalRadius": 3,
           "windBiasPermille": 0,
           "seedsPerRelease": 4,
-          "viabilityMs": 972000000,
+          "viabilityMs": 3888000000,
           "maxAgeMs": 1036800000,
           "stressToleranceMs": 86400000,
           "floodDepthMm": 125,
@@ -6802,7 +6807,20 @@ export const WorldManifestFixtures: Readonly<Record<string, T.WorldManifest>> = 
               "minTemperatureDeciC": 20,
               "maxTemperatureDeciC": 360,
               "waterMlPerDay": 1200,
-              "nutrientsPerDay": 3
+              "nutrientsPerDay": 3,
+              "opening": {
+                "ageMs": 397440000,
+                "progressPermille": 400,
+                "conditionPermille": 700,
+                "biomass": 36,
+                "nutrientReserve": 8,
+                "products": [
+                  {
+                    "itemType": "food.berry",
+                    "quantity": 7
+                  }
+                ]
+              }
             },
             {
               "stage": "withered",
@@ -6841,11 +6859,11 @@ export const WorldManifestFixtures: Readonly<Record<string, T.WorldManifest>> = 
           "seedMass": 2,
           "seedNutrients": 1,
           "dormancy": {
-            "enterDayLengthPermille": 0,
-            "enterAtOrBelowDeciC": 0,
-            "wakeAtOrAboveDeciC": 0,
-            "wakeAfterMs": 0,
-            "frostLimitDeciC": 0,
+            "enterDayLengthPermille": 450,
+            "enterAtOrBelowDeciC": 100,
+            "wakeAtOrAboveDeciC": 50,
+            "wakeAfterMs": 43200000,
+            "frostLimitDeciC": -250,
             "maintenancePermille": 0
           },
           "deciduous": false,
@@ -6979,7 +6997,20 @@ export const WorldManifestFixtures: Readonly<Record<string, T.WorldManifest>> = 
               "minTemperatureDeciC": 0,
               "maxTemperatureDeciC": 340,
               "waterMlPerDay": 1800,
-              "nutrientsPerDay": 4
+              "nutrientsPerDay": 4,
+              "opening": {
+                "ageMs": 4579200000,
+                "progressPermille": 500,
+                "conditionPermille": 700,
+                "biomass": 128,
+                "nutrientReserve": 32,
+                "products": [
+                  {
+                    "itemType": "material.twig",
+                    "quantity": 20
+                  }
+                ]
+              }
             },
             {
               "stage": "fruiting",
@@ -7039,15 +7070,15 @@ export const WorldManifestFixtures: Readonly<Record<string, T.WorldManifest>> = 
           "seedMass": 2,
           "seedNutrients": 1,
           "dormancy": {
-            "enterDayLengthPermille": 0,
-            "enterAtOrBelowDeciC": 0,
-            "wakeAtOrAboveDeciC": 0,
-            "wakeAfterMs": 0,
-            "frostLimitDeciC": 0,
+            "enterDayLengthPermille": 450,
+            "enterAtOrBelowDeciC": 100,
+            "wakeAtOrAboveDeciC": 50,
+            "wakeAfterMs": 43200000,
+            "frostLimitDeciC": -300,
             "maintenancePermille": 0
           },
-          "deciduous": false,
-          "bareShadePermille": 0,
+          "deciduous": true,
+          "bareShadePermille": 150,
           "lightIndependent": false,
           "yields": [
             {
@@ -7314,11 +7345,11 @@ export const WorldManifestFixtures: Readonly<Record<string, T.WorldManifest>> = 
           "seedMass": 2,
           "seedNutrients": 1,
           "dormancy": {
-            "enterDayLengthPermille": 0,
-            "enterAtOrBelowDeciC": 0,
-            "wakeAtOrAboveDeciC": 0,
-            "wakeAfterMs": 0,
-            "frostLimitDeciC": 0,
+            "enterDayLengthPermille": 450,
+            "enterAtOrBelowDeciC": 100,
+            "wakeAtOrAboveDeciC": 50,
+            "wakeAfterMs": 43200000,
+            "frostLimitDeciC": -250,
             "maintenancePermille": 0
           },
           "deciduous": false,
@@ -7555,11 +7586,11 @@ export const WorldManifestFixtures: Readonly<Record<string, T.WorldManifest>> = 
           "seedMass": 2,
           "seedNutrients": 1,
           "dormancy": {
-            "enterDayLengthPermille": 0,
-            "enterAtOrBelowDeciC": 0,
-            "wakeAtOrAboveDeciC": 0,
-            "wakeAfterMs": 0,
-            "frostLimitDeciC": 0,
+            "enterDayLengthPermille": 450,
+            "enterAtOrBelowDeciC": 100,
+            "wakeAtOrAboveDeciC": 50,
+            "wakeAfterMs": 43200000,
+            "frostLimitDeciC": -300,
             "maintenancePermille": 0
           },
           "deciduous": false,
@@ -7827,15 +7858,15 @@ export const WorldManifestFixtures: Readonly<Record<string, T.WorldManifest>> = 
           "seedMass": 2,
           "seedNutrients": 1,
           "dormancy": {
-            "enterDayLengthPermille": 0,
-            "enterAtOrBelowDeciC": 0,
-            "wakeAtOrAboveDeciC": 0,
-            "wakeAfterMs": 0,
-            "frostLimitDeciC": 0,
+            "enterDayLengthPermille": 450,
+            "enterAtOrBelowDeciC": 100,
+            "wakeAtOrAboveDeciC": 50,
+            "wakeAfterMs": 43200000,
+            "frostLimitDeciC": -300,
             "maintenancePermille": 0
           },
-          "deciduous": false,
-          "bareShadePermille": 0,
+          "deciduous": true,
+          "bareShadePermille": 150,
           "lightIndependent": false,
           "yields": [
             {
@@ -8086,15 +8117,15 @@ export const WorldManifestFixtures: Readonly<Record<string, T.WorldManifest>> = 
           "seedMass": 2,
           "seedNutrients": 1,
           "dormancy": {
-            "enterDayLengthPermille": 0,
-            "enterAtOrBelowDeciC": 0,
-            "wakeAtOrAboveDeciC": 0,
-            "wakeAfterMs": 0,
-            "frostLimitDeciC": 0,
+            "enterDayLengthPermille": 450,
+            "enterAtOrBelowDeciC": 100,
+            "wakeAtOrAboveDeciC": 50,
+            "wakeAfterMs": 43200000,
+            "frostLimitDeciC": -300,
             "maintenancePermille": 0
           },
-          "deciduous": false,
-          "bareShadePermille": 0,
+          "deciduous": true,
+          "bareShadePermille": 150,
           "lightIndependent": false,
           "yields": [
             {
@@ -8328,15 +8359,15 @@ export const WorldManifestFixtures: Readonly<Record<string, T.WorldManifest>> = 
           "seedMass": 2,
           "seedNutrients": 1,
           "dormancy": {
-            "enterDayLengthPermille": 0,
-            "enterAtOrBelowDeciC": 0,
-            "wakeAtOrAboveDeciC": 0,
-            "wakeAfterMs": 0,
-            "frostLimitDeciC": 0,
+            "enterDayLengthPermille": 450,
+            "enterAtOrBelowDeciC": 100,
+            "wakeAtOrAboveDeciC": 50,
+            "wakeAfterMs": 43200000,
+            "frostLimitDeciC": -300,
             "maintenancePermille": 0
           },
-          "deciduous": false,
-          "bareShadePermille": 0,
+          "deciduous": true,
+          "bareShadePermille": 150,
           "lightIndependent": false,
           "yields": [
             {
@@ -8577,15 +8608,15 @@ export const WorldManifestFixtures: Readonly<Record<string, T.WorldManifest>> = 
           "seedMass": 2,
           "seedNutrients": 1,
           "dormancy": {
-            "enterDayLengthPermille": 0,
-            "enterAtOrBelowDeciC": 0,
-            "wakeAtOrAboveDeciC": 0,
-            "wakeAfterMs": 0,
-            "frostLimitDeciC": 0,
+            "enterDayLengthPermille": 450,
+            "enterAtOrBelowDeciC": 100,
+            "wakeAtOrAboveDeciC": 50,
+            "wakeAfterMs": 43200000,
+            "frostLimitDeciC": -300,
             "maintenancePermille": 0
           },
-          "deciduous": false,
-          "bareShadePermille": 0,
+          "deciduous": true,
+          "bareShadePermille": 150,
           "lightIndependent": false,
           "yields": [
             {
@@ -8819,7 +8850,7 @@ export const WorldManifestFixtures: Readonly<Record<string, T.WorldManifest>> = 
           "dispersalRadius": 3,
           "windBiasPermille": 0,
           "seedsPerRelease": 4,
-          "viabilityMs": 1944000000,
+          "viabilityMs": 3888000000,
           "maxAgeMs": 1036800000,
           "stressToleranceMs": 86400000,
           "floodDepthMm": 125,
@@ -9035,7 +9066,7 @@ export const WorldManifestFixtures: Readonly<Record<string, T.WorldManifest>> = 
           "dispersalRadius": 3,
           "windBiasPermille": 0,
           "seedsPerRelease": 4,
-          "viabilityMs": 1944000000,
+          "viabilityMs": 3888000000,
           "maxAgeMs": 1036800000,
           "stressToleranceMs": 86400000,
           "floodDepthMm": 125,
@@ -9251,7 +9282,7 @@ export const WorldManifestFixtures: Readonly<Record<string, T.WorldManifest>> = 
           "dispersalRadius": 3,
           "windBiasPermille": 0,
           "seedsPerRelease": 4,
-          "viabilityMs": 1944000000,
+          "viabilityMs": 3888000000,
           "maxAgeMs": 1036800000,
           "stressToleranceMs": 86400000,
           "floodDepthMm": 125,
@@ -9466,7 +9497,7 @@ export const WorldManifestFixtures: Readonly<Record<string, T.WorldManifest>> = 
           "dispersalRadius": 3,
           "windBiasPermille": 0,
           "seedsPerRelease": 4,
-          "viabilityMs": 1944000000,
+          "viabilityMs": 3888000000,
           "maxAgeMs": 1036800000,
           "stressToleranceMs": 86400000,
           "floodDepthMm": 125,
@@ -9486,7 +9517,7 @@ export const WorldManifestFixtures: Readonly<Record<string, T.WorldManifest>> = 
           },
           "deciduous": false,
           "bareShadePermille": 0,
-          "lightIndependent": false,
+          "lightIndependent": true,
           "yields": [
             {
               "itemType": "material.mushroom",
@@ -9513,6 +9544,263 @@ export const WorldManifestFixtures: Readonly<Record<string, T.WorldManifest>> = 
               "seed": true
             }
           ]
+        },
+        {
+          "slug": "flora.plum",
+          "allowedSoils": [
+            "grass",
+            "meadow_grass",
+            "forest_floor",
+            "autumn_floor",
+            "glade_moss",
+            "marsh",
+            "dirt",
+            "clay",
+            "path",
+            "tilled_soil",
+            "loam",
+            "peat",
+            "grey_clay",
+            "red_clay"
+          ],
+          "stages": [
+            {
+              "stage": "seed",
+              "durationMs": 43200000,
+              "minimumMass": 0,
+              "assets": [
+                "flora.plum"
+              ],
+              "width": 2,
+              "depth": 2,
+              "height": 8,
+              "canopyRadius": 0,
+              "shadePermille": 0,
+              "minLightPermille": 80,
+              "maxLightPermille": 1000,
+              "minMoisturePermille": 50,
+              "maxMoisturePermille": 1000,
+              "minTemperatureDeciC": 0,
+              "maxTemperatureDeciC": 340,
+              "waterMlPerDay": 0,
+              "nutrientsPerDay": 0
+            },
+            {
+              "stage": "sprout",
+              "durationMs": 64800000,
+              "minimumMass": 4,
+              "assets": [
+                "flora.plum"
+              ],
+              "width": 2,
+              "depth": 2,
+              "height": 8,
+              "canopyRadius": 0,
+              "shadePermille": 0,
+              "minLightPermille": 80,
+              "maxLightPermille": 1000,
+              "minMoisturePermille": 50,
+              "maxMoisturePermille": 1000,
+              "minTemperatureDeciC": 0,
+              "maxTemperatureDeciC": 340,
+              "waterMlPerDay": 1800,
+              "nutrientsPerDay": 2
+            },
+            {
+              "stage": "young",
+              "durationMs": 194400000,
+              "minimumMass": 12,
+              "assets": [
+                "flora.plum"
+              ],
+              "width": 2,
+              "depth": 2,
+              "height": 8,
+              "canopyRadius": 0,
+              "shadePermille": 0,
+              "minLightPermille": 80,
+              "maxLightPermille": 1000,
+              "minMoisturePermille": 50,
+              "maxMoisturePermille": 1000,
+              "minTemperatureDeciC": 0,
+              "maxTemperatureDeciC": 340,
+              "waterMlPerDay": 1800,
+              "nutrientsPerDay": 2
+            },
+            {
+              "stage": "mature",
+              "durationMs": 518400000,
+              "minimumMass": 24,
+              "assets": [
+                "flora.plum"
+              ],
+              "width": 2,
+              "depth": 2,
+              "height": 8,
+              "canopyRadius": 4,
+              "shadePermille": 540,
+              "minLightPermille": 80,
+              "maxLightPermille": 1000,
+              "minMoisturePermille": 50,
+              "maxMoisturePermille": 1000,
+              "minTemperatureDeciC": 0,
+              "maxTemperatureDeciC": 340,
+              "waterMlPerDay": 1800,
+              "nutrientsPerDay": 2
+            },
+            {
+              "stage": "fruiting",
+              "durationMs": 129600000,
+              "minimumMass": 0,
+              "assets": [
+                "flora.plum"
+              ],
+              "width": 2,
+              "depth": 2,
+              "height": 8,
+              "canopyRadius": 4,
+              "shadePermille": 540,
+              "minLightPermille": 80,
+              "maxLightPermille": 1000,
+              "minMoisturePermille": 50,
+              "maxMoisturePermille": 1000,
+              "minTemperatureDeciC": 0,
+              "maxTemperatureDeciC": 340,
+              "waterMlPerDay": 1800,
+              "nutrientsPerDay": 2,
+              "opening": {
+                "ageMs": 1166400000,
+                "progressPermille": 550,
+                "conditionPermille": 700,
+                "biomass": 128,
+                "nutrientReserve": 32,
+                "products": [
+                  {
+                    "itemType": "block.log",
+                    "quantity": 3
+                  },
+                  {
+                    "itemType": "material.bark",
+                    "quantity": 1
+                  },
+                  {
+                    "itemType": "food.plum",
+                    "quantity": 5
+                  }
+                ]
+              }
+            },
+            {
+              "stage": "withered",
+              "durationMs": 518400000,
+              "minimumMass": 0,
+              "assets": [
+                "flora.plum"
+              ],
+              "width": 2,
+              "depth": 2,
+              "height": 8,
+              "canopyRadius": 0,
+              "shadePermille": 0,
+              "minLightPermille": 80,
+              "maxLightPermille": 1000,
+              "minMoisturePermille": 50,
+              "maxMoisturePermille": 1000,
+              "minTemperatureDeciC": 0,
+              "maxTemperatureDeciC": 340,
+              "waterMlPerDay": 0,
+              "nutrientsPerDay": 0
+            }
+          ],
+          "reproductiveMode": "perennial",
+          "dispersalRadius": 10,
+          "windBiasPermille": 0,
+          "seedsPerRelease": 4,
+          "viabilityMs": 5184000000,
+          "maxAgeMs": 15552000000,
+          "stressToleranceMs": 172800000,
+          "floodDepthMm": 125,
+          "floodGraceMs": 1800000,
+          "decayMs": 518400000,
+          "productionPerDay": 32,
+          "maintenancePerDay": 1,
+          "seedMass": 2,
+          "seedNutrients": 1,
+          "dormancy": {
+            "enterDayLengthPermille": 450,
+            "enterAtOrBelowDeciC": 100,
+            "wakeAtOrAboveDeciC": 50,
+            "wakeAfterMs": 43200000,
+            "frostLimitDeciC": -300,
+            "maintenancePermille": 0
+          },
+          "deciduous": true,
+          "bareShadePermille": 150,
+          "lightIndependent": false,
+          "yields": [
+            {
+              "itemType": "material.sapling",
+              "mode": "clear",
+              "stages": [
+                "young"
+              ],
+              "quantity": 1,
+              "durationMs": 6000,
+              "massCost": 2,
+              "nutrientCost": 1,
+              "seed": false
+            },
+            {
+              "itemType": "block.log",
+              "mode": "clear",
+              "stages": [
+                "mature",
+                "fruiting"
+              ],
+              "quantity": 3,
+              "durationMs": 8000,
+              "massCost": 4,
+              "nutrientCost": 1,
+              "seed": false
+            },
+            {
+              "itemType": "material.bark",
+              "mode": "clear",
+              "stages": [
+                "mature",
+                "fruiting"
+              ],
+              "quantity": 1,
+              "durationMs": 8000,
+              "massCost": 2,
+              "nutrientCost": 1,
+              "seed": false
+            },
+            {
+              "itemType": "food.plum",
+              "mode": "gather",
+              "stages": [
+                "fruiting"
+              ],
+              "quantity": 5,
+              "durationMs": 2000,
+              "massCost": 2,
+              "nutrientCost": 1,
+              "seed": false
+            },
+            {
+              "itemType": "seed.plum",
+              "mode": "disperse",
+              "stages": [
+                "fruiting"
+              ],
+              "quantity": 4,
+              "durationMs": 0,
+              "massCost": 2,
+              "nutrientCost": 1,
+              "seed": true
+            }
+          ]
         }
       ],
       "founders": [
@@ -9520,12 +9808,12 @@ export const WorldManifestFixtures: Readonly<Record<string, T.WorldManifest>> = 
           "ownerId": "ent_000010",
           "species": "flora.berry",
           "support": {
-            "x": 265,
-            "y": 17,
-            "z": 249
+            "x": 281,
+            "y": 21,
+            "z": 287
           },
           "stage": "fruiting",
-          "ageMs": 397440000,
+          "ageMs": 0,
           "progressPermille": 400,
           "conditionPermille": 700,
           "biomass": 36,
@@ -9541,9 +9829,9 @@ export const WorldManifestFixtures: Readonly<Record<string, T.WorldManifest>> = 
           "ownerId": "ent_000011",
           "species": "flora.oak",
           "support": {
-            "x": 244,
-            "y": 18,
-            "z": 240
+            "x": 236,
+            "y": 26,
+            "z": 236
           },
           "stage": "mature",
           "ageMs": 4579200000,
@@ -9562,9 +9850,9 @@ export const WorldManifestFixtures: Readonly<Record<string, T.WorldManifest>> = 
           "ownerId": "ent_000031",
           "species": "flora.carrot",
           "support": {
-            "x": 261,
-            "y": 17,
-            "z": 275
+            "x": 262,
+            "y": 25,
+            "z": 274
           },
           "stage": "sprout",
           "ageMs": 10800000,
@@ -9575,7 +9863,1188 @@ export const WorldManifestFixtures: Readonly<Record<string, T.WorldManifest>> = 
           "products": []
         }
       ],
-      "seedLots": []
+      "seedLots": [
+        {
+          "support": {
+            "x": 264,
+            "y": 25,
+            "z": 274
+          },
+          "species": "flora.carrot",
+          "ageMs": 0,
+          "count": 3
+        },
+        {
+          "support": {
+            "x": 266,
+            "y": 25,
+            "z": 274
+          },
+          "species": "flora.carrot",
+          "ageMs": 0,
+          "count": 3
+        },
+        {
+          "support": {
+            "x": 264,
+            "y": 25,
+            "z": 276
+          },
+          "species": "flora.carrot",
+          "ageMs": 0,
+          "count": 3
+        },
+        {
+          "support": {
+            "x": 266,
+            "y": 25,
+            "z": 276
+          },
+          "species": "flora.carrot",
+          "ageMs": 0,
+          "count": 3
+        },
+        {
+          "support": {
+            "x": 268,
+            "y": 25,
+            "z": 274
+          },
+          "species": "flora.herb",
+          "ageMs": 0,
+          "count": 3
+        },
+        {
+          "support": {
+            "x": 270,
+            "y": 25,
+            "z": 274
+          },
+          "species": "flora.herb",
+          "ageMs": 0,
+          "count": 3
+        },
+        {
+          "support": {
+            "x": 268,
+            "y": 25,
+            "z": 276
+          },
+          "species": "flora.herb",
+          "ageMs": 0,
+          "count": 3
+        },
+        {
+          "support": {
+            "x": 270,
+            "y": 25,
+            "z": 276
+          },
+          "species": "flora.herb",
+          "ageMs": 0,
+          "count": 3
+        },
+        {
+          "support": {
+            "x": 290,
+            "y": 28,
+            "z": 208
+          },
+          "species": "flora.wheat",
+          "ageMs": 0,
+          "count": 3
+        },
+        {
+          "support": {
+            "x": 292,
+            "y": 28,
+            "z": 208
+          },
+          "species": "flora.wheat",
+          "ageMs": 0,
+          "count": 3
+        },
+        {
+          "support": {
+            "x": 290,
+            "y": 28,
+            "z": 210
+          },
+          "species": "flora.wheat",
+          "ageMs": 0,
+          "count": 3
+        },
+        {
+          "support": {
+            "x": 292,
+            "y": 28,
+            "z": 210
+          },
+          "species": "flora.wheat",
+          "ageMs": 0,
+          "count": 3
+        },
+        {
+          "support": {
+            "x": 290,
+            "y": 28,
+            "z": 204
+          },
+          "species": "flora.flax",
+          "ageMs": 0,
+          "count": 3
+        },
+        {
+          "support": {
+            "x": 292,
+            "y": 28,
+            "z": 204
+          },
+          "species": "flora.flax",
+          "ageMs": 0,
+          "count": 3
+        },
+        {
+          "support": {
+            "x": 290,
+            "y": 28,
+            "z": 206
+          },
+          "species": "flora.flax",
+          "ageMs": 0,
+          "count": 3
+        },
+        {
+          "support": {
+            "x": 292,
+            "y": 28,
+            "z": 206
+          },
+          "species": "flora.flax",
+          "ageMs": 0,
+          "count": 3
+        },
+        {
+          "support": {
+            "x": 286,
+            "y": 28,
+            "z": 208
+          },
+          "species": "flora.carrot",
+          "ageMs": 0,
+          "count": 3
+        },
+        {
+          "support": {
+            "x": 288,
+            "y": 28,
+            "z": 208
+          },
+          "species": "flora.carrot",
+          "ageMs": 0,
+          "count": 3
+        },
+        {
+          "support": {
+            "x": 286,
+            "y": 28,
+            "z": 210
+          },
+          "species": "flora.carrot",
+          "ageMs": 0,
+          "count": 3
+        },
+        {
+          "support": {
+            "x": 288,
+            "y": 28,
+            "z": 210
+          },
+          "species": "flora.carrot",
+          "ageMs": 0,
+          "count": 3
+        },
+        {
+          "support": {
+            "x": 294,
+            "y": 28,
+            "z": 208
+          },
+          "species": "flora.herb",
+          "ageMs": 0,
+          "count": 3
+        },
+        {
+          "support": {
+            "x": 296,
+            "y": 28,
+            "z": 208
+          },
+          "species": "flora.herb",
+          "ageMs": 0,
+          "count": 3
+        },
+        {
+          "support": {
+            "x": 294,
+            "y": 28,
+            "z": 210
+          },
+          "species": "flora.herb",
+          "ageMs": 0,
+          "count": 3
+        },
+        {
+          "support": {
+            "x": 296,
+            "y": 28,
+            "z": 210
+          },
+          "species": "flora.herb",
+          "ageMs": 0,
+          "count": 3
+        },
+        {
+          "support": {
+            "x": 214,
+            "y": 32,
+            "z": 342
+          },
+          "species": "flora.wheat",
+          "ageMs": 0,
+          "count": 3
+        },
+        {
+          "support": {
+            "x": 216,
+            "y": 32,
+            "z": 342
+          },
+          "species": "flora.wheat",
+          "ageMs": 0,
+          "count": 3
+        },
+        {
+          "support": {
+            "x": 214,
+            "y": 32,
+            "z": 344
+          },
+          "species": "flora.wheat",
+          "ageMs": 0,
+          "count": 3
+        },
+        {
+          "support": {
+            "x": 216,
+            "y": 32,
+            "z": 344
+          },
+          "species": "flora.wheat",
+          "ageMs": 0,
+          "count": 3
+        },
+        {
+          "support": {
+            "x": 214,
+            "y": 32,
+            "z": 338
+          },
+          "species": "flora.flax",
+          "ageMs": 0,
+          "count": 3
+        },
+        {
+          "support": {
+            "x": 216,
+            "y": 32,
+            "z": 338
+          },
+          "species": "flora.flax",
+          "ageMs": 0,
+          "count": 3
+        },
+        {
+          "support": {
+            "x": 214,
+            "y": 32,
+            "z": 340
+          },
+          "species": "flora.flax",
+          "ageMs": 0,
+          "count": 3
+        },
+        {
+          "support": {
+            "x": 216,
+            "y": 32,
+            "z": 340
+          },
+          "species": "flora.flax",
+          "ageMs": 0,
+          "count": 3
+        },
+        {
+          "support": {
+            "x": 210,
+            "y": 32,
+            "z": 342
+          },
+          "species": "flora.carrot",
+          "ageMs": 0,
+          "count": 3
+        },
+        {
+          "support": {
+            "x": 212,
+            "y": 32,
+            "z": 342
+          },
+          "species": "flora.carrot",
+          "ageMs": 0,
+          "count": 3
+        },
+        {
+          "support": {
+            "x": 210,
+            "y": 32,
+            "z": 344
+          },
+          "species": "flora.carrot",
+          "ageMs": 0,
+          "count": 3
+        },
+        {
+          "support": {
+            "x": 212,
+            "y": 32,
+            "z": 344
+          },
+          "species": "flora.carrot",
+          "ageMs": 0,
+          "count": 3
+        },
+        {
+          "support": {
+            "x": 218,
+            "y": 32,
+            "z": 342
+          },
+          "species": "flora.herb",
+          "ageMs": 0,
+          "count": 3
+        },
+        {
+          "support": {
+            "x": 220,
+            "y": 32,
+            "z": 342
+          },
+          "species": "flora.herb",
+          "ageMs": 0,
+          "count": 3
+        },
+        {
+          "support": {
+            "x": 218,
+            "y": 32,
+            "z": 344
+          },
+          "species": "flora.herb",
+          "ageMs": 0,
+          "count": 3
+        },
+        {
+          "support": {
+            "x": 220,
+            "y": 32,
+            "z": 344
+          },
+          "species": "flora.herb",
+          "ageMs": 0,
+          "count": 3
+        },
+        {
+          "support": {
+            "x": 210,
+            "y": 27,
+            "z": 380
+          },
+          "species": "flora.flax",
+          "ageMs": 0,
+          "count": 3
+        },
+        {
+          "support": {
+            "x": 212,
+            "y": 27,
+            "z": 380
+          },
+          "species": "flora.flax",
+          "ageMs": 0,
+          "count": 3
+        },
+        {
+          "support": {
+            "x": 210,
+            "y": 27,
+            "z": 382
+          },
+          "species": "flora.flax",
+          "ageMs": 0,
+          "count": 3
+        },
+        {
+          "support": {
+            "x": 212,
+            "y": 27,
+            "z": 382
+          },
+          "species": "flora.flax",
+          "ageMs": 0,
+          "count": 3
+        },
+        {
+          "support": {
+            "x": 210,
+            "y": 27,
+            "z": 376
+          },
+          "species": "flora.wheat",
+          "ageMs": 0,
+          "count": 3
+        },
+        {
+          "support": {
+            "x": 212,
+            "y": 27,
+            "z": 376
+          },
+          "species": "flora.wheat",
+          "ageMs": 0,
+          "count": 3
+        },
+        {
+          "support": {
+            "x": 210,
+            "y": 27,
+            "z": 378
+          },
+          "species": "flora.wheat",
+          "ageMs": 0,
+          "count": 3
+        },
+        {
+          "support": {
+            "x": 212,
+            "y": 27,
+            "z": 378
+          },
+          "species": "flora.wheat",
+          "ageMs": 0,
+          "count": 3
+        },
+        {
+          "support": {
+            "x": 206,
+            "y": 27,
+            "z": 380
+          },
+          "species": "flora.herb",
+          "ageMs": 0,
+          "count": 3
+        },
+        {
+          "support": {
+            "x": 208,
+            "y": 27,
+            "z": 380
+          },
+          "species": "flora.herb",
+          "ageMs": 0,
+          "count": 3
+        },
+        {
+          "support": {
+            "x": 206,
+            "y": 27,
+            "z": 382
+          },
+          "species": "flora.herb",
+          "ageMs": 0,
+          "count": 3
+        },
+        {
+          "support": {
+            "x": 208,
+            "y": 27,
+            "z": 382
+          },
+          "species": "flora.herb",
+          "ageMs": 0,
+          "count": 3
+        },
+        {
+          "support": {
+            "x": 214,
+            "y": 27,
+            "z": 380
+          },
+          "species": "flora.carrot",
+          "ageMs": 0,
+          "count": 3
+        },
+        {
+          "support": {
+            "x": 216,
+            "y": 27,
+            "z": 380
+          },
+          "species": "flora.carrot",
+          "ageMs": 0,
+          "count": 3
+        },
+        {
+          "support": {
+            "x": 214,
+            "y": 27,
+            "z": 382
+          },
+          "species": "flora.carrot",
+          "ageMs": 0,
+          "count": 3
+        },
+        {
+          "support": {
+            "x": 216,
+            "y": 27,
+            "z": 382
+          },
+          "species": "flora.carrot",
+          "ageMs": 0,
+          "count": 3
+        },
+        {
+          "support": {
+            "x": 322,
+            "y": 29,
+            "z": 342
+          },
+          "species": "flora.wheat",
+          "ageMs": 0,
+          "count": 3
+        },
+        {
+          "support": {
+            "x": 324,
+            "y": 29,
+            "z": 342
+          },
+          "species": "flora.wheat",
+          "ageMs": 0,
+          "count": 3
+        },
+        {
+          "support": {
+            "x": 322,
+            "y": 29,
+            "z": 344
+          },
+          "species": "flora.wheat",
+          "ageMs": 0,
+          "count": 3
+        },
+        {
+          "support": {
+            "x": 324,
+            "y": 29,
+            "z": 344
+          },
+          "species": "flora.wheat",
+          "ageMs": 0,
+          "count": 3
+        },
+        {
+          "support": {
+            "x": 318,
+            "y": 29,
+            "z": 342
+          },
+          "species": "flora.flax",
+          "ageMs": 0,
+          "count": 3
+        },
+        {
+          "support": {
+            "x": 320,
+            "y": 29,
+            "z": 342
+          },
+          "species": "flora.flax",
+          "ageMs": 0,
+          "count": 3
+        },
+        {
+          "support": {
+            "x": 318,
+            "y": 29,
+            "z": 344
+          },
+          "species": "flora.flax",
+          "ageMs": 0,
+          "count": 3
+        },
+        {
+          "support": {
+            "x": 320,
+            "y": 29,
+            "z": 344
+          },
+          "species": "flora.flax",
+          "ageMs": 0,
+          "count": 3
+        },
+        {
+          "support": {
+            "x": 326,
+            "y": 29,
+            "z": 342
+          },
+          "species": "flora.herb",
+          "ageMs": 0,
+          "count": 3
+        },
+        {
+          "support": {
+            "x": 328,
+            "y": 29,
+            "z": 342
+          },
+          "species": "flora.herb",
+          "ageMs": 0,
+          "count": 3
+        },
+        {
+          "support": {
+            "x": 326,
+            "y": 29,
+            "z": 344
+          },
+          "species": "flora.herb",
+          "ageMs": 0,
+          "count": 3
+        },
+        {
+          "support": {
+            "x": 328,
+            "y": 29,
+            "z": 344
+          },
+          "species": "flora.herb",
+          "ageMs": 0,
+          "count": 3
+        },
+        {
+          "support": {
+            "x": 324,
+            "y": 29,
+            "z": 338
+          },
+          "species": "flora.carrot",
+          "ageMs": 0,
+          "count": 3
+        },
+        {
+          "support": {
+            "x": 326,
+            "y": 29,
+            "z": 338
+          },
+          "species": "flora.carrot",
+          "ageMs": 0,
+          "count": 3
+        },
+        {
+          "support": {
+            "x": 324,
+            "y": 29,
+            "z": 340
+          },
+          "species": "flora.carrot",
+          "ageMs": 0,
+          "count": 3
+        },
+        {
+          "support": {
+            "x": 326,
+            "y": 29,
+            "z": 340
+          },
+          "species": "flora.carrot",
+          "ageMs": 0,
+          "count": 3
+        },
+        {
+          "support": {
+            "x": 320,
+            "y": 28,
+            "z": 382
+          },
+          "species": "flora.flax",
+          "ageMs": 0,
+          "count": 3
+        },
+        {
+          "support": {
+            "x": 322,
+            "y": 28,
+            "z": 382
+          },
+          "species": "flora.flax",
+          "ageMs": 0,
+          "count": 3
+        },
+        {
+          "support": {
+            "x": 320,
+            "y": 28,
+            "z": 384
+          },
+          "species": "flora.flax",
+          "ageMs": 0,
+          "count": 3
+        },
+        {
+          "support": {
+            "x": 322,
+            "y": 28,
+            "z": 384
+          },
+          "species": "flora.flax",
+          "ageMs": 0,
+          "count": 3
+        },
+        {
+          "support": {
+            "x": 320,
+            "y": 28,
+            "z": 378
+          },
+          "species": "flora.wheat",
+          "ageMs": 0,
+          "count": 3
+        },
+        {
+          "support": {
+            "x": 322,
+            "y": 28,
+            "z": 378
+          },
+          "species": "flora.wheat",
+          "ageMs": 0,
+          "count": 3
+        },
+        {
+          "support": {
+            "x": 320,
+            "y": 28,
+            "z": 380
+          },
+          "species": "flora.wheat",
+          "ageMs": 0,
+          "count": 3
+        },
+        {
+          "support": {
+            "x": 322,
+            "y": 28,
+            "z": 380
+          },
+          "species": "flora.wheat",
+          "ageMs": 0,
+          "count": 3
+        },
+        {
+          "support": {
+            "x": 316,
+            "y": 28,
+            "z": 382
+          },
+          "species": "flora.carrot",
+          "ageMs": 0,
+          "count": 3
+        },
+        {
+          "support": {
+            "x": 318,
+            "y": 28,
+            "z": 382
+          },
+          "species": "flora.carrot",
+          "ageMs": 0,
+          "count": 3
+        },
+        {
+          "support": {
+            "x": 316,
+            "y": 28,
+            "z": 384
+          },
+          "species": "flora.carrot",
+          "ageMs": 0,
+          "count": 3
+        },
+        {
+          "support": {
+            "x": 318,
+            "y": 28,
+            "z": 384
+          },
+          "species": "flora.carrot",
+          "ageMs": 0,
+          "count": 3
+        },
+        {
+          "support": {
+            "x": 324,
+            "y": 28,
+            "z": 382
+          },
+          "species": "flora.herb",
+          "ageMs": 0,
+          "count": 3
+        },
+        {
+          "support": {
+            "x": 326,
+            "y": 28,
+            "z": 382
+          },
+          "species": "flora.herb",
+          "ageMs": 0,
+          "count": 3
+        },
+        {
+          "support": {
+            "x": 324,
+            "y": 28,
+            "z": 384
+          },
+          "species": "flora.herb",
+          "ageMs": 0,
+          "count": 3
+        },
+        {
+          "support": {
+            "x": 326,
+            "y": 28,
+            "z": 384
+          },
+          "species": "flora.herb",
+          "ageMs": 0,
+          "count": 3
+        },
+        {
+          "support": {
+            "x": 370,
+            "y": 29,
+            "z": 274
+          },
+          "species": "flora.wheat",
+          "ageMs": 0,
+          "count": 3
+        },
+        {
+          "support": {
+            "x": 372,
+            "y": 29,
+            "z": 274
+          },
+          "species": "flora.wheat",
+          "ageMs": 0,
+          "count": 3
+        },
+        {
+          "support": {
+            "x": 370,
+            "y": 29,
+            "z": 276
+          },
+          "species": "flora.wheat",
+          "ageMs": 0,
+          "count": 3
+        },
+        {
+          "support": {
+            "x": 372,
+            "y": 29,
+            "z": 276
+          },
+          "species": "flora.wheat",
+          "ageMs": 0,
+          "count": 3
+        },
+        {
+          "support": {
+            "x": 366,
+            "y": 29,
+            "z": 274
+          },
+          "species": "flora.flax",
+          "ageMs": 0,
+          "count": 3
+        },
+        {
+          "support": {
+            "x": 368,
+            "y": 29,
+            "z": 274
+          },
+          "species": "flora.flax",
+          "ageMs": 0,
+          "count": 3
+        },
+        {
+          "support": {
+            "x": 366,
+            "y": 29,
+            "z": 276
+          },
+          "species": "flora.flax",
+          "ageMs": 0,
+          "count": 3
+        },
+        {
+          "support": {
+            "x": 368,
+            "y": 29,
+            "z": 276
+          },
+          "species": "flora.flax",
+          "ageMs": 0,
+          "count": 3
+        },
+        {
+          "support": {
+            "x": 107,
+            "y": 32,
+            "z": 201
+          },
+          "species": "flora.mushroom",
+          "ageMs": 0,
+          "count": 2
+        },
+        {
+          "support": {
+            "x": 107,
+            "y": 32,
+            "z": 209
+          },
+          "species": "flora.mushroom",
+          "ageMs": 0,
+          "count": 2
+        },
+        {
+          "support": {
+            "x": 103,
+            "y": 33,
+            "z": 205
+          },
+          "species": "flora.mushroom",
+          "ageMs": 0,
+          "count": 2
+        },
+        {
+          "support": {
+            "x": 103,
+            "y": 32,
+            "z": 213
+          },
+          "species": "flora.mushroom",
+          "ageMs": 0,
+          "count": 2
+        },
+        {
+          "support": {
+            "x": 99,
+            "y": 34,
+            "z": 201
+          },
+          "species": "flora.mushroom",
+          "ageMs": 0,
+          "count": 2
+        },
+        {
+          "support": {
+            "x": 99,
+            "y": 34,
+            "z": 209
+          },
+          "species": "flora.mushroom",
+          "ageMs": 0,
+          "count": 2
+        },
+        {
+          "support": {
+            "x": 95,
+            "y": 35,
+            "z": 205
+          },
+          "species": "flora.mushroom",
+          "ageMs": 0,
+          "count": 2
+        },
+        {
+          "support": {
+            "x": 95,
+            "y": 34,
+            "z": 213
+          },
+          "species": "flora.mushroom",
+          "ageMs": 0,
+          "count": 2
+        },
+        {
+          "support": {
+            "x": 107,
+            "y": 25,
+            "z": 329
+          },
+          "species": "flora.mushroom",
+          "ageMs": 0,
+          "count": 2
+        },
+        {
+          "support": {
+            "x": 107,
+            "y": 26,
+            "z": 337
+          },
+          "species": "flora.mushroom",
+          "ageMs": 0,
+          "count": 2
+        },
+        {
+          "support": {
+            "x": 103,
+            "y": 27,
+            "z": 333
+          },
+          "species": "flora.mushroom",
+          "ageMs": 0,
+          "count": 2
+        },
+        {
+          "support": {
+            "x": 103,
+            "y": 26,
+            "z": 341
+          },
+          "species": "flora.mushroom",
+          "ageMs": 0,
+          "count": 2
+        },
+        {
+          "support": {
+            "x": 99,
+            "y": 27,
+            "z": 329
+          },
+          "species": "flora.mushroom",
+          "ageMs": 0,
+          "count": 2
+        },
+        {
+          "support": {
+            "x": 99,
+            "y": 28,
+            "z": 337
+          },
+          "species": "flora.mushroom",
+          "ageMs": 0,
+          "count": 2
+        },
+        {
+          "support": {
+            "x": 95,
+            "y": 29,
+            "z": 333
+          },
+          "species": "flora.mushroom",
+          "ageMs": 0,
+          "count": 2
+        },
+        {
+          "support": {
+            "x": 95,
+            "y": 28,
+            "z": 341
+          },
+          "species": "flora.mushroom",
+          "ageMs": 0,
+          "count": 2
+        },
+        {
+          "support": {
+            "x": 277,
+            "y": 29,
+            "z": 140
+          },
+          "species": "flora.mushroom",
+          "ageMs": 0,
+          "count": 2
+        },
+        {
+          "support": {
+            "x": 285,
+            "y": 29,
+            "z": 140
+          },
+          "species": "flora.mushroom",
+          "ageMs": 0,
+          "count": 2
+        },
+        {
+          "support": {
+            "x": 281,
+            "y": 30,
+            "z": 144
+          },
+          "species": "flora.mushroom",
+          "ageMs": 0,
+          "count": 2
+        },
+        {
+          "support": {
+            "x": 289,
+            "y": 29,
+            "z": 144
+          },
+          "species": "flora.mushroom",
+          "ageMs": 0,
+          "count": 2
+        },
+        {
+          "support": {
+            "x": 277,
+            "y": 31,
+            "z": 148
+          },
+          "species": "flora.mushroom",
+          "ageMs": 0,
+          "count": 2
+        },
+        {
+          "support": {
+            "x": 285,
+            "y": 31,
+            "z": 148
+          },
+          "species": "flora.mushroom",
+          "ageMs": 0,
+          "count": 2
+        }
+      ]
     },
     "placement": {
       "min": {
@@ -9633,7 +11102,7 @@ export const WorldManifestFixtures: Readonly<Record<string, T.WorldManifest>> = 
           "wettable": false,
           "liquid": {
             "minDepthMm": 125,
-            "spillHeadMm": 375,
+            "spillHeadMm": 125,
             "lipLitersPerTick": 125,
             "stepTicks": 5,
             "wets": true
@@ -10318,6 +11787,36 @@ export const WorldManifestFixtures: Readonly<Record<string, T.WorldManifest>> = 
         "support": "ground",
         "blocksWalking": false,
         "blocksBuilding": true
+      },
+      {
+        "kind": "scenery.oak",
+        "assetIds": [
+          "flora.oak_tree.large"
+        ],
+        "blocksWalking": true,
+        "blocksBuilding": true,
+        "support": "ground",
+        "species": "flora.oak"
+      },
+      {
+        "kind": "scenery.berry",
+        "assetIds": [
+          "flora.berry_bush"
+        ],
+        "blocksWalking": true,
+        "blocksBuilding": true,
+        "support": "ground",
+        "species": "flora.berry"
+      },
+      {
+        "kind": "scenery.plum",
+        "assetIds": [
+          "flora.plum"
+        ],
+        "blocksWalking": true,
+        "blocksBuilding": true,
+        "support": "ground",
+        "species": "flora.plum"
       }
     ],
     "actions": [
@@ -10814,6 +12313,15 @@ export const WorldManifestFixtures: Readonly<Record<string, T.WorldManifest>> = 
         {
           "itemType": "food.nut",
           "nutrition": 200,
+          "fuel": 0,
+          "heat": 0,
+          "hardness": 0,
+          "buoyancy": 0,
+          "edible": true
+        },
+        {
+          "itemType": "food.plum",
+          "nutrition": 140,
           "fuel": 0,
           "heat": 0,
           "hardness": 0,
