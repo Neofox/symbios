@@ -206,12 +206,13 @@ func seasonsOpenLand(d runtime.WorldData) ([]world.Cell, error) {
 }
 
 // seasonSample is one look at a seasons world. Counts are over the open beds
-// still dry at the sample (no body above them), overall and per weather
-// region in contract order: beds, beds with at least coverDustingMm of
+// still dry at the sample (no body above them), per weather region in
+// contract order and overall: beds, beds with at least coverDustingMm of
 // snow, beds with soil, frozen soil zones, and soil beds by root-zone fill.
+// Open beds are column tops, so none is sheltered by a bed above it.
 type seasonSample struct {
 	Open, Snow, Soil, Frozen   [5]int // [4] is the whole world
-	RootLow, RootMid, RootHigh int    // below 200‰, 200–900‰, above 900‰
+	RootLow, RootMid, RootHigh [5]int // below 200‰, 200–900‰, above 900‰
 	FrozenPools                []c.WaterBodyID
 	Plants                     []seasonPlant
 	Lots                       []c.SeedLot
@@ -244,21 +245,20 @@ func sampleSeasons(s *world.State, open []world.Cell, dusting int64) (seasonSamp
 			if s.LabSnowAt(b.X, b.Z) >= dusting {
 				out.Snow[i]++
 			}
-			if g.HasSoil && g.CapacityML > 0 {
-				out.Soil[i]++
-				if g.Frozen {
-					out.Frozen[i]++
-				}
+			if !g.HasSoil || g.CapacityML == 0 {
+				continue
 			}
-		}
-		if g.HasSoil && g.CapacityML > 0 {
+			out.Soil[i]++
+			if g.Frozen {
+				out.Frozen[i]++
+			}
 			switch fill := (g.WaterML*1000 + g.WaterRemainderUL) / g.CapacityML; {
 			case fill < 200:
-				out.RootLow++
+				out.RootLow[i]++
 			case fill > 900:
-				out.RootHigh++
+				out.RootHigh[i]++
 			default:
-				out.RootMid++
+				out.RootMid[i]++
 			}
 		}
 	}
@@ -351,6 +351,11 @@ func runSeasonProbe(args []string, progress io.Writer) error {
 	w := csv.NewWriter(file)
 	header := []string{"day", "hour", "airNW", "airNE", "airSW", "airSE", "open", "snow", "soil", "frozen"}
 	for _, k := range []string{"snow", "frozen"} {
+		for _, r := range []string{"NW", "NE", "SW", "SE"} {
+			header = append(header, k+r)
+		}
+	}
+	for _, k := range []string{"rootLow", "rootMid", "rootHigh"} {
 		for _, r := range []string{"NW", "NE", "SW", "SE"} {
 			header = append(header, k+r)
 		}
@@ -507,7 +512,12 @@ func runSeasonProbe(args []string, progress io.Writer) error {
 		for _, id := range sample.FrozenPools {
 			pools = append(pools, string(id))
 		}
-		row = append(row, strconv.Itoa(sample.RootLow), strconv.Itoa(sample.RootMid), strconv.Itoa(sample.RootHigh), strings.Join(pools, ";"),
+		for _, k := range [][5]int{sample.RootLow, sample.RootMid, sample.RootHigh} {
+			for i := range 4 {
+				row = append(row, strconv.Itoa(k[i]))
+			}
+		}
+		row = append(row, strconv.Itoa(sample.RootLow[4]), strconv.Itoa(sample.RootMid[4]), strconv.Itoa(sample.RootHigh[4]), strings.Join(pools, ";"),
 			strconv.Itoa(perennials), strconv.Itoa(dormant), strconv.Itoa(deciduous), strconv.Itoa(bareNow), strconv.Itoa(pineBare))
 		for _, a := range annuals {
 			row = append(row, strconv.Itoa(alive[a]), strconv.FormatInt(seeds[a], 10))
