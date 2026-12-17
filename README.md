@@ -6,7 +6,9 @@ The direction is creative first. Symbios shows how an intelligence chooses to li
 
 ## Illustrated project wiki
 
-The [Symbios field guide](docs/wiki/index.md) includes a [World Lab walkthrough](docs/wiki/lab.md), the project roadmap, interactive 3D models, the runtime and cognition architecture, and a recorded lake breach. Its action list comes from a fresh Go observation. Material, root zone and climate tables come from the installed island manifest.
+The [Symbios field guide](https://neofox.github.io/symbios/) includes a [World Lab walkthrough](https://neofox.github.io/symbios/lab.html), the project roadmap, interactive 3D models, the runtime and cognition architecture, and a recorded lake breach. Its action list comes from a fresh Go observation. Material, root zone and climate tables come from the installed island manifest.
+
+GitHub Actions publishes [the guide](docs/wiki/index.md) to GitHub Pages on every push to `main`. To reproduce the Pages build locally, run `WIKI_URL=https://neofox.github.io/symbios mise exec -- sh docs/wiki/run.sh build`.
 
 After `mise install` and `pnpm install --frozen-lockfile`, run `mise exec -- sh docs/wiki/run.sh dev --host 127.0.0.1 --port 4174` and open [the local wiki](http://127.0.0.1:4174/). The launcher fetches the pinned VitePress CLI on first use. The dev server watches this checkout's inputs and refreshes the reference as they change. Agents can read the same generated Markdown under `docs/wiki/.generated/` while the server runs or after a build. Update `docs/wiki/roadmap.md` when a milestone changes. Use `mise exec -- sh docs/wiki/run.sh build` for a searchable static site in `docs/wiki/.vitepress/dist`.
 
