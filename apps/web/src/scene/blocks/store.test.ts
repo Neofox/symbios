@@ -21,8 +21,9 @@ import { gunzipSync } from "node:zlib";
 import { describe, expect, it } from "vitest";
 import islandManifest from "../../../../../worlds/island/manifest.json" with { type: "json" };
 import tinyJson from "../../../../../contracts/v1/fixtures/valid/BlockWorld/tiny.json" with { type: "json" };
+import vectors from "../../../../../tests/contracts/testdata/block-vectors.json" with { type: "json" };
 import { blocksChangedOf } from "./events.ts";
-import { BlockMismatchError, BlockStore } from "./store.ts";
+import { BlockMismatchError, BlockStore, sameBody, sameSurface } from "./store.ts";
 import { Authority, breachThePond, buildAWall, digAHole, digBesideTheSpring, springSpreads, tinyRules as authorityRules } from "./test-authority.ts";
 import { body, fixture, floor } from "./test-fixture.ts";
 
@@ -603,5 +604,91 @@ describe("named harvest continuity", () => {
     expect(sync.store!.fingerprint).toBe(cold.fingerprint);
     expect(sync.status.blockRevision).toBe(5);
     expect(sync.status.downloads).toBe(1);
+  });
+});
+
+/** Format 3 (W2.1): snow cover per 4 x 4 column patch and frozen bodies, against the Go vectors. */
+describe("snow cover and ice", () => {
+  type Case = { name: string; world: unknown; rulesVolume: BlockWorld["volume"]; chunkFingerprints: string[] };
+  const cases = vectors.worldCases as unknown as Case[];
+  const snowCase = cases.find((c) => c.name.startsWith("format 3"))!;
+  const w0 = cases[0]!;
+  const rulesOf = (c: Case): BlockRules => {
+    const r = islandRules();
+    r.volume = structuredClone(c.rulesVolume);
+    return r;
+  };
+  const named = (prefix: string) => (vectors.fingerprintCases as { name: string; worldFingerprint: string }[]).find((c) => c.name.startsWith(prefix))!;
+  const snowy = named("snow patches and a frozen body");
+  const thawed = named("the same chunks, snow and bodies with the pool thawed");
+  const event = (rules: BlockRules, seq: number, payload: unknown): ReturnType<ReturnType<typeof blocksChangedOf>> =>
+    blocksChangedOf(rules)(parse("WorldEvent", { seq, worldId: "wld_vectors", tick: seq, simMillis: seq * 100, wallUnixMillis: 0, subjectIds: [], payload }));
+  const patches = [{ x: 0, z: 0, level: 1 }, { x: 4, z: 0, level: 2 }, { x: 0, z: 4, level: 1 }, { x: 28, z: 28, level: 2 }];
+  const iceEvent = (rules: BlockRules, seq: number, frozen: boolean) => {
+    const pool = parse("BlockWorld", snowCase.world).water.find((b) => b.id === "wb_pool")!;
+    const { frozen: _, ...rest } = pool;
+    return event(rules, seq, { type: "blocks_changed", cause: "ice", changes: [], chunks: [], scenery: [],
+      water: { bodies: [frozen ? { ...rest, frozen: true } : rest], removed: [] } });
+  };
+
+  it("reads the snow levels and frozen bodies of a download", () => {
+    const store = BlockStore.fromFull(parse("BlockWorld", snowCase.world), rulesOf(snowCase));
+    expect([[0, 0], [3, 3], [4, 0], [7, 3], [0, 4], [28, 28], [31, 31]].map(([x, z]) => store.snowLevel(x!, z!))).toEqual([1, 1, 2, 2, 1, 2, 2]);
+    expect([[8, 8], [4, 4], [27, 28], [28, 27]].map(([x, z]) => store.snowLevel(x!, z!))).toEqual([0, 0, 0, 0]);
+    expect(store.waterBody("wb_pool")!.frozen).toBe(true);
+    expect(store.waterBody("wb_sea")!.frozen).toBeUndefined();
+    expect(store.snowLevel(-1, 0)).toBe(0);
+    expect(store.snowLevel(32, 0)).toBe(0);
+  });
+
+  it("applies snow_cover_changed, clears a patch at level 0 and names the chunks to recolour", () => {
+    const rules = rulesOf(w0);
+    const start = BlockStore.fromFull(parse("BlockWorld", w0.world), rules);
+    expect(start.snowLevel(0, 0)).toBe(0);
+    const added = start.applyChange(event(rules, 43, { type: "snow_cover_changed", patches })!, 43);
+    expect(patches.map((p) => added.store.snowLevel(p.x + 1, p.z + 2))).toEqual([1, 2, 1, 2]);
+    expect(added.changedSnow).toEqual([0, 3]);
+    expect(added.changedChunks).toEqual([]);
+    expect(start.snowLevel(0, 0)).toBe(0); // the old store is untouched
+    const cleared = added.store.applyChange(event(rules, 44, { type: "snow_cover_changed", patches: [{ x: 0, z: 0, level: 0 }, { x: 4, z: 0, level: 1 }] })!, 44);
+    expect([0, 4, 0, 28].map((x, k) => cleared.store.snowLevel(x, [0, 0, 4, 28][k]!))).toEqual([0, 1, 1, 2]);
+    expect(cleared.changedSnow).toEqual([0]);
+    const same = cleared.store.applyChange(event(rules, 45, { type: "snow_cover_changed", patches: [{ x: 0, z: 0, level: 0 }] })!, 45);
+    expect(same.changedSnow).toEqual([]);
+  });
+
+  it("refuses a patch that is off the grid or outside the volume, keeping the store", () => {
+    const rules = rulesOf(w0);
+    const start = BlockStore.fromFull(parse("BlockWorld", w0.world), rules);
+    for (const patch of [{ x: 2, z: 0, level: 1 }, { x: 0, z: 32, level: 1 }, { x: 32, z: 0, level: 2 }]) {
+      expect(() => start.applyChange(event(rules, 43, { type: "snow_cover_changed", patches: [patch] })!, 43)).toThrow(BlockMismatchError);
+    }
+  });
+
+  it("keeps the world fingerprint of the Go vectors through snow and ice events", () => {
+    const rules = rulesOf(w0);
+    const start = BlockStore.fromFull(parse("BlockWorld", w0.world), rules);
+    const snow = start.applyChange(event(rules, 43, { type: "snow_cover_changed", patches })!, 43).store;
+    expect(snow.fingerprint).toBe(thawed.worldFingerprint);
+    const frozen = snow.applyChange(iceEvent(rules, 44, true)!, 44);
+    expect(frozen.store.waterBody("wb_pool")!.frozen).toBe(true);
+    expect(frozen.changedBodies).toEqual(["wb_pool"]);
+    expect(frozen.store.fingerprint).toBe(snowy.worldFingerprint);
+    const thaw = frozen.store.applyChange(iceEvent(rules, 45, false)!, 45);
+    expect(thaw.store.waterBody("wb_pool")!.frozen).toBeUndefined();
+    expect(thaw.store.fingerprint).toBe(thawed.worldFingerprint);
+    // A store rebuilt from the snowy download and one that got there by events agree.
+    const world = parse("BlockWorld", snowCase.world);
+    expect(frozen.store.fingerprint).toBe(world.fingerprint);
+    const rebuilt = BlockStore.fromFull(world, rulesOf(snowCase)).applyChange(event(rules, 43, { type: "snow_cover_changed", patches: [{ x: 28, z: 28, level: 0 }] })!, 43).store;
+    expect(rebuilt.fingerprint).not.toBe(world.fingerprint);
+    expect(rebuilt.applyChange(event(rules, 44, { type: "snow_cover_changed", patches: [{ x: 28, z: 28, level: 2 }] })!, 44).store.fingerprint).toBe(world.fingerprint);
+  });
+
+  it("a frozen flag is a surface change, a volume change is not", () => {
+    const pool = parse("BlockWorld", w0.world).water.find((b) => b.id === "wb_pool")!;
+    expect(sameSurface(pool, { ...pool, frozen: true })).toBe(false);
+    expect(sameBody(pool, { ...pool, frozen: true })).toBe(false);
+    expect(sameSurface(pool, { ...pool, volumeLiters: 5 })).toBe(true);
   });
 });

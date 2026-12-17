@@ -4,7 +4,7 @@ import { sameBody, sameSurface } from "../blocks/store.ts";
 import { body, changeBetween, editBetween, fixture, floor, type Fixture, type Setter } from "../blocks/test-fixture.ts";
 import type { BlockPublication } from "../blocks/sync.ts";
 import { lightingFor } from "./daylight.ts";
-import { LIQUID_LOOKS } from "./liquid-looks.ts";
+import { ICE_LOOK, LIQUID_LOOKS } from "./liquid-looks.ts";
 import { createWater, waterHorizon, waterRegions, type WaterMeshData } from "./water.ts";
 
 // Volume origin (-4, -2, -4) m, 0.5 m blocks: block (x, y, z) spans world x -4 + x/2, y -2 + y/2.
@@ -363,6 +363,44 @@ describe("surfaces in place (plan 5, V2)", () => {
     expect(rig.stats.moved).toBe(0);
     expect(rig.group.children).toEqual(children);
     for (const o of children) expect(o.position.y).toBe(0);
+    rig.dispose();
+  });
+});
+
+describe("frozen bodies (W2.1)", () => {
+  const pool = () => fixture((set) => {
+    floor(set);
+    for (let x = 16; x < 20; x++) for (let z = 16; z < 20; z++) set(x, 4, z, "water");
+  }, [body("p1", { x: 16, y: 4, z: 16 }, 200)]);
+  const p1 = (rig: { group: { children: Object3D[] } }): Mesh[] =>
+    rig.group.children.filter((o): o is Mesh => (o as Mesh).isMesh && o.name.startsWith("water_region_") && o.name.endsWith("_p1"));
+  const edit = (f: Fixture, frozen: boolean): BlockPublication => {
+    const { frozen: _, ...rest } = structuredClone(f.store.waterBody("p1")!);
+    const applied = f.store.applyChange({ cells: [], wet: [], bodies: [frozen ? { ...rest, frozen: true } : rest], removedBodies: [], chunks: [], scenery: [] }, frozen ? 1 : 2);
+    return { kind: "edit", previous: f.store, ...applied };
+  };
+  const hex = (c: readonly [number, number, number]) => (c[0] << 16) | (c[1] << 8) | c[2];
+
+  it("draws a frozen body in the ice look and swaps its mesh when it freezes and thaws", () => {
+    const start = pool();
+    const rig = createWater();
+    rig.apply(start.ground);
+    const [water] = p1(rig);
+    expect((water!.material as ShaderMaterial).uniforms.uOpacity!.value).toBe(192 / 255);
+    const freeze = edit(start, true);
+    expect(freeze.changedBodies).toEqual(["p1"]);
+    const iced = start.ground.update(freeze);
+    rig.apply(iced, freeze);
+    expect(p1(rig)).toHaveLength(1);
+    const [ice] = p1(rig);
+    expect(ice).not.toBe(water);
+    const m = ice!.material as ShaderMaterial;
+    expect(m.uniforms.uOpacity!.value).toBe(ICE_LOOK.opacity);
+    expect((m.uniforms.uColor!.value as Color).getHex()).toBe(hex(ICE_LOOK.color.map(Math.round) as unknown as [number, number, number]));
+    const thaw = edit({ ...start, store: freeze.store } as Fixture, false);
+    rig.apply(iced.update({ ...thaw, previous: freeze.store }), { ...thaw, previous: freeze.store });
+    expect(p1(rig)).toHaveLength(1);
+    expect((p1(rig)[0]!.material as ShaderMaterial).uniforms.uOpacity!.value).toBe(192 / 255);
     rig.dispose();
   });
 });

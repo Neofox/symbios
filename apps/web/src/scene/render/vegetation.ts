@@ -6,6 +6,8 @@ import { surfaceCenter } from "./field-overlay.ts";
 import { buildInstanceField, type PlacementPose, type PropField } from "./props.ts";
 
 const GROWTH = "flora.growth";
+/** A bare (leafless) plant draws as its asset's `.bare` variant: trunk and branches, no crown. */
+const BARE = ".bare";
 const families: Record<string, string> = {
   "flora.apple_tree": "orchard", "flora.plum": "orchard", "flora.oak_tree.large": "oak",
   "flora.pine.small": "pine", "flora.pine.tall": "pine", "flora.birch.small": "birch",
@@ -34,8 +36,9 @@ function appearance(p: PublicPlant, condition?: number) {
   const soft = !family || family === "herb" || stage === "sprout";
   const stress = !soft || stage === "withered" || stage === "seed" ? 0
     : condition !== undefined ? 1 - condition / 1000 : p.condition === "healthy" ? 0 : p.condition === "drooping" ? 0.5 : 1;
-  const key = [p.assetId, stage, fruit, berries, twigs, crop, stress].join("/");
-  return { key, variant, stage, fruit, berries, twigs, crop, stress };
+  const bare = p.bare === true;
+  const key = [p.assetId, stage, fruit, berries, twigs, crop, stress, bare ? "bare" : ""].join("/");
+  return { key, variant, stage, fruit, berries, twigs, crop, stress, bare };
 }
 
 type Appearance = ReturnType<typeof appearance>;
@@ -46,6 +49,7 @@ function selectParts(tpl: AssetTemplate, extra: AssetTemplate, a: Appearance): A
   const include = (part: string) => {
     if (part.startsWith("stage_")) return part === "stage_" + a.stage;
     if (part === "windfalls") return a.fruit === "full";
+    if (a.bare && part === "branches") return true;
     for (const kind of ["berries", "twigs", "fruit"] as const) {
       if (part === kind + "_partial") return a[kind] !== "empty";
       if (part === kind + "_full") return a[kind] === "full";
@@ -66,6 +70,7 @@ function selectParts(tpl: AssetTemplate, extra: AssetTemplate, a: Appearance): A
 }
 
 interface Batch {
+  /** The asset the batch draws: the plant's own, or its leafless variant when the plant is bare and has one. */
   assetId: string;
   look: Appearance;
   members: Map<PlantKey, PlacementPose>;
@@ -90,7 +95,9 @@ export class VegetationLayer {
     layer.#entities = entities;
     const ids = new Set(assets);
     if (ids.size) ids.add(GROWTH);
-    await Promise.all([...ids].map(async id => {
+    // A broadleaf's leafless variant, where the catalog has one (conifers have none).
+    const bare = [...ids].filter(id => lib.definition(id + BARE)).map(id => id + BARE);
+    await Promise.all([...ids, ...bare].map(async id => {
       const template = await lib.get(id);
       if (template.placeholder) throw Error("Missing vegetation asset " + id);
       layer.#templates.set(id, template);
@@ -128,7 +135,8 @@ export class VegetationLayer {
         const pose = old?.members.get(id);
         if (old?.look.key === look.key && pose && pose.x === x && pose.y === y && pose.z === z &&
             pose.rotation === plant.rotation && pose.yaw === entity?.yaw) continue;
-        const batch = this.#batches.get(look.key) ?? { assetId: plant.assetId, look, members: new Map<PlantKey, PlacementPose>() };
+        const drawn = look.bare && this.#templates.has(plant.assetId + BARE) ? plant.assetId + BARE : plant.assetId;
+        const batch = this.#batches.get(look.key) ?? { assetId: drawn, look, members: new Map<PlantKey, PlacementPose>() };
         this.#batches.set(look.key, batch);
         old?.members.delete(id);
         batch.members.set(id, { id, x, y, z, rotation: plant.rotation, ...(entity && { yaw: entity.yaw }) });

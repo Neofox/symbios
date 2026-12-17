@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { FALL_DEFAULTS, fallLook, LIQUID_LOOKS, liquidLook } from "./liquid-looks.ts";
+import { FALL_DEFAULTS, fallLook, ICE_LOOK, LIQUID_LOOKS, liquidLook } from "./liquid-looks.ts";
 
 describe("liquid looks (plan 5, L3, I33)", () => {
   it("water's look is today's colour and opacity, with the default falls", () => {
@@ -31,5 +31,27 @@ describe("liquid looks (plan 5, L3, I33)", () => {
     expect(() => liquidLook("test_slurry")).toThrow(/"test_slurry"/);
     // Not a key of the table, though every object has it.
     expect(() => liquidLook("constructor")).toThrow(/"constructor"/);
+  });
+});
+
+describe("ice look (W2.1)", () => {
+  it("a frozen body draws pale and nearly opaque, and an unfrozen one is unchanged", () => {
+    expect(liquidLook("water", true)).toBe(ICE_LOOK);
+    expect(liquidLook("water", false)).toBe(liquidLook("water"));
+    const water = liquidLook("water");
+    expect(ICE_LOOK.opacity).toBeGreaterThan(water.opacity);
+    expect(ICE_LOOK.opacity).toBeLessThanOrEqual(1);
+    // Paler than water in red and green, and still a blue-white.
+    expect(ICE_LOOK.color[0]).toBeGreaterThan(water.color[0]);
+    expect(ICE_LOOK.color[1]).toBeGreaterThan(water.color[1]);
+    expect(ICE_LOOK.color[2]).toBeGreaterThanOrEqual(ICE_LOOK.color[0]);
+    expect(Math.min(...ICE_LOOK.color)).toBeGreaterThan(200);
+    expect(ICE_LOOK.fall).toBe(FALL_DEFAULTS);
+    expect(Object.isFrozen(ICE_LOOK) && Object.isFrozen(ICE_LOOK.color)).toBe(true);
+    expect(Object.keys(LIQUID_LOOKS)).toEqual(["water"]); // the table still holds liquids, not states
+  });
+
+  it("an unknown liquid still throws when asked frozen", () => {
+    expect(() => liquidLook("test_slurry", true)).toThrow(/"test_slurry"/);
   });
 });

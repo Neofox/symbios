@@ -16,12 +16,19 @@ import type { BlockChange, CellWrite } from "./store.ts";
  *   any other change that carries one throws too.
  * - A chunk stamp's `c` is the flat chunk index, and its revision is the event's seq.
  * - Water bodies and removed IDs pass through; only gathers replace the optional gather overlay.
+ *   That includes a body's `frozen` flag, so an `ice` event (body records only, no cells or chunks)
+ *   freezes or thaws it.
+ * - A `snow_cover_changed` event decodes to a change that writes no cell and names its patches
+ *   (W2.1). It is `snowOnly`: only blocks_changed events move the block summary's revision.
  */
 export function blocksChangedOf(rules: BlockRules): (event: WorldEvent) => BlockChange | undefined {
   const index = new Map(rules.materials.map((m, i) => [m.slug, i]));
   const fluid = rules.materials.map((m) => m.category === "fluid");
   return (event) => {
     const p = event.payload;
+    if (p.type === "snow_cover_changed") {
+      return { cells: [], wet: [], bodies: [], removedBodies: [], chunks: [], scenery: [], snow: p.patches.map((q) => ({ x: q.x, z: q.z, level: q.level })), snowOnly: true };
+    }
     if (p.type !== "blocks_changed") return undefined;
     checkPlantChange(p);
     const material = (slug: string, k: number): number => {

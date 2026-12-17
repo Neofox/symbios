@@ -77,6 +77,12 @@ export interface BlockPublication {
   readonly changedScenery: readonly string[];
   /** Added, changed and retired owners. A baseline replaces the entire layer. */
   readonly changedPlants?: readonly PlantKey[];
+  /**
+   * Chunks, ascending, whose top faces take another snow tint (W2.1): every layer of the chunk
+   * column of each patch whose level changed. Their cells and fingerprints may be the same.
+   * Absent means none; a baseline already lists every chunk.
+   */
+  readonly changedSnow?: readonly number[];
 }
 
 export interface BlockSyncListener {
@@ -426,7 +432,8 @@ export class BlockSync {
     const previous = this.#mirror;
     this.#mirror = applied.store;
     this.#cursor = seq;
-    this.#blockRevision = seq;
+    // Only blocks_changed events stamp the summary's revision, so a snow event leaves it alone.
+    if (change.snowOnly !== true) this.#blockRevision = seq;
     if (this.#verified && !this.#staged) {
       this.#published = applied.store;
       this.#publish({
@@ -438,6 +445,7 @@ export class BlockSync {
         changedCells: applied.changedCells,
         cellBodies: applied.cellBodies,
         changedScenery: applied.changedScenery,
+        changedSnow: applied.changedSnow,
       });
     }
   }
@@ -655,9 +663,11 @@ export class BlockSync {
     let changedChunks: number[] | undefined;
     let changedBodies: string[] = [];
     let changedScenery: string[] = [];
+    let changedSnow: number[] = [];
     if (previous !== undefined && previous.epoch === store.epoch) {
       try {
         changedChunks = previous.changedChunks(store);
+        changedSnow = previous.changedSnow(store);
         changedBodies = previous.changedBodies(store);
         changedScenery = previous.changedScenery(store);
       } catch {
@@ -682,7 +692,7 @@ export class BlockSync {
     this.#end();
     // State first: a listener that reads the status, or fails, sees the sync live.
     this.#setState("live", `${kind} verified at event ${this.#cursor}`);
-    this.#publish({ kind, store, previous, changedChunks, changedBodies, changedCells: undefined, cellBodies: undefined, changedScenery, changedPlants });
+    this.#publish({ kind, store, previous, changedChunks, changedBodies, changedCells: undefined, cellBodies: undefined, changedScenery, changedPlants, changedSnow });
   }
 
   #die(detail: string): void {

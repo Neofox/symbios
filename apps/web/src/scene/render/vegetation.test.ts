@@ -162,6 +162,40 @@ describe("W4 growth visuals", () => {
     layer.dispose();
   });
 
+  const BROADLEAF = ["flora.oak_tree.large", "flora.maple", "flora.birch", "flora.birch.small", "flora.apple_tree", "flora.plum", "flora.tree.round", "flora.tree.round_small"];
+  const partsOf = (layer: VegetationLayer) => [...new Set(draws(layer).map(m => m.userData.part as string))].sort();
+
+  it.each(BROADLEAF)("swaps %s for its leafless variant when the owner is bare and back when it leafs", async (assetId) => {
+    const tree = { ...root, species: "flora.test", assetId, stage: "mature" as const };
+    const layer = await VegetationLayer.load(lib, [assetId]);
+    layer.sync(store([tree]), [owner]);
+    const leafy = partsOf(layer);
+    expect(leafy).toContain("canopy");
+    expect(leafy).toContain("trunk");
+    expect(leafy).not.toContain("branches");
+    const revision = layer.shadowRevision;
+    layer.sync(store([{ ...tree, bare: true }]), [owner]);
+    const bare = partsOf(layer);
+    expect(bare).toEqual(expect.arrayContaining(["trunk", "branches"]));
+    expect(bare.filter(p => /^(canopy|fruit_|windfalls)/.test(p))).toEqual([]);
+    expect(layer.shadowRevision).toBeGreaterThan(revision);
+    const instances = draws(layer).filter(m => m.userData.primary).reduce((n, m) => n + m.count, 0);
+    expect(instances).toBe(1);
+    layer.sync(store([tree]), [owner]);
+    expect(partsOf(layer)).toEqual(leafy);
+    layer.dispose();
+  });
+
+  it("keeps a conifer as it is when its owner is marked bare and no leafless asset exists", async () => {
+    const pine = { ...root, species: "flora.pine", assetId: "flora.pine.small", stage: "mature" as const };
+    const layer = await VegetationLayer.load(lib, [pine.assetId]);
+    layer.sync(store([pine]), [owner]);
+    const before = partsOf(layer);
+    layer.sync(store([{ ...pine, bare: true }]), [owner]);
+    expect(partsOf(layer)).toEqual(before);
+    layer.dispose();
+  });
+
   it("suppresses and restores scatter on the occupied face but leaves the roof intact", async () => {
     const world = fixture(set => {
       floor(set);

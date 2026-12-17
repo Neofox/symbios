@@ -22,7 +22,7 @@ func surfaceAt(bed world.Cell, g world.LabGround) contracts.LabSurface {
 	}
 	if g.HasSoil {
 		sample.Soil = &contracts.LabSoil{WaterMl: g.WaterML, CapacityMl: g.CapacityML, MoisturePermille: moisture(g),
-			TemperatureDeciC: g.TempDeciC, Nutrients: g.Nutrients}
+			TemperatureDeciC: g.TempDeciC, Nutrients: g.Nutrients, SnowMm: g.SnowMM, Frozen: g.Frozen}
 	}
 	return sample
 }

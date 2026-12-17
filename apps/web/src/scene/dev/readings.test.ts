@@ -15,6 +15,18 @@ describe("private readings", () => {
   });
 });
 
+it("reads snow water equivalent and frozen soil, and says so when there is none", () => {
+  const f = LabFrameFixtures["dry-bank"]!;
+  const probe = f.probe;
+  if (probe.status !== "ok" || !probe.sample.soil) throw Error("expected a soil sample");
+  const sample = probe.sample, base = probe.sample.soil;
+  const at = (snowMm: number, frozen: boolean) =>
+    Object.fromEntries(fieldReadings({ ...f, probe: { ...probe, sample: { ...sample, soil: { ...base, snowMm, frozen } } } }).fields);
+  expect(at(0, false)).toMatchObject({ Snow: "None", "Soil frost": "Thawed" });
+  expect(at(12, true)).toMatchObject({ Snow: "12 mm water", "Soil frost": "Frozen" });
+  expect(at(1234, false)).toMatchObject({ Snow: "1,234 mm water" });
+});
+
 it.each([[1, "1 tick"], [35, "35 ticks"]] as const)("keeps %i pending ticks separate from committed depth and contact", (waitTicks, waiting) => {
   const f = LabFrameFixtures["dry-bank"]!;
   if (f.probe.status !== "ok") throw Error("expected sample");

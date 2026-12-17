@@ -160,3 +160,19 @@ func TestW3FieldSocketSelectedPlantBeyondCap(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+// The probe's soil carries the supporting bed's snowpack and the zone's frost.
+func TestSurfaceAtSnowAndFrost(t *testing.T) {
+	bed := world.Cell{X: 2, Y: 2, Z: 2}
+	soil := world.FieldSample{HasSoil: true, WaterML: 10, CapacityML: 20}
+	if s := surfaceAt(bed, world.LabGround{FieldSample: soil}).Soil; s == nil || s.SnowMm != 0 || s.Frozen {
+		t.Fatalf("bare ground: %+v", s)
+	}
+	soil.SnowMM, soil.Frozen = 101, true
+	if s := surfaceAt(bed, world.LabGround{FieldSample: soil}).Soil; s == nil || s.SnowMm != 101 || !s.Frozen {
+		t.Fatalf("snowy frozen ground: %+v", s)
+	}
+	if s := surfaceAt(bed, world.LabGround{FieldSample: world.FieldSample{SnowMM: 5, Frozen: true}}).Soil; s != nil {
+		t.Fatalf("a bed with no soil reported %+v", s)
+	}
+}

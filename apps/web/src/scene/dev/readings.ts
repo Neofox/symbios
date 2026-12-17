@@ -36,6 +36,7 @@ export function fieldReadings(frame: LabFrame, founders?: ReadonlySet<string>) {
     ["Nutrients", soil ? quantity(soil.nutrients) : "—"], ["Light", percent(s.lightPermille)],
     ["Depth", `${quantity(s.depthMm)} mm`], ["Contact", s.wet ? "Wet" : "Dry"]);
   if (s.bodyId) fields.push(["Water body", s.bodyId]);
+  if (soil) fields.push(["Snow", soil.snowMm ? `${quantity(soil.snowMm)} mm water` : "None"], ["Soil frost", soil.frozen ? "Frozen" : "Thawed"]);
   if (soil) fields.push(["Zone water", `${quantity(soil.waterMl)} / ${quantity(soil.capacityMl)} mL`]);
   fields.push(["Surface film", s.filmMl ? `${quantity(s.filmMl)} mL · uncommitted` : "0 mL"], ["Groundwater", `${quantity(s.groundwaterMl)} mL`]);
   if (s.pendingMl) fields.push(

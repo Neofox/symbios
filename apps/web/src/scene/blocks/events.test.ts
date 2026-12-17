@@ -60,9 +60,21 @@ describe("blocksChangedOf", () => {
     expect(change.removedBodies).toEqual(["wb_pool"]);
   });
 
+  it("decodes snow_cover_changed into a change that only moves snow, and ice into body records", () => {
+    const patches = [{ x: 8, z: 12, level: 1 }, { x: 8, z: 16, level: 0 }];
+    expect(blocksChangedOf(rules)(event(14, { type: "snow_cover_changed", patches }))).toEqual({
+      cells: [], wet: [], chunks: [], bodies: [], removedBodies: [], scenery: [], snow: patches, snowOnly: true,
+    });
+    const pool = { id: "wb_pool", kind: "pool" as const, anchor: b, levelMm: 4000, volumeLiters: 10, falls: [], frozen: true as const };
+    const ice = blocksChangedOf(rules)(event(15, blocksChanged({ cause: "ice", water: { bodies: [pool], removed: [] } })))!;
+    expect(ice.bodies).toEqual([pool]);
+    expect(ice.snowOnly).toBeUndefined();
+    expect(ice.snow).toBeUndefined();
+  });
+
   it("other payloads decode to undefined", () => {
     const decode = blocksChangedOf(rules);
-    const others = Object.entries(WorldEventFixtures).filter(([, e]) => e.payload.type !== "blocks_changed");
+    const others = Object.entries(WorldEventFixtures).filter(([, e]) => e.payload.type !== "blocks_changed" && e.payload.type !== "snow_cover_changed");
     expect(others.length).toBeGreaterThan(3);
     for (const [name, e] of others) expect(decode(e), name).toBeUndefined();
   });

@@ -63,11 +63,25 @@ export const LIQUID_LOOKS: Readonly<Record<string, LiquidLook>> = Object.freeze(
   water: Object.freeze({ color: WATER_COLOR, opacity: 192 / 255, fall: FALL_DEFAULTS }),
 });
 
-/** The look of the liquid `slug`. Throws, naming the slug, when the table has none. */
-export function liquidLook(slug: string): LiquidLook {
+/**
+ * A frozen body (W2.1): pale blue-white and nearly opaque, so the bed no longer shows through. The
+ * table holds liquids, not states: ice is the frozen look of any liquid in it. Its `fall` is water's,
+ * kept only so the type is whole; falls.ts draws a body's falls from its own liquid's look.
+ */
+export const ICE_LOOK: LiquidLook = Object.freeze({
+  color: Object.freeze([214, 236, 250] as const),
+  opacity: 0.94,
+  fall: FALL_DEFAULTS,
+});
+
+/**
+ * The look of the liquid `slug`, or its ice look when `frozen`. Throws, naming the slug, when the
+ * table has none, frozen or not.
+ */
+export function liquidLook(slug: string, frozen = false): LiquidLook {
   const look = Object.hasOwn(LIQUID_LOOKS, slug) ? LIQUID_LOOKS[slug] : undefined;
   if (look === undefined) throw new Error(`no look for liquid "${slug}"`);
-  return look;
+  return frozen ? ICE_LOOK : look;
 }
 
 /** The falls look of the liquid `slug`. Throws, naming the slug, when it has no look. */

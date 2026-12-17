@@ -10,6 +10,8 @@ import {
   WET_BYTES,
   comparePlantKeys,
   type PlantEdits,
+  type SnowColumn,
+  type SnowPatch,
   cellIndex,
   chunkFingerprint,
   decodeRuns,
@@ -86,6 +88,8 @@ export class Authority {
   /** Seq of the last block or water change (BlockSummary.revision). */
   blockRevision = 0;
   water: WaterBody[];
+  /** The snowy 4 x 4 column patches, ascending by z then x (BlockWorld.snow). */
+  snow: SnowColumn[];
   readonly #chunks: Chunk[];
   readonly #grid: { x: number; y: number; z: number };
 
@@ -99,6 +103,7 @@ export class Authority {
     this.epoch = epoch ?? base.epoch;
     this.eventCursor = base.eventCursor;
     this.water = structuredClone(base.water).sort(byId);
+    this.snow = structuredClone(base.snow ?? []);
     const s = base.volume.size;
     this.#grid = { x: s.x / CHUNK_SIZE, y: s.y / CHUNK_SIZE, z: s.z / CHUNK_SIZE };
     const count = this.#grid.x * this.#grid.y * this.#grid.z;
@@ -139,6 +144,22 @@ export class Authority {
   /** Commits an event that changes no block. */
   advance(seq: number): void {
     this.#commit(seq);
+  }
+
+  /**
+   * Commits a snow_cover_changed event at `seq`: each patch sets its level (0 clears it). The block
+   * summary's revision does not move: only blocks_changed events stamp it.
+   */
+  snowEvent(seq: number, patches: readonly SnowPatch[]): WorldEvent {
+    this.#commit(seq);
+    const map = new Map(this.snow.map((p) => [p.z * 65536 + p.x, p.level]));
+    for (const p of patches) {
+      if (p.level === 0) map.delete(p.z * 65536 + p.x);
+      else map.set(p.z * 65536 + p.x, p.level);
+    }
+    this.snow = [...map].sort((a, b) => a[0] - b[0]).map(([k, level]) => ({ x: k % 65536, z: Math.floor(k / 65536), level }));
+    return { seq, worldId: this.worldId, tick: seq, simMillis: seq * 100, wallUnixMillis: 0, subjectIds: [],
+      payload: { type: "snow_cover_changed", patches: structuredClone([...patches]) } };
   }
 
   /** Commits a block change at `seq` and returns it as the viewer receives it. */
@@ -220,8 +241,9 @@ export class Authority {
       chunks,
       water: structuredClone(this.water),
       props: structuredClone(this.props),
+      ...(this.snow.length ? { snow: structuredClone(this.snow) } : {}),
       scatterSeed: this.scatterSeed,
-      fingerprint: worldFingerprint(fingerprints, this.water, this.props, this.plants),
+      fingerprint: worldFingerprint(fingerprints, this.water, this.props, this.plants, this.snow),
     };
   }
 

@@ -1,6 +1,6 @@
 // Forest silhouettes are built in broad blocks; the finer grid is reserved for props and creatures.
 import type { BuildContext, BuildResult } from "../../../apps/web/src/scene/voxel/asset.ts";
-import { clumps, hideInside } from "./biomes.ts";
+import { bareCrown, buriedWood, clumps, hideInside, type Lobe } from "./biomes.ts";
 import { Vol, type V3 } from "./kit.ts";
 
 /** One landscape-block course, with just the corner blocks cut off. */
@@ -36,8 +36,11 @@ export function pine(ctx: BuildContext, seed: number, scale: number): BuildResul
   return { parts: [wood.part("trunk"), crown.part("needles", { sway: { fromY: 0, ramp: 16*b } })] };
 }
 
-/** A stocky oak with a squared root collar and three overlapping shoulders cut on the forest grid. */
-export function broadleaf(ctx: BuildContext, seed: number, scale: number): BuildResult {
+/**
+ * A stocky oak with a squared root collar and three overlapping shoulders cut on the forest grid.
+ * `bare` builds the leafless tree: the trunk and a `branches` part, with no canopy.
+ */
+export function broadleaf(ctx: BuildContext, seed: number, scale: number, bare = false): BuildResult {
   const b = Math.round(8 * scale);
   const lean = ctx.hash3(0, 1, 0, seed) < 0.5 ? -1 : 1;
   const wood = new Vol(ctx, [-3*b, -3, -3*b], [3*b-1, 11*b, 3*b-1]);
@@ -65,7 +68,15 @@ export function broadleaf(ctx: BuildContext, seed: number, scale: number): Build
   crown.box(-3 * b, 8 * b, 4 * b, -b - 1, 9 * b - 1, 5 * b - 1, green);
   crown.box(b, 8 * b, 4 * b, 3 * b - 1, 9 * b - 1, 5 * b - 1, green);
   crown.box(4 * b, 8 * b, -2 * b, 5 * b - 1, 9 * b - 1, b - 1, green);
+  const branches = bare ? buriedWood(ctx, wood, crown) : undefined;
   hideInside(wood, crown);
+  if (branches) {
+    // The crown's frame: boughs from the top of the trunk into each shoulder, and twigs fanned from their tips.
+    const limbs: Lobe[] = [[[-4 * b, 12 * b, -b], [3 * b, 2 * b, 2 * b]], [[4 * b, 13 * b, 2 * b], [3 * b, 2 * b, 2 * b]],
+      [[-b, 13 * b, 4 * b], [3 * b, 2 * b, 3 * b]], [[b, 14 * b, -4 * b], [3 * b, 2 * b, 3 * b]], [[0, 14 * b, 0], [4 * b, 2 * b, 4 * b]]];
+    bareCrown(ctx, branches, limbs, bark, seed + 12, Math.max(1.6, b * 0.3), 2);
+    return { parts: [wood.part("trunk"), branches.part("branches", {}, [0, 0, 0])] };
+  }
   return { parts: [wood.part("trunk"), crown.part("canopy", { sway: { fromY: 0, ramp: 11*b } })] };
 }
 

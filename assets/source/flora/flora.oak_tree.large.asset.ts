@@ -3,8 +3,9 @@ import type { AssetSource, BuildContext, BuildResult } from "../../../apps/web/s
 import { pick, Vol } from "../lib/kit.ts";
 import { broadleaf } from "../lib/trees.ts";
 
-function build(ctx: BuildContext): BuildResult {
-  const oak = broadleaf(ctx, 23, 1.125);
+/** The old oak, leafy or `bare` (the winter variant: trunk and branches, the twig piles kept). */
+export function buildOak(ctx: BuildContext, bare: boolean): BuildResult {
+  const oak = broadleaf(ctx, 23, 1.125, bare);
   // ---- twig piles (resource fill variants)
   const twigs = (seed: number, cx: number, cz: number) => {
     const v = new Vol(ctx, [cx - 6, 0, cz - 6], [cx + 6, 4, cz + 6]);
@@ -36,5 +37,5 @@ export default {
   footprint: { width: 4, depth: 4 },
   blocksNavigation: true,
   provenance: { author: "symbios-3d-lead", tool: "symbios-voxel-pipeline" },
-  build,
+  build: (ctx) => buildOak(ctx, false),
 } satisfies AssetSource;

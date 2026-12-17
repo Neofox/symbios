@@ -74,15 +74,19 @@ interface Layout {
   /** Body id to its 1-based index in the store's list, and its liquid's slug. */
   readonly bodyIndex: ReadonlyMap<string, number>;
   readonly liquid: ReadonlyMap<string, string>;
+  /** Ids of the frozen bodies, drawn in the ice look (W2.1). */
+  readonly frozen: ReadonlySet<string>;
 }
 
 function layoutOf(ground: Ground): Layout {
   const store = ground.store;
   const bodyIndex = new Map<string, number>();
   const liquid = new Map<string, string>();
+  const frozen = new Set<string>();
   store.water.forEach((b, i) => {
     bodyIndex.set(b.id, i + 1);
     liquid.set(b.id, store.materials[store.materialAt(b.anchor)]!);
+    if (b.frozen === true) frozen.add(b.id);
   });
   return {
     ground,
@@ -90,6 +94,7 @@ function layoutOf(ground: Ground): Layout {
     regions: { x: Math.ceil(store.chunkGrid.x / REGION_CHUNKS), z: Math.ceil(store.chunkGrid.z / REGION_CHUNKS) },
     bodyIndex,
     liquid,
+    frozen,
   };
 }
 
@@ -335,6 +340,7 @@ export interface WaterRig {
    *
    * - a written cell whose material changed rebuilds its region (without the cells, a changed
    *   chunk rebuilds its region);
+   * - a body that froze or thawed rebuilds every region it is labelled in, in its other look;
    * - a body whose surface did not change (`sameSurface`: a volume, inflow, anchor or pending
    *   change) rebuilds nothing;
    * - a body whose level moved within its layer moves its meshes in place, by the level's change;
@@ -390,11 +396,12 @@ interface Surface {
 export function createWater(): WaterRig {
   // One material per liquid, made on first use from its look; an unknown liquid throws (I33).
   const materials = new Map<string, ShaderMaterial>();
-  const materialFor = (slug: string): ShaderMaterial => {
-    let m = materials.get(slug);
+  const materialFor = (slug: string, frozen = false): ShaderMaterial => {
+    const key = frozen ? `${slug}\u0000ice` : slug;
+    let m = materials.get(key);
     if (m === undefined) {
-      m = liquidMaterial(liquidLook(slug));
-      materials.set(slug, m);
+      m = liquidMaterial(liquidLook(slug, frozen));
+      materials.set(key, m);
     }
     return m;
   };
@@ -443,7 +450,7 @@ export function createWater(): WaterRig {
     const store = layout.ground.store;
     for (const [name, { id, data }] of fresh) {
       const builtMm = store.water[layout.bodyIndex.get(id)! - 1]!.levelMm;
-      const m = materialFor(layout.liquid.get(id)!);
+      const m = materialFor(layout.liquid.get(id)!, layout.frozen.has(id));
       const old = current.get(name);
       if (old && old.mesh.material === m && sameData(old.data, data)) {
         old.mesh.position.y = 0;
@@ -518,7 +525,9 @@ export function createWater(): WaterRig {
           const a = prev.waterBody(id), b = next.waterBody(id);
           if (a !== undefined && b !== undefined && sameSurface(a, b)) continue;
           if ((a?.kind === "sea" || b?.kind === "sea") && a?.levelMm !== b?.levelMm) sea = true;
-          if (a !== undefined && b !== undefined) {
+          // A body that froze or thawed is redrawn in its other look, wherever its level is.
+          const iced = a !== undefined && b !== undefined && (a.frozen === true) !== (b.frozen === true);
+          if (a !== undefined && b !== undefined && !iced) {
             if (a.levelMm === b.levelMm) continue; // its falls only, which falls.ts draws
             if (surfaceKey(ground, a.levelMm) === surfaceKey(ground, b.levelMm)) {
               shift.push({ id, levelMm: b.levelMm });

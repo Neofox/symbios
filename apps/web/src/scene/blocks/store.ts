@@ -17,6 +17,8 @@ import {
   type PlantEdits,
   type PlantKey,
   type PublicPlant,
+  type SnowColumn,
+  type SnowPatch,
   type StaticProp,
   type Vec3,
   type WaterBody,
@@ -108,6 +110,17 @@ export interface BlockChange {
   readonly removedBodies: readonly WaterBodyId[];
   readonly chunks: readonly ChunkStamp[];
   readonly scenery: readonly SceneryWrite[];
+  /**
+   * Snow cover (W2.1): each patch's new level, 0 clearing it. A patch's x and z are its smallest
+   * block column, multiples of 4 inside the volume, ascending by z then x. Only a
+   * `snow_cover_changed` event carries it.
+   */
+  readonly snow?: readonly SnowPatch[];
+  /**
+   * The change is a `snow_cover_changed` event and nothing else. The authority stamps the block
+   * summary's revision only on `blocks_changed`, so the viewer's block revision must not move.
+   */
+  readonly snowOnly?: true;
 }
 
 /** A verified change: the new store and what a renderer must rebuild. */
@@ -123,6 +136,11 @@ export interface AppliedChange {
   readonly cellBodies: readonly CellBody[];
   /** Props whose `cleared` flipped, ascending by ID. A write that flips nothing is not listed. */
   readonly changedScenery: readonly string[];
+  /**
+   * Chunks, ascending, holding a column of a patch whose snow level changed (every layer of its
+   * chunk column): their top faces take another tint, though no cell or fingerprint changed.
+   */
+  readonly changedSnow: readonly number[];
 }
 
 /** A change that does not fit the store: the store is unchanged and the mirror needs a reload. */
@@ -157,16 +175,17 @@ export function sameBody(a: WaterBody, b: WaterBody): boolean {
   return (
     a.id === b.id && a.kind === b.kind && samePos(a.anchor, b.anchor) &&
     a.levelMm === b.levelMm && a.volumeLiters === b.volumeLiters && a.inflowLitersPerTick === b.inflowLitersPerTick &&
-    sameFalls(a, b) && p.length === q.length && p.every((c, k) => samePos(c, q[k]!))
+    (a.frozen === true) === (b.frozen === true) && sameFalls(a, b) && p.length === q.length && p.every((c, k) => samePos(c, q[k]!))
   );
 }
 
 /**
- * Whether two bodies draw the same surface (plan 5, V2): the same ID, kind, level and falls. A
- * body's volume, inflow, anchor and pending seeds do not show; its cells are the Ground's labels.
+ * Whether two bodies draw the same surface (plan 5, V2): the same ID, kind, level, falls and
+ * frozen state (W2.1: ice is another look). A body's volume, inflow, anchor and pending seeds do
+ * not show; its cells are the Ground's labels.
  */
 export function sameSurface(a: WaterBody, b: WaterBody): boolean {
-  return a.id === b.id && a.kind === b.kind && a.levelMm === b.levelMm && sameFalls(a, b);
+  return a.id === b.id && a.kind === b.kind && a.levelMm === b.levelMm && (a.frozen === true) === (b.frozen === true) && sameFalls(a, b);
 }
 
 /** IDs, ascending, of bodies that differ between two lists (added, removed or changed). */
@@ -181,6 +200,10 @@ export function changedBodies(a: readonly WaterBody[], b: readonly WaterBody[]):
   for (const id of right.keys()) if (!left.has(id)) out.push(id);
   return out.sort(byId);
 }
+
+/** A snow patch's key in the store's map: its patch row and column, so ascending keys run by z then x. */
+const SNOW_STRIDE = 1 << 16;
+const snowKey = (x: number, z: number): number => (z >> 2) * SNOW_STRIDE + (x >> 2);
 
 const byId = (a: string, b: string): number => (a < b ? -1 : a > b ? 1 : 0);
 
@@ -263,6 +286,9 @@ export class BlockStore {
   readonly #waterLabels: readonly (Uint16Array | undefined)[] | undefined;
   /** Index of each prop in `props`, by scenery ID; shared by every store derived from a download. */
   readonly #propIndex: ReadonlyMap<string, number>;
+  /** Snow level (1 or 2) per patch with snow, by `snowKey`; a patch without snow is absent. */
+  readonly #snow: ReadonlyMap<number, number>;
+  #snowList: SnowColumn[] | undefined;
   readonly #owners: ReadonlyMap<PlantKey, PublicPlant>;
   readonly #supports: ReadonlyMap<number, PublicPlant>;
   #fingerprint: string | undefined;
@@ -277,6 +303,7 @@ export class BlockStore {
     fingerprint?: string,
     waterLabels?: readonly (Uint16Array | undefined)[],
     previous?: BlockStore,
+    snow: ReadonlyMap<number, number> = new Map(),
   ) {
     this.worldId = base.worldId;
     this.epoch = base.epoch;
@@ -296,6 +323,7 @@ export class BlockStore {
     const air = airFingerprint();
     this.#fingerprints = fingerprints ?? chunks.map((c) => c?.fingerprint ?? air);
     this.water = water;
+    this.#snow = snow;
     this.#fingerprint = fingerprint;
     this.#waterLabels = waterLabels;
     if (previous && this.plants === previous.plants) {
@@ -367,7 +395,38 @@ export class BlockStore {
    * hashes every chunk slot, so read it only where a summary is compared.
    */
   get fingerprint(): string {
-    return (this.#fingerprint ??= worldFingerprint(this.#fingerprints, this.water, this.props, this.plants));
+    return (this.#fingerprint ??= worldFingerprint(this.#fingerprints, this.water, this.props, this.plants, this.#snowColumns()));
+  }
+
+  /**
+   * The snow cover level, 0 (bare), 1 (dusting) or 2 (deep), of the 4 x 4 column patch holding
+   * block column (x, z). 0 outside the volume.
+   */
+  snowLevel(x: number, z: number): 0 | 1 | 2 {
+    const s = this.volume.size;
+    if (!(x >= 0 && z >= 0 && x < s.x && z < s.z)) return 0;
+    return (this.#snow.get(snowKey(Math.floor(x), Math.floor(z))) ?? 0) as 0 | 1 | 2;
+  }
+
+  /** The snowy patches in the world fingerprint's order: ascending by z, then x. */
+  #snowColumns(): SnowColumn[] {
+    return (this.#snowList ??= [...this.#snow].sort((a, b) => a[0] - b[0])
+      .map(([k, level]) => ({ x: (k % SNOW_STRIDE) * 4, z: Math.floor(k / SNOW_STRIDE) * 4, level })));
+  }
+
+  /** Chunk indices of every layer of the chunk column holding block column (x, z). */
+  #snowChunks(x: number, z: number, into: Set<number>): void {
+    for (let cy = 0; cy < this.chunkGrid.y; cy++) into.add(this.chunkIndex(x >> 4, cy, z >> 4));
+  }
+
+  /** Indices, ascending, of the chunks holding a patch whose snow level differs from `next`'s. Same volume only. */
+  changedSnow(next: BlockStore): number[] {
+    const out = new Set<number>();
+    for (const key of new Set([...this.#snow.keys(), ...next.#snow.keys()])) {
+      if (this.#snow.get(key) === next.#snow.get(key)) continue;
+      this.#snowChunks((key % SNOW_STRIDE) * 4, Math.floor(key / SNOW_STRIDE) * 4, out);
+    }
+    return [...out].sort((a, b) => a - b);
   }
 
   /**
@@ -444,6 +503,8 @@ export class BlockStore {
       undefined,
       world.fingerprint, // verifyingWorld recomputed it
       verified.waterLabels,
+      undefined,
+      new Map((world.snow ?? []).map((p) => [snowKey(p.x, p.z), p.level])),
     );
   }
 
@@ -687,6 +748,29 @@ export class BlockStore {
       throw new BlockMismatchError("Missing removal of adopted plant");
     }
 
+    // Snow cover: each patch sets its level; a patch whose level does not change names no chunk.
+    let snow = this.#snow;
+    const snowChunks = new Set<number>();
+    if (change.snow !== undefined && change.snow.length > 0) {
+      const own = new Map(this.#snow);
+      const s = this.volume.size;
+      let last = -1;
+      change.snow.forEach((p, k) => {
+        if (!Number.isInteger(p.x) || !Number.isInteger(p.z) || p.x % 4 !== 0 || p.z % 4 !== 0 || p.x < 0 || p.z < 0 || p.x >= s.x || p.z >= s.z) {
+          throw new BlockMismatchError(`snow ${k}: patch (${p.x},${p.z}) is not a multiple of 4 inside the ${s.x}x${s.z} columns of the volume`);
+        }
+        if (p.level !== 0 && p.level !== 1 && p.level !== 2) throw new BlockMismatchError(`snow ${k}: level ${p.level} is not 0, 1 or 2`);
+        const key = snowKey(p.x, p.z);
+        if (key <= last) throw new BlockMismatchError(`snow ${k}: patch (${p.x},${p.z}) is not after the one before it in z then x order`);
+        last = key;
+        if ((own.get(key) ?? 0) === p.level) return;
+        if (p.level === 0) own.delete(key);
+        else own.set(key, p.level);
+        this.#snowChunks(p.x, p.z, snowChunks);
+      });
+      if (snowChunks.size > 0) snow = own;
+    }
+
     changed.sort((a, b) => a - b);
     const store = new BlockStore(
       {
@@ -707,6 +791,7 @@ export class BlockStore {
       undefined,
       undefined,
       this,
+      snow,
     );
     return {
       store,
@@ -715,6 +800,7 @@ export class BlockStore {
       changedCells: [...written.values()],
       cellBodies,
       changedScenery: scenery.sort(byId),
+      changedSnow: [...snowChunks].sort((a, b) => a - b),
     };
   }
 

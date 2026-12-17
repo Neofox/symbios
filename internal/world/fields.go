@@ -26,6 +26,11 @@ type FieldSample struct {
 	TempDeciC, Nutrients                                 int64
 	LightPermille, DepthMM, FilmML                       int64
 	WaterRemainderUL, GroundRemainderUL, FilmRemainderUL int64
+	// SnowMM is the snowpack resting on the bed in whole millimetres of water
+	// (snow not yet applied to the bed is not counted); Frozen is the zone's
+	// frozen state (zoneFrozen), false for a bed with no soil.
+	SnowMM int64
+	Frozen bool
 }
 
 // ExposureDepthMM includes waiting films for roots and shading. DepthMM
@@ -288,6 +293,10 @@ func (s *State) FieldAt(bed Cell) (FieldSample, bool) {
 		out.HasSoil = true
 		out.WaterRemainderUL = z.WaterRemainderUL
 		out.WaterML, out.CapacityML, out.Nutrients, out.TempDeciC = z.WaterML, z.capacityML, z.Nutrients, z.TempDeciC
+		out.Frozen = s.zoneFrozen(z)
+	}
+	if j, ok := slices.BinarySearchFunc(p.Snow, bed, compareSnow); ok {
+		out.SnowMM = p.Snow[j].ML / columnMLPerMM
 	}
 	if j, ok := slices.BinarySearchFunc(p.Beds, bed, compareBalance); ok {
 		out.FilmML += p.Beds[j].FilmML

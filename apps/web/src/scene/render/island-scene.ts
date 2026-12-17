@@ -555,7 +555,7 @@ export class IslandScene {
     if (lab) this.#labTime += effectsDt * 1000;
     if (!this.#rain) {
       this.#rain = createRain();
-      this.scene.add(this.#rain.lines);
+      this.scene.add(this.#rain.lines, this.#rain.flakes);
     }
     const weather = this.ready && d?.info.phase === "live" && d.store.epoch === this.ground?.store.epoch ? env : undefined;
     this.#rain.update((lab ? this.#labTime : now) / 1000, this.rig.cur, weather, this.ground);

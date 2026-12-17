@@ -13,6 +13,7 @@ import {
   type BlockWorld,
   type WaterBody,
 } from "@symbios/contracts";
+import vectors from "../../../../../tests/contracts/testdata/block-vectors.json" with { type: "json" };
 import { PerspectiveCamera } from "three";
 import { describe, expect, it } from "vitest";
 import fieldManifest from "../../../../../worlds/fieldlab/manifest.json" with { type: "json" };
@@ -1191,4 +1192,79 @@ it("keeps dyed plank and yellow tile distinct from plain building blocks at both
     const tops = [...quads([mesh], d.origin)].filter(q => q.face === TOP);
     expect(new Set(tops.map(q => hexOf(LOOKS.tones[q.tone]!))).size).toBeGreaterThanOrEqual(slugs.length);
   }
+});
+
+// ---- snow cover ----
+
+describe("snow tint", () => {
+  const snowCase = (vectors.worldCases as unknown as { name: string; world: unknown; rulesVolume: BlockWorld["volume"] }[]).find((c) => c.name.startsWith("format 3"))!;
+  const rules = (): BlockRules => ({ ...islandRules(), volume: structuredClone(snowCase.rulesVolume) });
+  const snowy = BlockStore.fromFull(parse("BlockWorld", snowCase.world), rules());
+  const bare = snowy.applyChange({ cells: [], wet: [], bodies: [], removedBodies: [], chunks: [], scenery: [],
+    snow: [{ x: 0, z: 0, level: 0 }, { x: 4, z: 0, level: 0 }, { x: 0, z: 4, level: 0 }, { x: 28, z: 28, level: 0 }] }, 1).store;
+  const TOP_FACE = 2;
+
+  /** Top quads of the whole volume with their patch's snow level and colour residual per level of tint. */
+  function topQuads(store: BlockStore, far: boolean) {
+    const out: { level: number; consistency: Record<0 | 1 | 2, number>; colors: number[]; quad: number }[] = [];
+    const v = store.volume;
+    for (let i = 0; i < store.chunkCount; i++) {
+      const m = meshChunk(store, i, LOOKS)[far ? "coarse" : "fine"];
+      for (let q = 0; q < m.quadCount; q++) {
+        if (m.faces[q] !== TOP_FACE) continue;
+        const cx = (m.positions[q * 12]! + m.positions[q * 12 + 6]!) / 2, cz = (m.positions[q * 12 + 2]! + m.positions[q * 12 + 8]!) / 2;
+        const level = store.snowLevel(Math.floor((cx - v.origin.x) / v.blockMeters), Math.floor((cz - v.origin.z) / v.blockMeters));
+        const lin = [0, 1, 2].map((c) => LOOKS.toneLinear[m.tones[q]! * 3 + c]!);
+        const colors = Array.from(m.colors.subarray(q * 12, q * 12 + 3));
+        // The shade s a tint t would imply on each channel; a right tint gives one s on all three.
+        const spread = (t: number) => {
+          const s = colors.map((c, k) => c / (lin[k]! + (1 - lin[k]!) * t));
+          return Math.max(...s) - Math.min(...s);
+        };
+        out.push({ level, consistency: { 0: spread(0), 1: spread(0.5), 2: spread(1) }, colors, quad: q });
+      }
+    }
+    return out;
+  }
+
+  for (const far of [false, true]) {
+    it(`tints top faces by their patch's level, half white at level 1 and white at level 2 (${far ? "far" : "near"})`, () => {
+      const quads = topQuads(snowy, far);
+      for (const level of [0, 1, 2] as const) {
+        const own = quads.filter((q) => q.level === level);
+        expect(own.length, `level ${level}`).toBeGreaterThan(0);
+        for (const q of own) expect(q.consistency[level], `level ${level}`).toBeLessThan(1e-5);
+      }
+      // Full white: the three channels are equal, and the untinted tones are not.
+      for (const q of quads.filter((q) => q.level === 2)) expect(Math.max(...q.colors) - Math.min(...q.colors)).toBeLessThan(1e-6);
+      expect(quads.some((q) => q.level === 1 && q.consistency[0] > 1e-3)).toBe(true);
+      // The same world without snow draws every top untinted.
+      for (const q of topQuads(bare, far)) expect(q.consistency[0]).toBeLessThan(1e-5);
+    });
+  }
+
+  it("tints top faces only: sides and undersides keep their tone", () => {
+    for (let i = 0; i < snowy.chunkCount; i++) {
+      const a = meshChunk(snowy, i, LOOKS).fine, b = meshChunk(bare, i, LOOKS).fine;
+      const sides = (m: BlockMesh) => Array.from({ length: m.quadCount }, (_, q) => q).filter((q) => m.faces[q] !== TOP_FACE)
+        .map((q) => [m.faces[q], ...m.positions.subarray(q * 12, q * 12 + 12), ...m.colors.subarray(q * 12, q * 12 + 12)].join());
+      expect(sides(a).sort()).toEqual(sides(b).sort());
+    }
+  });
+
+  it("does not merge a snowy top with a bare one, and leaves a bare world's mesh unchanged", () => {
+    const quads = topQuads(snowy, false);
+    for (const level of [1, 2]) expect(quads.filter((q) => q.level === level).length).toBeGreaterThan(0);
+    // No quad straddles two levels: each was classified by its centre, and a straddler would fail the tint check above.
+    expect(topQuads(bare, false).every((q) => q.level === 0)).toBe(true);
+  });
+
+  it("remeshes the chunk columns whose snow changed, and only those", () => {
+    const store = new Dense({ x: 48, y: 48, z: 48 }).box(0, 0, 0, 47, 20, 47, "stone").store();
+    const ci = (x: number, y: number, z: number) => store.chunkIndex(x, y, z);
+    expect(dirtyChunks(store, { changedChunks: [], changedCells: [], changedSnow: [ci(2, 0, 1), ci(2, 1, 1)] })).toEqual([ci(2, 0, 1), ci(2, 1, 1)]);
+    expect(dirtyChunks(store, { changedChunks: [], changedCells: undefined, changedSnow: [ci(1, 1, 1)] }))
+      .toEqual([ci(1, 1, 1)]);
+    expect(dirtyChunks(store, { changedChunks: [ci(0, 0, 0)], changedCells: [{ x: 0, y: 0, z: 0 }] })).toEqual([ci(0, 0, 0)]);
+  });
 });

@@ -11,7 +11,7 @@
 // - everything touching the ground stays inside the footprint; trunks are
 //   buried 3 voxels so they sit on stepped terrain.
 import type { BuildContext, BuildResult } from "../../../apps/web/src/scene/voxel/asset.ts";
-import { Vol, type V3 } from "./kit.ts";
+import { Vol, type LPaint, type V3 } from "./kit.ts";
 
 export type Lobe = [V3, V3];
 
@@ -98,18 +98,57 @@ export function groovedBark(ctx: BuildContext, seed: number, grooves = 6, mossTo
  * when the canopy covers it and `margin` voxels around it on all six axes.
  */
 export function hideInside(wood: Vol, canopy: Vol, margin = 2): void {
-  const leafy = (x: number, y: number, z: number) => canopy.get(x, y, z) !== 0;
+  const buried = buriedBy(canopy, margin);
   wood.each((x, y, z) =>
+    buried(x, y, z)
+      ? 0
+      : -1,
+  );
+}
+
+/** Whether a voxel sits deep enough inside `canopy` for hideInside to clear it. */
+function buriedBy(canopy: Vol, margin: number): (x: number, y: number, z: number) => boolean {
+  const leafy = (x: number, y: number, z: number) => canopy.get(x, y, z) !== 0;
+  return (x, y, z) =>
     leafy(x, y, z) &&
     leafy(x + margin, y, z) &&
     leafy(x - margin, y, z) &&
     leafy(x, y + margin, z) &&
     leafy(x, y - margin, z) &&
     leafy(x, y, z + margin) &&
-    leafy(x, y, z - margin)
-      ? 0
-      : -1,
-  );
+    leafy(x, y, z - margin);
+}
+
+/**
+ * The wood hideInside(wood, canopy, margin) is about to clear, as a volume of the canopy's size: the
+ * limbs a leafless tree shows. Call it before hideInside. The leafless variants of the broadleaf
+ * trees draw it as their `branches` part, so no hole is left where the crown used to hide the wood.
+ */
+export function buriedWood(ctx: BuildContext, wood: Vol, canopy: Vol, margin = 2): Vol {
+  const out = new Vol(ctx, canopy.min, canopy.max);
+  const buried = buriedBy(canopy, margin);
+  wood.each((x, y, z, c) => {
+    if (buried(x, y, z)) out.set(x, y, z, c);
+    return -1;
+  });
+  return out;
+}
+
+/**
+ * A leafless crown's twigs: from each lobe of the lost canopy, a bough from near the stem to the
+ * lobe's centre, and a fan of short twigs through it. Hash-driven, so a bare tree is the same
+ * every build and the stateful generators of the leafy tree are never touched.
+ */
+export function bareCrown(ctx: BuildContext, branches: Vol, lobes: Lobe[], bark: LPaint, seed: number, radius = 1.1, fan = 3): void {
+  lobes.forEach(([[cx, cy, cz], [rx, ry, rz]], i) => {
+    branches.line([cx * 0.3, cy - ry * 0.8, cz * 0.3], [cx, cy, cz], radius, bark);
+    for (let k = 0; k < fan; k++) {
+      const a = ctx.hash3(i, k, 0, seed) * Math.PI * 2;
+      const up = 0.15 + ctx.hash3(i, k, 1, seed) * 0.55;
+      const reach = 0.55 + ctx.hash3(i, k, 2, seed) * 0.4;
+      branches.line([cx, cy, cz], [cx + Math.cos(a) * rx * reach, cy + ry * up, cz + Math.sin(a) * rz * reach], radius * 0.7, bark);
+    }
+  });
 }
 
 /** A vertical cylinder rasterised on a coarse plan grid (`step` voxels) for broad, chunky facets. */
@@ -165,9 +204,10 @@ export function glowcap(ctx: BuildContext, v: Vol, x: number, z: number, size: n
  * An autumn birch: a slender white trunk with dark dashes that runs up
  * through an airy golden canopy of separate clumps on short upswept branches,
  * a few clumps trailing down like weeping twigs. `s` scales the whole tree
- * (1 is about 6 m).
+ * (1 is about 6 m). `bare` builds the leafless winter tree: the trunk, and a `branches` part of
+ * the limbs the crown hid plus bare twigs, with no canopy.
  */
-export function birch(ctx: BuildContext, seed: number, s: number): BuildResult {
+export function birch(ctx: BuildContext, seed: number, s: number, bare = false): BuildResult {
   const c = ctx.c;
   const r = ctx.rng(seed);
   const H = Math.round(96 * s);
@@ -253,14 +293,22 @@ export function birch(ctx: BuildContext, seed: number, s: number): BuildResult {
     },
     seed + 5,
   );
+  const branches = bare ? buriedWood(ctx, trunk, canopy) : undefined;
   hideInside(trunk, canopy);
+  if (branches) {
+    bareCrown(ctx, branches, lobes, bark, seed + 12, 0.9);
+    return { parts: [trunk.part("trunk"), branches.part("branches", {}, [0, 0, 0])] };
+  }
   return { parts: [trunk.part("trunk"), canopy.part("canopy", { sway: { fromY: 0, ramp: H + 6 - y0 } }, [0, 0, 0])] };
 }
 
 // ---------------------------------------------------------------- maple
 
-/** An autumn maple: a stout flared trunk, four thick limbs and a broad round canopy of red and orange clumps. */
-export function maple(ctx: BuildContext, seed: number): BuildResult {
+/**
+ * An autumn maple: a stout flared trunk, four thick limbs and a broad round canopy of red and orange
+ * clumps. `bare` builds the leafless tree: the trunk and a `branches` part, no canopy.
+ */
+export function maple(ctx: BuildContext, seed: number, bare = false): BuildResult {
   const r = ctx.rng(seed);
   const bark = groovedBark(ctx, seed, 7, 10);
   const trunk = new Vol(ctx, [-20, -3, -20], [20, 64, 20]);
@@ -302,16 +350,25 @@ export function maple(ctx: BuildContext, seed: number): BuildResult {
     0.22,
     0.25,
   );
+  const branches = bare ? buriedWood(ctx, trunk, canopy) : undefined;
   hideInside(trunk, canopy);
   // Fallen leaves at the foot, inside the footprint.
   litter(ctx, trunk, ["leaf.litter_red", "leaf.litter_orange", "leaf.litter_red"], seed + 6, 5.5, 8, 8, 9);
+  if (branches) {
+    bareCrown(ctx, branches, lobes, bark, seed + 12, 1.6);
+    return { parts: [trunk.part("trunk"), branches.part("branches", {}, [0, 0, 0])] };
+  }
   return { parts: [trunk.part("trunk"), canopy.part("canopy", { sway: { fromY: 0, ramp: 60 } }, [0, 0, 0])] };
 }
 
 // ---------------------------------------------------------------- apple
 
-/** An orchard apple tree: a short twisted trunk forking low, a wide domed canopy, red fruit on its surface and a few blossoms. */
-export function appleTree(ctx: BuildContext, seed: number): BuildResult {
+/**
+ * An orchard apple tree: a short twisted trunk forking low, a wide domed canopy, red fruit on its
+ * surface and a few blossoms. `bare` builds the leafless tree: the trunk and a `branches` part, no
+ * canopy, fruit or windfalls.
+ */
+export function appleTree(ctx: BuildContext, seed: number, bare = false): BuildResult {
   const c = ctx.c;
   const r = ctx.rng(seed);
   const bark = groovedBark(ctx, seed, 4, 0);
@@ -355,7 +412,12 @@ export function appleTree(ctx: BuildContext, seed: number): BuildResult {
     0.22,
     0.25,
   );
+  const branches = bare ? buriedWood(ctx, trunk, canopy) : undefined;
   hideInside(trunk, canopy);
+  if (branches) {
+    bareCrown(ctx, branches, lobes, bark, seed + 12, 1.3);
+    return { parts: [trunk.part("trunk"), branches.part("branches", {}, [0, 0, 0])] };
+  }
   // Apples: 3-voxel fruit hanging on the sides of the canopy, each in the
   // empty macro cell beside a leaf clump and flush against it. Filling most of
   // a 4-voxel cell keeps the red dots at the 4× LOD as well.

@@ -425,6 +425,40 @@ describe("BlockSync: scenery", () => {
     expect(h.sync.status).toMatchObject({ state: "live", eventCursor: 9, blockRevision: 9 });
   });
 
+  it("follows snow cover and ice against the authority's world fingerprint without moving the block revision", async () => {
+    const h = harness();
+    await h.live();
+    h.send(h.authority.snowEvent(9, [{ x: 28, z: 0, level: 1 }, { x: 4, z: 8, level: 2 }]));
+    const snow = h.published.at(-1)!;
+    expect(snow).toMatchObject({ kind: "edit", changedChunks: [], changedBodies: [], changedCells: [], changedScenery: [] });
+    expect(snow.changedSnow).toEqual([0, 1]);
+    expect([snow.store.snowLevel(5, 9), snow.store.snowLevel(29, 3), snow.store.snowLevel(8, 8)]).toEqual([2, 1, 0]);
+    h.heartbeat(); // block revision 0 (only blocks_changed stamps it), fingerprint with snow
+    expect(h.downloads).toHaveLength(1);
+    expect(h.sync.status).toMatchObject({ state: "live", eventCursor: 9, blockRevision: 0 });
+    const pool = h.authority.water.find((b) => b.id === "wb_pool")!;
+    h.send(h.commit(10, { cause: "ice", bodies: [{ ...pool, frozen: true }] }));
+    const ice = h.published.at(-1)!;
+    expect(ice).toMatchObject({ kind: "edit", changedChunks: [], changedBodies: ["wb_pool"], changedSnow: [] });
+    expect(ice.store.waterBody("wb_pool")!.frozen).toBe(true);
+    h.heartbeat();
+    h.send(h.authority.snowEvent(11, [{ x: 4, z: 8, level: 0 }]));
+    h.heartbeat();
+    expect(h.downloads).toHaveLength(1);
+    expect(h.sync.status).toMatchObject({ state: "live", eventCursor: 11, blockRevision: 10 });
+    // A reload that finds different snow recolours the chunks it changed.
+    h.authority.snow = [...h.authority.snow, { x: 0, z: 28, level: 1 }];
+    h.heartbeat();
+    expect(h.sync.status.state).toBe("resyncing");
+    expect(h.downloads).toHaveLength(2);
+    h.serve();
+    await flush();
+    const reload = h.published.at(-1)!;
+    expect(reload.kind).toBe("reload");
+    expect(reload.changedSnow).toEqual([2]);
+    expect(reload.store.snowLevel(1, 29)).toBe(1);
+  });
+
   it("publishes a gather that changes only the count, and the next edit follows its store", async () => {
     const h = harness();
     await h.live();

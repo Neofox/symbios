@@ -25,6 +25,9 @@ import type { BlockPublication } from "./sync.ts";
 // - Coplanar faces merge greedily (voxel/mesher.ts rules) only where tone, lip, AO and wetness allow.
 // - Every drawn face of a wet cell (ChunkView.wet, plan 5, V4) is WET_SHADE of its dry colour. The
 //   face key's bit 28 carries the bit, so wet and dry faces never merge; tones are unchanged.
+// - A top face is tinted by its 4 x 4 column patch's snow cover (W2.1): half way to white at level
+//   1, white at level 2, before AO and wetness. The face key's bits 30 and 31 carry the level, so
+//   snowy and bare tops never merge; tone ids are unchanged, only the vertex colour moves.
 // - The near level bakes corner AO; the far level drops AO and coarsens top patches to 4 x 4 blocks.
 //   Both levels cover exactly the same block faces, so switching never changes the silhouette.
 // - Every normal is axis-aligned and every quad winds counter-clockwise seen from outside. Quads
@@ -58,6 +61,9 @@ const MAX_TONES = 1024; // tone ids fit 10 bits of a face key
 const NO_AO = 0xff; // all four corners unoccluded
 const WET_KEY = 1 << 28; // a face key's wet bit: the face's cell is wet
 const INLAY_KEY = 1 << 29; // the second tone is an inlay instead of a lip
+const SNOW_SHIFT = 30; // a top face key's bits 30 and 31: the snow cover level (0, 1 or 2)
+/** How far toward white a top face is mixed, by snow level. */
+const SNOW_TINT = [0, 0.5, 1] as const;
 
 // ---------------------------------------------------------------------------------------------
 // Looks
@@ -249,12 +255,17 @@ class Quads {
    * Appends one quad. `c` holds the four corners (x y z each) in winding order, `s` their shades;
    * `flip` starts the quad at its second corner so the implicit split takes the other diagonal.
    */
-  push(c: Float64Array, s: Float64Array, flip: boolean, tone: number, face: number, linear: Float32Array): void {
+  push(c: Float64Array, s: Float64Array, flip: boolean, tone: number, face: number, linear: Float32Array, tint = 0): void {
     if (this.n === this.tone.length) this.#grow();
     const q = this.n++;
     this.tone[q] = tone;
     this.face[q] = face;
-    const r = linear[tone * 3]!, g = linear[tone * 3 + 1]!, b = linear[tone * 3 + 2]!;
+    let r = linear[tone * 3]!, g = linear[tone * 3 + 1]!, b = linear[tone * 3 + 2]!;
+    if (tint !== 0) {
+      r += (1 - r) * tint;
+      g += (1 - g) * tint;
+      b += (1 - b) * tint;
+    }
     const bd = this.bounds;
     for (let k = 0; k < 4; k++) {
       const src = (flip ? (k + 1) & 3 : k) * 3;
@@ -380,8 +391,10 @@ export function meshChunk(store: BlockStore, index: number, looks: BlockLooks): 
           const cell = i * CS[d]! + j * CS[u]! + k * CS[w]!;
           const wetKey = wet !== null && ((wet[cell >> 3]! >> (cell & 7)) & 1) === 1 ? WET_KEY : 0;
           const inlay = f === BOTTOM ? 0 : looks.diamond[mat]!;
-          fineMask[m] = (inlay || (fineTone | (lip << 10))) | (ao << 20) | wetKey;
-          coarseMask[m] = coarseTone | (lip << 10) | (NO_AO << 20) | wetKey;
+          // +y: u is z, v is x, so the face's block column is (bx0 + k, bz0 + j).
+          const snowKey = f === TOP ? store.snowLevel(bx0 + k, bz0 + j) << SNOW_SHIFT : 0;
+          fineMask[m] = (inlay || (fineTone | (lip << 10))) | (ao << 20) | wetKey | snowKey;
+          coarseMask[m] = coarseTone | (lip << 10) | (NO_AO << 20) | wetKey | snowKey;
         }
       if (!any) continue;
       const emit = (level: Quads) => (j: number, k: number, du: number, dv: number, key: number) =>
@@ -439,6 +452,7 @@ function emitFace(
   const ao = (key >>> 20) & 0xff;
   const a0 = ao & 3, a1 = (ao >> 2) & 3, a2 = (ao >> 4) & 3, a3 = (ao >> 6) & 3;
   const wet = (key & WET_KEY) !== 0 ? WET_SHADE : 1;
+  const tint = SNOW_TINT[(key >>> SNOW_SHIFT) & 3]!;
   const plane = base[d]! + (i + (FACE_SIGN[f]! > 0 ? 1 : 0)) * bm;
   const u0 = base[u]! + j * bm, u1 = u0 + du * bm;
   const v0 = base[v]! + k * bm, v1 = v0 + dv * bm;
@@ -458,7 +472,7 @@ function emitFace(
   shades[3] = AO[a3]! * wet;
   const flip = flipsDiagonal(a0, a1, a2, a3);
   if (accent === 0) {
-    level.push(corner, shades, flip, tone, f, lin);
+    level.push(corner, shades, flip, tone, f, lin, tint);
     return;
   }
   if (key & INLAY_KEY) {
@@ -476,7 +490,7 @@ function emitFace(
       vertex(1, x1, bottom);
       vertex(2, x1, top);
       vertex(3, x0, top);
-      level.push(split, splitShades, flip, inlay ? accent : tone, f, lin);
+      level.push(split, splitShades, flip, inlay ? accent : tone, f, lin, tint);
     }
     return;
   }
@@ -617,10 +631,11 @@ function gather(store: BlockStore, looks: BlockLooks, cx: number, cy: number, cz
 /**
  * The chunks to remesh after a change, ascending. With the cells a change wrote, every chunk whose
  * one-cell halo holds a written cell (diagonal neighbours included, for AO); without them, as for
- * a whole-chunk replacement, every changed chunk's one-chunk neighbourhood.
+ * a whole-chunk replacement, every changed chunk's one-chunk neighbourhood. The chunks whose snow
+ * tint changed (`changedSnow`) are remeshed as they are: a tint reads no neighbour.
  */
-export function dirtyChunks(store: BlockStore, change: Pick<BlockPublication, "changedChunks" | "changedCells">): number[] {
-  const out = new Set<number>();
+export function dirtyChunks(store: BlockStore, change: Pick<BlockPublication, "changedChunks" | "changedCells" | "changedSnow">): number[] {
+  const out = new Set<number>(change.changedSnow);
   const g = store.chunkGrid;
   const s = store.volume.size;
   const span = (lo: number, hi: number, cells: number, chunks: number, f: (c: number) => void) => {
@@ -674,7 +689,7 @@ export interface BlockRegionsOptions {
 }
 
 /** The part of a publication the regions read. */
-export type RegionPublication = Pick<BlockPublication, "kind" | "store" | "previous" | "changedChunks" | "changedCells">;
+export type RegionPublication = Pick<BlockPublication, "kind" | "store" | "previous" | "changedChunks" | "changedCells" | "changedSnow">;
 
 const clock = (): number => (typeof performance === "undefined" ? Date.now() : performance.now());
 
