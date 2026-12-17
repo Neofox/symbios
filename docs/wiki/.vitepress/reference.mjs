@@ -85,6 +85,7 @@ const resilience = [
 ]
 const sources = [
   ...resilience.map(([file]) => file),
+  'docs/adr/0021-post-w6-corrections.md',
   'internal/world/workshop.go', 'internal/world/workshop_observe.go', 'internal/world/craft_offer.go',
   'internal/world/work_light.go', 'internal/world/garden.go', 'internal/world/water_action.go',
   'cmd/worldlab/workshop.go', 'scripts/examples/workshop.json',

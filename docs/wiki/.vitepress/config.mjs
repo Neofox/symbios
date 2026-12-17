@@ -1,6 +1,8 @@
 import { fileURLToPath } from 'node:url'
 import { refreshReference, sourceLinks, watchReference } from './reference.mjs'
 
+const site = process.env.WIKI_URL?.replace(/\/$/, '')
+const base = site ? new URL(site).pathname.replace(/\/$/, '') + '/' : '/'
 const root = fileURLToPath(new URL('../../../', import.meta.url))
 const three = root + 'apps/web/node_modules/three/'
 const guide = [['Overview', '/'], ['Roadmap', '/roadmap'], ['World Lab', '/lab'], ['Architecture', '/architecture']]
@@ -11,7 +13,14 @@ refreshReference(root)
 
 export default {
   title: 'Symbios',
-  head: [['link', { rel: 'icon', href: '/island.svg', type: 'image/svg+xml' }]],
+  base,
+  head: [
+    ['link', { rel: 'icon', href: base + 'island.svg', type: 'image/svg+xml' }],
+    ...(site ? [
+      ['meta', { property: 'og:image', content: site + '/symbios-social-preview.jpg' }],
+      ['meta', { name: 'twitter:card', content: 'summary_large_image' }]
+    ] : [])
+  ],
   description: 'An illustrated field guide to Genesis Island and the systems that run it.',
   appearance: false,
   srcExclude: ['components/**', 'public/**', '.generated/**'],

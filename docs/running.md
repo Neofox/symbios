@@ -1,0 +1,210 @@
+# Running Symbios
+
+Run these commands from the repository root. For a first visit, follow the [quickstart](../README.md#quickstart).
+
+[Setup](#setup) · [Storage](#storage) · [Scripts](#scripts) · [Workshop](#building-a-workshop) · [World Lab](#private-world-lab) · [Tests](#tests-and-checks) · [Field guide](#field-guide) · [Code map](#project-layout)
+
+## Setup
+
+[mise](https://mise.jdx.dev/) provisions Go, Node and pnpm from `mise.toml`. The in-memory runtime and World Lab work without Docker. The bundled PostgreSQL service runs in Docker.
+
+```sh
+mise install
+mise exec -- pnpm install --frozen-lockfile
+mise exec -- go mod download
+```
+
+For a live observer, start the runtime and Vite in separate terminals. Open [the island](http://127.0.0.1:5173/). A fresh shell with no store or database settings starts a temporary world. The standalone mind service is optional.
+
+```sh
+mise exec -- go run ./cmd/runtime
+```
+
+```sh
+mise exec -- pnpm --filter @symbios/web dev
+```
+
+| Service | Address |
+| --- | --- |
+| Go runtime | `127.0.0.1:8080` |
+| Mind | `127.0.0.1:8090` |
+| Web observer (Vite dev) | `127.0.0.1:5173` |
+| PostgreSQL (Docker Compose) | `127.0.0.1:5432` |
+
+Genesis Island (`worlds/island`) has 512 × 80 × 512 half-metre blocks and 40 materials. The smaller Field garden (`worlds/fieldlab`) supplies the seed data for controlled World Lab layouts. The seasons lab (`worlds/seasonlab`) is a small World Lab world with four seasons and winter switched on. On the installed island winter stays off until its redesign.
+
+## Storage
+
+**Use a fresh store** after a change to the bundle, schedule, protocol or checkpoint format. Keep old saves with their matching runtime and bundle. The current build uses [checkpoint 18](adr/0022-four-seasons.md#versions), block format 3 and protocol 9.1.0, with weather law 2, rain law 3, soil law 5, liquids law 9, vegetation law 4 and actions law 8. See the [compatibility policy](../contracts/README.md#compatibility-policy).
+
+To use local PostgreSQL, copy `.env.example` to a new `.env` if needed, configure the local password and start the database with `docker compose -f infra/compose.yaml --env-file .env up -d`. Set `SYMBIOS_DATABASE_URL` in the runtime shell to a fresh database before launching Go. Each running world uses one dedicated PostgreSQL writer connection in addition to the read pool. Keep credentials out of Git.
+
+For a durable file store, start with a fresh directory and leave `SYMBIOS_DATABASE_URL` unset. The checkpoint interval accepts 1–600 ticks. At 10 Hz the default of 10 saves once a second. A 600-tick interval saves once a minute and reduces serialized checkpoint traffic by a factor of 60 at equal snapshot size. A restart can then replay up to 599 ticks of journaled history. Quiet ticks after the last durable record can be lost on a crash. The file store retains the newest three `checkpoints/<tick>.ckpt` files under the world ID and keeps its `journal.jsonl`.
+
+```sh
+mkdir -p .data
+store="$(mktemp -d .data/island-store.XXXXXX)"
+echo "$store"
+SYMBIOS_STORE=file SYMBIOS_STORE_DIR="$store" \
+  SYMBIOS_CHECKPOINT_EVERY_TICKS=600 mise exec -- go run ./cmd/runtime
+```
+
+Reuse that directory on subsequent restarts. If startup finds a legacy `.json` checkpoint, even alongside `.ckpt` files, it stops before journal repair or cleanup. Preserve the directory and start with a new empty one. For a damaged journal, keep the entire store intact for investigation. [Checkpoint and restart measurements](superpowers/evidence/2026-12-15-checkpoint-15/stores.md)
+
+## Scripts
+
+Run one script per fresh world. The [prospecting walk](reviews/2026-12-14-geology.md#watch-the-cut) ends by recovering the mosaic.
+
+```sh
+SYMBIOS_STORE=memory SYMBIOS_COMMAND_FILE=scripts/examples/prospect.json mise exec -- go run ./cmd/runtime
+SYMBIOS_STORE=memory SYMBIOS_COMMAND_FILE=scripts/examples/walk-to-oak.json mise exec -- go run ./cmd/runtime
+SYMBIOS_STORE=memory SYMBIOS_COMMAND_FILE=scripts/examples/dig-and-build.json mise exec -- go run ./cmd/runtime
+```
+
+While the simulation runs, inspect the [snapshot](http://127.0.0.1:8080/v1/worlds/wld_island/snapshot) and [event stream](http://127.0.0.1:8080/v1/worlds/wld_island/events?after=0).
+
+## Building a workshop
+
+The [short script](../scripts/examples/workshop.json) gathers materials, crafts a knife, builds a workbench and makes a stool to rest on. Its 17 commands exercise the first chain. The Lab test also checks the missing knife and bench cases.
+
+```sh
+mise exec -- go test -count=1 -run '^TestWorkshop(Script|Smoke)$' ./cmd/runtime ./cmd/worldlab
+SYMBIOS_STORE=memory SYMBIOS_COMMAND_FILE=scripts/examples/workshop.json mise exec -- go run ./cmd/runtime
+```
+
+For all fourteen chains, run the [297 recorded commands](superpowers/evidence/2026-12-15-w6/commands.jsonl) with the private Lab. The full verifier replays from spawn and checks each saved interval. Look for exit code zero and `verified 14 chains from spawn, 65 windows, cursor=11843`. The [trial record](superpowers/evidence/2026-12-15-w6/trip.md#reproduce-and-verify) includes a fresh survey and the final hash.
+
+```sh
+out=$(mktemp -d)
+mise exec -- go build -o "$out/worldlab" ./cmd/worldlab
+"$out/worldlab" workshop -seed 20261207 -commands docs/superpowers/evidence/2026-12-15-w6/commands.jsonl -out "$out/trip"
+"$out/worldlab" verify-workshop -out "$out/trip"
+```
+
+For a quick partial replay, window 36 checks the one tick when the kiln becomes ready. To watch the recording, start the server in the same shell. Run the web command in a second terminal and open the [private viewer](http://127.0.0.1:5174/?stream=lab&quality=high&dpr=1&inspection=0). Seek to `72627` and play at 1×. The [shot list](superpowers/evidence/2026-12-15-w6/viewer.md) identifies the loom placement and return for the same load.
+
+```sh
+"$out/worldlab" verify-workshop -out "$out/trip" -window 36
+"$out/worldlab" view -case workshop -results "$out/trip"
+```
+
+```sh
+mise exec -- pnpm --filter @symbios/web dev --config src/scene/dev/lab.vite.ts --port 5174
+```
+
+## Private World Lab
+
+The [walkthrough](https://neofox.github.io/symbios/lab.html) covers the control run, an 8 L pond that dries out and refills, and a probe under a bridge. Switch between irrigation runs to compare the same bed at the same tick.
+
+To repeat the [crop walk](superpowers/evidence/2026-12-15-pre-w6/walk.md) from the repository root, run the headless trial. It checks each harvest against the plant’s stock and repeats the end of the walk from a save made during the first gather. Look for `resume=true checkpoint=610` and `verified end=2100 cursor=43`.
+
+```sh
+mise exec -- go run ./cmd/worldlab geology -case crops -seed 20261207
+```
+
+In separate terminals, start the lab and its local viewer from the repository root.
+
+```sh
+mise exec -- go run ./cmd/worldlab view -case irrigation -arm treatment
+```
+
+```sh
+mise exec -- pnpm --filter @symbios/web dev --config src/scene/dev/lab.vite.ts --port 5174
+```
+
+Open the [3D lab](http://127.0.0.1:5174/?stream=lab&quality=balanced), go to tick 72,000 and select the carrot bed at block (19, 3, 7). To inspect natural weather instead, restart the lab with `-case island` and reconnect. The viewer reads `/v1/lab/start` and uses the private `/v1/lab/fields` socket. Recorded vegetation runs add `/v1/lab/vegetation` for charts. See the [headless weather and hydrology commands](superpowers/plans/2026-12-12-world-3-1-foundation.md#release-commands).
+
+To reproduce one climate from the [ground comparison](reviews/2026-12-14-ground-comparison.md#reproduce), allow about 5 GB in a fresh directory. Check for a zero exit and six `repeat=exact` lines. Each `forest` value reports the separate ecological result.
+
+```sh
+out=$(mktemp -d)
+mise exec -- go run ./cmd/worldlab geology -case ecology -seed 20261219 -out "$out/20261219"
+```
+
+To inspect a recorded lineage, stop the previous lab server and leave the viewer open. Run these commands from the root, then choose **Tools → Reconnect**. Use tick 5,640,000 on (18, 4, 10) for the first fruit and tick 6,954,000 on (20, 4, 8) for its offspring.
+
+```sh
+mkdir -p .data
+out="$(mktemp -d .data/w4.XXXXXXXX)"
+mise exec -- go build -o "$out/worldlab" ./cmd/worldlab
+"$out/worldlab" vegetation -case lineage -seed 20261208 -out "$out/check-lineage"
+"$out/worldlab" verify-vegetation -out "$out/check-lineage"
+"$out/worldlab" view -case lineage -arm seeded -seed 20261208 -results "$out/check-lineage/seeded"
+```
+
+For the current vegetation checks, run each case and use `verify-vegetation` as above. The [matched trials](reviews/2026-12-13-nutrients.md) used liquid law 4. See the [current drainage checks](reviews/2026-12-13-transport.md#reproduction) for commands and results.
+
+For a quick regression check against a recorded `forest-island` run, use `mise exec -- bash scripts/replay-forest-day.sh RESULTS_DIR 2`. Pass the directory originally given to `-out` and a one-based day. The script restores the previous morning, replays 432,000 ticks and compares all 144 samples and the closing checkpoint. It requires matching inputs and save format. [Timings and a two-day example](reviews/2026-12-15-lab-speed.md) cover the development check. A full study still needs the independent verifier.
+
+**Historical W4 only.** To reproduce Freeze 2, use checkout `1aa7485` and the [release commands](superpowers/plans/2026-12-12-world-4-vegetation.md#validation-after-freeze) in a new directory. Run `bash scripts/verify-vegetation.sh --freeze "$out"` before the first trial. The checker binds Freeze 2 to seed 20261208 for the controls and both repeated forests, and 20261220 for the held-out forests. After the runs, use `bash scripts/verify-vegetation.sh "$out"` to check every arm and compare the repeat histories. To keep independent daily tables, use `bash scripts/verify-vegetation.sh --csv-dir "$out-daily" "$out"` with a new output directory. The checker reports all failed comparisons and exits nonzero if any failed. Invalid opening or replay evidence stops verification before comparisons begin.
+
+### A year of four seasons
+
+The [seasons lab](https://neofox.github.io/symbios/lab.html#a-year-of-seasons) runs three 60-day years of a small world with snow, ice, frozen ground, winter dormancy and bare trees. Record a run, then check it. The check replays every day from its saved midnight. Look for a zero exit and `10 of 10 criteria pass`. A run takes about four minutes and 1.6 GB, and its check about 30 seconds.
+
+```sh
+out=$(mktemp -d)
+mise exec -- go build -o "$out/worldlab" ./cmd/worldlab
+"$out/worldlab" vegetation -case seasons -seed 20261208 -out "$out/seasons"
+"$out/worldlab" verify-seasons -out "$out/seasons"
+```
+
+The gate seeds are 20261207, 20261208, 20261211, 20261219 and 20261220. Seed 20261231 is held out. To compare two recordings of one seed, add `-repeat` and the second directory. To watch the year, start the server in the same shell, then the lab viewer as above. The server checks the recording for about a minute and a half before it answers. Seek to tick 42,336,000 for leaf fall or 45,792,000 for the pond freezing. [Where to seek](reviews/2026-12-17-four-seasons.md#5-watch-a-year)
+
+```sh
+"$out/worldlab" view -case seasons -arm single -seed 20261208 -results "$out/seasons/single"
+```
+
+`worldlab climate` and `season-probe` write a world's season table and its daily snow, ice and plant counts, and `traps` reports any trapped column or pool. The rules and the gate are in [ADR 0022](adr/0022-four-seasons.md).
+
+## Tests and checks
+
+```sh
+make test      # check-gen, fmt-check, vet, Go tests, TS typecheck, TS tests
+make smoke     # runtime + mind end to end, no OpenAI calls
+make db-test   # store, runtime parity and restart tests with SYMBIOS_TEST_DATABASE_URL
+make ci        # make test plus make smoke
+make race      # targeted Go race checks
+```
+
+Without `SYMBIOS_TEST_DATABASE_URL`, `make test` skips the PostgreSQL tests. No live OpenAI calls happen in tests, CI, or the smoke test.
+
+Smoke runs dig-and-build and breach on the installed opening, kills and restarts the breach runtime, then compares two post-soil reads with the journal. A third disposable file store uses one private age change so a carrot reaches its maximum age on the first vegetation step. A late observer verifies the resulting public edit. This smoke-only opening never enters a World Lab trial.
+
+## Field guide
+
+GitHub Actions publishes [the guide](wiki/index.md) to GitHub Pages on every push to `main`. To reproduce the Pages build locally, run `WIKI_URL=https://neofox.github.io/symbios mise exec -- sh docs/wiki/run.sh build`.
+
+After `mise install` and `pnpm install --frozen-lockfile`, run `mise exec -- sh docs/wiki/run.sh dev --host 127.0.0.1 --port 4174` and open [the local wiki](http://127.0.0.1:4174/). The launcher fetches the pinned VitePress CLI on first use. The dev server watches this checkout's inputs and refreshes the reference as they change. Agents can read the same generated Markdown under `docs/wiki/.generated/` while the server runs or after a build. Update `docs/wiki/roadmap.md` when a milestone changes. Use `mise exec -- sh docs/wiki/run.sh build` for a searchable static site in `docs/wiki/.vitepress/dist`.
+
+## Project layout
+
+| Path | What lives there |
+| --- | --- |
+| `cmd/runtime` | Go runtime entry point |
+| `internal/world` | Pure simulation: state, steps, actions, navigation, observation, checkpoints |
+| `internal/blocks` | Voxel codec, volume, liquid and block rules |
+| `internal/runtime` | Simulation loop, replay, scripts and Mind client |
+| `internal/api` | HTTP and WebSocket transport, validation, streaming |
+| `internal/store` | PostgreSQL persistence, migrations and the development file store |
+| `internal/budget` | LLM spend ledger, grants, settlement |
+| `apps/mind` | TypeScript cognition worker: OpenAI provider and rule-based fallback |
+| `apps/web` | Observer client: protocol client and Three.js voxel renderer |
+| `contracts/v1` | Versioned JSON Schemas, the single source of truth (protocol 9.1.0) |
+| `generated`, `packages/contracts` | Generated Go and TypeScript bindings, never hand-written |
+| `worlds/island`, `worlds/fieldlab`, `worlds/seasonlab` | Island, field experiment and four-season lab inputs |
+| `cmd/worldlab` | Private viewer, weather diagnostics, hydrology, vegetation and workshop trials |
+| `docs` | Architecture, ADRs, plans, repository reviews and the illustrated wiki |
+| `tools/contractgen` | Contract code generator (`make gen`, `make check-gen`) |
+
+## Key invariants
+
+See [AGENTS.md](../AGENTS.md) and the [architecture specification](architecture.md).
+
+- A tick is a transaction. Weather and fields can change without a block edit.
+- Every change is validated, deterministic, and costed. The world package has no dependency on networking, databases, AI, wall clocks, or map-order dependence.
+- Go owns simulation state. The standalone mind can propose actions from bounded observations. The web displays snapshots and validated updates.
+- Scripts are data, never executed.
+- Contracts are generated, never hand-written. If you edit `contracts/v1`, run `make gen` and `make check-gen`.
+- Secrets come from the environment only. Never commit `.env`, keys, or real tokens. Never log secrets, prompts, or model output.
+- Report honestly: give the exact commands you ran and their real results. Never claim a test passed if you did not run it.

@@ -1,0 +1,114 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="900" height="414" viewBox="0 0 900 414" role="img" aria-labelledby="title desc">
+  <title id="title">How Genesis Island works</title>
+  <desc id="desc">Rain supplies surface water, which soaks into soil. Roots take up water and nutrients. Decaying plants return nutrients to soil. The creature digs channels, plants seeds and harvests crops. It brings materials to the workshop and takes tools away. Daylight helps it work.</desc>
+  <defs>
+    <linearGradient id="sea" x2="1" y2="1">
+      <stop stop-color="#073c46"/>
+      <stop offset="1" stop-color="#022631"/>
+    </linearGradient>
+    <marker id="tip" viewBox="0 0 12 12" refX="10" refY="6" markerWidth="6" markerHeight="6" orient="auto">
+      <path fill="#8bd6cc" d="M0 0 12 6 0 12 3 6Z"/>
+    </marker>
+    <!-- Each icon is centred on its own 100 by 100 grid. -->
+    <g id="sky">
+      <path fill="#ffad39" d="M53 8h30v8h8v30h-8v8H53v-8h-8V16h8Z"/>
+      <path fill="#ffe485" d="M56 8h22v8h7v20H51V16h5Z"/>
+      <path fill="#89bed0" d="M1 44h12V32h15V21h30v10h11v13h17v25H1Z"/>
+      <path fill="#e8f6ec" d="M1 44h12V32h15V21h30v12h9v14h11v13H1Z"/>
+      <path fill="#fffbee" d="M13 32h15V21h30v8H36v10H13Z"/>
+      <path fill="#64def3" d="M14 76h7v13h-7zm22 4h7v15h-7zm22-4h7v13h-7z"/>
+    </g>
+    <g id="water">
+      <path fill="#14749a" d="M5 33 50 12 95 33V68L50 90 5 68Z"/>
+      <path fill="#229aca" d="M5 33 50 55V90L5 68Z"/>
+      <path fill="#54d7e8" d="M5 33 50 12 95 33 50 55Z"/>
+      <path fill="#a3f4ee" d="M5 33 50 12 61 17 29 32 40 37 27 43ZM50 55 70 45 62 41 85 30 95 33Z"/>
+      <path fill="#e4fff7" d="m39 33 17-8 6 3-17 8zm23 3 8-4 6 3-8 4z"/>
+      <path fill="#44bedc" d="M5 33 50 55V64L35 57V67L22 61V51L5 43Z"/>
+      <path fill="#116389" d="m60 75 13-6v10l-13 6zm22-27 13-6v11l-13 6z"/>
+    </g>
+    <g id="soil">
+      <path fill="#855139" d="M5 31 50 10 95 31V70L50 92 5 70Z"/>
+      <path fill="#be7951" d="M5 31 50 53V92L5 70Z"/>
+      <path fill="#985735" d="m5 52 10 5v10l14 7V64l10 5v10L5 63Z"/>
+      <path fill="#e9a562" d="m20 52 9 4v8l-9-4zm19 27 11 5v8l-11-5z"/>
+      <path fill="#643f32" d="m61 61 14-7v10l-14 7zm21 6 13-6v9l-13 6z"/>
+      <path fill="#8bb757" d="M5 31 50 53V65L33 57V47L5 39Z"/>
+      <path fill="#588654" d="M50 53 95 31V43L84 48V56L72 62V54L50 65Z"/>
+      <path fill="#c6df77" d="M5 31 50 10 95 31 50 53Z"/>
+      <path fill="#95c556" d="m20 32 14-7 11 5-14 7zm33 4 19-9 10 5-19 9z"/>
+    </g>
+    <g id="tree">
+      <path fill="#935839" d="M41 57h18v36H41Z"/>
+      <path fill="#cf8a49" d="M41 58h10v35H41Z"/>
+      <path fill="#378259" d="M12 34h10V18h16V7h30v12h11v11h10v37H74v9H30V65H12Z"/>
+      <path fill="#74b64b" d="M12 34h10V18h16V7h26v18h9v27H57v13H12Z"/>
+      <path fill="#b0d963" d="M12 34h10V18h16V7h26v10H47v11H32v16H12Z"/>
+      <path fill="#519a4c" d="M31 48h17v10h10v8H31zm40-15h9v18h-9z"/>
+      <path fill="#ffb354" d="M23 44h8v8h-8zm35-16h8v8h-8zm8 28h8v8h-8z"/>
+    </g>
+    <g id="creature">
+      <path fill="#945d3b" d="M24 43h60v17h6v15H78v11H25V75H14V60h10Z"/>
+      <path fill="#e6af74" d="M22 43h51v40H22ZM14 60h8v12h-8zm63 0h9v12h-9z"/>
+      <path fill="#543829" d="M15 38h69v21H70V48H30v7H15Z"/>
+      <path fill="#ffda98" d="M30 70h32v13H30Z"/>
+      <path fill="#302a23" d="M30 56h8v11h-8zm30 0h8v11h-8zM43 68h9v6h-9Z"/>
+      <path fill="#b4542d" d="M30 84h40v10H30Z"/>
+      <path fill="#ff9945" d="M30 84h26v10H30Zm26 5h9v10h-9z"/>
+      <path fill="#406d45" d="M12 36h9V25h12v-6h37v6h12v11h6v11H12Z"/>
+      <path fill="#769d48" d="M12 36h9V25h12v-6h29v6h11v11Z"/>
+      <path fill="#b2d75b" d="M30 4h14v6h8v10H38v-6h-8zm24 5h10V4h12v10H65v6H54Z"/>
+    </g>
+    <g id="kiln">
+      <path fill="#9a4832" d="M11 91V54h9V37h11V14H25V5h50v9h-6v23h11v17h9v37Z"/>
+      <path fill="#d27342" d="M11 91V54h9V37h11V14h26v23h10v17h8v37Z"/>
+      <path fill="#ffab5f" d="M25 5h42v9H25zm-5 32h47v8H20zm-9 17h64v7H11Z"/>
+      <path fill="#753b32" d="M31 23h38v9H31zm-5 68V69h8v-6h27v6h8v22Z"/>
+      <path fill="#402e2c" d="M32 91V72h8v-5h16v5h7v19Z"/>
+      <path fill="#ff7f32" d="M37 91V78h7V67h6v9h5v6h4v9Z"/>
+      <path fill="#ffdf6a" d="M42 91v-8h5v-5h4v8h4v5Z"/>
+    </g>
+  </defs>
+
+  <rect width="900" height="414" rx="14" fill="url(#sea)"/>
+  <g stroke="#8bd6cc" stroke-width="2.5" fill="none" marker-end="url(#tip)">
+    <path d="M194 82H368"/>
+    <path d="M532 82H706"/>
+    <path d="M118 164V190M118 225V252"/>
+    <path d="M450 252V225M450 190V164"/>
+    <path d="M734 163 714 189M714 225 734 253"/>
+    <path d="M830 253 850 225M850 189 830 163"/>
+    <path d="M706 297H532"/>
+    <path d="M532 325H706"/>
+    <path d="M368 297H194"/>
+    <path d="M194 325H368"/>
+  </g>
+  <g font-family="Arial, Helvetica, sans-serif" text-anchor="middle">
+    <g font-size="22" fill="#bde9dd">
+      <text x="281" y="68">Rain</text>
+      <text x="619" y="68">Soaks in</text>
+      <text x="118" y="215">Daylight</text>
+      <text x="450" y="215">Digs channels</text>
+      <text x="700" y="215">Root uptake</text>
+      <text x="850" y="215">Decay</text>
+      <text x="619" y="282">Harvest</text>
+      <text x="619" y="355">Sowing</text>
+      <text x="281" y="282">Materials</text>
+      <text x="281" y="355">Tools</text>
+    </g>
+    <g font-size="26" font-weight="bold" fill="#fff0ce">
+      <use xlink:href="#sky" x="68" y="16"/>
+      <text x="118" y="144">Time &amp; weather</text>
+      <use xlink:href="#water" x="400" y="16"/>
+      <text x="450" y="144">Surface water</text>
+      <use xlink:href="#soil" x="732" y="16"/>
+      <text x="782" y="144">Soil</text>
+      <use xlink:href="#kiln" x="68" y="260"/>
+      <text x="118" y="389">Workshop</text>
+      <use xlink:href="#creature" x="400" y="260"/>
+      <text x="450" y="389">Creature</text>
+      <use xlink:href="#tree" x="732" y="260"/>
+      <text x="782" y="389">Plants</text>
+    </g>
+  </g>
+</svg>
