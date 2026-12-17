@@ -90,10 +90,11 @@ func (r *rootRecord) submerge(soil FieldSample, dtMS, stepMS int64, sp *speciesP
 }
 
 // rest holds a dormant plant's condition, and so its stress, over the
-// interval. The flood clock still runs. Only soil below the species frost
-// limit applies the ordinary cold response.
-func (r *rootRecord) rest(soil FieldSample, dtMS, stepMS int64, sp *speciesProfile) {
-	r.submerge(soil, dtMS, stepMS, sp)
+// interval. Its flood clock is paused, neither run nor reset, so a plant that
+// wakes under water is not killed at once by the time it slept. Only soil
+// below the species frost limit applies the ordinary cold response. Ground
+// dug away still kills it (the unsupported response, before rest).
+func (r *rootRecord) rest(soil FieldSample, dtMS int64, sp *speciesProfile) {
 	if soil.TempDeciC < sp.Dormancy.FrostLimitDeciC {
 		r.respond("cold", dtMS)
 		return

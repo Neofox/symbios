@@ -68,6 +68,7 @@ type cellBatch struct {
 	rainColumns map[Cell]bool // first write in each column, only with fields
 	done        []appliedWrite
 	pages       []int
+	refreshed   []int   // the pages finish rebuilt, sorted and distinct
 	dirty       []int32 // cells to mark dirty at finish, when no dirty pass is running
 }
 
@@ -183,7 +184,7 @@ func (b *cellBatch) finish() []contracts.BlockCellChange {
 	if len(b.done) == 0 {
 		return []contracts.BlockCellChange{}
 	}
-	s.refreshPages(append(b.pages, s.refreshIce()...))
+	b.refreshed = s.refreshPages(append(b.pages, s.refreshIce()...))
 	s.liquids.markDirty(b.dirty)
 	var solids []Cell
 	for _, a := range b.done {

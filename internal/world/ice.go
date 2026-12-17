@@ -105,8 +105,13 @@ func (s *State) regionAir(c Cell) int64 {
 // stepIce advances every pool's ice by dtMS, the water step's elapsed time,
 // in ascending body ID, and returns the bodies that froze or thawed. It
 // writes their frozen member through setWater and refreshes the ice bits
-// and stand pages.
-func (s *State) stepIce(dtMS int64) []contracts.WaterBodyID {
+// and stand pages, counting them with done, the pages the step's cell batch
+// rebuilt.
+//
+// It runs after the step's pass and flow event, so the credits a frozen pool
+// held arrive on the water step after its thaw, not in it: delivering them
+// in the thaw step would take a second pass and a second flow event.
+func (s *State) stepIce(dtMS int64, done []int) []contracts.WaterBodyID {
 	w := s.bundle.manifest.Climate.Winter
 	if !w.Enabled {
 		return nil
@@ -175,7 +180,7 @@ func (s *State) stepIce(dtMS int64) []contracts.WaterBodyID {
 	s.liquids.Ice = next
 	if len(changed) > 0 {
 		s.setWater(s.volume.Water())
-		s.refreshPages(s.refreshIce())
+		s.refreshMorePages(done, s.refreshIce())
 	}
 	return changed
 }

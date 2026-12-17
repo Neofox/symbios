@@ -2,6 +2,7 @@ package world
 
 import (
 	"bytes"
+	"maps"
 	"slices"
 	"strings"
 	"testing"
@@ -903,24 +904,24 @@ func TestSnowCoverLevels(t *testing.T) {
 			p.Snow = creditSnow(p.Snow, p.terrain[j].bed, 1000)
 		}
 	}
-	if got := s.patchCover(s.fields.Patches[all[0]]); got != 1 {
+	if got := s.patchCover(s.fields.Patches[all[0]], s.iceCover()); got != 1 {
 		t.Fatalf("half-covered patch has level %d", got)
 	}
 	for j := range p.terrain {
 		p.Snow = creditSnow(p.Snow, p.terrain[j].bed, 5000)
 	}
-	if got := s.patchCover(s.fields.Patches[all[0]]); got != 2 {
+	if got := s.patchCover(s.fields.Patches[all[0]], s.iceCover()); got != 2 {
 		t.Fatalf("deep patch has level %d", got)
 	}
 	clear(p.Snow)
 	p.Snow = nil
 	// Snow that fell but is not yet applied counts.
 	s.admitSnow(contracts.WeatherRegionNorthwest, 3)
-	if got := s.patchCover(s.fields.Patches[all[0]]); got != 1 {
+	if got := s.patchCover(s.fields.Patches[all[0]], s.iceCover()); got != 1 {
 		t.Fatalf("unapplied 3 mm gives level %d", got)
 	}
 	s.admitSnow(contracts.WeatherRegionNorthwest, 17)
-	if got := s.patchCover(s.fields.Patches[all[0]]); got != 2 {
+	if got := s.patchCover(s.fields.Patches[all[0]], s.iceCover()); got != 2 {
 		t.Fatalf("unapplied 20 mm gives level %d", got)
 	}
 }
@@ -1067,4 +1068,103 @@ func TestObserveSnowCover(t *testing.T) {
 			t.Fatalf("bare block %v has cover", b.B)
 		}
 	}
+}
+
+// TestFrozenPondShowsSnow: 30 mm of snow fall on the frozen pond (x 4–7) and
+// lie on its ice, held in transit until the thaw. The ice's top counts as an
+// exposed top, so the four patches over the pond publish deep cover and the
+// download lists them. After the thaw the pond takes the snow as water and
+// its patches go bare.
+func TestFrozenPondShowsSnow(t *testing.T) {
+	s := pondState(t, true)
+	freezeAll(t, s)
+	for _, r := range weatherRegions {
+		s.admitSnow(r, 30)
+	}
+	if held := s.WaterBudget().TransitML; held != 64*30*columnMLPerMM {
+		t.Fatalf("the ice holds %d mL", held)
+	}
+	onPond := func(events []contracts.SnowCoverChangedEvent) map[int64]int64 {
+		got := map[int64]int64{}
+		for _, e := range events {
+			for _, p := range e.Patches {
+				if p.X == 4 {
+					got[p.Z] = p.Level
+				}
+			}
+		}
+		return got
+	}
+	deep := map[int64]int64{0: 2, 4: 2, 8: 2, 12: 2}
+	if got := onPond(coverStep(t, s)); !maps.Equal(got, deep) {
+		t.Fatalf("the frozen pond's patches published %v, want %v", got, deep)
+	}
+	if got := s.snowCover(); !slices.Contains(got, contracts.SnowColumn{X: 4, Z: 8, Level: 2}) {
+		t.Fatalf("the download lists %v", got)
+	}
+	requireIceRestores(t, s, "snow on the ice")
+	holdAir(s, 50)
+	for range testThawMS/waterStepMS + 1 {
+		iceStep(t, s)
+	}
+	if s.bodyFrozen("wb_pond") || s.WaterBudget().TransitML != 0 {
+		t.Fatalf("not thawed and delivered: %+v", s.WaterBudget())
+	}
+	bare := map[int64]int64{0: 0, 4: 0, 8: 0, 12: 0}
+	if got := onPond(coverStep(t, s)); !maps.Equal(got, bare) {
+		t.Fatalf("the thawed pond's patches published %v, want %v", got, bare)
+	}
+}
+
+// TestDugAwayPatchPublishesBare: the patch x 8–11, z 8–11 holds one dirt block
+// at (8,0,8) over the open floor, under deep snow. Digging it deletes the
+// patch, and the dig publishes the patch at level 0 in the same step, after
+// its blocks_changed: a viewer would otherwise keep the deep cover until a
+// reload.
+func TestDugAwayPatchPublishesBare(t *testing.T) {
+	m, cat := iceInputs(t, true)
+	in := func(x, z int) bool { return x >= 8 && x <= 11 && z >= 8 && z <= 11 }
+	s := liquidTestState(t, m, cat, func(x, y, z int) uint16 {
+		switch {
+		case in(x, z) && x == 8 && z == 8 && y == 0:
+			return bt.Dirt
+		case in(x, z) || y > 0:
+			return bt.Air
+		}
+		return bt.Bedrock
+	}, nil, creatureAt("ent_000001", Cell{7, 1, 8}))
+	holdAir(s, -100)
+	patch := patchesWhere(s, func(x, z int) bool { return x == 8 && z == 8 })
+	restSnow(s, patch, 5000)
+	if events := coverStep(t, s); len(events) != 1 || !slices.Contains(events[0].Patches, contracts.SnowPatch{X: 8, Z: 8, Level: 2}) {
+		t.Fatalf("cover %+v", events)
+	}
+	cmd := workCommand(s, "cmd_dig000001", digAction(8, 0, 8))
+	o, out := finishWork(t, s, cmd)
+	if o.Status != contracts.ActionStatusCompleted {
+		t.Fatalf("dig %+v", o)
+	}
+	var types []string
+	var snow *contracts.SnowCoverChangedEvent
+	for _, d := range out.Events {
+		wireDraft(t, s, d)
+		types = append(types, d.Payload.Type())
+		if e := d.Payload.SnowCoverChangedEvent; e != nil {
+			snow = e
+		}
+	}
+	want := []string{"blocks_changed", "snow_cover_changed", "inventory_changed", "action_status_changed"}
+	if !slices.Equal(types, want) || snow == nil || !slices.Equal(snow.Patches, []contracts.SnowPatch{{X: 8, Z: 8, Level: 0}}) {
+		t.Fatalf("the dig drafted %v, cover %+v", types, snow)
+	}
+	if s.fieldPatchAt(8, 8) != nil || slices.ContainsFunc(s.snowCover(), func(c contracts.SnowColumn) bool { return c.X == 8 && c.Z == 8 }) {
+		t.Fatal("the dug-away patch is still published")
+	}
+	if err := s.CheckFieldBalances(); err != nil {
+		t.Fatal(err)
+	}
+	if events := coverStep(t, s); len(events) != 0 {
+		t.Fatalf("the next soil step published %+v", events)
+	}
+	requireRestores(t, s, "a dug-away covered patch")
 }

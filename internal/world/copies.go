@@ -146,6 +146,7 @@ func (s *State) Clone() *State {
 	out.resources = slices.Clone(s.resources)
 	out.dueJobs = slices.Clone(s.dueJobs)
 	out.actions = slices.Clone(s.actions)
+	out.uncovered = slices.Clone(s.uncovered)
 	for i, a := range s.actions {
 		out.actions[i].DigMaterial = copyPtr(a.DigMaterial)
 		out.actions[i].Harvest = copyPtr(a.Harvest)

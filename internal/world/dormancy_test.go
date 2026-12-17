@@ -2,7 +2,10 @@ package world
 
 import (
 	"bytes"
+	"maps"
 	"reflect"
+	"slices"
+	"strings"
 	"testing"
 
 	c "symbios/generated/go/contracts"
@@ -274,6 +277,107 @@ func TestDormantMaintenance(t *testing.T) {
 	requireRestores(t, s, "withered while dormant")
 }
 
+// TestWinterTraitsCrossCheck: compileSpecies refuses a frost limit at or
+// above the wake threshold, dormancy on an annual, a deciduous species
+// without dormancy and bare-crown shade on a species that keeps its leaves.
+// dormancyWorld's perennial and its deciduous variant compile; the installed
+// island and fieldlab bundles set none of these traits, and the seasons lab
+// sets them consistently (TestInstalledWinterTraits).
+func TestWinterTraitsCrossCheck(t *testing.T) {
+	s := dormancyWorld(t, 0, nil)
+	for _, tc := range []struct {
+		name string
+		edit func(*c.SpeciesProfile)
+		want string
+	}{
+		{"dormant perennial", func(*c.SpeciesProfile) {}, ""},
+		{"frost limit just below waking", func(sp *c.SpeciesProfile) { sp.Dormancy.FrostLimitDeciC = sp.Dormancy.WakeAtOrAboveDeciC - 1 }, ""},
+		{"deciduous with bare shade", func(sp *c.SpeciesProfile) { sp.Deciduous, sp.BareShadePermille = true, 150 }, ""},
+		{"frost limit at waking", func(sp *c.SpeciesProfile) { sp.Dormancy.FrostLimitDeciC = sp.Dormancy.WakeAtOrAboveDeciC }, "frost limit"},
+		{"dormant annual", func(sp *c.SpeciesProfile) { sp.ReproductiveMode = "annual" }, "perennial"},
+		{"deciduous without dormancy", func(sp *c.SpeciesProfile) { sp.Dormancy, sp.Deciduous = c.Dormancy{}, true }, "deciduous"},
+		{"bare shade without deciduous", func(sp *c.SpeciesProfile) { sp.BareShadePermille = 150 }, "bare-crown shade"},
+	} {
+		err := compileSpeciesWith(s, tc.edit)
+		if tc.want == "" && err != nil || tc.want != "" && (err == nil || !strings.Contains(err.Error(), tc.want)) {
+			t.Errorf("%s: %v, want %q", tc.name, err, tc.want)
+		}
+	}
+}
+
+// TestInstalledWinterTraits: the installed island and fieldlab manifests set
+// no winter trait, and every species of the seasons lab passes the checks.
+func TestInstalledWinterTraits(t *testing.T) {
+	for _, dir := range []string{"island", "fieldlab", "seasonlab"} {
+		m := readWorldJSON[c.WorldManifest](t, "../../worlds/"+dir+"/manifest.json")
+		for i := range m.Vegetation.Species {
+			sp := &m.Vegetation.Species[i]
+			if dir != "seasonlab" && (sp.Dormancy != (c.Dormancy{}) || sp.Deciduous || sp.BareShadePermille != 0) {
+				t.Errorf("%s: %s has a winter trait", dir, sp.Slug)
+			}
+			if err := checkWinterTraits(m.Climate.Winter.Enabled, sp); err != nil {
+				t.Errorf("%s: %s: %v", dir, sp.Slug, err)
+			}
+		}
+	}
+}
+
+// TestDormantFloodClockPauses: a dormant plant's bed lies under 150 mm of
+// water, past the species' flood depth, for a whole day. While it sleeps its
+// flood clock is paused, not run (vegetation law 4), so on waking under the
+// same water it has the species' whole grace before the flood response
+// starts, instead of a day already counted against it.
+func TestDormantFloodClockPauses(t *testing.T) {
+	s := dormancyWorld(t, 500, nil)
+	dormancyDay(s, 36)
+	dormancyAir(s, 40)
+	dormancyInterval(t, s)
+	p := &s.plants.Records[0]
+	sp := s.bundle.species[p.Species]
+	if !p.Dormant || sp.FloodDepthMm >= 150 || sp.FloodGraceMs <= dormancyStep(s) {
+		t.Fatalf("dormant %t, flood depth %d mm, grace %d ms", p.Dormant, sp.FloodDepthMm, sp.FloodGraceMs)
+	}
+	patch := terrainPatch(t, s, dormancyBed)
+	patch.Beds = creditFilm(patch.Beds, bedBalance{Bed: dormancyBed, FilmML: 150 * columnMLPerMM})
+	s.fields.AdmittedRainML += 150 * columnMLPerMM
+	for range dormancyDayIntervals(s) {
+		dormancyInterval(t, s)
+		if r, _ := s.RootAt(rootID); !p.Dormant || r.SubmergedTicks != 0 {
+			t.Fatalf("dormant %t, flood clock %d ticks", p.Dormant, r.SubmergedTicks)
+		}
+	}
+	if f, _ := s.FieldAt(dormancyBed); f.ExposureDepthMM() < sp.FloodDepthMm {
+		t.Fatalf("the bed drained to %d mm", f.ExposureDepthMM())
+	}
+	before := p.ConditionPermille
+	p.Dormant = false
+	dormancyInterval(t, s)
+	r, _ := s.RootAt(rootID)
+	if r.SubmergedTicks != c.Tick(dormancyStep(s)/s.StepMillis) || r.LimitingFactor == "flood" || p.ConditionPermille < before {
+		t.Fatalf("awake under water: clock %d ticks, %s, condition %d (from %d)", r.SubmergedTicks, r.LimitingFactor, p.ConditionPermille, before)
+	}
+}
+
+// TestDormantPlantUnsupported: dormancy does not shelter a plant whose ground
+// is dug away. With its bed gone it takes the unsupported response, as an
+// awake plant does, and its condition falls.
+func TestDormantPlantUnsupported(t *testing.T) {
+	s := dormancyWorld(t, 500, nil)
+	dormancyDay(s, 36)
+	dormancyAir(s, 40)
+	dormancyInterval(t, s)
+	p := &s.plants.Records[0]
+	before := p.ConditionPermille
+	if !p.Dormant || before == 0 {
+		t.Fatalf("dormant %t, condition %d", p.Dormant, before)
+	}
+	clearCell(t, s, dormancyBed)
+	dormancyInterval(t, s)
+	if p.LimitingFactor != "unsupported" || p.ConditionPermille >= before {
+		t.Fatalf("dug away while dormant: %s, condition %d (from %d)", p.LimitingFactor, p.ConditionPermille, before)
+	}
+}
+
 func TestDeciduousBareShade(t *testing.T) {
 	// The oak is the mature crown over the sprout's bed. Bare, it casts its
 	// 150‰ bare-crown shade. A dormant pine keeps its full 540‰.
@@ -282,16 +386,19 @@ func TestDeciduousBareShade(t *testing.T) {
 		light     int64
 	}{{true, 552}, {false, 240}} {
 		s := canopyWorld(t, 540)
-		sp := s.bundle.species[s.plants.Records[0].Species]
-		sp.Dormancy = c.Dormancy{EnterDayLengthPermille: 500, EnterAtOrBelowDeciC: 60, WakeAtOrAboveDeciC: 80, WakeAfterMs: 1_800_000, FrostLimitDeciC: -300}
-		sp.Deciduous, sp.BareShadePermille = tc.deciduous, 150
+		slug := s.plants.Records[0].Species
+		s.bundle = withSpecies(s, slug, func(sp *c.SpeciesProfile) {
+			sp.Dormancy = c.Dormancy{EnterDayLengthPermille: 500, EnterAtOrBelowDeciC: 60, WakeAtOrAboveDeciC: 80, WakeAfterMs: 1_800_000, FrostLimitDeciC: -300}
+			sp.Deciduous, sp.BareShadePermille = tc.deciduous, 150
+		})
+		sp := s.bundle.species[slug]
 		dormancyAir(s, 40)
 		tree := &s.plants.Records[2]
 		sky := s.CelestialAt(s.Tick)
-		if !s.stepDormancy(tree, sp, sky, 300_000) || !tree.Dormant || tree.Bare != tc.deciduous {
+		if s.stepDormancy(tree, sp, sky, 300_000); !tree.Dormant || tree.Bare != tc.deciduous {
 			t.Fatalf("deciduous %t: dormant %t, bare %t", tc.deciduous, tree.Dormant, tree.Bare)
 		}
-		if s.stepDormancy(tree, sp, sky, 300_000) {
+		if s.stepDormancy(tree, sp, sky, 300_000); !tree.Dormant || tree.Bare != tc.deciduous || tree.WarmMS != 0 {
 			t.Fatal("a second change without a wake")
 		}
 		if got := s.plantLight(dormancyBed, 1, "ent_aaa"); got != tc.light {
@@ -419,16 +526,18 @@ func TestDormancyRestart(t *testing.T) {
 	}
 
 	// Only a bundle with a dormant species stores the flag and warmth, two
-	// bytes per plant here: the island's section keeps its layout.
+	// bytes per plant here: the island's section keeps its layout. The
+	// bundle without dormancy is a copy, so s, r and the restores below keep
+	// their own.
 	sp := s.bundle.species[p.Species]
 	with, err := encodePlants(s.plants, s)
 	if err != nil {
 		t.Fatal(err)
 	}
-	enter := sp.Dormancy.EnterDayLengthPermille
-	sp.Dormancy.EnterDayLengthPermille = 0
+	asleep, awake := s.bundle, withSpecies(s, p.Species, func(sp *c.SpeciesProfile) { sp.Dormancy.EnterDayLengthPermille = 0 })
+	s.bundle = awake
 	without, err := encodePlants(s.plants, s)
-	sp.Dormancy.EnterDayLengthPermille = enter
+	s.bundle = asleep
 	if err != nil || len(with)-len(without) != 2*len(s.plants.Records) {
 		t.Fatal("dormancy columns", len(with), len(without), err)
 	}
@@ -465,12 +574,28 @@ func TestDormancyRestart(t *testing.T) {
 		})
 	}
 	// A species without dormancy cannot keep a dormant plant.
-	sp.Dormancy.EnterDayLengthPermille = 0
+	r.bundle = awake
 	_, err = r.MarshalCheckpoint()
-	sp.Dormancy.EnterDayLengthPermille = enter
+	r.bundle = asleep
 	if err == nil {
 		t.Fatal("saved a dormant plant without dormancy")
 	}
+}
+
+// withSpecies returns a copy of s's bundle whose species slug, in its
+// manifest and compiled, is a copy edited by edit, leaving s's bundle
+// untouched.
+func withSpecies(s *State, slug c.Slug, edit func(*c.SpeciesProfile)) *Bundle {
+	b := *s.bundle
+	v := &b.manifest.Vegetation
+	v.Species = slices.Clone(v.Species)
+	i := slices.IndexFunc(v.Species, func(sp c.SpeciesProfile) bool { return sp.Slug == slug })
+	edit(&v.Species[i])
+	b.species = maps.Clone(b.species)
+	sp := *b.species[slug]
+	sp.SpeciesProfile = &v.Species[i]
+	b.species[slug] = &sp
+	return &b
 }
 
 // A seed lot on frozen ground banks no suitable time and cannot germinate,

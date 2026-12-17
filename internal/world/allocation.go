@@ -171,7 +171,7 @@ func (s *State) allocateRoots(dtMS int64) error {
 			st := sp.stages[p.Stage]
 			if p.Dormant {
 				r.nutrition = 0
-				r.rest(r.opening, dtMS, s.StepMillis, sp)
+				r.rest(r.opening, dtMS, sp)
 				continue
 			}
 			r.nutrition = r.nutrientSupply(st, p.NutrientReserve, left)

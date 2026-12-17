@@ -283,6 +283,9 @@ func (s *State) rebuildPatch(origin Cell) {
 		}
 		s.carrySnow(old, next)
 		if len(next.terrain) == 0 {
+			if old.CoverLevel > 0 {
+				s.uncovered = append(s.uncovered, key)
+			}
 			f.Patches = slices.Delete(f.Patches, i, i+1)
 			f.setActive(key, false)
 			return

@@ -35,7 +35,7 @@ func (b *Bundle) compileSpecies() error {
 		if err := b.compileProfile(sp); err != nil {
 			return fmt.Errorf("world: species %s: %w", p.Slug, err)
 		}
-		if err := b.checkWinterTraits(p); err != nil {
+		if err := checkWinterTraits(b.manifest.Climate.Winter.Enabled, p); err != nil {
 			return fmt.Errorf("world: species %s: %w", p.Slug, err)
 		}
 		b.species[p.Slug] = sp
@@ -71,9 +71,25 @@ func (b *Bundle) compileSpecies() error {
 // winter refuses dormancy (enterDayLengthPermille above zero), deciduous and
 // a bare-crown shade, which could never act. A restore then never meets a
 // dormant or bare plant there: the plant section carries no dormancy.
-func (b *Bundle) checkWinterTraits(sp *contracts.SpeciesProfile) error {
-	if !b.manifest.Climate.Winter.Enabled && (sp.Dormancy.EnterDayLengthPermille > 0 || sp.Deciduous || sp.BareShadePermille > 0) {
+//
+// The traits must also agree: only a perennial goes dormant, and its frost
+// limit lies below the soil temperature that wakes it, or a plant could wake
+// into soil that kills it; only a dormant species drops its leaves, and only
+// a deciduous one casts a bare-crown shade.
+func checkWinterTraits(winter bool, sp *contracts.SpeciesProfile) error {
+	d := sp.Dormancy
+	dormant := d.EnterDayLengthPermille > 0
+	switch {
+	case !winter && (dormant || sp.Deciduous || sp.BareShadePermille > 0):
 		return fmt.Errorf("a dormancy, deciduous or bare-shade trait needs winter")
+	case dormant && sp.ReproductiveMode != contracts.ReproductiveModePerennial:
+		return fmt.Errorf("dormancy needs a perennial")
+	case dormant && d.FrostLimitDeciC >= d.WakeAtOrAboveDeciC:
+		return fmt.Errorf("frost limit %d not below the wake threshold %d", d.FrostLimitDeciC, d.WakeAtOrAboveDeciC)
+	case sp.Deciduous && !dormant:
+		return fmt.Errorf("deciduous needs dormancy")
+	case sp.BareShadePermille > 0 && !sp.Deciduous:
+		return fmt.Errorf("bare-crown shade needs deciduous")
 	}
 	return nil
 }

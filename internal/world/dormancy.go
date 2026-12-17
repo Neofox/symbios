@@ -23,38 +23,37 @@ import (
 // on the island.
 
 // stepDormancy advances p's winter state over the dtMS ending now, before
-// growPlant accounts for that interval. It reports whether p entered or left
-// dormancy. At most one transition happens per interval.
+// growPlant accounts for that interval. At most one transition happens per
+// interval; none needs more than the plant edit that growth sends.
 //
 // Entry needs today's day length, the share of the full day with the sun
 // up (CelestialSample.DayLengthPermille), at or below enterDayLengthPermille
 // and the support region's air memory at or below enterAtOrBelowDeciC. Waking needs
 // lengthening days and this interval's soil at or above wakeAtOrAboveDeciC,
 // for wakeAfterMs in a row, counted in WarmMS.
-func (s *State) stepDormancy(p *plantRecord, sp *speciesProfile, sky CelestialSample, dtMS int64) bool {
+func (s *State) stepDormancy(p *plantRecord, sp *speciesProfile, sky CelestialSample, dtMS int64) {
 	d := sp.Dormancy
 	if d.EnterDayLengthPermille == 0 || p.Stage == "withered" {
-		return false
+		return
 	}
 	if !p.Dormant {
 		if int64(sky.DayLengthPermille) > d.EnterDayLengthPermille || s.airMemory(cellOf(p.Support)) > d.EnterAtOrBelowDeciC {
-			return false
+			return
 		}
 		p.Dormant = true
 	} else {
 		soil := p.opening
 		if sky.DaysShortening() || !soil.HasSoil || soil.TempDeciC < d.WakeAtOrAboveDeciC {
 			p.WarmMS = 0
-			return false
+			return
 		}
 		p.WarmMS += dtMS
 		if p.WarmMS < d.WakeAfterMs {
-			return false
+			return
 		}
 		p.Dormant, p.WarmMS = false, 0
 	}
 	p.Bare = p.Dormant && sp.Deciduous
-	return true
 }
 
 // airMemory is the mean air temperature, in deci-degrees, of the weather

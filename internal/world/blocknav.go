@@ -203,18 +203,31 @@ func (b *Bundle) buildPage(v *blocks.Volume, static, ice []*cellBits, i int) *st
 }
 
 // refreshPages rebuilds each of pages, from one copy of the page slice, and
-// counts the distinct pages it rebuilt in indexUpdates. It sorts pages.
-func (s *State) refreshPages(pages []int) {
+// counts the distinct pages it rebuilt in indexUpdates. It sorts pages and
+// returns them distinct.
+func (s *State) refreshPages(pages []int) []int {
+	return s.refreshMorePages(nil, pages)
+}
+
+// refreshMorePages rebuilds each of pages after an earlier refresh of the
+// same operation rebuilt done, sorted and distinct, and counts the distinct
+// pages of both in indexUpdates: a liquid step refreshes its cell batch's
+// pages, then its ice's. It returns both, sorted and distinct.
+func (s *State) refreshMorePages(done, pages []int) []int {
 	slices.Sort(pages)
 	pages = slices.Compact(pages)
-	s.indexUpdates = len(pages)
+	all := slices.Concat(done, pages)
+	slices.Sort(all)
+	all = slices.Compact(all)
+	s.indexUpdates = len(all)
 	if len(pages) == 0 {
-		return
+		return all
 	}
 	s.index = slices.Clone(s.index)
 	for _, i := range pages {
 		s.index[i] = s.bundle.buildPage(s.volume, s.static, s.ice, i)
 	}
+	return all
 }
 
 // iceAt reports whether cell p, inside v, is ice.

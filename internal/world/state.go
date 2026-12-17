@@ -48,6 +48,12 @@ type State struct {
 
 	fingerprintTerrain, publicFingerprint string
 
+	// uncovered lists the patches a dig deleted, by taking their last
+	// support, while they had a published snow level. The dig publishes
+	// them at level 0 in its own step (emitUncovered), so the list is
+	// empty between ticks and never saved.
+	uncovered []patchKey
+
 	// schedule is the kernel's schedule: the one NewKernel last bound, or the
 	// one RestoreCheckpoint loaded. scheduleSaved marks a restored
 	// schedule, which NewKernel must match (D8). durableCursor is the last seq

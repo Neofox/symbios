@@ -132,14 +132,19 @@ sample.
 
 Cover is published per 2 m patch of 4 × 4 columns. A patch is level 2 when
 the mean snow over its top beds is at least `coverDeepMm`, and level 1 when
-it is at least `coverDustingMm`.
+it is at least `coverDustingMm`. The ice of a frozen pool counts as a top
+bed. Its snow is everything the pool holds in transit (below), shared
+evenly over its top cells that no solid covers.
 
 - **Download.** `/blocks` lists `snow` (levels 1 and 2), sorted by z then x,
   and omits the list when it is empty.
 - **Events.** The soil step ends with `snow_cover_changed` for the patches
   that changed level (0 to 2), in z then x order, at most 4,096 per event.
-  The world fingerprint hashes the cover, so the runtime stamps each such
-  seq as the block summary's revision, as it does a `blocks_changed` seq.
+  A dig that takes the last support of a patch with cover also sends
+  level 0 for that patch, in its own step after its `blocks_changed`
+  (actions law 8). The world fingerprint hashes the cover, so the runtime
+  stamps each such seq as the block summary's revision, as it does a
+  `blocks_changed` seq.
   No chunk revision moves. This extends ADR 0012's revision rule. A summary
   (E, R, F) must hold F at every cursor in [R, E], and a snow event between
   R and E would break that.
@@ -163,21 +168,36 @@ Ice is a state of the whole body, not a block material.
   undelivered credits until the thaw. Spill, falls, merges and the flow
   beneath the ice continue as before. A merge keeps the surviving body's ice
   state, and split parts inherit it.
+- **Held credits arrive one water step after the thaw.** Freeze and thaw
+  run after the step's pass and its flow event. Delivering the credits in
+  the thaw step would need a second pass and a second flow event in one
+  step, so they arrive 500 ms later, with the next step's flow.
 - **Events.** Each liquid step in which pools froze or thawed sends one
   `blocks_changed` with cause `ice` after its flow event. It has no cells
   and no chunks, only the full record of each changed pool, with
   `frozen: true` when frozen and no flag when thawed.
 - **Walking on ice (actions law 8).** The top water layer of a frozen pool
   is floor for navigation, and the pages refresh at every freeze and thaw.
+  Feet never stand inside ice: a creature wading in a pool that freezes is
+  lifted onto the ice above it.
 - **A creature on thawing ice.** The thaw waits while a creature stands on
   that pool. After a full day of waiting (432,000 ticks), the creature moves
   to the nearest standable cell that is not ice, by Manhattan distance and
-  then y, z and x, and the pool thaws. The same move happens at once if the
-  ice drops a layer under a creature.
+  then y, z and x, and the pool thaws. A cell at or above the ice's layer
+  wins over any cell below it, so a cave under the pond never beats its
+  shore. With no such cell anywhere the pool stays frozen under the creature
+  and the search waits another day. If the ice drops a layer under a
+  creature it moves at once, the same way, and with nowhere off the ice it
+  stands on the lowered ice.
 
 ### Plants in winter (vegetation law 4)
 
 Every species profile now states these traits. Zeros and `false` mean off.
+A bundle without winter refuses every trait but `lightIndependent`, so a
+winterless save never holds a dormant or bare plant. The bundle also
+refuses dormancy on an annual, a frost limit at or above the wake
+temperature, `deciduous` without dormancy and `bareShadePermille` without
+`deciduous`.
 
 | Trait | Meaning | Seasons lab |
 | --- | --- | --- |
@@ -203,9 +223,10 @@ Every species profile now states these traits. Zeros and `false` mean off.
   - it pays `maintenancePermille` of its maintenance;
   - its age keeps counting.
 
-  A dormant plant still withers if it loses its support. The flood response
-  is suppressed while it is dormant, although its flood clock keeps
-  running.
+  A dormant plant still withers if it loses its support. Its flood clock is
+  paused while it is dormant, neither run nor reset, so a plant that wakes
+  under water has its flood grace left and is not killed at once by the
+  time it slept.
 - **Leaf drop.** A plant is bare exactly while it is dormant and deciduous.
   So leaf drop and leaf-out are one state machine. A bare crown casts
   `min(stage shade, bareShadePermille)`. `PublicPlant.bare` reaches the
@@ -431,11 +452,11 @@ the gate. Each gives its cost if it is wrong.
   Otherwise snow publication would skip the world silently. The island's
   origin (−128 m) and `fieldlab`'s (−8 m) are aligned. *Cost if wrong:* none
   for installed worlds.
-- **Dormant plants keep the unsupported and flood responses as above.** A
-  dormant plant that loses its support withers. The flood response is
-  suppressed while dormant, though the flood clock runs. *Cost if wrong:* a
-  dormant plant under winter flood water takes no flood harm until it wakes,
-  and by then its flood grace may be spent.
+- **Dormant plants keep the unsupported response and pause the flood
+  clock.** A dormant plant that loses its support withers. Its flood clock
+  is paused while dormant, so it wakes with its flood grace left (cleanup
+  2026-12-18; it first ran on). *Cost if wrong:* a plant flooded all winter
+  takes its flood harm only after it wakes.
 - **Sun melt needs air above 0 °C.** The plan's formula left the sunlight
   term ungated, but the design says melt happens above 0 °C. *Cost if
   wrong:* less winter melt on sunny days.
@@ -505,13 +526,18 @@ winter, since the island's summer share is near 10%.
 
 ## Open
 
-- The move off thawing ice ignores reachability. A tie can pick a cave cell
-  under a pond. With no standable cell at all, a creature can be left
-  unsupported, and the deferred thaw searches the whole volume every water
-  step.
-- The bundle does not cross-check dormancy traits. For example, a frost
-  limit could sit above the wake temperature, or a deciduous species could
-  have no dormancy.
+- Runoff reaches a frozen pool two ways. Runoff that meets the pool where
+  no bed supports it is held until the thaw, like rain and snow. Runoff
+  offered from a bed beside it enters at once, and the pool spills it as
+  before. Holding both
+  (cleanup 2026-12-18) stored a whole winter of meltwater on the seasons
+  lab's pool: 42 m³ in transit by day 31, against 2.2 m³ of rain and snow.
+  The thaw delivered it in one step. By the next day the lab held no finite
+  water (9 m³ before), its northeast region had no open bed left, and four
+  seasons criteria failed. A hold needs a cap first, for example the pool's
+  room below its lowest lip.
+- The move off thawing ice prefers the shore's layer but does not check
+  that the creature can walk anywhere from there.
 - There is no hysteresis between waking and re-entering dormancy. At most
   two leaf flips per plant-year were seen.
 - `verify-vegetation` has no `seasons` matrix rule.

@@ -753,6 +753,52 @@ func TestIceLevelDropRelocates(t *testing.T) {
 	requireIceRestores(t, s, "the dropped ice")
 }
 
+// TestIceStepCountsEveryPage: a world two chunks wide holds the pond in the
+// west chunk and wb_b (x 20–23, z 4–7, y2–3) in the east one, where the air
+// stays warm. On the water step the pond freezes, wb_b also spreads into a
+// cell cleared on its bank, so the step rebuilds the stand pages of its cell
+// batch (the east chunk) and then of the ice (the west chunk). Both pages
+// are rebuilt, and indexUpdates counts both.
+func TestIceStepCountsEveryPage(t *testing.T) {
+	m, cat := iceInputs(t, true)
+	wide, _ := liquidTestInputs(t, 32, 16, 16, bt.Rules(32, 16, 16).Materials)
+	m.Blocks, m.Placement = wide.Blocks, wide.Placement
+	east := func(x, z int) bool { return x >= 20 && x <= 23 && z >= 4 && z <= 7 }
+	s := liquidTestState(t, m, cat, func(x, y, z int) uint16 {
+		if y >= 2 && y <= 3 && east(x, z) {
+			return bt.Water
+		}
+		return pondFill(min(x, 15), y, z)
+	}, []contracts.WaterBody{
+		pool("wb_b", Cell{20, 2, 4}, nil, []int32{0, 0, 16, 16}, pondLevel),
+		pool("wb_pond", Cell{4, 2, 0}, nil, []int32{0, 0, 64, 64}, pondLevel),
+	})
+	holdAir(s, -50)
+	for i := range s.weather.Regions {
+		if i%2 == 1 {
+			s.weather.Regions[i].TemperatureDeciC = 50
+		}
+	}
+	for range testFreezeMS/waterStepMS - 1 {
+		if _, ice := iceStep(t, s); ice != nil {
+			t.Fatal("froze early")
+		}
+	}
+	clearCell(t, s, Cell{24, 3, 5})
+	flow, ice := iceStep(t, s)
+	if flow == nil || ice == nil || !s.bodyFrozen("wb_pond") || s.bodyFrozen("wb_b") || s.at(Cell{24, 3, 5}) != bt.Water {
+		t.Fatalf("flow %s, ice %s", jsonOf(t, flow), jsonOf(t, ice))
+	}
+	if s.indexUpdates != 2 {
+		t.Fatalf("indexUpdates %d, want the batch's east page and the ice's west page", s.indexUpdates)
+	}
+	if !standable(t, s, onPond) {
+		t.Fatal("the west page missed the ice")
+	}
+	// A restore rebuilds every page: the step's must match it.
+	requireIceRestores(t, s, "a freeze beside a spread")
+}
+
 // thawAfterADay freezes s, warms it until the thaw is due under its creature
 // and skips the rest of the day's deferral, so the next water step searches
 // for a cell off the ice.
@@ -1160,4 +1206,23 @@ func TestIceRestart(t *testing.T) {
 			t.Fatalf("a winterless world restored ice: %v", err)
 		}
 	})
+}
+
+// BenchmarkRefreshIce measures refreshIce, which every cell batch runs while
+// a pool is frozen, at island scale: the installed volume (5,120 chunks) with
+// wb_lake and wb_pond frozen by hand and no bit changing between calls.
+func BenchmarkRefreshIce(b *testing.B) {
+	s := islandState(b)
+	for _, id := range []contracts.WaterBodyID{"wb_lake", "wb_pond"} {
+		if _, ok := s.liquids.index.slotOf(id); !ok {
+			b.Fatalf("no %s", id)
+		}
+		s.liquids.Ice = append(s.liquids.Ice, bodyIce{Body: id, Frozen: true})
+	}
+	s.ice = s.deriveIce()
+	for b.Loop() {
+		if s.refreshIce() != nil {
+			b.Fatal("the ice changed")
+		}
+	}
 }

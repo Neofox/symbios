@@ -231,6 +231,7 @@ func (a activeAction) completeDig(s *State, actor *contracts.Entity, cmd contrac
 		return contracts.ActionReasonCodeInventoryFull // unreachable: checkDig planned this transfer
 	}
 	emitBlocksChanged(out, cmd, s.blocksChanged(contracts.BlockChangeCauseDig, s.applyCells([]cellWrite{{C: c, M: air}}), nil))
+	s.emitUncovered(out, cmd)
 	s.emitInventory(out, cmd, changes)
 	return ""
 }

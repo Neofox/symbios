@@ -147,7 +147,8 @@ func (t *liquidTick) settleBodies(run *liquidRun) {
 	var rain fieldReservations
 	var frozen []poolCredit
 	for _, in := range f.PoolRain {
-		// Rain and snow on the ice stay in transit until the thaw.
+		// Rain and snow on the ice stay in transit until the thaw, and
+		// arrive on the water step after it (stepIce).
 		if s.bodyFrozen(in.Body) {
 			frozen = append(frozen, in)
 			continue

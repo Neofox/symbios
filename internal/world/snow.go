@@ -232,12 +232,75 @@ func (s *State) patchCorner(key patchKey) (x, z int64) {
 		int64(key.ChunkZ*16 + key.Offset/(blocks.ChunkSize/patchSide)*patchSide - r.originZ)
 }
 
-// patchCover is the snow cover level of a patch from its exposed top beds:
-// the highest support of each column that has neither a liquid nor a roof
-// above it, the beds snow can land on. The level is 2 when their mean snow is
-// at least coverDeepMm, 1 at coverDustingMm, otherwise 0, counting snow that
-// fell but is not yet applied to the patch.
-func (s *State) patchCover(p *fieldPatch) uint8 {
+// iceCover is, for each frozen pool, the snow lying on each exposed top cell
+// of its ice: all it holds in transit (rain, snow and runoff alike wait on
+// the ice until the thaw), shared evenly, rounded down, over its top cells no
+// solid covers. A pool that is not frozen holds none (-1).
+type iceCover [maxLiquidBodies + 1]int64
+
+func (s *State) iceCover() *iceCover {
+	var out iceCover
+	for i := range out {
+		out[i] = -1
+	}
+	if !s.liquids.anyFrozen() {
+		return &out
+	}
+	x, f := s.liquids.index, s.fields
+	var covered [maxLiquidBodies + 1]int64
+	for _, c := range f.covered {
+		covered[x.slotAt(c)]++
+	}
+	var held [maxLiquidBodies + 1]int64
+	for _, c := range f.PoolRain {
+		if b, ok := x.slotOf(c.Body); ok {
+			held[b] = c.ML
+		}
+	}
+	w, _, d := s.volume.Size()
+	for _, e := range s.liquids.Ice {
+		b, ok := x.slotOf(e.Body)
+		if !ok || !e.Frozen {
+			continue
+		}
+		out[b] = 0
+		if n := x.topColumns(b, ColumnArea{X1: w - 1, Z1: d - 1}) - covered[b]; n > 0 {
+			out[b] = held[b] / n
+		}
+	}
+	return &out
+}
+
+// iceTop reports whether the highest support of column c, its bed, lies under
+// a frozen pool's ice, and the snow on that ice.
+func (s *State) iceTop(c Cell, ice *iceCover) (int64, bool) {
+	y, b := s.liquids.index.top(c.X, c.Z)
+	if y < c.Y || b == 0 || ice[b] < 0 {
+		return 0, false
+	}
+	return ice[b], true
+}
+
+// snowyIce reports whether a top bed of p lies under ice that holds snow.
+func (s *State) snowyIce(p *fieldPatch, ice *iceCover) bool {
+	if !s.liquids.anyFrozen() {
+		return false
+	}
+	for i, surface := range p.terrain {
+		if ml, ok := s.iceTop(surface.bed, ice); ok && ml > 0 && !p.sheltered(i) {
+			return true
+		}
+	}
+	return false
+}
+
+// patchCover is the snow cover level of a patch from its exposed tops: the
+// highest support of each column that has neither a liquid nor a roof above
+// it, the beds snow can land on, and the ice of a frozen pool over such a
+// support, which holds the snow iceCover gives it. The level is 2 when their
+// mean snow is at least coverDeepMm, 1 at coverDustingMm, otherwise 0,
+// counting snow that fell on the land but is not yet applied to the patch.
+func (s *State) patchCover(p *fieldPatch, ice *iceCover) uint8 {
 	w := s.bundle.manifest.Climate.Winter
 	f := s.fields
 	pending := p.AppliedSnowMM != f.SnowMM
@@ -248,6 +311,10 @@ func (s *State) patchCover(p *fieldPatch) uint8 {
 		}
 		c := surface.bed
 		if y, _ := s.liquids.index.top(c.X, c.Z); y >= c.Y {
+			if snow, ok := s.iceTop(c, ice); ok {
+				beds++
+				ml += snow
+			}
 			continue
 		}
 		beds++
@@ -289,25 +356,33 @@ func (s *State) snowCover() []contracts.SnowColumn {
 // publishSnowCover ends a soil step. Every patch whose level differs from the
 // one last published takes the new level, and the changes go out in z then x
 // order, at most maxCoverPatches to an event. Patches with no snow, none
-// falling on them and a published level of 0 are skipped.
+// falling on them, no snowy ice and a published level of 0 are skipped.
 func (s *State) publishSnowCover(out *StepOutput) {
 	if !s.coverPublishable() {
 		return
 	}
 	f := s.fields
 	f.detach()
-	var changed []contracts.SnowPatch
+	ice := s.iceCover()
+	changed := s.uncoveredPatches()
 	for i := range f.Patches {
 		p := f.Patches[i]
-		if p.CoverLevel == 0 && len(p.Snow) == 0 && p.AppliedSnowMM == f.SnowMM {
+		if p.CoverLevel == 0 && len(p.Snow) == 0 && p.AppliedSnowMM == f.SnowMM && !s.snowyIce(p, ice) {
 			continue
 		}
-		if level := s.patchCover(p); level != p.CoverLevel {
+		if level := s.patchCover(p, ice); level != p.CoverLevel {
 			x, z := s.patchCorner(p.Key)
 			changed = append(changed, contracts.SnowPatch{X: x, Z: z, Level: int64(level)})
 			f.editPatch(i).CoverLevel = level
 		}
 	}
+	s.emitCover(out, changed, nil)
+}
+
+// emitCover drafts changed in z then x order, at most maxCoverPatches to a
+// snow_cover_changed, each with the command's actor and correlation when cmd
+// is set.
+func (s *State) emitCover(out *StepOutput, changed []contracts.SnowPatch, cmd *contracts.ActionCommand) {
 	if len(changed) == 0 {
 		return
 	}
@@ -315,8 +390,37 @@ func (s *State) publishSnowCover(out *StepOutput) {
 	slices.SortFunc(changed, func(a, b contracts.SnowPatch) int { return cmp.Or(cmp.Compare(a.Z, b.Z), cmp.Compare(a.X, b.X)) })
 	for len(changed) > 0 {
 		n := min(len(changed), maxCoverPatches)
-		out.Emit(EventDraft{Payload: contracts.WorldEventPayload{
-			SnowCoverChangedEvent: &contracts.SnowCoverChangedEvent{Patches: slices.Clone(changed[:n])}}})
+		d := EventDraft{Payload: contracts.WorldEventPayload{
+			SnowCoverChangedEvent: &contracts.SnowCoverChangedEvent{Patches: slices.Clone(changed[:n])}}}
+		if cmd != nil {
+			correlation := contracts.CorrelationID(cmd.CommandID)
+			d.ActorID, d.SubjectIDs, d.CorrelationID = &cmd.CreatureID, []contracts.EntityID{cmd.CreatureID}, &correlation
+		}
+		out.Emit(d)
 		changed = changed[n:]
+	}
+}
+
+// uncoveredPatches takes the list of patches deleted with a published level
+// and returns them at level 0, but for any patch built again since, whose own
+// level stands.
+func (s *State) uncoveredPatches() []contracts.SnowPatch {
+	var out []contracts.SnowPatch
+	for _, key := range s.uncovered {
+		if _, ok := s.fields.patchIndex(key); !ok {
+			x, z := s.patchCorner(key)
+			out = append(out, contracts.SnowPatch{X: x, Z: z})
+		}
+	}
+	s.uncovered = nil
+	return out
+}
+
+// emitUncovered publishes at level 0, in the dig's step, the patches the dig
+// deleted while they had a published level: with the patch goes the record
+// the next soil step would compare, so no later step would.
+func (s *State) emitUncovered(out *StepOutput, cmd contracts.ActionCommand) {
+	if len(s.uncovered) > 0 {
+		s.emitCover(out, s.uncoveredPatches(), &cmd)
 	}
 }
