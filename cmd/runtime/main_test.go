@@ -270,8 +270,8 @@ func TestW4ScheduleRefusesIncompatibleSavesBeforeWriting(t *testing.T) {
 		t.Fatal(err)
 	}
 	cp, ok, err := log.LatestCheckpoint(t.Context(), worldID)
-	if !ok || err != nil || cp.Format != 17 {
-		t.Fatalf("opening checkpoint format %d, found %t, error %v, want format 17", cp.Format, ok, err)
+	if !ok || err != nil || cp.Format != 18 {
+		t.Fatalf("opening checkpoint format %d, found %t, error %v, want format 18", cp.Format, ok, err)
 	}
 	for range 3000 {
 		if err := r.Tick(t.Context()); err != nil {
@@ -339,6 +339,10 @@ func TestW4ScheduleRefusesIncompatibleSavesBeforeWriting(t *testing.T) {
 		{"W6 row", 16, []byte("SYMB\x10"), "row format 16"},
 		{"W6 state", cp.Format, alter("version", "16"), "version 16"},
 		{"W6 prefix", cp.Format, []byte("SYMB\x10"), "version 16"},
+		{"post-W6 row", 17, []byte("SYMB\x11"), "row format 17"},
+		{"post-W6 state", cp.Format, alter("version", "17"), "version 17"},
+		{"post-W6 prefix", cp.Format, []byte("SYMB\x11"), "version 17"},
+		{"prior rain law", cp.Format, alterSchedule("rain", "version", "3", "2"), "rain"},
 		{"legacy JSON", cp.Format, []byte(`{"version":14}`), "magic"},
 		{"resource law", cp.Format, alterSchedule("resources", "version", "1", "2"), "resources"},
 		{"resource cadence", cp.Format, alterSchedule("resources", "cadence", "1", "2"), "resources"},
@@ -381,8 +385,8 @@ func TestW4ScheduleRefusesIncompatibleSavesBeforeWriting(t *testing.T) {
 			if err == nil || !strings.Contains(err.Error(), tc.want) {
 				t.Fatalf("restore: %v, want %s", err, tc.want)
 			}
-			if (tc.format != cp.Format || strings.Contains(tc.want, "version")) && !strings.Contains(err.Error(), "17") {
-				t.Fatalf("restore: %v, want current format 17", err)
+			if (tc.format != cp.Format || strings.Contains(tc.want, "version")) && !strings.Contains(err.Error(), "18") {
+				t.Fatalf("restore: %v, want current format 18", err)
 			}
 			kept, ok, err := store.LatestCheckpoint(t.Context(), worldID)
 			if !ok || err != nil || !slices.Equal(kept.State, old.State) || kept.Format != old.Format ||

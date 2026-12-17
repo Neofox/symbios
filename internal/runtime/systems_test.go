@@ -159,7 +159,7 @@ func TestW4Schedule(t *testing.T) {
 	}
 	want := []world.ScheduleEntry{
 		{Name: "weather", Version: 2, Cadence: 3000},
-		{Name: "rain", Version: 2, Cadence: 5},
+		{Name: "rain", Version: 3, Cadence: 5},
 		{Name: "soil", Version: 4, Cadence: 3000},
 		{Name: "liquids", Version: 8, Cadence: 5},
 		{Name: "vegetation", Version: 3, Cadence: 3000},
@@ -167,8 +167,8 @@ func TestW4Schedule(t *testing.T) {
 		{Name: "workshop", Version: 1, Cadence: 1},
 		{Name: "actions", Version: 7, Cadence: 1},
 	}
-	if !slices.Equal(got, want) || world.CheckpointVersion != 17 {
-		t.Fatalf("production schedule %v, checkpoint %d, want %v, checkpoint 17", got, world.CheckpointVersion, want)
+	if !slices.Equal(got, want) || world.CheckpointVersion != 18 {
+		t.Fatalf("production schedule %v, checkpoint %d, want %v, checkpoint 18", got, world.CheckpointVersion, want)
 	}
 }
 

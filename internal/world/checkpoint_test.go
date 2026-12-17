@@ -129,7 +129,7 @@ func TestCheckpointCarriesScheduleProtocolAndCursor(t *testing.T) {
 	if err := json.Unmarshal(ckpttest.Read(t, b)["schedule"], &schedule); err != nil {
 		t.Fatal(err)
 	}
-	if head.Version != CheckpointVersion || CheckpointVersion != 17 || head.Protocol != contracts.CurrentProtocolVersion || head.EventCursor != 42 {
+	if head.Version != CheckpointVersion || CheckpointVersion != 18 || head.Protocol != contracts.CurrentProtocolVersion || head.EventCursor != 42 {
 		t.Fatalf("version %d (const %d), protocol %q, eventCursor %d", head.Version, CheckpointVersion, head.Protocol, head.EventCursor)
 	}
 	wantJSON := []map[string]any{
@@ -238,12 +238,12 @@ func TestRestoreRejectsPreviousCheckpoints(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, old := range []int{8, 9, 10, 11, 12, 13, 14, 15, 16} {
+	for _, old := range []int{8, 9, 10, 11, 12, 13, 14, 15, 16, 17} {
 		_, err = RestoreCheckpoint(patchCheckpoint(t, b, "version", old), s.bundle)
 		if err == nil {
 			t.Fatalf("a version %d checkpoint restored", old)
 		}
-		for _, w := range []string{"version " + strconv.Itoa(old), "version 17"} {
+		for _, w := range []string{"version " + strconv.Itoa(old), "version 18"} {
 			if !strings.Contains(err.Error(), w) {
 				t.Errorf("error %q does not name %s", err, w)
 			}
@@ -497,10 +497,12 @@ func TestRestoreGatherDuration(t *testing.T) {
 	}
 }
 
-// The reference hashes include the format 17 water ledgers, even when
-// all carried counters are zero. Check the persisted values
-// separately, ignoring ownership tokens, derived geometry and transient work.
-func TestCheckpoint17Island(t *testing.T) {
+// The reference hashes include the format 18 water ledgers and snow
+// members, even when all carried counters and snow are zero. With those
+// members left out, rain law 3 gave the format 17 hashes exactly. Check
+// the persisted values separately, ignoring ownership tokens, derived
+// geometry and transient work.
+func TestCheckpoint18Island(t *testing.T) {
 	s := islandState(t)
 	k, err := NewKernel(s, productionTestSystems())
 	if err != nil {
@@ -511,11 +513,11 @@ func TestCheckpoint17Island(t *testing.T) {
 		tick contracts.Tick
 		hash string
 	}{
-		{0, "42c8be3b43d333821a7c6e7a1f5c1501b5ad1951ee0d40af8c7a25b4396457f1"},
-		{3001, "e17ee471466c38c420e1dd46dd25ca3760d75e2dfdddbeed725d40b0de767e61"},
-		{12000, "daec7e30226149007ef9f4e74e898fbb2227cf7bdcc6b74cdeedcf6b4ae093cc"},
+		{0, "2bf62e294e8599152bf06a42ffa51df43e863c7e6a8f21652f018d524f15fc50"},
+		{3001, "7b48ceee9548b3e181837445b43df4f274869dd65a6aa348118bb322efbb1274"},
+		{12000, "4be112fa1f4460c49ccc47a76b68f7308e00d8c9a05499b776d903d66963a349"},
 		// The largest checkpoint of the first simulated day under format 16.
-		{51000, "487e1eb1d6bc313f43edfd5bc389c172de1a9a576fc690a9a8295f4a95851bb4"},
+		{51000, "65466332bc0612af5b3709c834e50ed1dc994b34918b9fbb3f00e2db5fcd766d"},
 	} {
 		for s.Tick < tc.tick {
 			out, err := k.Step(s)
@@ -551,8 +553,8 @@ func TestCheckpoint17Island(t *testing.T) {
 			}
 		}
 		h, sections, err := decodeEnvelopeForBundle(b, s.bundle)
-		if err != nil || h.Version != 17 {
-			t.Fatalf("expected format 17: %v", err)
+		if err != nil || h.Version != 18 {
+			t.Fatalf("expected format 18: %v", err)
 		}
 		header, err := json.Marshal(h)
 		if err != nil {
@@ -592,7 +594,7 @@ func persisted[T any](t *testing.T, value *T) *T {
 	return &record
 }
 
-func TestCheckpoint17PartialActive(t *testing.T) {
+func TestCheckpoint18PartialActive(t *testing.T) {
 	s := boundWorld(t)
 	if len(s.fields.Patches) < 10 {
 		t.Fatal("need patches on both sides of a byte boundary")
@@ -652,7 +654,7 @@ func replacePlantColumn(t *testing.T, raw []byte, column int, replacement []byte
 
 // Fifteen one-bed patches after a real removal. The surviving inactive
 // patches force a two-byte mask with a padding bit.
-func TestCheckpoint17Corruption(t *testing.T) {
+func TestCheckpoint18Corruption(t *testing.T) {
 	m, cat := fieldTestInputs(t)
 	m.Soil.GroundwaterInitialFillPermille = 0
 	s := liquidTestState(t, m, cat, func(x, y, z int) uint16 {
@@ -724,12 +726,41 @@ func TestCheckpoint17Corruption(t *testing.T) {
 		{"bed out of range", []byte{1, 4, 1, 0, 1, 0, 0}, "bed index 1 out of range"},
 		{"zero run", []byte{0, 2, 1, 0, 1, 0, 0}, "invalid run"},
 		{"routing flag", []byte{1, 2, 1, 4, 1, 0, 0}, "invalid bed 0"},
-		{"repeated run", []byte{1, 2, 1, 0, 1, 0, 0, 0}, "trailing"},
+		{"repeated run", []byte{1, 2, 1, 0, 1, 0, 0, 0}, "invalid run"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			b := slices.Clone(body)
 			b[beds] = 1
 			parts["fields"] = slices.Insert(b, firstColumn, tc.runs...)
+			if err := restoreFields(t, parts, s.bundle); err == nil || !strings.Contains(err.Error(), tc.want) {
+				t.Fatalf("got %v, want %q", err, tc.want)
+			}
+		})
+	}
+	// The snow block follows the zone columns: a run of 15 zero counts and
+	// four runs of 15 zero applied depths. One snow bed on the first patch
+	// adds an index delta run, a melt remainder run and a zigzag amount.
+	empty := []byte{15, 0, 15, 0, 15, 0, 15, 0, 15, 0}
+	snowAt := bytes.LastIndex(body, empty)
+	if snowAt < firstColumn || bytes.Count(body, empty) != 1 {
+		t.Fatalf("snow block at %d, %d matches", snowAt, bytes.Count(body, empty))
+	}
+	oneBed := func(tail ...byte) []byte {
+		return append([]byte{1, 2, 14, 0, 15, 0, 15, 0, 15, 0, 15, 0}, tail...)
+	}
+	for _, tc := range []struct {
+		name  string
+		block []byte
+		want  string
+	}{
+		{"snow count above terrain", []byte{1, 4, 14, 0, 15, 0, 15, 0, 15, 0, 15, 0}, "invalid snow bed count 2"},
+		{"snow index out of range", oneBed(1, 4, 1, 0, 2), "snow index 1 out of range"},
+		{"zero snow", oneBed(1, 2, 1, 0, 0), "invalid field snow 0 in patch 0"},
+		{"negative melt remainder", oneBed(1, 2, 1, 1, 2), "invalid field snow 0 in patch 0"},
+		{"applied snow above depth", []byte{15, 0, 15, 2, 15, 0, 15, 0, 15, 0}, "invalid field snow offset in patch 0"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			parts["fields"] = slices.Replace(slices.Clone(body), snowAt, snowAt+len(empty), tc.block...)
 			if err := restoreFields(t, parts, s.bundle); err == nil || !strings.Contains(err.Error(), tc.want) {
 				t.Fatalf("got %v, want %q", err, tc.want)
 			}
@@ -748,7 +779,7 @@ func TestCheckpoint17Corruption(t *testing.T) {
 	}
 }
 
-func TestCheckpoint17CompleteColumns(t *testing.T) {
+func TestCheckpoint18CompleteColumns(t *testing.T) {
 	m, cat := fieldTestInputs(t)
 	s := liquidTestState(t, m, cat, func(x, y, z int) uint16 {
 		if x == 1 && y == 1 && z == 1 {
@@ -786,7 +817,7 @@ func TestCheckpoint17CompleteColumns(t *testing.T) {
 
 // A count that would fit the island still needs the bytes for each entry.
 // These small fixtures must not reserve storage for the claimed population.
-func TestCheckpoint17ShortRecords(t *testing.T) {
+func TestCheckpoint18ShortRecords(t *testing.T) {
 	s := rootWorld(t, 500, 0, rootID)
 	for _, tc := range []struct {
 		data []byte
@@ -818,7 +849,7 @@ func TestCheckpoint17ShortRecords(t *testing.T) {
 
 // Lists are bounded while reading, before semantic validation. A contract
 // object must also validate in its original shape, even in a nested list.
-func TestCheckpoint17JSONSections(t *testing.T) {
+func TestCheckpoint18JSONSections(t *testing.T) {
 	s := boundWorld(t)
 	parts := checkpointFields(t, s)
 	for _, tc := range []struct{ section, value, want string }{
@@ -843,7 +874,7 @@ func TestCheckpoint17JSONSections(t *testing.T) {
 
 // Reframe malformed nested lists with a valid checksum. The count check
 // must fire before the contract validator materializes the JSON tree.
-func TestCheckpoint17NestedContractLimits(t *testing.T) {
+func TestCheckpoint18NestedContractLimits(t *testing.T) {
 	s := boundWorld(t)
 	parts := checkpointFields(t, s)
 	for _, tc := range []struct {
@@ -867,7 +898,7 @@ func TestCheckpoint17NestedContractLimits(t *testing.T) {
 	}
 }
 
-func TestCheckpoint17RequiresMoveFields(t *testing.T) {
+func TestCheckpoint18RequiresMoveFields(t *testing.T) {
 	s := walkingWorld(t, 10000, true)
 	cmd := walkCommand("cmd_movefields", 2.5, 2.5)
 	requireOutcome(t, s.SubmitAction(cmd, &StepOutput{}), contracts.ActionStatusAccepted, "")
@@ -913,7 +944,7 @@ func TestCheckpoint17RequiresMoveFields(t *testing.T) {
 	}
 }
 
-func TestCheckpoint17WaypointContracts(t *testing.T) {
+func TestCheckpoint18WaypointContracts(t *testing.T) {
 	s := walkingWorld(t, 10000, true)
 	s.SubmitAction(walkCommand("cmd_damaged0", 2.5, 2.5), &StepOutput{})
 	stepActions(t, s)
@@ -943,7 +974,7 @@ func TestCheckpoint17WaypointContracts(t *testing.T) {
 	}
 }
 
-func TestCheckpoint17JSONBudget(t *testing.T) {
+func TestCheckpoint18JSONBudget(t *testing.T) {
 	s := boundWorld(t)
 	// Small limits exercise the exact boundary without a 256 MiB fixture.
 	// Both paths fit separately. The second section must share their cost.

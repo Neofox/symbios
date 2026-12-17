@@ -1,4 +1,4 @@
-// Package ckpttest edits known-good format 17 fixtures in tests. It deliberately
+// Package ckpttest edits known-good format 18 fixtures in tests. It deliberately
 // allows missing and malformed members, rebuilding only framing and CRC so
 // recovery tests reach the intended decoder. It is not a checkpoint reader.
 package ckpttest
@@ -28,8 +28,8 @@ type Parts map[string]jsontext.Value
 
 func Read(t testing.TB, raw []byte) Parts {
 	t.Helper()
-	if !bytes.HasPrefix(raw, []byte("SYMB\x11")) || len(raw) < 10 {
-		t.Fatal("expected a format 17 fixture")
+	if !bytes.HasPrefix(raw, []byte("SYMB\x12")) || len(raw) < 10 {
+		t.Fatal("expected a format 18 fixture")
 	}
 	raw = raw[5 : len(raw)-crc32.Size]
 	n, size := binary.Uvarint(raw)
@@ -79,7 +79,7 @@ func (parts Parts) Frame(t testing.TB) []byte {
 		t.Fatal(err)
 	}
 	var buf bytes.Buffer
-	buf.WriteString("SYMB\x11")
+	buf.WriteString("SYMB\x12")
 	buf.Write(binary.AppendUvarint(nil, uint64(len(data))))
 	buf.Write(data)
 	z, err := flate.NewWriter(&buf, flate.BestSpeed)

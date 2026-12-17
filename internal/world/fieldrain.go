@@ -59,11 +59,27 @@ func (s *State) indexFields() {
 				}
 			}
 		}
+		if ml := s.patchSnow(p, false); ml > 0 {
+			s.fields.unflushedSnowML += ml
+			for r, applied := range p.AppliedSnowMM {
+				if applied != s.fields.SnowMM[r] {
+					s.fields.pendingSnowRegions |= 1 << r
+				}
+			}
+		}
 	}
 	s.fields.work = FieldWork{} // startup and restore rebuilds are outside the tick budget
 }
 
 func (s *State) admitRain(region contracts.WeatherRegion, mm int64) {
+	f := s.fields
+	s.admitPrecipitation(region, mm, &f.RainMM, &f.AdmittedRainML, &f.ExcludedRainML, &f.unflushedML, &f.pendingRegions)
+}
+
+// admitPrecipitation adds mm to a region's cumulative depth and admits it
+// once: a transit credit on each finite pool, an exclusion on each fixed
+// boundary and a lazy catch on land. Rain and snow keep separate totals.
+func (s *State) admitPrecipitation(region contracts.WeatherRegion, mm int64, depth *[4]int64, admitted, excluded, unflushed *int64, pending *uint8) {
 	i := slices.Index(weatherRegions[:], region)
 	f := s.fields
 	if i < 0 || mm <= 0 {
@@ -71,10 +87,10 @@ func (s *State) admitRain(region contracts.WeatherRegion, mm int64) {
 	}
 	// The regional depth includes dry air columns with no receiver.
 	// They contribute neither admitted water nor boundary rain.
-	if mm > fieldLimit/columnMLPerMM-f.RainMM[i] {
-		panic("world: regional rain depth overflow")
+	if mm > fieldLimit/columnMLPerMM-depth[i] {
+		panic("world: regional precipitation depth overflow")
 	}
-	f.RainMM[i] += mm
+	depth[i] += mm
 	perColumn := mm * columnMLPerMM
 	x := s.liquids.index
 	var sheltered [maxLiquidBodies + 1]int64
@@ -96,22 +112,22 @@ func (s *State) admitRain(region contracts.WeatherRegion, mm int64) {
 			continue
 		}
 		if fixedLevel(x.kindOf(e.slot)) {
-			addRain(&f.ExcludedRainML, columns, perColumn)
+			addRain(excluded, columns, perColumn)
 			continue
 		}
-		ml := addRain(&f.AdmittedRainML, columns, perColumn)
+		ml := addRain(admitted, columns, perColumn)
 		if !cloned {
 			f.PoolRain = slices.Clone(f.PoolRain)
 			cloned = true
 		}
 		f.creditPool(e.id, ml)
 	}
-	if f.unflushedML == 0 {
-		f.pendingRegions = 0
+	if *unflushed == 0 {
+		*pending = 0
 	}
 	if f.landColumns[i] > 0 {
-		f.pendingRegions |= 1 << i
-		f.unflushedML += addRain(&f.AdmittedRainML, f.landColumns[i], perColumn)
+		*pending |= 1 << i
+		*unflushed += addRain(admitted, f.landColumns[i], perColumn)
 	}
 }
 
@@ -213,48 +229,56 @@ func (s *State) patchRain(p *fieldPatch, apply bool) int64 {
 	return total
 }
 
+// flushPatchRain applies a patch's rain and snow before an edit changes
+// any of its columns.
 func (s *State) flushPatchRain(i int) {
 	f := s.fields
-	if f.Patches[i].AppliedMM == f.RainMM {
+	if p := f.Patches[i]; p.AppliedMM == f.RainMM && p.AppliedSnowMM == f.SnowMM {
 		return
 	}
 	p := f.editPatch(i)
 	s.tickFieldWork().ColumnInspections += len(p.terrain)
-	if ml := s.patchRain(p, true); ml > 0 {
-		f.unflushedML -= ml
+	rain, snow := s.patchRain(p, true), s.patchSnow(p, true)
+	f.unflushedML -= rain
+	f.unflushedSnowML -= snow
+	if rain > 0 || snow > 0 {
 		f.setActive(p.Key, true)
 	}
 }
 
 // Soil calls this once before selecting active patches. Skip quiet
-// intervals and wake sleeping owners only if their exposure caught rain.
+// intervals and wake sleeping owners only if their exposure caught rain
+// or snow.
 func (s *State) flushRain() {
 	f := s.fields
-	if f.unflushedML == 0 {
+	if f.unflushedML == 0 && f.unflushedSnowML == 0 {
 		return
 	}
 	// Merge once in patch order. A broad storm can otherwise insert
 	// thousands of keys into the middle of the active slice.
 	var woke []patchKey
+	pending := f.pendingRegions | f.pendingSnowRegions
 	for regions, keys := range f.catchments {
-		if uint8(regions)&f.pendingRegions == 0 {
+		if uint8(regions)&pending == 0 {
 			continue
 		}
 		for _, key := range keys {
 			i, _ := f.patchIndex(key)
 			p := f.Patches[i]
-			if p.AppliedMM == f.RainMM {
+			if p.AppliedMM == f.RainMM && p.AppliedSnowMM == f.SnowMM {
 				continue
 			}
 			s.tickFieldWork().ColumnInspections += len(p.terrain)
-			if s.patchRain(p, false) > 0 {
+			if s.patchRain(p, false) > 0 || s.patchSnow(p, false) > 0 {
 				s.tickFieldWork().ColumnInspections += len(p.terrain)
-				f.unflushedML -= s.patchRain(f.editPatch(i), true)
+				p = f.editPatch(i)
+				f.unflushedML -= s.patchRain(p, true)
+				f.unflushedSnowML -= s.patchSnow(p, true)
 				woke = append(woke, p.Key)
 			}
 		}
 	}
-	f.pendingRegions = 0
+	f.pendingRegions, f.pendingSnowRegions = 0, 0
 	slices.SortFunc(woke, comparePatch)
 	f.Active = mergePatchKeys(f.Active, woke)
 }

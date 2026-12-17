@@ -23,6 +23,9 @@ type fieldLedger struct {
 	OpeningNutrients      int64 `json:"openingNutrients"`
 	AdmittedRainML        int64 `json:"admittedRainMl"`
 	ExcludedRainML        int64 `json:"excludedRainMl"`
+	AdmittedSnowML        int64 `json:"admittedSnowMl"`
+	ExcludedSnowML        int64 `json:"excludedSnowMl"`
+	MeltML                int64 `json:"meltMl"` // snow returned to film, an internal transfer
 	SurfaceToSeaML        int64 `json:"surfaceToSeaMl"`
 	SurfaceToSpringML     int64 `json:"surfaceToSpringMl"`
 	GroundwaterToSeaML    int64 `json:"groundwaterToSeaMl"`
@@ -42,15 +45,17 @@ type fieldLedger struct {
 }
 
 // WaterBudget is a read-only accounting snapshot. PendingML is a subset
-// of FilmML, which also includes unflushed land rain. TransitML counts
-// atmospheric credits awaiting the liquid writer. Never include a pending
-// withdrawal while the source still owns the water.
+// of FilmML, which also includes unflushed land rain. SnowML is the
+// snowpack, including unflushed land snow. TransitML counts atmospheric
+// credits awaiting the liquid writer. Never include a pending withdrawal
+// while the source still owns the water.
 type WaterBudget struct {
 	MaxWaitTicks    contracts.Tick
 	CapacityLimited bool
 	fieldLedger
 	CarriedML, DrawnML                                                                       int64
 	OpeningFiniteML, FiniteML, FilmML, SoilML, GroundwaterML, TransitML, CreditedFractionsML int64
+	SnowML                                                                                   int64
 	StoredML, StoredRemainderUL, PendingML, ResidualML, ResidualUL                           int64
 	OtherInputsML, SpringOutML, SeaOutML, LiquidToSeaML, FieldInML, FieldOutML               int64
 	AvailableNutrients, NutrientResidual                                                     int64
@@ -117,6 +122,10 @@ func (s *State) WaterBudget() WaterBudget {
 	b.MaxWaitTicks, b.CapacityLimited = age, delay != nil
 	for _, p := range f.Patches {
 		b.FilmML += s.patchRain(p, false)
+		b.SnowML += s.patchSnow(p, false)
+		for _, site := range p.Snow {
+			b.SnowML += site.ML
+		}
 		b.GroundwaterML += p.GroundML
 		ul += p.GroundRemainderUL
 		for _, z := range p.Zones {
@@ -130,7 +139,7 @@ func (s *State) WaterBudget() WaterBudget {
 		}
 	}
 	b.CreditedFractionsML, b.StoredRemainderUL = ul/1000, ul%1000
-	b.StoredML = b.CarriedML + b.FiniteML + b.FilmML + b.SoilML + b.GroundwaterML + b.TransitML + b.CreditedFractionsML
+	b.StoredML = b.CarriedML + b.FiniteML + b.FilmML + b.SnowML + b.SoilML + b.GroundwaterML + b.TransitML + b.CreditedFractionsML
 	b.closeIdentities()
 	return b
 }
@@ -143,7 +152,7 @@ func (b *WaterBudget) setLiquidTransfers(l liquidLedger) {
 }
 
 func (b *WaterBudget) closeIdentities() {
-	b.ResidualML = b.StoredML - b.OpeningML - b.AdmittedRainML - b.OtherInputsML - b.SpringOutML - b.SeaOutML +
+	b.ResidualML = b.StoredML - b.OpeningML - b.AdmittedRainML - b.AdmittedSnowML - b.OtherInputsML - b.SpringOutML - b.SeaOutML +
 		b.LiquidToSeaML + b.GroundwaterToSeaML + b.OpenEvaporationML + b.FilmEvaporationML + b.SoilEvaporationML + b.UptakeML + b.ConsumedML
 	b.ResidualUL = b.StoredRemainderUL - b.OpeningRemainderUL
 	b.NutrientResidual = b.AvailableNutrients - b.OpeningNutrients - b.CompostNutrients - b.ReturnedNutrients + b.UptakeNutrients + b.ExcavatedNutrients
@@ -183,7 +192,7 @@ func (l fieldLedger) valid() bool {
 			return false
 		}
 	}
-	for _, n := range [...]int64{l.OpeningML, l.OpeningNutrients, l.AdmittedRainML, l.ExcludedRainML,
+	for _, n := range [...]int64{l.OpeningML, l.OpeningNutrients, l.AdmittedRainML, l.ExcludedRainML, l.AdmittedSnowML, l.ExcludedSnowML, l.MeltML,
 		l.SurfaceToSeaML, l.SurfaceToSpringML, l.GroundwaterToSeaML, l.OpenEvaporationML, l.FilmEvaporationML, l.SoilEvaporationML, l.UptakeML,
 		l.InfiltrationML, l.DrainageML, l.GroundwaterExchangeML, l.CapillaryRiseML, l.SeepageML, l.RunoffML,
 		l.CompostNutrients, l.ReturnedNutrients, l.UptakeNutrients, l.ExcavatedNutrients} {

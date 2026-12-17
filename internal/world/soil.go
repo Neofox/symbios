@@ -41,10 +41,10 @@ func (SoilSystem) Dirty(s *State) []int {
 			chunks = append(chunks, x.chunkOf(a.bed))
 		}
 	}
-	if f.unflushedML > 0 {
+	if f.unflushedML > 0 || f.unflushedSnowML > 0 {
 		for _, p := range f.Patches {
 			for _, a := range p.terrain {
-				if f.rainML(p, a.region) > 0 {
+				if f.rainML(p, a.region) > 0 || f.snowML(p, a.region) > 0 {
 					chunks = append(chunks, x.chunkOf(a.bed))
 				}
 			}

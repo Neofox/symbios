@@ -243,8 +243,8 @@ func (s *State) rebuildPatch(origin Cell) {
 	next.owner = f.owner
 	f.setPatchKey(&f.thermal, key, len(next.Zones) > 0)
 	// The old surfaces received their entire catch before the first
-	// write. No new surface inherits rain from an earlier pulse.
-	next.AppliedMM = f.RainMM
+	// write. No new surface inherits rain or snow from an earlier pulse.
+	next.AppliedMM, next.AppliedSnowMM = f.RainMM, f.SnowMM
 	var oldMask uint8
 	if exists {
 		oldMask = f.Patches[i].rainRegions()
@@ -280,6 +280,7 @@ func (s *State) rebuildPatch(origin Cell) {
 		for _, b := range old.Beds {
 			s.relocateFilm(next, b)
 		}
+		s.carrySnow(old, next)
 		if len(next.terrain) == 0 {
 			f.Patches = slices.Delete(f.Patches, i, i+1)
 			f.setActive(key, false)

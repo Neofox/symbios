@@ -29,6 +29,10 @@ type fieldState struct {
 	unflushedML int64
 	thermal     []patchKey          // derived index of patches with heat-bearing soil
 	waterPages  []*waterSurfacePage // independent vertical runs, by horizontal chunk
+
+	// Snow keeps the same lazy bookkeeping as rain, never saved.
+	pendingSnowRegions uint8 // regions with unflushed snow since the last soil exchange
+	unflushedSnowML    int64
 }
 
 // FieldWork reports work completed during the current simulation tick. Gauges
@@ -85,6 +89,7 @@ type fieldRecord struct {
 	OpenRates   []openRate        `json:"openRates"`
 	LastSoil    [4]soilForcing    `json:"lastSoil"`
 	RainMM      [4]int64          `json:"rainMm"`
+	SnowMM      [4]int64          `json:"snowMm"`
 	PoolRain    []poolCredit      `json:"poolRain"`
 	Floor       []floorFilm       `json:"floor"` // sub-litre change at the closed lower boundary
 	Patches     []*fieldPatch     `json:"patches"`
@@ -102,6 +107,7 @@ type buriedStock struct {
 type fieldPatch struct {
 	Key               patchKey     `json:"key"`
 	AppliedMM         [4]int64     `json:"appliedMm"`
+	AppliedSnowMM     [4]int64     `json:"appliedSnowMm"`
 	GroundML          int64        `json:"groundMl"`
 	GroundRemainderUL int64        `json:"groundRemainderUl"`
 	GroundRates       groundRates  `json:"groundRates"`
@@ -109,6 +115,7 @@ type fieldPatch struct {
 	Beds              []bedBalance `json:"beds"`        // sparse surface balances in bed order
 	DryFlats          []dryFlat    `json:"dryFlats"`    // in terrain order, allocated on first retained dry path
 	Evaporation       []int64      `json:"evaporation"` // per supporting bed in terrain order, allocated on first use
+	Snow              []bedSnow    `json:"snow"`        // sparse snowpack on exposed supports in bed order
 
 	groundCapacityML int64
 	ground           groundGeometry
@@ -201,6 +208,7 @@ func (f *fieldState) editPatch(i int) *fieldPatch {
 		out.Beds = slices.Clone(p.Beds)
 		out.DryFlats = slices.Clone(p.DryFlats)
 		out.Evaporation = slices.Clone(p.Evaporation)
+		out.Snow = slices.Clone(p.Snow)
 		f.Patches[i] = &out
 	}
 	return f.Patches[i]
@@ -299,9 +307,12 @@ func (s *State) restoreFields(r *fieldRecord) error {
 	if !waterRoom.take(s.carriedWaterML(), 0) {
 		return fmt.Errorf("world: invalid carried water stock")
 	}
-	for _, mm := range r.RainMM {
+	for i, mm := range r.RainMM {
 		if mm < 0 || mm > fieldLimit/columnMLPerMM {
 			return fmt.Errorf("world: invalid field rain depth")
+		}
+		if snow := r.SnowMM[i]; snow < 0 || snow > fieldLimit/columnMLPerMM {
+			return fmt.Errorf("world: invalid field snow depth")
 		}
 	}
 	for _, v := range r.LastSoil {
@@ -361,6 +372,9 @@ func (s *State) restoreFields(r *fieldRecord) error {
 			if mm < 0 || mm > r.RainMM[j] {
 				return fmt.Errorf("world: invalid field rain offset in patch %d", i)
 			}
+			if snow := p.AppliedSnowMM[j]; snow < 0 || snow > r.SnowMM[j] {
+				return fmt.Errorf("world: invalid field snow offset in patch %d", i)
+			}
 		}
 		rates := make(map[int]rateCarry)
 		for j := range p.Zones {
@@ -379,6 +393,13 @@ func (s *State) restoreFields(r *fieldRecord) error {
 			if !waterRoom.takeFilm(p.Beds, j) || !s.fieldSupport(b.Bed) ||
 				s.bundle.fields.patchKey(b.Bed.X, b.Bed.Z) != p.Key {
 				return fmt.Errorf("world: invalid field bed %d in patch %d", j, i)
+			}
+		}
+		for j, b := range p.Snow {
+			if b.ML <= 0 || !waterRoom.take(b.ML, 0) || b.MeltRemainder < 0 || b.MeltRemainder >= s.Clock.DayLengthMillis ||
+				j > 0 && compareBed(p.Snow[j-1].Bed, b.Bed) >= 0 || !s.fieldSupport(b.Bed) ||
+				s.bundle.fields.patchKey(b.Bed.X, b.Bed.Z) != p.Key {
+				return fmt.Errorf("world: invalid field snow %d in patch %d", j, i)
 			}
 		}
 	}
@@ -405,8 +426,8 @@ func (s *State) restoreFields(r *fieldRecord) error {
 		}
 	}
 	for i, p := range f.Patches {
-		if !waterRoom.take(s.patchRain(p, false), 0) {
-			return fmt.Errorf("world: invalid field rain total at patch %d", i)
+		if !waterRoom.take(s.patchRain(p, false), 0) || !waterRoom.take(s.patchSnow(p, false), 0) {
+			return fmt.Errorf("world: invalid field rain or snow total at patch %d", i)
 		}
 	}
 	s.indexFields()

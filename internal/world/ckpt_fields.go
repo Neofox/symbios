@@ -276,6 +276,112 @@ func (c *recordCodec) bedColumns(patches []*fieldPatch) {
 	}
 }
 
+// snowColumns codes the snowpack of every patch after the zones. The
+// per-patch counts and applied snow depths are mostly constant and go as
+// runs, then terrain index deltas and melt remainders as runs and snow as
+// deltas, like the bed columns.
+func (c *recordCodec) snowColumns(patches []*fieldPatch) {
+	counts := make([]int64, len(patches))
+	var applied [4][]int64
+	for r := range applied {
+		applied[r] = make([]int64, len(patches))
+	}
+	if !c.reading {
+		for i, p := range patches {
+			counts[i] = int64(len(p.Snow))
+			for r := range applied {
+				applied[r][i] = p.AppliedSnowMM[r]
+			}
+		}
+	}
+	c.runs(counts)
+	for r := range applied {
+		c.runs(applied[r])
+	}
+	if c.err != nil {
+		return
+	}
+	if c.reading {
+		// Each snow bed has at least one byte in the snow column.
+		total := 0
+		for i, p := range patches {
+			n := counts[i]
+			if n < 0 || n > int64(len(p.terrain)) || int(n) > len(c.data)-total {
+				c.fail("invalid snow bed count %d", n)
+				return
+			}
+			total += int(n)
+			for r := range applied {
+				p.AppliedSnowMM[r] = applied[r][i]
+			}
+		}
+		size := int(reflect.TypeFor[bedSnow]().Size())
+		if total > c.room/size {
+			c.fail("snow bed count exceeds allocation limit")
+			return
+		}
+		c.room -= total * size
+		for i, p := range patches {
+			if counts[i] > 0 {
+				p.Snow = make([]bedSnow, counts[i])
+			}
+		}
+	}
+	var beds []*bedSnow
+	var terrain [][]fieldSurface
+	for _, p := range patches {
+		for i := range p.Snow {
+			beds = append(beds, &p.Snow[i])
+			terrain = append(terrain, p.terrain)
+		}
+	}
+	n := len(beds)
+	index, remainder := make([]int64, n), make([]int64, n)
+	if !c.reading {
+		prev := -1
+		for k, b := range beds {
+			if k == 0 || &terrain[k][0] != &terrain[k-1][0] {
+				prev = -1
+			}
+			j, ok := slices.BinarySearchFunc(terrain[k], b.Bed, compareSurface)
+			if !ok {
+				c.fail("snow outside patch")
+				return
+			}
+			index[k], prev = int64(j-prev), j
+			remainder[k] = b.MeltRemainder
+		}
+	}
+	c.runs(index)
+	c.runs(remainder)
+	var ml int64
+	for _, b := range beds {
+		if c.reading {
+			ml = wrapAdd(ml, c.signed(0))
+			b.ML = ml
+			continue
+		}
+		c.signed(wrapDelta(b.ML, ml))
+		ml = b.ML
+	}
+	if !c.reading || c.err != nil {
+		return
+	}
+	prev := -1
+	for k, b := range beds {
+		if k == 0 || &terrain[k][0] != &terrain[k-1][0] {
+			prev = -1
+		}
+		j := int64(prev) + index[k]
+		if index[k] < 1 || j >= int64(len(terrain[k])) {
+			c.fail("snow index %d out of range", j)
+			return
+		}
+		prev = int(j)
+		b.Bed, b.MeltRemainder = terrain[k][j].bed, remainder[k]
+	}
+}
+
 // geometryDigest covers each patch's key and terrain size and each zone's
 // bed and size, in directory order.
 func geometryDigest(patches []*fieldPatch) uint64 {
@@ -426,6 +532,7 @@ func (c *recordCodec) fields(r *fieldRecord, s *State) {
 		func(z *fieldZone) *int64 { return &z.InfiltrationCarryML },
 		func(z *fieldZone) *int64 { return &z.DrainageCarryML },
 	)
+	c.snowColumns(r.Patches)
 	c.fieldWork(r, checkpointCells(s.volume), w*d)
 }
 
@@ -558,12 +665,12 @@ func (c *recordCodec) index(v *int, limit int) {
 func (c *recordCodec) fieldWork(r *fieldRecord, cells, columns int) {
 	c.values(&r.ReturnedNutrients, &r.OpeningML, &r.OpeningRemainderUL, &r.OpeningNutrients,
 		&r.OpeningCarriedML, &r.ConsumedML, &r.IrrigatedML,
-		&r.AdmittedRainML, &r.ExcludedRainML, &r.SurfaceToSeaML, &r.SurfaceToSpringML,
+		&r.AdmittedRainML, &r.ExcludedRainML, &r.AdmittedSnowML, &r.ExcludedSnowML, &r.MeltML, &r.SurfaceToSeaML, &r.SurfaceToSpringML,
 		&r.GroundwaterToSeaML, &r.OpenEvaporationML, &r.FilmEvaporationML, &r.SoilEvaporationML,
 		&r.UptakeML, &r.InfiltrationML, &r.DrainageML, &r.GroundwaterExchangeML, &r.CapillaryRiseML,
 		&r.SeepageML, &r.RunoffML, &r.CompostNutrients, &r.UptakeNutrients, &r.ExcavatedNutrients)
 	for i := range r.RainMM {
-		c.values(&r.RainMM[i], &r.LastSoil[i].Air, &r.LastSoil[i].Light)
+		c.values(&r.RainMM[i], &r.SnowMM[i], &r.LastSoil[i].Air, &r.LastSoil[i].Light)
 	}
 	recordSlice(c, &r.Withdrawals, "withdrawal", cells, 3)
 	c.cellColumn(len(r.Withdrawals), func(i int) *Cell { return &r.Withdrawals[i].Source })

@@ -67,11 +67,11 @@ func (a *inspection) balances(s c.LabVegetationSample) error {
 		w.CarriedMl != w.OpeningCarriedMl+w.DrawnMl-w.ConsumedMl-w.IrrigatedMl {
 		return fmt.Errorf("carried water stock")
 	}
-	stored := w.CarriedMl + w.FiniteMl + w.FilmMl + w.GroundwaterMl + w.SoilMl + w.TransitMl + w.CreditedFractionsMl
+	stored := w.CarriedMl + w.FiniteMl + w.FilmMl + w.SnowMl + w.GroundwaterMl + w.SoilMl + w.TransitMl + w.CreditedFractionsMl
 	net := w.OtherInputsMl + w.SpringOutMl + w.SeaOutMl - w.LiquidToSeaMl
 	finiteNet := net + q.number(4) + q.number(5) + w.FieldInMl - w.FieldOutMl - w.DrawnMl
 	if q.number(1) != a.openingFraction || q.number(1) != q.number(2) || q.number(1) >= 1000 || stored != q.number(3) || w.FiniteMl != a.openingFinite+finiteNet ||
-		stored+w.ConsumedMl+w.GroundwaterToSeaMl+w.OpenEvaporationMl+w.SoilEvaporationMl+w.FilmEvaporationMl+w.UptakeMl != w.OpeningMl+w.AdmittedRainMl+net ||
+		stored+w.ConsumedMl+w.GroundwaterToSeaMl+w.OpenEvaporationMl+w.SoilEvaporationMl+w.FilmEvaporationMl+w.UptakeMl != w.OpeningMl+w.AdmittedRainMl+w.AdmittedSnowMl+net ||
 		w.ResidualMl != 0 || b.WaterResidualMl != 0 || b.WaterResidualUl != 0 {
 		return fmt.Errorf("water stock")
 	}

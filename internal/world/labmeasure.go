@@ -124,6 +124,9 @@ func measurePatchStock(p *fieldPatch) labStock {
 		stock.ml += bed.FilmML
 		stock.ul += bed.FilmRemainderUL
 	}
+	for _, bed := range p.Snow {
+		stock.ml += bed.ML
+	}
 	return stock
 }
 
@@ -166,7 +169,7 @@ func (f *fieldState) measuredStock() labStock {
 		a.sparseChanged = false
 	}
 	stock := a.total
-	stock.ml += a.sparse.ml + f.unflushedML
+	stock.ml += a.sparse.ml + f.unflushedML + f.unflushedSnowML
 	stock.ul += a.sparse.ul
 	stock.nutrients += a.sparse.nutrients
 	for _, rain := range f.PoolRain {

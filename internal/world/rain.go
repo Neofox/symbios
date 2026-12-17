@@ -5,13 +5,14 @@ import "symbios/generated/go/contracts"
 const millisPerHour int64 = 3_600_000
 
 // RainSystem integrates precipitation over each water step and admits
-// whole millimetres to the regional field budget.
+// whole millimetres to the regional field budget, as snow where the
+// region's air is at or below the winter threshold (law 3, snow.go).
 type RainSystem struct{ lab *labRain }
 
 func (RainSystem) Name() string       { return "rain" }
 func (RainSystem) Dirty(*State) []int { return nil }
 func (RainSystem) Spec() SystemSpec {
-	return SystemSpec{Version: 2, After: []string{"weather"},
+	return SystemSpec{Version: 3, After: []string{"weather"},
 		Reads:  []Facet{FacetWeather, FacetBlocks, FacetLiquids, FacetFields},
 		Writes: []Facet{FacetWeather, FacetFields}}
 }
@@ -38,7 +39,11 @@ func (rain RainSystem) Step(s *State, _ *StepOutput) {
 		remainders[i] = amount % millisPerHour
 		changed = changed || region.RainRemainder != remainders[i]
 		if mm := amount / millisPerHour; mm > 0 {
-			s.admitRain(region.ID, mm)
+			if s.snowing(region) {
+				s.admitSnow(region.ID, mm)
+			} else {
+				s.admitRain(region.ID, mm)
+			}
 		}
 	}
 	if changed {
