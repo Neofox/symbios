@@ -357,3 +357,42 @@ func TestW3FieldStateFractionalFill(t *testing.T) {
 		}
 	}
 }
+
+func TestWinterRulesRejected(t *testing.T) {
+	for _, tc := range []struct {
+		name   string
+		change func(*contracts.ClimateRules)
+	}{
+		{"deep cover below dusting", func(c *contracts.ClimateRules) {
+			c.Winter.Enabled, c.Winter.CoverDeepMm = true, c.Winter.CoverDustingMm-1
+		}},
+		{"thaw below freeze", func(c *contracts.ClimateRules) {
+			c.Winter.Enabled, c.Winter.IceThawAboveDeciC = true, c.Winter.IceFreezeAtOrBelowDeciC-1
+		}},
+		{"repeated cycles", func(c *contracts.ClimateRules) {
+			c.Temperature.Harmonics = []contracts.ClimateHarmonic{{Cycles: 1, Sin: 5}, {Cycles: 1, Cos: 5}}
+		}},
+		{"temperature mean too high", func(c *contracts.ClimateRules) { c.Temperature.Mean = 501 }},
+		{"temperature mean too low", func(c *contracts.ClimateRules) { c.Temperature.Mean = -401 }},
+		{"humidity mean negative", func(c *contracts.ClimateRules) { c.Humidity.Mean = -1 }},
+		{"humidity mean too high", func(c *contracts.ClimateRules) { c.Humidity.Mean = 1001 }},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			m, cat := fieldTestInputs(t)
+			tc.change(&m.Climate)
+			w := bt.World(m.Blocks, fieldTestFill, nil, nil)
+			w.WorldID = m.WorldID
+			if _, err := NewBundle(m, cat, w, testBundleID); err == nil {
+				t.Fatal("accepted invalid climate")
+			}
+		})
+	}
+	// With winter off the winter cross checks stay inert.
+	m, cat := fieldTestInputs(t)
+	m.Climate.Winter.CoverDeepMm = m.Climate.Winter.CoverDustingMm - 1
+	w := bt.World(m.Blocks, fieldTestFill, nil, nil)
+	w.WorldID = m.WorldID
+	if _, err := NewBundle(m, cat, w, testBundleID); err != nil {
+		t.Fatalf("rejected disabled winter: %v", err)
+	}
+}

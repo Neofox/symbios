@@ -175,3 +175,31 @@ func TestCelestialCheckpointAndArbitraryTick(t *testing.T) {
 		t.Fatal("sampling changed the authoritative state")
 	}
 }
+
+func TestDayLength(t *testing.T) {
+	s := celestialWorld(t, 60, 40, 25, 0)
+	for _, tc := range []struct {
+		day       contracts.Tick
+		want, tol int
+		shorten   bool
+		check     bool
+	}{
+		{0, 500, 2, false, false}, {15, 628, 3, false, false}, {45, 372, 3, false, false},
+		{20, 0, 0, true, true}, {50, 0, 0, false, true},
+	} {
+		sky := s.CelestialAt(tc.day * celestialDayTicks)
+		if tc.check {
+			if sky.DaysShortening() != tc.shorten {
+				t.Errorf("day %d: DaysShortening %t, want %t", tc.day, sky.DaysShortening(), tc.shorten)
+			}
+			continue
+		}
+		if d := sky.DayLengthPermille - tc.want; d < -tc.tol || d > tc.tol {
+			t.Errorf("day %d: day length %d, want %d±%d", tc.day, sky.DayLengthPermille, tc.want, tc.tol)
+		}
+	}
+	sky := s.CelestialAt(15 * celestialDayTicks) // y = 0.25
+	if sky.YearHarmonicPermille != [2][2]int{{1000, 0}, {0, -1000}} {
+		t.Errorf("harmonics at a quarter year: %v", sky.YearHarmonicPermille)
+	}
+}

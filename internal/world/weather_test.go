@@ -291,3 +291,46 @@ func TestWeatherLightAndRateBounds(t *testing.T) {
 		t.Fatalf("cadence %d for 777 ms ticks", n)
 	}
 }
+
+func TestClimateLaw1Targets(t *testing.T) {
+	s := weatherWorld(t)
+	cl := s.bundle.manifest.Climate
+	for k := range contracts.Tick(60 * 144) { // 144 weather ticks per day, one 60-day year
+		sky := s.CelestialAt(k * 3000)
+		S, L := sky.SeasonalPermille, sky.ClearDaylightPermille
+		wantT, wantH := 130+360*S/1000+75*L/1000, 690-180*S/1000-100*L/1000
+		if gotT, gotH := weatherTargets(cl, sky); gotT != wantT || gotH != wantH {
+			t.Fatalf("tick %d: got (%d,%d), want (%d,%d)", k*3000, gotT, gotH, wantT, wantH)
+		}
+	}
+}
+
+func TestClimateHarmonicLag(t *testing.T) {
+	s := weatherWorld(t)
+	curve := contracts.ClimateCurve{Mean: 100, Harmonics: []contracts.ClimateHarmonic{{Cycles: 1, Sin: 106, Cos: -106}}}
+	const dayTicks, perDay = 432_000, 144
+	best, worst := -1, -1
+	hi, lo := math.MinInt, math.MaxInt
+	for day := range 60 {
+		sum := 0
+		for k := range perDay {
+			sum += climateTarget(curve, s.CelestialAt(contracts.Tick(day*dayTicks+k*3000)))
+		}
+		if sum > hi {
+			hi, best = sum, day
+		}
+		if sum < lo {
+			lo, worst = sum, day
+		}
+	}
+	if best != 22 && best != 23 || worst != 52 && worst != 53 {
+		t.Fatalf("daily mean peaks on day %d and bottoms on day %d, want 22-23 and 52-53", best, worst)
+	}
+}
+
+func TestFreezingCondition(t *testing.T) {
+	r := regionalWeather{TemperatureMemory: -10 * weatherMemory, HumidityMemory: 700 * weatherMemory}
+	if got := r.condition(); got != contracts.SeasonalConditionFreezing {
+		t.Fatalf("condition %q, want freezing", got)
+	}
+}

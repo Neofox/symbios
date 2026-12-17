@@ -162,7 +162,7 @@ func TestW4Restart(t *testing.T) {
 			return nil
 		})
 		want := []world.ScheduleEntry{
-			{Name: "weather", Version: 1, Cadence: 300},
+			{Name: "weather", Version: 2, Cadence: 300},
 			{Name: "rain", Version: 2, Cadence: 5},
 			{Name: "soil", Version: 4, Cadence: 300},
 			{Name: "liquids", Version: 8, Cadence: 5},

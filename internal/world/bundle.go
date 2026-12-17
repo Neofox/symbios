@@ -78,6 +78,9 @@ func openingBundle(m contracts.WorldManifest, catalog contracts.AssetManifest, s
 	if err := validateGeology(m); err != nil {
 		return nil, err
 	}
+	if err := validateClimate(m.Climate); err != nil {
+		return nil, err
+	}
 	if catalog.ManifestVersion != m.AssetManifestVersion || catalog.VoxelSizeMeters != m.Blocks.VoxelMeters {
 		return nil, fmt.Errorf("world: catalog version or voxel size mismatch")
 	}
@@ -179,4 +182,38 @@ func rotated(size contracts.GridFootprint, turns contracts.QuarterTurns) contrac
 		size.Width, size.Depth = size.Depth, size.Width
 	}
 	return size
+}
+
+// validateClimate rejects what the schema subset cannot: repeated harmonic
+// cycles and the narrower per-variable mean ranges, plus the winter
+// cross checks when winter is enabled.
+func validateClimate(cl contracts.ClimateRules) error {
+	for _, c := range []struct {
+		name   string
+		curve  contracts.ClimateCurve
+		lo, hi int64
+	}{{"temperature", cl.Temperature, -400, 500}, {"humidity", cl.Humidity, 0, 1000}} {
+		if c.curve.Mean < c.lo || c.curve.Mean > c.hi {
+			return fmt.Errorf("world: climate %s mean %d outside %d–%d", c.name, c.curve.Mean, c.lo, c.hi)
+		}
+		for i, h := range c.curve.Harmonics {
+			if h.Cycles < 1 || h.Cycles > 2 {
+				return fmt.Errorf("world: climate %s harmonic cycles %d, want 1 or 2", c.name, h.Cycles)
+			}
+			for _, prev := range c.curve.Harmonics[:i] {
+				if prev.Cycles == h.Cycles {
+					return fmt.Errorf("world: climate %s repeats harmonic cycles %d", c.name, h.Cycles)
+				}
+			}
+		}
+	}
+	if w := cl.Winter; w.Enabled {
+		if w.CoverDeepMm < w.CoverDustingMm {
+			return fmt.Errorf("world: winter coverDeepMm %d below coverDustingMm %d", w.CoverDeepMm, w.CoverDustingMm)
+		}
+		if w.IceThawAboveDeciC < w.IceFreezeAtOrBelowDeciC {
+			return fmt.Errorf("world: winter iceThawAboveDeciC %d below iceFreezeAtOrBelowDeciC %d", w.IceThawAboveDeciC, w.IceFreezeAtOrBelowDeciC)
+		}
+	}
+	return nil
 }

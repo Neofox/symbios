@@ -21,6 +21,16 @@ type CelestialSample struct {
 	SunElevationMilliDegrees int // [-90000,90000], zero at the horizon
 	ClearDaylightPermille    int // [0,1000], incoming light on a horizontal surface
 	SeasonalPermille         int // [-1000,1000], hour-independent term of sin(elevation)
+	DayLengthPermille        int // [0,1000], fraction of the day with the sun above the horizon
+	// YearHarmonicPermille holds round(1000 sin 2πk·y) and round(1000 cos 2πk·y)
+	// at [k-1][0] and [k-1][1] for k = 1 and 2 cycles per year.
+	YearHarmonicPermille [2][2]int
+}
+
+// DaysShortening reports whether the days are growing shorter, after the
+// northern summer solstice and before the winter one: year fraction in [0.25, 0.75).
+func (c CelestialSample) DaysShortening() bool {
+	return c.YearFraction >= 0.25 && c.YearFraction < 0.75
 }
 
 // calendarDayAt returns the whole day and fractional local day. Divide the
@@ -61,7 +71,16 @@ func (s *State) CelestialAt(tick contracts.Tick) CelestialSample {
 	seasonal := sinLat * sinDeclination
 	hourAngle := 2 * math.Pi * (dayFraction - 0.5) // zero at local noon
 	sinElevation := min(1, max(-1, seasonal+cosLat*cosDeclination*math.Cos(hourAngle)))
+	// Day length is acos(-tan φ tan δ) / π. The argument leaves [-1,1] in polar day and night.
+	tanDeclination := sinDeclination / cosDeclination
+	dayLength := math.Acos(min(1, max(-1, -(sinLat/cosLat)*tanDeclination))) / math.Pi
+	var harmonics [2][2]int
+	for k := range harmonics {
+		sin, cos := math.Sincos(2 * math.Pi * float64(k+1) * yearFraction)
+		harmonics[k] = [2]int{int(math.Round(1000 * sin)), int(math.Round(1000 * cos))}
+	}
 	return CelestialSample{
+		DayLengthPermille: int(math.Round(1000 * dayLength)), YearHarmonicPermille: harmonics,
 		DayFraction: dayFraction, YearFraction: yearFraction, MoonPhase: moonPhase,
 		SunElevationMilliDegrees: int(math.Round(1000 * math.Asin(sinElevation) / radiansPerDegree)),
 		ClearDaylightPermille:    int(math.Round(1000 * max(0, sinElevation))),

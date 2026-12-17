@@ -10,7 +10,8 @@ import (
 	"symbios/generated/go/contracts"
 )
 
-// Weather law v1. A sample holds for five simulated minutes, rounded up to
+// Weather law v2. Targets come from the manifest's climate curves; the RNG
+// seed strings keep their v1 spelling. A sample holds for five simulated minutes, rounded up to
 // a whole tick. Region IDs seed independent PCG streams using FNV-1a-64 of
 // "weather.v1/<id>" XOR the manifest seed. Region order is z, then x.
 // Temperature is in tenths of °C, humidity and cloud in permille, wind in
@@ -46,9 +47,20 @@ type regionalWeather struct {
 	RNG                   *Rand `json:"rng"`
 }
 
-func weatherTargets(sky CelestialSample) (temperature, humidity int) {
-	return 130 + 360*sky.SeasonalPermille/1000 + 75*sky.ClearDaylightPermille/1000,
-		690 - 180*sky.SeasonalPermille/1000 - 100*sky.ClearDaylightPermille/1000
+// climateTarget evaluates mean + seasonal*S/1000 + daylight*L/1000, then for
+// each harmonic in order sin*Ys/1000 + cos*Yc/1000. Every term divides
+// separately, truncating toward zero. The bundle check limits cycles to 1–2.
+func climateTarget(curve contracts.ClimateCurve, sky CelestialSample) int {
+	v := int(curve.Mean) + int(curve.Seasonal)*sky.SeasonalPermille/1000 + int(curve.Daylight)*sky.ClearDaylightPermille/1000
+	for _, h := range curve.Harmonics {
+		y := sky.YearHarmonicPermille[h.Cycles-1]
+		v += int(h.Sin)*y[0]/1000 + int(h.Cos)*y[1]/1000
+	}
+	return v
+}
+
+func weatherTargets(cl contracts.ClimateRules, sky CelestialSample) (temperature, humidity int) {
+	return climateTarget(cl.Temperature, sky), climateTarget(cl.Humidity, sky)
 }
 
 func bounded(value, lo, hi int) int { return min(hi, max(lo, value)) }
@@ -68,7 +80,7 @@ func (r regionalWeather) cloudTarget() int {
 
 func (s *State) initWeather() {
 	sky := s.CelestialAt(0)
-	temp, humidity := weatherTargets(sky)
+	temp, humidity := weatherTargets(s.bundle.manifest.Climate, sky)
 	w := &weatherState{}
 	for i, id := range weatherRegions {
 		h := fnv.New64a()
@@ -92,7 +104,7 @@ type WeatherSystem struct{}
 func (WeatherSystem) Name() string       { return "weather" }
 func (WeatherSystem) Dirty(*State) []int { return nil }
 func (WeatherSystem) Spec() SystemSpec {
-	return SystemSpec{Version: 1, Reads: []Facet{FacetWeather}, Writes: []Facet{FacetWeather}}
+	return SystemSpec{Version: 2, Reads: []Facet{FacetWeather}, Writes: []Facet{FacetWeather}}
 }
 func (WeatherSystem) Cadence(s *State) int {
 	return int((weatherIntervalMillis + s.StepMillis - 1) / s.StepMillis)
@@ -104,7 +116,7 @@ func (w WeatherSystem) Step(s *State, _ *StepOutput) {
 		return
 	}
 	sky := s.CelestialAt(s.Tick)
-	temp, humidity := weatherTargets(sky)
+	temp, humidity := weatherTargets(s.bundle.manifest.Climate, sky)
 	next := *s.weather
 	next.UpdatedTick = s.Tick
 	for i := range next.Regions {
@@ -126,6 +138,8 @@ func (r regionalWeather) condition() contracts.SeasonalCondition {
 	warm := r.TemperatureMemory >= 150*weatherMemory // 15 °C
 	wet := r.HumidityMemory >= 665*weatherMemory     // 66.5% relative humidity
 	switch {
+	case r.TemperatureMemory < 0:
+		return contracts.SeasonalConditionFreezing
 	case warm && wet:
 		return contracts.SeasonalConditionWarmWet
 	case warm:
