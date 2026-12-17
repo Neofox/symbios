@@ -753,6 +753,183 @@ func TestIceLevelDropRelocates(t *testing.T) {
 	requireIceRestores(t, s, "the dropped ice")
 }
 
+// thawAfterADay freezes s, warms it until the thaw is due under its creature
+// and skips the rest of the day's deferral, so the next water step searches
+// for a cell off the ice.
+func thawAfterADay(t *testing.T, s *State) {
+	t.Helper()
+	freezeAll(t, s)
+	holdAir(s, 50)
+	for range testThawMS / waterStepMS {
+		iceStep(t, s)
+	}
+	i := slices.IndexFunc(s.liquids.Ice, func(e bodyIce) bool { return e.Body == "wb_pond" })
+	if i < 0 || s.liquids.Ice[i].DeferredMS != waterStepMS {
+		t.Fatalf("deferral %+v", s.liquids.Ice)
+	}
+	s.liquids.Ice[i].DeferredMS = s.Clock.DayLengthMillis - waterStepMS
+}
+
+// TestThawRelocationPrefersTheShore: a wide pond (x 4–15, one layer at y7)
+// lies over a cave (x 4–15, z 6–10, feet y2), and its only shore is the west
+// bank, feet y8 at x ≤ 3. From (12,8,8) on the ice the cave floor below is 6
+// cells away and the shore 9, but a cell under the ice's layer is taken only
+// when no cell at or above it exists: the creature moves to the shore.
+func TestThawRelocationPrefersTheShore(t *testing.T) {
+	m, cat := iceInputs(t, true)
+	on := Cell{12, 8, 8}
+	s := liquidTestState(t, m, cat, func(x, y, z int) uint16 {
+		switch {
+		case y == 0:
+			return bt.Bedrock
+		case y >= 2 && y <= 5 && x >= 4 && z >= 6 && z <= 10:
+			return air // the cave
+		case y <= 6:
+			return bt.Stone
+		case y == 7 && x >= 4:
+			return bt.Water
+		case y == 7:
+			return bt.Stone
+		}
+		return air
+	}, []contracts.WaterBody{pool("wb_pond", Cell{4, 7, 0}, nil, []int32{0, 0, 0, 0, 0, 0, 0, 192}, 3900)}, creatureAt("ent_000001", on))
+	cave := Cell{12, 2, 8}
+	if !standable(t, s, cave) || !standable(t, s, Cell{3, 8, 8}) {
+		t.Fatal("expected a standable cave floor and shore")
+	}
+	thawAfterADay(t, s)
+	if _, ice := iceStep(t, s); ice == nil || s.bodyFrozen("wb_pond") {
+		t.Fatalf("no thaw after a day: %s", jsonOf(t, ice))
+	}
+	if got, want := feetAt(t, s, "ent_000001"), (Cell{3, 8, 8}); got != want {
+		t.Fatalf("the creature moved to %v, want the shore %v", got, want)
+	}
+	requireIceRestores(t, s, "a thaw over the cave")
+}
+
+// TestThawWithoutFirmCellKeepsTheIce: the pond fills every column two layers
+// deep, so no cell off the ice can be stood on. The due thaw keeps the ice
+// under the creature and restarts the day of waiting rather than searching
+// the volume again on every water step. The state restores while it waits.
+func TestThawWithoutFirmCellKeepsTheIce(t *testing.T) {
+	m, cat := iceInputs(t, true)
+	on := Cell{8, 4, 8}
+	s := liquidTestState(t, m, cat, func(x, y, z int) uint16 {
+		switch {
+		case y == 0:
+			return bt.Bedrock
+		case y == 1:
+			return bt.Stone
+		case y <= 3:
+			return bt.Water
+		}
+		return air
+	}, []contracts.WaterBody{pool("wb_pond", Cell{0, 2, 0}, nil, []int32{0, 0, 256, 256}, 1900)}, creatureAt("ent_000001", on))
+	thawAfterADay(t, s)
+	if _, ice := iceStep(t, s); ice != nil || !s.bodyFrozen("wb_pond") {
+		t.Fatalf("thawed with nowhere to go: %s", jsonOf(t, ice))
+	}
+	if e := iceEntry(t, s, "wb_pond"); e != (bodyIce{Body: "wb_pond", WarmMS: testThawMS, Frozen: true}) {
+		t.Fatalf("after the failed move %+v, want the day of waiting restarted", e)
+	}
+	if feetAt(t, s, "ent_000001") != on || !standable(t, s, on) {
+		t.Fatal("the creature moved or lost the ice")
+	}
+	requireIceRestores(t, s, "a restarted deferral")
+	iceStep(t, s)
+	if e := iceEntry(t, s, "wb_pond"); e.DeferredMS != waterStepMS || !e.Frozen {
+		t.Fatalf("the next step %+v, want a new day counting", e)
+	}
+}
+
+// TestIceDropWithoutFirmCellStandsOnIce: drainPond under a solid roof from y7
+// up, open only over the pond, so no cell off the ice can be stood on. When
+// the ice drops a layer the creature stands on the lowered ice below it
+// rather than staying unsupported.
+func TestIceDropWithoutFirmCellStandsOnIce(t *testing.T) {
+	m, cat := iceInputs(t, true)
+	on := Cell{4, 5, 7}
+	s := liquidTestState(t, m, cat, func(x, y, z int) uint16 {
+		pond := x >= 4 && x <= 5 && z >= 7 && z <= 8
+		switch {
+		case y == 0:
+			return bt.Bedrock
+		case y == 1:
+			return bt.Dirt
+		case y >= 7 && !pond:
+			return bt.Stone // the roof
+		case y > 4:
+			return air
+		case pond:
+			return bt.Water
+		case y == 2 && x >= 7 && x <= 9 && z == 7:
+			return bt.Water
+		case y == 3 && x == 7 && z == 7:
+			return air
+		}
+		return bt.Stone
+	}, []contracts.WaterBody{
+		pool("wb_pond", Cell{4, 2, 7}, nil, []int32{0, 0, 4, 4, 4}, 2375),
+		{ID: "wb_sea", Kind: contracts.WaterBodyKindSea, Anchor: blockPos(7, 2, 7), LevelMm: 1375, Falls: []contracts.WaterFall{}},
+	}, creatureAt("ent_000001", on))
+	freezeAll(t, s)
+	clearCell(t, s, Cell{6, 3, 7})
+	moved := false
+	for step := 1; step <= 20 && !moved; step++ {
+		iceStep(t, s)
+		at := feetAt(t, s, "ent_000001")
+		if !standable(t, s, at) {
+			t.Fatalf("step %d: the creature stands unsupported at %v", step, at)
+		}
+		moved = at != on
+	}
+	if got, want := feetAt(t, s, "ent_000001"), (Cell{4, 4, 7}); !moved || got != want || !s.onIce(got) {
+		t.Fatalf("moved %t to %v, want the lowered ice at %v", moved, got, want)
+	}
+	requireIceRestores(t, s, "a creature on the lowered ice")
+}
+
+// TestWaderLiftedOntoIce: a creature wades in a one-layer pond (x 4–7 at y2,
+// banks with feet at y3). Once the pond freezes no feet stand inside the ice:
+// the wader is lifted onto it, the cell above, and no path runs through the
+// ice at bed level.
+func TestWaderLiftedOntoIce(t *testing.T) {
+	m, cat := iceInputs(t, true)
+	wading := Cell{5, 2, 8}
+	s := liquidTestState(t, m, cat, func(x, y, z int) uint16 {
+		switch {
+		case y == 0:
+			return bt.Bedrock
+		case y == 1:
+			return bt.Dirt
+		case y == 2 && x >= 4 && x <= 7:
+			return bt.Water
+		case y == 2:
+			return bt.Stone
+		}
+		return air
+	}, []contracts.WaterBody{pool("wb_pond", Cell{4, 2, 0}, nil, []int32{0, 0, 64}, 1300)}, creatureAt("ent_000001", wading))
+	if !standable(t, s, wading) {
+		t.Fatal("expected a wading cell")
+	}
+	freezeAll(t, s)
+	if standable(t, s, wading) {
+		t.Fatal("feet can stand inside the ice")
+	}
+	if got, want := feetAt(t, s, "ent_000001"), (Cell{5, 3, 8}); got != want || !standable(t, s, got) || !s.onIce(got) {
+		t.Fatalf("the wader stands at %v, want on the ice at %v", got, want)
+	}
+	n, err := s.Navigation()
+	if err != nil {
+		t.Fatal(err)
+	}
+	r := n.Route(Cell{1, 3, 8}, Cell{12, 3, 8})
+	if r == nil || slices.ContainsFunc(r, func(c Cell) bool { return c.Y < 3 }) {
+		t.Fatalf("route across the ice %v", r)
+	}
+	requireIceRestores(t, s, "a lifted wader")
+}
+
 // mergePools is a stone layer y2 over dirt holding wb_a at x 5–7 (southwest)
 // and wb_b at x 9–12 (southeast), both at (·, 2, 10) and 1200 mm, apart
 // by the stone (8,2,10).

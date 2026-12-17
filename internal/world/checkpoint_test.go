@@ -726,10 +726,9 @@ func TestCheckpoint18Corruption(t *testing.T) {
 		runs []byte
 		want string
 	}{
-		{"bed out of range", []byte{1, 4, 1, 0, 1, 0, 0}, "bed index 1 out of range"},
+		{"bed out of range", []byte{1, 4, 1, 0, 1, 0, 0}, "bed index delta 2 out of range after -1"},
 		{"zero run", []byte{0, 2, 1, 0, 1, 0, 0}, "invalid run"},
 		{"routing flag", []byte{1, 2, 1, 4, 1, 0, 0}, "invalid bed 0"},
-		{"repeated run", []byte{1, 2, 1, 0, 1, 0, 0, 0}, "invalid run"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			b := slices.Clone(body)
@@ -740,6 +739,29 @@ func TestCheckpoint18Corruption(t *testing.T) {
 			}
 		})
 	}
+	// One bed in each of the first two patches, each at index delta 1. The
+	// canonical runs code the two deltas as one run of two. Two adjacent
+	// runs of the same value are not canonical, so the bed columns are
+	// rejected. The canonical control decodes them and fails later, at the
+	// water balance: a 1 mL film (zigzag 2) on each bed came from no rain.
+	t.Run("repeated run", func(t *testing.T) {
+		b := slices.Clone(body)
+		b[beds], b[beds+3] = 1, 1
+		films := []byte{2, 0}
+		for _, tc := range []struct {
+			name string
+			runs []byte
+			want string
+		}{
+			{"canonical", []byte{2, 2, 2, 0, 2, 0}, "field water residual 2 mL"},
+			{"repeated", []byte{1, 2, 1, 2, 2, 0, 2, 0}, "invalid run"},
+		} {
+			parts["fields"] = slices.Insert(slices.Clone(b), firstColumn, append(slices.Clone(tc.runs), films...)...)
+			if err := restoreFields(t, parts, s.bundle); err == nil || !strings.Contains(err.Error(), tc.want) {
+				t.Fatalf("%s: got %v, want %q", tc.name, err, tc.want)
+			}
+		}
+	})
 	// The snow block follows the zone columns: a run of 15 zero counts and
 	// four runs of 15 zero applied depths. One snow bed on the first patch
 	// adds an index delta run, a melt remainder run and a zigzag amount.
@@ -757,7 +779,7 @@ func TestCheckpoint18Corruption(t *testing.T) {
 		want  string
 	}{
 		{"snow count above terrain", []byte{1, 4, 14, 0, 15, 0, 15, 0, 15, 0, 15, 0}, "invalid snow bed count 2"},
-		{"snow index out of range", oneBed(1, 4, 1, 0, 2), "snow index 1 out of range"},
+		{"snow index out of range", oneBed(1, 4, 1, 0, 2), "snow index delta 2 out of range after -1"},
 		{"zero snow", oneBed(1, 2, 1, 0, 0), "invalid field snow 0 in patch 0"},
 		{"negative melt remainder", oneBed(1, 2, 1, 1, 2), "invalid field snow 0 in patch 0"},
 		{"applied snow above depth", []byte{15, 0, 15, 2, 15, 0, 15, 0, 15, 0}, "invalid field snow offset in patch 0"},
@@ -779,6 +801,182 @@ func TestCheckpoint18Corruption(t *testing.T) {
 		if err := restoreFields(t, parts, s.bundle); err == nil || !strings.Contains(err.Error(), tc.want) {
 			t.Fatalf("got %v, want %q", err, tc.want)
 		}
+	}
+}
+
+// TestWinterOffRestoreRefusesWinterState (ground rule 10): a bundle without
+// winter reaches no winter state, so restore refuses one in each section
+// rather than leaving the switch's inertness to empty stocks. Snow on a bed
+// keeps the water balance here: the film of one bed is moved into snow.
+func TestWinterOffRestoreRefusesWinterState(t *testing.T) {
+	restore := func(t *testing.T, s *State, raw []byte, want string) {
+		t.Helper()
+		if _, err := RestoreCheckpoint(raw, s.bundle); err == nil || !strings.Contains(err.Error(), want) {
+			t.Fatalf("got %v, want %q", err, want)
+		}
+	}
+	marshal := func(t *testing.T, s *State) []byte {
+		t.Helper()
+		raw, err := s.MarshalCheckpoint()
+		if err != nil {
+			t.Fatal(err)
+		}
+		return raw
+	}
+	t.Run("fields: snow on a bed", func(t *testing.T) {
+		m, cat := fieldTestInputs(t)
+		s := liquidTestState(t, m, cat, fieldTestFill, nil)
+		bed := Cell{2, 1, 2}
+		s.admitRain(s.weatherRegionAt(bed.X, bed.Z), 4)
+		s.flushRain()
+		requireRestores(t, s, "rain on the beds")
+		f := s.fields
+		f.detach()
+		i, _ := f.patchIndex(s.bundle.fields.patchKey(bed.X, bed.Z))
+		p := f.editPatch(i)
+		j, ok := slices.BinarySearchFunc(p.Beds, bed, compareBalance)
+		if !ok || p.Beds[j].FilmML <= 0 || p.Beds[j].FilmRemainderUL != 0 {
+			t.Fatalf("no whole film on %v: %+v", bed, p.Beds)
+		}
+		p.Snow = []bedSnow{{Bed: bed, ML: p.Beds[j].FilmML}}
+		p.Beds = slices.Delete(p.Beds, j, j+1)
+		if err := s.CheckFieldBalances(); err != nil {
+			t.Fatal(err)
+		}
+		restore(t, s, marshal(t, s), "checkpoint snow without winter")
+	})
+	t.Run("liquids: ice state", func(t *testing.T) {
+		s := pondState(t, false)
+		s.liquids.Ice = []bodyIce{{Body: "wb_pond", ColdMS: waterStepMS}}
+		restore(t, s, marshal(t, s), "checkpoint ice without winter")
+	})
+	t.Run("blocks: a frozen body", func(t *testing.T) {
+		s := pondState(t, false)
+		raw := marshal(t, s)
+		cp := fixtureCheckpoint(t, raw)
+		i := slices.IndexFunc(cp.Blocks.Water, func(w contracts.WaterBody) bool { return w.ID == "wb_pond" })
+		if i < 0 {
+			t.Fatal("no wb_pond in the checkpoint")
+		}
+		on := true
+		cp.Blocks.Water[i].Frozen = &on
+		restore(t, s, frameCheckpoint(t, raw, &cp), "checkpoint ice of wb_pond disagrees with its frozen member")
+	})
+	t.Run("plants: a dormant or bare plant", func(t *testing.T) {
+		// No species of a winterless bundle can go dormant, so its plant
+		// section has no dormancy column for a reader to fill, and the
+		// writer refuses a dormant plant. Bare is derived from dormancy.
+		s := rootWorld(t, 500, 50, rootID)
+		if s.bundle.dormancy() {
+			t.Fatal("a winterless bundle with a dormant species")
+		}
+		s.plants.Records[0].Dormant = true
+		if _, err := s.MarshalCheckpoint(); err == nil || !strings.Contains(err.Error(), "dormant plant without a dormant species") {
+			t.Fatalf("saved a dormant plant without winter: %v", err)
+		}
+		for _, tc := range []struct {
+			name string
+			edit func(*contracts.SpeciesProfile)
+		}{
+			{"dormancy", func(sp *contracts.SpeciesProfile) {
+				sp.ReproductiveMode = "perennial"
+				sp.Dormancy = contracts.Dormancy{EnterDayLengthPermille: 460, EnterAtOrBelowDeciC: 60, WakeAtOrAboveDeciC: 80, WakeAfterMs: 1_800_000, FrostLimitDeciC: -300}
+			}},
+			{"deciduous", func(sp *contracts.SpeciesProfile) { sp.Deciduous = true }},
+			{"bare shade", func(sp *contracts.SpeciesProfile) { sp.BareShadePermille = 150 }},
+		} {
+			if err := compileSpeciesWith(s, tc.edit); err == nil || !strings.Contains(err.Error(), "needs winter") {
+				t.Fatalf("%s: a winterless bundle took the trait: %v", tc.name, err)
+			}
+		}
+	})
+}
+
+// compileSpeciesWith compiles a copy of s's bundle whose first species edit
+// has changed, leaving s untouched.
+func compileSpeciesWith(s *State, edit func(*contracts.SpeciesProfile)) error {
+	b := *s.bundle
+	b.manifest.Vegetation.Species = slices.Clone(b.manifest.Vegetation.Species)
+	edit(&b.manifest.Vegetation.Species[0])
+	return b.compileSpecies()
+}
+
+// canonicalRuns codes values as the checkpoint's (length, value) runs.
+func canonicalRuns(values ...int64) []byte {
+	var out []byte
+	for i := 0; i < len(values); {
+		j := i + 1
+		for j < len(values) && values[j] == values[i] {
+			j++
+		}
+		out = binary.AppendVarint(binary.AppendUvarint(out, uint64(j-i)), values[i])
+		i = j
+	}
+	return out
+}
+
+// TestCheckpoint18RunDeltaWrap: a save whose CRC is valid but whose bed or
+// snow index delta would wrap int64 is refused, never a panic. Two stone
+// beds share one patch of a winter world, and rain, then snow, rests on both.
+// In the crafted index column the first bed sits at index 1, so the
+// second's delta, math.MaxInt64, would wrap to a negative index.
+func TestCheckpoint18RunDeltaWrap(t *testing.T) {
+	s := winterState(t, func(x, y, z int) uint16 {
+		if y == 1 && z == 0 && x <= 1 {
+			return bt.Stone
+		}
+		return air
+	}, nil)
+	for _, deciC := range []int{50, -50} {
+		holdPrecipitation(s, deciC, 10)
+		rainStep(t, s)
+		s.flushRain()
+	}
+	if len(s.fields.Patches) != 1 {
+		t.Fatalf("%d patches, want one", len(s.fields.Patches))
+	}
+	p := s.fields.Patches[0]
+	if len(p.terrain) != 2 || len(p.Beds) != 2 || len(p.Snow) != 2 {
+		t.Fatalf("%d surfaces, %d films, %d snow beds, want two of each", len(p.terrain), len(p.Beds), len(p.Snow))
+	}
+	parts := checkpointFields(t, s)
+	body := parts["fields"]
+	v := func(n int64) []byte { return binary.AppendVarint(nil, n) }
+	wrap := slices.Concat(canonicalRuns(2), canonicalRuns(math.MaxInt64)) // two runs: delta 2, then the wrap
+	flag := func(on bool) int64 {
+		if on {
+			return 1
+		}
+		return 0
+	}
+	b, w := p.Beds, p.Snow
+	bedTail := slices.Concat(canonicalRuns(flag(b[0].Routing), flag(b[1].Routing)), canonicalRuns(b[0].FilmRemainderUL, b[1].FilmRemainderUL),
+		v(b[0].FilmML), v(b[1].FilmML-b[0].FilmML))
+	var snowHead []byte
+	snowHead = append(snowHead, canonicalRuns(2)...)
+	for r := range p.AppliedSnowMM {
+		snowHead = append(snowHead, canonicalRuns(p.AppliedSnowMM[r])...)
+	}
+	snowHead = append(snowHead, canonicalRuns(int64(p.CoverLevel))...)
+	snowTail := slices.Concat(canonicalRuns(w[0].MeltRemainder, w[1].MeltRemainder), v(w[0].ML), v(w[1].ML-w[0].ML))
+	for _, tc := range []struct {
+		name, want string
+		head, tail []byte
+	}{
+		{"bed", "bed index delta 9223372036854775807 out of range after 1", nil, bedTail},
+		{"snow", "snow index delta 9223372036854775807 out of range after 1", snowHead, snowTail},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			saved := slices.Concat(tc.head, canonicalRuns(1, 1), tc.tail)
+			if n := bytes.Count(body, saved); n != 1 {
+				t.Fatalf("the %s columns %x appear %d times in %x", tc.name, saved, n, body)
+			}
+			at := bytes.Index(body, saved)
+			parts["fields"] = slices.Replace(slices.Clone(body), at, at+len(saved), slices.Concat(tc.head, wrap, tc.tail)...)
+			if err := restoreFields(t, parts, s.bundle); err == nil || !strings.Contains(err.Error(), tc.want) {
+				t.Fatalf("got %v, want %q", err, tc.want)
+			}
+		})
 	}
 }
 

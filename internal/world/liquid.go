@@ -193,6 +193,7 @@ func (l LiquidSystem) step(s *State, out *StepOutput) liquidCost {
 		if spec := specs[k]; spec.Material == s.bundle.fields.water {
 			s.relocateDropped(ice)
 			s.emitIce(out, s.stepIce(int64(spec.StepTicks)*s.StepMillis))
+			s.liftEmbedded()
 		}
 	}
 	return cost

@@ -129,6 +129,18 @@ func (s *State) meltSnow(p *fieldPatch, now [4]soilForcing, dtMS int64) {
 	p.Snow = kept
 }
 
+// holdsSnow reports any trace of snow in a field record: a regional or
+// applied snow depth, a snowpack, a published cover level or a snow counter.
+// Without winter nothing snows, so restore refuses any of them.
+func (r *fieldRecord) holdsSnow() bool {
+	if r.SnowMM != [4]int64{} || r.AdmittedSnowML != 0 || r.ExcludedSnowML != 0 || r.MeltML != 0 {
+		return true
+	}
+	return slices.ContainsFunc(r.Patches, func(p *fieldPatch) bool {
+		return len(p.Snow) > 0 || p.AppliedSnowMM != [4]int64{} || p.CoverLevel != 0
+	})
+}
+
 // countMelt adds snow turned into film to the melt diagnostic.
 func (f *fieldState) countMelt(ml int64) {
 	if ml > fieldLimit-f.MeltML {

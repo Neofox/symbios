@@ -16,10 +16,13 @@ var dormancyBed = Cell{1, 1, 1}
 // dormancy once the sun is up for at most 460‰ of the day, with air memory
 // at or below 6 °C, wakes after 30 minutes of soil at or above 8 °C on
 // lengthening days and tolerates frost down to −30 °C. The bed starts at
-// 30 °C and the air memory at 12 °C.
+// 30 °C and the air memory at 12 °C. Dormancy needs winter, and so the
+// patch grid: the volume moves to winterOrigin, carrying the plant.
 func dormancyWorld(t *testing.T, fill int64, edit func(*c.SpeciesProfile, *c.PlantFounder)) *State {
 	t.Helper()
 	s := rootWorldWith(t, fill, 100, 2, func(m *c.WorldManifest) {
+		m.Climate.Winter.Enabled = true
+		m.Blocks.Volume.Origin = winterOrigin
 		m.Climate.LatitudeDegrees, m.Climate.AxialTiltDegrees = 40, 25
 		sp := &m.Vegetation.Species[0]
 		sp.ReproductiveMode = "perennial"

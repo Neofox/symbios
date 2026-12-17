@@ -262,18 +262,29 @@ func (c *recordCodec) bedColumns(patches []*fieldPatch) {
 		if k == 0 || &terrain[k][0] != &terrain[k-1][0] {
 			prev = -1
 		}
-		j := int64(prev) + index[k]
-		if index[k] < 1 || j >= int64(len(terrain[k])) {
-			c.fail("bed index %d out of range", j)
+		j, ok := nextTerrainIndex(prev, index[k], len(terrain[k]))
+		if !ok {
+			c.fail("bed index delta %d out of range after %d", index[k], prev)
 			return
 		}
 		if routing[k] > 1 || routing[k] < 0 {
 			c.fail("invalid bed %d", k)
 			return
 		}
-		prev = int(j)
+		prev = j
 		b.Bed, b.Routing, b.FilmRemainderUL = terrain[k][j].bed, routing[k] == 1, remainder[k]
 	}
+}
+
+// nextTerrainIndex is prev + delta, the next index of a patch's ascending
+// terrain list of n surfaces, when it lies in (prev, n). The delta comes from
+// a checkpoint, so it is bounded before the addition, which could otherwise
+// wrap int64 into a negative index.
+func nextTerrainIndex(prev int, delta int64, n int) (int, bool) {
+	if delta < 1 || delta >= int64(n-prev) {
+		return 0, false
+	}
+	return prev + int(delta), true
 }
 
 // snowColumns codes the snowpack of every patch after the zones. The
@@ -385,12 +396,12 @@ func (c *recordCodec) snowColumns(patches []*fieldPatch, winter bool) {
 		if k == 0 || &terrain[k][0] != &terrain[k-1][0] {
 			prev = -1
 		}
-		j := int64(prev) + index[k]
-		if index[k] < 1 || j >= int64(len(terrain[k])) {
-			c.fail("snow index %d out of range", j)
+		j, ok := nextTerrainIndex(prev, index[k], len(terrain[k]))
+		if !ok {
+			c.fail("snow index delta %d out of range after %d", index[k], prev)
 			return
 		}
-		prev = int(j)
+		prev = j
 		b.Bed, b.MeltRemainder = terrain[k][j].bed, remainder[k]
 	}
 }

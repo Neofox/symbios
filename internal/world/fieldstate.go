@@ -404,6 +404,9 @@ func (s *State) restoreFields(r *fieldRecord) error {
 			}
 		}
 	}
+	if !s.bundle.manifest.Climate.Winter.Enabled && r.holdsSnow() {
+		return fmt.Errorf("world: checkpoint snow without winter")
+	}
 	f := &fieldState{fieldRecord: *r}
 	for i, key := range f.Active {
 		if _, ok := f.patchIndex(key); !ok || (i > 0 && comparePatch(f.Active[i-1], key) >= 0) {

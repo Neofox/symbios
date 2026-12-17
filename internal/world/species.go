@@ -35,6 +35,9 @@ func (b *Bundle) compileSpecies() error {
 		if err := b.compileProfile(sp); err != nil {
 			return fmt.Errorf("world: species %s: %w", p.Slug, err)
 		}
+		if err := b.checkWinterTraits(p); err != nil {
+			return fmt.Errorf("world: species %s: %w", p.Slug, err)
+		}
 		b.species[p.Slug] = sp
 	}
 	for _, k := range b.manifest.Scenery {
@@ -59,6 +62,18 @@ func (b *Bundle) compileSpecies() error {
 			return fmt.Errorf("world: invalid or duplicate founder %s", f.OwnerID)
 		}
 		b.founders[f.OwnerID] = f
+	}
+	return nil
+}
+
+// checkWinterTraits checks a species' winter traits (vegetation law 4). All
+// winter physics sits behind climate.winter.enabled, so a bundle without
+// winter refuses dormancy (enterDayLengthPermille above zero), deciduous and
+// a bare-crown shade, which could never act. A restore then never meets a
+// dormant or bare plant there: the plant section carries no dormancy.
+func (b *Bundle) checkWinterTraits(sp *contracts.SpeciesProfile) error {
+	if !b.manifest.Climate.Winter.Enabled && (sp.Dormancy.EnterDayLengthPermille > 0 || sp.Deciduous || sp.BareShadePermille > 0) {
+		return fmt.Errorf("a dormancy, deciduous or bare-shade trait needs winter")
 	}
 	return nil
 }

@@ -158,8 +158,9 @@ func (b *Bundle) buildIndex(v *blocks.Volume, static, ice []*cellBits) []*standP
 }
 
 // Build support and clearance directly from blocks. The top of the volume is
-// open sky. A fluid floor supports only where it is ice (liquids law 9): ice
-// holds a cell's bit per chunk, or is nil without any.
+// open sky. A fluid floor supports only where it is ice (liquids law 9), and
+// feet wade in a fluid cell only where it is not: ice holds a cell's bit per
+// chunk, or is nil without any.
 func (b *Bundle) buildPage(v *blocks.Volume, static, ice []*cellBits, i int) *standPage {
 	_, h, _ := v.Size()
 	o := chunkOrigin(v, i)
@@ -173,7 +174,7 @@ func (b *Bundle) buildPage(v *blocks.Volume, static, ice []*cellBits, i int) *st
 					continue
 				}
 				m := v.At(x, y, z)
-				if m != 0 && v.Category(m) != c.BlockCategoryFluid {
+				if m != 0 && (v.Category(m) != c.BlockCategoryFluid || iceAt(ice, v, Cell{x, y, z})) {
 					continue
 				}
 				clear := true

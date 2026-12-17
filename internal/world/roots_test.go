@@ -97,8 +97,16 @@ func rootWorldWith(t *testing.T, fill, nutrients, reserve int64, edit func(*cont
 	for i := range m.Vegetation.Founders {
 		m.Vegetation.Founders[i].NutrientReserve = reserve
 	}
+	origin := m.Blocks.Volume.Origin
 	if edit != nil {
 		edit(&m)
+	}
+	// An edit that moves the volume, as a winter world's patch grid needs,
+	// carries the plants with it, so each keeps its cell and founder.
+	moved := m.Blocks.Volume.Origin
+	for i := range entities {
+		p := &entities[i].Transform.Position
+		p.X, p.Y, p.Z = p.X+moved.X-origin.X, p.Y+moved.Y-origin.Y, p.Z+moved.Z-origin.Z
 	}
 	s := liquidTestState(t, m, cat, func(x, y, z int) uint16 {
 		if x == 1 && y == 1 && z >= 1 && z <= len(ids) {

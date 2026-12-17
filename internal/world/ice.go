@@ -151,10 +151,14 @@ func (s *State) stepIce(dtMS int64) []contracts.WaterBodyID {
 				if nav == nil {
 					var err error
 					if nav, err = s.Navigation(); err != nil {
+						cur.DeferredMS = 0
 						break
 					}
 				}
 				if !s.relocateAll(nav, on) {
+					// No cell off the ice: the pool stays frozen under the
+					// creatures, and the search waits another whole day.
+					cur.DeferredMS = 0
 					break
 				}
 			}
@@ -191,16 +195,17 @@ func (s *State) creaturesOnIce(b bodySlot) []contracts.EntityID {
 
 // onIce reports whether feet cell f stands on an ice cell.
 func (s *State) onIce(f Cell) bool {
-	floor := Cell{f.X, f.Y - 1, f.Z}
-	if s.ice == nil || !s.volume.Inside(floor.X, floor.Y, floor.Z) {
-		return false
-	}
-	return s.ice[s.volume.ChunkOf(floor.X, floor.Y, floor.Z)].has(localCell(floor))
+	return f.Y > 0 && s.iceCell(Cell{f.X, f.Y - 1, f.Z})
 }
 
-// relocateAll moves each creature to the nearest standable cell off the ice
-// (firmCell) and reports whether every one found a cell. A creature that
-// found none stays where it is.
+// iceCell reports whether c is an ice cell.
+func (s *State) iceCell(c Cell) bool {
+	return s.ice != nil && s.volume.Inside(c.X, c.Y, c.Z) && iceAt(s.ice, s.volume, c)
+}
+
+// relocateAll moves each creature on thawing ice to the nearest standable
+// cell off the ice (firmCell) and reports whether every one found a cell. A
+// creature that found none stays where it is, on the ice.
 func (s *State) relocateAll(n *Navigation, ids []contracts.EntityID) bool {
 	all := true
 	for _, id := range ids {
@@ -209,7 +214,7 @@ func (s *State) relocateAll(n *Navigation, ids []contracts.EntityID) bool {
 		if !ok {
 			continue
 		}
-		p, ok := s.firmCell(n, f)
+		p, ok := s.firmCell(n, f, f.Y-1, false)
 		if !ok {
 			all = false
 			continue
@@ -220,9 +225,16 @@ func (s *State) relocateAll(n *Navigation, ids []contracts.EntityID) bool {
 }
 
 // firmCell is the nearest standable cell to p whose floor is not ice, by
-// Manhattan distance, then y, z and x, all ascending.
-func (s *State) firmCell(n *Navigation, p Cell) (Cell, bool) {
+// Manhattan distance, then y, z and x, all ascending, preferring a cell at or
+// above layer surface, the ice the creature stood on. Every cell below that
+// layer, the pond's own footprint under the ice and any cave under it
+// included, is taken only when no cell at or above it exists, so a cave under
+// a pond never wins over its shore. With iceLast, a standable cell on ice is
+// the last resort, for a creature that must stand somewhere; otherwise a cell
+// on ice is never taken.
+func (s *State) firmCell(n *Navigation, p Cell, surface int, iceLast bool) (Cell, bool) {
 	sx, sy, sz := s.volume.Size()
+	var below, onIce *Cell
 	for d := 0; d <= sx+sy+sz; d++ {
 		for y := max(0, p.Y-d); y <= min(sy-1, p.Y+d); y++ {
 			ry := d - absInt(y-p.Y)
@@ -230,8 +242,16 @@ func (s *State) firmCell(n *Navigation, p Cell) (Cell, bool) {
 				rx := ry - absInt(z-p.Z)
 				for _, x := range [2]int{p.X - rx, p.X + rx} {
 					c := Cell{x, y, z}
-					if n.Standable(c) && !s.onIce(c) {
+					switch {
+					case !n.Standable(c):
+					case s.onIce(c):
+						if iceLast && onIce == nil {
+							onIce = &c
+						}
+					case y >= surface:
 						return c, true
+					case below == nil:
+						below = &c
 					}
 					if rx == 0 {
 						break
@@ -240,12 +260,20 @@ func (s *State) firmCell(n *Navigation, p Cell) (Cell, bool) {
 			}
 		}
 	}
+	switch {
+	case below != nil:
+		return *below, true
+	case onIce != nil:
+		return *onIce, true
+	}
 	return Cell{}, false
 }
 
 // relocateDropped moves at once each creature that stood on ice before the
-// step (old) and stands on nothing now to the nearest standable cell off
-// the ice: the ice under it went with the water.
+// step (old) and stands on nothing now to the nearest standable cell off the
+// ice: the ice under it went with the water. With no such cell it stands on
+// the nearest ice instead, so it is never left unsupported while a standable
+// cell exists.
 func (s *State) relocateDropped(old []*cellBits) {
 	if old == nil {
 		return
@@ -270,7 +298,39 @@ func (s *State) relocateDropped(old []*cellBits) {
 		if nav.Standable(f) {
 			continue
 		}
-		s.relocateAll(nav, []contracts.EntityID{id})
+		if p, ok := s.firmCell(nav, f, floor.Y, true); ok {
+			e.Transform.Position = nav.Centre(p)
+		}
+	}
+}
+
+// liftEmbedded moves each creature whose feet are inside ice, as a wading
+// creature's are once its pool freezes, onto the ice: to the cell above, or,
+// if it cannot stand there, as relocateDropped moves a creature. Creatures go
+// in ascending ID. Feet never stand inside ice (buildPage).
+func (s *State) liftEmbedded() {
+	if s.ice == nil {
+		return
+	}
+	var nav *Navigation
+	for _, id := range s.order {
+		e := s.entities[id]
+		f, ok := s.feetOf(e)
+		if !ok || !s.iceCell(f) {
+			continue
+		}
+		if nav == nil {
+			var err error
+			if nav, err = s.Navigation(); err != nil {
+				return
+			}
+		}
+		up := Cell{f.X, f.Y + 1, f.Z}
+		if nav.Standable(up) {
+			e.Transform.Position = nav.Centre(up)
+		} else if p, ok := s.firmCell(nav, up, f.Y, true); ok {
+			e.Transform.Position = nav.Centre(p)
+		}
 	}
 }
 
@@ -372,8 +432,9 @@ func (s *State) initIce() error {
 // checkIce refuses ice a checkpoint could not have saved: entries must be
 // ascending and unique, name pools of field water, and hold the counts the
 // law leaves (an unfrozen pool counting cold, a frozen one counting warm,
-// deferring only a due thaw for at most a day), and agree with the body
-// list's frozen members. Without winter there is none.
+// deferring only a due thaw for at most a day, a deferral restarted at zero
+// when no creature found a cell off the ice), and agree with the body list's
+// frozen members. Without winter there is none.
 func (s *State) checkIce(ice []bodyIce) error {
 	w := s.bundle.manifest.Climate.Winter
 	x := s.liquids.index
@@ -390,7 +451,7 @@ func (s *State) checkIce(ice []bodyIce) error {
 			return fmt.Errorf("world: checkpoint ice of %s is out of order or names no pool of field water", e.Body)
 		}
 		valid := e.Frozen && e.ColdMS == 0 && e.WarmMS >= 0 && e.WarmMS <= w.IceThawAfterMs &&
-			e.DeferredMS >= 0 && e.DeferredMS <= day && (e.DeferredMS > 0) == (e.WarmMS == w.IceThawAfterMs)
+			e.DeferredMS >= 0 && e.DeferredMS <= day && (e.DeferredMS == 0 || e.WarmMS == w.IceThawAfterMs)
 		if !e.Frozen {
 			valid = e.ColdMS > 0 && e.ColdMS < w.IceFreezeAfterMs && e.WarmMS == 0 && e.DeferredMS == 0
 		}
