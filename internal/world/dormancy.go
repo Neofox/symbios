@@ -22,8 +22,9 @@ import (
 // growPlant accounts for that interval. It reports whether p entered or left
 // dormancy. At most one transition happens per interval.
 //
-// Entry needs today's day length at or below enterDayLengthPermille and the
-// support region's air memory at or below enterAtOrBelowDeciC. Waking needs
+// Entry needs today's day length, the share of the full day with the sun
+// up (CelestialSample.DayLengthPermille), at or below enterDayLengthPermille
+// and the support region's air memory at or below enterAtOrBelowDeciC. Waking needs
 // lengthening days and this interval's soil at or above wakeAtOrAboveDeciC,
 // for wakeAfterMs in a row, counted in WarmMS.
 func (s *State) stepDormancy(p *plantRecord, sp *speciesProfile, sky CelestialSample, dtMS int64) bool {

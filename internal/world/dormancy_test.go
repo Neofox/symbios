@@ -13,10 +13,10 @@ var dormancyBed = Cell{1, 1, 1}
 
 // dormancyWorld is rootWorld's one 25 L bed at latitude 40° with a 25° tilt
 // on a 60-day year, so the day length changes. Its perennial enters
-// dormancy at or below 460‰ of the longest day with air memory at or below
-// 6 °C, wakes after 30 minutes of soil at or above 8 °C on lengthening days
-// and tolerates frost down to −30 °C. The bed starts at 30 °C and the air
-// memory at 12 °C.
+// dormancy once the sun is up for at most 460‰ of the day, with air memory
+// at or below 6 °C, wakes after 30 minutes of soil at or above 8 °C on
+// lengthening days and tolerates frost down to −30 °C. The bed starts at
+// 30 °C and the air memory at 12 °C.
 func dormancyWorld(t *testing.T, fill int64, edit func(*c.SpeciesProfile, *c.PlantFounder)) *State {
 	t.Helper()
 	s := rootWorldWith(t, fill, 100, 2, func(m *c.WorldManifest) {

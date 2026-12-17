@@ -163,12 +163,13 @@ type StageProfile struct {
 func (StageProfile) SchemaName() string { return "StageProfile" }
 
 // Dormancy: Perennial dormancy traits, in deci-degrees Celsius, simulated
-// milliseconds and permille. A plant hardens and goes dormant as the day
-// length falls to enterDayLengthPermille of the longest day (0 means the
-// species is never dormant) together with cooling to enterAtOrBelowDeciC. It
-// wakes once the temperature has stayed at or above wakeAtOrAboveDeciC for
-// wakeAfterMs. A dormant plant tolerates frost down to frostLimitDeciC and
-// pays maintenancePermille of its maintenance.
+// milliseconds and permille. A plant hardens and goes dormant once the day
+// length, the share of the full day with the sun above the horizon, is at or
+// below enterDayLengthPermille (0 means the species is never dormant) and the
+// air has cooled to enterAtOrBelowDeciC. It wakes once the temperature has
+// stayed at or above wakeAtOrAboveDeciC for wakeAfterMs. A dormant plant
+// tolerates frost down to frostLimitDeciC and pays maintenancePermille of its
+// maintenance.
 type Dormancy struct {
 	EnterDayLengthPermille int64 `json:"enterDayLengthPermille"`
 	EnterAtOrBelowDeciC    int64 `json:"enterAtOrBelowDeciC"`
