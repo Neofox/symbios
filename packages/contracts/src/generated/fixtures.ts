@@ -9809,7 +9809,7 @@ export const WorldManifestFixtures: Readonly<Record<string, T.WorldManifest>> = 
           "species": "flora.berry",
           "support": {
             "x": 281,
-            "y": 21,
+            "y": 22,
             "z": 287
           },
           "stage": "fruiting",
@@ -9851,7 +9851,7 @@ export const WorldManifestFixtures: Readonly<Record<string, T.WorldManifest>> = 
           "species": "flora.carrot",
           "support": {
             "x": 262,
-            "y": 25,
+            "y": 26,
             "z": 274
           },
           "stage": "sprout",
@@ -9867,7 +9867,7 @@ export const WorldManifestFixtures: Readonly<Record<string, T.WorldManifest>> = 
         {
           "support": {
             "x": 264,
-            "y": 25,
+            "y": 26,
             "z": 274
           },
           "species": "flora.carrot",
@@ -9877,7 +9877,7 @@ export const WorldManifestFixtures: Readonly<Record<string, T.WorldManifest>> = 
         {
           "support": {
             "x": 266,
-            "y": 25,
+            "y": 26,
             "z": 274
           },
           "species": "flora.carrot",
@@ -9887,7 +9887,7 @@ export const WorldManifestFixtures: Readonly<Record<string, T.WorldManifest>> = 
         {
           "support": {
             "x": 264,
-            "y": 25,
+            "y": 26,
             "z": 276
           },
           "species": "flora.carrot",
@@ -9897,7 +9897,7 @@ export const WorldManifestFixtures: Readonly<Record<string, T.WorldManifest>> = 
         {
           "support": {
             "x": 266,
-            "y": 25,
+            "y": 26,
             "z": 276
           },
           "species": "flora.carrot",
@@ -9907,7 +9907,7 @@ export const WorldManifestFixtures: Readonly<Record<string, T.WorldManifest>> = 
         {
           "support": {
             "x": 268,
-            "y": 25,
+            "y": 26,
             "z": 274
           },
           "species": "flora.herb",
@@ -9917,7 +9917,7 @@ export const WorldManifestFixtures: Readonly<Record<string, T.WorldManifest>> = 
         {
           "support": {
             "x": 270,
-            "y": 25,
+            "y": 26,
             "z": 274
           },
           "species": "flora.herb",
@@ -9927,7 +9927,7 @@ export const WorldManifestFixtures: Readonly<Record<string, T.WorldManifest>> = 
         {
           "support": {
             "x": 268,
-            "y": 25,
+            "y": 26,
             "z": 276
           },
           "species": "flora.herb",
@@ -9937,7 +9937,7 @@ export const WorldManifestFixtures: Readonly<Record<string, T.WorldManifest>> = 
         {
           "support": {
             "x": 270,
-            "y": 25,
+            "y": 26,
             "z": 276
           },
           "species": "flora.herb",
@@ -10107,7 +10107,7 @@ export const WorldManifestFixtures: Readonly<Record<string, T.WorldManifest>> = 
         {
           "support": {
             "x": 214,
-            "y": 32,
+            "y": 31,
             "z": 342
           },
           "species": "flora.wheat",
@@ -10117,7 +10117,7 @@ export const WorldManifestFixtures: Readonly<Record<string, T.WorldManifest>> = 
         {
           "support": {
             "x": 216,
-            "y": 32,
+            "y": 31,
             "z": 342
           },
           "species": "flora.wheat",
@@ -10127,7 +10127,7 @@ export const WorldManifestFixtures: Readonly<Record<string, T.WorldManifest>> = 
         {
           "support": {
             "x": 214,
-            "y": 32,
+            "y": 31,
             "z": 344
           },
           "species": "flora.wheat",
@@ -10137,7 +10137,7 @@ export const WorldManifestFixtures: Readonly<Record<string, T.WorldManifest>> = 
         {
           "support": {
             "x": 216,
-            "y": 32,
+            "y": 31,
             "z": 344
           },
           "species": "flora.wheat",
@@ -10147,7 +10147,7 @@ export const WorldManifestFixtures: Readonly<Record<string, T.WorldManifest>> = 
         {
           "support": {
             "x": 214,
-            "y": 32,
+            "y": 31,
             "z": 338
           },
           "species": "flora.flax",
@@ -10157,7 +10157,7 @@ export const WorldManifestFixtures: Readonly<Record<string, T.WorldManifest>> = 
         {
           "support": {
             "x": 216,
-            "y": 32,
+            "y": 31,
             "z": 338
           },
           "species": "flora.flax",
@@ -10167,7 +10167,7 @@ export const WorldManifestFixtures: Readonly<Record<string, T.WorldManifest>> = 
         {
           "support": {
             "x": 214,
-            "y": 32,
+            "y": 31,
             "z": 340
           },
           "species": "flora.flax",
@@ -10177,7 +10177,7 @@ export const WorldManifestFixtures: Readonly<Record<string, T.WorldManifest>> = 
         {
           "support": {
             "x": 216,
-            "y": 32,
+            "y": 31,
             "z": 340
           },
           "species": "flora.flax",
@@ -10187,7 +10187,7 @@ export const WorldManifestFixtures: Readonly<Record<string, T.WorldManifest>> = 
         {
           "support": {
             "x": 210,
-            "y": 32,
+            "y": 31,
             "z": 342
           },
           "species": "flora.carrot",
@@ -10197,7 +10197,7 @@ export const WorldManifestFixtures: Readonly<Record<string, T.WorldManifest>> = 
         {
           "support": {
             "x": 212,
-            "y": 32,
+            "y": 31,
             "z": 342
           },
           "species": "flora.carrot",
@@ -10207,7 +10207,7 @@ export const WorldManifestFixtures: Readonly<Record<string, T.WorldManifest>> = 
         {
           "support": {
             "x": 210,
-            "y": 32,
+            "y": 31,
             "z": 344
           },
           "species": "flora.carrot",
@@ -10217,7 +10217,7 @@ export const WorldManifestFixtures: Readonly<Record<string, T.WorldManifest>> = 
         {
           "support": {
             "x": 212,
-            "y": 32,
+            "y": 31,
             "z": 344
           },
           "species": "flora.carrot",
@@ -10227,7 +10227,7 @@ export const WorldManifestFixtures: Readonly<Record<string, T.WorldManifest>> = 
         {
           "support": {
             "x": 218,
-            "y": 32,
+            "y": 31,
             "z": 342
           },
           "species": "flora.herb",
@@ -10237,7 +10237,7 @@ export const WorldManifestFixtures: Readonly<Record<string, T.WorldManifest>> = 
         {
           "support": {
             "x": 220,
-            "y": 32,
+            "y": 31,
             "z": 342
           },
           "species": "flora.herb",
@@ -10247,7 +10247,7 @@ export const WorldManifestFixtures: Readonly<Record<string, T.WorldManifest>> = 
         {
           "support": {
             "x": 218,
-            "y": 32,
+            "y": 31,
             "z": 344
           },
           "species": "flora.herb",
@@ -10257,7 +10257,7 @@ export const WorldManifestFixtures: Readonly<Record<string, T.WorldManifest>> = 
         {
           "support": {
             "x": 220,
-            "y": 32,
+            "y": 31,
             "z": 344
           },
           "species": "flora.herb",
@@ -10267,7 +10267,7 @@ export const WorldManifestFixtures: Readonly<Record<string, T.WorldManifest>> = 
         {
           "support": {
             "x": 210,
-            "y": 27,
+            "y": 26,
             "z": 380
           },
           "species": "flora.flax",
@@ -10277,7 +10277,7 @@ export const WorldManifestFixtures: Readonly<Record<string, T.WorldManifest>> = 
         {
           "support": {
             "x": 212,
-            "y": 27,
+            "y": 26,
             "z": 380
           },
           "species": "flora.flax",
@@ -10287,7 +10287,7 @@ export const WorldManifestFixtures: Readonly<Record<string, T.WorldManifest>> = 
         {
           "support": {
             "x": 210,
-            "y": 27,
+            "y": 26,
             "z": 382
           },
           "species": "flora.flax",
@@ -10297,7 +10297,7 @@ export const WorldManifestFixtures: Readonly<Record<string, T.WorldManifest>> = 
         {
           "support": {
             "x": 212,
-            "y": 27,
+            "y": 26,
             "z": 382
           },
           "species": "flora.flax",
@@ -10307,7 +10307,7 @@ export const WorldManifestFixtures: Readonly<Record<string, T.WorldManifest>> = 
         {
           "support": {
             "x": 210,
-            "y": 27,
+            "y": 26,
             "z": 376
           },
           "species": "flora.wheat",
@@ -10317,7 +10317,7 @@ export const WorldManifestFixtures: Readonly<Record<string, T.WorldManifest>> = 
         {
           "support": {
             "x": 212,
-            "y": 27,
+            "y": 26,
             "z": 376
           },
           "species": "flora.wheat",
@@ -10327,7 +10327,7 @@ export const WorldManifestFixtures: Readonly<Record<string, T.WorldManifest>> = 
         {
           "support": {
             "x": 210,
-            "y": 27,
+            "y": 26,
             "z": 378
           },
           "species": "flora.wheat",
@@ -10337,7 +10337,7 @@ export const WorldManifestFixtures: Readonly<Record<string, T.WorldManifest>> = 
         {
           "support": {
             "x": 212,
-            "y": 27,
+            "y": 26,
             "z": 378
           },
           "species": "flora.wheat",
@@ -10347,7 +10347,7 @@ export const WorldManifestFixtures: Readonly<Record<string, T.WorldManifest>> = 
         {
           "support": {
             "x": 206,
-            "y": 27,
+            "y": 26,
             "z": 380
           },
           "species": "flora.herb",
@@ -10357,7 +10357,7 @@ export const WorldManifestFixtures: Readonly<Record<string, T.WorldManifest>> = 
         {
           "support": {
             "x": 208,
-            "y": 27,
+            "y": 26,
             "z": 380
           },
           "species": "flora.herb",
@@ -10367,7 +10367,7 @@ export const WorldManifestFixtures: Readonly<Record<string, T.WorldManifest>> = 
         {
           "support": {
             "x": 206,
-            "y": 27,
+            "y": 26,
             "z": 382
           },
           "species": "flora.herb",
@@ -10377,7 +10377,7 @@ export const WorldManifestFixtures: Readonly<Record<string, T.WorldManifest>> = 
         {
           "support": {
             "x": 208,
-            "y": 27,
+            "y": 26,
             "z": 382
           },
           "species": "flora.herb",
@@ -10387,7 +10387,7 @@ export const WorldManifestFixtures: Readonly<Record<string, T.WorldManifest>> = 
         {
           "support": {
             "x": 214,
-            "y": 27,
+            "y": 26,
             "z": 380
           },
           "species": "flora.carrot",
@@ -10397,7 +10397,7 @@ export const WorldManifestFixtures: Readonly<Record<string, T.WorldManifest>> = 
         {
           "support": {
             "x": 216,
-            "y": 27,
+            "y": 26,
             "z": 380
           },
           "species": "flora.carrot",
@@ -10407,7 +10407,7 @@ export const WorldManifestFixtures: Readonly<Record<string, T.WorldManifest>> = 
         {
           "support": {
             "x": 214,
-            "y": 27,
+            "y": 26,
             "z": 382
           },
           "species": "flora.carrot",
@@ -10417,7 +10417,7 @@ export const WorldManifestFixtures: Readonly<Record<string, T.WorldManifest>> = 
         {
           "support": {
             "x": 216,
-            "y": 27,
+            "y": 26,
             "z": 382
           },
           "species": "flora.carrot",

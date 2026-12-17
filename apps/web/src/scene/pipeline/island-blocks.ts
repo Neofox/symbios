@@ -270,8 +270,12 @@ export function convertIsland(t: TerrainData, manifest: WorldManifest, entities:
       }
     }
   }
-  // A group is named by the sea if the sea is in it, otherwise by its smallest id; it is a spring
-  // if the spring is in it.
+  // A group is named by the sea if the sea is in it, otherwise by its site: a pond named for a
+  // place (the pond, the lake) keeps its name when a generated segment (`<stream>_<bank>`, such
+  // as inlet_06) joins it at the same level. Among names of one kind the smallest wins. A group
+  // is a spring if the spring is in it.
+  const segment = (id: string) => /_\d+$/.test(id);
+  const names = (a: string, b: string) => (segment(a) !== segment(b) ? !segment(a) : compareBytes(a, b) < 0);
   const groupOf = bodies.map((_, i) => find(i));
   // Indexed by root body index; the root is the group's smallest body index, so the sea's group
   // is created by the sea.
@@ -284,7 +288,7 @@ export function convertIsland(t: TerrainData, manifest: WorldManifest, entities:
       groups[root] = { id: b.id, kind, levelMm: b.levelMm, depthMm: 0, falls: [], anchor: Infinity, cells: 0, layers: new Int32Array(Y) };
       return;
     }
-    if (g.kind !== "sea" && (kind === "sea" || compareBytes(b.id, g.id) < 0)) g.id = b.id;
+    if (g.kind !== "sea" && (kind === "sea" || names(b.id, g.id))) g.id = b.id;
     if (kind === "sea" || (kind === "spring" && g.kind === "pool")) g.kind = kind;
   });
   const group = (body: number) => groups[groupOf[body]!]!;

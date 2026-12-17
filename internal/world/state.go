@@ -96,7 +96,16 @@ func NewState(bundle *Bundle, initial []contracts.Entity) (*State, error) {
 		Commands: NewCommandBook(DefaultCommandRetentionTicks),
 	}
 	s.initWeather()
+	// A water marker names a body of the starting export. Restores insert
+	// entities against edited volumes, so only this opening load checks.
+	startBodies := map[contracts.WaterBodyID]bool{}
+	for _, wb := range bundle.start.Water() {
+		startBodies[wb.ID] = true
+	}
 	for _, e := range initial {
+		if e.WaterBodyID != nil && !startBodies[*e.WaterBodyID] {
+			return nil, fmt.Errorf("world: water marker %s names body %s, which the export lacks", e.ID, *e.WaterBodyID)
+		}
 		if e.Creature != nil && e.Creature.Asleep {
 			return nil, fmt.Errorf("world: initial creature %s is asleep", e.ID)
 		}

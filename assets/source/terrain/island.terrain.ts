@@ -176,6 +176,12 @@ const TERRACE_MIN = 3.5;
 /** Up to h 8 (4 m) terraces start narrower: the lowlands catch the island's snowmelt. */
 const LOW_GROUND = 8;
 const TERRACE_LOW = 2.75;
+/**
+ * The south fields by the brook and the pond's surroundings hold the snowmelt
+ * longest: there terraces run 2 to 3.5 m.
+ */
+const TERRACE_NARROW = 2;
+const narrowGround = (wx: number, wz: number) => (wz >= 55 && wz <= 100 && wx >= -32 && wx <= 32) || Math.hypot(wx - 17, wz - 7) <= 16;
 
 /** Rivers and brooks: Manhattan centre lines (world metres), width in cells. */
 const RIVERS: { name: string; pts: ([number, number] | [number, number, number])[]; w: number; deep: boolean; startBank?: number; source?: { x0: number; z0: number; x1: number; z1: number } }[] = [
@@ -190,6 +196,22 @@ const RIVERS: { name: string; pts: ([number, number] | [number, number, number])
   { name: "rill_a", pts: [[84, 12, 1], [94, 12, 1], [94, 16, 2], [118, 16, 2]], w: 1, deep: false },
   { name: "rill_b", pts: [[86, 34, 1], [97, 34, 1], [97, 30, 2], [118, 30, 2]], w: 1, deep: false },
   { name: "inlet", pts: [[12, -18, 1], [12, -6, 1], [16, -6, 1], [16, 3, 1]], w: 1, deep: false },
+  // South-field rills: the lower fields shed the slope's snowmelt into the sea
+  // instead of onto the flats by the brook.
+  { name: "rill_c", pts: [[7, 62, 1], [7, 72, 1], [10, 72, 1], [10, 104, 2]], w: 1, deep: false },
+  { name: "rill_d", pts: [[-24, 71, 1], [-24, 80, 1], [-20, 80, 1], [-20, 104, 2]], w: 1, deep: false },
+  // The west rill: the west coast's long contour strips above the beach shed
+  // into it instead of down a staircase of landings.
+  { name: "rill_w", pts: [[-96, 24, 1], [-96, 28, 1], [-96, 32, 1], [-96, 36, 1], [-112, 36, 1]], w: 1, deep: false },
+  // The rim rill: a channel along the quarry's rim, at the foot of the Spine's
+  // cliffs, takes the bare rock's runoff around the bowl into the quarry rill
+  // instead of down the quarry's stone rings.
+  {
+    name: "rim",
+    pts: [[-26, -75, 1], [-26, -83, 1], [-25, -83, 1], [-25, -84, 1], [-24, -84, 1], [-24, -85, 1], [-22, -85, 1], [-22, -87, 1], [-21, -87, 1], [-21, -88, 1], [-17, -88, 1], [-17, -89, 1], [-8, -89, 1], [-8, -88, 1], [-5, -88, 1], [-5, -87, 1], [-3, -87, 1], [-3, -86, 1], [-2, -86, 1], [-2, -85, 1], [-1, -85, 1], [-1, -84, 1], [0, -84, 1], [0, -83, 1], [1, -83, 1], [1, -76, 1], [0, -76, 1], [0, -67, 1]],
+    w: 1,
+    deep: false,
+  },
   // The quarry rill: a sump in the quarry floor drains the Spine's bare rock
   // down the quarry's mouth and east into the young river.
   { name: "sump", pts: [[-12, -77, 1], [-12, -66, 1], [2, -66, 1]], w: 1, deep: false, source: { x0: -13, z0: -79, x1: -10, z1: -76 } },
@@ -480,7 +502,8 @@ function build(): TerrainData {
             continue;
           }
           const run = Math.hypot(nx - ox, nz - oz);
-          const limit = (h <= LOW_GROUND ? TERRACE_LOW : TERRACE_MIN) + 1.5 * noise((ORIGIN.x + nx) * 0.13, (ORIGIN.z + nz) * 0.13, 111);
+          const wide = h <= LOW_GROUND ? TERRACE_LOW : TERRACE_MIN;
+          const limit = (h <= LOW_GROUND && narrowGround(ORIGIN.x + nx + 0.5, ORIGIN.z + nz + 0.5) ? TERRACE_NARROW : wide) + 1.5 * noise((ORIGIN.x + nx) * 0.13, (ORIGIN.z + nz) * 0.13, 111);
           // A locked flat keeps its height; a locked hollow is left to the fill.
           if (!lock[j] && run >= limit) offer(h + 1, 0, j, j);
           else offer(h, Math.round(run * 10), j, o);
