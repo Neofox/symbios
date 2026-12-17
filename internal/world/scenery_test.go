@@ -104,7 +104,7 @@ func requireNavigationMatchesOverlay(t testing.TB, s *State) {
 	if !reflect.DeepEqual(s.static, static) {
 		t.Fatal("static occupancy differs from a rebuild with the overlay")
 	}
-	if !reflect.DeepEqual(s.index, s.bundle.buildIndex(s.volume, static)) {
+	if !reflect.DeepEqual(s.index, s.bundle.buildIndex(s.volume, static, s.ice)) {
 		t.Fatal("index differs from a full rebuild with the overlay")
 	}
 }

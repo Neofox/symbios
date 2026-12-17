@@ -215,8 +215,10 @@ func (s *State) runOf(m uint16) *liquidRun {
 	panic(fmt.Sprintf("world: no liquid of material %d", m))
 }
 
-// forget drops every scan and the search naming body id, which is gone.
+// forget drops every scan, the search and the ice state naming body id,
+// which is gone. A merge's survivor keeps its own ice state.
 func (l *liquidState) forget(id contracts.WaterBodyID) {
+	l.forgetIce(id)
 	for k := range l.runs {
 		l.runs[k].scans = slices.DeleteFunc(l.runs[k].scans, func(sc liquidScan) bool { return sc.Body == id })
 		l.runs[k].dropSplit(id)

@@ -344,9 +344,10 @@ func (pass *soilPass) evaporateWater(now [4]soilForcing, dtMS int64) {
 		}
 	}
 	f.Floor = slices.DeleteFunc(f.Floor, func(site floorFilm) bool { return site.ML == 0 })
+	// A frozen pool loses nothing to the air (liquids law 9).
 	var finite [maxLiquidBodies + 1]bool
 	for _, e := range x.byID {
-		finite[e.slot] = x.liquidOf(e.slot) == s.bundle.fields.water && !fixedLevel(x.kindOf(e.slot))
+		finite[e.slot] = x.liquidOf(e.slot) == s.bundle.fields.water && !fixedLevel(x.kindOf(e.slot)) && !s.bodyFrozen(e.id)
 	}
 	for _, page := range f.waterPages {
 		s.tickFieldWork().WaterPageProbes++

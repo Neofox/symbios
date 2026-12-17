@@ -30,7 +30,10 @@ import (
 //	  the tick's visit budget (liquidsplit.go);
 //
 // and then, once for the tick, 5 emit: one blocks_changed, cause flow, when a
-// cell or a body changed (liquidcommit.go). The body list is written only when a body differs
+// cell or a body changed (liquidcommit.go). When the field water stepped, 6
+// ice: a creature whose ice went from under it moves off, the pools' ice
+// advances, and one blocks_changed, cause ice, carries the bodies that froze
+// or thawed and no cell (ice.go). The body list is written only when a body differs
 // from the tick's start, so a steady state writes nothing and keeps the world
 // fingerprint. Every depth, head, cap and cadence comes from the liquidSpec;
 // the sea and the spring are reached through their kind (waterbounds.go). The
@@ -78,14 +81,15 @@ func (l liquidLimits) orDefaults() liquidLimits {
 func (LiquidSystem) Name() string { return "liquids" }
 
 // Spec declares the liquids after rain and soil in the kernel: they read the blocks, their
-// own state and inputs, and the creatures' feet, and write fields, cells and bodies.
+// own state and inputs, the creatures' feet and the regions' air, and write fields, cells
+// and bodies, and the creatures they move off thawing or sinking ice (law 9).
 // Its Phase must stay 0: Step gates each liquid on tick % StepTicks itself,
 // so any other phase would leave the kernel stepping it only on ticks where
 // no liquid is due, and the water would stop.
 func (LiquidSystem) Spec() SystemSpec {
-	return SystemSpec{Version: 8, After: []string{"rain", "soil"},
-		Reads:  []Facet{FacetBlocks, FacetLiquids, FacetLiquidInputs, FacetEntities, FacetFields},
-		Writes: []Facet{FacetBlocks, FacetLiquids, FacetFields},
+	return SystemSpec{Version: 9, After: []string{"rain", "soil"},
+		Reads:  []Facet{FacetBlocks, FacetLiquids, FacetLiquidInputs, FacetEntities, FacetFields, FacetWeather},
+		Writes: []Facet{FacetBlocks, FacetLiquids, FacetFields, FacetEntities},
 		Emits:  []string{"blocks_changed"}}
 }
 
@@ -158,6 +162,7 @@ func (l LiquidSystem) step(s *State, out *StepOutput) liquidCost {
 		return liquidCost{}
 	}
 	t := s.newLiquidTick(l.limits.orDefaults())
+	ice := s.ice
 	// The creatures stand still through the step: their feet are read once.
 	s.liquids.feet = s.creatureFeet()
 	if l.countReads {
@@ -177,16 +182,35 @@ func (l LiquidSystem) step(s *State, out *StepOutput) liquidCost {
 	w.LiquidWrites += cost.Writes
 	w.TouchedChunks += len(t.touched)
 	w.SplitVisits += cost.Visits
-	if !t.commit(due) && len(t.changes) == 0 {
-		return cost
+	if t.commit(due) || len(t.changes) > 0 {
+		e := s.blocksChanged(contracts.BlockChangeCauseFlow, t.changes, nil)
+		e.Water = s.bodyChange(t.before)
+		if len(e.Changes) > 0 || len(e.Water.Bodies) > 0 || len(e.Water.Removed) > 0 {
+			emitFlow(out, e)
+		}
 	}
-	e := s.blocksChanged(contracts.BlockChangeCauseFlow, t.changes, nil)
-	e.Water = s.bodyChange(t.before)
-	if len(e.Changes) == 0 && len(e.Water.Bodies) == 0 && len(e.Water.Removed) == 0 {
-		return cost
+	for _, k := range due {
+		if spec := specs[k]; spec.Material == s.bundle.fields.water {
+			s.relocateDropped(ice)
+			s.emitIce(out, s.stepIce(int64(spec.StepTicks)*s.StepMillis))
+		}
+	}
+	return cost
+}
+
+// emitIce drafts one blocks_changed, cause ice, carrying the full body of
+// each of changed, the bodies that froze or thawed, and no cell.
+func (s *State) emitIce(out *StepOutput, changed []contracts.WaterBodyID) {
+	if len(changed) == 0 {
+		return
+	}
+	e := s.blocksChanged(contracts.BlockChangeCauseIce, nil, nil)
+	for _, w := range s.volume.Water() {
+		if slices.Contains(changed, w.ID) {
+			e.Water.Bodies = append(e.Water.Bodies, w)
+		}
 	}
 	emitFlow(out, e)
-	return cost
 }
 
 // levelPhases runs phases 0–2 of liquid spec: its inputs, its spill, its

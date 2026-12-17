@@ -123,7 +123,7 @@ func TestApplyCellsMatchesOneByOne(t *testing.T) {
 	if want := pagesOfWrites(base, cells); batch.indexUpdates != len(want) {
 		t.Fatalf("indexUpdates %d, want %d distinct pages", batch.indexUpdates, len(want))
 	}
-	if !reflect.DeepEqual(batch.index, batch.bundle.buildIndex(batch.volume, batch.static)) {
+	if !reflect.DeepEqual(batch.index, batch.bundle.buildIndex(batch.volume, batch.static, batch.ice)) {
 		t.Fatal("the batch's navigation index differs from a full rebuild")
 	}
 	if d := indexDiff(batch.liquids.index, single.liquids.index); d != "" {

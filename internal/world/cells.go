@@ -31,7 +31,8 @@ type cellWrite struct {
 //     (slots, layer, chunk and top-column counts; never the lips, which the
 //     dirty pass keeps, I15);
 //   - rebuilds each navigation page a write can change once, from one copy
-//     of the page slice;
+//     of the page slice, with those whose ice the batch changed: the ice is
+//     rederived whenever any is or was frozen (liquids law 9, ice.go);
 //   - recomputes the wet bit of each written cell and its 6 neighbours:
 //     wettable and touching a liquid that wets. A neighbour whose bit flips
 //     is a wet-only change (from == to), so blocksChanged stamps its chunk;
@@ -182,7 +183,7 @@ func (b *cellBatch) finish() []contracts.BlockCellChange {
 	if len(b.done) == 0 {
 		return []contracts.BlockCellChange{}
 	}
-	s.refreshPages(b.pages)
+	s.refreshPages(append(b.pages, s.refreshIce()...))
 	s.liquids.markDirty(b.dirty)
 	var solids []Cell
 	for _, a := range b.done {
@@ -284,7 +285,8 @@ func (s *State) contactWet(c Cell) bool {
 
 // setWater replaces the volume's body list and keeps the liquid index's
 // copies of each body's kind, anchor, level, litres and pending seeds exact (Task 3 review,
-// Minor 4). It is the only writer of the body list in this package. The list
+// Minor 4). Each body's frozen member follows its ice state, whatever the
+// list says (liquids law 9). It is the only writer of the body list in this package. The list
 // must name exactly the index's bodies: adding or removing a body goes
 // through the index's addBody or removeBody first, and be ascending by ID, as
 // the body list always is, so no body is listed twice and none is missed.
@@ -297,6 +299,9 @@ func (s *State) setWater(bodies []contracts.WaterBody) {
 		if i > 0 && bodies[i-1].ID >= w.ID {
 			panic(fmt.Sprintf("world: setWater lists %s after %s: not ascending by ID", w.ID, bodies[i-1].ID))
 		}
+	}
+	for i := range bodies {
+		bodies[i].Frozen = s.frozenFlag(bodies[i].ID)
 	}
 	for _, w := range bodies {
 		b, ok := x.slotOf(w.ID)

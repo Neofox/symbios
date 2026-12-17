@@ -30,6 +30,7 @@ type State struct {
 	index          []*standPage
 	exposure       []*cellBits    // derived diggable faces, shared until a solid edit
 	static         []*cellBits    // walking-blocking scenery per chunk: the bundle's, less cleared props; copy-on-write
+	ice            []*cellBits    // derived ice cells per chunk (liquids law 9), nil without any; copy-on-write
 	scenery        []sceneryState // the scenery overlay, sorted by ID; copy-on-write
 	indexUpdates   int
 	volume         *blocks.Volume
@@ -105,6 +106,9 @@ func NewState(bundle *Bundle, initial []contracts.Entity) (*State, error) {
 	}
 	// Count the opening inventory as part of initial water storage.
 	s.initFields()
+	if err := s.initIce(); err != nil {
+		return nil, err
+	}
 	if err := s.initResources(); err != nil {
 		return nil, err
 	}

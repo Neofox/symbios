@@ -487,6 +487,8 @@ func (t *liquidTick) formPart(run *liquidRun, b bodySlot, visited [][2]int64) {
 	level := x.levelOf(b)
 	id := s.liquids.newFormedID()
 	part := x.addBody(id, contracts.WaterBodyKindPool, x.liquidOf(b), level, 0, x.cellAt(int32(visited[0][0])))
+	// A part of a pool keeps its ice and counts (liquids law 9).
+	s.liquids.inheritIce(x.idOf(b), id)
 	for _, r := range visited {
 		for i := r[0]; i < r[1]; i++ {
 			x.setSlot(x.cellAt(int32(i)), part)

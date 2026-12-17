@@ -244,10 +244,11 @@ func (ActionSystem) Dirty(*State) []int { return nil }
 
 // Spec declares actions after the workshop step. An action's step moves
 // creatures, edits blocks and scenery (which dirties the liquids), changes
-// soil and inventories, and finishes commands.
+// soil and inventories, and finishes commands. Law 8: a creature walks over
+// the ice of a frozen pool (liquids law 9).
 func (ActionSystem) Spec() SystemSpec {
 	all := []Facet{FacetEntities, FacetActions, FacetCommands, FacetBlocks, FacetLiquids, FacetScenery, FacetFields, FacetVegetation}
-	return SystemSpec{Version: 7, After: []string{"weather", "rain", "liquids", "vegetation", "resources", "workshop"}, Reads: append(all, FacetWeather), Writes: all,
+	return SystemSpec{Version: 8, After: []string{"weather", "rain", "liquids", "vegetation", "resources", "workshop"}, Reads: append(all, FacetWeather), Writes: all,
 		Emits: []string{"action_status_changed", "blocks_changed", "inventory_changed", "resource_changed", "entity_created", "station_job_changed", "water_transferred", "inspected"}}
 }
 

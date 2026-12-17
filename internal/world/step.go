@@ -311,9 +311,12 @@ func RestoreCheckpoint(b []byte, bundle *Bundle) (*State, error) {
 		return nil, err
 	}
 	s.restoreExposure(c.Blocks.Chunks)
+	// The ice is derived from the restored bodies and their ice state, never
+	// saved: a still pond that froze has no edited chunk.
+	s.ice = s.deriveIce()
 	s.index = bundle.startIndex
-	if len(c.Blocks.Chunks) > 0 || rebuilt {
-		s.index = bundle.buildIndex(volume, s.static)
+	if len(c.Blocks.Chunks) > 0 || rebuilt || s.ice != nil {
+		s.index = bundle.buildIndex(volume, s.static, s.ice)
 	}
 	// Recount carried water after inventory validation and the liquid and
 	// field restores. Pool projections also require the stand index.

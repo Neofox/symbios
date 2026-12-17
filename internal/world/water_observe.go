@@ -76,7 +76,7 @@ func (s *State) observedWater(from contracts.Vec3, feet Cell) ([]contracts.Obser
 		}
 		list = append(list, ranked{contracts.ObservedWater{BodyID: id, Kind: x.kindOf(b), LevelMm: x.levelOf(b), Flowing: flowing,
 			Nearest:        contracts.BlockPos{X: int64(bst.cell.X), Y: int64(bst.cell.Y), Z: int64(bst.cell.Z)},
-			DistanceMeters: math.Round(math.Sqrt(bst.dist)*100) / 100, CellsInRange: bst.count}, bst.dist})
+			DistanceMeters: math.Round(math.Sqrt(bst.dist)*100) / 100, CellsInRange: bst.count, Frozen: s.frozenFlag(id)}, bst.dist})
 	}
 	slices.SortFunc(list, func(a, b ranked) int {
 		return cmp.Or(cmp.Compare(a.dist, b.dist), cmp.Compare(a.water.BodyID, b.water.BodyID))

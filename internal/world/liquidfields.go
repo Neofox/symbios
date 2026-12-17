@@ -20,7 +20,8 @@ func (t *liquidTick) settleFields(spec liquidSpec, run *liquidRun) {
 	if s.routeSurface(surfaceVisitLimit) > 0 {
 		f.poolCapped = false
 	}
-	recheck := len(f.Withdrawals) > 0 || len(f.PoolRain) > 0
+	// A frozen pool's credits wait for its thaw (liquids law 9).
+	recheck := len(f.Withdrawals) > 0 || s.deliverableRain()
 	if recheck {
 		t.settleBodies(run)
 	}
@@ -144,14 +145,20 @@ func (t *liquidTick) settleBodies(run *liquidRun) {
 		f.Withdrawals = nil
 	}
 	var rain fieldReservations
+	var frozen []poolCredit
 	for _, in := range f.PoolRain {
+		// Rain and snow on the ice stay in transit until the thaw.
+		if s.bodyFrozen(in.Body) {
+			frozen = append(frozen, in)
+			continue
+		}
 		b, _ := x.slotOf(in.Body)
 		rain[b] = in.ML
 		if pass.held[b] == 0 {
 			source[b] = x.anchorOf(b)
 		}
 	}
-	f.PoolRain = nil
+	f.PoolRain = frozen
 	for _, e := range x.byID {
 		b := e.slot
 		withdraw, credit := pass.held[b], rain[b]

@@ -58,6 +58,7 @@ func newCheckpointJSONBudget(b *Bundle) *checkpointJSONBudget {
 			"waiting": checkpointList[liquidWait](cells),
 			"scans":   checkpointList[liquidScan](height * maxLiquidBodies),
 			"lips":    checkpointList[savedLips](maxLiquidBodies),
+			"ice":     checkpointList[bodyIce](maxLiquidBodies),
 			"splits":  checkpointList[splitState](maxLiquidBodies),
 			"groups":  checkpointList[splitGroup](maxPendingSeeds),
 			"dirty":   checkpointList[int64](cells),

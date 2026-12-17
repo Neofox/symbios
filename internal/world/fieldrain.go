@@ -149,6 +149,12 @@ func (f *fieldState) creditPool(id contracts.WaterBodyID, ml int64) {
 	}
 }
 
+// deliverableRain reports whether a pool credit can be delivered now: a
+// frozen pool holds its own until it thaws (liquids law 9).
+func (s *State) deliverableRain() bool {
+	return slices.ContainsFunc(s.fields.PoolRain, func(c poolCredit) bool { return !s.bodyFrozen(c.Body) })
+}
+
 // The former anchor identifies the survivor when a pool is absorbed.
 // If there is no finite receiver, keep the water at the old site until
 // a local surface can take it. A fixed boundary cannot mint a new pool.

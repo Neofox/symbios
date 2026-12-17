@@ -144,21 +144,23 @@ func (b *Bundle) initIndex() error {
 	for i := range b.static {
 		b.static[i] = b.staticChunk(i, func(int) bool { return false })
 	}
-	b.startIndex = b.buildIndex(b.start, b.static)
+	b.startIndex = b.buildIndex(b.start, b.static, nil)
 	return nil
 }
 
-// buildIndex builds every page over static occupancy.
-func (b *Bundle) buildIndex(v *blocks.Volume, static []*cellBits) []*standPage {
+// buildIndex builds every page over static occupancy and the ice.
+func (b *Bundle) buildIndex(v *blocks.Volume, static, ice []*cellBits) []*standPage {
 	index := make([]*standPage, v.ChunkCount())
 	for i := range index {
-		index[i] = b.buildPage(v, static, i)
+		index[i] = b.buildPage(v, static, ice, i)
 	}
 	return index
 }
 
-// Build support and clearance directly from blocks. The top of the volume is open sky.
-func (b *Bundle) buildPage(v *blocks.Volume, static []*cellBits, i int) *standPage {
+// Build support and clearance directly from blocks. The top of the volume is
+// open sky. A fluid floor supports only where it is ice (liquids law 9): ice
+// holds a cell's bit per chunk, or is nil without any.
+func (b *Bundle) buildPage(v *blocks.Volume, static, ice []*cellBits, i int) *standPage {
 	_, h, _ := v.Size()
 	o := chunkOrigin(v, i)
 	x0, z0, y0 := o.X, o.Z, o.Y
@@ -167,7 +169,7 @@ func (b *Bundle) buildPage(v *blocks.Volume, static []*cellBits, i int) *standPa
 		for z := z0; z < z0+16; z++ {
 			for x := x0; x < x0+16; x++ {
 				floor := v.At(x, y-1, z)
-				if floor == 0 || v.Category(floor) == c.BlockCategoryFluid {
+				if floor == 0 || v.Category(floor) == c.BlockCategoryFluid && !iceAt(ice, v, Cell{x, y - 1, z}) {
 					continue
 				}
 				m := v.At(x, y, z)
@@ -210,8 +212,13 @@ func (s *State) refreshPages(pages []int) {
 	}
 	s.index = slices.Clone(s.index)
 	for _, i := range pages {
-		s.index[i] = s.bundle.buildPage(s.volume, s.static, i)
+		s.index[i] = s.bundle.buildPage(s.volume, s.static, s.ice, i)
 	}
+}
+
+// iceAt reports whether cell p, inside v, is ice.
+func iceAt(ice []*cellBits, v *blocks.Volume, p Cell) bool {
+	return ice != nil && ice[v.ChunkOf(p.X, p.Y, p.Z)].has(localCell(p))
 }
 
 // Plant masks are independent of terrain and shared by navigation
