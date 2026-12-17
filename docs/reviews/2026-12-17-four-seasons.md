@@ -70,8 +70,10 @@ matched. These are the recordings made at `e994245`, after the cleanup
 (section 8). Against the `dde3d67` recordings, every criterion file is
 byte-identical except the renamed plants row and the hash columns of
 `repeat.csv`, so every figure below stands. Each run has 7 to 15 more
-events, the snow that frozen ponds now show, which moves the event
-digests and state hashes. The
+events from the first freeze on, which moves the event digests and state
+hashes. That is consistent with snow cover events for the frozen ponds;
+the recordings keep only an event digest, so the events were not decoded.
+The
 [release evidence](../superpowers/evidence/2026-12-17-w2-1/release.md)
 has the commands, the full hashes and digests, and every figure per seed.
 [`gate.csv`](../superpowers/evidence/2026-12-17-w2-1/gate.csv) has them
@@ -268,8 +270,8 @@ the ruling and its cost if it is wrong. Jérôme signed them off on
 
 After Jérôme's sign-off, three passes fixed the known issues the final
 review and its re-review had left as minors (`b7d1fb5` to `e994245`).
-Pass A had its own independent review, and a short follow-up (A2) fixed
-four of its findings.
+Pass A had its own independent review, and a short follow-up (A2) took
+eight of that review's twelve minor findings.
 
 **Pass A: kernel and runtime** (`b7d1fb5`, `d18f638`, `ef8703e`, and A2
 `e994245`)
@@ -349,8 +351,9 @@ Each gives its cost if wrong, and ADR 0022 records them.
 recorded again at `e994245` (section 2). Every criterion file is
 byte-identical to the `dde3d67` recordings, except the renamed plants row
 and the hash columns of `repeat.csv`. Each run has 7 to 15 more events
-from the first winter's freeze on: the snow that frozen ponds now show.
-Those events move the event digests and state hashes. The installed
+from the first winter's freeze on, consistent with snow cover events for
+the frozen ponds (the recordings keep only an event digest). Those events
+move the event digests and state hashes. The installed
 island is unchanged (section 4).
 
 ## 9. Deferred minors

@@ -1,7 +1,12 @@
 # ADR 0022 — Four seasons: climate law 2, winter physics and the seasons lab
 
 Accepted on 17 December 2026, when Jérôme approved a year of seasons in
-the private viewer and signed off the execution rulings below. Amends the
+the private viewer and signed off the execution rulings made up to then.
+The cleanup of 18 December, after his sign-off, added the rulings on the
+dormant flood clock, snow on ice, cover lag, runoff into frozen pools,
+held credits and ice footing
+([review](../reviews/2026-12-17-four-seasons.md#8-cleanup-after-the-sign-off)).
+Amends the
 [post-W6 schedule](0021-post-w6-corrections.md#decision), the
 [regional climate](0013-regional-weather-contract.md) and the
 [format 2 fingerprint](0015-vegetation.md#format-2-fingerprint).

@@ -20,9 +20,11 @@ and last at `e994245` after the cleanup passes. The tables below give the
   summary's revision moves on `snow_cover_changed`, and the fingerprint
   hashes each plant's bare flag.
 - The cleanup's kernel pass made frozen ponds show the snow they hold.
-  That adds 7 to 10 `snow_cover_changed` events to each run, from day 47
-  or 48 on, when the ponds first freeze. It moves the event digests, the
-  cursors and the state hashes from then on.
+  Each run now has 7 to 15 more events, from the first freeze on (the
+  midnight checkpoints first differ at day 47, or 48 on 20261219). That is
+  consistent with snow cover events for the frozen ponds. The recordings
+  keep only an event digest, so the events were not decoded. They move the
+  event digests, the cursors and the state hashes from then on.
 
 Against `dde3d67`, every criterion file is byte-identical on all six
 seeds, except the plants row renamed to "perennial cold deaths" and the
