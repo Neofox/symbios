@@ -62,7 +62,7 @@ func view(args []string, progress io.Writer) error {
 			return loadErr
 		}
 		handler, err = fields.handler(data)
-	} else if names, _ := vegetationDesign(*name); len(names) > 0 || *dir != "" || *seed != ^uint64(0) {
+	} else if viewsVegetation(*name, *dir, *seed) {
 		handler, err = vegetationHandler(*name, *arm, *seed, *dir)
 	} else {
 		handler, err = loadViewHandler(*name, *arm)
@@ -73,6 +73,18 @@ func view(args []string, progress io.Writer) error {
 	srv := &http.Server{Addr: fmt.Sprintf("127.0.0.1:%d", *port), Handler: handler, ReadHeaderTimeout: 5 * time.Second}
 	fmt.Fprintf(progress, "World Lab · http://%s/v1/lab/start · %s\n", srv.Addr, *name)
 	return srv.ListenAndServe()
+}
+
+// viewsVegetation reports whether view serves a vegetation run: a
+// vegetation case, or a -results or -seed. The island case shares its name
+// with the default layout view of the installed island, so it needs
+// -results or -seed.
+func viewsVegetation(name, dir string, seed uint64) bool {
+	if dir != "" || seed != ^uint64(0) {
+		return true
+	}
+	names, _ := vegetationDesign(name)
+	return len(names) > 0 && name != "island"
 }
 
 // The same advertised start owns both the upgrade check and every projection.

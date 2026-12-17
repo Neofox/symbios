@@ -26,9 +26,8 @@ type census struct {
 
 func (a *inspection) populationRows(s c.LabVegetationSample, restored *world.State) error {
 	t := s.Tick
-	name := a.report.Experiment.CaseID
-	daily := t%a.run.day == 0 || t >= a.run.offset && (t-a.run.offset)%a.run.day == 0 || t <= a.run.offset || t == a.report.DurationTicks
-	detail := daily || (!strings.HasPrefix(name, "forest-") && name != "grove")
+	daily := a.run.dailyTick(t, true)
+	detail := daily || detailedCase(a.report.Experiment.CaseID)
 	b := &a.receipts
 	var cns census
 	if detail {

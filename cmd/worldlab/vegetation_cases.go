@@ -35,10 +35,40 @@ func vegetationDesign(name string) ([]string, c.Tick) {
 		return names, 3000
 	case "forest-island", "forest-basins", "seasons", "island-seasons":
 		return []string{"single"}, 180 * gardenDay
+	case "island":
+		// Three 60-day years in calendar days: the island's clock opens at
+		// 06:00, so the 180th midnight falls a quarter day before tick
+		// 180 days.
+		return []string{"single"}, 180*gardenDay - gardenDay/4
 	case "scale":
 		return []string{"sparse", "dense", "expanded"}, 100000
 	}
 	return nil, 0
+}
+
+// islandWorld builds the world of the island case, the gate of the island
+// redesign (verify-island): the installed island as it is, without its
+// creatures. Tests swap in a smaller world.
+var islandWorld = func(seed int64) (runtime.WorldData, error) { return installedIsland(seed, false) }
+
+// installedIsland is the installed island without its creatures under
+// seed, with the seasons probe's climate when seasons is set.
+func installedIsland(seed int64, seasons bool) (runtime.WorldData, error) {
+	data, err := weatherWorld(labPath("worlds/island"), labPath(layoutAssets))
+	if err != nil {
+		return runtime.WorldData{}, err
+	}
+	start, err := runtime.LoadLabStart(data, labPath(layoutAssets))
+	if err != nil {
+		return runtime.WorldData{}, err
+	}
+	data.Manifest.Seed = seed
+	if seasons {
+		if err = withSeasons(&data.Manifest); err != nil {
+			return runtime.WorldData{}, err
+		}
+	}
+	return runtime.NewLabWorld(data.Manifest, data.Entities, start.Blocks, labPath(layoutAssets))
 }
 
 func vegetationCase(name, arm string, seed uint64) (runtime.WorldData, runtime.LabInputs, error) {
@@ -53,21 +83,11 @@ func vegetationCase(name, arm string, seed uint64) (runtime.WorldData, runtime.L
 		return harvestWithSeed(c.Slug(item), trial, int64(seed))
 	}
 	if name == "forest-island" || name == "island-seasons" {
-		data, err := weatherWorld(labPath("worlds/island"), labPath(layoutAssets))
-		if err != nil {
-			return d, in, err
-		}
-		start, err := runtime.LoadLabStart(data, labPath(layoutAssets))
-		if err != nil {
-			return d, in, err
-		}
-		data.Manifest.Seed = int64(seed)
-		if name == "island-seasons" {
-			if err = withSeasons(&data.Manifest); err != nil {
-				return d, in, err
-			}
-		}
-		d, err = runtime.NewLabWorld(data.Manifest, data.Entities, start.Blocks, labPath(layoutAssets))
+		d, err := installedIsland(int64(seed), name == "island-seasons")
+		return d, in, err
+	}
+	if name == "island" {
+		d, err := islandWorld(int64(seed))
 		return d, in, err
 	}
 	if name == "seasons" {

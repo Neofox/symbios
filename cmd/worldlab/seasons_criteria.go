@@ -118,6 +118,7 @@ type seasonCheck struct {
 	days       []seasonDay
 	year       int64 // days per year
 	dayTicks   int64
+	start      int64 // tick 0's time of day, in ticks
 	species    seasonSpecies
 	refs, twin []c.LabVegetationCheckpointRef
 }
@@ -589,61 +590,8 @@ func (k seasonCheck) plants() (seasonTable, seasonVerdict) {
 		return t, v
 	}
 	years := judgedYears[len(judgedYears)-1]
-	type key struct {
-		measure string
-		year    int64
-	}
-	found := map[key][]string{}
-	causes := map[key]int{}
-	for _, d := range k.days {
-		year, winter := d.Day/k.year+1, d.Day%k.year >= 3*k.year/4
-		for _, x := range d.Deaths {
-			perennial, starved := k.species.Perennial[x.Species], x.Cause == "starvation"
-			stage := x.Stage
-			if !x.Known {
-				stage = "new"
-			}
-			text := fmt.Sprintf("day %.1f %s %s %s dormant %t limit %s light %d", float64(x.Tick)/float64(k.dayTicks), x.Species, x.Owner, stage, x.Dormant, x.Limit, x.Light)
-			add := func(m string) { found[key{m, year}] = append(found[key{m, year}], text) }
-			if perennial && x.Cause == "cold" {
-				add(lossColdFrost)
-			}
-			if perennial && starved && x.Dormant {
-				add(lossDormant)
-			}
-			if starved && winter {
-				add(lossWinter)
-			}
-			grown := x.Known && x.Stage != "sprout" && x.Stage != "seed"
-			if perennial && starved && grown {
-				add(lossGrown)
-			}
-			if perennial && starved && !x.Dormant && !grown && !winter {
-				add(lossSprouts)
-			}
-			if x.Cause == "cold" && k.species.Annual[x.Species] {
-				add(lossAnnualCold)
-			}
-			if x.Cause == "cold" && k.species.Fungus[x.Species] {
-				add(lossFungusCold)
-			}
-			if x.Cause == "heat" {
-				add(lossHeat)
-			}
-			causes[key{string(x.Species) + "/" + string(x.Cause), year}]++
-		}
-	}
-	for _, m := range []string{lossColdFrost, lossDormant, lossWinter, lossGrown, lossSprouts, lossAnnualCold, lossFungusCold, lossHeat} {
-		gated := m == lossColdFrost || m == lossDormant || m == lossWinter || m == lossGrown
-		for y := int64(1); y <= years; y++ {
-			list := found[key{m, y}]
-			pass := len(list) == 0
-			if gated && !pass {
-				v.fail("year %d: %d %s: %s", y, len(list), m, strings.Join(list[:min(5, len(list))], "; "))
-			}
-			t.rows = append(t.rows, []string{m, strconv.FormatInt(y, 10), "", strconv.Itoa(len(list)), strings.Join(list, "; "), strconv.FormatBool(gated), verdictCell(gated, pass)})
-		}
-	}
+	found, causes := k.losses()
+	k.lossRows(&t, &v, found, map[string]bool{lossColdFrost: true, lossDormant: true, lossWinter: true, lossGrown: true})
 	quarter := k.year / 4
 	for y := int64(1); y <= years; y++ {
 		gated := y >= judgedYears[0]
@@ -706,7 +654,80 @@ func (k seasonCheck) plants() (seasonTable, seasonVerdict) {
 		t.rows = append(t.rows, []string{"days with a fruiting fungus", label, "", strconv.Itoa(fruiting), "", strconv.FormatBool(gated), verdictCell(gated, fruiting > 0)})
 		t.rows = append(t.rows, []string{"most bare/leafed flips of one deciduous plant", label, "", strconv.Itoa(flips), fmt.Sprintf("%d plants flipped", len(perPlant)), "false", ""})
 	}
-	for _, kk := range slices.SortedFunc(maps.Keys(causes), func(a, b key) int {
+	causeRows(&t, causes)
+	return t, v
+}
+
+// lossKey is one loss measure, or one species/cause pair, in one year.
+type lossKey struct {
+	measure string
+	year    int64
+}
+
+// losses classes every natural loss of the run by the plant measures, with
+// a line of text for each, and counts losses by species and cause, per
+// year. A winter day is one of the year's last quarter.
+func (k seasonCheck) losses() (found map[lossKey][]string, causes map[lossKey]int) {
+	found, causes = map[lossKey][]string{}, map[lossKey]int{}
+	for _, d := range k.days {
+		year, winter := d.Day/k.year+1, d.Day%k.year >= 3*k.year/4
+		for _, x := range d.Deaths {
+			perennial, starved := k.species.Perennial[x.Species], x.Cause == "starvation"
+			stage := x.Stage
+			if !x.Known {
+				stage = "new"
+			}
+			text := fmt.Sprintf("day %.1f %s %s %s dormant %t limit %s light %d", float64(int64(x.Tick)+k.start)/float64(k.dayTicks), x.Species, x.Owner, stage, x.Dormant, x.Limit, x.Light)
+			add := func(m string) { found[lossKey{m, year}] = append(found[lossKey{m, year}], text) }
+			if perennial && x.Cause == "cold" {
+				add(lossColdFrost)
+			}
+			if perennial && starved && x.Dormant {
+				add(lossDormant)
+			}
+			if starved && winter {
+				add(lossWinter)
+			}
+			grown := x.Known && x.Stage != "sprout" && x.Stage != "seed"
+			if perennial && starved && grown {
+				add(lossGrown)
+			}
+			if perennial && starved && !x.Dormant && !grown && !winter {
+				add(lossSprouts)
+			}
+			if x.Cause == "cold" && k.species.Annual[x.Species] {
+				add(lossAnnualCold)
+			}
+			if x.Cause == "cold" && k.species.Fungus[x.Species] {
+				add(lossFungusCold)
+			}
+			if x.Cause == "heat" {
+				add(lossHeat)
+			}
+			causes[lossKey{string(x.Species) + "/" + string(x.Cause), year}]++
+		}
+	}
+	return found, causes
+}
+
+// lossRows adds a row per loss measure and year, every year of the run,
+// failing v for each gated measure with a loss.
+func (k seasonCheck) lossRows(t *seasonTable, v *seasonVerdict, found map[lossKey][]string, gated map[string]bool) {
+	for _, m := range []string{lossColdFrost, lossDormant, lossWinter, lossGrown, lossSprouts, lossAnnualCold, lossFungusCold, lossHeat} {
+		for y := int64(1); y <= judgedYears[len(judgedYears)-1]; y++ {
+			list := found[lossKey{m, y}]
+			pass := len(list) == 0
+			if gated[m] && !pass {
+				v.fail("year %d: %d %s: %s", y, len(list), m, strings.Join(list[:min(5, len(list))], "; "))
+			}
+			t.rows = append(t.rows, []string{m, strconv.FormatInt(y, 10), "", strconv.Itoa(len(list)), strings.Join(list, "; "), strconv.FormatBool(gated[m]), verdictCell(gated[m], pass)})
+		}
+	}
+}
+
+// causeRows adds the reported losses by year, species and cause.
+func causeRows(t *seasonTable, causes map[lossKey]int) {
+	for _, kk := range slices.SortedFunc(maps.Keys(causes), func(a, b lossKey) int {
 		if a.year != b.year {
 			return int(a.year - b.year)
 		}
@@ -714,7 +735,6 @@ func (k seasonCheck) plants() (seasonTable, seasonVerdict) {
 	}) {
 		t.rows = append(t.rows, []string{"losses", strconv.FormatInt(kk.year, 10), kk.measure, strconv.Itoa(causes[kk]), "", "false", ""})
 	}
-	return t, v
 }
 
 // repeat: every day replays from its checkpoint to the next one's hash and
@@ -730,7 +750,7 @@ func (k seasonCheck) repeat() (seasonTable, seasonVerdict) {
 		v.fail("the repeat run has %d checkpoints, this run %d", len(k.twin), len(k.refs))
 	}
 	for i, ref := range k.refs {
-		row := []string{strconv.FormatInt(int64(ref.Tick), 10), strconv.FormatInt(int64(ref.Tick)/k.dayTicks, 10), string(ref.Hash), "", "", "", "", "", "", ""}
+		row := []string{strconv.FormatInt(int64(ref.Tick), 10), strconv.FormatInt((int64(ref.Tick)+k.start)/k.dayTicks, 10), string(ref.Hash), "", "", "", "", "", "", ""}
 		if i < len(k.days) {
 			d := k.days[i]
 			if !d.Matched {

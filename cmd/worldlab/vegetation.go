@@ -14,6 +14,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strings"
 	"time"
 
 	c "symbios/generated/go/contracts"
@@ -142,6 +143,32 @@ type vegetationRun struct {
 	completed                  int
 	visits, maxParts           int64
 	firstVisits, lastVisits    int64
+
+	// calendar runs keep calendar days (the island case): a day ends at each
+	// midnight, and tick 0 falls start ticks into day 0.
+	calendar bool
+	start    c.Tick
+}
+
+// dailyTick reports whether the per-plant tables hold rows at tick t, a
+// sample when sample is set, in a case that keeps them daily
+// (detailedCase): the opening, the end and each day's boundary. That is
+// each midnight of a calendar run; otherwise each whole day from tick 0 and
+// from the offset, and every sample up to the offset.
+func (a *vegetationRun) dailyTick(t c.Tick, sample bool) bool {
+	if t == 0 || t == a.report.DurationTicks {
+		return true
+	}
+	if a.calendar {
+		return (t+a.start)%a.day == 0
+	}
+	return t%a.day == 0 || t >= a.offset && (t-a.offset)%a.day == 0 || t <= a.offset && sample
+}
+
+// detailedCase reports whether a case's per-plant tables hold a row at
+// every soil step, not only at its daily ticks.
+func detailedCase(name string) bool {
+	return !strings.HasPrefix(name, "forest-") && name != "grove" && name != "island"
 }
 
 func prepareVegetation(name, arm string, seed uint64, end, period c.Tick) (*vegetationRun, error) {
@@ -163,6 +190,13 @@ func prepareVegetationRun(name, arm string, d runtime.WorldData, in runtime.LabI
 	}
 	if a.day != gardenDay || end > duration || end < 0 || period < 1 {
 		return nil, fmt.Errorf("invalid vegetation clock or duration")
+	}
+	if name == "island" {
+		start, err := clockStart(d.Manifest.Clock)
+		if err != nil {
+			return nil, err
+		}
+		a.calendar, a.start = true, start
 	}
 	for _, sp := range d.Manifest.Vegetation.Species {
 		a.species[sp.Slug] = sp
@@ -195,7 +229,10 @@ func prepareVegetationRun(name, arm string, d runtime.WorldData, in runtime.LabI
 			boundaries = append(boundaries, t)
 		}
 	}
-	for t := c.Tick(0); t <= end; t += a.day {
+	for i := int64(0); a.calendar && dayStart(i, a.day, a.start) <= end; i++ {
+		pin(dayStart(i, a.day, a.start))
+	}
+	for t := c.Tick(0); !a.calendar && t <= end; t += a.day {
 		pin(t)
 		pin(t + a.offset)
 	}

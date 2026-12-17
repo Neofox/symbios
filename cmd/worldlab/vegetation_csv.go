@@ -166,9 +166,7 @@ func (a *vegetationRun) measure(s *world.State, events []c.WorldEvent, sample bo
 
 func (a *vegetationRun) writeSupports(s *world.State, sample bool) error {
 	t := s.Tick
-	daily := t%a.day == 0 || t >= a.offset && (t-a.offset)%a.day == 0 || t == a.report.DurationTicks
-	detailed := !strings.HasPrefix(a.report.Experiment.CaseID, "forest-") && a.report.Experiment.CaseID != "grove"
-	daily = daily || t <= a.offset && sample
+	daily, detailed := a.dailyTick(t, sample), detailedCase(a.report.Experiment.CaseID)
 	if err := s.LabBlockedExpansions(func(r c.LabVegetationTransfer) error {
 		a.totals.DeniedExpansions++
 		return a.cause(r, nil)

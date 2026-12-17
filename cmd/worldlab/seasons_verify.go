@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"io"
 	"maps"
+	"math"
 	"os"
 	"path/filepath"
 	goruntime "runtime"
@@ -61,7 +62,7 @@ func checkSeasons(dir, repeat string, progress io.Writer) error {
 	}
 	var twin []c.LabVegetationCheckpointRef
 	if repeat != "" {
-		if twin, err = repeatCheckpoints(run, repeat); err != nil {
+		if twin, err = repeatCheckpoints(run, repeat, openSeasonsRun); err != nil {
 			return err
 		}
 	}
@@ -99,8 +100,8 @@ func checkSeasons(dir, repeat string, progress io.Writer) error {
 
 // openSeasonsRun rebuilds the seasons case of the recording in dir from its
 // report's seed, duration and sample period, and requires the report to be
-// that run's: the same inputs, bundle, clock and schedule, and a checkpoint
-// at every midnight. It returns the rebuilt run and the checkpoint index.
+// that run's (openDailyRun). It returns the rebuilt run and the checkpoint
+// index.
 func openSeasonsRun(dir string) (*vegetationRun, []c.LabVegetationCheckpointRef, error) {
 	entries, err := os.ReadDir(dir)
 	if err != nil {
@@ -121,7 +122,29 @@ func openSeasonsRun(dir string) (*vegetationRun, []c.LabVegetationCheckpointRef,
 	if r.Experiment.CaseID != "seasons" || r.Experiment.Arm != "single" || r.Vegetation == nil || r.Seed < 0 || r.SampleEveryTicks < 1 {
 		return nil, nil, fmt.Errorf("%s is not a seasons recording", dir)
 	}
-	run, err := prepareVegetation("seasons", "single", uint64(r.Seed), r.DurationTicks, c.Tick(r.SampleEveryTicks))
+	run, refs, err := openDailyRun(path, r)
+	if err != nil {
+		return nil, nil, err
+	}
+	if err := checkSeasonLength(run.data.Manifest.Climate.YearLengthDays); err != nil {
+		return nil, nil, err
+	}
+	if err := judgedSpanError(int64(r.DurationTicks/run.day), run.data.Manifest.Climate.YearLengthDays); err != nil {
+		return nil, nil, err
+	}
+	return run, refs, nil
+}
+
+// openDailyRun rebuilds the single arm of report r, recorded in path, and
+// requires the report to be that run's: the same inputs, bundle, clock and
+// schedule, an end at a midnight and a checkpoint at the opening and at every
+// midnight (dayStart). It returns the rebuilt run and the checkpoint index.
+func openDailyRun(path string, r c.LabReport) (*vegetationRun, []c.LabVegetationCheckpointRef, error) {
+	name := r.Experiment.CaseID
+	if r.Vegetation == nil || r.Seed < 0 || r.SampleEveryTicks < 1 {
+		return nil, nil, fmt.Errorf("%s is not a recording of the %s case", path, name)
+	}
+	run, err := prepareVegetation(name, "single", uint64(r.Seed), r.DurationTicks, c.Tick(r.SampleEveryTicks))
 	if err != nil {
 		return nil, nil, err
 	}
@@ -130,25 +153,44 @@ func openSeasonsRun(dir string) (*vegetationRun, []c.LabVegetationCheckpointRef,
 	ix := got.CheckpointIndex
 	if got.InputDigest != want.InputDigest || got.RunDigest != want.RunDigest || ix.InputDigest != want.InputDigest || ix.RunDigest != want.RunDigest ||
 		r.ProtocolVersion != c.CurrentProtocolVersion || r.BundleID != run.report.BundleID || r.Clock != run.report.Clock || !slices.Equal(r.Schedule, run.report.Schedule) {
-		return nil, nil, errors.New("seasons recording identity mismatch: not recorded from the installed world and laws")
+		return nil, nil, fmt.Errorf("%s recording identity mismatch: not recorded from the installed world and laws", name)
 	}
-	if err := checkSeasonLength(run.data.Manifest.Climate.YearLengthDays); err != nil {
-		return nil, nil, err
-	}
-	if err := judgedSpanError(int64(r.DurationTicks/run.day), run.data.Manifest.Climate.YearLengthDays); err != nil {
+	start, err := clockStart(run.data.Manifest.Clock)
+	if err != nil {
 		return nil, nil, err
 	}
 	refs := ix.Checkpoints
-	if r.DurationTicks < run.day || r.DurationTicks%run.day != 0 || len(refs) != int(r.DurationTicks/run.day)+1 {
-		return nil, nil, errors.New("a seasons recording needs whole days and a checkpoint at every midnight")
+	end := r.DurationTicks + start
+	if end < run.day || end%run.day != 0 || len(refs) != int(end/run.day)+1 {
+		return nil, nil, fmt.Errorf("a recording of the %s case needs whole days and a checkpoint at every midnight", name)
 	}
 	for i, ref := range refs {
-		if ref.Tick != c.Tick(i)*run.day || ref.File != checkpointName(ref.Tick) || ref.InputDigest != want.InputDigest || ref.RunDigest != want.RunDigest ||
+		if ref.Tick != dayStart(int64(i), run.day, start) || ref.File != checkpointName(ref.Tick) || ref.InputDigest != want.InputDigest || ref.RunDigest != want.RunDigest ||
 			i > 0 && ref.EventCursor < refs[i-1].EventCursor {
-			return nil, nil, fmt.Errorf("invalid seasons checkpoint at tick %d", ref.Tick)
+			return nil, nil, fmt.Errorf("invalid %s checkpoint at tick %d", name, ref.Tick)
 		}
 	}
 	return run, refs, nil
+}
+
+// clockStart is tick 0's time of day in ticks, from the clock's
+// startTimeOfDay, which must fall on a whole tick.
+func clockStart(clock c.ClockRules) (c.Tick, error) {
+	ms := clock.StartTimeOfDay * float64(clock.DayLengthMillis)
+	if clock.StepMillis <= 0 || clock.StartTimeOfDay < 0 || clock.StartTimeOfDay >= 1 || ms != math.Trunc(ms) || int64(ms)%clock.StepMillis != 0 {
+		return 0, fmt.Errorf("the clock's start time of day %g falls between ticks", clock.StartTimeOfDay)
+	}
+	return c.Tick(int64(ms) / clock.StepMillis), nil
+}
+
+// dayStart is the tick at which calendar day i begins: the opening for day
+// 0, then each midnight. A clock that starts at start ticks into day 0
+// reaches its next midnight at day - start.
+func dayStart(i int64, day, start c.Tick) c.Tick {
+	if i == 0 {
+		return 0
+	}
+	return c.Tick(i)*day - start
 }
 
 // rebuild prepares a fresh copy of a recorded run's world and inputs.
@@ -201,9 +243,37 @@ func forEachDay(run *vegetationRun, n int, work func(a *vegetationRun, i int) er
 // day and returns what each measured, with whether it matched.
 func replaySeasons(run *vegetationRun, refs []c.LabVegetationCheckpointRef, open []world.Cell, progress io.Writer) ([]seasonDay, error) {
 	days := make([]seasonDay, len(refs)-1)
-	lines := newOrderedProgress(progress, len(days))
-	err := forEachDay(run, len(days), func(a *vegetationRun, i int) error {
-		probe, err := newSeasonProbe(a, open)
+	err := replayEachDay(run, refs, "verify-seasons", progress, func(a *vegetationRun) (*seasonProbe, error) { return newSeasonProbe(a, open) },
+		func(i int, probe *seasonProbe, mismatch error) error {
+			got := probe.days()
+			if len(got) != 1 || got[0].Day != int64(i) {
+				return fmt.Errorf("day %d: the replay measured %d days", i, len(got))
+			}
+			days[i] = got[0]
+			days[i].Matched = mismatch == nil
+			if mismatch != nil {
+				days[i].Mismatch = mismatch.Error()
+			}
+			return nil
+		})
+	return days, err
+}
+
+// dayProbe measures a run at its soil steps: first marks the state a replay
+// starts from, last the state it ends on.
+type dayProbe interface {
+	visit(s *world.State, first, last bool) error
+}
+
+// replayEachDay replays day i from refs[i] to refs[i+1] for every recorded
+// day, in parallel, each with a new probe. done takes day i's probe and its
+// mismatch: nil when the replay reached refs[i+1]'s tick, cursor and hash.
+// Progress lines name the command.
+func replayEachDay[P dayProbe](run *vegetationRun, refs []c.LabVegetationCheckpointRef, command string, progress io.Writer,
+	newProbe func(*vegetationRun) (P, error), done func(i int, probe P, mismatch error) error) error {
+	lines := newOrderedProgress(progress, len(refs)-1)
+	return forEachDay(run, len(refs)-1, func(a *vegetationRun, i int) error {
+		probe, err := newProbe(a)
 		if err != nil {
 			return err
 		}
@@ -211,25 +281,18 @@ func replaySeasons(run *vegetationRun, refs []c.LabVegetationCheckpointRef, open
 		if err != nil {
 			return fmt.Errorf("day %d: %w", i, err)
 		}
-		got := probe.days()
-		if len(got) != 1 || got[0].Day != int64(i) {
-			return fmt.Errorf("day %d: the replay measured %d days", i, len(got))
+		if err := done(i, probe, mismatch); err != nil {
+			return err
 		}
-		days[i] = got[0]
-		days[i].Matched = mismatch == nil
-		if mismatch != nil {
-			days[i].Mismatch = mismatch.Error()
-		}
-		return lines.done(i, fmt.Sprintf("verify-seasons: day %d replayed, matched %t\n", i, mismatch == nil))
+		return lines.done(i, fmt.Sprintf("%s: day %d replayed, matched %t\n", command, i, mismatch == nil))
 	})
-	return days, err
 }
 
 // replaySeasonDay restores ref, which must be the state it names, replays
 // to next's tick and feeds every soil step to probe. It returns nil as its
 // mismatch when the replay reaches next's tick, cursor and hash, and why it
 // does not otherwise; err is a replay that could not run.
-func replaySeasonDay(a *vegetationRun, ref, next c.LabVegetationCheckpointRef, probe *seasonProbe) (mismatch, err error) {
+func replaySeasonDay(a *vegetationRun, ref, next c.LabVegetationCheckpointRef, probe dayProbe) (mismatch, err error) {
 	cp, err := a.readCheckpoint(a.dir, ref)
 	if err != nil {
 		return nil, err
@@ -260,10 +323,10 @@ func replaySeasonDay(a *vegetationRun, ref, next c.LabVegetationCheckpointRef, p
 	return mismatch, err
 }
 
-// repeatCheckpoints authenticates every checkpoint of the second recording
-// in dir by restoring it and returns its index.
-func repeatCheckpoints(run *vegetationRun, dir string) ([]c.LabVegetationCheckpointRef, error) {
-	twin, refs, err := openSeasonsRun(dir)
+// repeatCheckpoints opens the second recording in dir with open,
+// authenticates every checkpoint by restoring it and returns its index.
+func repeatCheckpoints(run *vegetationRun, dir string, open func(string) (*vegetationRun, []c.LabVegetationCheckpointRef, error)) ([]c.LabVegetationCheckpointRef, error) {
+	twin, refs, err := open(dir)
 	if err != nil {
 		return nil, fmt.Errorf("repeat: %w", err)
 	}
@@ -283,27 +346,33 @@ func repeatCheckpoints(run *vegetationRun, dir string) ([]c.LabVegetationCheckpo
 }
 
 // seasonProbe measures a seasons world at its soil steps, in one day's
-// replay or a continuous run. Days start at 00:00 on a soil step, and 06:00,
-// 12:00 and 18:00 fall on soil steps too.
+// replay or a continuous run. Days are calendar days: tick 0 may fall after
+// 00:00 (start), so day 0 then begins at the opening. 00:00, 06:00, 12:00
+// and 18:00 fall on soil steps.
 type seasonProbe struct {
 	open       []world.Cell
 	dusting    int64
 	species    seasonSpecies
 	day        c.Tick                     // ticks per day
+	start      c.Tick                     // tick 0's time of day
 	prev       map[c.PlantKey]seasonPlant // plants at the last soil step
-	rain, snow [4]int64                   // cumulative precipitation at the day's 00:00
+	rain, snow [4]int64                   // cumulative precipitation at the day's 00:00 or the opening
 	out        map[int64]*seasonDay
+	// onStep, when set, sees each soil step after the probe, with the day it
+	// reports into and the plants at the step.
+	onStep func(s *world.State, day int64, plants []seasonPlant) error
 }
 
 func newSeasonProbe(a *vegetationRun, open []world.Cell) (*seasonProbe, error) {
 	m := a.data.Manifest
-	if m.Clock.StartTimeOfDay != 0 || a.cadence <= 0 || a.day%(4*a.cadence) != 0 || m.Climate.YearLengthDays%4 != 0 {
-		return nil, errors.New("verify-seasons needs days that start at 00:00, quarter days on soil steps and whole seasons")
+	start, err := clockStart(m.Clock)
+	if err != nil || a.cadence <= 0 || a.day%(4*a.cadence) != 0 || start%a.cadence != 0 || m.Climate.YearLengthDays%4 != 0 {
+		return nil, errors.New("verify-seasons needs a clock that starts on a soil step, quarter days on soil steps and whole seasons")
 	}
 	if err := checkSeasonLength(m.Climate.YearLengthDays); err != nil {
 		return nil, err
 	}
-	return &seasonProbe{open: open, dusting: m.Climate.Winter.CoverDustingMm, species: seasonSpeciesOf(m), day: a.day, out: map[int64]*seasonDay{}}, nil
+	return &seasonProbe{open: open, dusting: m.Climate.Winter.CoverDustingMm, species: seasonSpeciesOf(m), day: a.day, start: start, out: map[int64]*seasonDay{}}, nil
 }
 
 func (p *seasonProbe) at(day int64) *seasonDay {
@@ -336,23 +405,26 @@ func (p *seasonProbe) visit(s *world.State, first, last bool) error {
 			return err
 		}
 		p.remember(plants)
+		// A day that begins at the opening, not at 00:00, counts its
+		// precipitation from there.
+		p.rain, p.snow = s.LabPrecipitationMM()
 		if t == 0 {
 			p.balance(s, p.at(0))
 		}
 	} else {
-		d := p.at(int64((t - 1) / p.day))
+		d := p.at(int64((t - 1 + p.start) / p.day))
 		if err := p.step(s, d); err != nil {
 			return err
 		}
-		if t%p.day == 0 {
+		if (t+p.start)%p.day == 0 {
 			p.close(s, d)
 		}
 	}
 	if last {
 		return nil
 	}
-	d := p.at(int64(t / p.day))
-	tod := t % p.day
+	d := p.at(int64((t + p.start) / p.day))
+	tod := (t + p.start) % p.day
 	var err error
 	switch tod {
 	case 0:
@@ -428,6 +500,9 @@ func (p *seasonProbe) step(s *world.State, d *seasonDay) error {
 		d.FruitingSteps++
 	}
 	p.remember(plants)
+	if p.onStep != nil {
+		return p.onStep(s, d.Day, plants)
+	}
 	return nil
 }
 
@@ -545,11 +620,25 @@ func bedsOf(x seasonSample) seasonBeds {
 }
 
 // writeSeasons writes the tables and summary.json into the new directory
-// out. It writes a temporary directory beside out and renames it into place,
-// so a failure leaves nothing behind. The summary names the -repeat
-// recording by its base name only.
-func writeSeasons(out string, run *vegetationRun, k seasonCheck, tables []seasonTable, verdicts []seasonVerdict, repeat string) (err error) {
-	tmp, err := os.MkdirTemp(filepath.Dir(out), ".seasons-verify-*")
+// out (writeChecks). The summary names the -repeat recording by its base
+// name only.
+func writeSeasons(out string, run *vegetationRun, k seasonCheck, tables []seasonTable, verdicts []seasonVerdict, repeat string) error {
+	var twin any
+	if repeat != "" {
+		twin = filepath.Base(repeat)
+	}
+	return writeChecks(out, tables, map[string]any{
+		"case": run.report.Experiment.CaseID, "seed": run.report.Seed, "bundleId": run.report.BundleID, "durationTicks": run.report.DurationTicks,
+		"days": len(k.days), "finalHash": k.refs[len(k.refs)-1].Hash, "repeat": twin, "criteria": verdicts,
+		"midWinterRestartDays": k.restartDays(), "passed": !slices.ContainsFunc(verdicts, func(v seasonVerdict) bool { return !v.Passed }),
+	})
+}
+
+// writeChecks writes each table as name.csv and summary into the new
+// directory out. It writes a temporary directory beside out and renames it
+// into place, so a failure leaves nothing behind.
+func writeChecks(out string, tables []seasonTable, summary map[string]any) (err error) {
+	tmp, err := os.MkdirTemp(filepath.Dir(out), "."+filepath.Base(out)+"-*")
 	if err != nil {
 		return err
 	}
@@ -574,15 +663,7 @@ func writeSeasons(out string, run *vegetationRun, k seasonCheck, tables []season
 			return err
 		}
 	}
-	var twin any
-	if repeat != "" {
-		twin = filepath.Base(repeat)
-	}
-	if err = publishSummary(filepath.Join(tmp, "summary.json"), map[string]any{
-		"case": run.report.Experiment.CaseID, "seed": run.report.Seed, "bundleId": run.report.BundleID, "durationTicks": run.report.DurationTicks,
-		"days": len(k.days), "finalHash": k.refs[len(k.refs)-1].Hash, "repeat": twin, "criteria": verdicts,
-		"midWinterRestartDays": k.restartDays(), "passed": !slices.ContainsFunc(verdicts, func(v seasonVerdict) bool { return !v.Passed }),
-	}); err != nil {
+	if err = publishSummary(filepath.Join(tmp, "summary.json"), summary); err != nil {
 		return err
 	}
 	return os.Rename(tmp, out)
