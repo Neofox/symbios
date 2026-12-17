@@ -28,8 +28,9 @@ import (
 //
 //   - northwest: a grove of deciduous trees and pine, with mushroom spores
 //     under the crowns;
-//   - northeast: a meadow of berries, shrubs and annual seed;
-//   - southwest: a spring at the head of a stepped stream, and a bare slope;
+//   - northeast: a meadow of berries and shrubs;
+//   - southwest: a spring at the head of a stepped stream, and a slope that
+//     steps down one layer every four columns, with a plot of each annual;
 //   - southeast: the stream's lower course and a still pond whose notch
 //     spills into it.
 const (
@@ -109,12 +110,7 @@ func seasonsLayoutAt(dir string) (*terrain, error) {
 		l.seedLot("flora.mushroom", p[0], p[1], 2)
 	}
 
-	// The meadow: berries and shrubs on terrace 6, and one lot of each
-	// annual on its shoulder and one on the flat of terrace 5 below.
-	// Groundwater drains a patch only toward a lower neighbour, so after
-	// the wet autumn and the thaw the four columns above a terrace step
-	// dry below 900‰ about a week before the flats, in time for spring
-	// germination, while the flats stay moister through the summer.
+	// The meadow: berries and shrubs on terrace 6.
 	for i, p := range [][2]int{{37, 3}, {42, 3}, {37, 9}, {42, 9}, {37, 15}, {42, 15}} {
 		slug := c.Slug("flora.berry")
 		if i%2 == 1 {
@@ -122,12 +118,30 @@ func seasonsLayoutAt(dir string) (*terrain, error) {
 		}
 		l.founder(slug, "mature", p[0], seasonsTop(p[0], p[1]), p[1], 500)
 	}
+	// The annual plots, one species each, on the slope's top step, the far
+	// corner from the meadow. Groundwater fills a patch from its upslope
+	// neighbours and drains it only toward lower ones, at a capped rate, so
+	// after the thaw the slope's lower steps and the terrace flats hold their
+	// root zones above 900‰ until about spring day 14. The top step has no
+	// upslope neighbour: it drains by spring day 6 and capillary rise holds
+	// it near 500‰. Lots stand two blocks apart, so the 2 x 2 sprouts, whose
+	// boxes extend east and south, never crowd each other.
 	for i, slug := range []c.Slug{"flora.carrot", "flora.wheat", "flora.flax", "flora.herb"} {
-		for _, x := range []int{44, 50} {
-			l.seedLot(slug, x, 3+5*i, 2)
+		z0 := seasonsAnnuals.z0 + 5*i
+		for _, p := range [][2]int{{0, 0}, {2, 0}, {0, 2}, {2, 2}} {
+			l.seedLot(slug, seasonsAnnuals.x0+p[0], z0+p[1], 3)
 		}
 	}
 	return l, l.err
+}
+
+// seasonsAnnuals is the slope's top step, which holds the annual plots
+// (inclusive bounds).
+var seasonsAnnuals = struct{ x0, z0, x1, z1 int }{0, 28, 3, seasonsDepth - 1}
+
+func inSeasonsAnnuals(p c.BlockPos) bool {
+	a := seasonsAnnuals
+	return int(p.X) >= a.x0 && int(p.X) <= a.x1 && int(p.Z) >= a.z0 && int(p.Z) <= a.z1
 }
 
 // seedLot adds count fresh seeds of slug on the top support of column (x, z).
@@ -136,8 +150,9 @@ func (l *terrain) seedLot(slug c.Slug, x, z int, count int64) {
 	v.SeedLots = append(v.SeedLots, c.SeedLot{Species: slug, Support: bed(x, seasonsTop(x, z), z), Count: count})
 }
 
-// seasonsRegions are two fixed 8 x 8 comparison windows: the grove floor on
-// the upper terrace and the meadow's shoulder above the annual flat.
+// seasonsRegions are three fixed 8 x 8 comparison windows: the grove floor
+// on the upper terrace, the meadow on terrace 6 and the slope's top two
+// steps beside the carrot and wheat plots.
 func seasonsRegions() []c.LabComparisonRegion {
 	square := func(label c.Slug, x0, z0 int) c.LabComparisonRegion {
 		r := c.LabComparisonRegion{Region: label}
@@ -148,7 +163,7 @@ func seasonsRegions() []c.LabComparisonRegion {
 		}
 		return r
 	}
-	return []c.LabComparisonRegion{square("grove", 3, 6), square("meadow", 40, 2)}
+	return []c.LabComparisonRegion{square("grove", 3, 6), square("meadow", 40, 2), square("annuals", 0, 28)}
 }
 
 // withSeasons gives the installed island's rules the seasons lab's climate
@@ -215,7 +230,7 @@ type seasonSample struct {
 	RootLow, RootMid, RootHigh [5]int // below 200‰, 200–900‰, above 900‰
 	FrozenPools                []c.WaterBodyID
 	Plants                     []seasonPlant
-	Lots                       []c.SeedLot
+	Lots                       []seasonLot
 	AirDeciC                   [4]int64
 }
 
@@ -227,6 +242,8 @@ type seasonPlant struct {
 	Dormant bool          `json:"dormant"`
 	Bare    bool          `json:"bare"`
 	AgeMS   int64         `json:"ageMs"`
+	Limit   c.Slug        `json:"limitingFactor"`
+	Light   int64         `json:"effectiveLightPermille"`
 }
 
 // sampleSeasons measures s over the open beds, counting a bed as snow
@@ -273,7 +290,7 @@ func sampleSeasons(s *world.State, open []world.Cell, dusting int64) (seasonSamp
 	}
 	var doc struct {
 		Records []seasonPlant `json:"records"`
-		Lots    []c.SeedLot   `json:"lots"`
+		Lots    []seasonLot   `json:"lots"`
 	}
 	if err := json.Unmarshal(raw, &doc); err != nil {
 		return out, err
@@ -303,10 +320,12 @@ type seasonLoss struct {
 }
 
 // runSeasonProbe is `worldlab season-probe -case seasons|island-seasons
-// -seed N -days N -out FILE`, the tuning view of a seasons run. It samples
-// the open land, pools and plants at 06:00 and 12:00 each day into a CSV,
-// and prints each perennial loss, each deciduous plant's bare/leafed flips
-// per year and the coldest soil under a dormant perennial.
+// -seed N -days N -out FILE [-gates FILE]`, the tuning view of a seasons
+// run. It samples the open land, pools and plants at 06:00 and 12:00 each
+// day into a CSV, and prints each perennial loss with its limiting factor,
+// each deciduous plant's bare/leafed flips per year and the coldest soil
+// under a dormant perennial. -gates adds the daily germination gates of the
+// annual seed lots (lotGateDays).
 func runSeasonProbe(args []string, progress io.Writer) error {
 	f := flag.NewFlagSet("season-probe", flag.ContinueOnError)
 	f.SetOutput(progress)
@@ -315,6 +334,7 @@ func runSeasonProbe(args []string, progress io.Writer) error {
 	seed := f.Uint64("seed", 20261207, "weather seed")
 	days := f.Int64("days", 60, "days to run")
 	outPath := f.String("out", "", "new CSV file")
+	gatesPath := f.String("gates", "", "optional new CSV file: per day, the germination gate holding each annual seed lot")
 	if err := f.Parse(args); err != nil {
 		return err
 	}
@@ -365,7 +385,7 @@ func runSeasonProbe(args []string, progress io.Writer) error {
 	for _, a := range annuals {
 		header = append(header, strings.TrimPrefix(string(a), "flora.")+"Plants", strings.TrimPrefix(string(a), "flora.")+"Seeds")
 	}
-	header = append(header, "mushroomFruiting", "annualLots", "lotsWet", "lotsCold", "lotsReady")
+	header = append(header, "mushroomFruiting", "annualLots", "lotsWet", "lotsCold", "lotsReady", "meadowOnSlope")
 	if err := w.Write(header); err != nil {
 		return err
 	}
@@ -375,6 +395,19 @@ func runSeasonProbe(args []string, progress io.Writer) error {
 	}
 	clock := d.Manifest.Clock
 	offset := int64(math.Round(clock.StartTimeOfDay * float64(clock.DayLengthMillis)))
+	var gates *lotGateDays
+	var gw *csv.Writer
+	if *gatesPath != "" {
+		gf, err := os.OpenFile(*gatesPath, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0666)
+		if err != nil {
+			return err
+		}
+		defer gf.Close()
+		gw = csv.NewWriter(gf)
+		if gates, err = newLotGateDays(gw, annuals[:4], species); err != nil {
+			return err
+		}
+	}
 	end := c.Tick(*days * clock.DayLengthMillis / clock.StepMillis)
 	at := map[c.Tick][2]int64{}
 	for day := int64(0); day <= *days; day++ {
@@ -420,6 +453,12 @@ func runSeasonProbe(args []string, progress io.Writer) error {
 		if err != nil {
 			return err
 		}
+		if gates != nil && s.Tick%cadence == 0 {
+			day := (int64(s.Tick)*clock.StepMillis + offset) / clock.DayLengthMillis
+			if err := gates.step(s, day, sample.Lots, sample.Plants); err != nil {
+				return err
+			}
+		}
 		year := int64(s.Tick) * clock.StepMillis / clock.DayLengthMillis / yearDays
 		for _, p := range sample.Plants {
 			last[p.ID] = p
@@ -455,9 +494,13 @@ func runSeasonProbe(args []string, progress io.Writer) error {
 		for i := range 4 {
 			row = append(row, frac(sample.Frozen[i], sample.Soil[i]))
 		}
-		var perennials, dormant, deciduous, bareNow, pineBare, fruiting int
+		var perennials, dormant, deciduous, bareNow, pineBare, fruiting, intruders int
 		alive, seeds := map[c.Slug]int{}, map[c.Slug]int64{}
 		for _, p := range sample.Plants {
+			// Meadow plants that reached the annual step (seasons lab only).
+			if (p.Species == "flora.berry" || p.Species == "flora.shrub") && inSeasonsAnnuals(p.Support) {
+				intruders++
+			}
 			if p.Stage == "withered" {
 				continue
 			}
@@ -522,16 +565,22 @@ func runSeasonProbe(args []string, progress io.Writer) error {
 		for _, a := range annuals {
 			row = append(row, strconv.Itoa(alive[a]), strconv.FormatInt(seeds[a], 10))
 		}
-		row = append(row, strconv.Itoa(fruiting), strconv.Itoa(lots), strconv.Itoa(wet), strconv.Itoa(cold), strconv.Itoa(ready))
+		row = append(row, strconv.Itoa(fruiting), strconv.Itoa(lots), strconv.Itoa(wet), strconv.Itoa(cold), strconv.Itoa(ready), strconv.Itoa(intruders))
 		return w.Write(row)
 	})
 	w.Flush()
-	if err = errors.Join(err, w.Error()); err != nil {
+	err = errors.Join(err, w.Error())
+	if gates != nil {
+		err = errors.Join(err, gates.flush())
+		gw.Flush()
+		err = errors.Join(err, gw.Error())
+	}
+	if err != nil {
 		return err
 	}
 	for _, l := range losses {
 		if species[l.Species].ReproductiveMode == "perennial" {
-			fmt.Fprintf(progress, "loss day=%.2f owner=%s species=%s cause=%s stage=%s dormant=%t ageDays=%.1f support=%d,%d,%d\n", dayOf(l.Tick), l.Owner, l.Species, l.Cause, l.Last.Stage, l.Last.Dormant, float64(l.Last.AgeMS)/float64(clock.DayLengthMillis), l.Last.Support.X, l.Last.Support.Y, l.Last.Support.Z)
+			fmt.Fprintf(progress, "loss day=%.2f owner=%s species=%s cause=%s stage=%s dormant=%t ageDays=%.1f support=%d,%d,%d limit=%s light=%d\n", dayOf(l.Tick), l.Owner, l.Species, l.Cause, l.Last.Stage, l.Last.Dormant, float64(l.Last.AgeMS)/float64(clock.DayLengthMillis), l.Last.Support.X, l.Last.Support.Y, l.Last.Support.Z, l.Last.Limit, l.Last.Light)
 		}
 	}
 	causes := map[string]int{}
