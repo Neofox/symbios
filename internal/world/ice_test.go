@@ -1208,6 +1208,109 @@ func TestIceRestart(t *testing.T) {
 	})
 }
 
+// TestInitIce: a start world may hold frozen pools. NewState takes each
+// frozen member as a whole frozen pool with no counts, and derives the same
+// ice and stand pages as the pond frozen in play. It refuses a frozen start
+// body that cannot freeze: one without winter, a sea, a spring or a pool of
+// another liquid.
+func TestInitIce(t *testing.T) {
+	m, cat := iceInputs(t, true)
+	pond := pool("wb_pond", Cell{4, 2, 0}, nil, []int32{0, 0, 64, 64}, pondLevel)
+	pond.Frozen = new(true)
+	s := liquidTestState(t, m, cat, pondFill, []contracts.WaterBody{pond})
+	if !slices.Equal(s.liquids.Ice, []bodyIce{{Body: "wb_pond", Frozen: true}}) || !s.bodyFrozen("wb_pond") {
+		t.Fatalf("ice %+v", s.liquids.Ice)
+	}
+	played := pondState(t, true)
+	freezeAll(t, played)
+	if !reflect.DeepEqual(s.ice, played.ice) || !reflect.DeepEqual(s.index, played.index) {
+		t.Fatal("the start ice or stand pages differ from the pond frozen in play")
+	}
+	requireIceRestores(t, s, "a frozen start")
+
+	start := func(m contracts.WorldManifest, fill func(x, y, z int) uint16, bodies []contracts.WaterBody) error {
+		w := bt.World(m.Blocks, fill, bt.ContactWet(m.Blocks, fill), bodies)
+		w.WorldID = m.WorldID
+		b, err := NewBundle(m, cat, w, testBundleID)
+		if err != nil {
+			return err
+		}
+		_, err = NewState(b, nil)
+		return err
+	}
+	off, _ := iceInputs(t, false)
+	if err := start(off, pondFill, []contracts.WaterBody{pond}); err == nil || !strings.Contains(err.Error(), "cannot freeze") {
+		t.Fatalf("a winterless start took a frozen pool: %v", err)
+	}
+	for _, kind := range []contracts.WaterBodyKind{contracts.WaterBodyKindSea, contracts.WaterBodyKindSpring} {
+		fixed := contracts.WaterBody{ID: "wb_pond", Kind: kind, Anchor: blockPos(4, 2, 0), LevelMm: pondLevel, Falls: []contracts.WaterFall{}, Frozen: new(true)}
+		if kind == contracts.WaterBodyKindSpring {
+			fixed.InflowLitersPerTick = new(int64(40))
+		}
+		if err := start(m, pondFill, []contracts.WaterBody{fixed}); err == nil || !strings.Contains(err.Error(), "cannot freeze") {
+			t.Fatalf("a frozen %s started: %v", kind, err)
+		}
+	}
+	other := m
+	slurry := uint16(len(m.Blocks.Materials))
+	other.Blocks.Materials = append(slices.Clone(m.Blocks.Materials), slurryMaterial())
+	slurryFill := func(x, y, z int) uint16 {
+		if f := pondFill(x, y, z); f != bt.Water {
+			return f
+		}
+		return slurry
+	}
+	if err := start(other, slurryFill, []contracts.WaterBody{pond}); err == nil || !strings.Contains(err.Error(), "cannot freeze") {
+		t.Fatalf("a frozen slurry pool started: %v", err)
+	}
+}
+
+// TestIceRestoreRefusesFixedAndOtherLiquids: checkIce takes ice only on a
+// pool of field water. A checkpoint with ice on a sea, a spring or a pool of
+// another liquid is refused, frozen or still counting cold.
+func TestIceRestoreRefusesFixedAndOtherLiquids(t *testing.T) {
+	m, cat := fieldTestInputs(t)
+	m.Climate.Winter.Enabled = true
+	m.Blocks.Volume.Origin = winterOrigin
+	slurry := uint16(len(m.Blocks.Materials))
+	m.Blocks.Materials = append(m.Blocks.Materials, slurryMaterial())
+	fill := func(x, y, z int) uint16 {
+		switch {
+		case y == 0:
+			return bt.Bedrock
+		case y == 1:
+			return bt.Dirt
+		case y == 2 && x == 6 && z == 6, y == 2 && x == 10 && z == 10:
+			return bt.Water
+		case y == 2 && x == 2 && z == 2:
+			return slurry
+		case y == 2:
+			return bt.Stone
+		}
+		return air
+	}
+	inflow := int64(40)
+	bodies := []contracts.WaterBody{
+		{ID: "wb_sea", Kind: contracts.WaterBodyKindSea, Anchor: blockPos(6, 2, 6), LevelMm: 1375, Falls: []contracts.WaterFall{}},
+		pool("wb_slurry", Cell{2, 2, 2}, nil, []int32{0, 0, 1}, 1252),
+		{ID: "wb_spring", Kind: contracts.WaterBodyKindSpring, Anchor: blockPos(10, 2, 10), LevelMm: 1375, InflowLitersPerTick: &inflow, Falls: []contracts.WaterFall{}},
+	}
+	s := liquidTestState(t, m, cat, fill, bodies)
+	for _, id := range []contracts.WaterBodyID{"wb_sea", "wb_slurry", "wb_spring"} {
+		for _, e := range []bodyIce{{Body: id, Frozen: true}, {Body: id, ColdMS: waterStepMS}} {
+			c := s.Clone()
+			c.liquids.Ice = []bodyIce{e}
+			raw, err := c.MarshalCheckpoint()
+			if err != nil {
+				t.Fatal(err)
+			}
+			if _, err := RestoreCheckpoint(raw, c.bundle); err == nil || !strings.Contains(err.Error(), "names no pool of field water") {
+				t.Fatalf("restored ice %+v: %v", e, err)
+			}
+		}
+	}
+}
+
 // BenchmarkRefreshIce measures refreshIce, which every cell batch runs while
 // a pool is frozen, at island scale: the installed volume (5,120 chunks) with
 // wb_lake and wb_pond frozen by hand and no bit changing between calls.

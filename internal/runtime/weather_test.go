@@ -137,6 +137,13 @@ func editCommands() []contracts.ActionCommand {
 
 func plateauWorld(t *testing.T, step, bio int64) WorldData {
 	t.Helper()
+	return plateauWorldWith(t, step, bio, nil)
+}
+
+// plateauWorldWith is plateauWorld with edit applied to its manifest before
+// the bundle is built.
+func plateauWorldWith(t *testing.T, step, bio int64, edit func(*contracts.WorldManifest)) WorldData {
+	t.Helper()
 	m, _, err := readContract[contracts.WorldManifest]("../../worlds/island/manifest.json")
 	if err != nil {
 		t.Fatal(err)
@@ -153,6 +160,9 @@ func plateauWorld(t *testing.T, step, bio int64) WorldData {
 	m.Blocks = bt.Rules(16, 16, 16)
 	m.Clock.StepMillis, m.Clock.BioStepMillis = step, bio
 	m.Placement = contracts.PlacementBounds{Min: contracts.BlockPos{X: 1, Y: 1, Z: 1}, Max: contracts.BlockPos{X: 14, Y: 14, Z: 14}}
+	if edit != nil {
+		edit(&m)
+	}
 	fill := func(x, y, z int) uint16 {
 		switch {
 		case y == 0:

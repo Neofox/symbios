@@ -12,7 +12,8 @@ closed at every check.
 
 The phase is not done. Jérôme approved the look of a year in the private
 viewer (section 6). The final whole-branch review found three Important
-issues, now fixed (`d0a512a`, `dde3d67`), and its re-review is pending.
+issues, now fixed (`d0a512a`, `dde3d67`, and `7b204d6` for the rulings
+section), and its re-review is pending.
 The rulings in section 7 await his sign-off. Merging, integration and
 publication need his separate authorization.
 

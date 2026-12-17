@@ -1205,7 +1205,7 @@ export const schemaDocuments: Readonly<Record<string, object>> = {
     "$defs": {
       "BlockSummary": {
         "title": "BlockSummary",
-        "description": "World fingerprint and the seq of the last committed blocks_changed or snow_cover_changed event, which also moves when only scenery or snow cover changed. Revision is zero before the first change.",
+        "description": "World fingerprint and the seq of the last committed blocks_changed or snow_cover_changed event, which also moves when only scenery or snow cover changed. Of a plant batch sent in parts, only the final part counts. Revision is zero before the first change.",
         "type": "object",
         "additionalProperties": false,
         "required": [
@@ -1215,7 +1215,7 @@ export const schemaDocuments: Readonly<Record<string, object>> = {
         "properties": {
           "revision": {
             "$ref": "common.schema.json#/$defs/EventCursor",
-            "description": "Seq of the last blocks_changed or snow_cover_changed event. 0 in a starting world."
+            "description": "Seq of the last blocks_changed or snow_cover_changed event, counting only the final part of a plant batch sent in parts. 0 in a starting world."
           },
           "fingerprint": {
             "type": "string",

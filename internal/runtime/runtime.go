@@ -219,7 +219,9 @@ func (r *Runtime) SetPaused(ctx context.Context, paused bool, reason string) err
 // from the log's cursor + 1, links each status event to its command's outcome
 // (effect events are linked by correlationId only) and stamps each
 // blocks_changed seq onto s as the revision of the chunks it lists and of the
-// block summary (ADR 0012), all before anything is written, so a stamp
+// block summary (ADR 0012; of a plant batch in parts, only the final part
+// moves the summary), and each snow_cover_changed seq as the block summary's
+// revision alone (ADR 0022), all before anything is written, so a stamp
 // failure writes nothing. The commit carries a command row per command the
 // events touch and, when checkpointable and s.Tick is a checkpoint tick, a
 // checkpoint of s (D4, pre-flight I2). It runs under context.WithoutCancel:

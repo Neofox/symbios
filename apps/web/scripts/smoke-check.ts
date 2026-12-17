@@ -185,7 +185,9 @@ const oakWalk = "cmd_00000000000000000000000001";
 check(script[0]?.commandId === oakWalk && script[0].action.kind === "move_to", `script opens with the oak walk (${script.length} commands)`);
 const statuses = new Map<string, string[]>(script.map((c) => [c.commandId, []]));
 const causes = new Map<string, number>();
-let lastEdit = 0;
+// The summary revision: the seq of the last blocks_changed (of a plant batch
+// sent in parts, its final part) or snow_cover_changed.
+let lastRevision = 0;
 let cursor = 0;
 const started = Date.now();
 const deadline = started + 120_000;
@@ -194,10 +196,9 @@ while (Date.now() < deadline && !done()) {
   for (const event of await observer.backfill("wld_island", cursor)) {
     cursor = event.seq;
     const payload = event.payload;
-    if (payload.type === "blocks_changed") {
-      causes.set(payload.cause, (causes.get(payload.cause) ?? 0) + 1);
-      lastEdit = event.seq;
-    }
+    if (payload.type === "blocks_changed") causes.set(payload.cause, (causes.get(payload.cause) ?? 0) + 1);
+    if (payload.type === "snow_cover_changed") lastRevision = event.seq;
+    if (payload.type === "blocks_changed" && (payload.plants === undefined || payload.plants.part + 1 === payload.plants.parts)) lastRevision = event.seq;
     if (payload.type !== "action_status_changed" || !statuses.has(payload.commandId)) continue;
     if (payload.status === "failed" || payload.status === "rejected" || payload.status === "cancelled") {
       throw new Error(`smoke: ${payload.commandId} (${payload.kind}) ${payload.status} at tick ${event.tick} (${payload.reasonCode})`);
@@ -230,7 +231,7 @@ const clear = script.find((c) => c.action.kind === "clear");
 const cleared = clear?.action.kind === "clear" ? clear.action.sceneryId : undefined;
 const tree = after.props.find((p) => p.id === cleared);
 check(tree?.cleared === true, `the cleared tree is cleared in /blocks (${tree?.id}, ${tree?.assetId})`);
-check(end.blocks.revision === lastEdit && lastEdit > 0, `snapshot blocks revision is the last blocks_changed seq (${lastEdit})`);
+check(end.blocks.revision === lastRevision && lastRevision > 0, `snapshot blocks revision is the last blocks_changed or snow_cover_changed seq (${lastRevision})`);
 check(after.fingerprint === end.blocks.fingerprint && after.fingerprint !== full.fingerprint, `/blocks matches the snapshot fingerprint after the edits (${after.fingerprint})`);
 
 const unauth = await fetch(`${runtimeUrl}/v1/admin/budget`);

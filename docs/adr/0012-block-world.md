@@ -151,7 +151,7 @@ Static props carry persistent scenery ids, numbered in export order and never re
 
 **Ruling: revisions, scenery and the fingerprint** (plan 4, E2, E4, I14).
 
-- **Revisions.** A chunk's revision and the summary revision are seqs of committed `blocks_changed` events, so `chunks[]` carries no revision. Once the event log assigns the seq, the runtime stamps it onto the state it installs. A chunk keeps the seq of the last event that changed one of its cells. The summary takes the seq of every `blocks_changed`, including a clear or gather that changes no chunk. A seq that does not move the summary forward fails the commit.
+- **Revisions.** A chunk's revision and the summary revision are seqs of committed `blocks_changed` events, so `chunks[]` carries no revision. Once the event log assigns the seq, the runtime stamps it onto the state it installs. A chunk keeps the seq of the last event that changed one of its cells. The summary takes the seq of every `blocks_changed`, including a clear or gather that changes no chunk. A seq that does not move the summary forward fails the commit. *(Extended 2026-12-17: the seq of every `snow_cover_changed` moves the summary revision too, since the world fingerprint hashes the snow cover. See [ADR 0022](0022-four-seasons.md#snow-cover-in-the-block-world).)*
 - **Scenery.** Scenery state rides `blocks_changed` and the `/blocks` props.
   - Each event carries the touched props' `cleared` and `gathersLeft`, always both.
   - `/blocks` gives a prop `cleared` only when it is true, and `gathersLeft` only after the prop's first gather. A fresh download therefore lists the same props as the export.
@@ -180,7 +180,7 @@ Decided by plan 5 (2026-12-10). The plan's Decisions table (`docs/superpowers/pl
 
 A wettable block is wet exactly while at least one face neighbour contains a wetting liquid. Recompute contact on each edit or flow. Root-zone moisture persists separately and changes only through accounted transfers. Roots and lingering ground colour use that field. The contact bit has no timer.
 
-The last contact clears immediately. A wettable material can have zero soil capacity. Go and TypeScript keep the W8 six-face validation, wet-only flips, run encoding and chunk and world fingerprints above. Field changes alone emit no block event and advance no block revision.
+The last contact clears immediately. A wettable material can have zero soil capacity. Go and TypeScript keep the W8 six-face validation, wet-only flips, run encoding and chunk and world fingerprints above. Field changes alone emit no block event and advance no block revision. *(Extended 2026-12-17: snow cover, a field change the world fingerprint hashes, is the exception. Its `snow_cover_changed` seq becomes the summary revision, and no chunk revision moves. See [ADR 0022](0022-four-seasons.md#snow-cover-in-the-block-world).)*
 
 The spread threshold governs adding cells. A draining pool retains its final cell until it has zero whole litres left. At removal, credit any sub-litre remainder once to the local surface balance in millilitres. This water can evaporate or transfer and has no contact bit. One millimetre over a 0.25 m² column contributes 250 mL. Exchange with the whole-litre ledger adds `fieldIn` and subtracts `fieldOut` from the finite total. The [W3 design](../superpowers/specs/2026-12-11-world-3-hydrology-design.md) defines the combined balance.
 

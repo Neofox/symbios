@@ -628,9 +628,11 @@ func TestMeltDaylight(t *testing.T) {
 	requireRestores(t, s, "daylit melt")
 }
 
-// TestMeltRunsOffFrozenGround melts deep snow on a frozen dirt step. The
-// soil takes none of it. The water runs down onto the stone below.
-func TestMeltRunsOffFrozenGround(t *testing.T) {
+// meltStep is a frozen dirt step at (2, 2, 2) on stone, under 100 mm of snow
+// that insulates its one-bed zone, at night in +1 °C air too humid for film
+// to evaporate below.
+func meltStep(t *testing.T) (*State, Cell) {
+	t.Helper()
 	bed := Cell{2, 2, 2}
 	m, cat := fieldTestInputs(t)
 	m.Climate.Winter.Enabled = true
@@ -652,15 +654,15 @@ func TestMeltRunsOffFrozenGround(t *testing.T) {
 	for i := range s.weather.Regions {
 		s.weather.Regions[i].HumidityPermille = 1000 // no film evaporation below
 	}
-	// 100 mm of snow insulates the one-bed zone, so it stays frozen.
 	pileSnow(t, s, bed, 25_000)
 	terrainPatch(t, s, bed).zoneAt(bed).TempDeciC = -10
-	opening, _ := s.FieldAt(bed)
-	before := s.WaterBudget()
-	for range 12 {
-		requireSoilStep(t, s.exchangeSoil(300_000))
-		runoffFinish(t, s, surfaceVisitLimit)
-	}
+	return s, bed
+}
+
+// requireMeltRanOff checks that the frozen zone took none of the melt since
+// opening and before, and that all of it ran off the bed.
+func requireMeltRanOff(t *testing.T, s *State, bed Cell, opening FieldSample, before WaterBudget) {
+	t.Helper()
 	b := s.WaterBudget()
 	v, _ := s.FieldAt(bed)
 	if v.WaterML != opening.WaterML || v.WaterRemainderUL != opening.WaterRemainderUL || v.TempDeciC > 0 || b.InfiltrationML != before.InfiltrationML {
@@ -673,6 +675,57 @@ func TestMeltRunsOffFrozenGround(t *testing.T) {
 	}
 	if err := s.CheckFieldBalances(); err != nil {
 		t.Fatal(err)
+	}
+}
+
+// TestMeltRunsOffFrozenGround melts deep snow on a frozen dirt step. The
+// soil takes none of it. The water runs down onto the stone below.
+func TestMeltRunsOffFrozenGround(t *testing.T) {
+	s, bed := meltStep(t)
+	opening, _ := s.FieldAt(bed)
+	before := s.WaterBudget()
+	for range 12 {
+		requireSoilStep(t, s.exchangeSoil(300_000))
+		runoffFinish(t, s, surfaceVisitLimit)
+	}
+	requireMeltRanOff(t, s, bed, opening, before)
+}
+
+// TestMeltRunsOffThroughTheKernel is TestMeltRunsOffFrozenGround through the
+// kernel's soil and liquid steps for an hour: the soil step melts the snow
+// into film, and the water steps route it off the frozen bed. The balances
+// hold on every water step, and a run restored mid-hour ends identical.
+func TestMeltRunsOffThroughTheKernel(t *testing.T) {
+	s, bed := meltStep(t)
+	opening, _ := s.FieldAt(bed)
+	before := s.WaterBudget()
+	systems := []System{SoilSystem{}, LiquidSystem{}}
+	step := scheduledSteps(t, s, systems...)
+	water := contracts.Tick((LiquidSystem{}).Cadence(s))
+	end := s.Tick + contracts.Tick(millisPerHour/s.StepMillis)
+	var r *State
+	var restored func() StepOutput
+	for s.Tick < end {
+		step()
+		if restored != nil {
+			restored()
+		}
+		if s.Tick%water == 0 {
+			if err := s.CheckFieldBalances(); err != nil {
+				t.Fatalf("tick %d: %v", s.Tick, err)
+			}
+		}
+		if r == nil && s.WaterBudget().MeltML > before.MeltML && s.Tick%water == 1 {
+			r = requireRestores(t, s, "melt on its way off the bed")
+			restored = scheduledSteps(t, r, systems...)
+		}
+	}
+	if r == nil {
+		t.Fatal("nothing melted")
+	}
+	requireMeltRanOff(t, s, bed, opening, before)
+	if r.Tick != s.Tick || mustHash(t, r) != mustHash(t, s) {
+		t.Fatalf("restored run diverged at tick %d", s.Tick)
 	}
 }
 

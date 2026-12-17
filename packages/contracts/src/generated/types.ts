@@ -386,11 +386,14 @@ export interface BlockWorld {
 
 /**
  * World fingerprint and the seq of the last committed blocks_changed or snow_cover_changed
- * event, which also moves when only scenery or snow cover changed. Revision is zero before
- * the first change.
+ * event, which also moves when only scenery or snow cover changed. Of a plant batch sent in
+ * parts, only the final part counts. Revision is zero before the first change.
  */
 export interface BlockSummary {
-  /** Seq of the last blocks_changed or snow_cover_changed event. 0 in a starting world. */
+  /**
+   * Seq of the last blocks_changed or snow_cover_changed event, counting only the final part
+   * of a plant batch sent in parts. 0 in a starting world.
+   */
   revision: EventCursor;
   fingerprint: string;
 }

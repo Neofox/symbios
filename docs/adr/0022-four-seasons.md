@@ -529,13 +529,13 @@ winter, since the island's summer share is near 10%.
 - Runoff reaches a frozen pool two ways. Runoff that meets the pool where
   no bed supports it is held until the thaw, like rain and snow. Runoff
   offered from a bed beside it enters at once, and the pool spills it as
-  before. Holding both
-  (cleanup 2026-12-18) stored a whole winter of meltwater on the seasons
-  lab's pool: 42 m³ in transit by day 31, against 2.2 m³ of rain and snow.
-  The thaw delivered it in one step. By the next day the lab held no finite
-  water (9 m³ before), its northeast region had no open bed left, and four
-  seasons criteria failed. A hold needs a cap first, for example the pool's
-  room below its lowest lip.
+  before. Holding both (cleanup 2026-12-18) stored a whole winter of
+  meltwater on the seasons lab's pool: 43 m³ in transit at the first thaw
+  (day 62, seed 20261208), against 2.5 m³ of rain and snow without the
+  hold. Within 45 simulated minutes of the thaw the lab held no
+  finite water (9 m³ before), and later years found no still pool and no
+  open bed in the northeast region: four seasons criteria failed. A hold
+  needs a cap first, for example the pool's room below its lowest lip.
 - The move off thawing ice prefers the shore's layer but does not check
   that the creature can walk anywhere from there.
 - There is no hysteresis between waking and re-entering dormancy. At most

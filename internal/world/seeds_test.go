@@ -426,3 +426,124 @@ func TestW4LabSeedReachClippedFlight(t *testing.T) {
 		}
 	}
 }
+
+// A seed lot on frozen ground banks no suitable time and cannot germinate,
+// even with a seed stage that admits 0 °C (vegetation law 4, settleGrowth).
+// The lot is growthWorld's carrot on its dirt bed, moist and lit, with the
+// seed stage's minimum lowered to 0 °C and its suitable time one interval
+// short of the stage's duration, or already whole.
+func TestFrozenBedHoldsSeeds(t *testing.T) {
+	bed := Cell{2, 1, 2}
+	for _, tc := range []struct {
+		name       string
+		winter     bool
+		deciC      int64
+		banked     bool // the lot already holds the stage's whole duration
+		germinates bool
+	}{
+		{"frozen at 0 °C", true, 0, false, false},
+		{"thawed at 1 °C", true, 10, false, true},
+		{"0 °C without winter", false, 0, false, true},
+		{"frozen with the duration banked", true, 0, true, false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			s := growthWorldWith(t, "annual", func(m *c.WorldManifest) {
+				m.Climate.Winter.Enabled = tc.winter
+				m.Blocks.Volume.Origin = winterOrigin
+				st := &m.Vegetation.Species[0].Stages[0]
+				if st.Stage != "seed" {
+					t.Fatal("expected the seed stage first")
+				}
+				st.MinTemperatureDeciC = 0
+			})
+			l := &s.plants.Lots[0]
+			start := s.bundle.species[l.Species].stages["seed"].DurationMs
+			if !tc.banked {
+				start -= dormancyStep(s)
+			}
+			l.SuitableMS = start
+			z := &terrainPatch(t, s, bed).Zones[0]
+			for i := range 3 {
+				z.TempDeciC = tc.deciC
+				seedInterval(t, s)
+				if f, _ := s.FieldAt(bed); f.TempDeciC != tc.deciC || f.Frozen != (tc.winter && tc.deciC <= 0) || f.LightPermille < 180 {
+					t.Fatalf("interval %d: %d deci-°C, frozen %t, light %d", i, f.TempDeciC, f.Frozen, f.LightPermille)
+				}
+			}
+			if got := len(s.plants.Records) == 1; got != tc.germinates {
+				t.Fatalf("germinated %t, lots %+v", got, s.plants.Lots)
+			}
+			if tc.germinates {
+				return
+			}
+			if !tc.banked && s.plants.Lots[0].SuitableMS != start {
+				t.Fatalf("frozen lot banked %d of %d ms", s.plants.Lots[0].SuitableMS, start)
+			}
+			// Banking is capped at the stage's duration, so a banked lot
+			// shows nothing there. It sprouts on the first thawed
+			// interval instead: only the frozen ground held it.
+			if tc.banked {
+				z.TempDeciC = 10
+				seedInterval(t, s)
+				if len(s.plants.Records) != 1 {
+					t.Fatalf("the banked lot did not sprout on thawed ground: %+v", s.plants.Lots)
+				}
+			}
+		})
+	}
+}
+
+// TestSnowHoldsSeedsThroughTheSoilStep drives the frozen-seed rule through the
+// kernel's soil and vegetation steps: the soil step melts, insulates and
+// relaxes each zone before it samples the seed beds, and the vegetation step
+// gates the frozen ones. Both worlds start with the lot's zone frozen at
+// 0 °C, which the seed stage's lowered minimum admits, under clear, cold air
+// (−2 °C), and the lot one interval short of sprouting. In the control the
+// sun warms the bare zone above 0 °C and the seed sprouts. Under 30 mm of
+// snow, which does not melt in that air, the snowpack holds the zone at
+// 0 °C: only the frozen gate keeps the lot from sprouting, so it banks
+// nothing and nothing germinates.
+func TestSnowHoldsSeedsThroughTheSoilStep(t *testing.T) {
+	bed := Cell{2, 1, 2}
+	run := func(snow bool) (*State, bool) {
+		s := growthWorldWith(t, "annual", func(m *c.WorldManifest) {
+			m.Climate.Winter.Enabled = true
+			m.Blocks.Volume.Origin = winterOrigin
+			m.Vegetation.Species[0].Stages[0].MinTemperatureDeciC = 0
+		})
+		holdAir(s, -20)
+		terrainPatch(t, s, bed).Zones[0].TempDeciC = 0
+		l := &s.plants.Lots[0]
+		start := s.bundle.species[l.Species].stages["seed"].DurationMs - dormancyStep(s)
+		l.SuitableMS = start
+		if snow {
+			i, _ := s.fields.patchIndex(s.bundle.fields.patchKey(bed.X, bed.Z))
+			restSnow(s, []int{i}, 30*columnMLPerMM)
+		}
+		step := scheduledSteps(t, s, SoilSystem{}, VegetationSystem{})
+		thawed := false
+		for i := 0; i < 72 && len(s.plants.Records) == 0; i++ {
+			for range (SoilSystem{}).Cadence(s) {
+				step()
+			}
+			if err := s.CheckFieldBalances(); err != nil {
+				t.Fatal(err)
+			}
+			f, _ := s.FieldAt(bed)
+			thawed = thawed || !f.Frozen
+			if snow && (!f.Frozen || f.TempDeciC != 0 || snowOn(s, bed) != 30*columnMLPerMM) {
+				t.Fatalf("interval %d under snow: %d deci-°C, frozen %t, snow %d mL", i, f.TempDeciC, f.Frozen, snowOn(s, bed))
+			}
+		}
+		if snow && (len(s.plants.Lots) != 1 || s.plants.Lots[0].SuitableMS != start) {
+			t.Fatalf("the lot under snow banked time: %+v", s.plants.Lots)
+		}
+		return s, thawed
+	}
+	if s, _ := run(true); len(s.plants.Records) != 0 {
+		t.Fatalf("%d plants germinated under snow", len(s.plants.Records))
+	}
+	if s, thawed := run(false); !thawed || len(s.plants.Records) != 1 {
+		t.Fatalf("control: thawed %t, plants %d", thawed, len(s.plants.Records))
+	}
+}

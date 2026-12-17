@@ -637,6 +637,45 @@ func TestInsulationHoldsZero(t *testing.T) {
 	}
 }
 
+// TestSnowDustingShieldsEvaporation: a bed under at least coverDustingMm of
+// snow (2 mm, 500 mL on a 0.25 m² column) has no soil evaporation; one
+// millilitre less and it dries as bare ground does. The −1 °C air melts
+// nothing, and the zone stays thawed.
+func TestSnowDustingShieldsEvaporation(t *testing.T) {
+	bed := Cell{1, 1, 1}
+	for _, tc := range []struct {
+		name       string
+		snow       int64
+		evaporates bool
+	}{
+		{"bare", 0, true},
+		{"one millilitre short of a dusting", 499, true},
+		{"a dusting", 500, false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			s := frostWorld(t, true, 1000, 0, 0, 0)
+			holdAir(s, -10)
+			for i := range s.weather.Regions {
+				s.weather.Regions[i].HumidityPermille = 300
+			}
+			if tc.snow > 0 {
+				pileSnow(t, s, bed, tc.snow)
+			}
+			terrainPatch(t, s, bed).Zones[0].TempDeciC = 100
+			before := s.WaterBudget()
+			requireSoilStep(t, s.exchangeSoil(millisPerHour))
+			b := s.WaterBudget()
+			v, _ := s.FieldAt(bed)
+			if evaporated := b.SoilEvaporationML - before.SoilEvaporationML; tc.evaporates != (evaporated > 0) || v.Frozen || snowOn(s, bed) != tc.snow {
+				t.Fatalf("soil evaporation %d mL, frozen %t, snow %d mL", evaporated, v.Frozen, snowOn(s, bed))
+			}
+			if err := s.CheckFieldBalances(); err != nil {
+				t.Fatal(err)
+			}
+		})
+	}
+}
+
 func TestFrozenGroundNoRecharge(t *testing.T) {
 	bed := Cell{1, 1, 1}
 	for _, tc := range []struct {
@@ -658,6 +697,11 @@ func TestFrozenGroundNoRecharge(t *testing.T) {
 			b := s.WaterBudget()
 			if tc.rechargeful != (b.DrainageML > 0) || tc.rechargeful != (b.GroundwaterML > 0) {
 				t.Fatalf("drainage %d mL, groundwater %d mL", b.DrainageML, b.GroundwaterML)
+			}
+			// Only frozen ground holds its water from the air: thawed, or at
+			// −1 °C with winter disabled, the zone evaporates.
+			if evaporated := b.SoilEvaporationML - before.SoilEvaporationML; tc.rechargeful != (evaporated > 0) {
+				t.Fatalf("soil evaporation %d mL", evaporated)
 			}
 			if v, _ := s.FieldAt(bed); !tc.rechargeful && (v.WaterML != v.CapacityML || b.SoilEvaporationML != before.SoilEvaporationML) {
 				t.Fatalf("frozen soil lost water: %+v, %+v", v, b)
@@ -842,11 +886,16 @@ func TestThawResumes(t *testing.T) {
 
 // TestSoilLaw5Determinism drives three days of freezing nights, thawing
 // days and snowfall through the soil law with surface routing. Two runs
-// agree, and a run restored on the second day continues identically.
+// agree, and a run restored on the second day continues identically. The
+// sun's melt term carries weight: without it the same days melt over 5%
+// less (848,512 against 759,936 mL; TestMeltDaylight pins its exact rate).
 func TestSoilLaw5Determinism(t *testing.T) {
-	run := func(restoreAt int64) (*State, bool) {
+	run := func(restoreAt int64, sun bool) (*State, bool) {
 		m, cat := fieldTestInputs(t)
 		m.Climate.Winter.Enabled = true
+		if !sun {
+			m.Climate.Winter.MeltMmPerSunDay = 0
+		}
 		m.Blocks.Volume.Origin = winterOrigin
 		m.Soil.Profiles[0].InfiltrationMmPerHour = 12
 		m.Soil.Profiles[0].DrainageMmPerHour = 4
@@ -884,13 +933,18 @@ func TestSoilLaw5Determinism(t *testing.T) {
 		}
 		return s, frozen
 	}
-	a, frozen := run(-1)
-	b, _ := run(-1)
-	c, _ := run(400)
+	a, frozen := run(-1, true)
+	b, _ := run(-1, true)
+	c, _ := run(400, true)
 	if mustHash(t, a) != mustHash(t, b) || mustHash(t, a) != mustHash(t, c) || a.WaterBudget() != c.WaterBudget() {
 		t.Fatal("soil law 5 diverged")
 	}
 	if w := a.WaterBudget(); w.MeltML <= 0 || w.SnowML <= 0 || w.InfiltrationML <= 0 || w.DrainageML <= 0 || !frozen {
 		t.Fatalf("three days exercised too little: frozen %t, %+v", frozen, w)
+	}
+	dark, _ := run(-1, false)
+	withSun, without := a.WaterBudget(), dark.WaterBudget()
+	if 100*(withSun.MeltML-without.MeltML) < 5*without.MeltML || withSun.SnowML >= without.SnowML {
+		t.Fatalf("the sun term melted too little: melt %d mL against %d, snow %d mL against %d", withSun.MeltML, without.MeltML, withSun.SnowML, without.SnowML)
 	}
 }
