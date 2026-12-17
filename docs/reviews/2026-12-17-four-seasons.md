@@ -1,7 +1,7 @@
 # W2.1 review · Four seasons
 
 **Status · 17 December 2026.** The seasons lab passes its gate on the
-local `four-seasons` branch at `a2085b8`. `verify-seasons` exits zero on
+local `four-seasons` branch at `dde3d67`. `verify-seasons` exits zero on
 all five gate climates and on the held-out climate, which was run once
 after the five had passed. Each run is three 60-day years with a hot dry
 summer, a wet autumn, a snowy winter and a spring thaw. Snow lay and
@@ -10,9 +10,11 @@ leafed out, perennials slept through the frost and the annuals and
 mushrooms came back. No perennial died of cold, and the water balance
 closed at every check.
 
-The phase is not done. It needs Jérôme's approval of a year in the
-private viewer and the final whole-branch review. Integration and
-publication need separate authorization.
+The phase is not done. Jérôme approved the look of a year in the private
+viewer (section 6). The final whole-branch review found three Important
+issues, now fixed (`d0a512a`, `dde3d67`), and its re-review is pending.
+The rulings in section 7 await his sign-off. Merging, integration and
+publication need his separate authorization.
 
 **The installed island is unchanged.** Winter is switched off in its
 bundle, so its weather and the [W6 trip](../superpowers/evidence/2026-12-17-w2-1/island.md)
@@ -41,7 +43,8 @@ vegetation 4/3000, resources 1/1, workshop 1/1 and actions 8/1.
   days and wake after warm soil. Deciduous crowns go bare while dormant.
   The mushroom needs no light. Seed on frozen ground cannot sprout.
 - **Block format 3** publishes each body's frozen flag and a snow cover
-  list, and hashes both.
+  list, and hashes them with each plant's bare flag. Each
+  `snow_cover_changed` moves the block summary's revision.
 - **The seasons lab** (`worlds/seasonlab`), its independent check
   (`verify-seasons`) and the tools `climate`, `season-probe` and `traps`.
 
@@ -53,16 +56,18 @@ execution ruling with its cost if wrong are in
 
 | Seed | Record | `verify-seasons` | Final hash |
 | --- | --- | --- | --- |
-| 20261207 | 0, 251 s | 0, 10/10, with `-repeat`: 181/181 checkpoints equal | `ff81fe30…8d85e` |
-| 20261208 | 0, 261 s | 0, 10/10 | `a156b4cd…90e42` |
-| 20261211 | 0, 258 s | 0, 10/10 | `94f87420…b405a` |
-| 20261219 | 0, 250 s | 0, 10/10 | `d21594d6…7a8c8` |
-| 20261220 | 0, 259 s | 0, 10/10 | `b67ad7cf…def449` |
-| 20261231, held out | 0, 238 s | 0, 10/10 | `4b5d13f6…170a3d` |
+| 20261207 | 0, 256 s | 0, 10/10, with `-repeat`: 181/181 checkpoints equal | `f96c952a…b81cc` |
+| 20261208 | 0, 265 s | 0, 10/10 | `5701a3d7…67f91` |
+| 20261211 | 0, 259 s | 0, 10/10 | `cbaffb6f…401ed` |
+| 20261219 | 0, 252 s | 0, 10/10 | `75e3b35e…3d3eb` |
+| 20261220 | 0, 260 s | 0, 10/10 | `0c1a4d1b…f29ff` |
+| 20261231, held out | 0, 242 s | 0, 10/10 | `800a783e…35598` |
 
 Every run replayed all 180 days from their midnight checkpoints and
-matched. The fresh five equal the recordings made during Task 11: the same
-final hashes and byte-identical criterion files. The
+matched. These are the recordings made at `dde3d67`, after the
+final-review fixes. Against the `a2085b8` recordings, the event digests
+and every criterion file are byte-identical. Only bundles and state
+hashes changed, so every figure below stands. The
 [release evidence](../superpowers/evidence/2026-12-17-w2-1/release.md)
 has the commands, the full hashes and digests, and every figure per seed.
 [`gate.csv`](../superpowers/evidence/2026-12-17-w2-1/gate.csv) has them
@@ -111,7 +116,8 @@ run. No plant died of heat.
 
 `island-seasons` puts the installed island's terrain, soils, openings and
 species under the lab's climate and winter traits. One 60-day year of seed
-20261207 recorded with exit zero in 938 s, 3.3 GB and 61 checkpoints. Its
+20261207 recorded with exit zero in 918 s at `dde3d67`, 3.3 GB and 61
+checkpoints, with the same events as at `a2085b8`. Its
 report reads `passed: false` with no violation, only because the case is
 designed for 180 days. Every annual and mushroom was gone by day 40,
 before winter: 90 ended their annual life and 78 were waterlogged. It
@@ -119,7 +125,11 @@ was not checked. It is a starting point for the island redesign, along
 with the 884 trapped columns and six trapped pools `worldlab traps` finds
 on today's island.
 
-## 4. Release checks on `a2085b8`
+## 4. Release checks
+
+After the final-review fixes, `make test` exited zero at `dde3d67` with
+573 contract, 63 Mind and 630 web tests, and the Postgres tests
+**skipped**. The checks below were not run again.
 
 All three ran on `a2085b8` with Go 1.27.4, Node 26.14.0 and pnpm 12.27.0
 on darwin/arm64, through `rtk proxy`. Postgres was a disposable
@@ -138,17 +148,18 @@ afterwards. No OpenAI key was set.
 
 ## 5. Watch a year
 
-Record seed 20261208 if it is not already on disk (about four minutes):
+Record seed 20261208 if it is not already on disk (about four minutes).
+A recording made before `dde3d67` no longer opens:
 
 ```sh
-go run ./cmd/worldlab vegetation -case seasons -seed 20261208 -out ~/symbios-lab/w21/seasons-20261208
+go run ./cmd/worldlab vegetation -case seasons -seed 20261208 -out ~/symbios-lab/w21/fix/seasons-20261208
 ```
 
 Start the lab server. It checks every daily checkpoint before it answers,
 which takes about a minute and a half:
 
 ```sh
-go run ./cmd/worldlab view -case seasons -arm single -seed 20261208 -results ~/symbios-lab/w21/seasons-20261208/single
+go run ./cmd/worldlab view -case seasons -arm single -seed 20261208 -results ~/symbios-lab/w21/fix/seasons-20261208/single
 ```
 
 In another terminal, start the viewer:
@@ -161,8 +172,8 @@ Open `http://127.0.0.1:5174/?stream=lab&quality=balanced`. Enter a tick
 under **Go to tick**, then play. A lab day is 12 hours, so at **600×** it
 takes 72 seconds and at **7200×** about six, if the server keeps up. A day starts at tick `day × 432,000`. These seeks are from
 the recording's own midnight counts (`seasons-verify/repeat.csv`), in
-year 2 and the spring of year 3. They have not yet been tried in a
-browser:
+year 2 and the spring of year 3. They are the same in the `dde3d67`
+recording:
 
 | Go to tick | Day | What to watch |
 | --- | --- | --- |
@@ -177,11 +188,60 @@ Look for snow lying on open ground, ice on the pond, bare broadleaf
 crowns beside green pines, and the annual plots on the slope's top step
 greening in spring.
 
-## 6. Jérôme's viewer decision (pending)
+## 6. Jérôme's viewer decision
 
-To be recorded after Jérôme watches a year in the viewer.
+On 17 December 2026 Jérôme watched a year of seasons in the lab viewer
+and approved the look: "Looks good !"
 
-## 7. Deferred minors
+That approves the look only. Merging still needs his separate approval,
+and the rulings in section 7 still await his sign-off.
+
+## 7. Rulings that need your approval
+
+These rulings narrow or reinterpret the approved design. Each line gives
+the ruling and its cost if it is wrong. The full text is in
+[ADR 0022](../adr/0022-four-seasons.md#execution-rulings).
+
+- **Starvation scope.** The gate fails on any cold or frost death of a
+  perennial, on starvation while dormant, on any starvation on winter days
+  45–59 and on starvation past the sprout stage. Awake sprouts that starve
+  outside winter, nearly all under shade, are reported, not gated. *If
+  wrong:* it narrows "No perennial dies of … starvation", which you
+  approved.
+- **The climate gate is the design's check table.** Spring and winter
+  shares and the ramp ends ("about 4→16" and "16→4" °C) are reported, not
+  gated. *If wrong:* the curves need a third harmonic, which is a contract
+  change, and a refit.
+- **Summer drying is pooled over years 2 and 3,** per region and seed, as
+  the design states. Single years are reported. *If wrong:* single
+  southwest years ran drier than the pooled figure on the bare slope during
+  tuning (5.3–6.9% below 200‰ against 3.8–4.4% pooled).
+- **Annual and mushroom cold deaths are reported, not gated.** The design
+  says they die in the cold and come back from seed and spores. *If
+  wrong:* nothing is lost, because their spring return is gated.
+- **Snow-stock drift is judged at the end of summer** (days 89 and 149),
+  where no snow may be left in either year. The end-of-winter snowpack
+  follows that winter's snowfall and is reported. *If wrong:* a snowpack
+  that grows with snowfall is bounded only by the spring-day-7 cover check.
+- **Finite-water drift is judged at the end of winter** (day 179 against
+  day 119), when the pools are frozen and full, so it cannot see drift
+  during summer. *If wrong:* a slow summer drawdown of the pools over two
+  years would go unnoticed.
+- **The island precipitation figure is corrected.** The design said
+  today's island gets about 1,100–1,170 mm a year. The climate tool
+  measures 1,640–2,140 mm per region on seed 20261207. The 800–1,200 mm
+  gate stays, so the lab is drier than today's island. *If wrong:* raise
+  the humidity mean and refit, which worsens spring waterlogging.
+- **Frozen-seed germination (vegetation law 4).** In a world with winter,
+  a seed lot on frozen ground gains no suitable time and cannot sprout,
+  because frozen ground takes in no water. *If wrong:* nothing changes on
+  the island, and lab sprouts come a few days later.
+- **Creatures can still draw and drink water through ice** until the mind
+  phase. `drawLitre` (`internal/world/water_action.go:72`) has no frozen
+  check, and water is still conserved. *If wrong:* a mind could drink from
+  a frozen pond.
+
+## 8. Deferred minors
 
 None of these affects the gate. They are carried to the final review and
 the island redesign.
@@ -203,7 +263,6 @@ the island redesign.
   stay unsupported and a deferred thaw repeats a whole-volume search.
 - `refreshIce` re-derives every ice bit on each cell batch while a pool
   is frozen. `stepIce` overwrites `indexUpdates`.
-- The world fingerprint does not hash `PublicPlant.bare`.
 - Dormancy has no hysteresis between waking and re-entering.
 - The bundle does not cross-check dormancy traits (a frost limit below
   the wake threshold, dormancy only for perennials, deciduous without
@@ -243,13 +302,12 @@ the island redesign.
 
 **Viewer**
 
-- Bare trees, the snow tint and flakes, and ice footing have not been
-  checked by eye. Their Vitest cases pass. Jérôme's approval is the look
-  gate.
+- Bare trees, the snow tint and flakes, and ice footing were checked by
+  eye only in Jérôme's viewing (section 6). Their Vitest cases pass.
 - The Task 5 codec tests and the Task 8 viewer follow-up tests were
   written with the code, not run red first.
 
-## 8. Reproduce
+## 9. Reproduce
 
 The [release evidence](../superpowers/evidence/2026-12-17-w2-1/release.md#commands)
 has the exact commands. In short:

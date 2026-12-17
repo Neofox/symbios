@@ -12,7 +12,7 @@ After `mise install` and `pnpm install --frozen-lockfile`, run `mise exec -- sh 
 
 ## Status
 
-**17 December 2026 · [Four seasons in World Lab](docs/reviews/2026-12-17-four-seasons.md).** The year now has a dry, hot summer, a wet autumn, a snowy winter and a spring thaw in the private seasons lab. Snow lies and melts, ponds and ground freeze, broadleaf trees go bare and perennials sleep through the frost. The independent check passed three years on five climates and on the held-out one. The installed island behaves exactly as before. Jérôme's viewer approval is pending. [ADR 0022](docs/adr/0022-four-seasons.md)
+**17 December 2026 · [Four seasons in World Lab](docs/reviews/2026-12-17-four-seasons.md).** The year now has a dry, hot summer, a wet autumn, a snowy winter and a spring thaw in the private seasons lab. Snow lies and melts, ponds and ground freeze, broadleaf trees go bare and perennials sleep through the frost. The independent check passed three years on five climates and on the held-out one. The installed island behaves exactly as before. Jérôme approved the look in the viewer. [ADR 0022](docs/adr/0022-four-seasons.md)
 
 **16 December 2026 · [One workshop from spawn](docs/superpowers/evidence/2026-12-15-w6/trip.md).** A scripted creature gathered its own materials, grew flax and wheat and built five stations. All fourteen crafting chains passed on one island. The [illustrated guide](docs/wiki/recipes.md) follows one charcoal batch from loading through pickup. [Replay the trip](#building-a-workshop) or inspect the [day and night views](docs/wiki/lab.md#the-workshop-by-day-and-night). The W4 succession gate remains open.
 
@@ -222,7 +222,7 @@ The [world-first roadmap](docs/superpowers/plans/2026-12-10-world-first.md) sepa
 | W0 · Water | Complete | Flow, spills, falls, merging and splitting |
 | W1 · Persistence | Complete | One scheduled kernel, durable events and replay on restart |
 | W2 · Weather | Complete | A celestial clock, seasons and regional rain |
-| W2.1 · Four seasons | Lab gate passed; Jérôme's viewer approval and the final review pending | Snow, frozen ground, ice, winter dormancy and bare trees in World Lab. The installed island is unchanged until its redesign. |
+| W2.1 · Four seasons | Lab gate passed and the look approved; the final review pending | Snow, frozen ground, ice, winter dormancy and bare trees in World Lab. The installed island is unchanged until its redesign. |
 | W3 · Hydrology | Complete | Soil, groundwater, runoff and plant response |
 | W3.1 · Foundation | Complete | Required climate and soil, one rain budget and strict recovery |
 | W4.1 · Vegetation | Nutrient model revised, basin gate open | Seed supply, growth, competition, harvests and forest succession |

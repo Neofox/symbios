@@ -515,5 +515,9 @@ winter, since the island's summer share is near 10%.
 - There is no hysteresis between waking and re-entering dormancy. At most
   two leaf flips per plant-year were seen.
 - `verify-vegetation` has no `seasons` matrix rule.
+- Creatures can still draw and drink water through ice until the mind
+  phase. `drawLitre` (`internal/world/water_action.go:72`) has no frozen
+  check. Water is still conserved. Refusing would need a reason code and a
+  contract change.
 - Creature cold effects, leaf litter, hail, sleet and wind-blown snow stay
   out of scope.

@@ -85,7 +85,7 @@ Draining the valleys and widening the map, in separate experiment plots, kept th
 
 | Area | Today | Next proof |
 | --- | --- | --- |
-| Climate | The island has two seasons that barely differ. Four seasons with snow, ice, frozen ground, dormancy and bare trees pass their [three-year check](/lab#a-year-of-seasons) in World Lab (W2.1). | Jérôme approves a year in the viewer, then the redesigned island moves to four seasons. |
+| Climate | The island has two seasons that barely differ. Four seasons with snow, ice, frozen ground, dormancy and bare trees pass their [three-year check](/lab#a-year-of-seasons) in World Lab (W2.1). | Jérôme approved a year in the viewer. After the final review, the redesigned island moves to four seasons. |
 | Ecology | Plants live on their own. The basin gate is open. | On a redesigned island under four seasons, every species survives each year, and flooding stays minimal. |
 | Crafting | All fourteen chains passed on one fresh island. [W6 review and checks](/source/docs/reviews/2026-12-15-workshop.md.txt) | In the creature phase, see whether it returns to a project of its own choosing. |
 | Persistence | PostgreSQL and the file store use [checkpoint 18](/architecture#what-survives-a-restart) to preserve pending actions and station jobs. The island's checkpoint stays near 130 KB through its first day and peaks near 230 KB by day three. | A recoverable seven-day run on the host machine. |

@@ -383,7 +383,7 @@ Run `rtk proxy pnpm install --frozen-lockfile` once. Record the starting SHA and
 - [x] Record one year of `island-seasons` for viewing. Its result is reported, not gated.
 - [x] Run `SYMBIOS_TEST_DATABASE_REQUIRED=1 SYMBIOS_TEST_DATABASE_URL=… make ci`, `make race` and `make smoke`. Report Postgres as skipped if no database is available.
 - [x] Write ADR 0022 (climate law 2, winter physics, the lab manifest and the gate), the review record and the evidence, and refresh the docs above. Build the wiki with `sh docs/wiki/run.sh build`.
-- [ ] Ask Jérôme to watch a year of `go run ./cmd/worldlab view -case seasons -results <dir>` with the lab viewer, and record his decision.
+- [x] 2026-12-17 · Ask Jérôme to watch a year of `go run ./cmd/worldlab view -case seasons -results <dir>` with the lab viewer, and record his decision.
 - [ ] Run a fresh whole-branch review on opus and fix its Critical and Important findings with tests.
 - [x] Commit `Record W2.1: four seasons, ADR 0022 and release evidence`.
 
@@ -409,5 +409,6 @@ Run `rtk proxy pnpm install --frozen-lockfile` once. Record the starting SHA and
   - Task 13's viewer command needs `-arm single -seed S` and `-results <dir>/single`, as in the [review](../../reviews/2026-12-17-four-seasons.md#5-watch-a-year).
 - [x] 2026-12-17 · Task 13 release runs at `a2085b8`. `verify-seasons` exited zero with 10 of 10 criteria on seeds 20261207, 20261208, 20261211, 20261219 and 20261220, and a second recording of 20261207 matched at all 181 checkpoints. Then held-out seed 20261231 ran once and also passed 10 of 10. Nothing was retuned. One 60-day `island-seasons` year recorded for viewing. [Release evidence](../evidence/2026-12-17-w2-1/release.md) · [review](../../reviews/2026-12-17-four-seasons.md)
 - [x] 2026-12-17 · Task 13 checks at `a2085b8` on a disposable PostgreSQL 18.7 cluster with `SYMBIOS_TEST_DATABASE_REQUIRED=1`: `make ci` exit 0 (267 s; Postgres tests ran; 568 contract, 63 Mind and 627 web tests; smoke passed; eight unchanged Go packages from the test cache), `make race` exit 0 (186 s), `make smoke` exit 0 (137 s, 51 checks, no OpenAI key) and the wiki build exit 0.
-- [ ] Jérôme approves a year of seasons in the private viewer.
+- [x] 2026-12-17 · Jérôme approved a year of seasons in the private viewer: "Looks good !" ([review](../../reviews/2026-12-17-four-seasons.md#6-jérômes-viewer-decision)). Merging needs his separate approval, and the [rulings](../../reviews/2026-12-17-four-seasons.md#7-rulings-that-need-your-approval) await his sign-off.
+- [x] 2026-12-17 · Final-review fix wave. `d0a512a` stamps each `snow_cover_changed` seq as the block summary's revision. `dde3d67` hashes each plant's bare flag in the format 3 fingerprint, which moves the island's opening fingerprint to `7151226c4d8ae6a6`. The review record lists the rulings that need Jérôme's sign-off. All six seasons runs, the W6 trip, the crops walk, the island weather year and the island preview were recorded again at `dde3d67`, with the same events and criterion files. [Release evidence](../evidence/2026-12-17-w2-1/release.md)
 - [ ] Final whole-branch review on opus, with its Critical and Important findings fixed with tests.
