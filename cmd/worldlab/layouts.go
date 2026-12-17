@@ -101,11 +101,13 @@ func plotFromSeed(m contracts.WorldManifest, seed []contracts.Entity, name strin
 	}
 	l := &terrain{manifest: m, seed: seed, indices: make(map[contracts.BlockMaterialSlug]uint16)}
 	// The field lab's single founder is the garden template for plant().
-	// Other seeds start without founders; their layout adds its own.
+	// Other seeds start without founders or seed lots (the installed island's
+	// soil seed bank, W2.2); their layout adds its own.
 	if len(m.Vegetation.Founders) == 1 {
 		l.gardenFounder = m.Vegetation.Founders[0]
 	}
 	l.manifest.Vegetation.Founders = []contracts.PlantFounder{}
+	l.manifest.Vegetation.SeedLots = []contracts.SeedLot{}
 	l.start = contracts.BlockWorld{Format: 3, Plants: []contracts.PublicPlant{}, WorldID: m.WorldID, Volume: *v, ScatterSeed: 17}
 	for i, mat := range m.Blocks.Materials {
 		l.indices[mat.Slug] = uint16(i)

@@ -806,18 +806,18 @@ export const DecisionProposalFixtures: Readonly<Record<string, T.DecisionProposa
       {
         "kind": "dig",
         "cell": {
-          "x": 276,
-          "y": 18,
-          "z": 235
+          "x": 290,
+          "y": 25,
+          "z": 241
         }
       },
       {
         "kind": "build_block",
         "itemType": "block.stone",
         "cell": {
-          "x": 273,
-          "y": 18,
-          "z": 237
+          "x": 288,
+          "y": 25,
+          "z": 240
         }
       }
     ],
@@ -1039,7 +1039,7 @@ export const DecisionRequestFixtures: Readonly<Record<string, T.DecisionRequest>
           "label": "cabin",
           "position": {
             "x": -10.0,
-            "y": 1.0,
+            "y": 6.5,
             "z": 10.5
           },
           "entityId": "ent_000020",
@@ -1316,7 +1316,7 @@ export const DecisionRequestFixtures: Readonly<Record<string, T.DecisionRequest>
           "label": "cabin",
           "position": {
             "x": -10.0,
-            "y": 1.0,
+            "y": 6.5,
             "z": 10.5
           },
           "entityId": "ent_000020",
@@ -1646,7 +1646,7 @@ export const EntityFixtures: Readonly<Record<string, T.Entity>> = {
     "transform": {
       "position": {
         "x": -10.0,
-        "y": 1.0,
+        "y": 6.5,
         "z": 10.5
       },
       "yaw": 3.1415926
@@ -1660,7 +1660,7 @@ export const EntityFixtures: Readonly<Record<string, T.Entity>> = {
     "construction": {
       "anchor": {
         "x": 232,
-        "y": 18,
+        "y": 29,
         "z": 272
       },
       "footprint": {
@@ -2768,9 +2768,9 @@ export const ObservationFixtures: Readonly<Record<string, T.Observation>> = {
     "self": {
       "transform": {
         "position": {
-          "x": 8.75,
-          "y": 1,
-          "z": -8.75
+          "x": 16.25,
+          "y": 4.5,
+          "z": -7.25
         },
         "yaw": 0
       },
@@ -2815,268 +2815,16 @@ export const ObservationFixtures: Readonly<Record<string, T.Observation>> = {
       },
       "blockMeters": 0.5,
       "cell": {
-        "x": 273,
-        "y": 18,
-        "z": 238
+        "x": 288,
+        "y": 25,
+        "z": 241
       },
       "placeable": [],
       "nearby": [
         {
           "b": {
-            "x": 273,
-            "y": 17,
-            "z": 238
-          },
-          "material": "grass",
-          "groundCondition": "damp"
-        },
-        {
-          "b": {
-            "x": 273,
-            "y": 17,
-            "z": 237
-          },
-          "material": "grass",
-          "groundCondition": "damp"
-        },
-        {
-          "b": {
-            "x": 272,
-            "y": 17,
-            "z": 238
-          },
-          "material": "grass",
-          "groundCondition": "damp"
-        },
-        {
-          "b": {
-            "x": 274,
-            "y": 17,
-            "z": 238
-          },
-          "material": "grass",
-          "groundCondition": "damp"
-        },
-        {
-          "b": {
-            "x": 273,
-            "y": 17,
-            "z": 239
-          },
-          "material": "grass",
-          "groundCondition": "damp"
-        },
-        {
-          "b": {
-            "x": 272,
-            "y": 17,
-            "z": 237
-          },
-          "material": "grass",
-          "groundCondition": "damp"
-        },
-        {
-          "b": {
-            "x": 274,
-            "y": 17,
-            "z": 237
-          },
-          "material": "grass",
-          "groundCondition": "damp"
-        },
-        {
-          "b": {
-            "x": 272,
-            "y": 17,
-            "z": 239
-          },
-          "material": "grass",
-          "groundCondition": "damp"
-        },
-        {
-          "b": {
-            "x": 274,
-            "y": 17,
-            "z": 239
-          },
-          "material": "grass",
-          "groundCondition": "damp"
-        },
-        {
-          "b": {
-            "x": 273,
-            "y": 17,
-            "z": 236
-          },
-          "material": "grass",
-          "groundCondition": "damp"
-        },
-        {
-          "b": {
-            "x": 271,
-            "y": 17,
-            "z": 238
-          },
-          "material": "grass",
-          "groundCondition": "damp"
-        },
-        {
-          "b": {
-            "x": 275,
-            "y": 17,
-            "z": 238
-          },
-          "material": "grass",
-          "groundCondition": "damp"
-        },
-        {
-          "b": {
-            "x": 273,
-            "y": 17,
-            "z": 240
-          },
-          "material": "grass",
-          "groundCondition": "damp"
-        },
-        {
-          "b": {
-            "x": 272,
-            "y": 17,
-            "z": 236
-          },
-          "material": "grass",
-          "groundCondition": "damp"
-        },
-        {
-          "b": {
-            "x": 274,
-            "y": 17,
-            "z": 236
-          },
-          "material": "grass",
-          "groundCondition": "damp"
-        },
-        {
-          "b": {
-            "x": 271,
-            "y": 17,
-            "z": 237
-          },
-          "material": "grass",
-          "groundCondition": "damp"
-        },
-        {
-          "b": {
-            "x": 275,
-            "y": 17,
-            "z": 237
-          },
-          "material": "grass",
-          "groundCondition": "damp"
-        },
-        {
-          "b": {
-            "x": 271,
-            "y": 17,
-            "z": 239
-          },
-          "material": "grass",
-          "groundCondition": "damp"
-        },
-        {
-          "b": {
-            "x": 275,
-            "y": 17,
-            "z": 239
-          },
-          "material": "grass",
-          "groundCondition": "damp"
-        },
-        {
-          "b": {
-            "x": 272,
-            "y": 17,
-            "z": 240
-          },
-          "material": "grass",
-          "groundCondition": "damp"
-        },
-        {
-          "b": {
-            "x": 274,
-            "y": 17,
-            "z": 240
-          },
-          "material": "grass",
-          "groundCondition": "damp"
-        },
-        {
-          "b": {
-            "x": 271,
-            "y": 17,
-            "z": 236
-          },
-          "material": "grass",
-          "groundCondition": "damp"
-        },
-        {
-          "b": {
-            "x": 275,
-            "y": 17,
-            "z": 236
-          },
-          "material": "grass",
-          "groundCondition": "damp"
-        },
-        {
-          "b": {
-            "x": 271,
-            "y": 17,
-            "z": 240
-          },
-          "material": "grass",
-          "groundCondition": "damp"
-        },
-        {
-          "b": {
-            "x": 275,
-            "y": 17,
-            "z": 240
-          },
-          "material": "grass",
-          "groundCondition": "damp"
-        },
-        {
-          "b": {
-            "x": 273,
-            "y": 17,
-            "z": 235
-          },
-          "material": "grass",
-          "groundCondition": "damp"
-        },
-        {
-          "b": {
-            "x": 270,
-            "y": 17,
-            "z": 238
-          },
-          "material": "grass",
-          "groundCondition": "damp"
-        },
-        {
-          "b": {
-            "x": 276,
-            "y": 17,
-            "z": 238
-          },
-          "material": "grass",
-          "groundCondition": "damp"
-        },
-        {
-          "b": {
-            "x": 273,
-            "y": 17,
+            "x": 288,
+            "y": 24,
             "z": 241
           },
           "material": "grass",
@@ -3084,116 +2832,8 @@ export const ObservationFixtures: Readonly<Record<string, T.Observation>> = {
         },
         {
           "b": {
-            "x": 272,
-            "y": 17,
-            "z": 235
-          },
-          "material": "grass",
-          "groundCondition": "damp"
-        },
-        {
-          "b": {
-            "x": 274,
-            "y": 17,
-            "z": 235
-          },
-          "material": "grass",
-          "groundCondition": "damp"
-        },
-        {
-          "b": {
-            "x": 270,
-            "y": 17,
-            "z": 237
-          },
-          "material": "grass",
-          "groundCondition": "damp"
-        },
-        {
-          "b": {
-            "x": 276,
-            "y": 17,
-            "z": 237
-          },
-          "material": "grass",
-          "groundCondition": "damp"
-        },
-        {
-          "b": {
-            "x": 270,
-            "y": 17,
-            "z": 239
-          },
-          "material": "grass",
-          "groundCondition": "damp"
-        },
-        {
-          "b": {
-            "x": 276,
-            "y": 17,
-            "z": 239
-          },
-          "material": "grass",
-          "groundCondition": "damp"
-        },
-        {
-          "b": {
-            "x": 272,
-            "y": 17,
-            "z": 241
-          },
-          "material": "grass",
-          "groundCondition": "damp"
-        },
-        {
-          "b": {
-            "x": 274,
-            "y": 17,
-            "z": 241
-          },
-          "material": "grass",
-          "groundCondition": "damp"
-        },
-        {
-          "b": {
-            "x": 271,
-            "y": 17,
-            "z": 235
-          },
-          "material": "grass",
-          "groundCondition": "damp"
-        },
-        {
-          "b": {
-            "x": 275,
-            "y": 17,
-            "z": 235
-          },
-          "material": "grass",
-          "groundCondition": "damp"
-        },
-        {
-          "b": {
-            "x": 270,
-            "y": 17,
-            "z": 236
-          },
-          "material": "grass",
-          "groundCondition": "damp"
-        },
-        {
-          "b": {
-            "x": 276,
-            "y": 17,
-            "z": 236
-          },
-          "material": "grass",
-          "groundCondition": "damp"
-        },
-        {
-          "b": {
-            "x": 270,
-            "y": 17,
+            "x": 288,
+            "y": 24,
             "z": 240
           },
           "material": "grass",
@@ -3201,8 +2841,17 @@ export const ObservationFixtures: Readonly<Record<string, T.Observation>> = {
         },
         {
           "b": {
-            "x": 276,
-            "y": 17,
+            "x": 289,
+            "y": 24,
+            "z": 241
+          },
+          "material": "grass",
+          "groundCondition": "damp"
+        },
+        {
+          "b": {
+            "x": 289,
+            "y": 24,
             "z": 240
           },
           "material": "grass",
@@ -3210,8 +2859,8 @@ export const ObservationFixtures: Readonly<Record<string, T.Observation>> = {
         },
         {
           "b": {
-            "x": 271,
-            "y": 17,
+            "x": 287,
+            "y": 23,
             "z": 241
           },
           "material": "grass",
@@ -3219,44 +2868,8 @@ export const ObservationFixtures: Readonly<Record<string, T.Observation>> = {
         },
         {
           "b": {
-            "x": 275,
-            "y": 17,
-            "z": 241
-          },
-          "material": "grass",
-          "groundCondition": "damp"
-        },
-        {
-          "b": {
-            "x": 273,
-            "y": 17,
-            "z": 234
-          },
-          "material": "grass",
-          "groundCondition": "damp"
-        },
-        {
-          "b": {
-            "x": 269,
-            "y": 17,
-            "z": 238
-          },
-          "material": "grass",
-          "groundCondition": "damp"
-        },
-        {
-          "b": {
-            "x": 277,
-            "y": 17,
-            "z": 238
-          },
-          "material": "grass",
-          "groundCondition": "damp"
-        },
-        {
-          "b": {
-            "x": 273,
-            "y": 17,
+            "x": 288,
+            "y": 23,
             "z": 242
           },
           "material": "grass",
@@ -3264,62 +2877,17 @@ export const ObservationFixtures: Readonly<Record<string, T.Observation>> = {
         },
         {
           "b": {
-            "x": 272,
-            "y": 17,
-            "z": 234
+            "x": 287,
+            "y": 23,
+            "z": 240
           },
           "material": "grass",
           "groundCondition": "damp"
         },
         {
           "b": {
-            "x": 274,
-            "y": 17,
-            "z": 234
-          },
-          "material": "grass",
-          "groundCondition": "damp"
-        },
-        {
-          "b": {
-            "x": 269,
-            "y": 17,
-            "z": 237
-          },
-          "material": "grass",
-          "groundCondition": "damp"
-        },
-        {
-          "b": {
-            "x": 277,
-            "y": 17,
-            "z": 237
-          },
-          "material": "grass",
-          "groundCondition": "damp"
-        },
-        {
-          "b": {
-            "x": 269,
-            "y": 17,
-            "z": 239
-          },
-          "material": "grass",
-          "groundCondition": "damp"
-        },
-        {
-          "b": {
-            "x": 277,
-            "y": 17,
-            "z": 239
-          },
-          "material": "grass",
-          "groundCondition": "damp"
-        },
-        {
-          "b": {
-            "x": 272,
-            "y": 17,
+            "x": 289,
+            "y": 23,
             "z": 242
           },
           "material": "grass",
@@ -3327,71 +2895,401 @@ export const ObservationFixtures: Readonly<Record<string, T.Observation>> = {
         },
         {
           "b": {
-            "x": 274,
-            "y": 17,
-            "z": 242
-          },
-          "material": "grass",
-          "groundCondition": "damp"
-        },
-        {
-          "b": {
-            "x": 270,
-            "y": 17,
-            "z": 235
-          },
-          "material": "grass",
-          "groundCondition": "damp"
-        },
-        {
-          "b": {
-            "x": 270,
-            "y": 17,
-            "z": 241
-          },
-          "material": "grass",
-          "groundCondition": "damp"
-        },
-        {
-          "b": {
-            "x": 276,
-            "y": 17,
-            "z": 241
-          },
-          "material": "grass",
-          "groundCondition": "damp"
-        },
-        {
-          "b": {
-            "x": 276,
-            "y": 18,
-            "z": 235
+            "x": 288,
+            "y": 25,
+            "z": 239
           },
           "material": "stone"
         },
         {
           "b": {
-            "x": 271,
-            "y": 17,
-            "z": 234
+            "x": 290,
+            "y": 25,
+            "z": 241
+          },
+          "material": "stone"
+        },
+        {
+          "b": {
+            "x": 287,
+            "y": 24,
+            "z": 239
           },
           "material": "grass",
           "groundCondition": "damp"
         },
         {
           "b": {
-            "x": 275,
-            "y": 17,
-            "z": 234
+            "x": 290,
+            "y": 24,
+            "z": 242
           },
           "material": "grass",
           "groundCondition": "damp"
         },
         {
           "b": {
-            "x": 269,
-            "y": 17,
-            "z": 236
+            "x": 289,
+            "y": 25,
+            "z": 239
+          },
+          "material": "stone"
+        },
+        {
+          "b": {
+            "x": 290,
+            "y": 25,
+            "z": 240
+          },
+          "material": "stone"
+        },
+        {
+          "b": {
+            "x": 286,
+            "y": 23,
+            "z": 241
+          },
+          "material": "grass",
+          "groundCondition": "damp"
+        },
+        {
+          "b": {
+            "x": 288,
+            "y": 23,
+            "z": 243
+          },
+          "material": "grass",
+          "groundCondition": "damp"
+        },
+        {
+          "b": {
+            "x": 286,
+            "y": 23,
+            "z": 240
+          },
+          "material": "grass",
+          "groundCondition": "damp"
+        },
+        {
+          "b": {
+            "x": 289,
+            "y": 23,
+            "z": 243
+          },
+          "material": "grass",
+          "groundCondition": "damp"
+        },
+        {
+          "b": {
+            "x": 287,
+            "y": 22,
+            "z": 242
+          },
+          "material": "grass",
+          "groundCondition": "damp"
+        },
+        {
+          "b": {
+            "x": 286,
+            "y": 24,
+            "z": 239
+          },
+          "material": "grass",
+          "groundCondition": "damp"
+        },
+        {
+          "b": {
+            "x": 290,
+            "y": 24,
+            "z": 243
+          },
+          "material": "grass",
+          "groundCondition": "damp"
+        },
+        {
+          "b": {
+            "x": 290,
+            "y": 25,
+            "z": 239
+          },
+          "material": "stone"
+        },
+        {
+          "b": {
+            "x": 288,
+            "y": 25,
+            "z": 238
+          },
+          "material": "stone"
+        },
+        {
+          "b": {
+            "x": 291,
+            "y": 25,
+            "z": 241
+          },
+          "material": "stone"
+        },
+        {
+          "b": {
+            "x": 287,
+            "y": 24,
+            "z": 238
+          },
+          "material": "grass",
+          "groundCondition": "damp"
+        },
+        {
+          "b": {
+            "x": 291,
+            "y": 24,
+            "z": 242
+          },
+          "material": "grass",
+          "groundCondition": "damp"
+        },
+        {
+          "b": {
+            "x": 289,
+            "y": 25,
+            "z": 238
+          },
+          "material": "stone"
+        },
+        {
+          "b": {
+            "x": 291,
+            "y": 25,
+            "z": 240
+          },
+          "material": "stone"
+        },
+        {
+          "b": {
+            "x": 286,
+            "y": 22,
+            "z": 242
+          },
+          "material": "grass",
+          "groundCondition": "damp"
+        },
+        {
+          "b": {
+            "x": 287,
+            "y": 22,
+            "z": 243
+          },
+          "material": "grass",
+          "groundCondition": "damp"
+        },
+        {
+          "b": {
+            "x": 286,
+            "y": 24,
+            "z": 238
+          },
+          "material": "grass",
+          "groundCondition": "damp"
+        },
+        {
+          "b": {
+            "x": 291,
+            "y": 24,
+            "z": 243
+          },
+          "material": "grass",
+          "groundCondition": "damp"
+        },
+        {
+          "b": {
+            "x": 290,
+            "y": 25,
+            "z": 238
+          },
+          "material": "stone"
+        },
+        {
+          "b": {
+            "x": 291,
+            "y": 25,
+            "z": 239
+          },
+          "material": "stone"
+        },
+        {
+          "b": {
+            "x": 286,
+            "y": 22,
+            "z": 243
+          },
+          "material": "grass",
+          "groundCondition": "damp"
+        },
+        {
+          "b": {
+            "x": 285,
+            "y": 23,
+            "z": 239
+          },
+          "material": "grass"
+        },
+        {
+          "b": {
+            "x": 290,
+            "y": 23,
+            "z": 244
+          },
+          "material": "grass"
+        },
+        {
+          "b": {
+            "x": 285,
+            "y": 22,
+            "z": 242
+          },
+          "material": "grass",
+          "groundCondition": "damp"
+        },
+        {
+          "b": {
+            "x": 288,
+            "y": 25,
+            "z": 237
+          },
+          "material": "stone"
+        },
+        {
+          "b": {
+            "x": 292,
+            "y": 25,
+            "z": 241
+          },
+          "material": "stone"
+        },
+        {
+          "b": {
+            "x": 287,
+            "y": 24,
+            "z": 237
+          },
+          "material": "grass",
+          "groundCondition": "damp"
+        },
+        {
+          "b": {
+            "x": 289,
+            "y": 25,
+            "z": 237
+          },
+          "material": "stone"
+        },
+        {
+          "b": {
+            "x": 292,
+            "y": 25,
+            "z": 240
+          },
+          "material": "stone"
+        },
+        {
+          "b": {
+            "x": 292,
+            "y": 25,
+            "z": 242
+          },
+          "material": "stone"
+        },
+        {
+          "b": {
+            "x": 291,
+            "y": 25,
+            "z": 238
+          },
+          "material": "stone"
+        },
+        {
+          "b": {
+            "x": 285,
+            "y": 22,
+            "z": 243
+          },
+          "material": "grass",
+          "groundCondition": "damp"
+        },
+        {
+          "b": {
+            "x": 286,
+            "y": 24,
+            "z": 237
+          },
+          "material": "grass",
+          "groundCondition": "damp"
+        },
+        {
+          "b": {
+            "x": 290,
+            "y": 25,
+            "z": 237
+          },
+          "material": "stone"
+        },
+        {
+          "b": {
+            "x": 292,
+            "y": 25,
+            "z": 239
+          },
+          "material": "stone"
+        },
+        {
+          "b": {
+            "x": 292,
+            "y": 25,
+            "z": 243
+          },
+          "material": "stone"
+        },
+        {
+          "b": {
+            "x": 284,
+            "y": 22,
+            "z": 241
+          },
+          "material": "grass",
+          "groundCondition": "damp"
+        },
+        {
+          "b": {
+            "x": 284,
+            "y": 23,
+            "z": 239
+          },
+          "material": "grass",
+          "groundCondition": "damp"
+        },
+        {
+          "b": {
+            "x": 290,
+            "y": 23,
+            "z": 245
+          },
+          "material": "grass",
+          "groundCondition": "damp"
+        },
+        {
+          "b": {
+            "x": 284,
+            "y": 22,
+            "z": 240
+          },
+          "material": "grass",
+          "groundCondition": "damp"
+        },
+        {
+          "b": {
+            "x": 284,
+            "y": 22,
+            "z": 242
           },
           "material": "grass",
           "groundCondition": "damp"
@@ -3399,95 +3297,87 @@ export const ObservationFixtures: Readonly<Record<string, T.Observation>> = {
       ],
       "nearest": [
         {
+          "material": "dirt",
+          "b": {
+            "x": 287,
+            "y": 21,
+            "z": 246
+          }
+        },
+        {
           "material": "grass",
           "b": {
-            "x": 273,
-            "y": 17,
-            "z": 238
+            "x": 288,
+            "y": 24,
+            "z": 241
           }
         },
         {
           "material": "gravel",
           "b": {
-            "x": 296,
-            "y": 20,
-            "z": 233
-          }
-        },
-        {
-          "material": "grey_clay",
-          "b": {
-            "x": 273,
-            "y": 18,
-            "z": 221
-          }
-        },
-        {
-          "material": "limestone",
-          "b": {
-            "x": 267,
-            "y": 21,
-            "z": 211
+            "x": 288,
+            "y": 26,
+            "z": 225
           }
         },
         {
           "material": "loam",
           "b": {
-            "x": 296,
-            "y": 21,
-            "z": 233
+            "x": 290,
+            "y": 22,
+            "z": 245
           }
         },
         {
           "material": "meadow_grass",
           "b": {
-            "x": 271,
-            "y": 16,
-            "z": 268
+            "x": 287,
+            "y": 21,
+            "z": 252
           }
         },
         {
           "material": "path",
           "b": {
-            "x": 263,
-            "y": 17,
-            "z": 238
+            "x": 287,
+            "y": 22,
+            "z": 246
           }
         },
         {
-          "material": "peat",
+          "material": "pond_bed",
           "b": {
-            "x": 273,
-            "y": 19,
-            "z": 221
+            "x": 288,
+            "y": 21,
+            "z": 245
+          }
+        },
+        {
+          "material": "sand",
+          "b": {
+            "x": 287,
+            "y": 21,
+            "z": 260
           }
         },
         {
           "material": "stone",
           "b": {
-            "x": 276,
-            "y": 18,
-            "z": 235
-          }
-        },
-        {
-          "material": "tilled_soil",
-          "b": {
-            "x": 265,
-            "y": 16,
-            "z": 272
+            "x": 288,
+            "y": 25,
+            "z": 239
           }
         }
       ]
     },
     "scenery": [
       {
-        "id": "scn_000859",
-        "kind": "scenery.round",
+        "id": "scn_001309",
+        "kind": "scenery.oak",
         "position": {
-          "x": 17.625,
-          "y": 1,
-          "z": -3.375
+          "x": 26,
+          "y": 5.5,
+          "z": -13
         },
         "clearable": false,
         "stage": "mature",
@@ -3495,34 +3385,49 @@ export const ObservationFixtures: Readonly<Record<string, T.Observation>> = {
         "gatherable": false
       },
       {
-        "id": "scn_000010",
+        "id": "scn_000007",
         "kind": "scenery.landmark",
         "position": {
-          "x": 3.5,
-          "y": 1,
-          "z": 2.5
+          "x": 5.5,
+          "y": 6.5,
+          "z": 0.5
         },
         "clearable": false,
         "gatherable": false
       },
       {
-        "id": "scn_000741",
-        "kind": "scenery.boulder",
+        "id": "scn_001257",
+        "kind": "scenery.wheat",
         "position": {
-          "x": 20.4375,
-          "y": 3.5,
-          "z": -16.3125
+          "x": 19.5,
+          "y": 6,
+          "z": -20.5
         },
         "clearable": false,
+        "stage": "fruiting",
+        "condition": "healthy",
         "gatherable": false
       },
       {
-        "id": "scn_000727",
+        "id": "scn_001260",
+        "kind": "scenery.herb",
+        "position": {
+          "x": 21.5,
+          "y": 6,
+          "z": -21.5
+        },
+        "clearable": false,
+        "stage": "fruiting",
+        "condition": "healthy",
+        "gatherable": false
+      },
+      {
+        "id": "scn_000724",
         "kind": "scenery.round",
         "position": {
-          "x": -2.5,
-          "y": 1,
-          "z": -18.625
+          "x": 30.375,
+          "y": 5.5,
+          "z": -13.4375
         },
         "clearable": false,
         "stage": "mature",
@@ -3530,116 +3435,103 @@ export const ObservationFixtures: Readonly<Record<string, T.Observation>> = {
         "gatherable": false
       },
       {
-        "id": "scn_000009",
+        "id": "scn_000006",
         "kind": "scenery.landmark",
         "position": {
-          "x": 1.5,
-          "y": 1,
-          "z": 4.5
+          "x": 2.5,
+          "y": 6.5,
+          "z": 1.5
         },
         "clearable": false,
         "gatherable": false
       },
       {
-        "id": "scn_000689",
-        "kind": "scenery.boulder_small",
+        "id": "scn_000743",
+        "kind": "scenery.pine_small",
         "position": {
-          "x": 4.625,
-          "y": 4.5,
-          "z": -23.25
+          "x": 32.375,
+          "y": 5.5,
+          "z": -11.5
         },
         "clearable": false,
+        "stage": "young",
+        "condition": "healthy",
         "gatherable": false
       },
       {
-        "id": "scn_000815",
-        "kind": "scenery.shrub",
+        "id": "scn_000767",
+        "kind": "scenery.round_small",
         "position": {
-          "x": 24.3125,
-          "y": 3.5,
-          "z": -8.5
+          "x": 33.375,
+          "y": 5.5,
+          "z": -7.5
         },
         "clearable": false,
-        "stage": "mature",
+        "stage": "young",
+        "condition": "healthy",
+        "gatherable": false
+      },
+      {
+        "id": "scn_001261",
+        "kind": "scenery.herb",
+        "position": {
+          "x": 22.5,
+          "y": 6,
+          "z": -23.5
+        },
+        "clearable": false,
+        "stage": "fruiting",
         "condition": "healthy",
         "gatherable": false
       }
     ],
     "water": [
       {
+        "bodyId": "wb_inlet_07",
+        "kind": "pool",
+        "levelMm": 3125,
+        "flowing": true,
+        "nearest": {
+          "x": 287,
+          "y": 22,
+          "z": 244
+        },
+        "source": {
+          "bodyId": "wb_inlet_07",
+          "cell": {
+            "x": 287,
+            "y": 22,
+            "z": 244
+          }
+        },
+        "distanceMeters": 2.02,
+        "cellsInRange": 32
+      },
+      {
         "bodyId": "wb_pond",
         "kind": "pool",
-        "levelMm": 375,
-        "flowing": false,
+        "levelMm": 2625,
+        "flowing": true,
         "nearest": {
-          "x": 273,
-          "y": 16,
-          "z": 272
+          "x": 288,
+          "y": 21,
+          "z": 246
         },
-        "distanceMeters": 17.02,
-        "cellsInRange": 16
+        "distanceMeters": 3.05,
+        "cellsInRange": 144
       }
     ],
     "visibleEntities": [
-      {
-        "entityId": "ent_000010",
-        "kind": "flora",
-        "label": "berry bush",
-        "position": {
-          "x": 4.5,
-          "y": 1,
-          "z": -3.5
-        },
-        "distanceMeters": 6.75,
-        "affordances": [
-          "inspect",
-          "gather",
-          "eat"
-        ],
-        "resource": {
-          "resourceType": "food.berry",
-          "fill": "partial"
-        },
-        "gatherable": false,
-        "growth": {
-          "stage": "fruiting"
-        },
-        "plantCondition": "healthy"
-      },
-      {
-        "entityId": "ent_000011",
-        "kind": "flora",
-        "label": "old oak",
-        "position": {
-          "x": -6,
-          "y": 1.5,
-          "z": -8
-        },
-        "distanceMeters": 14.78,
-        "affordances": [
-          "inspect",
-          "gather"
-        ],
-        "resource": {
-          "resourceType": "material.twig",
-          "fill": "full"
-        },
-        "gatherable": false,
-        "growth": {
-          "stage": "mature"
-        },
-        "plantCondition": "healthy"
-      },
       {
         "entityId": "ent_000014",
         "kind": "water",
         "label": "pond",
         "position": {
-          "x": 8,
-          "y": 0.5,
-          "z": 6
+          "x": 17,
+          "y": 3,
+          "z": 7
         },
-        "distanceMeters": 14.78,
+        "distanceMeters": 14.35,
         "affordances": [
           "inspect",
           "drink"
@@ -3650,13 +3542,13 @@ export const ObservationFixtures: Readonly<Record<string, T.Observation>> = {
     "recentEvents": [],
     "environment": {
       "timeOfDay": 0.25,
-      "daylight": 0.00417025,
+      "daylight": 0.00429625,
       "region": "northeast",
       "seasonalCondition": "cool_wet",
       "variables": [
         {
           "variable": "daylight",
-          "value": 0.00417025,
+          "value": 0.00429625,
           "unit": "relative",
           "source": "simulated",
           "freshness": "fresh",
@@ -3664,7 +3556,7 @@ export const ObservationFixtures: Readonly<Record<string, T.Observation>> = {
         },
         {
           "variable": "air_temperature",
-          "value": 14.7,
+          "value": 0.1,
           "unit": "celsius",
           "source": "simulated",
           "freshness": "fresh",
@@ -3672,7 +3564,7 @@ export const ObservationFixtures: Readonly<Record<string, T.Observation>> = {
         },
         {
           "variable": "humidity",
-          "value": 69.5,
+          "value": 68.3,
           "unit": "percent",
           "source": "simulated",
           "freshness": "fresh",
@@ -3688,7 +3580,7 @@ export const ObservationFixtures: Readonly<Record<string, T.Observation>> = {
         },
         {
           "variable": "cloud_cover",
-          "value": 0.539,
+          "value": 0.515,
           "unit": "relative",
           "source": "simulated",
           "freshness": "fresh",
@@ -3708,8 +3600,6 @@ export const ObservationFixtures: Readonly<Record<string, T.Observation>> = {
       {
         "kind": "move_to",
         "targetEntityIds": [
-          "ent_000010",
-          "ent_000011",
           "ent_000014"
         ]
       },
@@ -3989,7 +3879,7 @@ export const ObservationFixtures: Readonly<Record<string, T.Observation>> = {
         "label": "cabin",
         "position": {
           "x": -10.0,
-          "y": 1.0,
+          "y": 6.5,
           "z": 10.5
         },
         "entityId": "ent_000020",
@@ -4056,9 +3946,9 @@ export const ObservationFixtures: Readonly<Record<string, T.Observation>> = {
     "self": {
       "transform": {
         "position": {
-          "x": 8.75,
-          "y": 1,
-          "z": -8.75
+          "x": 16.25,
+          "y": 4.5,
+          "z": -7.25
         },
         "yaw": 0
       },
@@ -4124,9 +4014,9 @@ export const ObservationFixtures: Readonly<Record<string, T.Observation>> = {
       },
       "blockMeters": 0.5,
       "cell": {
-        "x": 273,
-        "y": 18,
-        "z": 238
+        "x": 288,
+        "y": 25,
+        "z": 241
       },
       "placeable": [
         "block.stone"
@@ -4134,260 +4024,8 @@ export const ObservationFixtures: Readonly<Record<string, T.Observation>> = {
       "nearby": [
         {
           "b": {
-            "x": 273,
-            "y": 17,
-            "z": 238
-          },
-          "material": "grass",
-          "groundCondition": "damp"
-        },
-        {
-          "b": {
-            "x": 273,
-            "y": 17,
-            "z": 237
-          },
-          "material": "grass",
-          "groundCondition": "damp"
-        },
-        {
-          "b": {
-            "x": 272,
-            "y": 17,
-            "z": 238
-          },
-          "material": "grass",
-          "groundCondition": "damp"
-        },
-        {
-          "b": {
-            "x": 274,
-            "y": 17,
-            "z": 238
-          },
-          "material": "grass",
-          "groundCondition": "damp"
-        },
-        {
-          "b": {
-            "x": 273,
-            "y": 17,
-            "z": 239
-          },
-          "material": "grass",
-          "groundCondition": "damp"
-        },
-        {
-          "b": {
-            "x": 272,
-            "y": 17,
-            "z": 237
-          },
-          "material": "grass",
-          "groundCondition": "damp"
-        },
-        {
-          "b": {
-            "x": 274,
-            "y": 17,
-            "z": 237
-          },
-          "material": "grass",
-          "groundCondition": "damp"
-        },
-        {
-          "b": {
-            "x": 272,
-            "y": 17,
-            "z": 239
-          },
-          "material": "grass",
-          "groundCondition": "damp"
-        },
-        {
-          "b": {
-            "x": 274,
-            "y": 17,
-            "z": 239
-          },
-          "material": "grass",
-          "groundCondition": "damp"
-        },
-        {
-          "b": {
-            "x": 273,
-            "y": 17,
-            "z": 236
-          },
-          "material": "grass",
-          "groundCondition": "damp"
-        },
-        {
-          "b": {
-            "x": 271,
-            "y": 17,
-            "z": 238
-          },
-          "material": "grass",
-          "groundCondition": "damp"
-        },
-        {
-          "b": {
-            "x": 275,
-            "y": 17,
-            "z": 238
-          },
-          "material": "grass",
-          "groundCondition": "damp"
-        },
-        {
-          "b": {
-            "x": 273,
-            "y": 17,
-            "z": 240
-          },
-          "material": "grass",
-          "groundCondition": "damp"
-        },
-        {
-          "b": {
-            "x": 272,
-            "y": 17,
-            "z": 236
-          },
-          "material": "grass",
-          "groundCondition": "damp"
-        },
-        {
-          "b": {
-            "x": 274,
-            "y": 17,
-            "z": 236
-          },
-          "material": "grass",
-          "groundCondition": "damp"
-        },
-        {
-          "b": {
-            "x": 271,
-            "y": 17,
-            "z": 237
-          },
-          "material": "grass",
-          "groundCondition": "damp"
-        },
-        {
-          "b": {
-            "x": 275,
-            "y": 17,
-            "z": 237
-          },
-          "material": "grass",
-          "groundCondition": "damp"
-        },
-        {
-          "b": {
-            "x": 271,
-            "y": 17,
-            "z": 239
-          },
-          "material": "grass",
-          "groundCondition": "damp"
-        },
-        {
-          "b": {
-            "x": 275,
-            "y": 17,
-            "z": 239
-          },
-          "material": "grass",
-          "groundCondition": "damp"
-        },
-        {
-          "b": {
-            "x": 272,
-            "y": 17,
-            "z": 240
-          },
-          "material": "grass",
-          "groundCondition": "damp"
-        },
-        {
-          "b": {
-            "x": 274,
-            "y": 17,
-            "z": 240
-          },
-          "material": "grass",
-          "groundCondition": "damp"
-        },
-        {
-          "b": {
-            "x": 271,
-            "y": 17,
-            "z": 236
-          },
-          "material": "grass",
-          "groundCondition": "damp"
-        },
-        {
-          "b": {
-            "x": 275,
-            "y": 17,
-            "z": 236
-          },
-          "material": "grass",
-          "groundCondition": "damp"
-        },
-        {
-          "b": {
-            "x": 271,
-            "y": 17,
-            "z": 240
-          },
-          "material": "grass",
-          "groundCondition": "damp"
-        },
-        {
-          "b": {
-            "x": 275,
-            "y": 17,
-            "z": 240
-          },
-          "material": "grass",
-          "groundCondition": "damp"
-        },
-        {
-          "b": {
-            "x": 273,
-            "y": 17,
-            "z": 235
-          },
-          "material": "grass",
-          "groundCondition": "damp"
-        },
-        {
-          "b": {
-            "x": 270,
-            "y": 17,
-            "z": 238
-          },
-          "material": "grass",
-          "groundCondition": "damp"
-        },
-        {
-          "b": {
-            "x": 276,
-            "y": 17,
-            "z": 238
-          },
-          "material": "grass",
-          "groundCondition": "damp"
-        },
-        {
-          "b": {
-            "x": 273,
-            "y": 17,
+            "x": 288,
+            "y": 24,
             "z": 241
           },
           "material": "grass",
@@ -4395,116 +4033,8 @@ export const ObservationFixtures: Readonly<Record<string, T.Observation>> = {
         },
         {
           "b": {
-            "x": 272,
-            "y": 17,
-            "z": 235
-          },
-          "material": "grass",
-          "groundCondition": "damp"
-        },
-        {
-          "b": {
-            "x": 274,
-            "y": 17,
-            "z": 235
-          },
-          "material": "grass",
-          "groundCondition": "damp"
-        },
-        {
-          "b": {
-            "x": 270,
-            "y": 17,
-            "z": 237
-          },
-          "material": "grass",
-          "groundCondition": "damp"
-        },
-        {
-          "b": {
-            "x": 276,
-            "y": 17,
-            "z": 237
-          },
-          "material": "grass",
-          "groundCondition": "damp"
-        },
-        {
-          "b": {
-            "x": 270,
-            "y": 17,
-            "z": 239
-          },
-          "material": "grass",
-          "groundCondition": "damp"
-        },
-        {
-          "b": {
-            "x": 276,
-            "y": 17,
-            "z": 239
-          },
-          "material": "grass",
-          "groundCondition": "damp"
-        },
-        {
-          "b": {
-            "x": 272,
-            "y": 17,
-            "z": 241
-          },
-          "material": "grass",
-          "groundCondition": "damp"
-        },
-        {
-          "b": {
-            "x": 274,
-            "y": 17,
-            "z": 241
-          },
-          "material": "grass",
-          "groundCondition": "damp"
-        },
-        {
-          "b": {
-            "x": 271,
-            "y": 17,
-            "z": 235
-          },
-          "material": "grass",
-          "groundCondition": "damp"
-        },
-        {
-          "b": {
-            "x": 275,
-            "y": 17,
-            "z": 235
-          },
-          "material": "grass",
-          "groundCondition": "damp"
-        },
-        {
-          "b": {
-            "x": 270,
-            "y": 17,
-            "z": 236
-          },
-          "material": "grass",
-          "groundCondition": "damp"
-        },
-        {
-          "b": {
-            "x": 276,
-            "y": 17,
-            "z": 236
-          },
-          "material": "grass",
-          "groundCondition": "damp"
-        },
-        {
-          "b": {
-            "x": 270,
-            "y": 17,
+            "x": 288,
+            "y": 24,
             "z": 240
           },
           "material": "grass",
@@ -4512,8 +4042,17 @@ export const ObservationFixtures: Readonly<Record<string, T.Observation>> = {
         },
         {
           "b": {
-            "x": 276,
-            "y": 17,
+            "x": 289,
+            "y": 24,
+            "z": 241
+          },
+          "material": "grass",
+          "groundCondition": "damp"
+        },
+        {
+          "b": {
+            "x": 289,
+            "y": 24,
             "z": 240
           },
           "material": "grass",
@@ -4521,8 +4060,8 @@ export const ObservationFixtures: Readonly<Record<string, T.Observation>> = {
         },
         {
           "b": {
-            "x": 271,
-            "y": 17,
+            "x": 287,
+            "y": 23,
             "z": 241
           },
           "material": "grass",
@@ -4530,44 +4069,8 @@ export const ObservationFixtures: Readonly<Record<string, T.Observation>> = {
         },
         {
           "b": {
-            "x": 275,
-            "y": 17,
-            "z": 241
-          },
-          "material": "grass",
-          "groundCondition": "damp"
-        },
-        {
-          "b": {
-            "x": 273,
-            "y": 17,
-            "z": 234
-          },
-          "material": "grass",
-          "groundCondition": "damp"
-        },
-        {
-          "b": {
-            "x": 269,
-            "y": 17,
-            "z": 238
-          },
-          "material": "grass",
-          "groundCondition": "damp"
-        },
-        {
-          "b": {
-            "x": 277,
-            "y": 17,
-            "z": 238
-          },
-          "material": "grass",
-          "groundCondition": "damp"
-        },
-        {
-          "b": {
-            "x": 273,
-            "y": 17,
+            "x": 288,
+            "y": 23,
             "z": 242
           },
           "material": "grass",
@@ -4575,62 +4078,17 @@ export const ObservationFixtures: Readonly<Record<string, T.Observation>> = {
         },
         {
           "b": {
-            "x": 272,
-            "y": 17,
-            "z": 234
+            "x": 287,
+            "y": 23,
+            "z": 240
           },
           "material": "grass",
           "groundCondition": "damp"
         },
         {
           "b": {
-            "x": 274,
-            "y": 17,
-            "z": 234
-          },
-          "material": "grass",
-          "groundCondition": "damp"
-        },
-        {
-          "b": {
-            "x": 269,
-            "y": 17,
-            "z": 237
-          },
-          "material": "grass",
-          "groundCondition": "damp"
-        },
-        {
-          "b": {
-            "x": 277,
-            "y": 17,
-            "z": 237
-          },
-          "material": "grass",
-          "groundCondition": "damp"
-        },
-        {
-          "b": {
-            "x": 269,
-            "y": 17,
-            "z": 239
-          },
-          "material": "grass",
-          "groundCondition": "damp"
-        },
-        {
-          "b": {
-            "x": 277,
-            "y": 17,
-            "z": 239
-          },
-          "material": "grass",
-          "groundCondition": "damp"
-        },
-        {
-          "b": {
-            "x": 272,
-            "y": 17,
+            "x": 289,
+            "y": 23,
             "z": 242
           },
           "material": "grass",
@@ -4638,34 +4096,58 @@ export const ObservationFixtures: Readonly<Record<string, T.Observation>> = {
         },
         {
           "b": {
-            "x": 274,
-            "y": 17,
-            "z": 242
+            "x": 290,
+            "y": 24,
+            "z": 241
           },
-          "material": "grass",
-          "groundCondition": "damp"
+          "material": "limestone"
         },
         {
           "b": {
-            "x": 270,
-            "y": 17,
-            "z": 235
-          },
-          "material": "grass",
-          "groundCondition": "damp"
-        },
-        {
-          "b": {
-            "x": 276,
-            "y": 17,
-            "z": 235
+            "x": 288,
+            "y": 25,
+            "z": 239
           },
           "material": "stone"
         },
         {
           "b": {
-            "x": 270,
-            "y": 17,
+            "x": 287,
+            "y": 24,
+            "z": 239
+          },
+          "material": "grass",
+          "groundCondition": "damp"
+        },
+        {
+          "b": {
+            "x": 290,
+            "y": 24,
+            "z": 242
+          },
+          "material": "grass",
+          "groundCondition": "damp"
+        },
+        {
+          "b": {
+            "x": 289,
+            "y": 25,
+            "z": 239
+          },
+          "material": "stone"
+        },
+        {
+          "b": {
+            "x": 290,
+            "y": 25,
+            "z": 240
+          },
+          "material": "stone"
+        },
+        {
+          "b": {
+            "x": 286,
+            "y": 23,
             "z": 241
           },
           "material": "grass",
@@ -4673,8 +4155,305 @@ export const ObservationFixtures: Readonly<Record<string, T.Observation>> = {
         },
         {
           "b": {
-            "x": 276,
-            "y": 17,
+            "x": 288,
+            "y": 23,
+            "z": 243
+          },
+          "material": "grass",
+          "groundCondition": "damp"
+        },
+        {
+          "b": {
+            "x": 286,
+            "y": 23,
+            "z": 240
+          },
+          "material": "grass",
+          "groundCondition": "damp"
+        },
+        {
+          "b": {
+            "x": 289,
+            "y": 23,
+            "z": 243
+          },
+          "material": "grass",
+          "groundCondition": "damp"
+        },
+        {
+          "b": {
+            "x": 287,
+            "y": 22,
+            "z": 242
+          },
+          "material": "grass",
+          "groundCondition": "damp"
+        },
+        {
+          "b": {
+            "x": 286,
+            "y": 24,
+            "z": 239
+          },
+          "material": "grass",
+          "groundCondition": "damp"
+        },
+        {
+          "b": {
+            "x": 290,
+            "y": 24,
+            "z": 243
+          },
+          "material": "grass",
+          "groundCondition": "damp"
+        },
+        {
+          "b": {
+            "x": 290,
+            "y": 25,
+            "z": 239
+          },
+          "material": "stone"
+        },
+        {
+          "b": {
+            "x": 288,
+            "y": 25,
+            "z": 238
+          },
+          "material": "stone"
+        },
+        {
+          "b": {
+            "x": 291,
+            "y": 25,
+            "z": 241
+          },
+          "material": "stone"
+        },
+        {
+          "b": {
+            "x": 287,
+            "y": 24,
+            "z": 238
+          },
+          "material": "grass",
+          "groundCondition": "damp"
+        },
+        {
+          "b": {
+            "x": 291,
+            "y": 24,
+            "z": 242
+          },
+          "material": "grass",
+          "groundCondition": "damp"
+        },
+        {
+          "b": {
+            "x": 289,
+            "y": 25,
+            "z": 238
+          },
+          "material": "stone"
+        },
+        {
+          "b": {
+            "x": 291,
+            "y": 25,
+            "z": 240
+          },
+          "material": "stone"
+        },
+        {
+          "b": {
+            "x": 286,
+            "y": 22,
+            "z": 242
+          },
+          "material": "grass",
+          "groundCondition": "damp"
+        },
+        {
+          "b": {
+            "x": 287,
+            "y": 22,
+            "z": 243
+          },
+          "material": "grass",
+          "groundCondition": "damp"
+        },
+        {
+          "b": {
+            "x": 286,
+            "y": 24,
+            "z": 238
+          },
+          "material": "grass",
+          "groundCondition": "damp"
+        },
+        {
+          "b": {
+            "x": 291,
+            "y": 24,
+            "z": 243
+          },
+          "material": "grass",
+          "groundCondition": "damp"
+        },
+        {
+          "b": {
+            "x": 290,
+            "y": 25,
+            "z": 238
+          },
+          "material": "stone"
+        },
+        {
+          "b": {
+            "x": 291,
+            "y": 25,
+            "z": 239
+          },
+          "material": "stone"
+        },
+        {
+          "b": {
+            "x": 286,
+            "y": 22,
+            "z": 243
+          },
+          "material": "grass",
+          "groundCondition": "damp"
+        },
+        {
+          "b": {
+            "x": 285,
+            "y": 23,
+            "z": 239
+          },
+          "material": "grass"
+        },
+        {
+          "b": {
+            "x": 290,
+            "y": 23,
+            "z": 244
+          },
+          "material": "grass"
+        },
+        {
+          "b": {
+            "x": 285,
+            "y": 22,
+            "z": 242
+          },
+          "material": "grass",
+          "groundCondition": "damp"
+        },
+        {
+          "b": {
+            "x": 288,
+            "y": 25,
+            "z": 237
+          },
+          "material": "stone"
+        },
+        {
+          "b": {
+            "x": 292,
+            "y": 25,
+            "z": 241
+          },
+          "material": "stone"
+        },
+        {
+          "b": {
+            "x": 287,
+            "y": 24,
+            "z": 237
+          },
+          "material": "grass",
+          "groundCondition": "damp"
+        },
+        {
+          "b": {
+            "x": 289,
+            "y": 25,
+            "z": 237
+          },
+          "material": "stone"
+        },
+        {
+          "b": {
+            "x": 292,
+            "y": 25,
+            "z": 240
+          },
+          "material": "stone"
+        },
+        {
+          "b": {
+            "x": 292,
+            "y": 25,
+            "z": 242
+          },
+          "material": "stone"
+        },
+        {
+          "b": {
+            "x": 291,
+            "y": 25,
+            "z": 238
+          },
+          "material": "stone"
+        },
+        {
+          "b": {
+            "x": 285,
+            "y": 22,
+            "z": 243
+          },
+          "material": "grass",
+          "groundCondition": "damp"
+        },
+        {
+          "b": {
+            "x": 286,
+            "y": 24,
+            "z": 237
+          },
+          "material": "grass",
+          "groundCondition": "damp"
+        },
+        {
+          "b": {
+            "x": 290,
+            "y": 25,
+            "z": 237
+          },
+          "material": "stone"
+        },
+        {
+          "b": {
+            "x": 292,
+            "y": 25,
+            "z": 239
+          },
+          "material": "stone"
+        },
+        {
+          "b": {
+            "x": 292,
+            "y": 25,
+            "z": 243
+          },
+          "material": "stone"
+        },
+        {
+          "b": {
+            "x": 284,
+            "y": 22,
             "z": 241
           },
           "material": "grass",
@@ -4682,27 +4461,36 @@ export const ObservationFixtures: Readonly<Record<string, T.Observation>> = {
         },
         {
           "b": {
-            "x": 271,
-            "y": 17,
-            "z": 234
+            "x": 284,
+            "y": 23,
+            "z": 239
           },
           "material": "grass",
           "groundCondition": "damp"
         },
         {
           "b": {
-            "x": 275,
-            "y": 17,
-            "z": 234
+            "x": 290,
+            "y": 23,
+            "z": 245
           },
           "material": "grass",
           "groundCondition": "damp"
         },
         {
           "b": {
-            "x": 269,
-            "y": 17,
-            "z": 236
+            "x": 284,
+            "y": 22,
+            "z": 240
+          },
+          "material": "grass",
+          "groundCondition": "damp"
+        },
+        {
+          "b": {
+            "x": 284,
+            "y": 22,
+            "z": 242
           },
           "material": "grass",
           "groundCondition": "damp"
@@ -4710,95 +4498,95 @@ export const ObservationFixtures: Readonly<Record<string, T.Observation>> = {
       ],
       "nearest": [
         {
+          "material": "dirt",
+          "b": {
+            "x": 287,
+            "y": 21,
+            "z": 246
+          }
+        },
+        {
           "material": "grass",
           "b": {
-            "x": 273,
-            "y": 17,
-            "z": 238
+            "x": 288,
+            "y": 24,
+            "z": 241
           }
         },
         {
           "material": "gravel",
           "b": {
-            "x": 296,
-            "y": 20,
-            "z": 233
-          }
-        },
-        {
-          "material": "grey_clay",
-          "b": {
-            "x": 273,
-            "y": 18,
-            "z": 221
+            "x": 288,
+            "y": 26,
+            "z": 225
           }
         },
         {
           "material": "limestone",
           "b": {
-            "x": 267,
-            "y": 21,
-            "z": 211
+            "x": 290,
+            "y": 24,
+            "z": 241
           }
         },
         {
           "material": "loam",
           "b": {
-            "x": 296,
-            "y": 21,
-            "z": 233
+            "x": 290,
+            "y": 22,
+            "z": 245
           }
         },
         {
           "material": "meadow_grass",
           "b": {
-            "x": 271,
-            "y": 16,
-            "z": 268
+            "x": 287,
+            "y": 21,
+            "z": 252
           }
         },
         {
           "material": "path",
           "b": {
-            "x": 263,
-            "y": 17,
-            "z": 238
+            "x": 287,
+            "y": 22,
+            "z": 246
           }
         },
         {
-          "material": "peat",
+          "material": "pond_bed",
           "b": {
-            "x": 273,
-            "y": 19,
-            "z": 221
+            "x": 288,
+            "y": 21,
+            "z": 245
+          }
+        },
+        {
+          "material": "sand",
+          "b": {
+            "x": 287,
+            "y": 21,
+            "z": 260
           }
         },
         {
           "material": "stone",
           "b": {
-            "x": 276,
-            "y": 17,
-            "z": 235
-          }
-        },
-        {
-          "material": "tilled_soil",
-          "b": {
-            "x": 265,
-            "y": 16,
-            "z": 272
+            "x": 288,
+            "y": 25,
+            "z": 239
           }
         }
       ]
     },
     "scenery": [
       {
-        "id": "scn_000859",
-        "kind": "scenery.round",
+        "id": "scn_001309",
+        "kind": "scenery.oak",
         "position": {
-          "x": 17.625,
-          "y": 1,
-          "z": -3.375
+          "x": 26,
+          "y": 5.5,
+          "z": -13
         },
         "clearable": false,
         "stage": "mature",
@@ -4806,34 +4594,49 @@ export const ObservationFixtures: Readonly<Record<string, T.Observation>> = {
         "gatherable": false
       },
       {
-        "id": "scn_000010",
+        "id": "scn_000007",
         "kind": "scenery.landmark",
         "position": {
-          "x": 3.5,
-          "y": 1,
-          "z": 2.5
+          "x": 5.5,
+          "y": 6.5,
+          "z": 0.5
         },
         "clearable": false,
         "gatherable": false
       },
       {
-        "id": "scn_000741",
-        "kind": "scenery.boulder",
+        "id": "scn_001257",
+        "kind": "scenery.wheat",
         "position": {
-          "x": 20.4375,
-          "y": 3.5,
-          "z": -16.3125
+          "x": 19.5,
+          "y": 6,
+          "z": -20.5
         },
         "clearable": false,
+        "stage": "fruiting",
+        "condition": "healthy",
         "gatherable": false
       },
       {
-        "id": "scn_000727",
+        "id": "scn_001260",
+        "kind": "scenery.herb",
+        "position": {
+          "x": 21.5,
+          "y": 6,
+          "z": -21.5
+        },
+        "clearable": false,
+        "stage": "fruiting",
+        "condition": "healthy",
+        "gatherable": false
+      },
+      {
+        "id": "scn_000724",
         "kind": "scenery.round",
         "position": {
-          "x": -2.5,
-          "y": 1,
-          "z": -18.625
+          "x": 30.375,
+          "y": 5.5,
+          "z": -13.4375
         },
         "clearable": false,
         "stage": "mature",
@@ -4841,116 +4644,103 @@ export const ObservationFixtures: Readonly<Record<string, T.Observation>> = {
         "gatherable": false
       },
       {
-        "id": "scn_000009",
+        "id": "scn_000006",
         "kind": "scenery.landmark",
         "position": {
-          "x": 1.5,
-          "y": 1,
-          "z": 4.5
+          "x": 2.5,
+          "y": 6.5,
+          "z": 1.5
         },
         "clearable": false,
         "gatherable": false
       },
       {
-        "id": "scn_000689",
-        "kind": "scenery.boulder_small",
+        "id": "scn_000743",
+        "kind": "scenery.pine_small",
         "position": {
-          "x": 4.625,
-          "y": 4.5,
-          "z": -23.25
+          "x": 32.375,
+          "y": 5.5,
+          "z": -11.5
         },
         "clearable": false,
+        "stage": "young",
+        "condition": "healthy",
         "gatherable": false
       },
       {
-        "id": "scn_000815",
-        "kind": "scenery.shrub",
+        "id": "scn_000767",
+        "kind": "scenery.round_small",
         "position": {
-          "x": 24.3125,
-          "y": 3.5,
-          "z": -8.5
+          "x": 33.375,
+          "y": 5.5,
+          "z": -7.5
         },
         "clearable": false,
-        "stage": "mature",
+        "stage": "young",
+        "condition": "healthy",
+        "gatherable": false
+      },
+      {
+        "id": "scn_001261",
+        "kind": "scenery.herb",
+        "position": {
+          "x": 22.5,
+          "y": 6,
+          "z": -23.5
+        },
+        "clearable": false,
+        "stage": "fruiting",
         "condition": "healthy",
         "gatherable": false
       }
     ],
     "water": [
       {
+        "bodyId": "wb_inlet_07",
+        "kind": "pool",
+        "levelMm": 3125,
+        "flowing": true,
+        "nearest": {
+          "x": 287,
+          "y": 22,
+          "z": 244
+        },
+        "source": {
+          "bodyId": "wb_inlet_07",
+          "cell": {
+            "x": 287,
+            "y": 22,
+            "z": 244
+          }
+        },
+        "distanceMeters": 2.02,
+        "cellsInRange": 32
+      },
+      {
         "bodyId": "wb_pond",
         "kind": "pool",
-        "levelMm": 375,
-        "flowing": false,
+        "levelMm": 2625,
+        "flowing": true,
         "nearest": {
-          "x": 273,
-          "y": 16,
-          "z": 272
+          "x": 288,
+          "y": 21,
+          "z": 246
         },
-        "distanceMeters": 17.02,
-        "cellsInRange": 16
+        "distanceMeters": 3.05,
+        "cellsInRange": 144
       }
     ],
     "visibleEntities": [
-      {
-        "entityId": "ent_000010",
-        "kind": "flora",
-        "label": "berry bush",
-        "position": {
-          "x": 4.5,
-          "y": 1,
-          "z": -3.5
-        },
-        "distanceMeters": 6.75,
-        "affordances": [
-          "inspect",
-          "gather",
-          "eat"
-        ],
-        "resource": {
-          "resourceType": "food.berry",
-          "fill": "partial"
-        },
-        "gatherable": false,
-        "growth": {
-          "stage": "fruiting"
-        },
-        "plantCondition": "healthy"
-      },
-      {
-        "entityId": "ent_000011",
-        "kind": "flora",
-        "label": "old oak",
-        "position": {
-          "x": -6,
-          "y": 1.5,
-          "z": -8
-        },
-        "distanceMeters": 14.78,
-        "affordances": [
-          "inspect",
-          "gather"
-        ],
-        "resource": {
-          "resourceType": "material.twig",
-          "fill": "full"
-        },
-        "gatherable": false,
-        "growth": {
-          "stage": "mature"
-        },
-        "plantCondition": "healthy"
-      },
       {
         "entityId": "ent_000014",
         "kind": "water",
         "label": "pond",
         "position": {
-          "x": 8,
-          "y": 0.5,
-          "z": 6
+          "x": 17,
+          "y": 3,
+          "z": 7
         },
-        "distanceMeters": 14.78,
+        "distanceMeters": 14.35,
         "affordances": [
           "inspect",
           "drink"
@@ -4961,13 +4751,13 @@ export const ObservationFixtures: Readonly<Record<string, T.Observation>> = {
     "recentEvents": [],
     "environment": {
       "timeOfDay": 0.2501388888888889,
-      "daylight": 0.004766,
+      "daylight": 0.00491,
       "region": "northeast",
       "seasonalCondition": "cool_wet",
       "variables": [
         {
           "variable": "daylight",
-          "value": 0.004766,
+          "value": 0.00491,
           "unit": "relative",
           "source": "simulated",
           "freshness": "fresh",
@@ -4975,7 +4765,7 @@ export const ObservationFixtures: Readonly<Record<string, T.Observation>> = {
         },
         {
           "variable": "air_temperature",
-          "value": 14.7,
+          "value": 0.1,
           "unit": "celsius",
           "source": "simulated",
           "freshness": "fresh",
@@ -4983,7 +4773,7 @@ export const ObservationFixtures: Readonly<Record<string, T.Observation>> = {
         },
         {
           "variable": "humidity",
-          "value": 69.5,
+          "value": 68.3,
           "unit": "percent",
           "source": "simulated",
           "freshness": "fresh",
@@ -4999,7 +4789,7 @@ export const ObservationFixtures: Readonly<Record<string, T.Observation>> = {
         },
         {
           "variable": "cloud_cover",
-          "value": 0.539,
+          "value": 0.515,
           "unit": "relative",
           "source": "simulated",
           "freshness": "fresh",
@@ -5019,8 +4809,6 @@ export const ObservationFixtures: Readonly<Record<string, T.Observation>> = {
       {
         "kind": "move_to",
         "targetEntityIds": [
-          "ent_000010",
-          "ent_000011",
           "ent_000014"
         ]
       },
@@ -5244,7 +5032,7 @@ export const StreamMessageFixtures: Readonly<Record<string, T.StreamMessage>> = 
   "heartbeat": {
     "blocks": {
       "revision": 0,
-      "fingerprint": "7151226c4d8ae6a6"
+      "fingerprint": "cde00b283b8974f4"
     },
     "type": "heartbeat",
     "serverUnixMillis": 1796637602000,
@@ -5416,9 +5204,9 @@ export const WorldEventFixtures: Readonly<Record<string, T.WorldEvent>> = {
       "changes": [
         {
           "b": {
-            "x": 273,
-            "y": 18,
-            "z": 237
+            "x": 288,
+            "y": 25,
+            "z": 240
           },
           "from": "air",
           "to": "stone",
@@ -5427,8 +5215,8 @@ export const WorldEventFixtures: Readonly<Record<string, T.WorldEvent>> = {
       ],
       "chunks": [
         {
-          "c": 1489,
-          "fingerprint": "9d5b0e1aa5178dc8"
+          "c": 1522,
+          "fingerprint": "41c80eaae605b601"
         }
       ],
       "scenery": [],
@@ -5455,9 +5243,9 @@ export const WorldEventFixtures: Readonly<Record<string, T.WorldEvent>> = {
       "changes": [
         {
           "b": {
-            "x": 276,
-            "y": 18,
-            "z": 235
+            "x": 290,
+            "y": 25,
+            "z": 241
           },
           "from": "stone",
           "to": "air",
@@ -5466,8 +5254,8 @@ export const WorldEventFixtures: Readonly<Record<string, T.WorldEvent>> = {
       ],
       "chunks": [
         {
-          "c": 1489,
-          "fingerprint": "19fbc40a60356c8c"
+          "c": 1522,
+          "fingerprint": "8979cce67b4cbb11"
         }
       ],
       "scenery": [],
@@ -14384,7 +14172,7 @@ export const WorldSnapshotFixtures: Readonly<Record<string, T.WorldSnapshot>> = 
     "eventCursor": 41,
     "blocks": {
       "revision": 0,
-      "fingerprint": "7151226c4d8ae6a6"
+      "fingerprint": "cde00b283b8974f4"
     },
     "entities": [
       {
@@ -14394,7 +14182,7 @@ export const WorldSnapshotFixtures: Readonly<Record<string, T.WorldSnapshot>> = 
         "transform": {
           "position": {
             "x": 0.5,
-            "y": 1.0,
+            "y": 6.5,
             "z": 2.5
           },
           "yaw": 0.0
@@ -14431,9 +14219,9 @@ export const WorldSnapshotFixtures: Readonly<Record<string, T.WorldSnapshot>> = 
         "assetId": "flora.berry_bush",
         "transform": {
           "position": {
-            "x": 4.5,
-            "y": 1.0,
-            "z": -3.5
+            "x": 12.5,
+            "y": 3.5,
+            "z": 15.5
           },
           "yaw": 1.5707963
         },
@@ -14460,9 +14248,9 @@ export const WorldSnapshotFixtures: Readonly<Record<string, T.WorldSnapshot>> = 
         "assetId": "flora.oak_tree.large",
         "transform": {
           "position": {
-            "x": -6.0,
-            "y": 1.5,
-            "z": -8.0
+            "x": -10.0,
+            "y": 5.5,
+            "z": -10.0
           },
           "yaw": 0.0
         },
@@ -14488,9 +14276,9 @@ export const WorldSnapshotFixtures: Readonly<Record<string, T.WorldSnapshot>> = 
         "assetId": "water.pond.small",
         "transform": {
           "position": {
-            "x": 8.0,
-            "y": 0.5,
-            "z": 6.0
+            "x": 17.0,
+            "y": 3.0,
+            "z": 7.0
           },
           "yaw": 0.0
         },
@@ -14508,7 +14296,7 @@ export const WorldSnapshotFixtures: Readonly<Record<string, T.WorldSnapshot>> = 
         "transform": {
           "position": {
             "x": -10.0,
-            "y": 1.0,
+            "y": 6.5,
             "z": 10.5
           },
           "yaw": 3.1415926
@@ -14522,7 +14310,7 @@ export const WorldSnapshotFixtures: Readonly<Record<string, T.WorldSnapshot>> = 
         "construction": {
           "anchor": {
             "x": 232,
-            "y": 18,
+            "y": 29,
             "z": 272
           },
           "footprint": {
@@ -14540,9 +14328,9 @@ export const WorldSnapshotFixtures: Readonly<Record<string, T.WorldSnapshot>> = 
         "assetId": "flora.carrot",
         "transform": {
           "position": {
-            "x": 2.5,
-            "y": 1.0,
-            "z": 9.5
+            "x": 3.25,
+            "y": 5.5,
+            "z": 9.25
           },
           "yaw": 0.0
         },
@@ -14671,8 +14459,8 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
             "assetId": "creature.prototype",
             "transform": {
               "position": {
-                "x": 0.5,
-                "y": 1.0,
+                "x": 6.5,
+                "y": 6.0,
                 "z": 2.5
               },
               "yaw": 0.0
@@ -14709,9 +14497,9 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
             "assetId": "flora.berry_bush",
             "transform": {
               "position": {
-                "x": 4.5,
-                "y": 1.0,
-                "z": -3.5
+                "x": 12.5,
+                "y": 3.5,
+                "z": 15.5
               },
               "yaw": 1.5707963
             },
@@ -14738,9 +14526,9 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
             "assetId": "flora.oak_tree.large",
             "transform": {
               "position": {
-                "x": -6.0,
-                "y": 1.5,
-                "z": -8.0
+                "x": -10.0,
+                "y": 5.5,
+                "z": -10.0
               },
               "yaw": 0.0
             },
@@ -14766,9 +14554,9 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
             "assetId": "water.pond.small",
             "transform": {
               "position": {
-                "x": 8.0,
-                "y": 0.5,
-                "z": 6.0
+                "x": 17.0,
+                "y": 3.0,
+                "z": 7.0
               },
               "yaw": 0.0
             },
@@ -14786,7 +14574,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
             "transform": {
               "position": {
                 "x": -10.0,
-                "y": 1.0,
+                "y": 6.5,
                 "z": 10.5
               },
               "yaw": 3.1415926
@@ -14800,7 +14588,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
             "construction": {
               "anchor": {
                 "x": 232,
-                "y": 18,
+                "y": 29,
                 "z": 272
               },
               "footprint": {
@@ -14818,9 +14606,9 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
             "assetId": "flora.carrot",
             "transform": {
               "position": {
-                "x": 2.5,
-                "y": 1.0,
-                "z": 9.5
+                "x": 3.25,
+                "y": 5.5,
+                "z": 9.25
               },
               "yaw": 0.0
             },
@@ -14867,7 +14655,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
         },
         "blocks": {
           "revision": 0,
-          "fingerprint": "7151226c4d8ae6a6"
+          "fingerprint": "cde00b283b8974f4"
         }
       }
     },
@@ -14880,7 +14668,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
       "eventCursor": 41,
       "blocks": {
         "revision": 0,
-        "fingerprint": "7151226c4d8ae6a6"
+        "fingerprint": "cde00b283b8974f4"
       }
     },
     {
@@ -14892,7 +14680,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
       "eventCursor": 41,
       "blocks": {
         "revision": 0,
-        "fingerprint": "7151226c4d8ae6a6"
+        "fingerprint": "cde00b283b8974f4"
       }
     },
     {
@@ -14904,7 +14692,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
       "eventCursor": 41,
       "blocks": {
         "revision": 0,
-        "fingerprint": "7151226c4d8ae6a6"
+        "fingerprint": "cde00b283b8974f4"
       }
     },
     {
@@ -14916,7 +14704,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
       "eventCursor": 41,
       "blocks": {
         "revision": 0,
-        "fingerprint": "7151226c4d8ae6a6"
+        "fingerprint": "cde00b283b8974f4"
       }
     },
     {
@@ -14928,7 +14716,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
       "eventCursor": 41,
       "blocks": {
         "revision": 0,
-        "fingerprint": "7151226c4d8ae6a6"
+        "fingerprint": "cde00b283b8974f4"
       }
     },
     {
@@ -14940,7 +14728,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
       "eventCursor": 41,
       "blocks": {
         "revision": 0,
-        "fingerprint": "7151226c4d8ae6a6"
+        "fingerprint": "cde00b283b8974f4"
       }
     },
     {
@@ -14952,7 +14740,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
       "eventCursor": 41,
       "blocks": {
         "revision": 0,
-        "fingerprint": "7151226c4d8ae6a6"
+        "fingerprint": "cde00b283b8974f4"
       }
     },
     {
@@ -14964,7 +14752,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
       "eventCursor": 41,
       "blocks": {
         "revision": 0,
-        "fingerprint": "7151226c4d8ae6a6"
+        "fingerprint": "cde00b283b8974f4"
       }
     },
     {
@@ -14976,7 +14764,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
       "eventCursor": 41,
       "blocks": {
         "revision": 0,
-        "fingerprint": "7151226c4d8ae6a6"
+        "fingerprint": "cde00b283b8974f4"
       }
     },
     {
@@ -14988,7 +14776,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
       "eventCursor": 41,
       "blocks": {
         "revision": 0,
-        "fingerprint": "7151226c4d8ae6a6"
+        "fingerprint": "cde00b283b8974f4"
       }
     },
     {
@@ -15000,7 +14788,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
       "eventCursor": 41,
       "blocks": {
         "revision": 0,
-        "fingerprint": "7151226c4d8ae6a6"
+        "fingerprint": "cde00b283b8974f4"
       }
     },
     {
@@ -15012,7 +14800,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
       "eventCursor": 41,
       "blocks": {
         "revision": 0,
-        "fingerprint": "7151226c4d8ae6a6"
+        "fingerprint": "cde00b283b8974f4"
       }
     },
     {
@@ -15024,7 +14812,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
       "eventCursor": 41,
       "blocks": {
         "revision": 0,
-        "fingerprint": "7151226c4d8ae6a6"
+        "fingerprint": "cde00b283b8974f4"
       }
     },
     {
@@ -15036,7 +14824,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
       "eventCursor": 41,
       "blocks": {
         "revision": 0,
-        "fingerprint": "7151226c4d8ae6a6"
+        "fingerprint": "cde00b283b8974f4"
       }
     },
     {
@@ -15048,7 +14836,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
       "eventCursor": 41,
       "blocks": {
         "revision": 0,
-        "fingerprint": "7151226c4d8ae6a6"
+        "fingerprint": "cde00b283b8974f4"
       }
     },
     {
@@ -15060,7 +14848,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
       "eventCursor": 41,
       "blocks": {
         "revision": 0,
-        "fingerprint": "7151226c4d8ae6a6"
+        "fingerprint": "cde00b283b8974f4"
       }
     },
     {
@@ -15072,7 +14860,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
       "eventCursor": 41,
       "blocks": {
         "revision": 0,
-        "fingerprint": "7151226c4d8ae6a6"
+        "fingerprint": "cde00b283b8974f4"
       }
     },
     {
@@ -15084,7 +14872,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
       "eventCursor": 41,
       "blocks": {
         "revision": 0,
-        "fingerprint": "7151226c4d8ae6a6"
+        "fingerprint": "cde00b283b8974f4"
       }
     },
     {
@@ -15096,7 +14884,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
       "eventCursor": 41,
       "blocks": {
         "revision": 0,
-        "fingerprint": "7151226c4d8ae6a6"
+        "fingerprint": "cde00b283b8974f4"
       }
     },
     {
@@ -15108,7 +14896,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
       "eventCursor": 41,
       "blocks": {
         "revision": 0,
-        "fingerprint": "7151226c4d8ae6a6"
+        "fingerprint": "cde00b283b8974f4"
       }
     },
     {
@@ -15120,7 +14908,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
       "eventCursor": 41,
       "blocks": {
         "revision": 0,
-        "fingerprint": "7151226c4d8ae6a6"
+        "fingerprint": "cde00b283b8974f4"
       }
     },
     {
@@ -15132,7 +14920,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
       "eventCursor": 41,
       "blocks": {
         "revision": 0,
-        "fingerprint": "7151226c4d8ae6a6"
+        "fingerprint": "cde00b283b8974f4"
       }
     },
     {
@@ -15144,7 +14932,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
       "eventCursor": 41,
       "blocks": {
         "revision": 0,
-        "fingerprint": "7151226c4d8ae6a6"
+        "fingerprint": "cde00b283b8974f4"
       }
     },
     {
@@ -15156,7 +14944,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
       "eventCursor": 41,
       "blocks": {
         "revision": 0,
-        "fingerprint": "7151226c4d8ae6a6"
+        "fingerprint": "cde00b283b8974f4"
       }
     },
     {
@@ -15168,7 +14956,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
       "eventCursor": 41,
       "blocks": {
         "revision": 0,
-        "fingerprint": "7151226c4d8ae6a6"
+        "fingerprint": "cde00b283b8974f4"
       }
     },
     {
@@ -15180,7 +14968,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
       "eventCursor": 41,
       "blocks": {
         "revision": 0,
-        "fingerprint": "7151226c4d8ae6a6"
+        "fingerprint": "cde00b283b8974f4"
       }
     },
     {
@@ -15192,7 +14980,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
       "eventCursor": 41,
       "blocks": {
         "revision": 0,
-        "fingerprint": "7151226c4d8ae6a6"
+        "fingerprint": "cde00b283b8974f4"
       }
     },
     {
@@ -15204,7 +14992,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
       "eventCursor": 41,
       "blocks": {
         "revision": 0,
-        "fingerprint": "7151226c4d8ae6a6"
+        "fingerprint": "cde00b283b8974f4"
       }
     },
     {
@@ -15216,7 +15004,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
       "eventCursor": 41,
       "blocks": {
         "revision": 0,
-        "fingerprint": "7151226c4d8ae6a6"
+        "fingerprint": "cde00b283b8974f4"
       }
     },
     {
@@ -15250,7 +15038,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
       "eventCursor": 42,
       "blocks": {
         "revision": 0,
-        "fingerprint": "7151226c4d8ae6a6"
+        "fingerprint": "cde00b283b8974f4"
       }
     },
     {
@@ -15294,9 +15082,9 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
           "changes": [
             {
               "b": {
-                "x": 419,
+                "x": 393,
                 "y": 26,
-                "z": 202
+                "z": 168
               },
               "from": "pond_bed",
               "to": "air",
@@ -15305,8 +15093,8 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
           ],
           "chunks": [
             {
-              "c": 1434,
-              "fingerprint": "0f0b86d46a8824cb"
+              "c": 1368,
+              "fingerprint": "8820280dbecea812"
             }
           ],
           "scenery": [],
@@ -15370,7 +15158,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
       "eventCursor": 46,
       "blocks": {
         "revision": 44,
-        "fingerprint": "98980d3537019149"
+        "fingerprint": "68e31cf8c9323b9c"
       }
     },
     {
@@ -15388,9 +15176,9 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
           "changes": [
             {
               "b": {
-                "x": 419,
+                "x": 393,
                 "y": 26,
-                "z": 202
+                "z": 168
               },
               "from": "air",
               "to": "water",
@@ -15399,9 +15187,9 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
             },
             {
               "b": {
-                "x": 419,
+                "x": 393,
                 "y": 25,
-                "z": 202
+                "z": 168
               },
               "from": "dirt",
               "to": "dirt",
@@ -15410,8 +15198,8 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
           ],
           "chunks": [
             {
-              "c": 1434,
-              "fingerprint": "bc43562c63895457"
+              "c": 1368,
+              "fingerprint": "f3f8ac222062515e"
             }
           ],
           "scenery": [],
@@ -15425,85 +15213,63 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
                   "y": 25,
                   "z": 154
                 },
-                "levelMm": 5875,
-                "volumeLiters": 750375,
+                "levelMm": 5602,
+                "volumeLiters": 623000,
                 "falls": [
                   {
                     "at": {
-                      "x": 419,
+                      "x": 425,
                       "y": 26,
-                      "z": 202
+                      "z": 166
                     },
-                    "to": "wb_river_03"
+                    "to": "wb_river_08"
                   },
                   {
                     "at": {
-                      "x": 419,
-                      "y": 27,
-                      "z": 202
+                      "x": 425,
+                      "y": 26,
+                      "z": 167
                     },
-                    "to": "wb_river_03"
+                    "to": "wb_river_08"
                   },
                   {
                     "at": {
-                      "x": 418,
-                      "y": 27,
-                      "z": 203
+                      "x": 425,
+                      "y": 26,
+                      "z": 168
                     },
-                    "to": "wb_river_03"
+                    "to": "wb_river_08"
                   },
                   {
                     "at": {
-                      "x": 419,
-                      "y": 27,
-                      "z": 203
+                      "x": 425,
+                      "y": 26,
+                      "z": 169
                     },
-                    "to": "wb_river_03"
+                    "to": "wb_river_08"
                   },
                   {
                     "at": {
-                      "x": 417,
-                      "y": 27,
-                      "z": 204
+                      "x": 425,
+                      "y": 26,
+                      "z": 170
                     },
-                    "to": "wb_river_03"
+                    "to": "wb_river_08"
                   },
                   {
                     "at": {
-                      "x": 417,
-                      "y": 27,
-                      "z": 205
+                      "x": 425,
+                      "y": 26,
+                      "z": 171
                     },
-                    "to": "wb_river_03"
-                  },
-                  {
-                    "at": {
-                      "x": 417,
-                      "y": 27,
-                      "z": 206
-                    },
-                    "to": "wb_river_03"
-                  },
-                  {
-                    "at": {
-                      "x": 416,
-                      "y": 27,
-                      "z": 207
-                    },
-                    "to": "wb_river_03"
-                  },
-                  {
-                    "at": {
-                      "x": 417,
-                      "y": 27,
-                      "z": 207
-                    },
-                    "to": "wb_river_03"
+                    "to": "wb_river_08"
                   }
                 ]
               }
             ],
-            "removed": []
+            "removed": [
+              "wb_river_11"
+            ]
           }
         }
       }
@@ -15533,80 +15299,101 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
                   "y": 25,
                   "z": 154
                 },
-                "levelMm": 5868,
-                "volumeLiters": 744325,
+                "levelMm": 5598,
+                "volumeLiters": 619450,
                 "falls": [
                   {
                     "at": {
-                      "x": 419,
+                      "x": 425,
                       "y": 26,
-                      "z": 202
+                      "z": 166
                     },
-                    "to": "wb_river_03"
+                    "to": "wb_river_08"
                   },
                   {
                     "at": {
-                      "x": 419,
-                      "y": 27,
-                      "z": 202
+                      "x": 425,
+                      "y": 26,
+                      "z": 167
                     },
-                    "to": "wb_river_03"
+                    "to": "wb_river_08"
                   },
                   {
                     "at": {
-                      "x": 418,
-                      "y": 27,
-                      "z": 203
+                      "x": 425,
+                      "y": 26,
+                      "z": 168
                     },
-                    "to": "wb_river_03"
+                    "to": "wb_river_08"
                   },
                   {
                     "at": {
-                      "x": 419,
-                      "y": 27,
-                      "z": 203
+                      "x": 425,
+                      "y": 26,
+                      "z": 169
                     },
-                    "to": "wb_river_03"
+                    "to": "wb_river_08"
                   },
                   {
                     "at": {
-                      "x": 417,
-                      "y": 27,
-                      "z": 204
+                      "x": 425,
+                      "y": 26,
+                      "z": 170
                     },
-                    "to": "wb_river_03"
+                    "to": "wb_river_08"
                   },
                   {
                     "at": {
-                      "x": 417,
-                      "y": 27,
-                      "z": 205
+                      "x": 425,
+                      "y": 26,
+                      "z": 171
                     },
-                    "to": "wb_river_03"
+                    "to": "wb_river_08"
+                  }
+                ]
+              },
+              {
+                "id": "wb_river_08",
+                "kind": "pool",
+                "anchor": {
+                  "x": 428,
+                  "y": 22,
+                  "z": 166
+                },
+                "levelMm": 3662,
+                "volumeLiters": 20000,
+                "falls": [
+                  {
+                    "at": {
+                      "x": 434,
+                      "y": 23,
+                      "z": 187
+                    },
+                    "to": "wb_river_07"
                   },
                   {
                     "at": {
-                      "x": 417,
-                      "y": 27,
-                      "z": 206
+                      "x": 435,
+                      "y": 23,
+                      "z": 187
                     },
-                    "to": "wb_river_03"
+                    "to": "wb_river_07"
                   },
                   {
                     "at": {
-                      "x": 416,
-                      "y": 27,
-                      "z": 207
+                      "x": 436,
+                      "y": 23,
+                      "z": 187
                     },
-                    "to": "wb_river_03"
+                    "to": "wb_river_07"
                   },
                   {
                     "at": {
-                      "x": 417,
-                      "y": 27,
-                      "z": 207
+                      "x": 437,
+                      "y": 23,
+                      "z": 187
                     },
-                    "to": "wb_river_03"
+                    "to": "wb_river_07"
                   }
                 ]
               }
@@ -15641,80 +15428,101 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
                   "y": 25,
                   "z": 154
                 },
-                "levelMm": 5860,
-                "volumeLiters": 738275,
+                "levelMm": 5593,
+                "volumeLiters": 615900,
                 "falls": [
                   {
                     "at": {
-                      "x": 419,
+                      "x": 425,
                       "y": 26,
-                      "z": 202
+                      "z": 166
                     },
-                    "to": "wb_river_03"
+                    "to": "wb_river_08"
                   },
                   {
                     "at": {
-                      "x": 419,
-                      "y": 27,
-                      "z": 202
+                      "x": 425,
+                      "y": 26,
+                      "z": 167
                     },
-                    "to": "wb_river_03"
+                    "to": "wb_river_08"
                   },
                   {
                     "at": {
-                      "x": 418,
-                      "y": 27,
-                      "z": 203
+                      "x": 425,
+                      "y": 26,
+                      "z": 168
                     },
-                    "to": "wb_river_03"
+                    "to": "wb_river_08"
                   },
                   {
                     "at": {
-                      "x": 419,
-                      "y": 27,
-                      "z": 203
+                      "x": 425,
+                      "y": 26,
+                      "z": 169
                     },
-                    "to": "wb_river_03"
+                    "to": "wb_river_08"
                   },
                   {
                     "at": {
-                      "x": 417,
-                      "y": 27,
-                      "z": 204
+                      "x": 425,
+                      "y": 26,
+                      "z": 170
                     },
-                    "to": "wb_river_03"
+                    "to": "wb_river_08"
                   },
                   {
                     "at": {
-                      "x": 417,
-                      "y": 27,
-                      "z": 205
+                      "x": 425,
+                      "y": 26,
+                      "z": 171
                     },
-                    "to": "wb_river_03"
+                    "to": "wb_river_08"
+                  }
+                ]
+              },
+              {
+                "id": "wb_river_08",
+                "kind": "pool",
+                "anchor": {
+                  "x": 428,
+                  "y": 22,
+                  "z": 166
+                },
+                "levelMm": 3699,
+                "volumeLiters": 21250,
+                "falls": [
+                  {
+                    "at": {
+                      "x": 434,
+                      "y": 23,
+                      "z": 187
+                    },
+                    "to": "wb_river_07"
                   },
                   {
                     "at": {
-                      "x": 417,
-                      "y": 27,
-                      "z": 206
+                      "x": 435,
+                      "y": 23,
+                      "z": 187
                     },
-                    "to": "wb_river_03"
+                    "to": "wb_river_07"
                   },
                   {
                     "at": {
-                      "x": 416,
-                      "y": 27,
-                      "z": 207
+                      "x": 436,
+                      "y": 23,
+                      "z": 187
                     },
-                    "to": "wb_river_03"
+                    "to": "wb_river_07"
                   },
                   {
                     "at": {
-                      "x": 417,
-                      "y": 27,
-                      "z": 207
+                      "x": 437,
+                      "y": 23,
+                      "z": 187
                     },
-                    "to": "wb_river_03"
+                    "to": "wb_river_07"
                   }
                 ]
               }
@@ -15733,7 +15541,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
       "eventCursor": 49,
       "blocks": {
         "revision": 49,
-        "fingerprint": "6515be10f14de68a"
+        "fingerprint": "91ec0456c1691eb0"
       }
     },
   ],
@@ -15766,8 +15574,8 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
             "assetId": "creature.prototype",
             "transform": {
               "position": {
-                "x": 0.5,
-                "y": 1.0,
+                "x": 6.5,
+                "y": 6.0,
                 "z": 2.5
               },
               "yaw": 0.0
@@ -15804,9 +15612,9 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
             "assetId": "flora.berry_bush",
             "transform": {
               "position": {
-                "x": 4.5,
-                "y": 1.0,
-                "z": -3.5
+                "x": 12.5,
+                "y": 3.5,
+                "z": 15.5
               },
               "yaw": 1.5707963
             },
@@ -15833,9 +15641,9 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
             "assetId": "flora.oak_tree.large",
             "transform": {
               "position": {
-                "x": -6.0,
-                "y": 1.5,
-                "z": -8.0
+                "x": -10.0,
+                "y": 5.5,
+                "z": -10.0
               },
               "yaw": 0.0
             },
@@ -15861,9 +15669,9 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
             "assetId": "water.pond.small",
             "transform": {
               "position": {
-                "x": 8.0,
-                "y": 0.5,
-                "z": 6.0
+                "x": 17.0,
+                "y": 3.0,
+                "z": 7.0
               },
               "yaw": 0.0
             },
@@ -15881,7 +15689,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
             "transform": {
               "position": {
                 "x": -10.0,
-                "y": 1.0,
+                "y": 6.5,
                 "z": 10.5
               },
               "yaw": 3.1415926
@@ -15895,7 +15703,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
             "construction": {
               "anchor": {
                 "x": 232,
-                "y": 18,
+                "y": 29,
                 "z": 272
               },
               "footprint": {
@@ -15913,9 +15721,9 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
             "assetId": "flora.carrot",
             "transform": {
               "position": {
-                "x": 2.5,
-                "y": 1.0,
-                "z": 9.5
+                "x": 3.25,
+                "y": 5.5,
+                "z": 9.25
               },
               "yaw": 0.0
             },
@@ -15962,7 +15770,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
         },
         "blocks": {
           "revision": 0,
-          "fingerprint": "7151226c4d8ae6a6"
+          "fingerprint": "cde00b283b8974f4"
         }
       }
     },
@@ -15975,7 +15783,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
       "eventCursor": 41,
       "blocks": {
         "revision": 0,
-        "fingerprint": "7151226c4d8ae6a6"
+        "fingerprint": "cde00b283b8974f4"
       }
     },
     {
@@ -15987,7 +15795,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
       "eventCursor": 41,
       "blocks": {
         "revision": 0,
-        "fingerprint": "7151226c4d8ae6a6"
+        "fingerprint": "cde00b283b8974f4"
       }
     },
     {
@@ -16010,7 +15818,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
             {
               "b": {
                 "x": 255,
-                "y": 18,
+                "y": 28,
                 "z": 255
               },
               "from": "air",
@@ -16021,7 +15829,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
           "chunks": [
             {
               "c": 1519,
-              "fingerprint": "df3a7aaeab3e20c1"
+              "fingerprint": "5a26cc344defcfad"
             }
           ],
           "scenery": [],
@@ -16074,7 +15882,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
             {
               "b": {
                 "x": 256,
-                "y": 18,
+                "y": 28,
                 "z": 255
               },
               "from": "air",
@@ -16085,7 +15893,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
           "chunks": [
             {
               "c": 1520,
-              "fingerprint": "bb5fd530a4ba2fcf"
+              "fingerprint": "5390022d8d8c9a5d"
             }
           ],
           "scenery": [],
@@ -16127,7 +15935,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
       "eventCursor": 45,
       "blocks": {
         "revision": 44,
-        "fingerprint": "ca07f8f11869f9f3"
+        "fingerprint": "20df94ee7b06d6ee"
       }
     },
     {
@@ -16150,7 +15958,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
             {
               "b": {
                 "x": 255,
-                "y": 18,
+                "y": 29,
                 "z": 256
               },
               "from": "air",
@@ -16161,7 +15969,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
           "chunks": [
             {
               "c": 1551,
-              "fingerprint": "59e44c8186e770eb"
+              "fingerprint": "3a80b13a4e67b535"
             }
           ],
           "scenery": [],
@@ -16214,7 +16022,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
             {
               "b": {
                 "x": 256,
-                "y": 18,
+                "y": 29,
                 "z": 256
               },
               "from": "air",
@@ -16225,7 +16033,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
           "chunks": [
             {
               "c": 1552,
-              "fingerprint": "2b3bc78471f3eb27"
+              "fingerprint": "31abb351801c191e"
             }
           ],
           "scenery": [],
@@ -16267,7 +16075,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
       "eventCursor": 49,
       "blocks": {
         "revision": 48,
-        "fingerprint": "139eec707f02455b"
+        "fingerprint": "3c82d4fc13fc031e"
       }
     },
     {
@@ -16279,7 +16087,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
       "eventCursor": 49,
       "blocks": {
         "revision": 48,
-        "fingerprint": "139eec707f02455b"
+        "fingerprint": "3c82d4fc13fc031e"
       }
     },
   ],
@@ -16312,8 +16120,8 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
             "assetId": "creature.prototype",
             "transform": {
               "position": {
-                "x": 0.5,
-                "y": 1.0,
+                "x": 6.5,
+                "y": 6.0,
                 "z": 2.5
               },
               "yaw": 0.0
@@ -16350,9 +16158,9 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
             "assetId": "flora.berry_bush",
             "transform": {
               "position": {
-                "x": 4.5,
-                "y": 1.0,
-                "z": -3.5
+                "x": 12.5,
+                "y": 3.5,
+                "z": 15.5
               },
               "yaw": 1.5707963
             },
@@ -16379,9 +16187,9 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
             "assetId": "flora.oak_tree.large",
             "transform": {
               "position": {
-                "x": -6.0,
-                "y": 1.5,
-                "z": -8.0
+                "x": -10.0,
+                "y": 5.5,
+                "z": -10.0
               },
               "yaw": 0.0
             },
@@ -16407,9 +16215,9 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
             "assetId": "water.pond.small",
             "transform": {
               "position": {
-                "x": 8.0,
-                "y": 0.5,
-                "z": 6.0
+                "x": 17.0,
+                "y": 3.0,
+                "z": 7.0
               },
               "yaw": 0.0
             },
@@ -16427,7 +16235,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
             "transform": {
               "position": {
                 "x": -10.0,
-                "y": 1.0,
+                "y": 6.5,
                 "z": 10.5
               },
               "yaw": 3.1415926
@@ -16441,7 +16249,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
             "construction": {
               "anchor": {
                 "x": 232,
-                "y": 18,
+                "y": 29,
                 "z": 272
               },
               "footprint": {
@@ -16459,9 +16267,9 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
             "assetId": "flora.carrot",
             "transform": {
               "position": {
-                "x": 2.5,
-                "y": 1.0,
-                "z": 9.5
+                "x": 3.25,
+                "y": 5.5,
+                "z": 9.25
               },
               "yaw": 0.0
             },
@@ -16508,7 +16316,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
         },
         "blocks": {
           "revision": 0,
-          "fingerprint": "7151226c4d8ae6a6"
+          "fingerprint": "cde00b283b8974f4"
         }
       }
     },
@@ -16521,7 +16329,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
       "eventCursor": 41,
       "blocks": {
         "revision": 0,
-        "fingerprint": "7151226c4d8ae6a6"
+        "fingerprint": "cde00b283b8974f4"
       }
     },
     {
@@ -16533,7 +16341,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
       "eventCursor": 41,
       "blocks": {
         "revision": 0,
-        "fingerprint": "7151226c4d8ae6a6"
+        "fingerprint": "cde00b283b8974f4"
       }
     },
     {
@@ -16556,8 +16364,8 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
             {
               "b": {
                 "x": 253,
-                "y": 17,
-                "z": 255
+                "y": 27,
+                "z": 254
               },
               "from": "grass",
               "to": "air",
@@ -16567,7 +16375,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
           "chunks": [
             {
               "c": 1519,
-              "fingerprint": "b3501d304aebe6b1"
+              "fingerprint": "cd7795645290d9ac"
             }
           ],
           "scenery": [],
@@ -16620,8 +16428,8 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
             {
               "b": {
                 "x": 254,
-                "y": 17,
-                "z": 255
+                "y": 27,
+                "z": 254
               },
               "from": "grass",
               "to": "air",
@@ -16631,7 +16439,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
           "chunks": [
             {
               "c": 1519,
-              "fingerprint": "6037bb95558c8b7a"
+              "fingerprint": "c4a66164eb6ce740"
             }
           ],
           "scenery": [],
@@ -16673,7 +16481,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
       "eventCursor": 45,
       "blocks": {
         "revision": 44,
-        "fingerprint": "20f88727ecbd4fb6"
+        "fingerprint": "4383ee1ff743a619"
       }
     },
     {
@@ -16696,8 +16504,8 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
             {
               "b": {
                 "x": 253,
-                "y": 17,
-                "z": 256
+                "y": 27,
+                "z": 255
               },
               "from": "grass",
               "to": "air",
@@ -16706,8 +16514,8 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
           ],
           "chunks": [
             {
-              "c": 1551,
-              "fingerprint": "1017c35e920e776c"
+              "c": 1519,
+              "fingerprint": "d19fce487295cc65"
             }
           ],
           "scenery": [],
@@ -16760,8 +16568,8 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
             {
               "b": {
                 "x": 254,
-                "y": 17,
-                "z": 256
+                "y": 27,
+                "z": 255
               },
               "from": "grass",
               "to": "air",
@@ -16770,8 +16578,8 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
           ],
           "chunks": [
             {
-              "c": 1551,
-              "fingerprint": "2351c8284ddc08b5"
+              "c": 1519,
+              "fingerprint": "0a12ce610877d489"
             }
           ],
           "scenery": [],
@@ -16813,7 +16621,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
       "eventCursor": 49,
       "blocks": {
         "revision": 48,
-        "fingerprint": "9abf48193174d7b3"
+        "fingerprint": "e80ab5d00a90227e"
       }
     },
     {
@@ -16825,7 +16633,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
       "eventCursor": 49,
       "blocks": {
         "revision": 48,
-        "fingerprint": "9abf48193174d7b3"
+        "fingerprint": "e80ab5d00a90227e"
       }
     },
   ],
@@ -16859,7 +16667,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
             "transform": {
               "position": {
                 "x": 0.5,
-                "y": 1.0,
+                "y": 6.5,
                 "z": 2.5
               },
               "yaw": 0.0
@@ -16896,9 +16704,9 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
             "assetId": "flora.berry_bush",
             "transform": {
               "position": {
-                "x": 4.5,
-                "y": 1.0,
-                "z": -3.5
+                "x": 12.5,
+                "y": 3.5,
+                "z": 15.5
               },
               "yaw": 1.5707963
             },
@@ -16925,9 +16733,9 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
             "assetId": "flora.oak_tree.large",
             "transform": {
               "position": {
-                "x": -6.0,
-                "y": 1.5,
-                "z": -8.0
+                "x": -10.0,
+                "y": 5.5,
+                "z": -10.0
               },
               "yaw": 0.0
             },
@@ -16953,9 +16761,9 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
             "assetId": "water.pond.small",
             "transform": {
               "position": {
-                "x": 8.0,
-                "y": 0.5,
-                "z": 6.0
+                "x": 17.0,
+                "y": 3.0,
+                "z": 7.0
               },
               "yaw": 0.0
             },
@@ -16973,7 +16781,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
             "transform": {
               "position": {
                 "x": -10.0,
-                "y": 1.0,
+                "y": 6.5,
                 "z": 10.5
               },
               "yaw": 3.1415926
@@ -16987,7 +16795,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
             "construction": {
               "anchor": {
                 "x": 232,
-                "y": 18,
+                "y": 29,
                 "z": 272
               },
               "footprint": {
@@ -17005,9 +16813,9 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
             "assetId": "flora.carrot",
             "transform": {
               "position": {
-                "x": 2.5,
-                "y": 1.0,
-                "z": 9.5
+                "x": 3.25,
+                "y": 5.5,
+                "z": 9.25
               },
               "yaw": 0.0
             },
@@ -17054,7 +16862,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
         },
         "blocks": {
           "revision": 0,
-          "fingerprint": "7151226c4d8ae6a6"
+          "fingerprint": "cde00b283b8974f4"
         }
       }
     },
@@ -17073,7 +16881,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
             "transform": {
               "position": {
                 "x": 0.62,
-                "y": 1.0,
+                "y": 6.5,
                 "z": 2.66
               },
               "yaw": 0.9273
@@ -17116,7 +16924,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
             "transform": {
               "position": {
                 "x": 0.74,
-                "y": 1.0,
+                "y": 6.5,
                 "z": 2.82
               },
               "yaw": 0.9273
@@ -17164,8 +16972,8 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
             "assetId": "creature.prototype",
             "transform": {
               "position": {
-                "x": 0.5,
-                "y": 1.0,
+                "x": 6.5,
+                "y": 6.0,
                 "z": 2.5
               },
               "yaw": 0.0
@@ -17202,9 +17010,9 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
             "assetId": "flora.berry_bush",
             "transform": {
               "position": {
-                "x": 4.5,
-                "y": 1.0,
-                "z": -3.5
+                "x": 12.5,
+                "y": 3.5,
+                "z": 15.5
               },
               "yaw": 1.5707963
             },
@@ -17231,9 +17039,9 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
             "assetId": "flora.oak_tree.large",
             "transform": {
               "position": {
-                "x": -6.0,
-                "y": 1.5,
-                "z": -8.0
+                "x": -10.0,
+                "y": 5.5,
+                "z": -10.0
               },
               "yaw": 0.0
             },
@@ -17259,9 +17067,9 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
             "assetId": "water.pond.small",
             "transform": {
               "position": {
-                "x": 8.0,
-                "y": 0.5,
-                "z": 6.0
+                "x": 17.0,
+                "y": 3.0,
+                "z": 7.0
               },
               "yaw": 0.0
             },
@@ -17279,7 +17087,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
             "transform": {
               "position": {
                 "x": -10.0,
-                "y": 1.0,
+                "y": 6.5,
                 "z": 10.5
               },
               "yaw": 3.1415926
@@ -17293,7 +17101,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
             "construction": {
               "anchor": {
                 "x": 232,
-                "y": 18,
+                "y": 29,
                 "z": 272
               },
               "footprint": {
@@ -17311,9 +17119,9 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
             "assetId": "flora.carrot",
             "transform": {
               "position": {
-                "x": 2.5,
-                "y": 1.0,
-                "z": 9.5
+                "x": 3.25,
+                "y": 5.5,
+                "z": 9.25
               },
               "yaw": 0.0
             },
@@ -17360,7 +17168,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
         },
         "blocks": {
           "revision": 0,
-          "fingerprint": "7151226c4d8ae6a6"
+          "fingerprint": "cde00b283b8974f4"
         }
       }
     },
@@ -17378,8 +17186,8 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
             "entityId": "ent_000001",
             "transform": {
               "position": {
-                "x": 0.62,
-                "y": 1.0,
+                "x": 6.62,
+                "y": 6.0,
                 "z": 2.66
               },
               "yaw": 0.9273
@@ -17411,8 +17219,8 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
             "entityId": "ent_000001",
             "transform": {
               "position": {
-                "x": 0.74,
-                "y": 1.0,
+                "x": 6.74,
+                "y": 6.0,
                 "z": 2.82
               },
               "yaw": 0.9273
@@ -17444,9 +17252,9 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
             "entityId": "ent_000001",
             "transform": {
               "position": {
-                "x": 7.6,
-                "y": 0.5,
-                "z": 5.4
+                "x": 13.75,
+                "y": 3.0,
+                "z": 5.25
               },
               "yaw": 0.9273
             },
@@ -17500,9 +17308,9 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
             "entityId": "ent_000001",
             "transform": {
               "position": {
-                "x": 7.6,
-                "y": 0.5,
-                "z": 5.4
+                "x": 13.75,
+                "y": 3.0,
+                "z": 5.25
               },
               "yaw": 0.9273
             },
@@ -17528,7 +17336,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
       "eventCursor": 42,
       "blocks": {
         "revision": 0,
-        "fingerprint": "7151226c4d8ae6a6"
+        "fingerprint": "cde00b283b8974f4"
       }
     },
     {
@@ -17570,9 +17378,9 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
             "assetId": "creature.prototype",
             "transform": {
               "position": {
-                "x": 7.6,
-                "y": 0.5,
-                "z": 5.4
+                "x": 13.75,
+                "y": 3.0,
+                "z": 5.25
               },
               "yaw": 0.9273
             },
@@ -17608,9 +17416,9 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
             "entityId": "ent_000001",
             "transform": {
               "position": {
-                "x": 7.6,
-                "y": 0.5,
-                "z": 5.4
+                "x": 13.75,
+                "y": 3.0,
+                "z": 5.25
               },
               "yaw": 0.9273
             },
@@ -17628,7 +17436,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
       "eventCursor": 43,
       "blocks": {
         "revision": 0,
-        "fingerprint": "7151226c4d8ae6a6"
+        "fingerprint": "cde00b283b8974f4"
       }
     },
   ],
@@ -17662,7 +17470,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
             "transform": {
               "position": {
                 "x": 0.5,
-                "y": 1.0,
+                "y": 6.5,
                 "z": 2.5
               },
               "yaw": 0.0
@@ -17699,9 +17507,9 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
             "assetId": "flora.berry_bush",
             "transform": {
               "position": {
-                "x": 4.5,
-                "y": 1.0,
-                "z": -3.5
+                "x": 12.5,
+                "y": 3.5,
+                "z": 15.5
               },
               "yaw": 1.5707963
             },
@@ -17728,9 +17536,9 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
             "assetId": "flora.oak_tree.large",
             "transform": {
               "position": {
-                "x": -6.0,
-                "y": 1.5,
-                "z": -8.0
+                "x": -10.0,
+                "y": 5.5,
+                "z": -10.0
               },
               "yaw": 0.0
             },
@@ -17756,9 +17564,9 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
             "assetId": "water.pond.small",
             "transform": {
               "position": {
-                "x": 8.0,
-                "y": 0.5,
-                "z": 6.0
+                "x": 17.0,
+                "y": 3.0,
+                "z": 7.0
               },
               "yaw": 0.0
             },
@@ -17776,7 +17584,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
             "transform": {
               "position": {
                 "x": -10.0,
-                "y": 1.0,
+                "y": 6.5,
                 "z": 10.5
               },
               "yaw": 3.1415926
@@ -17790,7 +17598,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
             "construction": {
               "anchor": {
                 "x": 232,
-                "y": 18,
+                "y": 29,
                 "z": 272
               },
               "footprint": {
@@ -17808,9 +17616,9 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
             "assetId": "flora.carrot",
             "transform": {
               "position": {
-                "x": 2.5,
-                "y": 1.0,
-                "z": 9.5
+                "x": 3.25,
+                "y": 5.5,
+                "z": 9.25
               },
               "yaw": 0.0
             },
@@ -17857,7 +17665,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
         },
         "blocks": {
           "revision": 0,
-          "fingerprint": "7151226c4d8ae6a6"
+          "fingerprint": "cde00b283b8974f4"
         }
       }
     },
@@ -17876,7 +17684,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
             "transform": {
               "position": {
                 "x": 0.62,
-                "y": 1.0,
+                "y": 6.5,
                 "z": 2.66
               },
               "yaw": 0.9273
@@ -17909,7 +17717,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
             "transform": {
               "position": {
                 "x": 0.86,
-                "y": 1.0,
+                "y": 6.5,
                 "z": 2.98
               },
               "yaw": 0.9273

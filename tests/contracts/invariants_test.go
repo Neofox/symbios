@@ -308,6 +308,11 @@ func islandScenery() []contracts.SceneryKind {
 		crop("wheat", "flora.wheat"),
 		crop("herb", "deco.flower_white"),
 		crop("mushroom", "deco.mushroom"),
+		// W2.2: the redesigned island places its oaks, berry bushes and plums
+		// as scenery too.
+		plant("oak", "oak", "oak_tree.large"),
+		plant("berry", "berry", "berry_bush"),
+		plant("plum", "plum", "plum"),
 	}
 }
 
@@ -469,8 +474,8 @@ func TestIslandPlan4SceneryCoversExport(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(world.Props) != 1478 {
-		t.Errorf("export has %d props, want 1478", len(world.Props))
+	if len(world.Props) != 1363 {
+		t.Errorf("export has %d props, want 1363", len(world.Props))
 	}
 	blocking := 0
 	for i, p := range world.Props {
@@ -485,8 +490,8 @@ func TestIslandPlan4SceneryCoversExport(t *testing.T) {
 			blocking++
 		}
 	}
-	if blocking != 1104 {
-		t.Errorf("%d blocking props, want 1104", blocking)
+	if blocking != 974 {
+		t.Errorf("%d blocking props, want 974", blocking)
 	}
 }
 

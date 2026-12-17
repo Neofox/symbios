@@ -70,7 +70,7 @@ func TestAdvanceWalkCarriesBudgetAndStopsBeforeIllegalEdge(t *testing.T) {
 		t.Fatal("illegal diagonal")
 	}
 }
-func TestPlanWalkIslandBanksRampsAndDeck(t *testing.T) {
+func TestPlanWalkIslandBanksAndRamps(t *testing.T) {
 	s := islandState(t)
 	n := blockNav(t, s)
 	spawn := s.Entity("ent_000001").Transform.Position
@@ -94,36 +94,38 @@ func TestPlanWalkIslandBanksRampsAndDeck(t *testing.T) {
 		t.Fatal(pos)
 	}
 
+	// The island has no bridge deck; both crossings walk down one-block
+	// steps, each exactly 0.5 m.
 	for _, tc := range []struct {
 		from, to c.Vec3
-		bridge   bool
+		steps    int
 	}{
-		{c.Vec3{X: 3.5, Y: 1, Z: 3.5}, c.Vec3{X: 4.75, Y: 0.5, Z: 3.5}, false},
-		{c.Vec3{X: 68.5, Y: 6, Z: -36.5}, c.Vec3{X: 68.5, Y: 6, Z: -30.5}, true},
+		{c.Vec3{X: 13.25, Y: 3, Z: 5.25}, c.Vec3{X: 14.75, Y: 2.5, Z: 5.25}, 1}, // the pond's west bank into its water
+		{c.Vec3{X: 5.75, Y: 6.5, Z: 3.75}, c.Vec3{X: 9.25, Y: 4.5, Z: 3.75}, 4}, // the stairs from the yard toward the pond
 	} {
 		path, why := planWalk(n, tc.from, targetPoint(tc.to), 0)
 		if why != "" {
 			t.Fatal(tc, why)
 		}
-		pos := tc.from
-		crossedDeck := false
+		pos, down := tc.from, 0
 		for steps := 0; len(path) > 0; steps++ {
 			var used float64
 			var blocked bool
+			y := pos.Y
 			pos, _, path, used, blocked = advanceWalk(n, pos, 0, path, .12)
 			cell, ok := n.CellAt(pos)
 			if steps > 100 || used <= 0 || blocked || !ok || !n.Standable(cell) || n.ContactHeight(cell) != pos.Y {
 				t.Fatal(tc, pos)
 			}
-			if tc.bridge && n.volume.At(cell.X, cell.Y-1, cell.Z) == bt.Plank {
-				if pos.Y != 6.5 {
-					t.Fatal("deck height", pos)
+			if pos.Y != y {
+				if y-pos.Y != 0.5 {
+					t.Fatal("not a one-block step down", tc, pos)
 				}
-				crossedDeck = true
+				down++
 			}
 		}
-		if pos != tc.to || tc.bridge && !crossedDeck {
-			t.Fatal("did not traverse crossing", tc, pos)
+		if pos != tc.to || down != tc.steps {
+			t.Fatal("did not traverse crossing", tc, pos, down)
 		}
 	}
 }

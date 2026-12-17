@@ -328,7 +328,7 @@ func BenchmarkBlocksFullDownload(b *testing.B) {
 	}
 }
 
-// TestBlocksEndpointServesSceneryState clears a tall pine and downloads the
+// TestBlocksEndpointServesSceneryState clears a small pine and downloads the
 // world (E4, I14): the cleared prop carries cleared: true, no other prop gains
 // scenery state, and gathersLeft stays absent. Scenery changes the fingerprint; the summary revision is the clear's seq.
 func TestBlocksEndpointServesSceneryState(t *testing.T) {
@@ -336,14 +336,14 @@ func TestBlocksEndpointServesSceneryState(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	// ent_000001 stands at the centre of feet cell (247, 18, 282), within
-	// reach of scn_000003, the clearable prop nearest the spawn.
-	const pine = contracts.SceneryID("scn_000003")
+	// ent_000001 stands at the centre of feet cell (208, 30, 261), within
+	// reach of scn_001301, a clearable pine west of the yard.
+	const pine = contracts.SceneryID("scn_001301")
 	data.Entities = slices.Clone(data.Entities)
 	if data.Entities[0].ID != "ent_000001" {
 		t.Fatalf("first seed entity %s", data.Entities[0].ID)
 	}
-	data.Entities[0].Transform.Position = contracts.Vec3{X: -4.25, Y: 1, Z: 13.25}
+	data.Entities[0].Transform.Position = contracts.Vec3{X: -23.75, Y: 7, Z: 2.75}
 	log := runtime.NewMemoryEventLog()
 	rt, err := runtime.New(runtime.Config{}, data, nil, log)
 	if err != nil {

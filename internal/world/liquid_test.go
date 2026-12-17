@@ -696,7 +696,7 @@ func TestLiquidStepOnACloneLeavesTheOriginal(t *testing.T) {
 	h, bodies := hash(t, s), s.volume.Water()
 	c := s.Clone()
 	stepToWater(t, c)
-	if *bodyOf(t, c, "wb_lake").VolumeLiters != 754950 {
+	if *bodyOf(t, c, "wb_lake").VolumeLiters != 602450 {
 		t.Fatalf("the clone's lake %+v", bodyOf(t, c, "wb_lake"))
 	}
 	if hash(t, s) != h || !reflect.DeepEqual(s.volume.Water(), bodies) {

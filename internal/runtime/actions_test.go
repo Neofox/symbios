@@ -33,7 +33,7 @@ func moveCommand(id contracts.CommandID) contracts.ActionCommand {
 	return contracts.ActionCommand{
 		CommandID: id, WorldID: "wld_island", CreatureID: "ent_000001", Issuer: contracts.CommandIssuerTestScript,
 		ExpiresAtTick: 100, IssuedAtUnixMillis: 1796637600000,
-		Action: contracts.ActionParams{MoveToParams: &contracts.MoveToParams{Position: &contracts.Vec3{X: 1.5, Y: 1, Z: 2.5}}},
+		Action: contracts.ActionParams{MoveToParams: &contracts.MoveToParams{Position: &contracts.Vec3{X: 1.5, Y: 6.5, Z: 2.5}}},
 	}
 }
 

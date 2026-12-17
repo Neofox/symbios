@@ -18,7 +18,7 @@ import (
 	"symbios/internal/world"
 )
 
-const pondPulseTick contracts.Tick = 45115
+const pondPulseTick contracts.Tick = 54250
 
 func stormLog(t *testing.T, backend, location string) runtime.EventLog {
 	t.Helper()
@@ -112,15 +112,15 @@ func TestStormRestartParity(t *testing.T) {
 			t.Fatal(err)
 		}
 		regions := saved.LabRegions()
-		if cp.Tick != 45000 || len(regions) != 4 || regions[3].ID != contracts.WeatherRegionSoutheast ||
+		if cp.Tick != 54000 || len(regions) != 4 || regions[3].ID != contracts.WeatherRegionSoutheast ||
 			regions[3].RainRemainder <= 0 || regions[3].RainRemainder >= 3600000 {
-			t.Fatalf("expected a fractional southeast mm at tick 45000: tick %d, regions %v", cp.Tick, regions)
+			t.Fatalf("expected a fractional southeast mm at tick 54000: tick %d, regions %v", cp.Tick, regions)
 		}
 		before := allEvents(t, log)
-		// Nine settlement events follow the weather boundary. The tenth
-		// credits the first southeast millimetre over the pond.
-		if len(before) != int(cp.EventCursor)+10 || before[len(before)-1].Tick != pondPulseTick {
-			t.Fatalf("expected ten events after cursor %d, got %d total", cp.EventCursor, len(before))
+		// Seventeen settlement events follow the weather boundary. The
+		// eighteenth credits the first southeast millimetre over the pond.
+		if len(before) != int(cp.EventCursor)+18 || before[len(before)-1].Tick != pondPulseTick {
+			t.Fatalf("expected eighteen events after cursor %d, got %d total", cp.EventCursor, len(before))
 		}
 		recovered, err := runtime.Restore(t.Context(), cfg, data, runtime.ProductionSystems(), log)
 		if err != nil {
@@ -141,7 +141,7 @@ func TestStormRestartParity(t *testing.T) {
 		if err := recovered.Start(t.Context()); err != nil {
 			t.Fatal(err)
 		}
-		const endTick = 48000 // crosses later pond pulses and advances each regional RNG
+		const endTick = 57000 // crosses later pond pulses and advances each regional RNG
 		for tick := pondPulseTick + 1; tick <= endTick; tick++ {
 			if err := control.Tick(t.Context()); err != nil {
 				t.Fatal(err)

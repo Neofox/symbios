@@ -179,10 +179,28 @@ func TestSnowWarmRegionStaysRain(t *testing.T) {
 	}
 }
 
+// TestSnowDisabledIsland: the installed island has winter since W2.2; with
+// winter and its species' winter traits switched off, as W2.1 installed it,
+// precipitation below freezing still falls as rain and nothing freezes.
 func TestSnowDisabledIsland(t *testing.T) {
-	s := islandState(t)
-	if s.bundle.manifest.Climate.Winter.Enabled {
-		t.Fatal("the installed island has winter")
+	if !islandState(t).bundle.manifest.Climate.Winter.Enabled {
+		t.Fatal("the installed island has no winter")
+	}
+	cat := readWorldJSON[contracts.AssetManifest](t, "../../assets/runtime/manifest.json")
+	m, w := bt.Island(t)
+	m.Climate.Winter.Enabled = false
+	for i := range m.Vegetation.Species {
+		sp := &m.Vegetation.Species[i]
+		sp.Dormancy, sp.Deciduous, sp.BareShadePermille = contracts.Dormancy{}, false, 0
+	}
+	bundle, err := NewBundle(m, cat, w, testBundleID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, entities := loadIsland(t)
+	s, err := NewState(bundle, entities)
+	if err != nil {
+		t.Fatal(err)
 	}
 	holdPrecipitation(s, -50, 10)
 	rainStep(t, s)

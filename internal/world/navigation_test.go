@@ -76,7 +76,7 @@ func TestDynamicFootprintsFollowEntityChanges(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if old.min != (Cell{232, 18, 272}) || old.max.X-old.min.X+1 != 8 || old.max.Z-old.min.Z+1 != 10 {
+	if old.min != (Cell{232, 29, 272}) || old.max.X-old.min.X+1 != 8 || old.max.Z-old.min.Z+1 != 10 {
 		t.Fatal(old)
 	}
 	cabin.Construction.Anchor.X += 40

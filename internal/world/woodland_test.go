@@ -8,10 +8,10 @@ import (
 
 func TestW4WoodlandIndex(t *testing.T) {
 	s := islandState(t)
-	if len(s.plants.Records) != 1268 {
+	if len(s.plants.Records) != 1181 {
 		t.Fatal("missing woodland", len(s.plants.Records))
 	}
-	pine, ok := s.plant("scn_000232")
+	pine, ok := s.plant("scn_000322") // dig-and-build.json clears it
 	if !ok || pine.Stage != "young" || pine.AssetID != "flora.pine.small" {
 		t.Fatal("scripted pine lost")
 	}

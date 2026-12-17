@@ -280,9 +280,9 @@ func TestDormantMaintenance(t *testing.T) {
 // TestWinterTraitsCrossCheck: compileSpecies refuses a frost limit at or
 // above the wake threshold, dormancy on an annual, a deciduous species
 // without dormancy and bare-crown shade on a species that keeps its leaves.
-// dormancyWorld's perennial and its deciduous variant compile; the installed
-// island and fieldlab bundles set none of these traits, and the seasons lab
-// sets them consistently (TestInstalledWinterTraits).
+// dormancyWorld's perennial and its deciduous variant compile; the fieldlab
+// bundle sets none of these traits, and the island and the seasons lab set
+// them consistently (TestInstalledWinterTraits).
 func TestWinterTraitsCrossCheck(t *testing.T) {
 	s := dormancyWorld(t, 0, nil)
 	for _, tc := range []struct {
@@ -305,15 +305,31 @@ func TestWinterTraitsCrossCheck(t *testing.T) {
 	}
 }
 
-// TestInstalledWinterTraits: the installed island and fieldlab manifests set
-// no winter trait, and every species of the seasons lab passes the checks.
+// TestInstalledWinterTraits: the fieldlab manifest sets no winter trait, every
+// species of the island and the seasons lab passes the checks, and the island
+// (seasons since W2.2) carries the seasons lab's winter traits on each species
+// they share.
 func TestInstalledWinterTraits(t *testing.T) {
-	for _, dir := range []string{"island", "fieldlab", "seasonlab"} {
+	lab := map[c.Slug]c.SpeciesProfile{}
+	for _, dir := range []string{"seasonlab", "island", "fieldlab"} {
 		m := readWorldJSON[c.WorldManifest](t, "../../worlds/"+dir+"/manifest.json")
 		for i := range m.Vegetation.Species {
 			sp := &m.Vegetation.Species[i]
-			if dir != "seasonlab" && (sp.Dormancy != (c.Dormancy{}) || sp.Deciduous || sp.BareShadePermille != 0) {
-				t.Errorf("%s: %s has a winter trait", dir, sp.Slug)
+			switch dir {
+			case "seasonlab":
+				lab[sp.Slug] = *sp
+			case "island":
+				l, ok := lab[sp.Slug]
+				if !ok {
+					t.Errorf("island: %s is not a seasons lab species", sp.Slug)
+				} else if sp.Dormancy != l.Dormancy || sp.Deciduous != l.Deciduous || sp.BareShadePermille != l.BareShadePermille ||
+					sp.LightIndependent != l.LightIndependent || sp.ViabilityMs != l.ViabilityMs {
+					t.Errorf("island: %s's winter traits differ from the seasons lab's", sp.Slug)
+				}
+			case "fieldlab":
+				if sp.Dormancy != (c.Dormancy{}) || sp.Deciduous || sp.BareShadePermille != 0 {
+					t.Errorf("%s: %s has a winter trait", dir, sp.Slug)
+				}
 			}
 			if err := checkWinterTraits(m.Climate.Winter.Enabled, sp); err != nil {
 				t.Errorf("%s: %s: %v", dir, sp.Slug, err)

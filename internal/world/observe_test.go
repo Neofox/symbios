@@ -90,8 +90,11 @@ func mustObserve(t testing.TB, s *State, id contracts.EntityID) contracts.Observ
 }
 
 // Hidden ecology can change without giving the creature new sensory evidence.
+// The creature stands where TestW5GatherIsland picks berries: the spawn does
+// not see the bush on the redesigned island.
 func TestObserveHiddenEcology(t *testing.T) {
 	s := islandState(t)
+	placeCreature(t, s, "ent_000001", Cell{280, 23, 285})
 	bush := s.Entity("ent_000010")
 	before := mustObserve(t, s, "ent_000001")
 	if !slices.ContainsFunc(before.VisibleEntities, func(e contracts.ObservedEntity) bool {
@@ -238,13 +241,14 @@ func TestObserveRefusesWhatCannotObserve(t *testing.T) {
 	}
 }
 
-// Cost spots on the island: the spawn, beside the quarry scn_000042, and on a
-// cliff edge with at least 4.5 m of air beside it. Each is a standable feet
-// cell, from a one-off search recorded in the plan 4 Task 7 report.
+// Cost spots on the island: the spawn, beside the quarry scn_000038 (where
+// dig-and-build.json gathers), and on a cliff edge with at least 4.5 m of air
+// beside it and water in view, the one nearest the spawn. Each is a standable
+// feet cell; re-scouted for the redesigned island (W2.2).
 var (
-	spawnSpot  = Cell{257, 18, 261}
-	quarrySpot = Cell{355, 29, 98}
-	cliffSpot  = Cell{218, 28, 207}
+	spawnSpot  = Cell{257, 29, 261}
+	quarrySpot = Cell{238, 29, 101}
+	cliffSpot  = Cell{205, 40, 131}
 )
 
 func TestObserveCostIsBounded(t *testing.T) {
@@ -274,7 +278,7 @@ func TestObserveCostIsBounded(t *testing.T) {
 		}
 		switch spot.name {
 		case "quarry":
-			if !slices.ContainsFunc(obs.Scenery, func(sc contracts.ObservedScenery) bool { return sc.ID == "scn_000042" && sc.Kind == "scenery.quarry" }) {
+			if !slices.ContainsFunc(obs.Scenery, func(sc contracts.ObservedScenery) bool { return sc.ID == "scn_000038" && sc.Kind == "scenery.quarry" }) {
 				t.Fatalf("quarry spot sees %v", sceneryIDs(obs))
 			}
 		case "cliff":

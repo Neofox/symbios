@@ -13,7 +13,7 @@ import (
 )
 
 // scriptIsland starts the island with a second creature, ent_000002, 4 m
-// from ent_000001 along -z.
+// from ent_000001 along -z, on the ground there, 1 m below the spawn's.
 func scriptIsland(t *testing.T, logs *bytes.Buffer) (*Runtime, *MemoryEventLog) {
 	t.Helper()
 	data, err := LoadWorld("../../worlds/island", "../../assets/runtime")
@@ -23,6 +23,7 @@ func scriptIsland(t *testing.T, logs *bytes.Buffer) (*Runtime, *MemoryEventLog) 
 	second := data.Entities[0]
 	second.ID = "ent_000002"
 	second.Transform.Position.Z -= 4
+	second.Transform.Position.Y -= 1
 	data.Entities = append(data.Entities, second)
 	cfg := Config{}
 	if logs != nil {
@@ -40,10 +41,10 @@ func scriptIsland(t *testing.T, logs *bytes.Buffer) (*Runtime, *MemoryEventLog) 
 }
 
 // scriptMove is a command file entry: observed at tick 0 and expiring at once.
-func scriptMove(id contracts.CommandID, creature contracts.EntityID, x, z float64) contracts.ActionCommand {
+func scriptMove(id contracts.CommandID, creature contracts.EntityID, x, y, z float64) contracts.ActionCommand {
 	return contracts.ActionCommand{
 		CommandID: id, WorldID: "wld_island", CreatureID: creature, Issuer: contracts.CommandIssuerTestScript,
-		Action: contracts.ActionParams{MoveToParams: &contracts.MoveToParams{Position: &contracts.Vec3{X: x, Y: 1, Z: z}}},
+		Action: contracts.ActionParams{MoveToParams: &contracts.MoveToParams{Position: &contracts.Vec3{X: x, Y: y, Z: z}}},
 	}
 }
 
@@ -89,9 +90,9 @@ func statusHistory(t *testing.T, events *MemoryEventLog) map[contracts.CommandID
 
 func TestCommandScriptRunsSequentiallyPerCreature(t *testing.T) {
 	r, events := scriptIsland(t, nil)
-	first := scriptMove("cmd_script0001", "ent_000001", 1.5, 2.5)
-	other := scriptMove("cmd_script0002", "ent_000002", 1.5, -1.5)
-	second := scriptMove("cmd_script0003", "ent_000001", -0.5, 2.5)
+	first := scriptMove("cmd_script0001", "ent_000001", 1.5, 6.5, 2.5)
+	other := scriptMove("cmd_script0002", "ent_000002", 1.5, 5.5, -1.5)
+	second := scriptMove("cmd_script0003", "ent_000001", -0.5, 6.5, 2.5)
 	script := NewCommandScript([]contracts.ActionCommand{first, other, second})
 	if err := script.Pump(t.Context(), r); err != nil {
 		t.Fatal(err)
@@ -126,8 +127,8 @@ func TestCommandScriptStopsAfterAFailure(t *testing.T) {
 	var logs bytes.Buffer
 	r, _ := scriptIsland(t, &logs)
 	// Open sea inside the volume: no standable cell is near it.
-	lost := scriptMove("cmd_script0004", "ent_000001", -120, -120)
-	next := scriptMove("cmd_script0005", "ent_000001", 1.5, 2.5)
+	lost := scriptMove("cmd_script0004", "ent_000001", -120, 1, -120)
+	next := scriptMove("cmd_script0005", "ent_000001", 1.5, 6.5, 2.5)
 	script := NewCommandScript([]contracts.ActionCommand{lost, next})
 	if err := script.Pump(t.Context(), r); err != nil {
 		t.Fatal(err)
@@ -168,7 +169,7 @@ func TestCommandScriptRestampsWindows(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	walk := scriptMove("cmd_script0006", "ent_000001", 1.5, 2.5)
+	walk := scriptMove("cmd_script0006", "ent_000001", 1.5, 6.5, 2.5)
 	script := NewCommandScript([]contracts.ActionCommand{walk})
 	if err := script.Pump(t.Context(), r); err != nil {
 		t.Fatal(err)

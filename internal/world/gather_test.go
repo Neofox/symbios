@@ -341,8 +341,8 @@ func TestW5GatherIsland(t *testing.T) {
 		feet Cell
 		left int64
 	}{
-		{"ent_000010", "food.berry", Cell{265, 18, 252}, 6},
-		{"ent_000011", "material.twig", Cell{245, 19, 243}, 19},
+		{"ent_000010", "food.berry", Cell{280, 23, 285}, 6},
+		{"ent_000011", "material.twig", Cell{235, 27, 233}, 19},
 	} {
 		if !nav.Standable(tc.feet) {
 			t.Errorf("invalid test position %v", tc.feet)

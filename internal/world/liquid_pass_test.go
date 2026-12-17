@@ -160,7 +160,7 @@ func TestEveryCommitValidates(t *testing.T) {
 		s := islandState(t)
 		enclosedPit(t, s, one)
 		check(t, s, 3)
-		if b := bodyOf(t, s, "wb_river_13"); len(s.volume.Water()) != 7 || b.Anchor != blockPos(268, 28, 114) {
+		if b := bodyOf(t, s, "wb_river_11"); len(s.volume.Water()) != 37 || b.Anchor != blockPos(396, 25, 166) {
 			t.Fatalf("body list %s", jsonOf(t, s.volume.Water()))
 		}
 	})

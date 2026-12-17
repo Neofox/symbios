@@ -499,7 +499,7 @@ func TestW3FieldSocketLocalOrigin(t *testing.T) {
 func TestW3FieldSocketInstalledNatural(t *testing.T) {
 	t.Setenv("SYMBIOS_DATABASE_URL", "unusable")
 	server, start := fieldServer(t, "island", "")
-	if start.Experiment != (contracts.LabExperiment{CaseID: "island", Arm: "single"}) || start.Blocks.Fingerprint != "7151226c4d8ae6a6" {
+	if start.Experiment != (contracts.LabExperiment{CaseID: "island", Arm: "single"}) || start.Blocks.Fingerprint != "cde00b283b8974f4" {
 		t.Fatal("wrong installed lab start", start.Experiment, start.Blocks.Fingerprint)
 	}
 	a := openFields(t, server, start)
@@ -518,7 +518,7 @@ func TestW3FieldSocketInstalledNatural(t *testing.T) {
 	}
 	trace := newWeatherTrace(t, data)
 	// Compare every intervening flow and sample with the direct kernel trace.
-	const finalTick = 45115
+	const finalTick = 54250 // the first southeast pulse over the pond
 	flows := 0
 	for tick := contracts.Tick(1); ; tick = min(finalTick, tick+labBatchTicks) {
 		want := trace.advance(t, tick)

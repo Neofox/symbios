@@ -100,7 +100,7 @@ func TestPlan5Surface(t *testing.T) {
 				continue
 			}
 			found = true
-			want := contracts.LiquidRules{MinDepthMm: 125, SpillHeadMm: 375, LipLitersPerTick: 125, StepTicks: 5, Wets: true}
+			want := contracts.LiquidRules{MinDepthMm: 125, SpillHeadMm: 125, LipLitersPerTick: 125, StepTicks: 5, Wets: true}
 			if mat.Liquid == nil || *mat.Liquid != want {
 				t.Errorf("%s liquid = %+v, want %+v", mat.Slug, mat.Liquid, want)
 			}

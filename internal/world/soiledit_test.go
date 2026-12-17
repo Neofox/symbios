@@ -19,6 +19,7 @@ func soilEditManifest(t *testing.T, fill int64) contracts.WorldManifest {
 	m.Blocks = bt.Rules(48, 16, 16)
 	m.Placement = contracts.PlacementBounds{Min: blockPos(1, 1, 1), Max: blockPos(46, 14, 14)}
 	m.Clock.StartTimeOfDay = 0.5
+	bt.W6Climate(t, &m)
 	m.Climate.LatitudeDegrees, m.Climate.AxialTiltDegrees = 0, 0
 	m.Inventory.Slots = 1
 	m.Soil = contracts.SoilRules{GroundwaterCapacityMm: 200, Profiles: []contracts.SoilProfile{

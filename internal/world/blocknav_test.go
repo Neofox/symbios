@@ -163,13 +163,14 @@ func TestIndexUpdatesPerChunk(t *testing.T) {
 }
 func oakGoal(n *Navigation, c Cell) bool {
 	p := n.Centre(c)
-	dx := max(-7-p.X, 0, p.X+5)
-	dz := max(-9-p.Z, 0, p.Z+7)
-	return math.Hypot(dx, dz) <= 1 && math.Abs(p.Y-1.5) <= 1
+	// The oak ent_000011 stands at (-10, 5.5, -10) on a 2 × 2 m footprint.
+	dx := max(-11-p.X, 0, p.X+9)
+	dz := max(-11-p.Z, 0, p.Z+9)
+	return math.Hypot(dx, dz) <= 1 && math.Abs(p.Y-5.5) <= 1
 }
 func TestIslandSpawnReachesOakAndPorch(t *testing.T) {
 	n := blockNav(t, islandState(t))
-	spawn := Cell{257, 18, 261}
+	spawn := Cell{257, 29, 261}
 	if !n.Standable(spawn) {
 		t.Fatal("spawn")
 	}
@@ -215,13 +216,13 @@ func BenchmarkIslandIndexBuild(b *testing.B) {
 func BenchmarkRouteSpawnToOak(b *testing.B) {
 	n := blockNav(b, islandState(b))
 	for b.Loop() {
-		n.routeToAny(Cell{257, 18, 261}, func(c Cell) bool { return oakGoal(n, c) })
+		n.routeToAny(Cell{257, 29, 261}, func(c Cell) bool { return oakGoal(n, c) })
 	}
 }
 func BenchmarkRouteExhaustsSpawnComponent(b *testing.B) {
 	n := blockNav(b, islandState(b))
 	for b.Loop() {
-		n.routeToAny(Cell{257, 18, 261}, func(Cell) bool { return false })
+		n.routeToAny(Cell{257, 29, 261}, func(Cell) bool { return false })
 	}
 }
 func BenchmarkNavigationSnapshot(b *testing.B) {

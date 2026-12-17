@@ -47,7 +47,7 @@ it("places constructed entities at the centre of their rotated footprint in worl
 
 it("keeps the cabin at its home plot across startup, recordings and known places", () => {
   const cabin = EntityFixtures["cabin-rotated"]!;
-  const home = { x: -10, y: 1, z: 10.5 };
+  const home = { x: -10, y: 6.5, z: 10.5 };
   expect(cabin.transform.position).toEqual(home);
   expect(seed.find((entity) => entity.id === cabin.id)?.transform.position).toEqual(home);
   for (const snapshot of snapshots) {

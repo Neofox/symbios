@@ -84,7 +84,7 @@ func TestW5Prospect(t *testing.T) {
 			t.Fatalf("script command %d differs from observed walk", i)
 		}
 	}
-	for _, summary := range []string{"scn_000037 remaining=0", "scn_000041 remaining=10", "air=5", "verified end=11000"} {
+	for _, summary := range []string{"scn_000034 remaining=0", "scn_000038 remaining=10", "air=5", "verified end=11000"} {
 		if !strings.Contains(log.String(), summary) {
 			t.Errorf("missing proof: %s", summary)
 		}

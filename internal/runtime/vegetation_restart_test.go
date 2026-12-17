@@ -28,6 +28,7 @@ func grove(t *testing.T) runtime.WorldData {
 	m.Blocks = bt.Rules(32, 16, 32)
 	m.Placement = c.PlacementBounds{Min: c.BlockPos{X: 1, Y: 1, Z: 1}, Max: c.BlockPos{X: 30, Y: 14, Z: 30}}
 	m.Clock.StepMillis, m.Clock.StartTimeOfDay = 1000, 0.5
+	bt.W6Climate(t, &m)
 	m.Climate.LatitudeDegrees, m.Climate.AxialTiltDegrees = 0, 0
 	entities[0].Transform.Position = c.Vec3{X: 2.25, Y: 1.5, Z: 2.25}
 	sp := &m.Vegetation.Species[0]

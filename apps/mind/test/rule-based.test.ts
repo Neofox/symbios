@@ -53,10 +53,10 @@ describe("RuleBasedMindProvider", () => {
   });
 });
 
-/** The creature in Go's dig-and-build observation stands in (273, 18, 238), at (8.75, 1, -8.75). */
-const FEET: BlockPos = { x: 273, y: 18, z: 238 };
-const SUPPORT: BlockPos = { x: 273, y: 17, z: 238 };
-const at = (dx: number, dz: number) => ({ x: 8.75 + dx, y: 1, z: -8.75 + dz });
+/** The creature in Go's dig-and-build observation stands in (288, 25, 241), at (16.25, 4.5, -7.25). */
+const FEET: BlockPos = { x: 288, y: 25, z: 241 };
+const SUPPORT: BlockPos = { x: 288, y: 24, z: 241 };
+const at = (dx: number, dz: number) => ({ x: 16.25 + dx, y: 4.5, z: -7.25 + dz });
 
 async function decide(req: DecisionRequest) {
   const res = await provider.decide(req);
@@ -74,20 +74,20 @@ function satisfied(patch: (o: Observation) => void = () => {}) {
 
 describe("RuleBasedMindProvider works blocks and scenery", () => {
   it("builds a carried placeable block beside itself", async () => {
-    // North (273, 18, 237) is solid and east has no floor, so south is the first free cell on a solid floor.
+    // North (288, 25, 240) is solid and east has no floor, so south is the first free cell on a solid floor.
     const actions = await decide(
       satisfied((o) => {
         o.blocks.placeable = ["block.cobble"];
         o.blocks.nearby = [
           { b: SUPPORT, material: "grass" },
-          { b: { x: 273, y: 18, z: 237 }, material: "stone" },
-          { b: { x: 273, y: 17, z: 237 }, material: "grass" },
-          { b: { x: 273, y: 17, z: 239 }, material: "grass" },
-          { b: { x: 272, y: 17, z: 238 }, material: "grass" },
+          { b: { x: 288, y: 25, z: 240 }, material: "stone" },
+          { b: { x: 288, y: 24, z: 240 }, material: "grass" },
+          { b: { x: 288, y: 24, z: 242 }, material: "grass" },
+          { b: { x: 287, y: 24, z: 241 }, material: "grass" },
         ];
       }),
     );
-    expect(actions).toEqual([{ kind: "build_block", itemType: "block.cobble", cell: { x: 273, y: 18, z: 239 } }]);
+    expect(actions).toEqual([{ kind: "build_block", itemType: "block.cobble", cell: { x: 288, y: 25, z: 242 } }]);
   });
 
   it("gathers reachable gatherable scenery before digging", async () => {
@@ -129,15 +129,15 @@ describe("RuleBasedMindProvider works blocks and scenery", () => {
   });
 
   it("digs the nearest reachable diggable block that is not its own support", async () => {
-    const stone = { x: 276, y: 18, z: 235 };
+    const stone = { x: 290, y: 25, z: 241 };
     const actions = await decide(
       satisfied((o) => {
         // cobble is not in blocks.nearest, so it is not diggable here.
         o.blocks.nearby = [
           { b: SUPPORT, material: "grass" },
-          { b: { x: 274, y: 18, z: 238 }, material: "cobble" },
+          { b: { x: 289, y: 25, z: 241 }, material: "cobble" },
           { b: stone, material: "stone" },
-          { b: { x: 273, y: 17, z: 237 }, material: "grass" },
+          { b: { x: 288, y: 24, z: 240 }, material: "grass" },
         ];
       }),
     );
@@ -163,21 +163,24 @@ describe("RuleBasedMindProvider works blocks and scenery", () => {
       satisfied((o) => {
         o.blocks.nearby = [];
         o.blocks.nearest = o.blocks.nearest.filter((m) => m.material !== "grass");
-        expect(o.blocks.nearest[0]).toEqual({ material: "gravel", b: { x: 296, y: 20, z: 233 } });
+        expect(o.blocks.nearest[0]).toEqual({ material: "dirt", b: { x: 287, y: 21, z: 246 } });
       }),
     );
-    // The gravel block's top face is at origin + 0.5 × (296.5, 21, 233.5).
-    expect(actions).toEqual([{ kind: "move_to", position: { x: 20.25, y: 2.5, z: -11.25 }, arriveWithinMeters: 2 }]);
+    // The dirt block's top face is at origin + 0.5 × (287.5, 22, 246.5).
+    expect(actions).toEqual([{ kind: "move_to", position: { x: 15.75, y: 3, z: -4.75 }, arriveWithinMeters: 2 }]);
   });
 
   it("never moves toward its own support", async () => {
     const actions = await decide(
       satisfied((o) => {
         o.blocks.nearby = [{ b: SUPPORT, material: "grass" }];
+        // The observation lists dirt first; without it the support leads.
+        o.blocks.nearest = o.blocks.nearest.filter((m) => m.material !== "dirt");
         expect(o.blocks.nearest[0]).toEqual({ material: "grass", b: SUPPORT });
       }),
     );
-    expect(actions).toEqual([{ kind: "move_to", position: { x: 20.25, y: 2.5, z: -11.25 }, arriveWithinMeters: 2 }]);
+    // The next entry, the gravel block, has its top face at origin + 0.5 × (288.5, 27, 225.5).
+    expect(actions).toEqual([{ kind: "move_to", position: { x: 16.25, y: 5.5, z: -15.25 }, arriveWithinMeters: 2 }]);
   });
 
   it("needs come first", async () => {
@@ -194,30 +197,30 @@ describe("RuleBasedMindProvider works blocks and scenery", () => {
 
   it("digs from the dig-and-build observation and builds once it carries stone", async () => {
     const dig = await decide(satisfied());
-    expect(dig).toEqual([{ kind: "dig", cell: { x: 273, y: 17, z: 237 } }]);
+    expect(dig).toEqual([{ kind: "dig", cell: { x: 288, y: 24, z: 240 } }]);
     const build = await decide(satisfied((o) => (o.blocks.placeable = ["block.stone"])));
     // North is -Z (ADR 0003): stagedBuild, the free cell north of the creature's feet.
-    expect(build).toEqual([{ kind: "build_block", itemType: "block.stone", cell: { x: 273, y: 18, z: 237 } }]);
+    expect(build).toEqual([{ kind: "build_block", itemType: "block.stone", cell: { x: 288, y: 25, z: 240 } }]);
   });
 
   it("skips a build cell that holds a prop or entity, or sits on a prop's pivot", async () => {
-    // North (273, 18, 237) is the first free cell (test 7); its centre is (8.75, 1.25, -9.25).
-    const north = { x: 8.75, y: 1, z: -9.25 };
-    const east = { kind: "build_block", itemType: "block.stone", cell: { x: 274, y: 18, z: 238 } };
+    // North (288, 25, 240) is the first free cell (test 7); its centre is (16.25, 4.75, -7.75).
+    const north = { x: 16.25, y: 4.5, z: -7.75 };
+    const east = { kind: "build_block", itemType: "block.stone", cell: { x: 289, y: 25, z: 241 } };
     const prop = { id: "scn_000907", kind: "scenery.shrub", clearable: true, gatherable: false } as const;
     const carrying = (o: Observation) => (o.blocks.placeable = ["block.stone"]);
     expect(await decide(satisfied((o) => (carrying(o), o.scenery.push({ ...prop, position: north }))))).toEqual([east]);
-    // A pivot one layer down, in (273, 17, 237): the prop's body reaches into the north cell.
-    const below = { ...north, y: 0.5 };
+    // A pivot one layer down, in (288, 24, 240): the prop's body reaches into the north cell.
+    const below = { ...north, y: 4 };
     expect(await decide(satisfied((o) => (carrying(o), o.scenery.push({ ...prop, position: below }))))).toEqual([east]);
     const visitor = { ...structuredClone(digAndBuild().observation.visibleEntities[0]!), entityId: "ent_000030", position: north };
     expect(await decide(satisfied((o) => (carrying(o), o.visibleEntities.push(visitor))))).toEqual([east]);
   });
 
   it("skips a dig of a block that a prop or entity stands on", async () => {
-    // (273, 17, 237) is the first diggable entry (test 7); the next is (272, 17, 238).
-    const onIt = { x: 8.75, y: 1, z: -9.25 };
-    const next = [{ kind: "dig", cell: { x: 272, y: 17, z: 238 } }];
+    // (288, 24, 240) is the first diggable entry (test 7); the next is (289, 24, 241).
+    const onIt = { x: 16.25, y: 4.5, z: -7.75 };
+    const next = [{ kind: "dig", cell: { x: 289, y: 24, z: 241 } }];
     const visitor = { ...structuredClone(digAndBuild().observation.visibleEntities[0]!), entityId: "ent_000030", position: onIt };
     expect(await decide(satisfied((o) => o.visibleEntities.push(visitor)))).toEqual(next);
     const prop = { id: "scn_000907", kind: "scenery.shrub", position: onIt, clearable: true, gatherable: false };
@@ -243,7 +246,7 @@ describe("RuleBasedMindProvider works blocks and scenery", () => {
         o.availableActions = o.availableActions.filter((a) => a.kind !== "build_block");
       }),
     );
-    expect(noBuild).toEqual([{ kind: "dig", cell: { x: 273, y: 17, z: 237 } }]);
+    expect(noBuild).toEqual([{ kind: "dig", cell: { x: 288, y: 24, z: 240 } }]);
     // The smoke's request offers neither drink nor any work: it waits.
     expect(await decide(request("rule-based-no-budget"))).toEqual([{ kind: "wait", durationMillis: 5000 }]);
     // Nothing offered at all: an empty plan keeps the current activity.

@@ -84,8 +84,9 @@ func TestSeasonsCaseRepeats(t *testing.T) {
 	}
 }
 
-// The installed island keeps today's climate: no day below 0 °C, no snow,
-// and at least 70% of the year's precipitation in autumn and winter.
+// The installed island takes the seasons lab's climate (W2.2): every region
+// has fifteen-day seasons, frost and snow. (Its table is not the lab's day for
+// day: the island's clock starts at 06:00, so the weather draws differ.)
 func TestClimateTableIsland(t *testing.T) {
 	table, err := climateTable(labPath("worlds/island"), 20261207, 1)
 	if err != nil {
@@ -98,20 +99,17 @@ func TestClimateTableIsland(t *testing.T) {
 		if len(r.Years) != 1 {
 			t.Fatal(r)
 		}
-		y := r.Years[0]
-		var total, wet, snow int64
-		for q, s := range y.Seasons {
-			if s.Days != 15 || s.DaysBelowZero != 0 {
+		var below, total, snow int64
+		for q, s := range r.Years[0].Seasons {
+			if s.Days != 15 {
 				t.Fatalf("%s %s: %+v", r.Region, seasonNames[q], s)
 			}
+			below += int64(s.DaysBelowZero)
 			total += s.PrecipitationMM
 			snow += s.SnowMM
-			if q >= 2 {
-				wet += s.PrecipitationMM
-			}
 		}
-		if snow != 0 || total == 0 || wet*10 < total*7 {
-			t.Fatalf("%s: precipitation %d mm, autumn and winter %d mm, snow %d mm", r.Region, total, wet, snow)
+		if below == 0 || snow == 0 || total == 0 {
+			t.Fatalf("%s: %d days below 0 °C, precipitation %d mm, snow %d mm", r.Region, below, total, snow)
 		}
 	}
 }

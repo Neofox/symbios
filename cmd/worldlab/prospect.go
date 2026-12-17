@@ -94,8 +94,10 @@ func runGeology(args []string, log io.Writer) error {
 // reachable observations on a walk with no edits. The verification walk
 // will require a second, fresh sighting before every dig.
 func prospect(d runtime.WorldData, season c.Tick, log io.Writer) error {
-	coal := walkTo(6.25, 4.5, -25.25)
-	iron := walkTo(-89.75, 7, -1.25)
+	// The tor's coal, then a whole three-cell iron seam in the west hills
+	// (W2.2 island).
+	coal := walkTo(-20.25, 7, -30.75)
+	iron := walkTo(-102.75, 10, -63.75)
 	var scout runtime.LabInputs
 	actorCommandAt(&scout, d.Manifest.WorldID, islandWalker, 1, coal)
 	actorCommandAt(&scout, d.Manifest.WorldID, islandWalker, 1100, iron)
@@ -136,20 +138,20 @@ func prospect(d runtime.WorldData, season c.Tick, log io.Writer) error {
 	for i, b := range pick[1:] {
 		t.dig(3601+100*c.Tick(i), b)
 	}
-	t.add(3901, walkTo(52.25, 6.5, -82.25), nil)
-	ore := c.ActionParams{GatherParams: &c.GatherParams{SceneryID: new(c.SceneryID("scn_000037")), ItemType: new(c.Slug("block.ore"))}}
+	t.add(3901, walkTo(-14.25, 7, -82.25), nil)
+	ore := c.ActionParams{GatherParams: &c.GatherParams{SceneryID: new(c.SceneryID("scn_000034")), ItemType: new(c.Slug("block.ore"))}}
 	for i := range 6 {
 		t.add(6501+c.Tick(i)*100, ore, stock{"block.ore": 1})
 	}
 	t.add(7101, ore, nil) // a seventh claim must be refused
 	t.add(7201, craftItem("recipe.sort_ore"), stock{"block.ore": -1, "block.iron_ore": 1})
-	t.add(7301, walkTo(54.25, 6.5, -76.25), nil)
+	t.add(7301, walkTo(-8.75, 6.5, -77.25), nil)
 	for i := range 2 {
-		t.add(7601+c.Tick(i)*100, c.ActionParams{GatherParams: &c.GatherParams{SceneryID: new(c.SceneryID("scn_000041")), ItemType: new(c.Slug("block.stone"))}}, stock{"block.stone": 1})
+		t.add(7601+c.Tick(i)*100, c.ActionParams{GatherParams: &c.GatherParams{SceneryID: new(c.SceneryID("scn_000038")), ItemType: new(c.Slug("block.stone"))}}, stock{"block.stone": 1})
 	}
 	t.add(7801, craftItem("recipe.cut_stone"), stock{"block.stone": -2, "block.cut_stone": 1})
 	t.add(7901, craftItem("recipe.iron_mosaic"), stock{"block.cut_stone": -1, "block.iron_ore": -1, "block.iron_mosaic": 1})
-	at := bed(362, 29, 103)
+	at := bed(236, 29, 101)
 	t.add(8001, c.ActionParams{BuildBlockParams: &c.BuildBlockParams{Cell: at, ItemType: "block.iron_mosaic"}}, stock{"block.iron_mosaic": -1})
 	t.dig(8101, c.ObservedBlock{B: at, Material: "iron_mosaic"})
 	t.add(8301+season, iron, nil)
@@ -157,12 +159,12 @@ func prospect(d runtime.WorldData, season c.Tick, log io.Writer) error {
 }
 
 func gatherTrip(d runtime.WorldData, log io.Writer) error {
-	t := trip{data: d, actor: islandWalker, checkpoint: 620, end: 2000}
-	t.add(1, walkTo(4.75, 1, -1.75), nil)
-	t.add(101, harvestEntity("ent_000010", "food.berry", 1), stock{"food.berry": 1})
-	t.add(301, walkTo(-5.25, 1.5, -6.25), nil)
-	t.add(601, harvestEntity("ent_000011", "material.twig", 6), stock{"material.twig": 6})
-	t.add(901, craftItem("recipe.twig_stool"), stock{"material.twig": -6, "furniture.stool": 1})
+	t := trip{data: d, actor: islandWalker, checkpoint: 1020, end: 2000}
+	t.add(1, walkTo(12.25, 3.5, 14.75), nil)
+	t.add(301, harvestEntity("ent_000010", "food.berry", 1), stock{"food.berry": 1})
+	t.add(401, walkTo(-10.25, 5.5, -11.25), nil)
+	t.add(1001, harvestEntity("ent_000011", "material.twig", 6), stock{"material.twig": 6})
+	t.add(1031, craftItem("recipe.twig_stool"), stock{"material.twig": -6, "furniture.stool": 1})
 	if err := t.prove(log); err != nil {
 		return err
 	}

@@ -25,11 +25,12 @@ func TestIslandCrops(t *testing.T) {
 	for _, crop := range []struct {
 		name          string
 		gather, clear c.Slug
+		props         int
 	}{
-		{"flax", "seed.flax", "material.flax_fibre"},
-		{"wheat", "seed.wheat", "material.wheat"},
-		{"herb", "material.herb", ""},
-		{"mushroom", "material.mushroom", ""},
+		{"flax", "seed.flax", "material.flax_fibre", 12},
+		{"wheat", "seed.wheat", "material.wheat", 12},
+		{"herb", "material.herb", "", 12},
+		{"mushroom", "material.mushroom", "", 11},
 	} {
 		t.Run(crop.name, func(t *testing.T) {
 			slug := c.Slug("flora." + crop.name)
@@ -52,22 +53,26 @@ func TestIslandCrops(t *testing.T) {
 					t.Fatalf("%s at %v unreachable from spawn", p.ID, b)
 				}
 				switch crop.name {
-				case "herb":
-					if s.material(b).Slug != "meadow_grass" {
-						t.Errorf("%s needs a meadow", prop.ID)
+				case "flax", "wheat", "herb":
+					// The plots are loam knolls.
+					if s.material(b).Slug != "loam" {
+						t.Errorf("%s needs a plot", prop.ID)
 					}
 				case "mushroom":
 					mushrooms = append(mushrooms, p.ID)
 				}
 				patch = append(patch, prop)
 			}
-			// Four neighbouring plants within a single five-metre clearing.
-			if len(patch) < 4 {
-				t.Fatalf("only %d %s props", len(patch), slug)
+			// Each plot or glade holds a patch: every plant has a neighbour of
+			// its kind within six metres.
+			if len(patch) != crop.props {
+				t.Fatalf("%d %s props, want %d", len(patch), slug, crop.props)
 			}
-			for _, prop := range patch[1:4] {
-				if math.Hypot(prop.X-patch[0].X, prop.Z-patch[0].Z) > 5 {
-					t.Fatal("scattered opening patch", patch[:4])
+			for _, prop := range patch {
+				if !slices.ContainsFunc(patch, func(o c.StaticProp) bool {
+					return o.ID != prop.ID && math.Hypot(o.X-prop.X, o.Z-prop.Z) <= 6
+				}) {
+					t.Fatal("a lone opening plant", prop)
 				}
 			}
 			// Stand on one corner, build on another so the refusal cannot
@@ -95,7 +100,13 @@ func TestIslandCrops(t *testing.T) {
 	}
 }
 
+// checkMushroomNoon: each mushroom stands under at least one mature crown at
+// the first noon. The island's fungi need no light (lightIndependent), so the
+// light under the crowns is logged, not bounded.
 func checkMushroomNoon(t *testing.T, s *State, mushrooms []c.PlantKey) {
+	if !s.bundle.species["flora.mushroom"].LightIndependent {
+		t.Fatal("the island's mushroom needs light")
+	}
 	step := scheduledSteps(t, s, productionTestSystems()...)
 	for s.Tick < 108000 {
 		step()
@@ -130,8 +141,8 @@ func checkMushroomNoon(t *testing.T, s *State, mushrooms []c.PlantKey) {
 		}
 		light := s.plantLight(b, h, id)
 		t.Logf("%s on %v: crowns %v, noon light %d", id, b, crowns, light)
-		if len(crowns) != 1 || light < 30 || light > 500 {
-			t.Errorf("unsuitable mushroom site at %v", b)
+		if len(crowns) == 0 {
+			t.Errorf("no crown over the mushroom at %v", b)
 		}
 	}
 }

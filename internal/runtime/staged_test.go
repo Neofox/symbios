@@ -13,19 +13,21 @@ import (
 // of stagedFeet with its seed inventory. It can dig the exposed stone at
 // stagedDig, then build the block.stone that yields at stagedBuild, without
 // moving. No gatherable scenery is within 2.5 m. All three cells lie in chunk
-// stagedChunk. The cells come from a one-off search over the island export,
-// recorded in the Task 6 report: the standable feet cell nearest the spawn
-// cell (257, 18, 261), by distance and then volume index, where those three
-// conditions hold and the stone also ranks within the first 64 exposed solids
-// in reach, nearest first, as Observation.blocks.nearby lists them.
+// stagedChunk. The cells come from a one-off search over the island export:
+// the standable feet cell nearest the spawn cell (257, 29, 261), by distance
+// and then volume index, where those three conditions hold, the stone also
+// ranks within the first 64 exposed solids in reach, nearest first, as
+// Observation.blocks.nearby lists them, the build cell is the feet's north
+// neighbour, and the observation offers the pond marker ent_000014 as a
+// move_to target and no drink. Re-scouted for the redesigned island (W2.2).
 var (
-	stagedFeet  = contracts.BlockPos{X: 273, Y: 18, Z: 238}
-	stagedDig   = contracts.BlockPos{X: 276, Y: 18, Z: 235}
-	stagedBuild = contracts.BlockPos{X: 273, Y: 18, Z: 237}
+	stagedFeet  = contracts.BlockPos{X: 288, Y: 25, Z: 241}
+	stagedDig   = contracts.BlockPos{X: 290, Y: 25, Z: 241}
+	stagedBuild = contracts.BlockPos{X: 288, Y: 25, Z: 240}
 )
 
 const (
-	stagedChunk     = 1489
+	stagedChunk     = 1522
 	stagedDigID     = contracts.CommandID("cmd_stageddig01")
 	stagedBuildID   = contracts.CommandID("cmd_stagedbuild01")
 	stagedWallMilli = 1_796_637_600_000

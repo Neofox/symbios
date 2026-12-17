@@ -15,9 +15,9 @@
     "changes": [
       {
         "b": {
-          "x": 273,
-          "y": 18,
-          "z": 237
+          "x": 288,
+          "y": 25,
+          "z": 240
         },
         "from": "air",
         "to": "stone",
@@ -26,8 +26,8 @@
     ],
     "chunks": [
       {
-        "c": 1489,
-        "fingerprint": "9d5b0e1aa5178dc8"
+        "c": 1522,
+        "fingerprint": "41c80eaae605b601"
       }
     ],
     "scenery": [],

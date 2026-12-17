@@ -64,7 +64,7 @@ func pool(id contracts.WaterBodyID, anchor Cell, pending []Cell, counts []int32,
 
 func TestLiquidSpecsFromRules(t *testing.T) {
 	r := islandBundle(t).manifest.Blocks
-	water := liquidSpec{Material: bt.Water, Slug: "water", MinDepthMm: 125, SpillHeadMm: 375, Cap: 625, StepTicks: 5, Wets: true}
+	water := liquidSpec{Material: bt.Water, Slug: "water", MinDepthMm: 125, SpillHeadMm: 125, Cap: 625, StepTicks: 5, Wets: true}
 	if got := liquidSpecs(r); !slices.Equal(got, []liquidSpec{water}) {
 		t.Fatalf("island specs %+v, want %+v", got, []liquidSpec{water})
 	}
@@ -151,8 +151,8 @@ func TestLiquidIndexMatchesRegions(t *testing.T) {
 		}
 		slotted += n
 	}
-	if slotted != len(label) || len(label) != 278828 {
-		t.Fatalf("%d slotted cells, %d region cells, want 278828", slotted, len(label))
+	if slotted != len(label) || len(label) != 283640 {
+		t.Fatalf("%d slotted cells, %d region cells, want 283640", slotted, len(label))
 	}
 	for k, b := range bodies {
 		slot := slots[k]
@@ -169,19 +169,19 @@ func TestLiquidIndexMatchesRegions(t *testing.T) {
 		if len(got) != len(chunks[k]) || !slices.IsSorted(got) {
 			t.Fatalf("%s: chunks %v, its region has %d", b.ID, got, len(chunks[k]))
 		}
-		want := map[contracts.WaterBodyID][]int{
-			"wb_lake":     {1265, 1297, 1298, 1299, 1330, 1331, 1332, 1333, 1334, 1335, 1336, 1363, 1364, 1365, 1366, 1367, 1368, 1396, 1397, 1398, 1399, 1400, 1401, 1432, 1433, 1434},
-			"wb_pond":     {1552, 1553, 1585},
-			"wb_river_02": {1467, 1499, 1500, 1532},
-			"wb_river_03": {1434, 1466, 1467, 1499},
-			"wb_river_13": {1264, 1265},
+		// The named bodies' chunks are pinned; the drained lowlands' other
+		// pools and rills only match their regions (W2.2).
+		want, named := map[contracts.WaterBodyID][]int{
+			"wb_lake":     {1262, 1263, 1264, 1265, 1266, 1267, 1296, 1297, 1298, 1299, 1300, 1301, 1332, 1333, 1334, 1335, 1336, 1363, 1364, 1365, 1366, 1367, 1368, 1396, 1397, 1398, 1399, 1400},
+			"wb_pond":     {1522, 1553, 1554, 1585, 1586},
+			"wb_river_11": {1368, 1369, 1370},
 			"wb_river_16": {1232, 1264},
 		}[b.ID]
 		if b.ID == "wb_sea" {
-			if len(got) != 878 {
-				t.Fatalf("the sea spans %d chunks, want 878", len(got))
+			if len(got) != 894 {
+				t.Fatalf("the sea spans %d chunks, want 894", len(got))
 			}
-		} else if !slices.Equal(got, want) {
+		} else if named && !slices.Equal(got, want) {
 			t.Fatalf("%s: chunks %v, want %v", b.ID, got, want)
 		}
 		if x.kindOf(slot) != b.Kind || x.levelOf(slot) != b.LevelMm {
@@ -193,7 +193,7 @@ func TestLiquidIndexMatchesRegions(t *testing.T) {
 	}
 	lake, _ := x.slotOf("wb_lake")
 	l := x.layers(lake)
-	if len(l) != 80 || l[25] != 896 || l[26] != 2608 || l[27] != 3332 || l[24] != 0 || l[28] != 0 {
+	if len(l) != 80 || l[25] != 880 || l[26] != 3092 || l[27] != 3184 || l[24] != 0 || l[28] != 0 {
 		t.Fatalf("lake layers 25:%d 26:%d 27:%d (len %d)", l[25], l[26], l[27], len(l))
 	}
 }
@@ -343,7 +343,7 @@ func TestTopLiquidColumns(t *testing.T) {
 			}
 		}
 	}
-	if len(direct) != 7 {
+	if len(direct) != 37 {
 		t.Fatalf("%d bodies have top columns", len(direct))
 	}
 	// Per body, the chunk columns' counts sum to its top columns.
@@ -365,8 +365,8 @@ func TestTopLiquidColumns(t *testing.T) {
 		{261, 107, 430, 230},   // cut on all four sides
 		{3, 3, 5, 5},           // inside one chunk column
 		{-10, -10, 20, 600},    // clipped to the volume
-		{270, 266, 281, 275},   // the pond's box
-		{419, 202, 419, 202},   // one column
+		{284, 246, 295, 275},   // the pond's box
+		{348, 154, 348, 154},   // one column, the lake's anchor
 		{300, 300, 200, 200},   // empty
 	}
 	for b, n := range direct {
@@ -531,7 +531,7 @@ func TestLiquidIndexCloneIsCheap(t *testing.T) {
 	if x.slotAt(c) != lake || x.chunks[i] != chunk || x.chunks[i].slots != slots {
 		t.Fatal("a slot written in the clone changed the original")
 	}
-	if !slices.Equal(x.layers(lake), layers) || !slices.Equal(x.lips(lake), lips) || len(lips) != 9 {
+	if !slices.Equal(x.layers(lake), layers) || !slices.Equal(x.lips(lake), lips) || len(lips) != 6 {
 		t.Fatal("a body written in the clone changed the original")
 	}
 	if y := clone.liquids.index; y.slotAt(c) != 0 || y.layers(lake)[25] != layers[25]-1 || len(y.lips(lake)) != 0 {
@@ -541,7 +541,7 @@ func TestLiquidIndexCloneIsCheap(t *testing.T) {
 	if islandBundle(t).liquidStart.slotAt(c) != lake {
 		t.Fatal("the bundle's index changed")
 	}
-	if fresh := islandState(t).liquids.index; fresh.slotAt(c) != lake || len(fresh.lips(lake)) != 9 {
+	if fresh := islandState(t).liquids.index; fresh.slotAt(c) != lake || len(fresh.lips(lake)) != 6 {
 		t.Fatal("a new state sees a clone's writes")
 	}
 	// And the original's own writes stay out of the clone.
@@ -570,11 +570,11 @@ func TestNewBodyTakesTheLowestFreeSlot(t *testing.T) {
 	if _, ok := x.slotOf("wb_pond"); ok {
 		t.Fatal("removed body still named")
 	}
-	if b := x.addBody("wb_f000001", contracts.WaterBodyKindPool, bt.Water, 375, 0, Cell{274, 16, 266}); b != pond || x.idOf(b) != "wb_f000001" {
+	if b := x.addBody("wb_f000001", contracts.WaterBodyKindPool, bt.Water, 375, 0, Cell{286, 20, 266}); b != pond || x.idOf(b) != "wb_f000001" {
 		t.Fatalf("new body took slot %d, want %d", b, pond)
 	}
 	n := len(x.bodies)
-	b := x.addBody("wb_f000002", contracts.WaterBodyKindPool, bt.Water, 375, 0, Cell{274, 16, 266})
+	b := x.addBody("wb_f000002", contracts.WaterBodyKindPool, bt.Water, 375, 0, Cell{286, 20, 266})
 	if int(b) != n+1 {
 		t.Fatalf("new body took slot %d, want %d", b, n+1)
 	}
@@ -591,10 +591,10 @@ func TestNewBodyTakesTheLowestFreeSlot(t *testing.T) {
 			return 1
 		}
 		return 0
-	}) || len(ids) != 8 {
+	}) || len(ids) != 38 {
 		t.Fatalf("ids %v", ids)
 	}
-	if start := islandBundle(t).liquidStart; start.slotAt(Cell{274, 16, 266}) != pond || start.idOf(pond) != "wb_pond" {
+	if start := islandBundle(t).liquidStart; start.slotAt(Cell{286, 20, 266}) != pond || start.idOf(pond) != "wb_pond" {
 		t.Fatal("the bundle's index lost the pond")
 	}
 }
@@ -638,7 +638,7 @@ func TestRestoreRebuildsTheLiquidIndex(t *testing.T) {
 	if x := restore(); x.chunks[i] == s.bundle.liquidStart.chunks[i] {
 		t.Fatal("a changed volume kept the bundle's index")
 	}
-	if lake, _ := s.liquids.index.slotOf("wb_lake"); len(s.liquids.index.lips(lake)) != 9 {
+	if lake, _ := s.liquids.index.slotOf("wb_lake"); len(s.liquids.index.lips(lake)) != 6 {
 		t.Fatal("the lake has no lips")
 	}
 }

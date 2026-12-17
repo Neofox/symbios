@@ -70,12 +70,12 @@ func TestInstalledBlocksReachRuntimeSystems(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		start := world.Cell{X: 257, Y: 18, Z: 261}
-		porch := world.Cell{X: 236, Y: 18, Z: 270}
+		start := world.Cell{X: 257, Y: 29, Z: 261}
+		porch := world.Cell{X: 236, Y: 29, Z: 270}
 		if len(nav.Route(start, porch)) == 0 {
 			t.Fatal("missing route to cabin porch")
 		}
-		if nav.Standable(world.Cell{X: 232, Y: 18, Z: 272}) {
+		if nav.Standable(world.Cell{X: 232, Y: 29, Z: 272}) {
 			t.Fatal("cabin did not block")
 		}
 		checked = true

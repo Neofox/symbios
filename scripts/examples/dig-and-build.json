@@ -24,9 +24,9 @@
     "action": {
       "kind": "move_to",
       "position": {
-        "x": 54.25,
+        "x": -8.75,
         "y": 6.5,
-        "z": -76.25
+        "z": -77.25
       },
       "arriveWithinMeters": 0
     }
@@ -41,7 +41,7 @@
     "issuedAtUnixMillis": 0,
     "action": {
       "kind": "gather",
-      "sceneryId": "scn_000041",
+      "sceneryId": "scn_000038",
       "itemType": "block.stone"
     }
   },
@@ -55,7 +55,7 @@
     "issuedAtUnixMillis": 0,
     "action": {
       "kind": "gather",
-      "sceneryId": "scn_000041",
+      "sceneryId": "scn_000038",
       "itemType": "block.stone"
     }
   },
@@ -70,9 +70,9 @@
     "action": {
       "kind": "dig",
       "cell": {
-        "x": 361,
-        "y": 28,
-        "z": 101
+        "x": 242,
+        "y": 29,
+        "z": 102
       }
     }
   },
@@ -126,9 +126,9 @@
     "action": {
       "kind": "move_to",
       "position": {
-        "x": 54.25,
-        "y": 6,
-        "z": -70.25
+        "x": -13.25,
+        "y": 6.5,
+        "z": -61.25
       },
       "arriveWithinMeters": 0
     }
@@ -143,7 +143,7 @@
     "issuedAtUnixMillis": 0,
     "action": {
       "kind": "clear",
-      "sceneryId": "scn_000232"
+      "sceneryId": "scn_000322"
     }
   },
   {
@@ -171,9 +171,9 @@
       "kind": "build_block",
       "itemType": "block.cobble",
       "cell": {
-        "x": 363,
-        "y": 28,
-        "z": 114
+        "x": 228,
+        "y": 29,
+        "z": 132
       }
     }
   },
@@ -189,9 +189,9 @@
       "kind": "build_block",
       "itemType": "block.cobble",
       "cell": {
-        "x": 364,
-        "y": 28,
-        "z": 114
+        "x": 229,
+        "y": 29,
+        "z": 132
       }
     }
   },
@@ -207,9 +207,9 @@
       "kind": "build_block",
       "itemType": "block.plank",
       "cell": {
-        "x": 363,
-        "y": 29,
-        "z": 114
+        "x": 228,
+        "y": 30,
+        "z": 132
       }
     }
   },
@@ -225,9 +225,9 @@
       "kind": "build_block",
       "itemType": "block.plank",
       "cell": {
-        "x": 364,
-        "y": 29,
-        "z": 114
+        "x": 229,
+        "y": 30,
+        "z": 132
       }
     }
   }

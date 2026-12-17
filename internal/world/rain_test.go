@@ -351,14 +351,14 @@ func TestW3RainInstalledStorm(t *testing.T) {
 		t.Fatal(err)
 	}
 	opening := litersOf(t, s, "wb_pond")
-	for s.Tick < 45114 {
+	for s.Tick < 54249 {
 		if _, err := k.Step(s); err != nil {
 			t.Fatal(err)
 		}
-		if s.Tick == 45000 {
+		if s.Tick == 54000 {
 			t.Logf("tick %d: SE remainder %d/3600000 mm, pond %d L (opening %d L)", s.Tick, s.weather.Regions[3].RainRemainder, litersOf(t, s, "wb_pond"), opening)
 		}
-		if s.Tick == 6000 && s.weather.Regions[0].rainMmPerHour() != 5 || s.Tick == 42000 && s.weather.Regions[3].rainMmPerHour() != 11 {
+		if s.Tick == 6000 && s.weather.Regions[0].rainMmPerHour() != 3 || s.Tick == 42000 && s.weather.Regions[3].rainMmPerHour() != 7 {
 			t.Fatalf("regional weather vector changed at %d", s.Tick)
 		}
 	}
@@ -371,8 +371,8 @@ func TestW3RainInstalledStorm(t *testing.T) {
 	pulse.Tick++
 	RainSystem{}.Step(pulse, &StepOutput{})
 	i := slices.IndexFunc(pulse.fields.PoolRain, func(c poolCredit) bool { return c.Body == "wb_pond" })
-	if i < 0 || pulse.fields.PoolRain[i].ML != 72*250 {
-		t.Fatalf("one mm over 72 exposed pond columns: %+v", pulse.fields.PoolRain)
+	if i < 0 || pulse.fields.PoolRain[i].ML != 144*250 {
+		t.Fatalf("one mm over the pond's 144 exposed columns in the southeast: %+v", pulse.fields.PoolRain)
 	}
 	before := s.WaterBudget()
 	if _, err := k.Step(s); err != nil {
@@ -386,6 +386,6 @@ func TestW3RainInstalledStorm(t *testing.T) {
 	if err := s.CheckFieldBalances(); err != nil {
 		t.Fatal(err)
 	}
-	t.Logf("tick %d: pond gross rain 18000 mL, net since opening %+d L, regional admitted %d mL, excluded %d mL", s.Tick,
+	t.Logf("tick %d: pond gross rain 36000 mL, net since opening %+d L, regional admitted %d mL, excluded %d mL", s.Tick,
 		litersOf(t, s, "wb_pond")-opening, after.AdmittedRainML-before.AdmittedRainML, after.ExcludedRainML-before.ExcludedRainML)
 }

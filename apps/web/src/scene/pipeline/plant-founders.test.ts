@@ -2,7 +2,7 @@ import { parse } from "@symbios/contracts";
 import { createHash } from "node:crypto";
 import { describe, expect, it, vi } from "vitest";
 import catalog from "../../../../../assets/runtime/manifest.json" with { type: "json" };
-import terrain, { SITES } from "../../../../../assets/source/terrain/island.terrain.ts";
+import terrain, { islandPlan } from "../../../../../assets/source/terrain/island.terrain.ts";
 import { validateTerrainAssets } from "./island-authoring.ts";
 import island from "../../../../../worlds/island/manifest.json" with { type: "json" };
 import { islandBlocks } from "../fixtures/island-export.ts";
@@ -13,20 +13,22 @@ import { openingPlants } from "./plant-founders.ts";
 const { world, ground } = islandBlocks();
 
 describe("W4 woodland", () => {
-  it("preserves the IDs, assets, rotations and positions of every pre-crop prop", () => {
-    // JSON.stringify of the complete props array in the c2e5c7d export.
-    expect(createHash("sha256").update(JSON.stringify(world.props.slice(0, 1446))).digest("hex"))
-      .toBe("e093f35e7a227a2eb964770629971f227ac84889c0a8db3b63ad11753baceddb");
+  it("preserves the IDs, assets, rotations and positions of every prop", () => {
+    // JSON.stringify of the complete props array in the W2.2 export (cde00b283b8974f4).
+    expect(createHash("sha256").update(JSON.stringify(world.props)).digest("hex"))
+      .toBe("14964a0e5b0e1bd5fb75d5ad9519ba209bfe5170e08b198eb6a81d82308179a8");
   });
 
-  it.each(["flora.flax", "flora.wheat", "flora.herb"])("places %s relative to the authored fields", species => {
-    const fields = SITES.find(site => site.id === "fields")!;
+  it.each(["flora.flax", "flora.wheat", "flora.herb"])("places %s on the authored plots", species => {
+    // Each plot sows its species on the crown and puts two fruiting stands on its loam ring, all
+    // inside the plot's box.
+    const plots = islandPlan().plots;
     const patch = world.plants.filter(p => p.species === species);
     expect(patch.length).toBeGreaterThanOrEqual(4);
     for (const { ownerId } of patch) {
       const { x, z } = world.props.find(p => p.id === ownerId)!;
-      const inFields = Math.hypot(x - fields.x, z - fields.z) <= fields.r;
-      expect(inFields, ownerId).toBe(species !== "flora.herb");
+      const onPlot = plots.some(b => x >= b.x0 && x <= b.x1 && z >= b.z0 && z <= b.z1);
+      expect(onPlot, ownerId).toBe(true);
     }
   });
 
@@ -46,18 +48,18 @@ describe("W4 woodland", () => {
 
   it("retains every variant, stage and prop pivot in the sealed opening", () => {
     const plants = openingPlants(parse("WorldManifest", island), world.props);
-    expect(plants).toHaveLength(1265);
+    expect(plants).toHaveLength(1178);
     expect(plants).toStrictEqual(world.plants.slice(3));
-    expect(new Set(plants.map(p => JSON.stringify(p.support))).size).toBe(1265);
+    expect(new Set(plants.map(p => JSON.stringify(p.support))).size).toBe(1178);
     const counts: Record<string, number> = {};
     for (const p of plants) counts[p.assetId] = (counts[p.assetId] ?? 0) + 1;
     expect(counts).toEqual({
-      "flora.pine.small": 340, "flora.pine.tall": 320, "flora.birch": 53, "flora.birch.small": 36,
-      "flora.maple": 34, "flora.tree.round": 138, "flora.tree.round_small": 73,
-      "flora.apple_tree": 23, "flora.shrub": 216,
-      "flora.flax": 9, "flora.wheat": 11, "deco.flower_white": 8, "deco.mushroom": 4,
+      "flora.pine.small": 263, "flora.pine.tall": 295, "flora.birch": 45, "flora.birch.small": 26,
+      "flora.maple": 30, "flora.tree.round": 109, "flora.tree.round_small": 66,
+      "flora.apple_tree": 13, "flora.plum": 15, "flora.oak_tree.large": 5, "flora.berry_bush": 28,
+      "flora.shrub": 236, "flora.flax": 12, "flora.wheat": 12, "deco.flower_white": 12, "deco.mushroom": 11,
     });
-    expect(plants.find(p => p.ownerId === "scn_000232")).toMatchObject({
+    expect(plants.find(p => p.ownerId === "scn_000064")).toMatchObject({
       species: "flora.pine", stage: "young", products: expect.arrayContaining([{ itemType: "block.log", fill: "partial" }]),
     });
   });

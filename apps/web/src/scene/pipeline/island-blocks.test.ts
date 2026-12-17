@@ -90,32 +90,50 @@ const ground = (cx: number, cz: number) => t.origin.y + cellHeight(t, cx, cz) * 
 const pondOf = new Map<number, string>();
 for (const p of t.ponds) for (const c of p.cells) pondOf.set(c, p.id);
 
-// The body graph of today's island: river_12 and the lake share 5.875 m and touch, so they are one
-// body under the smaller id. The pond at 0.375 m does not touch the sea.
-const FINAL_BODY: Record<string, string> = {
-  pond: "wb_pond",
-  lake: "wb_lake",
-  river_12: "wb_lake",
-  river_13: "wb_river_13",
-  river_16: "wb_river_16",
-  river_03: "wb_river_03",
-  river_02: "wb_river_02",
-};
+// The body graph of today's island: river_12, rim_12 and sump_12 share the lake's 5.625 m and touch
+// it, and inlet_06 the pond's 2.625 m, so each is one body under the site's name. Every other pond
+// is its own body.
+const MERGED: Record<string, string> = { river_12: "wb_lake", rim_12: "wb_lake", sump_12: "wb_lake", inlet_06: "wb_pond" };
 /** The body of a block column, from the terrain: its pond, the sea below 0.375 m, or none. */
 function bodyOfColumn(x: number, z: number): string | undefined {
   const cx = x >> 1, cz = z >> 1;
   const pond = pondOf.get(cz * t.gridWidth + cx);
-  if (pond !== undefined) return FINAL_BODY[pond];
+  if (pond !== undefined) return MERGED[pond] ?? `wb_${pond}`;
   return ground(cx, cz) < 0.375 ? "wb_sea" : undefined;
 }
 
-const bridge = t.bridges[0]!;
-const deckCells = new Set<number>();
-{
-  const [dx, dz] = RAMP_DELTA[bridge.dir];
-  for (let i = 0; i < bridge.length; i++) deckCells.add((bridge.z + dz * i) * t.gridWidth + bridge.x + dx * i);
-}
-const isDeck = (x: number, z: number) => deckCells.has((z >> 1) * t.gridWidth + (x >> 1));
+// The exported bodies, by id: kind and level (mm). Every pool spills down a chain to the sea; the
+// spring heads the river through the lake.
+const BODIES: [string, WaterBody["kind"], number][] = [
+  ["wb_brook_02", "pool", 625], ["wb_brook_04", "pool", 1625], ["wb_brook_05", "pool", 2125],
+  ["wb_creek_07", "pool", 3125], ["wb_creek_08", "pool", 3625], ["wb_creek_09", "pool", 4125],
+  ["wb_creek_10", "pool", 4625], ["wb_creek_14", "pool", 6625], ["wb_creek_15", "pool", 7125],
+  ["wb_creek_16", "pool", 7625], ["wb_inlet_07", "pool", 3125], ["wb_lake", "pool", 5625],
+  ["wb_pond", "pool", 2625], ["wb_rill_a_02", "pool", 625], ["wb_rill_a_03", "pool", 1125],
+  ["wb_rill_a_04", "pool", 1625], ["wb_rill_b_02", "pool", 625], ["wb_rill_b_03", "pool", 1125],
+  ["wb_rill_b_04", "pool", 1625], ["wb_rill_c_02", "pool", 625], ["wb_rill_c_04", "pool", 1625],
+  ["wb_rill_d_02", "pool", 625], ["wb_rill_d_03", "pool", 1125], ["wb_rill_w_02", "pool", 625],
+  ["wb_rill_w_03", "pool", 1125], ["wb_rim_16", "pool", 7625], ["wb_rim_18", "pool", 8625],
+  ["wb_rim_19", "pool", 9125], ["wb_river_02", "pool", 625], ["wb_river_04", "pool", 1625],
+  ["wb_river_05", "pool", 2125], ["wb_river_07", "pool", 3125], ["wb_river_08", "pool", 3625],
+  ["wb_river_11", "pool", 5125], ["wb_river_16", "spring", 7625], ["wb_sea", "sea", 375],
+  ["wb_sump_13", "pool", 6125],
+];
+
+// Each pool's falls land on one lower body: "upper>lower".
+const PAIRS = [
+  "wb_brook_02>wb_sea", "wb_brook_04>wb_brook_02", "wb_brook_05>wb_brook_04",
+  "wb_creek_07>wb_sea", "wb_creek_08>wb_creek_07", "wb_creek_09>wb_creek_08", "wb_creek_10>wb_creek_09",
+  "wb_creek_14>wb_creek_10", "wb_creek_15>wb_creek_14", "wb_creek_16>wb_creek_15",
+  "wb_inlet_07>wb_pond", "wb_lake>wb_river_11", "wb_pond>wb_brook_05",
+  "wb_rill_a_02>wb_sea", "wb_rill_a_03>wb_rill_a_02", "wb_rill_a_04>wb_rill_a_03",
+  "wb_rill_b_02>wb_sea", "wb_rill_b_03>wb_rill_b_02", "wb_rill_b_04>wb_rill_b_03",
+  "wb_rill_c_02>wb_sea", "wb_rill_c_04>wb_rill_c_02", "wb_rill_d_02>wb_sea", "wb_rill_d_03>wb_rill_d_02",
+  "wb_rill_w_02>wb_sea", "wb_rill_w_03>wb_rill_w_02",
+  "wb_rim_16>wb_lake", "wb_rim_18>wb_rim_16", "wb_rim_19>wb_rim_18",
+  "wb_river_02>wb_sea", "wb_river_04>wb_river_02", "wb_river_05>wb_river_04", "wb_river_07>wb_river_05",
+  "wb_river_08>wb_river_07", "wb_river_11>wb_river_08", "wb_river_16>wb_lake", "wb_sump_13>wb_lake",
+];
 
 function forEachColumn(f: (x: number, z: number) => void): void {
   for (let z = 0; z < Z; z++) for (let x = 0; x < X; x++) f(x, z);
@@ -146,6 +164,7 @@ describe("convertIsland", { timeout: 60_000 }, () => {
       grass: "grass", meadow: "meadow_grass", forest: "forest_floor", autumn: "autumn_floor", glade: "glade_moss", marsh: "marsh",
       dirt: "dirt", path: "path", tilled: "tilled_soil", pond_bed: "pond_bed",
       sand: "sand", dune: "dune_sand", clay: "clay", stone: "stone", rock: "rock",
+      peat: "peat", loam: "loam", gravel: "gravel",
     });
   });
 
@@ -154,7 +173,7 @@ describe("convertIsland", { timeout: 60_000 }, () => {
     let bad = 0;
     forEachColumn((x, z) => {
       const top = blockBottom(d.topSolid(x, z) + 1);
-      const want = isDeck(x, z) ? 6.5 : ground(x >> 1, z >> 1);
+      const want = ground(x >> 1, z >> 1);
       if (top !== want && bad++ < 5) expect(top, `column ${x},${z}`).toBe(want);
     });
     expect(bad).toBe(0);
@@ -162,21 +181,23 @@ describe("convertIsland", { timeout: 60_000 }, () => {
 
   it("keeps the mushroom glade below the forest with an open eastern spillway", () => {
     const d = decoded();
-    // Check a two-metre-wide strip across the shelf to its next drop.
-    // A raised lip at the edge of the moss would trap runoff again.
+    // Check a two-metre-wide strip across the west glade's moss down to creek_15, its spillway.
+    // A raised lip between the moss and the creek would trap runoff again.
     const column = (metres: number, origin: number) => Math.floor((metres - origin) / rules.volume.blockMeters);
     const x = (metres: number) => column(metres, rules.volume.origin.x);
     for (let z = column(-23, rules.volume.origin.z); z < column(-21, rules.volume.origin.z); z++) {
-      const floor = d.topSolid(x(-74), z);
+      const floor = d.topSolid(x(-76), z);
       expect(floor).toBeLessThan(d.topSolid(x(-88), z));
       let previous = floor;
-      for (let i = x(-74); i <= x(-42); i++) {
+      for (let i = x(-76); i < x(-68); i++) {
         const top = d.topSolid(i, z);
         expect(top, `uphill at block ${i},${z}`).toBeLessThanOrEqual(previous);
         previous = top;
       }
-      expect(d.topSolid(x(-60), z)).toBeLessThan(floor);
-      expect(previous).toBeLessThan(d.topSolid(x(-60), z));
+      expect(previous).toBeLessThan(floor);
+      expect(d.topSolid(x(-68), z)).toBeLessThan(previous);
+      expect(bodyOfColumn(x(-68), z)).toBe("wb_creek_15");
+      expect(d.topWater(x(-68), z), `creek at block ${x(-68)},${z}`).toBeGreaterThan(d.topSolid(x(-68), z));
     }
   });
 
@@ -185,7 +206,6 @@ describe("convertIsland", { timeout: 60_000 }, () => {
     const { air, water } = d.materials;
     let bad = 0;
     forEachColumn((x, z) => {
-      if (isDeck(x, z)) return;
       const cx = x >> 1, cz = z >> 1;
       const top = d.topSolid(x, z);
       const wet = pondOf.has(cz * t.gridWidth + cx) || ground(cx, cz) < 0.25;
@@ -202,7 +222,7 @@ describe("convertIsland", { timeout: 60_000 }, () => {
 
   it("turns ramps into one-block steps", () => {
     const d = decoded();
-    expect(t.ramps.length).toBe(73); // The raised glade shortens the descent by five steps.
+    expect(t.ramps.length).toBe(107);
     for (const r of t.ramps) {
       const [dx, dz] = RAMP_DELTA[r.dir];
       expect(ground(r.x + dx, r.z + dz) - ground(r.x, r.z)).toBe(0.5);
@@ -217,27 +237,8 @@ describe("convertIsland", { timeout: 60_000 }, () => {
     }
   });
 
-  it("raises the bridge deck one block over the river", () => {
-    const d = decoded();
-    const { plank, water, air } = d.materials;
-    const [dx, dz] = RAMP_DELTA[bridge.dir];
-    expect(bridge.deck * t.heightStepMeters).toBe(6);
-    for (let i = -1; i <= bridge.length; i++) {
-      const cx = bridge.x + dx * i, cz = bridge.z + dz * i;
-      for (const sx of [0, 1]) for (const sz of [0, 1]) {
-        const x = 2 * cx + sx, z = 2 * cz + sz;
-        if (i === -1 || i === bridge.length) {
-          // The banks: ground at 6.0 m, open above.
-          expect(blockBottom(d.topSolid(x, z) + 1), `bank ${x},${z}`).toBe(6);
-          expect(d.block(x, 28, z)).toBe(air);
-        } else {
-          expect(blockBottom(28)).toBe(6);
-          expect(d.block(x, 28, z), `deck ${x},${z}`).toBe(plank);
-          expect(d.block(x, 27, z), `under deck ${x},${z}`).toBe(water);
-          expect(d.block(x, 29, z)).toBe(air);
-        }
-      }
-    }
+  it("has no bridge", () => {
+    expect(t.bridges).toEqual([]);
     expect(world().props.some((p) => p.assetId === "prop.bridge_span")).toBe(false);
   });
 
@@ -251,7 +252,7 @@ describe("convertIsland", { timeout: 60_000 }, () => {
     };
     const first = (s: Surface) => {
       for (let cz = 0; cz < t.gridDepth; cz++) for (let cx = 0; cx < t.gridWidth; cx++) {
-        if (cellSurface(t, cx, cz) === s && !deckCells.has(cz * t.gridWidth + cx)) return [2 * cx, 2 * cz] as const;
+        if (cellSurface(t, cx, cz) === s) return [2 * cx, 2 * cz] as const;
       }
       throw new Error(`no ${s} cell`);
     };
@@ -270,7 +271,7 @@ describe("convertIsland", { timeout: 60_000 }, () => {
     expect(rock.at(-1)).toBe(m.bedrock);
 
     // Every column: the surface material, three subsoil blocks, the base to layer 1, bedrock at 0.
-    const under = (s: Surface) => (s === "sand" || s === "dune" ? "sand" : s === "clay" ? "clay" : s === "stone" ? "stone" : s === "rock" ? "rock" : "dirt");
+    const under = (s: Surface) => (s === "sand" || s === "dune" ? "sand" : s === "clay" ? "clay" : s === "stone" ? "stone" : s === "rock" ? "rock" : s === "gravel" ? "gravel" : "dirt");
     let bad = 0;
     forEachColumn((x, z) => {
       const s = cellSurface(t, x >> 1, z >> 1);
@@ -317,15 +318,8 @@ describe("convertIsland", { timeout: 60_000 }, () => {
     const { air, water } = d.materials;
     const bodies = new Map(w.water.map((b) => [b.id, b]));
     const summary = (b: WaterBody) => ({ id: b.id, kind: b.kind, levelMm: b.levelMm, volume: b.volumeLiters !== undefined, inflow: b.inflowLitersPerTick });
-    expect(w.water.map(summary)).toEqual([
-      { id: "wb_lake", kind: "pool", levelMm: 5875, volume: true, inflow: undefined },
-      { id: "wb_pond", kind: "pool", levelMm: 375, volume: true, inflow: undefined },
-      { id: "wb_river_02", kind: "pool", levelMm: 875, volume: true, inflow: undefined },
-      { id: "wb_river_03", kind: "pool", levelMm: 1375, volume: true, inflow: undefined },
-      { id: "wb_river_13", kind: "pool", levelMm: 6375, volume: true, inflow: undefined },
-      { id: "wb_river_16", kind: "spring", levelMm: 7875, volume: false, inflow: 40 },
-      { id: "wb_sea", kind: "sea", levelMm: 375, volume: false, inflow: undefined },
-    ]);
+    expect(w.water.map(summary)).toEqual(BODIES.map(([id, kind, levelMm]) =>
+      ({ id, kind, levelMm, volume: kind === "pool", inflow: kind === "spring" ? 40 : undefined })));
 
     // The falls a body must declare: one per column that faces a column of a lower body, at the
     // column's top water block. Two bodies never touch at the same level.
@@ -358,8 +352,8 @@ describe("convertIsland", { timeout: 60_000 }, () => {
       for (const f of b.falls) pairs.add(`${b.id}>${f.to}`);
       if (b.kind === "pool") expect(b.volumeLiters, b.id).toBe(Math.round(volume.get(b.id)! / 4));
     }
-    expect([...pairs].sort()).toEqual(["wb_lake>wb_river_03", "wb_river_02>wb_sea", "wb_river_03>wb_river_02", "wb_river_13>wb_lake", "wb_river_16>wb_river_13"]);
-    expect(bodies.get("wb_pond")!.volumeLiters).toBe(18 * 4 * 375 / 4);
+    expect([...pairs].sort()).toEqual(PAIRS);
+    expect(bodies.get("wb_pond")!.volumeLiters).toBe(13125);
 
     // At rest: no pool or spring water block has air below it, it never touches water of another
     // body, and its only horizontal air contacts face a column of a lower body that this body
@@ -430,7 +424,7 @@ describe("convertIsland", { timeout: 60_000 }, () => {
       for (let y = d.topWater(x, z); y >= 0 && d.block(x, y, z) === water; y--) counts[y]!++;
     });
     const pools = w.water.filter((b) => b.kind === "pool");
-    expect(pools.map((b) => b.id)).toEqual(["wb_lake", "wb_pond", "wb_river_02", "wb_river_03", "wb_river_13"]);
+    expect(pools.map((b) => b.id)).toEqual(BODIES.filter(([, kind]) => kind === "pool").map(([id]) => id));
     for (const b of pools) expect(levelOf(baseMm(rules.volume), layers.get(b.id)!, b.volumeLiters!), b.id).toBe(b.levelMm);
   });
 
@@ -459,7 +453,7 @@ describe("convertIsland", { timeout: 60_000 }, () => {
     const w = world();
     const d = decoded();
     const kept = t.props.filter((p) => p.assetId !== "prop.bridge_span");
-    expect(kept.length).toBe(1478);
+    expect(kept.length).toBe(1363);
     expect(w.props.length).toBe(kept.length);
     kept.forEach((p, i) => {
       const x = Math.floor((p.x + 128) / 0.5), z = Math.floor((p.z + 128) / 0.5);
@@ -470,9 +464,9 @@ describe("convertIsland", { timeout: 60_000 }, () => {
 
   it("gives every prop a scenery id in export order", () => {
     const ids = world().props.map((p) => p.id);
-    expect(ids).toHaveLength(1478);
+    expect(ids).toHaveLength(1363);
     expect(ids[0]).toBe("scn_000001");
-    expect(ids.at(-1)).toBe("scn_001478");
+    expect(ids.at(-1)).toBe("scn_001363");
     ids.forEach((id, i) => expect(id).toBe(`scn_${String(i + 1).padStart(6, "0")}`));
     for (let i = 1; i < ids.length; i++) expect(ids[i]! > ids[i - 1]!).toBe(true);
     // The starting world carries no scenery state.
@@ -496,7 +490,7 @@ describe("convertIsland", { timeout: 60_000 }, () => {
     // sea water that cannot reach the sea.
     const inland: TerrainData = structuredClone(t);
     const W = t.gridWidth;
-    const dry = (c: number) => !pondOf.has(c) && !deckCells.has(c) && ground(c % W, Math.floor(c / W)) >= 1;
+    const dry = (c: number) => !pondOf.has(c) && ground(c % W, Math.floor(c / W)) >= 1;
     const cell = Array.from({ length: W * t.gridDepth }, (_, c) => c).find((c) => dry(c) && [1, -1, W, -W].every((o) => dry(c + o)))!;
     inland.heights[cell] = -t.origin.y / t.heightStepMeters; // ground at 0 m, under the sea's 0.375 m
     const x = 2 * (cell % W), z = 2 * Math.floor(cell / W);
@@ -581,13 +575,17 @@ describe("convertIsland", { timeout: 60_000 }, () => {
     expect(layered.plants).toEqual(world().plants);
     expect(layered.water).toEqual(world().water);
     expect(layered.chunks.map((c) => c.i)).toEqual(world().chunks.map((c) => c.i));
-    // The protected boxes cover home, oak and pond, the lake breach, and the quarry and wall.
-    for (const [x, y, z] of [[244, 18, 240], [277, 16, 265], [419, 26, 202], [361, 28, 101], [363, 27, 114], [364, 27, 114]] as const) {
-      expect(manifest.geology!.protected.some(({ min, max }) =>
-        x >= min.x && x <= max.x && y >= min.y && y <= max.y && z >= min.z && z <= max.z), `script cell ${x},${y},${z}`).toBe(true);
-    }
     const original = decoded();
     const waterTop = Int16Array.from({ length: X * Z }, (_, i) => original.topWater(i % X, Math.floor(i / X)));
+    // Geology changes no cell the example scripts stand on, dig or build on: the spawn and oak
+    // supports, the quarry dig and the wall's supports lie in the protected boxes (home, quarry),
+    // and the pond bank and the lake breach at or below their columns' top water block, which the
+    // loop below keeps too.
+    for (const [x, y, z] of [[257, 28, 261], [236, 26, 236], [285, 20, 266], [393, 26, 168], [242, 29, 102], [228, 28, 132], [229, 28, 132]] as const) {
+      const boxed = manifest.geology!.protected.some(({ min, max }) =>
+        x >= min.x && x <= max.x && y >= min.y && y <= max.y && z >= min.z && z <= max.z);
+      expect(boxed || y <= waterTop[x + X * z]!, `script cell ${x},${y},${z}`).toBe(true);
+    }
     for (const chunk of layered.chunks) {
       const wet = chunk.wet === undefined ? null : decodeWet(chunk.wet);
       const after = decodeRuns(chunk.data, layered.materials.length);
@@ -633,7 +631,6 @@ describe("island authoring", () => {
       const [dx, dz] = RAMP_DELTA[dir];
       d.heights[(z + dz) * d.gridWidth + x + dx] = cellHeight(d, x, z);
     }, /expected one step/],
-    ["overlapping bridge decks", (d) => { d.bridges.push(d.bridges[0]!); }, /duplicate bridge deck/],
     ["a bridge with an off-grid bank", (d) => { d.bridges.push({ x: 0, z: 0, dir: "s", length: 1, deck: 0 }); }, /bridge .* outside grid/],
   ])("rejects %s", (_case, change, expected) => {
     const data = structuredClone(t);
@@ -659,6 +656,8 @@ describe("island authoring", () => {
     };
     expect(validateTerrain(channel)).toBe(channel);
     expect(() => validateTerrain({ ...channel, seaLevelMeters: 0.75 })).toThrow(/bridge bank/);
+    // The island has no bridge, so overlapping decks are checked here.
+    expect(() => validateTerrain({ ...channel, bridges: [channel.bridges[0]!, channel.bridges[0]!] })).toThrow(/duplicate bridge deck/);
   });
 
   it("checks the referenced catalog version and voxel size", () => {
@@ -721,21 +720,32 @@ describe("island authoring", () => {
     }
   });
 
-  it("gives the creature's route to the pond a walkable descent (stairs, no bare step)", () => {
-    const ramps = new Map<number, RampDir>(t.ramps.map((r) => [r.z * t.gridWidth + r.x, r.dir]));
-    const from = { x: 0.5, z: 2.5 };
-    const to = { x: 7.6, z: 5.4 };
+  it("gives the creature's route to the pond a walkable descent (one step at a time)", () => {
+    // The W2.2 island drains its slopes on one-step aprons (0.5 m, one block), which the creature
+    // walks without stairs; stairs are kept for the trails. No step on the route may be taller.
+    // The route: off the spawn pad, down the yard's east steps along z 3.75 (the walk
+    // TestPlanWalkIslandBanksAndRamps pins), then to the pond's west edge, where breach.json's
+    // creature stands to dig the bank.
+    const route = [{ x: 0.5, z: 2.5 }, { x: 0.5, z: 3.75 }, { x: 13.25, z: 3.75 }, { x: 14.25, z: 5.25 }];
+    const from = route[0]!, to = route.at(-1)!;
+    const [tx, tz] = worldToCell(t, to.x, to.z);
+    expect(bodyOfColumn(2 * tx, 2 * tz)).toBe("wb_pond");
+    let drops = 0;
     let prev = worldToCell(t, from.x, from.z);
-    for (let i = 1; i <= 200; i++) {
-      const f = i / 200;
-      const c = worldToCell(t, from.x + (to.x - from.x) * f, from.z + (to.z - from.z) * f);
-      if (c[0] === prev[0] && c[1] === prev[1]) continue;
-      const dh = cellHeight(t, c[0], c[1]) - cellHeight(t, prev[0], prev[1]);
-      if (dh !== 0) {
-        const lo = dh < 0 ? c : prev;
-        expect(ramps.has(lo[1] * t.gridWidth + lo[0]), `step between ${prev} and ${c} without stairs`).toBe(true);
+    for (let leg = 1; leg < route.length; leg++) {
+      const a = route[leg - 1]!, b = route[leg]!;
+      for (let i = 1; i <= 200; i++) {
+        const f = i / 200;
+        const c = worldToCell(t, a.x + (b.x - a.x) * f, a.z + (b.z - a.z) * f);
+        if (c[0] === prev[0] && c[1] === prev[1]) continue;
+        const dh = cellHeight(t, c[0], c[1]) - cellHeight(t, prev[0], prev[1]);
+        expect(dh, `step between ${prev} and ${c}`).toBeLessThanOrEqual(0);
+        expect(dh, `step between ${prev} and ${c}`).toBeGreaterThanOrEqual(-1);
+        if (dh < 0) drops++;
+        prev = c;
       }
-      prev = c;
     }
+    expect(cellHeight(t, ...worldToCell(t, from.x, from.z)) - cellHeight(t, tx, tz)).toBe(drops);
+    expect(drops).toBe(8);
   });
 });

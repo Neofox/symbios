@@ -16,26 +16,59 @@ const breachScript = "../../scripts/examples/breach.json"
 // restTicks is Task 8's rest: 120 water steps of 5 ticks with no flow event.
 const restTicks = 120 * 5
 
-// The installed laws leave the pond at 365 mm after three field exchanges.
-// The other non-sea bodies match the liquid-only G2 run: wb_lake at 5875 mm
-// with 9 falls and 187 L short of the export, and the dug cell its own body
-// wb_f000006, fed by the lake and falling into wb_river_03.
+// The installed laws leave the pond at 2622 mm over 229 cells, its dug bank
+// included, and every spilling pool a litre or so short of its export
+// volume. The lake took wb_river_11 through the dug cell and drained to
+// 5458 mm; at rest it is back at 5625 mm and spills into wb_f000010, the
+// river's cells and the dug cell split off again, which falls into
+// wb_river_08. wb_f000001 is the pool the drain formed at (456, 23, 153).
 const breachEndBodies = `[
-{"id":"wb_f000006","kind":"pool","anchor":{"x":419,"y":26,"z":202},"levelMm":5376,"volumeLiters":94,"falls":[{"at":{"x":419,"y":26,"z":202},"to":"wb_river_03"}]},
-{"id":"wb_lake","kind":"pool","anchor":{"x":348,"y":25,"z":154},"levelMm":5875,"volumeLiters":750188,"falls":[{"at":{"x":418,"y":27,"z":202},"to":"wb_f000006"},{"at":{"x":418,"y":27,"z":203},"to":"wb_river_03"},{"at":{"x":419,"y":27,"z":203},"to":"wb_f000006"},{"at":{"x":419,"y":27,"z":203},"to":"wb_river_03"},{"at":{"x":417,"y":27,"z":204},"to":"wb_river_03"},{"at":{"x":417,"y":27,"z":205},"to":"wb_river_03"},{"at":{"x":417,"y":27,"z":206},"to":"wb_river_03"},{"at":{"x":416,"y":27,"z":207},"to":"wb_river_03"},{"at":{"x":417,"y":27,"z":207},"to":"wb_river_03"}]},
-{"id":"wb_pond","kind":"pool","anchor":{"x":274,"y":16,"z":266},"levelMm":365,"volumeLiters":6658,"falls":[]},
-{"id":"wb_river_02","kind":"pool","anchor":{"x":444,"y":17,"z":222},"levelMm":875,"volumeLiters":21750,"falls":[{"at":{"x":461,"y":17,"z":234},"to":"wb_sea"},{"at":{"x":461,"y":17,"z":235},"to":"wb_sea"},{"at":{"x":461,"y":17,"z":236},"to":"wb_sea"},{"at":{"x":460,"y":17,"z":237},"to":"wb_sea"},{"at":{"x":461,"y":17,"z":237},"to":"wb_sea"},{"at":{"x":459,"y":17,"z":238},"to":"wb_sea"},{"at":{"x":458,"y":17,"z":239},"to":"wb_sea"},{"at":{"x":459,"y":17,"z":239},"to":"wb_sea"},{"at":{"x":457,"y":17,"z":240},"to":"wb_sea"},{"at":{"x":456,"y":17,"z":241},"to":"wb_sea"},{"at":{"x":457,"y":17,"z":241},"to":"wb_sea"}]},
-{"id":"wb_river_03","kind":"pool","anchor":{"x":420,"y":18,"z":202},"levelMm":1375,"volumeLiters":25875,"falls":[{"at":{"x":444,"y":18,"z":221},"to":"wb_river_02"},{"at":{"x":445,"y":18,"z":221},"to":"wb_river_02"},{"at":{"x":443,"y":18,"z":222},"to":"wb_river_02"},{"at":{"x":442,"y":18,"z":223},"to":"wb_river_02"},{"at":{"x":443,"y":18,"z":223},"to":"wb_river_02"},{"at":{"x":441,"y":18,"z":224},"to":"wb_river_02"},{"at":{"x":441,"y":18,"z":225},"to":"wb_river_02"},{"at":{"x":441,"y":18,"z":226},"to":"wb_river_02"},{"at":{"x":440,"y":18,"z":227},"to":"wb_river_02"},{"at":{"x":441,"y":18,"z":227},"to":"wb_river_02"}]},
-{"id":"wb_river_13","kind":"pool","anchor":{"x":268,"y":28,"z":114},"levelMm":6375,"volumeLiters":10125,"falls":[{"at":{"x":275,"y":28,"z":124},"to":"wb_lake"},{"at":{"x":274,"y":28,"z":125},"to":"wb_lake"},{"at":{"x":275,"y":28,"z":125},"to":"wb_lake"},{"at":{"x":273,"y":28,"z":126},"to":"wb_lake"},{"at":{"x":273,"y":28,"z":127},"to":"wb_lake"}]},
-{"id":"wb_river_16","kind":"spring","anchor":{"x":260,"y":31,"z":110},"levelMm":7875,"inflowLitersPerTick":40,"falls":[{"at":{"x":268,"y":31,"z":113},"to":"wb_river_13"},{"at":{"x":269,"y":31,"z":113},"to":"wb_river_13"},{"at":{"x":267,"y":31,"z":114},"to":"wb_river_13"},{"at":{"x":266,"y":31,"z":115},"to":"wb_river_13"},{"at":{"x":267,"y":31,"z":115},"to":"wb_river_13"},{"at":{"x":265,"y":31,"z":116},"to":"wb_river_13"},{"at":{"x":262,"y":31,"z":117},"to":"wb_river_13"},{"at":{"x":263,"y":31,"z":117},"to":"wb_river_13"},{"at":{"x":264,"y":31,"z":117},"to":"wb_river_13"},{"at":{"x":265,"y":31,"z":117},"to":"wb_river_13"},{"at":{"x":261,"y":31,"z":118},"to":"wb_river_13"},{"at":{"x":260,"y":31,"z":119},"to":"wb_river_13"},{"at":{"x":261,"y":31,"z":119},"to":"wb_river_13"}]}
+{"id":"wb_brook_02","kind":"pool","anchor":{"x":292,"y":17,"z":398},"levelMm":625,"volumeLiters":999,"falls":[{"at":{"x":292,"y":17,"z":413},"to":"wb_sea"},{"at":{"x":293,"y":17,"z":413},"to":"wb_sea"}]},
+{"id":"wb_brook_04","kind":"pool","anchor":{"x":282,"y":19,"z":380},"levelMm":1625,"volumeLiters":3249,"falls":[{"at":{"x":292,"y":19,"z":397},"to":"wb_brook_02"},{"at":{"x":293,"y":19,"z":397},"to":"wb_brook_02"}]},
+{"id":"wb_brook_05","kind":"pool","anchor":{"x":288,"y":20,"z":276},"levelMm":2125,"volumeLiters":15874,"falls":[{"at":{"x":282,"y":20,"z":379},"to":"wb_brook_04"},{"at":{"x":283,"y":20,"z":379},"to":"wb_brook_04"},{"at":{"x":284,"y":20,"z":379},"to":"wb_brook_04"},{"at":{"x":285,"y":20,"z":379},"to":"wb_brook_04"}]},
+{"id":"wb_creek_07","kind":"pool","anchor":{"x":114,"y":22,"z":302},"levelMm":3125,"volumeLiters":15999,"falls":[{"at":{"x":98,"y":22,"z":369},"to":"wb_sea"},{"at":{"x":99,"y":22,"z":369},"to":"wb_sea"},{"at":{"x":100,"y":22,"z":369},"to":"wb_sea"},{"at":{"x":101,"y":22,"z":369},"to":"wb_sea"},{"at":{"x":102,"y":22,"z":369},"to":"wb_sea"},{"at":{"x":103,"y":22,"z":369},"to":"wb_sea"}]},
+{"id":"wb_creek_08","kind":"pool","anchor":{"x":128,"y":23,"z":278},"levelMm":3625,"volumeLiters":5249,"falls":[{"at":{"x":114,"y":23,"z":301},"to":"wb_creek_07"},{"at":{"x":115,"y":23,"z":301},"to":"wb_creek_07"},{"at":{"x":116,"y":23,"z":301},"to":"wb_creek_07"},{"at":{"x":117,"y":23,"z":301},"to":"wb_creek_07"}]},
+{"id":"wb_creek_09","kind":"pool","anchor":{"x":128,"y":24,"z":246},"levelMm":4125,"volumeLiters":5999,"falls":[{"at":{"x":128,"y":24,"z":277},"to":"wb_creek_08"},{"at":{"x":129,"y":24,"z":277},"to":"wb_creek_08"},{"at":{"x":130,"y":24,"z":277},"to":"wb_creek_08"},{"at":{"x":131,"y":24,"z":277},"to":"wb_creek_08"},{"at":{"x":132,"y":24,"z":277},"to":"wb_creek_08"},{"at":{"x":133,"y":24,"z":277},"to":"wb_creek_08"}]},
+{"id":"wb_creek_10","kind":"pool","anchor":{"x":124,"y":25,"z":242},"levelMm":4625,"volumeLiters":1249,"falls":[{"at":{"x":128,"y":25,"z":245},"to":"wb_creek_09"},{"at":{"x":129,"y":25,"z":245},"to":"wb_creek_09"},{"at":{"x":130,"y":25,"z":245},"to":"wb_creek_09"},{"at":{"x":131,"y":25,"z":245},"to":"wb_creek_09"},{"at":{"x":132,"y":25,"z":245},"to":"wb_creek_09"},{"at":{"x":133,"y":25,"z":245},"to":"wb_creek_09"}]},
+{"id":"wb_creek_14","kind":"pool","anchor":{"x":120,"y":29,"z":226},"levelMm":6625,"volumeLiters":2499,"falls":[{"at":{"x":123,"y":29,"z":242},"to":"wb_creek_10"},{"at":{"x":123,"y":29,"z":243},"to":"wb_creek_10"},{"at":{"x":123,"y":29,"z":244},"to":"wb_creek_10"},{"at":{"x":123,"y":29,"z":245},"to":"wb_creek_10"}]},
+{"id":"wb_creek_15","kind":"pool","anchor":{"x":120,"y":30,"z":210},"levelMm":7125,"volumeLiters":1999,"falls":[{"at":{"x":120,"y":30,"z":225},"to":"wb_creek_14"},{"at":{"x":121,"y":30,"z":225},"to":"wb_creek_14"},{"at":{"x":122,"y":30,"z":225},"to":"wb_creek_14"},{"at":{"x":123,"y":30,"z":225},"to":"wb_creek_14"}]},
+{"id":"wb_creek_16","kind":"pool","anchor":{"x":108,"y":31,"z":172},"levelMm":7625,"volumeLiters":7999,"falls":[{"at":{"x":120,"y":31,"z":209},"to":"wb_creek_15"},{"at":{"x":121,"y":31,"z":209},"to":"wb_creek_15"},{"at":{"x":122,"y":31,"z":209},"to":"wb_creek_15"},{"at":{"x":123,"y":31,"z":209},"to":"wb_creek_15"}]},
+{"id":"wb_f000001","kind":"pool","anchor":{"x":456,"y":23,"z":153},"levelMm":3624,"volumeLiters":1236,"falls":[{"at":{"x":462,"y":23,"z":146},"to":"wb_sea"},{"at":{"x":463,"y":23,"z":146},"to":"wb_sea"},{"at":{"x":463,"y":23,"z":147},"to":"wb_sea"},{"at":{"x":464,"y":23,"z":148},"to":"wb_sea"},{"at":{"x":465,"y":23,"z":148},"to":"wb_sea"},{"at":{"x":465,"y":23,"z":149},"to":"wb_sea"}]},
+{"id":"wb_f000010","kind":"pool","anchor":{"x":396,"y":25,"z":166},"levelMm":5125,"volumeLiters":27031,"falls":[{"at":{"x":425,"y":26,"z":166},"to":"wb_river_08"},{"at":{"x":425,"y":26,"z":167},"to":"wb_river_08"},{"at":{"x":425,"y":26,"z":168},"to":"wb_river_08"},{"at":{"x":425,"y":26,"z":169},"to":"wb_river_08"},{"at":{"x":425,"y":26,"z":170},"to":"wb_river_08"},{"at":{"x":425,"y":26,"z":171},"to":"wb_river_08"}]},
+{"id":"wb_inlet_07","kind":"pool","anchor":{"x":280,"y":22,"z":220},"levelMm":3123,"volumeLiters":2096,"falls":[{"at":{"x":288,"y":22,"z":245},"to":"wb_pond"},{"at":{"x":289,"y":22,"z":245},"to":"wb_pond"}]},
+{"id":"wb_lake","kind":"pool","anchor":{"x":348,"y":25,"z":154},"levelMm":5625,"volumeLiters":595969,"falls":[{"at":{"x":393,"y":27,"z":166},"to":"wb_f000010"},{"at":{"x":393,"y":27,"z":167},"to":"wb_f000010"},{"at":{"x":392,"y":27,"z":168},"to":"wb_f000010"},{"at":{"x":393,"y":27,"z":169},"to":"wb_f000010"},{"at":{"x":393,"y":27,"z":170},"to":"wb_f000010"},{"at":{"x":393,"y":27,"z":171},"to":"wb_f000010"}]},
+{"id":"wb_pond","kind":"pool","anchor":{"x":286,"y":20,"z":266},"levelMm":2622,"volumeLiters":13116,"falls":[{"at":{"x":288,"y":21,"z":275},"to":"wb_brook_05"},{"at":{"x":289,"y":21,"z":275},"to":"wb_brook_05"},{"at":{"x":290,"y":21,"z":275},"to":"wb_brook_05"},{"at":{"x":291,"y":21,"z":275},"to":"wb_brook_05"}]},
+{"id":"wb_rill_a_02","kind":"pool","anchor":{"x":462,"y":17,"z":286},"levelMm":625,"volumeLiters":1999,"falls":[{"at":{"x":477,"y":17,"z":286},"to":"wb_sea"},{"at":{"x":477,"y":17,"z":287},"to":"wb_sea"},{"at":{"x":477,"y":17,"z":288},"to":"wb_sea"},{"at":{"x":477,"y":17,"z":289},"to":"wb_sea"}]},
+{"id":"wb_rill_a_03","kind":"pool","anchor":{"x":446,"y":18,"z":286},"levelMm":1125,"volumeLiters":1999,"falls":[{"at":{"x":461,"y":18,"z":286},"to":"wb_rill_a_02"},{"at":{"x":461,"y":18,"z":287},"to":"wb_rill_a_02"},{"at":{"x":461,"y":18,"z":288},"to":"wb_rill_a_02"},{"at":{"x":461,"y":18,"z":289},"to":"wb_rill_a_02"}]},
+{"id":"wb_rill_a_04","kind":"pool","anchor":{"x":424,"y":19,"z":280},"levelMm":1625,"volumeLiters":1874,"falls":[{"at":{"x":445,"y":19,"z":286},"to":"wb_rill_a_03"},{"at":{"x":445,"y":19,"z":287},"to":"wb_rill_a_03"},{"at":{"x":445,"y":19,"z":288},"to":"wb_rill_a_03"},{"at":{"x":445,"y":19,"z":289},"to":"wb_rill_a_03"}]},
+{"id":"wb_rill_b_02","kind":"pool","anchor":{"x":452,"y":17,"z":314},"levelMm":625,"volumeLiters":1999,"falls":[{"at":{"x":467,"y":17,"z":314},"to":"wb_sea"},{"at":{"x":467,"y":17,"z":315},"to":"wb_sea"},{"at":{"x":467,"y":17,"z":316},"to":"wb_sea"},{"at":{"x":467,"y":17,"z":317},"to":"wb_sea"}]},
+{"id":"wb_rill_b_03","kind":"pool","anchor":{"x":450,"y":18,"z":314},"levelMm":1125,"volumeLiters":1124,"falls":[{"at":{"x":451,"y":18,"z":314},"to":"wb_rill_b_02"},{"at":{"x":451,"y":18,"z":315},"to":"wb_rill_b_02"},{"at":{"x":451,"y":18,"z":316},"to":"wb_rill_b_02"},{"at":{"x":451,"y":18,"z":317},"to":"wb_rill_b_02"}]},
+{"id":"wb_rill_b_04","kind":"pool","anchor":{"x":428,"y":19,"z":324},"levelMm":1625,"volumeLiters":999,"falls":[{"at":{"x":443,"y":19,"z":324},"to":"wb_rill_b_03"},{"at":{"x":443,"y":19,"z":325},"to":"wb_rill_b_03"}]},
+{"id":"wb_rill_c_02","kind":"pool","anchor":{"x":270,"y":17,"z":396},"levelMm":625,"volumeLiters":1749,"falls":[{"at":{"x":276,"y":17,"z":417},"to":"wb_sea"},{"at":{"x":277,"y":17,"z":417},"to":"wb_sea"}]},
+{"id":"wb_rill_c_04","kind":"pool","anchor":{"x":270,"y":19,"z":380},"levelMm":1625,"volumeLiters":999,"falls":[{"at":{"x":270,"y":19,"z":395},"to":"wb_rill_c_02"},{"at":{"x":271,"y":19,"z":395},"to":"wb_rill_c_02"}]},
+{"id":"wb_rill_d_02","kind":"pool","anchor":{"x":216,"y":17,"z":418},"levelMm":625,"volumeLiters":999,"falls":[{"at":{"x":216,"y":17,"z":433},"to":"wb_sea"},{"at":{"x":217,"y":17,"z":433},"to":"wb_sea"}]},
+{"id":"wb_rill_d_03","kind":"pool","anchor":{"x":208,"y":18,"z":398},"levelMm":1125,"volumeLiters":1749,"falls":[{"at":{"x":216,"y":18,"z":417},"to":"wb_rill_d_02"},{"at":{"x":217,"y":18,"z":417},"to":"wb_rill_d_02"}]},
+{"id":"wb_rill_w_02","kind":"pool","anchor":{"x":48,"y":17,"z":328},"levelMm":625,"volumeLiters":999,"falls":[{"at":{"x":48,"y":17,"z":328},"to":"wb_sea"},{"at":{"x":48,"y":17,"z":329},"to":"wb_sea"}]},
+{"id":"wb_rill_w_03","kind":"pool","anchor":{"x":64,"y":18,"z":304},"levelMm":1125,"volumeLiters":1624,"falls":[{"at":{"x":64,"y":18,"z":328},"to":"wb_rill_w_02"},{"at":{"x":64,"y":18,"z":329},"to":"wb_rill_w_02"}]},
+{"id":"wb_rim_16","kind":"pool","anchor":{"x":256,"y":31,"z":106},"levelMm":7623,"volumeLiters":986,"falls":[{"at":{"x":256,"y":31,"z":121},"to":"wb_lake"},{"at":{"x":257,"y":31,"z":121},"to":"wb_lake"}]},
+{"id":"wb_rim_18","kind":"pool","anchor":{"x":222,"y":33,"z":78},"levelMm":8625,"volumeLiters":5357,"falls":[{"at":{"x":256,"y":33,"z":105},"to":"wb_rim_16"},{"at":{"x":257,"y":33,"z":105},"to":"wb_rim_16"}]},
+{"id":"wb_rim_19","kind":"pool","anchor":{"x":208,"y":34,"z":86},"levelMm":9125,"volumeLiters":1624,"falls":[{"at":{"x":209,"y":34,"z":86},"to":"wb_rim_18"},{"at":{"x":209,"y":34,"z":87},"to":"wb_rim_18"}]},
+{"id":"wb_river_02","kind":"pool","anchor":{"x":458,"y":16,"z":226},"levelMm":625,"volumeLiters":12500,"falls":[{"at":{"x":461,"y":17,"z":242},"to":"wb_sea"},{"at":{"x":461,"y":17,"z":243},"to":"wb_sea"},{"at":{"x":461,"y":17,"z":244},"to":"wb_sea"},{"at":{"x":461,"y":17,"z":245},"to":"wb_sea"},{"at":{"x":461,"y":17,"z":246},"to":"wb_sea"},{"at":{"x":461,"y":17,"z":247},"to":"wb_sea"}]},
+{"id":"wb_river_04","kind":"pool","anchor":{"x":458,"y":18,"z":210},"levelMm":1625,"volumeLiters":8000,"falls":[{"at":{"x":458,"y":19,"z":223},"to":"wb_river_02"},{"at":{"x":459,"y":19,"z":223},"to":"wb_river_02"},{"at":{"x":460,"y":19,"z":223},"to":"wb_river_02"},{"at":{"x":461,"y":19,"z":223},"to":"wb_river_02"}]},
+{"id":"wb_river_05","kind":"pool","anchor":{"x":440,"y":19,"z":202},"levelMm":2125,"volumeLiters":20000,"falls":[{"at":{"x":458,"y":20,"z":207},"to":"wb_river_04"},{"at":{"x":459,"y":20,"z":207},"to":"wb_river_04"},{"at":{"x":460,"y":20,"z":207},"to":"wb_river_04"},{"at":{"x":461,"y":20,"z":207},"to":"wb_river_04"}]},
+{"id":"wb_river_07","kind":"pool","anchor":{"x":434,"y":21,"z":190},"levelMm":3125,"volumeLiters":10000,"falls":[{"at":{"x":437,"y":22,"z":202},"to":"wb_river_05"},{"at":{"x":437,"y":22,"z":203},"to":"wb_river_05"},{"at":{"x":437,"y":22,"z":204},"to":"wb_river_05"},{"at":{"x":437,"y":22,"z":205},"to":"wb_river_05"},{"at":{"x":437,"y":22,"z":206},"to":"wb_river_05"},{"at":{"x":437,"y":22,"z":207},"to":"wb_river_05"}]},
+{"id":"wb_river_08","kind":"pool","anchor":{"x":428,"y":22,"z":166},"levelMm":3625,"volumeLiters":18750,"falls":[{"at":{"x":434,"y":23,"z":187},"to":"wb_river_07"},{"at":{"x":435,"y":23,"z":187},"to":"wb_river_07"},{"at":{"x":436,"y":23,"z":187},"to":"wb_river_07"},{"at":{"x":437,"y":23,"z":187},"to":"wb_river_07"}]},
+{"id":"wb_river_16","kind":"spring","anchor":{"x":260,"y":30,"z":108},"levelMm":7625,"inflowLitersPerTick":40,"falls":[{"at":{"x":262,"y":31,"z":115},"to":"wb_lake"},{"at":{"x":263,"y":31,"z":115},"to":"wb_lake"},{"at":{"x":264,"y":31,"z":115},"to":"wb_lake"},{"at":{"x":265,"y":31,"z":115},"to":"wb_lake"},{"at":{"x":266,"y":31,"z":115},"to":"wb_lake"},{"at":{"x":267,"y":31,"z":115},"to":"wb_lake"}]},
+{"id":"wb_sump_13","kind":"pool","anchor":{"x":230,"y":28,"z":98},"levelMm":6125,"volumeLiters":2499,"falls":[{"at":{"x":233,"y":28,"z":124},"to":"wb_lake"},{"at":{"x":233,"y":28,"z":125},"to":"wb_lake"}]}
 ]`
 
 // TestBreachScriptCompletes (plan 5, Task 12): scripts/examples/breach.json
 // runs on the installed island under runtime.ProductionSystems(). It breaches the
 // pond (G3: dig the bank from the pond) and then the lake (G2: dig the
-// pond_bed under the lake's edge from (419,27,201)). Every command
-// completes; the pond ends at 365 mm over 73 cells; a flow event shows the
-// lake's new fall and the lake at 5500 mm or less; the island comes to rest
+// pond_bed under the lake's fall cell from (394,28,165)). Every command
+// completes; the pond ends at 2622 mm over 229 cells; a flow event shows the
+// merged lake's fall into wb_river_08 and the lake at 5500 mm or less; the
+// island comes to rest
 // on the recorded end state; and the snapshot names the download.
 func TestBreachScriptCompletes(t *testing.T) {
 	cmds, err := loadCommands(breachScript)
@@ -62,7 +95,8 @@ func TestBreachScriptCompletes(t *testing.T) {
 	if err := script.Pump(t.Context(), r); err != nil {
 		t.Fatal(err)
 	}
-	newFall := contracts.WaterFall{At: contracts.BlockPos{X: 419, Y: 26, Z: 202}, To: "wb_river_03"}
+	// The merged lake's fall onto wb_river_08, once wb_river_11's lip.
+	newFall := contracts.WaterFall{At: contracts.BlockPos{X: 425, Y: 26, Z: 166}, To: "wb_river_08"}
 	var (
 		cursor          contracts.EventSeq
 		flows           int
@@ -71,7 +105,7 @@ func TestBreachScriptCompletes(t *testing.T) {
 		longestGap      contracts.Tick
 		breachGap       contracts.Tick
 		sawFall, sawLow bool
-		lowest          = int64(5875)
+		lowest          = int64(5625)
 	)
 	ticks := 0
 	for ; ticks < 30_000; ticks++ {
@@ -167,8 +201,8 @@ func TestBreachScriptCompletes(t *testing.T) {
 		}
 		t.Fatal("the bodies at rest differ from the installed end state")
 	}
-	if n := cellsOf(t, full, contracts.BlockPos{X: 274, Y: 16, Z: 266}); n != 73 {
-		t.Fatalf("wb_pond holds %d cells, want 73", n)
+	if n := cellsOf(t, full, contracts.BlockPos{X: 286, Y: 20, Z: 266}); n != 229 {
+		t.Fatalf("wb_pond holds %d cells, want 229", n)
 	}
 }
 

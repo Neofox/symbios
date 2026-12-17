@@ -6,6 +6,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"slices"
 	"testing"
 
 	c "symbios/generated/go/contracts"
@@ -71,11 +72,53 @@ func Island(t testing.TB) (c.WorldManifest, c.BlockWorld) {
 	}
 	return manifest(), w
 }
+
+// Rules is the island's block rules over an x × y × z volume at the origin,
+// except water's liquid, which is SyntheticWaterLiquid: synthetic liquid
+// worlds keep the rules their scenarios were built on, whatever spill head
+// the island installs.
 func Rules(x, y, z int) c.BlockRules {
 	r := manifest().Blocks
 	r.Volume.Origin = c.Vec3{}
 	r.Volume.Size = c.BlockExtent{X: int64(x), Y: int64(y), Z: int64(z)}
+	r.Materials = append([]c.BlockMaterial(nil), r.Materials...)
+	for i, m := range r.Materials {
+		if m.Slug == "water" && m.Liquid != nil {
+			r.Materials[i].Liquid = SyntheticWaterLiquid()
+		}
+	}
 	return r
+}
+
+// W6Climate gives m the fieldlab climate, W6's with winter off, and clears
+// its species' winter traits (dormancy, deciduous, bare-crown shade), which
+// need winter. The installed island has winter since W2.2; synthetic worlds
+// built on its manifest whose scenarios assume W6's mild opening (rain,
+// germination, warm soil) take this climate.
+func W6Climate(t testing.TB, m *c.WorldManifest) {
+	t.Helper()
+	b, err := os.ReadFile(filepath.Join(root(), "worlds/fieldlab/manifest.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	lab, err := c.Decode[c.WorldManifest](b)
+	if err != nil {
+		t.Fatal(err)
+	}
+	m.Climate = lab.Climate
+	m.Vegetation.Species = slices.Clone(m.Vegetation.Species)
+	for i := range m.Vegetation.Species {
+		sp := &m.Vegetation.Species[i]
+		sp.Dormancy, sp.Deciduous, sp.BareShadePermille = c.Dormancy{}, false, 0
+	}
+}
+
+// SyntheticWaterLiquid is plan 5's L1 water (spill head 375 mm over a
+// 125 mm minimum depth), the rules of every synthetic liquid world. The
+// installed island runs spill head 125 since W2.2; its own tests read
+// WaterLiquid.
+func SyntheticWaterLiquid() *c.LiquidRules {
+	return &c.LiquidRules{MinDepthMm: 125, SpillHeadMm: 375, LipLitersPerTick: 125, StepTicks: 5, Wets: true}
 }
 func World(r c.BlockRules, fill func(int, int, int) uint16, wet func(int, int, int) bool, water []c.WaterBody) c.BlockWorld {
 	w := c.BlockWorld{Format: 3, Plants: []c.PublicPlant{}, WorldID: "wld_island", Volume: r.Volume, Water: water, Chunks: []c.BlockChunk{}, Props: []c.StaticProp{}}

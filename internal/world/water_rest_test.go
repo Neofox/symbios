@@ -21,7 +21,7 @@ func waterSpec(t testing.TB, s *State) liquidSpec {
 }
 
 // TestIslandExportIsAtRest is G1's static half: the classifier finds no
-// spread on the export, its 49 lips, and exactly the 47 exported falls, and
+// spread on the export, its 132 lips, and exactly the 132 exported falls, and
 // every pool's level and every flowing body's spill level are its levelMm
 // (survey §11.1).
 func TestIslandExportIsAtRest(t *testing.T) {
@@ -68,12 +68,12 @@ func TestIslandExportIsAtRest(t *testing.T) {
 			}
 		}
 	}
-	// river_02's 12 lips over the sea, river_03's 10 over river_02 and
-	// river_13's 5 over the lake's y27; the lake's 9 and the spring's 13 fall.
-	if onWater != 27 {
-		t.Fatalf("%d lips sit on the lower body's water, want 27", onWater)
+	// 92 lips sit on the lower body's water, the lake's 6 over wb_river_11
+	// among them; the other 40, the spring's 6 into the lake among them, fall.
+	if onWater != 92 {
+		t.Fatalf("%d lips sit on the lower body's water, want 92", onWater)
 	}
-	if kinds[spreads] != 0 || kinds[lip] != 49 || kinds[waitCreature] != 0 || kinds[waitDepth] != 0 || kinds[notFrontier] != len(open)-49 {
+	if kinds[spreads] != 0 || kinds[lip] != 132 || kinds[waitCreature] != 0 || kinds[waitDepth] != 0 || kinds[notFrontier] != len(open)-132 {
 		t.Fatalf("over %d air cells: %d spread, %d lips, %d wait for a creature, %d for depth", len(open), kinds[spreads], kinds[lip], kinds[waitCreature], kinds[waitDepth])
 	}
 
@@ -81,10 +81,18 @@ func TestIslandExportIsAtRest(t *testing.T) {
 	falls := 0
 	for _, b := range v.Water() {
 		slot, _ := x.slotOf(b.ID)
-		want := map[contracts.WaterBodyID][2]int{ // lips, falls
-			"wb_lake": {9, 8}, "wb_pond": {0, 0}, "wb_river_02": {12, 11}, "wb_river_03": {10, 10},
-			"wb_river_13": {5, 5}, "wb_river_16": {13, 13}, "wb_sea": {0, 0},
+		// Every fall has its own lip: each body's lips and falls are equal.
+		n := map[contracts.WaterBodyID]int{
+			"wb_brook_02": 2, "wb_brook_04": 2, "wb_brook_05": 4, "wb_creek_07": 6, "wb_creek_08": 4,
+			"wb_creek_09": 6, "wb_creek_10": 6, "wb_creek_14": 4, "wb_creek_15": 4, "wb_creek_16": 4,
+			"wb_inlet_07": 2, "wb_lake": 6, "wb_pond": 4, "wb_rill_a_02": 4, "wb_rill_a_03": 4,
+			"wb_rill_a_04": 4, "wb_rill_b_02": 4, "wb_rill_b_03": 4, "wb_rill_b_04": 2, "wb_rill_c_02": 2,
+			"wb_rill_c_04": 2, "wb_rill_d_02": 2, "wb_rill_d_03": 2, "wb_rill_w_02": 2, "wb_rill_w_03": 2,
+			"wb_rim_16": 2, "wb_rim_18": 2, "wb_rim_19": 2, "wb_river_02": 6, "wb_river_04": 4,
+			"wb_river_05": 4, "wb_river_07": 6, "wb_river_08": 4, "wb_river_11": 6, "wb_river_16": 6,
+			"wb_sea": 0, "wb_sump_13": 2,
 		}[b.ID]
+		want := [2]int{n, n} // lips, falls
 		// NewState derived the same lips with the classifier.
 		if got := x.lips(slot); len(got) != want[0] || !slices.Equal(got, lips[slot]) {
 			t.Fatalf("%s: lips %v, the classifier finds %v, want %d", b.ID, got, lips[slot], want[0])
@@ -104,21 +112,22 @@ func TestIslandExportIsAtRest(t *testing.T) {
 			t.Fatalf("%s: spill level %d (%v), level %d", b.ID, spill, ok, b.LevelMm)
 		}
 	}
-	if falls != 47 {
-		t.Fatalf("%d falls, want 47", falls)
+	if falls != 132 || len(v.Water()) != 37 {
+		t.Fatalf("%d falls over %d bodies, want 132 over 37", falls, len(v.Water()))
 	}
 }
 
-// TestLipLandsOnTheLowerBody pins one lake lip's trace: from the air cell
-// (420, 27, 202) beside the lake's fall cell (419, 27, 202), the trace falls
-// to the air cell over wb_river_03's water.
+// TestLipLandsOnTheLowerBody pins one spring lip's trace: from the air cell
+// (262, 31, 116) beside the spring's fall cell (262, 31, 115), the trace
+// falls to the air cell over wb_lake's water. The lake's own lips sit on
+// wb_river_11's water, so their traces have no length.
 func TestLipLandsOnTheLowerBody(t *testing.T) {
 	s := islandState(t)
 	x := s.liquids.index
+	spring, _ := x.slotOf("wb_river_16")
 	lake, _ := x.slotOf("wb_lake")
-	river, _ := x.slotOf("wb_river_03")
-	f := s.classify(Cell{420, 27, 202}, waterSpec(t, s))
-	if f.Kind != lip || f.Body != lake || f.Target != river || f.Landing != (Cell{420, 19, 202}) {
+	f := s.classify(Cell{262, 31, 116}, waterSpec(t, s))
+	if f.Kind != lip || f.Body != spring || f.Target != lake || f.Landing != (Cell{262, 28, 116}) {
 		t.Fatalf("%+v", f)
 	}
 }

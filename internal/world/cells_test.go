@@ -451,7 +451,7 @@ func TestSetWaterKeepsTheIndexCache(t *testing.T) {
 	before := s.volume.Water()
 	clone := s.Clone()
 	bodies := clone.volume.Water()
-	changed := map[contracts.WaterBodyID]int64{"wb_lake": 5500, "wb_pond": 400}
+	changed := map[contracts.WaterBodyID]int64{"wb_lake": 5500, "wb_pond": 2700}
 	for i, b := range bodies {
 		if level, ok := changed[b.ID]; ok {
 			counts := clone.liquids.index.layers(mustSlot(t, clone, b.ID))
@@ -467,7 +467,7 @@ func TestSetWaterKeepsTheIndexCache(t *testing.T) {
 			t.Fatalf("%s caches %d mm, %d L", id, x.levelOf(b), x.litersOf(b))
 		}
 	}
-	if !reflect.DeepEqual(s.volume.Water(), before) || s.liquids.index.levelOf(mustSlot(t, s, "wb_lake")) != 5875 {
+	if !reflect.DeepEqual(s.volume.Water(), before) || s.liquids.index.levelOf(mustSlot(t, s, "wb_lake")) != 5625 {
 		t.Fatal("a clone's setWater changed the original")
 	}
 	requireIndexMatchesABuild(t, s, "the clone's setWater")

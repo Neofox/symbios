@@ -24,12 +24,12 @@ func TestDigAndBuildObservationFixture(t *testing.T) {
 		t.Fatalf("missing staged dig %+v", stagedDig)
 	}
 	for _, want := range []contracts.NearestMaterial{
-		{Material: "gravel", B: contracts.BlockPos{X: 296, Y: 20, Z: 233}},
-		{Material: "grey_clay", B: contracts.BlockPos{X: 273, Y: 18, Z: 221}},
-		{Material: "limestone", B: contracts.BlockPos{X: 267, Y: 21, Z: 211}},
-		{Material: "loam", B: contracts.BlockPos{X: 296, Y: 21, Z: 233}},
-		{Material: "meadow_grass", B: contracts.BlockPos{X: 271, Y: 16, Z: 268}},
-		{Material: "peat", B: contracts.BlockPos{X: 273, Y: 19, Z: 221}},
+		{Material: "gravel", B: contracts.BlockPos{X: 288, Y: 26, Z: 225}},
+		{Material: "loam", B: contracts.BlockPos{X: 290, Y: 22, Z: 245}},
+		{Material: "meadow_grass", B: contracts.BlockPos{X: 287, Y: 21, Z: 252}},
+		{Material: "path", B: contracts.BlockPos{X: 287, Y: 22, Z: 246}},
+		{Material: "pond_bed", B: contracts.BlockPos{X: 288, Y: 21, Z: 245}},
+		{Material: "sand", B: contracts.BlockPos{X: 287, Y: 21, Z: 260}},
 	} {
 		if !slices.Contains(obs.Blocks.Nearest, want) {
 			t.Fatalf("missing nearest visible %+v, got %v", want, obs.Blocks.Nearest)
@@ -41,9 +41,8 @@ func TestDigAndBuildObservationFixture(t *testing.T) {
 	if want := r.state.TimeOfDay(); obs.Environment.TimeOfDay != contracts.UnitInterval(want) {
 		t.Fatalf("time of day %v, want the state's %v", obs.Environment.TimeOfDay, want)
 	}
-	if slices.ContainsFunc(obs.Scenery, func(s contracts.ObservedScenery) bool { return s.ID == "scn_000680" }) {
-		t.Fatal("observed scenery behind an opaque block")
-	}
+	// Every prop within vision of the staged spot is in sight on the W2.2
+	// island, so this observation has no hidden prop to leave out.
 	if region := obs.Environment.Region; region == nil || *region != contracts.WeatherRegionNortheast {
 		t.Fatalf("expected northeast weather, got %+v", obs.Environment)
 	}

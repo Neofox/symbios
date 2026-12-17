@@ -16,7 +16,7 @@ import (
 // oakWalkDigest pins the island oak walk as it ran before the action machine:
 // every draft, in order, and the creature's final transform. Only the system's
 // name may change in this test.
-const oakWalkDigest = "36190e8cd1ad6166790599553d30ec51108673be2cffad985f4643f810850a00"
+const oakWalkDigest = "69a9552e4aab3c3cc800a8822043a238301ce0d6c193e26abd4f982a8cd703ef"
 
 // TestOakWalkEventsArePinned runs the walk under the action system alone
 // and with liquids before actions (plan 5,
@@ -62,8 +62,8 @@ func oakWalkDigestOf(t *testing.T, systems []System) {
 	digest.Write(b)
 	// Drafts carry no ticks, so pin the walk's timing beside the digest.
 	if o, _ := s.Commands.Outcome(cmd.CommandID); o.Status != contracts.ActionStatusCompleted ||
-		o.StartedTick == nil || *o.StartedTick != 1 || o.EndedTick == nil || *o.EndedTick != 109 {
-		t.Fatalf("oak walk outcome %+v; want completed, started 1, ended 109", o)
+		o.StartedTick == nil || *o.StartedTick != 1 || o.EndedTick == nil || *o.EndedTick != 159 {
+		t.Fatalf("oak walk outcome %+v; want completed, started 1, ended 159", o)
 	}
 	if got := hex.EncodeToString(digest.Sum(nil)); got != oakWalkDigest {
 		t.Fatalf("oak walk digest %s, pinned %s", got, oakWalkDigest)

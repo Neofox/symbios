@@ -8,8 +8,8 @@ import { strictDraftSchema } from "../src/openai/schema.ts";
 import { budgeted, MockClient, NOW, observation, ok, writeFixture } from "./helpers.ts";
 
 /** stagedDig and stagedBuild from internal/runtime's staged island (Task 6). */
-const DIG: BlockPos = { x: 276, y: 18, z: 235 };
-const BUILD: BlockPos = { x: 273, y: 18, z: 237 };
+const DIG: BlockPos = { x: 290, y: 25, z: 241 };
+const BUILD: BlockPos = { x: 288, y: 25, z: 240 };
 
 const NONE: Omit<DraftAction, "kind"> = {
   targetEntityId: null,
@@ -26,11 +26,11 @@ const NONE: Omit<DraftAction, "kind"> = {
 describe("blocks", () => {
   it("places a cell's centre where Go's observation stands the creature", () => {
     const obs = observation("dig-and-build");
-    // Feet at (8.75, 1, -8.75): the centre of the feet cell is a quarter block above.
-    expect(obs.self.transform.position).toEqual({ x: 8.75, y: 1, z: -8.75 });
-    expect(cellCentre(obs.blocks, obs.blocks.cell)).toEqual({ x: 8.75, y: 1.25, z: -8.75 });
-    expect(sameCell(obs.blocks.cell, { x: 273, y: 18, z: 238 })).toBe(true);
-    expect(sameCell(obs.blocks.cell, { x: 273, y: 17, z: 238 })).toBe(false);
+    // Feet at (16.25, 4.5, -7.25): the centre of the feet cell is a quarter block above.
+    expect(obs.self.transform.position).toEqual({ x: 16.25, y: 4.5, z: -7.25 });
+    expect(cellCentre(obs.blocks, obs.blocks.cell)).toEqual({ x: 16.25, y: 4.75, z: -7.25 });
+    expect(sameCell(obs.blocks.cell, { x: 288, y: 25, z: 241 })).toBe(true);
+    expect(sameCell(obs.blocks.cell, { x: 288, y: 24, z: 241 })).toBe(false);
   });
 });
 

@@ -21,28 +21,29 @@ export interface CameraView {
 /** Keys 1–9 select the first nine, in this order. */
 export const BOOKMARKS: Record<string, CameraView> = {
   island: { target: [-2, 4, 10], yaw: 0.62, pitch: 0.8, height: 235, perspective: true },
-  home: { target: [-1, 1.5, 0], yaw: 0.62, pitch: 0.78, height: 46, perspective: true },
-  creature: { target: [0, 1, 2], yaw: 0.45, pitch: 0.48, height: 4.2, perspective: true },
-  cabin: { target: [-10, 2.8, 11.5], yaw: -2.49, pitch: 0.67, height: 12.5, perspective: true },
+  home: { target: [-1, 7, 0], yaw: 0.62, pitch: 0.78, height: 46, perspective: true },
+  creature: { target: [0, 6.5, 2], yaw: 0.45, pitch: 0.48, height: 4.2, perspective: true },
+  cabin: { target: [-10, 8.3, 11.5], yaw: -2.49, pitch: 0.67, height: 12.5, perspective: true },
   lake: { target: [50, 6, -42], yaw: 0.5, pitch: 0.6, height: 42, perspective: true },
   spine: { target: [-14, 13, -80], yaw: 0.3, pitch: 0.5, height: 75, perspective: true },
   cove: { target: [14, 1, 100], yaw: 0.9, pitch: 0.55, height: 36, perspective: true },
-  birch: { target: [-56, 3, 48], yaw: 0.7, pitch: 0.6, height: 40, perspective: true },
+  birch: { target: [-56, 5.5, 48], yaw: 0.7, pitch: 0.6, height: 40, perspective: true },
   map: { target: [0, 6, 0], yaw: 0.62, pitch: 1.1, height: 250, perspective: false },
-  bank: { target: [8.0, 0.8, 5.85], yaw: -0.85, pitch: 0.29, height: 3.2, perspective: true },
-  pond: { target: [8.5, 0.6, 6.5], yaw: 0.25, pitch: 0.62, height: 12, perspective: true },
-  garden: { target: [2.5, 1.2, 9.5], yaw: -0.35, pitch: 0.66, height: 9, perspective: true },
-  glade: { target: [-74, 5.5, -22], yaw: 0.4, pitch: 0.7, height: 30, perspective: true },
-  stones: { target: [80, 4.5, -6], yaw: 0.6, pitch: 0.6, height: 30, perspective: true },
-  falls: { target: [83, 2.5, -24], yaw: 0.9, pitch: 0.45, height: 18, perspective: true },
-  spring: { target: [6, 6, -66], yaw: 0.5, pitch: 0.55, height: 20, perspective: true },
-  quarry: { target: [54, 7, -81], yaw: 0.3, pitch: 0.6, height: 26, perspective: true },
-  tower: { target: [-52, 8, -66], yaw: 0.5, pitch: 0.55, height: 26, perspective: true },
-  cave: { target: [-30, 8, -62], yaw: 0.4, pitch: 0.5, height: 16, perspective: true },
-  headland: { target: [100, 3, 72], yaw: 0.2, pitch: 0.45, height: 34, perspective: true },
-  wreck: { target: [18, 1, 93], yaw: 0.5, pitch: 0.5, height: 16, perspective: true },
-  // Plan 5's lake breach (G2): the dug cell (419,26,202), its new fall into wb_river_03 and the y27 bank.
-  breach: { target: [81.5, 5, -27], yaw: 0.9, pitch: 0.55, height: 22, perspective: true },
+  bank: { target: [13.5, 3.3, 5.85], yaw: -0.85, pitch: 0.29, height: 3.2, perspective: true },
+  pond: { target: [17.5, 3.1, 7.5], yaw: 0.25, pitch: 0.62, height: 12, perspective: true },
+  garden: { target: [3.25, 5.7, 9.25], yaw: -0.35, pitch: 0.66, height: 9, perspective: true },
+  glade: { target: [-78, 9, -22], yaw: 0.4, pitch: 0.7, height: 30, perspective: true },
+  stones: { target: [80, 6.5, -6], yaw: 0.6, pitch: 0.6, height: 30, perspective: true },
+  falls: { target: [84.5, 5, -45], yaw: 0.9, pitch: 0.45, height: 18, perspective: true },
+  spring: { target: [4, 7.5, -72], yaw: 0.5, pitch: 0.55, height: 20, perspective: true },
+  quarry: { target: [-12, 6.5, -78], yaw: 0.3, pitch: 0.6, height: 26, perspective: true },
+  tower: { target: [-52, 14.5, -66], yaw: 0.5, pitch: 0.55, height: 26, perspective: true },
+  cave: { target: [-30, 13, -63], yaw: 0.4, pitch: 0.5, height: 16, perspective: true },
+  headland: { target: [94, 5, 72], yaw: 0.2, pitch: 0.45, height: 34, perspective: true },
+  wreck: { target: [-6, 2, 92], yaw: 0.5, pitch: 0.5, height: 16, perspective: true },
+  // The lake breach (G2): the dug cell (393,26,168) under the lake's east lip, where the lake takes
+  // wb_river_11 and drains into wb_river_08.
+  breach: { target: [68.5, 5, -44], yaw: 0.9, pitch: 0.55, height: 22, perspective: true },
 };
 
 const MIN_H = 2.2;

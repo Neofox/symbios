@@ -24,7 +24,7 @@ describe("contract fixtures on the island export", () => {
         if (blocks) summaries.push([`${name} ${m.type}`, blocks]);
       }
     expect(summaries.length).toBeGreaterThan(STREAMS.length);
-    expect(world.fingerprint).toBe("7151226c4d8ae6a6");
+    expect(world.fingerprint).toBe("cde00b283b8974f4");
     for (const [what, blocks] of summaries) expect(blocks, what).toEqual({ revision: 0, fingerprint: world.fingerprint });
   });
 
@@ -96,9 +96,9 @@ describe("contract fixtures on the island export", () => {
     const dug = streamFixtures["breach-the-lake"]!.flatMap((m) =>
       m.type === "event" && m.event.payload.type === "blocks_changed" && m.event.payload.cause === "dig" ? m.event.payload.changes.map((c) => c.b) : [],
     );
-    expect(dug).toEqual([{ x: 419, y: 26, z: 202 }]);
+    expect(dug).toEqual([{ x: 393, y: 26, z: 168 }]);
     const at = dug[0]!;
     expect(BOOKMARKS.breach?.target).toEqual([v.origin.x + at.x * v.blockMeters, v.origin.y + at.y * v.blockMeters, v.origin.z + at.z * v.blockMeters]);
-    expect(BOOKMARKS.breach?.target).toEqual([81.5, 5, -27]);
+    expect(BOOKMARKS.breach?.target).toEqual([68.5, 5, -44]);
   });
 });

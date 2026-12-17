@@ -101,8 +101,9 @@ func TestObserveWaterOnTheIsland(t *testing.T) {
 		placeCreature(t, s, "ent_000001", Cell{a.X, a.Y + 1, a.Z})
 		obs := mustObserve(t, s, "ent_000001")
 		check(t, obs)
-		if len(obs.Water) == 0 || obs.Water[0].BodyID != "wb_pond" || obs.Water[0].Flowing {
-			t.Fatalf("water %+v, want wb_pond first, not flowing", obs.Water)
+		// The pond spills into wb_brook_05, so it flows.
+		if len(obs.Water) == 0 || obs.Water[0].BodyID != "wb_pond" || !obs.Water[0].Flowing {
+			t.Fatalf("water %+v, want wb_pond first, flowing", obs.Water)
 		}
 		if want := topCellsWithin(t, s, "wb_pond", s.Entity("ent_000001").Transform.Position); obs.Water[0].CellsInRange != want || want < 2 {
 			t.Fatalf("cellsInRange %d, want %d", obs.Water[0].CellsInRange, want)
@@ -110,7 +111,7 @@ func TestObserveWaterOnTheIsland(t *testing.T) {
 	})
 	t.Run("lake", func(t *testing.T) {
 		s := islandState(t)
-		placeCreature(t, s, "ent_000001", Cell{419, 27, 201})
+		placeCreature(t, s, "ent_000001", breachFeet)
 		obs := mustObserve(t, s, "ent_000001")
 		check(t, obs)
 		if lake := observedWaterOf(t, obs, "wb_lake"); !lake.Flowing || lake.Kind != contracts.WaterBodyKindPool {
@@ -122,9 +123,9 @@ func TestObserveWaterOnTheIsland(t *testing.T) {
 	})
 	t.Run("after G2", func(t *testing.T) {
 		s := islandState(t)
-		placeCreature(t, s, "ent_000001", Cell{419, 27, 201})
+		placeCreature(t, s, "ent_000001", breachFeet)
 		mustObserve(t, s, "ent_000001")
-		digCell(t, s, LiquidSystem{}, "ent_000001", Cell{419, 26, 202})
+		digCell(t, s, LiquidSystem{}, "ent_000001", breachDig)
 		flowed := false
 		for i := 0; i < 40 && !flowed; i++ {
 			for _, d := range stepLiquids(t, s).Events {
@@ -138,11 +139,14 @@ func TestObserveWaterOnTheIsland(t *testing.T) {
 		}
 		obs := mustObserve(t, s, "ent_000001")
 		check(t, obs)
-		if !slices.Contains(bodyOf(t, s, "wb_lake").Falls, contracts.WaterFall{At: blockPos(419, 26, 202), To: "wb_river_03"}) {
-			t.Fatalf("the dig made no fall at (419,26,202): %+v", bodyOf(t, s, "wb_lake").Falls)
+		// The lake took wb_river_11 and its falls into wb_river_08.
+		if !slices.Contains(bodyOf(t, s, "wb_lake").Falls, contracts.WaterFall{At: blockPos(425, 26, 166), To: "wb_river_08"}) {
+			t.Fatalf("the dig gave the lake no fall at (425,26,166): %+v", bodyOf(t, s, "wb_lake").Falls)
 		}
-		if river := observedWaterOf(t, obs, "wb_river_03"); !river.Flowing {
-			t.Fatalf("river %+v, want flowing", river)
+		// wb_river_08 is out of sight; the lake beside the creature now
+		// holds the river's cells and flows on through its falls.
+		if lake := observedWaterOf(t, obs, "wb_lake"); !lake.Flowing || lake.CellsInRange != topCellsWithin(t, s, "wb_lake", s.Entity("ent_000001").Transform.Position) {
+			t.Fatalf("lake %+v, want flowing", lake)
 		}
 	})
 }

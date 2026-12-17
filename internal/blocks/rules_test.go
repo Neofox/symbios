@@ -147,11 +147,11 @@ func TestValidateRulesLiquids(t *testing.T) {
 	}
 }
 
-// blockstestWaterLiquid is water's L1 entry (blockstest imports this package,
-// so its WaterLiquid cannot be used here); TestWaterLiquidMatchesTheIsland
-// keeps the two equal.
+// blockstestWaterLiquid is the island's water entry, spill head 125 since
+// W2.2 (blockstest imports this package, so its WaterLiquid cannot be used
+// here); TestWaterLiquidMatchesTheIsland keeps the two equal.
 func blockstestWaterLiquid() *contracts.LiquidRules {
-	return &contracts.LiquidRules{MinDepthMm: 125, SpillHeadMm: 375, LipLitersPerTick: 125, StepTicks: 5, Wets: true}
+	return &contracts.LiquidRules{MinDepthMm: 125, SpillHeadMm: 125, LipLitersPerTick: 125, StepTicks: 5, Wets: true}
 }
 
 func TestWaterLiquidMatchesTheIsland(t *testing.T) {

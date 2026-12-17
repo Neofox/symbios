@@ -110,7 +110,7 @@
         "label": "cabin",
         "position": {
           "x": -10.0,
-          "y": 1.0,
+          "y": 6.5,
           "z": 10.5
         },
         "entityId": "ent_000020",

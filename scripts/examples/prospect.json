@@ -10,9 +10,9 @@
     "action": {
       "kind": "move_to",
       "position": {
-        "x": 6.25,
-        "y": 4.5,
-        "z": -25.25
+        "x": -20.25,
+        "y": 7,
+        "z": -30.75
       },
       "arriveWithinMeters": 0
     }
@@ -28,9 +28,9 @@
     "action": {
       "kind": "dig",
       "cell": {
-        "x": 268,
-        "y": 25,
-        "z": 203
+        "x": 213,
+        "y": 30,
+        "z": 193
       }
     }
   },
@@ -45,9 +45,9 @@
     "action": {
       "kind": "move_to",
       "position": {
-        "x": -89.75,
-        "y": 7,
-        "z": -1.25
+        "x": -102.75,
+        "y": 10,
+        "z": -63.75
       },
       "arriveWithinMeters": 0
     }
@@ -63,9 +63,9 @@
     "action": {
       "kind": "dig",
       "cell": {
-        "x": 76,
-        "y": 30,
-        "z": 251
+        "x": 52,
+        "y": 34,
+        "z": 127
       }
     }
   },
@@ -80,9 +80,9 @@
     "action": {
       "kind": "dig",
       "cell": {
-        "x": 77,
-        "y": 30,
-        "z": 251
+        "x": 52,
+        "y": 34,
+        "z": 126
       }
     }
   },
@@ -97,9 +97,9 @@
     "action": {
       "kind": "dig",
       "cell": {
-        "x": 76,
-        "y": 31,
-        "z": 251
+        "x": 52,
+        "y": 34,
+        "z": 125
       }
     }
   },
@@ -114,8 +114,8 @@
     "action": {
       "kind": "move_to",
       "position": {
-        "x": 52.25,
-        "y": 6.5,
+        "x": -14.25,
+        "y": 7,
         "z": -82.25
       },
       "arriveWithinMeters": 0
@@ -131,7 +131,7 @@
     "issuedAtUnixMillis": 0,
     "action": {
       "kind": "gather",
-      "sceneryId": "scn_000037",
+      "sceneryId": "scn_000034",
       "itemType": "block.ore"
     }
   },
@@ -145,7 +145,7 @@
     "issuedAtUnixMillis": 0,
     "action": {
       "kind": "gather",
-      "sceneryId": "scn_000037",
+      "sceneryId": "scn_000034",
       "itemType": "block.ore"
     }
   },
@@ -159,7 +159,7 @@
     "issuedAtUnixMillis": 0,
     "action": {
       "kind": "gather",
-      "sceneryId": "scn_000037",
+      "sceneryId": "scn_000034",
       "itemType": "block.ore"
     }
   },
@@ -173,7 +173,7 @@
     "issuedAtUnixMillis": 0,
     "action": {
       "kind": "gather",
-      "sceneryId": "scn_000037",
+      "sceneryId": "scn_000034",
       "itemType": "block.ore"
     }
   },
@@ -187,7 +187,7 @@
     "issuedAtUnixMillis": 0,
     "action": {
       "kind": "gather",
-      "sceneryId": "scn_000037",
+      "sceneryId": "scn_000034",
       "itemType": "block.ore"
     }
   },
@@ -201,7 +201,7 @@
     "issuedAtUnixMillis": 0,
     "action": {
       "kind": "gather",
-      "sceneryId": "scn_000037",
+      "sceneryId": "scn_000034",
       "itemType": "block.ore"
     }
   },
@@ -229,9 +229,9 @@
     "action": {
       "kind": "move_to",
       "position": {
-        "x": 54.25,
+        "x": -8.75,
         "y": 6.5,
-        "z": -76.25
+        "z": -77.25
       },
       "arriveWithinMeters": 0
     }
@@ -246,7 +246,7 @@
     "issuedAtUnixMillis": 0,
     "action": {
       "kind": "gather",
-      "sceneryId": "scn_000041",
+      "sceneryId": "scn_000038",
       "itemType": "block.stone"
     }
   },
@@ -260,7 +260,7 @@
     "issuedAtUnixMillis": 0,
     "action": {
       "kind": "gather",
-      "sceneryId": "scn_000041",
+      "sceneryId": "scn_000038",
       "itemType": "block.stone"
     }
   },
@@ -301,9 +301,9 @@
     "action": {
       "kind": "build_block",
       "cell": {
-        "x": 362,
+        "x": 236,
         "y": 29,
-        "z": 103
+        "z": 101
       },
       "itemType": "block.iron_mosaic"
     }
@@ -319,9 +319,9 @@
     "action": {
       "kind": "dig",
       "cell": {
-        "x": 362,
+        "x": 236,
         "y": 29,
-        "z": 103
+        "z": 101
       }
     }
   }

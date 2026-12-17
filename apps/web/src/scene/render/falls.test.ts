@@ -66,8 +66,9 @@ describe("fall emitters (plan 5, V3)", () => {
       body("pool", { x: 4, y: 5, z: 4 }, level, "pool", [{ at: { x: 4, y: 5, z: 4 }, to: "low" }]),
       body("spring", { x: 3, y: 7, z: 4 }, 1875, "spring", [{ at: { x: 3, y: 7, z: 4 }, to: "pool" }]),
     ]);
+    // The pool's lip is at 0.5 m and the island's spill head is 125 mm: 599 mm holds, 875 mm spills.
     const rig = createFalls();
-    const filling = cascade(799), full = cascade(875);
+    const filling = cascade(599), full = cascade(875);
     rig.apply(filling.ground, undefined);
     expect(rig.stats()).toMatchObject({ emitters: 2, cubes: 32 });
     const { ground, pub } = editBetween(filling, full);
@@ -104,36 +105,40 @@ describe("fall emitters (plan 5, V3)", () => {
   it("one emitter per fall lip", () => {
     const { store, ground } = islandBlocks();
     const falls = store.water.flatMap((b) => b.falls.map((f) => keyOf(f.at, f.to)));
-    expect(falls).toHaveLength(47);
+    expect(falls).toHaveLength(132);
     const emitters = fallEmitters(ground);
     expect(emitters.map((e) => e.key)).toEqual(falls);
     // Each at its lip face: the first of +x, -x, +z, -z whose neighbour column holds the target at
     // or below the lip, as the fall sheets chose. Pinned from the export.
     const by = new Map(emitters.map((e) => [e.key, e]));
-    const lake = by.get("419,27,202,wb_river_03")!;
+    const lake = by.get("393,27,166,wb_river_11")!;
     expect(lake.dir).toEqual([1, 0]);
-    expect(lake.origin).toEqual([-128 + 420 * 0.5, 5.875, -128 + 202.5 * 0.5]); // the +x face's centre, at the lake's level
-    const turn = by.get("418,27,203,wb_river_03")!;
-    expect(turn.dir).toEqual([0, 1]);
-    expect(turn.origin).toEqual([-128 + 418.5 * 0.5, 5.875, -128 + 204 * 0.5]);
-    for (const [key, dir] of [["460,17,237,wb_sea", [0, 1]], ["461,17,237,wb_sea", [1, 0]], ["444,18,221,wb_river_02", [0, 1]], ["268,31,113,wb_river_13", [0, 1]], ["275,28,124,wb_lake", [1, 0]]] as const)
+    expect(lake.origin).toEqual([-128 + 394 * 0.5, 5.625, -128 + 166.5 * 0.5]); // the +x face's centre, at the lake's level
+    const spring = by.get("262,31,115,wb_lake")!;
+    expect(spring.dir).toEqual([0, 1]);
+    expect(spring.origin).toEqual([-128 + 262.5 * 0.5, 7.625, -128 + 116 * 0.5]);
+    for (const [key, dir] of [["461,17,242,wb_sea", [1, 0]], ["48,17,328,wb_sea", [-1, 0]], ["434,23,187,wb_river_07", [0, 1]], ["425,26,166,wb_river_08", [1, 0]], ["288,21,275,wb_brook_05", [0, 1]]] as const)
       expect(by.get(key)!.dir, key).toEqual(dir);
     for (const e of emitters) {
       const beyond = { x: e.at.x + e.dir[0], z: e.at.z + e.dir[1] };
       let holds = false;
       for (let y = e.at.y; y >= 0 && !holds; y--) holds = ground.waterAtCell({ x: beyond.x, y, z: beyond.z })?.id === e.to;
       expect(holds, e.key).toBe(true);
-      // At rest every head is the 375 mm spill head: 32 cubes at 0.5 m/s, in water's falls look.
+      // At rest every head is the 125 mm spill head: a third of the 375 mm reference, so
+      // round(32 / 3) = 11 cubes at the 0.2 m/s floor, in water's falls look.
       const from = store.waterBody(e.from)!, to = store.waterBody(e.to)!;
       expect(from.falls.some((f) => keyOf(f.at, f.to) === e.key)).toBe(true);
-      expect([e.headMm, e.cubes, e.speed, e.liquid], e.key).toEqual([375, 32, 0.5, "water"]);
+      expect([e.headMm, e.cubes, e.speed, e.liquid], e.key).toEqual([125, 11, 0.2, "water"]);
       expect(e.look).toBe(FALL_DEFAULTS);
       expect(e.seed).toBe(fallSeed(e.key));
       expect(e.life, e.key).toBeCloseTo(Math.sqrt((2 * (from.levelMm - to.levelMm)) / 1000 / 9.8), 12);
     }
+    // Only the spring's chain draws at rest: wb_river_16 into the lake, the lake into wb_river_11,
+    // and on down wb_river_08, 07, 05, 04 and 02 to the sea, 42 lips. The rills and creeks are
+    // rain-fed pools with no inflow at rest, so their 90 lips stay quiet until it rains.
     const rig = createFalls();
     rig.apply(ground, undefined);
-    expect(rig.stats()).toMatchObject({ emitters: 47, cubes: 47 * 32 });
+    expect(rig.stats()).toMatchObject({ emitters: 132, cubes: 42 * 11 });
     rig.dispose();
   });
 
@@ -142,7 +147,7 @@ describe("fall emitters (plan 5, V3)", () => {
     expect(fallSeed("")).toBe(0x811c9dc5);
     expect(fallSeed("a")).toBe(0xe40c292c);
     expect(fallSeed("foobar")).toBe(0xbf9cf968);
-    expect(new Set(fallEmitters(islandBlocks().ground).map((e) => e.seed)).size).toBe(47);
+    expect(new Set(fallEmitters(islandBlocks().ground).map((e) => e.seed)).size).toBe(132);
   });
 
   it("particles are deterministic", () => {
@@ -153,7 +158,7 @@ describe("fall emitters (plan 5, V3)", () => {
     a.update(12_345.6, light);
     b.update(12_345.6, light);
     const first = matrices(a);
-    expect(first).toHaveLength(47 * 32 * 16);
+    expect(first).toHaveLength(42 * 11 * 16);
     expect(matrices(b)).toEqual(first);
     // A pure function of the time: the same time gives the same cubes whatever was drawn before,
     // in the same buffer.
@@ -243,38 +248,40 @@ describe("fall emitters (plan 5, V3)", () => {
   });
 
   it("a closed fall loses its emitter and a new one gains one", () => {
-    // The lake loses its eight falls over y27 and gains plan 5's G2 fall at (419,26,202), whose +x
-    // neighbour column holds wb_river_03 at y18. Its head is 875 mm (the lake's 5875 over 5000).
+    // The lake loses its six falls over y27 and gains one a layer down at (393,26,166), where the
+    // breach digs, whose +x neighbour column holds wb_river_11 at y26. Its head is 625 mm (the
+    // lake's 5625 over 5000).
     const { store, ground } = islandBlocks();
     const rig = createFalls();
     rig.apply(ground, undefined);
     const lake = store.waterBody("wb_lake")!;
-    expect(lake.falls).toHaveLength(8);
-    const opened = { at: { x: 419, y: 26, z: 202 }, to: "wb_river_03" };
+    expect(lake.falls).toHaveLength(6);
+    const opened = { at: { x: 393, y: 26, z: 166 }, to: "wb_river_11" };
     const seq = store.eventCursor + 1;
     const applied = store.applyChange({ cells: [], wet: [], bodies: [{ ...structuredClone(lake), falls: [opened] }], removedBodies: [], chunks: [], scenery: [] }, seq);
     const pub: BlockPublication = { kind: "edit", previous: store, ...applied };
     expect(pub.changedBodies).toEqual(["wb_lake"]);
     const after = ground.update(pub);
     rig.apply(after, pub);
-    expect(rig.stats()).toEqual({ emitters: 40, cubes: 39 * 32 + 32, opened: 1, closed: 8 });
+    // The spring's chain keeps its other 36 lips at 11 cubes; the new lip's head gives the full 32.
+    expect(rig.stats()).toEqual({ emitters: 127, cubes: 36 * 11 + 32, opened: 1, closed: 6 });
     const keys = fallEmitters(after).map((e) => e.key);
     for (const f of lake.falls) expect(keys).not.toContain(keyOf(f.at, f.to));
     const fresh = fallEmitters(after).find((e) => e.key === keyOf(opened.at, opened.to))!;
-    expect([fresh.dir, fresh.headMm, fresh.cubes, fresh.speed]).toEqual([[1, 0], 875, 32, 1]);
+    expect([fresh.dir, fresh.headMm, fresh.cubes, fresh.speed]).toEqual([[1, 0], 625, 32, 0.5 * (625 / 375)]);
     rig.update(2_000, light);
-    expect(centres(rig)).toHaveLength(39 * 32 + 32);
+    expect(centres(rig)).toHaveLength(36 * 11 + 32);
     rig.dispose();
   });
 
-  it("the default rig draws 32 cubes of a quarter block per lip at rest, laid out once", () => {
+  it("the default rig draws 11 cubes of a quarter block per fed lip at rest, laid out once", () => {
     const { ground } = islandBlocks();
     const rig = createFalls();
     rig.apply(ground, undefined);
-    expect(rig.stats()).toMatchObject({ emitters: 47, cubes: 47 * 32 });
+    expect(rig.stats()).toMatchObject({ emitters: 132, cubes: 42 * 11 });
     const before = cubes(rig);
     rig.apply(ground, undefined);
-    expect(rig.stats()).toEqual({ emitters: 47, cubes: 47 * 32, opened: 0, closed: 0 });
+    expect(rig.stats()).toEqual({ emitters: 132, cubes: 42 * 11, opened: 0, closed: 0 });
     expect(cubes(rig)).toBe(before);
     rig.update(1_000, light);
     const mat = matrices(rig);

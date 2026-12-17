@@ -6,9 +6,9 @@
   "self": {
     "transform": {
       "position": {
-        "x": 8.75,
-        "y": 1,
-        "z": -8.75
+        "x": 16.25,
+        "y": 4.5,
+        "z": -7.25
       },
       "yaw": 0
     },
@@ -53,268 +53,16 @@
     },
     "blockMeters": 0.5,
     "cell": {
-      "x": 273,
-      "y": 18,
-      "z": 238
+      "x": 288,
+      "y": 25,
+      "z": 241
     },
     "placeable": [],
     "nearby": [
       {
         "b": {
-          "x": 273,
-          "y": 17,
-          "z": 238
-        },
-        "material": "grass",
-        "groundCondition": "damp"
-      },
-      {
-        "b": {
-          "x": 273,
-          "y": 17,
-          "z": 237
-        },
-        "material": "grass",
-        "groundCondition": "damp"
-      },
-      {
-        "b": {
-          "x": 272,
-          "y": 17,
-          "z": 238
-        },
-        "material": "grass",
-        "groundCondition": "damp"
-      },
-      {
-        "b": {
-          "x": 274,
-          "y": 17,
-          "z": 238
-        },
-        "material": "grass",
-        "groundCondition": "damp"
-      },
-      {
-        "b": {
-          "x": 273,
-          "y": 17,
-          "z": 239
-        },
-        "material": "grass",
-        "groundCondition": "damp"
-      },
-      {
-        "b": {
-          "x": 272,
-          "y": 17,
-          "z": 237
-        },
-        "material": "grass",
-        "groundCondition": "damp"
-      },
-      {
-        "b": {
-          "x": 274,
-          "y": 17,
-          "z": 237
-        },
-        "material": "grass",
-        "groundCondition": "damp"
-      },
-      {
-        "b": {
-          "x": 272,
-          "y": 17,
-          "z": 239
-        },
-        "material": "grass",
-        "groundCondition": "damp"
-      },
-      {
-        "b": {
-          "x": 274,
-          "y": 17,
-          "z": 239
-        },
-        "material": "grass",
-        "groundCondition": "damp"
-      },
-      {
-        "b": {
-          "x": 273,
-          "y": 17,
-          "z": 236
-        },
-        "material": "grass",
-        "groundCondition": "damp"
-      },
-      {
-        "b": {
-          "x": 271,
-          "y": 17,
-          "z": 238
-        },
-        "material": "grass",
-        "groundCondition": "damp"
-      },
-      {
-        "b": {
-          "x": 275,
-          "y": 17,
-          "z": 238
-        },
-        "material": "grass",
-        "groundCondition": "damp"
-      },
-      {
-        "b": {
-          "x": 273,
-          "y": 17,
-          "z": 240
-        },
-        "material": "grass",
-        "groundCondition": "damp"
-      },
-      {
-        "b": {
-          "x": 272,
-          "y": 17,
-          "z": 236
-        },
-        "material": "grass",
-        "groundCondition": "damp"
-      },
-      {
-        "b": {
-          "x": 274,
-          "y": 17,
-          "z": 236
-        },
-        "material": "grass",
-        "groundCondition": "damp"
-      },
-      {
-        "b": {
-          "x": 271,
-          "y": 17,
-          "z": 237
-        },
-        "material": "grass",
-        "groundCondition": "damp"
-      },
-      {
-        "b": {
-          "x": 275,
-          "y": 17,
-          "z": 237
-        },
-        "material": "grass",
-        "groundCondition": "damp"
-      },
-      {
-        "b": {
-          "x": 271,
-          "y": 17,
-          "z": 239
-        },
-        "material": "grass",
-        "groundCondition": "damp"
-      },
-      {
-        "b": {
-          "x": 275,
-          "y": 17,
-          "z": 239
-        },
-        "material": "grass",
-        "groundCondition": "damp"
-      },
-      {
-        "b": {
-          "x": 272,
-          "y": 17,
-          "z": 240
-        },
-        "material": "grass",
-        "groundCondition": "damp"
-      },
-      {
-        "b": {
-          "x": 274,
-          "y": 17,
-          "z": 240
-        },
-        "material": "grass",
-        "groundCondition": "damp"
-      },
-      {
-        "b": {
-          "x": 271,
-          "y": 17,
-          "z": 236
-        },
-        "material": "grass",
-        "groundCondition": "damp"
-      },
-      {
-        "b": {
-          "x": 275,
-          "y": 17,
-          "z": 236
-        },
-        "material": "grass",
-        "groundCondition": "damp"
-      },
-      {
-        "b": {
-          "x": 271,
-          "y": 17,
-          "z": 240
-        },
-        "material": "grass",
-        "groundCondition": "damp"
-      },
-      {
-        "b": {
-          "x": 275,
-          "y": 17,
-          "z": 240
-        },
-        "material": "grass",
-        "groundCondition": "damp"
-      },
-      {
-        "b": {
-          "x": 273,
-          "y": 17,
-          "z": 235
-        },
-        "material": "grass",
-        "groundCondition": "damp"
-      },
-      {
-        "b": {
-          "x": 270,
-          "y": 17,
-          "z": 238
-        },
-        "material": "grass",
-        "groundCondition": "damp"
-      },
-      {
-        "b": {
-          "x": 276,
-          "y": 17,
-          "z": 238
-        },
-        "material": "grass",
-        "groundCondition": "damp"
-      },
-      {
-        "b": {
-          "x": 273,
-          "y": 17,
+          "x": 288,
+          "y": 24,
           "z": 241
         },
         "material": "grass",
@@ -322,116 +70,8 @@
       },
       {
         "b": {
-          "x": 272,
-          "y": 17,
-          "z": 235
-        },
-        "material": "grass",
-        "groundCondition": "damp"
-      },
-      {
-        "b": {
-          "x": 274,
-          "y": 17,
-          "z": 235
-        },
-        "material": "grass",
-        "groundCondition": "damp"
-      },
-      {
-        "b": {
-          "x": 270,
-          "y": 17,
-          "z": 237
-        },
-        "material": "grass",
-        "groundCondition": "damp"
-      },
-      {
-        "b": {
-          "x": 276,
-          "y": 17,
-          "z": 237
-        },
-        "material": "grass",
-        "groundCondition": "damp"
-      },
-      {
-        "b": {
-          "x": 270,
-          "y": 17,
-          "z": 239
-        },
-        "material": "grass",
-        "groundCondition": "damp"
-      },
-      {
-        "b": {
-          "x": 276,
-          "y": 17,
-          "z": 239
-        },
-        "material": "grass",
-        "groundCondition": "damp"
-      },
-      {
-        "b": {
-          "x": 272,
-          "y": 17,
-          "z": 241
-        },
-        "material": "grass",
-        "groundCondition": "damp"
-      },
-      {
-        "b": {
-          "x": 274,
-          "y": 17,
-          "z": 241
-        },
-        "material": "grass",
-        "groundCondition": "damp"
-      },
-      {
-        "b": {
-          "x": 271,
-          "y": 17,
-          "z": 235
-        },
-        "material": "grass",
-        "groundCondition": "damp"
-      },
-      {
-        "b": {
-          "x": 275,
-          "y": 17,
-          "z": 235
-        },
-        "material": "grass",
-        "groundCondition": "damp"
-      },
-      {
-        "b": {
-          "x": 270,
-          "y": 17,
-          "z": 236
-        },
-        "material": "grass",
-        "groundCondition": "damp"
-      },
-      {
-        "b": {
-          "x": 276,
-          "y": 17,
-          "z": 236
-        },
-        "material": "grass",
-        "groundCondition": "damp"
-      },
-      {
-        "b": {
-          "x": 270,
-          "y": 17,
+          "x": 288,
+          "y": 24,
           "z": 240
         },
         "material": "grass",
@@ -439,8 +79,17 @@
       },
       {
         "b": {
-          "x": 276,
-          "y": 17,
+          "x": 289,
+          "y": 24,
+          "z": 241
+        },
+        "material": "grass",
+        "groundCondition": "damp"
+      },
+      {
+        "b": {
+          "x": 289,
+          "y": 24,
           "z": 240
         },
         "material": "grass",
@@ -448,8 +97,8 @@
       },
       {
         "b": {
-          "x": 271,
-          "y": 17,
+          "x": 287,
+          "y": 23,
           "z": 241
         },
         "material": "grass",
@@ -457,44 +106,8 @@
       },
       {
         "b": {
-          "x": 275,
-          "y": 17,
-          "z": 241
-        },
-        "material": "grass",
-        "groundCondition": "damp"
-      },
-      {
-        "b": {
-          "x": 273,
-          "y": 17,
-          "z": 234
-        },
-        "material": "grass",
-        "groundCondition": "damp"
-      },
-      {
-        "b": {
-          "x": 269,
-          "y": 17,
-          "z": 238
-        },
-        "material": "grass",
-        "groundCondition": "damp"
-      },
-      {
-        "b": {
-          "x": 277,
-          "y": 17,
-          "z": 238
-        },
-        "material": "grass",
-        "groundCondition": "damp"
-      },
-      {
-        "b": {
-          "x": 273,
-          "y": 17,
+          "x": 288,
+          "y": 23,
           "z": 242
         },
         "material": "grass",
@@ -502,62 +115,17 @@
       },
       {
         "b": {
-          "x": 272,
-          "y": 17,
-          "z": 234
+          "x": 287,
+          "y": 23,
+          "z": 240
         },
         "material": "grass",
         "groundCondition": "damp"
       },
       {
         "b": {
-          "x": 274,
-          "y": 17,
-          "z": 234
-        },
-        "material": "grass",
-        "groundCondition": "damp"
-      },
-      {
-        "b": {
-          "x": 269,
-          "y": 17,
-          "z": 237
-        },
-        "material": "grass",
-        "groundCondition": "damp"
-      },
-      {
-        "b": {
-          "x": 277,
-          "y": 17,
-          "z": 237
-        },
-        "material": "grass",
-        "groundCondition": "damp"
-      },
-      {
-        "b": {
-          "x": 269,
-          "y": 17,
-          "z": 239
-        },
-        "material": "grass",
-        "groundCondition": "damp"
-      },
-      {
-        "b": {
-          "x": 277,
-          "y": 17,
-          "z": 239
-        },
-        "material": "grass",
-        "groundCondition": "damp"
-      },
-      {
-        "b": {
-          "x": 272,
-          "y": 17,
+          "x": 289,
+          "y": 23,
           "z": 242
         },
         "material": "grass",
@@ -565,71 +133,401 @@
       },
       {
         "b": {
-          "x": 274,
-          "y": 17,
-          "z": 242
-        },
-        "material": "grass",
-        "groundCondition": "damp"
-      },
-      {
-        "b": {
-          "x": 270,
-          "y": 17,
-          "z": 235
-        },
-        "material": "grass",
-        "groundCondition": "damp"
-      },
-      {
-        "b": {
-          "x": 270,
-          "y": 17,
-          "z": 241
-        },
-        "material": "grass",
-        "groundCondition": "damp"
-      },
-      {
-        "b": {
-          "x": 276,
-          "y": 17,
-          "z": 241
-        },
-        "material": "grass",
-        "groundCondition": "damp"
-      },
-      {
-        "b": {
-          "x": 276,
-          "y": 18,
-          "z": 235
+          "x": 288,
+          "y": 25,
+          "z": 239
         },
         "material": "stone"
       },
       {
         "b": {
-          "x": 271,
-          "y": 17,
-          "z": 234
+          "x": 290,
+          "y": 25,
+          "z": 241
+        },
+        "material": "stone"
+      },
+      {
+        "b": {
+          "x": 287,
+          "y": 24,
+          "z": 239
         },
         "material": "grass",
         "groundCondition": "damp"
       },
       {
         "b": {
-          "x": 275,
-          "y": 17,
-          "z": 234
+          "x": 290,
+          "y": 24,
+          "z": 242
         },
         "material": "grass",
         "groundCondition": "damp"
       },
       {
         "b": {
-          "x": 269,
-          "y": 17,
-          "z": 236
+          "x": 289,
+          "y": 25,
+          "z": 239
+        },
+        "material": "stone"
+      },
+      {
+        "b": {
+          "x": 290,
+          "y": 25,
+          "z": 240
+        },
+        "material": "stone"
+      },
+      {
+        "b": {
+          "x": 286,
+          "y": 23,
+          "z": 241
+        },
+        "material": "grass",
+        "groundCondition": "damp"
+      },
+      {
+        "b": {
+          "x": 288,
+          "y": 23,
+          "z": 243
+        },
+        "material": "grass",
+        "groundCondition": "damp"
+      },
+      {
+        "b": {
+          "x": 286,
+          "y": 23,
+          "z": 240
+        },
+        "material": "grass",
+        "groundCondition": "damp"
+      },
+      {
+        "b": {
+          "x": 289,
+          "y": 23,
+          "z": 243
+        },
+        "material": "grass",
+        "groundCondition": "damp"
+      },
+      {
+        "b": {
+          "x": 287,
+          "y": 22,
+          "z": 242
+        },
+        "material": "grass",
+        "groundCondition": "damp"
+      },
+      {
+        "b": {
+          "x": 286,
+          "y": 24,
+          "z": 239
+        },
+        "material": "grass",
+        "groundCondition": "damp"
+      },
+      {
+        "b": {
+          "x": 290,
+          "y": 24,
+          "z": 243
+        },
+        "material": "grass",
+        "groundCondition": "damp"
+      },
+      {
+        "b": {
+          "x": 290,
+          "y": 25,
+          "z": 239
+        },
+        "material": "stone"
+      },
+      {
+        "b": {
+          "x": 288,
+          "y": 25,
+          "z": 238
+        },
+        "material": "stone"
+      },
+      {
+        "b": {
+          "x": 291,
+          "y": 25,
+          "z": 241
+        },
+        "material": "stone"
+      },
+      {
+        "b": {
+          "x": 287,
+          "y": 24,
+          "z": 238
+        },
+        "material": "grass",
+        "groundCondition": "damp"
+      },
+      {
+        "b": {
+          "x": 291,
+          "y": 24,
+          "z": 242
+        },
+        "material": "grass",
+        "groundCondition": "damp"
+      },
+      {
+        "b": {
+          "x": 289,
+          "y": 25,
+          "z": 238
+        },
+        "material": "stone"
+      },
+      {
+        "b": {
+          "x": 291,
+          "y": 25,
+          "z": 240
+        },
+        "material": "stone"
+      },
+      {
+        "b": {
+          "x": 286,
+          "y": 22,
+          "z": 242
+        },
+        "material": "grass",
+        "groundCondition": "damp"
+      },
+      {
+        "b": {
+          "x": 287,
+          "y": 22,
+          "z": 243
+        },
+        "material": "grass",
+        "groundCondition": "damp"
+      },
+      {
+        "b": {
+          "x": 286,
+          "y": 24,
+          "z": 238
+        },
+        "material": "grass",
+        "groundCondition": "damp"
+      },
+      {
+        "b": {
+          "x": 291,
+          "y": 24,
+          "z": 243
+        },
+        "material": "grass",
+        "groundCondition": "damp"
+      },
+      {
+        "b": {
+          "x": 290,
+          "y": 25,
+          "z": 238
+        },
+        "material": "stone"
+      },
+      {
+        "b": {
+          "x": 291,
+          "y": 25,
+          "z": 239
+        },
+        "material": "stone"
+      },
+      {
+        "b": {
+          "x": 286,
+          "y": 22,
+          "z": 243
+        },
+        "material": "grass",
+        "groundCondition": "damp"
+      },
+      {
+        "b": {
+          "x": 285,
+          "y": 23,
+          "z": 239
+        },
+        "material": "grass"
+      },
+      {
+        "b": {
+          "x": 290,
+          "y": 23,
+          "z": 244
+        },
+        "material": "grass"
+      },
+      {
+        "b": {
+          "x": 285,
+          "y": 22,
+          "z": 242
+        },
+        "material": "grass",
+        "groundCondition": "damp"
+      },
+      {
+        "b": {
+          "x": 288,
+          "y": 25,
+          "z": 237
+        },
+        "material": "stone"
+      },
+      {
+        "b": {
+          "x": 292,
+          "y": 25,
+          "z": 241
+        },
+        "material": "stone"
+      },
+      {
+        "b": {
+          "x": 287,
+          "y": 24,
+          "z": 237
+        },
+        "material": "grass",
+        "groundCondition": "damp"
+      },
+      {
+        "b": {
+          "x": 289,
+          "y": 25,
+          "z": 237
+        },
+        "material": "stone"
+      },
+      {
+        "b": {
+          "x": 292,
+          "y": 25,
+          "z": 240
+        },
+        "material": "stone"
+      },
+      {
+        "b": {
+          "x": 292,
+          "y": 25,
+          "z": 242
+        },
+        "material": "stone"
+      },
+      {
+        "b": {
+          "x": 291,
+          "y": 25,
+          "z": 238
+        },
+        "material": "stone"
+      },
+      {
+        "b": {
+          "x": 285,
+          "y": 22,
+          "z": 243
+        },
+        "material": "grass",
+        "groundCondition": "damp"
+      },
+      {
+        "b": {
+          "x": 286,
+          "y": 24,
+          "z": 237
+        },
+        "material": "grass",
+        "groundCondition": "damp"
+      },
+      {
+        "b": {
+          "x": 290,
+          "y": 25,
+          "z": 237
+        },
+        "material": "stone"
+      },
+      {
+        "b": {
+          "x": 292,
+          "y": 25,
+          "z": 239
+        },
+        "material": "stone"
+      },
+      {
+        "b": {
+          "x": 292,
+          "y": 25,
+          "z": 243
+        },
+        "material": "stone"
+      },
+      {
+        "b": {
+          "x": 284,
+          "y": 22,
+          "z": 241
+        },
+        "material": "grass",
+        "groundCondition": "damp"
+      },
+      {
+        "b": {
+          "x": 284,
+          "y": 23,
+          "z": 239
+        },
+        "material": "grass",
+        "groundCondition": "damp"
+      },
+      {
+        "b": {
+          "x": 290,
+          "y": 23,
+          "z": 245
+        },
+        "material": "grass",
+        "groundCondition": "damp"
+      },
+      {
+        "b": {
+          "x": 284,
+          "y": 22,
+          "z": 240
+        },
+        "material": "grass",
+        "groundCondition": "damp"
+      },
+      {
+        "b": {
+          "x": 284,
+          "y": 22,
+          "z": 242
         },
         "material": "grass",
         "groundCondition": "damp"
@@ -637,95 +535,87 @@
     ],
     "nearest": [
       {
+        "material": "dirt",
+        "b": {
+          "x": 287,
+          "y": 21,
+          "z": 246
+        }
+      },
+      {
         "material": "grass",
         "b": {
-          "x": 273,
-          "y": 17,
-          "z": 238
+          "x": 288,
+          "y": 24,
+          "z": 241
         }
       },
       {
         "material": "gravel",
         "b": {
-          "x": 296,
-          "y": 20,
-          "z": 233
-        }
-      },
-      {
-        "material": "grey_clay",
-        "b": {
-          "x": 273,
-          "y": 18,
-          "z": 221
-        }
-      },
-      {
-        "material": "limestone",
-        "b": {
-          "x": 267,
-          "y": 21,
-          "z": 211
+          "x": 288,
+          "y": 26,
+          "z": 225
         }
       },
       {
         "material": "loam",
         "b": {
-          "x": 296,
-          "y": 21,
-          "z": 233
+          "x": 290,
+          "y": 22,
+          "z": 245
         }
       },
       {
         "material": "meadow_grass",
         "b": {
-          "x": 271,
-          "y": 16,
-          "z": 268
+          "x": 287,
+          "y": 21,
+          "z": 252
         }
       },
       {
         "material": "path",
         "b": {
-          "x": 263,
-          "y": 17,
-          "z": 238
+          "x": 287,
+          "y": 22,
+          "z": 246
         }
       },
       {
-        "material": "peat",
+        "material": "pond_bed",
         "b": {
-          "x": 273,
-          "y": 19,
-          "z": 221
+          "x": 288,
+          "y": 21,
+          "z": 245
+        }
+      },
+      {
+        "material": "sand",
+        "b": {
+          "x": 287,
+          "y": 21,
+          "z": 260
         }
       },
       {
         "material": "stone",
         "b": {
-          "x": 276,
-          "y": 18,
-          "z": 235
-        }
-      },
-      {
-        "material": "tilled_soil",
-        "b": {
-          "x": 265,
-          "y": 16,
-          "z": 272
+          "x": 288,
+          "y": 25,
+          "z": 239
         }
       }
     ]
   },
   "scenery": [
     {
-      "id": "scn_000859",
-      "kind": "scenery.round",
+      "id": "scn_001309",
+      "kind": "scenery.oak",
       "position": {
-        "x": 17.625,
-        "y": 1,
-        "z": -3.375
+        "x": 26,
+        "y": 5.5,
+        "z": -13
       },
       "clearable": false,
       "stage": "mature",
@@ -733,34 +623,49 @@
       "gatherable": false
     },
     {
-      "id": "scn_000010",
+      "id": "scn_000007",
       "kind": "scenery.landmark",
       "position": {
-        "x": 3.5,
-        "y": 1,
-        "z": 2.5
+        "x": 5.5,
+        "y": 6.5,
+        "z": 0.5
       },
       "clearable": false,
       "gatherable": false
     },
     {
-      "id": "scn_000741",
-      "kind": "scenery.boulder",
+      "id": "scn_001257",
+      "kind": "scenery.wheat",
       "position": {
-        "x": 20.4375,
-        "y": 3.5,
-        "z": -16.3125
+        "x": 19.5,
+        "y": 6,
+        "z": -20.5
       },
       "clearable": false,
+      "stage": "fruiting",
+      "condition": "healthy",
       "gatherable": false
     },
     {
-      "id": "scn_000727",
+      "id": "scn_001260",
+      "kind": "scenery.herb",
+      "position": {
+        "x": 21.5,
+        "y": 6,
+        "z": -21.5
+      },
+      "clearable": false,
+      "stage": "fruiting",
+      "condition": "healthy",
+      "gatherable": false
+    },
+    {
+      "id": "scn_000724",
       "kind": "scenery.round",
       "position": {
-        "x": -2.5,
-        "y": 1,
-        "z": -18.625
+        "x": 30.375,
+        "y": 5.5,
+        "z": -13.4375
       },
       "clearable": false,
       "stage": "mature",
@@ -768,116 +673,103 @@
       "gatherable": false
     },
     {
-      "id": "scn_000009",
+      "id": "scn_000006",
       "kind": "scenery.landmark",
       "position": {
-        "x": 1.5,
-        "y": 1,
-        "z": 4.5
+        "x": 2.5,
+        "y": 6.5,
+        "z": 1.5
       },
       "clearable": false,
       "gatherable": false
     },
     {
-      "id": "scn_000689",
-      "kind": "scenery.boulder_small",
+      "id": "scn_000743",
+      "kind": "scenery.pine_small",
       "position": {
-        "x": 4.625,
-        "y": 4.5,
-        "z": -23.25
+        "x": 32.375,
+        "y": 5.5,
+        "z": -11.5
       },
       "clearable": false,
+      "stage": "young",
+      "condition": "healthy",
       "gatherable": false
     },
     {
-      "id": "scn_000815",
-      "kind": "scenery.shrub",
+      "id": "scn_000767",
+      "kind": "scenery.round_small",
       "position": {
-        "x": 24.3125,
-        "y": 3.5,
-        "z": -8.5
+        "x": 33.375,
+        "y": 5.5,
+        "z": -7.5
       },
       "clearable": false,
-      "stage": "mature",
+      "stage": "young",
+      "condition": "healthy",
+      "gatherable": false
+    },
+    {
+      "id": "scn_001261",
+      "kind": "scenery.herb",
+      "position": {
+        "x": 22.5,
+        "y": 6,
+        "z": -23.5
+      },
+      "clearable": false,
+      "stage": "fruiting",
       "condition": "healthy",
       "gatherable": false
     }
   ],
   "water": [
     {
+      "bodyId": "wb_inlet_07",
+      "kind": "pool",
+      "levelMm": 3125,
+      "flowing": true,
+      "nearest": {
+        "x": 287,
+        "y": 22,
+        "z": 244
+      },
+      "source": {
+        "bodyId": "wb_inlet_07",
+        "cell": {
+          "x": 287,
+          "y": 22,
+          "z": 244
+        }
+      },
+      "distanceMeters": 2.02,
+      "cellsInRange": 32
+    },
+    {
       "bodyId": "wb_pond",
       "kind": "pool",
-      "levelMm": 375,
-      "flowing": false,
+      "levelMm": 2625,
+      "flowing": true,
       "nearest": {
-        "x": 273,
-        "y": 16,
-        "z": 272
+        "x": 288,
+        "y": 21,
+        "z": 246
       },
-      "distanceMeters": 17.02,
-      "cellsInRange": 16
+      "distanceMeters": 3.05,
+      "cellsInRange": 144
     }
   ],
   "visibleEntities": [
-    {
-      "entityId": "ent_000010",
-      "kind": "flora",
-      "label": "berry bush",
-      "position": {
-        "x": 4.5,
-        "y": 1,
-        "z": -3.5
-      },
-      "distanceMeters": 6.75,
-      "affordances": [
-        "inspect",
-        "gather",
-        "eat"
-      ],
-      "resource": {
-        "resourceType": "food.berry",
-        "fill": "partial"
-      },
-      "gatherable": false,
-      "growth": {
-        "stage": "fruiting"
-      },
-      "plantCondition": "healthy"
-    },
-    {
-      "entityId": "ent_000011",
-      "kind": "flora",
-      "label": "old oak",
-      "position": {
-        "x": -6,
-        "y": 1.5,
-        "z": -8
-      },
-      "distanceMeters": 14.78,
-      "affordances": [
-        "inspect",
-        "gather"
-      ],
-      "resource": {
-        "resourceType": "material.twig",
-        "fill": "full"
-      },
-      "gatherable": false,
-      "growth": {
-        "stage": "mature"
-      },
-      "plantCondition": "healthy"
-    },
     {
       "entityId": "ent_000014",
       "kind": "water",
       "label": "pond",
       "position": {
-        "x": 8,
-        "y": 0.5,
-        "z": 6
+        "x": 17,
+        "y": 3,
+        "z": 7
       },
-      "distanceMeters": 14.78,
+      "distanceMeters": 14.35,
       "affordances": [
         "inspect",
         "drink"
@@ -888,13 +780,13 @@
   "recentEvents": [],
   "environment": {
     "timeOfDay": 0.25,
-    "daylight": 0.00417025,
+    "daylight": 0.00429625,
     "region": "northeast",
     "seasonalCondition": "cool_wet",
     "variables": [
       {
         "variable": "daylight",
-        "value": 0.00417025,
+        "value": 0.00429625,
         "unit": "relative",
         "source": "simulated",
         "freshness": "fresh",
@@ -902,7 +794,7 @@
       },
       {
         "variable": "air_temperature",
-        "value": 14.7,
+        "value": 0.1,
         "unit": "celsius",
         "source": "simulated",
         "freshness": "fresh",
@@ -910,7 +802,7 @@
       },
       {
         "variable": "humidity",
-        "value": 69.5,
+        "value": 68.3,
         "unit": "percent",
         "source": "simulated",
         "freshness": "fresh",
@@ -926,7 +818,7 @@
       },
       {
         "variable": "cloud_cover",
-        "value": 0.539,
+        "value": 0.515,
         "unit": "relative",
         "source": "simulated",
         "freshness": "fresh",
@@ -946,8 +838,6 @@
     {
       "kind": "move_to",
       "targetEntityIds": [
-        "ent_000010",
-        "ent_000011",
         "ent_000014"
       ]
     },

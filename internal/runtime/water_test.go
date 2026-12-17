@@ -12,11 +12,12 @@ import (
 // before the actions (W9), and a flow event commits and is stamped as an
 // edit is (W11).
 
-// pondFeet and pondBank are G3's pond breach: ent_000001 wades in the pond
-// at pondFeet and digs the bank cell pondBank.
+// pondFeet and pondBank are G3's pond breach: ent_000001 wades at the
+// pond's west edge at pondFeet and digs the bank cell pondBank below and
+// east of it.
 var (
-	pondFeet = contracts.BlockPos{X: 277, Y: 16, Z: 266}
-	pondBank = contracts.BlockPos{X: 277, Y: 16, Z: 265}
+	pondFeet = contracts.BlockPos{X: 284, Y: 21, Z: 266}
+	pondBank = contracts.BlockPos{X: 285, Y: 20, Z: 266}
 )
 
 const pondDigID = contracts.CommandID("cmd_pondbank01")

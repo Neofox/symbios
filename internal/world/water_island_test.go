@@ -10,7 +10,7 @@ import (
 )
 
 // The island's water under phase 3 (plan 5, Task 6): the enclosed pit under
-// wb_river_13 (W5), the pond breach (G3), conservation (G4) and a dig by the
+// wb_river_11 (W5), the pond breach (G3), conservation (G4) and a dig by the
 // sea (review focus 4). Digs are made by ent_000001, placed at the feet cell
 // each scenario names.
 
@@ -19,29 +19,29 @@ import (
 // and is pinned here: it touches the sea at (474,16,255) and stands on sand.
 var coastCell = Cell{474, 16, 256}
 
-// enclosedPit places ent_000001 at (269,28,114), wading in wb_river_13, and
-// digs the pond_bed (268,27,114) above a sealed cavity under the pool.
+// enclosedPit places ent_000001 at (395,26,166), wading in wb_river_11, and
+// digs the pond_bed (394,25,166) above a sealed cavity under the pool.
 func enclosedPit(t testing.TB, s *State, l System) {
 	t.Helper()
-	placeCreature(t, s, "ent_000001", Cell{269, 28, 114})
-	seedPit(t, s, workCommand(s, "cmd_dig268026114000000", digAction(268, 26, 114)))
-	digCell(t, s, l, "ent_000001", Cell{268, 27, 114})
+	placeCreature(t, s, "ent_000001", Cell{395, 26, 166})
+	seedPit(t, s, workCommand(s, "cmd_dig394024166000000", digAction(394, 24, 166)))
+	digCell(t, s, l, "ent_000001", Cell{394, 25, 166})
 }
 
 // TestEnclosedPitKeepsTheNamedPool (W5, I8, review focus 5): the dug bed cell
-// is a lip of wb_river_13 over the pit. Its pour forms a wb_f body that
+// is a lip of wb_river_11 over the pit. Its pour forms a wb_f body that
 // outranks the pool, claims the lip, spreads into it and merges back in the
-// same step: wb_river_13 keeps its ID and anchor and its 10,125 L over
-// 26:1, 27:1, 28:108, at 6366 mm. No wb_f body is published. The spring then
-// refills it to 6375 mm in two steps.
+// same step: wb_river_11 keeps its ID and anchor and its 27,000 L over
+// 24:1, 25:169, 26:192, at 5120 mm. No wb_f body is published. The lake's
+// spill then refills it to 5125 mm in two steps.
 func TestEnclosedPitKeepsTheNamedPool(t *testing.T) {
 	s := islandState(t)
 	start := finiteLiters(s)
-	anchor := bodyOf(t, s, "wb_river_13").Anchor
+	anchor := bodyOf(t, s, "wb_river_11").Anchor
 	enclosedPit(t, s, LiquidSystem{})
 	e := flowOf(t, s, stepToWater(t, s))
-	requirePool(t, s, "wb_river_13", 10125, 6366, map[int]int32{26: 1, 27: 1, 28: 108})
-	if got := bodyOf(t, s, "wb_river_13").Anchor; got != anchor {
+	requirePool(t, s, "wb_river_11", 27000, 5120, map[int]int32{24: 1, 25: 169, 26: 192})
+	if got := bodyOf(t, s, "wb_river_11").Anchor; got != anchor {
 		t.Fatalf("anchor %v, want %v", got, anchor)
 	}
 	for _, b := range e.Water.Bodies {
@@ -55,45 +55,46 @@ func TestEnclosedPitKeepsTheNamedPool(t *testing.T) {
 		}
 	}
 	for _, ch := range e.Changes {
-		if ch.Body != nil && *ch.Body != "wb_river_13" {
+		if ch.Body != nil && *ch.Body != "wb_river_11" {
 			t.Fatalf("change %+v names %s", ch, *ch.Body)
 		}
 	}
-	if s.liquids.nextBody != 2 || len(s.volume.Water()) != 7 {
+	if s.liquids.nextBody != 2 || len(s.volume.Water()) != 37 {
 		t.Fatalf("next body %d, bodies %d", s.liquids.nextBody, len(s.volume.Water()))
 	}
 	requireLedger(t, s, start)
 	requireIndexMatchesABuild(t, s, "the enclosed pit")
 	stepToWater(t, s)
 	stepToWater(t, s)
-	if b := bodyOf(t, s, "wb_river_13"); b.LevelMm != 6375 {
-		t.Fatalf("two steps later wb_river_13 is at %d mm", b.LevelMm)
+	if b := bodyOf(t, s, "wb_river_11"); b.LevelMm != 5125 {
+		t.Fatalf("two steps later wb_river_11 is at %d mm", b.LevelMm)
 	}
 	requireLedger(t, s, start)
 }
 
-// TestPondBreach (G3): digging the bank (277,16,265) from (277,16,266) gives
-// the pond 73 cells at 370 mm; digging the bed (274,15,266) from
-// (275,16,266) on a fresh island gives 368 mm. The pond keeps 6,750 L.
+// TestPondBreach (G3): digging the bank (285,20,266) from (284,21,266) gives
+// the pond's bottom layer 65 cells; digging the bed (286,19,266) under it
+// from (286,21,265) on a fresh island gives it a y19 cell. Either way the
+// pond keeps 13,125 L, at 2622 mm.
 func TestPondBreach(t *testing.T) {
 	t.Run("bank", func(t *testing.T) {
 		s := islandState(t)
-		placeCreature(t, s, "ent_000001", Cell{277, 16, 266})
-		digCell(t, s, LiquidSystem{}, "ent_000001", Cell{277, 16, 265})
+		placeCreature(t, s, "ent_000001", Cell{284, 21, 266})
+		digCell(t, s, LiquidSystem{}, "ent_000001", Cell{285, 20, 266})
 		e := flowOf(t, s, stepToWater(t, s))
-		if ch := e.Changes[0]; ch.B != blockPos(277, 16, 265) || ch.Body == nil || *ch.Body != "wb_pond" {
+		if ch := e.Changes[0]; ch.B != blockPos(285, 20, 266) || ch.Body == nil || *ch.Body != "wb_pond" {
 			t.Fatalf("changes %s", jsonOf(t, e.Changes))
 		}
-		requirePool(t, s, "wb_pond", 6750, 370, map[int]int32{16: 73})
+		requirePool(t, s, "wb_pond", 13125, 2622, map[int]int32{20: 65, 21: 164})
 		requireIndexMatchesABuild(t, s, "the bank")
 		noBlocksChanged(t, stepToWater(t, s))
 	})
 	t.Run("bed", func(t *testing.T) {
 		s := islandState(t)
-		placeCreature(t, s, "ent_000001", Cell{275, 16, 266})
-		digCell(t, s, LiquidSystem{}, "ent_000001", Cell{274, 15, 266})
+		placeCreature(t, s, "ent_000001", Cell{286, 21, 265})
+		digCell(t, s, LiquidSystem{}, "ent_000001", Cell{286, 19, 266})
 		flowOf(t, s, stepToWater(t, s))
-		requirePool(t, s, "wb_pond", 6750, 368, map[int]int32{15: 1, 16: 72})
+		requirePool(t, s, "wb_pond", 13125, 2622, map[int]int32{19: 1, 20: 64, 21: 164})
 		requireIndexMatchesABuild(t, s, "the bed")
 		noBlocksChanged(t, stepToWater(t, s))
 	})
@@ -108,13 +109,13 @@ func TestWaterIsConserved(t *testing.T) {
 		ticks int
 	}{
 		{"pond bank", func(t testing.TB, s *State, l System) {
-			placeCreature(t, s, "ent_000001", Cell{277, 16, 266})
-			digCell(t, s, l, "ent_000001", Cell{277, 16, 265})
+			placeCreature(t, s, "ent_000001", Cell{284, 21, 266})
+			digCell(t, s, l, "ent_000001", Cell{285, 20, 266})
 		}, 50},
 		{"enclosed pit", enclosedPit, 50},
-		// G2 to rest: the probe-measured rest is 1,661 water steps after the
-		// dig; 9,000 ticks cover it with 120 quiet steps to spare.
-		{"lake breach", breach, 9000},
+		// G2 to rest: the probe-measured last flow is 663 water steps after
+		// the dig; 4,000 ticks cover it with 120 quiet steps to spare.
+		{"lake breach", breach, 4000},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			s := islandState(t)
@@ -146,7 +147,7 @@ func (c ledgerChecked) Step(s *State, out *StepOutput) {
 
 // TestDigBesideTheSeaReadsFewCells (review focus 4, W4): the sea spreads
 // into a dug coastal cell for free. The step's dirty pass reads at most 64
-// distinct cells, never the sea's 271,220; the event names wb_sea on the
+// distinct cells, never the sea's 271,896; the event names wb_sea on the
 // cell and lists no body; the ledger moves only by the spring's 200 L.
 func TestDigBesideTheSeaReadsFewCells(t *testing.T) {
 	s := islandState(t)
@@ -193,15 +194,17 @@ func (p *costProbe) Step(s *State, out *StepOutput) {
 	p.cost = p.LiquidSystem.step(s, out)
 }
 
-// The lake breach (G2, plan 5 Task 8, survey §11.3–11.7). ent_000001 wades
-// in the lake at breachFeet and digs the pond_bed breachDig under the lake's
-// outflow arm. The dug cell joins the lake through layer y27 only, so
-// draining y27 cuts the arm off the y25 ∪ y26 main body at breachCut,
-// removal 2,828 in ascending order (§11.5).
+// The lake breach (G2, plan 5 Task 8, survey §11.3–11.7). ent_000001 stands
+// on the lake's east bank at breachFeet and digs the pond_bed breachDig under
+// the lake's fall cell breachCut, beside wb_river_11's water. The lake takes
+// wb_river_11 in the first step and drains through the river's falls into
+// wb_river_08. The dug cell joins the lake through layer y27 only, at
+// breachCut, so draining y27 cuts the river's cells and the dug cell, the
+// arm, off the lake again.
 var (
-	breachFeet = Cell{419, 27, 201}
-	breachDig  = Cell{419, 26, 202}
-	breachCut  = Cell{381, 27, 185}
+	breachFeet = Cell{394, 28, 165}
+	breachDig  = Cell{393, 26, 168}
+	breachCut  = Cell{393, 27, 168}
 	lakeAnchor = Cell{348, 25, 154}
 )
 
@@ -212,34 +215,27 @@ func breach(t testing.TB, s *State, l System) {
 	digCell(t, s, l, "ent_000001", breachDig)
 }
 
-// lakeArm is the outflow arm on the export (§11.5): the lake's y27 cells
-// that ascending drains leave connected to breachDig's column once
-// breachCut has gone, 308 cells with no lake water under them.
+// lakeArm is the arm on the export: wb_river_11's 360 cells, one of them
+// beside breachDig. The dug cell's only lake neighbour is breachCut, above it.
 func lakeArm(t testing.TB, s *State) map[Cell]bool {
 	t.Helper()
 	x := s.liquids.index
 	lake := mustSlot(t, s, "wb_lake")
-	cut := x.index(breachCut)
-	arm := map[Cell]bool{{419, 27, 202}: true}
-	queue := []Cell{{419, 27, 202}}
-	for len(queue) > 0 {
-		c := queue[0]
-		queue = queue[1:]
-		for _, f := range faces {
-			n := Cell{c.X + f.X, c.Y + f.Y, c.Z + f.Z}
-			if n.Y == 27 && x.index(n) > cut && x.slotAt(n) == lake && !arm[n] {
-				arm[n] = true
-				queue = append(queue, n)
-			}
-		}
+	cells, _ := x.cellsOf(mustSlot(t, s, "wb_river_11"))
+	arm := map[Cell]bool{}
+	for _, i := range cells {
+		arm[x.cellAt(i)] = true
 	}
-	for c := range arm {
-		if x.slotAt(Cell{c.X, 26, c.Z}) == lake {
-			t.Fatalf("the arm cell %v has lake water under it", c)
+	beside := false
+	for _, f := range faces {
+		n := Cell{breachDig.X + f.X, breachDig.Y + f.Y, breachDig.Z + f.Z}
+		if (x.slotAt(n) == lake) != (n == breachCut) {
+			t.Fatalf("the dug cell's neighbour %v is lake %v", n, x.slotAt(n) == lake)
 		}
+		beside = beside || arm[n]
 	}
-	if len(arm) != 308 {
-		t.Fatalf("the arm has %d cells, the survey 308", len(arm))
+	if len(arm) != 360 || !beside {
+		t.Fatalf("the arm has %d cells, beside the dug cell %v", len(arm), beside)
 	}
 	return arm
 }
@@ -261,38 +257,46 @@ func splitsFrom(prev, x *liquidIndex, id contracts.WaterBodyID) []contracts.Wate
 
 // TestBreachOpensAWaterfall (G2, I24, I26; gate option A: the end state is
 // recorded, not predicted). Step-indexed from the dig:
-//   - the first flow event adds {(419,26,202), wb_river_03} to the lake's
-//     falls at 5875 mm, and the second step lowers it (I24);
-//   - until the cut the lake never rises, wb_river_02 and wb_river_03 stay at
-//     875 and 1375 mm, and wb_river_13 never falls below 6375 mm (its pours
-//     share the write budget with the lake’s y27 drain; its peak is recorded
-//     in the log); wb_river_16 stays at 7875 mm on every step;
-//   - the lake reaches 5500 mm or less and its 8 exported falls close;
-//   - the drain splits wb_lake exactly once: the stranded part is a wb_f body
-//     holding breachDig, inside the arm plus breachDig, and wb_lake keeps its
-//     ID and anchor;
+//   - the first flow event merges wb_river_11 into the lake, which takes the
+//     river's 6 falls into wb_river_08 at 5602 mm, and the second step lowers
+//     it (I24);
+//   - until the cut the lake never rises, wb_river_08 never falls below its
+//     3625 mm spill level (the lake pours more than its 4 lips pass on; its
+//     peak is recorded in the log), every other exported body but the lake
+//     and wb_river_11 keeps its level, and wb_river_16 stays at 7625 mm on
+//     every step;
+//   - the lake reaches 5500 mm or less and its 6 exported falls close;
+//   - the drain splits wb_lake twice: first a y26 basin by the spring that
+//     only y27 joined to the rest, then the arm, a wb_f body holding
+//     breachDig, inside the arm plus breachDig; wb_lake keeps its ID and
+//     anchor;
 //   - every flow event writes at most 256 cells and touches at most 192
 //     chunks, and validates;
 //   - the run comes to rest, 120 water steps with no flow event, within
 //     4,000 water steps of the dig.
 //
-// The end state goes to the log and the Task 8 report.
+// The end state goes to the log.
 func TestBreachOpensAWaterfall(t *testing.T) {
 	s := islandState(t)
 	start := finiteLiters(s)
 	arm := lakeArm(t, s)
 	exported := bodyOf(t, s, "wb_lake").Falls
-	if len(exported) != 8 {
+	if len(exported) != 6 {
 		t.Fatalf("the export lists %d lake falls", len(exported))
 	}
-	newFall := contracts.WaterFall{At: posOf(breachDig), To: "wb_river_03"}
+	lakeCells := map[Cell]bool{}
+	cells, _ := s.liquids.index.cellsOf(mustSlot(t, s, "wb_lake"))
+	for _, i := range cells {
+		lakeCells[s.liquids.index.cellAt(i)] = true
+	}
+	newFall := contracts.WaterFall{At: blockPos(425, 26, 166), To: "wb_river_08"}
 	breach(t, s, LiquidSystem{})
 
 	var (
-		lastFlow, cutStep, lakeSplits int
-		level                         = int64(5875)
-		lowest                        = level
-		r13Peak                       contracts.WaterBody
+		lastFlow, basinStep, cutStep, lakeSplits int
+		level                                    = int64(5625)
+		lowest                                   = level
+		r08Peak                                  contracts.WaterBody
 	)
 	for step := 1; step-lastFlow <= 120; step++ {
 		if step > 4000+120 {
@@ -305,27 +309,35 @@ func TestBreachOpensAWaterfall(t *testing.T) {
 		if lake.Anchor != posOf(lakeAnchor) {
 			t.Fatalf("step %d: the lake's anchor is %v", step, lake.Anchor)
 		}
-		if parts := splitsFrom(prev, s.liquids.index, "wb_lake"); len(parts) > 0 {
-			lakeSplits += len(parts)
-			if lakeSplits > 1 {
-				t.Fatalf("step %d: wb_lake split again into %v", step, parts)
+		for _, id := range splitsFrom(prev, s.liquids.index, "wb_lake") {
+			if lakeSplits++; lakeSplits > 2 {
+				t.Fatalf("step %d: wb_lake split again into %s", step, id)
 			}
-			cutStep = step
-			id := parts[0]
 			if !strings.HasPrefix(string(id), "wb_f") {
 				t.Fatalf("step %d: the stranded part is %s", step, id)
 			}
 			cells, _ := s.liquids.index.cellsOf(mustSlot(t, s, id))
-			holdsDig := false
+			holdsDig := slices.ContainsFunc(cells, func(i int32) bool { return s.liquids.index.cellAt(i) == breachDig })
 			for _, i := range cells {
 				c := s.liquids.index.cellAt(i)
-				holdsDig = holdsDig || c == breachDig
-				if c != breachDig && !arm[c] {
+				if holdsDig && c != breachDig && !arm[c] {
 					t.Fatalf("step %d: %s holds %v, outside the arm", step, id, c)
 				}
+				if !holdsDig && (c.Y != 26 || !lakeCells[c]) {
+					t.Fatalf("step %d: %s holds %v, outside the lake's y26", step, id, c)
+				}
 			}
-			if !holdsDig || len(cells) > len(arm)+1 {
-				t.Fatalf("step %d: %s holds %d cells, the dug cell %v", step, id, len(cells), holdsDig)
+			if !holdsDig {
+				if basinStep != 0 || cutStep != 0 {
+					t.Fatalf("step %d: %s splits off after the basin or the cut", step, id)
+				}
+				basinStep = step
+				t.Logf("step %d (tick %d): %s, a y26 basin of %d cells, leaves the lake at %d mm", step, s.Tick, id, len(cells), lake.LevelMm)
+				continue
+			}
+			cutStep = step
+			if len(cells) > len(arm)+1 {
+				t.Fatalf("step %d: %s holds %d cells", step, id, len(cells))
 			}
 			if lowest > 5500 || slices.ContainsFunc(lake.Falls, func(f contracts.WaterFall) bool { return slices.Contains(exported, f) }) {
 				t.Fatalf("step %d: the cut, with the lake at %d mm and falls %s", step, lowest, jsonOf(t, lake.Falls))
@@ -334,24 +346,27 @@ func TestBreachOpensAWaterfall(t *testing.T) {
 				step, s.Tick, id, len(cells), len(arm)+1-len(cells), jsonOf(t, lake))
 			requireSplitBodiesValid(t, s, fmt.Sprintf("the cut, step %d", step))
 		}
-		if b := bodyOf(t, s, "wb_river_16"); b.LevelMm != 7875 {
+		if b := bodyOf(t, s, "wb_river_16"); b.LevelMm != 7625 {
 			t.Fatalf("step %d: wb_river_16 at %d mm", step, b.LevelMm)
 		}
 		if cutStep == 0 || cutStep == step {
 			if lake.LevelMm > level {
 				t.Fatalf("step %d: the lake rose from %d to %d mm before the cut", step, level, lake.LevelMm)
 			}
-			for id, want := range map[contracts.WaterBodyID]int64{"wb_river_02": 875, "wb_river_03": 1375} {
-				if b := bodyOf(t, s, id); b.LevelMm != want {
-					t.Fatalf("step %d: %s at %d mm before the cut", step, id, b.LevelMm)
+			for _, b := range s.bundle.start.Water() {
+				if b.ID == "wb_lake" || b.ID == "wb_river_11" || b.ID == "wb_river_08" {
+					continue
+				}
+				if got := bodyOf(t, s, b.ID); got.LevelMm != b.LevelMm {
+					t.Fatalf("step %d: %s at %d mm before the cut", step, b.ID, got.LevelMm)
 				}
 			}
-			r13 := bodyOf(t, s, "wb_river_13")
-			if r13.LevelMm < 6375 {
-				t.Fatalf("step %d: wb_river_13 fell to %d mm before the cut", step, r13.LevelMm)
+			r08 := bodyOf(t, s, "wb_river_08")
+			if r08.LevelMm < 3625 {
+				t.Fatalf("step %d: wb_river_08 fell to %d mm before the cut", step, r08.LevelMm)
 			}
-			if r13Peak.VolumeLiters == nil || r13.LevelMm > r13Peak.LevelMm {
-				r13Peak = r13
+			if r08Peak.VolumeLiters == nil || r08.LevelMm > r08Peak.LevelMm {
+				r08Peak = r08
 			}
 		}
 		level, lowest = lake.LevelMm, min(lowest, lake.LevelMm)
@@ -363,11 +378,14 @@ func TestBreachOpensAWaterfall(t *testing.T) {
 		}
 		switch step {
 		case 1:
-			if flow == nil || lake.LevelMm != 5875 || len(lake.Falls) != 9 || !slices.Contains(lake.Falls, newFall) {
+			if flow == nil || lake.LevelMm != 5602 || len(lake.Falls) != 6 || !slices.Contains(lake.Falls, newFall) {
 				t.Fatalf("step 1: the lake %s", jsonOf(t, lake))
 			}
+			if _, ok := s.liquids.index.slotOf("wb_river_11"); ok || !slices.Contains(flow.Water.Removed, "wb_river_11") {
+				t.Fatalf("step 1: wb_river_11 stays; removed %v", flow.Water.Removed)
+			}
 		case 2:
-			if lake.LevelMm >= 5875 {
+			if lake.LevelMm >= 5602 {
 				t.Fatalf("step 2: the lake at %d mm", lake.LevelMm)
 			}
 		}
@@ -385,13 +403,13 @@ func TestBreachOpensAWaterfall(t *testing.T) {
 			t.Fatalf("step %d: the flow event writes %d cells in %d chunks", step, writes, len(flow.Chunks))
 		}
 	}
-	if cutStep == 0 || lakeSplits != 1 {
-		t.Fatalf("the lake split %d times", lakeSplits)
+	if basinStep == 0 || cutStep == 0 || lakeSplits != 2 {
+		t.Fatalf("the lake split %d times: the basin at step %d, the cut at step %d", lakeSplits, basinStep, cutStep)
 	}
 	if lastFlow > 4000 {
 		t.Fatalf("the last flow event came %d water steps after the dig", lastFlow)
 	}
-	t.Logf("wb_river_13's peak before the cut: %d mm, %d L", r13Peak.LevelMm, *r13Peak.VolumeLiters)
+	t.Logf("wb_river_08's peak before the cut: %d mm, %d L", r08Peak.LevelMm, *r08Peak.VolumeLiters)
 	t.Logf("lowest lake level %d mm; at rest from step %d (the last flow event; tick %d now); nextBody %d",
 		lowest, lastFlow, s.Tick, s.liquids.nextBody)
 	for _, b := range s.volume.Water() {
@@ -468,9 +486,11 @@ func TestBreachCheckpointMidDrain(t *testing.T) {
 					}
 				}
 				lake := mustSlot(t, s, "wb_lake")
-				if n := s.liquids.index.layers(lake)[27]; !midDrain && n > 0 && n < 3332 {
+				if n := s.liquids.index.layers(lake)[27]; !midDrain && n > 0 && n < 3184 {
 					midDrain = true
-					if level := s.liquids.index.levelOf(lake); level >= s.liquids.index.bottom(27) {
+					// A cell counts only below the level (countsAt): at
+					// 5500 mm y27 holds nothing and drains.
+					if level := s.liquids.index.levelOf(lake); level > s.liquids.index.bottom(27) {
 						t.Fatalf("step %d: the lake at %d mm keeps y27", step, level)
 					}
 					save(fmt.Sprintf("mid-drain, step %d, %d y27 cells", step, n))
@@ -479,7 +499,7 @@ func TestBreachCheckpointMidDrain(t *testing.T) {
 					cut = true
 					w := bodyOf(t, s, "wb_lake")
 					arm := s.liquids.index.slotAt(breachDig)
-					// River 13 may have active pours at the cut. Check the
+					// The spring may have active pours at the cut. Check the
 					// stranded water itself, independently of unrelated bodies.
 					if c.l.limits.Visits != 0 && (len(w.Pending) == 0 || arm != lake) {
 						t.Fatalf("step %d: arm slot %d, lake slot %d, pending %v", step, arm, lake, w.Pending)

@@ -68,27 +68,34 @@ interface Step {
 
 // Key places (world metres). The cabin interior matches the cabin asset's
 // "bed" and "door" attachment points at rotation 2 (see assets/source/structures/cabin_small.asset.ts).
-const BED: XYZ = [-10.9, 1, 11.7];
-const DOOR_IN: XYZ = [-10, 1, 8.7];
-const PORCH: XYZ = [-10, 1, 7.4];
+// The yard around the cabin and the spawn pad is flat at 6.5 m.
+const BED: XYZ = [-10.9, 6.5, 11.7];
+const DOOR_IN: XYZ = [-10, 6.5, 8.7];
+const PORCH: XYZ = [-10, 6.5, 7.4];
+const YARD: XYZ = [-10.5, 6.5, 6.5];
 
-const OUT_OF_CABIN: XYZ[] = [BED, [-10.4, 1, 10.4], DOOR_IN, PORCH, [-10.5, 1, 6.5], [-6.5, 1, 5.5], [-2.5, 1, 3.5], [0.5, 1, 3.5]];
-/** The garden bed the carrot seed goes into, on the lower terrace. */
-const SEED_BED: XYZ = [4.5, 0.5, 10.5];
+const OUT_OF_CABIN: XYZ[] = [BED, [-10.4, 6.5, 10.4], DOOR_IN, PORCH, YARD];
+/** The kitchen garden's crown, where the carrot seed goes in. */
+const SEED_BED: XYZ = [5.25, 5.5, 10.25];
 
+// The legs between the cabin and the places below follow the kernel's walk planner on the W2.2
+// island (internal/world/walk_path.go), its turns merged where a straight line stays on one
+// height. The terraces east of the yard fall half a block a metre to the kitchen garden and the
+// pond.
 function script(): Step[] {
   return [
     { action: "sleep", target: CABIN, perform: 36, face: Math.PI, done: (w) => w.wake() },
     { action: "wait", perform: 4 },
     {
-      path: [...OUT_OF_CABIN, [1.5, 1, 6.5], [1.5, 1, 7.5], [2.5, 1, 8.6]],
+      // Down the terraces to the garden's south edge, below the carrot's crown.
+      path: [...OUT_OF_CABIN, [-1.998, 6, 6.75], [-0.998, 5.5, 6.75], [0.002, 5, 6.75], [1.002, 4.5, 6.75], [3.25, 4.5, 6.75], [3.25, 5, 7.002], [3.25, 5, 7.95]],
       action: "water",
       target: CARROT,
       perform: 7,
       done: (w) => w.growCarrot(0.25),
     },
     {
-      path: [[1.5, 1, 7.5], [1.5, 1, 6.5], [0.5, 1, 3.5], [2.5, 1, -0.5], [3.5, 1, -2.5], [4.5, 1, -2.45]],
+      path: [[7.75, 5, 7.75], [9.75, 5, 11.25], [11.002, 4.5, 11.75], [11.75, 4, 13.002], [11.75, 4, 13.75], [12.002, 3.5, 13.75], [12.25, 3.5, 14.75]],
       action: "gather",
       target: BUSH,
       perform: 9,
@@ -109,16 +116,16 @@ function script(): Step[] {
       },
     },
     {
-      // Down the bank steps to the pond: the step is at x = 4.
-      path: [[3.5, 1, -2.5], [2.5, 1, -0.5], [0.5, 1, 3.5], [3.5, 1, 3.5], [4.002, 0.5, 3.5], [4.5, 0.5, 3.5], [6.5, 0.5, 5.5], [7.6, 0.5, 5.4]],
+      // Down the meadow's steps to the pond's west bank.
+      path: [[12.75, 4, 12.998], [12.75, 3.5, 7.998], [12.75, 3, 6.998], [13.75, 3, 5.25]],
       action: "drink",
       target: POND,
       perform: 7,
       done: (w) => w.need("hydration", 0.62),
     },
     {
-      // Back up the bank, then up one block onto the oak's knoll at x = -5.
-      path: [[6.5, 0.5, 5.5], [4.5, 0.5, 3.5], [3.9978, 1, 3.5], [3.5, 1, 3.5], [-2.5, 1, 3.5], [-4.5, 1, -1.5], [-4.5, 1, -5.5], [-5.0022, 1.5, -5.5], [-5.5, 1.5, -5.5], [-5.6, 1.5, -6.6]],
+      // North along the pond, then west up the steps to the old oak's south side.
+      path: [[13.25, 3.5, -2.002], [7.998, 4, -8.25], [3.998, 4.5, -8.25], [-0.002, 5, -8.25], [-6.002, 5.5, -8.25], [-9.85, 5.5, -8.45]],
       action: "gather",
       target: OAK,
       perform: 10,
@@ -129,15 +136,15 @@ function script(): Step[] {
     },
     { action: "inspect", target: OAK, perform: 5 },
     {
-      path: [[-5.5, 1.5, -5.5], [-4.998, 1, -5.5], [-4.5, 1, -5.5], [-4.5, 1, -1.5], [-2.5, 1, 3.5], [0.5, 1, 3.5], [1.4, 1, 5.05]],
+      path: [[-4.25, 5.5, -0.75], [-1.998, 6, -0.25], [1.75, 6, -0.25], [1.75, 6.5, 0.002], [1.75, 6.5, 2.75]],
       action: "rest",
       perform: 38,
       face: Math.PI,
       done: (w) => w.need("energy", 0.08),
     },
     {
-      // Down onto the lower terrace.
-      path: [[1.5, 1, 6.5], [1.5, 1, 7.5], [3.0016, 0.5, 8.5511], [4.5, 0.5, 9.6]],
+      // Down the terraces onto the kitchen garden's crown.
+      path: [[5.75, 6.5, 3.75], [5.75, 6, 4.002], [5.75, 6, 4.75], [6.002, 5.5, 4.75], [6.25, 5, 5.002], [6.25, 4.5, 6.002], [5.25, 5, 7.002], [5.25, 5.5, 9.002], [5.25, 5.5, 9.45]],
       action: "plant",
       targetPosition: SEED_BED,
       perform: 6,
@@ -147,7 +154,7 @@ function script(): Step[] {
       },
     },
     {
-      path: [[3.999, 1, 10.5686], [3.0, 1, 12.5], [2.0, 1, 18.5]],
+      path: [[3.25, 5, 12.002], [3.25, 4.5, 14.002], [3.0301, 4.5, 17.4097]],
       action: "rest",
       perform: 76,
       face: 0.2,
@@ -156,7 +163,7 @@ function script(): Step[] {
       start: (w) => w.growStage(NEW_CARROT, "sprout"),
     },
     {
-      path: [[-3, 1, 14], [-6, 1, 7], PORCH, DOOR_IN, [-10.4, 1, 10.4], BED],
+      path: [[3.25, 4.5, 14.25], [0.998, 5, 13.25], [-0.002, 5.5, 13.25], [-1.002, 6, 13.25], [-1.75, 6, 6.75], [-2.002, 6.5, 6.75], YARD, PORCH, DOOR_IN, [-10.4, 6.5, 10.4], BED],
       action: "sleep",
       target: CABIN,
       perform: 600,

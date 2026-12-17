@@ -10,8 +10,8 @@
     "action": {
       "kind": "move_to",
       "position": {
-        "x": 10.75,
-        "y": 0,
+        "x": 14.25,
+        "y": 2.5,
         "z": 5.25
       },
       "arriveWithinMeters": 0
@@ -28,9 +28,9 @@
     "action": {
       "kind": "dig",
       "cell": {
-        "x": 277,
-        "y": 16,
-        "z": 265
+        "x": 285,
+        "y": 20,
+        "z": 266
       }
     }
   },
@@ -45,9 +45,9 @@
     "action": {
       "kind": "move_to",
       "position": {
-        "x": 81.75,
-        "y": 5.5,
-        "z": -27.25
+        "x": 69.25,
+        "y": 6,
+        "z": -45.25
       },
       "arriveWithinMeters": 0
     }
@@ -63,9 +63,9 @@
     "action": {
       "kind": "dig",
       "cell": {
-        "x": 419,
+        "x": 393,
         "y": 26,
-        "z": 202
+        "z": 168
       }
     }
   }

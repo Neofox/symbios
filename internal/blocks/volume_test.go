@@ -37,7 +37,7 @@ func small(t *testing.T) *blocks.Volume {
 func TestIslandVolumeRoundTrip(t *testing.T) {
 	v, w := island(t)
 	got, err := v.Chunks(nil)
-	if fp := v.Fingerprint(); fp != "c81ece09b1ddaab5" {
+	if fp := v.Fingerprint(); fp != "7a3dcd653039a932" {
 		t.Fatalf("island terrain fingerprint = %s", fp)
 	}
 	if err != nil || !reflect.DeepEqual(got, w.Chunks) || !reflect.DeepEqual(v.Water(), w.Water) {
@@ -192,13 +192,13 @@ func TestRestoreRejects(t *testing.T) {
 // TestSetWaterReplacesTheSlice: SetWater on a clone leaves the original's
 // bodies and world fingerprint, keeps no alias of the caller's list, and
 // recomputes the clone's fingerprint over the new bodies. It validates
-// nothing: the lake's new level does not match its volume.
+// nothing: the first body's (wb_brook_02's) new level does not match its volume.
 func TestSetWaterReplacesTheSlice(t *testing.T) {
 	v, w := island(t)
 	before, fp := v.Water(), v.Fingerprint()
 	clone := v.Clone()
 	bodies := clone.Water()
-	if bodies[0].ID != "wb_lake" {
+	if bodies[0].ID != "wb_brook_02" {
 		t.Fatalf("the first body is %s", bodies[0].ID)
 	}
 	bodies[0].LevelMm += 500

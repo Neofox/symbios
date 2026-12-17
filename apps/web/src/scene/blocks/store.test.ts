@@ -235,14 +235,14 @@ describe("island export", () => {
     const raw = gunzipSync(readFileSync(new URL("../../../../../assets/runtime/world/island.blocks.json.gz", import.meta.url))).toString("utf8");
     const w = parse("BlockWorld", JSON.parse(raw));
     const s = BlockStore.fromFull(w, islandRules());
-    expect(s.fingerprint).toBe("7151226c4d8ae6a6");
+    expect(s.fingerprint).toBe("cde00b283b8974f4");
     expect(s.chunkCount).toBe(5120);
     expect(s.chunkGrid).toEqual({ x: 32, y: 5, z: 32 });
-    expect(w.chunks).toHaveLength(2258);
+    expect(w.chunks).toHaveLength(2287);
     let present = 0;
     for (let i = 0; i < s.chunkCount; i++) if (s.isPresent(i)) present++;
-    expect(present).toBeLessThanOrEqual(2258);
-    expect(s.water).toHaveLength(7);
+    expect(present).toBeLessThanOrEqual(2287);
+    expect(s.water).toHaveLength(37);
     expect(s.waterBody("wb_sea")?.levelMm).toBe(375);
   });
 });

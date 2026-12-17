@@ -175,7 +175,7 @@ func TestWeatherSamplingAndDurableStormParity(t *testing.T) {
 	}
 	data.Entities = slices.DeleteFunc(data.Entities, func(e contracts.Entity) bool { return e.Kind == contracts.EntityKindCreature })
 	// First southeast pulse. A rain credit alone need not draft a flow.
-	const stormTick = 45115
+	const stormTick = 54250
 	clock := func() time.Time { return time.Unix(12345, 0) }
 	type observation struct {
 		events   []contracts.WorldEvent
@@ -331,7 +331,7 @@ func TestWeatherSamplingAndDurableStormParity(t *testing.T) {
 }
 
 // A direct kernel trace has no runtime log, sampler or socket. Count the
-// cold start and stamp the kernel's flow drafts independently of RunLab.
+// cold start and stamp the kernel's world drafts independently of RunLab.
 type weatherTrace struct {
 	state  *world.State
 	kernel *world.Kernel
@@ -361,13 +361,20 @@ func (trace weatherTrace) advance(t *testing.T, target contracts.Tick) []contrac
 			t.Fatal(err)
 		}
 		for _, draft := range out.Events {
-			flow := draft.Payload.BlocksChangedEvent
-			if flow == nil || flow.Cause != contracts.BlockChangeCauseFlow {
-				t.Fatalf("unexpected weather event at %d", s.Tick)
-			}
+			// The W2.2 island has seasons: its ice, leaf and snow cover
+			// changes are stamped as the runtime stamps them.
 			seq := contracts.EventSeq(s.DurableCursor() + 1)
-			if err := s.StampBlocks(seq, flow); err != nil {
-				t.Fatal(err)
+			switch flow, snow := draft.Payload.BlocksChangedEvent, draft.Payload.SnowCoverChangedEvent; {
+			case flow != nil && slices.Contains([]contracts.BlockChangeCause{contracts.BlockChangeCauseFlow, contracts.BlockChangeCauseIce, contracts.BlockChangeCauseVegetation}, flow.Cause):
+				if err := s.StampBlocks(seq, flow); err != nil {
+					t.Fatal(err)
+				}
+			case snow != nil:
+				if err := s.StampSnow(seq); err != nil {
+					t.Fatal(err)
+				}
+			default:
+				t.Fatalf("unexpected weather event at %d", s.Tick)
 			}
 			s.SetDurableCursor(contracts.EventCursor(seq))
 			events = append(events, contracts.WorldEvent{Seq: seq, Tick: s.Tick, Payload: draft.Payload})

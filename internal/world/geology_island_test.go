@@ -38,6 +38,7 @@ func TestW5IslandMaterials(t *testing.T) {
 	m.Blocks = bt.Rules(16, 16, 16)
 	m.Placement = c.PlacementBounds{Min: blockPos(1, 1, 1), Max: blockPos(14, 14, 14)}
 	m.Vegetation.Founders = []c.PlantFounder{}
+	m.Vegetation.SeedLots = []c.SeedLot{}
 	makeState := func(t *testing.T, material int, held ...c.ItemStack) *State {
 		actor := creatureAt("ent_000001", Cell{8, 3, 8}, held...)
 		actor.AssetID, actor.Creature.Species = "creature.prototype", "creature.prototype"
@@ -206,7 +207,7 @@ func TestGeologyKeepsWaterBeds(t *testing.T) {
 			sum.Write(data)
 		}
 	}
-	const template = "69d89c43c8a4625b7cba216f19bda1ce5ef337d2e3104bcc154b164ed2d456a5"
+	const template = "a39b625955299c74d0e5310e7aad9b332485a482281bd28125f5f7853da47c46"
 	if got := fmt.Sprintf("%x", sum.Sum(nil)); got != template {
 		t.Fatalf("liquid or bed changed: got %s, want template %s", got, template)
 	}

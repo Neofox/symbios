@@ -23,7 +23,7 @@ func gardenPlot(t *testing.T, fill int64, parent bool, lots ...c.SeedLot) *State
 	m.Clock = island.Clock
 	m.Seed = island.Seed
 	m.Soil = island.Soil
-	m.Climate = island.Climate
+	bt.W6Climate(t, &m) // W6 weather: the garden scenarios assume its warm opening
 	for i := range m.Soil.Profiles {
 		m.Soil.Profiles[i].InitialFillPermille = fill
 	}

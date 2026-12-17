@@ -377,7 +377,7 @@ describe("validateRules", () => {
   for (const [name, want, mutate] of liquids) {
     it(`liquids: ${name}`, () => {
       const r = islandRules();
-      expect(water(r).liquid).toEqual({ minDepthMm: 125, spillHeadMm: 375, lipLitersPerTick: 125, stepTicks: 5, wets: true });
+      expect(water(r).liquid).toEqual({ minDepthMm: 125, spillHeadMm: 125, lipLitersPerTick: 125, stepTicks: 5, wets: true });
       mutate(r);
       expect(messageOf(() => validateRules(r))).toBe(want);
     });

@@ -113,7 +113,7 @@ func CheckStormTick(t *testing.T, tick contracts.Tick, reference, recovered *Run
 	}
 }
 
-// StormWorld uses the installed climate, materials and actor on a compact
+// StormWorld uses W6's climate (bt.W6Climate), the installed materials and actor on a compact
 // plateau. Soil runs every 429 ticks, water every 5. A submerged bed must
 // retain its withdrawal request across a checkpoint between those steps.
 func StormWorld(t *testing.T) WorldData {
@@ -160,6 +160,7 @@ func plateauWorldWith(t *testing.T, step, bio int64, edit func(*contracts.WorldM
 	m.Blocks = bt.Rules(16, 16, 16)
 	m.Clock.StepMillis, m.Clock.BioStepMillis = step, bio
 	m.Placement = contracts.PlacementBounds{Min: contracts.BlockPos{X: 1, Y: 1, Z: 1}, Max: contracts.BlockPos{X: 14, Y: 14, Z: 14}}
+	bt.W6Climate(t, &m) // W6 weather, winter off: the storm and edit scenarios assume its rain
 	if edit != nil {
 		edit(&m)
 	}
@@ -185,6 +186,7 @@ func plateauWorldWith(t *testing.T, step, bio int64, edit func(*contracts.WorldM
 	entities[1].Transform.Position = contracts.Vec3{X: 4.25, Y: 1.5, Z: 4.25}
 	m.Vegetation.Founders = m.Vegetation.Founders[:1]
 	m.Vegetation.Founders[0].Support = contracts.BlockPos{X: 8, Y: 2, Z: 8}
+	m.Vegetation.SeedLots = []contracts.SeedLot{} // the island's seed bank lies outside the plateau
 	export.Plants, err = world.OpeningNamedPlants(m.Vegetation, entities[:2])
 	if err != nil {
 		t.Fatal(err)

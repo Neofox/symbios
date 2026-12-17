@@ -486,7 +486,8 @@ func TestW3RootInstalled(t *testing.T) {
 	for i := range s.weather.Regions {
 		s.weather.Regions[i].CloudPermille = 0
 	}
-	for _, bed := range []Cell{{265, 17, 249}, {244, 18, 240}, {261, 17, 275}} {
+	// The berry's, the oak's and the carrot's supports.
+	for _, bed := range []Cell{{281, 22, 287}, {236, 26, 236}, {262, 26, 274}} {
 		z := terrainPatch(t, s, bed).zoneAt(bed)
 		if z == nil {
 			t.Fatalf("missing installed soil at %v", bed)

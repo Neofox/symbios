@@ -38,7 +38,7 @@ func TestW4Woodland(t *testing.T) {
 		}
 	}
 	audit := []int{adopted, named, duplicateStems}
-	if adopted != 1265 || named != 3 || duplicateStems != 0 {
+	if adopted != 1178 || named != 3 || duplicateStems != 0 {
 		t.Fatal(audit)
 	}
 	for _, p := range w.Props {

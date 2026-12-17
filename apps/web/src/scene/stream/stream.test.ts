@@ -101,9 +101,9 @@ describe("fixture streams through StreamDriver", () => {
     const { frames } = play(streamFixtures["island-walk"]!, { seconds: 25 });
     expect(maxStep(frames)).toBeLessThanOrEqual(CAP_PER_FRAME);
     const last = frames[frames.length - 1]!;
-    expect(last.x).toBeCloseTo(7.6, 3);
-    expect(last.y).toBeCloseTo(0.5, 3);
-    expect(last.z).toBeCloseTo(5.4, 3);
+    expect(last.x).toBeCloseTo(13.75, 3);
+    expect(last.y).toBeCloseTo(3, 3);
+    expect(last.z).toBeCloseTo(5.25, 3);
   });
 
   for (const name of ["revision-gap", "epoch-change"] as const) {
@@ -116,7 +116,7 @@ describe("fixture streams through StreamDriver", () => {
       expect(driver.info.detail).toBe(exp.reason);
       // The delta after the gap was not applied.
       expect(driver.store.revision).toBe(101);
-      const r101 = { x: 0.62, y: 1, z: 2.66 };
+      const r101 = { x: 0.62, y: 6.5, z: 2.66 };
       const last = frames[frames.length - 1]!;
       expect(last.x).toBeCloseTo(r101.x, 6);
       expect(last.z).toBeCloseTo(r101.z, 6);
@@ -166,7 +166,7 @@ describe("fixture streams through StreamDriver", () => {
     const v = interp.visuals.get(CREATURE)!;
     expect(driver.info.phase).toBe("disconnected");
     // Catch-up toward the last received sample is allowed; nothing beyond it.
-    expect(v.x).toBeCloseTo(0.74, 6);
+    expect(v.x).toBeCloseTo(6.74, 6);
     expect(v.x).toBeGreaterThanOrEqual(held.x);
     transport.reconnect(wall, driver.resumeParams(), false);
     step(25_000);

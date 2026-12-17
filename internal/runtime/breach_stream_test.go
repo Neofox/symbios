@@ -4,6 +4,7 @@ import (
 	"bufio"
 	"bytes"
 	"os"
+	"slices"
 	"strings"
 	"testing"
 
@@ -27,16 +28,22 @@ const (
 	breachLeadTicks = 600
 	// breachHeartbeatTicks is the hello's 2 s heartbeat interval at 100 ms steps.
 	breachHeartbeatTicks = 20
-	// breachFlows is how many flow events the stream holds: the new fall,
+	// breachFlows is how many flow events the stream holds: the merge,
 	// then two level drops (I24, I25).
 	breachFlows = 3
 )
 
-// breachFeet and breachDig are G2's lake breach: ent_000001 wades in the
-// lake at breachFeet and digs the pond_bed breachDig under the lake's edge.
+// breachFeet and breachDig are G2's lake breach (internal/world's
+// water_island_test.go): ent_000001 stands on the lake's east bank at
+// breachFeet and digs the pond_bed breachDig under the lake's fall cell,
+// beside wb_river_11. The lake takes the river and drains through the
+// river's falls into wb_river_08.
 var (
-	breachFeet = contracts.BlockPos{X: 419, Y: 27, Z: 201}
-	breachDig  = contracts.BlockPos{X: 419, Y: 26, Z: 202}
+	breachFeet = contracts.BlockPos{X: 394, Y: 28, Z: 165}
+	breachDig  = contracts.BlockPos{X: 393, Y: 26, Z: 168}
+	// breachFall is one of the merged lake's falls, the river's old lips
+	// onto wb_river_08.
+	breachFall = contracts.WaterFall{At: contracts.BlockPos{X: 425, Y: 26, Z: 166}, To: "wb_river_08"}
 )
 
 // TestBreachTheLakeStream records G2 on the installed island with the
@@ -216,8 +223,8 @@ func TestBreachTheLakeStream(t *testing.T) {
 }
 
 // requireBreachRun checks the recorded run is G2's opening: the dig's
-// admission, its blocks_changed, then the new fall and two level drops of
-// wb_lake, each a flow event with no actor.
+// admission, its blocks_changed, then the merge of wb_river_11 into wb_lake
+// and two level drops of wb_lake, each a flow event with no actor.
 func requireBreachRun(t *testing.T, run []contracts.WorldEvent) {
 	t.Helper()
 	var flows []*contracts.BlocksChangedEvent
@@ -252,15 +259,15 @@ func requireBreachRun(t *testing.T, run []contracts.WorldEvent) {
 		t.Fatalf("a flow event does not replace wb_lake: %+v", p.Water)
 		return contracts.WaterBody{}
 	}
-	newFall := contracts.WaterFall{At: breachDig, To: "wb_river_03"}
 	opened := lake(flows[0])
-	if len(flows[0].Changes) == 0 || flows[0].Changes[0].B != breachDig || opened.LevelMm != 5875 || !containsFall(opened.Falls, newFall) {
-		t.Fatalf("the first flow event: changes %+v, wb_lake %+v", flows[0].Changes, opened)
+	merged := slices.ContainsFunc(flows[0].Water.Removed, func(id contracts.WaterBodyID) bool { return id == "wb_river_11" })
+	if len(flows[0].Changes) == 0 || flows[0].Changes[0].B != breachDig || opened.LevelMm != 5602 || !containsFall(opened.Falls, breachFall) || !merged {
+		t.Fatalf("the first flow event: changes %+v, wb_lake %+v, removed %v", flows[0].Changes, opened, flows[0].Water.Removed)
 	}
 	level := opened.LevelMm
 	for k, p := range flows[1:] {
 		b := lake(p)
-		if b.LevelMm >= level || !containsFall(b.Falls, newFall) {
+		if b.LevelMm >= level || !containsFall(b.Falls, breachFall) {
 			t.Fatalf("flow event %d: wb_lake at %d mm after %d, falls %+v", k+2, b.LevelMm, level, b.Falls)
 		}
 		level = b.LevelMm
