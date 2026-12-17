@@ -1,0 +1,289 @@
+# Island redesign (W2.2): design
+
+Date: 17 December 2026. Status: written by Claude while Jérôme slept. He said to dive in and make the calls, so every decision below that Jérôme did not make is marked *(Claude's call)*.
+
+## Intent
+
+Jérôme asked for this in his own words: "redo the island with all we learned and make it a pleasant habitat for all species, with variations so it's interesting to look at, but also complete for the creature to explore and build on."
+
+Earlier he set the standard for the island:
+- "Each species can thrive and survive each year. Of course I expect some death during hard times (winter), but spring should fix that always."
+- "There should be minimum flooding. The ground composition and shape (river etc.) should handle the water naturally, with very limited flooding."
+
+The installed island fails that standard today:
+- Under today's climate, 6 of 13 species die out on all five test climates: berry, carrot, flax, herb, mushroom and wheat. The oak dies out on four.
+- Under the four-season preview, every annual and the mushroom are gone by day 40.
+- It has 884 trapped columns and 6 trapped pools. The home meadow hollow next to spawn floods for good.
+
+W2.1 (four seasons, ADR 0022) and the island-homeostasis attempt (six failed candidates, branch `island-homeostasis`) showed why:
+- Water is trapped wherever a pool's outlet is level with its banks.
+- Flat ground stays waterlogged.
+- Annuals need open, well-drained ground of their own.
+- The old climate kept the soil wet all summer.
+
+## Decided by Jérôme
+
+These come from the W2.1 design, "After W2.1: the island redesign":
+
+- **Same places, new shapes.** The home, oak, quarry, clay pit, lake, pond, river, fields, orchard and beehive meadow keep their cast and rough layout. Shapes, heights and exact positions move as drainage needs. The W6 trip, example scripts and fixtures are re-scouted and re-recorded.
+- **No traps.** Every land column has a path to the sea that never climbs. Every pool's outlet notch sits at least one layer (0.5 m) below its other banks. A build check enforces both.
+- **The island's `spillHeadMm` drops from 375 to 125.**
+- **The island installs the four-season climate**, the new species traits and the `seasonlab` species values, including the plum.
+- **Fungi need no light.** W2.1 already made the mushroom light-independent.
+- From this request: every species thrives and survives each year, the island is varied and good to look at, and the creature can explore it and build on it.
+
+## Goals
+
+1. **Every species lives on the island year after year** on the five gate climates. That covers all 14: carrot, berry, oak, shrub, pine, birch, round, maple, apple, flax, wheat, herb, mushroom and plum.
+   - Winter kills annuals and mushrooms, and some seedlings.
+   - Spring always brings every species back.
+2. **Minimal flooding**, handled by shape and soil:
+   - no traps;
+   - pools drain through notches;
+   - rivers step down to the sea;
+   - flats where plants need dry roots are broken into terraces.
+3. **Variety you can see across a year.** These are distinct places with their own plants, ground and water:
+   - snowy summits;
+   - a dark evergreen highland;
+   - a golden autumn wood;
+   - an orchard in blossom;
+   - stepped golden fields;
+   - a heath;
+   - a marsh lagoon;
+   - dunes and beaches;
+   - a lake with an islet, waterfalls and sea cliffs.
+4. **A complete home range for the creature.** Everything the fourteen W6 chains need is within reach of spawn on foot. A drained, flat building ground sits beside the cabin. There are more places and materials to discover farther out.
+
+## Non-goals
+
+- **No kernel law changes.** This is data: terrain, manifest values and founders. A law change found necessary is a stop-and-report finding. The only exception is pipeline authoring support, such as new surface names in the TS terrain pipeline.
+- No change to the volume (512 × 80 × 512 blocks of 0.5 m), the camera or the formats.
+- No creature cold effects, mind work, or new recipes or species beyond the plum that `seasonlab` already has.
+
+## Anti-goals
+
+- **A green gate on an ugly or barren island.** Examples: every species confined to a few lab boxes, or the island flattened into staircases everywhere. Terraces belong where annuals and mushrooms live; elsewhere the land keeps natural forms that drain.
+- **Passing by luck on one climate.** Each species needs habitat in several separate places, so one region's weather cannot wipe it out.
+- **A home valley that floods,** which is what the homeostasis attempt shipped.
+
+## Approaches
+
+*(Claude's call; Jérôme handed over the how.)*
+
+1. **Reshape the installed island in place on a branch, proving it in the lab before re-recording** (chosen).
+   - The generator (`assets/source/terrain/island.terrain.ts`) is rewritten without the frozen 64 × 64 home-valley core.
+   - Ecology is judged with World Lab recordings of the installed island.
+   - Pins, the W6 trip and the fixtures are re-recorded once, after the terrain and founders are frozen.
+2. **Build a second lab world and swap it in later.** Rejected:
+   - The runtime derives the export path from the world ID, and the asset pipeline reads `worlds/island/entities.json` for every terrain file.
+   - So a second world means new plumbing that is thrown away at the swap, and it gives nothing the branch does not.
+3. **Keep the terrain and tune species values until things survive.** Rejected:
+   - The homeostasis attempt tried this for six candidates.
+   - The causes are terrain and climate (traps, waterlogged flats, the pinned valley).
+
+Speed (*Claude's call*): the terrain is drafted and tuned in a throwaway copy of the repository while W2.1 finishes. The frozen result is then brought onto the `island-redesign` branch, cut from `main` after W2.1 lands.
+
+## The island
+
+The volume, origin and 1 m authoring grid stay. Heights stay in 0.5 m steps. Coordinates are world metres: +x east, −z north. The island stays about 226 m across inside the 256 m grid.
+
+### Places (same places, new shapes)
+
+| Place | Where (approximately) | New shape *(Claude's call unless noted)* |
+| - | - | - |
+| Home | spawn (0.5, 2.5) | A south-facing valley. The cabin stands on a drained flat terrace about 16 × 16 m, which is also the workshop yard. The old oak stands on a knoll to the north-west. The berry bush sits beside a terraced kitchen garden of carrots and herbs. The pond lies in a hollow whose notch outlet starts a brook to the sea. Nothing in the valley is trapped. |
+| The Spine | north | A terraced range with summits to about 23 m. It holds the spring, the cave mouth, the ruined watchtower and snow in winter. |
+| Upland lake | (50, −44) | The lake and its islet. Its outlet notch sits one layer below its banks and feeds the river. |
+| River | spring (4, −70) → lake → estuary (116, −4) | Channels stepping down through notched pools with waterfalls. No pool is closed. |
+| Quarry | (54, −81) | Stone and ore on the Spine's east flank. |
+| East plateau | orchard (39, 25), beehive meadow (74, 40), stone circle (80, −6) | The orchard holds apple and plum. The beehive meadow becomes a heath of berry and shrub. |
+| South-east headland | arch (94, 72) | Cliffs and the arch. |
+| South fields | (4, 58) | Stepped annual terraces of wheat, flax, herb and carrot on peat or loam. They step down to the dunes and the beach cove with the shipwreck (18, 92). |
+| South-west wood | birch, maple and round trees | An autumn wood with a mushroom glade. |
+| Clay pit | (−30, 86) | Becomes an open clay bank cut into a slope. Today it is a 244-column trap. |
+| Lagoon marsh | (−86, 70) | Opens to the sea, so it is part of the sea and not a trap. A reed margin of shrubs grows along it. |
+| West highlands | pine | A sheltered deciduous grove with the mushroom glade (−74, −22), beside a small brook that keeps it moist. |
+
+### Water and drainage
+
+**No traps** (Jérôme's decision), checked by `worldlab traps` with two zeros: 0 trapped columns and 0 trapped pools.
+- Every pool's outlet is a notch at least one layer below its other banks:
+  - the lake;
+  - the pond;
+  - each river pool;
+  - every new pool.
+- Every land column drains to the sea without climbing.
+- This check becomes a test on the committed export, so a later edit cannot bring a trap back. *(Claude's call: a Go test in `cmd/worldlab` or `internal/blocks` that runs the same check on the committed island.)*
+
+**Spill head 125 mm** (Jérôme's decision), equal to `minDepthMm`.
+
+**Every slope drains** *(Claude's call, from the first island probe)*:
+- No open bed sits more than about 6 m, along its fall line, from a step down toward the sea or a channel. That is the `seasonlab` rule: its land falls in terraces at most 12 blocks wide.
+- The first island draft kept broad flats. From autumn day 35, rain on saturated and then frozen ground formed 125 mm sheets there, on about 28% of open ground. A sheet at the minimum depth cannot pour any lower when the spill head equals the minimum depth, so it stood all winter.
+- In voxel terms this is gentle, rolling ground with curving step lines, not staircases.
+- The building yard is the one deliberate flat.
+
+**Terraces where roots need to dry** *(Claude's call, from W2.1 and the spike)*:
+- Annual and mushroom ground steps down 0.5 m about every 2 m along its fall line.
+- A flat drains only from its edges. In seasonlab, only the first 2 m above a step dried in time for spring, and flats stayed above 900‰ for 12–17 days after the thaw.
+- Trees, berries and shrubs tolerate moisture up to 1000‰, so their ground keeps natural slopes. Their only hazard is standing water of 125 mm or more, which the no-trap rule prevents.
+
+### Soils
+
+The island keeps its own soil profiles *(Claude's call)*.
+- **Annual terraces:** peat or loam. Peat holds 180 mm, so the terrace stays above 200‰ through the dry summer.
+- **Woods:** forest floor.
+- **Heath and meadows:** grass or meadow grass.
+- **Marsh:** marsh.
+- **Barrier bands:** sand, gravel or stone. These materials are not in any species' allowed soils, so nothing can establish there.
+
+The authoring pipeline gains `peat`, `loam` and `gravel` surfaces if the terrain needs them.
+
+**Starting groundwater:** the builder picks it, wet or as today, whichever gives a calmer year 1. Only years 2 and 3 are judged.
+
+### Habitats
+
+*(Claude's call, from the lab.)*
+
+| Group | Habitat | Places (at least three apart, where it fits) |
+| - | - | - |
+| Wheat, flax, herb, carrot | Open, unshaded terraces on peat or loam, each species in its own plots. | South fields (main), the home kitchen garden (carrot, herb), an east-plateau terrace (wheat, flax) |
+| Mushroom | Moist, sloped ground under overlapping deciduous crowns, near water but not in it. | West glade, a south-west wood glade, a north grove under the Spine near the spring stream |
+| Berry, shrub | Heath and edges, kept apart from the annual plots. | Home, beehive heath, wood edges, the reed margin by the marsh |
+| Oak | Parkland and knolls. | The home oak, home parkland, east plateau |
+| Pine | Highlands and the Spine's slopes. Evergreen, it carries the winter colour. | West and north |
+| Birch, maple, round | Autumn wood and north woods. | South-west, north |
+| Apple, plum | The orchard, plus scattered trees. | East orchard, home, south-west |
+
+**Keep annuals clear of perennials** *(Claude's call)*. Dispersal radii are 3 blocks for annuals, 6 for berry and shrub, and 10 for trees.
+- Each annual terrace block is ringed by at least 6 blocks (3 m) of barrier soil, water or a riser of bare stone.
+- It sits at least 12 blocks (6 m) from any ground where a tree could stand.
+- Perennials crept onto the seasonlab annual step by day 163, so the barrier is what keeps the plots open for three years.
+
+**Founders and redundancy:**
+- Each species starts with founders in every habitat place listed above.
+- Annuals are founded as mature or fruiting stands, plus seed lots, so the creature can harvest wild seeds on day 1 (W6 chains 8, 10 and 13).
+- The total plant count should stay near today's 1,268 *(Claude's call)*, keeping checkpoints and recordings small.
+
+### Climate
+
+- The island installs the `seasonlab` climate exactly: weather 2 curves, the `quadrants` region layout, and winter switched on with the W2.1 winter values. *(Jérôme's decision; using the exact values is Claude's call.)*
+- Weather depends on the seed and the region, so the island's climate table should match `seasonlab`'s.
+- `worldlab climate -world worlds/island` must show the W2.1 check table on all four regions before any ecology run.
+
+### Creature completeness
+
+These ensure the island stays a working home for the creature (*Claude's call*, from the W6 route).
+
+**Reachable on foot from spawn**, with the climb counted as walking distance:
+- the oak (twigs, and sap by about day 14);
+- the pond, holding at least 36 L of reachable water;
+- wild flax, wheat, herb and mushroom stands;
+- stone and ore (the quarry);
+- logs (driftwood, or young pines a knife can clear);
+- sand;
+- clay;
+- reeds (shrubs);
+- coal in limestone and iron in granite;
+- a dirt bed that can become mud.
+
+**Distances:**
+- Aim: every need within about 100 m of spawn.
+- Today's route reaches 112 m.
+- The home range (oak, pond, garden, yard and the wild annuals) stays within 50 m.
+
+**Walkable:** every place in the table above can be walked to. The navigation conformance tests pass, and the island-blocks stair checks are rewritten for the new home.
+
+**Spring start:** the W6 trip begins on day 0, the spring equinox. On days 0–14:
+- the pond holds liquid water;
+- wild annuals are harvestable;
+- the oak's sap clock runs.
+
+## The gate
+
+*(Claude's call.)* Jérôme said the homeostasis pass criteria still awaited him. These are proposed, and he approves them with the look.
+
+**Runs**
+- Each gate climate (20261207, 20261208, 20261211, 20261219, 20261220) records 180 days of the installed island: years 1–3, no creature, daily checkpoints.
+- Recordings must stay small enough that five fit on disk at once *(at most 3 GB each)*, for example by sampling the per-plant tables daily.
+
+**A climate passes when all of these hold:**
+
+1. **Build:** the committed export has 0 trapped columns and 0 trapped pools.
+2. **Climate:** the W2.1 check table holds per region. It is the same table as `verify-seasons`.
+3. **Every species survives every year.** For all 14 species:
+   - living plants plus seeds in the ground are above 0 on every daily sample;
+   - living plants are above 0 at the end of days 59, 119 and 179.
+4. **Spring brings them back:**
+   - every annual and the mushroom germinates from seed within spring days 0–14 of years 2 and 3;
+   - every species has at least one fruiting plant in years 2 and 3.
+5. **Winter deaths are only the expected ones.** As in the W2.1 plants criterion:
+   - no cold or frost death of a perennial;
+   - no starvation while dormant or on winter days;
+   - annual and mushroom cold deaths are reported, not gated.
+6. **Thriving, not hanging on:**
+   - each perennial species' adult count (young, mature and fruiting) at the end of day 179 is at least half its count at the end of day 119;
+   - each annual and the mushroom germinates in at least two separate places in each spring of years 2 and 3.
+
+   Separate places means germinations at least 30 m apart. *(This guards against luck.)*
+7. **Minimal flooding.** Counted ground is the open land at the opening: top faces not under a water body.
+   - On every day of years 2 and 3, standing water of 125 mm or more covers at most 1% of counted ground.
+   - No counted bed stays flooded for more than 15 days in a row.
+8. **Steady stocks.** Year 3 against year 2:
+   - per region, groundwater and soil water within ±10%;
+   - soil nutrients within ±10%;
+   - each water body's year-mean level within ±50 mm.
+
+   This follows the homeostasis check. Spring flooding and winter ice make each year vary, so annual means are compared.
+9. **Repeatable:** a second recording of one seed matches checkpoint for checkpoint, as `verify-seasons -repeat` does.
+
+**The island passes** when all five climates pass.
+- Then the held-out climate 20261231 is run once and reported, never tuned against.
+- If it fails, the result goes to Jérôme.
+
+**Tool:** a `verify-island` command recomputes every criterion independently from the recording's checkpoints, as `verify-seasons` does, and only a zero exit counts. It should reuse the `verify-seasons` criteria where they apply.
+
+**Stop rule:**
+- At most four full candidates: complete five-climate recordings.
+- Iterate within a candidate on `season-probe` runs of 60–90 days.
+- If candidate four fails, stop. Record the failure, its diagnosis and the options for Jérôme. Do not loosen a criterion to pass.
+
+## Re-recording
+
+This happens once, after the terrain and founders are frozen. Freeze first: any prop change renumbers the `scn_` IDs.
+
+- **Mechanical pins:**
+  - the block fingerprint and bundle hashes;
+  - the committed export;
+  - the stream fixtures and the snapshot fixture;
+  - `contracts/v1/fixtures/valid/WorldManifest/island.json`, kept byte-equal to the manifest;
+  - the web and contracts tests.
+- **Home-valley tests:** entity heights, the cabin plot and the stair routes are rewritten for the new home.
+- **The W6 trip:** re-scout `workshop_route.go`, regenerate `commands.jsonl`, and `verify-workshop` must exit 0 on all fourteen chains.
+- **Other walks:** the crops walk, the example scripts (oak walk, dig and build, breach, prospect, workshop) and the smoke test.
+- **Docs:**
+  - ADR 0023 (island redesign, data only);
+  - a review record with the viewer instructions and the gate evidence;
+  - the wiki roadmap and island pages;
+  - `AGENTS.md` and `README` commands;
+  - the world-first plan.
+
+## Versions
+
+No law or protocol change is expected. New island data needs a fresh store: a new bundle, schedule data and export.
+
+## Acceptance
+
+1. The gate passes on five climates, and the held-out result is reported.
+2. `make ci`, `make race` and `make smoke` pass. Skipped Postgres tests are reported as skipped.
+3. The W6 trip's fourteen chains verify.
+4. Jérôme approves a year on the island in the private viewer, then approves the merge. Nothing merges to main without him.
+
+## Left to the builder
+
+- The exact shapes, heights and coordinates of every place.
+- Where the brook and channels run.
+- Founder counts and positions within the habitat rules.
+- Starting groundwater.
+- How `verify-island` shares code with `verify-seasons`.
+- How recordings are kept small.
