@@ -469,3 +469,56 @@ func TestDormancyRestart(t *testing.T) {
 		t.Fatal("saved a dormant plant without dormancy")
 	}
 }
+
+// A seed lot on frozen ground banks no suitable time and cannot germinate,
+// even with a seed stage that admits 0 °C (vegetation law 4). The lot is
+// growthWorld's carrot on its dirt bed, moist and lit, with the seed stage's
+// minimum lowered to 0 °C and its suitable time one interval short of the
+// stage's duration, or already whole.
+func TestFrozenBedHoldsSeeds(t *testing.T) {
+	bed := Cell{2, 1, 2}
+	for _, tc := range []struct {
+		name       string
+		winter     bool
+		deciC      int64
+		banked     bool // the lot already holds the stage's whole duration
+		germinates bool
+	}{
+		{"frozen at 0 °C", true, 0, false, false},
+		{"thawed at 1 °C", true, 10, false, true},
+		{"0 °C without winter", false, 0, false, true},
+		{"frozen with the duration banked", true, 0, true, false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			s := growthWorldWith(t, "annual", func(m *c.WorldManifest) {
+				m.Climate.Winter.Enabled = tc.winter
+				m.Blocks.Volume.Origin = winterOrigin
+				st := &m.Vegetation.Species[0].Stages[0]
+				if st.Stage != "seed" {
+					t.Fatal("expected the seed stage first")
+				}
+				st.MinTemperatureDeciC = 0
+			})
+			l := &s.plants.Lots[0]
+			start := s.bundle.species[l.Species].stages["seed"].DurationMs
+			if !tc.banked {
+				start -= dormancyStep(s)
+			}
+			l.SuitableMS = start
+			z := &terrainPatch(t, s, bed).Zones[0]
+			for i := range 3 {
+				z.TempDeciC = tc.deciC
+				seedInterval(t, s)
+				if f, _ := s.FieldAt(bed); f.Frozen != (tc.winter && tc.deciC <= 0) || f.LightPermille < 180 {
+					t.Fatalf("interval %d: frozen %t, light %d", i, f.Frozen, f.LightPermille)
+				}
+			}
+			if got := len(s.plants.Records) == 1; got != tc.germinates {
+				t.Fatalf("germinated %t, lots %+v", got, s.plants.Lots)
+			}
+			if !tc.germinates && s.plants.Lots[0].SuitableMS != start {
+				t.Fatalf("frozen lot banked %d of %d ms", s.plants.Lots[0].SuitableMS, start)
+			}
+		})
+	}
+}

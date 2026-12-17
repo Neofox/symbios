@@ -11,6 +11,13 @@ import (
 
 func growthWorld(t *testing.T, mode c.ReproductiveMode) *State {
 	t.Helper()
+	return growthWorldWith(t, mode, nil)
+}
+
+// growthWorldWith lets edit change the manifest after the test species and
+// its seed lot are bound, before the state is built.
+func growthWorldWith(t *testing.T, mode c.ReproductiveMode, edit func(*c.WorldManifest)) *State {
+	t.Helper()
 	m, cat := fieldTestInputs(t)
 	m.Clock.StartTimeOfDay = 0.3
 	m.Clock.DayLengthMillis = 43200000
@@ -23,6 +30,9 @@ func growthWorld(t *testing.T, mode c.ReproductiveMode) *State {
 	m.Vegetation.Species = []c.SpeciesProfile{sp}
 	m.Vegetation.SeedLots = []c.SeedLot{{Species: sp.Slug, Support: blockPos(2, 1, 2), Count: 1}}
 	cat.Assets = append(cat.Assets, c.AssetDefinition{AssetID: "flora.carrot", Footprint: c.GridFootprint{Width: 2, Depth: 2}})
+	if edit != nil {
+		edit(&m)
+	}
 	s := liquidTestState(t, m, cat, func(x, y, z int) uint16 {
 		if y == 1 {
 			return bt.Dirt

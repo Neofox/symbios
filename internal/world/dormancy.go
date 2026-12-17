@@ -17,6 +17,10 @@ import (
 // of its maintenance. Its condition and stress hold unless the soil falls
 // below frostLimitDeciC, which applies the ordinary cold response. Age keeps
 // counting.
+//
+// A seed lot on frozen ground banks no suitable time and cannot germinate
+// (settleGrowth). Frozen ground needs winter enabled, so this too is inert
+// on the island.
 
 // stepDormancy advances p's winter state over the dtMS ending now, before
 // growPlant accounts for that interval. It reports whether p entered or left

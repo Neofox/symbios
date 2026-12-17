@@ -292,7 +292,10 @@ func (s *State) settleGrowth(dtMS int64, intents []growthIntent) error {
 		elapsed := min(dtMS, int64(s.Tick-l.Released)*s.StepMillis)
 		remaining := sp.ViabilityMs - l.AgeMs
 		l.AgeMs += elapsed
-		if l.opening.ExposureDepthMM() >= sp.FloodDepthMm || !suitableBed(st, l.opening, l.opening.LightPermille, sp.LightIndependent) {
+		// Vegetation law 4: a lot on frozen ground (winter enabled, zone at
+		// or below 0 °C) banks no suitable time and cannot germinate, whatever
+		// its seed stage's temperature band. Inert with winter disabled.
+		if l.opening.Frozen || l.opening.ExposureDepthMM() >= sp.FloodDepthMm || !suitableBed(st, l.opening, l.opening.LightPermille, sp.LightIndependent) {
 			continue
 		}
 		l.SuitableMS = min(st.DurationMs, l.SuitableMS+min(elapsed, remaining))
