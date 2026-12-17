@@ -1,4 +1,4 @@
-# W2.1 release runs · 17 December 2026
+# W2.1 release runs · 17 and 18 December 2026
 
 **`verify-seasons` exits zero on all five gate climates and on the
 held-out climate.** A second recording of seed 20261207 matches the first
@@ -8,90 +8,99 @@ Branch `four-seasons`, Go 1.27.4 darwin/arm64. Protocol 9.1.0, block
 format 3, checkpoint 18. The schedule is weather 2, rain 3, soil 5,
 liquids 9, vegetation 4, resources 1, workshop 1 and actions 8
 ([ADR 0022](../../../adr/0022-four-seasons.md#versions)). The recordings
-stay out of the repository, under `~/symbios-lab/w21/fix/`. Each is
-1.5–1.6 GB with 181 daily checkpoints.
+stay out of the repository, under `~/symbios-lab/w21/` as `rel-<seed>`.
+Each is 1.5–1.6 GB with 181 daily checkpoints.
 
-**Re-recorded after the final review.** Everything here was first recorded
-at `a2085b8`. The final-review fixes then changed identity, not
-dynamics:
+**Recorded three times, with the same figures.** The runs were first
+recorded at `a2085b8`, then at `dde3d67` after the final-review fixes,
+and last at `e994245` after the cleanup passes. The tables below give the
+`e994245` values.
 
-- `d0a512a` stamps each `snow_cover_changed` seq as the block summary's
-  revision, and `State.Hash` includes that revision.
-- `dde3d67` hashes each plant's bare flag in the world fingerprint, and
-  each seed's bundle hashes its start world.
+- `d0a512a` and `dde3d67` changed identity, not dynamics: the block
+  summary's revision moves on `snow_cover_changed`, and the fingerprint
+  hashes each plant's bare flag.
+- The cleanup's kernel pass made frozen ponds show the snow they hold.
+  That adds 7 to 10 `snow_cover_changed` events to each run, from day 47
+  or 48 on, when the ponds first freeze. It moves the event digests, the
+  cursors and the state hashes from then on.
 
-So every run was recorded again at `dde3d67`, the held-out seed included,
-once. Against `a2085b8`, every event digest, every criterion CSV and
-`repeat.csv` without its hash columns are byte-identical on all six seeds.
-So are `actions.jsonl`, `budgets.csv`, `causes.csv`, `lineage.jsonl`,
-`occupancy.csv`, `owners.csv`, `population.csv`, `transfers.csv` and
-`samples.jsonl`. Only bundles, final hashes, run digests and checkpoint
-hashes changed. Nothing was tuned. The tables below give the `dde3d67`
-values. The figures are unchanged.
+Against `dde3d67`, every criterion file is byte-identical on all six
+seeds, except the plants row renamed to "perennial cold deaths" and the
+hash columns of `repeat.csv`. So are `actions.jsonl`, `budgets.csv`,
+`causes.csv`, `lineage.jsonl`, `occupancy.csv`, `owners.csv`,
+`population.csv`, `transfers.csv`, `samples.jsonl` and `inputs.json`.
+`repeat.csv`'s midnight counts of snowy beds, frozen pools and dormant
+plants are unchanged too. Nothing was tuned.
 
 [`gate.csv`](gate.csv) holds every per-seed figure below, one column per
 seed. It was summarised from each run's `single/seasons-verify/` CSVs.
 
 ## Commands
 
-One binary, built at a clean `dde3d67`, ran everything:
+One binary, built at a clean `e994245`, ran everything:
 
 ```sh
-go build -o ~/symbios-lab/w21/fix/worldlab-dde3d67 ./cmd/worldlab
-wl=~/symbios-lab/w21/fix/worldlab-dde3d67
+go build -o ~/symbios-lab/w21/rel/worldlab-e994245 ./cmd/worldlab
+wl=~/symbios-lab/w21/rel/worldlab-e994245
 ```
 
-The six gate recordings ran in parallel, beside the W6 trip. Each exited
-zero in 252–265 s of wall time, at 295,000–310,000 ticks per second:
+The five gate recordings ran in parallel. Each exited zero in 236–245 s
+of wall time, at 317,000–330,000 ticks per second:
 
 ```sh
 for s in 20261207 20261208 20261211 20261219 20261220; do
-  $wl vegetation -case seasons -seed $s -out ~/symbios-lab/w21/fix/seasons-$s &
+  $wl vegetation -case seasons -seed $s -out ~/symbios-lab/w21/rel-$s &
 done
-$wl vegetation -case seasons -seed 20261207 -out ~/symbios-lab/w21/fix/seasons-20261207-repeat &
 wait
 ```
 
-The checks then ran one after another. Each exited zero in 25–27 s:
+The checks then ran one after another, beside the repeat recording and
+the island weather year. Each exited zero in 26–30 s:
 
 ```sh
-$wl verify-seasons -out ~/symbios-lab/w21/fix/seasons-20261207 -repeat ~/symbios-lab/w21/fix/seasons-20261207-repeat
 for s in 20261208 20261211 20261219 20261220; do
-  $wl verify-seasons -out ~/symbios-lab/w21/fix/seasons-$s
+  $wl verify-seasons -out ~/symbios-lab/w21/rel-$s
 done
+$wl vegetation -case seasons -seed 20261207 -out ~/symbios-lab/w21/rel-20261207-b
+$wl verify-seasons -out ~/symbios-lab/w21/rel-20261207 -repeat ~/symbios-lab/w21/rel-20261207-b
 ```
 
-Only after five zero exits did the held-out seed run, once at this
-commit. The recording exited zero in 242 s and the check exited zero in
-27 s:
+The repeat recorded in 245 s and its check exited zero in 24 s. Only after
+five zero exits did the held-out seed run, once at this commit.
+The recording exited zero in 242 s and the check exited zero in 44 s:
 
 ```sh
-$wl vegetation -case seasons -seed 20261231 -out ~/symbios-lab/w21/fix/seasons-20261231
-$wl verify-seasons -out ~/symbios-lab/w21/fix/seasons-20261231
+$wl vegetation -case seasons -seed 20261231 -out ~/symbios-lab/w21/rel-20261231
+$wl verify-seasons -out ~/symbios-lab/w21/rel-20261231
 ```
 
 Nothing was tuned before or after it.
 
 ## Identities
 
-| Seed | Final hash | Run digest | Event digest (`events.sha256`) |
-| --- | --- | --- | --- |
-| 20261207 | `f96c952a1d7cb75caf5b70e6ea3c791dccd7fc8d07e86f812e54baf4741b81cc` | `eb955b62…13e673` | `0313cd9a…2bc5` |
-| 20261207 repeat | `f96c952a1d7cb75caf5b70e6ea3c791dccd7fc8d07e86f812e54baf4741b81cc` | `eb955b62…13e673` | `0313cd9a…2bc5` |
-| 20261208 | `5701a3d7c67f918b5c6dc6377c3f01b22eed5867a10973e9132279ec65d67f91` | `cb3f3d5e…fc651f` | `aa2246de…adfc` |
-| 20261211 | `cbaffb6f32e2e31e21159a8afc7384cf91129e95ff8951beb9c6b32bbb1401ed` | `34be46bf…c41395` | `fa6662cd…a6ddf` |
-| 20261219 | `75e3b35e1c6f9d10ee22eb5f408fcf069f6a1fbac2c5bbe6eaec6ee7d313d3eb` | `cf36bd84…f24ad1` | `4294eab9…e8760` |
-| 20261220 | `0c1a4d1b4648ffa1cda80cf53ab367f7a8842e42c059e0d28472caf62e0f29ff` | `31dd060f…54706e` | `15f6618e…2ceb` |
-| 20261231 (held out) | `800a783e41f21380135b1e04155789db30dcdd20393e048e5b64d6327c735598` | `48939ee3…8ebb21` | `e98cd561…08bd6` |
+| Seed | Final hash | Run digest | Event digest (`events.sha256`) | Events |
+| --- | --- | --- | --- | --- |
+| 20261207 | `5e72d2c24a1669a1069142123bcf74a6ee2bbbd7c640bce933e34c39914e2704` | `eb955b62…13e673` | `dc2551ce…61947a` | 9,593 |
+| 20261207 repeat | `5e72d2c24a1669a1069142123bcf74a6ee2bbbd7c640bce933e34c39914e2704` | `eb955b62…13e673` | `dc2551ce…61947a` | 9,593 |
+| 20261208 | `3053b03ef3ce5dc8838690a61b672ebf08d2becf2e05dd6f15eac20b76b7483b` | `cb3f3d5e…fc651f` | `b3922008…ee3f39` | 9,299 |
+| 20261211 | `9b11deadea87a74d45f64c85ee4fd9e418a30ab70c1960b49b6dd6fbbf31e7d4` | `34be46bf…c41395` | `4db1d274…bc56fb` | 9,231 |
+| 20261219 | `07e529f407aade3bdd7957f31d736d6c102963d7f3c728fee830af0c8888dfe8` | `cf36bd84…f24ad1` | `a34662d7…233889` | 9,941 |
+| 20261220 | `c7534d73a622684cb659714523e84f6592b7582da3c287521cf50e7297d2059c` | `31dd060f…54706e` | `e0f57083…e48aca` | 10,112 |
+| 20261231 (held out) | `690b622042c73aa19d9b1cc3a25c3f268559b609aac7c90e7f70d0527d52f363` | `48939ee3…8ebb21` | `2e4b1158…13805e` | 10,476 |
 
-Each seed has its own bundle, because the manifest carries the seed.
+Each seed has its own bundle, because the manifest carries the seed. The
+bundles and run digests are the same as at `dde3d67`.
 
-**Against earlier recordings.** At `a2085b8` the final hashes were
-`ff81fe30…8d85e`, `a156b4cd…90e42`, `94f87420…b405a`, `d21594d6…7a8c8`,
-`b67ad7cf…def449` and `4b5d13f6…170a3d`, in the order above. The event
-digests are unchanged. Before that, the five gate seeds were recorded at
-`d38b24e` and checked at `1cdf1e2`, with the `a2085b8` final hashes and
-the same criterion CSVs.
+**Against earlier recordings.** At `dde3d67` the final hashes were
+`f96c952a…b81cc`, `5701a3d7…67f91`, `cbaffb6f…401ed`, `75e3b35e…3d3eb`,
+`0c1a4d1b…f29ff` and `800a783e…35598`, in the order above, with 11, 10,
+8, 7, 10 and 15 fewer events. The midnight checkpoints first differ at
+the start of day 47 (day 48 on 20261219), during the first winter's
+freeze. At `a2085b8` the final hashes were `ff81fe30…8d85e`,
+`a156b4cd…90e42`, `94f87420…b405a`, `d21594d6…7a8c8`, `b67ad7cf…def449`
+and `4b5d13f6…170a3d`, with the `dde3d67` event digests. Before that,
+the five gate seeds were recorded at `d38b24e` and checked at `1cdf1e2`,
+with the `a2085b8` final hashes and the same criterion CSVs.
 
 ## Results
 
@@ -147,7 +156,8 @@ The other, a berry on 20261207, had limit `none` and light 233‰.
 
 ## The held-out climate
 
-Seed 20261231 passes every criterion. Its thinnest margins:
+Seed 20261231 passes every criterion, at `e994245` as at `dde3d67` and
+`a2085b8`, with the same figures each time. Its thinnest margins:
 
 - summer is 11.7% of the year in the southwest, against at most 12%;
 - the southwest's summer root zone is in band on 70.7% of bed-days, against
@@ -162,7 +172,9 @@ island's species by name. It keeps the island's own terrain, soils,
 openings and species list. It is a preview for the island redesign and is
 not gated.
 
-One 60-day year of seed 20261207 was recorded:
+One 60-day year of seed 20261207 was recorded at `dde3d67`. It was not
+recorded again after the cleanup, whose kernel pass changed winter
+behaviour on ponds and dormant plants, so its figures may move:
 
 ```sh
 $wl vegetation -case island-seasons -seed 20261207 -ticks 25920000 -out ~/symbios-lab/w21/fix/island-seasons-20261207
@@ -195,18 +207,20 @@ in a browser.
 
 ## Seeking a year in the viewer
 
-`go run ./cmd/worldlab view -case seasons -arm single -seed 20261208
--results ~/symbios-lab/w21/fix/seasons-20261208/single` was ready after
-89 s at `dde3d67` (on port 8097), while it checked every checkpoint.
-`/v1/lab/start` listed 181 checkpoints up to tick 77,760,000 under
-protocol 9.1.0. The `a2085b8` recording does not open at `dde3d67`: the
-server stops with "vegetation experiment identity mismatch", because the
-bundle changed. The form without `-arm` and
-`-seed` stops with "unknown vegetation case or arm".
+`$wl view -case seasons -arm single -seed 20261208 -port 8097
+-results ~/symbios-lab/w21/rel-20261208/single` was ready after 91 s at
+`e994245`, while it checked every checkpoint. `/v1/lab/start` listed 181
+checkpoints up to tick 77,760,000 under protocol 9.1.0. The `dde3d67`
+recording of the same seed also opens with this build (ready after 88 s),
+because its bundle is the same, but it lacks the snow on frozen ponds. At
+`dde3d67` the `a2085b8` recording did not open: the server stopped with
+"vegetation experiment identity mismatch", because the bundle had changed.
+The form without `-arm` and `-seed` stops with "unknown vegetation case or
+arm".
 
 Days start at tick `day × 432,000`. These are the midnight counts of the
 20261208 recording (`single/seasons-verify/repeat.csv`) over year 2 and the
-spring of year 3. They are the same at `dde3d67`:
+spring of year 3. They are the same at `dde3d67` and `e994245`:
 
 | Day | Season day | Tick | What the midnight counts show |
 | --- | --- | --- | --- |
@@ -219,11 +233,16 @@ spring of year 3. They are the same at `dde3d67`:
 
 ## CI, race and smoke
 
+At `e994245`, after the cleanup, `make test` exited zero in 139 s with
+573 contract, 63 Mind and 638 web tests. The Postgres tests were
+**skipped**, because no `SYMBIOS_TEST_DATABASE_URL` was set. Cleanup A2
+ran `make race` at `e994245` (exit zero). `make ci` with Postgres and
+`make smoke` last ran at `7b204d6`, both exit zero, and pass A ran
+`make smoke` again at `67d3e19`. Neither ran at `e994245`.
+
 At `dde3d67`, after the final-review fixes, `make test` exited zero in
-131 s with 573 contract, 63 Mind and 630 web tests. The Postgres tests
-were **skipped**, because no `SYMBIOS_TEST_DATABASE_URL` was set. `make ci`,
-`make race` and `make smoke` were not run again. The table below is from
-`a2085b8`.
+131 s with 573 contract, 63 Mind and 630 web tests, with the Postgres
+tests skipped. The table below is from `a2085b8`.
 
 Run once at `a2085b8`, after every recorder had exited, against a disposable
 PostgreSQL 18.7 cluster with `SYMBIOS_TEST_DATABASE_REQUIRED=1` and no

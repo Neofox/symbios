@@ -1,7 +1,7 @@
 # ADR 0022 — Four seasons: climate law 2, winter physics and the seasons lab
 
-Proposed for W2.1 on 17 December 2026. It becomes accepted when Jérôme
-approves a year of seasons in the private viewer. Amends the
+Accepted on 17 December 2026, when Jérôme approved a year of seasons in
+the private viewer and signed off the execution rulings below. Amends the
 [post-W6 schedule](0021-post-w6-corrections.md#decision), the
 [regional climate](0013-regional-weather-contract.md) and the
 [format 2 fingerprint](0015-vegetation.md#format-2-fingerprint).
@@ -187,8 +187,11 @@ Ice is a state of the whole body, not a block material.
   wins over any cell below it, so a cave under the pond never beats its
   shore. With no such cell anywhere the pool stays frozen under the creature
   and the search waits another day. If the ice drops a layer under a
-  creature it moves at once, the same way, and with nowhere off the ice it
-  stands on the lowered ice.
+  creature it moves at once: to the nearest cell off the ice at or above the
+  old layer, else onto the lowered ice, else to a cell below. A wader whose
+  pool freezes moves to the cell above its feet, or the same way if it
+  cannot stand there. These moves write only the creature's position, with
+  no event, and viewers see them as a pose change.
 
 ### Plants in winter (vegetation law 4)
 
@@ -346,7 +349,7 @@ and the evergreen check, which are judged in every year.
 | Frozen ground | Per region and year: at 06:00 at least 80% of open zones are frozen on at least 8 winter days, and at most 20% are frozen at 12:00 on spring day 7. |
 | Summer drying | Per region, pooled over summer days 15–29: the 12:00 root zone of open beds sits in 200–900‰ on at least 60% of bed-days and below 200‰ on under 5%. |
 | Water | `CheckFieldBalances` holds at every soil step. Soil water, groundwater and finite water at the end of day 179 are within ±10% of the end of day 119. The snow stock is zero at the end of both summers (days 89 and 149). |
-| Plants | In every year: no perennial dies of cold or frost; none starves while dormant; no plant starves on a winter day; no perennial starves past the sprout stage; no evergreen is ever bare. In years 2 and 3: every live deciduous plant is bare at 12:00 on day 44 and leafed at 12:00 on day 22; every annual germinates on spring days 0–14; a mushroom fruits. |
+| Plants | In every year: no perennial dies of cold; none starves while dormant; no plant starves on a winter day; no perennial starves past the sprout stage; no evergreen is ever bare. In years 2 and 3: every live deciduous plant is bare at 12:00 on day 44 and leafed at 12:00 on day 22; every annual germinates on spring days 0–14; a mushroom fruits. |
 | Repeat | Every day replays to the next checkpoint. With `-repeat`, every checkpoint of both recordings matches on tick, hash and cursor. |
 | Restart | At least one winter day opens on a checkpoint with snow on open land, a frozen pool and a dormant plant, and replays to the next checkpoint. |
 
@@ -416,9 +419,9 @@ the gate. Each gives its cost if it is wrong.
 - **Years 2 and 3 are pooled** per region for the climate rows and summer
   drying, as the design says. Single years are reported. *Cost if wrong:*
   single southwest summers reach 5.8% below 200‰ (seed 20261207, year 2).
-- **Starvation scope.** Gated: no perennial cold or frost death at any
-  stage, no starvation while dormant, none on a winter day and none past the
-  sprout stage. Reported: awake sprouts that starve outside winter, mostly
+- **Starvation scope.** Gated: no perennial cold death at any stage (the
+  kernel has no separate frost cause), no starvation while dormant, none on
+  a winter day and none past the sprout stage. Reported: awake sprouts that starve outside winter, mostly
   under crowns that leaf out. The W4.1 baseline already lost 44–53 sprouts
   per run that way. *Cost if wrong:* it narrows a criterion Jérôme approved.
 - **Annual and mushroom cold deaths are reported only.** The design says
@@ -488,6 +491,26 @@ the gate. Each gives its cost if it is wrong.
 - **Cover lags freeze and thaw.** A patch's published level follows the soil
   step, so it can trail a freeze or a thaw by up to one soil interval.
   *Cost if wrong:* a patch shows its old level for up to one interval.
+- **Frozen pools keep two runoff paths.** The cleanup of 18 December held
+  all runoff on a frozen pool until the thaw, then reverted it: the hold had
+  no cap and flooded the seasons lab (see Open). Runoff offered from a bed
+  beside a frozen pool enters at once, and runoff that meets the pool with
+  no bed under it waits with the rain and snow. *Cost if wrong:* winter
+  runoff raises a frozen pool under its ice, and the pool spills it as
+  before.
+- **Held credits arrive on the water step after the thaw.** Freeze and thaw
+  run after the step's pass and flow event, so a pool's held rain, snow and
+  runoff reach it 500 ms after its thaw, with the next step's flow. *Cost if
+  wrong:* one water step of lag; delivering in the thaw step would need a
+  second pass and a second flow event.
+- **Ice footing.** Feet never stand inside ice. A move off ice prefers the
+  nearest cell off the ice at or above the ice's layer, so a cave under a
+  pond never beats its shore. A creature whose ice drops a layer takes the
+  lowered ice before any cell below it. With nowhere off thawing ice, the
+  pool stays frozen and the search waits a day. Each move writes only the
+  position, with no event, because an event would need a contract change.
+  *Cost if wrong:* a creature can be moved somewhere it cannot walk away
+  from (Open).
 
 Two test-only rulings change no behaviour. Go test manifests get the
 island's winter values and law-1 curves. `TestClimateTableIsland` checks for
@@ -499,6 +522,8 @@ winter, since the island's summer share is near 10%.
 - `verify-seasons` exits zero on all five gate seeds, and a second
   recording of 20261207 matches it at all 181 checkpoints. The held-out
   seed 20261231, run once after the five, also passes all ten criteria.
+  All six were recorded again at `e994245`, after the cleanup, with the
+  same figures.
   Its numbers, the island preview and the CI runs are in the
   [release review](../reviews/2026-12-17-four-seasons.md).
 - The installed island behaves as before. Only identities changed.

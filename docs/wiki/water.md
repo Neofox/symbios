@@ -92,7 +92,7 @@ In the [seasons lab](/weather#four-seasons-in-world-lab), winter brings snow, fr
 - **Snow lies where it falls.** Each bed keeps its own snowpack, counted in millilitres of water. Snow never soaks in, runs off or evaporates. Snow on a pond joins the pond. Snow on the sea or a spring is not stored, as with rain.
 - **Snow melts above 0 °C.** It melts faster on warmer and sunnier days. Meltwater becomes surface water on that bed and follows the usual soil and runoff rules.
 - **Frozen ground takes in no water.** Soil at or below 0 °C is frozen, so spring meltwater runs off instead of soaking in. A deep enough snowpack keeps the soil beneath it at 0 °C.
-- **Ponds freeze whole.** After half a day at −1 °C or colder, a pond freezes, and after half a day above 1 °C it thaws. It stops evaporating, and the rain and snow that land on it wait until it thaws. Water keeps flowing in and out beneath the ice, and the creature can walk across it.
+- **Ponds freeze whole.** After half a day at −1 °C or colder, a pond freezes, and after half a day above 1 °C it thaws. It stops evaporating, and the rain and snow that land on it wait until it thaws, showing as snow on the ice. Water keeps flowing in and out beneath the ice, and the creature can walk across it.
 - **Digging keeps every litre.** Digging or building over a snowy bed turns its snow into surface water on the spot, so none is lost.
 
 The viewer gets snow cover for each 2 m patch as none, dusting or deep. A creature sees snow on the ground it can see, and ice on the water.

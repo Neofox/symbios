@@ -58,7 +58,7 @@ In the [seasons lab](/weather#four-seasons-in-world-lab), each species carries w
 - **The mushroom needs no light.** It grows wherever the moisture and temperature suit it, even in deep shade under two crowns.
 - **Annuals and the mushroom die in the cold** and return from seed and spores. In the lab their seed lasts 90 days, long enough to wait from summer to the next spring. Seed on frozen ground does not sprout.
 
-Over three years on each of five climates, no perennial died of cold or frost and none starved while dormant. Every broadleaf tree was bare by the last day of autumn and in leaf by summer day 7. Each annual sprouted again in the first two weeks of every spring, and the mushrooms fruited every year. The [release review](/source/docs/reviews/2026-12-17-four-seasons.md.txt) has the figures.
+Over three years on each of five climates, no perennial died of cold and none starved while dormant. Every broadleaf tree was bare by the last day of autumn and in leaf by summer day 7. Each annual sprouted again in the first two weeks of every spring, and the mushrooms fruited every year. The [release review](/source/docs/reviews/2026-12-17-four-seasons.md.txt) has the figures.
 
 ## Soils
 

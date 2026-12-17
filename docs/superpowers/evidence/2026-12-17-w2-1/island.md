@@ -16,6 +16,41 @@ inventory or CSV figure changed. The tables give the `dde3d67` values. Large
 recordings stay out of the repository, under `~/symbios-lab/w21/fix/`
 (first run: `~/symbios-lab/w21/island/`).
 
+## Checked again after the cleanup (`e994245`)
+
+The cleanup passes after the final review (`b7d1fb5` to `e994245`)
+changed winter code only, so the island, which has winter switched off,
+should not move. It did not. One binary built at a clean `e994245`
+(`~/symbios-lab/w21/rel/worldlab-e994245`) ran every check, with outputs
+under `~/symbios-lab/w21/rel/island/`.
+
+- **No inputs changed.** `git diff 7b204d6..e994245` and
+  `git diff dde3d67..e994245` are empty for `worlds/`, `assets/` and
+  `contracts/v1/fixtures`. `TestIslandExportAgrees` passed by name, with
+  the export and Go both at fingerprint `7151226c4d8ae6a6`.
+  `pnpm --filter @symbios/web run fixtures:check` reported 2,393 messages
+  with 0 invalid, 301 block summaries all naming `7151226c4d8ae6a6` and
+  1,617 positions, 0 off their support. `assets:check` reported 85 runtime
+  files matching their sources.
+- **Weather.** `weather -world worlds/island -ticks 25920000 -sample-every
+  3000` exited zero in 698 s. Its CSV is byte-identical to `main`'s
+  (`cmp` silent, SHA-256 `38249b69…cebb9bf`). Its summary differs from the
+  `dde3d67` summary only in `elapsedSeconds` and `ticksPerSecond`, so the
+  bundle and final hash are the same.
+- **Crops walk.** Run twice, both exit zero. Both logs are byte-identical
+  to the `dde3d67` log (SHA-256 `2fa94d5e…a8e590e840`): bundle
+  `05574026…71d698`, opening `7151226c4d8ae6a6`, all-events hash
+  `95709c94…40c2e`, the restore at tick 610 and final state
+  `f138adae…12bf3`.
+- **W6 trip.** `GOMAXPROCS=1 workshop` recorded 297 commands through tick
+  5,919,305 in 65 windows (exit zero, 143 s), with run hash
+  `d06110b4…548f38`. `verify-workshop` exited zero in 320 s:
+  `verified 14 chains from spawn, 65 windows, cursor=11843 hash=cbad944d…b9184f63`.
+  All 80 files of the trip, `trial.csv` and `windows.csv` included, are
+  byte-identical to the `dde3d67` trip.
+
+The figures below, from `dde3d67`, therefore still hold.
+
 ## Identity changes
 
 | Record | W6 (`b5cb279`) | W2.1 |
