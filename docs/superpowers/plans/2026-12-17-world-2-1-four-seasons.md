@@ -321,7 +321,7 @@ Run `rtk proxy pnpm install --frozen-lockfile` once. Record the starting SHA and
 - [ ] Write the tests:
   - `TestSeasonsLayoutHasNoTraps`: `findTraps` is empty.
   - `TestSeasonsCaseRepeats`: two two-day runs give equal hashes.
-  - `TestClimateTableIsland`: the island shows no freezing days and a summer share above 12%, reproducing today's wet summer.
+  - `TestClimateTableIsland`: the island shows no days below 0 °C, no snow, and at least 70% of its precipitation in autumn and winter, reproducing today's climate.
 - [ ] Run `rtk proxy go test -count=1 -run '^Test(SeasonsLayout|SeasonsCase|ClimateTable)' ./cmd/worldlab`. Expect a compile failure.
 - [ ] Implement.
   - Start the curves from temperature `{mean:90, seasonal:0, daylight:75, harmonics:[{1,106,-106}]}` and humidity `{mean:700, seasonal:0, daylight:-100}` with two harmonics.
