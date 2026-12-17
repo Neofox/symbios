@@ -134,6 +134,24 @@ describe("vectors", () => {
     expect(worldFingerprint(snowy.chunkFingerprints, water, [], [], [{ ...snow[0]!, level: 2 }, ...snow.slice(1)])).not.toBe(got);
   });
 
+  // The same plant bare and in leaf hashes to the generator's values: the bare flag is one byte per
+  // plant, so it alone moves the fingerprint. Go's TestFingerprintBareParity reads the same vectors.
+  it("fingerprint bare parity", () => {
+    const named = (name: string) => vectors.worldCases.find((c: { name: string }) => c.name === name)!;
+    const bare = named("format 3 a bare plant");
+    const leafed = named("format 3 the same plant in leaf");
+    const w = parse("BlockWorld", bare.world);
+    const l = parse("BlockWorld", leafed.world);
+    expect(w.plants.map((p) => p.bare)).toEqual([true]);
+    expect(l.plants.map((p) => p.bare)).toEqual([undefined]);
+    const got = worldFingerprint(bare.chunkFingerprints, w.water, w.props, w.plants, []);
+    expect(got).toBe(bare.worldFingerprint);
+    expect(worldFingerprint(leafed.chunkFingerprints, l.water, l.props, l.plants, [])).toBe(leafed.worldFingerprint);
+    expect(got).not.toBe(leafed.worldFingerprint);
+    const { bare: _, ...inLeaf } = w.plants[0]!;
+    expect(worldFingerprint(bare.chunkFingerprints, w.water, w.props, [inLeaf], [])).toBe(leafed.worldFingerprint);
+  });
+
   for (const c of vectors.levelCases) {
     it(`level: ${c.name}`, () => {
       expect(levelOf(c.baseMm, c.counts, c.liters)).toBe(c.levelMm);

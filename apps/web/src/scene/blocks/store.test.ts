@@ -235,7 +235,7 @@ describe("island export", () => {
     const raw = gunzipSync(readFileSync(new URL("../../../../../assets/runtime/world/island.blocks.json.gz", import.meta.url))).toString("utf8");
     const w = parse("BlockWorld", JSON.parse(raw));
     const s = BlockStore.fromFull(w, islandRules());
-    expect(s.fingerprint).toBe("3550b2904bb06518");
+    expect(s.fingerprint).toBe("7151226c4d8ae6a6");
     expect(s.chunkCount).toBe(5120);
     expect(s.chunkGrid).toEqual({ x: 32, y: 5, z: 32 });
     expect(w.chunks).toHaveLength(2258);
@@ -611,7 +611,7 @@ describe("named harvest continuity", () => {
 describe("snow cover and ice", () => {
   type Case = { name: string; world: unknown; rulesVolume: BlockWorld["volume"]; chunkFingerprints: string[] };
   const cases = vectors.worldCases as unknown as Case[];
-  const snowCase = cases.find((c) => c.name.startsWith("format 3"))!;
+  const snowCase = cases.find((c) => c.name.startsWith("format 3 snow cover"))!;
   const w0 = cases[0]!;
   const rulesOf = (c: Case): BlockRules => {
     const r = islandRules();

@@ -1197,7 +1197,7 @@ it("keeps dyed plank and yellow tile distinct from plain building blocks at both
 // ---- snow cover ----
 
 describe("snow tint", () => {
-  const snowCase = (vectors.worldCases as unknown as { name: string; world: unknown; rulesVolume: BlockWorld["volume"] }[]).find((c) => c.name.startsWith("format 3"))!;
+  const snowCase = (vectors.worldCases as unknown as { name: string; world: unknown; rulesVolume: BlockWorld["volume"] }[]).find((c) => c.name.startsWith("format 3 snow cover"))!;
   const rules = (): BlockRules => ({ ...islandRules(), volume: structuredClone(snowCase.rulesVolume) });
   const snowy = BlockStore.fromFull(parse("BlockWorld", snowCase.world), rules());
   const bare = snowy.applyChange({ cells: [], wet: [], bodies: [], removedBodies: [], chunks: [], scenery: [],

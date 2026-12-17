@@ -333,6 +333,9 @@ export function worldFingerprint(
       string(product.itemType);
       string(product.fill);
     }
+    // Format 3: each plant ends with one byte, 1 when bare and 0 otherwise.
+    reserve(1);
+    bytes[offset++] = p.bare ? 1 : 0;
   }
   // Format 3: the snow list, as a count and then x, z and level of each.
   count(snow.length);

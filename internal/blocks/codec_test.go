@@ -633,6 +633,50 @@ func TestFingerprintSnowParity(t *testing.T) {
 	}
 }
 
+// TestFingerprintBareParity pins the format 3 fingerprint of a bare plant and
+// of the same plant in leaf against the independent generator: the bare flag
+// is one byte per plant, so it alone changes the fingerprint. The TypeScript
+// codec reads the same vectors.
+func TestFingerprintBareParity(t *testing.T) {
+	v := loadVectors(t)
+	var bare, leafed *worldCase
+	for i, c := range v.WorldCases {
+		switch c.Name {
+		case "format 3 a bare plant":
+			bare = &v.WorldCases[i]
+		case "format 3 the same plant in leaf":
+			leafed = &v.WorldCases[i]
+		}
+	}
+	if bare == nil || leafed == nil {
+		t.Fatal("the vectors lack the bare plant cases")
+	}
+	var w, l contracts.BlockWorld
+	if err := json.Unmarshal(bare.World, &w); err != nil {
+		t.Fatal(err)
+	}
+	if err := json.Unmarshal(leafed.World, &l); err != nil {
+		t.Fatal(err)
+	}
+	if len(w.Plants) != 1 || w.Plants[0].Bare == nil || !*w.Plants[0].Bare || len(l.Plants) != 1 || l.Plants[0].Bare != nil {
+		t.Fatal("the bare cases do not hold one plant, bare and in leaf")
+	}
+	got := WorldFingerprint(bare.ChunkFingerprint, w.Water, w.Props, w.Plants, nil)
+	if got != bare.WorldFingerprint || got != w.Fingerprint {
+		t.Fatalf("bare plant world fingerprint %s, want %s", got, bare.WorldFingerprint)
+	}
+	if WorldFingerprint(leafed.ChunkFingerprint, l.Water, l.Props, l.Plants, nil) != leafed.WorldFingerprint {
+		t.Fatal("the leafed plant's fingerprint differs from the vector")
+	}
+	if bare.WorldFingerprint == leafed.WorldFingerprint {
+		t.Fatal("the bare flag must change the fingerprint")
+	}
+	w.Plants[0].Bare = nil
+	if WorldFingerprint(bare.ChunkFingerprint, w.Water, w.Props, w.Plants, nil) != leafed.WorldFingerprint {
+		t.Fatal("clearing bare does not give the leafed fingerprint")
+	}
+}
+
 // A world with no snow and no frozen body hashes to the value the TypeScript
 // codec pins for it, whether the chunk is omitted or empty.
 func TestFingerprintEmptyWorldParity(t *testing.T) {

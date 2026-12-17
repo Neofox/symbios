@@ -168,6 +168,12 @@ func publicDigest(terrain string, props []contracts.StaticProp, plants []contrac
 			str(string(item.ItemType))
 			str(string(item.Fill))
 		}
+		// Format 3: each plant ends with one byte, 1 when bare and 0 otherwise.
+		var bare byte
+		if p.Bare != nil && *p.Bare {
+			bare = 1
+		}
+		b = append(b, bare)
 	}
 	// Format 3: the snow list, as a count and then x, z and level of each.
 	count(len(snow))

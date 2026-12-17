@@ -153,6 +153,8 @@ function worldFp(chunks, water, props = [], plants = [], snow = []) {
     [p.width, p.depth, p.height, p.rotation].forEach(number);
     count(p.products.length);
     for (const { itemType, fill } of p.products) [itemType, fill].forEach(text);
+    // Format 3: each plant ends with one byte, 1 when bare and 0 otherwise.
+    hash.update(Buffer.from([p.bare ? 1 : 0]));
   }
   // Format 3: the snow list, ascending by z then x, as a count and then x, z and level of each.
   count(snow.length);
@@ -606,6 +608,15 @@ worldCase("W4 public digest with mixed owners and mutable scenery", w0Painter(),
   ],
   plants: [berry, { ...berry, ownerId: "scn_999999", support: { x: 4, y: 2, z: 3 }, products: [] },
     { ...berry, ownerId: "scn_1000000", support: { x: 6, y: 2, z: 3 } }],
+}, worldCases[0].omitted);
+
+// Format 3: the same plant bare and in leaf on the W0 terrain. Each plant ends with one byte, 1 when
+// bare and 0 otherwise, so the bare flag alone changes the fingerprint.
+worldCase("format 3 a bare plant", w0Painter(), {
+  volume: w0.volume, water: w0.water, plants: [{ ...berry, bare: true }],
+}, worldCases[0].omitted);
+worldCase("format 3 the same plant in leaf", w0Painter(), {
+  volume: w0.volume, water: w0.water, plants: [berry],
 }, worldCases[0].omitted);
 
 // Format 3: four snow patches on the W0 terrain, with its pool frozen. The patch list is ascending

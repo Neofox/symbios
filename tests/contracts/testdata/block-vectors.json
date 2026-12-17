@@ -23626,7 +23626,7 @@
      }
     ],
     "scatterSeed": 12345,
-    "fingerprint": "e21b325195625502"
+    "fingerprint": "7ab04bb89cebe7ea"
    },
    "rulesVolume": {
     "origin": {
@@ -23648,7 +23648,370 @@
     "8033a9ad4f533ccd",
     "09386faeaabe7507"
    ],
-   "worldFingerprint": "e21b325195625502",
+   "worldFingerprint": "7ab04bb89cebe7ea",
+   "omitted": [
+    1
+   ]
+  },
+  {
+   "name": "format 3 a bare plant",
+   "world": {
+    "format": 3,
+    "worldId": "wld_vectors",
+    "eventCursor": 0,
+    "volume": {
+     "origin": {
+      "x": -8,
+      "y": -8,
+      "z": -8
+     },
+     "blockMeters": 0.5,
+     "size": {
+      "x": 32,
+      "y": 16,
+      "z": 32
+     },
+     "chunkSize": 16
+    },
+    "materials": [
+     "air",
+     "bedrock",
+     "water",
+     "grass",
+     "meadow_grass",
+     "forest_floor",
+     "autumn_floor",
+     "glade_moss",
+     "marsh",
+     "dirt",
+     "sand",
+     "dune_sand",
+     "clay",
+     "stone",
+     "rock",
+     "ore",
+     "path",
+     "tilled_soil",
+     "pond_bed",
+     "plank",
+     "log",
+     "cobble",
+     "cut_stone",
+     "brick",
+     "clay_tile",
+     "thatch",
+     "loam",
+     "gravel",
+     "peat",
+     "grey_clay",
+     "red_clay",
+     "limestone",
+     "granite",
+     "sandstone",
+     "salt",
+     "sulfur",
+     "coal",
+     "iron_ore",
+     "gemstone",
+     "iron_mosaic",
+     "brick_wall",
+     "stone_wall",
+     "thatch_roof",
+     "wattle_wall",
+     "dyed_plank",
+     "yellow_tile"
+    ],
+    "chunks": [
+     {
+      "i": 0,
+      "revision": 0,
+      "fingerprint": "4965633b12cca60e",
+      "data": "AQAAAQ0AAAEKAAACAgAAAgAAAAo=",
+      "wet": "AAAAAwEAAAEAAAAM"
+     },
+     {
+      "i": 2,
+      "revision": 0,
+      "fingerprint": "8033a9ad4f533ccd",
+      "data": "AQAAAQ0ABQUJAAEADQAOAAkABAANAAwACQAEAA0ADAAJAAQADQAMAAkABAANALgACQAFABIAAQAJAA4AEgAEAAkADAASAAQACQAMABIABAAJAAwAEgAEAAkAuAADAAUAAgABAAMADgACAAQAAwAMAAIABAADAAwAAgAEAAMADAACAAQAAwC4AAAAAAc=",
+      "wet": "AAAFBwEAAQAAAA4AAQAEAAAADAABAAQAAAAMAAEABAAAAAwAAQAEAAAAvAABAAEAAAABAAEAAgAAAAsAAQABAAAABAABAAEAAAAKAAEAAQAAAAQAAQABAAAACgABAAEAAAAEAAEAAQAAAAoAAQABAAAABAABAAEAAAALAAEABAAAAKgH"
+     },
+     {
+      "i": 3,
+      "revision": 0,
+      "fingerprint": "09386faeaabe7507",
+      "data": "AQAAAQ0AAAYJAAABAwAAAQAAAAc="
+     }
+    ],
+    "water": [
+     {
+      "id": "wb_pool",
+      "kind": "pool",
+      "anchor": {
+       "x": 5,
+       "y": 8,
+       "z": 16
+      },
+      "levelMm": -3625,
+      "volumeLiters": 1594,
+      "falls": [
+       {
+        "at": {
+         "x": 5,
+         "y": 8,
+         "z": 16
+        },
+        "to": "wb_sea"
+       }
+      ]
+     },
+     {
+      "id": "wb_sea",
+      "kind": "sea",
+      "anchor": {
+       "x": 0,
+       "y": 4,
+       "z": 0
+      },
+      "levelMm": -5125,
+      "falls": []
+     }
+    ],
+    "props": [],
+    "plants": [
+     {
+      "ownerId": "ent_abc",
+      "species": "berry",
+      "support": {
+       "x": 1,
+       "y": 2,
+       "z": 3
+      },
+      "assetId": "flora.berry",
+      "stage": "young",
+      "condition": "healthy",
+      "width": 2,
+      "depth": 3,
+      "height": 4,
+      "rotation": 1,
+      "products": [
+       {
+        "itemType": "food.berry",
+        "fill": "partial"
+       },
+       {
+        "itemType": "seed.berry",
+        "fill": "empty"
+       }
+      ],
+      "bare": true
+     }
+    ],
+    "scatterSeed": 12345,
+    "fingerprint": "fbc0e1a70e61059a"
+   },
+   "rulesVolume": {
+    "origin": {
+     "x": -8,
+     "y": -8,
+     "z": -8
+    },
+    "blockMeters": 0.5,
+    "size": {
+     "x": 32,
+     "y": 16,
+     "z": 32
+    },
+    "chunkSize": 16
+   },
+   "chunkFingerprints": [
+    "4965633b12cca60e",
+    "",
+    "8033a9ad4f533ccd",
+    "09386faeaabe7507"
+   ],
+   "worldFingerprint": "fbc0e1a70e61059a",
+   "omitted": [
+    1
+   ]
+  },
+  {
+   "name": "format 3 the same plant in leaf",
+   "world": {
+    "format": 3,
+    "worldId": "wld_vectors",
+    "eventCursor": 0,
+    "volume": {
+     "origin": {
+      "x": -8,
+      "y": -8,
+      "z": -8
+     },
+     "blockMeters": 0.5,
+     "size": {
+      "x": 32,
+      "y": 16,
+      "z": 32
+     },
+     "chunkSize": 16
+    },
+    "materials": [
+     "air",
+     "bedrock",
+     "water",
+     "grass",
+     "meadow_grass",
+     "forest_floor",
+     "autumn_floor",
+     "glade_moss",
+     "marsh",
+     "dirt",
+     "sand",
+     "dune_sand",
+     "clay",
+     "stone",
+     "rock",
+     "ore",
+     "path",
+     "tilled_soil",
+     "pond_bed",
+     "plank",
+     "log",
+     "cobble",
+     "cut_stone",
+     "brick",
+     "clay_tile",
+     "thatch",
+     "loam",
+     "gravel",
+     "peat",
+     "grey_clay",
+     "red_clay",
+     "limestone",
+     "granite",
+     "sandstone",
+     "salt",
+     "sulfur",
+     "coal",
+     "iron_ore",
+     "gemstone",
+     "iron_mosaic",
+     "brick_wall",
+     "stone_wall",
+     "thatch_roof",
+     "wattle_wall",
+     "dyed_plank",
+     "yellow_tile"
+    ],
+    "chunks": [
+     {
+      "i": 0,
+      "revision": 0,
+      "fingerprint": "4965633b12cca60e",
+      "data": "AQAAAQ0AAAEKAAACAgAAAgAAAAo=",
+      "wet": "AAAAAwEAAAEAAAAM"
+     },
+     {
+      "i": 2,
+      "revision": 0,
+      "fingerprint": "8033a9ad4f533ccd",
+      "data": "AQAAAQ0ABQUJAAEADQAOAAkABAANAAwACQAEAA0ADAAJAAQADQAMAAkABAANALgACQAFABIAAQAJAA4AEgAEAAkADAASAAQACQAMABIABAAJAAwAEgAEAAkAuAADAAUAAgABAAMADgACAAQAAwAMAAIABAADAAwAAgAEAAMADAACAAQAAwC4AAAAAAc=",
+      "wet": "AAAFBwEAAQAAAA4AAQAEAAAADAABAAQAAAAMAAEABAAAAAwAAQAEAAAAvAABAAEAAAABAAEAAgAAAAsAAQABAAAABAABAAEAAAAKAAEAAQAAAAQAAQABAAAACgABAAEAAAAEAAEAAQAAAAoAAQABAAAABAABAAEAAAALAAEABAAAAKgH"
+     },
+     {
+      "i": 3,
+      "revision": 0,
+      "fingerprint": "09386faeaabe7507",
+      "data": "AQAAAQ0AAAYJAAABAwAAAQAAAAc="
+     }
+    ],
+    "water": [
+     {
+      "id": "wb_pool",
+      "kind": "pool",
+      "anchor": {
+       "x": 5,
+       "y": 8,
+       "z": 16
+      },
+      "levelMm": -3625,
+      "volumeLiters": 1594,
+      "falls": [
+       {
+        "at": {
+         "x": 5,
+         "y": 8,
+         "z": 16
+        },
+        "to": "wb_sea"
+       }
+      ]
+     },
+     {
+      "id": "wb_sea",
+      "kind": "sea",
+      "anchor": {
+       "x": 0,
+       "y": 4,
+       "z": 0
+      },
+      "levelMm": -5125,
+      "falls": []
+     }
+    ],
+    "props": [],
+    "plants": [
+     {
+      "ownerId": "ent_abc",
+      "species": "berry",
+      "support": {
+       "x": 1,
+       "y": 2,
+       "z": 3
+      },
+      "assetId": "flora.berry",
+      "stage": "young",
+      "condition": "healthy",
+      "width": 2,
+      "depth": 3,
+      "height": 4,
+      "rotation": 1,
+      "products": [
+       {
+        "itemType": "food.berry",
+        "fill": "partial"
+       },
+       {
+        "itemType": "seed.berry",
+        "fill": "empty"
+       }
+      ]
+     }
+    ],
+    "scatterSeed": 12345,
+    "fingerprint": "09fb128e5e7efe15"
+   },
+   "rulesVolume": {
+    "origin": {
+     "x": -8,
+     "y": -8,
+     "z": -8
+    },
+    "blockMeters": 0.5,
+    "size": {
+     "x": 32,
+     "y": 16,
+     "z": 32
+    },
+    "chunkSize": 16
+   },
+   "chunkFingerprints": [
+    "4965633b12cca60e",
+    "",
+    "8033a9ad4f533ccd",
+    "09386faeaabe7507"
+   ],
+   "worldFingerprint": "09fb128e5e7efe15",
    "omitted": [
     1
    ]

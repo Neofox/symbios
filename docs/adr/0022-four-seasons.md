@@ -356,15 +356,15 @@ The cadences and phases are unchanged: weather, soil and vegetation every
 every tick, at 100 ms per tick, all with phase zero, in that order.
 
 **Format 3 fingerprint.** It follows the [format 2 layout](0015-vegetation.md#format-2-fingerprint),
-with three changes:
+with four changes:
 
 1. The domain string is `symbios.w5`.
 2. In the terrain digest each water body ends with one byte: 1 when frozen,
    0 otherwise.
-3. After the plant array comes the snow list: a count, then x and z (u32)
+3. Each plant ends with one byte after its products: 1 when bare, 0
+   otherwise.
+4. After the plant array comes the snow list: a count, then x and z (u32)
    and the level (one byte) of each patch.
-
-`PublicPlant.bare` is not in the fingerprint.
 
 **Checkpoint 18.**
 
@@ -505,8 +505,6 @@ winter, since the island's summer share is near 10%.
 
 ## Open
 
-- The fingerprint does not hash `PublicPlant.bare`. A viewer that misses a
-  bare edit cannot detect the drift.
 - The move off thawing ice ignores reachability. A tie can pick a cave cell
   under a pond. With no standable cell at all, a creature can be left
   unsupported, and the deferred thaw searches the whole volume every water
