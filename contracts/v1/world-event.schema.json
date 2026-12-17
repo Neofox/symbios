@@ -40,7 +40,8 @@
         { "$ref": "#/$defs/GrowthStageChangedEvent" },
         { "$ref": "#/$defs/MindRecordCommittedEvent" },
         { "$ref": "#/$defs/EnvironmentSourceChangedEvent" },
-        { "$ref": "#/$defs/BlocksChangedEvent" }
+        { "$ref": "#/$defs/BlocksChangedEvent" },
+        { "$ref": "#/$defs/SnowCoverChangedEvent" }
       ]
     },
     "WorldStartMode": {
@@ -253,7 +254,7 @@
     "BlockChangeCause": {
       "title": "BlockChangeCause",
       "type": "string",
-      "enum": ["dig", "build", "clear", "gather", "eat", "drink", "flow", "admin", "vegetation"]
+      "enum": ["dig", "build", "clear", "gather", "eat", "drink", "flow", "admin", "vegetation", "ice"]
     },
     "BlocksChangedEvent": {
       "title": "BlocksChangedEvent",
@@ -269,6 +270,17 @@
         "plants": { "$ref": "vegetation.schema.json#/$defs/PlantEdits" },
         "scenery": { "type": "array", "maxItems": 64, "items": { "$ref": "#/$defs/SceneryChange" } },
         "water": { "$ref": "#/$defs/WaterChange" }
+      }
+    },
+    "SnowCoverChangedEvent": {
+      "title": "SnowCoverChangedEvent",
+      "description": "Snow cover changed on the listed patches, each with its new level (0 is bare). Patches are ascending by z then x and unique.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type", "patches"],
+      "properties": {
+        "type": { "const": "snow_cover_changed" },
+        "patches": { "type": "array", "minItems": 1, "maxItems": 4096, "items": { "$ref": "block-world.schema.json#/$defs/SnowPatch" } }
       }
     },
     "BlockCellChange": {

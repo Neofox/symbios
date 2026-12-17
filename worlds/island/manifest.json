@@ -1,5 +1,5 @@
 {
-  "protocolVersion": "9.0.0",
+  "protocolVersion": "9.1.0",
   "worldId": "wld_island",
   "name": "Genesis Island",
   "seed": 20261207,
@@ -13,7 +13,32 @@
     "yearLengthDays": 60,
     "axialTiltDegrees": 25,
     "latitudeDegrees": 40,
-    "regionLayout": "quadrants"
+    "regionLayout": "quadrants",
+    "temperature": {
+      "mean": 130,
+      "seasonal": 360,
+      "daylight": 75,
+      "harmonics": []
+    },
+    "humidity": {
+      "mean": 690,
+      "seasonal": -180,
+      "daylight": -100,
+      "harmonics": []
+    },
+    "winter": {
+      "enabled": false,
+      "snowAtOrBelowDeciC": 0,
+      "meltMmPerDegreeDay": 4,
+      "meltMmPerSunDay": 6,
+      "insulationMm": 20,
+      "coverDustingMm": 2,
+      "coverDeepMm": 20,
+      "iceFreezeAtOrBelowDeciC": -20,
+      "iceThawAboveDeciC": 10,
+      "iceFreezeAfterMs": 43200000,
+      "iceThawAfterMs": 21600000
+    }
   },
   "geology": {
     "seed": 20261214,
@@ -784,6 +809,17 @@
         "maintenancePerDay": 1,
         "seedMass": 2,
         "seedNutrients": 1,
+        "dormancy": {
+          "enterDayLengthPermille": 0,
+          "enterAtOrBelowDeciC": 0,
+          "wakeAtOrAboveDeciC": 0,
+          "wakeAfterMs": 0,
+          "frostLimitDeciC": 0,
+          "maintenancePermille": 0
+        },
+        "deciduous": false,
+        "bareShadePermille": 0,
+        "lightIndependent": false,
         "yields": [
           {
             "itemType": "seed.carrot",
@@ -839,6 +875,17 @@
         "maintenancePerDay": 1,
         "seedMass": 2,
         "seedNutrients": 1,
+        "dormancy": {
+          "enterDayLengthPermille": 0,
+          "enterAtOrBelowDeciC": 0,
+          "wakeAtOrAboveDeciC": 0,
+          "wakeAfterMs": 0,
+          "frostLimitDeciC": 0,
+          "maintenancePermille": 0
+        },
+        "deciduous": false,
+        "bareShadePermille": 0,
+        "lightIndependent": false,
         "yields": [
           {
             "itemType": "food.berry",
@@ -906,6 +953,17 @@
         "maintenancePerDay": 1,
         "seedMass": 2,
         "seedNutrients": 1,
+        "dormancy": {
+          "enterDayLengthPermille": 0,
+          "enterAtOrBelowDeciC": 0,
+          "wakeAtOrAboveDeciC": 0,
+          "wakeAfterMs": 0,
+          "frostLimitDeciC": 0,
+          "maintenancePermille": 0
+        },
+        "deciduous": false,
+        "bareShadePermille": 0,
+        "lightIndependent": false,
         "yields": [
           {
             "itemType": "material.twig",
@@ -1037,6 +1095,17 @@
         "maintenancePerDay": 1,
         "seedMass": 2,
         "seedNutrients": 1,
+        "dormancy": {
+          "enterDayLengthPermille": 0,
+          "enterAtOrBelowDeciC": 0,
+          "wakeAtOrAboveDeciC": 0,
+          "wakeAfterMs": 0,
+          "frostLimitDeciC": 0,
+          "maintenancePermille": 0
+        },
+        "deciduous": false,
+        "bareShadePermille": 0,
+        "lightIndependent": false,
         "yields": [
           {
             "itemType": "material.reed",
@@ -1095,6 +1164,17 @@
         "maintenancePerDay": 1,
         "seedMass": 2,
         "seedNutrients": 1,
+        "dormancy": {
+          "enterDayLengthPermille": 0,
+          "enterAtOrBelowDeciC": 0,
+          "wakeAtOrAboveDeciC": 0,
+          "wakeAfterMs": 0,
+          "frostLimitDeciC": 0,
+          "maintenancePermille": 0
+        },
+        "deciduous": false,
+        "bareShadePermille": 0,
+        "lightIndependent": false,
         "yields": [
           {
             "itemType": "material.sapling",
@@ -1191,6 +1271,17 @@
         "maintenancePerDay": 1,
         "seedMass": 2,
         "seedNutrients": 1,
+        "dormancy": {
+          "enterDayLengthPermille": 0,
+          "enterAtOrBelowDeciC": 0,
+          "wakeAtOrAboveDeciC": 0,
+          "wakeAfterMs": 0,
+          "frostLimitDeciC": 0,
+          "maintenancePermille": 0
+        },
+        "deciduous": false,
+        "bareShadePermille": 0,
+        "lightIndependent": false,
         "yields": [
           {
             "itemType": "material.sapling",
@@ -1274,6 +1365,17 @@
         "maintenancePerDay": 1,
         "seedMass": 2,
         "seedNutrients": 1,
+        "dormancy": {
+          "enterDayLengthPermille": 0,
+          "enterAtOrBelowDeciC": 0,
+          "wakeAtOrAboveDeciC": 0,
+          "wakeAfterMs": 0,
+          "frostLimitDeciC": 0,
+          "maintenancePermille": 0
+        },
+        "deciduous": false,
+        "bareShadePermille": 0,
+        "lightIndependent": false,
         "yields": [
           {
             "itemType": "material.sapling",
@@ -1357,6 +1459,17 @@
         "maintenancePerDay": 1,
         "seedMass": 2,
         "seedNutrients": 1,
+        "dormancy": {
+          "enterDayLengthPermille": 0,
+          "enterAtOrBelowDeciC": 0,
+          "wakeAtOrAboveDeciC": 0,
+          "wakeAfterMs": 0,
+          "frostLimitDeciC": 0,
+          "maintenancePermille": 0
+        },
+        "deciduous": false,
+        "bareShadePermille": 0,
+        "lightIndependent": false,
         "yields": [
           {
             "itemType": "material.sapling",
@@ -1439,6 +1552,17 @@
         "maintenancePerDay": 1,
         "seedMass": 2,
         "seedNutrients": 1,
+        "dormancy": {
+          "enterDayLengthPermille": 0,
+          "enterAtOrBelowDeciC": 0,
+          "wakeAtOrAboveDeciC": 0,
+          "wakeAfterMs": 0,
+          "frostLimitDeciC": 0,
+          "maintenancePermille": 0
+        },
+        "deciduous": false,
+        "bareShadePermille": 0,
+        "lightIndependent": false,
         "yields": [
           {
             "itemType": "material.sapling",
@@ -1544,6 +1668,17 @@
         "maintenancePerDay": 1,
         "seedMass": 2,
         "seedNutrients": 1,
+        "dormancy": {
+          "enterDayLengthPermille": 0,
+          "enterAtOrBelowDeciC": 0,
+          "wakeAtOrAboveDeciC": 0,
+          "wakeAfterMs": 0,
+          "frostLimitDeciC": 0,
+          "maintenancePermille": 0
+        },
+        "deciduous": false,
+        "bareShadePermille": 0,
+        "lightIndependent": false,
         "yields": [
           {
             "itemType": "seed.flax",
@@ -1612,6 +1747,17 @@
         "maintenancePerDay": 1,
         "seedMass": 2,
         "seedNutrients": 1,
+        "dormancy": {
+          "enterDayLengthPermille": 0,
+          "enterAtOrBelowDeciC": 0,
+          "wakeAtOrAboveDeciC": 0,
+          "wakeAfterMs": 0,
+          "frostLimitDeciC": 0,
+          "maintenancePermille": 0
+        },
+        "deciduous": false,
+        "bareShadePermille": 0,
+        "lightIndependent": false,
         "yields": [
           {
             "itemType": "seed.wheat",
@@ -1680,6 +1826,17 @@
         "maintenancePerDay": 1,
         "seedMass": 2,
         "seedNutrients": 1,
+        "dormancy": {
+          "enterDayLengthPermille": 0,
+          "enterAtOrBelowDeciC": 0,
+          "wakeAtOrAboveDeciC": 0,
+          "wakeAfterMs": 0,
+          "frostLimitDeciC": 0,
+          "maintenancePermille": 0
+        },
+        "deciduous": false,
+        "bareShadePermille": 0,
+        "lightIndependent": false,
         "yields": [
           {
             "itemType": "material.herb",
@@ -1747,6 +1904,17 @@
         "maintenancePerDay": 1,
         "seedMass": 2,
         "seedNutrients": 1,
+        "dormancy": {
+          "enterDayLengthPermille": 0,
+          "enterAtOrBelowDeciC": 0,
+          "wakeAtOrAboveDeciC": 0,
+          "wakeAfterMs": 0,
+          "frostLimitDeciC": 0,
+          "maintenancePermille": 0
+        },
+        "deciduous": false,
+        "bareShadePermille": 0,
+        "lightIndependent": false,
         "yields": [
           {
             "itemType": "material.mushroom",

@@ -47,6 +47,7 @@ type WorldEventPayload struct {
 	MindRecordCommittedEvent      *MindRecordCommittedEvent
 	EnvironmentSourceChangedEvent *EnvironmentSourceChangedEvent
 	BlocksChangedEvent            *BlocksChangedEvent
+	SnowCoverChangedEvent         *SnowCoverChangedEvent
 }
 
 // SchemaName returns the contract name used for validation.
@@ -85,6 +86,8 @@ func (u WorldEventPayload) Type() string {
 		return "environment_source_changed"
 	case u.BlocksChangedEvent != nil:
 		return "blocks_changed"
+	case u.SnowCoverChangedEvent != nil:
+		return "snow_cover_changed"
 	}
 	return ""
 }
@@ -137,6 +140,9 @@ func (u WorldEventPayload) MarshalJSONTo(enc *jsontext.Encoder) error {
 	}
 	if u.BlocksChangedEvent != nil {
 		v, n = u.BlocksChangedEvent, n+1
+	}
+	if u.SnowCoverChangedEvent != nil {
+		v, n = u.SnowCoverChangedEvent, n+1
 	}
 	if n != 1 {
 		return fmt.Errorf("contracts: WorldEventPayload needs exactly one variant, got %d", n)
@@ -203,6 +209,9 @@ func (u *WorldEventPayload) UnmarshalJSONFrom(dec *jsontext.Decoder) error {
 	case "blocks_changed":
 		u.BlocksChangedEvent = new(BlocksChangedEvent)
 		return json.Unmarshal(raw, u.BlocksChangedEvent, json.RejectUnknownMembers(true))
+	case "snow_cover_changed":
+		u.SnowCoverChangedEvent = new(SnowCoverChangedEvent)
+		return json.Unmarshal(raw, u.SnowCoverChangedEvent, json.RejectUnknownMembers(true))
 	}
 	return fmt.Errorf("contracts: WorldEventPayload: unknown type %q", probe.D)
 }
@@ -591,15 +600,16 @@ const (
 	BlockChangeCauseFlow       BlockChangeCause = "flow"
 	BlockChangeCauseAdmin      BlockChangeCause = "admin"
 	BlockChangeCauseVegetation BlockChangeCause = "vegetation"
+	BlockChangeCauseIce        BlockChangeCause = "ice"
 )
 
 // BlockChangeCauseValues lists every BlockChangeCause in schema order.
-var BlockChangeCauseValues = []BlockChangeCause{BlockChangeCauseDig, BlockChangeCauseBuild, BlockChangeCauseClear, BlockChangeCauseGather, BlockChangeCauseEat, BlockChangeCauseDrink, BlockChangeCauseFlow, BlockChangeCauseAdmin, BlockChangeCauseVegetation}
+var BlockChangeCauseValues = []BlockChangeCause{BlockChangeCauseDig, BlockChangeCauseBuild, BlockChangeCauseClear, BlockChangeCauseGather, BlockChangeCauseEat, BlockChangeCauseDrink, BlockChangeCauseFlow, BlockChangeCauseAdmin, BlockChangeCauseVegetation, BlockChangeCauseIce}
 
 // Valid reports whether v is a declared BlockChangeCause.
 func (v BlockChangeCause) Valid() bool {
 	switch v {
-	case BlockChangeCauseDig, BlockChangeCauseBuild, BlockChangeCauseClear, BlockChangeCauseGather, BlockChangeCauseEat, BlockChangeCauseDrink, BlockChangeCauseFlow, BlockChangeCauseAdmin, BlockChangeCauseVegetation:
+	case BlockChangeCauseDig, BlockChangeCauseBuild, BlockChangeCauseClear, BlockChangeCauseGather, BlockChangeCauseEat, BlockChangeCauseDrink, BlockChangeCauseFlow, BlockChangeCauseAdmin, BlockChangeCauseVegetation, BlockChangeCauseIce:
 		return true
 	}
 	return false
@@ -629,6 +639,24 @@ func (v BlocksChangedEvent) MarshalJSONTo(enc *jsontext.Encoder) error {
 	type plain BlocksChangedEvent
 	p := plain(v)
 	p.Type = "blocks_changed"
+	return json.MarshalEncode(enc, p)
+}
+
+// SnowCoverChangedEvent: Snow cover changed on the listed patches, each with
+// its new level (0 is bare). Patches are ascending by z then x and unique.
+type SnowCoverChangedEvent struct {
+	Type    string      `json:"type"`
+	Patches []SnowPatch `json:"patches"`
+}
+
+// SchemaName returns the contract name used for validation.
+func (SnowCoverChangedEvent) SchemaName() string { return "SnowCoverChangedEvent" }
+
+// MarshalJSONTo always encodes const fields with their schema value.
+func (v SnowCoverChangedEvent) MarshalJSONTo(enc *jsontext.Encoder) error {
+	type plain SnowCoverChangedEvent
+	p := plain(v)
+	p.Type = "snow_cover_changed"
 	return json.MarshalEncode(enc, p)
 }
 

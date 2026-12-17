@@ -1,0 +1,17 @@
+{
+  "description": "A dusting needs at least one millimetre of snowpack.",
+  "expectPath": "/coverDustingMm",
+  "data": {
+    "enabled": true,
+    "snowAtOrBelowDeciC": 0,
+    "meltMmPerDegreeDay": 4,
+    "meltMmPerSunDay": 6,
+    "insulationMm": 20,
+    "coverDustingMm": 0,
+    "coverDeepMm": 20,
+    "iceFreezeAtOrBelowDeciC": -20,
+    "iceThawAboveDeciC": 10,
+    "iceFreezeAfterMs": 43200000,
+    "iceThawAfterMs": 21600000
+  }
+}

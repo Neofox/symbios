@@ -15,8 +15,7 @@ func celestialWorld(t *testing.T, yearDays int64, latitude, tilt, start float64)
 	b := *navFloor(t, 16).bundle
 	b.manifest.Clock.DayLengthMillis = 60_000
 	b.manifest.Clock.StartTimeOfDay = start
-	b.manifest.Climate = contracts.ClimateRules{YearLengthDays: yearDays, LatitudeDegrees: latitude,
-		AxialTiltDegrees: tilt, RegionLayout: contracts.WeatherRegionLayoutQuadrants}
+	b.manifest.Climate = law1Climate(yearDays, latitude, tilt)
 	s, err := NewState(&b, nil)
 	if err != nil {
 		t.Fatal(err)

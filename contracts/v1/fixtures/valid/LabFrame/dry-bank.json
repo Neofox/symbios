@@ -19,7 +19,9 @@
         "capacityMl": 400000,
         "moisturePermille": 500,
         "temperatureDeciC": -9,
-        "nutrients": 1600
+        "nutrients": 1600,
+        "snowMm": 0,
+        "frozen": false
       },
       "groundwaterMl": 150000,
       "lightPermille": 400,
@@ -59,7 +61,9 @@
         "capacityMl": 400000,
         "moisturePermille": 500,
         "temperatureDeciC": -9,
-        "nutrients": 1600
+        "nutrients": 1600,
+        "snowMm": 0,
+        "frozen": false
       },
       "groundwaterMl": 150000,
       "lightPermille": 400,

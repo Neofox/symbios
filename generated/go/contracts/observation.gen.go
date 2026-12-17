@@ -199,10 +199,32 @@ type ObservedBlock struct {
 	B               BlockPos          `json:"b"`
 	Material        BlockMaterialSlug `json:"material"`
 	GroundCondition *GroundCondition  `json:"groundCondition,omitzero"`
+	// SnowCover: Snow lying on the block's column. Absent when bare.
+	SnowCover *SnowCover `json:"snowCover,omitzero"`
 }
 
 // SchemaName returns the contract name used for validation.
 func (ObservedBlock) SchemaName() string { return "ObservedBlock" }
+
+// SnowCover: Apparent snow cover of a visible column.
+type SnowCover string
+
+const (
+	SnowCoverDusting SnowCover = "dusting"
+	SnowCoverDeep    SnowCover = "deep"
+)
+
+// SnowCoverValues lists every SnowCover in schema order.
+var SnowCoverValues = []SnowCover{SnowCoverDusting, SnowCoverDeep}
+
+// Valid reports whether v is a declared SnowCover.
+func (v SnowCover) Valid() bool {
+	switch v {
+	case SnowCoverDusting, SnowCoverDeep:
+		return true
+	}
+	return false
+}
 
 // GroundCondition: Apparent condition of visible ground within reach.
 type GroundCondition string
@@ -249,6 +271,8 @@ type ObservedWater struct {
 	Source         *WaterSource `json:"source,omitzero"`
 	DistanceMeters float64      `json:"distanceMeters"`
 	CellsInRange   int64        `json:"cellsInRange"`
+	// Frozen: The body is frozen. Absent when it is not.
+	Frozen *bool `json:"frozen,omitzero"`
 }
 
 // SchemaName returns the contract name used for validation.

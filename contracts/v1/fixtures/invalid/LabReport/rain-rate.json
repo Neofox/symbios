@@ -2,7 +2,7 @@
   "description": "The lab uses the same rain rate range as the weather boundary.",
   "expectPath": "/rain/0/mmPerHour",
   "data": {
-    "protocolVersion": "9.0.0",
+    "protocolVersion": "9.1.0",
     "bundleId": "865abba934ab99f466df816463de726b590e85e78732d342e366cdfd655fd71d",
     "experiment": {
       "caseId": "rain-pulse",
@@ -94,6 +94,10 @@
       "creditedFractionsMl": 0,
       "admittedRainMl": 16000,
       "excludedRainMl": 0,
+      "admittedSnowMl": 0,
+      "excludedSnowMl": 0,
+      "meltMl": 0,
+      "snowMl": 0,
       "otherInputsMl": 0,
       "springOutMl": 0,
       "seaOutMl": 0,

@@ -43,23 +43,25 @@ func (v WeatherRegion) Valid() bool {
 }
 
 // SeasonalCondition: Regional condition derived from rolling temperature and
-// moisture under the active weather law.
+// moisture under the active weather law. freezing means the rolling
+// temperature is below 0 C, whatever the moisture.
 type SeasonalCondition string
 
 const (
-	SeasonalConditionCoolDry SeasonalCondition = "cool_dry"
-	SeasonalConditionCoolWet SeasonalCondition = "cool_wet"
-	SeasonalConditionWarmDry SeasonalCondition = "warm_dry"
-	SeasonalConditionWarmWet SeasonalCondition = "warm_wet"
+	SeasonalConditionCoolDry  SeasonalCondition = "cool_dry"
+	SeasonalConditionCoolWet  SeasonalCondition = "cool_wet"
+	SeasonalConditionWarmDry  SeasonalCondition = "warm_dry"
+	SeasonalConditionWarmWet  SeasonalCondition = "warm_wet"
+	SeasonalConditionFreezing SeasonalCondition = "freezing"
 )
 
 // SeasonalConditionValues lists every SeasonalCondition in schema order.
-var SeasonalConditionValues = []SeasonalCondition{SeasonalConditionCoolDry, SeasonalConditionCoolWet, SeasonalConditionWarmDry, SeasonalConditionWarmWet}
+var SeasonalConditionValues = []SeasonalCondition{SeasonalConditionCoolDry, SeasonalConditionCoolWet, SeasonalConditionWarmDry, SeasonalConditionWarmWet, SeasonalConditionFreezing}
 
 // Valid reports whether v is a declared SeasonalCondition.
 func (v SeasonalCondition) Valid() bool {
 	switch v {
-	case SeasonalConditionCoolDry, SeasonalConditionCoolWet, SeasonalConditionWarmDry, SeasonalConditionWarmWet:
+	case SeasonalConditionCoolDry, SeasonalConditionCoolWet, SeasonalConditionWarmDry, SeasonalConditionWarmWet, SeasonalConditionFreezing:
 		return true
 	}
 	return false

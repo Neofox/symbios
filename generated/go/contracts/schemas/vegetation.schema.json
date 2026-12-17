@@ -58,7 +58,8 @@
         "depth": { "type": "integer", "minimum": 1, "maximum": 64 },
         "height": { "type": "integer", "minimum": 1, "maximum": 80 },
         "rotation": { "$ref": "common.schema.json#/$defs/QuarterTurns" },
-        "products": { "type": "array", "maxItems": 8, "items": { "$ref": "#/$defs/PlantProduct" } }
+        "products": { "type": "array", "maxItems": 8, "items": { "$ref": "#/$defs/PlantProduct" } },
+        "bare": { "const": true, "description": "The plant's crown is leafless. Absent when it is not." }
       }
     },
     "PlantEdits": {
@@ -132,12 +133,27 @@
         "nutrientsPerDay": { "type": "integer", "minimum": 0, "maximum": 9007199254740991 }
       }
     },
+    "Dormancy": {
+      "title": "Dormancy",
+      "description": "Perennial dormancy traits, in deci-degrees Celsius, simulated milliseconds and permille. A plant hardens and goes dormant as the day length falls to enterDayLengthPermille of the longest day (0 means the species is never dormant) together with cooling to enterAtOrBelowDeciC. It wakes once the temperature has stayed at or above wakeAtOrAboveDeciC for wakeAfterMs. A dormant plant tolerates frost down to frostLimitDeciC and pays maintenancePermille of its maintenance.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["enterDayLengthPermille", "enterAtOrBelowDeciC", "wakeAtOrAboveDeciC", "wakeAfterMs", "frostLimitDeciC", "maintenancePermille"],
+      "properties": {
+        "enterDayLengthPermille": { "type": "integer", "minimum": 0, "maximum": 1000 },
+        "enterAtOrBelowDeciC": { "type": "integer", "minimum": -400, "maximum": 500 },
+        "wakeAtOrAboveDeciC": { "type": "integer", "minimum": -400, "maximum": 500 },
+        "wakeAfterMs": { "type": "integer", "minimum": 0, "maximum": 43200000 },
+        "frostLimitDeciC": { "type": "integer", "minimum": -400, "maximum": 500 },
+        "maintenancePermille": { "type": "integer", "minimum": 0, "maximum": 1000 }
+      }
+    },
     "SpeciesProfile": {
       "title": "SpeciesProfile",
       "description": "Six ordered stages from seed through withered. Rates per manifest day. Viability and seed-stage germination time use simulated milliseconds.",
       "type": "object",
       "additionalProperties": false,
-      "required": ["slug", "allowedSoils", "stages", "reproductiveMode", "dispersalRadius", "windBiasPermille", "seedsPerRelease", "viabilityMs", "maxAgeMs", "stressToleranceMs", "floodDepthMm", "floodGraceMs", "decayMs", "productionPerDay", "maintenancePerDay", "seedMass", "seedNutrients", "yields"],
+      "required": ["slug", "allowedSoils", "stages", "reproductiveMode", "dispersalRadius", "windBiasPermille", "seedsPerRelease", "viabilityMs", "maxAgeMs", "stressToleranceMs", "floodDepthMm", "floodGraceMs", "decayMs", "productionPerDay", "maintenancePerDay", "seedMass", "seedNutrients", "yields", "dormancy", "deciduous", "bareShadePermille", "lightIndependent"],
       "properties": {
         "slug": { "$ref": "common.schema.json#/$defs/Slug" },
         "allowedSoils": { "type": "array", "minItems": 1, "maxItems": 256, "items": { "$ref": "world-manifest.schema.json#/$defs/BlockMaterialSlug" } },
@@ -156,6 +172,10 @@
         "maintenancePerDay": { "type": "integer", "minimum": 0, "maximum": 9007199254740991 },
         "seedMass": { "type": "integer", "minimum": 1, "maximum": 9007199254740991 },
         "seedNutrients": { "type": "integer", "minimum": 0, "maximum": 9007199254740991 },
+        "dormancy": { "$ref": "#/$defs/Dormancy" },
+        "deciduous": { "type": "boolean", "description": "The species drops its foliage in dormancy and shows bare." },
+        "bareShadePermille": { "type": "integer", "minimum": 0, "maximum": 1000, "description": "Share of its full shade a leafless crown still casts." },
+        "lightIndependent": { "type": "boolean", "description": "The species grows without light, as fungi do." },
         "yields": { "type": "array", "maxItems": 8, "items": { "$ref": "#/$defs/PlantYield" } }
       }
     },

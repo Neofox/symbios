@@ -331,8 +331,11 @@ func (LabCheckpointRef) SchemaName() string { return "LabCheckpointRef" }
 
 // LabWaterBudget: Volumes in mL. Opening and final stores are absolute.
 // Transfers accumulate positive amounts in their named direction. Spring
-// outflow is signed. Pending water is included in film. Residual is measured
-// change minus net external inputs.
+// outflow is signed. Pending water is included in film. Snow is a water stock:
+// snowMl is the snowpack and snow on finite ice, admittedSnowMl and
+// excludedSnowMl accumulate snowfall as admittedRainMl and excludedRainMl do,
+// and meltMl accumulates meltwater returned to surface film or to its body.
+// Residual is measured change minus net external inputs.
 type LabWaterBudget struct {
 	OpeningCarriedMl      int64 `json:"openingCarriedMl"`
 	CarriedMl             int64 `json:"carriedMl"`
@@ -348,6 +351,10 @@ type LabWaterBudget struct {
 	CreditedFractionsMl   int64 `json:"creditedFractionsMl"`
 	AdmittedRainMl        int64 `json:"admittedRainMl"`
 	ExcludedRainMl        int64 `json:"excludedRainMl"`
+	AdmittedSnowMl        int64 `json:"admittedSnowMl"`
+	ExcludedSnowMl        int64 `json:"excludedSnowMl"`
+	MeltMl                int64 `json:"meltMl"`
+	SnowMl                int64 `json:"snowMl"`
 	OtherInputsMl         int64 `json:"otherInputsMl"`
 	SpringOutMl           int64 `json:"springOutMl"`
 	SeaOutMl              int64 `json:"seaOutMl"`

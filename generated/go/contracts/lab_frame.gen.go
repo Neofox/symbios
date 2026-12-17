@@ -210,6 +210,10 @@ type LabSoil struct {
 	MoisturePermille int64 `json:"moisturePermille"`
 	TemperatureDeciC int64 `json:"temperatureDeciC"`
 	Nutrients        int64 `json:"nutrients"`
+	// SnowMm: Snowpack on the supporting bed in millimetres of water equivalent.
+	SnowMm int64 `json:"snowMm"`
+	// Frozen: The zone's soil temperature is at or below 0 C.
+	Frozen bool `json:"frozen"`
 }
 
 // SchemaName returns the contract name used for validation.

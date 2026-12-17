@@ -929,7 +929,7 @@ export const DecisionProposalFixtures: Readonly<Record<string, T.DecisionProposa
 export const DecisionRequestFixtures: Readonly<Record<string, T.DecisionRequest>> = {
   "deliberation-with-budget": {
     "requestId": "req_01jf8z6tzz0a1b2c3d4e5f6g7h",
-    "protocolVersion": "9.0.0",
+    "protocolVersion": "9.1.0",
     "worldId": "wld_island",
     "creatureId": "ent_000001",
     "mode": "deliberation",
@@ -1206,7 +1206,7 @@ export const DecisionRequestFixtures: Readonly<Record<string, T.DecisionRequest>
   },
   "rule-based-no-budget": {
     "requestId": "req_01jf8z6tzz0a1b2c3d4e5f6g7j",
-    "protocolVersion": "9.0.0",
+    "protocolVersion": "9.1.0",
     "worldId": "wld_island",
     "creatureId": "ent_000001",
     "mode": "deliberation",
@@ -2148,7 +2148,9 @@ export const LabFrameFixtures: Readonly<Record<string, T.LabFrame>> = {
           "capacityMl": 400000,
           "moisturePermille": 500,
           "temperatureDeciC": -9,
-          "nutrients": 1600
+          "nutrients": 1600,
+          "snowMm": 0,
+          "frozen": false
         },
         "groundwaterMl": 150000,
         "lightPermille": 400,
@@ -2188,7 +2190,9 @@ export const LabFrameFixtures: Readonly<Record<string, T.LabFrame>> = {
           "capacityMl": 400000,
           "moisturePermille": 500,
           "temperatureDeciC": -9,
-          "nutrients": 1600
+          "nutrients": 1600,
+          "snowMm": 0,
+          "frozen": false
         },
         "groundwaterMl": 150000,
         "lightPermille": 400,
@@ -2263,7 +2267,7 @@ export const LabFrameFixtures: Readonly<Record<string, T.LabFrame>> = {
 
 export const LabReportFixtures: Readonly<Record<string, T.LabReport>> = {
   "rain-pulse": {
-    "protocolVersion": "9.0.0",
+    "protocolVersion": "9.1.0",
     "bundleId": "865abba934ab99f466df816463de726b590e85e78732d342e366cdfd655fd71d",
     "experiment": {
       "caseId": "rain-pulse",
@@ -2355,6 +2359,10 @@ export const LabReportFixtures: Readonly<Record<string, T.LabReport>> = {
       "creditedFractionsMl": 0,
       "admittedRainMl": 16000,
       "excludedRainMl": 0,
+      "admittedSnowMl": 0,
+      "excludedSnowMl": 0,
+      "meltMl": 0,
+      "snowMl": 0,
       "otherInputsMl": 0,
       "springOutMl": 0,
       "seaOutMl": 0,
@@ -2413,7 +2421,7 @@ export const LabRequestFixtures: Readonly<Record<string, T.LabRequest>> = {
 export const LabStartFixtures: Readonly<Record<string, T.LabStart>> = {
   "plot": {
     "type": "lab_start",
-    "protocolVersion": "9.0.0",
+    "protocolVersion": "9.1.0",
     "bundleId": "865abba934ab99f466df816463de726b590e85e78732d342e366cdfd655fd71d",
     "experiment": {
       "caseId": "rain-pulse",
@@ -2425,7 +2433,7 @@ export const LabStartFixtures: Readonly<Record<string, T.LabStart>> = {
       "z": 7
     },
     "manifest": {
-      "protocolVersion": "9.0.0",
+      "protocolVersion": "9.1.0",
       "worldId": "wld_test",
       "name": "Lab plot",
       "seed": 20261207,
@@ -2552,7 +2560,32 @@ export const LabStartFixtures: Readonly<Record<string, T.LabStart>> = {
         "yearLengthDays": 60,
         "axialTiltDegrees": 25,
         "latitudeDegrees": 40,
-        "regionLayout": "quadrants"
+        "regionLayout": "quadrants",
+        "temperature": {
+          "mean": 130,
+          "seasonal": 360,
+          "daylight": 75,
+          "harmonics": []
+        },
+        "humidity": {
+          "mean": 690,
+          "seasonal": -180,
+          "daylight": -100,
+          "harmonics": []
+        },
+        "winter": {
+          "enabled": false,
+          "snowAtOrBelowDeciC": 0,
+          "meltMmPerDegreeDay": 4,
+          "meltMmPerSunDay": 6,
+          "insulationMm": 20,
+          "coverDustingMm": 2,
+          "coverDeepMm": 20,
+          "iceFreezeAtOrBelowDeciC": -20,
+          "iceThawAboveDeciC": 10,
+          "iceFreezeAfterMs": 43200000,
+          "iceThawAfterMs": 21600000
+        }
       },
       "soil": {
         "profiles": [
@@ -5222,7 +5255,7 @@ export const StreamMessageFixtures: Readonly<Record<string, T.StreamMessage>> = 
   },
   "hello": {
     "type": "hello",
-    "protocolVersion": "9.0.0",
+    "protocolVersion": "9.1.0",
     "worldId": "wld_island",
     "epoch": "ep_01jf8yzz7q3m2w4k6t8v0b2n4p",
     "serverUnixMillis": 1796637600000,
@@ -5510,6 +5543,39 @@ export const WorldEventFixtures: Readonly<Record<string, T.WorldEvent>> = {
       }
     }
   },
+  "blocks-changed-ice": {
+    "seq": 12,
+    "worldId": "wld_island",
+    "tick": 135,
+    "simMillis": 13500,
+    "wallUnixMillis": 1796637601500,
+    "subjectIds": [],
+    "payload": {
+      "type": "blocks_changed",
+      "cause": "ice",
+      "changes": [],
+      "chunks": [],
+      "scenery": [],
+      "water": {
+        "bodies": [
+          {
+            "id": "wb_pond",
+            "kind": "pool",
+            "anchor": {
+              "x": 273,
+              "y": 18,
+              "z": 237
+            },
+            "levelMm": 9000,
+            "volumeLiters": 125000,
+            "falls": [],
+            "frozen": true
+          }
+        ],
+        "removed": []
+      }
+    }
+  },
   "inspection": {
     "seq": 125,
     "worldId": "wld_island",
@@ -5577,6 +5643,34 @@ export const WorldEventFixtures: Readonly<Record<string, T.WorldEvent>> = {
       "level": 0.09
     }
   },
+  "snow-cover-changed": {
+    "seq": 11,
+    "worldId": "wld_island",
+    "tick": 130,
+    "simMillis": 13000,
+    "wallUnixMillis": 1796637601000,
+    "subjectIds": [],
+    "payload": {
+      "type": "snow_cover_changed",
+      "patches": [
+        {
+          "x": 8,
+          "z": 12,
+          "level": 1
+        },
+        {
+          "x": 12,
+          "z": 12,
+          "level": 2
+        },
+        {
+          "x": 8,
+          "z": 16,
+          "level": 0
+        }
+      ]
+    }
+  },
   "station-ready": {
     "seq": 120,
     "worldId": "wld_island",
@@ -5630,7 +5724,7 @@ export const WorldEventFixtures: Readonly<Record<string, T.WorldEvent>> = {
 
 export const WorldManifestFixtures: Readonly<Record<string, T.WorldManifest>> = {
   "island": {
-    "protocolVersion": "9.0.0",
+    "protocolVersion": "9.1.0",
     "worldId": "wld_island",
     "name": "Genesis Island",
     "seed": 20261207,
@@ -5644,7 +5738,32 @@ export const WorldManifestFixtures: Readonly<Record<string, T.WorldManifest>> = 
       "yearLengthDays": 60,
       "axialTiltDegrees": 25,
       "latitudeDegrees": 40,
-      "regionLayout": "quadrants"
+      "regionLayout": "quadrants",
+      "temperature": {
+        "mean": 130,
+        "seasonal": 360,
+        "daylight": 75,
+        "harmonics": []
+      },
+      "humidity": {
+        "mean": 690,
+        "seasonal": -180,
+        "daylight": -100,
+        "harmonics": []
+      },
+      "winter": {
+        "enabled": false,
+        "snowAtOrBelowDeciC": 0,
+        "meltMmPerDegreeDay": 4,
+        "meltMmPerSunDay": 6,
+        "insulationMm": 20,
+        "coverDustingMm": 2,
+        "coverDeepMm": 20,
+        "iceFreezeAtOrBelowDeciC": -20,
+        "iceThawAboveDeciC": 10,
+        "iceFreezeAfterMs": 43200000,
+        "iceThawAfterMs": 21600000
+      }
     },
     "geology": {
       "seed": 20261214,
@@ -6535,6 +6654,17 @@ export const WorldManifestFixtures: Readonly<Record<string, T.WorldManifest>> = 
           "maintenancePerDay": 1,
           "seedMass": 2,
           "seedNutrients": 1,
+          "dormancy": {
+            "enterDayLengthPermille": 0,
+            "enterAtOrBelowDeciC": 0,
+            "wakeAtOrAboveDeciC": 0,
+            "wakeAfterMs": 0,
+            "frostLimitDeciC": 0,
+            "maintenancePermille": 0
+          },
+          "deciduous": false,
+          "bareShadePermille": 0,
+          "lightIndependent": false,
           "yields": [
             {
               "itemType": "seed.carrot",
@@ -6710,6 +6840,17 @@ export const WorldManifestFixtures: Readonly<Record<string, T.WorldManifest>> = 
           "maintenancePerDay": 1,
           "seedMass": 2,
           "seedNutrients": 1,
+          "dormancy": {
+            "enterDayLengthPermille": 0,
+            "enterAtOrBelowDeciC": 0,
+            "wakeAtOrAboveDeciC": 0,
+            "wakeAfterMs": 0,
+            "frostLimitDeciC": 0,
+            "maintenancePermille": 0
+          },
+          "deciduous": false,
+          "bareShadePermille": 0,
+          "lightIndependent": false,
           "yields": [
             {
               "itemType": "food.berry",
@@ -6897,6 +7038,17 @@ export const WorldManifestFixtures: Readonly<Record<string, T.WorldManifest>> = 
           "maintenancePerDay": 1,
           "seedMass": 2,
           "seedNutrients": 1,
+          "dormancy": {
+            "enterDayLengthPermille": 0,
+            "enterAtOrBelowDeciC": 0,
+            "wakeAtOrAboveDeciC": 0,
+            "wakeAfterMs": 0,
+            "frostLimitDeciC": 0,
+            "maintenancePermille": 0
+          },
+          "deciduous": false,
+          "bareShadePermille": 0,
+          "lightIndependent": false,
           "yields": [
             {
               "itemType": "material.twig",
@@ -7161,6 +7313,17 @@ export const WorldManifestFixtures: Readonly<Record<string, T.WorldManifest>> = 
           "maintenancePerDay": 1,
           "seedMass": 2,
           "seedNutrients": 1,
+          "dormancy": {
+            "enterDayLengthPermille": 0,
+            "enterAtOrBelowDeciC": 0,
+            "wakeAtOrAboveDeciC": 0,
+            "wakeAfterMs": 0,
+            "frostLimitDeciC": 0,
+            "maintenancePermille": 0
+          },
+          "deciduous": false,
+          "bareShadePermille": 0,
+          "lightIndependent": false,
           "yields": [
             {
               "itemType": "material.reed",
@@ -7391,6 +7554,17 @@ export const WorldManifestFixtures: Readonly<Record<string, T.WorldManifest>> = 
           "maintenancePerDay": 1,
           "seedMass": 2,
           "seedNutrients": 1,
+          "dormancy": {
+            "enterDayLengthPermille": 0,
+            "enterAtOrBelowDeciC": 0,
+            "wakeAtOrAboveDeciC": 0,
+            "wakeAfterMs": 0,
+            "frostLimitDeciC": 0,
+            "maintenancePermille": 0
+          },
+          "deciduous": false,
+          "bareShadePermille": 0,
+          "lightIndependent": false,
           "yields": [
             {
               "itemType": "material.sapling",
@@ -7652,6 +7826,17 @@ export const WorldManifestFixtures: Readonly<Record<string, T.WorldManifest>> = 
           "maintenancePerDay": 1,
           "seedMass": 2,
           "seedNutrients": 1,
+          "dormancy": {
+            "enterDayLengthPermille": 0,
+            "enterAtOrBelowDeciC": 0,
+            "wakeAtOrAboveDeciC": 0,
+            "wakeAfterMs": 0,
+            "frostLimitDeciC": 0,
+            "maintenancePermille": 0
+          },
+          "deciduous": false,
+          "bareShadePermille": 0,
+          "lightIndependent": false,
           "yields": [
             {
               "itemType": "material.sapling",
@@ -7900,6 +8085,17 @@ export const WorldManifestFixtures: Readonly<Record<string, T.WorldManifest>> = 
           "maintenancePerDay": 1,
           "seedMass": 2,
           "seedNutrients": 1,
+          "dormancy": {
+            "enterDayLengthPermille": 0,
+            "enterAtOrBelowDeciC": 0,
+            "wakeAtOrAboveDeciC": 0,
+            "wakeAfterMs": 0,
+            "frostLimitDeciC": 0,
+            "maintenancePermille": 0
+          },
+          "deciduous": false,
+          "bareShadePermille": 0,
+          "lightIndependent": false,
           "yields": [
             {
               "itemType": "material.sapling",
@@ -8131,6 +8327,17 @@ export const WorldManifestFixtures: Readonly<Record<string, T.WorldManifest>> = 
           "maintenancePerDay": 1,
           "seedMass": 2,
           "seedNutrients": 1,
+          "dormancy": {
+            "enterDayLengthPermille": 0,
+            "enterAtOrBelowDeciC": 0,
+            "wakeAtOrAboveDeciC": 0,
+            "wakeAfterMs": 0,
+            "frostLimitDeciC": 0,
+            "maintenancePermille": 0
+          },
+          "deciduous": false,
+          "bareShadePermille": 0,
+          "lightIndependent": false,
           "yields": [
             {
               "itemType": "material.sapling",
@@ -8369,6 +8576,17 @@ export const WorldManifestFixtures: Readonly<Record<string, T.WorldManifest>> = 
           "maintenancePerDay": 1,
           "seedMass": 2,
           "seedNutrients": 1,
+          "dormancy": {
+            "enterDayLengthPermille": 0,
+            "enterAtOrBelowDeciC": 0,
+            "wakeAtOrAboveDeciC": 0,
+            "wakeAfterMs": 0,
+            "frostLimitDeciC": 0,
+            "maintenancePermille": 0
+          },
+          "deciduous": false,
+          "bareShadePermille": 0,
+          "lightIndependent": false,
           "yields": [
             {
               "itemType": "material.sapling",
@@ -8611,6 +8829,17 @@ export const WorldManifestFixtures: Readonly<Record<string, T.WorldManifest>> = 
           "maintenancePerDay": 1,
           "seedMass": 2,
           "seedNutrients": 1,
+          "dormancy": {
+            "enterDayLengthPermille": 0,
+            "enterAtOrBelowDeciC": 0,
+            "wakeAtOrAboveDeciC": 0,
+            "wakeAfterMs": 0,
+            "frostLimitDeciC": 0,
+            "maintenancePermille": 0
+          },
+          "deciduous": false,
+          "bareShadePermille": 0,
+          "lightIndependent": false,
           "yields": [
             {
               "itemType": "seed.flax",
@@ -8816,6 +9045,17 @@ export const WorldManifestFixtures: Readonly<Record<string, T.WorldManifest>> = 
           "maintenancePerDay": 1,
           "seedMass": 2,
           "seedNutrients": 1,
+          "dormancy": {
+            "enterDayLengthPermille": 0,
+            "enterAtOrBelowDeciC": 0,
+            "wakeAtOrAboveDeciC": 0,
+            "wakeAfterMs": 0,
+            "frostLimitDeciC": 0,
+            "maintenancePermille": 0
+          },
+          "deciduous": false,
+          "bareShadePermille": 0,
+          "lightIndependent": false,
           "yields": [
             {
               "itemType": "seed.wheat",
@@ -9021,6 +9261,17 @@ export const WorldManifestFixtures: Readonly<Record<string, T.WorldManifest>> = 
           "maintenancePerDay": 1,
           "seedMass": 2,
           "seedNutrients": 1,
+          "dormancy": {
+            "enterDayLengthPermille": 0,
+            "enterAtOrBelowDeciC": 0,
+            "wakeAtOrAboveDeciC": 0,
+            "wakeAfterMs": 0,
+            "frostLimitDeciC": 0,
+            "maintenancePermille": 0
+          },
+          "deciduous": false,
+          "bareShadePermille": 0,
+          "lightIndependent": false,
           "yields": [
             {
               "itemType": "material.herb",
@@ -9225,6 +9476,17 @@ export const WorldManifestFixtures: Readonly<Record<string, T.WorldManifest>> = 
           "maintenancePerDay": 1,
           "seedMass": 2,
           "seedNutrients": 1,
+          "dormancy": {
+            "enterDayLengthPermille": 0,
+            "enterAtOrBelowDeciC": 0,
+            "wakeAtOrAboveDeciC": 0,
+            "wakeAfterMs": 0,
+            "frostLimitDeciC": 0,
+            "maintenancePermille": 0
+          },
+          "deciduous": false,
+          "bareShadePermille": 0,
+          "lightIndependent": false,
           "yields": [
             {
               "itemType": "material.mushroom",
@@ -12604,7 +12866,7 @@ export const WorldManifestFixtures: Readonly<Record<string, T.WorldManifest>> = 
 
 export const WorldSnapshotFixtures: Readonly<Record<string, T.WorldSnapshot>> = {
   "island-midmorning": {
-    "protocolVersion": "9.0.0",
+    "protocolVersion": "9.1.0",
     "worldId": "wld_island",
     "epoch": "ep_01jf8yzz7q3m2w4k6t8v0b2n4p",
     "revision": 100,
@@ -12875,7 +13137,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
   "breach-the-lake": [
     {
       "type": "hello",
-      "protocolVersion": "9.0.0",
+      "protocolVersion": "9.1.0",
       "worldId": "wld_island",
       "epoch": "ep_01jf8yzz7q3m2w4k6t8v0b2n4p",
       "serverUnixMillis": 1796637600000,
@@ -12886,7 +13148,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
     {
       "type": "snapshot",
       "snapshot": {
-        "protocolVersion": "9.0.0",
+        "protocolVersion": "9.1.0",
         "worldId": "wld_island",
         "epoch": "ep_01jf8yzz7q3m2w4k6t8v0b2n4p",
         "revision": 100,
@@ -13970,7 +14232,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
   "build-a-wall": [
     {
       "type": "hello",
-      "protocolVersion": "9.0.0",
+      "protocolVersion": "9.1.0",
       "worldId": "wld_island",
       "epoch": "ep_01jf8yzz7q3m2w4k6t8v0b2n4p",
       "serverUnixMillis": 1796637600000,
@@ -13981,7 +14243,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
     {
       "type": "snapshot",
       "snapshot": {
-        "protocolVersion": "9.0.0",
+        "protocolVersion": "9.1.0",
         "worldId": "wld_island",
         "epoch": "ep_01jf8yzz7q3m2w4k6t8v0b2n4p",
         "revision": 100,
@@ -14516,7 +14778,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
   "dig-a-hole": [
     {
       "type": "hello",
-      "protocolVersion": "9.0.0",
+      "protocolVersion": "9.1.0",
       "worldId": "wld_island",
       "epoch": "ep_01jf8yzz7q3m2w4k6t8v0b2n4p",
       "serverUnixMillis": 1796637600000,
@@ -14527,7 +14789,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
     {
       "type": "snapshot",
       "snapshot": {
-        "protocolVersion": "9.0.0",
+        "protocolVersion": "9.1.0",
         "worldId": "wld_island",
         "epoch": "ep_01jf8yzz7q3m2w4k6t8v0b2n4p",
         "revision": 100,
@@ -15062,7 +15324,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
   "epoch-change": [
     {
       "type": "hello",
-      "protocolVersion": "9.0.0",
+      "protocolVersion": "9.1.0",
       "worldId": "wld_island",
       "epoch": "ep_01jf8yzz7q3m2w4k6t8v0b2n4p",
       "serverUnixMillis": 1796637600000,
@@ -15073,7 +15335,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
     {
       "type": "snapshot",
       "snapshot": {
-        "protocolVersion": "9.0.0",
+        "protocolVersion": "9.1.0",
         "worldId": "wld_island",
         "epoch": "ep_01jf8yzz7q3m2w4k6t8v0b2n4p",
         "revision": 100,
@@ -15323,7 +15585,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
     },
     {
       "type": "hello",
-      "protocolVersion": "9.0.0",
+      "protocolVersion": "9.1.0",
       "worldId": "wld_island",
       "epoch": "ep_01jf9a0b1c2d3e4f5g6h7j8k9m",
       "serverUnixMillis": 1796637600000,
@@ -15368,7 +15630,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
   "island-walk": [
     {
       "type": "hello",
-      "protocolVersion": "9.0.0",
+      "protocolVersion": "9.1.0",
       "worldId": "wld_island",
       "epoch": "ep_01jf8yzz7q3m2w4k6t8v0b2n4p",
       "serverUnixMillis": 1796637600000,
@@ -15379,7 +15641,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
     {
       "type": "snapshot",
       "snapshot": {
-        "protocolVersion": "9.0.0",
+        "protocolVersion": "9.1.0",
         "worldId": "wld_island",
         "epoch": "ep_01jf8yzz7q3m2w4k6t8v0b2n4p",
         "revision": 100,
@@ -15865,7 +16127,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
   "revision-gap": [
     {
       "type": "hello",
-      "protocolVersion": "9.0.0",
+      "protocolVersion": "9.1.0",
       "worldId": "wld_island",
       "epoch": "ep_01jf8yzz7q3m2w4k6t8v0b2n4p",
       "serverUnixMillis": 1796637600000,
@@ -15876,7 +16138,7 @@ export const streamFixtures: Readonly<Record<string, readonly T.StreamMessage[]>
     {
       "type": "snapshot",
       "snapshot": {
-        "protocolVersion": "9.0.0",
+        "protocolVersion": "9.1.0",
         "worldId": "wld_island",
         "epoch": "ep_01jf8yzz7q3m2w4k6t8v0b2n4p",
         "revision": 100,

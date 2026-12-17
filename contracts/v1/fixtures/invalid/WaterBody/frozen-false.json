@@ -1,0 +1,13 @@
+{
+  "description": "frozen is present only when true.",
+  "expectPath": "/frozen",
+  "data": {
+    "id": "wb_pond",
+    "kind": "pool",
+    "anchor": { "x": 1, "y": 1, "z": 1 },
+    "levelMm": 100,
+    "volumeLiters": 125,
+    "falls": [],
+    "frozen": false
+  }
+}

@@ -30,7 +30,7 @@ func flatInputs(size int) (contracts.WorldManifest, contracts.AssetManifest) {
 	m := contracts.WorldManifest{
 		ProtocolVersion: contracts.CurrentProtocolVersion, WorldID: "wld_test",
 		Clock:      contracts.ClockRules{StepMillis: 100, BioStepMillis: 1000, DayLengthMillis: 86400000},
-		Climate:    contracts.ClimateRules{YearLengthDays: 60, LatitudeDegrees: 40, AxialTiltDegrees: 25, RegionLayout: contracts.WeatherRegionLayoutQuadrants},
+		Climate:    law1Climate(60, 40, 25),
 		Vegetation: contracts.VegetationConfig{Species: []contracts.SpeciesProfile{}, Founders: []contracts.PlantFounder{}, SeedLots: []contracts.SeedLot{}},
 		Soil:       contracts.SoilRules{Profiles: []contracts.SoilProfile{}},
 		Blocks:     bt.Rules(size, size, size), AssetManifestVersion: "test",

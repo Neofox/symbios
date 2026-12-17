@@ -1,0 +1,16 @@
+{
+  "seq": 11,
+  "worldId": "wld_island",
+  "tick": 130,
+  "simMillis": 13000,
+  "wallUnixMillis": 1796637601000,
+  "subjectIds": [],
+  "payload": {
+    "type": "snow_cover_changed",
+    "patches": [
+      { "x": 8, "z": 12, "level": 1 },
+      { "x": 12, "z": 12, "level": 2 },
+      { "x": 8, "z": 16, "level": 0 }
+    ]
+  }
+}

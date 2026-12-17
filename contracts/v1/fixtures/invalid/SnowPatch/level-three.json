@@ -1,0 +1,5 @@
+{
+  "description": "Snow cover has levels 0 to 2.",
+  "expectPath": "/level",
+  "data": { "x": 8, "z": 12, "level": 3 }
+}

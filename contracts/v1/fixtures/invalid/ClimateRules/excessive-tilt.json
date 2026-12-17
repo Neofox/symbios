@@ -5,6 +5,31 @@
     "yearLengthDays": 60,
     "axialTiltDegrees": 91,
     "latitudeDegrees": 40,
-    "regionLayout": "quadrants"
+    "regionLayout": "quadrants",
+    "temperature": {
+      "mean": 130,
+      "seasonal": 360,
+      "daylight": 75,
+      "harmonics": []
+    },
+    "humidity": {
+      "mean": 690,
+      "seasonal": -180,
+      "daylight": -100,
+      "harmonics": []
+    },
+    "winter": {
+      "enabled": false,
+      "snowAtOrBelowDeciC": 0,
+      "meltMmPerDegreeDay": 4,
+      "meltMmPerSunDay": 6,
+      "insulationMm": 20,
+      "coverDustingMm": 2,
+      "coverDeepMm": 20,
+      "iceFreezeAtOrBelowDeciC": -20,
+      "iceThawAboveDeciC": 10,
+      "iceFreezeAfterMs": 43200000,
+      "iceThawAfterMs": 21600000
+    }
   }
 }

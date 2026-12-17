@@ -21,12 +21,15 @@ type BlockWorld struct {
 	Volume      BlockVolumeSpec `json:"volume"`
 	// Materials: The material table. A material's index is its position; index 0
 	// is air.
-	Materials   []BlockMaterialSlug `json:"materials"`
-	Chunks      []BlockChunk        `json:"chunks"`
-	Water       []WaterBody         `json:"water"`
-	Props       []StaticProp        `json:"props"`
-	Plants      []PublicPlant       `json:"plants"`
-	ScatterSeed int64               `json:"scatterSeed"`
+	Materials []BlockMaterialSlug `json:"materials"`
+	Chunks    []BlockChunk        `json:"chunks"`
+	Water     []WaterBody         `json:"water"`
+	Props     []StaticProp        `json:"props"`
+	Plants    []PublicPlant       `json:"plants"`
+	// Snow cover of the world's columns, sorted by z then x. Absent when no column
+	// has snow.
+	Snow        []SnowColumn `json:"snow,omitzero"`
+	ScatterSeed int64        `json:"scatterSeed"`
 	// Fingerprint: World fingerprint (ADR 0015).
 	Fingerprint string `json:"fingerprint"`
 }
@@ -62,6 +65,31 @@ type BlockChunk struct {
 
 // SchemaName returns the contract name used for validation.
 func (BlockChunk) SchemaName() string { return "BlockChunk" }
+
+// SnowPatch: The snow cover level of one 4 by 4 column patch: x and z are
+// local block columns, multiples of 4 inside the volume. Level 0 is bare, 1 a
+// dusting and 2 deep snow. A snow_cover_changed event lists the patches whose
+// level changed.
+type SnowPatch struct {
+	X     int64 `json:"x"`
+	Z     int64 `json:"z"`
+	Level int64 `json:"level"`
+}
+
+// SchemaName returns the contract name used for validation.
+func (SnowPatch) SchemaName() string { return "SnowPatch" }
+
+// SnowColumn: A snow patch of the block world download: the same fields as
+// SnowPatch, but only snowy patches are listed, so level is 1 (dusting) or 2
+// (deep).
+type SnowColumn struct {
+	X     int64 `json:"x"`
+	Z     int64 `json:"z"`
+	Level int64 `json:"level"`
+}
+
+// SchemaName returns the contract name used for validation.
+func (SnowColumn) SchemaName() string { return "SnowColumn" }
 
 // WaterBodyID: Identifier of a water body: wb_ then lowercase letters, digits
 // and underscores.
@@ -111,6 +139,8 @@ type WaterBody struct {
 	// component of the anchor and of every seed flooded together. Ascending by
 	// volume cell index and unique; absent when empty.
 	Pending []BlockPos `json:"pending,omitzero"`
+	// Frozen: The body is frozen. Absent when it is not.
+	Frozen *bool `json:"frozen,omitzero"`
 }
 
 // SchemaName returns the contract name used for validation.

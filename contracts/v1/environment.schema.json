@@ -32,9 +32,9 @@
     },
     "SeasonalCondition": {
       "title": "SeasonalCondition",
-      "description": "Regional condition derived from rolling temperature and moisture under the active weather law.",
+      "description": "Regional condition derived from rolling temperature and moisture under the active weather law. freezing means the rolling temperature is below 0 C, whatever the moisture.",
       "type": "string",
-      "enum": ["cool_dry", "cool_wet", "warm_dry", "warm_wet"]
+      "enum": ["cool_dry", "cool_wet", "warm_dry", "warm_wet", "freezing"]
     },
     "EnvironmentVariable": {
       "title": "EnvironmentVariable",

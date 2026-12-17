@@ -1182,6 +1182,15 @@ export const schemaDocuments: Readonly<Record<string, object>> = {
           "$ref": "vegetation.schema.json#/$defs/PublicPlant"
         }
       },
+      "snow": {
+        "type": "array",
+        "minItems": 1,
+        "maxItems": 16384,
+        "items": {
+          "$ref": "#/$defs/SnowColumn"
+        },
+        "description": "Snow cover of the world's columns, sorted by z then x. Absent when no column has snow."
+      },
       "scatterSeed": {
         "type": "integer",
         "minimum": 0,
@@ -1247,6 +1256,62 @@ export const schemaDocuments: Readonly<Record<string, object>> = {
           "wet": {
             "type": "string",
             "maxLength": 21848
+          }
+        }
+      },
+      "SnowPatch": {
+        "title": "SnowPatch",
+        "description": "The snow cover level of one 4 by 4 column patch: x and z are local block columns, multiples of 4 inside the volume. Level 0 is bare, 1 a dusting and 2 deep snow. A snow_cover_changed event lists the patches whose level changed.",
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "x",
+          "z",
+          "level"
+        ],
+        "properties": {
+          "x": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 4095
+          },
+          "z": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 4095
+          },
+          "level": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 2
+          }
+        }
+      },
+      "SnowColumn": {
+        "title": "SnowColumn",
+        "description": "A snow patch of the block world download: the same fields as SnowPatch, but only snowy patches are listed, so level is 1 (dusting) or 2 (deep).",
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "x",
+          "z",
+          "level"
+        ],
+        "properties": {
+          "x": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 4095
+          },
+          "z": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 4095
+          },
+          "level": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 2
           }
         }
       },
@@ -1320,6 +1385,10 @@ export const schemaDocuments: Readonly<Record<string, object>> = {
               "$ref": "common.schema.json#/$defs/BlockPos"
             },
             "description": "Seeds of a split that is still being resolved: cells of the body's liquid that may no longer be connected to anchor. The region is the component of the anchor and of every seed flooded together. Ascending by volume cell index and unique; absent when empty."
+          },
+          "frozen": {
+            "const": true,
+            "description": "The body is frozen. Absent when it is not."
           }
         }
       },
@@ -3904,13 +3973,14 @@ export const schemaDocuments: Readonly<Record<string, object>> = {
       },
       "SeasonalCondition": {
         "title": "SeasonalCondition",
-        "description": "Regional condition derived from rolling temperature and moisture under the active weather law.",
+        "description": "Regional condition derived from rolling temperature and moisture under the active weather law. freezing means the rolling temperature is below 0 C, whatever the moisture.",
         "type": "string",
         "enum": [
           "cool_dry",
           "cool_wet",
           "warm_dry",
-          "warm_wet"
+          "warm_wet",
+          "freezing"
         ]
       },
       "EnvironmentVariable": {
@@ -4762,7 +4832,9 @@ export const schemaDocuments: Readonly<Record<string, object>> = {
           "capacityMl",
           "moisturePermille",
           "temperatureDeciC",
-          "nutrients"
+          "nutrients",
+          "snowMm",
+          "frozen"
         ],
         "properties": {
           "waterMl": {
@@ -4789,6 +4861,16 @@ export const schemaDocuments: Readonly<Record<string, object>> = {
             "type": "integer",
             "minimum": 0,
             "maximum": 9007199254740991
+          },
+          "snowMm": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991,
+            "description": "Snowpack on the supporting bed in millimetres of water equivalent."
+          },
+          "frozen": {
+            "type": "boolean",
+            "description": "The zone's soil temperature is at or below 0 C."
           }
         }
       },
@@ -4923,7 +5005,7 @@ export const schemaDocuments: Readonly<Record<string, object>> = {
     "properties": {
       "protocolVersion": {
         "$ref": "common.schema.json#/$defs/ProtocolVersion",
-        "pattern": "^9\\.0\\.0$"
+        "pattern": "^9\\.1\\.0$"
       },
       "bundleId": {
         "$ref": "lab-start.schema.json#/$defs/LabDigest"
@@ -5946,7 +6028,7 @@ export const schemaDocuments: Readonly<Record<string, object>> = {
       },
       "LabWaterBudget": {
         "title": "LabWaterBudget",
-        "description": "Volumes in mL. Opening and final stores are absolute. Transfers accumulate positive amounts in their named direction. Spring outflow is signed. Pending water is included in film. Residual is measured change minus net external inputs.",
+        "description": "Volumes in mL. Opening and final stores are absolute. Transfers accumulate positive amounts in their named direction. Spring outflow is signed. Pending water is included in film. Snow is a water stock: snowMl is the snowpack and snow on finite ice, admittedSnowMl and excludedSnowMl accumulate snowfall as admittedRainMl and excludedRainMl do, and meltMl accumulates meltwater returned to surface film or to its body. Residual is measured change minus net external inputs.",
         "type": "object",
         "additionalProperties": false,
         "required": [
@@ -5964,6 +6046,10 @@ export const schemaDocuments: Readonly<Record<string, object>> = {
           "creditedFractionsMl",
           "admittedRainMl",
           "excludedRainMl",
+          "admittedSnowMl",
+          "excludedSnowMl",
+          "meltMl",
+          "snowMl",
           "otherInputsMl",
           "springOutMl",
           "seaOutMl",
@@ -6053,6 +6139,26 @@ export const schemaDocuments: Readonly<Record<string, object>> = {
             "maximum": 9007199254740991
           },
           "excludedRainMl": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "admittedSnowMl": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "excludedSnowMl": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "meltMl": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "snowMl": {
             "type": "integer",
             "minimum": 0,
             "maximum": 9007199254740991
@@ -6287,7 +6393,7 @@ export const schemaDocuments: Readonly<Record<string, object>> = {
       },
       "protocolVersion": {
         "$ref": "common.schema.json#/$defs/ProtocolVersion",
-        "pattern": "^9\\.0\\.0$"
+        "pattern": "^9\\.1\\.0$"
       },
       "bundleId": {
         "$ref": "#/$defs/LabDigest"
@@ -6862,8 +6968,21 @@ export const schemaDocuments: Readonly<Record<string, object>> = {
           },
           "groundCondition": {
             "$ref": "#/$defs/GroundCondition"
+          },
+          "snowCover": {
+            "$ref": "#/$defs/SnowCover",
+            "description": "Snow lying on the block's column. Absent when bare."
           }
         }
+      },
+      "SnowCover": {
+        "title": "SnowCover",
+        "description": "Apparent snow cover of a visible column.",
+        "type": "string",
+        "enum": [
+          "dusting",
+          "deep"
+        ]
       },
       "GroundCondition": {
         "title": "GroundCondition",
@@ -6938,6 +7057,10 @@ export const schemaDocuments: Readonly<Record<string, object>> = {
             "type": "integer",
             "minimum": 1,
             "maximum": 5329
+          },
+          "frozen": {
+            "const": true,
+            "description": "The body is frozen. Absent when it is not."
           }
         }
       },
@@ -7484,6 +7607,10 @@ export const schemaDocuments: Readonly<Record<string, object>> = {
             "items": {
               "$ref": "#/$defs/PlantProduct"
             }
+          },
+          "bare": {
+            "const": true,
+            "description": "The plant's crown is leafless. Absent when it is not."
           }
         }
       },
@@ -7738,6 +7865,52 @@ export const schemaDocuments: Readonly<Record<string, object>> = {
           }
         }
       },
+      "Dormancy": {
+        "title": "Dormancy",
+        "description": "Perennial dormancy traits, in deci-degrees Celsius, simulated milliseconds and permille. A plant hardens and goes dormant as the day length falls to enterDayLengthPermille of the longest day (0 means the species is never dormant) together with cooling to enterAtOrBelowDeciC. It wakes once the temperature has stayed at or above wakeAtOrAboveDeciC for wakeAfterMs. A dormant plant tolerates frost down to frostLimitDeciC and pays maintenancePermille of its maintenance.",
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "enterDayLengthPermille",
+          "enterAtOrBelowDeciC",
+          "wakeAtOrAboveDeciC",
+          "wakeAfterMs",
+          "frostLimitDeciC",
+          "maintenancePermille"
+        ],
+        "properties": {
+          "enterDayLengthPermille": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 1000
+          },
+          "enterAtOrBelowDeciC": {
+            "type": "integer",
+            "minimum": -400,
+            "maximum": 500
+          },
+          "wakeAtOrAboveDeciC": {
+            "type": "integer",
+            "minimum": -400,
+            "maximum": 500
+          },
+          "wakeAfterMs": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 43200000
+          },
+          "frostLimitDeciC": {
+            "type": "integer",
+            "minimum": -400,
+            "maximum": 500
+          },
+          "maintenancePermille": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 1000
+          }
+        }
+      },
       "SpeciesProfile": {
         "title": "SpeciesProfile",
         "description": "Six ordered stages from seed through withered. Rates per manifest day. Viability and seed-stage germination time use simulated milliseconds.",
@@ -7761,7 +7934,11 @@ export const schemaDocuments: Readonly<Record<string, object>> = {
           "maintenancePerDay",
           "seedMass",
           "seedNutrients",
-          "yields"
+          "yields",
+          "dormancy",
+          "deciduous",
+          "bareShadePermille",
+          "lightIndependent"
         ],
         "properties": {
           "slug": {
@@ -7850,6 +8027,23 @@ export const schemaDocuments: Readonly<Record<string, object>> = {
             "type": "integer",
             "minimum": 0,
             "maximum": 9007199254740991
+          },
+          "dormancy": {
+            "$ref": "#/$defs/Dormancy"
+          },
+          "deciduous": {
+            "type": "boolean",
+            "description": "The species drops its foliage in dormancy and shows bare."
+          },
+          "bareShadePermille": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 1000,
+            "description": "Share of its full shade a leafless crown still casts."
+          },
+          "lightIndependent": {
+            "type": "boolean",
+            "description": "The species grows without light, as fungi do."
           },
           "yields": {
             "type": "array",
@@ -8465,6 +8659,9 @@ export const schemaDocuments: Readonly<Record<string, object>> = {
           },
           {
             "$ref": "#/$defs/BlocksChangedEvent"
+          },
+          {
+            "$ref": "#/$defs/SnowCoverChangedEvent"
           }
         ]
       },
@@ -8921,7 +9118,8 @@ export const schemaDocuments: Readonly<Record<string, object>> = {
           "drink",
           "flow",
           "admin",
-          "vegetation"
+          "vegetation",
+          "ice"
         ]
       },
       "BlocksChangedEvent": {
@@ -8970,6 +9168,29 @@ export const schemaDocuments: Readonly<Record<string, object>> = {
           },
           "water": {
             "$ref": "#/$defs/WaterChange"
+          }
+        }
+      },
+      "SnowCoverChangedEvent": {
+        "title": "SnowCoverChangedEvent",
+        "description": "Snow cover changed on the listed patches, each with its new level (0 is bare). Patches are ascending by z then x and unique.",
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "type",
+          "patches"
+        ],
+        "properties": {
+          "type": {
+            "const": "snow_cover_changed"
+          },
+          "patches": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 4096,
+            "items": {
+              "$ref": "block-world.schema.json#/$defs/SnowPatch"
+            }
           }
         }
       },
@@ -9106,7 +9327,7 @@ export const schemaDocuments: Readonly<Record<string, object>> = {
     "properties": {
       "protocolVersion": {
         "$ref": "common.schema.json#/$defs/ProtocolVersion",
-        "pattern": "^9\\.0\\.0$"
+        "pattern": "^9\\.1\\.0$"
       },
       "worldId": {
         "$ref": "common.schema.json#/$defs/WorldId"
@@ -9494,14 +9715,17 @@ export const schemaDocuments: Readonly<Record<string, object>> = {
       },
       "ClimateRules": {
         "title": "ClimateRules",
-        "description": "Celestial parameters and partition of the horizontal block volume for the regional climate law. Each day of the year lasts clock.dayLengthMillis milliseconds.",
+        "description": "Celestial parameters, the temperature and humidity curves and the winter rules of the regional climate law, and the partition of the horizontal block volume. Each day of the year lasts clock.dayLengthMillis milliseconds.",
         "type": "object",
         "additionalProperties": false,
         "required": [
           "yearLengthDays",
           "axialTiltDegrees",
           "latitudeDegrees",
-          "regionLayout"
+          "regionLayout",
+          "temperature",
+          "humidity",
+          "winter"
         ],
         "properties": {
           "yearLengthDays": {
@@ -9522,6 +9746,160 @@ export const schemaDocuments: Readonly<Record<string, object>> = {
           },
           "regionLayout": {
             "$ref": "#/$defs/WeatherRegionLayout"
+          },
+          "temperature": {
+            "$ref": "#/$defs/ClimateCurve",
+            "description": "Seasonal target of the regional temperature in deci-degrees Celsius."
+          },
+          "humidity": {
+            "$ref": "#/$defs/ClimateCurve",
+            "description": "Seasonal target of the regional relative humidity in permille."
+          },
+          "winter": {
+            "$ref": "#/$defs/WinterRules"
+          }
+        }
+      },
+      "ClimateCurve": {
+        "title": "ClimateCurve",
+        "description": "Daily target of a regional variable: mean + seasonal * S / 1000 + daylight * L / 1000, then for each harmonic sin * Ys / 1000 + cos * Yc / 1000. Temperature is in deci-degrees Celsius (a mean of -400 to 500) and humidity in permille (0 to 1000); the schema bounds one shared range, -400 to 1000, and the world bundle check narrows it per variable. Coefficients are in the variable's unit, applied per thousand of the celestial term. Harmonics have unique cycles, which the bundle check also enforces: the schema subset can reject only identical harmonics.",
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "mean",
+          "seasonal",
+          "daylight",
+          "harmonics"
+        ],
+        "properties": {
+          "mean": {
+            "type": "integer",
+            "minimum": -400,
+            "maximum": 1000
+          },
+          "seasonal": {
+            "type": "integer",
+            "minimum": -1000,
+            "maximum": 1000
+          },
+          "daylight": {
+            "type": "integer",
+            "minimum": -1000,
+            "maximum": 1000
+          },
+          "harmonics": {
+            "type": "array",
+            "maxItems": 2,
+            "uniqueItems": true,
+            "items": {
+              "$ref": "#/$defs/ClimateHarmonic"
+            }
+          }
+        }
+      },
+      "ClimateHarmonic": {
+        "title": "ClimateHarmonic",
+        "description": "A yearly harmonic with the given number of cycles per year, in permille coefficients of sin and cos of 2 pi cycles times the year fraction.",
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "cycles",
+          "sin",
+          "cos"
+        ],
+        "properties": {
+          "cycles": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 2
+          },
+          "sin": {
+            "type": "integer",
+            "minimum": -1000,
+            "maximum": 1000
+          },
+          "cos": {
+            "type": "integer",
+            "minimum": -1000,
+            "maximum": 1000
+          }
+        }
+      },
+      "WinterRules": {
+        "title": "WinterRules",
+        "description": "Snow, melt, soil insulation and ice. With enabled false the world has no winter and every other field is inert. Temperatures are in deci-degrees Celsius, depths in millimetres of water equivalent, durations in simulated milliseconds. Ice freezes at or below iceFreezeAtOrBelowDeciC for iceFreezeAfterMs and thaws above iceThawAboveDeciC for iceThawAfterMs.",
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "enabled",
+          "snowAtOrBelowDeciC",
+          "meltMmPerDegreeDay",
+          "meltMmPerSunDay",
+          "insulationMm",
+          "coverDustingMm",
+          "coverDeepMm",
+          "iceFreezeAtOrBelowDeciC",
+          "iceThawAboveDeciC",
+          "iceFreezeAfterMs",
+          "iceThawAfterMs"
+        ],
+        "properties": {
+          "enabled": {
+            "type": "boolean"
+          },
+          "snowAtOrBelowDeciC": {
+            "type": "integer",
+            "minimum": -400,
+            "maximum": 100,
+            "description": "Precipitation falls as snow at or below this temperature."
+          },
+          "meltMmPerDegreeDay": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 50
+          },
+          "meltMmPerSunDay": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 100
+          },
+          "insulationMm": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 1000,
+            "description": "Snowpack depth from which a soil zone is insulated, so that its temperature relaxes toward 0 C and goes no lower."
+          },
+          "coverDustingMm": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 1000,
+            "description": "Snowpack at or above which a column shows a dusting of snow."
+          },
+          "coverDeepMm": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 10000,
+            "description": "Snowpack at or above which a column shows deep snow."
+          },
+          "iceFreezeAtOrBelowDeciC": {
+            "type": "integer",
+            "minimum": -400,
+            "maximum": 100
+          },
+          "iceThawAboveDeciC": {
+            "type": "integer",
+            "minimum": -400,
+            "maximum": 100
+          },
+          "iceFreezeAfterMs": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 43200000
+          },
+          "iceThawAfterMs": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 43200000
           }
         }
       },

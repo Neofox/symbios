@@ -1,0 +1,29 @@
+{
+  "seq": 12,
+  "worldId": "wld_island",
+  "tick": 135,
+  "simMillis": 13500,
+  "wallUnixMillis": 1796637601500,
+  "subjectIds": [],
+  "payload": {
+    "type": "blocks_changed",
+    "cause": "ice",
+    "changes": [],
+    "chunks": [],
+    "scenery": [],
+    "water": {
+      "bodies": [
+        {
+          "id": "wb_pond",
+          "kind": "pool",
+          "anchor": { "x": 273, "y": 18, "z": 237 },
+          "levelMm": 9000,
+          "volumeLiters": 125000,
+          "falls": [],
+          "frozen": true
+        }
+      ],
+      "removed": []
+    }
+  }
+}

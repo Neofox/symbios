@@ -205,8 +205,15 @@
       "properties": {
         "b": { "$ref": "common.schema.json#/$defs/BlockPos" },
         "material": { "$ref": "world-manifest.schema.json#/$defs/BlockMaterialSlug" },
-        "groundCondition": { "$ref": "#/$defs/GroundCondition" }
+        "groundCondition": { "$ref": "#/$defs/GroundCondition" },
+        "snowCover": { "$ref": "#/$defs/SnowCover", "description": "Snow lying on the block's column. Absent when bare." }
       }
+    },
+    "SnowCover": {
+      "title": "SnowCover",
+      "description": "Apparent snow cover of a visible column.",
+      "type": "string",
+      "enum": ["dusting", "deep"]
     },
     "GroundCondition": {
       "title": "GroundCondition",
@@ -238,7 +245,8 @@
         "nearest": { "$ref": "common.schema.json#/$defs/BlockPos" },
         "source": { "$ref": "action-command.schema.json#/$defs/WaterSource", "description": "A visible finite source from which a litre can currently be drawn. Omitted for unusable water." },
         "distanceMeters": { "type": "number", "minimum": 0, "maximum": 4096 },
-        "cellsInRange": { "type": "integer", "minimum": 1, "maximum": 5329 }
+        "cellsInRange": { "type": "integer", "minimum": 1, "maximum": 5329 },
+        "frozen": { "const": true, "description": "The body is frozen. Absent when it is not." }
       }
     },
     "ObservedScenery": {

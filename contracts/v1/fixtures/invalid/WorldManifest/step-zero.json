@@ -2,7 +2,7 @@
   "description": "stepMillis must be at least 10 ms",
   "expectPath": "/clock/stepMillis",
   "data": {
-    "protocolVersion": "9.0.0",
+    "protocolVersion": "9.1.0",
     "worldId": "wld_island",
     "name": "Genesis Island",
     "seed": 20261207,
@@ -12,7 +12,7 @@
       "dayLengthMillis": 86400000,
       "startTimeOfDay": 0.25
     },
-    "climate": {"yearLengthDays": 60, "axialTiltDegrees": 25, "latitudeDegrees": 40, "regionLayout": "quadrants"},
+    "climate": {"yearLengthDays": 60, "axialTiltDegrees": 25, "latitudeDegrees": 40, "regionLayout": "quadrants", "temperature": {"mean": 130, "seasonal": 360, "daylight": 75, "harmonics": []}, "humidity": {"mean": 690, "seasonal": -180, "daylight": -100, "harmonics": []}, "winter": {"enabled": false, "snowAtOrBelowDeciC": 0, "meltMmPerDegreeDay": 4, "meltMmPerSunDay": 6, "insulationMm": 20, "coverDustingMm": 2, "coverDeepMm": 20, "iceFreezeAtOrBelowDeciC": -20, "iceThawAboveDeciC": 10, "iceFreezeAfterMs": 43200000, "iceThawAfterMs": 21600000}},
     "soil": {"profiles": [], "groundwaterCapacityMm": 0, "groundwaterInitialFillPermille": 0},
     "vegetation": { "species": [], "founders": [], "seedLots": [] },
     "placement": {

@@ -74,6 +74,7 @@ type typeRef struct {
 	nullable bool
 	constVal string
 	isConst  bool
+	isTrue   bool // boolean const true: a flag that is present only when set
 }
 
 type variant struct {
@@ -434,8 +435,11 @@ func (m *model) propType(f *schemaFile, ptr string, p *node) typeRef {
 		}
 	case p.has("const"):
 		c := p.get("const")
+		if c.kind == 't' {
+			return typeRef{prim: "boolean", isTrue: true}
+		}
 		if c.kind != '"' {
-			m.errorf(f, ptr, "const must be a string")
+			m.errorf(f, ptr, "const must be a string or true")
 		}
 		return typeRef{prim: "string", isConst: true, constVal: c.str}
 	default:

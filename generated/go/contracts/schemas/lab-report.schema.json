@@ -7,7 +7,7 @@
   "additionalProperties": false,
   "required": ["protocolVersion", "bundleId", "experiment", "seed", "clock", "schedule", "durationTicks", "commands", "rain", "sampleEveryTicks", "sites", "checkpoints", "water", "nutrients", "finalHash", "passed", "ticksPerSecond"],
   "properties": {
-    "protocolVersion": { "$ref": "common.schema.json#/$defs/ProtocolVersion", "pattern": "^9\\.0\\.0$" },
+    "protocolVersion": { "$ref": "common.schema.json#/$defs/ProtocolVersion", "pattern": "^9\\.1\\.0$" },
     "bundleId": { "$ref": "lab-start.schema.json#/$defs/LabDigest" },
     "experiment": { "$ref": "lab-start.schema.json#/$defs/LabExperiment" },
     "seed": { "type": "integer", "minimum": 0, "maximum": 9007199254740991 },
@@ -361,10 +361,10 @@
     },
     "LabWaterBudget": {
       "title": "LabWaterBudget",
-      "description": "Volumes in mL. Opening and final stores are absolute. Transfers accumulate positive amounts in their named direction. Spring outflow is signed. Pending water is included in film. Residual is measured change minus net external inputs.",
+      "description": "Volumes in mL. Opening and final stores are absolute. Transfers accumulate positive amounts in their named direction. Spring outflow is signed. Pending water is included in film. Snow is a water stock: snowMl is the snowpack and snow on finite ice, admittedSnowMl and excludedSnowMl accumulate snowfall as admittedRainMl and excludedRainMl do, and meltMl accumulates meltwater returned to surface film or to its body. Residual is measured change minus net external inputs.",
       "type": "object",
       "additionalProperties": false,
-      "required": ["openingCarriedMl", "carriedMl", "drawnMl", "consumedMl", "irrigatedMl", "openingMl", "finiteMl", "filmMl", "soilMl", "groundwaterMl", "transitMl", "creditedFractionsMl", "admittedRainMl", "excludedRainMl", "otherInputsMl", "springOutMl", "seaOutMl", "liquidToSeaMl", "groundwaterToSeaMl", "openEvaporationMl", "filmEvaporationMl", "soilEvaporationMl", "uptakeMl", "infiltrationMl", "drainageMl", "groundwaterExchangeMl", "capillaryRiseMl", "seepageMl", "runoffMl", "fieldInMl", "fieldOutMl", "pendingMl", "maxWaitTicks", "capacityLimited", "residualMl"],
+      "required": ["openingCarriedMl", "carriedMl", "drawnMl", "consumedMl", "irrigatedMl", "openingMl", "finiteMl", "filmMl", "soilMl", "groundwaterMl", "transitMl", "creditedFractionsMl", "admittedRainMl", "excludedRainMl", "admittedSnowMl", "excludedSnowMl", "meltMl", "snowMl", "otherInputsMl", "springOutMl", "seaOutMl", "liquidToSeaMl", "groundwaterToSeaMl", "openEvaporationMl", "filmEvaporationMl", "soilEvaporationMl", "uptakeMl", "infiltrationMl", "drainageMl", "groundwaterExchangeMl", "capillaryRiseMl", "seepageMl", "runoffMl", "fieldInMl", "fieldOutMl", "pendingMl", "maxWaitTicks", "capacityLimited", "residualMl"],
       "properties": {
         "openingCarriedMl": { "type": "integer", "minimum": 0, "maximum": 9007199254740991 },
         "carriedMl": { "type": "integer", "minimum": 0, "maximum": 9007199254740991 },
@@ -380,6 +380,10 @@
         "creditedFractionsMl": { "type": "integer", "minimum": 0, "maximum": 9007199254740991 },
         "admittedRainMl": { "type": "integer", "minimum": 0, "maximum": 9007199254740991 },
         "excludedRainMl": { "type": "integer", "minimum": 0, "maximum": 9007199254740991 },
+        "admittedSnowMl": { "type": "integer", "minimum": 0, "maximum": 9007199254740991 },
+        "excludedSnowMl": { "type": "integer", "minimum": 0, "maximum": 9007199254740991 },
+        "meltMl": { "type": "integer", "minimum": 0, "maximum": 9007199254740991 },
+        "snowMl": { "type": "integer", "minimum": 0, "maximum": 9007199254740991 },
         "otherInputsMl": { "type": "integer", "minimum": 0, "maximum": 9007199254740991 },
         "springOutMl": { "type": "integer", "minimum": -9007199254740991, "maximum": 9007199254740991 },
         "seaOutMl": { "type": "integer", "minimum": 0, "maximum": 9007199254740991 },

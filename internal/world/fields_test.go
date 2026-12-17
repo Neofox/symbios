@@ -11,11 +11,26 @@ import (
 	"symbios/internal/world/ckpttest"
 )
 
+// law1Climate is the climate of the installed island: the law-1 curves, with winter off.
+func law1Climate(yearDays int64, latitude, tilt float64) contracts.ClimateRules {
+	return contracts.ClimateRules{
+		YearLengthDays: yearDays, LatitudeDegrees: latitude, AxialTiltDegrees: tilt,
+		RegionLayout: contracts.WeatherRegionLayoutQuadrants,
+		Temperature:  contracts.ClimateCurve{Mean: 130, Seasonal: 360, Daylight: 75, Harmonics: []contracts.ClimateHarmonic{}},
+		Humidity:     contracts.ClimateCurve{Mean: 690, Seasonal: -180, Daylight: -100, Harmonics: []contracts.ClimateHarmonic{}},
+		Winter: contracts.WinterRules{
+			SnowAtOrBelowDeciC: 0, MeltMmPerDegreeDay: 4, MeltMmPerSunDay: 6, InsulationMm: 20,
+			CoverDustingMm: 2, CoverDeepMm: 20, IceFreezeAtOrBelowDeciC: -20, IceThawAboveDeciC: 10,
+			IceFreezeAfterMs: 43_200_000, IceThawAfterMs: 21_600_000,
+		},
+	}
+}
+
 func fieldTestInputs(t testing.TB) (contracts.WorldManifest, contracts.AssetManifest) {
 	t.Helper()
 	m, cat := liquidTestInputs(t, 16, 16, 16, bt.Rules(16, 16, 16).Materials)
 	m.Blocks.Volume.Origin = contracts.Vec3{X: -8.5, Z: -0.5}
-	m.Climate = contracts.ClimateRules{YearLengthDays: 60, LatitudeDegrees: 40, AxialTiltDegrees: 25, RegionLayout: contracts.WeatherRegionLayoutQuadrants}
+	m.Climate = law1Climate(60, 40, 25)
 	m.Soil = contracts.SoilRules{
 		GroundwaterCapacityMm: 200, GroundwaterInitialFillPermille: 250,
 		Profiles: []contracts.SoilProfile{

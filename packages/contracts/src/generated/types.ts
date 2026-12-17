@@ -377,6 +377,8 @@ export interface BlockWorld {
   water: WaterBody[];
   props: StaticProp[];
   plants: PublicPlant[];
+  /** Snow cover of the world's columns, sorted by z then x. Absent when no column has snow. */
+  snow?: SnowColumn[];
   scatterSeed: number;
   /** World fingerprint (ADR 0015). */
   fingerprint: string;
@@ -407,6 +409,27 @@ export interface BlockChunk {
   fingerprint: string;
   data: string;
   wet?: string;
+}
+
+/**
+ * The snow cover level of one 4 by 4 column patch: x and z are local block columns,
+ * multiples of 4 inside the volume. Level 0 is bare, 1 a dusting and 2 deep snow. A
+ * snow_cover_changed event lists the patches whose level changed.
+ */
+export interface SnowPatch {
+  x: number;
+  z: number;
+  level: number;
+}
+
+/**
+ * A snow patch of the block world download: the same fields as SnowPatch, but only snowy
+ * patches are listed, so level is 1 (dusting) or 2 (deep).
+ */
+export interface SnowColumn {
+  x: number;
+  z: number;
+  level: number;
 }
 
 /** Identifier of a water body: wb_ then lowercase letters, digits and underscores. */
@@ -444,6 +467,8 @@ export interface WaterBody {
    * flooded together. Ascending by volume cell index and unique; absent when empty.
    */
   pending?: BlockPos[];
+  /** The body is frozen. Absent when it is not. */
+  frozen?: true;
 }
 
 /**
@@ -1309,10 +1334,10 @@ export const WeatherRegionValues = ["northwest", "northeast", "southwest", "sout
 
 /**
  * Regional condition derived from rolling temperature and moisture under the active weather
- * law.
+ * law. freezing means the rolling temperature is below 0 C, whatever the moisture.
  */
-export type SeasonalCondition = "cool_dry" | "cool_wet" | "warm_dry" | "warm_wet";
-export const SeasonalConditionValues = ["cool_dry", "cool_wet", "warm_dry", "warm_wet"] as const satisfies readonly SeasonalCondition[];
+export type SeasonalCondition = "cool_dry" | "cool_wet" | "warm_dry" | "warm_wet" | "freezing";
+export const SeasonalConditionValues = ["cool_dry", "cool_wet", "warm_dry", "warm_wet", "freezing"] as const satisfies readonly SeasonalCondition[];
 
 export type EnvironmentVariable = "daylight" | "air_temperature" | "humidity" | "soil_moisture" | "co2_level" | "precipitation_rate" | "cloud_cover" | "wind_speed";
 export const EnvironmentVariableValues = ["daylight", "air_temperature", "humidity", "soil_moisture", "co2_level", "precipitation_rate", "cloud_cover", "wind_speed"] as const satisfies readonly EnvironmentVariable[];
@@ -1550,6 +1575,10 @@ export interface LabSoil {
   moisturePermille: number;
   temperatureDeciC: number;
   nutrients: number;
+  /** Snowpack on the supporting bed in millimetres of water equivalent. */
+  snowMm: number;
+  /** The zone's soil temperature is at or below 0 C. */
+  frozen: boolean;
 }
 
 /**
@@ -1847,7 +1876,10 @@ export interface LabCheckpointRef {
 /**
  * Volumes in mL. Opening and final stores are absolute. Transfers accumulate positive
  * amounts in their named direction. Spring outflow is signed. Pending water is included in
- * film. Residual is measured change minus net external inputs.
+ * film. Snow is a water stock: snowMl is the snowpack and snow on finite ice, admittedSnowMl
+ * and excludedSnowMl accumulate snowfall as admittedRainMl and excludedRainMl do, and meltMl
+ * accumulates meltwater returned to surface film or to its body. Residual is measured change
+ * minus net external inputs.
  */
 export interface LabWaterBudget {
   openingCarriedMl: number;
@@ -1864,6 +1896,10 @@ export interface LabWaterBudget {
   creditedFractionsMl: number;
   admittedRainMl: number;
   excludedRainMl: number;
+  admittedSnowMl: number;
+  excludedSnowMl: number;
+  meltMl: number;
+  snowMl: number;
   otherInputsMl: number;
   springOutMl: number;
   seaOutMl: number;
@@ -2113,7 +2149,13 @@ export interface ObservedBlock {
   b: BlockPos;
   material: BlockMaterialSlug;
   groundCondition?: GroundCondition;
+  /** Snow lying on the block's column. Absent when bare. */
+  snowCover?: SnowCover;
 }
+
+/** Apparent snow cover of a visible column. */
+export type SnowCover = "dusting" | "deep";
+export const SnowCoverValues = ["dusting", "deep"] as const satisfies readonly SnowCover[];
 
 /** Apparent condition of visible ground within reach. */
 export type GroundCondition = "dry" | "damp" | "saturated" | "standing_water";
@@ -2142,6 +2184,8 @@ export interface ObservedWater {
   source?: WaterSource;
   distanceMeters: number;
   cellsInRange: number;
+  /** The body is frozen. Absent when it is not. */
+  frozen?: true;
 }
 
 /**
@@ -2316,6 +2360,8 @@ export interface PublicPlant {
   height: number;
   rotation: QuarterTurns;
   products: PlantProduct[];
+  /** The plant's crown is leafless. Absent when it is not. */
+  bare?: true;
 }
 
 /**
@@ -2386,6 +2432,23 @@ export interface StageProfile {
 }
 
 /**
+ * Perennial dormancy traits, in deci-degrees Celsius, simulated milliseconds and permille. A
+ * plant hardens and goes dormant as the day length falls to enterDayLengthPermille of the
+ * longest day (0 means the species is never dormant) together with cooling to
+ * enterAtOrBelowDeciC. It wakes once the temperature has stayed at or above
+ * wakeAtOrAboveDeciC for wakeAfterMs. A dormant plant tolerates frost down to
+ * frostLimitDeciC and pays maintenancePermille of its maintenance.
+ */
+export interface Dormancy {
+  enterDayLengthPermille: number;
+  enterAtOrBelowDeciC: number;
+  wakeAtOrAboveDeciC: number;
+  wakeAfterMs: number;
+  frostLimitDeciC: number;
+  maintenancePermille: number;
+}
+
+/**
  * Six ordered stages from seed through withered. Rates per manifest day. Viability and
  * seed-stage germination time use simulated milliseconds.
  */
@@ -2407,6 +2470,13 @@ export interface SpeciesProfile {
   maintenancePerDay: number;
   seedMass: number;
   seedNutrients: number;
+  dormancy: Dormancy;
+  /** The species drops its foliage in dormancy and shows bare. */
+  deciduous: boolean;
+  /** Share of its full shade a leafless crown still casts. */
+  bareShadePermille: number;
+  /** The species grows without light, as fungi do. */
+  lightIndependent: boolean;
   yields: PlantYield[];
 }
 
@@ -2566,7 +2636,7 @@ export interface WorldEvent {
  * Typed event body discriminated by type. Adding a variant is a contract change
  * (docs/adr/0002).
  */
-export type WorldEventPayload = WorldStartedEvent | SimulationStateChangedEvent | ActionStatusChangedEvent | EntityCreatedEvent | EntityRemovedEvent | InventoryChangedEvent | StationJobChangedEvent | InspectedEvent | WaterTransferredEvent | ResourceChangedEvent | NeedBandChangedEvent | GrowthStageChangedEvent | MindRecordCommittedEvent | EnvironmentSourceChangedEvent | BlocksChangedEvent;
+export type WorldEventPayload = WorldStartedEvent | SimulationStateChangedEvent | ActionStatusChangedEvent | EntityCreatedEvent | EntityRemovedEvent | InventoryChangedEvent | StationJobChangedEvent | InspectedEvent | WaterTransferredEvent | ResourceChangedEvent | NeedBandChangedEvent | GrowthStageChangedEvent | MindRecordCommittedEvent | EnvironmentSourceChangedEvent | BlocksChangedEvent | SnowCoverChangedEvent;
 export const WorldEventPayloadDiscriminator = "type";
 
 export type WorldStartMode = "cold_start" | "restored";
@@ -2700,8 +2770,8 @@ export interface EnvironmentSourceChangedEvent {
   freshness: Freshness;
 }
 
-export type BlockChangeCause = "dig" | "build" | "clear" | "gather" | "eat" | "drink" | "flow" | "admin" | "vegetation";
-export const BlockChangeCauseValues = ["dig", "build", "clear", "gather", "eat", "drink", "flow", "admin", "vegetation"] as const satisfies readonly BlockChangeCause[];
+export type BlockChangeCause = "dig" | "build" | "clear" | "gather" | "eat" | "drink" | "flow" | "admin" | "vegetation" | "ice";
+export const BlockChangeCauseValues = ["dig", "build", "clear", "gather", "eat", "drink", "flow", "admin", "vegetation", "ice"] as const satisfies readonly BlockChangeCause[];
 
 /**
  * One committed edit of blocks, water or scenery (ADR 0012). The event's seq becomes the
@@ -2718,6 +2788,15 @@ export interface BlocksChangedEvent {
   plants?: PlantEdits;
   scenery: SceneryChange[];
   water: WaterChange;
+}
+
+/**
+ * Snow cover changed on the listed patches, each with its new level (0 is bare). Patches are
+ * ascending by z then x and unique.
+ */
+export interface SnowCoverChangedEvent {
+  type: "snow_cover_changed";
+  patches: SnowPatch[];
 }
 
 /** One cell's material before and after the edit, and its wet bit after it. */
@@ -2913,8 +2992,9 @@ export interface SoilProfile {
 }
 
 /**
- * Celestial parameters and partition of the horizontal block volume for the regional climate
- * law. Each day of the year lasts clock.dayLengthMillis milliseconds.
+ * Celestial parameters, the temperature and humidity curves and the winter rules of the
+ * regional climate law, and the partition of the horizontal block volume. Each day of the
+ * year lasts clock.dayLengthMillis milliseconds.
  */
 export interface ClimateRules {
   yearLengthDays: number;
@@ -2922,6 +3002,65 @@ export interface ClimateRules {
   /** North is positive. */
   latitudeDegrees: number;
   regionLayout: WeatherRegionLayout;
+  /** Seasonal target of the regional temperature in deci-degrees Celsius. */
+  temperature: ClimateCurve;
+  /** Seasonal target of the regional relative humidity in permille. */
+  humidity: ClimateCurve;
+  winter: WinterRules;
+}
+
+/**
+ * Daily target of a regional variable: mean + seasonal * S / 1000 + daylight * L / 1000,
+ * then for each harmonic sin * Ys / 1000 + cos * Yc / 1000. Temperature is in deci-degrees
+ * Celsius (a mean of -400 to 500) and humidity in permille (0 to 1000); the schema bounds
+ * one shared range, -400 to 1000, and the world bundle check narrows it per variable.
+ * Coefficients are in the variable's unit, applied per thousand of the celestial term.
+ * Harmonics have unique cycles, which the bundle check also enforces: the schema subset can
+ * reject only identical harmonics.
+ */
+export interface ClimateCurve {
+  mean: number;
+  seasonal: number;
+  daylight: number;
+  harmonics: ClimateHarmonic[];
+}
+
+/**
+ * A yearly harmonic with the given number of cycles per year, in permille coefficients of
+ * sin and cos of 2 pi cycles times the year fraction.
+ */
+export interface ClimateHarmonic {
+  cycles: number;
+  sin: number;
+  cos: number;
+}
+
+/**
+ * Snow, melt, soil insulation and ice. With enabled false the world has no winter and every
+ * other field is inert. Temperatures are in deci-degrees Celsius, depths in millimetres of
+ * water equivalent, durations in simulated milliseconds. Ice freezes at or below
+ * iceFreezeAtOrBelowDeciC for iceFreezeAfterMs and thaws above iceThawAboveDeciC for
+ * iceThawAfterMs.
+ */
+export interface WinterRules {
+  enabled: boolean;
+  /** Precipitation falls as snow at or below this temperature. */
+  snowAtOrBelowDeciC: number;
+  meltMmPerDegreeDay: number;
+  meltMmPerSunDay: number;
+  /**
+   * Snowpack depth from which a soil zone is insulated, so that its temperature relaxes toward
+   * 0 C and goes no lower.
+   */
+  insulationMm: number;
+  /** Snowpack at or above which a column shows a dusting of snow. */
+  coverDustingMm: number;
+  /** Snowpack at or above which a column shows deep snow. */
+  coverDeepMm: number;
+  iceFreezeAtOrBelowDeciC: number;
+  iceThawAboveDeciC: number;
+  iceFreezeAfterMs: number;
+  iceThawAfterMs: number;
 }
 
 /**

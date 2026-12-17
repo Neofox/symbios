@@ -7,7 +7,7 @@
   "additionalProperties": false,
   "required": ["protocolVersion", "worldId", "name", "seed", "clock", "climate", "vegetation", "soil", "placement", "perception", "blocks", "inventory", "scenery", "actions", "workshop", "recipes", "environmentVariables", "assetManifestVersion"],
   "properties": {
-    "protocolVersion": { "$ref": "common.schema.json#/$defs/ProtocolVersion", "pattern": "^9\\.0\\.0$" },
+    "protocolVersion": { "$ref": "common.schema.json#/$defs/ProtocolVersion", "pattern": "^9\\.1\\.0$" },
     "worldId": { "$ref": "common.schema.json#/$defs/WorldId" },
     "name": { "type": "string", "maxLength": 80 },
     "seed": {
@@ -179,15 +179,63 @@
     },
     "ClimateRules": {
       "title": "ClimateRules",
-      "description": "Celestial parameters and partition of the horizontal block volume for the regional climate law. Each day of the year lasts clock.dayLengthMillis milliseconds.",
+      "description": "Celestial parameters, the temperature and humidity curves and the winter rules of the regional climate law, and the partition of the horizontal block volume. Each day of the year lasts clock.dayLengthMillis milliseconds.",
       "type": "object",
       "additionalProperties": false,
-      "required": ["yearLengthDays", "axialTiltDegrees", "latitudeDegrees", "regionLayout"],
+      "required": ["yearLengthDays", "axialTiltDegrees", "latitudeDegrees", "regionLayout", "temperature", "humidity", "winter"],
       "properties": {
         "yearLengthDays": { "type": "integer", "minimum": 1, "maximum": 10000 },
         "axialTiltDegrees": { "type": "number", "minimum": 0, "maximum": 90 },
         "latitudeDegrees": { "type": "number", "minimum": -90, "maximum": 90, "description": "North is positive." },
-        "regionLayout": { "$ref": "#/$defs/WeatherRegionLayout" }
+        "regionLayout": { "$ref": "#/$defs/WeatherRegionLayout" },
+        "temperature": { "$ref": "#/$defs/ClimateCurve", "description": "Seasonal target of the regional temperature in deci-degrees Celsius." },
+        "humidity": { "$ref": "#/$defs/ClimateCurve", "description": "Seasonal target of the regional relative humidity in permille." },
+        "winter": { "$ref": "#/$defs/WinterRules" }
+      }
+    },
+    "ClimateCurve": {
+      "title": "ClimateCurve",
+      "description": "Daily target of a regional variable: mean + seasonal * S / 1000 + daylight * L / 1000, then for each harmonic sin * Ys / 1000 + cos * Yc / 1000. Temperature is in deci-degrees Celsius (a mean of -400 to 500) and humidity in permille (0 to 1000); the schema bounds one shared range, -400 to 1000, and the world bundle check narrows it per variable. Coefficients are in the variable's unit, applied per thousand of the celestial term. Harmonics have unique cycles, which the bundle check also enforces: the schema subset can reject only identical harmonics.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["mean", "seasonal", "daylight", "harmonics"],
+      "properties": {
+        "mean": { "type": "integer", "minimum": -400, "maximum": 1000 },
+        "seasonal": { "type": "integer", "minimum": -1000, "maximum": 1000 },
+        "daylight": { "type": "integer", "minimum": -1000, "maximum": 1000 },
+        "harmonics": { "type": "array", "maxItems": 2, "uniqueItems": true, "items": { "$ref": "#/$defs/ClimateHarmonic" } }
+      }
+    },
+    "ClimateHarmonic": {
+      "title": "ClimateHarmonic",
+      "description": "A yearly harmonic with the given number of cycles per year, in permille coefficients of sin and cos of 2 pi cycles times the year fraction.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["cycles", "sin", "cos"],
+      "properties": {
+        "cycles": { "type": "integer", "minimum": 1, "maximum": 2 },
+        "sin": { "type": "integer", "minimum": -1000, "maximum": 1000 },
+        "cos": { "type": "integer", "minimum": -1000, "maximum": 1000 }
+      }
+    },
+    "WinterRules": {
+      "title": "WinterRules",
+      "description": "Snow, melt, soil insulation and ice. With enabled false the world has no winter and every other field is inert. Temperatures are in deci-degrees Celsius, depths in millimetres of water equivalent, durations in simulated milliseconds. Ice freezes at or below iceFreezeAtOrBelowDeciC for iceFreezeAfterMs and thaws above iceThawAboveDeciC for iceThawAfterMs.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["enabled", "snowAtOrBelowDeciC", "meltMmPerDegreeDay", "meltMmPerSunDay", "insulationMm", "coverDustingMm", "coverDeepMm", "iceFreezeAtOrBelowDeciC", "iceThawAboveDeciC", "iceFreezeAfterMs", "iceThawAfterMs"],
+      "properties": {
+        "enabled": { "type": "boolean" },
+        "snowAtOrBelowDeciC": { "type": "integer", "minimum": -400, "maximum": 100, "description": "Precipitation falls as snow at or below this temperature." },
+        "meltMmPerDegreeDay": { "type": "integer", "minimum": 0, "maximum": 50 },
+        "meltMmPerSunDay": { "type": "integer", "minimum": 0, "maximum": 100 },
+        "insulationMm": { "type": "integer", "minimum": 0, "maximum": 1000, "description": "Snowpack depth from which a soil zone is insulated, so that its temperature relaxes toward 0 C and goes no lower." },
+        "coverDustingMm": { "type": "integer", "minimum": 1, "maximum": 1000, "description": "Snowpack at or above which a column shows a dusting of snow." },
+        "coverDeepMm": { "type": "integer", "minimum": 1, "maximum": 10000, "description": "Snowpack at or above which a column shows deep snow." },
+        "iceFreezeAtOrBelowDeciC": { "type": "integer", "minimum": -400, "maximum": 100 },
+        "iceThawAboveDeciC": { "type": "integer", "minimum": -400, "maximum": 100 },
+        "iceFreezeAfterMs": { "type": "integer", "minimum": 1, "maximum": 43200000 },
+        "iceThawAfterMs": { "type": "integer", "minimum": 1, "maximum": 43200000 }
       }
     },
     "WeatherRegionLayout": {

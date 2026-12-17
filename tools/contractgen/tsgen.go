@@ -40,6 +40,8 @@ func tsType(t typeRef) string {
 		s = t.named
 	case t.isConst:
 		s = fmt.Sprintf("%q", t.constVal)
+	case t.isTrue:
+		s = "true"
 	case t.prim == "integer" || t.prim == "number":
 		s = "number"
 	default:

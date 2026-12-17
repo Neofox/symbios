@@ -3,7 +3,7 @@
 
 import type * as T from "./types.ts";
 
-export const CURRENT_PROTOCOL_VERSION = "9.0.0";
+export const CURRENT_PROTOCOL_VERSION = "9.1.0";
 export const SCHEMA_BASE_URI = "https://symbios.invalid/contracts/v1/";
 
 /** Absolute schema location of every contract. */
@@ -49,6 +49,8 @@ export const schemaLocations = {
   BlockWorld: "https://symbios.invalid/contracts/v1/block-world.schema.json",
   BlockSummary: "https://symbios.invalid/contracts/v1/block-world.schema.json#/$defs/BlockSummary",
   BlockChunk: "https://symbios.invalid/contracts/v1/block-world.schema.json#/$defs/BlockChunk",
+  SnowPatch: "https://symbios.invalid/contracts/v1/block-world.schema.json#/$defs/SnowPatch",
+  SnowColumn: "https://symbios.invalid/contracts/v1/block-world.schema.json#/$defs/SnowColumn",
   WaterBodyId: "https://symbios.invalid/contracts/v1/block-world.schema.json#/$defs/WaterBodyId",
   WaterBodyKind: "https://symbios.invalid/contracts/v1/block-world.schema.json#/$defs/WaterBodyKind",
   WaterBody: "https://symbios.invalid/contracts/v1/block-world.schema.json#/$defs/WaterBody",
@@ -238,6 +240,7 @@ export const schemaLocations = {
   AvailableAction: "https://symbios.invalid/contracts/v1/observation.schema.json#/$defs/AvailableAction",
   ObservedBlocks: "https://symbios.invalid/contracts/v1/observation.schema.json#/$defs/ObservedBlocks",
   ObservedBlock: "https://symbios.invalid/contracts/v1/observation.schema.json#/$defs/ObservedBlock",
+  SnowCover: "https://symbios.invalid/contracts/v1/observation.schema.json#/$defs/SnowCover",
   GroundCondition: "https://symbios.invalid/contracts/v1/observation.schema.json#/$defs/GroundCondition",
   NearestMaterial: "https://symbios.invalid/contracts/v1/observation.schema.json#/$defs/NearestMaterial",
   ObservedWater: "https://symbios.invalid/contracts/v1/observation.schema.json#/$defs/ObservedWater",
@@ -268,6 +271,7 @@ export const schemaLocations = {
   PlantClearReserve: "https://symbios.invalid/contracts/v1/vegetation.schema.json#/$defs/PlantClearReserve",
   PlantYield: "https://symbios.invalid/contracts/v1/vegetation.schema.json#/$defs/PlantYield",
   StageProfile: "https://symbios.invalid/contracts/v1/vegetation.schema.json#/$defs/StageProfile",
+  Dormancy: "https://symbios.invalid/contracts/v1/vegetation.schema.json#/$defs/Dormancy",
   SpeciesProfile: "https://symbios.invalid/contracts/v1/vegetation.schema.json#/$defs/SpeciesProfile",
   PlantFounder: "https://symbios.invalid/contracts/v1/vegetation.schema.json#/$defs/PlantFounder",
   SeedLot: "https://symbios.invalid/contracts/v1/vegetation.schema.json#/$defs/SeedLot",
@@ -306,6 +310,7 @@ export const schemaLocations = {
   EnvironmentSourceChangedEvent: "https://symbios.invalid/contracts/v1/world-event.schema.json#/$defs/EnvironmentSourceChangedEvent",
   BlockChangeCause: "https://symbios.invalid/contracts/v1/world-event.schema.json#/$defs/BlockChangeCause",
   BlocksChangedEvent: "https://symbios.invalid/contracts/v1/world-event.schema.json#/$defs/BlocksChangedEvent",
+  SnowCoverChangedEvent: "https://symbios.invalid/contracts/v1/world-event.schema.json#/$defs/SnowCoverChangedEvent",
   BlockCellChange: "https://symbios.invalid/contracts/v1/world-event.schema.json#/$defs/BlockCellChange",
   BlockChunkStamp: "https://symbios.invalid/contracts/v1/world-event.schema.json#/$defs/BlockChunkStamp",
   SceneryChange: "https://symbios.invalid/contracts/v1/world-event.schema.json#/$defs/SceneryChange",
@@ -322,6 +327,9 @@ export const schemaLocations = {
   SoilRules: "https://symbios.invalid/contracts/v1/world-manifest.schema.json#/$defs/SoilRules",
   SoilProfile: "https://symbios.invalid/contracts/v1/world-manifest.schema.json#/$defs/SoilProfile",
   ClimateRules: "https://symbios.invalid/contracts/v1/world-manifest.schema.json#/$defs/ClimateRules",
+  ClimateCurve: "https://symbios.invalid/contracts/v1/world-manifest.schema.json#/$defs/ClimateCurve",
+  ClimateHarmonic: "https://symbios.invalid/contracts/v1/world-manifest.schema.json#/$defs/ClimateHarmonic",
+  WinterRules: "https://symbios.invalid/contracts/v1/world-manifest.schema.json#/$defs/WinterRules",
   WeatherRegionLayout: "https://symbios.invalid/contracts/v1/world-manifest.schema.json#/$defs/WeatherRegionLayout",
   ClockRules: "https://symbios.invalid/contracts/v1/world-manifest.schema.json#/$defs/ClockRules",
   PlacementBounds: "https://symbios.invalid/contracts/v1/world-manifest.schema.json#/$defs/PlacementBounds",
@@ -382,6 +390,8 @@ export interface ContractTypes {
   BlockWorld: T.BlockWorld;
   BlockSummary: T.BlockSummary;
   BlockChunk: T.BlockChunk;
+  SnowPatch: T.SnowPatch;
+  SnowColumn: T.SnowColumn;
   WaterBodyId: T.WaterBodyId;
   WaterBodyKind: T.WaterBodyKind;
   WaterBody: T.WaterBody;
@@ -571,6 +581,7 @@ export interface ContractTypes {
   AvailableAction: T.AvailableAction;
   ObservedBlocks: T.ObservedBlocks;
   ObservedBlock: T.ObservedBlock;
+  SnowCover: T.SnowCover;
   GroundCondition: T.GroundCondition;
   NearestMaterial: T.NearestMaterial;
   ObservedWater: T.ObservedWater;
@@ -601,6 +612,7 @@ export interface ContractTypes {
   PlantClearReserve: T.PlantClearReserve;
   PlantYield: T.PlantYield;
   StageProfile: T.StageProfile;
+  Dormancy: T.Dormancy;
   SpeciesProfile: T.SpeciesProfile;
   PlantFounder: T.PlantFounder;
   SeedLot: T.SeedLot;
@@ -639,6 +651,7 @@ export interface ContractTypes {
   EnvironmentSourceChangedEvent: T.EnvironmentSourceChangedEvent;
   BlockChangeCause: T.BlockChangeCause;
   BlocksChangedEvent: T.BlocksChangedEvent;
+  SnowCoverChangedEvent: T.SnowCoverChangedEvent;
   BlockCellChange: T.BlockCellChange;
   BlockChunkStamp: T.BlockChunkStamp;
   SceneryChange: T.SceneryChange;
@@ -655,6 +668,9 @@ export interface ContractTypes {
   SoilRules: T.SoilRules;
   SoilProfile: T.SoilProfile;
   ClimateRules: T.ClimateRules;
+  ClimateCurve: T.ClimateCurve;
+  ClimateHarmonic: T.ClimateHarmonic;
+  WinterRules: T.WinterRules;
   WeatherRegionLayout: T.WeatherRegionLayout;
   ClockRules: T.ClockRules;
   PlacementBounds: T.PlacementBounds;

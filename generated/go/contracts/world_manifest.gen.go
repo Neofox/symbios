@@ -180,19 +180,84 @@ type SoilProfile struct {
 // SchemaName returns the contract name used for validation.
 func (SoilProfile) SchemaName() string { return "SoilProfile" }
 
-// ClimateRules: Celestial parameters and partition of the horizontal block
-// volume for the regional climate law. Each day of the year lasts
-// clock.dayLengthMillis milliseconds.
+// ClimateRules: Celestial parameters, the temperature and humidity curves and
+// the winter rules of the regional climate law, and the partition of the
+// horizontal block volume. Each day of the year lasts clock.dayLengthMillis
+// milliseconds.
 type ClimateRules struct {
 	YearLengthDays   int64   `json:"yearLengthDays"`
 	AxialTiltDegrees float64 `json:"axialTiltDegrees"`
 	// LatitudeDegrees: North is positive.
 	LatitudeDegrees float64             `json:"latitudeDegrees"`
 	RegionLayout    WeatherRegionLayout `json:"regionLayout"`
+	// Temperature: Seasonal target of the regional temperature in deci-degrees
+	// Celsius.
+	Temperature ClimateCurve `json:"temperature"`
+	// Humidity: Seasonal target of the regional relative humidity in permille.
+	Humidity ClimateCurve `json:"humidity"`
+	Winter   WinterRules  `json:"winter"`
 }
 
 // SchemaName returns the contract name used for validation.
 func (ClimateRules) SchemaName() string { return "ClimateRules" }
+
+// ClimateCurve: Daily target of a regional variable: mean + seasonal * S /
+// 1000 + daylight * L / 1000, then for each harmonic sin * Ys / 1000 + cos *
+// Yc / 1000. Temperature is in deci-degrees Celsius (a mean of -400 to 500)
+// and humidity in permille (0 to 1000); the schema bounds one shared range,
+// -400 to 1000, and the world bundle check narrows it per variable.
+// Coefficients are in the variable's unit, applied per thousand of the
+// celestial term. Harmonics have unique cycles, which the bundle check also
+// enforces: the schema subset can reject only identical harmonics.
+type ClimateCurve struct {
+	Mean      int64             `json:"mean"`
+	Seasonal  int64             `json:"seasonal"`
+	Daylight  int64             `json:"daylight"`
+	Harmonics []ClimateHarmonic `json:"harmonics"`
+}
+
+// SchemaName returns the contract name used for validation.
+func (ClimateCurve) SchemaName() string { return "ClimateCurve" }
+
+// ClimateHarmonic: A yearly harmonic with the given number of cycles per year,
+// in permille coefficients of sin and cos of 2 pi cycles times the year
+// fraction.
+type ClimateHarmonic struct {
+	Cycles int64 `json:"cycles"`
+	Sin    int64 `json:"sin"`
+	Cos    int64 `json:"cos"`
+}
+
+// SchemaName returns the contract name used for validation.
+func (ClimateHarmonic) SchemaName() string { return "ClimateHarmonic" }
+
+// WinterRules: Snow, melt, soil insulation and ice. With enabled false the
+// world has no winter and every other field is inert. Temperatures are in
+// deci-degrees Celsius, depths in millimetres of water equivalent, durations
+// in simulated milliseconds. Ice freezes at or below iceFreezeAtOrBelowDeciC
+// for iceFreezeAfterMs and thaws above iceThawAboveDeciC for iceThawAfterMs.
+type WinterRules struct {
+	Enabled bool `json:"enabled"`
+	// SnowAtOrBelowDeciC: Precipitation falls as snow at or below this
+	// temperature.
+	SnowAtOrBelowDeciC int64 `json:"snowAtOrBelowDeciC"`
+	MeltMmPerDegreeDay int64 `json:"meltMmPerDegreeDay"`
+	MeltMmPerSunDay    int64 `json:"meltMmPerSunDay"`
+	// InsulationMm: Snowpack depth from which a soil zone is insulated, so that
+	// its temperature relaxes toward 0 C and goes no lower.
+	InsulationMm int64 `json:"insulationMm"`
+	// CoverDustingMm: Snowpack at or above which a column shows a dusting of snow.
+	CoverDustingMm int64 `json:"coverDustingMm"`
+	// CoverDeepMm: Snowpack at or above which a column shows deep snow.
+	CoverDeepMm             int64 `json:"coverDeepMm"`
+	IceFreezeAtOrBelowDeciC int64 `json:"iceFreezeAtOrBelowDeciC"`
+	IceThawAboveDeciC       int64 `json:"iceThawAboveDeciC"`
+	IceFreezeAfterMs        int64 `json:"iceFreezeAfterMs"`
+	IceThawAfterMs          int64 `json:"iceThawAfterMs"`
+}
+
+// SchemaName returns the contract name used for validation.
+func (WinterRules) SchemaName() string { return "WinterRules" }
 
 // WeatherRegionLayout: quadrants partitions all local block columns, at every
 // height. West has 0 <= x < floor(size.x/2); east has floor(size.x/2) <= x <

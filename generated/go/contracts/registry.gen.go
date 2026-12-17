@@ -4,7 +4,7 @@
 package contracts
 
 // CurrentProtocolVersion is the contract set version (contracts/v1/VERSION).
-const CurrentProtocolVersion ProtocolVersion = "9.0.0"
+const CurrentProtocolVersion ProtocolVersion = "9.1.0"
 
 // SchemaBaseURI is the $id prefix of the v1 wire protocol.
 const SchemaBaseURI = "https://symbios.invalid/contracts/v1/"
@@ -92,6 +92,8 @@ var schemaLocations = map[string]string{
 	"BlockWorld":                    "https://symbios.invalid/contracts/v1/block-world.schema.json",
 	"BlockSummary":                  "https://symbios.invalid/contracts/v1/block-world.schema.json#/$defs/BlockSummary",
 	"BlockChunk":                    "https://symbios.invalid/contracts/v1/block-world.schema.json#/$defs/BlockChunk",
+	"SnowPatch":                     "https://symbios.invalid/contracts/v1/block-world.schema.json#/$defs/SnowPatch",
+	"SnowColumn":                    "https://symbios.invalid/contracts/v1/block-world.schema.json#/$defs/SnowColumn",
 	"WaterBodyId":                   "https://symbios.invalid/contracts/v1/block-world.schema.json#/$defs/WaterBodyId",
 	"WaterBodyKind":                 "https://symbios.invalid/contracts/v1/block-world.schema.json#/$defs/WaterBodyKind",
 	"WaterBody":                     "https://symbios.invalid/contracts/v1/block-world.schema.json#/$defs/WaterBody",
@@ -281,6 +283,7 @@ var schemaLocations = map[string]string{
 	"AvailableAction":               "https://symbios.invalid/contracts/v1/observation.schema.json#/$defs/AvailableAction",
 	"ObservedBlocks":                "https://symbios.invalid/contracts/v1/observation.schema.json#/$defs/ObservedBlocks",
 	"ObservedBlock":                 "https://symbios.invalid/contracts/v1/observation.schema.json#/$defs/ObservedBlock",
+	"SnowCover":                     "https://symbios.invalid/contracts/v1/observation.schema.json#/$defs/SnowCover",
 	"GroundCondition":               "https://symbios.invalid/contracts/v1/observation.schema.json#/$defs/GroundCondition",
 	"NearestMaterial":               "https://symbios.invalid/contracts/v1/observation.schema.json#/$defs/NearestMaterial",
 	"ObservedWater":                 "https://symbios.invalid/contracts/v1/observation.schema.json#/$defs/ObservedWater",
@@ -311,6 +314,7 @@ var schemaLocations = map[string]string{
 	"PlantClearReserve":             "https://symbios.invalid/contracts/v1/vegetation.schema.json#/$defs/PlantClearReserve",
 	"PlantYield":                    "https://symbios.invalid/contracts/v1/vegetation.schema.json#/$defs/PlantYield",
 	"StageProfile":                  "https://symbios.invalid/contracts/v1/vegetation.schema.json#/$defs/StageProfile",
+	"Dormancy":                      "https://symbios.invalid/contracts/v1/vegetation.schema.json#/$defs/Dormancy",
 	"SpeciesProfile":                "https://symbios.invalid/contracts/v1/vegetation.schema.json#/$defs/SpeciesProfile",
 	"PlantFounder":                  "https://symbios.invalid/contracts/v1/vegetation.schema.json#/$defs/PlantFounder",
 	"SeedLot":                       "https://symbios.invalid/contracts/v1/vegetation.schema.json#/$defs/SeedLot",
@@ -349,6 +353,7 @@ var schemaLocations = map[string]string{
 	"EnvironmentSourceChangedEvent": "https://symbios.invalid/contracts/v1/world-event.schema.json#/$defs/EnvironmentSourceChangedEvent",
 	"BlockChangeCause":              "https://symbios.invalid/contracts/v1/world-event.schema.json#/$defs/BlockChangeCause",
 	"BlocksChangedEvent":            "https://symbios.invalid/contracts/v1/world-event.schema.json#/$defs/BlocksChangedEvent",
+	"SnowCoverChangedEvent":         "https://symbios.invalid/contracts/v1/world-event.schema.json#/$defs/SnowCoverChangedEvent",
 	"BlockCellChange":               "https://symbios.invalid/contracts/v1/world-event.schema.json#/$defs/BlockCellChange",
 	"BlockChunkStamp":               "https://symbios.invalid/contracts/v1/world-event.schema.json#/$defs/BlockChunkStamp",
 	"SceneryChange":                 "https://symbios.invalid/contracts/v1/world-event.schema.json#/$defs/SceneryChange",
@@ -365,6 +370,9 @@ var schemaLocations = map[string]string{
 	"SoilRules":                     "https://symbios.invalid/contracts/v1/world-manifest.schema.json#/$defs/SoilRules",
 	"SoilProfile":                   "https://symbios.invalid/contracts/v1/world-manifest.schema.json#/$defs/SoilProfile",
 	"ClimateRules":                  "https://symbios.invalid/contracts/v1/world-manifest.schema.json#/$defs/ClimateRules",
+	"ClimateCurve":                  "https://symbios.invalid/contracts/v1/world-manifest.schema.json#/$defs/ClimateCurve",
+	"ClimateHarmonic":               "https://symbios.invalid/contracts/v1/world-manifest.schema.json#/$defs/ClimateHarmonic",
+	"WinterRules":                   "https://symbios.invalid/contracts/v1/world-manifest.schema.json#/$defs/WinterRules",
 	"WeatherRegionLayout":           "https://symbios.invalid/contracts/v1/world-manifest.schema.json#/$defs/WeatherRegionLayout",
 	"ClockRules":                    "https://symbios.invalid/contracts/v1/world-manifest.schema.json#/$defs/ClockRules",
 	"PlacementBounds":               "https://symbios.invalid/contracts/v1/world-manifest.schema.json#/$defs/PlacementBounds",
@@ -416,6 +424,8 @@ var factories = map[string]func() Contract{
 	"BlockWorld":                    func() Contract { return new(BlockWorld) },
 	"BlockSummary":                  func() Contract { return new(BlockSummary) },
 	"BlockChunk":                    func() Contract { return new(BlockChunk) },
+	"SnowPatch":                     func() Contract { return new(SnowPatch) },
+	"SnowColumn":                    func() Contract { return new(SnowColumn) },
 	"WaterBody":                     func() Contract { return new(WaterBody) },
 	"WaterFall":                     func() Contract { return new(WaterFall) },
 	"StaticProp":                    func() Contract { return new(StaticProp) },
@@ -555,6 +565,7 @@ var factories = map[string]func() Contract{
 	"PlantClearReserve":             func() Contract { return new(PlantClearReserve) },
 	"PlantYield":                    func() Contract { return new(PlantYield) },
 	"StageProfile":                  func() Contract { return new(StageProfile) },
+	"Dormancy":                      func() Contract { return new(Dormancy) },
 	"SpeciesProfile":                func() Contract { return new(SpeciesProfile) },
 	"PlantFounder":                  func() Contract { return new(PlantFounder) },
 	"SeedLot":                       func() Contract { return new(SeedLot) },
@@ -585,6 +596,7 @@ var factories = map[string]func() Contract{
 	"MindRecordCommittedEvent":      func() Contract { return new(MindRecordCommittedEvent) },
 	"EnvironmentSourceChangedEvent": func() Contract { return new(EnvironmentSourceChangedEvent) },
 	"BlocksChangedEvent":            func() Contract { return new(BlocksChangedEvent) },
+	"SnowCoverChangedEvent":         func() Contract { return new(SnowCoverChangedEvent) },
 	"BlockCellChange":               func() Contract { return new(BlockCellChange) },
 	"BlockChunkStamp":               func() Contract { return new(BlockChunkStamp) },
 	"SceneryChange":                 func() Contract { return new(SceneryChange) },
@@ -599,6 +611,9 @@ var factories = map[string]func() Contract{
 	"SoilRules":                     func() Contract { return new(SoilRules) },
 	"SoilProfile":                   func() Contract { return new(SoilProfile) },
 	"ClimateRules":                  func() Contract { return new(ClimateRules) },
+	"ClimateCurve":                  func() Contract { return new(ClimateCurve) },
+	"ClimateHarmonic":               func() Contract { return new(ClimateHarmonic) },
+	"WinterRules":                   func() Contract { return new(WinterRules) },
 	"ClockRules":                    func() Contract { return new(ClockRules) },
 	"PlacementBounds":               func() Contract { return new(PlacementBounds) },
 	"PerceptionRules":               func() Contract { return new(PerceptionRules) },

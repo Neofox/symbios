@@ -16,7 +16,7 @@ func weatherWorld(t *testing.T) *State {
 	b.manifest.Seed = 20261207
 	b.manifest.Clock.DayLengthMillis = 43_200_000
 	b.manifest.Clock.StartTimeOfDay = 0.25
-	b.manifest.Climate = contracts.ClimateRules{YearLengthDays: 60, LatitudeDegrees: 40, AxialTiltDegrees: 25, RegionLayout: contracts.WeatherRegionLayoutQuadrants}
+	b.manifest.Climate = law1Climate(60, 40, 25)
 	s, err := NewState(&b, nil)
 	if err != nil {
 		t.Fatal(err)

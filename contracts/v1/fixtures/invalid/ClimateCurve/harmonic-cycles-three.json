@@ -1,0 +1,10 @@
+{
+  "description": "A harmonic of three cycles a year is outside the supported 1 or 2.",
+  "expectPath": "/harmonics/0/cycles",
+  "data": {
+    "mean": 130,
+    "seasonal": 360,
+    "daylight": 75,
+    "harmonics": [{ "cycles": 3, "sin": 106, "cos": -106 }]
+  }
+}

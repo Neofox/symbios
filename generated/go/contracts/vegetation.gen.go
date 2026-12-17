@@ -49,6 +49,8 @@ type PublicPlant struct {
 	Height    int64          `json:"height"`
 	Rotation  QuarterTurns   `json:"rotation"`
 	Products  []PlantProduct `json:"products"`
+	// Bare: The plant's crown is leafless. Absent when it is not.
+	Bare *bool `json:"bare,omitzero"`
 }
 
 // SchemaName returns the contract name used for validation.
@@ -160,6 +162,25 @@ type StageProfile struct {
 // SchemaName returns the contract name used for validation.
 func (StageProfile) SchemaName() string { return "StageProfile" }
 
+// Dormancy: Perennial dormancy traits, in deci-degrees Celsius, simulated
+// milliseconds and permille. A plant hardens and goes dormant as the day
+// length falls to enterDayLengthPermille of the longest day (0 means the
+// species is never dormant) together with cooling to enterAtOrBelowDeciC. It
+// wakes once the temperature has stayed at or above wakeAtOrAboveDeciC for
+// wakeAfterMs. A dormant plant tolerates frost down to frostLimitDeciC and
+// pays maintenancePermille of its maintenance.
+type Dormancy struct {
+	EnterDayLengthPermille int64 `json:"enterDayLengthPermille"`
+	EnterAtOrBelowDeciC    int64 `json:"enterAtOrBelowDeciC"`
+	WakeAtOrAboveDeciC     int64 `json:"wakeAtOrAboveDeciC"`
+	WakeAfterMs            int64 `json:"wakeAfterMs"`
+	FrostLimitDeciC        int64 `json:"frostLimitDeciC"`
+	MaintenancePermille    int64 `json:"maintenancePermille"`
+}
+
+// SchemaName returns the contract name used for validation.
+func (Dormancy) SchemaName() string { return "Dormancy" }
+
 // SpeciesProfile: Six ordered stages from seed through withered. Rates per
 // manifest day. Viability and seed-stage germination time use simulated
 // milliseconds.
@@ -181,7 +202,14 @@ type SpeciesProfile struct {
 	MaintenancePerDay int64               `json:"maintenancePerDay"`
 	SeedMass          int64               `json:"seedMass"`
 	SeedNutrients     int64               `json:"seedNutrients"`
-	Yields            []PlantYield        `json:"yields"`
+	Dormancy          Dormancy            `json:"dormancy"`
+	// Deciduous: The species drops its foliage in dormancy and shows bare.
+	Deciduous bool `json:"deciduous"`
+	// BareShadePermille: Share of its full shade a leafless crown still casts.
+	BareShadePermille int64 `json:"bareShadePermille"`
+	// LightIndependent: The species grows without light, as fungi do.
+	LightIndependent bool         `json:"lightIndependent"`
+	Yields           []PlantYield `json:"yields"`
 }
 
 // SchemaName returns the contract name used for validation.

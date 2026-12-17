@@ -1,0 +1,14 @@
+{
+  "description": "At most two harmonics are allowed.",
+  "expectPath": "/harmonics",
+  "data": {
+    "mean": 130,
+    "seasonal": 360,
+    "daylight": 75,
+    "harmonics": [
+      { "cycles": 1, "sin": 106, "cos": -106 },
+      { "cycles": 2, "sin": 10, "cos": 0 },
+      { "cycles": 1, "sin": 0, "cos": 10 }
+    ]
+  }
+}
