@@ -356,7 +356,7 @@ func TestSnowCheckpoint(t *testing.T) {
 		s.admitRain(contracts.WeatherRegionSoutheast, 1)
 		p := s.fields.editPatch(i)
 		j, _ := slices.BinarySearchFunc(p.Snow, deck, compareSnow)
-		p.Snow[j].MeltRemainder = 12_345
+		p.Snow[j].MeltRemainder = 1000*s.Clock.DayLengthMillis - 1 // the largest remainder
 		return s
 	}
 	s := build()
@@ -397,7 +397,7 @@ func TestSnowCheckpoint(t *testing.T) {
 		{"negative snow", "invalid field snow 0", func(s *State) { snowy(s).Snow[0].ML = -1 }},
 		{"empty snow", "invalid field snow 0", func(s *State) { snowy(s).Snow[0].ML = 0 }},
 		{"negative melt remainder", "invalid field snow 0", func(s *State) { snowy(s).Snow[0].MeltRemainder = -1 }},
-		{"melt remainder of a day", "invalid field snow 0", func(s *State) { snowy(s).Snow[0].MeltRemainder = s.Clock.DayLengthMillis }},
+		{"whole melt remainder", "invalid field snow 0", func(s *State) { snowy(s).Snow[0].MeltRemainder = 1000 * s.Clock.DayLengthMillis }},
 		{"duplicate snow bed", "snow index", func(s *State) {
 			p := snowy(s)
 			p.Snow = append(p.Snow[:1:1], p.Snow[0])
@@ -471,5 +471,176 @@ func TestSnowUnderSoilLaw(t *testing.T) {
 	}
 	if rd := s.LabTickReading(); rd.WaterResidualML != 0 || rd.WaterResidualUL != 0 {
 		t.Fatalf("lab residual %d mL, %d µL", rd.WaterResidualML, rd.WaterResidualUL)
+	}
+}
+
+// holdAir sets every region's air temperature.
+func holdAir(s *State, airDeciC int) {
+	w := *s.weather
+	for i := range w.Regions {
+		w.Regions[i].TemperatureDeciC = airDeciC
+	}
+	s.weather = &w
+}
+
+// darkTick is the first soil step of a night, when the sun adds neither
+// heat nor melt.
+func darkTick(t *testing.T, s *State) contracts.Tick {
+	t.Helper()
+	step := contracts.Tick((SoilSystem{}).Cadence(s))
+	day := contracts.Tick(s.Clock.DayLengthMillis / s.StepMillis)
+	for tick := step; tick <= day+step; tick += step {
+		if s.CelestialAt(tick).ClearDaylightPermille == 0 {
+			return tick
+		}
+	}
+	t.Fatal("no night")
+	return 0
+}
+
+// snowRecord is the snowpack record of bed.
+func snowRecord(t *testing.T, s *State, bed Cell) bedSnow {
+	t.Helper()
+	p := s.fieldPatchAt(bed.X, bed.Z)
+	if p == nil {
+		t.Fatalf("no patch at %v", bed)
+	}
+	i, ok := slices.BinarySearchFunc(p.Snow, bed, compareSnow)
+	if !ok {
+		t.Fatalf("no snow on %v", bed)
+	}
+	return p.Snow[i]
+}
+
+// pileSnow rests ml of snow on bed as if it had fallen there.
+func pileSnow(t *testing.T, s *State, bed Cell, ml int64) {
+	t.Helper()
+	p := terrainPatch(t, s, bed)
+	p.Snow = creditSnow(p.Snow, bed, ml)
+	s.fields.AdmittedSnowML += ml
+	s.fields.setActive(p.Key, true)
+}
+
+// TestMeltDegreeDay melts 4 mm per °C-day at 1 °C in the dark: one mm of
+// water on each 250 mL column every quarter day, exactly.
+func TestMeltDegreeDay(t *testing.T) {
+	s := winterState(t, fieldTestFill, nil)
+	if w := s.bundle.manifest.Climate.Winter; s.Clock.DayLengthMillis != 86_400_000 || w.MeltMmPerDegreeDay != 4 {
+		t.Fatalf("fixture day %d ms, %d mm per °C-day", s.Clock.DayLengthMillis, w.MeltMmPerDegreeDay)
+	}
+	s.Tick = darkTick(t, s)
+	holdAir(s, 10)
+	// 10 mm of snow on each of the 64 northeast columns. The stone
+	// support has no soil, so its film stays put between water steps.
+	bed := Cell{10, 1, 1}
+	s.admitSnow(contracts.WeatherRegionNortheast, 10)
+	s.flushRain()
+	if got := snowOn(s, bed); got != 2500 {
+		t.Fatalf("snow on the stone %d mL", got)
+	}
+	before := s.WaterBudget()
+	const step = 300_000
+	for i := range s.Clock.DayLengthMillis / step {
+		requireSoilStep(t, s.exchangeSoil(step))
+		if err := s.CheckFieldBalances(); err != nil {
+			t.Fatalf("step %d: %v", i, err)
+		}
+		switch i {
+		case 0:
+			// 4,000 µm/day × 250 mL/mm × 300,000 ms over 1,000 × 86,400,000.
+			if b := snowRecord(t, s, bed); b.ML != 2497 || b.MeltRemainder != 40_800_000_000 || filmOn(s, bed) != 3 {
+				t.Fatalf("first step: %+v, film %d", b, filmOn(s, bed))
+			}
+		case 143:
+			if b := snowRecord(t, s, bed); b.ML != 2000 || b.MeltRemainder != 0 || filmOn(s, bed) != 500 {
+				t.Fatalf("half a day: %+v, film %d", b, filmOn(s, bed))
+			}
+		}
+	}
+	b := s.WaterBudget()
+	if r := snowRecord(t, s, bed); r.ML != 1500 || r.MeltRemainder != 0 || filmOn(s, bed) != 1000 {
+		t.Fatalf("one day: %+v, film %d", r, filmOn(s, bed))
+	}
+	// Soil elsewhere evaporates. The film and snow change only by the melt.
+	if b.MeltML-before.MeltML != 64_000 || b.SnowML != before.SnowML-64_000 || b.FilmML != before.FilmML+64_000 ||
+		b.FilmEvaporationML != before.FilmEvaporationML {
+		t.Fatalf("melt budget: before %+v, after %+v", before, b)
+	}
+	requireRestores(t, s, "melting snow")
+}
+
+// TestMeltRunsOffFrozenGround melts deep snow on a frozen dirt step. The
+// soil takes none of it. The water runs down onto the stone below.
+func TestMeltRunsOffFrozenGround(t *testing.T) {
+	bed := Cell{2, 2, 2}
+	m, cat := fieldTestInputs(t)
+	m.Climate.Winter.Enabled = true
+	m.Soil.Profiles[0].InfiltrationMmPerHour = 24
+	s := liquidTestState(t, m, cat, func(x, y, z int) uint16 {
+		switch {
+		case y == 0:
+			return bt.Bedrock
+		case y == 1:
+			return bt.Stone
+		case (Cell{x, y, z}) == bed:
+			return bt.Dirt
+		}
+		return air
+	}, nil)
+	s.Tick = darkTick(t, s)
+	holdAir(s, 100)
+	for i := range s.weather.Regions {
+		s.weather.Regions[i].HumidityPermille = 1000 // no film evaporation below
+	}
+	// 100 mm of snow insulates the one-bed zone, so it stays frozen.
+	pileSnow(t, s, bed, 25_000)
+	terrainPatch(t, s, bed).zoneAt(bed).TempDeciC = -10
+	opening, _ := s.FieldAt(bed)
+	before := s.WaterBudget()
+	for range 12 {
+		requireSoilStep(t, s.exchangeSoil(300_000))
+		runoffFinish(t, s, surfaceVisitLimit)
+	}
+	b := s.WaterBudget()
+	v, _ := s.FieldAt(bed)
+	if v.WaterML != opening.WaterML || v.WaterRemainderUL != opening.WaterRemainderUL || v.TempDeciC > 0 || b.InfiltrationML != before.InfiltrationML {
+		t.Fatalf("frozen zone took melt: %+v, was %+v", v, opening)
+	}
+	melted := b.MeltML - before.MeltML
+	if melted <= 0 || b.RunoffML+b.SurfaceToSeaML-before.RunoffML-before.SurfaceToSeaML < melted || v.FilmML != 0 ||
+		snowOn(s, bed) != 25_000-melted || b.StoredML != before.StoredML {
+		t.Fatalf("melt of %d mL did not run off: film %d, %+v", melted, v.FilmML, b)
+	}
+	if err := s.CheckFieldBalances(); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// TestSubmergedSnowJoinsWater rests snow on the bed of a pool. The next
+// soil step turns it into water on that bed, and the water joins the pool.
+func TestSubmergedSnowJoinsWater(t *testing.T) {
+	s := snowBasin(t, contracts.WaterBodyKindSea)
+	s.Tick = darkTick(t, s)
+	holdAir(s, -100) // no open-water evaporation
+	bed := Cell{2, 1, 2}
+	pileSnow(t, s, bed, 5000)
+	start := litersOf(t, s, "wb_pool")
+	before := s.WaterBudget()
+	requireSoilStep(t, s.exchangeSoil(300_000))
+	b := s.WaterBudget()
+	if snowOn(s, bed) != 0 || b.MeltML-before.MeltML != 5000 || b.SnowML != before.SnowML-5000 ||
+		b.StoredML != before.StoredML || b.StoredRemainderUL != before.StoredRemainderUL {
+		t.Fatalf("submerged snow %d mL: before %+v, after %+v", snowOn(s, bed), before, b)
+	}
+	if err := s.CheckFieldBalances(); err != nil {
+		t.Fatal(err)
+	}
+	requireRestores(t, s, "submerged melt")
+	for range 20 {
+		fieldWaterStep(t, s, LiquidSystem{})
+	}
+	b = s.WaterBudget()
+	if litersOf(t, s, "wb_pool") != start+5 || filmOn(s, bed) != 0 || b.StoredML != before.StoredML {
+		t.Fatalf("pool %d L (opening %d L), film %d: %+v", litersOf(t, s, "wb_pool"), start, filmOn(s, bed), b)
 	}
 }

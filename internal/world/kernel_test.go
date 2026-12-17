@@ -172,7 +172,7 @@ func TestKernelSchedule(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got, want := k.Schedule(), []ScheduleEntry{{"weather", 2, 3000, 0}, {"rain", 3, 5, 0}, {"soil", 4, 3000, 0}, {"liquids", 8, 5, 0}, {"vegetation", 3, 3000, 0}, {"resources", 1, 1, 0}, {"workshop", 1, 1, 0}, {"actions", 7, 1, 0}}; !reflect.DeepEqual(got, want) {
+	if got, want := k.Schedule(), []ScheduleEntry{{"weather", 2, 3000, 0}, {"rain", 3, 5, 0}, {"soil", 5, 3000, 0}, {"liquids", 8, 5, 0}, {"vegetation", 3, 3000, 0}, {"resources", 1, 1, 0}, {"workshop", 1, 1, 0}, {"actions", 7, 1, 0}}; !reflect.DeepEqual(got, want) {
 		t.Fatalf("schedule %v, want %v", got, want)
 	}
 	rain := SystemSpec{Version: 3, After: []string{"weather"},
@@ -181,7 +181,7 @@ func TestKernelSchedule(t *testing.T) {
 	if got := (RainSystem{}).Spec(); !reflect.DeepEqual(got, rain) {
 		t.Fatalf("rain spec %+v, want %+v", got, rain)
 	}
-	soil := SystemSpec{Version: 4, After: []string{"rain"},
+	soil := SystemSpec{Version: 5, After: []string{"rain"},
 		Reads:  []Facet{FacetWeather, FacetBlocks, FacetLiquids, FacetEntities, FacetFields, FacetVegetation},
 		Writes: []Facet{FacetFields, FacetVegetation}}
 	if got := (SoilSystem{}).Spec(); !reflect.DeepEqual(got, soil) {

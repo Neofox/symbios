@@ -396,7 +396,7 @@ func (s *State) restoreFields(r *fieldRecord) error {
 			}
 		}
 		for j, b := range p.Snow {
-			if b.ML <= 0 || !waterRoom.take(b.ML, 0) || b.MeltRemainder < 0 || b.MeltRemainder >= s.Clock.DayLengthMillis ||
+			if b.ML <= 0 || !waterRoom.take(b.ML, 0) || b.MeltRemainder < 0 || b.MeltRemainder >= s.meltScale() ||
 				j > 0 && compareBed(p.Snow[j-1].Bed, b.Bed) >= 0 || !s.fieldSupport(b.Bed) ||
 				s.bundle.fields.patchKey(b.Bed.X, b.Bed.Z) != p.Key {
 				return fmt.Errorf("world: invalid field snow %d in patch %d", j, i)

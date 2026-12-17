@@ -114,6 +114,9 @@ func (s *State) recharge(p *fieldPatch, dtMS int64) {
 	head := p.headMM()
 	for i := range p.Zones {
 		z := &p.Zones[i]
+		if s.zoneFrozen(z) {
+			continue // frozen ground keeps its water and its drainage fractions
+		}
 		carry := z.DrainageCarryML
 		z.DrainageCarryML = 0
 		rate := s.bundle.fields.profiles[z.material].DrainageMmPerHour

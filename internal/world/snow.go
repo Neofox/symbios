@@ -11,11 +11,13 @@ import (
 // once, exactly as rain does: a credit on a finite pool, an exclusion on
 // the sea or a spring, and on land a lazy catch against the regional depth
 // that rests on the same highest exposed support rain would wet. Snow
-// never soaks in, runs off or evaporates. With winter disabled nothing
-// snows and the law behaves as law 2.
+// never soaks in, runs off or evaporates: soil law 5 melts it into film on
+// its bed, which then follows the laws of film. With winter disabled
+// nothing snows and the law behaves as law 2.
 
 // bedSnow is the snowpack on one supporting bed, in mL of water.
-// MeltRemainder carries the melt rate between soil steps.
+// MeltRemainder carries the melt rate between soil steps, in units of
+// 1/meltScale mL.
 type bedSnow struct {
 	Bed           Cell  `json:"bed"`
 	ML            int64 `json:"ml"`
@@ -78,6 +80,77 @@ func (s *State) patchSnow(p *fieldPatch, apply bool) int64 {
 		p.AppliedSnowMM = f.SnowMM
 	}
 	return total
+}
+
+// meltScale is the denominator of a melt remainder. Melt rates are in µm
+// of water per day, so 1,000 × the day length in ms makes them exact.
+func (s *State) meltScale() int64 { return 1000 * s.Clock.DayLengthMillis }
+
+// meltSnow is the melt of soil law 5, for a detached patch. Snow on a bed
+// under a liquid becomes film on that bed at once, so the laws of film
+// carry it into the body or the soil. Elsewhere each bed melts
+// meltMmPerDegreeDay per °C of air above zero and meltMmPerSunDay at full
+// light, per day, exactly to the remainder and at most its stock.
+func (s *State) meltSnow(p *fieldPatch, now [4]soilForcing, dtMS int64) {
+	if len(p.Snow) == 0 {
+		return
+	}
+	w := s.bundle.manifest.Climate.Winter
+	f, x := s.fields, s.liquids.index
+	scale := s.meltScale()
+	kept := p.Snow[:0]
+	for _, b := range p.Snow {
+		ml := b.ML
+		if x.slotAt(Cell{b.Bed.X, b.Bed.Y + 1, b.Bed.Z}) == 0 {
+			k, _ := slices.BinarySearchFunc(p.terrain, b.Bed, compareSurface)
+			r := now[p.terrain[k].region]
+			// At most (100 × 50 × 500 + 100 × 1,000) µm/day × 250 mL/mm
+			// × 3,600,000 ms, plus a remainder below 1,000 × 604,800,000.
+			n := (100*w.MeltMmPerDegreeDay*max(0, r.Air)+w.MeltMmPerSunDay*r.Light)*columnMLPerMM*dtMS + b.MeltRemainder
+			b.MeltRemainder = n % scale
+			ml = min(ml, n/scale)
+		}
+		if ml > 0 {
+			if ml > fieldLimit-f.MeltML {
+				panic("world: melt volume overflow")
+			}
+			f.MeltML += ml
+			b.ML -= ml
+			p.Beds = creditFilm(p.Beds, bedBalance{Bed: b.Bed, FilmML: ml})
+		}
+		if b.ML > 0 {
+			kept = append(kept, b)
+		}
+	}
+	clear(p.Snow[len(kept):])
+	p.Snow = kept
+}
+
+// insulated reports a snowpack whose mean depth over the zone's beds is at
+// least insulationMm. A zone with no snow is never insulated.
+func (s *State) insulated(p *fieldPatch, z *fieldZone) bool {
+	w := s.bundle.manifest.Climate.Winter
+	if !w.Enabled || len(p.Snow) == 0 {
+		return false
+	}
+	var ml int64
+	for _, bed := range z.beds {
+		if i, ok := slices.BinarySearchFunc(p.Snow, bed, compareSnow); ok {
+			ml += p.Snow[i].ML
+		}
+	}
+	return ml > 0 && ml >= w.InsulationMm*columnMLPerMM*int64(len(z.beds))
+}
+
+// snowCovered reports a snowpack of at least coverDustingMm on bed, which
+// then has neither film nor soil evaporation.
+func (s *State) snowCovered(p *fieldPatch, bed Cell) bool {
+	w := s.bundle.manifest.Climate.Winter
+	if !w.Enabled || len(p.Snow) == 0 {
+		return false
+	}
+	i, ok := slices.BinarySearchFunc(p.Snow, bed, compareSnow)
+	return ok && p.Snow[i].ML >= w.CoverDustingMm*columnMLPerMM
 }
 
 // carrySnow moves an edited patch's snowpack to its rebuilt geometry. Snow

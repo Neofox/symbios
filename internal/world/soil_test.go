@@ -387,7 +387,7 @@ func TestW3SoilExchangeElapsedTime(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if entries := k.Schedule(); entries[2] != (ScheduleEntry{Name: "soil", Version: 4, Cadence: 429}) {
+	if entries := k.Schedule(); entries[2] != (ScheduleEntry{Name: "soil", Version: 5, Cadence: 429}) {
 		t.Fatal(entries)
 	}
 	for range 429 {
@@ -585,5 +585,167 @@ func requireSoilStep(t testing.TB, err error) {
 	t.Helper()
 	if err != nil {
 		t.Fatal(err)
+	}
+}
+
+// frostWorld is one dirt bed at (1, 1, 1) with the given fill and rates,
+// held at night so the sun adds neither heat nor melt.
+func frostWorld(t *testing.T, winter bool, fill, infiltration, drainage int64) *State {
+	t.Helper()
+	m, cat := fieldTestInputs(t)
+	m.Climate.Winter.Enabled = winter
+	m.Soil.GroundwaterInitialFillPermille = 0
+	m.Soil.Profiles[0].InitialFillPermille = fill
+	m.Soil.Profiles[0].InfiltrationMmPerHour = infiltration
+	m.Soil.Profiles[0].DrainageMmPerHour = drainage
+	s := liquidTestState(t, m, cat, func(x, y, z int) uint16 {
+		if (Cell{x, y, z}) == (Cell{1, 1, 1}) {
+			return bt.Dirt
+		}
+		return air
+	}, nil)
+	s.Tick = darkTick(t, s)
+	return s
+}
+
+func TestInsulationHoldsZero(t *testing.T) {
+	bed := Cell{1, 1, 1}
+	for _, tc := range []struct {
+		name string
+		snow int64
+	}{{"bare", 0}, {"30 mm of snow", 7500}} {
+		t.Run(tc.name, func(t *testing.T) {
+			s := frostWorld(t, true, 500, 0, 0)
+			holdAir(s, -100)
+			if tc.snow > 0 {
+				pileSnow(t, s, bed, tc.snow)
+			}
+			terrainPatch(t, s, bed).Zones[0].TempDeciC = 100
+			for range 48 * 12 {
+				requireSoilStep(t, s.exchangeSoil(300_000))
+			}
+			v, _ := s.FieldAt(bed)
+			if tc.snow > 0 && (v.TempDeciC != 0 || snowOn(s, bed) != tc.snow) || tc.snow == 0 && v.TempDeciC >= -50 {
+				t.Fatalf("after 48 h under %d mL of snow: %d deciC", snowOn(s, bed), v.TempDeciC)
+			}
+			if err := s.CheckFieldBalances(); err != nil {
+				t.Fatal(err)
+			}
+		})
+	}
+}
+
+func TestFrozenGroundNoRecharge(t *testing.T) {
+	bed := Cell{1, 1, 1}
+	for _, tc := range []struct {
+		name        string
+		winter      bool
+		temp, air   int64
+		rechargeful bool
+	}{
+		{"frozen", true, -10, -100, false},
+		{"thawed", true, 10, 100, true},
+		{"winter disabled", false, -10, -100, true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			s := frostWorld(t, tc.winter, 1000, 0, 8)
+			holdAir(s, int(tc.air))
+			terrainPatch(t, s, bed).Zones[0].TempDeciC = tc.temp
+			before := s.WaterBudget()
+			requireSoilStep(t, s.exchangeSoil(millisPerHour))
+			b := s.WaterBudget()
+			if tc.rechargeful != (b.DrainageML > 0) || tc.rechargeful != (b.GroundwaterML > 0) {
+				t.Fatalf("drainage %d mL, groundwater %d mL", b.DrainageML, b.GroundwaterML)
+			}
+			if v, _ := s.FieldAt(bed); !tc.rechargeful && (v.WaterML != v.CapacityML || b.SoilEvaporationML != before.SoilEvaporationML) {
+				t.Fatalf("frozen soil lost water: %+v, %+v", v, b)
+			}
+			if err := s.CheckFieldBalances(); err != nil {
+				t.Fatal(err)
+			}
+		})
+	}
+}
+
+func TestThawResumes(t *testing.T) {
+	bed := Cell{1, 1, 1}
+	step := func(s *State, temp int64) int64 {
+		t.Helper()
+		holdAir(s, int(temp))
+		terrainPatch(t, s, bed).Zones[0].TempDeciC = temp
+		before := s.WaterBudget().InfiltrationML
+		requireSoilStep(t, s.exchangeSoil(300_000))
+		if err := s.CheckFieldBalances(); err != nil {
+			t.Fatal(err)
+		}
+		return s.WaterBudget().InfiltrationML - before
+	}
+	s := frostWorld(t, true, 0, 24, 0)
+	s.admitRain(contracts.WeatherRegionNorthwest, 8)
+	// 24 mm/h for five minutes is 500 mL.
+	if got := step(s, 0); got != 0 {
+		t.Fatalf("frozen soil took %d mL", got)
+	}
+	if got := step(s, 1); got != 500 {
+		t.Fatalf("thawed soil took %d mL, want 500", got)
+	}
+	open := frostWorld(t, false, 0, 24, 0)
+	open.admitRain(contracts.WeatherRegionNorthwest, 8)
+	if got := step(open, 0); got != 500 {
+		t.Fatalf("winter disabled: soil at 0 deciC took %d mL, want 500", got)
+	}
+}
+
+// TestSoilLaw5Determinism drives three days of freezing nights, thawing
+// days and snowfall through the soil law with surface routing. Two runs
+// agree, and a run restored on the second day continues identically.
+func TestSoilLaw5Determinism(t *testing.T) {
+	run := func(restoreAt int64) (*State, bool) {
+		m, cat := fieldTestInputs(t)
+		m.Climate.Winter.Enabled = true
+		m.Soil.Profiles[0].InfiltrationMmPerHour = 12
+		m.Soil.Profiles[0].DrainageMmPerHour = 4
+		s := liquidTestState(t, m, cat, fieldTestFill, nil)
+		cadence := contracts.Tick((SoilSystem{}).Cadence(s))
+		const step = 300_000
+		perDay := s.Clock.DayLengthMillis / step
+		frozen := false
+		for i := range 3 * perDay {
+			// Air swings between −6 °C at midnight and +6 °C at noon.
+			k := i % perDay
+			air := -60 + 120*min(k, perDay-k)*2/perDay
+			if k == 0 {
+				s.admitSnow(contracts.WeatherRegionNorthwest, 30)
+				s.admitSnow(contracts.WeatherRegionNortheast, 4)
+				s.admitSnow(contracts.WeatherRegionSoutheast, 12)
+			}
+			s.Tick += cadence
+			holdAir(s, int(air))
+			requireSoilStep(t, s.exchangeSoil(step))
+			for range 4 {
+				s.routeSurface(surfaceVisitLimit)
+			}
+			if err := s.CheckFieldBalances(); err != nil {
+				t.Fatalf("step %d: %v", i, err)
+			}
+			for _, p := range s.fields.Patches {
+				for _, z := range p.Zones {
+					frozen = frozen || z.TempDeciC <= 0
+				}
+			}
+			if i == restoreAt {
+				s = requireRestores(t, s, "soil law 5 mid-run")
+			}
+		}
+		return s, frozen
+	}
+	a, frozen := run(-1)
+	b, _ := run(-1)
+	c, _ := run(400)
+	if mustHash(t, a) != mustHash(t, b) || mustHash(t, a) != mustHash(t, c) || a.WaterBudget() != c.WaterBudget() {
+		t.Fatal("soil law 5 diverged")
+	}
+	if w := a.WaterBudget(); w.MeltML <= 0 || w.SnowML <= 0 || w.InfiltrationML <= 0 || w.DrainageML <= 0 || !frozen {
+		t.Fatalf("three days exercised too little: frozen %t, %+v", frozen, w)
 	}
 }

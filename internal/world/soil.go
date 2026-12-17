@@ -9,11 +9,13 @@ import (
 
 // SoilSystem samples the current weather on its own cadence. The water
 // step can land between soil steps. It never changes their elapsed time.
+// Law 5 adds winter: snowmelt into film, snow insulating the soil at 0 °C
+// and frozen ground. Each of its rules is inert with winter disabled.
 type SoilSystem struct{}
 
 func (SoilSystem) Name() string { return "soil" }
 func (SoilSystem) Spec() SystemSpec {
-	return SystemSpec{Version: 4, After: []string{"rain"},
+	return SystemSpec{Version: 5, After: []string{"rain"},
 		Reads:  []Facet{FacetWeather, FacetBlocks, FacetLiquids, FacetEntities, FacetFields, FacetVegetation},
 		Writes: []Facet{FacetFields, FacetVegetation}}
 }
@@ -85,7 +87,8 @@ func (s *State) soilForcing() [4]soilForcing {
 }
 
 // Dry beds at their thermal target can skip identical forcing. Rain,
-// geometry and neighbouring cell changes wake their patches directly.
+// geometry and neighbouring cell changes wake their patches directly. A
+// patch holding snow never sleeps.
 // A forcing change wakes all soil zones, skipping bare rock and empty land.
 func (f *fieldState) soilWork(now [4]soilForcing) []patchKey {
 	if now == f.LastSoil {
@@ -138,10 +141,13 @@ func (s *State) exchangeSoil(dtMS int64) error {
 		i, _ := f.patchIndex(key)
 		p := f.editPatch(i)
 		pages = append(pages, p)
+		s.meltSnow(p, now, dtMS)
 		for j := range p.Zones {
 			z := &p.Zones[j]
-			pass.absorb(p, z, dtMS)
-			z.relax(now[z.region], dtMS)
+			if !s.zoneFrozen(z) {
+				pass.absorb(p, z, dtMS)
+			}
+			z.relax(now[z.region], s.insulated(p, z), dtMS)
 		}
 	}
 
@@ -197,18 +203,29 @@ func (pass *soilPass) absorb(p *fieldPatch, z *fieldZone, dtMS int64) {
 	}
 }
 
+// zoneFrozen reports frozen ground: with winter enabled, a zone at or below
+// 0 °C takes no infiltration, recharge or soil evaporation. Absorption sees
+// the temperature before this step's relaxation, recharge and evaporation
+// the temperature after it.
+func (s *State) zoneFrozen(z *fieldZone) bool {
+	return s.bundle.manifest.Climate.Winter.Enabled && z.TempDeciC <= 0
+}
+
 const heatScale = millisPerHour // signed 1/3,600,000 of a deci-degree
 
-func (z *fieldZone) target(r soilForcing) int64 {
+func (z *fieldZone) target(r soilForcing, insulated bool) int64 {
+	if insulated {
+		return 0 // the snowpack holds the soil at 0 °C
+	}
 	// 8 °C at full direct light over the entire connected zone.
 	return r.Air + 80*r.Light*z.exposed/(1000*int64(len(z.beds)))
 }
 
-func (z *fieldZone) relax(r soilForcing, dtMS int64) {
+func (z *fieldZone) relax(r soilForcing, insulated bool, dtMS int64) {
 	// One to four hours, linear in actual fill. A zone holds at
 	// most 40 billion µL. Both products fit signed 64-bit counters.
 	tau := millisPerHour + 3*millisPerHour*(z.WaterML*1000+z.WaterRemainderUL)/(z.capacityML*1000)
-	change := (z.target(r)-z.TempDeciC)*dtMS*heatScale/tau + z.HeatRemainder
+	change := (z.target(r, insulated)-z.TempDeciC)*dtMS*heatScale/tau + z.HeatRemainder
 	z.TempDeciC += change / heatScale
 	z.HeatRemainder = change % heatScale
 }
@@ -230,13 +247,16 @@ func evaporation(temp, light, dry, dtMS int64, sheltered bool, rest *int64) int6
 }
 
 func (s *State) evaporateLand(p *fieldPatch, now [4]soilForcing, dtMS int64) bool {
-	active := p.GroundML > 0 || p.GroundRemainderUL > 0
+	active := p.GroundML > 0 || p.GroundRemainderUL > 0 || len(p.Snow) > 0
 	for j, surface := range p.terrain {
 		s.tickFieldWork().ColumnInspections++
 		bed := surface.bed
 		if s.liquids.index.slotAt(Cell{bed.X, bed.Y + 1, bed.Z}) != 0 {
 			active = active || surface.zone > 0
 			continue // submerged ground gets no second demand
+		}
+		if s.snowCovered(p, bed) {
+			continue
 		}
 		r := now[surface.region]
 		temp := r.Air
@@ -248,7 +268,7 @@ func (s *State) evaporateLand(p *fieldPatch, now [4]soilForcing, dtMS int64) boo
 				continue
 			}
 			z = &p.Zones[surface.zone-1]
-			if z.WaterML == 0 {
+			if z.WaterML == 0 || s.zoneFrozen(z) {
 				continue
 			}
 			temp = z.TempDeciC
@@ -271,7 +291,7 @@ func (s *State) evaporateLand(p *fieldPatch, now [4]soilForcing, dtMS int64) boo
 	p.Beds = slices.DeleteFunc(p.Beds, func(b bedBalance) bool { return b.FilmML == 0 && b.FilmRemainderUL == 0 })
 	for j := range p.Zones {
 		z := &p.Zones[j]
-		if z.WaterML > 0 || z.WaterRemainderUL > 0 || z.TempDeciC != z.target(now[z.region]) {
+		if z.WaterML > 0 || z.WaterRemainderUL > 0 || z.TempDeciC != z.target(now[z.region], s.insulated(p, z)) {
 			return true
 		}
 	}
