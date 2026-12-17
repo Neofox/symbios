@@ -46,15 +46,17 @@ type islandSample struct {
 }
 
 // islandDay is what the replay of one day measures besides its seasonDay.
-// Sampled and Floods are per instant (00:00, 06:00, 12:00, 18:00): whether
-// the instant was sampled, and the indices of the counted beds under 125 mm
-// of water or more, ascending. Fruiting counts each species' soil steps with
+// Sampled, Floods and Unsampled are per instant (00:00, 06:00, 12:00,
+// 18:00): whether the instant was sampled, the indices of the counted beds
+// under 125 mm of standing water or more, ascending, and the counted beds
+// with no field sample. Fruiting counts each species' soil steps with
 // a fruiting plant. End is the census at the day's end, Closed whether it
 // was taken.
 type islandDay struct {
 	Day          int64
 	Sampled      [4]bool
 	Floods       [4][]int32
+	Unsampled    [4]int
 	Germinations []islandGermination
 	Fruiting     map[c.Slug]int
 	End          islandSample
@@ -191,12 +193,20 @@ func (k islandCheck) climateTables() (seasonTable, seasonVerdict, []seasonVerdic
 // species: every species has a living plant or a seed in the ground at the
 // opening and at the end of every day; a living plant at the end of each
 // year (days 59, 119 and 179); and each perennial ends year 3 with at least
-// half the adults it ended year 2 with.
+// half the adults it ended year 2 with, and ends year 2 with some. No
+// species, or no perennial, to judge fails.
 func (k islandCheck) species() (seasonTable, seasonVerdict) {
 	t := seasonTable{name: "species", header: strings.Fields("measure species year sample living seeds adults referenceAdults gated pass")}
 	v := seasonVerdict{Name: "species"}
 	if k.short(&v) {
 		return t, v
+	}
+	if len(k.all) == 0 {
+		v.fail("no species to judge")
+		return t, v
+	}
+	if len(k.groups.Perennial) == 0 {
+		v.fail("no perennial species to judge")
 	}
 	for _, d := range k.days {
 		if !d.Closed {
@@ -243,8 +253,11 @@ func (k islandCheck) species() (seasonTable, seasonVerdict) {
 	last, ref := k.days[3*k.year-1], k.days[2*k.year-1]
 	for _, sp := range slices.Sorted(maps.Keys(k.groups.Perennial)) {
 		now, was := last.End.Adults[sp], ref.End.Adults[sp]
-		pass := 2*now >= was
-		if !pass {
+		pass := was > 0 && 2*now >= was
+		switch {
+		case was == 0:
+			v.fail("%s has no adults at the end of day %d (young, mature or fruiting), so it is not thriving", sp, ref.Day)
+		case !pass:
 			v.fail("%s has %d adults at the end of day %d, less than half its %d at the end of day %d", sp, now, last.Day, was, ref.Day)
 		}
 		t.rows = append(t.rows, []string{"perennial adults", string(sp), "3", fmt.Sprintf("end of day %d", last.Day),
@@ -268,6 +281,9 @@ func (k islandCheck) spring() (seasonTable, seasonVerdict) {
 		if k.groups.Annual[sp] || k.groups.Fungus[sp] {
 			sprouting = append(sprouting, sp)
 		}
+	}
+	if len(sprouting) == 0 || len(k.all) == 0 {
+		v.fail("no annual or fungus species to judge")
 	}
 	for y := int64(1); y <= judgedYears[len(judgedYears)-1]; y++ {
 		gated, label := y >= judgedYears[0], strconv.FormatInt(y, 10)
@@ -370,8 +386,10 @@ func (k islandCheck) winter() (seasonTable, seasonVerdict) {
 // at most 1% of counted ground stands under 125 mm of water or more, and no
 // counted bed stays flooded for more than 15 days in a row (more than 60
 // consecutive samples). Year 1, the opening's transient, is reported: a run
-// from year 1 counts from day 60 on. Every instant after the opening must be
-// sampled.
+// from year 1 counts from day 60 on. Standing water is the kernel's exposure
+// depth, body or film (islandFlooded). Every instant after the opening must
+// be sampled, with a field sample for every counted bed, and there must be
+// counted ground.
 func (k islandCheck) flooding() (seasonTable, seasonVerdict) {
 	t := seasonTable{name: "flooding", header: strings.Fields("measure day instant flooded counted share gated pass")}
 	v := seasonVerdict{Name: "flooding"}
@@ -379,6 +397,10 @@ func (k islandCheck) flooding() (seasonTable, seasonVerdict) {
 		return t, v
 	}
 	counted := int64(len(k.beds))
+	if counted == 0 {
+		v.fail("no counted ground to judge")
+		return t, v
+	}
 	judged := func(day int64) bool {
 		return day >= (judgedYears[0]-1)*k.year && day < judgedYears[len(judgedYears)-1]*k.year
 	}
@@ -407,6 +429,9 @@ func (k islandCheck) flooding() (seasonTable, seasonVerdict) {
 					v.fail("day %d has no %s sample", d.Day, name)
 				}
 				continue
+			}
+			if m := d.Unsampled[q]; m > 0 {
+				v.fail("day %d %s: %d counted beds without a field sample", d.Day, name, m)
 			}
 			n := int64(len(d.Floods[q]))
 			gated := judged(d.Day)
@@ -471,7 +496,9 @@ func (k islandCheck) flooding() (seasonTable, seasonVerdict) {
 // within ±10% of those at the end of year 2 (day 119), per region reported;
 // each non-sea water body of the opening is present at the end of every day
 // of years 2 and 3 and its year-3 mean level is within ±50 mm of its year-2
-// mean.
+// mean. A vanished body fails, whether it drained, merged or was renamed. A
+// census with a counted bed lacking a field sample, no non-sea body, or a
+// year-2 stock of zero fails rather than passing on nothing.
 func (k islandCheck) stocks() (seasonTable, seasonVerdict) {
 	t := seasonTable{name: "stocks", header: strings.Fields("measure subject reference value change pass")}
 	v := seasonVerdict{Name: "stocks"}
@@ -487,6 +514,30 @@ func (k islandCheck) stocks() (seasonTable, seasonVerdict) {
 	}
 	within := func(was, now int64) bool { return 10*abs64(now-was) <= was }
 	n := k.year
+	missing, first, worst := 0, "", 0
+	for i, x := range append([]islandSample{k.opening}, func() (ends []islandSample) {
+		for _, d := range k.days {
+			ends = append(ends, d.End)
+		}
+		return ends
+	}()...) {
+		if x.Missing == 0 {
+			continue
+		}
+		if missing++; first == "" {
+			first = "opening"
+			if i > 0 {
+				first = fmt.Sprintf("end of day %d", k.days[i-1].Day)
+			}
+			worst = x.Missing
+		}
+	}
+	if missing > 0 {
+		v.fail("%d counted beds without a field sample at the %s (%d censuses in all), so the stocks are not measured", worst, first, missing)
+	}
+	if len(k.bodies) == 0 {
+		v.fail("no water body besides the sea to judge")
+	}
 	for _, stock := range []struct {
 		name string
 		of   func(x islandSample) [4]int64
@@ -501,8 +552,11 @@ func (k islandCheck) stocks() (seasonTable, seasonVerdict) {
 					sum[i] += stock.of(d.End)[r]
 				}
 			}
-			pass := within(sum[0], sum[1])
-			if !pass {
+			pass := sum[0] > 0 && within(sum[0], sum[1])
+			switch {
+			case sum[0] == 0:
+				v.fail("%s %s: none under counted ground in year 2", stock.name, region)
+			case !pass:
 				v.fail("%s %s: year 3 mean %d mL is %s from year 2's %d mL, beyond ±10%%", stock.name, region, sum[1]/n/1000, change(sum[0], sum[1]), sum[0]/n/1000)
 			}
 			t.rows = append(t.rows, []string{"year-mean " + stock.name + " (mL)", region, strconv.FormatInt(sum[0]/n/1000, 10), strconv.FormatInt(sum[1]/n/1000, 10),
@@ -516,8 +570,11 @@ func (k islandCheck) stocks() (seasonTable, seasonVerdict) {
 		t.rows = append(t.rows, []string{"soil nutrients", region, strconv.FormatInt(ref.End.Nutrients[r], 10), strconv.FormatInt(last.End.Nutrients[r], 10),
 			change(ref.End.Nutrients[r], last.End.Nutrients[r]), ""})
 	}
-	pass := within(was, now)
-	if !pass {
+	pass := was > 0 && within(was, now)
+	switch {
+	case was == 0:
+		v.fail("soil nutrients: none under counted ground at the end of day %d", ref.Day)
+	case !pass:
 		v.fail("soil nutrients: %d at the end of day %d is %s from %d at the end of day %d, beyond ±10%%", now, last.Day, change(was, now), was, ref.Day)
 	}
 	t.rows = append(t.rows, []string{"soil nutrients", "island", strconv.FormatInt(was, 10), strconv.FormatInt(now, 10), change(was, now), strconv.FormatBool(pass)})
@@ -545,11 +602,11 @@ func (k islandCheck) stocks() (seasonTable, seasonVerdict) {
 		}
 		t.rows = append(t.rows, []string{"year-mean level (mm)", string(body), mean(sum[0]), mean(sum[1]), diff, strconv.FormatBool(pass)})
 	}
-	missing := 0
+	most := 0
 	for _, d := range k.days {
-		missing = max(missing, d.End.Missing)
+		most = max(most, d.End.Missing)
 	}
-	t.rows = append(t.rows, []string{"most counted beds without a field sample", "island", strconv.Itoa(k.opening.Missing), strconv.Itoa(missing), "", ""})
+	t.rows = append(t.rows, []string{"most counted beds without a field sample", "island", strconv.Itoa(k.opening.Missing), strconv.Itoa(most), "", strconv.FormatBool(missing == 0)})
 	return t, v
 }
 

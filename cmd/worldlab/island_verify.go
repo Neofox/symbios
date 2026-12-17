@@ -256,18 +256,32 @@ func newIslandGround(d runtime.WorldData) (*islandGround, error) {
 }
 
 // flooded lists the counted beds under at least islandFloodMM of standing
-// water (the body level above the bed's top), ascending.
-func (g *islandGround) flooded(s *world.State) []int32 {
+// water, ascending, and counts those with no field sample (islandFlooded).
+// Every bed is read: water standing as film has no liquid slot, so a wet
+// column test would skip it.
+func (g *islandGround) flooded(s *world.State) ([]int32, int) {
+	return islandFlooded(g.beds, s.FieldAt)
+}
+
+// islandFlooded lists the beds whose standing water reaches islandFloodMM,
+// by the kernel's exposure depth: the body level above the bed plus the film
+// standing on it (a pool offer waiting for a body, sheet water and rain not
+// yet applied), the depth at which plants drown. A body that cannot form
+// (the kernel's body limit) leaves its water as film, which still counts. It
+// also counts the beds with no sample.
+func islandFlooded(beds []world.Cell, at func(world.Cell) (world.FieldSample, bool)) ([]int32, int) {
 	var out []int32
-	for i, b := range g.beds {
-		if !s.LabWetColumn(b.X, b.Z) {
-			continue
-		}
-		if f, ok := s.FieldAt(b); ok && f.DepthMM >= islandFloodMM {
+	missing := 0
+	for i, b := range beds {
+		f, ok := at(b)
+		switch {
+		case !ok:
+			missing++
+		case f.ExposureDepthMM() >= islandFloodMM:
 			out = append(out, int32(i))
 		}
 	}
-	return out
+	return out, missing
 }
 
 // stocks adds the water and nutrients under counted ground to x, per weather
@@ -307,7 +321,7 @@ type islandProbe struct {
 func newIslandProbe(a *vegetationRun, g *islandGround) (*islandProbe, error) {
 	season, err := newSeasonProbe(a, g.beds)
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("verify-island: %w", err)
 	}
 	p := &islandProbe{season: season, ground: g, bodies: map[c.WaterBodyID]bool{}, day: a.day, start: season.start, out: map[int64]*islandDay{}}
 	for _, b := range g.bodies {
@@ -360,7 +374,8 @@ func (p *islandProbe) visit(s *world.State, first, last bool) error {
 	}
 	if tod := (t + p.start) % p.day; !last && tod%(p.day/4) == 0 {
 		d, q := p.at(int64((t+p.start)/p.day)), tod/(p.day/4)
-		d.Sampled[q], d.Floods[q] = true, p.ground.flooded(s)
+		d.Sampled[q] = true
+		d.Floods[q], d.Unsampled[q] = p.ground.flooded(s)
 	}
 	return nil
 }

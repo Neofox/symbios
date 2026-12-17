@@ -243,7 +243,13 @@ func forEachDay(run *vegetationRun, n int, work func(a *vegetationRun, i int) er
 // day and returns what each measured, with whether it matched.
 func replaySeasons(run *vegetationRun, refs []c.LabVegetationCheckpointRef, open []world.Cell, progress io.Writer) ([]seasonDay, error) {
 	days := make([]seasonDay, len(refs)-1)
-	err := replayEachDay(run, refs, "verify-seasons", progress, func(a *vegetationRun) (*seasonProbe, error) { return newSeasonProbe(a, open) },
+	err := replayEachDay(run, refs, "verify-seasons", progress, func(a *vegetationRun) (*seasonProbe, error) {
+		p, err := newSeasonProbe(a, open)
+		if err != nil {
+			return nil, fmt.Errorf("verify-seasons: %w", err)
+		}
+		return p, nil
+	},
 		func(i int, probe *seasonProbe, mismatch error) error {
 			got := probe.days()
 			if len(got) != 1 || got[0].Day != int64(i) {
@@ -367,7 +373,7 @@ func newSeasonProbe(a *vegetationRun, open []world.Cell) (*seasonProbe, error) {
 	m := a.data.Manifest
 	start, err := clockStart(m.Clock)
 	if err != nil || a.cadence <= 0 || a.day%(4*a.cadence) != 0 || start%a.cadence != 0 || m.Climate.YearLengthDays%4 != 0 {
-		return nil, errors.New("verify-seasons needs a clock that starts on a soil step, quarter days on soil steps and whole seasons")
+		return nil, errors.New("the season probe needs a clock that starts on a soil step, quarter days on soil steps and whole seasons")
 	}
 	if err := checkSeasonLength(m.Climate.YearLengthDays); err != nil {
 		return nil, err

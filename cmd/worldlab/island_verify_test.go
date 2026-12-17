@@ -199,6 +199,18 @@ func TestIslandCriteriaSpecies(t *testing.T) {
 	k = goodIsland()
 	k.days[57].Closed = false
 	fails(t, k.species, "day 57", "closing sample")
+	// A perennial with no adults at the end of year 2 is not thriving, even
+	// with none at the end of year 3 to halve.
+	k = goodIsland()
+	k.days[119].End.Adults["flora.oak"], k.days[179].End.Adults["flora.oak"] = 0, 0
+	fails(t, k.species, "flora.oak", "no adults", "day 119")
+	// No species to judge fails closed.
+	k = goodIsland()
+	k.all = nil
+	fails(t, k.species, "no species")
+	k = goodIsland()
+	k.groups = seasonSpecies{Annual: testSpecies.Annual, Fungus: testSpecies.Fungus}
+	fails(t, k.species, "no perennial")
 	fails(t, goodIslandShort().species, "run ends")
 }
 
@@ -240,6 +252,9 @@ func TestIslandCriteriaSpring(t *testing.T) {
 	k = goodIsland()
 	delete(k.days[80].Fruiting, "flora.pine")
 	fails(t, k.spring, "year 2", "flora.pine", "fruiting")
+	k = goodIsland()
+	k.groups = seasonSpecies{Perennial: testSpecies.Perennial}
+	fails(t, k.spring, "no annual or fungus")
 	fails(t, goodIslandShort().spring, "run ends")
 }
 
@@ -331,6 +346,13 @@ func TestIslandCriteriaFlooding(t *testing.T) {
 	k = goodIsland()
 	k.days[90].Sampled[3] = false
 	fails(t, k.flooding, "day 90", "18:00")
+	// A counted bed without a field sample at an instant cannot be judged.
+	k = goodIsland()
+	k.days[3].Unsampled[2] = 2
+	fails(t, k.flooding, "day 3", "12:00", "2 counted beds without a field sample")
+	k = goodIsland()
+	k.beds = nil
+	fails(t, k.flooding, "no counted ground")
 	fails(t, goodIslandShort().flooding, "run ends")
 }
 
@@ -383,6 +405,27 @@ func TestIslandCriteriaStocks(t *testing.T) {
 	k = goodIsland()
 	delete(k.days[150].End.Levels, "wb_pond")
 	fails(t, k.stocks, "wb_pond", "gone", "day 150")
+	// Counted beds without a field sample, at the opening or a day's end,
+	// leave the stocks unmeasured.
+	k = goodIsland()
+	k.days[100].End.Missing = 3
+	fails(t, k.stocks, "3 counted beds without a field sample", "end of day 100")
+	k = goodIsland()
+	k.opening.Missing = 1
+	fails(t, k.stocks, "1 counted beds without a field sample", "opening")
+	// Nothing to measure fails closed: no water body besides the sea, no
+	// groundwater in a region, no soil nutrients.
+	k = goodIsland()
+	k.bodies = nil
+	fails(t, k.stocks, "no water body")
+	k = goodIsland()
+	for i := range k.days {
+		k.days[i].End.Ground[2] = 0
+	}
+	fails(t, k.stocks, "groundwater", "southwest", "none")
+	k = goodIsland()
+	k.days[119].End.Nutrients, k.days[179].End.Nutrients = [4]int64{}, [4]int64{}
+	fails(t, k.stocks, "soil nutrients", "none")
 	fails(t, goodIslandShort().stocks, "run ends")
 }
 
@@ -663,5 +706,81 @@ func TestIslandViewDefaultIsTheLayout(t *testing.T) {
 		if got := viewsVegetation(tc.name, tc.dir, tc.seed); got != tc.want {
 			t.Errorf("%+v: got %t", tc, got)
 		}
+	}
+}
+
+// A counted bed is flooded under 125 mm of standing water, held in a body or
+// standing on it as film (a pool offer waiting for a body, sheet water or
+// unapplied rain), as the kernel's exposure depth reads it. A bed without a
+// field sample is counted apart.
+func TestIslandFloodedCountsFilm(t *testing.T) {
+	beds := []world.Cell{{X: 1}, {X: 2}, {X: 3}, {X: 4}, {X: 5}, {X: 6}}
+	samples := map[world.Cell]world.FieldSample{
+		{X: 1}: {DepthMM: 125},
+		{X: 2}: {FilmML: 125 * 250},
+		{X: 3}: {FilmML: 125*250 - 1},
+		{X: 4}: {DepthMM: 100, FilmML: 25 * 250},
+		{X: 5}: {DepthMM: 124},
+	}
+	flooded, missing := islandFlooded(beds, func(b world.Cell) (world.FieldSample, bool) {
+		f, ok := samples[b]
+		return f, ok
+	})
+	if !slices.Equal(flooded, []int32{0, 1, 3}) || missing != 1 {
+		t.Fatal(flooded, missing)
+	}
+}
+
+// On a real state: the pulse storm fills the hollow. At tick 33,000 half its
+// 64 flooded beds still hold their water as film waiting for a body, and by
+// tick 36,000 all 64 stand in the pool.
+func TestIslandFloodsARealState(t *testing.T) {
+	data, in, err := experimentFor("pulse", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	g, err := newIslandGround(data)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := map[c.Tick][2]int{}
+	if _, err := runtime.RunLabWithInputs(data, 36000, vegetationNow, in, func(s *world.State, _ []c.WorldEvent) error {
+		if s.Tick != 33000 && s.Tick != 36000 {
+			return nil
+		}
+		flooded, missing := g.flooded(s)
+		film := 0
+		for _, i := range flooded {
+			if f, _ := s.FieldAt(g.beds[i]); f.DepthMM < islandFloodMM {
+				film++
+			}
+		}
+		if missing != 0 {
+			t.Errorf("tick %d: %d beds without a field sample", s.Tick, missing)
+		}
+		got[s.Tick] = [2]int{len(flooded), film}
+		return nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if got[33000] != [2]int{64, 32} || got[36000] != [2]int{64, 0} {
+		t.Fatal(got)
+	}
+}
+
+// The season probe's refusal names the command that reached it.
+func TestIslandProbeErrorNamesVerifyIsland(t *testing.T) {
+	useIslandWorld(t)
+	a, err := prepareVegetation("island", "single", 20261207, gardenDay-gardenDay/4, 3000)
+	if err != nil {
+		t.Fatal(err)
+	}
+	g, err := newIslandGround(a.data)
+	if err != nil {
+		t.Fatal(err)
+	}
+	a.data.Manifest.Climate.YearLengthDays = 62
+	if _, err := newIslandProbe(a, g); err == nil || !strings.HasPrefix(err.Error(), "verify-island: ") || strings.Contains(err.Error(), "verify-seasons") {
+		t.Fatal(err)
 	}
 }
