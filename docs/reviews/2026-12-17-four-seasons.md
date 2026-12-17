@@ -292,7 +292,11 @@ the island redesign.
 - A water row's pass cell ignores days with no step. A missing owner or
   species is skipped in a gated loss path instead of failing.
 - Runs longer than three years are partly unjudged.
-- A death's class uses the previous step's dormant flag and stage.
+- A death's class uses the previous soil step's dormant flag and stage. The
+  recording keeps no state at the step of death (the plant is gone from the
+  records), so a plant that changed stage or woke in that very step is
+  judged by the state it left: a window of one soil step, documented in
+  `seasonProbe.recordLoss`.
 - A failed day replay does not say why. The afternoon window
   (12:00–18:00) and the spring and summer day offsets are undocumented.
 - Dead code (`seasonProbe.cadence`, the frost branch), progress lines in

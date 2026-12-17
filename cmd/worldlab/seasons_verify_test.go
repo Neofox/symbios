@@ -358,7 +358,7 @@ func TestSeasonCriteriaPlants(t *testing.T) {
 		d    plantDeath
 		want string
 	}{
-		{"frost", death(50, "flora.pine", "cold", "young", true), "cold or frost"},
+		{"cold", death(50, "flora.pine", "cold", "young", true), "perennial cold deaths"},
 		{"dormant", death(130, "flora.berry", "starvation", "sprout", true), "while dormant"},
 		{"winter", death(50, "flora.carrot", "starvation", "young", false), "winter day"},
 		{"grown", death(80, "flora.oak", "starvation", "young", false), "past the sprout stage"},
@@ -572,7 +572,7 @@ func TestVerifySeasonsRejectsTamperedCheckpoint(t *testing.T) {
 			save(day1, raw)
 			edit(func(ix *c.LabCheckpointIndex) { ix.Checkpoints[1].FileDigest = digest(raw) })
 		}},
-		{"end hash", "repeat: day 1", func() {
+		{"end hash", "day 1 does not replay to the checkpoint at tick 864000: checkpoint state mismatch", func() {
 			edit(func(ix *c.LabCheckpointIndex) { ix.Checkpoints[2].Hash = ix.Checkpoints[1].Hash })
 		}},
 	} {

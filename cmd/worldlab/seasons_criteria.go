@@ -36,7 +36,9 @@ type seasonPool struct {
 }
 
 // plantDeath is one natural loss, with the plant as it stood at the soil
-// step before (Known is false when it was not there yet).
+// step before (Known is false when it was not there yet). The plant is not
+// in the records at the step of its death, so a stage or dormancy that
+// changed in that step is not seen: a window of one soil step.
 type plantDeath struct {
 	Tick    c.Tick
 	Owner   c.PlantKey
@@ -58,7 +60,7 @@ type waterStocks struct{ SoilML, GroundwaterML, FiniteML, SnowML int64 }
 type seasonDay struct {
 	Day int64
 	// Air temperature (°C) per region: the sum of the day's samples, and the
-	// largest from 12:00 to before 18:00.
+	// largest in the afternoon window [12:00, 18:00).
 	Samples, AfternoonSamples int
 	AirSum, Afternoon         [4]float64
 	// Rain and snow fallen in the day, mm (LabPrecipitationMM deltas).
@@ -82,6 +84,8 @@ type seasonDay struct {
 	// dormant plants; and whether the day replays to its next checkpoint.
 	OpenSnow, FrozenPools, Dormant int
 	Matched                        bool
+	// Why the day's replay missed the next checkpoint, empty when it matched.
+	Mismatch string
 }
 
 // seasonSpecies sorts the manifest's species: perennials, deciduous ones,
@@ -157,6 +161,10 @@ var regionNames = func() (names [4]string) {
 
 // short fails v unless the run covers every judged day.
 func (k seasonCheck) short(v *seasonVerdict) bool {
+	if q := k.year / 4; q < minSeasonDays {
+		v.fail("a season of %d days is too short: the check reads day %d of a season", q, minSeasonDays-1)
+		return true
+	}
 	need := judgedYears[len(judgedYears)-1] * k.year
 	if int64(len(k.days)) < need {
 		v.fail("run ends after day %d; the check needs days 0–%d", len(k.days)-1, need-1)
@@ -298,9 +306,12 @@ func (k seasonCheck) precipitation() (seasonTable, seasonVerdict) {
 				case q == 1 && 100*mm[1] > 12*total:
 					pass = false
 					v.fail("%s years %s summer has %.1f%% of the year, need at most 12%%", region, label, 100*float64(mm[1])/float64(total))
-				case q == 2 && (100*mm[2] < 40*total || mm[2] <= max(mm[0], mm[1], mm[3])):
+				case q == 2 && 100*mm[2] < 40*total:
 					pass = false
-					v.fail("%s years %s autumn has %.1f%% of the year, need the most and at least 40%%", region, label, 100*float64(mm[2])/float64(total))
+					v.fail("%s years %s autumn has %.1f%% of the year, need at least 40%%", region, label, 100*float64(mm[2])/float64(total))
+				case q == 2 && mm[2] <= max(mm[0], mm[1], mm[3]):
+					pass = false
+					v.fail("%s years %s autumn has %.1f%% of the year but is not the wettest season (spring %d, summer %d, autumn %d, winter %d mm)", region, label, 100*float64(mm[2])/float64(total), mm[0], mm[1], mm[2], mm[3])
 				case q == 3 && (mm[3] == 0 || 100*snow[3] < 80*mm[3]):
 					pass = false
 					v.fail("%s years %s winter: %d of %d mm as snow, need at least 80%%", region, label, snow[3], mm[3])
@@ -487,12 +498,13 @@ func (k seasonCheck) water() (seasonTable, seasonVerdict) {
 	if k.short(&v) {
 		return t, v
 	}
-	steps, unbalanced := 0, 0
+	steps, unbalanced, bare := 0, 0, 0
 	first := ""
 	for _, d := range k.days {
 		steps += d.Steps
 		unbalanced += len(d.Unbalanced)
 		if d.Steps == 0 {
+			bare++
 			v.fail("balance: day %d has no soil step checked", d.Day)
 		}
 		for _, u := range d.Unbalanced {
@@ -502,7 +514,7 @@ func (k seasonCheck) water() (seasonTable, seasonVerdict) {
 			v.fail("balance: %s", u)
 		}
 	}
-	t.rows = append(t.rows, []string{"balance", strconv.Itoa(steps), "", fmt.Sprintf("%d unbalanced %s", unbalanced, first), "true", strconv.FormatBool(unbalanced == 0 && steps > 0)})
+	t.rows = append(t.rows, []string{"balance", strconv.Itoa(steps), "", balanceDetail(unbalanced, bare, first), "true", strconv.FormatBool(unbalanced == 0 && bare == 0 && steps > 0)})
 	a, b := k.days[2*k.year-1], k.days[3*k.year-1]
 	for _, s := range []struct {
 		name   string
@@ -537,10 +549,19 @@ func (k seasonCheck) water() (seasonTable, seasonVerdict) {
 	return t, v
 }
 
+// balanceDetail is the water table's balance row detail.
+func balanceDetail(unbalanced, noStep int, first string) string {
+	detail := fmt.Sprintf("%d unbalanced %s", unbalanced, first)
+	if noStep > 0 {
+		detail = fmt.Sprintf("%s, %d days with no soil step", strings.TrimSpace(detail), noStep)
+	}
+	return detail
+}
+
 // The plant measures. Losses are judged over the whole run, leaf state,
 // annual return and fungi in the judged years; the rest is reported.
 const (
-	lossColdFrost  = "perennial cold or frost deaths"
+	lossColdFrost  = "perennial cold deaths"
 	lossDormant    = "perennials starved while dormant"
 	lossWinter     = "plants starved on a winter day"
 	lossGrown      = "perennials starved past the sprout stage"
@@ -552,7 +573,7 @@ const (
 
 // plants:
 //   - gated over every year: no perennial, at any stage, withers of cold
-//     (frost below a dormant plant's limit is cold too); no perennial starves
+//     (the kernel's only cold cause is "cold", frost included); no perennial starves
 //     while dormant, or past the sprout stage; no plant starves on a winter
 //     day; no plant of a non-deciduous species is ever bare;
 //   - gated in years 2 and 3: every deciduous plant alive at 12:00 is bare on
@@ -584,7 +605,7 @@ func (k seasonCheck) plants() (seasonTable, seasonVerdict) {
 			}
 			text := fmt.Sprintf("day %.1f %s %s %s dormant %t limit %s light %d", float64(x.Tick)/float64(k.dayTicks), x.Species, x.Owner, stage, x.Dormant, x.Limit, x.Light)
 			add := func(m string) { found[key{m, year}] = append(found[key{m, year}], text) }
-			if perennial && (x.Cause == "cold" || x.Cause == "frost") {
+			if perennial && x.Cause == "cold" {
 				add(lossColdFrost)
 			}
 			if perennial && starved && x.Dormant {
@@ -713,7 +734,11 @@ func (k seasonCheck) repeat() (seasonTable, seasonVerdict) {
 		if i < len(k.days) {
 			d := k.days[i]
 			if !d.Matched {
-				v.fail("day %d does not replay to the checkpoint at tick %d", d.Day, k.refs[i+1].Tick)
+				why := ""
+				if d.Mismatch != "" {
+					why = ": " + d.Mismatch
+				}
+				v.fail("day %d does not replay to the checkpoint at tick %d%s", d.Day, k.refs[i+1].Tick, why)
 			}
 			row[3], row[4], row[5], row[6] = strconv.FormatBool(d.Matched), strconv.Itoa(d.OpenSnow), strconv.Itoa(d.FrozenPools), strconv.Itoa(d.Dormant)
 			row[7] = strconv.FormatBool(restart[d.Day])
